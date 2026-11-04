@@ -265,7 +265,7 @@ Qed.
 
 Definition skel_predicate (p : predicate term) : predicate term :=
   {| puinst := p.(puinst); psort := Sort.type0;
-     pparams := map sk p.(pparams); pindices := [];
+     pparams := map sk p.(pparams); pindices := map sk p.(pindices);
      pcontext := erased_context p.(pcontext); preturn := sk p.(preturn) |}.
 
 Definition skel_branch (b : branch term) : branch term :=
@@ -398,7 +398,8 @@ Section Phi.
     | tCase ci p c brs =>
       w (tCase ci
            {| puinst := p.(puinst); psort := Sort.type0;
-              pparams := map (phi k []) p.(pparams); pindices := [];
+              pparams := map (phi k []) p.(pparams);
+              pindices := map (phi k []) p.(pindices);
               pcontext := erased_context p.(pcontext);
               preturn := phi (#|p.(pcontext)| + k) [] p.(preturn) |}
            (phi k [] c)
@@ -702,6 +703,9 @@ Section Phi.
         obind_inv. destruct X as [hpars [hinds [_ hret]]].
         cbn [pparams pindices preturn pcontext psort puinst].
         erewrite (map_option_out_skel _ _ _ (phi k [])); [|eapply All_impl; [exact hpars|]|exact ha].
+        2: { cbn. intros ? ih ? hx. exact (proj1 (ih _ [] _ (Forall_nil _) hx)). }
+        cbn [obind].
+        erewrite (map_option_out_skel _ _ _ (phi k [])); [|eapply All_impl; [exact hinds|]|exact ha0].
         2: { cbn. intros ? ih ? hx. exact (proj1 (ih _ [] _ (Forall_nil _) hx)). }
         cbn [obind map map_option_out]. rw length_erased_context. ih_sk. ih_sk.
         erewrite (map_option_out_skel _ _
@@ -1100,6 +1104,11 @@ Proof.
             (map sk (pparams (fs_p sh)))) = Some (map sk pars')).
   { apply map_option_out_map_Some in hp. rw map_map. apply map_option_out_map_All2.
     eapply All2_impl; [exact hp|]. intros x y. apply abstract_no_call_skel. }
+  cbn [obind].
+  rw (_ : map_option_out (map (abstract (#|fs_rest sh| + #|fs_tele sh|) nfix 0 no_call 0 [])
+            (map sk (pindices (fs_p sh)))) = Some (map sk inds')).
+  { apply map_option_out_map_Some in hi. rw map_map. apply map_option_out_map_All2.
+    eapply All2_impl; [exact hi|]. intros x y. apply abstract_no_call_skel. }
   cbn [obind map map_option_out]. rw length_erased_context.
   destruct ((pars' == fs_pars sh) && _ && _ && _) eqn:hc; [|discriminate].
   move/andP: hc => [/andP [/andP [hpe hue] hce] _].

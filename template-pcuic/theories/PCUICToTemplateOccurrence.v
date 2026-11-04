@@ -19,7 +19,12 @@ Fixpoint template_no_ind_occ (kn : kername) (t : Ast.term) : bool :=
   | Ast.tApp f args => template_no_ind_occ kn f && forallb (template_no_ind_occ kn) args
   | Ast.tInd ind _ | Ast.tConstruct ind _ _ => negb (kn == ind.(inductive_mind))
   | Ast.tCase ci p c brs => negb (kn == ci.(ci_ind).(inductive_mind))
-      && forallb (template_no_ind_occ kn) p.(Ast.pparams) && template_no_ind_occ kn p.(Ast.preturn)
+      && forallb (template_no_ind_occ kn) p.(Ast.pparams)
+      && (match p.(Ast.pinvert) with
+          | Some indices => forallb (template_no_ind_occ kn) indices
+          | None => true
+          end)
+      && template_no_ind_occ kn p.(Ast.preturn)
       && template_no_ind_occ kn c && forallb (fun b => template_no_ind_occ kn b.(Ast.bbody)) brs
   | Ast.tProj p c => negb (kn == p.(proj_ind).(inductive_mind)) && template_no_ind_occ kn c
   | Ast.tFix defs _ | Ast.tCoFix defs _ =>
@@ -41,7 +46,12 @@ Fixpoint template_all_ind_occ (P : kername -> bool) (t : Ast.term) : bool :=
   | Ast.tApp f args => template_all_ind_occ P f && forallb (template_all_ind_occ P) args
   | Ast.tInd ind _ | Ast.tConstruct ind _ _ => P ind.(inductive_mind)
   | Ast.tCase ci p c brs => P ci.(ci_ind).(inductive_mind)
-      && forallb (template_all_ind_occ P) p.(Ast.pparams) && template_all_ind_occ P p.(Ast.preturn)
+      && forallb (template_all_ind_occ P) p.(Ast.pparams)
+      && (match p.(Ast.pinvert) with
+          | Some indices => forallb (template_all_ind_occ P) indices
+          | None => true
+          end)
+      && template_all_ind_occ P p.(Ast.preturn)
       && template_all_ind_occ P c && forallb (fun b => template_all_ind_occ P b.(Ast.bbody)) brs
   | Ast.tProj p c => P p.(proj_ind).(inductive_mind) && template_all_ind_occ P c
   | Ast.tFix defs _ | Ast.tCoFix defs _ =>

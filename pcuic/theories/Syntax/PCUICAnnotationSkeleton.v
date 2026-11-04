@@ -11,7 +11,8 @@ Definition erased_context (Γ : context) : context :=
   map (fun d => vass d.(decl_name) Sort.type0 (tSort Sort.type0)) Γ.
 
 (** Keep computational nodes and their binding structure, replacing caches
-    with closed placeholders. Inductive applications retain their saturation. *)
+    with closed placeholders. Inductive applications retain their saturation,
+    and matches retain their inversion indices. *)
 Fixpoint annotation_skeleton (t : term) : term :=
   match t with
   | tRel n => tRel n
@@ -27,7 +28,8 @@ Fixpoint annotation_skeleton (t : term) : term :=
   | tConstruct ind k u args => tConstruct ind k u (map annotation_skeleton args)
   | tCase ci p c brs => tCase ci
       {| puinst := p.(puinst); psort := Sort.type0;
-         pparams := map annotation_skeleton p.(pparams); pindices := [];
+         pparams := map annotation_skeleton p.(pparams);
+         pindices := map annotation_skeleton p.(pindices);
          pcontext := erased_context p.(pcontext); preturn := annotation_skeleton p.(preturn) |}
       (annotation_skeleton c)
       (map (fun b => {| bcontext := erased_context b.(bcontext); bbody := annotation_skeleton b.(bbody) |}) brs)

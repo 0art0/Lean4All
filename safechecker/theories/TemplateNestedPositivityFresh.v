@@ -23,7 +23,9 @@ Fixpoint nested_term_bound t := S (
  | Ast.tApp f args => nested_term_bound f + nested_list_bound nested_term_bound args
  | Ast.tInd i _ | Ast.tConstruct i _ _ => nested_name_depth i.(inductive_mind)
  | Ast.tCase ci p c brs => nested_name_depth ci.(ci_ind).(inductive_mind) +
-   nested_list_bound nested_term_bound p.(Ast.pparams) + nested_term_bound p.(Ast.preturn) +
+   nested_list_bound nested_term_bound p.(Ast.pparams) +
+   (match p.(Ast.pinvert) with Some indices => nested_list_bound nested_term_bound indices | None => 0 end) +
+   nested_term_bound p.(Ast.preturn) +
    nested_term_bound c + nested_list_bound (fun b => nested_term_bound b.(Ast.bbody)) brs
  | Ast.tProj p c => nested_name_depth p.(proj_ind).(inductive_mind) + nested_term_bound c
  | Ast.tFix ds _ | Ast.tCoFix ds _ => nested_list_bound
@@ -43,11 +45,16 @@ Lemma nested_term_bound_fresh t : forall name,
  nested_term_bound t < nested_name_depth name -> template_no_ind_occ name t = true.
 Proof.
  induction t as [t ih] using (well_founded_induction (well_founded_ltof Ast.term nested_term_bound)).
- intros name bound. destruct t; cbn [nested_term_bound] in bound;
- cbn [template_no_ind_occ]; try reflexivity;
+ intros name bound. destruct t;
+ try match goal with p : Ast.predicate Ast.term |- _ => destruct (Ast.pinvert p) eqn:inversion end;
+ cbn [nested_term_bound] in bound; cbn [template_no_ind_occ];
+ try match goal with h : Ast.pinvert _ = _ |- _ => rewrite h in bound |- *; cbn in bound |- * end;
+ try reflexivity;
  repeat match goal with |- _ && _ = true => apply andb_true_iff; split end;
+ try reflexivity;
  try (apply nested_deeper_name; lia);
- try (apply ih; unfold ltof; cbn [nested_term_bound]; lia).
+ try (apply ih; unfold ltof; cbn [nested_term_bound];
+     try match goal with h : Ast.pinvert _ = _ |- _ => rewrite h end; lia).
  all: apply forallb_forall; intros item member;
    lazymatch type of member with In item ?xs =>
      lazymatch type of bound with context[nested_list_bound ?f xs] =>
@@ -55,7 +62,8 @@ Proof.
      end end;
    cbn in smaller;
    repeat match goal with |- _ && _ = true => apply andb_true_iff; split end;
-   apply ih; unfold ltof; cbn [nested_term_bound]; lia.
+   apply ih; unfold ltof; cbn [nested_term_bound];
+     try match goal with h : Ast.pinvert _ = _ |- _ => rewrite h end; lia.
 Qed.
 
 Definition nested_fresh_bound (declarations : Ast.Env.global_declarations) kn

@@ -664,7 +664,8 @@ Fixpoint closedu (k : nat) (t : term) : bool :=
     [no_ind_occ] is what states the absence of such a reference where
     [noccur_between] used to. *)
 (** Positivity inspects computational syntax: type caches and case-context
-    annotations removed by translation to Template do not contribute occurrences. *)
+    annotations removed by translation to Template do not contribute occurrences.
+    Case inversion indices retained by translation are inspected. *)
 Fixpoint no_ind_occ (kn : kername) (t : term) : bool :=
   match t with
   | tRel _ | tVar _ | tSort _ | tConst _ _ => true
@@ -680,7 +681,8 @@ Fixpoint no_ind_occ (kn : kername) (t : term) : bool :=
       negb (kn == ind.(inductive_mind)) && forallb (no_ind_occ kn) args
   | tCase ci p c brs =>
       negb (kn == ci.(ci_ind).(inductive_mind))
-      && forallb (no_ind_occ kn) p.(pparams) && no_ind_occ kn p.(preturn)
+      && forallb (no_ind_occ kn) p.(pparams) && forallb (no_ind_occ kn) p.(pindices)
+      && no_ind_occ kn p.(preturn)
       && no_ind_occ kn c && forallb (fun b => no_ind_occ kn b.(bbody)) brs
   | tProj p _ _ _ c =>
       negb (kn == p.(proj_ind).(inductive_mind)) && no_ind_occ kn c
@@ -702,7 +704,8 @@ Fixpoint all_ind_occ (P : kername -> bool) (t : term) : bool :=
   | tConstruct ind _ _ args => P ind.(inductive_mind) && forallb (all_ind_occ P) args
   | tCase ci p c brs =>
       P ci.(ci_ind).(inductive_mind)
-      && forallb (all_ind_occ P) p.(pparams) && all_ind_occ P p.(preturn)
+      && forallb (all_ind_occ P) p.(pparams) && forallb (all_ind_occ P) p.(pindices)
+      && all_ind_occ P p.(preturn)
       && all_ind_occ P c && forallb (fun b => all_ind_occ P b.(bbody)) brs
   | tProj p _ _ _ c => P p.(proj_ind).(inductive_mind) && all_ind_occ P c
   | tFix mfix _ => forallb (test_def (all_ind_occ P) (all_ind_occ P)) mfix
