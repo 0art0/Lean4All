@@ -32,22 +32,6 @@ Qed.
 Section Transport.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect}.
 
-Lemma guard_annotation_checks kind Σ Γ Γ' ds out
-    (contexts : conv_ctx Σ Γ' Γ)
-    (same : map skeleton_def ds = map skeleton_def out)
-    (guarded : guard kind Σ Γ ds)
-    (wellformed : match kind with
-      | Fix => wf_fixpoint Σ ds | CoFix => wf_cofixpoint Σ ds end) :
-  guard kind Σ Γ' out *
-    (match kind with Fix => wf_fixpoint Σ out | CoFix => wf_cofixpoint Σ out end).
-Proof.
-  split.
-  - eapply guard_term_reannotation; [exact same|].
-    exact (guard_context_cumulativity kind Σ Γ Γ' ds (cumul_ctx_pb_undec (conv_ctx_cumul_ctx contexts)) guarded).
-  - destruct kind.
-    + now rw -(wf_fixpoint_same_skeleton Σ ds out same).
-    + now rw -(wf_cofixpoint_same_skeleton Σ ds out same).
-Qed.
 
 Lemma guard_annotation_lookup_reflexive Σ : guard_annotation_lookup_agreement Σ Σ.
 Proof. intros kn decl found. exists decl. split; [exact found|reflexivity]. Qed.

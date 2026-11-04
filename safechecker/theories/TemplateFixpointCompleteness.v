@@ -34,8 +34,7 @@ Definition recursive_wellformed kind ds : bool :=
     [TemplateRecursiveCompatibilityTests] proves that it excludes guarded
     cofix blocks with a saturated, nonempty inductive result. Equal erasures
     also admit an unsaturated application, rejected by [check_one_cofix].
-    [PCUICRecursiveSkeleton] proves the syntactic transport with matching
-    computational skeletons instead. The completeness results below remain
+    The completeness results below remain
     conditional on this premise; they do not establish its realizability. *)
 Definition annotation_recursive_compatibility : Type :=
   forall kind Γ Γ' raw ds out,
