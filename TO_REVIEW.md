@@ -1616,7 +1616,11 @@ implementation; please check.
    `guard_term_reannotation_condition` stay unchanged; positivity reduction
    gains no lift step; the one-directional simulation (PCUIC source with
    lifts, lift-free restoration) needed by the Template positivity completeness
-   proofs is to be proved. Implementation pending.
+   proofs is to be proved. SUPERSEDED (2026-11-04) by ruling 27 (a): the
+   positivity-only skeleton is retired; `annotation_skeleton` keeps erasing
+   `tUp` for both guard and positivity, and positivity now reads through
+   lifts (`pos_arg_up`, `anc_up`, `canc_up`, `npa_up`, `cpa_up`). See note 29
+   for what the skeleton transports still need.
 
 26. (2026-11-04) STOP, root question: the Template Cumul mode cannot keep both
    Template kernel roots at their present wording.
@@ -1695,9 +1699,69 @@ implementation; please check.
    `tConst c u` by delta), so these need a typed simulation by `whred1`
    (which reduces under `tUp`) and an accessibility argument for that larger
    relation, unless (b) or (c) is chosen.
-   Nothing of ruling 25 is implemented; the skeleton work waits for this
-   ruling. Work on files independent of `PCUICPositivitySkeleton` continues.
+   RULED (2026-11-04): option (a), applied. In `common/theories/EnvironmentTyping.v`
+   each positivity judgment where a lift can occur gained a rule reading
+   through it, as its last constructor: `pos_arg_up` (direct arguments),
+   `anc_up` and `canc_up` (abstracted nested constructors; `canc_up` keeps the
+   `nested_comparison_nonproof` premise of the other structural rules),
+   `npa_up` and `cpa_up` (nested and production arguments). The container and
+   outer constructor walks only see `it_mkProd` shapes, where a lift never
+   occurs, so `cpc_up` and outer rules were not added. The common `Term`
+   signature gained `tUp`, instantiated only by PCUIC; Template is unaffected.
+   The open statements are generic over `PositivityCriterion` and
+   `annotation_skeleton` is unchanged, so no open statement changed wording,
+   `GuardFixCofixCorrect` included. The counterexample above is now accepted:
+   `cpa_up` peels `tUp Set u`, then `cpa_reduction` and `cpa_closed` apply to
+   `Alias T` as in the Template source. Ruling 25 (c) is retired. The
+   decision procedure decides the new rules by recursing into the lifted code.
 
+
+29. (2026-11-04) Finding, after ruling 27 (a): the symmetric skeleton
+   simulation `skeleton_step_simulation`
+   (`safechecker/theories/PCUICPositivitySkeleton.v` ~409) and the
+   accessibility transports built on it (`nested_type_accessibility_skeleton`,
+   `PCUICNestedPositivityTypeRestoration.v`, and the source analogue) stay
+   false with the erasing skeleton, also for well typed terms: `tConst c u`
+   (with a body, typed at `Type@{s}`) and `tUp s s' (tConst c u)` have equal
+   skeletons, the first steps by delta and the second has no
+   `positivity_step` (no rule at or under `tUp`). Ruling 27 (a) repairs the
+   positivity transports (a lift is peeled by `cpa_up`), but not a step by
+   step simulation. A second, ill typed, shape: `tApp (tLambda ..) a` steps by
+   beta while `tApp (tUp s s' (tLambda ..)) a` is stuck and not positive.
+   Planned internal restatement, no rule change: replace skeleton equality in
+   the simulation by a directed relation "t' is t with lifts removed"
+   (`lift_erasure`), for which steps of the side with more lifts are simulated
+   by the side with fewer, untyped (lifts block steps, and substitution
+   preserves the relation); the opposite direction is used only inside
+   positivity transports, where `cpa_up`/`npa_up` peel lifts and steps occur
+   at eliminator heads, never lifted in typed terms, so that direction takes
+   typing of the lifted side. Callers to adapt: see the users of
+   `skeleton_step_simulation`/`skeleton_reduction_simulation` and of the
+   annotation transports (14 safechecker files).
+   RULED (2026-11-04): directed `lift_erasure`, untyped where the side with
+   more lifts steps, typing of the lifted side allowed in the other
+   direction. NOT YET APPLIED, STOP found while starting: the accessibility
+   transports `nested_type_accessibility_skeleton` and
+   `nested_source_accessibility_skeleton` are used (e.g.
+   `TemplateNestedPositivityOpeningRestoration.v` 160, 325, 351, 384,
+   `TemplateNestedPositivityRepresentativeInvariant.v` 102, 113,
+   `TemplateNestedPositivityRestorationNormalization.v` 157 to 204) to go
+   from `Acc` of the typed representative WITH lifts to `Acc` of the
+   restored term with fewer lifts. That needs steps of the side with fewer
+   lifts simulated by the lifted side, and typing does not suffice: for
+   `tConst c u` (with a body, typed at `Type@{s}`) against the typed
+   representative `tUp s s' (tConst c u)`, the first steps by delta and the
+   second has no `nested_type_descent` edge at all. A way out with no
+   specification change: give the internal descent relations
+   (`nested_type_descent`, `PCUICNestedPositivityTypeNormalization.v` 23;
+   `nested_source_descent`, `TemplateNestedPositivityNormalization.v` 25) an
+   edge `(Γ, A) < (Γ, tUp s s' A)`, which the decision procedure for
+   `cpa_up`/`npa_up` needs as its recursion measure anyway, reprove the
+   typed accessibility theorems (`nested_sorted_type_accessible`,
+   `nested_typed_prop_source_accessible`, by deep normal derivations) with
+   the `nfUp` case, and transport `Acc` by a simulation that peels the
+   lifted side's outer lifts before matching a step (head lifts are
+   excluded by typing). Awaiting a ruling on that internal relation change.
 
 **Note 28 (internal restatements, WIP).** Two types of one term are related only by a Chain, so the deleted `chain_comparison_at_sort` is replaced by `chain_conversion_at_sort` (pcuic `Conversion/PCUICNormalComparisonInduction.v`, end of section `ComparisonInduction`): a Chain between two types typed at equal sorts gives their conversion, from `el_comparison_below_of_type`, `el_eqb_strict_at_sort` and soundness, under `DeclarativeComparisonInjectivity`. In `PCUICSafeConversionView.v`: `origin_assigned_type_conversion` takes the equality of the two sorts; `origin_function_components` takes `annots sortsA sortsB` and derives that equality through the product sorts; the inductive-type sites use `typing_ind_types_comparison` / `chain_ind_collapse`; the product codomain comparisons use the new `prod_codomains_conversion_inverse` (equal domain sorts suffice); `hNorm` moved before `shallow_step_sound`. Native typing reification and positivity tests gained the `type_Up/Raise/Lower` and six cumulSpec0 lift constructors.
 ---

@@ -3456,8 +3456,8 @@ Proof.
     (Sort.super s) hA hS) as [mS [nA left]].
   destruct (@deep_type_normalization_in cf gc Σ normalizes Γ B (tSort s')
     (Sort.super s') hB hS') as [mS' [nB right]].
-  pose proof (deep_normal_sort_type left) as left'.
-  pose proof (deep_normal_sort_type right) as right'.
+  pose proof (deep_normal_sort_type wfΣ left) as left'.
+  pose proof (deep_normal_sort_type wfΣ right) as right'.
   pose proof (normal_ctx_bridge_refl (Σ := Σ) (typing_wf_local hA)) as bridge.
   destruct (joint_comparison_induction headInjectivity (S (nf_size nA)))
     as [types _].
