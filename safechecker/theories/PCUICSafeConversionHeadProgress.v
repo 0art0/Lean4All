@@ -6,6 +6,7 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICSize
  PCUICCases PCUICGlobalEnv PCUICEquality PCUICWfUniverses PCUICAnnotatedTypingUnique PCUICAnnotatedTypingBoundary.
 From MetaRocq.PCUIC.Typing Require Import PCUICContextConversionTyp.
+From MetaRocq.PCUIC.Conversion Require Import PCUICChainCollapse.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICNormalCertificate
  PCUICNormalComplete PCUICNormalComparisonInduction PCUICComputationalNormalSound PCUICComputationalNormalCertification.
 From MetaRocq.SafeChecker Require Import PCUICSafeConversionView PCUICSafeConversionAttemptProperties PCUICConversionCongruence.
@@ -974,7 +975,9 @@ Qed.
 
 Lemma origin_type_head_agreement (parent : origin_view_problem (Σ := Σ))
  (head : ∥ TypingCertificates.whnf Σ parent.(origin_request).(problem_context) parent.(origin_request).(problem_type) ∥)
- (ownHead : ∥ TypingCertificates.whnf Σ parent.(request_origin).(origin_context) parent.(request_origin).(origin_type) ∥) :
+ (ownHead : ∥ TypingCertificates.whnf Σ parent.(request_origin).(origin_context) parent.(request_origin).(origin_type) ∥)
+ (core : lift_core parent.(origin_request).(problem_type) = parent.(origin_request).(problem_type))
+ (ownCore : lift_core parent.(request_origin).(origin_type) = parent.(request_origin).(origin_type)) :
  ∥ deep_type_ctor_agree Σ parent.(origin_request).(problem_context) Conv parent.(origin_request).(problem_type) parent.(request_origin).(origin_type) ∥.
 Proof.
  assert (ownSortedSort : ∥ typing Σ parent.(request_origin).(origin_context)
@@ -992,10 +995,10 @@ Proof.
      |constructor; apply dpt_sort|apply successor_sort_nonproof
      |exact contexts|exact (typing_context parent.(origin_request).(problem_right_typed))]. }
  pose proof (origin_sorted_common wfΣ parent.(request_origin)) as [ownSorted].
- pose proof (origin_assigned_type_conversion wfΣ hInj hNorm hComparison parent.(request_origin)) as [converted].
+ pose proof (origin_assigned_type_chain wfΣ parent.(request_origin)) as [chained].
  pose proof parent.(origin_request).(problem_type_sorted) as [sorted].
- destruct head as [head], ownCommon as [ownCommon], hInj as [inj]. apply sq.
- exact (inj _ Conv _ _ _ _ _ head ownCommon sorted ownSorted converted).
+ destruct head as [head], ownCommon as [ownCommon], hInj as [inj], hNorm as [norm], wfΣ as [w]. apply sq.
+ exact (chain_ctor_agree w norm inj sorted ownSorted head ownCommon core ownCore chained).
 Qed.
 
 Lemma typed_stable_normal Γ t A s
