@@ -68,6 +68,20 @@ Proof.
   destruct T; try discriminate. destruct T1; try discriminate. intros [= <-] e. rw e //.
 Qed.
 
+Lemma def_shape_lk_none lk d : def_kn d = None -> def_shape_lk lk d = None.
+Proof.
+  intros h. destruct (def_shape_lk lk d) as [sh|] eqn:e; [|reflexivity].
+  rw (def_shape_lk_kn _ _ _ e) in h. discriminate.
+Qed.
+
+Lemma map_option_out_none {A B} (f : A -> option B) l x :
+  In x l -> f x = None -> map_option_out (map f l) = None.
+Proof.
+  induction l as [|y l IH]; [easy|]. intros [<-|hin] hx; cbn.
+  - rw hx. reflexivity.
+  - destruct (f y); [|reflexivity]. rw (IH hin hx). reflexivity.
+Qed.
+
 (** The check looks the environment up at the inductive every definition
     recurses on ([def_kn]) only. *)
 Lemma fix_obligations_lk_lookups lk lk' mfix kn :
@@ -189,7 +203,7 @@ Lemma skeleton_accepted_block Σ mfix :
   exists kn mdecl idecl,
     lookup_env Σ kn = Some (InductiveDecl mdecl) /\
     In idecl mdecl.(ind_bodies) /\ idecl.(ind_kelim) <> None /\
-    (forall d, In d mfix -> def_kn d = Some kn).
+    (forall d, In d mfix -> def_kn (guard_skeleton_def d) = Some kn).
 Proof.
   rw /skeleton_accepted. destruct fix_obligations_lk as [obs|] eqn:e; [intros _|discriminate].
   apply fix_obligations_lk_block in e as (kn & ms & ids & hl & hin & hk & hkn & _).
@@ -197,7 +211,7 @@ Proof.
   move: hin. rw /guard_block_skeleton /=. intros hin.
   apply in_map_iff in hin as [i' [<- hin]]. apply in_map_iff in hin as [i [<- hin]].
   exists kn, m, i. split; [exact hl|]. split; [exact hin|]. split; [exact hk|].
-  intros d hd. rw -def_kn_guard_skeleton. apply hkn. now apply in_map.
+  intros d hd. apply hkn. now apply in_map.
 Qed.
 
 (** An environment that answers the lookup of every block with an
@@ -216,7 +230,7 @@ Proof.
   apply skeleton_accepted_block in h' as (kn & m & i & hl & hin & hk & hkn).
   move: h. rw /skeleton_accepted (fix_obligations_lk_lookups (skeleton_lookup_ind Σ)
     (skeleton_lookup_ind Σ') _ kn) //.
-  - intros d hd. apply in_map_iff in hd as [d' [<- hd']]. rw def_kn_guard_skeleton. exact (hkn _ hd').
+  - intros d hd. apply in_map_iff in hd as [d' [<- hd']]. exact (hkn _ hd').
   - apply (hag kn m hl). now exists i.
 Qed.
 
@@ -226,7 +240,20 @@ Lemma fix_obligations_lookups Σ Σ' mfix :
 Proof.
   intros h hag.
   apply skeleton_accepted_block in h as (kn & m & i & hl & hin & hk & hkn).
-  apply (fix_obligations_lk_lookups _ _ _ kn hkn). apply (hag kn m hl). now exists i.
+  have e : lookup_ind Σ' kn = lookup_ind Σ kn by (apply (hag kn m hl); now exists i).
+  destruct (existsb (fun d => match def_kn d with None => true | Some _ => false end) mfix) eqn:hidden.
+  - (* a definition hiding its recursive argument fails the check everywhere *)
+    apply existsb_exists in hidden as [d [hd hn]].
+    destruct (def_kn d) eqn:ek; [discriminate|].
+    rw /fix_obligations /fix_obligations_lk.
+    rw (map_option_out_none _ _ _ hd (def_shape_lk_none (lookup_ind Σ') _ ek)).
+    rw (map_option_out_none _ _ _ hd (def_shape_lk_none (lookup_ind Σ) _ ek)) //.
+  - apply (fix_obligations_lk_lookups _ _ _ kn); [|exact e].
+    intros d hd. destruct (def_kn d) as [kn'|] eqn:ek.
+    + have h := hkn d hd. rw (def_kn_guard_skeleton _ _ ek) in h. exact h.
+    + exfalso. have h : existsb (fun d => match def_kn d with None => true | Some _ => false end) mfix = true.
+      { apply existsb_exists. exists d. rw ek //. }
+      congruence.
 Qed.
 
 Lemma answers_alike_skeleton Σ Σ' :

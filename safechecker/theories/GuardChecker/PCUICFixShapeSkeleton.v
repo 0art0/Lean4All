@@ -171,24 +171,31 @@ Definition def_kn (d : def sort term) : option kername :=
   | _ => None
   end.
 
-Lemma strip_prods_skeleton n t :
-  option_map snd (strip_prods n (annotation_skeleton t)) =
-  option_map (fun x => annotation_skeleton x.2) (strip_prods n t).
+(** The skeleton erases lifts, so it can strip a product spine the original
+    type hides under a lift.  The two strips agree when the original one
+    succeeds: a spine read without lifts reads the same on the skeleton. *)
+Lemma strip_prods_skeleton n t Δ T :
+  strip_prods n t = Some (Δ, T) ->
+  option_map snd (strip_prods n (annotation_skeleton t)) = Some (annotation_skeleton T).
 Proof.
-  induction n in t |- *; [reflexivity|].
-  destruct t; try reflexivity. cbn. specialize (IHn t2).
-  destruct (strip_prods n (annotation_skeleton t2)) as [[]|], (strip_prods n t2) as [[]|];
-    cbn in *; congruence.
+  induction n in t, Δ, T |- *; [now intros [= <- <-]|].
+  destruct t; cbn; try discriminate.
+  destruct (strip_prods n t2) as [[Δ' T']|] eqn:e; cbn; [|discriminate].
+  intros [= <- <-]. have h := IHn _ _ _ e.
+  destruct (strip_prods n (annotation_skeleton t2)) as [[]|]; cbn in h |- *; congruence.
 Qed.
 
-Lemma def_kn_skeleton d : def_kn (skeleton_def d) = def_kn d.
+(** A definition whose declared type exposes its recursive argument at an
+    inductive (no lift on the spine up to and including that domain, as
+    [wf_fixpoint] decomposes it) has the same recursive block as its
+    skeleton. *)
+Lemma def_kn_skeleton d kn : def_kn d = Some kn -> def_kn (skeleton_def d) = Some kn.
 Proof.
   rw /def_kn /skeleton_def /map_def_su /=.
-  have h := strip_prods_skeleton (rarg d) (dtype d).
-  destruct (strip_prods (rarg d) (annotation_skeleton (dtype d))) as [[Δ T]|],
-    (strip_prods (rarg d) (dtype d)) as [[Δ' T']|]; cbn in h; try discriminate; [|reflexivity].
-  injection h as ->. destruct T' as [| | | | |? ? ? A B| | | | | | | | | | |]; try reflexivity.
-  destruct A; reflexivity.
+  destruct (strip_prods (rarg d) (dtype d)) as [[Δ' T']|] eqn:e; [|discriminate].
+  have h := strip_prods_skeleton _ _ _ _ e.
+  destruct (strip_prods (rarg d) (annotation_skeleton (dtype d))) as [[Δ T]|]; cbn in h; [|discriminate].
+  injection h as ->. destruct T'; try discriminate. destruct T'1; try discriminate. exact.
 Qed.
 
 
@@ -211,5 +218,5 @@ Proof.
   destruct A; reflexivity.
 Qed.
 
-Lemma def_kn_guard_skeleton d : def_kn (guard_skeleton_def d) = def_kn d.
-Proof. rw /guard_skeleton_def def_kn_nl def_kn_skeleton //. Qed.
+Lemma def_kn_guard_skeleton d kn : def_kn d = Some kn -> def_kn (guard_skeleton_def d) = Some kn.
+Proof. rw /guard_skeleton_def def_kn_nl. exact (def_kn_skeleton d kn). Qed.
