@@ -24,8 +24,33 @@ Definition nested_template_absent kn depth t :=
     first), the executable counterpart of [nested_rec_flags]. *)
 Definition nested_template_declared (declarations : Ast.Env.global_declarations) (name : kername) : bool :=
   existsb (fun kd => eqb kd.1 name) declarations.
+(** The checker tests declaredness against a set of the declared names,
+    built once per run by the request dispatchers: scanning the declaration
+    list at every binder dominated the inspection cost. *)
+Definition nested_declared_set (declarations : Ast.Env.global_declarations) : KernameSet.t :=
+  fold_left (fun set kd => KernameSet.add kd.1 set) declarations KernameSet.empty.
+Lemma nested_declared_set_mem declarations name :
+  KernameSet.mem name (nested_declared_set declarations) = nested_template_declared declarations name.
+Proof.
+  unfold nested_declared_set, nested_template_declared.
+  enough (forall set, KernameSet.mem name (fold_left (fun set kd => KernameSet.add kd.1 set) declarations set) =
+    KernameSet.mem name set || existsb (fun kd => eqb kd.1 name) declarations) as h.
+  { rewrite h. now rewrite KernameSetFact.empty_b. }
+  induction declarations as [|kd declarations ih]; intro set; cbn.
+  - now rewrite orb_false_r.
+  - rewrite ih, KernameSetFact.add_b.
+    match goal with |- ((?b || _) || _) = _ => assert (hb : b = (kd.1 == name)); [|rewrite hb] end.
+    + unfold KernameSetFact.eqb.
+      destruct (eqb_spec kd.1 name) as [<-|ne];
+        repeat match goal with |- context [if ?c then _ else _] => destruct c end;
+        try contradiction; try reflexivity; symmetry; apply eqb_refl.
+    + destruct (KernameSet.mem name set); cbn [orb];
+        [now rewrite orb_true_r|rewrite orb_false_r; reflexivity].
+Qed.
+Definition nested_template_recursive_in (declared : KernameSet.t) (A : Ast.term) : bool :=
+  negb (template_all_ind_occ (fun name => KernameSet.mem name declared) A).
 Definition nested_template_recursive declarations (A : Ast.term) : bool :=
-  negb (template_all_ind_occ (nested_template_declared declarations) A).
+  nested_template_recursive_in (nested_declared_set declarations) A.
 (** [t] mentions no recursive enclosing binder ([nested_capture_free_flags]). *)
 Fixpoint nested_template_capture_free (rec : list bool) (k : nat) (t : Ast.term) : bool :=
   match rec with
@@ -221,12 +246,12 @@ if nested_template_abstraction_shortcut owner parameters t then o_ret (Some t) e
      end
    end.
 
-Definition nested_template_argument_body declarations kn block_instance arities heads bound rec depth t :
+Definition nested_template_argument_body declarations declared kn block_instance arities heads bound rec depth t :
  orec nested_template_request nested_template_response (bool) :=
 if nested_template_absent kn depth t then o_ret true else
    match t with
    | Ast.tProd _ A B => if nested_template_absent kn depth A
-     then nested_template_call (nt_argument heads bound (nested_template_recursive declarations A :: rec) (S depth) B) o_ret else o_ret false
+     then nested_template_call (nt_argument heads bound (nested_template_recursive_in declared A :: rec) (S depth) B) o_ret else o_ret false
    | Ast.tLetIn _ b _ B => nested_template_call (nt_argument heads bound rec depth (Ast.subst0 [b] B)) o_ret
    | _ =>
      let '(head,args) := AstUtils.decompose_app t in
@@ -244,11 +269,11 @@ if nested_template_absent kn depth t then o_ret true else
      end
    end.
 
-Definition nested_template_constructor_body declarations kn heads bound rec depth head u (reduce : bool) (t : Ast.term) :
+Definition nested_template_constructor_body declarations declared kn heads bound rec depth head u (reduce : bool) (t : Ast.term) :
  orec nested_template_request nested_template_response (bool) :=
 match t with
    | Ast.tProd _ A B => nested_template_call (nt_argument heads bound rec depth A) (fun accepted =>
-     if accepted then nested_template_call (nt_constructor heads bound (nested_template_recursive declarations A :: rec) (S depth) head u reduce B) o_ret else o_ret false)
+     if accepted then nested_template_call (nt_constructor heads bound (nested_template_recursive_in declared A :: rec) (S depth) head u reduce B) o_ret else o_ret false)
    | Ast.tLetIn _ b _ B => nested_template_call (nt_constructor heads bound rec depth head u reduce (Ast.subst0 [b] B)) o_ret
    | _ =>
      let '(h,args) := AstUtils.decompose_app t in
@@ -261,15 +286,16 @@ match t with
      else o_ret false
    end.
 
-Definition nested_template_body declarations kn block_instance arities
- (q : nested_template_request) :
+Definition nested_template_body declarations kn block_instance arities :
+ forall q : nested_template_request,
  orec nested_template_request nested_template_response (nested_template_response q) :=
+ let declared := nested_declared_set declarations in fun q =>
  match q as q return orec nested_template_request nested_template_response (nested_template_response q) with
  | nt_fresh candidate heads args sources => nested_template_fresh_body declarations kn candidate heads args sources
  | nt_uniform args parameters => nested_template_uniform_body declarations args parameters
  | nt_abstract owner marker u nrec parameters t => nested_template_abstraction_body declarations owner marker u nrec parameters t
- | nt_argument heads bound rec depth t => nested_template_argument_body declarations kn block_instance arities heads bound rec depth t
- | nt_constructor heads bound rec depth head u reduce t => nested_template_constructor_body declarations kn heads bound rec depth head u reduce t
+ | nt_argument heads bound rec depth t => nested_template_argument_body declarations declared kn block_instance arities heads bound rec depth t
+ | nt_constructor heads bound rec depth head u reduce t => nested_template_constructor_body declarations declared kn heads bound rec depth head u reduce t
  end.
 
 Definition template_nested_positivity declarations kn u arities :=

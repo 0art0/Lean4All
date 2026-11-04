@@ -41,7 +41,7 @@ Lemma nested_typed_exhaustive_argument_step_post heads bound rec depth t next
  nested_orec_post post (worker (nt_argument heads bound rec depth t))(fun result=>result=true).
 Proof.
  pose proof(nested_template_reduct_selected _ _ _ (nested_inspection_reduct_selected _ _ _ _ _ reduced)) as selected.
- change(nested_orec_post post (nested_exhaustive_argument_body_with declarations kn instance arities search heads bound rec depth t)(fun result=>result=true)).
+ change(nested_orec_post post (nested_exhaustive_argument_body_with declarations (nested_declared_set declarations) kn instance arities search heads bound rec depth t)(fun result=>result=true)).
  unfold nested_exhaustive_argument_body_with.
  destruct(nested_template_absent kn depth t); [constructor|].
  assert(fallback:nested_orec_post post
@@ -67,7 +67,7 @@ Lemma nested_typed_exhaustive_argument_occurrence_post heads bound rec depth ind
  (absent:forallb(nested_template_absent kn depth) args=true) :
  nested_orec_post post (worker (nt_argument heads bound rec depth (Ast.mkApps(Ast.tInd ind u) args)))(fun result=>result=true).
 Proof.
- change(nested_orec_post post (nested_exhaustive_argument_body_with declarations kn instance arities search heads bound rec depth
+ change(nested_orec_post post (nested_exhaustive_argument_body_with declarations (nested_declared_set declarations) kn instance arities search heads bound rec depth
    (Ast.mkApps(Ast.tInd ind u) args))(fun result=>result=true)).
  unfold nested_exhaustive_argument_body_with.
  destruct(nested_template_absent kn depth (Ast.mkApps(Ast.tInd ind u) args)); [constructor|].
@@ -86,7 +86,7 @@ Lemma nested_typed_exhaustive_container_step_post heads bound rec depth head u t
  nested_orec_post post (worker (nt_constructor heads bound rec depth head u true t))(fun result=>result=true).
 Proof.
  pose proof(nested_template_reduct_selected _ _ _ (nested_inspection_reduct_selected _ _ _ _ _ reduced)) as selected.
- change(nested_orec_post post(nested_template_constructor_body declarations kn heads bound rec depth head u true t)(fun result=>result=true)).
+ change(nested_orec_post post(nested_template_constructor_body declarations (nested_declared_set declarations) kn heads bound rec depth head u true t)(fun result=>result=true)).
  unfold nested_template_constructor_body.
  assert(fallback:nested_orec_post post
   (let '(h,args):=AstUtils.decompose_app t in
@@ -163,7 +163,7 @@ Lemma nested_typed_exhaustive_argument_open_post heads bound rec depth ind u arg
  (foreign:ind.(inductive_mind)<>kn)
  (opened:nested_orec_post post(nested_exhaustive_open_with declarations kn search heads bound rec depth ind u args)
    (fun result=>result=true)):
- nested_orec_post post(nested_exhaustive_argument_body_with declarations kn instance arities search heads bound rec depth
+ nested_orec_post post(nested_exhaustive_argument_body_with declarations (nested_declared_set declarations) kn instance arities search heads bound rec depth
    (Ast.mkApps(Ast.tInd ind u)args))(fun result=>result=true).
 Proof.
  unfold nested_exhaustive_argument_body_with. rw present.

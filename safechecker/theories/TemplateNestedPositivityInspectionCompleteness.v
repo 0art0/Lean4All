@@ -37,7 +37,7 @@ Lemma nested_argument_absent_complete declarations kn instance arities heads bou
 Proof.
  unfold graph. apply orec_returns_graph.
  change(orec_returns(nested_template_body declarations kn instance arities)
-  (nested_template_argument_body declarations kn instance arities heads bound rec depth t) true).
+  (nested_template_argument_body declarations (nested_declared_set declarations) kn instance arities heads bound rec depth t) true).
  unfold nested_template_argument_body. rw absent. constructor.
 Qed.
 
@@ -51,7 +51,7 @@ Proof.
  { apply existsb_exists. exists(ind,u). split; [exact active|apply eqb_refl]. }
  unfold graph. apply orec_returns_graph.
  change(orec_returns(nested_template_body declarations kn instance arities)
-  (nested_template_argument_body declarations kn instance arities heads bound rec depth(Ast.mkApps(Ast.tInd ind u) args)) true).
+  (nested_template_argument_body declarations (nested_declared_set declarations) kn instance arities heads bound rec depth(Ast.mkApps(Ast.tInd ind u) args)) true).
  unfold nested_template_argument_body.
  destruct(nested_template_absent kn depth(Ast.mkApps(Ast.tInd ind u) args)); [constructor|].
  destruct args as [|a args]; cbn[Ast.mkApps AstUtils.decompose_app] in absent |- *;

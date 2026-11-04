@@ -167,7 +167,7 @@ Proof.
  induction accessible as [q children ih]. intro inspected.
  destruct q; cbn[nested_inspection_request] in inspected; try contradiction.
  - assert(total:exists result, orec_returns worker
-     (nested_template_argument_body declarations kn instance arities heads bound rec depth t) result).
+     (nested_template_argument_body declarations (nested_declared_set declarations) kn instance arities heads bound rec depth t) result).
    { unfold nested_template_argument_body.
      destruct(nested_template_absent kn depth t) eqn:present; [exists true; constructor|].
      assert(reduce_total:exists result, orec_returns worker
@@ -202,7 +202,7 @@ Proof.
    destruct total as [result checked]. exists result.
    unfold graph. now apply orec_returns_graph.
  - assert(total:exists result, orec_returns worker
-     (nested_template_constructor_body declarations kn heads bound rec depth head u reduce t) result).
+     (nested_template_constructor_body declarations (nested_declared_set declarations) kn heads bound rec depth head u reduce t) result).
    { unfold nested_template_constructor_body.
      assert(reduce_total:exists result, orec_returns worker
        (if reduce then match nested_inspection_reduct declarations kn heads t with

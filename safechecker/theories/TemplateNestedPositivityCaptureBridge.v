@@ -37,9 +37,9 @@ Lemma nested_template_recursive_spec Σ raw na s A :
   trans_global_decls Σ.(declarations) = Some raw ->
   nested_template_recursive raw (trans A) = nested_recursive_decl Σ (vass na s A).
 Proof.
-  intro translated. unfold nested_template_recursive, nested_recursive_decl. cbn.
+  intro translated. unfold nested_template_recursive, nested_template_recursive_in, nested_recursive_decl. cbn.
   rw all_ind_occ_trans. f_equal. apply all_ind_occ_ext. intro name.
-  now apply nested_template_declared_spec.
+  rw nested_declared_set_mem. now apply nested_template_declared_spec.
 Qed.
 
 Lemma nested_template_capture_free_spec flags k t :
@@ -62,8 +62,8 @@ Proof. intros translated name. exact (nested_template_declared_spec Σ raw name 
 Lemma nested_template_recursive_agree declarations Σ (agree : nested_declared_agree declarations Σ) na s A :
   nested_template_recursive declarations (trans A) = nested_recursive_decl Σ (vass na s A).
 Proof.
-  unfold nested_template_recursive, nested_recursive_decl. cbn.
-  rw all_ind_occ_trans. f_equal. apply all_ind_occ_ext. exact agree.
+  unfold nested_template_recursive, nested_template_recursive_in, nested_recursive_decl. cbn.
+  rw all_ind_occ_trans. f_equal. apply all_ind_occ_ext. intro name. rw nested_declared_set_mem. exact (agree name).
 Qed.
 
 (** Extending the context by an assumption extends the recursiveness flags by the

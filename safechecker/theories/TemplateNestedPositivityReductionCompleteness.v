@@ -23,7 +23,7 @@ Lemma nested_container_step_complete heads bound rec depth head u t next
 Proof.
  pose proof(nested_template_reduct_selected _ _ _ (nested_inspection_reduct_selected _ _ _ _ _ reduced)) as selected.
  unfold graph. apply orec_returns_graph.
- change(orec_returns worker(nested_template_constructor_body declarations kn heads bound rec depth head u true t) true).
+ change(orec_returns worker(nested_template_constructor_body declarations (nested_declared_set declarations) kn heads bound rec depth head u true t) true).
  unfold nested_template_constructor_body.
  assert(fallback:orec_returns worker
   (let '(h,args):=AstUtils.decompose_app t in

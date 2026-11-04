@@ -66,12 +66,12 @@ Definition nested_exhaustive_open_with declarations kn search heads bound rec de
    else o_ret false
  end.
 
-Definition nested_exhaustive_argument_body_with declarations kn block_instance arities search heads bound rec depth t :
+Definition nested_exhaustive_argument_body_with declarations declared kn block_instance arities search heads bound rec depth t :
  orec nested_template_request nested_template_response (bool) :=
 if nested_template_absent kn depth t then o_ret true else
    match t with
    | Ast.tProd _ A B => if nested_template_absent kn depth A
-     then nested_template_call (nt_argument heads bound (nested_template_recursive declarations A :: rec) (S depth) B) o_ret else o_ret false
+     then nested_template_call (nt_argument heads bound (nested_template_recursive_in declared A :: rec) (S depth) B) o_ret else o_ret false
    | Ast.tLetIn _ b _ B => nested_template_call (nt_argument heads bound rec depth (Ast.subst0 [b] B)) o_ret
    | _ =>
      let '(head,args) := AstUtils.decompose_app t in
@@ -95,15 +95,16 @@ Definition nested_exhaustive_prefixes declarations kn instance arities:=
  nested_exhaustive_prefixes_with(nested_reduction_constructor_search declarations kn instance arities).
 Definition nested_exhaustive_open declarations kn instance arities:=
  nested_exhaustive_open_with declarations kn(nested_reduction_constructor_search declarations kn instance arities).
-Definition nested_exhaustive_argument_body declarations kn instance arities:=
- nested_exhaustive_argument_body_with declarations kn instance arities
+Definition nested_exhaustive_argument_body declarations declared kn instance arities:=
+ nested_exhaustive_argument_body_with declarations declared kn instance arities
    (nested_reduction_constructor_search declarations kn instance arities).
 
-Definition nested_exhaustive_body declarations kn instance arities
- (request:nested_template_request):orec nested_template_request nested_template_response(nested_template_response request):=
+Definition nested_exhaustive_body declarations kn instance arities:
+ forall request:nested_template_request,orec nested_template_request nested_template_response(nested_template_response request):=
+ let declared:=nested_declared_set declarations in fun request=>
  match request as q return orec nested_template_request nested_template_response(nested_template_response q) with
- | nt_argument heads bound rec depth t=>nested_exhaustive_argument_body declarations kn instance arities heads bound rec depth t
- | nt_constructor heads bound rec depth head u reduce t=>nested_template_constructor_body declarations kn heads bound rec depth head u reduce t
+ | nt_argument heads bound rec depth t=>nested_exhaustive_argument_body declarations declared kn instance arities heads bound rec depth t
+ | nt_constructor heads bound rec depth head u reduce t=>nested_template_constructor_body declarations declared kn heads bound rec depth head u reduce t
  | nt_abstract owner marker u nrec parameters t=>o_lift(template_nested_positivity declarations kn instance arities(nt_abstract owner marker u nrec parameters t))
  | nt_uniform args parameters=>o_lift(template_nested_positivity declarations kn instance arities(nt_uniform args parameters))
  | nt_fresh candidate heads args sources=>o_lift(template_nested_positivity declarations kn instance arities(nt_fresh candidate heads args sources))

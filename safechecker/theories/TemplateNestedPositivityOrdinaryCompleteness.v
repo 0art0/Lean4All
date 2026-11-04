@@ -65,7 +65,7 @@ Lemma nested_argument_step_complete heads bound rec depth t next
 Proof.
  pose proof(nested_template_reduct_selected _ _ _ (nested_inspection_reduct_selected _ _ _ _ _ reduced)) as selected.
  unfold graph. apply orec_returns_graph.
- change(orec_returns worker (nested_template_argument_body declarations kn instance arities heads bound rec depth t) true).
+ change(orec_returns worker (nested_template_argument_body declarations (nested_declared_set declarations) kn instance arities heads bound rec depth t) true).
  unfold nested_template_argument_body.
  destruct(nested_template_absent kn depth t); [constructor|].
  assert(fallback:orec_returns worker
@@ -92,7 +92,7 @@ Lemma nested_argument_occurrence_complete heads bound rec depth ind u args
  graph worker (nt_argument heads bound rec depth (Ast.mkApps(Ast.tInd ind u) args)) true.
 Proof.
  unfold graph. apply orec_returns_graph.
- change(orec_returns worker (nested_template_argument_body declarations kn instance arities heads bound rec depth
+ change(orec_returns worker (nested_template_argument_body declarations (nested_declared_set declarations) kn instance arities heads bound rec depth
    (Ast.mkApps(Ast.tInd ind u) args)) true).
  unfold nested_template_argument_body.
  destruct(nested_template_absent kn depth (Ast.mkApps(Ast.tInd ind u) args)); [constructor|].

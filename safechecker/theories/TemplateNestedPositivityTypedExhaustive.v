@@ -59,12 +59,13 @@ Definition nested_typed_constructor_search declarations global_constraints:neste
  nested_typed_candidate_preferred declarations(nested_typed_container_reader declarations global_constraints md)
    ind marker(nested_template_instance md)nrec(nested_typed_parameter_context md.(Ast.Env.ind_params))
    formal source check.
-Definition nested_typed_exhaustive_body declarations global_constraints kn instance arities
- (request:nested_template_request):orec nested_template_request nested_template_response(nested_template_response request):=
+Definition nested_typed_exhaustive_body declarations global_constraints kn instance arities:
+ forall request:nested_template_request,orec nested_template_request nested_template_response(nested_template_response request):=
+ let declared:=nested_declared_set declarations in fun request=>
  match request as q return orec nested_template_request nested_template_response(nested_template_response q)with
- |nt_argument heads bound rec depth t=>nested_exhaustive_argument_body_with declarations kn instance arities
+ |nt_argument heads bound rec depth t=>nested_exhaustive_argument_body_with declarations declared kn instance arities
    (nested_typed_constructor_search declarations global_constraints)heads bound rec depth t
- |nt_constructor heads bound rec depth head u reduce t=>nested_template_constructor_body declarations kn heads bound rec depth head u reduce t
+ |nt_constructor heads bound rec depth head u reduce t=>nested_template_constructor_body declarations declared kn heads bound rec depth head u reduce t
  |nt_fresh candidate heads args sources=>nested_template_fresh_body declarations kn candidate heads args sources
  (* Typed abstraction/uniformity run through the context-aware provider; these
     obsolete, context-free request variants cannot call the raw helpers. *)

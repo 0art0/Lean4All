@@ -123,7 +123,7 @@ Lemma nested_exhaustive_argument_open_complete heads bound rec depth ind u args
  graph worker(nt_argument heads bound rec depth(Ast.mkApps(Ast.tInd ind u) args)) true.
 Proof.
  unfold graph. apply orec_returns_graph.
- change(orec_returns worker (nested_exhaustive_argument_body declarations kn instance arities heads bound rec depth
+ change(orec_returns worker (nested_exhaustive_argument_body declarations (nested_declared_set declarations) kn instance arities heads bound rec depth
    (Ast.mkApps(Ast.tInd ind u) args)) true).
  unfold nested_exhaustive_argument_body, nested_exhaustive_argument_body_with. rw present.
  destruct args as [|arg args]; cbn[Ast.mkApps AstUtils.decompose_app]; rw inactive;

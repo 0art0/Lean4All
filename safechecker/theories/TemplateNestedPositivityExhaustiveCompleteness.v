@@ -41,7 +41,7 @@ Lemma nested_exhaustive_argument_step_complete heads bound rec depth t next
 Proof.
  pose proof(nested_template_reduct_selected _ _ _ (nested_inspection_reduct_selected _ _ _ _ _ reduced)) as selected.
  unfold graph. apply orec_returns_graph.
- change(orec_returns worker (nested_exhaustive_argument_body declarations kn instance arities heads bound rec depth t) true).
+ change(orec_returns worker (nested_exhaustive_argument_body declarations (nested_declared_set declarations) kn instance arities heads bound rec depth t) true).
  unfold nested_exhaustive_argument_body, nested_exhaustive_argument_body_with.
  destruct(nested_template_absent kn depth t); [constructor|].
  assert(fallback:orec_returns worker
@@ -68,7 +68,7 @@ Lemma nested_exhaustive_argument_occurrence_complete heads bound rec depth ind u
  graph worker (nt_argument heads bound rec depth (Ast.mkApps(Ast.tInd ind u) args)) true.
 Proof.
  unfold graph. apply orec_returns_graph.
- change(orec_returns worker (nested_exhaustive_argument_body declarations kn instance arities heads bound rec depth
+ change(orec_returns worker (nested_exhaustive_argument_body declarations (nested_declared_set declarations) kn instance arities heads bound rec depth
    (Ast.mkApps(Ast.tInd ind u) args)) true).
  unfold nested_exhaustive_argument_body, nested_exhaustive_argument_body_with.
  destruct(nested_template_absent kn depth (Ast.mkApps(Ast.tInd ind u) args)); [constructor|].
@@ -87,7 +87,7 @@ Lemma nested_exhaustive_container_step_complete heads bound rec depth head u t n
 Proof.
  pose proof(nested_template_reduct_selected _ _ _ (nested_inspection_reduct_selected _ _ _ _ _ reduced)) as selected.
  unfold graph. apply orec_returns_graph.
- change(orec_returns worker(nested_template_constructor_body declarations kn heads bound rec depth head u true t) true).
+ change(orec_returns worker(nested_template_constructor_body declarations (nested_declared_set declarations) kn heads bound rec depth head u true t) true).
  unfold nested_template_constructor_body.
  assert(fallback:orec_returns worker
   (let '(h,args):=AstUtils.decompose_app t in
@@ -109,7 +109,7 @@ Lemma nested_exhaustive_argument_absent_complete declarations kn instance aritie
 Proof.
  unfold graph. apply orec_returns_graph.
  change(orec_returns(nested_exhaustive_body declarations kn instance arities)
-  (nested_exhaustive_argument_body declarations kn instance arities heads bound rec depth t) true).
+  (nested_exhaustive_argument_body declarations (nested_declared_set declarations) kn instance arities heads bound rec depth t) true).
  unfold nested_exhaustive_argument_body, nested_exhaustive_argument_body_with. rw absent. constructor.
 Qed.
 
@@ -123,7 +123,7 @@ Proof.
  { apply existsb_exists. exists(ind,u). split; [exact active|apply eqb_refl]. }
  unfold graph. apply orec_returns_graph.
  change(orec_returns(nested_exhaustive_body declarations kn instance arities)
-  (nested_exhaustive_argument_body declarations kn instance arities heads bound rec depth(Ast.mkApps(Ast.tInd ind u) args)) true).
+  (nested_exhaustive_argument_body declarations (nested_declared_set declarations) kn instance arities heads bound rec depth(Ast.mkApps(Ast.tInd ind u) args)) true).
  unfold nested_exhaustive_argument_body, nested_exhaustive_argument_body_with.
  destruct(nested_template_absent kn depth(Ast.mkApps(Ast.tInd ind u) args)); [constructor|].
  destruct args as [|a args]; cbn[Ast.mkApps AstUtils.decompose_app] in absent |- *;
