@@ -1478,7 +1478,13 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
     | pos_arg_red ty ty' :
       positivity_red Σ Γ ty ty' ->
       positive_cstr_arg Σ kn mdecl Γ ty' ->
-      positive_cstr_arg Σ kn mdecl Γ ty.
+      positive_cstr_arg Σ kn mdecl Γ ty
+
+    (** An explicit universe lift is read through: [tUp s s' A] is the code
+        [A] seen in a larger sort, and has the occurrences of [A]. *)
+    | pos_arg_up s s' ty :
+      positive_cstr_arg Σ kn mdecl Γ ty ->
+      positive_cstr_arg Σ kn mdecl Γ (tUp s s' ty).
 
     (** A constructor type [t] is positive w.r.t. an inductive block [kn],
       [mdecl] and inductive [i] when it's zeta normal-form is of the shape
@@ -1589,7 +1595,11 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
     | anc_reduction parameters Γ t reduct abstracted :
         positivity_red Σ Γ t reduct ->
         abstract_nested_constructor Σ owner marker u nrec parameters Γ reduct abstracted ->
-        abstract_nested_constructor Σ owner marker u nrec parameters Γ t abstracted.
+        abstract_nested_constructor Σ owner marker u nrec parameters Γ t abstracted
+    | anc_up parameters Γ s s' A A' :
+        abstract_nested_constructor Σ owner marker u nrec parameters Γ A A' ->
+        abstract_nested_constructor Σ owner marker u nrec parameters Γ
+          (tUp s s' A) (tUp s s' A').
 
     (** Proof-aware abstraction uses typed conversion for uniform parameters.
         Reflexive comparisons retain typing evidence without tying positivity
@@ -1638,7 +1648,12 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
         nested_comparison_nonproof Σ Γ t ->
         positivity_red Σ Γ t reduct ->
         comparison_abstract_nested_constructor Σ owner marker u nrec parameters Γ reduct abstracted ->
-        comparison_abstract_nested_constructor Σ owner marker u nrec parameters Γ t abstracted.
+        comparison_abstract_nested_constructor Σ owner marker u nrec parameters Γ t abstracted
+    | canc_up parameters Γ s s' A A' :
+        nested_comparison_nonproof Σ Γ (tUp s s' A) ->
+        comparison_abstract_nested_constructor Σ owner marker u nrec parameters Γ A A' ->
+        comparison_abstract_nested_constructor Σ owner marker u nrec parameters Γ
+          (tUp s s' A) (tUp s s' A').
 
     (** Eliminate parameter lets once, retaining only parameter assumptions. *)
     Definition nested_constructor_source kn md body cd :=
@@ -1715,6 +1730,10 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
               (nested_constructor_instance u (firstn container.(ind_npars) args) abstracted))
             body.(ind_ctors)) ->
         nested_positive_argument Σ kn md heads Γ (tInd ind u args)
+    (** An explicit universe lift is read through. *)
+    | npa_up heads Γ s s' A :
+        nested_positive_argument Σ kn md heads Γ A ->
+        nested_positive_argument Σ kn md heads Γ (tUp s s' A)
     with nested_positive_container (Σ : global_env_ext) (kn : kername)
         (md : mutual_inductive_body) :
         list nesting_head -> context -> inductive -> Instance.t -> term -> Type :=
@@ -1762,6 +1781,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
       - now apply npa_let.
       - eapply npa_product; [eassumption|apply IHX].
       - eapply npa_reduction; [eassumption|apply IHX].
+      - now apply npa_up.
     Qed.
 
     Theorem positive_constructor_is_nested Σ kn md i Γ t :
@@ -1828,6 +1848,10 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
               (nested_constructor_instance u (firstn container.(ind_npars) args) abstracted))
             body.(ind_ctors)) ->
         comparison_positive_argument Σ kn md heads Γ (tInd ind u args)
+    (** An explicit universe lift is read through. *)
+    | cpa_up heads Γ s s' A :
+        comparison_positive_argument Σ kn md heads Γ A ->
+        comparison_positive_argument Σ kn md heads Γ (tUp s s' A)
     with comparison_positive_container (Σ : global_env_ext) (kn : kername)
         (md : mutual_inductive_body) :
         list nesting_head -> context -> inductive -> Instance.t -> term -> Type :=
@@ -1875,6 +1899,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
       - now apply cpa_let.
       - eapply cpa_product; [eassumption|apply IHX].
       - eapply cpa_reduction; [eassumption|apply IHX].
+      - now apply cpa_up.
     Qed.
 
     Theorem positive_constructor_is_comparison_nested Σ kn md i Γ t :
@@ -2448,6 +2473,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
     - now apply pos_arg_let.
     - now apply pos_arg_ass.
     - eapply pos_arg_red; [apply hr|]; eassumption.
+    - now apply pos_arg_up.
   Qed.
 
   Lemma positive_cstr_red_impl {positivity_reduction : PositivityReduction}
@@ -2486,7 +2512,8 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
         parameters Γ ind v args outputs nonproof different children |
         parameters Γ na sA sB A B A' B' nonproof domain codomain |
         parameters Γ na sA sB A B b A' b' nonproof domain body |
-        parameters Γ t reduct output nonproof reduced rest].
+        parameters Γ t reduct output nonproof reduced rest |
+        parameters Γ s s' A A' nonproof inner].
       - now apply canc_closed.
       - apply canc_recursive; [now apply nested_comparison_nonproof_impl | | exact absent].
         eapply All2_impl; [exact uniform |]. intros a b [A compared]. exists A. now apply comparison.
@@ -2496,6 +2523,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
       - apply canc_product; [now apply nested_comparison_nonproof_impl | eapply transport | eapply transport]; eassumption.
       - apply canc_lambda; [now apply nested_comparison_nonproof_impl | eapply transport | eapply transport]; eassumption.
       - eapply canc_reduction; [now apply nested_comparison_nonproof_impl | now apply reduction | eapply transport; exact rest].
+      - apply canc_up; [now apply nested_comparison_nonproof_impl | eapply transport; exact inner].
     Qed.
   End ComparisonAbstractionTransport.
 
@@ -2515,7 +2543,8 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
         parameters Γ ind v args args' different children |
         parameters Γ na sA sB A B A' B' domain codomain |
         parameters Γ na sA sB A B b A' b' domain body |
-        parameters Γ t reduct abstracted reduced rest].
+        parameters Γ t reduct abstracted reduced rest |
+        parameters Γ s s' A A' inner].
       - now apply anc_closed.
       - apply anc_recursive; [|exact absent].
         eapply All2_impl; [exact uniform|]. intros x y red. now apply hr.
@@ -2526,6 +2555,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
       - apply anc_product; [eapply transport; exact domain|eapply transport; exact codomain].
       - apply anc_lambda; [eapply transport; exact domain|eapply transport; exact body].
       - eapply anc_reduction; [apply hr; exact reduced|eapply transport; exact rest].
+      - apply anc_up. eapply transport; exact inner.
     Qed.
 
     Context (hd : forall ind container body, declared_inductive Σ ind container body ->
@@ -2547,7 +2577,8 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
           heads Γ t reduct reduced rest |
           heads Γ ind u args active absent |
           heads Γ ind u args container body nrec declared single independent zero foreign
-            parameters prefix count absent closed constructors].
+            parameters prefix count absent closed constructors |
+          heads Γ s s' A inner].
         + now apply npa_closed.
         + eapply npa_recursive; eassumption.
         + apply npa_product; [exact absent|eapply nested_positive_argument_impl; exact codomain].
@@ -2565,6 +2596,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
                destruct payload as [abstracted [abstracted_ok checked]]. exists abstracted. split.
                ++ eapply abstract_nested_constructor_red_impl; eassumption.
                ++ eapply nested_positive_container_impl; exact checked.
+        + apply npa_up. eapply nested_positive_argument_impl; exact inner.
       - destruct positive as [heads Γ marker u args absent |
           heads Γ marker u na sA sB A B domain codomain |
           heads Γ marker u na s b A B T rest |
@@ -2616,7 +2648,8 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
           heads Γ t reduct reduced rest |
           heads Γ ind u args active absent |
           heads Γ ind u args container body nrec declared single independent zero foreign
-            parameters prefix count absent closed constructors].
+            parameters prefix count absent closed constructors |
+          heads Γ s s' A inner].
         + now apply cpa_closed.
         + eapply cpa_recursive; eassumption.
         + apply cpa_product; [exact absent|eapply comparison_positive_argument_impl; exact codomain].
@@ -2634,6 +2667,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
                destruct payload as [abstracted [abstracted_ok checked]]. exists abstracted. split.
                ++ eapply comparison_abstract_nested_constructor_impl; [apply hc | apply ha | exact abstracted_ok].
                ++ eapply comparison_positive_container_impl; exact checked.
+        + apply cpa_up. eapply comparison_positive_argument_impl; exact inner.
       - destruct positive as [heads Γ marker u args absent |
           heads Γ marker u na sA sB A B domain codomain |
           heads Γ marker u na s b A B T rest |

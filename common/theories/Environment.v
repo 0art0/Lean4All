@@ -44,6 +44,9 @@ Module Type Term.
       is what makes the representation of an inductive type unique. *)
   Parameter Inline tRel : nat -> term.
   Parameter Inline tSort : Sort.t -> term.
+  (** The explicit universe lift [tUp s s' A] of a code [A : tSort s] to
+      [tSort s'].  Positivity reads through it. *)
+  Parameter Inline tUp : Sort.t -> Sort.t -> term -> term.
   Parameter Inline tProd : aname -> Sort.t -> Sort.t -> term -> term -> term.
   Parameter Inline tLambda : aname -> Sort.t -> Sort.t -> term -> term -> term -> term.
   Parameter Inline tLetIn : aname -> Sort.t -> term -> term -> term -> term -> term.
