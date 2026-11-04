@@ -558,44 +558,94 @@ Qed.
 
 End RecursiveDriver.
 
+
+(** The (argument, declared sort) pairs a telescope walk visits: a local
+    definition consumes no argument, an assumption consumes the next one. *)
+Fixpoint telescope_arg_sorts (tel : context) (args : list term) : list (term * sort) :=
+  match tel, args with
+  | {| decl_body := Some _ |} :: tel, args => telescope_arg_sorts tel args
+  | {| decl_body := None; decl_sort := sd |} :: tel, a :: args => (a, sd) :: telescope_arg_sorts tel args
+  | _, _ => []
+  end.
+
+Definition telescope_sorts_related {cf : checker_flags} (Σ : global_env_ext) (d d' : context_decl) : Prop :=
+  (decl_body d = None <-> decl_body d' = None) /\ normal_sort_eqb Σ d.(decl_sort) d'.(decl_sort) = true.
+
+Lemma telescope_arg_sorts_related {cf : checker_flags} {Σ : global_env_ext} tel tel' args
+    (related : Forall2 (telescope_sorts_related Σ) tel tel') b sd
+    (member : List.In (b, sd) (telescope_arg_sorts tel args)) :
+  exists sd', List.In (b, sd') (telescope_arg_sorts tel' args) /\ normal_sort_eqb Σ sd sd' = true.
+Proof.
+ revert args member. induction related as [|d d' tel tel' [bodies sorts] related IH]; intros args member.
+ - destruct args; contradiction.
+ - destruct d as [na [body|] T s], d' as [na' [body'|] T' s']; cbn in bodies, sorts.
+   + exact (IH args member).
+   + exfalso. destruct bodies as [_ h]. discriminate (h eq_refl).
+   + exfalso. destruct bodies as [h _]. discriminate (h eq_refl).
+   + destruct args as [|a args]; [contradiction|].
+     destruct member as [same|member].
+     * injection same as <- <-. exists s'. split; [now left|exact sorts].
+     * destruct (IH args member) as [sd' [m e]]. exists sd'. split; [now right|exact e].
+Qed.
+
+Lemma telescope_sorts_instances {cf : checker_flags} {Σ : global_env_ext} {u u'}
+    (instances : cmp_universe_instance (compare_universe Σ Conv) u u') (Γ : context) :
+  Forall2 (telescope_sorts_related Σ) (subst_instance u Γ) (subst_instance u' Γ).
+Proof.
+ induction Γ as [|d Γ IH]; constructor; [|exact IH].
+ split.
+ - destruct d as [na [body|] T s]; cbn; split; discriminate || reflexivity.
+ - cbn. exact (origin_sorts_instances instances _).
+Qed.
+
+Ltac telescope_sorts_aligned instances :=
+  unfold cstr_telescope, ind_telescope;
+  repeat first
+    [ apply Forall2_rev
+    | apply Forall2_app
+    | exact (telescope_sorts_instances instances _) ].
+
 Section ArgumentLookup.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥).
 
-Lemma find_retained_argument_prefix_total (parent : view_problem (Σ := Σ)) Γ target Δ tel s args
+Lemma find_retained_argument_prefix_total (parent : view_problem (Σ := Σ)) Γ target wanted Δ tel s args
     (hsub : ∥ conv_subslet2 (Σ := Σ) Γ s s Δ Δ ∥)
     (hwf : ∥ wf_local Σ (Γ ,,, Δ ,,, List.rev tel) ∥)
     (typed : ∥ ctx_inst (typing Σ) Γ args (subst_telescope s 0 tel) ∥)
     (covered : retained_args_covered parent Γ args (subst_telescope s 0 tel))
     (supported : view_problem_supported parent)
-    (member : List.In target args) :
- find_retained_argument_prefix wfΣ parent Γ target Δ tel s args hsub hwf typed covered supported <> None.
+    (member : exists sd', List.In (target, sd') (telescope_arg_sorts tel args) /\
+      normal_sort_eqb Σ wanted sd' = true) :
+ find_retained_argument_prefix wfΣ parent Γ target wanted Δ tel s args hsub hwf typed covered supported <> None.
 Proof.
  revert Δ s args hsub hwf typed covered member.
  induction tel as [|decl tel IH]; intros Δ s args hsub hwf typed covered member.
- - destruct typed as [typed]. cbn [subst_telescope] in typed. inversion typed; subst. contradiction.
+ - destruct member as [sd' [m _]]. destruct args; contradiction.
  - destruct decl as [na [body|] T sd].
    + cbn [find_retained_argument_prefix]. apply IH. exact member.
-   + destruct args as [|a args]; [contradiction|].
-     destruct (Classes.eq_dec a target) as [same|different].
-     * subst target. cbn [find_retained_argument_prefix].
-       eapply boolean_check_progress; [apply eqb_refl|intro evidence; discriminate].
-     * assert (notSame : eqb a target = false).
-       { destruct (eqb a target) eqn:checked; [|reflexivity].
-         exfalso. apply different. exact (eqb_eq _ _ checked). }
-       assert (tailMember : List.In target args).
-       { destruct member as [same|member]; [contradiction|exact member]. }
+   + destruct args as [|a args]; [destruct member as [sd' [m _]]; contradiction|].
+     destruct (eqb a target && normal_sort_eqb Σ wanted sd) eqn:checked.
+     * cbn [find_retained_argument_prefix].
+       eapply boolean_check_progress; [exact checked|intro evidence].
+       cbv beta. lazymatch goal with |- context [andb_prop ?x ?y ?z] => destruct (andb_prop x y z) end.
+       discriminate.
+     * assert (tailMember : exists sd', List.In (target, sd') (telescope_arg_sorts tel args) /\
+         normal_sort_eqb Σ wanted sd' = true).
+       { destruct member as [sd' [[same|m] e]]; [|now exists sd'].
+         exfalso. injection same as <- <-. rewrite eqb_refl, e in checked. discriminate. }
        cbn [find_retained_argument_prefix].
-       eapply boolean_false_check_progress; [exact notSame|intro evidence].
+       eapply boolean_false_check_progress; [exact checked|intro evidence].
        apply IH. exact tailMember.
 Qed.
 
-Lemma find_retained_argument_total (parent : view_problem (Σ := Σ)) Γ target tel args
+Lemma find_retained_argument_total (parent : view_problem (Σ := Σ)) Γ target wanted tel args
     (hwf : ∥ wf_local Σ (Γ ,,, List.rev tel) ∥)
     (typed : ∥ ctx_inst (typing Σ) Γ args tel ∥)
     (covered : retained_args_covered parent Γ args tel)
     (supported : view_problem_supported parent)
-    (member : List.In target args) :
- find_retained_argument wfΣ parent Γ target tel args hwf typed covered supported <> None.
+    (member : exists sd', List.In (target, sd') (telescope_arg_sorts tel args) /\
+      normal_sort_eqb Σ wanted sd' = true) :
+ find_retained_argument wfΣ parent Γ target wanted tel args hwf typed covered supported <> None.
 Proof. unfold find_retained_argument. apply find_retained_argument_prefix_total. exact member. Qed.
 End ArgumentLookup.
 
@@ -603,9 +653,9 @@ Section Telescopes.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥) (Γ : context).
 Context (support : telescope_walk_support)
   (compare : attempt_supported_prefix_comparator (Σ := Σ) Γ support)
-  (originalRight : list term)
+  (allowed : term -> sort -> Prop)
   (compare_total : forall na a b B sd args tel cover ha hb hB,
-    List.In b originalRight -> compare na a b B sd args tel cover ha hb hB <> None).
+    allowed b sd -> compare na a b B sd args tel cover ha hb hB <> None).
 
 Lemma try_supported_prefix_result_total Δ tel s s' args args'
     (hsub : ∥ conv_subslet2 (Σ := Σ) Γ s s' Δ Δ ∥)
@@ -613,7 +663,7 @@ Lemma try_supported_prefix_result_total Δ tel s s' args args'
     (hleft : ∥ ctx_inst (typing Σ) Γ args (subst_telescope s 0 tel) ∥)
     (hright : ∥ ctx_inst (typing Σ) Γ args' (subst_telescope s' 0 tel) ∥)
     (covered : support.(telescope_covered) args (subst_telescope s 0 tel))
-    (included : forall a, List.In a args' -> List.In a originalRight) :
+    (included : forall b sd, List.In (b, sd) (telescope_arg_sorts tel args') -> allowed b sd) :
  try_supported_prefix_result wfΣ Γ support compare Δ tel s s' args args' hsub hwf hleft hright covered <> None.
 Proof.
  revert Δ s s' args args' hsub hwf hleft hright covered included.
@@ -635,9 +685,9 @@ Proof.
      { exfalso. pose proof (ctx_inst_cons_move hleft) as [missing]. depelim missing. }
      destruct args' as [|a' args'].
      { exfalso. pose proof (ctx_inst_cons_move hright) as [missing]. depelim missing. }
-     assert (headIncluded : List.In a' originalRight) by (apply included; now left).
-     assert (tailIncluded : forall x, List.In x args' -> List.In x originalRight).
-     { intros x member. apply included. now right. }
+     assert (headIncluded : allowed a' sd) by (apply included; now left).
+     assert (tailIncluded : forall x sx, List.In (x, sx) (telescope_arg_sorts tel args') -> allowed x sx).
+     { intros x sx member. apply included. now right. }
      cbn [try_supported_prefix_result].
      repeat (cbv beta iota zeta; first
      [ lazymatch goal with
@@ -661,7 +711,7 @@ Lemma try_supported_telescope_result_total tel args args'
     (hleft : ∥ ctx_inst (typing Σ) Γ args tel ∥)
     (hright : ∥ ctx_inst (typing Σ) Γ args' tel ∥)
     (covered : support.(telescope_covered) args tel)
-    (included : forall a, List.In a args' -> List.In a originalRight) :
+    (included : forall b sd, List.In (b, sd) (telescope_arg_sorts tel args') -> allowed b sd) :
  try_supported_telescope_result wfΣ Γ support compare tel args args' hwf hleft hright covered <> None.
 Proof.
  unfold try_supported_telescope_result.
@@ -689,17 +739,19 @@ Context (parent : origin_view_problem (Σ := Σ)) ownTel ownArgs
     (later_total : forall child lower, later child lower <> None).
 
 Lemma try_origin_prefix_comparator_total na a b B sd args tel covered ha hb hB
-    (member : List.In b ownArgs) :
+    (member : exists sd', List.In (b, sd') (telescope_arg_sorts ownTel ownArgs) /\
+      normal_sort_eqb Σ sd sd' = true) :
  try_origin_prefix_comparator wfΣ parent ownTel ownArgs ownWf ownTyped ownCovered supported later
    na a b B sd args tel covered ha hb hB <> None.
 Proof.
  unfold try_origin_prefix_comparator. cbv beta iota zeta.
  lazymatch goal with
- | |- context [find_retained_argument ?w ?p ?g ?target ?types ?values ?local ?typed ?cover ?support] =>
+ | |- context [find_retained_argument ?w ?p ?g ?target ?wanted ?types ?values ?local ?typed ?cover ?support] =>
    let argument := fresh "argument" in let computed := fresh "computed" in
-   destruct (find_retained_argument w p g target types values local typed cover support) as [argument|] eqn:computed;
-   [|exfalso; exact (find_retained_argument_total w p g target types values local typed cover support member computed)]
+   destruct (find_retained_argument w p g target wanted types values local typed cover support) as [argument|] eqn:computed;
+   [|exfalso; exact (find_retained_argument_total w p g target wanted types values local typed cover support member computed)]
  end.
+ destruct argument as [argument sameSort].
  cbv beta iota zeta.
  lazymatch goal with |- context [later ?child ?lower] =>
    let answer := fresh "answer" in let computed := fresh "computed" in
@@ -713,16 +765,19 @@ Lemma try_origin_telescope_total tel args args'
     (leftTyped : ∥ ctx_inst (typing Σ) parent.(origin_request).(problem_context) args tel ∥)
     (rightTyped : ∥ ctx_inst (typing Σ) parent.(origin_request).(problem_context) args' tel ∥)
     (covered : retained_args_covered parent.(origin_request) parent.(origin_request).(problem_context) args tel)
-    (included : forall a, List.In a args' -> List.In a ownArgs) :
+    (aligned : Forall2 (telescope_sorts_related Σ) tel ownTel)
+    (same : args' = ownArgs) :
  try_supported_telescope_result wfΣ parent.(origin_request).(problem_context)
    (retained_telescope_support parent.(origin_request).(problem_context) parent.(origin_request))
    (try_origin_prefix_comparator wfΣ parent ownTel ownArgs ownWf ownTyped ownCovered supported later)
    tel args args' local leftTyped rightTyped covered <> None.
 Proof.
- eapply try_supported_telescope_result_total with (originalRight := ownArgs).
+ eapply try_supported_telescope_result_total with
+   (allowed := fun b sd => exists sd', List.In (b, sd') (telescope_arg_sorts ownTel ownArgs) /\
+      normal_sort_eqb Σ sd sd' = true).
  - intros na a b B sd rest tail cover ha hb hB member.
    exact (try_origin_prefix_comparator_total na a b B sd rest tail cover ha hb hB member).
- - exact included.
+ - intros b sd member. subst args'. exact (telescope_arg_sorts_related tel ownTel ownArgs aligned b sd member).
 Qed.
 End PairedTelescopes.
 
@@ -756,7 +811,7 @@ Proof.
      tel leftArgs rightArgs local hl hr cover) as [answer|] eqn:computed;
    [destruct answer; discriminate|exfalso;
     exact (try_origin_telescope_total w0 p ownTel ownArgs ownWf ownTyped ownCover sup next later_total
-      tel leftArgs rightArgs local hl hr cover (fun _ member => member) computed)]
+      tel leftArgs rightArgs local hl hr cover ltac:(telescope_sorts_aligned instances) eq_refl computed)]
  end.
 Qed.
 Lemma try_compare_origin_inductive_total (parent : origin_view_problem (Σ := Σ)) ind inst args inst' args' md id S0 S1
@@ -784,7 +839,7 @@ Proof.
      tel leftArgs rightArgs local hl hr cover) as [answer|] eqn:computed;
    [destruct answer; discriminate|exfalso;
     exact (try_origin_telescope_total w0 p ownTel ownArgs ownWf ownTyped ownCover sup next later_total
-      tel leftArgs rightArgs local hl hr cover (fun _ member => member) computed)]
+      tel leftArgs rightArgs local hl hr cover ltac:(telescope_sorts_aligned instances) eq_refl computed)]
  end.
 Qed.
 End ArgumentHeads.
@@ -1926,7 +1981,7 @@ Proof.
      tel leftArgs rightArgs local hl hr cover) as [answer|] eqn:computed;
    [destruct answer as [walk|error no]; [|discriminate]|exfalso;
     exact (try_origin_telescope_total w0 p ownTel ownArgs ownWf ownTyped ownCover sup next later_total
-      tel leftArgs rightArgs local hl hr cover (fun _ member => member) computed)]
+      tel leftArgs rightArgs local hl hr cover ltac:(telescope_sorts_aligned instances) eq_refl computed)]
  end.
  cbv beta iota zeta.
  lazymatch goal with |- context [later ?child ?lower] =>
@@ -2000,7 +2055,7 @@ Proof.
      tel leftArgs rightArgs local hl hr cover) as [answer|] eqn:computed;
    [destruct answer; discriminate|exfalso;
     exact (try_origin_telescope_total w0 p ownTel ownArgs ownWf ownTyped ownCover sup next later_total
-      tel leftArgs rightArgs local hl hr cover (fun _ member => member) computed)]
+      tel leftArgs rightArgs local hl hr cover ltac:(telescope_sorts_aligned instances) eq_refl computed)]
  end.
 Qed.
 End MoreComponents.

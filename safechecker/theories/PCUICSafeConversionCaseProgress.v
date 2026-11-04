@@ -68,7 +68,7 @@ Proof.
      ?tel ?leftArgs ?rightArgs ?local ?hl ?hr ?cover] =>
    eapply option_case_total;
    [exact (try_origin_telescope_total w0 p ownTel ownArgs ownWf ownTyped ownCover sup next later_total
-      tel leftArgs rightArgs local hl hr cover (fun _ member => member))
+      tel leftArgs rightArgs local hl hr cover ltac:(telescope_sorts_aligned instances) eq_refl)
    |intros [indices|error no]; [|discriminate]]
  end.
  repeat (retain_case_lets; first
