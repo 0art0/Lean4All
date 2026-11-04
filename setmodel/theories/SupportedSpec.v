@@ -59,21 +59,23 @@ Definition rel_block (kn : kername) (mdecl : mutual_inductive_body) : Prop :=
 Definition supported_decl (kn : kername) (mdecl : mutual_inductive_body) : Prop :=
   variant_decl kn mdecl \/ prop_block kn mdecl \/ rel_block kn mdecl.
 
-(** [forall Δ, I ...], where [I] belongs to the block being defined.
-    Nested containers require a separate semantic interpretation. *)
+(** Products and harmless lets ending in a type of the block.
+    Let values and declared types must be block-free; no reduction is used. *)
 Fixpoint prod_ind_shape (kn : kername) (t : term) : bool :=
   match t with
   | tProd _ _ _ _ B => prod_ind_shape kn B
+  | tLetIn _ _ b A B _ => no_ind_occ kn b && no_ind_occ kn A && prod_ind_shape kn B
   | tInd ind _ _ => ind.(inductive_mind) == kn
   | _ => false
   end.
 
-(** Every [let] is block-free, every assumption block-free or [forall Δ, I ...]. *)
+(** Telescope let values are block-free. Assumptions are block-free or
+    products and harmless lets ending in a type of the block. *)
 Definition plain_tel (kn : kername) (Δ : context) : Prop :=
   Forall (fun d => option_default (no_ind_occ kn) d.(decl_body) true /\
     (d.(decl_body) = None -> is_true (no_ind_occ kn d.(decl_type) || prod_ind_shape kn d.(decl_type)))) Δ.
 
-(** Positivity without reduction ([pos_arg_red] not needed). *)
+(** Syntactic field shapes supporting structural semantic positivity. *)
 Definition plain_positivity (kn : kername) (mdecl : mutual_inductive_body) : Prop :=
   Forall (fun d => no_ind_occ kn d.(decl_type) /\ option_default (no_ind_occ kn) d.(decl_body) true)
     mdecl.(ind_params) /\
