@@ -595,7 +595,7 @@ Proof.
  induction Γ as [|d Γ IH]; constructor; [|exact IH].
  split.
  - destruct d as [na [body|] T s]; cbn; split; discriminate || reflexivity.
- - cbn. exact (origin_sorts_instances instances _).
+ - cbn. apply (proj2 (normal_sort_eqb_spec _ _ _)). exact (PCUICUnivSubstitutionConv.compare_sort_substu _ Conv _ _ _ instances).
 Qed.
 
 Ltac telescope_sorts_aligned instances :=
@@ -1995,7 +1995,7 @@ Lemma try_compare_origin_function_total (guards : typed_view_attempt) (parent : 
     (own_shape : parent.(request_origin).(origin_type) = tProd na' sa' sb' dom' cod')
     (annots : eq_binder_annot na na')
     (sortsA : compare_sort Σ Conv sa sa') (wsA : wf_sort Σ sa) (wsA' : wf_sort Σ sa')
-    (sortsB : compare_sort Σ Conv sb sb') (wsB' : wf_sort Σ sb')
+    (sortsB : relevance_of_sort sb = relevance_of_sort sb') (wsB' : wf_sort Σ sb')
     (value : parent.(origin_request).(problem_kind) = CompareValue)
     (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false)
     (supported : origin_forest_supported parent)
