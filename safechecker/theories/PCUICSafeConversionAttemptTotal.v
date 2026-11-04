@@ -276,6 +276,7 @@ Record value_dispatch_stopped (guards : typed_view_attempt (Σ := Σ)) (parent :
  stopped_head_rejection : try_origin_head_rejection wfΣ hInj hHeads hNorm hComparison guards parent nonproof = None;
  stopped_neutral_value : try_origin_value_neutral wfΣ hInj hHeads hNorm hComparison guards parent value nonproof supported later = None;
  stopped_products : try_origin_products_optional wfΣ hInj hHeads hNorm hComparison parent value nonproof supported later = None;
+ stopped_lifts : try_origin_lifts_optional wfΣ hInj hHeads hNorm hComparison guards parent value nonproof supported later = None;
  stopped_prim : try_origin_prim_optional wfΣ hInj hHeads hNorm hComparison guards parent value nonproof supported later = None;
  stopped_function : try_origin_function_optional wfΣ hInj hHeads hNorm hComparison guards parent value nonproof supported later = None;
  stopped_constructor : try_origin_constructor_optional wfΣ hInj hHeads hNorm hComparison parent value nonproof supported later = None;
@@ -311,6 +312,18 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
  (hInj : ∥ Property1 Σ ∥) (hHeads : ∥ DeclarativeNeutralInjectivity Σ ∥) (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
  (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥).
 Local Opaque Acc_intro_generator.
+(** A product is as relevant as its codomain. *)
+Lemma product_codomain_relevance {Γ na sa sb A B S}
+    (typed : ∥ typing Σ Γ (tProd na sa sb A B) (tSort S) ∥) :
+  relevance_of_sort S = relevance_of_sort sb.
+Proof.
+ destruct wfΣ as [w], hInj as [inj], hNorm as [norm], typed as [typed].
+ pose proof (parts := PCUICAlphaAdmissible.inversion_tProd (wfΣ := w) typed).
+ pose proof (principal := type_Prod Σ Γ na A B sa sb parts.1 parts.2).
+ rewrite (compare_sort_relevance _ _ _ (PCUICChainCollapse.sort_of_type_compare w norm inj typed principal)).
+ destruct sa, sb; reflexivity.
+Qed.
+
 Lemma positive_dispatch_not_stopped (guards : typed_view_attempt (Σ := Σ)) (parent : origin_view_problem (Σ := Σ))
  (value : parent.(origin_request).(problem_kind) = CompareValue)
  (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false)
@@ -330,7 +343,7 @@ Lemma positive_dispatch_not_stopped (guards : typed_view_attempt (Σ := Σ)) (pa
 Proof.
  assert (ownNonproof : Sort.is_sprop parent.(request_origin).(origin_sort) = false).
  { rewrite (origin_relevance wfΣ hInj hNorm parent.(request_origin)). exact nonproof. }
- destruct stopped as [no_type_steps no_shapes no_neutral_rejection no_tag no_neutral no_products no_prim no_function no_constructor no_inductive no_record no_recursive].
+ destruct stopped as [no_type_steps no_shapes no_neutral_rejection no_tag no_neutral no_products no_lifts no_prim no_function no_constructor no_inductive no_record no_recursive].
  pose proof (failed_head_tags_agree wfΣ hInj hHeads hNorm hComparison guards parent nonproof positive ownPositive leftHead rightHead leftGuards rightGuards typeGuards ownTypeGuards no_tag) as tags.
  pose proof (positive_type_head wfΣ positive) as [typeHead [nonfunction nonrecord]].
  pose proof (typed_stable_normal wfΣ hInj hHeads hNorm hComparison _ _ _ _ parent.(origin_request).(problem_left_typed)
@@ -355,18 +368,28 @@ Proof.
    destruct (source_prod_tag_shape u (eq_sym tags)) as [na' [sa' [sb' [dom' [cod' same]]]]]. subst u.
    pose proof (failed_head_formers_agree wfΣ hInj hHeads hNorm hComparison Γ _ _ _ _ ht hu hs no_shapes) as metadata.
    cbn [type_formers_disagree] in metadata. apply negb_false_iff in metadata.
-   apply andb_true_iff in metadata. destruct metadata as [leftSorts codomainSorts].
-   apply andb_true_iff in leftSorts. destruct leftSorts as [names domainSorts].
-   assert (annots : eq_binder_annot na na') by (unfold eq_binder_annot; exact (eqb_eq _ _ names)).
+   apply andb_true_iff in metadata. destruct metadata as [names domainSorts].
    destruct (product_annotation_sorts_wf wfΣ Γ na sA sB A0 B S ht) as [wsA wsB].
    destruct (product_annotation_sorts_wf wfΣ Γ na' sa' sb' dom' cod' S hu) as [wsA' wsB'].
    destruct (sort_agreement_right Γ S R agreement) as [S' ownShape]. subst R.
-   lazymatch type of no_products with
-   | try_origin_products_optional ?w ?inj ?quot ?norm ?comp ?p ?mode ?np ?sup ?next = None =>
-     exact (try_origin_products_optional_total w inj quot norm comp p na sA sB A0 B na' sa' sb' dom' cod' S S'
-       eq_refl eq_refl eq_refl eq_refl annots (proj1 (normal_sort_eqb_spec Σ _ _) domainSorts) wsA wsA'
-       (proj1 (normal_sort_eqb_spec Σ _ _) codomainSorts) wsB wsB' mode np sup next later_total no_products)
-   end.
+   destruct (binder_sorts_agree (Σ := Σ) na sA sB na' sa' sb')
+     as [[annots [sortsA [wA [wA' [sortsB [wB wB']]]]]]|] eqn:agree.
+   + lazymatch type of no_products with
+     | try_origin_products_optional ?w ?inj ?quot ?norm ?comp ?p ?mode ?np ?sup ?next = None =>
+       exact (try_origin_products_optional_total w inj quot norm comp p na sA sB A0 B na' sa' sb' dom' cod' S S'
+         eq_refl eq_refl eq_refl eq_refl annots sortsA wA wA' sortsB wB wB' mode np sup next later_total no_products)
+     end.
+   + assert (compatible : app_annotations_compatible (Σ := Σ) na sA sB na' sa' sb' = true).
+     { unfold app_annotations_compatible.
+       destruct (eq_binder_annot_dec na na') as [_|different];
+         [|exfalso; apply different; unfold eq_binder_annot; exact (eqb_eq _ _ names)].
+       rewrite domainSorts. cbn [andb].
+       rewrite <- (product_codomain_relevance ht), <- (product_codomain_relevance hu). apply eqb_refl. }
+     lazymatch type of no_products with
+     | try_origin_products_optional ?w ?inj ?quot ?norm ?comp ?p ?mode ?np ?sup ?next = None =>
+       exact (try_origin_products_chained_total w inj quot norm comp p na sA sB A0 B na' sa' sb' dom' cod' S S'
+         eq_refl eq_refl eq_refl eq_refl agree compatible mode np sup next later_total no_products)
+     end.
  - contradiction.
  - cbn [source_head_tag] in tags.
    destruct (source_ind_tag_shape u (eq_sym tags)) as [ind' [inst' [args' same]]]. subst u.
@@ -414,6 +437,15 @@ Proof.
      exact (try_origin_value_neutral_total w inj quot norm comp g p mode np sup next later_total positive ownPositive
        (sq neutral) ownNeutral leftGuards rightGuards typeGuards ownTypeGuards no_neutral)
    end.
+ - cbn [source_head_tag] in tags.
+   destruct (source_up_tag_shape u (eq_sym tags)) as [uS [uS' [uY same]]]. subst u.
+   destruct (sort_agreement_right Γ S R agreement) as [S' ownShape]. subst R.
+   lazymatch type of no_lifts with
+   | try_origin_lifts_optional ?w ?inj ?quot ?norm ?comp ?g ?p ?mode ?np ?sup ?next = None =>
+     exact (try_origin_lifts_optional_total w inj quot norm comp g p S S' s0 s' A0 uS uS' uY
+       eq_refl eq_refl eq_refl eq_refl mode np sup next later_total leftHead rightHead leftGuards rightGuards no_lifts)
+   end.
+ - contradiction.
 Qed.
 End PositiveValueProgress.
 
@@ -445,7 +477,7 @@ Proof.
  { intro positive. pose proof (origin_positive_own wfΣ hInj hHeads hNorm hComparison parent nonproof agreement positive) as ownPositive.
    exact (positive_dispatch_not_stopped wfΣ hInj hHeads hNorm hComparison guards parent value nonproof supported later later_total
      leftHead rightHead leftGuards rightGuards typeGuards ownTypeGuards agreement positive ownPositive stopped). }
- destruct stopped as [no_type_steps no_shapes no_neutral_rejection no_tag no_neutral no_products no_prim no_function no_constructor no_inductive no_record no_recursive].
+ destruct stopped as [no_type_steps no_shapes no_neutral_rejection no_tag no_neutral no_products no_lifts no_prim no_function no_constructor no_inductive no_record no_recursive].
  destruct parent as [[Γ t u A s kind ht hu hs] [Δ R sr own ownSort contexts osorts]].
  cbn [origin_request request_origin problem_context problem_left problem_right problem_type problem_sort problem_kind
    problem_left_typed problem_right_typed problem_type_sorted origin_context origin_type origin_sort
