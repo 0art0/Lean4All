@@ -12009,32 +12009,6 @@ Proof.
  - refine (Some (ConvError error _)). intro converted. apply no. now rewrite <- left_shape, <- right_shape.
 Defined.
 
-Definition try_origin_products_optional (parent : origin_view_problem)
-    (value : parent.(origin_request).(problem_kind) = CompareValue)
-    (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false)
-    (supported : origin_forest_supported parent)
-    (later : forall child, origin_forest_lt child parent -> option (retained_view_result child.(origin_request))) :
-  option (view_problem_result parent.(origin_request)).
-Proof.
- refine (match parent.(origin_request).(problem_type) as T return
-   parent.(origin_request).(problem_type) = T -> _ with
- | tSort s0 => fun type_shape => _ | _ => fun _ => None end eq_refl).
- refine (match parent.(request_origin).(origin_type) as T return
-   parent.(request_origin).(origin_type) = T -> _ with
- | tSort s1 => fun own_shape => _ | _ => fun _ => None end eq_refl).
- refine (match parent.(origin_request).(problem_left) as t return
-   parent.(origin_request).(problem_left) = t -> _ with
- | tProd na sa sb dom cod => fun left_shape => _ | _ => fun _ => None end eq_refl).
- refine (match parent.(origin_request).(problem_right) as t return
-   parent.(origin_request).(problem_right) = t -> _ with
- | tProd na' sa' sb' dom' cod' => fun right_shape => _ | _ => fun _ => None end eq_refl).
- destruct (binder_sorts_agree na sa sb na' sa' sb')
-   as [[annots [sortsA [wsA [wsA' [sortsB [wsB wsB']]]]]]|]; [|exact None].
- exact (try_compare_origin_products parent na sa sb dom cod na' sa' sb' dom' cod' s0 s1
-   type_shape own_shape left_shape right_shape annots sortsA wsA wsA' sortsB wsB wsB'
-   value nonproof supported later).
-Defined.
-
 Definition try_application_components_with_origins
     {Γ na sa sb dom cod f a na' sa' sb' dom' cod' f' a' T}
     (hl : ∥ typing Σ Γ (tApp na sa sb dom cod f a) T ∥)
@@ -14705,6 +14679,173 @@ Proof.
     cbn [comparison_forest_size]. rewrite !Nat.add_0_r.
     exact (Nat.add_lt_mono _ _ _ _ smallB smallB').
 Qed.
+
+(** The product path, with codomains at different sorts compared up to
+    lifts (TO_REVIEW 1.12, note 32). Both products are typed at the
+    parent's sort, so their Chain gives their conversion there. *)
+Definition try_chained_product_components_with_origins
+    {Γ na sa sb dom cod na' sa' sb' dom' cod' S}
+    (hl : ∥ typing Σ Γ (tProd na sa sb dom cod) (tSort S) ∥)
+    (hr : ∥ typing Σ Γ (tProd na' sa' sb' dom' cod') (tSort S) ∥)
+    {Δ R} (own : ∥ typing Σ Δ (tProd na' sa' sb' dom' cod') R ∥)
+    (contexts : ∥ conv_ctx Σ Γ Δ ∥)
+    (annots : eq_binder_annot na na')
+    (sortsAb : normal_sort_eqb Σ sa sa' = true)
+    (compare : forall q (origin : view_problem_origin q),
+      product_request_component Γ na sa sb dom cod q ->
+      product_origin_component Δ na' sa' sb' dom' cod' q origin -> option (view_problem_result q))
+    (elCompare : ∥ typing Σ (Γ ,, vass na sa dom) cod (tSort sb) ∥ ->
+      ∥ typing Σ (Δ ,, vass na' sa' dom') cod' (tSort sb') ∥ ->
+      ∥ conv_ctx Σ (Γ ,, vass na sa dom) (Δ ,, vass na' sa' dom') ∥ ->
+      option (conversion_result (∥ Chain Σ (Γ ,, vass na sa dom) cod cod' ∥))) :
+    option (conversion_result (∥ cumulSpec0 typing Σ Γ Conv
+      (tProd na sa sb dom cod) (tProd na' sa' sb' dom' cod') (tSort S) ∥)).
+Proof.
+  assert (sortsA : compare_sort Σ Conv sa sa') by now apply normal_sort_eqb_spec.
+  assert (wsA : wf_sort Σ sa)
+    by (pose proof (prod_domain wfΣ hl) as [h]; pose proof wfΣ as [w]; exact (typing_wf_sort w h)).
+  assert (wsA' : wf_sort Σ sa')
+    by (pose proof (prod_domain wfΣ own) as [h]; pose proof wfΣ as [w]; exact (typing_wf_sort w h)).
+  pose (qD := {| problem_context := Γ; problem_left := dom; problem_right := dom';
+    problem_type := tSort sa; problem_sort := Sort.super sa; problem_kind := CompareValue;
+    problem_left_typed := prod_domain wfΣ hl;
+    problem_right_typed := prod_right_domain wfΣ hr sortsA wsA;
+    problem_type_sorted := sort_of_sort_typing (typing_context hl) wsA |}).
+  pose (oD := @Build_view_problem_origin qD Δ (tSort sa') (Sort.super sa')
+    (prod_domain wfΣ own) (sort_of_sort_typing (typing_context (prod_domain wfΣ own)) wsA') contexts (origin_sorts_super sortsA)).
+  destruct (compare qD oD ltac:(left; reflexivity) ltac:(left; reflexivity)) as [[domains|e no]|]; [| |exact None].
+  2: { refine (Some (ConvError (original_error (tProd na sa sb dom cod) (tProd na' sa' sb' dom' cod') e) _)).
+       intro converted. exact (no (fst (prod_components_conversion_inverse wfΣ hInj hl hr converted))). }
+  destruct (elCompare (prod_codomain wfΣ hl) (prod_codomain wfΣ own)
+      (origin_contexts_vass Γ Δ na na' sa sa' dom dom' contexts annots sortsA domains
+        (prod_right_domain wfΣ hr sortsA wsA))) as [[codomains|e no]|]; [| |exact None].
+  2: { refine (Some (ConvError (original_error (tProd na sa sb dom cod) (tProd na' sa' sb' dom' cod') e) _)).
+       intro converted. exact (no (snd (prod_components_conversion_inverse wfΣ hInj hl hr converted))). }
+  refine (Some (ConvSuccess _)).
+  pose proof (carry_binder wfΣ annots sortsA (prod_binder wfΣ hl) (prod_binder wfΣ hr) domains
+    (prod_codomain wfΣ hr)) as [hB'].
+  pose proof wfΣ as [w]. pose proof hNorm as [norm]. pose proof hInj as [inj].
+  pose proof hComparison as [comp].
+  destruct hl as [hP], hr as [hP'], domains as [domains0], codomains as [codomains0].
+  exact (sq (chain_conversion_at_sort w norm inj comp
+    (EC.product_chain w norm inj comp hP hP' annots sortsAb domains0 hB' codomains0)
+    hP hP' (normal_sort_eqb_refl _ _))).
+Defined.
+
+(** The codomains of a product pair lie strictly below the pair's value
+    certificates (TO_REVIEW 1.12, note 32). *)
+Lemma product_codomain_el_below (parent : origin_view_problem)
+    na sa sb dom cod na' sa' sb' dom' cod' S S'
+    (value : parent.(origin_request).(problem_kind) = CompareValue)
+    (type_shape : parent.(origin_request).(problem_type) = tSort S)
+    (own_shape : parent.(request_origin).(origin_type) = tSort S')
+    (left_shape : parent.(origin_request).(problem_left) = tProd na sa sb dom cod)
+    (right_shape : parent.(origin_request).(problem_right) = tProd na' sa' sb' dom' cod')
+    (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false)
+    hB hB' contexts :
+  el_below {| el_context := parent.(origin_request).(problem_context) ,, vass na sa dom;
+    el_own := parent.(request_origin).(origin_context) ,, vass na' sa' dom';
+    el_left := cod; el_right := cod'; el_left_sort := sb; el_right_sort := sb';
+    el_left_typed := hB; el_own_typed := hB'; el_contexts := contexts |} parent.
+Proof.
+  intros certs [lc [rc [-> [repL repR]]]].
+  assert (own_nonproof : Sort.is_sprop parent.(request_origin).(origin_sort) = false).
+  { rewrite origin_relevance. exact nonproof. }
+  assert (traceL : ∥ C.whred Σ parent.(origin_request).(problem_context) parent.(origin_request).(problem_left) (tProd na sa sb dom cod) ∥).
+  { rewrite <- left_shape. exact (sq (C.dn_red_refl Σ _ _)). }
+  assert (traceR : ∥ C.whred Σ parent.(request_origin).(origin_context) parent.(origin_request).(problem_right) (tProd na' sa' sb' dom' cod') ∥).
+  { rewrite <- right_shape. exact (sq (C.dn_red_refl Σ _ _)). }
+  destruct (retained_product_components parent.(origin_request) na sa sb dom cod S
+    value type_shape nonproof traceL lc repL) as [nD [nB [_ [cB [_ smallB]]]]].
+  destruct (retained_product_components (origin_problem parent.(request_origin)) na' sa' sb' dom' cod' S'
+    value own_shape own_nonproof traceR rc repR) as [nD' [nB' [_ [cB' [_ smallB']]]]].
+  exists [pack_comparison_certificate cB; pack_comparison_certificate cB']. split.
+  - exists nB, nB', cB, cB'. reflexivity.
+  - unfold comparison_forest_lt, comparison_certificate_lt in *.
+    cbn [comparison_forest_size]. rewrite !Nat.add_0_r.
+    exact (Nat.add_lt_mono _ _ _ _ smallB smallB').
+Qed.
+
+Definition try_compare_origin_chained_products (parent : origin_view_problem)
+    na sa sb dom cod na' sa' sb' dom' cod' S S'
+    (type_shape : parent.(origin_request).(problem_type) = tSort S)
+    (own_shape : parent.(request_origin).(origin_type) = tSort S')
+    (left_shape : parent.(origin_request).(problem_left) = tProd na sa sb dom cod)
+    (right_shape : parent.(origin_request).(problem_right) = tProd na' sa' sb' dom' cod')
+    (annots : eq_binder_annot na na')
+    (sortsAb : normal_sort_eqb Σ sa sa' = true)
+    (value : parent.(origin_request).(problem_kind) = CompareValue)
+    (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false)
+    (supported : origin_forest_supported parent)
+    (later : forall child, origin_forest_lt child parent -> option (retained_view_result child.(origin_request))) :
+  option (view_problem_result parent.(origin_request)).
+Proof.
+ pose proof parent.(origin_request).(problem_left_typed) as ht. rewrite left_shape, type_shape in ht.
+ pose proof parent.(origin_request).(problem_right_typed) as hu. rewrite right_shape, type_shape in hu.
+ pose proof parent.(request_origin).(origin_right_typed) as own. rewrite right_shape in own.
+ assert (left_supported : view_problem_supported parent.(origin_request)).
+ { destruct supported as [[cert [l [r [eq [hl hr]]]]]]. exact (sq (existT _ l hl)). }
+ assert (right_supported : view_problem_supported (origin_problem parent.(request_origin))).
+ { destruct supported as [[cert [l [r [eq [hl hr]]]]]]. exact (sq (existT _ r hr)). }
+ assert (own_nonproof : Sort.is_sprop parent.(request_origin).(origin_sort) = false).
+ { rewrite origin_relevance. exact nonproof. }
+ assert (traceL : ∥ C.whred Σ parent.(origin_request).(problem_context) parent.(origin_request).(problem_left) (tProd na sa sb dom cod) ∥).
+ { rewrite <- left_shape. exact (sq (C.dn_red_refl Σ _ _)). }
+ assert (traceR : ∥ C.whred Σ parent.(request_origin).(origin_context) parent.(origin_request).(problem_right) (tProd na' sa' sb' dom' cod') ∥).
+ { rewrite <- right_shape. exact (sq (C.dn_red_refl Σ _ _)). }
+ assert (select : forall q (o : view_problem_origin q),
+   product_request_component parent.(origin_request).(problem_context) na sa sb dom cod q ->
+   product_origin_component parent.(request_origin).(origin_context) na' sa' sb' dom' cod' q o ->
+   origin_forest_lt {| origin_request := q; request_origin := o |} parent).
+ { intros q o left right. apply (origin_forest_components_lower _ parent supported).
+   - exact (retained_product_component_lower parent.(origin_request) na sa sb dom cod S
+       value type_shape nonproof traceL left_supported q left).
+   - exact (retained_product_component_lower (origin_problem parent.(request_origin))
+       na' sa' sb' dom' cod' S' value own_shape own_nonproof traceR right_supported
+       (origin_problem o) (product_origin_component_intrinsic _ _ _ _ _ _ q o right)). }
+ pose (answer := try_chained_product_components_with_origins ht hu own parent.(request_origin).(origin_contexts)
+   annots sortsAb
+   (fun q o left right => option_map (retained_value_decision q (product_request_value _ _ _ _ _ _ q left))
+     (later {| origin_request := q; request_origin := o |} (select q o left right)))
+   (fun hB hB' cc => el_compare (fun _ _ _ _ _ _ _ _ => None) parent supported later _
+      (product_codomain_el_below parent na sa sb dom cod na' sa' sb' dom' cod' S S'
+         value type_shape own_shape left_shape right_shape nonproof hB hB' cc)
+      (supported_retained_forest_request_well_founded el_represents _))).
+ destruct answer as [[yes|error no]|]; [| |exact None].
+ - refine (Some (ConvSuccess _)). rewrite left_shape, right_shape, type_shape. exact yes.
+ - refine (Some (ConvError error _)). intro converted. apply no.
+   now rewrite <- left_shape, <- right_shape, <- type_shape.
+Defined.
+
+Definition try_origin_products_optional (parent : origin_view_problem)
+    (value : parent.(origin_request).(problem_kind) = CompareValue)
+    (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false)
+    (supported : origin_forest_supported parent)
+    (later : forall child, origin_forest_lt child parent -> option (retained_view_result child.(origin_request))) :
+  option (view_problem_result parent.(origin_request)).
+Proof.
+ refine (match parent.(origin_request).(problem_type) as T return
+   parent.(origin_request).(problem_type) = T -> _ with
+ | tSort s0 => fun type_shape => _ | _ => fun _ => None end eq_refl).
+ refine (match parent.(request_origin).(origin_type) as T return
+   parent.(request_origin).(origin_type) = T -> _ with
+ | tSort s1 => fun own_shape => _ | _ => fun _ => None end eq_refl).
+ refine (match parent.(origin_request).(problem_left) as t return
+   parent.(origin_request).(problem_left) = t -> _ with
+ | tProd na sa sb dom cod => fun left_shape => _ | _ => fun _ => None end eq_refl).
+ refine (match parent.(origin_request).(problem_right) as t return
+   parent.(origin_request).(problem_right) = t -> _ with
+ | tProd na' sa' sb' dom' cod' => fun right_shape => _ | _ => fun _ => None end eq_refl).
+ destruct (binder_sorts_agree na sa sb na' sa' sb')
+   as [[annots [sortsA [wsA [wsA' [sortsB [wsB wsB']]]]]]|].
+ 2: { destruct (app_annotations_compatible na sa sb na' sa' sb') eqn:compatible; [|exact None].
+      destruct (app_annotations_compatible_parts compatible) as [annots sortsAb].
+      exact (try_compare_origin_chained_products parent na sa sb dom cod na' sa' sb' dom' cod' s0 s1
+        type_shape own_shape left_shape right_shape annots sortsAb value nonproof supported later). }
+ exact (try_compare_origin_products parent na sa sb dom cod na' sa' sb' dom' cod' s0 s1
+   type_shape own_shape left_shape right_shape annots sortsA wsA wsA' sortsB wsB wsB'
+   value nonproof supported later).
+Defined.
 
 Definition try_origin_neutral_application_optional (parent : origin_view_problem)
     (neutral : parent.(origin_request).(problem_kind) = CompareNeutral)
