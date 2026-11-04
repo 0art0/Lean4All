@@ -216,6 +216,7 @@ Lemma quot_ind_computational_progress Γ t ind u decl mk u' decl' n1 n2 n3 n4 n5
  (lookup : lookup_constant Σ ind = Some decl) (kind : decl.(cst_quot) = Some QuotInd)
  (lookup' : lookup_constant Σ mk = Some decl') (kind' : decl'.(cst_quot) = Some QuotMk)
  (mkSpine : n5.(aa_arg) = mkApps (tConst mk u') [m1; m2; m3])
+ (principal : principal_annotsb decl'.(cst_type)@[u'] [m1; m2; m3] = true)
  (relevant : isSortRel n5.(aa_sdom) Relevant)
  (domain : quot_function_domain decl.(cst_type) u n1 n2 n3 = Some (tProd na sA sB A B)) :
  quot_computational_step Γ t later <> None.
@@ -229,7 +230,15 @@ Proof.
    as [(mk0 & u0 & decl0 & p1 & p2 & p3 & lookup0 & kind0 & eh & em)|] eqn:view.
  2:{ exfalso. rewrite mkSpine, decompose_app_mkApps in view; [|reflexivity]. cbn in view.
      exact (quot_mk_spine_view_progress mk u' decl' m1 m2 m3 lookup' kind' view). }
- eapply option_check_progress; [exact domain|intro foundDomain]. cbn. discriminate.
+ eapply option_check_progress; [exact domain|intro foundDomain]. cbn.
+ assert (heads : (decompose_app n5.(aa_arg)).1 = tConst mk u' /\ (decompose_app n5.(aa_arg)).2 = [m1; m2; m3]).
+ { rewrite mkSpine, decompose_app_mkApps by reflexivity. split; reflexivity. }
+ destruct heads as [h1 h2].
+ assert (e12 : tConst mk0 u0 = tConst mk u') by congruence.
+ assert (e35 : [p1; p2; p3] = [m1; m2; m3]) by congruence.
+ injection e12 as e1 e2. injection e35 as e3 e4 e5. subst mk0 u0 p1 p2 p3.
+ assert (decl0 = decl') as -> by congruence.
+ eapply boolean_true_check_progress; [exact principal|intro principal']. cbn. discriminate.
 Qed.
 Lemma quot_lift_argument_progress Γ t lift u decl n1 n2 n3 n4 n5 n6
  (later : forall v, size v < size t -> computational_head_step_result (Σ := Σ) Γ v)
@@ -372,6 +381,41 @@ Proof.
  ordinary_prefix. destruct (cofix_projection_step Γ pr inst pars s (mkApps (tCoFix ds idx) args)) as [step|] eqn:computed; [discriminate|].
  exfalso. eapply cofix_projection_progress; eassumption.
 Qed.
+Lemma dependent_if_true {X : Type} (b : bool) (e : b = true) (yes : b = true -> option X) (no : b = false -> option X)
+ (h : yes e <> None) : (if b as r return b = r -> option X then yes else no) eq_refl <> None.
+Proof. subst b. exact h. Qed.
+Lemma dependent_if_false {X : Type} (b : bool) (e : b = false) (yes : b = true -> option X) (no : b = false -> option X)
+ (h : no e <> None) : (if b as r return b = r -> option X then yes else no) eq_refl <> None.
+Proof. subst b. exact h. Qed.
+Lemma dependent_if_none {X : Type} (b : bool) (yes : b = true -> option X) (no : b = false -> option X)
+ (hy : forall e, yes e = None) (hn : forall e, no e = None) :
+ (if b as r return b = r -> option X then yes else no) eq_refl = None.
+Proof. destruct b; auto. Qed.
+Local Ltac decide_sort_check e :=
+ first [apply (dependent_if_true _ e)|apply (dependent_if_false _ e)]; cbv beta iota zeta.
+Lemma ordinary_body_up_refl Γ c c' X later (e : normal_sort_eqb Σ c c' = true) :
+ recursive_computational_head_body (Σ := Σ) Γ (tUp c c' X) later <> None.
+Proof. ordinary_prefix. cbv beta iota zeta. decide_sort_check e. discriminate. Qed.
+Lemma ordinary_body_up_up Γ s s' s'' A later (e : normal_sort_eqb Σ s' s'' = false) :
+ recursive_computational_head_body (Σ := Σ) Γ (tUp s' s'' (tUp s s' A)) later <> None.
+Proof.
+ ordinary_prefix. cbv beta iota zeta. decide_sort_check e. cbv beta iota zeta.
+ destruct (Classes.eq_dec s' s') as [same|]; [|congruence].
+ rewrite (Eqdep_dec.UIP_dec Classes.eq_dec same eq_refl). discriminate.
+Qed.
+Lemma ordinary_body_up_prod Γ s s' na sA sB A B later (e : normal_sort_eqb Σ s s' = false)
+ (p : normal_sort_eqb Σ s (Sort.sort_of_product sA sB) = true) :
+ recursive_computational_head_body (Σ := Σ) Γ (tUp s s' (tProd na sA sB A B)) later <> None.
+Proof. ordinary_prefix. cbv beta iota zeta. decide_sort_check e. cbv beta iota zeta. decide_sort_check p. discriminate. Qed.
+Lemma ordinary_body_step_up Γ c c' X later (e : normal_sort_eqb Σ c c' = false)
+ (shape : match X with tUp _ _ _ | tProd _ _ _ _ _ => False | _ => True end)
+ (known : forall lower, later X lower <> None) :
+ recursive_computational_head_body (Σ := Σ) Γ (tUp c c' X) later <> None.
+Proof.
+ ordinary_prefix. cbv beta iota zeta. decide_sort_check e.
+ destruct X; try contradiction; cbv beta iota zeta;
+ (destruct (later _ _) as [[next nstep]|] eqn:computed; [discriminate|exfalso; eapply known; exact computed]).
+Qed.
 Lemma guarded_body_singleton guards Γ t later T typed
  (known : guarded_case_head_step_using wfΣ hInj hNorm hComparison guards Γ t T typed <> None) :
  guarded_head_search_body_using wfΣ hInj hNorm hComparison guards Γ t later T typed <> None.
@@ -439,6 +483,16 @@ Proof.
  destruct id as [name indices sort ty typeSort kelim ctors projs rel]. cbn in *. subst rel. discriminate.
 Qed.
 
+Lemma guarded_body_up guards Γ c c' X later T typed (e : normal_sort_eqb Σ c c' = false)
+ (shape : match X with tUp _ _ _ => False | _ => True end)
+ (known : forall lower U typedU, later X lower U typedU <> None) :
+ guarded_head_search_body_using wfΣ hInj hNorm hComparison guards Γ (tUp c c' X) later T typed <> None.
+Proof.
+ guarded_prefix. cbv beta iota zeta. decide_sort_check e.
+ destruct X; try contradiction; cbv beta iota zeta;
+ (destruct (later _ _ _ _) as [[next [nstep judgement]]|] eqn:computed; [discriminate|exfalso; eapply known; exact computed]).
+Qed.
+
 Lemma fix_guard_coverage (guards : typed_view_attempt (Σ := Σ)) Γ t ds idx args narg fn a Targ
  (spine : decompose_app t = (tFix ds idx,args))
  (unfolding : unfold_fix ds idx = Some (narg,fn)) (selected : nth_error args narg = Some a)
@@ -497,9 +551,7 @@ Proof.
  - exfalso. eapply ordinary_body_direct; [eapply direct_rel_progress; eassumption|exact ordinaryNone].
  - exfalso. eapply ordinary_body_direct; [eapply direct_delta_progress; eassumption|exact ordinaryNone].
  - exfalso. eapply ordinary_body_eliminator; [eapply direct_iota_progress; try eassumption|exact ordinaryNone].
-   match goal with constructor : typing Σ Γ (tConstruct _ _ _ _) (tInd _ _ _) |- _ =>
-     exact (constructor_instance_at_family wfΣ hInj _ _ _ _ _ _ _ constructor)
-   end.
+   eapply (constructor_instance_at_family wfΣ hInj hNorm); eassumption.
  - apply guarded_body_singleton. eapply singleton_step_progress; [|eassumption|exact coverage].
    econstructor; eassumption.
  - exfalso. eapply ordinary_body_cofix; eassumption.
@@ -553,7 +605,7 @@ Proof.
    destruct typed as [source].
    destruct (ComputationalSoundness.annotated_mkApps_argument source (n := 4) (a := n5) eq_refl) as [argument sorted].
    eapply quot_ind_computational_progress;
-     [reflexivity|lookup_from_declared|eassumption| | |eassumption
+     [reflexivity|lookup_from_declared|eassumption| | |eassumption|eassumption
      |matched_argument_relevant|eassumption]; [lookup_from_declared|eassumption].
  - destruct typed as [source].
    destruct (ComputationalSoundness.annotated_mkApps_argument source (n := 4) (a := n5) eq_refl) as [argument sorted].
@@ -589,6 +641,19 @@ Proof.
      intros lower. rewrite (Peano_dec.le_unique _ _ lower smaller), ordinaryHead. discriminate.
    + apply guarded_body_proj. intros lower U typedU. eapply later_progress; [exact step| |exact ordinaryHead].
      eapply neutral_guard_queries_lower; [|exact coverage]. intros q position. now apply rgp_proj.
+ - exfalso. eapply ordinary_body_up_refl; eassumption.
+ - exfalso. eapply ordinary_body_up_up; eassumption.
+ - exfalso. eapply ordinary_body_up_prod; eassumption.
+ - assert (smaller : size A < size (tUp s s' A)) by (cbn; lia).
+   assert (shape : match A with tUp _ _ _ | tProd _ _ _ _ _ => False | _ => True end).
+   { destruct A; try exact I; try assumption. depelim step; match goal with H : tProd _ _ _ _ _ = mkApps _ _ |- _ => symmetry in H; apply PCUICNormalSound.mkApps_eq_prod in H; discriminate H end. }
+   destruct (ordinary A smaller) as [[nextHead reduction]|] eqn:ordinaryHead.
+   + exfalso. eapply ordinary_body_step_up; [eassumption|exact shape| |exact ordinaryNone].
+     intros lower. rewrite (Peano_dec.le_unique _ _ lower smaller), ordinaryHead. discriminate.
+   + eapply guarded_body_up; [eassumption|destruct A; try exact I; contradiction|].
+     intros lower U typedU. eapply later_progress; [exact step| |exact ordinaryHead].
+     eapply neutral_guard_queries_lower; [|exact coverage]. intros q position.
+     eapply rgp_up; [eassumption| |exact position]. destruct A; try reflexivity; contradiction.
 Qed.
 
 Lemma head_step_fix_progress Γ t (accessible : Acc (ltof term size) t) :
@@ -691,7 +756,11 @@ Proof.
  unfold guarded_head_search_body_using.
  rewrite guarded_case_empty, (guarded_fix_empty Γ t later later_empty T typed),
    (guarded_quot_empty Γ t later later_empty T typed).
- destruct t; try reflexivity; cbv beta iota zeta;
+ destruct t.
+ 5: { apply dependent_if_none; intros e; [reflexivity|]. cbv beta iota zeta.
+      match goal with |- context [tUp _ _ ?X] => destruct X end;
+      cbv beta iota zeta; try reflexivity; rewrite later_empty; reflexivity. }
+ all: try reflexivity; cbv beta iota zeta;
  try (destruct (head_frame_allows_step _)); try reflexivity; rewrite later_empty; reflexivity.
 Qed.
 Lemma guarded_fix_empty_search Γ t (accessible : Acc (ltof term size) t) :

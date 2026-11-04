@@ -2210,10 +2210,27 @@ Proof.
       destruct (quot_computational_step Γ t later) as [step|]; [exact (Some step)|].
       destruct t.
       all: tryif lazymatch goal with
+        | |- computational_head_step_result _ (tUp _ _ _) => idtac
         | |- computational_head_step_result _ (tApp _ _ _ _ _ _ _) => idtac
         | |- computational_head_step_result _ (tProj _ _ _ _ _) => idtac
         | |- computational_head_step_result _ (tCase _ _ _ _) => idtac
         | _ => fail end then idtac else exact None.
+      * lazymatch goal with |- computational_head_step_result _ (tUp ?c ?c' ?X) =>
+          destruct (normal_sort_eqb Σ c c') eqn:stuck;
+          [exact (Some (existT _ X (dn_up_refl Σ Γ c c' X stuck)))|];
+          assert (smaller : size X < size (tUp c c' X)) by (cbn; lia);
+          destruct X end.
+        all: lazymatch goal with
+          | |- computational_head_step_result _ (tUp ?c ?c' (tUp ?d ?d' ?X0)) =>
+              destruct (Classes.eq_dec d' c) as [same|]; [|exact None]; subst d';
+              exact (Some (existT _ _ (dn_up_up Σ Γ d c c' X0 stuck)))
+          | |- computational_head_step_result _ (tUp ?c ?c' (tProd ?na ?sA ?sB ?A ?B)) =>
+              destruct (normal_sort_eqb Σ c (Sort.sort_of_product sA sB)) eqn:product; [|exact None];
+              exact (Some (existT _ _ (dn_up_prod Σ Γ c c' na sA sB A B stuck product)))
+          | |- computational_head_step_result _ (tUp ?c ?c' ?X0) =>
+              destruct (later X0 smaller) as [[X' step]|]; [|exact None];
+              exact (Some (existT _ _ (dn_step_up Σ Γ c c' X0 X' stuck I step)))
+          end.
       * destruct (later t3 ltac:(cbn; lia)) as [[u step]|]; [|exact None].
         exact (Some (existT _ _ (dn_step_app Σ Γ na sA sB t1 t2 t3 u t4 step))).
       * match goal with
@@ -6298,6 +6315,22 @@ Proof.
   destruct (guarded_fix_argument_step Γ t later T typed) as [step|]; [exact (Some step)|].
   destruct (guarded_quot_argument_step Γ t later T typed) as [step|]; [exact (Some step)|].
   destruct t.
+  1-4: exact None.
+  1: {
+    rename s into c, s' into c', t into X.
+    destruct (normal_sort_eqb Σ c c') eqn:stuck; [exact None|].
+    assert (notup : match X with tUp _ _ _ => False | _ => True end + True) by (destruct X; try (left; exact I); right; exact I).
+    destruct notup as [notup|]; [|exact None].
+    pose proof (map_squash (fun h => fst (PCUICConversionBoundary.inversion_tUp h)) typed) as typedX.
+    destruct (later X ltac:(cbn; lia) (tSort c) typedX) as [[X' [step judgement]]|]; [|exact None].
+    refine (Some (existT _ (tUp c c' X') (_, _))).
+    - destruct step as [step]. apply sq. refine (C.dn_step_up Σ Γ c c' X X' stuck _ step). clear -notup. destruct X; try exact I; exact notup.
+    - destruct wfΣ as [w], typed as [typed], judgement as [[hX' converted]]. apply sq.
+      destruct (PCUICConversionBoundary.inversion_tUp typed) as [hX [ws' leq]].
+      assert (conv : cumulSpec0 typing Σ Γ Conv (tUp c c' X) (tUp c c' X') (tSort c')).
+      { pose proof (typing_wf_sort w hX) as wsc. apply cumul_Up; first [assumption|reflexivity]. }
+      pose proof (conversion_retype w conv typed) as conv'.
+      exact ((cumul_typing w _ _ _ _ _ conv').2, conv'). }
   all: tryif lazymatch type of typed with
     | ∥ typing _ _ (tApp _ _ _ _ _ _ _) _ ∥ => idtac
     | ∥ typing _ _ (tProj _ _ _ _ _) _ ∥ => idtac
