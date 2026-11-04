@@ -15,6 +15,7 @@ theories/ModelCase.v
 theories/ModelAbsSyntax.v
 theories/ModelAbsSem.v
 theories/SupportedSpec.v
+theories/SupportedPositivity.v
 theories/ConsistencySpec.v
 theories/AccNExample.v
 theories/AxiomExamples.v
