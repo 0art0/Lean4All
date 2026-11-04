@@ -49,7 +49,8 @@ Proof.
 Qed.
 
 Section Typed.
-Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
+  (hNorm : C.DeepNormalizationIn Σ).
 
 Lemma positivity_typed_branch_context Γ ci p c brs T md id cd k br
   (typed : typing Σ Γ (tCase ci p c brs) T)
@@ -91,7 +92,7 @@ Proof.
   destruct (positivity_spine_argument _ _ _ _ _ _ typed selected) as [argument sorted].
   unfold unfold_fix in unfolded. destruct (nth_error defs idx) as [d|] eqn:declared; [|discriminate].
   injection unfolded as <- _.
-  destruct (fix_argument_binder wfΣ hInj typed declared selected argument sorted)
+  destruct (fix_argument_binder wfΣ hInj hNorm typed declared selected argument sorted)
     as [na [binder relevance]].
   unfold fix_recursive_relevance in relevant. rw declared /= binder /= in relevant.
   injection relevant as relevant. congruence.
@@ -166,8 +167,8 @@ Proof.
   unfold C.deep_type in cert. depelim cert.
   rename cert1 into reducing. rename cert2 into normal.
   unfold C.deep_red_type in reducing. depelim reducing.
-  pose proof (positivity_step_certified wfΣ hInj hHeads _ _ _ step _ t0) as checked.
-  destruct (positivity_step_typing wfΣ hInj hHeads _ _ _ step _ t0) as [typed converted].
+  pose proof (positivity_step_certified wfΣ hInj hHeads hNorm _ _ _ step _ t0) as checked.
+  destruct (positivity_step_typing wfΣ hInj hHeads hNorm _ _ _ step _ t0) as [typed converted].
   unfold C.whred in reducing1. depelim reducing1.
   - exfalso. exact (PCUICNormalComplete.deep_whnf_nostep wfΣ hNorm hInj reducing2 checked).
   - pose proof (PCUICNormalComplete.weak_head_step_unique wfΣ _ _ _ _ reducing1_1 checked) as same.

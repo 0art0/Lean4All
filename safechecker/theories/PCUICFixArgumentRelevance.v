@@ -15,7 +15,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst PCUICTy
   PCUICCumulativitySpec PCUICAnnotatedCumulTyping PCUICClosedTyp PCUICSubstitution
   PCUICAnnotatedSpine PCUICAlphaAdmissible PCUICWfUniverses PCUICSubslet.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormalInjectivity PCUICComputationalNormalSound
-  PCUICNormalComplete.
+  PCUICNormalComplete PCUICChainCollapse.
+From MetaRocq.PCUIC Require Import PCUICConversionChain PCUICAnnotatedTypingUnique.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -91,28 +92,29 @@ Proof.
 Qed.
 
 Section FixArgumentRelevance.
-Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
+  (hNorm : TypingCertificates.DeepNormalizationIn Σ).
 
 Lemma annotated_let_inversion {Γ na s b B t A U} :
   typing Σ Γ (tLetIn na s b B t A) U ->
   lift_typing typing Σ Γ (Judge (Some b) B (Some s) (Some na.(binder_relevance))) ×
   (∑ sA, typing Σ (Γ ,, vdef na s b B) A (tSort sA)) ×
   typing Σ (Γ ,, vdef na s b B) t A.
-Proof using Type. clear wfΣ hInj hHeads. intro h. depind h; eauto. Qed.
+Proof using Type. clear wfΣ hInj hHeads hNorm. intro h. depind h; eauto. Qed.
 
 Lemma annotated_app_inversion {Γ na sA sB A B f a U} :
   typing Σ Γ (tApp na sA sB A B f a) U ->
   lift_typing typing Σ Γ (j_vass_s na A sA) ×
   typing Σ (Γ ,, vass na sA A) B (tSort sB) ×
   typing Σ Γ f (tProd na sA sB A B) × typing Σ Γ a A.
-Proof using Type. clear wfΣ hInj hHeads. intro h. depind h; eauto. Qed.
+Proof using Type. clear wfΣ hInj hHeads hNorm. intro h. depind h; eauto. Qed.
 
 Lemma annotated_fix_inversion {Γ mfix idx U} :
   typing Σ Γ (tFix mfix idx) U ->
   ∑ d s, (nth_error mfix idx = Some d) × typing Σ Γ (tFix mfix idx) d.(dtype) ×
     typing Σ Γ d.(dtype) (tSort s) × wf_fixpoint Σ mfix.
 Proof using Type.
-  clear wfΣ hInj hHeads. intro h. depind h; try solve [eauto].
+  clear wfΣ hInj hHeads hNorm. intro h. depind h; try solve [eauto].
   match goal with
   | hn : nth_error mfix _ = Some ?decl, hall : All (on_def_type _ _) mfix |- _ =>
     exists decl, decl.(dsort); split; [exact hn|]; split; [now eapply type_Fix|];
@@ -146,49 +148,60 @@ Proof using wfΣ gc pc pst gcc.
       eapply cumul_Trans; [exact (wf_local_closed_context (typing_wf_local typed))|exact zeta'|exact conv].
 Qed.
 
+(** The target of a chain is a type when its source is. *)
+Lemma chain_target_sorted {Γ A B} (ch : Chain Σ Γ A B) :
+  forall s, typing Σ Γ A (tSort s) -> ∑ s', typing Σ Γ B (tSort s').
+Proof using wfΣ gc pc pst gcc.
+  induction ch as [A|A X B [r st] ch IH|A s0 s1 B h w l ch IH|A s0 s1 B h w l ch IH];
+    intros s hA.
+  - exists s. exact hA.
+  - exact (IH r (cumul_typing wfΣ _ _ _ _ _ st).2).
+  - exact (IH s1 (type_Up _ _ _ _ _ h w l)).
+  - exact (IH s0 h).
+Qed.
+
+Lemma annotated_prod_inversion {Γ na sA sB A B U} :
+  typing Σ Γ (tProd na sA sB A B) U ->
+  lift_typing typing Σ Γ (j_vass_s na A sA) × typing Σ (Γ ,, vass na sA A) B (tSort sB).
+Proof using Type. clear wfΣ hInj hHeads hNorm. intro h. depind h; eauto. Qed.
+
 (** Walking an application spine, the argument at the [k]-th binder of a type
-    converted to the head's type has that binder's relevance. *)
+    related by a chain to the head's type has that binder's relevance. *)
 Lemma spine_binder_relevance args : forall Γ f U Q S k na a Targ T,
   typing Σ Γ (mkApps f args) T ->
-  typing Σ Γ f U -> typing Σ Γ Q (tSort S) -> cumulSpec0 typing Σ Γ Conv U Q (tSort S) ->
+  typing Σ Γ f U -> typing Σ Γ Q (tSort S) -> Chain Σ Γ U Q ->
   telescope_binder k Q = Some na -> nth_error args k = Some a ->
   typing Σ Γ a.(aa_arg) Targ ->
   ∑ s, typing Σ Γ Targ (tSort s) × isSortRel s na.(binder_relevance).
-Proof using wfΣ hInj gc pc pst gcc.
-  induction args as [|b args ih]; intros Γ f U Q S k na a Targ T typed head sorted conv binder selected argument;
+Proof using wfΣ hInj hNorm gc pc pst gcc.
+  induction args as [|b args ih]; intros Γ f U Q S k na a Targ T typed head sorted chUQ binder selected argument;
     [destruct k; discriminate|].
   cbn in typed. destruct (annotated_mkApps_head typed) as [V node].
   destruct (annotated_app_inversion node) as [domain_sorting [codomain [function value]]].
   destruct (telescope_expose _ Γ Q S k na eq_refl sorted binder)
     as [na0 [sA0 [sB0 [A0 [B0 [product [exposed shape]]]]]]].
-  assert (at_product : typing Σ Γ f (tProd na0 sA0 sB0 A0 B0)).
-  { eapply type_Conv; [exact head|exact product|].
-    eapply cumul_Trans; [exact (wf_local_closed_context (typing_wf_local head))|exact conv|exact exposed]. }
   assert (annotation : typing Σ Γ (tProd b.(aa_name) b.(aa_sdom) b.(aa_scod) b.(aa_dom) b.(aa_cod))
     (tSort (Sort.sort_of_product b.(aa_sdom) b.(aa_scod))))
     by (eapply type_Prod; [exact domain_sorting|exact codomain]).
-  pose proof (agree := ComputationalSoundness.typing_types_comparison wfΣ function at_product annotation).
-  pose proof (agreement := hInj Γ Conv _ _ _ _ _
-    ltac:(apply TypingCertificates.dn_whnf_prod) ltac:(apply TypingCertificates.dn_whnf_prod)
-    annotation product agree).
-  depelim agreement.
-  2: match goal with h : TypingCertificates.whne _ _ (tProd _ _ _ _ _) |- _ =>
-       discriminate (whne_not_value_former _ _ h) end.
+  pose proof (chProd := chain_trans (typing_unique wfΣ Γ f _ _ function head)
+    (chain_snoc chUQ (S; exposed))).
+  destruct (chain_product_collapse wfΣ hNorm hInj annotation chProd) as [[r dconv] codch].
+  destruct (annotated_prod_inversion product) as [prod_dom codB0].
+  destruct prod_dom as [_ [s0 [hA0 [[equal0 relevant0]]]]]. cbn in equal0. subst s0.
+  pose proof (valueA0 := type_Conv _ _ _ _ _ _ value (cumul_typing wfΣ _ _ _ _ _ dconv).2 dconv).
   destruct k as [|k]; cbn in selected.
   - injection selected as <-. subst na0.
-    destruct domain_sorting as [_ [sd [dom_sorted [[equal relevant]]]]]. cbn in equal. subst sd.
-    pose proof (types := ComputationalSoundness.typing_types_comparison wfΣ value argument dom_sorted).
-    exists b.(aa_sdom). split; [exact (cumul_typing wfΣ _ Conv _ _ _ types).2|].
-    match goal with h : eq_binder_annot _ _ |- _ => unfold eq_binder_annot in h; now rw -h end.
-  - match goal with h : sconv_pb _ _ _ b.(aa_cod) _ _ |- _ => destruct h as [codL [codR codC]] end.
-    pose proof (codU := substitution0 codomain value).
-    pose proof (codQ := substitution0 codR value).
-    pose proof (codConv := substitution_cumulSpec0_0 (subslet_ass_tip value)
-      (typing_wf_local codL) codC).
-    cbn in codQ, codConv.
+    pose proof (chA := chain_cons (r; cumul_Sym typing Σ Γ Conv _ _ _ dconv)
+      (typing_unique wfΣ Γ _ _ _ value argument)).
+    destruct (chain_target_sorted chA _ hA0) as [s hTarg].
+    exists s. split; [exact hTarg|].
+    pose proof (chain_sort_relevance wfΣ hNorm hInj chA hA0 hTarg) as e.
+    cbn in relevant0. congruence.
+  - pose proof (codQ := substitution0 codB0 valueA0).
+    cbn in codQ.
     eapply (ih Γ _ _ _ _ k na a Targ T typed);
       [eapply type_App; [exact domain_sorting|exact codomain|exact function|exact value]
-      |exact codQ|exact codConv|now apply telescope_binder_subst|exact selected|exact argument].
+      |exact codQ|exact (codch _ value)|now apply telescope_binder_subst|exact selected|exact argument].
 Qed.
 
 Theorem fix_argument_relevance {Γ mfix idx args T d a Targ na} :
@@ -196,28 +209,20 @@ Theorem fix_argument_relevance {Γ mfix idx args T d a Targ na} :
   telescope_binder d.(rarg) d.(dtype) = Some na -> nth_error args d.(rarg) = Some a ->
   typing Σ Γ a.(aa_arg) Targ ->
   ∑ s, typing Σ Γ Targ (tSort s) × isSortRel s na.(binder_relevance).
-Proof using wfΣ hInj gc pc pst gcc.
+Proof using wfΣ hInj hNorm gc pc pst gcc.
   intros typed declared binder selected argument.
   destruct (annotated_mkApps_head typed) as [V head].
   destruct (annotated_fix_inversion head) as [d' [s [declared' [at_type [sorted _]]]]].
   rw declared in declared'. injection declared' as <-.
   exact (spine_binder_relevance args Γ _ _ _ s _ na a Targ T typed at_type sorted
-    (cumul_Refl typing Σ Γ Conv _ _ sorted) binder selected argument).
+    (chain_nil _ _ _) binder selected argument).
 Qed.
 
 Lemma sort_relevance_unique {Γ A s s'} :
   typing Σ Γ A (tSort s) -> typing Σ Γ A (tSort s') -> relevance_of_sort s = relevance_of_sort s'.
-Proof using wfΣ hInj gc pc pst gcc.
-  intros h h'.
-  pose proof (hs := type_Sort Σ Γ s (typing_wf_local h) (typing_wf_sort wfΣ h)).
-  pose proof (hs' := type_Sort Σ Γ s' (typing_wf_local h') (typing_wf_sort wfΣ h')).
-  pose proof (c := ComputationalSoundness.typing_types_comparison wfΣ h h' hs).
-  pose proof (agreement := hInj Γ Conv _ _ _ _ _
-    ltac:(apply TypingCertificates.dn_whnf_sort) ltac:(apply TypingCertificates.dn_whnf_sort) hs hs' c).
-  depelim agreement.
-  - eapply compare_sort_relevance; eassumption.
-  - match goal with h : TypingCertificates.whne _ _ (tSort _) |- _ =>
-      discriminate (whne_not_value_former _ _ h) end.
+Proof using wfΣ hInj hNorm gc pc pst gcc.
+  intros h h'. eapply compare_sort_relevance.
+  exact (sort_of_type_compare wfΣ hNorm hInj h h').
 Qed.
 
 (** The form used by the direct checker: a typed fixpoint application always
@@ -228,7 +233,7 @@ Theorem fix_argument_binder {Γ mfix idx args T d a Targ s} :
   nth_error args d.(rarg) = Some a -> typing Σ Γ a.(aa_arg) Targ -> typing Σ Γ Targ (tSort s) ->
   ∑ na, (telescope_binder d.(rarg) d.(dtype) = Some na) ×
     (na.(binder_relevance) = relevance_of_sort s).
-Proof using wfΣ hInj gc pc pst gcc.
+Proof using wfΣ hInj hNorm gc pc pst gcc.
   intros typed declared selected argument sorted.
   destruct (annotated_mkApps_head typed) as [V head].
   destruct (annotated_fix_inversion head) as [d' [s' [declared' [_ [_ wf]]]]].

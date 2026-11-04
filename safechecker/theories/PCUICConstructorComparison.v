@@ -65,9 +65,9 @@ Proof.
     - pose proof (declared_finite_relevant_constructor_observer_ready wellformed
         declared relevant finite) as ready.
       destruct (constructor_observer_ready_spec md id ready) as [_ [_ [allowed|prop]]].
-      + exact (parameterized_constructor_arguments_convert_with_lets wellformed injective
+      + exact (parameterized_constructor_arguments_convert_with_lets wellformed normalizes injective
           (comparison_neutral_injectivity comparison) declared relevant finite nonrecord allowed converted).
-      + exact (prop_constructor_arguments_convert_with_lets wellformed injective
+      + exact (prop_constructor_arguments_convert_with_lets wellformed normalizes injective
           (comparison_neutral_injectivity comparison) declared relevant prop finite nonrecord
           (declared_prop_constructor_elimination wellformed declared prop) converted). }
   apply sq. eapply cumul_ctx_inst_of_conv_pairs; [exact wellformed| |].

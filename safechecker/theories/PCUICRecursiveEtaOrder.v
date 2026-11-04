@@ -27,7 +27,8 @@ Definition eta_type_accessibility_statement (j : EC.normalization_judgment) : Pr
   match j with
   | EC.nj_red Γ A B => Acc recursive_eta_type_step (Γ, B) -> Acc recursive_eta_type_step (Γ, A)
   | EC.nj_red_type Γ A B _ => Acc recursive_eta_type_step (Γ, B) -> Acc recursive_eta_type_step (Γ, A)
-  | EC.nj_type Γ A _ _ | EC.nj_type_whnf Γ A _ _ => Acc recursive_eta_type_step (Γ, A)
+  | EC.nj_type Γ A _ _ => Acc recursive_eta_type_step (Γ, A)
+  | EC.nj_type_whnf Γ A _ _ => ∥ EC.whnf Σ Γ A ∥ -> Acc recursive_eta_type_step (Γ, A)
   | _ => True
   end.
 
@@ -56,6 +57,10 @@ Proof.
   - exact (codomain _ _ _ _ _ eq_refl).
 Qed.
 
+Lemma red_type_target_whnf {Γ A A' s} :
+  EC.certified_derivation Σ (EC.nj_red_type Γ A A' s) -> EC.whnf Σ Γ A'.
+Proof. intro h. depelim h. assumption. Qed.
+
 Lemma certified_type_eta_accessible j (cert : EC.certified_derivation Σ j) :
   eta_type_accessibility_statement j.
 Proof.
@@ -63,14 +68,16 @@ Proof.
   - intro accessible. exact accessible.
   - intro accessible. exact (eta_type_step_accessible _ _ _ cert1 (IHcert2 accessible)).
   - intro accessible. exact (IHcert1 accessible).
-  - exact (IHcert1 IHcert2).
-  - apply eta_type_whnf_accessible; [apply EC.dn_whnf_sort|]. intros; discriminate.
-  - apply eta_type_whnf_accessible; [apply EC.dn_whnf_prod|].
+  - exact (IHcert1 (IHcert2 (sq (red_type_target_whnf cert1)))).
+  - intros _. apply eta_type_whnf_accessible; [apply EC.dn_whnf_sort|]. intros; discriminate.
+  - intros _. apply eta_type_whnf_accessible; [apply EC.dn_whnf_prod|].
     intros na' sa' sb' D B' same. injection same as e1 e2 e3 e4 e5.
     subst. exact IHcert2.
-  - apply eta_type_whnf_accessible; [apply EC.dn_whnf_ind|]. intros; discriminate.
-  - apply eta_type_whnf_accessible; [now apply EC.dn_whnf_ne|].
+  - intros _. apply eta_type_whnf_accessible; [apply EC.dn_whnf_ind|]. intros; discriminate.
+  - intros _. apply eta_type_whnf_accessible; [now apply EC.dn_whnf_ne|].
     intros na sa sb D B same. subst A. exfalso. now eapply deep_whne_not_product.
+  - (* A stuck lift is a weak-head normal form by its own certificate. *)
+    intros [normal]. apply eta_type_whnf_accessible; [exact normal|]. intros; discriminate.
 Qed.
 
 Lemma sorted_type_eta_accessible Γ A s :
