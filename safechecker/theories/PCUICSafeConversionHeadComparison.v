@@ -18,7 +18,7 @@ Lemma try_origin_function_optional_total (guards : typed_view_attempt (Σ := Σ)
  (own_shape : parent.(request_origin).(origin_type) = tProd na' sa' sb' dom' cod')
  (annots : eq_binder_annot na na')
  (sortsA : compare_sort Σ Conv sa sa') (wsA : wf_sort Σ sa) (wsA' : wf_sort Σ sa')
- (sortsB : compare_sort Σ Conv sb sb') (wsB : wf_sort Σ sb) (wsB' : wf_sort Σ sb')
+ (sortsB : relevance_of_sort sb = relevance_of_sort sb') (wsB : wf_sort Σ sb) (wsB' : wf_sort Σ sb')
  (value : parent.(origin_request).(problem_kind) = CompareValue)
  (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false)
  (supported : origin_forest_supported parent)
@@ -32,7 +32,7 @@ Lemma try_origin_function_optional_total (guards : typed_view_attempt (Σ := Σ)
 Proof.
  destruct parent as [[Γ t u A s kind ht hu hs] [Δ R sr own ownSort contexts osorts]]. cbn in *.
  subst A R kind. unfold try_origin_function_optional. cbn.
- destruct (binder_sorts_agree (Σ := Σ) na sa sb na' sa' sb')
+ destruct (binder_relevance_agree (Σ := Σ) na sa sb na' sa' sb')
    as [[annots' [sortsA' [wA [wA' [sortsB' [wB wB']]]]]]|] eqn:checked.
  - lazymatch goal with
    | |- context [try_compare_origin_function _ _ _ _ _ _ ?request] =>
@@ -40,7 +40,7 @@ Proof.
        na sa sb dom cod na' sa' sb' dom' cod' eq_refl eq_refl annots' sortsA' wA wA' sortsB' wB'
        eq_refl nonproof supported later later_total left_head right_head left_guards right_guards)
    end.
- - exfalso. exact (binder_sorts_agree_present annots sortsA sortsB wsA wsA' wsB wsB' checked).
+ - exfalso. exact (binder_relevance_agree_present annots sortsA sortsB wsA wsA' wsB wsB' checked).
 Qed.
 Lemma try_origin_head_rejection_total (guards : typed_view_attempt (Σ := Σ)) (parent : origin_view_problem (Σ := Σ))
  (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false)
