@@ -6563,13 +6563,34 @@ Definition guarded_neutral_head_typed_using (compare_guard : typed_view_attempt)
       (guarded_neutral_result Γ) (guarded_neutral_body_using compare_guard Γ) t T typed
   end.
 
-Definition guarded_whnf_head_using (compare_guard : typed_view_attempt)
+Definition guarded_whnf_head_body (compare_guard : typed_view_attempt)
     {T} Γ t (typed : ∥ typing Σ Γ t T ∥) : option (∥ C.whnf Σ Γ t ∥) :=
   match retained_whnf_head Γ t typed with
   | Some head => Some head
   | None => option_map (map_squash (fun head => C.dn_whnf_ne Σ Γ t head))
       (guarded_neutral_head_typed_using compare_guard t typed)
   end.
+
+(** A stuck lift is weak-head normal when its core is a sort, an inductive
+    type or a neutral type; the neutral core is recognized through the guard
+    positions under the lift ([rgp_up]). *)
+Definition guarded_whnf_head_using (compare_guard : typed_view_attempt)
+    {T} Γ t (typed : ∥ typing Σ Γ t T ∥) : option (∥ C.whnf Σ Γ t ∥) :=
+  match t return ∥ typing Σ Γ t T ∥ -> option (∥ C.whnf Σ Γ t ∥) with
+  | tUp c c' X0 => fun typed =>
+    match normal_sort_eqb Σ c c' as b return normal_sort_eqb Σ c c' = b -> option (∥ C.whnf Σ Γ (tUp c c' X0) ∥) with
+    | true => fun _ => None
+    | false => fun stuck =>
+      match X0 return ∥ typing Σ Γ (tUp c c' X0) T ∥ -> option (∥ C.whnf Σ Γ (tUp c c' X0) ∥) with
+      | tSort k => fun _ => Some (sq (C.dn_whnf_up_sort Σ Γ c c' k stuck))
+      | tInd i u args => fun _ => Some (sq (C.dn_whnf_up_ind Σ Γ c c' i u args stuck))
+      | X0 => fun typed => option_map (map_squash (C.dn_whnf_up_ne Σ Γ c c' X0 stuck))
+          (guarded_neutral_head_typed_using compare_guard X0
+            (map_squash (fun h => fst (PCUICConversionBoundary.inversion_tUp h)) typed))
+      end typed
+    end eq_refl
+  | t => fun typed => guarded_whnf_head_body compare_guard Γ t typed
+  end typed.
 
 (** An executable comparison attempt with no computational normalizer.
     Guarded head reduction uses the independent ordinary-head attempt for its
@@ -6635,6 +6656,9 @@ Proof.
     now rewrite nth_error_map, at_prefix.
 Qed.
 
+(** The core of a stuck lift in weak-head normal form is never a lift. *)
+Definition lift_free_core (A : term) : bool := match A with tUp _ _ _ => false | _ => true end.
+
 Inductive retained_guard_position (Γ : context) : term -> term -> Prop :=
 | rgp_here ci p c brs : retained_guard_position Γ (tCase ci p c brs) (tCase ci p c brs)
 | rgp_app na sa sb A B f a q : PCUICNormalSyntax.isFixApp f = false -> retained_guard_position Γ f q ->
@@ -6651,11 +6675,13 @@ Inductive retained_guard_position (Γ : context) : term -> term -> Prop :=
     retained_guard_position Γ a.(aa_arg) q -> retained_guard_position Γ t q
 | rgp_quot na sa sb A B f a Targ q : quot_eliminator_headb Σ f = true ->
     ∥ typing Σ Γ a Targ * is_relevant typing Σ Γ Targ ∥ ->
-    retained_guard_position Γ a q -> retained_guard_position Γ (tApp na sa sb A B f a) q.
+    retained_guard_position Γ a q -> retained_guard_position Γ (tApp na sa sb A B f a) q
+| rgp_up s s' A q : normal_sort_eqb Σ s s' = false -> lift_free_core A = true -> retained_guard_position Γ A q ->
+    retained_guard_position Γ (tUp s s' A) q.
 Derive Signature for retained_guard_position.
 
 Lemma retained_guard_position_head Γ t q (located : retained_guard_position Γ t q) :
-  match head t with tCase _ _ _ _ | tProj _ _ _ _ _ | tFix _ _ | tConst _ _ => True | _ => False end.
+  match head t with tCase _ _ _ _ | tProj _ _ _ _ _ | tFix _ _ | tConst _ _ | tUp _ _ _ => True | _ => False end.
 Proof.
   induction located; try exact I.
   - pose proof (head_tapp (mk_app_annot na sa sb A B a) f) as heads.
@@ -6710,6 +6736,7 @@ Fixpoint retained_guard_candidate t : bool :=
   | tCase _ _ _ _ | tFix _ _ | tConst _ _ => true
   | tApp _ _ _ _ _ f _ => retained_guard_candidate f
   | tProj _ _ _ _ c => retained_guard_candidate c
+  | tUp _ _ A => retained_guard_candidate A
   | _ => false
   end.
 Lemma retained_guard_candidate_mkApps f args :
@@ -6972,6 +6999,16 @@ Proof.
     | tApp na sa sb A B f a => fun later typed => _
     | tProj pr inst pars s c => fun later typed => _
     | tCase ci p c brs => fun later typed => _
+    | tUp s s' A => fun later typed =>
+      (if normal_sort_eqb Σ s s' as b return normal_sort_eqb Σ s s' = b -> option (retained_guard_query Γ (tUp s s' A))
+       then fun _ => None
+       else fun stuck =>
+         (if lift_free_core A as b return lift_free_core A = b -> option (retained_guard_query Γ (tUp s s' A))
+          then fun core => option_map (lift_retained_guard_query Γ _ A
+            (fun query pos => rgp_up Γ s s' A query stuck core pos))
+            (later A ltac:(cbn; lia) (tSort s)
+              (map_squash (fun h => fst (PCUICConversionBoundary.inversion_tUp h)) typed))
+          else fun _ => None) eq_refl) eq_refl
     | _ => fun _ _ => None
     end later typed).
   - destruct (PCUICNormalSyntax.isFixApp f) eqn:nonfix.
@@ -13904,21 +13941,7 @@ Qed.
 (** A weak-head normal type, recognizing the stuck lifts. *)
 Definition el_whnf (guards : typed_view_attempt) Γ X s
     (typed : ∥ typing Σ Γ X (tSort s) ∥) : option (∥ C.whnf Σ Γ X ∥) :=
-  match X return ∥ typing Σ Γ X (tSort s) ∥ -> option (∥ C.whnf Σ Γ X ∥) with
-  | tUp c c' X0 => fun typed =>
-    match normal_sort_eqb Σ c c' as b return normal_sort_eqb Σ c c' = b -> option (∥ C.whnf Σ Γ (tUp c c' X0) ∥) with
-    | true => fun _ => None
-    | false => fun stuck =>
-      match X0 return ∥ typing Σ Γ (tUp c c' X0) (tSort s) ∥ -> option (∥ C.whnf Σ Γ (tUp c c' X0) ∥) with
-      | tSort k => fun _ => Some (sq (C.dn_whnf_up_sort Σ Γ c c' k stuck))
-      | tInd i u args => fun _ => Some (sq (C.dn_whnf_up_ind Σ Γ c c' i u args stuck))
-      | X0 => fun typed => option_map (map_squash (C.dn_whnf_up_ne Σ Γ c c' X0 stuck))
-          (guarded_neutral_head_typed_using guards X0
-            (map_squash (fun h => fst (PCUICConversionBoundary.inversion_tUp h)) typed))
-      end typed
-    end eq_refl
-  | X => fun typed => guarded_whnf_head_using guards Γ X typed
-  end typed.
+  guarded_whnf_head_using guards Γ X typed.
 
 (** The requests of the chain comparison: the domains of two products, and
     the cores of two other weak-head normal types. *)
@@ -14048,31 +14071,6 @@ Lemma el_type_guard_bound Γ X n S (normal : C.deep_type Σ Γ X n S) :
   singleton_spine_bound Γ X (comparison_certificate_size (pack_comparison_certificate normal)).
 Proof. exact (retained_singleton_spine_requests _ normal). Qed.
 
-Lemma el_up_guard_bound Γ c c' X0 n S (normal : C.deep_type Σ Γ (tUp c c' X0) n S)
-    (stuck : normal_sort_eqb Σ c c' = false) :
-  singleton_spine_bound Γ X0 (comparison_certificate_size (pack_comparison_certificate normal)).
-Proof.
-  intros query located. pose proof (retained_guard_position_head _ _ _ located) as shape.
-  unfold C.deep_type in normal. depelim normal. depelim normal1.
-  match goal with h : C.certified_derivation Σ (C.nj_red _ _ _) |- _ => depelim h end.
-  all: try match goal with h : C.certified_derivation Σ (C.nj_whnf _ (tUp _ _ _)) |- _ => depelim h end.
-  all: try match goal with h : C.certified_derivation Σ (C.nj_step _ (tUp _ _ _) _) |- _ => depelim h end.
-  all: try solve [exfalso; match goal with h : C.certified_derivation Σ (C.nj_whne _ (tUp _ _ _)) |- _ =>
-    exact (PCUICNormalComplete.whne_not_up _ _ _ _ h) end].
-  all: try solve [exfalso; cbn in shape; exact shape].
-  all: try congruence.
-  all: try solve [exfalso; match goal with h : tUp _ _ _ = mkApps _ _ |- _ =>
-    eapply EC.mkApps_not_up; [|symmetry; exact h]; let neq := fresh "neq" in intros ? ? ? neq; discriminate neq end].
-  all: try solve [exfalso; match goal with h : mkApps _ _ = tUp _ _ _ |- _ =>
-    eapply EC.mkApps_not_up; [|exact h]; let neq := fresh "neq" in intros ? ? ? neq; discriminate neq end].
-  all: match goal with
-    | h : C.certified_derivation Σ _ |- _ =>
-      let hb := fresh "hb" in pose proof (retained_singleton_spine_requests _ h) as hb;
-      cbn [singleton_spine_requests] in hb;
-      eapply singleton_guard_bound_weaken; [exact (hb _ located)|guard_spine_size]
-    end.
-Qed.
-
 Definition el_guards_bounded st Γ' t : Prop :=
   forall certs, el_represents st certs ->
     exists bound, singleton_spine_bound Γ' t bound /\ bound <= comparison_forest_size certs.
@@ -14086,22 +14084,6 @@ Qed.
 Lemma el_right_guards_bounded st : el_guards_bounded st st.(el_own) st.(el_right).
 Proof.
   intros certs [nl [nr [l [r ->]]]]. eexists. split; [exact (el_type_guard_bound _ _ _ _ r)|].
-  cbn [comparison_forest_size]. lia.
-Qed.
-
-Lemma el_left_core_guards_bounded st c c' X0 (shape : st.(el_left) = tUp c c' X0)
-    (stuck : normal_sort_eqb Σ c c' = false) : el_guards_bounded st st.(el_context) X0.
-Proof.
-  intros certs [nl [nr [l [r ->]]]]. revert l. rewrite shape. intro l.
-  eexists. split; [exact (el_up_guard_bound _ _ _ _ _ _ l stuck)|].
-  cbn [comparison_forest_size]. lia.
-Qed.
-
-Lemma el_right_core_guards_bounded st c c' X0 (shape : st.(el_right) = tUp c c' X0)
-    (stuck : normal_sort_eqb Σ c c' = false) : el_guards_bounded st st.(el_own) X0.
-Proof.
-  intros certs [nl [nr [l [r ->]]]]. revert r. rewrite shape. intro r.
-  eexists. split; [exact (el_up_guard_bound _ _ _ _ _ _ r stuck)|].
   cbn [comparison_forest_size]. lia.
 Qed.
 
@@ -14148,32 +14130,11 @@ Definition el_discover (otherwise : typed_view_attempt) Γ' t T (typed : ∥ typ
   | None => otherwise
   end.
 
-Definition el_discover_core (otherwise : typed_view_attempt) Γ' X s (typed : ∥ typing Σ Γ' X (tSort s) ∥)
-    (lower : forall c c' X0, X = tUp c c' X0 -> normal_sort_eqb Σ c c' = false ->
-      forall found : retained_guard_query Γ' X0,
-      origin_forest_lt (origin_own_request (singleton_guard_problem found.(rq_view) found.(rq_typed))) parent) :
-    typed_view_attempt.
-Proof.
-  refine (match X as X' return X = X' -> typed_view_attempt with
-    | tUp c c' X0 => fun shape => _ | _ => fun _ => otherwise end eq_refl).
-  destruct (normal_sort_eqb Σ c c') eqn:stuck; [exact otherwise|].
-  exact (el_discover otherwise Γ' X0 (tSort c)
-    (map_squash (fun h => fst (PCUICConversionBoundary.inversion_tUp h))
-      (eq_rect X (fun Z => ∥ typing Σ Γ' Z (tSort s) ∥) typed _ shape))
-    (lower c c' X0 shape stuck)).
-Defined.
-
 Definition el_state_guards (st : el_state) (below : el_below st parent) : typed_view_attempt :=
   let g := el_discover guards st.(el_context) st.(el_left) _ st.(el_left_typed)
     (el_guard_lower st parent supported below _ _ (el_left_guards_bounded st)) in
-  let g := el_discover_core g st.(el_context) st.(el_left) _ st.(el_left_typed)
-    (fun c c' X0 shape stuck => el_guard_lower st parent supported below _ _
-      (el_left_core_guards_bounded st c c' X0 shape stuck)) in
-  let g := el_discover g st.(el_own) st.(el_right) _ st.(el_own_typed)
-    (el_guard_lower st parent supported below _ _ (el_right_guards_bounded st)) in
-  el_discover_core g st.(el_own) st.(el_right) _ st.(el_own_typed)
-    (fun c c' X0 shape stuck => el_guard_lower st parent supported below _ _
-      (el_right_core_guards_bounded st c c' X0 shape stuck)).
+  el_discover g st.(el_own) st.(el_right) _ st.(el_own_typed)
+    (el_guard_lower st parent supported below _ _ (el_right_guards_bounded st)).
 
 Definition el_cores {Γ Δ X Y sX sY}
     (hX : ∥ typing Σ Γ X (tSort sX) ∥) (hY : ∥ typing Σ Γ Y (tSort sY) ∥)
