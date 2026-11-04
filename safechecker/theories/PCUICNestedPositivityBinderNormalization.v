@@ -29,7 +29,8 @@ Proof.
  destruct positive as [heads Γ t absent|heads Γ args ind body count absent current|
  heads Γ na0 sa0 sb0 A0 B0 absent positive|heads Γ na0 s b A0 B0 T positive|
  heads Γ t reduct reduced positive|heads Γ ind u args active absent|
- heads Γ ind u args container body nrec declared singleton independent zero foreign parameters bound count absent closed fields];
+ heads Γ ind u args container body nrec declared singleton independent zero foreign parameters bound count absent closed fields|
+ heads Γ s s' A0 positive];
  try discriminate same.
  - subst t. destruct(nested_absent_product_parts _ _ _ _ _ _ _ absent) as [domain body].
    split; [exact domain|now apply npa_closed].
@@ -69,7 +70,8 @@ Proof.
  destruct positive as [heads Γ t absent|heads Γ args ind body count absent current|
  heads Γ na0 sa0 sb0 A0 B0 absent positive|heads Γ na0 s value A0 B0 T positive|
  heads Γ t reduct reduced positive|heads Γ ind u args active absent|
- heads Γ ind u args container body nrec declared singleton independent zero foreign parameters bound count absent closed fields];
+ heads Γ ind u args container body nrec declared singleton independent zero foreign parameters bound count absent closed fields|
+ heads Γ s s' A0 positive];
  try discriminate same.
  - exact absent.
  - change(positivity_reduction Σ Γ t reduct) in reduced. destruct reduced as [t|t middle reduct step rest].
