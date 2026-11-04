@@ -24,11 +24,11 @@ Context {cf:checker_flags}{gc:GuardChecker}{gcc:PCUICGuardSpecification.GuardChe
  {declarations:Ast.Env.global_declarations}
  (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some declarations).
 
-Theorem nested_kernel_single_field_wrappers_terminate kn instance arities heads bound depth containers ind u args
+Theorem nested_kernel_single_field_wrappers_terminate kn instance arities heads bound rec depth containers ind u args
  (descriptors:Forall(fun container=>nested_single_field_container declarations container.1)containers)
  (active:existsb(fun h:nested_template_head=>eqb h(ind,u))heads=true):
  exists result,template_nested_typed_exhaustive declarations(nested_positivity_environment_of Σ.1)
-   kn instance arities(nt_argument heads bound depth
+   kn instance arities(nt_argument heads bound rec depth
      (trans(nested_single_field_wrappers containers(PCUICAst.tInd ind u args)))) ↦ result.
 Proof.
  eapply nested_kernel_inspection_terminates;[exact wfΣ|exact hretroW|exact kernel|exact translated| |exact I].
@@ -36,11 +36,11 @@ Proof.
 Qed.
 
 Corollary nested_kernel_single_field_constructor_terminates
- kn instance arities heads bound depth containers ind u args na result_args
+ kn instance arities heads bound rec depth containers ind u args na result_args
  (descriptors:Forall(fun container=>nested_single_field_container declarations container.1)containers)
  (active:existsb(fun h:nested_template_head=>eqb h(ind,u))heads=true):
  exists result,template_nested_typed_exhaustive declarations(nested_positivity_environment_of Σ.1)
-   kn instance arities(nt_constructor heads bound depth ind u true
+   kn instance arities(nt_constructor heads bound rec depth ind u true
      (Ast.tProd na(trans(nested_single_field_wrappers containers(PCUICAst.tInd ind u args)))
        (Ast.mkApps(Ast.tInd ind u)result_args))) ↦ result.
 Proof.

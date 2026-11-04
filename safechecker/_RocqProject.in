@@ -231,6 +231,7 @@ theories/PCUICNativeTypingRecoveredBlockChecks.v
 theories/TemplateNestedPositivityPathOrder.v
 theories/TemplateNestedPositivityReduction.v
 theories/TemplateNestedPositivity.v
+theories/TemplateNestedPositivityCaptureBridge.v
 theories/TemplateNestedPositivityFresh.v
 theories/PCUICNestedPositivityFreshness.v
 theories/TemplateNestedPositivityFreshReflection.v

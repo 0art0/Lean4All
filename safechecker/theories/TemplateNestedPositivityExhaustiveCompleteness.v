@@ -34,14 +34,14 @@ Set Default Goal Selector "!".
 Section RawStep.
 Context (declarations:Ast.Env.global_declarations) (kn:kername) (instance:Instance.t) (arities:list nat).
 Let worker := nested_exhaustive_body declarations kn instance arities.
-Lemma nested_exhaustive_argument_step_complete heads bound depth t next
+Lemma nested_exhaustive_argument_step_complete heads bound rec depth t next
  (reduced:nested_inspection_reduct declarations kn heads t=Some next)
- (accepted:graph worker (nt_argument heads bound depth next) true) :
- graph worker (nt_argument heads bound depth t) true.
+ (accepted:graph worker (nt_argument heads bound rec depth next) true) :
+ graph worker (nt_argument heads bound rec depth t) true.
 Proof.
  pose proof(nested_template_reduct_selected _ _ _ (nested_inspection_reduct_selected _ _ _ _ _ reduced)) as selected.
  unfold graph. apply orec_returns_graph.
- change(orec_returns worker (nested_exhaustive_argument_body declarations kn instance arities heads bound depth t) true).
+ change(orec_returns worker (nested_exhaustive_argument_body declarations kn instance arities heads bound rec depth t) true).
  unfold nested_exhaustive_argument_body, nested_exhaustive_argument_body_with.
  destruct(nested_template_absent kn depth t); [constructor|].
  assert(fallback:orec_returns worker
@@ -51,9 +51,9 @@ Proof.
       if existsb(fun h=>eqb h (ind,u)) heads then o_ret(forallb(nested_template_absent kn depth) args)
       else if eqb ind.(inductive_mind) kn then
         o_ret(direct_positive_occurrence kn instance arities t && forallb(nested_template_absent kn depth) args)
-      else nested_exhaustive_open declarations kn instance arities heads bound depth ind u args
+      else nested_exhaustive_open declarations kn instance arities heads bound rec depth ind u args
     | _=>match nested_inspection_reduct declarations kn heads t with
-      | Some next=>nested_template_call(nt_argument heads bound depth next) o_ret
+      | Some next=>nested_template_call(nt_argument heads bound rec depth next) o_ret
       | None=>o_ret false end end) true).
  { destruct(AstUtils.decompose_app t) as [head args] eqn:shape.
    destruct head; try (rw reduced; eapply returns_call; [exact accepted|constructor]).
@@ -61,14 +61,14 @@ Proof.
  destruct t; try exact fallback.
  - cbn[direct_positivity_reduct] in selected. discriminate.
 Qed.
-Lemma nested_exhaustive_argument_occurrence_complete heads bound depth ind u args
+Lemma nested_exhaustive_argument_occurrence_complete heads bound rec depth ind u args
  (current:ind.(inductive_mind)=kn)
  (occurs:direct_positive_occurrence kn instance arities (Ast.mkApps(Ast.tInd ind u) args)=true)
  (absent:forallb(nested_template_absent kn depth) args=true) :
- graph worker (nt_argument heads bound depth (Ast.mkApps(Ast.tInd ind u) args)) true.
+ graph worker (nt_argument heads bound rec depth (Ast.mkApps(Ast.tInd ind u) args)) true.
 Proof.
  unfold graph. apply orec_returns_graph.
- change(orec_returns worker (nested_exhaustive_argument_body declarations kn instance arities heads bound depth
+ change(orec_returns worker (nested_exhaustive_argument_body declarations kn instance arities heads bound rec depth
    (Ast.mkApps(Ast.tInd ind u) args)) true).
  unfold nested_exhaustive_argument_body, nested_exhaustive_argument_body_with.
  destruct(nested_template_absent kn depth (Ast.mkApps(Ast.tInd ind u) args)); [constructor|].
@@ -80,21 +80,21 @@ End RawStep.
 Section Raw.
 Context (declarations:Ast.Env.global_declarations)(kn:kername)(instance:Instance.t)(arities:list nat).
 Let worker:=nested_exhaustive_body declarations kn instance arities.
-Lemma nested_exhaustive_container_step_complete heads bound depth head u t next
+Lemma nested_exhaustive_container_step_complete heads bound rec depth head u t next
  (reduced:nested_inspection_reduct declarations kn heads t=Some next)
- (accepted:graph worker(nt_constructor heads bound depth head u true next) true) :
- graph worker(nt_constructor heads bound depth head u true t) true.
+ (accepted:graph worker(nt_constructor heads bound rec depth head u true next) true) :
+ graph worker(nt_constructor heads bound rec depth head u true t) true.
 Proof.
  pose proof(nested_template_reduct_selected _ _ _ (nested_inspection_reduct_selected _ _ _ _ _ reduced)) as selected.
  unfold graph. apply orec_returns_graph.
- change(orec_returns worker(nested_template_constructor_body declarations kn heads bound depth head u true t) true).
+ change(orec_returns worker(nested_template_constructor_body declarations kn heads bound rec depth head u true t) true).
  unfold nested_template_constructor_body.
  assert(fallback:orec_returns worker
   (let '(h,args):=AstUtils.decompose_app t in
    if match h with Ast.tInd i v=>eqb i head && eqb v u && forallb(nested_template_absent kn depth) args
       | _=>false end then o_ret true else
    match nested_inspection_reduct declarations kn heads t with
-   | Some next=>nested_template_call(nt_constructor heads bound depth head u true next) o_ret
+   | Some next=>nested_template_call(nt_constructor heads bound rec depth head u true next) o_ret
    | None=>o_ret false end) true).
  { destruct(AstUtils.decompose_app t) as [h args] eqn:shape.
    destruct h; try(rw reduced;eapply returns_call;[exact accepted|constructor]).
@@ -103,27 +103,27 @@ Proof.
  cbn[direct_positivity_reduct] in selected. discriminate.
 Qed.
 End Raw.
-Lemma nested_exhaustive_argument_absent_complete declarations kn instance arities heads bound depth t
+Lemma nested_exhaustive_argument_absent_complete declarations kn instance arities heads bound rec depth t
  (absent:nested_template_absent kn depth t=true) :
- graph(nested_exhaustive_body declarations kn instance arities)(nt_argument heads bound depth t) true.
+ graph(nested_exhaustive_body declarations kn instance arities)(nt_argument heads bound rec depth t) true.
 Proof.
  unfold graph. apply orec_returns_graph.
  change(orec_returns(nested_exhaustive_body declarations kn instance arities)
-  (nested_exhaustive_argument_body declarations kn instance arities heads bound depth t) true).
+  (nested_exhaustive_argument_body declarations kn instance arities heads bound rec depth t) true).
  unfold nested_exhaustive_argument_body, nested_exhaustive_argument_body_with. rw absent. constructor.
 Qed.
 
-Lemma nested_exhaustive_argument_active_complete declarations kn instance arities heads bound depth ind u args
+Lemma nested_exhaustive_argument_active_complete declarations kn instance arities heads bound rec depth ind u args
  (active:In(ind,u) heads)
  (absent:forallb(nested_template_absent kn depth) args) :
  graph(nested_exhaustive_body declarations kn instance arities)
-  (nt_argument heads bound depth(Ast.mkApps(Ast.tInd ind u) args)) true.
+  (nt_argument heads bound rec depth(Ast.mkApps(Ast.tInd ind u) args)) true.
 Proof.
  assert(found:existsb(fun h=>eqb h(ind,u)) heads=true).
  { apply existsb_exists. exists(ind,u). split; [exact active|apply eqb_refl]. }
  unfold graph. apply orec_returns_graph.
  change(orec_returns(nested_exhaustive_body declarations kn instance arities)
-  (nested_exhaustive_argument_body declarations kn instance arities heads bound depth(Ast.mkApps(Ast.tInd ind u) args)) true).
+  (nested_exhaustive_argument_body declarations kn instance arities heads bound rec depth(Ast.mkApps(Ast.tInd ind u) args)) true).
  unfold nested_exhaustive_argument_body, nested_exhaustive_argument_body_with.
  destruct(nested_template_absent kn depth(Ast.mkApps(Ast.tInd ind u) args)); [constructor|].
  destruct args as [|a args]; cbn[Ast.mkApps AstUtils.decompose_app] in absent |- *;
@@ -143,12 +143,12 @@ Context(sources_accessible:nested_sources_accessible declarations kn).
 
 Definition nested_exhaustive_request_complete q : Prop :=
  match q with
- | nt_argument heads bound depth raw=>forall Γ t, #|Γ|=depth -> trans t=raw ->
+ | nt_argument heads bound rec depth raw=>forall Γ t, #|Γ|=depth -> rec=nested_rec_flags Σ Γ -> trans t=raw ->
    All(fun h=>lookup_env Σ h.1.(inductive_mind)=None) heads ->
-   nested_reduction_metadata Σ.1 t -> forall p:nested_positive_argument Σ kn md heads Γ t, nested_argument_fixfree Σ kn md declarations bound p -> graph worker(nt_argument heads bound depth raw) true
- | nt_constructor heads bound depth head u true raw=>forall Γ t, #|Γ|=depth -> trans t=raw ->
+   nested_reduction_metadata Σ.1 t -> forall p:nested_positive_argument Σ kn md heads Γ t, nested_argument_fixfree Σ kn md declarations bound p -> graph worker(nt_argument heads bound rec depth raw) true
+ | nt_constructor heads bound rec depth head u true raw=>forall Γ t, #|Γ|=depth -> rec=nested_rec_flags Σ Γ -> trans t=raw ->
    All(fun h=>lookup_env Σ h.1.(inductive_mind)=None) heads ->
-   nested_reduction_metadata Σ.1 t -> forall p:nested_positive_container Σ kn md heads Γ head u t, nested_container_fixfree Σ kn md declarations bound p -> graph worker(nt_constructor heads bound depth head u true raw) true
+   nested_reduction_metadata Σ.1 t -> forall p:nested_positive_container Σ kn md heads Γ head u t, nested_container_fixfree Σ kn md declarations bound p -> graph worker(nt_constructor heads bound rec depth head u true raw) true
  | _=>True end.
 
 Lemma nested_exhaustive_declared_head_inactive (heads:list nesting_head) ind (u:Instance.t) container body
@@ -166,15 +166,15 @@ Theorem nested_exhaustive_inspection_complete request
  (accessible:Acc(nested_inspection_descent declarations kn) request) :
  nested_exhaustive_request_complete request.
 Proof.
- destruct request as [heads bound depth raw|heads bound depth head u reduce raw| | | ];
+ destruct request as [heads bound rec depth raw|heads bound rec depth head u reduce raw| | | ];
    cbn[nested_exhaustive_request_complete];try exact I.
- - intros Γ t scoped erased missing valid positive free. subst depth raw.
+ - intros Γ t scoped flags erased missing valid positive free. subst depth raw rec.
    destruct(nested_exhaustive_inspection_total declarations kn (abstract_ind_instance md) (map ind_realargs md.(ind_bodies)) sources_accessible _ accessible I)
      as [result executed].
    assert(result=true).
    { eapply(nested_executed_argument_complete wfΣ hInj hHeads translated kn md);eassumption. }
    now subst result.
- - destruct reduce;cbn;[|exact I]. intros Γ t scoped erased missing valid positive free. subst depth raw.
+ - destruct reduce;cbn;[|exact I]. intros Γ t scoped flags erased missing valid positive free. subst depth raw rec.
    destruct(nested_exhaustive_inspection_total declarations kn (abstract_ind_instance md) (map ind_realargs md.(ind_bodies)) sources_accessible _ accessible I)
      as [result executed].
    assert(result=true).
@@ -185,21 +185,21 @@ Qed.
 Theorem nested_exhaustive_argument_complete heads bound Γ t
  (positive:nested_positive_argument Σ kn md heads Γ t)(free:nested_argument_fixfree Σ kn md declarations bound positive)
  (missing:All(fun h=>lookup_env Σ h.1.(inductive_mind)=None) heads)
- (accessible:Acc(nested_inspection_descent declarations kn)(nt_argument heads bound #|Γ|(trans t)))
+ (accessible:Acc(nested_inspection_descent declarations kn)(nt_argument heads bound (nested_rec_flags Σ Γ) #|Γ|(trans t)))
  (valid_term:nested_reduction_metadata Σ.1 t) :
  template_nested_exhaustive declarations kn(abstract_ind_instance md)(map ind_realargs md.(ind_bodies))
-  (nt_argument heads bound #|Γ|(trans t)) ↦ true.
+  (nt_argument heads bound (nested_rec_flags Σ Γ) #|Γ|(trans t)) ↦ true.
 Proof.
  apply template_nested_exhaustive_graph_value.
- exact(nested_exhaustive_inspection_complete _ accessible Γ t eq_refl eq_refl missing valid_term positive free).
+ exact(nested_exhaustive_inspection_complete _ accessible Γ t eq_refl eq_refl eq_refl missing valid_term positive free).
 Qed.
 
 Theorem nested_exhaustive_constructor_graph_complete i Γ t
  (positive:nested_positive_constructor Σ kn md i Γ t)(free:nested_outer_fixfree Σ kn md declarations positive) :
  Acc(nested_inspection_descent declarations kn)
-  (nt_constructor [] None #|Γ| (mkInd kn i) (abstract_ind_instance md) false(trans t)) ->
+  (nt_constructor [] None (nested_rec_flags Σ Γ) #|Γ| (mkInd kn i) (abstract_ind_instance md) false(trans t)) ->
  nested_reduction_metadata Σ.1 t ->
- graph worker(nt_constructor [] None #|Γ| (mkInd kn i) (abstract_ind_instance md) false(trans t)) true.
+ graph worker(nt_constructor [] None (nested_rec_flags Σ Γ) #|Γ| (mkInd kn i) (abstract_ind_instance md) false(trans t)) true.
 Proof.
  intros accessible valid.
  destruct(nested_exhaustive_inspection_total declarations kn (abstract_ind_instance md) (map ind_realargs md.(ind_bodies)) sources_accessible _ accessible I)
@@ -212,7 +212,7 @@ Qed.
 Theorem template_nested_exhaustive_constructor_complete i t
  (positive:nested_positive_constructor Σ kn md i [] t)(free:nested_outer_fixfree Σ kn md declarations positive)
  (accessible:Acc(nested_inspection_descent declarations kn)
-  (nt_constructor [] None 0 (mkInd kn i)(abstract_ind_instance md) false(trans t)))
+  (nt_constructor [] None [] 0 (mkInd kn i)(abstract_ind_instance md) false(trans t)))
  (valid_term:nested_reduction_metadata Σ.1 t) :
  template_nested_exhaustive_constructor declarations kn(abstract_ind_instance md)(map ind_realargs md.(ind_bodies))
   i(trans t) ↦ true.
@@ -229,7 +229,7 @@ Theorem template_nested_exhaustive_constructors_complete rawmd i rawconstructors
  (inputs:All2(nested_constructor_input (Σ:=Σ) kn md i) rawconstructors constructors)
  (positive:All(fun cd=>nested_fixfree_constructor Σ kn md declarations i [] cd.(cstr_type)) constructors)
  (accessible:All(fun cd=>Acc(nested_inspection_descent declarations kn)
-  (nt_constructor [] None 0(mkInd kn i)(nested_template_instance rawmd) false
+  (nt_constructor [] None [] 0(mkInd kn i)(nested_template_instance rawmd) false
    (name_inductive_block kn #|rawmd.(Ast.Env.ind_bodies)| 0
      (nested_template_instance rawmd) cd.(Ast.Env.cstr_type)))) rawconstructors)
   :
@@ -259,7 +259,7 @@ Theorem template_nested_exhaustive_bodies_complete rawmd start rawbodies bodies
  (positive:Alli(fun i body=>All(fun cd=>nested_fixfree_constructor Σ kn md declarations i [] cd.(cstr_type))
    body.(ind_ctors)) start bodies)
  (accessible:Alli(fun i body=>All(fun cd=>Acc(nested_inspection_descent declarations kn)
-  (nt_constructor [] None 0(mkInd kn i)(nested_template_instance rawmd) false
+  (nt_constructor [] None [] 0(mkInd kn i)(nested_template_instance rawmd) false
    (name_inductive_block kn #|rawmd.(Ast.Env.ind_bodies)| 0
     (nested_template_instance rawmd) cd.(Ast.Env.cstr_type)))) body.(Ast.Env.ind_ctors)) start rawbodies)
   :

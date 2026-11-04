@@ -85,14 +85,14 @@ Proof. intros values valid. exact I. Qed.
     opening. The body-computability premise remains explicit; the theorem
     handles the beta redex with all constructor parameters substituted. *)
 Corollary nested_instantiated_lambda_constructor_accessible environment domain
- declarations constraints kn heads bound depth head u
+ declarations constraints kn heads bound rec depth head u
  na sa sb A B body arg values
  (computed:nested_computable_substitution
    (nested_extend_parameter_environment environment domain)
-   (fun _=>nested_constructor_candidate declarations constraints kn heads depth head u)body)
+   (fun _=>nested_constructor_candidate declarations constraints kn heads rec depth head u)body)
  (valid:environment values)(admissible:domain values(subst values 0 arg)):
  Acc(nested_typed_inspection_descent declarations constraints kn)
-   (nt_constructor heads bound depth head u true
+   (nt_constructor heads bound rec depth head u true
      (trans(subst values 0(tApp na sa sb A B(tLambda na sa sb A B body)arg)))).
 Proof.
  pose proof(nested_computable_substitution_lambda environment domain _ na sa sb A B body computed)as function.
@@ -196,15 +196,15 @@ Proof. intros heads values valid;exact I. Qed.
 (** The application can be made after adding the opening's fresh marker.
     Its argument need only be admissible in that extended head list. *)
 Corollary nested_instantiated_lambda_opening_accessible environment domain
- declarations constraints kn heads bound depth marker u na sa sb A B body arg values
+ declarations constraints kn heads bound rec depth marker u na sa sb A B body arg values
  (stable:nested_head_substitution_stable environment)
  (computed:nested_head_computable_substitution
    (fun heads=>nested_extend_parameter_environment(environment heads)(domain heads))
-   (fun _=>nested_constructor_head_candidate declarations constraints kn depth marker u)body)
+   (fun _=>nested_constructor_head_candidate declarations constraints kn rec depth marker u)body)
  (valid:environment heads values)
  (admissible:domain((marker,u)::heads)values(subst values 0 arg)):
  Acc(nested_typed_inspection_descent declarations constraints kn)
-   (nt_constructor((marker,u)::heads) bound depth marker u true
+   (nt_constructor((marker,u)::heads) bound rec depth marker u true
      (trans(subst values 0(tApp na sa sb A B(tLambda na sa sb A B body)arg)))).
 Proof.
  pose proof(nested_head_substitution_lambda environment domain _ na sa sb A B body stable computed)as function.

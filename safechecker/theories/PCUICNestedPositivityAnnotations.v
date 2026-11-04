@@ -8,6 +8,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICNestedPositivity PC
 From MetaRocq.PCUIC.Typing Require Import PCUICClosedTyp PCUICWeakeningEnvTyp.
 From MetaRocq.SafeChecker Require Import PCUICPositivityAnnotations
  PCUICNestedPositivitySourceTyping TemplateNestedPositivityAbstractionReflection TemplateNestedPositivityInstantiation.
+From MetaRocq.SafeChecker Require Import PCUICNestedPositivityContextTransport.
 From Stdlib Require Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -46,16 +47,28 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
  {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
  {Σ : global_env_ext} {wfΣ : wf Σ} (kn : kername) (md : mutual_inductive_body).
 
+(** The recursive flags and the capture premise only see the skeleton. *)
+Lemma nested_recursive_decl_annotations na sA A na' sA' A' (types : same_computational_annotations A A') :
+ nested_recursive_decl Σ (vass na' sA' A') = nested_recursive_decl Σ (vass na sA A).
+Proof. unfold nested_recursive_decl. cbn. f_equal. symmetry. now apply same_annotations_all_occ. Qed.
+Lemma nested_capture_free_annotations Γ Γ' t t' (flags : nested_rec_flags Σ Γ' = nested_rec_flags Σ Γ)
+ (same : same_computational_annotations t t') : nested_capture_free Σ Γ t -> nested_capture_free Σ Γ' t'.
+Proof.
+ unfold nested_capture_free. rw flags. intro h.
+ rw -(nested_capture_free_flags_congr _ _ _ _ (fun k n => same_annotations_noccur k n t t' same)). exact h.
+Qed.
 Fixpoint nested_positive_argument_annotation_transport heads Γ t
  (positive : nested_positive_argument Σ kn md heads Γ t) {struct positive} :
  forall Γ' t', same_computational_annotations t t' -> closedn #|Γ'| t' ->
+ nested_rec_flags Σ Γ' = nested_rec_flags Σ Γ ->
  nested_positive_argument Σ kn md heads Γ' t'
 with nested_positive_container_annotation_transport heads Γ marker u t
  (positive : nested_positive_container Σ kn md heads Γ marker u t) {struct positive} :
  forall Γ' t', same_computational_annotations t t' -> closedn #|Γ'| t' ->
+ nested_rec_flags Σ Γ' = nested_rec_flags Σ Γ ->
  nested_positive_container Σ kn md heads Γ' marker u t'.
 Proof.
- - intros Γ' t' same closed.
+ - intros Γ' t' same closed flags.
    destruct positive as
     [heads Γ t absent
     |heads Γ args ind body arity absent selected
@@ -64,7 +77,7 @@ Proof.
     |heads Γ t reduct red positive
     |heads Γ ind u args member absent
     |heads Γ ind u args container body nrec declared single independent index foreign
-      npars bounded arity absent original_closed constructors].
+      npars bounded arity absent original_closed captures constructors].
    + apply npa_closed. exact (same_annotations_block_absence _ _ _ _ _ same closed absent).
    + destruct t'; unfold same_computational_annotations in same; cbn in same; try discriminate.
      injection same as names instances arguments. rw -names -instances.
@@ -75,16 +88,17 @@ Proof.
      injection same as names types bodies. cbn in closed. move/andP: closed=> [domain bodyclosed].
      apply npa_product.
      * exact (same_annotations_block_absence _ _ _ _ _ types domain absent).
-     * eapply nested_positive_argument_annotation_transport; eassumption.
+     * eapply nested_positive_argument_annotation_transport; try eassumption;
+       try (cbn; f_equal; [apply nested_recursive_decl_annotations; exact types|exact flags]).
    + destruct t'; unfold same_computational_annotations in same; cbn in same; try discriminate.
      injection same as names values types bodies.
-     apply npa_let. eapply nested_positive_argument_annotation_transport; [exact positive| |].
+     apply npa_let. eapply nested_positive_argument_annotation_transport; [exact positive| | |exact flags].
      * apply same_annotations_subst; [cbn; now rw values|exact bodies].
      * cbn in closed. move/andP: closed=> [/andP [/andP [value tyclosed] bodyclosed] cache].
        apply closedn_subst0; [cbn; now rw value|cbn; now rw Nat.add_1_r].
    + destruct (skeleton_reduction_simulation Σ Γ Γ' t reduct red t' same) as [u' [reduces aligned]].
      eapply npa_reduction; [exact reduces|].
-     eapply nested_positive_argument_annotation_transport; [exact positive|exact aligned|].
+     eapply nested_positive_argument_annotation_transport; [exact positive|exact aligned| |exact flags].
      exact (positivity_reduction_closed _ _ _ _ reduces _ closed).
    + destruct t'; unfold same_computational_annotations in same; cbn in same; try discriminate.
      injection same as names instances arguments. rw -names -instances.
@@ -111,6 +125,8 @@ Proof.
        -- now apply forallb_skipn.
        -- exact absent.
      * exact closed.
+     * eapply nested_capture_free_annotations; [exact flags| |exact captures].
+       unfold same_computational_annotations. cbn [annotation_skeleton]. congruence.
      * intros marker missing different zero fresh_heads fresh_arguments fresh_sources.
        assert (old_fresh : All (fun occurrence_term => Box (no_ind_occ marker.(inductive_mind) occurrence_term)) args).
        { eapply nested_same_occurrences; [symmetry; exact arguments|exact fresh_arguments]. }
@@ -130,12 +146,12 @@ Proof.
        -- constructor.
        -- destruct (nested_all_uncons sources) as [source_closed rest_closed].
           constructor; [exists abstracted; split; [exact abstracts|]|now apply fields].
-          eapply nested_positive_container_annotation_transport; [exact positive| |].
+          eapply nested_positive_container_annotation_transport; [exact positive| | |exact flags].
           ++ unfold nested_constructor_instance. apply same_annotations_subst; [|reflexivity].
              now rw !map_rev same_params.
           ++ eapply nested_constructor_instance_closed; [exact abstracts|exact source_closed|].
              apply All_forallb. apply All_firstn. now apply forallb_All.
- - intros Γ' t' same closed. destruct positive as
+ - intros Γ' t' same closed flags. destruct positive as
     [heads Γ marker u args absent
     |heads Γ marker u na sA sB A B argument body
     |heads Γ marker u na s b A B T positive
@@ -146,37 +162,42 @@ Proof.
    + destruct t'; unfold same_computational_annotations in same; cbn in same; try discriminate.
      injection same as names types bodies. cbn in closed. move/andP: closed=> [domain bodyclosed].
      apply npc_product.
-     * eapply nested_positive_argument_annotation_transport; eassumption.
-     * eapply nested_positive_container_annotation_transport; eassumption.
+     * eapply nested_positive_argument_annotation_transport; try eassumption;
+       try (cbn; f_equal; [apply nested_recursive_decl_annotations; exact types|exact flags]).
+     * eapply nested_positive_container_annotation_transport; try eassumption;
+       try (cbn; f_equal; [apply nested_recursive_decl_annotations; exact types|exact flags]).
    + destruct t'; unfold same_computational_annotations in same; cbn in same; try discriminate.
      injection same as names values types bodies. apply npc_let.
-     eapply nested_positive_container_annotation_transport; [exact positive| |].
+     eapply nested_positive_container_annotation_transport; [exact positive| | |exact flags].
      * apply same_annotations_subst; [cbn; now rw values|exact bodies].
      * cbn in closed. move/andP: closed=> [/andP [/andP [value tyclosed] bodyclosed] cache].
        apply closedn_subst0; [cbn; now rw value|cbn; now rw Nat.add_1_r].
    + destruct (skeleton_reduction_simulation Σ Γ Γ' t reduct red t' same) as [u' [reduces aligned]].
      eapply npc_reduction; [exact reduces|].
-     eapply nested_positive_container_annotation_transport; [exact positive|exact aligned|].
+     eapply nested_positive_container_annotation_transport; [exact positive|exact aligned| |exact flags].
      exact (positivity_reduction_closed _ _ _ _ reduces _ closed).
 Defined.
 Theorem nested_positive_constructor_annotation_transport i Γ t
  (positive : nested_positive_constructor Σ kn md i Γ t) :
  forall Γ' t', same_computational_annotations t t' -> closedn #|Γ'| t' ->
+ nested_rec_flags Σ Γ' = nested_rec_flags Σ Γ ->
  nested_positive_constructor Σ kn md i Γ' t'.
 Proof.
- induction positive; intros Γ' t' same closed.
+ induction positive; intros Γ' t' same closed flags.
  - destruct t'; unfold same_computational_annotations in same; cbn in same; try discriminate.
    injection same as names instances arguments. rw -names -instances.
    apply npc_outer_conclusion. eapply same_annotations_arguments; eassumption.
  - destruct t'; unfold same_computational_annotations in same; cbn in same; try discriminate.
    injection same as names types bodies. cbn in closed. move/andP: closed=> [domain bodyclosed].
    apply npc_outer_product.
-   + eapply nested_positive_argument_annotation_transport; eassumption.
-   + apply IHpositive; assumption.
+   + eapply nested_positive_argument_annotation_transport; try eassumption; reflexivity.
+   + apply IHpositive; try assumption.
+     cbn. f_equal; [apply nested_recursive_decl_annotations; exact types|exact flags].
  - destruct t'; unfold same_computational_annotations in same; cbn in same; try discriminate.
    injection same as names values types bodies. apply npc_outer_let. apply IHpositive.
    + apply same_annotations_subst; [cbn; now rw values|exact bodies].
    + cbn in closed. move/andP: closed=> [/andP [/andP [value tyclosed] bodyclosed] cache].
      apply closedn_subst0; [cbn; now rw value|cbn; now rw Nat.add_1_r].
+   + exact flags.
 Qed.
 End NestedAnnotations.

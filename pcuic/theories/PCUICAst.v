@@ -689,6 +689,53 @@ Fixpoint no_ind_occ (kn : kername) (t : term) : bool :=
   | tPrim p => test_prim (no_ind_occ kn) p
   end.
 
+Fixpoint all_ind_occ (P : kername -> bool) (t : term) : bool :=
+  match t with
+  | tRel _ | tVar _ | tSort _ | tConst _ _ => true
+  | tEvar ev args => forallb (all_ind_occ P) args
+  | tProd _ _ _ A B => all_ind_occ P A && all_ind_occ P B
+  | tLambda _ _ _ A _ t => all_ind_occ P A && all_ind_occ P t
+  | tLetIn _ _ b B t _ =>
+      all_ind_occ P b && all_ind_occ P B && all_ind_occ P t
+  | tApp _ _ _ _ _ u v => all_ind_occ P u && all_ind_occ P v
+  | tInd ind _ args => P ind.(inductive_mind) && forallb (all_ind_occ P) args
+  | tConstruct ind _ _ args => P ind.(inductive_mind) && forallb (all_ind_occ P) args
+  | tCase ci p c brs =>
+      P ci.(ci_ind).(inductive_mind)
+      && forallb (all_ind_occ P) p.(pparams) && all_ind_occ P p.(preturn)
+      && all_ind_occ P c && forallb (fun b => all_ind_occ P b.(bbody)) brs
+  | tProj p _ _ _ c => P p.(proj_ind).(inductive_mind) && all_ind_occ P c
+  | tFix mfix _ => forallb (test_def (all_ind_occ P) (all_ind_occ P)) mfix
+  | tCoFix mfix _ => forallb (test_def (all_ind_occ P) (all_ind_occ P)) mfix
+  | tPrim p => test_prim (all_ind_occ P) p
+  end.
+
+(** Occurrence of the variables [k..k+n-1] in the computational skeleton
+    of a term: annotations are not inspected, as for [no_ind_occ], so the
+    test is preserved by the translation to Template terms. *)
+Fixpoint noccur_plain (k n : nat) (t : term) : bool :=
+  match t with
+  | tRel i => Nat.ltb i k || Nat.leb (k + n) i
+  | tVar _ | tSort _ | tConst _ _ => true
+  | tEvar ev args => forallb (noccur_plain k n) args
+  | tProd _ _ _ A B => noccur_plain k n A && noccur_plain (S k) n B
+  | tLambda _ _ _ A _ t => noccur_plain k n A && noccur_plain (S k) n t
+  | tLetIn _ _ b B t _ =>
+      noccur_plain k n b && noccur_plain k n B && noccur_plain (S k) n t
+  | tApp _ _ _ _ _ u v => noccur_plain k n u && noccur_plain k n v
+  | tInd _ _ args => forallb (noccur_plain k n) args
+  | tConstruct _ _ _ args => forallb (noccur_plain k n) args
+  | tCase ci p c brs =>
+      (forallb (noccur_plain k n) p.(pparams)
+       && noccur_plain (#|p.(pcontext)| + k) n p.(preturn))
+      && noccur_plain k n c
+      && forallb (fun b => noccur_plain (#|b.(bcontext)| + k) n b.(bbody)) brs
+  | tProj _ _ _ _ c => noccur_plain k n c
+  | tFix mfix _ => forallb (test_def (noccur_plain k n) (noccur_plain (#|mfix| + k) n)) mfix
+  | tCoFix mfix _ => forallb (test_def (noccur_plain k n) (noccur_plain (#|mfix| + k) n)) mfix
+  | tPrim p => test_prim (noccur_plain k n) p
+  end.
+
 Module PCUICTerm <: Term.
 
   Definition term := term.
@@ -714,6 +761,8 @@ Module PCUICTerm <: Term.
   Definition closedn := closedn.
   Definition noccur_between := noccur_between.
   Definition no_ind_occ := no_ind_occ.
+  Definition all_ind_occ := all_ind_occ.
+  Definition noccur_plain := noccur_plain.
   Definition subst_instance_constr : UnivSubst term := subst_instance.
 End PCUICTerm.
 

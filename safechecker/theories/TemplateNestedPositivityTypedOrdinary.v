@@ -6,7 +6,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICTy
  PCUICPositivityReduction PCUICTelescopeWf PCUICAnnotatedSpine.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate PCUICToTemplateOccurrence.
-From MetaRocq.SafeChecker Require Import TemplateNestedPositivity TemplateNestedPositivityReduction
+From MetaRocq.SafeChecker Require Import TemplateNestedPositivityCaptureBridge TemplateNestedPositivity TemplateNestedPositivityReduction
  TemplateNestedPositivityReductionSimulation TemplateDirectPositivity TemplateDirectPositivityCompleteness
  TemplateDirectBlockPositivity TemplateDirectConstructorCheck TemplateBlockReadback
  TemplateConversionSimulations TemplateConversionFoundations TemplateConversionEnvironmentModel
@@ -22,14 +22,14 @@ Import TemplateConversionTranslation TemplateConversionSimulation.
 Section RawStep.
 Context (constraints:nested_positivity_environment)(declarations:Ast.Env.global_declarations) (kn:kername) (instance:Instance.t) (arities:list nat).
 Let worker := nested_typed_exhaustive_body declarations constraints kn instance arities.
-Lemma nested_typed_argument_step_complete heads bound depth t next
+Lemma nested_typed_argument_step_complete heads bound rec depth t next
  (reduced:nested_inspection_reduct declarations kn heads t=Some next)
- (accepted:graph worker (nt_argument heads bound depth next) true) :
- graph worker (nt_argument heads bound depth t) true.
+ (accepted:graph worker (nt_argument heads bound rec depth next) true) :
+ graph worker (nt_argument heads bound rec depth t) true.
 Proof.
  pose proof(nested_template_reduct_selected _ _ _ (nested_inspection_reduct_selected _ _ _ _ _ reduced)) as selected.
  unfold graph. apply orec_returns_graph.
- change(orec_returns worker (nested_exhaustive_argument_body_with declarations kn instance arities (nested_typed_constructor_search declarations constraints) heads bound depth t) true).
+ change(orec_returns worker (nested_exhaustive_argument_body_with declarations kn instance arities (nested_typed_constructor_search declarations constraints) heads bound rec depth t) true).
  unfold nested_exhaustive_argument_body_with.
  destruct(nested_template_absent kn depth t); [constructor|].
  assert(fallback:orec_returns worker
@@ -39,9 +39,9 @@ Proof.
       if existsb(fun h=>eqb h (ind,u)) heads then o_ret(forallb(nested_template_absent kn depth) args)
       else if eqb ind.(inductive_mind) kn then
         o_ret(direct_positive_occurrence kn instance arities t && forallb(nested_template_absent kn depth) args)
-      else nested_exhaustive_open_with declarations kn (nested_typed_constructor_search declarations constraints) heads bound depth ind u args
+      else nested_exhaustive_open_with declarations kn (nested_typed_constructor_search declarations constraints) heads bound rec depth ind u args
     | _=>match nested_inspection_reduct declarations kn heads t with
-      | Some next=>nested_template_call(nt_argument heads bound depth next) o_ret
+      | Some next=>nested_template_call(nt_argument heads bound rec depth next) o_ret
       | None=>o_ret false end end) true).
  { destruct(AstUtils.decompose_app t) as [head args] eqn:shape.
    destruct head; try (rw reduced; eapply returns_call; [exact accepted|constructor]).
@@ -49,14 +49,14 @@ Proof.
  destruct t; try exact fallback.
  - cbn[direct_positivity_reduct] in selected. discriminate.
 Qed.
-Lemma nested_typed_argument_occurrence_complete heads bound depth ind u args
+Lemma nested_typed_argument_occurrence_complete heads bound rec depth ind u args
  (current:ind.(inductive_mind)=kn)
  (occurs:direct_positive_occurrence kn instance arities (Ast.mkApps(Ast.tInd ind u) args)=true)
  (absent:forallb(nested_template_absent kn depth) args=true) :
- graph worker (nt_argument heads bound depth (Ast.mkApps(Ast.tInd ind u) args)) true.
+ graph worker (nt_argument heads bound rec depth (Ast.mkApps(Ast.tInd ind u) args)) true.
 Proof.
  unfold graph. apply orec_returns_graph.
- change(orec_returns worker (nested_exhaustive_argument_body_with declarations kn instance arities (nested_typed_constructor_search declarations constraints) heads bound depth
+ change(orec_returns worker (nested_exhaustive_argument_body_with declarations kn instance arities (nested_typed_constructor_search declarations constraints) heads bound rec depth
    (Ast.mkApps(Ast.tInd ind u) args)) true).
  unfold nested_exhaustive_argument_body_with.
  destruct(nested_template_absent kn depth (Ast.mkApps(Ast.tInd ind u) args)); [constructor|].
@@ -74,9 +74,9 @@ Let worker := nested_typed_exhaustive_body declarations constraints kn (abstract
 
 
 
-Lemma nested_typed_exhaustive_ordinary_reduction_complete heads bound (closed:nested_opened kn heads=false) Γ t result (red:positivity_reduction Σ Γ t result) :
- forall T, typing Σ Γ t T -> graph worker (nt_argument heads bound #|Γ| (trans result)) true ->
- graph worker (nt_argument heads bound #|Γ| (trans t)) true.
+Lemma nested_typed_exhaustive_ordinary_reduction_complete heads bound rec (closed:nested_opened kn heads=false) Γ t result (red:positivity_reduction Σ Γ t result) :
+ forall T, typing Σ Γ t T -> graph worker (nt_argument heads bound rec #|Γ| (trans result)) true ->
+ graph worker (nt_argument heads bound rec #|Γ| (trans t)) true.
 Proof.
  induction red as [t|t u v reduction red ih]; intros T typed accepted; [exact accepted|].
  eapply nested_typed_argument_step_complete.
@@ -85,11 +85,11 @@ Proof.
 Qed.
 
 Theorem nested_typed_exhaustive_ordinary_argument_complete heads bound (closed:nested_opened kn heads=false) Γ t (positive:positive_cstr_arg Σ kn md Γ t) :
- forall T, typing Σ Γ t T -> graph worker (nt_argument heads bound #|Γ| (trans t)) true.
+ forall rec T, typing Σ Γ t T -> graph worker (nt_argument heads bound rec #|Γ| (trans t)) true.
 Proof.
  induction positive as
    [Γ ty free|Γ args ind body count free declared|Γ na s b ty ty' T positive ih|
-    Γ na sa sb ty ty' free positive ih|Γ ty ty' reduction positive ih]; intros result_type typed.
+    Γ na sa sb ty ty' free positive ih|Γ ty ty' reduction positive ih]; intros rec result_type typed.
  - unfold graph,worker. cbn[nested_typed_exhaustive_body]. unfold nested_exhaustive_argument_body_with.
    rw (nested_absent_trans _ _ _ free). constructor.
  - cbn[trans]. apply nested_typed_argument_occurrence_complete.
@@ -98,34 +98,34 @@ Proof.
    + exact(nested_free_arguments kn _ _ free).
  - eapply nested_typed_argument_step_complete.
    + rw (nested_inspection_reduct_unopened _ _ _ _ closed). exact(nested_positivity_step_trans wfΣ view _ _ _ (pos_zeta Σ Γ na s b ty ty' T) _ typed).
-   + exact(ih _ (positivity_step_typing wfΣ hInj hHeads _ _ _ (pos_zeta Σ Γ na s b ty ty' T) _ typed).1).
- - pose proof(ih _ (inversion_Prod_codom typed)) as accepted.
+   + exact(ih _ _ (positivity_step_typing wfΣ hInj hHeads _ _ _ (pos_zeta Σ Γ na s b ty ty' T) _ typed).1).
+ - pose proof(ih (nested_template_recursive declarations (trans ty) :: rec) _ (inversion_Prod_codom typed)) as accepted.
    unfold graph,worker. cbn[nested_typed_exhaustive_body]. unfold nested_exhaustive_argument_body_with.
    destruct(nested_template_absent kn #|Γ| (trans(tProd na sa sb ty ty'))); [constructor|].
    cbn[trans]. rw (nested_absent_trans _ _ _ free).
    apply orec_returns_graph. eapply returns_call; [exact accepted|constructor].
  - eapply nested_typed_exhaustive_ordinary_reduction_complete; [exact closed|exact reduction|exact typed|].
-   exact(ih _ (positivity_reduction_typing wfΣ hInj hHeads _ _ _ reduction _ typed)).
+   exact(ih _ _ (positivity_reduction_typing wfΣ hInj hHeads _ _ _ reduction _ typed)).
 Qed.
 Theorem nested_typed_exhaustive_ordinary_constructor_complete heads bound (closed:nested_opened kn heads=false) reduce i Γ t
  (positive:positive_cstr Σ kn md i Γ t) :
- forall T, typing Σ Γ t T ->
- graph worker (nt_constructor heads bound #|Γ| (mkInd kn i) (abstract_ind_instance md) reduce (trans t)) true.
+ forall rec T, typing Σ Γ t T ->
+ graph worker (nt_constructor heads bound rec #|Γ| (mkInd kn i) (abstract_ind_instance md) reduce (trans t)) true.
 Proof.
  induction positive as [Γ args free|Γ na s b ty ty' T positive ih|Γ na sa sb ty ty' argument positive ih];
- intros result_type typed.
+ intros rec result_type typed.
  - pose proof(nested_free_arguments kn _ _ free) as absent.
    unfold graph,worker. cbn[nested_typed_exhaustive_body]. unfold nested_template_constructor_body.
    cbn[trans]. destruct args; cbn[map Ast.mkApps AstUtils.decompose_app] in absent |- *;
      rw !eqb_refl absent; constructor.
- - pose proof(ih _ (positivity_step_typing wfΣ hInj hHeads _ _ _
+ - pose proof(ih rec _ (positivity_step_typing wfΣ hInj hHeads _ _ _
      (pos_zeta Σ Γ na s b ty ty' T) _ typed).1) as accepted.
    unfold graph,worker. cbn[nested_typed_exhaustive_body nested_template_constructor_body trans].
    rw -(trans_subst ty' [b] 0).
    apply orec_returns_graph. eapply returns_call; [exact accepted|constructor].
- - pose proof(nested_typed_exhaustive_ordinary_argument_complete heads bound closed _ _ argument _
+ - pose proof(nested_typed_exhaustive_ordinary_argument_complete heads bound closed _ _ argument rec _
      (unlift_TypUniv(annotated_prod_decl typed))) as domain.
-   pose proof(ih _ (inversion_Prod_codom typed)) as codomain.
+   pose proof(ih (nested_template_recursive declarations (trans ty) :: rec) _ (inversion_Prod_codom typed)) as codomain.
    unfold graph,worker. cbn[nested_typed_exhaustive_body nested_template_constructor_body trans].
    apply orec_returns_graph. eapply returns_call; [exact domain|].
    eapply returns_call; [exact codomain|constructor].
@@ -134,10 +134,10 @@ Qed.
 Corollary template_nested_typed_exhaustive_ordinary_argument_complete Γ t T
  (typed:typing Σ Γ t T) (positive:positive_cstr_arg Σ kn md Γ t) :
  template_nested_typed_exhaustive declarations constraints kn (abstract_ind_instance md)
-   (map ind_realargs md.(ind_bodies)) (nt_argument [] None #|Γ| (trans t)) ↦ true.
+   (map ind_realargs md.(ind_bodies)) (nt_argument [] None (nested_rec_flags Σ Γ) #|Γ| (trans t)) ↦ true.
 Proof.
  apply (proj1 (computational_pfix_graph_iff _ _ _)).
- exact(nested_typed_exhaustive_ordinary_argument_complete [] None eq_refl _ _ positive _ typed).
+ exact(nested_typed_exhaustive_ordinary_argument_complete [] None eq_refl _ _ positive _ _ typed).
 Qed.
 
 Corollary template_nested_typed_exhaustive_ordinary_constructor_complete i t T
@@ -146,7 +146,7 @@ Corollary template_nested_typed_exhaustive_ordinary_constructor_complete i t T
    (map ind_realargs md.(ind_bodies)) i (trans t) ↦ true.
 Proof.
  apply (proj1 (computational_pfix_graph_iff _ _ _)).
- exact(nested_typed_exhaustive_ordinary_constructor_complete [] None eq_refl false _ _ _ positive _ typed).
+ exact(nested_typed_exhaustive_ordinary_constructor_complete [] None eq_refl false _ _ _ positive _ _ typed).
 Qed.
 (** Compatibility with the constructor evidence produced by SafeChecker.
     No normalization premise is needed for these successful executions. *)

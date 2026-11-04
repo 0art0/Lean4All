@@ -23,7 +23,7 @@ Import TemplateConversionTranslation TemplateConversionEnvironment TemplateConve
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Definition nested_inspection_depth q : nat :=
- match q with nt_argument _ _ depth _ | nt_constructor _ _ depth _ _ _ _ => depth | _=>0 end.
+ match q with nt_argument _ _ rec depth _ | nt_constructor _ _ rec depth _ _ _ _ => depth | _=>0 end.
 Section Reflection.
 Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(wfΣ:wf Σ)

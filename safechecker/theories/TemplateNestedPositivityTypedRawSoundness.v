@@ -24,38 +24,38 @@ Definition nested_typed_raw_constructor declarations constraints kn instance ari
  nested_raw_constructor_using declarations kn instance arities(nested_typed_constructor_abstraction declarations constraints).
 Definition nested_typed_raw_post declarations constraints kn instance arities q : nested_template_response q -> Prop :=
  match q with
- |nt_argument heads bound depth t=>fun accepted=>accepted=true->squash(nested_typed_raw_argument declarations constraints kn instance arities heads depth t)
- |nt_constructor heads bound depth head u reduce t=>fun accepted=>accepted=true->squash(nested_typed_raw_constructor declarations constraints kn instance arities heads depth head u reduce t)
+ |nt_argument heads bound rec depth t=>fun accepted=>accepted=true->squash(nested_typed_raw_argument declarations constraints kn instance arities heads rec depth t)
+ |nt_constructor heads bound rec depth head u reduce t=>fun accepted=>accepted=true->squash(nested_typed_raw_constructor declarations constraints kn instance arities heads rec depth head u reduce t)
  |nt_fresh candidate heads args sources=>fun result=>nested_template_freshb declarations kn result heads args sources=true
  |_=>fun _=>True
  end.
-Definition nested_typed_raw_fields declarations constraints kn instance arities heads depth ind marker u md nrec actual sources :=
+Definition nested_typed_raw_fields declarations constraints kn instance arities heads rec depth ind marker u md nrec actual sources :=
  All(fun source=>∑ abstracted,
    nested_typed_constructor_abstraction declarations constraints ind marker md nrec source abstracted *
-   nested_typed_raw_constructor declarations constraints kn instance arities((marker,u)::heads)depth marker u true
+   nested_typed_raw_constructor declarations constraints kn instance arities((marker,u)::heads) rec depth marker u true
      (Ast.subst0(List.rev actual)(subst_instance u abstracted)))sources.
 Section Soundness.
 Context(declarations:Ast.Env.global_declarations)(constraints:nested_positivity_environment)(kn:kername)(instance:Instance.t)(arities:list nat).
 Let worker:=nested_typed_exhaustive_body declarations constraints kn instance arities.
 Let search:=nested_typed_constructor_search declarations constraints.
 Let post:=nested_typed_raw_post declarations constraints kn instance arities.
-Lemma nested_typed_exhaustive_field_sound heads bound depth ind marker u md nrec actual source q
+Lemma nested_typed_exhaustive_field_sound heads bound rec depth ind marker u md nrec actual source q
  (k:bool->orec nested_template_request nested_template_response(nested_template_response q)) :
  orec_ind_step q(fun _=>True)post(k false) ->
  (forall abstracted,
    nested_typed_constructor_abstraction declarations constraints ind marker md nrec source abstracted ->
-   nested_typed_raw_constructor declarations constraints kn instance arities((marker,u)::heads)depth marker u true
+   nested_typed_raw_constructor declarations constraints kn instance arities((marker,u)::heads) rec depth marker u true
      (Ast.subst0(List.rev actual)(subst_instance u abstracted)) ->
    orec_ind_step q(fun _=>True)post(k true)) ->
  orec_ind_step q(fun _=>True)post
    (orec_bind(search ind marker md nrec
      (firstn nrec(map Ast.tRel(List.rev(seq 0 md.(Ast.Env.ind_npars)))))source
-     (fun abstracted=>nested_template_call(nt_constructor((marker,u)::heads) bound depth marker u true
+     (fun abstracted=>nested_template_call(nt_constructor((marker,u)::heads) bound rec depth marker u true
        (Ast.subst0(List.rev actual)(subst_instance u abstracted)))o_ret))k).
 Proof.
  intros failed accepted.
  set(formal:=firstn nrec(map Ast.tRel(List.rev(seq 0 md.(Ast.Env.ind_npars))))).
- set(check:=fun abstracted=>nested_template_call(nt_constructor((marker,u)::heads) bound depth marker u true
+ set(check:=fun abstracted=>nested_template_call(nt_constructor((marker,u)::heads) bound rec depth marker u true
        (Ast.subst0(List.rev actual)(subst_instance u abstracted)))o_ret).
  assert(search0:forall candidates,
  All(nested_typed_constructor_abstraction declarations constraints ind marker md nrec source)candidates ->
@@ -86,13 +86,13 @@ Proof.
  split;[exact I|]. intros result checked. destruct result; [|exact fallback].
  destruct(checked eq_refl)as[positive]. exact(accepted output abstracted positive).
 Qed.
-Lemma nested_typed_exhaustive_constructors_sound heads bound depth ind marker u md nrec actual sources q
+Lemma nested_typed_exhaustive_constructors_sound heads bound rec depth ind marker u md nrec actual sources q
  (k:bool->orec nested_template_request nested_template_response(nested_template_response q)) :
  orec_ind_step q(fun _=>True)post(k false) ->
- (nested_typed_raw_fields declarations constraints kn instance arities heads depth ind marker u md nrec actual sources ->
+ (nested_typed_raw_fields declarations constraints kn instance arities heads rec depth ind marker u md nrec actual sources ->
    orec_ind_step q(fun _=>True)post(k true)) ->
  orec_ind_step q(fun _=>True)post
-   (orec_bind(nested_exhaustive_constructors_with search heads bound depth ind marker u md nrec actual sources)k).
+   (orec_bind(nested_exhaustive_constructors_with search heads bound rec depth ind marker u md nrec actual sources)k).
 Proof.
  revert k. induction sources as [|source sources ih]; intros k failed accepted;
  cbn[nested_exhaustive_constructors_with orec_bind].
@@ -101,13 +101,13 @@ Proof.
    intros output abstracted positive. apply ih;[exact failed|]. intros rest.
    apply accepted. constructor;[exists output;now split|exact rest].
 Qed.
-Lemma nested_typed_exhaustive_prefixes_sound heads bound depth ind marker u md actual sources candidates q
+Lemma nested_typed_exhaustive_prefixes_sound heads bound rec depth ind marker u md actual sources candidates q
  (k : bool -> orec nested_template_request nested_template_response (nested_template_response q)) :
  orec_ind_step q (fun _ => True) post (k false) ->
- (forall nrec, In nrec candidates -> nested_typed_raw_fields declarations constraints kn instance arities heads depth ind marker u md nrec actual sources ->
+ (forall nrec, In nrec candidates -> nested_typed_raw_fields declarations constraints kn instance arities heads rec depth ind marker u md nrec actual sources ->
    orec_ind_step q (fun _ => True) post (k true)) ->
  orec_ind_step q (fun _ => True) post
-   (orec_bind (nested_exhaustive_prefixes_with search heads bound depth ind marker u md actual sources candidates) k).
+   (orec_bind (nested_exhaustive_prefixes_with search heads bound rec depth ind marker u md actual sources candidates) k).
 Proof.
  revert k. induction candidates as [|nrec candidates ih]; intros k failed accepted;
  cbn [nested_exhaustive_prefixes_with orec_bind].
@@ -116,10 +116,10 @@ Proof.
    + apply ih; [exact failed|]. intros n member fields. apply (accepted n); [now right|exact fields].
    + intros fields. apply (accepted nrec); [now left|exact fields].
 Qed.
-Lemma nested_typed_exhaustive_open_sound heads bound depth t ind u args
+Lemma nested_typed_exhaustive_open_sound heads bound rec depth t ind u args
  (shape : AstUtils.decompose_app t = (Ast.tInd ind u,args)) :
- orec_ind_step (nt_argument heads bound depth t) (fun _ => True) post
-   (nested_exhaustive_open_with declarations kn search heads bound depth ind u args).
+ orec_ind_step (nt_argument heads bound rec depth t) (fun _ => True) post
+   (nested_exhaustive_open_with declarations kn search heads bound rec depth ind u args).
 Proof.
  unfold nested_exhaustive_open_with.
  destruct (template_inductive declarations ind) as [[md body]|] eqn:found;
@@ -128,6 +128,8 @@ Proof.
  destruct (nested_raw_open_valid kn depth ind u args md body) eqn:valid;
  [|cbn [orec_ind_step post nested_typed_raw_post]; intro impossible; discriminate].
  destruct (nested_bound_admits bound (nested_boundary declarations ind u args)) eqn:admits;
+ [|cbn [orec_ind_step post nested_typed_raw_post]; intro impossible; discriminate].
+ destruct (nested_template_capture_free rec 0 (Ast.mkApps (Ast.tInd ind u) args)) eqn:captures;
  [|cbn [orec_ind_step post nested_typed_raw_post]; intro impossible; discriminate].
  cbn [nested_template_call orec_ind_step post nested_typed_raw_post]. split; [exact I|].
  intros marker fresh. apply nested_ind_bind_return. apply nested_typed_exhaustive_prefixes_sound.
@@ -143,25 +145,25 @@ Proof.
  fold search.
    destruct (nested_template_absent kn depth t) eqn:absent.
    + cbn [orec_ind_step post nested_typed_raw_post]. intros _. apply sq. now apply nrp_closed.
-   + assert (reduce : orec_ind_step (nt_argument heads bound depth t) (fun _ => True) post
+   + assert (reduce : orec_ind_step (nt_argument heads bound rec depth t) (fun _ => True) post
        (match nested_inspection_reduct declarations kn heads t with
-        | Some next => nested_template_call (nt_argument heads bound depth next) o_ret
+        | Some next => nested_template_call (nt_argument heads bound rec depth next) o_ret
         | None => o_ret false end)).
      { destruct (nested_inspection_reduct declarations kn heads t) as [next|] eqn:step; [pose proof (nested_inspection_reduct_selected _ _ _ _ _ step)|];
        cbn [nested_template_call orec_ind_step post nested_typed_raw_post].
        - split; [exact I|]. intros result checked accepted. destruct (checked accepted) as [proof].
          apply sq. eapply nrp_reduction; eassumption.
        - intro impossible. discriminate. }
-     assert (fallback : orec_ind_step (nt_argument heads bound depth t) (fun _ => True) post
+     assert (fallback : orec_ind_step (nt_argument heads bound rec depth t) (fun _ => True) post
        (let '(head,args) := AstUtils.decompose_app t in
         match head with
         | Ast.tInd ind u =>
           if existsb (fun h => eqb h (ind,u)) heads then o_ret (forallb (nested_template_absent kn depth) args)
           else if eqb ind.(inductive_mind) kn then o_ret (direct_positive_occurrence kn instance arities t &&
             forallb (nested_template_absent kn depth) args)
-          else nested_exhaustive_open_with declarations kn search heads bound depth ind u args
+          else nested_exhaustive_open_with declarations kn search heads bound rec depth ind u args
         | _ => match nested_inspection_reduct declarations kn heads t with
-          | Some next => nested_template_call (nt_argument heads bound depth next) o_ret
+          | Some next => nested_template_call (nt_argument heads bound rec depth next) o_ret
           | None => o_ret false end end)).
      { destruct (AstUtils.decompose_app t) as [head args] eqn:shape.
        destruct head; try exact reduce.
@@ -178,21 +180,21 @@ Proof.
        split; [exact I|]. intros result checked accepted. destruct (checked accepted) as [positive].
        apply sq. now apply nrp_product.
  - unfold worker, nested_typed_exhaustive_body, nested_template_constructor_body.
-   assert (reduct : orec_ind_step (nt_constructor heads bound depth head u reduce t) (fun _ => True) post
+   assert (reduct : orec_ind_step (nt_constructor heads bound rec depth head u reduce t) (fun _ => True) post
     (if reduce then match nested_inspection_reduct declarations kn heads t with
-      | Some next => nested_template_call (nt_constructor heads bound depth head u reduce next) o_ret
+      | Some next => nested_template_call (nt_constructor heads bound rec depth head u reduce next) o_ret
       | None => o_ret false end else o_ret false)).
    { destruct reduce; [|cbn [orec_ind_step post nested_typed_raw_post]; intro impossible; discriminate].
      destruct (nested_inspection_reduct declarations kn heads t) as [next|] eqn:step; [pose proof (nested_inspection_reduct_selected _ _ _ _ _ step)|];
        cbn [nested_template_call orec_ind_step post nested_typed_raw_post]; [|intro impossible; discriminate].
      split; [exact I|]. intros result checked accepted. destruct (checked accepted) as [positive].
      apply sq. eapply nrc_reduction; eassumption. }
-   assert (fallback : orec_ind_step (nt_constructor heads bound depth head u reduce t) (fun _ => True) post
+   assert (fallback : orec_ind_step (nt_constructor heads bound rec depth head u reduce t) (fun _ => True) post
      (let '(h,args) := AstUtils.decompose_app t in
       if match h with Ast.tInd i v => eqb i head && eqb v u &&
           forallb (nested_template_absent kn depth) args | _ => false end
       then o_ret true else if reduce then match nested_inspection_reduct declarations kn heads t with
-        | Some next => nested_template_call (nt_constructor heads bound depth head u reduce next) o_ret
+        | Some next => nested_template_call (nt_constructor heads bound rec depth head u reduce next) o_ret
         | None => o_ret false end else o_ret false)).
    { destruct (AstUtils.decompose_app t) as [h args] eqn:shape. destruct h; try exact reduct.
      destruct (eqb ind head && eqb u0 u && forallb (nested_template_absent kn depth) args) eqn:checks;
@@ -217,25 +219,25 @@ Proof.
    + split;[exact I|]. intros result good. exact good.
 Qed.
 
-Theorem nested_typed_exhaustive_argument_raw_sound heads bound depth t :
- graph worker (nt_argument heads bound depth t) true ->
- squash (nested_typed_raw_argument declarations constraints kn instance arities heads depth t).
+Theorem nested_typed_exhaustive_argument_raw_sound heads bound rec depth t :
+ graph worker (nt_argument heads bound rec depth t) true ->
+ squash (nested_typed_raw_argument declarations constraints kn instance arities heads rec depth t).
 Proof.
  intro execution.
- exact (funind_graph worker (fun _ => True) post (nt_argument heads bound depth t) true nested_typed_exhaustive_worker_sound I execution eq_refl).
+ exact (funind_graph worker (fun _ => True) post (nt_argument heads bound rec depth t) true nested_typed_exhaustive_worker_sound I execution eq_refl).
 Qed.
-Theorem nested_typed_exhaustive_constructor_raw_sound heads bound depth head u reduce t :
- graph worker (nt_constructor heads bound depth head u reduce t) true ->
- squash (nested_typed_raw_constructor declarations constraints kn instance arities heads depth head u reduce t).
+Theorem nested_typed_exhaustive_constructor_raw_sound heads bound rec depth head u reduce t :
+ graph worker (nt_constructor heads bound rec depth head u reduce t) true ->
+ squash (nested_typed_raw_constructor declarations constraints kn instance arities heads rec depth head u reduce t).
 Proof.
  intro execution.
- exact (funind_graph worker (fun _ => True) post (nt_constructor heads bound depth head u reduce t) true nested_typed_exhaustive_worker_sound I execution eq_refl).
+ exact (funind_graph worker (fun _ => True) post (nt_constructor heads bound rec depth head u reduce t) true nested_typed_exhaustive_worker_sound I execution eq_refl).
 Qed.
 End Soundness.
 
 Theorem nested_typed_constructors_raw_sound declarations constraints kn md arities i constructors :
  nested_typed_exhaustive_check_constructors declarations constraints kn md arities i constructors ↦ true ->
- squash (All (fun cd => nested_typed_raw_constructor declarations constraints kn (nested_template_instance md) arities [] 0
+ squash (All (fun cd => nested_typed_raw_constructor declarations constraints kn (nested_template_instance md) arities [] [] 0
    (mkInd kn i) (nested_template_instance md) false
    (name_inductive_block kn #|md.(Ast.Env.ind_bodies)| 0 (nested_template_instance md) cd.(Ast.Env.cstr_type))) constructors).
 Proof.
@@ -244,13 +246,13 @@ Proof.
  - apply nested_partial_bind_inv in execution as [[|] [first rest]].
    + destruct (ih rest) as [tail].
      apply (proj2 (computational_pfix_graph_iff _ _ _)) in first.
-     destruct (nested_typed_exhaustive_constructor_raw_sound _ _ _ _ _ _ _ _ _ _ _ _ first) as [head].
+     destruct (nested_typed_exhaustive_constructor_raw_sound _ _ _ _ _ _ _ _ _ _ _ _ _ first) as [head].
      apply sq. now constructor.
    + destruct rest as [defined impossible]. discriminate (impossible defined).
 Qed.
 
 Definition nested_typed_raw_body declarations constraints kn md arities i (body : Ast.Env.one_inductive_body) :=
- All (fun cd => nested_typed_raw_constructor declarations constraints kn (nested_template_instance md) arities [] 0
+ All (fun cd => nested_typed_raw_constructor declarations constraints kn (nested_template_instance md) arities [] [] 0
    (mkInd kn i) (nested_template_instance md) false
    (name_inductive_block kn #|md.(Ast.Env.ind_bodies)| 0 (nested_template_instance md) cd.(Ast.Env.cstr_type)))
  body.(Ast.Env.ind_ctors).

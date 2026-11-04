@@ -36,14 +36,14 @@ Proof.
  exact(nested_typed_prop_source_accessible wfΣ injectivity (comparison_neutral_injectivity comparison) normalization comparison
    prop_mode _ _ _ typed).
 Qed.
-Lemma nested_typed_opening_computation_accessible kn heads bound depth name c md body cd marker nrec Γ u args T abstracted
+Lemma nested_typed_opening_computation_accessible kn heads bound rec depth name c md body cd marker nrec Γ u args T abstracted
  (declared:declared_constructor Σ (mkInd name 0,c) md body cd)
  (typed:typing Σ Γ (tInd(mkInd name 0)u args)T)
  (abstraction:abstract_nested_constructor Σ (mkInd name 0) marker (abstract_ind_instance md) nrec
    (firstn nrec(to_extended_list(smash_context [] md.(ind_params))))
    (smash_context [] md.(ind_params)) (nested_constructor_source name md body cd) abstracted):
  Acc(nested_computation_descent declarations kn)
-   (nt_constructor ((marker,u)::heads) bound depth marker u true
+   (nt_constructor ((marker,u)::heads) bound rec depth marker u true
      (trans(nested_constructor_instance u (firstn md.(ind_npars)args) abstracted))).
 Proof.
  apply nested_source_computation_accessible. cbn[nested_inspection_term].

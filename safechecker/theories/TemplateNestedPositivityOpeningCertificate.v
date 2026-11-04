@@ -24,7 +24,7 @@ Import TemplateConversionTranslation TemplateConversionEnvironment.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Definition nested_constructor_request kn(rawmd:Ast.Env.mutual_inductive_body)i(raw:Ast.Env.constructor_body):=
- nt_constructor [] None 0(mkInd kn i)(nested_template_instance rawmd)false
+ nt_constructor [] None [] 0(mkInd kn i)(nested_template_instance rawmd)false
   (name_inductive_block kn #|rawmd.(Ast.Env.ind_bodies)| 0(nested_template_instance rawmd)raw.(Ast.Env.cstr_type)).
 Section Certificate.
 Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}

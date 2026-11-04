@@ -260,7 +260,7 @@ From MetaRocq.SafeChecker Require Import TemplateNestedPositivityTypedRepresente
 From Stdlib Require Import Relations Operators_Properties.
 Inductive nested_typed_opening_origin declarations (Σ:global_env_ext) :
  nested_template_request -> nested_template_request -> Prop :=
-| nto_origin prefix heads bound depth raw ind u args md body marker output :
+| nto_origin prefix heads bound rec depth raw ind u args md body marker output :
  AstUtils.decompose_app raw=(Ast.tInd ind u,args) ->
  template_inductive declarations ind=Some(md,body) ->
  lookup_env prefix ind.(inductive_mind)=None ->
@@ -269,8 +269,8 @@ Inductive nested_typed_opening_origin declarations (Σ:global_env_ext) :
  (forall other, lookup_env prefix other=None -> other<>marker.(inductive_mind) ->
    forallb(template_no_ind_occ other)(firstn md.(Ast.Env.ind_npars)args) -> template_no_ind_occ other output) ->
  nested_typed_opening_origin declarations Σ
-   (nt_constructor((marker,u)::heads) (Some (nested_boundary declarations ind u args)) depth marker u true output)
-   (nt_argument heads bound depth raw).
+   (nt_constructor((marker,u)::heads) (Some (nested_boundary declarations ind u args)) rec depth marker u true output)
+   (nt_argument heads bound rec depth raw).
 
 Section InspectionOrigin.
 Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}

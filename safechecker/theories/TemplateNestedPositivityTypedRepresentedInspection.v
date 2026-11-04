@@ -76,9 +76,9 @@ Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
  (kn:kername)(md:mutual_inductive_body)
  (full:global_env_ext)(wfFull:wf full)(extension:extends Σ.1 full.1)
  (assumptions:direct_kernel_assumptions).
-Theorem nested_represented_typed_opening_transition_normal signature heads bound depth raw ind u args rawmd rawbody marker nrec source output
+Theorem nested_represented_typed_opening_transition_normal signature heads bound rec depth raw ind u args rawmd rawbody marker nrec source output
  (valid:nested_symbolic_signature Σ kn md heads signature)
- (represented:nested_represented_request full signature(nt_argument heads bound depth raw))
+ (represented:nested_represented_request full signature(nt_argument heads bound rec depth raw))
  (shape:AstUtils.decompose_app raw=(Ast.tInd ind u,args))
  (lookup:template_inductive declarations ind=Some(rawmd,rawbody))
  (opened:nested_raw_open_valid kn depth ind u args rawmd rawbody)
@@ -89,10 +89,10 @@ Theorem nested_represented_typed_opening_transition_normal signature heads bound
  (missing_full:lookup_env full marker=None):
  ∥∑ signature', nested_symbolic_signature Σ kn md ((mkInd marker 0,u)::heads)signature' *
  nested_represented_request full signature'
-  (nt_constructor ((mkInd marker 0,u)::heads) (Some (nested_boundary declarations ind u args)) depth(mkInd marker 0)u true
+  (nt_constructor ((mkInd marker 0,u)::heads) (Some (nested_boundary declarations ind u args)) rec depth(mkInd marker 0)u true
     (Ast.subst0(List.rev(firstn rawmd.(Ast.Env.ind_npars)args))(subst_instance u output)))∥ /\
  Acc(nested_typed_computation_descent declarations(nested_positivity_environment_of Σ.1)kn)
-  (nt_constructor ((mkInd marker 0,u)::heads) (Some (nested_boundary declarations ind u args)) depth(mkInd marker 0)u true
+  (nt_constructor ((mkInd marker 0,u)::heads) (Some (nested_boundary declarations ind u args)) rec depth(mkInd marker 0)u true
     (Ast.subst0(List.rev(firstn rawmd.(Ast.Env.ind_npars)args))(subst_instance u output))).
 Proof.
  destruct represented as[[Γ[t[depth_eq[erased[saturated represented]]]]]].

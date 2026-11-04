@@ -78,12 +78,12 @@ Proof.
  assert (instance_closed : closedn #|Γ| (nested_constructor_instance u actual abstracted)).
  { eapply nested_constructor_instance_closed; eassumption. }
  pose proof (nested_positive_container_swap wfΣ left right left_missing right_missing kn md nested_choice_current_fixed
-   _ _ _ _ _ positive instance_closed Γ eq_refl) as swapped.
+   _ _ _ _ _ positive instance_closed Γ eq_refl eq_refl) as swapped.
  change (nested_positive_container Σ kn md
     ((nested_map_inductive f (mkInd left 0),u)::map map_head heads) Γ (nested_map_inductive f (mkInd left 0)) u
     (nested_map_names f (nested_constructor_instance u actual abstracted))) in swapped.
  rewrite marker, (nested_choice_heads_fixed heads heads_left heads_right) in swapped.
- eapply nested_positive_container_annotation_transport; [exact swapped| |].
+ eapply nested_positive_container_annotation_transport; [exact swapped| | |reflexivity].
  - unfold nested_constructor_instance. rewrite nested_map_names_subst, nested_map_names_instance, map_rev.
    apply same_annotations_subst.
    + rewrite !map_rev. exact (f_equal (@List.rev term) (nested_choice_arguments_fixed actual actual_left actual_right)).

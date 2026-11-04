@@ -51,7 +51,7 @@ From MetaRocq.SafeChecker Require Import TemplateNestedPositivityNativeData
  PCUICNativeTypingReification TemplateNestedPositivity.
 Definition native_constructor_body := nested_template_body nt_native_prefix
  native_owner.(inductive_mind) (nested_template_instance nt_native_block) nt_native_arities.
-Definition native_constructor_requests := List.map (nt_constructor nil None 0 native_owner
+Definition native_constructor_requests := List.map (nt_constructor nil None nil 0 native_owner
  (nested_template_instance nt_native_block) false) nt_native_types.
 Extraction Language OCaml.
 Separate Extraction native_constructor_body native_constructor_requests.

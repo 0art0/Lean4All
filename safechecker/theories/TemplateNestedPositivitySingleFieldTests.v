@@ -50,7 +50,7 @@ Qed.
 Example single_field_test_repeated_accessible constraints containers
  (boxes:Forall(fun h:nested_template_head=>h=(mkInd single_field_test_box 0,[]))containers):
  Acc(nested_typed_inspection_descent single_field_test_declarations constraints single_field_test_tree)
-   (nt_argument[(mkInd single_field_test_tree 0,[])] None 0
+   (nt_argument[(mkInd single_field_test_tree 0,[])] None [] 0
      (trans(nested_single_field_wrappers containers(PCUICAst.tInd(mkInd single_field_test_tree 0)[][])))).
 Proof.
  apply nested_typed_single_field_recursive_wrappers_accessible.
@@ -61,13 +61,13 @@ Qed.
 Example single_field_test_constructor_accessible constraints containers
  (boxes:Forall(fun h:nested_template_head=>h=(mkInd single_field_test_box 0,[]))containers):
  Acc(nested_typed_inspection_descent single_field_test_declarations constraints single_field_test_tree)
-   (nt_constructor[(mkInd single_field_test_tree 0,[])] None 0(mkInd single_field_test_tree 0)[]true
+   (nt_constructor[(mkInd single_field_test_tree 0,[])] None [] 0(mkInd single_field_test_tree 0)[]true
      (Ast.tProd single_field_test_name
        (trans(nested_single_field_wrappers containers(PCUICAst.tInd(mkInd single_field_test_tree 0)[][])))
        (Ast.tInd(mkInd single_field_test_tree 0)[]))).
 Proof.
  apply nested_typed_constructor_product_accessible.
  - now apply single_field_test_repeated_accessible.
- - exact(nested_typed_constructor_inductive_accessible _ _ _ _ _ _ _ _ _
+ - exact(nested_typed_constructor_inductive_accessible _ _ _ _ _ _ _ _ _ _
      (mkInd single_field_test_tree 0)[][]).
 Qed.

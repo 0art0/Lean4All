@@ -86,6 +86,20 @@ Proof.
  repeat progress (first [apply nested_map_names_context_closed; assumption | f_equal; solve_all]).
 Qed.
 
+Lemma nested_map_names_all_occ f P t :
+ all_ind_occ P (nested_map_names f t) = all_ind_occ (fun name => P (f name)) t.
+Proof.
+ induction t using term_forall_list_ind; cbn in *;
+ autorewrite with map; unfold test_def, map_def, test_predicate_k, test_branches_k, test_branch_k in *; cbn in *;
+ solve_all; try easy; repeat (f_equal; solve_all).
+Qed.
+Lemma nested_map_names_noccur f t k n : noccur_plain k n (nested_map_names f t) = noccur_plain k n t.
+Proof.
+ induction t in k |- * using term_forall_list_ind; cbn in *;
+ autorewrite with map; unfold test_def, map_def, test_predicate_k, test_branches_k, test_branch_k, test_decl, map_decl in *;
+ cbn in *; autorewrite with map; solve_all; try easy;
+ repeat progress (f_equal; solve_all).
+Qed.
 Lemma nested_map_names_lift f t n k :
  nested_map_names f (lift n k t) = lift n k (nested_map_names f t).
 Proof.

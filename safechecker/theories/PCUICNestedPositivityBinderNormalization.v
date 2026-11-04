@@ -122,17 +122,22 @@ Proof.
    apply andb_and; split; [apply andb_and; split; [now apply IHreduced1|exact codomain]|now apply IHreduced2].
  - apply IHreduced2. now apply IHreduced1.
 Qed.
-Lemma nested_binder_reduction_absent Γ t u
- (reduced:nested_binder_reduction Σ Γ t u) : no_ind_occ kn t -> no_ind_occ kn u.
+(** Binder reduction never introduces an occurrence of an undeclared name
+    (unfolding only exposes declared constants). *)
+Lemma nested_no_ind_occ_binder_reduction name (missing:lookup_env Σ name=None) Γ t u
+ (reduced:nested_binder_reduction Σ Γ t u) : no_ind_occ name t -> no_ind_occ name u.
 Proof.
  induction reduced; intro absent.
- - eapply nested_no_ind_occ_reduction; eassumption.
+ - eapply (nested_no_ind_occ_reduction wfΣ name missing); eassumption.
  - cbn in absent |- *. apply andb_and in absent as [domain body].
    apply andb_and; split; [now apply IHreduced1|now apply IHreduced2].
  - cbn in absent |- *. apply andb_and in absent as [domain body].
    apply andb_and; split; [now apply IHreduced1|now apply IHreduced2].
  - apply IHreduced2. now apply IHreduced1.
 Qed.
+Lemma nested_binder_reduction_absent Γ t u
+ (reduced:nested_binder_reduction Σ Γ t u) : no_ind_occ kn t -> no_ind_occ kn u.
+Proof. exact (nested_no_ind_occ_binder_reduction kn fresh Γ t u reduced). Qed.
 Lemma nested_binder_reduction_block_absent Γ t u
  (reduced:nested_binder_reduction Σ Γ t u) : no_block_occ kn Γ t -> no_block_occ kn Γ u.
 Proof.
@@ -147,8 +152,9 @@ Proof.
  - destruct(nested_positive_argument_product_inv Σ kn md _ _ _ positive _ _ _ _ _ eq_refl)
    as [domain body]. apply npa_product.
    + eapply nested_binder_reduction_block_absent; eassumption.
-   + eapply nested_positive_argument_context with (Γ:=vass na sa A::Γ); [|reflexivity].
-     now apply IHreduced2.
+   + eapply nested_positive_argument_context; [now apply IHreduced2|reflexivity|].
+     constructor; [|apply nested_occurrence_context_refl]. intros name undeclared absent.
+     cbn. eapply nested_no_ind_occ_binder_reduction; eassumption.
  - apply npa_closed. eapply nested_binder_reduction_block_absent.
    + apply nbr_lambda; eassumption.
    + eapply nested_positive_argument_lambda_absent; [exact positive|reflexivity].
@@ -163,8 +169,9 @@ Proof.
  - destruct(nested_positive_container_product_inv Σ kn md _ _ _ _ _ positive _ _ _ _ _ eq_refl)
    as [domain body]. apply npc_product.
    + eapply nested_positive_argument_binders; eassumption.
-   + eapply nested_positive_container_context with (Γ:=vass na sa A::Γ); [|reflexivity].
-     now apply IHreduced2.
+   + eapply nested_positive_container_context; [now apply IHreduced2|reflexivity|].
+     constructor; [|apply nested_occurrence_context_refl]. intros name undeclared absent.
+     cbn. eapply nested_no_ind_occ_binder_reduction; eassumption.
  - exfalso. eapply nested_positive_container_not_lambda; [exact positive|reflexivity].
  - apply IHreduced2. now apply IHreduced1.
 Qed.
@@ -181,8 +188,9 @@ Proof.
  - destruct(nested_positive_constructor_product_inv _ _ _ positive _ _ _ _ _ eq_refl)
    as [domain body]. apply npc_outer_product.
    + eapply nested_positive_argument_binders; eassumption.
-   + eapply nested_positive_constructor_context with (Γ:=vass na sa A::Γ); [|reflexivity].
-     now apply IHreduced2.
+   + eapply nested_positive_constructor_context; [now apply IHreduced2|reflexivity|].
+     constructor; [|apply nested_occurrence_context_refl]. intros name undeclared absent.
+     cbn. eapply nested_no_ind_occ_binder_reduction; eassumption.
  - inversion positive.
  - apply IHreduced2. now apply IHreduced1.
 Qed.

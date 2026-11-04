@@ -84,6 +84,7 @@ Proof.
  - reflexivity.
  - all_blocks.
  - absent_compute.
+ - capture_compute.
  - intros marker missing different index heads_fresh args_fresh sources_fresh.
    exact (native_conversion_all_constructors_positive marker different).
 Qed.

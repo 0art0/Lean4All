@@ -173,7 +173,7 @@ Ltac use_list :=
   eapply npa_nested with (container := nested_test_list_block)
     (body := nested_test_list_body) (nrec := 1);
   [exact declared_list | reflexivity | reflexivity | reflexivity | discriminate | reflexivity |
-   cbn; lia | reflexivity | repeat constructor | no_occurrence |];
+   cbn; lia | reflexivity | repeat constructor | no_occurrence | vm_compute; reflexivity |];
   let marker := fresh "marker" in intros marker _ _ _ _ _ _.
 
 Ltac direct_rose :=
@@ -232,7 +232,7 @@ Proof.
   eapply npa_nested with (container := nested_test_phantom_block)
     (body := nested_test_phantom_body) (nrec := 1);
   [exact declared_phantom | reflexivity | reflexivity | reflexivity | discriminate | reflexivity |
-   cbn; lia | reflexivity | repeat constructor | no_occurrence |].
+   cbn; lia | reflexivity | repeat constructor | no_occurrence | vm_compute; reflexivity |].
   intros marker _ _ _ _ _ _.
   constructor; [|constructor].
   eexists; split; [abstract_list_constructor|].

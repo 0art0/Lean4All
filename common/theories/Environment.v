@@ -63,6 +63,14 @@ Module Type Term.
       into a context of arities; positivity is stated with this test where it
       used to be stated with [noccur_between]. *)
   Parameter Inline no_ind_occ : kername -> term -> bool.
+  (** [all_ind_occ P t] tests that every inductive type, constructor, case
+      and projection name occurring in [t] satisfies [P]; [no_ind_occ kn] is
+      the instance [P name := name <> kn]. *)
+  Parameter Inline all_ind_occ : (kername -> bool) -> term -> bool.
+  (** Occurrence of the variables [k..k+n-1] in the computational
+      skeleton of a term: annotations are not inspected, as for
+      [no_ind_occ]. *)
+  Parameter Inline noccur_plain : nat -> nat -> term -> bool.
   Parameter Inline subst_instance_constr : UnivSubst term.
 
   Abbreviation lift0 n := (lift n 0).

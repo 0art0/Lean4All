@@ -37,7 +37,7 @@ Fixpoint nested_argument_fixfree (bound : nested_bound) {heads Γ t} (d : nested
   | npa_let _ _ _ _ _ _ _ _ body => nested_argument_fixfree bound body
   | npa_reduction heads _ _ _ r body =>
     @nested_reduction_fixfree heads _ _ _ r /\ nested_argument_fixfree bound body
-  | npa_nested _ _ ind u args _ _ _ _ _ _ _ _ _ _ _ _ _ opened =>
+  | npa_nested _ _ ind u args _ _ _ _ _ _ _ _ _ _ _ _ _ _ opened =>
     nested_bound_admits bound (nested_boundary declarations ind u (map trans args)) = true /\
     forall marker h1 h2 h3 h4 h5 h6,
       (fix walk l (a : All _ l) : Prop :=
@@ -116,7 +116,7 @@ Fixpoint nested_cargument_fixfree (bound : nested_bound) {heads Γ t} (d : compa
   | cpa_let _ _ _ _ _ _ _ _ body => nested_cargument_fixfree bound body
   | cpa_reduction heads _ _ _ r body =>
     @nested_reduction_fixfree Σ kn heads _ _ _ r /\ nested_cargument_fixfree bound body
-  | cpa_nested _ _ ind u args _ _ _ _ _ _ _ _ _ _ _ _ _ opened =>
+  | cpa_nested _ _ ind u args _ _ _ _ _ _ _ _ _ _ _ _ _ _ opened =>
     nested_bound_admits bound (nested_boundary declarations ind u (map trans args)) = true /\
     forall marker h1 h2 h3 h4 h5 h6,
       (fix walk l (a : All _ l) : Prop :=

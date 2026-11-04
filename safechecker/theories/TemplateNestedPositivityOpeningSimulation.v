@@ -15,6 +15,7 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFo
  TemplateNestedPositivityDeclared TemplateNestedPositivityOpeningCompleteness PartialFixpointGraph PCUICNestedPositivitySourceTyping TemplateNestedPositivityAbstractionReflection.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool Lia.
+From MetaRocq.SafeChecker Require Import TemplateNestedPositivityCaptureBridge.
 Import TemplateConversionTranslation TemplateConversionEnvironment TemplateConversionBlock.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
@@ -242,7 +243,7 @@ Lemma nested_declarative_normal_open_complete (Pc:list nesting_head->context->in
  (normal:All(nested_abstraction_normal declarations)
    (map(fun cd=>trans(nested_constructor_source name container body cd)) body.(ind_ctors)))
  (accessible:Acc(nested_inspection_descent declarations kn)
-   (nt_argument heads bound #|Γ|(trans(tInd (mkInd name 0) u args))))
+   (nt_argument heads bound (nested_rec_flags Σ Γ) #|Γ|(trans(tInd (mkInd name 0) u args))))
  (source_accessible:nested_sources_accessible declarations kn)
  (positive:forall marker,
    lookup_env Σ marker.(inductive_mind)=None -> marker.(inductive_mind)<>kn -> marker.(inductive_ind)=0 ->
@@ -264,10 +265,11 @@ Lemma nested_declarative_normal_open_complete (Pc:list nesting_head->context->in
      (smash_context [] container.(ind_params)) (nested_constructor_source name container body cd) abstracted ->
     Pc ((mkInd selected 0,u)::heads) Γ (mkInd selected 0) u
      (nested_constructor_instance u(firstn container.(ind_npars) args) abstracted) ->
-    graph worker(nt_constructor ((mkInd selected 0,u)::heads) (Some (nested_boundary declarations (mkInd name 0) u (map trans args))) #|Γ| (mkInd selected 0) u true
+    graph worker(nt_constructor ((mkInd selected 0,u)::heads) (Some (nested_boundary declarations (mkInd name 0) u (map trans args))) (nested_rec_flags Σ Γ) #|Γ| (mkInd selected 0) u true
      (trans(nested_constructor_instance u(firstn container.(ind_npars) args) abstracted))) true)
- (admits:nested_bound_admits bound (nested_boundary declarations (mkInd name 0) u (map trans args))=true) :
- graph worker(nt_argument heads bound #|Γ|(trans(tInd(mkInd name 0) u args))) true.
+ (admits:nested_bound_admits bound (nested_boundary declarations (mkInd name 0) u (map trans args))=true)
+ (captures:nested_capture_free Σ Γ (tInd (mkInd name 0) u args)) :
+ graph worker(nt_argument heads bound (nested_rec_flags Σ Γ) #|Γ|(trans(tInd(mkInd name 0) u args))) true.
 Proof.
  eapply nested_argument_open_complete; [exact present|exact inactive|exact foreign|].
  destruct(nested_opening_metadata_trans wfΣ translated kn Γ (mkInd name 0) u args container body nrec
@@ -276,7 +278,8 @@ Proof.
  assert(metadata_one:trans_one_ind_body name 1 #|container.(ind_params)|
    (abstract_ind_instance container) body=Some rawbody) by now rw single in metadata.
  eapply(nested_open_complete declarations kn (abstract_ind_instance md)(map ind_realargs md.(ind_bodies))
-   source_accessible heads bound #|Γ| (trans(tInd(mkInd name 0) u args)) (mkInd name 0) u(map trans args) rawmd rawbody) with (admits:=admits).
+   source_accessible heads bound (nested_rec_flags Σ Γ) #|Γ| (trans(tInd(mkInd name 0) u args)) (mkInd name 0) u(map trans args) rawmd rawbody) with (admits:=admits).
+ all: try solve [exact (eq_trans (nested_template_capture_free_spec (nested_rec_flags Σ Γ) 0 (tInd (mkInd name 0) u args)) captures)].
  - exact present.
  - apply AstUtils.decompose_app_mkApps. reflexivity.
  - exact inactive.
@@ -296,7 +299,7 @@ Proof.
        (mkInd selected 0) nrec
        (fun abstracted=>Pc ((mkInd selected 0,u)::heads) Γ (mkInd selected 0) u
           (nested_constructor_instance u(firstn container.(ind_npars) args) abstracted))
-       (fun output=>graph worker(nt_constructor ((mkInd selected 0,u)::heads) (Some (nested_boundary declarations (mkInd name 0) u (map trans args))) #|Γ| (mkInd selected 0) u true output) true)
+       (fun output=>graph worker(nt_constructor ((mkInd selected 0,u)::heads) (Some (nested_boundary declarations (mkInd name 0) u (map trans args))) (nested_rec_flags Σ Γ) #|Γ| (mkInd selected 0) u true output) true)
        declared parameters block metadata_one fields) as [executions].
    + intros cd member output abstraction accepted.
        exact(sq(complete selected selected_fresh cd member output abstraction accepted)).

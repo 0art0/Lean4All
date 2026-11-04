@@ -22,6 +22,7 @@ Theorem comparison_positive_argument_one_marker heads Γ ind u args container bo
  container.(ind_npars) = context_assumptions container.(ind_params) ->
  nrec <= container.(ind_npars) -> #|args| = ind_realargs body ->
  All (fun occurrence_term => Box (no_block_occ kn Γ occurrence_term)) (skipn nrec args) -> closedn #|Γ| (tInd ind u args) ->
+ nested_capture_free Σ Γ (tInd ind u args) ->
  lookup_env Σ selected = None -> selected <> kn ->
  All (fun h:nesting_head => Box (selected <> h.1.(inductive_mind))) heads ->
  All (fun occurrence_term => Box (no_ind_occ selected occurrence_term)) args ->
@@ -34,7 +35,7 @@ Theorem comparison_positive_argument_one_marker heads Γ ind u args container bo
      (nested_constructor_instance u (firstn container.(ind_npars) args) abstracted)) body.(ind_ctors) ->
  comparison_positive_argument cmp Σ kn md heads Γ (tInd ind u args).
 Proof.
- intros declared bodies independent index foreign npars prefix arity absent closed missing current active actuals fields.
+ intros declared bodies independent index foreign npars prefix arity absent closed captures missing current active actuals fields.
  eapply cpa_nested with (container:=container) (body:=body) (nrec:=nrec); try eassumption.
  intros marker marker_missing marker_current marker_zero marker_heads marker_args marker_sources.
  destruct marker as [target target_index]; cbn in marker_zero. subst target_index.

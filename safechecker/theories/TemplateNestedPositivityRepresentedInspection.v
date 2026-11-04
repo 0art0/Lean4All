@@ -46,9 +46,9 @@ Proof.
  eapply nested_positivity_reduction_universes.
  eapply weakening_env_positivity_reduction;eassumption.
 Qed.
-Theorem nested_represented_opening_transition_normal signature heads bound depth raw ind u args rawmd rawbody marker nrec source output
+Theorem nested_represented_opening_transition_normal signature heads bound rec depth raw ind u args rawmd rawbody marker nrec source output
  (valid:nested_symbolic_signature Σ kn md heads signature)
- (represented:nested_represented_request full signature(nt_argument heads bound depth raw))
+ (represented:nested_represented_request full signature(nt_argument heads bound rec depth raw))
  (shape:AstUtils.decompose_app raw=(Ast.tInd ind u,args))
  (lookup:template_inductive declarations ind=Some(rawmd,rawbody))
  (opened:nested_raw_open_valid kn depth ind u args rawmd rawbody)
@@ -60,10 +60,10 @@ Theorem nested_represented_opening_transition_normal signature heads bound depth
  (missing_full:lookup_env full marker=None):
  ∥∑ signature', nested_symbolic_signature Σ kn md ((mkInd marker 0,u)::heads)signature' *
  nested_represented_request full signature'
-  (nt_constructor ((mkInd marker 0,u)::heads) (Some (nested_boundary declarations ind u args)) depth(mkInd marker 0)u true
+  (nt_constructor ((mkInd marker 0,u)::heads) (Some (nested_boundary declarations ind u args)) rec depth(mkInd marker 0)u true
     (Ast.subst0(List.rev(firstn rawmd.(Ast.Env.ind_npars)args))(subst_instance u output)))∥ /\
  Acc(nested_computation_descent declarations kn)
-  (nt_constructor ((mkInd marker 0,u)::heads) (Some (nested_boundary declarations ind u args)) depth(mkInd marker 0)u true
+  (nt_constructor ((mkInd marker 0,u)::heads) (Some (nested_boundary declarations ind u args)) rec depth(mkInd marker 0)u true
     (Ast.subst0(List.rev(firstn rawmd.(Ast.Env.ind_npars)args))(subst_instance u output))).
 Proof.
  destruct represented as[[Γ[t[depth_eq[erased[saturated represented]]]]]].
@@ -153,9 +153,9 @@ Proof.
    [exact wfΣ|exact translated|exact(nested_symbolic_models extended)| |exact depth_eq|exact field_erased|exact field_saturated].
    eapply nested_type_accessibility_prefix;[exact wfFull|exact extension|exact field_normal].
 Qed.
-Theorem nested_represented_opening_transition signature heads bound depth raw ind u args rawmd rawbody marker nrec source output
+Theorem nested_represented_opening_transition signature heads bound rec depth raw ind u args rawmd rawbody marker nrec source output
  (valid:nested_symbolic_signature Σ kn md heads signature)
- (represented:nested_represented_request full signature(nt_argument heads bound depth raw))
+ (represented:nested_represented_request full signature(nt_argument heads bound rec depth raw))
  (shape:AstUtils.decompose_app raw=(Ast.tInd ind u,args))
  (lookup:template_inductive declarations ind=Some(rawmd,rawbody))
  (opened:nested_raw_open_valid kn depth ind u args rawmd rawbody)
@@ -167,15 +167,15 @@ Theorem nested_represented_opening_transition signature heads bound depth raw in
  (missing_full:lookup_env full marker=None):
  ∥∑ signature', nested_symbolic_signature Σ kn md ((mkInd marker 0,u)::heads)signature' *
  nested_represented_request full signature'
-  (nt_constructor ((mkInd marker 0,u)::heads) (Some (nested_boundary declarations ind u args)) depth(mkInd marker 0)u true
+  (nt_constructor ((mkInd marker 0,u)::heads) (Some (nested_boundary declarations ind u args)) rec depth(mkInd marker 0)u true
     (Ast.subst0(List.rev(firstn rawmd.(Ast.Env.ind_npars)args))(subst_instance u output)))∥.
 Proof.
- exact(proj1(nested_represented_opening_transition_normal signature heads bound depth raw ind u args rawmd rawbody marker nrec source output
+ exact(proj1(nested_represented_opening_transition_normal signature heads bound rec depth raw ind u args rawmd rawbody marker nrec source output
    valid represented shape lookup opened fresh member abstraction missing_full)).
 Qed.
 End Opening.
 Definition nested_inspection_heads q :=
- match q with nt_argument heads bound _ _|nt_constructor heads bound _ _ _ _ _=>heads|_=>[]end.
+ match q with nt_argument heads bound _ _ _|nt_constructor heads bound _ _ _ _ _ _=>heads|_=>[]end.
 Definition nested_represented_inspection {cf:checker_flags}{gc:GuardChecker}
  (Σ:global_env_ext)kn md q:Prop:=
  ∥∑ signature,nested_symbolic_signature Σ kn md(nested_inspection_heads q)signature *

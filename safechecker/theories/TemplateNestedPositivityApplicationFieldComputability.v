@@ -60,24 +60,24 @@ Section Inspection.
 Context(declarations:Ast.Env.global_declarations)(constraints:nested_positivity_environment)(kn:kername).
 Let descent:=nested_typed_inspection_descent declarations constraints kn.
 
-Definition nested_inspection_function_candidate depth:=
+Definition nested_inspection_function_candidate rec depth:=
  nested_head_function_candidate trans
    (fun heads arg=>nested_parameter_holds
-     (nested_head_candidate_at(nested_argument_head_candidate declarations constraints kn depth)heads)(trans arg))
-   (fun _=>nested_argument_head_candidate declarations constraints kn depth).
+     (nested_head_candidate_at(nested_argument_head_candidate declarations constraints kn rec depth)heads)(trans arg))
+   (fun _=>nested_argument_head_candidate declarations constraints kn rec depth).
 
-Lemma nested_typed_instantiated_application_field_accessible heads bound depth head u na ind v args
+Lemma nested_typed_instantiated_application_field_accessible heads bound rec depth head u na ind v args
  (f actual:PCUICAst.term)
- (computed:Acc descent(nt_argument heads bound depth(Ast.mkApps(trans f)[trans actual]))):
- Acc descent(nt_constructor heads bound depth head u true
+ (computed:Acc descent(nt_argument heads bound rec depth(Ast.mkApps(trans f)[trans actual]))):
+ Acc descent(nt_constructor heads bound rec depth head u true
    (Ast.subst0[trans actual;trans f](subst_instance u
      (Ast.tProd na(Ast.mkApps(Ast.tRel 1)[Ast.tRel 0])(Ast.mkApps(Ast.tInd ind v)args))))).
 Proof.
- change(Acc descent(nt_constructor heads bound depth head u true
+ change(Acc descent(nt_constructor heads bound rec depth head u true
    (Ast.tProd na(Ast.mkApps(Ast.lift0 0(trans f))[Ast.lift0 0(trans actual)])
      (Ast.subst[trans actual;trans f]1(subst_instance u(Ast.mkApps(Ast.tInd ind v)args)))))).
  apply nested_typed_constructor_product_accessible.
- - change(Acc descent(nt_argument heads bound depth(Ast.mkApps(Ast.lift 0 0(trans f))[Ast.lift 0 0(trans actual)]))).
+ - change(Acc descent(nt_argument heads bound rec depth(Ast.mkApps(Ast.lift 0 0(trans f))[Ast.lift 0 0(trans actual)]))).
    rw -!trans_lift !lift0_id. exact computed.
  - apply nested_typed_instantiated_inductive_accessible.
 Qed.
@@ -89,12 +89,12 @@ Definition nested_application_field_container(ind:inductive):Prop:=
    exists na result v args,source=Ast.tProd na(Ast.mkApps(Ast.tRel 1)[Ast.tRel 0])
      (Ast.mkApps(Ast.tInd result v)args).
 
-Theorem nested_typed_application_field_container_accessible heads bound depth ind u f actual
+Theorem nested_typed_application_field_container_accessible heads bound rec depth ind u f actual
  (container:nested_application_field_container ind)
  (function_computed:nested_parameter_holds
-   (nested_head_candidate_at(nested_inspection_function_candidate depth)heads)(trans f))
- (computed:forall bound,Acc descent(nt_argument heads bound depth(trans actual))):
- Acc descent(nt_argument heads bound depth(Ast.mkApps(Ast.tInd ind u)[trans f;trans actual])).
+   (nested_head_candidate_at(nested_inspection_function_candidate rec depth)heads)(trans f))
+ (computed:forall bound,Acc descent(nt_argument heads bound rec depth(trans actual))):
+ Acc descent(nt_argument heads bound rec depth(Ast.mkApps(Ast.tInd ind u)[trans f;trans actual])).
 Proof.
  destruct container as[md[body[lookup[npars fields]]]].
  constructor. intros child edge. cbn[Ast.mkApps]in edge. inversion edge;subst;clear edge. all: try match goal with r:nested_inspection_reduct _ _ _ _=Some _ |- _ => apply nested_inspection_reduct_selected in r end.
@@ -118,12 +118,12 @@ Proof.
 Qed.
 (** Partial application of this container preserves the function candidate;
     the supplied function remains computable at every future opening. *)
-Theorem nested_application_field_container_function heads depth ind u f
+Theorem nested_application_field_container_function heads rec depth ind u f
  (container:nested_application_field_container ind)
  (computed:nested_parameter_holds
-   (nested_head_candidate_at(nested_inspection_function_candidate depth)heads)(trans f)):
+   (nested_head_candidate_at(nested_inspection_function_candidate rec depth)heads)(trans f)):
  nested_parameter_holds
-   (nested_head_candidate_at(nested_inspection_function_candidate depth)heads)
+   (nested_head_candidate_at(nested_inspection_function_candidate rec depth)heads)
    (Ast.mkApps(Ast.tInd ind u)[trans f]).
 Proof.
  intros future extended actual admissible bound. rw AstUtils.mkApps_app.
@@ -147,17 +147,17 @@ Qed.
 (** In particular, a lambda that introduces any finite sequence of wrappers
     has the required higher-order candidate. Its application may expose more
     containers than either the supplied argument or the old normal-form size. *)
-Theorem nested_wrapping_lambda_computable declarations constraints kn depth heads containers na sa sb A B
+Theorem nested_wrapping_lambda_computable declarations constraints kn rec depth heads containers na sa sb A B
  (descriptors:Forall(fun container=>nested_single_field_container declarations container.1)containers):
  nested_parameter_holds
-   (nested_head_candidate_at(nested_inspection_function_candidate declarations constraints kn depth)heads)
+   (nested_head_candidate_at(nested_inspection_function_candidate declarations constraints kn rec depth)heads)
    (trans(PCUICAst.tLambda na sa sb A B(nested_single_field_wrappers containers(PCUICAst.tRel 0)))).
 Proof.
  apply nested_head_computable_lambda. intros future extended supplied admissible.
  rw -(trans_subst (nested_single_field_wrappers containers(PCUICAst.tRel 0)) [supplied] 0)
    nested_single_field_wrappers_substitution.
  change(forall bound,Acc(nested_typed_inspection_descent declarations constraints kn)
-   (nt_argument future bound depth(trans(nested_single_field_wrappers containers(lift0 0 supplied))))).
+   (nt_argument future bound rec depth(trans(nested_single_field_wrappers containers(lift0 0 supplied))))).
  rw lift0_id. now apply nested_typed_single_field_wrappers_accessible.
 Qed.
 
@@ -174,13 +174,13 @@ Definition nested_application_field_layer declarations
  nested_application_field_container declarations layer.1.1 /\
  Forall(fun container=>nested_single_field_container declarations container.1)layer.2.
 
-Theorem nested_typed_application_field_wrappers_accessible declarations constraints kn heads depth
+Theorem nested_typed_application_field_wrappers_accessible declarations constraints kn heads rec depth
  layers na sa sb A B base
  (descriptors:Forall(nested_application_field_layer declarations)layers)
  (computed:forall bound,Acc(nested_typed_inspection_descent declarations constraints kn)
-   (nt_argument heads bound depth(trans base))) :
+   (nt_argument heads bound rec depth(trans base))) :
  forall bound,Acc(nested_typed_inspection_descent declarations constraints kn)
-   (nt_argument heads bound depth(trans(nested_application_field_wrappers layers na sa sb A B base))).
+   (nt_argument heads bound rec depth(trans(nested_application_field_wrappers layers na sa sb A B base))).
 Proof.
  induction descriptors as[|[[ind u]wrappers]layers [container functions]descriptors ih]; intro bound.
  - exact(computed bound).
@@ -190,12 +190,12 @@ Proof.
    + exact ih.
 Qed.
 
-Corollary nested_typed_application_field_recursive_wrappers_accessible declarations constraints kn heads bound depth
+Corollary nested_typed_application_field_recursive_wrappers_accessible declarations constraints kn heads bound rec depth
  layers na sa sb A B ind u args
  (descriptors:Forall(nested_application_field_layer declarations)layers)
  (active:existsb(fun h:nested_template_head=>eqb h(ind,u))heads=true):
  Acc(nested_typed_inspection_descent declarations constraints kn)
-   (nt_argument heads bound depth(trans(nested_application_field_wrappers layers na sa sb A B
+   (nt_argument heads bound rec depth(trans(nested_application_field_wrappers layers na sa sb A B
      (PCUICAst.tInd ind u args)))).
 Proof.
  apply nested_typed_application_field_wrappers_accessible;[exact descriptors|].
@@ -205,21 +205,21 @@ Qed.
 (** Computational representatives of supplied functions can be substituted
     for known computable functions. A finite selected-reduction path is
     evidence about computation, not a general conversion/computability law. *)
-Lemma nested_inspection_function_reduction_closed declarations constraints kn depth:
- nested_head_reduction_closed declarations(nested_inspection_function_candidate declarations constraints kn depth).
+Lemma nested_inspection_function_reduction_closed declarations constraints kn rec depth:
+ nested_head_reduction_closed declarations(nested_inspection_function_candidate declarations constraints kn rec depth).
 Proof.
  apply nested_head_function_candidate_reduction_closed. intro supplied.
  apply nested_argument_head_reduction_closed.
 Qed.
 
-Theorem nested_reduced_application_field_accessible declarations constraints kn heads bound depth ind u source target actual
+Theorem nested_reduced_application_field_accessible declarations constraints kn heads bound rec depth ind u source target actual
  (container:nested_application_field_container declarations ind)
  (steps:clos_refl_trans _ (nested_parameter_head_step declarations)(trans source)(trans target))
  (function_computed:nested_parameter_holds
-   (nested_head_candidate_at(nested_inspection_function_candidate declarations constraints kn depth)heads)(trans target))
- (computed:forall bound,Acc(nested_typed_inspection_descent declarations constraints kn)(nt_argument heads bound depth(trans actual))):
+   (nested_head_candidate_at(nested_inspection_function_candidate declarations constraints kn rec depth)heads)(trans target))
+ (computed:forall bound,Acc(nested_typed_inspection_descent declarations constraints kn)(nt_argument heads bound rec depth(trans actual))):
  Acc(nested_typed_inspection_descent declarations constraints kn)
-   (nt_argument heads bound depth(Ast.mkApps(Ast.tInd ind u)[trans source;trans actual])).
+   (nt_argument heads bound rec depth(Ast.mkApps(Ast.tInd ind u)[trans source;trans actual])).
 Proof.
  apply nested_typed_application_field_container_accessible;[exact container| |exact computed].
  eapply nested_head_reduction_path_computable;

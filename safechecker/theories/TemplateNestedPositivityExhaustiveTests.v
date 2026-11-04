@@ -16,13 +16,13 @@ From Partial Require Import Util Partial PFix.
 Definition ne_input:= (Ast.Env.global_declarations*(kername*(Instance.t*(list nat*nested_template_request))))%type.
 Definition ne_pack declarations kn instance arities request:ne_input:=(declarations,(kn,(instance,(arities,request)))).
 Definition ne_argument declarations kn instance arities depth t:=
- ne_pack declarations kn instance arities(nt_argument [] None depth t).
+ ne_pack declarations kn instance arities(nt_argument [] None [] depth t).
 Definition ne_request declarations depth t:=ne_argument declarations(nested_test_kn "rose")[][0]depth t.
 Definition ne_compute(input:ne_input):partial bool:=
  let '(declarations,(kn,(instance,(arities,request)))):=input in
  match request with
- | nt_argument heads bound depth t=>template_nested_exhaustive declarations kn instance arities(nt_argument heads bound depth t)
- | nt_constructor heads bound depth head u reduce t=>template_nested_exhaustive declarations kn instance arities(nt_constructor heads bound depth head u reduce t)
+ | nt_argument heads bound rec depth t=>template_nested_exhaustive declarations kn instance arities(nt_argument heads bound rec depth t)
+ | nt_constructor heads bound rec depth head u reduce t=>template_nested_exhaustive declarations kn instance arities(nt_constructor heads bound rec depth head u reduce t)
  | _=>p_ret false end.
 Definition ne_run input (terminates:defined(ne_compute input)):bool:=value(ne_compute input)terminates.
 Definition ne_cases:list(ne_input*bool):=[
@@ -72,7 +72,7 @@ Definition ne_cases:list(ne_input*bool):=[
  (ne_request nt_declarations 0 (nt_fix_input [Ast.tSort Sort.type0]), true);
  (ne_request nt_declarations 0 (nt_fix_input [Ast.tSort Sort.type0;Ast.tSort Sort.type0]), false)].
 Definition ne_native_cases:=map(fun t=>ne_pack nt_native_prefix native_owner.(inductive_mind)
- (nested_template_instance nt_native_block)nt_native_arities(nt_constructor [] None 0 native_owner
+ (nested_template_instance nt_native_block)nt_native_arities(nt_constructor [] None [] 0 native_owner
  (nested_template_instance nt_native_block)false t))nt_native_types.
 Definition ne_positive:=check_template_nested_exhaustive_block [] (nested_test_kn "rose")nt_api_positive nt_api_positive_certificate.
 Definition ne_negative:=check_template_nested_exhaustive_block [] (nested_test_kn "rose")nt_api_negative nt_api_negative_certificate.

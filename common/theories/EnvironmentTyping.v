@@ -1662,6 +1662,29 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
         since those were removed by [anc_recursive]. *)
     Definition nesting_head := (inductive * Instance.t)%type.
 
+    (** A binder of the local context is recursive when its type mentions a
+        name that is not declared in [Σ]: the block being checked and the
+        fresh markers standing for opened containers are exactly the names
+        undeclared in a well-scoped context.  [nested_capture_free Σ Γ t]
+        then asks [t] to mention no recursive binder, the [rc_notin]
+        conditions of "Nested Inductive Types: Justified and Usable Nested
+        Inductive Types in Lean and Rocq" (section 3.1): a nested occurrence
+        may capture earlier arguments of the constructor, which become
+        indices of the mutual encoding, only when they are not recursive. *)
+    Definition nested_declared Σ (name : kername) : bool :=
+      match lookup_env Σ name with Some _ => true | None => false end.
+    Definition nested_recursive_decl Σ (d : context_decl) : bool :=
+      negb (all_ind_occ (nested_declared Σ) d.(decl_type)).
+    Fixpoint nested_capture_free_flags (flags : list bool) (k : nat) (t : term) : bool :=
+      match flags with
+      | [] => true
+      | recursive :: flags =>
+        (if recursive then noccur_plain k 1 t else true) && nested_capture_free_flags flags (S k) t
+      end.
+    Definition nested_rec_flags Σ (Γ : context) : list bool := map (nested_recursive_decl Σ) Γ.
+    Definition nested_capture_free Σ (Γ : context) (t : term) : bool :=
+      nested_capture_free_flags (nested_rec_flags Σ Γ) 0 t.
+
     Inductive nested_positive_argument (Σ : global_env_ext) (kn : kername)
         (md : mutual_inductive_body) : list nesting_head -> context -> term -> Type :=
     | npa_closed heads Γ t :
@@ -1696,6 +1719,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
         #|args| = ind_realargs body ->
         All (fun occurrence_term => Box (no_block_occ kn Γ occurrence_term)) (skipn nrec args) ->
         closedn #|Γ| (tInd ind u args) ->
+        nested_capture_free Σ Γ (tInd ind u args) ->
         (** Quantifying over fresh markers makes the witness independent of the
             fresh name chosen by an environment extension. *)
         (forall marker,
@@ -1809,6 +1833,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
         #|args| = ind_realargs body ->
         All (fun occurrence_term => Box (no_block_occ kn Γ occurrence_term)) (skipn nrec args) ->
         closedn #|Γ| (tInd ind u args) ->
+        nested_capture_free Σ Γ (tInd ind u args) ->
         (** Quantifying over fresh markers makes the witness independent of the
             fresh name chosen by an environment extension. *)
         (forall marker,
@@ -2534,6 +2559,10 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
     Context (hd : forall ind container body, declared_inductive Σ ind container body ->
       declared_inductive Σ' ind container body).
     Context (hf : forall name, lookup_env Σ' name = None -> lookup_env Σ name = None).
+    (** Capture freedom transfers along the extension: the declared names only
+        grow, so the recursive binders only shrink ([all_ind_occ] is monotone,
+        proved where the term syntax is known). *)
+    Context (hcapture : forall Γ t, nested_capture_free Σ Γ t -> nested_capture_free Σ' Γ t).
     Context (kn : kername) (md : mutual_inductive_body).
 
     Fixpoint nested_positive_argument_impl heads Γ t
@@ -2550,7 +2579,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
           heads Γ t reduct reduced rest |
           heads Γ ind u args active absent |
           heads Γ ind u args container body nrec declared single independent zero foreign
-            parameters prefix count absent closed constructors].
+            parameters prefix count absent closed captures constructors].
         + now apply npa_closed.
         + eapply npa_recursive; eassumption.
         + apply npa_product; [exact absent|eapply nested_positive_argument_impl; exact codomain].
@@ -2559,6 +2588,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
         + now apply npa_head.
         + eapply npa_nested; try eassumption.
           * now apply hd.
+          * now apply hcapture.
           * intros marker fresh different index freshheads freshargs freshsources.
             specialize (constructors marker (hf _ fresh) different index freshheads freshargs freshsources).
             revert constructors. generalize (ind_ctors body).
@@ -2603,6 +2633,10 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
     Context (hd : forall ind container body, declared_inductive Σ ind container body ->
       declared_inductive Σ' ind container body).
     Context (hf : forall name, lookup_env Σ' name = None -> lookup_env Σ name = None).
+    (** Capture freedom transfers along the extension: the declared names only
+        grow, so the recursive binders only shrink ([all_ind_occ] is monotone,
+        proved where the term syntax is known). *)
+    Context (hcapture : forall Γ t, nested_capture_free Σ Γ t -> nested_capture_free Σ' Γ t).
     Context (kn : kername) (md : mutual_inductive_body).
 
     Fixpoint comparison_positive_argument_impl heads Γ t
@@ -2619,7 +2653,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
           heads Γ t reduct reduced rest |
           heads Γ ind u args active absent |
           heads Γ ind u args container body nrec declared single independent zero foreign
-            parameters prefix count absent closed constructors].
+            parameters prefix count absent closed captures constructors].
         + now apply cpa_closed.
         + eapply cpa_recursive; eassumption.
         + apply cpa_product; [exact absent|eapply comparison_positive_argument_impl; exact codomain].
@@ -2628,6 +2662,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
         + now apply cpa_head.
         + eapply cpa_nested; try eassumption.
           * now apply hd.
+          * now apply hcapture.
           * intros marker fresh different index freshheads freshargs freshsources.
             specialize (constructors marker (hf _ fresh) different index freshheads freshargs freshsources).
             revert constructors. generalize (ind_ctors body).

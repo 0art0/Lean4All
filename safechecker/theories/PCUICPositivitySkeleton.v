@@ -31,6 +31,18 @@ Proof.
     repeat progress (f_equal; solve_all).
 Qed.
 
+Lemma annotation_skeleton_noccur k n t :
+  noccur_plain k n (annotation_skeleton t) = noccur_plain k n t.
+Proof.
+  induction t in k |- * using term_forall_list_ind; cbn in *; autorewrite with map;
+    unfold test_def, map_def_su in *;
+    cbn in *; solve_all; try easy.
+  all: unfold erased_context; rewrite !length_map;
+    repeat match goal with |- (_ && _) = (_ && _) => f_equal end.
+  all: try solve [eapply All_forallb_eq_forallb; [eassumption|]; cbn; intros ? ih;
+    unfold erased_context; rewrite !length_map; now apply ih].
+  all: try solve [solve_all].
+Qed.
 Lemma annotation_skeleton_lift t n k :
   annotation_skeleton (lift n k t) = lift n k (annotation_skeleton t).
 Proof.
@@ -51,7 +63,22 @@ Proof.
   rw nth_error_map. destruct (nth_error σ (n - k)); cbn; [now rw annotation_skeleton_lift|reflexivity].
 Qed.
 
+Lemma annotation_skeleton_all_occ P t :
+  all_ind_occ P (annotation_skeleton t) = all_ind_occ P t.
+Proof.
+  induction t using term_forall_list_ind; cbn in *; autorewrite with map;
+    unfold test_def, map_def, test_predicate_k, test_branches_k, test_branch_k in *; cbn in *;
+    solve_all; try easy; repeat (f_equal; solve_all).
+Qed.
+
 Definition same_computational_annotations t t' := annotation_skeleton t = annotation_skeleton t'.
+
+Lemma same_annotations_noccur k n t t' (same : same_computational_annotations t t') :
+  noccur_plain k n t = noccur_plain k n t'.
+Proof. rw -(annotation_skeleton_noccur k n t) -(annotation_skeleton_noccur k n t'). exact (f_equal (noccur_plain k n) same). Qed.
+Lemma same_annotations_all_occ P t t' (same : same_computational_annotations t t') :
+  all_ind_occ P t = all_ind_occ P t'.
+Proof. rw -(annotation_skeleton_all_occ P t) -(annotation_skeleton_all_occ P t'). exact (f_equal (all_ind_occ P) same). Qed.
 
 Lemma same_annotations_occurrence kn t t' (same : same_computational_annotations t t') :
   no_ind_occ kn t = no_ind_occ kn t'.

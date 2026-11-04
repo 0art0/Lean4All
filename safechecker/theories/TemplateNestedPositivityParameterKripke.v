@@ -26,17 +26,17 @@ Record nested_head_candidate := {
 
 Definition nested_argument_head_candidate
  (declarations:Ast.Env.global_declarations)(constraints:nested_positivity_environment)
- (kn:kername)(depth:nat):nested_head_candidate.
+ (kn:kername)(rec:list bool)(depth:nat):nested_head_candidate.
 Proof.
- refine {|nested_head_candidate_at:=fun heads=>nested_argument_candidate declarations constraints kn heads depth|}.
+ refine {|nested_head_candidate_at:=fun heads=>nested_argument_candidate declarations constraints kn heads rec depth|}.
  intros. eapply nested_argument_candidate_heads;eassumption.
 Defined.
 
 Definition nested_constructor_head_candidate
  (declarations:Ast.Env.global_declarations)(constraints:nested_positivity_environment)
- (kn:kername)(depth:nat)(head:inductive)(u:Instance.t):nested_head_candidate.
+ (kn:kername)(rec:list bool)(depth:nat)(head:inductive)(u:Instance.t):nested_head_candidate.
 Proof.
- refine {|nested_head_candidate_at:=fun heads=>nested_constructor_candidate declarations constraints kn heads depth head u|}.
+ refine {|nested_head_candidate_at:=fun heads=>nested_constructor_candidate declarations constraints kn heads rec depth head u|}.
  intros. eapply nested_constructor_candidate_heads;eassumption.
 Defined.
 

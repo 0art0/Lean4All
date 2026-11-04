@@ -12,6 +12,7 @@ From MetaRocq.SafeChecker Require Import PCUICPositivitySkeleton PCUICPositivity
  PCUICNestedPositivityAbstractionAnnotations PCUICNestedPositivityAbstractionRenaming
  PCUICNestedPositivityAnnotations PCUICNestedPositivitySourceTyping PCUICNestedPositivityFreshness
  TemplateNestedPositivityInstantiation TemplateNestedPositivityAbstractionReflection.
+From MetaRocq.SafeChecker Require Import PCUICNestedPositivityContextTransport.
 From Stdlib Require Import Lia.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
@@ -24,6 +25,23 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 Let f := nested_swap_name left right.
 Let map_head (h:nesting_head) : nesting_head := (nested_map_inductive f h.1,h.2).
 Hypothesis fixed : f kn = kn.
+(** Swapping two undeclared names keeps declaredness, hence the recursive
+    flags of a renamed binder. *)
+Lemma nested_swap_declared name : nested_declared Σ (f name) = nested_declared Σ name.
+Proof.
+ unfold f, nested_swap_name, nested_declared.
+ destruct (eqb_spec name left) as [e|ne].
+ - subst name. rewrite left_missing, right_missing. reflexivity.
+ - destruct (eqb_spec name right) as [e|ne'].
+   + subst name. rewrite left_missing, right_missing. reflexivity.
+   + reflexivity.
+Qed.
+Lemma nested_swap_recursive_decl na sA A :
+ nested_recursive_decl Σ (vass na sA (nested_map_names f A)) = nested_recursive_decl Σ (vass na sA A).
+Proof.
+ unfold nested_recursive_decl. cbn. rewrite nested_map_names_all_occ. f_equal.
+ apply all_ind_occ_ext. intro name. apply nested_swap_declared.
+Qed.
 Lemma nested_swap_twice name : f (f name) = name.
 Proof. apply nested_swap_name_involutive. Qed.
 Lemma nested_swap_head_twice ind : nested_map_inductive f (nested_map_inductive f ind) = ind.
@@ -62,17 +80,23 @@ Proof.
  eapply (typing_undeclared_inductive_absent (Σ := (Σ.1,container.(ind_universes)))); [exact wfΣ|exact left_missing|exact typed|exact wfΣ|exact right_missing|exact typed].
 Qed.
 
+Lemma nested_swap_capture_free Γ Γ' t (flags : nested_rec_flags Σ Γ' = nested_rec_flags Σ Γ) :
+ nested_capture_free Σ Γ t -> nested_capture_free Σ Γ' (nested_map_names f t).
+Proof.
+ unfold nested_capture_free. rewrite flags. intro h.
+ rewrite <- (nested_capture_free_flags_congr _ _ _ _ (fun k n => eq_sym (nested_map_names_noccur f t k n))). exact h.
+Qed.
 Fixpoint nested_positive_argument_swap heads Γ t
  (positive : nested_positive_argument Σ kn md heads Γ t) {struct positive} :
- closedn #|Γ| t -> forall Γ', #|Γ'| = #|Γ| ->
+ closedn #|Γ| t -> forall Γ', #|Γ'| = #|Γ| -> nested_rec_flags Σ Γ' = nested_rec_flags Σ Γ ->
  nested_positive_argument Σ kn md (map map_head heads) Γ' (nested_map_names f t)
 with nested_positive_container_swap heads Γ marker u t
  (positive : nested_positive_container Σ kn md heads Γ marker u t) {struct positive} :
- closedn #|Γ| t -> forall Γ', #|Γ'| = #|Γ| ->
+ closedn #|Γ| t -> forall Γ', #|Γ'| = #|Γ| -> nested_rec_flags Σ Γ' = nested_rec_flags Σ Γ ->
  nested_positive_container Σ kn md (map map_head heads) Γ'
    (nested_map_inductive f marker) u (nested_map_names f t).
 Proof.
- - intros closed Γ' lengths. destruct positive as
+ - intros closed Γ' lengths flags. destruct positive as
     [heads Γ t absent
     |heads Γ args ind body arity absent selected
     |heads Γ na sa sb A B absent positive
@@ -80,15 +104,16 @@ Proof.
     |heads Γ t reduct red positive
     |heads Γ ind u args member absent
     |heads Γ ind u args container body nrec declared single independent index foreign
-      npars bounded arity absent original_closed constructors].
+      npars bounded arity absent original_closed captures constructors].
    + apply npa_closed. now rewrite (nested_swap_block_occurrence Γ Γ' _ lengths).
    + cbn. rewrite nested_swap_current_head by exact (proj1 selected).
      eapply npa_recursive; [now rewrite length_map|eapply nested_swap_block_arguments; eassumption|exact selected].
    + cbn in closed |- *. apply andb_true_iff in closed as [domain bodyclosed].
      apply npa_product.
      * now rewrite (nested_swap_block_occurrence Γ Γ' _ lengths).
-     * eapply nested_positive_argument_swap; [exact positive|exact bodyclosed|cbn; now rewrite lengths].
-   + cbn. apply npa_let. pose proof (nested_map_names_subst f B [b] 0) as substituted. cbn [map] in substituted. rewrite <- substituted. eapply nested_positive_argument_swap; [exact positive| |exact lengths].
+     * eapply nested_positive_argument_swap; [exact positive|exact bodyclosed|cbn; now rewrite lengths|].
+       cbn. f_equal; [apply nested_swap_recursive_decl|exact flags].
+   + cbn. apply npa_let. pose proof (nested_map_names_subst f B [b] 0) as substituted. cbn [map] in substituted. rewrite <- substituted. eapply nested_positive_argument_swap; [exact positive| |exact lengths|exact flags].
      cbn in closed. apply andb_true_iff in closed as [closed cache].
      apply andb_true_iff in closed as [closed bodyclosed].
      apply andb_true_iff in closed as [value typeclosed].
@@ -97,11 +122,12 @@ Proof.
        as [next [reduces same]].
      eapply npa_reduction; [eapply positivity_reduction_context; exact reduces|].
      eapply nested_positive_argument_annotation_transport.
-     * eapply nested_positive_argument_swap; [exact positive| |exact lengths].
+     * eapply nested_positive_argument_swap; [exact positive| |exact lengths|exact flags].
        eapply positivity_reduction_closed; eassumption.
      * exact same.
      * eapply positivity_reduction_closed; [exact reduces|].
        rewrite nested_map_names_closed. now rewrite lengths.
+     * reflexivity.
    + cbn. apply npa_head.
      * change (In (map_head (ind,u)) (map map_head heads)). now apply in_map.
      * eapply nested_swap_block_arguments; eassumption.
@@ -118,6 +144,9 @@ Proof.
      * rewrite skipn_map. eapply nested_swap_block_arguments; eassumption.
      * cbn. rewrite forallb_map. eapply forallb_impl; [|exact original_closed].
        intros term present. now rewrite nested_map_names_closed, lengths.
+     * unfold nested_capture_free.
+       rewrite (nested_capture_free_flags_congr _ _ _ (nested_map_names f (tInd ind u args)));
+         [exact (nested_swap_capture_free _ _ (tInd ind u args) flags captures)|intros; reflexivity].
      * intros marker missing different zero fresh_heads fresh_args fresh_sources.
        set (oldmarker := nested_map_inductive f marker).
        assert (old_missing : lookup_env Σ oldmarker.(inductive_mind) = None).
@@ -180,29 +209,30 @@ Proof.
             (firstn container.(ind_npars) args) abstracted)).
           { eapply nested_constructor_instance_closed; [exact abstracts|exact source_closed|].
             apply All_forallb, All_firstn, forallb_All. exact original_closed. }
-          pose proof (nested_positive_container_swap _ _ _ _ _ positive instance_closed Γ' lengths) as swapped.
+          pose proof (nested_positive_container_swap _ _ _ _ _ positive instance_closed Γ' lengths flags) as swapped.
           change (nested_positive_container Σ kn md
             ((nested_map_inductive f (nested_map_inductive f marker),u)::map map_head heads) Γ'
             (nested_map_inductive f (nested_map_inductive f marker)) u
             (nested_map_names f (nested_constructor_instance u (firstn container.(ind_npars) args) abstracted))) in swapped.
           rewrite nested_swap_head_twice in swapped.
-          rewrite firstn_map. eapply nested_positive_container_annotation_transport; [exact swapped| |].
+          rewrite firstn_map. eapply nested_positive_container_annotation_transport; [exact swapped| | |reflexivity].
           ++ apply nested_map_instance_annotations. exact (eq_trans same_renamed same_final).
           ++ eapply nested_constructor_instance_closed; [exact abstract_final| |].
              ** rewrite length_map. exact source_closed.
              ** rewrite forallb_map. apply All_forallb. eapply All_impl.
                 --- apply All_firstn, forallb_All. exact original_closed.
                 --- intros term present. now rewrite nested_map_names_closed, lengths.
- - intros closed Γ' lengths. destruct positive as
+ - intros closed Γ' lengths flags. destruct positive as
     [heads Γ marker u args absent
     |heads Γ marker u na sa sb A B argument body
     |heads Γ marker u na s b A B T positive
     |heads Γ marker u t reduct red positive].
    + cbn. apply npc_conclusion. eapply nested_swap_block_arguments; eassumption.
    + cbn in closed |- *. apply andb_true_iff in closed as [domain bodyclosed]. apply npc_product.
-     * eapply nested_positive_argument_swap; [exact argument|exact domain|exact lengths].
-     * eapply nested_positive_container_swap; [exact body|exact bodyclosed|cbn; now rewrite lengths].
-   + cbn. apply npc_let. pose proof (nested_map_names_subst f B [b] 0) as substituted. cbn [map] in substituted. rewrite <- substituted. eapply nested_positive_container_swap; [exact positive| |exact lengths].
+     * eapply nested_positive_argument_swap; [exact argument|exact domain|exact lengths|exact flags].
+     * eapply nested_positive_container_swap; [exact body|exact bodyclosed|cbn; now rewrite lengths|].
+       cbn. f_equal; [apply nested_swap_recursive_decl|exact flags].
+   + cbn. apply npc_let. pose proof (nested_map_names_subst f B [b] 0) as substituted. cbn [map] in substituted. rewrite <- substituted. eapply nested_positive_container_swap; [exact positive| |exact lengths|exact flags].
      cbn in closed. apply andb_true_iff in closed as [closed cache].
      apply andb_true_iff in closed as [closed bodyclosed].
      apply andb_true_iff in closed as [value typeclosed].
@@ -211,26 +241,28 @@ Proof.
        as [next [reduces same]].
      eapply npc_reduction; [eapply positivity_reduction_context; exact reduces|].
      eapply nested_positive_container_annotation_transport.
-     * eapply nested_positive_container_swap; [exact positive| |exact lengths].
+     * eapply nested_positive_container_swap; [exact positive| |exact lengths|exact flags].
        eapply positivity_reduction_closed; eassumption.
      * exact same.
      * eapply positivity_reduction_closed; [exact reduces|].
        rewrite nested_map_names_closed. now rewrite lengths.
+     * reflexivity.
 Defined.
 Theorem nested_positive_constructor_swap i Γ t
  (positive : nested_positive_constructor Σ kn md i Γ t) :
- closedn #|Γ| t -> forall Γ', #|Γ'| = #|Γ| ->
+ closedn #|Γ| t -> forall Γ', #|Γ'| = #|Γ| -> nested_rec_flags Σ Γ' = nested_rec_flags Σ Γ ->
  nested_positive_constructor Σ kn md i Γ' (nested_map_names f t).
 Proof.
- induction positive; intros closed Γ' lengths.
+ induction positive; intros closed Γ' lengths flags.
  - cbn. rewrite nested_swap_current_head by reflexivity. apply npc_outer_conclusion.
    eapply nested_swap_block_arguments; eassumption.
  - cbn in closed |- *. apply andb_true_iff in closed as [domain bodyclosed]. apply npc_outer_product.
    + eapply (nested_positive_argument_swap []); eassumption.
-   + apply IHpositive; [exact bodyclosed|cbn; now rewrite lengths].
+   + apply IHpositive; [exact bodyclosed|cbn; now rewrite lengths|].
+     cbn. f_equal; [apply nested_swap_recursive_decl|exact flags].
  - cbn. apply npc_outer_let.
    pose proof (nested_map_names_subst f B [b] 0) as substituted.
-   cbn [map] in substituted. rewrite <- substituted. apply IHpositive; [|exact lengths].
+   cbn [map] in substituted. rewrite <- substituted. apply IHpositive; [|exact lengths|exact flags].
    cbn in closed. apply andb_true_iff in closed as [closed cache].
    apply andb_true_iff in closed as [closed bodyclosed].
    apply andb_true_iff in closed as [value typeclosed].

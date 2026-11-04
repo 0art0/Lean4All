@@ -12,10 +12,10 @@ From Partial Require Import Util Partial PFix.
 Definition nte_compute(input:ne_input):partial bool:=
  let '(declarations,(kn,(instance,(arities,request)))):=input in
  match request with
- |nt_argument heads bound depth t=>template_nested_typed_exhaustive declarations {| nested_global_constraints := UnivConstraintSet.empty; nested_retroknowledge := MetaRocq.Common.Environment.Retroknowledge.empty |} kn instance arities
-   (nt_argument heads bound depth t)
- |nt_constructor heads bound depth head u reduce t=>template_nested_typed_exhaustive declarations {| nested_global_constraints := UnivConstraintSet.empty; nested_retroknowledge := MetaRocq.Common.Environment.Retroknowledge.empty |} kn instance arities
-   (nt_constructor heads bound depth head u reduce t)
+ |nt_argument heads bound rec depth t=>template_nested_typed_exhaustive declarations {| nested_global_constraints := UnivConstraintSet.empty; nested_retroknowledge := MetaRocq.Common.Environment.Retroknowledge.empty |} kn instance arities
+   (nt_argument heads bound rec depth t)
+ |nt_constructor heads bound rec depth head u reduce t=>template_nested_typed_exhaustive declarations {| nested_global_constraints := UnivConstraintSet.empty; nested_retroknowledge := MetaRocq.Common.Environment.Retroknowledge.empty |} kn instance arities
+   (nt_constructor heads bound rec depth head u reduce t)
  |_=>p_ret false end.
 Definition nte_run input(terminates:defined(nte_compute input)):bool:=value(nte_compute input)terminates.
 

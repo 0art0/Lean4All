@@ -21,7 +21,7 @@ Definition nt_declarations :=
 Definition nt_self := trans nested_test_self.
 Definition nt_list t := Ast.mkApps (Ast.tInd (nested_test_ind "list") []) [t].
 Definition nt_run decls depth t := template_nested_positive_argument decls
- (nested_test_kn "rose") [] [0] depth t.
+ (nested_test_kn "rose") [] [0] [] depth t.
 Ltac nested_exec := unfold nt_run, template_nested_positive_argument,
  template_nested_positive_constructor;
  apply template_nested_positivity_graph_value; solve_partial_graph.
@@ -130,7 +130,7 @@ Proof.
  eapply npa_nested with (container := nt_zeta_nonrecursive_parameter)
   (body := hd ordinary_indexed_body nt_zeta_nonrecursive_parameter.(ind_bodies)) (nrec := 2);
  [exact declared|reflexivity|reflexivity|reflexivity|discriminate|reflexivity|
-  apply Nat.le_refl|reflexivity|constructor|reflexivity|].
+  apply Nat.le_refl|reflexivity|constructor|reflexivity|vm_compute; reflexivity|].
  intros marker _ _ _ _ _ _.
  constructor; [|constructor].
  eexists; split.
@@ -174,7 +174,7 @@ Proof.
  eapply npa_nested with (container:=nt_discarded_domain)
   (body:=hd ordinary_indexed_body nt_discarded_domain.(ind_bodies)) (nrec:=1);
  [exact declared|reflexivity|reflexivity|reflexivity|discriminate|reflexivity|
-  apply Nat.le_refl|reflexivity|constructor|reflexivity|].
+  apply Nat.le_refl|reflexivity|constructor|reflexivity|vm_compute; reflexivity|].
  intros marker _ _ _ _ _ _. constructor; [|constructor].
  eexists; split.
  - vm_compute. apply anc_product.
@@ -252,7 +252,7 @@ Example mutual_container_rejected : nt_run [nt_declaration "list" nt_mutual_cont
  (nt_list nt_self) ↦ false.
 Proof. nested_exec. Qed.
 Example ordinary_mutual_recursion_accepts : template_nested_positive_argument []
- (nested_test_kn "rose") [] [0;0] 0 (Ast.tInd (mkInd (nested_test_kn "rose") 1) []) ↦ true.
+ (nested_test_kn "rose") [] [0;0] [] 0 (Ast.tInd (mkInd (nested_test_kn "rose") 1) []) ↦ true.
 Proof. nested_exec. Qed.
 
 Example fresh_marker_avoids_declarations : nt_run

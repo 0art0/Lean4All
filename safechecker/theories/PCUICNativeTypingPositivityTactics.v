@@ -3,7 +3,8 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICNestedPositivity PCUICPositivityReduction.
 From MetaRocq.Template Require Import TemplateMonad.Common.
-From MetaRocq.SafeChecker Require Import PCUICNativeTypingReification PCUICNativeTypingLookup PCUICNativeTypingAbstraction.
+From MetaRocq.SafeChecker Require Import PCUICNativeTypingReification PCUICNativeTypingLookup PCUICNativeTypingAbstraction
+  PCUICNestedPositivityContextTransport.
 
 (** The container's instance is the one captured from the occurrence; the
     instance in the substituted constructor conclusion is the same universe
@@ -54,6 +55,53 @@ Ltac marker_inequality :=
    end | vm_compute; discriminate].
 (** Computation handles closed names; symbolic fresh markers use their explicit
     inequalities. No marker is assumed globally absent without a proof. *)
+(** The [rc_notin] premise. The recursive binders of the context are those
+    whose type mentions an undeclared name (the block or a fresh marker).
+    Fresh markers are symbolic, so a binder type is first probed with an
+    opaque predicate [probe]: evaluating [all_ind_occ probe ty] only reads
+    back the inductive names of [ty], never the environment. A type that
+    mentions a non-literal name is declared recursive outright (sound by
+    [nested_capture_free_flags_impl]); the others are closed and evaluate
+    cheaply against the real environment. *)
+Ltac capture_flags env ctx probe :=
+ lazymatch ctx with
+ | ?d :: ?rest =>
+   let rest' := capture_flags env rest probe in
+   let shape := eval vm_compute in (all_ind_occ probe (decl_type d)) in
+   let here := lazymatch shape with
+     | true => constr:(false)
+     | _ => match shape with
+            | context [probe ?n] => lazymatch n with (_, _) => fail | _ => constr:(true) end
+            | _ => let b := eval vm_compute in (nested_recursive_decl env d) in
+                   lazymatch b with false => constr:(false) | _ => constr:(true) end
+            end
+     end in
+   constr:(here :: rest')
+ | nil => constr:(@nil bool)
+ | _ => let ctx' := eval hnf in ctx in
+   lazymatch ctx' with
+   | _ :: _ => capture_flags env ctx' probe
+   | nil => constr:(@nil bool)
+   end
+ end.
+Ltac capture_flags_relate :=
+ lazymatch goal with
+ | |- Forall2 ?P (?b :: ?bs) ?l =>
+   let l' := eval hnf in l in change (Forall2 P (b :: bs) l');
+   constructor; [first [intros _; reflexivity | let h := fresh in intro h; vm_compute in h; exact h]|capture_flags_relate]
+ | |- Forall2 ?P nil ?l =>
+   let l' := eval hnf in l in change (Forall2 P nil l'); constructor
+ end.
+Ltac capture_compute :=
+ lazymatch goal with |- is_true (nested_capture_free ?env ?ctx ?t) =>
+   let probe := fresh "probe" in
+   assert (probe : kername -> bool) by exact (fun _ => true);
+   let flags := capture_flags env ctx probe in
+   clear probe;
+   unfold nested_capture_free;
+   apply (nested_capture_free_flags_impl flags (nested_rec_flags env ctx) 0 t);
+   [unfold nested_rec_flags; capture_flags_relate | vm_compute; reflexivity]
+ end.
 Ltac absent_compute ::=
  first [solve [vm_compute; reflexivity] |
  lazymatch goal with |- is_true (?test ?kn ?t) =>
@@ -145,6 +193,7 @@ Ltac witness_local_model :=
  | reflexivity
  | all_blocks
  | absent_compute
+ | capture_compute
  | let marker := fresh "marker" in let missing := fresh "marker_missing" in
    let different := fresh "marker_owner" in let index := fresh "marker_index" in
    let heads_fresh := fresh "marker_heads" in let args_fresh := fresh "marker_args" in

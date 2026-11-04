@@ -223,6 +223,26 @@ container-opening cases are outstanding. No theorem yet derives candidate
 membership for every checked constructor from `direct_kernel_assumptions`.
 Termination is instead obtained by the checker restriction described below.
 
+## Capture condition on nested occurrences (2026-11-04)
+
+The nested rules `npa_nested`/`cpa_nested` now carry the `rc_notin` condition
+of Lamiaux, Forster, Sozeau and Tabareau (§3.1): a nested occurrence
+`tInd ind u args` may not mention a *recursive* binder of the constructor
+context, where a binder is recursive when its type mentions an undeclared
+name (the block itself or a fresh marker; `nested_recursive_decl`,
+`nested_rec_flags`, `nested_capture_free` in `EnvironmentTyping.v`, built on
+the new `all_ind_occ` and `noccur_plain` term operations). This is what the
+mutual encoding needs: captured binders become indices of the specialized
+copies and may not depend on earlier recursive arguments. The executable
+checkers thread the flags through their requests (`rec` after `bound`) and
+gate openings with `nested_template_capture_free`; soundness relates `rec`
+to `nested_rec_flags Σ Γ` (`TemplateNestedPositivityCaptureBridge.v`), the
+ordinary completeness lemmas hold for any flags, and the transports take the
+flags of both contexts as a hypothesis. PCUIC typing still satisfies the
+condition (the native witnesses prove it with `capture_compute`, which probes
+binder types with an opaque predicate so that no symbolic marker is ever
+evaluated against the environment).
+
 ## Termination: checker-enforced opening bound (2026-11-01)
 
 `nested_typed_inspection_opening_measure` reduces accessibility to two facts:

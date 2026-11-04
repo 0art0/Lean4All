@@ -68,7 +68,7 @@ Definition application_field_test_layers(wrappers:list(list nested_template_head
 Example application_field_test_repeated_accessible constraints wrappers
  (boxes:Forall(Forall(fun h:nested_template_head=>h=(mkInd single_field_test_box 0,[])))wrappers):
  Acc(nested_typed_inspection_descent application_field_test_declarations constraints single_field_test_tree)
-   (nt_argument[(mkInd single_field_test_tree 0,[])] None 0
+   (nt_argument[(mkInd single_field_test_tree 0,[])] None [] 0
      (trans(nested_application_field_wrappers(application_field_test_layers wrappers)
        single_field_test_name Sort.type1 Sort.type1(PCUICAst.tSort Sort.type0)(PCUICAst.tSort Sort.type0)
        (PCUICAst.tInd(mkInd single_field_test_tree 0)[][])))).
@@ -84,7 +84,7 @@ Qed.
 Example application_field_test_constructor_accessible constraints wrappers
  (boxes:Forall(Forall(fun h:nested_template_head=>h=(mkInd single_field_test_box 0,[])))wrappers):
  Acc(nested_typed_inspection_descent application_field_test_declarations constraints single_field_test_tree)
-   (nt_constructor[(mkInd single_field_test_tree 0,[])] None 0(mkInd single_field_test_tree 0)[]true
+   (nt_constructor[(mkInd single_field_test_tree 0,[])] None [] 0(mkInd single_field_test_tree 0)[]true
      (Ast.tProd single_field_test_name
        (trans(nested_application_field_wrappers(application_field_test_layers wrappers)
          single_field_test_name Sort.type1 Sort.type1(PCUICAst.tSort Sort.type0)(PCUICAst.tSort Sort.type0)
@@ -93,7 +93,7 @@ Example application_field_test_constructor_accessible constraints wrappers
 Proof.
  apply nested_typed_constructor_product_accessible.
  - now apply application_field_test_repeated_accessible.
- - exact(nested_typed_constructor_inductive_accessible _ _ _ _ _ _ _ _ _
+ - exact(nested_typed_constructor_inductive_accessible _ _ _ _ _ _ _ _ _ _
      (mkInd single_field_test_tree 0)[][]).
 Qed.
 
@@ -126,12 +126,12 @@ Qed.
 Example application_field_test_local_function_accessible constraints wrappers
  (boxes:Forall(fun h:nested_template_head=>h=(mkInd single_field_test_box 0,[]))wrappers):
  Acc(nested_typed_inspection_descent application_field_test_declarations constraints single_field_test_tree)
-   (nt_argument[(mkInd single_field_test_tree 0,[])] None 0
+   (nt_argument[(mkInd single_field_test_tree 0,[])] None [] 0
      (Ast.mkApps(Ast.tInd(mkInd application_field_test_name 0)[])
        [trans(application_field_test_local_function wrappers);Ast.tInd(mkInd single_field_test_tree 0)[]])).
 Proof.
  change(Acc(nested_typed_inspection_descent application_field_test_declarations constraints single_field_test_tree)
-   (nt_argument[(mkInd single_field_test_tree 0,[])] None 0
+   (nt_argument[(mkInd single_field_test_tree 0,[])] None [] 0
      (Ast.mkApps(Ast.tInd(mkInd application_field_test_name 0)[])
        [trans(application_field_test_local_function wrappers);trans(PCUICAst.tInd(mkInd single_field_test_tree 0)[][])]))).
  eapply nested_reduced_application_field_accessible.

@@ -306,6 +306,12 @@ current practical annotation-recovery work.
 
 ## Executable nested positivity
 
+Nested openings are additionally gated by the paper's `rc_notin` condition:
+requests carry the recursiveness flags of the enclosing binders (`rec`), an
+opening `tInd ind u args` is refused when it mentions a recursive binder
+(`nested_template_capture_free`), and `TemplateNestedPositivityCaptureBridge.v`
+relates the executable flags to the specification's `nested_rec_flags`.
+
 `TemplateNestedPositivity.v` implements the container criterion on named,
 checked Template types. Its argument, constructor and block entry points return
 partial Boolean computations. Reduction, original uniform-parameter checking,

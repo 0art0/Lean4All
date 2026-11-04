@@ -22,11 +22,11 @@ Set Default Goal Selector "!".
 
 Definition nested_inspection_term q : Ast.term :=
  match q with
- | nt_argument _ _ _ t | nt_constructor _ _ _ _ _ _ t => t
+ | nt_argument _ _ _ _ t | nt_constructor _ _ _ _ _ _ _ t => t
  | _ => Ast.tRel 0 end.
 Definition nested_opens_container child parent : bool :=
  match parent,child with
- | nt_argument _ _ _ _,nt_constructor _ _ _ _ _ _ _ => true
+ | nt_argument _ _ _ _ _,nt_constructor _ _ _ _ _ _ _ _ => true
  | _,_ => false end.
 Definition nested_computation_descent declarations kn child parent : Prop :=
  nested_inspection_descent declarations kn child parent /\
@@ -165,7 +165,7 @@ Qed.
 
 Definition nested_block_opening_conditions declarations kn (rawmd:Ast.Env.mutual_inductive_body):Type:=
  Alli(fun i body=>All(fun cd=>
-   let root:=nt_constructor [] None 0 (mkInd kn i) (nested_template_instance rawmd) false
+   let root:=nt_constructor [] None [] 0 (mkInd kn i) (nested_template_instance rawmd) false
      (TemplateIndCheck.name_inductive_block kn #|rawmd.(Ast.Env.ind_bodies)| 0
        (nested_template_instance rawmd) cd.(Ast.Env.cstr_type)) in
    Acc(nested_opening_frontier declarations kn)root /\
@@ -189,7 +189,7 @@ Qed.
 (** The bound a request carries; requests outside inspection carry none. *)
 Definition nested_request_bound q : nested_bound :=
  match q with
- | nt_argument _ bound _ _ | nt_constructor _ bound _ _ _ _ _ => bound
+ | nt_argument _ bound _ _ _ | nt_constructor _ bound _ _ _ _ _ _ => bound
  | _ => None end.
 
 Lemma nested_computation_bound declarations kn child parent :

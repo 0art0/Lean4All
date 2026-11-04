@@ -104,7 +104,7 @@ Proof.
     (body := indexed_all_body) (nrec := 1);
     [exact declared_all | reflexivity | exact indexed_predicate_is_independent |
      reflexivity | discriminate | reflexivity | cbn; lia | reflexivity |
-     repeat constructor; no_occurrence | no_occurrence |].
+     repeat constructor; no_occurrence | no_occurrence | vm_compute; reflexivity |].
   intros marker _ _ _ _ _ _.
   constructor.
   - eexists; split; [abstract_list_constructor|].
