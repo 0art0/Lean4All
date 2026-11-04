@@ -10,7 +10,8 @@ From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst.
 From MetaRocq.PCUIC Require Import PCUICTyping PCUICCumulativitySpec
   PCUICAnnotatedCumulTyping PCUICAlphaAdmissible.
-From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate.
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormalForms PCUICNormalFormEquality.
+From MetaRocq.PCUIC Require Import PCUICConversionBoundary.
 From Stdlib Require Import List Lia Arith.Wf_nat Init.Wf Relations.Relation_Operators.
 Import ListNotations.
 Local Open Scope type_scope.
@@ -279,7 +280,16 @@ Proof.
   - unshelve refine (ex_intro _ (CC.dn_type_ind Σ Γ _ _ _ _ _ target_sort _ d target _ normal) _).
     + eapply normal_sort_eqb_trans; [apply normal_sort_eqb_sym; exact equal|eassumption].
     + reflexivity.
-  - unshelve refine (ex_intro _ (CC.dn_type_neutral Σ Γ _ _ target_sort _ _ target normal1 normal2 _ e0) _).
+  - unshelve refine (ex_intro _ (CC.dn_type_neutral Σ Γ _ _ target_sort _ _ _ target normal1 normal2 normal3 _) _).
+    + eapply normal_type_el_eqb_trans; cycle 1; [exact e|].
+      rewrite el_gen_generic; [|reflexivity]. cbn.
+      apply andb_true_iff. split; apply normal_sort_eqb_spec.
+      * apply compare_sort_super'. apply normal_sort_eqb_spec.
+        apply normal_sort_eqb_sym. exact equal.
+      * apply normal_sort_eqb_spec. apply normal_sort_eqb_sym. exact equal.
+    + reflexivity.
+  - unshelve refine (ex_intro _ (CC.dn_type_up Σ Γ _ _ _ _ target_sort target _ _ _ _ normal) _).
+    all: try eassumption.
     + eapply normal_sort_eqb_trans; [apply normal_sort_eqb_sym; exact equal|eassumption].
     + reflexivity.
 Qed.
