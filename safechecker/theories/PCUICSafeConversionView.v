@@ -13622,6 +13622,88 @@ Proof.
      (origin_peel_lift_lower parent s s' Y own_shape stuck value nonproof supported))).
 Defined.
 
+(** The common type may itself be a stuck lift: then both values are read
+    at the lifted type, at its own sort, and the left certificate is the body
+    of its [dn_normal_at_up], strictly smaller (TO_REVIEW note 32). *)
+Definition origin_peel_common_lift parent s s' X
+    (type_shape : parent.(origin_request).(problem_type) = tUp s s' X) : origin_view_problem.
+Proof.
+ pose proof parent.(origin_request).(problem_type_sorted) as sorted. rewrite type_shape in sorted.
+ assert (parts : ∥ typing Σ parent.(origin_request).(problem_context) X (tSort s) × wf_sort Σ s'
+   × leq_sort (global_ext_constraints Σ) s s' ∥).
+ { destruct sorted as [sorted]. exact (sq (inversion_tUp sorted)). }
+ assert (retype : forall v, ∥ typing Σ parent.(origin_request).(problem_context) v parent.(origin_request).(problem_type) ∥ ->
+   ∥ typing Σ parent.(origin_request).(problem_context) v X ∥).
+ { intros v typed. rewrite type_shape in typed.
+   destruct typed as [typed], parts as [[hX [ws' leq]]], wfΣ as [w]. apply sq.
+   exact (type_chain_with_sortings (chain_lower hX ws' leq (chain_nil Σ _ X))
+     (chain_target_sortings_of w _) _ typed). }
+ pose (q := {| problem_context := parent.(origin_request).(problem_context);
+   problem_left := parent.(origin_request).(problem_left);
+   problem_right := parent.(origin_request).(problem_right);
+   problem_type := X; problem_sort := s; problem_kind := CompareValue;
+   problem_left_typed := retype _ parent.(origin_request).(problem_left_typed);
+   problem_right_typed := retype _ parent.(origin_request).(problem_right_typed);
+   problem_type_sorted := map_squash (fun h => fst h) parts |}).
+ refine {| origin_request := q;
+   request_origin := @Build_view_problem_origin q parent.(request_origin).(origin_context)
+     parent.(request_origin).(origin_type) parent.(request_origin).(origin_sort)
+     parent.(request_origin).(origin_right_typed) parent.(request_origin).(origin_type_sorted)
+     parent.(request_origin).(origin_contexts) _ |}.
+ cbn. rewrite <- parent.(request_origin).(origin_sorts).
+ destruct parts as [[hX [ws' leq]]].
+ destruct wfΣ as [w], hNorm as [normalizes], hInj as [injective].
+ destruct sorted as [sorted].
+ pose proof (sort_of_type_compare w normalizes injective sorted (type_Up _ _ _ _ _ hX ws' leq)) as up.
+ rewrite (PCUICConversionBoundary.compare_sort_relevance up). exact (leq_relevance_eq leq).
+Defined.
+
+Lemma origin_peel_common_lift_lower parent s s' X type_shape
+    (stuck : ∥ C.whnf Σ parent.(origin_request).(problem_context) parent.(origin_request).(problem_type) ∥)
+    (value : parent.(origin_request).(problem_kind) = CompareValue)
+    (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false)
+    (supported : origin_forest_supported parent) :
+  origin_forest_lt (origin_peel_common_lift parent s s' X type_shape) parent.
+Proof.
+ split; [exact supported|]. intros certificates [l [r [-> [hl hr]]]].
+ destruct parent as [[Γ t u B sp kind ht hu hs] [Δ R sr own sortedOwn contexts sorts]].
+ cbn in value, type_shape, stuck, nonproof. subst kind B.
+ destruct stuck as [stuck].
+ unfold view_problem_represents in hl. cbn in hl.
+ destruct hl as [[ns [n [nA [normal [rel ->]]]]]|[S [impossible _]]]; [|discriminate impossible].
+ destruct (retained_lift_peel_residual Γ t s s' X n nA ns normal (eq_trans rel nonproof) stuck)
+   as [nA' [residual [rel' smaller]]].
+ exists [pack_comparison_certificate residual; r]. split.
+ - exists (pack_comparison_certificate residual), r. split; [reflexivity|]. split; [|exact hr].
+   unfold view_problem_represents. cbn. left.
+   exists s, n, nA', residual. split; reflexivity.
+ - unfold comparison_forest_lt, comparison_certificate_lt in *. cbn [comparison_forest_size]. lia.
+Qed.
+
+Definition try_origin_peel_common_lift (guards : typed_view_attempt) parent
+    (value : parent.(origin_request).(problem_kind) = CompareValue)
+    (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false)
+    (supported : origin_forest_supported parent)
+    (later : forall child, origin_forest_lt child parent -> option (retained_view_result child.(origin_request))) :
+    option (view_problem_result parent.(origin_request)).
+Proof.
+ refine (match parent.(origin_request).(problem_type) as T return parent.(origin_request).(problem_type) = T -> _ with
+ | tUp s s' X => fun type_shape => _ | _ => fun _ => None end eq_refl).
+ destruct (guarded_whnf_head_using guards parent.(origin_request).(problem_context)
+   parent.(origin_request).(problem_type) parent.(origin_request).(problem_type_sorted)) as [stuck|]; [|exact None].
+ pose (child := origin_peel_common_lift parent s s' X type_shape).
+ destruct (option_map (retained_value_decision child.(origin_request) eq_refl)
+   (later child (origin_peel_common_lift_lower parent s s' X type_shape stuck value nonproof supported)))
+   as [[yes|error no]|]; [| |exact None].
+ - refine (Some (ConvSuccess _)).
+   destruct wfΣ as [w], yes as [yes]. pose proof parent.(origin_request).(problem_left_typed) as [source]. apply sq.
+   exact (conversion_retype w yes source).
+ - refine (Some (ConvError error _)). intro conversion. apply no.
+   pose proof child.(origin_request).(problem_left_typed) as [left].
+   destruct wfΣ as [w], conversion as [conversion]. apply sq.
+   exact (conversion_retype w conversion left).
+Defined.
+
 (** The neutral congruence families share positivity and head evidence.
     Neutral mode retains disagreement even at an eta type; value mode turns
     it into a refutation only after establishing positivity. *)
@@ -16057,6 +16139,8 @@ let retained_guards := try_origin_type_guards retained_guards parent value nonpr
           | Some answer => Some answer
           | None => match try_origin_peel_lift retained_guards parent value nonproof supported (later retained_guards) with
           | Some answer => Some answer
+          | None => match try_origin_peel_common_lift retained_guards parent value nonproof supported (later retained_guards) with
+          | Some answer => Some answer
           | None => match try_head_shapes _ _ _ _ _ p.(problem_left_typed) p.(problem_right_typed) p.(problem_type_sorted) with
           | Some answer => Some answer
           | None => match try_origin_neutral_rejection retained_guards parent nonproof with
@@ -16096,6 +16180,7 @@ let retained_guards := try_origin_type_guards retained_guards parent value nonpr
                 end
               end
             end
+          end
           end
           end
           end
