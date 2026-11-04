@@ -113,6 +113,7 @@ Proof.
     destruct a as [ui ty default elems]. cbn in children |- *.
     destruct children as [ht [hd he]]. rw hd ht.
     f_equal. exact (block_terms_readback kn ninds u elems he k).
+  - intros s s' A hA k. exact (hA k).
 Qed.
 
 Lemma name_abstract_trans_decl kn ninds k u d :
