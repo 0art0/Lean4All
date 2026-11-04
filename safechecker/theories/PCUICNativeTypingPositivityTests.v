@@ -32,5 +32,8 @@ Proof.
  apply All_cons; [exact typing_type_CoFix_positive|].
  apply All_cons; [exact typing_type_Prim_positive|].
  apply All_cons; [exact typing_type_Cumul_positive|].
+ apply All_cons; [exact typing_type_Up_positive|].
+ apply All_cons; [exact typing_type_Raise_positive|].
+ apply All_cons; [exact typing_type_Lower_positive|].
  apply All_nil.
 Qed.

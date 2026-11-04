@@ -264,3 +264,18 @@ MetaRocq Run (t <- tmEval lazy (PCUICToTemplate.trans (typing_ctype 14)) ;; ty <
 Definition actual_native_type_Cumul := ltac:(let T := type of (@PCUICTyping.type_Conv) in exact T).
 Example actual_type_Cumul_preserved : actual_native_type_Cumul = annotated_Cumul := eq_refl.
 Example quoted_type_Cumul_preserved : original_Cumul = annotated_Cumul := eq_refl.
+MetaRocq Run (t <- tmEval lazy (source_constructor_type 15) ;; ty <- tmUnquoteTyped Type t ;; tmDefinition "original_Up" ty).
+MetaRocq Run (t <- tmEval lazy (PCUICToTemplate.trans (typing_ctype 15)) ;; ty <- tmUnquoteTyped Type t ;; tmDefinition "annotated_Up" ty).
+Definition actual_native_type_Up := ltac:(let T := type of (@PCUICTyping.type_Up) in exact T).
+Example actual_type_Up_preserved : actual_native_type_Up = annotated_Up := eq_refl.
+Example quoted_type_Up_preserved : original_Up = annotated_Up := eq_refl.
+MetaRocq Run (t <- tmEval lazy (source_constructor_type 16) ;; ty <- tmUnquoteTyped Type t ;; tmDefinition "original_Raise" ty).
+MetaRocq Run (t <- tmEval lazy (PCUICToTemplate.trans (typing_ctype 16)) ;; ty <- tmUnquoteTyped Type t ;; tmDefinition "annotated_Raise" ty).
+Definition actual_native_type_Raise := ltac:(let T := type of (@PCUICTyping.type_Raise) in exact T).
+Example actual_type_Raise_preserved : actual_native_type_Raise = annotated_Raise := eq_refl.
+Example quoted_type_Raise_preserved : original_Raise = annotated_Raise := eq_refl.
+MetaRocq Run (t <- tmEval lazy (source_constructor_type 17) ;; ty <- tmUnquoteTyped Type t ;; tmDefinition "original_Lower" ty).
+MetaRocq Run (t <- tmEval lazy (PCUICToTemplate.trans (typing_ctype 17)) ;; ty <- tmUnquoteTyped Type t ;; tmDefinition "annotated_Lower" ty).
+Definition actual_native_type_Lower := ltac:(let T := type of (@PCUICTyping.type_Lower) in exact T).
+Example actual_type_Lower_preserved : actual_native_type_Lower = annotated_Lower := eq_refl.
+Example quoted_type_Lower_preserved : original_Lower = annotated_Lower := eq_refl.

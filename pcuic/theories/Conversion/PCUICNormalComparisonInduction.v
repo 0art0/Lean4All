@@ -3439,6 +3439,35 @@ Proof.
     (joint_steps_certified_neutral_app headInjectivity)).
 Qed.
 
+(** Two types related up to lifts and typed at equal sorts are convertible.
+    The lift erasing comparison is complete along chains and strict at equal
+    sorts, so the deep normal forms are equal and soundness gives the
+    conversion (TO_REVIEW 1.12, note 28). *)
+Theorem chain_conversion_at_sort
+    (headInjectivity : DeclarativeComparisonInjectivity Σ) {Γ A B s s'} :
+  Chain Σ Γ A B -> typing Σ Γ A (tSort s) -> typing Σ Γ B (tSort s') ->
+  normal_sort_eqb Σ s s' = true ->
+  cumulSpec0 typing Σ Γ Conv A B (tSort s).
+Proof.
+  intros chain hA hB sorts.
+  pose proof (type_Sort Σ Γ s (typing_wf_local hA) (typing_wf_sort wfΣ hA)) as hS.
+  pose proof (type_Sort Σ Γ s' (typing_wf_local hB) (typing_wf_sort wfΣ hB)) as hS'.
+  destruct (@deep_type_normalization_in cf gc Σ normalizes Γ A (tSort s)
+    (Sort.super s) hA hS) as [mS [nA left]].
+  destruct (@deep_type_normalization_in cf gc Σ normalizes Γ B (tSort s')
+    (Sort.super s') hB hS') as [mS' [nB right]].
+  pose proof (deep_normal_sort_type left) as left'.
+  pose proof (deep_normal_sort_type right) as right'.
+  pose proof (normal_ctx_bridge_refl (Σ := Σ) (typing_wf_local hA)) as bridge.
+  destruct (joint_comparison_induction headInjectivity (S (nf_size nA)))
+    as [types _].
+  pose proof (el_comparison_below_of_type _ types nA ltac:(lia) Γ Γ A B nB s s'
+    bridge left' right' chain) as el.
+  pose proof (el_eqb_strict_at_sort left' right' sorts el) as equal.
+  exact ((normal_derivation_comparison_sound wfΣ _ left').1
+    Γ Γ A B nB s s' bridge left' right' equal).
+Qed.
+
 End ComparisonInduction.
 
 End AbstractPositivity.

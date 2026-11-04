@@ -189,6 +189,39 @@ Definition recovered_typing_Cumul_native :=
 Example recovered_typing_Cumul_source :
  actual_native_type_Cumul = recovered_typing_Cumul_native := eq_refl.
 
+Definition recovered_typing_Up_type : NP.term :=
+ ltac:(let source := eval vm_compute in (native_annotation_constructor_source 15) in
+   lazymatch source with Some ?raw =>
+   native_annotation_synthesize (@nil NT.Env.context_decl) raw ltac:(fun term => exact term)
+   end).
+Definition recovered_typing_Up_native :=
+ ltac:(let source := eval vm_compute in (PCUICToTemplate.trans recovered_typing_Up_type) in
+   denote_term source ltac:(fun value => exact value)).
+Example recovered_typing_Up_source :
+ actual_native_type_Up = recovered_typing_Up_native := eq_refl.
+
+Definition recovered_typing_Raise_type : NP.term :=
+ ltac:(let source := eval vm_compute in (native_annotation_constructor_source 16) in
+   lazymatch source with Some ?raw =>
+   native_annotation_synthesize (@nil NT.Env.context_decl) raw ltac:(fun term => exact term)
+   end).
+Definition recovered_typing_Raise_native :=
+ ltac:(let source := eval vm_compute in (PCUICToTemplate.trans recovered_typing_Raise_type) in
+   denote_term source ltac:(fun value => exact value)).
+Example recovered_typing_Raise_source :
+ actual_native_type_Raise = recovered_typing_Raise_native := eq_refl.
+
+Definition recovered_typing_Lower_type : NP.term :=
+ ltac:(let source := eval vm_compute in (native_annotation_constructor_source 17) in
+   lazymatch source with Some ?raw =>
+   native_annotation_synthesize (@nil NT.Env.context_decl) raw ltac:(fun term => exact term)
+   end).
+Definition recovered_typing_Lower_native :=
+ ltac:(let source := eval vm_compute in (PCUICToTemplate.trans recovered_typing_Lower_type) in
+   denote_term source ltac:(fun value => exact value)).
+Example recovered_typing_Lower_source :
+ actual_native_type_Lower = recovered_typing_Lower_native := eq_refl.
+
 Definition recovered_typing_constructor_types :=
  [recovered_typing_Rel_type;
   recovered_typing_Sort_type;
@@ -204,7 +237,10 @@ Definition recovered_typing_constructor_types :=
   recovered_typing_Fix_type;
   recovered_typing_CoFix_type;
   recovered_typing_Prim_type;
-  recovered_typing_Cumul_type].
+  recovered_typing_Cumul_type;
+  recovered_typing_Up_type;
+  recovered_typing_Raise_type;
+  recovered_typing_Lower_type].
 Example recovered_typing_constructor_universes :
  forallb (@wf_universes prop_checker_flags native_annotation_universe_sigma)
    recovered_typing_constructor_types = true.

@@ -43,3 +43,15 @@ Proof. typing_constructor_witness. Qed.
 Lemma typing_type_Prim_positive : nested_positive_constructor
  typing_sigma native_owner.(inductive_mind) typing_block 0 [] (typing_ctype 13).
 Proof. typing_constructor_witness. Qed.
+
+Lemma typing_type_Up_positive : nested_positive_constructor
+ typing_sigma native_owner.(inductive_mind) typing_block 0 [] (typing_ctype 15).
+Proof. typing_constructor_witness. Qed.
+
+Lemma typing_type_Raise_positive : nested_positive_constructor
+ typing_sigma native_owner.(inductive_mind) typing_block 0 [] (typing_ctype 16).
+Proof. typing_constructor_witness. Qed.
+
+Lemma typing_type_Lower_positive : nested_positive_constructor
+ typing_sigma native_owner.(inductive_mind) typing_block 0 [] (typing_ctype 17).
+Proof. typing_constructor_witness. Qed.

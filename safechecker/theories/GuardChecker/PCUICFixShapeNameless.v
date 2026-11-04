@@ -472,8 +472,8 @@ Proof.
   destruct (peel_lambdas body) as [nrest core] eqn:ep.
   destruct (strip_prods_s nrest T2 sB) as [[[Δr B'] sB']|] eqn:er; cbn [obind]; [|intros; discriminate].
   rw (strip_prods_s_nl _ _ _ _ _ _ er). cbn [obind].
-  destruct core as [| | | | | | | | | | | ci p c brs | | | |]; try (intros; discriminate).
-  destruct c as [i| | | | | | | | | | | | | | |]; try (intros; discriminate).
+  destruct core as [| | | | | | | | | | | ci p c brs | | | | |]; try (intros; discriminate).
+  destruct c as [i| | | | | | | | | | | | | | | |]; try (intros; discriminate).
   cbn [nl].
   destruct ((i =? nrest) && (ci_ind ci == ind)) eqn:eci; [|intros; discriminate].
   destruct (_ && sorted_prods _ _ (dtype d) && indices_ok _ _ _ _ _ _) eqn:ech;

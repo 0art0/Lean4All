@@ -1,5 +1,6 @@
 (* Distributed under the terms of the MIT license. *)
-From MetaRocq.PCUIC.Conversion Require Import PCUICNormalForms PCUICNormalComparisonInduction.
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormalForms PCUICNormalComparisonInduction PCUICChainCollapse.
+From MetaRocq.PCUIC Require Import PCUICConversionChain.
 (** * Conversion by a view and shallow reduction
 
     Reflexivity and SProp proof irrelevance conclude immediately. Otherwise
@@ -811,6 +812,7 @@ Definition reflexivity_conversion {Γ t u A}
 Proof. subst u. sq. now apply cumul_Refl. Defined.
 
 Context (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥) (hHeads : ∥ DeclarativeNeutralInjectivity Σ ∥).
+Context (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥).
 
 (** The step itself stays computational: it is built from syntax and costs no
     assumption.  What it JUSTIFIES is a proposition, which is where the
@@ -821,7 +823,7 @@ Definition shallow_step_sound {Γ t u A} (h : shallow_step Γ t u)
 Proof.
   sq.
   pose proof (ComputationalSoundness.normal_derivation_elementary_reduction_sound
-    wfΣ hInj _ h.(shallow_derivation) h.(shallow_elementary) A ht) as hc.
+    wfΣ hNorm hInj _ h.(shallow_derivation) h.(shallow_elementary) A ht) as hc.
   exact ((cumul_typing wfΣ _ _ _ _ _ hc).2, hc).
 Defined.
 
@@ -908,8 +910,63 @@ Proof.
     (typing_wf_sort w left_codomain) (typing_wf_sort w right_codomain) failed).
 Qed.
 
-Context (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
-  (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥).
+Context (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥).
+
+(** Product injectivity for the codomains at equal codomain sorts. With
+    explicit lifts [property1_product_injective] only relates the codomains by
+    a [Chain] (TO_REVIEW 1.12, note 28). When the codomain sorts agree, the
+    conversion of the products is read through their deep normal forms in the
+    common context: completeness compares the two [nfProd] forms strictly, so
+    the codomain forms compare, and soundness across the bridge of the two
+    domains gives the codomain conversion. *)
+Lemma prod_codomains_conversion_inverse {Γ na na' sA sA' sB sB' A A' B B' T}
+    (ht : ∥ typing Σ Γ (tProd na sA sB A B) T ∥)
+    (hu : ∥ typing Σ Γ (tProd na' sA' sB' A' B') T ∥)
+    (annots : eq_binder_annot na na')
+    (sortsA : compare_sort Σ Conv sA sA')
+    (converted : ∥ cumulSpec0 typing Σ Γ Conv
+      (tProd na sA sB A B) (tProd na' sA' sB' A' B') T ∥) :
+    ∥ cumulSpec0 typing Σ (Γ ,, vass na sA A) Conv B B' (tSort sB) ∥.
+Proof.
+  pose proof (fst (prod_components_conversion_inverse wfΣ hInj ht hu converted)) as [domains].
+  destruct wfΣ as [w], hInj as [inj], hNorm as [normalizes], hComparison as [comparison],
+    ht as [ht], hu as [hu], converted as [converted].
+  apply sq.
+  pose proof (happ := joint_steps_certified_neutral_app w normalizes inj comparison).
+  pose proof (left := inversion_tProd (wfΣ := w) ht).
+  pose proof (right := inversion_tProd (wfΣ := w) hu).
+  pose proof (principal := type_Prod Σ Γ na A B sA sB left.1 left.2).
+  pose proof (principal' := type_Prod Σ Γ na' A' B' sA' sB' right.1 right.2).
+  pose proof (c := conversion_retype w converted principal).
+  pose proof (sorted := type_Sort Σ _ _ (typing_wf_local principal) (typing_wf_sort w principal)).
+  pose proof (sorted' := type_Sort Σ _ _ (typing_wf_local principal') (typing_wf_sort w principal')).
+  destruct (@C.deep_type_normalization_in cf gc Σ normalizes _ _ _ _ principal sorted) as [nS [nl normal_left]].
+  destruct (@C.deep_type_normalization_in cf gc Σ normalizes _ _ _ _ principal' sorted') as [mS [nr normal_right]].
+  pose proof (hl := PCUICNormalComplete.deep_normal_sort_type w normal_left).
+  pose proof (hr := PCUICNormalComplete.deep_normal_sort_type w normal_right).
+  pose proof (e := PCUICNormalComplete.type_comparison_complete_of_conversion w normalizes inj
+    happ c _ _ _ _ hl hr).
+  assert (parts : forall Δ nb sa sb X Y n S, C.deep_type Σ Δ (tProd nb sa sb X Y) n S ->
+    ∑ nX nY, n = nfProd nb.(binder_relevance) sa sb nX nY ×
+      C.deep_type Σ (Δ ,, vass nb sa X) Y nY sb).
+  { clear -w. intros Δ nb sa sb X Y n S h.
+    destruct (deep_type_reduction_certificate Σ _ _ _ _ h) as [P0 [red whc]].
+    unfold C.deep_red_type in red. depelim red.
+    match goal with H : C.certified_derivation Σ (C.nj_red _ _ _) |- _ =>
+      pose proof (PCUICNormalComplete.red_from_value_former _ _ _ _ eq_refl H) as -> end.
+    unfold C.deep_type_whnf in whc. depelim whc.
+    - do 2 eexists. split; [reflexivity|eassumption].
+    - exfalso. eapply deep_whne_not_product; eassumption. }
+  destruct (parts _ _ _ _ _ _ _ _ hl) as [nA [nB [-> hB]]].
+  destruct (parts _ _ _ _ _ _ _ _ hr) as [nA' [nB' [-> hB']]].
+  cbn [normal_form_eqb] in e.
+  repeat match goal with H : (_ && _) = true |- _ => apply andb_true_iff in H as [? ?] end.
+  match goal with H : normal_form_eqb Σ nB nB' = true |- _ => rename H into codomains end.
+  pose proof (bridge := normal_ctx_bridge_vass (normal_ctx_bridge_refl (typing_wf_local ht))
+    (typing_wf_local left.2) (typing_wf_local right.2) annots domains
+    (proj2 (normal_sort_eqb_spec _ _ _) sortsA)).
+  exact ((normal_derivation_comparison_sound w _ hB).1 _ _ _ _ _ _ _ bridge hB hB' codomains).
+Qed.
 
 Lemma certified_weak_head_accessible_sq {Γ t A s}
     (typed : ∥ typing Σ Γ t A ∥)
@@ -1910,7 +1967,7 @@ Proof.
       (prod_right_domain wfΣ hr sortsA wsA))).
   destruct (compare qC oC ltac:(right; reflexivity) ltac:(right; reflexivity)) as [codomains|e no].
   2: { refine (ConvError (original_error (tProd na sa sb dom cod) (tProd na' sa' sb' dom' cod') e) _).
-       intro converted. exact (no (snd (prod_components_conversion_inverse wfΣ hInj hl hr converted))). }
+       intro converted. exact (no (prod_codomains_conversion_inverse hl hr annots sortsA converted)). }
   exact (ConvSuccess (prod_conversion wfΣ hl annots sortsA wsA' sortsB wsB' domains codomains)).
 Defined.
 
@@ -2191,7 +2248,8 @@ Proof.
  destruct (annotated_typing_boundary (wfΣ := w) principal) as [r sorted].
  destruct (annotated_typing_boundary (wfΣ := w) typed) as [r' sortedTarget].
  destruct (property1_ind_injective inj _ _ _ _ _ _ _ _ _ sorted sortedTarget
-   (ComputationalSoundness.chain_comparison_at_sort w chain sorted))
+   (ltac:(destruct hNorm as [normalizes];
+     exact (chain_ind_collapse w normalizes inj sorted chain))))
    as [md [id [declared [leftInstance [rightInstance [equal arguments]]]]]].
  apply normal_instance_eqb_spec. exact equal.
 Qed.
@@ -6947,7 +7005,7 @@ Proof.
   destruct (compare qC ltac:(right; reflexivity)) as [[codomains|e no]|].
   2: { exact (Some (ConvError
          (original_error (tProd na sa sb dom cod) (tProd na' sa' sb' dom' cod') e)
-         (fun converted => no (snd (prod_components_conversion_inverse wfΣ hInj hl hr converted))))). }
+         (fun converted => no (prod_codomains_conversion_inverse hl hr annots sortsA converted)))). }
   2: { exact None. }
   exact (Some (ConvSuccess (prod_conversion wfΣ hl annots sortsA wsA' sortsB wsB' domains codomains))).
 Defined.
@@ -9049,7 +9107,7 @@ Proof.
    exact (prod_conversion wfΣ ht eq_refl ltac:(reflexivity) wellA
      ltac:(reflexivity) wellB (reflexivity_conversion (prod_domain wfΣ ht) eq_refl) bodies).
  - refine (ConvError (original_error (tProd na sa sb dom cod) (tProd na sa sb dom cod') error) _). intro converted. rewrite left_shape, right_shape, shape in converted.
-   exact (no (snd (prod_components_conversion_inverse wfΣ hInj ht hu converted))).
+   exact (no (prod_codomains_conversion_inverse ht hu eq_refl ltac:(reflexivity) converted)).
 Defined.
 Definition compare_bilateral_product_domain (parent : view_problem)
     na sa sb dom dom' cod S
@@ -11644,7 +11702,7 @@ Proof.
       (prod_right_domain wfΣ hr sortsA wsA))).
   destruct (compare qC oC ltac:(right; reflexivity) ltac:(right; reflexivity)) as [[codomains|e no]|]; [| |exact None].
   2: { refine (Some (ConvError (original_error (tProd na sa sb dom cod) (tProd na' sa' sb' dom' cod') e) _)).
-       intro converted. exact (no (snd (prod_components_conversion_inverse wfΣ hInj hl hr converted))). }
+       intro converted. exact (no (prod_codomains_conversion_inverse hl hr annots sortsA converted)). }
   exact (Some (ConvSuccess (prod_conversion wfΣ hl annots sortsA wsA' sortsB wsB' domains codomains))).
 Defined.
 
@@ -12015,31 +12073,59 @@ Proof.
  left. exists sb, body, bodyType, derivation. split; reflexivity.
 Qed.
 
-Lemma origin_assigned_type_conversion {p} (origin : view_problem_origin p) :
+(** Two types of one term are related only up to lifts; at equal sorts they
+    convert (TO_REVIEW 1.12, note 28). *)
+Lemma origin_assigned_type_conversion {p} (origin : view_problem_origin p)
+    (sorts : normal_sort_eqb Σ p.(problem_sort) origin.(origin_sort) = true) :
  ∥ cumulSpec0 typing Σ p.(problem_context) Conv p.(problem_type) origin.(origin_type)
    (tSort p.(problem_sort)) ∥.
 Proof.
  pose proof p.(problem_right_typed) as [right].
  pose proof p.(problem_type_sorted) as [sorted].
  pose proof (origin_typed_common origin) as [own].
- destruct wfΣ as [w]. apply sq.
- exact (ComputationalSoundness.chain_comparison_at_sort w
-   (typing_unique w _ _ _ _ right own) sorted).
+ pose proof (origin_sorted_common origin) as [ownSorted].
+ destruct wfΣ as [w], hNorm as [normalizes], hInj as [injective], hComparison as [heads].
+ apply sq.
+ exact (chain_conversion_at_sort w normalizes injective heads
+   (typing_unique w _ _ _ _ right own) sorted ownSorted sorts).
+Qed.
+
+Lemma prod_sort_of_typing {Γ na sa sb A B S} :
+ wf Σ -> typing Σ Γ (tProd na sa sb A B) (tSort S) ->
+ compare_sort Σ Conv S (Sort.sort_of_product sa sb).
+Proof.
+ intros w h.
+ assert (parts : lift_typing typing Σ Γ (j_vass_s na A sa) ×
+   typing Σ (Γ ,, vass na sa A) B (tSort sb)) by (clear -h; depind h; eauto).
+ destruct parts as [hA hB], hNorm as [normalizes], hInj as [injective].
+ exact (sort_of_type_compare w normalizes injective h (type_Prod _ _ _ _ _ _ _ hA hB)).
 Qed.
 
 Lemma origin_function_components parent na sa sb dom cod na' sa' sb' dom' cod'
     (shape : parent.(origin_request).(problem_type) = tProd na sa sb dom cod)
-    (own_shape : parent.(request_origin).(origin_type) = tProd na' sa' sb' dom' cod') :
+    (own_shape : parent.(request_origin).(origin_type) = tProd na' sa' sb' dom' cod')
+    (annots : eq_binder_annot na na')
+    (sortsA : compare_sort Σ Conv sa sa') (sortsB : compare_sort Σ Conv sb sb') :
  (∥ cumulSpec0 typing Σ parent.(origin_request).(problem_context) Conv dom dom' (tSort sa) ∥) *
  (∥ cumulSpec0 typing Σ (parent.(origin_request).(problem_context) ,, vass na sa dom) Conv cod cod' (tSort sb) ∥).
 Proof.
  pose proof parent.(origin_request).(problem_type_sorted) as sorted. rewrite shape in sorted.
- pose proof (origin_assigned_type_conversion parent.(request_origin)) as converted.
+ pose proof (origin_sorted_common parent.(request_origin)) as ownSorted0.
+ rewrite own_shape in ownSorted0.
+ assert (sorts : normal_sort_eqb Σ parent.(origin_request).(problem_sort)
+   parent.(request_origin).(origin_sort) = true).
+ { destruct sorted as [sorted], ownSorted0 as [ownSorted0], wfΣ as [w].
+   apply normal_sort_eqb_spec.
+   eapply compare_sort_trans; [exact (prod_sort_of_typing w sorted)|].
+   eapply compare_sort_trans; [exact (compare_sort_product' sortsA sortsB)|].
+   exact (compare_sort_sym' (prod_sort_of_typing w ownSorted0)). }
+ pose proof (origin_assigned_type_conversion parent.(request_origin) sorts) as converted.
  rewrite shape, own_shape in converted.
  assert (ownSorted : ∥ typing Σ parent.(origin_request).(problem_context)
    (tProd na' sa' sb' dom' cod') (tSort parent.(origin_request).(problem_sort)) ∥).
  { destruct converted as [converted], wfΣ as [w]. exact (sq (cumul_typing w _ Conv _ _ _ converted).2). }
- exact (prod_components_conversion_inverse wfΣ hInj sorted ownSorted converted).
+ exact (fst (prod_components_conversion_inverse wfΣ hInj sorted ownSorted converted),
+   prod_codomains_conversion_inverse sorted ownSorted annots sortsA converted).
 Qed.
 
 Definition origin_function_annotation parent na sa sb dom cod na' sa' sb' dom' cod'
@@ -12055,8 +12141,8 @@ Proof.
  pose proof parent.(origin_request).(problem_type_sorted) as sorted.
  pose proof parent.(origin_request).(problem_right_typed) as typed. rewrite shape in sorted, typed.
  exact (eta_expansion_annotations wfΣ sorted typed annots sortsA wsA' sortsB wsB'
-   (origin_function_components parent na sa sb dom cod na' sa' sb' dom' cod' shape own_shape).1
-   (origin_function_components parent na sa sb dom cod na' sa' sb' dom' cod' shape own_shape).2).
+   (origin_function_components parent na sa sb dom cod na' sa' sb' dom' cod' shape own_shape annots sortsA sortsB).1
+   (origin_function_components parent na sa sb dom cod na' sa' sb' dom' cod' shape own_shape annots sortsA sortsB).2).
 Qed.
 
 Definition origin_function_body (parent : origin_view_problem) na sa sb dom cod na' sa' sb' dom' cod'
@@ -12087,7 +12173,7 @@ Proof.
    exact (eta_codomain wfΣ sorted).
  - pose proof (origin_sorted_common parent.(request_origin)) as sorted. rewrite own_shape in sorted.
    exact (origin_contexts_vass _ _ na na' sa sa' dom dom' parent.(request_origin).(origin_contexts)
-     annots sortsA (origin_function_components parent na sa sb dom cod na' sa' sb' dom' cod' shape own_shape).1
+     annots sortsA (origin_function_components parent na sa sb dom cod na' sa' sb' dom' cod' shape own_shape annots sortsA sortsB).1
      (retarget_sort wfΣ (prod_domain wfΣ sorted) sortsA wsA)).
 Defined.
 
@@ -12523,9 +12609,13 @@ Proof.
    parent.(origin_request).(problem_context) args args' (List.rev (ind_telescope md id inst)) ∥).
  { pose proof parent.(origin_request).(problem_type_sorted) as [sorted]. rewrite shape in sorted.
    pose proof (origin_sorted_common parent.(request_origin)) as [ownSorted]. rewrite own_shape in ownSorted.
-   pose proof (origin_assigned_type_conversion parent.(request_origin)) as [converted].
-   rewrite shape, own_shape in converted. destruct wfΣ as [w].
-   exact (ind_node_conv_walk_at hInj hHeads w (proj1 declared) sorted ownSorted converted). }
+   pose proof parent.(origin_request).(problem_right_typed) as [right]. rewrite shape in right.
+   destruct commonOwn as [commonOwn'].
+   pose proof hNorm as [normalizes]. pose proof hInj as [injective]. destruct wfΣ as [w].
+   pose proof (ComputationalSoundness.typing_ind_types_comparison w normalizes injective
+     right commonOwn' sorted) as converted.
+   exact (ind_node_conv_walk_at hInj hHeads w (proj1 declared) sorted
+     (cumul_typing w _ Conv _ _ _ converted).2 converted). }
  pose (annotations := record_eta_annotations wfΣ declared record hu commonOwn instances parameters).
  pose (commonWalk := record_eta_walk wfΣ declared record hu).
  pose (ownCommonWalk := telescope_change_right wfΣ _ rightArgs rightArgs ownArgs _
