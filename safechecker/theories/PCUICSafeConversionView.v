@@ -498,6 +498,47 @@ Proof.
   discriminate.
 Qed.
 
+(** The same check with the codomain sorts compared only in relevance: two
+    types of one function are products whose codomains are related up to
+    lifts, and a lift keeps only the relevance of a sort (TO_REVIEW note 32). *)
+Definition binder_relevance_agree (na : aname) (sA sB : sort)
+    (na' : aname) (sA' sB' : sort) :
+    option (eq_binder_annot na na' × compare_sort Σ Conv sA sA'
+      × wf_sort Σ sA × wf_sort Σ sA'
+      × (relevance_of_sort sB = relevance_of_sort sB') × wf_sort Σ sB × wf_sort Σ sB').
+Proof.
+  destruct (eq_binder_annot_dec na na') as [annots|]; [|exact None].
+  destruct (normal_sort_eqb Σ sA sA') eqn:sortsA; [|exact None].
+  destruct (Classes.eq_dec (relevance_of_sort sB) (relevance_of_sort sB')) as [relB|]; [|exact None].
+  destruct (wf_sort_dec (Σ := Σ) sA) as [wsA|]; [|exact None].
+  destruct (wf_sort_dec (Σ := Σ) sA') as [wsA'|]; [|exact None].
+  destruct (wf_sort_dec (Σ := Σ) sB) as [wsB|]; [|exact None].
+  destruct (wf_sort_dec (Σ := Σ) sB') as [wsB'|]; [|exact None].
+  apply Some. repeat split; try eassumption.
+  now apply normal_sort_eqb_spec.
+Defined.
+
+Lemma binder_relevance_agree_present {na sA sB na' sA' sB'}
+    (annots : eq_binder_annot na na')
+    (sortsA : compare_sort Σ Conv sA sA') (relB : relevance_of_sort sB = relevance_of_sort sB')
+    (wsA : wf_sort Σ sA) (wsA' : wf_sort Σ sA')
+    (wsB : wf_sort Σ sB) (wsB' : wf_sort Σ sB') :
+    binder_relevance_agree na sA sB na' sA' sB' = None -> False.
+Proof.
+  unfold binder_relevance_agree.
+  destruct (eq_binder_annot_dec na na') as [same|different]; [|contradiction].
+  generalize (normal_sort_eqb_spec Σ sA sA').
+  generalize (normal_sort_eqb Σ sA sA').
+  intros bA specA.
+  destruct bA; [|exfalso; pose proof (proj2 specA sortsA); discriminate].
+  destruct (Classes.eq_dec (relevance_of_sort sB) (relevance_of_sort sB')); [|contradiction].
+  destruct (wf_sort_dec (Σ := Σ) sA); [|contradiction].
+  destruct (wf_sort_dec (Σ := Σ) sA'); [|contradiction].
+  destruct (wf_sort_dec (Σ := Σ) sB); [|contradiction].
+  destruct (wf_sort_dec (Σ := Σ) sB'); [|contradiction].
+  discriminate.
+Qed.
+
 (** Two applications descend only if the decidable part of the annotation
     comparison holds: the binder annotations, the two sort comparisons, and
     the well formedness of the four sorts.  A sort an equal sort mentions may
@@ -1739,7 +1780,7 @@ Record view_problem_origin (p : view_problem) : Type := {
   origin_right_typed : ∥ typing Σ origin_context p.(problem_right) origin_type ∥;
   origin_type_sorted : ∥ typing Σ origin_context origin_type (tSort origin_sort) ∥;
   origin_contexts : ∥ conv_ctx Σ p.(problem_context) origin_context ∥;
-  origin_sorts : normal_sort_eqb Σ p.(problem_sort) origin_sort = true
+  origin_sorts : relevance_of_sort p.(problem_sort) = relevance_of_sort origin_sort
 }.
 Global Arguments origin_context {p} _.
 Global Arguments origin_type {p} _.
@@ -1749,23 +1790,23 @@ Global Arguments origin_type_sorted {p} _.
 Global Arguments origin_contexts {p} _.
 Global Arguments origin_sorts {p} _.
 
-(** The request and its origin type the same right term at sorts the view has
-    already compared; a lift can raise a type, so two types of one term need
-    not share a sort, and the origin records that this pair does. *)
+(** The request and its origin type the same right term; a lift can raise a
+    type, so the two types need not share a sort, and the origin records only
+    that their sorts agree in relevance (TO_REVIEW note 32). *)
 Lemma origin_sorts_eqb {s s'} : normal_sort_eqb Σ s s' = true -> compare_sort Σ Conv s s'.
 Proof. intro h. exact (proj1 (normal_sort_eqb_spec _ _ _) h). Qed.
-Lemma origin_sorts_compare {s s'} : compare_sort Σ Conv s s' -> normal_sort_eqb Σ s s' = true.
-Proof. intro h. exact (proj2 (normal_sort_eqb_spec _ _ _) h). Qed.
-Lemma origin_sorts_refl s : normal_sort_eqb Σ s s = true.
-Proof. apply origin_sorts_compare. reflexivity. Qed.
+Lemma origin_sorts_compare {s s'} : compare_sort Σ Conv s s' -> relevance_of_sort s = relevance_of_sort s'.
+Proof. intro h. exact (PCUICConversionBoundary.compare_sort_relevance h). Qed.
+Lemma origin_sorts_refl (s : sort) : relevance_of_sort s = relevance_of_sort s.
+Proof. reflexivity. Qed.
 Lemma origin_sorts_super {s s'} : compare_sort Σ Conv s s' ->
-  normal_sort_eqb Σ (Sort.super s) (Sort.super s') = true.
+  relevance_of_sort (Sort.super s) = relevance_of_sort (Sort.super s').
 Proof. intro h. apply origin_sorts_compare. exact (PCUICConversionBoundary.compare_sort_super' h). Qed.
 Lemma origin_sorts_product {s1 s1' s2 s2'} : compare_sort Σ Conv s1 s1' -> compare_sort Σ Conv s2 s2' ->
-  normal_sort_eqb Σ (Sort.sort_of_product s1 s2) (Sort.sort_of_product s1' s2') = true.
+  relevance_of_sort (Sort.sort_of_product s1 s2) = relevance_of_sort (Sort.sort_of_product s1' s2').
 Proof. intros h1 h2. apply origin_sorts_compare. exact (PCUICConversionBoundary.compare_sort_product' h1 h2). Qed.
 Lemma origin_sorts_instances {u u'} (instances : cmp_universe_instance (compare_universe Σ Conv) u u') s :
-  normal_sort_eqb Σ (subst_instance_sort u s) (subst_instance_sort u' s) = true.
+  relevance_of_sort (subst_instance_sort u s) = relevance_of_sort (subst_instance_sort u' s).
 Proof. apply origin_sorts_compare. apply (PCUICUnivSubstitutionConv.compare_sort_substu _ Conv). exact instances. Qed.
 Lemma recursive_frames_sorts {d d' ds ds'} :
   recursive_frames_agree (d :: ds) (d' :: ds') = true -> normal_sort_eqb Σ d.(dsort) d'.(dsort) = true.
@@ -8190,6 +8231,72 @@ Proof.
       certified_derivation_size C.certified_derivation_rec projT1 projT2]. lia.
 Qed.
 
+Lemma sort_relevance_sprop {a b : sort} :
+  relevance_of_sort a = relevance_of_sort b -> Sort.is_sprop a = Sort.is_sprop b.
+Proof. destruct a, b; cbn; intro e; try reflexivity; discriminate e. Qed.
+
+(** A value at a stuck lift is normalized at the lifted type
+    ([dn_normal_at_up]); reading it there is a strictly smaller certificate,
+    at the lifted type's own sort, of the same relevance (TO_REVIEW note 32). *)
+Lemma retained_lift_peel_residual Γ t s s' Y n nA ns
+    (normal : C.deep_normal Σ Γ t n (tUp s s' Y) nA ns)
+    (nonproof : Sort.is_sprop ns = false)
+    (stuck : C.whnf Σ Γ (tUp s s' Y)) :
+  exists nA' (residual : C.deep_normal Σ Γ t n Y nA' s),
+    relevance_of_sort ns = relevance_of_sort s /\
+    comparison_certificate_lt (pack_comparison_certificate residual)
+      (pack_comparison_certificate normal).
+Proof.
+  pose proof wfΣ as wellformed. destruct wellformed as [wellformed].
+  pose proof hNorm as normalizes. destruct normalizes as [normalizes].
+  pose proof hInj as injective. destruct injective as [injective].
+  unfold C.deep_normal in normal. depelim normal; [|discriminate nonproof].
+  depelim normal1.
+  depelim normal1_1.
+  2: { exfalso. exact (PCUICNormalComplete.deep_whnf_nostep wellformed normalizes injective stuck normal1_1_1). }
+  depelim normal3; try (cbn in *; contradiction).
+  all: try solve [exfalso; cbn in *; congruence].
+  all: try solve [exfalso; match goal with H : tUp _ _ _ = prim_type _ _ |- _ =>
+    first [rewrite prim_type_equation_1 in H | rewrite prim_type_equation_2 in H
+          | rewrite prim_type_equation_3 in H | rewrite prim_type_equation_4 in H | idtac];
+    cbn zeta in H; discriminate H end].
+  depelim normal2.
+  destruct (inversion_tUp t2) as [hY [ws' leq]].
+  assert (wY : { wY : C.whnf Σ Γ Y & certified_derivation_size _ wY <= certified_derivation_size _ normal3_1 }).
+  { clear -normal3_1. depelim normal3_1.
+    all: try solve [exfalso; exact (PCUICNormalInjectivity.deep_whne_not_up Σ Γ _ _ _ normal3_1)].
+    all: try solve [exfalso; match goal with
+      | H : tUp _ _ _ = mkApps _ ?l |- _ => clear -H;
+          destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+      end].
+    all: first
+      [ match goal with h : EC.C.certified_derivation Σ (EC.C.nj_whne _ _) |- _ =>
+          exists (C.dn_whnf_ne Σ Γ _ h) end
+      | exists (C.dn_whnf_ind Σ Γ _ _ _)
+      | exists (C.dn_whnf_sort Σ Γ _) ].
+    all: cbv beta iota zeta delta [certified_derivation_size C.certified_derivation_rec]; lia. }
+  destruct wY as [wY wYsize].
+  assert (ch : Chain Σ Γ (tUp s s' Y) Y).
+  { apply chain_lower; [exact hY|exact ws'|exact leq|apply chain_nil]. }
+  assert (tY : typing Σ Γ t Y).
+  { exact (type_chain_with_sortings ch (chain_target_sortings_of wellformed ch) _ t3). }
+  pose proof (conv_retarget (wfΣ := wellformed) c0 tY) as cY.
+  assert (rel : relevance_of_sort ns = relevance_of_sort s).
+  { rewrite (PCUICConversionBoundary.compare_sort_relevance (proj1 (normal_sort_eqb_spec _ _ _) e)).
+    symmetry. exact (leq_relevance_eq leq). }
+  assert (nonproof_s : Sort.is_sprop s = false).
+  { rewrite <- (sort_relevance_sprop rel). exact nonproof. }
+  exists nA0.
+  exists (C.dn_normal_red Σ Γ t t' Y Y n nA0 s
+    (C.dn_red_type Σ Γ Y Y s hY (C.dn_red_refl Σ Γ Y) wY (cumul_Refl typing Σ Γ Conv Y (tSort s) hY))
+    (C.dn_red_term Σ Γ t t' Y s hY tY normal2_1 normal2_2 cY) normal3_2 nonproof_s).
+  split; [exact rel|].
+  unfold comparison_certificate_lt.
+  cbv beta iota zeta delta [pack_comparison_certificate comparison_certificate_size
+    certified_derivation_size C.certified_derivation_rec projT1 projT2] in *.
+  lia.
+Qed.
+
 Definition expose_retained_problem_type_with_guards
     (compare_guard : typed_view_attempt) (p : view_problem)
     (later : forall q, view_problem_retained_lt q p -> view_problem_result q)
@@ -12267,21 +12374,14 @@ Proof.
  left. exists sb, body, bodyType, derivation. split; reflexivity.
 Qed.
 
-(** Two types of one term are related only up to lifts; at equal sorts they
-    convert (TO_REVIEW 1.12, note 28). *)
-Lemma origin_assigned_type_conversion {p} (origin : view_problem_origin p) :
- ∥ cumulSpec0 typing Σ p.(problem_context) Conv p.(problem_type) origin.(origin_type)
-   (tSort p.(problem_sort)) ∥.
+(** Two types of one term are related only up to lifts: the request's type
+    and the origin's own type are joined by a chain (TO_REVIEW 1.12, note 32). *)
+Lemma origin_assigned_type_chain {p} (origin : view_problem_origin p) :
+ ∥ Chain Σ p.(problem_context) p.(problem_type) origin.(origin_type) ∥.
 Proof.
- pose proof origin.(origin_sorts) as sorts.
  pose proof p.(problem_right_typed) as [right].
- pose proof p.(problem_type_sorted) as [sorted].
  pose proof (origin_typed_common origin) as [own].
- pose proof (origin_sorted_common origin) as [ownSorted].
- destruct wfΣ as [w], hNorm as [normalizes], hInj as [injective], hComparison as [heads].
- apply sq.
- exact (chain_conversion_at_sort w normalizes injective heads
-   (typing_unique w _ _ _ _ right own) sorted ownSorted sorts).
+ destruct wfΣ as [w]. exact (sq (typing_unique w _ _ _ _ right own)).
 Qed.
 
 Lemma prod_sort_of_typing {Γ na sa sb A B S} :
@@ -12300,39 +12400,70 @@ Qed.
 
 Lemma origin_function_components parent na sa sb dom cod na' sa' sb' dom' cod'
     (shape : parent.(origin_request).(problem_type) = tProd na sa sb dom cod)
-    (own_shape : parent.(request_origin).(origin_type) = tProd na' sa' sb' dom' cod')
-    (annots : eq_binder_annot na na')
-    (sortsA : compare_sort Σ Conv sa sa') (sortsB : compare_sort Σ Conv sb sb') :
+    (own_shape : parent.(request_origin).(origin_type) = tProd na' sa' sb' dom' cod') :
  (∥ cumulSpec0 typing Σ parent.(origin_request).(problem_context) Conv dom dom' (tSort sa) ∥) *
- (∥ cumulSpec0 typing Σ (parent.(origin_request).(problem_context) ,, vass na sa dom) Conv cod cod' (tSort sb) ∥).
+ (∥ Chain Σ (parent.(origin_request).(problem_context) ,, vass na sa dom) cod cod' ∥).
 Proof.
- pose proof parent.(origin_request).(problem_type_sorted) as sorted. rewrite shape in sorted.
- pose proof (origin_sorted_common parent.(request_origin)) as ownSorted0.
- rewrite own_shape in ownSorted0.
- pose proof (origin_assigned_type_conversion parent.(request_origin)) as converted.
- rewrite shape, own_shape in converted.
- assert (ownSorted : ∥ typing Σ parent.(origin_request).(problem_context)
-   (tProd na' sa' sb' dom' cod') (tSort parent.(origin_request).(problem_sort)) ∥).
- { destruct converted as [converted], wfΣ as [w]. exact (sq (cumul_typing w _ Conv _ _ _ converted).2). }
- exact (fst (prod_components_conversion_inverse wfΣ hInj sorted ownSorted converted),
-   prod_codomains_conversion_inverse sorted ownSorted annots sortsA sortsB converted).
+ pose proof parent.(origin_request).(problem_type_sorted) as [sorted]. rewrite shape in sorted.
+ pose proof (origin_assigned_type_chain parent.(request_origin)) as [chained].
+ rewrite shape, own_shape in chained.
+ destruct wfΣ as [w], hNorm as [normalizes], hInj as [injective].
+ destruct (chain_product_collapse w normalizes injective sorted chained) as [[r domains] _].
+ split; apply sq.
+ - exact (conversion_retype w domains (PCUICConversionBoundary.conv_boundary_vass_typ (inversion_tProd (wfΣ := w) sorted).1)).
+ - exact (chain_product_codomains w normalizes injective sorted chained).
+Qed.
+
+(** Eta expansions of one function at two chained products convert at the
+    left codomain: the codomains are compared up to lifts. *)
+Lemma eta_expansion_chained {Γ na sa sb A B na' sa' sb' A' B' u s s'}
+    (sorted : ∥ typing Σ Γ (tProd na sa sb A B) (tSort s) ∥)
+    (ownSorted : ∥ typing Σ Γ (tProd na' sa' sb' A' B') (tSort s') ∥)
+    (typed : ∥ typing Σ Γ u (tProd na sa sb A B) ∥)
+    (ownTyped : ∥ typing Σ Γ u (tProd na' sa' sb' A' B') ∥)
+    (annots : eq_binder_annot na na') (sortsA : compare_sort Σ Conv sa sa')
+    (domains : ∥ cumulSpec0 typing Σ Γ Conv A A' (tSort sa) ∥)
+    (codomains : ∥ Chain Σ (Γ ,, vass na sa A) B B' ∥) :
+ ∥ cumulSpec0 typing Σ (Γ ,, vass na sa A) Conv
+   (tApp na sa sb (lift0 1 A) (lift 1 1 B) (lift0 1 u) (tRel 0))
+   (tApp na' sa' sb' (lift0 1 A') (lift 1 1 B') (lift0 1 u) (tRel 0)) B ∥.
+Proof.
+ pose proof (eta_expansion_typing wfΣ sorted typed) as [body].
+ destruct wfΣ as [w], sorted as [sorted0], ownSorted as [ownSorted0], ownTyped as [ownTyped0],
+   domains as [domains0], codomains as [codomains0].
+ pose proof (inv := inversion_tApp (wfΣ := w) body).
+ pose proof (typing_wf_local (inversion_tProd (wfΣ := w) sorted0).2) as hwext.
+ pose proof (typing_wf_local sorted0) as hwΓ.
+ pose proof (PCUICWeakeningTyp.weakening Σ Γ [vass na sa A] _ _ w hwext ownTyped0) as hf'.
+ pose proof (PCUICWeakeningTyp.weakening Σ Γ [vass na sa A] _ _ w hwext ownSorted0) as hP'.
+ cbn in hf', hP'.
+ pose proof (inversion_tProd (wfΣ := w) hP') as [hj' hB'].
+ pose proof (PCUICWeakeningTyp.weakening_cumulSpec0_0 (wfΣ := w) (Γ' := [vass na sa A]) hwext
+   (wf_local_closed_context hwΓ) domains0) as domainLift.
+ pose proof (chain_weakening w (Γ' := [vass na sa A]) (Γ'' := [vass na sa A]) hwext codomains0) as codomainLift.
+ cbn in domainLift, codomainLift.
+ apply sq. eapply (conv_retarget (wfΣ := w)); [|exact body].
+ exact (EC.app_chain_conversion w hf' hj' hB' inv.1 inv.2.1 annots
+   (proj2 (normal_sort_eqb_spec _ _ _) sortsA) domainLift codomainLift
+   (cumul_Refl typing Σ _ Conv _ _ inv.2.2.1) (cumul_Refl typing Σ _ Conv _ _ inv.2.2.2)).
 Qed.
 
 Definition origin_function_annotation parent na sa sb dom cod na' sa' sb' dom' cod'
     (shape : parent.(origin_request).(problem_type) = tProd na sa sb dom cod)
     (own_shape : parent.(request_origin).(origin_type) = tProd na' sa' sb' dom' cod')
     (annots : eq_binder_annot na na')
-    (sortsA : compare_sort Σ Conv sa sa') (wsA' : wf_sort Σ sa')
-    (sortsB : compare_sort Σ Conv sb sb') (wsB' : wf_sort Σ sb') :
+    (sortsA : compare_sort Σ Conv sa sa') :
  ∥ cumulSpec0 typing Σ (parent.(origin_request).(problem_context) ,, vass na sa dom) Conv
    (tApp na sa sb (lift0 1 dom) (lift 1 1 cod) (lift0 1 parent.(origin_request).(problem_right)) (tRel 0))
    (tApp na' sa' sb' (lift0 1 dom') (lift 1 1 cod') (lift0 1 parent.(origin_request).(problem_right)) (tRel 0)) cod ∥.
 Proof.
  pose proof parent.(origin_request).(problem_type_sorted) as sorted.
  pose proof parent.(origin_request).(problem_right_typed) as typed. rewrite shape in sorted, typed.
- exact (eta_expansion_annotations wfΣ sorted typed annots sortsA wsA' sortsB wsB'
-   (origin_function_components parent na sa sb dom cod na' sa' sb' dom' cod' shape own_shape annots sortsA sortsB).1
-   (origin_function_components parent na sa sb dom cod na' sa' sb' dom' cod' shape own_shape annots sortsA sortsB).2).
+ pose proof (origin_sorted_common parent.(request_origin)) as ownSorted. rewrite own_shape in ownSorted.
+ pose proof (origin_typed_common parent.(request_origin)) as ownTyped. rewrite own_shape in ownTyped.
+ exact (eta_expansion_chained sorted ownSorted typed ownTyped annots sortsA
+   (origin_function_components parent na sa sb dom cod na' sa' sb' dom' cod' shape own_shape).1
+   (origin_function_components parent na sa sb dom cod na' sa' sb' dom' cod' shape own_shape).2).
 Qed.
 
 Definition origin_function_body (parent : origin_view_problem) na sa sb dom cod na' sa' sb' dom' cod'
@@ -12340,12 +12471,12 @@ Definition origin_function_body (parent : origin_view_problem) na sa sb dom cod 
     (own_shape : parent.(request_origin).(origin_type) = tProd na' sa' sb' dom' cod')
     (annots : eq_binder_annot na na')
     (sortsA : compare_sort Σ Conv sa sa') (wsA : wf_sort Σ sa) (wsA' : wf_sort Σ sa')
-    (sortsB : compare_sort Σ Conv sb sb') (wsB' : wf_sort Σ sb') : origin_view_problem.
+    (sortsB : relevance_of_sort sb = relevance_of_sort sb') (wsB' : wf_sort Σ sb') : origin_view_problem.
 Proof.
  pose (p := parent.(origin_request)).
  pose (base := function_body_problem p na sa sb dom cod shape).
  pose (annotation := origin_function_annotation parent na sa sb dom cod na' sa' sb' dom' cod' shape own_shape
-   annots sortsA wsA' sortsB wsB').
+   annots sortsA).
  assert (rightTyped : ∥ typing Σ (p.(problem_context) ,, vass na sa dom)
    (tApp na' sa' sb' (lift0 1 dom') (lift 1 1 cod') (lift0 1 p.(problem_right)) (tRel 0)) cod ∥).
  { destruct annotation as [annotation], wfΣ as [w]. exact (sq (cumul_typing w _ Conv _ _ _ annotation).2). }
@@ -12355,7 +12486,7 @@ Proof.
    problem_left_typed := base.(problem_left_typed); problem_right_typed := rightTyped;
    problem_type_sorted := base.(problem_type_sorted) |}).
  refine {| origin_request := q; request_origin := @Build_view_problem_origin q
-   (parent.(request_origin).(origin_context) ,, vass na' sa' dom') cod' sb' _ _ _ (origin_sorts_compare sortsB) |}.
+   (parent.(request_origin).(origin_context) ,, vass na' sa' dom') cod' sb' _ _ _ sortsB |}.
  - pose proof parent.(request_origin).(origin_right_typed) as typed.
    pose proof parent.(request_origin).(origin_type_sorted) as sorted. rewrite own_shape in typed, sorted.
    exact (eta_expansion_typing wfΣ sorted typed).
@@ -12363,7 +12494,7 @@ Proof.
    exact (eta_codomain wfΣ sorted).
  - pose proof (origin_sorted_common parent.(request_origin)) as sorted. rewrite own_shape in sorted.
    exact (origin_contexts_vass _ _ na na' sa sa' dom dom' parent.(request_origin).(origin_contexts)
-     annots sortsA (origin_function_components parent na sa sb dom cod na' sa' sb' dom' cod' shape own_shape annots sortsA sortsB).1
+     annots sortsA (origin_function_components parent na sa sb dom cod na' sa' sb' dom' cod' shape own_shape).1
      (retarget_sort wfΣ (prod_domain wfΣ sorted) sortsA wsA)).
 Defined.
 
@@ -12403,7 +12534,7 @@ Definition try_compare_origin_function (guards : typed_view_attempt) parent na s
     (own_shape : parent.(request_origin).(origin_type) = tProd na' sa' sb' dom' cod')
     (annots : eq_binder_annot na na')
     (sortsA : compare_sort Σ Conv sa sa') (wsA : wf_sort Σ sa) (wsA' : wf_sort Σ sa')
-    (sortsB : compare_sort Σ Conv sb sb') (wsB' : wf_sort Σ sb')
+    (sortsB : relevance_of_sort sb = relevance_of_sort sb') (wsB' : wf_sort Σ sb')
     (value : parent.(origin_request).(problem_kind) = CompareValue)
     (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false)
     (supported : origin_forest_supported parent)
@@ -12422,7 +12553,7 @@ Proof.
  pose proof parent.(origin_request).(problem_right_typed) as hu.
  pose proof parent.(origin_request).(problem_type_sorted) as hs. rewrite shape in ht, hu, hs.
  pose (annotation := origin_function_annotation parent na sa sb dom cod na' sa' sb' dom' cod' shape own_shape
-   annots sortsA wsA' sortsB wsB').
+   annots sortsA).
  destruct (retained_value_decision query.(origin_request) eq_refl answer) as [bodies|error no].
  - refine (Some (ConvSuccess _)). rewrite shape.
    apply (eta_fun_conversion wfΣ hs ht hu).
@@ -12450,7 +12581,7 @@ Proof.
  | tProd na sa sb dom cod => fun shape => _ | _ => fun _ => None end eq_refl).
  refine (match parent.(request_origin).(origin_type) as T return parent.(request_origin).(origin_type) = T -> _ with
  | tProd na' sa' sb' dom' cod' => fun own_shape => _ | _ => fun _ => None end eq_refl).
- destruct (binder_sorts_agree na sa sb na' sa' sb')
+ destruct (binder_relevance_agree na sa sb na' sa' sb')
    as [[annots [sortsA [wsA [wsA' [sortsB [wsB wsB']]]]]]|]; [|exact None].
  exact (try_compare_origin_function guards parent na sa sb dom cod na' sa' sb' dom' cod' shape own_shape
    annots sortsA wsA wsA' sortsB wsB' value nonproof supported later).
@@ -12558,7 +12689,7 @@ Proof.
  pose (origin := @Build_view_problem_origin q parent.(request_origin).(origin_context)
    argument.(retained_argument_type) argument.(retained_argument_sort)
    argument.(retained_argument_typed) argument.(retained_argument_sorted)
-   parent.(request_origin).(origin_contexts) sameSort).
+   parent.(request_origin).(origin_contexts) (origin_sorts_compare (origin_sorts_eqb sameSort))).
  pose (child := {| origin_request := q; request_origin := origin |}).
  assert (lower : origin_forest_lt child parent).
  { apply (origin_forest_components_lower child parent supported).
@@ -13424,6 +13555,73 @@ Definition try_origin_type_steps (guards : typed_view_attempt) parent
    try_origin_type_steps_cached guards parent value nonproof supported later
  end.
 
+(** When the origin's own type is a stuck lift, the right value is read at
+    the lifted type, at its own sort, which keeps the relevance; the right
+    certificate is then the body of its [dn_normal_at_up], strictly smaller
+    (TO_REVIEW note 32, ruling f1+peel). *)
+Definition origin_peel_lift parent s s' Y
+    (own_shape : parent.(request_origin).(origin_type) = tUp s s' Y) : origin_view_problem.
+Proof.
+ pose proof parent.(request_origin).(origin_type_sorted) as sorted. rewrite own_shape in sorted.
+ assert (parts : ∥ typing Σ parent.(request_origin).(origin_context) Y (tSort s) × wf_sort Σ s'
+   × leq_sort (global_ext_constraints Σ) s s' ∥).
+ { destruct sorted as [sorted]. exact (sq (inversion_tUp sorted)). }
+ refine {| origin_request := parent.(origin_request);
+   request_origin := @Build_view_problem_origin parent.(origin_request)
+     parent.(request_origin).(origin_context) Y s _ _ parent.(request_origin).(origin_contexts) _ |}.
+ - pose proof parent.(request_origin).(origin_right_typed) as typed. rewrite own_shape in typed.
+   destruct typed as [typed], parts as [[hY [ws' leq]]], wfΣ as [w]. apply sq.
+   exact (type_chain_with_sortings (chain_lower hY ws' leq (chain_nil Σ _ Y))
+     (chain_target_sortings_of w _) _ typed).
+ - destruct parts as [[hY _]]. exact (sq hY).
+ - pose proof parent.(request_origin).(origin_sorts) as sorts.
+   destruct parts as [[hY [ws' leq]]].
+   destruct wfΣ as [w], hNorm as [normalizes], hInj as [injective].
+   destruct sorted as [sorted].
+   pose proof (sort_of_type_compare w normalizes injective sorted (type_Up _ _ _ _ _ hY ws' leq)) as up.
+   rewrite sorts. rewrite (PCUICConversionBoundary.compare_sort_relevance up). symmetry. exact (leq_relevance_eq leq).
+Defined.
+
+Lemma origin_peel_lift_lower parent s s' Y own_shape
+    (stuck : ∥ C.whnf Σ parent.(request_origin).(origin_context) parent.(request_origin).(origin_type) ∥)
+    (value : parent.(origin_request).(problem_kind) = CompareValue)
+    (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false)
+    (supported : origin_forest_supported parent) :
+  origin_forest_lt (origin_peel_lift parent s s' Y own_shape) parent.
+Proof.
+ assert (own_nonproof : Sort.is_sprop parent.(request_origin).(origin_sort) = false).
+ { rewrite origin_relevance. exact nonproof. }
+ split; [exact supported|]. intros certificates [l [r [-> [hl hr]]]].
+ destruct parent as [[Γ t u B sp kind ht hu hs] [Δ R sr own sortedOwn contexts sorts]].
+ cbn in value, own_shape, stuck, own_nonproof. subst kind R.
+ destruct stuck as [stuck].
+ unfold view_problem_represents in hr. cbn in hr.
+ destruct hr as [[ns [n [nA [normal [rel ->]]]]]|[S [impossible _]]]; [|discriminate impossible].
+ destruct (retained_lift_peel_residual Δ u s s' Y n nA ns normal (eq_trans rel own_nonproof) stuck)
+   as [nA' [residual [rel' smaller]]].
+ exists [l; pack_comparison_certificate residual]. split.
+ - exists l, (pack_comparison_certificate residual). split; [reflexivity|]. split; [exact hl|].
+   unfold view_problem_represents. cbn. left.
+   exists s, n, nA', residual. split; reflexivity.
+ - unfold comparison_forest_lt, comparison_certificate_lt in *. cbn [comparison_forest_size]. lia.
+Qed.
+
+Definition try_origin_peel_lift (guards : typed_view_attempt) parent
+    (value : parent.(origin_request).(problem_kind) = CompareValue)
+    (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false)
+    (supported : origin_forest_supported parent)
+    (later : forall child, origin_forest_lt child parent -> option (retained_view_result child.(origin_request))) :
+    option (view_problem_result parent.(origin_request)).
+Proof.
+ refine (match parent.(request_origin).(origin_type) as T return parent.(request_origin).(origin_type) = T -> _ with
+ | tUp s s' Y => fun own_shape => _ | _ => fun _ => None end eq_refl).
+ destruct (guarded_whnf_head_using guards parent.(request_origin).(origin_context)
+   parent.(request_origin).(origin_type) parent.(request_origin).(origin_type_sorted)) as [stuck|]; [|exact None].
+ exact (option_map (retained_value_decision parent.(origin_request) value)
+   (later (origin_peel_lift parent s s' Y own_shape)
+     (origin_peel_lift_lower parent s s' Y own_shape stuck value nonproof supported))).
+Defined.
+
 (** The neutral congruence families share positivity and head evidence.
     Neutral mode retains disagreement even at an eta type; value mode turns
     it into a refutation only after establishing positivity. *)
@@ -13692,7 +13890,7 @@ Proof.
     pose (ownType := def_type_typing (head_squash ownTypes).1).
     pose (origin := @Build_view_problem_origin q (Δ ,,, fix_context mfix')
       (lift0 #|fix_context mfix'| d'.(dtype)) d'.(dsort)
-      ownBody (def_lifted_sorting wfΣ ownBody ownType) bodyContexts (recursive_frames_sorts frames)).
+      ownBody (def_lifted_sorting wfΣ ownBody ownType) bodyContexts (origin_sorts_compare (origin_sorts_eqb (recursive_frames_sorts frames)))).
     pose (child := {| origin_request := q; request_origin := origin |}).
     assert (lower : origin_forest_lt child parent).
     { apply (origin_forest_components_lower child parent supported).
@@ -15857,6 +16055,8 @@ let retained_guards := try_origin_type_guards retained_guards parent value nonpr
        option_map (fun answer => RetainedDecision answer)
          (match try_origin_type_steps retained_guards parent value nonproof supported (later retained_guards) with
           | Some answer => Some answer
+          | None => match try_origin_peel_lift retained_guards parent value nonproof supported (later retained_guards) with
+          | Some answer => Some answer
           | None => match try_head_shapes _ _ _ _ _ p.(problem_left_typed) p.(problem_right_typed) p.(problem_type_sorted) with
           | Some answer => Some answer
           | None => match try_origin_neutral_rejection retained_guards parent nonproof with
@@ -15890,7 +16090,7 @@ let retained_guards := try_origin_type_guards retained_guards parent value nonpr
                         | None => match try_origin_recursive_optional retained_guards parent supported (later retained_guards) with
                           | Some answer => Some (retained_value_decision p value answer)
                           | None => complete retained_guards end end
-                      end
+                      end end
                     end
                   end
                 end
