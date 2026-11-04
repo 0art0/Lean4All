@@ -1,7 +1,7 @@
 (* Distributed under the terms of the MIT license. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
-From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICNestedPositivity PCUICPositivityReduction.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICNestedPositivity PCUICPositivityReduction PCUICAnnotationSkeleton.
 From Stdlib Require Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
 
@@ -308,3 +308,27 @@ Proof.
 Qed.
 
 End Examples.
+
+Module OccurrenceIndices.
+
+Definition block_name : kername := (MPfile ["OccurrenceTests"], "recursive").
+Definition recursive_head := tInd (mkInd block_name 0) [] [].
+
+(** These raw terms isolate occurrence traversal, independently of typing. *)
+Definition case_with_indices (indices : list term) : term :=
+  tCase {| ci_ind := mkInd (MPfile ["OccurrenceTests"], "foreign") 0;
+           ci_npar := 0; ci_relevance := Relevant |}
+    {| pparams := []; pindices := indices; psort := Sort.type0;
+       puinst := []; pcontext := []; preturn := tSort Sort.type0 |}
+    (tRel 0) [].
+
+Check eq_refl : no_ind_occ block_name (case_with_indices []) = true.
+Check eq_refl : no_ind_occ block_name (case_with_indices [tSort Sort.type0]) = true.
+Check eq_refl : no_ind_occ block_name (case_with_indices [recursive_head]) = false.
+Check eq_refl : no_ind_occ block_name
+  (case_with_indices [tInd (mkInd (MPfile ["OccurrenceTests"], "foreign") 0) [] [recursive_head]]) = false.
+
+Check eq_refl : no_ind_occ block_name
+  (annotation_skeleton (case_with_indices [recursive_head])) = false.
+
+End OccurrenceIndices.

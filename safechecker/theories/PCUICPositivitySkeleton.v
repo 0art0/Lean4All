@@ -311,7 +311,8 @@ Qed.
 
 Definition skeleton_predicate (p : predicate term) : predicate term :=
   {| puinst := p.(puinst); psort := Sort.type0;
-     pparams := map annotation_skeleton p.(pparams); pindices := [];
+     pparams := map annotation_skeleton p.(pparams);
+     pindices := map annotation_skeleton p.(pindices);
      pcontext := erased_context p.(pcontext); preturn := annotation_skeleton p.(preturn) |}.
 
 Definition skeleton_branch (b : branch term) : branch term :=

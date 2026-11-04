@@ -71,6 +71,7 @@ Proof.
     rw /nl_predicate /=. f_equal.
     + f_equal.
       * rw !map_map. eapply map_All2_eq; tea. cbn. eauto.
+      * rw !map_map. eapply map_All2_eq; tea. cbn. eauto.
       * now apply cmp_universe_instance_eq.
       * now apply nl_erased_context.
       * eauto.

@@ -94,7 +94,8 @@ Proof.
    + now apply declared_constant_from_gen.
  - cbn in valid. apply andb_and in valid as [main branches].
    apply andb_and in main as [predicate scrutinee]. apply andb_and in predicate as [parameters return_type].
-   apply andb_and in parameters as [foreign parameters]. apply andb_and in scrutinee as [head arguments].
+   apply andb_and in parameters as [foreign indices].
+   apply andb_and in foreign as [foreign parameters]. apply andb_and in scrutinee as [head arguments].
    eapply nested_absent_iota; try eassumption. exact (nth_error_all branch (forallb_All _ _ branches)).
  - cbn in valid |- *. apply andb_and in valid as [foreign valid]. rewrite foreign. cbn.
    rewrite nested_absent_spine in valid |- *. apply andb_and in valid as [definitions arguments]. cbn in definitions.

@@ -69,7 +69,7 @@ Proof.
     { apply All_forallb. eapply All2i_All_right; [exact X4|].
       intros idx cd br [alpha [context [[typed_body absent_body] typed_result]]].
       exact (absent_body H14). }
-    rw parameters branches H7 H3.
+    rw parameters H11 indices_absent branches H7 H3.
     now rw (fresh_inductive_name kn ci mdecl idecl H14 isdecl).
   - rw H1.
     now rw (fresh_inductive_name kn p.(proj_ind) mdecl idecl H5 isdecl.p1.p1).

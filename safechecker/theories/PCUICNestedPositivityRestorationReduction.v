@@ -75,7 +75,7 @@ Qed.
 Definition nested_restored_predicate marker owner parameters (p:predicate term):predicate term:=
  {|puinst:=p.(puinst);psort:=p.(psort);
    pparams:=map(nested_restore_marker marker owner parameters)p.(pparams);
-   pindices:=p.(pindices);pcontext:=p.(pcontext);
+   pindices:=map(nested_restore_marker marker owner parameters)p.(pindices);pcontext:=p.(pcontext);
    preturn:=nested_restore_marker marker owner(map(lift #|p.(pcontext)| 0)parameters)p.(preturn)|}.
 Definition nested_restored_branch marker owner parameters (b:branch term):branch term:=
  {|bcontext:=b.(bcontext);
