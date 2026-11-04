@@ -102,10 +102,10 @@ Proof.
    (forall s, parent.(origin_request).(problem_type) <> tSort s)).
  { pose proof (typed_type_head_certificate (sq wfΣ) (sq hInj) (sq hHeads) (sq hNorm) (sq hComparison) _ _ _
      parent.(origin_request).(problem_type_sorted) typeL) as [[n cert]].
-   destruct parent as [[Γ t u A s kind ht hu hs] [Δ R sr own ownSort contexts]].
+   destruct parent as [[Γ t u A s kind ht hu hs] [Δ R sr own ownSort contexts osorts]].
    cbn [origin_request request_origin problem_context problem_left problem_right problem_type problem_sort problem_kind
      problem_left_typed problem_right_typed problem_type_sorted origin_context origin_type origin_sort
-     origin_right_typed origin_type_sorted origin_contexts] in *. subst kind.
+     origin_right_typed origin_type_sorted origin_contexts origin_sorts] in *. subst kind.
    unfold C.deep_type_whnf in cert. depelim cert.
    - destruct agreement as [agreement].
      destruct (sort_agreement_right Γ _ R (sq agreement)) as [S' shape]. subst R. discriminate sorts.
@@ -185,7 +185,7 @@ Proof.
  assert (lookup : lookup_inductive Σ i = Some (md,id)).
  { unfold lookup_inductive, lookup_inductive_gen, lookup_minductive_gen.
    rw (conv_boundary_ind_lookup (wfΣ := wfΣ) (proj1 declared)) (proj2 (proj1 declared)). reflexivity. }
- destruct parent as [[Γ t u T s kind ht hu hs] [Δ U r own ownSort contexts]].
+ destruct parent as [[Γ t u T s kind ht hu hs] [Δ U r own ownSort contexts osorts]].
  cbn in shape, rightShape, typeShape, ownShape. subst t u T U.
  unfold template_split_constructor_view. cbn [origin_request request_origin problem_left problem_right problem_type origin_type].
  eapply boolean_check_progress; [apply ReflectEq.eqb_refl|intro family].
@@ -231,7 +231,7 @@ Lemma template_split_prim_present (parent : origin_view_problem (Σ := Σ)) p p'
  template_split_prim_view wfΣ hInj hHeads hNorm hComparison parent <> None.
 Proof.
  unfold template_split_prim_view.
- destruct parent as [[Γ t u T s kind ht hu hs] [Δ U r own ownSort contexts]].
+ destruct parent as [[Γ t u T s kind ht hu hs] [Δ U r own ownSort contexts osorts]].
  cbn in leftShape, rightShape. subst t u.
  cbn [origin_request request_origin problem_left problem_right problem_type_sorted origin_type_sorted].
  cbv beta iota zeta.
@@ -249,7 +249,7 @@ Lemma template_split_cofix_present (parent : origin_view_problem (Σ := Σ)) ds 
  (ownPositive : ∥ declarative_positive_type Σ parent.(request_origin).(origin_context) parent.(request_origin).(origin_type) ∥) :
  template_split_cofix_view wfΣ hInj hHeads hNorm hComparison parent <> None.
 Proof.
- destruct parent as [[Γ t u T s kind ht hu hs] [Δ U r own ownSort contexts]].
+ destruct parent as [[Γ t u T s kind ht hu hs] [Δ U r own ownSort contexts osorts]].
  cbn in shape, rightShape. subst t u.
  unfold template_split_cofix_view. cbn [origin_request request_origin problem_left problem_right problem_type_sorted origin_type_sorted].
  destruct (decide_positive_type_typed_using (sq wfΣ) (sq hInj) (sq hHeads) (sq hNorm) (sq hComparison) guards hs) eqn:leftPositive.
@@ -288,7 +288,7 @@ Lemma template_split_constructor_left_mismatch_present (parent : origin_view_pro
  (ownOpaque : ∥ declarative_opaque_head Σ parent.(request_origin).(origin_context) parent.(origin_request).(problem_right) ∥) :
  template_split_constructor_mismatch_view wfΣ hInj hHeads hNorm hComparison parent <> None.
 Proof.
- destruct parent as [[Γ t u T s kind ht hu hs] [Δ U r own ownSort contexts]].
+ destruct parent as [[Γ t u T s kind ht hu hs] [Δ U r own ownSort contexts osorts]].
  cbn in shape. subst t.
  unfold template_split_constructor_mismatch_view.
  cbn [origin_request request_origin problem_left problem_right problem_type_sorted origin_type_sorted problem_left_typed origin_right_typed].
@@ -309,7 +309,7 @@ Lemma template_split_constructor_right_mismatch_present (parent : origin_view_pr
  template_split_constructor_mismatch_view wfΣ hInj hHeads hNorm hComparison parent <> None.
 Proof.
  pose proof (template_split_opaque_source_tag _ _ opaque) as tags.
- destruct parent as [[Γ t u T s kind ht hu hs] [Δ U r own ownSort contexts]].
+ destruct parent as [[Γ t u T s kind ht hu hs] [Δ U r own ownSort contexts osorts]].
  cbn in shape, tags. subst u.
  unfold template_split_constructor_mismatch_view.
  cbn [origin_request request_origin problem_left problem_right problem_type_sorted origin_type_sorted problem_left_typed origin_right_typed].

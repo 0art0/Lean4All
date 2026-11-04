@@ -2426,7 +2426,7 @@ Lemma template_split_function_view_present (parent : origin_view_problem (Σ := 
  (sortsB : compare_sort Σ Conv sb sb') (wsB : wf_sort Σ sb) (wsB' : wf_sort Σ sb') :
  template_split_function_view parent <> None.
 Proof.
- destruct parent as [[Γ t u T s kind ht hu hs] [Δ U r own ownSort contexts]].
+ destruct parent as [[Γ t u T s kind ht hu hs] [Δ U r own ownSort contexts osorts]].
  cbn in shape, own_shape. subst T U.
  unfold template_split_function_view. cbn [origin_request request_origin problem_type origin_type].
  destruct (binder_sorts_agree (Σ := Σ) na sa sb nb sa' sb')
@@ -2444,7 +2444,7 @@ Proof.
  assert (lookup : lookup_inductive Σ ind = Some (md,id)).
  { unfold lookup_inductive, lookup_inductive_gen, lookup_minductive_gen.
    rw (conv_boundary_ind_lookup (wfΣ := wfΣ) (proj1 declared)) (proj2 (proj1 declared)). reflexivity. }
- destruct parent as [[Γ t u T s kind ht hu hs] [Δ U r own ownSort contexts]].
+ destruct parent as [[Γ t u T s kind ht hu hs] [Δ U r own ownSort contexts osorts]].
  cbn in shape, own_shape. subst T U.
  unfold template_split_record_view. cbn [origin_request request_origin problem_type origin_type].
  eapply boolean_check_progress; [apply ReflectEq.eqb_refl|intro family].
@@ -2474,10 +2474,10 @@ Theorem template_split_eta_types_covered (parent : origin_view_problem (Σ := Σ
  template_split_noneta_assigned_types declarations parent = true.
 Proof.
  pose proof (origin_type_head_agreement (sq wfΣ) (sq hInj) (sq hHeads) (sq hNorm) (sq hComparison) parent typeL typeR) as [agreement].
- destruct parent as [[Γ t u A s kind ht hu hs] [Δ R sr own ownSort contexts]].
+ destruct parent as [[Γ t u A s kind ht hu hs] [Δ R sr own ownSort contexts osorts]].
  cbn [origin_request request_origin problem_context problem_left problem_right problem_type problem_sort problem_kind
    problem_left_typed problem_right_typed problem_type_sorted origin_context origin_type origin_sort
-   origin_right_typed origin_type_sorted origin_contexts] in *.
+   origin_right_typed origin_type_sorted origin_contexts origin_sorts] in *.
  depelim agreement.
  - right; right. reflexivity.
  - left.
