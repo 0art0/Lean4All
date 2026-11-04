@@ -47,7 +47,8 @@ Record computed_neutral Γ t := {
   neutral_type_form : normal_form;
   neutral_derivation : normal_derivation Σ
     (nj_neutral Γ t neutral_form neutral_type neutral_sort);
-  neutral_type_derivation : deep_type_whnf Σ Γ neutral_type neutral_type_form neutral_sort
+  neutral_type_derivation : deep_type_whnf Σ Γ neutral_type neutral_type_form neutral_sort;
+  neutral_type_head : whnf Σ Γ neutral_type
 }.
 Arguments neutral_form {Γ t} _.
 Arguments neutral_type {Γ t} _.
@@ -55,6 +56,7 @@ Arguments neutral_sort {Γ t} _.
 Arguments neutral_type_form {Γ t} _.
 Arguments neutral_derivation {Γ t} _.
 Arguments neutral_type_derivation {Γ t} _.
+Arguments neutral_type_head {Γ t} _.
 
 (** The term task receives the type form computed by the type task.  Reusing
     that certificate avoids recomputing caches and keeps their indices equal. *)
@@ -122,7 +124,8 @@ Definition expose_neutral Γ t n A s nA
 Proof.
   destruct (type_head Γ A nA s hA) as [A' [red normal]].
   refine {| neutral_form := n; neutral_type := A'; neutral_sort := s;
-    neutral_type_form := nA; neutral_type_derivation := normal |}.
+    neutral_type_form := nA; neutral_type_derivation := normal;
+    neutral_type_head := ltac:(clear -red; unfold deep_red_type in red; depelim red; assumption) |}.
   exact (dn_neutral_red Σ Γ t A A' s n h red).
 Defined.
 
@@ -135,21 +138,12 @@ Definition type_sort_statement j : Type :=
 Lemma computed_type_sort_wf j (h : normal_derivation Σ j) : type_sort_statement j.
 Proof. induction h; cbn [type_sort_statement] in *; try exact tt; assumption. Defined.
 
-Definition type_head_statement j : Type :=
-  match j with nj_type_whnf Γ A _ _ => whnf Σ Γ A | _ => unit end.
-
-Lemma computed_type_head_whnf j (h : normal_derivation Σ j) : type_head_statement j.
-Proof.
-  induction h; cbn [type_head_statement] in *; try exact tt.
-  - apply dn_whnf_sort.
-  - apply dn_whnf_prod.
-  - apply dn_whnf_ind.
-  - now apply dn_whnf_ne.
-Defined.
-
-Definition lift_computed_type Γ A nA s (h : deep_type_whnf Σ Γ A nA s) : deep_type Σ Γ A nA s :=
-  dn_type_red Σ Γ A A nA s
-    (dn_red_type Σ Γ A A s (dn_red_refl Σ Γ A) (computed_type_head_whnf _ h)) h.
+(** A type certificate in weak-head form is read as a type certificate once
+    its weak-head normality is known.  The certificate alone does not give it:
+    [dn_type_up] admits a lift over a product, which still reduces. *)
+Definition lift_computed_type Γ A nA s (h : deep_type_whnf Σ Γ A nA s) (wh : whnf Σ Γ A) :
+    deep_type Σ Γ A nA s :=
+  dn_type_red Σ Γ A A nA s (dn_red_type Σ Γ A A s (dn_red_refl Σ Γ A) wh) h.
 
 Definition original_neutral (rec : normalization_worker) Γ t : option (whne Σ Γ t).
 Proof.
@@ -188,16 +182,16 @@ Proof.
   refine (finish_neutral rec Γ _ (nfApp na.(binder_relevance) sa sb nf nA nB narg) (subst0 [a] B') sb' _).
   exact (dn_neutral_app Σ Γ na sa sb A B f a S nf nA nB narg na' sa' sb' A' B' nTf narg' nA'
     neutral notfix rel (computed_type_sort_wf _ hT) sorts hf
-    (lift_computed_type Γ _ nTf S hT) hA hB types harg harg').
+    (lift_computed_type Γ _ nTf S hT (dn_whnf_prod Σ Γ na' sa' sb' A' B')) hA hB types harg harg').
 Defined.
 
 Definition non_eta_type A : option
-    ((match A return Prop with tProd _ _ _ _ _ => False | _ => True end) *
+    ((match A return Prop with tProd _ _ _ _ _ | tUp _ _ _ => False | _ => True end) *
      (forall i u args md id, A = tInd i u args -> declared_inductive Σ i md id -> eta_record id = false)).
 Proof.
   destruct A; try solve [refine (Some (I, _)); intros; discriminate].
-  - exact None.
-  - destruct (lookup_inductive Σ ind) as [[md id]|] eqn:lookup; [|exact None].
+  all: try (cbn beta iota; match goal with |- option (False * _) => exact None end).
+  destruct (lookup_inductive Σ ind) as [[md id]|] eqn:lookup; [|exact None].
     assert (declared : declared_inductive Σ ind md id).
     { apply declared_inductive_from_gen. now apply lookup_inductive_declared_gen. }
     refine (when_verified (negb (eta_record id)) _). intro noteta. apply negb_true_iff in noteta.
@@ -214,11 +208,11 @@ Definition normalize_term_neutral (rec : normalization_worker) Γ t A nA s
     (hA : deep_type_whnf Σ Γ A nA s) : option ({n & deep_normal_whnf Σ Γ t n A nA s}).
 Proof.
   destruct (non_eta_type A) as [[nonprod nonrecord]|]; [|exact None].
-  destruct (rec (task_neutral Γ t s)) as [[n A' s' nA' hn hA']|]; [|exact None].
-  refine (when_verified (normal_sort_eqb Σ s s') _). intro sorts.
-  refine (when_verified (normal_form_eqb Σ nA nA') _). intro types.
+  destruct (rec (task_neutral Γ t s)) as [[n A' s' nA' hn hA' whA']|]; [|exact None].
+  destruct (Classes.eq_dec (relevance_of_sort s) (relevance_of_sort s')) as [sorts|]; [|exact None].
+  refine (when_verified (normal_type_el_eqb Σ s nA s' nA') _). intro types.
   exact (Some (existT _ n (dn_normal_neutral Σ Γ t A n nA s A' nA' s'
-    sorts hA nonprod nonrecord hn (lift_computed_type Γ A' nA' s' hA') types))).
+    sorts hA nonprod nonrecord hn (lift_computed_type Γ A' nA' s' hA' whA') types))).
 Defined.
 
 Definition normalize_term_sort (rec : normalization_worker) Γ t S U
@@ -273,10 +267,10 @@ Proof.
   destruct (rec (task_mfix Γ (fix_context ds) ds)) as [[nds hds]|]; [|exact None].
   destruct (rec (task_spine Γ (tCoFix ds idx) decl.(dtype) args s)) as [[nargs [T spine]]|]; [|exact None].
   destruct (rec (task_type Γ T s)) as [[nT hT]|]; [|exact None].
-  refine (when_verified (normal_form_eqb Σ nI nT) _). intro types.
+  refine (when_verified (normal_type_el_eqb Σ s nI s nT) _). intro types.
   exact (Some (existT _ (nfCoFix idx nds nargs)
     (dn_normal_cofix Σ Γ ds idx decl args i u params md id nds nargs T nI s nT s
-      selected declared noteta guarded wellformed hI hds spine hT types (normal_sort_eqb_refl Σ s)))).
+      selected declared noteta guarded wellformed hI hds spine hT types eq_refl))).
 Defined.
 
 Definition normalize_term_ind_other (rec : normalization_worker) Γ t i u params md id nI s
@@ -342,8 +336,10 @@ Definition normalize_term_head_certificate (rec : normalization_worker) j (h : n
   | dn_type_ind Γ i u params md id s nargs declared instance sorted sorts hargs => fun t normal =>
       normalize_term_ind rec Γ t i u params md id (nfInd i (normal_instance u) nargs) s declared
         (dn_type_ind Σ Γ i u params md id s nargs declared instance sorted sorts hargs) normal
-  | dn_type_neutral Γ A nA s s' sr sorted sorts neutral hA equal => fun t normal =>
-      normalize_term_neutral rec Γ t A nA s (dn_type_neutral Σ Γ A nA s s' sr sorted sorts neutral hA equal)
+  | dn_type_neutral Γ A nA s A' nA' Sa sorted hA' neutral hA equal => fun t normal =>
+      normalize_term_neutral rec Γ t A nA s (dn_type_neutral Σ Γ A nA s A' nA' Sa sorted hA' neutral hA equal)
+  (* TODO(lift completeness): a term at a stuck lift is not normalized yet. *)
+  | dn_type_up _ _ _ _ _ _ _ _ _ _ _ _ => fun _ _ => None
   | _ => tt
   end.
 
@@ -366,3 +362,4 @@ Arguments neutral_sort {cf gc Σ Γ t} _.
 Arguments neutral_type_form {cf gc Σ Γ t} _.
 Arguments neutral_derivation {cf gc Σ Γ t} _.
 Arguments neutral_type_derivation {cf gc Σ Γ t} _.
+Arguments neutral_type_head {cf gc Σ Γ t} _.
