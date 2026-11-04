@@ -1738,7 +1738,8 @@ Record view_problem_origin (p : view_problem) : Type := {
   origin_sort : sort;
   origin_right_typed : ∥ typing Σ origin_context p.(problem_right) origin_type ∥;
   origin_type_sorted : ∥ typing Σ origin_context origin_type (tSort origin_sort) ∥;
-  origin_contexts : ∥ conv_ctx Σ p.(problem_context) origin_context ∥
+  origin_contexts : ∥ conv_ctx Σ p.(problem_context) origin_context ∥;
+  origin_sorts : normal_sort_eqb Σ p.(problem_sort) origin_sort = true
 }.
 Global Arguments origin_context {p} _.
 Global Arguments origin_type {p} _.
@@ -1746,12 +1747,36 @@ Global Arguments origin_sort {p} _.
 Global Arguments origin_right_typed {p} _.
 Global Arguments origin_type_sorted {p} _.
 Global Arguments origin_contexts {p} _.
+Global Arguments origin_sorts {p} _.
+
+(** The request and its origin type the same right term at sorts the view has
+    already compared; a lift can raise a type, so two types of one term need
+    not share a sort, and the origin records that this pair does. *)
+Lemma origin_sorts_eqb {s s'} : normal_sort_eqb Σ s s' = true -> compare_sort Σ Conv s s'.
+Proof. intro h. exact (proj1 (normal_sort_eqb_spec _ _ _) h). Qed.
+Lemma origin_sorts_compare {s s'} : compare_sort Σ Conv s s' -> normal_sort_eqb Σ s s' = true.
+Proof. intro h. exact (proj2 (normal_sort_eqb_spec _ _ _) h). Qed.
+Lemma origin_sorts_refl s : normal_sort_eqb Σ s s = true.
+Proof. apply origin_sorts_compare. reflexivity. Qed.
+Lemma origin_sorts_super {s s'} : compare_sort Σ Conv s s' ->
+  normal_sort_eqb Σ (Sort.super s) (Sort.super s') = true.
+Proof. intro h. apply origin_sorts_compare. exact (PCUICConversionBoundary.compare_sort_super' h). Qed.
+Lemma origin_sorts_product {s1 s1' s2 s2'} : compare_sort Σ Conv s1 s1' -> compare_sort Σ Conv s2 s2' ->
+  normal_sort_eqb Σ (Sort.sort_of_product s1 s2) (Sort.sort_of_product s1' s2') = true.
+Proof. intros h1 h2. apply origin_sorts_compare. exact (PCUICConversionBoundary.compare_sort_product' h1 h2). Qed.
+Lemma origin_sorts_instances {u u'} (instances : cmp_universe_instance (compare_universe Σ Conv) u u') s :
+  normal_sort_eqb Σ (subst_instance_sort u s) (subst_instance_sort u' s) = true.
+Proof. apply origin_sorts_compare. apply (PCUICUnivSubstitutionConv.compare_sort_substu _ Conv). exact instances. Qed.
+Lemma recursive_frames_sorts {d d' ds ds'} :
+  recursive_frames_agree (d :: ds) (d' :: ds') = true -> normal_sort_eqb Σ d.(dsort) d'.(dsort) = true.
+Proof. cbn. rewrite !andb_true_iff. intros [[[_ _] sorts] _]. exact sorts. Qed.
 
 Definition view_problem_own_origin (p : view_problem) : view_problem_origin p.
 Proof.
  refine {| origin_context := p.(problem_context); origin_type := p.(problem_type);
    origin_sort := p.(problem_sort); origin_right_typed := p.(problem_right_typed);
-   origin_type_sorted := p.(problem_type_sorted); origin_contexts := _ |}.
+   origin_type_sorted := p.(problem_type_sorted); origin_contexts := _;
+   origin_sorts := origin_sorts_refl _ |}.
  pose proof (typing_context p.(problem_right_typed)) as [context].
  exact (sq (cumul_ctx_pb_refl context)).
 Defined.
@@ -1840,7 +1865,7 @@ Proof.
     (Sort.super sa')
     (app_domain wfΣ own)
     (sort_of_sort_typing (typing_context (app_domain wfΣ own)) wsA')
-    (contexts)).
+    (contexts) (origin_sorts_super sortsA)).
   destruct (compare qD oD ltac:(right; left; reflexivity) ltac:(right; left; reflexivity)) as [domains|e no]; [|exact (domain_failure e no)].
   pose (qC := {| problem_context := Γ ,, vass na sa dom;
     problem_left := cod; problem_right := cod';
@@ -1856,7 +1881,7 @@ Proof.
     (app_codomain wfΣ own)
     (sort_of_sort_typing (typing_context (app_codomain wfΣ own)) wsB')
     (origin_contexts_vass Γ Δ na na' sa sa' dom dom' contexts annots sortsA domains
-      (app_right_domain wfΣ hr sortsA wsA))).
+      (app_right_domain wfΣ hr sortsA wsA)) (origin_sorts_super sortsB)).
   destruct (compare qC oC ltac:(right; right; left; reflexivity) ltac:(right; right; left; reflexivity)) as [codomains|e no]; [|exact (codomain_failure e no)].
   pose (qH := {| problem_context := Γ; problem_left := f; problem_right := f';
     problem_type := tProd na sa sb dom cod;
@@ -1871,7 +1896,7 @@ Proof.
     (Sort.sort_of_product sa' sb')
     (app_head wfΣ own)
     (app_product_sorting wfΣ own)
-    (contexts)).
+    (contexts) (origin_sorts_product sortsA sortsB)).
   destruct (compare qH oH ltac:(left; reflexivity) ltac:(left; reflexivity)) as [heads|e no]; [|exact (head_failure e no)].
   pose (qA := {| problem_context := Γ; problem_left := a; problem_right := a';
     problem_type := dom; problem_sort := sa; problem_kind := CompareValue;
@@ -1884,7 +1909,7 @@ Proof.
     (sa')
     (app_argument wfΣ own)
     (app_domain wfΣ own)
-    (contexts)).
+    (contexts) (origin_sorts_compare sortsA)).
   destruct (compare qA oA ltac:(right; right; right; reflexivity) ltac:(right; right; right; reflexivity)) as [arguments|e no];
     [|exact (argument_failure e no)].
   exact (ConvSuccess (app_conversion wfΣ hl annots sortsA wsA' sortsB wsB'
@@ -1964,7 +1989,7 @@ Proof.
     problem_right_typed := prod_right_domain wfΣ hr sortsA wsA;
     problem_type_sorted := sort_of_sort_typing (typing_context hl) wsA |}).
   pose (oD := @Build_view_problem_origin qD Δ (tSort sa') (Sort.super sa')
-    (prod_domain wfΣ own) (sort_of_sort_typing (typing_context (prod_domain wfΣ own)) wsA') contexts).
+    (prod_domain wfΣ own) (sort_of_sort_typing (typing_context (prod_domain wfΣ own)) wsA') contexts (origin_sorts_super sortsA)).
   destruct (compare qD oD ltac:(left; reflexivity) ltac:(left; reflexivity)) as [domains|e no].
   2: { refine (ConvError (original_error (tProd na sa sb dom cod) (tProd na' sa' sb' dom' cod') e) _).
        intro converted. exact (no (fst (prod_components_conversion_inverse wfΣ hInj hl hr converted))). }
@@ -1978,7 +2003,7 @@ Proof.
   pose (oC := @Build_view_problem_origin qC (Δ ,, vass na' sa' dom') (tSort sb') (Sort.super sb')
     (prod_codomain wfΣ own) (sort_of_sort_typing (typing_context (prod_codomain wfΣ own)) wsB')
     (origin_contexts_vass Γ Δ na na' sa sa' dom dom' contexts annots sortsA domains
-      (prod_right_domain wfΣ hr sortsA wsA))).
+      (prod_right_domain wfΣ hr sortsA wsA)) (origin_sorts_super sortsB)).
   destruct (compare qC oC ltac:(right; reflexivity) ltac:(right; reflexivity)) as [codomains|e no].
   2: { refine (ConvError (original_error (tProd na sa sb dom cod) (tProd na' sa' sb' dom' cod') e) _).
        intro converted. exact (no (prod_codomains_conversion_inverse hl hr annots sortsA sortsB converted)). }
@@ -9735,7 +9760,7 @@ Proof.
    problem_right_typed := typed; problem_type_sorted := p.(problem_type_sorted) |}).
  refine {| origin_request := q;
    request_origin := @Build_view_problem_origin q origin.(origin_context) origin.(origin_type)
-     origin.(origin_sort) own origin.(origin_type_sorted) origin.(origin_contexts) |}.
+     origin.(origin_sort) own origin.(origin_type_sorted) origin.(origin_contexts) origin.(origin_sorts) |}.
 Defined.
 Lemma origin_after_right_step_lower parent u own converted
     (step : ∥ C.whred1 Σ parent.(request_origin).(origin_context)
@@ -9773,7 +9798,7 @@ Definition origin_after_left_step (parent : origin_view_problem) u
     request_origin := @Build_view_problem_origin q parent.(request_origin).(origin_context)
       parent.(request_origin).(origin_type) parent.(request_origin).(origin_sort)
       parent.(request_origin).(origin_right_typed) parent.(request_origin).(origin_type_sorted)
-      parent.(request_origin).(origin_contexts) |}.
+      parent.(request_origin).(origin_contexts) parent.(request_origin).(origin_sorts) |}.
 Lemma origin_after_left_step_lower parent u typed
     (step : ∥ C.whred1 Σ parent.(origin_request).(problem_context) parent.(origin_request).(problem_left) u ∥)
     (converted : ∥ cumulSpec0 typing Σ parent.(origin_request).(problem_context) Conv
@@ -9948,7 +9973,7 @@ Proof.
     (Sort.super sa')
     (app_domain wfΣ own)
     (sort_of_sort_typing (typing_context (app_domain wfΣ own)) wsA')
-    (contexts)).
+    (contexts) (origin_sorts_super sortsA)).
   destruct (retained_value_decision qD eq_refl (compare qD oD ltac:(right; left; reflexivity) ltac:(right; left; reflexivity))) as [domains|e no]; [|exact (inr (original_error (tApp na sa sb dom cod f a) (tApp na' sa' sb' dom' cod' f' a') e, fun agreement => no (fst (fst (recursive_application_components agreement)))))].
   pose (qC := {| problem_context := Γ ,, vass na sa dom;
     problem_left := cod; problem_right := cod';
@@ -9964,7 +9989,7 @@ Proof.
     (app_codomain wfΣ own)
     (sort_of_sort_typing (typing_context (app_codomain wfΣ own)) wsB')
     (origin_contexts_vass Γ Δ na na' sa sa' dom dom' contexts annots sortsA domains
-      (app_right_domain wfΣ hr sortsA wsA))).
+      (app_right_domain wfΣ hr sortsA wsA)) (origin_sorts_super sortsB)).
   destruct (retained_value_decision qC eq_refl (compare qC oC ltac:(right; right; left; reflexivity) ltac:(right; right; left; reflexivity))) as [codomains|e no]; [|exact (inr (original_error (tApp na sa sb dom cod f a) (tApp na' sa' sb' dom' cod' f' a') e, fun agreement => no (recursive_application_codomains qC.(problem_left_typed) qC.(problem_right_typed) agreement)))].
   pose (qH := {| problem_context := Γ; problem_left := f; problem_right := f';
     problem_type := tProd na sa sb dom cod;
@@ -9979,7 +10004,7 @@ Proof.
     (Sort.sort_of_product sa' sb')
     (app_head wfΣ own)
     (app_product_sorting wfΣ own)
-    (contexts)).
+    (contexts) (origin_sorts_product sortsA sortsB)).
   destruct (compare qH oH ltac:(left; reflexivity) ltac:(left; reflexivity)) as [decision|neutral e no].
   2: { exact (inr (original_error (tApp na sa sb dom cod f a) (tApp na' sa' sb' dom' cod' f' a') e, fun agreement => no (fst (snd (recursive_application_components agreement))))). }
   destruct decision as [heads|e no]; [|exact (inr (original_error (tApp na sa sb dom cod f a) (tApp na' sa' sb' dom' cod' f' a') e, fun agreement => no (application_head_conversion_of_agreement agreement)))].
@@ -9994,7 +10019,7 @@ Proof.
     (sa')
     (app_argument wfΣ own)
     (app_domain wfΣ own)
-    (contexts)).
+    (contexts) (origin_sorts_compare sortsA)).
   destruct (retained_value_decision qA eq_refl (compare qA oA ltac:(right; right; right; reflexivity) ltac:(right; right; right; reflexivity))) as [arguments|e no];
     [|exact (inr (original_error (tApp na sa sb dom cod f a) (tApp na' sa' sb' dom' cod' f' a') e, fun agreement => no (snd (snd (recursive_application_components agreement)))))].
   exact (inl (app_conversion wfΣ hl annots sortsA wsA' sortsB wsB'
@@ -11850,7 +11875,7 @@ Proof.
     problem_right_typed := prod_right_domain wfΣ hr sortsA wsA;
     problem_type_sorted := sort_of_sort_typing (typing_context hl) wsA |}).
   pose (oD := @Build_view_problem_origin qD Δ (tSort sa') (Sort.super sa')
-    (prod_domain wfΣ own) (sort_of_sort_typing (typing_context (prod_domain wfΣ own)) wsA') contexts).
+    (prod_domain wfΣ own) (sort_of_sort_typing (typing_context (prod_domain wfΣ own)) wsA') contexts (origin_sorts_super sortsA)).
   destruct (compare qD oD ltac:(left; reflexivity) ltac:(left; reflexivity)) as [[domains|e no]|]; [| |exact None].
   2: { refine (Some (ConvError (original_error (tProd na sa sb dom cod) (tProd na' sa' sb' dom' cod') e) _)).
        intro converted. exact (no (fst (prod_components_conversion_inverse wfΣ hInj hl hr converted))). }
@@ -11864,7 +11889,7 @@ Proof.
   pose (oC := @Build_view_problem_origin qC (Δ ,, vass na' sa' dom') (tSort sb') (Sort.super sb')
     (prod_codomain wfΣ own) (sort_of_sort_typing (typing_context (prod_codomain wfΣ own)) wsB')
     (origin_contexts_vass Γ Δ na na' sa sa' dom dom' contexts annots sortsA domains
-      (prod_right_domain wfΣ hr sortsA wsA))).
+      (prod_right_domain wfΣ hr sortsA wsA)) (origin_sorts_super sortsB)).
   destruct (compare qC oC ltac:(right; reflexivity) ltac:(right; reflexivity)) as [[codomains|e no]|]; [| |exact None].
   2: { refine (Some (ConvError (original_error (tProd na sa sb dom cod) (tProd na' sa' sb' dom' cod') e) _)).
        intro converted. exact (no (prod_codomains_conversion_inverse hl hr annots sortsA sortsB converted)). }
@@ -11970,7 +11995,7 @@ Proof.
     (Sort.super sa')
     (app_domain wfΣ own)
     (sort_of_sort_typing (typing_context (app_domain wfΣ own)) wsA')
-    (contexts)).
+    (contexts) (origin_sorts_super sortsA)).
   destruct (option_map (retained_value_decision qD eq_refl) (compare qD oD ltac:(right; left; reflexivity) ltac:(right; left; reflexivity))) as [[domains|e no]|]; [| |exact None].
   2: { exact (Some (inr (original_error (tApp na sa sb dom cod f a) (tApp na' sa' sb' dom' cod' f' a') e, fun agreement => no (fst (fst (recursive_application_components agreement)))))). }
   pose (qC := {| problem_context := Γ ,, vass na sa dom;
@@ -11987,7 +12012,7 @@ Proof.
     (app_codomain wfΣ own)
     (sort_of_sort_typing (typing_context (app_codomain wfΣ own)) wsB')
     (origin_contexts_vass Γ Δ na na' sa sa' dom dom' contexts annots sortsA domains
-      (app_right_domain wfΣ hr sortsA wsA))).
+      (app_right_domain wfΣ hr sortsA wsA)) (origin_sorts_super sortsB)).
   destruct (option_map (retained_value_decision qC eq_refl) (compare qC oC ltac:(right; right; left; reflexivity) ltac:(right; right; left; reflexivity))) as [[codomains|e no]|]; [| |exact None].
   2: { exact (Some (inr (original_error (tApp na sa sb dom cod f a) (tApp na' sa' sb' dom' cod' f' a') e, fun agreement => no (recursive_application_codomains qC.(problem_left_typed) qC.(problem_right_typed) agreement)))). }
   pose (qH := {| problem_context := Γ; problem_left := f; problem_right := f';
@@ -12003,7 +12028,7 @@ Proof.
     (Sort.sort_of_product sa' sb')
     (app_head wfΣ own)
     (app_product_sorting wfΣ own)
-    (contexts)).
+    (contexts) (origin_sorts_product sortsA sortsB)).
   destruct (compare qH oH ltac:(left; reflexivity) ltac:(left; reflexivity)) as [[decision|neutral e no]|]; [| |exact None].
   2: { exact (Some (inr (original_error (tApp na sa sb dom cod f a) (tApp na' sa' sb' dom' cod' f' a') e, fun agreement => no (fst (snd (recursive_application_components agreement)))))). }
   destruct decision as [heads|e no]; [|exact (Some (inr (original_error (tApp na sa sb dom cod f a) (tApp na' sa' sb' dom' cod' f' a') e, fun agreement => no (application_head_conversion_of_agreement agreement))))].
@@ -12018,7 +12043,7 @@ Proof.
     (sa')
     (app_argument wfΣ own)
     (app_domain wfΣ own)
-    (contexts)).
+    (contexts) (origin_sorts_compare sortsA)).
   destruct (option_map (retained_value_decision qA eq_refl) (compare qA oA ltac:(right; right; right; reflexivity) ltac:(right; right; right; reflexivity))) as [[arguments|e no]|]; [| |exact None].
   2: { exact (Some (inr (original_error (tApp na sa sb dom cod f a) (tApp na' sa' sb' dom' cod' f' a') e, fun agreement => no (snd (snd (recursive_application_components agreement)))))). }
   exact (Some (inl (app_conversion wfΣ hl annots sortsA wsA' sortsB wsB'
@@ -12334,7 +12359,7 @@ Proof.
    problem_left_typed := base.(problem_left_typed); problem_right_typed := rightTyped;
    problem_type_sorted := base.(problem_type_sorted) |}).
  refine {| origin_request := q; request_origin := @Build_view_problem_origin q
-   (parent.(request_origin).(origin_context) ,, vass na' sa' dom') cod' sb' _ _ _ |}.
+   (parent.(request_origin).(origin_context) ,, vass na' sa' dom') cod' sb' _ _ _ (origin_sorts_compare sortsB) |}.
  - pose proof parent.(request_origin).(origin_right_typed) as typed.
    pose proof parent.(request_origin).(origin_type_sorted) as sorted. rewrite own_shape in typed, sorted.
    exact (eta_expansion_typing wfΣ sorted typed).
@@ -12454,20 +12479,21 @@ Arguments retained_argument_typed {parent Γ target} _.
 Arguments retained_argument_sorted {parent Γ target} _.
 Arguments retained_argument_lower {parent Γ target} _ _ _.
 
-Fixpoint find_retained_argument_prefix parent Γ target Δ tel s args
+Fixpoint find_retained_argument_prefix parent Γ target wanted Δ tel s args
     (hsub : ∥ conv_subslet2 (Σ := Σ) Γ s s Δ Δ ∥)
     (hwf : ∥ wf_local Σ (Γ ,,, Δ ,,, List.rev tel) ∥)
     (typed : ∥ ctx_inst (typing Σ) Γ args (subst_telescope s 0 tel) ∥)
     (covered : retained_args_covered parent Γ args (subst_telescope s 0 tel))
     (supported : view_problem_supported parent) {struct tel} :
-  option (retained_argument parent Γ target).
+  option (sigT (fun argument : retained_argument parent Γ target =>
+    normal_sort_eqb Σ wanted argument.(retained_argument_sort) = true)).
 Proof.
  destruct tel as [|decl tel]; [exact None|].
  pose (support := retained_telescope_support Γ parent).
  pose proof (current := ctx_inst_cons_move typed).
  pose proof (cover := telescope_covered_cons_move support s decl tel args covered).
  destruct decl as [na [body|] T sd].
- - refine (find_retained_argument_prefix parent Γ target (Δ ,, vdef na sd body T) tel
+ - refine (find_retained_argument_prefix parent Γ target wanted (Δ ,, vdef na sd body T) tel
      (subst0 s body :: s) args
      (prefix_extend_def wfΣ hsub (prefix_head_let hwf))
      (prefix_tail_wf hwf) (ctx_inst_prefix_move (ctx_inst_def_tail current)) _ supported).
@@ -12477,18 +12503,19 @@ Proof.
  - destruct args as [|a args].
    { exfalso. destruct current as [missing]. depelim missing. }
    pose (ha := ctx_inst_ass_head current).
-   destruct (eqb a target) eqn:same.
-   + refine (Some {| retained_argument_type := subst0 s T;
+   destruct (eqb a target && normal_sort_eqb Σ wanted sd) eqn:same.
+   + destruct (andb_prop _ _ same) as [sameTerm sameSort].
+     refine (Some (existT _ {| retained_argument_type := subst0 s T;
        retained_argument_sort := sd; retained_argument_typed := _;
        retained_argument_sorted := prefix_left_sorting wfΣ hsub (prefix_head_sorted hwf);
-       retained_argument_lower := _ |}).
-     * now rewrite <- (eqb_eq _ _ same).
+       retained_argument_lower := _ |} sameSort)).
+     * now rewrite <- (eqb_eq _ _ sameTerm).
      * intros q shape. apply (retained_args_head parent Γ na sd (subst0 s T) a args
          (subst_telescope s 1 tel) cover supported q).
-       now rewrite (eqb_eq _ _ same).
+       now rewrite (eqb_eq _ _ sameTerm).
    + assert (reflected : ∥ cumulSpec0 typing Σ Γ Conv a a (subst0 s T) ∥).
      { destruct ha as [ha]. exact (sq (cumul_Refl typing Σ Γ Conv a _ ha)). }
-     refine (find_retained_argument_prefix parent Γ target (Δ ,, vass na sd T) tel
+     refine (find_retained_argument_prefix parent Γ target wanted (Δ ,, vass na sd T) tel
        (a :: s) args (prefix_extend hsub ha ha reflected) (prefix_tail_wf hwf)
        (ctx_inst_prefix_move (ctx_inst_ass_tail current)) _ supported).
      exact (telescope_covered_prefix_move support a s tel args
@@ -12496,13 +12523,15 @@ Proof.
          (subst_telescope s 1 tel) cover)).
 Defined.
 
-Definition find_retained_argument parent Γ target tel args
+Definition find_retained_argument parent Γ target wanted tel args
     (hwf : ∥ wf_local Σ (Γ ,,, List.rev tel) ∥)
     (typed : ∥ ctx_inst (typing Σ) Γ args tel ∥)
     (covered : retained_args_covered parent Γ args tel)
-    (supported : view_problem_supported parent) : option (retained_argument parent Γ target).
+    (supported : view_problem_supported parent) :
+  option (sigT (fun argument : retained_argument parent Γ target =>
+    normal_sort_eqb Σ wanted argument.(retained_argument_sort) = true)).
 Proof.
- refine (find_retained_argument_prefix parent Γ target [] tel [] args
+ refine (find_retained_argument_prefix parent Γ target wanted [] tel [] args
    conv_subslet2_empty hwf (ctx_inst_empty_move typed) _ supported).
  rewrite subst_telescope_empty. exact covered.
 Defined.
@@ -12524,8 +12553,8 @@ Proof.
  assert (right_supported : view_problem_supported (origin_problem parent.(request_origin))).
  { destruct supported as [[cert [l [r [eq [hl hr]]]]]]. exact (sq (existT _ r hr)). }
  destruct (find_retained_argument (origin_problem parent.(request_origin))
-   parent.(request_origin).(origin_context) a' ownTel ownArgs ownWf ownTyped ownCovered right_supported)
-   as [argument|]; [|exact None].
+   parent.(request_origin).(origin_context) a' sd ownTel ownArgs ownWf ownTyped ownCovered right_supported)
+   as [[argument sameSort]|]; [|exact None].
  pose (q := {| problem_context := parent.(origin_request).(problem_context);
    problem_left := a; problem_right := a'; problem_type := B; problem_sort := sd;
    problem_kind := CompareValue; problem_left_typed := ha;
@@ -12533,7 +12562,7 @@ Proof.
  pose (origin := @Build_view_problem_origin q parent.(request_origin).(origin_context)
    argument.(retained_argument_type) argument.(retained_argument_sort)
    argument.(retained_argument_typed) argument.(retained_argument_sorted)
-   parent.(request_origin).(origin_contexts)).
+   parent.(request_origin).(origin_contexts) sameSort).
  pose (child := {| origin_request := q; request_origin := origin |}).
  assert (lower : origin_forest_lt child parent).
  { apply (origin_forest_components_lower child parent supported).
@@ -12990,7 +13019,7 @@ Proof.
      destruct wfΣ as [w]. apply sq.
      exact (conv_ctx_trans (wfΣ := w) wfLeft wfRight branches extended). }
    pose (origin := @Build_view_problem_origin q (Δ ,,, ownCbty.1) ownCbty.2 p'.(psort)
-     (branch_body_typing judgeOwn).1 (branch_body_typing judgeOwn).2.1 contexts).
+     (branch_body_typing judgeOwn).1 (branch_body_typing judgeOwn).2.1 contexts (origin_sorts_compare sorts)).
    pose (child := {| origin_request := q; request_origin := origin |}).
    assert (lower : origin_forest_lt child parent).
    { assert (left_supported : view_problem_supported parent.(origin_request)).
@@ -13086,7 +13115,7 @@ Proof.
  pose (originS := @Build_view_problem_origin qS Δ
    (tInd ci.(ci_ind) p'.(puinst) (p'.(pparams) ++ p'.(pindices)))
    (subst_instance_sort p'.(puinst) id.(ind_sort)) (case_scrutinee wfΣ declared own)
-   (case_scrutinee_sorting wfΣ declared own) parent.(request_origin).(origin_contexts)).
+   (case_scrutinee_sorting wfΣ declared own) parent.(request_origin).(origin_contexts) (origin_sorts_instances instances _)).
  pose (childS := {| origin_request := qS; request_origin := originS |}).
  assert (lowerS : origin_forest_lt childS parent).
  { apply (origin_forest_components_lower childS parent supported).
@@ -13128,7 +13157,7 @@ Proof.
    exact (conv_ctx_trans (wfΣ := w) (typing_wf_local left) (typing_wf_local right) predicates extended). }
  pose (originR := @Build_view_problem_origin qR
    (Δ ,,, case_predicate_context ci.(ci_ind) md id p') (tSort p'.(psort)) (Sort.super p'.(psort))
-   (case_return wfΣ declared own) (case_return_sorting wfΣ declared own) returnContexts).
+   (case_return wfΣ declared own) (case_return_sorting wfΣ declared own) returnContexts (origin_sorts_super sorts)).
  pose (childR := {| origin_request := qR; request_origin := originR |}).
  assert (lowerR : origin_forest_lt childR parent).
  { apply (origin_forest_components_lower childR parent supported).
@@ -13211,7 +13240,7 @@ Proof.
    request_origin := @Build_view_problem_origin q parent.(request_origin).(origin_context)
      parent.(request_origin).(origin_type) parent.(request_origin).(origin_sort)
      parent.(request_origin).(origin_right_typed) parent.(request_origin).(origin_type_sorted)
-     parent.(request_origin).(origin_contexts) |}.
+     parent.(request_origin).(origin_contexts) parent.(request_origin).(origin_sorts) |}.
 Defined.
 
 Lemma origin_after_left_type_step_lower parent A left right sorted
@@ -13242,7 +13271,7 @@ Definition origin_after_right_type_step parent A
       (tSort parent.(request_origin).(origin_sort)) ∥) : origin_view_problem :=
   {| origin_request := parent.(origin_request);
      request_origin := @Build_view_problem_origin parent.(origin_request) parent.(request_origin).(origin_context)
-       A parent.(request_origin).(origin_sort) typed sorted parent.(request_origin).(origin_contexts) |}.
+       A parent.(request_origin).(origin_sort) typed sorted parent.(request_origin).(origin_contexts) parent.(request_origin).(origin_sorts) |}.
 
 Lemma origin_after_right_type_step_lower parent A typed sorted
     (step : ∥ C.whred1 Σ parent.(request_origin).(origin_context) parent.(request_origin).(origin_type) A ∥)
@@ -13514,7 +13543,7 @@ Proof.
    problem_type_sorted := proj_scrutinee_sorting wfΣ declared ht |}).
  pose (origin := @Build_view_problem_origin q Δ (tInd p.(proj_ind) inst' pars')
    (subst_instance_sort inst' id.(ind_sort)) (proj_scrutinee wfΣ declared own)
-   (proj_scrutinee_sorting wfΣ declared own) parent.(request_origin).(origin_contexts)).
+   (proj_scrutinee_sorting wfΣ declared own) parent.(request_origin).(origin_contexts) (origin_sorts_instances instances _)).
  pose (child := {| origin_request := q; request_origin := origin |}).
  assert (lower : origin_forest_lt child parent).
  { apply (origin_forest_components_lower child parent supported).
@@ -13599,7 +13628,7 @@ Proof.
       problem_type_sorted := def_sort_typing wfΣ htype |}).
     pose (ownType := def_type_typing (head_squash ownTypes).1).
     pose (origin := @Build_view_problem_origin q Δ (tSort d'.(dsort)) (Sort.super d'.(dsort))
-      ownType (def_sort_typing wfΣ ownType) contexts).
+      ownType (def_sort_typing wfΣ ownType) contexts (origin_sorts_super (origin_sorts_eqb (recursive_frames_sorts frames)))).
     pose (child := {| origin_request := q; request_origin := origin |}).
     assert (lower : origin_forest_lt child parent).
     { apply (origin_forest_components_lower child parent supported).
@@ -13667,7 +13696,7 @@ Proof.
     pose (ownType := def_type_typing (head_squash ownTypes).1).
     pose (origin := @Build_view_problem_origin q (Δ ,,, fix_context mfix')
       (lift0 #|fix_context mfix'| d'.(dtype)) d'.(dsort)
-      ownBody (def_lifted_sorting wfΣ ownBody ownType) bodyContexts).
+      ownBody (def_lifted_sorting wfΣ ownBody ownType) bodyContexts (recursive_frames_sorts frames)).
     pose (child := {| origin_request := q; request_origin := origin |}).
     assert (lower : origin_forest_lt child parent).
     { apply (origin_forest_components_lower child parent supported).
@@ -13992,7 +14021,7 @@ Definition el_domain_request {Γ Δ na sa sb A B na' sa' sb' A' B' sX sY}
     problem_type_sorted := sort_of_sort_typing (typing_context hX) wsA |} in
   {| origin_request := q;
      request_origin := @Build_view_problem_origin q Δ (tSort sa') (Sort.super sa')
-       (prod_domain wfΣ hYo) (sort_of_sort_typing (typing_context hYo) wsA') contexts |}.
+       (prod_domain wfΣ hYo) (sort_of_sort_typing (typing_context hYo) wsA') contexts (origin_sorts_super sorts) |}.
 
 Lemma el_domain_lower {Γ Δ na sa sb A B na' sa' sb' A' B' sX sY} hX hY hYo contexts sorts wsA wsA' certs :
   el_represents (Build_el_state Γ Δ (tProd na sa sb A B) (tProd na' sa' sb' A' B') sX sY hX hYo contexts) certs ->
@@ -14058,7 +14087,7 @@ Definition el_core_request {Γ Δ X Y sX sY}
   {| origin_request := q;
      request_origin := @Build_view_problem_origin q Δ
        (tSort (EC.core_sort Y sY)) (Sort.super (EC.core_sort Y sY))
-       (map_squash EC.core_typing hYo) (sort_of_sort_typing (typing_context hYo) ws') contexts |}.
+       (map_squash EC.core_typing hYo) (sort_of_sort_typing (typing_context hYo) ws') contexts (origin_sorts_super sorts) |}.
 
 Lemma el_core_lower {Γ Δ X Y sX sY} hX hY hYo contexts sorts ws ws'
     (wX : ∥ C.whnf Σ Γ X ∥) (wYo : ∥ C.whnf Σ Δ Y ∥)
@@ -14360,7 +14389,7 @@ Proof.
     (Sort.super sa')
     (app_domain wfΣ own)
     (sort_of_sort_typing (typing_context (app_domain wfΣ own)) wsA')
-    (contexts)).
+    (contexts) (origin_sorts_super sortsA)).
   destruct (option_map (retained_value_decision qD eq_refl) (compare qD oD ltac:(exists (mk_app_annot na sa sb dom cod a); split; [exact member|left; reflexivity])
       ltac:(exists (mk_app_annot na' sa' sb' dom' cod' a'); split; [exact member'|left; reflexivity]))) as [[domains|e no]|]; [| |exact None].
   2: { exact (Some (inr (original_error (tApp na sa sb dom cod f a) (tApp na' sa' sb' dom' cod' f' a') e, fun agreement => no (fst (fst (recursive_application_components agreement)))))). }
@@ -14378,7 +14407,7 @@ Proof.
     (app_codomain wfΣ own)
     (sort_of_sort_typing (typing_context (app_codomain wfΣ own)) wsB')
     (origin_contexts_vass Γ Δ na na' sa sa' dom dom' contexts annots sortsA domains
-      (app_right_domain wfΣ hr sortsA wsA))).
+      (app_right_domain wfΣ hr sortsA wsA)) (origin_sorts_super sortsB)).
   destruct (option_map (retained_value_decision qC eq_refl) (compare qC oC ltac:(exists (mk_app_annot na sa sb dom cod a); split; [exact member|right; left; reflexivity])
       ltac:(exists (mk_app_annot na' sa' sb' dom' cod' a'); split; [exact member'|right; left; reflexivity]))) as [[codomains|e no]|]; [| |exact None].
   2: { exact (Some (inr (original_error (tApp na sa sb dom cod f a) (tApp na' sa' sb' dom' cod' f' a') e, fun agreement => no (recursive_application_codomains qC.(problem_left_typed) qC.(problem_right_typed) agreement)))). }
@@ -14395,7 +14424,7 @@ Proof.
     (Sort.sort_of_product sa' sb')
     (app_head wfΣ own)
     (app_product_sorting wfΣ own)
-    (contexts)).
+    (contexts) (origin_sorts_product sortsA sortsB)).
   destruct (compareHead qH.(problem_left_typed) qH.(problem_right_typed) oH.(origin_right_typed))
     as [[heads|[e no]]|]; [| |exact None].
   2: { exact (Some (inr (e, fun agreement => no (fst (snd (recursive_application_components agreement)))))). }
@@ -14410,7 +14439,7 @@ Proof.
     (sa')
     (app_argument wfΣ own)
     (app_domain wfΣ own)
-    (contexts)).
+    (contexts) (origin_sorts_compare sortsA)).
   destruct (option_map (retained_value_decision qA eq_refl) (compare qA oA ltac:(exists (mk_app_annot na sa sb dom cod a); split; [exact member|right; right; reflexivity])
       ltac:(exists (mk_app_annot na' sa' sb' dom' cod' a'); split; [exact member'|right; right; reflexivity]))) as [[arguments|e no]|]; [| |exact None].
   2: { exact (Some (inr (original_error (tApp na sa sb dom cod f a) (tApp na' sa' sb' dom' cod' f' a') e, fun agreement => no (snd (snd (recursive_application_components agreement)))))). }
@@ -14492,7 +14521,7 @@ Proof.
     (Sort.super sa')
     (app_domain wfΣ own)
     (sort_of_sort_typing (typing_context (app_domain wfΣ own)) wsA')
-    (contexts)).
+    (contexts) (origin_sorts_super sortsA)).
   destruct (option_map (retained_value_decision qD eq_refl) (compare qD oD ltac:(exists (mk_app_annot na sa sb dom cod a); split; [exact member|left; reflexivity])
       ltac:(exists (mk_app_annot na' sa' sb' dom' cod' a'); split; [exact member'|left; reflexivity]))) as [[domains|e no]|]; [| |exact None].
   2: { exact (Some (inr (original_error (tApp na sa sb dom cod f a) (tApp na' sa' sb' dom' cod' f' a') e, fun agreement => no (fst (fst (recursive_application_components agreement)))))). }
@@ -14524,7 +14553,7 @@ Proof.
     (sa')
     (app_argument wfΣ own)
     (app_domain wfΣ own)
-    (contexts)).
+    (contexts) (origin_sorts_compare sortsA)).
   destruct (option_map (retained_value_decision qA eq_refl) (compare qA oA ltac:(exists (mk_app_annot na sa sb dom cod a); split; [exact member|right; right; reflexivity])
       ltac:(exists (mk_app_annot na' sa' sb' dom' cod' a'); split; [exact member'|right; right; reflexivity]))) as [[arguments|e no]|]; [| |exact None].
   2: { exact (Some (inr (original_error (tApp na sa sb dom cod f a) (tApp na' sa' sb' dom' cod' f' a') e, fun agreement => no (snd (snd (recursive_application_components agreement)))))). }
@@ -14878,7 +14907,7 @@ Definition origin_neutral_problem (p : origin_view_problem) : origin_view_proble
  {| origin_request := neutral_problem p.(origin_request);
     request_origin := @Build_view_problem_origin (neutral_problem p.(origin_request))
       p.(request_origin).(origin_context) p.(request_origin).(origin_type) p.(request_origin).(origin_sort)
-      p.(request_origin).(origin_right_typed) p.(request_origin).(origin_type_sorted) p.(request_origin).(origin_contexts) |}.
+      p.(request_origin).(origin_right_typed) p.(request_origin).(origin_type_sorted) p.(request_origin).(origin_contexts) p.(request_origin).(origin_sorts) |}.
 Lemma origin_neutral_problem_lower (p : origin_view_problem)
  (value : p.(origin_request).(problem_kind) = CompareValue)
  (nonproof : Sort.is_sprop p.(origin_request).(problem_sort) = false)
@@ -15283,7 +15312,7 @@ Proof.
     problem_right_typed := retarget_sort wfΣ (prim_array_type_typed hu) (universe_eqb_sorts eU) wsA;
     problem_type_sorted := sort_of_sort_typing (typing_context ht) wsA |}).
   pose (oT := @Build_view_problem_origin qT Δ (tSort (sType a'.(array_universe))) (Sort.super (sType a'.(array_universe)))
-    (prim_array_type_typed own) (sort_of_sort_typing (typing_context own) wsA') parent.(request_origin).(origin_contexts)).
+    (prim_array_type_typed own) (sort_of_sort_typing (typing_context own) wsA') parent.(request_origin).(origin_contexts) (origin_sorts_super (universe_eqb_sorts eU))).
   destruct (later {| origin_request := qT; request_origin := oT |}
     (select qT oT (or_introl eq_refl) (or_introl eq_refl))) as [resT|]; [|exact None].
   destruct (retained_value_decision qT eq_refl resT) as [convT|eT noT].
@@ -15295,7 +15324,7 @@ Proof.
     problem_right_typed := retype_by_conv (prim_array_default_typed hu) convT (prim_array_type_typed ht);
     problem_type_sorted := prim_array_type_typed ht |}).
   pose (oD := @Build_view_problem_origin qD Δ a'.(array_type) (sType a'.(array_universe))
-    (prim_array_default_typed own) (prim_array_type_typed own) parent.(request_origin).(origin_contexts)).
+    (prim_array_default_typed own) (prim_array_type_typed own) parent.(request_origin).(origin_contexts) (origin_sorts_compare (universe_eqb_sorts eU))).
   destruct (later {| origin_request := qD; request_origin := oD |}
     (select qD oD (or_intror (or_introl eq_refl)) (or_intror (or_introl eq_refl)))) as [resD|]; [|exact None].
   destruct (retained_value_decision qD eq_refl resD) as [convD|eD noD].
@@ -15309,7 +15338,7 @@ Proof.
           problem_right_typed := retype_by_conv (prim_array_value_typed hu w hw) convT (prim_array_type_typed ht);
           problem_type_sorted := prim_array_type_typed ht |} in
       let oV := @Build_view_problem_origin qV Δ a'.(array_type) (sType a'.(array_universe))
-            (prim_array_value_typed own w hw) (prim_array_type_typed own) parent.(request_origin).(origin_contexts) in
+            (prim_array_value_typed own w hw) (prim_array_type_typed own) parent.(request_origin).(origin_contexts) (origin_sorts_compare (universe_eqb_sorts eU)) in
       option_map (retained_value_decision qV eq_refl)
         (later {| origin_request := qV; request_origin := oV |}
           (select qV oV (or_intror (or_intror (ex_intro _ v (conj hv eq_refl))))
