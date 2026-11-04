@@ -124,7 +124,8 @@ Arguments ConvError {P} _ _.
 Definition conversion_answer {P} (r : conversion_result P) : bool :=
   match r with ConvSuccess _ => true | ConvError _ _ => false end.
 
-Context (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥) (hHeads : ∥ DeclarativeNeutralInjectivity Σ ∥).
+Context (wfΣ : ∥ wf Σ ∥) (hInj : ∥ Property1 Σ ∥) (hHeads : ∥ DeclarativeNeutralInjectivity Σ ∥)
+  (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥).
 
 (** Acceptance only needs well-formedness and constructor injectivity, and
     needs them only propositionally. *)
@@ -138,15 +139,14 @@ Theorem compare_normalizations_sound {Γ t u A s s'}
 Proof.
   intro e. sq.
   eapply (ComputationalComparison.comp_deep_normal_comparison_sound
-    wfΣ hInj hHeads left.(normalization_derivation) right.(normalization_derivation) e).
+    wfΣ hNorm hInj hHeads left.(normalization_derivation) right.(normalization_derivation) e).
   - exact (ComputationalComparison.comp_sorted_at_here hAs).
   - exact (ComputationalComparison.comp_sorted_at_here hAs').
   - exact ht.
   - exact hu.
 Qed.
 
-Context (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
-  (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥).
+Context (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥).
 
 Theorem compare_normalizations_complete {Γ t u A s s'}
     (ht : ∥ typing Σ Γ t A ∥) (hu : ∥ typing Σ Γ u A ∥)

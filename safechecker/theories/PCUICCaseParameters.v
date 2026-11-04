@@ -73,6 +73,8 @@ Proof.
       split; [exact same_md|]. split; [exact same_id|exact (eq_sym same_cd)]. }
     destruct same as [-> [-> ->]]. assumption.
   - eauto.
+  - eauto.
+  - eauto.
 Qed.
 
 Section CaseParameters.
