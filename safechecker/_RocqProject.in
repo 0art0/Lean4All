@@ -6,6 +6,8 @@
 -R ../template-pcuic/theories MetaRocq.TemplatePCUIC
 -R ../export/theories MetaRocq.Export
 
+theories/UniformPrefixSelection.v
+theories/UniformPrefixSelectionTests.v
 theories/PCUICEqualityDec.v
 theories/TemplateSyntaxEquality.v
 theories/TemplateConversion.v

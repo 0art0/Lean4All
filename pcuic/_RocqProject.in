@@ -3,6 +3,9 @@
 -R ../common/theories MetaRocq.Common
 
 theories/PCUICAst.v
+theories/PCUICUniformParameters.v
+theories/PCUICUniformParametersTests.v
+theories/PCUICUniformParametersObstructionTests.v
 theories/Syntax/PCUICAnnotationSkeleton.v
 
 theories/utils/PCUICOnOne.v

@@ -12,6 +12,7 @@ theories/BasicAst.v
 theories/Environment.v
 theories/Reflect.v
 theories/EnvironmentTyping.v
+theories/NestedUniformParameters.v
 theories/EnvironmentReflect.v
 
 theories/LoopChecking/Common.v
