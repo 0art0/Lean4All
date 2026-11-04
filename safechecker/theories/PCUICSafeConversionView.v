@@ -40,12 +40,12 @@ Module EC := PCUICSafeConversionElChains.
 Definition source_head_tag t : nat :=
  match t with
  | tSort _ => 1 | tProd _ _ _ _ _ => 2 | tInd _ _ _ => 3 | tConstruct _ _ _ _ => 4
- | tPrim _ => 7
+ | tPrim _ => 7 | tUp _ _ _ => 8
  | _ => if PCUICNormalSyntax.head_cofix t then 5 else 6 end.
 Definition form_head_tag n : nat :=
  match n with nfSort _ => 1 | nfProd _ _ _ _ _ => 2 | nfInd _ _ _ => 3
  | nfConstruct _ _ _ _ => 4 | nfCoFix _ _ _ => 5
- | nfPrimInt _ | nfPrimFloat _ | nfPrimString _ | nfPrimArray _ _ _ _ => 7 | _ => 6 end.
+ | nfPrimInt _ | nfPrimFloat _ | nfPrimString _ | nfPrimArray _ _ _ _ => 7 | nfUp _ _ _ => 8 | _ => 6 end.
 Lemma form_head_tag_eqb Σ n m (equal : normal_form_eqb Σ n m = true) : form_head_tag n = form_head_tag m.
 Proof. destruct n,m; cbn [normal_form_eqb form_head_tag] in *; try reflexivity; discriminate equal. Qed.
 
@@ -3001,6 +3001,35 @@ Proof.
     right. exists sa. split; [reflexivity|]. exists nD, domain. reflexivity.
   - exists (pack_comparison_certificate codomain). split; [|exact smallerC].
     right. exists sb. split; [reflexivity|]. exists nC, codomain. reflexivity.
+Qed.
+
+(** The core of a stuck lift in weak-head normal form is a strict request
+    below any certificate of the lift: the lift node is dropped. *)
+Lemma retained_lift_core_lower (p : view_problem) s s' X S
+    (value_kind : p.(problem_kind) = CompareValue)
+    (type_eq : p.(problem_type) = tSort S)
+    (nonproof : Sort.is_sprop p.(problem_sort) = false)
+    (head : ∥ C.whnf Σ p.(problem_context) p.(problem_left) ∥)
+    (left_shape : p.(problem_left) = tUp s s' X)
+    (supported : view_problem_supported p) q
+    (qcontext : q.(problem_context) = p.(problem_context))
+    (qleft : q.(problem_left) = X) (qtype : q.(problem_type) = tSort s)
+    (qkind : q.(problem_kind) = CompareValue) :
+    view_problem_retained_lt q p.
+Proof.
+  split; [exact supported|]. intros certificate represented.
+  destruct wfΣ as [w], hNorm as [norm], hInj as [inj].
+  destruct q as [qΓ qt qu qA qs qkind' qht qhu qhAs]. cbn in qcontext, qleft, qtype, qkind. subst.
+  destruct p as [Γ t u A sp kind ht hu hAs]. cbn in *. subst kind A t. destruct head as [head].
+  destruct represented as [[ns [n [nT [normal [relevance ->]]]]]|[S' [type_eq' [n [normal ->]]]]].
+  - destruct (EC.deep_normal_up_core w norm inj _ _ _ _ _ _ _ _ normal
+      (eq_trans relevance nonproof) head) as [n0 [core smaller]].
+    exists (pack_comparison_certificate core). split; [|exact smaller].
+    right. exists s. split; [reflexivity|]. exists n0, core. reflexivity.
+  - cbn in type_eq'. noconf type_eq'.
+    destruct (EC.deep_type_up_core w norm inj _ _ _ _ _ _ normal head) as [n0 [core smaller]].
+    exists (pack_comparison_certificate core). split; [|exact smaller].
+    right. exists s. split; [reflexivity|]. exists n0, core. reflexivity.
 Qed.
 
 Definition neutral_application_requests j (normal : C.certified_derivation Σ j) : Prop :=
@@ -14723,6 +14752,7 @@ Lemma neutral_source_head_tag Γ t (neutral : TypingCertificates.whne Σ Γ t) :
 Proof.
  pose proof (PCUICNormalComplete.normal_derivation_whne_value _ neutral) as [former cofixHead].
  destruct t; cbn [PCUICNormalSyntax.value_former source_head_tag] in *; try discriminate former;
+   try solve [exfalso; exact (PCUICNormalSound.certified_whne_not_up _ _ _ _ _ neutral)];
    rewrite ?cofixHead; reflexivity.
 Qed.
 Lemma cofix_source_head_tag ds idx args : source_head_tag (mkApps (tCoFix ds idx) args) = 5.
@@ -14920,6 +14950,88 @@ Proof.
    eapply neutral_problem_lower; [exact value| |exact supportedR|exact ownPositive|exact right].
    cbn. rewrite (origin_relevance p.(request_origin)). exact nonproof.
 Qed.
+(** ** Two stuck lifts at a sort: equal source and target sorts, and the
+    cores compared at the source sort as a strict request. *)
+Definition try_origin_lifts_optional (guards : typed_view_attempt) (parent : origin_view_problem)
+    (value : parent.(origin_request).(problem_kind) = CompareValue)
+    (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false)
+    (supported : origin_forest_supported parent)
+    (later : forall child, origin_forest_lt child parent -> option (retained_view_result child.(origin_request))) :
+  option (view_problem_result parent.(origin_request)).
+Proof.
+ refine (match parent.(origin_request).(problem_type) as T return
+   parent.(origin_request).(problem_type) = T -> _ with
+ | tSort S0 => fun type_shape => _ | _ => fun _ => None end eq_refl).
+ refine (match parent.(request_origin).(origin_type) as T return
+   parent.(request_origin).(origin_type) = T -> _ with
+ | tSort S1 => fun own_shape => _ | _ => fun _ => None end eq_refl).
+ refine (match parent.(origin_request).(problem_left) as l return
+   parent.(origin_request).(problem_left) = l -> _ with
+ | tUp s s' X => fun left_shape => _ | _ => fun _ => None end eq_refl).
+ refine (match parent.(origin_request).(problem_right) as r return
+   parent.(origin_request).(problem_right) = r -> _ with
+ | tUp t t' Y => fun right_shape => _ | _ => fun _ => None end eq_refl).
+ destruct (guarded_whnf_head_using guards _ _ parent.(origin_request).(problem_left_typed)) as [headL|]; [|exact None].
+ destruct (guarded_whnf_head_using guards _ _ parent.(request_origin).(origin_right_typed)) as [headOwn|]; [|exact None].
+ assert (ownPositive : ∥ declarative_positive_type Σ parent.(request_origin).(origin_context)
+   parent.(request_origin).(origin_type) ∥) by (rewrite own_shape; exact (sq (dpt_sort Σ _ _))).
+ pose proof (origin_whnf_common parent nonproof ownPositive headOwn) as headR.
+ pose proof parent.(origin_request).(problem_left_typed) as hl. rewrite left_shape, type_shape in hl.
+ pose proof parent.(origin_request).(problem_right_typed) as hr. rewrite right_shape, type_shape in hr.
+ pose proof parent.(request_origin).(origin_right_typed) as own. rewrite right_shape, own_shape in own.
+ pose proof headL as wl. rewrite left_shape in wl.
+ pose proof headR as wr. rewrite right_shape in wr.
+ destruct (normal_sort_eqb Σ s t && normal_sort_eqb Σ s' t') eqn:agree.
+ 2: { refine (Some (ConvError (shape_rejection_error (tUp s s' X) (tUp t t' Y)) _)).
+      intro converted. rewrite left_shape, right_shape, type_shape in converted.
+      destruct wfΣ as [w], hNorm as [norm], hInj as [inj], converted as [c], hl as [tl], hr as [tr],
+        wl as [wl], wr as [wr].
+      destruct (EC.stuck_lifts_conversion w norm inj tl tr wl wr c) as [[e e'] _].
+      rewrite e, e' in agree. discriminate agree. }
+ apply andb_prop in agree. destruct agree as [eS eS'].
+ assert (sorts : compare_sort Σ Conv s t) by (apply (normal_sort_eqb_spec Σ); exact eS).
+ pose (hX := map_squash (fun h => fst (PCUICConversionBoundary.inversion_tUp h)) hl).
+ pose (hY := map_squash (fun h => fst (PCUICConversionBoundary.inversion_tUp h)) hr).
+ pose (ownY := map_squash (fun h => fst (PCUICConversionBoundary.inversion_tUp h)) own).
+ assert (ws : wf_sort Σ s) by (destruct wfΣ as [w], hX as [h]; exact (typing_wf_sort w h)).
+ assert (wt : wf_sort Σ t) by (destruct wfΣ as [w], ownY as [h]; exact (typing_wf_sort w h)).
+ pose (q := {| problem_context := parent.(origin_request).(problem_context);
+   problem_left := X; problem_right := Y;
+   problem_type := tSort s; problem_sort := Sort.super s; problem_kind := CompareValue;
+   problem_left_typed := hX;
+   problem_right_typed := retarget_sort wfΣ hY sorts ws;
+   problem_type_sorted := sort_of_sort_typing (typing_context hX) ws |}).
+ pose (o := @Build_view_problem_origin q parent.(request_origin).(origin_context) (tSort t) (Sort.super t)
+   ownY (sort_of_sort_typing (typing_context ownY) wt) parent.(request_origin).(origin_contexts)
+   (origin_sorts_super sorts)).
+ assert (left_supported : view_problem_supported parent.(origin_request)).
+ { destruct supported as [[cert [l [r [eq [hl' hr']]]]]]. exact (sq (existT _ l hl')). }
+ assert (right_supported : view_problem_supported (origin_problem parent.(request_origin))).
+ { destruct supported as [[cert [l [r [eq [hl' hr']]]]]]. exact (sq (existT _ r hr')). }
+ assert (own_nonproof : Sort.is_sprop parent.(request_origin).(origin_sort) = false).
+ { rewrite origin_relevance. exact nonproof. }
+ assert (lower : origin_forest_lt {| origin_request := q; request_origin := o |} parent).
+ { apply (origin_forest_components_lower _ parent supported).
+   - exact (retained_lift_core_lower parent.(origin_request) s s' X S0 value type_shape nonproof
+       headL left_shape left_supported q eq_refl eq_refl eq_refl eq_refl).
+   - exact (retained_lift_core_lower (origin_problem parent.(request_origin)) t t' Y S1 value own_shape
+       own_nonproof headOwn right_shape right_supported (origin_problem o) eq_refl eq_refl eq_refl eq_refl). }
+ destruct (later _ lower) as [answer|]; [|exact None].
+ destruct (retained_value_decision q eq_refl answer) as [cores|e no].
+ - refine (Some (ConvSuccess _)). rewrite left_shape, right_shape, type_shape.
+   destruct wfΣ as [w], cores as [cores], hl as [tl], hr as [tr].
+   destruct (PCUICConversionBoundary.inversion_tUp tl) as [tX [ws' ls]].
+   destruct (PCUICConversionBoundary.inversion_tUp tr) as [tY [wt' lt]].
+   assert (sorts' : compare_sort Σ Conv s' t') by (apply (normal_sort_eqb_spec Σ); exact eS').
+   apply sq. eapply (conversion_retype w); [|exact tl].
+   eapply cumul_Up; try eassumption; exact (typing_wf_sort w tY).
+ - refine (Some (ConvError (original_error (tUp s s' X) (tUp t t' Y) e) _)).
+   intro converted. apply no. rewrite left_shape, right_shape, type_shape in converted.
+   destruct wfΣ as [w], hNorm as [norm], hInj as [inj], converted as [c], hl as [tl], hr as [tr],
+     wl as [wl], wr as [wr].
+   exact (sq (snd (EC.stuck_lifts_conversion w norm inj tl tr wl wr c))).
+Defined.
+
 Definition try_origin_value_neutral (guards : typed_view_attempt) (parent : origin_view_problem)
  (value : parent.(origin_request).(problem_kind) = CompareValue)
  (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false)
@@ -15420,6 +15532,8 @@ let retained_guards := try_origin_type_guards retained_guards parent value nonpr
           | Some answer => Some answer
           | None => match try_origin_products_optional parent value nonproof supported (later retained_guards) with
           | Some answer => Some answer
+          | None => match try_origin_lifts_optional retained_guards parent value nonproof supported (later retained_guards) with
+          | Some answer => Some answer
           | None => match try_origin_prim_optional retained_guards parent value nonproof supported (later retained_guards) with
           | Some answer => Some answer
           | None => match try_origin_value_application_optional retained_guards parent value nonproof supported
@@ -15447,6 +15561,7 @@ let retained_guards := try_origin_type_guards retained_guards parent value nonpr
                 end
               end
             end
+          end
           end
           end
           end
