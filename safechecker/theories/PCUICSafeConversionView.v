@@ -3565,7 +3565,7 @@ Qed.
 Definition cofix_value_requests j (normal : C.certified_derivation Σ j) : Prop :=
   match j with
   | C.nj_normal_whnf Γ t _ A _ _ =>
-      (match A with tProd _ _ _ _ _ => False | _ => True end) ->
+      (match A with tProd _ _ _ _ _ | tUp _ _ _ => False | _ => True end) ->
       (forall i u params md id, A = tInd i u params ->
         declared_inductive Σ i md id -> eta_record id = false) ->
       match decompose_app t with
@@ -3598,12 +3598,13 @@ Proof.
     pose proof (PCUICNormalComplete.normal_derivation_neutral_whne wellformed normal2) as neutral.
     pose proof (cofix_head_not_neutral Γ t neutral) as forbidden.
     destruct (decompose_app t) as [h args]; destruct h; try exact I. contradiction.
+  - intros nonfunction. contradiction.
 Qed.
 
 Lemma retained_normal_neutral_head Γ t A s n nA
     (normal : C.deep_normal_whnf Σ Γ t n A nA s)
     (neutral : ∥ C.whne Σ Γ t ∥)
-    (nonfunction : match A with tProd _ _ _ _ _ => False | _ => True end)
+    (nonfunction : match A with tProd _ _ _ _ _ | tUp _ _ _ => False | _ => True end)
     (nonrecord : forall i u args md id, A = tInd i u args ->
       declared_inductive Σ i md id -> eta_record id = false) :
   exists T S (head : C.deep_neutral Σ Γ t n T S),
@@ -3614,7 +3615,8 @@ Proof.
   unfold C.deep_normal_whnf in normal. depelim normal.
   all: try solve [pose proof (PCUICNormalComplete.whne_not_value_former _ _ neutral) as invalid;
     discriminate invalid].
-  - contradiction.
+  all: try solve [contradiction | exfalso; match goal with
+    h : C.whne _ _ (tUp _ _ _) |- _ => exact (PCUICNormalComplete.whne_not_up _ _ _ _ h) end].
   - specialize (nonrecord ind u params mdecl idecl eq_refl
       (declared_constructor_inductive' d)). congruence.
   - exfalso.
@@ -3630,7 +3632,7 @@ Lemma retained_value_neutral_head Γ t t' A s n nA
     (nonproof : Sort.is_sprop s = false)
     (type_value : ∥ C.whnf Σ Γ A ∥)
     (reduction : ∥ C.whred Σ Γ t t' ∥) (neutral : ∥ C.whne Σ Γ t' ∥)
-    (nonfunction : match A with tProd _ _ _ _ _ => False | _ => True end)
+    (nonfunction : match A with tProd _ _ _ _ _ | tUp _ _ _ => False | _ => True end)
     (nonrecord : forall i u args md id, A = tInd i u args ->
       declared_inductive Σ i md id -> eta_record id = false) :
   exists T S (head : C.deep_neutral Σ Γ t' n T S),
@@ -3661,7 +3663,8 @@ Proof.
   destruct neutral as [neutral]. unfold C.deep_type_whnf in endpoint. depelim endpoint.
   all: try solve [pose proof (PCUICNormalComplete.whne_not_value_former _ _ neutral) as invalid;
     discriminate invalid].
-  exists (tSort s'), S0, endpoint2.
+  all: try solve [exfalso; exact (PCUICNormalComplete.whne_not_up _ _ _ _ neutral)].
+  exists A', S0, endpoint2.
   unfold comparison_certificate_lt in *. eapply Nat.lt_trans; [|exact below].
   apply comparison_certificate_child_smaller.
   unfold comparison_certificate_child.
@@ -3676,7 +3679,7 @@ Lemma retained_request_neutral_head (p : view_problem) t'
     (type_value : p.(problem_kind) = CompareValue ->
       ∥ C.whnf Σ p.(problem_context) p.(problem_type) ∥)
     (nonfunction : p.(problem_kind) = CompareValue ->
-      match p.(problem_type) with tProd _ _ _ _ _ => False | _ => True end)
+      match p.(problem_type) with tProd _ _ _ _ _ | tUp _ _ _ => False | _ => True end)
     (nonrecord : p.(problem_kind) = CompareValue ->
       forall i u args md id, p.(problem_type) = tInd i u args ->
       declared_inductive Σ i md id -> eta_record id = false) :
@@ -3718,7 +3721,7 @@ Lemma retained_application_components (p : view_problem) na sa sb dom cod f arg
     (type_value : p.(problem_kind) = CompareValue ->
       ∥ C.whnf Σ p.(problem_context) p.(problem_type) ∥)
     (nonfunction : p.(problem_kind) = CompareValue ->
-      match p.(problem_type) with tProd _ _ _ _ _ => False | _ => True end)
+      match p.(problem_type) with tProd _ _ _ _ _ | tUp _ _ _ => False | _ => True end)
     (nonrecord : p.(problem_kind) = CompareValue ->
       forall i u args md id, p.(problem_type) = tInd i u args ->
       declared_inductive Σ i md id -> eta_record id = false)
@@ -3744,7 +3747,7 @@ Lemma retained_projection_components (parent : view_problem) p inst params ps c 
     (type_value : parent.(problem_kind) = CompareValue ->
       ∥ C.whnf Σ parent.(problem_context) parent.(problem_type) ∥)
     (nonfunction : parent.(problem_kind) = CompareValue ->
-      match parent.(problem_type) with tProd _ _ _ _ _ => False | _ => True end)
+      match parent.(problem_type) with tProd _ _ _ _ _ | tUp _ _ _ => False | _ => True end)
     (nonrecord : parent.(problem_kind) = CompareValue ->
       forall i u args md id, parent.(problem_type) = tInd i u args ->
       declared_inductive Σ i md id -> eta_record id = false)
@@ -3797,7 +3800,7 @@ Lemma retained_case_requests (parent : view_problem) ci pred c brs
     (type_value : parent.(problem_kind) = CompareValue ->
       ∥ C.whnf Σ parent.(problem_context) parent.(problem_type) ∥)
     (nonfunction : parent.(problem_kind) = CompareValue ->
-      match parent.(problem_type) with tProd _ _ _ _ _ => False | _ => True end)
+      match parent.(problem_type) with tProd _ _ _ _ _ | tUp _ _ _ => False | _ => True end)
     (nonrecord : parent.(problem_kind) = CompareValue ->
       forall i u args md id, parent.(problem_type) = tInd i u args ->
       declared_inductive Σ i md id -> eta_record id = false) :
@@ -3819,7 +3822,7 @@ Lemma retained_case_components (parent : view_problem) ci pred c brs md id
     (type_value : parent.(problem_kind) = CompareValue ->
       ∥ C.whnf Σ parent.(problem_context) parent.(problem_type) ∥)
     (nonfunction : parent.(problem_kind) = CompareValue ->
-      match parent.(problem_type) with tProd _ _ _ _ _ => False | _ => True end)
+      match parent.(problem_type) with tProd _ _ _ _ _ | tUp _ _ _ => False | _ => True end)
     (nonrecord : parent.(problem_kind) = CompareValue ->
       forall i u args md id, parent.(problem_type) = tInd i u args ->
       declared_inductive Σ i md id -> eta_record id = false)
@@ -3869,7 +3872,7 @@ Lemma retained_fix_walks (parent : view_problem) left ds idx args
     (type_value : parent.(problem_kind) = CompareValue ->
       ∥ C.whnf Σ parent.(problem_context) parent.(problem_type) ∥)
     (nonfunction : parent.(problem_kind) = CompareValue ->
-      match parent.(problem_type) with tProd _ _ _ _ _ => False | _ => True end)
+      match parent.(problem_type) with tProd _ _ _ _ _ | tUp _ _ _ => False | _ => True end)
     (nonrecord : parent.(problem_kind) = CompareValue -> forall i u params md id,
       parent.(problem_type) = tInd i u params -> declared_inductive Σ i md id -> eta_record id = false) :
   recursive_walks_covered parent parent.(problem_context) ds args.
@@ -3888,7 +3891,7 @@ Lemma retained_cofix_walks (parent : view_problem) left ds idx args
     (nonproof : Sort.is_sprop parent.(problem_sort) = false)
     (trace : ∥ C.whred Σ parent.(problem_context) parent.(problem_left) left ∥)
     (type_value : ∥ C.whnf Σ parent.(problem_context) parent.(problem_type) ∥)
-    (nonfunction : match parent.(problem_type) with tProd _ _ _ _ _ => False | _ => True end)
+    (nonfunction : match parent.(problem_type) with tProd _ _ _ _ _ | tUp _ _ _ => False | _ => True end)
     (nonrecord : forall i u params md id, parent.(problem_type) = tInd i u params ->
       declared_inductive Σ i md id -> eta_record id = false) :
   recursive_walks_covered parent parent.(problem_context) ds args.
@@ -4068,7 +4071,7 @@ Qed.
 Definition decide_positive_type Γ (T : term) :
     option (declarative_positive_type Σ Γ T).
 Proof.
-  destruct T as [?|?|? ?|s0|? ? ? ? ?|? ? ? ? ? ?|? ? ? ? ? ?|? ? ? ? ? ? ?|? ?
+  destruct T as [?|?|? ?|s0|? ? ?|? ? ? ? ?|? ? ? ? ? ?|? ? ? ? ? ?|? ? ? ? ? ? ?|? ?
     |ind u args|? ? ? ?|? ? ? ?|? ? ? ? ?|? ?|? ?|?].
   all: tryif lazymatch goal with
     | |- option (declarative_positive_type _ _ (tSort _)) => idtac
@@ -4101,7 +4104,7 @@ Defined.
 
 Lemma positive_type_head {Γ A} (positive : ∥ declarative_positive_type Σ Γ A ∥) :
   ∥ C.whnf Σ Γ A ∥ /\
-  (match A with tProd _ _ _ _ _ => False | _ => True end) /\
+  (match A with tProd _ _ _ _ _ | tUp _ _ _ => False | _ => True end) /\
   (forall i u args md id, A = tInd i u args ->
     declared_inductive Σ i md id -> eta_record id = false).
 Proof.
@@ -4120,7 +4123,8 @@ Proof.
   - split; [exact (sq (C.dn_whnf_ne Σ Γ A neutral))|].
     pose proof (PCUICNormalComplete.whne_not_value_former _ _ neutral) as not_former.
     split.
-    + destruct A; cbn in not_former |- *; try discriminate; exact I.
+    + destruct A; cbn in not_former |- *; try discriminate; try exact I.
+      exact (PCUICNormalComplete.whne_not_up _ _ _ _ neutral).
     + intros i u args md id same declared. subst A. discriminate not_former.
 Qed.
 
@@ -4137,19 +4141,19 @@ Definition reject_distinct_constructors {Γ t u A s} (hl : ∥ typing Σ Γ t A 
     option (conversion_error * (∥ cumulSpec0 typing Σ Γ Conv t u A ∥ -> False)).
 Proof.
   destruct (Sort.is_sprop s) eqn:sprop; [exact None|].
-  destruct A as [?|?|? ?|?|? ? ? ? ?|? ? ? ? ? ?|? ? ? ? ? ?|? ? ? ? ? ? ?|? ?
+  destruct A as [?|?|? ?|?|? ? ?|? ? ? ? ?|? ? ? ? ? ?|? ? ? ? ? ?|? ? ? ? ? ? ?|? ?
     |ind result_inst params|? ? ? ?|? ? ? ?|? ? ? ? ?|? ?|? ?|?].
   all: tryif lazymatch type of hl with
     | ∥ typing _ _ _ (tInd _ _ _) ∥ => idtac
     | _ => fail
     end then idtac else exact None.
-  destruct t as [?|?|? ?|?|? ? ? ? ?|? ? ? ? ? ?|? ? ? ? ? ?|? ? ? ? ? ? ?|? ?
+  destruct t as [?|?|? ?|?|? ? ?|? ? ? ? ?|? ? ? ? ? ?|? ? ? ? ? ?|? ? ? ? ? ? ?|? ?
     |? ? ?|left_ind k inst args|? ? ? ?|? ? ? ? ?|? ?|? ?|?].
   all: tryif lazymatch type of hl with
     | ∥ typing _ _ (tConstruct _ _ _ _) _ ∥ => idtac
     | _ => fail
     end then idtac else exact None.
-  destruct u as [?|?|? ?|?|? ? ? ? ?|? ? ? ? ? ?|? ? ? ? ? ?|? ? ? ? ? ? ?|? ?
+  destruct u as [?|?|? ?|?|? ? ?|? ? ? ? ?|? ? ? ? ? ?|? ? ? ? ? ?|? ? ? ? ? ? ?|? ?
     |? ? ?|right_ind k' inst' args'|? ? ? ?|? ? ? ? ?|? ?|? ?|?].
   all: tryif lazymatch type of hr with
     | ∥ typing _ _ (tConstruct _ _ _ _) _ ∥ => idtac
@@ -4272,8 +4276,10 @@ Definition type_formers_disagree (A B : term) : bool :=
   match A, B with
   | tSort s, tSort s' => negb (normal_sort_eqb Σ s s')
   | tProd na sA sB _ _, tProd na' sA' sB' _ _ =>
+      (* the codomain sorts are not compared: a lift moves into a codomain
+         ([cumul_up_Prod]), so convertible products may store different ones *)
       negb (eqb na.(binder_relevance) na'.(binder_relevance)
-        && normal_sort_eqb Σ sA sA' && normal_sort_eqb Σ sB sB')
+        && normal_sort_eqb Σ sA sA')
   | tInd i inst _, tInd j inst' _ =>
       negb (eqb i j && normal_form_eqb Σ (normal_instance inst) (normal_instance inst'))
   | tSort _, tProd _ _ _ _ _ | tSort _, tInd _ _ _
@@ -4339,13 +4345,15 @@ Proof.
   - match goal with h : C.whne Σ Γ A |- _ =>
       pose proof (PCUICNormalComplete.whne_not_value_former _ _ h) as invalid end.
     rewrite formers.1 in invalid. discriminate invalid.
+  - (* two lifts are not compared as type formers *)
+    cbn in different. discriminate different.
 Qed.
 
 Definition reject_disagreeing_types {Γ t u A} (hl : ∥ typing Σ Γ t A ∥)
     (hr : ∥ typing Σ Γ u A ∥) :
     option (conversion_error * (∥ cumulSpec0 typing Σ Γ Conv t u A ∥ -> False)).
 Proof.
-  destruct A as [?|?|? ?|S|? ? ? ? ?|? ? ? ? ? ?|? ? ? ? ? ?|? ? ? ? ? ? ?|? ?
+  destruct A as [?|?|? ?|S|? ? ?|? ? ? ? ?|? ? ? ? ? ?|? ? ? ? ? ?|? ? ? ? ? ? ?|? ?
     |? ? ?|? ? ? ?|? ? ? ?|? ? ? ? ?|? ?|? ?|?].
   all: tryif lazymatch type of hl with
     | ∥ typing _ _ _ (tSort _) ∥ => idtac
@@ -4372,6 +4380,7 @@ Proof.
   pose proof (injective Γ Conv A B S S S stable (C.dn_whnf_ne Σ Γ B neutral)
     hA hB converted) as agreement.
   depelim agreement; cbn in not_former; try discriminate not_former.
+  all: try solve [exfalso; exact (PCUICNormalComplete.whne_not_up _ _ _ _ neutral)].
   match goal with
   | left_neutral : C.whne Σ Γ A |- _ =>
       pose proof (PCUICNormalComplete.whne_not_value_former _ _ left_neutral) as invalid
@@ -4383,7 +4392,7 @@ Definition reject_mixed_type_heads {Γ t u A} (hl : ∥ typing Σ Γ t A ∥)
     (hr : ∥ typing Σ Γ u A ∥) :
     option (conversion_error * (∥ cumulSpec0 typing Σ Γ Conv t u A ∥ -> False)).
 Proof.
-  destruct A as [i|v|v xs|S|na sa sb dom cod|na sa sb dom cod body
+  destruct A as [i|v|v xs|S|us us' ut|na sa sb dom cod|na sa sb dom cod body
     |na sb val ty body out|na sa sb dom cod f arg|c inst|ind inst args
     |ind k inst args|ci pred c brs|pr inst params ps c|ds idx|ds idx|prim].
   all: tryif lazymatch type of hl with
@@ -4465,7 +4474,7 @@ Lemma neutral_app_components {Γ na na' sa sa' sb sb' A A' B B' f g a b T}
     (converted : ∥ cumulSpec0 typing Σ Γ Conv
       (tApp na sa sb A B f a) (tApp na' sa' sb' A' B' g b) T ∥) :
   (∥ cumulSpec0 typing Σ Γ Conv A A' (tSort sa) ∥ *
-   ∥ cumulSpec0 typing Σ (Γ ,, vass na sa A) Conv B B' (tSort sb) ∥) *
+   ∥ Chain Σ (Γ ,, vass na sa A) B B' ∥) *
   (∥ cumulSpec0 typing Σ Γ Conv f g (tProd na sa sb A B) ∥ *
    ∥ cumulSpec0 typing Σ Γ Conv a b A ∥).
 Proof.
@@ -4489,7 +4498,7 @@ Definition refute_neutral_app (recognize : typed_neutral_head_reader) {Γ na na'
     (hr : ∥ typing Σ Γ (tApp na' sa' sb' A' B' g b) T ∥)
     (neutral : ∥ C.whne Σ Γ (tApp na sa sb A B f a) ∥)
     (component : ((∥ cumulSpec0 typing Σ Γ Conv A A' (tSort sa) ∥ *
-       ∥ cumulSpec0 typing Σ (Γ ,, vass na sa A) Conv B B' (tSort sb) ∥) *
+       ∥ Chain Σ (Γ ,, vass na sa A) B B' ∥) *
       (∥ cumulSpec0 typing Σ Γ Conv f g (tProd na sa sb A B) ∥ *
        ∥ cumulSpec0 typing Σ Γ Conv a b A ∥)) -> False) :
     option (∥ cumulSpec0 typing Σ Γ Conv (tApp na sa sb A B f a)
@@ -4924,13 +4933,13 @@ Lemma recursive_application_components {Γ na sa sb D B f a na' sa' sb' D' B' g 
     (agreement : ∥ declarative_neutral_agree Σ Γ
       (tApp na sa sb D B f a) (tApp na' sa' sb' D' B' g b) ∥) :
   ((∥ cumulSpec0 typing Σ Γ Conv D D' (tSort sa) ∥) *
-   (∥ cumulSpec0 typing Σ (Γ ,, vass na sa D) Conv B B' (tSort sb) ∥)) *
+   (∥ Chain Σ (Γ ,, vass na sa D) B B' ∥)) *
   ((∥ declarative_neutral_agree Σ Γ f g ∥) *
    (∥ cumulSpec0 typing Σ Γ Conv a b D ∥)).
 Proof.
   assert (parts : ∥
     (cumulSpec0 typing Σ Γ Conv D D' (tSort sa)) ×
-    (cumulSpec0 typing Σ (Γ ,, vass na sa D) Conv B B' (tSort sb)) ×
+    (Chain Σ (Γ ,, vass na sa D) B B') ×
     (declarative_neutral_agree Σ Γ f g) ×
     (cumulSpec0 typing Σ Γ Conv a b D) ∥).
   { destruct agreement as [agreement].
@@ -4942,6 +4951,23 @@ Proof.
   - exact parts.2.1.
   - exact parts.2.2.1.
   - exact parts.2.2.2.
+Qed.
+
+(** The agreement relates the codomains up to lifts only; typed at one sort
+    in the left binder's context they convert (TO_REVIEW 1.12, note 28). *)
+Lemma recursive_application_codomains {Γ na sa sb D B f a na' sa' sb' D' B' g b}
+    (hB : ∥ typing Σ (Γ ,, vass na sa D) B (tSort sb) ∥)
+    (hB' : ∥ typing Σ (Γ ,, vass na sa D) B' (tSort sb) ∥)
+    (agreement : ∥ declarative_neutral_agree Σ Γ
+      (tApp na sa sb D B f a) (tApp na' sa' sb' D' B' g b) ∥) :
+  ∥ cumulSpec0 typing Σ (Γ ,, vass na sa D) Conv B B' (tSort sb) ∥.
+Proof.
+  destruct (snd (fst (recursive_application_components agreement))) as [chain].
+  destruct hB as [hB], hB' as [hB'].
+  destruct wfΣ as [w], hNorm as [normalizes], hInj as [injective],
+    hComparison as [heads].
+  exact (sq (chain_conversion_at_sort w normalizes injective heads chain hB hB'
+    (normal_sort_eqb_refl _ _))).
 Qed.
 
 Lemma recursive_fix_agreement {Γ ds ds' idx idx'} (eidx : idx' = idx)
@@ -4973,7 +4999,7 @@ Proof.
     refine (Some _). pose proof (mkApps_decompose_app t) as shape.
     rewrite spine in shape. cbn in shape. rewrite shape. apply sq. apply doh_cofix.
   - destruct (match t with tPrim _ => true | _ => false end) eqn:isprim.
-    { clear spine. destruct t as [| | | | | | | | | | | | | | |prim]; try discriminate isprim.
+    { clear spine. destruct t as [| | | | | | | | | | | | | | | |prim]; try discriminate isprim.
       exact (Some (sq (doh_prim Σ Γ prim))). }
     destruct (retained_fix_head_typed t typed) as [head|].
     + refine (Some _). destruct head as [head]. exact (sq (doh_neutral Σ Γ t head)).
@@ -5076,7 +5102,7 @@ Proof.
         (app_right_codomain wfΣ hu (app_binder wfΣ ht) annots sortsA sortsB wsB domains)
         (sort_of_sort_typing (typing_context (app_codomain wfΣ ht)) wsB))
         as [codomains|e no];
-        [|exact (Some (inr (e, fun agree => no (snd (fst (recursive_application_components agree))))))].
+        [|exact (Some (inr (e, fun agree => no (recursive_application_codomains (app_codomain wfΣ ht) (app_right_codomain wfΣ hu (app_binder wfΣ ht) annots sortsA sortsB wsB domains) agree))))].
       destruct (compare_recursive_spine Γ args compareD compareC compareA block t3 u3 (tProd na sA sB t1 t2)
         (Sort.sort_of_product sA sB) prefix
         (app_head wfΣ ht)
@@ -5278,7 +5304,7 @@ Proof.
   - apply ConvSuccess. sq. apply cumul_PI; assumption.
   - (* the projected field, on the left *)
     subst t.
-      pose proof (hstep := proj_iota_reduct wfΣ hInj hHeads family selected instances ht).
+      pose proof (hstep := proj_iota_reduct wfΣ hInj hHeads hNorm family selected instances ht).
       destruct (compare _ _ _ _ _
         (map_squash fst hstep) hu hAs) as [yes|e no].
       * apply ConvSuccess. sq.
@@ -5292,7 +5318,7 @@ Proof.
         now apply cumul_Sym.
   - (* the projected field, on the right *)
     subst u.
-      pose proof (hstep := proj_iota_reduct wfΣ hInj hHeads family selected instances hu).
+      pose proof (hstep := proj_iota_reduct wfΣ hInj hHeads hNorm family selected instances hu).
       destruct (compare _ _ _ _ _
         ht (map_squash fst hstep) hAs) as [yes|e no].
       * apply ConvSuccess. sq.
@@ -5331,13 +5357,9 @@ Proof.
             end
           | None => fallback tt
           end))
-      (fun e no => (match retained_neutral_head_typed (tApp na sA sB dom cod f a) ht with
-          | Some neutral => match refute_neutral_app ordinary_neutral_reader (decide_positive_type_typed hAs) ht hu neutral (fun parts => no (snd (fst parts))) with
-            | Some refutation => ConvError (original_error (tApp na sA sB dom cod f a) (tApp na' sA' sB' dom' cod' f' a') e) refutation
-            | None => fallback tt
-            end
-          | None => fallback tt
-          end))
+      (* the agreement relates the codomains only up to lifts, so a refuted
+         codomain conversion does not refute the neutral pair *)
+      (fun _ _ => fallback tt)
       (fun e no => (match retained_neutral_head_typed (tApp na sA sB dom cod f a) ht with
           | Some neutral => match refute_neutral_app ordinary_neutral_reader (decide_positive_type_typed hAs) ht hu neutral (fun parts => no (fst (snd parts))) with
             | Some refutation => ConvError (original_error (tApp na sA sB dom cod f a) (tApp na' sA' sB' dom' cod' f' a') e) refutation
@@ -6437,10 +6459,12 @@ Proof.
   destruct (Sort.is_sprop sa) eqn:sprop.
   { refine (Some _). destruct argument as [[ha hA]]. apply sq.
     exact (quot_eliminator_whne_irrel Γ f na sa sb A B a A elim ha (existT _ sa (hA, box (sprop_irrelevant sa sprop)))). }
-  destruct (quot_mk_spineb Σ a) eqn:mk; [exact None|].
+  (* the eliminator is stuck unless the argument is a [Quot.mk] spine, with
+     principal annotations for [Quot.ind] *)
+  destruct (quot_eliminator_stuckb (Σ := Σ) f a) eqn:mk; [exact None|].
   destruct (later a ltac:(cbn; lia) A (map_squash fst argument)) as [head|]; [|exact None].
-  refine (Some _). destruct head as [head]. apply sq.
-  exact (quot_eliminator_whne_stuck Γ f na sa sb A B a elim head mk).
+  refine (Some _). destruct head as [head]. destruct wfΣ as [w]. apply sq.
+  exact (quot_eliminator_whne_stuck w Γ f na sa sb A B a elim head mk).
 Defined.
 
 Definition guarded_neutral_body_using (compare_guard : typed_view_attempt) Γ t
@@ -7228,7 +7252,7 @@ Definition compare_retained_recursive_step (p : view_problem)
     (type_value : p.(problem_kind) = CompareValue ->
       ∥ C.whnf Σ p.(problem_context) p.(problem_type) ∥)
     (nonfunction : p.(problem_kind) = CompareValue ->
-      match p.(problem_type) with tProd _ _ _ _ _ => False | _ => True end)
+      match p.(problem_type) with tProd _ _ _ _ _ | tUp _ _ _ => False | _ => True end)
     (nonrecord : p.(problem_kind) = CompareValue -> forall i u params md id,
       p.(problem_type) = tInd i u params -> declared_inductive Σ i md id -> eta_record id = false)
     {left right}
@@ -7308,7 +7332,7 @@ Definition isconv_retained_recursive_step_using
     (type_value : p.(problem_kind) = CompareValue ->
       ∥ C.whnf Σ p.(problem_context) p.(problem_type) ∥)
     (nonfunction : p.(problem_kind) = CompareValue ->
-      match p.(problem_type) with tProd _ _ _ _ _ => False | _ => True end)
+      match p.(problem_type) with tProd _ _ _ _ _ | tUp _ _ _ => False | _ => True end)
     (nonrecord : p.(problem_kind) = CompareValue -> forall i u params md id,
       p.(problem_type) = tInd i u params -> declared_inductive Σ i md id -> eta_record id = false)
     {left right}
@@ -7378,7 +7402,7 @@ Definition compare_retained_neutral_step_with_guards
     (type_value : p.(problem_kind) = CompareValue ->
       ∥ C.whnf Σ p.(problem_context) p.(problem_type) ∥)
     (nonfunction : p.(problem_kind) = CompareValue ->
-      match p.(problem_type) with tProd _ _ _ _ _ => False | _ => True end)
+      match p.(problem_type) with tProd _ _ _ _ _ | tUp _ _ _ => False | _ => True end)
     (nonrecord : p.(problem_kind) = CompareValue -> forall i u args md id,
       p.(problem_type) = tInd i u args -> declared_inductive Σ i md id -> eta_record id = false)
     {left right}
@@ -7465,7 +7489,7 @@ Proof.
     destruct (retained_value_decision qC eq_refl (later qC (select qC ltac:(right; right; left; reflexivity))))
       as [codomains|e no].
     2: { refine (Some (inr (original_error parent.(problem_left) parent.(problem_right) e, _))).
-      intro agreement. exact (no (snd (fst (recursive_application_components agreement)))). }
+      intro agreement. exact (no (recursive_application_codomains qC.(problem_left_typed) qC.(problem_right_typed) agreement)). }
     pose (qH := {| problem_context := Γ; problem_left := v_f; problem_right := v_f';
       problem_type := tProd v_na v_sA v_sB v_dom v_cod;
       problem_sort := Sort.sort_of_product v_sA v_sB; problem_kind := CompareNeutral;
@@ -7720,7 +7744,7 @@ Definition compare_retained_neutral_with_guards
     (type_value : p.(problem_kind) = CompareValue ->
       ∥ C.whnf Σ p.(problem_context) p.(problem_type) ∥)
     (nonfunction : p.(problem_kind) = CompareValue ->
-      match p.(problem_type) with tProd _ _ _ _ _ => False | _ => True end)
+      match p.(problem_type) with tProd _ _ _ _ _ | tUp _ _ _ => False | _ => True end)
     (nonrecord : p.(problem_kind) = CompareValue -> forall i u args md id,
       p.(problem_type) = tInd i u args -> declared_inductive Σ i md id -> eta_record id = false) :
     option (neutral_comparison_result p.(problem_context) p.(problem_left) p.(problem_right) p.(problem_type)) :=
@@ -7736,7 +7760,7 @@ Definition isconv_retained_neutral_step_with_guards_using
     (type_value : p.(problem_kind) = CompareValue ->
       ∥ C.whnf Σ p.(problem_context) p.(problem_type) ∥)
     (nonfunction : p.(problem_kind) = CompareValue ->
-      match p.(problem_type) with tProd _ _ _ _ _ => False | _ => True end)
+      match p.(problem_type) with tProd _ _ _ _ _ | tUp _ _ _ => False | _ => True end)
     (nonrecord : p.(problem_kind) = CompareValue -> forall i u args md id,
       p.(problem_type) = tInd i u args -> declared_inductive Σ i md id -> eta_record id = false)
     {left right}
@@ -8046,10 +8070,19 @@ Definition dispatched_type_head (A : term) : bool :=
   | _ => false
   end.
 
+(** A stuck lift is not dispatched either: its values are compared at the
+    type it lifts ([dn_normal_at_up]), which the retained steps below do not
+    read, so such a problem goes to the complete comparator. *)
+Definition lifted_type_head (A : term) : bool :=
+  match A with tUp _ _ _ => true | _ => false end.
+
 Lemma undispatched_not_product {A : term} :
-  dispatched_type_head A = false ->
-  match A with tProd _ _ _ _ _ => False | _ => True end.
-Proof. destruct A; cbn; intro undispatched; try discriminate undispatched; exact I. Qed.
+  dispatched_type_head A = false -> lifted_type_head A = false ->
+  match A with tProd _ _ _ _ _ | tUp _ _ _ => False | _ => True end.
+Proof.
+  destruct A; cbn; intros undispatched unlifted;
+    try discriminate undispatched; try discriminate unlifted; exact I.
+Qed.
 
 Lemma undispatched_not_inductive {A : term} :
   dispatched_type_head A = false ->
@@ -8081,14 +8114,15 @@ Definition isconv_retained_stuck_step_with_guards_using
 Proof.
   pose (fallback := isconv_view_well_founded_using complete p.(problem_context)
     left right p.(problem_type) p.(problem_sort) hl hr p.(problem_type_sorted)).
+  destruct (lifted_type_head p.(problem_type)) eqn:unlifted; [exact fallback|].
   destruct (guarded_whnf_head_using compare_guard p.(problem_context) p.(problem_type)
     p.(problem_type_sorted)) as [stable|]; [|exact fallback].
   destruct (isconv_retained_recursive_step_using complete p later supported nonproof
-    (fun _ => stable) (fun _ => undispatched_not_product undispatched)
+    (fun _ => stable) (fun _ => undispatched_not_product undispatched unlifted)
     (fun _ => undispatched_not_inductive undispatched) hl hr trace)
     as [answer|]; [exact answer|].
   exact (isconv_retained_neutral_step_with_guards_using complete compare_guard p later supported nonproof
-    (fun _ => stable) (fun _ => undispatched_not_product undispatched)
+    (fun _ => stable) (fun _ => undispatched_not_product undispatched unlifted)
     (fun _ => undispatched_not_inductive undispatched) hl hr trace).
 Defined.
 
@@ -8143,7 +8177,7 @@ Proof.
         problem_left_typed := ht; problem_right_typed := hu;
         problem_type_sorted := hAs |}
       later supported nonproof dispatched ht' hu' trace). }
-    destruct A as [n|id|n xs|s0|na sa sb dom cod|na sa sb dom cod body
+    destruct A as [n|id|n xs|s0|us us' ut|na sa sb dom cod|na sa sb dom cod body
       |na sb val ty body out|na sa sb dom cod fn arg|kn inst|ind inst args
       |ind k inst args|ci pred scrut brs|pr inst params ps scrut|ds idx|ds idx|prim].
     all: try discriminate dispatched.
@@ -8303,7 +8337,7 @@ Proof.
         destruct (isconv_retained_recursive_step_using complete parent later supported nonproof
           ltac:(intros _; apply whnf_of_value_former; reflexivity) (fun _ => I) (fun _ => nonrecord_type) ht' hu' trace)
           as [answer|]; [exact answer|].
-        destruct t' as [n|v|n xs|S|na sa sb D B|na sa sb D B b|na sb b D x T
+        destruct t' as [n|v|n xs|S|us us' ut|na sa sb D B|na sa sb D B b|na sb b D x T
           |na sa sb D B f arg|kn vi|i vi xs|i k vi xs|ci p c brs|pj vi pars ps c|ds idx|ds idx|prim].
         all: tryif lazymatch type of ht' with
           | ∥ typing _ _ (tApp _ _ _ _ _ _ _) _ ∥ => idtac
@@ -9544,9 +9578,11 @@ Proof.
  pose proof (origin_typed_common origin) as [own].
  pose proof (origin_sorted_common origin) as [own_sorted].
  destruct wfΣ as [w], hNorm as [normalizes], hInj as [injective].
- apply (PCUICNormalComplete.compare_sort_is_prop (Σ := Σ) Conv _ _).
- exact (PCUICNormalComplete.chain_sort_indices w normalizes injective
-   (typing_unique w _ _ _ _ own right) own_sorted sorted).
+ (* the two sorts of one term's types agree on relevance only *)
+ pose proof (PCUICNormalComplete.chain_sort_indices w normalizes injective
+   (typing_unique w _ _ _ _ own right) own_sorted sorted) as relevance.
+ destruct origin.(origin_sort), p.(problem_sort); cbv in relevance |- *;
+   try reflexivity; discriminate relevance.
 Qed.
 Lemma origin_conversion_common {p} (origin : view_problem_origin p) u
     (converted : ∥ cumulSpec0 typing Σ origin.(origin_context) Conv
@@ -9817,7 +9853,7 @@ Proof.
     (sort_of_sort_typing (typing_context (app_codomain wfΣ own)) wsB')
     (origin_contexts_vass Γ Δ na na' sa sa' dom dom' contexts annots sortsA domains
       (app_right_domain wfΣ hr sortsA wsA))).
-  destruct (retained_value_decision qC eq_refl (compare qC oC ltac:(right; right; left; reflexivity) ltac:(right; right; left; reflexivity))) as [codomains|e no]; [|exact (inr (original_error (tApp na sa sb dom cod f a) (tApp na' sa' sb' dom' cod' f' a') e, fun agreement => no (snd (fst (recursive_application_components agreement)))))].
+  destruct (retained_value_decision qC eq_refl (compare qC oC ltac:(right; right; left; reflexivity) ltac:(right; right; left; reflexivity))) as [codomains|e no]; [|exact (inr (original_error (tApp na sa sb dom cod f a) (tApp na' sa' sb' dom' cod' f' a') e, fun agreement => no (recursive_application_codomains qC.(problem_left_typed) qC.(problem_right_typed) agreement)))].
   pose (qH := {| problem_context := Γ; problem_left := f; problem_right := f';
     problem_type := tProd na sa sb dom cod;
     problem_sort := Sort.sort_of_product sa sb; problem_kind := CompareNeutral;
@@ -10569,7 +10605,7 @@ Proof.
         (sort_of_sort_typing (typing_context (app_codomain wfΣ ht)) wsB)) as [attempt_component_1|]; [|exact None].
     destruct attempt_component_1
         as [codomains|e no];
-        [|exact (Some (inr (e, fun agree => no (snd (fst (recursive_application_components agree))))))].
+        [|exact (Some (inr (e, fun agree => no (recursive_application_codomains (app_codomain wfΣ ht) (app_right_codomain wfΣ hu (app_binder wfΣ ht) annots sortsA sortsB wsB domains) agree))))].
       destruct (try_compare_recursive_spine Γ args compareD compareC compareA block t3 u3 (tProd na sA sB t1 t2)
         (Sort.sort_of_product sA sB) prefix
         (app_head wfΣ ht)
@@ -10764,7 +10800,7 @@ Definition try_compare_retained_recursive_step (p : view_problem)
     (type_value : p.(problem_kind) = CompareValue ->
       ∥ C.whnf Σ p.(problem_context) p.(problem_type) ∥)
     (nonfunction : p.(problem_kind) = CompareValue ->
-      match p.(problem_type) with tProd _ _ _ _ _ => False | _ => True end)
+      match p.(problem_type) with tProd _ _ _ _ _ | tUp _ _ _ => False | _ => True end)
     (nonrecord : p.(problem_kind) = CompareValue -> forall i u params md id,
       p.(problem_type) = tInd i u params -> declared_inductive Σ i md id -> eta_record id = false)
     {left right}
@@ -10873,7 +10909,7 @@ Definition try_retained_neutral
     (type_value : p.(problem_kind) = CompareValue ->
       ∥ C.whnf Σ p.(problem_context) p.(problem_type) ∥)
     (nonfunction : p.(problem_kind) = CompareValue ->
-      match p.(problem_type) with tProd _ _ _ _ _ => False | _ => True end)
+      match p.(problem_type) with tProd _ _ _ _ _ | tUp _ _ _ => False | _ => True end)
     (nonrecord : p.(problem_kind) = CompareValue -> forall i u args md id,
       p.(problem_type) = tInd i u args -> declared_inductive Σ i md id -> eta_record id = false)
     {left right}
@@ -10966,7 +11002,7 @@ Proof.
     destruct attempt_component_1
       as [codomains|e no].
     2: { refine (Some (inr (original_error parent.(problem_left) parent.(problem_right) e, _))).
-      intro agreement. exact (no (snd (fst (recursive_application_components agreement)))). }
+      intro agreement. exact (no (recursive_application_codomains qC.(problem_left_typed) qC.(problem_right_typed) agreement)). }
     pose (qH := {| problem_context := Γ; problem_left := v_f; problem_right := v_f';
       problem_type := tProd v_na v_sA v_sB v_dom v_cod;
       problem_sort := Sort.sort_of_product v_sA v_sB; problem_kind := CompareNeutral;
@@ -11568,10 +11604,11 @@ Proof.
   destruct (try_expose_retained_problem_type retained_guards p later supported nonproof hl hr trace)
     as [answer|]; [exact (Some answer)|].
   destruct (dispatched_type_head p.(problem_type)) eqn:dispatched.
-  2: { destruct (guarded_whnf_head_using retained_guards p.(problem_context) p.(problem_type)
+  2: { destruct (lifted_type_head p.(problem_type)) eqn:unlifted; [exact None|].
+       destruct (guarded_whnf_head_using retained_guards p.(problem_context) p.(problem_type)
          p.(problem_type_sorted)) as [stable|]; [|exact None].
        exact (match try_retained_neutral retained_guards p later supported nonproof
-         (fun _ => stable) (fun _ => undispatched_not_product dispatched)
+         (fun _ => stable) (fun _ => undispatched_not_product dispatched unlifted)
          (fun _ => undispatched_not_inductive dispatched) hl hr trace with
        | Some result => try_finish_neutral_comparison_using retained_guards hl hr p.(problem_type_sorted) result
        | None => None end). }
@@ -11840,7 +11877,7 @@ Proof.
     (origin_contexts_vass Γ Δ na na' sa sa' dom dom' contexts annots sortsA domains
       (app_right_domain wfΣ hr sortsA wsA))).
   destruct (option_map (retained_value_decision qC eq_refl) (compare qC oC ltac:(right; right; left; reflexivity) ltac:(right; right; left; reflexivity))) as [[codomains|e no]|]; [| |exact None].
-  2: { exact (Some (inr (original_error (tApp na sa sb dom cod f a) (tApp na' sa' sb' dom' cod' f' a') e, fun agreement => no (snd (fst (recursive_application_components agreement)))))). }
+  2: { exact (Some (inr (original_error (tApp na sa sb dom cod f a) (tApp na' sa' sb' dom' cod' f' a') e, fun agreement => no (recursive_application_codomains qC.(problem_left_typed) qC.(problem_right_typed) agreement)))). }
   pose (qH := {| problem_context := Γ; problem_left := f; problem_right := f';
     problem_type := tProd na sa sb dom cod;
     problem_sort := Sort.sort_of_product sa sb; problem_kind := CompareNeutral;
@@ -12112,7 +12149,10 @@ Lemma prod_sort_of_typing {Γ na sa sb A B S} :
 Proof.
  intros w h.
  assert (parts : lift_typing typing Σ Γ (j_vass_s na A sa) ×
-   typing Σ (Γ ,, vass na sa A) B (tSort sb)) by (clear -h; depind h; eauto).
+   typing Σ (Γ ,, vass na sa A) B (tSort sb)).
+ { (* the components do not depend on the type, which lifts may change *)
+   clear -h. remember (tSort S) as T eqn:type. clear type.
+   depind h; eauto. }
  destruct parts as [hA hB], hNorm as [normalizes], hInj as [injective].
  exact (sort_of_type_compare w normalizes injective h (type_Prod _ _ _ _ _ _ _ hA hB)).
 Qed.
@@ -12131,9 +12171,10 @@ Proof.
  assert (sorts : normal_sort_eqb Σ parent.(origin_request).(problem_sort)
    parent.(request_origin).(origin_sort) = true).
  { destruct sorted as [sorted], ownSorted0 as [ownSorted0], wfΣ as [w].
-   apply normal_sort_eqb_spec.
-   eapply compare_sort_trans; [exact (prod_sort_of_typing w sorted)|].
-   eapply compare_sort_trans; [exact (compare_sort_product' sortsA sortsB)|].
+   apply normal_sort_eqb_spec. change (compare_sort Σ Conv
+     parent.(origin_request).(problem_sort) parent.(request_origin).(origin_sort)).
+   etransitivity; [exact (prod_sort_of_typing w sorted)|].
+   etransitivity; [exact (compare_sort_product' sortsA sortsB)|].
    exact (compare_sort_sym' (prod_sort_of_typing w ownSorted0)). }
  pose proof (origin_assigned_type_conversion parent.(request_origin) sorts) as converted.
  rewrite shape, own_shape in converted.
@@ -13703,7 +13744,7 @@ Proof.
       (app_right_domain wfΣ hr sortsA wsA))).
   destruct (option_map (retained_value_decision qC eq_refl) (compare qC oC ltac:(exists (mk_app_annot na sa sb dom cod a); split; [exact member|right; left; reflexivity])
       ltac:(exists (mk_app_annot na' sa' sb' dom' cod' a'); split; [exact member'|right; left; reflexivity]))) as [[codomains|e no]|]; [| |exact None].
-  2: { exact (Some (inr (original_error (tApp na sa sb dom cod f a) (tApp na' sa' sb' dom' cod' f' a') e, fun agreement => no (snd (fst (recursive_application_components agreement)))))). }
+  2: { exact (Some (inr (original_error (tApp na sa sb dom cod f a) (tApp na' sa' sb' dom' cod' f' a') e, fun agreement => no (recursive_application_codomains qC.(problem_left_typed) qC.(problem_right_typed) agreement)))). }
   pose (qH := {| problem_context := Γ; problem_left := f; problem_right := f';
     problem_type := tProd na sa sb dom cod;
     problem_sort := Sort.sort_of_product sa sb; problem_kind := CompareNeutral;
@@ -13778,9 +13819,11 @@ Proof.
      { intros a h. apply included'. rewrite arguments_tapp. apply in_or_app. now left. }
      destruct (binder_sorts_agree na sA sB na0 sA0 sB0)
        as [[annots [sortsA [wsA [wsA' [sortsB [wsB wsB']]]]]]|] eqn:annotations.
-     2: { exact (Some (inr (shape_rejection_error
+     2: { destruct (app_annotations_compatible na sA sB na0 sA0 sB0) eqn:compatible;
+       [exact None|].
+       exact (Some (inr (shape_rejection_error
        (tApp na sA sB t1 t2 t3 t4) (tApp na0 sA0 sB0 u1 u2 u3 u4),
-       application_annotations_refuted ht hu annotations))). }
+       application_annotations_refuted ht hu compatible))). }
      exact (try_recursive_application_with_origins ht hu own contexts
        annots sortsA wsA wsA' sortsB wsB wsB' args args' member member' compare
        (fun headL headR headOwn => try_origin_recursive_spine Γ Δ args args' compare block contexts
@@ -13904,6 +13947,8 @@ Proof.
    rewrite (neutral_source_head_tag _ _ neutral).
    pose proof (PCUICNormalSound.normal_derivation_neutral_nf Σ _ normal2) as neutralForm.
    destruct n; cbn [neutral_nf form_head_tag] in *; try reflexivity; discriminate neutralForm.
+ - (* a lifted type is not positive *)
+   cbn in nonfunction. contradiction.
 Qed.
 Lemma positive_head_tags_agree Γ t u A s
  (typed : ∥ typing Σ Γ t A ∥) (typed' : ∥ typing Σ Γ u A ∥)
@@ -13942,6 +13987,18 @@ Proof.
  - exact (sq (TypingCertificates.dn_whnf_cofix Σ Δ _ _)).
  - exact (sq (TypingCertificates.dn_whnf_prim Σ Δ _)).
  - exact (sq (TypingCertificates.dn_whnf_cofix_app Σ Δ _ _ _)).
+ - (* a stuck lift of a neutral code: the code is neutral at its sort *)
+   destruct typed as [typed], wfΣ as [w].
+   destruct (PCUICConversionBoundary.inversion_tUp typed) as [code [_ _]].
+   pose proof (type_Sort Σ Γ _ (typing_wf_local code) (typing_wf_sort w code)) as codeSorted.
+   match goal with h : C.certified_derivation Σ (C.nj_whne Γ _) |- _ =>
+     rename h into inner end.
+   destruct (positive_neutral_context_conversion (sq code) (sq codeSorted) (sq inner)
+     (sq (dpt_sort Σ Γ _)) ltac:(match goal with |- Sort.is_sprop (Sort.super ?k) = _ =>
+       destruct k; reflexivity end) contexts target_wf) as [neutral].
+   exact (sq (TypingCertificates.dn_whnf_up_ne Σ Δ _ _ _ e neutral)).
+ - exact (sq (TypingCertificates.dn_whnf_up_ind Σ Δ _ _ _ _ _ e)).
+ - exact (sq (TypingCertificates.dn_whnf_up_sort Σ Δ _ _ _ e)).
 Qed.
 Lemma origin_whnf_common (parent : origin_view_problem)
  (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false)
@@ -14307,7 +14364,7 @@ Qed.
 Lemma retained_prim_array_components Γ t a A s n nA
   (normal : C.deep_normal Σ Γ t n A nA s) (nonproof : Sort.is_sprop s = false)
   (type_value : ∥ C.whnf Σ Γ A ∥)
-  (notprod : match A with tProd _ _ _ _ _ => False | _ => True end)
+  (notprod : match A with tProd _ _ _ _ _ | tUp _ _ _ => False | _ => True end)
   (nonrecord : forall i u args md id, A = tInd i u args -> declared_inductive Σ i md id -> eta_record id = false)
   (reduction : ∥ C.whred Σ Γ t (tPrim (primArray; primArrayModel a)) ∥) :
   exists nTy nDef nVals (ty : C.deep_type Σ Γ a.(array_type) nTy (sType a.(array_universe)))
