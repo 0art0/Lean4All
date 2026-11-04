@@ -1033,10 +1033,10 @@ Proof.
   - left. exact normal.
   - exfalso. destruct (inversion_tSort typed) as [wf ws].
     exact (sorted_not_at_product wfΣ hInj _ _ _ _ _ _ _ _ _ (type_Sort _ _ _ wf ws) typed sortedP).
-  - exfalso. destruct (inversion_tProd (wfΣ := wfΣ) typed) as [dom cod].
+  - exfalso. destruct (inversion_tProd typed) as [dom cod].
     exact (sorted_not_at_product wfΣ hInj _ _ _ _ _ _ _ _ _ (type_Prod _ _ _ _ _ _ _ dom cod) typed sortedP).
   - discriminate nonlambda.
-  - exfalso. destruct (inversion_tInd (wfΣ := wfΣ) typed) as (mdecl & idecl & wf & declared & consistent & inst).
+  - exfalso. destruct (inversion_tInd typed) as (mdecl & idecl & wf & declared & consistent & inst).
     exact (sorted_not_at_product wfΣ hInj _ _ _ _ _ _ _ _ _ (type_Ind _ _ _ _ _ _ _ wf declared consistent inst) typed sortedP).
   - exfalso. destruct (inversion_tConstruct (wfΣ := wfΣ) typed) as (mdecl & idecl & cdecl & wf & declared & consistent & inst).
     pose proof (atInd := type_Construct _ _ _ _ _ _ _ _ _ wf declared consistent inst).

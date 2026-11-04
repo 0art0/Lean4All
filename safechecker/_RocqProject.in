@@ -12,6 +12,8 @@ theories/PCUICEqualityDec.v
 theories/TemplateSyntaxEquality.v
 theories/TemplateConversion.v
 theories/GuardChecker/PCUICUncheckedGuard.v
+theories/TemplateRecoveryVariables.v
+
 theories/PCUICSafeConversion.v
 theories/PCUICCaseParameters.v
 theories/PCUICConversionCongruence.v

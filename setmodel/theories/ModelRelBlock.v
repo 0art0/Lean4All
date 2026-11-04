@@ -1,5 +1,6 @@
 (* Distributed under the terms of the MIT license. *)
 From Stdlib Require Import ssreflect.
+From MetaRocq.SafeChecker Require Import PCUICPositivityPreservation.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICTyping PCUICReflect PCUICCtxInst.
@@ -126,13 +127,6 @@ Fixpoint pshape (t : term) : bool :=
 Lemma prod_ind_pshape kn t : prod_ind_shape kn t -> pshape t.
 Proof. induction t; cbn; try discriminate; [|reflexivity]. exact IHt2. Qed.
 
-Lemma no_ind_occ_subst_rev kn s k t : no_ind_occ kn (subst s k t) -> no_ind_occ kn t.
-Proof.
-  induction t using term_forall_list_ind in k |- *; cbn; intros h; rtoProp;
-    unfold test_def in *; try now (repeat split; eauto).
-  all: repeat match goal with H : is_true (forallb _ (map _ _)) |- _ => rw forallb_map in H end.
-  all: solve [repeat split; eauto; solve_all].
-Qed.
 
 Inductive substs_of : term -> term -> Type :=
 | so_refl t : substs_of t t

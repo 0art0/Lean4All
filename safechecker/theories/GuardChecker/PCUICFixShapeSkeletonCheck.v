@@ -5,7 +5,7 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICLiftSubst
      PCUICSigmaCalculus PCUICUnivSubst PCUICClosed PCUICCases PCUICAnnotationSkeleton
      PCUICGuardCorrectSpec PCUICInstConv PCUICWeakeningConv
-     PCUICTyping.
+     PCUICTyping PCUICAnnotatedSpine.
 From MetaRocq.SafeChecker.GuardChecker Require Import PCUICFixShape PCUICFixShapeSubst
      PCUICFixShapeSkeleton PCUICFixShapeNameless PCUICFixShapeInst PCUICGuardCorrectProofs
      PCUICStructuralGuard.
@@ -747,19 +747,10 @@ Section Phi.
 
   (** ** The induction hypotheses of the two runs *)
 
-  Lemma aa_arg_app_spine_tel tel s T σ args :
-    context_assumptions tel = #|args| -> map aa_arg (app_spine_tel tel s T σ args) = args.
-  Proof.
-    induction tel as [|[na [b|] A sd] tel ih] in σ, args |- *; cbn.
-    - destruct args; [reflexivity|discriminate].
-    - intro count. now apply ih.
-    - destruct args as [|a args]; [discriminate|].
-      intro count. cbn in count. cbn. f_equal. apply ih. lia.
-  Qed.
 
   Lemma aa_arg_app_spine Γ s T args :
     context_assumptions Γ = #|args| -> map aa_arg (app_spine Γ s T args) = args.
-  Proof. intros h. apply aa_arg_app_spine_tel. rw context_assumptions_rev //. Qed.
+  Proof. intros h. apply map_app_spine_tel_args. rw context_assumptions_rev. symmetry; exact h. Qed.
 
   (** The entry [e'] of the run on the skeleton for the entry [e] at
       position [q] of the other run. *)

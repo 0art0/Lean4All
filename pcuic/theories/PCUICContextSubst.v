@@ -269,6 +269,19 @@ Proof.
 Qed.
 
 
+(** A successful telescope substitution consumes one argument per assumption,
+    independently of its initial substitution entries. *)
+Lemma make_context_subst_assumption_count telescope args values substitution :
+  make_context_subst telescope args values = Some substitution ->
+  #|args| = context_assumptions telescope.
+Proof.
+  induction telescope as [|[na [body|] A sd] telescope ih] in args, values |- *.
+  - destruct args; cbn; [reflexivity|discriminate].
+  - cbn [make_context_subst context_assumptions decl_body]. apply ih.
+  - destruct args as [|arg args]; cbn [make_context_subst context_assumptions decl_body]; [discriminate|].
+    intro made. cbn [length]. f_equal. exact (ih _ _ made).
+Qed.
+
 Lemma make_context_subst_context_assumptions Δ args s :
   context_assumptions Δ = #|args| ->
   ∑ s', make_context_subst Δ args s = Some s'.

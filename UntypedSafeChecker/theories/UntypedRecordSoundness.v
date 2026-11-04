@@ -200,7 +200,7 @@ Proof.
        as (? & ? & ? & ? & [absurd _]).
      discriminate absurd. }
  (* the declaration behind the Template data *)
- destruct (inversion_tInd (wfΣ := wfΣ) sortedA0) as [mdecl [idecl [_ [declared _]]]].
+ destruct (inversion_tInd sortedA0) as [mdecl [idecl [_ [declared _]]]].
  pose proof (lookup := declared_minductive_to_gen (wfΣ := wfΣ) (proj1 declared)).
  destruct (template_inductive_translated _ _ ind mdecl idecl translated lookup (proj2 declared))
    as [rmd' [rid' [[block one] found']]].

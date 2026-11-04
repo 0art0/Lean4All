@@ -900,13 +900,6 @@ Lemma combine_map_r {A B C} (f : B -> C) (l : list A) (l' : list B) :
   combine l (map f l') = map (fun '(a, b) => (a, f b)) (combine l l').
 Proof. induction l in l' |- *; destruct l'; cbn; auto. rw IHl //. Qed.
 
-Lemma nth_error_combine_Some {A B} (l : list A) (l' : list B) i a b :
-  nth_error (combine l l') i = Some (a, b) -> nth_error l i = Some a /\ nth_error l' i = Some b.
-Proof.
-  induction l in l', i |- *; destruct l', i; cbn; try discriminate.
-  - intros [= -> ->]. auto.
-  - apply IHl.
-Qed.
 
 Lemma map_option_out_mapi_rel {A B C D} (f : nat -> A -> option B) (g : nat -> C -> option D)
     (h : A -> C) (k : B -> D) (l : list A) n out :

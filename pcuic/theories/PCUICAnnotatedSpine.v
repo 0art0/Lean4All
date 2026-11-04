@@ -8,10 +8,70 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
 From Stdlib Require Import ssreflect ssrbool.
 From Equations Require Import Equations.
 
+Set Default Goal Selector "!".
+
+(** Telescope spine structure is independent of typing. *)
+Lemma map_app_spine_tel_args tel s T σ args :
+  #|args| = context_assumptions tel ->
+  map aa_arg (app_spine_tel tel s T σ args) = args.
+Proof.
+  induction tel as [|[na [b|] A sd] tel ih] in σ, args |- *; intro hlen.
+  - destruct args; [reflexivity|discriminate hlen].
+  - cbn in hlen |- *. now apply ih.
+  - destruct args as [|a args]; [discriminate hlen|].
+    cbn in hlen |- *. f_equal. apply ih. lia.
+Qed.
+
+Lemma app_spine_tel_arguments telescope s ty values args substitution :
+  make_context_subst telescope args values = Some substitution ->
+  map aa_arg (app_spine_tel telescope s ty values args) = args.
+Proof.
+  intro made. apply map_app_spine_tel_args.
+  exact (make_context_subst_assumption_count _ _ _ _ made).
+Qed.
+
+Lemma app_spine_tel_split outer inner s result values args substitution rest :
+  make_context_subst outer args values = Some substitution ->
+  app_spine_tel (outer ++ inner) s result values (args ++ rest) =
+    app_spine_tel outer (it_sort_of_prod (List.rev inner) s)
+      (it_mkProd_or_LetIn (List.rev inner) s result) values args ++
+    app_spine_tel inner s result substitution rest.
+Proof.
+  induction outer as [|[na [body|] A sd] outer ih] in values, args |- *.
+  - destruct args; cbn [make_context_subst]; [|discriminate].
+    intros [= <-]. reflexivity.
+  - cbn [make_context_subst app app_spine_tel decl_body]. exact (ih _ _).
+  - destruct args as [|arg args]; cbn [make_context_subst]; [discriminate|].
+    intro made. cbn [app app_spine_tel decl_body decl_name decl_sort decl_type].
+    rw List.rev_app_distr it_sort_of_prod_app it_mkProd_or_LetIn_app.
+    f_equal. exact (ih _ _ made).
+Qed.
+
+(** The annotation selected after a complete telescope prefix records its
+    substituted domain, remaining codomain and supplied argument. *)
+Lemma app_spine_tel_selected_annotation before d after s result values args sub arg rest :
+  make_context_subst before args values = Some sub ->
+  d.(decl_body) = None ->
+  nth_error (app_spine_tel (before ++ d :: after) s result values
+    (args ++ arg :: rest)) #|args| =
+  Some (mk_app_annot d.(decl_name) d.(decl_sort)
+    (it_sort_of_prod (List.rev after) s) (subst sub 0 d.(decl_type))
+    (subst sub 1 (it_mkProd_or_LetIn (List.rev after) s result)) arg).
+Proof.
+  intros made assumption.
+  rw (app_spine_tel_split _ _ _ _ _ _ _ _ made).
+  assert (count : #|app_spine_tel before (it_sort_of_prod (List.rev (d :: after)) s)
+    (it_mkProd_or_LetIn (List.rev (d :: after)) s result) values args| = #|args|).
+  { pose proof (f_equal (@List.length term)
+      (app_spine_tel_arguments before (it_sort_of_prod (List.rev (d :: after)) s)
+        (it_mkProd_or_LetIn (List.rev (d :: after)) s result) values args sub made)) as count.
+    now rw length_map in count. }
+  rw nth_error_app_ge; [lia|]. rw count Nat.sub_diag.
+  cbn [app_spine_tel]. rw assumption. reflexivity.
+Qed.
+
 Section AbstractPositivity.
 Context {positivity_criterion : PositivityCriterion} {positivity_stable : PositivityStable}.
-
-Set Default Goal Selector "!".
 
 Section Spines.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.

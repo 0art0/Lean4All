@@ -195,3 +195,12 @@ Proof.
   - unfold map_predicate, map_branch. cbn.
     autorewrite with map. rw IHt b. repeat (f_equal; solve_all).
 Qed.
+
+(** Substitution cannot remove an explicit occurrence of an inductive block. *)
+Lemma no_ind_occ_subst_rev kn s k t : no_ind_occ kn (subst s k t) -> no_ind_occ kn t.
+Proof.
+  induction t using term_forall_list_ind in k |- *; cbn; intros h; rtoProp;
+    unfold test_def in *; try now (repeat split; eauto).
+  all: repeat match goal with H : is_true (forallb _ (map _ _)) |- _ => rw forallb_map in H end.
+  all: solve [repeat split; eauto; solve_all].
+Qed.

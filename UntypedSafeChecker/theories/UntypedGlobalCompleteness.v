@@ -119,7 +119,7 @@ Lemma ind_complete bound (ih : forall child, task_size child < bound -> @task_pr
 Proof.
   intros declared typedX typedY normalY certs.
   pose proof (plainY := whnf_trans_plain _ _ _ typedY normalY).
-  destruct (inversion_tInd (wfΣ := wfΣ) typedX) as [mdecl' [idecl' [wfΓ [declared' [consistent walkL]]]]].
+  destruct (inversion_tInd typedX) as [mdecl' [idecl' [wfΓ [declared' [consistent walkL]]]]].
   destruct (declared_inductive_inj (declared_inductive_to_gen (wfΣ := wfΣ) declared')
     (declared_inductive_to_gen (wfΣ := wfΣ) declared)) as [<- <-].
   (* The completeness premise forces the shape of the translated right operand. *)
@@ -193,7 +193,7 @@ Proof.
     (* Same inductive and instance: the arguments are compared as values. *)
     apply template_constraint_instance_accepts in inst.
     destruct (template_trans_inductive_inv wfΣ hInj typedY ltac:(rewrite eY; reflexivity)) as [args' [-> eargs]].
-    destruct (inversion_tInd (wfΣ := wfΣ) typedY) as [mdecl2 [idecl2 [_ [declared2 [consistent' walkR]]]]].
+    destruct (inversion_tInd typedY) as [mdecl2 [idecl2 [_ [declared2 [consistent' walkR]]]]].
     destruct (declared_inductive_inj (declared_inductive_to_gen (wfΣ := wfΣ) declared2)
       (declared_inductive_to_gen (wfΣ := wfΣ) declared)) as [<- <-].
     pose proof (look := declared_minductive_to_gen (wfΣ := wfΣ) (proj1 declared)).
