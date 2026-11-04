@@ -21,7 +21,8 @@ Proof.
  destruct positive as [heads Γ t absent|heads Γ args ind body count absent declared|
  heads Γ na sA sB A B absent positive|heads Γ na s b A B T positive|
  heads Γ t reduct reduced positive|heads Γ ind u args active absent|
- heads Γ ind u args container body nrec declared singleton zero foreign parameters bound count indices absent closed fields].
+ heads Γ ind u args container body nrec declared singleton zero foreign parameters bound count indices absent closed fields|
+ heads Γ s s' A positive].
  - apply npa_closed. eapply nested_no_block_occ_step; eassumption.
  - exfalso. exact(@step_shape Σ Γ _ _ step).
  - exfalso. exact(@step_shape Σ Γ _ _ step).
@@ -31,6 +32,7 @@ Proof.
    + exact(ih _ _ _ positive _ step).
    + assert(same:middle=result) by (eapply positivity_step_deterministic; eassumption).
      subst result. eapply npa_reduction; eassumption.
+ - exfalso. exact(@step_shape Σ Γ _ _ step).
  - exfalso. exact(@step_shape Σ Γ _ _ step).
  - exfalso. exact(@step_shape Σ Γ _ _ step).
 Qed.
