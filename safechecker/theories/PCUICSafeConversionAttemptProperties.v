@@ -1192,20 +1192,55 @@ Proof.
  destruct (retained_neutral_head_typed wfΣ hInj hHeads hNorm hComparison t typed); [discriminate|].
  destruct t; try contradiction; discriminate.
 Qed.
-Theorem guarded_whnf_head_total (guards : typed_view_attempt (Σ := Σ))
+Lemma guarded_whnf_head_body_total (guards : typed_view_attempt (Σ := Σ))
  {Γ t T} (guards_total : neutral_guard_queries_total guards Γ t) (typed : ∥ typing Σ Γ t T ∥)
- (normal : TypingCertificates.whnf Σ Γ t) :
- guarded_whnf_head_using wfΣ hInj hHeads hNorm hComparison guards Γ t typed <> None.
+ (normal : TypingCertificates.whnf Σ Γ t) (notup : forall c c' X, t <> tUp c c' X) :
+ guarded_whnf_head_body wfΣ hInj hHeads hNorm hComparison guards Γ t typed <> None.
 Proof.
- unfold guarded_whnf_head_using.
+ unfold guarded_whnf_head_body.
  destruct (retained_whnf_head wfΣ hInj hHeads hNorm hComparison Γ t typed) eqn:raw; [discriminate|].
  unfold TypingCertificates.whnf in normal. depelim normal.
  all: try solve [exfalso; exact (retained_whnf_value_total typed I raw)].
+ all: try solve [exfalso; eapply notup; reflexivity].
  - destruct (guarded_neutral_head_typed_using wfΣ hInj hHeads hNorm hComparison guards t typed) eqn:recognized; [discriminate|].
    exfalso. eapply guarded_neutral_head_total; eassumption.
  - unfold retained_whnf_head in raw.
  destruct (retained_cofix_head Γ (mkApps (tCoFix mfix idx) args)) eqn:recognized; [discriminate raw|].
  exfalso. exact (retained_cofix_head_total Γ mfix idx args recognized).
+Qed.
+Lemma bool_false_branch_progress {X : Type} (b : bool) (stuck : b = false)
+    (yes : b = true -> option X) (no : b = false -> option X)
+    (progress_no : forall evidence, no evidence <> None) :
+    (if b as result return b = result -> option X then yes else no) eq_refl <> None.
+Proof. destruct b; [discriminate stuck|apply progress_no]. Qed.
+Theorem guarded_whnf_head_total (guards : typed_view_attempt (Σ := Σ))
+ {Γ t T} (guards_total : neutral_guard_queries_total guards Γ t) (typed : ∥ typing Σ Γ t T ∥)
+ (normal : TypingCertificates.whnf Σ Γ t) :
+ guarded_whnf_head_using wfΣ hInj hHeads hNorm hComparison guards Γ t typed <> None.
+Proof.
+ destruct t;
+   try solve [unfold guarded_whnf_head_using; cbv beta iota;
+     eapply guarded_whnf_head_body_total; eauto; intros ? ? ? ?; discriminate].
+ unfold guarded_whnf_head_using; cbv beta iota.
+ all: unfold TypingCertificates.whnf in normal; depelim normal.
+ all: try solve [exfalso; eapply PCUICNormalSound.certified_whne_not_up; eassumption].
+ all: try solve [exfalso; match goal with h : tUp _ _ _ = mkApps _ _ |- _ =>
+    eapply PCUICSafeConversionElChains.mkApps_not_up; [|symmetry; exact h];
+    let neq := fresh "neq" in intros ? ? ? neq; discriminate neq end].
+ all: try solve [exfalso; match goal with h : mkApps _ _ = tUp _ _ _ |- _ =>
+    eapply PCUICSafeConversionElChains.mkApps_not_up; [|exact h];
+    let neq := fresh "neq" in intros ? ? ? neq; discriminate neq end].
+ all: eapply bool_false_branch_progress; [eassumption|intros stuck; cbv beta iota].
+ all: try discriminate.
+ match goal with h : TypingCertificates.certified_derivation Σ (TypingCertificates.nj_whne _ ?A) |- _ =>
+   rename h into neutral; destruct A end; try discriminate;
+   try solve [exfalso; eapply PCUICNormalSound.certified_whne_not_up; exact neutral].
+ all: cbv beta iota.
+ all: match goal with |- option_map _ ?x <> None =>
+   destruct x eqn:recognized; [discriminate|exfalso] end.
+ all: eapply guarded_neutral_head_total; [|exact neutral|exact recognized].
+ all: eapply neutral_guard_queries_lower; [|exact guards_total].
+ all: intros q pos; apply rgp_up; [exact stuck|reflexivity|exact pos].
 Qed.
 Theorem guarded_opaque_head_total (guards : typed_view_attempt (Σ := Σ))
  {Γ t T} (guards_total : neutral_guard_queries_total guards Γ t) (typed : ∥ typing Σ Γ t T ∥)
@@ -1394,6 +1429,20 @@ Lemma guard_position_case Γ ci p c brs q
  q = tCase ci p c brs \/ exists md id, declared_inductive Σ ci.(ci_ind) md id /\
  id.(ind_relevance) = Relevant /\ retained_guard_position (Σ := Σ) Γ c q.
 Proof. depelim position; [now left|right; eauto 8|discriminate H]. Qed.
+Lemma guard_position_up Γ s s' A q
+ (position : retained_guard_position (Σ := Σ) Γ (tUp s s' A) q) :
+ retained_guard_position (Σ := Σ) Γ A q.
+Proof.
+ depelim position; try assumption.
+ match goal with h : decompose_app _ = _ |- _ => cbn in h; discriminate h end.
+Qed.
+Lemma guard_position_up_parts Γ s s' A q
+ (position : retained_guard_position (Σ := Σ) Γ (tUp s s' A) q) :
+ normal_sort_eqb Σ s s' = false /\ lift_free_core A = true /\ retained_guard_position (Σ := Σ) Γ A q.
+Proof.
+ depelim position; [|auto].
+ match goal with h : decompose_app _ = _ |- _ => cbn in h; discriminate h end.
+Qed.
 Definition singleton_guard_term (q : term) : Prop :=
  exists ci p c brs, q = tCase ci p c brs /\ inhabited (singleton_case_view (Σ := Σ) ci p brs).
 Lemma singleton_guard_position_unique Γ t q1
@@ -1421,6 +1470,7 @@ Proof.
  - destruct (guard_position_app _ _ _ _ _ _ _ _ _ (quot_eliminator_headb_nonfix f H) position2) as [[elim _]|[_ [_ inner]]].
    + congruence.
    + apply IHposition1; assumption.
+ - apply IHposition1; [eapply guard_position_up; eassumption|exact view1|exact view2].
 Qed.
 Definition has_singleton_guard Γ t : Prop :=
  exists q, retained_guard_position (Σ := Σ) Γ t q /\ singleton_guard_term q.
@@ -1436,8 +1486,7 @@ Proof.
  destruct wfΣ as [w], hNorm as [norm], hInj as [inj].
  pose proof (PCUICNormalComplete.chain_sort_indices w norm inj
    (typing_unique w Γ _ _ _ argument annotated) sortedT sorted) as sorts.
- pose proof (PCUICNormalComplete.compare_sort_relevance _ _ _ sorts) as same.
- rewrite <- same. exact relevance.
+ congruence.
 Qed.
 Lemma find_fix_argument_query_total Γ t ds idx args
  (spine : decompose_app t = (tFix ds idx,args))
@@ -1481,6 +1530,12 @@ Proof.
  destruct guard as [q [position singleton]].
  pose proof (retained_guard_position_candidate _ _ _ position) as candidate.
  destruct t; cbn [retained_guard_candidate] in candidate; try discriminate.
+ - cbn [find_retained_guard_query_body].
+   destruct (guard_position_up_parts _ _ _ _ _ position) as [stuck [core inner]].
+   eapply bool_false_branch_progress; [exact stuck|intro stuck'].
+   eapply bool_check_progress; [intro core'|intro core'; congruence].
+   destruct (later t _ _ _) eqn:result; [discriminate|].
+   exfalso. eapply later_total; [exists q; split; [exact inner|exact singleton]|exact result].
  - cbn [find_retained_guard_query_body].
    apply boolean_cases_progress.
    + intro fixHead. assert (spine : exists ds idx args, decompose_app (tApp na sA sB t1 t2 t3 t4) = (tFix ds idx,args)).
@@ -1805,7 +1860,7 @@ Lemma try_product_components_with_origins_total
       product_request_component Γ na sa sb dom cod q ->
       product_origin_component Δ na' sa' sb' dom' cod' q origin -> option (view_problem_result q))
  (compare_total : forall q o left right, compare q o left right <> None) :
- try_product_components_with_origins wfΣ hInj hl hr own contexts annots sortsA wsA wsA' sortsB wsB wsB' compare <> None.
+ try_product_components_with_origins wfΣ hInj hNorm hComparison hl hr own contexts annots sortsA wsA wsA' sortsB wsB wsB' compare <> None.
 Proof.
  unfold try_product_components_with_origins.
  repeat (cbv beta iota zeta; first
