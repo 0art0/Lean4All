@@ -4,7 +4,7 @@
     independent of the safe checker. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import BasicAst Universes.
-From MetaRocq.PCUIC Require Import PCUICAst.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction.
 Local Open Scope type_scope.
 
 Definition erased_context (Γ : context) : context :=
@@ -38,6 +38,16 @@ Fixpoint annotation_skeleton (t : term) : term :=
   | tCoFix ds i => tCoFix (map (map_def_su (fun _ => Sort.type0) annotation_skeleton annotation_skeleton) ds) i
   | tPrim p => tPrim (map_prim annotation_skeleton p)
   end.
+
+(** Erasing annotations twice preserves the first computational view. *)
+Lemma annotation_skeleton_idempotent t :
+  annotation_skeleton (annotation_skeleton t) = annotation_skeleton t.
+Proof.
+  induction t using term_forall_list_ind; cbn in *;
+    autorewrite with map; unfold map_def_su in *; cbn in *;
+    autorewrite with map; unfold erased_context; autorewrite with map;
+    cbn; solve_all; try easy; repeat progress (f_equal; solve_all).
+Qed.
 
 Definition skeleton_def : def sort term -> def sort term :=
   map_def_su (fun _ : sort => Sort.type0) annotation_skeleton annotation_skeleton.

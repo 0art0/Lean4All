@@ -354,3 +354,151 @@ End SelfInstantiation.
 End AbstractPositivity.
 
 Set Default Goal Selector "!".
+
+
+Local Open Scope sigma_scope.
+
+(** Lookup and composition laws for unfolding local definitions. *)
+Lemma unfold_local_definitions_assumption Δ i d :
+  nth_error Δ i = Some d -> d.(decl_body) = None ->
+  unfold_local_definitions Δ i = tRel i.
+Proof.
+  induction Δ as [|head Δ ih] in i |- *; intros found assumption.
+  - destruct i; discriminate.
+  - destruct i as [|i].
+    + cbn in found. injection found as <-.
+      cbn [unfold_local_definitions]. now rw assumption.
+    + cbn in found. change (inst (shiftk 1) (unfold_local_definitions Δ i) = tRel (S i)).
+      rw (ih i found assumption). reflexivity.
+Qed.
+
+Lemma inst_unfold_cons_lift d Δ t :
+  inst (unfold_local_definitions (d :: Δ)) (lift0 1 t) =
+  lift0 1 (inst (unfold_local_definitions Δ) t).
+Proof.
+  rw !lift0_inst !inst_assoc. apply inst_ext. intro i.
+  cbn [subst_compose shiftk unfold_local_definitions inst]. reflexivity.
+Qed.
+
+Lemma unfold_local_definitions_definition Δ i d b :
+  nth_error Δ i = Some d -> d.(decl_body) = Some b ->
+  unfold_local_definitions Δ i =
+    inst (unfold_local_definitions Δ) (lift0 (S i) b).
+Proof.
+  induction Δ as [|head Δ ih] in i |- *; intros found definition.
+  - destruct i; discriminate.
+  - destruct i as [|i].
+    + cbn in found. injection found as <-.
+      rw inst_unfold_cons_lift. cbn [unfold_local_definitions]. now rw definition.
+    + cbn in found.
+      change (inst (shiftk 1) (unfold_local_definitions Δ i) =
+        inst (unfold_local_definitions (head :: Δ)) (lift0 (S (S i)) b)).
+      rw -lift0_inst (ih i found definition).
+      replace (lift0 (S (S i)) b) with (lift0 1 (lift0 (S i) b)).
+      * now rw inst_unfold_cons_lift.
+      * rw simpl_lift; try lia. reflexivity.
+Qed.
+
+Lemma inst_context_unfold_lift fields Δ :
+  inst_context (unfold_local_definitions fields) (lift_context #|fields| 0 Δ) =
+  lift_context #|fields| 0 Δ.
+Proof.
+  rw -(inst_context_shift Δ #|fields|) inst_context_compose.
+  apply inst_context_ext; [|reflexivity]. intro i.
+  change (unfold_local_definitions fields (#|fields| + i) = tRel (#|fields| + i)).
+  apply unfold_local_definitions_external. lia.
+Qed.
+
+Lemma unfold_local_definitions_append_external near far j :
+  unfold_local_definitions (near ++ far) (#|near| + j) =
+    lift0 #|near| (unfold_local_definitions far j).
+Proof.
+  induction near as [|d near ih].
+  - cbn. now rw lift0_id.
+  - cbn [app length]. change (inst (shiftk 1)
+      (unfold_local_definitions (near ++ far) (#|near| + j)) =
+      lift0 (S #|near|) (unfold_local_definitions far j)).
+    rw ih -lift0_inst. rw simpl_lift; try lia. f_equal.
+Qed.
+
+Lemma unfold_local_definitions_tail d Δ :
+  shiftk 1 ∘s unfold_local_definitions (d :: Δ) ≐1
+    unfold_local_definitions Δ ∘s shiftk 1.
+Proof. intro j. reflexivity. Qed.
+
+Lemma unfold_local_definitions_idempotent Δ :
+  unfold_local_definitions Δ ∘s unfold_local_definitions Δ ≐1
+    unfold_local_definitions Δ.
+Proof.
+  induction Δ as [|[na body A sd] Δ ih]; [intro j; reflexivity|].
+  intros [|j].
+  - destruct body as [b|]; [|reflexivity].
+    change (inst (unfold_local_definitions (vdef na sd b A :: Δ))
+      (lift0 1 (inst (unfold_local_definitions Δ) b)) =
+      lift0 1 (inst (unfold_local_definitions Δ) b)).
+    rw lift0_inst inst_assoc unfold_local_definitions_tail -inst_assoc.
+    rw (inst_assoc b (unfold_local_definitions Δ) (unfold_local_definitions Δ)) ih.
+    rw -lift0_inst. reflexivity.
+  - change (inst (unfold_local_definitions (mkdecl na body A sd :: Δ))
+      (inst (shiftk 1) (unfold_local_definitions Δ j)) =
+      inst (shiftk 1) (unfold_local_definitions Δ j)).
+    rw inst_assoc unfold_local_definitions_tail -inst_assoc.
+    change (inst (shiftk 1)
+      ((unfold_local_definitions Δ ∘s unfold_local_definitions Δ) j) =
+      inst (shiftk 1) (unfold_local_definitions Δ j)).
+    now rw (ih j).
+Qed.
+
+Lemma unfold_local_definitions_absorb_suffix near far :
+  ⇑^#|near| (unfold_local_definitions far) ∘s unfold_local_definitions (near ++ far) ≐1
+    unfold_local_definitions (near ++ far).
+Proof.
+  intro j. unfold subst_compose at 1.
+  unfold Upn. destruct (Nat.lt_ge_cases j #|near|) as [below|above].
+  - rw (subst_idsn_consn_lt below). reflexivity.
+  - rw (subst_consn_ge (l := idsn #|near|) (i := j)
+      (σ := unfold_local_definitions far ∘s shiftk #|near|) ltac:(now rw idsn_length)).
+    rw idsn_length. unfold subst_compose.
+    rw inst_assoc.
+    assert (tail : shiftk #|near| ∘s unfold_local_definitions (near ++ far) ≐1
+      unfold_local_definitions far ∘s shiftk #|near|).
+    { intro k. unfold subst_compose. cbn [shiftk inst].
+      rw unfold_local_definitions_append_external. now rw lift0_inst. }
+    rw tail -inst_assoc.
+    pose proof (unfold_local_definitions_idempotent far (j - #|near|)) as self.
+    unfold subst_compose in self. rw self.
+    rw -lift0_inst -(unfold_local_definitions_append_external near far (j - #|near|)).
+    f_equal. lia.
+Qed.
+
+Lemma unfold_local_definitions_assumptions_prefix near far :
+  assumption_context near ->
+  unfold_local_definitions (near ++ far) ≐1 ⇑^#|near| (unfold_local_definitions far).
+Proof.
+  intro assumptions. induction assumptions.
+  - cbn. symmetry. apply Upn_0.
+  - intro j. cbn [app length]. rw Upn_S.
+    destruct j; cbn [unfold_local_definitions subst_cons].
+    + reflexivity.
+    + unfold subst_compose. now rw (IHassumptions j).
+Qed.
+
+Lemma unfold_local_definitions_absorb_prefix near far :
+  unfold_local_definitions near ∘s unfold_local_definitions (near ++ far) ≐1
+    unfold_local_definitions (near ++ far).
+Proof.
+  induction near as [|[na body A sd] near ih]; [intro j; reflexivity|].
+  intros [|j].
+  - destruct body as [b|]; [|reflexivity].
+    change (inst (unfold_local_definitions (vdef na sd b A :: near ++ far))
+      (lift0 1 (inst (unfold_local_definitions near) b)) =
+      lift0 1 (inst (unfold_local_definitions (near ++ far)) b)).
+    rw lift0_inst inst_assoc unfold_local_definitions_tail -inst_assoc.
+    rw (inst_assoc b (unfold_local_definitions near)
+      (unfold_local_definitions (near ++ far))) ih. now rw -lift0_inst.
+  - change (inst (unfold_local_definitions (mkdecl na body A sd :: near ++ far))
+      (inst (shiftk 1) (unfold_local_definitions near j)) =
+      inst (shiftk 1) (unfold_local_definitions (near ++ far) j)).
+    rw inst_assoc unfold_local_definitions_tail -inst_assoc.
+    pose proof (ih j) as same. unfold subst_compose in same. now rw same.
+Qed.

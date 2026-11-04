@@ -179,8 +179,8 @@ Lemma inductive_nodes_conversion Γ i v v' args args' A B
  (left : typing Σ Γ (tInd i v args) A) (right : typing Σ Γ (tInd i v' args') B) :
  ∥ cumulSpec0 typing Σ Γ Conv (tInd i v args) (tInd i v' args') A ∥.
 Proof.
- destruct (inversion_tInd (wfΣ := wfΣ) left) as [mdecl [idecl [local [declared [consistent walkL]]]]].
- destruct (inversion_tInd (wfΣ := wfΣ) right) as [mdecl' [idecl' [_ [declared' [consistent' walkR]]]]].
+ destruct (inversion_tInd left) as [mdecl [idecl [local [declared [consistent walkL]]]]].
+ destruct (inversion_tInd right) as [mdecl' [idecl' [_ [declared' [consistent' walkR]]]]].
  destruct (declared_inductive_inj (declared_inductive_to_gen (wfΣ := wfΣ) declared')
    (declared_inductive_to_gen (wfΣ := wfΣ) declared)) as [<- <-].
  pose proof (look := declared_minductive_to_gen (wfΣ := wfΣ) (proj1 declared)).

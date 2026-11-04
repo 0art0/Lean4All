@@ -60,7 +60,7 @@ Lemma template_product_relevance {cf : checker_flags} {gc : GuardChecker} {pc : 
  (hInj : Property1 Σ) {Γ na sa sb A B s}
  (sorted : typing Σ Γ (tProd na sa sb A B) (tSort s)) : Sort.is_sprop s = Sort.is_sprop sb.
 Proof.
- pose proof (parts := inversion_tProd (wfΣ := wfΣ) sorted).
+ pose proof (parts := inversion_tProd sorted).
  pose proof (principal := type_Prod Σ Γ na A B sa sb parts.1 parts.2).
  rw -(template_product_sort_relevance sa sb).
  exact (template_is_sprop_relevance _ _ (sort_relevance_unique wfΣ hInj sorted principal)).

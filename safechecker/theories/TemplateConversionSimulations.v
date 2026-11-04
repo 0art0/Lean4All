@@ -517,7 +517,7 @@ Lemma template_origin_prefix_typed {Γ h T} (typed : typing Σ Γ h T) :
   All (fun a => ∑ A, typing Σ Γ a A) (template_origin_prefix h).
 Proof.
   destruct h; try constructor.
-  - destruct (inversion_tInd (wfΣ := wfΣ) typed) as [md [id [local [declared [instance walk]]]]].
+  - destruct (inversion_tInd typed) as [md [id [local [declared [instance walk]]]]].
     exact (template_context_arguments_typed walk).
   - destruct (inversion_tConstruct (wfΣ := wfΣ) typed) as [md [id [cd [local [declared [instance walk]]]]]].
     exact (template_context_arguments_typed walk).
@@ -634,7 +634,7 @@ Theorem template_inductive_heterogeneous_conversion {Γ ind inst args args'}
 Proof.
   intros A B left right.
   pose proof (right_arguments := template_origin_prefix_typed wfΣ right).
-  destruct (inversion_tInd (wfΣ := wfΣ) left)
+  destruct (inversion_tInd left)
     as [md [id [local [declared [instance walk]]]]].
   destruct (template_heterogeneous_telescope walk right_arguments pairs) as [arguments].
   assert (converted : cumulSpec0 typing Σ Γ Conv
@@ -703,8 +703,8 @@ Theorem template_product_heterogeneous_conversion {Γ na na' sa sa' sb sb' A A' 
     (tProd na sa sb A B) (tProd na' sa' sb' A' B').
 Proof.
   intros T U left right.
-  pose proof (inv_left := inversion_tProd (wfΣ := wfΣ) left).
-  pose proof (inv_right := inversion_tProd (wfΣ := wfΣ) right).
+  pose proof (inv_left := inversion_tProd left).
+  pose proof (inv_right := inversion_tProd right).
   pose proof (domain_left := conv_boundary_vass_typ inv_left.1).
   pose proof (domain_right := conv_boundary_vass_typ inv_right.1).
   destruct (domains _ _ domain_left domain_right) as [converted_domains].

@@ -191,8 +191,8 @@ Proof.
    cbn [hi_Γ hi_t hi_u hi_A] in *.
  destruct (template_trans_product_inv _ _ _ _ et) as (sa & sb & C & D & [[e1 e2] e3]). subst t A B.
  destruct (template_trans_product_inv _ _ _ _ eu) as (sa' & sb' & C' & D' & [[e1 e2] e3]). subst u A' B'.
- destruct (inversion_tProd (wfΣ := wfΣ) left) as [domain codomain].
- destruct (inversion_tProd (wfΣ := wfΣ) right) as [domain' codomain'].
+ destruct (inversion_tProd left) as [domain codomain].
+ destruct (inversion_tProd right) as [domain' codomain'].
  pose proof (typedC := conv_boundary_vass_typ domain).
  pose proof (typedC' := conv_boundary_vass_typ domain').
  pose proof (prodL := type_Prod _ _ _ _ _ _ _ domain codomain).
@@ -299,7 +299,7 @@ Lemma eta_complete i na sa sb C D sp
 Proof.
  destruct i as [Γ t u A A2 s s' n n' AT AU nA nA' certT certU t0 cert0 red stop stop' ih left right sorted sorted' comparable sprop];
    cbn [hi_Γ hi_t hi_u hi_A] in *.
- destruct (inversion_tProd (wfΣ := wfΣ) product) as [domain codomain].
+ destruct (inversion_tProd product) as [domain codomain].
  (* The children are typed at the codomain. *)
  pose proof (etaL := eta_body_conversion wfΣ hInj Γ na sa sb C D sp t product leftP).
  pose proof (etaR := eta_body_conversion wfΣ hInj Γ na sa sb C D sp u product rightP).
@@ -477,14 +477,14 @@ Proof.
        exact (sorted_not_at_product _ _ _ _ _ _ _ _ _
          (type_Sort Σ _ _ (typing_wf_local hP) (typing_sort_wf wfΣ hP)) hP hS) end.
    + match goal with hP : typing _ _ (tProd _ _ _ _ _) (tProd _ _ _ _ _), hS : typing _ _ (tProd _ _ _ _ _) (tSort _) |- _ =>
-       destruct (inversion_tProd (wfΣ := wfΣ) hP) as [dom cod];
+       destruct (inversion_tProd hP) as [dom cod];
        exact (sorted_not_at_product _ _ _ _ _ _ _ _ _ (type_Prod Σ _ _ _ _ _ _ dom cod) hP hS) end.
  - (* a record value *)
    destruct tx; try (split; reflexivity); exfalso.
    + match goal with hI : typing _ _ (tSort _) (tInd _ _ _) |- _ =>
        exact (sorted_not_at_ind _ _ _ _ _ _ (type_Sort Σ _ _ (typing_wf_local hI) (typing_sort_wf wfΣ hI)) hI) end.
    + match goal with hI : typing _ _ (tProd _ _ _ _ _) (tInd _ _ _) |- _ =>
-       destruct (inversion_tProd (wfΣ := wfΣ) hI) as [dom cod];
+       destruct (inversion_tProd hI) as [dom cod];
        exact (sorted_not_at_ind _ _ _ _ _ _ (type_Prod Σ _ _ _ _ _ _ dom cod) hI) end.
  - match goal with |- _ = shape_sort (mkApps ?f ?args) /\ _ =>
      destruct (shape_mkApps f args eq_refl eq_refl) as [hs hp]; rewrite hs, hp; split; reflexivity end.
@@ -579,7 +579,7 @@ Proof.
          eapply probe'; [|exact neutralG]; unfold Untyped.record_projections_of; rewrite dec; reflexivity]).
  match goal with d : AstUtils.decompose_app _ = (Ast.tInd _ ?x, _) |- _ => rename x into inst end.
  destruct (template_trans_inductive_inv wfΣ hInj sortedH dec) as [args [eH eargs]].
- destruct (inversion_tInd (wfΣ := wfΣ) ltac:(rewrite <- eH; exact sortedH)) as [mdecl [idecl [_ [declared _]]]].
+ destruct (inversion_tInd ltac:(rewrite <- eH; exact sortedH)) as [mdecl [idecl [_ [declared _]]]].
  pose proof (lookup := declared_minductive_to_gen (wfΣ := wfΣ) (proj1 declared)).
  destruct (template_inductive_translated _ _ ind mdecl idecl translated lookup (proj2 declared))
    as [rmd [rid [[block one] found]]].

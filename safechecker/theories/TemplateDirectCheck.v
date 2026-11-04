@@ -469,7 +469,7 @@ Proof.
         eapply direct_bind_some; [exact exposed|apply hasdef_ret]|exact I]].
     destruct (template_trans_product_inv _ _ _ _ shape)
       as [sa [sb [A [B [[shapeH erasedA] erasedB]]]]]. subst H.
-    destruct (inversion_tProd (wfΣ := wfΣ) typedH) as [domain sortedB].
+    destruct (inversion_tProd typedH) as [domain sortedB].
     destruct (direct_check_correct _ _ _ _ _ (unlift_TypUniv domain) argument_correct)
       as [[[]|] [checked sounda]].
     + destruct sounda as [[a [typeda eraseda]]].

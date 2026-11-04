@@ -598,7 +598,7 @@ Proof.
     destruct (property1_product_injective hInj Γ na na' sA sA' sB sB' A A' B B'
       _ _ _ hProd hTf (cumul_Sym typing Σ Γ Conv _ _ _ compatible))
       as [_ [_ [_ [_ [_ [cA cB]]]]]].
-    destruct (inversion_tProd (wfΣ := wfΣ) hTf) as [hj' hB'].
+    destruct (inversion_tProd hTf) as [hj' hB'].
     pose proof (hA' := unlift_TypUniv hj').
     pose proof (ha' := type_Cumul Σ Γ a A A' sA ha (cumul_typing wfΣ _ Conv _ _ _ cA).2 cA).
     pose proof (type_App Σ Γ f na A B sA sB a hj hB hf ha) as hc.
@@ -775,7 +775,7 @@ Proof.
       a.(aa_scod) sB' a.(aa_dom) A' a.(aa_cod) B'
       _ _ _ hProd hP' (cumul_Sym typing Σ Γ Conv _ _ _ compatible))
       as [_ [_ [_ [_ [_ [cA cB]]]]]].
-    destruct (inversion_tProd (wfΣ := wfΣ) hP') as [hj' hB'].
+    destruct (inversion_tProd hP') as [hj' hB'].
     pose proof (hA' := unlift_TypUniv hj').
     pose proof (ha' := type_Cumul Σ Γ _ _ _ _ ha (cumul_typing wfΣ _ Conv _ _ _ cA).2 cA).
     pose proof (type_App Σ Γ h1 a.(aa_name) a.(aa_dom) a.(aa_cod)

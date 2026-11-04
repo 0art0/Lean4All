@@ -1317,17 +1317,6 @@ Proof.
   destruct (decl_body d); reflexivity.
 Qed.
 
-Lemma map_app_spine_tel_args tel s T σ args :
-  #|args| = context_assumptions tel ->
-  map aa_arg (app_spine_tel tel s T σ args) = args.
-Proof.
-  induction tel as [|[na [b|] A sd] tel ih] in σ, args |- *; intro hlen.
-  - destruct args; [reflexivity|discriminate hlen].
-  - cbn in hlen |- *. now apply ih.
-  - destruct args as [|a args]; [discriminate hlen|].
-    cbn in hlen |- *. f_equal. apply ih. lia.
-Qed.
-
 (** An annotated spine that takes all its arguments erases to the plain
     application of the head to them. *)
 Lemma trans_mkApps_app_spine f Δ s T args :
@@ -1672,8 +1661,8 @@ Theorem template_products_conversion_iff {Γ na na' sa sa' sb sb' A A' B B' T U}
     ∥ cumulSpec0 typing Σ Γ Conv A A' (tSort sa) ∥ /\
     ∥ cumulSpec0 typing Σ (Γ ,, vass na sa A) Conv B B' (tSort sb) ∥.
 Proof.
-  pose proof (inv_left := inversion_tProd (wfΣ := wfΣ) left).
-  pose proof (inv_right := inversion_tProd (wfΣ := wfΣ) right).
+  pose proof (inv_left := inversion_tProd left).
+  pose proof (inv_right := inversion_tProd right).
   pose proof (domain_left := conv_boundary_vass_typ inv_left.1).
   pose proof (domain_right := conv_boundary_vass_typ inv_right.1).
   pose proof (principal_left := type_Prod Σ Γ na A B sa sb inv_left.1 inv_left.2).

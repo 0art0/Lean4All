@@ -4380,3 +4380,17 @@ Proof.
   move=> + h; elim: h=> [n|n x y xs ys r rs ih] q; depelim q; constructor=> //.
   by apply: ih.
 Qed.
+
+(** Building an indexed relation from pointwise lookup. *)
+Lemma All2i_from_nth_error {A B} (R : nat -> A -> B -> Type) k (xs : list A) (ys : list B) :
+  #|xs| = #|ys| ->
+  (forall i x y, nth_error xs i = Some x -> nth_error ys i = Some y -> R (k + i)%nat x y) ->
+  All2i R k xs ys.
+Proof.
+  induction xs as [|x xs ih] in k, ys |- *; destruct ys as [|y ys]; cbn;
+    intros count entries; try discriminate; constructor.
+  - replace k with (k + 0)%nat by lia. exact (entries 0 x y eq_refl eq_refl).
+  - apply ih; [lia|]. intros i x' y' left right.
+    replace (S k + i)%nat with (k + S i)%nat by lia.
+    exact (entries (S i) x' y' left right).
+Qed.

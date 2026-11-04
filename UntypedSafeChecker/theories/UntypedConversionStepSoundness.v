@@ -71,8 +71,8 @@ Proof.
  destruct (template_trans_product_inv _ _ _ _ et) as (sa & sb & C & D & [[-> eC] eD]).
  destruct (template_trans_product_inv _ _ _ _ eu) as (sa' & sb' & C' & D' & [[-> eC'] eD']).
  subst A B A' B'.
- destruct (inversion_tProd (wfΣ := wfΣ) left) as [domain codomain].
- destruct (inversion_tProd (wfΣ := wfΣ) right) as [domain' codomain'].
+ destruct (inversion_tProd left) as [domain codomain].
+ destruct (inversion_tProd right) as [domain' codomain'].
  pose proof (typedC := conv_boundary_vass_typ domain).
  pose proof (typedC' := conv_boundary_vass_typ domain').
  destruct (domains eq_refl Γ C C' eq_refl eq_refl eq_refl (tSort sa) (tSort sa') typedC typedC'

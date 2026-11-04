@@ -1472,3 +1472,81 @@ Hint Rewrite rename_context_inst_context : sigma.
 Hint Rewrite inst_subst0 : sigma.
 #[global]
 Hint Rewrite subst10_inst : sigma.
+
+
+(** Composition, lifting, and finite substitution on contexts. *)
+Lemma inst_context_shift Δ n :
+  inst_context (shiftk n) Δ = lift_context n 0 Δ.
+Proof.
+  unfold inst_context, lift_context. apply fold_context_k_ext. intros k t.
+  rw Nat.add_0_r lift_rename rename_inst -ren_rshiftk Upn_ren -lift_renaming_spec.
+  reflexivity.
+Qed.
+
+Lemma inst_context_compose σ τ Δ :
+  inst_context τ (inst_context σ Δ) = inst_context (σ ∘s τ) Δ.
+Proof.
+  unfold inst_context. rw fold_context_k_compose.
+  apply fold_context_k_ext. intros k t. cbn [Basics.compose].
+  rw inst_assoc. apply inst_ext. apply Upn_compose.
+Qed.
+
+Lemma inst_context_upshift ctx n k :
+  inst_context (⇑^k (shiftk n)) ctx = lift_context n k ctx.
+Proof.
+  unfold inst_context, lift_context. apply fold_context_k_ext. intros i t.
+  rw lift_rename rename_inst. apply inst_ext.
+  rw -Upn_Upn. symmetry. apply ren_lift_renaming.
+Qed.
+
+Lemma inst_context_insert_cancel values n Δ :
+  inst_context (subst_consn values (shiftk n)) (lift_context #|values| 0 Δ) =
+    lift_context n 0 Δ.
+Proof.
+  rw -(inst_context_shift Δ #|values|) inst_context_compose.
+  rw -(inst_context_shift Δ n).
+  apply inst_context_ext; [|reflexivity].
+  apply subst_consn_shiftn. reflexivity.
+Qed.
+
+Lemma inst_consn_closed values n t :
+  closedn #|values| t ->
+  inst (subst_consn values (shiftk n)) t = subst0 values t.
+Proof.
+  intro closed. rw subst0_inst. apply inst_ext_closed with (k := #|values|); [|exact closed].
+  intros i bound. unfold subst_consn.
+  destruct (nth_error values i) as [value|] eqn:found; [reflexivity|].
+  apply nth_error_None in found. lia.
+Qed.
+
+Lemma inst_up_ext_closed σ τ m k t :
+  (forall j, j < k -> σ j = τ j) -> closedn (m + k) t ->
+  inst (⇑^m σ) t = inst (⇑^m τ) t.
+Proof.
+  intros same closed. eapply inst_ext_closed; [|exact closed].
+  intros j bound. unfold Upn.
+  destruct (Nat.lt_ge_cases j m) as [below|above].
+  - rw !subst_idsn_consn_lt; try lia. reflexivity.
+  - rw !subst_consn_ge; try (rw idsn_length; lia).
+    unfold subst_compose. rw idsn_length (same (j - m) ltac:(lia)). reflexivity.
+Qed.
+
+Lemma inst_upshift_term t n k :
+  inst (⇑^k (shiftk n)) t = lift n k t.
+Proof.
+  rw lift_rename rename_inst. apply inst_ext. symmetry. apply ren_lift_renaming.
+Qed.
+
+Lemma inst_upn_lift n σ t :
+  inst (⇑^n σ) (lift0 n t) = lift0 n (inst σ t).
+Proof.
+  pose proof (inst_lift σ n 0 t) as lifted.
+  now rw Nat.add_0_r Upn_0 in lifted.
+Qed.
+
+Lemma inst_context_upn_lift n σ Δ :
+  inst_context (⇑^n σ) (lift_context n 0 Δ) = lift_context n 0 (inst_context σ Δ).
+Proof.
+  pose proof (inst_context_lift σ n 0 Δ) as lifted.
+  now rw !up_Upn Nat.add_0_r Upn_0 in lifted.
+Qed.
