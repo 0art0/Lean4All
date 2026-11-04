@@ -150,6 +150,83 @@ Proof.
       certified_derivation_size C.certified_derivation_rec projT1 projT2] in *; lia.
 Qed.
 
+(** The core of a stuck lift in weak-head normal form, read from a type
+    certificate of the lift or from a term certificate of the lift at a
+    sort, is strictly smaller than that certificate: the lift node and the
+    reduction to the lift are dropped, and a reflexive reduction is added. *)
+Lemma deep_type_up_core Γ s s' X n S (normal : C.deep_type Σ Γ (tUp s s' X) n S)
+    (head : C.whnf Σ Γ (tUp s s' X)) :
+  exists n0 (core : C.deep_type Σ Γ X n0 s),
+    comparison_certificate_size (pack_comparison_certificate core) <
+      comparison_certificate_size (pack_comparison_certificate normal).
+Proof.
+  unfold C.deep_type in normal. depelim normal. depelim normal1.
+  assert (same : A' = tUp s s' X)
+    by exact (whnf_reduct_unique w norm inj normal1_1 normal1_2 (C.dn_red_refl Σ Γ _) head).
+  subst A'. clear head.
+  pose proof (certified_derivation_size_pos _ normal1_1) as pos.
+  destruct (inversion_tUp t) as [tW0 _].
+  depelim normal2;
+    try solve [exfalso; match goal with h : C.certified_derivation Σ (C.nj_whne _ (tUp _ _ _)) |- _ =>
+       exact (whne_not_up _ _ _ _ h) end].
+  match goal with child : C.certified_derivation Σ (C.nj_type_whnf _ X _ _) |- _ =>
+    rename child into core end.
+  depelim normal1_2;
+    try solve [exfalso; match goal with h : C.certified_derivation Σ (C.nj_whne _ (tUp _ _ _)) |- _ =>
+       exact (whne_not_up _ _ _ _ h) end];
+    try solve [exfalso; match goal with h : tUp _ _ _ = mkApps _ _ |- _ =>
+      eapply mkApps_not_up; [|symmetry; exact h]; intros ? ? ? e'; discriminate e' end].
+  all: match goal with core : C.certified_derivation Σ (C.nj_type_whnf _ _ ?nA _) |- _ =>
+    exists nA end.
+  all: unshelve eexists (C.dn_type_red Σ Γ _ _ _ _
+      (C.dn_red_type Σ Γ _ _ _ tW0 (C.dn_red_refl Σ Γ _) _
+        (cumul_Refl typing Σ Γ Conv _ _ tW0)) core);
+    [try exact (C.dn_whnf_ne Σ Γ _ ltac:(eassumption));
+     try exact (C.dn_whnf_ind Σ Γ _ _ _); try exact (C.dn_whnf_sort Σ Γ _)|].
+  all: cbv beta iota zeta delta [comparison_certificate_size pack_comparison_certificate
+      certified_derivation_size C.certified_derivation_rec projT1 projT2] in *; lia.
+Qed.
+
+Lemma deep_normal_up_core Γ s s' X n S0 nA U
+    (normal : C.deep_normal Σ Γ (tUp s s' X) n (tSort S0) nA U)
+    (nonproof : Sort.is_sprop U = false) (head : C.whnf Σ Γ (tUp s s' X)) :
+  exists n0 (core : C.deep_type Σ Γ X n0 s),
+    comparison_certificate_size (pack_comparison_certificate core) <
+      comparison_certificate_size (pack_comparison_certificate normal).
+Proof.
+  unfold C.deep_normal in normal. depelim normal; [|cbn in nonproof; discriminate nonproof].
+  depelim normal1. depelim normal2.
+  assert (sameType : A' = tSort S0) by (eapply red_from_sort; eassumption).
+  subst A'.
+  assert (same : t' = tUp s s' X)
+    by exact (whnf_reduct_unique w norm inj normal2_1 normal2_2 (C.dn_red_refl Σ Γ _) head).
+  subst t'. clear head.
+  pose proof (certified_derivation_size_pos _ normal1_1) as pos.
+  pose proof (certified_derivation_size_pos _ normal2_1) as pos'.
+  pose proof (certified_derivation_size_pos _ normal1_2) as pos''.
+  match goal with h : Σ ;;; Γ |- tUp s s' X : _ |- _ => destruct (inversion_tUp h) as [tW0 _] end.
+  depelim normal3;
+    try solve [exfalso; match goal with h : C.certified_derivation Σ (C.nj_neutral _ (tUp _ _ _) _ _ _) |- _ =>
+       exact (whne_not_up _ _ _ _ (normal_derivation_neutral_whne w h)) end];
+    try solve [cbn in *; contradiction].
+  rename normal3_3 into core.
+  all: match goal with core : C.certified_derivation Σ (C.nj_type_whnf _ _ ?nA _) |- _ =>
+    exists nA end.
+  all: depelim normal2_2;
+    try solve [exfalso; match goal with h : C.certified_derivation Σ (C.nj_whne _ (tUp _ _ _)) |- _ =>
+       exact (whne_not_up _ _ _ _ h) end];
+    try solve [exfalso; match goal with h : tUp _ _ _ = mkApps _ _ |- _ =>
+      eapply mkApps_not_up; [|symmetry; exact h]; intros ? ? ? e'; discriminate e' end].
+  all: unshelve eexists (C.dn_type_red Σ Γ _ _ _ _
+      (C.dn_red_type Σ Γ _ _ _ tW0 (C.dn_red_refl Σ Γ _) _
+        (cumul_Refl typing Σ Γ Conv _ _ tW0)) core);
+    [try exact (C.dn_whnf_ne Σ Γ _ ltac:(eassumption));
+     try exact (C.dn_whnf_ind Σ Γ _ _ _); try exact (C.dn_whnf_sort Σ Γ _)|].
+  all: cbv beta iota zeta delta [comparison_certificate_size pack_comparison_certificate
+      certified_derivation_size C.certified_derivation_rec projT1 projT2] in *; lia.
+Qed.
+
+
 (** The parts of a product certificate. A product has no weak-head step,
     so its certificate is the product rule under a reflexive reduction. *)
 Lemma deep_type_prod_parts Γ na sa sb A B n S
@@ -277,6 +354,23 @@ Proof.
   destruct (chain_lagree w norm inj h wW wZ ch) as [na sA sB A B na' sA' sB' A' B' r hd hcod
     |T U r pT pU cc]; [discriminate pW|].
   split; [exact (conv_sorts_agree w norm inj tW0 tZ0 cc)|exact (conversion_retype w cc tW0)].
+Qed.
+
+(** Two stuck lifts in weak-head normal form at one sort convert exactly when
+    their sorts agree and their bodies convert at the inner sort. *)
+Lemma stuck_lifts_conversion {Γ s s' X t t' Y S}
+    (tl : typing Σ Γ (tUp s s' X) (tSort S)) (tr : typing Σ Γ (tUp t t' Y) (tSort S))
+    (wl : C.whnf Σ Γ (tUp s s' X)) (wr : C.whnf Σ Γ (tUp t t' Y))
+    (c : conv Γ (tUp s s' X) (tUp t t' Y) (tSort S)) :
+  (normal_sort_eqb Σ s t = true × normal_sort_eqb Σ s' t' = true) × conv Γ X Y (tSort s).
+Proof.
+  destruct (inversion_tUp tl) as [tX [ws' ls]]. destruct (inversion_tUp tr) as [tY [wt' lt]].
+  destruct (chain_cores tl wl wr eq_refl tX tY (chain_cons (S; c) (chain_nil _ _ _))) as [e cv].
+  split; [split; [exact e|]|exact cv].
+  pose proof (sort_of_type_compare w norm inj (type_Up _ _ _ _ _ tX ws' ls) tl) as c1.
+  pose proof (sort_of_type_compare w norm inj (type_Up _ _ _ _ _ tY wt' lt) tr) as c2.
+  apply normal_sort_eqb_spec. cbn in c1, c2.
+  etransitivity; [exact c1|symmetry; exact c2].
 Qed.
 
 Context (hComp : DeclarativeComparisonInjectivity Σ).
