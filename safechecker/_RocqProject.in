@@ -15,6 +15,7 @@ theories/PCUICCaseParameters.v
 theories/PCUICConversionCongruence.v
 theories/PCUICConstructorComparison.v
 theories/PCUICCertifiedComparisonOrder.v
+theories/PCUICSafeConversionElChains.v
 theories/PCUICRecursiveEtaOrder.v
 theories/PCUICSafeConversionView.v
 theories/PCUICSafeConversionAttemptProperties.v
