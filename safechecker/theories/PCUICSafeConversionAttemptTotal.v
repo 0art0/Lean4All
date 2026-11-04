@@ -114,11 +114,11 @@ Proof.
         change (tApp na' sa' sb' dom' cod' f' arg') with (mkApp (mk_app_annot na' sa' sb' dom' cod' arg') f') in agree;
         unfold PCUICNormalSyntax.isFixApp in agree |- *;
         rewrite head_tapp, head_mkApps in agree; cbn in agree; exact (eq_sym agree));
-     assert (present : binder_sorts_agree (Σ := Σ) n6.(aa_name) n6.(aa_sdom) n6.(aa_scod) na' sa' sb' <> None) by
-       (intro missing;
+     assert (present : app_annotations_compatible (Σ := Σ) n6.(aa_name) n6.(aa_sdom) n6.(aa_scod) na' sa' sb' = true) by
+       (destruct (app_annotations_compatible (Σ := Σ) n6.(aa_name) n6.(aa_sdom) n6.(aa_scod) na' sa' sb') eqn:missing; [reflexivity|exfalso];
         assert (rejected : reject_application_annotations ht hu <> None) by
           (unfold reject_application_annotations; cbn beta iota zeta;
-           eapply option_none_check_progress; [exact missing|intros; discriminate]);
+           eapply boolean_false_check_progress; [exact missing|intros; discriminate]);
         exact (rejected annotations));
      destruct (binder_sorts_agree (Σ := Σ) n6.(aa_name) n6.(aa_sdom) n6.(aa_scod) na' sa' sb')
        as [[annots [sortsA [wsA [wsA' [sortsB [wsB wsB']]]]]]|] eqn:checked;
@@ -131,7 +131,15 @@ Proof.
           na' sa' sb' dom' cod' f' arg' eq_refl eq_refl
           annots sortsA wsA wsA' sortsB wsB wsB' eq_refl ownNonfix mode sup next later_total)
       end
-     |exfalso; apply present; reflexivity]
+     |left;
+      lazymatch goal with
+      | |- try_origin_neutral_application_optional ?w ?inj ?quot ?norm ?comp ?parent ?mode ?sup ?next <> None =>
+        exact (try_origin_neutral_application_chained_total w inj quot norm comp parent
+          n6.(aa_name) n6.(aa_sdom) n6.(aa_scod) n6.(aa_dom) n6.(aa_cod)
+          (mkApps (tConst c ui) [n1; n2; n3; n4; n5]) n6.(aa_arg)
+          na' sa' sb' dom' cod' f' arg' eq_refl eq_refl
+          checked present eq_refl ownNonfix mode sup next later_total)
+      end]
    end
  | ∥ typing _ _ (mkApps (tConst ?c ?ui) [?n1; ?n2; ?n3; ?n4; ?n5]) _ ∥ =>
    destruct u; try solve [cbn in heads; discriminate heads];
@@ -142,11 +150,11 @@ Proof.
         change (tApp na' sa' sb' dom' cod' f' arg') with (mkApp (mk_app_annot na' sa' sb' dom' cod' arg') f') in agree;
         unfold PCUICNormalSyntax.isFixApp in agree |- *;
         rewrite head_tapp, head_mkApps in agree; cbn in agree; exact (eq_sym agree));
-     assert (present : binder_sorts_agree (Σ := Σ) n5.(aa_name) n5.(aa_sdom) n5.(aa_scod) na' sa' sb' <> None) by
-       (intro missing;
+     assert (present : app_annotations_compatible (Σ := Σ) n5.(aa_name) n5.(aa_sdom) n5.(aa_scod) na' sa' sb' = true) by
+       (destruct (app_annotations_compatible (Σ := Σ) n5.(aa_name) n5.(aa_sdom) n5.(aa_scod) na' sa' sb') eqn:missing; [reflexivity|exfalso];
         assert (rejected : reject_application_annotations ht hu <> None) by
           (unfold reject_application_annotations; cbn beta iota zeta;
-           eapply option_none_check_progress; [exact missing|intros; discriminate]);
+           eapply boolean_false_check_progress; [exact missing|intros; discriminate]);
         exact (rejected annotations));
      destruct (binder_sorts_agree (Σ := Σ) n5.(aa_name) n5.(aa_sdom) n5.(aa_scod) na' sa' sb')
        as [[annots [sortsA [wsA [wsA' [sortsB [wsB wsB']]]]]]|] eqn:checked;
@@ -159,7 +167,15 @@ Proof.
           na' sa' sb' dom' cod' f' arg' eq_refl eq_refl
           annots sortsA wsA wsA' sortsB wsB wsB' eq_refl ownNonfix mode sup next later_total)
       end
-     |exfalso; apply present; reflexivity]
+     |left;
+      lazymatch goal with
+      | |- try_origin_neutral_application_optional ?w ?inj ?quot ?norm ?comp ?parent ?mode ?sup ?next <> None =>
+        exact (try_origin_neutral_application_chained_total w inj quot norm comp parent
+          n5.(aa_name) n5.(aa_sdom) n5.(aa_scod) n5.(aa_dom) n5.(aa_cod)
+          (mkApps (tConst c ui) [n1; n2; n3; n4]) n5.(aa_arg)
+          na' sa' sb' dom' cod' f' arg' eq_refl eq_refl
+          checked present eq_refl ownNonfix mode sup next later_total)
+      end]
    end
  | _ => idtac
  end.
@@ -171,8 +187,8 @@ Proof.
    lazymatch goal with
    | declared : declared_constant _ ?name ?decl,
      equal : normal_form_eqb _ (normal_instance ?inst) (normal_instance ?inst') = true,
-     failed : try_origin_leaf ?w ?inj ?quot ?p = None |- _ =>
-       exact (try_origin_leaf_const_total w inj quot p name inst inst' decl eq_refl eq_refl declared
+     failed : try_origin_leaf ?w ?inj ?quot ?norm ?p = None |- _ =>
+       exact (try_origin_leaf_const_total w inj quot norm p name inst inst' decl eq_refl eq_refl declared
          (proj1 (normal_instance_eqb_spec Σ inst inst') equal) failed)
    end.
  - destruct u; cbn [neutral_heads_eqb] in heads; try discriminate heads.
@@ -180,11 +196,11 @@ Proof.
    | ∥ typing _ _ (tApp ?na' ?sa' ?sb' ?dom' ?cod' ?f' ?arg') _ ∥ =>
      assert (ownNonfix : PCUICNormalSyntax.isFixApp f' = false) by
        (rewrite <- (neutral_heads_fix_agree f f' heads); exact e);
-     assert (present : binder_sorts_agree (Σ := Σ) na sA sB na' sa' sb' <> None) by
-       (intro missing;
+     assert (present : app_annotations_compatible (Σ := Σ) na sA sB na' sa' sb' = true) by
+       (destruct (app_annotations_compatible (Σ := Σ) na sA sB na' sa' sb') eqn:missing; [reflexivity|exfalso];
         assert (rejected : reject_application_annotations ht hu <> None) by
           (unfold reject_application_annotations; cbn beta iota zeta;
-           eapply option_none_check_progress; [exact missing|intros; discriminate]);
+           eapply boolean_false_check_progress; [exact missing|intros; discriminate]);
         exact (rejected annotations));
      destruct (binder_sorts_agree (Σ := Σ) na sA sB na' sa' sb')
        as [[annots [sortsA [wsA [wsA' [sortsB [wsB wsB']]]]]]|] eqn:checked;
@@ -195,7 +211,13 @@ Proof.
           na sA sB A0 B f a na' sa' sb' dom' cod' f' arg' eq_refl eq_refl
           annots sortsA wsA wsA' sortsB wsB wsB' e ownNonfix mode sup next later_total)
       end
-     |exfalso; apply present; reflexivity]
+     |left;
+      lazymatch goal with
+      | |- try_origin_neutral_application_optional ?w ?inj ?quot ?norm ?comp ?parent ?mode ?sup ?next <> None =>
+        exact (try_origin_neutral_application_chained_total w inj quot norm comp parent
+          na sA sB A0 B f a na' sa' sb' dom' cod' f' arg' eq_refl eq_refl
+          checked present e ownNonfix mode sup next later_total)
+      end]
    end.
  - lazymatch goal with |- origin_neutral_components_progress ?g ?parent ?mode ?sup ?next =>
      exact (origin_case_family_progress g parent mode nonproof sup next later_total ci p c brs mdecl idecl eq_refl d heads data)
