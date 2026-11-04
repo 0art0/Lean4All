@@ -47,7 +47,7 @@ Lemma nested_opened_prefix_positive kn depth t ind u args md body nrec
  (shape:AstUtils.decompose_app t=(Ast.tInd ind u,args))
  (opened:nested_raw_open_valid kn depth ind u args md body)
  (candidate:In nrec (seq (nested_template_prefix kn (firstn md.(Ast.Env.ind_npars) args))
-   (S md.(Ast.Env.ind_npars)-nested_template_prefix kn (firstn md.(Ast.Env.ind_npars) args)))) :
+   (S (nested_template_uniform_bound md)-nested_template_prefix kn (firstn md.(Ast.Env.ind_npars) args)))) :
  0<nrec.
 Proof.
  unfold nested_raw_open_valid in opened.

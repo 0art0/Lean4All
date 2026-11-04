@@ -12,7 +12,7 @@ From MetaRocq.PCUIC.Typing Require Import PCUICWeakeningTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate PCUICToTemplateOccurrence.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFoundations TemplateConversionTwoContexts
- TemplateConversionSimulations TemplateConversionEnvironmentModel TemplateDirectKernelEnvironment TemplateConversionBackend TemplateConversionSplitTotality TemplateDirectConversionModel
+ TemplateConversionSimulations TemplateConversionEnvironmentModel TemplateDirectKernelCore TemplateConversionBackend TemplateConversionSplitTotality TemplateDirectConversionModel
  TemplateNestedPositivityTypedUniform TemplateNestedPositivityTypedAbstractionSpec
  TemplateNestedPositivityTypedAbstraction TemplateNestedPositivityTypedCandidates PartialFixpointGraph TemplateNestedPositivityAbstractionReflection
  PCUICNestedPositivityMarkerRestoration PCUICNestedPositivityTypedAbstraction TemplateDirectPositivityReflection TemplateDirectPositivityReduction
@@ -32,6 +32,7 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionTw
  TemplateConversionFoundations TemplateConversionEnvironmentModel
  TemplateUniformityPrimitives TemplateDeclarationUniformity TemplateDeclarationUniformitySources
  TemplateDeclarationUniformityReflection TemplateDeclarationUniformityReaders TemplateDeclarationUniformityTotal
+ TemplateDeclarationUniformityEnvironment
  TemplateStagedEnvironment TemplateStagedConversion TemplateStagedReduction
  TemplateNestedPositivityInstantiation TemplateNestedPositivityTypedExhaustive
  TemplateNestedPositivityTypedReflection UniformPrefixSelection.
@@ -127,5 +128,46 @@ Proof.
  exists(match result with Some _=>true|None=>false end).
  eapply hasdef_bind;[|apply hasdef_ret].
  rw map_map in computed. exact computed.
+Qed.
+
+Lemma declaration_checked_block_sound
+ (checked:on_inductive (lift_typing typing) (Σ,md.(ind_universes)) kn md)
+ (execution:declaration_uniform_block declarations (nested_positivity_environment_of Σ) kn raw ↦ true):
+ forall i body,nth_error md.(ind_bodies) i=Some body ->
+ forall cd,In cd body.(ind_ctors) ->
+ ∥constructor_uniform (cumulSpec0 typing) (Σ,md.(ind_universes)) kn md cd.(cstr_type)∥.
+Proof.
+ unfold declaration_uniform_block in execution.
+ destruct(Nat.leb _ _);[|apply uniform_return_observation in execution;discriminate].
+ intros i body member cd present.
+ destruct(All2_nth_error_Some i body (declaration_uniform_translated_bodies _ _ _ block) member)
+   as[rawbody[rawmember related]].
+ pose proof(declaration_uniform_bodies_observed _ _ _ _ _ _ execution i rawbody rawmember)as body_run.
+ cbn in body_run.
+ rw(declaration_uniform_translated_constructors _ _ _ _ _ _ related)in body_run.
+ pose proof(declaration_uniform_constructors_observations _ _ _ _ _ _ body_run
+   _ (in_map _ _ _ present))as constructor_run.
+ pose proof(Alli_nth_error _ _ _ _ _ _ (onInductives checked) member)as typed_body.
+ cbn in typed_body.
+ destruct(All2_In _ _ _ cd present (onConstructors typed_body))as[[levels constructor]].
+ exact(declaration_checked_constructor_sound _ _ _ _ constructor constructor_run).
+Qed.
+
+Lemma declaration_checked_block_total
+ (checked:on_inductive (lift_typing typing) (Σ,md.(ind_universes)) kn md):
+ exists answer,declaration_uniform_block declarations (nested_positivity_environment_of Σ) kn raw ↦ answer.
+Proof.
+ unfold declaration_uniform_block.
+ destruct(Nat.leb _ _);[|exists false;apply hasdef_ret].
+ apply declaration_uniform_bodies_total.
+ intros i rawbody member rawcd present.
+ destruct(All2_nth_error_Some_r i rawbody (declaration_uniform_translated_bodies _ _ _ block) member)
+   as[body[bodymember related]].
+ rw(declaration_uniform_translated_constructors _ _ _ _ _ _ related)in present.
+ apply in_map_iff in present as[cd[<- present]].
+ pose proof(Alli_nth_error _ _ _ _ _ _ (onInductives checked) bodymember)as typed_body.
+ cbn in typed_body|-*.
+ destruct(All2_In _ _ _ cd present (onConstructors typed_body))as[[levels constructor]].
+ exact(declaration_checked_constructor_total _ _ _ _ constructor).
 Qed.
 End CheckedConstructors.

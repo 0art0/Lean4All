@@ -11,7 +11,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalSound PCUICNormalComparisonInduction.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts
- TemplateConversionBackend TemplateDirectConversionModel TemplateConversionFoundations TemplateDirectKernelEnvironment PartialFixpointGraph.
+ TemplateConversionBackend TemplateDirectConversionModel TemplateConversionFoundations TemplateDirectKernelCore PartialFixpointGraph.
 From MetaRocq.SafeChecker Require Export TemplateUniformityPrimitives.
 From Partial Require Import Util Partial PFix.
 From Equations Require Import Equations.

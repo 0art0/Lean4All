@@ -11,7 +11,7 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFo
  TemplateNestedPositivityOpeningReflection TemplateNestedPositivityPrefixReflection
  TemplateNestedPositivityAbstraction TemplateNestedPositivityInstantiation
  TemplateNestedPositivityFieldReadback PCUICNestedPositivitySaturation
- PCUICNestedPositivitySymbolicSignature TemplateDirectKernelEnvironment.
+ PCUICNestedPositivitySymbolicSignature TemplateDirectKernelCore.
 From Stdlib Require Import ssreflect ssrbool Lia.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.

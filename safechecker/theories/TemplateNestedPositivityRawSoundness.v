@@ -49,7 +49,7 @@ Inductive nested_raw_argument_using : list nested_template_head -> list bool -> 
  nested_template_freshb declarations kn marker heads args
    (map (nested_template_source ind md) body.(Ast.Env.ind_ctors)) ->
  In nrec (seq (nested_template_prefix kn (firstn md.(Ast.Env.ind_npars) args))
-   (S md.(Ast.Env.ind_npars) - nested_template_prefix kn (firstn md.(Ast.Env.ind_npars) args))) ->
+   (S (nested_template_uniform_bound md) - nested_template_prefix kn (firstn md.(Ast.Env.ind_npars) args))) ->
  All (fun source => ∑ abstracted,
    abstraction ind (mkInd marker 0) md nrec source abstracted *
    nested_raw_constructor_using ((mkInd marker 0,u)::heads) rec depth (mkInd marker 0) u true

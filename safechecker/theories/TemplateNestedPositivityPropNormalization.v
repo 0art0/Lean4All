@@ -10,7 +10,7 @@ From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversionFoundations TemplateConversionEnvironmentModel
  TemplateNestedPositivity TemplateNestedPositivityNormalization TemplateNestedPositivityTotal
  TemplateNestedPositivityTotalReflection TemplateNestedPositivityAPI PCUICNestedPositivitySourceTyping
- PCUICNestedPositivitySourceNormalization TemplateDirectKernelEnvironment.
+ PCUICNestedPositivitySourceNormalization TemplateDirectKernelCore.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.

@@ -19,7 +19,7 @@ From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFoundations
   TemplateConversionAgreements TemplateStagedEnvironment
   TemplateDirectProjectionFields TemplateDirectCheckRecursive TemplateDirectInductiveCheck
-  TemplateDirectInductiveCorrectness TemplateDirectKernelEnvironment TemplateGuardSpecification
+  TemplateDirectInductiveCorrectness TemplateDirectKernelCore TemplateGuardSpecification
   TemplateRecursiveWellformed.
 From Equations.Prop Require Import DepElim.
 From Stdlib Require Import ssreflect ssrbool.

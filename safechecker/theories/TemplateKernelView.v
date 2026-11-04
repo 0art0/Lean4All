@@ -54,6 +54,7 @@ From MetaRocq.SafeChecker Require Import TemplateGuardSpecification TemplateDire
 From Partial Require Import Util Partial.
 From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplateVariance.
+From MetaRocq.SafeChecker Require Import TemplateDeclarationUniformityEnvironment.
 Set Default Goal Selector "!".
 
 (** ** Inverting runs of the partial monad *)
@@ -330,7 +331,7 @@ Proof.
   unfold direct_arities, direct_arities_with_universe_check. intros h.
   destruct (direct_freshb _ _); [|kernel_none].
   destruct (on_udecl_dec _ _); [|kernel_none].
-  destruct (Nat.eqb _ _ && template_variance_universes_ok raw); [|kernel_none].
+  destruct (Nat.eqb _ _ && (Nat.leb _ _ && template_variance_universes_ok raw)); [|kernel_none].
   apply kernel_direct_bind_inv in h as [? [_ h]].
   apply kernel_direct_bind_inv in h as [bodies [hbodies h]].
   apply kernel_ret_inv in h. injection h as <-.
@@ -403,5 +404,7 @@ Theorem check_template_kernel_environment_view {gc : GuardChecker} {tgc : Templa
   Σt = kernel_env_view raw /\ kernel_env_ok raw.
 Proof.
   intros accepted. apply (kernel_environment_inv sprop template_recursive_guard).
-  exact (proj2 (hasdef_equiv _ _ _) accepted).
+  pose proof (proj2 (hasdef_equiv _ _ _) accepted) as computed.
+  apply with_declaration_uniformity_observed in computed as [computed validated].
+  exact computed.
 Qed.

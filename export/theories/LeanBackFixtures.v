@@ -64,7 +64,7 @@ Definition is_some {A} (o : option A) : bool := match o with Some _ => true | No
 
 (** [ctor_param_conv] *)
 Definition ctor_param_conv_out : list string := [
-  "{""meta"":{""exporter"":{""name"":""rocq4all-export"",""version"":""1.0.0""},""format"":{""dialect"":{""name"":""rocq4all"",""version"":""1""},""version"":""3.1.0""},""rocq"":{""version"":""9.4""}}}";
+  "{""meta"":{""exporter"":{""name"":""rocq4all-export"",""version"":""1.0.0""},""format"":{""dialect"":{""name"":""rocq4all"",""version"":""2""},""version"":""3.1.0""},""rocq"":{""version"":""9.4""}}}";
   "{""univs"":{""cstrs"":[],""levels"":[]}}";
   "{""retro"":{""array"":null,""eq"":null,""float"":null,""int"":null,""quot"":null,""quotMk"":null,""string"":null}}";
   "{""in"":1,""str"":{""pre"":0,""str"":""α""}}";
@@ -197,7 +197,7 @@ Definition ctor_param_conv_out : list string := [
 
 (** [12_universes] *)
 Definition universes12_out : list string := [
-  "{""meta"":{""exporter"":{""name"":""rocq4all-export"",""version"":""1.0.0""},""format"":{""dialect"":{""name"":""rocq4all"",""version"":""1""},""version"":""3.1.0""},""rocq"":{""version"":""9.4""}}}";
+  "{""meta"":{""exporter"":{""name"":""rocq4all-export"",""version"":""1.0.0""},""format"":{""dialect"":{""name"":""rocq4all"",""version"":""2""},""version"":""3.1.0""},""rocq"":{""version"":""9.4""}}}";
   "{""univs"":{""cstrs"":[],""levels"":[]}}";
   "{""retro"":{""array"":null,""eq"":null,""float"":null,""int"":null,""quot"":null,""quotMk"":null,""string"":null}}";
   "{""bvar"":0,""ie"":0}";
@@ -260,7 +260,7 @@ Definition universes12_out : list string := [
 
 (** [axiom] *)
 Definition axiom_out : list string := [
-  "{""meta"":{""exporter"":{""name"":""rocq4all-export"",""version"":""1.0.0""},""format"":{""dialect"":{""name"":""rocq4all"",""version"":""1""},""version"":""3.1.0""},""rocq"":{""version"":""9.4""}}}";
+  "{""meta"":{""exporter"":{""name"":""rocq4all-export"",""version"":""1.0.0""},""format"":{""dialect"":{""name"":""rocq4all"",""version"":""2""},""version"":""3.1.0""},""rocq"":{""version"":""9.4""}}}";
   "{""univs"":{""cstrs"":[],""levels"":[]}}";
   "{""retro"":{""array"":null,""eq"":null,""float"":null,""int"":null,""quot"":null,""quotMk"":null,""string"":null}}";
   "{""bvar"":0,""ie"":0}";
@@ -284,7 +284,7 @@ Definition axiom_out : list string := [
 
 (** [letE] *)
 Definition letE_out : list string := [
-  "{""meta"":{""exporter"":{""name"":""rocq4all-export"",""version"":""1.0.0""},""format"":{""dialect"":{""name"":""rocq4all"",""version"":""1""},""version"":""3.1.0""},""rocq"":{""version"":""9.4""}}}";
+  "{""meta"":{""exporter"":{""name"":""rocq4all-export"",""version"":""1.0.0""},""format"":{""dialect"":{""name"":""rocq4all"",""version"":""2""},""version"":""3.1.0""},""rocq"":{""version"":""9.4""}}}";
   "{""univs"":{""cstrs"":[],""levels"":[]}}";
   "{""retro"":{""array"":null,""eq"":null,""float"":null,""int"":null,""quot"":null,""quotMk"":null,""string"":null}}";
   "{""bvar"":0,""ie"":0}";
@@ -314,7 +314,7 @@ Definition letE_out : list string := [
 
 (** [mdata] *)
 Definition mdata_out : list string := [
-  "{""meta"":{""exporter"":{""name"":""rocq4all-export"",""version"":""1.0.0""},""format"":{""dialect"":{""name"":""rocq4all"",""version"":""1""},""version"":""3.1.0""},""rocq"":{""version"":""9.4""}}}";
+  "{""meta"":{""exporter"":{""name"":""rocq4all-export"",""version"":""1.0.0""},""format"":{""dialect"":{""name"":""rocq4all"",""version"":""2""},""version"":""3.1.0""},""rocq"":{""version"":""9.4""}}}";
   "{""univs"":{""cstrs"":[],""levels"":[]}}";
   "{""retro"":{""array"":null,""eq"":null,""float"":null,""int"":null,""quot"":null,""quotMk"":null,""string"":null}}";
   "{""bvar"":0,""ie"":0}";
@@ -343,7 +343,7 @@ Definition mdata_out : list string := [
 
 (** [natVal_5] *)
 Definition natVal_5_out : list string := [
-  "{""meta"":{""exporter"":{""name"":""rocq4all-export"",""version"":""1.0.0""},""format"":{""dialect"":{""name"":""rocq4all"",""version"":""1""},""version"":""3.1.0""},""rocq"":{""version"":""9.4""}}}";
+  "{""meta"":{""exporter"":{""name"":""rocq4all-export"",""version"":""1.0.0""},""format"":{""dialect"":{""name"":""rocq4all"",""version"":""2""},""version"":""3.1.0""},""rocq"":{""version"":""9.4""}}}";
   "{""univs"":{""cstrs"":[],""levels"":[]}}";
   "{""retro"":{""array"":null,""eq"":null,""float"":null,""int"":null,""quot"":null,""quotMk"":null,""string"":null}}";
   "{""bvar"":0,""ie"":0}";
@@ -378,7 +378,7 @@ Definition natVal_5_out : list string := [
 
 (** [natVal_int_7] *)
 Definition natVal_int_7_out : list string := [
-  "{""meta"":{""exporter"":{""name"":""rocq4all-export"",""version"":""1.0.0""},""format"":{""dialect"":{""name"":""rocq4all"",""version"":""1""},""version"":""3.1.0""},""rocq"":{""version"":""9.4""}}}";
+  "{""meta"":{""exporter"":{""name"":""rocq4all-export"",""version"":""1.0.0""},""format"":{""dialect"":{""name"":""rocq4all"",""version"":""2""},""version"":""3.1.0""},""rocq"":{""version"":""9.4""}}}";
   "{""univs"":{""cstrs"":[],""levels"":[]}}";
   "{""retro"":{""array"":null,""eq"":null,""float"":null,""int"":null,""quot"":null,""quotMk"":null,""string"":null}}";
   "{""bvar"":0,""ie"":0}";
@@ -417,7 +417,7 @@ Definition natVal_int_7_out : list string := [
 
 (** [no_recs_nonrec] *)
 Definition no_recs_nonrec_out : list string := [
-  "{""meta"":{""exporter"":{""name"":""rocq4all-export"",""version"":""1.0.0""},""format"":{""dialect"":{""name"":""rocq4all"",""version"":""1""},""version"":""3.1.0""},""rocq"":{""version"":""9.4""}}}";
+  "{""meta"":{""exporter"":{""name"":""rocq4all-export"",""version"":""1.0.0""},""format"":{""dialect"":{""name"":""rocq4all"",""version"":""2""},""version"":""3.1.0""},""rocq"":{""version"":""9.4""}}}";
   "{""univs"":{""cstrs"":[],""levels"":[]}}";
   "{""retro"":{""array"":null,""eq"":null,""float"":null,""int"":null,""quot"":null,""quotMk"":null,""string"":null}}";
   "{""bvar"":0,""ie"":0}";
@@ -438,7 +438,7 @@ Definition no_recs_nonrec_out : list string := [
 
 (** [opaque] *)
 Definition opaque_out : list string := [
-  "{""meta"":{""exporter"":{""name"":""rocq4all-export"",""version"":""1.0.0""},""format"":{""dialect"":{""name"":""rocq4all"",""version"":""1""},""version"":""3.1.0""},""rocq"":{""version"":""9.4""}}}";
+  "{""meta"":{""exporter"":{""name"":""rocq4all-export"",""version"":""1.0.0""},""format"":{""dialect"":{""name"":""rocq4all"",""version"":""2""},""version"":""3.1.0""},""rocq"":{""version"":""9.4""}}}";
   "{""univs"":{""cstrs"":[],""levels"":[]}}";
   "{""retro"":{""array"":null,""eq"":null,""float"":null,""int"":null,""quot"":null,""quotMk"":null,""string"":null}}";
   "{""bvar"":0,""ie"":0}";
@@ -465,7 +465,7 @@ Definition opaque_out : list string := [
 
 (** [sort_imax_max_poly] *)
 Definition sort_imax_max_poly_out : list string := [
-  "{""meta"":{""exporter"":{""name"":""rocq4all-export"",""version"":""1.0.0""},""format"":{""dialect"":{""name"":""rocq4all"",""version"":""1""},""version"":""3.1.0""},""rocq"":{""version"":""9.4""}}}";
+  "{""meta"":{""exporter"":{""name"":""rocq4all-export"",""version"":""1.0.0""},""format"":{""dialect"":{""name"":""rocq4all"",""version"":""2""},""version"":""3.1.0""},""rocq"":{""version"":""9.4""}}}";
   "{""univs"":{""cstrs"":[],""levels"":[]}}";
   "{""retro"":{""array"":null,""eq"":null,""float"":null,""int"":null,""quot"":null,""quotMk"":null,""string"":null}}";
   "{""bvar"":0,""ie"":0}";
@@ -507,7 +507,7 @@ Definition sort_imax_max_poly_out : list string := [
 
 (** [weird_name] *)
 Definition weird_name_out : list string := [
-  "{""meta"":{""exporter"":{""name"":""rocq4all-export"",""version"":""1.0.0""},""format"":{""dialect"":{""name"":""rocq4all"",""version"":""1""},""version"":""3.1.0""},""rocq"":{""version"":""9.4""}}}";
+  "{""meta"":{""exporter"":{""name"":""rocq4all-export"",""version"":""1.0.0""},""format"":{""dialect"":{""name"":""rocq4all"",""version"":""2""},""version"":""3.1.0""},""rocq"":{""version"":""9.4""}}}";
   "{""univs"":{""cstrs"":[],""levels"":[]}}";
   "{""retro"":{""array"":null,""eq"":null,""float"":null,""int"":null,""quot"":null,""quotMk"":null,""string"":null}}";
   "{""bvar"":0,""ie"":0}";
@@ -879,7 +879,7 @@ Definition weird_name_lean : list string := [
 
 (** [recursors] *)
 Definition recursors_out : list string := [
-  "{""meta"":{""exporter"":{""name"":""rocq4all-export"",""version"":""1.0.0""},""format"":{""dialect"":{""name"":""rocq4all"",""version"":""1""},""version"":""3.1.0""},""rocq"":{""version"":""9.4""}}}";
+  "{""meta"":{""exporter"":{""name"":""rocq4all-export"",""version"":""1.0.0""},""format"":{""dialect"":{""name"":""rocq4all"",""version"":""2""},""version"":""3.1.0""},""rocq"":{""version"":""9.4""}}}";
   "{""univs"":{""cstrs"":[],""levels"":[]}}";
   "{""retro"":{""array"":null,""eq"":null,""float"":null,""int"":null,""quot"":null,""quotMk"":null,""string"":null}}";
   "{""bvar"":0,""ie"":0}";
@@ -1348,7 +1348,7 @@ Definition recursors_out : list string := [
 
 (** [quot_primitives] *)
 Definition quot_primitives_out : list string := [
-  "{""meta"":{""exporter"":{""name"":""rocq4all-export"",""version"":""1.0.0""},""format"":{""dialect"":{""name"":""rocq4all"",""version"":""1""},""version"":""3.1.0""},""rocq"":{""version"":""9.4""}}}";
+  "{""meta"":{""exporter"":{""name"":""rocq4all-export"",""version"":""1.0.0""},""format"":{""dialect"":{""name"":""rocq4all"",""version"":""2""},""version"":""3.1.0""},""rocq"":{""version"":""9.4""}}}";
   "{""univs"":{""cstrs"":[],""levels"":[]}}";
   "{""in"":1,""str"":{""pre"":0,""str"":""LeanDirect""}}";
   "{""in"":2,""num"":{""i"":0,""pre"":1}}";
@@ -1760,7 +1760,7 @@ Definition quot_primitives_out : list string := [
 
 (** [imax_mask] *)
 Definition imax_mask_out : list string := [
-  "{""meta"":{""exporter"":{""name"":""rocq4all-export"",""version"":""1.0.0""},""format"":{""dialect"":{""name"":""rocq4all"",""version"":""1""},""version"":""3.1.0""},""rocq"":{""version"":""9.4""}}}";
+  "{""meta"":{""exporter"":{""name"":""rocq4all-export"",""version"":""1.0.0""},""format"":{""dialect"":{""name"":""rocq4all"",""version"":""2""},""version"":""3.1.0""},""rocq"":{""version"":""9.4""}}}";
   "{""univs"":{""cstrs"":[],""levels"":[]}}";
   "{""retro"":{""array"":null,""eq"":null,""float"":null,""int"":null,""quot"":null,""quotMk"":null,""string"":null}}";
   "{""in"":1,""str"":{""pre"":0,""str"":""LeanDirect""}}";

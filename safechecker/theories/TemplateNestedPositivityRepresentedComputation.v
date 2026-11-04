@@ -14,7 +14,7 @@ From MetaRocq.SafeChecker Require Import TemplateConversionFoundations TemplateC
  TemplateNestedPositivityNormalization TemplateNestedPositivityOpeningTermination
  PCUICNestedPositivitySourceAnnotations PCUICNestedPositivitySaturation
  PCUICNestedPositivityTypeNormalization
- TemplateDirectKernelEnvironment.
+ TemplateDirectKernelCore.
 From Stdlib Require Import ssreflect ssrbool Relations.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.

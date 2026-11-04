@@ -58,7 +58,7 @@ Definition declaration_uniform_body declarations
  let '(Γ,(parameters,t)):=request in
  orec_bind(o_lift(nested_source_sort_with run Γ t))(fun sorted=>
  match sorted with
- | Some sSProp=>o_ret(if template_no_ind_occ owner.(inductive_mind)t then Some t else None)
+ | Some sSProp=>o_ret(Some t)
  | Some _=>declaration_uniform_nonproof declarations run owner marker u members nrec Γ parameters t
  | None=>o_ret None
  end).

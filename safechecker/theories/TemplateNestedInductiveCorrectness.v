@@ -11,7 +11,7 @@ From MetaRocq.SafeChecker Require Import TemplateNestedInductiveTyping TemplateN
  TemplateDirectInductiveCheck TemplateStagedEnvironment TemplateDirectArityCheck TemplateDirectEnvCheck
  TemplateDirectCheck TemplateDirectCheckRecursive TemplateDirectCheckAcceptanceHelpers
  TemplateNestedPositivity TemplateDirectConversionModel.
-From MetaRocq.SafeChecker Require Import TemplateDirectKernelEnvironment TemplateNestedPositivityLinks.
+From MetaRocq.SafeChecker Require Import TemplateDirectKernelCore TemplateNestedPositivityLinks.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".

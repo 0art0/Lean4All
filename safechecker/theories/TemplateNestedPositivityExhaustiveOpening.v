@@ -83,7 +83,7 @@ Lemma nested_exhaustive_open_complete heads bound rec depth t ind u args md body
      (map(nested_template_source ind md) body.(Ast.Env.ind_ctors)) ->
    ∥ ∑ nrec,
    In nrec (seq(nested_template_prefix kn(firstn md.(Ast.Env.ind_npars) args))
-     (S md.(Ast.Env.ind_npars)-nested_template_prefix kn(firstn md.(Ast.Env.ind_npars) args))) *
+     (S (nested_template_uniform_bound md)-nested_template_prefix kn(firstn md.(Ast.Env.ind_npars) args))) *
    orec_returns worker(nested_exhaustive_constructors declarations kn instance arities heads (Some (nested_boundary declarations ind u args)) rec depth ind (mkInd marker 0) u md nrec
      (firstn md.(Ast.Env.ind_npars) args)(map(nested_template_source ind md) body.(Ast.Env.ind_ctors))) true ∥)
  (admits:nested_bound_admits bound (nested_boundary declarations ind u args)=true)
@@ -97,7 +97,7 @@ Proof.
     (fun marker=>nested_exhaustive_prefixes declarations kn instance arities heads (Some (nested_boundary declarations ind u args)) rec depth ind (mkInd marker 0) u md
      (firstn md.(Ast.Env.ind_npars) args)(map(nested_template_source ind md) body.(Ast.Env.ind_ctors))
      (seq(nested_template_prefix kn(firstn md.(Ast.Env.ind_npars) args))
-      (S md.(Ast.Env.ind_npars)-nested_template_prefix kn(firstn md.(Ast.Env.ind_npars) args))))
+      (S (nested_template_uniform_bound md)-nested_template_prefix kn(firstn md.(Ast.Env.ind_npars) args))))
    else o_ret false else o_ret false else o_ret false) true).
  rw valid admits captures.
  destruct(nested_template_fresh_total declarations kn instance arities heads args
@@ -148,6 +148,7 @@ Lemma nested_declarative_exhaustive_open_complete heads bound Γ name u args con
  (foreign:name<>kn)
  (parameters:container.(ind_npars)=context_assumptions container.(ind_params))
  (bounded:nrec<=container.(ind_npars))
+ (recorded:nrec<=container.(ind_npars_rec))
  (arity:#|args|=ind_realargs body)
  (absent:All(fun occurrence_term => Box(no_block_occ kn Γ occurrence_term))(skipn nrec args))
  (closed:closedn #|Γ| (tInd (mkInd name 0) u args))
@@ -184,7 +185,7 @@ Lemma nested_declarative_exhaustive_open_complete heads bound Γ name u args con
 Proof.
  eapply nested_exhaustive_argument_open_complete; [exact present|exact inactive|exact foreign|].
  destruct(nested_opening_metadata_trans wfΣ translated kn Γ (mkInd name 0) u args container body nrec
-   declared single indices eq_refl foreign parameters bounded arity absent closed)
+   declared single indices eq_refl foreign parameters bounded recorded arity absent closed)
    as [rawmd [rawbody [[[[[block metadata] lookup] valid] candidate] sources]]].
  assert(metadata_one:trans_one_ind_body name 1 #|container.(ind_params)|
    (abstract_ind_instance container) body=Some rawbody) by now rw single in metadata.

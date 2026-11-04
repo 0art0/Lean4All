@@ -3,12 +3,15 @@
    answer tests this execution only. A timeout is an incomplete check. *)
 let execute computation = computation.Partial.value (Obj.repr ())
 
+let failures = ref 0
+
 let check label expected computation =
   let actual = match execute computation with
     | Datatypes.Some _ -> true | Datatypes.None -> false in
-  if actual <> expected then
-    failwith (Printf.sprintf "%s: expected %b, got %b" label expected actual);
-  Printf.printf "PASS %s\n%!" label
+  if actual <> expected then (
+    incr failures;
+    Printf.printf "FAIL %s: expected %b, got %b\n%!" label expected actual)
+  else Printf.printf "PASS %s\n%!" label
 
 let run () =
   let open TemplateNestedKernelEnvironmentTests in
@@ -19,3 +22,20 @@ let run () =
   check "nested environment: mutual nested recursion" true (nested_env_run nested_env_mutual);
   check "nested environment: distinct SProp proof parameters" true
     (nested_env_sprop_run nested_env_sprop_uniform)
+;
+  let open TemplateUniformityPublicTests in
+  check "nonuniform fixture passes direct core" true (uniform_direct_core_run uniform_nonuniform_environment);
+  check "nonuniform fixture passes nested core" true (uniform_nested_core_run uniform_nonuniform_environment);
+  Stdlib.List.iter (fun (label, runner) ->
+    check (label ^ ": nonuniform suffix") true (runner uniform_nonuniform_environment);
+    check (label ^ ": conservative zero prefix") true (runner uniform_zero_count);
+    check (label ^ ": incorrect uniform prefix") false (runner uniform_wrong_count);
+    check (label ^ ": count exceeds parameters") false (runner uniform_out_of_bounds);
+    check (label ^ ": phantom-hidden neutral application") false (runner uniform_hidden_environment))
+    ["direct uniformity", uniform_direct_run; "nested uniformity", uniform_nested_run]
+ ;
+  check "conservative box annotation is valid" true (uniform_nested_run uniform_conservative_box);
+  check "nested opening obeys recorded count" false (uniform_nested_run uniform_limited_nesting);
+  check "phantom-hidden fixture passes old core" true (uniform_nested_core_run uniform_hidden_environment)
+;
+  if !failures <> 0 then failwith (Printf.sprintf "%d environment checks failed" !failures)

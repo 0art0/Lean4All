@@ -66,3 +66,22 @@ Proof.
  pose proof (nested_expand_lets_typed (wfΣ := formed) md.(ind_params) [] _ _ tail) as expanded.
  rw /app_context app_nil_r in expanded. exact expanded.
 Qed.
+
+Lemma declaration_uniform_translated_bodies kn md raw
+ (translated:trans_minductive_body kn md=Some raw):
+ All2 (fun body result=>trans_one_ind_body kn #|md.(ind_bodies)| #|md.(ind_params)|
+   (abstract_ind_instance md) body=Some result) md.(ind_bodies) raw.(Ast.Env.ind_bodies).
+Proof.
+ unfold trans_minductive_body in translated.
+ destruct(map_option_out _)as[bodies|]eqn:found;cbn in translated;
+   inversion translated;subst.
+ exact(All2_map_left_inv (map_option_Some _ _ _ found)).
+Qed.
+
+Lemma declaration_uniform_translated_constructors kn ninds npars u body raw
+ (translated:trans_one_ind_body kn ninds npars u body=Some raw):
+ raw.(Ast.Env.ind_ctors)=map(trans_constructor_body kn ninds npars u) body.(ind_ctors).
+Proof.
+ unfold trans_one_ind_body in translated. destruct body.(ind_kelim);
+   cbn in translated;inversion translated;reflexivity.
+Qed.

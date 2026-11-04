@@ -1,7 +1,7 @@
 (* Distributed under the terms of the MIT license. *)
 (** Completed checking of a well-formed nested environment returns its exact
-    erasure. The public API characterizes well-formed erasures and cannot reject
-    them. Definedness is supplied separately; all typing/normalization and guard
+    erasure. The public API also requires successful recorded-prefix validation.
+    The core completeness result is retained separately. Definedness is supplied separately; all typing/normalization and guard
     resources are the existing kernel contract. *)
 From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 From MetaRocq.SafeChecker Require Import TemplateDirectKernelCompleteness.
@@ -9,7 +9,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
-From MetaRocq.SafeChecker Require Import TemplateGuardSpecification TemplateDirectKernelEnvironment TemplateDirectInductiveCompleteness
+From MetaRocq.SafeChecker Require Import TemplateGuardSpecification TemplateDirectKernelCore TemplateDirectInductiveCompleteness
   TemplateDirectInductiveCorrectness TemplateDirectInductiveCheck TemplateDirectEnvCheck
   TemplateDirectArityCheck TemplateDirectDeclarationCheck TemplateDirectCheckCompleteness
   TemplateDirectCheck TemplateDirectCheckAcceptanceHelpers TemplateDirectConversionModel
@@ -20,7 +20,7 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 From MetaRocq.SafeChecker Require Import TemplateNestedInductiveExecution TemplateNestedInductiveCheck
- TemplateNestedKernelEnvironment TemplateNestedPositivityRawSoundness TemplateNestedPositivityFixfree
+ TemplateNestedKernelCore TemplateNestedPositivityRawSoundness TemplateNestedPositivityFixfree
  TemplateNestedPositivityLinks.
 From MetaRocq.PCUIC Require Import PCUICCumulativitySpec.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
@@ -146,18 +146,35 @@ Proof.
  subst checked. symmetry. eapply direct_hasdef_unique;[apply hasdef_ret|exact returned].
 Qed.
 
-Theorem check_template_nested_kernel_environment_complete
+Theorem nested_core_check_complete
  {cf:checker_flags}{gc:GuardChecker}{gcc:PCUICGuardSpecification.GuardCheckerCorrect}
  {tgc:TemplateGuardChecker}{tgco:TemplateGuardCoincide}{tgob:TemplateGuardObligations}(assumptions:direct_kernel_assumptions)
  Σ raw(valid:wf Σ)(erased:trans_global_env Σ=Some raw)(hretro:retroknowledge_wellformed_env Σ)
  (fixfree:nested_env_fixfree Σ)(certificate:direct_kernel_environment_certificate use_sprop)
  (terminates:defined(nested_kernel_environment use_sprop template_recursive_guard template_nested_positivity_check raw)):
- check_template_nested_kernel_environment use_sprop raw certificate terminates=Some raw.
+ TemplateNestedKernelCore.check_template_nested_kernel_environment use_sprop raw certificate terminates=Some raw.
 Proof.
  eapply(nested_kernel_environment_execution_complete template_recursive_guard(template_guard_resources assumptions)
   (fun Σ ds valid translated=>sq(template_guard_complete Σ ds translated valid))
   template_nested_positivity_check nested_fixfree_condition template_nested_positivity_complete Σ raw _ valid erased hretro fixfree).
  exact(proj2(hasdef_equiv _ _ terminates)eq_refl).
+Qed.
+
+From MetaRocq.SafeChecker Require Import TemplateNestedKernelEnvironment
+ TemplateDeclarationUniformityEnvironment UniformPrefixSelection.
+
+Theorem check_template_nested_kernel_environment_complete
+ {cf:checker_flags}{gc:GuardChecker}{gcc:PCUICGuardSpecification.GuardCheckerCorrect}
+ {tgc:TemplateGuardChecker}{tgco:TemplateGuardCoincide}{tgob:TemplateGuardObligations}(assumptions:direct_kernel_assumptions)
+ Σ raw(valid:wf Σ)(erased:trans_global_env Σ=Some raw)(hretro:retroknowledge_wellformed_env Σ)
+ (fixfree:nested_env_fixfree Σ)(certificate:direct_kernel_environment_certificate use_sprop)
+ (terminates:defined(nested_kernel_environment use_sprop template_recursive_guard template_nested_positivity_check raw))
+ (uniform:validate_declaration_uniformity raw ↦ Some raw):
+ check_template_nested_kernel_environment use_sprop raw certificate terminates=Some raw.
+Proof.
+ pose proof(proj2(hasdef_equiv _ _ terminates)
+   (nested_core_check_complete assumptions Σ raw valid erased hretro fixfree certificate terminates))as computed.
+ apply(proj1(hasdef_equiv _ _ _)). eapply hasdef_bind;[exact computed|exact uniform].
 Qed.
 
 Theorem check_template_nested_kernel_environment_correct
@@ -167,15 +184,18 @@ Theorem check_template_nested_kernel_environment_correct
  (terminates:defined(nested_kernel_environment use_sprop template_recursive_guard template_nested_positivity_check raw)):
  (check_template_nested_kernel_environment use_sprop raw certificate terminates=Some raw ->
   ∥ ∑ Σ,(wf Σ*(trans_global_env Σ=Some raw))*retroknowledge_wellformed_env Σ ∥) /\
- (∥ ∑ Σ,(wf Σ*(trans_global_env Σ=Some raw))*retroknowledge_wellformed_env Σ*nested_env_fixfree Σ ∥ ->
+ (∥ ∑ Σ,(wf Σ*(trans_global_env Σ=Some raw))*retroknowledge_wellformed_env Σ*nested_env_fixfree Σ*
+     (validate_declaration_uniformity raw ↦ Some raw) ∥ ->
   check_template_nested_kernel_environment use_sprop raw certificate terminates=Some raw).
 Proof.
  split.
- - intro accepted. apply(nested_kernel_environment_sound template_recursive_guard(template_guard_resources assumptions)
+ - intro accepted. pose proof(proj2(hasdef_equiv _ _ _)accepted)as execution.
+   apply with_declaration_uniformity_observed in execution as[computed validated].
+   apply(nested_kernel_environment_sound template_recursive_guard(template_guard_resources assumptions)
    template_nested_positivity_check template_nested_positivity_sound raw raw).
-   exact(proj2(hasdef_equiv _ _ terminates)accepted).
- - intros[[Σ[[[valid erased] hretro] fixfree]]].
-   exact(check_template_nested_kernel_environment_complete assumptions Σ raw valid erased hretro fixfree certificate terminates).
+   exact computed.
+ - intros[[Σ[[[[valid erased] hretro] fixfree] uniform]]].
+   exact(check_template_nested_kernel_environment_complete assumptions Σ raw valid erased hretro fixfree certificate terminates uniform).
 Qed.
 
 Theorem check_template_nested_kernel_environment_rejects
@@ -184,7 +204,8 @@ Theorem check_template_nested_kernel_environment_rejects
  raw(certificate:direct_kernel_environment_certificate use_sprop)
  (terminates:defined(nested_kernel_environment use_sprop template_recursive_guard template_nested_positivity_check raw)):
  check_template_nested_kernel_environment use_sprop raw certificate terminates=None ->
- ~∥ ∑ Σ,(wf Σ*(trans_global_env Σ=Some raw))*retroknowledge_wellformed_env Σ*nested_env_fixfree Σ ∥.
+ ~∥ ∑ Σ,(wf Σ*(trans_global_env Σ=Some raw))*retroknowledge_wellformed_env Σ*nested_env_fixfree Σ*
+     (validate_declaration_uniformity raw ↦ Some raw) ∥.
 Proof.
  intros rejected wellformed.
  pose proof(proj2(check_template_nested_kernel_environment_correct assumptions raw certificate terminates)wellformed)as accepted.

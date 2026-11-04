@@ -1,7 +1,7 @@
 (* Distributed under the terms of the MIT license. *)
 (** Declaration-wide abstraction grammar. Classification and uniformity are
     interfaces to typed readers/comparison, not proof-body reduction. A proof
-    can only use the owner-free identity rule; all structural and reduction
+    is retained opaquely, including occurrences in its body; all structural and reduction
     rules require a non-SProp classification. The interpretation used here is
     executable; its uniformity interface has the kernel-contract correctness
     theorem [nested_kernel_uniform_total]. *)
@@ -20,6 +20,9 @@ Set Default Goal Selector "!".
 
 Inductive declaration_uniform_raw declarations run owner marker u members nrec :
  Ast.Env.context->list Ast.term->Ast.term->Ast.term->Type:=
+| dura_proof Γ parameters t:
+ nested_source_sort_with run Γ t ↦ Some sSProp ->
+ declaration_uniform_raw declarations run owner marker u members nrec Γ parameters t t
 | dura_closed Γ parameters t s:
  nested_source_sort_with run Γ t ↦ Some s ->
  template_no_ind_occ owner.(inductive_mind)t ->
@@ -155,9 +158,7 @@ Proof.
    { apply(proj2(hasdef_equiv _ _ domain)). exact classified. }
    destruct s.
    + cbn[orec_ind_step declaration_uniform_post].
-     destruct(template_no_ind_occ owner.(inductive_mind)t)eqn:absent;
-       intros output same;[|discriminate]. injection same as <-.
-     apply sq. eapply dura_closed;eassumption.
+     intros output same. injection same as <-. apply sq. now apply dura_proof.
    + apply declaration_uniform_nonproof_sound with(s:=sProp);[exact sorted|discriminate].
    + apply declaration_uniform_nonproof_sound with(s:=sType t0);[exact sorted|discriminate].
  - cbn[orec_ind_step declaration_uniform_post]. intros output impossible. discriminate.

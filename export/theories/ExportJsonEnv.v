@@ -4,7 +4,7 @@
     An environment file of the [rocq4all] dialect is
 
 <<
-    {"meta":{"exporter":{..},"format":{"dialect":{"name":"rocq4all","version":"1"},"version":"3.1.0"},"rocq":{..}}}
+    {"meta":{"exporter":{..},"format":{"dialect":{"name":"rocq4all","version":"2"},"version":"3.1.0"},"rocq":{..}}}
     term lines                                              the levels and universes of the header
     {"univs":{"cstrs":[{"l":u,"r":v,"type":"le"|"eq"}],"levels":[l..]}}
     term lines                                              the names of the retroknowledge
@@ -40,7 +40,7 @@
     file.
 
     The meta line is read by [ExportMeta]; the parser requires
-    [format.dialect] to be the object [{"name":"rocq4all","version":"1"}]
+    [format.dialect] to be the object [{"name":"rocq4all","version":"2"}]
     (other keys inside it are ignored, as in every inner object) and does
     not look at the other members ([parse_env_meta]).  The parser state
     has a header phase: the first non-term line must be [univs], the
@@ -295,17 +295,17 @@ Proof. reflexivity. Qed.
 Definition c_dialect : ljcodec (string * string) :=
   c_object (c_lfpair (c_field "name" c_string) (c_field "version" c_string) eq_refl).
 
-(** [{"name":"rocq4all","version":"1"}]. *)
-Definition rocq_dialect : json := jenc c_dialect ("rocq4all", "1").
+(** [{"name":"rocq4all","version":"2"}]. *)
+Definition rocq_dialect : json := jenc c_dialect ("rocq4all", "2").
 
 Definition dialect_ok (d : json) : bool :=
   match jdec c_dialect d with
-  | Some (n, v) => String.eqb n "rocq4all" && String.eqb v "1"
+  | Some (n, v) => String.eqb n "rocq4all" && String.eqb v "2"
   | None => false
   end.
 
 (** The meta members of a [rocq4all] file: [format.dialect] is the
-    [rocq4all] dialect, version [1]. *)
+    [rocq4all] dialect, version [2]. *)
 Definition rocq_meta_wf (m : list (string * json)) : bool :=
   match meta_format m with
   | Some fmt =>
@@ -1351,7 +1351,7 @@ Module Examples.
   (** The meta line ([export/FORMAT.md], section 3). *)
   Example meta_line :
     option_map (fun x => print_json (fst x) "") (parse_line (print_env small_env)) =
-    Some "{""meta"":{""exporter"":{""name"":""rocq4all-export"",""version"":""1.0.0""},""format"":{""dialect"":{""name"":""rocq4all"",""version"":""1""},""version"":""3.1.0""},""rocq"":{""version"":""9.4""}}}".
+    Some "{""meta"":{""exporter"":{""name"":""rocq4all-export"",""version"":""1.0.0""},""format"":{""dialect"":{""name"":""rocq4all"",""version"":""2""},""version"":""3.1.0""},""rocq"":{""version"":""9.4""}}}".
   Proof. vm_compute. reflexivity. Qed.
 
   Definition parses (s : string) : option nat :=
@@ -1360,7 +1360,7 @@ Module Examples.
     | None => None
     end.
 
-  Definition meta := "{""meta"":{""format"":{""dialect"":{""name"":""rocq4all"",""version"":""1""},""version"":""3.1.0""}}}".
+  Definition meta := "{""meta"":{""format"":{""dialect"":{""name"":""rocq4all"",""version"":""2""},""version"":""3.1.0""}}}".
   Definition univs := "{""univs"":{""cstrs"":[],""levels"":[]}}".
   Definition retro := "{""retro"":{""array"":null,""eq"":null,""float"":null,""int"":null,""quot"":null,""quotMk"":null,""string"":null}}".
 
@@ -1370,7 +1370,7 @@ Module Examples.
     map parses
       [file [meta; univs; retro];
        file [meta; "{""ie"":0,""prop"":null}"; univs; "{""in"":1,""str"":{""pre"":0,""str"":""a""}}"; retro];
-       file ["{""meta"":{""format"":{""dialect"":{""version"":""1"",""x"":0,""name"":""rocq4all""}}}}"; univs; retro]] =
+       file ["{""meta"":{""format"":{""dialect"":{""version"":""2"",""x"":0,""name"":""rocq4all""}}}}"; univs; retro]] =
     [Some 0; Some 0; Some 0].
   Proof. vm_compute. reflexivity. Qed.
 
@@ -1381,7 +1381,7 @@ Module Examples.
   Example refused :
     map parses
       [file ["{""meta"":{""format"":{""version"":""3.1.0""}}}"; univs; retro];
-       file ["{""meta"":{""format"":{""dialect"":{""name"":""rocq4all"",""version"":""2""},""version"":""3.1.0""}}}";
+       file ["{""meta"":{""format"":{""dialect"":{""name"":""rocq4all"",""version"":""1""},""version"":""3.1.0""}}}";
              univs; retro];
        file [univs; retro];
        file [meta; retro; univs];

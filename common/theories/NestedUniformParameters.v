@@ -4,8 +4,11 @@
     fresh marker nor an abstracted output. The recursive-head predicate can
     describe one inductive or every member of a mutual block.
 
-    This interface is deliberately separate from declaration well-formedness:
-    introducing it does not change the accepted positivity criterion.
+    The original abstraction certificates and the declaration policy are
+    separate. [uniform_comparison_positivity_criterion] strengthens constructor
+    checking with the recorded prefix; public environment checkers return
+    well-formedness for that stronger criterion. Declaration proofs of SProp
+    are opaque, including recursive occurrences within their proof bodies.
 
     The fixed-prefix factorization is constructive and preserves the exact
     abstraction output, hence any existing instantiated-positivity payload.
@@ -28,8 +31,9 @@
     Rejection of this phantom-hidden form is an explicit language-policy
     choice. The source certificate may therefore be required by the stricter
     declaration criterion; it is not derivable from the old one. This policy
-    change does not establish maximal-prefix or partial-search preservation.
-    Those obligations still precede replacing the existing opening search. *)
+    change does not establish that one maximal specialization replaces every
+    opening choice. Executable openings retain candidate search, bounded by
+    the recorded prefix; they never recover a larger prefix. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes Environment EnvironmentTyping.
 From Stdlib Require Import ssreflect ssrbool Lia.
@@ -598,9 +602,8 @@ Module NestedUniformParameters
           (uniform_constructor_source kn md i body cd)) body.(ind_ctors)) 0 md.(ind_bodies)
     }.
 
-    (** Proof-side storage while the executable AST and acceptance policy
-        remain unchanged. Integrating a count into those interfaces requires
-        the additional acceptance-preservation theorem. *)
+    (** Evidence-carrying selection API. Executable declarations instead store
+        [ind_npars_rec], validated by the constructor-level criterion below. *)
     Record certified_uniform_prefix Σ kn md := {
       uniform_npars_rec : nat;
       uniform_prefix_correct : uniform_block Σ kn md uniform_npars_rec
@@ -856,14 +859,98 @@ Module NestedUniformParameters
   (** Constructor checking supplies the parameter telescope separately from
       the source certificate. The certificate is checked in the staged
       arity environment, where all mutual heads are available. *)
+  Section DeclarationSources.
+    Context {positivity_reduction : PositivityReduction}.
+    Context (Σ : global_env_ext) (kn : kername) (u : Instance.t).
+    Context (recursive_head : inductive -> Type).
+    Context (nonproof : context -> term -> Type).
+    Context (proof : context -> term -> Type).
+    Context (compare : context -> term -> term -> Type).
+
+    (** [nonproof] is retained at exactly the nodes guarded by typed
+        abstraction. In particular this interface does not unfold SProp
+        proofs or replace typed conversion with untyped reduction. *)
+    Inductive declaration_source (nrec : nat) : list term -> context -> term -> Type :=
+    | dus_proof parameters Γ t :
+        proof Γ t -> declaration_source nrec parameters Γ t
+    | dus_closed parameters Γ t :
+        no_ind_occ kn t -> declaration_source nrec parameters Γ t
+    | dus_recursive parameters Γ ind args :
+        recursive_head ind ->
+        nonproof Γ (tInd ind u args) ->
+        All2 (compare Γ) (firstn nrec args) parameters ->
+        All (fun t => Box (no_ind_occ kn t)) args ->
+        declaration_source nrec parameters Γ (tInd ind u args)
+    | dus_inductive parameters Γ ind v args :
+        nonproof Γ (tInd ind v args) ->
+        ind.(inductive_mind) <> kn ->
+        All (declaration_source nrec parameters Γ) args ->
+        declaration_source nrec parameters Γ (tInd ind v args)
+    | dus_product parameters Γ na sA sB A B :
+        nonproof Γ (tProd na sA sB A B) ->
+        declaration_source nrec parameters Γ A ->
+        declaration_source nrec (map (lift 1 0) parameters) (vass na sA A :: Γ) B ->
+        declaration_source nrec parameters Γ (tProd na sA sB A B)
+    | dus_lambda parameters Γ na sA sB A B b :
+        nonproof Γ (tLambda na sA sB A B b) ->
+        declaration_source nrec parameters Γ A ->
+        declaration_source nrec (map (lift 1 0) parameters) (vass na sA A :: Γ) b ->
+        declaration_source nrec parameters Γ (tLambda na sA sB A B b)
+    | dus_reduction parameters Γ t reduct :
+        nonproof Γ t -> positivity_red Σ Γ t reduct ->
+        declaration_source nrec parameters Γ reduct ->
+        declaration_source nrec parameters Γ t.
+
+  End DeclarationSources.
+  Section DeclarationTransport.
+    Context {positivity_reduction : PositivityReduction}.
+    Context (Σ Σ' : global_env_ext) (kn : kername) (u : Instance.t).
+    Context (head head' : inductive -> Type).
+    Context (nonproof nonproof' : context -> term -> Type).
+    Context (proof proof' : context -> term -> Type).
+    Context (proofs : forall Γ t, proof Γ t -> proof' Γ t).
+    Context (compare compare' : context -> term -> term -> Type).
+    Context (heads : forall ind, head ind -> head' ind).
+    Context (nodes : forall Γ t, nonproof Γ t -> nonproof' Γ t).
+    Context (comparisons : forall Γ t v, compare Γ t v -> compare' Γ t v).
+    Context (reductions : forall Γ t v, positivity_red Σ Γ t v -> positivity_red Σ' Γ t v).
+
+    Lemma declaration_source_impl n : forall parameters Γ t,
+      declaration_source Σ kn u head nonproof proof compare n parameters Γ t ->
+      declaration_source Σ' kn u head' nonproof' proof' compare' n parameters Γ t.
+    Proof.
+      fix transport 4. intros parameters Γ t checked.
+      destruct checked as [parameters Γ t opaque | parameters Γ t absent |
+        parameters Γ ind args owner relevant same absent |
+        parameters Γ ind v args relevant foreign children |
+        parameters Γ na sA sB A B relevant domain codomain |
+        parameters Γ na sA sB A B b relevant domain body |
+        parameters Γ t reduct relevant reduced rest].
+      - apply dus_proof. now apply proofs.
+      - now apply dus_closed.
+      - apply dus_recursive; [now apply heads | now apply nodes | | exact absent].
+        eapply All2_impl; [exact same |]. intros a b eq. now apply comparisons.
+      - apply dus_inductive; [now apply nodes | exact foreign |].
+        try clear relevant; try clear foreign.
+        revert args children. fix fields 2. intros args children.
+        destruct children; constructor; [now apply transport | now apply fields].
+      - apply dus_product; [now apply nodes | now apply transport | now apply transport].
+      - apply dus_lambda; [now apply nodes | now apply transport | now apply transport].
+      - eapply dus_reduction; [now apply nodes | now apply reductions | now apply transport].
+    Defined.
+  End DeclarationTransport.
   Section ConstructorUniformity.
     Context {red : PositivityReduction}.
     Context (cmp : global_env_ext -> context -> conv_pb -> term -> term -> term -> Type).
 
+    Definition nested_comparison_proof Σ Γ t :=
+      ∑ A, cmp Σ Γ Conv t t A * cmp Σ Γ Conv A A (tSort sSProp).
+
     Definition constructor_uniform_source (Σ : global_env_ext) kn md :=
-      uniform_source (arities_env Σ kn md) kn (abstract_ind_instance md)
+      declaration_source (arities_env Σ kn md) kn (abstract_ind_instance md)
         (uniform_block_head kn md)
         (nested_comparison_nonproof cmp (arities_env Σ kn md))
+        (nested_comparison_proof (arities_env Σ kn md))
         (fun Γ arg formal => ∑ A, cmp (arities_env Σ kn md) Γ Conv arg formal A)
         md.(ind_npars_rec)
         (firstn md.(ind_npars_rec) (to_extended_list (smash_context [] md.(ind_params))))
@@ -888,7 +975,8 @@ Module NestedUniformParameters
       constructor_uniform Σ kn md T -> constructor_uniform Σ' kn md T.
     Proof.
       intros [tail [s [shape checked]]]. exists tail, s. split; [exact shape|].
-      eapply uniform_source_impl; [| | | |exact checked].
+      eapply declaration_source_impl; [| | | | |exact checked].
+      - intros Γ t [A [termtype sorttype]]. exists A. split;now apply comparisons.
       - intros ind head. exact head.
       - intros Γ t [A [sort [[termtype sorttype] nonproof]]].
         exists A, sort. split; [split|]; [now apply comparisons|now apply comparisons|exact nonproof].
@@ -913,7 +1001,8 @@ Module NestedUniformParameters
       - constructor. now rw -parameters.
       - unfold constructor_uniform_source in *.
         rw -parameters -count -instance -environment.
-        eapply uniform_source_impl; [| | | |exact checked].
+        eapply declaration_source_impl; [| | | | |exact checked].
+        + intros Γ t opaque. exact opaque.
         + intros ind [valid]. constructor. unfold uniform_block_head in *.
           destruct valid as [name index]. split; [exact name|now rw -members].
         + intros Γ t nonproof. exact nonproof.

@@ -15,6 +15,17 @@ From Partial Require Import Util Partial PFix.
 Import MRMonadNotation.
 Local Open Scope type_scope.
 
+(** A quoted or imported recursive prefix controls nested openings.
+    The minimum also bounds malformed unchecked metadata safely. *)
+Definition nested_template_uniform_bound (md:Ast.Env.mutual_inductive_body):nat :=
+ Nat.min md.(Ast.Env.ind_npars) md.(Ast.Env.ind_npars_rec).
+Lemma nested_template_uniform_bound_parameters md:
+ nested_template_uniform_bound md<=md.(Ast.Env.ind_npars).
+Proof. apply Nat.le_min_l. Qed.
+Lemma nested_template_uniform_bound_recorded md:
+ nested_template_uniform_bound md<=md.(Ast.Env.ind_npars_rec).
+Proof. apply Nat.le_min_r. Qed.
+
 Definition nested_template_head := (inductive * Instance.t)%type.
 Definition nested_template_absent kn depth t :=
   Ast.closedn depth t && template_no_ind_occ kn t.
@@ -172,7 +183,7 @@ Definition nested_template_open declarations kn heads bound rec depth ind u args
      let sources := map (nested_template_source ind md) body.(Ast.Env.ind_ctors) in
      nested_template_call (nt_fresh (kn.1, (kn.2 ++ "_nested")%bs) heads args sources) (fun name =>
        nested_template_prefixes heads (Some (nested_boundary declarations ind u args)) rec depth ind (mkInd name 0) u md actual sources
-         (seq nrec (S md.(Ast.Env.ind_npars) - nrec)))
+         (seq nrec (S (nested_template_uniform_bound md) - nrec)))
      else o_ret false
      else o_ret false
    else o_ret false

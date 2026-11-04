@@ -12,7 +12,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification 
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 From MetaRocq.SafeChecker Require Import PCUICNestedPositivityProofCertificateTests
- TemplateDirectKernelEnvironment TemplateNestedPositivityHeadNormalization.
+ TemplateDirectKernelCore TemplateNestedPositivityHeadNormalization.
 From Stdlib Require Import ssreflect ssrbool.
 Module ConstantTrueGuardRefutation.
 Import NestedSPropCycle.

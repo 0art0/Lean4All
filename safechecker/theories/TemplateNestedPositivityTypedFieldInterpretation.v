@@ -19,7 +19,7 @@ From MetaRocq.SafeChecker Require Import TemplateConversionFoundations TemplateC
  PCUICNestedPositivitySaturationAbstraction PCUICNestedPositivityConstructorShape PCUICNestedPositivitySymbolicSignature
  PCUICNestedPositivitySourceTyping PCUICNestedPositivityComparisonSelectedMarker PCUICPositivitySkeleton
  TemplateNestedPositivityTypedFieldReadback TemplateNestedPositivityTypedRawSoundness
- PCUICNestedPositivityComparisonInvariants TemplateDirectKernelEnvironment.
+ PCUICNestedPositivityComparisonInvariants TemplateDirectKernelCore.
 From Stdlib Require Import ssreflect ssrbool Lia.
 Import TemplateConversionTranslation TemplateConversionEnvironment TemplateConversionSimulation.
 Local Open Scope type_scope.
@@ -169,6 +169,7 @@ Proof.
      { rw -(length_map trans actual) arguments (nested_declared_inductive_arity (wfΣ:=wfΣ) _ _ _ _ declared) -parameters.
        rw npars (template_translated_indices _ _ _ _ _ _ body_translated) trans_context_assumptions in full_count.
        exact full_count. }
+     pose proof(nested_template_uniform_bound_parameters rawmd)as count_bound.
      pose proof prefix as bounds. apply in_seq in bounds. destruct bounds as [lower upper].
      assert(bounded:nrec<=container.(ind_npars)) by (rw -npars; lia).
      pose proof(nested_template_prefix_suffix_monotone _ _ _ _ _ lower suffix) as tail_absent.

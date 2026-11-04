@@ -18,7 +18,7 @@
     leniency, sparse ids; refused: forward reference, duplicate id, id 0
     for a name, [imax] in a sort, two tags, an unknown top-level key, a
     Lean declaration) and [ExportJsonEnv.Examples] (the meta line, the
-    header; refused: no dialect, dialect version 2, no meta line, header
+    header; refused: no dialect, dialect version 1, no meta line, header
     out of order or twice, no [retro], a Lean declaration, unresolved
     references).  This file adds the quoted environments and mutations of
     their printed files. *)
@@ -157,7 +157,7 @@ MetaRocq Quote Recursively Definition quoted_positive_induction :=
 
 (** ** Hand-written environments *)
 
-Definition meta_line := "{""meta"":{""format"":{""dialect"":{""name"":""rocq4all"",""version"":""1""},""version"":""3.1.0""}}}".
+Definition meta_line := "{""meta"":{""format"":{""dialect"":{""name"":""rocq4all"",""version"":""2""},""version"":""3.1.0""}}}".
 
 Definition hand_written_env : string :=
   file [meta_line; "{""univs"":{""cstrs"":[],""levels"":[]}}";
@@ -583,11 +583,11 @@ Definition dialect (n v : string) : json := JObj [("name", JStr n); ("version", 
 Example mutated_meta :
   map (fun m => ndecls (with_meta m add_lines))
     [rocq_meta;
-     meta_with_format [("dialect", dialect "rocq4all" "1"); ("version", JStr "3.1.0")];
-     (* other members are not read: no [format.version], unknown members *)
-     [("format", JObj [("dialect", dialect "rocq4all" "1")]); ("x", JNull)];
-     meta_with_format [("version", JStr "3.1.0")];
      meta_with_format [("dialect", dialect "rocq4all" "2"); ("version", JStr "3.1.0")];
+     (* other members are not read: no [format.version], unknown members *)
+     [("format", JObj [("dialect", dialect "rocq4all" "2")]); ("x", JNull)];
+     meta_with_format [("version", JStr "3.1.0")];
+     meta_with_format [("dialect", dialect "rocq4all" "1"); ("version", JStr "3.1.0")];
      meta_with_format [("dialect", dialect "lean" "1"); ("version", JStr "3.1.0")];
      meta_with_format [("dialect", JStr "rocq4all"); ("version", JStr "3.1.0")];
      [("exporter", JNull)]] =

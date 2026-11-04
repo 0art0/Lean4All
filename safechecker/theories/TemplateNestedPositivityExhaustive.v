@@ -60,7 +60,7 @@ Definition nested_exhaustive_open_with declarations kn search heads bound rec de
      let sources := map (nested_template_source ind md) body.(Ast.Env.ind_ctors) in
      nested_template_call (nt_fresh (kn.1, (kn.2 ++ "_nested")%bs) heads args sources) (fun name =>
        nested_exhaustive_prefixes_with search heads (Some (nested_boundary declarations ind u args)) rec depth ind (mkInd name 0) u md actual sources
-         (seq nrec (S md.(Ast.Env.ind_npars) - nrec)))
+         (seq nrec (S (nested_template_uniform_bound md) - nrec)))
      else o_ret false
      else o_ret false
    else o_ret false

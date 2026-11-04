@@ -26,7 +26,7 @@ From MetaRocq.SafeChecker Require Import TemplateNestedPositivityExhaustive Temp
 From MetaRocq.SafeChecker Require Import PartialFixpoint TemplateNestedPositivityExecutionPost TemplateNestedPositivityAbstraction TemplateNestedPositivityExecutionOpening TemplateNestedPositivityExhaustiveCorrectness.
 From MetaRocq.SafeChecker Require Import TemplateNestedPositivityTypedExhaustive
  TemplateNestedPositivityTypedCorrectness TemplateNestedPositivityTypedExecutionOpening
- PCUICNestedPositivityComparisonInvariants TemplateDirectKernelEnvironment.
+ PCUICNestedPositivityComparisonInvariants TemplateDirectKernelCore.
 From MetaRocq.SafeChecker Require Import TemplateNestedPositivityFixfree.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool Program.Equality.
@@ -131,7 +131,7 @@ Proof.
        pose proof(nested_typed_executed_declared_head_inactive heads(mkInd name 0)u container body missing declared)as inactive.
        pose proof(nested_declared_body_sources_typed(wfΣ:=wfΣ)name container body declared)as source_types.
        rw -scoped in present|-*.
-       eapply(nested_typed_declarative_exhaustive_open_post wfΣ kernel translated kn md post) with (Pc:=nested_cfixfree_container (cumulSpec0 typing) Σ kn md declarations (Some (nested_boundary declarations (mkInd name 0) u (map trans args))))(admits:=proj1 fixfree);
+       eapply(nested_typed_declarative_exhaustive_open_post wfΣ kernel translated kn md post) with (Pc:=nested_cfixfree_container (cumulSpec0 typing) Σ kn md declarations (Some (nested_boundary declarations (mkInd name 0) u (map trans args))))(admits:=proj2(proj1 fixfree))(recorded:=proj1(proj1 fixfree));
          try eassumption.
        all: try(intros marker h1 h2 h3 h4 h5 h6;exact(nested_cfixfree_opening_pack (cumulSpec0 typing) Σ kn md declarations _ _ _ _ _ _ _ _(positive marker h1 h2 h3 h4 h5 h6)(proj2 fixfree marker h1 h2 h3 h4 h5 h6))).
        * intros;assumption.

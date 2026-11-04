@@ -1,6 +1,6 @@
 # The `rocq4all` dialect of the lean4export 3.1 NDJSON format
 
-Status: normative. Dialect `rocq4all`, dialect version `1`, base format lean4export `3.1.0`.
+Status: normative. Dialect `rocq4all`, dialect version `2`, base format lean4export `3.1.0`.
 
 This document specifies the files that the verified Rocq printer writes
 (`ExportJsonEnv.print_env`, `ExportJsonTerm.print_term_file`) and that the
@@ -90,7 +90,7 @@ guaranteed to be refused.
 The writer prints exactly this line:
 
 ```
-{"meta":{"exporter":{"name":"rocq4all-export","version":"1.0.0"},"format":{"dialect":{"name":"rocq4all","version":"1"},"version":"3.1.0"},"rocq":{"version":"9.4"}}}
+{"meta":{"exporter":{"name":"rocq4all-export","version":"1.0.0"},"format":{"dialect":{"name":"rocq4all","version":"2"},"version":"3.1.0"},"rocq":{"version":"9.4"}}}
 ```
 
 - The meta line is an object with the single key `meta`, whose value is an object
@@ -421,7 +421,7 @@ What `print_env`/`print_term_file` emit, and what a writer of this dialect SHOUL
 A complete small file, the environment of `nat` (`ExportTests.example_file`):
 
 ```
-{"meta":{"exporter":{"name":"rocq4all-export","version":"1.0.0"},"format":{"dialect":{"name":"rocq4all","version":"1"},"version":"3.1.0"},"rocq":{"version":"9.4"}}}
+{"meta":{"exporter":{"name":"rocq4all-export","version":"1.0.0"},"format":{"dialect":{"name":"rocq4all","version":"2"},"version":"3.1.0"},"rocq":{"version":"9.4"}}}
 {"univs":{"cstrs":[],"levels":[0]}}
 {"in":1,"str":{"pre":0,"str":"Corelib"}}
 {"in":2,"str":{"pre":1,"str":"Array"}}
@@ -687,9 +687,11 @@ is not an application and at least one argument.
 
 ## 14. Versioning policy
 
+Dialect version `2` requires `npars_rec` on inductive blocks. Version `1` is rejected rather than assigning an unverified default count.
+
 - `meta.format.version` tracks the lean4export base format. It is `"3.1.0"` and changes only
   when this dialect is rebased on a new lean4export format version.
-- `meta.format.dialect.version` (a string, currently `"1"`) **is bumped on any
+- `meta.format.dialect.version` (a string, currently `"2"`) **is bumped on any
   incompatible change**: a change that makes a file of the old version unreadable, or
   read with a different meaning, by a reader of the new version, or the other way round.
   Examples are renaming a tag or key, changing a default, changing the sort shift or the

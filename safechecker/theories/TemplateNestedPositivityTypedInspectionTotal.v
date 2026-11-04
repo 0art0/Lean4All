@@ -56,7 +56,7 @@ Inductive nested_typed_inspection_descent declarations constraints kn :
  nested_template_freshb declarations kn marker heads args
    (map(nested_template_source ind md) body.(Ast.Env.ind_ctors)) ->
  In nrec (seq (nested_template_prefix kn (firstn md.(Ast.Env.ind_npars) args))
-   (S md.(Ast.Env.ind_npars)-nested_template_prefix kn (firstn md.(Ast.Env.ind_npars) args))) ->
+   (S (nested_template_uniform_bound md)-nested_template_prefix kn (firstn md.(Ast.Env.ind_npars) args))) ->
  In source (map(nested_template_source ind md) body.(Ast.Env.ind_ctors)) ->
  nested_typed_constructor_abstraction declarations constraints ind (mkInd marker 0) md nrec source abstracted ->
  nested_typed_inspection_descent declarations constraints kn
@@ -172,7 +172,7 @@ Proof.
           (firstn md.(Ast.Env.ind_npars) args)
           (map(nested_template_source ind md) body.(Ast.Env.ind_ctors))
           (seq (nested_template_prefix kn (firstn md.(Ast.Env.ind_npars) args))
-            (S md.(Ast.Env.ind_npars)-nested_template_prefix kn (firstn md.(Ast.Env.ind_npars) args))))
+            (S (nested_template_uniform_bound md)-nested_template_prefix kn (firstn md.(Ast.Env.ind_npars) args))))
     else o_ret false else o_ret false else o_ret false) result).
  destruct(nested_raw_open_valid kn depth ind u args md body) eqn:valid; [|exists false; constructor].
  destruct(nested_bound_admits bound (nested_boundary declarations ind u args)) eqn:admits; [|exists false; constructor].
@@ -184,7 +184,7 @@ destruct(nested_template_capture_free rec 0 (Ast.mkApps (Ast.tInd ind u) args)) 
    (firstn md.(Ast.Env.ind_npars) args)
    (map(nested_template_source ind md) body.(Ast.Env.ind_ctors))
    (seq (nested_template_prefix kn (firstn md.(Ast.Env.ind_npars) args))
-     (S md.(Ast.Env.ind_npars)-nested_template_prefix kn (firstn md.(Ast.Env.ind_npars) args))))
+     (S (nested_template_uniform_bound md)-nested_template_prefix kn (firstn md.(Ast.Env.ind_npars) args))))
    as [result prefixes].
  - intros nrec candidate. apply nested_typed_constructors_total.
    + exact(sources_ready depth ind u args md body declared valid (mkInd marker 0) nrec).

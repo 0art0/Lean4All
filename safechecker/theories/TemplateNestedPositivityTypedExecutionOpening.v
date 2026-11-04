@@ -22,7 +22,7 @@ From MetaRocq.SafeChecker Require Import TemplateNestedPositivityExhaustive Temp
 From MetaRocq.SafeChecker Require Import TemplateNestedPositivityExecutionPost TemplateNestedPositivityAbstraction.
 From MetaRocq.SafeChecker Require Import TemplateNestedPositivityTypedExhaustive
  TemplateNestedPositivityTypedRawSoundness TemplateNestedPositivityTypedExecutionPost
- TemplateNestedPositivityTypedOpeningSimulation TemplateDirectKernelEnvironment.
+ TemplateNestedPositivityTypedOpeningSimulation TemplateDirectKernelCore.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.SafeChecker Require Import TemplateNestedPositivityCaptureBridge.
@@ -144,7 +144,7 @@ Lemma nested_typed_exhaustive_open_post heads bound rec depth ind u args md body
  (positive:forall selected,nested_template_freshb declarations kn selected heads args
    (map(nested_template_source ind md)body.(Ast.Env.ind_ctors))=true ->
    ∥∑ nrec,In nrec(seq(nested_template_prefix kn(firstn md.(Ast.Env.ind_npars)args))
-     (S md.(Ast.Env.ind_npars)-nested_template_prefix kn(firstn md.(Ast.Env.ind_npars)args))) *
+     (S (nested_template_uniform_bound md)-nested_template_prefix kn(firstn md.(Ast.Env.ind_npars)args))) *
    nested_orec_post post(nested_exhaustive_constructors_with search heads (Some (nested_boundary declarations ind u args)) rec depth ind
      (mkInd selected 0)u md nrec(firstn md.(Ast.Env.ind_npars)args)
      (map(nested_template_source ind md)body.(Ast.Env.ind_ctors)))(fun result=>result=true)∥):
@@ -191,6 +191,7 @@ Lemma nested_typed_declarative_exhaustive_open_post
  (foreign:name<>kn)
  (parameters:container.(ind_npars)=context_assumptions container.(ind_params))
  (bounded:nrec<=container.(ind_npars))
+ (recorded:nrec<=container.(ind_npars_rec))
  (arity:#|args|=ind_realargs body)
  (absent:All(fun occurrence_term => Box(no_block_occ kn Γ occurrence_term))(skipn nrec args))
  (closed:closedn #|Γ| (tInd (mkInd name 0) u args))
@@ -225,7 +226,7 @@ Lemma nested_typed_declarative_exhaustive_open_post
 Proof.
  eapply nested_typed_exhaustive_argument_open_post;[exact present|exact inactive|exact foreign|].
  destruct(nested_opening_metadata_trans wfΣ translated kn Γ(mkInd name 0)u args container body nrec
-   declared single indices eq_refl foreign parameters bounded arity absent closed)
+   declared single indices eq_refl foreign parameters bounded recorded arity absent closed)
    as[rawmd[rawbody[[[[[block metadata]lookup]valid]candidate]sources]]].
  assert(metadata_one:trans_one_ind_body name 1 #|container.(ind_params)|
    (abstract_ind_instance container)body=Some rawbody)by now rw single in metadata.

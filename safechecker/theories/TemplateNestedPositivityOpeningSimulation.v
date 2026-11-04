@@ -62,6 +62,7 @@ Lemma nested_opening_metadata_trans kn Γ ind u args container body nrec
  (index:ind.(inductive_ind)=0)(foreign:ind.(inductive_mind)<>kn)
  (parameters:container.(ind_npars)=context_assumptions container.(ind_params))
  (bounded:nrec<=container.(ind_npars))
+ (recorded:nrec<=container.(ind_npars_rec))
  (arity:#|args|=ind_realargs body)
  (absent:All(fun occurrence_term => Box(no_block_occ kn Γ occurrence_term))(skipn nrec args))
  (closed:closedn #|Γ| (tInd ind u args)) :
@@ -72,7 +73,7 @@ Lemma nested_opening_metadata_trans kn Γ ind u args container body nrec
  (template_inductive declarations ind=Some(rawmd,rawbody)) *
  nested_raw_open_valid kn #|Γ| ind u (map trans args) rawmd rawbody *
  In nrec(seq(nested_template_prefix kn(firstn rawmd.(Ast.Env.ind_npars)(map trans args)))
-   (S rawmd.(Ast.Env.ind_npars)-nested_template_prefix kn(firstn rawmd.(Ast.Env.ind_npars)(map trans args)))) *
+   (S (nested_template_uniform_bound rawmd)-nested_template_prefix kn(firstn rawmd.(Ast.Env.ind_npars)(map trans args)))) *
  (map(nested_template_source ind rawmd) rawbody.(Ast.Env.ind_ctors)=
    map(fun cd=>trans(nested_constructor_source ind.(inductive_mind) container body cd)) body.(ind_ctors)).
 Proof.
@@ -97,10 +98,19 @@ Proof.
    pose proof(nested_trans_closed (tInd ind u args) #|Γ| closed) as root_closed. cbn[trans] in root_closed. rw root_closed.
    destruct rawmd.(Ast.Env.ind_bodies) as [|a [|b rest]]; cbn in raw_single |- *; try lia; now rw Nat.eqb_refl. }
  assert(candidate:In nrec(seq(nested_template_prefix kn(firstn rawmd.(Ast.Env.ind_npars)(map trans args)))
-   (S rawmd.(Ast.Env.ind_npars)-nested_template_prefix kn(firstn rawmd.(Ast.Env.ind_npars)(map trans args))))).
- { rw npars. apply nested_template_prefix_cover; [exact bounded|].
-   apply All_forallb. eapply All_impl; [exact(forallb_All _ _ raw_absent)|].
-   intros arg free. unfold nested_template_absent in free. now apply andb_and in free as [_ free]. }
+   (S (nested_template_uniform_bound rawmd)-nested_template_prefix kn(firstn rawmd.(Ast.Env.ind_npars)(map trans args))))).
+ { assert(recorded_raw:rawmd.(Ast.Env.ind_npars_rec)=container.(ind_npars_rec)).
+   { unfold trans_minductive_body in block.
+     destruct(map_option_out _)eqn:bs;cbn in block;inversion block;reflexivity. }
+   assert(larger:In nrec(seq(nested_template_prefix kn(firstn rawmd.(Ast.Env.ind_npars)(map trans args)))
+     (S rawmd.(Ast.Env.ind_npars)-nested_template_prefix kn(firstn rawmd.(Ast.Env.ind_npars)(map trans args))))).
+   { rw npars. apply nested_template_prefix_cover;[exact bounded|].
+     apply All_forallb. eapply All_impl;[exact(forallb_All _ _ raw_absent)|].
+     intros arg free. unfold nested_template_absent in free. now apply andb_and in free as[_ free]. }
+   apply in_seq in larger. rw npars in larger. apply in_seq. unfold nested_template_uniform_bound. rw npars recorded_raw.
+   destruct(Nat.le_ge_cases container.(ind_npars) container.(ind_npars_rec))as[le|le];
+   [rw (Nat.min_l _ _ le)|rw (Nat.min_r _ _ le)];lia. }
+
  assert(sources:map(nested_template_source ind rawmd) rawbody.(Ast.Env.ind_ctors)=
    map(fun cd=>trans(nested_constructor_source ind.(inductive_mind) container body cd)) body.(ind_ctors)).
  { rw(template_translated_inductive_constructors _ _ _ _ _ _ metadata) map_map single.
@@ -235,6 +245,7 @@ Lemma nested_declarative_normal_open_complete (Pc:list nesting_head->context->in
  (foreign:name<>kn)
  (parameters:container.(ind_npars)=context_assumptions container.(ind_params))
  (bounded:nrec<=container.(ind_npars))
+ (recorded:nrec<=container.(ind_npars_rec))
  (arity:#|args|=ind_realargs body)
  (absent:All(fun occurrence_term => Box(no_block_occ kn Γ occurrence_term))(skipn nrec args))
  (closed:closedn #|Γ| (tInd (mkInd name 0) u args))
@@ -273,7 +284,7 @@ Lemma nested_declarative_normal_open_complete (Pc:list nesting_head->context->in
 Proof.
  eapply nested_argument_open_complete; [exact present|exact inactive|exact foreign|].
  destruct(nested_opening_metadata_trans wfΣ translated kn Γ (mkInd name 0) u args container body nrec
-   declared single indices eq_refl foreign parameters bounded arity absent closed)
+   declared single indices eq_refl foreign parameters bounded recorded arity absent closed)
    as [rawmd [rawbody [[[[[block metadata] lookup] valid] candidate] sources]]].
  assert(metadata_one:trans_one_ind_body name 1 #|container.(ind_params)|
    (abstract_ind_instance container) body=Some rawbody) by now rw single in metadata.

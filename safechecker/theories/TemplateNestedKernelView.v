@@ -12,6 +12,7 @@ From MetaRocq.SafeChecker Require Import TemplateKernelView TemplateNestedKernel
 From Partial Require Import Util Partial.
 From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplateVariance.
+From MetaRocq.SafeChecker Require Import TemplateDeclarationUniformityEnvironment.
 Set Default Goal Selector "!".
 
 Lemma nested_kernel_inductive_bodies_inv positivity ds prefix levels constraints valid_sort guard kn signature rawmd i
@@ -101,4 +102,7 @@ Theorem run_template_nested_kernel_environment_view {tgc : TemplateGuardChecker}
     sprop raw checked :
   run_template_nested_kernel_environment sprop raw ↦ Some checked ->
   checked = kernel_env_view raw /\ kernel_env_ok raw.
-Proof. apply nested_kernel_environment_inv. Qed.
+Proof.
+ intro computed. apply with_declaration_uniformity_observed in computed as [computed validated].
+ exact (nested_kernel_environment_inv _ _ _ _ _ computed).
+Qed.

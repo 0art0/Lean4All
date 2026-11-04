@@ -12,7 +12,7 @@ From MetaRocq.PCUIC.Typing Require Import PCUICWeakeningTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate PCUICToTemplateOccurrence.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFoundations TemplateConversionTwoContexts
- TemplateConversionSimulations TemplateConversionEnvironmentModel TemplateDirectKernelEnvironment TemplateConversionBackend TemplateConversionSplitTotality TemplateDirectConversionModel
+ TemplateConversionSimulations TemplateConversionEnvironmentModel TemplateDirectKernelCore TemplateConversionBackend TemplateConversionSplitTotality TemplateDirectConversionModel
  TemplateNestedPositivityTypedUniform TemplateNestedPositivityTypedAbstractionSpec
  TemplateNestedPositivityTypedAbstraction TemplateNestedPositivityTypedCandidates PartialFixpointGraph TemplateNestedPositivityAbstractionReflection
  PCUICNestedPositivityMarkerRestoration PCUICNestedPositivityTypedAbstraction TemplateDirectPositivityReflection TemplateDirectPositivityReduction
@@ -28,9 +28,10 @@ From MetaRocq.SafeChecker Require Import TemplateDeclarationUniformity TemplateD
 
 Definition declaration_uniform_certificate {cf:checker_flags}{gc:GuardChecker}
  Σ owner u members nrec :=
- uniform_source Σ owner.(inductive_mind) u
+ declaration_source Σ owner.(inductive_mind) u
    (fun ind => Box (ind.(inductive_mind) = owner.(inductive_mind) /\ ind.(inductive_ind) < members))
    (nested_comparison_nonproof (cumulSpec0 typing) Σ)
+   (nested_comparison_proof (cumulSpec0 typing) Σ)
    (fun Γ arg formal => ∑ A, cumulSpec0 typing Σ Γ Conv arg formal A) nrec.
 
 (** Reader contracts cover both completed environments and pending mutual
@@ -90,7 +91,8 @@ Theorem declaration_uniform_reflect : forall rawΓ parameters source output,
 Proof.
  fix reflect 5. intros rawΓ parameters source output abstracted.
  destruct abstracted as
- [rawΓ parameters raw s classified absent
+ [rawΓ parameters raw classified
+ |rawΓ parameters raw s classified absent
  |rawΓ parameters raw ind args s classified nonproof decomposed same_block member uniform absent
  |rawΓ parameters raw ind v args output s classified nonproof decomposed different fields
  |rawΓ parameters na A B A' B' s classified nonproof domain body
@@ -100,7 +102,11 @@ Proof.
  all: try (assert (notproof : ∥ nested_typed_nonproof Σ Γ original ∥) by
    (eapply declaration_source_nonproof; try eassumption; now rw erased);
    destruct notproof as [notproof]).
- - apply sq, us_closed. rw -no_ind_occ_trans erased. exact absent.
+ - destruct(declaration_source_classification reader Γ original T typed)as[[A[s[[typedA sortA] computed]]]].
+   rw erased in computed.
+   pose proof(nested_partial_result_unique _ _ _ computed classified)as equal.
+   inversion equal;subst s. apply sq,dus_proof. exists A. split;apply cumul_Refl;assumption.
+ - apply sq, dus_closed. rw -no_ind_occ_trans erased. exact absent.
  - rw -erased in decomposed.
    destruct (template_trans_inductive_inv wfΣ hInj typed decomposed)
      as [inputs [shape arguments]]. subst original args parameters.
@@ -113,7 +119,7 @@ Proof.
    { eapply declaration_parameters_reflect; try eassumption. exact (All_firstn typed_inputs). }
    destruct converted as [conversions].
    pose proof (All_map_inv _ _ _ (forallb_All _ _ absent)) as free.
-   apply sq, us_recursive.
+   apply sq, dus_recursive.
    + exact (box (conj same_block member)).
    + now apply nested_typed_nonproof_to_comparison.
    + exact conversions.
@@ -135,7 +141,7 @@ Proof.
        destruct (reflect _ _ _ _ first variables formal Γ t U typed_t head eq_refl params) as [one].
        destruct (list_reflect _ _ remaining inputs premises tail) as [others].
        apply sq. constructor; assumption. }
-   destruct converted as [children]. apply sq, us_inductive.
+   destruct converted as [children]. apply sq, dus_inductive.
    + now apply nested_typed_nonproof_to_comparison.
    + exact different.
    + exact children.
@@ -150,7 +156,7 @@ Proof.
        TemplateBasicAst.mkdecl na None (trans A0) :: trans_local Γ); now rw left)
      ltac:(rw -nested_lift_variables; apply nested_typed_parameters_weaken;
        [exact wfΣ|exact (typing_wf_local (inversion_Prod_codom typed))|exact params])) as [abstractB].
-   apply sq, us_product.
+   apply sq, dus_product.
    + now apply nested_typed_nonproof_to_comparison.
    + exact abstractA.
    + now rw nested_lift_variables.
@@ -166,7 +172,7 @@ Proof.
        TemplateBasicAst.mkdecl na None (trans A0) :: trans_local Γ); now rw left)
      ltac:(rw -nested_lift_variables; apply nested_typed_parameters_weaken;
        [exact wfΣ|exact (typing_wf_local body_typed)|exact params])) as [abstractB].
-   apply sq, us_lambda.
+   apply sq, dus_lambda.
    + now apply nested_typed_nonproof_to_comparison.
    + exact abstractA.
    + now rw nested_lift_variables.
@@ -175,7 +181,7 @@ Proof.
    destruct (reflect _ _ _ _ rest variables formal Γ next_term T
      (positivity_step_typing wfΣ hInj (comparison_neutral_injectivity hComparison) _ _ _ reduced _ typed).1
      next_erased eq_refl params) as [certificate].
-   apply sq. eapply us_reduction.
+   apply sq. eapply dus_reduction.
    + now apply nested_typed_nonproof_to_comparison.
    + eapply pos_red_step; [exact reduced|apply pos_red_refl].
    + exact certificate.

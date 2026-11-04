@@ -86,7 +86,7 @@ Lemma nested_open_complete heads bound rec depth t ind u args md body
      (map(nested_template_source ind md) body.(Ast.Env.ind_ctors)) ->
    ∥ ∑ nrec,
    In nrec (seq(nested_template_prefix kn(firstn md.(Ast.Env.ind_npars) args))
-     (S md.(Ast.Env.ind_npars)-nested_template_prefix kn(firstn md.(Ast.Env.ind_npars) args))) *
+     (S (nested_template_uniform_bound md)-nested_template_prefix kn(firstn md.(Ast.Env.ind_npars) args))) *
    orec_returns worker(nested_template_constructors heads (Some (nested_boundary declarations ind u args)) rec depth ind (mkInd marker 0) u md nrec
      (firstn md.(Ast.Env.ind_npars) args)(map(nested_template_source ind md) body.(Ast.Env.ind_ctors))) true ∥)
  (admits:nested_bound_admits bound (nested_boundary declarations ind u args)=true)
@@ -100,7 +100,7 @@ Proof.
     (fun marker=>nested_template_prefixes heads (Some (nested_boundary declarations ind u args)) rec depth ind (mkInd marker 0) u md
      (firstn md.(Ast.Env.ind_npars) args)(map(nested_template_source ind md) body.(Ast.Env.ind_ctors))
      (seq(nested_template_prefix kn(firstn md.(Ast.Env.ind_npars) args))
-      (S md.(Ast.Env.ind_npars)-nested_template_prefix kn(firstn md.(Ast.Env.ind_npars) args))))
+      (S (nested_template_uniform_bound md)-nested_template_prefix kn(firstn md.(Ast.Env.ind_npars) args))))
    else o_ret false else o_ret false else o_ret false) true).
  rw valid admits captures.
  destruct(nested_template_fresh_total declarations kn instance arities heads args
@@ -132,14 +132,14 @@ Lemma nested_normal_open_complete heads bound rec depth t ind u args md body
      (map(nested_template_source ind md) body.(Ast.Env.ind_ctors)) ->
    ∥ ∑ nrec,
    In nrec (seq(nested_template_prefix kn(firstn md.(Ast.Env.ind_npars) args))
-     (S md.(Ast.Env.ind_npars)-nested_template_prefix kn(firstn md.(Ast.Env.ind_npars) args))) *
+     (S (nested_template_uniform_bound md)-nested_template_prefix kn(firstn md.(Ast.Env.ind_npars) args))) *
    nested_raw_fields declarations kn instance arities heads rec depth ind (mkInd marker 0) u md nrec
      (firstn md.(Ast.Env.ind_npars) args)(map(nested_template_source ind md) body.(Ast.Env.ind_ctors)) ∥)
  (complete:forall marker nrec source abstracted,
    nested_template_freshb declarations kn marker heads args
      (map(nested_template_source ind md) body.(Ast.Env.ind_ctors)) ->
    In nrec (seq(nested_template_prefix kn(firstn md.(Ast.Env.ind_npars) args))
-     (S md.(Ast.Env.ind_npars)-nested_template_prefix kn(firstn md.(Ast.Env.ind_npars) args))) ->
+     (S (nested_template_uniform_bound md)-nested_template_prefix kn(firstn md.(Ast.Env.ind_npars) args))) ->
    In source (map(nested_template_source ind md) body.(Ast.Env.ind_ctors)) ->
    nested_raw_abstraction declarations ind (mkInd marker 0) (nested_template_instance md) nrec
      (firstn nrec(map Ast.tRel(List.rev(seq 0 md.(Ast.Env.ind_npars))))) source abstracted ->

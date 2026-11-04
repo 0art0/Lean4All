@@ -6,7 +6,7 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalComparisonInduction.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
-From MetaRocq.SafeChecker Require Import TemplateGuardSpecification TemplateDirectKernelEnvironment TemplateDirectInductiveCompleteness
+From MetaRocq.SafeChecker Require Import TemplateGuardSpecification TemplateDirectKernelCore TemplateDirectInductiveCompleteness
   TemplateDirectInductiveCorrectness TemplateDirectInductiveCheck TemplateDirectEnvCheck
   TemplateDirectArityCheck TemplateDirectDeclarationCheck TemplateDirectCheckCompleteness TemplateConversionFoundations
   TemplateDirectCheck TemplateDirectCheckAcceptanceHelpers TemplateDirectConversionModel
@@ -138,7 +138,7 @@ Proof.
   - apply hasdef_ret.
 Qed.
 
-Theorem check_template_kernel_environment_complete {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {tgc : TemplateGuardChecker} {tgco : TemplateGuardCoincide}
+Theorem direct_core_check_complete {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {tgc : TemplateGuardChecker} {tgco : TemplateGuardCoincide}
     {tgob : TemplateGuardObligations} (assumptions : direct_kernel_assumptions)
     Σ raw (valid : wf Σ) (ordinary : direct_environment_ordinary_positivity Σ)
     (erased : trans_global_env Σ = Some raw)
@@ -150,4 +150,19 @@ Proof.
   apply (proj1 (hasdef_equiv _ _ _)).
   exact (direct_kernel_environment_complete template_recursive_guard (template_guard_resources assumptions)
     (fun Σ ds wfΣ translated => sq (template_guard_complete Σ ds translated wfΣ)) Σ raw valid ordinary erased hretro).
+Qed.
+
+From MetaRocq.SafeChecker Require Import TemplateDirectKernelEnvironment TemplateDeclarationUniformityEnvironment.
+Theorem check_template_kernel_environment_complete {cf:checker_flags}{gc:GuardChecker}
+ {pc:PositivityCriterion}{pst:PositivityStable}{gcc:PCUICGuardSpecification.GuardCheckerCorrect}
+ {tgc:TemplateGuardChecker}{tgco:TemplateGuardCoincide}{tgob:TemplateGuardObligations}
+ (assumptions:direct_kernel_assumptions) Σ raw(valid:wf Σ)
+ (ordinary:direct_environment_ordinary_positivity Σ)(erased:trans_global_env Σ=Some raw)
+ (hretro:retroknowledge_wellformed_env Σ)(certificate:direct_kernel_environment_certificate use_sprop)
+ (uniform:validate_declaration_uniformity raw ↦ Some raw):
+ check_template_kernel_environment use_sprop raw certificate=Some raw.
+Proof.
+ pose proof(direct_kernel_environment_complete template_recursive_guard(template_guard_resources assumptions)
+  (fun Σ ds wfΣ translated=>sq(template_guard_complete Σ ds translated wfΣ))Σ raw valid ordinary erased hretro)as computed.
+ apply(proj1(hasdef_equiv _ _ _)). eapply hasdef_bind;[exact computed|exact uniform].
 Qed.

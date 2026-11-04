@@ -8,11 +8,13 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateNestedInductiveRefinement TemplateNestedInductiveCheck
- TemplateNestedInductiveTyping TemplateNestedKernelEnvironment TemplateDirectInductiveCorrectness
- TemplateDirectInductiveCheck TemplateDirectKernelEnvironment TemplateDirectEnvCheck
+ TemplateNestedInductiveTyping TemplateNestedKernelCore TemplateDirectInductiveCorrectness
+ TemplateDirectInductiveCheck TemplateDirectKernelCore TemplateDirectEnvCheck
  TemplateDirectCheck TemplateDirectCheckAcceptanceHelpers TemplateStagedEnvironment
  TemplateEnvUniverses TemplateEnvWalk TemplateGuardSpecification
  TemplateDirectKernelCompleteness TemplateDirectInductiveCompleteness.
+From MetaRocq.SafeChecker Require Import TemplateDirectKernelEnvironment TemplateNestedKernelEnvironment
+ TemplateDeclarationUniformityEnvironment UniformPrefixSelection.
 From Partial Require Import Util Partial.
 From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
@@ -81,6 +83,7 @@ Theorem nested_kernel_executes_on_direct_acceptance {gc:GuardChecker} {tgc:Templ
  nested_kernel_environment sprop template_recursive_guard template_nested_positivity_check raw ↦ Some checked.
 Proof.
  intro accepted. pose proof(computed:=proj2(hasdef_equiv _ _ _) accepted).
+ apply with_declaration_uniformity_observed in computed as[computed validated].
  destruct certificate as [cf gcc tgco tgob -> assumptions].
  exact(nested_kernel_preserves_direct_acceptance template_recursive_guard (template_guard_resources assumptions)
    raw checked computed).
@@ -98,14 +101,17 @@ Theorem run_template_nested_preserves_direct_acceptance {gc:GuardChecker} {tgc:T
  check_template_kernel_environment sprop raw certificate=Some checked ->
  run_template_nested_kernel_environment sprop raw ↦ Some checked.
 Proof.
- exact(nested_kernel_executes_on_direct_acceptance sprop raw certificate checked).
+ intro accepted.
+ pose proof(proj2(hasdef_equiv _ _ _)accepted)as execution.
+ apply with_declaration_uniformity_observed in execution as[computed validated].
+ eapply hasdef_bind;[exact(nested_kernel_executes_on_direct_acceptance sprop raw certificate checked accepted)|exact validated].
 Qed.
 Theorem check_template_nested_preserves_direct_acceptance {gc:GuardChecker} {tgc:TemplateGuardChecker}
  sprop raw certificate terminates checked :
  check_template_kernel_environment sprop raw certificate=Some checked ->
  check_template_nested_kernel_environment sprop raw certificate terminates=Some checked.
 Proof.
- intro accepted. apply(proj1(hasdef_equiv _ _ terminates)).
+ intro accepted. apply(proj1(hasdef_equiv _ _ _)).
  exact(run_template_nested_preserves_direct_acceptance sprop raw certificate checked accepted).
 Qed.
 
@@ -133,10 +139,11 @@ Theorem check_template_nested_kernel_environment_ordinary_complete {cf:checker_f
  {gcc:GuardCheckerCorrect} {tgc:TemplateGuardChecker} {tgco:TemplateGuardCoincide}{tgob:TemplateGuardObligations}
  (assumptions:direct_kernel_assumptions) Σ raw (valid:wf Σ)
  (ordinary:direct_environment_ordinary_positivity Σ) (erased:trans_global_env Σ=Some raw) (hretro:retroknowledge_wellformed_env Σ)
- (certificate:direct_kernel_environment_certificate use_sprop) terminates :
+ (certificate:direct_kernel_environment_certificate use_sprop) terminates
+ (uniform:validate_declaration_uniformity raw ↦ Some raw) :
  check_template_nested_kernel_environment use_sprop raw certificate terminates=Some raw.
 Proof.
- apply(proj1(hasdef_equiv _ _ terminates)).
- exact(nested_kernel_environment_ordinary_complete template_recursive_guard (template_guard_resources assumptions)
-   (fun Σ ds valid translated=>sq(template_guard_complete Σ ds translated valid)) Σ raw valid ordinary erased hretro).
+ pose proof(nested_kernel_environment_ordinary_complete template_recursive_guard (template_guard_resources assumptions)
+   (fun Σ ds valid translated=>sq(template_guard_complete Σ ds translated valid)) Σ raw valid ordinary erased hretro)as computed.
+ apply(proj1(hasdef_equiv _ _ _)). eapply hasdef_bind;[exact computed|exact uniform].
 Qed.

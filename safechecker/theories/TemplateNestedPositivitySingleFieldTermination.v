@@ -8,7 +8,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICPrimitiveFree.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
-From MetaRocq.SafeChecker Require Import TemplateDirectKernelEnvironment
+From MetaRocq.SafeChecker Require Import TemplateDirectKernelCore
  TemplateNestedPositivity TemplateNestedPositivityTypedExhaustive
  TemplateNestedPositivityTypedTotalReflection TemplateNestedPositivitySingleFieldComputability
  TemplateNestedPositivityParameterHeads.

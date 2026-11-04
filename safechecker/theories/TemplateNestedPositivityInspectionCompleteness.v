@@ -166,14 +166,14 @@ Proof.
    + destruct ind as [name idx]. cbn in index. subst idx.
      pose proof(nested_declared_head_inactive heads (mkInd name 0) u container body missing declared) as inactive.
      destruct(nested_opening_metadata_trans wfΣ translated kn Γ0 (mkInd name 0) u args container body nrec
-       declared single indices eq_refl foreign parameters bounded arity absent closed)
+       declared single indices eq_refl foreign parameters bounded (proj1(proj1 fixfree)) arity absent closed)
        as [rawmd [rawbody [[[[[block metadata] lookup] valid] candidate] sources]]].
      pose proof(normal #|Γ0| (mkInd name 0) u (map trans args) rawmd rawbody lookup valid) as source_normal.
      rw sources in source_normal. rw single in metadata.
      pose proof(nested_declared_body_sources_typed (wfΣ:=wfΣ) name container body declared) as source_types.
      rw -scoped in present |- *.
      rw flags. eapply(nested_declarative_normal_open_complete wfΣ hInj hHeads translated kn md (nested_fixfree_container Σ kn md declarations (Some (nested_boundary declarations (mkInd name 0) u (map trans args)))) heads bound Γ0 name u args
-       container body nrec) with (admits:=proj1 fixfree); try eassumption.
+       container body nrec) with (admits:=proj2(proj1 fixfree))(recorded:=proj1(proj1 fixfree)); try eassumption.
      all: try (intros marker h1 h2 h3 h4 h5 h6; exact(nested_fixfree_opening_pack Σ kn md declarations _ _ _ _ _ _ _ _ (positive marker h1 h2 h3 h4 h5 h6) (proj2 fixfree marker h1 h2 h3 h4 h5 h6))).
      * rw scoped erased flags in smaller |- *. constructor. exact smaller.
      * exact nested_normal_sources_accessible.

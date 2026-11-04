@@ -21,7 +21,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalForms PCUICNormalRenami
  PCUICNormalComparisonSteps PCUICComputationalNormalComparison PCUICComputationalNormalSound.
 From MetaRocq.SafeChecker Require Import PCUICNestedPositivityParameterDescent
  PCUICPositivityTypedReduction PCUICNestedPositivitySourceNormalization PCUICNestedPositivityNormalizationOrder
- TemplateDirectKernelEnvironment.
+ TemplateDirectKernelCore.
 From Stdlib Require Import ssreflect ssrbool Lia.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.

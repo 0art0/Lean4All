@@ -155,7 +155,7 @@ Proof. vm_compute. reflexivity. Qed.
 
 (** The meta object. *)
 Example rocq_dialect :
-  parse_lean (unlines ["{""meta"":{""format"":{""dialect"":{""name"":""rocq4all"",""version"":""1""},""version"":""3.1.0""}}}"]) = None.
+  parse_lean (unlines ["{""meta"":{""format"":{""dialect"":{""name"":""rocq4all"",""version"":""2""},""version"":""3.1.0""}}}"]) = None.
 Proof. vm_compute. reflexivity. Qed.
 
 Example other_version : parse_lean (unlines ["{""meta"":{""format"":{""version"":""3.0.0""}}}"]) = None.
