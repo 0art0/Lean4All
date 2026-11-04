@@ -992,7 +992,7 @@ Proof.
      |constructor; apply dpt_sort|apply successor_sort_nonproof
      |exact contexts|exact (typing_context parent.(origin_request).(problem_right_typed))]. }
  pose proof (origin_sorted_common wfΣ parent.(request_origin)) as [ownSorted].
- pose proof (origin_assigned_type_conversion wfΣ parent.(request_origin)) as [converted].
+ pose proof (origin_assigned_type_conversion wfΣ hInj hNorm hComparison parent.(request_origin)) as [converted].
  pose proof parent.(origin_request).(problem_type_sorted) as [sorted].
  destruct head as [head], ownCommon as [ownCommon], hInj as [inj]. apply sq.
  exact (inj _ Conv _ _ _ _ _ head ownCommon sorted ownSorted converted).

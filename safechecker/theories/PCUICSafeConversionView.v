@@ -12265,11 +12265,11 @@ Qed.
 
 (** Two types of one term are related only up to lifts; at equal sorts they
     convert (TO_REVIEW 1.12, note 28). *)
-Lemma origin_assigned_type_conversion {p} (origin : view_problem_origin p)
-    (sorts : normal_sort_eqb Σ p.(problem_sort) origin.(origin_sort) = true) :
+Lemma origin_assigned_type_conversion {p} (origin : view_problem_origin p) :
  ∥ cumulSpec0 typing Σ p.(problem_context) Conv p.(problem_type) origin.(origin_type)
    (tSort p.(problem_sort)) ∥.
 Proof.
+ pose proof origin.(origin_sorts) as sorts.
  pose proof p.(problem_right_typed) as [right].
  pose proof p.(problem_type_sorted) as [sorted].
  pose proof (origin_typed_common origin) as [own].
@@ -12305,15 +12305,7 @@ Proof.
  pose proof parent.(origin_request).(problem_type_sorted) as sorted. rewrite shape in sorted.
  pose proof (origin_sorted_common parent.(request_origin)) as ownSorted0.
  rewrite own_shape in ownSorted0.
- assert (sorts : normal_sort_eqb Σ parent.(origin_request).(problem_sort)
-   parent.(request_origin).(origin_sort) = true).
- { destruct sorted as [sorted], ownSorted0 as [ownSorted0], wfΣ as [w].
-   apply normal_sort_eqb_spec. change (compare_sort Σ Conv
-     parent.(origin_request).(problem_sort) parent.(request_origin).(origin_sort)).
-   etransitivity; [exact (prod_sort_of_typing w sorted)|].
-   etransitivity; [exact (compare_sort_product' sortsA sortsB)|].
-   exact (compare_sort_sym' (prod_sort_of_typing w ownSorted0)). }
- pose proof (origin_assigned_type_conversion parent.(request_origin) sorts) as converted.
+ pose proof (origin_assigned_type_conversion parent.(request_origin)) as converted.
  rewrite shape, own_shape in converted.
  assert (ownSorted : ∥ typing Σ parent.(origin_request).(problem_context)
    (tProd na' sa' sb' dom' cod') (tSort parent.(origin_request).(problem_sort)) ∥).
