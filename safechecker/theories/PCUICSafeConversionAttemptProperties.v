@@ -13,6 +13,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICNormal
   PCUICNormalComplete PCUICComputationalNormalSound.
 From MetaRocq.PCUIC.Typing Require Import PCUICContextConversionTyp PCUICSubstCongr.
 From MetaRocq.SafeChecker Require Import PCUICEqualityDec PCUICConversionCongruence PCUICSafeConversionView.
+From MetaRocq.PCUIC Require Import PCUICConversionChain.
 Section Components.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
   (hInj : ∥ Property1 Σ ∥) (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥) (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥).
@@ -48,6 +49,59 @@ Proof.
      let result := fresh "result" in let computed := fresh "computed" in
      destruct (compare q o l r) as [result|] eqn:computed;
      [|exfalso; exact (compare_total q o l r computed)] end
+ | lazymatch goal with
+   | |- context [compareHead ?l ?r ?o] =>
+     let result := fresh "result" in let computed := fresh "computed" in
+     destruct (compareHead l r o) as [result|] eqn:computed;
+     [|exfalso; exact (head_total l r o computed)] end
+ | lazymatch goal with
+   | |- context [retained_value_decision ?q ?v ?answer] =>
+     destruct (retained_value_decision q v answer) end
+ | progress cbn [option_map]
+ | lazymatch goal with |- context [match ?answer with _ => _ end] => destruct answer end
+ ]); try discriminate.
+Qed.
+Lemma try_chained_application_with_origins_total
+    {Γ na sa sb dom cod f a na' sa' sb' dom' cod' f' a' T}
+    (hl : ∥ typing Σ Γ (tApp na sa sb dom cod f a) T ∥)
+    (hr : ∥ typing Σ Γ (tApp na' sa' sb' dom' cod' f' a') T ∥)
+    {Δ R} (own : ∥ typing Σ Δ (tApp na' sa' sb' dom' cod' f' a') R ∥)
+    (contexts : ∥ conv_ctx Σ Γ Δ ∥)
+    (annots : eq_binder_annot na na')
+    (sortsAb : normal_sort_eqb Σ sa sa' = true)
+    args args'
+    (member : List.In (mk_app_annot na sa sb dom cod a) args)
+    (member' : List.In (mk_app_annot na' sa' sb' dom' cod' a') args')
+    (compare : forall q (origin : view_problem_origin q),
+      recursive_spine_component Γ args q ->
+      recursive_spine_component Δ args' (origin_problem origin) -> option (retained_view_result q))
+    (elCompare : ∥ typing Σ (Γ ,, vass na sa dom) cod (tSort sb) ∥ ->
+      ∥ typing Σ (Δ ,, vass na' sa' dom') cod' (tSort sb') ∥ ->
+      ∥ conv_ctx Σ (Γ ,, vass na sa dom) (Δ ,, vass na' sa' dom') ∥ ->
+      option (conversion_result (∥ Chain Σ (Γ ,, vass na sa dom) cod cod' ∥)))
+    (compareHead : ∥ typing Σ Γ f (tProd na sa sb dom cod) ∥ ->
+      ∥ typing Σ Γ f' (tProd na sa sb dom cod) ∥ ->
+      ∥ typing Σ Δ f' (tProd na' sa' sb' dom' cod') ∥ ->
+      option (recursive_comparison_result Γ f f' (tProd na sa sb dom cod)))
+    (compare_total : forall q o l r, compare q o l r <> None)
+    (el_total : forall l r c, elCompare l r c <> None)
+    (head_total : forall l r own, compareHead l r own <> None) :
+ try_chained_application_with_origins wfΣ hInj hNorm hComparison hl hr own contexts annots sortsAb
+   args args' member member' compare elCompare compareHead <> None.
+Proof.
+ unfold try_chained_application_with_origins.
+ cbv beta iota zeta.
+ repeat (cbv beta iota zeta; first
+ [ lazymatch goal with
+   | |- context [compare ?q ?o ?l ?r] =>
+     let result := fresh "result" in let computed := fresh "computed" in
+     destruct (compare q o l r) as [result|] eqn:computed;
+     [|exfalso; exact (compare_total q o l r computed)] end
+ | lazymatch goal with
+   | |- context [elCompare ?l ?r ?c] =>
+     let result := fresh "result" in let computed := fresh "computed" in
+     destruct (elCompare l r c) as [result|] eqn:computed;
+     [|exfalso; exact (el_total l r c computed)] end
  | lazymatch goal with
    | |- context [compareHead ?l ?r ?o] =>
      let result := fresh "result" in let computed := fresh "computed" in
@@ -200,16 +254,33 @@ Proof.
 Qed.
 End Blocks.
 
+Lemma bool_check_progress {X : Type} (b : bool)
+    (yes : b = true -> option X) (no : b = false -> option X)
+    (progress_yes : forall evidence, yes evidence <> None)
+    (progress_no : forall evidence, no evidence <> None) :
+    (if b as result return b = result -> option X then yes else no) eq_refl <> None.
+Proof. destruct b; [apply progress_yes|apply progress_no]. Qed.
+
 Section Spines.
-Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥).
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
+  (hInj : ∥ Property1 Σ ∥) (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥) (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥).
 Lemma try_origin_recursive_spine_total Γ Δ args args'
     (compare : forall q (origin : view_problem_origin q),
       recursive_spine_component Γ args q -> recursive_spine_component Δ args' (origin_problem origin) ->
       option (retained_view_result q))
+    (elCompare : forall na sa sb dom cod a na' sa' sb' dom' cod' a',
+      List.In (mk_app_annot na sa sb dom cod a) args ->
+      List.In (mk_app_annot na' sa' sb' dom' cod' a') args' ->
+      ∥ typing Σ (Γ ,, vass na sa dom) cod (tSort sb) ∥ ->
+      ∥ typing Σ (Δ ,, vass na' sa' dom') cod' (tSort sb') ∥ ->
+      ∥ conv_ctx Σ (Γ ,, vass na sa dom) (Δ ,, vass na' sa' dom') ∥ ->
+      option (conversion_result (∥ Chain Σ (Γ ,, vass na sa dom) cod cod' ∥)))
     (block : forall t u A s R sr, ∥ typing Σ Γ t A ∥ -> ∥ typing Σ Γ u A ∥ ->
       ∥ typing Σ Γ A (tSort s) ∥ -> ∥ typing Σ Δ u R ∥ -> ∥ typing Σ Δ R (tSort sr) ∥ ->
       option (recursive_comparison_result Γ t u A))
     (compare_total : forall q o l r, compare q o l r <> None)
+    (el_total : forall na sa sb dom cod a na' sa' sb' dom' cod' a' m m' l r c,
+      elCompare na sa sb dom cod a na' sa' sb' dom' cod' a' m m' l r c <> None)
     (contexts : ∥ conv_ctx Σ Γ Δ ∥)
     (t u A : term) s R sr
     (included : forall a, List.In a (arguments t) -> List.In a args)
@@ -221,7 +292,7 @@ Lemma try_origin_recursive_spine_total Γ Δ args args'
       block (head t) (head u) A s R sr ht hu hs own ownSort <> None)
     (recursive : match head t with tFix _ _ | tCoFix _ _ => True | _ => False end)
     (same_heads : neutral_heads_eqb t u = true) :
- try_origin_recursive_spine wfΣ Γ Δ args args' compare block contexts t u A s R sr
+ try_origin_recursive_spine wfΣ hInj hNorm hComparison Γ Δ args args' compare elCompare block contexts t u A s R sr
    included included' ht hu hAs own ownSort <> None.
 Proof.
  revert u A s R sr included included' ht hu hAs own ownSort block_total recursive same_heads.
@@ -233,10 +304,20 @@ Proof.
    destruct (Classes.eq_dec (tApp na sA sB t1 t2 t3 t4) other) as [equal|different]; [discriminate|].
    destruct other; cbn [neutral_heads_eqb] in same_heads; try discriminate same_heads.
    cbn.
-   generalize (application_annotations_refuted wfΣ ht hu).
+   generalize (application_annotations_refuted ht hu).
    intros reject. revert reject.
    destruct (binder_sorts_agree na sA sB na0 sA0 sB0)
-     as [[annots [sortsA [wsA [wsA' [sortsB [wsB wsB']]]]]]|]; intros reject; [|discriminate].
+     as [[annots [sortsA [wsA [wsA' [sortsB [wsB wsB']]]]]]|]; intros reject.
+   2: { apply bool_check_progress; intros compatible; [|discriminate].
+     destruct (app_annotations_compatible_parts compatible) as [annots sortsAb].
+     apply try_chained_application_with_origins_total; [exact compare_total|apply el_total|].
+     intros headL headR headOwn. cbv beta.
+     eapply IHt3; [|exact prefixRecursive|exact same_heads].
+     pose proof (head_tapp (mk_app_annot na sA sB t1 t2 t4) t3) as prefixL.
+     change (head (tApp na sA sB t1 t2 t3 t4) = head t3) in prefixL.
+     pose proof (head_tapp (mk_app_annot na0 sA0 sB0 other1 other2 other4) other3) as prefixR.
+     change (head (tApp na0 sA0 sB0 other1 other2 other3 other4) = head other3) in prefixR.
+     rewrite prefixL, prefixR in block_total. exact block_total. }
    apply try_recursive_application_with_origins_total; [exact compare_total|].
    intros headL headR headOwn. cbv beta.
    eapply IHt3; [|exact prefixRecursive|exact same_heads].
@@ -257,7 +338,8 @@ Qed.
 End Spines.
 Section BareBlocks.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
-  (hInj : ∥ Property1 Σ ∥) (hHeads : ∥ DeclarativeNeutralInjectivity Σ ∥) (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥).
+  (hInj : ∥ Property1 Σ ∥) (hHeads : ∥ DeclarativeNeutralInjectivity Σ ∥) (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
+  (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥).
 
 Lemma reject_neutral_metadata_none Γ t u :
  reject_neutral_metadata (Σ := Σ) Γ t u = None -> neutral_metadata_agree (Σ := Σ) t u = true.
@@ -317,7 +399,8 @@ Proof.
  ]); discriminate.
 Qed.
 
-Lemma try_compare_origin_recursive_walks_total (parent : origin_view_problem (Σ := Σ)) ds args ds' args'
+Lemma try_compare_origin_recursive_walks_total (guards : typed_view_attempt (Σ := Σ))
+    (parent : origin_view_problem (Σ := Σ)) ds args ds' args'
     (spine : arguments parent.(origin_request).(problem_left) = args)
     (spine' : arguments parent.(origin_request).(problem_right) = args')
     (covered : recursive_walks_covered parent.(origin_request) parent.(origin_request).(problem_context) ds args)
@@ -325,18 +408,22 @@ Lemma try_compare_origin_recursive_walks_total (parent : origin_view_problem (Σ
     (supported : origin_forest_supported parent)
     (later : forall child, origin_forest_lt child parent -> option (retained_view_result child.(origin_request)))
     (later_total : forall child lower, later child lower <> None)
+    (el_total : forall st below accessible,
+      el_compare wfΣ hInj hHeads hNorm hComparison guards parent supported later st below accessible <> None)
     (coinductive : bool) idx idx'
     (leftHead : head parent.(origin_request).(problem_left) =
       if coinductive then tCoFix ds idx else tFix ds idx)
     (rightHead : head parent.(origin_request).(problem_right) =
       if coinductive then tCoFix ds' idx' else tFix ds' idx')
     (same_heads : neutral_heads_eqb parent.(origin_request).(problem_left) parent.(origin_request).(problem_right) = true) :
- try_compare_origin_recursive_walks wfΣ hInj hNorm parent ds args ds' args' spine spine' covered ownCovered supported later <> None.
+ try_compare_origin_recursive_walks wfΣ hInj hHeads hNorm hComparison guards parent ds args ds' args' spine spine' covered ownCovered supported later <> None.
 Proof.
  unfold try_compare_origin_recursive_walks.
  eapply try_origin_recursive_spine_total.
  - intros q origin component ownComponent. cbv beta.
    apply (later_total {| origin_request := q; request_origin := origin |}).
+ - intros na sa sb dom cod a na' sa' sb' dom' cod' a' m m' l r c. cbv beta zeta.
+   lazymatch goal with |- el_compare _ _ _ _ _ _ _ _ _ ?st ?b ?acc <> _ => exact (el_total st b acc) end.
  - intros A0 s0 R0 sr0 headL headR hs own ownSort. cbv beta.
    revert headL headR own. rewrite leftHead, rightHead. intros headL headR own.
    eapply try_origin_recursive_block_total; exact later_total.
@@ -362,6 +449,8 @@ Lemma try_origin_recursive_optional_fix_total (guards : typed_view_attempt (Σ :
     (supported : origin_forest_supported parent)
     (later : forall child, origin_forest_lt child parent -> option (retained_view_result child.(origin_request)))
     (later_total : forall child lower, later child lower <> None)
+    (el_total : forall st below accessible,
+      el_compare wfΣ hInj hHeads hNorm hComparison guards parent supported later st below accessible <> None)
     ds idx args ds' idx' args'
     (leftSpine : decompose_app parent.(origin_request).(problem_left) = (tFix ds idx,args))
     (rightSpine : decompose_app parent.(origin_request).(problem_right) = (tFix ds' idx',args'))
@@ -377,13 +466,13 @@ Proof.
    as [frame|] eqn:frameFound; [|exfalso; apply frame_present; reflexivity].
  cbv beta iota zeta.
  lazymatch goal with
- | |- context [try_compare_origin_recursive_walks ?w ?inj ?norm ?p ?xs ?as0 ?ys ?as1 ?argsL ?argsR ?cl ?cr ?support ?next] =>
+ | |- context [try_compare_origin_recursive_walks ?w ?inj ?hd ?norm ?cmp ?g ?p ?xs ?as0 ?ys ?as1 ?argsL ?argsR ?cl ?cr ?support ?next] =>
    let answer := fresh "answer" in let computed := fresh "computed" in
-   destruct (try_compare_origin_recursive_walks w inj norm p xs as0 ys as1 argsL argsR cl cr support next)
+   destruct (try_compare_origin_recursive_walks w inj hd norm cmp g p xs as0 ys as1 argsL argsR cl cr support next)
      as [answer|] eqn:computed;
    [cbn [option_map]; discriminate|exfalso;
-    eapply (try_compare_origin_recursive_walks_total w inj norm p xs as0 ys as1 argsL argsR cl cr support next
-      later_total false idx idx');
+    eapply (try_compare_origin_recursive_walks_total w inj hd norm cmp g p xs as0 ys as1 argsL argsR cl cr support next
+      later_total el_total false idx idx');
     [unfold head; rewrite leftSpine; reflexivity
     |unfold head; rewrite rightSpine; reflexivity
     |exact same_heads|exact computed]]
@@ -419,6 +508,8 @@ Lemma try_origin_recursive_optional_cofix_total (guards : typed_view_attempt (Σ
     (supported : origin_forest_supported parent)
     (later : forall child, origin_forest_lt child parent -> option (retained_view_result child.(origin_request)))
     (later_total : forall child lower, later child lower <> None)
+    (el_total : forall st below accessible,
+      el_compare wfΣ hInj hHeads hNorm hComparison guards parent supported later st below accessible <> None)
     ds idx args ds' idx' args'
     (leftSpine : decompose_app parent.(origin_request).(problem_left) = (tCoFix ds idx,args))
     (rightSpine : decompose_app parent.(origin_request).(problem_right) = (tCoFix ds' idx',args'))
@@ -447,13 +538,13 @@ Proof.
    as [ownPositive|]; [|exfalso; apply own_positive_present; reflexivity].
  cbv beta iota zeta.
  lazymatch goal with
- | |- context [try_compare_origin_recursive_walks ?w ?inj ?norm ?p ?xs ?as0 ?ys ?as1 ?argsL ?argsR ?cl ?cr ?support ?next] =>
+ | |- context [try_compare_origin_recursive_walks ?w ?inj ?hd ?norm ?cmp ?g ?p ?xs ?as0 ?ys ?as1 ?argsL ?argsR ?cl ?cr ?support ?next] =>
    let answer := fresh "answer" in let computed := fresh "computed" in
-   destruct (try_compare_origin_recursive_walks w inj norm p xs as0 ys as1 argsL argsR cl cr support next)
+   destruct (try_compare_origin_recursive_walks w inj hd norm cmp g p xs as0 ys as1 argsL argsR cl cr support next)
      as [answer|] eqn:computed;
    [|exfalso;
-    eapply (try_compare_origin_recursive_walks_total w inj norm p xs as0 ys as1 argsL argsR cl cr support next
-      later_total true idx idx');
+    eapply (try_compare_origin_recursive_walks_total w inj hd norm cmp g p xs as0 ys as1 argsL argsR cl cr support next
+      later_total el_total true idx idx');
     [unfold head; rewrite leftSpine; reflexivity
     |unfold head; rewrite rightSpine; reflexivity
     |exact same_heads|exact computed]]
@@ -915,10 +1006,10 @@ Lemma guarded_quot_neutral_total (guards : typed_view_attempt (Σ := Σ)) Γ na 
  (later_total : forall u smaller T typed, neutral_guard_queries_total guards Γ u -> TypingCertificates.whne Σ Γ u -> later u smaller T typed <> None)
  T (typed : ∥ typing Σ Γ (tApp na sa sb A B f a) T ∥)
  (normal : TypingCertificates.whne Σ Γ (tApp na sa sb A B f a)) :
- guarded_quot_neutral Γ na sa sb A B f a elim later T typed <> None.
+ guarded_quot_neutral wfΣ Γ na sa sb A B f a elim later T typed <> None.
 Proof.
  unfold guarded_quot_neutral.
- destruct (quot_eliminator_app_whne_inv Γ f na sa sb A B a normal elim) as [[head mk]|[Tq [inferred irrelevant]]].
+ pose proof wfΣ as [w]. destruct (quot_eliminator_app_whne_inv w Γ f na sa sb A B a normal elim) as [[head mk]|[Tq [inferred irrelevant]]].
  - eapply boolean_cases_progress; intro sprop; [discriminate|].
    eapply boolean_false_check_progress; [exact mk|intro mk'].
    destruct (later a _ _ _) eqn:result; [discriminate|].
