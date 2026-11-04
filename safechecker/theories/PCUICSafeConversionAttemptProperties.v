@@ -14,7 +14,8 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICNormal
 From MetaRocq.PCUIC.Typing Require Import PCUICContextConversionTyp PCUICSubstCongr.
 From MetaRocq.SafeChecker Require Import PCUICEqualityDec PCUICConversionCongruence PCUICSafeConversionView.
 Section Components.
-Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥).
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
+  (hInj : ∥ Property1 Σ ∥) (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥) (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥).
 Lemma try_recursive_application_with_origins_total
     {Γ na sa sb dom cod f a na' sa' sb' dom' cod' f' a' T}
     (hl : ∥ typing Σ Γ (tApp na sa sb dom cod f a) T ∥)
@@ -36,7 +37,7 @@ Lemma try_recursive_application_with_origins_total
       option (recursive_comparison_result Γ f f' (tProd na sa sb dom cod)))
     (compare_total : forall q o l r, compare q o l r <> None)
     (head_total : forall l r own, compareHead l r own <> None) :
- try_recursive_application_with_origins wfΣ hl hr own contexts annots sortsA wsA wsA' sortsB wsB wsB'
+ try_recursive_application_with_origins wfΣ hInj hNorm hComparison hl hr own contexts annots sortsA wsA wsA' sortsB wsB wsB'
    args args' member member' compare compareHead <> None.
 Proof.
  unfold try_recursive_application_with_origins.
