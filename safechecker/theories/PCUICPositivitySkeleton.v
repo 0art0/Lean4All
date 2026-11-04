@@ -724,6 +724,38 @@ Lemma lift_erasure_proj_inv p u pars s c t' :
   ∑ u' pars' s' c', (t' = tProj p u' pars' s' c') × lift_erasure c c'.
 Proof. le_inv. eexists _, _, _, _. split; [reflexivity|assumption]. Qed.
 
+Lemma lift_erasure_ind_inv ind u args t' :
+  lift_erasure (tInd ind u args) t' ->
+  ∑ args', (t' = tInd ind u args') × All2 lift_erasure args args'.
+Proof. le_inv. eexists. split; [reflexivity|assumption]. Qed.
+
+Lemma lift_erasure_prod_inv na sA sB A B t' :
+  lift_erasure (tProd na sA sB A B) t' ->
+  ∑ sA' sB' A' B', (t' = tProd na sA' sB' A' B') × (lift_erasure A A' × lift_erasure B B').
+Proof. le_inv. eexists _, _, _, _. split; [reflexivity|split; assumption]. Qed.
+
+Lemma lift_erasure_letin_full_inv na s b A t T t' :
+  lift_erasure (tLetIn na s b A t T) t' ->
+  ∑ s' b' A' u T', (t' = tLetIn na s' b' A' u T') ×
+    (lift_erasure b b' × (lift_erasure A A' × lift_erasure t u)).
+Proof. le_inv. eexists _, _, _, _, _. split; [reflexivity|repeat split; assumption]. Qed.
+
+(** A lift is either dropped or kept. *)
+Lemma lift_erasure_up_inv s s' A t' :
+  lift_erasure (tUp s s' A) t' ->
+  lift_erasure A t' + ∑ r r' A', (t' = tUp r r' A') × lift_erasure A A'.
+Proof. le_inv; [left; assumption|right; eexists _, _, _; split; [reflexivity|assumption]]. Qed.
+
+Lemma lift_erasure_arguments kn Γ Γ' args args'
+    (related : All2 lift_erasure args args')
+    (closed : forallb (closedn #|Γ'|) args')
+    (absent : All (fun occurrence_term => Box (no_block_occ kn Γ occurrence_term)) args) :
+  All (fun occurrence_term => Box (no_block_occ kn Γ' occurrence_term)) args'.
+Proof.
+  eapply same_annotations_arguments; [|exact closed|exact absent].
+  apply All2_skeleton_map. eapply All2_impl; [exact related|]. apply lift_erasure_skeleton.
+Qed.
+
 Lemma lift_erasure_fix_inv mfix idx t' :
   lift_erasure (tFix mfix idx) t' ->
   ∑ mfix', (t' = tFix mfix' idx) × All2 (def_erasure_with lift_erasure) mfix mfix'.
