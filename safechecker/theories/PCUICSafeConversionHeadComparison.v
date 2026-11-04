@@ -8,6 +8,7 @@ From MetaRocq.PCUIC.Typing Require Import PCUICContextConversionTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICNormalCertificate PCUICNormalComplete PCUICNormalSound PCUICNormalFormEquality PCUICNormalComparisonInduction PCUICComputationalNormalSound.
 From MetaRocq.SafeChecker Require Import PCUICSafeConversionView PCUICSafeConversionAttemptProperties PCUICSafeConversionHeadProgress PCUICConversionCongruence PCUICSafeConversionCaseProgress PCUICEqualityDec.
 From MetaRocq.PCUIC Require Import PCUICConversionChain.
+From MetaRocq.PCUIC.Conversion Require Import PCUICChainCollapse.
 Section OptionalHeads.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
  (hInj : ∥ Property1 Σ ∥) (hHeads : ∥ DeclarativeNeutralInjectivity Σ ∥) (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
@@ -106,6 +107,60 @@ Proof.
      destruct (later child lower) as [r|] eqn:c; [|exfalso; exact (later_total child lower c)] end
  | lazymatch goal with |- context [retained_value_decision ?q ?v ?a] => destruct (retained_value_decision q v a) end
  | lazymatch goal with |- context [match ?answer with _ => _ end] => destruct answer end ]); try discriminate.
+Qed.
+
+(** Once the peels are exhausted, neither type is a stuck lift. *)
+Lemma try_origin_peel_lift_stopped (guards : typed_view_attempt (Σ := Σ)) (parent : origin_view_problem (Σ := Σ))
+ (value : parent.(origin_request).(problem_kind) = CompareValue)
+ (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false)
+ (supported : origin_forest_supported parent)
+ (later : forall child, origin_forest_lt child parent -> option (retained_view_result child.(origin_request)))
+ (later_total : forall child lower, later child lower <> None)
+ (ownGuards : neutral_guard_queries_total guards parent.(request_origin).(origin_context) parent.(request_origin).(origin_type))
+ (ownHead : ∥ TypingCertificates.whnf Σ parent.(request_origin).(origin_context) parent.(request_origin).(origin_type) ∥)
+ (failed : try_origin_peel_lift wfΣ hInj hHeads hNorm hComparison guards parent value nonproof supported later = None) :
+ lift_core parent.(request_origin).(origin_type) = parent.(request_origin).(origin_type).
+Proof.
+ destruct parent as [[Γ l r A sp kind ht hu hs] [Δ R sr own ownSort contexts osorts]].
+ unfold try_origin_peel_lift in failed.
+ cbn [origin_request request_origin problem_context problem_left problem_right problem_type problem_sort problem_kind
+   problem_left_typed problem_right_typed problem_type_sorted origin_context origin_type origin_sort
+   origin_right_typed origin_type_sorted origin_contexts origin_sorts] in *.
+ destruct R; try reflexivity. exfalso. cbv beta iota in failed.
+ destruct (guarded_whnf_head_using wfΣ hInj hHeads hNorm hComparison guards _ _ ownSort) eqn:stuck.
+ - unfold option_map in failed.
+   lazymatch type of failed with context [later ?child ?lower] =>
+     destruct (later child lower) eqn:computed; [discriminate failed|exact (later_total child lower computed)] end.
+ - destruct ownHead as [ownHead].
+   exact (guarded_whnf_head_total wfΣ hInj hHeads hNorm hComparison guards ownGuards ownSort ownHead stuck).
+Qed.
+
+Lemma try_origin_peel_common_lift_stopped (guards : typed_view_attempt (Σ := Σ)) (parent : origin_view_problem (Σ := Σ))
+ (value : parent.(origin_request).(problem_kind) = CompareValue)
+ (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false)
+ (supported : origin_forest_supported parent)
+ (later : forall child, origin_forest_lt child parent -> option (retained_view_result child.(origin_request)))
+ (later_total : forall child lower, later child lower <> None)
+ (typeGuards : neutral_guard_queries_total guards parent.(origin_request).(problem_context) parent.(origin_request).(problem_type))
+ (typeHead : ∥ TypingCertificates.whnf Σ parent.(origin_request).(problem_context) parent.(origin_request).(problem_type) ∥)
+ (failed : try_origin_peel_common_lift wfΣ hInj hHeads hNorm hComparison guards parent value nonproof supported later = None) :
+ lift_core parent.(origin_request).(problem_type) = parent.(origin_request).(problem_type).
+Proof.
+ destruct parent as [[Γ l r A sp kind ht hu hs] [Δ R sr own ownSort contexts osorts]].
+ unfold try_origin_peel_common_lift in failed.
+ cbn [origin_request request_origin problem_context problem_left problem_right problem_type problem_sort problem_kind
+   problem_left_typed problem_right_typed problem_type_sorted origin_context origin_type origin_sort
+   origin_right_typed origin_type_sorted origin_contexts origin_sorts] in *.
+ destruct A; try reflexivity. exfalso. cbv beta iota in failed.
+ destruct (guarded_whnf_head_using wfΣ hInj hHeads hNorm hComparison guards _ _ hs) eqn:stuck.
+ - unfold option_map in failed.
+   lazymatch type of failed with context [later ?child ?lower] =>
+     destruct (later child lower) eqn:computed; [|exact (later_total child lower computed)] end.
+   repeat (cbv beta iota zeta in failed; first
+   [ lazymatch type of failed with context [retained_value_decision ?q ?v ?a] => destruct (retained_value_decision q v a) end
+   | lazymatch type of failed with context [match ?answer with _ => _ end] => destruct answer end ]); discriminate failed.
+ - destruct typeHead as [typeHead].
+   exact (guarded_whnf_head_total wfΣ hInj hHeads hNorm hComparison guards typeGuards hs typeHead stuck).
 Qed.
 
 Lemma try_origin_value_neutral_total (guards : typed_view_attempt (Σ := Σ)) (parent : origin_view_problem (Σ := Σ))
