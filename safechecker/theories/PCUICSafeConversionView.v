@@ -3106,6 +3106,43 @@ Proof.
     cbn [List.In]. auto 10.
 Qed.
 
+(** The codomain of a neutral application has a type certificate strictly
+    below the application's neutral certificate (TO_REVIEW 1.12, note 32). *)
+Definition neutral_codomain_requests j (normal : C.certified_derivation Σ j) : Prop :=
+  match j with
+  | C.nj_neutral Γ t _ _ _ => forall na sa sb dom cod f arg,
+      t = tApp na sa sb dom cod f arg ->
+      PCUICNormalSyntax.isFixApp f = false ->
+      exists nB (c : C.deep_type Σ (Γ ,, vass na sa dom) cod nB sb),
+        comparison_certificate_lt (pack_comparison_certificate c) (pack_comparison_certificate normal)
+  | _ => True
+  end.
+
+Lemma retained_neutral_codomain_requests j (normal : C.certified_derivation Σ j) :
+  neutral_codomain_requests j normal.
+Proof.
+  induction normal; cbn [neutral_codomain_requests] in *; try exact I.
+  all: intros na0 sa0 sb0 dom0 cod0 f0 arg0 shape nonfix; try discriminate shape.
+  - injection shape as <- <- <- <- <- <- <-. exists nB, normal4.
+    apply comparison_certificate_child_smaller.
+    unfold comparison_certificate_child.
+    cbv beta iota zeta delta [pack_comparison_certificate comparison_certificate_children].
+    cbn [List.In]. auto 10.
+  - exfalso. unfold PCUICNormalSyntax.isFixApp in nonfix.
+    pose proof (f_equal head shape) as heads. rewrite head_mkApps in heads.
+    pose proof (head_tapp (mk_app_annot na0 sa0 sb0 dom0 cod0 arg0) f0) as app_head.
+    change (head (tApp na0 sa0 sb0 dom0 cod0 f0 arg0) = head f0) in app_head.
+    rewrite app_head in heads. cbn in heads.
+    rewrite <- heads in nonfix. discriminate nonfix.
+  - destruct (IHnormal1 na0 sa0 sb0 dom0 cod0 f0 arg0 shape nonfix) as [nB' [c smaller]].
+    exists nB', c. unfold comparison_certificate_lt in *. eapply Nat.lt_trans; [exact smaller|].
+    apply comparison_certificate_child_smaller.
+    unfold comparison_certificate_child.
+    cbv beta iota zeta delta [pack_comparison_certificate comparison_certificate_children].
+    cbn [List.In]. auto 10.
+Qed.
+
+
 Definition projection_certificate_requests Γ p inst params (ps : sort) c certificate : Prop :=
   (forall md id cd pd, declared_projection Σ p md id cd pd ->
     exists n (walk : C.deep_args Σ Γ params (List.rev (subst_instance inst (ind_params md : context))) n),
@@ -12079,42 +12116,6 @@ Proof.
     domains codomains heads arguments))).
 Defined.
 
-Definition try_origin_neutral_application_optional (parent : origin_view_problem)
-    (neutral : parent.(origin_request).(problem_kind) = CompareNeutral)
-    (supported : origin_forest_supported parent)
-    (later : forall child, origin_forest_lt child parent -> option (retained_view_result child.(origin_request))) :
-  option (retained_view_result parent.(origin_request)).
-Proof.
- refine (match parent.(origin_request).(problem_left) as t return parent.(origin_request).(problem_left) = t -> _ with
- | tApp na sa sb dom cod f arg => fun left_shape => _ | _ => fun _ => None end eq_refl).
- refine (match parent.(origin_request).(problem_right) as t return parent.(origin_request).(problem_right) = t -> _ with
- | tApp na' sa' sb' dom' cod' f' arg' => fun right_shape => _ | _ => fun _ => None end eq_refl).
- destruct (binder_sorts_agree na sa sb na' sa' sb')
-   as [[annots [sortsA [wsA [wsA' [sortsB [wsB wsB']]]]]]|]; [|exact None].
- destruct (PCUICNormalSyntax.isFixApp f) eqn:nonfix; [exact None|].
- destruct (PCUICNormalSyntax.isFixApp f') eqn:nonfix'; [exact None|].
- pose proof parent.(origin_request).(problem_left_typed) as ht. rewrite left_shape in ht.
- pose proof parent.(origin_request).(problem_right_typed) as hu. rewrite right_shape in hu.
- pose proof parent.(request_origin).(origin_right_typed) as own. rewrite right_shape in own.
- assert (neutralL : ∥ C.whne Σ parent.(origin_request).(problem_context) (tApp na sa sb dom cod f arg) ∥).
- { rewrite <- left_shape. exact (proj1 (origin_supported_neutrals parent neutral supported)). }
- assert (neutralR : ∥ C.whne Σ parent.(request_origin).(origin_context) (tApp na' sa' sb' dom' cod' f' arg') ∥).
- { rewrite <- right_shape. exact (proj2 (origin_supported_neutrals parent neutral supported)). }
- assert (impossible : parent.(origin_request).(problem_kind) = CompareValue -> False).
- { intro value. rewrite neutral in value. discriminate value. }
- pose (select := origin_application_select parent na sa sb dom cod f arg na' sa' sb' dom' cod' f' arg'
-   left_shape right_shape neutralL neutralR nonfix nonfix'
-   (fun value => False_rect _ (impossible value))
-   (fun value => False_rect _ (impossible value))
-   (fun value => False_rect _ (impossible value)) supported).
- destruct (try_application_components_with_origins ht hu own parent.(request_origin).(origin_contexts)
-   annots sortsA wsA wsA' sortsB wsB wsB'
-   (fun q origin left right => later {| origin_request := q; request_origin := origin |}
-      (select q origin left right))) as [[yes|[error no]]|]; [| |exact None].
- - refine (Some (RetainedDecision (ConvSuccess _))). rewrite left_shape, right_shape. exact yes.
- - refine (Some (RetainedHeadMismatch neutral error _)).
-   intro agreement. apply no. now rewrite <- left_shape, <- right_shape.
-Defined.
 
 Definition try_compare_origin_value_application (guards : typed_view_attempt) (parent : origin_view_problem)
     na sa sb dom cod f arg na' sa' sb' dom' cod' f' arg'
@@ -14579,6 +14580,199 @@ Proof.
       ltac:(exists (mk_app_annot na' sa' sb' dom' cod' a'); split; [exact member'|right; right; reflexivity]))) as [[arguments|e no]|]; [| |exact None].
   2: { exact (Some (inr (original_error (tApp na sa sb dom cod f a) (tApp na' sa' sb' dom' cod' f' a') e, fun agreement => no (snd (snd (recursive_application_components agreement)))))). }
   exact (Some (inl (chained_app_conversion hl hr annots sortsAb domains codomains heads arguments))).
+Defined.
+
+(** The neutral application path, with codomains at different sorts
+    compared up to lifts (TO_REVIEW 1.12, note 32). The right head is
+    retyped at the left product, in both contexts. *)
+Definition try_chained_application_components_with_origins
+    {Γ na sa sb dom cod f a na' sa' sb' dom' cod' f' a' T}
+    (hl : ∥ typing Σ Γ (tApp na sa sb dom cod f a) T ∥)
+    (hr : ∥ typing Σ Γ (tApp na' sa' sb' dom' cod' f' a') T ∥)
+    {Δ R} (own : ∥ typing Σ Δ (tApp na' sa' sb' dom' cod' f' a') R ∥)
+    (contexts : ∥ conv_ctx Σ Γ Δ ∥)
+    (annots : eq_binder_annot na na')
+    (sortsAb : normal_sort_eqb Σ sa sa' = true)
+    (compare : forall q (origin : view_problem_origin q),
+      application_request_component Γ na sa sb dom cod f a q ->
+      application_origin_component Δ na' sa' sb' dom' cod' f' a' q origin -> option (retained_view_result q))
+    (elCompare : ∥ typing Σ (Γ ,, vass na sa dom) cod (tSort sb) ∥ ->
+      ∥ typing Σ (Δ ,, vass na' sa' dom') cod' (tSort sb') ∥ ->
+      ∥ conv_ctx Σ (Γ ,, vass na sa dom) (Δ ,, vass na' sa' dom') ∥ ->
+      option (conversion_result (∥ Chain Σ (Γ ,, vass na sa dom) cod cod' ∥)))
+: option (neutral_comparison_result Γ
+      (tApp na sa sb dom cod f a) (tApp na' sa' sb' dom' cod' f' a') T).
+Proof.
+  assert (sortsA : compare_sort Σ Conv sa sa') by now apply normal_sort_eqb_spec.
+  assert (wsA : wf_sort Σ sa)
+    by (pose proof (app_domain wfΣ hl) as [h]; pose proof wfΣ as [w]; exact (typing_wf_sort w h)).
+  assert (wsA' : wf_sort Σ sa')
+    by (pose proof (app_domain wfΣ own) as [h]; pose proof wfΣ as [w]; exact (typing_wf_sort w h)).
+  pose (qD := {| problem_context := Γ; problem_left := dom; problem_right := dom';
+    problem_type := tSort sa; problem_sort := Sort.super sa; problem_kind := CompareValue;
+    problem_left_typed := app_domain wfΣ hl;
+    problem_right_typed := app_right_domain wfΣ hr sortsA wsA;
+    problem_type_sorted := sort_of_sort_typing (typing_context hl) wsA |}).
+  pose (oD := @Build_view_problem_origin qD
+    (Δ)
+    (tSort sa')
+    (Sort.super sa')
+    (app_domain wfΣ own)
+    (sort_of_sort_typing (typing_context (app_domain wfΣ own)) wsA')
+    (contexts) (origin_sorts_super sortsA)).
+  destruct (option_map (retained_value_decision qD eq_refl) (compare qD oD ltac:(right; left; reflexivity) ltac:(right; left; reflexivity))) as [[domains|e no]|]; [| |exact None].
+  2: { exact (Some (inr (original_error (tApp na sa sb dom cod f a) (tApp na' sa' sb' dom' cod' f' a') e, fun agreement => no (fst (fst (recursive_application_components agreement)))))). }
+  destruct (elCompare (app_codomain wfΣ hl) (app_codomain wfΣ own)
+      (origin_contexts_vass Γ Δ na na' sa sa' dom dom' contexts annots sortsA domains
+        (app_right_domain wfΣ hr sortsA wsA))) as [[codomains|e no]|]; [| |exact None].
+  2: { exact (Some (inr (original_error (tApp na sa sb dom cod f a) (tApp na' sa' sb' dom' cod' f' a') e, fun agreement => no (snd (fst (recursive_application_components agreement)))))). }
+  assert (headR : ∥ typing Σ Γ f' (tProd na sa sb dom cod) ∥).
+  { pose proof wfΣ as [w]. pose proof hNorm as [norm]. pose proof hInj as [inj].
+    pose proof hComparison as [comp].
+    pose proof (app_product_sorting wfΣ hl) as [hP]. pose proof (app_product_sorting wfΣ hr) as [hP'].
+    pose proof (app_head wfΣ hr) as [hf']. pose proof domains as [domains0].
+    pose proof codomains as [codomains0].
+    pose proof (carry_binder wfΣ annots sortsA (app_binder wfΣ hl) (app_binder wfΣ hr) domains
+      (app_codomain wfΣ hr)) as [hB'].
+    pose proof (chain_sym (EC.product_chain w norm inj comp hP hP' annots sortsAb domains0 hB' codomains0)) as ch.
+    exact (sq (type_chain_with_sortings ch (chain_target_sortings_of w ch) f' hf')). }
+  assert (headOwn : ∥ typing Σ Δ f' (tProd na sa sb dom cod) ∥).
+  { pose proof wfΣ as [w]. pose proof headR as [h]. pose proof hl as [l]. pose proof own as [o].
+    pose proof contexts as [c]. apply sq.
+    exact (context_conversion_typing (wfΣ := w)
+      (conv_ctx_sym (wfΣ := w) (typing_wf_local l) (typing_wf_local o) c) (typing_wf_local o) h). }
+  assert (productOwn : ∥ typing Σ Δ (tProd na sa sb dom cod) (tSort (Sort.sort_of_product sa sb)) ∥).
+  { pose proof wfΣ as [w]. pose proof (app_product_sorting wfΣ hl) as [h]. pose proof hl as [l].
+    pose proof own as [o]. pose proof contexts as [c]. apply sq.
+    exact (context_conversion_typing (wfΣ := w)
+      (conv_ctx_sym (wfΣ := w) (typing_wf_local l) (typing_wf_local o) c) (typing_wf_local o) h). }
+  pose (qH := {| problem_context := Γ; problem_left := f; problem_right := f';
+    problem_type := tProd na sa sb dom cod;
+    problem_sort := Sort.sort_of_product sa sb; problem_kind := CompareNeutral;
+    problem_left_typed := app_head wfΣ hl;
+    problem_right_typed := headR;
+    problem_type_sorted := app_product_sorting wfΣ hl |}).
+  pose (oH := @Build_view_problem_origin qH
+    (Δ)
+    (tProd na sa sb dom cod)
+    (Sort.sort_of_product sa sb)
+    headOwn productOwn
+    (contexts) (origin_sorts_refl _)).
+  destruct (compare qH oH ltac:(left; reflexivity) ltac:(left; reflexivity)) as [[decision|neutral e no]|]; [| |exact None].
+  2: { exact (Some (inr (original_error (tApp na sa sb dom cod f a) (tApp na' sa' sb' dom' cod' f' a') e, fun agreement => no (fst (snd (recursive_application_components agreement)))))). }
+  destruct decision as [heads|e no]; [|exact (Some (inr (original_error (tApp na sa sb dom cod f a) (tApp na' sa' sb' dom' cod' f' a') e, fun agreement => no (application_head_conversion_of_agreement agreement))))].
+  pose (qA := {| problem_context := Γ; problem_left := a; problem_right := a';
+    problem_type := dom; problem_sort := sa; problem_kind := CompareValue;
+    problem_left_typed := app_argument wfΣ hl;
+    problem_right_typed := app_right_argument wfΣ hr (app_domain wfΣ hl) domains;
+    problem_type_sorted := app_domain wfΣ hl |}).
+  pose (oA := @Build_view_problem_origin qA
+    (Δ)
+    (dom')
+    (sa')
+    (app_argument wfΣ own)
+    (app_domain wfΣ own)
+    (contexts) (origin_sorts_compare sortsA)).
+  destruct (option_map (retained_value_decision qA eq_refl) (compare qA oA ltac:(right; right; right; reflexivity) ltac:(right; right; right; reflexivity))) as [[arguments|e no]|]; [| |exact None].
+  2: { exact (Some (inr (original_error (tApp na sa sb dom cod f a) (tApp na' sa' sb' dom' cod' f' a') e, fun agreement => no (snd (snd (recursive_application_components agreement)))))). }
+  exact (Some (inl (chained_app_conversion hl hr annots sortsAb domains codomains heads arguments))).
+Defined.
+
+(** The codomains of a neutral application pair lie strictly below the
+    pair's neutral certificates (TO_REVIEW 1.12, note 32). *)
+Lemma neutral_codomain_el_below (parent : origin_view_problem)
+    na sa sb dom cod f arg na' sa' sb' dom' cod' f' arg'
+    (neutral : parent.(origin_request).(problem_kind) = CompareNeutral)
+    (left_shape : parent.(origin_request).(problem_left) = tApp na sa sb dom cod f arg)
+    (right_shape : parent.(origin_request).(problem_right) = tApp na' sa' sb' dom' cod' f' arg')
+    (nonfix : PCUICNormalSyntax.isFixApp f = false) (nonfix' : PCUICNormalSyntax.isFixApp f' = false)
+    hB hB' contexts :
+  el_below {| el_context := parent.(origin_request).(problem_context) ,, vass na sa dom;
+    el_own := parent.(request_origin).(origin_context) ,, vass na' sa' dom';
+    el_left := cod; el_right := cod'; el_left_sort := sb; el_right_sort := sb';
+    el_left_typed := hB; el_own_typed := hB'; el_contexts := contexts |} parent.
+Proof.
+  intros certs [lc [rc [-> [repL repR]]]].
+  unfold view_problem_represents in repL. rewrite neutral, left_shape in repL.
+  unfold view_problem_represents, origin_problem in repR.
+  cbn [problem_kind problem_context problem_left] in repR. rewrite neutral, right_shape in repR.
+  destruct repL as [n [T [S [normal ->]]]], repR as [n' [T' [S' [normal' ->]]]].
+  destruct (retained_neutral_codomain_requests _ normal _ _ _ _ _ _ _ eq_refl nonfix) as [nB [cB smallB]].
+  destruct (retained_neutral_codomain_requests _ normal' _ _ _ _ _ _ _ eq_refl nonfix') as [nB' [cB' smallB']].
+  exists [pack_comparison_certificate cB; pack_comparison_certificate cB']. split.
+  - exists nB, nB', cB, cB'. reflexivity.
+  - unfold comparison_forest_lt, comparison_certificate_lt in *.
+    cbn [comparison_forest_size]. rewrite !Nat.add_0_r.
+    exact (Nat.add_lt_mono _ _ _ _ smallB smallB').
+Qed.
+
+Definition try_origin_neutral_application_optional (parent : origin_view_problem)
+    (neutral : parent.(origin_request).(problem_kind) = CompareNeutral)
+    (supported : origin_forest_supported parent)
+    (later : forall child, origin_forest_lt child parent -> option (retained_view_result child.(origin_request))) :
+  option (retained_view_result parent.(origin_request)).
+Proof.
+ refine (match parent.(origin_request).(problem_left) as t return parent.(origin_request).(problem_left) = t -> _ with
+ | tApp na sa sb dom cod f arg => fun left_shape => _ | _ => fun _ => None end eq_refl).
+ refine (match parent.(origin_request).(problem_right) as t return parent.(origin_request).(problem_right) = t -> _ with
+ | tApp na' sa' sb' dom' cod' f' arg' => fun right_shape => _ | _ => fun _ => None end eq_refl).
+ destruct (binder_sorts_agree na sa sb na' sa' sb')
+   as [[annots [sortsA [wsA [wsA' [sortsB [wsB wsB']]]]]]|].
+ 2: {
+ destruct (app_annotations_compatible na sa sb na' sa' sb') eqn:compatible; [|exact None].
+ destruct (app_annotations_compatible_parts compatible) as [annots sortsAb].
+ destruct (PCUICNormalSyntax.isFixApp f) eqn:nonfix; [exact None|].
+ destruct (PCUICNormalSyntax.isFixApp f') eqn:nonfix'; [exact None|].
+ pose proof parent.(origin_request).(problem_left_typed) as ht. rewrite left_shape in ht.
+ pose proof parent.(origin_request).(problem_right_typed) as hu. rewrite right_shape in hu.
+ pose proof parent.(request_origin).(origin_right_typed) as own. rewrite right_shape in own.
+ assert (neutralL : ∥ C.whne Σ parent.(origin_request).(problem_context) (tApp na sa sb dom cod f arg) ∥).
+ { rewrite <- left_shape. exact (proj1 (origin_supported_neutrals parent neutral supported)). }
+ assert (neutralR : ∥ C.whne Σ parent.(request_origin).(origin_context) (tApp na' sa' sb' dom' cod' f' arg') ∥).
+ { rewrite <- right_shape. exact (proj2 (origin_supported_neutrals parent neutral supported)). }
+ assert (impossible : parent.(origin_request).(problem_kind) = CompareValue -> False).
+ { intro value. rewrite neutral in value. discriminate value. }
+ pose (select := origin_application_select parent na sa sb dom cod f arg na' sa' sb' dom' cod' f' arg'
+   left_shape right_shape neutralL neutralR nonfix nonfix'
+   (fun value => False_rect _ (impossible value))
+   (fun value => False_rect _ (impossible value))
+   (fun value => False_rect _ (impossible value)) supported).
+ destruct (try_chained_application_components_with_origins ht hu own parent.(request_origin).(origin_contexts)
+   annots sortsAb
+   (fun q origin left right => later {| origin_request := q; request_origin := origin |}
+      (select q origin left right))
+   (fun hB hB' cc => el_compare (fun _ _ _ _ _ _ _ _ => None) parent supported later _
+      (neutral_codomain_el_below parent na sa sb dom cod f arg na' sa' sb' dom' cod' f' arg'
+         neutral left_shape right_shape nonfix nonfix' hB hB' cc)
+      (supported_retained_forest_request_well_founded el_represents _)))
+   as [[yes|[error no]]|]; [| |exact None].
+ - refine (Some (RetainedDecision (ConvSuccess _))). rewrite left_shape, right_shape. exact yes.
+ - refine (Some (RetainedHeadMismatch neutral error _)).
+   intro agreement. apply no. now rewrite <- left_shape, <- right_shape.
+}
+ destruct (PCUICNormalSyntax.isFixApp f) eqn:nonfix; [exact None|].
+ destruct (PCUICNormalSyntax.isFixApp f') eqn:nonfix'; [exact None|].
+ pose proof parent.(origin_request).(problem_left_typed) as ht. rewrite left_shape in ht.
+ pose proof parent.(origin_request).(problem_right_typed) as hu. rewrite right_shape in hu.
+ pose proof parent.(request_origin).(origin_right_typed) as own. rewrite right_shape in own.
+ assert (neutralL : ∥ C.whne Σ parent.(origin_request).(problem_context) (tApp na sa sb dom cod f arg) ∥).
+ { rewrite <- left_shape. exact (proj1 (origin_supported_neutrals parent neutral supported)). }
+ assert (neutralR : ∥ C.whne Σ parent.(request_origin).(origin_context) (tApp na' sa' sb' dom' cod' f' arg') ∥).
+ { rewrite <- right_shape. exact (proj2 (origin_supported_neutrals parent neutral supported)). }
+ assert (impossible : parent.(origin_request).(problem_kind) = CompareValue -> False).
+ { intro value. rewrite neutral in value. discriminate value. }
+ pose (select := origin_application_select parent na sa sb dom cod f arg na' sa' sb' dom' cod' f' arg'
+   left_shape right_shape neutralL neutralR nonfix nonfix'
+   (fun value => False_rect _ (impossible value))
+   (fun value => False_rect _ (impossible value))
+   (fun value => False_rect _ (impossible value)) supported).
+ destruct (try_application_components_with_origins ht hu own parent.(request_origin).(origin_contexts)
+   annots sortsA wsA wsA' sortsB wsB wsB'
+   (fun q origin left right => later {| origin_request := q; request_origin := origin |}
+      (select q origin left right))) as [[yes|[error no]]|]; [| |exact None].
+ - refine (Some (RetainedDecision (ConvSuccess _))). rewrite left_shape, right_shape. exact yes.
+ - refine (Some (RetainedHeadMismatch neutral error _)).
+   intro agreement. apply no. now rewrite <- left_shape, <- right_shape.
 Defined.
 
 Fixpoint try_origin_recursive_spine Γ Δ args args'
