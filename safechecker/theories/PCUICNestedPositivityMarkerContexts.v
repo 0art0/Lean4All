@@ -119,6 +119,16 @@ Proof.
      (nested_swap_fresh_skeleton left right A la ra).
  - now rewrite (nested_swap_fresh_skeleton left right A lh rh).
 Qed.
+Lemma nested_swap_context_fresh_erasure left right (Γ : context) :
+ test_context (no_ind_occ left) Γ -> test_context (no_ind_occ right) Γ ->
+ All2 body_erasure (map_context (nested_map_names (nested_swap_name left right)) Γ) Γ.
+Proof.
+ induction Γ as [|[na [b|] A s] Γ ih]; intros hl hr; [constructor| |];
+ apply andb_and in hl as [lt lh]; apply andb_and in hr as [rt rh];
+ unfold test_decl in lh,rh; cbn in lh,rh; constructor; auto; unfold body_erasure; cbn; [|exact I].
+ apply andb_and in lh as [lb la]; apply andb_and in rh as [rb ra].
+ now apply nested_swap_fresh_erasure.
+Qed.
 Section BranchFreshness.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
  {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
@@ -126,11 +136,11 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 Lemma nested_fresh_swap_branch_context left right ind md body cd c u :
  lookup_env Σ left = None -> lookup_env Σ right = None ->
  declared_constructor Σ (ind,c) md body cd ->
- skeleton_context (map_context (nested_map_names (nested_swap_name left right))
-   (subst_instance u (cstr_branch_context ind md cd))) =
- skeleton_context (subst_instance u (cstr_branch_context ind md cd)).
+ All2 body_erasure (map_context (nested_map_names (nested_swap_name left right))
+   (subst_instance u (cstr_branch_context ind md cd)))
+ (subst_instance u (cstr_branch_context ind md cd)).
 Proof.
- intros hl hr declared. apply nested_swap_context_fresh;
+ intros hl hr declared. apply nested_swap_context_fresh_erasure;
  apply nested_instance_context_absent; unfold cstr_branch_context;
  apply nested_expand_context_absent.
  - exact (fst (nested_declared_constructor_contexts_fresh wfΣ _ _ _ _ _ _ hl declared)).

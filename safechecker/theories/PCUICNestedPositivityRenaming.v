@@ -248,3 +248,53 @@ Proof.
     cbn in *; autorewrite with map; solve_all; try reflexivity).
  all: first [destruct i; reflexivity | destruct ind as [[] ? ?]; reflexivity | destruct s as [[] ? ?]; reflexivity].
 Qed.
+
+(** Renaming fresh names keeps every lift in place, so the renamed term is
+    related to the original by a lift erasure that drops nothing. *)
+Lemma nested_swap_fresh_list left right (l : list term) :
+ All (fun t => no_ind_occ left t -> no_ind_occ right t ->
+   lift_erasure (nested_map_names (nested_swap_name left right) t) t) l ->
+ forallb (no_ind_occ left) l -> forallb (no_ind_occ right) l ->
+ All2 lift_erasure (map (nested_map_names (nested_swap_name left right)) l) l.
+Proof.
+ induction 1 as [|x l hx hl ih]; cbn; intros first second; constructor;
+ apply andb_and in first as [? ?]; apply andb_and in second as [? ?]; auto.
+Qed.
+
+Lemma nested_swap_fresh_erasure left right t :
+ no_ind_occ left t -> no_ind_occ right t ->
+ lift_erasure (nested_map_names (nested_swap_name left right) t) t.
+Proof.
+ induction t using term_forall_list_ind; cbn in *; intros first second;
+ repeat match goal with h : is_true (_ && _) |- _ => apply andb_and in h as [? ?] end.
+ all: try solve [constructor; auto using nested_swap_fresh_list].
+ - unfold nested_map_inductive. destruct i as [mind i]; cbn in *.
+   rewrite nested_swap_name_fresh by assumption.
+   constructor. now apply nested_swap_fresh_list.
+ - unfold nested_map_inductive. destruct i as [mind i]; cbn in *.
+   rewrite nested_swap_name_fresh by assumption.
+   constructor. now apply nested_swap_fresh_list.
+ - destruct X as [hpars [_ [_ hret]]].
+   unfold nested_map_inductive. destruct ind as [[mind i] npar rel]; cbn in *.
+   rewrite nested_swap_name_fresh by assumption.
+   apply le_case; cbn; auto.
+   + now apply nested_swap_fresh_list.
+   + apply nested_map_names_erased_context.
+   + induction X0 as [|b l [_ hb] hl ih]; cbn in *; constructor;
+     repeat match goal with h : is_true (_ && _) |- _ => apply andb_and in h as [? ?] end.
+     * split; [apply nested_map_names_erased_context|auto].
+     * auto.
+ - unfold nested_map_inductive. destruct s as [[mind i] np arg]; cbn in *.
+   rewrite nested_swap_name_fresh by assumption.
+   constructor. auto.
+ - constructor. induction X as [|d l [hty hbody] hl ih]; cbn in *; constructor;
+   repeat match goal with h : is_true (_ && _) |- _ => apply andb_and in h as [? ?] end;
+   unfold test_def in *; repeat match goal with h : is_true (_ && _) |- _ => apply andb_and in h as [? ?] end;
+   cbn; auto.
+ - constructor. induction X as [|d l [hty hbody] hl ih]; cbn in *; constructor;
+   repeat match goal with h : is_true (_ && _) |- _ => apply andb_and in h as [? ?] end;
+   unfold test_def in *; repeat match goal with h : is_true (_ && _) |- _ => apply andb_and in h as [? ?] end;
+   cbn; auto.
+ - apply le_prim. exact (nested_swap_fresh_skeleton left right (tPrim p) first second).
+Qed.
+

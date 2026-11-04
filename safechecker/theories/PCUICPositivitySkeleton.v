@@ -442,6 +442,48 @@ Proof.
     intros d [hty hbody]. repeat split; auto.
 Qed.
 
+Lemma All2_compose {A B C} (R : A -> B -> Type) (S : B -> C -> Type) (T : A -> C -> Type)
+  l1 l2 l3 :
+  (forall x y z, R x y -> S y z -> T x z) -> All2 R l1 l2 -> All2 S l2 l3 -> All2 T l1 l3.
+Proof.
+  intros h r. induction r as [|x y l1 l2 hr r ih] in l3 |- *; intros s;
+  inversion s; subst; constructor; eauto.
+Qed.
+
+Lemma lift_erasure_trans t u v : lift_erasure t u -> lift_erasure u v -> lift_erasure t v.
+Proof.
+  intros e. revert v.
+  induction e using lift_erasure_rect'; intros v ev.
+  - apply le_drop. eauto.
+  - inversion ev; subst; [apply le_drop|apply le_up]; eauto.
+  - exact ev.
+  - exact ev.
+  - inversion ev; subst. constructor.
+    eapply All2_compose; [|exact X0|eassumption]. cbn. eauto.
+  - exact ev.
+  - inversion ev; subst. constructor; eauto.
+  - inversion ev; subst. constructor; eauto.
+  - inversion ev; subst. constructor; eauto.
+  - inversion ev; subst. constructor; eauto.
+  - exact ev.
+  - inversion ev; subst. constructor.
+    eapply All2_compose; [|exact X0|eassumption]. cbn. eauto.
+  - inversion ev; subst. constructor.
+    eapply All2_compose; [|exact X0|eassumption]. cbn. eauto.
+  - inversion ev; subst. constructor; try congruence; eauto.
+    + eapply All2_compose; [|exact X0|eassumption]. cbn. eauto.
+    + eapply All2_compose; [|exact X2|eassumption].
+      intros b b' b'' [c1 h1] [c2 h2]. split; [congruence|eauto].
+  - inversion ev; subst. constructor; eauto.
+  - inversion ev; subst. constructor.
+    eapply All2_compose; [|exact X0|eassumption].
+    intros d d' d'' [n1 [t1 [b1 r1]]] [n2 [t2 [b2 r2]]]. repeat split; try congruence; eauto.
+  - inversion ev; subst. constructor.
+    eapply All2_compose; [|exact X0|eassumption].
+    intros d d' d'' [n1 [t1 [b1 r1]]] [n2 [t2 [b2 r2]]]. repeat split; try congruence; eauto.
+  - inversion ev; subst. constructor. congruence.
+Qed.
+
 Lemma erased_context_length Γ Γ' :
   erased_context Γ = erased_context Γ' -> #|Γ| = #|Γ'|.
 Proof. intros e. apply (f_equal (@length _)) in e. unfold erased_context in e. now rewrite !length_map in e. Qed.

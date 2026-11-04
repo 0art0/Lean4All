@@ -187,22 +187,40 @@ Qed.
 Lemma nested_map_annot_arguments f args :
  map aa_arg (map (nested_map_annot f) args) = map (nested_map_names f) (map aa_arg args).
 Proof. now rewrite !map_map. Qed.
+Lemma nested_map_names_iota_erasure f ind md cd npar p args br
+ (fixed : All2 body_erasure (map_context (nested_map_names f)
+     (subst_instance p.(puinst) (cstr_branch_context ind md cd)))
+   (subst_instance p.(puinst) (cstr_branch_context ind md cd))) :
+ lift_erasure (nested_map_names f (positivity_iota_red ind md cd npar p args br))
+   (positivity_iota_red ind md cd npar
+   (nested_map_predicate f p) (map (nested_map_names f) args) (nested_map_branch f br)).
+Proof.
+ unfold positivity_iota_red, pre_case_branch_context_gen, inst_case_context.
+ rewrite nested_map_names_subst, nested_map_names_expand_lets,
+   nested_map_names_subst_context.
+ cbn [nested_map_predicate nested_map_branch pparams puinst bbody].
+ rewrite map_rev, map_skipn, map_rev.
+ apply lift_erasure_subst; [apply All2_refl; intros; apply lift_erasure_refl|].
+ apply lift_erasure_expand_lets; [|apply lift_erasure_refl].
+ apply lift_erasure_subst_context; [apply All2_refl; intros; apply lift_erasure_refl|exact fixed].
+Qed.
+
 Section ReductionMap.
 Context {cf : checker_flags} (Σ : global_env_ext) (f : kername -> kername).
 Hypothesis constants_fixed : forall c decl body u,
  lookup_env Σ c = Some (ConstantDecl decl) -> decl.(cst_body) = Some body ->
- same_computational_annotations (nested_map_names f body@[u]) body@[u].
+ lift_erasure (nested_map_names f body@[u]) body@[u].
 Hypothesis inductives_fixed : forall ind md body,
  lookup_inductive Σ ind = Some (md,body) -> nested_map_inductive f ind = ind.
 Hypothesis branches_fixed : forall ind md body c cd u,
  lookup_inductive Σ ind = Some (md,body) -> nth_error body.(ind_ctors) c = Some cd ->
- skeleton_context (map_context (nested_map_names f)
-   (subst_instance u (cstr_branch_context ind md cd))) =
- skeleton_context (subst_instance u (cstr_branch_context ind md cd)).
+ All2 body_erasure (map_context (nested_map_names f)
+   (subst_instance u (cstr_branch_context ind md cd)))
+ (subst_instance u (cstr_branch_context ind md cd)).
 Theorem nested_map_names_step Γ t result :
  positivity_step Σ Γ t result ->
  ∑ next, positivity_step Σ Γ (nested_map_names f t) next *
-   same_computational_annotations (nested_map_names f result) next.
+   lift_erasure (nested_map_names f result) next.
 Proof.
  induction 1 as [na sA sB A B na' sA' sB' A' B' b a
     |na sB b B t T
@@ -215,10 +233,10 @@ Proof.
     |na sA sB A B head head' a notfix step ih
     |ci p c c' brs md body lookup relevant step ih
     |p u pars s c c' step ih].
- - cbn. eexists. split; [apply pos_beta|]. unfold same_computational_annotations, subst1.
-   now rewrite nested_map_names_subst.
- - cbn. eexists. split; [apply pos_zeta|]. unfold same_computational_annotations, subst1.
-   now rewrite nested_map_names_subst.
+ - cbn. eexists. split; [apply pos_beta|]. unfold subst1.
+   rewrite nested_map_names_subst. apply lift_erasure_refl.
+ - cbn. eexists. split; [apply pos_zeta|]. unfold subst1.
+   rewrite nested_map_names_subst. apply lift_erasure_refl.
  - cbn. exists body@[u]. split; [eapply pos_delta; eassumption|].
    now apply (constants_fixed c decl body u lookup has_body).
  - destruct ci as [ind npar rel]; cbn in *.
@@ -229,47 +247,48 @@ Proof.
      * now rewrite length_map.
      * now rewrite length_map.
      * now rewrite map_context_length.
-   + unfold same_computational_annotations. symmetry.
-     apply nested_map_names_iota. now apply (branches_fixed _ _ _ k _ _ lookup ctor).
+   + apply nested_map_names_iota_erasure. now apply (branches_fixed _ _ _ k _ _ lookup ctor).
  - cbn. rewrite nested_map_names_mkApps. cbn.
    eexists. split; [eapply pos_cofix_proj; now apply nested_map_names_unfold_cofix|].
-   unfold same_computational_annotations. cbn. now rewrite nested_map_names_mkApps.
- - cbn. exists (nested_map_names f arg). split; [|reflexivity].
+   cbn. rewrite nested_map_names_mkApps. apply lift_erasure_refl.
+ - cbn. exists (nested_map_names f arg). split; [|apply lift_erasure_refl].
    apply pos_proj. cbn. now rewrite nth_error_map, found.
  - rewrite !nested_map_names_mkApps. cbn.
    eexists. split.
    + eapply pos_fix; [exact (eq_trans (nested_map_names_fix_relevance f defs idx) fixrel)|now apply nested_map_names_unfold_fix|].
      rewrite nested_map_annot_arguments.
      now rewrite nested_map_names_constructor_argument.
-   + reflexivity.
+   + apply lift_erasure_refl.
  - destruct ih as [next [reduces same]]. rewrite !nested_map_names_mkApps. cbn.
    rewrite map_app; cbn. eexists. split.
    + eapply pos_fix_arg; [exact (eq_trans (nested_map_names_fix_relevance f defs idx) fixrel)|now apply nested_map_names_unfold_fix| |exact reduces].
      now rewrite length_map.
-   + unfold same_computational_annotations in *.
-     rewrite !skeleton_mkApps, !map_app; cbn.
-     unfold skeleton_annot; cbn. now rewrite same.
+   + apply lift_erasure_mkApps; [apply lift_erasure_refl|].
+     rewrite map_app. apply All2_app; [apply All2_refl; intros; apply lift_erasure_refl|].
+     constructor; [exact same|apply All2_refl; intros; apply lift_erasure_refl].
  - destruct ih as [next [reduces same]]. cbn. eexists. split.
    + apply pos_step_app; [now rewrite nested_map_names_fix_spine|exact reduces].
-   + unfold same_computational_annotations in *; cbn. now rewrite same.
+   + cbn. constructor; [exact same|apply lift_erasure_refl].
  - destruct ih as [next [reduces same]]. cbn. eexists. split.
    + eapply pos_step_case; [now rewrite (inductives_fixed _ _ _ lookup)|exact relevant|exact reduces].
-   + unfold same_computational_annotations in *; cbn. now rewrite same.
+   + cbn. apply le_case; cbn; auto using lift_erasure_refl.
+     * apply All2_refl; intros; apply lift_erasure_refl.
+     * apply All2_refl; intros; split; [reflexivity|apply lift_erasure_refl].
  - destruct ih as [next [reduces same]]. cbn. eexists. split; [now apply pos_step_proj|].
-   unfold same_computational_annotations in *; cbn. now rewrite same.
+   cbn. constructor. exact same.
 Qed.
 Theorem nested_map_names_reduction Γ t result :
  positivity_reduction Σ Γ t result ->
  ∑ next, positivity_reduction Σ Γ (nested_map_names f t) next *
-   same_computational_annotations (nested_map_names f result) next.
+   lift_erasure (nested_map_names f result) next.
 Proof.
  induction 1 as [t|t middle result step reduces ih].
- - exists (nested_map_names f t). split; [apply pos_red_refl|reflexivity].
+ - exists (nested_map_names f t). split; [apply pos_red_refl|apply lift_erasure_refl].
  - destruct (nested_map_names_step _ _ _ step) as [first [head same]].
    destruct ih as [last [tail equal]].
-   destruct (skeleton_reduction_simulation Σ Γ Γ _ _ tail first same) as [final [rest final_same]].
+   destruct (lift_erasure_reduction_simulation Σ Γ Γ _ _ first tail same) as [final [rest final_same]].
    exists final. split; [econstructor; eassumption|].
-   unfold same_computational_annotations in *. now rewrite equal, final_same.
+   eapply lift_erasure_trans; eassumption.
 Qed.
 End ReductionMap.
 
@@ -282,10 +301,10 @@ Hypothesis left_missing : lookup_env Σ left = None.
 Hypothesis right_missing : lookup_env Σ right = None.
 Lemma nested_fresh_swap_constant_instance c decl body u :
  lookup_env Σ c = Some (ConstantDecl decl) -> decl.(cst_body) = Some body ->
- same_computational_annotations
+ lift_erasure
    (nested_map_names (nested_swap_name left right) body@[u]) body@[u].
 Proof.
- intros found value. apply nested_swap_fresh_skeleton; rewrite no_ind_occ_subst_instance;
+ intros found value. apply nested_swap_fresh_erasure; rewrite no_ind_occ_subst_instance;
  eapply declared_constant_body_fresh_absent; [exact wfΣ| | |exact value|exact wfΣ| | |exact value].
  - now apply fresh_global_iff_lookup_global_None.
  - now apply declared_constant_from_gen.
@@ -305,7 +324,7 @@ Qed.
 Theorem nested_fresh_swap_reduction Γ t result :
  positivity_reduction Σ Γ t result ->
  ∑ next, positivity_reduction Σ Γ (nested_map_names (nested_swap_name left right) t) next *
-   same_computational_annotations (nested_map_names (nested_swap_name left right) result) next.
+   lift_erasure (nested_map_names (nested_swap_name left right) result) next.
 Proof.
  apply nested_map_names_reduction.
  - exact nested_fresh_swap_constant_instance.
