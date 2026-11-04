@@ -198,7 +198,7 @@ Proof.
          - exact inactive.
          - exact lookup.
          - exact valid.
-         - exact (proj1 fixfree).
+         - exact (proj2 (proj1 fixfree)).
          - rw flags. exact (eq_trans (nested_template_capture_free_spec _ 0 (tInd (mkInd name 0) u args)) captures).
          - exact raw_fresh.
          - exact candidate.

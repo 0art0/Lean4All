@@ -288,7 +288,7 @@ Proof.
   intros [_ [hnp hb]].
   destruct (lookup_on_global_env wfr hl) as [Σ' [_ [_ hoi]]]. cbn in hoi.
   have hn := onNpars hoi. clear hoi.
-  destruct m as [fin np params bodies univs var]; cbn in *. subst np.
+  destruct m as [fin np nprec params bodies univs var]; cbn in *. subst np.
   destruct bodies as [|b [|b' bs]]; cbn in hb; try solve [destruct hb].
   destruct hb as [hs [hc [hbod hty]]].
   destruct b; cbn in *.
