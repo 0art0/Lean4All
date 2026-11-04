@@ -22,6 +22,7 @@ Set Default Goal Selector "!".
 Fixpoint nested_restore_marker (marker owner:inductive)(parameters:list term)(t:term):term:=
  match t with
  | tRel _ | tVar _ | tSort _ | tConst _ _ => t
+ | tUp s s' A => tUp s s' (nested_restore_marker marker owner parameters A)
  | tEvar ev args => tEvar ev(map(nested_restore_marker marker owner parameters)args)
  | tProd na sa sb A B => tProd na sa sb
      (nested_restore_marker marker owner parameters A)

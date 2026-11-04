@@ -387,6 +387,7 @@ Section Phi.
     | tVar n => w (tVar n)
     | tEvar n l => w (tEvar n (map (phi k []) l))
     | tSort s => w (tSort s)
+    | tUp _ _ A => phi k args A
     | tProd na _ _ A B => w (tProd na Sort.type0 Sort.type0 (phi k [] A) (phi (S k) [] B))
     | tLambda na _ _ A _ b =>
       w (tLambda na Sort.type0 Sort.type0 (phi k [] A) (tSort Sort.type0) (phi (S k) [] b))

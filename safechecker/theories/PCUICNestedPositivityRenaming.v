@@ -48,6 +48,7 @@ Fixpoint nested_map_names (f : kername -> kername) (t : term) : term :=
  | tRel n => tRel n | tVar n => tVar n
  | tEvar n args => tEvar n (map (nested_map_names f) args)
  | tSort s => tSort s
+ | tUp s s' A => tUp s s' (nested_map_names f A)
  | tProd na sa sb A B => tProd na sa sb (nested_map_names f A) (nested_map_names f B)
  | tLambda na sa sb A B t => tLambda na sa sb (nested_map_names f A) (nested_map_names f B) (nested_map_names f t)
  | tLetIn na s v A t B => tLetIn na s (nested_map_names f v) (nested_map_names f A) (nested_map_names f t) (nested_map_names f B)

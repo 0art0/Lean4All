@@ -1611,7 +1611,12 @@ implementation; please check.
    `tUp s s' A ~> A` is not a `whred1` step unless `s = s'`;
    (c) a positivity-only skeleton in the safechecker keeping lifts, with the
    guard skeleton unchanged: same Template consequence as (a), no open
-   statement changed. Recommended: (c). Not done; awaiting a decision.
+   statement changed. RULED (2026-11-04): option (c). A positivity-only
+   skeleton inside the safechecker keeps lifts; `annotation_skeleton` and
+   `guard_term_reannotation_condition` stay unchanged; positivity reduction
+   gains no lift step; the one-directional simulation (PCUIC source with
+   lifts, lift-free restoration) needed by the Template positivity completeness
+   proofs is to be proved. Implementation pending.
 
 26. (2026-11-04) STOP, root question: the Template Cumul mode cannot keep both
    Template kernel roots at their present wording.
@@ -1632,6 +1637,66 @@ implementation; please check.
    up to lift erasure and eta (the `adapt_up`/`adapt_eta` plan of the Template
    design note) is a restatement of the soundness root. Not done; awaiting a
    decision.
+   RULED (2026-11-04), user's wording: "the checker infers the principal type
+   (in infer mode) but checks up to cumulativity". Inference keeps computing
+   principal types of the erasure. Every check of a term against an expected
+   type (application arguments, `direct_check` for declarations, let bodies,
+   branch and return checks, constructor arguments) compares at Cumul, with
+   `pb` threaded through the comparison functions and requests; at Cumul only
+   sorts (`leq_sort`) and products (domain Conv, codomain pb) differ, all else
+   Conv; pure conversion checks stay Conv. The soundness root
+   `check_template_kernel_environment_sound` is restated to read the checked
+   environment back up to lift erasure and eta (the PCUIC environment has
+   `tUp` coercions where checking used Cumul, and its `trans` agrees with the
+   input up to that relation, defined once). Completeness then holds again
+   (counterexample (i) is accepted). Tests to add: `d_simple : Type := nat`
+   and `d : nat -> Type := h 0`. `isconv_template_split_total` and
+   `isconv_template_iff` keep their Conv wording, with Cumul versions if
+   natural. Implementation pending.
+
+27. (2026-11-04) STOP, rule question, found while starting ruling 25 (c):
+   with positivity blind to lifts (no positivity rule or step for `tUp`),
+   ruling 26's restated soundness root is false. Counterexample (Set < u,
+   `list` monomorphic, `list : Type@{u} -> Type@{u}`):
+   `Alias : Type@{u} -> Set := fun _ => nat` and
+   `Inductive T : Type@{u} := mk : list (Alias T) -> T`.
+   The Template checker accepts: the argument `Alias T : Set` is checked
+   against `Type@{u}` at Cumul, and nested positivity runs on the lift-free
+   source, where `list`'s constructor argument becomes `Alias T`, which
+   `cpa_reduction` (delta, beta) brings to `nat`, closed by `cpa_closed`.
+   Every PCUIC elaboration must type the argument of `list` at exactly
+   `Type@{u}`, so (its erasure being `Alias T`) it is `tUp Set u (Alias T)`
+   up to further lifts. The production criterion
+   (`comparison_positivity_criterion`, `common/theories/EnvironmentTyping.v`)
+   then meets `tUp Set u (Alias T)` as a constructor argument of the
+   abstracted `list`: `T` occurs, so `cpa_closed` fails; `cpa_recursive`,
+   `cpa_head`, `cpa_nested` need `tInd`; `cpa_product`/`cpa_let` need other
+   heads; `cpa_reduction` needs a `positivity_step`, and none applies to or
+   under `tUp`. So no elaboration is well formed and the restated root fails.
+   Ways out, each a rule change in the positivity specification:
+   (a) a positivity rule `cpa_up`/`cpc_up` reading through a lift
+   (`comparison_positive_argument Γ A -> comparison_positive_argument Γ (tUp s s' A)`,
+   and the container analogue); (b) a positivity step `pos_up : tUp s s' A ~> A`
+   (note 25 (b): changes `positivity_step_computational`, since this is not
+   a `whred1` step unless `s = s'`); (c) a positivity congruence under `tUp`
+   (`A ~> A'` gives `tUp s s' A ~> tUp s s' A'`, a `whred1` step) together
+   with (a). With (a) or (b), the erasing `annotation_skeleton` again
+   suffices for positivity transport in the PCUIC files (note 25's
+   counterexamples disappear: `tUp (tInd I u [])` is positive through the
+   lift), so ruling 25 (c) would not be needed.
+   A second finding, independent of the counterexample: the Template
+   representative users (`nested_typed_restorations_reduction`,
+   `TemplateNestedPositivityOpeningRestoration.v` ~395, and the accessibility
+   transport `nested_represented_source_accessible`,
+   `TemplateNestedPositivityRepresentativeInvariant.v` ~105) simulate steps of
+   the lift-free restoration by steps of a typed representative with lifts,
+   the opposite of the direction assumed in ruling 25. The representative can
+   be stuck where the restoration steps (`tUp s s' (tConst c u)` against
+   `tConst c u` by delta), so these need a typed simulation by `whred1`
+   (which reduces under `tUp`) and an accessibility argument for that larger
+   relation, unless (b) or (c) is chosen.
+   Nothing of ruling 25 is implemented; the skeleton work waits for this
+   ruling. Work on files independent of `PCUICPositivitySkeleton` continues.
 
 ---
 
