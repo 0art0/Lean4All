@@ -7,6 +7,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICEqual
 From MetaRocq.PCUIC.Typing Require Import PCUICContextConversionTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICNormalCertificate PCUICNormalComplete PCUICNormalSound PCUICNormalFormEquality PCUICNormalComparisonInduction PCUICComputationalNormalSound.
 From MetaRocq.SafeChecker Require Import PCUICSafeConversionView PCUICSafeConversionAttemptProperties PCUICSafeConversionHeadProgress PCUICConversionCongruence PCUICSafeConversionCaseProgress PCUICEqualityDec.
+From MetaRocq.PCUIC Require Import PCUICConversionChain.
 Section OptionalHeads.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
  (hInj : ∥ Property1 Σ ∥) (hHeads : ∥ DeclarativeNeutralInjectivity Σ ∥) (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
@@ -1022,6 +1023,99 @@ Proof.
  apply el_dispatch_total. intros st' smaller. apply IH.
 Qed.
 End ElTotality.
+
+Section NeutralChainedApplication.
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
+ (hInj : ∥ Property1 Σ ∥) (hHeads : ∥ DeclarativeNeutralInjectivity Σ ∥) (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
+ (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥).
+Local Opaque Acc_intro_generator.
+Lemma try_chained_application_components_with_origins_total
+    {Γ na sa sb dom cod f a na' sa' sb' dom' cod' f' a' T}
+    (hl : ∥ typing Σ Γ (tApp na sa sb dom cod f a) T ∥)
+    (hr : ∥ typing Σ Γ (tApp na' sa' sb' dom' cod' f' a') T ∥)
+    {Δ R} (own : ∥ typing Σ Δ (tApp na' sa' sb' dom' cod' f' a') R ∥)
+    (contexts : ∥ conv_ctx Σ Γ Δ ∥)
+    (annots : eq_binder_annot na na')
+    (sortsAb : normal_sort_eqb Σ sa sa' = true)
+    (compare : forall q (origin : view_problem_origin q),
+      application_request_component Γ na sa sb dom cod f a q ->
+      application_origin_component Δ na' sa' sb' dom' cod' f' a' q origin -> option (retained_view_result q))
+    (elCompare : ∥ typing Σ (Γ ,, vass na sa dom) cod (tSort sb) ∥ ->
+      ∥ typing Σ (Δ ,, vass na' sa' dom') cod' (tSort sb') ∥ ->
+      ∥ conv_ctx Σ (Γ ,, vass na sa dom) (Δ ,, vass na' sa' dom') ∥ ->
+      option (conversion_result (∥ Chain Σ (Γ ,, vass na sa dom) cod cod' ∥)))
+    (compare_total : forall q o l r, compare q o l r <> None)
+    (el_total : forall l r c, elCompare l r c <> None) :
+ try_chained_application_components_with_origins wfΣ hInj hNorm hComparison hl hr own contexts annots sortsAb
+   compare elCompare <> None.
+Proof.
+ unfold try_chained_application_components_with_origins.
+ cbv beta iota zeta.
+ repeat (cbv beta iota zeta; first
+ [ lazymatch goal with
+   | |- context [compare ?q ?o ?l ?r] =>
+     let result := fresh "result" in let computed := fresh "computed" in
+     destruct (compare q o l r) as [result|] eqn:computed;
+     [|exfalso; exact (compare_total q o l r computed)] end
+ | lazymatch goal with
+   | |- context [elCompare ?l ?r ?c] =>
+     let result := fresh "result" in let computed := fresh "computed" in
+     destruct (elCompare l r c) as [result|] eqn:computed;
+     [|exfalso; exact (el_total l r c computed)] end
+ | lazymatch goal with
+   | |- context [retained_value_decision ?q ?v ?answer] =>
+     destruct (retained_value_decision q v answer) end
+ | progress cbn [option_map]
+ | lazymatch goal with |- context [match ?answer with _ => _ end] => destruct answer end
+ ]); try discriminate.
+Qed.
+
+(** Two neutral applications whose annotations agree up to the codomain
+    sorts get an answer (TO_REVIEW 1.12, note 32). *)
+Lemma try_origin_neutral_application_chained_total (parent : origin_view_problem (Σ := Σ))
+ na sa sb dom cod f arg na' sa' sb' dom' cod' f' arg'
+ (left_shape : parent.(origin_request).(problem_left) = tApp na sa sb dom cod f arg)
+ (right_shape : parent.(origin_request).(problem_right) = tApp na' sa' sb' dom' cod' f' arg')
+ (mismatch : binder_sorts_agree (Σ := Σ) na sa sb na' sa' sb' = None)
+ (compatible : app_annotations_compatible (Σ := Σ) na sa sb na' sa' sb' = true)
+ (nonfix : PCUICNormalSyntax.isFixApp f = false) (nonfix' : PCUICNormalSyntax.isFixApp f' = false)
+ (neutral : parent.(origin_request).(problem_kind) = CompareNeutral)
+ (supported : origin_forest_supported parent)
+ (later : forall child, origin_forest_lt child parent -> option (retained_view_result child.(origin_request)))
+ (later_total : forall child lower, later child lower <> None) :
+ try_origin_neutral_application_optional wfΣ hInj hHeads hNorm hComparison parent neutral supported later <> None.
+Proof.
+ pose proof (fun st below accessible =>
+   el_compare_total wfΣ hInj hHeads hNorm hComparison (fun _ _ _ _ _ _ _ _ => None) parent supported later
+     later_total st below accessible) as el_total.
+ revert el_total later_total.
+ destruct parent as [[Γ t u A s kind ht hu hs] [Δ R sr own ownSort contexts osorts]]. cbn in *.
+ subst t u kind. intros el_total later_total. unfold try_origin_neutral_application_optional.
+ cbn [origin_request request_origin problem_context problem_left problem_right problem_type problem_sort problem_kind
+   problem_left_typed problem_right_typed problem_type_sorted origin_context origin_type origin_sort
+   origin_right_typed origin_type_sorted origin_contexts origin_sorts].
+ destruct (binder_sorts_agree (Σ := Σ) na sa sb na' sa' sb')
+   as [[annots' [sortsA' [wA [wA' [sortsB' [wB wB']]]]]]|]; [discriminate mismatch|].
+ eapply boolean_check_progress; [exact compatible|intro compatibility].
+ cbv beta iota zeta.
+ destruct (app_annotations_compatible_parts compatibility) as [annots sortsAb].
+ eapply boolean_false_check_progress; [exact nonfix|intro fixEvidence].
+ eapply boolean_false_check_progress; [exact nonfix'|intro ownFixEvidence].
+ cbv beta iota zeta.
+ lazymatch goal with
+ | |- context [try_chained_application_components_with_origins ?w ?wi ?wn ?wc ?hl ?hr ?ho ?ctx ?ann ?sAb ?compare ?elc] =>
+   let result := fresh "result" in let computed := fresh "computed" in
+   destruct (try_chained_application_components_with_origins w wi wn wc hl hr ho ctx ann sAb compare elc)
+     as [result|] eqn:computed;
+   [destruct result as [yes|[error no]]; discriminate|exfalso;
+    eapply (try_chained_application_components_with_origins_total hl hr ho ctx ann sAb compare elc);
+    [intros q origin left right;
+     lazymatch goal with |- later ?child ?lower <> None => exact (later_total child lower) end
+    |intros l r c; cbv beta; lazymatch goal with |- el_compare ?w ?i ?h ?n ?c ?g ?p ?sp ?l ?st ?bl ?acc <> None => exact (el_compare_total w i h n c g p sp l later_total st bl acc) end
+    |exact computed]]
+ end.
+Qed.
+End NeutralChainedApplication.
 
 Section CofixDispatch.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
