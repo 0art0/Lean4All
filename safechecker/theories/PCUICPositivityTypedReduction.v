@@ -142,7 +142,7 @@ Qed.
 Theorem positivity_step_certified Γ t u (step : positivity_step Σ Γ t u)
   T (typed : typing Σ Γ t T) : C.whred1 Σ Γ t u.
 Proof.
-  exact (ComputationalCertification.computational_derivation_certification wfΣ hInj hHeads
+  exact (ComputationalCertification.computational_derivation_certification wfΣ hNorm hInj hHeads
     (positivity_step_computational _ _ _ step T typed) T typed).
 Qed.
 
@@ -150,7 +150,7 @@ Theorem positivity_step_typing Γ t u (step : positivity_step Σ Γ t u)
   T (typed : typing Σ Γ t T) :
   typing Σ Γ u T × cumulSpec0 typing Σ Γ Conv t u T.
 Proof.
-  exact (ComputationalCertification.computation_step_sound wfΣ hInj hHeads
+  exact (ComputationalCertification.computation_step_sound wfΣ hNorm hInj hHeads
     (positivity_step_computational _ _ _ step T typed) typed).
 Qed.
 End Typed.

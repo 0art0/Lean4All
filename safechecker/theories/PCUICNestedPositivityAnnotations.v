@@ -46,13 +46,15 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
  {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
  {Σ : global_env_ext} {wfΣ : wf Σ} (kn : kername) (md : mutual_inductive_body).
 
+(** The target may have fewer lifts than the source: a dropped lift is read
+    through, a kept one is read through on both sides by [npa_up]. *)
 Fixpoint nested_positive_argument_annotation_transport heads Γ t
  (positive : nested_positive_argument Σ kn md heads Γ t) {struct positive} :
- forall Γ' t', same_computational_annotations t t' -> closedn #|Γ'| t' ->
+ forall Γ' t', lift_erasure t t' -> closedn #|Γ'| t' ->
  nested_positive_argument Σ kn md heads Γ' t'
 with nested_positive_container_annotation_transport heads Γ marker u t
  (positive : nested_positive_container Σ kn md heads Γ marker u t) {struct positive} :
- forall Γ' t', same_computational_annotations t t' -> closedn #|Γ'| t' ->
+ forall Γ' t', lift_erasure t t' -> closedn #|Γ'| t' ->
  nested_positive_container Σ kn md heads Γ' marker u t'.
 Proof.
  - intros Γ' t' same closed.
@@ -64,39 +66,37 @@ Proof.
     |heads Γ t reduct red positive
     |heads Γ ind u args member absent
     |heads Γ ind u args container body nrec declared single independent index foreign
-      npars bounded arity absent original_closed constructors].
-   + apply npa_closed. exact (same_annotations_block_absence _ _ _ _ _ same closed absent).
-   + destruct t'; unfold same_computational_annotations in same; cbn in same; try discriminate.
-     injection same as names instances arguments. rw -names -instances.
-     eapply npa_recursive; [|eapply same_annotations_arguments; eassumption|exact selected].
-     pose proof (f_equal (@List.length term) arguments) as counts.
-     rw !length_map in counts. now rw -counts.
-   + destruct t'; unfold same_computational_annotations in same; cbn in same; try discriminate.
-     injection same as names types bodies. cbn in closed. move/andP: closed=> [domain bodyclosed].
+      npars bounded arity absent original_closed constructors
+    |heads Γ s s' A positive].
+   + apply npa_closed.
+     exact (same_annotations_block_absence _ _ _ _ _ (lift_erasure_skeleton _ _ same) closed absent).
+   + destruct (lift_erasure_ind_inv _ _ _ _ same) as [args' [-> erased]].
+     eapply npa_recursive; [|eapply lift_erasure_arguments; [exact erased|exact closed|exact absent]|exact selected].
+     now rw -(All2_length erased).
+   + destruct (lift_erasure_prod_inv _ _ _ _ _ _ same) as [sA1 [sB1 [A1 [B1 [-> [types bodies]]]]]].
+     cbn in closed. move/andP: closed=> [domain bodyclosed].
      apply npa_product.
-     * exact (same_annotations_block_absence _ _ _ _ _ types domain absent).
+     * exact (same_annotations_block_absence _ _ _ _ _ (lift_erasure_skeleton _ _ types) domain absent).
      * eapply nested_positive_argument_annotation_transport; eassumption.
-   + destruct t'; unfold same_computational_annotations in same; cbn in same; try discriminate.
-     injection same as names values types bodies.
+   + destruct (lift_erasure_letin_full_inv _ _ _ _ _ _ _ same) as [s1 [b1 [A1 [u1 [T1 [-> [values [_ bodies]]]]]]]].
      apply npa_let. eapply nested_positive_argument_annotation_transport; [exact positive| |].
-     * apply same_annotations_subst; [cbn; now rw values|exact bodies].
+     * apply lift_erasure_subst; [now repeat constructor|exact bodies].
      * cbn in closed. move/andP: closed=> [/andP [/andP [value tyclosed] bodyclosed] cache].
        apply closedn_subst0; [cbn; now rw value|cbn; now rw Nat.add_1_r].
-   + destruct (skeleton_reduction_simulation Σ Γ Γ' t reduct red t' same) as [u' [reduces aligned]].
+   + destruct (lift_erasure_reduction_simulation Σ Γ Γ' t reduct t' red same) as [u' [reduces aligned]].
      eapply npa_reduction; [exact reduces|].
      eapply nested_positive_argument_annotation_transport; [exact positive|exact aligned|].
      exact (positivity_reduction_closed _ _ _ _ reduces _ closed).
-   + destruct t'; unfold same_computational_annotations in same; cbn in same; try discriminate.
-     injection same as names instances arguments. rw -names -instances.
-     apply npa_head; [exact member|eapply same_annotations_arguments; eassumption].
-   + destruct t'; unfold same_computational_annotations in same; cbn in same; try discriminate.
-     injection same as names instances arguments. rw -names -instances.
-     lazymatch type of arguments with map _ _ = map _ ?actual => rename actual into args' end.
+   + destruct (lift_erasure_ind_inv _ _ _ _ same) as [args' [-> erased]].
+     apply npa_head; [exact member|eapply lift_erasure_arguments; [exact erased|exact closed|exact absent]].
+   + destruct (lift_erasure_ind_inv _ _ _ _ same) as [args' [-> erased]].
      assert (same_params : map annotation_skeleton (firstn container.(ind_npars) args) =
        map annotation_skeleton (firstn container.(ind_npars) args')).
-     { now rw -!firstn_map arguments. }
-     assert (lengths : #|args| = #|args'|).
-     { pose proof (f_equal (@List.length term) arguments) as counts. now rw !length_map in counts. }
+     { apply All2_skeleton_map. eapply All2_impl; [now apply All2_firstn|].
+       exact lift_erasure_skeleton. }
+     assert (arguments : map annotation_skeleton args = map annotation_skeleton args').
+     { apply All2_skeleton_map. eapply All2_impl; [exact erased|exact lift_erasure_skeleton]. }
+     assert (lengths : #|args| = #|args'|) by exact (All2_length erased).
      eapply npa_nested with (container:=container) (body:=body) (nrec:=nrec).
      * exact declared.
      * exact single.
@@ -106,8 +106,8 @@ Proof.
      * exact npars.
      * exact bounded.
      * now rw -lengths.
-     * eapply same_annotations_arguments with (args := skipn nrec args).
-       -- now rw -!skipn_map arguments.
+     * eapply lift_erasure_arguments with (args := skipn nrec args).
+       -- now apply All2_skipn.
        -- now apply forallb_skipn.
        -- exact absent.
      * exact closed.
@@ -131,51 +131,52 @@ Proof.
        -- destruct (nested_all_uncons sources) as [source_closed rest_closed].
           constructor; [exists abstracted; split; [exact abstracts|]|now apply fields].
           eapply nested_positive_container_annotation_transport; [exact positive| |].
-          ++ unfold nested_constructor_instance. apply same_annotations_subst; [|reflexivity].
-             now rw !map_rev same_params.
+          ++ unfold nested_constructor_instance. apply lift_erasure_subst; [|apply lift_erasure_refl].
+             apply All2_rev. now apply All2_firstn.
           ++ eapply nested_constructor_instance_closed; [exact abstracts|exact source_closed|].
              apply All_forallb. apply All_firstn. now apply forallb_All.
+   + destruct (lift_erasure_up_inv _ _ _ _ same) as [dropped|[r [r' [A1 [-> kept]]]]].
+     * exact (nested_positive_argument_annotation_transport _ _ _ positive _ _ dropped closed).
+     * apply npa_up. exact (nested_positive_argument_annotation_transport _ _ _ positive _ _ kept closed).
  - intros Γ' t' same closed. destruct positive as
     [heads Γ marker u args absent
     |heads Γ marker u na sA sB A B argument body
     |heads Γ marker u na s b A B T positive
     |heads Γ marker u t reduct red positive].
-   + destruct t'; unfold same_computational_annotations in same; cbn in same; try discriminate.
-     injection same as names instances arguments. rw -names -instances.
-     apply npc_conclusion. eapply same_annotations_arguments; eassumption.
-   + destruct t'; unfold same_computational_annotations in same; cbn in same; try discriminate.
-     injection same as names types bodies. cbn in closed. move/andP: closed=> [domain bodyclosed].
+   + destruct (lift_erasure_ind_inv _ _ _ _ same) as [args' [-> erased]].
+     apply npc_conclusion. eapply lift_erasure_arguments; [exact erased|exact closed|exact absent].
+   + destruct (lift_erasure_prod_inv _ _ _ _ _ _ same) as [sA1 [sB1 [A1 [B1 [-> [types bodies]]]]]].
+     cbn in closed. move/andP: closed=> [domain bodyclosed].
      apply npc_product.
      * eapply nested_positive_argument_annotation_transport; eassumption.
      * eapply nested_positive_container_annotation_transport; eassumption.
-   + destruct t'; unfold same_computational_annotations in same; cbn in same; try discriminate.
-     injection same as names values types bodies. apply npc_let.
+   + destruct (lift_erasure_letin_full_inv _ _ _ _ _ _ _ same) as [s1 [b1 [A1 [u1 [T1 [-> [values [_ bodies]]]]]]]].
+     apply npc_let.
      eapply nested_positive_container_annotation_transport; [exact positive| |].
-     * apply same_annotations_subst; [cbn; now rw values|exact bodies].
+     * apply lift_erasure_subst; [now repeat constructor|exact bodies].
      * cbn in closed. move/andP: closed=> [/andP [/andP [value tyclosed] bodyclosed] cache].
        apply closedn_subst0; [cbn; now rw value|cbn; now rw Nat.add_1_r].
-   + destruct (skeleton_reduction_simulation Σ Γ Γ' t reduct red t' same) as [u' [reduces aligned]].
+   + destruct (lift_erasure_reduction_simulation Σ Γ Γ' t reduct t' red same) as [u' [reduces aligned]].
      eapply npc_reduction; [exact reduces|].
      eapply nested_positive_container_annotation_transport; [exact positive|exact aligned|].
      exact (positivity_reduction_closed _ _ _ _ reduces _ closed).
 Defined.
 Theorem nested_positive_constructor_annotation_transport i Γ t
  (positive : nested_positive_constructor Σ kn md i Γ t) :
- forall Γ' t', same_computational_annotations t t' -> closedn #|Γ'| t' ->
+ forall Γ' t', lift_erasure t t' -> closedn #|Γ'| t' ->
  nested_positive_constructor Σ kn md i Γ' t'.
 Proof.
  induction positive; intros Γ' t' same closed.
- - destruct t'; unfold same_computational_annotations in same; cbn in same; try discriminate.
-   injection same as names instances arguments. rw -names -instances.
-   apply npc_outer_conclusion. eapply same_annotations_arguments; eassumption.
- - destruct t'; unfold same_computational_annotations in same; cbn in same; try discriminate.
-   injection same as names types bodies. cbn in closed. move/andP: closed=> [domain bodyclosed].
+ - destruct (lift_erasure_ind_inv _ _ _ _ same) as [args' [-> erased]].
+   apply npc_outer_conclusion. eapply lift_erasure_arguments; eassumption.
+ - destruct (lift_erasure_prod_inv _ _ _ _ _ _ same) as [sA1 [sB1 [A1 [B1 [-> [types bodies]]]]]].
+   cbn in closed. move/andP: closed=> [domain bodyclosed].
    apply npc_outer_product.
    + eapply nested_positive_argument_annotation_transport; eassumption.
    + apply IHpositive; assumption.
- - destruct t'; unfold same_computational_annotations in same; cbn in same; try discriminate.
-   injection same as names values types bodies. apply npc_outer_let. apply IHpositive.
-   + apply same_annotations_subst; [cbn; now rw values|exact bodies].
+ - destruct (lift_erasure_letin_full_inv _ _ _ _ _ _ _ same) as [s1 [b1 [A1 [u1 [T1 [-> [values [_ bodies]]]]]]]].
+   apply npc_outer_let. apply IHpositive.
+   + apply lift_erasure_subst; [now repeat constructor|exact bodies].
    + cbn in closed. move/andP: closed=> [/andP [/andP [value tyclosed] bodyclosed] cache].
      apply closedn_subst0; [cbn; now rw value|cbn; now rw Nat.add_1_r].
 Qed.

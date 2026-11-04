@@ -83,9 +83,9 @@ Lemma computed_type_cache_agreement Γ t A B n m s s' r r'
 Proof.
   intros typedA typedB sortedA sortedB.
   destruct (PCUICComputationalNormalCertification.ComputationalCertification.computational_derivation_certification
-    wfΣ hInj hHeads left r sortedA) as [actualA certifiedA].
+    wfΣ hNorm hInj hHeads left r sortedA) as [actualA certifiedA].
   destruct (PCUICComputationalNormalCertification.ComputationalCertification.computational_derivation_certification
-    wfΣ hInj hHeads right r' sortedB) as [actualB certifiedB].
+    wfΣ hNorm hInj hHeads right r' sortedB) as [actualB certifiedB].
   pose proof (typing_unique wfΣ Γ t A B typedA typedB) as chain.
   split.
   - exact (certified_type_chain_agreement Γ A B chain n m s s' certifiedA certifiedB).

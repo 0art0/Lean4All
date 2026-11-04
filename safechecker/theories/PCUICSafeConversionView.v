@@ -890,31 +890,40 @@ Definition try_sort_conversion {Γ t u A}
   | _, _ => fun _ _ => None
   end ht hu.
 
+(** The part of two applications' annotations that a declarative agreement
+    fixes: the binder annotation, the domain sorts, and the relevance of the
+    codomain sorts. The codomain sorts themselves may differ, since a head may
+    be stored at a product whose codomain is lifted (TO_REVIEW 1.12, note 18
+    (b)), so only a failure of this check refutes the agreement. *)
+Definition app_annotations_compatible (na : aname) (sA sB : sort)
+    (na' : aname) (sA' sB' : sort) : bool :=
+  (if eq_binder_annot_dec na na' then true else false)
+  && normal_sort_eqb Σ sA sA'
+  && (relevance_of_sort sB == relevance_of_sort sB').
+
 Lemma application_annotations_refuted {Γ na sa sb D B f a na' sa' sb' D' B' g b T}
     (ht : ∥ typing Σ Γ (tApp na sa sb D B f a) T ∥)
     (hu : ∥ typing Σ Γ (tApp na' sa' sb' D' B' g b) T ∥)
-    (failed : binder_sorts_agree na sa sb na' sa' sb' = None) :
+    (failed : app_annotations_compatible na sa sb na' sa' sb' = false) :
   ∥ declarative_neutral_agree Σ Γ
     (tApp na sa sb D B f a) (tApp na' sa' sb' D' B' g b) ∥ -> False.
 Proof.
-  intros [agreement].
-  pose proof (app_domain wfΣ ht) as [left_domain].
-  pose proof (app_domain wfΣ hu) as [right_domain].
-  pose proof (app_codomain wfΣ ht) as [left_codomain].
-  pose proof (app_codomain wfΣ hu) as [right_codomain].
-  destruct wfΣ as [w]. depelim agreement.
-  exact (binder_sorts_agree_present (na := na) (sA := sa) (sB := sb)
-    (na' := na') (sA' := sa') (sB' := sb')
-    ltac:(assumption) ltac:(assumption) ltac:(assumption)
-    (typing_wf_sort w left_domain) (typing_wf_sort w right_domain)
-    (typing_wf_sort w left_codomain) (typing_wf_sort w right_codomain) failed).
+  intros [agreement]. depelim agreement.
+  unfold app_annotations_compatible in failed.
+  destruct (eq_binder_annot_dec na na') as [_|different]; [|contradiction].
+  rewrite (proj2 (normal_sort_eqb_spec Σ sa sa') ltac:(assumption)) in failed.
+  match goal with h : relevance_of_sort sb = relevance_of_sort sb' |- _ => rewrite h in failed end.
+  rewrite eqb_refl in failed. discriminate.
 Qed.
 
 Context (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥).
 
 (** Product injectivity for the codomains at equal codomain sorts. With
     explicit lifts [property1_product_injective] only relates the codomains by
-    a [Chain] (TO_REVIEW 1.12, note 28). When the codomain sorts agree, the
+    a [Chain] (TO_REVIEW 1.12, note 28), and equal domain sorts do not
+    suffice: [cumul_up_Prod] and [cumul_up_refl] convert a product with
+    codomain sort [sB] to one with a lifted codomain when the product sort
+    absorbs both. When the codomain sorts agree, the
     conversion of the products is read through their deep normal forms in the
     common context: completeness compares the two [nfProd] forms strictly, so
     the codomain forms compare, and soundness across the bridge of the two
@@ -923,7 +932,7 @@ Lemma prod_codomains_conversion_inverse {Γ na na' sA sA' sB sB' A A' B B' T}
     (ht : ∥ typing Σ Γ (tProd na sA sB A B) T ∥)
     (hu : ∥ typing Σ Γ (tProd na' sA' sB' A' B') T ∥)
     (annots : eq_binder_annot na na')
-    (sortsA : compare_sort Σ Conv sA sA')
+    (sortsA : compare_sort Σ Conv sA sA') (sortsB : compare_sort Σ Conv sB sB')
     (converted : ∥ cumulSpec0 typing Σ Γ Conv
       (tProd na sA sB A B) (tProd na' sA' sB' A' B') T ∥) :
     ∥ cumulSpec0 typing Σ (Γ ,, vass na sA A) Conv B B' (tSort sB) ∥.
@@ -952,8 +961,9 @@ Proof.
   { clear -w. intros Δ nb sa sb X Y n S h.
     destruct (deep_type_reduction_certificate Σ _ _ _ _ h) as [P0 [red whc]].
     unfold C.deep_red_type in red. depelim red.
-    match goal with H : C.certified_derivation Σ (C.nj_red _ _ _) |- _ =>
-      pose proof (PCUICNormalComplete.red_from_value_former _ _ _ _ eq_refl H) as -> end.
+    depelim red1;
+      [|exfalso; match goal with st : C.certified_derivation Σ (C.nj_step _ _ _) |- _ =>
+        pose proof (PCUICChainCollapse.cert_step_not_value_former _ _ _ st) as hv; discriminate hv end].
     unfold C.deep_type_whnf in whc. depelim whc.
     - do 2 eexists. split; [reflexivity|eassumption].
     - exfalso. eapply deep_whne_not_product; eassumption. }
@@ -961,8 +971,10 @@ Proof.
   destruct (parts _ _ _ _ _ _ _ _ hr) as [nA' [nB' [-> hB']]].
   cbn [normal_form_eqb] in e.
   repeat match goal with H : (_ && _) = true |- _ => apply andb_true_iff in H as [? ?] end.
-  match goal with H : normal_form_eqb Σ nB nB' = true |- _ => rename H into codomains end.
-  pose proof (bridge := normal_ctx_bridge_vass (normal_ctx_bridge_refl (typing_wf_local ht))
+  match goal with H : normal_type_el_eqb _ _ _ _ _ = true |- _ => rename H into codomains_el end.
+  pose proof (codomains := PCUICNormalStructuralComplete.el_eqb_strict_at_sort hB hB'
+      (proj2 (normal_sort_eqb_spec _ _ _) sortsB) codomains_el).
+  pose proof (bridge := normal_ctx_bridge_vass w (normal_ctx_bridge_refl (typing_wf_local ht))
     (typing_wf_local left.2) (typing_wf_local right.2) annots domains
     (proj2 (normal_sort_eqb_spec _ _ _) sortsA)).
   exact ((normal_derivation_comparison_sound w _ hB).1 _ _ _ _ _ _ _ bridge hB hB' codomains).
@@ -1622,7 +1634,7 @@ Proof.
     pose proof (hsort := (branch_body_typing hjudge).2.1).
     pose proof (hcontext := (branch_body_typing hjudge).2.2).
     destruct (compare n cdecl ctors br brs br' covered hbody
-      (branch_body_moved_dep wfΣ hInj hHeads einst esorts hdecl ht hu indices returns
+      (branch_body_moved_dep wfΣ hInj hHeads hNorm einst esorts hdecl ht hu indices returns
         hjudge (all2i_head_squash hright).1
         (branch_body_typing (all2i_head_squash hright).1).1)
       hsort) as [bodies|e no].
@@ -1967,7 +1979,7 @@ Proof.
       (prod_right_domain wfΣ hr sortsA wsA))).
   destruct (compare qC oC ltac:(right; reflexivity) ltac:(right; reflexivity)) as [codomains|e no].
   2: { refine (ConvError (original_error (tProd na sa sb dom cod) (tProd na' sa' sb' dom' cod') e) _).
-       intro converted. exact (no (prod_codomains_conversion_inverse hl hr annots sortsA converted)). }
+       intro converted. exact (no (prod_codomains_conversion_inverse hl hr annots sortsA sortsB converted)). }
   exact (ConvSuccess (prod_conversion wfΣ hl annots sortsA wsA' sortsB wsB' domains codomains)).
 Defined.
 
@@ -2157,13 +2169,14 @@ Proof.
         | _ => fail end then idtac else exact None.
       assert (mkSpine : n5.(aa_arg) = mkApps (tConst mk u') [m1; m2; m3]).
       { pose proof (mkApps_decompose_app n5.(aa_arg)) as mkSpine. rewrite eh, em in mkSpine. exact mkSpine. }
+      destruct (principal_annotsb decl'.(cst_type)@[u'] [m1; m2; m3]) eqn:principal; [|exact None].
       lazymatch goal with
       | [ domain : quot_function_domain _ _ _ _ _ = Some (tProd ?na ?sA ?sB ?A ?B) |- _ ] =>
           refine (Some (existT _ (tApp na sA sB A B n4.(aa_arg) m3.(aa_arg)) _))
       end.
       rewrite shape.
       exact (dn_quot_ind Σ Γ k ui decl mk u' decl' n1 n2 n3 n4 n5 m1 m2 m3 _ _ _ _ _ declared kind
-        (declared_constant_from_gen (lookup_constant_declared_gen lookup')) kind' mkSpine rel domain).
+        (declared_constant_from_gen (lookup_constant_declared_gen lookup')) kind' mkSpine principal rel domain).
     + destruct (later n5.(aa_arg) smaller) as [[a' step]|]; [|exact None].
       refine (Some (existT _ (mkApps (tConst k ui)
         [n1; n2; n3; n4; mk_app_annot n5.(aa_name) n5.(aa_sdom) n5.(aa_scod) n5.(aa_dom) n5.(aa_cod) a']) _)).
@@ -2233,23 +2246,22 @@ Definition computational_head_certificate {Γ t u A}
     ∥ typing Σ Γ u A * cumulSpec0 typing Σ Γ Conv t u A ∥.
 Proof.
   split.
-  - sq. exact (ComputationalCertification.computational_derivation_certification wfΣ hInj hHeads step A typed).
-  - destruct wfΣ as [w], hInj as [inj], hHeads as [quot], typed as [typed]. apply sq.
-    exact (ComputationalCertification.computation_step_sound w inj quot step typed).
+  - sq. exact (ComputationalCertification.computational_derivation_certification wfΣ hNorm hInj hHeads step A typed).
+  - destruct wfΣ as [w], hNorm as [norm], hInj as [inj], hHeads as [quot], typed as [typed]. apply sq.
+    exact (ComputationalCertification.computation_step_sound w norm inj quot step typed).
 Defined.
 
 Lemma constructor_instance_at_family Γ ind k inst args inst' indices
  (typed : typing Σ Γ (tConstruct ind k inst args) (tInd ind inst' indices)) :
  normal_form_eqb Σ (normal_instance inst) (normal_instance inst') = true.
 Proof.
- destruct wfΣ as [w], hInj as [inj].
+ destruct wfΣ as [w], hInj as [inj], hNorm as [normalizes].
  destruct (ComputationalSoundness.typing_principal typed) as [A [head [principal chain]]].
  depelim head. cbn [cstr_node_type] in principal, chain.
  destruct (annotated_typing_boundary (wfΣ := w) principal) as [r sorted].
  destruct (annotated_typing_boundary (wfΣ := w) typed) as [r' sortedTarget].
  destruct (property1_ind_injective inj _ _ _ _ _ _ _ _ _ sorted sortedTarget
-   (ltac:(destruct hNorm as [normalizes];
-     exact (chain_ind_collapse w normalizes inj sorted chain))))
+   (chain_ind_collapse w normalizes inj sorted chain))
    as [md [id [declared [leftInstance [rightInstance [equal arguments]]]]]].
  apply normal_instance_eqb_spec. exact equal.
 Qed.
@@ -2516,7 +2528,7 @@ Definition retained_neutral_head_typed {Γ A} t (typed : ∥ typing Σ Γ t A �
 Proof.
   refine (option_map (fun head => _) (retained_neutral_head Γ t)).
   sq. exact (ComputationalCertification.computational_derivation_certification
-    wfΣ hInj hHeads head A typed).
+    wfΣ hNorm hInj hHeads head A typed).
 Defined.
 
 Definition computational_fix_head Γ (t : term) : option (∥ whne Σ Γ t ∥).
@@ -2549,7 +2561,7 @@ Definition retained_fix_head_typed {Γ A} t (typed : ∥ typing Σ Γ t A ∥) :
     option (∥ C.whne Σ Γ t ∥).
 Proof.
   refine (option_map (fun head => _) (computational_fix_head Γ t)).
-  sq. exact (ComputationalCertification.computational_derivation_certification wfΣ hInj hHeads head A typed).
+  sq. exact (ComputationalCertification.computational_derivation_certification wfΣ hNorm hInj hHeads head A typed).
 Defined.
 
 Definition retained_cofix_head Γ t : option (∥ C.whnf Σ Γ t ∥).
@@ -2701,7 +2713,7 @@ Proof.
   destruct reduction as [reduction]. destruct head as [head].
   unfold C.deep_normal in normal. depelim normal; [|discriminate nonproof].
   depelim normal1.
-  pose proof (PCUICNormalComplete.red_from_value_former Γ
+  pose proof (red_from_value_former Γ
     (tInd ind inst params) A' eq_refl normal1_1) as same_type. subst A'.
   depelim normal2.
   assert (same_head : t'0 = t').
@@ -4201,7 +4213,7 @@ Proof.
     | tApp na sa sb D B f a, tApp na' sa' sb' D' B' g b => fun ht hu => _
     | _, _ => fun _ _ => None
     end ht hu).
-  destruct (binder_sorts_agree na sa sb na' sa' sb') as [same|] eqn:checked;
+  destruct (app_annotations_compatible na sa sb na' sa' sb') eqn:checked;
     [exact None|].
   exact (Some (shape_rejection_error
     (tApp na sa sb D B f a) (tApp na' sa' sb' D' B' g b),
@@ -4841,7 +4853,7 @@ Lemma retained_function_body Γ t t' na sA sB A B s n nA
 Proof.
   sq. unfold C.deep_normal in normal. depelim normal; [|discriminate nonproof].
   depelim normal1.
-  pose proof (PCUICNormalComplete.red_from_value_former Γ
+  pose proof (red_from_value_former Γ
     (tProd na sA sB A B) A' eq_refl normal1_1) as same_type.
   subst A'.
   depelim normal2.
@@ -5050,9 +5062,11 @@ Proof.
       { intros a member'. apply included. rewrite arguments_tapp. apply in_or_app. now left. }
       destruct (binder_sorts_agree na sA sB na0 sA0 sB0)
         as [[annots [sortsA [wsA [wsA' [sortsB [wsB wsB']]]]]]|] eqn:annotations.
-      2: { exact (Some (inr (shape_rejection_error
+      2: { destruct (app_annotations_compatible na sA sB na0 sA0 sB0) eqn:compatible;
+        [exact None|].
+        exact (Some (inr (shape_rejection_error
         (tApp na sA sB t1 t2 t3 t4) (tApp na0 sA0 sB0 u1 u2 u3 u4),
-        application_annotations_refuted ht hu annotations))). }
+        application_annotations_refuted ht hu compatible))). }
       destruct (compareD annot u1 member
         (app_domain wfΣ ht) (app_right_domain wfΣ hu sortsA wsA)
         (sort_of_sort_typing (typing_context ht) wsA)) as [domains|e no];
@@ -7005,7 +7019,7 @@ Proof.
   destruct (compare qC ltac:(right; reflexivity)) as [[codomains|e no]|].
   2: { exact (Some (ConvError
          (original_error (tProd na sa sb dom cod) (tProd na' sa' sb' dom' cod') e)
-         (fun converted => no (prod_codomains_conversion_inverse hl hr annots sortsA converted)))). }
+         (fun converted => no (prod_codomains_conversion_inverse hl hr annots sortsA sortsB converted)))). }
   2: { exact None. }
   exact (Some (ConvSuccess (prod_conversion wfΣ hl annots sortsA wsA' sortsB wsB' domains codomains))).
 Defined.
@@ -9107,7 +9121,7 @@ Proof.
    exact (prod_conversion wfΣ ht eq_refl ltac:(reflexivity) wellA
      ltac:(reflexivity) wellB (reflexivity_conversion (prod_domain wfΣ ht) eq_refl) bodies).
  - refine (ConvError (original_error (tProd na sa sb dom cod) (tProd na sa sb dom cod') error) _). intro converted. rewrite left_shape, right_shape, shape in converted.
-   exact (no (prod_codomains_conversion_inverse ht hu eq_refl ltac:(reflexivity) converted)).
+   exact (no (prod_codomains_conversion_inverse ht hu eq_refl ltac:(reflexivity) ltac:(reflexivity) converted)).
 Defined.
 Definition compare_bilateral_product_domain (parent : view_problem)
     na sa sb dom dom' cod S
@@ -10461,7 +10475,7 @@ Proof.
     pose proof (hsort := (branch_body_typing hjudge).2.1).
     pose proof (hcontext := (branch_body_typing hjudge).2.2).
     destruct (compare n cdecl ctors br brs br' covered hbody
-      (branch_body_moved_dep wfΣ hInj hHeads einst esorts hdecl ht hu indices returns
+      (branch_body_moved_dep wfΣ hInj hHeads hNorm einst esorts hdecl ht hu indices returns
         hjudge (all2i_head_squash hright).1
         (branch_body_typing (all2i_head_squash hright).1).1)
       hsort) as [attempt_component_0|]; [|exact None].
@@ -10539,9 +10553,11 @@ Proof.
       { intros a member'. apply included. rewrite arguments_tapp. apply in_or_app. now left. }
       destruct (binder_sorts_agree na sA sB na0 sA0 sB0)
         as [[annots [sortsA [wsA [wsA' [sortsB [wsB wsB']]]]]]|] eqn:annotations.
-      2: { exact (Some (inr (shape_rejection_error
+      2: { destruct (app_annotations_compatible na sA sB na0 sA0 sB0) eqn:compatible;
+        [exact None|].
+        exact (Some (inr (shape_rejection_error
         (tApp na sA sB t1 t2 t3 t4) (tApp na0 sA0 sB0 u1 u2 u3 u4),
-        application_annotations_refuted ht hu annotations))). }
+        application_annotations_refuted ht hu compatible))). }
       destruct (compareD annot u1 member
         (app_domain wfΣ ht) (app_right_domain wfΣ hu sortsA wsA)
         (sort_of_sort_typing (typing_context ht) wsA)) as [attempt_component_0|]; [|exact None].
@@ -11702,7 +11718,7 @@ Proof.
       (prod_right_domain wfΣ hr sortsA wsA))).
   destruct (compare qC oC ltac:(right; reflexivity) ltac:(right; reflexivity)) as [[codomains|e no]|]; [| |exact None].
   2: { refine (Some (ConvError (original_error (tProd na sa sb dom cod) (tProd na' sa' sb' dom' cod') e) _)).
-       intro converted. exact (no (prod_codomains_conversion_inverse hl hr annots sortsA converted)). }
+       intro converted. exact (no (prod_codomains_conversion_inverse hl hr annots sortsA sortsB converted)). }
   exact (Some (ConvSuccess (prod_conversion wfΣ hl annots sortsA wsA' sortsB wsB' domains codomains))).
 Defined.
 
@@ -12125,7 +12141,7 @@ Proof.
    (tProd na' sa' sb' dom' cod') (tSort parent.(origin_request).(problem_sort)) ∥).
  { destruct converted as [converted], wfΣ as [w]. exact (sq (cumul_typing w _ Conv _ _ _ converted).2). }
  exact (fst (prod_components_conversion_inverse wfΣ hInj sorted ownSorted converted),
-   prod_codomains_conversion_inverse sorted ownSorted annots sortsA converted).
+   prod_codomains_conversion_inverse sorted ownSorted annots sortsA sortsB converted).
 Qed.
 
 Definition origin_function_annotation parent na sa sb dom cod na' sa' sb' dom' cod'
@@ -12806,7 +12822,7 @@ Proof.
    pose (q := {| problem_context := Γ ,,, cbty.1; problem_left := br.(bbody);
      problem_right := br'.(bbody); problem_type := cbty.2; problem_sort := p.(psort);
      problem_kind := CompareValue; problem_left_typed := (branch_body_typing judgeL).1;
-     problem_right_typed := branch_body_moved_dep wfΣ hInj hHeads instances sorts declared ht hu indices returns
+     problem_right_typed := branch_body_moved_dep wfΣ hInj hHeads hNorm instances sorts declared ht hu indices returns
        judgeL judgeR (branch_body_typing judgeR).1;
      problem_type_sorted := (branch_body_typing judgeL).2.1 |}).
    assert (contexts : ∥ conv_ctx Σ (Γ ,,, cbty.1) (Δ ,,, ownCbty.1) ∥).

@@ -506,7 +506,7 @@ Proof.
      pose proof (branch_context_wf judgeL) as [localL].
      pose proof (branch_context_wf judgeR) as [localR]. apply sq.
      exact (conv_ctx_trans (wfΣ := wfΣ) localL localR branches extended). }
-   pose proof (common := branch_body_moved_dep (sq wfΣ) (sq hInj) (sq hHeads) instances sorts hd typedL typedR indices returns
+   pose proof (common := branch_body_moved_dep (sq wfΣ) (sq hInj) (sq hHeads) (sq hNorm) instances sorts hd typedL typedR indices returns
      judgeL judgeR (branch_body_typing judgeR).1).
    depelim left. depelim right.
    assert (smaller : csize left3 + csize right3 < comparison_forest_size evidence.1).

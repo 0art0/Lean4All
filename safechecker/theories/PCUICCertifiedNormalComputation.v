@@ -170,7 +170,7 @@ Proof.
     apply dn_step_proj. exact (IHcert _ scrutinee).
   - pose proof (IHcert1 _ source) as step.
     apply (dn_red_step Σ Γ t u v step).
-    exact (IHcert2 _ (computation_step_sound wfΣ hInj hHeads step source).1).
+    exact (IHcert2 _ (computation_step_sound wfΣ hNorm hInj hHeads step source).1).
   - destruct (inversion_App_parts source) as [binder [body [function argument]]].
     apply dn_whne_app; [exact (IHcert _ function)|exact e|exact e0].
   - eapply dn_whne_case; [exact d|exact e|exact (IHcert _ t)].
@@ -203,9 +203,9 @@ Proof.
     exact (certified_argument_relevance wfΣ hNorm hInj _ _ _ _ t argument sorted i).
   - apply dn_whnf_ne. exact (IHcert _ source).
   - apply dn_red_type; [exact (IHcert1 _ t)|].
-    exact (IHcert2 _ (computation_red_sound wfΣ hInj hHeads (IHcert1 _ t) t).1).
+    exact (IHcert2 _ (computation_red_sound wfΣ hNorm hInj hHeads (IHcert1 _ t) t).1).
   - apply dn_red_term; [exact (IHcert1 _ t1)|].
-    exact (IHcert2 _ (computation_red_sound wfΣ hInj hHeads (IHcert1 _ t1) t1).1).
+    exact (IHcert2 _ (computation_red_sound wfΣ hNorm hInj hHeads (IHcert1 _ t1) t1).1).
   - eapply dn_type_red.
     + exact IHcert1.
     + exact IHcert2.
