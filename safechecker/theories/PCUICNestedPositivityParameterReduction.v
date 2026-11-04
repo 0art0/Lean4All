@@ -119,7 +119,7 @@ Proof.
  - unfold nested_indices_nonrecursive in *.
    eapply nested_substitution_context_occurrence_improves; [|exact indices].
    apply All2_rev,All2_firstn. exact improves.
- - pose proof(All2_All_mix_left suffix (All2_skipn _ _ _ _ _ nrec reduces)) as paired.
+ - pose proof(All2_All_mix_left suffix (@All2_skipn _ _ _ nrec _ _ reduces)) as paired.
    eapply All2_All_right; [exact paired|]. intros a b [[free] steps]. constructor.
    eapply nested_binder_reduction_block_absent; eassumption.
  - cbn in closed |- *.
