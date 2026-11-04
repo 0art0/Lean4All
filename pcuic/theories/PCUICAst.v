@@ -714,6 +714,7 @@ Module PCUICTerm <: Term.
 
   Definition tRel := tRel.
   Definition tSort := tSort.
+  Definition tUp := tUp.
   Definition tProd := tProd.
   Definition tLambda := tLambda.
   Definition tLetIn := tLetIn.
