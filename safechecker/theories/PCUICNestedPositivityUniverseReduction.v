@@ -150,7 +150,8 @@ Proof.
  |parameters Γ ind inst args outputs foreign fields
  |parameters Γ na sA sB A B A' B' domain body
  |parameters Γ na sA sB A B b A' b' domain body
- |parameters Γ source middle output reduction rest].
+ |parameters Γ source middle output reduction rest
+ |parameters Γ s s' A A' body].
  - apply anc_closed. now rw no_ind_occ_subst_instance.
  - cbn. rw -skipn_map. apply anc_recursive.
    + rw firstn_map. apply All2_map. eapply All2_impl; [exact uniform|].
@@ -173,5 +174,6 @@ Proof.
    + eapply positivity_reduction_context.
      exact(nested_positivity_reduction_instance Σ instance Γ source middle reduction).
    + exact(transform _ _ _ _ rest Δ).
+ - cbn. apply anc_up. exact(transform _ _ _ _ body Δ).
 Qed.
 End Abstraction.

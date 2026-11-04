@@ -29,7 +29,8 @@ Proof.
  - destruct positive as [heads Γ t absent|heads Γ args ind body count absent current|
    heads Γ na sA sB A B absent positive|heads Γ na s b A B T positive|
    heads Γ t reduct reduced positive|heads Γ ind u args active absent|
-   heads Γ ind u args container body nrec declared singleton independent zero foreign parameters bound count absent closed fields];
+   heads Γ ind u args container body nrec declared singleton independent zero foreign parameters bound count absent closed fields|
+   heads Γ s s' A positive];
    intros Δ size.
    + apply npa_closed. exact(nested_no_block_occ_context _ _ _ size absent).
    + eapply npa_recursive; [exact count| |exact current]. eapply nested_absent_arguments_context; eassumption.
@@ -51,6 +52,7 @@ Proof.
        -- constructor.
        -- constructor; [|exact(traverse _ tail)]. exists abstracted. split; [exact abstraction|].
           eapply nested_positive_container_context; eassumption.
+   + apply npa_up. eapply nested_positive_argument_context; eassumption.
  - destruct positive as [heads Γ marker u args absent|
    heads Γ marker u na sA sB A B argument positive|
    heads Γ marker u na s b A B T positive|
@@ -91,7 +93,8 @@ Proof.
  |parameters Γ ind inst args outputs foreign fields
  |parameters Γ na sA sB A B A' B' domain body
  |parameters Γ na sA sB A B b A' b' domain body
- |parameters Γ source middle output reduction rest].
+ |parameters Γ source middle output reduction rest
+ |parameters Γ s s' A A' body].
  - now apply anc_closed.
  - apply anc_recursive; [|exact absent]. eapply All2_impl; [exact uniform|].
    intros a b steps. exact(positivity_reduction_context Σ Γ Δ _ _ steps).
@@ -104,5 +107,6 @@ Proof.
  - apply anc_lambda; [exact(transport _ _ _ _ domain Δ)|exact(transport _ _ _ _ body _)].
  - eapply anc_reduction; [exact(positivity_reduction_context Σ Γ Δ _ _ reduction)|].
    exact(transport _ _ _ _ rest Δ).
+ - apply anc_up. exact(transport _ _ _ _ body Δ).
 Qed.
 End AbstractionContext.

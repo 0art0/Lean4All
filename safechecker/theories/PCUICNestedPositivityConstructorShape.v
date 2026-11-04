@@ -66,6 +66,8 @@ Proof.
  - inversion shape; subst. constructor. now apply IHchecked2.
  - inversion shape.
  - apply IHchecked. eapply nested_constructor_telescope_reduction; eassumption.
+
+ - inversion shape.
 Qed.
 Lemma nested_constructor_instance_telescope ind u args source :
  nested_constructor_telescope ind source -> nested_constructor_telescope ind (nested_constructor_instance u args source).
