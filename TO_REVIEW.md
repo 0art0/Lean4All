@@ -1569,6 +1569,70 @@ implementation; please check.
    calls these (`/tmp/claude-1004/liftscripts/thread_normalizes.py` did the
    threading to a fixpoint).
 
+24. (2026-11-04) Safechecker port, first files. Internal restatements:
+   `compare_normalizations_sound` (`PCUICSafeConversion.v`) takes `hNorm`,
+   now a section variable next to `hInj`/`hHeads`, because
+   `comp_deep_normal_comparison_sound` does;
+   `prod_components_conversion_inverse` (`PCUICConversionCongruence.v`)
+   returns, for the codomains, the `Chain Σ (Γ,, vass na sA A) B B'` that
+   `property1_product_injective` gives instead of a conversion at
+   `tSort sB` (with lifts the codomains need only agree up to `tUp`); the
+   `Congruence` section takes `hNorm` (used by `proj_iota_reduct`, through
+   `computation_step_sound`, and by the two case-branch lemmas that now call
+   `typing_ind_types_comparison` where they called the deleted
+   `chain_comparison_at_sort`). `typed_constructor_arguments` gains the
+   Raise/Lower cases. Exhaustive matches: the nested positivity marker
+   restoration, renaming and saturation, and the fixpoint shape abstraction,
+   keep `tUp` around the processed argument; reduction metadata and the
+   skeleton check of the fixpoint shape look through it (the skeleton
+   erases it).
+
+25. (2026-11-04) STOP, open-statement question: positivity transport is false
+   when `annotation_skeleton` erases `tUp` (note 8). The safechecker transports
+   positivity across terms with equal skeletons
+   (`skeleton_step_simulation`, `skeleton_reduction_simulation` in
+   `PCUICPositivitySkeleton.v`, and `positive_argument_annotation_transport`
+   and its nested versions in `PCUICPositivityAnnotations.v`,
+   `PCUICNestedPositivityAnnotations.v`, ...). Counterexamples: `t = tApp na sA
+   sB A B (tLambda ...) a` steps by `pos_beta`, while `t' = tUp s s' t` has the
+   same skeleton and no `positivity_step`; `t = tInd I u []` is positive by
+   `pos_arg_concl`/`pos_concl`, while `tUp s s' (tInd I u [])` matches no
+   positivity rule. Ways out, each touching shared statements:
+   (a) the skeleton keeps lifts, `tUp s s' A => tUp s s' (annotation_skeleton
+   A)`: this changes the assumed `GuardFixCofixCorrect.guard_term_reannotation_condition`
+   (weaker: fewer pairs related) and makes the Template positivity restorations
+   (built from `trans`, so lift free) differ in skeleton from a PCUIC source
+   with lifts, so the Template positivity completeness proofs need a directional
+   simulation (PCUIC source with lifts, lift-free restoration);
+   (b) positivity reduction strips lifts (`pos_up : positivity_step Γ (tUp s s' A) A`)
+   and the simulation becomes step to reduction: this changes the production
+   positivity instance (the declarations accepted) and breaks
+   `positivity_step_computational` (`PCUICPositivityTypedReduction.v`), since
+   `tUp s s' A ~> A` is not a `whred1` step unless `s = s'`;
+   (c) a positivity-only skeleton in the safechecker keeping lifts, with the
+   guard skeleton unchanged: same Template consequence as (a), no open
+   statement changed. Recommended: (c). Not done; awaiting a decision.
+
+26. (2026-11-04) STOP, root question: the Template Cumul mode cannot keep both
+   Template kernel roots at their present wording.
+   (i) Completeness (`check_template_kernel_environment_complete`) is false on
+   this branch as soon as a PCUIC declaration uses `type_Up` in an argument
+   position, independently of the Cumul mode of the final check: axioms
+   `A : Set`, `f : Type@{u} -> Type@{u}` (Set < u), `g := f (tUp Set u A)`.
+   `trans` gives `g := f A`, and Template inference checks the argument `A : Set`
+   against `Type@{u}` at Conv and rejects; making argument checks Cumul too
+   moves the problem to (ii).
+   (ii) Soundness with an exact readback (`trans_global_env Σ = Some checked`)
+   conflicts with completeness once a codomain is compared at Cumul:
+   `h : nat -> nat -> Set := fun y x => F x` and `d : nat -> Type := h 0` is
+   accepted at Cumul (`nat -> Set <= nat -> Type`), but `tUp` applies only to
+   codes, so every PCUIC elaboration of `d` eta-expands,
+   `fun x => tUp Set Type (h 0 x)`, whose `trans` is not `h 0`; the checker
+   must also return `h 0` unchanged for completeness, so a readback
+   up to lift erasure and eta (the `adapt_up`/`adapt_eta` plan of the Template
+   design note) is a restatement of the soundness root. Not done; awaiting a
+   decision.
+
 ---
 
 ## 2. Decisions taken without you

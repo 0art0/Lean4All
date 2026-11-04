@@ -15,6 +15,7 @@ Definition nested_head_count (signature:nested_head_signature) ind constructor n
 Fixpoint nested_head_saturated (signature:nested_head_signature) (t:term) : bool :=
  match t with
  | tRel _ | tVar _ | tSort _ | tConst _ _ => true
+ | tUp _ _ A => nested_head_saturated signature A
  | tEvar _ args => forallb (nested_head_saturated signature) args
  | tProd _ _ _ A B => nested_head_saturated signature A && nested_head_saturated signature B
  | tLambda _ _ _ A _ body => nested_head_saturated signature A && nested_head_saturated signature body

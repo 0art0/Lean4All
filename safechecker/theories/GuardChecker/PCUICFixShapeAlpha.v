@@ -96,6 +96,8 @@ Proof.
     rw (Xty _ _ _ e1) (Xdef _ _ _ e0)
       (map_All2_eq _ _ (fun x => nl (annotation_skeleton x)) val val' Xval a0) //.
     cbn. eauto.
+  - (* Up: the skeleton erases the lift *)
+    eauto.
 Qed.
 
 Lemma nl_skeleton_upto_names t t' :

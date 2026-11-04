@@ -143,6 +143,8 @@ Section Abstract.
         destruct X as [hty [hdef hval]].
         rw (hty k f g [] hf) /= (hdef k f g [] hf) /= map_map_compose.
         rw (map_option_out_map_eq _ (rename g)) //. solve_all; ihren.
+      - (* tUp *)
+        rw (IHt k f g [] hf) //.
     Qed.
   End NoCall.
 End Abstract.
@@ -304,5 +306,7 @@ Section Inst.
                   (map (inst (up (k + nloc + nfix) σ)) (array_value a0))) =
                 Some (map (inst (up (k + nloc + nih) σ)) a3) by list_case hval ha2.
       norm. rw ih1 /= ih2 /=. norm_in hv. rw hv //.
+    - (* tUp *)
+      have ih := IHt _ [] _ ha. norm_in ih. norm. rw ih //.
   Qed.
 End Inst.

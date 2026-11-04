@@ -358,6 +358,7 @@ Section Abstract.
       then call k (k + nloc + nfix - 1 - i) stk
       else ret (abstract_var k i)
     | tVar _ | tSort _ | tConst _ _ => ret t
+    | tUp s s' A => obind (abs k A) (fun A' => ret (tUp s s' A'))
     | tEvar ev args => obind (abs_list k args) (fun args' => ret (tEvar ev args'))
     | tPrim pr => obind (prim_mapo (abs k) pr) (fun pr' => ret (tPrim pr'))
     | tProd na sA sB A B =>

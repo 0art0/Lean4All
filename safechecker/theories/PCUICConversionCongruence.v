@@ -38,7 +38,8 @@ Local Open Scope type_scope.
 
 Section Congruence.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
-  (hInj : ∥ Property1 Σ ∥) (hHeads : ∥ DeclarativeNeutralInjectivity Σ ∥).
+  (hInj : ∥ Property1 Σ ∥) (hHeads : ∥ DeclarativeNeutralInjectivity Σ ∥)
+  (hNorm : ∥ PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ ∥).
 
 (** The two decisions the application view needs.  [decide_reflected] of the
     search layer is downstream of the view, so they are taken here. *)
@@ -320,17 +321,18 @@ Proof.
 Qed.
 
 (** Product injectivity also applies when the caller assigns a type convertible
-    to the product's principal sort. *)
+    to the product's principal sort. With explicit lifts the codomains are only
+    related by a [Chain] (conversion up to lift insertion), as in [dtca_Prod]. *)
 Definition prod_components_conversion_inverse {Γ na na' sA sA' sB sB' A A' B B' T}
     (ht : ∥ typing Σ Γ (tProd na sA sB A B) T ∥)
     (hu : ∥ typing Σ Γ (tProd na' sA' sB' A' B') T ∥)
     (converted : ∥ cumulSpec0 typing Σ Γ Conv
       (tProd na sA sB A B) (tProd na' sA' sB' A' B') T ∥) :
     (∥ cumulSpec0 typing Σ Γ Conv A A' (tSort sA) ∥) *
-    (∥ cumulSpec0 typing Σ (Γ ,, vass na sA A) Conv B B' (tSort sB) ∥).
+    (∥ PCUICConversionChain.Chain Σ (Γ ,, vass na sA A) B B' ∥).
 Proof.
   assert (components : ∥ cumulSpec0 typing Σ Γ Conv A A' (tSort sA) ×
-    cumulSpec0 typing Σ (Γ ,, vass na sA A) Conv B B' (tSort sB) ∥).
+    PCUICConversionChain.Chain Σ (Γ ,, vass na sA A) B B' ∥).
   { destruct wfΣ as [w], hInj as [injective], ht as [ht], hu as [hu], converted as [converted].
     pose proof (left := inversion_tProd (wfΣ := w) ht).
     pose proof (right := inversion_tProd (wfΣ := w) hu).
@@ -371,9 +373,10 @@ Definition proj_iota_reduct {Γ p inst pars s ind inst' args arg T}
           (tProj p inst pars s (tConstruct ind 0 inst' args)) arg T ∥.
 Proof.
   subst ind.
-  destruct wfΣ as [w]. destruct hInj as [inj]. destruct hHeads as [quot]. destruct ht as [h].
+  destruct wfΣ as [w]. destruct hInj as [inj]. destruct hHeads as [quot]. destruct hNorm as [norm].
+  destruct ht as [h].
   apply sq.
-  exact (ComputationalCertification.computation_step_sound w inj quot
+  exact (ComputationalCertification.computation_step_sound w norm inj quot
     (dn_proj Σ Γ p inst pars s args inst' arg hnth hinst) h).
 Qed.
 
@@ -2936,6 +2939,7 @@ Proof.
     - exact (to_extended_list_typed _ cd.(cstr_args) (eq_sym elenb) wL). }
   pose proof (walkL := typed_constructor_arguments w hd hnodeL).
   pose proof (walk2 := ctx_inst_cmp_at_typed (wfΣ := w) walkL known hcmp).
+  destruct hInj as [inj]. destruct hNorm as [norm].
   apply sq.
   eapply cumul_Cumul.
   - eapply cumul_Construct;
@@ -2944,9 +2948,8 @@ Proof.
     eapply cumul_ctx_inst_impl; [exact walk2|]. intros a a' A0 cc. exact cc.1.
   - exact hIndL.
   - apply cumul_Sym.
-    exact (ComputationalSoundness.chain_comparison_at_sort w
-      (typing_unique w _ _ _ _ hnodeL
-      (type_Construct Σ _ ci.(ci_ind) k p.(puinst) _ md id cd wL hd cu walkL))
+    exact (ComputationalSoundness.typing_ind_types_comparison w norm inj hnodeL
+      (type_Construct Σ _ ci.(ci_ind) k p.(puinst) _ md id cd wL hd cu walkL)
       hIndL).
 Qed.
 
@@ -3050,8 +3053,9 @@ Proof.
   (* Constructor congruence types the right node at the left conclusion.
      Type uniqueness relates that conclusion to its own declared conclusion. *)
   pose proof (leftConclusion := (cumul_typing w _ Conv _ _ _ nodeConv).2).
-  pose proof (hconv := ComputationalSoundness.chain_comparison_at_sort w
-    (typing_unique w _ _ _ _ leftConclusion nodeR') hIndL).
+  pose proof hInj as inj0. destruct inj0 as [inj]. pose proof hNorm as norm0. destruct norm0 as [norm].
+  pose proof (hconv := ComputationalSoundness.typing_ind_types_comparison w norm inj
+    leftConclusion nodeR' hIndL).
   destruct (ind_node_conv_walk_at w (proj1 hd) hIndL hIndR' hconv) as [hplain].
   pose proof (hargs2 := cumul_ctx_inst_impl
     (cumul' := typed_cumul (Σ := Σ)) hplain
