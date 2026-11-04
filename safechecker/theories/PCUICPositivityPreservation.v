@@ -108,6 +108,7 @@ Proof.
     + apply IHpositive. cbn. now rw lengths.
   - eapply pos_arg_red; [|now apply IHpositive].
     exact (positivity_reduction_context Σ Γ Γ' _ _ p).
+  - apply pos_arg_up. now apply IHpositive.
 Qed.
 
 Theorem positive_constructor_block_transport i Γ t
