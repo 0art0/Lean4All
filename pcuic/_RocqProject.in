@@ -51,6 +51,8 @@ theories/PCUICPositivitySpecification.v
 theories/Conversion/PCUICWeakeningEnvConv.v
 theories/Typing/PCUICWeakeningEnvTyp.v
 theories/PCUICComparisonPositivity.v
+theories/PCUICUniformPositivity.v
+theories/PCUICUniformDeclaration.v
 theories/Conversion/PCUICClosedConv.v
 theories/Typing/PCUICClosedTyp.v
 theories/Conversion/PCUICOnFreeVarsConv.v

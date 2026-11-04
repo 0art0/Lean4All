@@ -119,3 +119,19 @@ Example quote_head_preserves_context_types :
   | _ => false
   end = true.
 Proof. reflexivity. Qed.
+
+(** Total parameters and the recursively uniform prefix are distinct metadata. *)
+Inductive quote_nonuniform (A B : Type) : Type :=
+| quote_nonuniform_stop : quote_nonuniform A B
+| quote_nonuniform_step : quote_nonuniform A nat -> quote_nonuniform A B.
+MetaRocq Quote Recursively Definition quoted_nonuniform := quote_nonuniform.
+Definition quoted_parameter_counts (p : Ast.Env.program) :=
+  match p.1.(Ast.Env.declarations) with
+  | (_, Ast.Env.InductiveDecl md) :: _ =>
+      Some (md.(Ast.Env.ind_npars), md.(Ast.Env.ind_npars_rec))
+  | _ => None
+  end.
+Example quote_nonuniform_prefix : quoted_parameter_counts quoted_nonuniform = Some (2, 1).
+Proof. reflexivity. Qed.
+Example quote_uniform_prefix : quoted_parameter_counts quoted_vector = Some (1, 1).
+Proof. reflexivity. Qed.

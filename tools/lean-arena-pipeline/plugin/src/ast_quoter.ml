@@ -371,8 +371,8 @@ struct
       MC.Ast.Env.ind_type = ty; MC.Ast.Env.ind_kelim = kelim; MC.Ast.Env.ind_ctors = ctors;
       MC.Ast.Env.ind_projs = projs; MC.Ast.Env.ind_relevance = relevance }
 
-  let mk_mutual_inductive_body finite npars params inds uctx var =
-    { MC.Ast.Env.ind_finite = finite; MC.Ast.Env.ind_npars = npars; MC.Ast.Env.ind_params = params;
+  let mk_mutual_inductive_body finite npars npars_rec params inds uctx var =
+    { MC.Ast.Env.ind_finite = finite; MC.Ast.Env.ind_npars = npars; ind_npars_rec = npars_rec; MC.Ast.Env.ind_params = params;
       MC.Ast.Env.ind_bodies = inds; MC.Ast.Env.ind_universes = uctx; MC.Ast.Env.ind_variance = var }
 
   let mk_constant_body ty body uctx rel =

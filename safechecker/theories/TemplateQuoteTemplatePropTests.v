@@ -40,7 +40,7 @@ Fixpoint decl_and_before (kn : kername) (l : Ast.Env.global_declarations)
   end.
 
 Definition dummy_decl : Ast.Env.global_decl :=
-  Ast.Env.InductiveDecl (Ast.Env.Build_mutual_inductive_body Finite 0 [] [] Monomorphic_ctx None).
+  Ast.Env.InductiveDecl (Ast.Env.Build_mutual_inductive_body Finite 0 0 [] [] Monomorphic_ctx None).
 Definition prop_worker := direct_inductive false inductive_test_guard.
 
 MetaRocq Quote Recursively Definition q_wrap_true := (wrap True).

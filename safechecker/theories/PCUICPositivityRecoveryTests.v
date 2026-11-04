@@ -25,7 +25,7 @@ Definition body : one_inductive_body :=
      ind_kelim := Some IntoAny; ind_ctors := []; ind_projs := [];
      ind_relevance := Relevant |}.
 Definition block : mutual_inductive_body :=
-  {| ind_finite := Finite; ind_npars := 0; ind_params := [];
+  {| ind_finite := Finite; ind_npars := 0; ind_npars_rec := 0; ind_params := [];
      ind_bodies := [body]; ind_universes := Monomorphic_ctx; ind_variance := None |}.
 Definition self := tInd (mkInd kn 0) (abstract_ind_instance block) [].
 

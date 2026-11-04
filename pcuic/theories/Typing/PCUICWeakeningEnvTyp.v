@@ -993,6 +993,6 @@ Proof.
     + intros. now eapply positivity_lookup_fresh.
     + intros Γ t captures. eapply nested_capture_free_lookup; [|exact captures].
       intros name fresh. eapply positivity_lookup_fresh; eassumption.
-  - intros Σ kn source target i T universes arities positive.
+  - intros Σ kn source target i T universes arities signature positive.
     eapply comparison_positive_constructor_block_transport; eassumption.
 Qed.

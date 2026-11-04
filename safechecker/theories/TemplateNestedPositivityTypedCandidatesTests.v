@@ -45,7 +45,7 @@ Definition body:Ast.Env.one_inductive_body:={|
  Ast.Env.ind_kelim:=IntoAny;
  Ast.Env.ind_ctors:=[];Ast.Env.ind_projs:=[];Ast.Env.ind_relevance:=Relevant|}.
 Definition block:Ast.Env.mutual_inductive_body:={|
- Ast.Env.ind_finite:=Finite;Ast.Env.ind_npars:=2;Ast.Env.ind_params:=params;
+ Ast.Env.ind_finite:=Finite;Ast.Env.ind_npars:=2; Ast.Env.ind_npars_rec := 2;Ast.Env.ind_params:=params;
  Ast.Env.ind_bodies:=[body];Ast.Env.ind_universes:=Monomorphic_ctx;Ast.Env.ind_variance:=None|}.
 Definition declarations:Ast.Env.global_declarations:=[(owner.(inductive_mind),Ast.Env.InductiveDecl block)].
 Definition run:=template_split_run declarations typed_uniform_test_universes.

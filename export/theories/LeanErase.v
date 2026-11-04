@@ -993,7 +993,7 @@ Definition erase_body (G : benv) (be : back_env) (k : kername) (m : mutual_induc
      ind_projs := []; ind_relevance := Relevant |}.
 
 Definition erase_ind (G : benv) (be : back_env) (k : kername) (m : mutual_inductive_body) : mutual_inductive_body :=
-  {| ind_finite := ind_finite m; ind_npars := ind_npars m; ind_params := [];
+  {| ind_finite := ind_finite m; ind_npars := ind_npars m; ind_npars_rec := ind_npars m; ind_params := [];
      ind_bodies := map (erase_body G be k m) (ind_bodies m); ind_universes := ind_universes m;
      ind_variance := ind_variance m |}.
 
@@ -1049,9 +1049,9 @@ Proof.
   all: destruct (omap (back_ctor G' be m' b' k') (ind_ctors b')) as [cs'|] eqn:hcs'; [|discriminate].
   all: intros [= <-] e; injection e; intros; subst; try discriminate.
   all: rewrite (decode_canon_kn _ _ _ _ hk), (decode_canon_kn _ _ _ _ hk'); split; [congruence|].
-  all: unfold mib_equiv; cbn [ind_finite ind_npars ind_params ind_bodies ind_universes ind_variance map].
+  all: unfold mib_equiv; cbn [ind_finite ind_npars ind_npars_rec ind_params ind_bodies ind_universes ind_variance map].
   all: rewrite ?hf, ?hf'; split; [reflexivity|]; split; [congruence|]; split; [reflexivity|].
-  all: split; [|split; [|exact ev]].
+  all: split; [|split; [|split; [exact ev|congruence]]].
   all: cycle 1.
   all: try (assert (e0 : is_eq0 k = is_eq0 k') by (unfold is_eq0; rewrite hk, hk'; cbn [andb]; congruence);
             rewrite e0 in hu; exact (univs_ok_equiv _ _ _ _ hu hu')).

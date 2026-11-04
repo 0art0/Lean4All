@@ -245,7 +245,7 @@ Example recursive_container_under_lambda : nt_run
 Proof. nested_exec. Qed.
 
 Definition nt_mutual_container : mutual_inductive_body :=
- {| ind_finite := Finite; ind_npars := 1; ind_params := nested_test_params;
+ {| ind_finite := Finite; ind_npars := 1; ind_npars_rec := 1; ind_params := nested_test_params;
     ind_bodies := [nested_test_list_body; nested_test_list_body];
     ind_universes := Monomorphic_ctx; ind_variance := None |}.
 Example mutual_container_rejected : nt_run [nt_declaration "list" nt_mutual_container] 0

@@ -90,7 +90,7 @@ Definition view_box_body : one_inductive_body :=
      ind_type_sort := Sort.super Sort.type1; ind_kelim := Some IntoAny;
      ind_ctors := []; ind_projs := []; ind_relevance := Relevant |}.
 Definition view_box_block : mutual_inductive_body :=
-  {| ind_finite := Finite; ind_npars := 1;
+  {| ind_finite := Finite; ind_npars := 1; ind_npars_rec := 1;
      ind_params := [vass view_name Sort.type1 (tSort Sort.type0)];
      ind_bodies := [view_box_body]; ind_universes := Monomorphic_ctx;
      ind_variance := None |}.
@@ -107,7 +107,7 @@ Definition view_dep_body : one_inductive_body :=
      ind_type_sort := Sort.super Sort.type1; ind_kelim := Some IntoAny;
      ind_ctors := []; ind_projs := []; ind_relevance := Relevant |}.
 Definition view_dep_block : mutual_inductive_body :=
-  {| ind_finite := Finite; ind_npars := 2;
+  {| ind_finite := Finite; ind_npars := 2; ind_npars_rec := 2;
      ind_params := [vass view_name Sort.type0 (tRel 0);
                     vass view_name Sort.type1 (tSort Sort.type0)];
      ind_bodies := [view_dep_body]; ind_universes := Monomorphic_ctx;
@@ -126,7 +126,7 @@ Definition view_idx_body : one_inductive_body :=
      ind_type_sort := Sort.super Sort.type1; ind_kelim := Some IntoAny;
      ind_ctors := []; ind_projs := []; ind_relevance := Relevant |}.
 Definition view_idx_block : mutual_inductive_body :=
-  {| ind_finite := Finite; ind_npars := 0; ind_params := [];
+  {| ind_finite := Finite; ind_npars := 0; ind_npars_rec := 0; ind_params := [];
      ind_bodies := [view_idx_body]; ind_universes := Monomorphic_ctx;
      ind_variance := None |}.
 
@@ -150,7 +150,7 @@ Definition view_cell_body : one_inductive_body :=
      ind_ctors := [view_cell_constructor]; ind_projs := [];
      ind_relevance := Relevant |}.
 Definition view_cell_block : mutual_inductive_body :=
-  {| ind_finite := Finite; ind_npars := 1;
+  {| ind_finite := Finite; ind_npars := 1; ind_npars_rec := 1;
      ind_params := [vass view_name Sort.type1 (tSort Sort.type0)];
      ind_bodies := [view_cell_body]; ind_universes := Monomorphic_ctx;
      ind_variance := None |}.
@@ -179,7 +179,7 @@ Definition view_par_body : one_inductive_body :=
      ind_ctors := [view_par_constructor];
      ind_projs := [view_par_field_body]; ind_relevance := Relevant |}.
 Definition view_par_block : mutual_inductive_body :=
-  {| ind_finite := BiFinite; ind_npars := 1;
+  {| ind_finite := BiFinite; ind_npars := 1; ind_npars_rec := 1;
      ind_params := [vass view_name Sort.type1 (tSort Sort.type0)];
      ind_bodies := [view_par_body]; ind_universes := Monomorphic_ctx;
      ind_variance := None |}.
@@ -191,7 +191,7 @@ Definition view_record_env : global_env_ext := empty_ext
        (view_dep_ind.(inductive_mind), InductiveDecl view_dep_block);
        (view_idx_ind.(inductive_mind), InductiveDecl view_idx_block);
        (view_record_ind.(inductive_mind),
-       InductiveDecl {| ind_finite := BiFinite; ind_npars := 0; ind_params := [];
+       InductiveDecl {| ind_finite := BiFinite; ind_npars := 0; ind_npars_rec := 0; ind_params := [];
          ind_bodies := [view_record_body]; ind_universes := Monomorphic_ctx;
          ind_variance := None |});
        (view_cell_ind.(inductive_mind), InductiveDecl view_cell_block);
@@ -276,14 +276,14 @@ Definition view_instance_env : global_env_ext := empty_ext
      declarations :=
        [(view_box_ind.(inductive_mind),
          InductiveDecl
-           {| ind_finite := Finite; ind_npars := 1;
+           {| ind_finite := Finite; ind_npars := 1; ind_npars_rec := 1;
               ind_params := view_box_block.(ind_params);
               ind_bodies := [view_box_body];
               ind_universes := Polymorphic_ctx ([nNamed "u"],
                 UnivConstraintSet.empty); ind_variance := None |});
         (view_record_ind.(inductive_mind),
          InductiveDecl
-           {| ind_finite := BiFinite; ind_npars := 0; ind_params := [];
+           {| ind_finite := BiFinite; ind_npars := 0; ind_npars_rec := 0; ind_params := [];
               ind_bodies := [view_record_body];
               ind_universes := Polymorphic_ctx ([nNamed "u"],
                 UnivConstraintSet.empty); ind_variance := None |})];
@@ -470,7 +470,7 @@ Definition view_dependent_record_env : global_env_ext := empty_ext
      declarations :=
        [(view_dependent_record_ind.(inductive_mind),
          InductiveDecl
-           {| ind_finite := BiFinite; ind_npars := 0; ind_params := [];
+           {| ind_finite := BiFinite; ind_npars := 0; ind_npars_rec := 0; ind_params := [];
               ind_bodies := [view_dependent_record_body];
               ind_universes := Monomorphic_ctx; ind_variance := None |})];
      retroknowledge := Retroknowledge.empty |}.
@@ -497,7 +497,7 @@ Definition view_empty_record_env : global_env_ext := empty_ext
      declarations :=
        [(view_empty_record_ind.(inductive_mind),
          InductiveDecl
-           {| ind_finite := BiFinite; ind_npars := 0; ind_params := [];
+           {| ind_finite := BiFinite; ind_npars := 0; ind_npars_rec := 0; ind_params := [];
               ind_bodies := [view_empty_record_body];
               ind_universes := Monomorphic_ctx; ind_variance := None |})];
      retroknowledge := Retroknowledge.empty |}.

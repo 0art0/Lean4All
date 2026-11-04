@@ -22,6 +22,7 @@ Record template_inductive_signature := {
 Record template_mutual_signature := {
   signature_finite : recursivity_kind;
   signature_npars : nat;
+  signature_npars_rec : nat;
   signature_params : Ast.Env.context;
   signature_bodies : list template_inductive_signature;
   signature_universes : universes_decl;
@@ -36,7 +37,7 @@ Definition completed_inductive_signature (d : Ast.Env.one_inductive_body) :=
      signature_relevance := d.(Ast.Env.ind_relevance) |}.
 Definition completed_mutual_signature (d : Ast.Env.mutual_inductive_body) :=
   {| signature_finite := d.(Ast.Env.ind_finite);
-     signature_npars := d.(Ast.Env.ind_npars);
+     signature_npars := d.(Ast.Env.ind_npars); signature_npars_rec := d.(Ast.Env.ind_npars_rec);
      signature_params := d.(Ast.Env.ind_params);
      signature_bodies := map completed_inductive_signature d.(Ast.Env.ind_bodies);
      signature_universes := d.(Ast.Env.ind_universes);
@@ -134,7 +135,7 @@ Definition trans_inductive_signature (d : one_inductive_body) :=
      signature_relevance := d.(ind_relevance) |}.
 Definition trans_mutual_signature (d : mutual_inductive_body) :=
   {| signature_finite := d.(ind_finite);
-     signature_npars := d.(ind_npars);
+     signature_npars := d.(ind_npars); signature_npars_rec := d.(ind_npars_rec);
      signature_params := trans_local d.(ind_params);
      signature_bodies := map trans_inductive_signature d.(ind_bodies);
      signature_universes := d.(ind_universes);

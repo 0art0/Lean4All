@@ -64,7 +64,7 @@ Definition guard_inductive_skeleton (body : one_inductive_body) : one_inductive_
      ind_relevance := body.(ind_relevance) |}.
 
 Definition guard_block_skeleton (block : mutual_inductive_body) : mutual_inductive_body :=
-  {| ind_finite := block.(ind_finite); ind_npars := block.(ind_npars);
+  {| ind_finite := block.(ind_finite); ind_npars := block.(ind_npars); ind_npars_rec := block.(ind_npars_rec);
      ind_params := recursive_skeleton_context block.(ind_params);
      ind_bodies := map guard_inductive_skeleton block.(ind_bodies);
      ind_universes := block.(ind_universes); ind_variance := block.(ind_variance) |}.

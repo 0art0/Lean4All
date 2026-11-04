@@ -169,6 +169,7 @@ Definition nl_mutual_inductive_body m :=
   Build_mutual_inductive_body
     m.(ind_finite)
     m.(ind_npars)
+    m.(ind_npars_rec)
     (nlctx m.(ind_params))
     (map nl_one_inductive_body m.(ind_bodies))
     m.(ind_universes) m.(ind_variance).

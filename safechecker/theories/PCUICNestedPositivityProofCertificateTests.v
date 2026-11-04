@@ -44,7 +44,7 @@ Definition cycle_body ind (s:sort) rel : one_inductive_body :=
    {|cstr_name:="other";cstr_args:=[];cstr_indices:=[];cstr_type:=tInd ind [] [];cstr_arity:=0|}]
    | _=>[cycle_ctor ind]end;ind_projs:=[];ind_relevance:=rel|}.
 Definition cycle_block body : mutual_inductive_body :=
- {|ind_finite:=Finite;ind_npars:=0;ind_params:=[];ind_bodies:=[body];
+ {|ind_finite:=Finite;ind_npars:=0; ind_npars_rec := 0;ind_params:=[];ind_bodies:=[body];
    ind_universes:=Monomorphic_ctx;ind_variance:=None|}.
 Definition cycle_N_body := cycle_body cycle_N Sort.type0 Relevant.
 Definition cycle_P_body := cycle_body cycle_P sSProp Irrelevant.
@@ -323,10 +323,26 @@ Proof.
 Qed.
 Lemma cycle_N_wf Σ :
  on_inductive (lift_typing typing) Σ cycle_N.(inductive_mind)(cycle_block cycle_N_body).
-Proof. constructor;[constructor;[apply cycle_N_body_wf|constructor]|constructor|reflexivity|vm_compute; reflexivity]. Qed.
+Proof.
+ refine {| onInductives := _; onParams := _; onNpars := _;
+   onVariance := _; onNparsRec := _ |}.
+ - constructor; [apply cycle_N_body_wf|constructor].
+ - constructor.
+ - reflexivity.
+ - vm_compute; reflexivity.
+ - cbn. lia.
+Qed.
 Lemma cycle_P_wf Σ :
  on_inductive (lift_typing typing) Σ cycle_P.(inductive_mind)(cycle_block cycle_P_body).
-Proof. constructor;[constructor;[apply cycle_P_body_wf|constructor]|constructor|reflexivity|vm_compute; reflexivity]. Qed.
+Proof.
+ refine {| onInductives := _; onParams := _; onNpars := _;
+   onVariance := _; onNparsRec := _ |}.
+ - constructor; [apply cycle_P_body_wf|constructor].
+ - constructor.
+ - reflexivity.
+ - vm_compute; reflexivity.
+ - cbn. lia.
+Qed.
 Lemma cycle_env_wf : wf cycle_env.
 Proof.
  split;[exact (box empty_universes)|].

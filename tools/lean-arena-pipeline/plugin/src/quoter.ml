@@ -357,6 +357,7 @@ sig
   val mk_mutual_inductive_body :
     quoted_mind_finiteness
     -> quoted_int (* number of params (no lets) *)
+    -> quoted_int (* uniform recursive parameter prefix *)
     -> quoted_context (* parameters context with lets *)
     -> quoted_one_inductive_body list
     -> quoted_universes_decl
@@ -1089,7 +1090,8 @@ struct
       let bodies = List.map Q.mk_one_inductive_body (List.rev ls) in
       let finite = Q.quote_mind_finiteness mib.Declarations.mind_finite in
       (* let templatePoly = Q.quote_bool mi.mind_template in *)
-      let mind = Q.mk_mutual_inductive_body finite nparams paramsctx bodies uctx var in
+      let nparams_rec = Q.quote_int mib.Declarations.mind_nparams_rec in
+      let mind = Q.mk_mutual_inductive_body finite nparams nparams_rec paramsctx bodies uctx var in
       (ref_name, Q.mk_inductive_decl mind, acc))
     in ((fun acc env -> quote_term acc (false, env)),
         (fun acc env sigma t mib inst ->

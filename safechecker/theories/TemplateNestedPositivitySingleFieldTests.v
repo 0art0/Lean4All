@@ -32,7 +32,7 @@ Definition single_field_test_body:Ast.Env.one_inductive_body:=
    Ast.Env.ind_kelim:=IntoAny;Ast.Env.ind_ctors:=[single_field_test_constructor];
    Ast.Env.ind_projs:=[];Ast.Env.ind_relevance:=Relevant|}.
 Definition single_field_test_block:Ast.Env.mutual_inductive_body:=
- {|Ast.Env.ind_finite:=Finite;Ast.Env.ind_npars:=1;Ast.Env.ind_params:=single_field_test_params;
+ {|Ast.Env.ind_finite:=Finite;Ast.Env.ind_npars:=1; Ast.Env.ind_npars_rec := 1;Ast.Env.ind_params:=single_field_test_params;
    Ast.Env.ind_bodies:=[single_field_test_body];Ast.Env.ind_universes:=Monomorphic_ctx;
    Ast.Env.ind_variance:=None|}.
 Definition single_field_test_declarations:=

@@ -12,26 +12,13 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalSound PCUICNormalCompar
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts
  TemplateConversionBackend TemplateDirectConversionModel TemplateConversionFoundations TemplateDirectKernelEnvironment PartialFixpointGraph.
+From MetaRocq.SafeChecker Require Export TemplateUniformityPrimitives.
 From Partial Require Import Util Partial PFix.
 From Equations Require Import Equations.
 From Stdlib Require Import ssreflect ssrbool.
 Import TemplateConversionTranslation.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
-
-Fixpoint nested_typed_uniform_with
- (run:forall q,partial(template_split_response q)) Γ
- (args parameters:list Ast.term):partial(option bool):=
- match args,parameters with
- | [],[]=>p_ret(Some true)
- | arg::args,expected::parameters=>
-   p_bind(infer_template_conversion_with run Γ arg expected)(fun same=>
-    match same with
-    | Some true=>nested_typed_uniform_with run Γ args parameters
-    | _=>p_ret same
-    end)
- | _,_=>p_ret(Some false)
- end.
 
 Definition nested_uniform_conversion {cf:checker_flags}{gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
  (Σ:global_env_ext) Γ :=

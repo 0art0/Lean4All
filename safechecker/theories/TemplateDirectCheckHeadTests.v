@@ -19,7 +19,7 @@ Definition heads_indexed := mkInd (MPfile [], "DirectIndexed") 0.
 Definition heads_decl (ind : inductive) params indices ctors : Ast.Env.global_decl :=
   Ast.Env.InductiveDecl
     {| Ast.Env.ind_finite := Finite;
-       Ast.Env.ind_npars := template_assumptions params;
+       Ast.Env.ind_npars := template_assumptions params; Ast.Env.ind_npars_rec := template_assumptions params;
        Ast.Env.ind_params := params;
        Ast.Env.ind_bodies :=
          [{| Ast.Env.ind_name := "DirectHead";

@@ -210,6 +210,6 @@ Proof.
     + intros. now eapply positivity_lookup_fresh.
     + intros. eapply nested_capture_free_lookup; [|eassumption].
       intros. now eapply positivity_lookup_fresh.
-  - intros Σ kn source target i T universes arities positive.
+  - intros Σ kn source target i T universes arities signature positive.
     eapply nested_positive_constructor_block_transport; eassumption.
 Qed.

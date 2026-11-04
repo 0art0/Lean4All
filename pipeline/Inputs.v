@@ -199,7 +199,7 @@ Definition env_named_block : Ast.Env.global_env :=
   {| Ast.Env.universes := Σ.(Ast.Env.universes); Ast.Env.retroknowledge := Σ.(Ast.Env.retroknowledge);
      Ast.Env.declarations := map (fun '(kn, d) => (kn, match d with
        | Ast.Env.InductiveDecl m => Ast.Env.InductiveDecl
-           {| Ast.Env.ind_finite := m.(Ast.Env.ind_finite); Ast.Env.ind_npars := m.(Ast.Env.ind_npars);
+           {| Ast.Env.ind_finite := m.(Ast.Env.ind_finite); Ast.Env.ind_npars := m.(Ast.Env.ind_npars); Ast.Env.ind_npars_rec := m.(Ast.Env.ind_npars_rec);
               Ast.Env.ind_params := m.(Ast.Env.ind_params);
               Ast.Env.ind_bodies := map (fun b =>
                 {| Ast.Env.ind_name := b.(Ast.Env.ind_name); Ast.Env.ind_indices := b.(Ast.Env.ind_indices);

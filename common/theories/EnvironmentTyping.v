@@ -1933,6 +1933,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
       source.(ind_universes) = target.(ind_universes) ->
       All2 (fun body body' => ind_realargs body = ind_realargs body')
         source.(ind_bodies) target.(ind_bodies) ->
+      arities_decl source = arities_decl target ->
       positive_constructor Σ kn source i T ->
       positive_constructor Σ kn target i T
   }.
@@ -2174,6 +2175,8 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
         (** The variance declaration is well formed, as the syntax defines it
             ([TermUtils.inductive_variance_ok]). *)
         onVariance : inductive_variance_ok mind mdecl = true;
+        (** Recursive uniform parameters form a prefix of all parameters. *)
+        onNparsRec : mdecl.(ind_npars_rec) <= mdecl.(ind_npars);
       }.
 
     (** *** Typing of constant declarations *)
@@ -2381,6 +2384,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
   Arguments onInductives {_ _ Σ mind mdecl}.
   Arguments onParams {_ _ Σ mind mdecl}.
   Arguments onNpars {_ _ Σ mind mdecl}.
+  Arguments onNparsRec {_ _ Σ mind mdecl}.
   Arguments onVariance {_ _ Σ mind mdecl}.
 
 
@@ -2814,7 +2818,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
     @on_global_decl _ P Σ kn (InductiveDecl mdecl) ->
     @on_global_decl _ Q Σ kn (InductiveDecl (arities_decl mdecl)).
   Proof.
-    intros XP [onI onP onNP onV]. constructor; cbn.
+    intros XP [onI onP onNP onV onNR]. constructor; cbn.
     - apply Alli_map_gen. eapply Alli_impl; tea => n idecl X.
       refine {| ind_cunivs := [] |}.
       + exact X.(ind_arity_eq).
@@ -2829,6 +2833,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
     - eapply All_local_env_impl with (1 := onP). intros; apply XP => //.
     - exact onNP.
     - exact (inductive_variance_ok_arities_decl _ _ onV).
+    - exact onNR.
   Qed.
 
   Lemma on_global_env_impl_config {pc : PositivityCriterion} P Q :

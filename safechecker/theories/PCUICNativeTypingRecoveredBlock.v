@@ -57,7 +57,7 @@ Definition recovered_typing_block : NEP.mutual_inductive_body :=
          NEP.ind_ctors := fields; NEP.ind_projs := [];
          NEP.ind_relevance := body.(NT.Env.ind_relevance) |}) in
        exact {| NEP.ind_finite := md.(NT.Env.ind_finite);
-         NEP.ind_npars := md.(NT.Env.ind_npars); NEP.ind_params := params;
+         NEP.ind_npars := md.(NT.Env.ind_npars); NEP.ind_npars_rec := md.(NT.Env.ind_npars_rec); NEP.ind_params := params;
          NEP.ind_bodies := [named]; NEP.ind_universes := md.(NT.Env.ind_universes);
          NEP.ind_variance := md.(NT.Env.ind_variance) |}))))) end end).
 

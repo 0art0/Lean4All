@@ -19,7 +19,7 @@ Definition component_true := tConstruct component_bool 1 [] [].
 Definition component_bool_ctor name : constructor_body :=
   {| cstr_name := name; cstr_args := []; cstr_indices := []; cstr_type := component_B; cstr_arity := 0 |}.
 Definition component_block body : mutual_inductive_body :=
-  {| ind_finite := Finite; ind_npars := 0; ind_params := []; ind_bodies := [body];
+  {| ind_finite := Finite; ind_npars := 0; ind_npars_rec := 0; ind_params := []; ind_bodies := [body];
      ind_universes := Monomorphic_ctx; ind_variance := None |}.
 (** A parameter changes the instantiated field context of each branch. *)
 Definition component_param : inductive :=
@@ -31,7 +31,7 @@ Definition component_param_ctor name : constructor_body :=
      cstr_type := tProd component_name Sort.type1 Sort.type1 (tSort Sort.type0)
        (tProd component_name Sort.type0 Sort.type1 (tRel 0) (component_P (tRel 1))) |}.
 Definition component_param_block : mutual_inductive_body :=
-  {| ind_finite := Finite; ind_npars := 1;
+  {| ind_finite := Finite; ind_npars := 1; ind_npars_rec := 1;
      ind_params := [vass component_name Sort.type1 (tSort Sort.type0)];
      ind_bodies := [{| ind_name := "ComponentParam"; ind_indices := []; ind_sort := Sort.type1;
        ind_type := tProd component_name Sort.type1 (Sort.super Sort.type1)
@@ -110,7 +110,7 @@ Definition component_coind : inductive :=
   {| inductive_mind := (MPfile [], "ComponentCoind"); inductive_ind := 0 |}.
 Definition component_C := tInd component_coind [] [].
 Definition component_coind_block : mutual_inductive_body :=
-  {| ind_finite := CoFinite; ind_npars := 0; ind_params := [];
+  {| ind_finite := CoFinite; ind_npars := 0; ind_npars_rec := 0; ind_params := [];
      ind_bodies := [{| ind_name := "ComponentCoind"; ind_indices := []; ind_sort := Sort.type0;
        ind_type := tSort Sort.type0; ind_type_sort := Sort.type1; ind_kelim := Some IntoAny;
        ind_ctors := [{| cstr_name := "next"; cstr_args := [vass component_name Sort.type0 component_B];
@@ -175,7 +175,7 @@ Definition component_observed : inductive :=
   {| inductive_mind := (MPfile [], "ComponentObserved"); inductive_ind := 0 |}.
 Definition component_O := tInd component_observed [] [].
 Definition component_observed_block : mutual_inductive_body :=
-  {| ind_finite := CoFinite; ind_npars := 0; ind_params := [];
+  {| ind_finite := CoFinite; ind_npars := 0; ind_npars_rec := 0; ind_params := [];
      ind_bodies := [{| ind_name := "ComponentObserved"; ind_indices := []; ind_sort := Sort.type0;
        ind_type := tSort Sort.type0; ind_type_sort := Sort.type1; ind_kelim := Some IntoAny;
        ind_ctors := [{| cstr_name := "next";

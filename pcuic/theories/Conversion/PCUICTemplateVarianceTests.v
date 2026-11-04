@@ -53,7 +53,7 @@ Local Definition prod_body (args : context) : one_inductive_body :=
 
 Local Definition prod_block (v : list Variance.t) (args : context) : mutual_inductive_body :=
   {| ind_finite := Finite;
-     ind_npars := 2;
+     ind_npars := 2; ind_npars_rec := 2;
      ind_params := prod_params;
      ind_bodies := [prod_body args];
      ind_universes := Polymorphic_ctx ([nNamed "i"%bs; nNamed "j"%bs], UnivConstraintSet.empty);
@@ -99,7 +99,7 @@ Proof. vm_compute. reflexivity. Qed.
 
 Example monomorphic_variance_rejected :
   pcuic_inductive_variance_ok prod_kn
-    {| ind_finite := Finite; ind_npars := 2; ind_params := prod_params;
+    {| ind_finite := Finite; ind_npars := 2; ind_npars_rec := 2; ind_params := prod_params;
        ind_bodies := [prod_body template_args]; ind_universes := Monomorphic_ctx;
        ind_variance := Some irrelevant2 |} = false.
 Proof. vm_compute. reflexivity. Qed.
@@ -113,7 +113,7 @@ Local Definition list_params : context :=
   [vass ann (Sort.super (sType li)) (tSort (sType li))].
 Local Definition list_block (tail_instance : Instance.t) : mutual_inductive_body :=
   {| ind_finite := Finite;
-     ind_npars := 1;
+     ind_npars := 1; ind_npars_rec := 1;
      ind_params := list_params;
      ind_bodies := [
        {| ind_name := "list"%bs; ind_indices := []; ind_sort := sType li;

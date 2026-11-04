@@ -20,7 +20,7 @@ Definition arity_test_body (params : Ast.Env.context) indices s rel ty : Ast.Env
 Definition arity_test_canonical params indices := arity_test_body params indices Sort.type0 Relevant
   (template_products params (template_products indices declaration_test_type)).
 Definition arity_test_block params npars bodies : Ast.Env.mutual_inductive_body :=
-  {| Ast.Env.ind_finite := Finite; Ast.Env.ind_npars := npars;
+  {| Ast.Env.ind_finite := Finite; Ast.Env.ind_npars := npars; Ast.Env.ind_npars_rec := npars;
      Ast.Env.ind_params := params; Ast.Env.ind_bodies := bodies;
      Ast.Env.ind_universes := Monomorphic_ctx; Ast.Env.ind_variance := None |}.
 Definition arity_test_run := direct_arities [] (template_constraint_universes UnivConstraintSet.empty)

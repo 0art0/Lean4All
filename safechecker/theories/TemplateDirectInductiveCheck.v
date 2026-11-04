@@ -31,7 +31,7 @@ Definition direct_finished_body (signature : template_inductive_signature)
 Definition direct_finished_block (signature : template_mutual_signature)
     (bodies : list Ast.Env.one_inductive_body) : Ast.Env.mutual_inductive_body :=
   {| Ast.Env.ind_finite := signature.(signature_finite);
-     Ast.Env.ind_npars := signature.(signature_npars);
+     Ast.Env.ind_npars := signature.(signature_npars); Ast.Env.ind_npars_rec := signature.(signature_npars_rec);
      Ast.Env.ind_params := signature.(signature_params);
      Ast.Env.ind_bodies := bodies;
      Ast.Env.ind_universes := signature.(signature_universes);

@@ -31,7 +31,7 @@ Definition direct_source_finished_body m kn i (signature : one_inductive_body)
 Definition direct_source_finished_block (signature : mutual_inductive_body)
     (bodies : list one_inductive_body) : mutual_inductive_body :=
   {| ind_finite := signature.(ind_finite);
-     ind_npars := signature.(ind_npars);
+     ind_npars := signature.(ind_npars); ind_npars_rec := signature.(ind_npars_rec);
      ind_params := signature.(ind_params);
      ind_bodies := bodies;
      ind_universes := signature.(ind_universes);
@@ -243,7 +243,8 @@ Proof.
   - now rw env.
   - now rw env.
   - now rw env.
-  - exact (positive_constructor_complete Σ kn md (direct_source_finished_block md bodies) i _ eq_refl arities positive).
+  - exact (positive_constructor_complete Σ kn md (direct_source_finished_block md bodies) i _ eq_refl arities
+      (eq_sym (direct_finished_block_arities md bodies same)) positive).
   - exact lets.
 Qed.
 
@@ -292,6 +293,7 @@ Proof.
   - exact (onParams arities).
   - exact (onNpars arities).
   - exact variance.
+  - exact (onNparsRec arities).
 Qed.
 
 Lemma direct_finished_block_erasure kn md bodies checked

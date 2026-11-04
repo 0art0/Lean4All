@@ -18,33 +18,12 @@ From MetaRocq.SafeChecker Require Import TemplateNestedPositivity
  TemplateNestedPositivityTypedUniform TemplateNestedPositivityAbstractionCandidates
  TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts TemplateDirectPositivity
  PartialFixpoint PartialFixpointGraph.
+From MetaRocq.SafeChecker Require Export TemplateUniformityPrimitives.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 
-Definition nested_source_sort_with(run:forall q,partial(template_split_response q)) Γ t:=
- p_bind(run(split_local(request_infer Γ t)))(fun inferred=>
- match inferred with
- | Some A=>run(split_local(request_sort Γ A))
- | None=>p_ret None
- end).
-Definition nested_typed_abstraction_request:=Ast.Env.context*(list Ast.term*Ast.term).
-Definition nested_typed_abstraction_response(_:nested_typed_abstraction_request):=option Ast.term.
-Definition nested_typed_abstraction_call {C} Γ parameters t
- (next:option Ast.term->orec nested_typed_abstraction_request nested_typed_abstraction_response C):=
- @o_rec nested_typed_abstraction_request nested_typed_abstraction_response C(Γ,(parameters,t))next.
-Fixpoint nested_typed_abstraction_args Γ parameters args:
- orec nested_typed_abstraction_request nested_typed_abstraction_response(option(list Ast.term)):=
- match args with
- | []=>o_ret(Some [])
- | t::args=>nested_typed_abstraction_call Γ parameters t(fun result=>
-   match result with
-   | None=>o_ret None
-   | Some t=>orec_bind(nested_typed_abstraction_args Γ parameters args)
-     (fun results=>o_ret(option_map(cons t)results))
-   end)
- end.
 Definition nested_typed_abstraction_nonproof declarations
  (run:forall q,partial(template_split_response q))owner marker u nrec Γ parameters t:
  orec nested_typed_abstraction_request nested_typed_abstraction_response(option Ast.term):=

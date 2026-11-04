@@ -48,7 +48,7 @@ Definition nested_test_body (params : context) (ctors : list constructor_body) :
      ind_type_sort := Sort.type1; ind_kelim := Some IntoAny;
      ind_ctors := ctors; ind_projs := []; ind_relevance := Relevant |}.
 Definition nested_test_block params body : mutual_inductive_body :=
-  {| ind_finite := Finite; ind_npars := context_assumptions params;
+  {| ind_finite := Finite; ind_npars := context_assumptions params; ind_npars_rec := context_assumptions params;
      ind_params := params; ind_bodies := [body]; ind_universes := Monomorphic_ctx;
      ind_variance := None |}.
 Definition nested_test_outer_body := nested_test_body [] [].

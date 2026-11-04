@@ -39,7 +39,7 @@ Definition application_field_test_body:Ast.Env.one_inductive_body:=
    Ast.Env.ind_kelim:=IntoAny;Ast.Env.ind_ctors:=[application_field_test_constructor];
    Ast.Env.ind_projs:=[];Ast.Env.ind_relevance:=Relevant|}.
 Definition application_field_test_block:Ast.Env.mutual_inductive_body:=
- {|Ast.Env.ind_finite:=Finite;Ast.Env.ind_npars:=2;Ast.Env.ind_params:=application_field_test_params;
+ {|Ast.Env.ind_finite:=Finite;Ast.Env.ind_npars:=2; Ast.Env.ind_npars_rec := 2;Ast.Env.ind_params:=application_field_test_params;
    Ast.Env.ind_bodies:=[application_field_test_body];Ast.Env.ind_universes:=Monomorphic_ctx;
    Ast.Env.ind_variance:=None|}.
 Definition application_field_test_declarations:=

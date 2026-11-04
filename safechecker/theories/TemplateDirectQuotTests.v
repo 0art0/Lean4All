@@ -58,7 +58,7 @@ Definition eq_body : Ast.Env.one_inductive_body :=
      Ast.Env.ind_kelim := IntoSProp; Ast.Env.ind_ctors := [eq_refl_ctor]; Ast.Env.ind_projs := [];
      Ast.Env.ind_relevance := Irrelevant |}.
 Definition eq_decl : Ast.Env.mutual_inductive_body :=
-  {| Ast.Env.ind_finite := Finite; Ast.Env.ind_npars := 2; Ast.Env.ind_params := eq_params;
+  {| Ast.Env.ind_finite := Finite; Ast.Env.ind_npars := 2; Ast.Env.ind_npars_rec := 2; Ast.Env.ind_params := eq_params;
      Ast.Env.ind_bodies := [eq_body];
      Ast.Env.ind_universes := Polymorphic_ctx ([nAnon], UnivConstraintSet.empty);
      Ast.Env.ind_variance := None |}.
@@ -75,7 +75,7 @@ Definition bool_body : Ast.Env.one_inductive_body :=
      Ast.Env.ind_ctors := [bool_ctor "true"; bool_ctor "false"]; Ast.Env.ind_projs := [];
      Ast.Env.ind_relevance := Relevant |}.
 Definition bool_decl : Ast.Env.mutual_inductive_body :=
-  {| Ast.Env.ind_finite := Finite; Ast.Env.ind_npars := 0; Ast.Env.ind_params := [];
+  {| Ast.Env.ind_finite := Finite; Ast.Env.ind_npars := 0; Ast.Env.ind_npars_rec := 0; Ast.Env.ind_params := [];
      Ast.Env.ind_bodies := [bool_body]; Ast.Env.ind_universes := Monomorphic_ctx;
      Ast.Env.ind_variance := None |}.
 

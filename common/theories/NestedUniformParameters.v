@@ -853,6 +853,75 @@ Module NestedUniformParameters
       - eapply comparison_abstractions_uniform_block; eassumption.
     Qed.
   End Declarations.
+  (** Constructor checking supplies the parameter telescope separately from
+      the source certificate. The certificate is checked in the staged
+      arity environment, where all mutual heads are available. *)
+  Section ConstructorUniformity.
+    Context {red : PositivityReduction}.
+    Context (cmp : global_env_ext -> context -> conv_pb -> term -> term -> term -> Type).
+
+    Definition constructor_uniform_source (Σ : global_env_ext) kn md :=
+      uniform_source (arities_env Σ kn md) kn (abstract_ind_instance md)
+        (uniform_block_head kn md)
+        (nested_comparison_nonproof cmp (arities_env Σ kn md))
+        (fun Γ arg formal => ∑ A, cmp (arities_env Σ kn md) Γ Conv arg formal A)
+        md.(ind_npars_rec)
+        (firstn md.(ind_npars_rec) (to_extended_list (smash_context [] md.(ind_params))))
+        (smash_context [] md.(ind_params)).
+
+    Definition constructor_uniform (Σ : global_env_ext) kn md T :=
+      ∑ source s, Box (T = it_mkProd_or_LetIn md.(ind_params) s source) *
+        constructor_uniform_source Σ kn md (expand_lets md.(ind_params) source).
+
+    Definition uniform_comparison_positivity_criterion : PositivityCriterion :=
+      {| positive_constructor Σ kn md i T :=
+          comparison_positive_constructor cmp Σ kn md i [] T *
+          constructor_uniform Σ kn md T |}.
+
+    Lemma constructor_uniform_impl Σ Σ' kn md T
+        (comparisons : forall Γ pb t u A,
+          cmp (arities_env Σ kn md) Γ pb t u A ->
+          cmp (arities_env Σ' kn md) Γ pb t u A)
+        (reductions : forall Γ t u,
+          positivity_red (arities_env Σ kn md) Γ t u ->
+          positivity_red (arities_env Σ' kn md) Γ t u) :
+      constructor_uniform Σ kn md T -> constructor_uniform Σ' kn md T.
+    Proof.
+      intros [tail [s [shape checked]]]. exists tail, s. split; [exact shape|].
+      eapply uniform_source_impl; [| | | |exact checked].
+      - intros ind head. exact head.
+      - intros Γ t [A [sort [[termtype sorttype] nonproof]]].
+        exists A, sort. split; [split|]; [now apply comparisons|now apply comparisons|exact nonproof].
+      - intros Γ t u [A compared]. exists A. now apply comparisons.
+      - exact reductions.
+    Qed.
+
+    Lemma constructor_uniform_arities Σ kn source target T
+        (same : arities_decl source = arities_decl target) :
+      constructor_uniform Σ kn source T -> constructor_uniform Σ kn target T.
+    Proof.
+      pose proof (f_equal ind_params same) as parameters.
+      pose proof (f_equal ind_npars_rec same) as count.
+      pose proof (f_equal abstract_ind_instance same) as instance.
+      pose proof (f_equal (fun md => #|md.(ind_bodies)|) same) as members.
+      cbn [arities_decl] in parameters, count.
+      change (abstract_ind_instance source = abstract_ind_instance target) in instance.
+      cbn [arities_decl] in members. rw !length_map in members.
+      assert (environment : arities_env Σ kn source = arities_env Σ kn target).
+      { unfold arities_env. now rw same. }
+      intros [tail [s [[shape] checked]]]. exists tail, s. split.
+      - constructor. now rw -parameters.
+      - unfold constructor_uniform_source in *.
+        rw -parameters -count -instance -environment.
+        eapply uniform_source_impl; [| | | |exact checked].
+        + intros ind [valid]. constructor. unfold uniform_block_head in *.
+          destruct valid as [name index]. split; [exact name|now rw -members].
+        + intros Γ t nonproof. exact nonproof.
+        + intros Γ t u compared. exact compared.
+        + intros Γ t u reduced. exact reduced.
+    Qed.
+  End ConstructorUniformity.
+
   Section CertifiedOpening.
     Context {positivity_reduction : PositivityReduction}.
     Context (cmp : global_env_ext -> context -> conv_pb -> term -> term -> term -> Type).

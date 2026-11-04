@@ -141,7 +141,7 @@ Definition annotate_body kn ninds npars u (b : NT.Env.one_inductive_body) : NEP.
     NEP.ind_ctors := map (annotate_constructor kn ninds npars u) b.(NT.Env.ind_ctors);
     NEP.ind_projs := []; NEP.ind_relevance := b.(NT.Env.ind_relevance) |}.
 Definition annotate_block kn (md : NT.Env.mutual_inductive_body) : NEP.mutual_inductive_body :=
- {| NEP.ind_finite := md.(NT.Env.ind_finite); NEP.ind_npars := md.(NT.Env.ind_npars);
+ {| NEP.ind_finite := md.(NT.Env.ind_finite); NEP.ind_npars := md.(NT.Env.ind_npars); NEP.ind_npars_rec := md.(NT.Env.ind_npars_rec);
     NEP.ind_params := map annotate_decl md.(NT.Env.ind_params);
     NEP.ind_bodies := map (annotate_body kn #|md.(NT.Env.ind_bodies)| md.(NT.Env.ind_npars)
       (Instance.of_level_instance (Universes.abstract_instance md.(NT.Env.ind_universes)))) md.(NT.Env.ind_bodies);
@@ -173,7 +173,7 @@ Definition annotate_global (d : kername * NT.Env.global_decl) : kername * NEP.gl
  | Some cached => cached | None => (annotate_global_uncached d).2 end).
 Definition typing_block := Eval vm_compute in
  match native_block with Some md => annotate_block native_owner.(inductive_mind) md
- | None => NEP.Build_mutual_inductive_body Finite 0 [] [] Monomorphic_ctx None end.
+ | None => NEP.Build_mutual_inductive_body Finite 0 0 [] [] Monomorphic_ctx None end.
 Definition typing_environment : NEP.global_env :=
  {| NEP.universes := native_env.(NT.Env.universes);
     NEP.declarations := map annotate_global (filter (fun d => negb (eqb d.1 native_owner.(inductive_mind))) native_env.(NT.Env.declarations));

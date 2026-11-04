@@ -1137,7 +1137,7 @@ Global Instance subst_instance_inductive_body : UnivSubst one_inductive_body
 
 Definition map_mutual_inductive_body' fu f mib :=
   {| ind_finite := mib.(ind_finite);
-     ind_npars := mib.(ind_npars);
+     ind_npars := mib.(ind_npars); ind_npars_rec := mib.(ind_npars_rec);
      ind_params := map_context_su fu f mib.(ind_params);
      ind_bodies := List.map (map_one_inductive_body' fu f) mib.(ind_bodies);
      ind_universes := mib.(ind_universes);

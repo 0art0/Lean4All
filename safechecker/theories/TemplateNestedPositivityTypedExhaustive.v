@@ -15,35 +15,11 @@ From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateIndCheck TemplateConversion TemplateConversionTwoContexts TemplateConversionBackend TemplateDirectConversionModel
  TemplateNestedPositivity TemplateNestedPositivityExhaustive TemplateNestedPositivityTypedCandidates
  PartialFixpoint PartialFixpointGraph TemplateConversionFoundations.
+From MetaRocq.SafeChecker Require Export TemplateUniformityPrimitives.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool.
 Local Open Scope type_scope.
 
-(** Expand parameter definitions in every retained assumption's type, matching
-    the let expansion used to construct the original constructor source. *)
-Fixpoint nested_typed_parameter_context(params:Ast.Env.context):Ast.Env.context:=
- match params with
- | []=>[]
- | d::params=>match d.(TemplateBasicAst.decl_body)with
-   | Some _=>nested_typed_parameter_context params
-   | None=>TemplateBasicAst.mkdecl d.(TemplateBasicAst.decl_name)None(template_expand_lets params d.(TemplateBasicAst.decl_type))::
-     nested_typed_parameter_context params
-   end
- end.
-(** The reader needs the prefix's primitive registrations as well as its
-    constraints. Quotient names are read from the translated declarations. *)
-Record nested_positivity_environment := {
- nested_global_constraints : UnivConstraintSet.t;
- nested_retroknowledge : Retroknowledge.t
-}.
-Definition nested_positivity_environment_of (Σ : global_env) :=
- {| nested_global_constraints := global_constraints Σ;
-    nested_retroknowledge := Σ.(retroknowledge) |}.
-Definition nested_typed_container_reader declarations environment(md:Ast.Env.mutual_inductive_body):=
- let universes:=template_environment_universes(UnivConstraintSet.union
-   (constraints_of_udecl md.(Ast.Env.ind_universes)) environment.(nested_global_constraints))
-   environment.(nested_retroknowledge) (template_quot_names_of declarations) in
- @template_backend_run declarations universes(template_completed_backend declarations universes).
 (** Keep the same abstract universe declaration and registered primitives as
     the certified source reader. *)
 Lemma nested_typed_container_reader_environment declarations (Σ:global_env) md

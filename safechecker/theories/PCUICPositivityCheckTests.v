@@ -32,7 +32,7 @@ Definition test_body : one_inductive_body :=
 
 Definition test_mdecl : mutual_inductive_body :=
   {| ind_finite := Finite;
-     ind_npars := 0;
+     ind_npars := 0; ind_npars_rec := 0;
      ind_params := [];
      ind_bodies := [test_body];
      ind_universes := Monomorphic_ctx;

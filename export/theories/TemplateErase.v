@@ -536,7 +536,7 @@ Definition ibody_erased (b b' : one_inductive_body) : Prop :=
 Definition mib_erased (m m' : mutual_inductive_body) : Prop :=
   ind_finite m = ind_finite m' /\ ind_npars m = ind_npars m' /\ ctx_erased (ind_params m) (ind_params m') /\
   Forall2 ibody_erased (ind_bodies m) (ind_bodies m') /\
-  univdecl_equiv (ind_universes m) (ind_universes m') /\ ind_variance m = ind_variance m'.
+  univdecl_equiv (ind_universes m) (ind_universes m') /\ ind_variance m = ind_variance m' /\ ind_npars_rec m = ind_npars_rec m'.
 
 Definition cst_erased (c c' : constant_body) : Prop :=
   erased (cst_type c) (cst_type c') /\ oterm_erased (cst_body c) (cst_body c') /\
@@ -664,9 +664,9 @@ Qed.
 Lemma mib_norm_erased m m' : exportable_decl (InductiveDecl m) = true -> exportable_decl (InductiveDecl m') = true ->
   mib_equiv (map_mib_terms norm_term m) (map_mib_terms norm_term m') <-> mib_erased m m'.
 Proof.
-  destruct m as [fin np ps bs u var], m' as [fin' np' ps' bs' u' var'];
+  destruct m as [fin np nr ps bs u var], m' as [fin' np' nr' ps' bs' u' var'];
     unfold exportable_decl, mib_equiv, mib_erased, map_mib_terms;
-    cbn [ind_finite ind_npars ind_params ind_bodies ind_universes ind_variance].
+    cbn [ind_finite ind_npars ind_npars_rec ind_params ind_bodies ind_universes ind_variance].
   intros h h'. split_hyps.
   rewrite <- ctx_norm_erased, <- (map_eq_erased (map_ibody_terms norm_term) exportable_ibody ibody_erased);
     auto using ibody_norm_erased.

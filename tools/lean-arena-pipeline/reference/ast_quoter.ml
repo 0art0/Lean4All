@@ -306,9 +306,9 @@ struct
       ind_projs = projs;
       ind_relevance = relevance }
 
-  let mk_mutual_inductive_body finite npars params inds uctx variance =
+  let mk_mutual_inductive_body finite npars npars_rec params inds uctx variance =
     {ind_finite = finite;
-     ind_npars = npars; ind_params = params; ind_bodies = inds;
+     ind_npars = npars; ind_npars_rec = npars_rec; ind_params = params; ind_bodies = inds;
      ind_universes = uctx; ind_variance = variance}
 
   let mk_constant_body ty tm uctx rel =

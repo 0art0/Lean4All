@@ -31,7 +31,7 @@ Definition kn (s : ident) : kername := (MPfile ["AxiomExamples"], s).
 (** [Inductive eq (A : Type) (x : A) : A -> Prop := eq_refl : eq A x x], or
     Lean's [Eq] when [s] is [SProp]. *)
 Definition eq_block_at (s sA : sort) :=
-  {| ind_finite := Finite; ind_npars := 2;
+  {| ind_finite := Finite; ind_npars := 2; ind_npars_rec := 2;
      ind_params := [vass g_name s0 (tRel 0); vass g_name s1 (tSort sA)];
      ind_bodies :=
        [{| ind_name := "eq"; ind_indices := [vass g_name s0 (tRel 1)]; ind_sort := s;
@@ -46,7 +46,7 @@ Definition eq_block (s : sort) := eq_block_at s s0.
 (** A block of propositions [I (A B : Prop)] with one constructor whose two
     arguments have the types [a] and [b]. *)
 Definition two_field_block (name : ident) (a b : term) :=
-  {| ind_finite := Finite; ind_npars := 2;
+  {| ind_finite := Finite; ind_npars := 2; ind_npars_rec := 2;
      ind_params := [vass g_name s1 (tSort sProp); vass g_name s1 (tSort sProp)];
      ind_bodies :=
        [{| ind_name := name; ind_indices := []; ind_sort := sProp;
@@ -283,7 +283,7 @@ Definition not_kn := kn "not".
 
 (** [or] with [or_introl : A -> or A B] and [or_intror : B -> or A B]. *)
 Definition or_block :=
-  {| ind_finite := Finite; ind_npars := 2;
+  {| ind_finite := Finite; ind_npars := 2; ind_npars_rec := 2;
      ind_params := [vass g_name s1 (tSort sProp); vass g_name s1 (tSort sProp)];
      ind_bodies :=
        [{| ind_name := "or"; ind_indices := []; ind_sort := sProp;
@@ -297,7 +297,7 @@ Definition or_block :=
      ind_universes := Monomorphic_ctx; ind_variance := None |}.
 
 Definition False_block :=
-  {| ind_finite := Finite; ind_npars := 0; ind_params := [];
+  {| ind_finite := Finite; ind_npars := 0; ind_npars_rec := 0; ind_params := [];
      ind_bodies :=
        [{| ind_name := "False"; ind_indices := []; ind_sort := sProp;
            ind_type := g_dummy; ind_type_sort := s1; ind_kelim := Some IntoAny;
@@ -345,7 +345,7 @@ Definition inhabited_kn := kn "inhabited".
     the real declarations. *)
 Definition nonempty_block_gen (s sA : sort) (kelim : allowed_eliminations) (args : context) (idx : context)
     (ctors_extra : list constructor_body) :=
-  {| ind_finite := Finite; ind_npars := 1;
+  {| ind_finite := Finite; ind_npars := 1; ind_npars_rec := 1;
      ind_params := [vass g_name s1 (tSort sA)];
      ind_bodies :=
        [{| ind_name := "Nonempty"; ind_indices := idx; ind_sort := s;
@@ -448,7 +448,7 @@ Definition sig_kn := kn "sig".
 (** [ex] ([s] is [Prop]) and [sig] ([s] is [Type]): [I (A : Type) (P : A ->
     Prop) : s := intro : forall x : A, P x -> I A P]. *)
 Definition sigma_block (name : ident) (s : sort) (kelim : allowed_eliminations) (sP : sort) :=
-  {| ind_finite := Finite; ind_npars := 2;
+  {| ind_finite := Finite; ind_npars := 2; ind_npars_rec := 2;
      ind_params := [vass g_name s1 (prod s0 s1 (tRel 0) (tSort sP)); vass g_name s1 Type_];
      ind_bodies :=
        [{| ind_name := name; ind_indices := []; ind_sort := s;

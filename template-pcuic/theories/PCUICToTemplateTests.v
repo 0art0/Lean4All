@@ -175,7 +175,7 @@ Definition ib : PE.one_inductive_body :=
      PE.ind_type := A; PE.ind_type_sort := Sort.type1; PE.ind_kelim := Some IntoAny;
      PE.ind_ctors := [constructor]; PE.ind_projs := []; PE.ind_relevance := Relevant |}.
 Definition mb : PE.mutual_inductive_body :=
-  {| PE.ind_finite := Finite; PE.ind_npars := 0; PE.ind_params := [];
+  {| PE.ind_finite := Finite; PE.ind_npars := 0; PE.ind_npars_rec := 0; PE.ind_params := [];
      PE.ind_bodies := [ib]; PE.ind_universes := Monomorphic_ctx; PE.ind_variance := None |}.
 
 Example global_inductive_retains_other_universe_instances :

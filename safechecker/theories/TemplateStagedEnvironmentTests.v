@@ -16,7 +16,7 @@ Definition staged_test_body params indices s : template_inductive_signature :=
      signature_type := direct_abstract_type (indices ++ params) (Ast.tSort s);
      signature_relevance := relevance_of_sort s |}.
 Definition staged_test_block params bodies univs : template_mutual_signature :=
-  {| signature_finite := Finite; signature_npars := template_assumptions params;
+  {| signature_finite := Finite; signature_npars := template_assumptions params; signature_npars_rec := template_assumptions params;
      signature_params := params; signature_bodies := bodies;
      signature_universes := univs; signature_variance := None |}.
 Definition staged_test_box := staged_test_block [heads_parameter]
@@ -125,7 +125,7 @@ Example staged_constant_in_completed_prefix :
 Proof. first [reflexivity | apply eqb_eq; vm_compute; reflexivity | vm_compute; reflexivity]. Qed.
 
 Definition staged_test_projection_block : Ast.Env.mutual_inductive_body :=
-  {| Ast.Env.ind_finite := Finite; Ast.Env.ind_npars := 1; Ast.Env.ind_params := [heads_parameter];
+  {| Ast.Env.ind_finite := Finite; Ast.Env.ind_npars := 1; Ast.Env.ind_npars_rec := 1; Ast.Env.ind_params := [heads_parameter];
      Ast.Env.ind_bodies :=
        [{| Ast.Env.ind_name := "Record"; Ast.Env.ind_indices := []; Ast.Env.ind_sort := Sort.type0;
            Ast.Env.ind_type := Ast.tProd heads_name (Ast.tSort Sort.type0) (Ast.tSort Sort.type0);

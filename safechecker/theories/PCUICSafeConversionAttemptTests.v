@@ -60,7 +60,7 @@ Definition attempt_poly_sort := sType (Universe.make (LevelExpr.make (Level.lvar
 Definition attempt_poly_ind : inductive :=
   {| inductive_mind := (MPfile [], "AttemptPoly"); inductive_ind := 0 |}.
 Definition attempt_poly_block : mutual_inductive_body :=
-  {| ind_finite := Finite; ind_npars := 1;
+  {| ind_finite := Finite; ind_npars := 1; ind_npars_rec := 1;
      ind_params := [vass component_name (Sort.super attempt_poly_sort) (tSort attempt_poly_sort)];
      ind_bodies := [{| ind_name := "AttemptPoly"; ind_indices := []; ind_sort := attempt_poly_sort;
        ind_type := tProd component_name (Sort.super attempt_poly_sort) (Sort.super attempt_poly_sort)

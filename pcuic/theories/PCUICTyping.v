@@ -633,8 +633,8 @@ Lemma on_inductive_arities `{cf : checker_flags} {gc : GuardChecker} {Σ mind md
   on_inductive (lift_typing typing) Σ mind mdecl ->
   on_inductive (lift_typing typing) Σ mind (arities_decl mdecl).
 Proof.
-  intros [onI onP onN onV]. constructor;
-    [|exact onP|exact onN|exact (pcuic_inductive_variance_ok_arities_decl _ _ onV)].
+  intros [onI onP onN onV onNR]. constructor;
+    [|exact onP|exact onN|exact (pcuic_inductive_variance_ok_arities_decl _ _ onV)|exact onNR].
   cbn. apply forall_nth_error_Alli. intros i x hx.
   rw nth_error_map in hx.
   destruct (nth_error mdecl.(ind_bodies) i) as [idecl|] eqn:e; cbn in hx;

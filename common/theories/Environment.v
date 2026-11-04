@@ -504,6 +504,8 @@ Derive NoConfusion EqDec for quot_kind.
     (** Number of parameters (including non-uniform ones), _without_ counting let-in parameters.
         This should be equal to `context_assumptions ind_params`. *)
     ind_npars : nat;
+    (** Certified prefix of recursively uniform parameter assumptions. *)
+    ind_npars_rec : nat;
     (** Context of parameters (including non-uniform ones), _with_ let-in parameters. *)
     ind_params : context;
     (** Components of the mutual inductive block. Order is important. *)
@@ -1419,7 +1421,7 @@ Derive NoConfusion EqDec for quot_kind.
 
   Definition arities_decl (mdecl : mutual_inductive_body) :=
     {| ind_finite := mdecl.(ind_finite);
-       ind_npars := mdecl.(ind_npars);
+       ind_npars := mdecl.(ind_npars); ind_npars_rec := mdecl.(ind_npars_rec);
        ind_params := mdecl.(ind_params);
        ind_bodies := map arities_body mdecl.(ind_bodies);
        ind_universes := mdecl.(ind_universes);
@@ -1440,9 +1442,9 @@ Derive NoConfusion EqDec for quot_kind.
 
   Definition map_mutual_inductive_body f m :=
     match m with
-    | Build_mutual_inductive_body finite ind_npars ind_pars ind_bodies ind_universes ind_variance =>
+    | Build_mutual_inductive_body finite ind_npars ind_npars_rec ind_pars ind_bodies ind_universes ind_variance =>
       let pars := fold_context_k f ind_pars in
-      Build_mutual_inductive_body finite ind_npars pars
+      Build_mutual_inductive_body finite ind_npars ind_npars_rec pars
                                   (map (map_one_inductive_body (context_assumptions pars) f) ind_bodies)
                                   ind_universes ind_variance
     end.

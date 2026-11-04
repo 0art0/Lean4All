@@ -447,7 +447,7 @@ Definition kernel_name_body kn ninds npars u (b : one_inductive_body) : one_indu
 (** Every constructor of a block with its references to the block named,
     at the block's own universe instance, as the checker names them. *)
 Definition kernel_name_mib kn (m : mutual_inductive_body) : mutual_inductive_body :=
-  {| ind_finite := m.(ind_finite); ind_npars := m.(ind_npars); ind_params := m.(ind_params);
+  {| ind_finite := m.(ind_finite); ind_npars := m.(ind_npars); ind_npars_rec := m.(ind_npars_rec); ind_params := m.(ind_params);
      ind_bodies := map (kernel_name_body kn #|m.(ind_bodies)| #|m.(ind_params)|
        (Instance.of_level_instance (abstract_instance m.(ind_universes)))) m.(ind_bodies);
      ind_universes := m.(ind_universes); ind_variance := m.(ind_variance) |}.
@@ -642,7 +642,7 @@ Proof.
   revert hparams hbodies.
   unfold kernel_inductive_view, kernel_signature_view, direct_finished_block, direct_arity_block.
   kvcbn. rewrite kv_bodies_map. intros hparams%kernel_ctx_eqb_eq hbodies.
-  destruct m as [fin np ps bs us var]; kvcbn in hparams; kvcbn in hbodies; kvcbn.
+  destruct m as [fin np nr ps bs us var]; kvcbn in hparams; kvcbn in hbodies; kvcbn.
   f_equal; [exact hparams|]. eapply kv_bodies_plain; [|exact hbodies].
   intros b. repeat split.
 Qed.

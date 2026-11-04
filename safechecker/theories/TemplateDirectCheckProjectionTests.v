@@ -23,7 +23,7 @@ Definition projection_field A : Ast.Env.projection_body :=
 Definition projection_declaration params sort ctors projs : Ast.Env.global_decl :=
   Ast.Env.InductiveDecl
     {| Ast.Env.ind_finite := Finite;
-       Ast.Env.ind_npars := template_assumptions params;
+       Ast.Env.ind_npars := template_assumptions params; Ast.Env.ind_npars_rec := template_assumptions params;
        Ast.Env.ind_params := params;
        Ast.Env.ind_bodies :=
          [{| Ast.Env.ind_name := "DirectRecord";

@@ -119,7 +119,7 @@ Definition obstruction_phantom_body : one_inductive_body :=
      ind_type_sort := Sort.type1; ind_kelim := Some IntoAny;
      ind_ctors := [nullary_constructor]; ind_projs := []; ind_relevance := Relevant |}.
 Definition obstruction_phantom : mutual_inductive_body :=
-  {| ind_finite := Finite; ind_npars := 1; ind_params := [obstruction_parameter];
+  {| ind_finite := Finite; ind_npars := 1; ind_npars_rec := 1; ind_params := [obstruction_parameter];
      ind_bodies := [obstruction_phantom_body]; ind_universes := Monomorphic_ctx; ind_variance := None |}.
 Definition obstruction_F := tProd obstruction_name Sort.type1 Sort.type1 obstruction_type obstruction_type.
 Definition obstruction_parameters := [vass obstruction_name Sort.type1 obstruction_F].
@@ -137,7 +137,7 @@ Definition obstruction_body : one_inductive_body :=
      ind_type_sort := Sort.type1; ind_kelim := Some IntoAny;
      ind_ctors := [obstruction_constructor]; ind_projs := []; ind_relevance := Relevant |}.
 Definition obstruction_block : mutual_inductive_body :=
-  {| ind_finite := Finite; ind_npars := 1; ind_params := obstruction_parameters;
+  {| ind_finite := Finite; ind_npars := 1; ind_npars_rec := 1; ind_params := obstruction_parameters;
      ind_bodies := [obstruction_body]; ind_universes := Monomorphic_ctx; ind_variance := None |}.
 Definition obstruction_source := uniform_constructor_source (obstruction_kn "hidden")
   obstruction_block 0 obstruction_body obstruction_constructor.

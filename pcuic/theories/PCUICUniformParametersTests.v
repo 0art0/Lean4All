@@ -136,7 +136,7 @@ Section MutualMembers.
        ind_kelim := Some IntoAny; ind_ctors := [nullary_constructor];
        ind_projs := []; ind_relevance := Relevant |}.
   Definition mutual_block : mutual_inductive_body :=
-    {| ind_finite := Finite; ind_npars := 0; ind_params := [];
+    {| ind_finite := Finite; ind_npars := 0; ind_npars_rec := 0; ind_params := [];
        ind_bodies := [nullary_body; nullary_body];
        ind_universes := Monomorphic_ctx; ind_variance := None |}.
 
