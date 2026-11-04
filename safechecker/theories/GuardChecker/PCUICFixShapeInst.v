@@ -267,7 +267,7 @@ Proof.
   destruct (peel_lambdas body) as [nrest core] eqn:ep.
   destruct (strip_prods_s nrest T2 sB) as [[[Δr B'] sB']|] eqn:er; cbn [obind]; [|intros; discriminate].
   have hr := strip_prods_s_length _ _ _ _ _ _ er.
-  destruct core as [| | | | | | | | | | | ci p c brs | | | |]; try (intros; discriminate).
+  destruct core as [| | | | | | | | | | | | ci p c brs | | | |]; try (intros; discriminate).
   destruct c as [i| | | | | | | | | | | | | | |]; try (intros; discriminate).
   destruct ((i =? nrest) && (ci_ind ci == ind)) eqn:eci; [|intros; discriminate].
   rw (peel_lambdas_inst _ _ _ _ _ _ _ ep). cbn [obind].

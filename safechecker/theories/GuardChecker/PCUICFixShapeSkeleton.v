@@ -187,7 +187,7 @@ Proof.
   have h := strip_prods_skeleton (rarg d) (dtype d).
   destruct (strip_prods (rarg d) (annotation_skeleton (dtype d))) as [[Δ T]|],
     (strip_prods (rarg d) (dtype d)) as [[Δ' T']|]; cbn in h; try discriminate; [|reflexivity].
-  injection h as ->. destruct T' as [| | | |? ? ? A B| | | | | | | | | | |]; try reflexivity.
+  injection h as ->. destruct T' as [| | | | |? ? ? A B| | | | | | | | | | |]; try reflexivity.
   destruct A; reflexivity.
 Qed.
 
@@ -207,7 +207,7 @@ Proof.
   have h := strip_prods_nl_snd (rarg d) (dtype d).
   destruct (strip_prods (rarg d) (nl (dtype d))) as [[Δ T]|],
     (strip_prods (rarg d) (dtype d)) as [[Δ' T']|]; cbn in h; try discriminate; [|reflexivity].
-  injection h as ->. destruct T' as [| | | |? ? ? A B| | | | | | | | | | |]; try reflexivity.
+  injection h as ->. destruct T' as [| | | | |? ? ? A B| | | | | | | | | | |]; try reflexivity.
   destruct A; reflexivity.
 Qed.
 

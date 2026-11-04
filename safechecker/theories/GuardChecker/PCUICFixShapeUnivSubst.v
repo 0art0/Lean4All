@@ -146,7 +146,7 @@ Section UnivSubst.
     rw (strip_lambdas_si _ _ _ eb). cbn [obind].
     destruct (peel_lambdas body) as [nrest core] eqn:ep.
     destruct (strip_prods_s nrest T2 sB) as [[[Δr B'] sB']|] eqn:er; cbn [obind]; [|intros; discriminate].
-    destruct core as [| | | | | | | | | | | ci p c brs | | | |]; try (intros; discriminate).
+    destruct core as [| | | | | | | | | | | | ci p c brs | | | |]; try (intros; discriminate).
     destruct c as [i| | | | | | | | | | | | | | |]; try (intros; discriminate).
     destruct ((i =? nrest) && (ci_ind ci == ind)) eqn:eci; [|intros; discriminate].
     rw (peel_lambdas_si _ _ _ _ _ _ ep). cbn [obind].
