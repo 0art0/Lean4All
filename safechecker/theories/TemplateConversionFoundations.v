@@ -1739,8 +1739,8 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 (** Product components can have different assigned universe sorts. Thus a
     component comparison must not assume the right component already has
     the left component's type before accepting it. *)
-(** Converting products relates their domains, and their codomains only by
-    a chain: lifts can move the codomain sort. For instance
+(** Converting products relates their domains and their codomains only by
+    chains: lifts can move both binder sorts. For instance
     [tProd na Type5 Type0 Type4 nat] and
     [tProd na Type5 Type1 Type4 (tUp Type0 Type1 nat)] are convertible at
     [Type5], while [nat] and [tUp Type0 Type1 nat] are not convertible. *)
@@ -1749,7 +1749,7 @@ Theorem template_products_conversion_parts {Γ na na' sa sa' sb sb' A A' B B' T 
   (right : typing Σ Γ (tProd na' sa' sb' A' B') U) :
   ∥ cumulSpec0 typing Σ Γ Conv (tProd na sa sb A B) (tProd na' sa' sb' A' B') T ∥ ->
   eq_binder_annot na na' /\
-    ∥ cumulSpec0 typing Σ Γ Conv A A' (tSort sa) ∥ /\
+    ∥ PCUICConversionChain.Chain Σ Γ A A' ∥ /\
     ∥ PCUICConversionChain.Chain Σ (Γ ,, vass na sa A) B B' ∥.
 Proof.
   pose proof (inv_left := inversion_tProd (wfΣ := wfΣ) left).
