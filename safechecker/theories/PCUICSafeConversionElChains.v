@@ -13,8 +13,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec
   PCUICAnnotatedCumulTyping PCUICAnnotatedSpine PCUICTelescopeWf.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalForms PCUICNormalCertificate
   PCUICNormalSound PCUICNormalComplete PCUICChainCollapse
-  PCUICNormalComparisonInduction PCUICNormalInjectivity.
-From MetaRocq.PCUIC.Typing Require Import PCUICClosedTyp.
+  PCUICNormalComparisonInduction PCUICNormalInjectivity PCUICNormalStructuralComplete.
+From MetaRocq.PCUIC.Typing Require Import PCUICClosedTyp PCUICContextConversionTyp.
 From MetaRocq.SafeChecker Require Import PCUICCertifiedComparisonOrder.
 From Stdlib Require Import Lia.
 Set Default Goal Selector "!".
@@ -323,17 +323,18 @@ Lemma chain_products_domains {Γ na sa sb A B na' sa' sb' A' B' s0 s0'}
     (hP : typing Σ Γ (tProd na sa sb A B) (tSort s0))
     (hP' : typing Σ Γ (tProd na' sa' sb' A' B') (tSort s0'))
     (ch : Chain Σ Γ (tProd na sa sb A B) (tProd na' sa' sb' A' B')) :
-  eq_binder_annot na na' × (normal_sort_eqb Σ sa sa' = true × conv Γ A A' (tSort sa)).
+  eq_binder_annot na na' ×
+  (relevance_of_sort sa = relevance_of_sort sa' × Chain Σ Γ A A').
 Proof.
-  destruct (chain_product_collapse w norm inj hP ch) as [[r cd] _].
+  destruct (chain_product_collapse w norm inj hP ch) as [cd _].
   pose proof (annotated_prod_decl hP) as hj.
   pose proof (annotated_prod_decl hP') as hj'.
   pose proof (conv_boundary_vass_typ hj) as tA.
   pose proof (conv_boundary_vass_typ hj') as tA'.
-  pose proof (conv_sorts_agree w norm inj tA tA' cd) as e.
-  split; [|split; [exact e|exact (conversion_retype w cd tA)]].
+  pose proof (chain_sort_relevance w norm inj cd tA tA') as e.
+  split; [|split; [exact e|exact cd]].
   unfold eq_binder_annot. rewrite <- (vass_relevance hj), <- (vass_relevance hj').
-  exact (normal_sort_eqb_relevance _ _ _ e).
+  exact e.
 Qed.
 
 Lemma chain_prod_core_absurd {Γ W Z s0} :
@@ -440,4 +441,182 @@ Proof.
     apply chain_nil.
 Qed.
 
+(** Two types related by a chain lie above a common sort, and their lifts to
+    any common upper sort are convertible: the lift erasing comparison of
+    their normal forms is complete along chains and sound up to lifts. *)
+Lemma chain_upper_conversion {Γ A B s s'} :
+  Chain Σ Γ A B -> typing Σ Γ A (tSort s) -> typing Σ Γ B (tSort s') ->
+  (∑ c, leq_sort (global_ext_constraints Σ) c s ×
+    leq_sort (global_ext_constraints Σ) c s') ×
+  (forall U, wf_sort Σ U ->
+    leq_sort (global_ext_constraints Σ) s U ->
+    leq_sort (global_ext_constraints Σ) s' U ->
+    conv Γ (tUp s U A) (tUp s' U B) (tSort U)).
+Proof.
+  intros chain hA hB.
+  pose proof (type_Sort Σ Γ s (typing_wf_local hA) (typing_wf_sort w hA)) as hS.
+  pose proof (type_Sort Σ Γ s' (typing_wf_local hB) (typing_wf_sort w hB)) as hS'.
+  destruct (@C.deep_type_normalization_in cf gc Σ norm Γ A (tSort s)
+    (Sort.super s) hA hS) as [mS [nA left]].
+  destruct (@C.deep_type_normalization_in cf gc Σ norm Γ B (tSort s')
+    (Sort.super s') hB hS') as [mS' [nB right]].
+  pose proof (deep_normal_sort_type w left) as left'.
+  pose proof (deep_normal_sort_type w right) as right'.
+  pose proof (normal_ctx_bridge_refl (Σ := Σ) (typing_wf_local hA)) as bridge.
+  destruct (joint_comparison_induction w norm inj hComp (S (PCUICNormalRenaming.nf_size nA)))
+    as [types _].
+  pose proof (el_comparison_below_of_type w norm inj _ types nA ltac:(lia) Γ Γ A B nB s s'
+    bridge left' right' chain) as el.
+  exact ((normal_derivation_comparison_sound w _ left').2
+    Γ Γ A B nB s s' bridge left' right' el).
+Qed.
+
+(** Two products whose binders agree, whose domains are related by a chain
+    and whose codomains are related by a chain under the left binder are
+    related by a chain (TO_REVIEW note 37): both products are raised to a
+    common upper sort, where [prod_lifted_comparison] converts them. *)
+Lemma product_chain_lifted {Γ na sa sb A B na' sa' sb' A' B' s0 s0'}
+    (hP : typing Σ Γ (tProd na sa sb A B) (tSort s0))
+    (hP' : typing Σ Γ (tProd na' sa' sb' A' B') (tSort s0'))
+    (annots : eq_binder_annot na na')
+    (domains : Chain Σ Γ A A')
+    (hB' : typing Σ (Γ ,, vass na sa A) B' (tSort sb'))
+    (codomains : Chain Σ (Γ ,, vass na sa A) B B') :
+  Chain Σ Γ (tProd na sa sb A B) (tProd na' sa' sb' A' B').
+Proof.
+  pose proof (annotated_prod_decl hP) as hj.
+  pose proof (annotated_prod_decl hP') as hj'.
+  pose proof (inversion_Prod_codom hP) as tCod.
+  pose proof (inversion_Prod_codom hP') as tCod'.
+  pose proof (conv_boundary_vass_typ hj) as tA.
+  pose proof (conv_boundary_vass_typ hj') as tA'.
+  pose proof (typing_wf_sort w tA) as wsa.
+  pose proof (typing_wf_sort w tA') as wsa'.
+  pose proof (typing_wf_sort w tCod) as wsb.
+  pose proof (typing_wf_sort w tCod') as wsb'.
+  destruct (chain_upper_conversion domains tA tA') as [[cd [lcd lcd']] cUpDom].
+  destruct (chain_upper_conversion codomains tCod hB') as [[c0 [lc0 lc0']] cUpCod].
+  pose proof (leq_sort_product (global_ext_constraints Σ) sa sb) as lsb.
+  pose proof (leq_sort_product (global_ext_constraints Σ) sa' sb') as lsb'.
+  assert (lc0P : leq_sort (global_ext_constraints Σ) c0 (Sort.sort_of_product sa sb))
+    by (transitivity sb; assumption).
+  assert (lc0P' : leq_sort (global_ext_constraints Σ) c0 (Sort.sort_of_product sa' sb'))
+    by (transitivity sb'; assumption).
+  destruct (leq_sort_sup_of_common _ c0 _ _ lc0P lc0P') as [lPU lPU'].
+  set (U := Sort.sup (Sort.sort_of_product sa sb) (Sort.sort_of_product sa' sb')) in *.
+  pose proof (wf_sort_sup (wf_sort_product wsa wsb) (wf_sort_product wsa' wsb')) as wU.
+  change (wf_sort Σ U) in wU.
+  assert (lsbU : leq_sort (global_ext_constraints Σ) sb U)
+    by (transitivity (Sort.sort_of_product sa sb); assumption).
+  assert (lsbU' : leq_sort (global_ext_constraints Σ) sb' U)
+    by (transitivity (Sort.sort_of_product sa' sb'); assumption).
+  pose proof (cUpCod U wU lsbU lsbU') as cCodU.
+  pose proof (type_Prod _ _ _ _ _ _ _ hj tCod) as tPiP.
+  pose proof (type_Prod _ _ _ _ _ _ _ hj' tCod') as tPiP'.
+  pose proof (cumul_up_Prod typing Σ Γ Conv na A B sa sb U hj tCod wU lPU) as cL.
+  pose proof (cumul_up_Prod typing Σ Γ Conv na' A' B' sa' sb' U hj' tCod' wU lPU') as cR.
+  pose proof (prod_lifted_comparison w Γ na na' sa sa' sb sb' cd U
+    A A' B B' hj hj' annots tCod domains lcd lcd' cUpDom wU lPU lPU'
+    cCodU (cumul_typing w _ _ _ _ _ cL).2
+    (cumul_typing w _ _ _ _ _ cR).2) as cMidU.
+  apply (chain_raise tPiP wU lPU).
+  apply (chain_cons (existT _ U cL)).
+  apply (chain_cons (existT _ U cMidU)).
+  apply (chain_cons (existT _ U (cumul_Sym typing Σ Γ Conv _ _ _ cR))).
+  apply (chain_lower tPiP' wU lPU').
+  apply chain_nil.
+Qed.
+
 End ElChains.
+
+(** * Context moves
+
+    A request and its origin live in contexts related by a normal context
+    move in both directions (TO_REVIEW note 37): their assumptions may differ
+    by lifts along chains, not only by conversion. *)
+Section ContextMoves.
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}.
+Context (w : wf Σ).
+
+Definition ctx_moves (Γ Δ : context) : Type :=
+  normal_ctx_move Σ Γ Δ × wf_local Σ Δ.
+
+Lemma ctx_moves_refl {Γ} : wf_local Σ Γ -> ctx_moves Γ Γ.
+Proof. intro h. exact (normal_ctx_move_refl h, h). Qed.
+
+Lemma normal_ctx_shape_sym {Γ Δ} : normal_ctx_shape Γ Δ -> normal_ctx_shape Δ Γ.
+Proof. intro h. induction h; constructor; [now symmetry|exact IHh]. Qed.
+
+Lemma normal_ctx_shape_trans {Γ Δ Ξ} :
+  normal_ctx_shape Γ Δ -> normal_ctx_shape Δ Ξ -> normal_ctx_shape Γ Ξ.
+Proof.
+  intros h; revert Ξ; induction h as [|d d' Γ Δ e h ih]; intros Ξ h'; depelim h'; constructor;
+    [now rewrite e|exact (ih _ h')].
+Qed.
+
+Lemma normal_ctx_shape_app {Γ Δ} Θ : normal_ctx_shape Γ Δ -> normal_ctx_shape (Γ ,,, Θ) (Δ ,,, Θ).
+Proof.
+  intro h. induction Θ as [|d Θ ih]; [exact h|]. constructor; [reflexivity|exact ih].
+Qed.
+
+Lemma ctx_moves_sym {Γ Δ} : ctx_moves Γ Δ -> ctx_moves Δ Γ.
+Proof.
+  intros [[f [b [hw hs]]] hw']. exact ((b, (f, (hw', normal_ctx_shape_sym hs))), hw).
+Qed.
+
+Lemma ctx_moves_left_wf {Γ Δ} : ctx_moves Γ Δ -> wf_local Σ Γ.
+Proof. intros [[_ [_ [hw _]]] _]. exact hw. Qed.
+
+Lemma ctx_moves_right_wf {Γ Δ} : ctx_moves Γ Δ -> wf_local Σ Δ.
+Proof. intros [_ hw]. exact hw. Qed.
+
+Lemma ctx_moves_trans {Γ Δ Ξ} : ctx_moves Γ Δ -> ctx_moves Δ Ξ -> ctx_moves Γ Ξ.
+Proof.
+  intros [[f [b [hw hs]]] _] [[f' [b' [_ hs']]] hw'].
+  exact ((normal_ctx_transport_trans f f', (normal_ctx_transport_trans b' b,
+    (hw, normal_ctx_shape_trans hs hs'))), hw').
+Qed.
+
+Lemma ctx_moves_typing {Γ Δ t T} : ctx_moves Γ Δ -> typing Σ Δ t T -> typing Σ Γ t T.
+Proof. intros [m _]. exact (normal_ctx_move_typing w m). Qed.
+
+Lemma ctx_moves_cumul {Γ Δ pb t u T} : ctx_moves Γ Δ ->
+  cumulSpec0 typing Σ Δ pb t u T -> cumulSpec0 typing Σ Γ pb t u T.
+Proof. intros [m _]. exact (normal_ctx_move_cumul w m). Qed.
+
+Lemma ctx_moves_bridge {Γ Δ} : ctx_moves Γ Δ -> normal_ctx_bridge Σ Γ Δ.
+Proof. intros [m hw]. exists Δ. exact (m, (normal_ctx_data_eq_refl, hw)). Qed.
+
+Lemma ctx_moves_vass_chain {Γ Δ na na' s s' A A'} :
+  ctx_moves Γ Δ -> wf_local Σ (Γ ,, vass na s A) -> wf_local Σ (Δ ,, vass na' s' A') ->
+  Chain Σ Γ A A' -> ctx_moves (Γ ,, vass na s A) (Δ ,, vass na' s' A').
+Proof.
+  intros [m _] hl hr ch. exact (normal_ctx_move_vass_chain w m hl hr ch, hr).
+Qed.
+
+Lemma ctx_moves_same_extension {Γ Δ} Θ : ctx_moves Γ Δ ->
+  wf_local Σ (Δ ,,, Θ) -> ctx_moves (Γ ,,, Θ) (Δ ,,, Θ).
+Proof.
+  intros [[f [b [hw hs]]] _] hr.
+  assert (ext : forall X Y, normal_ctx_transport Σ X Y -> normal_ctx_transport Σ (X ,,, Θ) (Y ,,, Θ)).
+  { intros X Y [tw [tt tc]]. split; [|split]; intros *; rewrite <- !app_context_assoc; auto. }
+  split; [|exact hr].
+  split; [exact (ext _ _ f)|split; [exact (ext _ _ b)|split]].
+  - exact (f.1 Θ hr).
+  - exact (normal_ctx_shape_app Θ hs).
+Qed.
+
+Lemma conv_ctx_shape {Γ Δ} : conv_ctx Σ Γ Δ -> normal_ctx_shape Γ Δ.
+Proof.
+  intro h. induction h as [|Γ0 Δ0 d d' h ih hd]; constructor; [|exact ih].
+  destruct hd; cbn; split; congruence.
+Qed.
+
+Lemma ctx_moves_of_conv {Γ Δ} : wf_local Σ Γ -> wf_local Σ Δ -> conv_ctx Σ Γ Δ -> ctx_moves Γ Δ.
+Proof.
+  intros hl hr c.
+  exact ((normal_ctx_transport_conv_ctx w c hl,
+    (normal_ctx_transport_conv_ctx w (conv_ctx_sym (wfΣ := w) hl hr c) hr,
+    (hl, conv_ctx_shape c))), hr).
+Qed.
+End ContextMoves.
