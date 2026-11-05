@@ -25,13 +25,24 @@ Proof. destruct l; reflexivity. Qed.
 Section UnivSubst.
   Context (u : Instance.t).
 
+  Lemma strip_up_si t : strip_up (subst_instance u t) = subst_instance u (strip_up t).
+  Proof. induction t; cbn; auto. Qed.
+
+  Lemma strip_up_s_si t s :
+    strip_up_s (subst_instance u t) (subst_instance_sort u s) =
+    let '(T, s') := strip_up_s t s in (subst_instance u T, subst_instance_sort u s').
+  Proof. induction t in s |- *; cbn; auto. Qed.
+
+  Lemma map_strip_up_si l : map strip_up (map (subst_instance u) l) = map (subst_instance u) (map strip_up l).
+  Proof. rw !map_map. apply map_ext => x. apply strip_up_si. Qed.
+
   Lemma strip_prods_si n t Δ T :
     strip_prods n t = Some (Δ, T) ->
     strip_prods n (subst_instance u t) = Some (subst_instance u Δ, subst_instance u T).
   Proof.
     induction n in t, Δ, T |- *; cbn; [now intros [= <- <-]|].
-    destruct t; try discriminate. cbn.
-    destruct (strip_prods n t2) as [[Δ' T']|] eqn:e; cbn; [|discriminate].
+    rw strip_up_si. destruct (strip_up t) as [| | | | | na sA sB A B| | | | | | | | | | |]; try discriminate. cbn.
+    destruct (strip_prods n B) as [[Δ' T']|] eqn:e; cbn; [|discriminate].
     intros [= <- <-]. rw (IHn _ _ _ e) /= subst_instance_app //.
   Qed.
 
@@ -41,8 +52,8 @@ Section UnivSubst.
     Some (subst_instance u Δ, subst_instance u T, subst_instance_sort u z').
   Proof.
     induction n in t, z, Δ, T, z' |- *; cbn; [now intros [= <- <- <-]|].
-    destruct t; try discriminate. cbn.
-    destruct (strip_prods_s n t2 sB) as [[[Δ' T'] z'']|] eqn:e; cbn; [|discriminate].
+    rw strip_up_si. destruct (strip_up t) as [| | | | | na sA sB A B| | | | | | | | | | |]; try discriminate. cbn.
+    destruct (strip_prods_s n B sB) as [[[Δ' T'] z'']|] eqn:e; cbn; [|discriminate].
     intros [= <- <- <-]. rw (IHn _ _ _ _ _ e) /= subst_instance_app //.
   Qed.
 
@@ -67,14 +78,16 @@ Section UnivSubst.
 
   Lemma proprods_si m t : proprods m (subst_instance u t) = proprods m t.
   Proof.
-    induction m in t |- *; [reflexivity|]. destruct t; try reflexivity.
+    induction m in t |- *; [reflexivity|]. cbn [proprods]. rw strip_up_si.
+    destruct (strip_up t); try reflexivity.
     cbn [subst_instance subst_instance_constr proprods].
     rw is_propositional_subst_instance_univ. f_equal. apply IHm.
   Qed.
 
   Lemma relprods_si m t : relprods m (subst_instance u t) = relprods m t.
   Proof.
-    induction m in t |- *; [reflexivity|]. destruct t; try reflexivity.
+    induction m in t |- *; [reflexivity|]. cbn [relprods]. rw strip_up_si.
+    destruct (strip_up t); try reflexivity.
     cbn [subst_instance subst_instance_constr relprods].
     rw is_propositional_subst_instance_univ. f_equal. apply IHm.
   Qed.
@@ -131,23 +144,27 @@ Section UnivSubst.
     rw /def_shape_lk /map_def_su. cbn [dtype dbody rarg].
     destruct (strip_prods (rarg d) (dtype d)) as [[Δ T]|] eqn:e; cbn [obind]; [|discriminate].
     rw (strip_prods_si _ _ _ _ e). cbn [obind].
-    destruct T; try discriminate. destruct T1; try discriminate. cbn [subst_instance subst_instance_constr].
+    rw strip_up_si. destruct (strip_up T) as [| | | | | na sA0 sB X B| | | | | | | | | | |]; try discriminate.
+    cbn [subst_instance subst_instance_constr]. rw strip_up_s_si.
+    destruct (strip_up_s X sA0) as [X' sA] eqn:ex.
+    destruct X' as [| | | | | | | | | | ind ui args| | | | | |]; try discriminate.
+    cbn [subst_instance subst_instance_constr].
     destruct (lk (inductive_mind ind)) as [mdecl|]; cbn [obind]; try discriminate.
     rw length_map.
     set (P := uniform_prefix (inductive_mind ind) mdecl).
     destruct ((ind_npars mdecl <=? #|args|) && _ && _) eqn:ec; [|discriminate].
-    have -> : (skipn P (map (subst_instance u) args) ==
+    have -> : (map strip_up (skipn P (map (subst_instance u) args)) ==
                List.rev (map tRel (seq 0 (#|args| - P)))) = true.
     { have ec' := ec. move/andP: ec' => [_ hidx]. have {}hidx := eqb_eq _ _ hidx.
-      rw -map_skipn hidx map_rev map_map. apply eqb_refl. }
+      rw -map_skipn map_strip_up_si hidx map_rev map_map. apply eqb_refl. }
     move/andP: ec => [/andP [-> ->] _]. cbn [andb].
     destruct (strip_lambdas (S (rarg d)) (dbody d)) as [body|] eqn:eb; cbn [obind];
       [|intros; discriminate].
     rw (strip_lambdas_si _ _ _ eb). cbn [obind].
     destruct (peel_lambdas body) as [nrest core] eqn:ep.
-    destruct (strip_prods_s nrest T2 sB) as [[[Δr B'] sB']|] eqn:er; cbn [obind]; [|intros; discriminate].
+    destruct (strip_prods_s nrest B sB) as [[[Δr B'] sB']|] eqn:er; cbn [obind]; [|intros; discriminate].
     destruct core as [| | | | | | | | | | | | ci p c brs | | | |]; try (intros; discriminate).
-    destruct c as [i| | | | | | | | | | | | | | |]; try (intros; discriminate).
+    destruct c as [i| | | | | | | | | | | | | | | |]; try (intros; discriminate).
     destruct ((i =? nrest) && (ci_ind ci == ind)) eqn:eci; [|intros; discriminate].
     rw (peel_lambdas_si _ _ _ _ _ _ ep). cbn [obind].
     rw (strip_prods_s_si _ _ _ _ _ _ er). cbn [obind subst_instance subst_instance_constr].
@@ -262,6 +279,8 @@ Section AbstractSI.
       rw (hty _ [] _ ha0) /= (hdef _ [] _ ha1) /=.
       rw (map_option_out_map_All2' _ _ (subst_instance u) _ a3); [list_si hval ha2|].
       cbn. rw subst_instance_mkApps //.
+    - (* tUp *)
+      obind_inv. rw (IHt _ [] _ ha) /= subst_instance_mkApps //.
   Qed.
 End AbstractSI.
 
@@ -338,11 +357,12 @@ Section IHSI2.
     destruct (decompose_prods (decl_type dd) sProp) as [[Δd Td] sd].
     destruct Td; try (intros [= <-]; reflexivity).
     destruct (kn == _); [|intros [= <-]; reflexivity].
-    destruct (strip_prods_s #|Δd| (decl_type decl) sProp) as [[[Δ T0] sI]|] eqn:es; [|discriminate].
-    destruct T0; try discriminate.
+    destruct (strip_prods_s #|Δd| (decl_type decl) sProp) as [[[Δ T0] sI0]|] eqn:es; [|discriminate].
+    destruct (strip_up_s T0 sI0) as [T1 sI] eqn:eu.
+    destruct T1; try discriminate.
     have es' := strip_prods_s_si u _ _ _ _ _ _ es.
     change (subst_instance_sort u (sProp : sort)) with (sProp : sort) in es'.
-    cbn [subst_instance subst_instance_decl map_decl_su decl_type]. rw es'.
+    cbn [subst_instance subst_instance_decl map_decl_su decl_type]. rw es' strip_up_s_si eu.
     cbn [subst_instance subst_instance_constr].
     destruct forallb eqn:hf; [|discriminate]. intros [= <-].
     rw forallb_map length_map. cbn [si_shape fs_ind fs_nidx]. rw hf.

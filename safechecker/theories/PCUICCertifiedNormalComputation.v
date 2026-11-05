@@ -132,7 +132,7 @@ Proof.
     end).
   all: try (intro normal).
   - eapply dn_iota; try eassumption.
-    exact (certified_constructor_instance wfΣ hInj _ _ _ _ _ _ _ t).
+    exact (certified_constructor_instance wfΣ hNorm hInj _ _ _ _ _ _ _ t).
   - set (data := computational_case_data wfΣ _ _ _ _ _ d).
     pose proof (certification_case_data_typing_from_source wfΣ data d.(C.ic_case_typing)) as sorted.
     change (whred1 Σ Γ (tCase ci p c brs) (ic_reduct data)).
@@ -215,11 +215,9 @@ Proof.
   - eapply dn_type_ind; [exact d|exact (annotated_ind_instance d t)|exact (typing_wf_sort wfΣ t)|exact e|].
     apply IHcert. apply All_rev.
     exact (computational_context_relevances (conv_boundary_ind_telescope (typing_wf_local t) d (annotated_ind_instance d t)).1).
-  - eapply dn_type_neutral; [exact (typing_wf_sort wfΣ t)|exact e0| | |exact e].
+  - eapply dn_type_neutral; [exact (typing_wf_sort wfΣ t)|exact IHcert3| | |exact e].
     + exact (IHcert1 _ t).
-    + apply (IHcert2 (nfSort s')).
-      exact (computational_sort_cache Γ s' S
-        (certified_neutral_type_sorting wfΣ _ _ _ _ _ cert2) e0).
+    + exact (IHcert2 _ IHcert3).
   - eapply dn_normal_red.
     + exact IHcert1.
     + exact IHcert2.
@@ -272,9 +270,8 @@ Proof.
       - eapply C.dn_red_type; [exact sortedProduct|apply C.dn_red_refl|apply C.dn_whnf_prod|].
         apply cumul_Refl. exact sortedProduct.
       - eapply C.dn_type_prod; [exact sortedProduct|apply normal_sort_eqb_refl|exact cert3|exact cert4]. }
-    pose proof (certified_type_chain_agreement wfΣ hNorm hInj hComparison Γ (tProd na' sA' sB' A' B') _
-      (chain_cons (existT _ (Sort.sort_of_product sA sB) c)
-        (chain_nil Σ Γ (tProd na sA sB A B))) _ _ _ _ cert6 product) as agrees.
+    pose proof (PCUICNormalComplete.type_comparison_complete_of_conversion wfΣ hNorm hInj
+      (joint_steps_certified_neutral_app wfΣ hNorm hInj hComparison) c _ _ _ _ cert6 product) as agrees.
     eapply dn_neutral_app; try eassumption.
     + exact (IHcert1 _ t).
     + exact (computational_lift_relevance l).
@@ -284,8 +281,8 @@ Proof.
     assert (storedToInferred : cumulSpec0 typing Σ Γ Conv
       (tInd p.(proj_ind) u params) (tInd p.(proj_ind) u' args) (tSort sr)).
     { apply cumul_Sym. exact c1. }
-    pose proof (certified_type_chain_agreement wfΣ hNorm hInj hComparison Γ _ _
-      (chain_cons (existT _ sr storedToInferred) (chain_nil Σ Γ (tInd p.(proj_ind) u' args)))
+    pose proof (PCUICNormalComplete.type_comparison_complete_of_conversion wfΣ hNorm hInj
+      (joint_steps_certified_neutral_app wfΣ hNorm hInj hComparison) storedToInferred
       _ _ _ _ cert2 cert6) as agrees.
     pose proof (IHcert4 nTc IHcert6) as scrutinee.
     assert (typedProjection : typing Σ Γ (tProj p u params s c)
@@ -394,6 +391,18 @@ Proof.
     + apply IHcert4. exact normal.
   - apply dn_mfix_nil.
   - depelim normal. eapply dn_mfix_cons; try eassumption. exact (IHcert3 normal).
+  - destruct (PCUICConversionBoundary.inversion_tUp source) as [hA _].
+    apply dn_step_up; [assumption|assumption|exact (IHcert _ hA)].
+  - destruct (PCUICConversionBoundary.inversion_tUp source) as [hA _].
+    apply dn_whnf_up_ne; [assumption|exact (IHcert _ hA)].
+  - match goal with ht : typing _ _ (tUp _ _ _) (tSort _) |- _ =>
+      eapply dn_type_up; [exact (typing_wf_sort wfΣ ht)|eassumption..] end.
+  - match goal with ht : typing _ _ (tUp _ _ _) (tSort _) |- _ =>
+      eapply dn_normal_up; [exact (typing_wf_sort wfΣ ht)|exact IHcert1|eassumption|eassumption|eassumption
+        |exact (IHcert2 _ ht)|exact IHcert3] end.
+  - match goal with ht : typing _ _ (tUp _ _ _) (tSort _) |- _ =>
+      eapply dn_normal_at_up; [exact (typing_wf_sort wfΣ ht)|eassumption|eassumption|eassumption|eassumption
+        |exact (IHcert1 _ ht)|exact (IHcert2 normal)] end.
 Qed.
 
 (** The type-computation contract follows by structural certificate induction. *)

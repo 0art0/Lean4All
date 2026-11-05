@@ -72,26 +72,23 @@ Context (hNorm : TypingCertificates.DeepNormalizationIn Σ).
 
 Context (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ).
 
-(** The incoming type of an application need not be the stored product.
-    Typing uniqueness nevertheless puts it at the product's recorded sort. *)
+(** The incoming type of an application need not be the stored product, and
+    with explicit lifts it need not share the product's sort either (a lift
+    of the product has the lift's target sort).  Typing uniqueness keeps the
+    relevance of its sort. *)
 Lemma inferred_product_type_sorting Γ h T na sa sb A B :
   typing Σ Γ h T -> typing Σ Γ h (tProd na sa sb A B) ->
-  typing Σ Γ T (tSort (Sort.sort_of_product sa sb)).
+  ∑ r, typing Σ Γ T (tSort r) *
+    (relevance_of_sort r = relevance_of_sort (Sort.sort_of_product sa sb)).
 Proof.
   intros inferred annotated.
   destruct (annotated_typing_boundary inferred) as [r sortedT].
   destruct (annotated_typing_boundary annotated) as [q sortedProduct].
   destruct (inversion_tProd sortedProduct) as [domain codomain].
   pose proof (type_Prod Σ Γ na A B sa sb domain codomain) as canonicalProduct.
-  pose proof (PCUICNormalComplete.chain_sort_indices wfΣ hNorm hInj
-    (typing_unique wfΣ Γ h _ _ inferred annotated) sortedT canonicalProduct) as sorts.
-  eapply type_Conv.
-  - exact sortedT.
-  - apply type_Sort; [exact (typing_wf_local inferred)|].
-    exact (typing_wf_sort wfΣ canonicalProduct).
-  - apply cumul_Sort; [exact (typing_wf_local inferred)| | |exact sorts].
-    + exact (typing_wf_sort wfΣ sortedT).
-    + exact (typing_wf_sort wfΣ canonicalProduct).
+  exists r. split; [exact sortedT|].
+  exact (PCUICNormalComplete.chain_sort_indices wfΣ hNorm hInj
+    (typing_unique wfΣ Γ h _ _ inferred annotated) sortedT canonicalProduct).
 Qed.
 
 Context (hComparison : DeclarativeComparisonInjectivity Σ).
@@ -102,9 +99,10 @@ Lemma certified_inferred_product_cache Γ h T na sa sb A B nA nB
     (domain : TypingCertificates.deep_type Σ Γ A nA sa)
     (codomain : TypingCertificates.deep_type Σ (Γ ,, vass na sa A) B nB sb) :
   typing Σ Γ h T -> typing Σ Γ h (tProd na sa sb A B) ->
-  {nT : normal_form &
-    TypingCertificates.deep_type Σ Γ T nT (Sort.sort_of_product sa sb) *
-    (normal_form_eqb Σ nT (nfProd na.(binder_relevance) sa sb nA nB) = true)}.
+  {sT : sort & {nT : normal_form &
+    TypingCertificates.deep_type Σ Γ T nT sT *
+    (normal_type_el_eqb Σ sT nT (Sort.sort_of_product sa sb)
+      (nfProd na.(binder_relevance) sa sb nA nB) = true)}}.
 Proof.
   intros inferred annotated.
   destruct (annotated_typing_boundary annotated) as [r sortedProduct].
@@ -123,9 +121,10 @@ Proof.
       + apply normal_sort_eqb_refl.
       + exact domain.
       + exact codomain. }
-  destruct (certified_type_normalization wfΣ hNorm Γ T _
-    (inferred_product_type_sorting _ _ _ _ _ _ _ _ inferred annotated)) as [nT cache].
-  exists nT. split; [exact cache|].
+  destruct (inferred_product_type_sorting _ _ _ _ _ _ _ _ inferred annotated)
+    as [sT [sortedT _]].
+  destruct (certified_type_normalization wfΣ hNorm Γ T _ sortedT) as [nT cache].
+  exists sT, nT. split; [exact cache|].
   exact (certified_type_chain_agreement wfΣ hNorm hInj hComparison Γ T _
     (typing_unique wfΣ Γ h _ _ inferred annotated) _ _ _ _ cache productCache).
 Defined.

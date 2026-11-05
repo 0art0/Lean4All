@@ -19,25 +19,36 @@ Import FixShape.
 
 Set Default Goal Selector "!".
 
+Lemma strip_up_inst σ t : strip_up (inst σ t) = strip_up (inst σ (strip_up t)).
+Proof. induction t in σ |- *; cbn; auto. Qed.
+
+Lemma strip_up_s_inst σ t s :
+  strip_up_s (inst σ t) s = let '(T, s') := strip_up_s t s in strip_up_s (inst σ T) s'.
+Proof. induction t in σ, s |- *; cbn; auto. Qed.
+
+Lemma map_strip_up_inst τ l :
+  map strip_up (map (inst τ) l) = map strip_up (map (inst τ) (map strip_up l)).
+Proof. rw !map_map. apply map_ext => x. apply strip_up_inst. Qed.
+
 Lemma strip_prods_inst n σ t Δ T :
   strip_prods n t = Some (Δ, T) ->
   strip_prods n (inst σ t) = Some (inst_context σ Δ, inst (up n σ) T).
 Proof.
   induction n in σ, t, Δ, T |- *; cbn.
   - intros [= <- <-]. rw (inst_ext _ _ (up_0 σ) t) //.
-  - destruct t; try discriminate. cbn [inst strip_prods].
-    destruct (strip_prods n t2) as [[Δ' T']|] eqn:e; cbn [obind]; [|discriminate].
+  - rw strip_up_inst. destruct (strip_up t) as [| | | | | na sA sB A B| | | | | | | | | | |]; try discriminate. cbn [inst strip_up].
+    destruct (strip_prods n B) as [[Δ' T']|] eqn:e; cbn [obind]; [|discriminate].
     intros [= <- <-]. rw (IHn _ _ _ _ e). cbn [obind]. f_equal. f_equal.
     + rw inst_app_context /app_context. f_equal.
-      rw /inst_context fold_context_k_tip /map_decl /= (inst_ext _ _ (Upn_0 σ) t1) //.
+      rw /inst_context fold_context_k_tip /map_decl /= (inst_ext _ _ (Upn_0 σ) A) //.
     + rw inst_up_up Nat.add_1_r //.
 Qed.
 
 Lemma strip_prods_length n t Δ T : strip_prods n t = Some (Δ, T) -> #|Δ| = n.
 Proof.
   induction n in t, Δ, T |- *; cbn; [now intros [= <- _]|].
-  destruct t; try discriminate. cbn.
-  destruct (strip_prods n t2) as [[Δ' T']|] eqn:e; cbn; [|discriminate].
+  destruct (strip_up t) as [| | | | | na sA sB A B| | | | | | | | | | |]; try discriminate. cbn.
+  destruct (strip_prods n B) as [[Δ' T']|] eqn:e; cbn; [|discriminate].
   intros [= <- _]. rw length_app (IHn _ _ _ e) /=. lia.
 Qed.
 
@@ -99,19 +110,19 @@ Lemma strip_prods_s_inst n σ t z Δ T z' :
 Proof.
   induction n in σ, t, z, Δ, T, z' |- *; cbn.
   - intros [= <- <- <-]. rw (inst_ext _ _ (up_0 σ) t) //.
-  - destruct t; try discriminate. cbn [inst strip_prods_s].
-    destruct (strip_prods_s n t2 sB) as [[[Δ' T'] z'']|] eqn:e; cbn [obind]; [|discriminate].
+  - rw strip_up_inst. destruct (strip_up t) as [| | | | | na sA sB A B| | | | | | | | | | |]; try discriminate. cbn [inst strip_up].
+    destruct (strip_prods_s n B sB) as [[[Δ' T'] z'']|] eqn:e; cbn [obind]; [|discriminate].
     intros [= <- <- <-]. rw (IHn _ _ _ _ _ _ e). cbn [obind]. f_equal. f_equal. f_equal.
     + rw inst_app_context /app_context. f_equal.
-      rw /inst_context fold_context_k_tip /map_decl /= (inst_ext _ _ (Upn_0 σ) t1) //.
+      rw /inst_context fold_context_k_tip /map_decl /= (inst_ext _ _ (Upn_0 σ) A) //.
     + rw inst_up_up Nat.add_1_r //.
 Qed.
 
 Lemma strip_prods_s_length n t z Δ T z' : strip_prods_s n t z = Some (Δ, T, z') -> #|Δ| = n.
 Proof.
   induction n in t, z, Δ, T, z' |- *; cbn; [now intros [= <- _ _]|].
-  destruct t; try discriminate. cbn.
-  destruct (strip_prods_s n t2 sB) as [[[Δ' T'] z'']|] eqn:e; cbn; [|discriminate].
+  destruct (strip_up t) as [| | | | | na sA sB A B| | | | | | | | | | |]; try discriminate. cbn.
+  destruct (strip_prods_s n B sB) as [[[Δ' T'] z'']|] eqn:e; cbn; [|discriminate].
   intros [= <- _ _]. rw length_app (IHn _ _ _ _ _ e) /=. lia.
 Qed.
 
@@ -138,14 +149,16 @@ Qed.
 
 Lemma proprods_inst σ m t : proprods m t -> proprods m (inst σ t).
 Proof.
-  induction m in σ, t |- *; [reflexivity|]. destruct t; try discriminate.
-  cbn [inst proprods]. move/andP => [-> h]. exact (IHm _ _ h).
+  induction m in σ, t |- *; [reflexivity|]. cbn [proprods]. rw strip_up_inst.
+  destruct (strip_up t) as [| | | | | na sA sB A B| | | | | | | | | | |]; try discriminate.
+  cbn [inst strip_up]. move/andP => [-> h]. exact (IHm _ _ h).
 Qed.
 
 Lemma relprods_inst σ m t : relprods m t -> relprods m (inst σ t).
 Proof.
-  induction m in σ, t |- *; [reflexivity|]. destruct t; try discriminate.
-  cbn [inst relprods]. move/andP => [-> h]. exact (IHm _ _ h).
+  induction m in σ, t |- *; [reflexivity|]. cbn [relprods]. rw strip_up_inst.
+  destruct (strip_up t) as [| | | | | na sA sB A B| | | | | | | | | | |]; try discriminate.
+  cbn [inst strip_up]. move/andP => [-> h]. exact (IHm _ _ h).
 Qed.
 
 Lemma sorted_prods_inst σ b m t : sorted_prods b m t -> sorted_prods b m (inst σ t).
@@ -245,30 +258,32 @@ Proof.
   destruct (strip_prods (rarg d) (dtype d)) as [[Δ T]|] eqn:e; cbn [obind]; [|intros; discriminate].
   have hlen := strip_prods_length _ _ _ _ e.
   rw (strip_prods_inst _ σ _ _ _ e). cbn [obind].
-  destruct T; try (intros; discriminate). destruct T1; try discriminate. cbn [inst].
+  rw strip_up_inst. destruct (strip_up T) as [| | | | | na sA0 sB X B| | | | | | | | | | |]; try (intros; discriminate).
+  cbn [inst strip_up]. rw strip_up_s_inst. destruct (strip_up_s X sA0) as [X' sA] eqn:ex.
+  destruct X' as [| | | | | | | | | | ind ui args| | | | | |]; try (intros; discriminate). cbn [inst strip_up_s].
   destruct (lk (inductive_mind ind)) as [mdecl|]; cbn [obind]; try (intros; discriminate).
   rw length_map.
   set (P := uniform_prefix (inductive_mind ind) mdecl).
   destruct ((ind_npars mdecl <=? #|args|) && _ && _) eqn:ec; [|intros; discriminate].
-  have -> : (skipn P (map (inst (up (rarg d) σ)) args) ==
+  have -> : (map strip_up (skipn P (map (inst (up (rarg d) σ)) args)) ==
              List.rev (map tRel (seq 0 (#|args| - P)))) = true.
   { have ec' := ec. move/andP: ec' => [/andP [_ hle] hidx].
     have {}hidx := eqb_eq _ _ hidx.
-    have hm : map (fun x => (tRel x).[up (rarg d) σ]) (seq 0 (#|args| - P)) =
+    have hm : map (fun x => strip_up (tRel x).[up (rarg d) σ]) (seq 0 (#|args| - P)) =
               map tRel (seq 0 (#|args| - P)).
-    { apply map_ext_in => i hi. apply in_seq in hi. cbn. rw up_lt //.
+    { apply map_ext_in => i hi. apply in_seq in hi. cbn. rw up_lt; [|reflexivity].
       move/Nat.leb_le: hle. lia. }
-    rw -map_skipn hidx map_rev map_map hm. apply eqb_refl. }
+    rw -map_skipn map_strip_up_inst hidx !map_rev !map_map hm. apply eqb_refl. }
   have hle2 : #|args| - P <= rarg d.
   { move/andP: (ec) => [/andP [_ h] _]. now apply Nat.leb_le. }
   move/andP: ec => [/andP [-> ->] _]. cbn [andb].
   destruct (strip_lambdas (S (rarg d)) (dbody d)) as [body|] eqn:eb; cbn [obind]; [|intros; discriminate].
   rw (strip_lambdas_inst _ (up n σ) _ _ eb). cbn [obind].
   destruct (peel_lambdas body) as [nrest core] eqn:ep.
-  destruct (strip_prods_s nrest T2 sB) as [[[Δr B'] sB']|] eqn:er; cbn [obind]; [|intros; discriminate].
+  destruct (strip_prods_s nrest B sB) as [[[Δr B'] sB']|] eqn:er; cbn [obind]; [|intros; discriminate].
   have hr := strip_prods_s_length _ _ _ _ _ _ er.
   destruct core as [| | | | | | | | | | | | ci p c brs | | | |]; try (intros; discriminate).
-  destruct c as [i| | | | | | | | | | | | | | |]; try (intros; discriminate).
+  destruct c as [i| | | | | | | | | | | | | | | |]; try (intros; discriminate).
   destruct ((i =? nrest) && (ci_ind ci == ind)) eqn:eci; [|intros; discriminate].
   rw (peel_lambdas_inst _ _ _ _ _ _ _ ep). cbn [obind].
   rw (strip_prods_s_inst _ _ _ _ _ _ _ er). cbn [obind inst].
@@ -420,10 +435,12 @@ Proof.
   destruct (decompose_prods (decl_type dd) sProp) as [[Δd Td] sd].
   destruct Td; try (intros [= <-]; reflexivity).
   destruct (kn == _); [|intros [= <-]; reflexivity].
-  destruct (strip_prods_s #|Δd| (decl_type decl) sProp) as [[[Δ T0] sI]|] eqn:es; [|discriminate].
-  destruct T0; try discriminate.
+  destruct (strip_prods_s #|Δd| (decl_type decl) sProp) as [[[Δ T0] sI0]|] eqn:es; [|discriminate].
+  destruct (strip_up_s T0 sI0) as [T1 sI] eqn:eu.
+  destruct T1; try discriminate.
   have hlen := strip_prods_s_length _ _ _ _ _ _ es.
-  cbn [map_decl decl_type]. rw (strip_prods_s_inst _ _ _ _ _ _ _ es). cbn [inst].
+  cbn [map_decl decl_type]. rw (strip_prods_s_inst _ _ _ _ _ _ _ es) strip_up_s_inst eu.
+  cbn [inst strip_up_s].
   destruct forallb eqn:hf; [|discriminate]. intros [= <-].
   rw forallb_map length_map.
   cbn [inst_shape fs_ind fs_nidx]. rw hf.
@@ -1027,7 +1044,9 @@ Qed.
 Lemma def_shape_nidxT lk d sh : def_shape_lk lk d = Some sh -> sh.(fs_nidxT) <= sh.(fs_nidx).
 Proof.
   rw /def_shape_lk. destruct strip_prods as [[Δ T]|]; cbn [obind]; [|discriminate].
-  destruct T; try discriminate. destruct T1; try discriminate.
+  destruct (strip_up T) as [| | | | | na sA0 sB X B| | | | | | | | | | |]; try discriminate.
+  destruct (strip_up_s X sA0) as [X' sA].
+  destruct X' as [| | | | | | | | | | ind ui args| | | | | |]; try discriminate.
   destruct (lk (inductive_mind ind)) as [mdecl|]; cbn [obind]; try discriminate.
   have hP := uniform_prefix_le (inductive_mind ind) mdecl.
   intros h. rw /obind in h.
@@ -1114,7 +1133,9 @@ Lemma def_shape_checks Σ d sh : def_shape Σ d = Some sh ->
   firstn sh.(fs_nup) sh.(fs_pars) = map (lift0 (S #|sh.(fs_rest)| + sh.(fs_nidx))) sh.(fs_fpars).
 Proof.
   rw /def_shape /def_shape_lk /lookup_ind. destruct strip_prods as [[Δ T]|] eqn:e; cbn [obind]; [|discriminate].
-  destruct T; try discriminate. destruct T1; try discriminate.
+  destruct (strip_up T) as [| | | | | na sA0 sB X B| | | | | | | | | | |]; try discriminate.
+  destruct (strip_up_s X sA0) as [X' sA] eqn:ex.
+  destruct X' as [| | | | | | | | | | ind ui args| | | | | |]; try discriminate.
   destruct (lookup_env Σ (inductive_mind ind)) as [[|mdecl]|]; cbn [obind]; try discriminate.
   have hP := uniform_prefix_le (inductive_mind ind) mdecl.
   intros h. rw /obind in h.
@@ -1238,7 +1259,9 @@ Lemma def_shape_nup Σ d sh : def_shape Σ d = Some sh ->
     sh.(fs_nup) = uniform_prefix sh.(fs_ind).(inductive_mind) mdecl.
 Proof.
   rw /def_shape /def_shape_lk /lookup_ind. destruct strip_prods as [[Δ T]|] eqn:e; cbn [obind]; [|discriminate].
-  destruct T; try discriminate. destruct T1; try discriminate.
+  destruct (strip_up T) as [| | | | | na sA0 sB X B| | | | | | | | | | |]; try discriminate.
+  destruct (strip_up_s X sA0) as [X' sA] eqn:ex.
+  destruct X' as [| | | | | | | | | | ind ui args| | | | | |]; try discriminate.
   destruct (lookup_env Σ (inductive_mind ind)) as [[|mdecl]|] eqn:hl; cbn [obind]; try discriminate.
   intros h. rw /obind in h.
   repeat (match type of h with context [match ?x with _ => _ end] => destruct x eqn:? end;
@@ -1257,7 +1280,9 @@ Lemma def_shape_indices Σ d sh : def_shape Σ d = Some sh ->
       (nu_tele mdecl idecl sh.(fs_nup)) (firstn sh.(fs_nidx) (tl sh.(fs_tele))).
 Proof.
   rw /def_shape /def_shape_lk /lookup_ind. destruct strip_prods as [[Δ T]|] eqn:e; cbn [obind]; [|discriminate].
-  destruct T; try discriminate. destruct T1; try discriminate.
+  destruct (strip_up T) as [| | | | | na sA0 sB X B| | | | | | | | | | |]; try discriminate.
+  destruct (strip_up_s X sA0) as [X' sA] eqn:ex.
+  destruct X' as [| | | | | | | | | | ind ui args| | | | | |]; try discriminate.
   destruct (lookup_env Σ (inductive_mind ind)) as [[|mdecl]|] eqn:hl; cbn [obind]; try discriminate.
   intros h. rw /obind in h.
   repeat (match type of h with context [match ?x with _ => _ end] => destruct x eqn:? end;
@@ -1304,7 +1329,7 @@ Lemma fix_obligations_recargs Σ mfix obs shapes kn mdecl :
     nth_error cdecl.(cstr_args) q = Some dd -> dd.(decl_body) = None ->
     decompose_prods dd.(decl_type) sProp = (Δd, tInd ind' u' args', s') ->
     ind'.(inductive_mind) = kn ->
-    firstn (uniform_prefix kn mdecl) args' =
+    map strip_up (firstn (uniform_prefix kn mdecl) args') =
       firstn (uniform_prefix kn mdecl)
         (to_extended_list_k mdecl.(ind_params) (#|Δd| + (#|cdecl.(cstr_args)| - S q))).
 Proof.
@@ -1338,7 +1363,7 @@ Lemma fix_obligations_kernel_checks Σ mfix obs shapes kn mdecl :
      nth_error cdecl.(cstr_args) q = Some dd -> dd.(decl_body) = None ->
      decompose_prods dd.(decl_type) sProp = (Δd, tInd ind' u' args', s') ->
      ind'.(inductive_mind) = kn ->
-     firstn (uniform_prefix kn mdecl) args' =
+     map strip_up (firstn (uniform_prefix kn mdecl) args') =
        firstn (uniform_prefix kn mdecl)
          (to_extended_list_k mdecl.(ind_params) (#|Δd| + (#|cdecl.(cstr_args)| - S q)))).
 Proof.

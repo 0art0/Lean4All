@@ -14,7 +14,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping
 From MetaRocq.PCUIC.Conversion Require Import PCUICDeepNormal
   PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalSound
   PCUICComputationalNormalSound PCUICComputationalNormalCertification.
-From MetaRocq.PCUIC.Conversion Require PCUICNormalComplete.
+From MetaRocq.PCUIC.Conversion Require PCUICNormalComplete PCUICChainCollapse.
 From MetaRocq.SafeChecker Require Export PCUICCertifiedTypeComputation.
 From Stdlib Require Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
@@ -36,7 +36,6 @@ Proof.
   intros inferred annotated sorted [s [sortedT [relevant]]].
   pose proof (PCUICNormalComplete.chain_sort_indices wfΣ hNorm hInj
     (typing_unique wfΣ Γ _ _ _ inferred annotated) sortedT sorted) as equal.
-  pose proof (PCUICNormalComplete.compare_sort_relevance _ _ _ equal).
   congruence.
 Qed.
 
@@ -92,7 +91,7 @@ Proof.
   destruct (annotated_typing_boundary principal) as [r sorted].
   destruct (annotated_typing_boundary typed) as [r' sortedTarget].
   destruct (property1_ind_injective hInj _ _ _ _ _ _ _ _ _ sorted sortedTarget
-    (chain_comparison_at_sort wfΣ chain sorted))
+    (PCUICChainCollapse.chain_ind_collapse wfΣ hNorm hInj sorted chain))
     as [md [id [declared [leftInstance [rightInstance [equal arguments]]]]]].
   apply normal_instance_eqb_spec. exact equal.
 Qed.
@@ -193,6 +192,10 @@ Proof.
     exact (IHcert2 _ (computation_red_sound wfΣ hNorm hInj hHeads (IHcert1 _ t) t).1).
   - apply dn_red_term; [exact (IHcert1 _ t1)|].
     exact (IHcert2 _ (computation_red_sound wfΣ hNorm hInj hHeads (IHcert1 _ t1) t1).1).
+  - destruct (PCUICConversionBoundary.inversion_tUp source) as [hA _].
+    apply dn_step_up; [assumption|assumption|exact (IHcert _ hA)].
+  - destruct (PCUICConversionBoundary.inversion_tUp source) as [hA _].
+    apply dn_whnf_up_ne; [assumption|exact (IHcert _ hA)].
 Qed.
 Corollary certified_whred_computation Γ t u T
     (cert : C.whred Σ Γ t u) (typed : typing Σ Γ t T) : whred Σ Γ t u.

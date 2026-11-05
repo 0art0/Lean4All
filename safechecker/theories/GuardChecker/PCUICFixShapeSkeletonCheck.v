@@ -104,10 +104,20 @@ Proof. rw /inst_case_context rsc_subst_context rsc_subst_instance map_rev //. Qe
 Lemma map_decl_type_rsc Γ : map decl_type (rsc Γ) = map sk (map decl_type Γ).
 Proof. rw /recursive_skeleton_context /map_context_su !map_map //. Qed.
 
-Lemma skel_tRel t n : sk t = tRel n -> t = tRel n.
-Proof. destruct t; cbn; congruence. Qed.
+(** The skeleton has no lifts: it reads a type as [strip_up] does. *)
+Lemma skel_strip_up t : sk (strip_up t) = sk t.
+Proof. induction t; cbn; auto. Qed.
 
-Lemma map_skel_tRels l ns : map sk l = map tRel ns -> l = map tRel ns.
+Lemma strip_up_skel t : strip_up (sk t) = sk t.
+Proof. induction t; cbn; auto. Qed.
+
+Lemma strip_up_s_skel t s : strip_up_s (sk t) s = (sk t, s).
+Proof. induction t in s |- *; cbn; auto. Qed.
+
+Lemma skel_tRel t n : sk t = tRel n -> strip_up t = tRel n.
+Proof. induction t; cbn; intros h; auto; congruence. Qed.
+
+Lemma map_skel_tRels l ns : map sk l = map tRel ns -> map strip_up l = map tRel ns.
 Proof.
   induction l in ns |- *; destruct ns; cbn; try discriminate; [reflexivity|].
   intros [= h1 h2]. rw (skel_tRel _ _ h1) (IHl _ h2) //.
@@ -123,8 +133,10 @@ Lemma strip_prods_skel n t Δ T :
   strip_prods n t = Some (Δ, T) -> strip_prods n (sk t) = Some (rsc Δ, sk T).
 Proof.
   induction n in t, Δ, T |- *; cbn; [now intros [= <- <-]|].
-  destruct t; try discriminate. cbn [annotation_skeleton strip_prods].
-  destruct (strip_prods n t2) as [[Δ' T']|] eqn:e; cbn [obind]; [|discriminate].
+  rw strip_up_skel -(skel_strip_up t).
+  destruct (strip_up t) as [| | | | | na sA sB A B| | | | | | | | | | |]; try discriminate.
+  cbn [annotation_skeleton strip_prods].
+  destruct (strip_prods n B) as [[Δ' T']|] eqn:e; cbn [obind]; [|discriminate].
   intros [= <- <-]. rw (IHn _ _ _ e) /= rsc_snoc //.
 Qed.
 
@@ -135,12 +147,17 @@ Proof.
   destruct t; try discriminate. cbn [annotation_skeleton strip_lambdas]. apply IHn.
 Qed.
 
+(** The core under the abstractions is not a lift, which the skeleton
+    would remove. *)
 Lemma peel_lambdas_skel t n c :
+  (forall s s' A, c <> tUp s s' A) ->
   peel_lambdas t = (n, c) -> peel_lambdas (sk t) = (n, sk c).
 Proof.
-  induction t in n, c |- *; cbn [peel_lambdas annotation_skeleton]; try (intros [= <- <-]; reflexivity).
+  intros hc. induction t in n, c, hc |- *; cbn [peel_lambdas annotation_skeleton];
+    try (intros [= <- <-]; reflexivity).
+  all: try (intros [= _ <-]; exfalso; eapply hc; reflexivity).
   intros h. destruct (peel_lambdas t3) as [n' c'] eqn:e in h. injection h as <- <-.
-  cbn [peel_lambdas annotation_skeleton]. rw (IHt3 _ _ e) //.
+  cbn [peel_lambdas annotation_skeleton]. rw (IHt3 _ _ hc e) //.
 Qed.
 
 Definition skel_sort (n : nat) (s : sort) : sort :=
@@ -151,8 +168,10 @@ Lemma strip_prods_s_skel n t z Δ T z' z0 :
   strip_prods_s n (sk t) z0 = Some (rsc Δ, sk T, skel_sort n z0).
 Proof.
   induction n in t, z, Δ, T, z', z0 |- *; cbn; [now intros [= <- <- <-]|].
-  destruct t; try discriminate. cbn [annotation_skeleton strip_prods_s].
-  destruct (strip_prods_s n t2 sB) as [[[Δ' T'] z'']|] eqn:e; cbn [obind]; [|discriminate].
+  rw strip_up_skel -(skel_strip_up t).
+  destruct (strip_up t) as [| | | | | na sA sB A B| | | | | | | | | | |]; try discriminate.
+  cbn [annotation_skeleton strip_prods_s].
+  destruct (strip_prods_s n B sB) as [[[Δ' T'] z'']|] eqn:e; cbn [obind]; [|discriminate].
   intros [= <- <- <-]. rw (IHn _ _ _ _ _ Sort.type0 e) /= rsc_snoc.
   destruct n; reflexivity.
 Qed.
@@ -163,13 +182,24 @@ Lemma decompose_prods_skel t s Δ T s' z0 :
 Proof.
   induction t in s, Δ, T, s', z0 |- *; cbn [decompose_prods annotation_skeleton];
     try (intros [= <- <- <-]; eexists; reflexivity).
+  all: try (intros h; now eauto).
   destruct (decompose_prods t2 sB) as [[Δ' T'] s1] eqn:e. intros [= <- <- <-].
   destruct (IHt2 _ _ _ _ Sort.type0 e) as [s'' ->]. exists s''. rw rsc_snoc //.
 Qed.
 
+Lemma decompose_prods_not_up t s Δ T s' :
+  decompose_prods t s = (Δ, T, s') -> forall a b A, T <> tUp a b A.
+Proof.
+  induction t in s, Δ, T, s' |- *; cbn [decompose_prods]; try (intros [= <- <- <-]; discriminate).
+  all: try (intros h; now eauto).
+  destruct (decompose_prods t2 sB) as [[Δ' T'] s1] eqn:e. intros [= <- <- <-]. eauto.
+Qed.
+
 Lemma relprods_skel m t : relprods m t \/ proprods m t -> relprods m (sk t).
 Proof.
-  induction m in t |- *; [reflexivity|]. destruct t; cbn; try (intros [|]; discriminate).
+  induction m in t |- *; [reflexivity|]. cbn [relprods proprods].
+  rw strip_up_skel -(skel_strip_up t).
+  destruct (strip_up t); cbn; try (intros [|]; discriminate).
   intros h. apply IHm. destruct h as [h|h]; move/andP: h => [_ h]; auto.
 Qed.
 
@@ -196,12 +226,16 @@ Proof.
   - now apply (IH _ _ (n :: ns)).
 Qed.
 
-Lemma eqb_map_skel_tRels l ns : (map sk l == map tRel ns) = (l == map tRel ns).
+Lemma eqb_map_skel_tRels l ns : (map strip_up (map sk l) == map tRel ns) = (map strip_up l == map tRel ns).
 Proof.
+  rw (_ : map strip_up (map sk l) = map sk l). { rw map_map. apply map_ext, strip_up_skel. }
   destruct (eqb_spec (map sk l) (map tRel ns)) as [e|e];
-    destruct (eqb_spec l (map tRel ns)) as [e'|e']; auto.
+    destruct (eqb_spec (map strip_up l) (map tRel ns)) as [e'|e']; auto.
   - exfalso. apply e', map_skel_tRels, e.
-  - exfalso. apply e. rw e' map_map //.
+  - exfalso. apply e.
+    rw (_ : map sk l = map sk (map strip_up l)).
+    { rw map_map. apply map_ext => x. rw skel_strip_up //. }
+    rw e' map_map //.
 Qed.
 
 Lemma recarg_prefix_ok_skel P kn mdecl cdecl q :
@@ -214,7 +248,9 @@ Proof.
   destruct (decl_body dd); cbn; [reflexivity|].
   destruct (decompose_prods (decl_type dd) sProp) as [[Δd T] s] eqn:e.
   destruct (decompose_prods_skel _ _ _ _ _ sProp e) as [s'' ->].
-  rw length_map. destruct T; try reflexivity. cbn [annotation_skeleton].
+  rw length_map. destruct T; try reflexivity.
+  all: try (exfalso; eapply decompose_prods_not_up; [exact e|reflexivity]).
+  cbn [annotation_skeleton].
   destruct (kn == _); [|reflexivity].
   rw -/(map_context_su (fun _ => Sort.type0) sk (ind_params mdecl)) -/(rsc (ind_params mdecl)).
   rw /to_extended_list_k reln_rsc firstn_map.
@@ -295,22 +331,26 @@ Proof.
   rw /def_shape_lk /skeleton_def /map_def_su. cbn [dtype dbody rarg].
   destruct (strip_prods (rarg d) (dtype d)) as [[Δ T]|] eqn:e; cbn [obind]; [|discriminate].
   rw (strip_prods_skel _ _ _ _ e). cbn [obind].
-  destruct T; try discriminate. destruct T1; try discriminate. cbn [annotation_skeleton].
-  rw /skel_lookup. destruct (lk (inductive_mind ind)) as [mdecl|]; cbn [obind option_map]; [|discriminate].
+  rw strip_up_skel -(skel_strip_up T).
+  destruct (strip_up T) as [| | | | | na sA0 sB X B| | | | | | | | | | |]; try discriminate.
+  cbn [annotation_skeleton]. rw strip_up_s_skel -(skel_strip_up X) -(strip_up_s_fst X sA0).
+  destruct (strip_up_s X sA0) as [X' sA] eqn:ex. cbn [fst].
+  destruct X' as [| | | | | | | | | | ind ui args| | | | | |]; try discriminate.
+  cbn [annotation_skeleton]. rw /skel_lookup. destruct (lk (inductive_mind ind)) as [mdecl|]; cbn [obind option_map]; [|discriminate].
   change (ind_npars (guard_block_skeleton mdecl)) with (ind_npars mdecl).
   rw uniform_prefix_skel length_map.
   set (P := uniform_prefix (inductive_mind ind) mdecl).
   destruct ((ind_npars mdecl <=? #|args|) && _ && _) eqn:ec; [|discriminate].
   move/andP: (ec) => [/andP [-> ->] hidx]. have {}hidx := eqb_eq _ _ hidx.
-  rw -map_skipn hidx map_rev map_map eqb_refl. cbn [andb].
+  rw -map_skipn -map_rev eqb_map_skel_tRels map_rev hidx eqb_refl. cbn [andb].
   destruct (strip_lambdas (S (rarg d)) (dbody d)) as [body|] eqn:eb; cbn [obind]; [|discriminate].
   rw (strip_lambdas_skel _ _ _ eb). cbn [obind].
   destruct (peel_lambdas body) as [nrest core] eqn:ep.
-  rw (peel_lambdas_skel _ _ _ ep).
-  destruct (strip_prods_s nrest T2 sB) as [[[Δr B'] sB']|] eqn:er; cbn [obind]; [|discriminate].
-  rw (strip_prods_s_skel _ _ _ _ _ _ Sort.type0 er). cbn [obind].
+  destruct (strip_prods_s nrest B sB) as [[[Δr B'] sB']|] eqn:er; cbn [obind]; [|discriminate].
   destruct core as [| | | | | | | | | | | | ci p c brs | | | |]; try discriminate.
-  destruct c as [i| | | | | | | | | | | | | | |]; try discriminate.
+  destruct c as [i| | | | | | | | | | | | | | | |]; try discriminate.
+  rw (peel_lambdas_skel _ _ (tCase ci p (tRel i) brs) ltac:(intros ??? h; discriminate h) ep).
+  rw (strip_prods_s_skel _ _ _ _ _ _ Sort.type0 er). cbn [obind].
   rw skel_tCase. cbn [annotation_skeleton].
   destruct ((i =? nrest) && (ci_ind ci == ind)) eqn:eci; [|discriminate].
   destruct (_ && sorted_prods _ _ (dtype d) && indices_ok _ _ _ _ _ _) eqn:ech; [|discriminate].
@@ -387,7 +427,7 @@ Section Phi.
     | tVar n => w (tVar n)
     | tEvar n l => w (tEvar n (map (phi k []) l))
     | tSort s => w (tSort s)
-    | tUp _ _ A => phi k args A
+    | tUp _ _ A => w (phi k [] A)
     | tProd na _ _ A B => w (tProd na Sort.type0 Sort.type0 (phi k [] A) (phi (S k) [] B))
     | tLambda na _ _ A _ b =>
       w (tLambda na Sort.type0 Sort.type0 (phi k [] A) (tSort Sort.type0) (phi (S k) [] b))
@@ -471,7 +511,7 @@ Section Phi.
     have hh : is_app h = false.
     { have := decompose_app_rec_head x []. rw /decompose_app in e. rw e //. }
     rw !phi_mkApps app_nil_r.
-    destruct h as [n| | | | | | | | | | | | | | |]; cycle 1.
+    destruct h as [n| | | | | | | | | | | | | | | |]; cycle 1.
     all: try (apply phi_head_app; auto; intros j; discriminate).
     cbn [phi]. rw /phi_rel -mkApps_app.
     destruct (in_ih k n) eqn:hin; [|rw map_app //]. f_equal.
@@ -625,7 +665,7 @@ Section Phi.
     - rw phi_mkApps app_nil_r /stk_val.
       rw (_ : map (fun a => triv (phi k [] (aa_arg a))) stk =
               map triv (map (fun a => phi k [] (aa_arg a)) stk)); [rw map_map //|].
-      destruct t' as [j| | | | | | | | | | | | | | |]; try (apply phi_head; auto; intros ?; discriminate).
+      destruct t' as [j| | | | | | | | | | | | | | | |]; try (apply phi_head; auto; intros ?; discriminate).
       cbn [phi]. rw /phi_rel (hj j eq_refl) //.
     - rw /Inv decompose_app_mkApps_head //. split.
       + intros j l e hin. rw decompose_app_mkApps_head // in e. injection e as e1 _.
@@ -647,6 +687,28 @@ Section Phi.
 
     Hypothesis hcall : forall k i stk r, stk_inv k stk -> call k i stk = Some r ->
       call' k i (stk_val k stk) = Some (phi k [] r) /\ Inv k r.
+
+    (** A call of the run on the skeleton takes further arguments as they
+        come: a lift applied to arguments, which the annotated run treats
+        as an application of the lift, is an application of what is under
+        it in the skeleton. *)
+    Hypothesis hcall_app : forall k i st extra r, call' k i st = Some r ->
+      call' k i (st ++ extra) = Some (mkApps r extra).
+
+    Lemma abstract_app t : forall k st extra r,
+      abstract nloc nfix #|ihs| call' k st t = Some r ->
+      abstract nloc nfix #|ihs| call' k (st ++ extra) t = Some (mkApps r extra).
+    Proof.
+      induction t; intros k0 st extra r h; cbn [abstract] in h |- *.
+      1: { destruct ((k0 + nloc <=? n) && (n <? k0 + nloc + nfix)); [now apply hcall_app|].
+           injection h as <-. rw mkApps_app //. }
+      (* tApp: the arguments are pushed on the stack *)
+      8: { obind_inv. repeat (match goal with ha : ?x = Some _ |- context [?x] => rewrite ha end; cbn [obind]).
+           exact (IHt3 _ (_ :: st) extra _ h). }
+      all: obind_inv;
+        repeat (match goal with ha : ?x = Some _ |- context [?x] => rewrite ha end; cbn [obind]);
+        rw mkApps_app //.
+    Qed.
 
     Ltac fin_ret := match goal with
       | hs : stk_inv ?k ?stk |- Some _ = Some (phi ?k [] (mkApps ?t' ?stk)) /\ Inv ?k (mkApps ?t' ?stk) =>
@@ -739,6 +801,16 @@ Section Phi.
         erewrite (map_option_out_skel _ _ _ (phi k [])); [|eapply All_impl; [exact hval|]|exact ha2].
         2: { cbn. intros ? ih ? hx. exact (proj1 (ih _ [] _ (Forall_nil _) hx)). }
         cbn [obind]. fin_ret.
+      - (* tUp: the lift disappears in the skeleton, and the arguments it
+           is applied to go to what is under it *)
+        obind_inv.
+        match goal with IH : forall k stk r, _ -> abstract _ _ _ call k stk ?A = Some r -> _,
+                        ha : abstract _ _ _ call k [] ?A = Some _ |- _ =>
+          destruct (IH k [] _ (Forall_nil _) ha) as [e1 _] end.
+        have e1' := abstract_app _ _ [] (stk_val k stk) _ e1. cbn [app] in e1'. rw e1'.
+        match goal with |- _ = Some (phi k [] (mkApps ?t' stk)) /\ _ =>
+          destruct (phi_ret k t' stk eq_refl ltac:(intros ? [=]) hs) as [e2 e3] end.
+        rw e2. split; [|exact e3]. reflexivity.
     Qed.
   End Abstract.
 
@@ -878,14 +950,62 @@ Section Phi.
   Qed.
 End Phi.
 
+(** ** Calls take further arguments as they come *)
+
+Lemma forallb_ext_In {A} (f g : A -> bool) l :
+  (forall x, In x l -> f x = g x) -> forallb f l = forallb g l.
+Proof.
+  induction l as [|x l IH]; cbn; intros h; [reflexivity|].
+  rw (h x (or_introl eq_refl)) IH //. intros y hy. exact (h y (or_intror hy)).
+Qed.
+
+Lemma find_ih_app k nih m k' spine idx bargs rest l q extra r :
+  find_ih k nih m k' spine idx bargs rest l q = Some r ->
+  find_ih k nih m k' spine idx bargs (rest ++ extra) l q = Some (mkApps r extra).
+Proof.
+  induction l as [|e l IH] in q |- *; cbn; [discriminate|].
+  destruct (_ && _); [|apply IH].
+  destruct (_ && _ && _ && _); [|discriminate].
+  intros [= <-]. rw -mkApps_app -app_assoc //.
+Qed.
+
+Lemma branch_call_app nB nF nR nI nIs ihs k k' stk extra r :
+  branch_call nB nF nR nI nIs ihs k k' stk = Some r ->
+  branch_call nB nF nR nI nIs ihs k k' (stk ++ extra) = Some (mkApps r extra).
+Proof.
+  rw /branch_call.
+  destruct (Nat.leb_spec #|stk| (nF + nth k' nIs 0)) as [h1|h1]; [discriminate|].
+  rw (_ : (#|stk ++ extra| <=? nF + nth k' nIs 0) = false); [rw length_app; apply Nat.leb_gt; lia|].
+  intros h.
+  rw (forallb_ext_In _ (fun m => match nth_error stk m with
+                        | Some a => a.(aa_arg) == tRel (k + #|ihs| + nB + nR + nI + nF - m)
+                        | None => false end)).
+  { intros m hm. apply in_seq in hm. cbv beta. rw nth_error_app1 //. lia. }
+  revert h.
+  destruct (negb _); [discriminate|].
+  rw nth_error_app1; [lia|].
+  destruct (nth_error stk _) as [ra|]; [|discriminate].
+  destruct (decompose_app (aa_arg ra)) as [[jj| | | | | | | | | | | | | | | |] bargs]; try discriminate.
+  destruct (_ && _); [|discriminate].
+  rw firstn_app (_ : nF + nth k' nIs 0 + 1 - #|stk| = 0); [lia|].
+  rw firstn_O app_nil_r (skipn_app_le (nF + nth k' nIs 0 + 1)); [lia|].
+  rw (skipn_app_le nF); [lia|].
+  rw firstn_app (_ : nth k' nIs 0 - #|skipn nF stk| = 0); [rw length_skipn; lia|].
+  rw firstn_O app_nil_r.
+  apply find_ih_app.
+Qed.
+
+Lemma no_call_app k i st extra r : no_call k i st = Some r -> no_call k i (st ++ extra) = Some (mkApps r extra).
+Proof. discriminate. Qed.
+
 (** ** The induction hypotheses of the skeleton *)
 
 Lemma strip_prods_s_assumptions n t z Δ T z' :
   strip_prods_s n t z = Some (Δ, T, z') -> context_assumptions Δ = #|Δ|.
 Proof.
   induction n in t, z, Δ, T, z' |- *; cbn; [now intros [= <- _ _]|].
-  destruct t; try discriminate. cbn.
-  destruct (strip_prods_s n t2 sB) as [[[Δ' T'] z'']|] eqn:e; cbn; [|discriminate].
+  destruct (strip_up t) as [| | | | | na sA sB A B| | | | | | | | | | |]; try discriminate. cbn.
+  destruct (strip_prods_s n B sB) as [[[Δ' T'] z'']|] eqn:e; cbn; [|discriminate].
   intros [= <- _ _]. rw context_assumptions_app length_app (IHn _ _ _ _ _ e) /=. lia.
 Qed.
 
@@ -926,10 +1046,13 @@ Proof.
   destruct (decompose_prods (decl_type dd) sProp) as [[Δd Td] sd] eqn:e.
   destruct (decompose_prods_skel _ _ _ _ _ sProp e) as [s'' ->].
   destruct Td; cbn [annotation_skeleton]; try (intros [= <-]; now exists []).
+  all: try (exfalso; eapply decompose_prods_not_up; [exact e|reflexivity]).
   destruct (kn == _); [|intros [= <-]; now exists []].
-  destruct (strip_prods_s #|Δd| (decl_type decl) sProp) as [[[Δ T0] sI]|] eqn:es; [|discriminate].
-  rw length_recursive_skeleton_context (strip_prods_s_skel _ _ _ _ _ _ sProp es).
-  destruct T0; try discriminate. cbn [annotation_skeleton].
+  destruct (strip_prods_s #|Δd| (decl_type decl) sProp) as [[[Δ T0] sI0]|] eqn:es; [|discriminate].
+  rw length_recursive_skeleton_context (strip_prods_s_skel _ _ _ _ _ _ sProp es) strip_up_s_skel.
+  rw -(skel_strip_up T0) -(strip_up_s_fst T0 sI0).
+  destruct (strip_up_s T0 sI0) as [T1 sI] eqn:eu. cbn [fst].
+  destruct T1; try discriminate. cbn [annotation_skeleton].
   destruct forallb eqn:hf; [|discriminate]. intros [= <-].
   rw forallb_map length_map. cbn [skel_shape fs_ind fs_nidx]. rw hf.
   eexists; split; [reflexivity|].
@@ -1039,7 +1162,7 @@ Proof.
   rw (_ : map fs_nidx (map skel_shape shapes) = map fs_nidx shapes); [rw map_map //|].
   have hcall := fun k i stk r hs hc => branch_call_skel ihs' #|cstr_args cdecl| (fs_nfixed sh)
     #|fs_rest sh| (fs_nidx sh) (map fs_nidx shapes) ihs k i stk r hrel hs hc.
-  destruct (abstract_skel ihs' _ _ _ _ hcall (bbody br) 0 [] t (Forall_nil _) ht) as [e _].
+  destruct (abstract_skel ihs' _ _ _ _ hcall (branch_call_app _ _ _ _ _ _) (bbody br) 0 [] t (Forall_nil _) ht) as [e _].
   cbn [stk_val map] in e. rw e.
   now eexists.
 Qed.
@@ -1081,7 +1204,7 @@ Proof. discriminate. Qed.
 Lemma abstract_no_call_skel nloc nfix t r :
   abstract nloc nfix 0 no_call 0 [] t = Some r -> abstract nloc nfix 0 no_call 0 [] (sk t) = Some (sk r).
 Proof.
-  intros h. destruct (abstract_skel [] nloc nfix no_call no_call no_call_skel t 0 [] r (Forall_nil _) h) as [e _].
+  intros h. destruct (abstract_skel [] nloc nfix no_call no_call no_call_skel no_call_app t 0 [] r (Forall_nil _) h) as [e _].
   cbn [stk_val map length] in e. rw e phi_nil //.
 Qed.
 

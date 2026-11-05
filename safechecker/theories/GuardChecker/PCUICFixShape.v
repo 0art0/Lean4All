@@ -68,13 +68,38 @@ Module FixShape.
 Definition obind {A B} (o : option A) (f : A -> option B) : option B :=
   match o with Some a => f a | None => None end.
 
+(** The check reads types as the annotation skeleton does: through the
+    lifts, which only record that a type is used at a larger sort.  [strip_up]
+    removes the lifts at the head of a type; [strip_up_s] also returns the
+    sort of what is under them, [s] being the sort of [t]. *)
+Fixpoint strip_up (t : term) : term :=
+  match t with
+  | tUp _ _ A => strip_up A
+  | _ => t
+  end.
+
+Fixpoint strip_up_s (t : term) (s : sort) : term * sort :=
+  match t with
+  | tUp s0 _ A => strip_up_s A s0
+  | _ => (t, s)
+  end.
+
+Lemma strip_up_s_fst t s : (strip_up_s t s).1 = strip_up t.
+Proof. induction t in s |- *; cbn; auto. Qed.
+
+Lemma strip_up_idem t : strip_up (strip_up t) = strip_up t.
+Proof. induction t; cbn; auto. Qed.
+
 (** [strip_prods n t]: the [n] outermost products of [t], innermost first. *)
 Fixpoint strip_prods (n : nat) (t : term) : option (context * term) :=
-  match n, t with
-  | 0, _ => Some ([], t)
-  | S n, tProd na sA _ A B =>
-    obind (strip_prods n B) (fun '(Δ, T) => Some (Δ ++ [vass na sA A], T))
-  | _, _ => None
+  match n with
+  | 0 => Some ([], t)
+  | S n =>
+    match strip_up t with
+    | tProd na sA _ A B =>
+      obind (strip_prods n B) (fun '(Δ, T) => Some (Δ ++ [vass na sA A], T))
+    | _ => None
+    end
   end.
 
 (** [strip_lambdas n t]: the body under the [n] outermost abstractions. *)
@@ -88,11 +113,14 @@ Fixpoint strip_lambdas (n : nat) (t : term) : option term :=
 (** All the products of a type, innermost first, with the remaining type and
     the sort of the innermost codomain ([s] if there is no product). *)
 Fixpoint strip_prods_s (n : nat) (t : term) (s : sort) : option (context * term * sort) :=
-  match n, t with
-  | 0, _ => Some ([], t, s)
-  | S n, tProd na sA sB A B =>
-    obind (strip_prods_s n B sB) (fun '(Δ, T, s') => Some (Δ ++ [vass na sA A], T, s'))
-  | _, _ => None
+  match n with
+  | 0 => Some ([], t, s)
+  | S n =>
+    match strip_up t with
+    | tProd na sA sB A B =>
+      obind (strip_prods_s n B sB) (fun '(Δ, T, s') => Some (Δ ++ [vass na sA A], T, s'))
+    | _ => None
+    end
   end.
 
 (** All the products of a type, innermost first, with the remaining type and
@@ -101,6 +129,7 @@ Fixpoint decompose_prods (t : term) (s : sort) : context * term * sort :=
   match t with
   | tProd na sA sB A B =>
     let '(Δ, T, s') := decompose_prods B sB in (Δ ++ [vass na sA A], T, s')
+  | tUp s0 _ A => decompose_prods A s0
   | _ => ([], t, s)
   end.
 
@@ -135,18 +164,24 @@ Fixpoint peel_lambdas (t : term) : nat * term :=
 
 (** The first [m] products of a type, each into a proposition. *)
 Fixpoint proprods (m : nat) (t : term) : bool :=
-  match m, t with
-  | 0, _ => true
-  | S m, tProd _ _ s2 _ B => Sort.is_propositional s2 && proprods m B
-  | S _, _ => false
+  match m with
+  | 0 => true
+  | S m =>
+    match strip_up t with
+    | tProd _ _ s2 _ B => Sort.is_propositional s2 && proprods m B
+    | _ => false
+    end
   end.
 
 (** The first [m] products of a type, each into a type. *)
 Fixpoint relprods (m : nat) (t : term) : bool :=
-  match m, t with
-  | 0, _ => true
-  | S m, tProd _ _ s2 _ B => negb (Sort.is_propositional s2) && relprods m B
-  | S _, _ => false
+  match m with
+  | 0 => true
+  | S m =>
+    match strip_up t with
+    | tProd _ _ s2 _ B => negb (Sort.is_propositional s2) && relprods m B
+    | _ => false
+    end
   end.
 
 (** The first [m] products of a type, each into a proposition if [b], into a
@@ -166,7 +201,7 @@ Definition recarg_prefix_ok (P : nat) (kn : kername) (mdecl : mutual_inductive_b
     match dd.(decl_body), decompose_prods dd.(decl_type) sProp with
     | None, (Δd, tInd ind' _ args', _) =>
       if kn == ind'.(inductive_mind) then
-        firstn P args' ==
+        map strip_up (firstn P args') ==
           firstn P (to_extended_list_k mdecl.(ind_params) (#|Δd| + (#|cdecl.(cstr_args)| - S q)))
       else true
     | _, _ => true
@@ -275,14 +310,16 @@ Definition lookup_ind (Σ : global_env) (kn : kername) : option mutual_inductive
 Definition def_shape_lk (lk : kername -> option mutual_inductive_body) (d : def sort term) :
     option fix_def_shape :=
   obind (strip_prods d.(rarg) d.(dtype)) (fun '(Δ, T) =>
-  match T with
-  | tProd na sA sB (tInd ind u args) B =>
+  match strip_up T with
+  | tProd na sA0 sB X B =>
+  match strip_up_s X sA0 with
+  | (tInd ind u args, sA) =>
     obind (lk ind.(inductive_mind)) (fun mdecl =>
     let npars := mdecl.(ind_npars) in
     let P := uniform_prefix ind.(inductive_mind) mdecl in
     let nidx := #|args| - P in
     if (npars <=? #|args|) && (nidx <=? d.(rarg)) &&
-       (skipn P args == List.rev (map tRel (seq 0 nidx))) then
+       (map strip_up (skipn P args) == List.rev (map tRel (seq 0 nidx))) then
       obind (strip_lambdas (S d.(rarg)) d.(dbody)) (fun body =>
       let '(nrest, core) := peel_lambdas body in
       obind (strip_prods_s nrest B sB) (fun '(Δr, B', sB') =>
@@ -312,6 +349,8 @@ Definition def_shape_lk (lk : kername -> option mutual_inductive_body) (d : def 
       | _ => None
       end))
     else None)
+  | _ => None
+  end
   | _ => None
   end).
 
@@ -475,14 +514,18 @@ Section IH.
     | None, (Δd, tInd ind' _ _, _) =>
       if kn == ind'.(inductive_mind) then
         match strip_prods_s #|Δd| decl.(decl_type) sProp with
-        | Some (Δ, tInd i' u' args', sI) =>
-          (* the recursive argument has the indices the definitions on its
-             inductive take *)
-          if forallb (fun sh => if sh.(fs_ind) == ind' then
-                                  sh.(fs_nidx) + npars =? #|args'| else true) shapes
-          then Some (ih_entries_for m ind' Δ sI (tInd i' u' args') args' 0 shapes q)
-          else None
-        | _ => None
+        | Some (Δ, T, sT) =>
+          match strip_up_s T sT with
+          | (tInd i' u' args', sI) =>
+            (* the recursive argument has the indices the definitions on its
+               inductive take *)
+            if forallb (fun sh => if sh.(fs_ind) == ind' then
+                                    sh.(fs_nidx) + npars =? #|args'| else true) shapes
+            then Some (ih_entries_for m ind' Δ sI (tInd i' u' args') args' 0 shapes q)
+            else None
+          | _ => None
+          end
+        | None => None
         end
       else Some []
     | _, _ => Some []
