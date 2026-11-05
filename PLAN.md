@@ -1,4 +1,4 @@
-# Certified conversion: current status
+# Certified conversion and kernel: current status
 
 ## Assumptions
 
@@ -11,52 +11,55 @@ Certified comparison completeness uses:
 | `Property1 Σ` | Related sorted weak-head normal types have constructor agreement. |
 | `DeclarativeComparisonInjectivity Σ` | Declarative neutral injectivity and coinductive constructor injectivity. |
 
-Normalization existence, type-constructor agreement, and declarative
-injectivity remain assumptions of the general theorem.
-`Property2App` states declarative conversion of application heads and
-arguments; it does not compare certified forms.
-`DeclarativeNeutralInjectivity` supplies agreement between neutral heads and
-opaque cofixpoint spines at positive result types. The bundled `DeclarativeComparisonInjectivity` supplies this property and
-coinductive constructor injectivity. The certified application comparison
-contract is proved from these assumptions.
+The guard checker and positivity criterion are class parameters, not assumptions.
 
 ## Proved results
 
-The recovery-free Template environment checker is complete: staged arity and
-constructor checking, positivity, universe/elimination checks and projections
-are assembled by `TemplateDirectInductiveCheck`. The total public entry point
-`check_template_kernel_environment` has all-input termination, kernel soundness
-and exact completeness on erased well-formed environments. Annotated witnesses
-remain in proofs. The runtime guard receives the actual staged environment;
-the existing typed guard soundness/completeness contracts remain parameters.
-See `safechecker/theories/README.md` for APIs and the reproducible extraction test.
+- **Comparison**: soundness from `wf Σ`
+  ([PCUICNormalSound](pcuic/theories/Conversion/PCUICNormalSound.v)) and
+  completeness under the four assumptions
+  ([PCUICNormalComparisonInduction](pcuic/theories/Conversion/PCUICNormalComparisonInduction.v)),
+  via a fresh neutral observer `A -> Type₀` and application congruence.
+- **Untyped one-context conversion** (`UntypedSafeChecker/`): soundness
+  (`untyped_checker_sound`) and termination/completeness (`untyped_complete`)
+  with no remaining obligations. Not yet used by the kernel.
+- **Executable kernel = nested kernel.** `run_template_nested_kernel_environment`
+  (`TemplateNestedKernel.v`) is what `pipeline/checker.exe`, the arena
+  adapter and the export roundtrip theorems run. It is generic in the
+  executable positivity check (`TemplateNestedPositivityLinks.v`); the
+  production link `TemplateNestedUniformPositivity.v` checks nested
+  positivity and recorded uniform parameters per body. Soundness: accepted
+  runs give `wf` under `uniform_comparison_positivity_criterion (cumulSpec0
+  typing)`. Completeness: environments well formed under that criterion and
+  fixpoint-free with decreasing openings (`nested_env_fixfree`) are accepted.
+  Termination of nested inspection is formal (LPO opening bound); definedness
+  of the public run reduces to that of the base run.
+- **Direct kernel** (`TemplateDirectKernelEnvironment.v`,
+  `check_template_kernel_environment`): ordinary positivity plus the same
+  per-declaration uniform check (`direct_uniform_inductive`); total, sound and
+  complete. It is the refinement reference: every direct acceptance is a
+  nested acceptance (`run_template_nested_preserves_direct_acceptance`).
+  There is no Core/public split and no uniformity post-pass.
+- **Positivity is abstract** (`PositivityCriterion`; production instance
+  opt-in via `PCUICPositivityDefault`). Nested positivity refuses fixpoint
+  unfolding inside opened containers, bounds openings by a well-founded path
+  order, and enforces the `rc_notin` capture condition. Only the typed nested
+  checker remains. The 15 PCUIC `typing` constructors are accepted by an
+  extracted OCaml run (`tools/test-nested-positivity.py`) and have Rocq
+  witnesses in `safechecker/theories/PCUICNativeTyping*PositivityTests.v`.
+- **Universes**: persistent prepared models shared per declaration and across
+  typed container reads, batched loop-checker enforcement, template
+  inductives translated to polymorphic blocks gated by irrelevant variance.
+- **Guards**: proved contracts for `accept_all_guard` (what extraction runs)
+  and `structural_guard_checker` (set-model consistency).
 
-[Comparison soundness](pcuic/theories/Conversion/PCUICNormalSound.v) uses
-`wf Σ`: equal certified normal forms imply declarative conversion at the
-common assigned type.
+## Open
 
-[Comparison completeness](pcuic/theories/Conversion/PCUICNormalComparisonInduction.v)
-uses the four assumptions above: declaratively convertible terms with supplied
-certified normalizations have equal forms under `normal_form_eqb`.
+- Normalization existence, `Property1` and declarative injectivity.
+- A structural Template guard (consistency corollary for checker runs).
+- Universal termination of the nested run without the fixfree restriction
+  is not claimed; refusals of non-fixfree blocks are incompleteness.
+- Switching the kernel to the untyped conversion; lazy delta.
 
-The completeness development also proves normalization uniqueness, reduction
-invariance, context transport, retyping, substitution, case comparison, and
-application and projection annotation invariance.
-
-## Proof structure
-
-The observer places the two terms as arguments of a fresh neutral function
-of type `A -> Type₀`. For a term normalized at a convertible type `B`, the
-function is retyped to `B -> Type₀`. Application congruence compares the sources,
-`CertifiedNeutralAppComparison` compares their certified application forms,
-and injective renaming recovers the argument comparison in the original context.
-
-The result type `Type₀` has a relevant sort, so the observer meets the relevance
-guards. Its arguments may be proofs; their deep forms use proof erasure.
-
-## Further foundations
-
-The remaining foundational obligations are normalization existence,
-type-constructor agreement, and declarative comparison injectivity.
-See [the completeness overview](COMPLETENESS_PLAN.md) for the public results
-and [the comparison overview](SOUNDNESS_COMPLETENESS_PLAN.md) for their scope.
+Details: `safechecker/theories/README.md`, `docs/abstract-positivity.md`,
+`UNIFORM_PARAMETERS_HANDOFF.md`, `TO_REVIEW.md`.
