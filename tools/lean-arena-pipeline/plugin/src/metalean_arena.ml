@@ -26,6 +26,51 @@ let library_roots env =
 
 type outcome = Accepted | Rejected
 
+(* [METALEAN_PROFILE=<file>]: a SIGPROF sampler over OCaml call stacks while
+   the checker runs; writes inclusive and self sample counts per function. *)
+module Profile = struct
+  let incl : (string, int) Hashtbl.t = Hashtbl.create 1000
+  let self : (string, int) Hashtbl.t = Hashtbl.create 1000
+  let edges : (string, int) Hashtbl.t = Hashtbl.create 1000
+  let total = ref 0
+  let name_of slot =
+    match Printexc.Slot.name slot with
+    | Some n -> n
+    | None -> (match Printexc.Slot.location slot with
+        | Some l -> Printf.sprintf "%s:%d" l.Printexc.filename l.Printexc.line_number
+        | None -> "?")
+  let bump t k = Hashtbl.replace t k (1 + try Hashtbl.find t k with Not_found -> 0)
+  let handler _ =
+    incr total;
+    match Printexc.backtrace_slots (Printexc.get_callstack 1000) with
+    | None -> ()
+    | Some slots ->
+      let names = Array.map name_of slots in
+      let st = ref 0 in
+      while !st < Array.length names &&
+            (let n = names.(!st) in String.length n >= 15 && String.sub n 0 15 = "Metalean_arena.") do incr st done;
+      let st = !st in
+      if st < Array.length names then bump self names.(st);
+      let seen = Hashtbl.create 64 in
+      for i = st to Array.length names - 1 do
+        let n = names.(i) in
+        if not (Hashtbl.mem seen n) then (Hashtbl.add seen n (); bump incl n);
+        if i + 1 < Array.length names && i < st + 4 then bump edges (names.(i+1) ^ " -> " ^ n)
+      done
+  let run file f =
+    Sys.set_signal Sys.sigprof (Sys.Signal_handle handler);
+    ignore (Unix.setitimer Unix.ITIMER_PROF { Unix.it_interval = 0.01; it_value = 0.01 });
+    let r = f () in
+    ignore (Unix.setitimer Unix.ITIMER_PROF { Unix.it_interval = 0.; it_value = 0. });
+    let oc = open_out file in
+    let pr title t =
+      Printf.fprintf oc "== %s (total %d)\n" title !total;
+      let l = Hashtbl.fold (fun k v acc -> (v, k) :: acc) t [] |> List.sort compare |> List.rev in
+      List.iteri (fun i (v, k) -> if i < 200 then
+        Printf.fprintf oc "%6d %5.1f%% %s\n" v (100. *. float v /. float !total) k) l in
+    pr "inclusive" incl; pr "self" self; pr "edges" edges; close_out oc; r
+end
+
 let rec ocaml_of_bytestring buf = function
   | MC.Bytestring.String.EmptyString -> Buffer.contents buf
   | MC.Bytestring.String.String (b, rest) ->
@@ -88,7 +133,9 @@ let check_roots env roots =
   let check = environment_checker () in
   if Sys.getenv_opt "METALEAN_TRACE" <> None then
     Printf.eprintf "MetaLean: quoted in %.3fs, checking\n%!" (t1 -. t0);
-  let result = check genv in
+  let result = match Sys.getenv_opt "METALEAN_PROFILE" with
+    | Some file -> Profile.run file (fun () -> check genv)
+    | None -> check genv in
   let t2 = Unix.gettimeofday () in
   let decls = List.length genv.MC.Ast.Env.declarations in
   Feedback.msg_notice Pp.(str "MetaLean: " ++ int (List.length roots) ++ str " roots, " ++

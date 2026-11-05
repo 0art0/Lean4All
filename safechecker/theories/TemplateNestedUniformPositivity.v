@@ -68,17 +68,25 @@ Definition declaration_uniform_signature_source kn (signature:template_mutual_si
  template_expand_lets params (template_products fields
    (Ast.mkApps (Ast.tInd (mkInd kn i) u) (template_variables params #|fields| ++ indices))).
 
-(** [declaration_uniform_constructor], read from a block signature. *)
-Definition declaration_uniform_signature_constructor declarations environment kn
+(** The universes the uniformity check of a block reads with: the block's
+    own constraints over the global ones, and the quotient names of the
+    staged environment. They do not depend on the constructor, so the check
+    of a body prepares them once for all of its constructors. *)
+Definition declaration_uniform_signature_universes declarations environment kn
+ (signature:template_mutual_signature) :=
+ template_environment_universes
+   (UnivConstraintSet.union (constraints_of_udecl signature.(signature_universes))
+     environment.(nested_global_constraints)) environment.(nested_retroknowledge)
+   (staged_quot_names_of (stage_arities declarations kn signature)).
+
+(** [declaration_uniform_constructor], read from a block signature, with the
+    universes of the block already prepared. *)
+Definition declaration_uniform_signature_constructor_with declarations universes kn
  (signature:template_mutual_signature) i cd : partial bool :=
  if Nat.leb signature.(signature_npars_rec) signature.(signature_npars) then
  let nrec := signature.(signature_npars_rec) in
  let staged := stage_arities declarations kn signature in
  let source_declarations := staged_completed_view staged in
- let universes := template_environment_universes
-   (UnivConstraintSet.union (constraints_of_udecl signature.(signature_universes))
-     environment.(nested_global_constraints)) environment.(nested_retroknowledge)
-     (staged_quot_names_of staged) in
  let run := staged_split_run staged universes in
  let parameters := firstn nrec (map Ast.tRel (List.rev (seq 0 signature.(signature_npars)))) in
  p_bind (declaration_uniform_abstraction source_declarations run (mkInd kn i) (mkInd kn i)
@@ -89,20 +97,52 @@ Definition declaration_uniform_signature_constructor declarations environment kn
    (fun result => p_ret (match result with Some _ => true | None => false end))
  else p_ret false.
 
-Fixpoint declaration_uniform_signature_constructors declarations environment kn signature i constructors : partial bool :=
+(** [declaration_uniform_constructor], read from a block signature. *)
+Definition declaration_uniform_signature_constructor declarations environment kn
+ (signature:template_mutual_signature) i cd : partial bool :=
+ declaration_uniform_signature_constructor_with declarations
+   (declaration_uniform_signature_universes declarations environment kn signature) kn signature i cd.
+
+Fixpoint declaration_uniform_signature_constructors_with declarations universes kn signature i constructors : partial bool :=
  match constructors with
  | [] => p_ret true
- | cd :: rest => p_bind (declaration_uniform_signature_constructor declarations environment kn signature i cd)
+ | cd :: rest => p_bind (declaration_uniform_signature_constructor_with declarations universes kn signature i cd)
    (fun accepted => if accepted then
-     declaration_uniform_signature_constructors declarations environment kn signature i rest
+     declaration_uniform_signature_constructors_with declarations universes kn signature i rest
      else p_ret false)
  end.
+
+(** The universes are prepared once per body, before its constructors are
+    checked. *)
+Definition declaration_uniform_signature_constructors declarations environment kn signature i constructors : partial bool :=
+ match constructors with
+ | [] => p_ret true
+ | _ :: _ =>
+   let universes := declaration_uniform_signature_universes declarations environment kn signature in
+   declaration_uniform_signature_constructors_with declarations universes kn signature i constructors
+ end.
+
+Lemma declaration_uniform_signature_constructors_cons declarations environment kn signature i cd rest :
+ declaration_uniform_signature_constructors declarations environment kn signature i (cd :: rest) =
+ p_bind (declaration_uniform_signature_constructor declarations environment kn signature i cd)
+   (fun accepted => if accepted then
+     declaration_uniform_signature_constructors declarations environment kn signature i rest
+     else p_ret false).
+Proof.
+ assert (same : declaration_uniform_signature_constructors_with declarations
+   (declaration_uniform_signature_universes declarations environment kn signature) kn signature i rest =
+   declaration_uniform_signature_constructors declarations environment kn signature i rest)
+   by (destruct rest; reflexivity).
+ cbn [declaration_uniform_signature_constructors declaration_uniform_signature_constructors_with].
+ now rw same.
+Qed.
 
 Lemma declaration_uniform_constructor_signature declarations environment kn md i cd :
  declaration_uniform_constructor declarations environment kn md i cd =
  declaration_uniform_signature_constructor declarations environment kn (completed_mutual_signature md) i cd.
 Proof.
  unfold declaration_uniform_constructor, declaration_uniform_signature_constructor,
+   declaration_uniform_signature_constructor_with, declaration_uniform_signature_universes,
    declaration_uniform_source, declaration_uniform_signature_source, nested_template_instance.
  cbn [completed_mutual_signature signature_npars signature_npars_rec signature_params
    signature_bodies signature_universes].
@@ -115,6 +155,7 @@ Lemma declaration_uniform_signature_constructors_accept declarations environment
  declaration_uniform_signature_constructors declarations environment kn signature i constructors ↦ true.
 Proof.
  induction constructors as [|head rest ih]; [apply hasdef_ret|].
+ rw declaration_uniform_signature_constructors_cons.
  eapply hasdef_bind; [exact (each head (or_introl eq_refl))|].
  exact (ih (fun cd member=>each cd (or_intror member))).
 Qed.
@@ -125,7 +166,7 @@ Lemma declaration_uniform_signature_constructors_observations declarations envir
  declaration_uniform_signature_constructor declarations environment kn signature i cd ↦ true.
 Proof.
  induction constructors as [|head rest ih]; intros execution cd present; [destruct present|].
- cbn [declaration_uniform_signature_constructors] in execution.
+ rw declaration_uniform_signature_constructors_cons in execution.
  apply uniform_bind_observation in execution as [[|] [first remaining]];
    [|apply uniform_return_observation in remaining; discriminate].
  destruct present as [<-|present]; [exact first|exact (ih remaining cd present)].
@@ -190,7 +231,8 @@ Lemma declaration_uniform_signature_setup (Σ:global_env) declarations kn md i s
    (fun result=>p_ret(match result with Some _=>true|None=>false end))
  else p_ret false.
 Proof.
- unfold declaration_uniform_signature_constructor.
+ unfold declaration_uniform_signature_constructor, declaration_uniform_signature_constructor_with,
+   declaration_uniform_signature_universes.
  rw (declaration_uniform_signature_source_trans kn md i s cd).
  cbn [trans_mutual_signature signature_params signature_bodies signature_universes
    signature_npars signature_npars_rec].
@@ -416,7 +458,7 @@ Proof.
  destruct(kernel_injectivity kernel _ wfAr) as [injective],
    (kernel_normalization kernel _ wfAr) as [normalization],
    (kernel_comparison kernel _ wfAr) as [comparison].
- cbn[declaration_uniform_signature_constructors] in rest.
+ rw declaration_uniform_signature_constructors_cons in rest.
  apply uniform_bind_observation in rest as [head [head_exec rest]].
  pose proof(declaration_signature_constructor_complete Σ declarations kn md translated count formed
    injective normalization comparison i cd T head typed shape uniform bounded head_exec) as ->.
@@ -467,7 +509,7 @@ Proof.
  destruct(ih shapes') as [answer rest].
  destruct(declaration_signature_constructor_total Σ declarations kn md translated count wfAr
    injective normalization comparison i cd T typed shape) as [head computed].
- cbn[declaration_uniform_signature_constructors].
+ rw declaration_uniform_signature_constructors_cons.
  destruct head.
  - exists answer. eapply hasdef_bind;[exact computed|exact rest].
  - exists false. eapply hasdef_bind;[exact computed|apply hasdef_ret].
