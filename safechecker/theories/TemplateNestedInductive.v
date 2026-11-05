@@ -11,7 +11,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateNestedPositivityTypedChecker
-  TemplateNestedPositivitySoundness TemplateDirectKernelCore TemplateConversionFoundations
+  TemplateNestedPositivitySoundness TemplateDirectInductiveCorrectness TemplateConversionFoundations
   TemplateNestedPositivityChecker TemplateDirectBlockPositivity TemplateDirectBlockConstructors
   TemplateDirectConstructorCheck TemplateDirectInductiveSorts TemplateIndCheck PCUICConstructorType
   PCUICTelescopeType PCUICNestedPositivitySpec TemplateNestedPositivityLinks.
@@ -38,9 +38,10 @@ Lemma direct_nested_constructor_evidence_list {cf:checker_flags} {gc:GuardChecke
    (All (fun cd=>positive_constructor Σ kn md i cd.(cstr_type)) cds ->
      on_constructors (lift_typing typing) Σ kn md i body body.(ind_indices) cds
        (map (fun cd=>assumption_sorts cd.(cstr_args)) cds)) *
-   All2 (constructor_readback kn #|md.(ind_bodies)| md.(ind_params) (abstract_ind_instance md)) raws cds.
+   All2 (constructor_readback kn #|md.(ind_bodies)| md.(ind_params) (abstract_ind_instance md)) raws cds *
+   All (nested_constructor_shape kn md i) cds.
 Proof.
- induction evidence as [|raw data raws datas head tail [cds [[[inputs encoded] formed] readback]]].
+ induction evidence as [|raw data raws datas head tail [cds [[[[inputs encoded] formed] readback] shapes]]].
  - exists []. repeat split; constructor.
  - exists(constructor_source _ _ _ _ _ _ _ _ _ _ head::cds). repeat split.
    + constructor; [|exact inputs]. split; [split|].
@@ -54,6 +55,7 @@ Proof.
      * exact(direct_evidence_on_nested_constructor Σ kn md #|md.(ind_bodies)| i body raw data wfAr head relevant (All_hd positive)).
      * exact(formed(All_tl positive)).
    + constructor; [exact(constructor_source_readback _ _ _ _ _ _ _ _ _ _ head)|exact readback].
+   + constructor; [|exact shapes]. eexists. exact(constructor_source_shape _ _ _ _ _ _ _ _ _ _ head).
 Qed.
 
 Theorem template_nested_checked_constructors_sound
@@ -65,10 +67,11 @@ Theorem template_nested_checked_constructors_sound
  rawmd i body raws datas
  (instance:nested_template_instance rawmd=abstract_ind_instance md)
  (bodycount:#|rawmd.(Ast.Env.ind_bodies)|=#|md.(ind_bodies)|)
+ (own:md.(ind_universes)=Σ.2) (count:context_assumptions md.(ind_params)=md.(ind_npars))
  (relevant:isSortRel body.(ind_sort) body.(ind_relevance))
  (evidence:All2 (direct_constructor_evidence (arities_env Σ kn md) kn #|md.(ind_bodies)| i
    (abstract_ind_instance md) md.(ind_params) body.(ind_indices) body.(ind_sort)) raws datas)
- (execution:positivity declarations (nested_positivity_environment_of Σ.1) kn rawmd
+ (execution:positivity declarations (nested_positivity_environment_of Σ.1) kn (TemplateStagedEnvironment.trans_mutual_signature md) rawmd
     (map ind_realargs md.(ind_bodies)) i (map direct_constructor_checked datas) ↦ true) :
  ∥ ∑ cds,
    on_constructors (lift_typing typing) Σ kn md i body body.(ind_indices) cds
@@ -77,9 +80,9 @@ Theorem template_nested_checked_constructors_sound
    All2 (constructor_readback kn #|md.(ind_bodies)| md.(ind_params) (abstract_ind_instance md)) raws cds ∥.
 Proof.
  destruct(direct_nested_constructor_evidence_list Σ kn md i body raws datas wfAr relevant evidence)
-   as [cds [[[inputs encoded] formed] readback]].
+   as [cds [[[[inputs encoded] formed] readback] shapes]].
  destruct(sound Σ wfΣ hretroW kernel kn md wfAr fresh declarations translated
-   rawmd i _ _ instance bodycount inputs execution) as [positive].
+   rawmd i _ _ instance bodycount inputs own count shapes execution) as [positive].
  apply sq. exists cds. repeat split; try assumption. exact(formed positive).
 Qed.
 
@@ -99,7 +102,7 @@ Import PCUICAst PCUICTyping PCUICGuardSpecification PCUICGlobalEnv.
 Import PCUICNormalInjectivity.
 Import PCUICToTemplate.
 Import TemplateConversion TemplateStagedEnvironment TemplateNestedPositivityLinks TemplateDirectInductiveCheck TemplateDirectInductiveAssembly TemplateDirectBlockConstructors TemplateDirectBlockPositivity TemplateDirectConstructorCheck TemplateDirectInductiveSorts TemplateDirectProjectionFields TemplateNestedPositivityChecker TemplateNestedPositivitySoundness TemplateIndCheck PCUICTelescopeType.
-Import TemplateDirectKernelCore TemplateNestedPositivityLinks.
+Import TemplateDirectInductiveCorrectness TemplateNestedPositivityLinks.
 Import Util Partial PFix.
 Import ssreflect ssrbool.
 Local Open Scope type_scope.
@@ -111,7 +114,7 @@ Context {cf:checker_flags} {gc:GuardChecker} {pc : PositivityCriterion} {pst : P
  kn md (wfAr:wf(arities_env Σ kn md)) (fresh:lookup_env Σ kn=None)
  (ds:template_staged_declarations)
  (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some(staged_completed_view ds))
- (formed:on_inductive (lift_typing typing) Σ kn (arities_decl md))
+ (formed:on_inductive (lift_typing typing) Σ kn (arities_decl md)) (own:md.(ind_universes)=Σ.2)
  (positivity:nested_positivity_check) (psound:nested_positivity_sound positivity).
 Theorem nested_finish_constructor_checks_sound rawmd i body raw datas checked
  (instance:nested_template_instance rawmd=abstract_ind_instance md)
@@ -151,7 +154,7 @@ Proof.
  injection finished as same. subst checked.
  destruct(template_nested_checked_constructors_sound wfΣ kernel kn md wfAr fresh
    (staged_completed_view ds) translated positivity psound rawmd i body _ datas instance bodycount
-   (ind_relevance_compat bodyValid) evidence accepted) as [[cds [[constructors encoded] readback]]].
+   own (onNpars formed) (ind_relevance_compat bodyValid) evidence accepted) as [[cds [[constructors encoded] readback]]].
  eapply direct_finished_body_correct; eassumption.
 Qed.
 End Assembly.
@@ -166,7 +169,7 @@ Import PCUICPrimitiveFree PCUICAst PCUICTyping PCUICGuardSpecification PCUICCumu
 Import PCUICNormalInjectivity PCUICNormalCertificate PCUICNormalComparisonInduction.
 Import PCUICToTemplate.
 Import TemplateNestedPositivityLinks TemplateDirectInductiveAssembly TemplateDirectInductiveCheck TemplateStagedEnvironment TemplateDirectConversionModel TemplateDirectBlockConstructors TemplateStagedBlockConstructors TemplateDirectCheck TemplateDirectCheckRecursive TemplateDirectCheckAcceptanceHelpers TemplateDirectArityCheck TemplateIndCheck TemplateConversionEnvironmentModel TemplateConversionTwoContexts TemplateNestedPositivitySoundness TemplateDirectInductiveMetadata.
-Import TemplateDirectKernelCore TemplateNestedPositivityLinks.
+Import TemplateDirectInductiveCorrectness TemplateNestedPositivityLinks.
 Import Util Partial PFix.
 Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
@@ -190,7 +193,7 @@ Context {cf:checker_flags} {gc:GuardChecker} {pc : PositivityCriterion} {pst : P
  (completed:trans_global_decls Σ.1.(declarations)=Some(staged_completed_view ds))
  (valid_sort:sort->bool) (sorts:forall s,valid_sort s=true <-> wf_sort(arities_env Σ kn md) s)
  guard (guarded:direct_recursive_guard_spec (Σ:=arities_env Σ kn md) guard)
- (formed:on_inductive (lift_typing typing) Σ kn (arities_decl md))
+ (formed:on_inductive (lift_typing typing) Σ kn (arities_decl md)) (own:md.(ind_universes)=Σ.2)
  (positivity:nested_positivity_check) (psound:nested_positivity_sound positivity).
 Theorem nested_inductive_body_sound rawmd i body raw checked
  (instance:TemplateNestedPositivityChecker.nested_template_instance rawmd=abstract_ind_instance md)
@@ -269,7 +272,7 @@ Proof.
    destruct(direct_pending_metadata Σ kn md wfΣ wfAr own i body found)
      as [[valid declared consistent parameters indices sort wfparams wfindices]].
    destruct(nested_inductive_body_sound Σ kn md wfΣ wfAr fresh kernel hInj hNorm hComparison
-     ds translated completed valid_sort sorts guard guarded (direct_arities_formation Σ kn md own wfAr) positivity psound
+     ds translated completed valid_sort sorts guard guarded (direct_arities_formation Σ kn md own wfAr) own positivity psound
      rawmd i body raw head instance bodycount valid declared consistent parameters indices sort wfparams wfindices executed)
      as [[source [[[same formed] erased] readback]]].
    destruct(ih raws tail executed_tail) as [[sources [[[same_tail formed_tail] erased_tail] readback_tail]]].
@@ -287,7 +290,7 @@ Import PCUICPrimitiveFree PCUICAst PCUICTyping PCUICGuardSpecification PCUICGlob
 Import PCUICNormalInjectivity PCUICNormalCertificate PCUICNormalComparisonInduction.
 Import PCUICToTemplate PCUICToTemplateVariance.
 Import TemplateNestedPositivityLinks TemplateDirectInductiveAssembly TemplateDirectInductiveCorrectness TemplateDirectInductiveTyping TemplateDirectInductiveCheck TemplateStagedEnvironment TemplateDirectArityCheck TemplateDirectEnvCheck TemplateDirectCheck TemplateDirectCheckRecursive TemplateDirectCheckAcceptanceHelpers TemplateNestedPositivityChecker TemplateDirectConversionModel.
-Import TemplateDirectKernelCore TemplateNestedPositivityLinks.
+Import TemplateDirectInductiveCorrectness TemplateNestedPositivityLinks.
 Import Util Partial PFix.
 Import ssreflect ssrbool.
 Set Default Goal Selector "!".
@@ -400,7 +403,7 @@ Import ssreflect ssrbool Program.Equality.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
-Import TemplateDirectInductiveCompleteness TemplateStagedBlockConstructors TemplateNestedPositivityLinks TemplateNestedPositivityChecker TemplateNestedPositivitySoundness TemplateNestedPositivityCompleteness TemplateDirectKernelCore PCUICNestedPositivitySpec.
+Import TemplateDirectInductiveCompleteness TemplateStagedBlockConstructors TemplateNestedPositivityLinks TemplateNestedPositivityChecker TemplateNestedPositivitySoundness TemplateNestedPositivityCompleteness TemplateDirectInductiveCorrectness PCUICNestedPositivitySpec.
 Import TemplateConversionEnvironment.
 
 Lemma nested_direct_bind_known_some {A B}(p:partial(option A))(k:A->partial(option B)) x result:
@@ -435,7 +438,7 @@ Context (kernel:direct_kernel_assumptions)
  (instance:nested_template_instance rawmd=abstract_ind_instance md)
  (bodycount:#|rawmd.(Ast.Env.ind_bodies)|=#|md.(ind_bodies)|).
 Lemma nested_finish_constructor_execution_complete i body raw datas result
-    (free : All (fun cd => condition Σ (staged_completed_view ds) kn md i cd.(cstr_type)) body.(ind_ctors))
+    (free : All (fun cd => condition Σ (staged_completed_view ds) kn md i cd) body.(ind_ctors))
     (valid : on_ind_body (lift_typing typing) Σ kn md i body)
     (erased : trans_one_ind_body kn #|md.(ind_bodies)| #|md.(ind_params)| (abstract_ind_instance md) body = Some raw)
     (same : Forall2 (fun cd data => trans_constructor_body kn #|md.(ind_bodies)| #|md.(ind_params)|

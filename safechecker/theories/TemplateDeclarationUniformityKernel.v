@@ -16,7 +16,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormal
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate PCUICToTemplateOccurrence.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFoundations
   TemplateConversionTwoContexts TemplateConversionSimulations TemplateConversionEnvironmentModel
-  TemplateDirectKernelCore TemplateConversionBackend TemplateConversionSplitTotality
+  TemplateDirectInductiveCorrectness TemplateConversionBackend TemplateConversionSplitTotality
   TemplateDirectConversionModel TemplateNestedPositivityTypedChecker PartialFixpointGraph
   TemplateNestedPositivityReflection PCUICNestedPositivityAbstraction
   TemplateDirectPositivityReflection TemplateDirectPositivityReduction PCUICNestedPositivitySpec.
@@ -220,7 +220,7 @@ Import PCUICAst PCUICTyping PCUICGuardSpecification PCUICAnnotatedTypingBoundary
 Import PCUICWeakeningTyp.
 Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction.
 Import PCUICToTemplate PCUICToTemplateOccurrence.
-Import TemplateConversion TemplateConversionFoundations TemplateConversionTwoContexts TemplateConversionSimulations TemplateConversionEnvironmentModel TemplateDirectKernelCore TemplateConversionBackend TemplateConversionSplitTotality TemplateDirectConversionModel TemplateNestedPositivityTypedChecker PartialFixpointGraph TemplateNestedPositivityReflection PCUICNestedPositivityAbstraction TemplateDirectPositivityReflection TemplateDirectPositivityReduction PCUICNestedPositivitySpec.
+Import TemplateConversion TemplateConversionFoundations TemplateConversionTwoContexts TemplateConversionSimulations TemplateConversionEnvironmentModel TemplateDirectInductiveCorrectness TemplateConversionBackend TemplateConversionSplitTotality TemplateDirectConversionModel TemplateNestedPositivityTypedChecker PartialFixpointGraph TemplateNestedPositivityReflection PCUICNestedPositivityAbstraction TemplateDirectPositivityReflection TemplateDirectPositivityReduction PCUICNestedPositivitySpec.
 Import Util Partial PFix.
 Import ssreflect ssrbool.
 Import TemplateConversionTranslation TemplateConversionSimulation TemplateConversionEnvironment
@@ -284,7 +284,7 @@ Import config BasicAst Universes.
 Import PCUICAst PCUICTyping PCUICGuardSpecification PCUICAnnotatedSpine PCUICTelescopeWf.
 Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction.
 Import PCUICToTemplate PCUICToTemplateOccurrence.
-Import TemplateNestedPositivityChecker TemplateNestedPositivityTypedChecker TemplateNestedPositivitySoundness TemplateNestedPositivityReflection PCUICNestedPositivityNormalization PCUICNestedPositivityAbstraction PCUICNestedPositivitySpec TemplateDirectKernelCore TemplateDirectPositivity TemplateDirectPositivityReflection TemplateConversion TemplateConversionFoundations TemplateConversionSimulations TemplateConversionEnvironmentModel TemplateConversionTwoContexts TemplateDirectConversionModel PartialFixpoint PartialFixpointGraph.
+Import TemplateNestedPositivityChecker TemplateNestedPositivityTypedChecker TemplateNestedPositivitySoundness TemplateNestedPositivityReflection PCUICNestedPositivityNormalization PCUICNestedPositivityAbstraction PCUICNestedPositivitySpec TemplateDirectInductiveCorrectness TemplateDirectPositivity TemplateDirectPositivityReflection TemplateConversion TemplateConversionFoundations TemplateConversionSimulations TemplateConversionEnvironmentModel TemplateConversionTwoContexts TemplateDirectConversionModel PartialFixpoint PartialFixpointGraph.
 Import Util Partial PFix.
 Import ssreflect ssrbool.
 Import PCUICPositivityDefault.
@@ -453,6 +453,165 @@ Proof.
    T ps typed parameters)as[result executed].
  exists result. now apply computational_pfix_graph_iff.
 Qed.
+
+(** ** Completeness of the declaration check
+
+    Every certified source is accepted by a completed execution. Classification
+    is total on typed sources, so a proof certificate cannot be classified as
+    a non-proof. The checker's reduction is the translation of the deterministic
+    positivity step, and products, abstractions and inductive applications have
+    no steps, so the reductions of a certificate are exactly those the checker
+    performs. *)
+Lemma declaration_uniform_nonproof_reduct Γ ps t next
+ (step:direct_positivity_reduct declarations t=Some next):
+ declaration_uniform_nonproof declarations run owner marker u members nrec Γ ps t =
+ if template_no_ind_occ owner.(inductive_mind) t then o_ret(Some t)
+ else nested_typed_abstraction_call Γ ps next o_ret.
+Proof.
+ unfold declaration_uniform_nonproof. destruct(template_no_ind_occ _ t);[reflexivity|].
+ destruct t; try discriminate step; cbn[AstUtils.decompose_app]; try now rw step.
+ destruct t. all: try (now rw step). all: discriminate step.
+Qed.
+
+Lemma declaration_uniform_nonproof_inductive Γ ps t ind v args
+ (shape:AstUtils.decompose_app t=(Ast.tInd ind v,args)):
+ declaration_uniform_nonproof declarations run owner marker u members nrec Γ ps t =
+ if template_no_ind_occ owner.(inductive_mind) t then o_ret(Some t) else
+ (if eqb ind.(inductive_mind)owner.(inductive_mind)then
+   if Nat.ltb ind.(inductive_ind) members && eqb v u && forallb(template_no_ind_occ owner.(inductive_mind))args then
+     orec_bind(o_lift(nested_typed_uniform_with run Γ(firstn nrec args)ps))(fun uniform=>
+       o_ret(match uniform with Some true=>Some(Ast.mkApps(Ast.tInd marker u)(skipn nrec args))|_=>None end))
+   else o_ret None
+ else orec_bind(nested_typed_abstraction_args Γ ps args)(fun args=>o_ret(option_map(Ast.mkApps(Ast.tInd ind v))args))).
+Proof.
+ unfold declaration_uniform_nonproof. destruct(template_no_ind_occ _ t);[reflexivity|].
+ destruct t; cbn[AstUtils.decompose_app]in shape; try discriminate; inversion shape; subst; reflexivity.
+Qed.
+
+Lemma declaration_uniform_node Γ ps t T result
+ (typed:typing Σ Γ t T)
+ (execution:graph preferred(trans_local Γ,(map trans ps,trans t))result):
+ result=Some(trans t) \/
+ (∥nested_typed_nonproof Σ Γ t∥ /\
+  orec_returns preferred(declaration_uniform_nonproof declarations run owner marker u members nrec
+    (trans_local Γ)(map trans ps)(trans t))result).
+Proof.
+ destruct(declaration_source_classification reader Γ t T typed)as[[A[s[[inferred sorted]classified]]]].
+ apply orec_graph_returns in execution. cbn[preferred declaration_uniform_body]in execution.
+ apply orec_returns_bind_inv in execution as [observed [read returned]].
+ apply nested_candidate_lift_inv in read.
+ pose proof(nested_partial_result_unique _ _ _ read classified)as same. subst observed.
+ destruct s.
+ - left. apply orec_returns_ret_inv in returned. now symmetry.
+ - right. split;[|exact returned]. apply sq. exists A,sProp. split;[split;assumption|discriminate].
+ - right. split;[|exact returned]. apply sq. exists A,(sType t0). split;[split;assumption|discriminate].
+Qed.
+
+Theorem declaration_uniform_complete : forall ps Γ t,
+ declaration_uniform_certificate Σ owner u members nrec ps Γ t ->
+ forall T, typing Σ Γ t T -> All(fun p=>∑ U,typing Σ Γ p U)ps ->
+ forall result, graph preferred(trans_local Γ,(map trans ps,trans t))result -> result<>None.
+Proof.
+ fix complete 4. intros ps Γ t certificate T typed parameters result execution.
+ destruct certificate as [ps Γ t opaque|ps Γ t absent|ps Γ ind args head relevant same absent|
+   ps Γ ind v args relevant foreign children|ps Γ na sA sB A B relevant domain codomain|
+   ps Γ na sA sB A B b relevant domain body|ps Γ t reduct relevant reduced rest].
+ - destruct(declaration_uniform_node _ _ _ _ _ typed execution)as[->|[[nonproof] _]];[discriminate|].
+   exfalso. destruct opaque as[P[self prop]].
+   exact(nested_typed_nonproof_excludes_proof valid injectivity normalization Γ t P nonproof
+     (cumul_typing valid Γ Conv t t P self).1 (cumul_typing valid Γ Conv P P (tSort sSProp) prop).1).
+ - destruct(declaration_uniform_node _ _ _ _ _ typed execution)as[->|[_ returned]];[discriminate|].
+   unfold declaration_uniform_nonproof in returned. rw no_ind_occ_trans absent in returned.
+   apply orec_returns_ret_inv in returned. now subst.
+ - destruct(declaration_uniform_node _ _ _ _ _ typed execution)as[->|[_ returned]];[discriminate|].
+   assert(shape:AstUtils.decompose_app(trans(tInd ind u args))=(Ast.tInd ind u,map trans args)).
+   { cbn[trans]. apply AstUtils.decompose_app_mkApps. reflexivity. }
+   rw(declaration_uniform_nonproof_inductive _ _ _ _ _ _ shape)in returned.
+   destruct(template_no_ind_occ _ _);[apply orec_returns_ret_inv in returned;now subst|].
+   destruct head as [[same_mind member]].
+   assert(free:forallb(template_no_ind_occ owner.(inductive_mind))(map trans args)=true).
+   { clear -absent. induction absent as [|a args [h] rest ih];[reflexivity|]. cbn. now rw no_ind_occ_trans h ih. }
+   rw same_mind !eqb_refl (proj2 (Nat.ltb_lt _ _) member) free in returned. cbn[andb] in returned.
+   apply orec_returns_bind_inv in returned as [answer [compared returned]].
+   apply nested_candidate_lift_inv in compared. rw firstn_map in compared.
+   destruct(declaration_parameter_comparison reader Γ (firstn nrec args) ps
+     ltac:(apply All_firstn;exact(nested_inductive_arguments typed)) parameters) as [b [computed correct]].
+   assert(b=true) as ->.
+   { apply correct. apply sq. eapply All2_impl;[exact same|]. intros a f [A c]. exists A.
+     split;[exact(cumul_typing valid Γ Conv a f A c).1|exact c]. }
+   pose proof(nested_partial_result_unique _ _ _ compared computed) as ->.
+   apply orec_returns_ret_inv in returned. now subst.
+ - destruct(declaration_uniform_node _ _ _ _ _ typed execution)as[->|[_ returned]];[discriminate|].
+   assert(shape:AstUtils.decompose_app(trans(tInd ind v args))=(Ast.tInd ind v,map trans args)).
+   { cbn[trans]. apply AstUtils.decompose_app_mkApps. reflexivity. }
+   rw(declaration_uniform_nonproof_inductive _ _ _ _ _ _ shape)in returned.
+   destruct(template_no_ind_occ _ _);[apply orec_returns_ret_inv in returned;now subst|].
+   destruct(eqb_spec ind.(inductive_mind) owner.(inductive_mind));[contradiction|].
+   apply orec_returns_bind_inv in returned as [outputs [fields returned]].
+   apply orec_returns_ret_inv in returned. subst result.
+   enough(outputs<>None) by (destruct outputs;[discriminate|contradiction]).
+   pose proof(nested_inductive_arguments typed)as typed_args.
+   clear shape typed execution relevant foreign.
+   revert args children typed_args outputs fields. fix traverse 2.
+   intros args children typed_args outputs fields.
+   destruct children as [|a args head tail].
+   + cbn in fields. apply orec_returns_ret_inv in fields. now subst.
+   + cbn[map nested_typed_abstraction_args] in fields.
+     apply orec_returns_call_inv in fields as [first [first_exec continuation]].
+     destruct(nested_all_uncons typed_args) as [[U typed_a] remaining].
+     destruct first as [o|];[|exfalso; exact(complete _ _ _ head _ typed_a parameters _ first_exec eq_refl)].
+     apply orec_returns_bind_inv in continuation as [others [others_exec returned]].
+     apply orec_returns_ret_inv in returned. subst outputs.
+     destruct others as [others|];[discriminate|exact(traverse _ tail remaining _ others_exec)].
+ - destruct(declaration_uniform_node _ _ _ _ _ typed execution)as[->|[_ returned]];[discriminate|].
+   cbn[trans] in returned. unfold declaration_uniform_nonproof in returned.
+   destruct(template_no_ind_occ _ _);[apply orec_returns_ret_inv in returned;now subst|].
+   apply orec_returns_call_inv in returned as [left [left_exec continuation]].
+   destruct left as [left|];
+     [|exfalso;exact(complete _ _ _ domain _ (unlift_TypUniv(annotated_prod_decl typed)) parameters _ left_exec eq_refl)].
+   apply orec_returns_call_inv in continuation as [right [right_exec returned]].
+   apply orec_returns_ret_inv in returned. subst result.
+   destruct right as [right|];[discriminate|exfalso].
+   refine(complete _ _ _ codomain _ (inversion_Prod_codom typed) _ _ _ eq_refl).
+   + apply(nested_typed_parameters_weaken valid);[exact(typing_wf_local(inversion_Prod_codom typed))|exact parameters].
+   + rw nested_trans_lifted_parameters. exact right_exec.
+ - destruct(declaration_uniform_node _ _ _ _ _ typed execution)as[->|[_ returned]];[discriminate|].
+   destruct(nested_lambda_inputs typed)as[domain_typed body_typed].
+   cbn[trans] in returned. unfold declaration_uniform_nonproof in returned.
+   destruct(template_no_ind_occ _ _);[apply orec_returns_ret_inv in returned;now subst|].
+   apply orec_returns_call_inv in returned as [left [left_exec continuation]].
+   destruct left as [left|];
+     [|exfalso;exact(complete _ _ _ domain _ (unlift_TypUniv domain_typed) parameters _ left_exec eq_refl)].
+   apply orec_returns_call_inv in continuation as [right [right_exec returned]].
+   apply orec_returns_ret_inv in returned. subst result.
+   destruct right as [right|];[discriminate|exfalso].
+   refine(complete _ _ _ body _ body_typed _ _ _ eq_refl).
+   + apply(nested_typed_parameters_weaken valid);[exact(typing_wf_local body_typed)|exact parameters].
+   + rw nested_trans_lifted_parameters. exact right_exec.
+ - pose proof(complete _ _ _ rest) as following. clear relevant.
+   change(positivity_reduction Σ Γ t reduct)in reduced. clear rest.
+   revert following T typed result execution.
+   induction reduced as [t|t t1 t2 step reduced ih]; intros following T typed result execution.
+   + exact(following _ typed parameters _ execution).
+   + destruct(declaration_uniform_node _ _ _ _ _ typed execution)as[->|[_ returned]];[discriminate|].
+     pose proof(direct_positivity_step_trans valid view _ _ _ step _ typed) as reduct.
+     rw(declaration_uniform_nonproof_reduct _ _ _ _ reduct)in returned.
+     destruct(template_no_ind_occ _ _);[apply orec_returns_ret_inv in returned;now subst|].
+     apply orec_returns_call_inv in returned as [next [next_exec returned]].
+     apply orec_returns_ret_inv in returned. subst next.
+     exact(ih following _ (positivity_step_typing valid injectivity (comparison_neutral_injectivity comparison) _ _ _ step _ typed).1 _ next_exec).
+Qed.
+
+Corollary declaration_uniform_abstraction_complete Γ ps t T result
+ (certificate:declaration_uniform_certificate Σ owner u members nrec ps Γ t)
+ (typed:typing Σ Γ t T)(parameters:All(fun p=>∑ U,typing Σ Γ p U)ps)
+ (execution:declaration_uniform_abstraction declarations run owner marker u members nrec
+   (trans_local Γ)(map trans ps)(trans t) ↦ result):
+ result<>None.
+Proof.
+ exact(declaration_uniform_complete ps Γ t certificate T typed parameters result
+   (proj2(computational_pfix_graph_iff _ _ _)execution)).
+Qed.
 End Typed.
 
 (** * TemplateDeclarationUniformityChecked *)
@@ -468,7 +627,7 @@ Import PCUICAst PCUICTyping PCUICGuardSpecification PCUICAnnotatedTypingBoundary
 Import PCUICWeakeningTyp.
 Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction.
 Import PCUICToTemplate PCUICToTemplateOccurrence.
-Import TemplateConversion TemplateConversionFoundations TemplateConversionTwoContexts TemplateConversionSimulations TemplateConversionEnvironmentModel TemplateDirectKernelCore TemplateConversionBackend TemplateConversionSplitTotality TemplateDirectConversionModel TemplateNestedPositivityTypedChecker PartialFixpointGraph TemplateNestedPositivityReflection PCUICNestedPositivityAbstraction TemplateDirectPositivityReflection TemplateDirectPositivityReduction PCUICNestedPositivitySpec.
+Import TemplateConversion TemplateConversionFoundations TemplateConversionTwoContexts TemplateConversionSimulations TemplateConversionEnvironmentModel TemplateDirectInductiveCorrectness TemplateConversionBackend TemplateConversionSplitTotality TemplateDirectConversionModel TemplateNestedPositivityTypedChecker PartialFixpointGraph TemplateNestedPositivityReflection PCUICNestedPositivityAbstraction TemplateDirectPositivityReflection TemplateDirectPositivityReduction PCUICNestedPositivitySpec.
 Import Util Partial PFix.
 Import ssreflect ssrbool.
 Import TemplateConversionTranslation TemplateConversionSimulation TemplateConversionEnvironment
@@ -615,155 +774,3 @@ Proof.
  exact(declaration_checked_constructor_total _ _ _ _ constructor).
 Qed.
 End CheckedConstructors.
-
-(** * TemplateDeclarationUniformityKernel *)
-
-Import PCUICPrimitiveFree.
-(** Typed readers reflect declaration checking into marker-independent
-    uniformity certificates, including every mutual member. SProp proofs
-    remain opaque. Reader contracts support pending arities as well as
-    completed environments. *)
-Import utils.
-Import config BasicAst Universes.
-Import PCUICAst PCUICTyping PCUICGuardSpecification PCUICAnnotatedTypingBoundary PCUICClosedTyp PCUICAnnotatedSpine PCUICTelescopeWf PCUICAnnotatedCumulTyping.
-Import PCUICWeakeningTyp.
-Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction.
-Import PCUICToTemplate PCUICToTemplateOccurrence.
-Import TemplateConversion TemplateConversionFoundations TemplateConversionTwoContexts TemplateConversionSimulations TemplateConversionEnvironmentModel TemplateDirectKernelCore TemplateConversionBackend TemplateConversionSplitTotality TemplateDirectConversionModel TemplateNestedPositivityTypedChecker PartialFixpointGraph TemplateNestedPositivityReflection PCUICNestedPositivityAbstraction TemplateDirectPositivityReflection TemplateDirectPositivityReduction PCUICNestedPositivitySpec.
-Import Util Partial PFix.
-Import ssreflect ssrbool.
-Import TemplateConversionTranslation TemplateConversionSimulation TemplateConversionEnvironment
- TemplateConversionTwoContextsReaderTotal.
-Local Open Scope type_scope.
-Set Default Goal Selector "!".
-Import utils.
-Import config BasicAst Universes.
-Import PCUICAst PCUICTyping PCUICUniformParameters PCUICGuardSpecification PCUICTelescopeWf PCUICPositivityDefault PCUICComparisonPositivity PCUICLiftSubst.
-Import PCUICToTemplate.
-Import TemplateConversion TemplateConversionTwoContexts TemplateConversionFoundations TemplateConversionEnvironmentModel TemplateUniformityPrimitives TemplateDeclarationUniformity TemplateStagedEnvironment TemplateStagedConversion TemplateStagedReduction TemplateNestedPositivityReflection TemplateNestedPositivityTypedChecker TemplateNestedPositivitySoundness.
-Import Util Partial PFix.
-Import ssreflect ssrbool.
-Import TemplateConversionTranslation TemplateConversionEnvironment.
-Set Default Goal Selector "!".
-Local Open Scope type_scope.
-
-Import PCUICUniformDeclaration.
-
-Lemma declaration_uniform_translation_cons kn declaration prefix raw
- (translated:trans_global_decls ((kn,declaration)::prefix)=Some raw):
- exists current earlier,raw=(kn,current)::earlier /\
- trans_global_decl kn declaration=Some current /\ trans_global_decls prefix=Some earlier.
-Proof.
- cbn[trans_global_decls map_option_out List.map fst snd] in translated.
- fold(trans_global_decls prefix)in translated.
- destruct(trans_global_decl kn declaration)as[current|]eqn:one;
- destruct(trans_global_decls prefix)as[earlier|]eqn:rest;
- cbn in translated;try discriminate.
- inversion translated;subst. exists current,earlier. repeat split;assumption.
-Qed.
-
-Section Environments.
-Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
- (assumptions:direct_kernel_assumptions).
-
-Lemma declaration_uniform_checked_environment univs retro declarations
- (universes:on_global_univs univs)
- (checked:on_global_decls (lift_typing typing) univs retro declarations):
- forall raw,trans_global_decls declarations=Some raw ->
- retroknowledge_wellformed_env(mk_global_env univs declarations retro) ->
- (exists answer,declaration_uniform_environment
-   (nested_positivity_environment_of(mk_global_env univs declarations retro)) raw ↦ answer) /\
- (declaration_uniform_environment
-   (nested_positivity_environment_of(mk_global_env univs declarations retro)) raw ↦ true ->
-  uniform_declaration_certificates univs retro declarations).
-Proof.
- induction checked as[|prefix kn declaration checked ih step];intros raw translated retro_checked.
- - cbn in translated. inversion translated;subst. split.
-   + exists true. apply hasdef_ret.
-   + intro execution. exact I.
- - destruct(declaration_uniform_translation_cons _ _ _ _ translated)
-     as[current[earlier[-> [one rest]]]].
-   assert(retro_prefix:retroknowledge_wellformed_env(mk_global_env univs prefix retro)).
-   { intros tag c cd registered declared.
-     exact(retro_checked tag c cd registered (or_intror declared)). }
-   destruct(ih earlier rest retro_prefix)as[earlier_total earlier_sound].
-   assert(current_total:exists answer,
-     (match current with Ast.Env.ConstantDecl _=>p_ret true|
-      Ast.Env.InductiveDecl rawmd=>declaration_uniform_block earlier
-       (nested_positivity_environment_of(mk_global_env univs prefix retro)) kn rawmd end) ↦ answer).
-   { destruct declaration as[constant|md].
-     - cbn in one. inversion one;subst. exists true. apply hasdef_ret.
-     - cbn in one. destruct(trans_minductive_body kn md)as[rawmd|]eqn:block;
-         cbn in one;inversion one;subst.
-       destruct step as[fresh udecl valid typed].
-       assert(formed:wf(arities_env(mk_global_env univs prefix retro,md.(ind_universes))kn md)).
-       { eapply wf_arities_env;eassumption. }
-       pose proof(retroknowledge_wellformed_of_env
-         (mk_global_env univs prefix retro,md.(ind_universes))retro_prefix)as prefix_retro.
-       destruct(kernel_injectivity assumptions _ formed)as[injective],
-         (kernel_normalization assumptions _ formed)as[normalization],
-         (kernel_comparison assumptions _ formed)as[comparison].
-       eapply declaration_checked_block_total;try eassumption.
-       all: first [exact(onNpars typed) | apply retroknowledge_wellformed_arities_env; exact prefix_retro]. }
-   split.
-   + destruct earlier_total as[[|] before].
-     * destruct current_total as[answer current_run]. exists answer.
-       eapply hasdef_bind;[exact before|exact current_run].
-     * exists false. eapply hasdef_bind;[exact before|apply hasdef_ret].
-   + intro execution. apply uniform_bind_observation in execution as[[|][before current_run]];
-       [|apply uniform_return_observation in current_run;discriminate].
-     split;[exact(earlier_sound before)|].
-     destruct declaration as[constant|md];[exact I|].
-     cbn in one. destruct(trans_minductive_body kn md)as[rawmd|]eqn:block;
-       cbn in one;inversion one;subst.
-     destruct step as[fresh udecl valid typed].
-     assert(formed:wf(arities_env(mk_global_env univs prefix retro,md.(ind_universes))kn md)).
-     { eapply wf_arities_env;eassumption. }
-     pose proof(retroknowledge_wellformed_of_env
-       (mk_global_env univs prefix retro,md.(ind_universes))retro_prefix)as prefix_retro.
-     destruct(kernel_injectivity assumptions _ formed)as[injective],
-       (kernel_normalization assumptions _ formed)as[normalization],
-       (kernel_comparison assumptions _ formed)as[comparison].
-     eapply declaration_checked_block_sound;try eassumption.
-     all: first [exact(onNpars typed) | apply retroknowledge_wellformed_arities_env; exact prefix_retro].
-Qed.
-Lemma declaration_uniform_validation Σ raw (checked:wf Σ)
- (translated:trans_global_env Σ=Some raw)
- (retro_checked:retroknowledge_wellformed_env Σ):
- (exists answer,validate_declaration_uniformity raw ↦ answer) /\
- (forall result,validate_declaration_uniformity raw ↦ Some result ->
-   result=raw /\ ∥@wf (uniform_comparison_positivity_criterion(cumulSpec0 typing)) cf gc Σ∥).
-Proof.
- destruct Σ as[univs declarations retro].
- change(option_map (fun raws=>Ast.Env.mk_global_env univs raws retro)
-   (trans_global_decls declarations)=Some raw)in translated.
- destruct(trans_global_decls declarations)as[raws|]eqn:decls;
-   cbn in translated;try discriminate;inversion translated;subst.
- destruct checked as[[valid]wellformed].
- destruct(declaration_uniform_checked_environment _ _ _ valid wellformed _ decls retro_checked)
-   as[total sound]. split.
- - destruct total as[[|]computed].
-   + exists(Some(Ast.Env.mk_global_env univs raws retro)).
-     eapply hasdef_bind;[exact computed|apply hasdef_ret].
-   + exists None. eapply hasdef_bind;[exact computed|apply hasdef_ret].
- - intros result execution. apply uniform_bind_observation in execution as[[|][computed returned]];
-     apply uniform_return_observation in returned;[|discriminate].
-   injection returned as <-. split;[reflexivity|].
-   apply uniform_global_environment;[split;[constructor;exact valid|exact wellformed]|exact(sound computed)].
-Qed.
-
-Lemma declaration_uniform_wrapper_domain check
- (sound:forall raw,check ↦ Some raw ->
-  ∥∑ Σ,(wf Σ*(trans_global_env Σ=Some raw))*retroknowledge_wellformed_env Σ∥):
- defined check -> defined(with_declaration_uniformity check).
-Proof.
- intro domain. pose proof(proj2(hasdef_equiv _ _ domain) eq_refl)as execution.
- destruct(value check domain)as[raw|]eqn:result.
- - destruct(sound raw execution)as[[Σ[[checked translated]retro]]].
-   destruct(declaration_uniform_validation _ _ checked translated retro)as[[answer computed]facts].
-   assert(finished:with_declaration_uniformity check ↦ answer).
-   { eapply hasdef_bind;[exact execution|exact computed]. } exact(proj1 finished).
- - assert(finished:with_declaration_uniformity check ↦ None).
-   { eapply hasdef_bind;[exact execution|apply hasdef_ret]. } exact(proj1 finished).
-Qed.
-End Environments.

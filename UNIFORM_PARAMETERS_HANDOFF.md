@@ -39,16 +39,38 @@ existing proof-irrelevant-parameter environment regression passes.
 - `TemplateDeclarationUniformity*` implements typed, partial validation, actual
   mutual-member source reconstruction, staged readers, reflection and totality
   on checked sources, then lifts these results through blocks and environments.
-- `TemplateDirectKernelCore` and `TemplateNestedKernelCore` contain the previous
-  infrastructure. Internal typed-reader proofs depend on these cores to avoid a
-  dependency cycle. Public `*KernelEnvironment` modules mandate validation and
-  prove soundness for the stronger criterion. Direct definedness is preserved;
-  nested definedness is derived from the existing core-domain witness.
-- Public completeness explicitly includes successful validation. Core
-  completeness remains separately named. Public acceptance is characterized as
-  core acceptance plus validation; refinement and export/view proofs compose
-  these two observations. No source-checker completeness or maximality is
-  silently assumed.
+- Neither kernel has a core/public split or a validation post-pass.
+  `TemplateDirectKernelEnvironment` runs `declaration_uniform_block` after
+  each direct inductive check (`direct_uniform_inductive`); the shared
+  infrastructure (`direct_kernel_assumptions`, `template_guard_resources`,
+  the certificate, constant correctness) lives in
+  `TemplateDirectInductiveCorrectness`. The nested kernel: `TemplateNestedKernel` instantiates the
+  generic kernel with `template_uniform_positivity_check`
+  (`TemplateNestedUniformPositivity`), which checks uniform parameters per
+  body on the staged signature behind the positivity link. Nested definedness
+  of `check_template_nested_kernel_environment` is about that run, and follows
+  from definedness of the base run.
+- The uniform check is complete: `declaration_uniform_complete`
+  (`TemplateDeclarationUniformityKernel`) shows that a typed
+  `declaration_source` certificate never yields `None`, and
+  `declaration_signature_constructor_complete` lifts it to a constructor
+  satisfying `constructor_uniform` with its canonical shape. Nested public
+  completeness (`check_template_nested_kernel_environment_complete`,
+  `_correct`, `_rejects`, `_ordinary_complete`) takes well-formedness under
+  `uniform_comparison_positivity_criterion` and no validation hypothesis;
+  `nested_wf_uniform_condition` derives the uniform condition from it.
+- Nested termination is independent of the uniform check:
+  `run_template_nested_kernel_environment_terminates` derives definedness of
+  the public run from definedness of the base run
+  (`nested_kernel_environment_refines`, `template_uniform_positivity_refines`).
+- The direct kernel's public completeness
+  (`check_template_kernel_environment_complete`) takes well-formedness under
+  the uniform criterion and no validation hypothesis
+  (`declaration_checked_block_complete`). `validate_declaration_uniformity`,
+  `with_declaration_uniformity` and the environment-level post-pass lemmas are
+  removed. For the nested kernel, base acceptance plus the per-declaration
+  uniform observations implies acceptance
+  (`run_template_nested_kernel_environment_acceptance`).
 
 ## Verification
 

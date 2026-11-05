@@ -552,29 +552,6 @@ Definition declaration_uniform_block declarations environment kn md : partial bo
    declaration_uniform_bodies declarations environment kn md 0 md.(Ast.Env.ind_bodies)
  else p_ret false.
 
-Fixpoint declaration_uniform_environment environment declarations : partial bool :=
- match declarations with
- | [] => p_ret true
- | (kn, declaration) :: prefix =>
-   p_bind (declaration_uniform_environment environment prefix) (fun accepted =>
-     if accepted then match declaration with
-       | Ast.Env.ConstantDecl _ => p_ret true
-       | Ast.Env.InductiveDecl md => declaration_uniform_block prefix environment kn md
-       end
-     else p_ret false)
- end.
-
-Definition validate_declaration_uniformity (checked : Ast.Env.global_env) : partial (option Ast.Env.global_env) :=
- let environment := {| nested_global_constraints := checked.(Ast.Env.universes).2;
-   nested_retroknowledge := checked.(Ast.Env.retroknowledge) |} in
- p_bind (declaration_uniform_environment environment checked.(Ast.Env.declarations))
-   (fun accepted => p_ret (if accepted then Some checked else None)).
-
-Definition with_declaration_uniformity (check : partial (option Ast.Env.global_env)) :=
- p_bind check (fun result => match result with
-   | Some checked => validate_declaration_uniformity checked
-   | None => p_ret None end).
-
 Lemma declaration_uniform_constructors_observations declarations environment kn md i constructors :
  declaration_uniform_constructors declarations environment kn md i constructors ↦ true ->
  forall cd, In cd constructors -> declaration_uniform_constructor declarations environment kn md i cd ↦ true.
@@ -595,29 +572,6 @@ Fixpoint declaration_uniform_environment_observations environment declarations :
    | Ast.Env.InductiveDecl md => declaration_uniform_block prefix environment kn md ↦ true
    end
  end.
-
-Lemma declaration_uniform_environment_observed environment declarations :
- declaration_uniform_environment environment declarations ↦ true ->
- declaration_uniform_environment_observations environment declarations.
-Proof.
- induction declarations as [|[kn declaration] prefix ih]; intro execution; [exact I|].
- apply uniform_bind_observation in execution as [[|] [earlier current]].
- - split; [now apply ih|]. destruct declaration; [exact I|exact current].
- - apply uniform_return_observation in current. discriminate.
-Qed.
-
-Lemma with_declaration_uniformity_observed check checked :
- with_declaration_uniformity check ↦ Some checked ->
- check ↦ Some checked /\ validate_declaration_uniformity checked ↦ Some checked.
-Proof.
- intro execution. apply uniform_bind_observation in execution as [[candidate|] [first rest]].
- - unfold validate_declaration_uniformity in rest.
-   apply uniform_bind_observation in rest as [[|] [validated returned]].
-   + apply uniform_return_observation in returned. inversion returned; subst.
-     split; [exact first|]. eapply hasdef_bind; [exact validated|apply hasdef_ret].
-   + apply uniform_return_observation in returned. discriminate.
- - apply uniform_return_observation in rest. discriminate.
-Qed.
 
 Lemma declaration_uniform_bodies_observed declarations environment kn md start bodies :
  declaration_uniform_bodies declarations environment kn md start bodies ↦ true ->

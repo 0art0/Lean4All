@@ -15,23 +15,23 @@ From Partial Require Import Util Partial PFix.
 From MetaRocq.PCUIC Require PCUICPrimitiveFree PCUICAst PCUICTyping PCUICGuardSpecification PCUICCumulativitySpec PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.Common Require config.
 From MetaRocq.TemplatePCUIC Require PCUICToTemplate.
-From MetaRocq.SafeChecker Require TemplateDirectKernelCore TemplateNestedPositivitySoundness TemplateNestedPositivityCompleteness TemplateConversionFoundations.
+From MetaRocq.SafeChecker Require TemplateDirectInductiveCorrectness TemplateNestedPositivitySoundness TemplateNestedPositivityCompleteness TemplateConversionFoundations.
 
 (** The executable positivity check the nested kernel is parameterised by, as
     it is by the guard. It decides the constructors of one body of a block,
-    given the completed prefix declarations and the real argument counts of
-    the block's bodies. Its logical links are hypotheses of the correctness
+    given the completed prefix declarations, the staged signature of the block
+    and the real argument counts of the block's bodies. Its logical links are hypotheses of the correctness
     theorems, not part of the executable interface. *)
 Definition nested_positivity_check :=
- Ast.Env.global_declarations -> nested_positivity_environment -> kername -> Ast.Env.mutual_inductive_body ->
- list nat -> nat -> list Ast.Env.constructor_body -> partial bool.
+ Ast.Env.global_declarations -> nested_positivity_environment -> kername -> template_mutual_signature ->
+ Ast.Env.mutual_inductive_body -> list nat -> nat -> list Ast.Env.constructor_body -> partial bool.
 
 (** The production instance: exhaustive typed nested positivity. *)
 Definition template_nested_positivity_check : nested_positivity_check :=
- nested_typed_exhaustive_check_constructors.
+ fun declarations environment kn _ => nested_typed_exhaustive_check_constructors declarations environment kn.
 
 Definition nested_finish_constructor_checks (positivity:nested_positivity_check) ds prefix_constraints constraints kn signature rawmd i body raw datas :=
- p_bind (positivity (staged_completed_view ds) prefix_constraints kn rawmd
+ p_bind (positivity (staged_completed_view ds) prefix_constraints kn signature rawmd
    (map (direct_signature_realargs signature.(signature_params)) signature.(signature_bodies)) i
    (map direct_constructor_checked datas))
    (direct_finish_constructor_metadata constraints kn signature i body raw datas).
@@ -55,7 +55,7 @@ Fixpoint nested_inductive_bodies positivity ds prefix_constraints levels constra
     constructor typing and metadata, including every mutual body. Compatibility
     entry points above retain their original standalone specifications. *)
 Definition nested_prepared_finish_constructor_checks (positivity:nested_positivity_check) ds prefix_constraints prepared kn signature rawmd i body raw datas :=
- p_bind (positivity (staged_completed_view ds) prefix_constraints kn rawmd
+ p_bind (positivity (staged_completed_view ds) prefix_constraints kn signature rawmd
    (map (direct_signature_realargs signature.(signature_params)) signature.(signature_bodies)) i
    (map direct_constructor_checked datas))
    (direct_prepared_finish_constructor_metadata kn signature prepared i body raw datas).
@@ -122,7 +122,7 @@ Import utils.
 Import config BasicAst Universes.
 Import PCUICAst PCUICTyping PCUICGuardSpecification PCUICCumulativitySpec.
 Import PCUICToTemplate.
-Import TemplateDirectKernelCore TemplateNestedPositivityChecker TemplateNestedPositivityTypedChecker TemplateNestedPositivitySoundness TemplateNestedPositivityCompleteness TemplateConversionFoundations.
+Import TemplateDirectInductiveCorrectness TemplateNestedPositivityChecker TemplateNestedPositivityTypedChecker TemplateNestedPositivitySoundness TemplateNestedPositivityCompleteness TemplateConversionFoundations.
 Import Util Partial.
 Import PCUICPositivityDefault.
 Import PCUICWeakeningEnvTyp.
@@ -130,14 +130,19 @@ Import TemplateConversionTranslation TemplateConversionEnvironment.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 
-(** A side condition on a constructor type of a block, read in the completed
+(** A side condition on a constructor of a block, read in the completed
     prefix environment and its template translation. *)
 Definition nested_positivity_condition {cf:checker_flags} :=
- global_env_ext -> Ast.Env.global_declarations -> kername -> mutual_inductive_body -> nat -> term -> Type.
+ global_env_ext -> Ast.Env.global_declarations -> kername -> mutual_inductive_body -> nat -> constructor_body -> Type.
 
 Definition nested_block_condition {cf:checker_flags} (condition:nested_positivity_condition) Σ kn md declarations :=
  forall i body, nth_error md.(ind_bodies) i = Some body ->
-  All (fun cd => condition Σ declarations kn md i cd.(cstr_type)) body.(ind_ctors).
+  All (fun cd => condition Σ declarations kn md i cd) body.(ind_ctors).
+
+(** The canonical constructor shape [cstr_eq] of [on_constructor]. *)
+Definition nested_constructor_shape kn md i (cd:constructor_body) :=
+ ∑ s, cd.(cstr_type) = it_mkProd_or_LetIn md.(ind_params) (it_sort_of_prod cd.(cstr_args) s)
+   (it_mkProd_or_LetIn cd.(cstr_args) s (cstr_concl kn md i cd)).
 
 Section Links.
 Context {cf:checker_flags} {gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc:GuardCheckerCorrect} (positivity:nested_positivity_check).
@@ -149,8 +154,10 @@ Definition nested_positivity_sound : Prop :=
   rawmd i raws cds
   (instance:nested_template_instance rawmd=abstract_ind_instance md)
   (bodycount:#|rawmd.(Ast.Env.ind_bodies)|=#|md.(ind_bodies)|)
-  (inputs:All2 (nested_typed_constructor_input (Σ:=Σ) kn md i) raws cds),
-  positivity declarations (nested_positivity_environment_of Σ.1) kn rawmd (map ind_realargs md.(ind_bodies)) i raws ↦ true ->
+  (inputs:All2 (nested_typed_constructor_input (Σ:=Σ) kn md i) raws cds)
+  (own:md.(ind_universes)=Σ.2) (count:context_assumptions md.(ind_params)=md.(ind_npars))
+  (shapes:All (nested_constructor_shape kn md i) cds),
+  positivity declarations (nested_positivity_environment_of Σ.1) kn (trans_mutual_signature md) rawmd (map ind_realargs md.(ind_bodies)) i raws ↦ true ->
   ∥ All (fun cd=>positive_constructor Σ kn md i cd.(cstr_type)) cds ∥.
 
 Definition nested_positivity_complete (condition:nested_positivity_condition) : Prop :=
@@ -161,14 +168,14 @@ Definition nested_positivity_complete (condition:nested_positivity_condition) : 
   (instance:nested_template_instance rawmd=abstract_ind_instance md)
   (bodycount:#|rawmd.(Ast.Env.ind_bodies)|=#|md.(ind_bodies)|)
   (inputs:All2 (nested_typed_constructor_input (Σ:=Σ) kn md i) raws cds) result,
-  All (fun cd=>condition Σ declarations kn md i cd.(cstr_type)) cds ->
-  positivity declarations (nested_positivity_environment_of Σ.1) kn rawmd (map ind_realargs md.(ind_bodies)) i raws ↦ result ->
+  All (fun cd=>condition Σ declarations kn md i cd) cds ->
+  positivity declarations (nested_positivity_environment_of Σ.1) kn (trans_mutual_signature md) rawmd (map ind_realargs md.(ind_bodies)) i raws ↦ result ->
   result=true.
 End Links.
 
 (** The completeness condition of the production instance. *)
 Definition nested_fixfree_condition {cf:checker_flags} {gc:GuardChecker} : nested_positivity_condition :=
- fun Σ declarations kn md i t => nested_cfixfree_constructor (cumulSpec0 typing) Σ kn md declarations i [] t.
+ fun Σ declarations kn md i cd => nested_cfixfree_constructor (cumulSpec0 typing) Σ kn md declarations i [] cd.(cstr_type).
 
 Lemma nested_block_fixfree_condition {cf:checker_flags} {gc:GuardChecker} Σ kn md declarations :
  nested_block_fixfree (cumulSpec0 typing) Σ kn md declarations ->
@@ -178,7 +185,7 @@ Proof. exact (fun fixfree => fixfree). Qed.
 Theorem template_nested_positivity_sound {cf:checker_flags} {gc:GuardChecker} {gcc:GuardCheckerCorrect} :
  nested_positivity_sound template_nested_positivity_check.
 Proof.
- intros Σ wfΣ hretroW kernel kn md wfAr fresh declarations translated rawmd i raws cds instance bodycount inputs.
+ intros Σ wfΣ hretroW kernel kn md wfAr fresh declarations translated rawmd i raws cds instance bodycount inputs _ _ _.
  exact (template_nested_typed_constructors_sound wfΣ kernel kn md wfAr fresh declarations translated
    rawmd i raws cds instance bodycount inputs).
 Qed.
@@ -191,13 +198,14 @@ Theorem template_nested_positivity_accepting_sound {cf:checker_flags} {gc:GuardC
  (accepts:accepts_production_positivity pc) :
  nested_positivity_sound template_nested_positivity_check.
 Proof.
- intros Σ wfΣ hretroW kernel kn md wfAr fresh declarations translated rawmd i raws cds instance bodycount inputs execution.
+ intros Σ wfΣ hretroW kernel kn md wfAr fresh declarations translated rawmd i raws cds instance bodycount inputs _ _ _ execution.
  destruct (template_nested_typed_constructors_sound wfΣ kernel kn md wfAr fresh declarations translated
    rawmd i raws cds instance bodycount inputs execution) as [positive].
  apply sq. eapply All_impl;[exact positive|]. intros cd h. exact (accepts _ _ _ _ _ h).
 Qed.
 
-Theorem template_nested_positivity_complete {cf:checker_flags} {gc:GuardChecker} {gcc:GuardCheckerCorrect} :
+Theorem template_nested_positivity_complete {cf:checker_flags} {gc:GuardChecker}
+ {pc:PositivityCriterion} {pst:PositivityStable} {gcc:GuardCheckerCorrect} :
  nested_positivity_complete template_nested_positivity_check nested_fixfree_condition.
 Proof.
  intros Σ wfΣ hretroW kernel kn md wfAr fresh declarations translated rawmd i raws cds instance bodycount inputs.

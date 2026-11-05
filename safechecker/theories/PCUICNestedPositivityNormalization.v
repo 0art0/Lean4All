@@ -20,7 +20,7 @@ From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 From MetaRocq.PCUIC Require PCUICSigmaCalculus PCUICAnnotatedSpine PCUICLiftSubst PCUICAnnotatedTypingBoundary PCUICAnnotatedCumulTyping PCUICAstUtils PCUICGlobalEnv PCUICNestedPositivity PCUICTelescopeWf PCUICPositivityReduction PCUICInduction PCUICUnivSubst.
 From MetaRocq.PCUIC.Conversion Require PCUICNormalSyntax PCUICNormalComparisonInduction PCUICComputationalNormalSound PCUICNormalCertificateRename PCUICNormalComparisonSteps PCUICComputationalNormalComparison.
 From Stdlib Require Wellfounded.Inclusion Program.Equality.
-From MetaRocq.SafeChecker Require PCUICNestedPositivityTransport TemplateDirectKernelCore PCUICNestedPositivityAbstraction.
+From MetaRocq.SafeChecker Require PCUICNestedPositivityTransport TemplateDirectInductiveCorrectness PCUICNestedPositivityAbstraction.
 Set Default Goal Selector "!".
 Lemma nested_nf_eqb_size phi n m : normal_form_eqb phi n m=true -> nf_size n=nf_size m.
 Proof.
@@ -869,7 +869,7 @@ Import utils.
 Import config BasicAst Universes.
 Import PCUICAst PCUICTyping PCUICGuardSpecification PCUICLiftSubst PCUICNestedPositivity PCUICSigmaCalculus PCUICAnnotatedTypingBoundary.
 Import PCUICNormalForms PCUICNormalRenaming PCUICNormalCertificate PCUICNormalCertificateRename PCUICNormalInjectivity PCUICNormalComparisonInduction.
-Import PCUICNestedPositivityTransport PCUICNestedPositivitySpec TemplateDirectKernelCore.
+Import PCUICNestedPositivityTransport PCUICNestedPositivitySpec TemplateDirectInductiveCorrectness.
 Import ssreflect ssrbool Lia.
 Import PCUICPositivityDefault.
 Import PCUICWeakeningEnvTyp.
@@ -1122,7 +1122,7 @@ Import utils.
 Import config BasicAst Universes.
 Import PCUICAst PCUICTyping PCUICGuardSpecification PCUICLiftSubst PCUICAnnotatedTypingBoundary PCUICAnnotatedCumulTyping PCUICAnnotatedSpine PCUICTelescopeWf.
 Import PCUICNormalForms PCUICNormalRenaming PCUICNormalCertificate PCUICNormalComplete PCUICNormalSound PCUICNormalInjectivity PCUICNormalComparisonInduction PCUICNormalComparisonSteps PCUICComputationalNormalComparison PCUICComputationalNormalSound.
-Import PCUICNestedPositivitySpec TemplateDirectKernelCore.
+Import PCUICNestedPositivitySpec TemplateDirectInductiveCorrectness.
 Import ssreflect ssrbool Lia.
 Import PCUICPositivityDefault.
 Import PCUICWeakeningEnvTyp.

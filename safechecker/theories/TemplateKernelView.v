@@ -354,8 +354,20 @@ Proof.
   apply (kernel_inductive_bodies_inv _ _ _ _ _ _ _ _ _ _ _ _) in hbodies as ->. split; [reflexivity|exact hok].
 Qed.
 
+Lemma kernel_uniform_inductive_inv sprop guard (env : Ast.Env.global_env_ext) kn raw checked :
+  direct_uniform_inductive sprop guard env kn raw ↦ Some checked ->
+  checked = kernel_inductive_view env.1.(Ast.Env.universes) env.1.(Ast.Env.declarations) kn raw /\
+  kernel_decl_ok (Ast.Env.InductiveDecl raw).
+Proof.
+  unfold direct_uniform_inductive. intros h.
+  apply kernel_direct_bind_inv in h as [out [hout h]].
+  apply uniform_bind_observation in h as [accepted [_ h]].
+  apply kernel_ret_inv in h. destruct accepted; [injection h as <-|discriminate].
+  exact (kernel_inductive_inv _ _ _ _ _ _ hout).
+Qed.
+
 Lemma kernel_global_declaration_inv sprop guard iguard univs retro decls kn raw d :
-  direct_global_declaration sprop guard (direct_inductive sprop iguard) univs retro decls kn raw ↦ Some d ->
+  direct_global_declaration sprop guard (direct_uniform_inductive sprop iguard) univs retro decls kn raw ↦ Some d ->
   d = kernel_decl_view univs retro decls kn raw /\ kernel_decl_ok raw.
 Proof.
   unfold direct_global_declaration. try rw direct_declaration_universes_prepare. fold (on_udecl_dec univs). intros h.
@@ -369,11 +381,11 @@ Proof.
       apply kernel_ret_inv in h. injection h as <-. split; [reflexivity|exact I].
   - apply kernel_direct_bind_inv in h as [checked [hchecked h]].
     apply kernel_ret_inv in h. injection h as <-.
-    apply kernel_inductive_inv in hchecked as [-> hok]. split; [reflexivity|exact hok].
+    apply kernel_uniform_inductive_inv in hchecked as [-> hok]. split; [reflexivity|exact hok].
 Qed.
 
 Lemma kernel_global_declarations_inv sprop guard iguard univs retro raws ds :
-  direct_global_declarations sprop guard (direct_inductive sprop iguard) univs retro raws ↦ Some ds ->
+  direct_global_declarations sprop guard (direct_uniform_inductive sprop iguard) univs retro raws ↦ Some ds ->
   ds = kernel_decls_view univs retro raws /\ Forall (fun kd => kernel_decl_ok kd.2) raws.
 Proof.
   induction raws as [|[kn raw] rest ih] in ds |- *; cbn [direct_global_declarations kernel_decls_view].
@@ -404,7 +416,5 @@ Theorem check_template_kernel_environment_view {gc : GuardChecker} {tgc : Templa
   Σt = kernel_env_view raw /\ kernel_env_ok raw.
 Proof.
   intros accepted. apply (kernel_environment_inv sprop template_recursive_guard).
-  pose proof (proj2 (hasdef_equiv _ _ _) accepted) as computed.
-  apply with_declaration_uniformity_observed in computed as [computed validated].
-  exact computed.
+  exact (proj2 (hasdef_equiv _ _ _) accepted).
 Qed.

@@ -11,7 +11,7 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification PCUICPositivityReduction.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
-From MetaRocq.SafeChecker Require Import TemplateNestedPositivityTests TemplateDirectKernelCore
+From MetaRocq.SafeChecker Require Import TemplateNestedPositivityTests TemplateDirectInductiveCorrectness
   TemplateNestedPositivityReflection.
 From Stdlib Require Import ssreflect ssrbool.
 Module ConstantTrueGuardRefutation.
