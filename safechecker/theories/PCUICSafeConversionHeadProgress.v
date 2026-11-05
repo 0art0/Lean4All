@@ -984,11 +984,9 @@ Proof.
    (tSort parent.(request_origin).(origin_sort)) (tSort (Sort.super parent.(request_origin).(origin_sort))) ∥).
  { pose proof parent.(request_origin).(origin_type_sorted) as [sorted]. destruct wfΣ as [w]. apply sq.
    exact (type_Sort Σ _ _ (typing_wf_local sorted) (typing_wf_sort w sorted)). }
- assert (contexts : ∥ conv_ctx Σ parent.(request_origin).(origin_context) parent.(origin_request).(problem_context) ∥).
+ assert (contexts : ∥ EC.ctx_moves (Σ := Σ) parent.(request_origin).(origin_context) parent.(origin_request).(problem_context) ∥).
  { pose proof parent.(request_origin).(origin_contexts) as [contexts].
-   pose proof (typing_context parent.(origin_request).(problem_right_typed)) as [common].
-   pose proof (typing_context parent.(request_origin).(origin_right_typed)) as [own].
-   destruct wfΣ as [w]. exact (sq (conv_ctx_sym (wfΣ := w) common own contexts)). }
+   exact (sq (EC.ctx_moves_sym contexts)). }
  assert (ownCommon : ∥ TypingCertificates.whnf Σ parent.(origin_request).(problem_context) parent.(request_origin).(origin_type) ∥).
  { eapply (positive_whnf_context_conversion wfΣ hInj hHeads hNorm hComparison);
      [exact parent.(request_origin).(origin_type_sorted)|exact ownSortedSort|exact ownHead
