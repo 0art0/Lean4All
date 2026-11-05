@@ -1488,7 +1488,7 @@ Proof.
    destruct (template_split_reader_product function (ih f ltac:(unfold ltof; cbn; lia) Γ _ function))
      as [X [na' [sa' [sb' [A' [B' [[newFunction read] exposed]]]]]]].
    exists (subst0 [a] B'). split.
-   + exact (template_application_retyping wfΣ hInj function argument newFunction).
+   + exact (template_application_retyping wfΣ hInj hNorm function argument newFunction).
    + cbn [trans]. rw trans_subst. exact (TemplateConversionPartialProofs.TemplateConversionPartialInference.template_generic_infer_mkApp declarations universes
      (model := template_backend_local_model declarations universes (backend := completed_backend))
      _ _ _ _ _ _ _ read exposed).

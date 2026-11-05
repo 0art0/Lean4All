@@ -2908,7 +2908,7 @@ Proof.
  pose proof (head_typed := C.normal_derivation_typing Σ _ headcert).
  pose proof (whole := C.normal_derivation_typing Σ _ cert).
  destruct (inversion_App_parts whole) as [domain [codomain [function argument]]].
- pose proof (typed := template_application_retyping wfΣ hInj function argument head_typed).
+ pose proof (typed := template_application_retyping wfΣ hInj hNorm function argument head_typed).
  assert (path : template_split_ordinary_walk (Σ := Σ) Γ (csize cert) h T
    (args ++ [mk_app_annot na sA sB t1 t2 t4]) (subst0 [t4] E)).
  { apply (template_split_ordinary_walk_append _ _ _ _ _ _

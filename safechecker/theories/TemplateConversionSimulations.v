@@ -8,8 +8,8 @@
 From MetaRocq.Utils Require utils.
 From MetaRocq.Common Require config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
-From MetaRocq.PCUIC Require PCUICAst PCUICAstUtils PCUICLiftSubst PCUICCtxInst PCUICContextSubst PCUICTyping PCUICCumulativitySpec PCUICAnnotatedCumulTyping PCUICAnnotatedSpine PCUICSubstitution PCUICClosedTyp PCUICConversionBoundary PCUICTelescopeWf.
-From MetaRocq.PCUIC.Conversion Require PCUICComputationalNormalSound.
+From MetaRocq.PCUIC Require PCUICAst PCUICAstUtils PCUICLiftSubst PCUICCtxInst PCUICContextSubst PCUICTyping PCUICCumulativitySpec PCUICAnnotatedCumulTyping PCUICAnnotatedSpine PCUICSubstitution PCUICClosedTyp PCUICConversionBoundary PCUICTelescopeWf PCUICAnnotatedTypingUnique PCUICWfUniverses.
+From MetaRocq.PCUIC.Conversion Require PCUICComputationalNormalSound PCUICChainCollapse PCUICNormalCertificate PCUICNormalSound PCUICNormalComparisonSteps.
 From MetaRocq.Template Require Ast.
 From MetaRocq.TemplatePCUIC Require PCUICToTemplate.
 From MetaRocq.SafeChecker Require TemplateConversion TemplateConversionFoundations.
@@ -197,7 +197,7 @@ End TemplateConversionGlobalSoundness.
 
 (** * [TemplateConversionProjection] *)
 From MetaRocq.PCUIC Require PCUICCases PCUICEquality PCUICGlobalEnv PCUICAnnotatedTypingBoundary PCUICAnnotatedProjection PCUICConversionChain.
-From MetaRocq.PCUIC.Conversion Require PCUICNormalInjectivity.
+From MetaRocq.PCUIC.Conversion Require PCUICNormalInjectivity PCUICNormalCertificate.
 From MetaRocq.Template Require AstUtils.
 From MetaRocq.SafeChecker Require TemplateProjectionCompleteness TemplateAnnotationSearch.
 Module TemplateConversionProjection.
@@ -223,7 +223,7 @@ Proof.
 Qed.
 
 Section SourceTyping.
-Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ).
 
 (** The inferred instance and parameters may differ from the node's caches.
     Projection congruence transports the original subject to the read type. *)
@@ -240,8 +240,8 @@ Proof.
     as [-> [-> [-> ->]]].
   destruct (annotated_typing_boundary (wfΣ := wfΣ) old) as [sold old_head].
   destruct (annotated_typing_boundary (wfΣ := wfΣ) exposed) as [snew new_head].
-  pose proof (heads := ComputationalSoundness.chain_comparison_at_sort wfΣ
-    (typing_unique wfΣ Γ c _ _ old exposed) old_head).
+  pose proof (heads := ComputationalSoundness.typing_ind_types_comparison wfΣ hNorm hInj
+    old exposed old_head).
   destruct (property1_ind_injective hInj _ _ _ _ _ _ _ _ _ old_head new_head heads)
     as [md0 [id0 [declared0 [old_instance [new_instance [instances arguments]]]]]].
   assert (same : md0 = md' /\ id0 = id').
@@ -316,6 +316,7 @@ Proof.
     try (apply template_flat_mkApps; exact I).
   - apply template_flat_mkApps. exact IHt3.
   - destruct p as [tag value]. destruct value; exact I.
+  - assumption.
 Qed.
 
 Lemma template_surface_append f a :
@@ -332,29 +333,39 @@ Proof.
     f_equal; symmetry; apply AstUtils.mkApps_app.
 Qed.
 
+(** Erasure drops lifts, so the source step looks through them: a lift
+    steps inside, and an application head is a redex when its lift core
+    is a lambda (a case that typing excludes). *)
+Fixpoint source_surface_core (t : term) : term :=
+  match t with
+  | tUp _ _ A => source_surface_core A
+  | _ => t
+  end.
+
 Fixpoint template_source_surface_step (t : term) : option term :=
   match t with
   | tLetIn _ _ b _ body _ => Some (subst0 [b] body)
   | tApp na sa sb A B f a =>
-    match f with
+    match source_surface_core f with
     | tLambda _ _ _ _ _ body => Some (subst0 [a] body)
     | _ => option_map (fun f' => tApp na sa sb A B f' a) (template_source_surface_step f)
     end
+  | tUp s s' A => option_map (tUp s s') (template_source_surface_step A)
   | _ => None
   end.
 
-Lemma template_source_surface_step_app na sa sb A B f a : isLambda f = false ->
+Lemma template_source_surface_step_app na sa sb A B f a : isLambda (source_surface_core f) = false ->
   template_source_surface_step (tApp na sa sb A B f a) =
     option_map (fun f' => tApp na sa sb A B f' a) (template_source_surface_step f).
-Proof. destruct f; try reflexivity. discriminate. Qed.
+Proof. cbn [template_source_surface_step]. destruct (source_surface_core f); try reflexivity. discriminate. Qed.
 
-Lemma template_trans_isLambda t : Ast.isLambda (trans t) = isLambda t.
+Lemma template_trans_isLambda t : Ast.isLambda (trans t) = isLambda (source_surface_core t).
 Proof.
-  destruct t; try reflexivity.
-  - cbn [trans Ast.mkApps]. destruct (trans t3); reflexivity.
-  - destruct args; reflexivity.
-  - destruct args; reflexivity.
-  - match goal with primitive : P.prim_val |- _ =>
+  induction t; cbn [trans source_surface_core]; try assumption; try reflexivity.
+  all: try (destruct args; reflexivity).
+  all: try (match goal with |- context [Ast.mkApps (trans ?f) _] =>
+    destruct (trans f); reflexivity end).
+  all: match goal with primitive : P.prim_val |- _ =>
       destruct primitive as [tag value]; destruct value; reflexivity end.
 Qed.
 
@@ -363,9 +374,14 @@ Lemma template_surface_step_trans t :
 Proof.
   induction t using term_forall_list_ind; try reflexivity.
   - cbn [trans template_surface_step template_source_surface_step option_map]. now rw trans_subst.
-  - destruct (isLambda t3) eqn:head.
-    + destruct t3; try discriminate head.
-      cbn [trans template_surface_step template_source_surface_step Ast.mkApps option_map]. now rw trans_subst.
+  - destruct (isLambda (source_surface_core t3)) eqn:head.
+    + assert (raw : trans t3 = trans (source_surface_core t3)).
+      { clear. induction t3; try reflexivity. exact IHt3. }
+      change (template_surface_step (Ast.mkApps (trans t3) [trans t4]) =
+        option_map trans (template_source_surface_step (tApp n sA sB t1 t2 t3 t4))).
+      cbn [template_source_surface_step]. rw raw.
+      destruct (source_surface_core t3); try discriminate head.
+      cbn [trans template_surface_step Ast.mkApps option_map]. now rw trans_subst.
     + change (template_surface_step (Ast.mkApps (trans t3) [trans t4]) =
         option_map trans (template_source_surface_step (tApp n sA sB t1 t2 t3 t4))).
       assert (raw_head : Ast.isLambda (trans t3) = false) by now rw template_trans_isLambda.
@@ -376,10 +392,37 @@ Proof.
   - destruct args; reflexivity.
   - match goal with primitive : P.prim_val |- _ =>
       destruct primitive as [tag value]; destruct value; reflexivity end.
+  - cbn [trans template_source_surface_step]. rw IHt.
+    destruct (template_source_surface_step t); reflexivity.
 Qed.
 
 Section SurfaceSoundness.
-Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
+  (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ).
+
+(** A lambda has no sort as a type: its product type and the sort would be
+    related by a chain. *)
+Lemma surface_lambda_not_sorted {Γ na sA sB A B body s} :
+  typing Σ Γ (tLambda na sA sB A B body) (tSort s) -> False.
+Proof.
+  intros typed.
+  pose proof (principal := ComputationalSoundness.annotated_lambda_principal_typing typed).
+  destruct (ComputationalSoundness.annotated_lambda_parts typed) as [judge [codomain _]].
+  pose proof (product := type_Prod Σ Γ na A B sA sB judge codomain).
+  pose proof (chain := PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _ principal typed).
+  pose proof (PCUICChainCollapse.chain_lagree wfΣ hNorm hInj product
+    ltac:(apply PCUICNormalCertificate.TypingCertificates.dn_whnf_prod)
+    ltac:(apply PCUICNormalCertificate.TypingCertificates.dn_whnf_sort) chain) as la.
+  inversion la; cbn in *; discriminate.
+Qed.
+
+Lemma surface_core_lambda_not_sorted {Γ f s} :
+  typing Σ Γ f (tSort s) -> isLambda (source_surface_core f) = true -> False.
+Proof.
+  revert s. induction f; intros s0 typed head; try discriminate head.
+  all: try exact (surface_lambda_not_sorted typed).
+  all: destruct (PCUICConversionBoundary.inversion_tUp typed) as [inner _]; exact (IHf _ inner head).
+Qed.
 
 Theorem template_source_surface_step_sound t :
   forall Γ A (typed : typing Σ Γ t A) u,
@@ -389,15 +432,25 @@ Proof.
     try (cbn [template_source_surface_step] in computed; discriminate).
   - cbn [template_source_surface_step] in computed. injection computed as <-.
     exact (ComputationalSoundness.let_step_comparison_sound wfΣ typed).
-  - destruct (isLambda t3) eqn:head.
+  - destruct (isLambda (source_surface_core t3)) eqn:head.
     + destruct t3; try discriminate head.
-      cbn [template_source_surface_step] in computed. injection computed as <-.
-      exact (ComputationalSoundness.beta_step_comparison_injective wfΣ hInj typed).
+      all: try (exfalso; destruct (PCUICConversionBoundary.inversion_tUp (annotated_app_head typed)) as [inner _];
+        exact (surface_core_lambda_not_sorted inner head)).
+      all: cbn [template_source_surface_step source_surface_core] in computed; injection computed as <-;
+        exact (ComputationalSoundness.beta_step_comparison_injective wfΣ hNorm hInj typed).
     + rw (template_source_surface_step_app _ _ _ _ _ _ _ head) in computed.
       destruct (template_source_surface_step t3) as [f'|] eqn:stepped; [|discriminate].
       injection computed as <-.
       apply (ComputationalSoundness.app_head_comparison_sound wfΣ typed).
       exact (IHt3 Γ _ (annotated_app_head typed) f' eq_refl).
+  - cbn [template_source_surface_step] in computed.
+    destruct (template_source_surface_step t) as [u|] eqn:stepped; [|discriminate].
+    injection computed as <-.
+    destruct (PCUICConversionBoundary.inversion_tUp typed) as [inner [ws' l]].
+    pose proof (ws := PCUICWfUniverses.typing_wf_sort wfΣ inner).
+    exact (PCUICNormalSound.conversion_retype wfΣ (cumul_Up typing Σ Γ Conv t u s s' s s' ws ws' ws ws'
+      (Universes.compare_sort_refl _ _ _) (Universes.compare_sort_refl _ _ _) l l
+      (IHt Γ _ inner u eq_refl)) typed).
 Qed.
 
 (** Every successful raw surface step from an erased typed term has a
@@ -439,16 +492,44 @@ Local Open Scope type_scope.
 (** Saturated inductive and constructor nodes contribute their own
     arguments to the flattened Template spine. Its bare raw head therefore
     need not itself be the erasure of a well-typed PCUIC term. *)
+(** Erasure drops lifts, so below a lift the raw head and its prefix are
+    read through the applications of the lifted term. *)
+Fixpoint template_origin_parts (t : term) : Ast.term * list term :=
+  match t with
+  | tInd ind inst args => (Ast.tInd ind inst, args)
+  | tConstruct ind k inst args => (Ast.tConstruct ind k inst, args)
+  | tUp _ _ A => template_origin_parts A
+  | tApp _ _ _ _ _ f a =>
+    let (h, pre) := template_origin_parts f in (h, pre ++ [a])
+  | _ => (trans t, [])
+  end.
+
+Lemma template_origin_parts_spec t :
+  (Ast.isApp (fst (template_origin_parts t)) = false) /\
+  (trans t = Ast.mkApps (fst (template_origin_parts t)) (map trans (snd (template_origin_parts t)))).
+Proof.
+  induction t; cbn [template_origin_parts]; try (split; reflexivity).
+  all: try (destruct prim as [tag value]; destruct value; split; reflexivity).
+  all: try exact IHt.
+  lazymatch goal with |- context [template_origin_parts ?f] =>
+    lazymatch goal with IH : context [template_origin_parts f] |- _ =>
+      destruct (template_origin_parts f) as [h pre]; destruct IH as [head IH3] end end.
+  split; [exact head|]. cbn [fst snd trans] in *. rw IH3 map_app AstUtils.mkApps_app.
+  reflexivity.
+Qed.
+
 Definition template_origin_head (h : term) : Ast.term :=
   match h with
   | tInd ind inst _ => Ast.tInd ind inst
   | tConstruct ind k inst _ => Ast.tConstruct ind k inst
+  | tUp _ _ A => fst (template_origin_parts A)
   | _ => trans h
   end.
 
 Definition template_origin_prefix (h : term) : list term :=
   match h with
   | tInd _ _ args | tConstruct _ _ _ args => args
+  | tUp _ _ A => snd (template_origin_parts A)
   | _ => []
   end.
 
@@ -456,13 +537,17 @@ Lemma template_origin_head_not_app h : isApp h = false ->
   Ast.isApp (template_origin_head h) = false.
 Proof.
   destruct h; try reflexivity; try discriminate.
-  destruct prim as [tag value]. destruct value; reflexivity.
+  all: try (match goal with primitive : P.prim_val |- _ => destruct primitive as [tag value]; destruct value; reflexivity end).
+  all: intros _; cbn [template_origin_head]; match goal with |- context [template_origin_parts ?A] =>
+    exact (proj1 (template_origin_parts_spec A)) end.
 Qed.
 
 Lemma template_origin_trans h : isApp h = false ->
   trans h = Ast.mkApps (template_origin_head h) (map trans (template_origin_prefix h)).
 Proof.
   destruct h; try reflexivity; try discriminate.
+  intros _. cbn [template_origin_head template_origin_prefix trans]. match goal with |- context [template_origin_parts ?A] =>
+    exact (proj2 (template_origin_parts_spec A)) end.
 Qed.
 
 Theorem template_decompose_trans {t h args}
@@ -513,10 +598,28 @@ Proof.
     + constructor; [eexists; exact (annotated_app_argument prefix)|exact tail].
 Qed.
 
+Lemma template_origin_parts_typed {Γ t T} (typed : typing Σ Γ t T) :
+  All (fun a => ∑ A, typing Σ Γ a A) (snd (template_origin_parts t)).
+Proof.
+  revert T typed. induction t; intros T typed; cbn [template_origin_parts]; try constructor.
+  all: try (destruct (inversion_tInd (wfΣ := wfΣ) typed) as [md [id [local [declared [instance walk]]]]];
+    exact (template_context_arguments_typed walk)).
+  all: try (destruct (inversion_tConstruct (wfΣ := wfΣ) typed) as [md [id [cd [local [declared [instance walk]]]]]];
+    exact (template_context_arguments_typed walk)).
+  all: try exact (IHt _ (fst (PCUICConversionBoundary.inversion_tUp typed))).
+  lazymatch goal with |- context [template_origin_parts ?f] =>
+    lazymatch goal with IH : context [template_origin_parts f] |- _ =>
+      pose proof (IH _ (annotated_app_head typed)) as prefix;
+      destruct (template_origin_parts f) as [h pre] end end.
+  cbn [snd] in *. apply All_app_inv; [exact prefix|].
+  constructor; [eexists; exact (annotated_app_argument typed)|constructor].
+Qed.
+
 Lemma template_origin_prefix_typed {Γ h T} (typed : typing Σ Γ h T) :
   All (fun a => ∑ A, typing Σ Γ a A) (template_origin_prefix h).
 Proof.
   destruct h; try constructor.
+  all: try exact (template_origin_parts_typed (fst (PCUICConversionBoundary.inversion_tUp typed))).
   - destruct (inversion_tInd (wfΣ := wfΣ) typed) as [md [id [local [declared [instance walk]]]]].
     exact (template_context_arguments_typed walk).
   - destruct (inversion_tConstruct (wfΣ := wfΣ) typed) as [md [id [cd [local [declared [instance walk]]]]]].
@@ -533,29 +636,33 @@ Definition template_heterogeneous_conversion {cf : checker_flags} {gc : GuardChe
     ∥ cumulSpec0 typing Σ Γ Conv t u A ∥.
 
 Section SpineCongruence.
-Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
 
 (** A genuine application cannot have a saturated inductive or constructor
     as its source head: its canonical result would have to be a product. *)
 Lemma template_product_head_not_saturated {Γ f na sA sB A B}
   (typed : typing Σ Γ f (tProd na sA sB A B)) :
-  match f with tInd _ _ _ | tConstruct _ _ _ _ => False | _ => True end.
+  match f with tInd _ _ _ | tConstruct _ _ _ _ | tUp _ _ _ => False | _ => True end.
 Proof.
-  destruct (typing_head_chain typed) as [C [canonical chain]].
-  pose proof (canonical_typed := template_source_head_typing wfΣ typed canonical).
+  destruct (annotated_typing_boundary (wfΣ := wfΣ) typed) as [s product].
   destruct f; try exact I.
-  all: depelim canonical; exfalso.
-  all: destruct (annotated_typing_boundary (wfΣ := wfΣ) typed) as [s product].
-  all: destruct (annotated_typing_boundary (wfΣ := wfΣ) canonical_typed) as [r result].
-  all: pose proof (types := ComputationalSoundness.typing_types_comparison wfΣ
-    typed canonical_typed product).
-  all: lazymatch type of result with
-  | typing _ _ ?Y _ =>
-    destruct (property1_product_left hInj Γ Conv na sA sB A B Y s r s
-    (TypingCertificates.dn_whnf_prod _ _ _ _ _ _ _) ltac:(first [apply TypingCertificates.dn_whnf_sort |
-      apply TypingCertificates.dn_whnf_ind]) product result types)
-    as [na' [sA' [sB' [A' [B' [impossible rest]]]]]]; discriminate impossible
-  end.
+  all: try (destruct (PCUICConversionBoundary.inversion_tUp typed) as [inner [ws' l]];
+    pose proof (lifted := type_Up _ _ _ _ _ inner ws' l);
+    pose proof (chain := PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _ lifted typed);
+    pose proof (sorted := type_Sort _ _ _ (typing_wf_local typed) ws');
+    pose proof (PCUICChainCollapse.chain_lagree wfΣ hNorm hInj sorted
+      ltac:(apply TypingCertificates.dn_whnf_sort)
+      ltac:(apply TypingCertificates.dn_whnf_prod) chain) as la;
+    inversion la; cbn in *; discriminate).
+  all: destruct (typing_head_chain typed) as [C [canonical _]].
+  all: pose proof (canonical_typed := template_source_head_typing wfΣ typed canonical).
+  all: depelim canonical.
+  all: pose proof (chain := PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _ typed canonical_typed); try unfold cstr_node_type in chain.
+  all: first [exact (PCUICChainCollapse.chain_prod_ind_absurd wfΣ hNorm hInj product chain)
+    |pose proof (PCUICChainCollapse.chain_lagree wfΣ hNorm hInj product
+      ltac:(apply TypingCertificates.dn_whnf_prod)
+      ltac:(apply TypingCertificates.dn_whnf_sort) chain) as la;
+     inversion la; cbn in *; discriminate].
 Qed.
 
 Lemma template_product_head_no_prefix {Γ f na sA sB A B}
@@ -585,7 +692,7 @@ Proof.
   intros T U left right.
   destruct (heads _ _ (annotated_app_head left) (annotated_app_head right)) as [head_conversion].
   destruct (arguments _ _ (annotated_app_argument left) (annotated_app_argument right)) as [argument_conversion].
-  pose proof (converted := reconstructed_application_conversion wfΣ hInj
+  pose proof (converted := reconstructed_application_conversion wfΣ hInj hNorm
     head_conversion argument_conversion (annotated_app_head right)).
   apply sq. exact (conversion_retype wfΣ converted left).
 Qed.
@@ -713,7 +820,7 @@ Proof.
   destruct (carry_binder (sq wfΣ) annots sorts (sq inv_left.1) (sq inv_right.1)
     (sq converted_domains) (sq inv_right.2)) as [right_codom].
   destruct (codomains _ _ inv_left.2 right_codom) as [converted_codomains].
-  apply (proj2 (template_products_conversion_iff wfΣ hInj hNorm left right)).
+  apply (template_products_conversion_of_parts wfΣ hInj hNorm left right).
   exact (conj annots (conj (sq converted_domains) (sq converted_codomains))).
 Qed.
 
@@ -739,16 +846,50 @@ Proof.
   destruct (carry_binder (sq wfΣ) annots sortsA (sq inv_left.1) (sq inv_right.1)
     (sq converted_domains) (sq inv_right.2.2)) as [right_body].
   destruct (bodies _ _ inv_left.2.2 right_body) as [converted_bodies].
-  pose proof (converted_codomains := ComputationalSoundness.typing_types_comparison wfΣ
-    (cumul_typing wfΣ _ Conv _ _ _ converted_bodies).2 right_body inv_left.2.1).
-  pose proof (sortsB := sort_of_type_unique wfΣ hNorm hInj
-    (cumul_typing wfΣ _ Conv _ _ _ converted_codomains).2 right_codom).
-  assert (converted : cumulSpec0 typing Σ Γ Conv
-    (tLambda na sa sb A B b) (tLambda na' sa' sb' A' B' b') (tProd na sa sb A B)).
+  (* The codomain caches need not convert (a lift may separate them), so
+     the left lambda is compared by eta with the right body under the left
+     binder, and that lambda with the right lambda by congruence. *)
+  pose proof (left_P := ComputationalSoundness.annotated_lambda_principal_typing left).
+  pose proof (body_B := (cumul_typing wfΣ _ Conv _ _ _ converted_bodies).2).
+  pose proof (judge := inv_left.1).
+  pose proof (mid_typed := type_Lambda Σ Γ na A b' B' sa sb' judge right_codom right_body).
+  pose proof (codomain_chain := typing_unique wfΣ _ _ _ _ right_body body_B).
+  pose proof (product_chain := TemplateConversionFoundations.TemplateConversionInferenceSoundness.product_codomain_chain
+    wfΣ hInj hNorm judge domain_left codomain_chain sb' sb right_codom inv_left.2.1).
+  pose proof (mid_P := PCUICConversionChain.type_chain_with_sortings product_chain
+    (PCUICAnnotatedTypingUnique.chain_target_sortings_of wfΣ product_chain) _ mid_typed).
+  assert (eta_left : forall na0 sb0 B0 b0,
+    typing Σ (Γ ,, vass na sa A) B (tSort sb) ->
+    typing Σ Γ (tLambda na0 sa sb0 A B0 b0) (tProd na sa sb A B) ->
+    cumulSpec0 typing Σ (Γ ,, vass na sa A) Conv
+      (tApp na sa sb (lift0 1 A) (lift 1 1 B) (lift0 1 (tLambda na0 sa sb0 A B0 b0)) (tRel 0))
+      b0 B).
+  { intros na0 sb0 B0 b0 hB hf.
+    pose proof (app := (cumul_typing wfΣ _ Conv _ _ _
+      (PCUICNormalComparisonSteps.eta_application_head_conversion wfΣ hB
+        (cumul_Refl typing Σ Γ Conv _ _ hf))).1).
+    pose proof (step := ComputationalSoundness.beta_step_comparison_injective wfΣ hNorm hInj app).
+    cbn [lift] in step |- *. rw ComputationalSoundness.beta_subst_rel0_lift_id in step. exact step. }
+  pose proof (closedΓ' := PCUICClosedTyp.typing_closed_context (wfΣ := wfΣ) inv_left.2.1).
+  assert (apps : cumulSpec0 typing Σ (Γ ,, vass na sa A) Conv
+    (tApp na sa sb (lift0 1 A) (lift 1 1 B) (lift0 1 (tLambda na sa sb A B b)) (tRel 0))
+    (tApp na sa sb (lift0 1 A) (lift 1 1 B) (lift0 1 (tLambda na sa sb' A B' b')) (tRel 0)) B).
+  { eapply cumul_Trans; [exact closedΓ'|exact (eta_left _ _ _ _ inv_left.2.1 left_P)|].
+    eapply cumul_Trans; [exact closedΓ'|exact converted_bodies|].
+    exact (cumul_Sym typing Σ _ Conv _ _ _ (eta_left _ _ _ _ inv_left.2.1 mid_P)). }
+  pose proof (eta := cumul_η_fun typing Σ Γ Conv na _ _ A B sa sb judge inv_left.2.1 left_P mid_P apps).
+  assert (congruent : cumulSpec0 typing Σ Γ Conv
+    (tLambda na sa sb' A B' b') (tLambda na' sa' sb' A' B' b') (tProd na sa sb' A B')).
   { eapply cumul_Lambda; try eassumption.
-    - exact (typing_wf_sort wfΣ domain_right).
-    - exact (typing_wf_sort wfΣ inv_right.2.1).
-    - exact inv_left.1. }
+    all: first [exact (typing_wf_sort wfΣ domain_right)
+               |exact (typing_wf_sort wfΣ inv_right.2.1)
+               |exact (cumul_Refl typing Σ _ Conv _ _ right_codom)
+               |exact (cumul_Refl typing Σ _ Conv _ _ right_body)
+               |exact (Universes.compare_sort_refl _ _ _)
+               ]. }
+  pose proof (congruent_P := conversion_retype wfΣ congruent mid_P).
+  pose proof (converted := cumul_Trans typing Σ Γ Conv _ _ _ _
+    (PCUICClosedTyp.typing_closed_context (wfΣ := wfΣ) left) eta congruent_P).
   apply sq. exact (conversion_retype wfΣ converted left).
 Qed.
 End BinderCongruence.
@@ -781,7 +922,7 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Section ProjectionSoundness.
-Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
 
 (** Type uniqueness recovers the erased universe instances and parameter
     comparisons from the scrutinees, including dependent parameter lets. *)
@@ -800,7 +941,7 @@ Proof.
   destruct (scrutinees _ _ hc hc') as [converted_scrutinees].
   destruct (annotated_typing_boundary (wfΣ := wfΣ) hc) as [r head].
   destruct (annotated_typing_boundary (wfΣ := wfΣ) hc') as [r' head'].
-  destruct (reconstructed_type_conversion wfΣ converted_scrutinees hc') as [q compared_types].
+  destruct (reconstructed_inductive_conversion wfΣ hInj hNorm converted_scrutinees hc') as [q compared_types].
   destruct (property1_ind_injective hInj _ _ _ _ _ _ _ _ _ head head' compared_types)
     as [md0 [id0 [declared0 [instance [instance' [instances arguments]]]]]].
   assert (same : md0 = md' /\ id0 = id').
@@ -907,7 +1048,7 @@ Proof.
   destruct (scrutinees _ _ hc hc') as [converted_scrutinees].
   destruct (annotated_typing_boundary (wfΣ := wfΣ) hc) as [r head].
   destruct (annotated_typing_boundary (wfΣ := wfΣ) hc') as [r' head'].
-  pose proof (compared_types := ComputationalSoundness.typing_types_comparison wfΣ
+  pose proof (compared_types := ComputationalSoundness.typing_ind_types_comparison wfΣ hNorm hInj
     (cumul_typing wfΣ _ Conv _ _ _ converted_scrutinees).2 hc' head).
   destruct (property1_ind_injective hInj _ _ _ _ _ _ _ _ _ head head' compared_types)
     as [md0 [id0 [declared0 [instance [instance' [instances arguments]]]]]].
@@ -1031,13 +1172,13 @@ Definition template_ordinary_application (t : Ast.term) : bool :=
   match t with Ast.tApp h _ => negb (template_global_head h) | _ => false end.
 
 Section SourceShape.
-Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ).
 
 Lemma template_product_head_not_raw_global {Γ f na sa sb A B}
   (typed : typing Σ Γ f (tProd na sa sb A B)) :
   template_global_head (trans f) = false.
 Proof.
-  pose proof (not_saturated := template_product_head_not_saturated wfΣ hInj typed).
+  pose proof (not_saturated := template_product_head_not_saturated wfΣ hInj hNorm typed).
   destruct f; try reflexivity; try contradiction.
   - cbn [trans Ast.mkApps]. destruct (trans f3); reflexivity.
   - destruct prim as [tag value]. destruct value; reflexivity.

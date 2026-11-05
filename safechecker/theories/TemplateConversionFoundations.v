@@ -246,27 +246,22 @@ Proof.
   cbn [option_map template_erased_definition]. now rw trans_subst trans_fix_subst.
 Qed.
 
-Lemma trans_telescope_binder k t :
-  template_telescope_binder k (trans t) = telescope_binder k t.
+(** [trans] erases lifts, so the Template reading sees through a lift that
+    stops the PCUIC one; the two agree wherever the PCUIC one finds a binder. *)
+Lemma trans_telescope_binder k t na :
+  telescope_binder k t = Some na -> template_telescope_binder k (trans t) = Some na.
 Proof.
-  induction t in k |- *; cbn; try reflexivity.
-  all: try solve [destruct k; [reflexivity|auto]].
-  all: try solve [auto].
-  all: try solve [match goal with |- context [match trans ?x with _ => _ end] =>
-    destruct (trans x); reflexivity end].
-  all: try solve [match goal with |- context [Ast.mkApps _ ?l] => destruct l; reflexivity end].
-  all: destruct prim as [? []]; reflexivity.
+  induction t in k |- *; cbn; try discriminate; auto.
+  destruct k; [trivial|auto].
 Qed.
 
-Lemma trans_fix_relevance ds idx :
-  template_fix_relevance (map template_erased_definition ds) idx =
-  match nth_error ds idx with
-  | Some d => option_map binder_relevance (telescope_binder d.(rarg) d.(dtype))
-  | None => None end.
+Lemma trans_fix_relevance ds idx d na :
+  nth_error ds idx = Some d -> telescope_binder d.(rarg) d.(dtype) = Some na ->
+  template_fix_relevance (map template_erased_definition ds) idx = Some na.(binder_relevance).
 Proof.
-  unfold template_fix_relevance. rw nth_error_map.
-  destruct (nth_error ds idx) as [d|]; [|reflexivity].
-  cbn. now rw trans_telescope_binder.
+  intros declared binder.
+  unfold template_fix_relevance. rw nth_error_map declared /=.
+  now rw (trans_telescope_binder _ _ _ binder).
 Qed.
 
 Lemma trans_unfold_cofix ds idx :
@@ -312,7 +307,8 @@ Lemma template_context_values_typed {cf : checker_flags} {gc : GuardChecker} {pc
 Proof. rw template_context_values_trans (ctx_inst_sub_spec arguments). reflexivity. Qed.
 
 Section TypedFixRelevance.
-Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : PCUICNormalInjectivity.Property1 Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : PCUICNormalInjectivity.Property1 Σ)
+  (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ).
 
 (** The direct evaluator's relevance read agrees with the sort of the
     recursive argument's type, for every typed fixpoint application. *)
@@ -324,8 +320,8 @@ Proof.
   intros typed unfolded selected argument sorted.
   unfold unfold_fix in unfolded. destruct (nth_error ds idx) as [d|] eqn:declared; [|discriminate].
   injection unfolded as same _. subst narg.
-  destruct (fix_argument_binder wfΣ hInj typed declared selected argument sorted) as [na [binder relevance]].
-  rw trans_fix_relevance declared /= binder /=. now rw relevance.
+  destruct (fix_argument_binder wfΣ hInj hNorm typed declared selected argument sorted) as [na [binder relevance]].
+  rw (trans_fix_relevance ds idx d na declared binder). now rw relevance.
 Qed.
 End TypedFixRelevance.
 End TemplateConversionContexts.
@@ -373,7 +369,7 @@ End TemplateConversionVariables.
 
 (** * [TemplateConversionInferenceSoundness] *)
 From MetaRocq.PCUIC Require PCUICAnnotatedCumulTyping PCUICAnnotatedTypingUnique PCUICConversionChain PCUICAlphaAdmissible PCUICWfUniverses PCUICConversionBoundary PCUICSubstitution PCUICAnnotatedTypingBoundary.
-From MetaRocq.PCUIC.Conversion Require PCUICNormalComplete.
+From MetaRocq.PCUIC.Conversion Require PCUICNormalComplete PCUICNormalSound.
 From MetaRocq.SafeChecker Require TemplateAnnotationCompleteness TemplateElaborationCompleteness.
 From Equations.Prop Require DepElim.
 Module TemplateConversionInferenceSoundness.
@@ -384,7 +380,7 @@ Arguments existT [A]%_type_scope P%_function_scope x _.
 Import utils.
 Import config BasicAst Universes.
 Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICAnnotatedCumulTyping PCUICAnnotatedTypingUnique PCUICConversionChain PCUICAlphaAdmissible PCUICWfUniverses PCUICConversionBoundary PCUICSubstitution PCUICAnnotatedTypingBoundary.
-Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComplete.
+Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComplete PCUICNormalSound.
 Import PCUICToTemplate.
 Import TemplateConversion TemplateConversionInference TemplateAnnotationCompleteness TemplateElaborationCompleteness TemplateConversionVariables TemplateMetadataCompleteness.
 Import ssreflect ssrbool Lia.
@@ -409,6 +405,90 @@ Proof.
 Qed.
 
 End ReaderLeaves.
+
+Section ProductChains.
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+  (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
+
+(** A conversion of codomains is a conversion of products; the stored
+    codomain sorts compare because both are sorts of the same type. *)
+Lemma product_codomain_cstep {Γ na sA A B Y sB sY r}
+    (judge : lift_typing typing Σ Γ (j_vass_s na A sA))
+    (domain : typing Σ Γ A (tSort sA))
+    (c : cumulSpec0 typing Σ (Γ ,, vass na sA A) Conv B Y (tSort r))
+    (hB : typing Σ (Γ ,, vass na sA A) B (tSort sB))
+    (hY : typing Σ (Γ ,, vass na sA A) Y (tSort sY)) :
+  cstep Σ Γ (tProd na sA sB A B) (tProd na sA sY A Y).
+Proof.
+  pose proof (c' := conversion_retype wfΣ c hB).
+  pose proof (sorts := sort_of_type_unique wfΣ hNorm hInj
+    (cumul_typing wfΣ _ Conv _ _ _ c').2 hY).
+  exists (Sort.sort_of_product sA sB).
+  eapply cumul_Prod; try eassumption; try reflexivity.
+  - exact (typing_wf_sort wfΣ domain).
+  - exact (typing_wf_sort wfΣ hY).
+  - exact (cumul_Refl typing Σ Γ Conv A (tSort sA) domain).
+Qed.
+
+(** Lifting a codomain is a chain between the products: raise the product
+    to the sort of the lifted one, push the lift into the codomain, compose
+    the lifts, pull the outer lift back out and drop it. *)
+Lemma product_codomain_raise {Γ na sA A X s s'}
+    (judge : lift_typing typing Σ Γ (j_vass_s na A sA))
+    (domain : typing Σ Γ A (tSort sA))
+    (hX : typing Σ (Γ ,, vass na sA A) X (tSort s))
+    (w : wf_sort Σ s') (l : leq_sort (global_ext_constraints Σ) s s') :
+  Chain Σ Γ (tProd na sA s A X) (tProd na sA s' A (tUp s s' X)).
+Proof.
+  pose proof (wA := typing_wf_sort wfΣ domain).
+  pose proof (wU := wf_sort_product wA w).
+  set (U := Sort.sort_of_product sA s').
+  assert (lPU : leq_sort (global_ext_constraints Σ) (Sort.sort_of_product sA s) U).
+  { apply leq_sort_product_mon; [reflexivity|exact l]. }
+  assert (lU : leq_sort (global_ext_constraints Σ) s' U) by apply leq_sort_product.
+  pose proof (hP := type_Prod Σ Γ na A X sA s judge hX).
+  pose proof (hY := type_Up Σ _ X s s' hX w l).
+  pose proof (hQ := type_Prod Σ Γ na A (tUp s s' X) sA s' judge hY).
+  apply (chain_raise hP wU lPU).
+  apply (chain_cons (existT _ U (cumul_up_Prod typing Σ Γ Conv na A X sA s U judge hX wU lPU))).
+  unshelve eapply chain_cons; [exact (tProd na sA U A (tUp s' U (tUp s s' X)))| |].
+  { exists (Sort.sort_of_product sA U).
+    eapply cumul_Prod; try eassumption; try reflexivity.
+    - exact (cumul_Refl typing Σ Γ Conv A (tSort sA) domain).
+    - apply cumul_Sym. exact (cumul_up_up typing Σ _ Conv X s s' U hX w wU l lU). }
+  apply (chain_cons (existT _ U (cumul_Sym typing Σ Γ Conv _ _ _
+    (cumul_up_Prod typing Σ Γ Conv na A (tUp s s' X) sA s' U judge hY wU ltac:(reflexivity))))).
+  apply (chain_cons (existT _ U (cumul_up_refl typing Σ Γ Conv _ U U hQ wU ltac:(reflexivity)))).
+  apply chain_nil.
+Qed.
+
+(** Codomains related by a chain under the binder give products related by
+    a chain, whatever the codomain sorts. *)
+Lemma product_codomain_chain {Γ na sA A}
+    (judge : lift_typing typing Σ Γ (j_vass_s na A sA))
+    (domain : typing Σ Γ A (tSort sA)) {B C}
+    (ch : Chain Σ (Γ ,, vass na sA A) B C) :
+  forall sB sC, typing Σ (Γ ,, vass na sA A) B (tSort sB) ->
+  typing Σ (Γ ,, vass na sA A) C (tSort sC) ->
+  Chain Σ Γ (tProd na sA sB A B) (tProd na sA sC A C).
+Proof.
+  induction ch as [X|X Y Z [r c] ch IH|X s s' Z h w l ch IH|X s s' Z h w l ch IH];
+    intros sB sC hB hC.
+  - pose proof (st := product_codomain_cstep judge domain
+      (cumul_Refl typing Σ _ Conv X (tSort sB) hB) hB hC).
+    exact (chain_cons st (chain_nil _ _ _)).
+  - pose proof (hY := (cumul_typing wfΣ _ Conv _ _ _ c).2).
+    exact (chain_cons (product_codomain_cstep judge domain c hB hY) (IH r sC hY hC)).
+  - pose proof (st := product_codomain_cstep judge domain
+      (cumul_Refl typing Σ _ Conv X (tSort sB) hB) hB h).
+    pose proof (hY := type_Up Σ _ X s s' h w l).
+    exact (chain_cons st (chain_trans (product_codomain_raise judge domain h w l) (IH s' sC hY hC))).
+  - pose proof (hY := type_Up Σ _ X s s' h w l).
+    pose proof (st := product_codomain_cstep judge domain
+      (cumul_Refl typing Σ _ Conv _ (tSort sB) hB) hB hY).
+    exact (chain_cons st (chain_trans (chain_sym (product_codomain_raise judge domain h w l)) (IH s sC h hC))).
+Qed.
+End ProductChains.
 
 Section Binders.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
@@ -445,16 +525,10 @@ Lemma template_lambda_retyping {Γ na sA sB sC A B C body}
 Proof.
   assert (judge : lift_typing typing Σ Γ (j_vass_s na A sA)).
   { split; [exact tt|]. exists sA. split; [exact domain|now split]. }
-  pose proof (body_types := chain_conversion_at_sort wfΣ
-    (typing_unique wfΣ _ body B C typed_body inferred_body) cached).
-  pose proof (products := reconstructed_product_conversion wfΣ hInj hNorm
-    domain domain relevance (cumul_Refl typing Σ Γ Conv A (tSort sA) domain) inferred body_types).
-  pose proof (new_type := type_Prod Σ Γ na A C sA sC judge inferred).
-  eapply type_Conv.
-  - exact (type_Lambda Σ Γ na A body B sA sB judge cached typed_body).
-  - exact new_type.
-  - apply cumul_Sym. eapply (conv_retarget (wfΣ := wfΣ)); [|exact new_type].
-    now apply cumul_Sym.
+  pose proof (chain := product_codomain_chain wfΣ hInj hNorm judge domain
+    (typing_unique wfΣ _ body B C typed_body inferred_body) sB sC cached inferred).
+  exact (type_chain_with_sortings chain (chain_target_sortings_of wfΣ chain) _
+    (type_Lambda Σ Γ na A body B sA sB judge cached typed_body)).
 Qed.
 
 Lemma template_let_retyping {Γ na sA sB sC A B C a body}
@@ -483,7 +557,7 @@ Qed.
 End Binders.
 
 Section Applications.
-Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
 
 (** Reading a different product for the same function changes the result
     type without changing the source application. Product injectivity supplies
@@ -495,7 +569,7 @@ Lemma template_application_retyping
   (new_head : typing Σ Γ f (tProd na' sA' sB' A' B')) :
   typing Σ Γ (tApp na sA sB A B f a) (subst0 [a] B').
 Proof.
-  pose proof (agreed := reconstructed_application_conversion wfΣ hInj
+  pose proof (agreed := reconstructed_application_conversion wfΣ hInj hNorm
     (cumul_Refl typing Σ Γ Conv f _ old_head)
     (cumul_Refl typing Σ Γ Conv a _ argument) new_head).
   destruct (cumul_typing wfΣ Γ Conv _ _ _ agreed) as [old_at_old new_at_old].
@@ -1040,7 +1114,7 @@ End TemplateConversionBlock.
 
 (** * [TemplateConversionHeadReduction] *)
 From MetaRocq.PCUIC Require PCUICClosedTyp PCUICAnnotatedProjection PCUICGlobalEnv.
-From MetaRocq.PCUIC.Conversion Require PCUICNormalForms PCUICNormalFormEquality PCUICNormalSound.
+From MetaRocq.PCUIC.Conversion Require PCUICNormalForms PCUICNormalFormEquality PCUICNormalSound PCUICChainCollapse.
 From Equations Require Equations.
 Module TemplateConversionHeadReduction.
 Arguments existT [A]%_type_scope P%_function_scope x _.
@@ -1048,7 +1122,7 @@ Arguments existT [A]%_type_scope P%_function_scope x _.
 Import utils.
 Import config BasicAst Universes.
 Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICAstUtils PCUICCases PCUICAnnotatedCumulTyping PCUICAnnotatedTypingBoundary PCUICClosedTyp PCUICAnnotatedProjection PCUICAnnotatedTypingUnique PCUICGlobalEnv.
-Import PCUICComputationalNormalSound PCUICNormalInjectivity PCUICNormalForms PCUICNormalFormEquality PCUICNormalSound PCUICNormalCertificate.
+Import PCUICComputationalNormalSound PCUICNormalInjectivity PCUICNormalForms PCUICNormalFormEquality PCUICNormalSound PCUICNormalCertificate PCUICChainCollapse.
 Import PCUICToTemplate.
 Import TemplateConversion TemplateConversionTranslation TemplateConversionContexts TemplateConversionInference TemplateConversionInferenceSoundness TemplateConversionEnvironment TemplateMetadataCompleteness.
 Import Equations.
@@ -1088,7 +1162,8 @@ Inductive template_head_contractions {cf : checker_flags} (Σ : global_env_ext) 
     template_head_contractions Σ Γ u v -> template_head_contractions Σ Γ t v.
 
 Section HeadSimulation.
-Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
+  (hNorm : TypingCertificates.DeepNormalizationIn Σ).
 
 (** Projection typing forces agreement of the two universe instances. This
     check is not needed in the raw projection evaluator. *)
@@ -1107,7 +1182,7 @@ Proof.
   rw shape in principal, chain.
   destruct (annotated_typing_boundary principal) as [sleft sorted_left].
   destruct (annotated_typing_boundary scrutinee) as [sright sorted_right].
-  pose proof (converted := ComputationalSoundness.chain_comparison_at_sort wfΣ chain sorted_left).
+  pose proof (converted := chain_ind_collapse wfΣ hNorm hInj sorted_left chain).
   destruct (property1_ind_injective hInj Γ p.(proj_ind) inst u
     (List.firstn (context_assumptions md.(ind_params)) args) pars sleft sright sleft
     sorted_left sorted_right converted) as [md' [id' [declared' [cu [cu' [instances arguments]]]]]].
@@ -1124,7 +1199,7 @@ End TemplateConversionHeadReduction.
 (** * [TemplateConversionCase] *)
 From MetaRocq.PCUIC Require PCUICSigmaCalculus PCUICUnivSubst PCUICEquality PCUICCaseInstantiation PCUICAnnotatedBeta PCUICWeakeningEnvTyp PCUICBranchInstantiation PCUICClosed PCUICAnnotatedSpine.
 From MetaRocq.PCUIC.Typing Require PCUICRenameTyp.
-From MetaRocq.PCUIC.Conversion Require PCUICContextSelfInstantiation PCUICConstructorObserver PCUICAlphaCase.
+From MetaRocq.PCUIC.Conversion Require PCUICContextSelfInstantiation PCUICConstructorObserver PCUICAlphaCase PCUICChainCollapse PCUICNormalCertificate.
 Module TemplateConversionCase.
 Arguments existT [A]%_type_scope P%_function_scope x _.
 (** Instantiating case metadata in the direct Template checker. *)
@@ -1133,7 +1208,7 @@ Import config BasicAst Universes.
 Import PCUICAst PCUICTyping PCUICCases PCUICCtxInst PCUICContextSubst PCUICSigmaCalculus PCUICUnivSubst PCUICCumulativitySpec PCUICEquality PCUICCaseInstantiation PCUICAnnotatedBeta PCUICWeakeningEnvTyp PCUICAnnotatedCumulTyping PCUICGlobalEnv PCUICAnnotatedTypingUnique PCUICBranchInstantiation PCUICAnnotatedTypingBoundary.
 Import PCUICClosed PCUICLiftSubst PCUICAnnotatedSpine.
 Import PCUICRenameTyp.
-Import PCUICUnivSubstitutionConv PCUICNormalForms PCUICNormalSound PCUICNormalInjectivity PCUICComputationalNormalSound PCUICContextSelfInstantiation PCUICConstructorObserver PCUICAlphaCase.
+Import PCUICUnivSubstitutionConv PCUICNormalForms PCUICNormalSound PCUICNormalInjectivity PCUICComputationalNormalSound PCUICContextSelfInstantiation PCUICConstructorObserver PCUICAlphaCase PCUICChainCollapse PCUICNormalCertificate.
 
 Import PCUICToTemplate.
 Import TemplateConversion TemplateConversionTranslation TemplateConversionContexts TemplateConversionBlock TemplateConversionEnvironment TemplateConversionInference TemplateConversionInferenceSoundness TemplateConversionHeadReduction TemplateMetadataCompleteness TemplateBlockReadback.
@@ -1506,7 +1581,7 @@ Proof. apply template_constraint_instance_eqb. Qed.
 
 (** Well-typed iota redexes always pass the constraint-aware instance test. *)
 Lemma template_iota_instance_agreement {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
-  (wfΣ : wf Σ) (hInj : Property1 Σ) {Γ ci p brs k inst args T}
+  (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ) {Γ ci p brs k inst args T}
   (typed : typing Σ Γ (tCase ci p (tConstruct ci.(ci_ind) k inst args) brs) T) :
   (template_universes Σ).(template_instance_compare) inst p.(puinst) = Some true.
 Proof.
@@ -1519,7 +1594,7 @@ Proof.
   rw shape /cstr_node_type in principal, chain.
   destruct (annotated_typing_boundary principal) as [sleft sorted_left].
   destruct (annotated_typing_boundary scrutinee) as [sright sorted_right].
-  pose proof (converted := ComputationalSoundness.chain_comparison_at_sort wfΣ chain sorted_left).
+  pose proof (converted := chain_ind_collapse wfΣ hNorm hInj sorted_left chain).
   destruct (property1_ind_injective hInj _ _ _ _ _ _ _ _ _ sorted_left sorted_right converted)
     as [md0 [id0 [declared0 [cu [cu' [instances arguments]]]]]].
   change (Some (forallb2 (normal_universe_eqb Σ) inst p.(puinst)) = Some true). f_equal.
@@ -1664,36 +1739,52 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 (** Product components can have different assigned universe sorts. Thus a
     component comparison must not assume the right component already has
     the left component's type before accepting it. *)
-Theorem template_products_conversion_iff {Γ na na' sa sa' sb sb' A A' B B' T U}
+(** Converting products relates their domains, and their codomains only by
+    a chain: lifts can move the codomain sort. For instance
+    [tProd na Type5 Type0 Type4 nat] and
+    [tProd na Type5 Type1 Type4 (tUp Type0 Type1 nat)] are convertible at
+    [Type5], while [nat] and [tUp Type0 Type1 nat] are not convertible. *)
+Theorem template_products_conversion_parts {Γ na na' sa sa' sb sb' A A' B B' T U}
   (left : typing Σ Γ (tProd na sa sb A B) T)
   (right : typing Σ Γ (tProd na' sa' sb' A' B') U) :
-  ∥ cumulSpec0 typing Σ Γ Conv (tProd na sa sb A B) (tProd na' sa' sb' A' B') T ∥ <->
+  ∥ cumulSpec0 typing Σ Γ Conv (tProd na sa sb A B) (tProd na' sa' sb' A' B') T ∥ ->
   eq_binder_annot na na' /\
     ∥ cumulSpec0 typing Σ Γ Conv A A' (tSort sa) ∥ /\
-    ∥ cumulSpec0 typing Σ (Γ ,, vass na sa A) Conv B B' (tSort sb) ∥.
+    ∥ PCUICConversionChain.Chain Σ (Γ ,, vass na sa A) B B' ∥.
+Proof.
+  pose proof (inv_left := inversion_tProd (wfΣ := wfΣ) left).
+  pose proof (inv_right := inversion_tProd (wfΣ := wfΣ) right).
+  pose proof (principal_left := type_Prod Σ Γ na A B sa sb inv_left.1 inv_left.2).
+  pose proof (principal_right := type_Prod Σ Γ na' A' B' sa' sb' inv_right.1 inv_right.2).
+  intros [converted].
+  pose proof (parts := property1_product_injective hInj Γ na na' sa sa' sb sb' A A' B B'
+    _ _ _ principal_left principal_right (conversion_retype wfΣ converted principal_left)).
+  split; [exact parts.1|]. split; apply sq; [exact parts.2.2.2.2.2.1|exact parts.2.2.2.2.2.2].
+Qed.
+
+Theorem template_products_conversion_of_parts {Γ na na' sa sa' sb sb' A A' B B' T U}
+  (left : typing Σ Γ (tProd na sa sb A B) T)
+  (right : typing Σ Γ (tProd na' sa' sb' A' B') U) :
+  eq_binder_annot na na' /\
+    ∥ cumulSpec0 typing Σ Γ Conv A A' (tSort sa) ∥ /\
+    ∥ cumulSpec0 typing Σ (Γ ,, vass na sa A) Conv B B' (tSort sb) ∥ ->
+  ∥ cumulSpec0 typing Σ Γ Conv (tProd na sa sb A B) (tProd na' sa' sb' A' B') T ∥.
 Proof.
   pose proof (inv_left := inversion_tProd (wfΣ := wfΣ) left).
   pose proof (inv_right := inversion_tProd (wfΣ := wfΣ) right).
   pose proof (domain_left := conv_boundary_vass_typ inv_left.1).
   pose proof (domain_right := conv_boundary_vass_typ inv_right.1).
-  pose proof (principal_left := type_Prod Σ Γ na A B sa sb inv_left.1 inv_left.2).
-  pose proof (principal_right := type_Prod Σ Γ na' A' B' sa' sb' inv_right.1 inv_right.2).
-  split.
-  - intros [converted].
-    pose proof (parts := property1_product_injective hInj Γ na na' sa sa' sb sb' A A' B B'
-      _ _ _ principal_left principal_right (conversion_retype wfΣ converted principal_left)).
-    split; [exact parts.1|]. split; apply sq; [exact parts.2.2.2.2.2.1|exact parts.2.2.2.2.2.2].
-  - intros [annots [[domains] [codomains]]].
-    pose proof (sortsA := sort_of_type_unique wfΣ hNorm hInj
-      (cumul_typing wfΣ _ Conv _ _ _ domains).2 domain_right).
-    pose proof (right_codom := carry_binder (sq wfΣ) annots sortsA
-      (sq inv_left.1) (sq inv_right.1) (sq domains) (sq inv_right.2)).
-    destruct right_codom as [right_codom].
-    pose proof (sortsB := sort_of_type_unique wfΣ hNorm hInj
-      (cumul_typing wfΣ _ Conv _ _ _ codomains).2 right_codom).
-    exact (prod_conversion (sq wfΣ) (sq left) annots sortsA
-      (typing_wf_sort wfΣ domain_right) sortsB (typing_wf_sort wfΣ inv_right.2)
-      (sq domains) (sq codomains)).
+  intros [annots [[domains] [codomains]]].
+  pose proof (sortsA := sort_of_type_unique wfΣ hNorm hInj
+    (cumul_typing wfΣ _ Conv _ _ _ domains).2 domain_right).
+  pose proof (right_codom := carry_binder (sq wfΣ) annots sortsA
+    (sq inv_left.1) (sq inv_right.1) (sq domains) (sq inv_right.2)).
+  destruct right_codom as [right_codom].
+  pose proof (sortsB := sort_of_type_unique wfΣ hNorm hInj
+    (cumul_typing wfΣ _ Conv _ _ _ codomains).2 right_codom).
+  exact (prod_conversion (sq wfΣ) (sq left) annots sortsA
+    (typing_wf_sort wfΣ domain_right) sortsB (typing_wf_sort wfΣ inv_right.2)
+    (sq domains) (sq codomains)).
 Qed.
 End Products.
 
