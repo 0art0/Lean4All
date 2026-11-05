@@ -26,6 +26,41 @@ From MetaRocq.PCUIC Require Export PCUICGuardCorrectSpec.
 Definition inductive_lookup_agree (Σ Σ' : global_env) : Prop :=
   forall kn m, lookup_env Σ kn = Some (InductiveDecl m) -> lookup_env Σ' kn = Some (InductiveDecl m).
 
+(** ** Raising the type of a definition (TO_REVIEW note 37)
+
+    [raise_rarg n s t] lifts the domain of the product of [t] at depth [n]
+    (the outermost being at depth 0) to the sort [s], and sets the codomain
+    sorts of the products around it to [s]: the type of a definition whose
+    recursive argument is at [n], read at the larger sort [s].  The lift sits
+    in a domain, so the conclusion of the type keeps its head (which
+    [wf_fixpoint] and [wf_cofixpoint] inspect), and the result is the lift of
+    [t] up to [cumul_up_Prod] and [cumul_up_dom].  The products around the
+    raised one must have the relevance of [s]; [None] when they do not, or
+    when [t] has fewer than [S n] products in head position. *)
+Fixpoint raise_rarg (n : nat) (s : sort) (t : term) : option term :=
+  match t with
+  | tProd na sA sB A B =>
+    match n with
+    | 0 => Some (tProd na s sB (tUp sA s A) B)
+    | S n =>
+      if Bool.eqb (Sort.is_propositional sB) (Sort.is_propositional s) then
+        option_map (tProd na sA s A) (raise_rarg n s B)
+      else None
+    end
+  | _ => None
+  end.
+
+(** A definition raised to the sort [s]: same name, body and recursive
+    argument, its type raised at its recursive argument. *)
+Definition raise_def (s : sort) (d : def sort term) : option (def sort term) :=
+  option_map (fun ty => {| dname := d.(dname); dtype := ty; dbody := d.(dbody);
+                           rarg := d.(rarg); dsort := s |})
+    (raise_rarg d.(rarg) s d.(dtype)).
+
+(** [mfix'] is [mfix] with some of its definitions raised. *)
+Definition raised_mfix (mfix mfix' : mfixpoint) : Prop :=
+  Forall2 (fun d d' => d' = d \/ exists s, raise_def s d = Some d') mfix mfix'.
+
 Class GuardObligationsCorrect `{checker_flags} {gc : GuardChecker} :=
 {
   guard_obligations_lookups (Σ Σ' : global_env_ext) Γ mfix :
@@ -55,6 +90,13 @@ Class GuardObligationsCorrect `{checker_flags} {gc : GuardChecker} :=
     fix_guard Σ Γ mfix ->
     All (on_obligation (typing Σ) Γ) (guard_obligations Σ mfix) ->
     guard_obligations Σ (rename_mfix mfix f) = map (inst_ob (ren f)) (guard_obligations Σ mfix) ;
+
+  (* Raising the types of a guarded block keeps its obligations
+     (TO_REVIEW note 37); the guard itself is kept by
+     [guard_term_reannotation], the raise keeping the skeleton. *)
+  guard_obligations_raise (Σ : global_env_ext) Γ mfix mfix' :
+    fix_guard Σ Γ mfix -> raised_mfix mfix mfix' ->
+    guard_obligations Σ mfix' = guard_obligations Σ mfix ;
 }.
 
 (** ** Consequences, in the shape the typing proofs use *)

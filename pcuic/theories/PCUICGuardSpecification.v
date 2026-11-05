@@ -169,3 +169,52 @@ Definition cofix_guard_extends `{checker_flags} {gc : GuardChecker} {gcc : Guard
 Definition cofix_guard_context_cumulativity `{checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} := guard_context_cumulativity CoFix.
 Definition cofix_guard_inst `{checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {pc : PositivityCriterion} := guard_inst CoFix.
 Definition cofix_guard_rename `{checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {pc : PositivityCriterion} := guard_rename CoFix.
+
+(** ** Raised blocks (TO_REVIEW note 37)
+
+    A raise lifts a domain and changes sorts, which the skeleton erases, so a
+    raised block of a guarded block is guarded, and it has the same
+    obligations ([guard_obligations_raise]). *)
+Lemma raise_rarg_skeleton n s t t' :
+  raise_rarg n s t = Some t' -> annotation_skeleton t' = annotation_skeleton t.
+Proof.
+  revert t t'. induction n as [|n IH]; intros t t' h;
+    (destruct t; cbn in h; try discriminate h).
+  - injection h as <-. reflexivity.
+  - destruct Bool.eqb; [|discriminate h].
+    destruct (raise_rarg n s t2) eqn:e; cbn in h; [|discriminate h].
+    injection h as <-. cbn. now rewrite (IH _ _ e).
+Qed.
+
+Lemma raise_def_skeleton s d d' :
+  raise_def s d = Some d' -> skeleton_def d' = skeleton_def d.
+Proof.
+  unfold raise_def. destruct (raise_rarg _ _ _) eqn:e; cbn; [|discriminate].
+  intros [= <-]. unfold skeleton_def, map_def_su; cbn.
+  now rewrite (raise_rarg_skeleton _ _ _ _ e).
+Qed.
+
+Lemma raised_mfix_skeleton mfix mfix' :
+  raised_mfix mfix mfix' -> map skeleton_def mfix = map skeleton_def mfix'.
+Proof.
+  induction 1 as [|d d' l l' h _ IH]; cbn; [reflexivity|].
+  f_equal; [|exact IH].
+  destruct h as [-> | [s h]]; [reflexivity|]. symmetry. exact (raise_def_skeleton _ _ _ h).
+Qed.
+
+Lemma guard_raise {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect}
+    b (Σ : global_env_ext) Γ mfix mfix' :
+  raised_mfix mfix mfix' -> guard b Σ Γ mfix -> guard b Σ Γ mfix'.
+Proof. intros h. apply guard_term_reannotation, raised_mfix_skeleton, h. Qed.
+
+(** A raised block of a guarded block is guarded, and its obligations are
+    typed when those of the block are. *)
+Lemma fix_guard_raise {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect}
+    {P : fix_obligation -> Type} (Σ : global_env_ext) Γ mfix mfix' :
+  raised_mfix mfix mfix' -> fix_guard Σ Γ mfix ->
+  All P (guard_obligations Σ mfix) ->
+  fix_guard Σ Γ mfix' × All P (guard_obligations Σ mfix').
+Proof.
+  intros hr hg hall. split; [exact (guard_raise Fix Σ Γ mfix mfix' hr hg)|].
+  rewrite (guard_obligations_raise Σ Γ mfix mfix' hg hr). exact hall.
+Qed.

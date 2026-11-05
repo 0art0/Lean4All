@@ -31,6 +31,66 @@ Proof.
   rw !structural_obligations_spec /fix_obligation_list (h _ e) e //.
 Qed.
 
+(** Raising a definition ([raise_def]) lifts the domain of its recursive
+    argument, which the shape reads through [strip_up_s], and changes the
+    codomain sorts around it, keeping their relevance, which is all
+    [sorted_prods] reads: the shape, hence the obligations, do not change. *)
+Lemma strip_prods_raise n s t t' :
+  raise_rarg n s t = Some t' ->
+  exists Δ na sA sB A B,
+    strip_prods n t = Some (Δ, tProd na sA sB A B) /\
+    strip_prods n t' = Some (Δ, tProd na s sB (tUp sA s A) B).
+Proof.
+  revert t t'. induction n as [|n IH]; intros t t' h;
+    (destruct t; cbn in h; try discriminate h).
+  - injection h as <-. do 6 eexists. split; reflexivity.
+  - destruct Bool.eqb; [|discriminate h].
+    destruct (raise_rarg n s t2) eqn:e; cbn in h; [|discriminate h].
+    injection h as <-.
+    destruct (IH _ _ e) as (Δ & na' & sA' & sB' & A' & B' & e1 & e2).
+    eexists _, na', sA', sB', A', B'. cbn. rewrite e1 e2. split; reflexivity.
+Qed.
+
+Lemma proprods_raise n s t t' m :
+  raise_rarg n s t = Some t' -> proprods m t' = proprods m t /\ relprods m t' = relprods m t.
+Proof.
+  revert n t t'. induction m as [|m IH]; intros n t t' h; [split; reflexivity|].
+  destruct n as [|n]; destruct t; cbn in h; try discriminate h.
+  - injection h as <-. split; reflexivity.
+  - destruct (Bool.eqb _ _) eqn:eb; [|discriminate h].
+    destruct (raise_rarg n s t2) eqn:e; cbn in h; [|discriminate h].
+    injection h as <-. apply Bool.eqb_prop in eb.
+    destruct (IH _ _ _ e) as [h1 h2]. cbn. rewrite h1 h2 eb. split; reflexivity.
+Qed.
+
+Lemma def_shape_raise lk s d d' :
+  raise_def s d = Some d' -> def_shape_lk lk d' = def_shape_lk lk d.
+Proof.
+  unfold raise_def. destruct (raise_rarg _ _ _) eqn:e; cbn; [|discriminate].
+  intros [= <-].
+  destruct (strip_prods_raise _ _ _ _ e) as (Δ & na & sA & sB & A & B & e1 & e2).
+  assert (hs : forall b m, sorted_prods b m t = sorted_prods b m d.(dtype)).
+  { intros [] m; unfold sorted_prods; apply (proprods_raise _ _ _ _ m e). }
+  unfold def_shape_lk; cbn -[sorted_prods]. rewrite e1 e2. cbn -[sorted_prods].
+  do 12 (try rewrite hs; try reflexivity; cbn -[sorted_prods];
+    first [ match goal with |- context [obind ?o _] => is_var o || destruct o end
+          | match goal with |- context [match ?x with _ => _ end] => is_var x || destruct x end ];
+    cbn -[sorted_prods]; try reflexivity).
+  all: rewrite hs; reflexivity.
+Qed.
+
+Lemma fix_obligation_list_raise (Σ : global_env) mfix mfix' :
+  raised_mfix mfix mfix' -> fix_obligation_list Σ mfix' = fix_obligation_list Σ mfix.
+Proof.
+  intros h.
+  assert (hs : map (def_shape Σ) mfix' = map (def_shape Σ) mfix).
+  { induction h as [|d d' l l' hd _ IH]; cbn; [reflexivity|]. f_equal; [|exact IH].
+    destruct hd as [-> | [s' hd]]; [reflexivity|]. exact (def_shape_raise _ _ _ _ hd). }
+  assert (hl : #|mfix'| = #|mfix|) by (symmetry; exact (Forall2_length h)).
+  unfold fix_obligation_list, fix_obligations, fix_obligations_lk.
+  unfold def_shape in hs. rewrite hs hl. reflexivity.
+Qed.
+
 Lemma structural_guard_obligations_correct : GuardObligationsCorrect.
 Proof.
   constructor.
@@ -48,6 +108,8 @@ Proof.
   - intros pc Σ wfΣ Γ mfix f _ hty. rw rename_mfix_inst.
     apply (structural_obligations_eq Σ Σ Γ mfix); [exact hty|].
     intros obs e. exact (fix_obligations_inst (wfΣ := wfΣ) mfix (ren f) obs e).
+  - intros Σ Γ mfix mfix' _ h. rw !structural_obligations_spec.
+    exact (fix_obligation_list_raise Σ mfix mfix' h).
 Qed.
 
 End Obligations.
