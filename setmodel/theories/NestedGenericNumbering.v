@@ -89,18 +89,19 @@ Proof.
  - exact IHfields.
 Defined.
 
-Theorem generic_number_block : generic_block_positive Σ owner md ->
+Theorem generic_number_expanded_sources :
+ All (fun source => ∑ c, expanded_source source c) (nested_block_constructor_sources md) ->
  ∑ expanded numbered,
    (All2 expanded_source (nested_block_constructor_sources md) expanded *
     nested_constructors_numbering [] 0 expanded numbered)%type.
 Proof.
  intro checked.
  assert (expanded : ∑ cs, All2 expanded_source (nested_block_constructor_sources md) cs).
- { pose proof (generic_block_expanded_sources checked) as all.
+ { pose proof checked as all. clear checked.
    induction all as [|source sources [c first] rest [cs tail]].
    - exists []. constructor.
    - exists (c::cs). now constructor. }
- destruct expanded as [expanded sources].
+ clear checked. destruct expanded as [expanded sources].
  assert (ready : forall next, isSome (nested_number_constructors expanded [] next)).
  { induction sources as [|source c sources cs first rest IH]; intro next; [reflexivity|].
    assert (cover : nested_copy_bindings_cover [] []).
@@ -115,4 +116,9 @@ Proof.
  destruct (nested_number_constructors expanded [] 0) as [[numbered evidence]|]; [|discriminate].
  exists expanded, numbered. now split.
 Defined.
+Theorem generic_number_block : generic_block_positive Σ owner md ->
+ ∑ expanded numbered,
+   (All2 expanded_source (nested_block_constructor_sources md) expanded *
+    nested_constructors_numbering [] 0 expanded numbered)%type.
+Proof. intro checked. apply generic_number_expanded_sources. now apply generic_block_expanded_sources. Defined.
 End CheckedBlock.

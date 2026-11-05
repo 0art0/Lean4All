@@ -7,9 +7,349 @@ The existing consistency theorem's `only_supported` fragment has not yet been
 extended. See [README](README.md#nested-inductives-semantic-mutualization) for
 the detailed inventory and limitations of the existing results.
 
+## Automatic catalog, compiled covariance, and source membership
+
+`NestedEnvironmentCatalog` now constructs the catalog from the environment and
+the supplied recorded-count table. It checks ordinary metadata and calls the
+source reader; clients no longer provide declaration metadata proofs or
+handwritten operator stages for this fragment. The structurally recursive
+builder visits the declaration-name suffix first and closes each new operator
+over that earlier catalog. This follows the paper's earlier-declaration
+specialization argument with guard checking enabled. Direct self calls remain
+shared active heads. Registered-recipe dependencies are proved to belong to
+the supplied suffix; successful lookups are proved to obey the recorded count.
+The reader is still partial: singleton, one-parameter, empty abstract universe
+instance, universe-closed annotations, no indices, and parameter/self/unary
+nested source fields. Unsupported declarations are absent from this catalog,
+not rejected by production checking.
+
+`NestedCompositionalShape` strengthens the previous exposure diagnostic:
+registered catalog applications ending at nullary active heads produce only
+nullary recursive/active fields and unary openings whose constructors have
+that same property. `NestedCatalogShape` derives this for the automatic
+catalog. `NestedCatalogCompilation` transports the property through numbering,
+all descendant-copy inventories, and the actual constructor emitter. Its
+compilation theorem explicitly requires empty lexical capture prefixes and
+call records with selected prefix one and empty capture masks. It proves
+those conditions for the corresponding finite table/binding constructors;
+it does not prove arbitrary dependent capture plans can be replaced by empty
+ones. The Rose pipeline verifies the conditions and derives its emitted shape
+from the general theorem.
+
+`ModelNestedCatalogCompilation` derives relational joint positivity from this
+shape, with the finite active-head list collected from emitted fields. It then
+proves observation covariance and actual `blockΨ` monotonicity. These proofs do
+not ask the joint positivity checker to approve emitted syntax. The model
+regression uses the actual automatic-catalog emission and reuses the previously
+fully checked three-family target. General automatic target typing is still
+an obligation beyond the shape and covariance theorems.
+
+`ModelNestedSourceExtraction` now connects the original source to extracted
+templates semantically. Literal reuse of the parameter in this reader permits
+structural interpretation/observation proofs. The resulting
+`structural_extracted_constructor_fits`, `extracted_constructor_values`, and
+`extracted_container_membership` preserve supplied fields, constructor tags,
+and result-index equations, using ordinary source scope and `genv_ok`. They do
+not assume conversion soundness, source typing, or that the nested source
+already has a model. `ModelNestedSourceExtractionTests` instantiates actual
+Rose membership and its node fields.
+
+**This is not yet the complete nested model.** The last membership equivalence
+uses a fresh-marker alias of the original container. It is not an equivalence
+between the original global interpretation and the finite mutual target's
+least fixed point. The remaining central theorem must compose these source
+observations with simultaneous specialization, account for global lookup's
+universe guards, establish the finite target's bounds and typing, and then
+extend `env_model` and consistency. Broader dependent/higher-arity/nonuniform
+sources and capture/index reconstruction are also outside the current reader.
+The production acceptance criterion and `only_supported` boundary are unchanged.
+
+Regressions cover automatic Box/Rose discovery, missing registrations, reversed
+(forward-dependent) declaration order, recorded zero and mismatched counts,
+original Rose Tree reopening, arbitrary-depth Rose towers, all-copy shape,
+actual emission, source membership, and compiled covariance. Full build:
+265 SetModel modules, 943 registered repository sources. Source-matching
+artifact and assumption audits pass; no new axioms, admissions, or disabled
+guard checking. Logs: `/tmp/catalog-full.log` and
+`/tmp/catalog-completion-assumptions.log`.
+
+## Extracting compositional certificates from original sources
+
+`NestedSourceExtraction` now reads the original, parameter-let-expanded
+`nested_constructor_source` of each constructor. This follows the paper's
+structural-view distinction and the artifact's separation of parameter,
+direct-recursive and nested arguments. The reader preserves constructor binder
+and sort annotations, checks the parameter's de Bruijn index under preceding
+fields, requires self calls to pass that unchanged parameter, and consults the
+supplied recorded-count table for nested applications. It does not recover a
+larger uniform prefix. `read_compositional_source` also takes the selected
+uniform count explicitly and returns `None` for zero or counts above one.
+
+`read_source_recipe_sound` and `read_source_constructor_sound` recover exact
+original syntax and exclusion of the source block from foreign recipe heads.
+`source_constructor_abstraction` derives reduction-based source abstraction for
+every marker. The substitution and universe-closure lemmas then derive the
+exact instantiated constructor equation for every actual. Consequently
+`read_source_templates_certificates` supplies the whole `All2` source-certificate
+field, without a client-written proof for each constructor. The optional
+`read_compositional_source` packages the computed templates and these proofs
+into the existing source record, given the declaration/arity/parameter metadata.
+
+This extractor currently covers a singleton source with one parameter, abstract
+universe instance `[]`, universe-closed source annotations, and no result
+indices. Fields are parameter, direct self, or unary nested applications of
+those recipes. Constructor lets, general constant fields, function fields,
+higher-arity actuals and dependent/ indexed telescopes are outside this reader.
+Parameter lets are processed by the existing source operation. `None` reports
+an unsupported reader shape; it is not a production positivity rejection.
+The theorem constructs reduction-abstraction certificates, not a new theorem
+extracting typed-comparison certificates from every checked block.
+
+The Rose regression now uses extracted constructor certificates in place of its
+handwritten abstraction/substitution proofs. `NestedSourceExtractionTests`
+computes Box, List and Rose views; builds optional List/Rose sources without
+supplied constructor templates; and checks changed self parameters, negative
+fields, missing nested registrations, other mutual heads, result indices and
+recorded zero. Actual opening, numbering and emission from the extracted Rose
+source equal the previously checked three-family output.
+`ModelNestedCompositionalOpeningTests.extracted_emitted_covariant` transports
+covariance along that emission equality.
+
+The automatic catalog above now derives metadata and stages for this fragment.
+Still open: extending the view grammar and source certificates beyond it, and
+general capture/bounds and whole-block source/model correspondence. The
+production checker and consistency boundary are unchanged.
+
+Validation: full SetModel build, 256 source-matching compiled modules, 934
+registered repository sources. Assumption audits cover extraction soundness,
+source abstraction, substitution, packaged certificates, actual emission and
+covariance; no new axioms, admissions or disabled guard checking.
+
+## Composing earlier containers with recursive source templates
+
+`NestedCompositionalOpening` now retains source fields such as `Box self`.
+It follows the artifact's `arg_is_nested`/`specialize_argument` cases: source
+recipes distinguish parameter fields, direct self references, and nested
+applications. A new source operator closes over an explicit catalog of earlier
+certified operators. Direct self references stay active; constructor fields
+share one fresh family. Parameter continuations carry extended lexical heads
+and binder depths, with source-term lifting and context transport proved.
+
+`certified_container_operator` separates executable expansion from its generic
+source-expansion proof. `polynomial_operator` imports the previous Box/List
+certificates. `compositional_parameter_source` records declared metadata,
+source abstractions and exact instantiated-constructor equations for multiple
+constructors containing nested recipes. `compositional_operator` builds an
+operator using the earlier catalog. Thus the catalog can be assembled in
+several finite stages; source templates need not all be polynomial.
+
+The execution is guarded: source recipes recurse on their finite syntax,
+operators close over previously supplied operators, and
+`open_compositional_view` recurses on the structured actual. No pass count,
+fuel, or disabled guard checking is used. This is explicit staged construction,
+not yet automatic staged-catalog extraction or an environment-rank theorem
+for every checked source. The reader above derives source certificates for
+the current monomorphic fragment. The present interface is for owner-closed reopening, one recorded
+uniform parameter, no residual indices, and parameter/self/nested fields.
+The original generic opening handles owner-recursive actuals before this pass.
+
+`compositional_operator_exposes` derives the existing hidden-active-name
+inspection from registration of every nested recipe and exposure guarantees
+for the earlier operators. `open_compositional_view_exposed` covers registered
+unary nested actual views ending in a listed active head. These are sufficient
+structural conditions, not new production checks or general joint-positivity,
+capture-admissibility, or semantic-bounds certificates. Unregistered recipes
+remain source-preserving closed leaves and are outside the exposure theorem.
+
+`NestedCompositionalOpeningTests` builds Box first and Rose over Box, using
+Rose's actual source abstraction for its `Box self` constructor. The provider
+reopens the original certified `Rose Tree` expansion and reproduces the earlier
+two-pass result in one revisit. For every depth `n`, Rose towers over an active
+head expose every nested field and allocate exactly `2*n` copies. Numbering
+reuses the pre-existing outer family; actual Rose/Box emission equals the
+previously fully checked three-family target. Recorded prefix zero stays zero.
+`ModelNestedCompositionalOpeningTests.compositional_emitted_covariant` transports
+the existing observation covariance along this exact emission equality.
+
+Still open: extracting the staged catalogs and source views from arbitrary
+checked declarations, higher-arity parameters and dependent source telescopes,
+indices/nonuniform parameters, general capture/bounds and source/model
+correspondence. Production acceptance and the consistency boundary are unchanged.
+
+Validation: full SetModel build, 254 source-matching compiled modules, 932
+registered repository sources. Assumption audits cover source preservation,
+staged exposure, arbitrary-depth allocation, original-source reopening, actual
+emission and covariance; no new axioms, admissions or disabled guard checking.
+
+## Direct recursive sources and finite polynomial specialization
+
+`NestedPolynomialOpening` extends the structured-view consumer beyond unary
+wrappers. It follows the artifact's distinction between `arg_is_sp_uparam`
+and `arg_is_ind`: parameter fields recursively specialize their actual view;
+self-recursive fields refer to the already allocated active family. Multiple
+constructors share that family. The current source interface covers singleton,
+unindexed declarations with one recorded uniform parameter, and constructor
+fields that are either that parameter or the fully specialized self family.
+That interface alone does not cover `Box self`; the compositional layer above does.
+
+`polynomial_parameter_source` records declared metadata, constructor templates,
+source abstractions and exact instantiated-constructor equations. The execution
+traverses the actual's structured view, leaving self references active, so its
+termination is accepted by ordinary guard checking. `open_polynomial_view_checked`
+preserves generic source-expansion evidence. Lifting across preceding fields
+is explicit and proved; constructor sort annotations are retained exactly.
+`polynomial_view_reopening` connects the parser/provider to the existing pass.
+
+`open_polynomial_view_copies` proves an exact allocation formula. A recognized
+source contributes one copy, plus the actual's expansion count multiplied by
+the total number of parameter fields across its constructors. Self fields
+contribute no further copies. This also accounts for duplication of actual
+expansions, rather than assuming all sources have a single parameter field.
+`polynomial_of_unary` embeds the earlier wrapper certificates into this engine.
+
+`NestedPolynomialOpeningTests` constructs a declared List source and its
+abstraction certificates: `nil` and `cons` share one copy, and `cons`'s tail
+references that copy. The parser reopens the previously closed occurrence.
+For every depth `n`, nested List towers over an active head are fully exposed
+and allocate exactly `n` copies. Additional regressions exercise a parameter
+field following a recursive field, binder lifting, recorded-prefix zero, and
+compatibility with the earlier Box/Rose pass. Actual numbering and emission
+match the List body of the fully checked `nmd_rose` Tree/List block.
+`ModelNestedPolynomialOpeningTests` proves covariance of these actual emitted
+observations; the included existing `rose_block_operator_monotone` covers the
+corresponding block operator.
+
+The catalog remains explicit. Source-schema extraction for arbitrary checked
+containers, arbitrary dependent source fields, general indices/nonuniform parameters,
+capture independence, bounds and source/model correspondence remain open.
+No general positivity or capture-admissibility claim follows from the scope
+transport lemmas. The old production entry point and consistency boundary
+remain unchanged.
+
+Validation: full SetModel build, 251 source-matching compiled modules, 929
+registered repository sources. Assumption audits cover source preservation,
+allocation, arbitrary-depth exposure, wrapper compatibility, actual emission
+and covariance; no new axioms, admissions or disabled guard checking.
+
+## Structured parameter views and terminating wrapper opening
+
+The next step follows the artifact's `argument`, `sub_uparam`, and
+`specialize_argument` definitions more closely. Reference version:
+[`nested-eliminators` commit a911c18e](https://github.com/thomas-lamiaux/nested-eliminators/tree/a911c18e1a17af81eeed15feffcabf786d20c9fa/formalization),
+especially `Positivity_condition.v` and `Nested_to_mutual.v`.
+
+`NestedParameterViews` separates structured actual parameters from their
+reified annotated terms. Nested applications retain their recorded uniform
+count, structured prefix actuals, and residual arguments. Substituting a
+parameter inserts its lifted view, rather than converting it to an opaque
+constant. Products, annotated lambdas/applications and lets preserve binder
+depths. Separate constructor views retain field types as positive-position
+views, with constructor lets and exact product-sort accumulation.
+
+Reification theorems prove exact agreement with ordinary AST lifting,
+substitution, universe substitution, parsing, `nested_uniform_instance`, and
+`nested_generic_constructor_instance`. The constructor-instance theorem
+includes the residual parameter telescope and its definitions. These are
+syntax-transport results; the views do not themselves establish the paper's
+positivity/independence conditions. Higher-arity beta reduction remains a
+separate certified operation.
+
+`NestedParameterViewOpening` supplies an executable consumer for certified
+unary wrappers. Its source record contains declared metadata, the recorded
+prefix (exactly one in this interface), source abstraction, and an exact
+instantiated-constructor equation. The opening recursively processes the
+structured actual under a proved fresh marker. Both execution and source
+preservation use guarded structural recursion on the actual view, with no
+caller-supplied pass count. The source catalog is still an explicit argument;
+the general library does not infer source records from arbitrary declarations.
+Unrecognized forms retain the previous source-preserving refinement.
+
+`NestedParameterViewsTests` derives the Box source record from the existing
+declaration/abstraction metadata and supplies its catalog. One revisit of the
+Rose expansion equals the previous two passes. Actual numbering/emission
+matches the checked three-family target; `parameter_view_emitted_covariant`
+in `ModelNestedRepeatedSpecializationTests` connects that emitted output to
+the existing covariance result. The tests also cover parameter lets, lifted
+captures under lambdas, nonuniform residual arguments and refusal to reopen a
+Box occurrence recorded with zero uniform parameters. For arbitrary `n`,
+`npvt_tower_exposed` and `npvt_tower_copies` prove that an `n`-deep Box tower over
+an active head is fully exposed and produces exactly `n` copies.
+
+Remaining: derive catalogs and structured positivity evidence for arbitrary
+checked containers. The direct recursive/multiple-constructor subclass above
+now has an executable specialization; general completion is still open. The paper's
+capture independence, general bounds and source/model correspondence still
+need discharge. This step proves termination for the wrapper procedure, not
+for arbitrary repeated nested-container specialization. Production acceptance
+and the `only_supported` consistency boundary are unchanged.
+
+Validation: full SetModel build passes with 248 source-matching compiled
+modules; all 926 repository sources are registered. Assumption audits cover
+view transport, source opening, the wrapper-depth theorems, target-emission
+agreement and covariance, with only existing primitive/model dependencies.
+
+## Repeated specialization following PLDI 2026 §3.1
+
+The chosen route is repeated source-guided specialization, as described on
+paper pages 244:13–16. `NestedRepeatedSpecialization` adds a structurally
+recursive pass over expansion views. A `generic_reopening` supplies an
+executable view transformation and a proof that each replacement expands the
+same source in its original lexical context. The pass revisits already opened
+constructors, preserves their source abstraction and recorded uniform count,
+and permits additional copies. Newly opened children are visited on the next
+pass. Syntax computation is separate from proof transport; no guard checking
+is disabled and no axiom or admission is used.
+
+`generic_specialize_passes` composes a specified finite number of passes.
+`generic_number_specialized_block` feeds the resulting source certificates to
+numbering. `NestedGenericNumbering.generic_number_expanded_sources` now exposes
+that shared numbering entry point; the previous `generic_number_block` API
+and production checker acceptance are preserved. The new API currently takes
+a source-certified reopening provider and a pass count: it does **not** yet
+construct a provider or a sufficient terminating schedule for arbitrary
+checked declarations. `nested_active_field_exposed` is an inspection of
+hidden active names, not a new production acceptance condition or a theorem
+about capture admissibility, source typing, or joint positivity.
+
+The Box/Rose/Tree obstruction below now has a complete finite specialization
+regression in `NestedRepeatedSpecializationTests`:
+
+- `nrs_initial_checked` derives the initial Rose opening from declared source
+  metadata, including the node abstraction `Box(marker) -> marker`.
+- `nrs_reopen` recognizes the declared unary Box and derives its opening using
+  its source constructor, the recorded count 1 and a proved fresh marker.
+- The first revisit creates the Box copy. The second exposes its payload as
+  an active reference to the existing Rose copy. There remain exactly two
+  copies; the active-name inspection succeeds.
+- Actual numbering and constructor emission produce `Tree -> RoseTree`,
+  `BoxRoseTree -> RoseTree`, and `RoseTree -> BoxRoseTree`. The fixture supplies
+  the two one-parameter call records and empty capture prefixes explicitly;
+  it does not claim a new general capture-planning theorem.
+- `nrs_assembled_matches_emission` identifies these constructor types with
+  the generated target metadata. `NestedRepeatedCheckingTests` proves full
+  `on_inductive` checking and supported/plain membership for that target.
+- `ModelNestedRepeatedSpecializationTests` proves covariance of the actual
+  emitted observations and the actual three-family `blockΨ`, with no
+  foreign-container variance premise.
+
+This resolves the concrete missing opening; it does not yet prove general
+completion, the general capture/bounds obligations, or source/model
+correspondence. Structured views and a terminating wrapper provider now exist
+as described above. Extend this to general source schemas and prove that a
+source-founded schedule eliminates all eligible nested occurrences. The artifact's one-step positivity theorem
+alone does not supply that schedule. Preserve the recorded uniform count;
+do not infer a larger prefix from accidental uniformity.
+
+Validation: the full SetModel build passes under `rocq-dev` with the local
+Template plugin path. At that step, all 245 registered SetModel sources have source-matching
+successful artifacts; repository registration accounts for 923 Rocq sources.
+Assumption audits cover pass/source preservation, specialized numbering,
+source opening, emitted-constructor agreement, full target checking and actual
+block covariance. They report only existing primitive/model dependencies.
+
 ## Obstruction to the proposed general extraction lemma
 
-The existing emitted syntax cannot always receive a `joint_positive`
+The original one-pass emitted syntax cannot always receive a `joint_positive`
 certificate, even for a valid positive source. This is now a regression, rather
 than an unproved completeness claim:
 
@@ -41,16 +381,14 @@ This is a limitation of the proposed compilation/proof route, not a rejection
 of the source declaration and not a counterexample to the existing conditional
 covariance theorems.
 
-The next implementation must either reopen such foreign-container applications
-using their checked source declarations and track the new copies, or establish
-foreign-container covariance in the actual model and extend the semantic
-certificate. Reopening must preserve recorded uniform counts and lexical
-captures and carry a termination argument. Arbitrary-environment agreement on
-a foreign name alone does not imply covariance in its arguments. The remaining
+Repeated source-guided reopening is now implemented as an explicit additional
+pass, with the Box/Rose/Tree regression above. The old one-pass obstruction
+remains a valid regression. General reopening must preserve recorded uniform
+counts and lexical captures and carry a completion argument. The remaining
 signature bounds and source/model correspondence obligations still apply.
 
-Validation: the full SetModel build and source-matching artifact audit pass
-(241 modules). `python3 tools/test-nested-positivity.py --environment-only`
+Earlier obstruction-regression validation passed the full SetModel build and
+source-matching artifact audit (then 241 modules). `python3 tools/test-nested-positivity.py --environment-only`
 passes, including the new nested-recursive-container regression. Assumption
 checks of the new abstraction, expansion, emission and impossibility lemmas
 report only the existing primitive string/integer/float types.
@@ -98,10 +436,12 @@ as the original block fixed point.
 
 Validation with `OCAMLPATH="$PWD/template-rocq" opam exec --switch=rocq-dev --
 make -C setmodel -f Makefile.rocq -j2 all` passes from the repository root.
-The local plugin path is needed when rebuilding Template-dependent tests. All 241 registered SetModel sources have successful
+The local plugin path is needed when rebuilding Template-dependent tests. All 265 registered SetModel sources have successful
 artifacts matching their current source hashes. Source registration accounts
-for 919 repository sources. Assumption audits cover the joint membership
-and block theorems, rose regression, global bridges, Box, refinement/emission and joint compilation;
+for 943 repository sources. Assumption audits cover the joint membership
+and block theorems, rose regression, global bridges, Box, refinement/emission, joint compilation,
+repeated specialization, structured parameter transport/opening, generated target
+checking and three-family covariance;
 they use existing primitive/model specifications and weak `C.ZFchoice`, with no
 new axioms or admissions. The repository-wide artifact audit still reports
 unbuilt/stale UntypedSafeChecker, pipeline and benchmark sources outside this

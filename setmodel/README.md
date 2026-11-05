@@ -79,6 +79,41 @@ model extension. See [the current handoff](NESTED_MODEL_HANDOFF.md#observation-b
 for the remaining source-derived signature and global-model obligations.
 
 
+`NestedCompositionalOpening.v` additionally preserves nested source fields such
+as `Box self`. It builds source operators over previously certified containers,
+while keeping self references active and recursively specializing structured
+actuals. Source preservation, binder transport and a sufficient registered-view
+exposure theorem are proved with ordinary guard checking. Rose-over-Box tests
+reopen the original source expansion, expose arbitrary-depth Rose towers with
+exactly two copies per layer, and emit the previously checked three-family
+metadata; the actual emitted observations inherit its covariance. The staged
+catalogs are explicit, and this owner-closed, single-uniform-parameter interface
+does not yet derive the general dependent source translation or model bounds.
+
+`NestedSourceExtraction.v` derives the compositional source certificates from
+original constructor metadata for the monomorphic, unindexed, one-parameter
+fragment. It recognizes parameter, uniform self and unary nested fields,
+proves source abstraction and instantiation, and preserves the recorded count.
+Box/List/Rose regressions cover extraction; automatically extracted Rose emits
+the same checked mutual target and inherits its observation covariance.
+Unsupported shapes return `None` from this reader without changing production
+acceptance. Automatic catalog construction for this fragment is described
+below; broader dependent sources remain open.
+
+`NestedEnvironmentCatalog.v` now derives metadata and stages automatically from
+the source environment and recorded counts for that fragment. New operators
+close over the strictly earlier catalog. `NestedCompositionalShape.v`,
+`NestedCatalogShape.v`, and `NestedCatalogCompilation.v` prove nullary field
+shape through opening, numbering, descendant copies and actual emission,
+under explicit empty-capture/count-one compilation conditions.
+`ModelNestedCatalogCompilation.v` derives joint covariance and actual block
+monotonicity from that shape, without a second positivity check.
+`ModelNestedSourceExtraction.v` separately preserves actual source constructor
+membership as extracted observations under a fresh-marker alias, without
+assuming a model of the nested source. These are still separate from the
+whole-block source/mutual fixed-point equivalence, bounds and model-extension
+theorem; that central integration remains unfinished.
+
 The `nested-inductive-set-model` development follows the specialization encoding
 of Lamiaux, Forster, Sozeau, and Tabareau, *Nested Inductive Types: Justified and
 Usable Nested Inductive Types in Lean and Rocq*, §3.1
@@ -1787,14 +1822,73 @@ mutual block, constructor lets and an invalid active capture. General source
 certificate extraction and transport of arbitrary zeta-based field certificates
 remain open.
 
-The planned general certificate-extraction lemma is false for the current
-emitter. A checked `Rose A` with a field `Box (Rose A)`, used by `Tree`, leaves
+The planned general certificate-extraction lemma is false for the original
+one-pass emitter. A checked `Rose A` with a field `Box (Rose A)`, used by `Tree`, leaves
 `Box(active_head)` after opening and compilation. The source is accepted by
 Rocq and the extracted public checker. The refinement, abstraction and
 compilation regressions exhibit this field, and
 `nested_active_has_no_joint_certificate` proves that no existing joint
-certificate describes it, with or without captures. Completing this route
-requires source-guided reopening or a semantic rule for foreign-container
-covariance; the existing conditional results remain valid. See the
+certificate describes it, with or without captures. The existing conditional
+results remain valid. See the
 [handoff](NESTED_MODEL_HANDOFF.md#obstruction-to-the-proposed-general-extraction-lemma)
 for the exact proof obligations.
+
+
+`NestedRepeatedSpecialization.v` follows the repeated specialization described
+in PLDI 2026 §3.1. A structurally recursive pass revisits specialized constructor
+views using a source-certified reopening provider, permits new copies, and
+preserves each existing opening's abstraction and recorded uniform count.
+Syntax computation is independent of proof transport. A finite sequence of
+passes connects to the existing numbering pipeline through
+`generic_number_specialized_block`.
+
+`NestedRepeatedSpecializationTests.v` supplies a declared-source Box provider
+and revisits the checked expansion of `Rose Tree`. Two passes introduce a Box
+copy and expose its link to the existing Rose copy. Actual numbering and
+emission produce the expected three-family block. Its copied constructor types
+equal the assembled target metadata; `NestedRepeatedCheckingTests.v` proves
+full production checking and supported/plain membership.
+`ModelNestedRepeatedSpecializationTests.v` proves covariance for the emitted
+observations and actual block operator. The regression supplies the empty
+capture prefixes and recorded one-parameter call entries explicitly.
+
+The general reopening provider and a source-founded completion schedule remain
+open, as do general capture/bounds and semantic correspondence obligations.
+The active-name inspection is diagnostic, not an additional acceptance rule.
+The previous numbering API remains available and production acceptance is
+unchanged. See the [handoff](NESTED_MODEL_HANDOFF.md#repeated-specialization-following-pldi-2026-31).
+
+
+`NestedParameterViews.v` follows the artifact's structured parameter
+substitution. It preserves nested actuals through lifting, substitution,
+universe instantiation, parameter lets, and constructor specialization.
+Reification agrees exactly with ordinary annotated terms and
+`nested_generic_constructor_instance`; these syntax views do not by themselves
+assert positivity. Recorded uniform counts are preserved, including zero.
+
+`NestedParameterViewOpening.v` consumes certified single-payload wrapper
+sources and recurses structurally on their actual parameter views. It needs no
+pass count. `NestedParameterViewsTests.v` derives the Box catalog from source
+metadata: one revisit now reproduces the previously checked Rose/Box target.
+For every depth `n`, Box towers over an active head become fully exposed with
+exactly `n` copies. Actual emitted observations inherit the existing covariance
+theorem. The catalog and its source-schema evidence remain explicit; general
+recursive-container specialization, positivity extraction, capture/bounds and
+semantic correspondence remain open. See the
+[handoff](NESTED_MODEL_HANDOFF.md#structured-parameter-views-and-terminating-wrapper-opening)
+for the artifact mapping and precise scope.
+
+
+`NestedPolynomialOpening.v` extends this to directly recursive, multi-constructor
+sources with one uniform parameter and no indices. Parameter fields specialize
+their actual view; self fields reuse the allocated family. Source preservation
+and an exact finite allocation formula are proved with guard checking enabled.
+The prior unary-wrapper certificates embed into this interface.
+
+`NestedPolynomialOpeningTests.v` derives List source certificates, reopens List
+through the parser, and proves arbitrary-depth List towers expose all active
+references with one copy per level. Actual emitted constructors match the
+fully checked Tree/List block. `ModelNestedPolynomialOpeningTests.v` connects
+that emission to covariance. This still requires an explicit source catalog;
+nested source fields such as `Box self`, general dependent captures/indices,
+and the full model correspondence remain outside this interface.
