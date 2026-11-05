@@ -251,7 +251,7 @@ Proof.
       eapply (direct_let_accepts wfΣ' hInj hHeads hNorm hComparison translated conversion Γ na b A t sa _ _ _); eassumption.
   - intros Σ wfΣ Γ hw f na A B sa sb a ready hdecl domain hB codomain hf heads ha arguments.
     direct_settings. destruct (heads config) as [viewf acceptf]. destruct (arguments config) as [viewa accepta].
-    pose proof (ordinary := typed_function_ordinary_head wfΣ' hInj hHeads hf na sa sb A B hf).
+    pose proof (ordinary := typed_function_ordinary_head wfΣ' hInj hHeads hNorm hf na sa sb A B hf).
     apply (direct_ready_success config (type_App Σ Γ f na A B sa sb a hdecl hB hf ha)).
     + cbn [config direct_complete_model direct_model_declarations direct_model_signatures direct_model_backend direct_complete_declarations direct_complete_signatures direct_complete_backend direct_complete_sort direct_complete_instance direct_complete_guard trans]. rw (direct_view_application _ _ _ _ (erased_application_shape f) ordinary) viewf viewa. reflexivity.
     + cbn [config direct_complete_model direct_model_declarations direct_model_signatures direct_model_backend direct_complete_declarations direct_complete_signatures direct_complete_backend direct_complete_sort direct_complete_instance direct_complete_guard trans]. rw (direct_infer_application _ _ _ _ _ _ _ _ (erased_application_shape f) ordinary) viewa.

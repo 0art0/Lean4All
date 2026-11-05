@@ -1185,11 +1185,13 @@ Proof.
 Qed.
 
 (** Typing rules out applying a saturated global node. Consequently the
-    raw ordinary-application test recovers the source application shape. *)
-Lemma template_source_application_origin {Γ t T} (typed : typing Σ Γ t T) :
+    raw ordinary-application test recovers the source application shape,
+    read below the lifts that erasure drops. *)
+Lemma template_source_application_origin_unlifted {Γ t T} (typed : typing Σ Γ t T)
+  (unlifted : match t with tUp _ _ _ => False | _ => True end) :
   template_ordinary_application (trans t) = isApp t.
 Proof.
-  destruct t; try reflexivity.
+  destruct t; try reflexivity; try contradiction.
   - lazymatch type of typed with typing _ _ ?subject _ =>
       change (template_ordinary_application (trans subject) = true);
       remember subject as app eqn:source end.
@@ -1200,7 +1202,7 @@ Proof.
     { intro empty. subst args. cbn in rebuilt.
       rw -rebuilt source in head_not_app. discriminate. }
     rw rebuilt in typed |- *.
-    pose proof (no_prefix := template_application_spine_no_prefix wfΣ hInj nonempty typed).
+    pose proof (no_prefix := template_application_spine_no_prefix wfΣ hInj hNorm nonempty typed).
     rw (template_trans_application_spine f args head_not_app no_prefix nonempty).
     destruct args as [|a args]; [contradiction|].
     change (typing Σ Γ (mkApps (mkApp a f) args) T) in typed.
@@ -1211,6 +1213,14 @@ Proof.
   - destruct args; reflexivity.
   - destruct args; reflexivity.
   - destruct prim as [tag value]. destruct value; reflexivity.
+Qed.
+
+Lemma template_source_application_origin {Γ t T} (typed : typing Σ Γ t T) :
+  template_ordinary_application (trans t) = isApp (source_surface_core t).
+Proof.
+  revert T typed. induction t; intros T typed; cbn [source_surface_core trans];
+    try exact (template_source_application_origin_unlifted typed I).
+  exact (IHt _ (fst (PCUICConversionBoundary.inversion_tUp typed))).
 Qed.
 End SourceShape.
 
@@ -1266,31 +1276,43 @@ Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalSound PCUICNorma
 
 Import PCUICToTemplate.
 Import TemplateConversion TemplateConversionFoundations.TemplateConversionTranslation TemplateConversionFoundations.TemplateConversionContexts TemplateConversionFoundations.TemplateConversionInference TemplateConversionFoundations.TemplateConversionInferenceSoundness TemplateConversionTelescope TemplateConversionGlobalSoundness TemplateConversionFoundations.TemplateConversionEnvironment TemplateConversionFoundations.TemplateConversionCase TemplateConversionProjection TemplateConversionSpine TemplateConversionSyntactic TemplateMetadataCompleteness TemplateConversionFoundations.TemplateConversionVariables TemplateConversionFoundations.TemplateConversionBlock TemplateConversionFoundations.TemplateConversionHeadReduction.
+Import PCUICConversionChain.
+Import TemplateConversionReduction.
 Import ssreflect ssrbool Lia.
 Import Equations.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
-Lemma template_trans_sort_inv t s : trans t = Ast.tSort s -> t = tSort s.
+(** Erasure drops lifts: the inversions below read the source term below
+    its lifts. *)
+Lemma template_trans_source_surface_core t : trans (source_surface_core t) = trans t.
+Proof. induction t; try reflexivity. exact IHt. Qed.
+
+Lemma source_surface_core_not_lift t :
+  match source_surface_core t with tUp _ _ _ => False | _ => True end.
+Proof. induction t; try exact I. exact IHt. Qed.
+
+Lemma template_trans_sort_inv t s : trans t = Ast.tSort s -> source_surface_core t = tSort s.
 Proof.
-  destruct t; cbn [trans]; try discriminate.
-  - now intros [= ->].
-  - cbn [Ast.mkApps]. destruct (trans t3); discriminate.
-  - destruct args; discriminate.
-  - destruct args; discriminate.
-  - destruct prim as [tag value]. destruct value; discriminate.
+  induction t; cbn [trans source_surface_core]; try discriminate; try exact IHt.
+  all: try (now intros [= ->]).
+  all: try (destruct args; discriminate).
+  all: try (match goal with primitive : P.prim_val |- _ =>
+      destruct primitive as [tag value]; destruct value; discriminate end).
+  all: try (match goal with |- ?m (trans ?f) [_] = _ -> _ =>
+      destruct (trans f); discriminate end).
 Qed.
 
 Lemma template_trans_product_inv t na A B : trans t = Ast.tProd na A B ->
-  ∑ sa sb C D, (t = tProd na sa sb C D) * (trans C = A) * (trans D = B).
+  ∑ sa sb C D, (source_surface_core t = tProd na sa sb C D) * (trans C = A) * (trans D = B).
 Proof.
-  destruct t; cbn [trans]; try discriminate.
-  - intros [= names domains codomains]. exists sA, sB, t1, t2.
-    repeat split; try assumption. now rw names.
-  - cbn [Ast.mkApps]. destruct (trans t3); discriminate.
-  - destruct args; discriminate.
-  - destruct args; discriminate.
-  - destruct prim as [tag value]. destruct value; discriminate.
+  induction t; cbn [trans source_surface_core]; try discriminate; try exact IHt.
+  all: try (intros [= <- <- <-]; eexists _, _, _, _; split; [split|]; reflexivity).
+  all: try (destruct args; discriminate).
+  all: try (match goal with primitive : P.prim_val |- _ =>
+      destruct primitive as [tag value]; destruct value; discriminate end).
+  all: try (match goal with |- ?m (trans ?f) [_] = _ -> _ =>
+      destruct (trans f); discriminate end).
 Qed.
 
 Lemma template_decomposed_global_not_ordinary raw head args
@@ -1304,17 +1326,107 @@ Proof.
 Qed.
 
 Section GlobalOrigins.
-Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
+
+(** The term below the lifts of a lift is a type. *)
+Lemma source_surface_core_sorted {Γ s s' A T} (typed : typing Σ Γ (tUp s s' A) T) :
+  ∑ s0, typing Σ Γ (source_surface_core A) (tSort s0).
+Proof.
+  revert s s' T typed. induction A; intros s0 s1 T typed;
+    destruct (PCUICConversionBoundary.inversion_tUp typed) as [sorted _];
+    try (exists s0; exact sorted).
+  exact (IHA _ _ _ sorted).
+Qed.
+
+(** A term of a lifted type has the type below the lifts. *)
+Lemma typing_source_surface_core {Γ t X S} :
+  typing Σ Γ t X -> typing Σ Γ X S -> typing Σ Γ t (source_surface_core X).
+Proof.
+  revert t S. induction X; intros t S typed sorted; try exact typed.
+  destruct (PCUICConversionBoundary.inversion_tUp sorted) as [inner [w l]].
+  match goal with IH : forall _ _, typing _ _ _ _ -> _ |- _ =>
+    exact (IH _ _ (type_Lower _ _ _ _ _ _ typed inner w l) inner) end.
+Qed.
+
+(** A sort is related by no chain to an inductive type or a product. *)
+Lemma chain_sort_inductive_absurd {Γ s i u args} :
+  wf_local Σ Γ -> wf_sort Σ s -> Chain Σ Γ (tSort s) (tInd i u args) -> False.
+Proof.
+  intros wfΓ ws ch.
+  pose proof (type_Sort _ _ _ wfΓ ws) as h.
+  pose proof (PCUICChainCollapse.chain_lagree wfΣ hNorm hInj h
+    ltac:(apply TypingCertificates.dn_whnf_sort) ltac:(apply TypingCertificates.dn_whnf_ind) ch) as la.
+  depelim la. cbn in c.
+  pose proof (cumul_typing wfΣ Γ Conv _ _ _ c) as [t0 t1].
+  pose proof (hInj Γ Conv _ _ r r r ltac:(apply TypingCertificates.dn_whnf_sort) ltac:(apply TypingCertificates.dn_whnf_ind) t0 t1 c)
+    as ag.
+  depelim ag.
+  all: exfalso; eapply PCUICChainCollapse.certified_whne_not_sort; eassumption.
+Qed.
+
+Lemma chain_sort_product_absurd {Γ s na sa sb A B} :
+  wf_local Σ Γ -> wf_sort Σ s -> Chain Σ Γ (tSort s) (tProd na sa sb A B) -> False.
+Proof.
+  intros wfΓ ws ch.
+  pose proof (type_Sort _ _ _ wfΓ ws) as h.
+  pose proof (PCUICChainCollapse.chain_lagree wfΣ hNorm hInj h
+    ltac:(apply TypingCertificates.dn_whnf_sort) ltac:(apply TypingCertificates.dn_whnf_prod) ch) as la.
+  depelim la. discriminate.
+Qed.
+
+(** A lift is a type, so it neither inhabits an inductive type nor is applied. *)
+Lemma typed_lift_not_inductive {Γ s s' A T i u args} :
+  typing Σ Γ (tUp s s' A) T -> Chain Σ Γ T (tInd i u args) -> False.
+Proof.
+  intros typed ch.
+  destruct (PCUICConversionBoundary.inversion_tUp typed) as [inner [w l]].
+  pose proof (type_Up _ _ _ _ _ inner w l) as up.
+  exact (chain_sort_inductive_absurd (typing_wf_local typed) w
+    (chain_trans (typing_unique wfΣ _ _ _ _ up typed) ch)).
+Qed.
+
+Lemma typed_lift_not_product {Γ s s' A na sa sb B C} :
+  typing Σ Γ (tUp s s' A) (tProd na sa sb B C) -> False.
+Proof.
+  intros typed.
+  destruct (PCUICConversionBoundary.inversion_tUp typed) as [inner [w l]].
+  pose proof (type_Up _ _ _ _ _ inner w l) as up.
+  exact (chain_sort_product_absurd (typing_wf_local typed) w
+    (typing_unique wfΣ _ _ _ _ up typed)).
+Qed.
+
+Lemma typed_spine_head_not_lift {Γ h args T} :
+  typing Σ Γ (mkApps h args) T -> args <> [] ->
+  match h with tUp _ _ _ => False | _ => True end.
+Proof.
+  intros typed nonempty. destruct h; try exact I.
+  destruct args as [|a args]; [contradiction|].
+  destruct (annotated_mkApps_head (args := args) typed) as [U head].
+  exact (typed_lift_not_product (annotated_app_head head)).
+Qed.
+
+(** A constructor is not a type. *)
+Lemma typed_constructor_not_sort {Γ ind k u args s} :
+  typing Σ Γ (tConstruct ind k u args) (tSort s) -> False.
+Proof.
+  intro typed.
+  destruct (typing_head_chain typed) as [A [head ch]].
+  depelim head.
+  exact (chain_sort_inductive_absurd (typing_wf_local typed) (typing_wf_sort wfΣ typed)
+    (chain_sym ch)).
+Qed.
 
 (** Saturated raw global spines have saturated typed source nodes. Typing
     excludes a source application whose function is such a global node. *)
 Lemma template_trans_inductive_inv {Γ t T ind inst rawargs}
   (typed : typing Σ Γ t T)
   (decomposed : AstUtils.decompose_app (trans t) = (Ast.tInd ind inst, rawargs)) :
-  ∑ args, (t = tInd ind inst args) * (map trans args = rawargs).
+  ∑ args, (source_surface_core t = tInd ind inst args) * (map trans args = rawargs).
 Proof.
-  destruct t; cbn [trans] in decomposed; try discriminate.
-  - pose proof (ordinary := template_source_application_origin wfΣ hInj typed).
+  revert T typed decomposed. induction t; intros T typed decomposed;
+    cbn [trans source_surface_core] in decomposed |- *; try discriminate.
+  all: try exact (IHt _ (fst (PCUICConversionBoundary.inversion_tUp typed)) decomposed).
+  - pose proof (ordinary := template_source_application_origin wfΣ hInj hNorm typed).
     pose proof (global := template_decomposed_global_not_ordinary _ _ _ decomposed eq_refl).
     rw global in ordinary. discriminate.
   - destruct args; cbn [Ast.mkApps map AstUtils.decompose_app] in decomposed;
@@ -1323,13 +1435,14 @@ Proof.
   - destruct prim as [tag value]. destruct value; discriminate.
 Qed.
 
-Lemma template_trans_constructor_inv {Γ t T ind k inst rawargs}
+Lemma template_trans_constructor_inv_unlifted {Γ t T ind k inst rawargs}
   (typed : typing Σ Γ t T)
-  (decomposed : AstUtils.decompose_app (trans t) = (Ast.tConstruct ind k inst, rawargs)) :
+  (decomposed : AstUtils.decompose_app (trans t) = (Ast.tConstruct ind k inst, rawargs))
+  (unlifted : match t with tUp _ _ _ => False | _ => True end) :
   ∑ args, (t = tConstruct ind k inst args) * (map trans args = rawargs).
 Proof.
-  destruct t; cbn [trans] in decomposed; try discriminate.
-  - pose proof (ordinary := template_source_application_origin wfΣ hInj typed).
+  destruct t; cbn [trans] in decomposed; try discriminate; try contradiction.
+  - pose proof (ordinary := template_source_application_origin wfΣ hInj hNorm typed).
     pose proof (global := template_decomposed_global_not_ordinary _ _ _ decomposed eq_refl).
     rw global in ordinary. discriminate.
   - destruct args; discriminate.
@@ -1337,9 +1450,25 @@ Proof.
       injection decomposed as <- <- <- <-; eexists; split; reflexivity.
   - destruct prim as [tag value]. destruct value; discriminate.
 Qed.
-End GlobalOrigins.
 
-Lemma template_trans_cofix_spine_inv t rawds idx rawargs
+(** A constructor below a lift would be a type. *)
+Lemma template_trans_constructor_inv {Γ t T ind k inst rawargs}
+  (typed : typing Σ Γ t T)
+  (decomposed : AstUtils.decompose_app (trans t) = (Ast.tConstruct ind k inst, rawargs)) :
+  ∑ args, (t = tConstruct ind k inst args) * (map trans args = rawargs).
+Proof.
+  destruct t; try exact (template_trans_constructor_inv_unlifted typed decomposed I).
+  exfalso. lazymatch type of typed with typing _ _ (tUp _ _ ?A) _ =>
+    destruct (source_surface_core_sorted typed) as [s0 sorted];
+    cbn [trans] in decomposed; rw -(template_trans_source_surface_core A) in decomposed;
+    destruct (template_trans_constructor_inv_unlifted sorted decomposed
+      (source_surface_core_not_lift A)) as [args [shape _]] end.
+  rw shape in sorted. exact (typed_constructor_not_sort sorted).
+Qed.
+
+(** A cofixpoint spine inhabiting an inductive type has no lift at its head. *)
+Lemma template_trans_cofix_spine_inv {Γ t T i u indargs rawds idx rawargs}
+ (typed : typing Σ Γ t T) (inductive : Chain Σ Γ T (tInd i u indargs))
  (decomposed : AstUtils.decompose_app (trans t) = (Ast.tCoFix rawds idx, rawargs)) :
  ∑ ds args, (t = mkApps (tCoFix ds idx) args) *
    (map template_erased_definition ds = rawds) *
@@ -1347,16 +1476,23 @@ Lemma template_trans_cofix_spine_inv t rawds idx rawargs
 Proof.
  destruct (decompose_app t) as [h args] eqn:source.
  pose proof (not_app := decompose_app_notApp _ _ _ source).
+ pose proof (rebuilt := decompose_app_inv source).
+ assert (unlifted : match h with tUp _ _ _ => False | _ => True end).
+ { destruct args as [|a rest].
+   - destruct h; try exact I. subst t. exact (typed_lift_not_inductive typed inductive).
+   - subst t. exact (typed_spine_head_not_lift typed ltac:(discriminate)). }
  rw (template_decompose_trans source) in decomposed.
  injection decomposed as heads arguments.
- destruct h; cbn [template_origin_head] in heads; try discriminate; try discriminate not_app.
+ destruct h; cbn [template_origin_head] in heads; try discriminate; try discriminate not_app;
+   try contradiction.
  - injection heads as definitions index.
    subst idx. exists mfix, args. split; [split|].
-   + exact (decompose_app_inv source).
+   + exact rebuilt.
    + exact definitions.
    + exact arguments.
  - destruct prim as [tag value]. destruct value; discriminate heads.
 Qed.
+End GlobalOrigins.
 
 End TemplateConversionSimulation.
 
