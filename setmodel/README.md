@@ -49,6 +49,22 @@ Each theorem has three variants with axioms, stated after the axiom shapes:
 
 The observation-based continuation avoids treating syntactic context
 strengthening as a prerequisite for every mutual encoding.
+The current generalization also retains source result-index constraints when
+sharing observed fibres. `ModelNestedExpandedSource.v` proves that original
+checked constructor observations factor into material field membership and a
+computed result guard; `ModelNestedExpandedGuards.v` derives the guard's
+recursive-interpretation independence from finite generic positivity.
+`ModelNestedGuardedSignature.v` uses constrained reachable W-bounds, whose
+injectivity obligation applies only to admissible source nodes. These results
+avoid context strengthening and arbitrary choice of tree representatives.
+`ModelNestedUniformCandidates.v` additionally derives soundness for uniform
+prefix restrictions of bounded candidates and connects source abstraction to
+constructor observations. Its locality theorem uses staged comparisons; the
+older completed-environment opening witness still needs a transport theorem.
+These developments do **not** yet extract the complete signature or its
+obligations from arbitrary eligible blocks. The current proof boundaries and regression scope
+are recorded in [the continuation handoff](NESTED_MODEL_HANDOFF.md).
+
 `NestedObservationMutual.v` proves fixed-point transport and nested/mutual
 correspondence along a possibly noninjective, nonsurjective observation map.
 `ModelNestedObservedCapture.v` derives a bounded recursive model for the
@@ -103,6 +119,14 @@ interface to the existing mutual W-type construction; the module does not assume
 that every syntactic nested declaration supplies one.
 [`ModelNestedFamilies.v`](theories/ModelNestedFamilies.v) proves that the indexed
 predicate representation agrees with the existing `ModelRecursive.lfp_fam`.
+
+[`ModelNestedSupportedSlices.v`](theories/ModelNestedSupportedSlices.v) derives
+lawful uniform-prefix specialization for existing supported/plain singleton
+containers, discharging monotonicity and fibre-bound premises from checked
+metadata and the existing relevant-block model. Its Box regression derives the
+source certificate from checked constructor typing. Staged certificates remain
+explicit in the general theorem; simultaneous signature extraction for arbitrary
+new nested blocks and the consistency-fragment extension remain unfinished.
 
 [`ModelNestedRose.v`](theories/ModelNestedRose.v) proves the paper's rose-tree/list
 example concretely. For any label set `A ∈ 𝕍 n`, `rose_set_model` constructs tree
@@ -1701,3 +1725,76 @@ Print Assumptions ROT.nro_empty_family.
 Print Assumptions ROT.nro_typed_application.
 Print Assumptions ROT.nro_constructor_at_recursive_family.
 ```
+
+The staged uniformity certificate now has a direct semantic locality adapter in
+`ModelNestedStagedUniformity.v`, including opaque SProp proof leaves. A temporary
+cross-branch compilation checks it against the actual recorded-count constructor
+certificate; run `tools/test-staged-uniformity-capture.py --uniform-worktree PATH`
+with a built uniform-parameter checkout. The primitive-capture fixture passes
+that staged validation, but the newer nested core refuses the final Tree block.
+Consequently this does not authorize a wholesale checker merge or establish
+backwards comparison transport. See the Step 1 section of the handoff.
+
+`ModelNestedStagedConstructorLocality.v` now carries this through original
+constructor fitting and the staged `blockΨ`, deriving source scope, sorted
+typing and parameter-let obligations from checked metadata. Its bounded form
+uses only the existing modeled-family bounds. The completed-branch version now uses the exact global block operator:
+`ModelGlobal.arities_rec_sound_source` establishes staged source soundness with
+original branch interpretations, requiring branch equations only for actual
+constructors. `completed_bounded_operator_locality` derives the resulting
+operator equation below a modeled family.
+
+`ModelNestedLawfulSlices.v` now carries this through the existing container's
+least fixed point. It retains universe validity, abstract-instance stability and
+valuation invariance, and derives a monotone specialized predicate operator whose
+indices omit the fixed uniform prefix. `completed_uniform_specialization_exact`
+proves equality of membership with the original global `block_lfp`; the operator
+does not use that old fixed point as an oracle. The proof uses regional slicing
+and guard-respecting index reconstruction, with parameter lets and SProp opacity
+preserved. Staged source certificates, existing container monotonicity and
+modeled-fibre bounds remain explicit prerequisites. Deriving those resources and
+the coupled observed signature uniformly from checked nested declarations, then
+integrating the general model extension and consistency, remains unfinished.
+
+`ModelNestedSupportedSlices.v` derives the monotonicity and fibre bounds for
+supported/plain singleton containers. `ModelNestedNonrecursiveFixedPoint.v`
+identifies the direct interpretation of checked nonrecursive containers with
+their block fixed point, connecting actual `ind_of` membership to uniform
+specialization. The recursive case retains the global model's universe-bound
+guard. The Box regression derives its staged source certificate from checking
+and proves the specialization equation for actual global membership.
+
+`NestedGenericActiveRefinement.v` exposes auxiliary calls hidden in
+owner-relative closed leaves before numbering, preserving source certificates,
+material terms and copy allocation. `NestedActiveCompilation.v` proves
+preservation of emitted fields and constructors. `ModelNestedJointPositivity.v`
+then proves covariance under simultaneous growth of explicitly listed heads,
+given a joint source-shape certificate. Its constructor-observation proof now
+supplies monotonicity of the actual `ctor_fits`, `ind_sem_v` and `blockΨ`
+predicates. The generated rose/list regression computes the certificate for
+both bodies. Deriving these certificates uniformly from arbitrary nested
+expansions remains open: owner-relative closed leaves can contain negative
+auxiliary occurrences, so the original expansion certificate alone does not
+establish simultaneous covariance.
+
+`ModelNestedJointCompilation.v` transports finite joint source certificates
+through head translation and lexical compilation, including retained captures
+lifted under binders. It derives covariance for the compiled observation family
+and positivity of numbered fields exposed by active refinement. Its binding
+obligations concern original lookups and capture prefixes, without an additional
+positivity check on emitted syntax. Regressions cover two heads mapped into one
+mutual block, constructor lets and an invalid active capture. General source
+certificate extraction and transport of arbitrary zeta-based field certificates
+remain open.
+
+The planned general certificate-extraction lemma is false for the current
+emitter. A checked `Rose A` with a field `Box (Rose A)`, used by `Tree`, leaves
+`Box(active_head)` after opening and compilation. The source is accepted by
+Rocq and the extracted public checker. The refinement, abstraction and
+compilation regressions exhibit this field, and
+`nested_active_has_no_joint_certificate` proves that no existing joint
+certificate describes it, with or without captures. Completing this route
+requires source-guided reopening or a semantic rule for foreign-container
+covariance; the existing conditional results remain valid. See the
+[handoff](NESTED_MODEL_HANDOFF.md#obstruction-to-the-proposed-general-extraction-lemma)
+for the exact proof obligations.

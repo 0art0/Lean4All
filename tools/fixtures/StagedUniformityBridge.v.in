@@ -1,0 +1,46 @@
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.PCUIC Require Import PCUICUniformParameters PCUICPositivityReduction.
+__CERTIFICATE_DEFINITION__
+Section Bridge.
+Context (cmp : global_env_ext -> context -> conv_pb -> term -> term -> term -> Type)
+ (Σ : global_env_ext) (owner : inductive) (u : Instance.t) (n : nat)
+ (head : inductive -> Type) (single : forall ind, head ind -> ind = owner).
+Lemma declaration_certificate_to_model : forall parameters Γ source,
+ declaration_source Σ owner.(inductive_mind) u head
+   (nested_comparison_nonproof cmp Σ) (nested_comparison_proof cmp Σ)
+   (fun Γ a b => ∑ A, cmp Σ Γ Conv a b A) n parameters Γ source ->
+ staged_uniform_source cmp Σ owner u n parameters Γ source.
+Proof.
+ fix walk 4. intros parameters Γ source checked.
+ destruct checked as [parameters Γ t proof|parameters Γ t absent|
+ parameters Γ ind args recursive relevant same absent|
+ parameters Γ ind ui args relevant foreign children|
+ parameters Γ na sa sb A B relevant domain body|
+ parameters Γ na sa sb A B b relevant domain body|
+ parameters Γ t r relevant reduced rest].
+ - apply sus_proof. exact proof.
+ - now apply sus_closed.
+ - pose proof (single ind recursive) as eq. subst ind.
+   apply sus_recursive; [exact relevant|exact same|].
+   eapply All_impl; [exact absent|]. intros t [none]. exact none.
+ - apply sus_inductive; [exact relevant|exact foreign|].
+   clear relevant. revert args children. fix fields 2. intros args children.
+   destruct children; constructor; [eapply walk; eassumption|eapply fields; eassumption].
+ - apply sus_product; [exact relevant|eapply walk; exact domain|eapply walk; exact body].
+ - apply sus_lambda; [exact relevant|eapply walk; exact domain|eapply walk; exact body].
+ - eapply sus_reduction; [exact relevant|exact reduced|eapply walk; exact rest].
+Qed.
+End Bridge.
+Print Assumptions declaration_certificate_to_model.
+Lemma actual_staged_constructor_to_model cmp Σ kn md body
+ (single : md.(ind_bodies) = [body]) source :
+ constructor_uniform_source cmp Σ kn md source ->
+ staged_uniform_source cmp (arities_env Σ kn md) (mkInd kn 0) (abstract_ind_instance md)
+   md.(ind_npars_rec)
+   (firstn md.(ind_npars_rec) (to_extended_list (smash_context [] md.(ind_params))))
+   (smash_context [] md.(ind_params)) source.
+Proof.
+ intro checked. eapply declaration_certificate_to_model; [|exact checked].
+ intros ind head. destruct (singleton_head kn md body single ind head) as [same]. exact same.
+Qed.
+Print Assumptions actual_staged_constructor_to_model.

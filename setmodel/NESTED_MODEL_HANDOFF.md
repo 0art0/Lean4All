@@ -7,6 +7,492 @@ The existing consistency theorem's `only_supported` fragment has not yet been
 extended. See [README](README.md#nested-inductives-semantic-mutualization) for
 the detailed inventory and limitations of the existing results.
 
+## Obstruction to the proposed general extraction lemma
+
+The existing emitted syntax cannot always receive a `joint_positive`
+certificate, even for a valid positive source. This is now a regression, rather
+than an unproved completeness claim:
+
+```rocq
+Inductive Box (A : Type) := box : A -> Box A.
+Inductive Rose (A : Type) :=
+| rose_leaf : A -> Rose A
+| rose_node : Box (Rose A) -> Rose A.
+Inductive Tree := tree_leaf : Tree | tree_node : Rose Tree -> Tree.
+```
+
+`NestedSourceCaptureKernelTests.NestedContainerKernelTests` checks these
+inductives and an inhabitant with Rocq. The extracted public environment checker
+also accepts the matching Template fixture `nested_env_nested_container`.
+`NestedGenericActiveRefinementTests.nested_rose_source_abstraction` proves that
+abstracting the Rose node produces `Box(marker) -> marker`, and
+`nested_rose_abstracted_expansion` certifies its owner-closed field. Refinement
+leaves that field closed; the actual numbered emitter preserves Box and
+translates only the marker. `NestedActiveCompilationTests` checks this with
+both empty captures and a retained capture prefix.
+
+`ModelNestedJointCompilationTests.nested_active_has_no_joint_certificate`
+proves that `Box(target_head args)` has no current joint certificate, for any
+scope and arguments, even when the Box name is retained. Thus simply deriving
+all existing source certificates from checked nested provenance is not a viable
+next lemma. The current joint rules cover active heads with retained arguments,
+retained terms, products and lets; they cannot express this nested application.
+This is a limitation of the proposed compilation/proof route, not a rejection
+of the source declaration and not a counterexample to the existing conditional
+covariance theorems.
+
+The next implementation must either reopen such foreign-container applications
+using their checked source declarations and track the new copies, or establish
+foreign-container covariance in the actual model and extend the semantic
+certificate. Reopening must preserve recorded uniform counts and lexical
+captures and carry a termination argument. Arbitrary-environment agreement on
+a foreign name alone does not imply covariance in its arguments. The remaining
+signature bounds and source/model correspondence obligations still apply.
+
+Validation: the full SetModel build and source-matching artifact audit pass
+(241 modules). `python3 tools/test-nested-positivity.py --environment-only`
+passes, including the new nested-recursive-container regression. Assumption
+checks of the new abstraction, expansion, emission and impossibility lemmas
+report only the existing primitive string/integer/float types.
+
+## Active references, joint covariance and global specialization
+
+`NestedGenericNumbering` now refines owner-relative closed leaves before
+numbering. `NestedGenericActiveRefinement` exposes positive auxiliary calls and
+product spines, preserving expansion certificates, material terms and copy
+counts. `NestedActiveCompilation` proves that the numbered field and constructor
+emitters preserve their output under this refinement. Regressions exercise
+nearest lexical bindings and capture-prefix lifting. A negative auxiliary
+occurrence can still satisfy the original owner-relative closed rule; refinement
+does not claim to make such a leaf jointly positive.
+
+`ModelNestedJointPositivity` proves simultaneous covariance from an explicit
+multi-head source-shape certificate. This now reaches the actual `ctor_fits`,
+`ind_sem_v` and `blockΨ` predicates, preserving original fields, result-index
+equations, parameter definitions and projection guards. The generated rose/list
+block supplies its certificates by computation and instantiates
+`joint_block_monotone` for both bodies. The unchanged emitted syntax does not support general certificate extraction
+(see the obstruction above); the finite check is not
+an additional production acceptance condition.
+
+`ModelNestedJointCompilation` transports the finite source checker certificates
+through symbolic-head translation and the actual lexical compiler. Retained
+syntax survives translation, including case branches and fixpoint bodies;
+retained capture prefixes survive lifting under binders. Lookup obligations on
+the original bindings suffice at every depth. The resulting certificates prove
+covariance of compiled constructor observations and positivity of numbered
+fields recovered by active refinement. Regressions map two symbolic heads to
+different families in one target block, check capture lifting and constructor
+lets, and rule out active heads hidden in capture prefixes. This transport takes
+source checker certificates; it does not derive them from arbitrary nested
+openings or transport the more general zeta-based `jp_let` certificate.
+
+`ModelNestedNonrecursiveFixedPoint` closes the direct-global-lookup gap below.
+For checked nonrecursive metadata, `blockΨ` is candidate independent and its
+least fixed point equals the direct interpretation used by `ind_of`.
+`supported_global_specialization_exact` therefore connects actual global
+membership to the uniform specialization. Recursive containers retain their
+explicit universe-bound guard; nonrecursive containers require no such guard.
+`checked_box_global_specialization` now tests actual global membership as well
+as the original block fixed point.
+
+Validation with `OCAMLPATH="$PWD/template-rocq" opam exec --switch=rocq-dev --
+make -C setmodel -f Makefile.rocq -j2 all` passes from the repository root.
+The local plugin path is needed when rebuilding Template-dependent tests. All 241 registered SetModel sources have successful
+artifacts matching their current source hashes. Source registration accounts
+for 919 repository sources. Assumption audits cover the joint membership
+and block theorems, rose regression, global bridges, Box, refinement/emission and joint compilation;
+they use existing primitive/model specifications and weak `C.ZFchoice`, with no
+new axioms or admissions. The repository-wide artifact audit still reports
+unbuilt/stale UntypedSafeChecker, pipeline and benchmark sources outside this
+task. Root `make all` and external arena builds were not run.
+
+## Supported-container premises after `421b4e755`
+
+`ModelNestedSupportedSlices.v` discharges the operator-monotonicity and
+modeled-family-smallness premises of lawful specialization for existing
+supported/plain singleton containers. It does **not** finish the general proof.
+
+- Checked parameter agreement and `ro_hpos` derive `blockΨ` monotonicity.
+- An informative supported singleton is a relevant recursive block: variant
+  fields satisfy recursive independence; propositional support contradicts the
+  informative sort. `ro_hX` supplies its fibre bounds, with parameter fitting
+  transported between completed and arity-only semantic bases.
+- `supported_uniform_specialization_exact` therefore takes checked support/plain
+  evidence, staged source certificates and the existing injectivity/head
+  resources, rather than independent monotonicity and family-smallness proofs.
+- The typed-reduction ancestor now includes `ModelRelBlock`, making those results
+  available in the same semantic environment structure as the nested modules.
+  Separately instantiated model modules have incompatible environment records.
+- `ModelNestedSupportedSlicesTests.v` derives the staged certificate from the
+  actual checked parameterized Box constructor and instantiates specialization.
+  This initially tested only the block fixed point. The global lookup bridge
+  described above now also covers `ind_of`'s direct nonrecursive branch.
+
+The remaining general construction is still substantive. The guarded signature
+interface takes local data, child domains/indices, admissibility, source/observed
+commutation, and simultaneous monotonicity. These are not yet produced for every
+checked finite nested expansion. In particular, a closed expansion excludes the
+main owner but may contain auxiliary markers; it does not by itself justify
+covariance in all mutual candidates. Observation preservation while recursive
+captured values change needs source provenance and original container positivity.
+No new final semantic premise, acceptance restriction, support extension or
+consistency statement was introduced to bypass this obligation.
+
+Validation: full local SetModel build, including the existing consistency and
+checker-consistency modules, passed. Five assumption audits (monotonicity,
+smallness, supported specialization, Box certificate and Box specialization)
+use existing primitive/model specifications and weak `C.ZFchoice`; no new axioms
+or admissions were added. Coverage accounts for 910 sources. Root `make all`
+and external arena builds were not run.
+
+## Lawful uniform-prefix fixed-point slicing after `5b27da10b`
+
+The connection to the existing container least fixed point is now proved,
+under explicit staged source certificates, invariant-candidate monotonicity and
+the existing modeled-container fibre bounds. This is still not automatic
+signature extraction or the general model-extension/consistency theorem.
+
+- Staged interpretation, observation and constructor-fitting locality now need
+  recursive-head lookup agreement only at the valuation being interpreted.
+  Products/lambdas retain that valuation and the original domain context.
+- `ModelNestedInvariantFixedPoint` proves bounded locality directly for
+  valuation-invariant families. `invariant_region_exact` shows the least fixed
+  point of `region ∧ F R` is exactly the region intersected with the original
+  least fixed point. Locality is required only for invariant R below that old
+  family. Intersection with the old family is a proof device, absent from the
+  resulting operator. `invariant_family_predicate_lfp` connects these invariant
+  family fixed points to the ordinary predicate fixed points via invariant core.
+- `ModelNestedLawfulSlices.v` derives source locality for arbitrary invariant
+  subcandidates, then specializes it to the lawful-prefix restriction.
+  `slice_lawful` retains both satisfaction of source universe constraints and
+  agreement with abstract-instance substitution. `slice_candidate_head` proves
+  owner lookup equality at such valuations; its invariance and subset bounds
+  are derived. Arbitrary illegal valuations are not silently treated as legal.
+- `completed_uniform_slice_exact` identifies the guarded region of the actual
+  global `block_lfp (block_base (genv_of rest) kn md) kn md`. The singleton
+  restriction matches the current container-opening rule. Original constructor
+  fields, nonuniform parameters, result indices and projection guards remain.
+- `NestedGuardedObservation.guarded_retraction_lfp` derives the operator
+  commutation equation from a guard-respecting reconstruction map.
+  `completed_uniform_specialization_exact` uses it to identify membership in the
+  existing block fixed point with a monotone predicate least fixed point indexed
+  by the remaining arguments, removing the fixed uniform prefix from its indices.
+  Prefix reconstruction follows `firstn_skipn`; no inverse for arbitrary raw
+  captures, chosen valuation representative or context strengthening is assumed.
+
+The specialization operator contains the selected prefix as a value parameter
+and restores it at recursive lookups. It contains neither the original fixed
+point as an oracle nor an independently assumed source/auxiliary equivalence.
+The proof still requires `model_small`, monotonicity between invariant
+candidates, and staged certificates for all actual source constructors. Those
+premises must be supplied from existing container-model resources and the source
+checking/certification path in the eventual general construction. In particular,
+this does not assert backwards transport of arbitrary completed comparisons or
+automatic certificates for all declarations accepted by the old checker.
+
+Verification: new invariant-slice tests reject illegal valuations and wrong
+prefixes, retain lawful values, and exhibit why unrestricted-candidate locality
+is too strong. Retraction tests retain recursive values at a fixed prefix and
+reject other prefixes. Focused builds also passed existing SProp opacity,
+parameter-let, primitive-projection/capture, computed observation and guarded
+signature regressions. Assumption audits cover regional slicing, both actual
+block/specialized fixed-point equalities and regressions; they use the existing
+primitive/model assumptions and weak ChoiceOp, with no new axioms/admissions or
+normalization/accessibility premises. No checker acceptance, support predicate,
+consistency statement or other worktree changed.
+
+Next: derive the coupled observed signature and its simultaneous positivity,
+source correspondence and bounds from arbitrary checked finite expansions;
+then integrate the model extension. The source fixed-point equality above
+provides the missing semantic justification for specializing existing containers,
+but is not itself that general compiler/construction theorem.
+
+## Completed-branch source soundness after `b351f5b0b`
+
+The staged/completed branch-interpretation boundary below is now resolved for
+staged source certificates, without backwards transport of completed typing.
+
+`ModelSound` only needs a branch equation when a constructor actually occurs
+in the declared body. Both uses already have that lookup proof. The shared
+`hbranch` contracts in `ModelSound`, `ModelFixSol` and `ModelFixType` now express
+that weaker requirement. Existing completed environment models retain their
+stronger branch equations. No checker acceptance or typing rule changed.
+
+`ModelGlobal.gAr_source completed` supplies either the former arity-only base
+or the full original constructor/branch base while typing still sees pending
+arities. `arities_rec_sound_source` proves staged typing/conversion soundness
+for both views: a declared constructor of the pending block is impossible, so
+its arbitrary branch interpretation requires no equation. The old
+`arities_rec_sound` remains a specialization at `false` with its old interface.
+
+The source-candidate bounds/parameter-agreement proofs and checked constructor,
+family, and operator locality are generalized to both views.
+`completed_checked_operator_locality` and
+`completed_bounded_operator_locality` specialize to `true`, giving exactly
+`blockΨ (block_base (genv_of rest) kn md) kn md`, the operator used by the
+existing global recursive model. They still retain original source values,
+parameter lets, result indices and projection guards. The bounded theorem
+requires bounds only on the modeled family, deriving those of smaller invariant
+candidates.
+
+Remaining work: connect this lawful-valuation, invariant-candidate operator
+locality to least-fixed-point slicing; derive observations/signatures and all
+obligations for arbitrary checked nested blocks; integrate the model extension
+and consistency theorem. Source certificates remain explicit hypotheses:
+existing completed-environment opening certificates have not automatically
+been converted to staged ones. The cross-branch staged validator/adapter result
+and primitive-projection compatibility limitation documented below still apply.
+
+Verification: the full local SetModel build passed, including existing
+`Consistency`, `CheckerConsistency`, projection/capture, parameter-let, SProp,
+fixpoint and observation tests. This was `make -C setmodel -f Makefile.rocq`,
+not root `make all`. Final locality tests and assumption audits for generalized
+arity soundness and both completed-operator results passed. Dependencies remain
+the existing primitive specifications, IZFU and weak ChoiceOp; no new axiom,
+admission, normalization/accessibility premise or stronger choice was added.
+
+## Constructor-observation locality after `ad6940d3a`
+
+The staged certificate now preserves constructor observations and the actual
+staged block operator, not merely interpreted type sets.
+
+- `ModelNestedStagedUniformity.staged_type_proof_conflict` excludes an opaque
+  proof certificate for a source known to be a type. Annotated typing uniqueness
+  plus existing conversion soundness would otherwise put a sort interpretation
+  inside `oneS`, contradicting singleton nonemptiness. No normalization premise
+  or SProp body reduction is used.
+- `staged_uniform_observation` handles the original constructor telescope,
+  dependent fields, and certified reductions. `staged_checked_observation_locality`
+  derives both candidate comparison resources from checked staged declarations.
+- `ModelNestedStagedConstructorLocality.v` names arbitrary semantic parameter
+  values with local variables and an assignment; it does not quote set values.
+  Parameter lets are handled by the existing context-substitution/smashing
+  semantics. `staged_telescope_body_sorted` uses the annotated let-body rule to
+  retain sorted source typing. `staged_checked_constructor_types` derives raw
+  and expanded source typings directly from `on_constructor` in staged arities.
+- `staged_checked_constructor_fits` derives parameter closure/absence, source
+  scope and typing from checked metadata, then proves original `ctor_fits`
+  equivalence under prefix restriction. `staged_checked_family_values` retains
+  original tags and fields. `staged_checked_operator_locality` retains all
+  parameter, result-index and projection-validity checks of `blockΨ`.
+- `staged_bounded_operator_locality` only needs bounds on one modeled family L;
+  the bounds for an invariant R below L are derived, not new caller premises.
+- `ModelNestedStagedConstructorLocalityTests.v` exercises two semantic actuals
+  separated by a parameter definition; the one-assumption prefix selects the
+  original first actual. The cyclic opaque-proof regression still compiles.
+
+Historical boundary (resolved by the continuation above): these operator theorems originally instantiated `blockΨ`
+with `block_base (genv_of rest) kn (arities_decl md)`, exactly the base for `gAr`.
+The existing global recursive interpretation uses `block_base ... md` instead.
+Their constructor encodings coincide, but owner branch lookup differs. Do not
+identify their fixed points without proving the relevant source/soundness
+transport. Also retain legal-valuation and invariant-candidate obligations when
+connecting operator locality to the bounded fixed-point restriction theorem.
+No claim of arbitrary-block model or consistency completion is made.
+
+Verification: focused source/observation/locality tests, the cyclic SProp test,
+parameter-let projection tests, original primitive-capture kernel fixture and
+its semantic mutual model passed. Five assumption audits (proof/type separation,
+observation locality, source typing, checked/bounded operator locality) use only
+existing primitive specifications and model assumptions, including the existing
+weak ChoiceOp where staged soundness uses it. No added axiom/admission, new
+normalization/accessibility premise, checker acceptance change or root full build.
+
+## Step 1: staged-certificate semantic adapter after `0e471a993`
+
+The certificate route now has a checked semantic adapter. This is **not** a
+proof that completed comparisons can be transported back to staged arities,
+nor an extension of the general model/consistency theorem.
+
+- `ModelNestedStagedUniformity.v` defines the explicit-count, single-owner
+  specialization of the uniform-refactor declaration certificate. Its seven
+  rules include an opaque typed SProp proof leaf, even when that proof mentions
+  the owner. `staged_abstraction_certificate` also accepts the older abstraction
+  when it is already established in the same environment.
+- `staged_uniform_interpretation` proves source interpretation locality directly
+  from that certificate, including original-domain products/lambdas and typed
+  reductions. Proof leaves use proof-value uniqueness and are never reduced.
+- `staged_checked_source_locality` derives both semantic comparison resources
+  from the existing checked staged-candidate machinery and proves equality of
+  source interpretations after restricting the candidate to its uniform prefix.
+  No new normalization, accessibility, context-strengthening or choice premise
+  is introduced. This is interpretation locality; the existing constructor-
+  observation theorem for the older abstraction is not silently generalized.
+- `ModelNestedStagedUniformityTests.v` certifies the existing well-typed cyclic
+  SProp test proof despite its inaccessible head-reduction relation. The test
+  uses its explicit permissive test guard, not a production-guard change.
+
+`tools/test-staged-uniformity-capture.py --uniform-worktree PATH` checks the
+actual other-branch interface without modifying that checkout. It copies the
+exact local certificate definition into a temporary compilation and proves
+`actual_staged_constructor_to_model` against that checkout's real
+`constructor_uniform_source`, including its recorded count, smashed parameters,
+staged environment and singleton block-head predicate. The adapter proof is in
+`tools/fixtures/StagedUniformityBridge.v.in`. Its assumptions are primitive
+string/int/float types only. This is stronger than claiming two certificates
+look similar, but is not a cross-branch source merge.
+
+The same script quotes the **actual** primitive-capture kernel fixture from
+`NestedSourceCaptureKernelTests.v` and executes the newer staged validator and
+public/core checkers. Against the existing built uniform-parameters checkout:
+
+- staged declaration validation: **accepted**;
+- nested core/public whole environment: **refused**;
+- nested core prefixes Capsule, Family, Outer: **accepted**;
+- adding Tree: **refused**.
+
+Thus the staged certificate itself preserves this example; a wholesale merge
+of the newer checker does not. This experiment identifies the failing prefix,
+not the exact rejecting internal guard. It uses the existing compiled checkout
+artifacts and does not rebuild or change the other worktree. Extracted runtime
+success is not a Rocq definedness proof.
+
+Next integration must consume the staged declaration certificate explicitly,
+while preserving the current source-acceptance requirement. Do not replace the
+old completed-opening witness by a staged one without justification, and do not
+claim all currently accepted declarations already have this stronger evidence.
+Connecting certificate-locality to constructor observations and the existing
+container fixed point remains subsequent proof work.
+
+Verification: focused module/test builds and the actual-interface adapter
+compiled; the primitive-capture runtime test returned the results above.
+Assumption audits of semantic locality and checked-candidate locality use only
+existing model/primitive assumptions (including the existing weak `ChoiceOp`
+where staged soundness uses it). No admissions, new axioms, SProp proof-body
+reduction, checker acceptance changes, or root full build.
+
+## Uniform-prefix locality continuation after `9eca4c009`
+
+The general model remains incomplete. The next files are compiled, but do not
+remove the need to derive a coupled signature from arbitrary checked sources.
+
+- `ModelNestedUniformLocality.v` proves that typed source abstraction observes
+  the owner only at its selected parameter prefix. It derives absence of the
+  original owner in the abstracted output, transports both interpretation and
+  constructor observations through marker environments, and preserves original
+  context satisfaction when its declarations omit the owner. Its semantic
+  slice is a subset of the original family and preserves its universe bound.
+  Typed comparison, including proof irrelevance, is retained; proof bodies are
+  not unfolded.
+- `ModelNestedUniformCandidates.v` derives valuation invariance and fibre
+  smallness for prefix-restricted candidates. Parameter-telescope agreement,
+  parameter-fitting transport and owner absence of smashed parameters come
+  from the checked declaration and fresh modeled prefix. Existing staged
+  model soundness then supplies typing/conversion soundness for the restricted
+  candidate, rather than leaving it as an additional caller contract.
+  `uniform_checked_source_locality` uses these resources on a source abstraction
+  checked in the **staged arity environment**. `uniform_below_staged_sound`
+  derives the same resources for every invariant candidate below a bounded
+  modeled family. `uniform_expanded_source_fits` connects expanded original
+  constructor observations to `ctor_fits`, including parameter definitions.
+- `NestedFixedPointLocalityTests.v` proves bounded locality can hold when
+  unrestricted locality fails: an unreachable self-supporting component makes
+  the distinction observable. Both tests and the exact bounded fixed-point
+  equation are closed under the global context.
+
+**Unresolved environment distinction:** the old nested-opening relation checks
+its source comparisons in a completed environment. The theorem above needs a
+source abstraction in the arity-only stage. Occurrence/reduction provenance is
+not reverse transport of typed comparisons. In particular,
+`TemplateNestedPositivityTypedProvenance.v` explicitly keeps the full reader's
+classification/uniformity evidence opaque and does not reinterpret it in the
+smaller prefix. Do not apply the new locality theorem to that evidence without
+proving the missing conservativity/semantic transport result. The separate
+uniform-parameter branch has a stronger staged declaration certificate, but it
+has not been installed as a declaration invariant here and must not silently be assumed. The Step 1 section above records the now-checked semantic adapter. A wholesale merge
+also needs acceptance review: this model work must preserve the authorized
+primitive-projection example.
+
+A second remaining distinction is that `gfe_closed` excludes the main owner
+only; it may still contain active auxiliary markers. It does not on its own
+prove independence from every component of a simultaneous candidate. The
+original container's recursive positivity must participate in the general
+signature/monotonicity derivation.
+
+Verification: the new modules, bounded-locality tests, guarded signature,
+expanded-source proof, primitive-projection model, computed-observation tests
+and kernel capture fixtures build with development Rocq. Coverage reports 902
+registered sources (897 main, 3 additional local, 2 external adapters).
+Assumption audits for checked locality, restricted-candidate soundness and the
+parameter-let source bridge use the existing set-theory/choice-operation
+interface and primitive specifications. No axiom/admission declaration was
+added, and no root full build or acceptance/support-predicate change was made.
+
+## General observation/constraint continuation after `a3bdf1dc7`
+
+The user asked to continue rather than stop at the projection example. Work
+remains on this branch. This is a verified intermediate development, **not**
+the general model-extension theorem. No support predicate/checker policy or
+consistency statement has been broadened.
+
+New compiled components:
+
+- `NestedGuardedObservation` transports fixed points with a source-index/value
+  guard; `NestedGuardedObservationTests` tests indexed lists, including rejection
+  of a wrong length despite membership in the shared unindexed auxiliary.
+  `ModelNestedSourceIndexGuard` derives the actual result guard from constructor
+  metadata; its singleton-index regression proves that forgetting this guard
+  would accept a wrong source index.
+- `ModelNestedExpandedGuards` derives absence of the recursive owner in expanded
+  conclusion arguments from finite generic positivity. It proves independence
+  of the computed result guard when the recursive interpretation changes.
+  `ModelNestedExpandedSource` connects original typed source telescopes to that
+  guard and material-field membership, following certified lets/reductions and
+  original dependent contexts. `expanded_constructor_fits` and
+  `expanded_family_source_values` retain actual metadata and constructor codes.
+  Their source typing/conversion resources remain explicit; no generated/pruned
+  context typing is assumed.
+- `ModelNestedObservedChildren` gives both bounded child correspondence directions
+  for observation indices, without recovering the original argument list or even
+  its length. The checked reconstruction theorem it reuses is still restricted
+  to ordinary product-shaped recursive fields. Tests include discarded recursive
+  payloads and different raw capture-list lengths.
+- `ModelNestedProjectionData` proves that primitive projection of a nonrecursive
+  field is unchanged by recursive-child reconstruction, skipping parameter/local
+  definitions and deriving sort-valued observation bounds from telescope typing.
+- `ModelNestedGuardedW`, `ModelNestedGuardedPathBound`,
+  `ModelNestedConstrainedFibres`, and `ModelNestedConstrainedStratified` extend
+  the existing reachable W-bound construction with candidate-independent node
+  constraints. Constructor injectivity is required only for admissible nodes;
+  the unique-tree argument still uses definite description, not arbitrary
+  choice. Administrative family indices still need no global smallness bound.
+  `ModelNestedObservationRecovery` recovers duplicated observation data from
+  original constructor values through these constraints. Its regression stores
+  only the recursive record and recovers its observed code, with no added field.
+- `ModelNestedObservedTransport`/`ModelNestedObservedSignature` provide unguarded
+  source realization. `ModelNestedGuardedTransport`/`ModelNestedGuardedSignature`
+  provide guarded source realization, fixed-point equations, induction and
+  per-fibre universe bounds. The guarded signature now uses the constrained
+  reachable bounds above. Signature data, source commutation and domination
+  are still premises to be derived for arbitrary checked sources.
+- `ModelNestedInvariantFixedPoint` connects `ModelRecursive.block_lfp` to an
+  ordinary predicate fixed point via the valuation-invariant core. It requires
+  monotonicity between invariant candidates; it does not derive nested block
+  monotonicity. `NestedFixedPointLocality` proves restriction to parameter
+  regions, including a bounded version needing locality only below the existing
+  source family. The semantic locality proof for general typed uniform-prefix
+  certificates is still outstanding; one-step opening equations alone do not
+  identify the source container with the required specialized least fixed point.
+
+Verification: 25 focused registered targets passed, including the original
+projection model, direct encoding round trips, computed observation fixture,
+and source-capture kernel fixtures. Coverage accounts for 899 Rocq sources.
+`git diff --check` passed. `/tmp/ObservedGeneralAssumptions.v` audits guarded
+transport, bounded locality, indexed tests, the guarded signature/source-value
+bridge, invariant fixed-point bridge, observation recovery, and projection
+bounds. Predicate-only results are closed; set/model results use the existing
+IZFU interface and, where syntax is involved, existing primitive types. No new
+axiom/admission, stronger choice principle, root full build, or acceptance
+restriction was introduced.
+
+Next substantive obligations remain: construct the complete finite coupled
+signature from arbitrary checked generic expansions; derive its data/domain
+bounds, source-observation recovery and monotonicity; establish uniform-source
+least-fixed-point locality; integrate the resulting source model into global
+constructor/case soundness and consistency. Do not present the generic
+signature theorem with these premises as completion of that work.
+
 ## Observation-based mutualization (current continuation)
 
 Work resumed from `db42904ce` on `nested-inductive-set-model`, after the user

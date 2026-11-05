@@ -816,6 +816,7 @@ Proof. intros hrel e. unfold ctor_val in e. rw hrel in e. exact (pair_not_empty 
 Section CaseRel.
   Context {cf : checker_flags} (Σ : global_env_ext) (g : genv).
   Context (hbranch : forall ind k mdecl idecl u v pv cv, declared_inductive Σ ind mdecl idecl ->
+    forall cdecl, nth_error idecl.(ind_ctors) k = Some cdecl ->
     g.(g_branch) ind k u v pv cv ≡ branch_sem g mdecl idecl k u v pv cv).
 
   (** A match on a value of an inductive type in a type is its branch. *)

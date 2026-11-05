@@ -7,11 +7,13 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification 
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICUnivSubstitutionConv.
 From MetaRocq.SafeChecker Require Import PCUICNestedPositivityBinderTyping
  PCUICNestedPositivityBinderNormalization.
-From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedObservedFamily ModelGlobal NestedCapturePruning NestedCaptureZeta NestedGenericMaterialCaptures NestedUnaryObservations NestedGenericHeadCaptures
+From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedObservedFamily ModelGlobal ModelRelBlock NestedCapturePruning NestedCaptureZeta NestedGenericMaterialCaptures NestedUnaryObservations NestedGenericHeadCaptures
  NestedExpansionNumbering NestedGenericCopyCaptures NestedHeadTranslation.
 From Stdlib Require Import ssreflect ssrbool Lia.
 Module ModelNestedTypedReduction (Import Z : IZFU) (Import C : ChoiceOp Z).
-Include ModelGlobal.ModelGlobal Z C.
+(** Keep supported-container bounds in the same semantic environment structure
+    as source interpretation; separate functor instantiations have distinct records. *)
+Include ModelRelBlock.ModelRelBlock Z C.
 Import L.
 Module Observed := ModelNestedObservedFamily.ModelNestedObservedFamily Z.
 Set Default Goal Selector "!".

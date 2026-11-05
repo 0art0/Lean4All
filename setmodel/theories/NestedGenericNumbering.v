@@ -1,11 +1,12 @@
 (* Distributed under the terms of the MIT license. *)
-(** Generic expansion uses the existing executable copy-numbering pass, with
-    the same erasure, density, uniqueness, and reference-lookup guarantees. *)
+(** Generic expansion exposes positive active-head spines before executable
+    copy numbering. Refinement retains the exact material source and allocation
+    counts; numbering retains erasure, density, uniqueness and lookup guarantees. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.
 From MetaRocq.SetModel Require Import NestedPositivityExpansion NestedExpansionNumbering
- NestedGenericPositivity NestedGenericExpansion.
+ NestedGenericPositivity NestedGenericExpansion NestedGenericActiveRefinement.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 Section Totality.
@@ -82,7 +83,10 @@ Proof.
  revert expanded. generalize 0, md.(ind_bodies). intros bodies start expanded.
  induction expanded as [start|start body bodies first rest IH]; cbn; [constructor|].
  apply All_app_inv; [|exact IH].
- induction first; cbn; constructor; assumption.
+ induction first as [|cd cds [c evidence] remaining IHfields]; cbn; constructor.
+ - exists (refine_active_constructor [] c).
+   exact (generic_refine_active_constructor _ _ _ _ _ _ _ _ _ _ evidence).
+ - exact IHfields.
 Defined.
 
 Theorem generic_number_block : generic_block_positive Σ owner md ->

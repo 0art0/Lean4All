@@ -16,6 +16,7 @@ let check label expected computation =
 let run () =
   let open TemplateNestedKernelTests in
   check "nested environment: container field" true (nested_env_run nested_env_positive);
+  check "nested environment: nested recursive container" true (nested_env_run nested_env_nested_container);
   check "nested environment: repeated container" true (nested_env_run nested_env_repeated);
   check "nested environment: negative field rejected" false (nested_env_run nested_env_negative);
   check "nested environment: ill-typed field rejected" false (nested_env_run nested_env_bad_type);

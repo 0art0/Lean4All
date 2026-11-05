@@ -756,7 +756,10 @@ Section Sound.
     g.(g_ind) ind u v args ∈ interp_sort v (subst_instance_sort u idecl.(ind_sort))).
   Context (hctor : forall ind k mdecl idecl u v args, declared_inductive Σ ind mdecl idecl ->
     g.(g_ctor) ind k u v args ≡ ctor_sem mdecl idecl k u v args).
+  (** Branch equations are needed only for constructors present in the
+      checked declaration; pending arities have none. *)
   Context (hbranch : forall ind k mdecl idecl u v pv cv, declared_inductive Σ ind mdecl idecl ->
+    forall cdecl, nth_error idecl.(ind_ctors) k = Some cdecl ->
     g.(g_branch) ind k u v pv cv ≡ branch_sem g mdecl idecl k u v pv cv).
   Context (hclosed : forall ind mdecl idecl, declared_inductive Σ ind mdecl idecl ->
     ind_closed (declared_name Σ) mdecl idecl).
@@ -1272,7 +1275,7 @@ Section Sound.
   Proof.
     intros hd hk hl hbs. apply interp_ext. intros i.
     unfold branch_env, ctx_env. rw hl. destruct (i <? #|cstr_args cdecl|); [|reflexivity].
-    apply (fequal (fun l => nth i l ∅)). refine (trans (hbranch _ _ _ _ _ _ _ _ hd) _).
+    apply (fequal (fun l => nth i l ∅)). refine (trans (hbranch _ _ _ _ _ _ _ _ hd cdecl hk) _).
     unfold branch_sem. rw hk. exact (fequal (fun X => map (tenv g _ _ _ X) _) hbs).
   Qed.
 
@@ -1713,7 +1716,7 @@ Section Sound.
       have hjl : j < #|cbty.1| by (now apply nth_error_Some_length in hj).
       rw cstr_branch_context_length. rw (proj2 (Nat.ltb_lt j #|cstr_args cdecl|) ltac:(lia)).
       apply (fequal (fun l => nth j l ∅)) in hrep.
-      refine (trans (fequal (fun l => nth j l ∅) (hbranch _ _ _ _ _ _ _ _ hd)) _).
+      refine (trans (fequal (fun l => nth j l ∅) (hbranch _ _ _ _ _ _ _ _ hd cdecl hk0)) _).
       unfold branch_sem. rw hk0. unfold branch_bs. rw hip. rw nth_map_seq; [lia|].
       rw hctxeq in hj.
       destruct (nth_error_body_shape _ _ _ _ (body_shape_case_branch_context _ _ _ _ _ hbnl) hj hb)

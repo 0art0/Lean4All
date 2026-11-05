@@ -55,3 +55,17 @@ Definition witness : Tree :=
  node (outer Tree (Build_Capsule Tree unit leaf)
    (family Tree (Build_Capsule Tree unit leaf) tt)).
 End PrimitiveCaptureKernelTests.
+
+(** A container may itself use nested recursion. Opening [Rose Tree] exposes
+    [Box rose_copy], which is owner-free but still depends on an active head. *)
+Module NestedContainerKernelTests.
+Inductive Box (A : Type) : Type := box : A -> Box A.
+Inductive Rose (A : Type) : Type :=
+| rose_leaf : A -> Rose A
+| rose_node : Box (Rose A) -> Rose A.
+Inductive Tree : Type :=
+| tree_leaf : Tree
+| tree_node : Rose Tree -> Tree.
+Definition witness : Tree :=
+ tree_node (rose_node Tree (box (Rose Tree) (rose_leaf Tree tree_leaf))).
+End NestedContainerKernelTests.
