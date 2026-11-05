@@ -147,6 +147,32 @@ Definition DeepNeutralInjStatement {cf : checker_flags} {gc : GuardChecker}
 Definition Property2 {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) : Type :=
   DeepNeutralInjStatement Σ.
 
+(** Predicate and block agreement for neutral matches and fixpoints.  A
+    match may store its return at a lifted sort ([cumul_case_up]) and a
+    block its types ([cumul_fix_up], [cumul_cofix_up]), so these compare the
+    sorts by relevance and the returns and types by a [Chain], as [dna_app]
+    compares the stored domains and codomains (TO_REVIEW note 37).  The other
+    components keep the comparisons of [cumul_predicate] and
+    [cumul_mfixpoint]. *)
+Definition chain_predicate {cf : checker_flags} {gc : GuardChecker}
+    (Σ : global_env_ext) Γ (p p' : predicate term) ptel :=
+  cumul_ctx_inst (fun Δ t u A => cumulSpec0 typing Σ Δ Conv t u A)
+    Γ (p.(pparams) ++ p.(pindices)) (p'.(pparams) ++ p'.(pindices)) ptel ×
+  Box (cmp_universe_instance (compare_universe Σ Conv) p.(puinst) p'.(puinst)) ×
+  eq_context_upto_names p.(pcontext) p'.(pcontext) ×
+  Chain Σ (Γ ,,, inst_case_predicate_context p) p.(preturn) p'.(preturn).
+
+Definition chain_mfixpoint {cf : checker_flags} {gc : GuardChecker}
+    (Σ : global_env_ext) Γ (mfix mfix' : mfixpoint) :=
+  All2 (fun d d' =>
+    Chain Σ Γ d.(dtype) d'.(dtype) ×
+    cumulSpec0 typing Σ (Γ ,,, fix_context mfix) Conv d.(dbody) d'.(dbody)
+      (lift0 #|fix_context mfix| d.(dtype)) ×
+    Box (d.(rarg) = d'.(rarg)) ×
+    Box (eq_binder_annot d.(dname) d'.(dname)) ×
+    Box (relevance_of_sort d.(dsort) = relevance_of_sort d'.(dsort))
+  ) mfix mfix'.
+
 (** Declarative injectivity for neutral applications compared at a universe.
     Both heads are ordinary neutral heads, rather than stuck fixpoint spines.
     The inferred product on the left supplies the types of the components.
@@ -238,10 +264,8 @@ Inductive declarative_neutral_agree {cf : checker_flags} {gc : GuardChecker}
       (tApp na sa sb A B f a) (tApp na' sa' sb' A' B' g b)
 | dna_case ci p p' c c' brs brs' typs indices mdecl idecl :
     declared_inductive Σ ci.(ci_ind) mdecl idecl ->
-    compare_sort Σ Conv p.(psort) p'.(psort) ->
-    cumul_predicate (fun Δ t u A => cumulSpec0 typing Σ Δ Conv t u A)
-      (compare_universe Σ Conv) Γ p p'
-      (List.rev (ind_telescope mdecl idecl p.(puinst))) p.(psort) ->
+    relevance_of_sort p.(psort) = relevance_of_sort p'.(psort) ->
+    chain_predicate Σ Γ p p' (List.rev (ind_telescope mdecl idecl p.(puinst))) ->
     cumulSpec0 typing Σ Γ Conv c c'
       (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices)) ->
     cumul_branches (fun Δ t u A => cumulSpec0 typing Σ Δ Conv t u A)
@@ -258,12 +282,10 @@ Inductive declarative_neutral_agree {cf : checker_flags} {gc : GuardChecker}
     declarative_neutral_agree Σ Γ
       (tProj p u args s c) (tProj p u' args' s' c')
 | dna_fix mfix mfix' idx :
-    cumul_mfixpoint (fun Δ t u A => cumulSpec0 typing Σ Δ Conv t u A)
-      (compare_sort Σ Conv) Γ mfix mfix' ->
+    chain_mfixpoint Σ Γ mfix mfix' ->
     declarative_neutral_agree Σ Γ (tFix mfix idx) (tFix mfix' idx)
 | dna_cofix mfix mfix' idx :
-    cumul_mfixpoint (fun Δ t u A => cumulSpec0 typing Σ Δ Conv t u A)
-      (compare_sort Σ Conv) Γ mfix mfix' ->
+    chain_mfixpoint Σ Γ mfix mfix' ->
     declarative_neutral_agree Σ Γ (tCoFix mfix idx) (tCoFix mfix' idx)
 | dna_prim p p' :
     cumul_prims (fun Δ t u A => cumulSpec0 typing Σ Δ Conv t u A)
@@ -394,10 +416,8 @@ Lemma declarative_neutral_case_left {cf : checker_flags} {gc : GuardChecker}
   ∑ p' c' brs' typs indices mdecl idecl,
     (y = tCase ci p' c' brs') ×
     declared_inductive Σ ci.(ci_ind) mdecl idecl ×
-    compare_sort Σ Conv p.(psort) p'.(psort) ×
-    cumul_predicate (fun Δ t v A => cumulSpec0 typing Σ Δ Conv t v A)
-      (compare_universe Σ Conv) Γ p p'
-      (List.rev (ind_telescope mdecl idecl p.(puinst))) p.(psort) ×
+    relevance_of_sort p.(psort) = relevance_of_sort p'.(psort) ×
+    chain_predicate Σ Γ p p' (List.rev (ind_telescope mdecl idecl p.(puinst))) ×
     cumulSpec0 typing Σ Γ Conv c c'
       (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices)) ×
     cumul_branches (fun Δ t v A => cumulSpec0 typing Σ Δ Conv t v A)
@@ -411,8 +431,7 @@ Qed.
 Lemma declarative_neutral_fix_left {cf : checker_flags} {gc : GuardChecker} {Σ Γ mfix idx y} :
   declarative_neutral_agree Σ Γ (tFix mfix idx) y ->
   ∑ mfix', (y = tFix mfix' idx) ×
-    cumul_mfixpoint (fun Δ t v A => cumulSpec0 typing Σ Δ Conv t v A)
-      (compare_sort Σ Conv) Γ mfix mfix'.
+    chain_mfixpoint Σ Γ mfix mfix'.
 Proof.
   intro h. dependent destruction h.
   exists mfix'. split; [reflexivity|assumption].
@@ -423,8 +442,7 @@ Qed.
 Lemma declarative_neutral_cofix_left {cf : checker_flags} {gc : GuardChecker} {Σ Γ mfix idx y} :
   declarative_neutral_agree Σ Γ (tCoFix mfix idx) y ->
   ∑ mfix', (y = tCoFix mfix' idx) ×
-    cumul_mfixpoint (fun Δ t v A => cumulSpec0 typing Σ Δ Conv t v A)
-      (compare_sort Σ Conv) Γ mfix mfix'.
+    chain_mfixpoint Σ Γ mfix mfix'.
 Proof.
   intro h. dependent destruction h.
   exists mfix'. split; [reflexivity|assumption].

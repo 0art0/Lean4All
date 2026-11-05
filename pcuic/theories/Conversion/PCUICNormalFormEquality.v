@@ -59,10 +59,26 @@ Proof.
     first [reflexivity|discriminate h].
 Qed.
 
+Lemma nfeq_is_branch phi x y :
+  normal_form_eqb phi x y = true -> nf_is_branch x = nf_is_branch y.
+Proof.
+  intro h. destruct x; destruct y; cbn in h |- *; first [reflexivity|discriminate h].
+Qed.
+
+Lemma nfeq_is_cons phi x y :
+  normal_form_eqb phi x y = true -> nf_is_cons x = nf_is_cons y.
+Proof.
+  intro h. destruct x; destruct y; cbn in h |- *; first [reflexivity|discriminate h].
+Qed.
+
 Local Ltac split_ihs :=
-  repeat match goal with IH : forall y, (_ -> _) × _ |- _ =>
-    let a := fresh "IHe" in let b := fresh "IHl" in
-    pose proof (fun y => fst (IH y)) as a; pose proof (fun y => snd (IH y)) as b;
+  repeat match goal with IH : forall y, (_ -> _) × _ × _ × _ × _ |- _ =>
+    let a := fresh "IHe" in let b := fresh "IHl" in let c := fresh "IHb" in
+    let d := fresh "IHbs" in let e := fresh "IHls" in
+    pose proof (fun y => fst (IH y)) as a; pose proof (fun y => fst (snd (IH y))) as b;
+    pose proof (fun y => fst (snd (snd (IH y)))) as c;
+    pose proof (fun y => fst (snd (snd (snd (IH y))))) as d;
+    pose proof (fun y => snd (snd (snd (snd (IH y))))) as e;
     clear IH end.
 
 Local Ltac sym_pieces :=
@@ -72,47 +88,103 @@ Local Ltac sym_pieces :=
     [ solve [eauto 2 using eq_refl, reflected_eqb_sym, normal_universe_eqb_sym, normal_sort_eqb_sym, prim_string_eqb_sym with nocore]
     | apply andb_true_iff; split ].
 
-Lemma normal_form_eqb_sym_both phi x : forall y,
+(** The comparator together with the walks it uses for types compared up to
+    lifts, which nest inside branch lists and test lists. *)
+Lemma normal_form_eqb_sym_all phi x : forall y,
   (normal_form_eqb phi x y = true -> normal_form_eqb phi y x = true) ×
   (forall sx sy, normal_type_el_eqb phi sx x sy y = true ->
-     normal_type_el_eqb phi sy y sx x = true).
+     normal_type_el_eqb phi sy y sx x = true) ×
+  (forall sx sy, branch_el_gen (normal_form_eqb phi) phi sx x sy y = true ->
+     branch_el_gen (normal_form_eqb phi) phi sy y sx x = true) ×
+  (forall sx sy, branches_el_gen (normal_form_eqb phi) phi sx x sy y = true ->
+     branches_el_gen (normal_form_eqb phi) phi sy y sx x = true) ×
+  (forall sx sy, list_el_gen (normal_form_eqb phi) phi sx x sy y = true ->
+     list_el_gen (normal_form_eqb phi) phi sy y sx x = true).
 Proof.
   induction x; intro y0; split_ihs.
   all: match goal with |- ((normal_form_eqb _ ?x _ = true -> _) × _) =>
     assert (c1 : forall y, normal_form_eqb phi x y = true -> normal_form_eqb phi y x = true) end.
   all: try (intro y; destruct y; cbn [normal_form_eqb]; intro h; try discriminate; sym_pieces; fail).
   all: split; [exact (c1 y0)|].
-  all: induction y0; intros sx sy h.
-  all: first
+  all: split; [induction y0; intros sx sy h;
+    (first
     [ rw el_gen_up_r in h; cbn [el_gen];
       match goal with IH : forall sx sy, el_gen _ _ sx _ sy _ = true -> _ |- _ => exact (IH _ _ h) end
     | cbn [el_gen] in h; rw el_gen_up_r;
       match goal with IHl : forall y sx sy, el_gen _ _ sx _ sy y = true -> _ |- _ => exact (IHl _ _ _ h) end
     | cbn [el_gen] in h |- *; cbn [normal_form_eqb] in h;
-      first [ discriminate h | apply andb_true_iff in h; destruct h as [_ h]; discriminate h ]
-    | cbn [el_gen] in h |- *; sym_pieces ].
+      (first [ discriminate h | apply andb_true_iff in h; destruct h as [_ h]; discriminate h ])
+    | cbn [el_gen] in h |- *; sym_pieces ])|].
+  all: split; [intros sx sy h;
+    (first
+    [ erewrite branch_el_gen_other_l in h by reflexivity;
+      erewrite branch_el_gen_other_r by reflexivity; exact (c1 _ h)
+    | destruct y0; cbn [branch_el_gen] in h |- *; (first [exact (c1 _ h) | sym_pieces]) ])|].
+  all: split; intros sx sy h;
+    [ first
+      [ erewrite branches_el_gen_other_l in h by reflexivity;
+        erewrite branches_el_gen_other_r by reflexivity; exact (c1 _ h)
+      | destruct y0; (first
+        [ rewrite !branches_el_gen_cons in h |- *; sym_pieces
+        | cbn [branches_el_gen] in h |- *; exact (c1 _ h) ]) ]
+    | first
+      [ erewrite list_el_gen_other_l in h by reflexivity;
+        erewrite list_el_gen_other_r by reflexivity; exact (c1 _ h)
+      | destruct y0; cbn [list_el_gen] in h |- *; (first [exact (c1 _ h) | sym_pieces]) ] ].
 Qed.
 
 Lemma normal_form_eqb_sym phi x y :
   normal_form_eqb phi x y = true -> normal_form_eqb phi y x = true.
-Proof. exact (fst (normal_form_eqb_sym_both phi x y)). Qed.
+Proof. exact (fst (normal_form_eqb_sym_all phi x y)). Qed.
 
 Lemma normal_type_el_eqb_sym phi sx x sy y :
   normal_type_el_eqb phi sx x sy y = true -> normal_type_el_eqb phi sy y sx x = true.
-Proof. exact (snd (normal_form_eqb_sym_both phi x y) sx sy). Qed.
+Proof. exact (fst (snd (normal_form_eqb_sym_all phi x y)) sx sy). Qed.
+
+Lemma branches_el_gen_sym phi sx x sy y :
+  branches_el_gen (normal_form_eqb phi) phi sx x sy y = true ->
+  branches_el_gen (normal_form_eqb phi) phi sy y sx x = true.
+Proof. exact (fst (snd (snd (snd (normal_form_eqb_sym_all phi x y)))) sx sy). Qed.
+
+Lemma list_el_gen_sym phi sx x sy y :
+  list_el_gen (normal_form_eqb phi) phi sx x sy y = true ->
+  list_el_gen (normal_form_eqb phi) phi sy y sx x = true.
+Proof. exact (snd (snd (snd (snd (normal_form_eqb_sym_all phi x y)))) sx sy). Qed.
 
 Local Ltac split_ihs2 :=
-  repeat match goal with IH : forall y z, (_ -> _ -> _) × _ |- _ =>
-    let a := fresh "IHe" in let b := fresh "IHl" in
-    pose proof (fun y z => fst (IH y z)) as a; pose proof (fun y z => snd (IH y z)) as b;
+  repeat match goal with IH : forall y z, (_ -> _ -> _) × _ × _ × _ × _ |- _ =>
+    let a := fresh "IHe" in let b := fresh "IHl" in let c := fresh "IHb" in
+    let d := fresh "IHbs" in let e := fresh "IHls" in
+    pose proof (fun y z => fst (IH y z)) as a; pose proof (fun y z => fst (snd (IH y z))) as b;
+    pose proof (fun y z => fst (snd (snd (IH y z)))) as c;
+    pose proof (fun y z => fst (snd (snd (snd (IH y z))))) as d;
+    pose proof (fun y z => snd (snd (snd (snd (IH y z))))) as e;
     clear IH end.
 
-Lemma normal_form_eqb_trans_both phi x : forall y z,
+Local Ltac trans_pieces :=
+  repeat match goal with h : (_ && _) = true |- _ =>
+    apply andb_true_iff in h; destruct h end;
+  repeat first
+    [ solve [eauto 3 using eq_refl, reflected_eqb_trans, normal_universe_eqb_trans, normal_sort_eqb_trans, prim_string_eqb_trans with nocore]
+    | apply andb_true_iff; split ].
+
+Local Ltac discr_eqb h := cbn [normal_form_eqb] in h; discriminate h.
+
+Lemma normal_form_eqb_trans_all phi x : forall y z,
   (normal_form_eqb phi x y = true -> normal_form_eqb phi y z = true ->
    normal_form_eqb phi x z = true) ×
   (forall sx sy sz, normal_type_el_eqb phi sx x sy y = true ->
    normal_type_el_eqb phi sy y sz z = true ->
-   normal_type_el_eqb phi sx x sz z = true).
+   normal_type_el_eqb phi sx x sz z = true) ×
+  (forall sx sy sz, branch_el_gen (normal_form_eqb phi) phi sx x sy y = true ->
+   branch_el_gen (normal_form_eqb phi) phi sy y sz z = true ->
+   branch_el_gen (normal_form_eqb phi) phi sx x sz z = true) ×
+  (forall sx sy sz, branches_el_gen (normal_form_eqb phi) phi sx x sy y = true ->
+   branches_el_gen (normal_form_eqb phi) phi sy y sz z = true ->
+   branches_el_gen (normal_form_eqb phi) phi sx x sz z = true) ×
+  (forall sx sy sz, list_el_gen (normal_form_eqb phi) phi sx x sy y = true ->
+   list_el_gen (normal_form_eqb phi) phi sy y sz z = true ->
+   list_el_gen (normal_form_eqb phi) phi sx x sz z = true).
 Proof.
   induction x; intros y0 z0; split_ihs2.
   all: match goal with |- ((normal_form_eqb _ ?x _ = true -> _) × _) =>
@@ -120,14 +192,10 @@ Proof.
       normal_form_eqb phi x z = true) end.
   all: try (intros y z; destruct y; cbn [normal_form_eqb]; intro h; try discriminate;
     destruct z; cbn [normal_form_eqb]; intro h'; try discriminate;
-    repeat match goal with h : (_ && _) = true |- _ =>
-      apply andb_true_iff in h; destruct h end;
-    repeat first
-      [ solve [eauto 3 using eq_refl, reflected_eqb_trans, normal_universe_eqb_trans, normal_sort_eqb_trans, prim_string_eqb_trans with nocore]
-      | apply andb_true_iff; split ]; fail).
+    trans_pieces; fail).
   all: split; [exact (c1 y0 z0)|].
-  all: intros sx sy sz h h'.
-  all: first
+  all: split; [intros sx sy sz h h';
+    (first
     [ cbn [el_gen] in h |- *;
       match goal with IHl : forall y z sx sy sz, el_gen _ _ sx _ sy y = true -> _ |- _ =>
         exact (IHl _ _ _ _ _ h h') end
@@ -150,18 +218,53 @@ Proof.
       rewrite (el_gen_strip_l _ _ sy y0 sz z0) (el_gen_generic _ _ _ _ _ z0 core) in h';
       apply andb_true_iff in h'; destruct h' as [hs' h'];
       apply andb_true_iff; split;
-      [ exact (normal_sort_eqb_trans _ _ _ _ hs hs') | exact (c1 _ _ h h') ] ].
+      [ exact (normal_sort_eqb_trans _ _ _ _ hs hs') | exact (c1 _ _ h h') ] ])|].
+  all: split; [intros sx sy sz h h';
+    (first
+    [ erewrite branch_el_gen_other_l in h by reflexivity;
+      pose proof (nfeq_is_branch _ _ _ h) as kind;
+      erewrite branch_el_gen_other_l in h' by (rewrite <- kind; reflexivity);
+      erewrite branch_el_gen_other_l by reflexivity; exact (c1 _ _ h h')
+    | destruct y0; try discr_eqb h; destruct z0; try discr_eqb h';
+      cbn [branch_el_gen] in h, h' |- *; trans_pieces ])|].
+  all: split; intros sx sy sz h h';
+    [ first
+      [ erewrite branches_el_gen_other_l in h by reflexivity;
+        pose proof (nfeq_is_cons _ _ _ h) as kind;
+        erewrite branches_el_gen_other_l in h' by (rewrite <- kind; reflexivity);
+        erewrite branches_el_gen_other_l by reflexivity; exact (c1 _ _ h h')
+      | destruct y0; try discr_eqb h; destruct z0; try discr_eqb h';
+        rewrite !branches_el_gen_cons in h, h' |- *; trans_pieces ]
+    | first
+      [ erewrite list_el_gen_other_l in h by reflexivity;
+        pose proof (nfeq_is_cons _ _ _ h) as kind;
+        erewrite list_el_gen_other_l in h' by (rewrite <- kind; reflexivity);
+        erewrite list_el_gen_other_l by reflexivity; exact (c1 _ _ h h')
+      | destruct y0; try discr_eqb h; destruct z0; try discr_eqb h';
+        cbn [list_el_gen] in h, h' |- *; trans_pieces ] ].
 Qed.
 
 Lemma normal_form_eqb_trans phi x y z :
   normal_form_eqb phi x y = true -> normal_form_eqb phi y z = true ->
   normal_form_eqb phi x z = true.
-Proof. exact (fst (normal_form_eqb_trans_both phi x y z)). Qed.
+Proof. exact (fst (normal_form_eqb_trans_all phi x y z)). Qed.
 
 Lemma normal_type_el_eqb_trans phi sx x sy y sz z :
   normal_type_el_eqb phi sx x sy y = true -> normal_type_el_eqb phi sy y sz z = true ->
   normal_type_el_eqb phi sx x sz z = true.
-Proof. exact (snd (normal_form_eqb_trans_both phi x y z) sx sy sz). Qed.
+Proof. exact (fst (snd (normal_form_eqb_trans_all phi x y z)) sx sy sz). Qed.
+
+Lemma branches_el_gen_trans phi sx x sy y sz z :
+  branches_el_gen (normal_form_eqb phi) phi sx x sy y = true ->
+  branches_el_gen (normal_form_eqb phi) phi sy y sz z = true ->
+  branches_el_gen (normal_form_eqb phi) phi sx x sz z = true.
+Proof. exact (fst (snd (snd (snd (normal_form_eqb_trans_all phi x y z)))) sx sy sz). Qed.
+
+Lemma list_el_gen_trans phi sx x sy y sz z :
+  list_el_gen (normal_form_eqb phi) phi sx x sy y = true ->
+  list_el_gen (normal_form_eqb phi) phi sy y sz z = true ->
+  list_el_gen (normal_form_eqb phi) phi sx x sz z = true.
+Proof. exact (snd (snd (snd (snd (normal_form_eqb_trans_all phi x y z)))) sx sy sz). Qed.
 
 #[global] Instance normal_form_eq_equivalence phi : Equivalence (normal_form_eq phi).
 Proof.
