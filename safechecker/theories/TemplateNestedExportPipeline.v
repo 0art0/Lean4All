@@ -37,8 +37,7 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 
-From MetaRocq.SafeChecker Require Import TemplateExportPipeline TemplateNestedKernelEnvironment
-  TemplateNestedKernelView.
+From MetaRocq.SafeChecker Require Import TemplateExportPipeline TemplateNestedKernel.
 
 Definition run_outcome_of_import {tgc : TemplateGuardChecker} sprop s r : partial checker_outcome :=
   match r with

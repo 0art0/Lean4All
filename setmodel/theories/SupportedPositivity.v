@@ -1,7 +1,7 @@
 (* Distributed under the terms of the MIT license. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICLiftSubst.
-From MetaRocq.SafeChecker Require Import PCUICPositivityPreservation.
+From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySyntax.
 From MetaRocq.SetModel Require Import SupportedSpec.
 From Stdlib Require Import ssreflect.
 Import PCUICEnvironment.

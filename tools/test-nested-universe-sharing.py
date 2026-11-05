@@ -7,6 +7,7 @@ Universe validation and comparison remain enabled. Requires a built source tree.
 """
 import argparse
 import os
+import re
 from pathlib import Path
 import subprocess
 import tempfile
@@ -32,13 +33,16 @@ old_arity = old_file('TemplateDirectArityCheck')
 arity = old_arity[old_arity.index('Section Algorithm.'):old_arity.index('End Algorithm.') + len('End Algorithm.')]
 arity_workers = old_arity[old_arity.index('Definition direct_prepared_arities_worker '):old_arity.index('Definition direct_arities_domain ')]
 old_nested = old_file('TemplateNestedInductiveCheck')
+# The baseline predates the merged module layout; map its imports to it.
+old_nested = re.sub(r'\bTemplateNestedPositivityTypedExhaustive\b', 'TemplateNestedPositivityTypedChecker',
+                    re.sub(r'\bTemplateNestedPositivity\b', 'TemplateNestedPositivityChecker', old_nested))
 nested = old_nested[old_nested.index('Definition nested_inductive (sprop'):]
 source = '''From Stdlib Require Import Extraction ExtrOCamlInt63 ExtrOCamlFloats ExtrOCamlPString.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import BasicAst Universes UniversesDec UnivConstraintType.
 From MetaRocq.Template Require Import Ast AstUtils.
-From MetaRocq.SafeChecker Require Import TemplateNestedInductiveCheck TemplateNestedKernelEnvironment
- TemplateNestedKernelEnvironmentTests TemplateDirectInductiveTests TemplateDirectDeclarationTests TemplateDirectEnvCheck
+From MetaRocq.SafeChecker Require Import TemplateNestedPositivityLinks TemplateNestedKernel
+ TemplateNestedKernelTests TemplateDirectInductiveTests TemplateDirectDeclarationTests TemplateDirectEnvCheck
  TemplateDirectInductiveCheck TemplateDirectArityCheck TemplateDirectDeclarationCheck
  TemplateStagedEnvironment TemplateConversion TemplateEnvUniverses TemplateGuardSpecification.
 From Partial Require Import Util Partial.
@@ -81,7 +85,7 @@ let measure f =
  result, !(UniverseState.preparation_count)
 let () =
  let open SharingExtraction in
- let open TemplateNestedKernelEnvironmentTests in
+ let open TemplateNestedKernelTests in
  let cases = ["positive", false, nested_env_positive, true;
               "repeated", false, nested_env_repeated, true;
               "negative", false, nested_env_negative, false;

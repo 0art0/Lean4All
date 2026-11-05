@@ -11,5 +11,5 @@ export OCAMLPATH="$ML/template-rocq"
 timeout -k 10 14400 make -C "$ML/pcuic" -f Makefile.rocq -j4 || { echo "=== PCUIC FAILED"; exit 1; }
 timeout -k 10 14400 make -C "$ML/safechecker" -f Makefile.safechecker -j4 \
   theories/TemplateIndCheck.vo theories/GuardChecker/PCUICUncheckedGuard.vo theories/TemplateConversionTwoContexts.vo \
-  theories/TemplateNestedKernelEnvironment.vo theories/GuardChecker/TemplateDirectUnguardedGuard.vo
+  theories/TemplateNestedKernel.vo theories/GuardChecker/TemplateDirectUnguardedGuard.vo
 echo "Checker source closure built: $ML"

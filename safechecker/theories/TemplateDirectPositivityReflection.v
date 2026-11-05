@@ -12,7 +12,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICConstr
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFoundations
   TemplateConversionEnvironmentModel TemplateConversionSimulations TemplateDirectPositivity
-  TemplateDirectPositivityReduction PCUICPositivityTypedReduction PCUICPositivityReduce.
+  TemplateDirectPositivityReduction PCUICNestedPositivitySpec.
 From MetaRocq.SafeChecker Require Export TemplateDirectPositivityReduction.
 From Stdlib Require Import ssreflect ssrbool Lia Wf_nat.
 Set Default Goal Selector "!".

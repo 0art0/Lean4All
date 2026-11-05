@@ -1,8 +1,11 @@
 (* Distributed under the terms of the MIT license. *)
+
+(** * PCUICNativeTypingBasicPositivityTests *)
+
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import BasicAst.
 From MetaRocq.PCUIC Require Import PCUICNestedPositivity.
-From MetaRocq.SafeChecker Require Import PCUICNativeTypingReification PCUICNativeTypingPositivityTactics.
+From MetaRocq.SafeChecker Require Import PCUICNativeTypingData PCUICNativeTypingTactics.
 
 Lemma typing_type_Rel_positive : nested_positive_constructor
  typing_sigma native_owner.(inductive_mind) typing_block 0 [] (typing_ctype 0).

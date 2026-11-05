@@ -36,11 +36,11 @@ From MetaRocq.Common Require Import config Kernames BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateGuardSpecification TemplateDirectKernelEnvironment
-  TemplateNestedKernelEnvironment TemplateNestedKernelView
-  TemplateKernelView TemplateKernelViewErase TemplateStagedEnvironment TemplateDirectConversionModel
-  TemplateDirectCheckHeads TemplateDirectCheckSpines TemplateDirectCheckCasts TemplateConversion
-  TemplateIndCheck TemplateDirectBlockConstructors TemplateDirectArityCheck TemplateDirectInductiveCheck
-  TemplateStagedDirectCheck TemplateDirectDeclarationCheck.
+  TemplateNestedKernel TemplateKernelView TemplateKernelViewErase TemplateStagedEnvironment
+  TemplateDirectConversionModel TemplateDirectCheckHeads TemplateDirectCheckSpines
+  TemplateDirectCheckCasts TemplateConversion TemplateIndCheck TemplateDirectBlockConstructors
+  TemplateDirectArityCheck TemplateDirectInductiveCheck TemplateStagedDirectCheck
+  TemplateDirectDeclarationCheck.
 From MetaRocq.Template Require Ast.
 From MetaRocq.PCUIC Require PCUICPrimitiveFree.
 From MetaRocq.SafeChecker Require TemplateExportSupport.

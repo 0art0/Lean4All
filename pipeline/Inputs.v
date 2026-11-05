@@ -21,7 +21,7 @@ From MetaRocq.Template Require Import Loader.
 From MetaRocq.Template Require Ast.
 From MetaRocq.Export Require ExportJsonEnv ExportTests ImportUnified.
 From MetaRocq.Pipeline Require Import Driver.
-From MetaRocq.SafeChecker Require Import TemplateNestedKernelEnvironmentTests.
+From MetaRocq.SafeChecker Require Import TemplateNestedKernelTests.
 Import ListNotations.
 Local Open Scope bs_scope.
 

@@ -54,7 +54,7 @@ From MetaRocq.SafeChecker Require Import TemplateGuardSpecification TemplateDire
 From Partial Require Import Util Partial.
 From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplateVariance.
-From MetaRocq.SafeChecker Require Import TemplateDeclarationUniformityEnvironment.
+From MetaRocq.SafeChecker Require Import TemplateDeclarationUniformity.
 Set Default Goal Selector "!".
 
 (** ** Inverting runs of the partial monad *)

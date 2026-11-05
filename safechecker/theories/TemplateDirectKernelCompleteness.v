@@ -152,7 +152,8 @@ Proof.
     (fun Σ ds wfΣ translated => sq (template_guard_complete Σ ds translated wfΣ)) Σ raw valid ordinary erased hretro).
 Qed.
 
-From MetaRocq.SafeChecker Require Import TemplateDirectKernelEnvironment TemplateDeclarationUniformityEnvironment.
+From MetaRocq.SafeChecker Require Import TemplateDirectKernelEnvironment
+  TemplateDeclarationUniformity.
 Theorem check_template_kernel_environment_complete {cf:checker_flags}{gc:GuardChecker}
  {pc:PositivityCriterion}{pst:PositivityStable}{gcc:PCUICGuardSpecification.GuardCheckerCorrect}
  {tgc:TemplateGuardChecker}{tgco:TemplateGuardCoincide}{tgob:TemplateGuardObligations}

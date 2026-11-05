@@ -9,8 +9,8 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity.
 From MetaRocq.PCUIC.Typing Require Import PCUICContextConversionTyp PCUICClosedTyp.
 From MetaRocq.SafeChecker Require Import TemplateBidirectional TemplateAnnotationSearch
   TemplateMetadataCompleteness TemplateAnnotationCompleteness TemplateElaborationCompleteness
-  TemplateTypingCompleteness  TemplateGlobalApplicationCompleteness
-  TemplateFixpointCompleteness   PCUICPositivityAnnotations.
+  TemplateTypingCompleteness TemplateGlobalApplicationCompleteness TemplateFixpointCompleteness
+  PCUICNestedPositivitySpec.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.Template Require Ast.
 From Equations.Prop Require Import DepElim.

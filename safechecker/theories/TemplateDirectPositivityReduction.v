@@ -8,8 +8,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping
 From MetaRocq.PCUIC.Typing Require Import PCUICClosedTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICComputationalNormalSound.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
-From MetaRocq.SafeChecker Require Import TemplateConversion TemplateDirectPositivity PCUICPositivityTypedReduction
-  TemplateConversionFoundations TemplateConversionEnvironmentModel PCUICPositivityReduce.
+From MetaRocq.SafeChecker Require Import TemplateConversion TemplateDirectPositivity
+  PCUICNestedPositivitySpec TemplateConversionFoundations TemplateConversionEnvironmentModel.
 From Stdlib Require Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.

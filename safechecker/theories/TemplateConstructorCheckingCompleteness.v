@@ -17,7 +17,7 @@ From MetaRocq.SafeChecker Require Import  PCUICGuardAnnotationInterface
    PCUICTelescopeType PCUICAbstractUniverseIdentity
    PCUICArityContextTransport.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
-From MetaRocq.SafeChecker Require Import  PCUICPositivityAnnotations.
+From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySpec.
 From MetaRocq.Template Require Ast.
 From Stdlib Require Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".

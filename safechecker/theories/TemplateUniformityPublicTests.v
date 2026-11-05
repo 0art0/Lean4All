@@ -2,8 +2,9 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import BasicAst Universes.
 From MetaRocq.Template Require Import Loader Ast.
-From MetaRocq.SafeChecker Require Import TemplateNestedKernelEnvironmentTests
- TemplateDirectKernelEnvironment TemplateNestedKernelEnvironment TemplateDirectInductiveTests TemplateDirectArityTests TemplateGuardSpecification.
+From MetaRocq.SafeChecker Require Import TemplateNestedKernelTests TemplateDirectKernelEnvironment
+  TemplateNestedKernel TemplateDirectInductiveTests TemplateDirectArityTests
+  TemplateGuardSpecification.
 
 Inductive uniform_phantom (A:Set):Set:=uniform_phantom_intro.
 Inductive uniform_hidden (F:Set->Set):Set:=

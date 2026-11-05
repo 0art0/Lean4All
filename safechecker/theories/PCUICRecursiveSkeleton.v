@@ -5,7 +5,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction
   PCUICLiftSubst PCUICCumulativitySpec.
-From MetaRocq.SafeChecker Require Import PCUICPositivitySkeleton.
+From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySpec.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.

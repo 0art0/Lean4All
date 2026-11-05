@@ -7,11 +7,11 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification PCUICCumulativitySpec.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
-From MetaRocq.SafeChecker Require Import TemplateNestedInductiveCorrectness TemplateNestedInductiveCheck
- TemplateNestedInductiveTyping TemplateDirectKernelCore TemplateDirectInductiveCorrectness TemplateDirectInductiveCheck
- TemplateDirectEnvCheck TemplateDirectDeclarationCheck TemplateDirectCheck TemplateDirectCheckAcceptanceHelpers
- TemplateDirectConversionModel TemplateStagedEnvironment TemplateEnvUniverses TemplateEnvWalk
- TemplateNestedPositivityLinks.
+From MetaRocq.SafeChecker Require Import TemplateNestedInductive TemplateNestedPositivityLinks
+  TemplateDirectKernelCore TemplateDirectInductiveCorrectness TemplateDirectInductiveCheck
+  TemplateDirectEnvCheck TemplateDirectDeclarationCheck TemplateDirectCheck
+  TemplateDirectCheckAcceptanceHelpers TemplateDirectConversionModel TemplateStagedEnvironment
+  TemplateEnvUniverses TemplateEnvWalk.
 From Partial Require Import Util Partial.
 From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.

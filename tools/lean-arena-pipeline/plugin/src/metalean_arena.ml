@@ -63,7 +63,7 @@ let environment_checker () =
   match Sys.getenv_opt "METALEAN_CHECKER" with
   | None | Some "nested" | Some "direct" ->
     fun genv ->
-      let run = MC.TemplateNestedKernelEnvironment.run_template_nested_kernel_environment
+      let run = MC.TemplateNestedKernel.run_template_nested_kernel_environment
           MC.TemplateDirectUnguardedGuard.direct_unguarded_template_guard sprop genv in
       run.MC.Partial.value (Obj.repr ()) <> None
   | Some c -> CErrors.user_err Pp.(str "MetaLean: unknown METALEAN_CHECKER " ++ str c)

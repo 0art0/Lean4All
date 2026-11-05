@@ -1,8 +1,11 @@
 (* Distributed under the terms of the MIT license. *)
+
+(** * PCUICNativeTypingConversionCasePositivityTests *)
+
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import BasicAst.
 From MetaRocq.PCUIC Require Import PCUICNestedPositivity.
-From MetaRocq.SafeChecker Require Import PCUICNativeTypingReification PCUICNativeTypingPositivityTactics PCUICNativeTypingConversionFields.
+From MetaRocq.SafeChecker Require Import PCUICNativeTypingData PCUICNativeTypingTactics.
 
 Lemma native_cumul_Case_constructor_positive : forall marker,
  marker.(inductive_mind) <> native_owner.(inductive_mind) ->

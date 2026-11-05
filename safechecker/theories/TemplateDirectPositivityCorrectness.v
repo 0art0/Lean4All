@@ -9,7 +9,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate PCUICToTemplateOccurrence.
 From MetaRocq.SafeChecker Require Import TemplateDirectPositivity TemplateDirectPositivityReflection
   TemplateDirectPositivityTotal TemplateConversionSimulations TemplateConversionFoundations
-  TemplateConversionEnvironmentModel PCUICPositivityTypedReduction PartialFixpointGraph.
+  TemplateConversionEnvironmentModel PCUICNestedPositivitySpec PartialFixpointGraph.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".

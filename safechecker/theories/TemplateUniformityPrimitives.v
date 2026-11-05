@@ -6,10 +6,11 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst.
 From MetaRocq.Template Require Import Ast AstUtils TemplateBasicAst.
-From MetaRocq.SafeChecker Require Import TemplateNestedPositivity
- TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts
- TemplateConversionBackend TemplateDirectConversionModel PartialFixpoint.
+From MetaRocq.SafeChecker Require Import TemplateNestedPositivityChecker TemplateConversion
+  TemplateConversionPartial TemplateConversionTwoContexts TemplateConversionBackend
+  TemplateDirectConversionModel PartialFixpoint.
 From Partial Require Import Util Partial PFix.
+From Stdlib Require Extraction.
 Local Open Scope type_scope.
 
 Fixpoint nested_typed_uniform_with
@@ -75,3 +76,61 @@ Definition nested_typed_container_reader declarations environment(md:Ast.Env.mut
    (constraints_of_udecl md.(Ast.Env.ind_universes)) environment.(nested_global_constraints))
    environment.(nested_retroknowledge) (template_quot_names_of declarations) in
  @template_backend_run declarations universes(template_completed_backend declarations universes).
+
+(** [nested_memo f] is [f]. Extraction realises it as a pure memoisation of
+    the thunk, so that a prepared universe model is computed at most once per
+    checker run and only when a container read needs it. *)
+Definition nested_memo {A} (f:unit->A):unit->A:=f.
+Extract Constant nested_memo =>
+ "(fun f -> let cell = ref None in fun u -> match !cell with Some v -> v | None -> let v = f u in cell := Some v; v)".
+
+(** The universes a container reads with depend only on its universe
+    declaration. A checker run keeps one memoised model for the monomorphic
+    declaration and one for each polymorphic inductive of the environment, and
+    shares this cache across every container read;
+    [nested_typed_container_reader_shared_eq] shows the cached reader is the
+    reader above. *)
+Definition nested_typed_udecl_universes declarations environment(udecl:universes_decl):=
+ template_environment_universes(UnivConstraintSet.union
+   (constraints_of_udecl udecl) environment.(nested_global_constraints))
+   environment.(nested_retroknowledge) (template_quot_names_of declarations).
+Fixpoint nested_typed_polymorphic_udecls(declarations:Ast.Env.global_declarations):list universes_decl:=
+ match declarations with
+ | []=>[]
+ | (_,Ast.Env.InductiveDecl md)::declarations=>
+   match md.(Ast.Env.ind_universes) with
+   | Monomorphic_ctx=>nested_typed_polymorphic_udecls declarations
+   | Polymorphic_ctx _ as udecl=>udecl::nested_typed_polymorphic_udecls declarations end
+ | _::declarations=>nested_typed_polymorphic_udecls declarations end.
+Definition nested_typed_universe_cache declarations environment:=
+ map(fun udecl=>(udecl,nested_memo(fun _=>nested_typed_udecl_universes declarations environment udecl)))
+   (Monomorphic_ctx::nested_typed_polymorphic_udecls declarations).
+Fixpoint nested_typed_universe_lookup(udecl:universes_decl)
+ (cache:list(universes_decl*(unit->template_universe_comparison))):option(unit->template_universe_comparison):=
+ match cache with
+ | []=>None
+ | (key,universes)::cache=>if eqb udecl key then Some universes else nested_typed_universe_lookup udecl cache end.
+Definition nested_typed_container_reader_shared declarations environment shared
+ (md:Ast.Env.mutual_inductive_body):=
+ match nested_typed_universe_lookup md.(Ast.Env.ind_universes) shared with
+ | Some prepared=>let universes:=prepared tt in
+   @template_backend_run declarations universes(template_completed_backend declarations universes)
+ | None=>nested_typed_container_reader declarations environment md end.
+Lemma nested_typed_universe_lookup_cache declarations environment udecls udecl prepared:
+ nested_typed_universe_lookup udecl
+   (map(fun udecl=>(udecl,nested_memo(fun _=>nested_typed_udecl_universes declarations environment udecl)))udecls)
+   = Some prepared ->
+ prepared tt = nested_typed_udecl_universes declarations environment udecl.
+Proof.
+ induction udecls as [|key udecls ih];cbn;[discriminate|].
+ destruct (eqb_spec udecl key) as [->|_];[now intros [= <-]|exact ih].
+Qed.
+Lemma nested_typed_container_reader_shared_eq declarations environment md:
+ nested_typed_container_reader_shared declarations environment
+   (nested_typed_universe_cache declarations environment) md =
+ nested_typed_container_reader declarations environment md.
+Proof.
+ unfold nested_typed_container_reader_shared, nested_typed_universe_cache.
+ destruct nested_typed_universe_lookup as [prepared|] eqn:found;[|reflexivity].
+ apply nested_typed_universe_lookup_cache in found. cbv zeta. now rewrite found.
+Qed.

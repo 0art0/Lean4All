@@ -9,8 +9,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateStagedEnvironment TemplateDirectInductiveCheck
   TemplateDirectBlockConstructors TemplateDirectBlockPositivity TemplateDirectProjectionFields
-  PCUICTelescopeType PCUICPositivityPreservation TemplateDirectArityCheck
-  TemplateDirectInductiveSorts TemplateConversionEnvironmentModel PartialFixpointGraph.
+  PCUICTelescopeType PCUICNestedPositivitySpec TemplateDirectArityCheck TemplateDirectInductiveSorts
+  TemplateConversionEnvironmentModel PartialFixpointGraph.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICNormalCertificate.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool Program.Equality Lia.

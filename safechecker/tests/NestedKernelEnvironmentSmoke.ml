@@ -14,7 +14,7 @@ let check label expected computation =
   else Printf.printf "PASS %s\n%!" label
 
 let run () =
-  let open TemplateNestedKernelEnvironmentTests in
+  let open TemplateNestedKernelTests in
   check "nested environment: container field" true (nested_env_run nested_env_positive);
   check "nested environment: repeated container" true (nested_env_run nested_env_repeated);
   check "nested environment: negative field rejected" false (nested_env_run nested_env_negative);

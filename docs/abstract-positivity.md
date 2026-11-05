@@ -152,7 +152,7 @@ mutual encoding needs: captured binders become indices of the specialized
 copies and may not depend on earlier recursive arguments. The executable
 checkers thread the flags through their requests (`rec` after `bound`) and
 gate openings with `nested_template_capture_free`; soundness relates `rec`
-to `nested_rec_flags Σ Γ` (`TemplateNestedPositivityCaptureBridge.v`), the
+to `nested_rec_flags Σ Γ` (`TemplateNestedPositivityChecker.v` (section `TemplateNestedPositivityCaptureBridge`)), the
 ordinary completeness lemmas hold for any flags, and the transports take the
 flags of both contexts as a hypothesis. PCUIC typing still satisfies the
 condition (the native witnesses prove it with `capture_compute`, which probes
@@ -168,7 +168,7 @@ decreases by itself (higher-order parameters, type-level recursion on value
 parameters), and the semantic computability route amounts to a normalization
 proof for fixpoint-free PCUIC. The checker therefore enforces the decrease.
 
-- `TemplateNestedPositivityPathOrder.v` erases a container boundary
+- `TemplateNestedPositivityChecker.v` (section `TemplateNestedPositivityPathOrder`) erases a container boundary
   `tInd C u args` to a tree: inductives and constants are ranked by their
   environment position, inductive arguments are kept only at parameters whose
   declared type ends in a sort, and value arguments and indices become leaves.
@@ -179,13 +179,16 @@ proof for fixpoint-free PCUIC. The checker therefore enforces the decrease.
   strictly below the bound (`nested_bound_admits`) and the opened fields are
   inspected with that boundary as their new bound; computation steps keep it.
 - `nested_opening_frontier_wf` / `nested_typed_opening_frontier_wf` prove the
-  opening frontier well-founded for every request, which gives the unconditional block domains
-  (`nested_checked_block_domain`, `nested_typed_checked_block_domain`); the
+  opening frontier well-founded for every request, which gives the unconditional typed block
+  domain (`nested_typed_checked_block_domain`); the
   premise itself is gone.
 - Completeness assumes positivity derivations whose openings decrease; this is
   folded into the fixpoint-free conditions (`nested_block_fixfree`,
-  `nested_env_fixfree`). A prototype run on the native PCUIC typing block
-  accepted all constructors (462 openings, no violation).
+  `nested_env_fixfree`). The extracted typed worker accepts all 15 constructors of
+  the native PCUIC typing block (`tools/test-nested-positivity.py`); this is an
+  extracted run, while the Rocq-level evidence that `typing` satisfies the
+  comparison specification is in the `PCUICNativeTyping*PositivityTests.v`
+  witness files.
 
 The correctness of the termination argument does not depend on the erasure;
 the erasure only determines which nested blocks remain accepted.

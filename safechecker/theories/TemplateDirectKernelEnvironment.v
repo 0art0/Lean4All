@@ -9,8 +9,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Export TemplateDirectKernelCore.
 From MetaRocq.SafeChecker Require Import TemplateDeclarationUniformityKernel
- TemplateDeclarationUniformityEnvironment TemplateGuardSpecification TemplateDirectCheck
- TemplateDirectKernelCore TemplateNestedInductiveCheck TemplateNestedPositivityLinks.
+  TemplateDeclarationUniformity TemplateGuardSpecification TemplateDirectCheck
+  TemplateDirectKernelCore TemplateNestedPositivityLinks.
 From Partial Require Import Util Partial.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
