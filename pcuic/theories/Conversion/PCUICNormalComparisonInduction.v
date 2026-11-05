@@ -477,15 +477,21 @@ Proof.
   now rw subst_context_nil in commutes.
 Qed.
 
+(** A substitution keeps the lifts at the head of a type and the inductive
+    under them ([check_one_fix] reads the domain through them). *)
+Lemma comparison_strip_up_subst_destInd σ k t x :
+  destInd (strip_up t) = Some x -> destInd (strip_up (subst σ k t)) = Some x.
+Proof. induction t => //=. Qed.
+
 Lemma comparison_smashed_telescope_inductive T :
-  forall σ args k selected d ind u params,
+  forall σ args k selected d ind u,
   nth_error (List.rev (smash_context [] (decompose_prod_assum [] T).1)) k = Some d ->
   nth_error args k = Some selected ->
-  subst σ k d.(decl_type) = tInd ind u params ->
-  ∑ params', instantiated_telescope_argument (subst σ 0 T) args k selected
-    (tInd ind u params').
+  destInd (strip_up (subst σ k d.(decl_type))) = Some (ind, u) ->
+  ∑ D, instantiated_telescope_argument (subst σ 0 T) args k selected D ×
+    destInd (strip_up D) = Some (ind, u).
 Proof.
-  induction T; intros σ apps slot chosen decl head instance parameters lookup argument domain;
+  induction T; intros σ apps slot chosen decl head instance lookup argument domain;
     cbn [decompose_prod_assum] in lookup; try (destruct slot; discriminate lookup).
   - rw decompose_prod_assum_ctx in lookup.
     destruct (decompose_prod_assum [] T2) as [ctx result] eqn:telescope.
@@ -494,16 +500,16 @@ Proof.
       [rw nth_error_nil in argument; discriminate argument|].
     destruct slot as [|slot]; cbn in argument, lookup.
     + injection argument as <-. injection lookup as <-. cbn in domain.
-      exists parameters. cbn [subst]. rw domain. constructor.
-    + assert (nextDomain : subst (a.(aa_arg) :: σ) slot decl.(decl_type) =
-          tInd head instance (map (subst [a.(aa_arg)] slot) parameters)).
+      eexists. split; [cbn [subst]; constructor|exact domain].
+    + assert (nextDomain : destInd (strip_up (subst (a.(aa_arg) :: σ) slot decl.(decl_type))) =
+          Some (head, instance)).
       { rw (subst_app_simpl [a.(aa_arg)] σ slot decl.(decl_type)).
         cbn [length]. replace (slot + 1)%nat with (S slot) by lia.
-        rw domain. reflexivity. }
-      destruct (IHT2 _ _ _ _ _ _ _ _ lookup argument nextDomain) as [params next].
-      exists params. cbn [subst]. apply ita_next.
+        now apply comparison_strip_up_subst_destInd. }
+      destruct (IHT2 _ _ _ _ _ _ _ lookup argument nextDomain) as [D [next headed]].
+      exists D. split; [|exact headed]. cbn [subst]. apply ita_next.
       change (instantiated_telescope_argument
-        (subst [a.(aa_arg)] 0 (subst σ 1 T2)) apps slot chosen (tInd head instance params)).
+        (subst [a.(aa_arg)] 0 (subst σ 1 T2)) apps slot chosen D).
       rw -(subst_app_simpl [a.(aa_arg)] σ 0 T2). exact next.
   - rw decompose_prod_assum_ctx in lookup.
     destruct (decompose_prod_assum [] T3) as [ctx result] eqn:telescope.
@@ -512,10 +518,10 @@ Proof.
       as [original [raw same]]. subst decl.
     cbn [subst_decl map_decl] in domain.
     rw comparison_subst_let in domain.
-    destruct (IHT3 _ _ _ _ _ _ _ _ raw argument domain) as [params next].
-    exists params. cbn [subst]. apply ita_let.
+    destruct (IHT3 _ _ _ _ _ _ _ raw argument domain) as [D [next headed]].
+    exists D. split; [|exact headed]. cbn [subst]. apply ita_let.
     change (instantiated_telescope_argument
-      (subst [subst σ 0 T1] 0 (subst σ 1 T3)) apps slot chosen (tInd head instance params)).
+      (subst [subst σ 0 T1] 0 (subst σ 1 T3)) apps slot chosen D).
     rw -(subst_app_simpl [subst σ 0 T1] σ 0 T3). exact next.
 Qed.
 
@@ -606,10 +612,10 @@ Proof.
   split; assumption.
 Qed.
 
-Lemma comparison_check_one_fix_domain {decl argument ind u params} :
+Lemma comparison_check_one_fix_domain {decl argument ind u} :
   nth_error (List.rev (smash_context [] (decompose_prod_assum [] decl.(dtype)).1))
     decl.(rarg) = Some argument ->
-  argument.(decl_type) = tInd ind u params ->
+  destInd (strip_up argument.(decl_type)) = Some (ind, u) ->
   check_one_fix decl = Some ind.(inductive_mind).
 Proof.
   intros lookup domain. destruct decl as [name ty body recursive sort].
@@ -640,14 +646,14 @@ Proof.
   repeat split; assumption.
 Qed.
 
-(** The guard checker selects an assumption with a syntactic inductive type
-    in the smashed declared telescope. Its annotations need no recovery. *)
+(** The guard checker selects an assumption whose type is a syntactic
+    inductive type under lifts in the smashed declared telescope. *)
 Lemma comparison_wf_fixpoint_domain {defs idx decl} :
   wf_fixpoint Σ defs -> nth_error defs idx = Some decl ->
-  ∑ argument ind u params,
+  ∑ argument ind u,
     nth_error (List.rev (smash_context [] (decompose_prod_assum [] decl.(dtype)).1))
       decl.(rarg) = Some argument ×
-    argument.(decl_type) = tInd ind u params.
+    destInd (strip_up argument.(decl_type)) = Some (ind, u).
 Proof.
   unfold wf_fixpoint, wf_fixpoint_gen.
   move/andP => [_ guarded] selected.
@@ -662,9 +668,9 @@ Proof.
   cbn in checked |- *.
   destruct (nth_error (List.rev (smash_context [] ctx)) recursive)
     as [argument|] eqn:domain; [|discriminate checked].
-  destruct argument.(decl_type) eqn:inductive;
-    cbn [destInd] in checked; try discriminate checked.
-  exists argument, ind, ui, args. split; [reflexivity|exact inductive].
+  destruct (destInd (strip_up argument.(decl_type))) as [[ind u]|] eqn:inductive;
+    [|discriminate checked].
+  exists argument, ind, u. split; [reflexivity|exact inductive].
 Qed.
 
 (** The guard's lookup and the application lookup select the same domain
@@ -672,23 +678,35 @@ Qed.
 Theorem comparison_wf_fixpoint_argument_path {defs idx decl args selected} :
   wf_fixpoint Σ defs -> nth_error defs idx = Some decl ->
   nth_error args decl.(rarg) = Some selected ->
-  ∑ ind u params, instantiated_telescope_argument decl.(dtype) args decl.(rarg)
-    selected (tInd ind u params) ×
+  ∑ ind u D, instantiated_telescope_argument decl.(dtype) args decl.(rarg)
+    selected D × destInd (strip_up D) = Some (ind, u) ×
     check_recursivity_kind (lookup_env Σ) ind.(inductive_mind) Finite = true ×
     check_no_projections (lookup_env Σ) ind.(inductive_mind) = true.
 Proof.
   intros guarded definition argument.
   destruct (comparison_wf_fixpoint_domain guarded definition)
-    as [domain [ind [u [params [lookup inductive]]]]].
-  assert (substituted : subst [] decl.(rarg) domain.(decl_type) = tInd ind u params).
+    as [domain [ind [u [lookup inductive]]]].
+  assert (substituted : destInd (strip_up (subst [] decl.(rarg) domain.(decl_type))) =
+    Some (ind, u)).
   { now rw subst_empty inductive. }
   destruct (comparison_smashed_telescope_inductive decl.(dtype) [] args decl.(rarg)
-    selected domain ind u params lookup argument substituted) as [actual path].
+    selected domain ind u lookup argument substituted) as [actual [path headed]].
   rw subst_empty in path.
   pose proof (comparison_check_one_fix_domain lookup inductive) as checked.
   destruct (comparison_wf_fixpoint_selected_checks guarded definition checked)
     as [finite nonrecord].
-  exists ind, u, actual. exact (path, (finite, nonrecord)).
+  exists ind, u, actual. exact (path, (headed, (finite, nonrecord))).
+Qed.
+
+(** A term typed at a lift of [A] is typed at [A] ([type_Lower]). *)
+Lemma comparison_typing_strip_up {Γ t D} :
+  typing Σ Γ t D -> typing Σ Γ t (strip_up D).
+Proof.
+  induction D in t |- *; intros typed; cbn [strip_up]; try exact typed.
+  apply IHD3.
+  destruct (annotated_typing_boundary typed) as [sD sorted].
+  destruct (inversion_tUp sorted) as (code & target & order).
+  exact (type_Lower _ _ _ _ _ _ typed code target order).
 Qed.
 
 (** A certified application supplies typing for the recursive argument at
@@ -703,9 +721,11 @@ Theorem comparison_wf_fixpoint_argument_typing {defs idx decl Γ args selected n
 Proof.
   intros guarded definition argument spine.
   destruct (comparison_wf_fixpoint_argument_path guarded definition argument)
-    as [ind [u [params [path [finite nonrecord]]]]].
-  exists ind, u, params.
-  exact (comparison_spine_declared_argument path _ _ _ _ spine, (finite, nonrecord)).
+    as [ind [u [D [path [headed [finite nonrecord]]]]]].
+  pose proof (comparison_typing_strip_up
+    (comparison_spine_declared_argument path _ _ _ _ spine)) as typed.
+  destruct (strip_up D) eqn:stripped; cbn [destInd] in headed; try discriminate headed.
+  noconf headed. exists ind, u, args0. exact (typed, (finite, nonrecord)).
 Qed.
 
 (** The guard's two forms are strict children of the case form. Comparing
@@ -765,7 +785,7 @@ Proof.
       split.
       * eapply cumul_ctx_inst_impl; [exact parameters|].
         intros x y T comparison. exact (normal_ctx_bridge_cumul wfΣ bridge comparison).
-      * exact (instances, (contexts, normal_ctx_bridge_cumul_app bridge returns)).
+      * exact (instances, (contexts, normal_ctx_bridge_chain_app bridge returns)).
     + exact (normal_ctx_bridge_cumul wfΣ bridge scrutinee).
     + eapply All3_impl; [exact branches|].
       intros br br' T [contexts bodies].
@@ -776,11 +796,11 @@ Proof.
     + exact (normal_ctx_bridge_cumul wfΣ bridge scrutinees).
   - apply dna_fix. eapply All2_impl; [exact blocks|].
     intros d d' [types [bodies rest]].
-    exact (normal_ctx_bridge_cumul wfΣ bridge types,
+    exact ((normal_ctx_bridge_chain_app (Θ := []) bridge types : Chain Σ Γ _ _),
       (normal_ctx_bridge_cumul_app bridge bodies, rest)).
   - apply dna_cofix. eapply All2_impl; [exact blocks|].
     intros d d' [types [bodies rest]].
-    exact (normal_ctx_bridge_cumul wfΣ bridge types,
+    exact ((normal_ctx_bridge_chain_app (Θ := []) bridge types : Chain Σ Γ _ _),
       (normal_ctx_bridge_cumul_app bridge bodies, rest)).
   - apply dna_prim. destruct prims as [i|f|st|a a' hu hty hdef hvals].
     1-3: constructor.

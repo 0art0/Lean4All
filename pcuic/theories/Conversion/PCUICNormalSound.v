@@ -6053,6 +6053,48 @@ Proof.
     hm hwL hwR hall).
 Qed.
 
+(** The same bridges when the two declared types are only chain related, as
+    block types compared up to lifts are ([cumul_fix_up], note 37). *)
+Lemma normal_ctx_bridge_fix_context_gen_chain {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
+    {Σ : global_env_ext} (wfΣ : wf Σ) Γ Δ :
+  forall mfix mfix' Θ Θ',
+  normal_ctx_bridge Σ (Γ ,,, Θ) (Δ ,,, Θ') ->
+  wf_local Σ (Γ ,,, Θ ,,, fix_context_gen #|Θ| mfix) ->
+  wf_local Σ (Δ ,,, Θ' ,,, fix_context_gen #|Θ| mfix') ->
+  All2 (fun d d' => Chain Σ Γ d.(dtype) d'.(dtype)) mfix mfix' ->
+  normal_ctx_bridge Σ (Γ ,,, Θ ,,, fix_context_gen #|Θ| mfix)
+    (Δ ,,, Θ' ,,, fix_context_gen #|Θ| mfix').
+Proof.
+  induction mfix as [|d ds ih];
+    intros mfix' Θ Θ' hm hwL hwR hall.
+  - depelim hall. exact hm.
+  - depelim hall.
+    rw app_context_fix_context_gen_cons in hwL.
+    rw app_context_fix_context_gen_cons in hwR.
+    pose proof (hwdL := wf_local_app_l _ _ _ hwL).
+    pose proof (hwdR := wf_local_app_l _ _ _ hwR).
+    pose proof (hwΓΘ := (All_local_env_tip hwdL).1).
+    pose proof (cty' := chain_weakening_0 wfΣ (Γ' := Θ) hwΓΘ c).
+    pose proof (hmStep := normal_ctx_bridge_vass_chain wfΣ hm hwdL hwdR cty').
+    rw !app_context_fix_context_gen_cons.
+    exact (ih l' (Θ ,, vass d.(dname) d.(dsort) (lift0 #|Θ| d.(dtype)))
+      (Θ' ,, vass y.(dname) y.(dsort) (lift0 #|Θ| y.(dtype)))
+      hmStep hwL hwR hall).
+Qed.
+
+Theorem normal_ctx_bridge_fix_context_chain {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
+    {Σ : global_env_ext} (wfΣ : wf Σ) Γ Δ mfix mfix' :
+  normal_ctx_bridge Σ Γ Δ ->
+  wf_local Σ (Γ ,,, fix_context mfix) ->
+  wf_local Σ (Δ ,,, fix_context mfix') ->
+  All2 (fun d d' => Chain Σ Γ d.(dtype) d'.(dtype)) mfix mfix' ->
+  normal_ctx_bridge Σ (Γ ,,, fix_context mfix) (Δ ,,, fix_context mfix').
+Proof.
+  intros hm hwL hwR hall.
+  exact (normal_ctx_bridge_fix_context_gen_chain wfΣ Γ Δ mfix mfix' [] []
+    hm hwL hwR hall).
+Qed.
+
 (** Two block walks whose forms agree compare definition by definition, which
     is what [cumul_mfixpoint] asks.  The bridge for the block's own context is
     a parameter, since [fix_context] is computed from the list compared. *)

@@ -72,11 +72,7 @@ Definition obind {A B} (o : option A) (f : A -> option B) : option B :=
     lifts, which only record that a type is used at a larger sort.  [strip_up]
     removes the lifts at the head of a type; [strip_up_s] also returns the
     sort of what is under them, [s] being the sort of [t]. *)
-Fixpoint strip_up (t : term) : term :=
-  match t with
-  | tUp _ _ A => strip_up A
-  | _ => t
-  end.
+Notation strip_up := PCUICCumulativitySpec.strip_up (only parsing).
 
 Fixpoint strip_up_s (t : term) (s : sort) : term * sort :=
   match t with
