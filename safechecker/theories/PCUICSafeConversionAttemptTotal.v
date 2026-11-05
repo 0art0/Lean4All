@@ -114,8 +114,8 @@ Proof.
         change (tApp na' sa' sb' dom' cod' f' arg') with (mkApp (mk_app_annot na' sa' sb' dom' cod' arg') f') in agree;
         unfold PCUICNormalSyntax.isFixApp in agree |- *;
         rewrite head_tapp, head_mkApps in agree; cbn in agree; exact (eq_sym agree));
-     assert (present : app_annotations_compatible (Σ := Σ) n6.(aa_name) n6.(aa_sdom) n6.(aa_scod) na' sa' sb' = true) by
-       (destruct (app_annotations_compatible (Σ := Σ) n6.(aa_name) n6.(aa_sdom) n6.(aa_scod) na' sa' sb') eqn:missing; [reflexivity|exfalso];
+     assert (present : app_annotations_compatible n6.(aa_name) n6.(aa_sdom) n6.(aa_scod) na' sa' sb' = true) by
+       (destruct (app_annotations_compatible n6.(aa_name) n6.(aa_sdom) n6.(aa_scod) na' sa' sb') eqn:missing; [reflexivity|exfalso];
         assert (rejected : reject_application_annotations ht hu <> None) by
           (unfold reject_application_annotations; cbn beta iota zeta;
            eapply boolean_false_check_progress; [exact missing|intros; discriminate]);
@@ -150,8 +150,8 @@ Proof.
         change (tApp na' sa' sb' dom' cod' f' arg') with (mkApp (mk_app_annot na' sa' sb' dom' cod' arg') f') in agree;
         unfold PCUICNormalSyntax.isFixApp in agree |- *;
         rewrite head_tapp, head_mkApps in agree; cbn in agree; exact (eq_sym agree));
-     assert (present : app_annotations_compatible (Σ := Σ) n5.(aa_name) n5.(aa_sdom) n5.(aa_scod) na' sa' sb' = true) by
-       (destruct (app_annotations_compatible (Σ := Σ) n5.(aa_name) n5.(aa_sdom) n5.(aa_scod) na' sa' sb') eqn:missing; [reflexivity|exfalso];
+     assert (present : app_annotations_compatible n5.(aa_name) n5.(aa_sdom) n5.(aa_scod) na' sa' sb' = true) by
+       (destruct (app_annotations_compatible n5.(aa_name) n5.(aa_sdom) n5.(aa_scod) na' sa' sb') eqn:missing; [reflexivity|exfalso];
         assert (rejected : reject_application_annotations ht hu <> None) by
           (unfold reject_application_annotations; cbn beta iota zeta;
            eapply boolean_false_check_progress; [exact missing|intros; discriminate]);
@@ -196,8 +196,8 @@ Proof.
    | ∥ typing _ _ (tApp ?na' ?sa' ?sb' ?dom' ?cod' ?f' ?arg') _ ∥ =>
      assert (ownNonfix : PCUICNormalSyntax.isFixApp f' = false) by
        (rewrite <- (neutral_heads_fix_agree f f' heads); exact e);
-     assert (present : app_annotations_compatible (Σ := Σ) na sA sB na' sa' sb' = true) by
-       (destruct (app_annotations_compatible (Σ := Σ) na sA sB na' sa' sb') eqn:missing; [reflexivity|exfalso];
+     assert (present : app_annotations_compatible na sA sB na' sa' sb' = true) by
+       (destruct (app_annotations_compatible na sA sB na' sa' sb') eqn:missing; [reflexivity|exfalso];
         assert (rejected : reject_application_annotations ht hu <> None) by
           (unfold reject_application_annotations; cbn beta iota zeta;
            eapply boolean_false_check_progress; [exact missing|intros; discriminate]);
@@ -381,7 +381,7 @@ Proof.
        exact (try_origin_products_optional_total w inj quot norm comp p na sA sB A0 B na' sa' sb' dom' cod' S S'
          eq_refl eq_refl eq_refl eq_refl annots sortsA wA wA' sortsB wB wB' mode np sup next later_total no_products)
      end.
-   + assert (compatible : app_annotations_compatible (Σ := Σ) na sA sB na' sa' sb' = true).
+   + assert (compatible : app_annotations_compatible na sA sB na' sa' sb' = true).
      { unfold app_annotations_compatible.
        destruct (eq_binder_annot_dec na na') as [_|different];
          [|exfalso; apply different; unfold eq_binder_annot; exact (eqb_eq _ _ names)].

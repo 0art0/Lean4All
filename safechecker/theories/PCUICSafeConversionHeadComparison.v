@@ -18,7 +18,7 @@ Lemma try_origin_function_optional_total (guards : typed_view_attempt (Σ := Σ)
  (shape : parent.(origin_request).(problem_type) = tProd na sa sb dom cod)
  (own_shape : parent.(request_origin).(origin_type) = tProd na' sa' sb' dom' cod')
  (annots : eq_binder_annot na na')
- (sortsA : compare_sort Σ Conv sa sa') (wsA : wf_sort Σ sa) (wsA' : wf_sort Σ sa')
+ (sortsA : relevance_of_sort sa = relevance_of_sort sa') (wsA : wf_sort Σ sa) (wsA' : wf_sort Σ sa')
  (sortsB : relevance_of_sort sb = relevance_of_sort sb') (wsB : wf_sort Σ sb) (wsB' : wf_sort Σ sb')
  (value : parent.(origin_request).(problem_kind) = CompareValue)
  (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false)
@@ -205,7 +205,7 @@ Lemma try_application_components_with_origins_total
     (hl : ∥ typing Σ Γ (tApp na sa sb dom cod f a) T ∥)
     (hr : ∥ typing Σ Γ (tApp na' sa' sb' dom' cod' f' a') T ∥)
     {Δ R} (own : ∥ typing Σ Δ (tApp na' sa' sb' dom' cod' f' a') R ∥)
-    (contexts : ∥ conv_ctx Σ Γ Δ ∥)
+    (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥)
     (annots : eq_binder_annot na na')
     (sortsA : compare_sort Σ Conv sa sa') (wsA : wf_sort Σ sa) (wsA' : wf_sort Σ sa')
     (sortsB : compare_sort Σ Conv sb sb') (wsB : wf_sort Σ sb) (wsB' : wf_sort Σ sb')
@@ -511,7 +511,7 @@ Qed.
 Lemma neutral_type_positive_in_context Γ Δ A s
  (typed : ∥ typing Σ Γ A (tSort s) ∥) (ownTyped : ∥ typing Σ Δ A (tSort s) ∥)
  (head : ∥ TypingCertificates.whne Σ Γ A ∥)
- (nonproof : Sort.is_sprop s = false) (contexts : ∥ conv_ctx Σ Γ Δ ∥) :
+ (nonproof : Sort.is_sprop s = false) (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥) :
  ∥ declarative_positive_type Σ Δ A ∥.
 Proof.
  assert (ownHead : ∥ TypingCertificates.whne Σ Δ A ∥).
@@ -1133,20 +1133,24 @@ Lemma try_chained_application_components_with_origins_total
     (hl : ∥ typing Σ Γ (tApp na sa sb dom cod f a) T ∥)
     (hr : ∥ typing Σ Γ (tApp na' sa' sb' dom' cod' f' a') T ∥)
     {Δ R} (own : ∥ typing Σ Δ (tApp na' sa' sb' dom' cod' f' a') R ∥)
-    (contexts : ∥ conv_ctx Σ Γ Δ ∥)
+    (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥)
     (annots : eq_binder_annot na na')
-    (sortsAb : normal_sort_eqb Σ sa sa' = true)
+    (relA : relevance_of_sort sa = relevance_of_sort sa')
     (compare : forall q (origin : view_problem_origin q),
       application_request_component Γ na sa sb dom cod f a q ->
       application_origin_component Δ na' sa' sb' dom' cod' f' a' q origin -> option (retained_view_result q))
+    (elCompareD : ∥ typing Σ Γ dom (tSort sa) ∥ -> ∥ typing Σ Δ dom' (tSort sa') ∥ ->
+      ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥ ->
+      option (conversion_result (∥ Chain Σ Γ dom dom' ∥)))
     (elCompare : ∥ typing Σ (Γ ,, vass na sa dom) cod (tSort sb) ∥ ->
       ∥ typing Σ (Δ ,, vass na' sa' dom') cod' (tSort sb') ∥ ->
-      ∥ conv_ctx Σ (Γ ,, vass na sa dom) (Δ ,, vass na' sa' dom') ∥ ->
+      ∥ EC.ctx_moves (Σ := Σ) (Γ ,, vass na sa dom) (Δ ,, vass na' sa' dom') ∥ ->
       option (conversion_result (∥ Chain Σ (Γ ,, vass na sa dom) cod cod' ∥)))
     (compare_total : forall q o l r, compare q o l r <> None)
+    (elD_total : forall l r c, elCompareD l r c <> None)
     (el_total : forall l r c, elCompare l r c <> None) :
- try_chained_application_components_with_origins wfΣ hInj hNorm hComparison hl hr own contexts annots sortsAb
-   compare elCompare <> None.
+ try_chained_application_components_with_origins wfΣ hInj hNorm hComparison hl hr own contexts annots relA
+   compare elCompareD elCompare <> None.
 Proof.
  unfold try_chained_application_components_with_origins.
  cbv beta iota zeta.
@@ -1156,6 +1160,11 @@ Proof.
      let result := fresh "result" in let computed := fresh "computed" in
      destruct (compare q o l r) as [result|] eqn:computed;
      [|exfalso; exact (compare_total q o l r computed)] end
+ | lazymatch goal with
+   | |- context [elCompareD ?l ?r ?c] =>
+     let result := fresh "result" in let computed := fresh "computed" in
+     destruct (elCompareD l r c) as [result|] eqn:computed;
+     [|exfalso; exact (elD_total l r c computed)] end
  | lazymatch goal with
    | |- context [elCompare ?l ?r ?c] =>
      let result := fresh "result" in let computed := fresh "computed" in
@@ -1176,7 +1185,7 @@ Lemma try_origin_neutral_application_chained_total (parent : origin_view_problem
  (left_shape : parent.(origin_request).(problem_left) = tApp na sa sb dom cod f arg)
  (right_shape : parent.(origin_request).(problem_right) = tApp na' sa' sb' dom' cod' f' arg')
  (mismatch : binder_sorts_agree (Σ := Σ) na sa sb na' sa' sb' = None)
- (compatible : app_annotations_compatible (Σ := Σ) na sa sb na' sa' sb' = true)
+ (compatible : app_annotations_compatible na sa sb na' sa' sb' = true)
  (nonfix : PCUICNormalSyntax.isFixApp f = false) (nonfix' : PCUICNormalSyntax.isFixApp f' = false)
  (neutral : parent.(origin_request).(problem_kind) = CompareNeutral)
  (supported : origin_forest_supported parent)
@@ -1197,19 +1206,20 @@ Proof.
    as [[annots' [sortsA' [wA [wA' [sortsB' [wB wB']]]]]]|]; [discriminate mismatch|].
  eapply boolean_check_progress; [exact compatible|intro compatibility].
  cbv beta iota zeta.
- destruct (app_annotations_compatible_parts compatibility) as [annots sortsAb].
+ destruct (app_annotations_compatible_parts compatibility) as [annots relA].
  eapply boolean_false_check_progress; [exact nonfix|intro fixEvidence].
  eapply boolean_false_check_progress; [exact nonfix'|intro ownFixEvidence].
  cbv beta iota zeta.
  lazymatch goal with
- | |- context [try_chained_application_components_with_origins ?w ?wi ?wn ?wc ?hl ?hr ?ho ?ctx ?ann ?sAb ?compare ?elc] =>
+ | |- context [try_chained_application_components_with_origins ?w ?wi ?wn ?wc ?hl ?hr ?ho ?ctx ?ann ?sAb ?compare ?eld ?elc] =>
    let result := fresh "result" in let computed := fresh "computed" in
-   destruct (try_chained_application_components_with_origins w wi wn wc hl hr ho ctx ann sAb compare elc)
+   destruct (try_chained_application_components_with_origins w wi wn wc hl hr ho ctx ann sAb compare eld elc)
      as [result|] eqn:computed;
    [destruct result as [yes|[error no]]; discriminate|exfalso;
-    eapply (try_chained_application_components_with_origins_total hl hr ho ctx ann sAb compare elc);
+    eapply (try_chained_application_components_with_origins_total hl hr ho ctx ann sAb compare eld elc);
     [intros q origin left right;
      lazymatch goal with |- later ?child ?lower <> None => exact (later_total child lower) end
+    |intros l r c; cbv beta; lazymatch goal with |- el_compare ?w ?i ?h ?n ?c ?g ?p ?sp ?l ?st ?bl ?acc <> None => exact (el_compare_total w i h n c g p sp l later_total st bl acc) end
     |intros l r c; cbv beta; lazymatch goal with |- el_compare ?w ?i ?h ?n ?c ?g ?p ?sp ?l ?st ?bl ?acc <> None => exact (el_compare_total w i h n c g p sp l later_total st bl acc) end
     |exact computed]]
  end.
@@ -1226,20 +1236,24 @@ Lemma try_chained_product_components_with_origins_total
     (hl : ∥ typing Σ Γ (tProd na sa sb dom cod) (tSort S) ∥)
     (hr : ∥ typing Σ Γ (tProd na' sa' sb' dom' cod') (tSort S) ∥)
     {Δ R} (own : ∥ typing Σ Δ (tProd na' sa' sb' dom' cod') R ∥)
-    (contexts : ∥ conv_ctx Σ Γ Δ ∥)
+    (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥)
     (annots : eq_binder_annot na na')
-    (sortsAb : normal_sort_eqb Σ sa sa' = true)
+    (relA : relevance_of_sort sa = relevance_of_sort sa')
     (compare : forall q (origin : view_problem_origin q),
       product_request_component Γ na sa sb dom cod q ->
       product_origin_component Δ na' sa' sb' dom' cod' q origin -> option (view_problem_result q))
+    (elCompareD : ∥ typing Σ Γ dom (tSort sa) ∥ -> ∥ typing Σ Δ dom' (tSort sa') ∥ ->
+      ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥ ->
+      option (conversion_result (∥ Chain Σ Γ dom dom' ∥)))
     (elCompare : ∥ typing Σ (Γ ,, vass na sa dom) cod (tSort sb) ∥ ->
       ∥ typing Σ (Δ ,, vass na' sa' dom') cod' (tSort sb') ∥ ->
-      ∥ conv_ctx Σ (Γ ,, vass na sa dom) (Δ ,, vass na' sa' dom') ∥ ->
+      ∥ EC.ctx_moves (Σ := Σ) (Γ ,, vass na sa dom) (Δ ,, vass na' sa' dom') ∥ ->
       option (conversion_result (∥ Chain Σ (Γ ,, vass na sa dom) cod cod' ∥)))
     (compare_total : forall q o l r, compare q o l r <> None)
+    (elD_total : forall l r c, elCompareD l r c <> None)
     (el_total : forall l r c, elCompare l r c <> None) :
- try_chained_product_components_with_origins wfΣ hInj hNorm hComparison hl hr own contexts annots sortsAb
-   compare elCompare <> None.
+ try_chained_product_components_with_origins wfΣ hInj hNorm hComparison hl hr own contexts annots relA
+   compare elCompareD elCompare <> None.
 Proof.
  unfold try_chained_product_components_with_origins.
  cbv beta iota zeta.
@@ -1249,6 +1263,11 @@ Proof.
      let result := fresh "result" in let computed := fresh "computed" in
      destruct (compare q o l r) as [result|] eqn:computed;
      [|exfalso; exact (compare_total q o l r computed)] end
+ | lazymatch goal with
+   | |- context [elCompareD ?l ?r ?c] =>
+     let result := fresh "result" in let computed := fresh "computed" in
+     destruct (elCompareD l r c) as [result|] eqn:computed;
+     [|exfalso; exact (elD_total l r c computed)] end
  | lazymatch goal with
    | |- context [elCompare ?l ?r ?c] =>
      let result := fresh "result" in let computed := fresh "computed" in
@@ -1268,7 +1287,7 @@ Lemma try_origin_products_chained_total (parent : origin_view_problem (Σ := Σ)
  (left_shape : parent.(origin_request).(problem_left) = tProd na sa sb dom cod)
  (right_shape : parent.(origin_request).(problem_right) = tProd na' sa' sb' dom' cod')
  (mismatch : binder_sorts_agree (Σ := Σ) na sa sb na' sa' sb' = None)
- (compatible : app_annotations_compatible (Σ := Σ) na sa sb na' sa' sb' = true)
+ (compatible : app_annotations_compatible na sa sb na' sa' sb' = true)
  (value : parent.(origin_request).(problem_kind) = CompareValue)
  (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false)
  (supported : origin_forest_supported parent)
@@ -1289,20 +1308,21 @@ Proof.
    as [[annots' [sortsA' [wA [wA' [sortsB' [wB wB']]]]]]|]; [discriminate mismatch|].
  eapply boolean_check_progress; [exact compatible|intro compatibility].
  cbv beta iota zeta.
- destruct (app_annotations_compatible_parts compatibility) as [annots sortsAb].
+ destruct (app_annotations_compatible_parts compatibility) as [annots relA].
  unfold try_compare_origin_chained_products. cbv beta iota zeta.
  lazymatch goal with
- | |- context [try_chained_product_components_with_origins ?w ?wi ?wn ?wc ?hl ?hr ?ho ?ctx ?ann ?sAb ?compare ?elc] =>
+ | |- context [try_chained_product_components_with_origins ?w ?wi ?wn ?wc ?hl ?hr ?ho ?ctx ?ann ?sAb ?compare ?eld ?elc] =>
    let result := fresh "result" in let computed := fresh "computed" in
-   destruct (try_chained_product_components_with_origins w wi wn wc hl hr ho ctx ann sAb compare elc)
+   destruct (try_chained_product_components_with_origins w wi wn wc hl hr ho ctx ann sAb compare eld elc)
      as [result|] eqn:computed;
    [destruct result as [yes|error no]; discriminate|exfalso;
-    eapply (try_chained_product_components_with_origins_total hl hr ho ctx ann sAb compare elc);
+    eapply (try_chained_product_components_with_origins_total hl hr ho ctx ann sAb compare eld elc);
     [intros q origin left right; cbv beta;
      lazymatch goal with |- option_map _ (later ?child ?lower) <> None =>
        let answer := fresh "answer" in let found := fresh "found" in
        destruct (later child lower) as [answer|] eqn:found;
        [discriminate|exact (fun _ => later_total child lower found)] end
+    |intros l r c; cbv beta; lazymatch goal with |- el_compare ?w ?i ?h ?n ?c ?g ?p ?sp ?l ?st ?bl ?acc <> None => exact (el_compare_total w i h n c g p sp l later_total st bl acc) end
     |intros l r c; cbv beta; lazymatch goal with |- el_compare ?w ?i ?h ?n ?c ?g ?p ?sp ?l ?st ?bl ?acc <> None => exact (el_compare_total w i h n c g p sp l later_total st bl acc) end
     |exact computed]]
  end.

@@ -2013,7 +2013,7 @@ Lemma try_compare_origin_function_total (guards : typed_view_attempt) (parent : 
     (shape : parent.(origin_request).(problem_type) = tProd na sa sb dom cod)
     (own_shape : parent.(request_origin).(origin_type) = tProd na' sa' sb' dom' cod')
     (annots : eq_binder_annot na na')
-    (sortsA : compare_sort Σ Conv sa sa') (wsA : wf_sort Σ sa) (wsA' : wf_sort Σ sa')
+    (sortsA : relevance_of_sort sa = relevance_of_sort sa') (wsA : wf_sort Σ sa) (wsA' : wf_sort Σ sa')
     (sortsB : relevance_of_sort sb = relevance_of_sort sb') (wsB' : wf_sort Σ sb')
     (value : parent.(origin_request).(problem_kind) = CompareValue)
     (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false)

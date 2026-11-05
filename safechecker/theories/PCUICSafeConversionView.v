@@ -498,39 +498,36 @@ Proof.
   discriminate.
 Qed.
 
-(** The same check with the codomain sorts compared only in relevance: two
-    types of one function are products whose codomains are related up to
-    lifts, and a lift keeps only the relevance of a sort (TO_REVIEW note 32). *)
+(** The same check with both binder sorts compared only in relevance: two
+    types of one function are products whose domains and codomains are
+    related up to lifts, and a lift keeps only the relevance of a sort
+    (TO_REVIEW notes 32 and 37). *)
 Definition binder_relevance_agree (na : aname) (sA sB : sort)
     (na' : aname) (sA' sB' : sort) :
-    option (eq_binder_annot na na' × compare_sort Σ Conv sA sA'
+    option (eq_binder_annot na na' × (relevance_of_sort sA = relevance_of_sort sA')
       × wf_sort Σ sA × wf_sort Σ sA'
       × (relevance_of_sort sB = relevance_of_sort sB') × wf_sort Σ sB × wf_sort Σ sB').
 Proof.
   destruct (eq_binder_annot_dec na na') as [annots|]; [|exact None].
-  destruct (normal_sort_eqb Σ sA sA') eqn:sortsA; [|exact None].
+  destruct (Classes.eq_dec (relevance_of_sort sA) (relevance_of_sort sA')) as [relA|]; [|exact None].
   destruct (Classes.eq_dec (relevance_of_sort sB) (relevance_of_sort sB')) as [relB|]; [|exact None].
   destruct (wf_sort_dec (Σ := Σ) sA) as [wsA|]; [|exact None].
   destruct (wf_sort_dec (Σ := Σ) sA') as [wsA'|]; [|exact None].
   destruct (wf_sort_dec (Σ := Σ) sB) as [wsB|]; [|exact None].
   destruct (wf_sort_dec (Σ := Σ) sB') as [wsB'|]; [|exact None].
-  apply Some. repeat split; try eassumption.
-  now apply normal_sort_eqb_spec.
+  apply Some. repeat split; assumption.
 Defined.
 
 Lemma binder_relevance_agree_present {na sA sB na' sA' sB'}
     (annots : eq_binder_annot na na')
-    (sortsA : compare_sort Σ Conv sA sA') (relB : relevance_of_sort sB = relevance_of_sort sB')
+    (relA : relevance_of_sort sA = relevance_of_sort sA') (relB : relevance_of_sort sB = relevance_of_sort sB')
     (wsA : wf_sort Σ sA) (wsA' : wf_sort Σ sA')
     (wsB : wf_sort Σ sB) (wsB' : wf_sort Σ sB') :
     binder_relevance_agree na sA sB na' sA' sB' = None -> False.
 Proof.
   unfold binder_relevance_agree.
   destruct (eq_binder_annot_dec na na') as [same|different]; [|contradiction].
-  generalize (normal_sort_eqb_spec Σ sA sA').
-  generalize (normal_sort_eqb Σ sA sA').
-  intros bA specA.
-  destruct bA; [|exfalso; pose proof (proj2 specA sortsA); discriminate].
+  destruct (Classes.eq_dec (relevance_of_sort sA) (relevance_of_sort sA')); [|contradiction].
   destruct (Classes.eq_dec (relevance_of_sort sB) (relevance_of_sort sB')); [|contradiction].
   destruct (wf_sort_dec (Σ := Σ) sA); [|contradiction].
   destruct (wf_sort_dec (Σ := Σ) sA'); [|contradiction].
@@ -12581,7 +12578,7 @@ Definition origin_function_annotation parent na sa sb dom cod na' sa' sb' dom' c
     (shape : parent.(origin_request).(problem_type) = tProd na sa sb dom cod)
     (own_shape : parent.(request_origin).(origin_type) = tProd na' sa' sb' dom' cod')
     (annots : eq_binder_annot na na')
-    (sortsA : compare_sort Σ Conv sa sa') :
+    (sortsA : relevance_of_sort sa = relevance_of_sort sa') :
  ∥ cumulSpec0 typing Σ (parent.(origin_request).(problem_context) ,, vass na sa dom) Conv
    (tApp na sa sb (lift0 1 dom) (lift 1 1 cod) (lift0 1 parent.(origin_request).(problem_right)) (tRel 0))
    (tApp na' sa' sb' (lift0 1 dom') (lift 1 1 cod') (lift0 1 parent.(origin_request).(problem_right)) (tRel 0)) cod ∥.
@@ -12599,7 +12596,7 @@ Definition origin_function_body (parent : origin_view_problem) na sa sb dom cod 
     (shape : parent.(origin_request).(problem_type) = tProd na sa sb dom cod)
     (own_shape : parent.(request_origin).(origin_type) = tProd na' sa' sb' dom' cod')
     (annots : eq_binder_annot na na')
-    (sortsA : compare_sort Σ Conv sa sa') (wsA : wf_sort Σ sa) (wsA' : wf_sort Σ sa')
+    (sortsA : relevance_of_sort sa = relevance_of_sort sa') (wsA : wf_sort Σ sa) (wsA' : wf_sort Σ sa')
     (sortsB : relevance_of_sort sb = relevance_of_sort sb') (wsB' : wf_sort Σ sb') : origin_view_problem.
 Proof.
  pose (p := parent.(origin_request)).
@@ -12662,7 +12659,7 @@ Definition try_compare_origin_function (guards : typed_view_attempt) parent na s
     (shape : parent.(origin_request).(problem_type) = tProd na sa sb dom cod)
     (own_shape : parent.(request_origin).(origin_type) = tProd na' sa' sb' dom' cod')
     (annots : eq_binder_annot na na')
-    (sortsA : compare_sort Σ Conv sa sa') (wsA : wf_sort Σ sa) (wsA' : wf_sort Σ sa')
+    (sortsA : relevance_of_sort sa = relevance_of_sort sa') (wsA : wf_sort Σ sa) (wsA' : wf_sort Σ sa')
     (sortsB : relevance_of_sort sb = relevance_of_sort sb') (wsB' : wf_sort Σ sb')
     (value : parent.(origin_request).(problem_kind) = CompareValue)
     (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false)
