@@ -321,17 +321,18 @@ Proof.
 Qed.
 
 (** Product injectivity also applies when the caller assigns a type convertible
-    to the product's principal sort. With explicit lifts the codomains are only
-    related by a [Chain] (conversion up to lift insertion), as in [dtca_Prod]. *)
+    to the product's principal sort. With explicit lifts the domains and the
+    codomains are only related by a [Chain] (conversion up to lift insertion),
+    as in [dtca_Prod] ([cumul_up_dom]). *)
 Definition prod_components_conversion_inverse {Γ na na' sA sA' sB sB' A A' B B' T}
     (ht : ∥ typing Σ Γ (tProd na sA sB A B) T ∥)
     (hu : ∥ typing Σ Γ (tProd na' sA' sB' A' B') T ∥)
     (converted : ∥ cumulSpec0 typing Σ Γ Conv
       (tProd na sA sB A B) (tProd na' sA' sB' A' B') T ∥) :
-    (∥ cumulSpec0 typing Σ Γ Conv A A' (tSort sA) ∥) *
+    (∥ PCUICConversionChain.Chain Σ Γ A A' ∥) *
     (∥ PCUICConversionChain.Chain Σ (Γ ,, vass na sA A) B B' ∥).
 Proof.
-  assert (components : ∥ cumulSpec0 typing Σ Γ Conv A A' (tSort sA) ×
+  assert (components : ∥ PCUICConversionChain.Chain Σ Γ A A' ×
     PCUICConversionChain.Chain Σ (Γ ,, vass na sA A) B B' ∥).
   { destruct wfΣ as [w], hInj as [injective], ht as [ht], hu as [hu], converted as [converted].
     pose proof (left := inversion_tProd (wfΣ := w) ht).
@@ -340,7 +341,7 @@ Proof.
     pose proof (principal' := type_Prod Σ Γ na' A' B' sA' sB' right.1 right.2).
     pose proof (parts := property1_product_injective injective Γ na na' sA sA' sB sB'
       A A' B B' _ _ _ principal principal' (conversion_retype w converted principal)).
-    exact (sq parts.2.2.2.2.2).
+    exact (sq (parts.2.2.2.2.2.1, parts.2.2.2.2.2.2)).
   }
   split; destruct components as [parts]; apply sq; exact parts.1 || exact parts.2.
 Qed.

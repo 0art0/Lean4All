@@ -185,13 +185,13 @@ Proof using wfΣ hInj hNorm gc pc pst gcc.
     by (eapply type_Prod; [exact domain_sorting|exact codomain]).
   pose proof (chProd := chain_trans (typing_unique wfΣ Γ f _ _ function head)
     (chain_snoc chUQ (S; exposed))).
-  destruct (chain_product_collapse wfΣ hNorm hInj annotation chProd) as [[r dconv] codch].
+  destruct (chain_product_collapse wfΣ hNorm hInj annotation chProd) as [dch codch].
   destruct (annotated_prod_inversion product) as [prod_dom codB0].
   destruct prod_dom as [_ [s0 [hA0 [[equal0 relevant0]]]]]. cbn in equal0. subst s0.
-  pose proof (valueA0 := type_Conv _ _ _ _ _ _ value (cumul_typing wfΣ _ _ _ _ _ dconv).2 dconv).
+  pose proof (valueA0 := chain_retype wfΣ dch value).
   destruct k as [|k]; cbn in selected.
   - injection selected as <-. subst na0.
-    pose proof (chA := chain_cons (r; cumul_Sym typing Σ Γ Conv _ _ _ dconv)
+    pose proof (chA := chain_trans (chain_sym dch)
       (typing_unique wfΣ Γ _ _ _ value argument)).
     destruct (chain_target_sorted chA _ hA0) as [s hTarg].
     exists s. split; [exact hTarg|].
