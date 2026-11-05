@@ -969,7 +969,6 @@ Import config BasicAst Universes.
 Import PCUICAst PCUICPositivityReduction PCUICAstUtils PCUICInduction PCUICLiftSubst PCUICClosed PCUICGuardSpecification PCUICTyping.
 Import PCUICNestedPositivitySpec.
 Import ssreflect ssrbool Lia.
-Import PCUICPositivityDefault.
 Import PCUICWeakeningEnvTyp.
 Local Open Scope type_scope.
 Local Open Scope nat_scope.
@@ -1104,7 +1103,7 @@ Lemma nested_restored_projection_congruence Γ p u pars s c c' reduced
 Proof.
  cbn[nested_restore_marker]. eexists. split;[now apply pos_step_proj|]. cbn. now rw same.
 Qed.
-Context {gc:GuardChecker}{gcc:GuardCheckerCorrect}(wfΣ:wf Σ)
+Context {gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}{gcc:GuardCheckerCorrect}(wfΣ:wf Σ)
  (fresh:lookup_env Σ marker.(inductive_mind)=None).
 Lemma nested_restored_delta_step Γ name u declaration body
  (declared:declared_constant Σ name declaration)(value:declaration.(cst_body)=Some body)
@@ -1287,7 +1286,7 @@ Defined.
 End SupportedSteps.
 
 Section StepSimulation.
-Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
+Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(wfΣ:wf Σ)(marker owner:inductive)(parameters:list term)
  (fresh:lookup_env Σ marker.(inductive_mind)=None).
 Theorem nested_restoration_non_iota_step Γ source target
@@ -1344,7 +1343,6 @@ Import config BasicAst Universes.
 Import PCUICAst PCUICAstUtils PCUICCases PCUICClosed PCUICLiftSubst PCUICSigmaCalculus PCUICContextSubst PCUICPositivityReduction PCUICTyping PCUICGuardSpecification.
 Import PCUICNestedPositivityTransport PCUICNestedPositivitySpec.
 Import ssreflect ssrbool Lia.
-Import PCUICPositivityDefault.
 Import PCUICWeakeningEnvTyp.
 Local Open Scope type_scope.
 Local Open Scope nat_scope.
@@ -1438,7 +1436,7 @@ Proof.
    reflexivity.
 Qed.
 Section Iota.
-Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
+Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(wfΣ:wf Σ)(marker owner:inductive)(parameters:list term)
  (fresh:lookup_env Σ marker.(inductive_mind)=None).
 Lemma nested_restored_iota_step Γ ci k u args p branches br md body cd
@@ -1471,7 +1469,7 @@ Proof.
 Qed.
 End Iota.
 Section CompleteSimulation.
-Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
+Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(wfΣ:wf Σ)(marker owner:inductive)(parameters:list term)
  (fresh:lookup_env Σ marker.(inductive_mind)=None).
 Theorem nested_restoration_step Γ source target

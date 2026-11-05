@@ -19,7 +19,6 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateEnvUniverses
 From MetaRocq.SafeChecker Require Import TemplateDirectConversionModel TemplateConversionTwoContexts TemplateConversionFoundations.
 From Partial Require Import Util Partial.
 From Stdlib Require Import ssreflect ssrbool.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -525,7 +524,7 @@ Definition direct_inductive_complete {cf : checker_flags} {gc : GuardChecker} {p
     check_ind (direct_raw_ext Σ decls) kn raw ↦ Some raw.
 
 Section Completeness.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} (guard : direct_environment_guard) (check_ind : direct_inductive_worker)
+Context {cf : checker_flags} {gc : GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} (guard : direct_environment_guard) (check_ind : direct_inductive_worker)
   (resources : direct_environment_resources guard check_ind)
   (guard_complete : forall (Σ : global_env_ext) decls, wf Σ ->
     trans_global_decls Σ.1.(declarations) = Some decls ->
@@ -659,7 +658,7 @@ Qed.
 End Completeness.
 
 Section PublicCompleteness.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} (guard : direct_environment_guard) (check_ind : direct_inductive_worker)
+Context {cf : checker_flags} {gc : GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} (guard : direct_environment_guard) (check_ind : direct_inductive_worker)
   (resources : direct_environment_resources guard check_ind)
   (guard_complete : forall (Σ : global_env_ext) decls, wf Σ ->
     trans_global_decls Σ.1.(declarations) = Some decls ->

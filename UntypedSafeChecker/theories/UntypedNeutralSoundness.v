@@ -23,7 +23,6 @@ From MetaRocq.PCUIC.Typing Require Import PCUICSubstCongr.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
 From Partial Require Import Util Partial PFix.
 From Equations.Prop Require Import DepElim.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 Import TemplateConversionSimulations.TemplateConversionSpine
   TemplateConversionSimulations.TemplateConversionSyntactic
@@ -102,7 +101,7 @@ Proof.
 Qed.
 
 Section Neutral.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
+Context {cf : checker_flags} {gc : GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
   {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
  {declarations : Ast.Env.global_declarations}

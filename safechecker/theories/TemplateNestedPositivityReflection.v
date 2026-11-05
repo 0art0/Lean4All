@@ -526,7 +526,6 @@ Import TemplateDirectPositivity TemplateNestedPositivityChecker TemplateConversi
 Import TemplateNestedPositivityChecker.
 Import Util Partial PFix.
 Import ssreflect ssrbool.
-Import PCUICPositivityDefault.
 Import PCUICWeakeningEnvTyp.
 Import TemplateConversionTranslation TemplateConversionSimulation TemplateConversionEnvironment.
 Local Open Scope type_scope.
@@ -547,7 +546,7 @@ Inductive nested_source_descent {cf:checker_flags} (Σ:global_env_ext) :
  nested_source_descent Σ (Γ,next) (Γ,t).
 
 Section Reflection.
-Context {cf:checker_flags} {gc:GuardChecker}
+Context {cf:checker_flags} {gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}
  {gcc:PCUICGuardSpecification.GuardCheckerCorrect} {Σ:global_env_ext}
  (wfΣ:wf Σ) (hInj:Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
  {declarations:Ast.Env.global_declarations}
@@ -648,14 +647,13 @@ Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComplete.
 Import PCUICNestedPositivitySpec TemplateNestedPositivityChecker TemplateConversionFoundations TemplateConversionEnvironmentModel.
 Import Util Partial PFix.
 Import ssreflect ssrbool.
-Import PCUICPositivityDefault.
 Import PCUICWeakeningEnvTyp.
 Module C:=TypingCertificates.
 Local Open Scope type_scope.
 Import TemplateConversionEnvironment.
 Set Default Goal Selector "!".
 Section Normalization.
-Context {cf:checker_flags} {gc:GuardChecker} {gcc:PCUICGuardSpecification.GuardCheckerCorrect}
+Context {cf:checker_flags} {gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable} {gcc:PCUICGuardSpecification.GuardCheckerCorrect}
  {Σ:global_env_ext}(wfΣ:wf Σ)(hInj:Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)(hNorm:C.DeepNormalizationIn Σ).
 
 Lemma positivity_head_chain_accessible Γ : forall t u,

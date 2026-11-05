@@ -37,7 +37,6 @@ From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConvers
 From MetaRocq.Template Require Ast AstUtils.
 From Partial Require Import Util Partial PFix.
 From Equations.Prop Require Import DepElim.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 
 Set Default Goal Selector "!".
@@ -97,7 +96,7 @@ Lemma nf_size_rename f n : nf_size (rename_nf f n) = nf_size n.
 Proof. exact (fst (nf_size_rename_gen (S (nf_size n)) n ltac:(lia) f)). Qed.
 
 Section Neutral.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {Σ : global_env_ext}
+Context {cf : checker_flags} {gc : GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable} {gcc : GuardCheckerCorrect} {Σ : global_env_ext}
  (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}

@@ -36,7 +36,6 @@ From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConvers
 From MetaRocq.Template Require Ast AstUtils.
 From Partial Require Import Util Partial PFix.
 From Equations.Prop Require Import DepElim.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 
 Set Default Goal Selector "!".
 
@@ -142,7 +141,7 @@ Proof.
     cbn [decl_name vass vdef]; rewrite e, ReflectEq.eqb_refl; exact IHnames.
 Qed.
 
-Lemma ctx_inst_typed {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} Γ xs Δ :
+Lemma ctx_inst_typed {cf : checker_flags} {gc : GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable} {Σ : global_env_ext} Γ xs Δ :
   ctx_inst (typing Σ) Γ xs Δ -> All (fun x => ∑ A, typing Σ Γ x A) xs.
 Proof.
   induction 1.
@@ -152,7 +151,7 @@ Proof.
 Qed.
 
 Section Case.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {Σ : global_env_ext}
+Context {cf : checker_flags} {gc : GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable} {gcc : GuardCheckerCorrect} {Σ : global_env_ext}
  (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}

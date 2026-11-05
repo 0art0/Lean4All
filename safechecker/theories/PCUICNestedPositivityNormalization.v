@@ -15,7 +15,6 @@ From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySpec PCUICCertifie
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalForms PCUICNormalRenaming PCUICNormalCertificate PCUICNormalComplete PCUICNormalInjectivity PCUICNormalSound.
 From Stdlib Require Import ssreflect ssrbool Lia.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 From MetaRocq.PCUIC Require PCUICSigmaCalculus PCUICAnnotatedSpine PCUICLiftSubst PCUICAnnotatedTypingBoundary PCUICAnnotatedCumulTyping PCUICAstUtils PCUICGlobalEnv PCUICNestedPositivity PCUICTelescopeWf PCUICPositivityReduction PCUICInduction PCUICUnivSubst.
 From MetaRocq.PCUIC.Conversion Require PCUICNormalSyntax PCUICNormalComparisonInduction PCUICComputationalNormalSound PCUICNormalCertificateRename PCUICNormalComparisonSteps PCUICComputationalNormalComparison.
@@ -41,7 +40,7 @@ Qed.
 Module C:=TypingCertificates.
 Local Open Scope type_scope.
 Section Rank.
-Context {cf:checker_flags} {gc:GuardChecker} {gcc:PCUICGuardSpecification.GuardCheckerCorrect}
+Context {cf:checker_flags} {gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable} {gcc:PCUICGuardSpecification.GuardCheckerCorrect}
  {Σ:global_env_ext}(wfΣ:wf Σ)(hInj:Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)(hNorm:C.DeepNormalizationIn Σ).
 Lemma nested_normal_reduct Γ t u n A nA s
  (cert:C.deep_normal Σ Γ t n A nA s)(step:positivity_step Σ Γ t u) :
@@ -157,12 +156,11 @@ Import PCUICAst PCUICTyping PCUICGuardSpecification PCUICWfUniverses PCUICSigmaC
 Import PCUICNormalSyntax PCUICNormalForms PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComplete PCUICNormalSound PCUICNormalRenaming PCUICNormalComparisonInduction PCUICComputationalNormalSound.
 Import TemplateNestedPositivityReflection PCUICNestedPositivitySpec.
 Import ssreflect ssrbool Lia.
-Import PCUICPositivityDefault.
 Import PCUICWeakeningEnvTyp.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Section Normalization.
-Context {cf:checker_flags} {gc:GuardChecker} {gcc:PCUICGuardSpecification.GuardCheckerCorrect}
+Context {cf:checker_flags} {gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable} {gcc:PCUICGuardSpecification.GuardCheckerCorrect}
  {Σ:global_env_ext}(wfΣ:wf Σ)(hInj:Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)(hNorm:C.DeepNormalizationIn Σ)
  (hCompare:DeclarativeComparisonInjectivity Σ).
 Lemma nested_lambda_domain_rank Γ na sa sb A B b na' sa' sb' A' B' s nA
@@ -390,7 +388,6 @@ Import PCUICAst PCUICTyping PCUICGuardSpecification PCUICWfUniverses PCUICWeaken
 Import PCUICNormalForms PCUICNormalRenaming PCUICNormalCertificate PCUICNormalComplete PCUICNormalInjectivity.
 Import TemplateNestedPositivityReflection PCUICNestedPositivitySpec.
 Import ssreflect ssrbool Lia Wellfounded.Inclusion.
-Import PCUICPositivityDefault.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Section TypeDescent.
@@ -408,7 +405,7 @@ Lemma nested_type_descent_source Σ child parent:
 Proof. destruct 1;constructor;assumption. Qed.
 End TypeDescent.
 Section Normalization.
-Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
+Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(valid:wf Σ)(injectivity:Property1 Σ)(neutral_heads:DeclarativeNeutralInjectivity Σ)(normalization:C.DeepNormalizationIn Σ).
 Lemma nested_type_head_accessible Γ t n s (normal:C.deep_type Σ Γ t n s):
  Acc(fun next source=>∥positivity_step Σ Γ source next∥)t.
@@ -458,7 +455,7 @@ End Normalization.
 
 (** Raw lookup may use a completed prefix while the source is typed in its
     checked extension, including the staged arity environment. *)
-Lemma nested_type_descent_extension {cf:checker_flags}{gc:GuardChecker}
+Lemma nested_type_descent_extension {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}
  (prefix full:global_env_ext)(valid:wf full)(extends_prefix:extends prefix.1 full.1)
  child parent:nested_type_descent prefix child parent -> nested_type_descent full child parent.
 Proof.
@@ -467,7 +464,7 @@ Proof.
  apply ntd_reduction. eapply nested_positivity_step_universes.
  eapply weakening_env_positivity_step;eassumption.
 Qed.
-Theorem nested_type_accessibility_prefix {cf:checker_flags}{gc:GuardChecker}
+Theorem nested_type_accessibility_prefix {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}
  (prefix full:global_env_ext)(valid:wf full)(extends_prefix:extends prefix.1 full.1)state:
  Acc(nested_type_descent full)state -> Acc(nested_type_descent prefix)state.
 Proof.
@@ -488,7 +485,6 @@ Import PCUICNormalCertificate PCUICNormalInjectivity.
 Import PCUICNestedPositivitySpec.
 Import Equations.
 Import ssreflect ssrbool Lia.
-Import PCUICPositivityDefault.
 Import PCUICWeakeningEnvTyp.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
@@ -499,7 +495,7 @@ Lemma nested_constructor_leading_lets_subst ind t values k:
  nested_constructor_leading_lets(subst values k t)=nested_constructor_leading_lets t.
 Proof. intro shape. induction shape in k|-*;cbn;try reflexivity. now rw IHshape. Qed.
 Section Accessibility.
-Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
+Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(valid:wf Σ)(injectivity:Property1 Σ)(neutral_heads:DeclarativeNeutralInjectivity Σ)
  (normalization:TypingCertificates.DeepNormalizationIn Σ).
 Theorem nested_constructor_type_accessible ind Γ t T
@@ -539,12 +535,11 @@ Import PCUICAst PCUICAstUtils PCUICTyping PCUICGlobalEnv PCUICNestedPositivity P
 Import PCUICNormalInjectivity.
 Import PCUICNestedPositivitySpec PCUICNestedPositivityTransport.
 Import ssreflect ssrbool.
-Import PCUICPositivityDefault.
 Import PCUICWeakeningEnvTyp.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Section Prefix.
-Context {cf:checker_flags} {gc:GuardChecker}.
+Context {cf:checker_flags} {gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}.
 Lemma nested_lookup_checking_prefix (Σ:global_env) name declaration
  (checked:wf Σ) (found:lookup_env Σ name=Some declaration) :
  ∑ prefix:global_env,
@@ -573,7 +568,7 @@ Qed.
 End Prefix.
 
 Section Sources.
-Context {cf:checker_flags} {gc:GuardChecker} {gcc:GuardCheckerCorrect}.
+Context {cf:checker_flags} {gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable} {gcc:GuardCheckerCorrect}.
 Lemma nested_checking_prefix_sources (prefix:global_env) name md body
  (valid:wf_ext(prefix,md.(ind_universes)))
  (fresh:lookup_env prefix name=None)
@@ -621,7 +616,7 @@ Qed.
 End Sources.
 
 Section Absence.
-Context {cf:checker_flags} {gc:GuardChecker} {gcc:GuardCheckerCorrect}
+Context {cf:checker_flags} {gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable} {gcc:GuardCheckerCorrect}
  {Σ:global_env_ext} (valid:wf Σ) name md
  (fresh:lookup_env Σ name=None) (staged:wf(arities_env Σ name md)).
 Lemma nested_original_owner_absent_step Γ source target T
@@ -644,7 +639,7 @@ Qed.
 End Absence.
 
 Section AbstractionReduction.
-Context {cf:checker_flags} {gc:GuardChecker} {gcc:GuardCheckerCorrect}
+Context {cf:checker_flags} {gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable} {gcc:GuardCheckerCorrect}
  {Σ:global_env_ext} (valid:wf Σ) name md
  (fresh:lookup_env Σ name=None) (staged:wf(arities_env Σ name md))
  (marker:inductive) (u:Instance.t) (nrec:nat).
@@ -717,7 +712,6 @@ Import PCUICAst PCUICAstUtils PCUICTyping PCUICGlobalEnv PCUICPositivityReductio
 Import PCUICNormalInjectivity.
 Import PCUICNestedPositivitySpec PCUICNestedPositivityTransport.
 Import ssreflect ssrbool Lia.
-Import PCUICPositivityDefault.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 
@@ -729,7 +723,7 @@ Proof.
  destruct body.(ind_kelim); [discriminate|discriminate metadata].
 Qed.
 Section Prefix.
-Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
+Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}{gcc:GuardCheckerCorrect}
  (Σ Σ':global_env_ext)(prefix:positivity_environment_prefix Σ Σ').
 Theorem nested_metadata_step_prefix Γ t result :
  positivity_step Σ' Γ t result -> nested_reduction_metadata Σ'.1 t ->
@@ -780,7 +774,7 @@ Qed.
 End Prefix.
 
 Section Completion.
-Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
+Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}{gcc:GuardCheckerCorrect}
  (Σ completed:global_env_ext) name md
  (staged:wf(arities_env Σ name md)) (wfCompleted:wf completed)
  (extension:extends Σ.1 completed.1).
@@ -799,7 +793,7 @@ Qed.
 End Completion.
 
 Section ResidualInstantiation.
-Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
+Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(valid:wf Σ) name md (fresh:lookup_env Σ name=None)
  (staged:wf(arities_env Σ name md)) (injectivity:Property1(arities_env Σ name md))
  (neutral_heads:DeclarativeNeutralInjectivity(arities_env Σ name md))
@@ -871,7 +865,6 @@ Import PCUICAst PCUICTyping PCUICGuardSpecification PCUICLiftSubst PCUICNestedPo
 Import PCUICNormalForms PCUICNormalRenaming PCUICNormalCertificate PCUICNormalCertificateRename PCUICNormalInjectivity PCUICNormalComparisonInduction.
 Import PCUICNestedPositivityTransport PCUICNestedPositivitySpec TemplateDirectInductiveCorrectness.
 Import ssreflect ssrbool Lia.
-Import PCUICPositivityDefault.
 Import PCUICWeakeningEnvTyp.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
@@ -918,7 +911,7 @@ Lemma nested_nf_rename_size f n : nf_size(rename_nf f n)=nf_size n.
 Proof. exact(fst(nested_nf_rename_sizes n f)). Qed.
 
 Section Rank.
-Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
+Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(valid:wf Σ).
 Lemma nested_normal_lift Γ Ξ t n A nA s
  (local:wf_local Σ(Γ,,,Ξ))(normal:C.deep_normal Σ Γ t n A nA s):
@@ -993,7 +986,7 @@ Qed.
 End VariableSource.
 
 Section Residual.
-Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
+Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(valid:wf Σ)name md(fresh:lookup_env Σ name=None)
  (staged:wf(arities_env Σ name md))(injectivity:Property1(arities_env Σ name md))
  (neutral_heads:DeclarativeNeutralInjectivity(arities_env Σ name md))
@@ -1047,7 +1040,7 @@ Proof.
 Qed.
 
 Section ParameterRankResidual.
-Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
+Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(valid:wf Σ)name md(fresh:lookup_env Σ name=None)
  (staged:wf(arities_env Σ name md))(injectivity:Property1(arities_env Σ name md))
  (neutral_heads:DeclarativeNeutralInjectivity(arities_env Σ name md))
@@ -1080,7 +1073,7 @@ End ParameterRankResidual.
 (** This entry point obtains the normal certificates from the existing kernel
     contract. It adds no normalization or accessibility obligation to callers. *)
 Theorem nested_typed_actual_parameter_rank
- {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
+ {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(valid:wf Σ)(assumptions:direct_kernel_assumptions)
  Γ Ξ ind u args T count index parameter
  (typed:typing Σ Γ(tInd ind u args)T)
@@ -1124,12 +1117,11 @@ Import PCUICAst PCUICTyping PCUICGuardSpecification PCUICLiftSubst PCUICAnnotate
 Import PCUICNormalForms PCUICNormalRenaming PCUICNormalCertificate PCUICNormalComplete PCUICNormalSound PCUICNormalInjectivity PCUICNormalComparisonInduction PCUICNormalComparisonSteps PCUICComputationalNormalComparison PCUICComputationalNormalSound.
 Import PCUICNestedPositivitySpec TemplateDirectInductiveCorrectness.
 Import ssreflect ssrbool Lia.
-Import PCUICPositivityDefault.
 Import PCUICWeakeningEnvTyp.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Section HigherOrder.
-Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
+Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(valid:wf Σ)(injectivity:Property1 Σ)
  (normalization:C.DeepNormalizationIn Σ)(comparison:DeclarativeComparisonInjectivity Σ).
 Lemma nested_normal_rank_retype Γ f n T nT s U
@@ -1242,7 +1234,7 @@ End HigherOrder.
     variables. The application constructor does not cover arbitrary supplied
     arguments: their substitution may activate further computation. *)
 Section Residual.
-Context {cf:checker_flags}{gc:GuardChecker}(Σ:global_env_ext).
+Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}(Σ:global_env_ext).
 Inductive nested_parameter_residual : context -> term -> context -> term -> Type :=
 | npr_refl Γ f : nested_parameter_residual Γ f Γ f
 | npr_reduction Γ f Δ t result :
@@ -1273,7 +1265,7 @@ End Residual.
 Derive Signature for nested_parameter_application_frontier.
 
 Section ResidualRank.
-Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
+Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(valid:wf Σ)(injectivity:Property1 Σ)
  (normalization:C.DeepNormalizationIn Σ)(comparison:DeclarativeComparisonInjectivity Σ).
 (** A typed finite reduction can also be traversed backwards for rank
@@ -1371,7 +1363,7 @@ Qed.
 End ResidualRank.
 
 Theorem nested_typed_higher_order_parameter_rank
- {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
+ {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(valid:wf Σ)(assumptions:direct_kernel_assumptions)
  Γ ind u args T count index parameter
  (typed:typing Σ Γ(tInd ind u args)T)
@@ -1394,7 +1386,7 @@ Proof.
 Qed.
 
 Corollary nested_typed_parameter_application_frontier_accessible
- {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
+ {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(valid:wf Σ)(assumptions:direct_kernel_assumptions)
  Γ f T(typed:typing Σ Γ f T):
  Acc(fun child parent=>∥nested_parameter_application_frontier Σ child parent∥)(Γ,f).
@@ -1411,7 +1403,6 @@ Qed.
 
 (** * PCUICNestedPositivityTypedSourceNormalization *)
 
-Import PCUICPositivityDefault.
 Import PCUICWeakeningEnvTyp.
 (** Source traversal for typed abstraction. Proof inhabitants are leaves;
     nonproof head steps consume their certified weak-head reduction, and
@@ -1425,11 +1416,11 @@ Import PCUICNestedPositivityAbstraction TemplateNestedPositivityReflection.
 Import ssreflect ssrbool Lia.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
-Definition nested_typed_source_descent {cf:checker_flags}{gc:GuardChecker}
+Definition nested_typed_source_descent {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}
  (Σ:global_env_ext)(child parent:context*term):Prop:=
  nested_source_descent Σ child parent /\ ∥nested_typed_nonproof Σ parent.1 parent.2∥.
 Section Normalization.
-Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
+Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(valid:wf Σ)(injectivity:Property1 Σ)
  (normalization:C.DeepNormalizationIn Σ)(comparison:DeclarativeComparisonInjectivity Σ).
 Lemma nested_lambda_body_context_rank Γ na sa sb A B b n T nT s
@@ -1515,7 +1506,6 @@ Import PCUICAst PCUICAstUtils PCUICTyping PCUICWeakeningEnvTyp.
 Import PCUICNestedPositivitySpec TemplateNestedPositivityReflection.
 Import Equations.
 Import ssreflect ssrbool Program.Equality Wellfounded.Inclusion.
-Import PCUICPositivityDefault.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Section Transport.
@@ -1577,7 +1567,7 @@ End Transport.
 
 (** Restrict normalization from a checked extension, such as staged arities,
     to the completed prefix used by raw reduction. *)
-Lemma nested_source_descent_extension {cf:checker_flags}{gc:GuardChecker}
+Lemma nested_source_descent_extension {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}
  (prefix full:global_env_ext)(valid:wf full)(extends_prefix:extends prefix.1 full.1)
  child parent : nested_source_descent prefix child parent -> nested_source_descent full child parent.
 Proof.
@@ -1586,7 +1576,7 @@ Proof.
  apply nsd_reduction. eapply nested_positivity_step_universes.
  eapply weakening_env_positivity_step;eassumption.
 Qed.
-Theorem nested_source_accessibility_prefix {cf:checker_flags}{gc:GuardChecker}
+Theorem nested_source_accessibility_prefix {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}
  (prefix full:global_env_ext)(valid:wf full)(extends_prefix:extends prefix.1 full.1) state:
  Acc(nested_source_descent full)state -> Acc(nested_source_descent prefix)state.
 Proof.
@@ -1607,11 +1597,10 @@ Import PCUICAst PCUICAstUtils PCUICTyping PCUICGuardSpecification.
 Import PCUICNestedPositivityAbstraction PCUICNestedPositivitySpec TemplateNestedPositivityReflection.
 Import Equations.
 Import ssreflect ssrbool Program.Equality.
-Import PCUICPositivityDefault.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Section Reflection.
-Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
+Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(wfΣ:wf Σ)(marker owner:inductive)
  (fresh:lookup_env Σ marker.(inductive_mind)=None).
 Lemma nested_restored_source_descent_depth Γ source Δ child
@@ -1677,7 +1666,7 @@ Record nested_restoration_entry := {
 Definition nested_restore_markers (entries:list nested_restoration_entry) source :=
  fold_right(fun entry term=>nested_restore_marker entry.(restoration_marker_head)
    entry.(restoration_owner_head)entry.(restoration_omitted_parameters)term)source entries.
-Theorem nested_restorations_accessibility {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
+Theorem nested_restorations_accessibility {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(wfΣ:wf Σ)entries Γ source
  (fresh:All(fun entry=>lookup_env Σ entry.(restoration_marker_head).(inductive_mind)=None)entries)
  (normal:Acc(nested_source_descent Σ)(Γ,nested_restore_markers entries source)):
@@ -1700,7 +1689,6 @@ Import BasicAst Universes config.
 Import PCUICAst PCUICAstUtils PCUICInduction PCUICLiftSubst PCUICUnivSubst PCUICGuardSpecification PCUICTyping.
 Import PCUICNestedPositivityAbstraction PCUICNestedPositivitySpec.
 Import ssreflect ssrbool.
-Import PCUICPositivityDefault.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Lemma nested_restored_skeleton_parameters n parameters:
@@ -1794,7 +1782,7 @@ Lemma nested_restore_markers_app entries next source:
  nested_restore_markers entries(nested_restore_markers next source).
 Proof. unfold nested_restore_markers. apply fold_right_app. Qed.
 
-Theorem nested_restorations_reduction {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
+Theorem nested_restorations_reduction {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(wfΣ:wf Σ)entries Γ source target
  (fresh:All(fun entry=>lookup_env Σ entry.(restoration_marker_head).(inductive_mind)=None)entries)
  (reduced:positivity_reduction Σ Γ source target):
@@ -1821,7 +1809,6 @@ Import PCUICAst PCUICAstUtils PCUICTyping PCUICGuardSpecification.
 Import PCUICNestedPositivityAbstraction PCUICNestedPositivitySpec.
 Import Equations.
 Import ssreflect ssrbool Program.Equality.
-Import PCUICPositivityDefault.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Section Transport.
@@ -1866,7 +1853,7 @@ Proof.
 Qed.
 End Transport.
 Section Reflection.
-Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
+Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(wfΣ:wf Σ)(marker owner:inductive)
  (fresh:lookup_env Σ marker.(inductive_mind)=None).
 Lemma nested_restored_type_descent_depth Γ source Δ child
@@ -1916,7 +1903,7 @@ Proof.
 Qed.
 End Reflection.
 
-Theorem nested_restorations_type_accessibility {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
+Theorem nested_restorations_type_accessibility {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(wfΣ:wf Σ)entries Γ source
  (fresh:All(fun entry=>lookup_env Σ entry.(restoration_marker_head).(inductive_mind)=None)entries)
  (normal:Acc(nested_type_descent Σ)(Γ,nested_restore_markers entries source)):
@@ -1940,12 +1927,11 @@ Import PCUICNormalInjectivity.
 Import TemplateNestedPositivityReflection PCUICNestedPositivitySpec.
 Import Equations.
 Import ssreflect ssrbool Program.Equality.
-Import PCUICPositivityDefault.
 Import PCUICWeakeningEnvTyp.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Section Descent.
-Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
+Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(wfΣ:wf Σ).
 Theorem nested_restorations_source_descent entries Γ source Δ child
  (edge:nested_source_descent Σ(Δ,child)(Γ,source))

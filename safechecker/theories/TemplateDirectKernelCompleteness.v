@@ -178,7 +178,7 @@ Proof.
 Qed.
 
 Section CheckedComplete.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
+Context {cf : checker_flags} {gc : GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
   (Σ : global_env) prefix_decls kn md raw
   (prefix : trans_global_decls Σ.(PCUICEnvironment.declarations) = Some prefix_decls)
   (block : trans_minductive_body kn md = Some raw)
@@ -238,7 +238,7 @@ Proof.
 Qed.
 
 Section Complete.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} guard (resources : direct_inductive_resources guard)
+Context {cf : checker_flags} {gc : GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} guard (resources : direct_inductive_resources guard)
   (complete : direct_inductive_guard_complete guard)
   univs (retro : Retroknowledge.t) (hunivs : on_global_univs univs).
 
@@ -331,17 +331,20 @@ Proof.
 Qed.
 End Complete.
 
-Theorem direct_kernel_environment_complete {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} guard
+(** Completeness of the direct kernel at an arbitrary positivity criterion:
+    well-formedness at [pc], ordinary positivity of every inductive, and the
+    per-constructor uniformity certificates that the executable uniformity pass
+    decides. *)
+Theorem direct_kernel_environment_criterion_complete {cf : checker_flags} {gc : GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} guard
     (resources : direct_inductive_resources guard) (complete : direct_inductive_guard_complete guard)
-    Σ raw (valid : @wf (uniform_comparison_positivity_criterion (cumulSpec0 typing)) cf gc Σ) (ordinary : direct_environment_ordinary_positivity Σ)
+    Σ raw (valid : wf Σ) (ordinary : direct_environment_ordinary_positivity Σ)
+    (certificates : uniform_declaration_certificates Σ.(universes) Σ.(retroknowledge) Σ.(declarations))
     (erased : trans_global_env Σ = Some raw)
     (hretro : retroknowledge_wellformed_env Σ) :
   direct_kernel_environment use_sprop guard raw ↦ Some raw.
 Proof.
-  pose proof (certificates := direct_uniform_wf_certificates _ _ _ valid.2).
-  apply direct_wf_uniform_production in valid.
   pose proof (hdecls := retroknowledge_wellformed_decls Σ hretro). clear hretro.
-  destruct Σ as [univs ds retro]. cbn [declarations retroknowledge] in hdecls.
+  destruct Σ as [univs ds retro]. cbn [declarations retroknowledge universes] in hdecls, certificates.
   change (option_map (fun decls => {| Ast.Env.universes := univs; Ast.Env.declarations := decls;
     Ast.Env.retroknowledge := retro |}) (trans_global_decls ds) = Some raw) in erased.
   destruct (trans_global_decls ds) as [decls|] eqn:translated; [|discriminate].
@@ -353,6 +356,33 @@ Proof.
   - apply hasdef_ret.
 Qed.
 
+(** The uniform criterion supplies its own certificates. *)
+Theorem direct_kernel_environment_complete {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} guard
+    (resources : direct_inductive_resources guard) (complete : direct_inductive_guard_complete guard)
+    Σ raw (valid : @wf (uniform_comparison_positivity_criterion (cumulSpec0 typing)) cf gc Σ) (ordinary : direct_environment_ordinary_positivity Σ)
+    (erased : trans_global_env Σ = Some raw)
+    (hretro : retroknowledge_wellformed_env Σ) :
+  direct_kernel_environment use_sprop guard raw ↦ Some raw.
+Proof.
+  pose proof (certificates := direct_uniform_wf_certificates _ _ _ valid.2).
+  apply direct_wf_uniform_production in valid.
+  exact (direct_kernel_environment_criterion_complete guard resources complete Σ raw valid ordinary certificates erased hretro).
+Qed.
+
+Theorem check_template_kernel_environment_criterion_complete {cf : checker_flags} {gc : GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}
+    {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
+    {tgc : TemplateGuardChecker} {tgco : TemplateGuardCoincide} {tgob : TemplateGuardObligations}
+    (assumptions : direct_kernel_assumptions) Σ raw (valid : wf Σ)
+    (ordinary : direct_environment_ordinary_positivity Σ)
+    (certificates : uniform_declaration_certificates Σ.(universes) Σ.(retroknowledge) Σ.(declarations))
+    (erased : trans_global_env Σ = Some raw)
+    (hretro : retroknowledge_wellformed_env Σ) (certificate : direct_kernel_environment_certificate use_sprop) :
+  check_template_kernel_environment use_sprop raw certificate = Some raw.
+Proof.
+  apply (proj1 (hasdef_equiv _ _ _)).
+  exact (direct_kernel_environment_criterion_complete template_recursive_guard (template_guard_resources assumptions)
+    (fun Σ ds wfΣ translated => sq (template_guard_complete Σ ds translated wfΣ)) Σ raw valid ordinary certificates erased hretro).
+Qed.
 
 Theorem check_template_kernel_environment_complete {cf : checker_flags} {gc : GuardChecker}
     {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
@@ -363,7 +393,7 @@ Theorem check_template_kernel_environment_complete {cf : checker_flags} {gc : Gu
     (hretro : retroknowledge_wellformed_env Σ) (certificate : direct_kernel_environment_certificate use_sprop) :
   check_template_kernel_environment use_sprop raw certificate = Some raw.
 Proof.
-  apply (proj1 (hasdef_equiv _ _ _)).
-  exact (direct_kernel_environment_complete template_recursive_guard (template_guard_resources assumptions)
-    (fun Σ ds wfΣ translated => sq (template_guard_complete Σ ds translated wfΣ)) Σ raw valid ordinary erased hretro).
+  pose proof (certificates := direct_uniform_wf_certificates _ _ _ valid.2).
+  apply direct_wf_uniform_production in valid.
+  exact (check_template_kernel_environment_criterion_complete assumptions Σ raw valid ordinary certificates erased hretro certificate).
 Qed.

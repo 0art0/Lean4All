@@ -2312,11 +2312,10 @@ Import utils.
 Import config BasicAst Universes.
 Import PCUICAst PCUICAstUtils PCUICTyping PCUICLiftSubst PCUICInduction PCUICTelescopeWf PCUICCompletion PCUICWeakeningEnvTyp.
 Import ssreflect ssrbool Lia.
-Import PCUICPositivityDefault.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Section Sorted.
-Context {cf:checker_flags}{gc:GuardChecker}{gcc:PCUICGuardSpecification.GuardCheckerCorrect}
+Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}{gcc:PCUICGuardSpecification.GuardCheckerCorrect}
  {Σ:global_env_ext}{wfΣ:wf Σ}.
 Lemma nested_let_cached_body Γ na sd b B t A T:
  typing Σ Γ(tLetIn na sd b B t A)T -> typing Σ(Γ,,vdef na sd b B)t A.
@@ -2349,7 +2348,7 @@ Qed.
 End Sorted.
 
 Theorem nested_declared_constructor_source_sorted
- {cf:checker_flags}{gc:GuardChecker}{gcc:PCUICGuardSpecification.GuardCheckerCorrect}
+ {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}{gcc:PCUICGuardSpecification.GuardCheckerCorrect}
  {Σ:global_env_ext}{wfΣ:wf Σ}kn md body cd c
  (declared:declared_constructor Σ(mkInd kn 0,c)md body cd):
  ∑ s,typing(Σ.1,md.(ind_universes))(smash_context [] md.(ind_params))

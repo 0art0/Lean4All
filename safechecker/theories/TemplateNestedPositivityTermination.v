@@ -81,12 +81,11 @@ Import ssreflect ssrbool.
 Import TemplateNestedPositivityChecker.
 Import Util Partial PFix.
 Import Equations.
-Import PCUICPositivityDefault.
 Import TemplateConversionTranslation TemplateConversionEnvironment.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Section Normalization.
-Context {cf:checker_flags} {gc:GuardChecker} {gcc:GuardCheckerCorrect}
+Context {cf:checker_flags} {gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable} {gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(wfΣ:wf Σ)(hInj:Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
  (hNorm:TypingCertificates.DeepNormalizationIn Σ)(hCompare:DeclarativeComparisonInjectivity Σ)
  (prop_mode:use_sprop=false)
@@ -147,7 +146,7 @@ Qed.
 End Normalization.
 
 Section Instantiation.
-Context {cf:checker_flags} {gc:GuardChecker} {gcc:GuardCheckerCorrect}
+Context {cf:checker_flags} {gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable} {gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(source_wf:wf_ext_wk Σ)(hInj:Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
  (universes:universes_decl)(v:Instance.t)
  (consistent:consistent_instance_ext (Σ.1,universes) Σ.2 v)
@@ -221,7 +220,7 @@ Qed.
 End Instantiation.
 
 Section Declared.
-Context {cf:checker_flags} {gc:GuardChecker} {gcc:GuardCheckerCorrect}
+Context {cf:checker_flags} {gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable} {gcc:GuardCheckerCorrect}
  {Σ:global_env_ext} (wfΣ:wf Σ) (assumptions:direct_kernel_assumptions)
  (prop_mode:use_sprop=false)
  {declarations:Ast.Env.global_declarations} (view:template_environment_view Σ declarations).
@@ -255,7 +254,7 @@ Proof.
  { eapply abstract_nested_constructor_red_impl; [|exact abstraction].
    intros Δ a b reduces. exact(nested_positivity_reduction_universes global universes
      md.(ind_universes) Δ a b reduces). }
- exact(@nested_instantiated_abstraction_accessible cf gc gcc (global,md.(ind_universes))
+ exact(@nested_instantiated_abstraction_accessible cf gc pc pst gcc (global,md.(ind_universes))
    source_wf source_injectivity (comparison_neutral_injectivity source_comparison) universes u consistent target_injectivity normalization comparison
    prop_mode declarations view (mkInd name 0) marker (abstract_ind_instance md) nrec
    _ _ _ _ source_abstraction Γ (smash_context [] md.(ind_params)) [] (List.rev actual) T
@@ -264,7 +263,7 @@ Qed.
 End Declared.
 
 Section Parameters.
-Context {cf:checker_flags} {gc:GuardChecker} {gcc:GuardCheckerCorrect}
+Context {cf:checker_flags} {gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable} {gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(wfΣ:wf Σ).
 Lemma nested_typed_inductive_parameters Γ ind u args T md body
  (declared:declared_inductive Σ ind md body)
@@ -301,7 +300,7 @@ Qed.
 End Parameters.
 
 Section TypedOpening.
-Context {cf:checker_flags} {gc:GuardChecker} {gcc:GuardCheckerCorrect}
+Context {cf:checker_flags} {gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable} {gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(wfΣ:wf Σ)(assumptions:direct_kernel_assumptions)
  (prop_mode:use_sprop=false)
  {declarations:Ast.Env.global_declarations}(view:template_environment_view Σ declarations).
@@ -340,12 +339,11 @@ Import PCUICAst PCUICTyping PCUICGuardSpecification PCUICSubslet PCUICSubstituti
 Import PCUICUnivSubstitutionConv PCUICNormalInjectivity PCUICNormalCertificate PCUICNormalComparisonInduction.
 Import PCUICNestedPositivityAbstraction PCUICNestedPositivityNormalization PCUICNestedPositivitySpec TemplateNestedPositivityReflection TemplateDirectInductiveCorrectness.
 Import ssreflect ssrbool.
-Import PCUICPositivityDefault.
 Import PCUICWeakeningEnvTyp.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Section Opening.
-Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
+Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(source_wf:wf_ext_wk Σ)(injectivity:Property1 Σ)(neutral_heads:DeclarativeNeutralInjectivity Σ)
  (universes:universes_decl)(instance:Instance.t)
  (consistent:consistent_instance_ext (Σ.1,universes)Σ.2 instance).
@@ -489,7 +487,7 @@ Proof.
  injection same as head universe fields. subst. eexists. split;[reflexivity|exact fields].
 Qed.
 Section DeclaredOpening.
-Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
+Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(wfΣ:wf Σ)(assumptions:direct_kernel_assumptions).
 Lemma nested_declared_restoration_heads entries ind md body
  (declared:declared_inductive Σ ind md body)
@@ -502,7 +500,7 @@ Proof.
 Qed.
 End DeclaredOpening.
 Section DeclaredOpeningResult.
-Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
+Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(wfΣ:wf Σ)(assumptions:direct_kernel_assumptions).
 Theorem nested_declared_opening_sorted entries name c md body cd marker nrec Γ u args representative T output
  (older:All(fun entry=>lookup_env Σ entry.(restoration_marker_head).(inductive_mind)=None)entries)
@@ -707,7 +705,7 @@ End DeclaredOpeningResult.
 
 (** Selected computation between openings preserves the same representative
     invariant; it may rebuild caches while retaining their computational meaning. *)
-Theorem nested_typed_restorations_reduction {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
+Theorem nested_typed_restorations_reduction {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(wfΣ:wf Σ)(injectivity:Property1 Σ)(neutral_heads:DeclarativeNeutralInjectivity Σ)
  entries Γ source target representative T
  (fresh:All(fun entry=>lookup_env Σ entry.(restoration_marker_head).(inductive_mind)=None)entries)
@@ -741,12 +739,11 @@ Import config BasicAst Universes.
 Import PCUICAst PCUICTyping PCUICGuardSpecification.
 Import PCUICNestedPositivityNormalization TemplateNestedPositivityReflection TemplateDirectInductiveCorrectness PCUICNestedPositivitySpec.
 Import ssreflect ssrbool Relations.
-Import PCUICPositivityDefault.
 Import PCUICWeakeningEnvTyp.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Section Invariant.
-Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect} (Σ:global_env_ext).
+Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}{gcc:GuardCheckerCorrect} (Σ:global_env_ext).
 Definition nested_represented_source (state:context * term):Prop :=
  ∥∑ entries Γ representative T,
  All(fun entry=>lookup_env Σ entry.(restoration_marker_head).(inductive_mind)=None)entries *
@@ -858,7 +855,6 @@ Import PCUICToTemplate.
 Import PCUICNormalCertificate PCUICNormalInjectivity.
 Import TemplateConversionFoundations TemplateConversionEnvironmentModel TemplateConversionSimulations TemplateNestedPositivityChecker TemplateNestedPositivitySoundness TemplateNestedPositivityReflection PCUICNestedPositivitySpec PCUICNestedPositivityNormalization.
 Import ssreflect ssrbool Wellfounded.Inclusion.
-Import PCUICPositivityDefault.
 Import PCUICWeakeningEnvTyp.
 Import TemplateConversionTranslation TemplateConversionEnvironment TemplateConversionSimulation.
 Local Open Scope type_scope.
@@ -866,7 +862,7 @@ Set Default Goal Selector "!".
 Definition nested_inspection_depth q : nat :=
  match q with nt_argument _ _ rec depth _ | nt_constructor _ _ rec depth _ _ _ _ => depth | _=>0 end.
 Section Reflection.
-Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
+Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(wfΣ:wf Σ)
  {declarations:Ast.Env.global_declarations}
  (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some declarations)
@@ -987,18 +983,17 @@ Import PCUICAst PCUICTyping PCUICGuardSpecification.
 Import PCUICToTemplate.
 Import TemplateConversionFoundations TemplateConversionEnvironmentModel TemplateNestedPositivityReflection PCUICNestedPositivityNormalization PCUICNestedPositivitySpec TemplateDirectInductiveCorrectness.
 Import ssreflect ssrbool Relations.
-Import PCUICPositivityDefault.
 Import PCUICWeakeningEnvTyp.
 Import TemplateConversionTranslation TemplateConversionEnvironment.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
-Definition nested_represented_request {cf:checker_flags}{gc:GuardChecker}
+Definition nested_represented_request {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}
  (full:global_env_ext)(signature:nested_head_signature)q:Prop :=
  ∥∑ Γ source,(#|Γ|=nested_inspection_depth q) *
   ((trans source=nested_inspection_term q) *
    (nested_head_saturated signature source * nested_represented_source full(Γ,source)))∥.
 Section Representation.
-Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
+Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(wfΣ:wf Σ)
  {declarations:Ast.Env.global_declarations}
  (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some declarations)
@@ -1092,12 +1087,11 @@ Import PCUICAst PCUICTyping PCUICGuardSpecification PCUICWeakeningEnv PCUICWeake
 Import PCUICToTemplate.
 Import TemplateNestedPositivityChecker TemplateDirectPositivity TemplateNestedPositivitySoundness TemplateNestedPositivityReflection TemplateConversion TemplateConversionFoundations TemplateConversionEnvironmentModel PCUICNestedPositivityTransport PCUICNestedPositivitySpec PCUICNestedPositivityNormalization TemplateDirectInductiveCorrectness.
 Import ssreflect ssrbool Lia Relations Operators_Properties.
-Import PCUICPositivityDefault.
 Import TemplateConversionTranslation TemplateConversionEnvironment.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Section Opening.
-Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
+Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(wfΣ:wf Σ)
  {declarations:Ast.Env.global_declarations}
  (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some declarations)
@@ -1116,12 +1110,12 @@ Qed.
 End Opening.
 Definition nested_inspection_heads q :=
  match q with nt_argument heads bound _ _ _|nt_constructor heads bound _ _ _ _ _ _=>heads|_=>[]end.
-Definition nested_represented_inspection {cf:checker_flags}{gc:GuardChecker}
+Definition nested_represented_inspection {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}
  (Σ:global_env_ext)kn md q:Prop:=
  ∥∑ signature,nested_symbolic_signature Σ kn md(nested_inspection_heads q)signature *
  nested_represented_request(arities_env Σ kn md)signature q∥.
 Section Staged.
-Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
+Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(wfΣ:wf Σ)
  {declarations:Ast.Env.global_declarations}
  (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some declarations)
@@ -1209,7 +1203,6 @@ Import TemplateConversionFoundations TemplateConversionEnvironmentModel Template
 Import Util Partial PFix.
 Import ssreflect ssrbool Program.Equality.
 Import Equations.
-Import PCUICPositivityDefault.
 Import PCUICWeakeningEnvTyp.
 Import TemplateConversionTranslation TemplateConversionEnvironment.
 Local Open Scope type_scope.
@@ -1231,7 +1224,6 @@ Import PCUICToTemplate PCUICToTemplateOccurrence.
 Import TemplateNestedPositivityChecker TemplateNestedPositivityTypedChecker TemplateNestedPositivitySoundness TemplateNestedPositivityReflection PCUICNestedPositivityNormalization PCUICNestedPositivityAbstraction PCUICNestedPositivitySpec TemplateDirectInductiveCorrectness TemplateDirectPositivity TemplateDirectPositivityReflection TemplateConversion TemplateConversionFoundations TemplateConversionSimulations TemplateConversionEnvironmentModel TemplateConversionTwoContexts TemplateDirectConversionModel PartialFixpoint PartialFixpointGraph.
 Import Util Partial PFix.
 Import ssreflect ssrbool.
-Import PCUICPositivityDefault.
 Import PCUICWeakeningEnvTyp.
 Import TemplateConversionTranslation TemplateConversionSimulation TemplateConversionEnvironment.
 Local Open Scope type_scope.
@@ -1373,7 +1365,7 @@ Qed.
 End RawTotal.
 
 Section Typed.
-Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
+Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(valid:wf Σ){hretroW:RetroknowledgeWellformed Σ}(injectivity:Property1 Σ)
  (normalization:TypingCertificates.DeepNormalizationIn Σ)(comparison:DeclarativeComparisonInjectivity Σ)
  {declarations:Ast.Env.global_declarations}
@@ -1495,7 +1487,7 @@ End Typed.
 
 
 Section Kernel.
-Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
+Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(valid:wf Σ){hretroW:RetroknowledgeWellformed Σ}(kernel:direct_kernel_assumptions)
  {declarations:Ast.Env.global_declarations}
  (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some declarations).
@@ -1847,13 +1839,12 @@ Import PCUICToTemplate.
 Import TemplateNestedPositivityChecker TemplateNestedPositivitySoundness TemplateNestedPositivityTypedChecker PartialFixpointGraph TemplateNestedPositivityReflection PCUICNestedPositivitySpec TemplateConversionFoundations TemplateConversionTwoContexts TemplateConversion TemplateDirectInductiveCorrectness.
 Import Util Partial PFix.
 Import ssreflect ssrbool.
-Import PCUICPositivityDefault.
 Import PCUICWeakeningEnvTyp.
 Import TemplateConversionTranslation.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Section Declared.
-Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
+Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(valid:wf Σ){hretroW:RetroknowledgeWellformed Σ}(kernel:direct_kernel_assumptions)
  {declarations:Ast.Env.global_declarations}
  (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some declarations).
@@ -2120,7 +2111,6 @@ Import PCUICAst PCUICTyping PCUICGuardSpecification PCUICWeakeningEnv PCUICWeake
 Import PCUICToTemplate.
 Import TemplateNestedPositivityChecker TemplateDirectPositivity TemplateNestedPositivitySoundness TemplateNestedPositivityReflection TemplateConversion TemplateConversionFoundations TemplateConversionEnvironmentModel PCUICNestedPositivityTransport PCUICNestedPositivitySpec PCUICNestedPositivityNormalization TemplateDirectInductiveCorrectness PCUICNestedPositivityAbstraction.
 Import ssreflect ssrbool Lia Relations Operators_Properties Wellfounded.Inclusion.
-Import PCUICPositivityDefault.
 Import TemplateConversionTranslation TemplateConversionEnvironment.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
@@ -2134,7 +2124,7 @@ Lemma nested_typed_computation_accessible declarations constraints kn root:
  Acc(nested_typed_computation_descent declarations constraints kn)root.
 Proof. eapply Acc_incl. intros child parent;apply nested_typed_computation_old. Qed.
 Section Representative.
-Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
+Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(wfΣ:wf Σ){hretroW:RetroknowledgeWellformed Σ}(assumptions:direct_kernel_assumptions).
 Theorem nested_represented_typed_opening Γ name c md body cd marker nrec u args output
  (declared:declared_constructor Σ(mkInd name 0,c)md body cd)
@@ -2161,7 +2151,7 @@ Proof.
 Qed.
 End Representative.
 Section Opening.
-Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
+Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(wfΣ:wf Σ){hretroW:RetroknowledgeWellformed Σ}
  {declarations:Ast.Env.global_declarations}
  (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some declarations)
@@ -2267,7 +2257,7 @@ Proof.
 Qed.
 End Opening.
 Section Staged.
-Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
+Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(wfΣ:wf Σ){hretroW:RetroknowledgeWellformed Σ}
  {declarations:Ast.Env.global_declarations}
  (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some declarations)
@@ -2393,12 +2383,11 @@ Import PCUICToTemplate.
 Import TemplateConversion TemplateConversionFoundations TemplateConversionEnvironmentModel TemplateNestedPositivityChecker TemplateNestedPositivitySoundness TemplateNestedPositivityReflection PCUICNestedPositivitySpec TemplateNestedPositivityTypedChecker TemplateDirectInductiveCorrectness PartialFixpoint.
 Import Util Partial PFix.
 Import ssreflect ssrbool Lia.
-Import PCUICPositivityDefault.
 Import PCUICWeakeningEnvTyp.
 Import TemplateConversionTranslation TemplateConversionEnvironment.
 Local Open Scope type_scope.
 Section Sources.
-Context {cf:checker_flags}{gc:GuardChecker}{gcc:PCUICGuardSpecification.GuardCheckerCorrect}
+Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}{gcc:PCUICGuardSpecification.GuardCheckerCorrect}
  {Σ:global_env_ext}(wfΣ:wf Σ){hretroW:RetroknowledgeWellformed Σ}(kernel:direct_kernel_assumptions)
  {declarations:Ast.Env.global_declarations}
  (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some declarations).
@@ -2484,13 +2473,12 @@ Import TemplateConversion TemplateConversionFoundations TemplateConversionEnviro
 Import Util Partial PFix.
 Import ssreflect ssrbool Program.Equality.
 Import Equations.
-Import PCUICPositivityDefault.
 Import PCUICWeakeningEnvTyp.
 Import TemplateConversionTranslation TemplateConversionEnvironment.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Section Certificate.
-Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
+Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(wfΣ:wf Σ){hretroW:RetroknowledgeWellformed Σ}
  {declarations:Ast.Env.global_declarations}
  (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some declarations)

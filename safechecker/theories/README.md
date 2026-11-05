@@ -129,8 +129,17 @@ it is kept for tests and for the refinement proofs.
 [`TemplateDirectKernelCompleteness.v`](TemplateDirectKernelCompleteness.v)
 proves acceptance of erasures of environments that are well formed under the
 uniform criterion and satisfy `direct_environment_ordinary_positivity`
-(`check_template_kernel_environment_complete`, no validation hypothesis); the
-per-block step is `declaration_checked_block_complete`. PCUIC typing also admits container
+(`check_template_kernel_environment_complete`, no validation hypothesis). That
+theorem is a corollary of `check_template_kernel_environment_criterion_complete`
+(and `direct_kernel_environment_criterion_complete`), which is generic in
+`{pc}{pst}`: well-formedness at `pc`, ordinary positivity, and the
+per-constructor `uniform_declaration_certificates`; the uniform criterion
+supplies the certificates (`direct_uniform_wf_certificates`). The per-block step
+`declaration_checked_block_complete` and the uniformity-kernel lemmas
+(`TemplateDeclarationUniformityKernel.v`) are generic as well. Soundness stays
+at the production criterion internally because the checker certifies
+production positivity (`TemplateDirectBlockPositivity.v`); other criteria go
+through `check_template_kernel_environment_criterion_sound`. PCUIC typing also admits container
 nesting. `TemplateNestedKernel.v` (section `TemplateNestedKernelEnvironment`) provides the environment path for
 that criterion; its API additionally requires definedness of the requested run.
 

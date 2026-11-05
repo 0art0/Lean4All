@@ -56,6 +56,17 @@ safechecker files that mean the production criterion import
 `PCUICPositivityDefault` and `PCUICWeakeningEnvTyp`; every other file in the
 dependency cone of the nested kernel binds `{pc : PositivityCriterion}
 {pst : PositivityStable}` next to `{gc : GuardChecker}`.
+Completeness-side files of the direct kernel are generic too
+(`TemplateDeclarationUniformityKernel.v`, `TemplateDirectKernelCompleteness.v`
+sections `CheckedComplete`/`Complete`, the nested-positivity normalization and
+termination files), and so is all of `UntypedSafeChecker/`. The files that
+still import the default are those whose proofs use production positivity of
+the checker's output: `TemplateDirectBlockPositivity.v` and its users
+(`TemplateDirectInductiveAssembly/Typing/Correctness.v`,
+`TemplateNestedInductive.v`), `TemplateNestedPositivityLinks.v`, the soundness
+half of `TemplateDirectKernelEnvironment.v`, the uniform instantiations
+(`TemplateNestedUniformPositivity.v`, `TemplateNestedKernel.v`), the set model,
+the pipeline and tests.
 
 The nested kernel is also parameterized by its executable positivity check,
 as it is by its guard (`TemplateNestedPositivityLinks.v`). A
@@ -106,8 +117,10 @@ on the declaration's prefix), so it has no post-pass either. Its soundness
 lifts the per-block facts (`declaration_checked_block_sound`) to
 `uniform_declaration_certificates` and concludes uniform well-formedness via
 `uniform_global_environment`; its completeness
-(`check_template_kernel_environment_complete`) takes uniform well-formedness and
-uses `declaration_checked_block_complete`.
+(`check_template_kernel_environment_criterion_complete`) is generic in the
+criterion, taking well-formedness at `pc`, ordinary positivity and
+`uniform_declaration_certificates`; `check_template_kernel_environment_complete`
+specializes it to the uniform criterion, which supplies the certificates.
 Public completeness therefore derives the condition from well-formedness under
 the uniform criterion and the base condition (`nested_wf_uniform_condition`);
 it no longer assumes successful validation. The ordinary-positivity fragment

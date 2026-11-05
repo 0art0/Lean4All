@@ -211,7 +211,7 @@ Proof.
 Qed.
 
 Section SignatureConstructors.
-Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
+Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}{gcc:GuardCheckerCorrect}
  (Σ:global_env) declarations (kn:kername) (md:mutual_inductive_body)
  (prefix:trans_global_decls Σ.(PCUICEnvironment.declarations)=Some declarations)
  (count:context_assumptions md.(ind_params)=md.(ind_npars)).
