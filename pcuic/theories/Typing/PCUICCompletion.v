@@ -480,6 +480,7 @@ Proof.
   - eapply cumul_up_refl; eauto with cp.
   - eapply cumul_up_up; eauto with cp.
   - eapply cumul_up_Prod; eauto with cp.
+  - eapply cumul_up_dom; eauto with cp.
 Qed.
 
 

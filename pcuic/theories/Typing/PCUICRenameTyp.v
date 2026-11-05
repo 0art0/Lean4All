@@ -1997,6 +1997,21 @@ Proof.
     eapply renaming_extP. { now rw -(shiftnP_add 1). }
     eapply renaming_vass. 2: exact hf.
     constructor; [apply hf|exact HA].
+  - intros Γ pb na A B s1 s1' s2 X hB ihB hB' ihB' w1 w2 l P Δ f hf hΓ.
+    assert (HA : lift_typing0 (typing Σ Δ) (j_vass_s na (rename f A) s1))
+      by exact (lt_rename (j := j_vass_s na A s1) X hf).
+    pose proof (lift_typing_vass_up (Σ := Σ) HA w1 l) as HA'.
+    cbn. eapply cumul_up_dom; [exact HA| | |exact w1|exact w2|exact l].
+    + eapply ihB.
+      eapply renaming_extP. { now rw -(shiftnP_add 1). }
+      eapply renaming_vass. 2: exact hf.
+      constructor; [apply hf|exact HA].
+    + eapply ihB'.
+      eapply renaming_extP. { now rw -(shiftnP_add 1). }
+      change (tUp s1 s1' (rename f A)) with (rename f (tUp s1 s1' A)).
+      change (tUp s1 s1' (rename f A)) with (rename f (tUp s1 s1' A)) in HA'.
+      eapply renaming_vass. 2: exact hf.
+      constructor; [apply hf|exact HA'].
   Unshelve. all: exact wfΣ.
 Qed.
 

@@ -205,11 +205,11 @@ Proof.
     (type_Prod Σ Γ na' A' B' sA' sB' hj' hB')) as hp.
   cbn in w1, w2, hp.
   pose proof (typing_unique wfΣ _ _ _ _ w2 w1) as ch.
-  destruct (chain_product_collapse wfΣ hNorm hInj hp ch) as [[r hA] hcod].
+  destruct (chain_product_collapse wfΣ hNorm hInj hp ch) as [chA hcod].
   pose proof (type_Rel Σ _ 0 (vass na sA A) wfΓ' eq_refl) as hRel. cbn in hRel.
   assert (hr0 : Σ ;;; Γ ,, vass na sA A |- tRel 0 : lift0 1 A').
-  { eapply type_Conv; [exact hRel|exact (cumul_typing wfΣ _ _ _ _ _ hA).1|].
-    exact (cumul_Sym typing Σ _ Conv _ _ _ hA). }
+  { exact (type_chain_with_sortings (chain_sym chA)
+      (chain_target_sortings_of wfΣ _) _ hRel). }
   pose proof (hcod _ hr0) as chB.
   rw !beta_subst_rel0_lift_id in chB.
   pose proof (weakening_typing (wfΣ := wfΣ) (Γ := Γ) (Γ' := [vass na' sA' A'])

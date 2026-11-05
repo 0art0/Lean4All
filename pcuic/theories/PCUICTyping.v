@@ -1680,6 +1680,18 @@ Proof.
   apply typing_ind_env_app_size; eauto.
 Qed.
 
+(** A binder at a lifted domain is well sorted at the target sort; used by the
+    transports of [cumul_up_dom]. *)
+Lemma lift_typing_vass_up {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {Γ} {na : aname} {A s1 s1'} :
+  lift_typing typing Σ Γ (j_vass_s na A s1) -> wf_sort Σ s1' ->
+  leq_sort (global_ext_constraints Σ) s1 s1' ->
+  lift_typing typing Σ Γ (j_vass_s na (tUp s1 s1' A) s1').
+Proof.
+  intros (_ & s & hA & b) w l. destruct b as [[e r]]. cbn in e, r; subst s.
+  split; [exact tt|]. exists s1'. split; [eapply type_Up; eassumption|].
+  constructor. split; [reflexivity|]. cbn. rewrite -(leq_relevance_eq l). exact r.
+Qed.
+
 End AbstractPositivity.
 
 Ltac my_rename_hyp h th :=

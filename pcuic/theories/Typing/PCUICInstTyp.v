@@ -1650,6 +1650,20 @@ Proof.
       by (constructor; [exact hΔ|exact HA]).
     cbn. rw !inst_up_Up. eapply cumul_up_Prod; tea.
     eapply ihB; [exact wfext|now eapply well_subst_Up].
+  - intros Γ pb na A B s1 s1' s2 X hB ihB hB' ihB' w1 w2 l Δ σ hΔ hσ hΓ.
+    assert (HA : lift_typing0 (typing Σ Δ) (j_vass_s na A.[σ] s1))
+      by exact (lt_inst (j := j_vass_s na A s1) X hΔ hσ).
+    pose proof (lift_typing_vass_up (Σ := Σ) HA w1 l) as HA'.
+    assert (wfext : wf_local Σ (Δ ,, vass na s1 A.[σ]))
+      by (constructor; [exact hΔ|exact HA]).
+    assert (wfext' : wf_local Σ (Δ ,, vass na s1' (tUp s1 s1' A.[σ])))
+      by (constructor; [exact hΔ|exact HA']).
+    cbn. rw !inst_up_Up. eapply cumul_up_dom; [exact HA| | |exact w1|exact w2|exact l].
+    + eapply ihB; [exact wfext|now eapply well_subst_Up].
+    + eapply ihB'; [exact wfext'|].
+      change (tUp s1 s1' A.[σ]) with (tUp s1 s1' A).[σ].
+      change (tUp s1 s1' A.[σ]) with (tUp s1 s1' A).[σ] in wfext'.
+      now eapply well_subst_Up.
   Unshelve. all: exact wfΣ.
 Qed.
 

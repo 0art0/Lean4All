@@ -86,15 +86,16 @@ Inductive deep_type_ctor_agree {cf : checker_flags} {gc : GuardChecker} (Σ : gl
 | dtca_Sort s s' :
     wf_sort Σ s -> wf_sort Σ s' -> compare_sort Σ pb s s' ->
     deep_type_ctor_agree Σ Γ pb (tSort s) (tSort s')
-(* The stored domain sorts compare as in [cumul_Prod].  The codomain sorts
-   only agree in relevance and the codomains are related by a chain under
+(* The domain sorts, like the codomain sorts, only agree in relevance
+   and the domains are related by a chain ([cumul_up_dom], TO_REVIEW note
+   37).  The codomain sorts only agree in relevance and the codomains are related by a chain under
    the left binder: a lift may sit on one codomain and not on the other
    ([cumul_up_Prod]), as for [dna_app] (TO_REVIEW 1.12, notes 18 and 23). *)
 | dtca_Prod na na' sA sA' sB sB' A A' B B' :
     eq_binder_annot na na' ->
-    compare_sort Σ Conv sA sA' -> wf_sort Σ sA' ->
+    relevance_of_sort sA = relevance_of_sort sA' -> wf_sort Σ sA' ->
     relevance_of_sort sB = relevance_of_sort sB' -> wf_sort Σ sB' ->
-    sconv Σ Γ A A' sA ->
+    Chain Σ Γ A A' ->
     PbChain pb Σ (Γ ,, vass na sA A) B B' ->
     deep_type_ctor_agree Σ Γ pb
       (tProd na sA sB A B) (tProd na' sA' sB' A' B')
@@ -220,12 +221,15 @@ Inductive declarative_neutral_agree {cf : checker_flags} {gc : GuardChecker}
     declarative_neutral_agree Σ Γ (tConst c u) (tConst c u')
 | dna_app na na' sa sa' sb sb' A A' B B' f g a b :
     eq_binder_annot na na' ->
-    compare_sort Σ Conv sa sa' ->
+    (* The domains, like the codomains, are compared up to lifts: a product
+       with a lifted domain converts with one without ([cumul_up_dom]), so a
+       head may be stored at either (TO_REVIEW note 37). *)
+    relevance_of_sort sa = relevance_of_sort sa' ->
     (* The codomain sorts agree by relevance only and the codomains are
        related by a chain under the left binder: a head may be stored at a
        product whose codomain is lifted (TO_REVIEW 1.12, note 18 (b)). *)
     relevance_of_sort sb = relevance_of_sort sb' ->
-    cumulSpec0 typing Σ Γ Conv A A' (tSort sa) ->
+    Chain Σ Γ A A' ->
     Chain Σ (Γ ,, vass na sa A) B B' ->
     cumulSpec0 typing Σ Γ Conv f g (tProd na sa sb A B) ->
     cumulSpec0 typing Σ Γ Conv a b A ->
@@ -317,8 +321,9 @@ Lemma declarative_neutral_app_left {cf : checker_flags} {gc : GuardChecker}
   ∑ na' sa' sb' A' B' g b,
     (y = tApp na' sa' sb' A' B' g b) ×
     eq_binder_annot na na' ×
-    compare_sort Σ Conv sa sa' × relevance_of_sort sb = relevance_of_sort sb' ×
-    cumulSpec0 typing Σ Γ Conv A A' (tSort sa) ×
+    relevance_of_sort sa = relevance_of_sort sa' ×
+    relevance_of_sort sb = relevance_of_sort sb' ×
+    Chain Σ Γ A A' ×
     Chain Σ (Γ ,, vass na sa A) B B' ×
     cumulSpec0 typing Σ Γ Conv f g (tProd na sa sb A B) ×
     cumulSpec0 typing Σ Γ Conv a b A ×
@@ -525,13 +530,13 @@ Lemma deep_product_agreement {cf : checker_flags} {gc : GuardChecker}
   deep_type_ctor_agree Σ Γ pb
     (tProd na sA sB A B) (tProd na' sA' sB' A' B') ->
   eq_binder_annot na na' ×
-    compare_sort Σ Conv sA sA' × wf_sort Σ sA' ×
+    relevance_of_sort sA = relevance_of_sort sA' × wf_sort Σ sA' ×
     relevance_of_sort sB = relevance_of_sort sB' × wf_sort Σ sB' ×
-    sconv Σ Γ A A' sA ×
+    Chain Σ Γ A A' ×
     PbChain pb Σ (Γ ,, vass na sA A) B B'.
 Proof.
   intro h. dependent destruction h.
-  - exact (e, (c, (w, (e0, (w0, (s, p)))))).
+  - exact (e, (e0, (w, (e1, (w0, (c, p)))))).
   - exfalso. now eapply deep_whne_not_product.
 Qed.
 
@@ -540,14 +545,14 @@ Lemma deep_product_agreement_left {cf : checker_flags} {gc : GuardChecker}
   deep_type_ctor_agree Σ Γ pb (tProd na sA sB A B) Y ->
   ∑ na' sA' sB' A' B',
     (Y = tProd na' sA' sB' A' B') × eq_binder_annot na na' ×
-      compare_sort Σ Conv sA sA' × wf_sort Σ sA' ×
+      relevance_of_sort sA = relevance_of_sort sA' × wf_sort Σ sA' ×
       relevance_of_sort sB = relevance_of_sort sB' × wf_sort Σ sB' ×
-      sconv Σ Γ A A' sA ×
+      Chain Σ Γ A A' ×
       PbChain pb Σ (Γ ,, vass na sA A) B B'.
 Proof.
   intro h. dependent destruction h.
   - exists na', sA', sB', A', B'.
-    exact (eq_refl, (e, (c, (w, (e0, (w0, (s, p))))))).
+    exact (eq_refl, (e, (e0, (w, (e1, (w0, (c, p))))))).
   - exfalso. now eapply deep_whne_not_product.
 Qed.
 
@@ -590,9 +595,9 @@ Lemma property1_product_left Γ pb na sA sB A B Y r r' S :
   cumulSpec0 typing Σ Γ pb (tProd na sA sB A B) Y (tSort S) ->
   ∑ na' sA' sB' A' B',
     (Y = tProd na' sA' sB' A' B') × eq_binder_annot na na' ×
-      compare_sort Σ Conv sA sA' × wf_sort Σ sA' ×
+      relevance_of_sort sA = relevance_of_sort sA' × wf_sort Σ sA' ×
       relevance_of_sort sB = relevance_of_sort sB' × wf_sort Σ sB' ×
-      sconv Σ Γ A A' sA ×
+      Chain Σ Γ A A' ×
       PbChain pb Σ (Γ ,, vass na sA A) B B'.
 Proof.
   intros w w' ht ht' hc.
@@ -617,8 +622,9 @@ Proof.
   exact (deep_ind_agreement_left
     (hInj Γ pb _ _ r r' S w w' ht ht' hc)).
 Qed.
-(** Product injectivity compares binder annotations, stored domain sorts
-    and domains; the codomain sorts agree in relevance and the codomains
+(** Product injectivity compares binder annotations; the domain sorts
+    agree in relevance and the domains are chain related ([cumul_up_dom]);
+    the codomain sorts agree in relevance and the codomains
     are chain related in the domain context. *)
 Lemma property1_product_injective Γ na na' sA sA' sB sB' A A' B B' r r' S :
   typing Σ Γ (tProd na sA sB A B) (tSort r) ->
@@ -626,9 +632,9 @@ Lemma property1_product_injective Γ na na' sA sA' sB sB' A A' B B' r r' S :
   cumulSpec0 typing Σ Γ Conv
     (tProd na sA sB A B) (tProd na' sA' sB' A' B') (tSort S) ->
   eq_binder_annot na na' ×
-    compare_sort Σ Conv sA sA' × wf_sort Σ sA' ×
+    relevance_of_sort sA = relevance_of_sort sA' × wf_sort Σ sA' ×
     relevance_of_sort sB = relevance_of_sort sB' × wf_sort Σ sB' ×
-    cumulSpec0 typing Σ Γ Conv A A' (tSort sA) ×
+    Chain Σ Γ A A' ×
     Chain Σ (Γ ,, vass na sA A) B B'.
 Proof.
   intros ht ht' hc.
@@ -637,7 +643,7 @@ Proof.
     (dn_whnf_prod _ _ _ _ _ _ _) (dn_whnf_prod _ _ _ _ _ _ _) ht ht' hc)
     as [na0 [sA0 [sB0 [A0 [B0 [e [en [ca [wa [cb [wb [sa sb]]]]]]]]]]]].
   injection e as e1 e2 e3 e4 e5. subst na0 sA0 sB0 A0 B0.
-  exact (en, (ca, (wa, (cb, (wb, (sa.2.2, pbchain_chain sb)))))).
+  exact (en, (ca, (wa, (cb, (wb, (sa, pbchain_chain sb)))))).
 Qed.
 
 (** Inductive injectivity compares universe instances and argument lists

@@ -71,20 +71,20 @@ Lemma normal_ctx_bridge_typing_reverse {Γ Δ t T} :
   normal_ctx_bridge Σ Γ Δ -> wf_local Σ Δ ->
   typing Σ Γ t T -> typing Σ Δ t T.
 Proof.
-  intros [Ξ [[conv wfΓ] [data wfΞ]]] wfΔ typed.
+  intros [Ξ [[_ [[_ [back _]] wfΓ]] [data wfΞ]]] wfΔ typed.
   pose proof (normal_ctx_data_eq_sym data) as data'.
   apply (normal_ctx_data_eq_typing wfΣ data' wfΔ).
-  exact (context_conversion_typing (conv_ctx_sym wfΓ wfΞ conv) wfΞ typed).
+  exact (back [] t T typed).
 Qed.
 
 Lemma normal_ctx_bridge_cumul_reverse {Γ Δ pb t u T} :
   normal_ctx_bridge Σ Γ Δ -> wf_local Σ Δ ->
   cumulSpec0 typing Σ Γ pb t u T -> cumulSpec0 typing Σ Δ pb t u T.
 Proof.
-  intros [Ξ [[conv wfΓ] [data wfΞ]]] wfΔ converted.
+  intros [Ξ [[_ [[_ [_ back]] wfΓ]] [data wfΞ]]] wfΔ converted.
   pose proof (normal_ctx_data_eq_sym data) as data'.
   apply (normal_ctx_data_eq_cumul wfΣ data' wfΔ).
-  exact (context_conversion_cumulSpec0 (conv_ctx_sym wfΓ wfΞ conv) wfΞ converted).
+  exact (back [] pb t u T converted).
 Qed.
 
 (** Read the declarative conversion at the weak-head representatives carried
@@ -541,14 +541,12 @@ Proof.
       destruct (chain_product_right bridge wfΔ tyProd whB0 ch0)
         as [na' [sa' [sb' [A' [B' ->]]]]].
       destruct (deep_type_whnf_product_parts hB0) as [mA [mB [-> [hA' hB']]]].
-      destruct (chain_product_collapse wfΣ hNorm hInj tyProd ch0) as [[r0 domains] _].
+      destruct (chain_product_collapse wfΣ hNorm hInj tyProd ch0) as [domains _].
       pose proof (chain_product_codomains wfΣ hNorm hInj tyProd ch0) as codomains.
       pose proof (deep_type_has_type Σ _ _ _ _ hA1) as tyA1.
       pose proof (normal_ctx_bridge_typing wfΣ bridge
         (deep_type_has_type Σ _ _ _ _ hA')) as tyA'.
-      pose proof (conv_sorts_agree wfΣ hNorm hInj tyA1 tyA' domains) as domSorts.
-      pose proof (chain_sort_relevance wfΣ hNorm hInj
-        (chain_cons (r0; domains) (chain_nil _ _ _)) tyA1 tyA') as domRel.
+      pose proof (chain_sort_relevance wfΣ hNorm hInj domains tyA1 tyA') as domRel.
       change (relevance_of_sort domain_sort = relevance_of_sort sa') in domRel.
       pose proof (typing_wf_local (deep_type_has_type Σ _ _ _ _ hB1)) as wfL.
       pose proof (typing_wf_local (deep_type_has_type Σ _ _ _ _ hB')) as wfR.
@@ -556,8 +554,7 @@ Proof.
       pose proof (vass_tip_relevance wfR) as relR.
       assert (binders : eq_binder_annot na na').
       { unfold eq_binder_annot. rw -relL -relR. exact domRel. }
-      pose proof (conversion_retype wfΣ domains tyA1) as domainsAt.
-      pose proof (normal_ctx_bridge_vass wfΣ bridge wfL wfR binders domainsAt domSorts)
+      pose proof (normal_ctx_bridge_vass_chain wfΣ bridge wfL wfR domains)
         as extended.
       pose proof (normal_ctx_bridge_typing wfΣ extended
         (deep_type_has_type Σ _ _ _ _ hB')) as tyB'.
@@ -566,16 +563,14 @@ Proof.
       change (relevance_of_sort codomain_sort = relevance_of_sort sb') in codRel.
       destruct (P_prod _ _ _ _ _ pn) as [pA pB].
       pose proof (IH (nf_size n1) ltac:(rw size; cbn [nf_size]; lia) n1 pA eq_refl
-        _ _ _ _ _ _ _ bridge hA1 hA'
-        (chain_cons (existT _ r0 domains) (chain_nil _ _ _))) as domainEl.
-      pose proof (el_eqb_strict_at_sort hA1 hA' domSorts domainEl) as domainEqual.
+        _ _ _ _ _ _ _ bridge hA1 hA' domains) as domainEl.
       pose proof (IH (nf_size n2) ltac:(rw size; cbn [nf_size]; lia) n2 pB eq_refl
         _ _ _ _ _ _ _ extended hB1 hB' codomains) as codomainEqual.
       apply (el_gen_prod_intro _ _ _ _ _ _ _ _ _ _ sa' sb' mA mB).
       * cbn [nf_strip_up]. unfold eq_binder_annot in binders. now rw -binders rel.
-      * exact domSorts.
+      * now rw domRel eqb_refl.
       * now rw codRel eqb_refl.
-      * exact domainEqual.
+      * exact domainEl.
       * exact codomainEqual.
     + (* A lift: lower the left side along the chain. *)
       destruct (deep_type_whnf_up_inv Σ Γ A0 _ _ _ s hA0)

@@ -31,6 +31,185 @@ Import TypingCertificates.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
+(** Chains weaken: each step weakens, and the sortings of the lift steps
+    weaken to the same sorts. *)
+Lemma chain_weakening {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
+    {Σ : global_env_ext} (wfΣ : wf Σ) {Γ Γ' Γ'' X Z} :
+  wf_local Σ (Γ ,,, Γ'') ->
+  Chain Σ (Γ ,,, Γ') X Z ->
+  Chain Σ (Γ ,,, Γ'' ,,, lift_context #|Γ''| 0 Γ')
+    (lift #|Γ''| #|Γ'| X) (lift #|Γ''| #|Γ'| Z).
+Proof.
+  intros hw ch.
+  induction ch as [X|X Y Z [s st] ch IH|X s s' Z h w l ch IH|X s s' Z h w l ch IH].
+  - apply chain_nil.
+  - eapply chain_cons; [|exact IH]. exists s.
+    exact (weakening_cumulSpec0 (wfΣ := wfΣ) hw
+      (typing_closed_context (cumul_typing wfΣ _ _ _ _ _ st).1) st).
+  - pose proof (weakening_typing (wfΣ := wfΣ) hw h) as h'. cbn [lift] in h'.
+    cbn [lift] in IH. exact (chain_raise h' w l IH).
+  - pose proof (weakening_typing (wfΣ := wfΣ) hw h) as h'. cbn [lift] in h'.
+    cbn [lift]. exact (chain_lower h' w l IH).
+Qed.
+
+Lemma chain_weakening_0 {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
+    {Σ : global_env_ext} (wfΣ : wf Σ) {Γ Γ' X Z} :
+  wf_local Σ (Γ ,,, Γ') ->
+  Chain Σ Γ X Z ->
+  Chain Σ (Γ ,,, Γ') (lift0 #|Γ'| X) (lift0 #|Γ'| Z).
+Proof.
+  intros hw ch.
+  induction ch as [X|X Y Z [s st] ch IH|X s s' Z h w l ch IH|X s s' Z h w l ch IH].
+  - apply chain_nil.
+  - eapply chain_cons; [|exact IH]. exists s.
+    exact (weakening_cumulSpec0_0 (wfΣ := wfΣ) hw
+      (typing_closed_context (cumul_typing wfΣ _ _ _ _ _ st).1) st).
+  - pose proof (weakening Σ Γ Γ' _ _ wfΣ hw h) as h'. cbn [lift] in h'.
+    cbn [lift] in IH. exact (chain_raise h' w l IH).
+  - pose proof (weakening Σ Γ Γ' _ _ wfΣ hw h) as h'. cbn [lift] in h'.
+    cbn [lift]. exact (chain_lower h' w l IH).
+Qed.
+
+(** Contexts whose declarations differ by a chain (vass) or a conversion
+    are related by a transport of well-formedness, typing and conversion
+    that also holds under any extension [Θ].  Domains compared up to lifts
+    (ruling of note 37) need the chain case. *)
+Lemma normal_chain_swap_ids {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
+    {Σ : global_env_ext} (wfΣ : wf Σ) {Γ Θ na na' s s' A A'} :
+  wf_local Σ (Γ ,, vass na s A ,,, Θ) -> Chain Σ Γ A A' ->
+  Σ ;;; (Γ ,, vass na s A ,,, Θ) ⊢ ids : (Γ ,, vass na' s' A' ,,, Θ).
+Proof.
+  intros hw ch.
+  assert (hsame : forall x decl, x <> #|Θ| ->
+    nth_error (Γ ,, vass na' s' A' ,,, Θ) x = Some decl ->
+    nth_error (Γ ,, vass na s A ,,, Θ) x = Some decl).
+  { intros x decl hne hn. destruct (Nat.lt_ge_cases x #|Θ|) as [lt|ge].
+    - unfold app_context in *. rw (nth_error_app1 _ _ lt) in hn. rw (nth_error_app1 _ _ lt). exact hn.
+    - unfold app_context in *. rw (nth_error_app2 _ _ ge) in hn. rw (nth_error_app2 _ _ ge).
+      destruct (x - #|Θ|) eqn:e; [lia|exact hn]. }
+  split.
+  - intros x decl hn. rw subst_ids.
+    destruct (Nat.eq_dec x #|Θ|) as [->|hne].
+    + unfold app_context in hn. rw (nth_error_app2 _ _ (le_n _)) Nat.sub_diag in hn. cbn in hn. noconf hn.
+      assert (hn0 : nth_error (Γ ,, vass na s A ,,, Θ) #|Θ| = Some (vass na s A)).
+      { unfold app_context. rw (nth_error_app2 _ _ (le_n _)) Nat.sub_diag. reflexivity. }
+      pose proof (type_Rel Σ _ _ _ hw hn0) as hR. cbn in hR.
+      assert (hw' : wf_local Σ (Γ ,,, (Θ ++ [vass na s A]))).
+      { unfold app_context. rw -app_assoc. exact hw. }
+      pose proof (chain_weakening_0 wfΣ hw' ch) as ch'.
+      unfold app_context in ch'. rw -app_assoc length_app Nat.add_1_r in ch'. cbn in ch'.
+      exact (type_chain_with_sortings ch' (chain_target_sortings_of wfΣ ch') _ hR).
+    + exact (type_Rel Σ _ _ _ hw (hsame _ _ hne hn)).
+  - intros x decl hn b hb.
+    destruct (Nat.eq_dec x #|Θ|) as [->|hne].
+    + unfold app_context in hn. rw (nth_error_app2 _ _ (le_n _)) Nat.sub_diag in hn. cbn in hn. noconf hn. discriminate hb.
+    + left. exists x, decl.
+      split; [reflexivity|]. split; [exact (hsame _ _ hne hn)|]. cbn. split.
+      * rw hb. f_equal. sigma. reflexivity.
+      * sigma. reflexivity.
+Qed.
+
+Definition normal_ctx_transport {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext)
+    (Δ Γ : context) : Type :=
+  (forall Θ, wf_local Σ (Γ ,,, Θ) -> wf_local Σ (Δ ,,, Θ)) ×
+  (forall Θ t T, typing Σ (Γ ,,, Θ) t T -> typing Σ (Δ ,,, Θ) t T) ×
+  (forall Θ pb t u T, cumulSpec0 typing Σ (Γ ,,, Θ) pb t u T ->
+     cumulSpec0 typing Σ (Δ ,,, Θ) pb t u T).
+
+Section CtxTransport.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
+  {Σ : global_env_ext} (wfΣ : wf Σ).
+
+Lemma normal_swap_typing {Γ Θ na na' s s' A A' t T} :
+  wf_local Σ (Γ ,, vass na s A ,,, Θ) -> Chain Σ Γ A A' ->
+  typing Σ (Γ ,, vass na' s' A' ,,, Θ) t T -> typing Σ (Γ ,, vass na s A ,,, Θ) t T.
+Proof.
+  intros hw ch ht.
+  pose proof (type_inst (wfΣ := wfΣ) hw (normal_chain_swap_ids wfΣ hw ch) ht) as h.
+  now rw !subst_ids in h.
+Qed.
+
+Lemma normal_swap_cumul {Γ Θ na na' s s' A A' pb t u T} :
+  wf_local Σ (Γ ,, vass na s A ,,, Θ) -> Chain Σ Γ A A' ->
+  cumulSpec0 typing Σ (Γ ,, vass na' s' A' ,,, Θ) pb t u T ->
+  cumulSpec0 typing Σ (Γ ,, vass na s A ,,, Θ) pb t u T.
+Proof.
+  intros hw ch hc.
+  pose proof (typing_wf_local (cumul_typing wfΣ _ _ _ _ _ hc).1) as hwΓ.
+  pose proof (cumulSpec0_inst (wfΣ := wfΣ) hw (normal_chain_swap_ids wfΣ hw ch)
+    (wf_local_closed_context hwΓ) hc) as h.
+  now rw !subst_ids in h.
+Qed.
+
+Lemma normal_swap_wf {Γ Θ na na' s s' A A'} :
+  wf_local Σ (Γ ,, vass na s A) -> Chain Σ Γ A A' ->
+  wf_local Σ (Γ ,, vass na' s' A' ,,, Θ) -> wf_local Σ (Γ ,, vass na s A ,,, Θ).
+Proof.
+  intros hw0 ch. induction Θ as [|d Θ IH]; intros hw; [exact hw0|].
+  apply All_local_env_tip in hw as [hwΘ hj].
+  pose proof (IH hwΘ) as hwΘ'.
+  apply All_local_env_snoc; [exact hwΘ'|].
+  eapply lift_typing_impl; [exact hj|].
+  intros t T ht. exact (normal_swap_typing hwΘ' ch ht).
+Qed.
+
+Lemma normal_conv_ctx_app {Δ Γ Θ} :
+  conv_ctx Σ Δ Γ -> wf_local Σ (Δ ,,, Θ) -> conv_ctx Σ (Δ ,,, Θ) (Γ ,,, Θ).
+Proof.
+  intros hc. induction Θ as [|d Θ IH]; intros hw; [exact hc|].
+  apply All_local_env_tip in hw as [hwΘ hj].
+  constructor; [exact (IH hwΘ)|].
+  exact (cumul_pb_decls_refl hj).
+Qed.
+
+
+Lemma normal_ctx_transport_refl {Γ} : normal_ctx_transport Σ Γ Γ.
+Proof. split; [|split]; intros *; auto. Qed.
+
+Lemma normal_ctx_transport_trans {Δ Ξ Γ} : normal_ctx_transport Σ Δ Ξ -> normal_ctx_transport Σ Ξ Γ -> normal_ctx_transport Σ Δ Γ.
+Proof.
+  intros [w1 [t1 c1]] [w2 [t2 c2]]. split; [|split]; intros *; auto.
+Qed.
+
+Lemma normal_snoc_app (Γ : context) d Θ : Γ ,, d ,,, Θ = Γ ,,, (Θ ++ [d]).
+Proof. unfold app_context. now rw -app_assoc. Qed.
+
+Lemma normal_ctx_transport_snoc {Δ Γ d} : normal_ctx_transport Σ Δ Γ -> normal_ctx_transport Σ (Δ ,, d) (Γ ,, d).
+Proof.
+  intros [w [t c]]. split; [|split]; intros *; rw !normal_snoc_app; auto.
+Qed.
+
+Lemma normal_ctx_transport_conv_ctx {Δ Γ} :
+  conv_ctx Σ Δ Γ -> wf_local Σ Δ -> normal_ctx_transport Σ Δ Γ.
+Proof.
+  intros hc hwΔ0.
+  assert (hw : forall Θ, wf_local Σ (Γ ,,, Θ) -> wf_local Σ (Δ ,,, Θ)).
+  { induction Θ as [|d Θ IH]; intros hwΓ.
+    - exact hwΔ0.
+    - apply All_local_env_tip in hwΓ as [hwΘ hj].
+      pose proof (IH hwΘ) as hwΘ'.
+      apply All_local_env_snoc; [exact hwΘ'|].
+      eapply lift_typing_impl; [exact hj|].
+      intros t T ht. exact (context_conversion_typing (wfΣ := wfΣ) (normal_conv_ctx_app hc hwΘ') hwΘ' ht). }
+  split; [exact hw|split]; intros *.
+  - intros ht. pose proof (hw _ (typing_wf_local ht)) as hwΔ.
+    exact (context_conversion_typing (wfΣ := wfΣ) (normal_conv_ctx_app hc hwΔ) hwΔ ht).
+  - intros h. pose proof (hw _ (typing_wf_local (cumul_typing wfΣ _ _ _ _ _ h).1)) as hwΔ.
+    exact (context_conversion_cumulSpec0 (wfΣ := wfΣ) (normal_conv_ctx_app hc hwΔ) hwΔ h).
+Qed.
+
+Lemma normal_ctx_transport_vass_chain {Γ na na' s s' A A'} :
+  wf_local Σ (Γ ,, vass na s A) -> Chain Σ Γ A A' ->
+  normal_ctx_transport Σ (Γ ,, vass na s A) (Γ ,, vass na' s' A').
+Proof.
+  intros hw0 ch. split; [|split]; intros *.
+  - exact (normal_swap_wf hw0 ch).
+  - intros ht. exact (normal_swap_typing (normal_swap_wf hw0 ch (typing_wf_local ht)) ch ht).
+  - intros h. exact (normal_swap_cumul (normal_swap_wf hw0 ch (typing_wf_local (cumul_typing wfΣ _ _ _ _ _ h).1)) ch h).
+Qed.
+
+End CtxTransport.
+
 (** Identity substitutions only inspect declaration types and bodies.  The
     stored sort is checked by [wf_local] in the target context. *)
 Definition normal_ctx_data_eq (Γ Δ : context) : Type :=
@@ -88,22 +267,35 @@ Proof.
   now rw !subst_ids in h.
 Qed.
 
-(** The move is context conversion, which is what transports a typing or a
-    conversion from the right context to the left one. *)
+(** The move transports well-formedness, typing and conversion from the
+    right context to the left one, under any extension.  Context conversion
+    provides it, and so does a chain between the types of two assumptions,
+    which is what domains compared up to lifts give (note 37). *)
+(** Two moved contexts also have their assumptions at the same positions,
+    which the transports alone do not record. *)
+Definition normal_ctx_shape (Δ Γ : context) : Type :=
+  All2 (fun d d' => decl_body d = None <-> decl_body d' = None) Δ Γ.
+
 Definition normal_ctx_move {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext)
     (Δ Γ : context) : Type :=
-  conv_ctx Σ Δ Γ × wf_local Σ Δ.
+  normal_ctx_transport Σ Δ Γ × normal_ctx_transport Σ Γ Δ × wf_local Σ Δ ×
+  normal_ctx_shape Δ Γ.
+
+Lemma normal_ctx_shape_refl Γ : normal_ctx_shape Γ Γ.
+Proof. apply All2_refl. intro d. reflexivity. Qed.
 
 Lemma normal_ctx_move_refl {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {Γ} :
   wf_local Σ Γ -> normal_ctx_move Σ Γ Γ.
-Proof. intro h. exact (cumul_ctx_pb_refl h, h). Qed.
+Proof.
+  intro h.
+  exact (normal_ctx_transport_refl, (normal_ctx_transport_refl, (h, normal_ctx_shape_refl Γ))).
+Qed.
 
 Lemma normal_ctx_move_typing {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) {Δ Γ t A} :
   normal_ctx_move Σ Δ Γ -> typing Σ Γ t A -> typing Σ Δ t A.
 Proof.
-  intros [hc hw] ht.
-  exact (context_conversion_typing hc hw ht).
+  intros [[_ [ht _]] _] h. exact (ht [] t A h).
 Qed.
 
 Lemma normal_ctx_move_cumul {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
@@ -112,24 +304,40 @@ Lemma normal_ctx_move_cumul {cf : checker_flags} {gc : GuardChecker} {gcc : PCUI
   cumulSpec0 typing Σ Γ pb t u A ->
   cumulSpec0 typing Σ Δ pb t u A.
 Proof.
-  intros [hc hw] h.
-  exact (context_conversion_cumulSpec0 hc hw h).
+  intros [[_ [_ hc]] _] h. exact (hc [] pb t u A h).
 Qed.
 
-Lemma normal_ctx_move_vass {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
-    {Δ Γ na na' s A A'} :
+(** An assumption step along a chain of declaration types, at any sorts. *)
+Lemma normal_ctx_move_vass_chain {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
+    (wfΣ : wf Σ) {Δ Γ na na' s s' A A'} :
+  normal_ctx_move Σ Δ Γ ->
+  wf_local Σ (Δ ,, vass na' s' A') ->
+  wf_local Σ (Γ ,, vass na s A) ->
+  Chain Σ Δ A' A ->
+  normal_ctx_move Σ (Δ ,, vass na' s' A') (Γ ,, vass na s A).
+Proof.
+  intros [hm [hr [hw hs]]] hw' hwΓ ch.
+  split; [|split; [|split; [exact hw'|constructor; [reflexivity|exact hs]]]].
+  - eapply normal_ctx_transport_trans;
+      [exact (normal_ctx_transport_vass_chain wfΣ (na' := na) (s' := s) hw' ch)|].
+    exact (normal_ctx_transport_snoc hm).
+  - pose proof (hm.1 [vass na s A] hwΓ) as hwΔ. cbn in hwΔ.
+    eapply normal_ctx_transport_trans; [exact (normal_ctx_transport_snoc hr)|].
+    exact (normal_ctx_transport_vass_chain wfΣ hwΔ (chain_sym ch)).
+Qed.
+
+Lemma normal_ctx_move_vass {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
+    (wfΣ : wf Σ) {Δ Γ na na' s A A'} :
   normal_ctx_move Σ Δ Γ ->
   wf_local Σ (Δ ,, vass na' s A') ->
+  wf_local Σ (Γ ,, vass na s A) ->
   eq_binder_annot na' na ->
   cumulSpec0 typing Σ Δ Conv A' A (tSort s) ->
   typing Σ Δ A (tSort s) ->
   normal_ctx_move Σ (Δ ,, vass na' s A') (Γ ,, vass na s A).
 Proof.
-  intros [hc hw] hw' e hAA' hA. split.
-  - constructor; [exact hc|].
-    eapply all_decls_alpha_vass; [exact e|apply compare_sort_refl|].
-    split; [exact hAA'|exact hA].
-  - exact hw'.
+  intros hm hw' hwΓ _ hAA' _.
+  exact (normal_ctx_move_vass_chain wfΣ hm hw' hwΓ (chain_cons (existT _ s hAA') (chain_nil _ _ _))).
 Qed.
 
 (** The same step for a let declaration.  Its body is only required to be
@@ -139,18 +347,25 @@ Lemma normal_ctx_move_vdef {cf : checker_flags} {gc : GuardChecker} {gcc : PCUIC
     (wfΣ : wf Σ) {Δ Γ na na' s b b' A A'} :
   normal_ctx_move Σ Δ Γ ->
   wf_local Σ (Δ ,, vdef na' s b' A') ->
+  wf_local Σ (Γ ,, vdef na s b A) ->
   eq_binder_annot na' na ->
   cumulSpec0 typing Σ Δ Conv b' b A' ->
   cumulSpec0 typing Σ Δ Conv A' A (tSort s) ->
   typing Σ Δ A (tSort s) ->
   normal_ctx_move Σ (Δ ,, vdef na' s b' A') (Γ ,, vdef na s b A).
 Proof.
-  intros [hc hw] hw' e hbb' hAA' hA. split.
-  - constructor; [exact hc|].
+  intros [hm [hr [hw hs]]] hw' hwΓ e hbb' hAA' hA.
+  assert (conv : conv_ctx Σ (Δ ,, vdef na' s b' A') (Δ ,, vdef na s b A)).
+  { constructor; [exact (cumul_ctx_pb_refl hw)|].
     eapply all_decls_alpha_vdef; [exact e|apply compare_sort_refl| |].
     + split; [exact hbb'|exact (cumul_typing wfΣ _ _ _ _ _ hbb').2].
-    + split; [exact hAA'|exact hA].
-  - exact hw'.
+    + split; [exact hAA'|exact hA]. }
+  split; [|split; [|split; [exact hw'|constructor; [cbn; split; discriminate|exact hs]]]].
+  - eapply normal_ctx_transport_trans; [|exact (normal_ctx_transport_snoc hm)].
+    exact (normal_ctx_transport_conv_ctx wfΣ conv hw').
+  - pose proof (hm.1 [vdef na s b A] hwΓ) as hwΔ. cbn in hwΔ.
+    eapply normal_ctx_transport_trans; [exact (normal_ctx_transport_snoc hr)|].
+    exact (normal_ctx_transport_conv_ctx wfΣ (conv_ctx_sym hw' hwΔ conv) hwΔ).
 Qed.
 
 (** [Ξ] has the declaration types of the right context and the stored sorts
@@ -514,7 +729,7 @@ Proof.
   { apply All_local_env_snoc; [exact hwΞ|].
     cbn. exact hjΞ. }
   split; [|split].
-  - eapply normal_ctx_move_vass; [exact hm|exact hwL|exact er|exact cA|].
+  - eapply (normal_ctx_move_vass wfΣ); [exact hm|exact hwL|exact hwΞ'|exact er|exact cA|].
     exact (cumul_typing wfΣ _ _ _ _ _ cA).2.
   - apply normal_ctx_data_eq_snoc; [exact he|reflexivity|reflexivity].
   - exact hwΞ'.
@@ -532,6 +747,45 @@ Proof.
   intros [Ξ [hm [he hwΞ]]] hwL hwR er cA es.
   exists (Ξ ,, vass na' s A').
   exact (normal_ctx_bridge_vass_at hm he hwΞ hwL hwR er cA es).
+Qed.
+
+(** An assumption step whose two types are only chain related, as domains
+    compared up to lifts are (note 37).  [Ξ] then takes the right declaration
+    with its own sort. *)
+Lemma normal_ctx_bridge_vass_chain_at {Γ Δ Ξ na na' s s' A A'} :
+  normal_ctx_move Σ Γ Ξ -> normal_ctx_data_eq Δ Ξ -> wf_local Σ Ξ ->
+  wf_local Σ (Γ ,, vass na s A) ->
+  wf_local Σ (Δ ,, vass na' s' A') ->
+  Chain Σ Γ A A' ->
+  (normal_ctx_move Σ (Γ ,, vass na s A) (Ξ ,, vass na' s' A') ×
+   normal_ctx_data_eq (Δ ,, vass na' s' A') (Ξ ,, vass na' s' A') ×
+   wf_local Σ (Ξ ,, vass na' s' A'))%type.
+Proof.
+  intros hm he hwΞ hwL hwR ch.
+  pose proof (All_local_env_tip hwR).2 as hjR.
+  destruct hjR as [_ [sr [hR [[eqsr hr]]]]].
+  cbn in eqsr. subst sr.
+  pose proof (normal_ctx_data_eq_typing wfΣ he hwΞ hR) as hRΞ.
+  cbn in hR, hr, hRΞ.
+  assert (hwΞ' : wf_local Σ (Ξ ,, vass na' s' A')).
+  { apply All_local_env_snoc; [exact hwΞ|].
+    cbn. split; [exact tt|]. exists s'. exact (hRΞ, (box (conj eq_refl hr))). }
+  split; [|split].
+  - exact (normal_ctx_move_vass_chain wfΣ hm hwL hwΞ' ch).
+  - apply normal_ctx_data_eq_snoc; [exact he|reflexivity|reflexivity].
+  - exact hwΞ'.
+Qed.
+
+Lemma normal_ctx_bridge_vass_chain {Γ Δ na na' s s' A A'} :
+  normal_ctx_bridge Σ Γ Δ ->
+  wf_local Σ (Γ ,, vass na s A) ->
+  wf_local Σ (Δ ,, vass na' s' A') ->
+  Chain Σ Γ A A' ->
+  normal_ctx_bridge Σ (Γ ,, vass na s A) (Δ ,, vass na' s' A').
+Proof.
+  intros [Ξ [hm [he hwΞ]]] hwL hwR ch.
+  exists (Ξ ,, vass na' s' A').
+  exact (normal_ctx_bridge_vass_chain_at hm he hwΞ hwL hwR ch).
 Qed.
 
 (** The same bridge step for a let declaration.  The two bodies are only
@@ -569,7 +823,7 @@ Proof.
     cbn. split; [exact htRΞ|].
     exists s. exact (hARΞs, (box (conj eq_refl hr'))). }
   split; [|split].
-  - exact (normal_ctx_move_vdef wfΣ hm hwL er cb cA
+  - exact (normal_ctx_move_vdef wfΣ hm hwL hwΞ' er cb cA
       (cumul_typing wfΣ _ _ _ _ _ cA).2).
   - apply normal_ctx_data_eq_snoc; [exact he|reflexivity|reflexivity].
   - exact hwΞ'.
@@ -3331,16 +3585,187 @@ Proof.
         exact (cumul_up_up typing Σ Γ Conv A0 s s' U tA0 ws' wU lss' ls'U).
 Qed.
 
-(** A product: the domains are compared strictly and the codomains up to
-    lifts.  Both products lifted to a common upper sort push the lift into
-    the codomain, where the codomains' comparison applies. *)
+(** Two domain sorts above a common one: the product of their join with any
+    upper bound of the two products lives at that bound. *)
+Lemma sort_of_product_sup_up ϕ c sa sa' sb sb' U :
+  leq_sort ϕ c sa -> leq_sort ϕ c sa' ->
+  leq_sort ϕ (Sort.sort_of_product sa sb) U ->
+  leq_sort ϕ (Sort.sort_of_product sa' sb') U ->
+  eq_sort ϕ (Sort.sort_of_product (Sort.sup sa sa') U) U.
+Proof.
+  intros h1 h2 h3 h4.
+  destruct U as [| |u]; [reflexivity|reflexivity|].
+  destruct sb as [| |ub]; [cbn in h3; contradiction|cbn in h3; contradiction|].
+  destruct sb' as [| |ub']; [cbn in h4; contradiction|cbn in h4; contradiction|].
+  destruct c, sa, sa'; cbn in h1, h2, h3, h4 |- *; try contradiction; try reflexivity.
+  all: unfold eq_universe, eq0_universe, leq_universe, leq0_universe in *.
+  all: intros v Hv; specialize (h3 v Hv); specialize (h4 v Hv).
+  all: rw ?val_sup in h3 h4 |- *; Lia.lia.
+Qed.
+
+(** Swapping the domain of a product for one related to it up to lifts
+    (note 37): both domains are lifted to a common sort [V] by
+    [cumul_up_dom], where they are convertible, and the lifts are trivial
+    because the product sorts agree. *)
+Lemma prod_domain_swap {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
+    {Σ : global_env_ext} (wfΣ : wf Σ) Γ na na' sa sa' V s2 Dom Dom' C :
+  lift_typing typing Σ Γ (j_vass_s na Dom sa) ->
+  lift_typing typing Σ Γ (j_vass_s na' Dom' sa') ->
+  eq_binder_annot na na' ->
+  typing Σ (Γ ,, vass na sa Dom) C (tSort s2) ->
+  typing Σ (Γ ,, vass na' sa' Dom') C (tSort s2) ->
+  wf_sort Σ V -> wf_sort Σ (Sort.sort_of_product V s2) ->
+  leq_sort (global_ext_constraints Σ) sa V ->
+  leq_sort (global_ext_constraints Σ) sa' V ->
+  compare_sort Σ Conv (Sort.sort_of_product sa s2) (Sort.sort_of_product V s2) ->
+  compare_sort Σ Conv (Sort.sort_of_product sa' s2) (Sort.sort_of_product V s2) ->
+  cumulSpec0 typing Σ Γ Conv (tUp sa V Dom) (tUp sa' V Dom') (tSort V) ->
+  cumulSpec0 typing Σ Γ Conv (tProd na sa s2 Dom C) (tProd na' sa' s2 Dom' C)
+    (tSort (Sort.sort_of_product sa s2)).
+Proof.
+  intros hj hj' en hC hC' wV wVs lsa lsa' esa esa' cD.
+  pose proof (unlift_TypUniv hj) as tDom.
+  pose proof (unlift_TypUniv hj') as tDom'.
+  pose proof (typing_wf_local tDom) as hwΓ.
+  pose proof (typing_closed_context tDom) as hcl.
+  pose proof (typing_wf_sort wfΣ hC) as ws2.
+  assert (side : forall n s D, lift_typing typing Σ Γ (j_vass_s n D s) ->
+    typing Σ (Γ ,, vass n s D) C (tSort s2) ->
+    leq_sort (global_ext_constraints Σ) s V ->
+    compare_sort Σ Conv (Sort.sort_of_product s s2) (Sort.sort_of_product V s2) ->
+    (lift_typing typing Σ Γ (j_vass_s n (tUp s V D) V) ×
+     typing Σ (Γ ,, vass n V (tUp s V D)) C (tSort s2) ×
+     cumulSpec0 typing Σ Γ Conv (tProd n V s2 (tUp s V D) C) (tProd n s s2 D C)
+       (tSort (Sort.sort_of_product V s2)))%type).
+  { intros n s D hjD hCD ls es.
+    pose proof (unlift_TypUniv hjD) as tD.
+    pose proof hjD as hjD0.
+    destruct hjD0 as [_ [s0 [_ [[e0 hr]]]]]. cbn in e0. subst s0.
+    assert (hjU : lift_typing typing Σ Γ (j_vass_s n (tUp s V D) V)).
+    { split; [exact tt|]. exists V.
+      exact (type_Up Σ Γ D s V tD wV ls, (box (conj eq_refl (leq_relevance ls hr)))). }
+    assert (hwU : wf_local Σ (Γ ,, vass n V (tUp s V D))).
+    { apply All_local_env_snoc; [exact hwΓ|exact hjU]. }
+    pose proof (chain_sym (chain_raise tD wV ls (chain_nil _ _ _))) as ch.
+    pose proof (normal_swap_typing wfΣ (Θ := []) hwU ch hCD) as hCU.
+    pose proof (cumul_up_dom typing Σ Γ Conv n D C s V s2 hjD hCD hCU wV wVs ls) as c1.
+    pose proof (type_Prod Σ Γ n D C s s2 hjD hCD) as tP.
+    pose proof (cumul_up_refl typing Σ Γ Conv (tProd n s s2 D C) _ _ tP wVs es) as c2.
+    split; [exact hjU|split; [exact hCU|]].
+    eapply cumul_Trans; [exact hcl|exact c1|exact c2]. }
+  destruct (side na sa Dom hj hC lsa esa) as [hjU [hCU c1]].
+  destruct (side na' sa' Dom' hj' hC' lsa' esa') as [_ [_ c1']].
+  pose proof (cumul_Prod typing Σ Γ Conv na na' (tUp sa V Dom) (tUp sa' V Dom')
+    C C V V s2 s2 en (compare_sort_refl Σ Conv V) wV
+    (compare_sort_refl Σ Conv s2) ws2 hjU cD
+    (cumul_Refl typing Σ _ Conv C (tSort s2) hCU)) as c3.
+  assert (c : cumulSpec0 typing Σ Γ Conv (tProd na sa s2 Dom C)
+    (tProd na' sa' s2 Dom' C) (tSort (Sort.sort_of_product V s2))).
+  { eapply cumul_Trans; [exact hcl|apply cumul_Sym; exact c1|].
+    eapply cumul_Trans; [exact hcl|exact c3|exact c1']. }
+  exact (conversion_retype wfΣ c (type_Prod Σ Γ na Dom C sa s2 hj hC)).
+Qed.
+
+(** Two products lifted to a common sort [U], with domains related up to
+    lifts and lifted codomains convertible over the left domain, are
+    convertible at [U] (note 37). *)
+Lemma prod_lifted_comparison {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
+    {Σ : global_env_ext} (wfΣ : wf Σ) Γ na na' sa sa' sb sb' cd U Dom Dom' Cod Cod' :
+  lift_typing typing Σ Γ (j_vass_s na Dom sa) ->
+  lift_typing typing Σ Γ (j_vass_s na' Dom' sa') ->
+  eq_binder_annot na na' ->
+  typing Σ (Γ ,, vass na sa Dom) Cod (tSort sb) ->
+  Chain Σ Γ Dom Dom' ->
+  leq_sort (global_ext_constraints Σ) cd sa ->
+  leq_sort (global_ext_constraints Σ) cd sa' ->
+  (forall V, wf_sort Σ V -> leq_sort (global_ext_constraints Σ) sa V ->
+    leq_sort (global_ext_constraints Σ) sa' V ->
+    cumulSpec0 typing Σ Γ Conv (tUp sa V Dom) (tUp sa' V Dom') (tSort V)) ->
+  wf_sort Σ U ->
+  leq_sort (global_ext_constraints Σ) (Sort.sort_of_product sa sb) U ->
+  leq_sort (global_ext_constraints Σ) (Sort.sort_of_product sa' sb') U ->
+  cumulSpec0 typing Σ (Γ ,, vass na sa Dom) Conv (tUp sb U Cod) (tUp sb' U Cod')
+    (tSort U) ->
+  typing Σ Γ (tProd na sa U Dom (tUp sb U Cod)) (tSort U) ->
+  typing Σ Γ (tProd na' sa' U Dom' (tUp sb' U Cod')) (tSort U) ->
+  cumulSpec0 typing Σ Γ Conv (tProd na sa U Dom (tUp sb U Cod))
+    (tProd na' sa' U Dom' (tUp sb' U Cod')) (tSort U).
+Proof.
+  intros hj hj' eRel tCod chDom lcd lcd' cUpDom wU lPU lPU' cCod tL tR.
+  pose proof (unlift_TypUniv hj) as tDom.
+  pose proof (unlift_TypUniv hj') as tDom'Γ.
+  pose proof (typing_wf_local tDom) as hwΓ.
+  pose proof (typing_closed_context tDom) as hcl.
+  assert (hwR'Γ : wf_local Σ (Γ ,, vass na' sa' Dom')).
+  { apply All_local_env_snoc; [exact hwΓ|exact hj']. }
+  pose proof (typing_wf_sort wfΣ tDom) as wsa.
+  pose proof (typing_wf_sort wfΣ tDom'Γ) as wsa'.
+  assert (lsbU : leq_sort (global_ext_constraints Σ) sb U).
+  { transitivity (Sort.sort_of_product sa sb); [|exact lPU].
+    apply leq_sort_product. }
+  set (V := Sort.sup sa sa').
+  destruct (leq_sort_sup_of_common _ cd sa sa' lcd lcd') as [lsaV lsa'V].
+  pose proof (wf_sort_sup wsa wsa') as wV.
+  pose proof (sort_of_product_sup_up _ cd sa sa' sb sb' U lcd lcd' lPU lPU')
+    as eVU.
+  assert (eaU : compare_sort Σ Conv (Sort.sort_of_product sa U)
+    (Sort.sort_of_product V U)).
+  { cbn. transitivity U; [exact (sort_of_product_up _ _ _ _ lPU).2|].
+    symmetry. exact eVU. }
+  assert (ea'U : compare_sort Σ Conv (Sort.sort_of_product sa' U)
+    (Sort.sort_of_product V U)).
+  { cbn. transitivity U; [exact (sort_of_product_up _ _ _ _ lPU').2|].
+    symmetry. exact eVU. }
+  pose proof (type_Up Σ _ Cod sb U tCod wU lsbU) as tUCod.
+  pose proof (normal_swap_typing wfΣ (Θ := []) hwR'Γ (chain_sym chDom) tUCod)
+    as tUCod'.
+  pose proof (prod_domain_swap wfΣ Γ na na' sa sa' V U Dom Dom' (tUp sb U Cod)
+    hj hj' eRel tUCod tUCod' wV (wf_sort_product wV wU) lsaV lsa'V eaU ea'U
+    (cUpDom V wV lsaV lsa'V)) as cSwap.
+  pose proof (conversion_retype wfΣ cSwap tL) as cSwapU.
+  pose proof (normal_swap_cumul wfΣ (Θ := []) hwR'Γ (chain_sym chDom) cCod)
+    as cCod'.
+  assert (eRel' : eq_binder_annot na' na') by reflexivity.
+  pose proof (cumul_Prod typing Σ Γ Conv na' na' Dom' Dom'
+    (tUp sb U Cod) (tUp sb' U Cod') sa' sa' U U eRel'
+    (compare_sort_refl Σ Conv sa') wsa'
+    (compare_sort_refl Σ Conv U) wU hj' (cumul_Refl typing Σ Γ Conv _ _ tDom'Γ)
+    cCod') as cMid.
+  assert (cMid' : cumulSpec0 typing Σ Γ Conv
+    (tProd na' sa' U Dom' (tUp sb' U Cod')) (tProd na' sa' U Dom' (tUp sb U Cod))
+    (tSort (Sort.sort_of_product sa' U))) by now apply cumul_Sym.
+  pose proof (conversion_retype wfΣ cMid' tR) as cMidU.
+  eapply cumul_Trans; [exact hcl|exact cSwapU|].
+  now apply cumul_Sym.
+Qed.
+
+(** The chain a comparison up to lifts yields. *)
+Lemma deep_type_el_upper_chain {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
+    {Σ : global_env_ext} (wfΣ : wf Σ) n :
+  DeepTypeElUpperAt Σ n ->
+  DeepTypeElContextComparisonAt Σ n.
+Proof.
+  intros hUp Γ Δ A B m S S' hm hA hB e.
+  destruct (hUp Γ Δ A B m S S' hm hA hB e) as [[c [lc lc']] cUp].
+  pose proof (deep_type_has_type Σ _ _ _ _ hA) as tA.
+  pose proof (normal_ctx_bridge_typing wfΣ hm
+    (deep_type_has_type Σ _ _ _ _ hB)) as tB.
+  destruct (leq_sort_sup_of_common _ c S S' lc lc') as [lS lS'].
+  pose proof (wf_sort_sup (typing_wf_sort wfΣ tA) (typing_wf_sort wfΣ tB)) as wU.
+  exact (chain_of_upper Γ A B S S' _ tA tB wU lS lS' (cUp _ wU lS lS')).
+Qed.
+
+(** A product: the domains and the codomains are compared up to lifts
+    (note 37).  Both products lifted to a common upper sort push the lift
+    into the codomain; [prod_domain_swap] then trades the left domain for the
+    right one, and the codomains' comparison applies. *)
 Lemma deep_type_el_prod_upper {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) r sa sb nDom nCod :
-  DeepTypeContextComparisonAt Σ nDom ->
+  DeepTypeElUpperAt Σ nDom ->
   DeepTypeElUpperAt Σ nCod ->
   DeepTypeElUpperAt Σ (nfProd r sa sb nDom nCod).
 Proof.
-  intros hDomain hCodomain Γ Δ A B m S S' hm hA hB e.
+  intros hDomUp hCodomain Γ Δ A B m S S' hm hA hB e.
   destruct (el_gen_prod_inv _ _ _ _ _ _ _ _ _ _ e)
     as [sa' [sb' [mDom [mCod [eStrip [eSA [eSB [eDom eCod]]]]]]]].
   destruct (deep_type_reduction_certificate Σ Γ A _ S hA) as [A' [hRedA hAwh]].
@@ -3360,10 +3785,13 @@ Proof.
   pose proof (typing_wf_local tCod) as hwL.
   pose proof (typing_wf_local tCod') as hwR.
   pose proof (All_local_env_tip hwL).2 as hj.
-  pose proof (hDomain Γ Δ Dom Dom' mDom sa sa' hm hDom hDom' eDom) as cDom.
+  destruct (hDomUp Γ Δ Dom Dom' mDom sa sa' hm hDom hDom' eDom)
+    as [[cd [lcd lcd']] cUpDom].
+  pose proof (deep_type_el_upper_chain wfΣ nDom hDomUp Γ Δ Dom Dom' mDom sa sa'
+    hm hDom hDom' eDom) as chDom.
   assert (eRel : eq_binder_annot na na').
   { unfold eq_binder_annot. rw er er'. reflexivity. }
-  pose proof (normal_ctx_bridge_vass wfΣ hm hwL hwR eRel cDom eSA) as hmCod.
+  pose proof (normal_ctx_bridge_vass_chain wfΣ hm hwL hwR chDom) as hmCod.
   destruct (hCodomain _ _ Cod Cod' mCod sb sb' hmCod hCod hCod' eCod)
     as [[c0 [lc0 lc0']] cUpCod].
   destruct (normal_derivation_atom_sound wfΣ _ hRedA) as [tA cAA'].
@@ -3434,32 +3862,14 @@ Proof.
             (Sort.sort_of_product sa' sb') U wc' wU (wf_sort_product wsa' wsb') wU
             eSP' (compare_sort_refl Σ Conv U) lcU lPU'
             (cumul_Refl typing Σ Γ Conv _ _ hProd'Γ)). }
-    (* The two lifted products, by congruence. *)
-    assert (eSA' : compare_sort Σ Conv sa sa') by now apply normal_sort_eqb_spec.
-    pose proof (cumul_Prod typing Σ Γ Conv na na' Dom Dom'
-      (tUp sb U Cod) (tUp sb' U Cod') sa sa' U U eRel eSA' wsa'
-      (compare_sort_refl Σ Conv U) wU hj cDom (cUpCod U wU lsbU lsbU')) as cMid.
-    pose proof (conversion_retype wfΣ cMid (cumul_typing wfΣ _ _ _ _ _ cL).2)
-      as cMidU.
+    (* The two lifted products. *)
+    pose proof (prod_lifted_comparison wfΣ Γ na na' sa sa' sb sb' cd U
+      Dom Dom' Cod Cod' hj hj' eRel tCod chDom lcd lcd' cUpDom wU lPU lPU'
+      (cUpCod U wU lsbU lsbU') (cumul_typing wfΣ _ _ _ _ _ cL).2
+      (cumul_typing wfΣ _ _ _ _ _ cR).2) as cMidU.
     eapply cumul_Trans; [exact hcl|exact cLeft|].
     eapply cumul_Trans; [exact hcl|exact cMidU|].
     now apply cumul_Sym.
-Qed.
-
-(** The chain a comparison up to lifts yields. *)
-Lemma deep_type_el_upper_chain {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
-    {Σ : global_env_ext} (wfΣ : wf Σ) n :
-  DeepTypeElUpperAt Σ n ->
-  DeepTypeElContextComparisonAt Σ n.
-Proof.
-  intros hUp Γ Δ A B m S S' hm hA hB e.
-  destruct (hUp Γ Δ A B m S S' hm hA hB e) as [[c [lc lc']] cUp].
-  pose proof (deep_type_has_type Σ _ _ _ _ hA) as tA.
-  pose proof (normal_ctx_bridge_typing wfΣ hm
-    (deep_type_has_type Σ _ _ _ _ hB)) as tB.
-  destruct (leq_sort_sup_of_common _ c S S' lc lc') as [lS lS'].
-  pose proof (wf_sort_sup (typing_wf_sort wfΣ tA) (typing_wf_sort wfΣ tB)) as wU.
-  exact (chain_of_upper Γ A B S S' _ tA tB wU lS lS' (cUp _ wU lS lS')).
 Qed.
 
 (** The eta expansion of a function along its own product: the body applies
@@ -3496,45 +3906,6 @@ Lemma normal_lift_subst_rel0 t : (lift 1 1 t){0 := tRel 0} = t.
 Proof.
   unfold subst1. change 1 with (Datatypes.S 0) at 2.
   rw (subst_reli_lift_id 0 0 t (le_n 0)). apply lift0_id.
-Qed.
-
-(** Chains weaken: each step weakens, and the sortings of the lift steps
-    weaken to the same sorts. *)
-Lemma chain_weakening {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
-    {Σ : global_env_ext} (wfΣ : wf Σ) {Γ Γ' Γ'' X Z} :
-  wf_local Σ (Γ ,,, Γ'') ->
-  Chain Σ (Γ ,,, Γ') X Z ->
-  Chain Σ (Γ ,,, Γ'' ,,, lift_context #|Γ''| 0 Γ')
-    (lift #|Γ''| #|Γ'| X) (lift #|Γ''| #|Γ'| Z).
-Proof.
-  intros hw ch.
-  induction ch as [X|X Y Z [s st] ch IH|X s s' Z h w l ch IH|X s s' Z h w l ch IH].
-  - apply chain_nil.
-  - eapply chain_cons; [|exact IH]. exists s.
-    exact (weakening_cumulSpec0 (wfΣ := wfΣ) hw
-      (typing_closed_context (cumul_typing wfΣ _ _ _ _ _ st).1) st).
-  - pose proof (weakening_typing (wfΣ := wfΣ) hw h) as h'. cbn [lift] in h'.
-    cbn [lift] in IH. exact (chain_raise h' w l IH).
-  - pose proof (weakening_typing (wfΣ := wfΣ) hw h) as h'. cbn [lift] in h'.
-    cbn [lift]. exact (chain_lower h' w l IH).
-Qed.
-
-Lemma chain_weakening_0 {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
-    {Σ : global_env_ext} (wfΣ : wf Σ) {Γ Γ' X Z} :
-  wf_local Σ (Γ ,,, Γ') ->
-  Chain Σ Γ X Z ->
-  Chain Σ (Γ ,,, Γ') (lift0 #|Γ'| X) (lift0 #|Γ'| Z).
-Proof.
-  intros hw ch.
-  induction ch as [X|X Y Z [s st] ch IH|X s s' Z h w l ch IH|X s s' Z h w l ch IH].
-  - apply chain_nil.
-  - eapply chain_cons; [|exact IH]. exists s.
-    exact (weakening_cumulSpec0_0 (wfΣ := wfΣ) hw
-      (typing_closed_context (cumul_typing wfΣ _ _ _ _ _ st).1) st).
-  - pose proof (weakening Σ Γ Γ' _ _ wfΣ hw h) as h'. cbn [lift] in h'.
-    cbn [lift] in IH. exact (chain_raise h' w l IH).
-  - pose proof (weakening Σ Γ Γ' _ _ wfΣ hw h) as h'. cbn [lift] in h'.
-    cbn [lift]. exact (chain_lower h' w l IH).
 Qed.
 
 Lemma normal_eta_expansion_conv_gen {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
@@ -3710,7 +4081,7 @@ Qed.
 Theorem normal_neutral_app_comparison_step
     {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
     Γ Δ t u r r' sa sa' sb sb' nf mf nDom mDom nCod mCod nArg mArg T T' s s' :
-  DeepTypeContextComparisonAt Σ nDom ->
+  DeepTypeElContextComparisonAt Σ nDom ->
   DeepTypeElContextComparisonAt Σ nCod ->
   DeepNeutralContextComparisonAt Σ nf ->
   DeepNormalContextComparisonAt Σ nArg ->
@@ -3736,10 +4107,8 @@ Proof.
   pose proof (typing_wf_local ht) as hwΓ.
   pose proof (typing_wf_local (deep_type_has_type Σ _ _ _ _ hB)) as hwL.
   pose proof (typing_wf_local (deep_type_has_type Σ _ _ _ _ hB')) as hwR.
-  pose proof (hDomain Γ Δ A A' mDom sa sa' hm hA hA' eDom) as cA.
-  assert (en : eq_binder_annot na na').
-  { unfold eq_binder_annot. rw er er'. exact eRel. }
-  pose proof (normal_ctx_bridge_vass wfΣ hm hwL hwR en cA eSA) as hmCod.
+  pose proof (hDomain Γ Δ A A' mDom sa sa' hm hA hA' eDom) as chA.
+  pose proof (normal_ctx_bridge_vass_chain wfΣ hm hwL hwR chA) as hmCod.
   pose proof (hCodomain (Γ ,, vass na sa A) (Δ ,, vass na' sa' A')
     B B' mCod sb sb' hmCod hB hB' eCod) as chB.
   (* The two heads are compared at their OWN types, which the nodes' stored
@@ -3774,7 +4143,7 @@ Qed.
 Theorem deep_neutral_app_context_comparison_step
     {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
     r sa sb nf nDom nCod nArg :
-  DeepTypeContextComparisonAt Σ nDom ->
+  DeepTypeElUpperAt Σ nDom ->
   DeepTypeElUpperAt Σ nCod ->
   DeepNeutralContextComparisonAt Σ nf ->
   DeepNormalContextComparisonAt Σ nArg ->
@@ -3785,7 +4154,8 @@ Proof.
   destruct m; cbn [normal_form_eqb] in e; try discriminate.
   exact (normal_neutral_app_comparison_step wfΣ Γ Δ t u
     r r0 sa domain_sort sb codomain_sort nf m1 nDom m2 nCod m3 nArg m4
-    A B s s' hDomain (deep_type_el_upper_chain wfΣ nCod hCodomain)
+    A B s s' (deep_type_el_upper_chain wfΣ nDom hDomain)
+    (deep_type_el_upper_chain wfΣ nCod hCodomain)
     hFunction hArgument hm ht hu e).
 Qed.
 
@@ -3870,7 +4240,7 @@ Qed.
     comparison up to lifts collapses at that sort. *)
 Theorem deep_type_product_context_comparison {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) r sa sb nDom nCod :
-  DeepTypeContextComparisonAt Σ nDom ->
+  DeepTypeElUpperAt Σ nDom ->
   DeepTypeElUpperAt Σ nCod ->
   DeepTypeContextComparisonAt Σ (nfProd r sa sb nDom nCod).
 Proof.
@@ -3898,7 +4268,7 @@ Qed.
     strictly after erasing the other side's lifts. *)
 Lemma deep_type_product_both {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) r sa sb nDom nCod :
-  DeepTypeContextComparisonAt Σ nDom ->
+  DeepTypeElUpperAt Σ nDom ->
   DeepTypeElUpperAt Σ nCod ->
   DeepTypeBothAt Σ (nfProd r sa sb nDom nCod).
 Proof.
@@ -3983,7 +4353,7 @@ Qed.
 Theorem deep_normal_product_context_comparison
     {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
     r sa sb nDom nCod :
-  DeepTypeContextComparisonAt Σ nDom ->
+  DeepTypeElUpperAt Σ nDom ->
   DeepTypeElUpperAt Σ nCod ->
   DeepNormalContextComparisonAt Σ (nfProd r sa sb nDom nCod).
 Proof.
@@ -4094,7 +4464,7 @@ Theorem normal_whnf_lambda_context_comparison_step
     {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
     Γ Δ f g TL TR nTL nTR S S' r r' sa sb sa' sb'
       nDom nCod nBody mDom mCod mBody :
-  DeepTypeContextComparisonAt Σ nDom ->
+  DeepTypeElUpperAt Σ nDom ->
   DeepTypeContextComparisonAt Σ nCod ->
   DeepTypeElUpperAt Σ nCod ->
   DeepNormalContextComparisonAt Σ nBody ->
@@ -4127,8 +4497,11 @@ Proof.
   pose proof (typing_wf_local tCod) as hwL.
   pose proof (typing_wf_local tCod') as hwR.
   pose proof (All_local_env_tip hwL).2 as hj.
-  pose proof (hDomain Γ Δ Dom Dom' mDom sa sa' hm hDom hDom' eDom) as cDom.
-  pose proof (normal_ctx_bridge_vass wfΣ hm hwL hwR eRel cDom eSA) as hmBody.
+  destruct (hDomain Γ Δ Dom Dom' mDom sa sa' hm hDom hDom' eDom)
+    as [[cd [lcd lcd']] cUpDom].
+  pose proof (deep_type_el_upper_chain wfΣ nDom hDomain Γ Δ Dom Dom' mDom sa sa'
+    hm hDom hDom' eDom) as chDom.
+  pose proof (normal_ctx_bridge_vass_chain wfΣ hm hwL hwR chDom) as hmBody.
   destruct (hCodUp (Γ ,, vass na sa Dom) (Δ ,, vass na' sa' Dom')
     Cod Cod' mCod sb sb' hmBody hCod hCod' eCod) as [[c0 [lc0 lc0']] cUpCod].
   pose proof (hBodyCompare
@@ -4173,12 +4546,10 @@ Proof.
     as cL.
   pose proof (cumul_up_Prod typing Σ Γ Conv na' Dom' Cod' sa' sb' U
     hj' tCod'Γ wU lPU') as cR.
-  assert (eSA' : compare_sort Σ Conv sa sa') by now apply normal_sort_eqb_spec.
-  pose proof (cumul_Prod typing Σ Γ Conv na na' Dom Dom'
-    (tUp sb U Cod) (tUp sb' U Cod') sa sa' U U eRel eSA' wsa'
-    (compare_sort_refl Σ Conv U) wU hj cDom cCodU) as cMid.
-  pose proof (conversion_retype wfΣ cMid (cumul_typing wfΣ _ _ _ _ _ cL).2)
-    as cMidU.
+  pose proof (prod_lifted_comparison wfΣ Γ na na' sa sa' sb sb' cd U
+    Dom Dom' Cod Cod' hj hj' eRel tCod chDom lcd lcd' cUpDom wU lPU lPU'
+    cCodU (cumul_typing wfΣ _ _ _ _ _ cL).2
+    (cumul_typing wfΣ _ _ _ _ _ cR).2) as cMidU.
   assert (chPi : Chain Σ Γ (tProd na sa sb Dom Cod)
     (tProd na' sa' sb' Dom' Cod')).
   { apply (chain_raise tPiP wU lPU).
@@ -4202,16 +4573,16 @@ Proof.
   pose proof (inversion_Prod_codom tPiR1) as tCodR1.
   pose proof (type_Rel Σ _ 0 (vass na sa Dom) hwL eq_refl) as hRel.
   cbn in hRel.
-  pose proof (weakening_cumulSpec0_0 (wfΣ := wfΣ)
-    (Γ' := [vass na sa Dom]) hwL (typing_closed_context tf) cDom) as cDom1.
-  cbn in cDom1.
+  pose proof (chain_weakening_0 wfΣ (Γ' := [vass na sa Dom]) hwL chDom)
+    as chDom1.
+  cbn in chDom1.
   pose proof (weakening_cumulSpec0 (wfΣ := wfΣ)
     (Γ := Γ) (Γ' := [vass na sa Dom])
     (Γ'' := [vass na sa Dom]) hwL (typing_closed_context tCod) cCodU)
     as cCodU1.
   cbn in cCodU1.
-  pose proof (normal_ctx_bridge_vass wfΣ (normal_ctx_bridge_refl hwL)
-    (typing_wf_local tCodL1) (typing_wf_local tCodR1) eRel cDom1 eSA)
+  pose proof (normal_ctx_bridge_vass_chain wfΣ (normal_ctx_bridge_refl hwL)
+    (typing_wf_local tCodL1) (typing_wf_local tCodR1) chDom1)
     as hmCod1.
   pose proof (normal_ctx_bridge_typing wfΣ hmCod1 tCodR1) as tCodR1L.
   pose proof (chain_of_upper _ _ _ sb' sb U tCodR1L tCodL1 wU lsbU' lsbU
@@ -4234,7 +4605,7 @@ Qed.
 Theorem deep_normal_lambda_context_comparison_step
     {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
     r sa sb nDom nCod nBody :
-  DeepTypeContextComparisonAt Σ nDom ->
+  DeepTypeElUpperAt Σ nDom ->
   DeepTypeContextComparisonAt Σ nCod ->
   DeepTypeElUpperAt Σ nCod ->
   DeepNormalContextComparisonAt Σ nBody ->
@@ -4542,6 +4913,128 @@ Proof.
     hm0 he0 hw0 hwL hwR hL hR e hsound) as [Ξ [hmΞ [heΞ hwΞ]]].
   exists (Ξ0 ,,, Ξ). split; [exact hmΞ|split; [|exact hwΞ]].
   unfold app_context. apply All2_app; [exact heΞ|exact he0].
+Qed.
+
+(** The same comparison, as a context conversion over the LEFT base.  The
+    case congruence compares predicate contexts this way, and the declaration
+    types of the right context with the left sorts form the middle context. *)
+Theorem deep_context_conv {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
+    {Σ : global_env_ext} (wfΣ : wf Σ) Γ Δ Θ :
+  forall Θ' nΘ nΘ',
+  normal_ctx_bridge Σ Γ Δ ->
+  wf_local Σ (Γ ,,, Θ) -> wf_local Σ (Δ ,,, Θ') ->
+  deep_context Σ Γ Θ nΘ ->
+  deep_context Σ Δ Θ' nΘ' ->
+  normal_form_eqb Σ nΘ nΘ' = true ->
+  context_comparison_sound Σ nΘ ->
+  ∑ Ξ, conv_ctx Σ (Γ ,,, Θ) (Γ ,,, Ξ) ×
+       normal_ctx_data_eq Θ' Ξ × wf_local Σ (Γ ,,, Ξ).
+Proof.
+  induction Θ as [|d Θ ih];
+    intros Θ' nΘ nΘ' hm hwL hwR hL hR e hsound.
+  - pose proof ((normal_derivation_context_inv Σ _ hL).1 eq_refl) as ->.
+    destruct Θ' as [|d' Θ'].
+    + exists ([] : context).
+      exact (cumul_ctx_pb_refl hwL, (normal_ctx_data_eq_refl, hwL)).
+    + destruct d' as [na' [b'|] A' s'].
+      * destruct ((normal_derivation_context_inv Σ _ hR).2.2 na' s' b' A' Θ'
+          eq_refl) as [nA' [nb' [nΘ0 [-> _]]]].
+        discriminate e.
+      * destruct ((normal_derivation_context_inv Σ _ hR).2.1 na' s' A' Θ'
+          eq_refl) as [nA' [nΘ0 [-> _]]].
+        discriminate e.
+  - destruct d as [na [b|] A sd].
+    + destruct ((normal_derivation_context_inv Σ _ hL).2.2 na sd b A Θ eq_refl)
+        as [nA [nb [nΘ0 [-> [hΘ [hA hb]]]]]].
+      destruct Θ' as [|d' Θ'].
+      * pose proof ((normal_derivation_context_inv Σ _ hR).1 eq_refl) as ->.
+        discriminate e.
+      * destruct d' as [na' [b'|] A' sd'].
+        -- destruct ((normal_derivation_context_inv Σ _ hR).2.2
+             na' sd' b' A' Θ' eq_refl)
+             as [nA' [nb' [nΘ0' [-> [hΘ' [hA' hb']]]]]].
+           cbn [normal_form_eqb] in e.
+           apply andb_true_iff in e as [e0 eTail].
+           apply andb_true_iff in e0 as [e1 eBody].
+           apply andb_true_iff in e1 as [e2 eType].
+           apply andb_true_iff in e2 as [eRel eSort].
+           apply eqb_eq in eRel.
+           cbn [context_comparison_sound] in hsound.
+           destruct hsound as [hTA [hNb hrest]].
+           pose proof (All_local_env_tip hwL) as [hwLΘ hjL].
+           pose proof (All_local_env_tip hwR).1 as hwRΘ.
+           destruct (ih Θ' nΘ0 nΘ0' hm hwLΘ hwRΘ hΘ hΘ' eTail hrest)
+             as [Ξ [hcΞ [heΞ hwΞ]]].
+           pose proof (hmΘ := deep_context_bridge wfΣ Γ Δ Θ Θ' nΘ0 nΘ0'
+             hm hwLΘ hwRΘ hΘ hΘ' eTail hrest).
+           pose proof (hTA (Γ ,,, Θ) (Δ ,,, Θ') A A' nA' sd sd'
+             hmΘ hA hA' eType) as cA.
+           pose proof (hNb (Γ ,,, Θ) (Δ ,,, Θ') b b' A A' nb' nA nA' sd sd' A
+             hmΘ hb hb' eBody (normal_derivation_typing Σ _ hb)) as cb.
+           pose proof (cumul_typing wfΣ _ _ _ _ _ cA).2 as hA'L.
+           pose proof (cumul_typing wfΣ _ _ _ _ _ cb).2 as hb'L.
+           pose proof (hcΞ' := conv_ctx_sym hwLΘ hwΞ hcΞ).
+           cbn in hjL. destruct hjL as [_ [sr [_ [[esr hr]]]]].
+           cbn in esr. subst sr.
+           assert (hwΞ' : wf_local Σ (Γ ,,, Ξ ,, vdef na' sd b' A')).
+           { apply All_local_env_snoc; [exact hwΞ|].
+             cbn. split.
+             - apply (context_conversion_typing hcΞ' hwΞ).
+               eapply type_Conv; [exact hb'L|exact hA'L|].
+               eapply cumulSpec0_change_pb; exact cA.
+             - exists sd. split; [exact (context_conversion_typing hcΞ' hwΞ hA'L)|].
+               constructor. split; [reflexivity|]. cbn. rw -eRel. exact hr. }
+           exists (Ξ ,, vdef na' sd b' A'). split; [|split].
+           ++ constructor; [exact hcΞ|].
+              eapply all_decls_alpha_vdef; [exact eRel|apply compare_sort_refl| |].
+              ** split; [exact cb|exact hb'L].
+              ** split; [exact cA|exact hA'L].
+           ++ apply normal_ctx_data_eq_snoc; [exact heΞ|reflexivity|reflexivity].
+           ++ exact hwΞ'.
+        -- destruct ((normal_derivation_context_inv Σ _ hR).2.1
+             na' sd' A' Θ' eq_refl) as [nA' [nΘ0' [-> _]]].
+           discriminate e.
+    + destruct ((normal_derivation_context_inv Σ _ hL).2.1 na sd A Θ eq_refl)
+        as [nA [nΘ0 [-> [hΘ hA]]]].
+      destruct Θ' as [|d' Θ'].
+      * pose proof ((normal_derivation_context_inv Σ _ hR).1 eq_refl) as ->.
+        discriminate e.
+      * destruct d' as [na' [b'|] A' sd'].
+        -- destruct ((normal_derivation_context_inv Σ _ hR).2.2
+             na' sd' b' A' Θ' eq_refl) as [nA' [nb' [nΘ0' [-> _]]]].
+           discriminate e.
+        -- destruct ((normal_derivation_context_inv Σ _ hR).2.1
+             na' sd' A' Θ' eq_refl) as [nA' [nΘ0' [-> [hΘ' hA']]]].
+           cbn [normal_form_eqb] in e.
+           apply andb_true_iff in e as [e0 eTail].
+           apply andb_true_iff in e0 as [e1 eType].
+           apply andb_true_iff in e1 as [eRel eSort].
+           apply eqb_eq in eRel.
+           cbn [context_comparison_sound] in hsound.
+           destruct hsound as [hTA hrest].
+           pose proof (All_local_env_tip hwL) as [hwLΘ hjL].
+           pose proof (All_local_env_tip hwR).1 as hwRΘ.
+           destruct (ih Θ' nΘ0 nΘ0' hm hwLΘ hwRΘ hΘ hΘ' eTail hrest)
+             as [Ξ [hcΞ [heΞ hwΞ]]].
+           pose proof (hmΘ := deep_context_bridge wfΣ Γ Δ Θ Θ' nΘ0 nΘ0'
+             hm hwLΘ hwRΘ hΘ hΘ' eTail hrest).
+           pose proof (hTA (Γ ,,, Θ) (Δ ,,, Θ') A A' nA' sd sd'
+             hmΘ hA hA' eType) as cA.
+           pose proof (cumul_typing wfΣ _ _ _ _ _ cA).2 as hA'L.
+           pose proof (hcΞ' := conv_ctx_sym hwLΘ hwΞ hcΞ).
+           cbn in hjL. destruct hjL as [_ [sr [_ [[esr hr]]]]].
+           cbn in esr. subst sr.
+           assert (hwΞ' : wf_local Σ (Γ ,,, Ξ ,, vass na' sd A')).
+           { apply All_local_env_snoc; [exact hwΞ|].
+             cbn. split; [exact tt|].
+             exists sd. split; [exact (context_conversion_typing hcΞ' hwΞ hA'L)|].
+             constructor. split; [reflexivity|]. cbn. rw -eRel. exact hr. }
+           exists (Ξ ,, vass na' sd A'). split; [|split].
+           ++ constructor; [exact hcΞ|].
+              eapply all_decls_alpha_vass; [exact eRel|apply compare_sort_refl|].
+              split; [exact cA|exact hA'L].
+           ++ apply normal_ctx_data_eq_snoc; [exact heΞ|reflexivity|reflexivity].
+           ++ exact hwΞ'.
 Qed.
 
 (** The branch types the walk visits, in the order it visits them. *)
@@ -5006,8 +5499,7 @@ Lemma normal_ctx_bridge_wf_local_app {cf : checker_flags} {gc : GuardChecker} {g
 Proof.
   intros [Ξ0 [hm0 [he0 hw0]]] hwΓ hw.
   pose proof (hwΞ := wf_local_data_eq_app wfΣ Θ he0 hw0 hw).
-  exact (context_cumulativity_wf_local (conv_ctx_cumul_ctx (fst hm0))
-    hwΓ hwΞ).1.
+  exact (fst (fst hm0) Θ hwΞ).
 Qed.
 
 Lemma normal_ctx_bridge_typing_app {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
@@ -5022,9 +5514,7 @@ Proof.
     by (unfold app_context; apply All2_app;
         [apply normal_ctx_data_eq_refl|exact he0]).
   pose proof (htΞ := normal_ctx_data_eq_typing wfΣ hdataF hwΞ ht).
-  destruct (context_cumulativity_wf_local (conv_ctx_cumul_ctx (fst hm0))
-    hwΓ hwΞ) as [hwΓΘ hcc].
-  exact (context_cumulativity_typing hcc hwΓΘ htΞ).
+  exact (fst (snd (fst hm0)) Θ t T htΞ).
 Qed.
 
 (** A spine instantiating a telescope moves with the bridge as well, which is
@@ -5348,7 +5838,7 @@ Fixpoint spine_comparison_sound {cf : checker_flags} {gc : GuardChecker}
   match n with
   | nfNil => unit
   | nfCons (nfArg _ _ _ nA nB narg) tail =>
-      DeepTypeContextComparisonAt Σ nA ×
+      DeepTypeElUpperAt Σ nA ×
       DeepTypeElUpperAt Σ nB ×
       DeepNormalContextComparisonAt Σ narg ×
       spine_comparison_sound Σ tail
@@ -5405,8 +5895,9 @@ Proof.
     pose proof (hwL := typing_wf_local (deep_type_has_type Σ _ _ _ _ hBL)).
     pose proof (hwR := typing_wf_local (deep_type_has_type Σ _ _ _ _ hBR)).
     pose proof (hjL := (All_local_env_tip hwL).2).
-    pose proof (cA := hDom Γ Δ _ _ _ _ _ hm hAL hAR eDom).
-    pose proof (hmCod := normal_ctx_bridge_vass wfΣ hm hwL hwR erR cA eSA).
+    pose proof (chA := deep_type_el_upper_chain wfΣ _ hDom _ _ _ _ _ _ _
+      hm hAL hAR eDom).
+    pose proof (hmCod := normal_ctx_bridge_vass_chain wfΣ hm hwL hwR chA).
     (* the two codomains are compared up to lifts, which relates them by a
        chain under the left binder *)
     pose proof (chB := deep_type_el_upper_chain wfΣ _ hCod _ _ _ _ _ _ _
@@ -5830,21 +6321,15 @@ Proof.
   cbn [normalization_typing] in hiL.
   pose proof (hargs := cumul_ctx_inst_typed_of_sound_arg_pairs wfΣ Γ Δ _ _ _
     hm hiL hpairs).
-  pose proof hm as hmD. destruct hmD as [Ξ0 [hm0 [he0 hw0]]].
-  destruct (deep_context_bridge_ext wfΣ Γ Δ Ξ0 _ _ _ _
-    hm0 he0 hw0 hwLp hwRp hctxL hctxR eCtx hctxS) as [Ξ [hmΞ [heΞ hwΞ]]].
   assert (hmPred : normal_ctx_bridge Σ
     (Γ ,,, case_predicate_context ind md id p)
     (Δ ,,, case_predicate_context ind md id p2)).
-  { exists (Ξ0 ,,, Ξ). split; [exact hmΞ|split; [|exact hwΞ]].
-    unfold app_context. apply All2_app; [exact heΞ|exact he0]. }
+  { exact (deep_context_bridge wfΣ Γ Δ _ _ _ _
+      hm hwLp hwRp hctxL hctxR eCtx hctxS). }
   pose proof (cret := hretS _ _ (preturn p) (preturn p2) nret2 _ _
     hmPred hretL hretR eRet).
-  destruct (context_conversion_wf_local wfΣ (fst hm0) hwΓ hwΞ) as [hwΓΞ hccΞ].
-  assert (cconv : conv_ctx Σ (Γ ,,, case_predicate_context ind md id p)
-    (Γ ,,, Ξ)).
-  { eapply conv_ctx_trans; [exact hwLp|exact hwΞ|exact (fst hmΞ)|].
-    apply conv_ctx_sym; [exact hwΓΞ|exact hwΞ|exact hccΞ]. }
+  destruct (deep_context_conv wfΣ Γ Δ _ _ _ _
+    hm hwLp hwRp hctxL hctxR eCtx hctxS) as [Ξ [cconv [heΞ hwΓΞ]]].
   assert (hbcL : All2 (fun cdecl br => eq_context_upto_names br.(bcontext)
     (cstr_branch_context ind md cdecl)) id.(ind_ctors) brs).
   { destruct hbrtL as [_ hall].
@@ -5943,21 +6428,15 @@ Proof.
   cbn [normalization_typing] in hiL.
   pose proof (hargs := cumul_ctx_inst_typed_of_sound_arg_pairs wfΣ Γ Δ _ _ _
     hm hiL hpairs).
-  pose proof hm as hmD. destruct hmD as [Ξ0 [hm0 [he0 hw0]]].
-  destruct (deep_context_bridge_ext wfΣ Γ Δ Ξ0 _ _ _ _
-    hm0 he0 hw0 hwLp hwRp hctxL hctxR eCtx hctxS) as [Ξ [hmΞ [heΞ hwΞ]]].
   assert (hmPred : normal_ctx_bridge Σ
     (Γ ,,, case_predicate_context ind md id p)
     (Δ ,,, case_predicate_context ind md id p2)).
-  { exists (Ξ0 ,,, Ξ). split; [exact hmΞ|split; [|exact hwΞ]].
-    unfold app_context. apply All2_app; [exact heΞ|exact he0]. }
+  { exact (deep_context_bridge wfΣ Γ Δ _ _ _ _
+      hm hwLp hwRp hctxL hctxR eCtx hctxS). }
   pose proof (cret := hretS _ _ (preturn p) (preturn p2) nret2 _ _
     hmPred hretL hretR eRet).
-  destruct (context_conversion_wf_local wfΣ (fst hm0) hwΓ hwΞ) as [hwΓΞ hccΞ].
-  assert (cconv : conv_ctx Σ (Γ ,,, case_predicate_context ind md id p)
-    (Γ ,,, Ξ)).
-  { eapply conv_ctx_trans; [exact hwLp|exact hwΞ|exact (fst hmΞ)|].
-    apply conv_ctx_sym; [exact hwΓΞ|exact hwΞ|exact hccΞ]. }
+  destruct (deep_context_conv wfΣ Γ Δ _ _ _ _
+    hm hwLp hwRp hctxL hctxR eCtx hctxS) as [Ξ [cconv [heΞ hwΓΞ]]].
   pose proof (cscrut := hscrutS Γ Δ c c2 _ _ nc2 nIL nIR sSProp sSProp _
     hm hcL hcR eScrut htcL).
   pose proof (cstep := case_comparison_assembled wfΣ hwΓ hdL hretTL hsideL
@@ -6061,22 +6540,15 @@ Proof.
   cbn [normalization_typing] in hiL.
   pose proof (hargs := cumul_ctx_inst_typed_of_sound_arg_pairs wfΣ Γ Δ _ _ _
     hm hiL hpairs).
-  pose proof hm as hmD. destruct hmD as [Ξ0 [hm0 [he0 hw0]]].
-  destruct (deep_context_bridge_ext wfΣ Γ Δ Ξ0 _ _ _ _
-    hm0 he0 hw0 hwLp hwRp hctxL hctxR eCtx hctxS) as [Ξ [hmΞ [heΞ hwΞ]]].
   assert (hmPred : normal_ctx_bridge Σ
     (Γ ,,, case_predicate_context ind (ic_mdecl dL) (ic_idecl dL) p)
     (Δ ,,, case_predicate_context ind (ic_mdecl dL) (ic_idecl dL) p2)).
-  { exists (Ξ0 ,,, Ξ). split; [exact hmΞ|split; [|exact hwΞ]].
-    unfold app_context. apply All2_app; [exact heΞ|exact he0]. }
+  { exact (deep_context_bridge wfΣ Γ Δ _ _ _ _
+      hm hwLp hwRp hctxL hctxR eCtx hctxS). }
   pose proof (cret := hretS _ _ (preturn p) (preturn p2) nret2 _ _
     hmPred hretL hretR eRet).
-  destruct (context_conversion_wf_local wfΣ (fst hm0) hwΓ hwΞ) as [hwΓΞ hccΞ].
-  assert (cconv : conv_ctx Σ
-    (Γ ,,, case_predicate_context ind (ic_mdecl dL) (ic_idecl dL) p)
-    (Γ ,,, Ξ)).
-  { eapply conv_ctx_trans; [exact hwLp|exact hwΞ|exact (fst hmΞ)|].
-    apply conv_ctx_sym; [exact hwΓΞ|exact hwΞ|exact hccΞ]. }
+  destruct (deep_context_conv wfΣ Γ Δ _ _ _ _
+    hm hwLp hwRp hctxL hctxR eCtx hctxS) as [Ξ [cconv [heΞ hwΓΞ]]].
   assert (hbcL : All2 (fun cdecl br => eq_context_upto_names br.(bcontext)
     (cstr_branch_context ind (ic_mdecl dL) cdecl)) [ic_cdecl dL] brs).
   { rw -eCtorsL. destruct hbrtL as [_ hall].
@@ -6445,19 +6917,19 @@ Inductive sound_form {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_e
 | sf_proof p : DeepTypeContextComparisonAt Σ p -> sound_form Σ (nfProof p)
 | sf_app r sa sb head dom cod arg :
     neutral_nf head = true -> sound_form Σ head ->
-    DeepTypeContextComparisonAt Σ dom ->
+    DeepTypeElUpperAt Σ dom ->
     DeepTypeContextComparisonAt Σ cod ->
     DeepTypeElUpperAt Σ cod ->
     sound_form Σ arg ->
     sound_form Σ (nfApp r sa sb head dom cod arg)
 | sf_lambda r sa sb dom cod body :
-    DeepTypeContextComparisonAt Σ dom ->
+    DeepTypeElUpperAt Σ dom ->
     DeepTypeContextComparisonAt Σ cod ->
     DeepTypeElUpperAt Σ cod ->
     sound_form Σ body ->
     sound_form Σ (nfLambda r sa sb dom cod body)
 | sf_prod r sa sb dom cod :
-    DeepTypeContextComparisonAt Σ dom ->
+    DeepTypeElUpperAt Σ dom ->
     DeepTypeContextComparisonAt Σ cod ->
     DeepTypeElUpperAt Σ cod ->
     sound_form Σ (nfProd r sa sb dom cod)
@@ -6854,7 +7326,7 @@ Proof.
       [exact (normal_derivation_neutral_nf Σ _ h2)|exact IHh2].
   - cbn [spine_comparison_sound].
     repeat match goal with H : DeepTypeBothAt _ _ |- _ => destruct H end.
-    exact (d5, (d4, (IHh3, IHh7))).
+    refine (_, (_, (IHh3, IHh7))); assumption.
 Qed.
 
 (** Deep comparison soundness, unrestricted: both terms normalized at the

@@ -733,6 +733,7 @@ Proof using Type.
   - eapply cumul_up_refl; eauto with wk.
   - eapply cumul_up_up; eauto with wk.
   - eapply cumul_up_Prod; eauto with wk.
+  - eapply cumul_up_dom; eauto with wk.
 Qed.
 
 (** ** The two judgements, packaged for a general [Σ : global_env_ext]. *)

@@ -149,6 +149,31 @@ Proof.
     apply type_Prod; [exact hj|apply type_Up; assumption].
 Qed.
 
+Lemma sort_of_product_mono_dom φ s1 s1' s2 :
+  leq_sort φ s1 s1' ->
+  leq_sort φ (Sort.sort_of_product s1 s2) (Sort.sort_of_product s1' s2).
+Proof.
+  destruct s2 as [| | u2], s1 as [| | u1], s1' as [| | u1']; cbn => //= h.
+  all: try reflexivity.
+  all: unfold leq_universe, leq0_universe in *;
+    intros v Hv; try specialize (h v Hv); rw ?val_sup in h |- *; lia.
+Qed.
+
+Lemma conv_boundary_up_dom {Γ na A B s1 s1' s2} :
+  lift_typing typing Σ Γ (j_vass_s na A s1) ->
+  Σ ;;; Γ ,, vass na s1 A |- B : tSort s2 ->
+  Σ ;;; Γ ,, vass na s1' (tUp s1 s1' A) |- B : tSort s2 ->
+  wf_sort Σ s1' -> wf_sort Σ (Sort.sort_of_product s1' s2) ->
+  leq_sort (global_ext_constraints Σ) s1 s1' ->
+  conv_boundary (Σ := Σ) Γ (tProd na s1' s2 (tUp s1 s1' A) B)
+    (tUp (Sort.sort_of_product s1 s2) (Sort.sort_of_product s1' s2) (tProd na s1 s2 A B))
+    (tSort (Sort.sort_of_product s1' s2)).
+Proof.
+  intros hj hB hB' w1 w2 l. split.
+  - apply type_Prod; [exact (lift_typing_vass_up hj w1 l)|exact hB'].
+  - apply type_Up; [apply type_Prod; assumption|exact w2|exact (sort_of_product_mono_dom _ _ _ _ l)].
+Qed.
+
 Theorem cumul_typing Γ pb t u A :
   @cumulSpec0 cf gc typing Σ Γ pb t u A ->
   conv_boundary (Σ := Σ) Γ t u A.
@@ -162,7 +187,7 @@ Proof.
       conv_boundary_rel, conv_boundary_fix, conv_boundary_delta, conv_boundary_quot, conv_boundary_PI, conv_boundary_η_fun,
       conv_boundary_η_record, conv_boundary_Proj, iota_rel_conv_boundary, iota_irrel_conv_boundary,
       conv_boundary_Raise, conv_boundary_Lower, conv_boundary_Up, conv_boundary_up_refl,
-      conv_boundary_up_up, conv_boundary_up_Prod.
+      conv_boundary_up_up, conv_boundary_up_Prod, conv_boundary_up_dom.
   - split; [eapply typing_case_redex|assumption].
     all: try eassumption.
     all: shelve.

@@ -81,16 +81,17 @@ Lemma prim_string_eqb_refl x : prim_string_eqb x x = true.
 Proof. now apply prim_string_eqb_spec. Qed.
 
 (** Comparison of two normal types as types of the same elements: explicit
-    lifts are erased at the top and in product codomains, where a lift on a
-    product moves to, and intermediate codomain sorts are compared by relevance
-    only.  Each side carries the sort its current form is typed at: it starts
+    lifts are erased at the top and in product domains and codomains, where
+    a lift on a product moves to (cumul_up_Prod, cumul_up_dom), and
+    intermediate domain and codomain sorts are compared by relevance only.  Each side carries the sort its current form is typed at: it starts
     at the given sort, becomes the lift's inner sort under [nfUp] and the
     codomain sort under [nfProd], and the two carried sorts are compared when
     both walks reach a core form (neither a lift nor a product).  This is what
     lets a chain between the two types be built through a common upper sort.
     It is parametrized by the comparison [eqf] used for every other subform,
-    so that [normal_form_eqb] can use it for the codomains of lambda and
-    application nodes, whose annotations may differ by lift placement; the
+    so that [normal_form_eqb] can use it for the domains and codomains of
+    product, lambda and application nodes, whose annotations may differ by
+    lift placement (TO_REVIEW note 37); the
     comparison proper is [normal_type_el_eqb] below. *)
 Fixpoint el_gen (eqf : normal_form -> normal_form -> bool)
     (phi : UnivConstraintSet.t) (sx : sort) (x : normal_form) {struct x}
@@ -102,9 +103,9 @@ Fixpoint el_gen (eqf : normal_form -> normal_form -> bool)
         match y with
         | nfUp s _ y' => go s y'
         | nfProd r' sa' sb' a' b' =>
-            eqb r r' && normal_sort_eqb phi sa sa'
+            eqb r r' && eqb (relevance_of_sort sa) (relevance_of_sort sa')
               && eqb (relevance_of_sort sb) (relevance_of_sort sb')
-              && eqf a a' && el_gen eqf phi sb b sb' b'
+              && el_gen eqf phi sa a sa' a' && el_gen eqf phi sb b sb' b'
         | _ => false
         end
   | x =>
@@ -125,15 +126,15 @@ Fixpoint normal_form_eqb (phi : UnivConstraintSet.t) (x y : normal_form) : bool 
          records no argument type, so two products compared as arguments must
          sit at one sort for the comparison to be sound without assumptions
          (TO_REVIEW 1.12, note 23). *)
-      eqb r r' && normal_sort_eqb phi sa sa'
+      eqb r r' && eqb (relevance_of_sort sa) (relevance_of_sort sa')
         && normal_sort_eqb phi (Sort.sort_of_product sa sb)
              (Sort.sort_of_product sa' sb')
         && eqb (relevance_of_sort sb) (relevance_of_sort sb')
-        && normal_form_eqb phi a a' && el_gen (normal_form_eqb phi) phi sb b sb' b'
+        && el_gen (normal_form_eqb phi) phi sa a sa' a' && el_gen (normal_form_eqb phi) phi sb b sb' b'
   | nfLambda r sa sb a b t, nfLambda r' sa' sb' a' b' t' =>
-      eqb r r' && normal_sort_eqb phi sa sa'
+      eqb r r' && eqb (relevance_of_sort sa) (relevance_of_sort sa')
         && eqb (relevance_of_sort sb) (relevance_of_sort sb')
-        && normal_form_eqb phi a a' && el_gen (normal_form_eqb phi) phi sb b sb' b'
+        && el_gen (normal_form_eqb phi) phi sa a sa' a' && el_gen (normal_form_eqb phi) phi sb b sb' b'
         && normal_form_eqb phi t t'
   | nfConst c u, nfConst c' u' => eqb c c' && normal_form_eqb phi u u'
   | nfInd i u a, nfInd i' u' a' =>
@@ -141,9 +142,9 @@ Fixpoint normal_form_eqb (phi : UnivConstraintSet.t) (x y : normal_form) : bool 
   | nfConstruct i k u a, nfConstruct i' k' u' a' =>
       eqb i i' && eqb k k' && normal_form_eqb phi u u' && normal_form_eqb phi a a'
   | nfApp r sa sb f a b t, nfApp r' sa' sb' f' a' b' t' =>
-      eqb r r' && normal_sort_eqb phi sa sa'
+      eqb r r' && eqb (relevance_of_sort sa) (relevance_of_sort sa')
         && eqb (relevance_of_sort sb) (relevance_of_sort sb')
-        && normal_form_eqb phi f f' && normal_form_eqb phi a a'
+        && normal_form_eqb phi f f' && el_gen (normal_form_eqb phi) phi sa a sa' a'
         && el_gen (normal_form_eqb phi) phi sb b sb' b' && normal_form_eqb phi t t'
   | nfCase i n r s u a ctx p bs c ts, nfCase i' n' r' s' u' a' ctx' p' bs' c' ts' =>
       eqb i i' && eqb n n' && eqb r r' && normal_sort_eqb phi s s'
@@ -176,9 +177,9 @@ Fixpoint normal_form_eqb (phi : UnivConstraintSet.t) (x y : normal_form) : bool 
       normal_form_eqb phi u u' && normal_form_eqb phi a a'
         && normal_form_eqb phi d d' && normal_form_eqb phi v v'
   | nfArg r sa sb a b t, nfArg r' sa' sb' a' b' t' =>
-      eqb r r' && normal_sort_eqb phi sa sa'
+      eqb r r' && eqb (relevance_of_sort sa) (relevance_of_sort sa')
         && eqb (relevance_of_sort sb) (relevance_of_sort sb')
-        && normal_form_eqb phi a a' && el_gen (normal_form_eqb phi) phi sb b sb' b'
+        && el_gen (normal_form_eqb phi) phi sa a sa' a' && el_gen (normal_form_eqb phi) phi sb b sb' b'
         && normal_form_eqb phi t t'
   | nfNil, nfNil => true
   | nfCons a b, nfCons a' b' => normal_form_eqb phi a a' && normal_form_eqb phi b b'
@@ -277,9 +278,9 @@ Qed.
 Lemma el_gen_prod_inv eqf phi sx r sa sb a b sy y :
   el_gen eqf phi sx (nfProd r sa sb a b) sy y = true ->
   ∑ sa' sb' a' b', (nf_strip_up y = nfProd r sa' sb' a' b') ×
-    (normal_sort_eqb phi sa sa' = true) ×
+    (eqb (relevance_of_sort sa) (relevance_of_sort sa') = true) ×
     (eqb (relevance_of_sort sb) (relevance_of_sort sb') = true) ×
-    (eqf a a' = true) × (el_gen eqf phi sb b sb' b' = true).
+    (el_gen eqf phi sa a sa' a' = true) × (el_gen eqf phi sb b sb' b' = true).
 Proof.
   induction y in sy |- *; cbn [el_gen nf_strip_up]; intro h; try discriminate.
   - repeat match goal with h : (_ && _) = true |- _ =>
@@ -291,9 +292,9 @@ Qed.
 
 Lemma el_gen_prod_intro eqf phi sx r sa sb a b sy y sa' sb' a' b' :
   nf_strip_up y = nfProd r sa' sb' a' b' ->
-  normal_sort_eqb phi sa sa' = true ->
+  eqb (relevance_of_sort sa) (relevance_of_sort sa') = true ->
   eqb (relevance_of_sort sb) (relevance_of_sort sb') = true ->
-  eqf a a' = true -> el_gen eqf phi sb b sb' b' = true ->
+  el_gen eqf phi sa a sa' a' = true -> el_gen eqf phi sb b sb' b' = true ->
   el_gen eqf phi sx (nfProd r sa sb a b) sy y = true.
 Proof.
   intros e h1 h2 h3 h4. rw el_gen_strip_r e. cbn [el_gen].

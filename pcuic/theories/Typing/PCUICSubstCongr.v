@@ -997,7 +997,8 @@ Proof using All.
   - intros; exact tt.
   - intros; exact tt.
   - intros; exact tt.
-  (* C31-C36. the lift rules *)
+  (* C31-C37. the lift rules *)
+  - intros; exact tt.
   - intros; exact tt.
   - intros; exact tt.
   - intros; exact tt.

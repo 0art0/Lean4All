@@ -256,6 +256,9 @@ Section CumulSize.
     (* 35 *) | cumul_up_up _ _ _ _ h _ _ _ _ => S (tsize _ _ _ _ h)
     (* 36 *) | cumul_up_Prod _ _ _ _ _ _ lt hB _ _ =>
                  S (mx (lift_typing_size (tsize Σ Γ) _ lt) (tsize _ _ _ _ hB))
+    (* 37 *) | cumul_up_dom _ _ _ _ _ _ lt hB hB' _ _ _ =>
+                 S (mx (lift_typing_size (tsize Σ Γ) _ lt)
+                    (mx (tsize _ _ _ _ hB) (tsize _ _ _ _ hB')))
     end.
 
 End CumulSize.
@@ -1858,13 +1861,26 @@ Section CombinedInd.
         Pcumul Γ pb (tUp (Sort.sort_of_product sA sB) s' (tProd na sA sB A B))
           (tProd na sA s' A (tUp sB s' B)) (tSort s')) ->
 
+    (* C37. cumul_up_dom *)
+    (forall Γ pb na A B s1 s1' s2,
+        lift_typing1 TP Γ (j_vass_s na A s1) ->
+        Σ ;;; Γ ,, vass na s1 A |- B : tSort s2 ->
+        Ptyping (Γ ,, vass na s1 A) B (tSort s2) ->
+        Σ ;;; Γ ,, vass na s1' (tUp s1 s1' A) |- B : tSort s2 ->
+        Ptyping (Γ ,, vass na s1' (tUp s1 s1' A)) B (tSort s2) ->
+        wf_sort Σ s1' -> wf_sort Σ (Sort.sort_of_product s1' s2) ->
+        leq_sort (global_ext_constraints Σ) s1 s1' ->
+        Pcumul Γ pb (tProd na s1' s2 (tUp s1 s1' A) B)
+          (tUp (Sort.sort_of_product s1 s2) (Sort.sort_of_product s1' s2) (tProd na s1 s2 A B))
+          (tSort (Sort.sort_of_product s1' s2))) ->
+
     (forall Γ t T, Σ ;;; Γ |- t : T -> Ptyping Γ t T)
     × (forall Γ pb t u A, cumulT Γ pb t u A -> Pcumul Γ pb t u A).
   Proof.
     intros XRel XSort XProd XLam XLet XApp XConst XInd XConstruct XCase XProj
            XFix XCoFix XPrim XCumul XUp XRaise XLower.
     intros C1 C2 C3 C4 C5 C6 C7 C8 C9 C10 C11 C12 C13 C14 C15 C16 C16b C17 C18 C19
-           C20 C21 C22 C23 C24 C25 C26 C27 C28 C29 C30 C31 C32 C33 C34 C35 C36.
+           C20 C21 C22 C23 C24 C25 C26 C27 C28 C29 C30 C31 C32 C33 C34 C35 C36 C37.
     apply typing_cumulSpec0_size_ind.
     - intros Γ t T d IHt IHc.
       destruct d;
@@ -1882,7 +1898,8 @@ Section CombinedInd.
         | eapply C16b | eapply C17 | eapply C18 | eapply C19 | eapply C20 | eapply C21
         | eapply C22 | eapply C23 | eapply C24 | eapply C25 | eapply C26
         | eapply C27 | eapply C28 | eapply C29 | eapply C30 | eapply C31
-        | eapply C32 | eapply C33 | eapply C34 | eapply C35 | eapply C36 ];
+        | eapply C32 | eapply C33 | eapply C34 | eapply C35 | eapply C36
+        | eapply C37 ];
         try solve [ fin IHt IHc ].
   Qed.
 

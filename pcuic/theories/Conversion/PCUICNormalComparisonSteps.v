@@ -61,12 +61,12 @@ Definition el_comparison_below {cf : checker_flags} {gc : GuardChecker} (Σ : gl
 Definition spine_entry_declarative_agreement {cf : checker_flags} {gc : GuardChecker}
     (Σ : global_env_ext) (Γ : context) (a b : app_annot) : Type :=
   eq_binder_annot a.(aa_name) b.(aa_name) ×
-  compare_sort Σ Conv a.(aa_sdom) b.(aa_sdom) ×
-  (* The codomain sorts agree by relevance only and the codomains are related
-     by a chain under the left binder, as in [dna_app] (TO_REVIEW 1.12,
-     note 21). *)
+  (* The domain and codomain sorts agree by relevance only and the domains
+     and codomains are related by chains, as in [dna_app] (TO_REVIEW 1.12,
+     notes 21 and 37). *)
+  (relevance_of_sort a.(aa_sdom) = relevance_of_sort b.(aa_sdom)) ×
   (relevance_of_sort a.(aa_scod) = relevance_of_sort b.(aa_scod)) ×
-  cumulSpec0 typing Σ Γ Conv a.(aa_dom) b.(aa_dom) (tSort a.(aa_sdom)) ×
+  Chain Σ Γ a.(aa_dom) b.(aa_dom) ×
   Chain Σ (Γ ,, vass a.(aa_name) a.(aa_sdom) a.(aa_dom)) a.(aa_cod) b.(aa_cod) ×
   (∑ T, cumulSpec0 typing Σ Γ Conv a.(aa_arg) b.(aa_arg) T).
 
@@ -270,15 +270,13 @@ Proof.
     apply normal_form_eqb_refl.
   - destruct r as [names [domSort [codSort [domains [codomains [Q arguments]]]]]].
     unfold deep_spine in left, right. depelim left. depelim right.
-    assert (edom : normal_form_eqb Σ nA nA0 = true).
-    { eapply typesComplete;
+    assert (edom : normal_type_el_eqb Σ (aa_sdom x) nA (aa_sdom y) nA0 = true).
+    { eapply elComplete;
         [cbn [nf_size] in smaller; lia|exact bridge|exact left1|exact right1|exact domains]. }
-    assert (sortD : normal_sort_eqb Σ (aa_sdom x) (aa_sdom y) = true).
-    { now apply normal_sort_eqb_spec. }
-    pose proof (normal_ctx_bridge_vass wfΣ bridge
+    pose proof (normal_ctx_bridge_vass_chain wfΣ bridge
       (typing_wf_local (deep_type_has_type Σ _ _ _ _ left2))
       (typing_wf_local (deep_type_has_type Σ _ _ _ _ right2))
-      names domains sortD) as extended.
+      domains) as extended.
     assert (ecod : normal_type_el_eqb Σ (aa_scod x) nB (aa_scod y) nB0 = true).
     { eapply elComplete;
         [cbn [nf_size] in smaller; lia|exact extended|exact left2|exact right2|exact codomains]. }
@@ -288,7 +286,7 @@ Proof.
     pose proof (IHagreement _ _ _ _ _ _ _ _ left7 right7
       ltac:(cbn [nf_size] in smaller; lia)) as erest.
     cbn [normal_form_eqb]. unfold eq_binder_annot in names.
-    now rw names codSort !eqb_refl sortD edom ecod earg erest.
+    now rw names domSort codSort !eqb_refl edom ecod earg erest.
 Qed.
 
 (** The list walk keeps the same recursive contexts while taking the tail.
@@ -513,20 +511,21 @@ Proof.
   destruct (deep_product_agreement agreement)
     as [binders [domainSort [domainWf [codomainRel [codomainWf [domains codomains]]]]]].
   pose proof (pbchain_chain codomains) as codomainChain.
-  assert (equalDomainSort : normal_sort_eqb Σ sa sa' = true).
-  { now apply normal_sort_eqb_spec. }
+  assert (equalDomainSort :
+    (relevance_of_sort sa == relevance_of_sort sa') = true).
+  { now rw domainSort eqb_refl. }
   assert (equalCodomainRel :
     (relevance_of_sort sb == relevance_of_sort sb') = true).
   { now rw codomainRel eqb_refl. }
   assert (equalBinder : (r == na'.(binder_relevance)) = true).
   { rw -rel. unfold eq_binder_annot in binders. now rw binders eqb_refl. }
-  assert (domainEqual : normal_form_eqb Σ nA mA = true).
-  { eapply typesComplete;
-      [cbn [nf_size] in smaller; lia|exact bridge|exact domain|exact domain'|exact (sconv_conv domains)]. }
-  pose proof (normal_ctx_bridge_vass wfΣ bridge
+  assert (domainEqual : normal_type_el_eqb Σ sa nA sa' mA = true).
+  { eapply elComplete;
+      [cbn [nf_size] in smaller; lia|exact bridge|exact domain|exact domain'|exact domains]. }
+  pose proof (normal_ctx_bridge_vass_chain wfΣ bridge
     (typing_wf_local (deep_type_has_type Σ _ _ _ _ codomain))
     (typing_wf_local (deep_type_has_type Σ _ _ _ _ codomain'))
-    binders (sconv_conv domains) equalDomainSort) as extended.
+    domains) as extended.
   assert (codomainEqual : normal_type_el_eqb Σ sb nB sb' mB = true).
   { eapply elComplete;
       [cbn [nf_size] in smaller; lia|exact extended|exact codomain|exact codomain'|exact codomainChain]. }
@@ -635,25 +634,27 @@ Proof.
     (cumul_typing wfΣ _ _ _ _ _ convertedAtProduct).2 tgΓ) as typesChain.
   pose proof (normal_ctx_bridge_typing wfΣ bridge sorted') as sortedΓ.
   destruct (chain_product_collapse wfΣ normalizes injective sorted typesChain)
-    as [[r0 domConv] _].
+    as [chDom _].
   pose proof (chain_product_codomains wfΣ normalizes injective sorted typesChain) as chCod.
   pose proof (deep_type_has_type Σ _ _ _ _ domain) as tDom.
   pose proof (normal_ctx_bridge_typing wfΣ bridge
     (deep_type_has_type Σ _ _ _ _ domain')) as tDom'.
-  pose proof (conversion_retype wfΣ domConv tDom) as cDom.
-  assert (equalDomainSort : normal_sort_eqb Σ sa sa' = true).
-  { exact (conv_sorts_agree wfΣ normalizes injective tDom tDom' domConv). }
+  pose proof (chain_sort_relevance wfΣ normalizes injective chDom tDom tDom')
+    as domainRel.
+  assert (equalDomainSort :
+    (relevance_of_sort sa == relevance_of_sort sa') = true).
+  { now rw domainRel eqb_refl. }
   assert (binders : eq_binder_annot na na').
   { destruct (annotated_prod_decl sorted) as [_ [sr [_ [[esr hr]]]]].
     destruct (annotated_prod_decl sortedΓ) as [_ [sr' [_ [[esr' hr']]]]].
     cbn in esr, esr', hr, hr'. subst sr sr'.
     unfold eq_binder_annot. rw -hr -hr'.
-    exact (normal_sort_eqb_relevance _ _ _ equalDomainSort). }
+    exact domainRel. }
   pose proof (deep_type_has_type Σ _ _ _ _ codomain) as tCod.
   pose proof (typing_wf_local tCod) as hwL.
-  pose proof (normal_ctx_bridge_vass wfΣ bridge hwL
+  pose proof (normal_ctx_bridge_vass_chain wfΣ bridge hwL
     (typing_wf_local (deep_type_has_type Σ _ _ _ _ codomain'))
-    binders cDom equalDomainSort) as extended.
+    chDom) as extended.
   pose proof (normal_ctx_bridge_typing wfΣ extended
     (deep_type_has_type Σ _ _ _ _ codomain')) as tCod'.
   assert (equalBinder : (r == r') = true).
@@ -661,9 +662,9 @@ Proof.
   assert (equalCodomainRel :
     (relevance_of_sort sb == relevance_of_sort sb') = true).
   { rw (chain_sort_relevance wfΣ normalizes injective chCod tCod tCod'). apply eqb_refl. }
-  assert (domainEqual : normal_form_eqb Σ nD mD = true).
-  { eapply typesComplete;
-      [cbn [nf_size] in smaller; lia|exact bridge|exact domain|exact domain'|exact cDom]. }
+  assert (domainEqual : normal_type_el_eqb Σ sa nD sa' mD = true).
+  { eapply elComplete;
+      [cbn [nf_size] in smaller; lia|exact bridge|exact domain|exact domain'|exact chDom]. }
   assert (codomainEqual : normal_type_el_eqb Σ sb nC sb' mC = true).
   { eapply elComplete;
       [cbn [nf_size] in smaller; lia|exact extended|exact codomain|exact codomain'|exact chCod]. }
@@ -680,14 +681,14 @@ Proof.
   pose proof (inversion_Prod_codom tPiR1) as tCodR1.
   pose proof (type_Rel Σ _ 0 (vass na sa Dom) hwL eq_refl) as hRel.
   cbn in hRel.
-  pose proof (weakening_cumulSpec0_0 (wfΣ := wfΣ)
-    (Γ' := [vass na sa Dom]) hwL (typing_closed_context tDom) cDom) as cDom1.
+  pose proof (chain_weakening_0 wfΣ (Γ' := [vass na sa Dom]) hwL chDom)
+    as cDom1.
   cbn in cDom1.
   pose proof (chain_weakening wfΣ (Γ := Γ) (Γ' := [vass na sa Dom])
     (Γ'' := [vass na sa Dom]) hwL (chain_sym chCod)) as chCod1.
   cbn in chCod1.
-  pose proof (normal_ctx_bridge_vass wfΣ (normal_ctx_bridge_refl hwL)
-    (typing_wf_local tCodL1) (typing_wf_local tCodR1) binders cDom1 equalDomainSort)
+  pose proof (normal_ctx_bridge_vass_chain wfΣ (normal_ctx_bridge_refl hwL)
+    (typing_wf_local tCodL1) (typing_wf_local tCodR1) cDom1)
     as hmCod1.
   pose proof (normal_app_codomain_transport wfΣ _ _ na na' sa sa' sb sb'
     (lift0 1 Dom) (lift0 1 Dom') (lift 1 1 Cod) (lift 1 1 Cod')
@@ -2739,15 +2740,13 @@ Proof.
   destruct (normal_derivation_neutral_app_inv right)
     as (na1 & Dom1 & Cod1 & g0 & b0 & Sg & Tg & node' & rel' & binder' & function' & head' & dom' & cod' & arg').
   noconf node. noconf node'.
-  assert (domainEqual : normal_form_eqb Σ nD mD = true).
-  { eapply typesComplete;
+  assert (domainEqual : normal_type_el_eqb Σ sa nD sa' mD = true).
+  { eapply elComplete;
       [cbn [nf_size] in smaller; lia|exact bridge|exact dom|exact dom'|exact domains]. }
-  assert (equalDomainSort : normal_sort_eqb Σ sa sa' = true).
-  { now apply normal_sort_eqb_spec. }
-  pose proof (normal_ctx_bridge_vass wfΣ bridge
+  pose proof (normal_ctx_bridge_vass_chain wfΣ bridge
     (typing_wf_local (deep_type_has_type Σ _ _ _ _ cod))
     (typing_wf_local (deep_type_has_type Σ _ _ _ _ cod'))
-    names domains equalDomainSort) as extended.
+    domains) as extended.
   assert (codomainEqual : normal_type_el_eqb Σ sb nC sb' mC = true).
   { eapply elComplete;
       [cbn [nf_size] in smaller; lia|exact extended|exact cod|exact cod'|exact codomains]. }
@@ -2758,7 +2757,7 @@ Proof.
   { eapply neutralsComplete;
       [cbn [nf_size] in smaller; lia|exact bridge|exact head|exact head'|exact heads]. }
   cbn [normal_form_eqb]. unfold eq_binder_annot in names.
-  now rw names codSort !eqb_refl equalDomainSort
+  now rw names domSort codSort !eqb_refl
     domainEqual codomainEqual headEqual argumentEqual.
 Qed.
 
@@ -3561,12 +3560,35 @@ Proof.
 Qed.
 
 (** A context bridge preserves the number of declarations. *)
+Lemma comparison_typing_rel_bound {Γ n T} :
+  typing Σ Γ (tRel n) T -> n < #|Γ|.
+Proof.
+  intros h. remember (tRel n) as t eqn:e.
+  induction h; try discriminate; subst; eauto.
+  noconf e. match goal with
+  | H : nth_error _ _ = Some _ |- _ => exact (nth_error_Some_length H)
+  end.
+Qed.
+
+Lemma comparison_transport_length {Γ Δ} :
+  normal_ctx_transport Σ Δ Γ -> wf_local Σ Γ -> #|Γ| <= #|Δ|.
+Proof.
+  intros [_ [moveTyping _]] wfΓ.
+  destruct #|Γ| as [|k] eqn:len; [lia|].
+  destruct (nth_error Γ k) as [decl|] eqn:found.
+  - pose proof (moveTyping [] _ _ (type_Rel _ _ _ _ wfΓ found)) as moved.
+    pose proof (comparison_typing_rel_bound moved) as bound.
+    cbn [app_context app] in bound. lia.
+  - apply nth_error_None in found. lia.
+Qed.
+
 Lemma comparison_context_bridge_length {Γ Δ} :
   normal_ctx_bridge Σ Γ Δ -> #|Γ| = #|Δ|.
 Proof.
-  intros [Ξ [[converted wfΓ] [data wfΞ]]].
-  pose proof (All2_fold_length (cumul_ctx_pb_undec converted)) as left.
-  pose proof (All2_length data) as right. congruence.
+  intros [Ξ [[forward [backward [wfΓ _]]] [data wfΞ]]].
+  pose proof (comparison_transport_length forward wfΞ) as le1.
+  pose proof (comparison_transport_length backward wfΓ) as le2.
+  pose proof (All2_length data) as right. lia.
 Qed.
 
 (** The singleton case's own typing supplies its branch body typing. *)

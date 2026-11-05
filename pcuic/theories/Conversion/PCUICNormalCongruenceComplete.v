@@ -198,7 +198,8 @@ Proof.
     pose proof (deep_normal_joinable_comparison wfΣ hNorm hInj
       w whred_joinable_refl arg arg').1 as ea.
     cbn [normal_form_eqb]. unfold eq_binder_annot in e.
-    now rw e !eqb_refl !normal_sort_eqb_refl ef edom
+    now rw e !eqb_refl ?normal_sort_eqb_refl ef
+      (normal_form_eqb_el _ _ _ _ _ edom (normal_sort_eqb_refl _ _))
       (normal_form_eqb_el _ _ _ _ _ ecod (normal_sort_eqb_refl _ _)) ea.
   - destruct (normal_derivation_neutral_proj_form _ left) as (np & nc & ->).
     destruct (normal_derivation_neutral_proj_form _ right) as (mp & mc & ->).

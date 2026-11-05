@@ -94,9 +94,9 @@ Proof.
   destruct (annotated_typing_boundary (wfΣ := wfΣ) hf) as [r hp].
   destruct (annotated_typing_boundary (wfΣ := wfΣ) hf') as [r' hp'].
   pose proof (typing_unique wfΣ Γ f _ _ hf hf') as ch.
-  destruct (chain_product_collapse wfΣ hNorm hInj hp ch) as [[r1 hA] hcod].
-  assert (ha' : Σ ;;; Γ |- a : A').
-  { eapply type_Conv; [exact ha| |exact hA]. exact (cumul_typing wfΣ _ _ _ _ _ hA).2. }
+  destruct (chain_product_collapse wfΣ hNorm hInj hp ch) as [chA hcod].
+  pose proof (type_chain_with_sortings chA (chain_target_sortings_of wfΣ _) _ ha)
+    as ha'.
   split; [exact ha'|].
   assert (happ : Σ ;;; Γ |- tApp na sA sB A B f a : B {0 := a}).
   { eapply type_App; [exact (annotated_prod_decl hp)|exact (inversion_Prod_codom hp)|exact hf|exact ha]. }
@@ -137,20 +137,12 @@ Proof.
   pose proof (annotated_prod_decl hp') as hj'.
   pose proof (inversion_Prod_codom hp) as hB.
   pose proof (inversion_Prod_codom hp') as hB'.
-  destruct (chain_product_collapse wfΣ hNorm hInj hp hc) as [[r0 hA] _].
+  destruct (chain_product_collapse wfΣ hNorm hInj hp hc) as [chA _].
   pose proof (chain_product_codomains wfΣ hNorm hInj hp hc) as chB.
   pose proof (unlift_TypUniv hj) as hAs.
-  pose proof (unlift_TypUniv hj') as hA's.
-  pose proof (conv_sorts_agree wfΣ hNorm hInj hAs hA's hA) as eS.
-  assert (hna' : eq_binder_annot na na').
-  { pose proof (vass_relevance hj) as e1.
-    pose proof (vass_relevance hj') as e2.
-    pose proof (normal_sort_eqb_relevance _ _ _ eS) as e3.
-    unfold eq_binder_annot in *. congruence. }
   pose proof (typing_wf_local ha) as wfΓ.
-  pose proof (normal_ctx_bridge_vass wfΣ (normal_ctx_bridge_refl wfΓ)
-    (typing_wf_local hB) (typing_wf_local hB') hna'
-    (conversion_retype wfΣ hA hAs) eS) as bridge.
+  pose proof (normal_ctx_bridge_vass_chain wfΣ (normal_ctx_bridge_refl wfΓ)
+    (typing_wf_local hB) (typing_wf_local hB') chA) as bridge.
   pose proof (cumul_App typing Σ Γ Conv na na f f' a a' A A B B sA sA sB sB
     eq_refl (compare_sort_refl Σ Conv sA)
     (typing_wf_sort wfΣ hAs)

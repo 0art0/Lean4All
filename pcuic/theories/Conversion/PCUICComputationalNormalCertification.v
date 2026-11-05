@@ -666,7 +666,7 @@ Proof.
       as [_ [_ [_ [_ [_ [cA cB]]]]]].
     destruct (inversion_tProd (wfΣ := wfΣ) hTf) as [hj' hB'].
     pose proof (hA' := unlift_TypUniv hj').
-    pose proof (ha' := type_Conv Σ Γ a A A' sA ha (cumul_typing wfΣ _ Conv _ _ _ cA).2 cA).
+    pose proof (ha' := type_chain_with_sortings cA (chain_target_sortings_of wfΣ cA) _ ha).
     pose proof (type_App Σ Γ f na A B sA sB a hj hB hf ha) as hc.
     pose proof (hres := substitution0 (wfΣ := wfΣ) hB' ha').
     pose proof (cBa := chain_substitution_0 wfΣ ha cB).
@@ -831,10 +831,10 @@ Proof.
     pose proof (hProd := type_Prod Σ Γ a.(aa_name) a.(aa_dom) a.(aa_cod)
       a.(aa_sdom) a.(aa_scod) hj hB).
     destruct (chain_product_collapse wfΣ hNorm hInj hProd
-      (typing_unique wfΣ Γ h1 _ _ hf hfP)) as [[rA cA] cB].
+      (typing_unique wfΣ Γ h1 _ _ hf hfP)) as [cA cB].
     destruct (inversion_tProd (wfΣ := wfΣ) hP') as [hj' hB'].
     pose proof (hA' := unlift_TypUniv hj').
-    pose proof (ha' := type_Conv Σ Γ _ _ _ _ ha (cumul_typing wfΣ _ Conv _ _ _ cA).2 cA).
+    pose proof (ha' := type_chain_with_sortings cA (chain_target_sortings_of wfΣ cA) _ ha).
     pose proof (type_App Σ Γ h1 a.(aa_name) a.(aa_dom) a.(aa_cod)
       a.(aa_sdom) a.(aa_scod) a.(aa_arg) hj hB hf ha) as hc.
     pose proof (hc' := type_chain_with_sortings (cB _ ha)

@@ -66,7 +66,8 @@ Proof.
       arguments whred_joinable_refl left3 right3).1 as earg.
     pose proof (IHagreement _ _ _ _ _ _ _ _ left7 right7) as erest.
     cbn [normal_form_eqb]. unfold eq_binder_annot in names.
-    now rw names !eqb_refl !normal_sort_eqb_refl edom
+    now rw names !eqb_refl ?normal_sort_eqb_refl
+      (normal_form_eqb_el _ _ _ _ _ edom (normal_sort_eqb_refl _ _))
       (normal_form_eqb_el _ _ _ _ _ ecod (normal_sort_eqb_refl _ _)) earg erest.
 Qed.
 

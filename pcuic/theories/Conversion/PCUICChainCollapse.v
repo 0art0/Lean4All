@@ -170,15 +170,18 @@ Qed.
 
 (** ** Agreement up to lifts *)
 Inductive lagree (Γ : context) : term -> term -> Type :=
-| lagree_prod na sA sB A B na' sA' sB' A' B' r :
+| lagree_prod na sA sB A B na' sA' sB' A' B' :
     eq_binder_annot na na' ->
-    conv Γ A A' (tSort r) ->
+    Chain Σ Γ A A' ->
     (forall a, typing Σ Γ a A -> Chain Σ Γ (B {0 := a}) (B' {0 := a})) ->
     lagree Γ (tProd na sA sB A B) (tProd na' sA' sB' A' B')
 | lagree_core T U r :
     is_prod T = false -> is_prod U = false ->
     conv Γ (lift_core T) (lift_core U) (tSort r) ->
     lagree Γ T U.
+
+Lemma chain_retype {Γ X Y t} : Chain Σ Γ X Y -> typing Σ Γ t X -> typing Σ Γ t Y.
+Proof. intros ch h. exact (type_chain_with_sortings ch (chain_target_sortings_of wfΣ ch) t h). Qed.
 
 Lemma lagree_refl {Γ W s} : typing Σ Γ W (tSort s) -> lagree Γ W W.
 Proof.
@@ -189,7 +192,7 @@ Proof.
     eapply lagree_core; [reflexivity|reflexivity|];
     cbn; exact (cumul_Refl typing Σ Γ Conv _ _ hW)].
   eapply lagree_prod; [reflexivity|..].
-  + exact (cumul_Refl typing Σ Γ Conv _ _ (conv_boundary_vass_typ (annotated_prod_decl h))).
+  + apply chain_nil.
   + intros. constructor.
 Qed.
 
@@ -237,20 +240,16 @@ Proof.
   - depelim la. core_close hc.
   - depelim la; [|discriminate].
     match goal with
-    | H : sconv _ _ _ _ _ |- _ => destruct H as [tA [tA' cA]]
-    end.
-    match goal with
     | H : PbChain _ _ _ _ _ |- _ => pose proof (pbchain_chain H) as cB
     end.
     match goal with
-    | hd : conv _ _ _ (tSort ?r), hcod : forall a, _ -> Chain _ _ _ _ |- _ =>
+    | hd : Chain _ _ ?A0 ?A, cA : Chain _ _ ?A ?A2, hcod : forall a, _ -> Chain _ _ _ _ |- _ =>
       eapply lagree_prod;
       [match goal with a1 : eq_binder_annot ?x ?y, a2 : eq_binder_annot ?y ?z |- eq_binder_annot ?x ?z =>
          exact (eq_trans a1 a2) end
-      |exact (conv_comp hd cA)|];
+      |exact (chain_trans hd cA)|];
       intros a ha;
-      pose proof (cumul_typing wfΣ Γ Conv _ _ _ hd) as [_ hA];
-      pose proof (type_Conv _ _ _ _ _ _ ha hA hd) as haA;
+      pose proof (chain_retype hd ha) as haA;
       exact (chain_trans (hcod a ha) (chain_substitution_0 haA cB))
     end.
   - depelim la. core_close hc.
@@ -317,21 +316,19 @@ Proof.
       * exact (cumul_up_Prod typing Σ Γ Conv _ _ _ _ _ _ hdA hB ws' lp).
     + intros W0 la. depelim la; [|discriminate].
       match goal with
-      | hd : conv _ _ _ (tSort ?r), hcod : forall a, _ -> Chain _ _ _ _ |- _ =>
+      | hd : Chain _ _ _ _, hcod : forall a, _ -> Chain _ _ _ _ |- _ =>
         eapply lagree_prod; [assumption|exact hd|];
         intros a ha;
-        pose proof (cumul_typing wfΣ Γ Conv _ _ _ hd) as [_ hA'];
-        pose proof (type_Conv _ _ _ _ _ _ ha hA' hd) as haA;
+        pose proof (chain_retype hd ha) as haA;
         pose proof (substitution0 hB haA) as hBa; cbn in hBa;
         refine (chain_trans (hcod a ha) (chain_raise hBa ws' lB _)); constructor
       end.
     + intros W0 la. depelim la; [|discriminate].
       match goal with
-      | hd : conv _ _ _ (tSort ?r), hcod : forall a, _ -> Chain _ _ _ _ |- _ =>
+      | hd : Chain _ _ _ _, hcod : forall a, _ -> Chain _ _ _ _ |- _ =>
         eapply lagree_prod; [assumption|exact hd|];
         intros a ha;
-        pose proof (cumul_typing wfΣ Γ Conv _ _ _ hd) as [_ hA'];
-        pose proof (type_Conv _ _ _ _ _ _ ha hA' hd) as haA;
+        pose proof (chain_retype hd ha) as haA;
         pose proof (substitution0 hB haA) as hBa; cbn in hBa;
         refine (chain_trans (hcod a ha) (chain_lower hBa ws' lB _)); constructor
       end.
@@ -415,13 +412,13 @@ Qed.
 Corollary chain_product_collapse {Γ na sA sB A B na' sA' sB' A' B' s0} :
   typing Σ Γ (tProd na sA sB A B) (tSort s0) ->
   Chain Σ Γ (tProd na sA sB A B) (tProd na' sA' sB' A' B') ->
-  (∑ r, conv Γ A A' (tSort r)) ×
+  Chain Σ Γ A A' ×
   (forall a, typing Σ Γ a A -> Chain Σ Γ (B {0 := a}) (B' {0 := a})).
 Proof.
   intros h ch.
   pose proof (chain_lagree h ltac:(apply dn_whnf_prod) ltac:(apply dn_whnf_prod) ch) as la.
   depelim la; [|discriminate].
-  split; [eexists; eassumption|assumption].
+  split; assumption.
 Qed.
 
 (** Neutral types related by a chain convert. *)
@@ -431,7 +428,7 @@ Corollary chain_neutral_collapse {Γ Q1 Q2 s0} :
 Proof.
   intros h w1 w2 ch.
   pose proof (chain_lagree h (dn_whnf_ne _ _ _ w1) (dn_whnf_ne _ _ _ w2) ch) as la.
-  revert w1 w2. destruct la as [na sA sB A B na' sA' sB' A' B' r hd hcod|T U r pT pU c];
+  revert w1 w2. destruct la as [na sA sB A B na' sA' sB' A' B' hd hcod|T U r pT pU c];
     intros w1 w2.
   - exfalso. exact (certified_whne_not_prod Σ Γ _ _ _ _ _ w1).
   - rewrite (whne_core w1) (whne_core w2) in c. exists r. exact c.
@@ -470,7 +467,7 @@ Corollary chain_core_collapse {Γ X Y s0} :
 Proof.
   intros h wX wY pX cX cY ch.
   pose proof (chain_lagree h wX wY ch) as la.
-  destruct la as [na sA sB A B na' sA' sB' A' B' r hd hcod|T U r pT pU c].
+  destruct la as [na sA sB A B na' sA' sB' A' B' hd hcod|T U r pT pU c].
   - discriminate pX.
   - rewrite cX cY in c. exact (conversion_retype wfΣ c h).
 Qed.
@@ -618,7 +615,7 @@ Proof.
   intros hX hY wX wY cX cY ch.
   pose proof (chain_lagree hX wX wY ch) as la.
   revert hX hY wX wY cX cY ch.
-  destruct la as [na sA sB A B na' sA' sB' A' B' r an hd hcod|T U r pT pU c];
+  destruct la as [na sA sB A B na' sA' sB' A' B' an hd hcod|T U r pT pU c];
     intros hX hY wX wY cX cY ch.
   - pose proof (conv_boundary_vass_typ (annotated_prod_decl hX)) as hA.
     pose proof (conv_boundary_vass_typ (annotated_prod_decl hY)) as hA'.
@@ -626,10 +623,9 @@ Proof.
     pose proof (inversion_Prod_codom hY) as hB'.
     assert (prodrel : forall a b, relevance_of_sort (Sort.sort_of_product a b) = relevance_of_sort b)
       by (intros [] []; reflexivity).
-    pose proof (cA := conversion_retype wfΣ hd hA).
     apply dtca_Prod.
     + exact an.
-    + exact (proj1 (normal_sort_eqb_spec _ _ _) (conv_sorts_agree hA hA' hd)).
+    + exact (chain_sort_relevance hd hA hA').
     + exact (typing_wf_sort wfΣ hA').
     + pose proof (chain_sort_relevance ch hX hY) as rel.
       pose proof (chain_sort_relevance (chain_nil Σ Γ _) hX
@@ -639,7 +635,7 @@ Proof.
       rewrite prodrel in relX. rewrite prodrel in relY.
       rewrite <- relX, <- relY. exact rel.
     + exact (typing_wf_sort wfΣ hB').
-    + exact (hA, ((cumul_typing wfΣ Γ Conv _ _ _ cA).2, cA)).
+    + exact hd.
     + exact (chain_pbchain Conv (chain_product_codomains hX ch)).
   - rewrite cX cY in c.
     pose proof (cumul_typing wfΣ Γ Conv _ _ _ c) as [tT tU].

@@ -264,8 +264,10 @@ Lemma neutral_app_comparison_from_declarative_agreement
     declarative_neutral_agree Σ Γ f g ->
     cumulSpec0 typing Σ Γ Conv f g (tProd na sa sb A B) ->
     normal_form_eqb Σ nf mf = true) ->
-  (cumulSpec0 typing Σ Γ Conv A A' (tSort sa) ->
-    @TypeComparisonCompleteAt cf gc Σ Γ A A') ->
+  (Chain Σ Γ A A' ->
+    forall nA mA,
+      deep_type Σ Γ A nA sa -> deep_type Σ Γ A' mA sa' ->
+      normal_type_el_eqb Σ sa nA sa' mA = true) ->
   (normal_ctx_bridge Σ (Γ ,, vass na sa A) (Γ ,, vass na' sa' A') ->
     Chain Σ (Γ ,, vass na sa A) B B' ->
     forall nB mB,
@@ -285,8 +287,9 @@ Proof.
     as (na'' & sa'' & sb'' & A'' & B'' & g' & b' & node & binders & domainSort
         & codomainSort & domains & codomains & heads & args & headAgreement).
   noconf node.
-  assert (equalDomainSort : normal_sort_eqb Σ sa sa' = true).
-  { apply normal_sort_eqb_spec. exact domainSort. }
+  assert (equalDomainSort :
+    (relevance_of_sort sa == relevance_of_sort sa') = true).
+  { now rw domainSort eqb_refl. }
   assert (equalBinder : (na.(binder_relevance) == na'.(binder_relevance)) = true).
   { unfold eq_binder_annot in binders. now rw binders eqb_refl. }
   destruct (normal_derivation_neutral_app_form _ left ordinary)
@@ -299,12 +302,12 @@ Proof.
   destruct (normal_derivation_neutral_app_inv right)
     as (na1 & A1 & B1 & g0 & b0 & Sg & Tg & node' & rel' & binder' & function' & head' & dom' & cod' & arg').
   noconf node. noconf node'.
-  pose proof (domainComplete domains _ _ _ _ dom dom') as domainEqual.
-  pose proof (normal_ctx_bridge_vass wfΣ
+  pose proof (domainComplete domains _ _ dom dom') as domainEqual.
+  pose proof (normal_ctx_bridge_vass_chain wfΣ
     (normal_ctx_bridge_refl (typing_wf_local (deep_type_has_type Σ _ _ _ _ dom)))
     (typing_wf_local (deep_type_has_type Σ _ _ _ _ cod))
     (typing_wf_local (deep_type_has_type Σ _ _ _ _ cod'))
-    binders domains equalDomainSort) as contextBridge.
+    domains) as contextBridge.
   pose proof (codomainComplete contextBridge codomains
     _ _ cod cod') as codomainEqual.
   pose proof (headComplete _ _ _ _ _ _ head head' headAgreement heads) as headEqual.
@@ -330,8 +333,10 @@ Lemma neutral_app_comparison_from_full_injectivity
     declarative_neutral_agree Σ Γ f g ->
     cumulSpec0 typing Σ Γ Conv f g (tProd na sa sb A B) ->
     normal_form_eqb Σ nf mf = true) ->
-  (cumulSpec0 typing Σ Γ Conv A A' (tSort sa) ->
-    @TypeComparisonCompleteAt cf gc Σ Γ A A') ->
+  (Chain Σ Γ A A' ->
+    forall nA mA,
+      deep_type Σ Γ A nA sa -> deep_type Σ Γ A' mA sa' ->
+      normal_type_el_eqb Σ sa nA sa' mA = true) ->
   (normal_ctx_bridge Σ (Γ ,, vass na sa A) (Γ ,, vass na' sa' A') ->
     Chain Σ (Γ ,, vass na sa A) B B' ->
     forall nB mB,
@@ -376,8 +381,10 @@ Lemma neutral_app_comparison_from_components
     deep_neutral Σ Γ f nf Tf Sf -> deep_neutral Σ Γ g mf Tg Sg ->
     cumulSpec0 typing Σ Γ Conv f g (tProd na sa sb A B) ->
     normal_form_eqb Σ nf mf = true) ->
-  (cumulSpec0 typing Σ Γ Conv A A' (tSort sa) ->
-    @TypeComparisonCompleteAt cf gc Σ Γ A A') ->
+  (Chain Σ Γ A A' ->
+    forall nA mA,
+      deep_type Σ Γ A nA sa -> deep_type Σ Γ A' mA sa' ->
+      normal_type_el_eqb Σ sa nA sa' mA = true) ->
   (normal_ctx_bridge Σ (Γ ,, vass na sa A) (Γ ,, vass na' sa' A') ->
     Chain Σ (Γ ,, vass na sa A) B B' ->
     forall nB mB,
@@ -400,8 +407,9 @@ Proof.
   destruct (deep_product_agreement annotationAgreement)
     as [binders [domainSort [domainWf [codomainSort [codomainWf [domains codomains]]]]]].
   pose proof (pbchain_chain codomains) as codomainChain.
-  assert (equalDomainSort : normal_sort_eqb Σ sa sa' = true).
-  { apply normal_sort_eqb_spec. exact domainSort. }
+  assert (equalDomainSort :
+    (relevance_of_sort sa == relevance_of_sort sa') = true).
+  { now rw domainSort eqb_refl. }
   assert (equalCodomainRel :
     (relevance_of_sort sb == relevance_of_sort sb') = true).
   { now rw codomainSort eqb_refl. }
@@ -417,12 +425,12 @@ Proof.
   destruct (normal_derivation_neutral_app_inv right)
     as (na1 & A1 & B1 & g0 & b0 & Sg & Tg & node' & rel' & binder' & function' & head' & dom' & cod' & arg').
   noconf node. noconf node'.
-  pose proof (domainComplete (sconv_conv domains) _ _ _ _ dom dom') as domainEqual.
-  pose proof (normal_ctx_bridge_vass wfΣ
+  pose proof (domainComplete domains _ _ dom dom') as domainEqual.
+  pose proof (normal_ctx_bridge_vass_chain wfΣ
     (normal_ctx_bridge_refl (typing_wf_local (deep_type_has_type Σ _ _ _ _ dom)))
     (typing_wf_local (deep_type_has_type Σ _ _ _ _ cod))
     (typing_wf_local (deep_type_has_type Σ _ _ _ _ cod'))
-    binders (sconv_conv domains) equalDomainSort) as contextBridge.
+    domains) as contextBridge.
   pose proof (codomainComplete contextBridge codomainChain
     _ _ cod cod') as codomainEqual.
   pose proof (headComplete _ _ _ _ _ _ head head' heads) as headEqual.
@@ -513,13 +521,15 @@ Proof.
     [exact ordinary|exact ordinary|exact annotationAgreement|exact converted|exact left|exact right| | | |].
   - intros nf0 mf0 Tf0 Tg0 Sf0 Sg0 head0 head1 _.
     exact (normal_derivation_determinism wfΣ hNorm hInj _ head0 _ _ _ head1).1.
-  - intros domains nf0 mf0 s0 s1 dom0 dom1.
-    pose proof (structural_type_comparison_complete wfΣ hNorm hInj _ domainShape
-      _ _ _ _ _ _ _ _
+  - intros domains nf0 mf0 dom0 dom1.
+    pose proof (structural_chain_el_comparison_complete wfΣ hNorm hInj _ domainShape
+      _ _ _ _ _ _ _
       (normal_ctx_bridge_refl (typing_wf_local (deep_type_has_type Σ _ _ _ _ dom)))
       dom dom1 domains) as agrees.
-    exact (normal_form_eqb_trans _ _ _ _
-      (normal_form_eqb_sym _ _ _ (deep_type_unique wfΣ hNorm hInj dom dom0).1) agrees).
+    refine (normal_type_el_eqb_trans _ _ _ _ _ _ _
+      (normal_form_eqb_el _ _ _ _ _
+        (normal_form_eqb_sym _ _ _ (deep_type_unique wfΣ hNorm hInj dom dom0).1)
+        (normal_sort_eqb_refl _ _)) agrees).
   - intros bridge codomains nf0 mf0 cod0 cod1.
     pose proof (structural_chain_el_comparison_complete wfΣ hNorm hInj _ codomainShape
       _ _ _ _ _ _ _ bridge cod cod1 codomains) as agrees.
@@ -572,13 +582,15 @@ Proof.
       exact (normal_form_eqb_trans _ _ _ _
         (normal_form_eqb_sym _ _ _ (normal_derivation_determinism wfΣ hNorm hInj _ hf _ _ _ hf0).1)
         equal).
-    + intros domains nf0 mf0 s0 s1 dom0 dom1.
-      pose proof (structural_type_comparison_complete wfΣ hNorm hInj _ domShape
-        _ _ _ _ _ _ _ _
+    + intros domains nf0 mf0 dom0 dom1.
+      pose proof (structural_chain_el_comparison_complete wfΣ hNorm hInj _ domShape
+        _ _ _ _ _ _ _
         (normal_ctx_bridge_refl (typing_wf_local (deep_type_has_type Σ _ _ _ _ dom)))
         dom dom1 domains) as equal.
-      exact (normal_form_eqb_trans _ _ _ _
-        (normal_form_eqb_sym _ _ _ (deep_type_unique wfΣ hNorm hInj dom dom0).1) equal).
+      refine (normal_type_el_eqb_trans _ _ _ _ _ _ _
+        (normal_form_eqb_el _ _ _ _ _
+          (normal_form_eqb_sym _ _ _ (deep_type_unique wfΣ hNorm hInj dom dom0).1)
+          (normal_sort_eqb_refl _ _)) equal).
     + intros bridge codomains nf0 mf0 cod0 cod1.
       pose proof (structural_chain_el_comparison_complete wfΣ hNorm hInj _ codShape
         _ _ _ _ _ _ _ bridge cod cod1 codomains) as equal.

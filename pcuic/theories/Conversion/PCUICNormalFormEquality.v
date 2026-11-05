@@ -135,9 +135,10 @@ Proof.
       rw el_gen_strip_l ey in h';
       destruct (el_gen_prod_inv _ _ _ _ _ _ _ _ _ _ h') as (sa'' & sb'' & a'' & b'' & ez & f1 & f2 & f3 & f4);
       eapply el_gen_prod_intro;
-      [ exact ez | exact (normal_sort_eqb_trans _ _ _ _ e1 f1)
+      [ exact ez | exact (reflected_eqb_trans _ _ _ e1 f1)
       | exact (reflected_eqb_trans _ _ _ e2 f2)
-      | match goal with IHe : forall y z, normal_form_eqb _ _ y = true -> _ |- _ => exact (IHe _ _ e3 f3) end
+      | match goal with IHl : forall y z sx sy sz, el_gen _ _ sx _ sy y = true -> _ |- _ =>
+          exact (IHl _ _ _ _ _ e3 f3) end
       | match goal with IHl : forall y z sx sy sz, el_gen _ _ sx _ sy y = true -> _ |- _ =>
           exact (IHl _ _ _ _ _ e4 f4) end ]
     | match goal with |- el_gen _ _ _ ?x _ _ = true =>
