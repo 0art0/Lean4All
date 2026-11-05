@@ -2012,6 +2012,37 @@ Proof.
       change (tUp s1 s1' (rename f A)) with (rename f (tUp s1 s1' A)) in HA'.
       eapply renaming_vass. 2: exact hf.
       constructor; [apply hf|exact HA'].
+  (* C38. cumul_case_up: renaming commutes with [lift_predicate]. *)
+  - intros Γ pb ci p c brs s' T hw hl ht iht hu ihu P Δ f hf hΓ.
+    specialize (iht _ _ _ hf). specialize (ihu _ _ _ hf). cbn in iht, ihu |- *.
+    change (rename_predicate f (lift_predicate p s')) with (lift_predicate (rename_predicate f p) s').
+    eapply cumul_case_up; [exact hw|exact hl|exact iht|exact ihu].
+
+  (* C39-C40. the block type lift rules *)
+  - intros Γ pb mfix mfix' idx T ht iht hu ihu hm P Δ f hf hΓ.
+    assert (hlen : #|mfix'| = #|mfix|) by (symmetry; exact (All2_length hm)).
+    cbn. eapply cumul_fix_up; [exact (iht _ _ _ hf)|exact (ihu _ _ _ hf)|].
+    unfold cumul_mfixpoint_up in *. apply All2_map.
+    eapply All2_impl; [exact hm|].
+    cbn. intros d d' [[cty icty] [hbod [hrarg [hname hsort]]]].
+    repeat split.
+    * exact (icty _ _ _ hf hΓ).
+    * rw (unbox hbod) hlen. reflexivity.
+    * exact (unbox hrarg).
+    * exact (unbox hname).
+    * exact (unbox hsort).
+  - intros Γ pb mfix mfix' idx T ht iht hu ihu hm P Δ f hf hΓ.
+    assert (hlen : #|mfix'| = #|mfix|) by (symmetry; exact (All2_length hm)).
+    cbn. eapply cumul_cofix_up; [exact (iht _ _ _ hf)|exact (ihu _ _ _ hf)|].
+    unfold cumul_mfixpoint_up in *. apply All2_map.
+    eapply All2_impl; [exact hm|].
+    cbn. intros d d' [[cty icty] [hbod [hrarg [hname hsort]]]].
+    repeat split.
+    * exact (icty _ _ _ hf hΓ).
+    * rw (unbox hbod) hlen. reflexivity.
+    * exact (unbox hrarg).
+    * exact (unbox hname).
+    * exact (unbox hsort).
   Unshelve. all: exact wfΣ.
 Qed.
 

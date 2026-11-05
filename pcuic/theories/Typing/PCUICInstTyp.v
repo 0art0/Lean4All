@@ -1664,6 +1664,37 @@ Proof.
       change (tUp s1 s1' A.[σ]) with (tUp s1 s1' A).[σ].
       change (tUp s1 s1' A.[σ]) with (tUp s1 s1' A).[σ] in wfext'.
       now eapply well_subst_Up.
+  (* C38. cumul_case_up: instantiation commutes with [lift_predicate]. *)
+  - intros Γ pb ci p c brs s' T hw hl ht iht hu ihu Δ σ hΔ hσ hΓ.
+    specialize (iht _ _ hΔ hσ). specialize (ihu _ _ hΔ hσ). cbn in iht, ihu |- *.
+    change (inst_predicate σ (lift_predicate p s')) with (lift_predicate (inst_predicate σ p) s') in iht |- *.
+    eapply cumul_case_up; [exact hw|exact hl|exact iht|exact ihu].
+
+  (* C39-C40. the block type lift rules *)
+  - intros Γ pb mfix mfix' idx T ht iht hu ihu hm Δ σ hΔ hσ hΓ.
+    assert (hlen : #|mfix'| = #|mfix|) by (symmetry; exact (All2_length hm)).
+    cbn. eapply cumul_fix_up; [exact (iht _ _ hΔ hσ)|exact (ihu _ _ hΔ hσ)|].
+    unfold cumul_mfixpoint_up in *. apply All2_map.
+    eapply All2_impl; [exact hm|].
+    cbn. intros d d' [[cty icty] [hbod [hrarg [hname hsort]]]].
+    repeat split.
+    * exact (icty _ _ hΔ hσ hΓ).
+    * rw (unbox hbod) hlen. reflexivity.
+    * exact (unbox hrarg).
+    * exact (unbox hname).
+    * exact (unbox hsort).
+  - intros Γ pb mfix mfix' idx T ht iht hu ihu hm Δ σ hΔ hσ hΓ.
+    assert (hlen : #|mfix'| = #|mfix|) by (symmetry; exact (All2_length hm)).
+    cbn. eapply cumul_cofix_up; [exact (iht _ _ hΔ hσ)|exact (ihu _ _ hΔ hσ)|].
+    unfold cumul_mfixpoint_up in *. apply All2_map.
+    eapply All2_impl; [exact hm|].
+    cbn. intros d d' [[cty icty] [hbod [hrarg [hname hsort]]]].
+    repeat split.
+    * exact (icty _ _ hΔ hσ hΓ).
+    * rw (unbox hbod) hlen. reflexivity.
+    * exact (unbox hrarg).
+    * exact (unbox hname).
+    * exact (unbox hsort).
   Unshelve. all: exact wfΣ.
 Qed.
 

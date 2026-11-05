@@ -893,6 +893,21 @@ Proof.
     destruct (Hty _ _ _ hΓ' hB) as [hb _].
     rw open_snoc in hb.
     repeat split => //=; now rw hA hb.
+
+  (* --- 38-40. lifts out of a match return and a block's types ----------- *)
+  (* Both endpoints are typed at the common type. *)
+  - intros Γ pb ci p c brs s' T _ _ ht hu hΓ.
+    destruct (Hty _ _ _ hΓ ht) as [ht' hT].
+    destruct (Hty _ _ _ hΓ hu) as [hu' _].
+    repeat split => //.
+  - intros Γ pb mfix mfix' idx T ht hu _ hΓ.
+    destruct (Hty _ _ _ hΓ ht) as [ht' hT].
+    destruct (Hty _ _ _ hΓ hu) as [hu' _].
+    repeat split => //.
+  - intros Γ pb mfix mfix' idx T ht hu _ hΓ.
+    destruct (Hty _ _ _ hΓ ht) as [ht' hT].
+    destruct (Hty _ _ _ hΓ hu) as [hu' _].
+    repeat split => //.
 Qed.
 
 (* [cumulSpec0] is parameterised by the [typing] relation and the notation of

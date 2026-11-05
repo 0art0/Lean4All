@@ -1005,6 +1005,10 @@ Proof using All.
   - intros; exact tt.
   - intros; exact tt.
   - intros; exact tt.
+  (* C38-C40. the match return and block type lift rules *)
+  - intros; exact tt.
+  - intros; exact tt.
+  - intros; exact tt.
 Qed.
 
 (** The congruence itself, as it will be used: a term typed in [Γ] is

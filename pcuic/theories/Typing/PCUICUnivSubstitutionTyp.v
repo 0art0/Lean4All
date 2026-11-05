@@ -1263,6 +1263,41 @@ Proof using All.
           | refine (compare_sort_subst_instance Conv _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
           | refine (compare_sort_subst_instance Cumul _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
           | (eapply (wf_sort_subst_instance Σ); tea; exact wfΣ1) ].
+  (* C38-C40. the match return and block type lift rules *)
+  - intros Γ pb ci p c brs s' T hw hl ht iht hu ihu u univs cu.
+    specialize (iht _ _ cu). specialize (ihu _ _ cu). cbn in iht, ihu |- *.
+    change (map_predicate (subst_instance_instance u) (subst_instance_sort u) (subst_instance u) (subst_instance u) id (lift_predicate p s'))
+      with (lift_predicate (map_predicate (subst_instance_instance u) (subst_instance_sort u) (subst_instance u) (subst_instance u) id p) (subst_instance_sort u s')) in iht |- *.
+    eapply cumul_case_up; [| |exact iht|exact ihu].
+    all: first [ exact wfΣ1
+          | now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)
+          | refine (compare_sort_subst_instance Conv _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
+          | refine (compare_sort_subst_instance Cumul _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
+          | (eapply (wf_sort_subst_instance Σ); tea; exact wfΣ1) ].
+  - intros Γ pb mfix mfix' idx T ht iht hu ihu hm u univs cu.
+    specialize (iht _ _ cu). specialize (ihu _ _ cu). cbn in iht, ihu |- *.
+    eapply cumul_fix_up; [exact iht|exact ihu|].
+    unfold cumul_mfixpoint_up in *. apply All2_map.
+    eapply All2_impl; [exact hm|].
+    cbn. intros d d' [[cty icty] [hbod [hrarg [hname hsort]]]].
+    repeat split.
+    * exact (icty _ _ cu).
+    * rw (unbox hbod). reflexivity.
+    * exact (unbox hrarg).
+    * exact (unbox hname).
+    * refine (compare_sort_subst_instance Cumul _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|exact (unbox hsort)].
+  - intros Γ pb mfix mfix' idx T ht iht hu ihu hm u univs cu.
+    specialize (iht _ _ cu). specialize (ihu _ _ cu). cbn in iht, ihu |- *.
+    eapply cumul_cofix_up; [exact iht|exact ihu|].
+    unfold cumul_mfixpoint_up in *. apply All2_map.
+    eapply All2_impl; [exact hm|].
+    cbn. intros d d' [[cty icty] [hbod [hrarg [hname hsort]]]].
+    repeat split.
+    * exact (icty _ _ cu).
+    * rw (unbox hbod). reflexivity.
+    * exact (unbox hrarg).
+    * exact (unbox hname).
+    * refine (compare_sort_subst_instance Cumul _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|exact (unbox hsort)].
 Qed.
 
 (** ** The convenient corollaries *)

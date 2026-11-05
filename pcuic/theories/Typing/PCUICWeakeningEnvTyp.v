@@ -560,6 +560,19 @@ Section Helpers.
     exact (all2_mfix_wk Γ (fix_context mfix) mfix mfix').
   Qed.
 
+  Lemma cummfix_up_wk Γ (mfix mfix' : mfixpoint) :
+    cumul_mfixpoint_up (CPw Σ Conv) (leq_sort (global_ext_constraints Σ)) Γ mfix mfix' ->
+    cumul_mfixpoint_up (fun Γ t u A => @cumulSpec0 cf gc typing Σx Γ Conv t u A)
+      (leq_sort (global_ext_constraints Σx)) Γ mfix mfix'.
+  Proof using cf gc Σ0 φ Σ' ext.
+    unfold cumul_mfixpoint_up.
+    intro H. induction H as [|x y l l' r rs IH]; constructor.
+    - destruct r as [[_ Hty] [Hbody [Hrarg [Hname Hsort]]]].
+      refine (_ , (Hbody , (Hrarg , (Hname , box (lsort_wk _ _ (unbox Hsort)))))).
+      now apply Hty.
+    - exact IH.
+  Qed.
+
   Lemma cumprims_wk Γ p p' :
     cumul_prims (CPw Σ Conv) (compare_universe Σ Conv) Γ p p' ->
     cumul_prims (fun Γ t u A => @cumulSpec0 cf gc typing Σx Γ Conv t u A)
@@ -652,7 +665,7 @@ End Helpers.
 Create HintDb wk.
 #[local] Hint Resolve lt_wk wfl_wk odt_wk odb_wk ctxi_wk csc_wk cbt_wk
   prim_wk isrel_wk isirrel_wk all3_wk cumul_ctx_inst_wk
-  cumpred_wk cumbrs_wk cummfix_wk cumprims_wk
+  cumpred_wk cumbrs_wk cummfix_wk cummfix_up_wk cumprims_wk
   wfsort_wk wfuniv_wk cie_wk csort_wk lsort_wk cui_wk cindu_wk cctru_wk
   wffix_wk wfcofix_wk fixg_wk cofixg_wk obs_wk
   dconst_wk dind_wk dctor_wk dproj_wk primc_wk : wk.
@@ -734,6 +747,9 @@ Proof using Type.
   - eapply cumul_up_up; eauto with wk.
   - eapply cumul_up_Prod; eauto with wk.
   - eapply cumul_up_dom; eauto with wk.
+  - eapply cumul_case_up; eauto with wk.
+  - eapply cumul_fix_up; eauto with wk.
+  - eapply cumul_cofix_up; eauto with wk.
 Qed.
 
 (** ** The two judgements, packaged for a general [Σ : global_env_ext]. *)

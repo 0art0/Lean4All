@@ -930,6 +930,18 @@ Proof using wfΣ gc gcc positivity_stable.
     destruct (cc_snoc_all (decl := vass na s1 A) h w HA) as [wext hext].
     destruct (cc_snoc_all (decl := vass na s1' (tUp s1 s1' A)) h w HA') as [wext' hext'].
     eapply cumul_up_dom; [exact HA|exact (ihB _ hext wext)|exact (ihB' _ hext' wext')|exact w1|exact w2|exact l].
+
+  (* C38-C40. the match return and block type lift rules *)
+  - intros Γ pb ci p c brs s' T hw hl ht iht hu ihu Γ' h w.
+    eapply cumul_case_up; [exact hw|exact hl|exact (iht _ h w)|exact (ihu _ h w)].
+  - intros Γ pb mfix mfix' idx T ht iht hu ihu hm Γ' h w.
+    eapply cumul_fix_up; [exact (iht _ h w)|exact (ihu _ h w)|].
+    unfold cumul_mfixpoint_up in *. eapply All2_impl; [exact hm|].
+    intros d d' [[cty icty] rest]. exact (icty _ h w, rest).
+  - intros Γ pb mfix mfix' idx T ht iht hu ihu hm Γ' h w.
+    eapply cumul_cofix_up; [exact (iht _ h w)|exact (ihu _ h w)|].
+    unfold cumul_mfixpoint_up in *. eapply All2_impl; [exact hm|].
+    intros d d' [[cty icty] rest]. exact (icty _ h w, rest).
 Qed.
 
 (** ** The convenient corollaries *)

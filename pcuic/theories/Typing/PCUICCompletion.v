@@ -301,6 +301,19 @@ Section Helpers.
     exact (all2_mfix_cp Γ (fix_context mfix) mfix mfix').
   Qed.
 
+  Lemma cummfix_up_cp Γ (mfix mfix' : mfixpoint) :
+    cumul_mfixpoint_up (CPc Σ Conv) (leq_sort (global_ext_constraints Σ)) Γ mfix mfix' ->
+    cumul_mfixpoint_up (fun Γ t u A => @cumulSpec0 cf gc typing Σx Γ Conv t u A)
+      (leq_sort (global_ext_constraints Σx)) Γ mfix mfix'.
+  Proof using cf gc Σ0 φ Σ' ext.
+    unfold cumul_mfixpoint_up.
+    intro H. induction H as [|x y l l' r rs IH]; constructor.
+    - destruct r as [[_ Hty] [Hbody [Hrarg [Hname Hsort]]]].
+      refine (_ , (Hbody , (Hrarg , (Hname , box (lsort_cp _ _ (unbox Hsort)))))).
+      now apply Hty.
+    - exact IH.
+  Qed.
+
   (** Side conditions that mention the global environment only through the
       universe graph or through a lookup. *)
   Lemma wfsort_cp s : wf_sort Σ s -> wf_sort Σx s.
@@ -385,7 +398,7 @@ End Helpers.
 Create HintDb cp.
 #[local] Hint Resolve lt_cp wfl_cp odt_cp odb_cp ctxi_cp csc_cp cbt_cp
   prim_cp isrel_cp isirrel_cp all3_cp cumul_ctx_inst_cp
-  cumpred_cp cumbrs_cp cummfix_cp cumprims_cp
+  cumpred_cp cumbrs_cp cummfix_cp cummfix_up_cp cumprims_cp
   wfsort_cp wfuniv_cp cie_cp csort_cp lsort_cp cui_cp
   wffix_cp wfcofix_cp fixg_cp cofixg_cp obs_cp
   dcase_cp dconst_cp dctor_cp dproj_cp primc_cp : cp.
@@ -481,6 +494,9 @@ Proof.
   - eapply cumul_up_up; eauto with cp.
   - eapply cumul_up_Prod; eauto with cp.
   - eapply cumul_up_dom; eauto with cp.
+  - eapply cumul_case_up; eauto with cp.
+  - eapply cumul_fix_up; eauto with cp.
+  - eapply cumul_cofix_up; eauto with cp.
 Qed.
 
 

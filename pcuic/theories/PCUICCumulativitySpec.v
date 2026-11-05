@@ -307,6 +307,51 @@ Proof.
   exact (h _ _ _ _ hty , (h _ _ _ _ hbod , (hrarg , (hname , hsort)))).
 Defined.
 
+(** ** Lifted annotations of a match and of a block (TO_REVIEW note 37)
+
+    The predicate of a match whose return is lifted from its sort to [s'].
+    Every other field is shared, so the predicate context is too. *)
+Definition lift_predicate (p : predicate term) (s' : sort) : predicate term :=
+  {| pparams := p.(pparams); pindices := p.(pindices); psort := s';
+     puinst := p.(puinst); pcontext := p.(pcontext);
+     preturn := tUp p.(psort) s' p.(preturn) |}.
+
+(** Two blocks with the same names, recursive arguments and bodies, whose
+    types on the RIGHT are lifts of those on the LEFT: each right type is
+    compared with the lift of the left one, at the right sort.  A lift at the
+    root of a block's type is not typable ([wf_fixpoint] decomposes it), which
+    is why the comparison is a conversion and not a stored lift. *)
+Definition cumul_mfixpoint_up (cumul_term : context -> term -> term -> term -> Type)
+    (le_sort : sort -> sort -> Prop)
+    Γ (mfix mfix' : mfixpoint) :=
+  All2 (fun d d' =>
+    cumul_term Γ d'.(dtype) (tUp d.(dsort) d'.(dsort) d.(dtype)) (tSort d'.(dsort)) ×
+    Box (d.(dbody) = d'.(dbody)) ×
+    Box (d.(rarg) = d'.(rarg)) ×
+    Box (d.(dname) = d'.(dname)) ×
+    Box (le_sort d.(dsort) d'.(dsort))
+  ) mfix mfix'.
+
+Definition cumul_mfixpoint_up_dep
+  {cumul_term : context -> term -> term -> term -> Type} {le_sort}
+  {Γ mfix mfix'}
+  (H : cumul_mfixpoint_up cumul_term le_sort Γ mfix mfix')
+  (cumul_term' : forall Γ t u A, cumul_term Γ t u A -> Type)
+  : Type :=
+  All2_dep (fun d d' Hd =>
+      cumul_term' Γ d'.(dtype) (tUp d.(dsort) d'.(dsort) d.(dtype)) (tSort d'.(dsort)) Hd.1) H.
+
+Lemma cumul_mfixpoint_up_impl {cumul cumul' le_sort Γ mfix mfix'} :
+  cumul_mfixpoint_up cumul le_sort Γ mfix mfix' ->
+  (forall Δ t u A, cumul Δ t u A -> cumul' Δ t u A) ->
+  cumul_mfixpoint_up cumul' le_sort Γ mfix mfix'.
+Proof.
+  unfold cumul_mfixpoint_up.
+  intros H h. refine (All2_impl H _).
+  intros x y [hty rest].
+  exact (h _ _ _ _ hty , rest).
+Defined.
+
 (** ** Primitive values
 
     The typing premises of a primitive value and the type it is given are
@@ -1414,6 +1459,34 @@ Inductive cumulSpec0 {cf : checker_flags} {gc : GuardChecker}
         : tSort (Sort.sort_of_product s1' s2)
 
 
+(* A lift on the return of a match moves out of the match (TO_REVIEW note
+   37): the match whose predicate returns [tUp s s' P] at [psort = s'] is
+   convertible with the match returning [P] at [s], at any type both have.
+   The branches are the same terms. *)
+| cumul_case_up : forall ci p c brs s' T,
+    wf_sort Σ s' ->
+    leq_sort (global_ext_constraints Σ) p.(psort) s' ->
+    typing Σ Γ (tCase ci (lift_predicate p s') c brs) T ->
+    typing Σ Γ (tCase ci p c brs) T ->
+    Σ ;;; Γ ⊢ tCase ci (lift_predicate p s') c brs ≤s[pb] tCase ci p c brs : T
+
+(* The same for the types of a block (TO_REVIEW note 37): a block whose types
+   are convertible with lifts of the types of another block with the same
+   bodies is convertible with it, at any type both have. *)
+| cumul_fix_up : forall mfix mfix' idx T,
+    typing Σ Γ (tFix mfix' idx) T ->
+    typing Σ Γ (tFix mfix idx) T ->
+    cumul_mfixpoint_up (fun Γ t u A => Σ ;;; Γ ⊢ t ≤s[Conv] u : A)
+      (leq_sort (global_ext_constraints Σ)) Γ mfix mfix' ->
+    Σ ;;; Γ ⊢ tFix mfix' idx ≤s[pb] tFix mfix idx : T
+
+| cumul_cofix_up : forall mfix mfix' idx T,
+    typing Σ Γ (tCoFix mfix' idx) T ->
+    typing Σ Γ (tCoFix mfix idx) T ->
+    cumul_mfixpoint_up (fun Γ t u A => Σ ;;; Γ ⊢ t ≤s[Conv] u : A)
+      (leq_sort (global_ext_constraints Σ)) Γ mfix mfix' ->
+    Σ ;;; Γ ⊢ tCoFix mfix' idx ≤s[pb] tCoFix mfix idx : T
+
 where " Σ ;;; Γ ⊢ t ≤s[ pb ] u : A" := (@cumulSpec0 _ _ _ Σ Γ pb t u A) : type_scope.
 Derive Signature for cumulSpec0.
 
@@ -1916,12 +1989,35 @@ Section CumulSpec0IndAll.
           (tUp (Sort.sort_of_product s1 s2) (Sort.sort_of_product s1' s2) (tProd na s1 s2 A B))
           (tSort (Sort.sort_of_product s1' s2))) ->
 
+    (* 38. cumul_case_up *)
+    (forall Γ pb ci p c brs s' T,
+        wf_sort Σ s' ->
+        leq_sort (global_ext_constraints Σ) p.(psort) s' ->
+        typing Σ Γ (tCase ci (lift_predicate p s') c brs) T ->
+        typing Σ Γ (tCase ci p c brs) T ->
+        P Γ pb (tCase ci (lift_predicate p s') c brs) (tCase ci p c brs) T) ->
+
+    (* 39. cumul_fix_up *)
+    (forall Γ pb mfix mfix' idx T,
+        typing Σ Γ (tFix mfix' idx) T ->
+        typing Σ Γ (tFix mfix idx) T ->
+        cumul_mfixpoint_up (cumulP Conv) (leq_sort (global_ext_constraints Σ)) Γ mfix mfix' ->
+        P Γ pb (tFix mfix' idx) (tFix mfix idx) T) ->
+
+    (* 40. cumul_cofix_up *)
+    (forall Γ pb mfix mfix' idx T,
+        typing Σ Γ (tCoFix mfix' idx) T ->
+        typing Σ Γ (tCoFix mfix idx) T ->
+        cumul_mfixpoint_up (cumulP Conv) (leq_sort (global_ext_constraints Σ)) Γ mfix mfix' ->
+        P Γ pb (tCoFix mfix' idx) (tCoFix mfix idx) T) ->
+
     forall Γ pb t u A (Xlast : cumulS Γ pb t u A), P Γ pb t u A.
   Proof.
     intros Xtrans Xsym Xrefl Xcumul Xind Xconstruct Xsort Xconst Xapp Xlambda
            Xprod Xletin Xcase Xproj Xfix Xcofix Xprim Xbeta Xzeta Xrel Xiotarel
            Xiotairrel Xunfoldfix Xcofixproj Xdelta Xprojc Xquotlift Xquotind XPI
-           Xetafun Xetarecord Xraise Xlower Xup Xuprefl Xupup Xupprod Xupdom.
+           Xetafun Xetarecord Xraise Xlower Xup Xuprefl Xupup Xupprod Xupdom
+           Xcaseup Xfixup Xcofixup.
     (* [fix aux 6] introduces the six leading binders itself, taking their
        names from the goal (cf. PCUICInduction.v:49, PCUICWcbvEval.v:451). *)
     fix aux 6.
@@ -1989,6 +2085,9 @@ Section CumulSpec0IndAll.
       | A s s' s'' HA Hws' Hws'' Hle Hle'                       (* 35 up_up   *)
       | na A B sA sB s' Hj HB Hws' Hle                          (* 36 up_Prod *)
       | na A B s1 s1' s2 Hj HB HB' Hw Hw' Hl                    (* 37 up_dom  *)
+      | ci p c brs s' T Hw Hl Ht Hu                            (* 38 case_up *)
+      | mfix mfix' idx T Ht Hu Hmfix                            (* 39 fix_up *)
+      | mfix mfix' idx T Ht Hu Hmfix                            (* 40 cofix_up *)
       ].
 
     (*  1 *) - exact (Xtrans Γ pb t u v A Hctx
@@ -2168,6 +2267,27 @@ Section CumulSpec0IndAll.
     (* 35 *) - exact (Xupup Γ pb A s s' s'' HA Hws' Hws'' Hle Hle').
     (* 36 *) - exact (Xupprod Γ pb na A B sA sB s' Hj HB Hws' Hle).
     (* 37 *) - exact (Xupdom Γ pb na A B s1 s1' s2 Hj HB HB' Hw Hw' Hl).
+    (* 38 *) - exact (Xcaseup Γ pb ci p c brs s' T Hw Hl Ht Hu).
+    (* 39 *) - refine (Xfixup Γ pb mfix mfix' idx T Ht Hu _).
+               clear -Hmfix aux.
+               unfold cumul_mfixpoint_up in *.
+               revert mfix mfix' Hmfix.
+               fix aux' 3. intros mfix mfix' Hmfix.
+               destruct Hmfix as [|x y l l' r rs].
+               { exact All2_nil. }
+               { refine (All2_cons _ (aux' _ _ rs)).
+                 destruct r as [Hty rest].
+                 exact ((Hty , aux _ _ _ _ _ Hty) , rest). }
+    (* 40 *) - refine (Xcofixup Γ pb mfix mfix' idx T Ht Hu _).
+               clear -Hmfix aux.
+               unfold cumul_mfixpoint_up in *.
+               revert mfix mfix' Hmfix.
+               fix aux' 3. intros mfix mfix' Hmfix.
+               destruct Hmfix as [|x y l l' r rs].
+               { exact All2_nil. }
+               { refine (All2_cons _ (aux' _ _ rs)).
+                 destruct r as [Hty rest].
+                 exact ((Hty , aux _ _ _ _ _ Hty) , rest). }
   Defined.
 
 End CumulSpec0IndAll.
@@ -2641,12 +2761,35 @@ Section ConvSpec0IndAll.
           (tUp (Sort.sort_of_product s1 s2) (Sort.sort_of_product s1' s2) (tProd na s1 s2 A B))
           (tSort (Sort.sort_of_product s1' s2))) ->
 
+    (* 38. cumul_case_up *)
+    (forall Γ ci p c brs s' T,
+        wf_sort Σ s' ->
+        leq_sort (global_ext_constraints Σ) p.(psort) s' ->
+        typing Σ Γ (tCase ci (lift_predicate p s') c brs) T ->
+        typing Σ Γ (tCase ci p c brs) T ->
+        P Γ (tCase ci (lift_predicate p s') c brs) (tCase ci p c brs) T) ->
+
+    (* 39. cumul_fix_up *)
+    (forall Γ mfix mfix' idx T,
+        typing Σ Γ (tFix mfix' idx) T ->
+        typing Σ Γ (tFix mfix idx) T ->
+        cumul_mfixpoint_up convP (leq_sort (global_ext_constraints Σ)) Γ mfix mfix' ->
+        P Γ (tFix mfix' idx) (tFix mfix idx) T) ->
+
+    (* 40. cumul_cofix_up *)
+    (forall Γ mfix mfix' idx T,
+        typing Σ Γ (tCoFix mfix' idx) T ->
+        typing Σ Γ (tCoFix mfix idx) T ->
+        cumul_mfixpoint_up convP (leq_sort (global_ext_constraints Σ)) Γ mfix mfix' ->
+        P Γ (tCoFix mfix' idx) (tCoFix mfix idx) T) ->
+
     forall Γ t u A (Xlast : convS Γ t u A), P Γ t u A.
   Proof.
     intros Xtrans Xsym Xrefl Xcumul Xind Xconstruct Xsort Xconst Xapp Xlambda
            Xprod Xletin Xcase Xproj Xfix Xcofix Xprim Xbeta Xzeta Xrel Xiotarel
            Xiotairrel Xunfoldfix Xcofixproj Xdelta Xprojc Xquotlift Xquotind XPI
-           Xetafun Xetarecord Xraise Xlower Xup Xuprefl Xupup Xupprod Xupdom.
+           Xetafun Xetarecord Xraise Xlower Xup Xuprefl Xupup Xupprod Xupdom
+           Xcaseup Xfixup Xcofixup.
     assert (aux : forall Γ pb t u A,
                @cumulSpec0 cf gc typing Σ Γ pb t u A -> pb = Conv -> P Γ t u A).
     { apply (cumulSpec0_ind_all typing Σ
@@ -2791,6 +2934,16 @@ Section ConvSpec0IndAll.
         exact (Xupprod Γ na A B sA sB s' Hj HB Hw Hl).
       - intros Γ pb na A B s1 s1' s2 Hj HB HB' Hw Hw' Hl e; subst pb.
         exact (Xupdom Γ na A B s1 s1' s2 Hj HB HB' Hw Hw' Hl).
+      - intros Γ pb ci p c brs s' T Hw Hl Ht Hu e; subst pb.
+        exact (Xcaseup Γ ci p c brs s' T Hw Hl Ht Hu).
+      - intros Γ pb mfix mfix' idx T Ht Hu Hmfix e; subst pb.
+        refine (Xfixup Γ mfix mfix' idx T Ht Hu _).
+        refine (cumul_mfixpoint_up_impl Hmfix _).
+        intros Δ x y B [h ih]. exact (h, ih eq_refl).
+      - intros Γ pb mfix mfix' idx T Ht Hu Hmfix e; subst pb.
+        refine (Xcofixup Γ mfix mfix' idx T Ht Hu _).
+        refine (cumul_mfixpoint_up_impl Hmfix _).
+        intros Δ x y B [h ih]. exact (h, ih eq_refl).
       }
     intros Γ t u A H. exact (aux Γ Conv t u A H eq_refl).
   Defined.
@@ -3303,12 +3456,39 @@ Section CumulSpec0Rect.
         (Hl : leq_sort (global_ext_constraints Σ) s1 s1'),
         P _ _ _ _ _ (@cumul_up_dom cf gc typing Σ Γ pb na A B s1 s1' s2 Hj HB HB' Hw Hw' Hl)) ->
 
+    (* 38. cumul_case_up *)
+    (forall Γ pb ci p c brs s' T
+        (Hw : wf_sort Σ s')
+        (Hl : leq_sort (global_ext_constraints Σ) p.(psort) s')
+        (Ht : typing Σ Γ (tCase ci (lift_predicate p s') c brs) T)
+        (Hu : typing Σ Γ (tCase ci p c brs) T),
+        P _ _ _ _ _ (@cumul_case_up cf gc typing Σ Γ pb ci p c brs s' T Hw Hl Ht Hu)) ->
+
+    (* 39. cumul_fix_up *)
+    (forall Γ pb mfix mfix' idx T
+        (Ht : typing Σ Γ (tFix mfix' idx) T)
+        (Hu : typing Σ Γ (tFix mfix idx) T)
+        (Hmfix : cumul_mfixpoint_up (fun Δ t u A => cumulS Δ Conv t u A)
+                   (leq_sort (global_ext_constraints Σ)) Γ mfix mfix'),
+        cumul_mfixpoint_up_dep Hmfix PConv ->
+        P _ _ _ _ _ (@cumul_fix_up cf gc typing Σ Γ pb mfix mfix' idx T Ht Hu Hmfix)) ->
+
+    (* 40. cumul_cofix_up *)
+    (forall Γ pb mfix mfix' idx T
+        (Ht : typing Σ Γ (tCoFix mfix' idx) T)
+        (Hu : typing Σ Γ (tCoFix mfix idx) T)
+        (Hmfix : cumul_mfixpoint_up (fun Δ t u A => cumulS Δ Conv t u A)
+                   (leq_sort (global_ext_constraints Σ)) Γ mfix mfix'),
+        cumul_mfixpoint_up_dep Hmfix PConv ->
+        P _ _ _ _ _ (@cumul_cofix_up cf gc typing Σ Γ pb mfix mfix' idx T Ht Hu Hmfix)) ->
+
     forall Γ pb t u A (Xlast : cumulS Γ pb t u A), P Γ pb t u A Xlast.
   Proof.
     intros Xtrans Xsym Xrefl Xcumul Xind Xconstruct Xsort Xconst Xapp Xlambda
            Xprod Xletin Xcase Xproj Xfix Xcofix Xprim Xbeta Xzeta Xrel Xiotarel
            Xiotairrel Xunfoldfix Xcofixproj Xdelta Xprojc Xquotlift Xquotind XPI
-           Xetafun Xetarecord Xraise Xlower Xup Xuprefl Xupup Xupprod Xupdom.
+           Xetafun Xetarecord Xraise Xlower Xup Xuprefl Xupup Xupprod Xupdom
+           Xcaseup Xfixup Xcofixup.
     fix aux 6.
     intros Γ pb t u A Xlast.
     move aux at top.
@@ -3369,6 +3549,9 @@ Section CumulSpec0Rect.
       | A s s' s'' HA Hws' Hws'' Hle Hle'                       (* 35 up_up   *)
       | na A B sA sB s' Hj HB Hws' Hle                          (* 36 up_Prod *)
       | na A B s1 s1' s2 Hj HB HB' Hw Hw' Hl                    (* 37 up_dom  *)
+      | ci p c brs s' T Hw Hl Ht Hu                            (* 38 case_up *)
+      | mfix mfix' idx T Ht Hu Hmfix                            (* 39 fix_up *)
+      | mfix mfix' idx T Ht Hu Hmfix                            (* 40 cofix_up *)
       ].
 
     (*  1 *) - exact (Xtrans Γ pb t u v A Hctx Htu Huv
@@ -3541,6 +3724,27 @@ Section CumulSpec0Rect.
     (* 35 *) - exact (Xupup Γ pb A s s' s'' HA Hws' Hws'' Hle Hle').
     (* 36 *) - exact (Xupprod Γ pb na A B sA sB s' Hj HB Hws' Hle).
     (* 37 *) - exact (Xupdom Γ pb na A B s1 s1' s2 Hj HB HB' Hw Hw' Hl).
+    (* 38 *) - exact (Xcaseup Γ pb ci p c brs s' T Hw Hl Ht Hu).
+    (* 39 *) - refine (Xfixup Γ pb mfix mfix' idx T Ht Hu Hmfix _).
+               clear -Hmfix aux.
+               unfold cumul_mfixpoint_up_dep, cumul_mfixpoint_up in *.
+               revert mfix mfix' Hmfix.
+               fix aux' 3. intros mfix mfix' Hmfix.
+               destruct Hmfix as [|x y l l' r rs].
+               { exact All2_dep_nil. }
+               { refine (All2_dep_cons _ (aux' _ _ rs)).
+                 destruct r as [Hty rest]. cbn.
+                 exact (aux _ _ _ _ _ Hty). }
+    (* 40 *) - refine (Xcofixup Γ pb mfix mfix' idx T Ht Hu Hmfix _).
+               clear -Hmfix aux.
+               unfold cumul_mfixpoint_up_dep, cumul_mfixpoint_up in *.
+               revert mfix mfix' Hmfix.
+               fix aux' 3. intros mfix mfix' Hmfix.
+               destruct Hmfix as [|x y l l' r rs].
+               { exact All2_dep_nil. }
+               { refine (All2_dep_cons _ (aux' _ _ rs)).
+                 destruct r as [Hty rest]. cbn.
+                 exact (aux _ _ _ _ _ Hty). }
   Defined.
 
 End CumulSpec0Rect.
@@ -3580,5 +3784,6 @@ Proof.
     | eapply cumul_η_fun | eapply cumul_η_record
     | eapply cumul_Raise | eapply cumul_Lower | eapply cumul_Up
     | eapply cumul_up_refl | eapply cumul_up_up | eapply cumul_up_Prod
-    | eapply cumul_up_dom ]; eauto.
+    | eapply cumul_up_dom | eapply cumul_case_up | eapply cumul_fix_up
+    | eapply cumul_cofix_up ]; eauto.
 Qed.
