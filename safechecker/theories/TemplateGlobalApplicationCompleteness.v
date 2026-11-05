@@ -33,16 +33,16 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 Lemma sort_assigned_not_product {Γ t s na sA sB A B}
     (typed : typing Σ Γ t (tSort s)) (function : typing Σ Γ t (tProd na sA sB A B)) : False.
 Proof.
-  destruct (inferred_product_head wfΣ hInj typed function
-    (exposure_refl Γ (tSort s)) (TypingCertificates.dn_whnf_sort Σ Γ s))
+  destruct (inferred_product_head wfΣ hInj hNorm typed function
+    (exposure_refl Γ (tSort s)) (TypingCertificates.dn_whnf_sort Σ Γ s) eq_refl)
     as [? [? [? [? [? impossible]]]]]. discriminate impossible.
 Qed.
 
 Lemma inductive_assigned_not_product {Γ t ind u args na sA sB A B}
     (typed : typing Σ Γ t (tInd ind u args)) (function : typing Σ Γ t (tProd na sA sB A B)) : False.
 Proof.
-  destruct (inferred_product_head wfΣ hInj typed function
-    (exposure_refl Γ (tInd ind u args)) (TypingCertificates.dn_whnf_ind Σ Γ ind u args))
+  destruct (inferred_product_head wfΣ hInj hNorm typed function
+    (exposure_refl Γ (tInd ind u args)) (TypingCertificates.dn_whnf_ind Σ Γ ind u args) eq_refl)
     as [? [? [? [? [? impossible]]]]]. discriminate impossible.
 Qed.
 End ApplicationOrigin.

@@ -14,7 +14,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping
   PCUICConversionBoundary PCUICWfUniverses PCUICEquality PCUICGlobalEnv PCUICCtxInst PCUICSize.
 From MetaRocq.PCUIC.Typing Require Import PCUICContextConversionTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICNormalCertificate
-  PCUICNormalComplete.
+  PCUICNormalComplete PCUICNormalSound PCUICChainCollapse PCUICNormalForms PCUICQuotReductRetyping.
+From MetaRocq.PCUIC Require Import PCUICTelescopeWf PCUICClosedTyp.
 From MetaRocq.SafeChecker Require Import TemplateBidirectional
   TemplateAnnotationSearch TemplateAnnotationCompleteness TemplateMetadataCompleteness
   PCUICSafeConversionComplete.
@@ -26,35 +27,31 @@ Local Open Scope type_scope.
 Section AssignmentAgreement.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 
-(** A second reconstruction's assigned type agrees with the reference
-    assigned type whenever their subjects agree. *)
-Lemma reconstructed_type_conversion {Γ t t' A A'}
-    (subjects : cumulSpec0 typing Σ Γ Conv t t' A)
-    (assigned : typing Σ Γ t' A') :
-  {s & cumulSpec0 typing Σ Γ Conv A A' (tSort s)}.
-Proof.
-  pose proof (endpoints := cumul_typing wfΣ Γ Conv t t' A subjects).
-  destruct (annotated_typing_boundary (wfΣ := wfΣ) endpoints.1) as [s sorted].
-  exists s. exact (chain_conversion_at_sort wfΣ
-    (typing_unique wfΣ Γ t' A A' endpoints.2 assigned) sorted).
-Qed.
-
 Lemma reconstructed_subject_retype {Γ t t' A B}
     (subjects : cumulSpec0 typing Σ Γ Conv t t' A)
     (assigned : typing Σ Γ t B) : cumulSpec0 typing Σ Γ Conv t t' B.
 Proof.
-  pose proof (old_assigned := (cumul_typing wfΣ Γ Conv t t' A subjects).1).
-  destruct (annotated_typing_boundary (wfΣ := wfΣ) old_assigned) as [s sorted].
-  pose proof (types := chain_conversion_at_sort wfΣ
-    (typing_unique wfΣ Γ t A B old_assigned assigned) sorted).
-  eapply cumul_Cumul; [exact subjects| |exact types].
-  exact (cumul_typing wfΣ Γ Conv A B (tSort s) types).2.
+  exact (conversion_retype wfΣ subjects assigned).
 Qed.
 End AssignmentAgreement.
 
 Section ApplicationAgreement.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
-  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ).
+  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
+  (hNorm : TypingCertificates.DeepNormalizationIn Σ).
+
+(** A reconstruction typed at an inductive type agrees with the reference
+    one: chains between inductive types collapse to conversions. *)
+Lemma reconstructed_inductive_conversion {Γ t t' i u l i' u' l'}
+    (subjects : cumulSpec0 typing Σ Γ Conv t t' (tInd i u l))
+    (assigned : typing Σ Γ t' (tInd i' u' l')) :
+  {s & cumulSpec0 typing Σ Γ Conv (tInd i u l) (tInd i' u' l') (tSort s)}.
+Proof.
+  pose proof (endpoints := cumul_typing wfΣ Γ Conv t t' _ subjects).
+  destruct (annotated_typing_boundary (wfΣ := wfΣ) endpoints.1) as [s sorted].
+  exists s. exact (chain_ind_collapse wfΣ hNorm hInj sorted
+    (typing_unique wfΣ Γ t' _ _ endpoints.2 assigned)).
+Qed.
 
 (** Product injectivity recovers every cache comparison needed by application
     congruence from the two typings of the reconstructed function. *)
@@ -66,16 +63,40 @@ Lemma reconstructed_application_conversion
   cumulSpec0 typing Σ Γ Conv
     (tApp na sA sB A B f a) (tApp na' sA' sB' A' B' f' a') (subst0 [a] B).
 Proof.
-  pose proof (old_head := (cumul_typing wfΣ Γ Conv f f'
-    (tProd na sA sB A B) heads).1).
-  destruct (annotated_typing_boundary (wfΣ := wfΣ) old_head) as [s old_product].
-  destruct (annotated_typing_boundary (wfΣ := wfΣ) new_head) as [s' new_product].
-  destruct (reconstructed_type_conversion wfΣ heads new_head) as [r products].
-  destruct (property1_product_injective hInj Γ na na' sA sA' sB sB' A A' B B'
-    s s' r old_product new_product products)
-    as [names [domains [wf_domains [codomains [wf_codomains [domain_types codomain_types]]]]]].
-  eapply cumul_App; try eassumption.
-  exact (annotated_prod_decl old_product).
+  pose proof (hf' := (cumul_typing wfΣ _ _ _ _ _ heads).2).
+  pose proof (hc := typing_unique wfΣ Γ f' _ _ hf' new_head).
+  destruct (cumul_typing wfΣ _ _ _ _ _ heads) as [hf hf'L].
+  destruct (cumul_typing wfΣ _ _ _ _ _ arguments) as [ha ha'].
+  destruct (annotated_typing_boundary (wfΣ := wfΣ) hf) as [r hp].
+  destruct (annotated_typing_boundary (wfΣ := wfΣ) new_head) as [r' hp'].
+  pose proof (annotated_prod_decl hp) as hj.
+  pose proof (annotated_prod_decl hp') as hj'.
+  pose proof (inversion_Prod_codom hp) as hB.
+  pose proof (inversion_Prod_codom hp') as hB'.
+  destruct (chain_product_collapse wfΣ hNorm hInj hp hc) as [[r0 hA] _].
+  pose proof (chain_product_codomains wfΣ hNorm hInj hp hc) as chB.
+  pose proof (unlift_TypUniv hj) as hAs.
+  pose proof (unlift_TypUniv hj') as hA's.
+  pose proof (conv_sorts_agree wfΣ hNorm hInj hAs hA's hA) as eS.
+  assert (hna' : eq_binder_annot na na').
+  { pose proof (vass_relevance hj) as e1.
+    pose proof (vass_relevance hj') as e2.
+    pose proof (normal_sort_eqb_relevance _ _ _ eS) as e3.
+    unfold eq_binder_annot in *. congruence. }
+  pose proof (typing_wf_local ha) as wfΓ.
+  pose proof (normal_ctx_bridge_vass wfΣ (normal_ctx_bridge_refl wfΓ)
+    (typing_wf_local hB) (typing_wf_local hB') hna'
+    (conversion_retype wfΣ hA hAs) eS) as bridge.
+  pose proof (cumul_App typing Σ Γ Conv na na f f' a a' A A B B sA sA sB sB
+    eq_refl (compare_sort_refl Σ Conv sA)
+    (typing_wf_sort wfΣ hAs)
+    (compare_sort_refl Σ Conv sB) (typing_wf_sort wfΣ hB)
+    hj (cumul_Refl typing Σ Γ Conv A (tSort sA) hAs)
+    (cumul_Refl typing Σ _ Conv B (tSort sB) hB) heads arguments) as c1.
+  pose proof (normal_app_codomain_transport wfΣ Γ Γ na na' sA sA' sB sB' A A' B B' f' a'
+    (normal_ctx_bridge_refl wfΓ) bridge hj hB hj' hB' hf'L new_head ha' (chain_sym chB)) as c2.
+  pose proof (conversion_retype wfΣ c2 (cumul_typing wfΣ _ _ _ _ _ c1).2) as c2'.
+  exact (cumul_Trans typing Σ Γ Conv _ _ _ _ (typing_closed_context ha) c1 c2').
 Qed.
 End ApplicationAgreement.
 
@@ -173,11 +194,26 @@ Proof.
   pose proof (contexts := reconstruction_context_definition wfΣ
     (cumul_ctx_pb_refl wfΓ) (eq_binder_annot_refl na) sorts values domains).
   pose proof (new_body_old := context_conversion_typing (wfΣ := wfΣ) contexts wf_old new_body).
-  pose proof (codomains := chain_conversion_at_sort wfΣ
-    (typing_unique wfΣ _ body' B B'
-      (cumul_typing wfΣ _ Conv body body' B bodies).2 new_body_old) old_codom).
-  eapply cumul_LetIn; try eassumption; try reflexivity.
-  exact (typing_wf_sort wfΣ new_domain).
+  pose proof (wf_new := typing_wf_local new_body).
+  pose proof (new_decl := (All_local_env_tip wf_new).2). cbn in new_decl.
+  pose proof (back := conv_ctx_sym (wfΣ := wfΣ) wf_old wf_new contexts).
+  pose proof (body_new := context_conversion_typing (wfΣ := wfΣ) back wf_new
+    (cumul_typing wfΣ _ Conv body body' B bodies).2).
+  pose proof (codom_new := context_conversion_typing (wfΣ := wfΣ) back wf_new old_codom).
+  pose proof (c1 := cumul_LetIn typing Σ Γ Conv na na value value' A A' B B sA sA' sB body body'
+    (eq_binder_annot_refl na) sorts (typing_wf_sort wfΣ new_domain) old_decl values domains
+    (cumul_Refl typing Σ _ Conv B (tSort sB) old_codom) bodies).
+  pose proof (c2 := cumul_zeta typing Σ Γ Conv na A' body' value' B sA' sB
+    new_decl body_new codom_new).
+  pose proof (c2' := conversion_retype wfΣ c2 (cumul_typing wfΣ _ _ _ _ _ c1).2).
+  destruct (annotated_typing_boundary (wfΣ := wfΣ) new_body) as [sB' hB'].
+  pose proof (c3 := cumul_zeta typing Σ Γ Conv na A' body' value' B' sA' sB'
+    new_decl new_body hB').
+  pose proof (c3' := cumul_Sym typing Σ Γ Conv _ _ _ c3).
+  pose proof (c3'' := conversion_retype wfΣ c3' (cumul_typing wfΣ _ _ _ _ _ c2').2).
+  pose proof (closed := typing_closed_context old_value).
+  exact (cumul_Trans typing Σ Γ Conv _ _ _ _ closed c1
+    (cumul_Trans typing Σ Γ Conv _ _ _ _ closed c2' c3'')).
 Qed.
 End DefinitionAgreement.
 
