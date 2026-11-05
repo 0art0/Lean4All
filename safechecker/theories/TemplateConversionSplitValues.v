@@ -2723,10 +2723,10 @@ Proof.
  pose proof (runR := earlier_heads _ _ queryR (head_lower _ _ queryR (or_intror smallerR)) _ sourceR).
  assert (left_flag : Sort.is_sprop parent.(origin_request).(problem_sort) = Sort.is_sprop sb).
  { destruct parent.(origin_request).(problem_type_sorted) as [sorted]. rw shape in sorted.
-   exact (template_product_relevance wfΣ hInj sorted). }
+   exact (template_product_relevance wfΣ hInj hNorm sorted). }
  assert (right_flag : Sort.is_sprop parent.(request_origin).(origin_sort) = Sort.is_sprop sb').
  { destruct parent.(request_origin).(origin_type_sorted) as [sorted]. rw own_shape in sorted.
-   exact (template_product_relevance wfΣ hInj sorted). }
+   exact (template_product_relevance wfΣ hInj hNorm sorted). }
  exists answer. split.
  - change (graph body (split_compare
      (trans_local (parent.(origin_request).(problem_context) ,, vass na sa A)) (trans B) sb

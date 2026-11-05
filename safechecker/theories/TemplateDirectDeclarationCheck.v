@@ -637,7 +637,7 @@ Proof.
       destruct (proj1 (andb_true_iff _ _) (typing_wf_universes wfΣ sorted)) as [wfu _].
       destruct (quot_schema_wf_sorts _ _ _ _ wfu) as [hsP [hsu hsv]].
       have typedQ := quot_schema_typed wfΣ q m e hrq hrm hre k kn hsP hsu hsv hnames.
-      have hrel := sort_relevance_unique wfΣ settings.(direct_complete_injectivity) sorted typedQ.
+      have hrel := sort_relevance_unique wfΣ settings.(direct_complete_injectivity) settings.(direct_complete_normalization) sorted typedQ.
       rw (proj2 (PCUICEnvironment.quot_universesb_spec _ _) huniv).
       rw -hrel rel eqb_refl.
       rw (direct_quot_sorts_complete _ hsP hsu hsv) (direct_quot_names_complete forward _ _ hnames).

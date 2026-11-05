@@ -57,13 +57,13 @@ Proof. destruct sa, sb; reflexivity. Qed.
 
 (** A product is a proof exactly when its codomain is. *)
 Lemma template_product_relevance {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
- (hInj : Property1 Σ) {Γ na sa sb A B s}
+ (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ) {Γ na sa sb A B s}
  (sorted : typing Σ Γ (tProd na sa sb A B) (tSort s)) : Sort.is_sprop s = Sort.is_sprop sb.
 Proof.
  pose proof (parts := inversion_tProd (wfΣ := wfΣ) sorted).
  pose proof (principal := type_Prod Σ Γ na A B sa sb parts.1 parts.2).
  rw -(template_product_sort_relevance sa sb).
- exact (template_is_sprop_relevance _ _ (sort_relevance_unique wfΣ hInj sorted principal)).
+ exact (template_is_sprop_relevance _ _ (sort_relevance_unique wfΣ hInj hNorm sorted principal)).
 Qed.
 
 Import TemplateConversionSimulations.TemplateConversionReadiness.

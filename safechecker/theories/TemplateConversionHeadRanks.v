@@ -935,7 +935,7 @@ Proof.
   destruct irrelevant as [s' [sortedT [irrelevantT]]].
   pose proof (ComputationalSoundness.typing_types_comparison wfΣ typedU typed sortedU) as converted.
   pose proof ((cumul_typing wfΣ _ Conv _ _ _ converted).2) as sortedTs.
-  pose proof (sort_relevance_unique wfΣ hInj sortedTs sortedT) as same.
+  pose proof (sort_relevance_unique wfΣ hInj hNorm sortedTs sortedT) as same.
   cbn in *. congruence.
 Qed.
 

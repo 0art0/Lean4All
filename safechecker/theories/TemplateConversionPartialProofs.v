@@ -1686,7 +1686,7 @@ Proof.
    typed typedA sortedA (cumul_Refl _ _ _ _ _ _ sortedA)
    ltac:(rw schema; exact (quot_schema_matched_binder q m e k matched u index)) selected argument)
    as [s' [sorted' relevant]].
- f_equal. rw -(PCUICFixArgumentRelevance.sort_relevance_unique wfΣ hInj sorted' sorted). exact (eq_sym relevant).
+ f_equal. rw -(PCUICFixArgumentRelevance.sort_relevance_unique wfΣ hInj hNorm sorted' sorted). exact (eq_sym relevant).
 Qed.
 
 Lemma template_typed_quot_relevance {Γ c u decl args T matched a Targ r} k
