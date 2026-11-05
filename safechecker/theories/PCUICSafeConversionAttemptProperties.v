@@ -22,7 +22,7 @@ Lemma try_recursive_application_with_origins_total
     (hl : ∥ typing Σ Γ (tApp na sa sb dom cod f a) T ∥)
     (hr : ∥ typing Σ Γ (tApp na' sa' sb' dom' cod' f' a') T ∥)
     {Δ R} (own : ∥ typing Σ Δ (tApp na' sa' sb' dom' cod' f' a') R ∥)
-    (contexts : ∥ conv_ctx Σ Γ Δ ∥)
+    (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥)
     (annots : eq_binder_annot na na')
     (sortsA : compare_sort Σ Conv sa sa') (wsA : wf_sort Σ sa) (wsA' : wf_sort Σ sa')
     (sortsB : compare_sort Σ Conv sb sb') (wsB : wf_sort Σ sb) (wsB' : wf_sort Σ sb')
@@ -66,28 +66,32 @@ Lemma try_chained_application_with_origins_total
     (hl : ∥ typing Σ Γ (tApp na sa sb dom cod f a) T ∥)
     (hr : ∥ typing Σ Γ (tApp na' sa' sb' dom' cod' f' a') T ∥)
     {Δ R} (own : ∥ typing Σ Δ (tApp na' sa' sb' dom' cod' f' a') R ∥)
-    (contexts : ∥ conv_ctx Σ Γ Δ ∥)
+    (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥)
     (annots : eq_binder_annot na na')
-    (sortsAb : normal_sort_eqb Σ sa sa' = true)
+    (relA : relevance_of_sort sa = relevance_of_sort sa')
     args args'
     (member : List.In (mk_app_annot na sa sb dom cod a) args)
     (member' : List.In (mk_app_annot na' sa' sb' dom' cod' a') args')
     (compare : forall q (origin : view_problem_origin q),
       recursive_spine_component Γ args q ->
       recursive_spine_component Δ args' (origin_problem origin) -> option (retained_view_result q))
+    (elCompareD : ∥ typing Σ Γ dom (tSort sa) ∥ -> ∥ typing Σ Δ dom' (tSort sa') ∥ ->
+      ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥ ->
+      option (conversion_result (∥ Chain Σ Γ dom dom' ∥)))
     (elCompare : ∥ typing Σ (Γ ,, vass na sa dom) cod (tSort sb) ∥ ->
       ∥ typing Σ (Δ ,, vass na' sa' dom') cod' (tSort sb') ∥ ->
-      ∥ conv_ctx Σ (Γ ,, vass na sa dom) (Δ ,, vass na' sa' dom') ∥ ->
+      ∥ EC.ctx_moves (Σ := Σ) (Γ ,, vass na sa dom) (Δ ,, vass na' sa' dom') ∥ ->
       option (conversion_result (∥ Chain Σ (Γ ,, vass na sa dom) cod cod' ∥)))
     (compareHead : ∥ typing Σ Γ f (tProd na sa sb dom cod) ∥ ->
       ∥ typing Σ Γ f' (tProd na sa sb dom cod) ∥ ->
       ∥ typing Σ Δ f' (tProd na' sa' sb' dom' cod') ∥ ->
       option (recursive_comparison_result Γ f f' (tProd na sa sb dom cod)))
     (compare_total : forall q o l r, compare q o l r <> None)
+    (elD_total : forall l r c, elCompareD l r c <> None)
     (el_total : forall l r c, elCompare l r c <> None)
     (head_total : forall l r own, compareHead l r own <> None) :
- try_chained_application_with_origins wfΣ hInj hNorm hComparison hl hr own contexts annots sortsAb
-   args args' member member' compare elCompare compareHead <> None.
+ try_chained_application_with_origins wfΣ hInj hNorm hComparison hl hr own contexts annots relA
+   args args' member member' compare elCompareD elCompare compareHead <> None.
 Proof.
  unfold try_chained_application_with_origins.
  cbv beta iota zeta.
@@ -97,6 +101,11 @@ Proof.
      let result := fresh "result" in let computed := fresh "computed" in
      destruct (compare q o l r) as [result|] eqn:computed;
      [|exfalso; exact (compare_total q o l r computed)] end
+ | lazymatch goal with
+   | |- context [elCompareD ?l ?r ?c] =>
+     let result := fresh "result" in let computed := fresh "computed" in
+     destruct (elCompareD l r c) as [result|] eqn:computed;
+     [|exfalso; exact (elD_total l r c computed)] end
  | lazymatch goal with
    | |- context [elCompare ?l ?r ?c] =>
      let result := fresh "result" in let computed := fresh "computed" in
@@ -126,7 +135,7 @@ Context (parent : origin_view_problem (Σ := Σ)) (Γ Δ : context)
   (later : forall child, origin_forest_lt child parent -> option (retained_view_result child.(origin_request)))
   (later_total : forall child lower, later child lower <> None).
 
-Lemma try_origin_def_types_total Ξ Ξ' (contexts : ∥ conv_ctx Σ Γ Δ ∥) ds ds'
+Lemma try_origin_def_types_total Ξ Ξ' (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥) ds ds'
     (covered : retained_mfix_covered parent.(origin_request) Γ Ξ ds)
     (ownCovered : retained_mfix_covered (origin_problem parent.(request_origin)) Δ Ξ' ds')
     (frames : recursive_frames_agree ds ds' = true)
@@ -165,7 +174,7 @@ Context (mfix mfix' : mfixpoint)
   (ccfix : ∥ cumul_ctx Σ (Γ ,,, fix_context mfix) (Γ ,,, fix_context mfix') ∥)
   (hwfix : ∥ wf_local Σ (Γ ,,, fix_context mfix) ∥)
   (elen : #|fix_context mfix'| = #|fix_context mfix|)
-  (bodyContexts : ∥ conv_ctx Σ (Γ ,,, fix_context mfix) (Δ ,,, fix_context mfix') ∥).
+  (bodyContexts : ∥ EC.ctx_moves (Σ := Σ) (Γ ,,, fix_context mfix) (Δ ,,, fix_context mfix') ∥).
 Lemma try_origin_def_bodies_total (ds ds' : mfixpoint)
     (covered : retained_mfix_covered parent.(origin_request) Γ (fix_context mfix) ds)
     (ownCovered : retained_mfix_covered (origin_problem parent.(request_origin)) Δ (fix_context mfix') ds')
@@ -215,7 +224,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 Lemma try_origin_recursive_definitions_total (parent : origin_view_problem (Σ := Σ)) Γ Δ ds ds'
     (supported : origin_forest_supported parent)
     (later : forall child, origin_forest_lt child parent -> option (retained_view_result child.(origin_request)))
-    (contexts : ∥ conv_ctx Σ Γ Δ ∥)
+    (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥)
     (covered : retained_mfix_covered parent.(origin_request) Γ (fix_context ds) ds)
     (ownCovered : retained_mfix_covered (origin_problem parent.(request_origin)) Δ (fix_context ds') ds')
     (frames : recursive_frames_agree ds ds' = true)
@@ -268,20 +277,28 @@ Lemma try_origin_recursive_spine_total Γ Δ args args'
     (compare : forall q (origin : view_problem_origin q),
       recursive_spine_component Γ args q -> recursive_spine_component Δ args' (origin_problem origin) ->
       option (retained_view_result q))
+    (elCompareD : forall na sa sb dom cod a na' sa' sb' dom' cod' a',
+      List.In (mk_app_annot na sa sb dom cod a) args ->
+      List.In (mk_app_annot na' sa' sb' dom' cod' a') args' ->
+      ∥ typing Σ Γ dom (tSort sa) ∥ -> ∥ typing Σ Δ dom' (tSort sa') ∥ ->
+      ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥ ->
+      option (conversion_result (∥ Chain Σ Γ dom dom' ∥)))
     (elCompare : forall na sa sb dom cod a na' sa' sb' dom' cod' a',
       List.In (mk_app_annot na sa sb dom cod a) args ->
       List.In (mk_app_annot na' sa' sb' dom' cod' a') args' ->
       ∥ typing Σ (Γ ,, vass na sa dom) cod (tSort sb) ∥ ->
       ∥ typing Σ (Δ ,, vass na' sa' dom') cod' (tSort sb') ∥ ->
-      ∥ conv_ctx Σ (Γ ,, vass na sa dom) (Δ ,, vass na' sa' dom') ∥ ->
+      ∥ EC.ctx_moves (Σ := Σ) (Γ ,, vass na sa dom) (Δ ,, vass na' sa' dom') ∥ ->
       option (conversion_result (∥ Chain Σ (Γ ,, vass na sa dom) cod cod' ∥)))
     (block : forall t u A s R sr, ∥ typing Σ Γ t A ∥ -> ∥ typing Σ Γ u A ∥ ->
       ∥ typing Σ Γ A (tSort s) ∥ -> ∥ typing Σ Δ u R ∥ -> ∥ typing Σ Δ R (tSort sr) ∥ ->
       option (recursive_comparison_result Γ t u A))
     (compare_total : forall q o l r, compare q o l r <> None)
+    (elD_total : forall na sa sb dom cod a na' sa' sb' dom' cod' a' m m' l r c,
+      elCompareD na sa sb dom cod a na' sa' sb' dom' cod' a' m m' l r c <> None)
     (el_total : forall na sa sb dom cod a na' sa' sb' dom' cod' a' m m' l r c,
       elCompare na sa sb dom cod a na' sa' sb' dom' cod' a' m m' l r c <> None)
-    (contexts : ∥ conv_ctx Σ Γ Δ ∥)
+    (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥)
     (t u A : term) s R sr
     (included : forall a, List.In a (arguments t) -> List.In a args)
     (included' : forall a, List.In a (arguments u) -> List.In a args')
@@ -292,7 +309,7 @@ Lemma try_origin_recursive_spine_total Γ Δ args args'
       block (head t) (head u) A s R sr ht hu hs own ownSort <> None)
     (recursive : match head t with tFix _ _ | tCoFix _ _ => True | _ => False end)
     (same_heads : neutral_heads_eqb t u = true) :
- try_origin_recursive_spine wfΣ hInj hNorm hComparison Γ Δ args args' compare elCompare block contexts t u A s R sr
+ try_origin_recursive_spine wfΣ hInj hNorm hComparison Γ Δ args args' compare elCompareD elCompare block contexts t u A s R sr
    included included' ht hu hAs own ownSort <> None.
 Proof.
  revert u A s R sr included included' ht hu hAs own ownSort block_total recursive same_heads.
@@ -309,8 +326,8 @@ Proof.
    destruct (binder_sorts_agree na sA sB na0 sA0 sB0)
      as [[annots [sortsA [wsA [wsA' [sortsB [wsB wsB']]]]]]|]; intros reject.
    2: { apply bool_check_progress; intros compatible; [|discriminate].
-     destruct (app_annotations_compatible_parts compatible) as [annots sortsAb].
-     apply try_chained_application_with_origins_total; [exact compare_total|apply el_total|].
+     destruct (app_annotations_compatible_parts compatible) as [annots relA].
+     apply try_chained_application_with_origins_total; [exact compare_total|apply elD_total|apply el_total|].
      intros headL headR headOwn. cbv beta.
      eapply IHt3; [|exact prefixRecursive|exact same_heads].
      pose proof (head_tapp (mk_app_annot na sA sB t1 t2 t4) t3) as prefixL.
@@ -359,7 +376,7 @@ Proof. destruct b; [apply progress|discriminate checked]. Qed.
 
 Lemma try_origin_recursive_block_total (parent : origin_view_problem (Σ := Σ))
     Γ Δ ds ds' args args'
-    (contexts : ∥ conv_ctx Σ Γ Δ ∥)
+    (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥)
     (covered : recursive_walks_covered parent.(origin_request) Γ ds args)
     (ownCovered : recursive_walks_covered (origin_problem parent.(request_origin)) Δ ds' args')
     (supported : origin_forest_supported parent)
@@ -422,6 +439,8 @@ Proof.
  eapply try_origin_recursive_spine_total.
  - intros q origin component ownComponent. cbv beta.
    apply (later_total {| origin_request := q; request_origin := origin |}).
+ - intros na sa sb dom cod a na' sa' sb' dom' cod' a' m m' l r c. cbv beta zeta.
+   lazymatch goal with |- el_compare _ _ _ _ _ _ _ _ _ ?st ?b ?acc <> _ => exact (el_total st b acc) end.
  - intros na sa sb dom cod a na' sa' sb' dom' cod' a' m m' l r c. cbv beta zeta.
    lazymatch goal with |- el_compare _ _ _ _ _ _ _ _ _ ?st ?b ?acc <> _ => exact (el_total st b acc) end.
  - intros A0 s0 R0 sr0 headL headR hs own ownSort. cbv beta.
@@ -1907,7 +1926,7 @@ Lemma try_product_components_with_origins_total
     (hl : ∥ typing Σ Γ (tProd na sa sb dom cod) T ∥)
     (hr : ∥ typing Σ Γ (tProd na' sa' sb' dom' cod') T ∥)
     {Δ R} (own : ∥ typing Σ Δ (tProd na' sa' sb' dom' cod') R ∥)
-    (contexts : ∥ conv_ctx Σ Γ Δ ∥)
+    (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥)
     (annots : eq_binder_annot na na')
     (sortsA : compare_sort Σ Conv sa sa') (wsA : wf_sort Σ sa) (wsA' : wf_sort Σ sa')
     (sortsB : compare_sort Σ Conv sb sb') (wsB : wf_sort Σ sb) (wsB' : wf_sort Σ sb')
