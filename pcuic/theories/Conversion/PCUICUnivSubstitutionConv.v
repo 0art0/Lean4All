@@ -1488,6 +1488,10 @@ Proof.
   f_equal.
 Qed.
 
+Lemma strip_up_subst_instance u t :
+  strip_up (subst_instance u t) = subst_instance u (strip_up t).
+Proof. induction t; simpl; auto. Qed.
+
 (** [check_one_fix] reads the recursive argument's type off the declaration
     [decompose_prod_assum] produces, and an inductive type is a fully applied
     NODE, so it matches on that type instead of decomposing an application: the
@@ -1504,7 +1508,7 @@ Proof.
   rw /subst_instance /= /subst_instance_context /map_context_su -map_rev
      nth_error_map.
   destruct nth_error as [d|] eqn:Hnth; simpl; auto.
-  rw /map_decl_su /= destInd_subst_instance.
+  rw /map_decl_su /= strip_up_subst_instance destInd_subst_instance.
   destruct destInd as [[i u']|]; simpl; auto.
 Qed.
 
@@ -1516,7 +1520,7 @@ Proof.
   rw decompose_prod_assum_ctx.
   destruct (decompose_prod_assum _ ty) eqn:decomp.
   rw -(subst_instance_decompose_prod_assum u []) decomp /=.
-  rw destInd_subst_instance.
+  rw strip_up_subst_instance destInd_subst_instance.
   destruct destInd as [[i u']|]; simpl; auto.
 Qed.
 

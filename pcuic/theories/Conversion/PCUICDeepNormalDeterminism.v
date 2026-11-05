@@ -419,6 +419,17 @@ Proof.
 Qed.
 
 (** The two case contractions never both apply. *)
+Ltac close_el_eqb :=
+  repeat match goal with
+  | h : normal_form_eqb ?p ?x ?y = true |- context [el_gen _ ?p ?s ?x ?s ?y] =>
+      rw (normal_form_eqb_el p x y s s h (normal_sort_eqb_refl p s))
+  | h : normal_form_eqb ?p ?x ?y = true |- context [branches_el_gen _ ?p ?s ?x ?s ?y] =>
+      rw (branches_el_gen_of_eqb p x y s s h (normal_sort_eqb_refl p s))
+  | h : normal_form_eqb ?p ?x ?y = true |- context [list_el_gen _ ?p ?s ?x ?s ?y] =>
+      rw (list_el_gen_of_eqb p x y s s h (normal_sort_eqb_refl p s))
+  | h : normal_form_eqb ?p ?x ?y = true |- context [normal_form_eqb ?p ?x ?y] => rw h
+  end.
+
 Ltac relevance_clash :=
   exfalso;
   match goal with
@@ -1107,8 +1118,9 @@ Proof.
   induction h; cbn [mfix_unique_property] in *; try exact tt.
   - intros m hm. depelim hm. apply normal_form_eqb_refl.
   - intros m hm. depelim hm. cbn [normal_form_eqb].
-    rw !eqb_refl !normal_sort_eqb_refl.
-    rw (htype _ _ _ _ _ _ h1 hm1)
+    rw !eqb_refl.
+    rw (normal_form_eqb_el _ _ _ _ _ (htype _ _ _ _ _ _ h1 hm1)
+          (normal_sort_eqb_refl _ _))
        (hterm _ _ _ _ _ _ _ _ _ h2 hm2) (IHh3 _ hm3).
     reflexivity.
 Qed.
@@ -2656,10 +2668,8 @@ Proof.
         destruct (IHh7 _ _ _ hm7) as [escr _].
         split; [|apply whred_joinable_refl].
         cbn [normal_form_eqb].
-        rw !eqb_refl !normal_sort_eqb_refl
-          (normal_form_eqb_refl _ (normal_instance (puinst p)))
-          ep ecx er ebs escr.
-        reflexivity.
+        rw !eqb_refl (normal_form_eqb_refl _ (normal_instance (puinst p))).
+        close_el_eqb. cbn [list_el_gen]. close_el_eqb. rw ?andb_true_r. reflexivity.
       - exfalso.
         exact (relevance_absurd d (ic_declared d0) e
           (ic_relevance d0)).
@@ -2698,10 +2708,8 @@ Proof.
         rw emd eid.
         split; [|apply whred_joinable_refl].
         cbn [normal_form_eqb].
-        rw !eqb_refl !normal_sort_eqb_refl
-          (normal_form_eqb_refl _ (normal_instance (puinst p)))
-          ep ecx eret ebs escr el er.
-        reflexivity.
+        rw !eqb_refl (normal_form_eqb_refl _ (normal_instance (puinst p))).
+        close_el_eqb. cbn [list_el_gen]. close_el_eqb. rw ?andb_true_r. reflexivity.
       - exfalso. pose proof (ic_one_branch d) as eb.
         congruence.
       - exfalso. head_absurd.
@@ -2726,10 +2734,8 @@ Proof.
         destruct (fst IHh4 _ _ _ hm4) as [escr _].
         split; [|apply whred_joinable_refl].
         cbn [normal_form_eqb].
-        rw !eqb_refl !normal_sort_eqb_refl
-          (normal_form_eqb_refl _ (normal_instance (puinst p)))
-          ep ecx eret escr.
-        reflexivity.
+        rw !eqb_refl (normal_form_eqb_refl _ (normal_instance (puinst p))).
+        close_el_eqb. cbn [list_el_gen]. close_el_eqb. rw ?andb_true_r. reflexivity.
       - exfalso. head_absurd.
       - destruct (IHhm1 _ _ _ eq_refl) as [en ej].
         split; [exact en|].
@@ -2839,8 +2845,7 @@ Proof.
       destruct (fst IHh2 _ _ _ hm2) as [eb _].
       pose proof (IHh3 _ hm3) as eds.
       cbn [normal_form_eqb].
-      rw !eqb_refl !normal_sort_eqb_refl ety eb eds.
-      reflexivity. }
+      rw !eqb_refl. close_el_eqb. reflexivity. }
   (* Primitive value lists. *)
   all: try solve [intros mA s' m hm; depelim hm; apply normal_form_eqb_refl].
   all: try solve [intros mA s' m hm; depelim hm; cbn [normal_form_eqb];

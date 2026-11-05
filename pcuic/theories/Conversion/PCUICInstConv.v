@@ -1022,6 +1022,16 @@ Proof.
     + simpl. rw Nat.sub_succ -IHΓ; simpl in *; (lia || congruence).
 Qed.
 
+(** A substitution keeps the lifts at the head of a type and the inductive
+    under them. *)
+Lemma strip_up_inst_destInd σ t x :
+  destInd (strip_up t) = Some x -> destInd (strip_up t.[σ]) = Some x.
+Proof. induction t => //=. Qed.
+
+Lemma decompose_prod_assum_strip_ind Γ t x :
+  destInd (strip_up t) = Some x -> decompose_prod_assum Γ t = (Γ, t).
+Proof. destruct t => //=. Qed.
+
 Lemma inst_check_one_fix f (mfix : mfixpoint) d x :
   check_one_fix d = Some x ->
   check_one_fix (map_def (inst f) (inst (up #|mfix| f)) d) = Some x.
@@ -1049,8 +1059,9 @@ Proof.
   rw /= nth_error_inst_context /= hnth /= in hnth'. noconf hnth'.
   simpl.
   (* [check_one_fix] MATCHES the argument's type, since an inductive type is a
-     fully applied node, and a substitution leaves that head alone. *)
-  destruct (decl_type c0) => //=.
+     fully applied node, and a substitution leaves that head and the lifts
+     above it alone. *)
+  induction (decl_type c0) => //=.
 Qed.
 
 Lemma inst_check_one_cofix f (mfix : mfixpoint) d x :
@@ -1063,9 +1074,11 @@ Proof.
   destruct decompose_prod_assum.
   destruct decompose_prod_assum eqn:dp.
   (* As in [check_one_fix]: the conclusion is MATCHED, and a substitution leaves
-     a node's head inductive alone. *)
-  destruct t eqn:ht => /= //.
-  simp sigma in dp. rw decompose_prod_assum_tInd in dp. noconf dp => //.
+     a node's head inductive and the lifts above it alone. *)
+  destruct (destInd (strip_up t)) as [x'|] eqn:ht => //= hx.
+  have hi := strip_up_inst_destInd (up #|c| f) _ _ ht.
+  rw (decompose_prod_assum_strip_ind [] _ _ hi) in dp. noconf dp.
+  now rw hi.
 Qed.
 
 Lemma inst_wf_fixpoint Σ f mfix :

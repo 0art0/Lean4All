@@ -374,6 +374,109 @@ Lemma rename_nf_core_sort f s y :
   nf_core_sort s (rename_nf f y) = nf_core_sort s y.
 Proof. induction y in s |- *; cbn; try reflexivity. exact (IHy _). Qed.
 
+Lemma nf_is_cons_rename f x : nf_is_cons (rename_nf f x) = nf_is_cons x.
+Proof. destruct x; reflexivity. Qed.
+
+Lemma nf_is_branch_rename f x : nf_is_branch (rename_nf f x) = nf_is_branch x.
+Proof. destruct x; reflexivity. Qed.
+
+(** The renaming of the comparisons up to lifts of a match's branch and test
+    types (TO_REVIEW note 37), from the renaming of the comparisons of the
+    smaller forms. *)
+Section RenameElGen.
+Context (phi : UnivConstraintSet.t) (k : nat)
+  (IH : forall n, nf_size n < k -> forall f m, injective f ->
+    (normal_form_eqb phi (rename_nf f n) (rename_nf f m) = normal_form_eqb phi n m)
+    × (normal_form_eqb phi (rename_nf_ctx f n) (rename_nf_ctx f m)
+         = normal_form_eqb phi n m)
+    × ((forall j, normal_form_eqb phi (rename_nf_mfix j f n) (rename_nf_mfix j f m)
+         = normal_form_eqb phi n m)
+       × (forall sn sm, normal_type_el_eqb phi sn (rename_nf f n) sm (rename_nf f m)
+         = normal_type_el_eqb phi sn n sm m))).
+
+Lemma list_el_gen_rename_ih x : nf_size x < k -> forall f y sx sy, injective f ->
+  list_el_gen (normal_form_eqb phi) phi sx (rename_nf f x) sy (rename_nf f y)
+  = list_el_gen (normal_form_eqb phi) phi sx x sy y.
+Proof.
+  induction x; intros hx f y sx sy hf.
+  all: destruct (nf_is_cons y) eqn:cy.
+  all: try (assert (c1 : nf_is_cons (rename_nf f y) = false) by (rw nf_is_cons_rename; exact cy);
+    rewrite (list_el_gen_other_r _ _ _ _ _ _ c1) (list_el_gen_other_r _ _ _ _ _ _ cy);
+    exact (fst (IH _ hx f y hf))).
+  all: try (match goal with |- list_el_gen _ _ _ (rename_nf _ ?X) _ _ = _ =>
+    assert (c0 : nf_is_cons X = false) by reflexivity;
+    assert (c1 : nf_is_cons (rename_nf f X) = false) by reflexivity;
+    rewrite (list_el_gen_other_l _ _ _ _ _ _ c1) (list_el_gen_other_l _ _ _ _ _ _ c0) end;
+    exact (fst (IH _ hx f y hf))).
+  destruct y; try discriminate cy.
+  cbn [rename_nf list_el_gen]. cbn [nf_size] in hx.
+  rw (snd (snd (snd (IH x1 ltac:(lia) f y1 hf))) sx sy) (IHx2 ltac:(lia) f y2 sx sy hf).
+  reflexivity.
+Qed.
+
+Lemma branch_el_gen_rename_ih x : nf_size x < k -> forall f y sx sy, injective f ->
+  branch_el_gen (normal_form_eqb phi) phi sx (rename_nf f x) sy (rename_nf f y)
+  = branch_el_gen (normal_form_eqb phi) phi sx x sy y.
+Proof.
+  intros hx f y sx sy hf.
+  destruct (nf_is_branch x) eqn:bx; cycle 1.
+  { assert (c1 : nf_is_branch (rename_nf f x) = false) by (rw nf_is_branch_rename; exact bx).
+    rewrite (branch_el_gen_other_l _ _ _ _ _ _ c1) (branch_el_gen_other_l _ _ _ _ _ _ bx).
+    exact (fst (IH _ hx f y hf)). }
+  destruct (nf_is_branch y) eqn:by_; cycle 1.
+  { assert (c1 : nf_is_branch (rename_nf f y) = false) by (rw nf_is_branch_rename; exact by_).
+    rewrite (branch_el_gen_other_r _ _ _ _ _ _ c1) (branch_el_gen_other_r _ _ _ _ _ _ by_).
+    exact (fst (IH _ hx f y hf)). }
+  destruct x; try discriminate bx. destruct y; try discriminate by_.
+  rw !rename_nf_branch. cbn [branch_el_gen]. cbn [nf_size] in hx.
+  rw (fst (snd (IH x1 ltac:(lia) f y1 hf))).
+  destruct (normal_form_eqb phi x1 y1) eqn:ec; [|reflexivity].
+  rw (nf_eqb_len _ _ _ ec) andb_true_l andb_true_l.
+  assert (hs : injective (shiftn (nf_len y1) f)) by now apply shiftn_injective.
+  rw (snd (snd (snd (IH x2 ltac:(lia) _ y2 hs))) sx sy) (fst (IH x3 ltac:(lia) _ y3 hs)).
+  reflexivity.
+Qed.
+
+Lemma branches_el_gen_rename_ih x : nf_size x < k -> forall f y sx sy, injective f ->
+  branches_el_gen (normal_form_eqb phi) phi sx (rename_nf f x) sy (rename_nf f y)
+  = branches_el_gen (normal_form_eqb phi) phi sx x sy y.
+Proof.
+  induction x; intros hx f y sx sy hf.
+  all: destruct (nf_is_cons y) eqn:cy.
+  all: try (assert (c1 : nf_is_cons (rename_nf f y) = false) by (rw nf_is_cons_rename; exact cy);
+    rewrite (branches_el_gen_other_r _ _ _ _ _ _ c1) (branches_el_gen_other_r _ _ _ _ _ _ cy);
+    exact (fst (IH _ hx f y hf))).
+  all: try (match goal with |- branches_el_gen _ _ _ (rename_nf _ ?X) _ _ = _ =>
+    assert (c0 : nf_is_cons X = false) by reflexivity;
+    assert (c1 : nf_is_cons (rename_nf f X) = false) by reflexivity;
+    rewrite (branches_el_gen_other_l _ _ _ _ _ _ c1) (branches_el_gen_other_l _ _ _ _ _ _ c0) end;
+    exact (fst (IH _ hx f y hf))).
+  destruct y; try discriminate cy.
+  cbn [rename_nf]. rw !branches_el_gen_cons. cbn [nf_size] in hx.
+  rw (branch_el_gen_rename_ih x1 ltac:(lia) f y1 sx sy hf) (IHx2 ltac:(lia) f y2 sx sy hf).
+  reflexivity.
+Qed.
+
+End RenameElGen.
+
+(** Two branch lists whose tests sit at different depths compare false. *)
+Lemma branches_el_gen_tests_depth_false phi sx x sy y :
+  nf_tests_depth x <> nf_tests_depth y ->
+  branches_el_gen (normal_form_eqb phi) phi sx x sy y = false.
+Proof.
+  intro ne.
+  destruct (nf_is_cons x) eqn:cx; cycle 1.
+  { rw branches_el_gen_other_l //. exact (nf_eqb_tests_depth_false _ _ _ ne). }
+  destruct (nf_is_cons y) eqn:cy; cycle 1.
+  { rw branches_el_gen_other_r //. exact (nf_eqb_tests_depth_false _ _ _ ne). }
+  destruct x; try discriminate cx. destruct y; try discriminate cy.
+  rw branches_el_gen_cons.
+  enough (e : branch_el_gen (normal_form_eqb phi) phi sx x1 sy y1 = false) by (rw e; reflexivity).
+  destruct x1, y1; cbn [nf_tests_depth] in ne; cbn [branch_el_gen normal_form_eqb]; try reflexivity;
+    try (cbn [nf_len] in ne; congruence).
+  rw (nf_eqb_len_false phi _ _ ne). reflexivity.
+Qed.
+
 Lemma rename_nf_eqb_gen phi k :
   forall n, nf_size n < k -> forall f m, injective f ->
   (normal_form_eqb phi (rename_nf f n) (rename_nf f m) = normal_form_eqb phi n m)
@@ -436,6 +539,26 @@ Proof.
       | |- context [normal_form_eqb ?ph (rename_nf ?g ?x) (rename_nf ?g ?y)] =>
           rw (fst (IH x ltac:(lia) g y ltac:(auto)))
       end.
+    (* the comparisons up to lifts of a match's return, branch and test
+       types (TO_REVIEW note 37) *)
+    all: try match goal with
+      | |- context [branches_el_gen (normal_form_eqb ?ph) ?ph ?sx (rename_nf ?g ?x) ?sy (rename_nf ?g ?y)] =>
+          rw (branches_el_gen_rename_ih ph k IH x ltac:(lia) g y sx sy hf)
+      end.
+    all: try match goal with
+      | |- context [el_gen (normal_form_eqb ?ph) ?ph ?sx (rename_nf (shiftn (nf_len ?x) ?g) ?a)
+                     ?sy (rename_nf (shiftn (nf_len ?y) ?g) ?b)] =>
+          destruct (Nat.eq_dec (nf_len x) (nf_len y)) as [elen|nelen];
+          [ rw elen (snd (snd (snd (IH a ltac:(lia) _ b (hfs _)))))
+          | rw (nf_eqb_len_false ph _ _ nelen) ]
+      end.
+    all: try match goal with
+      | |- context [list_el_gen (normal_form_eqb ?ph) ?ph ?sx (rename_nf (shiftn (nf_tests_depth ?x) ?g) ?a)
+                     ?sy (rename_nf (shiftn (nf_tests_depth ?y) ?g) ?b)] =>
+          destruct (Nat.eq_dec (nf_tests_depth x) (nf_tests_depth y)) as [edep|nedep];
+          [ rw edep (list_el_gen_rename_ih ph k IH a ltac:(lia) _ b sx sy (hfs _))
+          | rw (branches_el_gen_tests_depth_false ph sx x sy y nedep) ]
+      end.
     all: try reflexivity.
     all: rw ?andb_false_l ?andb_false_r //. }
   split; [exact (main m)|split].
@@ -491,6 +614,8 @@ Proof.
     all: repeat match goal with
       | |- context [normal_form_eqb ?ph (rename_nf ?g ?x) (rename_nf ?g ?y)] =>
           rw (fst (IH x ltac:(lia) g y ltac:(auto)))
+      | |- context [el_gen (normal_form_eqb ?ph) ?ph _ (rename_nf ?g ?x) _ (rename_nf ?g ?y)] =>
+          rw (snd (snd (snd (IH x ltac:(lia) g y ltac:(auto)))))
       end.
     all: reflexivity.
 Qed.

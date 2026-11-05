@@ -284,8 +284,9 @@ Proof.
   rw nth_error_rename_context /= hnth /= in hnth'. noconf hnth'.
   simpl.
   (* [check_one_fix] MATCHES the argument's type, since an inductive type is a
-     fully applied node, and a renaming leaves that head alone. *)
-  destruct (decl_type c0) => //=.
+     fully applied node, and a renaming leaves that head and the lifts above
+     it alone. *)
+  induction (decl_type c0) => //=.
 Qed.
 
 Lemma rename_check_one_cofix f (mfix : mfixpoint) d x :
@@ -297,8 +298,8 @@ Proof.
   rw shiftn0. intros ->.
   destruct decompose_prod_assum.
   (* As in [check_one_fix]: the conclusion is MATCHED, and a renaming leaves a
-     node's head inductive alone. *)
-  destruct t => /= //.
+     node's head inductive and the lifts above it alone. *)
+  induction t => /= //.
 Qed.
 
 Lemma rename_wf_fixpoint (Σ : global_env) f mfix :
