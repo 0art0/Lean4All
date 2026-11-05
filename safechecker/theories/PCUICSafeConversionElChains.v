@@ -272,8 +272,8 @@ Lemma app_chain_conversion {Γ na sa sb A B f a na' sa' sb' A' B' f' a'}
     (hB' : typing Σ (Γ ,, vass na' sa' A') B' (tSort sb'))
     (hj : lift_typing typing Σ Γ (j_vass_s na A sa))
     (hB : typing Σ (Γ ,, vass na sa A) B (tSort sb))
-    (annots : eq_binder_annot na na') (sorts : normal_sort_eqb Σ sa sa' = true)
-    (domains : conv Γ A A' (tSort sa))
+    (annots : eq_binder_annot na na')
+    (domains : Chain Σ Γ A A')
     (codomains : Chain Σ (Γ ,, vass na sa A) B B')
     (heads : conv Γ f f' (tProd na sa sb A B))
     (arguments : conv Γ a a' A) :
@@ -283,8 +283,8 @@ Proof.
   destruct (cumul_typing w _ _ _ _ _ arguments) as [ha ha'].
   pose proof (conv_boundary_vass_typ hj) as hAs.
   pose proof (typing_wf_local ha) as wfΓ.
-  pose proof (normal_ctx_bridge_vass w (normal_ctx_bridge_refl wfΓ)
-    (typing_wf_local hB) (typing_wf_local hB') annots domains sorts) as bridge.
+  pose proof (normal_ctx_bridge_vass_chain w (normal_ctx_bridge_refl wfΓ)
+    (typing_wf_local hB) (typing_wf_local hB') domains) as bridge.
   pose proof (cumul_App typing Σ Γ Conv na na f f' a a' A A B B sa sa sb sb
     eq_refl (compare_sort_refl Σ Conv sa)
     (typing_wf_sort w hAs)
