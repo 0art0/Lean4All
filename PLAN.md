@@ -62,4 +62,4 @@ The guard checker and positivity criterion are class parameters, not assumptions
 - Switching the kernel to the untyped conversion; lazy delta.
 
 Details: `safechecker/theories/README.md`, `docs/abstract-positivity.md`,
-`UNIFORM_PARAMETERS_HANDOFF.md`, `TO_REVIEW.md`.
+`TO_REVIEW.md`.

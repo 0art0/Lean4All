@@ -346,11 +346,9 @@ derives the initial symbolic signature from that arities environment.
 existing direct checker's evidence, including canonical shape, and turns accepted
 nested executions into `on_constructors` with exact encoding and source readback.
 `TemplateDirectBlockPositivity.v` exposes the common formation lemma for nested
-witnesses; its ordinary wrapper remains available. **Deriving all termination
-obligations from the existing kernel assumptions remains outstanding.** The
-exhaustive engine below proves exact acceptance/rejection whenever execution
-completes, without requiring normal original sources. Its total API accepts
-explicit definedness or the existing stronger termination certificate.
+witnesses; its ordinary wrapper remains available. Termination needs no extra
+obligation: the opening bound makes every checked block terminate
+(`nested_typed_checked_block_domain`, `TemplateNestedPositivityTermination.v`).
 
 `TemplateNestedPositivitySoundness.v` (section `TemplateNestedPositivityOrdinaryCompleteness`) proves that the nested worker
 accepts every typed ordinary `positive_cstr_arg` and `positive_cstr` witness,

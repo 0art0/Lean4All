@@ -261,7 +261,7 @@ parameter of well-formedness only; the production instance accepts nested
 occurrences and checks the recorded uniform parameters
 (\code{ind_npars_rec}). Pending arities provide types during constructor checking but
 no eliminators; completion transports the resulting judgments [S10].
-Native primitive nodes have no active typing rule in this revision.
+Native primitive values are typed by \code{type_Prim}.
 
 \section{Typed definitional equality}
 
@@ -755,8 +755,7 @@ Three boundaries delimit the result:
 \section{Rule inventory}\label{sec:inventory}
 
 All active typing and conversion constructors are listed below [S2, S3].
-Commented primitive rules are excluded; administrative premises remain in
-the cited definitions.
+Administrative premises remain in the cited definitions.
 
 \begin{center}\small
 \begin{tabularx}{\linewidth}{@{}lX@{}}

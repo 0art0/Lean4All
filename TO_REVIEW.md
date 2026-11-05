@@ -2,7 +2,7 @@
 
 Short list of what still needs a ruling and of decisions taken without one.
 The current state is in `PLAN.md`, `safechecker/theories/README.md`,
-`docs/abstract-positivity.md` and `UNIFORM_PARAMETERS_HANDOFF.md`. The long
+and `docs/abstract-positivity.md`. The long
 historical log (detailed change list, 2026-10-21 status, untyped checker
 plan, primitives plan) is in git: `git show b095d2c13:TO_REVIEW.md` (the last
 long version); older ones at `6a9cc119f` and `eb88a8f0`. Comments in the
@@ -75,8 +75,7 @@ imposed beyond what typing the schema forces; `cumul_quot_lift`/
   `sprop_eq_type` (ConsistencySpec.v) admits the importer's `Quot.sound@1`.
   Checked only on hand-written terms (`AxiomExamples`), not on importer output.
 
-**1.12 Uniform parameters** (`85144f509`, `958644196`, `b095d2c13`; see
-`UNIFORM_PARAMETERS_HANDOFF.md`). Status unclear whether these need a
+**1.12 Uniform parameters** (`85144f509`, `958644196`, `b095d2c13`). Status unclear whether these need a
 ruling: `ind_npars_rec` is recorded and authoritative (your choice);
 `constructor_uniform` rejects the Rocq-accepted phantom-hidden neutral
 application (you authorized this); SProp proofs stay opaque to the

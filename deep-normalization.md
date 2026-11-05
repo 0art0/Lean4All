@@ -77,4 +77,4 @@ transports certified derivations along typed context renamings.
 The completeness observer uses these results to weaken both argument
 normalizations under a fresh neutral function and recover the comparison in
 the original context. Further transport, substitution, case, and annotation
-results are described in [the completeness overview](COMPLETENESS_PLAN.md).
+results are in `PCUICNormalComparisonInduction.v`.
