@@ -5,7 +5,7 @@
 From Equations.Prop Require Import DepElim.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
-From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICEquality PCUICAlphaAdmissible
+From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICConversionBoundary PCUICEquality PCUICAlphaAdmissible
   PCUICCumulativitySpec PCUICAnnotatedCumulTyping PCUICContextConversionTyp
   PCUICAstUtils PCUICWfUniverses PCUICAnnotatedTypingUnique
   PCUICAnnotatedTypingBoundary PCUICConversionChain PCUICBranchInstantiation PCUICSubstitution
@@ -308,23 +308,28 @@ Proof.
 Qed.
 
 (** A spine's annotation domain agrees with an explicit product domain in
-    its incoming type. Product injectivity recovers typing at that domain. *)
+    a type of its head. Product injectivity recovers typing at that domain. *)
+Lemma comparison_spine_head_typing {Γ h T a args n A} :
+  deep_spine Σ Γ h T (a :: args) n A -> typing Σ Γ h T.
+Proof. intro spine. unfold deep_spine in spine. depelim spine. assumption. Qed.
+
 Lemma comparison_spine_product_argument
-    {Γ h na sa sb X Y a args n A} :
-  deep_spine Σ Γ h (tProd na sa sb X Y) (a :: args) n A ->
+    {Γ h T na sa sb X Y a args n A} :
+  typing Σ Γ h (tProd na sa sb X Y) ->
+  deep_spine Σ Γ h T (a :: args) n A ->
   typing Σ Γ a.(aa_arg) X ×
   typing Σ Γ
     (tApp a.(aa_name) a.(aa_sdom) a.(aa_scod) a.(aa_dom) a.(aa_cod) h a.(aa_arg))
     (Y{0 := a.(aa_arg)}).
 Proof.
-  intro spine. unfold deep_spine in spine. depelim spine.
+  intros typed spine. unfold deep_spine in spine. depelim spine.
   pose proof (typing_unique wfΣ Γ h (tProd na sa sb X Y)
-    (tProd a.(aa_name) a.(aa_sdom) a.(aa_scod) a.(aa_dom) a.(aa_cod)) t t0) as types.
+    (tProd a.(aa_name) a.(aa_sdom) a.(aa_scod) a.(aa_dom) a.(aa_cod)) typed t0) as types.
   (* The two products are chain related: collapse the chain to a chain of
      the domains and a chain of the substituted codomains
      (TO_REVIEW 1.12, notes 23 and 37). *)
   destruct (chain_product_collapse wfΣ normalizes injective
-    (annotated_typing_boundary (wfΣ := wfΣ) t).π2 types)
+    (annotated_typing_boundary (wfΣ := wfΣ) typed).π2 types)
     as [domains codomains].
   assert (argument : typing Σ Γ a.(aa_arg) X).
   { pose proof (chain_sym domains) as back.
@@ -340,13 +345,11 @@ Proof.
   - exact (deep_normal_soundness Σ _ _ _ _ _ _ spine3).
 Qed.
 
-Lemma comparison_spine_let_head
-    {Γ h na sd b X Y R a args n A} :
-  deep_spine Σ Γ h (tLetIn na sd b X Y R) (a :: args) n A ->
-  typing Σ Γ h (Y{0 := b}).
+Lemma comparison_spine_let_head {Γ h na sd b X Y R} :
+  typing Σ Γ h (tLetIn na sd b X Y R) -> typing Σ Γ h (Y{0 := b}).
 Proof.
-  intro spine. unfold deep_spine in spine. depelim spine.
-  pose proof (deep_type_has_type Σ _ _ _ _ spine8) as sorted.
+  intro t.
+  destruct (annotated_typing_boundary (wfΣ := wfΣ) t) as [sT sorted].
   destruct (annotated_let_body sorted) as [declaration body].
   destruct (annotated_typing_boundary body) as [sR resultSorted].
   assert (zeta : cumulSpec0 typing Σ Γ Conv (tLetIn na sd b X Y R)
@@ -525,28 +528,23 @@ Proof.
     rw -(subst_app_simpl [subst σ 0 T1] σ 0 T3). exact next.
 Qed.
 
-(** Replaying a certified application along the declared telescope recovers
-    typing at its actual substituted domain, not just its stored annotation. *)
+(** Replaying a certified application along a declared telescope of its
+    head recovers typing at the actual substituted domain, not just its
+    stored annotation. Only the head's typing follows the telescope: the
+    spine itself may read any type of the head, such as the declared type of
+    a fixpoint under the lifts of a raise (TO_REVIEW note 37). *)
 Theorem comparison_spine_declared_argument {T args k selected A} :
   instantiated_telescope_argument T args k selected A ->
-  forall Γ h n B, deep_spine Σ Γ h T args n B -> typing Σ Γ selected.(aa_arg) A.
+  forall Γ h T' n B, typing Σ Γ h T -> deep_spine Σ Γ h T' args n B ->
+  typing Σ Γ selected.(aa_arg) A.
 Proof.
-  intro path. induction path; intros Γ h n B spine.
-  - exact (comparison_spine_product_argument spine).1.
-  - (* a product is its own weak-head form, so the step continues at the
-       declared codomain *)
+  intro path. induction path; intros Γ h T' n B typed spine.
+  - exact (comparison_spine_product_argument typed spine).1.
+  - pose proof (comparison_spine_product_argument typed spine).2 as next.
     unfold deep_spine in spine. depelim spine.
-    match goal with red : certified_derivation _ (nj_red_type _ (tProd _ _ _ _ _) _ _) |- _ =>
-      depelim red end.
-    match goal with steps : certified_derivation _ (nj_red ?G (tProd ?n ?x ?y ?P ?Q) _) |- _ =>
-      pose proof (red_from_value_former G (tProd n x y P Q) _ eq_refl steps) as same end.
-    noconf same.
     match goal with tail : certified_derivation _ (nj_spine _ _ _ _ _ _) |- _ =>
-      exact (IHpath _ _ _ _ tail) end.
-  - pose proof (instantiated_telescope_argument_lookup path) as lookup.
-    destruct args as [|a args]; [destruct k; discriminate lookup|].
-    pose proof (comparison_spine_let_head spine) as nextHead.
-    exact (IHpath _ _ _ _ (comparison_spine_zeta spine nextHead)).
+      exact (IHpath _ _ _ _ _ next tail) end.
+  - exact (IHpath _ _ _ _ _ (comparison_spine_let_head typed) spine).
 Qed.
 
 Definition spine_selected_normal_property (j : normalization_judgment) : Type :=
@@ -613,14 +611,14 @@ Proof.
 Qed.
 
 Lemma comparison_check_one_fix_domain {decl argument ind u} :
-  nth_error (List.rev (smash_context [] (decompose_prod_assum [] decl.(dtype)).1))
+  nth_error (List.rev (smash_context [] (decompose_prod_assum [] (strip_up decl.(dtype))).1))
     decl.(rarg) = Some argument ->
   destInd (strip_up argument.(decl_type)) = Some (ind, u) ->
   check_one_fix decl = Some ind.(inductive_mind).
 Proof.
   intros lookup domain. destruct decl as [name ty body recursive sort].
   cbn [check_one_fix].
-  destruct (decompose_prod_assum [] ty) as [ctx result] eqn:telescope.
+  destruct (decompose_prod_assum [] (strip_up ty)) as [ctx result] eqn:telescope.
   cbn in lookup. rw telescope in lookup. cbn in lookup |- *.
   rw lookup domain. destruct ind. reflexivity.
 Qed.
@@ -651,7 +649,7 @@ Qed.
 Lemma comparison_wf_fixpoint_domain {defs idx decl} :
   wf_fixpoint Σ defs -> nth_error defs idx = Some decl ->
   ∑ argument ind u,
-    nth_error (List.rev (smash_context [] (decompose_prod_assum [] decl.(dtype)).1))
+    nth_error (List.rev (smash_context [] (decompose_prod_assum [] (strip_up decl.(dtype))).1))
       decl.(rarg) = Some argument ×
     destInd (strip_up argument.(decl_type)) = Some (ind, u).
 Proof.
@@ -664,7 +662,7 @@ Proof.
   destruct (comparison_map_option_out_member _ _ checksValid _ _ lookup) as [mind checked].
   destruct decl as [name ty body recursive sort].
   cbn [check_one_fix] in checked. cbn.
-  destruct (decompose_prod_assum [] ty) as [ctx result] eqn:telescope.
+  destruct (decompose_prod_assum [] (strip_up ty)) as [ctx result] eqn:telescope.
   cbn in checked |- *.
   destruct (nth_error (List.rev (smash_context [] ctx)) recursive)
     as [argument|] eqn:domain; [|discriminate checked].
@@ -678,7 +676,7 @@ Qed.
 Theorem comparison_wf_fixpoint_argument_path {defs idx decl args selected} :
   wf_fixpoint Σ defs -> nth_error defs idx = Some decl ->
   nth_error args decl.(rarg) = Some selected ->
-  ∑ ind u D, instantiated_telescope_argument decl.(dtype) args decl.(rarg)
+  ∑ ind u D, instantiated_telescope_argument (strip_up decl.(dtype)) args decl.(rarg)
     selected D × destInd (strip_up D) = Some (ind, u) ×
     check_recursivity_kind (lookup_env Σ) ind.(inductive_mind) Finite = true ×
     check_no_projections (lookup_env Σ) ind.(inductive_mind) = true.
@@ -689,7 +687,7 @@ Proof.
   assert (substituted : destInd (strip_up (subst [] decl.(rarg) domain.(decl_type))) =
     Some (ind, u)).
   { now rw subst_empty inductive. }
-  destruct (comparison_smashed_telescope_inductive decl.(dtype) [] args decl.(rarg)
+  destruct (comparison_smashed_telescope_inductive (strip_up decl.(dtype)) [] args decl.(rarg)
     selected domain ind u lookup argument substituted) as [actual [path headed]].
   rw subst_empty in path.
   pose proof (comparison_check_one_fix_domain lookup inductive) as checked.
@@ -703,7 +701,7 @@ Lemma comparison_typing_strip_up {Γ t D} :
   typing Σ Γ t D -> typing Σ Γ t (strip_up D).
 Proof.
   induction D in t |- *; intros typed; cbn [strip_up]; try exact typed.
-  apply IHD3.
+  apply IHD.
   destruct (annotated_typing_boundary typed) as [sD sorted].
   destruct (inversion_tUp sorted) as (code & target & order).
   exact (type_Lower _ _ _ _ _ _ typed code target order).
@@ -722,10 +720,12 @@ Proof.
   intros guarded definition argument spine.
   destruct (comparison_wf_fixpoint_argument_path guarded definition argument)
     as [ind [u [D [path [headed [finite nonrecord]]]]]].
+  destruct args as [|a rest]; [rw nth_error_nil in argument; discriminate argument|].
+  pose proof (comparison_typing_strip_up (comparison_spine_head_typing spine)) as head.
   pose proof (comparison_typing_strip_up
-    (comparison_spine_declared_argument path _ _ _ _ spine)) as typed.
+    (comparison_spine_declared_argument path _ _ _ _ _ head spine)) as typed.
   destruct (strip_up D) eqn:stripped; cbn [destInd] in headed; try discriminate headed.
-  noconf headed. exists ind, u, args0. exact (typed, (finite, nonrecord)).
+  noconf headed. eexists _, _, _. exact (typed, (finite, nonrecord)).
 Qed.
 
 (** The guard's two forms are strict children of the case form. Comparing

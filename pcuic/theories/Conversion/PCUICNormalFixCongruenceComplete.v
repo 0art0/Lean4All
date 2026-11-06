@@ -94,7 +94,8 @@ Proof.
       bodies whred_joinable_refl left2 moved).1 as eb.
     pose proof (IHagreement _ _ left3 right3) as erest.
     cbn [normal_form_eqb]. unfold eq_binder_annot in names.
-    now rw names !eqb_refl normal_sort_eqb_refl ety eb erest.
+    now rw names !eqb_refl
+      (normal_form_eqb_el _ _ _ _ _ ety (normal_sort_eqb_refl _ _)) eb erest.
 Qed.
 
 Theorem neutral_fix_reduction_congruence_comparison

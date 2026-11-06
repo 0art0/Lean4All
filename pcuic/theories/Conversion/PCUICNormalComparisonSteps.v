@@ -137,8 +137,7 @@ Lemma declarative_fix_spine_agreement {cf : checker_flags} {gc : GuardChecker}
     {Σ Γ defs defs' idx args args'} :
   declarative_neutral_agree Σ Γ
     (mkApps (tFix defs idx) args) (mkApps (tFix defs' idx) args') ->
-  cumul_mfixpoint (fun Ξ t u T => cumulSpec0 typing Σ Ξ Conv t u T)
-    (compare_sort Σ Conv) Γ defs defs' ×
+  chain_mfixpoint Σ Γ defs defs' ×
   All2 (spine_entry_declarative_agreement Σ Γ) args args'.
 Proof.
   intro agreement.
@@ -160,8 +159,7 @@ Lemma declarative_fix_spine_left {cf : checker_flags} {gc : GuardChecker}
     {Σ Γ defs idx args u} :
   declarative_neutral_agree Σ Γ (mkApps (tFix defs idx) args) u ->
   ∑ defs' args', u = mkApps (tFix defs' idx) args' ×
-    cumul_mfixpoint (fun Ξ t v T => cumulSpec0 typing Σ Ξ Conv t v T)
-      (compare_sort Σ Conv) Γ defs defs' ×
+    chain_mfixpoint Σ Γ defs defs' ×
     All2 (spine_entry_declarative_agreement Σ Γ) args args'.
 Proof.
   intro agreement.
@@ -186,8 +184,7 @@ Lemma declarative_cofix_spine_left {cf : checker_flags} {gc : GuardChecker}
     {Σ Γ defs idx args u} :
   declarative_neutral_agree Σ Γ (mkApps (tCoFix defs idx) args) u ->
   ∑ defs' args', u = mkApps (tCoFix defs' idx) args' ×
-    cumul_mfixpoint (fun Ξ t v T => cumulSpec0 typing Σ Ξ Conv t v T)
-      (compare_sort Σ Conv) Γ defs defs' ×
+    chain_mfixpoint Σ Γ defs defs' ×
     All2 (spine_entry_declarative_agreement Σ Γ) args args'.
 Proof.
   intro agreement.
@@ -242,17 +239,14 @@ Theorem declarative_mfix_context_bridge {Γ Δ defs defs'} :
   normal_ctx_bridge Σ Γ Δ ->
   wf_local Σ (Γ ,,, fix_context defs) ->
   wf_local Σ (Δ ,,, fix_context defs') ->
-  cumul_mfixpoint (fun Ξ t u A => cumulSpec0 typing Σ Ξ Conv t u A)
-    (compare_sort Σ Conv) Γ defs defs' ->
+  chain_mfixpoint Σ Γ defs defs' ->
   normal_ctx_bridge Σ (Γ ,,, fix_context defs) (Δ ,,, fix_context defs').
 Proof.
   intros bridge wfLeft wfRight agreement.
-  eapply normal_ctx_bridge_fix_context;
+  eapply normal_ctx_bridge_fix_context_chain;
     [exact wfΣ|exact bridge|exact wfLeft|exact wfRight|].
   eapply All2_impl; [exact agreement|].
-  intros d d' [types [bodies [[args] [[names] [sorts]]]]].
-  split; [exact types|]. split; [exact names|].
-  now apply normal_sort_eqb_spec.
+  intros d d' entry. exact entry.1.
 Qed.
 
 Theorem spine_declarative_comparison_step {k Γ Δ args args' h g T U n m V W} :
@@ -292,24 +286,18 @@ Qed.
 (** The list walk keeps the same recursive contexts while taking the tail.
     Each declaration type and body is strictly smaller than the block form. *)
 Theorem mfix_declarative_comparison_step {k Γ Δ defs defs' n m} :
-  type_comparison_below Σ k -> term_comparison_below Σ k ->
+  el_comparison_below Σ k -> term_comparison_below Σ k ->
   normal_ctx_bridge Σ Γ Δ ->
   wf_local Σ (Γ ,,, fix_context defs) ->
   wf_local Σ (Δ ,,, fix_context defs') ->
-  cumul_mfixpoint (fun Ξ t u A => cumulSpec0 typing Σ Ξ Conv t u A)
-    (compare_sort Σ Conv) Γ defs defs' ->
+  chain_mfixpoint Σ Γ defs defs' ->
   deep_mfix Σ Γ (fix_context defs) defs n ->
   deep_mfix Σ Δ (fix_context defs') defs' m ->
   nf_size n <= k -> normal_form_eqb Σ n m = true.
 Proof.
-  intros typesComplete termsComplete bridge wfLeft wfRight agreement.
+  intros elComplete termsComplete bridge wfLeft wfRight agreement.
   pose proof (declarative_mfix_context_bridge bridge wfLeft wfRight agreement) as extended.
-  change (All2 (fun d d' =>
-    cumulSpec0 typing Σ Γ Conv (dtype d) (dtype d') (tSort (dsort d)) ×
-    cumulSpec0 typing Σ (Γ ,,, fix_context defs) Conv (dbody d) (dbody d')
-      (lift0 #|fix_context defs| (dtype d)) ×
-    Box (rarg d = rarg d') × Box (eq_binder_annot (dname d) (dname d')) ×
-    Box (compare_sort Σ Conv (dsort d) (dsort d'))) defs defs') in agreement.
+  unfold chain_mfixpoint in agreement.
   generalize (fix_context defs) (fix_context defs') extended agreement.
   clear agreement extended wfLeft wfRight.
   intros Ξ Ξ' extended entries.
@@ -318,33 +306,30 @@ Proof.
     apply normal_form_eqb_refl.
   - destruct r as [types [bodies [[args] [[names] [sorts]]]]].
     unfold deep_mfix in left, right. depelim left. depelim right.
-    assert (ety : normal_form_eqb Σ nty nty0 = true).
-    { eapply typesComplete;
+    assert (ety : normal_type_el_eqb Σ (dsort x) nty (dsort y) nty0 = true).
+    { eapply elComplete;
         [cbn [nf_size] in smaller; lia|exact bridge|exact left1|exact right1|exact types]. }
     assert (ebody : normal_form_eqb Σ nb nb0 = true).
     { eapply termsComplete;
         [cbn [nf_size] in smaller; lia|exact extended|exact left2|exact right2|exact bodies]. }
     pose proof (IHentries _ _ left3 right3
       ltac:(cbn [nf_size] in smaller; lia)) as erest.
-    assert (sortsEqual : normal_sort_eqb Σ (dsort x) (dsort y) = true).
-    { now apply normal_sort_eqb_spec. }
     cbn [normal_form_eqb]. unfold eq_binder_annot in names.
-    now rw args names !eqb_refl sortsEqual ety ebody erest.
+    now rw args names sorts !eqb_refl ety ebody erest.
 Qed.
 
 (** Bare fixpoints expose a block and an empty spine. Their comparison step
     supports converted declaration types, bodies, and stored sorts. *)
 Theorem neutral_bare_fix_comparison_step
     {k Γ Δ defs defs' idx n m A B s s'} :
-  type_comparison_below Σ k -> term_comparison_below Σ k ->
+  el_comparison_below Σ k -> term_comparison_below Σ k ->
   normal_ctx_bridge Σ Γ Δ ->
-  cumul_mfixpoint (fun Ξ t u T => cumulSpec0 typing Σ Ξ Conv t u T)
-    (compare_sort Σ Conv) Γ defs defs' ->
+  chain_mfixpoint Σ Γ defs defs' ->
   deep_neutral Σ Γ (tFix defs idx) n A s ->
   deep_neutral Σ Δ (tFix defs' idx) m B s' ->
   nf_size n <= k -> normal_form_eqb Σ n m = true.
 Proof.
-  intros typesComplete termsComplete bridge agreement left right smaller.
+  intros elComplete termsComplete bridge agreement left right smaller.
   destruct (normal_derivation_neutral_fix_form _ left defs idx [] eq_refl)
     as (nds & nargs & shape).
   destruct (normal_derivation_neutral_fix_form _ right defs' idx [] eq_refl)
@@ -362,7 +347,7 @@ Proof.
   unfold deep_spine in spine, spine'. depelim spine. depelim spine'.
   pose proof (wf_local_fix_context (typing_wf_local typed) bodies) as wfLeft.
   pose proof (wf_local_fix_context (typing_wf_local typed') bodies') as wfRight.
-  pose proof (mfix_declarative_comparison_step typesComplete termsComplete
+  pose proof (mfix_declarative_comparison_step elComplete termsComplete
     bridge wfLeft wfRight agreement block block'
     ltac:(cbn [nf_size] in smaller; lia)) as blocksEqual.
   cbn [normal_form_eqb]. now rw eqb_refl blocksEqual.
@@ -371,7 +356,7 @@ Qed.
 Theorem neutral_bare_fix_comparison_from_injectivity
     (injective : DeclarativeNeutralInjectivity Σ)
     {k Γ defs idx u T n m A B s s'} :
-  type_comparison_below Σ k -> term_comparison_below Σ k ->
+  el_comparison_below Σ k -> term_comparison_below Σ k ->
   declarative_positive_type Σ Γ T ->
   whne Σ Γ (tFix defs idx) -> whne Σ Γ u ->
   cumulSpec0 typing Σ Γ Conv (tFix defs idx) u T ->
@@ -379,11 +364,11 @@ Theorem neutral_bare_fix_comparison_from_injectivity
   deep_neutral Σ Γ u m B s' ->
   nf_size n <= k -> normal_form_eqb Σ n m = true.
 Proof.
-  intros typesComplete termsComplete positive neutral neutral' converted left right smaller.
+  intros elComplete termsComplete positive neutral neutral' converted left right smaller.
   destruct (declarative_neutral_fix_left
     (declarative_neutral_injectivity injective Γ _ _ _ positive neutral neutral' converted))
     as [defs' [node blocks]]. subst u.
-  exact (neutral_bare_fix_comparison_step typesComplete termsComplete
+  exact (neutral_bare_fix_comparison_step elComplete termsComplete
     (normal_ctx_bridge_refl (typing_wf_local (normal_derivation_typing Σ _ left)))
     blocks left right smaller).
 Qed.
@@ -1530,8 +1515,7 @@ Theorem cofix_declarative_comparison_step
   type_comparison_below Σ bound -> el_comparison_below Σ bound ->
   term_comparison_below Σ bound ->
   normal_ctx_bridge Σ Γ Δ ->
-  cumul_mfixpoint (fun Ξ t u T => cumulSpec0 typing Σ Ξ Conv t u T)
-    (compare_sort Σ Conv) Γ defs defs' ->
+  chain_mfixpoint Σ Γ defs defs' ->
   All2 (spine_entry_declarative_agreement Σ Γ) args args' ->
   deep_normal Σ Γ (mkApps (tCoFix defs idx) args)
     (nfCoFix idx nds nargs) A nA s ->
@@ -1554,7 +1538,7 @@ Proof.
   noconf head. noconf head'. subst ar ar'.
   pose proof (wf_local_fix_context (typing_wf_local typed) bodies) as wfLeft.
   pose proof (wf_local_fix_context (typing_wf_local typed') bodies') as wfRight.
-  pose proof (mfix_declarative_comparison_step typesComplete termsComplete
+  pose proof (mfix_declarative_comparison_step elComplete termsComplete
     bridge wfLeft wfRight blocks block block'
     ltac:(cbn [nf_size] in smaller; lia)) as blocksEqual.
   pose proof (spine_declarative_comparison_step typesComplete elComplete termsComplete
@@ -1650,7 +1634,7 @@ Proof.
   noconf heads. subst ar.
   pose proof (wf_local_fix_context (typing_wf_local typed) bodies) as wfLeft.
   pose proof (wf_local_fix_context (typing_wf_local typed') bodies') as wfRight.
-  pose proof (mfix_declarative_comparison_step typesComplete termsComplete
+  pose proof (mfix_declarative_comparison_step elComplete termsComplete
     bridge wfLeft wfRight blocks block block'
     ltac:(cbn [nf_size] in smaller; lia)) as blocksEqual.
   pose proof (spine_declarative_comparison_step typesComplete elComplete termsComplete
@@ -2835,7 +2819,7 @@ Proof.
   noconf head. noconf head'. subst ar ar'.
   pose proof (wf_local_fix_context (typing_wf_local typed) bodies) as wfLeft.
   pose proof (wf_local_fix_context (typing_wf_local typed') bodies') as wfRight.
-  pose proof (mfix_declarative_comparison_step typesComplete termsComplete
+  pose proof (mfix_declarative_comparison_step elComplete termsComplete
     bridge wfLeft wfRight blocks block block'
     ltac:(cbn [nf_size] in smaller; lia)) as blocksEqual.
   pose proof (spine_declarative_comparison_step typesComplete elComplete termsComplete
@@ -2968,13 +2952,49 @@ Lemma branch_typing_cons_inv {A B} {R : nat -> A -> B -> Type} {n x y l r} :
   All2i R n (x :: l) (y :: r) -> R n x y × All2i R (S n) l r.
 Proof. intros h. depelim h. split; assumption. Qed.
 
+Lemma nf_core_sort_eqb_steps phi sx sx' x :
+  normal_sort_eqb phi sx sx' = true ->
+  normal_sort_eqb phi (nf_core_sort sx x) (nf_core_sort sx' x) = true.
+Proof.
+  intro e. destruct x; cbn [nf_core_sort]; try exact e.
+  apply normal_sort_eqb_refl.
+Qed.
+
+(** [el_gen] reads its outer sorts only up to sort equality. *)
+Lemma el_gen_sorts_eqb_steps eqf phi sx sx' x sy sy' y :
+  normal_sort_eqb phi sx sx' = true -> normal_sort_eqb phi sy sy' = true ->
+  el_gen eqf phi sx x sy y = true -> el_gen eqf phi sx' x sy' y = true.
+Proof.
+  intros ex ey h.
+  rewrite el_gen_strip_l el_gen_strip_r in h.
+  rewrite el_gen_strip_l el_gen_strip_r.
+  pose proof (nf_core_sort_eqb_steps phi _ _ x ex) as cx.
+  pose proof (nf_core_sort_eqb_steps phi _ _ y ey) as cy.
+  pose proof (nf_strip_up_not_up x) as nx. pose proof (nf_strip_up_not_up y) as ny.
+  remember (nf_strip_up x) as x0 eqn:Ex. remember (nf_strip_up y) as y0 eqn:Ey.
+  remember (nf_core_sort sx x) as a eqn:Ea. remember (nf_core_sort sx' x) as a' eqn:Ea'.
+  remember (nf_core_sort sy y) as b eqn:Eb. remember (nf_core_sort sy' y) as b' eqn:Eb'.
+  rename cx into ea, cy into eb.
+  clear Ex Ey Ea Ea' Eb Eb'.
+  destruct (nf_el_core x0) eqn:core.
+  - rewrite (el_gen_generic _ _ _ _ _ _ core) in h.
+    rewrite (el_gen_generic _ _ _ _ _ _ core).
+    destruct y0; try (exfalso; eapply ny; reflexivity);
+      cbn [nf_core_sort nf_strip_up] in h |- *;
+      apply andb_prop in h as [hs he]; apply andb_true_intro; split; try exact he;
+      apply (normal_sort_eqb_trans _ _ _ _ (normal_sort_eqb_sym _ _ _ ea));
+      apply (normal_sort_eqb_trans _ _ _ _ hs); exact eb.
+  - destruct x0; cbn in core; try discriminate core;
+      [|exfalso; eapply nx; reflexivity].
+    destruct y0; try (exfalso; eapply ny; reflexivity); cbn in h |- *; exact h.
+Qed.
+
 Theorem branches_declarative_comparison_step
     (normalizes : DeepNormalizationIn Σ) (injective : Property1 Σ)
     {bound Γ Δ ci md id p p' ctors brs brs' n m k} :
   type_comparison_below Σ bound -> term_comparison_below Σ bound ->
   el_comparison_below Σ bound ->
   normal_ctx_bridge Σ Γ Δ ->
-  normal_sort_eqb Σ p.(psort) p'.(psort) = true ->
   All2i (fun i cd br =>
     typing Σ (Γ ,,, (case_branch_type ci.(ci_ind) md id p br
         (case_predicate_term ci md id p) i cd).1)
@@ -2990,13 +3010,14 @@ Theorem branches_declarative_comparison_step
   branches_declarative_agreement Σ Γ ci.(ci_ind) md p p' ctors brs brs' ->
   deep_branches Σ Γ ci md id p k ctors brs n ->
   deep_branches Σ Δ ci md id p' k ctors brs' m ->
-  nf_size n <= bound -> normal_form_eqb Σ n m = true.
+  nf_size n <= bound ->
+  branches_el_gen (normal_form_eqb Σ) Σ p.(psort) n p'.(psort) m = true.
 Proof.
-  intros typesComplete termsComplete elComplete bridge sorts typed typed' agreement.
+  intros typesComplete termsComplete elComplete bridge typed typed' agreement.
   unfold branches_declarative_agreement in agreement.
   induction agreement in k, n, m, typed, typed' |- *; intros left right smaller.
   - unfold deep_branches in left, right. depelim left. depelim right.
-    apply normal_form_eqb_refl.
+    reflexivity.
   - destruct r as [contexts [T bodies]].
     unfold deep_branches in left, right. depelim left. depelim right.
     destruct (branch_typing_cons_inv typed) as [typedL tailL].
@@ -3015,25 +3036,28 @@ Proof.
       (cumul_typing wfΣ _ _ _ _ _ bodiesAtType).2
       (normal_ctx_bridge_typing wfΣ extended
         (deep_normal_soundness Σ _ _ _ _ _ _ right3))) as typeChain.
-    assert (typesEqual : normal_form_eqb Σ nty nty0 = true).
-    { eapply (el_eqb_strict_at_sort left2 right2).
+    assert (typesEqual : normal_type_el_eqb Σ p.(psort) nty p'.(psort) nty0 = true).
+    { eapply el_gen_sorts_eqb_steps; cycle 2.
+      - eapply elComplete;
+          [cbn [nf_size] in smaller; lia|exact extended|exact left2|exact right2|exact typeChain].
       - pose proof (conv_sorts_agree wfΣ normalizes injective
           (deep_type_has_type Σ _ _ _ _ left2) typedL
           (cumul_Refl typing Σ _ Conv _ _ (deep_type_has_type Σ _ _ _ _ left2))) as eL.
         pose proof (conv_sorts_agree wfΣ normalizes injective
           (deep_type_has_type Σ _ _ _ _ right2) typedR
           (cumul_Refl typing Σ _ Conv _ _ (deep_type_has_type Σ _ _ _ _ right2))) as eR.
-        apply (normal_sort_eqb_trans _ _ _ _ eL).
-        apply (normal_sort_eqb_trans _ _ _ _ sorts).
-        apply normal_sort_eqb_sym. exact eR.
-      - eapply elComplete;
-          [cbn [nf_size] in smaller; lia|exact extended|exact left2|exact right2|exact typeChain]. }
+        exact eL.
+      - pose proof (conv_sorts_agree wfΣ normalizes injective
+          (deep_type_has_type Σ _ _ _ _ right2) typedR
+          (cumul_Refl typing Σ _ Conv _ _ (deep_type_has_type Σ _ _ _ _ right2))) as eR.
+        exact eR. }
     assert (bodiesEqual : normal_form_eqb Σ nb nb0 = true).
     { eapply termsComplete;
         [cbn [nf_size] in smaller; lia|exact extended|exact left3|exact right3|exact bodies]. }
     pose proof (IHagreement _ _ _ tailL tailR left4 right4
       ltac:(cbn [nf_size] in smaller; lia)) as tailEqual.
-    cbn [normal_form_eqb]. now rw contextsEqual typesEqual bodiesEqual tailEqual.
+    rw branches_el_gen_cons. cbn [branch_el_gen].
+    now rw contextsEqual typesEqual bodiesEqual tailEqual.
 Qed.
 
 
@@ -3149,13 +3173,11 @@ Lemma predicate_declarative_context_conversion
     p.(pindices) (case_predicate_context ci.(ci_ind) md id p) ->
   case_side_conditions (fun Σ Ξ => wf_local Σ Ξ) typing Σ Γ ci p' ps' md id
     p'.(pindices) (case_predicate_context ci.(ci_ind) md id p') ->
-  cumul_predicate (fun Ξ t u T => cumulSpec0 typing Σ Ξ Conv t u T)
-    (compare_universe Σ Conv) Γ p p'
-    (List.rev (ind_telescope md id p.(puinst))) p.(psort) ->
+  chain_predicate Σ Γ p p' (List.rev (ind_telescope md id p.(puinst))) ->
   conv_ctx Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p)
     (Γ ,,, case_predicate_context ci.(ci_ind) md id p') ×
-  cumulSpec0 typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p)
-    Conv p.(preturn) p'.(preturn) (tSort p.(psort)).
+  Chain Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p)
+    p.(preturn) p'.(preturn).
 Proof.
   intros wfΓ declared side side' [parameters [[instances] [names returns]]].
   destruct side as [_ pred instance wfPred predNames _ _ _ _ _ _ _].
@@ -3200,15 +3222,12 @@ Theorem branches_cumul_comparison_step
   type_comparison_below Σ bound -> term_comparison_below Σ bound ->
   el_comparison_below Σ bound ->
   normal_ctx_bridge Σ Γ Δ -> wf_local Σ Γ ->
-  normal_sort_eqb Σ p.(psort) p'.(psort) = true ->
   declared_inductive Σ ci.(ci_ind) md id ->
   case_side_conditions (fun Σ Ξ => wf_local Σ Ξ) typing Σ Γ ci p ps md id
     p.(pindices) (case_predicate_context ci.(ci_ind) md id p) ->
   case_side_conditions (fun Σ Ξ => wf_local Σ Ξ) typing Σ Γ ci p' ps' md id
     p'.(pindices) (case_predicate_context ci.(ci_ind) md id p') ->
-  cumul_predicate (fun Ξ t u T => cumulSpec0 typing Σ Ξ Conv t u T)
-    (compare_universe Σ Conv) Γ p p'
-    (List.rev (ind_telescope md id p.(puinst))) p.(psort) ->
+  chain_predicate Σ Γ p p' (List.rev (ind_telescope md id p.(puinst))) ->
   case_branch_typing (fun Σ Ξ => wf_local Σ Ξ) typing Σ Γ ci p ps md id
     (case_predicate_term ci md id p) brs ->
   case_branch_typing (fun Σ Ξ => wf_local Σ Ξ) typing Σ Γ ci p' ps' md id
@@ -3219,9 +3238,10 @@ Theorem branches_cumul_comparison_step
     Γ p brs brs' typs ->
   deep_branches Σ Γ ci md id p 0 id.(ind_ctors) brs n ->
   deep_branches Σ Δ ci md id p' 0 id.(ind_ctors) brs' m ->
-  nf_size n <= bound -> normal_form_eqb Σ n m = true.
+  nf_size n <= bound ->
+  branches_el_gen (normal_form_eqb Σ) Σ p.(psort) n p'.(psort) m = true.
 Proof.
-  intros typesComplete termsComplete elComplete bridge wfΓ sorts declared side side' predicates
+  intros typesComplete termsComplete elComplete bridge wfΓ declared side side' predicates
     typed typed' typedΔ' converted.
   assert (eps : ps = p.(psort)) by (destruct side; congruence).
   assert (eps' : ps' = p'.(psort)) by (destruct side'; congruence).
@@ -3256,54 +3276,9 @@ Proof.
     instance instance' (unbox predicates.2.1) len len' predicates.1 typed typed' converted)
     as agreement.
   exact (branches_declarative_comparison_step normalizes injective typesComplete
-    termsComplete elComplete bridge sorts typedTypes typedTypes' agreement).
+    termsComplete elComplete bridge typedTypes typedTypes' agreement).
 Qed.
 
-
-(** Declarative case agreement supplies conversion of the source cases,
-    independently of the retained normalization guard tests. *)
-Lemma declarative_neutral_case_conversion {Γ ci p c brs u A B} :
-  declarative_neutral_agree Σ Γ (tCase ci p c brs) u ->
-  typing Σ Γ (tCase ci p c brs) A -> typing Σ Γ u B ->
-  cumulSpec0 typing Σ Γ Conv (tCase ci p c brs) u A.
-Proof.
-  intros agreement typed typed'.
-  destruct (declarative_neutral_case_left agreement)
-    as (p' & c' & brs' & typs & indices & md & id & node & declared &
-      predicateSorts & predicates & scrutinees & branchConversions).
-  subst u.
-  destruct (PCUICComputationalNormalSound.ComputationalSoundness.annotated_case_parts typed)
-    as (ps & mdL & idL & declaredL & returnL & scrutineeL & sideL & branchesL).
-  destruct (PCUICComputationalNormalSound.ComputationalSoundness.annotated_case_parts typed')
-    as (ps' & mdR & idR & declaredR & returnR & scrutineeR & sideR & branchesR).
-  pose proof declared as dg. pose proof declaredL as dL. pose proof declaredR as dR.
-  unshelve eapply declared_inductive_to_gen in dg, dL, dR; tea.
-  destruct (declared_inductive_inj dg dL) as [<- <-].
-  destruct (declared_inductive_inj dg dR) as [<- <-].
-  assert (ps = p.(psort)) as -> by (destruct sideL; congruence).
-  assert (ps' = p'.(psort)) as -> by (destruct sideR; congruence).
-  pose proof (typing_wf_local typed) as wfΓ.
-  destruct (predicate_declarative_context_conversion wfΓ declared sideL sideR predicates)
-    as [contexts returns].
-  assert (parameters : cumul_ctx_inst (typed_cumul (Σ := Σ)) Γ
-    (p.(pparams) ++ p.(pindices)) (p'.(pparams) ++ p'.(pindices))
-    (List.rev (ind_telescope mdR idR p.(puinst)))).
-  { eapply cumul_ctx_inst_impl; [exact predicates.1|].
-    intros t u T comparison. exact (comparison, cumul_typing wfΣ _ _ _ _ _ comparison). }
-  assert (reverseSorts : compare_sort Σ Conv p'.(psort) p.(psort)).
-  { apply normal_sort_eqb_spec. apply normal_sort_eqb_sym.
-    now apply normal_sort_eqb_spec. }
-  pose proof (typing_wf_local returnL) as wfPred.
-  pose proof (typing_wf_local returnR) as wfPred'.
-  pose proof (case_comparison_assembled wfΣ wfΓ declared returnL sideL branchesL scrutineeL
-    returnR sideR branchesR scrutineeR predicateSorts
-    reverseSorts (unbox predicates.2.1) parameters
-    (conversion_retype wfΣ scrutinees scrutineeL) branchConversions returns
-    normal_ctx_data_eq_refl wfPred'
-    (conv_ctx_cumul_ctx (conv_ctx_sym wfPred wfPred' contexts))
-    (conv_ctx_cumul_ctx contexts)) as cases.
-  exact (conversion_retype wfΣ cases typed).
-Qed.
 
 (** Declarative case agreement supplies conversion of the two assigned
     result types at the left predicate's sort.  Typing uniqueness would only
@@ -3314,10 +3289,17 @@ Lemma declarative_neutral_case_result_types {Γ ci p p' c c' brs brs' A B md id}
   declared_inductive Σ ci.(ci_ind) md id ->
   declarative_neutral_agree Σ Γ (tCase ci p c brs) (tCase ci p' c' brs') ->
   typing Σ Γ (tCase ci p c brs) A -> typing Σ Γ (tCase ci p' c' brs') B ->
-  cumulSpec0 typing Σ Γ Conv (case_result_type ci md id p p.(pindices) c)
-    (case_result_type ci md id p' p'.(pindices) c') (tSort p.(psort)).
+  leq_sort Σ p.(psort) (Sort.sup p.(psort) p'.(psort)) ->
+  leq_sort Σ p'.(psort) (Sort.sup p.(psort) p'.(psort)) ->
+  (wf_sort Σ (Sort.sup p.(psort) p'.(psort)) ->
+    cumulSpec0 typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p) Conv
+      (tUp p.(psort) (Sort.sup p.(psort) p'.(psort)) p.(preturn))
+      (tUp p'.(psort) (Sort.sup p.(psort) p'.(psort)) p'.(preturn))
+      (tSort (Sort.sup p.(psort) p'.(psort)))) ->
+  Chain Σ Γ (case_result_type ci md id p p.(pindices) c)
+    (case_result_type ci md id p' p'.(pindices) c').
 Proof.
-  intros declaredI agreement typed typed'.
+  intros declaredI agreement typed typed' leL leR upper.
   destruct (declarative_neutral_case_left agreement)
     as (p0 & c0 & brs0 & typs & indices & md0 & id0 & node & declared &
       predicateSorts & predicates & scrutinees & branchConversions).
@@ -3336,23 +3318,59 @@ Proof.
   assert (ps' = p'.(psort)) as -> by (destruct sideR; congruence).
   pose proof (typing_wf_local typed) as wfΓ.
   destruct (predicate_declarative_context_conversion wfΓ declared sideL sideR predicates)
-    as [contexts returns].
+    as [contexts _].
   assert (parameters : cumul_ctx_inst (typed_cumul (Σ := Σ)) Γ
     (p.(pparams) ++ p.(pindices)) (p'.(pparams) ++ p'.(pindices))
     (List.rev (ind_telescope md id p.(puinst)))).
   { eapply cumul_ctx_inst_impl; [exact predicates.1|].
     intros t u T comparison. exact (comparison, cumul_typing wfΣ _ _ _ _ _ comparison). }
-  assert (reverseSorts : compare_sort Σ Conv p'.(psort) p.(psort)).
-  { apply normal_sort_eqb_spec. apply normal_sort_eqb_sym.
-    now apply normal_sort_eqb_spec. }
+  set (U := Sort.sup p.(psort) p'.(psort)) in *.
+  assert (hU : wf_sort Σ U).
+  { exact (wf_sort_sup (typing_wf_sort wfΣ returnL) (typing_wf_sort wfΣ returnR)). }
+  assert (allowed : is_allowed_ind_elimination id.(ind_kelim) U).
+  { pose proof sideL as [_ _ _ _ _ alL _ _ _ _ _ _].
+    pose proof sideR as [_ _ _ _ _ alR _ _ _ _ _ _].
+    exact (is_allowed_ind_elimination_sup _ _ _ alL alR). }
+  destruct (raised_case_parts Σ wfΣ declared returnL scrutineeL sideL branchesL hU leL allowed)
+    as [returnUL [sideUL _]].
+  destruct (raised_case_parts Σ wfΣ declared returnR scrutineeR sideR branchesR hU leR allowed)
+    as [returnUR [sideUR _]].
+  assert (sameU : compare_sort Σ Conv U U).
+  { first [reflexivity | (constructor; reflexivity)
+      | (apply normal_sort_eqb_spec; apply normal_sort_eqb_refl)]. }
   pose proof (typing_wf_local returnL) as wfPred.
   pose proof (typing_wf_local returnR) as wfPred'.
-  exact (case_result_types_assembled wfΣ wfΓ declared returnL sideL scrutineeL
-    returnR sideR scrutineeR reverseSorts (unbox predicates.2.1) parameters
-    (conversion_retype wfΣ scrutinees scrutineeL) returns
+  pose proof (case_result_types_assembled wfΣ (p := lift_predicate p U)
+    (p' := lift_predicate p' U) wfΓ declared returnUL sideUL scrutineeL
+    returnUR sideUR scrutineeR sameU (unbox predicates.2.1) parameters
+    (conversion_retype wfΣ scrutinees scrutineeL) (upper hU)
     normal_ctx_data_eq_refl wfPred'
     (conv_ctx_cumul_ctx (conv_ctx_sym wfPred wfPred' contexts))
-    (conv_ctx_cumul_ctx contexts)).
+    (conv_ctx_cumul_ctx contexts)) as middle.
+  pose proof (case_type_sorting (wfΣ := wfΣ) declared returnL sideL scrutineeL) as sortedL.
+  pose proof (case_type_sorting (wfΣ := wfΣ) declared returnR sideR scrutineeR) as sortedR.
+  assert (raisedL : cumulSpec0 typing Σ Γ Conv
+      (case_type (case_predicate_context ci.(ci_ind) md id p) (lift_predicate p U)
+        p.(pindices) c)
+      (tUp p.(psort) U (case_type (case_predicate_context ci.(ci_ind) md id p) p
+        p.(pindices) c)) (tSort U)).
+  { pose proof (raised_spine Σ wfΣ (case_predicate_ctx_inst wfΓ declared sideL scrutineeL)
+      returnL hU leL) as conv.
+    unfold case_type, case_motive, lift_predicate. cbn. exact conv. }
+  assert (raisedR : cumulSpec0 typing Σ Γ Conv
+      (case_type (case_predicate_context ci.(ci_ind) md id p') (lift_predicate p' U)
+        p'.(pindices) c')
+      (tUp p'.(psort) U (case_type (case_predicate_context ci.(ci_ind) md id p') p'
+        p'.(pindices) c')) (tSort U)).
+  { pose proof (raised_spine Σ wfΣ (case_predicate_ctx_inst wfΓ declared sideR scrutineeR)
+      returnR hU leR) as conv.
+    unfold case_type, case_motive, lift_predicate. cbn. exact conv. }
+  unfold case_result_type.
+  eapply chain_raise; [exact sortedL|exact hU|exact leL|].
+  eapply chain_cons; [exists U; apply cumul_Sym; exact raisedL|].
+  eapply chain_cons; [exists U; exact middle|].
+  eapply chain_cons; [exists U; exact raisedR|].
+  eapply chain_lower; [exact sortedR|exact hU|exact leR|apply chain_nil].
 Qed.
 
 (** A relevant, nonrecord inductive admits the neutral term form directly.
@@ -3459,13 +3477,15 @@ Proof.
     (typing_wf_local (deep_type_has_type Σ _ _ _ _ returnR))
     contextL contextR ltac:(cbn [nf_size] in smaller; lia))
     as [contextsEqual extended].
-  assert (returnsEqual : normal_form_eqb Σ nret mret = true).
-  { eapply typesComplete;
+  assert (returnsEqual :
+      normal_type_el_eqb Σ p.(psort) nret p'.(psort) mret = true).
+  { pose proof sideL as [_ _ _ _ _ _ _ _ _ _ _ epsL].
+    pose proof sideR as [_ _ _ _ _ _ _ _ _ _ _ epsR].
+    cbn in epsL, epsR. rw epsL epsR.
+    eapply elComplete;
       [cbn [nf_size] in smaller; lia|exact extended|exact returnL|exact returnR|exact returnsConverted]. }
-  assert (predicateSortsEqual : normal_sort_eqb Σ p.(psort) p'.(psort) = true).
-  { now apply normal_sort_eqb_spec. }
   pose proof (branches_cumul_comparison_step normalizes injective typesComplete termsComplete
-    elComplete bridge wfΓ predicateSortsEqual declared sideL sideRHere predicates
+    elComplete bridge wfΓ declared sideL sideRHere predicates
     typedBranchesL typedBranchesRHere typedBranchesR
     branchConversions branchesL branchesR
     ltac:(cbn [nf_size] in smaller; lia)) as branchesEqual.
@@ -3478,13 +3498,11 @@ Proof.
   assert (scrutineesEqual : normal_form_eqb Σ nc mc = true).
   { eapply termsComplete;
       [cbn [nf_size] in smaller; lia|exact bridge|exact normalL|exact normalR|exact scrutinees]. }
-  assert (sortsEqual : normal_sort_eqb Σ p.(psort) p'.(psort) = true).
-  { now apply normal_sort_eqb_spec. }
   assert (instancesEqual : normal_form_eqb Σ
     (normal_instance p.(puinst)) (normal_instance p'.(puinst)) = true).
   { apply normal_instance_eqb_spec. exact (unbox predicates.2.1). }
-  cbn [normal_form_eqb].
-  now rw !eqb_refl sortsEqual instancesEqual argsEqual contextsEqual
+  cbn [normal_form_eqb branches_el_gen list_el_gen].
+  now rw predicateSorts !eqb_refl instancesEqual argsEqual contextsEqual
     returnsEqual branchesEqual scrutineesEqual.
 Qed.
 
@@ -3495,6 +3513,7 @@ Theorem neutral_case_empty_declarative_comparison_step
     (normalizes : DeepNormalizationIn Σ) (injective : Property1 Σ)
     {bound Γ Δ ci p c u n m A B s s' md id} :
   type_comparison_below Σ bound -> term_comparison_below Σ bound ->
+  el_comparison_below Σ bound ->
   normal_ctx_bridge Σ Γ Δ ->
   declared_inductive Σ ci.(ci_ind) md id ->
   id.(ind_ctors) = [] -> id.(ind_relevance) = Irrelevant ->
@@ -3503,7 +3522,7 @@ Theorem neutral_case_empty_declarative_comparison_step
   deep_neutral Σ Δ u m B s' ->
   nf_size n <= bound -> normal_form_eqb Σ n m = true.
 Proof.
-  intros typesComplete termsComplete bridge declared empty irrelevant
+  intros typesComplete termsComplete elComplete bridge declared empty irrelevant
     agreement left right smaller.
   destruct (declarative_neutral_case_left agreement)
     as (p' & c' & brs' & typs & indices & mdG & idG & node & declaredG &
@@ -3543,19 +3562,21 @@ Proof.
     (typing_wf_local (deep_type_has_type Σ _ _ _ _ returnR))
     contextL contextR ltac:(cbn [nf_size] in smaller; lia))
     as [contextsEqual extended].
-  assert (returnsEqual : normal_form_eqb Σ nret mret = true).
-  { eapply typesComplete;
+  assert (returnsEqual :
+      normal_type_el_eqb Σ p.(psort) nret p'.(psort) mret = true).
+  { pose proof sideL as [_ _ _ _ _ _ _ _ _ _ _ epsL].
+    pose proof sideR as [_ _ _ _ _ _ _ _ _ _ _ epsR].
+    cbn in epsL, epsR. rw epsL epsR.
+    eapply elComplete;
       [cbn [nf_size] in smaller; lia|exact extended|exact returnL|exact returnR|exact returnsConverted]. }
   pose proof (proof_declarative_comparison_step normalizes injective (s := sSProp) typesComplete
     bridge eq_refl normalL normalR scrutinees
     ltac:(cbn [nf_size] in smaller; lia)) as scrutineesEqual.
-  assert (sortsEqual : normal_sort_eqb Σ p.(psort) p'.(psort) = true).
-  { now apply normal_sort_eqb_spec. }
   assert (instancesEqual : normal_form_eqb Σ
     (normal_instance p.(puinst)) (normal_instance p'.(puinst)) = true).
   { apply normal_instance_eqb_spec. exact (unbox predicates.2.1). }
-  cbn [normal_form_eqb].
-  now rw !eqb_refl sortsEqual instancesEqual argsEqual contextsEqual
+  cbn [normal_form_eqb branches_el_gen list_el_gen].
+  now rw predicateSorts !eqb_refl instancesEqual argsEqual contextsEqual
     returnsEqual scrutineesEqual.
 Qed.
 
@@ -3614,6 +3635,28 @@ Proof.
   exact body.
 Qed.
 
+(** The test sort of an irrelevant case agrees with its predicate sort. *)
+Lemma irrelevant_case_sort_eqb
+    (normalizes : DeepNormalizationIn Σ) (injective : Property1 Σ)
+    {Γ ci p c brs} (d : irrelevant_case_data Σ Γ ci p c brs) :
+  normal_sort_eqb Σ d.(ic_sort) p.(psort) = true.
+Proof.
+  pose proof (ic_case_typing d) as typed.
+  destruct (PCUICComputationalNormalSound.ComputationalSoundness.annotated_case_parts typed)
+    as (ps & mdL & idL & declaredL & returnL & scrutineeL & sideL & branchesL).
+  pose proof (ic_declared d) as dI. pose proof declaredL as dL.
+  unshelve eapply declared_inductive_to_gen in dI, dL; tea.
+  destruct (declared_inductive_inj dI dL) as [em ei].
+  subst mdL idL.
+  assert (ps = p.(psort)) as -> by (destruct sideL; congruence).
+  pose proof (case_type_sorting (wfΣ := wfΣ) declaredL returnL sideL scrutineeL) as sorted.
+  pose proof (weakening Σ Γ _ _ _ wfΣ (ic_context_wf d) sorted) as lifted.
+  pose proof (ic_left_typing d) as leftTyped.
+  refine (conv_sorts_agree wfΣ normalizes injective leftTyped (B := ic_left d) _
+    (cumul_Refl typing Σ _ Conv _ _ leftTyped)).
+  exact lifted.
+Qed.
+
 (** Both tests of a stuck singleton SProp case compare using only smaller
     type forms. Case conversion gives the lifted result-type conversion;
     branch-body conversion gives the branch result-type conversion. *)
@@ -3626,6 +3669,13 @@ Theorem irrelevant_case_guard_declarative_comparison_step
   normal_ctx_bridge Σ Γ Δ ->
   normal_ctx_bridge Σ (ic_context d) (ic_context d') ->
   declarative_neutral_agree Σ Γ (tCase ci p c brs) (tCase ci p' c' brs') ->
+  leq_sort Σ p.(psort) (Sort.sup p.(psort) p'.(psort)) ->
+  leq_sort Σ p'.(psort) (Sort.sup p.(psort) p'.(psort)) ->
+  (wf_sort Σ (Sort.sup p.(psort) p'.(psort)) ->
+    cumulSpec0 typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) d.(ic_mdecl) d.(ic_idecl) p)
+      Conv (tUp p.(psort) (Sort.sup p.(psort) p'.(psort)) p.(preturn))
+      (tUp p'.(psort) (Sort.sup p.(psort) p'.(psort)) p'.(preturn))
+      (tSort (Sort.sup p.(psort) p'.(psort)))) ->
   (∑ T, cumulSpec0 typing Σ (ic_context d) Conv
     d.(ic_branch).(bbody) d'.(ic_branch).(bbody) T) ->
   deep_type Σ (ic_context d) (ic_left d) nl d.(ic_sort) ->
@@ -3633,47 +3683,45 @@ Theorem irrelevant_case_guard_declarative_comparison_step
   deep_type Σ (ic_context d') (ic_left d') ml d'.(ic_sort) ->
   deep_type Σ (ic_context d') (ic_right d') mr d'.(ic_sort) ->
   nf_size nl < bound -> nf_size nr < bound ->
-  normal_form_eqb Σ nl ml = true × normal_form_eqb Σ nr mr = true.
+  normal_type_el_eqb Σ p.(psort) nl p'.(psort) ml = true ×
+  normal_type_el_eqb Σ p.(psort) nr p'.(psort) mr = true.
 Proof.
-  intros typesComplete elComplete bridge branchBridge agreement [T bodies]
+  intros typesComplete elComplete bridge branchBridge agreement leL leR upper [T bodies]
     leftTest rightTest leftTest' rightTest' smallerLeft smallerRight.
   pose proof (ic_case_typing d) as typed.
   pose proof (normal_ctx_bridge_typing wfΣ bridge (ic_case_typing d')) as typed'.
-  pose proof (declarative_neutral_case_result_types (ic_declared d) agreement typed typed')
-    as results.
-  pose proof (weakening_cumulSpec0_0 (wfΣ := wfΣ) (ic_context_wf d)
-    (typing_closed_context typed) results) as liftedResults.
+  pose proof (declarative_neutral_case_result_types (ic_declared d) agreement typed typed'
+    leL leR upper) as results.
+  pose proof (chain_weakening_0 wfΣ (ic_context_wf d) results) as liftedResults.
   assert (depths :
     #|(case_branch_result ci d.(ic_mdecl) d.(ic_idecl) p d.(ic_branch) d.(ic_cdecl)).1| =
     #|(case_branch_result ci d'.(ic_mdecl) d'.(ic_idecl) p' d'.(ic_branch) d'.(ic_cdecl)).1|).
   { pose proof (comparison_context_bridge_length bridge) as ambient.
     pose proof (comparison_context_bridge_length branchBridge) as extended.
     unfold ic_context, app_context in extended. rw !length_app in extended. lia. }
-  assert (leftsConverted : cumulSpec0 typing Σ (ic_context d) Conv
-    (ic_left d) (ic_left d') (tSort d.(ic_sort))).
+  assert (leftsConverted : Chain Σ (ic_context d) (ic_left d) (ic_left d')).
   { unfold ic_left, case_comparison_left.
     pose proof (ic_declared d) as dL. pose proof (ic_declared d') as dR.
     unshelve eapply declared_inductive_to_gen in dL, dR; tea.
     destruct (declared_inductive_inj dL dR) as [em ei].
     rw em ei in depths |- *. rw -depths.
-    exact (conversion_retype wfΣ liftedResults (ic_left_typing d)). }
-  assert (lefts : normal_form_eqb Σ nl ml = true).
-  { eapply typesComplete;
+    exact liftedResults. }
+  assert (lefts : normal_type_el_eqb Σ d.(ic_sort) nl d'.(ic_sort) ml = true).
+  { eapply elComplete;
       [exact smallerLeft|exact branchBridge|exact leftTest|exact leftTest'|exact leftsConverted]. }
-  (* The two test sorts agree because the left tests are convertible. *)
-  assert (sortsEqual : normal_sort_eqb Σ d.(ic_sort) d'.(ic_sort) = true).
-  { exact (conv_sorts_agree wfΣ normalizes injective (ic_left_typing d)
-      (normal_ctx_bridge_typing wfΣ branchBridge (ic_left_typing d')) leftsConverted). }
   pose proof (irrelevant_case_branch_body_typing d) as bodyTyped.
   pose proof (normal_ctx_bridge_typing wfΣ branchBridge
     (irrelevant_case_branch_body_typing d')) as bodyTyped'.
   pose proof (typing_unique wfΣ _ _ _ _
     (cumul_typing wfΣ _ _ _ _ _ (conversion_retype wfΣ bodies bodyTyped)).2
     bodyTyped') as branchTypes.
-  split; [exact lefts|].
-  eapply (el_eqb_strict_at_sort rightTest rightTest' sortsEqual).
-  eapply elComplete;
-    [exact smallerRight|exact branchBridge|exact rightTest|exact rightTest'|exact branchTypes].
+  assert (rights : normal_type_el_eqb Σ d.(ic_sort) nr d'.(ic_sort) mr = true).
+  { eapply elComplete;
+      [exact smallerRight|exact branchBridge|exact rightTest|exact rightTest'|exact branchTypes]. }
+  pose proof (irrelevant_case_sort_eqb normalizes injective d) as sortL.
+  pose proof (irrelevant_case_sort_eqb normalizes injective d') as sortR.
+  exact (el_gen_sorts_eqb_steps _ _ _ _ _ _ _ _ sortL sortR lefts,
+    el_gen_sorts_eqb_steps _ _ _ _ _ _ _ _ sortL sortR rights).
 Qed.
 
 (** An irrelevant case with a nonempty constructor list retains two tests. *)
@@ -3801,13 +3849,15 @@ Proof.
     (typing_wf_local (deep_type_has_type Σ _ _ _ _ returnR))
     contextL contextR ltac:(cbn [nf_size] in smaller; lia))
     as [contextsEqual extended].
-  assert (returnsEqual : normal_form_eqb Σ nret mret = true).
-  { eapply typesComplete;
+  assert (returnsEqual :
+      normal_type_el_eqb Σ p.(psort) nret p'.(psort) mret = true).
+  { pose proof sideL as [_ _ _ _ _ _ _ _ _ _ _ epsL].
+    pose proof sideR as [_ _ _ _ _ _ _ _ _ _ _ epsR].
+    cbn in epsL, epsR. rw epsL epsR.
+    eapply elComplete;
       [cbn [nf_size] in smaller; lia|exact extended|exact returnL|exact returnR|exact returnsConverted]. }
-  assert (predicateSortsEqual : normal_sort_eqb Σ p.(psort) p'.(psort) = true).
-  { now apply normal_sort_eqb_spec. }
   pose proof (branches_cumul_comparison_step normalizes injective typesComplete termsComplete
-    elComplete bridge wfΓ predicateSortsEqual declared sideL sideRHere predicates
+    elComplete bridge wfΓ declared sideL sideRHere predicates
     typedBranchesL typedBranchesRHere typedBranchesR
     branchConversions branchesL branchesR
     ltac:(cbn [nf_size] in smaller; lia)) as branchesEqual.
@@ -3850,17 +3900,30 @@ Proof.
   assert (guardBodies : ∑ T, cumulSpec0 typing Σ (ic_context dL)
     Conv dL.(ic_branch).(bbody) dR.(ic_branch).(bbody) T).
   { unfold ic_context. rw mdEqL idEqL. exact bodyConversions. }
+  pose proof sideL as [_ _ _ _ _ _ _ _ _ _ _ epsL1].
+  pose proof sideR as [_ _ _ _ _ _ _ _ _ _ _ epsR1].
+  cbn in epsL1, epsR1.
+  destruct ((normal_derivation_comparison_sound wfΣ _ returnL).2 _ _ _ _ _ _ _
+      extended returnL returnR ltac:(rw -epsL1 -epsR1; exact returnsEqual))
+    as [[cmin [cminL cminR]] upper].
+  rw -epsL1 -epsR1 in cminL cminR upper.
+  destruct (leq_sort_sup_of_common _ _ _ _ cminL cminR) as [leL leR].
+  assert (upperHere : wf_sort Σ (Sort.sup p.(psort) p'.(psort)) ->
+    cumulSpec0 typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) dL.(ic_mdecl) dL.(ic_idecl) p)
+      Conv (tUp p.(psort) (Sort.sup p.(psort) p'.(psort)) p.(preturn))
+      (tUp p'.(psort) (Sort.sup p.(psort) p'.(psort)) p'.(preturn))
+      (tSort (Sort.sup p.(psort) p'.(psort)))).
+  { intros hU. first [rw -mdEqL -idEqL | rw mdEqL idEqL | idtac].
+    exact (upper _ hU leL leR). }
   destruct (irrelevant_case_guard_declarative_comparison_step normalizes injective dL dR
-    typesComplete elComplete bridge guardBridge agreement guardBodies testLL testRL testLR testRR
+    typesComplete elComplete bridge guardBridge agreement leL leR upperHere guardBodies testLL testRL testLR testRR
     ltac:(cbn [nf_size] in smaller; lia) ltac:(cbn [nf_size] in smaller; lia))
     as [leftTestsEqual rightTestsEqual].
-  assert (sortsEqual : normal_sort_eqb Σ p.(psort) p'.(psort) = true).
-  { now apply normal_sort_eqb_spec. }
   assert (instancesEqual : normal_form_eqb Σ
     (normal_instance p.(puinst)) (normal_instance p'.(puinst)) = true).
   { apply normal_instance_eqb_spec. exact (unbox predicates.2.1). }
-  cbn [normal_form_eqb].
-  now rw !eqb_refl sortsEqual instancesEqual argsEqual contextsEqual
+  cbn [normal_form_eqb branches_el_gen list_el_gen].
+  now rw predicateSorts !eqb_refl instancesEqual argsEqual contextsEqual
     returnsEqual branchesEqual scrutineesEqual leftTestsEqual rightTestsEqual.
 Qed.
 

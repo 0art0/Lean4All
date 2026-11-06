@@ -1761,8 +1761,9 @@ Proof.
   induction h; cbn [mfix_unique_property] in *; try exact tt.
   - intros m hm. depelim hm. apply normal_form_eqb_refl.
   - intros m hm. depelim hm. cbn [normal_form_eqb].
-    rw !eqb_refl ?normal_sort_eqb_refl.
-    rw (htype _ _ _ _ _ _ h1 hm1)
+    rw !eqb_refl.
+    rw (normal_form_eqb_el _ _ _ _ _ (htype _ _ _ _ _ _ h1 hm1)
+         (normal_sort_eqb_refl _ _))
        (hterm _ _ _ _ _ _ _ _ _ h2 hm2) (IHh3 _ hm3).
     reflexivity.
 Qed.
@@ -2310,9 +2311,10 @@ Proof.
   rw (normal_form_eqb_refl _ (normal_instance p.(puinst)))
      (args_unique_of_term_unique hterm _ _ _ _ _ hargs0 hargs1)
      (context_unique_of_type_term_unique htype hterm _ _ _ _ hctx0 hctx1)
-     (htype _ _ _ _ _ _ hret0 hret1)
-     (branches_unique_of_type_term_unique htype hterm
-       _ _ _ _ _ _ _ _ _ _ hbr0 hbr1)
+     (normal_form_eqb_el _ _ _ _ _ (htype _ _ _ _ _ _ hret0 hret1)
+        (normal_sort_eqb_refl _ _))
+     (branches_el_gen_of_eqb _ _ _ _ _ (branches_unique_of_type_term_unique htype hterm
+       _ _ _ _ _ _ _ _ _ _ hbr0 hbr1) (normal_sort_eqb_refl _ _))
      (hscrut _ _ _ _ _ _ hc0 hc1).
   reflexivity.
 Qed.
@@ -2377,7 +2379,8 @@ Proof.
   rw (normal_form_eqb_refl _ (normal_instance p.(puinst)))
      (args_unique_of_term_unique hterm _ _ _ _ _ hctx0 hctx1)
      (context_unique_of_type_term_unique htype hterm _ _ _ _ hret0 hret1)
-     (htype _ _ _ _ _ _ hreturn0 hreturn1)
+     (normal_form_eqb_el _ _ _ _ _ (htype _ _ _ _ _ _ hreturn0 hreturn1)
+        (normal_sort_eqb_refl _ _))
      (hterm _ _ _ _ _ _ _ _ _ hnormal0 hnormal1).
   reflexivity.
 Qed.
@@ -2437,16 +2440,19 @@ Proof.
   rw emd eid ecd ebr in hbr1.
   rw -(ic_context_unique d0 d1) -(ic_left_unique d0 d1) in hleft1.
   rw -(ic_context_unique d0 d1) -(ic_right_unique d0 d1) in hright1.
-  cbn [normal_form_eqb]. rw !eqb_refl ?normal_sort_eqb_refl.
+  cbn [normal_form_eqb list_el_gen]. rw !eqb_refl ?normal_sort_eqb_refl.
   rw (normal_form_eqb_refl _ (normal_instance p.(puinst)))
      (args_unique_of_term_unique hterm _ _ _ _ _ hargs0 hargs1)
      (context_unique_of_type_term_unique htype hterm _ _ _ _ hctx0 hctx1)
-     (htype _ _ _ _ _ _ hret0 hret1)
-     (branches_unique_of_type_term_unique htype hterm
-       _ _ _ _ _ _ _ _ _ _ hbr0 hbr1)
+     (normal_form_eqb_el _ _ _ _ _ (htype _ _ _ _ _ _ hret0 hret1)
+        (normal_sort_eqb_refl _ _))
+     (branches_el_gen_of_eqb _ _ _ _ _ (branches_unique_of_type_term_unique htype hterm
+       _ _ _ _ _ _ _ _ _ _ hbr0 hbr1) (normal_sort_eqb_refl _ _))
      (hterm _ _ _ _ _ _ _ _ _ hc0 hc1)
-     (htype _ _ _ _ _ _ hleft0 hleft1)
-     (htype _ _ _ _ _ _ hright0 hright1).
+     (normal_form_eqb_el _ _ _ _ _ (htype _ _ _ _ _ _ hleft0 hleft1)
+        (normal_sort_eqb_refl _ _))
+     (normal_form_eqb_el _ _ _ _ _ (htype _ _ _ _ _ _ hright0 hright1)
+        (normal_sort_eqb_refl _ _)).
   reflexivity.
 Qed.
 
@@ -4030,10 +4036,11 @@ Proof.
         pose proof (IHh5 _ hm5) as ebs.
         destruct (IHh7 _ _ _ hm7) as [escr _].
         split; [|apply whred_joinable_refl].
-        cbn [normal_form_eqb].
+        cbn [normal_form_eqb list_el_gen].
         rw !eqb_refl ?normal_sort_eqb_refl
           (normal_form_eqb_refl _ (normal_instance (puinst p)))
-          ep ecx er ebs escr.
+          ep ecx (normal_form_eqb_el _ _ _ _ _ er (normal_sort_eqb_refl _ _))
+          (branches_el_gen_of_eqb _ _ _ _ _ ebs (normal_sort_eqb_refl _ _)) escr.
         reflexivity.
       - exfalso.
         exact (relevance_absurd wfΣ d (ic_declared d0) e
@@ -4072,10 +4079,10 @@ Proof.
         pose proof (fst (fst IHh7 _ _ _ hm7)) as escr.
         rw emd eid.
         split; [|apply whred_joinable_refl].
-        cbn [normal_form_eqb].
+        cbn [normal_form_eqb list_el_gen].
         rw !eqb_refl ?normal_sort_eqb_refl
           (normal_form_eqb_refl _ (normal_instance (puinst p)))
-          ep ecx eret ebs escr el er.
+          ep ecx (normal_form_eqb_el _ _ _ _ _ eret (normal_sort_eqb_refl _ _)) (branches_el_gen_of_eqb _ _ _ _ _ ebs (normal_sort_eqb_refl _ _)) escr (normal_form_eqb_el _ _ _ _ _ el (normal_sort_eqb_refl _ _)) (normal_form_eqb_el _ _ _ _ _ er (normal_sort_eqb_refl _ _)).
         reflexivity.
       - exfalso. pose proof (ic_one_branch d) as eb.
         congruence.
@@ -4100,10 +4107,10 @@ Proof.
         destruct (IHh3 _ _ hm3) as [eret _].
         destruct (fst IHh4 _ _ _ hm4) as [escr _].
         split; [|apply whred_joinable_refl].
-        cbn [normal_form_eqb].
+        cbn [normal_form_eqb list_el_gen].
         rw !eqb_refl ?normal_sort_eqb_refl
           (normal_form_eqb_refl _ (normal_instance (puinst p)))
-          ep ecx eret escr.
+          ep ecx (normal_form_eqb_el _ _ _ _ _ eret (normal_sort_eqb_refl _ _)) escr.
         reflexivity.
       - exfalso. head_absurd.
       - destruct (IHhm1 _ _ _ eq_refl) as [en ej].
@@ -4185,7 +4192,8 @@ Proof.
       destruct (fst IHh2 _ _ _ hm2) as [eb _].
       pose proof (IHh3 _ hm3) as eds.
       cbn [normal_form_eqb].
-      rw !eqb_refl ?normal_sort_eqb_refl ety eb eds.
+      rw !eqb_refl ?normal_sort_eqb_refl
+        (normal_form_eqb_el _ _ _ _ _ ety (normal_sort_eqb_refl _ _)) eb eds.
       reflexivity. }
   (* The lift rules. *)
   all: try solve [intros hw; pose proof (whnf_up_sorts _ _ _ _ hw); congruence].

@@ -1028,6 +1028,12 @@ Lemma strip_up_inst_destInd σ t x :
   destInd (strip_up t) = Some x -> destInd (strip_up t.[σ]) = Some x.
 Proof. induction t => //=. Qed.
 
+(** A substitution may put a lift at the head of a variable, so it commutes
+    with [strip_up] away from them. *)
+Lemma inst_strip_up σ t :
+  (forall n, strip_up t <> tRel n) -> strip_up t.[σ] = (strip_up t).[σ].
+Proof. induction t => //= h. now elim (h n). Qed.
+
 Lemma decompose_prod_assum_strip_ind Γ t x :
   destInd (strip_up t) = Some x -> decompose_prod_assum Γ t = (Γ, t).
 Proof. destruct t => //=. Qed.
@@ -1036,8 +1042,11 @@ Lemma inst_check_one_fix f (mfix : mfixpoint) d x :
   check_one_fix d = Some x ->
   check_one_fix (map_def (inst f) (inst (up #|mfix| f)) d) = Some x.
 Proof.
-  destruct d; simpl.
-  move: (inst_decompose_prod_assum f [] dtype).
+  destruct d; simpl. intros h.
+  have nr : forall n, strip_up dtype <> tRel n.
+  { intros n e. rewrite e in h. cbn in h. destruct rarg; discriminate. }
+  revert h. rewrite (inst_strip_up _ _ nr).
+  move: (inst_decompose_prod_assum f [] (strip_up dtype)).
   rw up_0. intros ->.
   destruct decompose_prod_assum.
   destruct decompose_prod_assum as [Γ' t'].
@@ -1068,8 +1077,11 @@ Lemma inst_check_one_cofix f (mfix : mfixpoint) d x :
   check_one_cofix d = Some x ->
   check_one_cofix (map_def (inst f) (inst (up #|mfix| f)) d) = Some x.
 Proof.
-  destruct d; simpl.
-  move: (inst_decompose_prod_assum f [] dtype).
+  destruct d; simpl. intros h.
+  have nr : forall n, strip_up dtype <> tRel n.
+  { intros n e. rewrite e in h. cbn in h. destruct rarg; discriminate. }
+  revert h. rewrite (inst_strip_up _ _ nr).
+  move: (inst_decompose_prod_assum f [] (strip_up dtype)).
   rw up_0. intros ->.
   destruct decompose_prod_assum.
   destruct decompose_prod_assum eqn:dp.

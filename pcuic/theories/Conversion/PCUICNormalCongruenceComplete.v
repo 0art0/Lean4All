@@ -169,9 +169,11 @@ Proof.
     eapply All2i_impl; [exact branchesTyped|].
     intros i cd br typed. exact typed.1. }
   pose proof (scrutineeComplete _ _ _ _ _ _ scrutinee0 scrutinee2) as ec.
-  cbn [normal_form_eqb].
-  now rw !eqb_refl !normal_sort_eqb_refl
-    (normal_form_eqb_refl _ (normal_instance p.(puinst))) ep ectx eret ebs ec.
+  cbn [normal_form_eqb list_el_gen].
+  now rw !eqb_refl ?normal_sort_eqb_refl
+    (normal_form_eqb_refl _ (normal_instance p.(puinst))) ep ectx
+    (normal_form_eqb_el _ _ _ _ _ eret (normal_sort_eqb_refl _ _))
+    (branches_el_gen_of_eqb _ _ _ _ _ ebs (normal_sort_eqb_refl _ _)) ec.
 Qed.
 
 Theorem neutral_reduction_congruence_comparison

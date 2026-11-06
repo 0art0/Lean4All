@@ -1224,32 +1224,52 @@ Inductive arity_concl (kn : kername) : nat -> term -> Type :=
 | arity_prod n na sA sB A B :
     arity_concl kn n B -> arity_concl kn (S n) (tProd na sA sB A B)
 | arity_let n na sB b B t T :
-    arity_concl kn n t -> arity_concl kn (S n) (tLetIn na sB b B t T).
+    arity_concl kn n t -> arity_concl kn (S n) (tLetIn na sB b B t T)
+(** [check_one_cofix] strips the lifts at the root of the type and at the
+    conclusion (TO_REVIEW note 37); a lift also counts in the length. *)
+| arity_up n s s' A :
+    arity_concl kn n A -> arity_concl kn (S n) (tUp s s' A).
 Derive Signature for arity_concl.
 
 Lemma arity_concl_subst {kn n t} :
-  arity_concl kn n t -> forall s k, arity_concl kn n (subst s k t).
+  arity_concl kn n t -> forall σ k, arity_concl kn n (subst σ k t).
 Proof.
-  induction 1; intros s k; cbn; econstructor; eauto.
+  induction 1; intros σ k; cbn; econstructor; eauto.
 Qed.
 
-(** [check_one_cofix] reads the conclusion with [decompose_prod_assum], whose
-    result is the chain above. *)
-Lemma arity_concl_of_decompose A : forall i0 u0 l0,
-  (decompose_prod_assum [] A).2 = tInd i0 u0 l0 ->
+Lemma arity_concl_of_strip_up A : forall i0 u0,
+  destInd (strip_up A) = Some (i0, u0) -> ∑ n, arity_concl i0.(inductive_mind) n A.
+Proof.
+  induction A; intros i0 u0 h; cbn in h; try discriminate h.
+  all: first
+    [ injection h as -> ->; exists 0; now econstructor
+    | destruct (IHA _ _ h) as [n hn]; exists (S n); now econstructor ].
+Qed.
+
+Lemma arity_concl_unstrip_up {kn} A : forall n,
+  arity_concl kn n (strip_up A) -> ∑ m, arity_concl kn m A.
+Proof.
+  induction A; intros ? h; cbn in h; try (eexists; exact h).
+  destruct (IHA _ h) as [m hm]. exists (S m). now econstructor.
+Qed.
+
+(** [check_one_cofix] reads the conclusion with [decompose_prod_assum] and
+    [strip_up], whose result is the chain above. *)
+Lemma arity_concl_of_decompose A : forall i0 u0,
+  destInd (strip_up (decompose_prod_assum [] A).2) = Some (i0, u0) ->
   ∑ n, arity_concl i0.(inductive_mind) n A.
 Proof.
-  induction A; intros i0 u0 l0 h; cbn in h;
-    try (exists 0; inversion h; subst; now econstructor).
+  induction A; intros i0 u0 h;
+    try (exact (arity_concl_of_strip_up _ _ _ h)); cbn in h.
   - (* tProd *)
     rw decompose_prod_assum_ctx in h.
-    destruct (decompose_prod_assum [] A2) as [ctx' t']. cbn in h.
-    destruct (IHA2 i0 u0 l0 h) as [n hn].
+    destruct (decompose_prod_assum [] A2) as [ctx' t'] eqn:e. cbn in h.
+    destruct (IHA2 i0 u0 h) as [n hn].
     exists (S n). now econstructor.
   - (* tLetIn *)
     rw decompose_prod_assum_ctx in h.
-    destruct (decompose_prod_assum [] A3) as [ctx' t']. cbn in h.
-    destruct (IHA3 i0 u0 l0 h) as [n hn].
+    destruct (decompose_prod_assum [] A3) as [ctx' t'] eqn:e. cbn in h.
+    destruct (IHA3 i0 u0 h) as [n hn].
     exists (S n). now econstructor.
 Qed.
 
@@ -1279,12 +1299,12 @@ Proof.
     symmetry. now apply ReflectEq.eqb_eq. }
   (* the conclusion is an applied inductive of that block *)
   unfold check_one_cofix in hone. destruct decl as [na ty bo ra sd]. cbn in hone |- *.
-  destruct (decompose_prod_assum [] ty) as [ctx cl] eqn:ed. cbn in hone.
-  destruct cl; try discriminate hone.
-  match goal with i : inductive |- _ => destruct i as [mind k] end.
+  destruct (decompose_prod_assum [] (strip_up ty)) as [ctx cl] eqn:ed. cbn in hone.
+  destruct (destInd (strip_up cl)) as [[[mind k] u0]|] eqn:ei; try discriminate hone.
   cbn in hone. inversion hone as [ekn]. subst kn.
-  destruct (arity_concl_of_decompose ty (mkInd mind k) _ _
-    ltac:(rw ed; reflexivity)) as [n hn'].
+  destruct (arity_concl_of_decompose (strip_up ty) (mkInd mind k) u0
+    ltac:(rw ed; exact ei)) as [n0 hn0].
+  destruct (arity_concl_unstrip_up ty n0 hn0) as [n hn'].
   (* and its block is declared CoFinite *)
   unfold check_recursivity_kind in hrec.
   destruct (lookup_env Σ mind) as [[|mib]|] eqn:el; try discriminate hrec.
@@ -1323,6 +1343,10 @@ Proof.
     eapply ih;
       [exact hsub0|exact (cumul_typing wfΣ _ _ _ _ _ czeta).2|exact hP|].
     eapply chain_snoc; [exact ch|]. eexists. exact czeta.
+  - (* a lift in the chain: lower it away and recurse *)
+    destruct (inversion_tUp hA) as [hA0 [ws hl]].
+    eapply ih; [eassumption|exact hA0|exact hP|].
+    exact (chain_trans ch (chain_lower hA0 ws hl (chain_nil _ _ _))).
 Qed.
 
 (** The end of the walk: an arity a chain reaches from an applied inductive
@@ -1350,6 +1374,9 @@ Proof.
     eapply ih;
       [exact hsub0|exact (cumul_typing wfΣ _ _ _ _ _ czeta).2|exact hI|].
     eapply chain_snoc; [exact ch|]. eexists. exact czeta.
+  - destruct (inversion_tUp hA) as [hA0 [ws hl]].
+    eapply ih; [eassumption|exact hA0|exact hI|].
+    exact (chain_trans ch (chain_lower hA0 ws hl (chain_nil _ _ _))).
 Qed.
 
 (** The walk itself: each argument of the spine consumes one binder of the

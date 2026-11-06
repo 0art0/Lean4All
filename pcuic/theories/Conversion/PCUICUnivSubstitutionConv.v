@@ -1501,8 +1501,8 @@ Lemma subst_instance_check_one_fix u mfix :
   = List.map check_one_fix mfix.
 Proof.
   apply map_ext. intros [na ty bod rarg ds]; simpl.
-  rw decompose_prod_assum_ctx.
-  destruct (decompose_prod_assum _ ty) eqn:decomp.
+  rw strip_up_subst_instance decompose_prod_assum_ctx.
+  destruct (decompose_prod_assum _ (strip_up ty)) eqn:decomp.
   rw -(subst_instance_decompose_prod_assum u []) decomp /=.
   rw app_context_nil_l -(subst_instance_smash u _ []).
   rw /subst_instance /= /subst_instance_context /map_context_su -map_rev
@@ -1517,8 +1517,8 @@ Lemma subst_instance_check_one_cofix u mfix :
   = List.map check_one_cofix mfix.
 Proof.
   apply map_ext. intros [na ty bod rarg ds]; simpl.
-  rw decompose_prod_assum_ctx.
-  destruct (decompose_prod_assum _ ty) eqn:decomp.
+  rw strip_up_subst_instance decompose_prod_assum_ctx.
+  destruct (decompose_prod_assum _ (strip_up ty)) eqn:decomp.
   rw -(subst_instance_decompose_prod_assum u []) decomp /=.
   rw strip_up_subst_instance destInd_subst_instance.
   destruct destInd as [[i u']|]; simpl; auto.

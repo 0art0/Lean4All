@@ -10,11 +10,12 @@ From Equations.Prop Require Import DepElim.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec
-  PCUICGlobalEnv PCUICAnnotatedCumulTyping PCUICRenameTyp PCUICWeakeningEnvTyp PCUICEquality.
+  PCUICGlobalEnv PCUICAnnotatedCumulTyping PCUICRenameTyp PCUICWeakeningEnvTyp PCUICEquality
+  PCUICConversionChain.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
   PCUICNormalInjectivity PCUICNormalSound PCUICNormalComplete
   PCUICNormalFormEquality PCUICNormalStructuralComplete PCUICNormalAppInjectivity
-  PCUICNormalContextComplete.
+  PCUICNormalContextComplete PCUICChainCollapse.
 From Stdlib Require Import ssreflect ssrbool.
 
 Section AbstractPositivity.
@@ -90,9 +91,54 @@ Proof.
   assert (ec : normal_form_eqb Σ nc mc = true).
   { eapply (complete_proof_case wfΣ hNorm hInj);
       [| |exact scrutinee0|exact scrutinee1]. all: reflexivity. }
-  cbn [normal_form_eqb].
-  now rw !eqb_refl !normal_sort_eqb_refl
-    (normal_form_eqb_refl _ (normal_instance p.(puinst))) ep ectx eret ec.
+  cbn [normal_form_eqb branches_el_gen list_el_gen].
+  now rw !eqb_refl ?normal_sort_eqb_refl
+    (normal_form_eqb_refl _ (normal_instance p.(puinst))) ep ectx
+    (normal_form_eqb_el _ _ _ _ _ eret (normal_sort_eqb_refl _ _)) ec.
+Qed.
+
+(** A chain from a structural neutral type compares its form with the form
+    of the target up to lifts: the target's weak-head normal form is a lift
+    of a neutral whose form is the left one, at the left sort. *)
+Lemma structural_neutral_chain_el (injective : DeclarativeNeutralInjectivity Σ)
+    {Γ A B n m S S'} :
+  structural_neutral_form n ->
+  deep_type Σ Γ A n S -> deep_type Σ Γ B m S' -> Chain Σ Γ A B ->
+  normal_type_el_eqb Σ S n S' m = true.
+Proof.
+  intros shape hA hB ch.
+  destruct (deep_type_reduction_certificate Σ Γ A n S hA) as [A0 [redA hA0]].
+  destruct (deep_type_reduction_certificate Σ Γ B m S' hB) as [B0 [redB hB0]].
+  pose proof (deep_type_red_whnf redA) as whA.
+  pose proof (deep_type_red_whnf redB) as whB.
+  pose proof (normal_ctx_bridge_refl (typing_wf_local
+    (deep_type_has_type Σ _ _ _ _ hA))) as bridge.
+  pose proof (chain_reducts wfΣ bridge redA redB ch) as ch0.
+  assert (core : nf_el_core n = true) by (destruct shape; reflexivity).
+  assert (notUp : forall s0 s1 n', n <> nfUp s0 s1 n')
+    by (intros ? ? ? e; destruct shape; discriminate e).
+  pose proof (deep_type_whnf_not_up notUp hA0) as coreA.
+  pose proof (deep_type_whnf_core_not_prod core hA0) as notProd.
+  pose proof (normal_derivation_type_sorting Σ _ hA0) as tA0.
+  pose proof (normal_derivation_type_sorting Σ _ hB0) as tB0.
+  destruct (chain_core_right wfΣ hNorm hInj tA0 whA notProd coreA tB0 whB ch0)
+    as [r [R [tC [wC conv]]]].
+  destruct (deep_type_whnf_lift_core whB hB0) as [_ hC].
+  pose proof (normal_derivation_type_sorting Σ _ hC) as tC'.
+  destruct (deep_type_whnf_neutral_inv Γ A0 n S
+    (structural_neutral_form_neutral n shape) hA0) as [sA [UA neLeft]].
+  pose proof (normal_derivation_neutral_whne wfΣ neLeft) as neutralLeft.
+  pose proof (hInj Γ Conv A0 (lift_core B0) S (nf_core_sort S' m) r
+    (dn_whnf_ne Σ Γ A0 neutralLeft) wC tA0 tC' conv) as typeAgreement.
+  pose proof (type_agreement_neutral_right typeAgreement neutralLeft)
+    as neutralRight.
+  destruct (deep_type_whnf_whne_certificate neutralRight hC)
+    as [sB [UB neRight]].
+  rw (el_gen_generic (normal_form_eqb Σ) Σ S n S' m core).
+  rw (conv_sorts_agree wfΣ hNorm hInj tA0 tC' conv).
+  cbn [andb].
+  eapply (structural_neutral_declarative_comparison wfΣ hNorm hInj);
+    [exact injective|exact shape|apply dpt_sort|exact neLeft|exact neRight|exact conv].
 Qed.
 
 (** A local case step: only the return-type comparison remains a child
@@ -106,7 +152,7 @@ Lemma neutral_case_empty_return_comparison
     deep_type Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p)
       p.(preturn) nret R ->
     deep_type Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p) r' mret R' ->
-    normal_form_eqb Σ nret mret = true) ->
+    normal_type_el_eqb Σ R nret R' mret = true) ->
   deep_neutral Σ Γ (tCase ci p c [])
     (nfCase ci.(ci_ind) ci.(ci_npar) ci.(ci_relevance) p.(psort)
       (normal_instance p.(puinst)) np nctx nret nfNil nc nfNil) A s ->
@@ -141,21 +187,25 @@ Proof.
   pose proof (context_unique_of_type_term_unique typeUnique termUnique
     _ _ _ _ context0 context1) as ectx.
   pose proof (compareReturn _ _ _ return0 return1) as eret.
+  destruct side0 as [_ _ _ _ _ _ _ _ _ _ _ eps0].
+  destruct side1 as [_ _ _ _ _ _ _ _ _ _ _ eps1].
+  cbn [predicate_with_return] in eps1.
+  rw -eps0 -eps1 in eret.
   assert (ec : normal_form_eqb Σ nc mc = true).
   { eapply (complete_proof_case wfΣ hNorm hInj);
       [| |exact scrutinee0|exact scrutinee1]. all: reflexivity. }
-  cbn [normal_form_eqb predicate_with_return].
-  now rw !eqb_refl !normal_sort_eqb_refl
-    (normal_form_eqb_refl _ (normal_instance p.(puinst))) ep ectx eret ec.
+  cbn [normal_form_eqb predicate_with_return branches_el_gen list_el_gen].
+  now rw !eqb_refl ?normal_sort_eqb_refl
+    (normal_form_eqb_refl _ (normal_instance p.(puinst))) ep ectx
+    eret ec.
 Qed.
 
 Theorem neutral_case_empty_structural_return_comparison
-    {Γ ci p r' c c' np nctx nret nc m A B s s' md id R} :
+    {Γ ci p r' c c' np nctx nret nc m A B s s' md id} :
   declared_inductive Σ ci.(ci_ind) md id ->
   id.(ind_ctors) = [] -> id.(ind_relevance) = Irrelevant ->
   structural_type_form nret ->
-  cumulSpec0 typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p)
-    Conv p.(preturn) r' (tSort R) ->
+  Chain Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p) p.(preturn) r' ->
   deep_neutral Σ Γ (tCase ci p c [])
     (nfCase ci.(ci_ind) ci.(ci_npar) ci.(ci_relevance) p.(psort)
       (normal_instance p.(puinst)) np nctx nret nfNil nc nfNil) A s ->
@@ -167,20 +217,19 @@ Proof.
   intros declared empty irrelevant shape converted left right.
   eapply neutral_case_empty_return_comparison; try eassumption.
   intros mret S S' returnLeft returnRight.
-  exact (structural_type_comparison_complete wfΣ hNorm hInj _ shape
-    _ _ _ _ _ _ _ _
+  exact (structural_chain_el_comparison_complete wfΣ hNorm hInj _ shape
+    _ _ _ _ _ _ _
     (normal_ctx_bridge_refl (typing_wf_local
       (deep_type_has_type Σ _ _ _ _ returnLeft))) returnLeft returnRight converted).
 Qed.
 
 Theorem neutral_case_empty_neutral_return_comparison
     (injective : DeclarativeNeutralInjectivity Σ)
-    {Γ ci p r' c c' np nctx nret nc m A B s s' md id R} :
+    {Γ ci p r' c c' np nctx nret nc m A B s s' md id} :
   declared_inductive Σ ci.(ci_ind) md id ->
   id.(ind_ctors) = [] -> id.(ind_relevance) = Irrelevant ->
   structural_neutral_form nret ->
-  cumulSpec0 typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p)
-    Conv p.(preturn) r' (tSort R) ->
+  Chain Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p) p.(preturn) r' ->
   deep_neutral Σ Γ (tCase ci p c [])
     (nfCase ci.(ci_ind) ci.(ci_npar) ci.(ci_relevance) p.(psort)
       (normal_instance p.(puinst)) np nctx nret nfNil nc nfNil) A s ->
@@ -192,7 +241,7 @@ Proof.
   intros declared empty irrelevant shape converted left right.
   eapply neutral_case_empty_return_comparison; try eassumption.
   intros mret S S' returnLeft returnRight.
-  exact (structural_neutral_type_comparison_complete wfΣ hNorm hInj injective
+  exact (structural_neutral_chain_el injective
     shape returnLeft returnRight converted).
 Qed.
 
@@ -209,8 +258,7 @@ Lemma neutral_case_empty_declarative_return_conversion
   deep_neutral Σ Γ (tCase ci (predicate_with_return p r') c' []) m B s' ->
   cumulSpec0 typing Σ Γ Conv (tCase ci p c [])
     (tCase ci (predicate_with_return p r') c' []) (tSort R) ->
-  cumulSpec0 typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p)
-    Conv p.(preturn) r' (tSort p.(psort)).
+  Chain Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p) p.(preturn) r'.
 Proof.
   intros declared irrelevant left right converted.
   pose proof (declarative_neutral_injectivity injective Γ _ _ _ (dpt_sort Σ Γ R)
@@ -361,9 +409,11 @@ Proof.
   { eapply (structural_neutral_declarative_comparison wfΣ hNorm hInj injective);
       [exact scrutineeShape| |exact scrutinee0|exact scrutinee2|exact scrutinees].
     eapply dpt_ind; eassumption. }
-  cbn [normal_form_eqb].
-  now rw !eqb_refl !normal_sort_eqb_refl
-    (normal_form_eqb_refl _ (normal_instance p.(puinst))) ep ectx eret ebs ec.
+  cbn [normal_form_eqb branches_el_gen list_el_gen].
+  now rw !eqb_refl ?normal_sort_eqb_refl
+    (normal_form_eqb_refl _ (normal_instance p.(puinst))) ep ectx
+    (normal_form_eqb_el _ _ _ _ _ eret (normal_sort_eqb_refl _ _))
+    (branches_el_gen_of_eqb _ _ _ _ _ ebs (normal_sort_eqb_refl _ _)) ec.
 Qed.
 
 (** Different branch bodies are allowed when their contexts agree up to binder names and
@@ -427,9 +477,11 @@ Proof.
   { eapply (structural_neutral_declarative_comparison wfΣ hNorm hInj injective);
       [exact scrutineeShape| |exact scrutinee0|exact scrutinee2|exact scrutinees].
     eapply dpt_ind; eassumption. }
-  cbn [normal_form_eqb].
-  now rw !eqb_refl !normal_sort_eqb_refl
-    (normal_form_eqb_refl _ (normal_instance p.(puinst))) ep ectx eret ebs ec.
+  cbn [normal_form_eqb branches_el_gen list_el_gen].
+  now rw !eqb_refl ?normal_sort_eqb_refl
+    (normal_form_eqb_refl _ (normal_instance p.(puinst))) ep ectx
+    (normal_form_eqb_el _ _ _ _ _ eret (normal_sort_eqb_refl _ _))
+    (branches_el_gen_of_eqb _ _ _ _ _ ebs (normal_sort_eqb_refl _ _)) ec.
 Qed.
 
 (** Relevant case comparison starts after the scrutinee is exposed as a

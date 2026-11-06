@@ -2370,12 +2370,12 @@ Definition comp_branch_typings (Γ : context) (ci : case_info)
     k ctors brs.
 
 Theorem comp_branches_comparison Γ Δ ci md id p p' :
-  forall ctors k brs brs' nbs nbs'
+  forall ctors k brs brs' nbs nbs' sx sy
     (hL : deep_branches Σ Γ ci md id p k ctors brs nbs)
     (hR : deep_branches Σ Δ ci md id p' k ctors brs' nbs'),
   normal_ctx_bridge Σ Γ Δ ->
   comp_residuals hL -> comp_residuals hR ->
-  normal_form_eqb Σ nbs nbs' = true ->
+  branches_el_gen (normal_form_eqb Σ) Σ sx nbs sy nbs' = true ->
   comp_branches_comparison_sound nbs ->
   All2 (fun cdecl br =>
     eq_context_upto_names br.(bcontext)
@@ -2392,7 +2392,7 @@ Theorem comp_branches_comparison Γ Δ ci md id p p' :
     (case_branch_types ci md id p (case_predicate_term ci md id p) k ctors brs).
 Proof.
   induction ctors as [|cdecl ctors ih];
-    intros k brs brs' nbs nbs' hL hR hm hresL hresR e hsound
+    intros k brs brs' nbs nbs' sx sy hL hR hm hresL hresR e hsound
       halphaL halphaR htyL htyR.
   - destruct ((normal_derivation_comp_branches_inv hL).1 eq_refl) as [-> ->].
     destruct ((normal_derivation_comp_branches_inv hR).1 eq_refl) as [-> _].
@@ -2405,7 +2405,7 @@ Proof.
       hresR) as [br' [brs0' [sR [nctx' [nty' [nb' [nbs0'
         [hctx' [hty' [hbody' [hrest'
           [-> [-> [esR [resctx' [resty' [resbody' resrest']]]]]]]]]]]]]]]]].
-    cbn [normal_form_eqb] in e.
+    rw branches_el_gen_cons in e. cbn [branch_el_gen] in e.
     apply andb_true_iff in e as [e0 eTail].
     apply andb_true_iff in e0 as [e1 eBody].
     apply andb_true_iff in e1 as [eCtx eType].
@@ -2432,7 +2432,7 @@ Proof.
     1:{ split.
       - transitivity (cstr_branch_context ci md cdecl); [exact a|now symmetry].
       - rw -(case_branch_context_eq (p := p) a). exact cBody. }
-    exact (ih (S k) brs0 brs0' nbs0 nbs0' hrest hrest' hm resrest resrest'
+    exact (ih (S k) brs0 brs0' nbs0 nbs0' sx sy hrest hrest' hm resrest resrest'
       eTail hrestSound halphaL halphaR htyL htyR).
 Qed.
 
@@ -2510,7 +2510,7 @@ Theorem comp_neutral_case_comparison {ind npar rel pso ui
   id.(ind_relevance) = Relevant ->
   comp_args_comparison_sound nparams ->
   comp_context_comparison_sound nctx ->
-  CompTypeComparisonAt nret ->
+  CompTypeBothAt nret ->
   comp_branches_comparison_sound nbs ->
   CompNeutralComparisonAt nc ->
   CompNeutralComparisonAt
@@ -2571,13 +2571,9 @@ Proof.
   { pose proof hdR' as hx. unshelve eapply declared_inductive_to_gen in hx; tea.
     pose proof (declared_inductive_inj hdg hx). intuition congruence. }
   (* the typing's predicate sort is the node's *)
-  pose proof hsideL as hsL. destruct hsL as [_ _ _ _ _ _ _ _ _ _ _ epsTL].
-  pose proof hsideR as hsR. destruct hsR as [_ _ _ _ _ _ _ _ _ _ _ epsTR].
+  pose proof hsideL as hsL. destruct hsL as [_ _ _ _ _ alL _ _ _ _ _ epsTL].
+  pose proof hsideR as hsR. destruct hsR as [_ _ _ _ _ alR _ _ _ _ _ epsTR].
   subst psL psR.
-  assert (esortC : compare_sort Σ Conv (psort p) (psort p2))
-    by (apply normal_sort_eqb_spec; exact eSort).
-  assert (esortC' : compare_sort Σ Conv (psort p2) (psort p))
-    by (apply normal_sort_eqb_spec; now apply normal_sort_eqb_sym).
   pose proof (hwΓ := typing_wf_local htcL).
   pose proof (htcR' := normal_ctx_bridge_typing wfΣ hm htcR).
   pose proof (hsideR' := case_side_conditions_bridge wfΣ hm hwΓ hsideR).
@@ -2598,8 +2594,17 @@ Proof.
     (Δ ,,, case_predicate_context ind md id p2)).
   { exact (comp_context_bridge Γ Δ _ _ _ _ hctxL hctxR
       hm hwLp hwRp eCtx hctxS resctxL resctxR). }
-  pose proof (cret := hretS _ _ (preturn p) (preturn p2) nret2 _ _
-    hmPred hretL hretR hretTL hretTR eRet resretL resretR).
+  (* Both predicates are raised to the supremum of their sorts. *)
+  destruct (hretS.2 _ _ (preturn p) (preturn p2) nret2 _ _
+    hmPred hretL hretR hretTL hretTR eRet resretL resretR)
+    as [[cmin [lcL lcR]] hupper].
+  set (U := Sort.sup (psort p) (psort p2)).
+  pose proof (hU := wf_sort_sup (typing_wf_sort wfΣ hretTL)
+    (typing_wf_sort wfΣ hretTR')).
+  destruct (leq_sort_sup_of_common _ cmin (psort p) (psort p2) lcL lcR)
+    as [hleL hleR].
+  pose proof (hallowed := is_allowed_ind_elimination_sup _ _ _ alL alR).
+  pose proof (cret := hupper U hU hleL hleR).
   destruct (comp_context_conv Γ Δ _ _ _ _ hctxL hctxR
     hm hwLp hwRp eCtx hctxS resctxL resctxR) as [Ξ [cconv [heΞ hwΓΞ]]].
   (* the branches *)
@@ -2622,16 +2627,39 @@ Proof.
   { destruct hbrtR as [_ hall]. unfold comp_branch_typings.
     eapply All2i_impl; [exact hall|]. intros i cdecl br hx. exact hx.2. }
   pose proof (cbrs := comp_branches_comparison Γ Δ _ md id p p2
-    id.(ind_ctors) 0 brs brs2 nbs nbs2 hbrsL hbrsR hm resbrsL resbrsR
+    id.(ind_ctors) 0 brs brs2 nbs nbs2 _ _ hbrsL hbrsR hm resbrsL resbrsR
     eBrs hbrsS hbcL hbcR hbtyL hbtyR).
   pose proof (cscrut := hscrutS Γ Δ c c2 TcL TcR siL siR nc2 _ _
     hm hcL hcR eScrut htcL htcR rescL rescR).
-  pose proof (cstep := case_comparison_assembled wfΣ hwΓ hdL hretTL hsideL
-    hbrtL htcL hretTR' hsideR' hbrtR' htcR' esortC esortC' hu hargs cscrut
-    cbrs cret heΞ hwΓΞ
+  destruct (raised_case_parts Σ wfΣ hdL hretTL htcL hsideL hbrtL hU hleL hallowed)
+    as [hretUL [hsideUL hbrtUL]].
+  destruct (raised_case_parts Σ wfΣ hdL hretTR' htcR' hsideR' hbrtR' hU hleR hallowed)
+    as [hretUR [hsideUR hbrtUR]].
+  assert (eU : compare_sort Σ Conv U U) by (cbn; reflexivity).
+  pose proof (cstep := case_comparison_assembled wfΣ
+    (p := lift_predicate p U) (p' := lift_predicate p2 U)
+    hwΓ hdL hretUL hsideUL hbrtUL htcL hretUR hsideUR hbrtUR htcR' eU eU hu hargs
+    cscrut cbrs cret heΞ hwΓΞ
     (conv_ctx_cumul_ctx (conv_ctx_sym hwLp hwΓΞ cconv))
     (conv_ctx_cumul_ctx cconv)).
-  exact (conversion_retype wfΣ cstep htT).
+  pose proof (hTL := raised_case_typing Σ wfΣ hdL hretTL htcL hsideL hbrtL hU hleL hallowed).
+  pose proof (hTR := raised_case_typing Σ wfΣ hdL hretTR' htcR' hsideR' hbrtR' hU hleR hallowed).
+  pose proof (hcaseL := type_Case Σ Γ _ p c brs _ _ md id hdL hretTL htcL hsideL hbrtL
+    (case_type_sorting (wfΣ := wfΣ) hdL hretTL hsideL htcL)).
+  pose proof (hcaseR := type_Case Σ Γ _ p2 c2 brs2 _ _ md id hdL hretTR' htcR' hsideR' hbrtR'
+    (case_type_sorting (wfΣ := wfΣ) hdL hretTR' hsideR' htcR')).
+  pose proof (c1 := cumul_case_up typing Σ Γ Conv _ p c brs U _ hU
+    hleL hTL hcaseL).
+  pose proof (c2' := conversion_retype wfΣ cstep hTL).
+  pose proof (hTR2 := snd (cumul_typing wfΣ _ _ _ _ _ c2')).
+  pose proof (c3 := cumul_case_up typing Σ Γ Conv _ p2 c2 brs2 U _ hU
+    hleR hTR hcaseR).
+  pose proof (c3' := conversion_retype wfΣ c3 hTR2).
+  pose proof (hcl := typing_closed_context hcaseL).
+  pose proof (cAll := cumul_Trans typing Σ Γ Conv _ _ _ _ hcl
+    (cumul_Sym typing Σ Γ Conv _ _ _ c1)
+    (cumul_Trans typing Σ Γ Conv _ _ _ _ hcl c2' c3')).
+  exact (conversion_retype wfΣ cAll htT).
 Qed.
 
 (** ** The case node on an inductive without constructors
@@ -2703,7 +2731,7 @@ Theorem comp_neutral_case_empty_comparison {ind npar rel pso ui
   id.(ind_relevance) = Irrelevant ->
   comp_args_comparison_sound nparams ->
   comp_context_comparison_sound nctx ->
-  CompTypeComparisonAt nret ->
+  CompTypeBothAt nret ->
   CompNeutralComparisonAt
     (nfCase ind npar rel pso (normal_instance ui)
        nparams nctx nret nfNil nc nfNil).
@@ -2759,13 +2787,9 @@ Proof.
   assert (mdR' = md /\ idR' = id) as [-> ->].
   { pose proof hdR' as hx. unshelve eapply declared_inductive_to_gen in hx; tea.
     pose proof (declared_inductive_inj hdg hx). intuition congruence. }
-  pose proof hsideL as hsL. destruct hsL as [_ _ _ _ _ _ _ _ _ _ _ epsTL].
-  pose proof hsideR as hsR. destruct hsR as [_ _ _ _ _ _ _ _ _ _ _ epsTR].
+  pose proof hsideL as hsL. destruct hsL as [_ _ _ _ _ alL _ _ _ _ _ epsTL].
+  pose proof hsideR as hsR. destruct hsR as [_ _ _ _ _ alR _ _ _ _ _ epsTR].
   subst psL psR.
-  assert (esortC : compare_sort Σ Conv (psort p) (psort p2))
-    by (apply normal_sort_eqb_spec; exact eSort).
-  assert (esortC' : compare_sort Σ Conv (psort p2) (psort p))
-    by (apply normal_sort_eqb_spec; now apply normal_sort_eqb_sym).
   pose proof (hwΓ := typing_wf_local htcL).
   pose proof (htcR' := normal_ctx_bridge_typing wfΣ hm htcR).
   pose proof (hsideR' := case_side_conditions_bridge wfΣ hm hwΓ hsideR).
@@ -2784,8 +2808,17 @@ Proof.
     (Δ ,,, case_predicate_context ind md id p2)).
   { exact (comp_context_bridge Γ Δ _ _ _ _ hctxL hctxR
       hm hwLp hwRp eCtx hctxS resctxL resctxR). }
-  pose proof (cret := hretS _ _ (preturn p) (preturn p2) nret2 _ _
-    hmPred hretL hretR hretTL hretTR eRet resretL resretR).
+  (* Both predicates are raised to the supremum of their sorts. *)
+  destruct (hretS.2 _ _ (preturn p) (preturn p2) nret2 _ _
+    hmPred hretL hretR hretTL hretTR eRet resretL resretR)
+    as [[cmin [lcL lcR]] hupper].
+  set (U := Sort.sup (psort p) (psort p2)).
+  pose proof (hU := wf_sort_sup (typing_wf_sort wfΣ hretTL)
+    (typing_wf_sort wfΣ hretTR')).
+  destruct (leq_sort_sup_of_common _ cmin (psort p) (psort p2) lcL lcR)
+    as [hleL hleR].
+  pose proof (hallowed := is_allowed_ind_elimination_sup _ _ _ alL alR).
+  pose proof (cret := hupper U hU hleL hleR).
   destruct (comp_context_conv Γ Δ _ _ _ _ hctxL hctxR
     hm hwLp hwRp eCtx hctxS resctxL resctxR) as [Ξ [cconv [heΞ hwΓΞ]]].
   (* the scrutinees are compared by irrelevance, which the declaration gives *)
@@ -2807,12 +2840,35 @@ Proof.
   assert (cscrut : cumulSpec0 typing Σ Γ Conv c c2
     (tInd ind p.(puinst) (p.(pparams) ++ p.(pindices))))
     by (eapply cumul_PI; [exact htcL|exact htcR2|exact hirr]).
-  pose proof (cstep := case_comparison_assembled wfΣ hwΓ hdL hretTL hsideL
-    hbrtL htcL hretTR' hsideR' hbrtR' htcR' esortC esortC' hu hargs cscrut
-    All3_nil cret heΞ hwΓΞ
+  destruct (raised_case_parts Σ wfΣ hdL hretTL htcL hsideL hbrtL hU hleL hallowed)
+    as [hretUL [hsideUL hbrtUL]].
+  destruct (raised_case_parts Σ wfΣ hdL hretTR' htcR' hsideR' hbrtR' hU hleR hallowed)
+    as [hretUR [hsideUR hbrtUR]].
+  assert (eU : compare_sort Σ Conv U U) by (cbn; reflexivity).
+  pose proof (cstep := case_comparison_assembled wfΣ
+    (p := lift_predicate p U) (p' := lift_predicate p2 U)
+    hwΓ hdL hretUL hsideUL hbrtUL htcL hretUR hsideUR hbrtUR htcR' eU eU hu hargs
+    cscrut All3_nil cret heΞ hwΓΞ
     (conv_ctx_cumul_ctx (conv_ctx_sym hwLp hwΓΞ cconv))
     (conv_ctx_cumul_ctx cconv)).
-  exact (conversion_retype wfΣ cstep htT).
+  pose proof (hTL := raised_case_typing Σ wfΣ hdL hretTL htcL hsideL hbrtL hU hleL hallowed).
+  pose proof (hTR := raised_case_typing Σ wfΣ hdL hretTR' htcR' hsideR' hbrtR' hU hleR hallowed).
+  pose proof (hcaseL := type_Case Σ Γ _ p c [] _ _ md id hdL hretTL htcL hsideL hbrtL
+    (case_type_sorting (wfΣ := wfΣ) hdL hretTL hsideL htcL)).
+  pose proof (hcaseR := type_Case Σ Γ _ p2 c2 [] _ _ md id hdL hretTR' htcR' hsideR' hbrtR'
+    (case_type_sorting (wfΣ := wfΣ) hdL hretTR' hsideR' htcR')).
+  pose proof (c1 := cumul_case_up typing Σ Γ Conv _ p c [] U _ hU
+    hleL hTL hcaseL).
+  pose proof (c2' := conversion_retype wfΣ cstep hTL).
+  pose proof (hTR2 := snd (cumul_typing wfΣ _ _ _ _ _ c2')).
+  pose proof (c3 := cumul_case_up typing Σ Γ Conv _ p2 c2 [] U _ hU
+    hleR hTR hcaseR).
+  pose proof (c3' := conversion_retype wfΣ c3 hTR2).
+  pose proof (hcl := typing_closed_context hcaseL).
+  pose proof (cAll := cumul_Trans typing Σ Γ Conv _ _ _ _ hcl
+    (cumul_Sym typing Σ Γ Conv _ _ _ c1)
+    (cumul_Trans typing Σ Γ Conv _ _ _ _ hcl c2' c3')).
+  exact (conversion_retype wfΣ cAll htT).
 Qed.
 
 (** ** The case node of the irrelevant singleton rule
@@ -2884,7 +2940,7 @@ Theorem comp_neutral_case_irrel_comparison {ind npar rel pso ui
     nparams nctx nret nbs nc nl nr} :
   comp_args_comparison_sound nparams ->
   comp_context_comparison_sound nctx ->
-  CompTypeComparisonAt nret ->
+  CompTypeBothAt nret ->
   comp_branches_comparison_sound nbs ->
   CompNeutralComparisonAt
     (nfCase ind npar rel pso (normal_instance ui)
@@ -2948,13 +3004,9 @@ Proof.
   assert (mdR' = dL.(ic_mdecl) /\ idR' = dL.(ic_idecl)) as [-> ->].
   { pose proof hdR' as hx. unshelve eapply declared_inductive_to_gen in hx; tea.
     pose proof (declared_inductive_inj hdLg hx). intuition congruence. }
-  pose proof hsideL as hsL. destruct hsL as [_ _ _ _ _ _ _ _ _ _ _ epsTL].
-  pose proof hsideR as hsR. destruct hsR as [_ _ _ _ _ _ _ _ _ _ _ epsTR].
+  pose proof hsideL as hsL. destruct hsL as [_ _ _ _ _ alL _ _ _ _ _ epsTL].
+  pose proof hsideR as hsR. destruct hsR as [_ _ _ _ _ alR _ _ _ _ _ epsTR].
   subst psL psR.
-  assert (esortC : compare_sort Σ Conv (psort p) (psort p2))
-    by (apply normal_sort_eqb_spec; exact eSort).
-  assert (esortC' : compare_sort Σ Conv (psort p2) (psort p))
-    by (apply normal_sort_eqb_spec; now apply normal_sort_eqb_sym).
   pose proof (hwΓ := typing_wf_local htcL).
   pose proof (htcR' := normal_ctx_bridge_typing wfΣ hm htcR).
   pose proof (hsideR' := case_side_conditions_bridge wfΣ hm hwΓ hsideR).
@@ -2973,8 +3025,17 @@ Proof.
     (Δ ,,, case_predicate_context ind dL.(ic_mdecl) dL.(ic_idecl) p2)).
   { exact (comp_context_bridge Γ Δ _ _ _ _ hctxL hctxR
       hm hwLp hwRp eCtx hctxS resctxL resctxR). }
-  pose proof (cret := hretS _ _ (preturn p) (preturn p2) nret2 _ _
-    hmPred hretL hretR hretTL hretTR eRet resretL resretR).
+  (* Both predicates are raised to the supremum of their sorts. *)
+  destruct (hretS.2 _ _ (preturn p) (preturn p2) nret2 _ _
+    hmPred hretL hretR hretTL hretTR eRet resretL resretR)
+    as [[cmin [lcL lcR]] hupper].
+  set (U := Sort.sup (psort p) (psort p2)).
+  pose proof (hU := wf_sort_sup (typing_wf_sort wfΣ hretTL)
+    (typing_wf_sort wfΣ hretTR')).
+  destruct (leq_sort_sup_of_common _ cmin (psort p) (psort p2) lcL lcR)
+    as [hleL hleR].
+  pose proof (hallowed := is_allowed_ind_elimination_sup _ _ _ alL alR).
+  pose proof (cret := hupper U hU hleL hleR).
   destruct (comp_context_conv Γ Δ _ _ _ _ hctxL hctxR
     hm hwLp hwRp eCtx hctxS resctxL resctxR) as [Ξ [cconv [heΞ hwΓΞ]]].
   (* the branches, along the single declared constructor *)
@@ -3001,7 +3062,7 @@ Proof.
   { destruct hbrtR as [_ hall]. unfold comp_branch_typings.
     eapply All2i_impl; [exact hall|]. intros i cdecl br hx. exact hx.2. }
   pose proof (cbrs := comp_branches_comparison Γ Δ _ dL.(ic_mdecl)
-    dL.(ic_idecl) p p2 dL.(ic_idecl).(ind_ctors) 0 brs brs2 nbs nbs2
+    dL.(ic_idecl) p p2 dL.(ic_idecl).(ind_ctors) 0 brs brs2 nbs nbs2 _ _
     hbrsL hbrsR hm resbrsL resbrsR eBrs hbrsS hbcL hbcR hbtyL hbtyR).
   (* the scrutinees, by irrelevance *)
   destruct (annotated_typing_boundary htcL) as [sI hI].
@@ -3023,12 +3084,35 @@ Proof.
   assert (cscrut : cumulSpec0 typing Σ Γ Conv c c2
     (tInd ind p.(puinst) (p.(pparams) ++ p.(pindices))))
     by (eapply cumul_PI; [exact htcL|exact htcR2|exact hirr]).
-  pose proof (cstep := case_comparison_assembled wfΣ hwΓ hdL hretTL hsideL
-    hbrtL htcL hretTR' hsideR' hbrtR' htcR' esortC esortC' hu hargs cscrut
-    cbrs cret heΞ hwΓΞ
+  destruct (raised_case_parts Σ wfΣ hdL hretTL htcL hsideL hbrtL hU hleL hallowed)
+    as [hretUL [hsideUL hbrtUL]].
+  destruct (raised_case_parts Σ wfΣ hdL hretTR' htcR' hsideR' hbrtR' hU hleR hallowed)
+    as [hretUR [hsideUR hbrtUR]].
+  assert (eU : compare_sort Σ Conv U U) by (cbn; reflexivity).
+  pose proof (cstep := case_comparison_assembled wfΣ
+    (p := lift_predicate p U) (p' := lift_predicate p2 U)
+    hwΓ hdL hretUL hsideUL hbrtUL htcL hretUR hsideUR hbrtUR htcR' eU eU hu hargs
+    cscrut cbrs cret heΞ hwΓΞ
     (conv_ctx_cumul_ctx (conv_ctx_sym hwLp hwΓΞ cconv))
     (conv_ctx_cumul_ctx cconv)).
-  exact (conversion_retype wfΣ cstep htT).
+  pose proof (hTL := raised_case_typing Σ wfΣ hdL hretTL htcL hsideL hbrtL hU hleL hallowed).
+  pose proof (hTR := raised_case_typing Σ wfΣ hdL hretTR' htcR' hsideR' hbrtR' hU hleR hallowed).
+  pose proof (hcaseL := type_Case Σ Γ _ p c brs _ _ (ic_mdecl dL) (ic_idecl dL) hdL hretTL htcL hsideL hbrtL
+    (case_type_sorting (wfΣ := wfΣ) hdL hretTL hsideL htcL)).
+  pose proof (hcaseR := type_Case Σ Γ _ p2 c2 brs2 _ _ (ic_mdecl dL) (ic_idecl dL) hdL hretTR' htcR' hsideR' hbrtR'
+    (case_type_sorting (wfΣ := wfΣ) hdL hretTR' hsideR' htcR')).
+  pose proof (c1 := cumul_case_up typing Σ Γ Conv _ p c brs U _ hU
+    hleL hTL hcaseL).
+  pose proof (c2' := conversion_retype wfΣ cstep hTL).
+  pose proof (hTR2 := snd (cumul_typing wfΣ _ _ _ _ _ c2')).
+  pose proof (c3 := cumul_case_up typing Σ Γ Conv _ p2 c2 brs2 U _ hU
+    hleR hTR hcaseR).
+  pose proof (c3' := conversion_retype wfΣ c3 hTR2).
+  pose proof (hcl := typing_closed_context hcaseL).
+  pose proof (cAll := cumul_Trans typing Σ Γ Conv _ _ _ _ hcl
+    (cumul_Sym typing Σ Γ Conv _ _ _ c1)
+    (cumul_Trans typing Σ Γ Conv _ _ _ _ hcl c2' c3')).
+  exact (conversion_retype wfΣ cAll htT).
 Qed.
 
 (** ** The spine level
@@ -3191,7 +3275,7 @@ Fixpoint comp_mfix_comparison_sound (n : normal_form) : Type :=
   match n with
   | nfNil => unit
   | nfCons (nfMfix _ _ _ nty nb) tail =>
-      CompTypeComparisonAt nty × CompNormalComparisonAt nb ×
+      CompTypeBothAt nty × CompNormalComparisonAt nb ×
       comp_mfix_comparison_sound tail
   | _ => Empty_set
   end.
@@ -3235,10 +3319,8 @@ Lemma comp_mfix_types_comparison Γ Δ Ξ Ξ' :
   comp_mfix_comparison_sound nds ->
   All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix ->
   All (on_def_type (lift_typing1 (typing Σ)) Δ) mfix' ->
-  All2 (fun d d' =>
-    cumulSpec0 typing Σ Γ Conv d.(dtype) d'.(dtype) (tSort d.(dsort)) ×
-    eq_binder_annot d.(dname) d'.(dname) ×
-    normal_sort_eqb Σ d.(dsort) d'.(dsort) = true) mfix mfix'.
+  All2 (fun d d' => mfix_types_up Σ Γ d d' × Chain Σ Γ d.(dtype) d'.(dtype))
+    mfix mfix'.
 Proof.
   induction mfix as [|d ds ih];
     intros mfix' nds nds' hL hR hm hresL hresR e hsound htyL htyR.
@@ -3262,7 +3344,7 @@ Proof.
       apply andb_true_iff in e1 as [e2 eType].
       apply andb_true_iff in e2 as [e3 eSort].
       apply andb_true_iff in e3 as [eRel eRarg].
-      apply eqb_eq in eRel.
+      apply eqb_eq in eRel. apply eqb_eq in eRarg.
       cbn [comp_mfix_comparison_sound] in hsound.
       destruct hsound as [hTy [_ hrestSound]].
       depelim htyL. depelim htyR.
@@ -3271,8 +3353,14 @@ Proof.
       constructor;
         [|exact (ih ds' nds0 nds0' hrest hrest' hm resrest resrest' eTail
             hrestSound htyL htyR)].
-      exact (hTy Γ Δ _ _ nty' _ _ hm hty hty' hdtyL hdtyR eType
-        resty resty', (eRel, eSort)).
+      destruct (hTy.2 Γ Δ _ _ nty' _ _ hm hty hty' hdtyL hdtyR eType
+        resty resty') as [[c [lc lc']] hU].
+      pose proof (hB := normal_ctx_bridge_typing wfΣ hm hdtyR).
+      pose proof (w := wf_sort_sup (typing_wf_sort wfΣ hdtyL) (typing_wf_sort wfΣ hB)).
+      destruct (leq_sort_sup_of_common _ c _ _ lc lc') as [l l'].
+      pose proof (cU := hU _ w l l').
+      exact ((w, (l, (l', (cU, (eRel, eRarg))))),
+        chain_of_upper Γ _ _ _ _ _ hdtyL hB w l l' cU).
 Qed.
 
 Theorem comp_mfix_comparison Γ Δ Ξ Ξ' :
@@ -3288,12 +3376,8 @@ Theorem comp_mfix_comparison Γ Δ Ξ Ξ' :
   All (on_def_body (lift_typing1 (typing Σ)) Ξ Γ) mfix ->
   All (on_def_body (lift_typing1 (typing Σ)) Ξ' Δ) mfix' ->
   All2 (fun d d' =>
-    cumulSpec0 typing Σ Γ Conv d.(dtype) d'.(dtype) (tSort d.(dsort)) ×
     cumulSpec0 typing Σ (Γ ,,, Ξ) Conv d.(dbody) d'.(dbody)
-      (lift0 #|Ξ| d.(dtype)) ×
-    Box (d.(rarg) = d'.(rarg)) ×
-    Box (eq_binder_annot d.(dname) d'.(dname)) ×
-    Box (compare_sort Σ Conv d.(dsort) d'.(dsort))) mfix mfix'.
+      (lift0 #|Ξ| d.(dtype))) mfix mfix'.
 Proof.
   induction mfix as [|d ds ih];
     intros mfix' nds nds' hL hR hm hmΞ hresL hresR e hsound
@@ -3333,13 +3417,10 @@ Proof.
       constructor;
         [|exact (ih ds' nds0 nds0' hrest hrest' hm hmΞ resrest resrest' eTail
             hrestSound htyL htyR hbodL hbodR)].
-      refine (hTy Γ Δ _ _ nty' _ _ hm hty hty' hdtyL hdtyR eType
-        resty resty', (_, (box eRarg, (box eRel, box _)))).
-      * exact (hBody (Γ ,,, Ξ) (Δ ,,, Ξ') _ _ _ _ nb' ntyl ntyl' _ _ _
-          hmΞ hbody hbody'
-          (comp_sorted_at_here hliftL) (comp_sorted_at_here hliftR)
-          hbL hbR eBody hbL resbody resbody').
-      * now apply normal_sort_eqb_spec.
+      exact (hBody (Γ ,,, Ξ) (Δ ,,, Ξ') _ _ _ _ nb' ntyl ntyl' _ _ _
+        hmΞ hbody hbody'
+        (comp_sorted_at_here hliftL) (comp_sorted_at_here hliftR)
+        hbL hbR eBody hbL resbody resbody').
 Qed.
 
 (** ** The fixed point node *)
@@ -3399,14 +3480,15 @@ Proof.
   (* the two blocks, definition by definition *)
   pose proof (htypes := comp_mfix_types_comparison Γ Δ _ _
     mfix mfix' nds m1 hmfL hmfR hm resmfL resmfR eDefs hdefsS htyL htyR).
-  pose proof (hbridge := normal_ctx_bridge_fix_context wfΣ Γ Δ mfix mfix' hm
+  pose proof (hbridge := normal_ctx_bridge_fix_context_chain wfΣ Γ Δ mfix mfix' hm
     (wf_local_fix_context hwΓ hbodL) (wf_local_fix_context hwΔ hbodR)
-    htypes).
+    (All2_impl htypes (fun _ _ p => p.2))).
   pose proof (hblock := comp_mfix_comparison Γ Δ
     (fix_context mfix) (fix_context mfix') mfix mfix' nds m1 hmfL hmfR
     hm hbridge resmfL resmfR eDefs hdefsS htyL htyR hbodL hbodR).
-  pose proof (cFix := cumul_Fix typing Σ Γ Conv mfix mfix' idx decl
-    hnth hwΓ hgL hgRΓ htyL hbodL htyRΓ hbodRΓ hwfL hwfRΓ hblock hobL hobRΓ).
+  pose proof (cFix := fix_up_assembly Σ wfΣ Γ mfix mfix' idx decl
+    hnth hwΓ hgL hgRΓ htyL hbodL htyRΓ hbodRΓ hwfL hwfRΓ hobL hobRΓ
+    (All2_impl htypes (fun _ _ p => p.1)) hblock).
   (* and the congruence is carried along the two spines *)
   exact (comp_spine_comparison Γ Δ nargs m2
     decl.(dtype) decl'.(dtype) AL AR args args'
@@ -3653,14 +3735,15 @@ Proof.
   destruct (typing_cofix_block hCoFixRΓ) as [hgRΓ [htyRΓ [hbodRΓ hwfRΓ]]].
   pose proof (htypes := comp_mfix_types_comparison Γ Δ _ _
     mfix mfix' nds m1 hmfL hmfR hm resmfL resmfR eDefs hdefsS htyL htyR).
-  pose proof (hbridge := normal_ctx_bridge_fix_context wfΣ Γ Δ mfix mfix' hm
+  pose proof (hbridge := normal_ctx_bridge_fix_context_chain wfΣ Γ Δ mfix mfix' hm
     (wf_local_fix_context hwΓ hbodL) (wf_local_fix_context hwΔ hbodR)
-    htypes).
+    (All2_impl htypes (fun _ _ p => p.2))).
   pose proof (hblock := comp_mfix_comparison Γ Δ
     (fix_context mfix) (fix_context mfix') mfix mfix' nds m1 hmfL hmfR
     hm hbridge resmfL resmfR eDefs hdefsS htyL htyR hbodL hbodR).
-  pose proof (cCoFix := cumul_CoFix typing Σ Γ Conv mfix mfix' idx decl
-    hnth hwΓ hgL hgRΓ htyL hbodL htyRΓ hbodRΓ hwfL hwfRΓ hblock).
+  pose proof (cCoFix := cofix_up_assembly Σ wfΣ Γ mfix mfix' idx decl
+    hnth hwΓ hgL hgRΓ htyL hbodL htyRΓ hbodRΓ hwfL hwfRΓ
+    (All2_impl htypes (fun _ _ p => p.1)) hblock).
   exact (comp_spine_comparison Γ Δ nargs m2
     decl.(dtype) decl'.(dtype) TS TS' args args'
     (tCoFix mfix idx) (tCoFix mfix' idx) T B _ hspL hspR
@@ -4243,6 +4326,8 @@ Proof.
     comp_neutral_fix_comparison].
   all: try solve [apply comp_whnf_prim_comparison; [reflexivity|cbn; repeat split;
     first [assumption|apply comp_type_both_strict; assumption]]].
+  all: try solve [cbn [comp_mfix_comparison_sound]; refine (_, (_, _));
+    assumption].
   (* a neutral form read as a type *)
   1:{ eapply comp_type_of_neutral_both; [|exact IHh3].
       exact (normal_derivation_comp_neutral_nf h3). }
