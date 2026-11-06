@@ -1377,6 +1377,7 @@ Proof.
    { destruct ownPositive as [witness]. exact (decide_positive_type_using_total wfΣ hInj hHeads hNorm hComparison guards ownTypeGuards _ witness). }
    exact (try_origin_recursive_optional_cofix_total wfΣ hInj hHeads hNorm hComparison guards parent supported later later_total
      (el_compare_total wfΣ hInj hHeads hNorm hComparison guards parent supported later later_total)
+     (el_compare_total wfΣ hInj hHeads hNorm hComparison (fun _ _ _ _ _ _ _ _ => None) parent supported later later_total)
      ds idx args ds' idx' args' spine spine' heads value nonproof leftType rightType
      (guarded_opaque_cofix_spine_total guards _ _ _ parent.(origin_request).(problem_left_typed) ds idx args spine)
      (guarded_opaque_cofix_spine_total guards _ _ _ parent.(origin_request).(problem_right_typed) ds' idx' args' spine') no_recursive).
