@@ -127,88 +127,81 @@ End Components.
 
 Section Definitions.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
-  (hInj : ∥ Property1 Σ ∥) (hHeads : ∥ DeclarativeNeutralInjectivity Σ ∥) (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥).
+  (hInj : ∥ Property1 Σ ∥) (hHeads : ∥ DeclarativeNeutralInjectivity Σ ∥) (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
+  (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥).
 Context (parent : origin_view_problem (Σ := Σ)) (Γ Δ : context)
   (supported : origin_forest_supported parent)
   (leftSupported : view_problem_supported parent.(origin_request))
   (rightSupported : view_problem_supported (origin_problem parent.(request_origin)))
   (later : forall child, origin_forest_lt child parent -> option (retained_view_result child.(origin_request)))
-  (later_total : forall child lower, later child lower <> None).
+  (later_total : forall child lower, later child lower <> None)
+  (el_total_plain : forall st below accessible,
+    el_compare wfΣ hInj hHeads hNorm hComparison (fun _ _ _ _ _ _ _ _ => None) parent supported later
+      st below accessible <> None).
 
-Lemma try_origin_def_types_total Ξ Ξ' (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥) ds ds'
+Lemma try_origin_def_chains_total Ξ Ξ' (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥) ds ds'
     (covered : retained_mfix_covered parent.(origin_request) Γ Ξ ds)
     (ownCovered : retained_mfix_covered (origin_problem parent.(request_origin)) Δ Ξ' ds')
-    (frames : recursive_frames_agree ds ds' = true)
+    (frames : recursive_frames_relevant ds ds' = true)
     (htypes : ∥ All (on_def_type (lift_typing1 (typing Σ)) Γ) ds ∥)
-    (htypes' : ∥ All (on_def_type (lift_typing1 (typing Σ)) Γ) ds' ∥)
     (ownTypes : ∥ All (on_def_type (lift_typing1 (typing Σ)) Δ) ds' ∥) :
- try_origin_def_types wfΣ hInj hNorm parent Γ Δ supported leftSupported rightSupported later
-   Ξ Ξ' contexts ds ds' covered ownCovered frames htypes htypes' ownTypes <> None.
+ try_origin_def_chains wfΣ hInj hHeads hNorm hComparison parent Γ Δ supported later
+   Ξ Ξ' contexts ds ds' covered ownCovered frames htypes ownTypes <> None.
 Proof.
- revert ds' covered ownCovered frames htypes htypes' ownTypes.
- induction ds as [|d ds IH]; intros ds' covered ownCovered frames htypes htypes' ownTypes;
+ revert ds' covered ownCovered frames htypes ownTypes.
+ induction ds as [|d ds IH]; intros ds' covered ownCovered frames htypes ownTypes;
    destruct ds' as [|d' ds']; try discriminate frames.
- - cbn [try_origin_def_types]. discriminate.
- - cbn [try_origin_def_types].
+ - cbn [try_origin_def_chains]. discriminate.
+ - cbn [try_origin_def_chains].
    repeat (cbv beta iota zeta; first
-   [ lazymatch goal with |- context [later ?child ?lower] =>
+   [ lazymatch goal with |- context [el_compare ?w ?i ?h ?n ?c ?g ?p ?sp ?nx ?st ?b ?acc] =>
        let answer := fresh "answer" in let computed := fresh "computed" in
-       destruct (later child lower) as [answer|] eqn:computed;
-       [|exfalso; exact (later_total child lower computed)] end
+       destruct (el_compare w i h n c g p sp nx st b acc) as [answer|] eqn:computed;
+       [|exfalso; exact (el_total_plain st b acc computed)] end
    | lazymatch goal with
-     | |- context [try_origin_def_types ?w ?inj ?norm ?p ?g ?dd ?support ?sl ?sr ?next ?x ?y ?ctx
-         ?xs ?ys ?cl ?cr ?fr ?ht ?hr ?ho] =>
+     | |- context [try_origin_def_chains ?w ?i ?h ?n ?c ?p ?g ?dd ?sp ?nx ?x ?y ?ctx ?xs ?ys ?cl ?cr ?fr ?ht ?ho] =>
        let answer := fresh "answer" in let computed := fresh "computed" in
-       destruct (try_origin_def_types w inj norm p g dd support sl sr next x y ctx xs ys cl cr fr ht hr ho)
+       destruct (try_origin_def_chains w i h n c p g dd sp nx x y ctx xs ys cl cr fr ht ho)
          as [answer|] eqn:computed;
-       [|exfalso; exact (IH ys cl cr fr ht hr ho computed)] end
-   | lazymatch goal with |- context [retained_value_decision ?q ?value ?answer] =>
-       destruct (retained_value_decision q value answer) end
-   | progress cbn [option_map]
+       [|exfalso; exact (IH ys cl cr fr ht ho computed)] end
    | lazymatch goal with |- context [match ?answer with _ => _ end] => destruct answer end
    ]); discriminate.
 Qed.
 
 Section Bodies.
 Context (mfix mfix' : mfixpoint)
-  (ccfix : ∥ cumul_ctx Σ (Γ ,,, fix_context mfix) (Γ ,,, fix_context mfix') ∥)
-  (hwfix : ∥ wf_local Σ (Γ ,,, fix_context mfix) ∥)
-  (elen : #|fix_context mfix'| = #|fix_context mfix|)
   (bodyContexts : ∥ EC.ctx_moves (Σ := Σ) (Γ ,,, fix_context mfix) (Δ ,,, fix_context mfix') ∥).
-Lemma try_origin_def_bodies_total (ds ds' : mfixpoint)
+Lemma try_origin_def_chain_bodies_total (ds ds' : mfixpoint)
     (covered : retained_mfix_covered parent.(origin_request) Γ (fix_context mfix) ds)
     (ownCovered : retained_mfix_covered (origin_problem parent.(request_origin)) Δ (fix_context mfix') ds')
-    (frames : recursive_frames_agree ds ds' = true)
-    (relation : ∥ definition_type_relation Γ ds ds' ∥)
+    (frames : recursive_frames_relevant ds ds' = true)
     (htypes : ∥ All (on_def_type (lift_typing1 (typing Σ)) Γ) ds ∥)
-    (hbodies : ∥ All (on_def_body (lift_typing1 (typing Σ))
-      (fix_context mfix) Γ) ds ∥)
-    (hbodies' : ∥ All (on_def_body (lift_typing1 (typing Σ))
-      (fix_context mfix') Γ) ds' ∥)
+    (hbodies : ∥ All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix) Γ) ds ∥)
+    (rightBodies : ∥ All2 (fun d d' => typing Σ (Γ ,,, fix_context mfix) d'.(dbody)
+      (lift0 #|fix_context mfix| d.(dtype))) ds ds' ∥)
     (ownTypes : ∥ All (on_def_type (lift_typing1 (typing Σ)) Δ) ds' ∥)
-    (ownBodies : ∥ All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix') Δ) ds' ∥)
- :
- try_origin_def_bodies wfΣ hInj hNorm parent Γ Δ supported leftSupported rightSupported later
-   mfix mfix' ccfix hwfix elen bodyContexts ds ds' covered ownCovered frames relation
-   htypes hbodies hbodies' ownTypes ownBodies <> None.
+    (ownBodies : ∥ All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix') Δ) ds' ∥) :
+ try_origin_def_chain_bodies wfΣ hInj hNorm parent Γ Δ supported leftSupported rightSupported later
+   mfix mfix' bodyContexts ds ds' covered ownCovered frames htypes hbodies rightBodies
+   ownTypes ownBodies <> None.
 Proof.
- revert ds' covered ownCovered frames relation htypes hbodies hbodies' ownTypes ownBodies.
- induction ds as [|d ds IH]; intros ds' covered ownCovered frames relation htypes hbodies hbodies' ownTypes ownBodies;
+ revert ds' covered ownCovered frames htypes hbodies rightBodies ownTypes ownBodies.
+ induction ds as [|d ds IH]; intros ds' covered ownCovered frames htypes hbodies rightBodies ownTypes ownBodies;
    destruct ds' as [|d' ds']; try discriminate frames.
- - cbn [try_origin_def_bodies]. discriminate.
- - cbn [try_origin_def_bodies].
+ - cbn [try_origin_def_chain_bodies]. discriminate.
+ - cbn [try_origin_def_chain_bodies].
    repeat (cbv beta iota zeta; first
    [ lazymatch goal with |- context [later ?child ?lower] =>
        let answer := fresh "answer" in let computed := fresh "computed" in
        destruct (later child lower) as [answer|] eqn:computed;
        [|exfalso; exact (later_total child lower computed)] end
    | lazymatch goal with
-     | |- context [try_origin_def_bodies ?w ?inj ?norm ?p ?g ?dd ?support ?sl ?sr ?next ?mf ?mf' ?cc ?hw ?len ?bctx
-         ?xs ?ys ?cl ?cr ?fr ?rel ?ht ?hb ?hb' ?ot ?ob] =>
+     | |- context [try_origin_def_chain_bodies ?w ?i ?n ?p ?g ?dd ?sp ?sl ?sr ?nx ?mf ?mf' ?bc
+         ?xs ?ys ?cl ?cr ?fr ?ht ?hb ?rb ?ot ?ob] =>
        let answer := fresh "answer" in let computed := fresh "computed" in
-       destruct (try_origin_def_bodies w inj norm p g dd support sl sr next mf mf' cc hw len bctx
-         xs ys cl cr fr rel ht hb hb' ot ob) as [answer|] eqn:computed;
-       [|exfalso; exact (IH ys cl cr fr rel ht hb hb' ot ob computed)] end
+       destruct (try_origin_def_chain_bodies w i n p g dd sp sl sr nx mf mf' bc xs ys cl cr fr ht hb rb ot ob)
+         as [answer|] eqn:computed;
+       [|exfalso; exact (IH ys cl cr fr ht hb rb ot ob computed)] end
    | lazymatch goal with |- context [retained_value_decision ?q ?value ?answer] =>
        destruct (retained_value_decision q value answer) end
    | progress cbn [option_map]
@@ -220,44 +213,44 @@ End Definitions.
 
 Section Blocks.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
-  (hInj : ∥ Property1 Σ ∥) (hHeads : ∥ DeclarativeNeutralInjectivity Σ ∥) (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥).
-Lemma try_origin_recursive_definitions_total (parent : origin_view_problem (Σ := Σ)) Γ Δ ds ds'
+  (hInj : ∥ Property1 Σ ∥) (hHeads : ∥ DeclarativeNeutralInjectivity Σ ∥) (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
+  (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥).
+Lemma try_origin_recursive_chains_total (parent : origin_view_problem (Σ := Σ)) Γ Δ ds ds'
     (supported : origin_forest_supported parent)
     (later : forall child, origin_forest_lt child parent -> option (retained_view_result child.(origin_request)))
     (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥)
     (covered : retained_mfix_covered parent.(origin_request) Γ (fix_context ds) ds)
     (ownCovered : retained_mfix_covered (origin_problem parent.(request_origin)) Δ (fix_context ds') ds')
-    (frames : recursive_frames_agree ds ds' = true)
+    (frames : recursive_frames_relevant ds ds' = true)
     (hwfix : ∥ wf_local Σ (Γ ,,, fix_context ds) ∥)
     (hwfix' : ∥ wf_local Σ (Γ ,,, fix_context ds') ∥)
     (htypes : ∥ All (on_def_type (lift_typing1 (typing Σ)) Γ) ds ∥)
-    (htypes' : ∥ All (on_def_type (lift_typing1 (typing Σ)) Γ) ds' ∥)
     (hbodies : ∥ All (on_def_body (lift_typing1 (typing Σ)) (fix_context ds) Γ) ds ∥)
     (hbodies' : ∥ All (on_def_body (lift_typing1 (typing Σ)) (fix_context ds') Γ) ds' ∥)
     (ownTypes : ∥ All (on_def_type (lift_typing1 (typing Σ)) Δ) ds' ∥)
     (ownBodies : ∥ All (on_def_body (lift_typing1 (typing Σ)) (fix_context ds') Δ) ds' ∥)
-    (later_total : forall child lower, later child lower <> None) :
- try_origin_recursive_definitions wfΣ hInj hNorm parent Γ Δ ds ds' supported later contexts
-   covered ownCovered frames hwfix hwfix' htypes htypes' hbodies hbodies' ownTypes ownBodies <> None.
+    (later_total : forall child lower, later child lower <> None)
+    (el_total_plain : forall st below accessible,
+    el_compare wfΣ hInj hHeads hNorm hComparison (fun _ _ _ _ _ _ _ _ => None) parent supported later
+      st below accessible <> None) :
+ try_origin_recursive_chains wfΣ hInj hHeads hNorm hComparison parent Γ Δ ds ds' supported later contexts
+   covered ownCovered frames hwfix hwfix' htypes hbodies hbodies' ownTypes ownBodies <> None.
 Proof.
- unfold try_origin_recursive_definitions.
+ unfold try_origin_recursive_chains.
  repeat (cbv beta iota zeta; first
  [ lazymatch goal with
-   | |- context [try_origin_def_types ?w ?inj ?norm ?p ?g ?dd ?support ?sl ?sr ?next ?x ?y ?ctx
-       ?xs ?ys ?cl ?cr ?fr ?ht ?hr ?ho] =>
+   | |- context [try_origin_def_chains ?w ?i ?h ?n ?c ?p ?g ?dd ?sp ?nx ?x ?y ?ctx ?xs ?ys ?cl ?cr ?fr ?ht ?ho] =>
      let answer := fresh "answer" in let computed := fresh "computed" in
-     destruct (try_origin_def_types w inj norm p g dd support sl sr next x y ctx xs ys cl cr fr ht hr ho)
+     destruct (try_origin_def_chains w i h n c p g dd sp nx x y ctx xs ys cl cr fr ht ho)
        as [answer|] eqn:computed;
-     [|exfalso; exact (try_origin_def_types_total w inj norm p g dd support sl sr next later_total
-        x y ctx xs ys cl cr fr ht hr ho computed)] end
+     [|exfalso; revert computed; apply try_origin_def_chains_total; assumption] end
  | lazymatch goal with
-   | |- context [try_origin_def_bodies ?w ?inj ?norm ?p ?g ?dd ?support ?sl ?sr ?next ?mf ?mf' ?cc ?hw ?len ?bctx
-       ?xs ?ys ?cl ?cr ?fr ?rel ?ht ?hb ?hb' ?ot ?ob] =>
+   | |- context [try_origin_def_chain_bodies ?w ?i ?n ?p ?g ?dd ?sp ?sl ?sr ?nx ?mf ?mf' ?bc
+       ?xs ?ys ?cl ?cr ?fr ?ht ?hb ?rb ?ot ?ob] =>
      let answer := fresh "answer" in let computed := fresh "computed" in
-     destruct (try_origin_def_bodies w inj norm p g dd support sl sr next mf mf' cc hw len bctx
-       xs ys cl cr fr rel ht hb hb' ot ob) as [answer|] eqn:computed;
-     [|exfalso; exact (try_origin_def_bodies_total w inj norm p g dd support sl sr next later_total
-        mf mf' cc hw len bctx xs ys cl cr fr rel ht hb hb' ot ob computed)] end
+     destruct (try_origin_def_chain_bodies w i n p g dd sp sl sr nx mf mf' bc xs ys cl cr fr ht hb rb ot ob)
+       as [answer|] eqn:computed;
+     [|exfalso; revert computed; apply try_origin_def_chain_bodies_total; assumption] end
  | lazymatch goal with |- context [match ?answer with _ => _ end] => destruct answer end
  ]); discriminate.
 Qed.
@@ -382,13 +375,16 @@ Lemma try_origin_recursive_block_total (parent : origin_view_problem (Σ := Σ))
     (supported : origin_forest_supported parent)
     (later : forall child, origin_forest_lt child parent -> option (retained_view_result child.(origin_request)))
     (later_total : forall child lower, later child lower <> None)
+    (el_total_plain : forall st below accessible,
+    el_compare wfΣ hInj hHeads hNorm hComparison (fun _ _ _ _ _ _ _ _ => None) parent supported later
+      st below accessible <> None)
     (coinductive : bool) idx idx' A s R sr
     (ht : ∥ typing Σ Γ (if coinductive then tCoFix ds idx else tFix ds idx) A ∥)
     (hu : ∥ typing Σ Γ (if coinductive then tCoFix ds' idx' else tFix ds' idx') A ∥)
     (hs : ∥ typing Σ Γ A (tSort s) ∥)
     (own : ∥ typing Σ Δ (if coinductive then tCoFix ds' idx' else tFix ds' idx') R ∥)
     (ownSort : ∥ typing Σ Δ R (tSort sr) ∥) :
- try_origin_recursive_block wfΣ hInj hNorm parent Γ Δ ds ds' args args' contexts covered ownCovered supported later
+ try_origin_recursive_block wfΣ hInj hHeads hNorm hComparison parent Γ Δ ds ds' args args' contexts covered ownCovered supported later
    (if coinductive then tCoFix ds idx else tFix ds idx) (if coinductive then tCoFix ds' idx' else tFix ds' idx')
    A s R sr ht hu hs own ownSort <> None.
 Proof.
@@ -405,13 +401,12 @@ Proof.
  all: eapply boolean_check_progress; [apply eqb_refl|intro rightCheck].
  all: repeat (cbv beta iota zeta; first
  [ lazymatch goal with
-   | |- context [try_origin_recursive_definitions ?w ?inj ?norm ?p ?g ?dd ?xs ?ys ?support ?next ?ctx
-       ?cl ?cr ?fr ?hw ?hw' ?ht ?ht' ?hb ?hb' ?ot ?ob] =>
+   | |- context [try_origin_recursive_chains ?w ?i ?h ?n ?c ?p ?g ?dd ?xs ?ys ?sp ?nx ?ctx
+       ?cl ?cr ?fr ?hw ?hw' ?ht ?hb ?hb' ?ot ?ob] =>
      let answer := fresh "answer" in let computed := fresh "computed" in
-     destruct (try_origin_recursive_definitions w inj norm p g dd xs ys support next ctx cl cr fr hw hw' ht ht' hb hb' ot ob)
+     destruct (try_origin_recursive_chains w i h n c p g dd xs ys sp nx ctx cl cr fr hw hw' ht hb hb' ot ob)
        as [answer|] eqn:computed;
-     [|exfalso; exact (try_origin_recursive_definitions_total w inj norm p g dd xs ys support next ctx
-         cl cr fr hw hw' ht ht' hb hb' ot ob later_total computed)] end
+     [|exfalso; revert computed; apply try_origin_recursive_chains_total; assumption] end
  | lazymatch goal with |- context [match ?answer with _ => _ end] => destruct answer end
  ]); discriminate.
 Qed.
@@ -427,6 +422,9 @@ Lemma try_compare_origin_recursive_walks_total (guards : typed_view_attempt (Σ 
     (later_total : forall child lower, later child lower <> None)
     (el_total : forall st below accessible,
       el_compare wfΣ hInj hHeads hNorm hComparison guards parent supported later st below accessible <> None)
+    (el_total_plain : forall st below accessible,
+    el_compare wfΣ hInj hHeads hNorm hComparison (fun _ _ _ _ _ _ _ _ => None) parent supported later
+      st below accessible <> None)
     (coinductive : bool) idx idx'
     (leftHead : head parent.(origin_request).(problem_left) =
       if coinductive then tCoFix ds idx else tFix ds idx)
@@ -445,7 +443,7 @@ Proof.
    lazymatch goal with |- el_compare _ _ _ _ _ _ _ _ _ ?st ?b ?acc <> _ => exact (el_total st b acc) end.
  - intros A0 s0 R0 sr0 headL headR hs own ownSort. cbv beta.
    revert headL headR own. rewrite leftHead, rightHead. intros headL headR own.
-   eapply try_origin_recursive_block_total; exact later_total.
+   apply try_origin_recursive_block_total; assumption.
  - rewrite leftHead. destruct coinductive; exact I.
  - exact same_heads.
 Qed.
@@ -470,6 +468,9 @@ Lemma try_origin_recursive_optional_fix_total (guards : typed_view_attempt (Σ :
     (later_total : forall child lower, later child lower <> None)
     (el_total : forall st below accessible,
       el_compare wfΣ hInj hHeads hNorm hComparison guards parent supported later st below accessible <> None)
+    (el_total_plain : forall st below accessible,
+      el_compare wfΣ hInj hHeads hNorm hComparison (fun _ _ _ _ _ _ _ _ => None) parent supported later
+        st below accessible <> None)
     ds idx args ds' idx' args'
     (leftSpine : decompose_app parent.(origin_request).(problem_left) = (tFix ds idx,args))
     (rightSpine : decompose_app parent.(origin_request).(problem_right) = (tFix ds' idx',args'))
@@ -491,7 +492,7 @@ Proof.
      as [answer|] eqn:computed;
    [cbn [option_map]; discriminate|exfalso;
     eapply (try_compare_origin_recursive_walks_total w inj hd norm cmp g p xs as0 ys as1 argsL argsR cl cr support next
-      later_total el_total false idx idx');
+      later_total el_total el_total_plain false idx idx');
     [unfold head; rewrite leftSpine; reflexivity
     |unfold head; rewrite rightSpine; reflexivity
     |exact same_heads|exact computed]]
@@ -529,6 +530,9 @@ Lemma try_origin_recursive_optional_cofix_total (guards : typed_view_attempt (Σ
     (later_total : forall child lower, later child lower <> None)
     (el_total : forall st below accessible,
       el_compare wfΣ hInj hHeads hNorm hComparison guards parent supported later st below accessible <> None)
+    (el_total_plain : forall st below accessible,
+      el_compare wfΣ hInj hHeads hNorm hComparison (fun _ _ _ _ _ _ _ _ => None) parent supported later
+        st below accessible <> None)
     ds idx args ds' idx' args'
     (leftSpine : decompose_app parent.(origin_request).(problem_left) = (tCoFix ds idx,args))
     (rightSpine : decompose_app parent.(origin_request).(problem_right) = (tCoFix ds' idx',args'))
@@ -563,7 +567,7 @@ Proof.
      as [answer|] eqn:computed;
    [|exfalso;
     eapply (try_compare_origin_recursive_walks_total w inj hd norm cmp g p xs as0 ys as1 argsL argsR cl cr support next
-      later_total el_total true idx idx');
+      later_total el_total el_total_plain true idx idx');
     [unfold head; rewrite leftSpine; reflexivity
     |unfold head; rewrite rightSpine; reflexivity
     |exact same_heads|exact computed]]
