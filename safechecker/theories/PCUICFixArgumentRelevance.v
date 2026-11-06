@@ -16,7 +16,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst PCUICTy
   PCUICAnnotatedSpine PCUICAlphaAdmissible PCUICWfUniverses PCUICSubslet.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormalInjectivity PCUICComputationalNormalSound
   PCUICNormalComplete PCUICChainCollapse.
-From MetaRocq.PCUIC Require Import PCUICConversionChain PCUICAnnotatedTypingUnique.
+From MetaRocq.PCUIC Require Import PCUICConversionChain PCUICAnnotatedTypingUnique PCUICConversionBoundary.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -61,14 +61,20 @@ Proof.
 Qed.
 
 Lemma check_one_fix_binder d m :
-  check_one_fix d = Some m -> ∑ na, telescope_binder d.(rarg) d.(dtype) = Some na.
+  check_one_fix d = Some m -> ∑ na, telescope_binder d.(rarg) (strip_up d.(dtype)) = Some na.
 Proof.
   destruct d; unfold check_one_fix; cbn.
-  destruct (decompose_prod_assum [] dtype) as [ctx ty] eqn:dec.
+  destruct (decompose_prod_assum [] (strip_up dtype)) as [ctx ty] eqn:dec.
   destruct (nth_error (List.rev (smash_context [] ctx)) rarg) as [decl|] eqn:nth; [|discriminate].
   intros _. apply telescope_binder_assumptions. rw dec /=.
   apply nth_error_Some_length in nth. rw List.length_rev smash_context_length /= in nth. lia.
 Qed.
+
+(** A binder found in a type is found in its stripped form: such a type is
+    a product or a local definition, so it has no lift at its root. *)
+Lemma telescope_binder_strip_up k t na :
+  telescope_binder k t = Some na -> telescope_binder k (strip_up t) = Some na.
+Proof. now destruct t. Qed.
 
 Lemma map_option_out_selected {A B} (f : A -> option B) l l' i x :
   map_option_out (map f l) = Some l' -> nth_error l i = Some x -> ∑ y, f x = Some y.
@@ -83,7 +89,7 @@ Qed.
 
 Lemma wf_fixpoint_binder {Σ0 : global_env} {mfix idx d} :
   wf_fixpoint Σ0 mfix -> nth_error mfix idx = Some d ->
-  ∑ na, telescope_binder d.(rarg) d.(dtype) = Some na.
+  ∑ na, telescope_binder d.(rarg) (strip_up d.(dtype)) = Some na.
 Proof.
   unfold wf_fixpoint, wf_fixpoint_gen. cbv zeta. move/andP => [_ checks] selected.
   destruct (map_option_out (map check_one_fix mfix)) as [l|] eqn:out; [|discriminate checks].
@@ -160,6 +166,18 @@ Proof using wfΣ gc pc pst gcc.
   - exact (IH s0 h).
 Qed.
 
+(** A type is related by lowering steps to its stripped form, which is a
+    type too. *)
+Lemma strip_up_chain {Γ D s} :
+  typing Σ Γ D (tSort s) -> ∑ s', typing Σ Γ (strip_up D) (tSort s') × Chain Σ Γ D (strip_up D).
+Proof using Type.
+  clear wfΣ hInj hHeads hNorm.
+  induction D in s |- *; intros sorted; cbn [strip_up]; try (exists s; split; [exact sorted|apply chain_nil]).
+  destruct (inversion_tUp sorted) as (code & target & order).
+  destruct (IHD _ code) as [s1 [stripped ch]].
+  exists s1. split; [exact stripped|]. exact (chain_lower code target order ch).
+Qed.
+
 Lemma annotated_prod_inversion {Γ na sA sB A B U} :
   typing Σ Γ (tProd na sA sB A B) U ->
   lift_typing typing Σ Γ (j_vass_s na A sA) × typing Σ (Γ ,, vass na sA A) B (tSort sB).
@@ -206,7 +224,7 @@ Qed.
 
 Theorem fix_argument_relevance {Γ mfix idx args T d a Targ na} :
   typing Σ Γ (mkApps (tFix mfix idx) args) T -> nth_error mfix idx = Some d ->
-  telescope_binder d.(rarg) d.(dtype) = Some na -> nth_error args d.(rarg) = Some a ->
+  telescope_binder d.(rarg) (strip_up d.(dtype)) = Some na -> nth_error args d.(rarg) = Some a ->
   typing Σ Γ a.(aa_arg) Targ ->
   ∑ s, typing Σ Γ Targ (tSort s) × isSortRel s na.(binder_relevance).
 Proof using wfΣ hInj hNorm gc pc pst gcc.
@@ -214,8 +232,9 @@ Proof using wfΣ hInj hNorm gc pc pst gcc.
   destruct (annotated_mkApps_head typed) as [V head].
   destruct (annotated_fix_inversion head) as [d' [s [declared' [at_type [sorted _]]]]].
   rw declared in declared'. injection declared' as <-.
-  exact (spine_binder_relevance args Γ _ _ _ s _ na a Targ T typed at_type sorted
-    (chain_nil _ _ _) binder selected argument).
+  destruct (strip_up_chain sorted) as [s' [stripped ch]].
+  exact (spine_binder_relevance args Γ _ _ _ s' _ na a Targ T typed at_type stripped
+    ch binder selected argument).
 Qed.
 
 Lemma sort_relevance_unique {Γ A s s'} :
@@ -231,7 +250,7 @@ Qed.
 Theorem fix_argument_binder {Γ mfix idx args T d a Targ s} :
   typing Σ Γ (mkApps (tFix mfix idx) args) T -> nth_error mfix idx = Some d ->
   nth_error args d.(rarg) = Some a -> typing Σ Γ a.(aa_arg) Targ -> typing Σ Γ Targ (tSort s) ->
-  ∑ na, (telescope_binder d.(rarg) d.(dtype) = Some na) ×
+  ∑ na, (telescope_binder d.(rarg) (strip_up d.(dtype)) = Some na) ×
     (na.(binder_relevance) = relevance_of_sort s).
 Proof using wfΣ hInj hNorm gc pc pst gcc.
   intros typed declared selected argument sorted.
