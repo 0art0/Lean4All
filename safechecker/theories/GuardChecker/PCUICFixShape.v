@@ -3,6 +3,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases PCUICReflect
      PCUICAnnotationSkeleton PCUICNamelessDef.
 From MetaRocq.PCUIC Require Export PCUICFixObligation.
+From MetaRocq.PCUIC Require PCUICCumulativitySpec.
 
 (** * Recursor-shaped fixpoints
 

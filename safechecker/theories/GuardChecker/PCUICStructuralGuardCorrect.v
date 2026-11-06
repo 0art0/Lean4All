@@ -34,33 +34,50 @@ Qed.
 (** Raising a definition ([raise_def]) lifts the domain of its recursive
     argument, which the shape reads through [strip_up_s], and changes the
     codomain sorts around it, keeping their relevance, which is all
-    [sorted_prods] reads: the shape, hence the obligations, do not change. *)
+    [sorted_prods] reads: the shape, hence the obligations, do not change.
+    A let-in the raise crosses is kept, and the shape stops at it on both
+    sides. *)
 Lemma strip_prods_raise n s t t' :
   raise_rarg n s t = Some t' ->
-  exists Δ na sA sB A B,
+  (exists Δ na sA sB A B,
     strip_prods n t = Some (Δ, tProd na sA sB A B) /\
-    strip_prods n t' = Some (Δ, tProd na s sB (tUp sA s A) B).
+    strip_prods n t' = Some (Δ, tProd na s sB (tUp sA s A) B)) \/
+  (exists Δ na sb b B u T u',
+    strip_prods n t = Some (Δ, tLetIn na sb b B u T) /\
+    strip_prods n t' = Some (Δ, tLetIn na sb b B u' (tSort s))) \/
+  (strip_prods n t = None /\ strip_prods n t' = None).
 Proof.
-  revert t t'. induction n as [|n IH]; intros t t' h;
-    (destruct t; cbn in h; try discriminate h).
-  - injection h as <-. do 6 eexists. split; reflexivity.
-  - destruct Bool.eqb; [|discriminate h].
-    destruct (raise_rarg n s t2) eqn:e; cbn in h; [|discriminate h].
-    injection h as <-.
-    destruct (IH _ _ e) as (Δ & na' & sA' & sB' & A' & B' & e1 & e2).
-    eexists _, na', sA', sB', A', B'. cbn. rewrite e1 e2. split; reflexivity.
+  induction t in n, t' |- *; intros h; cbn in h; try discriminate h.
+  - destruct n as [|n].
+    + injection h as <-. left. do 6 eexists. split; reflexivity.
+    + destruct Bool.eqb; [|discriminate h].
+      destruct (raise_rarg n s t2) eqn:e; cbn in h; [|discriminate h].
+      injection h as <-.
+      destruct (IHt2 _ _ e) as [(Δ & na' & sA' & sB' & A' & B' & e1 & e2)
+        | [(Δ & na' & sb' & b' & B' & u & T & u' & e1 & e2) | [e1 e2]]].
+      * left. eexists _, na', sA', sB', A', B'. cbn. rewrite e1 e2. split; reflexivity.
+      * right; left. eexists _, na', sb', b', B', u, T, u'. cbn. rewrite e1 e2.
+        split; reflexivity.
+      * right; right. cbn. rewrite e1 e2. split; reflexivity.
+  - destruct (raise_rarg n s t3) eqn:e; cbn in h; [|discriminate h].
+    injection h as <-. destruct n as [|n].
+    + right; left. do 8 eexists. split; reflexivity.
+    + right; right. split; reflexivity.
 Qed.
 
 Lemma proprods_raise n s t t' m :
   raise_rarg n s t = Some t' -> proprods m t' = proprods m t /\ relprods m t' = relprods m t.
 Proof.
   revert n t t'. induction m as [|m IH]; intros n t t' h; [split; reflexivity|].
-  destruct n as [|n]; destruct t; cbn in h; try discriminate h.
-  - injection h as <-. split; reflexivity.
-  - destruct (Bool.eqb _ _) eqn:eb; [|discriminate h].
-    destruct (raise_rarg n s t2) eqn:e; cbn in h; [|discriminate h].
-    injection h as <-. apply Bool.eqb_prop in eb.
-    destruct (IH _ _ _ e) as [h1 h2]. cbn. rewrite h1 h2 eb. split; reflexivity.
+  destruct t; cbn in h; try discriminate h.
+  - destruct n as [|n].
+    + injection h as <-. split; reflexivity.
+    + destruct (Bool.eqb _ _) eqn:eb; [|discriminate h].
+      destruct (raise_rarg n s t2) eqn:e; cbn in h; [|discriminate h].
+      injection h as <-. apply Bool.eqb_prop in eb.
+      destruct (IH _ _ _ e) as [h1 h2]. cbn. rewrite h1 h2 eb. split; reflexivity.
+  - destruct (raise_rarg n s t3); cbn in h; [|discriminate h].
+    injection h as <-. split; reflexivity.
 Qed.
 
 Lemma def_shape_raise lk s d d' :
@@ -68,7 +85,9 @@ Lemma def_shape_raise lk s d d' :
 Proof.
   unfold raise_def. destruct (raise_rarg _ _ _) eqn:e; cbn; [|discriminate].
   intros [= <-].
-  destruct (strip_prods_raise _ _ _ _ e) as (Δ & na & sA & sB & A & B & e1 & e2).
+  destruct (strip_prods_raise _ _ _ _ e) as [(Δ & na & sA & sB & A & B & e1 & e2)
+    | [(Δ & na & sb & b & B & u & T & u' & e1 & e2) | [e1 e2]]].
+  2,3: unfold def_shape_lk; cbn -[sorted_prods]; rewrite e1 e2; reflexivity.
   assert (hs : forall b m, sorted_prods b m t = sorted_prods b m d.(dtype)).
   { intros [] m; unfold sorted_prods; apply (proprods_raise _ _ _ _ m e). }
   unfold def_shape_lk; cbn -[sorted_prods]. rewrite e1 e2. cbn -[sorted_prods].
