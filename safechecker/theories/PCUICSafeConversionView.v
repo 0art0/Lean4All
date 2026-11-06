@@ -4067,6 +4067,28 @@ Proof.
     exact (proj2 (proj2 (proj2 (requests certificate represented md id declared))) q component).
 Qed.
 
+Lemma retained_case_return_cert (parent : view_problem) ci pred c brs md id
+    (declared : declared_inductive Σ ci.(ci_ind) md id)
+    (nonproof : Sort.is_sprop parent.(problem_sort) = false)
+    (reduction : ∥ C.whred Σ parent.(problem_context) parent.(problem_left) (tCase ci pred c brs) ∥)
+    (neutral : ∥ C.whne Σ parent.(problem_context) (tCase ci pred c brs) ∥)
+    (type_value : parent.(problem_kind) = CompareValue ->
+      ∥ C.whnf Σ parent.(problem_context) parent.(problem_type) ∥)
+    (nonfunction : parent.(problem_kind) = CompareValue ->
+      match parent.(problem_type) with tProd _ _ _ _ _ | tUp _ _ _ => False | _ => True end)
+    (nonrecord : parent.(problem_kind) = CompareValue ->
+      forall i u args md id, parent.(problem_type) = tInd i u args ->
+      declared_inductive Σ i md id -> eta_record id = false) :
+  forall certificate, view_problem_represents parent certificate ->
+    exists n (ret : C.deep_type Σ (parent.(problem_context) ,,, case_predicate_context ci.(ci_ind) md id pred)
+      pred.(preturn) n pred.(psort)),
+      comparison_certificate_lt (pack_comparison_certificate ret) certificate.
+Proof.
+  intros certificate represented.
+  exact (proj1 (proj2 (retained_case_requests parent ci pred c brs nonproof reduction neutral
+    type_value nonfunction nonrecord certificate represented md id declared))).
+Qed.
+
 Lemma type_whnf_not_cofix Γ t n s (normal : C.deep_type_whnf Σ Γ t n s) :
   match decompose_app t with (tCoFix ds idx, args) => False | _ => True end.
 Proof.
@@ -4872,6 +4894,25 @@ Proof.
     (fun a a' A0 cc => (cc, cumul_typing w _ Conv a a' A0 cc))).
 Qed.
 
+Lemma case_return_chain_of_agreement {Γ ci ci' p p' c c' brs brs' md id T}
+    (einfo : ci' = ci)
+    (declared : declared_inductive Σ ci.(ci_ind) md id)
+    (hl : ∥ typing Σ Γ (tCase ci p c brs) T ∥)
+    (agreement : ∥ declarative_neutral_agree Σ Γ
+      (tCase ci p c brs) (tCase ci' p' c' brs') ∥) :
+    ∥ Chain Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p) p.(preturn) p'.(preturn) ∥.
+Proof.
+  subst ci'.
+  pose proof (case_predicate_cache wfΣ declared hl) as [cache].
+  destruct agreement as [agreement].
+  depelim agreement. apply sq.
+  match goal with
+  | pred : chain_predicate _ _ _ _ _ |- _ => pose proof pred.2.2.2 as chain
+  end.
+  rewrite <- (case_predicate_context_eq cache) in chain.
+  exact chain.
+Qed.
+
 Lemma case_returns_of_agreement {Γ ci ci' p p' c c' brs brs' md id T}
     (einfo : ci' = ci)
     (declared : declared_inductive Σ ci.(ci_ind) md id)
@@ -5377,6 +5418,23 @@ Proof.
     apply sq. split.
     + exact (All2_cons (ws, (l, (l', (hU _ ws l l', (annot, rarg))))) r).
     + exact (All2_cons body rb).
+Qed.
+
+(** Two chain related types, raised to the supremum of their sorts, are
+    convertible there, and their sorts have a common lower bound. *)
+Lemma case_raised_returns_of_chain {Ξ A B s s'}
+    (chain : ∥ Chain Σ Ξ A B ∥) (hA : ∥ typing Σ Ξ A (tSort s) ∥) (hB : ∥ typing Σ Ξ B (tSort s') ∥) :
+  ∥ cumulSpec0 typing Σ Ξ Conv (tUp s (Sort.sup s s') A) (tUp s' (Sort.sup s s') B)
+      (tSort (Sort.sup s s')) ∥ *
+  ∥ ∑ c, leq_sort (global_ext_constraints Σ) c s × leq_sort (global_ext_constraints Σ) c s' ∥.
+Proof.
+  pose proof wfΣ as [w]. pose proof hNorm as [normalizes].
+  pose proof hInj as [injective]. pose proof hComparison as [heads].
+  destruct chain as [link], hA as [hA], hB as [hB].
+  destruct (EC.chain_upper_conversion w normalizes injective heads link hA hB) as [[c0 [lc lc']] hU].
+  pose proof (ws := wf_sort_sup (typing_wf_sort w hA) (typing_wf_sort w hB)).
+  destruct (leq_sort_sup_of_common _ c0 _ _ lc lc') as [l l'].
+  split; apply sq; [exact (hU _ ws l l')|exact (c0; (lc, lc'))].
 Qed.
 
 (** Context moves along the fix contexts of two blocks whose types are
@@ -13501,14 +13559,18 @@ Let Γ := parent.(origin_request).(problem_context).
 Let Δ := parent.(request_origin).(origin_context).
 Context
   (instances : cmp_universe_instance (compare_universe Σ Conv) p.(puinst) p'.(puinst))
-  (sorts : compare_sort Σ Conv p.(psort) p'.(psort))
+  (relevances : relevance_of_sort p.(psort) = relevance_of_sort p'.(psort))
   (ht : ∥ typing Σ Γ (tCase ci p c sourceBranches) parent.(origin_request).(problem_type) ∥)
   (hu : ∥ typing Σ Γ (tCase ci p' c' sourceBranches') parent.(origin_request).(problem_type) ∥)
   (indices : ∥ cumul_ctx_inst (typed_cumul (Σ := Σ)) Γ
       (p.(pparams) ++ p.(pindices)) (p'.(pparams) ++ p'.(pindices))
       (List.rev (ind_telescope md id p.(puinst))) ∥)
-  (returns : ∥ cumulSpec0 typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p)
-      Conv p.(preturn) p'.(preturn) (tSort p.(psort)) ∥)
+  (moved : forall i cdecl br br',
+      ∥ declared_constructor Σ (ci.(ci_ind), i) md id cdecl ∥ ->
+      ∥ branch_judgement (Σ := Σ) Γ ci md id p p.(psort) (PCUICNormalSyntax.case_predicate_term ci md id p) i cdecl br ∥ ->
+      ∥ branch_judgement (Σ := Σ) Γ ci md id p' p'.(psort) (PCUICNormalSyntax.case_predicate_term ci md id p') i cdecl br' ∥ ->
+      ∥ typing Σ (Γ ,,, (case_branch_type ci.(ci_ind) md id p' br' (PCUICNormalSyntax.case_predicate_term ci md id p') i cdecl).1) br'.(bbody) (case_branch_type ci.(ci_ind) md id p' br' (PCUICNormalSyntax.case_predicate_term ci md id p') i cdecl).2 ∥ ->
+      ∥ typing Σ (Γ ,,, (case_branch_type ci.(ci_ind) md id p br (PCUICNormalSyntax.case_predicate_term ci md id p) i cdecl).1) br'.(bbody) (case_branch_type ci.(ci_ind) md id p br (PCUICNormalSyntax.case_predicate_term ci md id p) i cdecl).2 ∥)
   (supported : origin_forest_supported parent)
   (later : forall child, origin_forest_lt child parent -> option (retained_view_result child.(origin_request))).
 
@@ -13541,8 +13603,7 @@ Proof.
    pose (q := {| problem_context := Γ ,,, cbty.1; problem_left := br.(bbody);
      problem_right := br'.(bbody); problem_type := cbty.2; problem_sort := p.(psort);
      problem_kind := CompareValue; problem_left_typed := (branch_body_typing judgeL).1;
-     problem_right_typed := branch_body_moved_dep wfΣ hInj hHeads hNorm instances sorts declared ht hu indices returns
-       judgeL judgeR (branch_body_typing judgeR).1;
+     problem_right_typed := moved n cd br br' declared judgeL judgeR (branch_body_typing judgeR).1;
      problem_type_sorted := (branch_body_typing judgeL).2.1 |}).
    assert (contexts : ∥ EC.ctx_moves (Σ := Σ) (Γ ,,, cbty.1) (Δ ,,, ownCbty.1) ∥).
    { destruct declared as [declared].
@@ -13556,7 +13617,7 @@ Proof.
      destruct wfΣ as [w]. apply sq.
      exact (EC.ctx_moves_trans (EC.ctx_moves_of_conv w wfLeft wfRight branches) extended). }
    pose (origin := @Build_view_problem_origin q (Δ ,,, ownCbty.1) ownCbty.2 p'.(psort)
-     (branch_body_typing judgeOwn).1 (branch_body_typing judgeOwn).2.1 contexts (origin_sorts_compare sorts)).
+     (branch_body_typing judgeOwn).1 (branch_body_typing judgeOwn).2.1 contexts relevances).
    pose (child := {| origin_request := q; request_origin := origin |}).
    assert (lower : origin_forest_lt child parent).
    { assert (left_supported : view_problem_supported parent.(origin_request)).
@@ -13587,184 +13648,6 @@ Proof.
    exact (sq (existT _ (_ :: types) (All3_cons compared tail))).
 Defined.
 End OriginCaseBranches.
-
-Definition try_compare_origin_cases (guards : typed_view_attempt) parent ci p c brs p' c' brs' md id
-    (shape : parent.(origin_request).(problem_left) = tCase ci p c brs)
-    (right_shape : parent.(origin_request).(problem_right) = tCase ci p' c' brs')
-    (declared : declared_inductive Σ ci.(ci_ind) md id)
-    (instances : cmp_universe_instance (compare_universe Σ Conv) p.(puinst) p'.(puinst))
-    (sorts : compare_sort Σ Conv p.(psort) p'.(psort))
-    (lengths : #|brs'| = #|brs|)
-    (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false)
-    (positive : parent.(origin_request).(problem_kind) = CompareValue ->
-      ∥ declarative_positive_type Σ parent.(origin_request).(problem_context) parent.(origin_request).(problem_type) ∥)
-    (own_positive : parent.(origin_request).(problem_kind) = CompareValue ->
-      ∥ declarative_positive_type Σ parent.(request_origin).(origin_context) parent.(request_origin).(origin_type) ∥)
-    (neutralL : ∥ C.whne Σ parent.(origin_request).(problem_context) (tCase ci p c brs) ∥)
-    (neutralOwn : ∥ C.whne Σ parent.(request_origin).(origin_context) (tCase ci p' c' brs') ∥)
-    (supported : origin_forest_supported parent)
-    (later : forall child, origin_forest_lt child parent -> option (retained_view_result child.(origin_request))) :
-  option (recursive_comparison_result parent.(origin_request).(problem_context)
-    parent.(origin_request).(problem_left) parent.(origin_request).(problem_right) parent.(origin_request).(problem_type)).
-Proof.
- pose (Γ := parent.(origin_request).(problem_context)).
- pose (Δ := parent.(request_origin).(origin_context)).
- pose proof parent.(origin_request).(problem_left_typed) as ht. rewrite shape in ht.
- pose proof parent.(origin_request).(problem_right_typed) as hu. rewrite right_shape in hu.
- pose proof parent.(request_origin).(origin_right_typed) as own. rewrite right_shape in own.
- assert (left_supported : view_problem_supported parent.(origin_request)).
- { destruct supported as [[cert [l [r [eq [hl hr]]]]]]. exact (sq (existT _ l hl)). }
- assert (right_supported : view_problem_supported (origin_problem parent.(request_origin))).
- { destruct supported as [[cert [l [r [eq [hl hr]]]]]]. exact (sq (existT _ r hr)). }
- assert (own_nonproof : Sort.is_sprop parent.(request_origin).(origin_sort) = false).
- { rewrite origin_relevance. exact nonproof. }
- assert (traceL : ∥ C.whred Σ Γ parent.(origin_request).(problem_left) (tCase ci p c brs) ∥).
- { rewrite <- shape. exact (sq (C.dn_red_refl Σ _ _)). }
- assert (traceR : ∥ C.whred Σ Δ parent.(origin_request).(problem_right) (tCase ci p' c' brs') ∥).
- { rewrite <- right_shape. exact (sq (C.dn_red_refl Σ _ _)). }
- pose (components := retained_case_components parent.(origin_request) ci p c brs md id declared nonproof
-   traceL neutralL (fun v => (proj1 (positive_type_head (positive v))))
-   (fun v => (proj1 (proj2 (positive_type_head (positive v)))))
-   (fun v => (proj2 (proj2 (positive_type_head (positive v))))) left_supported).
- pose (ownComponents := retained_case_components (origin_problem parent.(request_origin)) ci p' c' brs' md id
-   declared own_nonproof traceR neutralOwn (fun v => (proj1 (positive_type_head (own_positive v))))
-   (fun v => (proj1 (proj2 (positive_type_head (own_positive v)))))
-   (fun v => (proj2 (proj2 (positive_type_head (own_positive v))))) right_supported).
- destruct (try_supported_telescope_result Γ (retained_telescope_support Γ parent.(origin_request))
-   (try_origin_prefix_comparator parent (List.rev (ind_telescope md id p'.(puinst)))
-     (p'.(pparams) ++ p'.(pindices)) (case_telescope_wf wfΣ declared own)
-     (case_parameters wfΣ declared own) (proj1 ownComponents) supported later)
-   (List.rev (ind_telescope md id p.(puinst)))
-   (p.(pparams) ++ p.(pindices)) (p'.(pparams) ++ p'.(pindices))
-   (case_telescope_wf wfΣ declared ht) (case_parameters wfΣ declared ht)
-   (case_right_parameters wfΣ eq_refl instances declared ht hu) (proj1 components))
-   as [[indices|error no]|]; [| |exact None].
- 2: { refine (Some (inr (error, _))). intro agreement. rewrite shape, right_shape in agreement.
-      exact (no (case_parameters_of_agreement eq_refl declared agreement)). }
- pose (qS := {| problem_context := Γ; problem_left := c; problem_right := c';
-   problem_type := tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices));
-   problem_sort := subst_instance_sort p.(puinst) id.(ind_sort);
-   problem_kind := match id.(ind_relevance) with Relevant => CompareNeutral | Irrelevant => CompareValue end;
-   problem_left_typed := case_scrutinee wfΣ declared ht;
-   problem_right_typed := case_right_scrutinee_moved wfΣ eq_refl instances declared ht hu
-     (map_squash (fun w => cumul_ctx_inst_impl w (fun _ _ _ d => d.1)) indices);
-   problem_type_sorted := case_scrutinee_sorting wfΣ declared ht |}).
- pose (originS := @Build_view_problem_origin qS Δ
-   (tInd ci.(ci_ind) p'.(puinst) (p'.(pparams) ++ p'.(pindices)))
-   (subst_instance_sort p'.(puinst) id.(ind_sort)) (case_scrutinee wfΣ declared own)
-   (case_scrutinee_sorting wfΣ declared own) parent.(request_origin).(origin_contexts) (origin_sorts_instances instances _)).
- pose (childS := {| origin_request := qS; request_origin := originS |}).
- assert (lowerS : origin_forest_lt childS parent).
- { apply (origin_forest_components_lower childS parent supported).
-   - apply ((proj2 (proj2 (proj2 components))) qS). unfold case_scrutinee_component.
-     destruct id.(ind_relevance); [left|right]; split; reflexivity.
-   - apply ((proj2 (proj2 (proj2 ownComponents))) (origin_problem originS)). unfold case_scrutinee_component.
-     destruct id.(ind_relevance); [left|right]; split; reflexivity. }
- destruct (later childS lowerS) as [answer|]; [|exact None].
- assert (scrutinee_nonproof : qS.(problem_kind) = CompareNeutral -> Sort.is_sprop qS.(problem_sort) = false).
- { cbn [qS]. destruct id.(ind_relevance) eqn:relevant; [|discriminate].
-   intros _. exact (case_scrutinee_nonproof declared ht relevant). }
- assert (scrutinee_positive : qS.(problem_kind) = CompareNeutral ->
-   ∥ declarative_positive_type Σ Γ qS.(problem_type) ∥).
- { cbn [qS]. destruct id.(ind_relevance) eqn:relevant; [|discriminate].
-   intros _. exact (case_scrutinee_positive declared ht relevant). }
- assert (own_scrutinee_positive : qS.(problem_kind) = CompareNeutral ->
-   ∥ declarative_positive_type Σ Δ originS.(origin_type) ∥).
- { cbn [qS originS]. destruct id.(ind_relevance) eqn:relevant; [|discriminate].
-   intros _. exact (case_scrutinee_positive declared own relevant). }
- destruct (finish_origin_retained_result childS scrutinee_nonproof scrutinee_positive own_scrutinee_positive
-   (origin_forest_child_supported childS parent lowerS) answer) as [scrutinees|error no].
- 2: { refine (Some (inr (error, _))). intro agreement. rewrite shape, right_shape in agreement.
-      exact (no (case_scrutinee_of_agreement eq_refl (case_scrutinee wfΣ declared ht) agreement)). }
- pose (qR := {| problem_context := Γ ,,, case_predicate_context ci.(ci_ind) md id p;
-   problem_left := p.(preturn); problem_right := p'.(preturn); problem_type := tSort p.(psort);
-   problem_sort := Sort.super p.(psort); problem_kind := CompareValue;
-   problem_left_typed := case_return wfΣ declared ht;
-   problem_right_typed := case_right_return_frame wfΣ eq_refl instances sorts declared ht hu indices;
-   problem_type_sorted := case_return_sorting wfΣ declared ht |}).
- assert (returnContexts : ∥ EC.ctx_moves (Σ := Σ)
-   (Γ ,,, case_predicate_context ci.(ci_ind) md id p)
-   (Δ ,,, case_predicate_context ci.(ci_ind) md id p') ∥).
- { pose proof (case_predicate_ctx_conv wfΣ instances declared ht hu indices) as [predicates].
-   pose proof (case_return wfΣ declared ht) as [left].
-   pose proof (case_return wfΣ declared hu) as [right].
-   pose proof (origin_contexts_same_extension _ parent.(request_origin).(origin_contexts)
-     (typing_context (case_return wfΣ declared hu))) as [extended].
-   destruct wfΣ as [w]. apply sq.
-   exact (EC.ctx_moves_trans (EC.ctx_moves_of_conv w (typing_wf_local left) (typing_wf_local right) predicates) extended). }
- pose (originR := @Build_view_problem_origin qR
-   (Δ ,,, case_predicate_context ci.(ci_ind) md id p') (tSort p'.(psort)) (Sort.super p'.(psort))
-   (case_return wfΣ declared own) (case_return_sorting wfΣ declared own) returnContexts (origin_sorts_super sorts)).
- pose (childR := {| origin_request := qR; request_origin := originR |}).
- assert (lowerR : origin_forest_lt childR parent).
- { apply (origin_forest_components_lower childR parent supported).
-   - exact ((proj1 (proj2 components)) qR eq_refl).
-   - exact ((proj1 (proj2 ownComponents)) (origin_problem originR) eq_refl). }
- destruct (option_map (retained_value_decision qR eq_refl) (later childR lowerR)) as [[returns|error no]|];
-   [| |exact None].
- 2: { refine (Some (inr (error, _))). intro agreement. rewrite shape, right_shape in agreement.
-      exact (no (case_returns_of_agreement eq_refl declared ht (problem_right_typed qR) agreement)). }
- destruct (try_origin_case_branches parent ci md id p p' c c' brs brs' instances sorts ht hu indices returns
-   supported later 0 id.(ind_ctors) brs brs' lengths
-   (case_branches_declared declared (case_right_branches wfΣ eq_refl declared ht))
-   (case_right_branches wfΣ eq_refl declared hu) (case_right_branches wfΣ eq_refl declared own)
-   (proj1 (proj2 (proj2 components))) (proj1 (proj2 (proj2 ownComponents)))) as [[branches|error no]|]; [| |exact None].
- 2: { refine (Some (inr (error, _))). intro agreement. rewrite shape, right_shape in agreement.
-      exact (no (case_branches_of_agreement eq_refl agreement)). }
- refine (Some (inl _)). rewrite shape, right_shape.
- exact (case_frame_node_conversion wfΣ eq_refl instances sorts declared ht hu indices scrutinees returns branches).
-Defined.
-
-Definition try_origin_case_optional (guards : typed_view_attempt) (parent : origin_view_problem)
-    (supported : origin_forest_supported parent)
-    (later : forall child, origin_forest_lt child parent -> option (retained_view_result child.(origin_request))) :
-  option (retained_view_result parent.(origin_request)).
-Proof.
- refine (match parent.(origin_request).(problem_left) as t return parent.(origin_request).(problem_left) = t -> _ with
- | tCase ci p c brs => fun shape => _ | _ => fun _ => None end eq_refl).
- refine (match parent.(origin_request).(problem_right) as t return parent.(origin_request).(problem_right) = t -> _ with
- | tCase ci' p' c' brs' => fun right_shape => _ | _ => fun _ => None end eq_refl).
- destruct (eqb ci' ci) eqn:info; [|exact None].
- assert (right_canonical : parent.(origin_request).(problem_right) = tCase ci p' c' brs').
- { now rewrite <- (eqb_eq _ _ info). }
- destruct (instance_agree p.(puinst) p'.(puinst)) as [instances|]; [|exact None].
- destruct (normal_sort_eqb Σ p.(psort) p'.(psort)) eqn:sorts; [|exact None].
- destruct (eqb #|brs'| #|brs|) eqn:lengths; [|exact None].
- destruct (lookup_inductive Σ ci.(ci_ind)) as [[md id]|] eqn:lookup; [|exact None].
- assert (declared : declared_inductive Σ ci.(ci_ind) md id).
- { apply declared_inductive_from_gen. now apply lookup_inductive_declared_gen. }
- destruct (Sort.is_sprop parent.(origin_request).(problem_sort)) eqn:nonproof; [exact None|].
- pose (sorts_proof := proj1 (normal_sort_eqb_spec Σ p.(psort) p'.(psort)) sorts).
- pose (lengths_proof := eqb_eq _ _ lengths).
- destruct parent.(origin_request).(problem_kind) eqn:kind.
- - destruct (decide_positive_type_typed_using guards parent.(origin_request).(problem_type_sorted)) as [positive|]; [|exact None].
-   destruct (decide_positive_type_typed_using guards parent.(request_origin).(origin_type_sorted)) as [own_positive|]; [|exact None].
-   pose proof parent.(origin_request).(problem_left_typed) as ht. rewrite shape in ht.
-   pose proof parent.(origin_request).(problem_right_typed) as hu. rewrite right_canonical in hu.
-   pose proof parent.(request_origin).(origin_right_typed) as own. rewrite right_canonical in own.
-   destruct (guarded_neutral_head_typed_using guards _ ht) as [neutralL|]; [|exact None].
-   destruct (guarded_neutral_head_typed_using guards _ own) as [neutralOwn|]; [|exact None].
-   pose (neutralCommon := origin_neutral_common parent nonproof own_positive ltac:(now rewrite right_canonical)).
-   destruct (try_compare_origin_cases guards parent ci p c brs p' c' brs' md id shape right_canonical declared
-     instances sorts_proof lengths_proof nonproof (fun _ => positive) (fun _ => own_positive)
-     neutralL neutralOwn supported later) as [[yes|[error no]]|]; [| |exact None].
-   + exact (Some (RetainedDecision (ConvSuccess yes))).
-   + refine (Some (RetainedDecision (ConvError error _))). intro converted. apply no.
-     destruct positive as [positive]. rewrite shape, right_canonical in converted |- *.
-     rewrite right_canonical in neutralCommon.
-     exact (neutral_conversion_agreement positive neutralL neutralCommon converted).
- - assert (impossible : parent.(origin_request).(problem_kind) = CompareValue -> False).
-   { intro value. rewrite kind in value. discriminate value. }
-   pose proof (proj1 (origin_supported_neutrals parent kind supported)) as neutralL.
-   pose proof (proj2 (origin_supported_neutrals parent kind supported)) as neutralOwn.
-   rewrite shape in neutralL. rewrite right_canonical in neutralOwn.
-   destruct (try_compare_origin_cases guards parent ci p c brs p' c' brs' md id shape right_canonical declared
-     instances sorts_proof lengths_proof nonproof
-     (fun v => False_rect _ (impossible v)) (fun v => False_rect _ (impossible v))
-     neutralL neutralOwn supported later) as [[yes|[error no]]|]; [| |exact None].
-   + exact (Some (RetainedDecision (ConvSuccess yes))).
-   + exact (Some (RetainedHeadMismatch kind error no)).
-Defined.
 
 Definition origin_after_left_type_step (parent : origin_view_problem) A
     (left : ∥ typing Σ parent.(origin_request).(problem_context) parent.(origin_request).(problem_left) A ∥)
@@ -14897,6 +14780,207 @@ Proof.
 Defined.
 End Bodies.
 End OriginRecursiveChains.
+
+(** Matches compare their returns up to lifts, by the chain comparison, and
+    certify through the raised copies of both predicates (TO_REVIEW note 37). *)
+Definition try_compare_origin_cases (guards : typed_view_attempt) parent ci p c brs p' c' brs' md id
+    (shape : parent.(origin_request).(problem_left) = tCase ci p c brs)
+    (right_shape : parent.(origin_request).(problem_right) = tCase ci p' c' brs')
+    (declared : declared_inductive Σ ci.(ci_ind) md id)
+    (instances : cmp_universe_instance (compare_universe Σ Conv) p.(puinst) p'.(puinst))
+    (relevances : relevance_of_sort p.(psort) = relevance_of_sort p'.(psort))
+    (lengths : #|brs'| = #|brs|)
+    (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false)
+    (positive : parent.(origin_request).(problem_kind) = CompareValue ->
+      ∥ declarative_positive_type Σ parent.(origin_request).(problem_context) parent.(origin_request).(problem_type) ∥)
+    (own_positive : parent.(origin_request).(problem_kind) = CompareValue ->
+      ∥ declarative_positive_type Σ parent.(request_origin).(origin_context) parent.(request_origin).(origin_type) ∥)
+    (neutralL : ∥ C.whne Σ parent.(origin_request).(problem_context) (tCase ci p c brs) ∥)
+    (neutralOwn : ∥ C.whne Σ parent.(request_origin).(origin_context) (tCase ci p' c' brs') ∥)
+    (supported : origin_forest_supported parent)
+    (later : forall child, origin_forest_lt child parent -> option (retained_view_result child.(origin_request))) :
+  option (recursive_comparison_result parent.(origin_request).(problem_context)
+    parent.(origin_request).(problem_left) parent.(origin_request).(problem_right) parent.(origin_request).(problem_type)).
+Proof.
+ pose (Γ := parent.(origin_request).(problem_context)).
+ pose (Δ := parent.(request_origin).(origin_context)).
+ pose proof parent.(origin_request).(problem_left_typed) as ht. rewrite shape in ht.
+ pose proof parent.(origin_request).(problem_right_typed) as hu. rewrite right_shape in hu.
+ pose proof parent.(request_origin).(origin_right_typed) as own. rewrite right_shape in own.
+ assert (left_supported : view_problem_supported parent.(origin_request)).
+ { destruct supported as [[cert [l [r [eq [hl hr]]]]]]. exact (sq (existT _ l hl)). }
+ assert (right_supported : view_problem_supported (origin_problem parent.(request_origin))).
+ { destruct supported as [[cert [l [r [eq [hl hr]]]]]]. exact (sq (existT _ r hr)). }
+ assert (own_nonproof : Sort.is_sprop parent.(request_origin).(origin_sort) = false).
+ { rewrite origin_relevance. exact nonproof. }
+ assert (traceL : ∥ C.whred Σ Γ parent.(origin_request).(problem_left) (tCase ci p c brs) ∥).
+ { rewrite <- shape. exact (sq (C.dn_red_refl Σ _ _)). }
+ assert (traceR : ∥ C.whred Σ Δ parent.(origin_request).(problem_right) (tCase ci p' c' brs') ∥).
+ { rewrite <- right_shape. exact (sq (C.dn_red_refl Σ _ _)). }
+ pose (components := retained_case_components parent.(origin_request) ci p c brs md id declared nonproof
+   traceL neutralL (fun v => (proj1 (positive_type_head (positive v))))
+   (fun v => (proj1 (proj2 (positive_type_head (positive v)))))
+   (fun v => (proj2 (proj2 (positive_type_head (positive v))))) left_supported).
+ pose (ownComponents := retained_case_components (origin_problem parent.(request_origin)) ci p' c' brs' md id
+   declared own_nonproof traceR neutralOwn (fun v => (proj1 (positive_type_head (own_positive v))))
+   (fun v => (proj1 (proj2 (positive_type_head (own_positive v)))))
+   (fun v => (proj2 (proj2 (positive_type_head (own_positive v))))) right_supported).
+ destruct (try_supported_telescope_result Γ (retained_telescope_support Γ parent.(origin_request))
+   (try_origin_prefix_comparator parent (List.rev (ind_telescope md id p'.(puinst)))
+     (p'.(pparams) ++ p'.(pindices)) (case_telescope_wf wfΣ declared own)
+     (case_parameters wfΣ declared own) (proj1 ownComponents) supported later)
+   (List.rev (ind_telescope md id p.(puinst)))
+   (p.(pparams) ++ p.(pindices)) (p'.(pparams) ++ p'.(pindices))
+   (case_telescope_wf wfΣ declared ht) (case_parameters wfΣ declared ht)
+   (case_right_parameters wfΣ eq_refl instances declared ht hu) (proj1 components))
+   as [[indices|error no]|]; [| |exact None].
+ 2: { refine (Some (inr (error, _))). intro agreement. rewrite shape, right_shape in agreement.
+      exact (no (case_parameters_of_agreement eq_refl declared agreement)). }
+ pose (qS := {| problem_context := Γ; problem_left := c; problem_right := c';
+   problem_type := tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices));
+   problem_sort := subst_instance_sort p.(puinst) id.(ind_sort);
+   problem_kind := match id.(ind_relevance) with Relevant => CompareNeutral | Irrelevant => CompareValue end;
+   problem_left_typed := case_scrutinee wfΣ declared ht;
+   problem_right_typed := case_right_scrutinee_moved wfΣ eq_refl instances declared ht hu
+     (map_squash (fun w => cumul_ctx_inst_impl w (fun _ _ _ d => d.1)) indices);
+   problem_type_sorted := case_scrutinee_sorting wfΣ declared ht |}).
+ pose (originS := @Build_view_problem_origin qS Δ
+   (tInd ci.(ci_ind) p'.(puinst) (p'.(pparams) ++ p'.(pindices)))
+   (subst_instance_sort p'.(puinst) id.(ind_sort)) (case_scrutinee wfΣ declared own)
+   (case_scrutinee_sorting wfΣ declared own) parent.(request_origin).(origin_contexts) (origin_sorts_instances instances _)).
+ pose (childS := {| origin_request := qS; request_origin := originS |}).
+ assert (lowerS : origin_forest_lt childS parent).
+ { apply (origin_forest_components_lower childS parent supported).
+   - apply ((proj2 (proj2 (proj2 components))) qS). unfold case_scrutinee_component.
+     destruct id.(ind_relevance); [left|right]; split; reflexivity.
+   - apply ((proj2 (proj2 (proj2 ownComponents))) (origin_problem originS)). unfold case_scrutinee_component.
+     destruct id.(ind_relevance); [left|right]; split; reflexivity. }
+ destruct (later childS lowerS) as [answer|]; [|exact None].
+ assert (scrutinee_nonproof : qS.(problem_kind) = CompareNeutral -> Sort.is_sprop qS.(problem_sort) = false).
+ { cbn [qS]. destruct id.(ind_relevance) eqn:relevant; [|discriminate].
+   intros _. exact (case_scrutinee_nonproof declared ht relevant). }
+ assert (scrutinee_positive : qS.(problem_kind) = CompareNeutral ->
+   ∥ declarative_positive_type Σ Γ qS.(problem_type) ∥).
+ { cbn [qS]. destruct id.(ind_relevance) eqn:relevant; [|discriminate].
+   intros _. exact (case_scrutinee_positive declared ht relevant). }
+ assert (own_scrutinee_positive : qS.(problem_kind) = CompareNeutral ->
+   ∥ declarative_positive_type Σ Δ originS.(origin_type) ∥).
+ { cbn [qS originS]. destruct id.(ind_relevance) eqn:relevant; [|discriminate].
+   intros _. exact (case_scrutinee_positive declared own relevant). }
+ destruct (finish_origin_retained_result childS scrutinee_nonproof scrutinee_positive own_scrutinee_positive
+   (origin_forest_child_supported childS parent lowerS) answer) as [scrutinees|error no].
+ 2: { refine (Some (inr (error, _))). intro agreement. rewrite shape, right_shape in agreement.
+      exact (no (case_scrutinee_of_agreement eq_refl (case_scrutinee wfΣ declared ht) agreement)). }
+ assert (returnContexts : ∥ EC.ctx_moves (Σ := Σ)
+   (Γ ,,, case_predicate_context ci.(ci_ind) md id p)
+   (Δ ,,, case_predicate_context ci.(ci_ind) md id p') ∥).
+ { pose proof (case_predicate_ctx_conv wfΣ instances declared ht hu indices) as [predicates].
+   pose proof (case_return wfΣ declared ht) as [left].
+   pose proof (case_return wfΣ declared hu) as [right].
+   pose proof (origin_contexts_same_extension _ parent.(request_origin).(origin_contexts)
+     (typing_context (case_return wfΣ declared hu))) as [extended].
+   destruct wfΣ as [w]. apply sq.
+   exact (EC.ctx_moves_trans (EC.ctx_moves_of_conv w (typing_wf_local left) (typing_wf_local right) predicates) extended). }
+ assert (returnCerts : forall certificate, view_problem_represents parent.(origin_request) certificate ->
+   exists n (ret : C.deep_type Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p) p.(preturn) n p.(psort)),
+     comparison_certificate_lt (pack_comparison_certificate ret) certificate).
+ { exact (retained_case_return_cert parent.(origin_request) ci p c brs md id declared nonproof
+     traceL neutralL (fun v => (proj1 (positive_type_head (positive v))))
+     (fun v => (proj1 (proj2 (positive_type_head (positive v)))))
+     (fun v => (proj2 (proj2 (positive_type_head (positive v)))))). }
+ assert (ownReturnCerts : forall certificate, view_problem_represents (origin_problem parent.(request_origin)) certificate ->
+   exists n (ret : C.deep_type Σ (Δ ,,, case_predicate_context ci.(ci_ind) md id p') p'.(preturn) n p'.(psort)),
+     comparison_certificate_lt (pack_comparison_certificate ret) certificate).
+ { exact (retained_case_return_cert (origin_problem parent.(request_origin)) ci p' c' brs' md id declared own_nonproof
+     traceR neutralOwn (fun v => (proj1 (positive_type_head (own_positive v))))
+     (fun v => (proj1 (proj2 (positive_type_head (own_positive v)))))
+     (fun v => (proj2 (proj2 (positive_type_head (own_positive v)))))). }
+ pose (st := {| el_context := Γ ,,, case_predicate_context ci.(ci_ind) md id p;
+   el_own := Δ ,,, case_predicate_context ci.(ci_ind) md id p';
+   el_left := p.(preturn); el_right := p'.(preturn);
+   el_left_sort := p.(psort); el_right_sort := p'.(psort);
+   el_left_typed := case_return wfΣ declared ht;
+   el_own_typed := case_return wfΣ declared own;
+   el_contexts := returnContexts |}).
+ assert (below : el_below st parent).
+ { intros certs [l [r [-> [hl hr]]]].
+   destruct (returnCerts _ hl) as [nA [cA smallA]].
+   destruct (ownReturnCerts _ hr) as [nA' [cA' smallA']].
+   exists [pack_comparison_certificate cA; pack_comparison_certificate cA']. split.
+   - exists nA, nA', cA, cA'. reflexivity.
+   - unfold comparison_forest_lt, comparison_certificate_lt in *.
+     cbn [comparison_forest_size]. rewrite !Nat.add_0_r.
+     exact (Nat.add_lt_mono _ _ _ _ smallA smallA'). }
+ destruct (el_compare (fun _ _ _ _ _ _ _ _ => None) parent supported later st below
+   (supported_retained_forest_request_well_founded el_represents st))
+   as [[chain|error no]|]; [| |exact None].
+ 2: { refine (Some (inr (error, _))). intro agreement. rewrite shape, right_shape in agreement.
+      exact (no (case_return_chain_of_agreement eq_refl declared ht agreement)). }
+ pose (raised := case_raised_returns_of_chain chain (case_return wfΣ declared ht) (el_right_common st)).
+ pose (returns := fst raised). pose (common := snd raised).
+ destruct (try_origin_case_branches parent ci md id p p' c c' brs brs' instances relevances ht hu indices
+   (fun i cd br br' d jL jR h => branch_body_moved_raised wfΣ hInj hHeads hNorm instances d ht hu indices returns common jL jR h)
+   supported later 0 id.(ind_ctors) brs brs' lengths
+   (case_branches_declared declared (case_right_branches wfΣ eq_refl declared ht))
+   (case_right_branches wfΣ eq_refl declared hu) (case_right_branches wfΣ eq_refl declared own)
+   (proj1 (proj2 (proj2 components))) (proj1 (proj2 (proj2 ownComponents)))) as [[branches|error no]|]; [| |exact None].
+ 2: { refine (Some (inr (error, _))). intro agreement. rewrite shape, right_shape in agreement.
+      exact (no (case_branches_of_agreement eq_refl agreement)). }
+ refine (Some (inl _)). rewrite shape, right_shape.
+ exact (case_raised_conversion wfΣ instances declared ht hu indices scrutinees returns common branches).
+Defined.
+
+Definition try_origin_case_optional (guards : typed_view_attempt) (parent : origin_view_problem)
+    (supported : origin_forest_supported parent)
+    (later : forall child, origin_forest_lt child parent -> option (retained_view_result child.(origin_request))) :
+  option (retained_view_result parent.(origin_request)).
+Proof.
+ refine (match parent.(origin_request).(problem_left) as t return parent.(origin_request).(problem_left) = t -> _ with
+ | tCase ci p c brs => fun shape => _ | _ => fun _ => None end eq_refl).
+ refine (match parent.(origin_request).(problem_right) as t return parent.(origin_request).(problem_right) = t -> _ with
+ | tCase ci' p' c' brs' => fun right_shape => _ | _ => fun _ => None end eq_refl).
+ destruct (eqb ci' ci) eqn:info; [|exact None].
+ assert (right_canonical : parent.(origin_request).(problem_right) = tCase ci p' c' brs').
+ { now rewrite <- (eqb_eq _ _ info). }
+ destruct (instance_agree p.(puinst) p'.(puinst)) as [instances|]; [|exact None].
+ destruct (eqb (relevance_of_sort p.(psort)) (relevance_of_sort p'.(psort))) eqn:sorts; [|exact None].
+ destruct (eqb #|brs'| #|brs|) eqn:lengths; [|exact None].
+ destruct (lookup_inductive Σ ci.(ci_ind)) as [[md id]|] eqn:lookup; [|exact None].
+ assert (declared : declared_inductive Σ ci.(ci_ind) md id).
+ { apply declared_inductive_from_gen. now apply lookup_inductive_declared_gen. }
+ destruct (Sort.is_sprop parent.(origin_request).(problem_sort)) eqn:nonproof; [exact None|].
+ pose (sorts_proof := eqb_eq _ _ sorts).
+ pose (lengths_proof := eqb_eq _ _ lengths).
+ destruct parent.(origin_request).(problem_kind) eqn:kind.
+ - destruct (decide_positive_type_typed_using guards parent.(origin_request).(problem_type_sorted)) as [positive|]; [|exact None].
+   destruct (decide_positive_type_typed_using guards parent.(request_origin).(origin_type_sorted)) as [own_positive|]; [|exact None].
+   pose proof parent.(origin_request).(problem_left_typed) as ht. rewrite shape in ht.
+   pose proof parent.(origin_request).(problem_right_typed) as hu. rewrite right_canonical in hu.
+   pose proof parent.(request_origin).(origin_right_typed) as own. rewrite right_canonical in own.
+   destruct (guarded_neutral_head_typed_using guards _ ht) as [neutralL|]; [|exact None].
+   destruct (guarded_neutral_head_typed_using guards _ own) as [neutralOwn|]; [|exact None].
+   pose (neutralCommon := origin_neutral_common parent nonproof own_positive ltac:(now rewrite right_canonical)).
+   destruct (try_compare_origin_cases guards parent ci p c brs p' c' brs' md id shape right_canonical declared
+     instances sorts_proof lengths_proof nonproof (fun _ => positive) (fun _ => own_positive)
+     neutralL neutralOwn supported later) as [[yes|[error no]]|]; [| |exact None].
+   + exact (Some (RetainedDecision (ConvSuccess yes))).
+   + refine (Some (RetainedDecision (ConvError error _))). intro converted. apply no.
+     destruct positive as [positive]. rewrite shape, right_canonical in converted |- *.
+     rewrite right_canonical in neutralCommon.
+     exact (neutral_conversion_agreement positive neutralL neutralCommon converted).
+ - assert (impossible : parent.(origin_request).(problem_kind) = CompareValue -> False).
+   { intro value. rewrite kind in value. discriminate value. }
+   pose proof (proj1 (origin_supported_neutrals parent kind supported)) as neutralL.
+   pose proof (proj2 (origin_supported_neutrals parent kind supported)) as neutralOwn.
+   rewrite shape in neutralL. rewrite right_canonical in neutralOwn.
+   destruct (try_compare_origin_cases guards parent ci p c brs p' c' brs' md id shape right_canonical declared
+     instances sorts_proof lengths_proof nonproof
+     (fun v => False_rect _ (impossible v)) (fun v => False_rect _ (impossible v))
+     neutralL neutralOwn supported later) as [[yes|[error no]]|]; [| |exact None].
+   + exact (Some (RetainedDecision (ConvSuccess yes))).
+   + exact (Some (RetainedHeadMismatch kind error no)).
+Defined.
+
 
 Definition try_origin_recursive_chains (parent : origin_view_problem) Γ Δ ds ds'
     (supported : origin_forest_supported parent)

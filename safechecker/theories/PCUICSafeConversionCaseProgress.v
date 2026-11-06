@@ -45,7 +45,7 @@ Lemma try_compare_origin_cases_total (guards : typed_view_attempt (Σ := Σ)) (p
     (right_shape : parent.(origin_request).(problem_right) = tCase ci p' c' brs')
     (declared : declared_inductive Σ ci.(ci_ind) md id)
     (instances : cmp_universe_instance (compare_universe Σ Conv) p.(puinst) p'.(puinst))
-    (sorts : compare_sort Σ Conv p.(psort) p'.(psort))
+    (relevances : relevance_of_sort p.(psort) = relevance_of_sort p'.(psort))
     (lengths : #|brs'| = #|brs|)
     (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false)
     (positive : parent.(origin_request).(problem_kind) = CompareValue ->
@@ -56,9 +56,12 @@ Lemma try_compare_origin_cases_total (guards : typed_view_attempt (Σ := Σ)) (p
     (neutralOwn : ∥ C.whne Σ parent.(request_origin).(origin_context) (tCase ci p' c' brs') ∥)
     (supported : origin_forest_supported parent)
     (later : forall child, origin_forest_lt child parent -> option (retained_view_result child.(origin_request)))
-    (later_total : forall child lower, later child lower <> None) :
+    (later_total : forall child lower, later child lower <> None)
+    (el_total_plain : forall st below accessible,
+      el_compare wfΣ hInj hHeads hNorm hComparison (fun _ _ _ _ _ _ _ _ => None) parent supported later
+        st below accessible <> None) :
  try_compare_origin_cases wfΣ hInj hHeads hNorm hComparison guards parent ci p c brs p' c' brs' md id
-  shape right_shape declared instances sorts lengths nonproof positive own_positive neutralL neutralOwn supported later <> None.
+  shape right_shape declared instances relevances lengths nonproof positive own_positive neutralL neutralOwn supported later <> None.
 Proof.
  cbv delta [try_compare_origin_cases]. retain_case_lets.
 
@@ -78,6 +81,10 @@ Proof.
      eapply (option_case_total (option_map f (later child lower)));
      [apply option_map_total; exact (later_total child lower)
      |intro result; destruct result] end
+ | lazymatch goal with |- context [el_compare ?w ?inj ?quot ?norm ?comp ?g ?par ?sup ?next ?st ?b ?acc] =>
+     let result := fresh "result" in
+     eapply (option_case_total (el_compare w inj quot norm comp g par sup next st b acc));
+     [exact (el_total_plain st b acc)|intro result; destruct result] end
  | lazymatch goal with |- context [later ?child ?lower] =>
      let answer := fresh "answer" in
      eapply option_case_total;
@@ -91,10 +98,10 @@ Proof.
      eapply (conversion_case_total (retained_value_decision q value answer));
      [intro yes|intros err no] end
  | lazymatch goal with
-   | |- context [try_origin_case_branches ?w ?inj ?quot ?norm ?parent ?info ?md ?id ?p ?p' ?c ?c' ?src ?src' ?inst ?sorts ?ht ?hu ?indices ?returns ?support ?next ?n ?ctors ?xs ?ys ?len ?hl ?hr ?ho ?cl ?cr] =>
+   | |- context [try_origin_case_branches ?w ?inj ?norm ?parent ?info ?md ?id ?p ?p' ?c ?c' ?src ?src' ?inst ?sorts ?ht ?hu ?indices ?returns ?support ?next ?n ?ctors ?xs ?ys ?len ?hl ?hr ?ho ?cl ?cr] =>
      let answer := fresh "answer" in
      eapply option_case_total;
-     [exact (try_origin_case_branches_total w inj quot norm parent info md id p p' c c' src src' inst sorts ht hu indices returns support next later_total n ctors xs ys len hl hr ho cl cr)
+     [exact (try_origin_case_branches_total w inj norm parent info md id p p' c c' src src' inst sorts ht hu indices returns support next later_total n ctors xs ys len hl hr ho cl cr)
      |intro answer; destruct answer] end
  | progress cbn [option_map]
  ]); discriminate.

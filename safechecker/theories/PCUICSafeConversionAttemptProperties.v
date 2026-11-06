@@ -2093,14 +2093,18 @@ Let Γ := parent.(origin_request).(problem_context).
 Let Δ := parent.(request_origin).(origin_context).
 Context
   (instances : cmp_universe_instance (compare_universe Σ Conv) p.(puinst) p'.(puinst))
-  (sorts : compare_sort Σ Conv p.(psort) p'.(psort))
+  (relevances : relevance_of_sort p.(psort) = relevance_of_sort p'.(psort))
   (ht : ∥ typing Σ Γ (tCase ci p c sourceBranches) parent.(origin_request).(problem_type) ∥)
   (hu : ∥ typing Σ Γ (tCase ci p' c' sourceBranches') parent.(origin_request).(problem_type) ∥)
   (indices : ∥ cumul_ctx_inst (typed_cumul (Σ := Σ)) Γ
       (p.(pparams) ++ p.(pindices)) (p'.(pparams) ++ p'.(pindices))
       (List.rev (ind_telescope md id p.(puinst))) ∥)
-  (returns : ∥ cumulSpec0 typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p)
-      Conv p.(preturn) p'.(preturn) (tSort p.(psort)) ∥)
+  (moved : forall i cdecl br br',
+      ∥ declared_constructor Σ (ci.(ci_ind), i) md id cdecl ∥ ->
+      ∥ branch_judgement (Σ := Σ) Γ ci md id p p.(psort) (PCUICNormalSyntax.case_predicate_term ci md id p) i cdecl br ∥ ->
+      ∥ branch_judgement (Σ := Σ) Γ ci md id p' p'.(psort) (PCUICNormalSyntax.case_predicate_term ci md id p') i cdecl br' ∥ ->
+      ∥ typing Σ (Γ ,,, (case_branch_type ci.(ci_ind) md id p' br' (PCUICNormalSyntax.case_predicate_term ci md id p') i cdecl).1) br'.(bbody) (case_branch_type ci.(ci_ind) md id p' br' (PCUICNormalSyntax.case_predicate_term ci md id p') i cdecl).2 ∥ ->
+      ∥ typing Σ (Γ ,,, (case_branch_type ci.(ci_ind) md id p br (PCUICNormalSyntax.case_predicate_term ci md id p) i cdecl).1) br'.(bbody) (case_branch_type ci.(ci_ind) md id p br (PCUICNormalSyntax.case_predicate_term ci md id p) i cdecl).2 ∥)
   (supported : origin_forest_supported parent)
   (later : forall child, origin_forest_lt child parent -> option (retained_view_result child.(origin_request))).
 
@@ -2116,8 +2120,8 @@ Lemma try_origin_case_branches_total n ctors brs brs'
     (covered : retained_branches_covered parent.(origin_request) Γ ci md id p n ctors brs)
     (ownCovered : retained_branches_covered (origin_problem parent.(request_origin)) Δ ci md id p' n ctors brs')
  :
- try_origin_case_branches wfΣ hInj hHeads hNorm parent ci md id p p' c c' sourceBranches sourceBranches'
-   instances sorts ht hu indices returns supported later n ctors brs brs' lengths hleft hright hown covered ownCovered <> None.
+ try_origin_case_branches wfΣ hInj hNorm parent ci md id p p' c c' sourceBranches sourceBranches'
+   instances relevances ht hu indices moved supported later n ctors brs brs' lengths hleft hright hown covered ownCovered <> None.
 Proof.
  revert n ctors brs' lengths hleft hright hown covered ownCovered.
  induction brs as [|br brs IH]; intros n ctors brs' lengths hleft hright hown covered ownCovered;
@@ -2132,9 +2136,9 @@ Proof.
        destruct (later child lower) as [answer|] eqn:computed;
        [|exfalso; exact (later_total child lower computed)] end
    | lazymatch goal with
-     | |- context [try_origin_case_branches ?w ?inj ?quot ?norm ?parent ?info ?md ?id ?p ?p' ?c ?c' ?src ?src' ?inst ?sorts ?ht ?hu ?indices ?returns ?support ?next ?n ?ctors ?xs ?ys ?len ?hl ?hr ?ho ?cl ?cr] =>
+     | |- context [try_origin_case_branches ?w ?inj ?norm ?parent ?info ?md ?id ?p ?p' ?c ?c' ?src ?src' ?inst ?sorts ?ht ?hu ?indices ?returns ?support ?next ?n ?ctors ?xs ?ys ?len ?hl ?hr ?ho ?cl ?cr] =>
        let answer := fresh "answer" in let computed := fresh "computed" in
-       destruct (try_origin_case_branches w inj quot norm parent info md id p p' c c' src src' inst sorts ht hu indices returns support next n ctors xs ys len hl hr ho cl cr)
+       destruct (try_origin_case_branches w inj norm parent info md id p p' c c' src src' inst sorts ht hu indices returns support next n ctors xs ys len hl hr ho cl cr)
          as [answer|] eqn:computed;
        [|exfalso; exact (IH n ctors ys len hl hr ho cl cr computed)] end
    | lazymatch goal with |- context [retained_value_decision ?q ?value ?answer] =>
