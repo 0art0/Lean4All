@@ -50,7 +50,8 @@ Proof.
    | |- try_origin_case_optional ?w ?inj ?quot ?norm ?comp ?g ?parent ?sup ?next <> None =>
      exact (try_origin_case_neutral_total w inj quot norm comp g parent ci p c brs p' c' brs' md id
        eq_refl eq_refl declared (proj1 (normal_instance_eqb_spec Σ _ _) instances)
-       (proj1 (normal_sort_eqb_spec Σ _ _) sorts) lengths eq_refl nonproof sup next later_total)
+       (eqb_eq _ _ sorts) lengths eq_refl nonproof sup next later_total
+       (el_compare_total w inj quot norm comp (fun _ _ _ _ _ _ _ _ => None) parent sup next later_total))
    end
  end.
 Qed.
@@ -74,6 +75,7 @@ Proof.
  right; right; right.
  exact (try_origin_recursive_optional_fix_total wfΣ hInj hHeads hNorm hComparison guards parent supported later later_total
      (el_compare_total wfΣ hInj hHeads hNorm hComparison guards parent supported later later_total)
+     (el_compare_total wfΣ hInj hHeads hNorm hComparison (fun _ _ _ _ _ _ _ _ => None) parent supported later later_total)
    mfix idx argsL mfix0 idx0 argsR leftSpine rightSpine heads
    (try_origin_neutral_frame_neutral_total wfΣ hInj hHeads hNorm hComparison guards parent neutral nonproof supported)).
 Qed.
