@@ -98,6 +98,7 @@ theories/Conversion/PCUICNormalRenaming.v
 theories/Conversion/PCUICDeepNormal.v
 theories/Conversion/PCUICNormalDerivationTests.v
 theories/Conversion/PCUICDeepNormalDeterminism.v
+theories/Conversion/PCUICErasureSimulation.v
 theories/Conversion/PCUICNormalCertificate.v
 theories/Conversion/PCUICNormalCertificateRename.v
 theories/Conversion/PCUICNormalInjectivity.v
