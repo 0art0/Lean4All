@@ -25,6 +25,8 @@ From MetaRocq.PCUIC.Conversion Require PCUICNormalComplete.
 From MetaRocq.SafeChecker Require Import PCUICCertifiedHeadComputation
   PCUICNormalizationCertificateTypes PCUICNormalizationCompleteness
   PCUICComputationalTypeReduction.
+From MetaRocq.PCUIC.Conversion Require Import PCUICErasureSimulation
+  PCUICErasureNormalDeterminism.
 From Stdlib Require Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -411,4 +413,31 @@ Proof.
   exact (certified_type_computation_reindexing wfΣ hNorm hInj
     certified_type_computation_at_index).
 Qed.
+(** Lift coherence: two typed terms with equal erasures, in contexts with
+    equal erasures related by a move, at chain related types, are convertible.
+    Both terms are normalized at the left type in the left context and the
+    erasure determinism of computational derivations compares the forms. *)
+Theorem erasure_coherence {Γ Γ' t u A B} :
+  erasure_move (Σ := Σ) Γ Γ' -> ea t = ea u ->
+  Σ ;;; Γ |- t : A -> Σ ;;; Γ' |- u : B -> Chain Σ Γ A B ->
+  cumulSpec0 typing Σ Γ Conv t u A.
+Proof.
+  intros em e tt tu ch.
+  pose proof (normal_ctx_move_sym (typing_wf_local tt) em.1) as mvs.
+  pose proof (type_chain_with_sortings (chain_sym ch)
+    (chain_target_sortings_of wfΣ (chain_sym ch)) u
+    (normal_ctx_move_typing wfΣ mvs tu)) as tuA.
+  destruct (annotated_typing_boundary tt) as [s hA].
+  destruct (@C.deep_type_normalization_in cf gc Σ hNorm Γ t A s tt hA) as [nA [n ct]].
+  destruct (@C.deep_type_normalization_in cf gc Σ hNorm Γ u A s tuA hA) as [mA [m cu]].
+  pose proof (certified_deep_derivation_computation (C.nj_normal Γ t n A nA s) ct) as dt.
+  pose proof (certified_deep_derivation_computation (C.nj_normal Γ u m A mA s) cu) as du.
+  cbn in dt, du.
+  pose proof (erasure_normal_determinism wfΣ hNorm hInj hComparison _ dt) as P.
+  cbn in P.
+  pose proof (P Γ u m A mA s (normal_ctx_move_refl (typing_wf_local tt), eq_refl)
+    e hA hA tt tuA (chain_nil Σ Γ A) (inl du)) as eqb.
+  exact (deep_normal_comparison_sound wfΣ Γ t u A n m nA mA s s ct cu eqb).
+Qed.
+
 End DeepComputation.
