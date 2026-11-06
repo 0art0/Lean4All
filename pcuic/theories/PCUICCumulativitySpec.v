@@ -585,8 +585,10 @@ Definition destInd (t : term) :=
 
 (** The lifts at the head of a type.  A lift only records that a code is used
     at a larger sort, so the checks of recursive definitions read a type
-    through them: [check_one_fix] the type of the recursive argument and
-    [check_one_cofix] the conclusion (TO_REVIEW note 37). *)
+    through them: the whole type of a definition, which a raised block
+    ([up_def]) lifts at its root, then [check_one_fix] the type of the
+    recursive argument and [check_one_cofix] the conclusion (TO_REVIEW
+    note 37). *)
 Fixpoint strip_up (t : term) : term :=
   match t with
   | tUp _ _ A => strip_up A
@@ -648,13 +650,14 @@ Definition check_one_fix (d : def sort term) :=
          dtype := ty;
          dbody := b;
          rarg := arg |} := d in
-  let '(ctx, ty) := decompose_prod_assum [] ty in
+  (* The lifts at the root are stripped first: raising a definition
+     ([up_def]) lifts its whole type. *)
+  let '(ctx, ty) := decompose_prod_assum [] (strip_up ty) in
   match nth_error (List.rev (smash_context [] ctx)) arg with
   | Some argd =>
     (* An inductive type is a fully applied NODE, so this is a match on the
        argument's type and no longer a decomposition of an application.  The
-       lifts at its head are stripped first: raising a definition
-       ([raise_def]) lifts this domain. *)
+       lifts at its head are stripped too. *)
     match destInd (strip_up argd.(decl_type)) with
     | Some (mkInd mind _, u) => Some mind
     | None => None (* Not recursive on an inductive type *)
@@ -683,8 +686,8 @@ Definition check_one_cofix (d : def sort term) :=
          dtype := ty;
          dbody := b;
          rarg := arg |} := d in
-  let '(ctx, ty) := decompose_prod_assum [] ty in
-  (* As in [check_one_fix]: the conclusion is a node, so it is matched, once
+  let '(ctx, ty) := decompose_prod_assum [] (strip_up ty) in
+  (* As in [check_one_fix]: the root lifts are stripped, and the conclusion is a node, so it is matched, once
      the lifts at its head are stripped. *)
   match destInd (strip_up ty) with
   | Some (mkInd ind _, u) => Some ind
