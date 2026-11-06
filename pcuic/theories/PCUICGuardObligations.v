@@ -28,180 +28,57 @@ Definition inductive_lookup_agree (Σ Σ' : global_env) : Prop :=
 
 (** ** Raising the type of a definition (TO_REVIEW note 37)
 
-    [raise_rarg n s t] lifts the domain of the product of [t] at depth [n]
-    (the outermost being at depth 0) to the sort [s], and sets the codomain
-    sorts of the products around it to [s]: the type of a definition whose
-    recursive argument is at [n], read at the larger sort [s].  The result is
-    the lift of [t] up to [cumul_up_Prod] and [cumul_up_dom].  The lift sits
-    in the domain of the recursive argument, which [wf_fixpoint] reads: its
-    [check_one_fix] strips the lifts at the head of that domain before
-    matching the inductive, so the raise keeps [wf_fixpoint]
-    ([wf_fixpoint_raised]).  The conclusion of the type is unchanged, so
-    [wf_cofixpoint], which reads it through lifts too, is kept as well
-    ([wf_cofixpoint_raised]).  The products around the
-    raised one must have the relevance of [s]; [None] when they do not, or
-    when [t] has fewer than [S n] products in head position.  A let-in
-    before the recursive argument is crossed without counting it, as
-    [check_one_fix] smashes it away: it is kept, and the type annotation of
-    its body becomes [tSort s].  The let reads no relevance (the structural
-    guard stops at it), so no relevance check is made there; the typing of
-    the let gives the relevance of its body's sort. *)
-Fixpoint raise_rarg (n : nat) (s : sort) (t : term) : option term :=
-  match t with
-  | tProd na sA sB A B =>
-    match n with
-    | 0 => Some (tProd na s sB (tUp sA s A) B)
-    | S n =>
-      if Bool.eqb (Sort.is_propositional sB) (Sort.is_propositional s) then
-        option_map (tProd na sA s A) (raise_rarg n s B)
-      else None
-    end
-  | tLetIn na sb b B u _ =>
-    option_map (fun u' => tLetIn na sb b B u' (tSort s)) (raise_rarg n s u)
-  | _ => None
-  end.
-
-(** A definition raised to the sort [s]: same name, body and recursive
-    argument, its type raised at its recursive argument. *)
-Definition raise_def (s : sort) (d : def sort term) : option (def sort term) :=
-  option_map (fun ty => {| dname := d.(dname); dtype := ty; dbody := d.(dbody);
-                           rarg := d.(rarg); dsort := s |})
-    (raise_rarg d.(rarg) s d.(dtype)).
+    [up_def s d] is the definition [d] read at the larger sort [s]: same
+    name, body and recursive argument, its type lifted at its root from its
+    sort [d.(dsort)] to [s].  [check_one_fix] and [check_one_cofix] strip the
+    lifts at the root of a type before decomposing it, so the raise keeps
+    [wf_fixpoint] ([wf_fixpoint_raised]) and [wf_cofixpoint]
+    ([wf_cofixpoint_raised]). *)
+Definition up_def (s : sort) (d : def sort term) : def sort term :=
+  {| dname := d.(dname); dtype := tUp d.(dsort) s d.(dtype); dbody := d.(dbody);
+     rarg := d.(rarg); dsort := s |}.
 
 (** [mfix'] is [mfix] with some of its definitions raised. *)
 Definition raised_mfix (mfix mfix' : mfixpoint) : Prop :=
-  Forall2 (fun d d' => d' = d \/ exists s, raise_def s d = Some d') mfix mfix'.
+  Forall2 (fun d d' => d' = d \/ exists s, d' = up_def s d) mfix mfix'.
 
 (** *** A raise keeps [wf_fixpoint] and [wf_cofixpoint] *)
 
-(** The domain of the product of [t] at depth [n]. *)
-Fixpoint prod_domain (n : nat) (t : term) {struct t} : option term :=
-  match t with
-  | tProd _ _ _ A B => match n with 0 => Some A | S n => prod_domain n B end
-  | tLetIn _ _ b _ u _ => option_map (subst [b] n) (prod_domain n u)
-  | _ => None
-  end.
+Lemma check_one_fix_up s d : check_one_fix (up_def s d) = check_one_fix d.
+Proof. destruct d; reflexivity. Qed.
 
-(** The [n]-th declaration of the reversed context, substituted. *)
-Lemma nth_error_rev_subst_context s k (Γ : context) n :
-  nth_error (List.rev (subst_context s k Γ)) n =
-  option_map (map_decl (subst s (n + k))) (nth_error (List.rev Γ) n).
-Proof.
-  rewrite /subst_context /fold_context_k List.rev_involutive nth_error_mapi. reflexivity.
-Qed.
-Lemma prod_domain_telescope n t A :
-  prod_domain n t = Some A ->
-  option_map decl_type
-    (nth_error (List.rev (smash_context [] (decompose_prod_assum [] t).1)) n) = Some A.
-Proof.
-  induction t in n, A |- *; intros h; simpl in h; try discriminate.
-  - rename t2 into B. cbn [decompose_prod_assum]. rewrite (decompose_prod_assum_ctx [_] B).
-    destruct (decompose_prod_assum [] B) as [c r] eqn:e. cbn [fst].
-    rewrite /app_context /snoc smash_context_app_ass List.rev_app_distr.
-    destruct n as [|n]; cbn.
-    + congruence.
-    + specialize (IHt2 n _ h). exact IHt2.
-  - rename t1 into b, t3 into u.
-    destruct (prod_domain n u) as [A0|] eqn:e; cbn in h; [|discriminate].
-    injection h as <-. specialize (IHt3 n _ e).
-    cbn [decompose_prod_assum]. rewrite (decompose_prod_assum_ctx [_] u).
-    destruct (decompose_prod_assum [] u) as [c r]. cbn [fst] in IHt3 |- *.
-    rewrite /app_context /snoc smash_context_app_def.
-    rewrite -(subst_context_nil [b] (0 + #|c|)) smash_context_subst.
-    rewrite nth_error_rev_subst_context Nat.add_0_r.
-    destruct (nth_error (List.rev (smash_context [] c)) n); cbn in IHt3 |- *; [|discriminate].
-    now injection IHt3 as <-.
-Qed.
-Lemma raise_rarg_domain n s t t' :
-  raise_rarg n s t = Some t' ->
-  ∑ A sA, prod_domain n t = Some A × prod_domain n t' = Some (tUp sA s A).
-Proof.
-  induction t in n, t' |- *; intros h; try (destruct n; simpl in h; discriminate).
-  - rename t1 into A, t2 into B. revert h. destruct n as [|n]; simpl.
-    + intros [= <-]. eexists _, _; split; reflexivity.
-    + destruct Bool.eqb; [|discriminate].
-      destruct (raise_rarg n s B) as [B'|] eqn:e; cbn; [|discriminate].
-      intros [= <-]. exact (IHt2 n B' e).
-  - revert h. cbn [raise_rarg].
-    destruct (raise_rarg n s t3) as [u'|] eqn:e; cbn; [|discriminate].
-    intros [= <-]. destruct (IHt3 n u' e) as [A [sA [h1 h2]]].
-    exists (subst [t1] n A), sA. cbn [prod_domain]. rewrite h1 h2. split; reflexivity.
-Qed.
-Lemma raise_rarg_conclusion n s t t' Γ Γ' :
-  raise_rarg n s t = Some t' ->
-  (decompose_prod_assum Γ t').2 = (decompose_prod_assum Γ' t).2.
-Proof.
-  induction t in n, t', Γ, Γ' |- *; intros h; try (destruct n; simpl in h; discriminate).
-  revert h. destruct n as [|n]; simpl.
-  - intros [= <-]. cbn [decompose_prod_assum].
-    rewrite (decompose_prod_assum_ctx (Γ ,, _)) (decompose_prod_assum_ctx (Γ' ,, _)).
-    now destruct decompose_prod_assum.
-  - destruct Bool.eqb; [|discriminate].
-    destruct (raise_rarg n s t2) as [B'|] eqn:e; cbn; [|discriminate].
-    intros [= <-]. cbn [decompose_prod_assum]. exact (IHt2 _ _ _ _ e).
-  - revert h. cbn [raise_rarg].
-    destruct (raise_rarg n s t3) as [u'|] eqn:e; cbn; [|discriminate].
-    intros [= <-]. cbn [decompose_prod_assum]. exact (IHt3 _ _ _ _ e).
-Qed.
-Lemma check_one_fix_raise s d d' :
-  raise_def s d = Some d' -> check_one_fix d' = check_one_fix d.
-Proof.
-  unfold raise_def. destruct (raise_rarg d.(rarg) s d.(dtype)) as [t'|] eqn:e;
-    cbn; [|discriminate]. intros [= <-].
-  destruct (raise_rarg_domain _ _ _ _ e) as [A [sA [hA hA']]].
-  pose proof (prod_domain_telescope _ _ _ hA) as l.
-  pose proof (prod_domain_telescope _ _ _ hA') as l'.
-  destruct d as [na ty b arg ds]; cbn in *.
-  destruct (decompose_prod_assum [] ty) as [c r].
-  destruct (decompose_prod_assum [] t') as [c' r']. cbn in l, l' |- *.
-  destruct (nth_error (List.rev (smash_context [] c)) arg) as [x|]; [|discriminate].
-  destruct (nth_error (List.rev (smash_context [] c')) arg) as [x'|]; [|discriminate].
-  cbn in l, l'. injection l as ->. injection l' as ->. cbn. reflexivity.
-Qed.
-
-Lemma check_one_cofix_raise s d d' :
-  raise_def s d = Some d' -> check_one_cofix d' = check_one_cofix d.
-Proof.
-  unfold raise_def. destruct (raise_rarg d.(rarg) s d.(dtype)) as [t'|] eqn:e;
-    cbn; [|discriminate]. intros [= <-].
-  pose proof (raise_rarg_conclusion _ _ _ _ [] [] e) as same.
-  destruct d as [na ty b arg ds]; cbn in *.
-  destruct (decompose_prod_assum [] ty), (decompose_prod_assum [] t').
-  cbn in same |- *. now subst.
-Qed.
+Lemma check_one_cofix_up s d : check_one_cofix (up_def s d) = check_one_cofix d.
+Proof. destruct d; reflexivity. Qed.
 
 Lemma raised_mfix_map {A} (f : def sort term -> A) mfix mfix' :
-  (forall s d d', raise_def s d = Some d' -> f d' = f d) ->
+  (forall s d, f (up_def s d) = f d) ->
   raised_mfix mfix mfix' -> map f mfix' = map f mfix.
 Proof.
   intros hf r. induction r as [|d d' l l' h r IH]; cbn; [reflexivity|].
-  rewrite IH. f_equal. destruct h as [->|[s h]]; [reflexivity|exact (hf _ _ _ h)].
+  rewrite IH. f_equal. destruct h as [->|[s ->]]; [reflexivity|exact (hf _ _)].
 Qed.
 
 Lemma raised_mfix_forallb (f : def sort term -> bool) mfix mfix' :
-  (forall s d d', raise_def s d = Some d' -> f d' = f d) ->
+  (forall s d, f (up_def s d) = f d) ->
   raised_mfix mfix mfix' -> forallb f mfix' = forallb f mfix.
 Proof.
   intros hf r. induction r as [|d d' l l' h r IH]; cbn; [reflexivity|].
-  rewrite IH. f_equal. destruct h as [->|[s h]]; [reflexivity|exact (hf _ _ _ h)].
+  rewrite IH. f_equal. destruct h as [->|[s ->]]; [reflexivity|exact (hf _ _)].
 Qed.
 
 Lemma wf_fixpoint_raised Σ mfix mfix' :
   wf_fixpoint Σ mfix -> raised_mfix mfix mfix' -> wf_fixpoint Σ mfix'.
 Proof.
   intros wf r. unfold wf_fixpoint, wf_fixpoint_gen in *.
-  rewrite (raised_mfix_forallb (isLambda ∘ dbody) mfix mfix').
-  { intros s d d'. unfold raise_def. destruct raise_rarg; cbn; [|discriminate].
-    now intros [= <-]. }
-  { exact r. }
-  now rewrite (raised_mfix_map _ _ _ check_one_fix_raise r).
+  rewrite (raised_mfix_forallb (isLambda ∘ dbody) mfix mfix'); [reflexivity|exact r|].
+  now rewrite (raised_mfix_map _ _ _ check_one_fix_up r).
 Qed.
 
 Lemma wf_cofixpoint_raised Σ mfix mfix' :
   wf_cofixpoint Σ mfix -> raised_mfix mfix mfix' -> wf_cofixpoint Σ mfix'.
 Proof.
   intros wf r. unfold wf_cofixpoint, wf_cofixpoint_gen in *.
-  now rewrite (raised_mfix_map _ _ _ check_one_cofix_raise r).
+  now rewrite (raised_mfix_map _ _ _ check_one_cofix_up r).
 Qed.
 
 Class GuardObligationsCorrect `{checker_flags} {gc : GuardChecker} :=
