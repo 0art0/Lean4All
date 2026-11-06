@@ -3751,9 +3751,9 @@ Lemma cofix_typing_parts {Γ mfix idx U} :
   All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix ×
   All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix) Γ) mfix ×
   wf_cofixpoint Σ mfix.
-Proof.
-  intro h. remember (tCoFix mfix idx) as t eqn:et.
-  induction h; try discriminate et; try solve [eauto].
+Proof using.
+  intro h. clear hHeads headInjectivity hInj hNorm wfΣ. remember (tCoFix mfix idx) as t eqn:et.
+  induction h; try discriminate et; try solve [match goal with ih : _ = _ -> _ |- _ => exact (ih et) end].
   injection et as <- <-. repeat split; assumption.
 Qed.
 
@@ -4720,9 +4720,9 @@ Lemma fix_typing_parts {Γ mfix idx U} :
   All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix ×
   All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix) Γ) mfix ×
   wf_fixpoint Σ mfix × All (on_obligation (typing Σ) Γ) (guard_obligations Σ mfix).
-Proof.
-  intro h. remember (tFix mfix idx) as t eqn:et.
-  induction h; try discriminate et; try solve [eauto].
+Proof using.
+  intro h. clear hHeads headInjectivity hInj hNorm wfΣ. remember (tFix mfix idx) as t eqn:et.
+  induction h; try discriminate et; try solve [match goal with ih : _ = _ -> _ |- _ => exact (ih et) end].
   injection et as <- <-. repeat split; assumption.
 Qed.
 

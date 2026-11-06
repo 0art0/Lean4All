@@ -32,7 +32,12 @@ Definition template_response (q : template_request) : Type :=
 
 (** A total positive shortcut. One surface step is probed at each original
     syntax node; recursive calls visit only original subterms. In particular,
-    the result of beta reduction is never fed back into this recursion. *)
+    the result of beta reduction is never fed back into this recursion.
+    Matches and recursive blocks are accepted only when the probe accepts
+    them: descending into them would relate bodies and branches up to
+    conversion, and nothing types a match or passes the guard after its
+    parts are converted (TO_REVIEW note 40).  The full comparison handles
+    them. *)
 Import T B.
 Local Notation "a &&& b" := (if a then b else false) (at level 40, left associativity).
 Fixpoint template_partial_shortcut (x y : term) : bool :=
@@ -63,23 +68,7 @@ Fixpoint template_partial_shortcut (x y : term) : bool :=
   | tConst c u, tConst c' u' => eqb c c' &&& eqb u u'
   | tInd i u, tInd i' u' => eqb i i' &&& eqb u u'
   | tConstruct i k u, tConstruct i' k' u' => eqb i i' &&& eqb k k' &&& eqb u u'
-  | tCase ci p c brs, tCase ci' p' c' brs' =>
-      eqb ci ci' &&& lazy_forallb2 template_partial_shortcut p.(pparams) p'.(pparams) &&
-      eqb p.(puinst) p'.(puinst) &&& lazy_forallb2 (fun a b => eqb a.(binder_relevance) b.(binder_relevance)) p.(pcontext) p'.(pcontext) &&
-      template_partial_shortcut p.(preturn) p'.(preturn) &&&
-      match p.(pinvert), p'.(pinvert) with
-      | Some l, Some l' => lazy_forallb2 template_partial_shortcut l l'
-      | None, None => true
-      | _, _ => false
-      end &&& template_partial_shortcut c c' &&
-      lazy_forallb2 (fun b b' => lazy_forallb2 (fun a b => eqb a.(binder_relevance) b.(binder_relevance)) b.(bcontext) b'.(bcontext) &&
-        template_partial_shortcut b.(bbody) b'.(bbody)) brs brs'
   | tProj pr c, tProj pr' c' => eqb pr pr' &&& template_partial_shortcut c c'
-  | tFix ds n, tFix ds' n'
-  | tCoFix ds n, tCoFix ds' n' =>
-      eqb n n' &&& lazy_forallb2 (fun d d' =>
-        template_partial_shortcut d.(dtype) d'.(dtype) &&& template_partial_shortcut d.(dbody) d'.(dbody) &&
-        eqb d.(rarg) d'.(rarg) &&& eqb d.(dname).(binder_relevance) d'.(dname).(binder_relevance)) ds ds'
   | tInt i, tInt i' => eqb i i'
   | tFloat f, tFloat f' => eqb f f'
   | tString s, tString s' => eqb s s'

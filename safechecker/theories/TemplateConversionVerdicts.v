@@ -22,10 +22,14 @@ Module TemplateConversionWorkerPositive.
 End TemplateConversionWorkerPositive.
 
 From MetaRocq.PCUIC.Conversion Require PCUICNormalComparisonInduction.
+From MetaRocq.PCUIC Require PCUICConversionChain.
 From MetaRocq.SafeChecker Require TemplateFixpointCompleteness TemplateBidirectional PCUICSafeConversionComplete.
 
 (** * [TemplateConversionPositiveHeadAgreement] *)
 From MetaRocq.PCUIC Require PCUICLiftSubst PCUICSubstCongr.
+From MetaRocq.PCUIC.Typing Require PCUICClosedTyp.
+From MetaRocq.PCUIC.Conversion Require PCUICNormalComparisonInduction.
+From MetaRocq.PCUIC Require PCUICConversionChain.
 From MetaRocq.SafeChecker Require PCUICSafeConversionView PCUICSafeConversionHeadComparison PCUICConstructorComparison.
 From MetaRocq.PCUIC.Conversion Require PCUICConstructorObserver.
 Module TemplateConversionPositiveHeadAgreement.
@@ -54,6 +58,7 @@ End TemplateConversionWhnfCaseShape.
 
 (** * [TemplateConversionWhnfApplication] *)
 From MetaRocq.PCUIC.Conversion Require PCUICDeepNormalDeterminism.
+From MetaRocq.PCUIC.Conversion Require PCUICErasureSimulation PCUICErasureNormalDeterminism.
 From MetaRocq.PCUIC.Conversion Require PCUICFixArgumentRelevance.
 Module TemplateConversionWhnfApplication.
 Arguments existT [A]%_type_scope P%_function_scope x _.
@@ -259,7 +264,8 @@ Qed.
 
 Section Coherence.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
- (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ).
+ (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (hComparison : PCUICNormalComparisonInduction.DeclarativeComparisonInjectivity Σ).
 
 Lemma template_let_heterogeneous_conversion Γ na na' s s' value value' A A' body body' B B'
  (annots : eq_binder_annot na na')
@@ -345,110 +351,263 @@ Proof.
  all: try (destruct args; cbn in e; discriminate e).
 Qed.
 
-Theorem template_erasure_structural_coherence t :
- forall u Γ, trans t = trans u -> template_heterogeneous_conversion Σ Γ t u.
+Import PCUICErasureSimulation PCUICEquality PCUICCases PCUICGlobalEnv.
+
+Lemma ea_strip_up u : ea (strip_up u) = ea u.
+Proof. induction u; cbn [strip_up]; try reflexivity. cbn [erase_annotations]. exact IHu. Qed.
+
+Lemma trans_strip_up u : trans (strip_up u) = trans u.
+Proof. induction u; cbn [strip_up]; try reflexivity. cbn [trans]. exact IHu. Qed.
+
+Lemma strip_up_typed {Γ u U} : Σ ;;; Γ |- u : U -> ∑ U', Σ ;;; Γ |- strip_up u : U'.
+Proof.
+ induction u in U |- *; intro h; try (exists U; exact h).
+ cbn [strip_up]. exact (IHu _ (fst (PCUICConversionBoundary.inversion_tUp h))).
+Qed.
+
+Lemma strip_up_unlifted u : match strip_up u with tUp _ _ _ => False | _ => True end.
+Proof. induction u; cbn [strip_up]; trivial. Qed.
+
+Lemma upto_names_names_eq Γ Γ' Δ : eq_context_upto_names Γ Δ -> eq_context_upto_names Γ' Δ ->
+ map decl_name Γ = map decl_name Γ' -> Γ = Γ'.
+Proof.
+ intro h; induction h in Γ' |- *; intros h' e; destruct Γ' as [|d' Γ'].
+ 1: reflexivity. 1: inversion h'. 1: inversion h'.
+ inversion h' as [|? ? ? ? r' h'']; subst.
+ cbn in e; injection e as e1 e2. f_equal; [|exact (IHh _ h'' e2)].
+ destruct r; inversion r'; subst; cbn in e1; subst; reflexivity.
+Qed.
+
+Lemma All2i_cons_r_inv {A B} {R : nat -> A -> B -> Type} {n l y ys} :
+ All2i R n l (y :: ys) -> ∑ x l', (l = x :: l') × R n x y × All2i R (S n) l' ys.
+Proof. intro h. depelim h. eexists _, _. split; [reflexivity|split; assumption]. Qed.
+
+Definition agreement_ih (t : term) : Type :=
+ forall u Γ Γ' T U, trans t = trans u -> Σ ;;; Γ |- t : T -> Σ ;;; Γ' |- u : U -> ea t = ea u.
+
+Lemma ea_list_agree xs : forall ys Γ Γ', All agreement_ih xs ->
+ All (fun a => ∑ A, Σ ;;; Γ |- a : A) xs -> All (fun a => ∑ A, Σ ;;; Γ' |- a : A) ys ->
+ map trans xs = map trans ys -> map ea xs = map ea ys.
+Proof.
+ induction xs as [|x xs IH]; intros [|y ys] Γ Γ' ih tx ty e; try discriminate e; [reflexivity|].
+ inversion ih as [|? ? ihx ih']; subst. inversion tx as [|? ? [A a] tx']; subst.
+ inversion ty as [|? ? [B b] ty']; subst. cbn in e |- *. injection e as ex exs.
+ f_equal; [exact (ihx _ _ _ _ _ ex a b)|exact (IH _ _ _ ih' tx' ty' exs)].
+Qed.
+
+Lemma ea_branches_agree ci md : forall brs n ctors brs',
+ All (fun b => agreement_ih b.(bbody)) brs ->
+ All2i (fun i cd br => eq_context_upto_names br.(bcontext) (cstr_branch_context ci md cd) × ∑ Δ T, Σ ;;; Δ |- br.(bbody) : T) n ctors brs ->
+ All2i (fun i cd br => eq_context_upto_names br.(bcontext) (cstr_branch_context ci md cd) × ∑ Δ T, Σ ;;; Δ |- br.(bbody) : T) n ctors brs' ->
+ All2 (fun b b' => map decl_name b.(bcontext) = map decl_name b'.(bcontext) /\ trans b.(bbody) = trans b'.(bbody)) brs brs' ->
+ map (fun b => {| bcontext := erase_context_with erase_annotations b.(bcontext); bbody := ea b.(bbody) |}) brs =
+ map (fun b => {| bcontext := erase_context_with erase_annotations b.(bcontext); bbody := ea b.(bbody) |}) brs'.
+Proof.
+ induction brs as [|b brs IH]; intros n ctors [|b' brs'] ih hl hr e; inversion e; subst; [reflexivity|].
+ match goal with h : _ /\ _ |- _ => destruct h as [en eb] end.
+ inversion ih as [|? ? ihb ih']; subst.
+ destruct (All2i_cons_r_inv hl) as [cd [cds [-> [[cl [Δ [T tb]]] hl']]]].
+ destruct (All2i_cons_r_inv hr) as [cd' [cds' [ec [[cr [Δ' [T' tb']]] hr']]]].
+ injection ec as <- <-. cbn.
+ f_equal; [f_equal; [rw (upto_names_names_eq _ _ _ cl cr en); reflexivity|exact (ihb _ _ _ _ _ eb tb tb')]|].
+ eapply IH; eassumption.
+Qed.
+
+Lemma ea_defs_agree : forall m m',
+ All (fun d => agreement_ih d.(dtype) × agreement_ih d.(dbody)) m ->
+ All (fun d => (∑ Γ T, Σ ;;; Γ |- d.(dtype) : T) × (∑ Γ T, Σ ;;; Γ |- d.(dbody) : T)) m ->
+ All (fun d => (∑ Γ T, Σ ;;; Γ |- d.(dtype) : T) × (∑ Γ T, Σ ;;; Γ |- d.(dbody) : T)) m' ->
+ All2 (fun d d' => d.(dname) = d'.(dname) /\ trans d.(dtype) = trans d'.(dtype) /\ trans d.(dbody) = trans d'.(dbody) /\ d.(rarg) = d'.(rarg)) m m' ->
+ map (map_def_su (S := sort) (fun _ => er_sort) erase_annotations erase_annotations) m =
+ map (map_def_su (S := sort) (fun _ => er_sort) erase_annotations erase_annotations) m'.
+Proof.
+ induction m as [|d m IH]; intros [|d' m'] ih hl hr e; inversion e; subst; [reflexivity|].
+ match goal with h : _ /\ _ |- _ => destruct h as [en [ety [ebd er]]] end.
+ inversion ih as [|? ? [iht ihb] ih']; subst.
+ inversion hl as [|? ? [[Γ1 [T1 t1]] [Γ2 [T2 t2]]] hl']; subst.
+ inversion hr as [|? ? [[Γ3 [T3 t3]] [Γ4 [T4 t4]]] hr']; subst.
+ cbn. f_equal; [|eapply IH; eassumption].
+ destruct d, d'; cbn in *; unfold map_def_su; cbn. subst.
+ rw (iht _ _ _ _ _ ety t1 t3) (ihb _ _ _ _ _ ebd t2 t4). reflexivity.
+Qed.
+
+Lemma template_erasure_agreement t :
+ forall u Γ Γ' T U, trans t = trans u ->
+ Σ ;;; Γ |- t : T -> Σ ;;; Γ' |- u : U -> ea t = ea u.
 Proof.
  induction t using term_forall_list_ind;
- intros other Γ erased T U left right;
- pose proof (supportedL := template_source_supported left);
- pose proof (supportedR := template_source_supported right);
- pose proof (appsL := template_source_application_origin wfΣ hInj left);
- pose proof (appsR := template_source_application_origin wfΣ hInj right);
+ intros other Γ Γ' T U erased left right.
+ all: try (lazymatch type of left with typing _ _ (tUp _ _ _) _ =>
+   cbn [trans] in erased; cbn [erase_annotations];
+   exact (IHt _ _ _ _ _ erased (fst (PCUICConversionBoundary.inversion_tUp left)) right) end).
+ all: rw -(ea_strip_up other); rw -(trans_strip_up other) in erased;
+   destruct (strip_up_typed right) as [U' right']; clear right;
+   pose proof (unliftedR := strip_up_unlifted other);
+   remember (strip_up other) as o eqn:eo; clear eo other.
+ all: pose proof (supportedL := template_source_supported left);
+ pose proof (supportedR := template_source_supported right');
+ pose proof (appsL := template_source_application_origin_unlifted wfΣ hInj hNorm left I);
+ pose proof (appsR := template_source_application_origin_unlifted wfΣ hInj hNorm right' unliftedR);
  rw erased in appsL;
  lazymatch type of left with typing _ _ ?source _ =>
- assert (apps : isApp source = isApp other) by congruence;
- try (assert (heads : template_origin_head source = template_origin_head other)
+ assert (apps : isApp source = isApp o) by congruence;
+ try (assert (heads : template_origin_head source = template_origin_head o)
    by (rw -(template_erasure_nonapplication_head source eq_refl)
-          -(template_erasure_nonapplication_head other ltac:(symmetry; exact apps)); congruence))
+          -(template_erasure_nonapplication_head o ltac:(symmetry; exact apps)); congruence))
  end;
- destruct other; cbn [isApp] in apps; try discriminate apps; try contradiction;
+ destruct o; cbn [isApp] in apps; try discriminate apps; try contradiction;
  try (cbn [template_origin_head trans] in heads; try discriminate heads).
  all: try (match goal with e : trans ?x = trans (tPrim _) |- _ =>
    lazymatch x with tPrim _ => fail | _ => exfalso; destruct (trans_literal_inv _ _ e) as [? ?]; discriminate end end).
  all: try (match goal with e : trans (tPrim _) = trans ?x |- _ =>
    lazymatch x with tPrim _ => fail | _ => exfalso; destruct (trans_literal_inv _ _ (eq_sym e)) as [? ?]; discriminate end end).
- all: try solve [injection heads; intros; subst; apply sq; now apply cumul_Refl].
- - injection heads as names domains codomains. subst na.
-   eapply (template_product_heterogeneous_conversion wfΣ hInj hNorm eq_refl
-     (IHt1 _ _ domains) (IHt2 _ _ codomains)); eassumption.
- - injection heads as names domains bodies. subst na.
-   eapply (template_lambda_heterogeneous_conversion wfΣ hInj hNorm eq_refl
-     (IHt1 _ _ domains) (IHt3 _ _ bodies)); eassumption.
- - injection heads as names values domains bodies. subst na.
-   eapply (template_let_heterogeneous_conversion _ _ _ _ _ _ _ _ _ _ _ _ _ eq_refl
-     (IHt2 _ _ domains) (IHt1 _ _ values) (IHt3 _ _ bodies)); eassumption.
+ all: try solve [injection heads; intros; subst; reflexivity].
+ - injection heads as names doms cods. subst.
+   destruct (inversion_tProd (wfΣ := wfΣ) left) as [dl cl]. destruct (inversion_tProd (wfΣ := wfΣ) right') as [dr cr].
+   cbn [erase_annotations]. f_equal;
+     [exact (IHt1 _ _ _ _ _ doms (unlift_TypUniv dl) (unlift_TypUniv dr))|exact (IHt2 _ _ _ _ _ cods cl cr)].
+ - injection heads as names doms bods. subst.
+   destruct (inversion_tLambda (wfΣ := wfΣ) left) as [dl [_ bl]]. destruct (inversion_tLambda (wfΣ := wfΣ) right') as [dr [_ br]].
+   cbn [erase_annotations]. f_equal;
+     [exact (IHt1 _ _ _ _ _ doms (unlift_TypUniv dl) (unlift_TypUniv dr))|exact (IHt3 _ _ _ _ _ bods bl br)].
+ - injection heads as names vals doms bods. subst.
+   destruct (inversion_tLetIn (wfΣ := wfΣ) left) as [? [dl [_ bl]]]. destruct (inversion_tLetIn (wfΣ := wfΣ) right') as [? [dr [_ br]]].
+   cbn [erase_annotations]. f_equal;
+     [exact (IHt1 _ _ _ _ _ vals (unlift_TermTyp dl) (unlift_TermTyp dr))
+     |exact (IHt2 _ _ _ _ _ doms (unlift_TypUniv dl) (unlift_TypUniv dr))
+     |exact (IHt3 _ _ _ _ _ bods bl br)].
  - cbn [trans] in erased.
    destruct (template_flat_application_injective _ _ _ _
-      (template_flat_trans t3) (template_flat_trans other3) erased) as [functions arguments].
-   eapply (template_application_heterogeneous_conversion wfΣ hInj
-     (a := mk_app_annot n sA sB t1 t2 t4)
-     (b := mk_app_annot na sA0 sB0 other1 other2 other4)
-     (IHt3 _ _ functions) (IHt4 _ _ arguments)); eassumption.
- - injection heads as inds instances. subst ind ui.
+      (template_flat_trans t3) (template_flat_trans o3) erased) as [functions arguments].
+   destruct (inversion_tApp (wfΣ := wfΣ) left) as [_ [_ [fl al]]]. destruct (inversion_tApp (wfΣ := wfΣ) right') as [_ [_ [fr ar]]].
+   cbn [erase_annotations]. f_equal; [exact (IHt3 _ _ _ _ _ functions fl fr)|exact (IHt4 _ _ _ _ _ arguments al ar)].
+ - injection heads as inds instances. subst.
    pose proof (decomposed := f_equal AstUtils.decompose_app erased).
    cbn [trans] in decomposed.
    rw !AstUtils.decompose_app_mkApps in decomposed; try reflexivity.
    injection decomposed as arguments.
-   exact (template_inductive_heterogeneous_conversion wfΣ
-     (template_erasure_list_coherence _ _ Γ X arguments) _ _ left right).
- - injection heads as inds indices instances. subst ind n0 ui.
+   destruct (inversion_tInd (wfΣ := wfΣ) left) as [? [? [_ [_ [_ wl]]]]].
+   destruct (inversion_tInd (wfΣ := wfΣ) right') as [? [? [_ [_ [_ wr]]]]].
+   cbn [erase_annotations]. f_equal.
+   exact (ea_list_agree _ _ _ _ X (template_context_arguments_typed wl) (template_context_arguments_typed wr) arguments).
+ - injection heads as inds indices instances. subst.
    pose proof (decomposed := f_equal AstUtils.decompose_app erased).
    cbn [trans] in decomposed.
    rw !AstUtils.decompose_app_mkApps in decomposed; try reflexivity.
    injection decomposed as arguments.
-   exact (template_constructor_heterogeneous_conversion wfΣ
-     (template_erasure_list_coherence _ _ Γ X arguments) _ _ left right).
+   destruct (inversion_tConstruct (wfΣ := wfΣ) left) as [? [? [? [_ [_ [_ wl]]]]]].
+   destruct (inversion_tConstruct (wfΣ := wfΣ) right') as [? [? [? [_ [_ [_ wr]]]]]].
+   cbn [erase_annotations]. f_equal.
+   exact (ea_list_agree _ _ _ _ X (template_context_arguments_typed wl) (template_context_arguments_typed wr) arguments).
  - injection heads as cases instances parameters contexts returns indices scrutinees branches.
    subst indn. destruct X as [parsIH [indsIH [contextIH returnIH]]].
-   eapply (template_case_heterogeneous_conversion wfΣ hInj hNorm
-     (IHt _ _ scrutinees) (fun Δ => returnIH _ Δ returns)); [|exact left|exact right].
-   clear left right erased supportedL supportedR appsL appsR apps.
-   induction X0 as [|br bs [branchContextIH bodyIH] tailIH ih] in brs, branches |- *;
-     destruct brs; try discriminate branches; constructor.
-   + cbn in branches. injection branches as names bodies tail.
-     exact (fun Δ => bodyIH _ Δ bodies).
-   + cbn in branches. injection branches as names bodies tail. exact (ih _ tail).
- - injection heads as projections scrutinees. subst p.
-   exact (template_projection_heterogeneous_conversion wfΣ hInj
-     (IHt _ _ scrutinees) _ _ left right).
+   destruct (ComputationalSoundness.annotated_case_parts left) as [ps [md [id [hd [hret [hc [hside hbr]]]]]]].
+   destruct (ComputationalSoundness.annotated_case_parts right') as [ps' [md' [id' [hd' [hret' [hc' [hside' hbr']]]]]]].
+   assert (emd : md = md' × id = id').
+   { pose proof (declared_inductive_to_gen (wfΣ := wfΣ) hd) as g. pose proof (declared_inductive_to_gen (wfΣ := wfΣ) hd') as g'.
+     destruct (declared_inductive_inj g' g). split; assumption. }
+   destruct emd as [<- <-].
+   destruct hside as [_ _ _ _ convL _ _ instL _ _ idxL _].
+   destruct hside' as [_ _ _ _ convR _ _ instR _ _ idxR _].
+   pose proof (All_app (template_context_arguments_typed instL)) as [parL inL].
+   pose proof (All_app (template_context_arguments_typed instR)) as [parR inR].
+   clear idxL idxR.
+   destruct hbr as [_ bL]. destruct hbr' as [_ bR].
+   assert (ebr : All2 (fun b b' => map decl_name b.(bcontext) = map decl_name b'.(bcontext) /\ trans b.(bbody) = trans b'.(bbody)) l brs).
+   { clear -branches. induction l in brs, branches |- *; destruct brs; try discriminate branches; constructor;
+       cbn in branches; injection branches as en eb etl; [split; assumption|exact (IHl _ etl)]. }
+   destruct p, p0. cbn in *.
+   pose proof (upto_names_names_eq _ _ _ convL convR contexts) as ->.
+   cbn [erase_annotations]. f_equal; [f_equal| |].
+   all: try solve [reflexivity | congruence
+     | exact (ea_list_agree _ _ _ _ parsIH parL parR parameters)
+     | exact (ea_list_agree _ _ _ _ indsIH inL inR indices)
+     | exact (returnIH _ _ _ _ _ returns hret hret')
+     | exact (IHt _ _ _ _ _ scrutinees hc hc')].
+   eapply ea_branches_agree; [exact (All_impl X0 (fun b h => snd h))| | |exact ebr].
+     * eapply All2i_impl; [exact bL|]. cbn. intros i cd br [h rest]. cbv zeta in rest. destruct rest as [_ [hb _]].
+       exact (h, (_; (_; hb))).
+     * eapply All2i_impl; [exact bR|]. cbn. intros i cd br [h rest]. cbv zeta in rest. destruct rest as [_ [hb _]].
+       exact (h, (_; (_; hb))).
+ - injection heads as projections scrutinees. subst.
+   destruct (inversion_tProj (wfΣ := wfΣ) left) as [? [? [? [? [_ [_ [cl _]]]]]]].
+   destruct (inversion_tProj (wfΣ := wfΣ) right') as [? [? [? [? [_ [_ [cr _]]]]]]].
+   cbn [erase_annotations]. f_equal. exact (IHt _ _ _ _ _ scrutinees cl cr).
  - injection heads as definitions selected. subst idx.
-   eapply (template_recursive_heterogeneous_conversion wfΣ hInj hNorm false);
-     [|exact left|exact right].
-   clear left right erased supportedL supportedR appsL appsR apps.
-   induction X as [|d ds [typeIH bodyIH] tailIH ih] in mfix, definitions |- *;
-     destruct mfix; try discriminate definitions; constructor.
-   + cbn in definitions. injection definitions as names types bodies recursive tails.
-     unfold template_recursive_components. split; [exact recursive|].
-     split; [now rw names|]. split.
-     * exact (typeIH _ _ types).
-     * exact (fun Δ => bodyIH _ Δ bodies).
-   + cbn in definitions. injection definitions as names types bodies recursive tails.
-     exact (ih _ tails).
+   cbn [erase_annotations]. f_equal.
+   assert (edefs : All2 (fun d d' => d.(dname) = d'.(dname) /\ trans d.(dtype) = trans d'.(dtype) /\ trans d.(dbody) = trans d'.(dbody) /\ d.(rarg) = d'.(rarg)) m mfix).
+   { clear -definitions. induction m in mfix, definitions |- *; destruct mfix; try discriminate definitions; constructor;
+       cbn in definitions; injection definitions as en et eb er etl; [repeat split; assumption|exact (IHm _ etl)]. }
+   destruct (PCUICErasureNormalDeterminism.fix_typing_parts left) as [_ [_ [tl [bl _]]]].
+   destruct (PCUICErasureNormalDeterminism.fix_typing_parts right') as [_ [_ [tr [br _]]]].
+   eapply ea_defs_agree; [exact X| | |exact edefs].
+   + eapply All_impl; [exact (All_mix (on_def_type_typing Σ tl) (PCUICErasureNormalDeterminism.def_body_typing bl))|].
+     intros d [a b]. exact ((_; (_; a)), (_; (_; b))).
+   + eapply All_impl; [exact (All_mix (on_def_type_typing Σ tr) (PCUICErasureNormalDeterminism.def_body_typing br))|].
+     intros d [a b]. exact ((_; (_; a)), (_; (_; b))).
  - injection heads as definitions selected. subst idx.
-   eapply (template_recursive_heterogeneous_conversion wfΣ hInj hNorm true);
-     [|exact left|exact right].
-   clear left right erased supportedL supportedR appsL appsR apps.
-   induction X as [|d ds [typeIH bodyIH] tailIH ih] in mfix, definitions |- *;
-     destruct mfix; try discriminate definitions; constructor.
-   + cbn in definitions. injection definitions as names types bodies recursive tails.
-     unfold template_recursive_components. split; [exact recursive|].
-     split; [now rw names|]. split.
-     * exact (typeIH _ _ types).
-     * exact (fun Δ => bodyIH _ Δ bodies).
-   + cbn in definitions. injection definitions as names types bodies recursive tails.
-     exact (ih _ tails).
-
+   cbn [erase_annotations]. f_equal.
+   assert (edefs : All2 (fun d d' => d.(dname) = d'.(dname) /\ trans d.(dtype) = trans d'.(dtype) /\ trans d.(dbody) = trans d'.(dbody) /\ d.(rarg) = d'.(rarg)) m mfix).
+   { clear -definitions. induction m in mfix, definitions |- *; destruct mfix; try discriminate definitions; constructor;
+       cbn in definitions; injection definitions as en et eb er etl; [repeat split; assumption|exact (IHm _ etl)]. }
+   destruct (PCUICErasureNormalDeterminism.cofix_typing_parts left) as [_ [_ [tl [bl _]]]].
+   destruct (PCUICErasureNormalDeterminism.cofix_typing_parts right') as [_ [_ [tr [br _]]]].
+   eapply ea_defs_agree; [exact X| | |exact edefs].
+   + eapply All_impl; [exact (All_mix (on_def_type_typing Σ tl) (PCUICErasureNormalDeterminism.def_body_typing bl))|].
+     intros d [a b]. exact ((_; (_; a)), (_; (_; b))).
+   + eapply All_impl; [exact (All_mix (on_def_type_typing Σ tr) (PCUICErasureNormalDeterminism.def_body_typing br))|].
+     intros d [a b]. exact ((_; (_; a)), (_; (_; b))).
  - match goal with ih : tPrimProp _ _ |- _ => rename ih into ihs end.
-   match goal with |- ∥ cumulSpec0 _ _ _ _ (tPrim ?q) (tPrim ?q') _ ∥ => destruct q as [tag m]; destruct q' as [tag' m'] end.
+   destruct p as [tag m]; destruct prim as [tag' m'].
    destruct m as [i|fl|st|a]; destruct m' as [i'|fl'|st'|a'];
      cbn [trans trans_prim] in erased; try discriminate erased.
-   1-3: injection erased as <-; apply sq; now apply cumul_Refl.
+   1-3: injection erased as <-; reflexivity.
    injection erased as eU eV eD eT. cbn in ihs. destruct ihs as (ihT & ihD & ihV).
-   refine (template_prim_array_heterogeneous_conversion wfΣ _ _ _ eU (ihT _ _ eT) (ihD _ _ eD) _ _ _ left right).
-   clear -ihV eV. revert eV. generalize a'.(array_value) as ys.
-   induction ihV as [|x xs ihx _ IH]; intros [|y ys] eV; cbn in eV; try discriminate eV.
-   + constructor.
-   + injection eV as ex eys. constructor; [exact (ihx _ _ ex)|exact (IH _ eys)].
+   destruct (inversion_tPrim (wfΣ := wfΣ) left) as [? [? [_ [_ [_ [_ hl]]]]]].
+   destruct (inversion_tPrim (wfΣ := wfΣ) right') as [? [? [_ [_ [_ [_ hr]]]]]].
+   depelim hl. depelim hr.
+   destruct a, a'; cbn in *. subst.
+   cbn [erase_annotations map_prim]. unfold map_array_model. cbn.
+   repeat match goal with h : All (fun x => Σ ;;; ?G |- x : ?T) ?l |- _ =>
+     pose proof (All_impl h (fun x hx => (T; hx) : ∑ A, Σ ;;; G |- x : A)); clear h end.
+   do 3 f_equal. f_equal.
+   all: try solve [eapply ihT; [exact eT|eassumption|eassumption]
+     | eapply ihD; [exact eD|eassumption|eassumption]
+     | eapply ea_list_agree; [exact ihV|eassumption|eassumption|exact eV]].
+Qed.
+
+Theorem template_erasure_structural_coherence {Γ t u A B} :
+ trans t = trans u -> Σ ;;; Γ |- t : A -> Σ ;;; Γ |- u : B -> PCUICConversionChain.Chain Σ Γ A B ->
+ ∥ cumulSpec0 typing Σ Γ Conv t u A ∥.
+Proof.
+ intros erased left right ch. sq.
+ eapply PCUICCertifiedNormalComputation.erasure_coherence; try eassumption.
+ all: try exact (PCUICNormalComparisonInduction.comparison_neutral_injectivity hComparison).
+ - exact (normal_ctx_move_refl (typing_wf_local left), eq_refl).
+ - exact (template_erasure_agreement t u Γ Γ A B erased left right).
+Qed.
+(** An erased join closes to a conversion once the types are chain related:
+    the witnesses are converted to each other by erasure coherence and each
+    is converted back to its own term. *)
+Theorem template_erased_join_conversion {Γ t u A B} :
+ TemplateConversionSimulations.TemplateConversionJoin.template_erased_join Σ Γ Γ t u ->
+ Σ ;;; Γ |- t : A -> Σ ;;; Γ |- u : B -> PCUICConversionChain.Chain Σ Γ A B ->
+ ∥ cumulSpec0 typing Σ Γ Conv t u A ∥.
+Proof.
+ intros join left right ch.
+ destruct (join _ _ left right) as [[t' [u' [ct [cu e]]]]].
+ pose proof (t'A := (cumul_typing wfΣ _ Conv _ _ _ ct).2).
+ pose proof (u'B := (cumul_typing wfΣ _ Conv _ _ _ cu).2).
+ pose proof (uA := PCUICChainCollapse.chain_retype wfΣ (PCUICConversionChain.chain_sym ch) right).
+ pose proof (cuA := conversion_retype wfΣ cu uA).
+ assert (cw : cumulSpec0 typing Σ Γ Conv t' u' A).
+ { eapply PCUICCertifiedNormalComputation.erasure_coherence; try eassumption.
+   all: try exact (PCUICNormalComparisonInduction.comparison_neutral_injectivity hComparison).
+   exact (normal_ctx_move_refl (typing_wf_local left), eq_refl). }
+ sq. pose proof (closed := PCUICClosedTyp.typing_closed_context (wfΣ := wfΣ) left).
+ eapply cumul_Trans; [exact closed|exact ct|].
+ eapply cumul_Trans; [exact closed|exact cw|].
+ exact (cumul_Sym _ _ _ _ _ _ _ cuA).
 Qed.
 End Coherence.
 End TemplateConversionErasureCoherence.

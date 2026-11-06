@@ -1,3 +1,4 @@
+From MetaRocq.PCUIC.Conversion Require PCUICChainCollapse.
 (* Distributed under the terms of the MIT license. *)
 (** The certificate rank, head orders and reader plans.
 
@@ -96,6 +97,7 @@ Import PCUICCumulativitySpec.
 
 Section TypedRecursiveHeads.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
+ (hNorm : C.DeepNormalizationIn Σ)
  {declarations : Ast.Env.global_declarations} (universes : template_universe_comparison).
 
 (** For a typed application the declared relevance is the relevance of the
@@ -108,7 +110,7 @@ Lemma template_typed_fix_relevance {Γ ds idx args T narg body a Targ r}
  template_fix_relevance (map template_erased_definition ds) idx = Some r.
 Proof.
  destruct sorted as [s [sorted [relevance]]].
- rw (template_fix_relevance_typed wfΣ hInj typed unfolded selected argument sorted).
+ rw (template_fix_relevance_typed wfΣ hInj hNorm typed unfolded selected argument sorted).
  now rw relevance.
 Qed.
 
@@ -316,7 +318,7 @@ Proof.
  pose proof (computed := certified_head_derivation_computation wfΣ hNorm hInj hHeads
    (certified_type_computation wfΣ hNorm hInj hHeads hComparison)
    (certified_args_computation wfΣ hNorm hInj hHeads hComparison) _ step A typed).
- exact (ComputationalCertification.computation_step_sound wfΣ hInj hHeads computed typed).1.
+ exact (ComputationalCertification.computation_step_sound wfΣ hNorm hInj hHeads computed typed).1.
 Qed.
 
 End TypedCalls.
@@ -934,9 +936,8 @@ Lemma template_relevant_not_irrelevant {Γ x T} (relevant : template_relevant_ar
 Proof.
   destruct relevant as [U [typedU [s [sortedU [relevantU]]]]].
   destruct irrelevant as [s' [sortedT [irrelevantT]]].
-  pose proof (ComputationalSoundness.typing_types_comparison wfΣ typedU typed sortedU) as converted.
-  pose proof ((cumul_typing wfΣ _ Conv _ _ _ converted).2) as sortedTs.
-  pose proof (sort_relevance_unique wfΣ hInj hNorm sortedTs sortedT) as same.
+  pose proof (PCUICChainCollapse.chain_sort_relevance wfΣ hNorm hInj
+    (PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _ typedU typed) sortedU sortedT) as same.
   cbn in *. congruence.
 Qed.
 
@@ -1190,12 +1191,12 @@ Proof.
     exists (C.dn_whnf_ne Σ Γ _ cert).
     first [change (S (csize cert) <= S (S (7 + csize cert)))%nat | change (S (csize cert) <= S (S (6 + csize cert)))%nat]. lia.
   - destruct (template_quot_spine_inv _ _ _ _ _ _ _ _ _ same) as [[-> ->] shape]. quot_spine_split shape.
-    exfalso. exact (template_relevant_not_irrelevant wfΣ hInj relevant t i).
+    exfalso. exact (template_relevant_not_irrelevant wfΣ hInj hNorm relevant t i).
   - destruct (template_quot_spine_inv _ _ _ _ _ _ _ _ _ same) as [[-> ->] shape]. quot_spine_split shape.
     exists (C.dn_whnf_ne Σ Γ _ cert).
     first [change (S (csize cert) <= S (S (7 + csize cert)))%nat | change (S (csize cert) <= S (S (6 + csize cert)))%nat]. lia.
   - destruct (template_quot_spine_inv _ _ _ _ _ _ _ _ _ same) as [[-> ->] shape]. quot_spine_split shape.
-    exfalso. exact (template_relevant_not_irrelevant wfΣ hInj relevant t i).
+    exfalso. exact (template_relevant_not_irrelevant wfΣ hInj hNorm relevant t i).
 Qed.
 
 Definition template_quot_argument_whnf_statement j (cert : C.certified_derivation Σ j) : Type :=
@@ -1268,7 +1269,7 @@ Proof.
   destruct (template_forced_reduction _ red _ _
     (template_fix_argument_frame_steps wfΣ hInj hHeads hNorm hComparison unfolded length_pre
       b.(aa_name) b.(aa_sdom) b.(aa_scod) b.(aa_dom) b.(aa_cod))
-    (template_fix_argument_frame_stops wfΣ hInj unfolded length_pre
+    (template_fix_argument_frame_stops wfΣ hInj hNorm unfolded length_pre
       b.(aa_name) b.(aa_sdom) b.(aa_scod) b.(aa_dom) b.(aa_cod))
     b.(aa_arg) relevant eq_refl stop) as [inner smaller].
   exists inner.
@@ -1310,7 +1311,7 @@ Proof.
   destruct (template_forced_reduction _ red _ _
     (template_quot_argument_frame_steps wfΣ hInj hHeads hNorm hComparison declared kind length_pre
       b.(aa_name) b.(aa_sdom) b.(aa_scod) b.(aa_dom) b.(aa_cod))
-    (template_quot_argument_frame_stops wfΣ hInj declared kind length_pre
+    (template_quot_argument_frame_stops wfΣ hInj hNorm declared kind length_pre
       b.(aa_name) b.(aa_sdom) b.(aa_scod) b.(aa_dom) b.(aa_cod))
     b.(aa_arg) relevant eq_refl stop) as [inner smaller].
   exists inner.

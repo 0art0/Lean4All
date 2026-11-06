@@ -63,12 +63,12 @@ Lemma template_type_forms_verdict Γ A B n m s r
 Proof.
  split.
  - intro equal. sq.
-   exact (normal_derivation_comparison_sound wfΣ _ left Γ Γ A B m s r
+   exact ((normal_derivation_comparison_sound wfΣ _ left).1 Γ Γ A B m s r
      (normal_ctx_bridge_refl (typing_wf_local (C.deep_type_has_type Σ Γ A n s left)))
      left right equal).
  - intros [converted].
-   exact (certified_type_chain_agreement wfΣ hNorm hInj hComparison Γ A B
-     (chain_cons (existT _ s converted) (chain_nil Σ Γ B)) n m s r left right).
+   exact (PCUICNormalComplete.type_comparison_complete_of_conversion wfΣ hNorm hInj
+     (joint_steps_certified_neutral_app wfΣ hNorm hInj hComparison) converted _ _ _ _ left right).
 Qed.
 
 End GuardProgress.
