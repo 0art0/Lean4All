@@ -4,6 +4,7 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import SetTheory ModelBlocks SupportedSpec SupportedDec
  NestedSharedParametersTests NestedMutualSyntaxTests NestedMutualDeclarationsTests.
 Module ModelSharedParametersTests (Import Z : IZFU) (Import C : ChoiceOp Z).
@@ -27,12 +28,12 @@ Proof.
  { apply plain_declb_spec. reflexivity. }
  split.
  - destruct wellformed as [universes declarations]. split; [exact universes|].
-   constructor; [exact declarations|]. constructor; [exact fresh|exact universe_valid|exact checked].
+   constructor; [exact declarations|]. constructor; [exact fresh|exact (unbox universe_valid)|exact checked].
  - apply (env_model_cons univs retro nm_target (InductiveDecl nmd_parameter_block) rest
      (mk_global_env univs rest retro) wellformed eq_refl fresh modeled).
    split; [exact supported|].
    exact (block_ok_of univs retro nm_target nmd_parameter_block rest wellformed fresh modeled
-     universe_valid checked supported plain).
+     (unbox universe_valid) checked supported plain).
 Qed.
 Theorem shared_parameter_compiler_sound {cf : checker_flags} univs rest retro φ
  (wellformed : wf (mk_global_env univs rest retro)) generated :

@@ -3,6 +3,7 @@
     and as a result index. This tests capture interpretation, not source typing. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelCopyCaptures
  NestedCapturePruning NestedCapturePruningTests NestedCaptureOpening NestedCopyCapturesTests.
 Definition ncc_indexed_constructor :=

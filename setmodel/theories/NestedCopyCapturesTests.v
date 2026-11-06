@@ -4,6 +4,7 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import NestedMutualSyntax NestedMutualDeclarations
  NestedMutualSyntaxTests NestedMutualDeclarationsTests NestedMutualCheckingTests
  NestedCapturePruning NestedCapturePruningTests NestedPositivityExpansion
@@ -73,6 +74,6 @@ Example ncc_checked_rose :
 Proof.
  eapply (nested_capture_checked_block base wfbase nm_target nmd_rose (fun _ _ => false));
    [exact fresh| |apply nmc_rose_checked].
- exact (on_global_env_ext_empty_ext (lift_typing typing) base wfbase).2.
+ exact (unbox (on_global_env_ext_empty_ext (lift_typing typing) base wfbase).2).
 Qed.
 End Checked.

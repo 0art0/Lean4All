@@ -5,6 +5,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
  PCUICSigmaCalculus PCUICTyping PCUICClosed.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import NestedCompiledArity NestedNumberedCompilation
  NestedExpansionNumbering NestedHeadTranslation NestedHeadCaptureSupport
  NestedLexicalHeadBindings NestedGenericHeadCaptures NestedGenericCopyCaptures

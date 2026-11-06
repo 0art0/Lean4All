@@ -5,6 +5,7 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import SupportedSpec NestedMutualSyntax.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
@@ -23,7 +24,7 @@ Definition nm_body n :=
     ind_sort := Sort.type0; ind_type := nm_arity n; ind_type_sort := Sort.type1;
     ind_kelim := Some IntoAny; ind_ctors := []; ind_projs := []; ind_relevance := Relevant |}.
 Definition nm_layout n :=
- {| ind_finite := Finite; ind_npars := 0; ind_params := [];
+ {| ind_finite := Finite; ind_npars := 0; ind_npars_rec := 0; ind_params := [];
     ind_bodies := [nm_body n; nm_body n]; ind_universes := Monomorphic_ctx; ind_variance := None |}.
 Definition nm_tree := tInd (mkInd nm_source 0) [] [].
 Definition nm_trees := nfv_container nm_list [] [nm_tree] [] [] 0.

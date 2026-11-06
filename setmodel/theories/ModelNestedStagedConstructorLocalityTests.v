@@ -3,6 +3,7 @@
     only those assumptions, and a one-parameter recursive prefix selects A. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICCaseInstantiation.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedParameterLetsTests
   ModelNestedStagedConstructorLocality.
 Module ModelNestedStagedConstructorLocalityTests (Import Z : IZFU) (Import C : ChoiceOp Z).

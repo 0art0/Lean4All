@@ -3,6 +3,7 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import SetTheory ModelNestedChecking
  NestedMutualSyntaxTests NestedMutualDeclarations NestedMutualDeclarationsTests
  NestedMutualCheckingTests.
@@ -22,7 +23,7 @@ Proof.
  intros base wellformed model fresh.
  destruct (on_global_env_ext_empty_ext (lift_typing typing) base wellformed) as [_ universes_wf].
  apply (nested_declaration_model univs retro rest nm_source nm_target Monomorphic_ctx [] [nmd_tree_view] [nmd_list_view]);
- [exact wellformed|exact model|exact fresh|exact universes_wf|constructor|
+ [exact wellformed|exact model|exact fresh|exact (unbox universes_wf)|constructor|
  constructor; constructor|constructor; constructor|apply nmc_rose_bodies|reflexivity|reflexivity].
 Qed.
 

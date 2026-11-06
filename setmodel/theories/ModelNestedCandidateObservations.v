@@ -6,6 +6,7 @@ From Stdlib Require Import ssreflect.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes Environment.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGlobalEnv PCUICCtxInst PCUICGuardSpecification PCUICWeakeningEnvTyp.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv PCUICNormalSound.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedConstructorObservations
  ModelPCUICLemmas NestedExpansionNumbering NestedGenericCompilation NestedGenericCopyCaptures NestedGenericMaterialCaptures NestedUnaryObservations.

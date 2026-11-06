@@ -5,6 +5,7 @@ From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICUnivSubst.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICUnivSubstitutionConv.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedRecursiveOpening
  ModelNestedConstructorParameterLetsTests NestedMutualSyntaxTests NestedMutualDeclarationsTests
@@ -24,7 +25,7 @@ Proof.
  change (abstract_nested_constructor nro_env (mkInd nm_target 0) ngh_self [] 0 [] (smash_context [] ncp_params) ncp_source ncp_residual).
  rw ncp_source_erases_alias. eapply anc_product.
  - apply anc_closed; reflexivity.
- - apply anc_recursive; [constructor|constructor; [reflexivity|constructor]].
+ - apply anc_recursive; [cbn; constructor|constructor; [constructor; reflexivity|constructor]].
 Qed.
 Lemma nro_arguments {cf : checker_flags} {gc : GuardChecker} :
  ctx_inst (typing nro_env) [] [nro_actual] (List.rev (subst_instance [] ncp_params)).

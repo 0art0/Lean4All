@@ -6,6 +6,7 @@ From Stdlib Require Import ssreflect Lia.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICUnivSubstitutionConv.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SafeChecker.GuardChecker Require Import PCUICFixShape PCUICStructuralGuard.
 From MetaRocq.SetModel Require Import SetTheory SetLogic ModelSets ModelFixOk NestedFiniteTarget NestedFiniteTargetReading ModelNestedFinitePair.
 Module ModelRealizedEnvironment (Import Z : IZFU) (Import C : ChoiceOp Z).
@@ -268,7 +269,7 @@ Proof.
  intros [wellformed legal] propositional typed.
  destruct (realized_sound_in base g φ base modeled wellformed eq_refl) as [sound conversion].
  destruct (sound [] _ _ typed) as [_ [semantic]].
- destruct legal as [_ [_ [v valid]]].
+ destruct legal as [[_ [_ [v valid]]]].
  have member := semantic v (fun _ => ∅) valid ttS. cbn in member. rw propositional in member.
  assert (empty_sort : ∅ ∈ interp_sort v s).
  { rw interp_sort_prop; [exact propositional|]. apply empty_in_power. }
@@ -284,7 +285,7 @@ Proof.
  intros [wellformed legal] declared empty typed.
  destruct (realized_sound_in base g φ base modeled wellformed eq_refl) as [sound conversion].
  destruct (sound [] _ _ typed) as [_ [semantic]].
- destruct legal as [_ [_ [v valid]]].
+ destruct legal as [[_ [_ [v valid]]]].
  have member := semantic v (fun _ => ∅) valid ttS.
  destruct (rm_noctors _ _ modeled ind md body u v _ _ declared empty member) as [contradiction].
  destruct contradiction.
@@ -317,6 +318,6 @@ Proof.
  refine (realized_consistency
   (mk_global_env univs ((target,InductiveDecl (finite_target target families))::rest) retro,φ)
   _ model na s t _ propositional typed).
- split; [exact checked|exact legal_type].
+ split; [exact checked|exact (MRSquash.box legal_type)].
 Qed.
 End ModelRealizedEnvironment.

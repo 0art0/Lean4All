@@ -2,6 +2,7 @@
 (** Support can be intersected while retaining all annotated PCUIC syntax. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICOnFreeVars.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import NestedCapturePruning.
 From Stdlib Require Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".

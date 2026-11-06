@@ -3,6 +3,7 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICWfUniverses PCUICUnivSubst.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import NestedRepeatedSpecializationTests
  NestedMutualSyntax NestedMutualSyntaxTests NestedMutualDeclarations
  NestedMutualTyping NestedMutualChecking SupportedSpec SupportedDec ConsistencySpec.
@@ -45,7 +46,7 @@ Proof.
 Qed.
 Lemma nmb_field_typed Γ i : i < 2 -> wf_local staged Γ ->
  lift_typing typing staged Γ (j_vass_s nm_name (nmb_family i) Sort.type0).
-Proof. intros small hw. split; [exact tt|]. exists Sort.type0. split; [now apply nmb_family_typed|split; reflexivity]. Qed.
+Proof. intros small hw. split; [exact tt|]. exists Sort.type0. split; [now apply nmb_family_typed|constructor; split; reflexivity]. Qed.
 Lemma nmb_arg_typed Γ i result : i < 2 -> result < 2 -> wf_local staged Γ ->
  nested_constructor_typed staged nmb_target [] 1 result Sort.type0 Γ (nmb_arg i).
 Proof.
@@ -60,7 +61,7 @@ Proof.
  all: constructor.
  all: try (apply type_Sort; [constructor|apply wf_sort_type0]).
  all: try reflexivity.
- all: try (split; [left; reflexivity|]; unfold check_constructors_smaller;
+ all: try (split; [constructor; left; reflexivity|constructor]; unfold check_constructors_smaller;
    repeat first [apply Forall_nil | apply Forall_cons]; right; reflexivity).
  - constructor; [|constructor; [|constructor]].
    + constructor; [constructor; constructor|reflexivity| |constructor].

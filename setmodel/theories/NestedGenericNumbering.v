@@ -5,10 +5,12 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import NestedPositivityExpansion NestedExpansionNumbering
  NestedGenericPositivity NestedGenericExpansion NestedGenericActiveRefinement.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
+#[local] Arguments existT {A P}.
 Section Totality.
 Context {cf : checker_flags} {gc : GuardChecker}
  (Σ : global_env_ext) (owner : kername) (md : mutual_inductive_body).

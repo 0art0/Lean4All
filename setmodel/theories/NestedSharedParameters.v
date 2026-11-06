@@ -8,6 +8,7 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCtxInst.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import NestedConstructorRecords NestedFamilyArity NestedCompiledConclusion NestedCompiledArity.
 From Stdlib Require Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
@@ -69,7 +70,7 @@ Proof.
  rw nested_drop_shared_context_app it_mkProd_or_LetIn_app it_sort_of_prod_app. repeat split; reflexivity.
 Qed.
 Definition nested_shared_block finite universes params bodies :=
- {| ind_finite := finite; ind_npars := context_assumptions params; ind_params := params;
+ {| ind_finite := finite; ind_npars := context_assumptions params; ind_npars_rec := context_assumptions params; ind_params := params;
     ind_bodies := bodies; ind_universes := universes; ind_variance := None |}.
 Lemma nested_shared_block_parameters finite universes params bodies :
  (nested_shared_block finite universes params bodies).(ind_params) = params /\

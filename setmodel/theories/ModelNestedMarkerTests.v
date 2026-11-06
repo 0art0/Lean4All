@@ -3,6 +3,7 @@
     in the observation, so dropping a changing suffix cannot pass these tests. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedMarker NestedMutualSyntaxTests.
 From Stdlib Require Import ssreflect.
 Module ModelNestedMarkerTests (Import Z : IZFU).

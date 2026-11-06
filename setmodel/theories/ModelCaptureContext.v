@@ -5,6 +5,7 @@
     every target assignment extends to the source context. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICOnFreeVars.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSound ModelCapturePruning
  NestedCapturePruning.
 From Stdlib Require Import ssreflect ssrbool.

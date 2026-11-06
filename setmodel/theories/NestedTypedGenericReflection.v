@@ -3,26 +3,20 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICClosed PCUICCaseInstantiation PCUICGuardSpecification PCUICPositivityReduction.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity.
 From MetaRocq.PCUIC.Typing Require Import PCUICClosedTyp.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate PCUICToTemplateOccurrence.
-From MetaRocq.SafeChecker Require Import TemplateConversionFoundations TemplateConversionSimulations TemplateConversionEnvironmentModel
- TemplateNestedPositivity TemplateNestedPositivityRawSoundness TemplateNestedPositivityFieldReadback
- TemplateNestedPositivityOpeningReflection TemplateNestedPositivityReductionReflection
- TemplateNestedPositivityAbstractionReflection TemplateNestedPositivityInstantiation TemplateNestedPositivityDeclared TemplateNestedPositivityProperties
- PCUICNestedPositivitySaturation PCUICNestedPositivitySaturationContexts PCUICNestedPositivitySaturationReduction
- PCUICNestedPositivitySaturationAbstraction PCUICNestedPositivityConstructorShape PCUICNestedPositivitySymbolicSignature
- PCUICNestedPositivitySourceTyping PCUICNestedPositivitySelectedMarker PCUICPositivitySkeleton.
+From MetaRocq.SafeChecker Require Import TemplateConversionFoundations TemplateConversionSimulations TemplateConversionEnvironmentModel TemplateNestedPositivityChecker TemplateNestedPositivitySoundness TemplateNestedPositivityReflection PCUICNestedPositivitySyntax PCUICNestedPositivityTransport PCUICNestedPositivityAbstraction.
 From Stdlib Require Import ssreflect ssrbool Lia.
 Import TemplateConversionTranslation TemplateConversionEnvironment TemplateConversionSimulation.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
-From MetaRocq.SafeChecker Require Import PartialFixpoint TemplateNestedGenericPositivity TemplateNestedGenericPositivitySoundness.
+From MetaRocq.SafeChecker Require Import PartialFixpoint TemplateNestedGenericPositivity.
 From Partial Require Import Util Partial PFix.
 From MetaRocq.SetModel Require Import NestedGenericPositivity NestedTypedGenericFieldReadback.
 From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
-From MetaRocq.SafeChecker Require Import TemplateNestedPositivityTypedGeneric
- TemplateNestedPositivityTypedExhaustive TemplateNestedPositivityTypedGenericSoundness TemplateDirectKernelEnvironment.
+From MetaRocq.SafeChecker Require Import TemplateNestedPositivityTypedGeneric TemplateNestedPositivityTypedChecker TemplateNestedPositivityTypedGenericSoundness TemplateDirectKernelEnvironment.
 Section GenericReflection.
 Context {cf:checker_flags} {gc:GuardChecker} {gcc:PCUICGuardSpecification.GuardCheckerCorrect}
  {Σ:global_env_ext} (wfΣ:wf Σ) {hretroW:RetroknowledgeWellformed Σ} (kernel:direct_kernel_assumptions)
@@ -31,37 +25,37 @@ Context {cf:checker_flags} {gc:GuardChecker} {gcc:PCUICGuardSpecification.GuardC
  (kn:kername) (md:mutual_inductive_body).
 Let instance:=abstract_ind_instance md.
 Let arities:=map ind_realargs md.(ind_bodies).
-Fixpoint nested_typed_generic_argument_reflect heads depth raw
- (checked:nested_typed_generic_raw_argument declarations (nested_positivity_environment_of Σ.1) kn instance arities heads depth raw) {struct checked} :
+Fixpoint nested_typed_generic_argument_reflect heads rec depth raw
+ (checked:nested_typed_generic_raw_argument declarations (nested_positivity_environment_of Σ.1) kn instance arities heads rec depth raw) {struct checked} :
  forall (Γ:context) t signature, #|Γ|=depth -> trans t=raw -> closedn #|Γ| t ->
  nested_head_saturated signature t -> nested_symbolic_signature Σ kn md heads signature ->
  All(fun h:nesting_head=>h.1.(inductive_mind)<>kn) heads ->
  ∥ typed_generic_positive_argument Σ kn md heads Γ t ∥
-with nested_typed_generic_container_reflect heads depth head u reduce raw
- (checked:nested_typed_generic_raw_constructor declarations (nested_positivity_environment_of Σ.1) kn instance arities heads depth head u reduce raw) {struct checked} :
+with nested_typed_generic_container_reflect heads rec depth head u reduce raw
+ (checked:nested_typed_generic_raw_constructor declarations (nested_positivity_environment_of Σ.1) kn instance arities heads rec depth head u reduce raw) {struct checked} :
  forall (Γ:context) t signature, #|Γ|=depth -> trans t=raw -> closedn #|Γ| t ->
  nested_head_saturated signature t -> nested_symbolic_signature Σ kn md heads signature ->
  All(fun h:nesting_head=>h.1.(inductive_mind)<>kn) heads ->
  nested_constructor_telescope head t -> ∥ typed_generic_positive_container Σ kn md heads Γ head u t ∥.
 Proof.
  - destruct checked as
-   [heads depth raw absent|heads depth na A B absent body|heads depth na b A B body|
-    heads depth raw ind u args shape member absent|heads depth raw args ind u shape accepted absent|
-    heads depth raw next step rest|heads depth raw ind u args rawmd rawbody marker nrec shape lookup opening fresh prefix fields];
+   [heads rec depth raw absent|heads rec depth na A B absent body|heads rec depth na b A B body|
+    heads rec depth raw ind u args shape member absent|heads rec depth raw args ind u shape accepted absent|
+    heads rec depth raw next step rest|heads rec depth raw ind u args rawmd rawbody marker nrec shape lookup opening captures fresh prefix fields];
    intros Γ t signature length erased closed saturated valid active; subst depth.
    + apply sq,gpa_closed. apply nested_field_absent; [exact closed|].
      unfold nested_template_absent in absent. apply andb_and in absent as [_ absent]. now rw erased.
    + destruct(template_trans_product_inv _ _ _ _ erased) as [sa [sb [domain [codomain [[same domain_erased] body_erased]]]]]. subst t.
      cbn[closedn] in closed. apply andb_and in closed as [domain_closed body_closed].
      cbn[nested_head_saturated] in saturated. apply andb_and in saturated as [domain_sat body_sat].
-     destruct(nested_typed_generic_argument_reflect _ _ _ body (Γ,,vass na sa domain) codomain signature eq_refl body_erased body_closed body_sat valid active) as [positive].
+     destruct(nested_typed_generic_argument_reflect _ _ _ _ body (Γ,,vass na sa domain) codomain signature eq_refl body_erased body_closed body_sat valid active) as [positive].
      apply sq. eapply gpa_product; [|exact positive]. apply nested_field_absent; [exact domain_closed|].
      unfold nested_template_absent in absent. apply andb_and in absent as [_ absent]. now rw domain_erased.
    + destruct(nested_trans_let_inv _ _ _ _ _ erased) as [sa [value [domain [bodyterm [cache [[[same value_erased] domain_erased] body_erased]]]]]]. subst t.
      destruct(nested_field_substitution_valid _ _ _ _ _ _ _ _ closed saturated) as [next_closed next_sat].
      assert(next_erased:trans(subst10 value bodyterm)=Ast.subst0 [b] B).
      { rw trans_subst body_erased. cbn. now rw value_erased. }
-     destruct(nested_typed_generic_argument_reflect _ _ _ body Γ _ signature eq_refl next_erased next_closed next_sat valid active) as [positive].
+     destruct(nested_typed_generic_argument_reflect _ _ _ _ body Γ _ signature eq_refl next_erased next_closed next_sat valid active) as [positive].
      apply sq. now apply gpa_let.
    + destruct(All_In _ _ _ member active) as [different]. apply sq,gpa_closed.
      eapply nested_active_head_closed; [exact closed|now rw erased|exact different|exact absent].
@@ -74,14 +68,14 @@ Proof.
        { destruct selected as [owner chosen]. destruct ind as [ownerName idx]; cbn in owner,chosen |- *.
          subst ownerName. exact(nested_symbolic_current valid idx body chosen). }
        unfold nested_head_count in count. rw found in count. now apply Nat.eqb_eq in count.
-     * apply nested_field_arguments_absent; [exact closed|now rw arguments].
+     * eapply All_impl; [apply nested_field_arguments_absent; [exact closed|now rw arguments]|intros ? []; assumption].
    + rw -erased in step.
      destruct(nested_positivity_reduct_reflect wfΣ translated signature (nested_symbolic_models valid) t Γ next saturated step)
        as [[result [reduces result_erased]]].
      assert(result_closed:closedn #|Γ| result) by (eapply positivity_step_closed; eassumption).
      assert(result_sat:nested_head_saturated signature result).
      { eapply nested_head_saturated_step; [exact wfΣ|exact(nested_symbolic_models valid)|exact reduces|exact saturated]. }
-     destruct(nested_typed_generic_argument_reflect _ _ _ rest Γ result signature eq_refl result_erased result_closed result_sat valid active) as [positive].
+     destruct(nested_typed_generic_argument_reflect _ _ _ _ rest Γ result signature eq_refl result_erased result_closed result_sat valid active) as [positive].
      apply sq. eapply gpa_reduction; [eapply pos_red_step; [exact reduces|apply pos_red_refl]|exact positive].
    + rw -erased in shape.
      destruct(nested_foreign_field_readback wfΣ translated signature (nested_symbolic_models valid)
@@ -113,11 +107,12 @@ Proof.
      { rw -(length_map trans actual) arguments (nested_declared_inductive_arity (wfΣ:=wfΣ) _ _ _ _ declared) -parameters.
        rw npars (template_translated_indices _ _ _ _ _ _ body_translated) trans_context_assumptions in full_count.
        exact full_count. }
+     pose proof(nested_template_uniform_bound_parameters rawmd)as count_bound.
      pose proof prefix as bounds. apply in_seq in bounds. destruct bounds as [lower upper].
      assert(bounded:nrec<=container.(ind_npars)) by (rw -npars; lia).
      pose proof(nested_template_prefix_suffix_monotone _ _ _ _ _ lower suffix) as tail_absent.
      assert(closed_arguments:forallb(closedn #|Γ|) actual) by exact closed.
-     assert(absent_arguments:All(no_block_occ kn Γ)(skipn nrec actual)).
+     assert(absent_arguments:All(fun occurrence_term => Box(no_block_occ kn Γ occurrence_term))(skipn nrec actual)).
      { apply nested_field_arguments_absent; [now apply forallb_skipn|]. now rw -skipn_map arguments. }
      assert(actual_fresh:nested_template_freshb declarations kn marker heads (map trans actual)
         (map(nested_template_source (mkInd name 0) rawmd) rawbody.(Ast.Env.ind_ctors))) by now rw arguments.
@@ -173,27 +168,28 @@ Proof.
            (nested_symbolic_models valid) block parameters owner_count marker_missing length_actual bounded actual_saturated closed_arguments typed original)
            as [[abstracted [abstraction_here [[[field_erased field_closed] field_sat] field_shape]]]].
          rw arguments in field_erased.
-         destruct(nested_typed_generic_container_reflect _ _ _ _ _ _ child Γ _ target_signature eq_refl field_erased field_closed field_sat extended target_active field_shape) as [positive].
+         destruct(nested_typed_generic_container_reflect _ _ _ _ _ _ _ child Γ _ target_signature eq_refl field_erased field_closed field_sat extended target_active field_shape) as [positive].
          destruct(traverse sources remaining constructors tail_equal typed_tail) as [tail].
          apply sq. constructor; [exists abstracted;split;assumption|exact tail]. }
      destruct interpreted as [interpreted]. apply sq.
      eapply gpa_nested with (container:=container) (body:=body) (nrec:=nrec) (selected:=marker);
-       try eassumption; reflexivity.
+       try eassumption; try reflexivity.
+     eapply All_impl; [exact absent_arguments|intros ? []; assumption].
  - destruct checked as
-   [heads depth head u reduce raw args erased_head absent|
-    heads depth head u reduce na A B domain body|
-    heads depth head u reduce na b A B body|
-    heads depth head u raw next step rest];
+   [heads rec depth head u reduce raw args erased_head absent|
+    heads rec depth head u reduce na A B domain body|
+    heads rec depth head u reduce na b A B body|
+    heads rec depth head u raw next step rest];
    intros Γ t signature length erased closed saturated valid active telescope; subst depth.
    + rw -erased in erased_head.
      destruct(nested_telescope_conclusion_readback _ _ _ _ _ telescope erased_head) as [actual [same arguments]]. subst t.
-     apply sq,gpc_conclusion. apply nested_field_arguments_absent; [exact closed|now rw arguments].
+     apply sq,gpc_conclusion. eapply All_impl; [apply nested_field_arguments_absent; [exact closed|now rw arguments]|intros ? []; assumption].
    + destruct(template_trans_product_inv _ _ _ _ erased) as [sa [sb [A' [B' [[same domain_erased] body_erased]]]]]. subst t.
      cbn[closedn] in closed. apply andb_and in closed as [domain_closed body_closed].
      cbn[nested_head_saturated] in saturated. apply andb_and in saturated as [domain_sat body_sat].
      assert(body_shape:nested_constructor_telescope head B') by now inversion telescope.
-     destruct(nested_typed_generic_argument_reflect _ _ _ domain Γ A' signature eq_refl domain_erased domain_closed domain_sat valid active) as [domain_positive].
-     destruct(nested_typed_generic_container_reflect _ _ _ _ _ _ body (Γ,,vass na sa A') B' signature eq_refl body_erased body_closed body_sat valid active body_shape) as [body_positive].
+     destruct(nested_typed_generic_argument_reflect _ _ _ _ domain Γ A' signature eq_refl domain_erased domain_closed domain_sat valid active) as [domain_positive].
+     destruct(nested_typed_generic_container_reflect _ _ _ _ _ _ _ body (Γ,,vass na sa A') B' signature eq_refl body_erased body_closed body_sat valid active body_shape) as [body_positive].
      apply sq. now apply gpc_product.
    + destruct(nested_trans_let_inv _ _ _ _ _ erased) as [sa [value [A' [B' [cache [[[same value_erased] domain_erased] body_erased]]]]]]. subst t.
      destruct(nested_field_substitution_valid _ _ _ _ _ _ _ _ closed saturated) as [next_closed next_sat].
@@ -201,7 +197,7 @@ Proof.
      { rw trans_subst body_erased. cbn. now rw value_erased. }
      assert(next_shape:nested_constructor_telescope head(subst10 value B')).
      { apply nested_constructor_telescope_subst. now inversion telescope. }
-     destruct(nested_typed_generic_container_reflect _ _ _ _ _ _ body Γ _ signature eq_refl next_erased next_closed next_sat valid active next_shape) as [positive].
+     destruct(nested_typed_generic_container_reflect _ _ _ _ _ _ _ body Γ _ signature eq_refl next_erased next_closed next_sat valid active next_shape) as [positive].
      apply sq. now apply gpc_let.
    + rw -erased in step.
      destruct(nested_positivity_reduct_reflect wfΣ translated signature (nested_symbolic_models valid) t Γ next saturated step)
@@ -210,35 +206,35 @@ Proof.
      assert(result_sat:nested_head_saturated signature result).
      { eapply nested_head_saturated_step; [exact wfΣ|exact(nested_symbolic_models valid)|exact reduces|exact saturated]. }
      assert(result_shape:nested_constructor_telescope head result) by (eapply nested_constructor_telescope_step; eassumption).
-     destruct(nested_typed_generic_container_reflect _ _ _ _ _ _ rest Γ result signature eq_refl result_erased result_closed result_sat valid active result_shape) as [positive].
+     destruct(nested_typed_generic_container_reflect _ _ _ _ _ _ _ rest Γ result signature eq_refl result_erased result_closed result_sat valid active result_shape) as [positive].
      apply sq. eapply gpc_reduction; [eapply pos_red_step; [exact reduces|apply pos_red_refl]|exact positive].
 Defined.
-Lemma nested_typed_generic_constructor_reflect i heads depth head u reduce raw
- (checked:nested_typed_generic_raw_constructor declarations (nested_positivity_environment_of Σ.1) kn instance arities heads depth head u reduce raw) :
+Lemma nested_typed_generic_constructor_reflect i heads rec depth head u reduce raw
+ (checked:nested_typed_generic_raw_constructor declarations (nested_positivity_environment_of Σ.1) kn instance arities heads rec depth head u reduce raw) :
  heads=[] -> head=mkInd kn i -> u=instance -> reduce=false ->
  forall (Γ:context) t signature, #|Γ|=depth -> trans t=raw -> closedn #|Γ| t ->
  nested_head_saturated signature t -> nested_symbolic_signature Σ kn md [] signature ->
  nested_constructor_telescope (mkInd kn i) t -> ∥ typed_generic_positive_constructor Σ kn md i Γ t ∥.
 Proof.
- revert heads depth head u reduce raw checked. fix outer 7.
- intros heads depth head u reduce raw checked.
+ revert heads rec depth head u reduce raw checked. fix outer 8.
+ intros heads rec depth head u reduce raw checked.
  destruct checked as
-   [heads depth head u reduce raw args erased_head absent|
-    heads depth head u reduce na A B domain body|
-    heads depth head u reduce na b A B body|
-    heads depth head u raw next step rest];
+   [heads rec depth head u reduce raw args erased_head absent|
+    heads rec depth head u reduce na A B domain body|
+    heads rec depth head u reduce na b A B body|
+    heads rec depth head u raw next step rest];
    intros heads_equal head_equal instance_equal reduce_equal;
    try discriminate; subst heads head u reduce;
    intros Γ t signature length erased closed saturated valid telescope; subst depth.
  - rw -erased in erased_head.
    destruct(nested_telescope_conclusion_readback _ _ _ _ _ telescope erased_head) as [actual [same arguments]]. subst t.
-   apply sq,gpc_outer_conclusion. apply nested_field_arguments_absent; [exact closed|now rw arguments].
+   apply sq,gpc_outer_conclusion. eapply All_impl; [apply nested_field_arguments_absent; [exact closed|now rw arguments]|intros ? []; assumption].
  - destruct(template_trans_product_inv _ _ _ _ erased) as [sa [sb [A' [B' [[same domain_erased] body_erased]]]]]. subst t.
    cbn[closedn] in closed. apply andb_and in closed as [domain_closed body_closed].
    cbn[nested_head_saturated] in saturated. apply andb_and in saturated as [domain_sat body_sat].
    assert(body_shape:nested_constructor_telescope (mkInd kn i) B') by now inversion telescope.
-   destruct(nested_typed_generic_argument_reflect _ _ _ domain Γ A' signature eq_refl domain_erased domain_closed domain_sat valid All_nil) as [domain_positive].
-   destruct(outer _ _ _ _ _ _ body eq_refl eq_refl eq_refl eq_refl (Γ,,vass na sa A') B' signature eq_refl body_erased body_closed body_sat valid body_shape) as [body_positive].
+   destruct(nested_typed_generic_argument_reflect _ _ _ _ domain Γ A' signature eq_refl domain_erased domain_closed domain_sat valid All_nil) as [domain_positive].
+   destruct(outer _ _ _ _ _ _ _ body eq_refl eq_refl eq_refl eq_refl (Γ,,vass na sa A') B' signature eq_refl body_erased body_closed body_sat valid body_shape) as [body_positive].
    apply sq. now apply gpc_outer_product.
  - destruct(nested_trans_let_inv _ _ _ _ _ erased) as [sa [value [A' [B' [cache [[[same value_erased] domain_erased] body_erased]]]]]]. subst t.
    destruct(nested_field_substitution_valid _ _ _ _ _ _ _ _ closed saturated) as [next_closed next_sat].
@@ -246,21 +242,21 @@ Proof.
    { rw trans_subst body_erased. cbn. now rw value_erased. }
    assert(next_shape:nested_constructor_telescope (mkInd kn i)(subst10 value B')).
    { apply nested_constructor_telescope_subst. now inversion telescope. }
-   destruct(outer _ _ _ _ _ _ body eq_refl eq_refl eq_refl eq_refl Γ _ signature eq_refl next_erased next_closed next_sat valid next_shape) as [positive].
+   destruct(outer _ _ _ _ _ _ _ body eq_refl eq_refl eq_refl eq_refl Γ _ signature eq_refl next_erased next_closed next_sat valid next_shape) as [positive].
    apply sq. now apply gpc_outer_let.
 Qed.
 
 Theorem template_nested_typed_generic_argument_reflected (Γ:context) t signature :
  closedn #|Γ| t -> nested_head_saturated signature t ->
  nested_symbolic_signature Σ kn md [] signature ->
- template_nested_typed_generic declarations (nested_positivity_environment_of Σ.1) kn instance arities (nt_argument [] #|Γ| (trans t)) ↦ true ->
+ template_nested_typed_generic declarations (nested_positivity_environment_of Σ.1) kn instance arities (nt_argument [] None [] #|Γ| (trans t)) ↦ true ->
  ∥ typed_generic_positive_argument Σ kn md [] Γ t ∥.
 Proof.
  intros closed saturated valid accepted.
  have execution := proj2 (computational_pfix_graph_iff _ _ _) accepted.
  destruct(nested_typed_generic_argument_raw_sound declarations (nested_positivity_environment_of Σ.1)
-   kn instance arities [] #|Γ| (trans t) execution) as [certificate].
- exact(nested_typed_generic_argument_reflect _ _ _ certificate Γ t signature eq_refl eq_refl
+   kn instance arities [] None [] #|Γ| (trans t) execution) as [certificate].
+ exact(nested_typed_generic_argument_reflect _ _ _ _ certificate Γ t signature eq_refl eq_refl
    closed saturated valid All_nil).
 Qed.
 Theorem template_nested_typed_generic_constructor_reflected i (Γ:context) t signature :
@@ -268,14 +264,14 @@ Theorem template_nested_typed_generic_constructor_reflected i (Γ:context) t sig
  nested_symbolic_signature Σ kn md [] signature ->
  nested_constructor_telescope (mkInd kn i) t ->
  template_nested_typed_generic declarations (nested_positivity_environment_of Σ.1) kn instance arities
-   (nt_constructor [] #|Γ| (mkInd kn i) instance false (trans t)) ↦ true ->
+   (nt_constructor [] None [] #|Γ| (mkInd kn i) instance false (trans t)) ↦ true ->
  ∥ typed_generic_positive_constructor Σ kn md i Γ t ∥.
 Proof.
  intros closed saturated valid shape accepted.
  have execution := proj2 (computational_pfix_graph_iff _ _ _) accepted.
  destruct(nested_typed_generic_constructor_raw_sound declarations (nested_positivity_environment_of Σ.1) kn instance arities
-   [] #|Γ| (mkInd kn i) instance false (trans t) execution) as [certificate].
- exact(nested_typed_generic_constructor_reflect i _ _ _ _ _ _ certificate
+   [] None [] #|Γ| (mkInd kn i) instance false (trans t) execution) as [certificate].
+ exact(nested_typed_generic_constructor_reflect i _ _ _ _ _ _ _ certificate
    eq_refl eq_refl eq_refl eq_refl Γ t signature eq_refl eq_refl
    closed saturated valid shape).
 Qed.

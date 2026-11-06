@@ -5,6 +5,7 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICSigmaCalculus PCUICUnivSubst.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import NestedMutualDeclarations NestedMutualDeclarationsTests
  NestedMutualSyntaxTests NestedCapturePruning NestedCapturePruningTests NestedPositivityExpansion
  NestedExpansionNumbering NestedGenericPositivity NestedGenericExpansion NestedGenericCopyCaptures

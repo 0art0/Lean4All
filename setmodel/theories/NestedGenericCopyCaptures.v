@@ -5,8 +5,8 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICClosed PCUICOnFreeVars
  PCUICClosedTyp PCUICGuardSpecification PCUICCaseInstantiation PCUICWeakeningEnvTyp.
-From MetaRocq.SafeChecker Require Import PCUICPositivitySkeleton
- PCUICNestedPositivitySourceTyping TemplateNestedPositivityInstantiation.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
+From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySyntax TemplateNestedPositivityReflection.
 From MetaRocq.SetModel Require Import NestedPositivityExpansion NestedExpansionNumbering
  NestedGenericPositivity NestedGenericExpansion NestedGenericNumbering
  NestedCaptureBinders NestedCaptureNonrecursive NestedCaptureMinimality

@@ -6,8 +6,10 @@ From Equations Require Import Equations.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification PCUICWeakeningEnvTyp PCUICLiftSubst PCUICContextSubst PCUICCtxInst.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
-From MetaRocq.SafeChecker Require Import PCUICNestedPositivityFreshness.
+From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySyntax.
+From MetaRocq.SetModel Require Import SupportedPositivity.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedConstructorObservations
  NestedExpansionNumbering NestedGenericCopyCaptures NestedGenericPositivity NestedGenericExpansion
  NestedGenericMaterialReduction SupportedSpec.
@@ -30,11 +32,12 @@ Proof.
    eapply All_impl; [eassumption|]. intros x hx. unfold no_block_occ in hx. now rtoProp.
  - apply mpos_ass; [unfold no_block_occ in i; now rtoProp|].
    apply (IH _ _ positive). cbn in hpre. now rw hpre orb_true_r.
- - discriminate hpre.
+ - (* Upstream [prod_ind_shape] admits lets: zeta into the body. *)
+   apply mpos_let. apply (IH _ _ positive).
+   rw (prod_ind_shape_zeta _ _ _ _ _ _ _ hpre) orb_true_r. reflexivity.
  - change (positivity_reduction Σ Γ t reduct) in p.
-   destruct p as [t0|t0 u0 v0 hs rest].
-   + apply (IH _ _ positive). now rw absent.
-   + exfalso. rw (positivity_step_shape _ _ _ _ _ hs) in hpre. discriminate hpre.
+   destruct (positivity_reduction_shape kn md _ _ _ _ p hpre) as [shape back].
+   apply back. apply (IH _ _ positive). now rw shape orb_true_r.
  - contradiction.
  - cbn in hpre. apply eqb_eq in hpre. contradiction.
 Qed.
@@ -49,7 +52,7 @@ Proof.
  induction n as [n IH] using (well_founded_induction_type Wf_nat.lt_wf).
  intros Γ Δ s t hn hpl h.
  destruct Δ as [|d Δ'] using rev_ind; [|].
- - apply (pt_nil _ _ _ Σ Γ t). intros ind u args ->. now inversion h.
+ - apply (pt_nil _ _ _ Σ Γ t). intros ind u args ->. inversion h; subst. eapply All_impl; [eassumption|intros; constructor; assumption].
  - rw List.rev_app_distr. cbn [List.rev app].
    rw it_mkProd_or_LetIn_app in h. cbn in h. unfold mkProd_or_LetIn in h.
    rw length_app in hn. cbn in hn.
@@ -59,7 +62,7 @@ Proof.
    destruct (decl_body d) as [b|] eqn:hb.
    + inversion h as [| | ? ? ? ? ? ? h']; subst.
      rw subst_it_mkProd_or_LetIn in h'. cbn in h'.
-     apply (pt_def _ _ _ d b); [exact hb|].
+     apply (pt_def _ _ _ d b); [exact hb|exact hd1|].
      rw subst_telescope_subst_context List.length_rev. rw Nat.add_0_r in h'.
      exact (IH #|Δ'| ltac:(lia) Γ _ _ _ (subst_context_length _ _ _) (plain_tel_subst _ _ _ _ hd1 hpl') h').
    + inversion h as [| ? ? ? ? ? ha h' |]; subst.

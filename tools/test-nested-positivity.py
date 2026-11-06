@@ -13,7 +13,11 @@ parser.add_argument("--switch", default="rocq-dev", help="opam switch containing
 mode = parser.add_mutually_exclusive_group()
 mode.add_argument("--environment-only", action="store_true",
                   help="test the public partial environment API without native typing reification fixtures")
+mode.add_argument("--model-environments", action="store_true",
+                  help="also exercise model capture source fixtures (requires built setmodel)")
 args = parser.parse_args()
+if args.model_environments:
+    args.environment_only = True
 root = Path(__file__).resolve().parent.parent
 prefix = ["opam", "exec", f"--switch={args.switch}", "--"]
 env = os.environ.copy()
@@ -29,26 +33,33 @@ with tempfile.TemporaryDirectory(prefix="rocq4all-nested-positivity-") as scratc
     work = Path(scratch)
     source = work / "NestedPositivityExtraction.v"
     extraction = '''From Stdlib Require Import Extraction ExtrOCamlInt63 ExtrOCamlFloats ExtrOCamlPString.
-From MetaRocq.SafeChecker Require Import TemplateNestedKernelTests TemplateUniformityPublicTests.
+From MetaRocq.SafeChecker Require Import TemplateNestedKernelTests TemplateUniformityPublicTests TemplateNestedKernelNonuniformTests TemplateNestedNonuniformCounterexample.
 Extraction Language OCaml.
-Separate Extraction nte_run nte_cases nte_native_run nte_native_cases nte_block_run nte_block_cases
+Separate Extraction nte_run nte_cases nnc_cases nte_native_run nte_native_cases nte_block_run nte_block_cases
  nested_env_run nested_env_positive nested_env_repeated nested_env_negative nested_env_bad_type nested_env_mutual nested_env_sprop_run nested_env_sprop_uniform
  nested_nonuniform_good nested_nonuniform_bad nested_nonuniform_safe_environment
  uniform_direct_run uniform_nested_run uniform_hidden_environment uniform_nonuniform_environment
  uniform_wrong_count uniform_out_of_bounds uniform_zero_count
- uniform_conservative_box uniform_limited_nesting uniform_nested_core_run uniform_direct_core_run.
+ uniform_conservative_box uniform_limited_nesting uniform_nested_core_run uniform_direct_core_run
+ nested_env_nested_container nested_env_dead_capture
+ nested_nonuniform_good nested_nonuniform_bad nested_nonuniform_generic nested_nonuniform_safe_environment nested_nonuniform_bad_generic_environment nested_nonuniform_good_generic_environment nested_nonuniform_safe_generic_environment.
 '''
     if args.environment_only:
         extraction = '''From Stdlib Require Import Extraction ExtrOCamlInt63 ExtrOCamlFloats ExtrOCamlPString.
-From MetaRocq.SafeChecker Require Import TemplateNestedKernelTests TemplateUniformityPublicTests.
+From MetaRocq.SafeChecker Require Import TemplateNestedKernelTests TemplateUniformityPublicTests TemplateNestedKernelNonuniformTests.
 Extraction Language OCaml.
 Separate Extraction nested_env_run nested_env_positive nested_env_repeated nested_env_negative
  nested_env_bad_type nested_env_mutual nested_env_sprop_run nested_env_sprop_uniform
  nested_nonuniform_good nested_nonuniform_bad nested_nonuniform_safe_environment
  uniform_direct_run uniform_nested_run uniform_hidden_environment uniform_nonuniform_environment
  uniform_wrong_count uniform_out_of_bounds uniform_zero_count
- uniform_conservative_box uniform_limited_nesting uniform_nested_core_run uniform_direct_core_run.
+ uniform_conservative_box uniform_limited_nesting uniform_nested_core_run uniform_direct_core_run
+ nested_env_nested_container nested_env_dead_capture
+ nested_nonuniform_good nested_nonuniform_bad nested_nonuniform_generic nested_nonuniform_safe_environment nested_nonuniform_bad_generic_environment nested_nonuniform_good_generic_environment nested_nonuniform_safe_generic_environment.
 '''
+    if args.model_environments:
+        extraction = extraction.replace("Separate Extraction", "From MetaRocq.SetModel Require Import NestedGenericMaterialCapturesTests.\nSeparate Extraction")
+        extraction = extraction.rstrip().removesuffix(".") + " ngm_public_environment ngm_beta_public_environment ngp_public_environment.\n"
     source.write_text(extraction)
     mappings = []
     for folder, namespace in [("utils", "Utils"), ("common", "Common"), ("pcuic", "PCUIC"),
@@ -56,11 +67,20 @@ Separate Extraction nested_env_run nested_env_positive nested_env_repeated neste
                               ("safechecker", "SafeChecker")]:
         mappings.extend(["-R", str(root / folder / "theories"), f"MetaRocq.{namespace}"])
     print("Extracting nested checker and regressions", flush=True)
+    if args.model_environments:
+        mappings.extend(["-R", str(root / "setmodel/theories"), "MetaRocq.SetModel"])
     subprocess.run([*prefix, "rocq", "compile", *mappings, str(source)], cwd=work, env=env, check=True, timeout=60)
     (work / "NestedKernelEnvironmentSmoke.ml").write_text(
         (root / "safechecker/tests/NestedKernelEnvironmentSmoke.ml").read_text())
     harness_source = ("let () = NestedKernelEnvironmentSmoke.run ()\n" if args.environment_only
                       else (root / "safechecker/tests/NestedPositivitySmoke.ml").read_text())
+    if args.model_environments:
+        for label, fixture in [("phantom fixed recursive value", "ngm_public_environment"),
+                               ("beta-dependent recursive value", "ngm_beta_public_environment"),
+                               ("neutral projection capture", "ngp_public_environment")]:
+            harness_source += (f"let () = NestedKernelEnvironmentSmoke.check \"{label}\" true "
+                               f"(TemplateNestedKernelTests.nested_env_run NestedGenericMaterialCapturesTests.{fixture})\n")
+        harness_source += "let () = if !NestedKernelEnvironmentSmoke.failures <> 0 then failwith \"model environment checks failed\"\n"
     (work / "NestedPositivitySmoke.ml").write_text(harness_source)
     sources = sorted(p.name for p in work.iterdir() if p.suffix in (".ml", ".mli"))
     ordered = subprocess.check_output([*prefix, "ocamldep", "-sort", *sources], cwd=work, env=env, text=True, timeout=60).split()

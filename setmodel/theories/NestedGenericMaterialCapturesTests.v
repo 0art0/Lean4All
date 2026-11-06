@@ -4,6 +4,7 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICUnivSubst.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import NestedUnaryObservations NestedGenericMaterialCaptures NestedGenericHeadCaptures
  NestedGenericHeadCapturesTests NestedGenericCopyCaptures NestedGenericPositivity NestedGenericExpansion
  NestedExpansionNumbering NestedPositivityExpansion NestedMutualSyntax NestedMutualDeclarations NestedMutualDeclarationsTests NestedMutualSyntaxTests
@@ -77,7 +78,7 @@ End Copy.
 (** The corresponding source nested block remains accepted by the public
     checker: the extra capture is not an acceptance restriction. *)
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
-From MetaRocq.SafeChecker Require Import TemplateNestedKernelEnvironmentTests.
+From MetaRocq.SafeChecker Require Import TemplateNestedKernelTests.
 Definition ngm_outer_constructor :=
  ncv_argument nm_name Sort.type0 Sort.type0 (nfv_constant (tRel 0))
  (ncv_argument nm_name Sort.type0 Sort.type0
@@ -201,7 +202,7 @@ Definition ngp_capsule_record : one_inductive_body :=
     ind_projs := [{| proj_name := "code"; proj_sort := ngp_sort; proj_relevance := Relevant; proj_type := tSort Sort.type0 |};
                  {| proj_name := "payload"; proj_sort := ngp_sort; proj_relevance := Relevant; proj_type := tRel 1 |}] |}.
 Definition ngp_capsule_block : mutual_inductive_body :=
- {| ind_finite := BiFinite; ind_npars := 1;
+ {| ind_finite := BiFinite; ind_npars := 1; ind_npars_rec := 1;
     ind_params := nested_binders_context [ngp_parameter]; ind_bodies := [ngp_capsule_record];
     ind_universes := Monomorphic_ctx; ind_variance := None |}.
 Definition ngp_family_params := [ngp_parameter; ngp_bind ngp_sort (ngp_app ngp_capsule [tRel 0])].

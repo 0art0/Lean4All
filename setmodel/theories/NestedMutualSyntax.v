@@ -7,6 +7,7 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICLiftSubst PCUICTyping.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import SupportedSpec.
 From Stdlib Require Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
@@ -78,9 +79,9 @@ Proof.
  induction 1; cbn.
  - apply pos_arg_closed. eapply nested_retained_target; eassumption.
  - eapply pos_arg_concl; [eassumption| |split; [reflexivity|eassumption]].
-   eapply All_impl; [eassumption|]. intros t ht. exact (nested_retained_target source target Γ t ht).
+   eapply All_impl; [eassumption|]. intros t ht. constructor. exact (nested_retained_target source target Γ t ht).
  - eapply pos_arg_concl; [eassumption| |split; [reflexivity|eassumption]].
-   eapply All_impl; [eassumption|]. intros t ht. exact (nested_retained_target source target Γ t ht).
+   eapply All_impl; [eassumption|]. intros t ht. constructor. exact (nested_retained_target source target Γ t ht).
  - apply pos_arg_ass; [eapply nested_retained_target; eassumption|assumption].
 Qed.
 Lemma nested_field_target_plain Γ view : nested_field_valid Γ view ->
@@ -121,7 +122,7 @@ Theorem nested_constructor_target_positive source target md originals Σ Γ resu
    (nested_constructor_target target (abstract_ind_instance md) originals result view).
 Proof.
  induction 1; cbn.
- - apply pos_concl. eapply All_impl; [eassumption|]. intros t ht. exact (nested_retained_target source target Γ t ht).
+ - apply pos_concl. eapply All_impl; [eassumption|]. intros t ht. constructor. exact (nested_retained_target source target Γ t ht).
  - apply pos_ass; [eapply nested_field_target_positive; eassumption|assumption].
 Qed.
 Corollary nested_constructor_target_production {cf : checker_flags} {gc : GuardChecker} source target md originals Σ Γ result view :

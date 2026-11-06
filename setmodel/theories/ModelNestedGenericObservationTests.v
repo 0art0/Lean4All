@@ -5,8 +5,9 @@ From Stdlib Require Import ssreflect.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity.
-From MetaRocq.SafeChecker Require Import PCUICNestedPositivityConstructorShape.
+From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySyntax.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedGenericObservation
  NestedUniformInstantiation NestedUniformInstantiationTests NestedMutualSyntaxTests
  NestedGenericHeadCapturesTests ModelNestedConstructorParameterLetsTests NestedMutualDeclarations NestedMutualDeclarationsTests.

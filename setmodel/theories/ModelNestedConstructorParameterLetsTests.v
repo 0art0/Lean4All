@@ -5,8 +5,9 @@ From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification PCUICCaseInstantiation.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICUnivSubstitutionConv.
-From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySourceTyping.
+From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySyntax.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedConstructorAbstraction
  NestedMutualSyntaxTests NestedMutualDeclarations NestedMutualDeclarationsTests NestedGenericHeadCapturesTests.
 Module ParameterAliasHost.
@@ -25,7 +26,7 @@ Definition ncp_body : one_inductive_body :=
     ind_type_sort := it_sort_of_prod ncp_params (Sort.super Sort.type0);
     ind_kelim := Some IntoAny; ind_ctors := [ncp_ctor]; ind_projs := []; ind_relevance := Relevant |}.
 Definition ncp_block : mutual_inductive_body :=
- {| ind_finite := Finite; ind_npars := 1; ind_params := ncp_params; ind_bodies := [ncp_body];
+ {| ind_finite := Finite; ind_npars := 1; ind_npars_rec := 1; ind_params := ncp_params; ind_bodies := [ncp_body];
     ind_universes := Monomorphic_ctx; ind_variance := None |}.
 Definition ncp_env := (mk_global_env ContextSet.empty [(nm_target,InductiveDecl ncp_block)] Retroknowledge.empty,Monomorphic_ctx).
 Definition ncp_source := nested_constructor_source nm_target ncp_block ncp_body ncp_ctor.

@@ -3,6 +3,7 @@
 From Stdlib Require Import ssreflect Lia.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICOnFreeVars PCUICLiftSubst.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import NestedPositivityExpansion NestedExpansionNumbering
  NestedGenericActiveRefinement NestedHeadCaptureSupport NestedHeadTranslation NestedLexicalHeadBindings NestedNumberedCompilation.
 Set Default Goal Selector "!".

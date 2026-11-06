@@ -8,7 +8,8 @@ From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping
  PCUICGuardSpecification PCUICLiftSubst PCUICUnivSubst PCUICGlobalEnv.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICUnivSubstitutionConv.
-From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySourceTyping PCUICNestedPositivityFreshness.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
+From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySyntax.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedModeledOpening NestedUniformInstantiation.
 Module ModelNestedRecursiveOpening (Import Z : IZFU) (Import C : ChoiceOp Z).
 Include ModelNestedModeledOpening.ModelNestedModeledOpening Z C.
@@ -85,7 +86,7 @@ Lemma nested_recursive_stage_model :
  wf staged × env_model staged.
 Proof.
  intros universes_valid checked. split.
- - exact (wf_arities_env wfbase.1 wfbase.2 fresh_new universes_valid checked).
+ - exact (wf_arities_env (unbox wfbase.1) wfbase.2 fresh_new universes_valid checked).
  - apply (env_model_cons univs retro new_name (InductiveDecl (arities_decl new_block)) rest
      base wfbase eq_refl fresh_new modeled).
    split; [left; apply variant_arities|].

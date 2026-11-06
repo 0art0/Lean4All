@@ -9,15 +9,50 @@ From Equations Require Import Equations.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
 From MetaRocq.SetModel Require Import SetLogic SetTheory NestedFixedPoint
  ModelRelBlock ModelNestedStratified NestedGenericPositivity NestedGenericExpansion
- NestedGenericMaterialReduction SupportedSpec.
+ NestedGenericMaterialReduction SupportedSpec SupportedPositivity.
+From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySyntax.
 Module ModelNestedTelescopeSignature (Import Z : IZFU) (Import C : ChoiceOp Z).
 Include ModelRelBlock.ModelRelBlock Z C.
 Module F := ModelNestedStratified.ModelNestedStratified Z.
 Import L.
 Set Default Goal Selector "!".
+
+(** Upstream positivity reduction may unfold lets on an accepted spine
+    (see [ModelRecursive.positivity_step_shape]); such steps keep the
+    owner occurrence and the syntactic positivity shape. *)
+Lemma generic_step_pos_shape {cf : checker_flags} kn nb u0 Σ Γ t u :
+ positivity_step Σ Γ t u -> prod_ind_shape kn t -> no_ind_occ kn t = false ->
+ (prod_ind_shape kn u × no_ind_occ kn u = false) × (pos_shape kn nb u0 u -> pos_shape kn nb u0 t).
+Proof.
+ destruct 1; intros shape absent; cbn in shape; try discriminate;
+   try solve [rw prod_ind_shape_mkApps_fix in shape; discriminate].
+ lazymatch goal with |- (is_true (prod_ind_shape _ (subst1 ?b 0 ?B)) × _) × _ =>
+   cbn in absent |- *;
+   apply andb_prop in shape as [shape body]; apply andb_prop in shape as [value domain];
+   rw value domain in absent |- *; cbn in absent |- *;
+   split; [split|]
+ end.
+ - apply prod_ind_shape_subst; [cbn; now rw value|exact body].
+ - lazymatch goal with |- no_ind_occ _ ?r = false =>
+     destruct (no_ind_occ kn r) eqn:occurs; [|reflexivity] end.
+   rw (no_ind_occ_subst_rev _ _ _ _ occurs) in absent. discriminate absent.
+ - intros positive. exact (pos_shape_subst kn _ _ _ 0 _ (prod_ind_pshape _ _ body) positive).
+Qed.
+
+Lemma generic_reduction_pos_shape {cf : checker_flags} kn nb u0 Σ Γ t u :
+ positivity_reduction Σ Γ t u -> prod_ind_shape kn t -> no_ind_occ kn t = false ->
+ (prod_ind_shape kn u × no_ind_occ kn u = false) × (pos_shape kn nb u0 u -> pos_shape kn nb u0 t).
+Proof.
+ induction 1 as [t|t u v step rest IH]; intros shape absent.
+ - split; [split; assumption|trivial].
+ - destruct (generic_step_pos_shape kn nb u0 Σ Γ t u step shape absent) as [[hu au] back].
+   destruct (IH hu au) as [hv back']. split; [exact hv|].
+   intros positive. exact (back (back' positive)).
+Qed.
 
 (** Generic positivity fixes the exact recursive head, universe instance and
     owner-free indices whenever a field has the model's product shape. *)
@@ -35,10 +70,22 @@ Proof.
    apply All_forallb. eapply All_impl; [exact a|]. intros x hx. unfold no_block_occ in hx. now rtoProp.
  - assert (free : no_ind_occ kn A) by (unfold no_block_occ in i; now rtoProp).
    cbn in absent, shape |- *. rw free in absent |- *. cbn in absent |- *. exact (IH _ _ positive absent shape).
- - discriminate shape.
+ - (* [prod_ind_shape] now admits harmless lets (upstream SupportedSpec). *)
+   lazymatch goal with |- is_true (pos_shape _ _ _ (tLetIn _ _ ?b ?A ?B _)) =>
+     cbn in absent, shape |- *;
+     apply andb_prop in shape as [shape body]; apply andb_prop in shape as [value domain];
+     rw value domain in absent |- *; cbn in absent |- *;
+     apply (pos_shape_subst kn _ _ [b] 0 B (prod_ind_pshape _ _ body));
+     apply (IH _ _ positive);
+     [destruct (no_ind_occ kn (subst [b] 0 B)) eqn:occurs; [|reflexivity];
+      rw (no_ind_occ_subst_rev _ _ _ _ occurs) in absent; discriminate absent
+     |apply prod_ind_shape_subst; [cbn; now rw value|exact body]]
+   end.
  - change (positivity_reduction Σ Γ t reduct) in p. destruct p as [t0|t0 u0 v0 step rest].
    + exact (IH _ _ positive absent shape).
-   + rw (positivity_step_shape _ _ _ _ _ step) in shape. discriminate.
+   + destruct (generic_reduction_pos_shape kn #|md.(ind_bodies)| (abstract_ind_instance md) Σ Γ _ _
+       (pos_red_step _ _ _ _ _ step rest) shape absent) as [[shape' absent'] back].
+     exact (back (IH _ _ positive absent' shape')).
  - contradiction.
  - cbn in shape. apply eqb_eq in shape. contradiction.
 Qed.
@@ -117,7 +164,7 @@ Proof.
  assert (canonical : rtype kn nb t ->
    cur g v t assignment (fun _ => ∅) ∈ interp g v assignment t ∧ dsmall g v n t assignment ∧
    (pos_shape kn nb u0 t -> ∀ e ∈ dset g v t assignment,
-     Fit v (concl_ind t) (map (interp g v (denv t assignment e)) (dargs t)))).
+     Fit v (concl_ind t) (map (interp g v (denv g v t assignment e)) (dargs t)))).
  { intro recursive. destruct (canon_typed' Σ g hsnd hconv kn nb n u0 Fit bottom fit t Γ' (tSort s) recursive typed)
      as [ready]. exact (ready v assignment hv satisfied small_sort). }
  split.

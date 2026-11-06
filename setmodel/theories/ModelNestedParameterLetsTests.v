@@ -3,6 +3,7 @@
     lists and constructor values; both still affect dependent result indices. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICContextSubst PCUICLiftSubst PCUICUnivSubst.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import SetLogic SetTheory NestedUniformTelescope
  NestedParameterLetInstantiation ModelNestedParameterLets NestedMutualSyntaxTests.
 From Stdlib Require Import ssreflect.

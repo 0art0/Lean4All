@@ -838,6 +838,17 @@ instance. Both the residual context and generic instance are independent of the
 chosen suffix. Wrapping the residual parameters into a constructor telescope
 commutes with prefix instantiation and preserves source scope. The corresponding
 tests check suffix retention, composition, and dependent residual parameter types.
+**Rebase note (2026-11-06).** `fully-annotated-syntax` deleted the untyped
+(raw-abstraction) nested positivity worker; only the typed checker remains.
+The untyped generic worker and everything built on it
+(`TemplateNestedGenericPositivitySoundness`, `TemplateNestedGenericPositivityTests`,
+`TemplateNestedGenericBlock{,Tests}`, `NestedGenericFieldReadback`,
+`NestedGenericReflection`, `NestedGenericBlockChecking`, including
+`generic_validate_and_compile`) were therefore dropped. The paragraphs below
+describing them are historical; the typed chain (`TemplateNestedPositivityTypedGeneric*`,
+`NestedTypedGeneric*`) is the maintained one, and `TemplateNestedGenericPositivity.v`
+now only provides the generic source adapter and search wrapper it uses.
+
 [`TemplateNestedGenericPositivity.v`](../safechecker/theories/TemplateNestedGenericPositivity.v)
 implements generic opening with the existing abstraction and recursive inspection
 machinery. Each recursive opening uses the same generic policy. Its kernel-checked
@@ -1379,10 +1390,8 @@ primitive-type axioms.
 The generic worker's certificate theorem can be audited independently:
 
 ```coq
-From MetaRocq.SafeChecker Require Import
-  TemplateNestedGenericPositivitySoundness TemplateNestedGenericPositivityTests.
-Print Assumptions template_nested_generic_argument_certified.
-Print Assumptions generic_safe_nonuniform_certificate.
+From MetaRocq.SafeChecker Require Import TemplateNestedPositivityTypedGenericSoundness.
+Print Assumptions nested_typed_generic_block_raw_sound.
 ```
 
 These results use only the existing primitive syntax operations and specifications.
@@ -1392,14 +1401,14 @@ The field readback and its completion dependency can be audited with:
 ```coq
 From MetaRocq.PCUIC.Typing Require Import PCUICCompletion.
 From MetaRocq.SetModel Require Import
-  NestedUniformInstantiationInvariants NestedGenericFieldReadback
-  NestedGenericPositivity NestedGenericReflection NestedGenericExpansion NestedGenericNumbering.
+  NestedUniformInstantiationInvariants NestedTypedGenericFieldReadback
+  NestedGenericPositivity NestedTypedGenericReflection NestedGenericExpansion NestedGenericNumbering.
 Print Assumptions typing_complete.
 Print Assumptions cumul_complete.
 Print Assumptions nested_uniform_callback_invariants.
-Print Assumptions nested_generic_field_reflect.
-Print Assumptions template_nested_generic_argument_reflected.
-Print Assumptions template_nested_generic_constructor_reflected.
+Print Assumptions nested_typed_generic_field_reflect.
+Print Assumptions template_nested_typed_generic_argument_reflected.
+Print Assumptions template_nested_typed_generic_constructor_reflected.
 Print Assumptions generic_expand_block.
 Print Assumptions generic_number_block.
 ```

@@ -5,6 +5,7 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import SetTheory ModelNestedJointPositivity
  NestedRepeatedSpecializationTests NestedRepeatedCheckingTests NestedParameterViewsTests.
 From Stdlib Require Import ssreflect ssrbool.

@@ -5,6 +5,7 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICWfUniverses PCUICUnivSubst.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import NestedMutualSyntax NestedMutualDeclarations
  NestedMutualTyping NestedMutualChecking SupportedSpec SupportedDec.
 From Stdlib Require Import ssreflect ssrbool Lia.
@@ -69,7 +70,7 @@ Proof.
 Qed.
 Lemma finite_field_typed Γ (na : aname) i : binder_relevance na = Relevant -> i < #|bs| -> wf_local staged Γ ->
  lift_typing typing staged Γ (j_vass_s na (tInd (mkInd target i) [] []) Sort.type0).
-Proof. intros relevant bound local. split; [exact tt|]. exists Sort.type0. split; [now apply finite_family_typed|split; [reflexivity|now rw relevant]]. Qed.
+Proof. intros relevant bound local. split; [exact tt|]. exists Sort.type0. split; [now apply finite_family_typed|constructor; split; [reflexivity|now rw relevant]]. Qed.
 Lemma finite_constructor_typed Γ fields result : finite_fields_bounded #|bs| fields -> result < #|bs| ->
  wf_local staged Γ -> nested_constructor_typed staged target [] #|bs| result Sort.type0 Γ (finite_constructor_view fields).
 Proof.
@@ -100,7 +101,7 @@ Proof.
    + unfold nested_constructor_parameters. cbn. now rw finite_constructor_result.
    + apply finite_constructor_typed; [exact fields_bound|exact result_bound|constructor].
    + cbn. rw finite_constructor_result. constructor.
- - split; [left; reflexivity|]. unfold check_constructors_smaller. cbn.
+ - split; [constructor; left; reflexivity|constructor]. unfold check_constructors_smaller. cbn.
    repeat apply Forall_map. apply Forall_forall. intros [name fields] member. apply finite_constructor_small.
  - reflexivity.
 Qed.

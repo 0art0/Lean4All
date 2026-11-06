@@ -8,6 +8,7 @@ From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification
  PCUICComparisonPositivity PCUICWfUniverses PCUICAnnotatedSpine PCUICTelescopeWf.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICUnivSubstitutionConv.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedSupportedSlices
  ModelNestedNonrecursiveFixedPoint ModelNestedStagedUniformity NestedFixedPoint SupportedSpec SupportedDec
  NestedMutualSyntaxTests NestedMutualDeclarations NestedMutualDeclarationsTests NestedMutualCheckingTests.
@@ -19,7 +20,7 @@ Proof.
  exists (tSort s), (Sort.super s). split.
  - split; apply cumul_Refl; [exact typed|].
    exact (type_Sort Σ Γ s (typing_wf_local typed) (typing_wf_sort (gcc:=gcc) valid typed)).
- - destruct s; discriminate.
+ - constructor. destruct s; discriminate.
 Qed.
 End Certificate.
 Module ModelNestedSupportedSlicesTests (Import Z : IZFU) (Import C : ChoiceOp Z).

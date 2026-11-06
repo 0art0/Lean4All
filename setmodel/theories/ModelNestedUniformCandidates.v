@@ -1,17 +1,89 @@
 (* Distributed under the terms of the MIT license. *)
 (** Uniform-prefix restrictions retain the candidate invariance and universe
     bounds required by the existing staged typing/conversion soundness theorem. *)
+From Equations.Prop Require Import DepElim.
 From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping
  PCUICContextSubst PCUICGuardSpecification PCUICLiftSubst PCUICUnivSubst PCUICGlobalEnv.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICUnivSubstitutionConv.
-From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySourceTyping PCUICNestedPositivityFreshness.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
+From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySyntax.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedModeledOpening NestedUniformInstantiation.
 From MetaRocq.PCUIC Require Import PCUICAnnotatedSmash PCUICComparisonPositivity.
-From MetaRocq.SafeChecker Require Import PCUICNestedPositivityConstructorShape.
+From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySyntax.
 From MetaRocq.SetModel Require Import ModelNestedUniformLocality.
+Section NoStability.
+Import ssreflect ssrbool.
+(** Rebase note: upstream states [typing_context_fresh_absent] under a
+    [PositivityStable] instance it does not use, and the production instance
+    needs [GuardCheckerCorrect], which this section does not assume.  The
+    copies below are the same proofs without that unused instance. *)
+Lemma ctx_inst_fresh_absent_nostab {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {Σ : global_env_ext}
+    kn Γ args Δ (fresh : fresh_global kn Σ.1.(declarations))
+    (inputs : ctx_inst (Prop_conj typing
+      (fun Σ Γ t T => fresh_global kn Σ.1.(declarations) -> no_ind_occ kn t) Σ) Γ args Δ) :
+  forallb (no_ind_occ kn) args.
+Proof.
+  induction inputs as [|na s A a args Δ [typed absent] inputs ih|na s b A args Δ inputs ih];
+    cbn; [reflexivity| |exact ih].
+  now rw (absent fresh) ih.
+Qed.
+
+Lemma typing_fresh_absence_nostab {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} kn :
+  env_prop (fun Σ Γ t T => fresh_global kn Σ.1.(declarations) -> no_ind_occ kn t)
+    (fun Σ Γ j => fresh_global kn Σ.1.(declarations) -> lift_wfb_term (no_ind_occ kn) j)
+    (fun Σ Γ => fresh_global kn Σ.1.(declarations) -> test_context (no_ind_occ kn) Γ).
+Proof.
+  apply typing_ind_env; intros * wfΣ Γ wfΓ *; intros;
+    unfold lift_wfb_term in *; cbn in *;
+    repeat match goal with
+    | h : fresh_global kn ?decls -> _, fresh : fresh_global kn ?decls |- _ =>
+      specialize (h fresh)
+    end; try solve [intuition auto].
+  - destruct X as (term_conj & s & [typed_ty absent_ty] & conditions).
+    specialize (absent_ty H). apply/andP. split; [|exact absent_ty].
+    destruct j_term as [tm|]; cbn in term_conj |- *; [exact (term_conj.2 H)|reflexivity].
+  - eapply local_env_fresh_absent; eassumption.
+  - rtoProp. intuition auto.
+  - apply/andP. split.
+    + eapply fresh_inductive_name; eassumption.
+    + eapply ctx_inst_fresh_absent_nostab; eassumption.
+  - apply/andP. split.
+    + eapply fresh_inductive_name; [eassumption|exact isdecl.p1].
+    + eapply ctx_inst_fresh_absent_nostab; eassumption.
+  - pose proof (arguments := ctx_inst_fresh_absent_nostab kn Γ _ _ H14 X2).
+    rw forallb_app in arguments. move/andP: arguments=> [parameters indices_absent].
+    assert (branches : forallb (fun br => no_ind_occ kn br.(bbody)) brs).
+    { apply All_forallb. eapply All2i_All_right; [exact X4|].
+      intros idx cd br [alpha [context [[typed_body absent_body] typed_result]]].
+      exact (absent_body H14). }
+    rw parameters H11 indices_absent branches H7 H3.
+    now rw (fresh_inductive_name kn ci mdecl idecl H14 isdecl).
+  - rw H1.
+    now rw (fresh_inductive_name kn p.(proj_ind) mdecl idecl H5 isdecl.p1.p1).
+  - solve_all. unfold on_def_type in a0; unfold on_def_body in b;
+    specialize (a0 H3); specialize (b H3); cbn in a0, b;
+    move/andP: b=> [body ty]; unfold test_def; apply/andP; split; assumption.
+  - solve_all. unfold on_def_type in a0; unfold on_def_body in b;
+    specialize (a0 H3); specialize (b H3); cbn in a0, b;
+    move/andP: b=> [body ty]; unfold test_def; apply/andP; split; assumption.
+  - destruct p as [tag []]; cbn in *; try reflexivity.
+    depelim X0. rw (hty H3) (hdef H3) !andb_true_r.
+    apply All_forallb. eapply All_impl; [exact hvalue|].
+    intros x absent. exact (absent H3).
+Qed.
+
+
+Theorem typing_context_fresh_absent_nostab {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {Σ : global_env_ext}
+    kn Γ (w : wf Σ) (fresh : fresh_global kn Σ.1.(declarations))
+    (local : wf_local Σ Γ) : test_context (no_ind_occ kn) Γ.
+Proof.
+  exact (env_prop_wf_local (typing_fresh_absence_nostab kn) Σ w Γ local fresh).
+Qed.
+End NoStability.
+
 Module ModelNestedUniformCandidates (Import Z : IZFU) (Import C : ChoiceOp Z).
 Include ModelNestedUniformLocality.ModelNestedUniformLocality Z C.
 Import L.
@@ -140,7 +212,7 @@ Proof.
    pose proof (annotated_wf_smash (Σ:=(base,md.(ind_universes))) (wfΣ:=wfbase)
      (Γ:=[]) (Δ:=md.(ind_params)) ltac:(rw /app_context app_nil_r; exact source)) as smashed.
    rw /app_context !app_nil_r in smashed. exact smashed. }
- have absent := typing_context_fresh_absent (Σ:=(base,md.(ind_universes))) kn _ wfbase fresh local.
+ have absent := typing_context_fresh_absent_nostab (Σ:=(base,md.(ind_universes))) kn _ wfbase fresh local.
  revert absent. generalize (smash_context [] md.(ind_params)) as Γ. intro Γ.
  induction Γ as [|d Γ IH]; cbn; intro absent; [constructor|].
  apply andb_prop in absent as [tail head]. apply andb_prop in head as [body type].

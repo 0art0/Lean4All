@@ -4,6 +4,7 @@
 From Stdlib Require Import ssreflect.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.PCUIC Require Import PCUICAst.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import SetTheory ModelNestedJointPositivity
  NestedMutualDeclarationsTests NestedMutualSyntaxTests.
 Module ModelNestedJointPositivityTests (Import Z : IZFU) (Import C : ChoiceOp Z).

@@ -23,11 +23,27 @@ let run () =
   check "nested environment: mutual nested recursion" true (nested_env_run nested_env_mutual);
   check "nested environment: distinct SProp proof parameters" true
     (nested_env_sprop_run nested_env_sprop_uniform);
+  check "nested environment: nested recursive container" true (nested_env_run nested_env_nested_container);
+  check "nested environment: dead local capture" true (nested_env_run nested_env_dead_capture);
   (* Nonuniform container parameters stay abstract when a container is opened
      (see TemplateNestedNonuniformCounterexample). *)
   check "nonuniform nesting: container prefix accepted" true (nested_env_run nested_nonuniform_good);
   check "nonuniform nesting: unsafe function change rejected" false (nested_env_run nested_nonuniform_bad);
-  check "nonuniform nesting: safe data change accepted" true (nested_env_run nested_nonuniform_safe_environment)
+  check "nonuniform nesting: safe data change accepted" true (nested_env_run nested_nonuniform_safe_environment);
+  let open TemplateNestedKernelNonuniformTests in
+  (* The dependent request response erases to Obj.t; this request's Rocq
+     response type is bool. This cast is runtime extraction plumbing only. *)
+  let generic : bool = Obj.obj (execute nested_nonuniform_generic) in
+  if generic then (incr failures; Printf.printf "FAIL generic policy accepted unsafe nonuniform field\n%!")
+  else Printf.printf "PASS generic policy rejects the unsafe field\n%!"
+;
+  Stdlib.List.iter (fun (label, expected, request) ->
+    let actual : bool = execute request in
+    if actual = expected then Printf.printf "PASS generic environment policy: %s\n%!" label
+    else (incr failures; Printf.printf "FAIL generic environment policy: %s: expected %b, got %b\n%!" label expected actual))
+    ["unsafe function change rejected", false, nested_nonuniform_bad_generic_environment;
+     "valid container prefix accepted", true, nested_nonuniform_good_generic_environment;
+     "safe data change accepted", true, nested_nonuniform_safe_generic_environment]
 ;
   let open TemplateUniformityPublicTests in
   check "nonuniform fixture passes direct core" true (uniform_direct_core_run uniform_nonuniform_environment);

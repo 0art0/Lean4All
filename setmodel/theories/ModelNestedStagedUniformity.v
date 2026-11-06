@@ -11,7 +11,8 @@ From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification
  PCUICAnnotatedSpine PCUICTelescopeWf PCUICWfUniverses PCUICAnnotatedCumulTyping PCUICComparisonPositivity.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICComputationalNormalSound PCUICUnivSubstitutionConv.
-From MetaRocq.SafeChecker Require Import PCUICNestedPositivityBinderTyping PCUICNestedPositivityConstructorShape.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
+From MetaRocq.SafeChecker Require Import PCUICNestedPositivityTransport PCUICNestedPositivitySyntax.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedUniformCandidates.
 Set Default Goal Selector "!".
 Section Certificate.
@@ -52,7 +53,7 @@ Proof.
  parameters Γ na sa sb A B b A' b' relevant domain body|
  parameters Γ t r output relevant reduced rest].
  - now apply sus_closed.
- - now apply sus_recursive.
+ - apply sus_recursive; [exact relevant|exact uniform|exact (All_impl free (fun _ h => MRSquash.unbox h))].
  - apply sus_inductive; [exact relevant|exact foreign|].
    clear relevant. revert args outputs children. fix fields 3. intros args outputs children.
    destruct children; constructor; [eapply forget; eassumption|eapply fields; eassumption].
@@ -146,7 +147,7 @@ Proof.
    + intros args. have lifted := nested_marker_lifted_prefix g v parameters 1 E (scons x E) (fun _ => eqS_refl _).
      exact (trans (fequal (fun ps => g.(g_ind) owner u v (ps ++ args)) lifted)
        (trans (slice args) (sym (fequal (fun ps => g'.(g_ind) owner u v (ps ++ args)) lifted)))).
- - have compared := nested_head_reduction_comparison (gcc:=gcc) valid injectivity heads Γ t r reduced T typed.
+ - have compared := nested_head_reduction_comparison (gcc:=gcc) (pst:=@comparison_positivity_stable _ _ gcc) valid injectivity heads Γ t r reduced T typed.
    pose proof (cumul_typing (gcc:=gcc) valid _ _ _ _ _ compared).2 as rtyped.
    destruct (sound _ _ _ _ _ compared) as [left], (sound' _ _ _ _ _ compared) as [right].
    exact (trans (sndS (left v E hv hE))
@@ -219,7 +220,7 @@ Proof.
    + have original := transpS (fun A => x ∈ A) (sym dom) member.
      split; [exact original|exact (sndS (bodies x xs original) tail)].
  - clear walk. inversion shape.
- - have compared := nested_head_reduction_comparison (gcc:=gcc) valid injectivity heads Γ t r reduced (tSort s) typed.
+ - have compared := nested_head_reduction_comparison (gcc:=gcc) (pst:=@comparison_positivity_stable _ _ gcc) valid injectivity heads Γ t r reduced (tSort s) typed.
    pose proof (cumul_typing (gcc:=gcc) valid _ _ _ _ _ compared).2 as rtyped.
    have rshape := nested_constructor_telescope_reduction Σ Γ owner t r reduced shape.
    have same := walk _ _ _ rest s rtyped rshape v E values result hv hE hE' slice.

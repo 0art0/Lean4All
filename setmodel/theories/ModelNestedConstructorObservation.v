@@ -4,7 +4,8 @@
 From Stdlib Require Import ssreflect Logic.StrictProp.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICLiftSubst PCUICPositivityReduction PCUICCtxInst PCUICCaseInstantiation PCUICClosed PCUICContextSubst PCUICUnivSubstitutionConv.
-From MetaRocq.SafeChecker Require Import PCUICNestedPositivityConstructorShape PCUICPositivityReduce.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
+From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySyntax.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedAbstraction NestedParameterLetInstantiation.
 Module ModelNestedConstructorObservation (Import Z : IZFU) (Import C : ChoiceOp Z).
 Include ModelNestedAbstraction.ModelNestedAbstraction Z C.

@@ -3,6 +3,7 @@
     an assumption-only or already smashed parameter context. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICUnivSubst PCUICLiftSubst PCUICContextSubst.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedUniformTelescope
  NestedUniformTelescope NestedParameterLetInstantiation NestedFixedPoint NestedFixedPointTransport.

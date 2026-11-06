@@ -20,8 +20,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICNestedPositivityTests.
 From MetaRocq.Template Require Import Loader Ast TemplateMonad.Common TemplateMonad.Core.
-From MetaRocq.SafeChecker Require Import TemplateNestedPositivity
- TemplateNestedPositivityTests TemplateConversionTestFixtures.
+From MetaRocq.SafeChecker Require Import TemplateNestedPositivityChecker TemplateNestedPositivityTests TemplateNestedKernelTests TemplateConversionTestFixtures.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import Bool.
 Import MRMonadNotation.
@@ -64,11 +63,21 @@ MetaRocq Run (p <- tmQuoteRecTransp NonuniformContainer.shifting false ;;
 Definition nnc_ind := match nnc_quoted.2 with
  | Ast.tInd ind _ => ind | _ => nested_test_ind "invalid" end.
 Definition nnc_identity := Ast.tLambda nested_test_name (Ast.tSort Sort.type0) (Ast.tRel 0).
-Example current_search_accepts_unsafe_nonuniform_specialization :
- nt_run nnc_quoted.1.(Ast.Env.declarations) 0
-   (Ast.mkApps (Ast.tInd nnc_ind []) [nt_self;nnc_identity]) ↦ true.
-Proof. nested_exec. Qed.
-Example generic_nonuniform_parameter_exposes_obstruction :
- nt_run nnc_quoted.1.(Ast.Env.declarations) 1
-   (Ast.mkApps (Ast.tInd nnc_ind []) [nt_self;Ast.tRel 0]) ↦ false.
-Proof. nested_exec. Qed.
+(** The two requests below exercised the former untyped search, which
+    accepted the unsafe specialization at the identity argument. Rebase note
+    (2026-11-06): the upstream typed search still accepts it, even with the
+    recorded uniform prefix of the quoted container ([ind_npars_rec = 1]):
+    the actual nonuniform argument is substituted, not checked generically.
+    The expectations below record that observed acceptance (this file
+    records acceptance, not soundness); the generic policy of
+    [TemplateNestedPositivityTypedGeneric] rejects the unsafe field. The
+    requests are run by extraction in [tools/test-nested-positivity.py]
+    (typed execution is too costly for in-kernel evaluation). *)
+Definition nnc_unsafe_specialization :=
+ ne_request nnc_quoted.1.(Ast.Env.declarations) 0
+   (Ast.mkApps (Ast.tInd nnc_ind []) [nt_self;nnc_identity]).
+Definition nnc_generic_parameter :=
+ ne_request nnc_quoted.1.(Ast.Env.declarations) 1
+   (Ast.mkApps (Ast.tInd nnc_ind []) [nt_self;Ast.tRel 0]).
+Definition nnc_cases : list (ne_input * bool) :=
+ [(nnc_unsafe_specialization, true); (nnc_generic_parameter, false)].

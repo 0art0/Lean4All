@@ -8,6 +8,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICLiftSubst PCUICClosed
  PCUICInduction PCUICAstUtils.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import NestedParameterViews NestedParameterViewOpening NestedRepeatedSpecialization
  NestedExpansionNumbering NestedFreshMarkers NestedGenericPositivity NestedGenericExpansion NestedGenericActiveRefinement NestedPositivityExpansion.
 From Stdlib Require Import ssreflect ssrbool Lia.

@@ -10,8 +10,8 @@ From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICClosed PCUICOnFreeVars
  PCUICRenameConv PCUICSigmaCalculus PCUICClosedTyp PCUICGuardSpecification
  PCUICCaseInstantiation.
-From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySourceTyping
- PCUICNestedPositivityComparisonInvariants.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
+From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySyntax PCUICNestedPositivityTransport.
 From MetaRocq.SetModel Require Import NestedCapturePruning NestedPositivitySelection.
 From MetaRocq.SetModel Require Export NestedCaptureInstantiation.
 From Stdlib Require Import ssreflect ssrbool Lia.

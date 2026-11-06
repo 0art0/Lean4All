@@ -2,6 +2,7 @@
 (** Scope and dependency regressions, not typing claims for the raw fixtures. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.PCUIC Require Import PCUICAst.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import NestedCapturePruning.
 Definition cp_name := mkBindAnn nAnon Relevant.
 Definition cp_type := vass cp_name (Sort.super Sort.type0) (tSort Sort.type0).

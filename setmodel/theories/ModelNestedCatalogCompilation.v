@@ -3,6 +3,7 @@
     without asking a second positivity checker to certify emitted syntax. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.PCUIC Require Import PCUICAst.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import SetTheory SetLogic ModelNestedJointPositivity
  NestedCatalogCompilation NestedCompositionalShape NestedExpansionNumbering NestedNumberedCompilation.
 From Stdlib Require Import ssreflect ssrbool.

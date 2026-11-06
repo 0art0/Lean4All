@@ -6,6 +6,7 @@ From Stdlib Require Import ssreflect.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICUnivSubstitutionConv.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import SetTheory SetLogic NestedFixedPoint
  NestedPolynomialOpening NestedFiniteTarget ModelNestedPolynomialRealization ModelNestedRose.
 Module ModelNestedPolynomialSets (Import Z : IZFU) (Import C : ChoiceOp Z).

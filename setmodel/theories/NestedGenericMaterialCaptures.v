@@ -3,10 +3,11 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICOnFreeVars.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import NestedGenericHeadCaptures NestedGenericPositivity NestedGenericCopyCaptures
  NestedExpansionNumbering NestedCapturePruning NestedCaptureZeta NestedGenericCaptureInstance
  NestedHeadCaptureSupport NestedHeadTranslation NestedCaptureRenaming NestedGenericMaterialReduction NestedUnaryObservations NestedPositivityExpansion.
-From MetaRocq.SafeChecker Require Import PCUICNestedPositivityBinderNormalization.
+From MetaRocq.SafeChecker Require Import PCUICNestedPositivityTransport.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 Lemma material_prune_roots_scoped Γ roots protected mask :

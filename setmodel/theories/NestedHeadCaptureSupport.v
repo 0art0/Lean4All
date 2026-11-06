@@ -3,6 +3,7 @@
     field can be closed and still need these variables after translation. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICSigmaCalculus PCUICOnFreeVars.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import NestedHeadTranslation NestedHeadTranslationRenaming
  NestedCapturePruning.
 From Stdlib Require Import ssreflect ssrbool.

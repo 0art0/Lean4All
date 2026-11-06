@@ -3,6 +3,7 @@
     Its unindexed family is shared, while its result guard retains the index. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.PCUIC Require Import PCUICAst.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import SetLogic SetTheory NestedMutualSyntax
  NestedMutualDeclarations ModelNestedSourceIndexGuard.
 From Stdlib Require Import ssreflect.

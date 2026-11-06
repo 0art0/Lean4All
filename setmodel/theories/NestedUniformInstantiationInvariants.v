@@ -4,8 +4,8 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICClosed PCUICLiftSubst PCUICTyping.
-From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySaturation
- PCUICNestedPositivitySaturationContexts PCUICNestedPositivityConstructorShape.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
+From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySyntax.
 From MetaRocq.SetModel Require Import NestedUniformInstantiation.
 From Stdlib Require Import ssreflect ssrbool Lia.
 Local Open Scope type_scope.

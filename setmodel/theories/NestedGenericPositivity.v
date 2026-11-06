@@ -5,6 +5,7 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import NestedUniformInstantiation.
 From Stdlib Require Import ssreflect ssrbool.
 Local Open Scope type_scope.
@@ -105,7 +106,7 @@ Context (abstracts : global_env_ext -> inductive -> inductive -> mutual_inductiv
     Proof.
       induction 1; intro heads.
       - now apply gpa_closed.
-      - eapply gpa_recursive; eassumption.
+      - eapply gpa_recursive; try eassumption. eapply All_impl; [eassumption|intros ? []; assumption].
       - now apply gpa_let.
       - eapply gpa_product; [eassumption|apply IHX].
       - eapply gpa_reduction; [eassumption|apply IHX].
@@ -115,7 +116,7 @@ Context (abstracts : global_env_ext -> inductive -> inductive -> mutual_inductiv
       positive_cstr Σ kn md i Γ t -> generic_positive_constructor_using Σ kn md i Γ t.
     Proof.
       induction 1.
-      - now apply gpc_outer_conclusion.
+      - apply gpc_outer_conclusion; try assumption. eapply All_impl; [eassumption|intros ? []; assumption].
       - now apply gpc_outer_let.
       - eapply gpc_outer_product; [now apply positive_argument_is_generic_using|assumption].
     Qed.

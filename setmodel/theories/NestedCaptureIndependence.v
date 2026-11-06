@@ -3,6 +3,7 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction
  PCUICOnFreeVars PCUICClosed.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import SupportedSpec NestedCapturePruning
  NestedCaptureSupport NestedCaptureMinimality NestedCaptureNonrecursive.
 From Stdlib Require Import ssreflect ssrbool Lia.

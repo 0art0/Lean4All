@@ -4,6 +4,7 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import Environment config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICLiftSubst PCUICContextSubst.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedObservationMonotonicity
   ModelRelBlock ModelNestedTelescopeSignature NestedMutualSyntaxTests NestedMutualDeclarations NestedMutualDeclarationsTests NestedMutualCheckingTests NestedGenericPositivity NestedGenericExpansion

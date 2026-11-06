@@ -4,6 +4,7 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification PCUICUnivSubst PCUICSubslet.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import NestedFamilyArity NestedUniformInstantiationTests
  NestedGenericCopyCapturesTests NestedCapturePruningTests NestedMutualSyntaxTests NestedMutualDeclarationsTests NestedExpansionNumbering
  NestedMutualTypingTests NestedMutualDeclarations NestedGenericHeadCapturesTests NestedGenericLexicalCapturesTests NestedNumberedCompilationTests
@@ -38,7 +39,7 @@ Definition nfa_let_parameters :=
  [vass nm_name Sort.type0 (tRel 0); vdef nm_name Sort.type1 (tRel 0) (tSort Sort.type0);
   vass nm_name Sort.type1 (tSort Sort.type0)].
 Definition nfa_let_container :=
- {| ind_finite := Finite; ind_npars := 2; ind_params := nfa_let_parameters;
+ {| ind_finite := Finite; ind_npars := 2; ind_npars_rec := 2; ind_params := nfa_let_parameters;
     ind_bodies := [nfa_body]; ind_universes := Monomorphic_ctx; ind_variance := None |}.
 Example nfa_parameter_let_expanded :
  map decl_type (nested_family_generic_context [] 1 nfa_args nfa_let_container nfa_body) = [tRel 2;tRel 1].
@@ -88,7 +89,7 @@ End Copies.
 
 Definition nfa_typed_body := nfa_body_with_parameters nmt_original_parameters.
 Definition nfa_typed_container :=
- {| ind_finite := Finite; ind_npars := 2; ind_params := nmt_original_parameters;
+ {| ind_finite := Finite; ind_npars := 2; ind_npars_rec := 2; ind_params := nmt_original_parameters;
     ind_bodies := [nfa_typed_body]; ind_universes := Monomorphic_ctx; ind_variance := None |}.
 Section PartialTyping.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect}

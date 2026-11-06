@@ -5,9 +5,9 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICLiftSubst.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
-From MetaRocq.SafeChecker Require Import TemplateConstructorReadback TemplateDirectProjectionFields
- TemplateConversionFoundations TemplateNestedGenericPositivity.
+From MetaRocq.SafeChecker Require Import TemplateConstructorReadback TemplateDirectInductive TemplateConversionFoundations TemplateNestedGenericPositivity.
 From MetaRocq.SetModel Require Import NestedUniformInstantiation.
 From Stdlib Require Import ssreflect ssrbool.
 Import TemplateConversionFoundations.TemplateConversionTranslation.

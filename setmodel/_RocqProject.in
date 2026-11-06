@@ -53,10 +53,8 @@ theories/NestedUniformTelescope.v
 theories/NestedParameterLetInstantiation.v
 theories/NestedUniformInstantiationInvariants.v
 theories/NestedUniformInstantiationTemplate.v
-theories/NestedGenericFieldReadback.v
 theories/NestedTypedGenericFieldReadback.v
 theories/NestedGenericPositivity.v
-theories/NestedGenericReflection.v
 theories/NestedTypedGenericReflection.v
 theories/NestedGenericExpansion.v
 theories/NestedGenericNumbering.v
@@ -112,7 +110,6 @@ theories/NestedOriginalConstructorRecords.v
 theories/NestedFamilyArity.v
 theories/NestedSharedParameters.v
 theories/NestedGenericCompilation.v
-theories/NestedGenericBlockChecking.v
 theories/NestedTypedGenericBlockChecking.v
 theories/NestedTypedGenericEnvironment.v
 theories/ModelCopyCaptures.v

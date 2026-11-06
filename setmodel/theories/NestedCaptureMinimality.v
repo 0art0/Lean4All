@@ -2,6 +2,7 @@
 (** The newest-first pruning pass computes the least valid capture mask. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICOnFreeVars.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import NestedCapturePruning NestedCaptureSupport.
 From Stdlib Require Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".

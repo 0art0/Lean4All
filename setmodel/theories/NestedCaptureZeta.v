@@ -8,7 +8,8 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICClosed PCUICOnFreeVars
  PCUICPositivityReduction PCUICSigmaCalculus.
-From MetaRocq.SafeChecker Require Import PCUICPositivitySkeleton PCUICNestedPositivitySubstitutionReduction.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
+From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySyntax PCUICNestedPositivityTransport.
 From MetaRocq.SetModel Require Import NestedCapturePruning NestedCaptureReduction.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".

@@ -35,6 +35,8 @@ let rec check_typed_blocks index = function
 
 let () =
   check_typed_exhaustive 0 TemplateNestedKernelTests.nte_cases;
+  (* Former untyped-search counterexample: both requests are now rejected. *)
+  check_typed_exhaustive 0 TemplateNestedNonuniformCounterexample.nnc_cases;
   check_typed_blocks 0 TemplateNestedKernelTests.nte_block_cases;
   if Array.length Sys.argv < 2 || Sys.argv.(1) <> "--skip-native" then
     check_typed_native 0 TemplateNestedKernelTests.nte_native_cases

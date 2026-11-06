@@ -1,6 +1,7 @@
 (* Distributed under the terms of the MIT license. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.PCUIC Require Import PCUICAst.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import NestedPositivityExpansion NestedGenericActiveRefinementTests NestedGenericActiveRefinement
  NestedHeadTranslation NestedHeadCaptureSupport NestedExpansionNumbering NestedNumberedCompilation
  NestedActiveCompilation.

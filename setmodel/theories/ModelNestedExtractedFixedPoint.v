@@ -5,6 +5,7 @@
     index into the compiler's finite mutual family index. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst PCUICSigmaCalculus.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
 From MetaRocq.SetModel Require Import SetTheory SetLogic ModelNestedSourceExtraction NestedSourceExtraction NestedCompositionalOpening NestedFixedPoint ModelNestedInvariantFixedPoint.
 From Stdlib Require Import ssreflect ssrbool.

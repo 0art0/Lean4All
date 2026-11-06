@@ -7,6 +7,7 @@
     higher-arity actuals; beta reduction remains a separate certified step. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICLiftSubst PCUICUnivSubst PCUICOnFreeVars PCUICInduction PCUICAstUtils.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import NestedUniformInstantiation NestedGenericPositivity.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".

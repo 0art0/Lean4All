@@ -3,6 +3,7 @@
     prefixes are renamed at the same binder depth. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICSigmaCalculus.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import NestedHeadTranslation NestedCapturePruning.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".

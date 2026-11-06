@@ -6,10 +6,9 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification
  PCUICPrimitiveFree PCUICGlobalEnv.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
-From MetaRocq.SafeChecker Require Import TemplateNestedPositivityTypedGeneric
- TemplateNestedPositivityTypedExhaustive TemplateNestedPositivityRawSoundness
- TemplateNestedKernelEnvironment TemplateDirectKernelEnvironment TemplateDirectInductiveCorrectness PCUICPositivityStaged.
+From MetaRocq.SafeChecker Require Import TemplateNestedPositivityTypedGeneric TemplateNestedPositivityLinks TemplateNestedPositivityTypedChecker TemplateNestedPositivitySoundness TemplateNestedKernel TemplateDirectKernelEnvironment TemplateDirectInductiveCorrectness PCUICNestedPositivitySpec.
 From MetaRocq.SetModel Require Import NestedGenericExpansion NestedTypedGenericBlockChecking.
 From Partial Require Import Partial.
 From Stdlib Require Import ssreflect ssrbool.
@@ -59,7 +58,7 @@ Proof.
      destruct (trans_minductive_body kn md) as [rawmd|] eqn:block; [|discriminate].
      injection decl as <-. destruct head as [fresh udecl universe checked].
      pose (base:=mk_global_env univs prefix retro).
-     assert (wfbase:wf base) by exact (wu,tail).
+     assert (wfbase:wf base) by exact (box wu,tail).
      assert (staged:wf(arities_env (base,md.(ind_universes)) kn md)).
      { exact (wf_arities_env wu tail (fresh) (universe) (checked)). }
      assert (missing:lookup_env base kn=None).
@@ -84,23 +83,44 @@ Proof.
  cbn [PE.universes PE.declarations PE.retroknowledge] in translated.
  destruct (trans_global_decls ds) as [raws|] eqn:decls; [|discriminate].
  injection translated as <-.
- exact (typed_generic_declarations_sound kernel univs retro wu ds wd raws decls registered accepted).
+ exact (typed_generic_declarations_sound kernel univs retro (unbox wu) ds wd raws decls registered accepted).
 Qed.
-(** The direct fast path retains its existing contract. Every accepted nested
-    fallback has the stronger generic certificate in its original prefixes. *)
+(** The public nested kernel of fully-annotated-syntax enforces nonuniform
+    opening through recorded uniform prefixes ([ind_npars_rec]) rather than
+    through this generic pass. The generic policy is kept as an explicit
+    filter after the public kernel; every environment accepted by the
+    composition has the stronger generic certificate in its original prefixes. *)
+Definition typed_generic_kernel_environment sprop guard positivity raw :=
+ p_bind (nested_kernel_environment sprop guard positivity raw) (fun nested =>
+   match nested with
+   | None => p_ret None
+   | Some checked => p_bind (nested_typed_generic_environment checked)
+       (fun accepted => p_ret (if accepted then Some checked else None))
+   end).
+Lemma typed_generic_kernel_environment_acceptance sprop guard positivity raw checked :
+ typed_generic_kernel_environment sprop guard positivity raw ↦ Some checked ->
+ (nested_kernel_environment sprop guard positivity raw ↦ Some checked) * (nested_typed_generic_environment checked ↦ true).
+Proof.
+ intro execution. unfold typed_generic_kernel_environment in execution.
+ apply nested_partial_bind_inv in execution as [[nested|] [computed remaining]].
+ - apply nested_partial_bind_inv in remaining as [accepted [generic returned]].
+   destruct accepted; destruct returned as [domain equal]; specialize (equal domain); cbn in equal.
+   + injection equal as <-. now split.
+   + discriminate.
+ - destruct remaining as [domain equal]. specialize (equal domain). discriminate equal.
+Qed.
 Theorem nested_kernel_environment_typed_policy {cf:checker_flags} {gc:GuardChecker}
  {gcc:GuardCheckerCorrect} guard (resources:direct_inductive_resources guard)
+ positivity (psound:nested_positivity_sound positivity)
  (kernel:direct_kernel_assumptions) raw checked
- (execution:nested_kernel_environment use_sprop guard raw ↦ Some checked) :
- (direct_kernel_environment use_sprop guard raw ↦ Some checked) \/
+ (execution:typed_generic_kernel_environment use_sprop guard positivity raw ↦ Some checked) :
  ∥ ∑ Σ, wf Σ * (trans_global_env Σ=Some checked) *
      typed_generic_declarations Σ.(universes) Σ.(retroknowledge) Σ.(declarations) ∥.
 Proof.
- apply nested_kernel_environment_acceptance in execution as [ordinary|[nested generic]].
- - now left.
- - right. destruct (nested_kernel_environment_unfiltered_sound guard resources raw checked nested)
-     as [[Σ [[wellformed translated] registered]]].
-   destruct (typed_generic_environment_sound kernel Σ checked wellformed translated registered generic)
-     as [positive].
-   apply sq. exists Σ. exact ((wellformed,translated),positive).
+ apply typed_generic_kernel_environment_acceptance in execution as [nested generic].
+ destruct (nested_kernel_environment_sound guard resources positivity psound raw checked nested)
+   as [[Σ [[wellformed translated] registered]]].
+ destruct (typed_generic_environment_sound kernel Σ checked wellformed translated registered generic)
+   as [positive].
+ apply sq. exists Σ. exact ((wellformed,translated),positive).
 Qed.

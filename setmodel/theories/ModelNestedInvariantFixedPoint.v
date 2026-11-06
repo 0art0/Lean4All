@@ -6,6 +6,7 @@
 From Stdlib Require Import ssreflect.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICUnivSubstitutionConv.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelRecursive NestedFixedPoint.
 Module ModelNestedInvariantFixedPoint (Import Z : IZFU).
 Include ModelRecursive.ModelRecursive Z.

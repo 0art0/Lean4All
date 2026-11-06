@@ -8,7 +8,8 @@ From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification
  PCUICPositivityReduction PCUICUnivSubstitutionConv.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity.
-From MetaRocq.SafeChecker Require Import PCUICNestedPositivityConstructorShape.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
+From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySyntax.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedComparisonAbstraction.
 Set Default Goal Selector "!".
 Lemma uniform_abstraction_owner_absent cmp Σ owner marker u nrec
@@ -27,7 +28,7 @@ Proof.
  - exact absent.
  - apply/andP. split.
    + apply negb_true_iff. destruct (owner.(inductive_mind) == marker.(inductive_mind)) eqn:same; [apply eqb_eq in same; congruence|reflexivity].
-   + apply forallb_skipn. exact (All_forallb _ _ absent).
+   + apply forallb_skipn. exact (All_forallb _ _ (All_impl absent (fun _ h => MRSquash.unbox h))).
  - apply/andP. split.
    + apply negb_true_iff. destruct (owner.(inductive_mind) == ind.(inductive_mind)) eqn:same; [apply eqb_eq in same; congruence|reflexivity].
    + clear nonproof. revert args outputs children. fix fields 3.

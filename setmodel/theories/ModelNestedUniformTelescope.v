@@ -4,6 +4,7 @@
     correspondence of original container heads with specialized heads is separate. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICUnivSubst PCUICLiftSubst PCUICContextSubst.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelInductive NestedUniformTelescope NestedFixedPoint NestedFixedPointTransport.
 From Stdlib Require Import ssreflect.

@@ -5,12 +5,13 @@ From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICTyping PCUICGuardSpecification PCUICAst PCUICLiftSubst PCUICContextSubst PCUICCaseInstantiation PCUICUnivSubstitutionTyp.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICUnivSubstitutionConv.
-From MetaRocq.SafeChecker Require Import PCUICNestedPositivityConstructorShape PCUICNestedPositivityAbsenceReduction PCUICNestedPositivityFreshness.
+From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySyntax PCUICNestedPositivityTransport.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedConstructorAbstraction
  NestedUniformInstantiation NestedGenericPositivity.
 From MetaRocq.SetModel Require Import ModelNestedComparisonAbstraction ModelNestedGenericObservation.
-From MetaRocq.SafeChecker Require Import PCUICNestedPositivityComparisonInvariants.
+From MetaRocq.SafeChecker Require Import PCUICNestedPositivityTransport.
 Module ModelNestedComparisonGenericObservation (Import Z : IZFU) (Import C : ChoiceOp Z).
 Include ModelNestedComparisonAbstraction.ModelNestedComparisonAbstraction Z C.
 Import L.

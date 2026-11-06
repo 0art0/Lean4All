@@ -2,6 +2,7 @@
 (** Dependent field/result substitution, including a local definition. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCaseInstantiation PCUICContextSubst.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import SetLogic SetTheory NestedUniformTelescope
  ModelNestedUniformTelescope NestedMutualSyntaxTests.
 From Stdlib Require Import ssreflect.

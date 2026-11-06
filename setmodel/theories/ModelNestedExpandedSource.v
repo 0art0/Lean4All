@@ -5,9 +5,9 @@ From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICPositivityReduction PCUICGuardSpecification PCUICAnnotatedSpine PCUICTelescopeWf.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity.
-From MetaRocq.SafeChecker Require Import PCUICNestedPositivityBinderTyping
- PCUICNestedPositivityBinderNormalization PCUICNestedPositivityConstructorShape.
+From MetaRocq.SafeChecker Require Import PCUICNestedPositivityTransport PCUICNestedPositivitySyntax.
 From MetaRocq.SetModel Require Import SetLogic SetTheory NestedGenericExpansion
  NestedGenericMaterialReduction ModelNestedExpandedGuards.
 Module ModelNestedExpandedSource (Import Z : IZFU) (Import C : ChoiceOp Z).
@@ -38,7 +38,7 @@ Proof.
  - pose proof (unlift_TypUniv (annotated_prod_decl typed)) as domain_typed.
    pose proof (inversion_Prod_codom typed) as body_typed.
    assert (body_shape : nested_constructor_telescope marker body) by (inversion shape; assumption).
-   have compared := nested_binder_reduction_comparison (gcc:=gcc) wfΣ hInj hHeads _ _ _
+   have compared := nested_binder_reduction_comparison (gcc:=gcc) (pst:=@comparison_positivity_stable _ _ gcc) wfΣ hInj hHeads _ _ _
      (material_field_reduction Σ owner md abstracts _ _ _ _ field_checked) _ domain_typed.
    destruct (hconv _ _ _ _ _ compared) as [sound].
    have same := sndS (sound v E hv hE).
@@ -56,12 +56,12 @@ Proof.
  - assert (reduced : positivity_reduction Σ Γ (tLetIn na s b A B T) (subst [b] 0 B)).
    { eapply pos_red_step; [apply pos_zeta|constructor]. }
    have next_shape := nested_constructor_telescope_reduction Σ Γ marker _ _ reduced shape.
-   have next_typed := nested_binder_reduction_typing (gcc:=gcc) wfΣ hInj hHeads _ _ _ _ (nbr_head _ _ _ _ reduced) typed.
+   have next_typed := nested_binder_reduction_typing (gcc:=gcc) (pst:=@comparison_positivity_stable _ _ gcc) wfΣ hInj hHeads _ _ _ _ (nbr_head _ _ _ _ reduced) typed.
    have first := nested_observation_reduction Σ Γ marker _ _ reduced shape g v E values result.
    have rest := IH next_shape _ next_typed v E values result hv hE.
    split; intro ready; [exact (fstS rest (fstS first ready))|exact (sndS first (sndS rest ready))].
  - have next_shape := nested_constructor_telescope_reduction Σ Γ marker _ _ reduced shape.
-   have next_typed := nested_binder_reduction_typing (gcc:=gcc) wfΣ hInj hHeads _ _ _ _ (nbr_head _ _ _ _ reduced) typed.
+   have next_typed := nested_binder_reduction_typing (gcc:=gcc) (pst:=@comparison_positivity_stable _ _ gcc) wfΣ hInj hHeads _ _ _ _ (nbr_head _ _ _ _ reduced) typed.
    have first := nested_observation_reduction Σ Γ marker _ _ reduced shape g v E values result.
    have rest := IH next_shape _ next_typed v E values result hv hE.
    split; intro ready; [exact (fstS rest (fstS first ready))|exact (sndS first (sndS rest ready))].

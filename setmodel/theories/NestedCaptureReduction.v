@@ -4,7 +4,8 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases PCUICClosed
  PCUICOnFreeVars PCUICPositivityReduction PCUICSigmaCalculus.
-From MetaRocq.SafeChecker Require Import PCUICPositivitySkeleton.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
+From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySyntax.
 From MetaRocq.SetModel Require Import SupportedSpec NestedCapturePruning
  NestedCaptureNonrecursive NestedCaptureIndependence.
 From Stdlib Require Import ssreflect ssrbool Lia.

@@ -5,8 +5,9 @@ From Stdlib Require Import ssreflect ssrbool Lia.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICGuardSpecification PCUICLiftSubst PCUICCaseInstantiation PCUICUnivSubst PCUICCtxInst PCUICGlobalEnv PCUICCumulativitySpec.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICUnivSubstitutionConv PCUICNormalSound.
-From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySourceTyping PCUICNestedPositivityFreshness.
+From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySyntax.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedGenericObservation NestedUniformInstantiation NestedFixedPoint NestedFixedPointTransport.
 Module ModelNestedModeledOpening (Import Z : IZFU) (Import C : ChoiceOp Z).
 Include ModelNestedGenericObservation.ModelNestedGenericObservation Z C.

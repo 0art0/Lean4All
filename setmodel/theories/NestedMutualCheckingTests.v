@@ -4,6 +4,7 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICWfUniverses.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import NestedMutualSyntax NestedMutualSyntaxTests
  NestedMutualDeclarations NestedMutualDeclarationsTests NestedMutualTyping
  NestedMutualTypingTests NestedMutualChecking SupportedSpec SupportedDec ConsistencySpec.
@@ -23,7 +24,7 @@ Proof.
    + apply type_Sort; [constructor|apply wf_sort_type0].
    + constructor; [|constructor]. constructor;
        [exact node_valid|reflexivity|exact node_typed|constructor].
-   + split; [left; reflexivity|].
+   + split; [constructor; left; reflexivity|constructor].
      unfold check_constructors_smaller.
      repeat first [apply Forall_nil | apply Forall_cons]. right. reflexivity.
    + reflexivity.
@@ -32,7 +33,7 @@ Proof.
    + constructor; [|constructor; [|constructor]].
      * constructor; [exact nil_valid|reflexivity|exact nil_typed|constructor].
      * constructor; [exact cons_valid|reflexivity|exact cons_typed|constructor].
-   + split; [left; reflexivity|].
+   + split; [constructor; left; reflexivity|constructor].
      unfold check_constructors_smaller.
      repeat first [apply Forall_nil | apply Forall_cons]; right; reflexivity.
    + reflexivity.
@@ -71,7 +72,7 @@ Lemma nmc_parameter_field Σ :
  lift_typing typing Σ [nested_binder_decl nmd_parameter]
    (j_vass_s nm_name (tRel 0) Sort.type0).
 Proof.
- rw nmc_parameter_capture. split; [exact tt|]. exists Sort.type0. split; [apply nmt_capture_argument|]. split; reflexivity.
+ rw nmc_parameter_capture. split; [exact tt|]. exists Sort.type0. split; [apply nmt_capture_argument|]. constructor; split; reflexivity.
 Qed.
 Lemma nmc_parameter_view_typed Σ :
  nested_constructor_typed (arities_env Σ nm_target nmd_parameter_block) nm_target [] 1 0 Sort.type0
@@ -107,7 +108,7 @@ Proof.
    + exact nmd_parameter_uniform.
    + apply nmc_parameter_view_typed.
    + constructor.
- - split; [left; reflexivity|]. unfold check_constructors_smaller.
+ - split; [constructor; left; reflexivity|constructor]. unfold check_constructors_smaller.
    repeat first [apply Forall_nil | apply Forall_cons]. right. reflexivity.
  - reflexivity.
 Qed.

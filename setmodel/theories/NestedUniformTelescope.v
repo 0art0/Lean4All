@@ -2,6 +2,7 @@
 (** Partial parameter instantiation beneath constructor fields. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICLiftSubst PCUICUnivSubst PCUICCaseInstantiation PCUICContextSubst PCUICClosed.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import NestedUniformInstantiation.
 From Stdlib Require Import ssreflect.
 Set Default Goal Selector "!".

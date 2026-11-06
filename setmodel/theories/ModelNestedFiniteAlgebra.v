@@ -6,6 +6,7 @@ From Stdlib Require Import ssreflect Lia.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICUnivSubstitutionConv.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import SetTheory SetLogic NestedFixedPoint
  ModelNestedFiniteTarget NestedFiniteTarget NestedMutualDeclarations.
 Module ModelNestedFiniteAlgebra (Import Z : IZFU) (Import C : ChoiceOp Z).

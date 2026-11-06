@@ -2,6 +2,7 @@
 (** Independence and reduction regressions for scoped syntax. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICPositivityReduction PCUICOnFreeVars PCUICSigmaCalculus.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import SupportedSpec NestedCapturePruning NestedCapturePruningTests
  NestedCaptureMinimality NestedCaptureMinimalityTests NestedCaptureNonrecursive NestedCaptureIndependence NestedCaptureReduction NestedCaptureZeta.
 Set Default Goal Selector "!".

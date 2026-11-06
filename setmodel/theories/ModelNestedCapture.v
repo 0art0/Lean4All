@@ -4,6 +4,7 @@
     do not assert that an arbitrary container has the required constructor view. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst PCUICUnivSubst.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelTelescope NestedCapturedParameters NestedFixedPoint.
 Module ModelNestedCapture (Import Z : IZFU).

@@ -4,6 +4,7 @@
     universe: its parameter guard rejects the entire universe. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.PCUIC Require Import PCUICAst.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
 From MetaRocq.SetModel Require Import SetTheory SetLogic ModelNestedExtractedFixedPoint
  NestedRepeatedSpecializationTests NestedMutualDeclarationsTests NestedMutualSyntaxTests

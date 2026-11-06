@@ -6,6 +6,7 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICAstUtils PCUICGuardSpecification.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import NestedConstructorRecords NestedCompiledConclusion
  NestedCompiledArity NestedNumberedCompilation NestedExpansionNumbering NestedGenericExpansion.
 From Stdlib Require Import ssreflect ssrbool Lia.
@@ -93,7 +94,7 @@ Proof.
    + eapply IH; eassumption || reflexivity.
 Qed.
 
-From MetaRocq.SafeChecker Require Import PCUICNestedPositivityConstructorShape.
+From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySyntax.
 Lemma nested_block_sources_all P bodies start :
  Alli (fun i body => All (fun cd => P (i,cd)) body.(ind_ctors)) start bodies ->
  All P (List.concat (mapi_rec (fun i body => map (fun cd => (i,cd)) body.(ind_ctors)) bodies start)).

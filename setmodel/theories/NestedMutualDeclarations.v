@@ -7,6 +7,7 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICAstUtils.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import NestedMutualSyntax.
 From Stdlib Require Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
@@ -138,7 +139,7 @@ Definition nested_declaration_body target u originals params result view : one_i
     ind_projs := []; ind_relevance := view.(nbv_relevance) |}.
 Definition nested_declaration_block target universes params originals copies : mutual_inductive_body :=
  {| ind_finite := Finite;
-    ind_npars := #|params|;
+    ind_npars := #|params|; ind_npars_rec := #|params|;
     ind_params := nested_binders_context params;
     ind_bodies := mapi (nested_declaration_body target (Instance.of_level_instance (abstract_instance universes)) #|originals| params) (originals ++ copies);
     ind_universes := universes;

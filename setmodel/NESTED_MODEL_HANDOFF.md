@@ -1377,6 +1377,42 @@ it as a reference; importing its code does not supply a checked proof here.
   conditional signature theorems from construction of a signature for every
   accepted source block.
 
+## Rebase onto `fully-annotated-syntax` (2026-11-06)
+
+This branch was rebased onto `origin/fully-annotated-syntax` (`e795361ee`).
+Requires were rewritten to the merged concept files (for example
+`TemplateNestedKernelEnvironment` is now `TemplateNestedKernel`). The public
+nested kernel upstream records uniform prefixes (`ind_npars_rec`) and bounds
+nested opening by them; the branch's filtered public kernel was not
+reapplied. Caveat (observed after the rebase): the upstream public kernel
+still accepts `nested_nonuniform_bad` and the typed search accepts
+`nnc_unsafe_specialization`, because the actual nonuniform suffix is
+substituted rather than checked generically. The tests now record this as a
+known limitation; the typed-generic environment policy rejects it. `nested_kernel_environment_typed_policy` is now stated for the
+explicit composition `typed_generic_kernel_environment` (public kernel followed
+by the typed-generic filter); there is no separate ordinary fast path to
+account for in item 1 below.
+
+The untyped generic worker (`TemplateNestedGenericPositivitySoundness`,
+`TemplateNestedGenericBlock`, setmodel `NestedGenericFieldReadback`,
+`NestedGenericReflection`, `NestedGenericBlockChecking` with
+`generic_validate_and_compile`) depended on the raw untyped abstraction that
+upstream deleted, so it was dropped; the typed-generic chain is the maintained
+one. `TemplateNestedNonuniformCounterexample` now runs its two queries through
+the typed checker: it accepts the unsafe specialization (recorded) and rejects
+the generic parameter. The upstream public kernel also rejects the three
+`--model-environments` fixtures of `NestedGenericMaterialCapturesTests`
+(`ngm_public_environment`, `ngm_beta_public_environment`,
+`ngp_public_environment`; the harness still expects acceptance). Their
+nested arguments capture constructor-local variables, so the likely cause is
+the new `rc_notin` check (not yet confirmed); if so, their comment "the extra
+capture is not an acceptance restriction" no longer holds upstream.
+
+For step 2 (capture feasibility): `npa_nested`/`cpa_nested` now carry the
+checker-enforced premise `nested_capture_free Σ Γ (tInd ind u args)` (the
+paper's `rc_notin`). Capture-feasibility arguments may use this premise from
+accepted certificates instead of deriving it. Step 2 itself is **not** done.
+
 ## Ordered plan and completion gates
 
 1. **State the model-extension target precisely.** Start with a modeled prefix,

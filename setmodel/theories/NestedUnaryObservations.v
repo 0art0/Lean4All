@@ -4,6 +4,7 @@
     Candidate independence and bounds are separate from this structural view. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.PCUIC Require Import PCUICAst.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 Record unary_observation_view (body : one_inductive_body) := {
  uov_constructor : constructor_body;
  uov_name : aname;

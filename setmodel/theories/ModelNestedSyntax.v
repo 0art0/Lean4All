@@ -4,6 +4,7 @@
     their typing from source declarations, not to posit semantic monotonicity. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelRecursive NestedMutualSyntax NestedMutualDeclarations.
 Module ModelNestedSyntax (Import Z : IZFU).
 Module Import M := ModelRecursive.ModelRecursive Z.
@@ -36,7 +37,7 @@ Proof.
  induction 1 as [Γ args retained | Γ na sA sB field rest field_ok rest_ok IH]; cbn.
  - eapply (pt_nil target md result Σ Γ).
    intros ind u actuals same. inversion same; subst.
-   eapply All_impl; [eassumption|]. intros t ht. exact (nested_retained_target source target Γ t ht).
+   eapply All_impl; [eassumption|]. intros t ht. constructor. exact (nested_retained_target source target Γ t ht).
  - eapply pt_ass; [reflexivity| |exact IH].
    exact (specialized_field_model_positive source target md originals Σ Γ field field_ok).
 Qed.

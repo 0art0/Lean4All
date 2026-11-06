@@ -5,6 +5,7 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICWfUniverses PCUICSubslet PCUICGuardSpecification.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import NestedMutualSyntax NestedMutualSyntaxTests
  NestedMutualDeclarations NestedMutualDeclarationsTests NestedMutualTyping.
 From Stdlib Require Import ssreflect ssrbool Lia.
@@ -29,7 +30,7 @@ Lemma nmt_rose_field Γ i : i < 2 -> wf_local staged Γ ->
 Proof.
  intros small hw. split; [exact tt|]. exists Sort.type0. split.
  - now apply nmt_rose_family.
- - split; reflexivity.
+ - constructor; split; reflexivity.
 Qed.
 Ltac rose_context := first [assumption | apply localenv_nil |
  apply localenv_cons_abs; [rose_context|eapply nmt_rose_field; [lia|rose_context]]].
@@ -80,7 +81,7 @@ Lemma nmt_capture_binder Γ : wf_local Σ Γ ->
 Proof.
  intro hw. split; [exact tt|]. exists (Sort.super Sort.type0). split.
  - apply type_Sort; [exact hw|apply wf_sort_type0].
- - split; reflexivity.
+ - constructor; split; reflexivity.
 Qed.
 Lemma nmt_capture_context : wf_local Σ [nested_binder_decl nmt_capture].
 Proof. apply localenv_cons_abs; [constructor|apply nmt_capture_binder; constructor]. Qed.
@@ -98,7 +99,7 @@ Proof.
  { repeat (apply localenv_cons_abs; [|apply nmt_capture_binder]); constructor. }
  apply localenv_cons_abs; [exact three|]. split; [exact tt|]. exists Sort.type0. split.
  - eapply type_Rel with (n := 1) (decl := nested_binder_decl nmt_capture); [exact three|reflexivity].
- - split; reflexivity.
+ - constructor; split; reflexivity.
 Qed.
 Example nmt_capture_substituted_indices :
  nested_binders_context nmt_capture_view.(nbv_indices) = subst_context [tRel 0;tRel 0] 0 nmt_original_indices.

@@ -5,7 +5,8 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICClosed PCUICClosedTyp
  PCUICGuardSpecification PCUICCaseInstantiation PCUICWeakeningEnvTyp.
-From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySourceTyping.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
+From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySyntax.
 From MetaRocq.SetModel Require Import NestedExpansionNumbering.
 From Stdlib Require Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
@@ -61,7 +62,7 @@ Proof.
  intros fresh universes checked.
  assert (staged : wf (arities_env Σ owner md).1).
  { destruct base as [univs declarations retro]. destruct wfbase as [univs_wf decls_wf].
-   exact (wf_arities_env univs_wf decls_wf fresh universes checked). }
+   exact (wf_arities_env (unbox univs_wf) decls_wf fresh universes checked). }
  assert (scopes : Alli (fun _ body => All (fun cd => closedn 0 cd.(cstr_type)) body.(ind_ctors)) 0 md.(ind_bodies)).
  { eapply Alli_impl; [exact (onInductives checked)|]. intros result body formed.
    eapply All2_All_left; [exact (onConstructors formed)|].

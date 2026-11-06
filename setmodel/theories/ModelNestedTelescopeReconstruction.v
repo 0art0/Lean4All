@@ -5,6 +5,7 @@ From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
 From MetaRocq.SetModel Require Import SetLogic SetTheory NestedFixedPoint ModelNestedTelescopeSignature
  NestedGenericPositivity SupportedSpec.
@@ -29,14 +30,18 @@ Fixpoint recursive_rebuild_ready (g : genv) (v : valuation) (t : term) (E : nat 
    if Sort.is_propositional sB then (∀ a ∈ interp g v E A, ∅ ∈ interp g v (scons a E) B)
    else (∀ a ∈ interp g v E A, interp g v (scons a E) B ⊂ 𝕍 (lvl v (Sort.sort_of_product sA sB))) ∧
      (∀ a ∈ interp g v E A, recursive_rebuild_ready g v B (scons a E))
+ | tLetIn _ _ b _ B _ => recursive_rebuild_ready g v B (scons (interp g v E b) E)
  | _ => TrueS
  end.
 Lemma recursive_cur_membership g v t E h : recursive_rebuild_ready g v t E ->
- (∀ e ∈ dset g v t E, h e ∈ interp g v (denv t E e) (dconcl t)) ->
+ (∀ e ∈ dset g v t E, h e ∈ interp g v (denv g v t E e) (dconcl t)) ->
  cur g v t E h ∈ interp g v E t.
 Proof.
  induction t in E,h |- *;
  try (cbn [recursive_rebuild_ready cur dset denv dconcl]; intros _ children; exact (children ∅ empty_in_oneS)).
+ 2: { (* Upstream [cur]/[dset]/[denv] read a let body in the extended environment. *)
+   cbn [recursive_rebuild_ready cur interp]. intros ready children.
+   apply IHt3; [exact ready|exact children]. }
  cbn [recursive_rebuild_ready]. destruct (Sort.is_propositional sB) eqn:proposition.
  - intros ready _. cbn [cur interp]. rw proposition. apply empty_in_propPi. exact ready.
  - intros [small ready] children. cbn [cur]. rw proposition.
@@ -44,7 +49,7 @@ Proof.
    intros a ha. apply IHt2; [exact (ready a ha)|]. intros e he.
    pose proof (children ⟨a;e⟩ (pair_in_dset g v na sA sB t1 t2 E a e proposition ha he)) as child.
    cbn [denv dconcl] in child.
-   exact (transp2S (fun x y => h ⟨a;e⟩ ∈ interp g v (denv t2 (scons x E) y) (dconcl t2))
+   exact (transp2S (fun x y => h ⟨a;e⟩ ∈ interp g v (denv g v t2 (scons x E) y) (dconcl t2))
      (pfst_pair a e) (psnd_pair a e) child).
 Qed.
 Fixpoint recursive_relevant_spine (t : term) : bool :=
@@ -80,12 +85,13 @@ Context (kn : kername) (md : mutual_inductive_body) (g0 gT : genv) (w : valuatio
  (agreement : genv_agree (fun c => negb (kn == c)) (gV g0 kn md R) gT).
 Definition rebuilt_child j args x := x ∈ fib (bbnd md (wabs md w)) (R (wabs md w)) j args.
 Lemma recursive_conclusion_interpretation t E e : rec_concl_strong kn md t ->
- interp (gV g0 kn md R) w (denv t E e) (dconcl t) =
+ interp (gV g0 kn md R) w (denv (gV g0 kn md R) w t E e) (dconcl t) =
  fib (bbnd md (wabs md w)) (R (wabs md w)) (concl_ind t)
-   (map (interp (gV g0 kn md R) w (denv t E e)) (dargs t)).
+   (map (interp (gV g0 kn md R) w (denv (gV g0 kn md R) w t E e)) (dargs t)).
 Proof.
  induction t in E,e |- *; cbn [rec_concl_strong]; try discriminate.
  - move/andP=> [_ shape]. exact (IHt2 _ _ shape).
+ - move/andP=> [_ shape]. exact (IHt3 _ _ shape).
  - move/andP=> [/andP [/andP [owner _] instance] _].
    apply eqb_eq in instance. subst ui. cbn [interp gV g_ind denv dconcl dargs concl_ind].
    rw owner. reflexivity.
@@ -93,7 +99,7 @@ Qed.
 Lemma recursive_rebuild t E h : rec_concl_strong kn md t ->
  recursive_rebuild_ready (gV g0 kn md R) w t E ->
  (∀ e ∈ dset (gV g0 kn md R) w t E,
-   rebuilt_child (concl_ind t) (map (interp (gV g0 kn md R) w (denv t E e)) (dargs t)) (h e)) ->
+   rebuilt_child (concl_ind t) (map (interp (gV g0 kn md R) w (denv (gV g0 kn md R) w t E e)) (dargs t)) (h e)) ->
  cur (gV g0 kn md R) w t E h ∈ interp (gV g0 kn md R) w E t.
 Proof.
  intros shape ready children. apply recursive_cur_membership; [exact ready|].

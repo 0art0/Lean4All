@@ -6,13 +6,13 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification
  PCUICUnivSubst PCUICUnivSubstitutionTyp PCUICPositivityReduction.
-From MetaRocq.SafeChecker Require Import PCUICPositivityPreservation PCUICPositivityReduce
- PCUICNestedPositivityUniverseReduction PCUICNestedPositivitySourceTyping.
+From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySyntax PCUICNestedPositivityTransport.
 From Stdlib Require Import ssreflect ssrbool.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Section Instantiation.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect}
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
+ {gcc : GuardCheckerCorrect}
  (Σ : global_env_ext) (wfΣ : wf Σ) name decl instance
  (found : lookup_env Σ.1 name = Some decl)
  (consistent : consistent_instance_ext Σ (universes_decl_of_decl decl) instance).
@@ -27,7 +27,7 @@ Proof.
  - split.
    + exact (cumulSpec0_subst_instance_decl Σ Γ Conv t t A name decl instance wfΣ found term_type consistent).
    + exact (cumulSpec0_subst_instance_decl Σ Γ Conv A A (tSort s) name decl instance wfΣ found type_sort consistent).
- - destruct s; cbn in *; congruence.
+ - destruct nonproof as [nonproof]. constructor. destruct s; cbn in *; congruence.
 Qed.
 Theorem nested_comparison_abstraction_instance owner marker u nrec :
  forall parameters Γ source output,

@@ -3,6 +3,7 @@
     Typing is deliberately not inferred from syntactic scope. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICClosed.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import NestedMutualSyntax NestedMutualDeclarations
  NestedCapturePruning NestedCaptureNonrecursive.
 From Stdlib Require Import ssreflect ssrbool Lia.

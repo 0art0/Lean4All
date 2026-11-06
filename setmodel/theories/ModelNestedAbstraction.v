@@ -7,7 +7,8 @@ From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification
  PCUICAnnotatedSpine PCUICTelescopeWf PCUICAnnotatedCumulTyping PCUICCumulativitySpec.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICNormalSound PCUICComputationalNormalSound.
-From MetaRocq.SafeChecker Require Import PCUICNestedPositivityFreshness PCUICNestedPositivityBinderTyping.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
+From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySyntax PCUICNestedPositivityTransport.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedMarker.
 Module ModelNestedAbstraction (Import Z : IZFU) (Import C : ChoiceOp Z).
 Include ModelNestedMarker.ModelNestedMarker Z C.
@@ -32,7 +33,7 @@ Qed.
 Fixpoint nested_abstraction_interpretation parameters Γ source target
  (abstraction : abstract_nested_constructor Σ owner marker u nrec parameters Γ source target)
  {struct abstraction} : forall T, typing Σ Γ source T ->
- Box (forall v E, satisfies v (global_ext_constraints Σ) -> sat_ctx g v E Γ ->
+ ModelSets.Box (forall v E, satisfies v (global_ext_constraints Σ) -> sat_ctx g v E Γ ->
  interp g v E source ≡ interp (nested_marker_env g marker owner u parameters E) v E target).
 Proof.
  destruct abstraction as [parameters Γ t absent|parameters Γ args uniform absent|

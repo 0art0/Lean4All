@@ -3,6 +3,7 @@
     Raw syntax fixtures assert scope/dependency facts, not source typing. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.PCUIC Require Import PCUICAst.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import NestedCapturePruning NestedCapturePruningTests
  NestedCaptureMinimality NestedCaptureNonrecursive.
 Set Default Goal Selector "!".

@@ -3,6 +3,7 @@
     current copy's computed captures. Keys and target family numbers are kept. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICClosed PCUICOnFreeVars.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import NestedHeadTranslation NestedHeadCaptureSupport
  NestedGenericHeadCaptures NestedCapturePruning NestedCaptureRenaming NestedExpansionNumbering.
 From Stdlib Require Import ssreflect ssrbool Lia.

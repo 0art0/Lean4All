@@ -5,6 +5,7 @@ From Stdlib Require Import ssreflect.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICUnivSubst.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedModeledOpening
  ModelNestedConstructorParameterLetsTests NestedMutualSyntaxTests NestedGenericHeadCapturesTests
@@ -16,7 +17,7 @@ Proof.
  constructor; [|constructor; constructor].
  change (typing ncp_env [nested_binder_decl nmd_parameter] (tRel 0) (tSort (subst_instance_sort [] Sort.type0))).
  rw (closedu_subst_instance_univ [] Sort.type0 eq_refl).
- destruct (nmc_parameter_field ncp_env) as [_ [s [typed [equal relevant]]]].
+ destruct (nmc_parameter_field ncp_env) as [_ [s [typed [[equal relevant]]]]].
  cbn in equal. subst s. exact typed.
 Qed.
 Lemma nmo_application {cf : checker_flags} {gc : GuardChecker} :

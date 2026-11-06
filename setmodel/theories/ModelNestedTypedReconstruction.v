@@ -6,6 +6,7 @@ From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import SetLogic SetTheory SupportedSpec NestedGenericPositivity ModelNestedTelescopeReconstruction.
 Module ModelNestedTypedReconstruction (Import Z : IZFU) (Import C : ChoiceOp Z).
 Include ModelNestedTelescopeReconstruction.ModelNestedTelescopeReconstruction Z C.
@@ -30,6 +31,8 @@ Lemma recursive_strong_field_shape kn md t : rec_concl_strong kn md t -> prod_in
 Proof.
  induction t; cbn [rec_concl_strong prod_ind_shape]; try discriminate.
  - intro valid. apply andb_prop in valid as [_ valid]. exact (IHt2 valid).
+ - intro valid. apply andb_prop in valid as [prefix valid].
+   apply andb_true_intro. split; [exact prefix|exact (IHt3 valid)].
  - intro valid. repeat (apply andb_prop in valid as [valid _]). exact valid.
 Qed.
 Lemma recursive_strong_telescope_shapes kn md recs T : rec_args_strong kn md recs T ->
@@ -64,32 +67,60 @@ Context {cf : checker_flags} (Σ : global_env_ext) (g : genv)
  (owner : kername)
  (informative : forall ind md body, declared_inductive Σ ind md body ->
     ind.(inductive_mind) = owner -> Sort.is_propositional body.(ind_sort) = false).
+(** Stated at an arbitrary type interpreted as a propositional sort, so the
+    let case (admitted by upstream [prod_ind_shape]) can read the body's type
+    in the extended environment. *)
+Lemma recursive_proposition_inhabited_at t Γ A s : prod_ind_shape owner t ->
+ typing Σ Γ t A -> Sort.is_propositional s = true ->
+ forall v E, satisfies v (global_ext_constraints Σ) -> sat_ctx g v E Γ ->
+ interp g v E A ≡ interp_sort v s ->
+ ∅ ∈ interp g v E t.
+Proof.
+ induction t in Γ,A,s |- *; cbn [prod_ind_shape]; try discriminate.
+ - intros shape typed prop v E hv hE hA.
+   destruct (prod_inv Σ g hsnd hconv _ _ _ _ _ _ _ typed) as [domain [codomain [sort_eq]]].
+   destruct (Sort.is_propositional sB) eqn:body_prop.
+   + cbn [interp]. rw body_prop. apply empty_in_propPi. intros a ha.
+     apply (IHt2 _ _ sB shape codomain body_prop v (scons a E) hv).
+     * cbn. split; [exact hE|split; [exact ha|exact ttS]].
+     * cbn. reflexivity.
+   + have result_prop : Sort.is_propositional (Sort.sort_of_product sA sB) = false.
+     { now rw sort_of_product_propositional. }
+     destruct (recursive_sort_conflict v s _ prop result_prop (trans (sym hA) (sort_eq v E hv hE))).
+ - intros shape typed prop v E hv hE hA. apply andb_prop in shape as [_ body_shape].
+   destruct (let_inv Σ g hsnd hconv _ _ _ _ _ _ _ _ typed) as [value [body [result]]].
+   destruct (hsnd _ _ _ value) as [_ [value_sem]].
+   cbn [interp].
+   apply (IHt3 _ _ s body_shape body prop v (scons (interp g v E t1) E) hv).
+   + cbn. split; [exact hE|split; [exact (value_sem v E hv hE)|reflexivity]].
+   + exact (trans (sym (result v E hv hE)) hA).
+ - intros owner_eq typed prop v E hv hE hA.
+   destruct (ind_inv Σ g hsnd hconv _ _ _ _ _ typed) as [md [body [declared [instance_ok [arguments [sort_eq]]]]]].
+   have relevant : Sort.is_propositional (subst_instance_sort ui body.(ind_sort)) = false.
+   { apply eqb_eq in owner_eq. have hr := informative _ _ _ declared owner_eq.
+     destruct body.(ind_sort); cbn in *; assumption. }
+   destruct (recursive_sort_conflict v s _ prop relevant (trans (sym hA) (sort_eq v E hv hE))).
+Qed.
 Lemma recursive_proposition_inhabited t Γ s : prod_ind_shape owner t ->
  typing Σ Γ t (tSort s) -> Sort.is_propositional s = true ->
  forall v E, satisfies v (global_ext_constraints Σ) -> sat_ctx g v E Γ ->
  ∅ ∈ interp g v E t.
 Proof.
- induction t in Γ,s |- *; cbn [prod_ind_shape]; try discriminate.
- - intros shape typed prop v E hv hE.
-   destruct (prod_inv Σ g hsnd hconv _ _ _ _ _ _ _ typed) as [domain [codomain [sort_eq]]].
-   destruct (Sort.is_propositional sB) eqn:body_prop.
-   + cbn [interp]. rw body_prop. apply empty_in_propPi. intros a ha.
-     apply (IHt2 _ sB shape codomain body_prop v (scons a E) hv).
-     cbn. split; [exact hE|split; [exact ha|exact ttS]].
-   + have result_prop : Sort.is_propositional (Sort.sort_of_product sA sB) = false.
-     { now rw sort_of_product_propositional. }
-     destruct (recursive_sort_conflict v s _ prop result_prop (sort_eq v E hv hE)).
- - intros owner_eq typed prop v E hv hE.
-   destruct (ind_inv Σ g hsnd hconv _ _ _ _ _ typed) as [md [body [declared [instance_ok [arguments [sort_eq]]]]]].
-   have relevant : Sort.is_propositional (subst_instance_sort ui body.(ind_sort)) = false.
-   { apply eqb_eq in owner_eq. have hr := informative _ _ _ declared owner_eq.
-     destruct body.(ind_sort); cbn in *; assumption. }
-   destruct (recursive_sort_conflict v s _ prop relevant (sort_eq v E hv hE)).
+ intros shape typed prop v E hv hE.
+ apply (recursive_proposition_inhabited_at _ _ _ s shape typed prop v E hv hE).
+ cbn. reflexivity.
 Qed.
 Theorem recursive_typed_rebuild_ready t Γ A : prod_ind_shape owner t -> typing Σ Γ t A ->
  forall v E, satisfies v (global_ext_constraints Σ) -> sat_ctx g v E Γ -> recursive_rebuild_ready g v t E.
 Proof.
- induction t in Γ,A |- *; cbn [prod_ind_shape]; try discriminate; [|intros; exact ttS].
+ induction t in Γ,A |- *; cbn [prod_ind_shape]; try discriminate; [| |intros; exact ttS].
+ 2: { (* Upstream [prod_ind_shape] admits lets with owner-free value and type. *)
+   intros shape typed v E hv hE. apply andb_prop in shape as [_ body_shape].
+   destruct (let_inv Σ g hsnd hconv _ _ _ _ _ _ _ _ typed) as [value [body _]].
+   destruct (hsnd _ _ _ value) as [_ [value_sem]].
+   cbn [recursive_rebuild_ready].
+   exact (IHt3 _ _ body_shape body v (scons (interp g v E t1) E) hv
+     ltac:(cbn; split; [exact hE|split; [exact (value_sem v E hv hE)|reflexivity]])). }
  intros shape typed v E hv hE.
  destruct (prod_inv Σ g hsnd hconv _ _ _ _ _ _ _ typed) as [domain [codomain _]].
  destruct (hsnd _ _ _ codomain) as [_ [body_sort]].
@@ -106,7 +137,7 @@ Qed.
 Theorem recursive_typed_cur_membership t Γ A v E h :
  prod_ind_shape owner t -> typing Σ Γ t A ->
  satisfies v (global_ext_constraints Σ) -> sat_ctx g v E Γ ->
- (∀ e ∈ dset g v t E, h e ∈ interp g v (denv t E e) (dconcl t)) ->
+ (∀ e ∈ dset g v t E, h e ∈ interp g v (denv g v t E e) (dconcl t)) ->
  cur g v t E h ∈ interp g v E t.
 Proof.
  intros shape typed hv hE children. apply recursive_cur_membership; [|exact children].

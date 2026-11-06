@@ -4,6 +4,7 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import NestedUniformInstantiation NestedMutualDeclarations NestedGenericPositivity NestedGenericExpansion
  NestedGenericCaptureInstance NestedGenericCopyCaptures NestedCapturePruning
  NestedCapturePruningTests NestedUniformInstantiationTests NestedMutualSyntaxTests
@@ -11,7 +12,7 @@ From MetaRocq.SetModel Require Import NestedUniformInstantiation NestedMutualDec
 From Stdlib Require Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
 Definition ngc_container :=
- {| ind_finite := Finite; ind_npars := 2; ind_params := nui_parameters;
+ {| ind_finite := Finite; ind_npars := 2; ind_npars_rec := 2; ind_params := nui_parameters;
     ind_bodies := []; ind_universes := Monomorphic_ctx; ind_variance := None |}.
 Definition ngc_body := hd (nested_declaration_body nm_target [] 0 [] 0 nmd_tree_view)
   nmd_rose.(ind_bodies).
