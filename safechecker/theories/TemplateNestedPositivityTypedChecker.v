@@ -125,7 +125,7 @@ Import utils.
 Import BasicAst Universes.
 Import Ast AstUtils TemplateBasicAst.
 Import PCUICToTemplateOccurrence.
-Import TemplateNestedPositivityChecker TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts TemplateDirectPositivity PartialFixpoint PartialFixpoint.
+Import TemplateNestedPositivityChecker TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts TemplateDirectPositivity PartialFixpoint.
 Export TemplateUniformityPrimitives.
 Import Util Partial PFix.
 Import ssreflect ssrbool.
@@ -204,7 +204,7 @@ Qed.
 Import utils.
 Import BasicAst Universes.
 Import PCUICToTemplateOccurrence.
-Import TemplateNestedPositivityChecker TemplateConversion TemplateConversionTwoContexts TemplateDirectPositivity PartialFixpoint PartialFixpoint.
+Import TemplateNestedPositivityChecker TemplateConversion TemplateConversionTwoContexts TemplateDirectPositivity PartialFixpoint.
 Import Util Partial PFix.
 Import ssreflect ssrbool.
 Local Open Scope type_scope.
@@ -408,7 +408,7 @@ Qed.
 Import utils.
 Import BasicAst Universes.
 Import PCUICToTemplateOccurrence.
-Import TemplateConversion TemplateConversionTwoContexts TemplateDirectPositivity TemplateNestedPositivityChecker PartialFixpoint PartialFixpoint.
+Import TemplateConversion TemplateConversionTwoContexts TemplateDirectPositivity TemplateNestedPositivityChecker PartialFixpoint.
 Import Util Partial PFix.
 Import ssreflect ssrbool.
 Local Open Scope type_scope.
@@ -671,7 +671,7 @@ Import utils.
 Import BasicAst Universes.
 Import PCUICAst PCUICLiftSubst PCUICAnnotatedSmash PCUICSigmaCalculus.
 Import PCUICToTemplate.
-Import TemplateIndCheck TemplateConversion TemplateConversionTwoContexts TemplateConversionBackend TemplateDirectConversionModel TemplateNestedPositivityChecker PartialFixpoint PartialFixpoint TemplateConversionFoundations.
+Import TemplateIndCheck TemplateConversion TemplateConversionTwoContexts TemplateConversionBackend TemplateDirectConversionModel TemplateNestedPositivityChecker PartialFixpoint TemplateConversionFoundations.
 Export TemplateUniformityPrimitives.
 Import Util Partial PFix.
 Import ssreflect ssrbool.

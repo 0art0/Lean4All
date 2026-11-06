@@ -171,7 +171,7 @@ Import utils.
 Import BasicAst Universes.
 Import Ast AstUtils TemplateBasicAst.
 Import PCUICToTemplateOccurrence.
-Import TemplateUniformityPrimitives TemplateNestedPositivityChecker TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts TemplateStaged TemplateStaged TemplateIndCheck TemplateConstructorReadback TemplateDirectPositivity PartialFixpoint PartialFixpoint.
+Import TemplateUniformityPrimitives TemplateNestedPositivityChecker TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts TemplateStaged TemplateIndCheck TemplateConstructorReadback TemplateDirectPositivity PartialFixpoint.
 Import Util Partial PFix.
 Import ssreflect ssrbool.
 Local Open Scope type_scope.
@@ -278,7 +278,7 @@ Fixpoint declaration_uniform_constructors declarations environment kn md i const
 Import utils.
 Import BasicAst Universes.
 Import PCUICToTemplateOccurrence.
-Import TemplateNestedPositivityTypedChecker TemplateNestedPositivityChecker TemplateConversion TemplateConversionTwoContexts TemplateDirectPositivity PartialFixpoint PartialFixpoint.
+Import TemplateNestedPositivityTypedChecker TemplateNestedPositivityChecker TemplateConversion TemplateConversionTwoContexts TemplateDirectPositivity PartialFixpoint.
 Import Util Partial PFix.
 Import ssreflect ssrbool.
 Local Open Scope type_scope.

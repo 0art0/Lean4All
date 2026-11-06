@@ -566,7 +566,7 @@ Local Close Scope string_scope.
     Finite call graphs certify the test executions. *)
 Import utils.
 Import config BasicAst Universes.
-Import TemplateSyntaxEquality TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts TemplateConversionSplitValues PartialFixpoint TemplateConversionTestFixtures TemplateDirectCheck TemplateDirectCheck TemplateDirectCheckApplication TemplateDirectCheckApplication TemplateDirectCheckEliminations.
+Import TemplateSyntaxEquality TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts TemplateConversionSplitValues PartialFixpoint TemplateConversionTestFixtures TemplateDirectCheck TemplateDirectCheckApplication TemplateDirectCheckEliminations.
 Import TemplateConversionBackend TemplateDirectConversionModel.
 Import Util Partial PFix.
 Import ssreflect ssrbool.
@@ -841,7 +841,7 @@ Local Close Scope string_scope.
     Finite call graphs certify these executable regressions. *)
 Import utils.
 Import config BasicAst Universes.
-Import TemplateSyntaxEquality TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts TemplateConversionSplitValues PartialFixpoint TemplateConversionTestFixtures TemplateDirectCheck TemplateDirectCheckApplication TemplateDirectCheckApplication TemplateDirectCheck TemplateDirectCheckEliminations TemplateDirectCheckEliminations TemplateDirectCheckEliminations.
+Import TemplateSyntaxEquality TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts TemplateConversionSplitValues PartialFixpoint TemplateConversionTestFixtures TemplateDirectCheckApplication TemplateDirectCheck TemplateDirectCheckEliminations.
 Import TemplateConversionBackend TemplateDirectConversionModel.
 Import Util Partial PFix.
 Import ssreflect ssrbool.
@@ -1026,7 +1026,7 @@ Local Close Scope string_scope.
     Finite call graphs certify the test executions. *)
 Import utils.
 Import config BasicAst Universes.
-Import TemplateSyntaxEquality TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts TemplateConversionSplitValues PartialFixpoint TemplateConversionTestFixtures TemplateDirectCheck TemplateDirectCheck TemplateDirectCheckEliminations TemplateDirectCheckEliminations.
+Import TemplateSyntaxEquality TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts TemplateConversionSplitValues PartialFixpoint TemplateConversionTestFixtures TemplateDirectCheck TemplateDirectCheckEliminations.
 Import Util Partial PFix.
 Import ssreflect ssrbool.
 Local Open Scope string_scope.
@@ -1151,7 +1151,7 @@ Proof. vm_compute; reflexivity. Qed.
 Local Close Scope string_scope.
 Import utils.
 Import BasicAst Universes.
-Import TemplateConversion TemplateConversionTwoContexts TemplateConversionTestFixtures TemplateDirectCheck TemplateDirectCheck TemplateDirectCheckEliminations TemplateDirectCheckEliminations.
+Import TemplateConversion TemplateConversionTwoContexts TemplateConversionTestFixtures TemplateDirectCheck TemplateDirectCheckEliminations.
 Import Util Partial.
 Import ssreflect ssrbool.
 Set Default Goal Selector "!".

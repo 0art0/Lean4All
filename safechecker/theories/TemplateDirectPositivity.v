@@ -660,7 +660,7 @@ Import config BasicAst Universes.
 Import PCUICAst PCUICAstUtils PCUICTyping PCUICPositivityReduction.
 Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction.
 Import PCUICToTemplate PCUICToTemplateOccurrence.
-Import TemplateConversionSimulations TemplateConversionFoundations TemplateConversionEnvironmentModel PCUICNestedPositivitySpec PCUICCertifiedComparisonOrder PartialFixpoint PartialFixpoint.
+Import TemplateConversionSimulations TemplateConversionFoundations TemplateConversionEnvironmentModel PCUICNestedPositivitySpec PCUICCertifiedComparisonOrder PartialFixpoint.
 Import Util Partial PFix.
 Import ssreflect ssrbool Lia Wf_nat.
 Set Default Goal Selector "!".

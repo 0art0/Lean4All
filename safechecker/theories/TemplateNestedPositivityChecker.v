@@ -1002,7 +1002,7 @@ Import PCUICToTemplateOccurrence.
 Import utils.
 Import BasicAst Universes.
 Import PCUICToTemplateOccurrence.
-Import TemplateDirectPositivity PartialFixpoint PartialFixpoint.
+Import TemplateDirectPositivity PartialFixpoint.
 Import Util Partial PFix.
 Import Equations.
 
@@ -1101,7 +1101,7 @@ Import utils.
 Import BasicAst Universes.
 Import PCUICToTemplateOccurrence.
 Import TemplateDirectPositivity.
-Import PartialFixpoint PartialFixpoint.
+Import PartialFixpoint.
 Import Util Partial PFix.
 Import Equations.
 
@@ -1195,7 +1195,7 @@ Set Default Goal Selector "1".
     worker. Candidate alternatives are inspected recursively by this worker. *)
 Import utils.
 Import BasicAst Universes.
-Import TemplateIndCheck TemplateConversion TemplateDirectPositivity PartialFixpoint PartialFixpoint.
+Import TemplateIndCheck TemplateConversion TemplateDirectPositivity PartialFixpoint.
 Import Util Partial PFix.
 Local Open Scope type_scope.
 (** Parameterize only the constructor-abstraction policy. Both policies use
@@ -1282,7 +1282,7 @@ if nested_template_absent kn depth t then o_ret true else
     a source-normality premise nor accessibility of unexplored field calls. *)
 Import utils.
 Import BasicAst Universes.
-Import PartialFixpoint PartialFixpoint.
+Import PartialFixpoint.
 Import Util Partial PFix.
 Import ssreflect ssrbool.
 Local Open Scope type_scope.

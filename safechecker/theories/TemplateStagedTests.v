@@ -14,7 +14,7 @@ From MetaRocq.TemplatePCUIC Require PCUICToTemplate.
     to an older declaration. *)
 Import utils.
 Import config BasicAst Universes UnivConstraintType.
-Import TemplateConversion TemplateDirectCheck TemplateDirectCheck TemplateDirectCheckTests TemplateDirectCheckTests TemplateStaged TemplateDirectConstructorCheck.
+Import TemplateConversion TemplateDirectCheck TemplateDirectCheckTests TemplateStaged TemplateDirectConstructorCheck.
 Import ssreflect ssrbool.
 Local Open Scope string_scope.
 
@@ -159,7 +159,7 @@ Local Close Scope string_scope.
     of pending declarations. Finite call graphs certify the tests. *)
 Import utils.
 Import BasicAst Universes.
-Import TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts TemplateConversionTestFixtures TemplateDirectCheckTests TemplateStaged TemplateStaged.
+Import TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts TemplateConversionTestFixtures TemplateDirectCheckTests TemplateStaged.
 Import Util Partial PFix.
 Import ssreflect ssrbool.
 Local Open Scope type_scope.
@@ -249,7 +249,7 @@ Proof. staged_conversion_exec. Qed.
     cannot regain completed case metadata through an older declaration. *)
 Import utils.
 Import BasicAst Universes.
-Import TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts TemplateConversionTestFixtures TemplateDirectCheckTests TemplateDirectCheckTests TemplateStaged TemplateStaged.
+Import TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts TemplateConversionTestFixtures TemplateDirectCheckTests TemplateStaged.
 Import Util Partial PFix.
 Import ssreflect ssrbool.
 Local Open Scope type_scope.
@@ -290,7 +290,7 @@ Import utils.
 Import BasicAst Universes.
 Import PCUICAst PCUICLiftSubst.
 Import PCUICToTemplate.
-Import TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts TemplateConversionTestFixtures TemplateConversionVerdicts TemplateConversionPartialProofs TemplateConversionSimulations TemplateDirectCheckTests TemplateStaged TemplateStaged TemplateStaged.
+Import TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts TemplateConversionTestFixtures TemplateConversionVerdicts TemplateConversionPartialProofs TemplateConversionSimulations TemplateDirectCheckTests TemplateStaged.
 Import Util Partial PFix.
 Import ssreflect ssrbool.
 Import TemplateConversionLocalModel TemplateConversionPartialGraph
@@ -374,7 +374,7 @@ Local Close Scope string_scope.
     signatures. Finite call graphs certify executions in tests. *)
 Import utils.
 Import BasicAst Universes.
-Import TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts TemplateDirectCheckTests TemplateDirectCheckTests TemplateDirectCheckTests TemplateStaged TemplateStaged TemplateStaged.
+Import TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts TemplateDirectCheckTests TemplateStaged.
 Import Util Partial.
 Import ssreflect ssrbool.
 
@@ -422,7 +422,7 @@ Proof. staged_conversion_exec. Qed.
 (** Exercise the inferred comparison entry point through finite call graphs. *)
 Import utils.
 Import BasicAst Universes.
-Import TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts TemplateConversionTestFixtures TemplateDirectCheckTests TemplateDirectCheckTests TemplateDirectCheckTests TemplateStaged TemplateStaged TemplateStaged.
+Import TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts TemplateConversionTestFixtures TemplateDirectCheckTests TemplateStaged.
 Import Util Partial PFix.
 Import ssreflect ssrbool.
 
@@ -489,7 +489,7 @@ Proof. staged_inferred_exec. Qed.
 Import utils.
 Import BasicAst Universes.
 Import Ast.
-Import TemplateConversion TemplateStaged TemplateDirectConstructorCheck TemplateDirectCheck TemplateDirectCheckEliminations TemplateDirectCheckEliminations TemplateDirectDeclarationTests TemplateDirectCheckTests TemplateDirectCheckTests TemplateDirectCheckTests.
+Import TemplateConversion TemplateStaged TemplateDirectConstructorCheck TemplateDirectCheck TemplateDirectCheckEliminations TemplateDirectDeclarationTests TemplateDirectCheckTests.
 Import Util Partial.
 Import ssreflect ssrbool.
 Set Default Goal Selector "!".

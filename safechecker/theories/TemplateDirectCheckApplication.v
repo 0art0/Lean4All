@@ -122,7 +122,7 @@ Import config BasicAst Universes.
 Import PCUICAst PCUICTyping PCUICCtxInst PCUICConversionBoundary.
 Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction.
 Import PCUICToTemplate.
-Import TemplateConversion TemplateConversionFoundations TemplateConversionAgreements TemplateBidirectional TemplateDirectCheck TemplateDirectCheck TemplateDirectConversionModel TemplateConversionTwoContexts TemplateStaged.
+Import TemplateConversion TemplateConversionFoundations TemplateConversionAgreements TemplateBidirectional TemplateDirectCheck TemplateDirectConversionModel TemplateConversionTwoContexts TemplateStaged.
 Import Util Partial.
 Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".

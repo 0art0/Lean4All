@@ -129,7 +129,7 @@ Import config BasicAst Universes.
 Import PCUICAst PCUICTyping.
 Import PCUICNormalInjectivity PCUICNormalComparisonInduction PCUICNormalCertificate PCUICDeepNormal PCUICDeepNormalDeterminism.
 Import PCUICCumulativitySpec PCUICAnnotatedTypingBoundary PCUICAnnotatedSpine PCUICWfUniverses.
-Import PCUICConstructorType TemplateAnnotationSearch TemplateAnnotationSearch PCUICSafeConversion TemplateBidirectional PCUICNestedPositivitySpec.
+Import PCUICConstructorType TemplateAnnotationSearch PCUICSafeConversion TemplateBidirectional PCUICNestedPositivitySpec.
 Import PCUICToTemplate.
 Import DepElim.
 Import ssreflect ssrbool.

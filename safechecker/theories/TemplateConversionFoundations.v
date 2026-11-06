@@ -386,7 +386,7 @@ Import config BasicAst Universes.
 Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICAnnotatedCumulTyping PCUICAnnotatedTypingUnique PCUICConversionChain PCUICAlphaAdmissible PCUICWfUniverses PCUICConversionBoundary PCUICSubstitution PCUICAnnotatedTypingBoundary.
 Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComplete.
 Import PCUICToTemplate.
-Import TemplateConversion TemplateConversionInference TemplateCheckCompleteness TemplateCheckCompleteness TemplateConversionVariables TemplateCheckCompleteness.
+Import TemplateConversion TemplateConversionInference TemplateConversionVariables TemplateCheckCompleteness.
 Import ssreflect ssrbool Lia.
 Import DepElim.
 Set Default Goal Selector "!".
@@ -1630,7 +1630,7 @@ Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalSound PCUICNorma
 Import PCUICContextConversionTyp.
 
 Import PCUICToTemplate.
-Import TemplateConversion TemplateConversionTranslation TemplateConversionContexts TemplateConversionCorrectness TemplateSyntaxEquality TemplateCheckCompleteness TemplateCheckCompleteness PCUICConversionCongruence PCUICSafeConversionComplete.
+Import TemplateConversion TemplateConversionTranslation TemplateConversionContexts TemplateConversionCorrectness TemplateSyntaxEquality TemplateCheckCompleteness PCUICConversionCongruence PCUICSafeConversionComplete.
 Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.

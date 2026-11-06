@@ -17,7 +17,7 @@ Import utils.
 Import config BasicAst UniversesDec Universes.
 Import PCUICAst PCUICTyping PCUICIndexedSingleton.
 Import PCUICToTemplate.
-Import TemplateEnvUniverses TemplateDirectConstructorCheck TemplateConstructorReadback PCUICTelescopeType TemplateDirectConstructorCheck.
+Import TemplateEnvUniverses TemplateConstructorReadback PCUICTelescopeType TemplateDirectConstructorCheck.
 Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -244,7 +244,7 @@ Import config BasicAst Universes.
 Import PCUICAst PCUICTyping PCUICCtxInst PCUICCumulativitySpec PCUICAnnotatedTypingBoundary.
 Import PCUICNormalCertificate PCUICNormalInjectivity.
 Import PCUICToTemplate.
-Import TemplateDirectPositivity TemplateDirectPositivity TemplateDirectPositivity TemplateDirectPositivity TemplateDirectConstructorCheck TemplateDirectConstructorCheck TemplateConversionEnvironmentModel PCUICNestedPositivitySpec PCUICTelescopeType.
+Import TemplateDirectPositivity TemplateDirectConstructorCheck TemplateConversionEnvironmentModel PCUICNestedPositivitySpec PCUICTelescopeType.
 Import Util Partial PFix.
 Import ssreflect ssrbool Program.Equality.
 Import PCUICPositivityDefault.
@@ -419,7 +419,7 @@ Import utils.
 Import config BasicAst Universes UniversesDec.
 Import PCUICAst PCUICTyping.
 Import PCUICToTemplate.
-Import TemplateEnvUniverses TemplateDirectConstructorCheck TemplateDirectConstructorCheck TemplateConstructorReadback PCUICTelescopeType.
+Import TemplateEnvUniverses TemplateDirectConstructorCheck TemplateConstructorReadback PCUICTelescopeType.
 Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 
@@ -536,7 +536,7 @@ Import utils.
 Import config BasicAst Universes.
 Import PCUICAst PCUICTyping PCUICLiftSubst.
 Import PCUICToTemplate.
-Import TemplateConversion TemplateConversionFoundations TemplateSyntaxEquality TemplateDirectArityCheck TemplateIndCheck TemplateCheckCompleteness TemplateDirectConstructorCheck TemplateDirectConstructorCheck.
+Import TemplateConversion TemplateConversionFoundations TemplateSyntaxEquality TemplateDirectArityCheck TemplateIndCheck TemplateCheckCompleteness TemplateDirectConstructorCheck.
 Import ssreflect ssrbool.
 Import TemplateConversionFoundations.TemplateConversionTranslation
   TemplateConversionFoundations.TemplateConversionContexts.
@@ -835,7 +835,7 @@ Import utils.
 Import config BasicAst UniversesDec Universes.
 Import PCUICAst.
 Import PCUICToTemplateVariance.
-Import TemplateStaged TemplateDirectConstructorCheck TemplateDirectConversionModel TemplateDirectDeclarationCheck TemplateDirectCheck TemplateDirectArityCheck TemplateDirectConstructorCheck TemplateDirectEnvCheck.
+Import TemplateStaged TemplateDirectConversionModel TemplateDirectDeclarationCheck TemplateDirectCheck TemplateDirectArityCheck TemplateDirectConstructorCheck TemplateDirectEnvCheck.
 Import Util Partial PFix.
 Set Default Goal Selector "!".
 
@@ -1318,7 +1318,7 @@ Import config BasicAst Universes.
 Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICUnivSubst.
 Import PCUICNormalInjectivity PCUICNormalCertificate PCUICNormalComparisonInduction.
 Import PCUICToTemplate.
-Import TemplateStaged TemplateDirectConversionModel TemplateDirectConstructorCheck TemplateDirectConstructorCheck TemplateDirectCheck TemplateDirectCheckEliminations TemplateDirectCheckCompleteness TemplateDirectArityCheck TemplateIndCheck TemplateConversionEnvironmentModel TemplateConversionTwoContexts.
+Import TemplateStaged TemplateDirectConversionModel TemplateDirectConstructorCheck TemplateDirectCheck TemplateDirectCheckEliminations TemplateDirectCheckCompleteness TemplateDirectArityCheck TemplateIndCheck TemplateConversionEnvironmentModel TemplateConversionTwoContexts.
 Import Util Partial PFix.
 Import ssreflect ssrbool Lia.
 Import PCUICPositivityDefault.

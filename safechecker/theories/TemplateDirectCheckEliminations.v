@@ -401,7 +401,7 @@ Set Default Goal Selector "1".
 Import utils.
 Import config BasicAst Universes Reflect.
 Import PCUICAst PCUICTyping.
-Import TemplateConversion TemplateDirectCheck TemplateBidirectional TemplateDirectCheckApplication TemplateDirectCheck.
+Import TemplateConversion TemplateBidirectional TemplateDirectCheckApplication TemplateDirectCheck.
 Import TemplateDirectConversionModel TemplateConversionEnvironmentModel TemplateConversionTwoContexts.
 Import Util Partial.
 Import ssreflect ssrbool.
@@ -699,7 +699,7 @@ Import config BasicAst Universes Reflect.
 Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICAnnotatedTypingBoundary PCUICAnnotatedProjection.
 Import PCUICNormalInjectivity PCUICNormalCertificate PCUICNormalComparisonInduction.
 Import PCUICToTemplate.
-Import TemplateConversion TemplateConversionFoundations TemplateConversionSimulations TemplateConversionAgreements TemplateCheckCompleteness TemplateAnnotationSearch TemplateDirectCheck TemplateDirectCheck.
+Import TemplateConversion TemplateConversionFoundations TemplateConversionSimulations TemplateConversionAgreements TemplateCheckCompleteness TemplateAnnotationSearch TemplateDirectCheck.
 Import TemplateDirectConversionModel TemplateConversionEnvironmentModel TemplateConversionTwoContexts.
 Import Util Partial.
 Import ssreflect ssrbool.
@@ -1095,7 +1095,7 @@ Import config BasicAst Universes.
 Import PCUICAst PCUICTyping PCUICCumulativitySpec.
 Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction.
 Import PCUICToTemplate.
-Import TemplateConversion TemplateConversionFoundations TemplateBidirectional TemplateDirectCheck TemplateDirectCheck TemplateDirectCheckApplication.
+Import TemplateConversion TemplateConversionFoundations TemplateBidirectional TemplateDirectCheck TemplateDirectCheckApplication.
 Import TemplateDirectConversionModel TemplateConversionTwoContexts.
 Import Util Partial.
 Import ssreflect ssrbool.
