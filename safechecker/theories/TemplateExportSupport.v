@@ -58,6 +58,7 @@ Fixpoint pcuic_supported (t : term) : bool :=
       && forallb pcuic_supported p.(pindices) && pcuic_supported c
       && forallb (fun b => pcuic_supported b.(bbody)) brs
   | tProj _ _ _ _ c => pcuic_supported c
+  | tUp _ _ A => pcuic_supported A
   | tFix defs _ | tCoFix defs _ =>
       forallb (fun d => pcuic_supported d.(dtype) && pcuic_supported d.(dbody)) defs
   end.
@@ -78,11 +79,9 @@ Definition pcuic_context_supported (Γ : context) : bool :=
 
 Lemma trans_app_shaped t : app_shaped (trans t).
 Proof.
-  induction t; cbn [trans]; try reflexivity.
-  - now apply mkApps_app_shaped.
-  - now apply mkApps_app_shaped.
-  - now apply mkApps_app_shaped.
-  - destruct prim as [tag value]. now destruct value.
+  induction t; cbn [trans]; try reflexivity;
+    try solve [assumption | now apply mkApps_app_shaped].
+  destruct prim as [tag value]. now destruct value.
 Qed.
 
 Lemma trans_supported t : exportable (trans t) = pcuic_supported t.
