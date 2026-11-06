@@ -125,10 +125,14 @@ Proof.
   - set (data := computational_case_data _ _ _ _ _ d).
     pose proof (certification_case_data_typing_from_source wfΣ data d.(C.ic_case_typing)) as sorted.
     change (whred1 Σ Γ (tCase ci p c brs) (ic_reduct data)).
-    eapply dn_iota_irrel with (nl := nl) (nr := nr).
+    eapply dn_iota_irrel with (nl := nl) (nr := nr) (nparams := nparams).
     + exact (type_bridge _ _ _ _ _ cert1 sorted.2.2.2.2.1).
     + exact (type_bridge _ _ _ _ _ cert2 sorted.2.2.2.2.2).
     + exact e.
+    + apply args_bridge; [exact cert3|]. apply All_rev.
+      exact (computational_context_relevances (conv_boundary_ind_telescope
+        (typing_wf_local d.(C.ic_case_typing)) d.(C.ic_declared)
+        (annotated_scrutinee_instance d.(C.ic_declared) d.(C.ic_scrutinee))).1).
   - destruct (annotated_mkApps_argument source e1) as [argument sorted].
     eapply dn_fix; try eassumption.
     exact (certified_argument_relevance _ _ _ _ t0 argument sorted i).

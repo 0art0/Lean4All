@@ -346,11 +346,14 @@ Theorem staged_ranked_singleton_step Γ ci p c brs
  (d : C.irrelevant_case_data Σ Γ ci p c brs) nl nr
  (left : C.deep_type Σ (C.ic_context d) (C.ic_left d) nl d.(C.ic_sort))
  (right : C.deep_type Σ (C.ic_context d) (C.ic_right d) nr d.(C.ic_sort))
- (equal : normal_case_guard Σ d.(C.ic_cdecl) nl nr = true) w (rest : C.whred Σ Γ (C.ic_reduct d) w)
+ (equal : normal_case_guard Σ d.(C.ic_cdecl) nl nr = true)
+ nparams (params : C.deep_args Σ Γ (p.(pparams) ++ p.(pindices))
+   (List.rev (ind_telescope d.(C.ic_mdecl) d.(C.ic_idecl) p.(puinst))) nparams)
+ w (rest : C.whred Σ Γ (C.ic_reduct d) w)
  (stop : C.whnf Σ Γ w) :
  let parent := task_head Γ (tCase ci p c brs)
    {| head_task_end := w; head_task_red := C.dn_red_step Σ Γ _ _ w
-      (C.dn_iota_irrel Σ Γ ci p c brs d nl nr left right equal) rest;
+      (C.dn_iota_irrel Σ Γ ci p c brs d nl nr nparams left right equal params) rest;
       head_task_stop := stop |} in
  (forall child, template_partial_obligation_lt
     (partial_comparison (simulation_types child)) (partial_evaluation parent) ->
@@ -364,7 +367,7 @@ Theorem staged_ranked_singleton_step Γ ci p c brs
 Proof.
  cbn zeta. intros earlier_comparisons earlier_heads.
  pose proof (compared := earlier_comparisons _
-   (template_partial_step_guard_lower wfΣ Γ ci p c brs d nl nr left right equal w rest stop)).
+   (template_partial_step_guard_lower wfΣ Γ ci p c brs d nl nr left right equal nparams params w rest stop)).
  unfold local_type_agreement in compared.
  rw (template_partial_guard_answer wfΣ hInj hHeads hNorm hComparison _ _ _ _ _ _ _ left right)
    (normal_case_guard_comparison _ _ _ _ equal) in compared.
@@ -379,7 +382,7 @@ Proof.
  eapply (earlier_heads Γ (C.ic_reduct d) query).
  - apply template_partial_evaluation_lower, template_head_reduct_smaller.
  - exact (template_head_step_preserves_typing wfΣ hInj hHeads hNorm hComparison d.(C.ic_case_typing)
-     (C.dn_iota_irrel Σ Γ ci p c brs d nl nr left right equal)).
+     (C.dn_iota_irrel Σ Γ ci p c brs d nl nr nparams left right equal params)).
 Qed.
 
 Theorem staged_ranked_singleton_stop Γ ci p c brs

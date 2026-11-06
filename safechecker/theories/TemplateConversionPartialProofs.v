@@ -221,7 +221,10 @@ Lemma template_partial_step_guard_lower Γ ci p c brs
  (d : C.irrelevant_case_data Σ Γ ci p c brs) nl nr
  (left : C.deep_type Σ (C.ic_context d) (C.ic_left d) nl d.(C.ic_sort))
  (right : C.deep_type Σ (C.ic_context d) (C.ic_right d) nr d.(C.ic_sort))
- (equal : normal_case_guard Σ d.(C.ic_cdecl) nl nr = true) w (rest : C.whred Σ Γ (C.ic_reduct d) w)
+ (equal : normal_case_guard Σ d.(C.ic_cdecl) nl nr = true)
+ nparams (params : C.deep_args Σ Γ (p.(pparams) ++ p.(pindices))
+   (List.rev (ind_telescope d.(C.ic_mdecl) d.(C.ic_idecl) p.(puinst))) nparams)
+ w (rest : C.whred Σ Γ (C.ic_reduct d) w)
  (stop : C.whnf Σ Γ w) :
  template_partial_obligation_lt
    (partial_comparison (simulation_types (template_partial_guard_origin
@@ -229,11 +232,12 @@ Lemma template_partial_step_guard_lower Γ ci p c brs
      (sq (C.deep_type_has_type Σ _ _ _ _ left)) (sq (C.deep_type_has_type Σ _ _ _ _ right)))))
    (partial_evaluation (task_head Γ (tCase ci p c brs)
      {| head_task_end := w; head_task_red := C.dn_red_step Σ Γ _ _ w
-       (C.dn_iota_irrel Σ Γ ci p c brs d nl nr left right equal) rest; head_task_stop := stop |})).
+       (C.dn_iota_irrel Σ Γ ci p c brs d nl nr nparams left right equal params) rest; head_task_stop := stop |})).
 Proof.
  apply template_partial_guard_lower.
  change (certified_derivation_size _ left + certified_derivation_size _ right <
-   S (S (certified_derivation_size _ left + certified_derivation_size _ right) +
+   S (S (S (certified_derivation_size _ left + certified_derivation_size _ right) +
+     certified_derivation_size _ params) +
      certified_derivation_size _ rest) + certified_derivation_size _ stop). lia.
 Qed.
 

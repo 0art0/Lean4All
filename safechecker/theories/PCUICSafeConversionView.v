@@ -6652,10 +6652,14 @@ Proof.
     destruct (@C.deep_type_normalization_in cf gc Σ normalizes _ _ _ _ right sorted) as [mS [nr normal_right]].
     pose (hl := PCUICNormalComplete.deep_normal_sort_type w normal_left).
     pose (hr := PCUICNormalComplete.deep_normal_sort_type w normal_right).
-    exact (C.dn_iota_irrel Σ Γ ci p c brs certified nl nr hl hr
+    destruct (annotated_typing_boundary (C.ic_scrutinee certified)) as [s0 hI].
+    destruct (comparison_ind_args_normalization w normalizes (C.ic_declared certified) hI)
+      as [nparams hparams].
+    exact (C.dn_iota_irrel Σ Γ ci p c brs certified nl nr nparams hl hr
       (normal_case_guard_intro _ _ _ _ fields
       (PCUICNormalComplete.type_comparison_complete_of_conversion w normalizes inj
-        (joint_steps_certified_neutral_app w normalizes inj comparison) guard _ _ _ _ hl hr))).
+        (joint_steps_certified_neutral_app w normalizes inj comparison) guard _ _ _ _ hl hr))
+      hparams).
   - destruct wfΣ as [w], typed as [typed], guard as [guard]. apply sq.
     pose (raw := singleton_computational_data w d typed).
     pose proof (ComputationalSoundness.irrelevant_iota_step_comparison_sound w raw fields guard typed) as converted.
