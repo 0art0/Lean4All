@@ -1,11 +1,465 @@
 # Nested inductive set model continuation plan
 
-The general nested-inductive set model is **not finished**. The next milestone
-is a model-extension theorem for arbitrary eligible checked blocks, with the
-mutual signature and its obligations derived from the source certificates.
+The general nested-inductive set model is **not finished**. The current
+construction follows PLDI §3.1 and Appendix E: model the ordinary mutual
+target first, then realize original containers at the completed main family.
+Box/Tree, recursive Tree/List and Tree/Rose/Box now have constructive
+realizations with constructor membership, branch computation and nested
+induction, connected to actual compiler emissions. An explicit semantic
+environment contract gives conditional source soundness/consistency; constructing
+that contract for arbitrary nested sources remains open. This changes
+the proposed interpretation of nested sources; it does not repair or identify
+the old guarded nested least-prefixed-point interpretation.
 The existing consistency theorem's `only_supported` fragment has not yet been
-extended. See [README](README.md#nested-inductives-semantic-mutualization) for
-the detailed inventory and limitations of the existing results.
+extended. See [README](README.md#nested-inductives-semantic-mutualization).
+
+## Parameterized sets at every small argument
+
+`ModelNestedPolynomialSets.v` constructs the parameter/self container
+interpretation for arbitrary parameter sets, independently of any source
+`env_model` or selected target specialization. It reuses the countable
+finite-code bound from `ModelNestedRose`: all constructor tags and parameter
+values lie in a small set closed under pairing, so encoded finite field lists
+and the polynomial least fixed point are bounded. This uses the existing
+universe specification, without a new choice or classical-membership premise.
+
+`polynomial_set n templates A` is the universe comprehension guarded by
+`A ∈ 𝕍 n` and the polynomial least-fixed-point predicate. Its exact membership
+law retains the guard. It is small for **every** A, including invalid arguments:
+`conditionally_small` proves this constructively using a conditional subset of
+a singleton and replacement/union closure. At valid arguments it has the
+constructor unfolding equation, induction and universe independence.
+Covariance explicitly requires the larger parameter to be small. The old
+counterexample to unrestricted covariance is not bypassed or weakened.
+
+`completed_polynomial_set` identifies actual completed copied-family lookup
+with this new set interpretation, using finite-target leastness and the
+completed parameter's smallness. No modeled source declaration is required.
+The actual-emission regression uses the four-constructor branching source,
+including repeated self fields and parameter fields following recursion. It
+constructs the ordinary target model by strict emission reading, then proves
+the copy equality. Further regressions cover tag 3's four-field constructor
+and emptiness when the parameter is the universe itself.
+
+This supplies the parameterized sets needed by a future source semantic
+environment, rather than only values at finitely selected compiled arguments.
+It does not yet construct `realized_env_model` for arbitrary nested sources.
+Composition of these parameterized interpretations through registered nested
+recipes, source-environment fields, broader syntax and source consistency
+extension remain open.
+
+Validation: full rocq-dev build passes; **287 SetModel sources** have successful
+source-matching artifacts, and **965 repository sources** are accounted for.
+The assumption audit covers bounds, unconditional smallness, covariance with
+its explicit smallness premise, unfolding/induction, target equality and the
+actual-emission regression. No new axioms/admissions or disabled guard checking.
+
+## Composed Rose/Box realization and an explicit soundness contract
+
+`ModelNestedFinitePair.v` decomposes two families of an **actual** completed
+finite target into their joint least fixed point, freezing all other families
+at completed membership. The proof derives both directions from ordinary
+constructor closure and target induction. `finite_pair_nested_main` gives the
+nested fixed-point equation, and `finite_pair_at_completed` gives the copy
+fixed point at completed main. These equations are derived, not supplied as
+realization premises, and they allow mutual dependencies through the frozen
+families.
+
+`ModelNestedCompositionalRealizationTests.v` applies this to the actual
+Tree/RoseTree/BoxRoseTree compiler output. The Rose algebra is a parameter leaf
+or a node containing a tagged Box of a recursive Rose. Eliminating the Box
+family proves that actual RoseTree membership is this nested fixed point at
+completed Tree. General target smallness proves RoseTree belongs to its
+universe; genuine nonrecursive original Box at RoseTree therefore satisfies
+its parameter guard and equals BoxRoseTree. This is composition through
+`Box self`, not another assumption of a source-Rose model or of covariance of
+old guarded lookups.
+
+The module derives Rose induction, the full nested Tree induction rule with a
+Rose payload predicate, actual Rose constructor encodings and branch beta,
+and node introduction from original Box membership. `emitted_rose_realization`
+constructs the target model from `nft_outputs`/`nft_read_actual_output`. No
+original Rose declaration/model or target model is assumed. The earlier
+wellformed modeled environment and lawful universes/valuation remain explicit.
+The Rose algebra equation is currently specialized to this emitted inventory;
+it is not yet automatic semantic composition for every catalog recipe.
+
+`ModelRealizedEnvironment.v` makes the soundness boundary explicit. Its
+`realized_env_model Σ g` record retains the existing environment-model
+obligations but takes a semantic environment `g` instead of fixing
+`genv_of Σ.declarations`, and explicitly requires `genv_ok g`. Ordinary models
+embed in it. `realized_sound_in` proves typing and conversion soundness using
+the existing kernel fix-block checks. `realized_consistency` and
+`realized_empty_inductive` are conditional on that complete semantic contract;
+they do not assume `only_supported`, but also do not construct a realized
+source model for arbitrary nested declarations.
+
+`emitted_realized_environment` constructs the contract for a successfully read
+ordinary target. `emitted_target_consistency` consequently proves consistency
+of that target from actual emission reading and an ordinary modeled earlier
+environment. This is **target consistency**, not consistency of arbitrary
+nested source typing. The original public source-consistency theorem and its
+`only_supported` restriction remain unchanged.
+
+The central remaining obligation is to construct the explicit contract for
+source environments, or prove a source typing translation. Such environments
+must interpret earlier parameterized nested containers at all valid arguments,
+not just the finite specializations in one compiled target. Automatic semantic
+composition for every catalog, broader dependent/captured/indexed syntax and
+general eliminator translation remain open. The new conditional soundness
+interface records these obligations rather than hiding them in an assumed
+source model.
+
+Validation: full rocq-dev build passes; **285 SetModel sources** have successful
+source-matching artifacts and **963 repository sources** are accounted for.
+The assumption audit covers pair decomposition, Rose/Box composition and
+induction/computation, explicit-environment soundness, conditional consistency
+and consistency of targets constructed from emissions. No new axioms,
+admissions, classical-membership premise or disabled guard checking.
+
+## General parameter/self container realization
+
+`ModelNestedPolynomialRealization.v` generalizes the List correspondence to
+any finite constructor inventory whose fields are the uniform parameter or a
+direct self reference. These are the paper/artifact's positive-parameter and
+direct-inductive view cases. There is no fixed constructor count, field count
+or required order: repeated recursive fields and parameters after recursive
+fields are supported.
+
+`polynomial_source_shape` records **syntactic metadata**, not a semantic
+correspondence premise. The source is singleton and monomorphic, has one Type0
+assumption parameter, a nonpropositional result sort, and constructors whose
+argument contexts are exactly the parameter/self templates with no result
+indices. The record retains binder names and field sorts; recursive fields use
+the unchanged parameter at the appropriate de Bruijn depth. Ordinary source
+`env_model` provides constructor equations and induction. Telescope/field
+membership equivalence and the shifting lemma derive a generic recursive
+hypothesis for every self-field. These yield `polynomial_original_fixed_point`:
+for a small actual parameter, original lookup is the template algebra's least
+fixed point. No source fixed-point equation or source covariance hypothesis is
+assumed.
+
+On the target side, `polynomial_copy_shape` is an equality between actual
+finite constructor-field metadata and the translated parameter/self templates.
+`completed_polynomial_copy` uses selected-family leastness to freeze the
+parameter family at its completed interpretation. The parameter and copy
+indices must differ, as they do for the fresh copies in the tested compiler
+outputs. `completed_polynomial_equivalence` then derives actual copy/source
+set equality; parameter smallness comes from the ordinary target model.
+`polynomial_constructor_coherence` and `polynomial_branch_coherence` preserve
+actual constructors and case decoding under the shared tag/field encoding.
+Case coherence covers valid source constructor indices and the reversed local
+branch-context order.
+
+`read_polynomial_realization` starts from successful strict reading of actual
+emissions. It constructs the target model and bound internally. Its semantic
+input is only a wellformed modeled **earlier ordinary source** environment,
+with freshness, lawful universes/valuation, and the syntactic source/copy-shape
+equations. It assumes neither a target model nor a copy realization equation.
+
+`ModelNestedPolynomialRealizationTests.v` recovers List equality through the
+generic theorem and adds a four-constructor source with field patterns
+`[]`, `[parameter]`, `[self;self]`, and
+`[parameter;self;parameter;self]`. The automatic environment catalog opens this
+source, actual numbering/compiler calls emit its target, the strict reader
+checks that output, and the general theorem proves source/copy equality.
+Constructor order, tags, repeated fields and their positions are preserved.
+
+Remaining boundaries: the syntax-shape equations still need to be connected
+uniformly to every supported extracted catalog entry. Composition through
+nested source recipes such as `Box self`, staged realization of earlier nested
+containers, higher-arity/dependent/captured/indexed/nonuniform sources, and
+general source typing/eliminator transport and consistency extension remain
+unfinished. This does not identify the old guarded nested interpretation with
+the mutual model and does not change production acceptance or `only_supported`.
+The existing Box/List nested-induction results remain available; a general
+eliminator translation is not claimed by the new constructor/case lemmas.
+
+Validation: full rocq-dev build passes, **282 SetModel sources** have successful
+source-matching artifacts, and **960 repository sources** are accounted for.
+The assumption audit covers source and target leastness, telescope/recursive
+hypothesis transport, equality, constructor/case coherence, and the entry point
+from actual emissions. No new axioms, admissions, classical-membership premises
+or disabled guard checking were introduced.
+
+## Actual finite algebras and recursive List realization
+
+`ModelNestedFiniteAlgebra.v` derives the constructor algebra of **actual**
+completed finite-target lookup from its ordinary `env_model`. The algebra
+retains each local constructor tag and the ordered field values. Telescope
+satisfaction is equivalent to a family-membership certificate for those fields;
+the target's `em_rec` supplies the corresponding recursive hypotheses. Thus
+`finite_completed_fixed_point` proves least-fixed-point membership without an
+assumed target realization equation. Ordinary and strong induction, constructor
+introduction/unfolding, and emptiness for absent/constructor-free families are
+also derived.
+
+`finite_completed_selected` freezes any unselected families at completed
+membership and proves that the selected copies are still the least fixed point
+of their constructor algebra. Selection may cut a genuine mutual dependency
+cycle. This is the paper's completed-main construction for an arbitrary subset
+of the finite family inventory, not a covariance assertion about original
+containers evaluated at provisional main candidates.
+
+`ModelNestedMutualListTests.v` uses the **actual emitted** Tree/List target:
+Tree has a List-taking node, and List has nil plus a Tree/List-taking cons.
+Selecting only List gives precisely the ordinary nil/cons fixed point at
+completed Tree. The original, ordinary parameterized List has the same fixed
+point: its constructor equations establish closure when the parameter is
+small, and its own modeled induction establishes leastness. Completed Tree
+smallness comes from the general target backend. Consequently the specialized
+copy equals original List applied to completed Tree.
+
+The final `emitted_list_realization` theorem constructs the target model from
+`nft_list_outputs` and `nft_read_list_output`. Its inputs are a wellformed modeled
+earlier environment declaring the ordinary source List, a fresh target name,
+lawful monomorphic universes and a lawful valuation. It assumes neither a model
+of the new nested Tree nor a target model/copy fixed-point equation. Matching
+constructor tags and field encodings make the source/copy conversions identity
+functions in this example; the source's one type parameter is removed before
+encoding constructor fields.
+
+The same module proves actual source/copy constructor and branch coherence,
+realized node membership and branch beta, a ground node over nil, and the
+nested induction rule. The latter uses `realized_lists` over the subset of
+Tree payloads satisfying the induction predicate, matching the List `All`
+condition. It is a semantic induction theorem, not a mechanized general
+translation of arbitrary eliminator terms.
+
+Remaining work is automatic copy/source correspondence for every extracted
+catalog, staged realization of earlier **nested** source containers, broader
+dependent/higher-arity/captured/indexed syntax, source typing/elimination
+transport and consistency extension. The ordinary List source model used here
+is not an assumption that the old guarded nested interpretation is correct.
+Production acceptance and `only_supported` remain unchanged.
+
+Validation: full rocq-dev build passes; **280 SetModel modules** have successful
+source-matching artifacts, and **958 repository sources** are accounted for.
+The assumption audit includes finite leastness/selection, original and copied
+List fixed points, literal equivalence, constructor/case coherence, nested
+induction and the entry point from actual emissions. No new axioms, admissions
+or disabled guard checking were introduced.
+
+## General ordinary-target backend for actual catalog emissions
+
+`NestedFiniteTarget.v` now proves ordinary constructor typing and full
+`on_inductive` checking for any finite block in the current target fragment:
+monomorphic `Sort.type0` families without parameters or indices, and relevant
+assumption fields that directly reference families in the same block. Its
+admission condition checks both family-index bounds and binder relevance.
+Supported/plain booleans are derived structurally. Family numbers are retained;
+the backend treats all entries as members of the one mutual block and leaves
+original/copy provenance with the preceding catalog/numbering certificates.
+
+`NestedFiniteTargetReading.v` reads the actual constructor terms into this
+backend. It checks empty instances/argument lists, correct result-family
+indices, relevant field binders, and exact equality with canonical constructor
+syntax, including both product-sort annotations. The metadata theorem preserves
+all constructor types. `read_finite_emissions` additionally checks the supplied
+family/constructor labels against every output, preserving their order and
+multiplicity: `None`, missing families and constructor-count mismatches fail;
+they are never flattened away. Its soundness theorem recovers both labels and
+all successful emitted term lists from the generated declaration.
+
+`ModelNestedFiniteTarget.v` derives target wf and `env_model` directly from a
+successful reader result, a wellformed modeled base, freshness, and lawful
+monomorphic universes. Clients need no target-specific constructor-typing,
+supportedness or target-model assumptions. `finite_completed_family_small`
+then obtains universe membership of every completed family from the ordinary
+model, including families with no constructors. This supplies the completed
+target bounds needed before original-container instantiation.
+
+`NestedFiniteTargetTests.v` feeds actual automatic Rose/Box catalog emissions
+and recursive List emissions through this path, including emission of the
+original family's field. The assembled blocks equal the earlier three-family
+Rose/Box and two-family Tree/List metadata exactly. `ModelNestedFiniteTargetTests.v`
+models both blocks through the general backend, without using their earlier
+handwritten checking proofs. Regressions reject missing emissions, mismatched
+constructor counts, wrong/foreign family references, nonempty instances,
+residual arguments, wrong sort annotations, irrelevant Type fields and lets.
+
+This establishes a **target** backend following the paper's positivity and
+mutual-first direction. Reader failure is not a change to production source
+acceptance. Successful reading for every accepted source has not been proved;
+higher universes, parameters, captures, indices, function/constant fields and
+constructor lets are outside this backend. Generic copy/original-container
+equivalence, source typing/elimination transport, earlier nested environment
+realization and consistency extension still remain. The generic completed-copy
+bridge's original-container equation is not discharged by target checking alone.
+
+Validation: full rocq-dev build passes; **278 SetModel modules** have successful
+source-matching artifacts, and **956 repository sources** are accounted for.
+The assumption audit covers generic checking/support, exact reading, actual
+emission regressions, model extension and completed-family smallness. No new
+axioms, admissions or disabled guard checking were introduced.
+
+## Mutual-first realization and the repaired Box/Tree example
+
+The paper's Appendix E and the companion `RoseTree.v` construct conversions
+between a specialized copy and the original container instantiated at the
+**completed mutual type**. They do not require agreement with the previous
+nested interpretation evaluated at every provisional main candidate.
+Reference artifact: `thomas-lamiaux/nested-eliminators`, commit
+`a911c18e1a17af81eeed15feffcabf786d20c9fa`.
+
+* `NestedFixedPoint.mutual_container_at_completed_main` proves that the copy
+  component of a jointly monotone mutual least fixed point is the least fixed
+  point of the container operator at the completed main component. Its proof
+  uses the mixed pair `(completed main, container lfp at completed main)`;
+  no old guarded nested operator is used.
+* `ModelNestedCompletedMutual.v` lifts that result to realized Main/Copy sets.
+  It identifies a copy with an original container when their membership
+  equations agree at completed Main, and transfers Copy's universe bound.
+  The original-container equation is an explicit remaining premise of this
+  general theorem, not silently inferred from syntactic exposure.
+* `ModelNestedMutualRealization.v` proves smallness of **every completed
+  informative family** in an ordinary `env_model`, from `em_ind`, `em_small`,
+  lawful valuations and parameter fitting. It also supplies modeled/direct
+  unary-container membership, payload bounds, equality and branch computation.
+  The unary conversions are identity maps because these particular source and
+  copy representations have identical tags and fields. This is not asserted
+  for arbitrary indexed/captured copies.
+* `NestedMutualBoxTests.v` assembles and fully checks the ordinary target
+  `TreeM := leafM | nodeM : BoxTreeM -> TreeM` and
+  `BoxTreeM := wrapM : TreeM -> BoxTreeM`, including supported/plain membership.
+* `ModelNestedMutualBoxTests.v` derives target wf and `env_model` from an
+  ordinary modeled base. For an environment containing that target it proves
+  `TreeM ∈ U` and `BoxTreeM ≡ Box TreeM`, where the latter Box is the actual
+  original nonrecursive `ind_of`, with its parameter guard discharged by
+  completed Tree smallness. It defines realized constructors, proves membership
+  of `node (wrap leaf)`, actual branch beta equations, simultaneous induction,
+  and the nested-style induction rule. Its assumptions are the ordinary target
+  model/wf/declaration and lawful valuation, not a model of the old nested
+  source. Both unary-payload and general completed-family bounds are exercised.
+* `ModelNestedMutualGuardRepairTests.v` proves that the **same encoded value**
+  `Old.guard_inhabited_node` excluded by the old interpretation belongs to the
+  completed mutual Tree. New membership is constructive. Only the comparison's
+  old-exclusion conjunct uses the previously explicit classical membership
+  hypothesis. The negative regression is preserved unchanged.
+
+The finite target backend above now models successfully read catalog output.
+Remaining work is general source realization and transport of constructors,
+elimination and computation. Earlier nested
+containers must themselves be realized in the new environment, rather than
+reusing their obstructed old interpretation. `env_model` currently fixes
+`genv_of` and its raw constructor equations; the general source translation
+must establish the appropriate semantic interface or translate typing through
+the target. Dependent indices/captures, higher-arity/nonuniform sources, and
+full consistency extension remain open. The concrete Box result does not
+claim these general obligations are solved. No checker acceptance changed.
+
+Validation for this milestone: full rocq-dev SetModel build passes with the
+local template plugin path. All **273 SetModel modules** have successful
+source-matching artifacts; **951 repository sources** are accounted for.
+The assumption audit covers completed-copy equivalence, general family
+smallness, ordinary target model extension, constructors, branch computation,
+mutual/nested induction and the old/new comparison. No new axioms, admissions
+or disabled guard checking were introduced. The old-exclusion comparison
+keeps its explicit classical-membership premise; the new realization does not
+need it.
+
+## Blocking semantic counterexample: universe guards and unrestricted candidates
+
+`ModelNestedUniverseGuardTests.v` proves a substantive obstruction to the
+previous plan. The existing global interpretation cannot simply be identified
+with the finite mutual interpretation for nested sources. This is a false
+statement for the current semantics, not just an unproved correspondence.
+
+The example is Rocq-accepted:
+
+```rocq
+Inductive GuardBox (A : Type) := wrap : A -> GuardBox A.
+Inductive GuardTree := leaf : GuardTree | node : GuardBox GuardTree -> GuardTree.
+Definition inhabited_node := node (wrap GuardTree leaf).
+```
+
+The file also assembles the corresponding annotated source metadata. Let
+`U` be the parameter universe. Global Box lookup includes `pars_fit`, hence
+requires its actual `A` to satisfy **`A ∈ U`**. Recursive candidates are only
+cut down by `fib` to **subsets of `U`**. These are different conditions.
+
+* `universe_not_member_itself` proves `U ∉ U` constructively by separation.
+* `actual_box_not_covariant_on_bounded_candidates` proves that actual global
+  Box lookup is not covariant on all subsets of U: `{∅}` is small and its
+  wrapped empty value exists, whereas Box U has no members.
+* `actual_nested_block_not_monotone` lifts this to the actual `blockΨ` for
+  GuardTree, over its genuine preceding Box environment. The witnesses are
+  valuation-invariant families, ordered by inclusion; their fibres are
+  respectively `{∅}` and U. The node admitted at the smaller candidate is
+  absent at the larger one. No classical assumption is used here.
+* Under an **explicit classical membership hypothesis** (available in
+  `IZFU_EM`), `actual_nested_lfp_loses_inhabited_node` and
+  `actual_nested_global_loses_inhabited_node` prove that `block_lfp` and actual
+  `ind_of` exclude the constructor-coded value of `node (wrap leaf)`.
+
+For the last result, choose the invariant candidate excluding exactly that
+node value. Its bounded fibre is `U \ {node_value}`. It cannot belong to U:
+otherwise adjoining the small singleton would make U a member of itself.
+Thus the Box guard disables all node fields at that candidate. Only leaf
+values survive, so the candidate is prefixed and excludes the chosen node.
+The intersection defining `block_lfp` consequently excludes it too.
+
+The earlier extracted-operator equivalences remain correct: they transport
+this same intersection of prefixed candidates. The extensional predicate
+bridge deliberately did not prove unfolding for nonmonotone operators.
+The compiler/covariance results for the **ordinary mutual target** also remain
+correct. What fails is the intended identification of that target with this
+unmodified nested-source global interpretation.
+
+`guard_tree_outside_supported_fragment` computes that this source fails
+`plain_declb`. The established `only_supported` consistency theorems are not
+contradicted or extended. Reader/checker acceptance has not been changed.
+
+The repair now follows the paper's mutual-first direction described above:
+construct the ordinary mutual target, then original-container equivalences
+at completed target families. The Box/Tree regression is repaired this way.
+There is no attempt to add monotonicity to the old `blockΨ` or to identify the
+new interpretation with its least-prefixed-point intersection. The prior
+small-bound-before-candidates proposal is no longer the chosen construction.
+
+Validation: full rocq-dev SetModel build passes; 268 source-matching SetModel
+artifacts, 946 repository sources accounted for. Assumption audit covers the
+constructive monotonicity counterexample and the explicitly classical
+least-prefixed-point/global counterexample. No new axioms, admissions or
+changes to production acceptance are introduced.
+
+## Extracted operators and actual recursive lookup
+
+`ModelNestedExtractedFixedPoint` now lifts source extraction through **every
+candidate** of the actual recursive block operator. For a singleton source
+with one assumption parameter, successful template extraction gives
+`extracted_recursive_step_exact`: the extracted observation step equals
+`blockΨ`, including parameter satisfaction, projection guards, and bounded
+candidate fibres. Empty actual lists and missing body indices remain false.
+The result preserves the original parameter/index family; it does not yet
+split it into the compiler's finite family indices.
+
+`extracted_recursive_fixed_point` transports the intersection over invariant
+closed candidates. `ModelNestedInvariantFixedPoint` now also has
+`invariant_family_predicate_extensional_lfp`: preservation of valuation
+invariance and candidate extensionality suffice for exact transport to an
+ordinary predicate `nested_lfp`. No monotonicity premise is needed for that
+equality of least-prefixed-point definitions; it asserts no unfolding equation
+for an arbitrary nonmonotone operator. Candidate extensionality follows from
+pointwise equality of the actual bounded `gV` environments.
+
+`extracted_predicate_global_lookup` connects actual recursive `ind_of` to this
+extracted predicate fixed point, retaining the explicit `bbnd` guard and the
+substituted universe valuation. It needs `genv_ok` for valuation invariance,
+not a pre-existing nested-source model or conversion soundness. Regressions
+instantiate the entire lookup theorem for both List and Rose (`Box self`).
+
+The decisive remaining step is simultaneous specialization of this
+parameter-indexed observation operator to the finite emitted mutual operator,
+including earlier-container lookup correspondence. General generated typing,
+smallness/bounds, dependent captures and model/consistency extension remain
+open. The new theorem is a source-operator bridge, not the completed mutual
+encoding or an extension of production acceptance.
+
+Validation for this step: full SetModel build, source-matching artifact audit,
+and assumption audit of the operator, predicate bridge and both global lookup
+regressions; 267 SetModel modules and 945 repository sources. No new axioms,
+admissions or disabled guard checking.
 
 ## Automatic catalog, compiled covariance, and source membership
 
@@ -436,9 +890,9 @@ as the original block fixed point.
 
 Validation with `OCAMLPATH="$PWD/template-rocq" opam exec --switch=rocq-dev --
 make -C setmodel -f Makefile.rocq -j2 all` passes from the repository root.
-The local plugin path is needed when rebuilding Template-dependent tests. All 265 registered SetModel sources have successful
+The local plugin path is needed when rebuilding Template-dependent tests. All 267 registered SetModel sources have successful
 artifacts matching their current source hashes. Source registration accounts
-for 943 repository sources. Assumption audits cover the joint membership
+for 945 repository sources. Assumption audits cover the joint membership
 and block theorems, rose regression, global bridges, Box, refinement/emission, joint compilation,
 repeated specialization, structured parameter transport/opening, generated target
 checking and three-family covariance;

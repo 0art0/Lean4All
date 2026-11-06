@@ -183,6 +183,31 @@ Proof.
 Qed.
 End PredicateBridge.
 
+(** Equality of invariant candidates suffices for the predicate bridge. This
+    does not assert monotonicity or the unfolding equation for a nonmonotone
+    operator. It transports the intersection of closed candidates exactly. *)
+Theorem invariant_family_predicate_extensional_lfp
+ (F : vfam -> vfam)
+ (preserves : forall R, vfam_inv R -> vfam_inv (F R))
+ (respects : forall R S, vfam_le R S -> vfam_le S R -> vfam_le (F R) (F S))
+ w j args x :
+ invariant_family_lfp F w j args x ↔
+ nested_lfp (invariant_predicate_operator F) (w,(j,(args,x))).
+Proof.
+ split.
+ - intros member P closed.
+   assert (prefixed : vfam_le (F (invariant_core (expand_family P)))
+     (invariant_core (expand_family P))).
+   { intros v k parameters value step v' same. apply (closed (v',(k,(parameters,value)))).
+     exact (preserves _ (invariant_core_invariant _) v v' same k parameters value step). }
+   exact (invariant_core_counit _ w j args x
+     (member _ (invariant_core_invariant _) prefixed)).
+ - intros member R invariant closed. apply (member (flatten_family R)).
+   intros [v [k [parameters value]]] step. apply closed.
+   exact (respects _ R (invariant_core_counit _) (invariant_core_unit _ invariant)
+     v k parameters value step).
+Qed.
+
 Section Block.
 Context (g : genv) (kn : kername) (md : mutual_inductive_body) (good : genv_ok g).
 Context (monotone : forall R S, vfam_inv R -> vfam_inv S -> vfam_le R S ->

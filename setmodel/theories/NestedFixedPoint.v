@@ -87,6 +87,23 @@ Proof.
   apply nested_lfp_least. intros j h.
   exact (nested_lfp_closed mutual_operator mutual_operator_mono (inr j) h).
 Qed.
+(** Appendix E direction: specialize at the completed mutual main family.
+    This proof never evaluates a pre-existing nested-container interpretation
+    at arbitrary main candidates. *)
+Theorem mutual_container_at_completed_main j :
+ nested_container mutual_main j ↔ mutual_container j.
+Proof.
+ split; [exact (container_at_mutual j)|].
+ intro member.
+ refine (nested_lfp_least mutual_operator
+   (fun ij => match ij with inl i => mutual_main i | inr j => nested_container mutual_main j end) _ (inr j) member).
+ intros [i|k] step; cbn in *.
+ - apply (nested_lfp_closed mutual_operator mutual_operator_mono (inl i)).
+   exact (Fmono _ _ _ _ (fun _ h => h) container_at_mutual i step).
+ - apply (nested_lfp_closed (G mutual_main)); [|exact step].
+   intros Y Y' included. apply Gmono; [intros i h; exact h|exact included].
+Qed.
+
 Lemma nested_to_mutual : nested_le nested_main mutual_main.
 Proof.
   apply nested_lfp_least. intros i h.

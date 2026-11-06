@@ -45,7 +45,85 @@ Each theorem has three variants with axioms, stated after the axiom shapes:
 `ConsistencyACSig`/`CheckerConsistencyACSig` (every model of `IZFU_AC`,
 `choice_safe_axioms`, adding excluded middle and the axiom of choice).
 
-### Nested inductives: semantic mutualization
+**Nested semantics now follows the paper's mutual-first construction.**
+The ordinary mutual target is modeled first; original containers are then
+instantiated at completed, small target families. The Box/Tree example has
+full target checking/model extension, `BoxTreeM ≡ Box TreeM`, constructor and
+branch equations, and nested induction. In particular, `node (wrap leaf)`
+belongs to the new interpretation. The old universe-guard counterexample
+remains valid and is preserved: the new interpretation is deliberately not
+identified with that old nested least-prefixed-point intersection.
+See the [realization and remaining obligations](NESTED_MODEL_HANDOFF.md#mutual-first-realization-and-the-repaired-boxtree-example).
+General source translation and consistency extension remain unfinished;
+`only_supported` and checker acceptance are unchanged.
+
+## Nested inductives: semantic mutualization
+
+`ModelNestedPolynomialSets.v` constructs small parameter/self container sets
+for every argument independently of a source model or selected specialization.
+It retains the parameter universe guard, proves smallness constructively even
+for invalid arguments, and derives unfolding, induction, universe independence
+and covariance at small parameters. Actual emitted copies equal this set
+interpretation by completed-target leastness and bounds. Composing these
+parameterized interpretations and constructing the full source semantic
+environment remain open.
+
+`ModelNestedFinitePair.v` derives two-family decomposition from actual target
+induction. `ModelNestedCompositionalRealizationTests.v` uses it to realize
+Tree/Rose/Box from actual emissions: RoseTree satisfies the nested Rose
+fixed-point equation at completed Tree, and BoxRoseTree equals original Box at
+the small completed RoseTree. Constructor/case computation and nested induction
+are proved without assuming an original Rose model.
+
+`ModelRealizedEnvironment.v` proves typing/conversion soundness and conditional
+consistency for an explicit semantic environment satisfying the full model
+contract. Successful emission reading constructs that contract for the ordinary
+target and yields target consistency. Constructing it for arbitrary nested
+**source** environments, or proving a source typing translation, remains open;
+the public `only_supported` source-consistency boundary is unchanged.
+
+`ModelNestedPolynomialRealization.v` generalizes the completed-copy equality
+from List to ordinary singleton, monomorphic containers with one Type0 parameter
+and arbitrary constructor lists of parameter/self fields. Source closure and
+leastness follow from the ordinary source model; target leastness and parameter
+smallness follow from the completed mutual model. Constructor and case
+coherence are also proved. Its entry point constructs the target model from
+actual emissions. A four-constructor branching regression exercises repeated
+recursive fields and parameters after recursive fields through automatic
+catalog extraction and actual compilation. General composition through nested
+source recipes and earlier nested-environment realization remain open.
+
+`ModelNestedFiniteAlgebra.v` now derives the constructor algebra, induction and
+least fixed point of actual completed target families from the ordinary model.
+It also proves leastness for selected copies while freezing the other families
+at their completed interpretations. `ModelNestedMutualListTests.v` applies this
+to the emitted Tree/List target and proves that its List copy equals original
+List applied to completed Tree. The final theorem constructs the target model
+from actual emissions over an ordinary modeled List environment. Constructor
+and branch coherence, node beta and nested induction are proved. Automatic
+source correspondence for arbitrary catalogs and realization of earlier nested
+containers remain open.
+
+`NestedFiniteTarget.v` and `NestedFiniteTargetReading.v` now turn successfully
+read compiler output into an ordinary checked mutual block, with general
+proofs of typing and supported/plain membership. The backend covers relevant,
+direct nullary family fields in monomorphic Type0 families, without parameters
+or indices. Reading preserves exact constructor annotations, labels, family
+numbers and every emission; failed outputs are rejected rather than discarded.
+`ModelNestedFiniteTarget.v` derives target wf/`env_model` and completed-family
+smallness. Actual automatic Rose/Box and recursive List emissions exercise this
+path, replacing handwritten target-checking obligations. General source
+realization and broader target syntax remain open; source acceptance is unchanged.
+
+`ModelNestedCompletedMutual.v` supplies the generic completed-copy fixed-point
+bridge following Appendix E. `ModelNestedMutualRealization.v` derives universe
+membership of completed informative families from the ordinary target model
+and supplies unary-container realization lemmas. `NestedMutualBoxTests.v`,
+`ModelNestedMutualBoxTests.v`, and `ModelNestedMutualGuardRepairTests.v` validate
+target checking, original-container equality, computation, induction and
+recovery of the exact value excluded by the old interpretation. The generic
+bridge retains an explicit original-container equation at completed Main;
+it does not yet derive all such equations from the automatic catalog.
 
 The observation-based continuation avoids treating syntactic context
 strengthening as a prerequisite for every mutual encoding.
@@ -99,6 +177,17 @@ the same checked mutual target and inherits its observation covariance.
 Unsupported shapes return `None` from this reader without changing production
 acceptance. Automatic catalog construction for this fragment is described
 below; broader dependent sources remain open.
+
+`ModelNestedExtractedFixedPoint.v` connects extracted source observations to
+actual recursive `blockΨ` for every candidate, then to its invariant and
+ordinary predicate least-prefixed points. The recursive `ind_of` theorem
+retains the value-universe guard. It is instantiated for List and Rose,
+including `Box self`, without assuming an existing nested-source model.
+The predicate bridge uses candidate extensionality and valuation invariance;
+it does not assume monotonicity or assert arbitrary-operator unfolding.
+This still retains the source parameter/index family. Identifying that
+operator with the finite emitted mutual operator, proving general target
+bounds/typing and extending consistency remain unfinished.
 
 `NestedEnvironmentCatalog.v` now derives metadata and stages automatically from
 the source environment and recorded counts for that fragment. New operators
