@@ -172,18 +172,21 @@ Definition cofix_guard_rename `{checker_flags} {gc : GuardChecker} {gcc : GuardC
 
 (** ** Raised blocks (TO_REVIEW note 37)
 
-    A raise lifts a domain and changes sorts, which the skeleton erases, so a
+    A raise lifts a domain and changes sorts (and the type annotation of
+    a let-in it crosses), which the skeleton erases, so a
     raised block of a guarded block is guarded, and it has the same
     obligations ([guard_obligations_raise]). *)
 Lemma raise_rarg_skeleton n s t t' :
   raise_rarg n s t = Some t' -> annotation_skeleton t' = annotation_skeleton t.
 Proof.
-  revert t t'. induction n as [|n IH]; intros t t' h;
-    (destruct t; cbn in h; try discriminate h).
-  - injection h as <-. reflexivity.
-  - destruct Bool.eqb; [|discriminate h].
-    destruct (raise_rarg n s t2) eqn:e; cbn in h; [|discriminate h].
-    injection h as <-. cbn. now rewrite (IH _ _ e).
+  induction t in n, t' |- *; intros h; cbn in h; try discriminate h.
+  - destruct n as [|n].
+    + injection h as <-. reflexivity.
+    + destruct Bool.eqb; [|discriminate h].
+      destruct (raise_rarg n s t2) eqn:e; cbn in h; [|discriminate h].
+      injection h as <-. cbn. now rewrite (IHt2 _ _ e).
+  - destruct (raise_rarg n s t3) eqn:e; cbn in h; [|discriminate h].
+    injection h as <-. cbn. now rewrite (IHt3 _ _ e).
 Qed.
 
 Lemma raise_def_skeleton s d d' :

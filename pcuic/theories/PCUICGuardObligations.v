@@ -40,7 +40,12 @@ Definition inductive_lookup_agree (Σ Σ' : global_env) : Prop :=
     [wf_cofixpoint], which reads it through lifts too, is kept as well
     ([wf_cofixpoint_raised]).  The products around the
     raised one must have the relevance of [s]; [None] when they do not, or
-    when [t] has fewer than [S n] products in head position. *)
+    when [t] has fewer than [S n] products in head position.  A let-in
+    before the recursive argument is crossed without counting it, as
+    [check_one_fix] smashes it away: it is kept, and the type annotation of
+    its body becomes [tSort s].  The let reads no relevance (the structural
+    guard stops at it), so no relevance check is made there; the typing of
+    the let gives the relevance of its body's sort. *)
 Fixpoint raise_rarg (n : nat) (s : sort) (t : term) : option term :=
   match t with
   | tProd na sA sB A B =>
@@ -51,6 +56,8 @@ Fixpoint raise_rarg (n : nat) (s : sort) (t : term) : option term :=
         option_map (tProd na sA s A) (raise_rarg n s B)
       else None
     end
+  | tLetIn na sb b B u _ =>
+    option_map (fun u' => tLetIn na sb b B u' (tSort s)) (raise_rarg n s u)
   | _ => None
   end.
 
@@ -71,31 +78,54 @@ Definition raised_mfix (mfix mfix' : mfixpoint) : Prop :=
 Fixpoint prod_domain (n : nat) (t : term) {struct t} : option term :=
   match t with
   | tProd _ _ _ A B => match n with 0 => Some A | S n => prod_domain n B end
+  | tLetIn _ _ b _ u _ => option_map (subst [b] n) (prod_domain n u)
   | _ => None
   end.
+
+(** The [n]-th declaration of the reversed context, substituted. *)
+Lemma nth_error_rev_subst_context s k (Γ : context) n :
+  nth_error (List.rev (subst_context s k Γ)) n =
+  option_map (map_decl (subst s (n + k))) (nth_error (List.rev Γ) n).
+Proof.
+  rewrite /subst_context /fold_context_k List.rev_involutive nth_error_mapi. reflexivity.
+Qed.
 Lemma prod_domain_telescope n t A :
   prod_domain n t = Some A ->
   option_map decl_type
     (nth_error (List.rev (smash_context [] (decompose_prod_assum [] t).1)) n) = Some A.
 Proof.
-  induction t in n |- *; intros h; simpl in h; try discriminate.
-  rename t2 into B. cbn [decompose_prod_assum]. rewrite (decompose_prod_assum_ctx [_] B).
-  destruct (decompose_prod_assum [] B) as [c r] eqn:e. cbn [fst].
-  rewrite /app_context /snoc smash_context_app_ass List.rev_app_distr.
-  destruct n as [|n]; cbn.
-  - congruence.
-  - specialize (IHt2 n h). exact IHt2.
+  induction t in n, A |- *; intros h; simpl in h; try discriminate.
+  - rename t2 into B. cbn [decompose_prod_assum]. rewrite (decompose_prod_assum_ctx [_] B).
+    destruct (decompose_prod_assum [] B) as [c r] eqn:e. cbn [fst].
+    rewrite /app_context /snoc smash_context_app_ass List.rev_app_distr.
+    destruct n as [|n]; cbn.
+    + congruence.
+    + specialize (IHt2 n _ h). exact IHt2.
+  - rename t1 into b, t3 into u.
+    destruct (prod_domain n u) as [A0|] eqn:e; cbn in h; [|discriminate].
+    injection h as <-. specialize (IHt3 n _ e).
+    cbn [decompose_prod_assum]. rewrite (decompose_prod_assum_ctx [_] u).
+    destruct (decompose_prod_assum [] u) as [c r]. cbn [fst] in IHt3 |- *.
+    rewrite /app_context /snoc smash_context_app_def.
+    rewrite -(subst_context_nil [b] (0 + #|c|)) smash_context_subst.
+    rewrite nth_error_rev_subst_context Nat.add_0_r.
+    destruct (nth_error (List.rev (smash_context [] c)) n); cbn in IHt3 |- *; [|discriminate].
+    now injection IHt3 as <-.
 Qed.
 Lemma raise_rarg_domain n s t t' :
   raise_rarg n s t = Some t' ->
   ∑ A sA, prod_domain n t = Some A × prod_domain n t' = Some (tUp sA s A).
 Proof.
   induction t in n, t' |- *; intros h; try (destruct n; simpl in h; discriminate).
-  rename t1 into A, t2 into B. revert h. destruct n as [|n]; simpl.
-  - intros [= <-]. eexists _, _; split; reflexivity.
-  - destruct Bool.eqb; [|discriminate].
-    destruct (raise_rarg n s B) as [B'|] eqn:e; cbn; [|discriminate].
-    intros [= <-]. exact (IHt2 n B' e).
+  - rename t1 into A, t2 into B. revert h. destruct n as [|n]; simpl.
+    + intros [= <-]. eexists _, _; split; reflexivity.
+    + destruct Bool.eqb; [|discriminate].
+      destruct (raise_rarg n s B) as [B'|] eqn:e; cbn; [|discriminate].
+      intros [= <-]. exact (IHt2 n B' e).
+  - revert h. cbn [raise_rarg].
+    destruct (raise_rarg n s t3) as [u'|] eqn:e; cbn; [|discriminate].
+    intros [= <-]. destruct (IHt3 n u' e) as [A [sA [h1 h2]]].
+    exists (subst [t1] n A), sA. cbn [prod_domain]. rewrite h1 h2. split; reflexivity.
 Qed.
 Lemma raise_rarg_conclusion n s t t' Γ Γ' :
   raise_rarg n s t = Some t' ->
@@ -109,6 +139,9 @@ Proof.
   - destruct Bool.eqb; [|discriminate].
     destruct (raise_rarg n s t2) as [B'|] eqn:e; cbn; [|discriminate].
     intros [= <-]. cbn [decompose_prod_assum]. exact (IHt2 _ _ _ _ e).
+  - revert h. cbn [raise_rarg].
+    destruct (raise_rarg n s t3) as [u'|] eqn:e; cbn; [|discriminate].
+    intros [= <-]. cbn [decompose_prod_assum]. exact (IHt3 _ _ _ _ e).
 Qed.
 Lemma check_one_fix_raise s d d' :
   raise_def s d = Some d' -> check_one_fix d' = check_one_fix d.
