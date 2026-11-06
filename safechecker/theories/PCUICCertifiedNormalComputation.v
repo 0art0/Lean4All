@@ -30,21 +30,6 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Import ComputationalSoundness ComputationalComparison ComputationalCertification.
 
-Definition computational_decl_relevance (d : context_decl) : Prop :=
-  isSortRel d.(decl_sort) d.(decl_name).(binder_relevance).
-
-Lemma computational_lift_relevance {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ Γ tm A s r} :
-  lift_typing typing Σ Γ (Judge tm A (Some s) (Some r)) -> isSortRel s r.
-Proof. intros [_ [s' [typed [[equal relevant]]]]]. cbn in equal. now subst. Qed.
-
-Lemma computational_context_relevances {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ Γ Δ} :
-  wf_local Σ (Γ ,,, Δ) -> All computational_decl_relevance Δ.
-Proof.
-  induction Δ as [|[na [b|] A s] Δ IH]; intro local; constructor.
-  all: destruct (All_local_env_tip local) as [tail head].
-  all: first [exact (computational_lift_relevance head)|exact (IH tail)].
-Qed.
-
 Lemma computational_subst_telescope_relevances ss k Δ :
   All computational_decl_relevance Δ ->
   All computational_decl_relevance (subst_telescope ss k Δ).
@@ -176,10 +161,14 @@ Proof.
   - eapply dn_whne_case; [exact d|exact e|exact (IHcert _ t)].
   - set (data := computational_case_data wfΣ _ _ _ _ _ d).
     pose proof (certification_case_data_typing_from_source wfΣ data d.(C.ic_case_typing)) as sorted.
-    eapply dn_whne_case_irrel with (d := data) (nl := nl) (nr := nr).
+    eapply dn_whne_case_irrel with (d := data) (nl := nl) (nr := nr) (nparams := nparams).
     + exact (certified_type_computation_at_sort wfΣ hNorm hInj _ _ _ _ _ cert1 IHcert1 sorted.2.2.2.2.1).
     + exact (certified_type_computation_at_sort wfΣ hNorm hInj _ _ _ _ _ cert2 IHcert2 sorted.2.2.2.2.2).
     + exact e.
+    + apply IHcert3. apply All_rev.
+      exact (computational_context_relevances (conv_boundary_ind_telescope
+        (typing_wf_local d.(C.ic_case_typing)) d.(C.ic_declared)
+        (annotated_scrutinee_instance d.(C.ic_declared) d.(C.ic_scrutinee))).1).
   - destruct (annotated_projection_inversion source) as [md [id [cd [pd [hd [cu [scrutinee rest]]]]]]].
     apply dn_whne_proj. exact (IHcert _ scrutinee).
   - destruct (nth_error args narg) as [annot|] eqn:selected.
@@ -408,6 +397,10 @@ Qed.
 (** The type-computation contract follows by structural certificate induction. *)
 Corollary certified_type_computation_at_index : CertifiedTypeComputationAtIndex Σ.
 Proof. intros Γ A n s cert. exact (certified_deep_derivation_computation _ cert). Qed.
+
+(** Argument lists against a telescope of relevant declarations. *)
+Corollary certified_args_computation : CertifiedArgsComputation Σ.
+Proof. intros Γ args Δ n cert rel. exact (certified_deep_derivation_computation _ cert rel). Qed.
 
 Corollary certified_type_computation : CertifiedTypeComputation Σ.
 Proof.

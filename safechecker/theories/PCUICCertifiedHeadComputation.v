@@ -10,7 +10,7 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping
   PCUICCases PCUICGlobalEnv PCUICAnnotatedSpine PCUICAnnotatedProjection
   PCUICAnnotatedTypingBoundary PCUICAnnotatedTypingUnique PCUICConversionChain
-  PCUICWfUniverses PCUICCumulativitySpec PCUICEquality.
+  PCUICWfUniverses PCUICCumulativitySpec PCUICEquality PCUICConversionBoundary.
 From MetaRocq.PCUIC.Conversion Require Import PCUICDeepNormal
   PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalSound
   PCUICComputationalNormalSound PCUICComputationalNormalCertification.
@@ -110,6 +110,9 @@ Definition certified_head_computation (j : C.normalization_judgment) : Type :=
 (** A guard translation can use a different recorded sort from the
     certified derivation; the computational case rule uses [p.(psort)]. *)
 Context (type_bridge : CertifiedTypeComputation Σ).
+(** The parameter forms of a neutral irrelevant case are translated the same
+    way. *)
+Context (args_bridge : CertifiedArgsComputation Σ).
 
 Lemma certified_head_derivation_computation j (cert : C.certified_derivation Σ j) :
   certified_head_computation j.
@@ -162,10 +165,14 @@ Proof.
   - eapply dn_whne_case; [exact d|exact e|exact (IHcert _ t)].
   - set (data := computational_case_data _ _ _ _ _ d).
     pose proof (certification_case_data_typing_from_source wfΣ data d.(C.ic_case_typing)) as sorted.
-    eapply dn_whne_case_irrel with (d := data) (nl := nl) (nr := nr).
+    eapply dn_whne_case_irrel with (d := data) (nl := nl) (nr := nr) (nparams := nparams).
     + exact (type_bridge _ _ _ _ _ cert1 sorted.2.2.2.2.1).
     + exact (type_bridge _ _ _ _ _ cert2 sorted.2.2.2.2.2).
     + exact e.
+    + apply args_bridge; [exact cert3|]. apply All_rev.
+      exact (computational_context_relevances (conv_boundary_ind_telescope
+        (typing_wf_local d.(C.ic_case_typing)) d.(C.ic_declared)
+        (annotated_scrutinee_instance d.(C.ic_declared) d.(C.ic_scrutinee))).1).
   - destruct (annotated_projection_inversion source) as [md [id [cd [pd [hd [cu [scrutinee rest]]]]]]].
     apply dn_whne_proj. exact (IHcert _ scrutinee).
   - destruct (nth_error args narg) as [annot|] eqn:selected.

@@ -1471,10 +1471,10 @@ Proof.
    cbv beta iota zeta delta [pack_comparison_certificate comparison_certificate_children];
    cbn [List.In]; auto 12
  end.
- - exists (C.dn_whne_case_irrel Σ Γ ci p c brs d nl nr cert1 cert2 e).
-   change (S (csize cert1 + csize cert2) <
+ - exists (C.dn_whne_case_irrel Σ Γ ci p c brs d nl nr _ cert1 cert2 e cert3).
+   change (S (csize cert1 + csize cert2 + csize cert3) <
      S (csize cert1 + csize cert2 + csize cert3 + csize cert4 + csize cert5 + csize cert6 + csize cert7)).
-   pose proof (certified_derivation_size_positive _ cert3). lia.
+   pose proof (certified_derivation_size_positive _ cert4). lia.
  - exists (C.dn_whne_case_empty Σ Γ ci p c [] mdecl idecl d e0 e eq_refl t0).
    change (1 < S (csize cert1 + csize cert2 + csize cert3 + csize cert4)).
    pose proof (certified_derivation_size_positive _ cert1). lia.

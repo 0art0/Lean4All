@@ -25,6 +25,28 @@ Definition CertifiedTypeComputation {cf : checker_flags} {gc : GuardChecker} {pc
     TypingCertificates.deep_type Σ Γ A n s -> typing Σ Γ A (tSort requested) ->
     deep_type Σ Γ A n requested.
 
+Definition computational_decl_relevance (d : context_decl) : Prop :=
+  isSortRel d.(decl_sort) d.(decl_name).(binder_relevance).
+
+Lemma computational_lift_relevance {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ Γ tm A s r} :
+  lift_typing typing Σ Γ (Judge tm A (Some s) (Some r)) -> isSortRel s r.
+Proof. intros [_ [s' [typed [[equal relevant]]]]]. cbn in equal. now subst. Qed.
+
+Lemma computational_context_relevances {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ Γ Δ} :
+  wf_local Σ (Γ ,,, Δ) -> All computational_decl_relevance Δ.
+Proof.
+  induction Δ as [|[na [b|] A s] Δ IH]; intro local; constructor.
+  all: destruct (All_local_env_tip local) as [tail head].
+  all: first [exact (computational_lift_relevance head)|exact (IH tail)].
+Qed.
+
+(** Translation of argument lists against a telescope of relevant
+    declarations. *)
+Definition CertifiedArgsComputation {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} (Σ : global_env_ext) : Type :=
+  forall Γ args Δ n,
+    TypingCertificates.deep_args Σ Γ args Δ n ->
+    All computational_decl_relevance Δ -> deep_args Σ Γ args Δ n.
+
 (** Reindex a single computed certificate using its certified source typing. *)
 Definition certified_type_computation_at_sort
     {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)

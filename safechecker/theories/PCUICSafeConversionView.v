@@ -6949,9 +6949,12 @@ Proof.
     cbn. destruct (normal_form_eqb Σ nl nr) eqn:equal; [|reflexivity]. exfalso. apply (different eq_refl). apply sq.
     exact ((certified_normal_comparison_iff_from_injectivity w normalizes inj comparison
       normal_left normal_right).1 equal). }
-  exact (C.dn_whne_case_irrel Σ Γ ci p c brs certified nl nr
+  destruct (annotated_typing_boundary (C.ic_scrutinee certified)) as [s0 hI].
+  destruct (comparison_ind_args_normalization w normalizes (C.ic_declared certified) hI)
+    as [nparams hparams].
+  exact (C.dn_whne_case_irrel Σ Γ ci p c brs certified nl nr nparams
     (PCUICNormalComplete.deep_normal_sort_type w normal_left)
-    (PCUICNormalComplete.deep_normal_sort_type w normal_right) unequal).
+    (PCUICNormalComplete.deep_normal_sort_type w normal_right) unequal hparams).
 Qed.
 
 Definition guarded_singleton_neutral_using (compare_guard : typed_view_attempt) Γ t T

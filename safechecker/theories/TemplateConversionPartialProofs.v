@@ -242,6 +242,8 @@ Lemma template_partial_stuck_guard_lower Γ ci p c brs
  (left : C.deep_type Σ (C.ic_context d) (C.ic_left d) nl d.(C.ic_sort))
  (right : C.deep_type Σ (C.ic_context d) (C.ic_right d) nr d.(C.ic_sort))
  (different : normal_case_guard Σ d.(C.ic_cdecl) nl nr = false)
+ nparams (params : C.deep_args Σ Γ (p.(pparams) ++ p.(pindices))
+   (List.rev (ind_telescope d.(C.ic_mdecl) d.(C.ic_idecl) p.(puinst))) nparams)
  (red : C.whred Σ Γ (tCase ci p c brs) (tCase ci p c brs)) :
  template_partial_obligation_lt
    (partial_comparison (simulation_types (template_partial_guard_origin
@@ -250,12 +252,13 @@ Lemma template_partial_stuck_guard_lower Γ ci p c brs
    (partial_evaluation (task_head Γ (tCase ci p c brs)
      {| head_task_end := tCase ci p c brs; head_task_red := red;
         head_task_stop := C.dn_whnf_ne Σ Γ _
-          (C.dn_whne_case_irrel Σ Γ ci p c brs d nl nr left right different) |})).
+          (C.dn_whne_case_irrel Σ Γ ci p c brs d nl nr nparams left right different params) |})).
 Proof.
  apply template_partial_guard_lower.
  change (certified_derivation_size _ left + certified_derivation_size _ right <
    certified_derivation_size _ red +
-     S (S (certified_derivation_size _ left + certified_derivation_size _ right))). lia.
+     S (S (certified_derivation_size _ left + certified_derivation_size _ right)
+       + certified_derivation_size _ params)). lia.
 Qed.
 End Guards.
 End TemplateConversionPartialOrder.

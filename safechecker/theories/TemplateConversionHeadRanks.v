@@ -314,7 +314,8 @@ Lemma template_head_step_preserves_typing {Γ t u A}
  (typed : typing Σ Γ t A) (step : C.whred1 Σ Γ t u) : typing Σ Γ u A.
 Proof.
  pose proof (computed := certified_head_derivation_computation wfΣ hNorm hInj hHeads
-   (certified_type_computation wfΣ hNorm hInj hHeads hComparison) _ step A typed).
+   (certified_type_computation wfΣ hNorm hInj hHeads hComparison)
+   (certified_args_computation wfΣ hNorm hInj hHeads hComparison) _ step A typed).
  exact (ComputationalCertification.computation_step_sound wfΣ hInj hHeads computed typed).1.
 Qed.
 

@@ -387,11 +387,13 @@ Theorem staged_ranked_singleton_stop Γ ci p c brs
  (left : C.deep_type Σ (C.ic_context d) (C.ic_left d) nl d.(C.ic_sort))
  (right : C.deep_type Σ (C.ic_context d) (C.ic_right d) nr d.(C.ic_sort))
  (different : normal_case_guard Σ d.(C.ic_cdecl) nl nr = false)
+ nparams (params : C.deep_args Σ Γ (p.(pparams) ++ p.(pindices))
+   (List.rev (ind_telescope d.(C.ic_mdecl) d.(C.ic_idecl) p.(puinst))) nparams)
  (red : C.whred Σ Γ (tCase ci p c brs) (tCase ci p c brs)) :
  let parent := task_head Γ (tCase ci p c brs)
    {| head_task_end := tCase ci p c brs; head_task_red := red;
       head_task_stop := C.dn_whnf_ne Σ Γ _
-        (C.dn_whne_case_irrel Σ Γ ci p c brs d nl nr left right different) |} in
+        (C.dn_whne_case_irrel Σ Γ ci p c brs d nl nr nparams left right different params) |} in
  (forall child, template_partial_obligation_lt
     (partial_comparison (simulation_types child)) (partial_evaluation parent) ->
     local_type_agreement child) ->
@@ -400,7 +402,7 @@ Theorem staged_ranked_singleton_stop Γ ci p c brs
 Proof.
  cbn zeta. intro earlier.
  pose proof (compared := earlier _
-   (template_partial_stuck_guard_lower wfΣ Γ ci p c brs d nl nr left right different red)).
+   (template_partial_stuck_guard_lower wfΣ Γ ci p c brs d nl nr left right different nparams params red)).
  unfold local_type_agreement in compared.
  rw (template_partial_guard_answer wfΣ hInj hHeads hNorm hComparison _ _ _ _ _ _ _ left right) in compared.
  pose proof (run := staged_certified_singleton Γ ci p c brs d
