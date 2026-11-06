@@ -172,37 +172,18 @@ Definition cofix_guard_rename `{checker_flags} {gc : GuardChecker} {gcc : GuardC
 
 (** ** Raised blocks (TO_REVIEW note 37)
 
-    A raise lifts a domain and changes sorts (and the type annotation of
-    a let-in it crosses), which the skeleton erases, so a
-    raised block of a guarded block is guarded, and it has the same
-    obligations ([guard_obligations_raise]). *)
-Lemma raise_rarg_skeleton n s t t' :
-  raise_rarg n s t = Some t' -> annotation_skeleton t' = annotation_skeleton t.
-Proof.
-  induction t in n, t' |- *; intros h; cbn in h; try discriminate h.
-  - destruct n as [|n].
-    + injection h as <-. reflexivity.
-    + destruct Bool.eqb; [|discriminate h].
-      destruct (raise_rarg n s t2) eqn:e; cbn in h; [|discriminate h].
-      injection h as <-. cbn. now rewrite (IHt2 _ _ e).
-  - destruct (raise_rarg n s t3) eqn:e; cbn in h; [|discriminate h].
-    injection h as <-. cbn. now rewrite (IHt3 _ _ e).
-Qed.
-
-Lemma raise_def_skeleton s d d' :
-  raise_def s d = Some d' -> skeleton_def d' = skeleton_def d.
-Proof.
-  unfold raise_def. destruct (raise_rarg _ _ _) eqn:e; cbn; [|discriminate].
-  intros [= <-]. unfold skeleton_def, map_def_su; cbn.
-  now rewrite (raise_rarg_skeleton _ _ _ _ e).
-Qed.
+    A raise lifts the type of a definition at its root and changes its
+    sort, which the skeleton erases, so a raised block of a guarded block is
+    guarded, and it has the same obligations ([guard_obligations_raise]). *)
+Lemma up_def_skeleton s d : skeleton_def (up_def s d) = skeleton_def d.
+Proof. reflexivity. Qed.
 
 Lemma raised_mfix_skeleton mfix mfix' :
   raised_mfix mfix mfix' -> map skeleton_def mfix = map skeleton_def mfix'.
 Proof.
   induction 1 as [|d d' l l' h _ IH]; cbn; [reflexivity|].
   f_equal; [|exact IH].
-  destruct h as [-> | [s h]]; [reflexivity|]. symmetry. exact (raise_def_skeleton _ _ _ h).
+  destruct h as [-> | [s ->]]; [reflexivity|]. symmetry. exact (up_def_skeleton _ _).
 Qed.
 
 Lemma guard_raise {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect}
