@@ -252,6 +252,17 @@ Fixpoint recursive_frames_agree (ds ds' : mfixpoint) : bool :=
       normal_sort_eqb Σ d.(dsort) d'.(dsort) && recursive_frames_agree ds ds'
   | _, _ => false
   end.
+Fixpoint recursive_frames_relevant (ds ds' : mfixpoint) : bool :=
+  match ds, ds' with
+  | [], [] => true
+  | d :: ds, d' :: ds' =>
+      eqb d.(rarg) d'.(rarg) &&
+      eqb d.(dname).(binder_relevance) d'.(dname).(binder_relevance) &&
+      eqb (relevance_of_sort d.(dsort)) (relevance_of_sort d'.(dsort)) &&
+      recursive_frames_relevant ds ds'
+  | _, _ => false
+  end.
+
 Lemma recursive_frames_head {d d' ds ds'} :
   recursive_frames_agree (d :: ds) (d' :: ds') = true ->
   ∥ definition_metadata (Σ := Σ) d d' ∥.
@@ -5337,6 +5348,186 @@ Lemma recursive_chain_types {Γ ds ds'}
     (compare_sort Σ Conv) Γ ds ds' ∥.
 Proof. exact (recursive_chain_types_at frames htypes htypes' chain). Qed.
 
+(** Blocks whose types are only chain related (TO_REVIEW note 37) are
+    compared through their raised copies: the chains give the conversions of
+    the types lifted to a common upper sort ([cumul_fix_up]). *)
+Lemma chain_mfix_types_up {Γ ds ds'}
+    (htypes : All (fun d => typing Σ Γ d.(dtype) (tSort d.(dsort))) ds)
+    (htypes' : All (fun d => typing Σ Γ d.(dtype) (tSort d.(dsort))) ds')
+    (chain : chain_mfixpoint Σ Γ ds ds') :
+  ∥ All2 (mfix_types_up Σ Γ) ds ds' ×
+    All2 (fun d d' => cumulSpec0 typing Σ (Γ ,,, fix_context ds) Conv d.(dbody) d'.(dbody)
+      (lift0 #|fix_context ds| d.(dtype))) ds ds' ∥.
+Proof.
+  unfold chain_mfixpoint in chain.
+  set (fixc := fix_context ds) in *. clearbody fixc.
+  revert htypes htypes'.
+  induction chain as [|d d' ds0 ds0' [link [body [[rarg] [[annot] _]]]] rest IH];
+    intros htypes htypes'.
+  - exact (sq (All2_nil, All2_nil)).
+  - depelim htypes. depelim htypes'.
+    destruct (IH htypes htypes') as [[r rb]].
+    pose proof wfΣ as [w]. pose proof hNorm as [normalizes].
+    pose proof hInj as [injective]. pose proof hComparison as [heads].
+    rename t into hA, t0 into hB.
+    destruct (EC.chain_upper_conversion w normalizes injective heads link hA hB)
+      as [[c [lc lc']] hU].
+    pose proof (ws := wf_sort_sup (typing_wf_sort w hA) (typing_wf_sort w hB)).
+    destruct (leq_sort_sup_of_common _ c _ _ lc lc') as [l l'].
+    apply sq. split.
+    + exact (All2_cons (ws, (l, (l', (hU _ ws l l', (annot, rarg))))) r).
+    + exact (All2_cons body rb).
+Qed.
+
+(** Context moves along the fix contexts of two blocks whose types are
+    chain related, mirroring [normal_ctx_bridge_fix_context_gen_chain]. *)
+Lemma ctx_moves_fix_context_gen_chain (w : wf Σ) Γ Δ :
+  forall mfix mfix' Θ Θ',
+  EC.ctx_moves (Σ := Σ) (Γ ,,, Θ) (Δ ,,, Θ') ->
+  wf_local Σ (Γ ,,, Θ ,,, PCUICLiftSubst.fix_context_gen #|Θ| mfix) ->
+  wf_local Σ (Δ ,,, Θ' ,,, PCUICLiftSubst.fix_context_gen #|Θ| mfix') ->
+  All2 (fun d d' => Chain Σ Γ d.(dtype) d'.(dtype)) mfix mfix' ->
+  EC.ctx_moves (Σ := Σ) (Γ ,,, Θ ,,, PCUICLiftSubst.fix_context_gen #|Θ| mfix)
+    (Δ ,,, Θ' ,,, PCUICLiftSubst.fix_context_gen #|Θ| mfix').
+Proof.
+  induction mfix as [|d ds ih];
+    intros mfix' Θ Θ' hm hwL hwR hall.
+  - depelim hall. exact hm.
+  - depelim hall.
+    rewrite app_context_fix_context_gen_cons in hwL.
+    rewrite app_context_fix_context_gen_cons in hwR.
+    pose proof (hwdL := wf_local_app_l _ _ _ hwL).
+    pose proof (hwdR := wf_local_app_l _ _ _ hwR).
+    pose proof (hwΓΘ := (All_local_env_tip hwdL).1).
+    pose proof (cty' := chain_weakening_0 w (Γ' := Θ) hwΓΘ c).
+    pose proof (hmStep := EC.ctx_moves_vass_chain w hm hwdL hwdR cty').
+    rewrite !app_context_fix_context_gen_cons.
+    exact (ih l' (Θ ,, vass d.(dname) d.(dsort) (lift0 #|Θ| d.(dtype)))
+      (Θ' ,, vass y.(dname) y.(dsort) (lift0 #|Θ| y.(dtype)))
+      hmStep hwL hwR hall).
+Qed.
+
+Lemma ctx_moves_fix_context_chain (w : wf Σ) Γ mfix mfix' :
+  wf_local Σ (Γ ,,, fix_context mfix) ->
+  wf_local Σ (Γ ,,, fix_context mfix') ->
+  All2 (fun d d' => Chain Σ Γ d.(dtype) d'.(dtype)) mfix mfix' ->
+  EC.ctx_moves (Σ := Σ) (Γ ,,, fix_context mfix) (Γ ,,, fix_context mfix').
+Proof.
+  intros hwL hwR hall.
+  exact (ctx_moves_fix_context_gen_chain w Γ Γ mfix mfix' [] []
+    (EC.ctx_moves_refl (wf_local_app_l _ _ _ hwL)) hwL hwR hall).
+Qed.
+
+(** The right block's bodies, read in the left block's context at the left
+    block's types. *)
+Lemma recursive_right_bodies (w : wf Σ) {Γ mfix mfix'}
+    (hwL : wf_local Σ (Γ ,,, fix_context mfix))
+    (hwR : wf_local Σ (Γ ,,, fix_context mfix'))
+    (chains : All2 (fun d d' => Chain Σ Γ d.(dtype) d'.(dtype)) mfix mfix')
+    (bodies : All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix') Γ) mfix') :
+  All2 (fun d d' => typing Σ (Γ ,,, fix_context mfix) d'.(dbody)
+    (lift0 #|fix_context mfix| d.(dtype))) mfix mfix'.
+Proof.
+  pose proof (moves := ctx_moves_fix_context_chain w Γ mfix mfix' hwL hwR chains).
+  assert (elen : #|fix_context mfix'| = #|fix_context mfix|).
+  { rewrite !fix_context_length. symmetry. exact (All2_length chains). }
+  set (fixc := fix_context mfix) in *. set (fixc' := fix_context mfix') in *.
+  clearbody fixc fixc'.
+  induction chains as [|d d' ds ds' c rest IH]; [constructor|].
+  depelim bodies. constructor; [|exact (IH bodies)].
+  pose proof (hb := unlift_TermTyp o). cbn in hb.
+  pose proof (moved := EC.ctx_moves_typing w moves hb).
+  rewrite elen in moved.
+  pose proof (ch := chain_sym (chain_weakening_0 w (Γ' := fixc) hwL c)).
+  exact (type_chain_with_sortings ch (chain_target_sortings_of w ch) _ moved).
+Qed.
+
+Lemma chain_mfix_assemble {Γ fixc ds ds'}
+    (frames : recursive_frames_relevant ds ds' = true)
+    (chains : All2 (fun d d' => Chain Σ Γ d.(dtype) d'.(dtype)) ds ds')
+    (bodies : All2 (fun d d' => cumulSpec0 typing Σ (Γ ,,, fixc) Conv d.(dbody) d'.(dbody)
+      (lift0 #|fixc| d.(dtype))) ds ds') :
+  All2 (fun d d' =>
+    Chain Σ Γ d.(dtype) d'.(dtype) ×
+    cumulSpec0 typing Σ (Γ ,,, fixc) Conv d.(dbody) d'.(dbody) (lift0 #|fixc| d.(dtype)) ×
+    Box (d.(rarg) = d'.(rarg)) ×
+    Box (eq_binder_annot d.(dname) d'.(dname)) ×
+    Box (relevance_of_sort d.(dsort) = relevance_of_sort d'.(dsort))) ds ds'.
+Proof.
+  revert frames bodies.
+  induction chains as [|d d' ds0 ds0' c rest IH]; intros frames bodies;
+    depelim bodies; [constructor|].
+  cbn [recursive_frames_relevant] in frames.
+  rewrite !andb_true_iff in frames.
+  destruct frames as [[[ra an] so] tail].
+  constructor; [|exact (IH tail bodies)].
+  split; [exact c|split; [exact c0|split; [constructor; exact (eqb_eq _ _ ra)
+    |split; constructor; [exact (eqb_eq _ _ an)|exact (eqb_eq _ _ so)]]]].
+Qed.
+
+Lemma on_def_types_sorted {Γ ds} :
+  All (on_def_type (lift_typing1 (typing Σ)) Γ) ds ->
+  All (fun d => typing Σ Γ d.(dtype) (tSort d.(dsort))) ds.
+Proof. intro h. induction h; constructor; [exact (unlift_TypUniv p)|exact IHh]. Qed.
+
+Definition fix_chain_conversion {Γ mfix mfix' idx idx' T}
+    (eidx : idx' = idx)
+    (ht : ∥ typing Σ Γ (tFix mfix idx) T ∥)
+    (hu : ∥ typing Σ Γ (tFix mfix' idx') T ∥)
+    (chain : ∥ chain_mfixpoint Σ Γ mfix mfix' ∥) :
+    ∥ cumulSpec0 typing Σ Γ Conv (tFix mfix idx) (tFix mfix' idx') T ∥.
+Proof.
+  subst idx'.
+  pose proof wfΣ as [w]. destruct ht as [h]. destruct hu as [h']. destruct chain as [chain].
+  destruct (inversion_tFix (wfΣ := w) h)
+    as [decl [wfΓ [guard [nth [types [bodies [wff obs]]]]]]].
+  destruct (inversion_tFix (wfΣ := w) h')
+    as [decl' [_ [guard' [_ [types' [bodies' [wff' obs']]]]]]].
+  destruct (chain_mfix_types_up (on_def_types_sorted types) (on_def_types_sorted types') chain)
+    as [[ups convs]].
+  apply sq. eapply (conv_retarget (wfΣ := w)); [|exact h].
+  exact (fix_up_assembly Σ w Γ mfix mfix' idx decl nth wfΓ guard guard' types bodies
+    types' bodies' wff wff' obs obs' ups convs).
+Qed.
+
+Definition cofix_chain_conversion {Γ mfix mfix' idx idx' T}
+    (eidx : idx' = idx)
+    (ht : ∥ typing Σ Γ (tCoFix mfix idx) T ∥)
+    (hu : ∥ typing Σ Γ (tCoFix mfix' idx') T ∥)
+    (chain : ∥ chain_mfixpoint Σ Γ mfix mfix' ∥) :
+    ∥ cumulSpec0 typing Σ Γ Conv (tCoFix mfix idx) (tCoFix mfix' idx') T ∥.
+Proof.
+  subst idx'.
+  pose proof wfΣ as [w]. destruct ht as [h]. destruct hu as [h']. destruct chain as [chain].
+  destruct (inversion_tCoFix (wfΣ := w) h)
+    as [decl [wfΓ [guard [nth [types [bodies wff]]]]]].
+  destruct (inversion_tCoFix (wfΣ := w) h')
+    as [decl' [_ [guard' [_ [types' [bodies' wff']]]]]].
+  destruct (chain_mfix_types_up (on_def_types_sorted types) (on_def_types_sorted types') chain)
+    as [[ups convs]].
+  apply sq. eapply (conv_retarget (wfΣ := w)); [|exact h].
+  exact (cofix_up_assembly Σ w Γ mfix mfix' idx decl nth wfΓ guard guard' types bodies
+    types' bodies' wff wff' ups convs).
+Qed.
+
+Lemma recursive_fix_chain_agreement {Γ ds ds' idx idx'} (eidx : idx' = idx)
+    (agreement : ∥ declarative_neutral_agree Σ Γ (tFix ds idx) (tFix ds' idx') ∥) :
+  ∥ chain_mfixpoint Σ Γ ds ds' ∥.
+Proof.
+  subst idx'. destruct agreement as [agreement].
+  destruct (declarative_neutral_fix_left agreement) as [other [same relation]].
+  noconf same. exact (sq relation).
+Qed.
+
+Lemma recursive_cofix_chain_agreement {Γ ds ds' idx idx'} (eidx : idx' = idx)
+    (agreement : ∥ declarative_neutral_agree Σ Γ (tCoFix ds idx) (tCoFix ds' idx') ∥) :
+  ∥ chain_mfixpoint Σ Γ ds ds' ∥.
+Proof.
+  subst idx'. destruct agreement as [agreement].
+  destruct (declarative_neutral_cofix_left agreement) as [other [same relation]].
+  noconf same. exact (sq relation).
+Qed.
+
 Lemma recursive_fix_agreement {Γ ds ds' idx idx'} (eidx : idx' = idx)
     (frames : recursive_frames_agree ds ds' = true)
     (htypes : ∥ All (on_def_type (lift_typing1 (typing Σ)) Γ) ds ∥)
@@ -7538,6 +7729,20 @@ Proof.
     (ex_intro _ d (conj (or_introl eq_refl) (or_introl shape)))) as [child [represented' lower]].
   exists child. split; [exact represented'|]. unfold comparison_certificate_lt in *.
   exact (Nat.lt_trans _ _ _ lower smaller).
+Qed.
+
+Lemma retained_mfix_type_cert parent Γ Ξ d ds
+    (covered : retained_mfix_covered parent Γ Ξ (d :: ds))
+    certificate (represented : view_problem_represents parent certificate) :
+  exists nty (ty : C.deep_type Σ Γ d.(dtype) nty d.(dsort)),
+    comparison_certificate_lt (pack_comparison_certificate ty) certificate.
+Proof.
+  destruct (covered certificate represented) as [n [walk smaller]].
+  unfold C.deep_mfix in walk. depelim walk. exists nty, walk1.
+  unfold comparison_certificate_lt in *. eapply Nat.lt_trans; [|exact smaller].
+  apply comparison_certificate_child_smaller. unfold comparison_certificate_child.
+  cbv beta iota zeta delta [pack_comparison_certificate comparison_certificate_children].
+  cbn [List.In]. auto.
 Qed.
 
 Lemma retained_mfix_body_lower parent Γ Ξ d ds q
@@ -11136,17 +11341,6 @@ Defined.
 
 (** Neutral agreement relates definitions' and predicates' sorts by relevance
     only (TO_REVIEW note 37), so the metadata filter checks no more. *)
-Fixpoint recursive_frames_relevant (ds ds' : mfixpoint) : bool :=
-  match ds, ds' with
-  | [], [] => true
-  | d :: ds, d' :: ds' =>
-      eqb d.(rarg) d'.(rarg) &&
-      eqb d.(dname).(binder_relevance) d'.(dname).(binder_relevance) &&
-      eqb (relevance_of_sort d.(dsort)) (relevance_of_sort d'.(dsort)) &&
-      recursive_frames_relevant ds ds'
-  | _, _ => false
-  end.
-
 Lemma recursive_frames_conversion Γ ds ds'
     (related : chain_mfixpoint Σ Γ ds ds') : recursive_frames_relevant ds ds' = true.
 Proof.
@@ -14085,244 +14279,6 @@ Defined.
     head and assigned-type reduction, guards, and supported component walks.
     The remaining congruence uses the retained attempt with the accumulated
     guard cache. *)
-Section OriginRecursiveDefinitions.
-Context (parent : origin_view_problem) (Γ Δ : context)
-  (supported : origin_forest_supported parent)
-  (leftSupported : view_problem_supported parent.(origin_request))
-  (rightSupported : view_problem_supported (origin_problem parent.(request_origin)))
-  (later : forall child, origin_forest_lt child parent -> option (retained_view_result child.(origin_request))).
-Section Types.
-Context (Ξ Ξ' : context) (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥).
-Fixpoint try_origin_def_types (ds ds' : mfixpoint)
-    (covered : retained_mfix_covered parent.(origin_request) Γ Ξ ds)
-    (ownCovered : retained_mfix_covered (origin_problem parent.(request_origin)) Δ Ξ' ds')
-    (frames : recursive_frames_agree ds ds' = true)
-    (htypes : ∥ All (on_def_type (lift_typing1 (typing Σ)) Γ) ds ∥)
-    (htypes' : ∥ All (on_def_type (lift_typing1 (typing Σ)) Γ) ds' ∥)
-    (ownTypes : ∥ All (on_def_type (lift_typing1 (typing Σ)) Δ) ds' ∥)
-    {struct ds} :
-    option ((∥ definition_type_relation Γ ds ds' ∥
-    + (conversion_error * (∥ All2 (fun d d' =>
-        cumulSpec0 typing Σ Γ Conv d.(dtype) d'.(dtype) (tSort d.(dsort)))
-        ds ds' ∥ -> False)))).
-Proof.
-  destruct ds as [|d ds]; destruct ds' as [|d' ds'].
-  - exact (Some (inl (sq All2_nil))).
-  - discriminate frames.
-  - discriminate frames.
-  - pose proof (ehead := recursive_frames_head frames).
-    pose proof (etail := recursive_frames_tail frames).
-    pose proof (htype := def_type_typing (head_squash htypes).1).
-    pose proof (htype' := def_type_typing (head_squash htypes').1).
-    pose (q := {| problem_context := Γ; problem_left := d.(dtype); problem_right := d'.(dtype);
-      problem_type := tSort d.(dsort); problem_sort := Sort.super d.(dsort); problem_kind := CompareValue;
-      problem_left_typed := htype; problem_right_typed := def_type_moved wfΣ ehead htype htype';
-      problem_type_sorted := def_sort_typing wfΣ htype |}).
-    pose (ownType := def_type_typing (head_squash ownTypes).1).
-    pose (origin := @Build_view_problem_origin q Δ (tSort d'.(dsort)) (Sort.super d'.(dsort))
-      ownType (def_sort_typing wfΣ ownType) contexts (origin_sorts_super (origin_sorts_eqb (recursive_frames_sorts frames)))).
-    pose (child := {| origin_request := q; request_origin := origin |}).
-    assert (lower : origin_forest_lt child parent).
-    { apply (origin_forest_components_lower child parent supported).
-      - exact (retained_mfix_type_lower parent.(origin_request) Γ Ξ d ds q leftSupported covered eq_refl).
-      - exact (retained_mfix_type_lower (origin_problem parent.(request_origin)) Δ Ξ' d' ds'
-          (origin_problem origin) rightSupported ownCovered eq_refl). }
-    destruct (option_map (retained_value_decision q eq_refl) (later child lower)) as [attempt_component_0|]; [|exact None].
-    destruct attempt_component_0
-      as [conv|e no];
-      [|exact (Some (inr (e, fun block => no (all2_head_squash block).1)))].
-    destruct (try_origin_def_types ds ds'
-      (retained_mfix_tail _ _ _ _ _ covered) (retained_mfix_tail _ _ _ _ _ ownCovered)
-      etail (head_squash htypes).2 (head_squash htypes').2 (head_squash ownTypes).2) as [attempt_component_1|]; [|exact None].
-    destruct attempt_component_1 as [rest|[etail' no]];
-      [|exact (Some (inr (etail', fun block => no (all2_head_squash block).2)))].
-    refine (Some (inl _)).
-    destruct (def_type_relation ehead conv (def_type_moved wfΣ ehead htype htype')) as [c].
-    destruct rest as [r].
-    exact (sq (All2_cons c r)).
-Defined.
-
-End Types.
-Section Bodies.
-Context (mfix mfix' : mfixpoint)
-  (ccfix : ∥ cumul_ctx Σ (Γ ,,, fix_context mfix) (Γ ,,, fix_context mfix') ∥)
-  (hwfix : ∥ wf_local Σ (Γ ,,, fix_context mfix) ∥)
-  (elen : #|fix_context mfix'| = #|fix_context mfix|)
-  (bodyContexts : ∥ EC.ctx_moves (Σ := Σ) (Γ ,,, fix_context mfix) (Δ ,,, fix_context mfix') ∥).
-Fixpoint try_origin_def_bodies (ds ds' : mfixpoint)
-    (covered : retained_mfix_covered parent.(origin_request) Γ (fix_context mfix) ds)
-    (ownCovered : retained_mfix_covered (origin_problem parent.(request_origin)) Δ (fix_context mfix') ds')
-    (frames : recursive_frames_agree ds ds' = true)
-    (relation : ∥ definition_type_relation Γ ds ds' ∥)
-    (htypes : ∥ All (on_def_type (lift_typing1 (typing Σ)) Γ) ds ∥)
-    (hbodies : ∥ All (on_def_body (lift_typing1 (typing Σ))
-      (fix_context mfix) Γ) ds ∥)
-    (hbodies' : ∥ All (on_def_body (lift_typing1 (typing Σ))
-      (fix_context mfix') Γ) ds' ∥)
-    (ownTypes : ∥ All (on_def_type (lift_typing1 (typing Σ)) Δ) ds' ∥)
-    (ownBodies : ∥ All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix') Δ) ds' ∥)
-    {struct ds} :
-    option ((∥ definition_body_relation Γ mfix ds ds' ∥
-    + (conversion_error * (∥ All2 (fun d d' =>
-        cumulSpec0 typing Σ (Γ ,,, fix_context mfix) Conv d.(dbody) d'.(dbody)
-          (lift0 #|fix_context mfix| d.(dtype))) ds ds' ∥ -> False)))).
-Proof.
-  destruct ds as [|d ds]; destruct ds' as [|d' ds'].
-  - exact (Some (inl (sq All2_nil))).
-  - discriminate frames.
-  - discriminate frames.
-  - pose proof (ehead := recursive_frames_head frames).
-    pose proof (etail := recursive_frames_tail frames).
-    pose proof (htype := def_type_typing (head_squash htypes).1).
-    pose proof (hbody := def_body_typing (head_squash hbodies).1).
-    pose proof (types := map_squash (fun x => x.1)
-      (all2_head_squash relation).1).
-    pose (q := {| problem_context := Γ ,,, fix_context mfix;
-      problem_left := d.(dbody); problem_right := d'.(dbody);
-      problem_type := lift0 #|fix_context mfix| d.(dtype); problem_sort := d.(dsort);
-      problem_kind := CompareValue; problem_left_typed := hbody;
-      problem_right_typed := def_body_moved wfΣ ehead ccfix hwfix elen htype hbody types
-        (def_body_typing (head_squash hbodies').1);
-      problem_type_sorted := def_lifted_sorting wfΣ hbody htype |}).
-    pose (ownBody := def_body_typing (head_squash ownBodies).1).
-    pose (ownType := def_type_typing (head_squash ownTypes).1).
-    pose (origin := @Build_view_problem_origin q (Δ ,,, fix_context mfix')
-      (lift0 #|fix_context mfix'| d'.(dtype)) d'.(dsort)
-      ownBody (def_lifted_sorting wfΣ ownBody ownType) bodyContexts (origin_sorts_compare (origin_sorts_eqb (recursive_frames_sorts frames)))).
-    pose (child := {| origin_request := q; request_origin := origin |}).
-    assert (lower : origin_forest_lt child parent).
-    { apply (origin_forest_components_lower child parent supported).
-      - exact (retained_mfix_body_lower parent.(origin_request) Γ (fix_context mfix) d ds q
-          leftSupported covered eq_refl).
-      - exact (retained_mfix_body_lower (origin_problem parent.(request_origin)) Δ (fix_context mfix') d' ds'
-          (origin_problem origin) rightSupported ownCovered eq_refl). }
-    destruct (option_map (retained_value_decision q eq_refl) (later child lower)) as [attempt_component_0|]; [|exact None].
-    destruct attempt_component_0 as [conv|e no];
-      [|exact (Some (inr (e, fun block => no (all2_head_squash block).1)))].
-    destruct (try_origin_def_bodies ds ds'
-      (retained_mfix_tail _ _ _ _ _ covered) (retained_mfix_tail _ _ _ _ _ ownCovered)
-      etail (all2_head_squash relation).2 (head_squash htypes).2
-      (head_squash hbodies).2 (head_squash hbodies').2 (head_squash ownTypes).2 (head_squash ownBodies).2) as [attempt_component_1|]; [|exact None].
-    destruct attempt_component_1 as [rest|[etail' no]];
-      [|exact (Some (inr (etail', fun block => no (all2_head_squash block).2)))].
-    refine (Some (inl _)).
-    destruct (def_comparison_types ehead types conv) as [c].
-    destruct rest as [r].
-    exact (sq (All2_cons c r)).
-Defined.
-
-End Bodies.
-End OriginRecursiveDefinitions.
-
-Definition try_origin_recursive_definitions (parent : origin_view_problem) Γ Δ ds ds'
-    (supported : origin_forest_supported parent)
-    (later : forall child, origin_forest_lt child parent -> option (retained_view_result child.(origin_request)))
-    (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥)
-    (covered : retained_mfix_covered parent.(origin_request) Γ (fix_context ds) ds)
-    (ownCovered : retained_mfix_covered (origin_problem parent.(request_origin)) Δ (fix_context ds') ds')
-    (frames : recursive_frames_agree ds ds' = true)
-    (hwfix : ∥ wf_local Σ (Γ ,,, fix_context ds) ∥)
-    (hwfix' : ∥ wf_local Σ (Γ ,,, fix_context ds') ∥)
-    (htypes : ∥ All (on_def_type (lift_typing1 (typing Σ)) Γ) ds ∥)
-    (htypes' : ∥ All (on_def_type (lift_typing1 (typing Σ)) Γ) ds' ∥)
-    (hbodies : ∥ All (on_def_body (lift_typing1 (typing Σ)) (fix_context ds) Γ) ds ∥)
-    (hbodies' : ∥ All (on_def_body (lift_typing1 (typing Σ)) (fix_context ds') Γ) ds' ∥)
-    (ownTypes : ∥ All (on_def_type (lift_typing1 (typing Σ)) Δ) ds' ∥)
-    (ownBodies : ∥ All (on_def_body (lift_typing1 (typing Σ)) (fix_context ds') Δ) ds' ∥) :
-    option ((∥ cumul_mfixpoint (fun Ξ t u A => cumulSpec0 typing Σ Ξ Conv t u A)
-      (compare_sort Σ Conv) Γ ds ds' ∥) +
-    (conversion_error * (∥ cumul_mfixpoint (fun Ξ t u A => cumulSpec0 typing Σ Ξ Conv t u A)
-      (compare_sort Σ Conv) Γ ds ds' ∥ -> False))).
-Proof.
- assert (leftSupported : view_problem_supported parent.(origin_request)).
- { destruct supported as [[cert [l [r [eq [hl hr]]]]]]. exact (sq (existT _ l hl)). }
- assert (rightSupported : view_problem_supported (origin_problem parent.(request_origin))).
- { destruct supported as [[cert [l [r [eq [hl hr]]]]]]. exact (sq (existT _ r hr)). }
- destruct (try_origin_def_types parent Γ Δ supported leftSupported rightSupported later
-   (fix_context ds) (fix_context ds') contexts ds ds' covered ownCovered frames htypes htypes' ownTypes)
-   as [[relation|[error no]]|]; [| |exact None].
- 2: { exact (Some (inr (error, fun block => no (map_squash
-        (fun r => All2_impl r (fun d d' c => c.1)) block)))). }
- pose (cc := recursive_contexts_conv wfΣ hwfix relation).
- assert (bodyContexts : ∥ EC.ctx_moves (Σ := Σ) (Γ ,,, fix_context ds) (Δ ,,, fix_context ds') ∥).
- { destruct cc as [cc].
-   pose proof (origin_contexts_same_extension (fix_context ds') contexts hwfix') as [extended].
-   destruct hwfix as [hwfix]. destruct hwfix' as [hwfix']. destruct wfΣ as [w]. apply sq.
-   exact (EC.ctx_moves_trans (EC.ctx_moves_of_conv w hwfix hwfix' cc) extended). }
- assert (ccumul : ∥ cumul_ctx Σ (Γ ,,, fix_context ds) (Γ ,,, fix_context ds') ∥).
- { destruct cc as [cc]. exact (sq (conv_ctx_cumul_ctx cc)). }
- destruct (try_origin_def_bodies parent Γ Δ supported leftSupported rightSupported later ds ds'
-   ccumul hwfix (recursive_frames_length frames) bodyContexts ds ds' covered ownCovered
-   frames relation htypes hbodies hbodies' ownTypes ownBodies) as [[defs|[error no]]|]; [| |exact None].
- - exact (Some (inl defs)).
- - exact (Some (inr (error, fun block => no (map_squash
-      (fun r => All2_impl r (fun d d' c => c.2.1)) block)))).
-Defined.
-
-Definition try_origin_recursive_block (parent : origin_view_problem)
-    Γ Δ ds ds' args args'
-    (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥)
-    (covered : recursive_walks_covered parent.(origin_request) Γ ds args)
-    (ownCovered : recursive_walks_covered (origin_problem parent.(request_origin)) Δ ds' args')
-    (supported : origin_forest_supported parent)
-    (later : forall child, origin_forest_lt child parent -> option (retained_view_result child.(origin_request))) :
-    forall t u A s R sr, ∥ typing Σ Γ t A ∥ -> ∥ typing Σ Γ u A ∥ ->
-      ∥ typing Σ Γ A (tSort s) ∥ -> ∥ typing Σ Δ u R ∥ -> ∥ typing Σ Δ R (tSort sr) ∥ ->
-      option (recursive_comparison_result Γ t u A).
-Proof.
- intros t u A s R sr ht hu hAs own ownSort.
- destruct (reject_neutral_metadata Γ t u) as [[error no]|];
-   [exact (Some (inr (error, no)))|].
- refine (match t as t0, u as u0 return
-   ∥ typing Σ Γ t0 A ∥ -> ∥ typing Σ Γ u0 A ∥ -> ∥ typing Σ Δ u0 R ∥ ->
-   option (recursive_comparison_result Γ t0 u0 A) with
- | tFix block idx, tFix block' idx' => fun ht hu own => _
- | tCoFix block idx, tCoFix block' idx' => fun ht hu own => _
- | _, _ => fun _ _ _ => None end ht hu own).
- - destruct (eqb idx' idx) eqn:indices; [|exact None].
-   destruct (recursive_frames_agree block block') eqn:frames; [|exact None].
-   destruct (eqb (tFix block 0) (tFix ds 0)) eqn:sameL; [|exact None].
-   destruct (eqb (tFix block' 0) (tFix ds' 0)) eqn:sameR; [|exact None].
-   assert (eidx : idx' = idx) by exact (eqb_eq _ _ indices).
-   assert (sameBlock : block = ds).
-   { pose proof (eqb_eq _ _ sameL) as e. noconf e. reflexivity. }
-   assert (sameBlock' : block' = ds').
-   { pose proof (eqb_eq _ _ sameR) as e. noconf e. reflexivity. }
-   assert (defs : retained_mfix_covered parent.(origin_request) Γ (fix_context block) block).
-   { intros cert rep. rewrite sameBlock. exact (proj1 (covered cert rep)). }
-   assert (ownDefs : retained_mfix_covered (origin_problem parent.(request_origin)) Δ (fix_context block') block').
-   { intros cert rep. rewrite sameBlock'. exact (proj1 (ownCovered cert rep)). }
-   destruct (try_origin_recursive_definitions parent Γ Δ block block' supported later contexts defs ownDefs frames
-     (fix_block_context_wf wfΣ ht) (fix_block_context_wf wfΣ hu)
-     (map_squash fst (fix_block_data wfΣ ht)) (map_squash fst (fix_block_data wfΣ hu))
-     (map_squash snd (fix_block_data wfΣ ht)) (map_squash snd (fix_block_data wfΣ hu))
-     (map_squash fst (fix_block_data wfΣ own)) (map_squash snd (fix_block_data wfΣ own)))
-     as [[related|[error no]]|]; [| |exact None].
-   + exact (Some (inl (fix_conversion wfΣ eidx ht hu related))).
-   + exact (Some (inr (error, fun agreement => no (recursive_fix_agreement eidx frames (map_squash fst (fix_block_data wfΣ ht)) (map_squash fst (fix_block_data wfΣ hu)) agreement)))).
- - destruct (eqb idx' idx) eqn:indices; [|exact None].
-   destruct (recursive_frames_agree block block') eqn:frames; [|exact None].
-   destruct (eqb (tFix block 0) (tFix ds 0)) eqn:sameL; [|exact None].
-   destruct (eqb (tFix block' 0) (tFix ds' 0)) eqn:sameR; [|exact None].
-   assert (eidx : idx' = idx) by exact (eqb_eq _ _ indices).
-   assert (sameBlock : block = ds).
-   { pose proof (eqb_eq _ _ sameL) as e. noconf e. reflexivity. }
-   assert (sameBlock' : block' = ds').
-   { pose proof (eqb_eq _ _ sameR) as e. noconf e. reflexivity. }
-   assert (defs : retained_mfix_covered parent.(origin_request) Γ (fix_context block) block).
-   { intros cert rep. rewrite sameBlock. exact (proj1 (covered cert rep)). }
-   assert (ownDefs : retained_mfix_covered (origin_problem parent.(request_origin)) Δ (fix_context block') block').
-   { intros cert rep. rewrite sameBlock'. exact (proj1 (ownCovered cert rep)). }
-   destruct (try_origin_recursive_definitions parent Γ Δ block block' supported later contexts defs ownDefs frames
-     (cofix_block_context_wf wfΣ ht) (cofix_block_context_wf wfΣ hu)
-     (map_squash fst (cofix_block_data wfΣ ht)) (map_squash fst (cofix_block_data wfΣ hu))
-     (map_squash snd (cofix_block_data wfΣ ht)) (map_squash snd (cofix_block_data wfΣ hu))
-     (map_squash fst (cofix_block_data wfΣ own)) (map_squash snd (cofix_block_data wfΣ own)))
-     as [[related|[error no]]|]; [| |exact None].
-   + exact (Some (inl (cofix_conversion wfΣ eidx ht hu related))).
-   + exact (Some (inr (error, fun agreement => no (recursive_cofix_agreement eidx frames (map_squash fst (cofix_block_data wfΣ ht)) (map_squash fst (cofix_block_data wfΣ hu)) agreement)))).
-Defined.
-
 Lemma positive_whnf_context_conversion {Γ Δ t A s}
  (typed : ∥ typing Σ Γ t A ∥) (sorted : ∥ typing Σ Γ A (tSort s) ∥)
  (head : ∥ TypingCertificates.whnf Σ Γ t ∥)
@@ -14822,6 +14778,232 @@ Proof.
   exact (el_dispatch st below wX (el_common_whnf st wY) recurse).
 Defined.
 End ElCompare.
+
+(** The recursive blocks of a request and its origin compare their types up
+    to lifts, by the chain comparison, and their bodies at the left block's
+    types (TO_REVIEW note 37). *)
+Section OriginRecursiveChains.
+Context (parent : origin_view_problem) (Γ Δ : context)
+  (supported : origin_forest_supported parent)
+  (leftSupported : view_problem_supported parent.(origin_request))
+  (rightSupported : view_problem_supported (origin_problem parent.(request_origin)))
+  (later : forall child, origin_forest_lt child parent -> option (retained_view_result child.(origin_request))).
+Section Types.
+Context (Ξ Ξ' : context) (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥).
+Fixpoint try_origin_def_chains (ds ds' : mfixpoint)
+    (covered : retained_mfix_covered parent.(origin_request) Γ Ξ ds)
+    (ownCovered : retained_mfix_covered (origin_problem parent.(request_origin)) Δ Ξ' ds')
+    (frames : recursive_frames_relevant ds ds' = true)
+    (htypes : ∥ All (on_def_type (lift_typing1 (typing Σ)) Γ) ds ∥)
+    (ownTypes : ∥ All (on_def_type (lift_typing1 (typing Σ)) Δ) ds' ∥)
+    {struct ds} :
+    option ((∥ All2 (fun d d' => Chain Σ Γ d.(dtype) d'.(dtype)) ds ds' ∥)
+    + (conversion_error * (∥ All2 (fun d d' => Chain Σ Γ d.(dtype) d'.(dtype)) ds ds' ∥ -> False))).
+Proof.
+  destruct ds as [|d ds]; destruct ds' as [|d' ds'].
+  - exact (Some (inl (sq All2_nil))).
+  - discriminate frames.
+  - discriminate frames.
+  - assert (etail : recursive_frames_relevant ds ds' = true).
+    { cbn [recursive_frames_relevant] in frames.
+      apply andb_true_iff in frames as [_ frames]. exact frames. }
+    pose (st := {| el_context := Γ; el_own := Δ; el_left := d.(dtype); el_right := d'.(dtype);
+      el_left_sort := d.(dsort); el_right_sort := d'.(dsort);
+      el_left_typed := def_type_typing (head_squash htypes).1;
+      el_own_typed := def_type_typing (head_squash ownTypes).1;
+      el_contexts := contexts |}).
+    assert (below : el_below st parent).
+    { intros certs [l [r [-> [hl hr]]]].
+      destruct (retained_mfix_type_cert _ _ _ d ds covered _ hl) as [nA [cA smallA]].
+      destruct (retained_mfix_type_cert _ _ _ d' ds' ownCovered _ hr) as [nA' [cA' smallA']].
+      exists [pack_comparison_certificate cA; pack_comparison_certificate cA']. split.
+      - exists nA, nA', cA, cA'. reflexivity.
+      - unfold comparison_forest_lt, comparison_certificate_lt in *.
+        cbn [comparison_forest_size]. rewrite !Nat.add_0_r.
+        exact (Nat.add_lt_mono _ _ _ _ smallA smallA'). }
+    destruct (el_compare (fun _ _ _ _ _ _ _ _ => None) parent supported later st below
+      (supported_retained_forest_request_well_founded el_represents st))
+      as [[chain|e no]|]; [| |exact None].
+    2: exact (Some (inr (e, fun block => no (all2_head_squash block).1))).
+    destruct (try_origin_def_chains ds ds'
+      (retained_mfix_tail _ _ _ _ _ covered) (retained_mfix_tail _ _ _ _ _ ownCovered)
+      etail (head_squash htypes).2 (head_squash ownTypes).2)
+      as [[rest|[e' no']]|]; [| |exact None].
+    + refine (Some (inl _)). destruct chain as [c], rest as [r]. exact (sq (All2_cons c r)).
+    + exact (Some (inr (e', fun block => no' (all2_head_squash block).2))).
+Defined.
+End Types.
+
+Section Bodies.
+Context (mfix mfix' : mfixpoint)
+  (bodyContexts : ∥ EC.ctx_moves (Σ := Σ) (Γ ,,, fix_context mfix) (Δ ,,, fix_context mfix') ∥).
+Fixpoint try_origin_def_chain_bodies (ds ds' : mfixpoint)
+    (covered : retained_mfix_covered parent.(origin_request) Γ (fix_context mfix) ds)
+    (ownCovered : retained_mfix_covered (origin_problem parent.(request_origin)) Δ (fix_context mfix') ds')
+    (frames : recursive_frames_relevant ds ds' = true)
+    (htypes : ∥ All (on_def_type (lift_typing1 (typing Σ)) Γ) ds ∥)
+    (hbodies : ∥ All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix) Γ) ds ∥)
+    (rightBodies : ∥ All2 (fun d d' => typing Σ (Γ ,,, fix_context mfix) d'.(dbody)
+      (lift0 #|fix_context mfix| d.(dtype))) ds ds' ∥)
+    (ownTypes : ∥ All (on_def_type (lift_typing1 (typing Σ)) Δ) ds' ∥)
+    (ownBodies : ∥ All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix') Δ) ds' ∥)
+    {struct ds} :
+    option ((∥ All2 (fun d d' =>
+        cumulSpec0 typing Σ (Γ ,,, fix_context mfix) Conv d.(dbody) d'.(dbody)
+          (lift0 #|fix_context mfix| d.(dtype))) ds ds' ∥)
+    + (conversion_error * (∥ All2 (fun d d' =>
+        cumulSpec0 typing Σ (Γ ,,, fix_context mfix) Conv d.(dbody) d'.(dbody)
+          (lift0 #|fix_context mfix| d.(dtype))) ds ds' ∥ -> False))).
+Proof.
+  destruct ds as [|d ds]; destruct ds' as [|d' ds'].
+  - exact (Some (inl (sq All2_nil))).
+  - discriminate frames.
+  - discriminate frames.
+  - pose proof frames as frames0.
+    cbn [recursive_frames_relevant] in frames0.
+    rewrite !andb_true_iff in frames0.
+    destruct frames0 as [[[_ _] esorts] etail].
+    pose proof (eqb_eq _ _ esorts) as erel.
+    pose proof (htype := def_type_typing (head_squash htypes).1).
+    pose proof (hbody := def_body_typing (head_squash hbodies).1).
+    pose (q := {| problem_context := Γ ,,, fix_context mfix;
+      problem_left := d.(dbody); problem_right := d'.(dbody);
+      problem_type := lift0 #|fix_context mfix| d.(dtype); problem_sort := d.(dsort);
+      problem_kind := CompareValue; problem_left_typed := hbody;
+      problem_right_typed := (all2_head_squash rightBodies).1;
+      problem_type_sorted := def_lifted_sorting wfΣ hbody htype |}).
+    pose (ownBody := def_body_typing (head_squash ownBodies).1).
+    pose (ownType := def_type_typing (head_squash ownTypes).1).
+    pose (origin := @Build_view_problem_origin q (Δ ,,, fix_context mfix')
+      (lift0 #|fix_context mfix'| d'.(dtype)) d'.(dsort)
+      ownBody (def_lifted_sorting wfΣ ownBody ownType) bodyContexts erel).
+    pose (child := {| origin_request := q; request_origin := origin |}).
+    assert (lower : origin_forest_lt child parent).
+    { apply (origin_forest_components_lower child parent supported).
+      - exact (retained_mfix_body_lower parent.(origin_request) Γ (fix_context mfix) d ds q
+          leftSupported covered eq_refl).
+      - exact (retained_mfix_body_lower (origin_problem parent.(request_origin)) Δ (fix_context mfix') d' ds'
+          (origin_problem origin) rightSupported ownCovered eq_refl). }
+    destruct (option_map (retained_value_decision q eq_refl) (later child lower))
+      as [[conv|e no]|]; [| |exact None].
+    2: exact (Some (inr (e, fun block => no (all2_head_squash block).1))).
+    destruct (try_origin_def_chain_bodies ds ds'
+      (retained_mfix_tail _ _ _ _ _ covered) (retained_mfix_tail _ _ _ _ _ ownCovered)
+      etail (head_squash htypes).2 (head_squash hbodies).2 (all2_head_squash rightBodies).2
+      (head_squash ownTypes).2 (head_squash ownBodies).2)
+      as [[rest|[e' no']]|]; [| |exact None].
+    + refine (Some (inl _)). destruct conv as [c], rest as [r]. exact (sq (All2_cons c r)).
+    + exact (Some (inr (e', fun block => no' (all2_head_squash block).2))).
+Defined.
+End Bodies.
+End OriginRecursiveChains.
+
+Definition try_origin_recursive_chains (parent : origin_view_problem) Γ Δ ds ds'
+    (supported : origin_forest_supported parent)
+    (later : forall child, origin_forest_lt child parent -> option (retained_view_result child.(origin_request)))
+    (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥)
+    (covered : retained_mfix_covered parent.(origin_request) Γ (fix_context ds) ds)
+    (ownCovered : retained_mfix_covered (origin_problem parent.(request_origin)) Δ (fix_context ds') ds')
+    (frames : recursive_frames_relevant ds ds' = true)
+    (hwfix : ∥ wf_local Σ (Γ ,,, fix_context ds) ∥)
+    (hwfix' : ∥ wf_local Σ (Γ ,,, fix_context ds') ∥)
+    (htypes : ∥ All (on_def_type (lift_typing1 (typing Σ)) Γ) ds ∥)
+    (hbodies : ∥ All (on_def_body (lift_typing1 (typing Σ)) (fix_context ds) Γ) ds ∥)
+    (hbodies' : ∥ All (on_def_body (lift_typing1 (typing Σ)) (fix_context ds') Γ) ds' ∥)
+    (ownTypes : ∥ All (on_def_type (lift_typing1 (typing Σ)) Δ) ds' ∥)
+    (ownBodies : ∥ All (on_def_body (lift_typing1 (typing Σ)) (fix_context ds') Δ) ds' ∥) :
+    option (∥ chain_mfixpoint Σ Γ ds ds' ∥ +
+      (conversion_error * (∥ chain_mfixpoint Σ Γ ds ds' ∥ -> False))).
+Proof.
+ assert (leftSupported : view_problem_supported parent.(origin_request)).
+ { destruct supported as [[cert [l [r [eq [hl hr]]]]]]. exact (sq (existT _ l hl)). }
+ assert (rightSupported : view_problem_supported (origin_problem parent.(request_origin))).
+ { destruct supported as [[cert [l [r [eq [hl hr]]]]]]. exact (sq (existT _ r hr)). }
+ destruct (try_origin_def_chains parent Γ Δ supported later
+   (fix_context ds) (fix_context ds') contexts ds ds' covered ownCovered frames htypes ownTypes)
+   as [[chains|[error no]]|]; [| |exact None].
+ 2: { exact (Some (inr (error, fun block => no (map_squash
+        (fun r => All2_impl r (fun d d' c => c.1)) block)))). }
+ assert (bodyContexts : ∥ EC.ctx_moves (Σ := Σ) (Γ ,,, fix_context ds) (Δ ,,, fix_context ds') ∥).
+ { pose proof (origin_contexts_same_extension (fix_context ds') contexts hwfix') as [extended].
+   pose proof wfΣ as [w]. destruct chains as [ch], hwfix as [hl], hwfix' as [hr]. apply sq.
+   exact (EC.ctx_moves_trans (ctx_moves_fix_context_chain w Γ ds ds' hl hr ch) extended). }
+ assert (rightBodies : ∥ All2 (fun d d' => typing Σ (Γ ,,, fix_context ds) d'.(dbody)
+     (lift0 #|fix_context ds| d.(dtype))) ds ds' ∥).
+ { pose proof wfΣ as [w]. destruct chains as [ch], hwfix as [hl], hwfix' as [hr],
+     hbodies' as [b']. exact (sq (recursive_right_bodies w hl hr ch b')). }
+ destruct (try_origin_def_chain_bodies parent Γ Δ supported leftSupported rightSupported later
+   ds ds' bodyContexts ds ds' covered ownCovered frames htypes hbodies rightBodies
+   ownTypes ownBodies) as [[bodies|[error no]]|]; [| |exact None].
+ - refine (Some (inl _)). destruct chains as [ch], bodies as [b]. apply sq.
+   exact (chain_mfix_assemble frames ch b).
+ - exact (Some (inr (error, fun block => no (map_squash
+      (fun r => All2_impl r (fun d d' c => c.2.1)) block)))).
+Defined.
+
+Definition try_origin_recursive_block (parent : origin_view_problem)
+    Γ Δ ds ds' args args'
+    (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥)
+    (covered : recursive_walks_covered parent.(origin_request) Γ ds args)
+    (ownCovered : recursive_walks_covered (origin_problem parent.(request_origin)) Δ ds' args')
+    (supported : origin_forest_supported parent)
+    (later : forall child, origin_forest_lt child parent -> option (retained_view_result child.(origin_request))) :
+    forall t u A s R sr, ∥ typing Σ Γ t A ∥ -> ∥ typing Σ Γ u A ∥ ->
+      ∥ typing Σ Γ A (tSort s) ∥ -> ∥ typing Σ Δ u R ∥ -> ∥ typing Σ Δ R (tSort sr) ∥ ->
+      option (recursive_comparison_result Γ t u A).
+Proof.
+ intros t u A s R sr ht hu hAs own ownSort.
+ destruct (reject_neutral_metadata Γ t u) as [[error no]|];
+   [exact (Some (inr (error, no)))|].
+ refine (match t as t0, u as u0 return
+   ∥ typing Σ Γ t0 A ∥ -> ∥ typing Σ Γ u0 A ∥ -> ∥ typing Σ Δ u0 R ∥ ->
+   option (recursive_comparison_result Γ t0 u0 A) with
+ | tFix block idx, tFix block' idx' => fun ht hu own => _
+ | tCoFix block idx, tCoFix block' idx' => fun ht hu own => _
+ | _, _ => fun _ _ _ => None end ht hu own).
+ - destruct (eqb idx' idx) eqn:indices; [|exact None].
+   destruct (recursive_frames_relevant block block') eqn:frames; [|exact None].
+   destruct (eqb (tFix block 0) (tFix ds 0)) eqn:sameL; [|exact None].
+   destruct (eqb (tFix block' 0) (tFix ds' 0)) eqn:sameR; [|exact None].
+   assert (eidx : idx' = idx) by exact (eqb_eq _ _ indices).
+   assert (sameBlock : block = ds).
+   { pose proof (eqb_eq _ _ sameL) as e. noconf e. reflexivity. }
+   assert (sameBlock' : block' = ds').
+   { pose proof (eqb_eq _ _ sameR) as e. noconf e. reflexivity. }
+   assert (defs : retained_mfix_covered parent.(origin_request) Γ (fix_context block) block).
+   { intros cert rep. rewrite sameBlock. exact (proj1 (covered cert rep)). }
+   assert (ownDefs : retained_mfix_covered (origin_problem parent.(request_origin)) Δ (fix_context block') block').
+   { intros cert rep. rewrite sameBlock'. exact (proj1 (ownCovered cert rep)). }
+   destruct (try_origin_recursive_chains parent Γ Δ block block' supported later contexts defs ownDefs frames
+     (fix_block_context_wf wfΣ ht) (fix_block_context_wf wfΣ hu)
+     (map_squash fst (fix_block_data wfΣ ht))
+     (map_squash snd (fix_block_data wfΣ ht)) (map_squash snd (fix_block_data wfΣ hu))
+     (map_squash fst (fix_block_data wfΣ own)) (map_squash snd (fix_block_data wfΣ own)))
+     as [[related|[error no]]|]; [| |exact None].
+   + exact (Some (inl (fix_chain_conversion eidx ht hu related))).
+   + exact (Some (inr (error, fun agreement => no (recursive_fix_chain_agreement eidx agreement)))).
+ - destruct (eqb idx' idx) eqn:indices; [|exact None].
+   destruct (recursive_frames_relevant block block') eqn:frames; [|exact None].
+   destruct (eqb (tFix block 0) (tFix ds 0)) eqn:sameL; [|exact None].
+   destruct (eqb (tFix block' 0) (tFix ds' 0)) eqn:sameR; [|exact None].
+   assert (eidx : idx' = idx) by exact (eqb_eq _ _ indices).
+   assert (sameBlock : block = ds).
+   { pose proof (eqb_eq _ _ sameL) as e. noconf e. reflexivity. }
+   assert (sameBlock' : block' = ds').
+   { pose proof (eqb_eq _ _ sameR) as e. noconf e. reflexivity. }
+   assert (defs : retained_mfix_covered parent.(origin_request) Γ (fix_context block) block).
+   { intros cert rep. rewrite sameBlock. exact (proj1 (covered cert rep)). }
+   assert (ownDefs : retained_mfix_covered (origin_problem parent.(request_origin)) Δ (fix_context block') block').
+   { intros cert rep. rewrite sameBlock'. exact (proj1 (ownCovered cert rep)). }
+   destruct (try_origin_recursive_chains parent Γ Δ block block' supported later contexts defs ownDefs frames
+     (cofix_block_context_wf wfΣ ht) (cofix_block_context_wf wfΣ hu)
+     (map_squash fst (cofix_block_data wfΣ ht))
+     (map_squash snd (cofix_block_data wfΣ ht)) (map_squash snd (cofix_block_data wfΣ hu))
+     (map_squash fst (cofix_block_data wfΣ own)) (map_squash snd (cofix_block_data wfΣ own)))
+     as [[related|[error no]]|]; [| |exact None].
+   + exact (Some (inl (cofix_chain_conversion eidx ht hu related))).
+   + exact (Some (inr (error, fun agreement => no (recursive_cofix_chain_agreement eidx agreement)))).
+Defined.
 
 Definition try_recursive_application_with_origins
     {Γ na sa sb dom cod f a na' sa' sb' dom' cod' f' a' T}
