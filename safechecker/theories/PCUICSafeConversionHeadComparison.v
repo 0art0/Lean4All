@@ -383,12 +383,15 @@ Lemma try_origin_case_neutral_total (guards : typed_view_attempt (Σ := Σ)) (pa
  (right_shape : parent.(origin_request).(problem_right) = tCase ci p' c' brs')
  (declared : declared_inductive Σ ci.(ci_ind) md id)
  (instances : cmp_universe_instance (compare_universe Σ Conv) p.(puinst) p'.(puinst))
- (sorts : compare_sort Σ Conv p.(psort) p'.(psort)) (lengths : #|brs'| = #|brs|)
+ (relevances : relevance_of_sort p.(psort) = relevance_of_sort p'.(psort)) (lengths : #|brs'| = #|brs|)
  (neutral : parent.(origin_request).(problem_kind) = CompareNeutral)
  (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false)
  (supported : origin_forest_supported parent)
  (later : forall child, origin_forest_lt child parent -> option (retained_view_result child.(origin_request)))
- (later_total : forall child lower, later child lower <> None) :
+ (later_total : forall child lower, later child lower <> None)
+ (el_total_plain : forall st below accessible,
+   el_compare wfΣ hInj hHeads hNorm hComparison (fun _ _ _ _ _ _ _ _ => None) parent supported later
+     st below accessible <> None) :
  try_origin_case_optional wfΣ hInj hHeads hNorm hComparison guards parent supported later <> None.
 Proof.
  destruct parent as [[Γ t u A s kind ht hu hs] [Δ R sr own ownSort contexts osorts]]. cbn in *. subst t u kind.
@@ -399,7 +402,7 @@ Proof.
  eapply boolean_check_progress; [apply eqb_refl|intro info].
  destruct (instance_agree (Σ := Σ) p.(puinst) p'.(puinst)) as [related|] eqn:instanceCheck.
  2: { exfalso. exact (instance_agree_total _ _ instances instanceCheck). }
- eapply boolean_check_progress; [now apply normal_sort_eqb_spec|intro sortEvidence].
+ eapply boolean_check_progress; [rewrite relevances; apply eqb_refl|intro sortEvidence].
  eapply boolean_check_progress; [rewrite lengths; apply eqb_refl|intro branchLengths].
  eapply option_pair_check_progress; [exact (head_declared_inductive_lookup wfΣ _ _ _ declared)|intro lookup].
  eapply boolean_false_check_progress; [exact nonproof|intro relevant].
@@ -410,7 +413,7 @@ Proof.
    destruct (try_compare_origin_cases w inj quot norm comp g parent ci p c brs p' c' brs' md id shape right decl instances sorts len np pos ownPos neutralL neutralR support next)
      as [result|] eqn:computed;
    [destruct result as [yes|[error no]]; discriminate|exfalso;
-    exact (try_compare_origin_cases_total w inj quot norm comp g parent ci p c brs p' c' brs' md id shape right decl instances sorts len np pos ownPos neutralL neutralR support next later_total computed)]
+    exact (try_compare_origin_cases_total w inj quot norm comp g parent ci p c brs p' c' brs' md id shape right decl instances sorts len np pos ownPos neutralL neutralR support next later_total el_total_plain computed)]
  end.
 Qed.
 
