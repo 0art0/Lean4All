@@ -263,12 +263,19 @@ Proof.
       rw e. reflexivity.
 Qed.
 
+Lemma rename_strip_up f t :
+  strip_up (rename f t) = rename f (strip_up t).
+Proof.
+  induction t => //=.
+Qed.
+
 Lemma rename_check_one_fix f (mfix : mfixpoint) d x :
   check_one_fix d = Some x ->
   check_one_fix (map_def (rename f) (rename (shiftn #|mfix| f)) d) = Some x.
 Proof.
   destruct d; simpl.
-  move: (rename_decompose_prod_assum f [] dtype).
+  rw rename_strip_up.
+  move: (rename_decompose_prod_assum f [] (strip_up dtype)).
   rw shiftn0. intros ->.
   destruct decompose_prod_assum.
   rw -(rename_smash_context f []).
@@ -294,7 +301,8 @@ Lemma rename_check_one_cofix f (mfix : mfixpoint) d x :
   check_one_cofix (map_def (rename f) (rename (shiftn #|mfix| f)) d) = Some x.
 Proof.
   destruct d; simpl.
-  move: (rename_decompose_prod_assum f [] dtype).
+  rw rename_strip_up.
+  move: (rename_decompose_prod_assum f [] (strip_up dtype)).
   rw shiftn0. intros ->.
   destruct decompose_prod_assum.
   (* As in [check_one_fix]: the conclusion is MATCHED, and a renaming leaves a
