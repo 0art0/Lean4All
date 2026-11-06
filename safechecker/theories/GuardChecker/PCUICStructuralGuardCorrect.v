@@ -31,71 +31,15 @@ Proof.
   rw !structural_obligations_spec /fix_obligation_list (h _ e) e //.
 Qed.
 
-(** Raising a definition ([raise_def]) lifts the domain of its recursive
-    argument, which the shape reads through [strip_up_s], and changes the
-    codomain sorts around it, keeping their relevance, which is all
-    [sorted_prods] reads: the shape, hence the obligations, do not change.
-    A let-in the raise crosses is kept, and the shape stops at it on both
-    sides. *)
-Lemma strip_prods_raise n s t t' :
-  raise_rarg n s t = Some t' ->
-  (exists Δ na sA sB A B,
-    strip_prods n t = Some (Δ, tProd na sA sB A B) /\
-    strip_prods n t' = Some (Δ, tProd na s sB (tUp sA s A) B)) \/
-  (exists Δ na sb b B u T u',
-    strip_prods n t = Some (Δ, tLetIn na sb b B u T) /\
-    strip_prods n t' = Some (Δ, tLetIn na sb b B u' (tSort s))) \/
-  (strip_prods n t = None /\ strip_prods n t' = None).
+(** Raising a definition ([up_def]) lifts its whole type at the root. The
+    shape reads types through [strip_up] at every product it crosses and at
+    the domain it stops at, and [sorted_prods] does too, so the root lift is
+    invisible: the shape, hence the obligations, do not change. *)
+Lemma def_shape_up lk s d :
+  def_shape_lk lk (up_def s d) = def_shape_lk lk d.
 Proof.
-  induction t in n, t' |- *; intros h; cbn in h; try discriminate h.
-  - destruct n as [|n].
-    + injection h as <-. left. do 6 eexists. split; reflexivity.
-    + destruct Bool.eqb; [|discriminate h].
-      destruct (raise_rarg n s t2) eqn:e; cbn in h; [|discriminate h].
-      injection h as <-.
-      destruct (IHt2 _ _ e) as [(Δ & na' & sA' & sB' & A' & B' & e1 & e2)
-        | [(Δ & na' & sb' & b' & B' & u & T & u' & e1 & e2) | [e1 e2]]].
-      * left. eexists _, na', sA', sB', A', B'. cbn. rewrite e1 e2. split; reflexivity.
-      * right; left. eexists _, na', sb', b', B', u, T, u'. cbn. rewrite e1 e2.
-        split; reflexivity.
-      * right; right. cbn. rewrite e1 e2. split; reflexivity.
-  - destruct (raise_rarg n s t3) eqn:e; cbn in h; [|discriminate h].
-    injection h as <-. destruct n as [|n].
-    + right; left. do 8 eexists. split; reflexivity.
-    + right; right. split; reflexivity.
-Qed.
-
-Lemma proprods_raise n s t t' m :
-  raise_rarg n s t = Some t' -> proprods m t' = proprods m t /\ relprods m t' = relprods m t.
-Proof.
-  revert n t t'. induction m as [|m IH]; intros n t t' h; [split; reflexivity|].
-  destruct t; cbn in h; try discriminate h.
-  - destruct n as [|n].
-    + injection h as <-. split; reflexivity.
-    + destruct (Bool.eqb _ _) eqn:eb; [|discriminate h].
-      destruct (raise_rarg n s t2) eqn:e; cbn in h; [|discriminate h].
-      injection h as <-. apply Bool.eqb_prop in eb.
-      destruct (IH _ _ _ e) as [h1 h2]. cbn. rewrite h1 h2 eb. split; reflexivity.
-  - destruct (raise_rarg n s t3); cbn in h; [|discriminate h].
-    injection h as <-. split; reflexivity.
-Qed.
-
-Lemma def_shape_raise lk s d d' :
-  raise_def s d = Some d' -> def_shape_lk lk d' = def_shape_lk lk d.
-Proof.
-  unfold raise_def. destruct (raise_rarg _ _ _) eqn:e; cbn; [|discriminate].
-  intros [= <-].
-  destruct (strip_prods_raise _ _ _ _ e) as [(Δ & na & sA & sB & A & B & e1 & e2)
-    | [(Δ & na & sb & b & B & u & T & u' & e1 & e2) | [e1 e2]]].
-  2,3: unfold def_shape_lk; cbn -[sorted_prods]; rewrite e1 e2; reflexivity.
-  assert (hs : forall b m, sorted_prods b m t = sorted_prods b m d.(dtype)).
-  { intros [] m; unfold sorted_prods; apply (proprods_raise _ _ _ _ m e). }
-  unfold def_shape_lk; cbn -[sorted_prods]. rewrite e1 e2. cbn -[sorted_prods].
-  do 12 (try rewrite hs; try reflexivity; cbn -[sorted_prods];
-    first [ match goal with |- context [obind ?o _] => is_var o || destruct o end
-          | match goal with |- context [match ?x with _ => _ end] => is_var x || destruct x end ];
-    cbn -[sorted_prods]; try reflexivity).
-  all: rewrite hs; reflexivity.
+  destruct d as [na ty body r so]. unfold def_shape_lk, up_def; cbn [dtype rarg dbody].
+  destruct r; reflexivity.
 Qed.
 
 Lemma fix_obligation_list_raise (Σ : global_env) mfix mfix' :
@@ -104,7 +48,7 @@ Proof.
   intros h.
   assert (hs : map (def_shape Σ) mfix' = map (def_shape Σ) mfix).
   { induction h as [|d d' l l' hd _ IH]; cbn; [reflexivity|]. f_equal; [|exact IH].
-    destruct hd as [-> | [s' hd]]; [reflexivity|]. exact (def_shape_raise _ _ _ _ hd). }
+    destruct hd as [-> | [s' ->]]; [reflexivity|]. exact (def_shape_up _ _ _). }
   assert (hl : #|mfix'| = #|mfix|) by (symmetry; exact (Forall2_length h)).
   unfold fix_obligation_list, fix_obligations, fix_obligations_lk.
   unfold def_shape in hs. rewrite hs hl. reflexivity.
