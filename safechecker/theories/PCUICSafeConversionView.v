@@ -4865,20 +4865,29 @@ Lemma case_returns_of_agreement {Γ ci ci' p p' c c' brs brs' md id T}
     (einfo : ci' = ci)
     (declared : declared_inductive Σ ci.(ci_ind) md id)
     (hl : ∥ typing Σ Γ (tCase ci p c brs) T ∥)
+    (hret : ∥ typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p)
+      p'.(preturn) (tSort p.(psort)) ∥)
     (agreement : ∥ declarative_neutral_agree Σ Γ
       (tCase ci p c brs) (tCase ci' p' c' brs') ∥) :
     ∥ cumulSpec0 typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p)
       Conv p.(preturn) p'.(preturn) (tSort p.(psort)) ∥.
 Proof.
   subst ci'.
+  pose proof (case_return wfΣ declared hl) as [left].
+  destruct hret as [right].
   pose proof (case_predicate_cache wfΣ declared hl) as cache.
   destruct cache as [cache].
   destruct agreement as [agreement].
-  depelim agreement. apply sq.
-  rewrite (case_predicate_context_eq cache).
+  depelim agreement.
+  destruct wfΣ as [w], hNorm as [normalizes], hInj as [injective],
+    hComparison as [heads].
+  apply sq.
   match goal with
-  | pred : cumul_predicate _ _ _ _ _ _ _ |- _ => exact pred.2.2.2
+  | pred : chain_predicate _ _ _ _ _ |- _ => pose proof pred.2.2.2 as chain
   end.
+  rewrite <- (case_predicate_context_eq cache) in chain.
+  exact (chain_conversion_at_sort w normalizes injective heads chain left right
+    (normal_sort_eqb_refl _ _)).
 Qed.
 
 Lemma case_branches_of_agreement {Γ ci ci' p p' c c' brs brs'}
@@ -4995,11 +5004,13 @@ Lemma neutral_case_returns {Γ ci ci' p p' c c' brs brs' md id T}
     (neutral : ∥ C.whne Σ Γ (tCase ci p c brs) ∥)
     (neutral' : ∥ C.whne Σ Γ (tCase ci' p' c' brs') ∥)
     (converted : ∥ cumulSpec0 typing Σ Γ Conv
-      (tCase ci p c brs) (tCase ci' p' c' brs') T ∥) :
+      (tCase ci p c brs) (tCase ci' p' c' brs') T ∥)
+    (hret : ∥ typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p)
+      p'.(preturn) (tSort p.(psort)) ∥) :
     ∥ cumulSpec0 typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p)
       Conv p.(preturn) p'.(preturn) (tSort p.(psort)) ∥.
 Proof.
-  exact (case_returns_of_agreement einfo declared hl
+  exact (case_returns_of_agreement einfo declared hl hret
     (neutral_conversion_agreement positive neutral neutral' converted)).
 Qed.
 
@@ -5024,6 +5035,8 @@ Definition refute_neutral_case_returns (recognize : typed_neutral_head_reader) {
     (hl : ∥ typing Σ Γ (tCase ci p c brs) T ∥)
     (hr : ∥ typing Σ Γ (tCase ci' p' c' brs') T ∥)
     (neutral : ∥ C.whne Σ Γ (tCase ci p c brs) ∥)
+    (hret : ∥ typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p)
+      p'.(preturn) (tSort p.(psort)) ∥)
     (no : ∥ cumulSpec0 typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p)
       Conv p.(preturn) p'.(preturn) (tSort p.(psort)) ∥ -> False) :
     option (∥ cumulSpec0 typing Σ Γ Conv
@@ -5033,7 +5046,7 @@ Proof.
   destruct (recognize Γ (tCase ci' p' c' brs') T hr)
     as [neutral'|]; [|exact None].
   refine (Some _). intro converted. destruct positive as [positive].
-  exact (no (neutral_case_returns einfo declared hl positive neutral neutral' converted)).
+  exact (no (neutral_case_returns einfo declared hl positive neutral neutral' converted hret)).
 Defined.
 
 Definition refute_neutral_case_branches (recognize : typed_neutral_head_reader) {Γ ci ci' p p' c c' brs brs' T}
@@ -5274,24 +5287,80 @@ Proof.
     (normal_sort_eqb_refl _ _))).
 Qed.
 
+(** The agreement relates the definitions' types up to lifts only (TO_REVIEW
+    note 37); typed at sorts the frames identify, they convert. *)
+Lemma recursive_chain_types_at {Γ fixc ds ds'}
+    (frames : recursive_frames_agree ds ds' = true)
+    (htypes : ∥ All (on_def_type (lift_typing1 (typing Σ)) Γ) ds ∥)
+    (htypes' : ∥ All (on_def_type (lift_typing1 (typing Σ)) Γ) ds' ∥)
+    (chain : All2 (fun d d' =>
+      Chain Σ Γ d.(dtype) d'.(dtype) ×
+      cumulSpec0 typing Σ (Γ ,,, fixc) Conv d.(dbody) d'.(dbody)
+        (lift0 #|fixc| d.(dtype)) ×
+      Box (d.(rarg) = d'.(rarg)) ×
+      Box (eq_binder_annot d.(dname) d'.(dname)) ×
+      Box (relevance_of_sort d.(dsort) = relevance_of_sort d'.(dsort))) ds ds') :
+  ∥ All2 (fun d d' =>
+      cumulSpec0 typing Σ Γ Conv d.(dtype) d'.(dtype) (tSort d.(dsort)) ×
+      cumulSpec0 typing Σ (Γ ,,, fixc) Conv d.(dbody) d'.(dbody)
+        (lift0 #|fixc| d.(dtype)) ×
+      Box (d.(rarg) = d'.(rarg)) ×
+      Box (eq_binder_annot d.(dname) d'.(dname)) ×
+      Box (compare_sort Σ Conv d.(dsort) d'.(dsort))) ds ds' ∥.
+Proof.
+  revert frames htypes htypes'.
+  induction chain as [|d d' ds ds' [link [body [rarg [annot _]]]] rest IH];
+    intros frames htypes htypes'.
+  - exact (sq All2_nil).
+  - pose proof (ehead := recursive_frames_head frames).
+    pose proof (etail := recursive_frames_tail frames).
+    pose proof (htype := def_type_typing (head_squash htypes).1).
+    pose proof (htype' := def_type_moved wfΣ ehead htype
+      (def_type_typing (head_squash htypes').1)).
+    destruct (IH etail (head_squash htypes).2 (head_squash htypes').2) as [r].
+    destruct ehead as [[_ [_ esorts]]].
+    destruct htype as [hA], htype' as [hB].
+    destruct wfΣ as [w], hNorm as [normalizes], hInj as [injective],
+      hComparison as [heads].
+    apply sq. refine (All2_cons (_, (body, (rarg, (annot, _)))) r).
+    + exact (chain_conversion_at_sort w normalizes injective heads link hA hB
+        (normal_sort_eqb_refl _ _)).
+    + now constructor.
+Qed.
+
+Lemma recursive_chain_types {Γ ds ds'}
+    (frames : recursive_frames_agree ds ds' = true)
+    (htypes : ∥ All (on_def_type (lift_typing1 (typing Σ)) Γ) ds ∥)
+    (htypes' : ∥ All (on_def_type (lift_typing1 (typing Σ)) Γ) ds' ∥)
+    (chain : chain_mfixpoint Σ Γ ds ds') :
+  ∥ cumul_mfixpoint (fun Δ t u A => cumulSpec0 typing Σ Δ Conv t u A)
+    (compare_sort Σ Conv) Γ ds ds' ∥.
+Proof. exact (recursive_chain_types_at frames htypes htypes' chain). Qed.
+
 Lemma recursive_fix_agreement {Γ ds ds' idx idx'} (eidx : idx' = idx)
+    (frames : recursive_frames_agree ds ds' = true)
+    (htypes : ∥ All (on_def_type (lift_typing1 (typing Σ)) Γ) ds ∥)
+    (htypes' : ∥ All (on_def_type (lift_typing1 (typing Σ)) Γ) ds' ∥)
     (agreement : ∥ declarative_neutral_agree Σ Γ (tFix ds idx) (tFix ds' idx') ∥) :
   ∥ cumul_mfixpoint (fun Δ t u A => cumulSpec0 typing Σ Δ Conv t u A)
     (compare_sort Σ Conv) Γ ds ds' ∥.
 Proof.
   subst idx'. destruct agreement as [agreement].
   destruct (declarative_neutral_fix_left agreement) as [other [same relation]].
-  noconf same. exact (sq relation).
+  noconf same. exact (recursive_chain_types frames htypes htypes' relation).
 Qed.
 
 Lemma recursive_cofix_agreement {Γ ds ds' idx idx'} (eidx : idx' = idx)
+    (frames : recursive_frames_agree ds ds' = true)
+    (htypes : ∥ All (on_def_type (lift_typing1 (typing Σ)) Γ) ds ∥)
+    (htypes' : ∥ All (on_def_type (lift_typing1 (typing Σ)) Γ) ds' ∥)
     (agreement : ∥ declarative_neutral_agree Σ Γ (tCoFix ds idx) (tCoFix ds' idx') ∥) :
   ∥ cumul_mfixpoint (fun Δ t u A => cumulSpec0 typing Σ Δ Conv t u A)
     (compare_sort Σ Conv) Γ ds ds' ∥.
 Proof.
   subst idx'. destruct agreement as [agreement].
   destruct (declarative_neutral_cofix_left agreement) as [other [same relation]].
-  noconf same. exact (sq relation).
+  noconf same. exact (recursive_chain_types frames htypes htypes' relation).
 Qed.
 
 Definition retained_opaque_head_typed {Γ A} t (typed : ∥ typing Σ Γ t A ∥) :
@@ -5451,7 +5520,7 @@ Proof.
       (map_squash snd (fix_block_data wfΣ ht))
       (map_squash snd (fix_block_data_at wfΣ eidx hu))) as [defs|[e no]].
     + exact (Some (inl (fix_conversion wfΣ eidx ht hu defs))).
-    + exact (Some (inr (e, fun agree => no (recursive_fix_agreement eidx agree)))).
+    + exact (Some (inr (e, fun agree => no (recursive_fix_agreement eidx frames (map_squash fst (fix_block_data wfΣ ht)) (map_squash fst (fix_block_data_at wfΣ eidx hu)) agree)))).
   - destruct u.
     all: tryif lazymatch type of hu with
       | ∥ typing _ _ (tCoFix _ _) _ ∥ => idtac
@@ -5467,7 +5536,7 @@ Proof.
       (map_squash snd (cofix_block_data wfΣ ht))
       (map_squash snd (cofix_block_data_at wfΣ eidx hu))) as [defs|[e no]].
     + exact (Some (inl (cofix_conversion wfΣ eidx ht hu defs))).
-    + exact (Some (inr (e, fun agree => no (recursive_cofix_agreement eidx agree)))).
+    + exact (Some (inr (e, fun agree => no (recursive_cofix_agreement eidx frames (map_squash fst (cofix_block_data wfΣ ht)) (map_squash fst (cofix_block_data_at wfΣ eidx hu)) agree)))).
 Defined.
 
 Definition compare_structural_recursive_spine (compare : typed_view_comparator)
@@ -5791,7 +5860,7 @@ Proof.
         (case_right_return wfΣ einfo eframe declared hu)
         (case_return_sorting wfΣ declared ht)) as [returns|e no];
         [|exact (match retained_neutral_head_typed (tCase ci p c brs) ht with
-          | Some neutral => match refute_neutral_case_returns ordinary_neutral_reader (decide_positive_type_typed hAs) einfo declared ht hu neutral no with
+          | Some neutral => match refute_neutral_case_returns ordinary_neutral_reader (decide_positive_type_typed hAs) einfo declared ht hu neutral (case_right_return wfΣ einfo eframe declared hu) no with
             | Some refutation => ConvError (original_error (tCase ci p c brs) (tCase ci' p' c' brs') e) refutation
             | None => fallback tt
             end
@@ -5859,7 +5928,7 @@ Proof.
         (case_right_return_frame wfΣ einfo einst esorts declared ht hu indices)
         (case_return_sorting wfΣ declared ht)) as [returns|e no];
         [|exact (match retained_neutral_head_typed (tCase ci p c brs) ht with
-          | Some neutral => match refute_neutral_case_returns ordinary_neutral_reader (decide_positive_type_typed hAs) einfo declared ht hu neutral no with
+          | Some neutral => match refute_neutral_case_returns ordinary_neutral_reader (decide_positive_type_typed hAs) einfo declared ht hu neutral (case_right_return_frame wfΣ einfo einst esorts declared ht hu indices) no with
             | Some refutation => ConvError (original_error (tCase ci p c brs) (tCase ci' p' c' brs') e) refutation
             | None => fallback tt
             end
@@ -5909,7 +5978,7 @@ Proof.
         (case_right_return_frame wfΣ einfo einst esorts declared ht hu indices)
         (case_return_sorting wfΣ declared ht)) as [returns|e no];
         [|exact (match retained_neutral_head_typed (tCase ci p c brs) ht with
-          | Some neutral => match refute_neutral_case_returns ordinary_neutral_reader (decide_positive_type_typed hAs) einfo declared ht hu neutral no with
+          | Some neutral => match refute_neutral_case_returns ordinary_neutral_reader (decide_positive_type_typed hAs) einfo declared ht hu neutral (case_right_return_frame wfΣ einfo einst esorts declared ht hu indices) no with
             | Some refutation => ConvError (original_error (tCase ci p c brs) (tCase ci' p' c' brs') e) refutation
             | None => fallback tt
             end
@@ -7570,7 +7639,7 @@ Proof.
         (map_squash snd (fix_block_data wfΣ ht))
         (map_squash snd (fix_block_data_at wfΣ v_eidx hu))) as [defs|[e no]].
       + exact (Some (inl (fix_conversion wfΣ v_eidx ht hu defs))).
-      + exact (Some (inr (e, fun agreement => no (recursive_fix_agreement v_eidx agreement)))).
+      + exact (Some (inr (e, fun agreement => no (recursive_fix_agreement v_eidx v_frames (map_squash fst (fix_block_data wfΣ ht)) (map_squash fst (fix_block_data_at wfΣ v_eidx hu)) agreement)))).
   - (* congruence: the same for a cofixpoint block *)
     subst t u.
       destruct (eqb (tFix v_mfix 0) (tFix ds 0)) eqn:equal_block; [|exact fallback].
@@ -7598,7 +7667,7 @@ Proof.
         (map_squash snd (cofix_block_data wfΣ ht))
         (map_squash snd (cofix_block_data_at wfΣ v_eidx hu))) as [defs|[e no]].
       + exact (Some (inl (cofix_conversion wfΣ v_eidx ht hu defs))).
-      + exact (Some (inr (e, fun agreement => no (recursive_cofix_agreement v_eidx agreement)))).
+      + exact (Some (inr (e, fun agreement => no (recursive_cofix_agreement v_eidx v_frames (map_squash fst (cofix_block_data wfΣ ht)) (map_squash fst (cofix_block_data_at wfΣ v_eidx hu)) agreement)))).
 Defined.
 
 Definition compare_retained_recursive_step (p : view_problem)
@@ -7921,7 +7990,7 @@ Proof.
         problem_type_sorted := (case_return_sorting wfΣ v_declared hl) |}).
       destruct (retained_value_decision qR eq_refl (later qR (returns_lower qR eq_refl))) as [returns|e no];
         [| refine (Some (inr (original_error parent.(problem_left) parent.(problem_right) e, _))); intro agreement;
-           exact (no (case_returns_of_agreement v_einfo v_declared hl agreement))].
+           exact (no (case_returns_of_agreement v_einfo v_declared hl (problem_right_typed qR) agreement))].
       destruct (isconv_supported_branches Γ v_ci v_md v_id v_p v_p' v_eframe
         (case_predicate_cache wfΣ v_declared hl)
         (case_return wfΣ v_declared hl)
@@ -7985,7 +8054,7 @@ as [indices|e no];
         problem_type_sorted := (case_return_sorting wfΣ v_declared hl) |}).
       destruct (retained_value_decision qR eq_refl (later qR (returns_lower qR eq_refl))) as [returns|e no];
         [| refine (Some (inr (original_error parent.(problem_left) parent.(problem_right) e, _))); intro agreement;
-           exact (no (case_returns_of_agreement v_einfo v_declared hl agreement))].
+           exact (no (case_returns_of_agreement v_einfo v_declared hl (problem_right_typed qR) agreement))].
       exact (Some (inl (case_frame_node_conversion wfΣ v_einfo v_einst v_esorts
         v_declared hl hr indices scrutinees returns
         (case_branches_same wfΣ v_ebrs v_declared hl)))).
@@ -8038,7 +8107,7 @@ as [indices|e no];
         problem_type_sorted := (case_return_sorting wfΣ v_declared hl) |}).
       destruct (retained_value_decision qR eq_refl (later qR (returns_lower qR eq_refl))) as [returns|e no];
         [| refine (Some (inr (original_error parent.(problem_left) parent.(problem_right) e, _))); intro agreement;
-           exact (no (case_returns_of_agreement v_einfo v_declared hl agreement))].
+           exact (no (case_returns_of_agreement v_einfo v_declared hl (problem_right_typed qR) agreement))].
       destruct (isconv_supported_branches_params Γ v_ci v_md v_id v_p v_p' v_c v_c' v_brs v_brs' A
         v_einst v_esorts hl (case_node_moved v_einfo hr) indices returns
         (retained_branch_support parent Γ v_ci v_md v_id v_p) branch_compare
@@ -11065,26 +11134,45 @@ Proof.
     supported covered q (retained_branch_here Γ ci md id pred k cd ctors br brs q eq_refl))).
 Defined.
 
+(** Neutral agreement relates definitions' and predicates' sorts by relevance
+    only (TO_REVIEW note 37), so the metadata filter checks no more. *)
+Fixpoint recursive_frames_relevant (ds ds' : mfixpoint) : bool :=
+  match ds, ds' with
+  | [], [] => true
+  | d :: ds, d' :: ds' =>
+      eqb d.(rarg) d'.(rarg) &&
+      eqb d.(dname).(binder_relevance) d'.(dname).(binder_relevance) &&
+      eqb (relevance_of_sort d.(dsort)) (relevance_of_sort d'.(dsort)) &&
+      recursive_frames_relevant ds ds'
+  | _, _ => false
+  end.
+
 Lemma recursive_frames_conversion Γ ds ds'
-    (related : cumul_mfixpoint (fun Δ t u A => cumulSpec0 typing Σ Δ Conv t u A)
-      (compare_sort Σ Conv) Γ ds ds') : recursive_frames_agree ds ds' = true.
+    (related : chain_mfixpoint Σ Γ ds ds') : recursive_frames_relevant ds ds' = true.
 Proof.
-  induction related as [|x y xs ys parts rest IHrelated]; cbn; [reflexivity|].
+  unfold chain_mfixpoint in related.
+  set (fixc := fix_context ds) in related. clearbody fixc.
+  induction related as [|x y xs ys parts rest IHrelated];
+    cbn [recursive_frames_relevant]; [reflexivity|].
   destruct parts as [types [bodies [[rarg] [[annot] [sorts]]]]].
   unfold eq_binder_annot in annot.
-  rewrite rarg, annot, !eqb_refl, (proj2 (normal_sort_eqb_spec _ _ _) sorts), IHrelated.
-  reflexivity.
+  rewrite IHrelated, !andb_true_r, !andb_true_iff.
+  repeat split; lazymatch goal with
+  | |- (?a == ?b) = true => destruct (eqb_spec a b) as [|n]; [reflexivity|exfalso; apply n]
+  | |- is_true (?a == ?b) => destruct (eqb_spec a b) as [|n]; [reflexivity|exfalso; apply n]
+  end; first [exact rarg|exact annot|exact sorts|match goal with |- ?g => fail 100 g end].
 Qed.
+
 Definition neutral_metadata_agree (t u : term) : bool :=
   match t, u with
   | tConst _ v, tConst _ v' => normal_form_eqb Σ (normal_instance v) (normal_instance v')
   | tCase _ p _ _, tCase _ p' _ _ =>
       normal_form_eqb Σ (normal_instance p.(puinst)) (normal_instance p'.(puinst)) &&
-      normal_sort_eqb Σ p.(psort) p'.(psort)
+      eqb (relevance_of_sort p.(psort)) (relevance_of_sort p'.(psort))
   | tProj _ v _ s _, tProj _ v' _ s' _ =>
       normal_form_eqb Σ (normal_instance v) (normal_instance v') && normal_sort_eqb Σ s s'
   | tFix ds idx, tFix ds' idx' | tCoFix ds idx, tCoFix ds' idx' =>
-      eqb idx idx' && recursive_frames_agree ds ds'
+      eqb idx idx' && recursive_frames_relevant ds ds'
   | _, _ => true
   end.
 Lemma neutral_metadata_conversion Γ t u (related : declarative_neutral_agree Σ Γ t u) :
@@ -11094,8 +11182,9 @@ Proof.
   - now apply normal_instance_eqb_spec.
   - apply andb_true_iff. split.
     + apply normal_instance_eqb_spec.
-      match goal with h : cumul_predicate _ _ _ _ _ _ _ |- _ => exact (unbox h.2.1) end.
-    + now apply normal_sort_eqb_spec.
+      match goal with h : chain_predicate _ _ _ _ _ |- _ => exact (unbox h.2.1) end.
+    + match goal with h : relevance_of_sort _ = relevance_of_sort _ |- _ => rewrite h end.
+      apply eqb_refl.
   - apply andb_true_iff. split; [now apply normal_instance_eqb_spec|now apply normal_sort_eqb_spec].
   - rewrite eqb_refl. cbn. eapply recursive_frames_conversion; eassumption.
   - rewrite eqb_refl. cbn. eapply recursive_frames_conversion; eassumption.
@@ -11182,7 +11271,7 @@ Proof.
         (map_squash snd (fix_block_data_at wfΣ v_eidx hu))) as [attempt_component_0|]; [|exact None].
     destruct attempt_component_0 as [defs|[e no]].
       + exact (Some (inl (fix_conversion wfΣ v_eidx ht hu defs))).
-      + exact (Some (inr (e, fun agreement => no (recursive_fix_agreement v_eidx agreement)))).
+      + exact (Some (inr (e, fun agreement => no (recursive_fix_agreement v_eidx v_frames (map_squash fst (fix_block_data wfΣ ht)) (map_squash fst (fix_block_data_at wfΣ v_eidx hu)) agreement)))).
   - (* congruence: the same for a cofixpoint block *)
     subst t u.
       destruct (eqb (tFix v_mfix 0) (tFix ds 0)) eqn:equal_block; [|exact fallback].
@@ -11211,7 +11300,7 @@ Proof.
         (map_squash snd (cofix_block_data_at wfΣ v_eidx hu))) as [attempt_component_1|]; [|exact None].
     destruct attempt_component_1 as [defs|[e no]].
       + exact (Some (inl (cofix_conversion wfΣ v_eidx ht hu defs))).
-      + exact (Some (inr (e, fun agreement => no (recursive_cofix_agreement v_eidx agreement)))).
+      + exact (Some (inr (e, fun agreement => no (recursive_cofix_agreement v_eidx v_frames (map_squash fst (cofix_block_data wfΣ ht)) (map_squash fst (cofix_block_data_at wfΣ v_eidx hu)) agreement)))).
 Defined.
 
 Definition try_compare_retained_recursive_step (p : view_problem)
@@ -11504,7 +11593,7 @@ Proof.
       destruct (option_map (retained_value_decision qR eq_refl) (later qR (returns_lower qR eq_refl))) as [attempt_component_6|]; [|exact None].
     destruct attempt_component_6 as [returns|e no];
         [| refine (Some (inr (original_error parent.(problem_left) parent.(problem_right) e, _))); intro agreement;
-           exact (no (case_returns_of_agreement v_einfo v_declared hl agreement))].
+           exact (no (case_returns_of_agreement v_einfo v_declared hl (problem_right_typed qR) agreement))].
       destruct (try_isconv_supported_branches Γ v_ci v_md v_id v_p v_p' v_eframe
         (case_predicate_cache wfΣ v_declared hl)
         (case_return wfΣ v_declared hl)
@@ -11572,7 +11661,7 @@ as [indices|e no];
       destruct (option_map (retained_value_decision qR eq_refl) (later qR (returns_lower qR eq_refl))) as [attempt_component_10|]; [|exact None].
     destruct attempt_component_10 as [returns|e no];
         [| refine (Some (inr (original_error parent.(problem_left) parent.(problem_right) e, _))); intro agreement;
-           exact (no (case_returns_of_agreement v_einfo v_declared hl agreement))].
+           exact (no (case_returns_of_agreement v_einfo v_declared hl (problem_right_typed qR) agreement))].
       exact (Some (inl (case_frame_node_conversion wfΣ v_einfo v_einst v_esorts
         v_declared hl hr indices scrutinees returns
         (case_branches_same wfΣ v_ebrs v_declared hl)))).
@@ -11628,7 +11717,7 @@ as [indices|e no];
       destruct (option_map (retained_value_decision qR eq_refl) (later qR (returns_lower qR eq_refl))) as [attempt_component_13|]; [|exact None].
     destruct attempt_component_13 as [returns|e no];
         [| refine (Some (inr (original_error parent.(problem_left) parent.(problem_right) e, _))); intro agreement;
-           exact (no (case_returns_of_agreement v_einfo v_declared hl agreement))].
+           exact (no (case_returns_of_agreement v_einfo v_declared hl (problem_right_typed qR) agreement))].
       destruct (try_isconv_supported_branches_params Γ v_ci v_md v_id v_p v_p' v_c v_c' v_brs v_brs' A
         v_einst v_esorts hl (case_node_moved v_einfo hr) indices returns
         (retained_branch_support parent Γ v_ci v_md v_id v_p) branch_compare
@@ -13420,7 +13509,7 @@ Proof.
  destruct (option_map (retained_value_decision qR eq_refl) (later childR lowerR)) as [[returns|error no]|];
    [| |exact None].
  2: { refine (Some (inr (error, _))). intro agreement. rewrite shape, right_shape in agreement.
-      exact (no (case_returns_of_agreement eq_refl declared ht agreement)). }
+      exact (no (case_returns_of_agreement eq_refl declared ht (problem_right_typed qR) agreement)). }
  destruct (try_origin_case_branches parent ci md id p p' c c' brs brs' instances sorts ht hu indices returns
    supported later 0 id.(ind_ctors) brs brs' lengths
    (case_branches_declared declared (case_right_branches wfΣ eq_refl declared ht))
@@ -14210,7 +14299,7 @@ Proof.
      (map_squash fst (fix_block_data wfΣ own)) (map_squash snd (fix_block_data wfΣ own)))
      as [[related|[error no]]|]; [| |exact None].
    + exact (Some (inl (fix_conversion wfΣ eidx ht hu related))).
-   + exact (Some (inr (error, fun agreement => no (recursive_fix_agreement eidx agreement)))).
+   + exact (Some (inr (error, fun agreement => no (recursive_fix_agreement eidx frames (map_squash fst (fix_block_data wfΣ ht)) (map_squash fst (fix_block_data wfΣ hu)) agreement)))).
  - destruct (eqb idx' idx) eqn:indices; [|exact None].
    destruct (recursive_frames_agree block block') eqn:frames; [|exact None].
    destruct (eqb (tFix block 0) (tFix ds 0)) eqn:sameL; [|exact None].
@@ -14231,7 +14320,7 @@ Proof.
      (map_squash fst (cofix_block_data wfΣ own)) (map_squash snd (cofix_block_data wfΣ own)))
      as [[related|[error no]]|]; [| |exact None].
    + exact (Some (inl (cofix_conversion wfΣ eidx ht hu related))).
-   + exact (Some (inr (error, fun agreement => no (recursive_cofix_agreement eidx agreement)))).
+   + exact (Some (inr (error, fun agreement => no (recursive_cofix_agreement eidx frames (map_squash fst (cofix_block_data wfΣ ht)) (map_squash fst (cofix_block_data wfΣ hu)) agreement)))).
 Defined.
 
 Lemma positive_whnf_context_conversion {Γ Δ t A s}
