@@ -11,8 +11,9 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICEquality PCUICTyp
 From MetaRocq.PCUIC.Typing Require Import PCUICRenameTyp PCUICClosedTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICDeepNormal PCUICNormalCertificate
   PCUICNormalInjectivity PCUICNormalComplete PCUICComputationalNormalSound PCUICComputationalNormalCertification.
-From MetaRocq.SafeChecker Require Import TemplateConversionFoundations PCUICFixArgumentRelevance
-  PCUICCertifiedComparisonOrder TemplateConversionHeadRanks.
+From MetaRocq.SafeChecker Require Import TemplateConversionFoundations.
+From MetaRocq.PCUIC.Conversion Require Import PCUICFixArgumentRelevance.
+From MetaRocq.SafeChecker Require Import PCUICCertifiedComparisonOrder TemplateConversionHeadRanks.
 From Stdlib Require Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.

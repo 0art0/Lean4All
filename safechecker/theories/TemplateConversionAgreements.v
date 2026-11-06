@@ -11,7 +11,8 @@ From MetaRocq.PCUIC Require PCUICAst PCUICAstUtils PCUICTyping PCUICCumulativity
 From MetaRocq.PCUIC.Conversion Require PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalSound PCUICNormalComplete PCUICComputationalNormalSound PCUICAlphaCase.
 From MetaRocq.Template Require Ast AstUtils TemplateBasicAst.
 From MetaRocq.TemplatePCUIC Require PCUICToTemplate.
-From MetaRocq.SafeChecker Require TemplateConversion TemplateConversionFoundations TemplateConversionSimulations TemplateMetadataCompleteness TemplateElaborationCompleteness PCUICFixArgumentRelevance.
+From MetaRocq.SafeChecker Require TemplateConversion TemplateConversionFoundations TemplateConversionSimulations TemplateMetadataCompleteness TemplateElaborationCompleteness.
+From MetaRocq.PCUIC.Conversion Require PCUICFixArgumentRelevance.
 From Stdlib Require ssreflect ssrbool Lia.
 From Equations Require Equations.
 Module TemplateConversionPositive.

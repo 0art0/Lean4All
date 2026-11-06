@@ -92,7 +92,6 @@ theories/TemplateConstructorSortCompleteness.v
 
 theories/PCUICSafeConversionAttemptTests.v
 
-theories/PCUICFixArgumentRelevance.v
 
 theories/PartialFixpointGraph.v
 theories/TemplateConversionPartial.v

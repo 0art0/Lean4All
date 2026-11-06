@@ -256,10 +256,14 @@ Inductive certified_derivation : normalization_judgment -> Type :=
     certified_derivation (nj_whne Γ c) ->
     certified_derivation (nj_whne Γ (tCase ci p c brs))
 | dn_whne_case_irrel Γ ci p c brs
-    (d : irrelevant_case_data Σ Γ ci p c brs) nl nr :
+    (d : irrelevant_case_data Σ Γ ci p c brs) nl nr nparams :
     certified_derivation (nj_type (ic_context d) (ic_left d) nl d.(ic_sort)) ->
     certified_derivation (nj_type (ic_context d) (ic_right d) nr d.(ic_sort)) ->
     normal_case_guard Σ (ic_cdecl d) nl nr = false ->
+    (* The parameter forms, as [dn_neutral_case_irrel] carries them: they
+       relate the branch contexts of two matches of equal erasure. *)
+    certified_derivation (nj_args Γ (p.(pparams) ++ p.(pindices))
+      (List.rev (ind_telescope d.(ic_mdecl) d.(ic_idecl) p.(puinst))) nparams) ->
     certified_derivation (nj_whne Γ (tCase ci p c brs))
 | dn_whne_case_empty Γ ci p c brs mdecl idecl :
     declared_inductive Σ ci.(ci_ind) mdecl idecl ->
@@ -901,7 +905,9 @@ Definition irrelevant_case_guard_decision {cf : checker_flags} {gc : GuardChecke
     (Σ : global_env_ext) (Γ : context) ci p c brs
     (d : irrelevant_case_data Σ Γ ci p c brs) nl nr
     (hl : deep_type Σ (ic_context d) (ic_left d) nl d.(ic_sort))
-    (hr : deep_type Σ (ic_context d) (ic_right d) nr d.(ic_sort)) :
+    (hr : deep_type Σ (ic_context d) (ic_right d) nr d.(ic_sort)) nparams
+    (hp : deep_args Σ Γ (p.(pparams) ++ p.(pindices))
+      (List.rev (ind_telescope d.(ic_mdecl) d.(ic_idecl) p.(puinst))) nparams) :
   whred1 Σ Γ (tCase ci p c brs) (ic_reduct d) +
   whne Σ Γ (tCase ci p c brs).
 Proof.

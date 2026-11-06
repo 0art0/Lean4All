@@ -54,7 +54,7 @@ End TemplateConversionWhnfCaseShape.
 
 (** * [TemplateConversionWhnfApplication] *)
 From MetaRocq.PCUIC.Conversion Require PCUICDeepNormalDeterminism.
-From MetaRocq.SafeChecker Require PCUICFixArgumentRelevance.
+From MetaRocq.PCUIC.Conversion Require PCUICFixArgumentRelevance.
 Module TemplateConversionWhnfApplication.
 Arguments existT [A]%_type_scope P%_function_scope x _.
 (** Weak-head certificates for Template application evaluation. *)

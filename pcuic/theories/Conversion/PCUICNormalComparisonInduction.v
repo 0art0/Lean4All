@@ -728,6 +728,32 @@ Proof.
   noconf headed. eexists _, _, _. exact (typed, (finite, nonrecord)).
 Qed.
 
+(** The arguments of a typed inductive type have normal forms against its
+    telescope: normalize the type, which reduces to itself. *)
+Lemma comparison_ind_args_normalization {Γ i u args md id s} :
+  declared_inductive Σ i md id -> typing Σ Γ (tInd i u args) (tSort s) ->
+  { n : normal_form & deep_args Σ Γ args (List.rev (ind_telescope md id u)) n }.
+Proof.
+  intros hd ht.
+  destruct (comparison_type_normalization ht) as [m hm].
+  destruct (deep_type_reduction_certificate Σ Γ _ m s hm) as [B [hr hw]].
+  assert (eB : B = tInd i u args).
+  { unfold deep_red_type in hr. depelim hr.
+    match goal with h : certified_derivation Σ (nj_red _ _ _) |- _ => depelim h end.
+    - reflexivity.
+    - match goal with h : certified_derivation Σ (nj_step _ _ _) |- _ =>
+        pose proof (step_not_value_former _ _ _ h) as hv; discriminate hv end. }
+  subst B. unfold deep_type_whnf in hw. depelim hw.
+  all: try (match goal with h : certified_derivation Σ (nj_whne _ _) |- _ =>
+         pose proof (whne_not_value_former _ _ h) as hv; discriminate hv end).
+  assert (mdecl = md /\ idecl = id) as [-> ->].
+  { pose proof d as hg. pose proof hd as hg'.
+    unshelve eapply declared_inductive_to_gen in hg; tea.
+    unshelve eapply declared_inductive_to_gen in hg'; tea.
+    pose proof (declared_inductive_inj hg hg'). intuition congruence. }
+  eexists. eassumption.
+Qed.
+
 (** The guard's two forms are strict children of the case form. Comparing
     each with its target-context normalization preserves a negative test. *)
 Theorem irrelevant_case_whne_bridge
@@ -752,8 +778,10 @@ Proof.
   assert (rightEqual : normal_form_eqb Σ nr mr = true).
   { eapply types; [exact smallerRight|exact extended|exact right|exact right'|].
     apply cumul_spec_refl. exact (ic_right_typing d). }
-  eapply (dn_whne_case_irrel Σ Δ ci p c brs d' ml mr);
-    [exact left'|exact right'|].
+  destruct (annotated_typing_boundary (ic_scrutinee d')) as [s0 hI].
+  destruct (comparison_ind_args_normalization (ic_declared d') hI) as [nparams hargs].
+  eapply (dn_whne_case_irrel Σ Δ ci p c brs d' ml mr nparams);
+    [exact left'|exact right'| |exact hargs].
   unfold normal_case_guard in *.
   rw -(normal_form_eqb_compat Σ nl ml nr mr leftEqual rightEqual).
   exact unequal.

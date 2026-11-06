@@ -325,7 +325,7 @@ End TemplateConversionHeadOrder.
 
 (** * [TemplateConversionRank] *)
 From MetaRocq.PCUIC.Conversion Require PCUICNormalForms.
-From MetaRocq.SafeChecker Require PCUICFixArgumentRelevance.
+From MetaRocq.PCUIC.Conversion Require PCUICFixArgumentRelevance.
 Module TemplateConversionRank.
 Arguments existT [A]%_type_scope P%_function_scope x _.
 (** * One rank for the direct checker's recursive calls

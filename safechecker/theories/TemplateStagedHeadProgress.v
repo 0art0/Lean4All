@@ -10,7 +10,9 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormal
   PCUICNormalComparisonInduction PCUICNormalSound PCUICComputationalNormalSound PCUICNormalComplete.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversionPartialProofs
-  TemplateConversionComparisonRanks PCUICFixArgumentRelevance TemplateFixpointCompleteness
+  TemplateConversionComparisonRanks.
+From MetaRocq.PCUIC.Conversion Require Import PCUICFixArgumentRelevance.
+From MetaRocq.SafeChecker Require Import TemplateFixpointCompleteness
   TemplateConversionTwoContexts TemplateStagedEnvironment TemplateStagedConversion TemplateStagedReduction TemplateStagedReaders.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool Lia.

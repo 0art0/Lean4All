@@ -14,8 +14,8 @@ From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFoundations
   TemplateSyntaxEquality TemplateDirectCheck TemplateDirectCheckCasts TemplateDirectCheckRecursive
   TemplateDirectCheckAcceptance TemplateDirectCheckCompleteness TemplateEnvWalk.
-From MetaRocq.SafeChecker Require Import TemplateDirectConversionModel TemplateConversionTwoContexts
-  PCUICFixArgumentRelevance.
+From MetaRocq.SafeChecker Require Import TemplateDirectConversionModel TemplateConversionTwoContexts.
+From MetaRocq.PCUIC.Conversion Require Import PCUICFixArgumentRelevance.
 From Partial Require Import Util Partial.
 From MetaRocq.PCUIC Require PCUICGlobalEnv.
 From Stdlib Require Import ssreflect ssrbool.

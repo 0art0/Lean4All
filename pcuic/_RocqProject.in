@@ -99,6 +99,7 @@ theories/Conversion/PCUICDeepNormal.v
 theories/Conversion/PCUICNormalDerivationTests.v
 theories/Conversion/PCUICDeepNormalDeterminism.v
 theories/Conversion/PCUICErasureSimulation.v
+theories/Conversion/PCUICErasureDeterminism.v
 theories/Conversion/PCUICNormalCertificate.v
 theories/Conversion/PCUICNormalCertificateRename.v
 theories/Conversion/PCUICNormalInjectivity.v
@@ -122,11 +123,14 @@ theories/Conversion/PCUICContextSelfInstantiation.v
 theories/Conversion/PCUICConstructorObserver.v
 theories/Conversion/PCUICNormalComparisonSteps.v
 theories/Conversion/PCUICNormalComparisonInduction.v
+theories/Conversion/PCUICFixArgumentRelevance.v
+theories/Conversion/PCUICErasureMismatch.v
 theories/Conversion/PCUICNormalCongruenceComplete.v
 theories/Conversion/PCUICNormalCaseComplete.v
 theories/Conversion/PCUICProjectionRetyping.v
 theories/Conversion/PCUICComputationalNormalCertification.v
 theories/Conversion/PCUICNormalComparisonEquivalence.v
+theories/Conversion/PCUICErasureNormalDeterminism.v
 theories/PCUICCaseInstantiation.v
 theories/PCUICPrimitiveFree.v
 

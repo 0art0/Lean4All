@@ -1584,7 +1584,7 @@ Fixpoint comp_residuals {cf : checker_flags} {gc : GuardChecker} {Σ : global_en
   | dn_whne_const _ _ _ _ _ _ => unit
   | dn_whne_app _ _ _ _ _ _ _ _ h1 _ _ => comp_residuals h1
   | dn_whne_case _ _ _ _ _ _ _ _ _ h3 => comp_residuals h3
-  | dn_whne_case_irrel _ _ _ _ _ _ _ _ h1 h2 _ =>
+  | dn_whne_case_irrel _ _ _ _ _ _ _ _ _ h1 h2 _ _ =>
       comp_residuals h1 × comp_residuals h2
   | dn_whne_case_empty _ _ _ _ _ _ _ _ _ _ _ => unit
   | dn_whne_proj _ _ _ _ _ _ h1 => comp_residuals h1

@@ -1497,7 +1497,7 @@ End GlobalOrigins.
 End TemplateConversionSimulation.
 
 (** * [TemplateConversionApplication] *)
-From MetaRocq.SafeChecker Require PCUICFixArgumentRelevance.
+From MetaRocq.PCUIC.Conversion Require PCUICFixArgumentRelevance.
 Module TemplateConversionApplication.
 Arguments existT [A]%_type_scope P%_function_scope x _.
 (** Simulation of direct Template application evaluation, including guarded fix unfolding. *)

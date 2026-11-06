@@ -1582,7 +1582,7 @@ End TemplateConversionPartialSingleton.
 
 (** * [TemplateConversionPartialEndpoint] *)
 From MetaRocq.PCUIC Require PCUICAnnotatedSpine.
-From MetaRocq.SafeChecker Require PCUICFixArgumentRelevance.
+From MetaRocq.PCUIC.Conversion Require PCUICFixArgumentRelevance.
 From MetaRocq.PCUIC Require PCUICAnnotatedTypingUnique PCUICUnivSubst.
 Module TemplateConversionPartialEndpoint.
 Arguments existT {A P}.
@@ -2236,7 +2236,8 @@ End Iota.
 End TemplateConversionPartialIota.
 
 (** * [TemplateConversionPartialHeadProgress] *)
-From MetaRocq.SafeChecker Require PCUICFixArgumentRelevance TemplateFixpointCompleteness.
+From MetaRocq.PCUIC.Conversion Require PCUICFixArgumentRelevance.
+From MetaRocq.SafeChecker Require TemplateFixpointCompleteness.
 Module TemplateConversionPartialHeadProgress.
 Arguments existT {A P}.
 (** Runtime progress rules for the shared certificate order.

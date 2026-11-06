@@ -113,7 +113,7 @@ End TemplateConversionTranslation.
 From MetaRocq.Common Require config.
 From MetaRocq.PCUIC Require PCUICLiftSubst PCUICCases PCUICContextSubst PCUICCtxInst PCUICTyping.
 From MetaRocq.PCUIC.Conversion Require PCUICNormalInjectivity.
-From MetaRocq.SafeChecker Require PCUICFixArgumentRelevance.
+From MetaRocq.PCUIC.Conversion Require PCUICFixArgumentRelevance.
 From Stdlib Require Lia.
 Module TemplateConversionContexts.
 Arguments existT [A]%_type_scope P%_function_scope x _.

@@ -80,7 +80,8 @@ End TemplateConversionSingletonProgress.
 
 (** * [TemplateConversionRankProgress] *)
 From MetaRocq.PCUIC Require PCUICAstUtils PCUICAnnotatedProjection.
-From MetaRocq.SafeChecker Require PCUICCertifiedComparisonOrder PCUICFixArgumentRelevance TemplateConversionSimulations.
+From MetaRocq.PCUIC.Conversion Require PCUICFixArgumentRelevance.
+From MetaRocq.SafeChecker Require PCUICCertifiedComparisonOrder TemplateConversionSimulations.
 Module TemplateConversionRankProgress.
 Arguments existT [A]%_type_scope P%_function_scope x _.
 (** Runtime progress rules for the shared certificate order.
