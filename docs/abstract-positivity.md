@@ -61,8 +61,8 @@ Completeness-side files of the direct kernel are generic too
 sections `CheckedComplete`/`Complete`, the nested-positivity normalization and
 termination files), and so is all of `UntypedSafeChecker/`. The files that
 still import the default are those whose proofs use production positivity of
-the checker's output: `TemplateDirectBlockPositivity.v` and its users
-(`TemplateDirectInductiveAssembly/Typing/Correctness.v`,
+the checker's output: `TemplateDirectInductive.v` (block positivity,
+assembly, typing) and its users (`TemplateDirectInductiveCorrectness.v`,
 `TemplateNestedInductive.v`), `TemplateNestedPositivityLinks.v`, the soundness
 half of `TemplateDirectKernelEnvironment.v`, the uniform instantiations
 (`TemplateNestedUniformPositivity.v`, `TemplateNestedKernel.v`), the set model,

@@ -14,7 +14,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalSound PCUICNormalComparisonInduction.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts
- TemplateConversionBackend TemplateDirectConversionModel TemplateConversionFoundations TemplateDirectInductiveCorrectness PartialFixpointGraph.
+ TemplateConversionBackend TemplateDirectConversionModel TemplateConversionFoundations TemplateDirectInductiveCorrectness PartialFixpoint.
 From MetaRocq.SafeChecker Require Export TemplateUniformityPrimitives.
 From Partial Require Import Util Partial PFix.
 From Equations Require Import Equations.
@@ -125,7 +125,7 @@ Import utils.
 Import BasicAst Universes.
 Import Ast AstUtils TemplateBasicAst.
 Import PCUICToTemplateOccurrence.
-Import TemplateNestedPositivityChecker TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts TemplateDirectPositivity PartialFixpoint PartialFixpointGraph.
+Import TemplateNestedPositivityChecker TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts TemplateDirectPositivity PartialFixpoint PartialFixpoint.
 Export TemplateUniformityPrimitives.
 Import Util Partial PFix.
 Import ssreflect ssrbool.
@@ -204,7 +204,7 @@ Qed.
 Import utils.
 Import BasicAst Universes.
 Import PCUICToTemplateOccurrence.
-Import TemplateNestedPositivityChecker TemplateConversion TemplateConversionTwoContexts TemplateDirectPositivity PartialFixpoint PartialFixpointGraph.
+Import TemplateNestedPositivityChecker TemplateConversion TemplateConversionTwoContexts TemplateDirectPositivity PartialFixpoint PartialFixpoint.
 Import Util Partial PFix.
 Import ssreflect ssrbool.
 Local Open Scope type_scope.
@@ -408,7 +408,7 @@ Qed.
 Import utils.
 Import BasicAst Universes.
 Import PCUICToTemplateOccurrence.
-Import TemplateConversion TemplateConversionTwoContexts TemplateDirectPositivity TemplateNestedPositivityChecker PartialFixpoint PartialFixpointGraph.
+Import TemplateConversion TemplateConversionTwoContexts TemplateDirectPositivity TemplateNestedPositivityChecker PartialFixpoint PartialFixpoint.
 Import Util Partial PFix.
 Import ssreflect ssrbool.
 Local Open Scope type_scope.
@@ -671,7 +671,7 @@ Import utils.
 Import BasicAst Universes.
 Import PCUICAst PCUICLiftSubst PCUICAnnotatedSmash PCUICSigmaCalculus.
 Import PCUICToTemplate.
-Import TemplateIndCheck TemplateConversion TemplateConversionTwoContexts TemplateConversionBackend TemplateDirectConversionModel TemplateNestedPositivityChecker PartialFixpoint PartialFixpointGraph TemplateConversionFoundations.
+Import TemplateIndCheck TemplateConversion TemplateConversionTwoContexts TemplateConversionBackend TemplateDirectConversionModel TemplateNestedPositivityChecker PartialFixpoint PartialFixpoint TemplateConversionFoundations.
 Export TemplateUniformityPrimitives.
 Import Util Partial PFix.
 Import ssreflect ssrbool.

@@ -1,24 +1,772 @@
 (* Distributed under the terms of the MIT license. *)
+From MetaRocq.Utils Require utils.
+From MetaRocq.Common Require config BasicAst Universes Reflect.
+From MetaRocq.PCUIC Require PCUICAst PCUICTyping PCUICCtxInst PCUICContextSubst PCUICConversionBoundary PCUICAnnotatedTypingBoundary PCUICAnnotatedCumulTyping PCUICWfUniverses PCUICAlphaAdmissible PCUICCases PCUICEquality PCUICAstUtils PCUICPrimitiveFree.
+From MetaRocq.PCUIC.Typing Require PCUICClosedTyp PCUICRenameTyp PCUICInstTyp.
+From MetaRocq.PCUIC.Conversion Require PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction PCUICNormalComplete PCUICComputationalNormalSound.
+From MetaRocq.TemplatePCUIC Require PCUICToTemplate.
+From MetaRocq.SafeChecker Require TemplateConversion TemplateConversionFoundations TemplateConversionTwoContexts TemplateConversionSplitTotality TemplateConversionAgreements TemplateDirectCheck TemplateDirectCheckApplication TemplateAnnotationSearch TemplateDirectConversionModel TemplateStaged TemplateBidirectional TemplateCaseTyping TemplateDirectCheckEliminations TemplateConversionEnvironmentModel TemplateRecursiveTyping TemplateRecovery TemplateCheckCompleteness.
+From Partial Require Util Partial.
+From Equations Require Equations.
+From Stdlib Require ssreflect ssrbool Lia.
+
+(** * TemplateDirectCheckAcceptance *)
+(** * Acceptance of typed inference results
+
+    These compositional lemmas justify the extra premise checks added to a
+    reader. Their inference hypotheses are explicit; they do not assert global
+    completeness of the structural checker. *)
+Import utils.
+Import config BasicAst Universes.
+Import PCUICAst PCUICTyping PCUICCtxInst PCUICContextSubst PCUICConversionBoundary PCUICAnnotatedTypingBoundary PCUICAnnotatedCumulTyping PCUICWfUniverses PCUICAlphaAdmissible.
+Import PCUICClosedTyp.
+Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction PCUICNormalComplete PCUICComputationalNormalSound.
+Import PCUICToTemplate.
+Import TemplateConversion TemplateConversionFoundations TemplateConversionTwoContexts TemplateConversionSplitTotality TemplateConversionAgreements TemplateDirectCheck TemplateDirectCheckApplication TemplateDirectCheck TemplateDirectCheckApplication TemplateAnnotationSearch.
+Import TemplateDirectConversionModel TemplateStaged.
+Import Util Partial.
+Import Equations.
+Import ssreflect ssrbool.
+Set Default Goal Selector "!".
+Local Open Scope type_scope.
+
+Definition direct_inference_accepts {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} Σ Γ t
+    (inferred : partial (option Ast.term)) : Prop :=
+  exists T, ∥ typing Σ Γ t T ∥ /\ inferred ↦ Some (trans T).
+
+Section Acceptance.
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
+  (hComparison : DeclarativeComparisonInjectivity Σ) {declarations}
+  `{signature_backend : direct_signature_backend declarations}
+  `{backend : template_split_backend declarations (template_universes Σ)}
+  (translated : direct_environment_contract Σ declarations signature_backend)
+  (conversion : direct_conversion_contract Σ declarations backend).
+Local Abbreviation universes := (template_universes Σ).
+
+(** Faithfulness follows from certified self-comparison; recovery and guard
+    invariance are not needed for this proof. *)
+Lemma direct_erasure_typing Γ t u A B
+    (left : typing Σ Γ t A) (right : typing Σ Γ u B)
+    (erased : trans t = trans u) : ∥ typing Σ Γ u A ∥.
+Proof using All.
+  destruct (annotated_typing_boundary (wfΣ := wfΣ) left) as [s sorted].
+  pose proof (self := proj2 (direct_model_conversion_iff conversion (sq left) (sq left) (sq sorted))
+    (sq (cumul_Refl typing Σ Γ Conv t A left))).
+  pose proof (equivalent := direct_model_conversion_iff conversion (sq left) (sq right) (sq sorted)).
+  rw -erased in equivalent.
+  destruct (proj1 equivalent self) as [converted].
+  exact (sq (cumul_typing wfΣ _ Conv _ _ _ converted).2).
+Qed.
+
+Lemma direct_erased_inference_accepts Γ t inferred
+    (typed : exists A, ∥ typing Σ Γ t A ∥)
+    (successful : exists T, inferred ↦ Some T /\ direct_inference_spec (Σ := Σ) Γ (trans t) (Some T)) :
+  direct_inference_accepts Σ Γ t inferred.
+Proof using All.
+  destruct typed as [A [typed]], successful as [rawT [computed [[u [T [[typedU erased] erasedT]]]]]].
+  destruct (direct_erasure_typing _ _ _ _ _ typedU typed erased) as [typedT].
+  exists T. split; [exact (sq typedT)|now rw erasedT].
+Qed.
+
+Lemma direct_check_accepts Γ t A s inferred
+    (typed : typing Σ Γ t A) (sorted : typing Σ Γ A (tSort s))
+    (accepted : direct_inference_accepts Σ Γ t inferred) :
+  direct_check declarations universes (trans_local Γ) inferred (trans A) ↦ Some tt.
+Proof using All.
+  destruct accepted as [B [[inferred_type] executed]].
+  destruct (annotated_typing_boundary (wfΣ := wfΣ) inferred_type) as [r sortedB].
+  destruct (annotated_typing_boundary (wfΣ := wfΣ) sortedB) as [sr sortedr].
+  pose proof (converted := ComputationalSoundness.typing_types_comparison wfΣ inferred_type typed sortedB).
+  pose proof (comparison := proj2 (direct_model_conversion_iff conversion (sq sortedB) (sq sorted) (sq sortedr)) (sq converted)).
+  unfold direct_check. eapply direct_bind_some; [exact executed|].
+  eapply direct_bind_some; [exact comparison|apply hasdef_ret].
+Qed.
+
+Lemma direct_sort_accepts Γ t s inferred
+    (typed : typing Σ Γ t (tSort s))
+    (accepted : direct_inference_accepts Σ Γ t inferred) :
+  exists r, direct_sort declarations universes (trans_local Γ) inferred ↦ Some r /\
+    ∥ typing Σ Γ t (tSort r) ∥ /\ compare_sort Σ Conv s r.
+Proof using All.
+  destruct accepted as [B [[inferred_type] executed]].
+  destruct (annotated_typing_boundary (wfΣ := wfΣ) inferred_type) as [sb sortedB].
+  destruct (@direct_model_head_complete cf gc pc pst Σ declarations backend conversion Γ B sb sortedB)
+    as [H [exposed [[[_ converted] normal]]]].
+  pose proof (types := ComputationalSoundness.typing_types_comparison wfΣ typed inferred_type
+    (type_Sort Σ Γ s (typing_wf_local typed) (typing_wf_sort wfΣ typed))).
+  pose proof (at_sb := conv_retarget (wfΣ := wfΣ) (cumul_Sym typing Σ Γ Conv _ _ _ types) sortedB).
+  assert (sort_to_H : cumulSpec0 typing Σ Γ Conv (tSort s) H (tSort sb)).
+  { eapply cumul_Trans; [exact (typing_closed_context (wfΣ := wfΣ) typed)|now apply cumul_Sym|exact converted]. }
+  destruct (PCUICNormalComplete.whnf_conv_sort wfΣ hInj normal sort_to_H) as [r [shape same]]. subst H.
+  exists r. split.
+  - unfold direct_sort, direct_head. eapply direct_bind_some; [exact executed|].
+    eapply direct_bind_some; [exact exposed|apply hasdef_ret].
+  - split; [|exact same].
+    apply sq. eapply type_Cumul; [exact inferred_type|exact (cumul_typing wfΣ _ Conv _ _ _ converted).2|exact converted].
+Qed.
+
+Lemma direct_arguments_accepts Γ Δ subs args inputs
+    (wfΔ : wf_local Σ (Γ ,,, List.rev (subst_telescope subs 0 Δ)))
+    (typed : ctx_inst (typing Σ) Γ args (subst_telescope subs 0 Δ))
+    (accepted : All2 (fun arg input => trans arg = input.1 /\
+      direct_inference_accepts Σ Γ arg (input.2 tt)) args inputs) :
+  direct_arguments declarations universes (trans_local Γ) (trans_local Δ) (map trans subs) inputs ↦ Some tt.
+Proof using All.
+  induction Δ as [|[na [b|] A sd] Δ ih] in subs, args, inputs, wfΔ, typed, accepted |- *.
+  - cbn [subst_telescope] in typed. depelim typed. depelim accepted. apply hasdef_ret.
+  - rw subst_telescope_cons in typed, wfΔ. cbn [map_decl] in typed, wfΔ. depelim typed.
+    pose proof (wfRest := telescope_definition_context wfΣ wfΔ).
+    change (wf_local Σ (Γ ,,, List.rev
+      (subst_telescope [subst0 subs b] 0 (subst_telescope subs (1 + 0) Δ)))) in wfRest.
+    rw -subst_app_telescope in wfRest.
+    cbn [trans_local map trans_decl direct_arguments TemplateBasicAst.decl_body TemplateBasicAst.decl_type decl_body decl_type option_map].
+    rw -trans_subst.
+    pose proof (tail := ih (subst0 subs b :: subs) args inputs wfRest
+      ltac:(now rw -subst_app_telescope in typed) accepted).
+    exact tail.
+  - rw subst_telescope_cons in typed, wfΔ. cbn [map_decl] in typed, wfΔ. depelim typed. depelim accepted.
+    destruct a as [erased accepted_head].
+    pose proof (sorted := unlift_TypUniv (All_local_env_tip (telescope_head wfΔ)).2).
+    pose proof (wfRest := telescope_argument_context wfΣ wfΔ t0).
+    change (wf_local Σ (Γ ,,, List.rev
+      (subst_telescope [i] 0 (subst_telescope subs (1 + 0) Δ)))) in wfRest.
+    rw -subst_app_telescope in wfRest.
+    cbn [trans_local map trans_decl direct_arguments TemplateBasicAst.decl_body TemplateBasicAst.decl_type decl_body decl_type option_map].
+    destruct y as [raw infer]. cbn [fst snd] in erased, accepted_head.
+    rw -trans_subst. eapply direct_bind_some.
+    + exact (direct_check_accepts _ _ _ _ _ t0 sorted accepted_head).
+    + pose proof (tail := ih (i :: subs) inst l' wfRest ltac:(now rw -subst_app_telescope in typed) accepted).
+      cbn [map] in tail. now rw erased in tail.
+Qed.
+Context (valid_instance : universes_decl -> Instance.t -> bool)
+  (valid_instance_spec : forall univs inst,
+    valid_instance univs inst = true <-> consistent_instance_ext Σ univs inst).
+
+Lemma direct_inductive_application_accepts Γ ind inst md id args inputs
+    (wfΓ : wf_local Σ Γ) (declared : declared_inductive Σ ind md id)
+    (consistent : consistent_instance_ext Σ md.(ind_universes) inst)
+    (typed : ctx_inst (typing Σ) Γ args (List.rev (ind_telescope md id inst)))
+    (accepted : All2 (fun arg input => trans arg = input.1 /\
+      direct_inference_accepts Σ Γ arg (input.2 tt)) args inputs) :
+  direct_global_application declarations universes valid_instance (trans_local Γ)
+    (Ast.tInd ind inst) inputs ↦ Some (trans (tSort id.(ind_sort)@[inst])).
+Proof using All.
+  pose proof (lookup := @direct_signature_forward cf Σ declarations signature_backend translated
+    ind md id declared).
+  cbn [direct_global_application]. rw lookup.
+  assert (valid : valid_instance md.(ind_universes) inst = true).
+  { now apply valid_instance_spec. }
+  rw valid. eapply direct_bind_some.
+  - rw direct_signature_telescope_trans.
+    pose proof (boundary := (conv_boundary_ind_telescope (wfΣ := wfΣ) wfΓ declared consistent).1).
+    pose proof (checked := direct_arguments_accepts Γ (List.rev (ind_telescope md id inst)) [] args inputs
+      ltac:(now rw subst_telescope_empty List.rev_involutive)
+      ltac:(now rw subst_telescope_empty) accepted).
+    exact checked.
+  - apply hasdef_ret.
+Qed.
+
+Lemma direct_constructor_application_accepts Γ ind k inst md id cd args inputs
+    (wfΓ : wf_local Σ Γ) (declared : declared_constructor Σ (ind, k) md id cd)
+    (consistent : consistent_instance_ext Σ md.(ind_universes) inst)
+    (typed : ctx_inst (typing Σ) Γ args (List.rev (cstr_telescope ind md cd inst)))
+    (accepted : All2 (fun arg input => trans arg = input.1 /\
+      direct_inference_accepts Σ Γ arg (input.2 tt)) args inputs) :
+  direct_global_application declarations universes valid_instance (trans_local Γ)
+    (Ast.tConstruct ind k inst) inputs ↦ Some (trans (cstr_node_type ind md cd inst args)).
+Proof using All.
+  destruct (direct_declared_constructor translated _ _ _ _ _ declared) as [rmd [block lookup]].
+  cbn [direct_global_application]. rw lookup.
+  assert (valid : valid_instance rmd.(Ast.Env.ind_universes) inst = true).
+  { rw (direct_translated_universes _ _ _ block). now apply valid_instance_spec. }
+  rw valid. eapply direct_bind_some.
+  - rw (template_constructor_telescope_trans ind md cd rmd inst block consistent).
+    pose proof (boundary := conv_boundary_cstr_telescope (wfΣ := wfΣ) wfΓ declared consistent).
+    pose proof (checked := direct_arguments_accepts Γ (List.rev (cstr_telescope ind md cd inst)) [] args inputs
+      ltac:(now rw subst_telescope_empty List.rev_involutive)
+      ltac:(now rw subst_telescope_empty) accepted).
+    exact checked.
+  - assert (erased : map trans args = map fst inputs).
+    { clear -accepted. induction accepted; [reflexivity|]. cbn [map]. now rw (proj1 r) IHaccepted. }
+    rw (template_constructor_telescope_trans ind md cd rmd inst block consistent).
+    rw direct_telescope_trans -erased.
+    rw (direct_constructor_result_trans ind inst md rmd cd args block consistent).
+    apply hasdef_ret.
+Qed.
+End Acceptance.
+
+(** * TemplateDirectCheckCaseAcceptance *)
+Set Default Goal Selector "1".
+(** * Acceptance of dependent cases by the direct checker *)
+Import utils.
+Import config BasicAst Universes Reflect.
+Import PCUICAst PCUICTyping PCUICCases PCUICCtxInst PCUICEquality PCUICConversionBoundary PCUICAnnotatedTypingBoundary.
+Import PCUICRenameTyp.
+Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction.
+Import PCUICToTemplate.
+Import TemplateConversion TemplateConversionFoundations TemplateConversionAgreements TemplateBidirectional TemplateCaseTyping TemplateAnnotationSearch TemplateDirectCheck TemplateDirectCheck TemplateDirectCheckApplication TemplateDirectCheckEliminations TemplateDirectCheckEliminations TemplateDirectCheckEliminations.
+Import TemplateDirectConversionModel TemplateConversionEnvironmentModel TemplateConversionTwoContexts.
+Import Util Partial.
+Import Equations.
+Import ssreflect ssrbool.
+Set Default Goal Selector "!".
+Local Open Scope type_scope.
+
+Lemma direct_case_names_complete names Γ
+    (names_match : Forall2 (fun na d => eq_binder_annot na d.(decl_name)) names Γ) :
+  direct_case_names names (trans_local Γ) = true.
+Proof.
+  induction names_match; [reflexivity|].
+  cbn [direct_case_names trans_local map forallb2 trans_decl TemplateBasicAst.decl_name].
+  unfold eq_binder_annot in H. rw H eqb_refl. exact IHnames_match.
+Qed.
+
+Lemma direct_predicate_names_complete ci md id rawid p s
+    (body : trans_one_ind_body ci.(ci_ind).(inductive_mind) #|md.(ind_bodies)| #|md.(ind_params)|
+      (Instance.of_level_instance (abstract_instance md.(ind_universes))) id = Some rawid)
+    (shape : wf_predicate md id p) :
+  direct_case_names (map decl_name p.(pcontext))
+    (Ast.Env.vass (mkBindAnn nAnon rawid.(Ast.Env.ind_relevance)) (Ast.tSort s) :: rawid.(Ast.Env.ind_indices)) = true.
+Proof.
+  rw (template_translated_indices _ _ _ _ _ _ body)
+    (template_translated_relevance _ _ _ _ _ _ body).
+  destruct shape as [count names].
+  change (direct_case_names (forget_types p.(pcontext))
+    (trans_local (vass (mkBindAnn nAnon id.(ind_relevance)) s (tSort s) :: id.(ind_indices))) = true).
+  apply direct_case_names_complete. inversion names; subst.
+  constructor; assumption.
+Qed.
+
+Lemma direct_branch_names_complete ci md cd br
+    (shape : wf_branch cd br) :
+  direct_case_names (map decl_name br.(bcontext))
+    (trans_constructor_body ci.(ci_ind).(inductive_mind) #|md.(ind_bodies)| #|md.(ind_params)|
+      (Instance.of_level_instance (abstract_instance md.(ind_universes))) cd).(Ast.Env.cstr_args) = true.
+Proof.
+  cbn [trans_constructor_body Ast.Env.cstr_args]. unfold abstract_block_context, mapi.
+  rw direct_case_names_map_terms. exact (direct_case_names_complete _ _ shape).
+Qed.
+
+Lemma direct_allowed_elimination_conversion {cf : checker_flags} {Σ : global_env_ext} s r allowed
+    (same : compare_sort Σ Conv s r) :
+  is_allowed_elimination allowed s = is_allowed_elimination allowed r.
+Proof.
+  destruct s, r; try contradiction; destruct allowed; reflexivity.
+Qed.
+
+Section Acceptance.
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
+  (hComparison : DeclarativeComparisonInjectivity Σ) {declarations}
+  `{signature_backend : direct_signature_backend declarations}
+  `{backend : template_split_backend declarations (template_universes Σ)}
+  (translated : direct_environment_contract Σ declarations signature_backend)
+  (conversion : direct_conversion_contract Σ declarations backend).
+Local Abbreviation universes := (template_universes Σ).
+
+Lemma direct_case_shape_complete Γ ci md id rawmd rawid p s
+    (block : trans_minductive_body ci.(ci_ind).(inductive_mind) md = Some rawmd)
+    (body : trans_one_ind_body ci.(ci_ind).(inductive_mind) #|md.(ind_bodies)| #|md.(ind_params)|
+      (Instance.of_level_instance (abstract_instance md.(ind_universes))) id = Some rawid)
+    (side : case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p p.(psort) md id p.(pindices)
+      (case_predicate_context ci.(ci_ind) md id p))
+    (sorts : compare_sort Σ Conv p.(psort) s) :
+  direct_case_shape ci rawmd rawid (template_erased_predicate p) s = true.
+Proof.
+  destruct side as [npars pred instance wfPred cache elimination rel args finite eta indices ps].
+  unfold direct_case_shape.
+  rw (template_translated_npars _ _ _ block) npars Nat.eqb_refl.
+  cbn [template_erased_predicate Ast.pparams Ast.pcontext].
+  rw length_map (proj1 pred) -npars Nat.eqb_refl.
+  rw (direct_predicate_names_complete ci md id rawid p s body pred).
+  rw -(direct_allowed_elimination_conversion _ _ _ sorts).
+  rw (template_translated_elimination _ _ _ _ _ _ body) in elimination.
+  change (is_allowed_elimination rawid.(Ast.Env.ind_kelim) p.(psort) = true) in elimination.
+  rw elimination -(PCUICConversionBoundary.compare_sort_relevance sorts) rel eqb_refl.
+  rw (direct_translated_finite _ _ _ block) (template_translated_eta_record _ _ _ _ _ _ body) eta.
+  destruct md.(ind_finite); try discriminate finite; reflexivity.
+Qed.
+
+Lemma direct_case_branches_accepts Γ ci md id rawmd rawid p cds brs inputs k
+    (side : case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p p.(psort) md id p.(pindices)
+      (case_predicate_context ci.(ci_ind) md id p))
+    (block : trans_minductive_body ci.(ci_ind).(inductive_mind) md = Some rawmd)
+    (body : trans_one_ind_body ci.(ci_ind).(inductive_mind) #|md.(ind_bodies)| #|md.(ind_params)|
+      (Instance.of_level_instance (abstract_instance md.(ind_universes))) id = Some rawid)
+    (declared : Alli (fun i cd => declared_constructor Σ (ci.(ci_ind), i) md id cd) k cds)
+    (shapes : All2 wf_branch cds brs)
+    (typed : All2i (metadata_branch_condition (Σ := Σ) Γ ci p p.(psort) md id
+      (case_motive (case_predicate_context ci.(ci_ind) md id p) p)) k cds brs)
+    (accepted : All2 (fun br input => input.1 = template_erased_branch br /\
+      direct_inference_accepts Σ (Γ ,,, inst_case_branch_context p br) br.(bbody)
+        (input.2 (trans_local (Γ ,,, inst_case_branch_context p br)))) brs inputs) :
+  direct_case_branches declarations universes (trans_local Γ) ci rawmd rawid (template_erased_predicate p)
+    (map (trans_constructor_body ci.(ci_ind).(inductive_mind) #|md.(ind_bodies)| #|md.(ind_params)|
+      (Instance.of_level_instance (abstract_instance md.(ind_universes)))) cds) k inputs ↦ Some tt.
+Proof.
+  induction typed as [k|k cd br cds brs [cache [wfBr [typedbr sorted]]] tail ih] in inputs, declared, shapes, accepted |- *.
+  - depelim accepted. apply hasdef_ret.
+  - depelim accepted. depelim declared. depelim shapes.
+    match goal with H : _ /\ _ |- _ => destruct H as [erased acceptedbr] end.
+    destruct y as [raw infer]. cbn [fst snd] in erased, acceptedbr. subst raw.
+    cbn [direct_case_branches map template_erased_branch fst snd Ast.bcontext].
+    rw (direct_branch_names_complete ci md cd br w).
+    rw (template_case_branch_application wfΣ d side block body cache).
+    rw case_branch_type_fst (case_branch_context_eq (p := p) cache) in typedbr, sorted.
+    pose proof (checked := direct_check_accepts wfΣ hInj hHeads hNorm hComparison translated conversion _ _ _ _ _
+      typedbr sorted acceptedbr).
+    rw /trans_local /app_context map_app in checked.
+    eapply direct_bind_some; [exact checked|exact (ih _ declared shapes accepted)].
+Qed.
+Lemma direct_case_accepts valid_instance
+    (instance_spec : forall u inst, valid_instance u inst = true <-> consistent_instance_ext Σ u inst)
+    Γ ci p c brs md id params indices motive scrutinee branches
+    (declared : declared_inductive Σ ci.(ci_ind) md id)
+    (side : case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p p.(psort) md id p.(pindices)
+      (case_predicate_context ci.(ci_ind) md id p))
+    (returns : typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p) p.(preturn) (tSort p.(psort)))
+    (typedc : typing Σ Γ c (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))))
+    (typedbrs : case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p p.(psort) md id
+      (case_motive (case_predicate_context ci.(ci_ind) md id p) p) brs)
+    (args_ready : All2 (fun a input => trans a = input.1 /\
+      direct_inference_accepts Σ Γ a (input.2 tt)) (p.(pparams) ++ p.(pindices)) (params ++ indices))
+    (motive_ready : direct_inference_accepts Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p)
+      p.(preturn) (motive (trans_local (Γ ,,, case_predicate_context ci.(ci_ind) md id p))))
+    (scrutinee_ready : direct_inference_accepts Σ Γ c scrutinee)
+    (branches_ready : All2 (fun br input => input.1 = template_erased_branch br /\
+      direct_inference_accepts Σ (Γ ,,, inst_case_branch_context p br) br.(bbody)
+        (input.2 (trans_local (Γ ,,, inst_case_branch_context p br)))) brs branches) :
+  direct_case declarations universes valid_instance (trans_local Γ) ci (template_erased_predicate p) (trans c)
+    params indices motive scrutinee branches ↦
+    Some (trans (case_type (case_predicate_context ci.(ci_ind) md id p) p p.(pindices) c)).
+Proof.
+  assert (permission : id.(ind_kelim) <> None).
+  { intro absent. destruct side. rw absent in allowed_elim. discriminate allowed_elim. }
+  destruct (template_view_eliminable _ _
+    (@direct_environment_view cf Σ declarations signature_backend translated) _ _ _ declared permission)
+    as [rmd [rid [[block body] lookup]]].
+  pose proof side as side0.
+  destruct side0 as [npars pred consistent wfPred cache elimination rel typedargs finite eta unused unused'].
+  pose proof (wfΓ := typing_wf_local typedc).
+  assert (valid : valid_instance rmd.(Ast.Env.ind_universes) p.(puinst) = true).
+  { rw (direct_translated_universes _ _ _ block). now apply instance_spec. }
+  unfold direct_case. cbn [template_erased_predicate Ast.pinvert Ast.pparams Ast.puinst Ast.pcontext].
+  rw lookup valid (template_translated_npars _ _ _ block) length_map (proj1 pred) Nat.eqb_refl.
+  rw (direct_predicate_names_complete ci md id rid p Sort.type0 body pred). cbn [andb].
+  eapply direct_bind_some.
+  - rw (template_inductive_telescope_trans _ _ _ _ _ _ block body).
+    apply (direct_arguments_accepts wfΣ hInj hHeads hNorm hComparison translated conversion Γ
+      (List.rev (ind_telescope md id p.(puinst))) [] (p.(pparams) ++ p.(pindices)) (params ++ indices)).
+    + rw subst_telescope_empty List.rev_involutive.
+      exact (conv_boundary_ind_telescope (wfΣ := wfΣ) wfΓ declared consistent).1.
+    + now rw subst_telescope_empty.
+    + exact args_ready.
+  - change (template_predicate_context ci rmd rid _) with
+      (template_predicate_context ci rmd rid (template_erased_predicate p)).
+    rw (template_predicate_context_source wfΣ declared side block body).
+    destruct (direct_sort_accepts wfΣ hInj hHeads hNorm hComparison translated conversion _ _ _ _ returns motive_ready)
+      as [s [sorted [typedreturn same_sort]]].
+    eapply direct_bind_some.
+    + now rw /trans_local /app_context map_app in sorted.
+    + rw (direct_case_shape_complete _ _ _ _ _ _ _ _ block body side same_sort).
+      eapply direct_bind_some.
+      * pose proof (checked := direct_check_accepts wfΣ hInj hHeads hNorm hComparison translated conversion _ _ _ _ _ typedc
+          (type_Ind Σ Γ ci.(ci_ind) p.(puinst) _ md id wfΓ declared consistent typedargs) scrutinee_ready).
+        cbn [trans] in checked. now rw map_app in checked.
+      * eapply direct_bind_some.
+        -- rw (template_translated_inductive_constructors _ _ _ _ _ _ body).
+           destruct typedbrs as [shapes typedbrs].
+           eapply direct_case_branches_accepts; try eassumption.
+           ++ apply forall_nth_error_Alli. intros i cd found. split; assumption.
+           ++ apply Forall2_All2. exact shapes.
+        -- rw (template_case_motive_application wfΣ declared typedc side block body). apply hasdef_ret.
+Qed.
+End Acceptance.
+
+(** * TemplateDirectCheckAcceptanceHelpers *)
+Set Default Goal Selector "1".
+(** * Completeness of direct Template inference *)
+Import utils.
+Import config BasicAst Universes.
+Import PCUICAst PCUICAstUtils PCUICTyping PCUICCtxInst PCUICConversionBoundary PCUICAnnotatedTypingBoundary PCUICAnnotatedCumulTyping PCUICWfUniverses PCUICAlphaAdmissible PCUICCases PCUICEquality.
+Import PCUICClosedTyp PCUICInstTyp.
+Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction PCUICNormalComplete PCUICComputationalNormalSound.
+Import PCUICToTemplate.
+Import TemplateConversionEnvironmentModel TemplateConversion TemplateConversionFoundations TemplateConversionTwoContexts TemplateConversionSplitTotality TemplateConversionAgreements TemplateDirectCheck TemplateDirectCheckApplication TemplateDirectCheck TemplateDirectCheckApplication TemplateDirectCheckEliminations TemplateDirectCheckEliminations TemplateDirectCheckEliminations TemplateDirectCheckEliminations TemplateAnnotationSearch TemplateRecursiveTyping TemplateRecovery TemplateCheckCompleteness TemplateCheckCompleteness TemplateCheckCompleteness.
+Import TemplateDirectConversionModel TemplateStaged.
+Import Util Partial.
+Import Equations.
+Import ssreflect ssrbool Lia.
+Set Default Goal Selector "!".
+Local Open Scope type_scope.
+
+Lemma direct_accepted_correct {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ Γ t inferred} :
+  direct_inference_accepts Σ Γ t inferred ->
+  direct_inference_correct (Σ := Σ) Γ (trans t) inferred.
+Proof.
+  intros [A [[typed] computed]]. exists (Some (trans A)). split; [exact computed|].
+  apply sq. exists t, A. repeat split; try reflexivity; exact typed.
+Qed.
+
+Lemma direct_spine_app declarations universes
+    `{backend : template_split_backend declarations universes} Γ first last inferred :
+  direct_spine declarations universes Γ (first ++ last) inferred =
+  direct_spine declarations universes Γ last
+    (direct_spine declarations universes Γ first inferred).
+Proof. induction first as [|[a infer] rest ih] in inferred |- *; cbn; auto. Qed.
+
+Section Acceptance.
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
+  (hComparison : DeclarativeComparisonInjectivity Σ) {declarations}
+  `{signature_backend : direct_signature_backend declarations}
+  `{backend : template_split_backend declarations (template_universes Σ)}
+  (translated : direct_environment_contract Σ declarations signature_backend)
+  (conversion : direct_conversion_contract Σ declarations backend).
+Local Abbreviation universes := (template_universes Σ).
+
+Lemma direct_product_accepts Γ na A B sa sb domain codomain
+    (typedA : typing Σ Γ A (tSort sa))
+    (typedB : typing Σ (Γ ,, vass na sa A) B (tSort sb))
+    (rel : relevance_of_sort sa = na.(binder_relevance))
+    (acceptedA : direct_inference_accepts Σ Γ A domain)
+    (acceptedB : direct_inference_accepts Σ (Γ ,, vass na sa A) B (codomain tt)) :
+  exists T, direct_product declarations universes (trans_local Γ) na (trans A)
+    domain codomain ↦ Some T.
+Proof using All.
+  destruct (direct_sort_accepts wfΣ hInj hHeads hNorm hComparison translated conversion _ _ _ _ typedA acceptedA)
+    as [sa' [readA [typedA' sorts]]].
+  destruct (direct_sort_accepts wfΣ hInj hHeads hNorm hComparison translated conversion _ _ _ _ typedB acceptedB)
+    as [sb' [readB rest]].
+  assert (relevance : eqb (relevance_of_sort sa') na.(binder_relevance) = true).
+  { now rw -(PCUICConversionBoundary.compare_sort_relevance sorts) rel eqb_refl. }
+  exists (Ast.tSort (Sort.sort_of_product sa' sb')). unfold direct_product.
+  eapply direct_bind_some; [exact readA|]. rw relevance.
+  eapply direct_bind_some; [exact readB|apply hasdef_ret].
+Qed.
+
+Lemma direct_lambda_accepts Γ na A b sa domain body
+    (typedA : typing Σ Γ A (tSort sa))
+    (rel : relevance_of_sort sa = na.(binder_relevance))
+    (acceptedA : direct_inference_accepts Σ Γ A domain)
+    (acceptedb : direct_inference_accepts Σ (Γ ,, vass na sa A) b (body tt)) :
+  exists T, direct_lambda declarations universes (trans_local Γ) na (trans A)
+    domain body ↦ Some T.
+Proof using All.
+  destruct (direct_sort_accepts wfΣ hInj hHeads hNorm hComparison translated conversion _ _ _ _ typedA acceptedA)
+    as [sa' [readA [typedA' sorts]]].
+  destruct acceptedb as [B [typedb readb]].
+  assert (relevance : eqb (relevance_of_sort sa') na.(binder_relevance) = true).
+  { now rw -(PCUICConversionBoundary.compare_sort_relevance sorts) rel eqb_refl. }
+  exists (Ast.tProd na (trans A) (trans B)). unfold direct_lambda.
+  eapply direct_bind_some; [exact readA|]. rw relevance.
+  eapply direct_bind_some; [exact readb|apply hasdef_ret].
+Qed.
+
+Lemma direct_let_accepts Γ na b A t sa declared_type bound body
+    (typedA : typing Σ Γ A (tSort sa)) (typedb : typing Σ Γ b A)
+    (rel : relevance_of_sort sa = na.(binder_relevance))
+    (acceptedA : direct_inference_accepts Σ Γ A declared_type)
+    (acceptedb : direct_inference_accepts Σ Γ b (bound tt))
+    (acceptedt : direct_inference_accepts Σ (Γ ,, vdef na sa b A) t (body tt)) :
+  exists T, direct_let declarations universes (trans_local Γ) na (trans b) (trans A)
+    declared_type bound body ↦ Some T.
+Proof using All.
+  destruct (direct_sort_accepts wfΣ hInj hHeads hNorm hComparison translated conversion _ _ _ _ typedA acceptedA)
+    as [sa' [readA [typedA' sorts]]].
+  destruct acceptedt as [B [typedt readt]].
+  assert (relevance : eqb (relevance_of_sort sa') na.(binder_relevance) = true).
+  { now rw -(PCUICConversionBoundary.compare_sort_relevance sorts) rel eqb_refl. }
+  exists (Ast.subst0 [trans b] (trans B)). unfold direct_let.
+  eapply direct_bind_some; [exact readA|]. rw relevance.
+  eapply direct_bind_some.
+  - exact (direct_check_accepts wfΣ hInj hHeads hNorm hComparison translated conversion _ _ _ _ _ typedb typedA acceptedb).
+  - eapply direct_bind_some; [exact readt|apply hasdef_ret].
+Qed.
+
+Lemma direct_check_all_accepts Γ A s (sorted : typing Σ Γ A (tSort s)) :
+  forall xs values,
+    All2 (fun x v => typing Σ Γ x A × direct_inference_accepts Σ Γ x (v tt)) xs values ->
+    direct_check_all declarations universes (trans_local Γ) values (trans A) ↦ Some tt.
+Proof using All.
+  intros xs values walk.
+  induction walk as [|x v xs values [typed accepted] _ IH]; cbn [direct_check_all].
+  - apply hasdef_ret.
+  - eapply direct_bind_some; [|exact IH].
+    exact (direct_check_accepts wfΣ hInj hHeads hNorm hComparison translated conversion _ _ _ _ _ typed sorted accepted).
+Qed.
+
+Lemma direct_array_literal_accepts (valid_sort : sort -> bool)
+    (valid_sort_spec : forall s, valid_sort s = true <-> wf_sort Σ s)
+    Γ a c cd typeof default values
+    (hc : primitive_constant Σ primArray = Some c) (hd : declared_constant Σ c cd)
+    (hyps : primitive_typing_hyps typing Σ Γ (primArray; primArrayModel a))
+    (acceptedA : direct_inference_accepts Σ Γ a.(array_type) typeof)
+    (acceptedd : direct_inference_accepts Σ Γ a.(array_default) (default tt))
+    (acceptedxs : All2 (fun x v => direct_inference_accepts Σ Γ x (v tt)) a.(array_value) values) :
+  direct_array_literal declarations universes valid_sort (trans_local Γ) a.(array_universe) (trans a.(array_type)) typeof default values
+    ↦ Some (trans (prim_type (primArray; primArrayModel a) c)).
+Proof using All.
+  depelim hyps.
+  unfold direct_array_literal.
+  try rw template_universes_retroknowledge.
+  unfold primitive_constant in hc. cbn in hc. rw hc.
+  rw (template_view_constant _ _ (@direct_environment_view cf Σ declarations _ translated) _ _ hd).
+  rw (proj2 (valid_sort_spec (sType a.(array_universe))) wfl).
+  eapply direct_bind_some.
+  { exact (direct_check_accepts wfΣ hInj hHeads hNorm hComparison translated conversion _ _ (tSort (sType a.(array_universe))) _ _ hty (type_Sort _ _ (sType a.(array_universe)) (typing_wf_local hty) wfl) acceptedA). }
+  eapply direct_bind_some.
+  { exact (direct_check_accepts wfΣ hInj hHeads hNorm hComparison translated conversion _ _ _ _ _ hdef hty acceptedd). }
+  eapply direct_bind_some.
+  { exact (direct_check_all_accepts _ _ _ hty _ _ (All2_All_mix_left hvalue acceptedxs)). }
+  rw prim_type_equation_4. cbn zeta. cbn [trans]. apply hasdef_ret.
+Qed.
+
+Lemma direct_apply_accepts Γ na sa sb A B f a inferred argument
+    (typedf : typing Σ Γ f (tProd na sa sb A B)) (typeda : typing Σ Γ a A)
+    (acceptedf : direct_inference_accepts Σ Γ f inferred)
+    (accepteda : direct_inference_accepts Σ Γ a (argument tt)) :
+  exists T, direct_apply declarations universes (trans_local Γ) (trans a) inferred argument ↦ Some T.
+Proof using All.
+  destruct acceptedf as [X [[inferredf] readf]].
+  destruct (annotated_typing_boundary (wfΣ := wfΣ) inferredf) as [sx sortedX].
+  destruct (@direct_model_head_complete cf gc pc pst Σ declarations backend conversion Γ X sx sortedX)
+    as [H [exposed [[[_ converted] normal]]]].
+  destruct (annotated_typing_boundary (wfΣ := wfΣ) typedf) as [sp sortedP].
+  pose proof (types := ComputationalSoundness.typing_types_comparison wfΣ typedf inferredf sortedP).
+  pose proof (convertedP := conv_retarget (wfΣ := wfΣ) converted (cumul_typing wfΣ _ Conv _ _ _ types).2).
+  assert (product_to_H : cumulSpec0 typing Σ Γ Conv (tProd na sa sb A B) H (tSort sp)).
+  { eapply cumul_Trans; [exact (typing_closed_context (wfΣ := wfΣ) typedf)|exact types|exact convertedP]. }
+  destruct (property1_product_left hInj Γ Conv na sa sb A B H sp sx sp
+    (TypingCertificates.dn_whnf_prod Σ Γ na sa sb A B) normal sortedP
+    (cumul_typing wfΣ _ Conv _ _ _ converted).2 product_to_H)
+    as [na' [sa' [sb' [A' [B' [shape [names [sortA [wfA [sortB [wfB [dom cod]]]]]]]]]]]].
+  subst H.
+  pose proof (typedA' := (cumul_typing wfΣ _ Conv _ _ _ dom.2.2).2).
+  assert (typeda' : typing Σ Γ a A').
+  { eapply type_Cumul; [exact typeda|exact typedA'|exact dom.2.2]. }
+  exists (Ast.subst0 [trans a] (trans B')). unfold direct_apply.
+  eapply direct_bind_some; [|apply hasdef_ret]. unfold direct_application.
+  eapply direct_bind_some; [exact readf|].
+  eapply direct_bind_some; [exact exposed|].
+  cbn [trans]. eapply direct_bind_some; [|apply hasdef_ret].
+  exact (direct_check_accepts wfΣ hInj hHeads hNorm hComparison translated conversion _ _ _ _ _ typeda' typedA' accepteda).
+Qed.
+Lemma direct_projection_accepts Γ p c u args md id cd pd inferred
+    (declared : declared_projection Σ p md id cd pd)
+    (typed : typing Σ Γ c (tInd p.(proj_ind) u args))
+    (count : #|args| = md.(ind_npars))
+    (accepted : direct_inference_accepts Σ Γ c inferred) :
+  exists T, direct_projection declarations universes (trans_local Γ) p (trans c) inferred ↦ Some T.
+Proof using All.
+  destruct accepted as [X [[inferredc] readc]].
+  destruct (annotated_typing_boundary (wfΣ := wfΣ) inferredc) as [sx sortedX].
+  destruct (@direct_model_head_complete cf gc pc pst Σ declarations backend conversion Γ X sx sortedX)
+    as [H [exposed [[[_ converted] normal]]]].
+  destruct (annotated_typing_boundary (wfΣ := wfΣ) typed) as [si sortedI].
+  pose proof (types := ComputationalSoundness.typing_types_comparison wfΣ typed inferredc sortedI).
+  pose proof (convertedI := conv_retarget (wfΣ := wfΣ) converted (cumul_typing wfΣ _ Conv _ _ _ types).2).
+  assert (ind_to_H : cumulSpec0 typing Σ Γ Conv (tInd p.(proj_ind) u args) H (tSort si)).
+  { eapply cumul_Trans; [exact (typing_closed_context (wfΣ := wfΣ) typed)|exact types|exact convertedI]. }
+  destruct (property1_ind_left hInj Γ Conv p.(proj_ind) u args H si sx si
+    (TypingCertificates.dn_whnf_ind Σ Γ p.(proj_ind) u args) normal sortedI
+    (cumul_typing wfΣ _ Conv _ _ _ converted).2 ind_to_H)
+    as [v [bs [md' [id' [shape [declared' [cons [cons' [instances arguments]]]]]]]]].
+  subst H.
+  assert (count' : #|bs| = md.(ind_npars)).
+  { assert (sizes : #|args| = #|bs|) by (clear -arguments; induction arguments; cbn; congruence). lia. }
+  exists (trans (subst0 (c :: List.rev bs) pd.(proj_type)@[v])).
+  unfold direct_projection. eapply direct_bind_some; [exact readc|].
+  eapply direct_bind_some; [exact exposed|].
+  rw (direct_projection_result_complete translated _ _ _ _ _ _ _ _ declared count').
+  apply hasdef_ret.
+Qed.
+End Acceptance.
+
+(** Soundness permits rejecting recursive blocks. Completeness additionally
+    requires accepting the typed blocks admitted by the kernel guard. *)
+Definition direct_recursive_guard_complete {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext}
+    (guard : bool -> Ast.Env.context -> TemplateBasicAst.mfixpoint Ast.term -> bool) : Prop :=
+  forall is_cofix Γ ds,
+    wf_local Σ Γ ->
+    All (on_def_type (lift_typing1 (typing Σ)) Γ) ds ->
+    All (on_def_body (lift_typing1 (typing Σ)) (fix_context ds) Γ) ds ->
+    (if is_cofix then cofix_guard Σ Γ ds /\ wf_cofixpoint Σ ds
+     else fix_guard Σ Γ ds /\ wf_fixpoint Σ ds) ->
+    guard is_cofix (trans_local Γ) (map template_erased_definition ds) = true.
+
+Section RecursiveAcceptance.
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
+  (hComparison : DeclarativeComparisonInjectivity Σ) {declarations}
+  `{signature_backend : direct_signature_backend declarations}
+  `{backend : template_split_backend declarations (template_universes Σ)}
+  (translated : direct_environment_contract Σ declarations signature_backend)
+  (conversion : direct_conversion_contract Σ declarations backend).
+Local Abbreviation universes := (template_universes Σ).
+
+Lemma direct_recursive_types_accepts Γ inputs ds
+    (same : All2 direct_recursive_signature (direct_recursive_definitions inputs) ds)
+    (types : All (on_def_type (lift_typing1 (typing Σ)) Γ) ds)
+    (accepted : All2 (fun i d => direct_inference_accepts Σ Γ d.(dtype) (i.2.1 tt)) inputs ds) :
+  direct_recursive_types declarations universes (trans_local Γ) inputs ↦ Some tt.
+Proof using All.
+  induction inputs as [|[raw [infer body]] inputs ih] in ds, same, types, accepted |- *.
+  - apply hasdef_ret.
+  - depelim same. depelim types. depelim accepted.
+    destruct d as [names [erased argument]].
+    destruct (direct_sort_accepts wfΣ hInj hHeads hNorm hComparison translated conversion _ _ _ _
+      (recursive_declaration_type o) d0) as [s [read [sorted sorts]]].
+    cbn [direct_recursive_types]. eapply direct_bind_some; [exact read|].
+    rw names -(PCUICConversionBoundary.compare_sort_relevance sorts)
+      (recursive_declaration_relevance o) eqb_refl.
+    exact (ih _ same types accepted).
+Qed.
+
+Lemma direct_recursive_bodies_accepts Γ Ξ inputs ds
+    (wfΞ : wf_local Σ (Γ ,,, Ξ))
+    (same : All2 direct_recursive_signature (direct_recursive_definitions inputs) ds)
+    (types : All (on_def_type (lift_typing1 (typing Σ)) Γ) ds)
+    (bodies : All (on_def_body (lift_typing1 (typing Σ)) Ξ Γ) ds)
+    (accepted : All2 (fun i d => direct_inference_accepts Σ (Γ ,,, Ξ) d.(dbody)
+      (i.2.2 (trans_local (Γ ,,, Ξ)))) inputs ds) :
+  direct_recursive_bodies declarations universes (trans_local Γ) (trans_local Ξ) inputs ↦ Some tt.
+Proof using All.
+  induction inputs as [|[raw [infer body]] inputs ih] in ds, same, types, bodies, accepted |- *.
+  - apply hasdef_ret.
+  - depelim same. depelim types. depelim bodies. depelim accepted.
+    destruct d as [names [erased argument]].
+    pose proof (checked := direct_check_accepts wfΣ hInj hHeads hNorm hComparison translated conversion _ _ _ _ _
+      (unlift_TermTyp o0) (recursive_lifted_type wfΣ wfΞ o) d0).
+    cbn [direct_recursive_bodies]. rw trans_local_length erased.
+    rw trans_lift /trans_local /app_context map_app in checked.
+    eapply direct_bind_some; [exact checked|exact (ih _ same types bodies accepted)].
+Qed.
+
+Lemma direct_recursive_accepts guard
+    (complete_guard : direct_recursive_guard_complete (Σ := Σ) guard)
+    Γ is_cofix inputs ds n d
+    (wfΓ : wf_local Σ Γ)
+    (erased : direct_recursive_definitions inputs = map template_erased_definition ds)
+    (types : All (on_def_type (lift_typing1 (typing Σ)) Γ) ds)
+    (bodies : All (on_def_body (lift_typing1 (typing Σ)) (fix_context ds) Γ) ds)
+    (guarded : if is_cofix then cofix_guard Σ Γ ds /\ wf_cofixpoint Σ ds
+      else fix_guard Σ Γ ds /\ wf_fixpoint Σ ds)
+    (selected : nth_error ds n = Some d)
+    (types_ready : All2 (fun i d => direct_inference_accepts Σ Γ d.(dtype) (i.2.1 tt)) inputs ds)
+    (bodies_ready : All2 (fun i d => direct_inference_accepts Σ (Γ ,,, fix_context ds) d.(dbody)
+      (i.2.2 (trans_local (Γ ,,, fix_context ds)))) inputs ds) :
+  direct_recursive declarations universes guard (trans_local Γ) is_cofix inputs n ↦ Some (trans d.(dtype)).
+Proof using All.
+  assert (same : All2 direct_recursive_signature (direct_recursive_definitions inputs) ds).
+  { rw erased. apply All2_map_left, All2_refl. intro x. repeat split; reflexivity. }
+  unfold direct_recursive. eapply direct_bind_some.
+  - exact (direct_recursive_types_accepts _ _ _ same types types_ready).
+  - rw (direct_recursive_context _ _ same). eapply direct_bind_some.
+    + exact (direct_recursive_bodies_accepts _ _ _ _
+        (recursive_context_certificate wfΣ Γ ds types wfΓ) same types bodies bodies_ready).
+    + rw erased (complete_guard is_cofix Γ ds wfΓ types bodies guarded).
+      rw nth_error_map selected. apply hasdef_ret.
+Qed.
+End RecursiveAcceptance.
+
+Section Saturation.
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext} (wfΣ : wf Σ) {declarations}
+  `{signature_backend : direct_signature_backend declarations}
+  (translated : direct_environment_contract Σ declarations signature_backend).
+
+Lemma direct_inductive_saturated Γ ind inst md id args
+    (declared : declared_inductive Σ ind md id)
+    (typed : ctx_inst (typing Σ) Γ args (List.rev (ind_telescope md id inst))) :
+  direct_saturated declarations (Ast.tInd ind inst) #|map trans args| = true.
+Proof using All.
+  pose proof (lookup := @direct_signature_forward cf Σ declarations signature_backend translated
+    ind md id declared).
+  cbn [direct_saturated]. rw lookup.
+  rw direct_signature_telescope_trans
+    direct_telescope_trans template_context_arguments_trans !length_map
+    to_extended_list_k_length (ctx_inst_length typed) context_assumptions_rev Nat.eqb_refl.
+  reflexivity.
+Qed.
+
+Lemma direct_constructor_saturated Γ ind k inst md id cd args
+    (declared : declared_constructor Σ (ind, k) md id cd)
+    (consistent : consistent_instance_ext Σ md.(ind_universes) inst)
+    (typed : ctx_inst (typing Σ) Γ args (List.rev (cstr_telescope ind md cd inst))) :
+  direct_saturated declarations (Ast.tConstruct ind k inst) #|map trans args| = true.
+Proof using All.
+  destruct (direct_declared_constructor translated _ _ _ _ _ declared) as [rmd [block lookup]].
+  cbn [direct_saturated]. rw lookup.
+  rw (template_constructor_telescope_trans ind md cd rmd inst block consistent)
+    direct_telescope_trans template_context_arguments_trans !length_map
+    to_extended_list_k_length (ctx_inst_length typed) context_assumptions_rev Nat.eqb_refl.
+  reflexivity.
+Qed.
+End Saturation.
+
+Lemma direct_ordinary_unsaturated declarations
+    `{signature_backend : direct_signature_backend declarations} raw n
+    (ordinary : ordinary_template_head raw) : direct_saturated declarations raw n = false.
+Proof using All. destruct raw; try reflexivity; discriminate ordinary. Qed.
+
+Lemma direct_view_application declarations
+    `{signature_backend : direct_signature_backend declarations} valid_instance raw a
+    (shape : application_shape raw)
+    (ordinary : ordinary_template_head (application_head raw)) :
+  direct_cast_view declarations valid_instance (Ast.mkApps raw [a]) =
+  Ast.mkApps (direct_cast_view declarations valid_instance raw)
+    [direct_cast_view declarations valid_instance a].
+Proof using All.
+  destruct raw; cbn [application_shape application_head ordinary_template_head] in shape, ordinary;
+    try discriminate ordinary;
+    try reflexivity.
+  destruct shape as [canonical nonempty]. destruct args as [|first args]; [cbn in nonempty; lia|].
+  rw (application_head_nonapp _ canonical) in ordinary.
+  cbn [Ast.mkApps direct_cast_view]. rw canonical.
+  rw (direct_ordinary_unsaturated _ _ _ ordinary) (direct_ordinary_unsaturated _ _ _ ordinary).
+  change (Ast.mkApps (direct_cast_view declarations valid_instance raw) (map (direct_cast_view declarations valid_instance) ((first :: args) ++ [a])) =
+    Ast.mkApps (Ast.mkApps (direct_cast_view declarations valid_instance raw) (map (direct_cast_view declarations valid_instance) (first :: args))) [direct_cast_view declarations valid_instance a]).
+  rw map_app AstUtils.mkApps_app. reflexivity.
+Qed.
+
+Lemma direct_infer_application declarations universes
+    `{signature_backend : direct_signature_backend declarations}
+    `{backend : template_split_backend declarations universes} valid_sort valid_instance guard raw a Γ
+    (shape : application_shape raw)
+    (ordinary : ordinary_template_head (application_head raw)) :
+  template_direct_infer_terms declarations universes valid_sort valid_instance guard (Ast.mkApps raw [a]) Γ =
+  direct_apply declarations universes Γ (direct_cast_view declarations valid_instance a)
+    (template_direct_infer_terms declarations universes valid_sort valid_instance guard raw Γ)
+    (fun _ => template_direct_infer_terms declarations universes valid_sort valid_instance guard a Γ).
+Proof using All.
+  destruct raw; cbn [application_shape application_head ordinary_template_head] in shape, ordinary;
+    try discriminate ordinary;
+    try reflexivity.
+  destruct shape as [canonical nonempty]. destruct args as [|first args]; [cbn in nonempty; lia|].
+  rw (application_head_nonapp _ canonical) in ordinary.
+  cbn [Ast.mkApps template_direct_infer_terms]. rw canonical.
+  rw (direct_ordinary_unsaturated _ _ _ ordinary) (direct_ordinary_unsaturated _ _ _ ordinary).
+  rw map_app.
+  cbn [List.app map direct_spine].
+  rw direct_spine_app. reflexivity.
+Qed.
+
+(** * TemplateDirectCheckCompleteness *)
+Set Default Goal Selector "1".
 (** * Typed-erasure completeness of direct Template inference *)
-From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
-From MetaRocq.Utils Require Import utils.
-From MetaRocq.Common Require Import config BasicAst Universes.
-From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCtxInst PCUICCases
-  PCUICEquality PCUICConversionBoundary PCUICAnnotatedTypingBoundary.
-From MetaRocq.PCUIC.Typing Require Import PCUICRenameTyp.
-From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
-  PCUICNormalInjectivity PCUICNormalComparisonInduction PCUICComputationalNormalSound.
-From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
-From MetaRocq.SafeChecker Require Import TemplateConversionEnvironmentModel TemplateConversion TemplateConversionFoundations
-  TemplateConversionAgreements TemplateBidirectional TemplateRecursiveTyping TemplateAnnotationSearch
-  TemplateDirectCheck TemplateDirectCheckAcceptance TemplateDirectCheckAcceptanceHelpers
-  TemplateDirectCheckSpines TemplateDirectCheckHeads TemplateDirectCheckRecursive
-  TemplateDirectCheckCasts TemplateDirectCheckCase TemplateDirectCheckCaseAcceptance
-  TemplateRecoverySkeleton TemplateTypingCompleteness TemplateGlobalApplicationCompleteness.
-From MetaRocq.SafeChecker Require Import TemplateDirectConversionModel TemplateConversionTwoContexts.
-From Partial Require Import Util Partial.
-From Equations Require Import Equations.
-From Stdlib Require Import ssreflect ssrbool.
+Import PCUICPrimitiveFree.
+Import utils.
+Import config BasicAst Universes.
+Import PCUICAst PCUICTyping PCUICCtxInst PCUICCases PCUICEquality PCUICConversionBoundary PCUICAnnotatedTypingBoundary.
+Import PCUICRenameTyp.
+Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction PCUICComputationalNormalSound.
+Import PCUICToTemplate.
+Import TemplateConversionEnvironmentModel TemplateConversion TemplateConversionFoundations TemplateConversionAgreements TemplateBidirectional TemplateRecursiveTyping TemplateAnnotationSearch TemplateDirectCheck TemplateDirectCheckApplication TemplateDirectCheck TemplateDirectCheckEliminations TemplateDirectCheckEliminations TemplateDirectCheckEliminations TemplateRecovery TemplateCheckCompleteness TemplateCheckCompleteness.
+Import TemplateDirectConversionModel TemplateConversionTwoContexts.
+Import Util Partial.
+Import Equations.
+Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 

@@ -12,7 +12,7 @@ From MetaRocq.Template Require Ast.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFoundations TemplateConversionSimulations TemplateConversionPartial
   TemplateConversionTwoContexts TemplateConversionBackend TemplateConversionEnvironmentModel
-  TemplateConversionSplitTotality TemplateStagedEnvironment TemplateStagedConversion TemplateStagedReduction TemplateStagedTotality.
+  TemplateConversionSplitTotality TemplateStaged.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool.
 Import TemplateConversionTranslation TemplateConversionEnvironment TemplateConversionGlobalSoundness

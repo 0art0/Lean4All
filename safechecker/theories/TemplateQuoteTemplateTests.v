@@ -17,12 +17,12 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import BasicAst Universes Environment.
 From MetaRocq.Template Require Import Loader Ast.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplateVariance.
-From MetaRocq.SafeChecker Require Import TemplateGuardSpecification TemplateDirectInductiveCheck
+From MetaRocq.SafeChecker Require Import TemplateGuardSpecification TemplateDirectInductive
   TemplateDirectKernelEnvironment TemplateDirectEnvCheck TemplateDirectDeclarationCheck
-  TemplateDirectBlockConstructors TemplateConstructorReadback TemplateStagedEnvironment
+  TemplateDirectConstructorCheck TemplateConstructorReadback TemplateStaged
   TemplateConversion TemplateConversionTwoContexts TemplateConversionBackend
   TemplateDirectPositivity TemplateDirectCheck TemplateDirectDeclarationTests
-  TemplateDirectInductiveTests TemplateConversionTestFixtures PartialFixpointGraph
+  TemplateDirectInductiveTests TemplateConversionTestFixtures PartialFixpoint
   TemplateDirectConversionModel TemplateDirectQuotTests.
 From Partial Require Import Util Partial.
 

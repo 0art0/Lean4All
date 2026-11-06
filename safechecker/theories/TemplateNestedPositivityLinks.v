@@ -6,8 +6,8 @@
     universe and projection checks are shared with the direct checker. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import BasicAst Universes UniversesDec.
-From MetaRocq.SafeChecker Require Import TemplateDirectInductiveCheck TemplateStagedEnvironment
-  TemplateStagedBlockConstructors TemplateDirectConstructorCheck TemplateNestedPositivityChecker
+From MetaRocq.SafeChecker Require Import TemplateDirectInductive TemplateStaged
+  TemplateDirectConstructorCheck TemplateNestedPositivityChecker
   TemplateDirectDeclarationCheck TemplateDirectConversionModel TemplateDirectCheck
   TemplateDirectArityCheck TemplateDirectEnvCheck TemplateNestedPositivityTypedChecker.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplateVariance.

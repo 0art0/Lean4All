@@ -331,7 +331,7 @@ End TypedFixRelevance.
 End TemplateConversionContexts.
 
 (** * [TemplateConversionInference] *)
-From MetaRocq.SafeChecker Require TemplateMetadataCompleteness.
+From MetaRocq.SafeChecker Require TemplateCheckCompleteness.
 Module TemplateConversionInference.
 Arguments existT [A]%_type_scope P%_function_scope x _.
 (** Equations for the bare type reader on erased binders and recursive blocks.
@@ -342,7 +342,7 @@ Import BasicAst Universes.
 Import PCUICAst.
 
 Import PCUICToTemplate.
-Import TemplateConversion TemplateConversionTranslation TemplateConversionContexts TemplateMetadataCompleteness.
+Import TemplateConversion TemplateConversionTranslation TemplateConversionContexts TemplateCheckCompleteness.
 Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -374,7 +374,7 @@ End TemplateConversionVariables.
 (** * [TemplateConversionInferenceSoundness] *)
 From MetaRocq.PCUIC Require PCUICAnnotatedCumulTyping PCUICAnnotatedTypingUnique PCUICConversionChain PCUICAlphaAdmissible PCUICWfUniverses PCUICConversionBoundary PCUICSubstitution PCUICAnnotatedTypingBoundary.
 From MetaRocq.PCUIC.Conversion Require PCUICNormalComplete.
-From MetaRocq.SafeChecker Require TemplateAnnotationCompleteness TemplateElaborationCompleteness.
+From MetaRocq.SafeChecker Require TemplateCheckCompleteness.
 From Equations.Prop Require DepElim.
 Module TemplateConversionInferenceSoundness.
 Arguments existT [A]%_type_scope P%_function_scope x _.
@@ -386,7 +386,7 @@ Import config BasicAst Universes.
 Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICAnnotatedCumulTyping PCUICAnnotatedTypingUnique PCUICConversionChain PCUICAlphaAdmissible PCUICWfUniverses PCUICConversionBoundary PCUICSubstitution PCUICAnnotatedTypingBoundary.
 Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComplete.
 Import PCUICToTemplate.
-Import TemplateConversion TemplateConversionInference TemplateAnnotationCompleteness TemplateElaborationCompleteness TemplateConversionVariables TemplateMetadataCompleteness.
+Import TemplateConversion TemplateConversionInference TemplateCheckCompleteness TemplateCheckCompleteness TemplateConversionVariables TemplateCheckCompleteness.
 Import ssreflect ssrbool Lia.
 Import DepElim.
 Set Default Goal Selector "!".
@@ -580,7 +580,7 @@ Import utils.
 Import config BasicAst Universes.
 Import PCUICAst PCUICTyping PCUICAnnotatedTypingUnique.
 Import PCUICToTemplate.
-Import TemplateConversion TemplateConversionTranslation TemplateConversionInference TemplateConversionInferenceSoundness TemplateMetadataCompleteness.
+Import TemplateConversion TemplateConversionTranslation TemplateConversionInference TemplateConversionInferenceSoundness TemplateCheckCompleteness.
 Import ssreflect ssrbool Lia.
 Import DepElim.
 Set Default Goal Selector "!".
@@ -1050,7 +1050,7 @@ Import config BasicAst Universes.
 Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICAstUtils PCUICCases PCUICAnnotatedCumulTyping PCUICAnnotatedTypingBoundary PCUICClosedTyp PCUICAnnotatedProjection PCUICAnnotatedTypingUnique PCUICGlobalEnv.
 Import PCUICComputationalNormalSound PCUICNormalInjectivity PCUICNormalForms PCUICNormalFormEquality PCUICNormalSound PCUICNormalCertificate.
 Import PCUICToTemplate.
-Import TemplateConversion TemplateConversionTranslation TemplateConversionContexts TemplateConversionInference TemplateConversionInferenceSoundness TemplateConversionEnvironment TemplateMetadataCompleteness.
+Import TemplateConversion TemplateConversionTranslation TemplateConversionContexts TemplateConversionInference TemplateConversionInferenceSoundness TemplateConversionEnvironment TemplateCheckCompleteness.
 Import Equations.
 Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
@@ -1136,7 +1136,7 @@ Import PCUICRenameTyp.
 Import PCUICUnivSubstitutionConv PCUICNormalForms PCUICNormalSound PCUICNormalInjectivity PCUICComputationalNormalSound PCUICContextSelfInstantiation PCUICConstructorObserver PCUICAlphaCase.
 
 Import PCUICToTemplate.
-Import TemplateConversion TemplateConversionTranslation TemplateConversionContexts TemplateConversionBlock TemplateConversionEnvironment TemplateConversionInference TemplateConversionInferenceSoundness TemplateConversionHeadReduction TemplateMetadataCompleteness TemplateBlockReadback.
+Import TemplateConversion TemplateConversionTranslation TemplateConversionContexts TemplateConversionBlock TemplateConversionEnvironment TemplateConversionInference TemplateConversionInferenceSoundness TemplateConversionHeadReduction TemplateCheckCompleteness TemplateBlockReadback.
 Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -1630,7 +1630,7 @@ Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalSound PCUICNorma
 Import PCUICContextConversionTyp.
 
 Import PCUICToTemplate.
-Import TemplateConversion TemplateConversionTranslation TemplateConversionContexts TemplateConversionCorrectness TemplateSyntaxEquality TemplateMetadataCompleteness TemplateAnnotationCompleteness PCUICConversionCongruence PCUICSafeConversionComplete.
+Import TemplateConversion TemplateConversionTranslation TemplateConversionContexts TemplateConversionCorrectness TemplateSyntaxEquality TemplateCheckCompleteness TemplateCheckCompleteness PCUICConversionCongruence PCUICSafeConversionComplete.
 Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.

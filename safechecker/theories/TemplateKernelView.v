@@ -47,9 +47,8 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.
 From MetaRocq.Template Require Ast TemplateBasicAst.
 From MetaRocq.SafeChecker Require Import TemplateGuardSpecification TemplateDirectKernelEnvironment
-  TemplateDirectInductiveCheck TemplateDirectEnvCheck TemplateDirectDeclarationCheck TemplateDirectCheck
-  TemplateDirectCheckCasts TemplateDirectArityCheck TemplateStagedEnvironment TemplateStagedBlockConstructors
-  TemplateStagedDirectCheck TemplateDirectBlockConstructors TemplateDirectConstructorCheck
+  TemplateDirectInductive TemplateDirectEnvCheck TemplateDirectDeclarationCheck TemplateDirectCheck
+  TemplateDirectCheckEliminations TemplateDirectArityCheck TemplateStaged TemplateDirectConstructorCheck
   TemplateDirectConversionModel TemplateConstructorReadback TemplateConversion TemplateConversionTwoContexts TemplateEnvUniverses.
 From Partial Require Import Util Partial.
 From Stdlib Require Import ssreflect ssrbool.

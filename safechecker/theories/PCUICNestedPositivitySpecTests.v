@@ -16,7 +16,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping.
 From Stdlib Require Import ssreflect ssrbool.
-From MetaRocq.SafeChecker Require PCUICNestedPositivitySpec PCUICConstructorType PCUICCacheArguments TemplateAnnotationSearch PCUICSafeConversion TemplateBidirectional.
+From MetaRocq.SafeChecker Require PCUICNestedPositivitySpec PCUICConstructorType TemplateAnnotationSearch PCUICSafeConversion TemplateBidirectional.
 From MetaRocq.PCUIC.Conversion Require PCUICNormalInjectivity PCUICNormalComparisonInduction PCUICNormalCertificate PCUICDeepNormal PCUICDeepNormalDeterminism.
 From MetaRocq.PCUIC Require PCUICCumulativitySpec PCUICAnnotatedTypingBoundary PCUICAnnotatedSpine PCUICWfUniverses.
 From MetaRocq.TemplatePCUIC Require PCUICToTemplate.
@@ -129,7 +129,7 @@ Import config BasicAst Universes.
 Import PCUICAst PCUICTyping.
 Import PCUICNormalInjectivity PCUICNormalComparisonInduction PCUICNormalCertificate PCUICDeepNormal PCUICDeepNormalDeterminism.
 Import PCUICCumulativitySpec PCUICAnnotatedTypingBoundary PCUICAnnotatedSpine PCUICWfUniverses.
-Import PCUICConstructorType PCUICCacheArguments TemplateAnnotationSearch PCUICSafeConversion TemplateBidirectional PCUICNestedPositivitySpec.
+Import PCUICConstructorType TemplateAnnotationSearch TemplateAnnotationSearch PCUICSafeConversion TemplateBidirectional PCUICNestedPositivitySpec.
 Import PCUICToTemplate.
 Import DepElim.
 Import ssreflect ssrbool.

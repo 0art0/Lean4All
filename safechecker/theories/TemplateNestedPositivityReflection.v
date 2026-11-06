@@ -8,10 +8,10 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGlobalEnv PCUICPosi
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversionFoundations
-  TemplateConversionEnvironmentModel TemplateDirectPositivityReflection
-  TemplateDirectPositivityReduction PCUICNestedPositivitySpec TemplateNestedPositivityChecker.
+  TemplateConversionEnvironmentModel TemplateDirectPositivity
+ PCUICNestedPositivitySpec TemplateNestedPositivityChecker.
 From Partial Require Import Util Partial PFix.
-From MetaRocq.SafeChecker Require TemplateConversion TemplateConversionSimulations TemplateDirectPositivity PartialFixpointGraph TemplateConstructorReadback TemplateBlockReadback PartialFixpoint TemplateConversionAgreements.
+From MetaRocq.SafeChecker Require TemplateConversion TemplateConversionSimulations TemplateDirectPositivity PartialFixpoint TemplateConstructorReadback TemplateBlockReadback TemplateConversionAgreements.
 From MetaRocq.PCUIC Require PCUICAstUtils PCUICNestedPositivity PCUICTelescopeWf PCUICAnnotatedSpine PCUICGuardSpecification PCUICCaseInstantiation PCUICLiftSubst PCUICClosed PCUICPositivityDefault PCUICWeakeningEnvTyp PCUICWfUniverses PCUICAnnotatedTypingBoundary PCUICCases PCUICSize PCUICAnnotatedProjection PCUICEquality PCUICBranchInstantiation.
 From Stdlib Require Lia ssreflect ssrbool Wf_nat.
 From MetaRocq.Template Require Ast AstUtils.
@@ -128,7 +128,7 @@ Qed.
     constructor types and parameter arguments must be typed in the source
     environment; the abstracted marker need not be declared there. *)
 Import PCUICGlobalEnv PCUICPositivityReduction.
-Import TemplateDirectPositivity PartialFixpointGraph.
+Import TemplateDirectPositivity PartialFixpoint.
 Import Equations.
 Import DepElim.
 Import utils.
@@ -136,9 +136,9 @@ Import config BasicAst Universes.
 Import PCUICAst PCUICAstUtils PCUICTyping PCUICNestedPositivity PCUICTelescopeWf PCUICAnnotatedSpine.
 Import PCUICNormalInjectivity.
 Import PCUICToTemplate PCUICToTemplateOccurrence.
-Import TemplateConversionSimulations TemplateConversionFoundations TemplateConversionEnvironmentModel TemplateDirectPositivityReflection TemplateDirectPositivityReduction PCUICNestedPositivitySpec TemplateNestedPositivityChecker.
+Import TemplateConversionSimulations TemplateConversionFoundations TemplateConversionEnvironmentModel TemplateDirectPositivity TemplateDirectPositivity PCUICNestedPositivitySpec TemplateNestedPositivityChecker.
 Import Util Partial PFix.
-Export TemplateDirectPositivityReduction.
+Export TemplateDirectPositivity.
 Import ssreflect ssrbool.
 Local Open Scope type_scope.
 Import TemplateConversionTranslation TemplateConversionSimulation TemplateConversionEnvironment.
@@ -192,7 +192,7 @@ Proof. induction variables; cbn; congruence. Qed.
 
 (** Erase typed declarative abstractions to raw certificates. *)
 Import PCUICGlobalEnv PCUICPositivityReduction.
-Import TemplateDirectPositivityReflection TemplateDirectPositivityReduction TemplateDirectPositivity PartialFixpointGraph.
+Import TemplateDirectPositivity TemplateDirectPositivity TemplateDirectPositivity PartialFixpoint.
 Import utils.
 Import config BasicAst Universes.
 Import PCUICAst PCUICAstUtils PCUICTyping PCUICNestedPositivity PCUICTelescopeWf PCUICAnnotatedSpine PCUICGuardSpecification.
@@ -515,14 +515,14 @@ Set Default Goal Selector "1".
 (** Transfer source normalization to the erased abstraction worker. The source
     premise is explicit: the existing deep-normalization contract does not
     yet supply it. No normalization premise is added to the public checker. *)
-Import PartialFixpointGraph.
+Import PartialFixpoint.
 Import PCUICToTemplateOccurrence.
 Import utils.
 Import config BasicAst Universes.
 Import PCUICAst PCUICTyping PCUICPositivityReduction PCUICTelescopeWf PCUICAnnotatedSpine PCUICNestedPositivity PCUICAstUtils.
 Import PCUICNormalInjectivity.
 Import PCUICToTemplate.
-Import TemplateDirectPositivity TemplateNestedPositivityChecker TemplateConversionSimulations TemplateConversionFoundations TemplateConversionEnvironmentModel TemplateDirectPositivityReflection PCUICNestedPositivitySpec PartialFixpoint.
+Import TemplateDirectPositivity TemplateNestedPositivityChecker TemplateConversionSimulations TemplateConversionFoundations TemplateConversionEnvironmentModel TemplateDirectPositivity PCUICNestedPositivitySpec PartialFixpoint.
 Import TemplateNestedPositivityChecker.
 Import Util Partial PFix.
 Import ssreflect ssrbool.
@@ -637,7 +637,7 @@ End Reflection.
 
 (** Selected head-reduction accessibility from the existing normalization
     certificates, for terms whose type is not in SProp. *)
-Import TemplateDirectPositivity PartialFixpointGraph.
+Import TemplateDirectPositivity PartialFixpoint.
 Import Equations.
 Import utils.
 Import config BasicAst Universes.
@@ -709,7 +709,7 @@ Import config BasicAst Universes.
 Import PCUICAst PCUICAstUtils PCUICTyping PCUICGlobalEnv PCUICCases PCUICPositivityReduction PCUICSize.
 Import PCUICClosedTyp.
 Import PCUICToTemplate.
-Import TemplateConversion TemplateConversionFoundations TemplateConversionSimulations TemplateNestedPositivityChecker PCUICNestedPositivitySpec TemplateDirectPositivity TemplateDirectPositivityReduction TemplateDirectPositivityReflection TemplateConversionAgreements.
+Import TemplateConversion TemplateConversionFoundations TemplateConversionSimulations TemplateNestedPositivityChecker PCUICNestedPositivitySpec TemplateDirectPositivity TemplateDirectPositivity TemplateDirectPositivity TemplateConversionAgreements.
 Import ssreflect ssrbool Lia Wf_nat.
 Import TemplateConversionTranslation TemplateConversionEnvironment TemplateConversionHeadReduction TemplateConversionCase TemplateConversionSimulation.
 Local Open Scope type_scope.
@@ -1082,7 +1082,7 @@ Import config BasicAst Universes.
 Import PCUICAst PCUICAstUtils PCUICTyping PCUICPositivityReduction PCUICAnnotatedProjection PCUICAnnotatedSpine PCUICCases PCUICEquality PCUICAnnotatedTypingBoundary PCUICGlobalEnv PCUICBranchInstantiation.
 Import PCUICNormalInjectivity PCUICComputationalNormalSound PCUICUnivSubstitutionConv.
 Import PCUICToTemplate.
-Import TemplateConversion TemplateConversionFoundations TemplateConversionEnvironmentModel TemplateConversionSimulations TemplateDirectPositivity TemplateDirectPositivityReduction TemplateDirectPositivityReflection PCUICNestedPositivitySpec TemplateNestedPositivityChecker.
+Import TemplateConversion TemplateConversionFoundations TemplateConversionEnvironmentModel TemplateConversionSimulations TemplateDirectPositivity TemplateDirectPositivity TemplateDirectPositivity PCUICNestedPositivitySpec TemplateNestedPositivityChecker.
 Import ssreflect ssrbool Lia.
 Import TemplateConversionTranslation TemplateConversionEnvironment
  TemplateConversionHeadReduction TemplateConversionCase TemplateConversionSimulation.
@@ -1269,7 +1269,7 @@ Import utils.
 Import config BasicAst Universes.
 Import PCUICAst PCUICAstUtils PCUICTyping PCUICGlobalEnv PCUICPositivityReduction PCUICGuardSpecification.
 Import PCUICToTemplate.
-Import TemplateConversion TemplateConversionFoundations TemplateConversionSimulations TemplateConversionEnvironmentModel TemplateDirectPositivity TemplateDirectPositivityReduction TemplateDirectPositivityReflection PCUICNestedPositivitySpec TemplateNestedPositivityChecker.
+Import TemplateConversion TemplateConversionFoundations TemplateConversionSimulations TemplateConversionEnvironmentModel TemplateDirectPositivity TemplateDirectPositivity TemplateDirectPositivity PCUICNestedPositivitySpec TemplateNestedPositivityChecker.
 Import ssreflect ssrbool Lia.
 Import TemplateConversionTranslation TemplateConversionEnvironment
  TemplateConversionHeadReduction TemplateConversionCase TemplateConversionSimulation.

@@ -1,8 +1,8 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import BasicAst Universes.
 From MetaRocq.Template Require Import Ast.
-From MetaRocq.SafeChecker Require Import TemplateDirectProjectionFields
-  TemplateDirectCheckHeadTests TemplateDirectConstructorTests TemplateDirectBlockConstructorTests.
+From MetaRocq.SafeChecker Require Import TemplateDirectInductive
+  TemplateDirectCheckTests TemplateDirectInductiveTests.
 From Stdlib Require Import ssreflect ssrbool.
 Local Open Scope bs_scope.
 
@@ -91,7 +91,7 @@ Proof. vm_compute. reflexivity. Qed.
 
 Definition field_test_encoded args :=
   {| TemplateDirectConstructorCheck.direct_constructor_checked :=
-       TemplateDirectBlockConstructors.direct_abstract_constructor heads_box.(inductive_mind) 1 0 [] (field_test_ctor args);
+       TemplateDirectConstructorCheck.direct_abstract_constructor heads_box.(inductive_mind) 1 0 [] (field_test_ctor args);
      TemplateDirectConstructorCheck.direct_constructor_sorts := [Sort.type0; Sort.super Sort.type0] |}.
 Example projection_fields_encoded :
   direct_block_projections heads_box.(inductive_mind) 1 0 [] 0 [] [] (Some IntoAny) BiFinite

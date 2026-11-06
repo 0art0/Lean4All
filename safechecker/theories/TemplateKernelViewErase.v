@@ -33,10 +33,10 @@ From Stdlib Require Import List Bool Lia.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import BasicAst Universes Kernames.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
-From MetaRocq.SafeChecker Require Import TemplateConversion TemplateDirectCheckHeads TemplateDirectCheckSpines
-  TemplateDirectCheckCasts TemplateDirectDeclarationCheck TemplateIndCheck TemplateDirectBlockConstructors
-  TemplateConstructorReadback TemplateStagedEnvironment TemplateStagedDirectCheck TemplateDirectConversionModel
-  TemplateDirectArityCheck TemplateDirectInductiveCheck TemplateKernelView.
+From MetaRocq.SafeChecker Require Import TemplateConversion TemplateDirectCheck TemplateDirectCheckApplication
+  TemplateDirectCheckEliminations TemplateDirectDeclarationCheck TemplateIndCheck TemplateDirectConstructorCheck
+  TemplateConstructorReadback TemplateStaged TemplateDirectConversionModel
+  TemplateDirectArityCheck TemplateDirectInductive TemplateKernelView.
 From MetaRocq.Template Require Import Ast.
 From MetaRocq.Export Require Import ExportJsonTerm ExportJsonEnv TemplateContract TemplateErase.
 Import ListNotations.

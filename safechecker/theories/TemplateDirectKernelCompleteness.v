@@ -10,11 +10,11 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec PC
   PCUICPositivityDefault PCUICComparisonPositivity PCUICUniformDeclaration.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICNormalCertificate PCUICNormalComparisonInduction.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
-From MetaRocq.SafeChecker Require Import TemplateGuardSpecification TemplateDirectKernelEnvironment TemplateDirectInductiveCompleteness
-  TemplateDirectInductiveCorrectness TemplateDirectInductiveCheck TemplateDirectEnvCheck
+From MetaRocq.SafeChecker Require Import TemplateGuardSpecification TemplateDirectKernelEnvironment TemplateDirectInductiveCorrectness
+ TemplateDirectInductive TemplateDirectEnvCheck
   TemplateDirectArityCheck TemplateDirectDeclarationCheck TemplateDirectCheckCompleteness TemplateConversionFoundations
-  TemplateDirectCheck TemplateDirectCheckAcceptanceHelpers TemplateDirectConversionModel
-  TemplateStagedEnvironment TemplateEnvUniverses TemplateEnvWalk PCUICEqualityDec
+  TemplateDirectCheck TemplateDirectConversionModel
+  TemplateStaged TemplateEnvUniverses TemplateEnvWalk PCUICIndProjCheck
   TemplateUniformityPrimitives TemplateDeclarationUniformity TemplateDeclarationUniformityKernel
   TemplateNestedPositivityLinks TemplateNestedUniformPositivity.
 From Partial Require Import Util Partial PFix.
@@ -94,7 +94,7 @@ Proof.
   - cbn in erased. destruct (trans_minductive_body kn md) as [rawmd|] eqn:body; [|discriminate].
     injection erased as <-. cbn [raw_universes_decl].
     assert (res : direct_inductive_resources guard) by (constructor; assumption).
-    pose proof (checked := TemplateDirectInductiveCompleteness.direct_inductive_complete guard res complete (hretroW := retroknowledge_wellformed_of_env Σ hprefix)
+    pose proof (checked := TemplateDirectInductiveCorrectness.direct_inductive_complete guard res complete (hretroW := retroknowledge_wellformed_of_env Σ hprefix)
       Σ decls wfΣ translated kn md rawmd eq_refl fresh universesValid valid ordinary body).
     eapply direct_bind_some; [exact checked|apply hasdef_ret].
 Qed.
@@ -292,7 +292,7 @@ Proof.
   - cbn in erased. destruct (trans_minductive_body kn md) as [rawmd|] eqn:body; [|discriminate].
     injection erased as <-. cbn [raw_universes_decl].
     assert (res : direct_inductive_resources guard) by (constructor; assumption).
-    pose proof (checked := TemplateDirectInductiveCompleteness.direct_inductive_complete guard res complete (hretroW := retroknowledge_wellformed_of_env Σ hprefix)
+    pose proof (checked := TemplateDirectInductiveCorrectness.direct_inductive_complete guard res complete (hretroW := retroknowledge_wellformed_of_env Σ hprefix)
       Σ decls wfΣ translated kn md rawmd eq_refl fresh universesValid valid ordinary body).
     eapply direct_bind_some; [|apply hasdef_ret].
     unfold direct_uniform_inductive. eapply direct_bind_some; [exact checked|].

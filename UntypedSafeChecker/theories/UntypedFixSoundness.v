@@ -17,7 +17,7 @@ From MetaRocq.PCUIC.Typing Require Import PCUICContextConversionTyp.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial
   TemplateConversionFoundations TemplateConversionSimulations TemplateConversionSplitNeutrals
-  PCUICConversionCongruence PartialFixpoint PartialFixpointGraph.
+  PCUICConversionCongruence PartialFixpoint.
 From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConversionGraph
   UntypedConversionSoundness.
 From Partial Require Import Util Partial PFix.

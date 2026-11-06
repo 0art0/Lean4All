@@ -5,9 +5,9 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.Template Require Ast.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplateVariance.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial
-  TemplateConversionTwoContexts TemplateDirectCheck TemplateDirectCheckCasts
+  TemplateConversionTwoContexts TemplateDirectCheck TemplateDirectCheckEliminations
   TemplateDirectDeclarationCheck TemplateDirectEnvCheck TemplateDirectDeclarationTests
-  TemplateConstructorReadback TemplateStagedEnvironment TemplateDirectArityCheck.
+  TemplateConstructorReadback TemplateStaged TemplateDirectArityCheck.
 From Partial Require Import Util Partial.
 From Stdlib Require Import ssreflect ssrbool.
 Local Open Scope type_scope.

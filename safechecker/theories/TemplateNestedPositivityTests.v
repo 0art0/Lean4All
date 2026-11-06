@@ -11,15 +11,14 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Template Require Ast.
 From MetaRocq.SafeChecker Require Import TemplateDirectPositivity TemplateNestedPositivityReflection
-  TemplateDirectPositivityReduction PCUICNestedPositivitySpec TemplateConversionFoundations
+ PCUICNestedPositivitySpec TemplateConversionFoundations
   TemplateConversionEnvironmentModel.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplateOccurrence PCUICToTemplate.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp PCUICGuardSpecification PCUICPositivityReduction.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuard.
-From MetaRocq.SafeChecker Require Import TemplateNestedPositivityChecker PartialFixpoint
-  PartialFixpointGraph.
+From MetaRocq.SafeChecker Require Import TemplateNestedPositivityChecker PartialFixpoint.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool Program.Equality.
 From MetaRocq.PCUIC Require PCUICWfUniverses PCUICUniformParameters PCUICUniformParametersTests.
@@ -419,7 +418,7 @@ Import utils.
 Import config BasicAst Universes.
 Import PCUICAst PCUICTyping PCUICGuard.
 Import PCUICToTemplate.
-Import TemplateNestedPositivityTypedChecker PCUICNestedPositivityAbstraction TemplateConversionTestFixtures TemplateConversionTwoContexts TemplateConversion TemplateConversionFoundations TemplateConversionEnvironmentModel PartialFixpointGraph.
+Import TemplateNestedPositivityTypedChecker PCUICNestedPositivityAbstraction TemplateConversionTestFixtures TemplateConversionTwoContexts TemplateConversion TemplateConversionFoundations TemplateConversionEnvironmentModel PartialFixpoint.
 Import Util Partial PFix.
 Import ssreflect ssrbool.
 Import TemplateConversionTranslation TemplateConversionEnvironment.
@@ -525,7 +524,7 @@ End AnnotatedProofUniformity.
 Import utils.
 Import BasicAst Universes.
 Import PCUICToTemplate.
-Import TemplateNestedPositivityTypedChecker TemplateNestedPositivityChecker TemplateConversionFoundations TemplateConversion TemplateConversionTwoContexts TemplateConversionTestFixtures PartialFixpoint PartialFixpointGraph.
+Import TemplateNestedPositivityTypedChecker TemplateNestedPositivityChecker TemplateConversionFoundations TemplateConversion TemplateConversionTwoContexts TemplateConversionTestFixtures PartialFixpoint PartialFixpoint.
 Import Util Partial PFix.
 Import ssreflect ssrbool.
 Import TemplateConversionTranslation.
@@ -622,7 +621,7 @@ Import utils.
 Import BasicAst Universes.
 Import PCUICAst.
 Import PCUICToTemplate.
-Import TemplateDeclarationUniformity TemplateNestedPositivityTypedChecker TemplateNestedPositivityChecker TemplateConversion TemplateConversionTwoContexts TemplateConversionFoundations TemplateConversionTestFixtures PartialFixpoint PartialFixpointGraph.
+Import TemplateDeclarationUniformity TemplateNestedPositivityTypedChecker TemplateNestedPositivityChecker TemplateConversion TemplateConversionTwoContexts TemplateConversionFoundations TemplateConversionTestFixtures PartialFixpoint PartialFixpoint.
 Import Util Partial PFix.
 Import ssreflect ssrbool.
 Import TemplateConversionTranslation.

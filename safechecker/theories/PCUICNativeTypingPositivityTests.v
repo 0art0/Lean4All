@@ -6,7 +6,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import BasicAst.
 From MetaRocq.PCUIC Require Import PCUICNestedPositivity.
 From MetaRocq.SafeChecker Require Import PCUICNativeTypingData PCUICNativeTypingTactics
-  PCUICNativeTypingConversionCasePositivityTests PCUICNativeTypingConversionFields0Tests
+  PCUICNativeTypingCasePositivityTests PCUICNativeTypingConversionFields0Tests
   PCUICNativeTypingConversionFields1Tests PCUICNativeTypingConversionFields2Tests
   PCUICNativeTypingConversionFields3Tests.
 From MetaRocq.SafeChecker Require PCUICNativeTypingBasicPositivityTests PCUICNativeTypingCasePositivityTests.

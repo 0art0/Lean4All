@@ -14,12 +14,12 @@ From MetaRocq.Common Require Import BasicAst Universes Environment.
 From MetaRocq.Template Require Import Ast.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICQuotSchemaTyping.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
-From MetaRocq.SafeChecker Require Import TemplateGuardSpecification TemplateDirectInductiveCheck
+From MetaRocq.SafeChecker Require Import TemplateGuardSpecification TemplateDirectInductive
   TemplateDirectKernelEnvironment TemplateDirectEnvCheck TemplateDirectDeclarationCheck
-  TemplateDirectBlockConstructors TemplateConstructorReadback TemplateStagedEnvironment
+  TemplateDirectConstructorCheck TemplateConstructorReadback TemplateStaged
   TemplateConversion TemplateConversionTwoContexts TemplateConversionBackend
   TemplateDirectPositivity TemplateDirectCheck TemplateDirectDeclarationTests
-  TemplateDirectInductiveTests TemplateConversionTestFixtures PartialFixpointGraph
+  TemplateDirectInductiveTests TemplateConversionTestFixtures PartialFixpoint
   TemplateDirectConversionModel.
 From Partial Require Import Util Partial.
 From Stdlib Require Import ssreflect ssrbool.

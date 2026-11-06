@@ -4,7 +4,7 @@
     kernel's own implementations, so the extracted code links against
     [rocq-runtime.kernel]. *)
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionTwoContexts
-  TemplateDirectInductiveCheck TemplateGuardSpecification TemplateDirectKernelEnvironment
+  TemplateDirectInductive TemplateGuardSpecification TemplateDirectKernelEnvironment
   TemplateNestedKernel.
 From MetaRocq.SafeChecker.GuardChecker Require Import TemplateDirectUnguardedGuard.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.

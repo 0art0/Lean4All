@@ -17,7 +17,7 @@ From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateCaseContextTransport.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial
   TemplateConversionFoundations TemplateConversionSimulations TemplateConversionAgreements
-  TemplateCaseCompleteness PCUICConversionCongruence PartialFixpoint PartialFixpointGraph.
+  TemplateCheckCompleteness PCUICConversionCongruence PartialFixpoint.
 From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConversionGraph
   UntypedConversionSoundness UntypedRecordSoundness UntypedCaseSoundness UntypedNeutralSoundness.
 From MetaRocq.Template Require Ast.

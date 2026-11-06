@@ -17,7 +17,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormal
   PCUICNormalComparisonInduction PCUICNormalSound PCUICComputationalNormalSound.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts
-  TemplateConversionHeadRanks PartialFixpoint PartialFixpointGraph PCUICCertifiedComparisonOrder.
+  TemplateConversionHeadRanks PartialFixpoint PCUICCertifiedComparisonOrder.
 From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConversionGraph UntypedRelevance
   UntypedConversionSoundness UntypedLocalSoundness UntypedCompleteness.
 From Partial Require Import Util Partial PFix.

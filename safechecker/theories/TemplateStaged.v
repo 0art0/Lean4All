@@ -1,0 +1,2820 @@
+(* Distributed under the terms of the MIT license. *)
+From MetaRocq.Utils Require utils.
+From MetaRocq.Common Require config BasicAst Universes.
+From MetaRocq.Template Require Ast TemplateBasicAst AstUtils.
+From MetaRocq.PCUIC Require PCUICAst PCUICTyping PCUICCumulativitySpec PCUICLiftSubst PCUICContextSubst PCUICAnnotatedSpine PCUICConversionBoundary PCUICAnnotatedCumulTyping PCUICUnivSubst PCUICAlphaAdmissible PCUICCtxInst PCUICPrimitiveFree PCUICAstUtils PCUICGlobalEnv PCUICEquality PCUICBranchInstantiation PCUICAnnotatedProjection PCUICAnnotatedTypingBoundary PCUICWfUniverses.
+From MetaRocq.TemplatePCUIC Require PCUICToTemplate.
+From MetaRocq.SafeChecker Require TemplateConversion TemplateConversionFoundations TemplateConversionPartial TemplateConversionTwoContexts TemplateConversionVerdicts TemplateConversionOrigins TemplateConversionBackend PartialFixpoint TemplateConversionSimulations TemplateConversionPartialProofs TemplateConversionHeadRanks TemplateCheckCompleteness TemplateConversionEnvironmentModel PCUICSafeConversionComplete TemplateSyntaxEquality TemplateConversionAgreements PCUICCertifiedComparisonOrder PCUICCertifiedHeadComputation TemplateConversionComparisonRanks PCUICFixArgumentRelevance TemplateConversionPrincipalReaders TemplateConversionSplitTotality.
+From Stdlib Require ssreflect ssrbool Lia.
+From Equations Require Equations.
+From Partial Require Util Partial PFix.
+From MetaRocq.PCUIC.Conversion Require PCUICNormalSound PCUICComputationalNormalSound PCUICDeepNormal PCUICNormalCertificate PCUICComputationalNormalCertification PCUICNormalInjectivity PCUICNormalComparisonInduction PCUICNormalComplete.
+
+(** * TemplateStagedEnvironment *)
+(** Pending inductives expose signatures only. Completed declarations retain
+    the ordinary Template representation. In particular, a pending signature
+    has no elimination permission, constructor, or projection field. *)
+Import utils.
+Import config BasicAst Universes.
+Import PCUICAst PCUICTyping.
+Import PCUICToTemplate.
+Import TemplateConversion TemplateConversionFoundations.
+Import ssreflect ssrbool.
+Set Default Goal Selector "!".
+Local Open Scope type_scope.
+
+Record template_inductive_signature := {
+  signature_name : ident;
+  signature_indices : Ast.Env.context;
+  signature_sort : sort;
+  signature_type : Ast.term;
+  signature_relevance : relevance
+}.
+Record template_mutual_signature := {
+  signature_finite : recursivity_kind;
+  signature_npars : nat;
+  signature_npars_rec : nat;
+  signature_params : Ast.Env.context;
+  signature_bodies : list template_inductive_signature;
+  signature_universes : universes_decl;
+  signature_variance : option (list Variance.t)
+}.
+
+Definition completed_inductive_signature (d : Ast.Env.one_inductive_body) :=
+  {| signature_name := d.(Ast.Env.ind_name);
+     signature_indices := d.(Ast.Env.ind_indices);
+     signature_sort := d.(Ast.Env.ind_sort);
+     signature_type := d.(Ast.Env.ind_type);
+     signature_relevance := d.(Ast.Env.ind_relevance) |}.
+Definition completed_mutual_signature (d : Ast.Env.mutual_inductive_body) :=
+  {| signature_finite := d.(Ast.Env.ind_finite);
+     signature_npars := d.(Ast.Env.ind_npars); signature_npars_rec := d.(Ast.Env.ind_npars_rec);
+     signature_params := d.(Ast.Env.ind_params);
+     signature_bodies := map completed_inductive_signature d.(Ast.Env.ind_bodies);
+     signature_universes := d.(Ast.Env.ind_universes);
+     signature_variance := d.(Ast.Env.ind_variance) |}.
+
+Inductive template_staged_decl :=
+| template_completed : Ast.Env.global_decl -> template_staged_decl
+| template_pending : template_mutual_signature -> template_staged_decl.
+Definition template_staged_declarations := list (kername * template_staged_decl).
+Definition stage_completed (ds : Ast.Env.global_declarations) : template_staged_declarations :=
+  map (fun kd => (kd.1, template_completed kd.2)) ds.
+
+Fixpoint staged_lookup (ds : template_staged_declarations) kn :=
+  match ds with
+  | [] => None
+  | (name, d) :: ds => if eqb kn name then Some d else staged_lookup ds kn
+  end.
+Definition staged_completed_lookup ds kn :=
+  match staged_lookup ds kn with Some (template_completed d) => Some d | _ => None end.
+Definition staged_signature ds ind : option (template_mutual_signature * template_inductive_signature) :=
+  let signature := match staged_lookup ds ind.(inductive_mind) with
+    | Some (template_pending s) => Some s
+    | Some (template_completed (Ast.Env.InductiveDecl d)) => Some (completed_mutual_signature d)
+    | _ => None end in
+  match signature with
+  | Some s => option_map (fun b => (s,b)) (nth_error s.(signature_bodies) ind.(inductive_ind))
+  | None => None end.
+Definition staged_completed_inductive ds ind : option (Ast.Env.mutual_inductive_body * Ast.Env.one_inductive_body) :=
+  match staged_completed_lookup ds ind.(inductive_mind) with
+  | Some (Ast.Env.InductiveDecl d) =>
+      option_map (fun b => (d,b)) (nth_error d.(Ast.Env.ind_bodies) ind.(inductive_ind))
+  | _ => None end.
+Definition staged_constructor ds ind k : option (Ast.Env.mutual_inductive_body * Ast.Env.constructor_body) :=
+  match staged_completed_inductive ds ind with
+  | Some (d,b) => option_map (fun c => (d,c)) (nth_error b.(Ast.Env.ind_ctors) k)
+  | None => None end.
+Definition staged_projection ds p : option Ast.Env.projection_body :=
+  match staged_completed_inductive ds p.(proj_ind) with
+  | Some (d,b) =>
+      if Nat.eqb d.(Ast.Env.ind_npars) p.(proj_npars) then
+        match b.(Ast.Env.ind_ctors) with
+        | _ :: _ => nth_error b.(Ast.Env.ind_projs) p.(proj_arg)
+        | [] => None end
+      else None
+  | None => None end.
+Definition staged_elimination ds ind : option allowed_eliminations :=
+  option_map (fun db => db.2.(Ast.Env.ind_kelim)) (staged_completed_inductive ds ind).
+
+Lemma staged_pending_unavailable ds kn s :
+  staged_lookup ds kn = Some (template_pending s) -> staged_completed_lookup ds kn = None.
+Proof. intro found. unfold staged_completed_lookup. now rw found. Qed.
+Lemma staged_pending_no_elimination ds ind s :
+  staged_lookup ds ind.(inductive_mind) = Some (template_pending s) ->
+  staged_elimination ds ind = None.
+Proof. intro found. unfold staged_elimination, staged_completed_inductive.
+  now rw (staged_pending_unavailable _ _ _ found).
+Qed.
+Lemma staged_pending_no_constructor ds ind s k :
+  staged_lookup ds ind.(inductive_mind) = Some (template_pending s) ->
+  staged_constructor ds ind k = None.
+Proof. intro found. unfold staged_constructor, staged_completed_inductive.
+  now rw (staged_pending_unavailable _ _ _ found).
+Qed.
+Lemma staged_pending_no_projection ds p s :
+  staged_lookup ds p.(proj_ind).(inductive_mind) = Some (template_pending s) ->
+  staged_projection ds p = None.
+Proof. intro found. unfold staged_projection, staged_completed_inductive.
+  now rw (staged_pending_unavailable _ _ _ found).
+Qed.
+
+Lemma staged_lookup_completed ds kn :
+  staged_lookup (stage_completed ds) kn = option_map template_completed (template_lookup ds kn).
+Proof.
+  induction ds as [|[name d] ds ih]; cbn [stage_completed map staged_lookup template_lookup fst snd]; [reflexivity|].
+  destruct (eqb_spec kn name) as [same|different].
+  - subst name. now rw eqb_refl.
+  - destruct (eqb_spec name kn); [congruence|exact ih].
+Qed.
+Lemma staged_completed_inductive_agrees ds ind :
+  staged_completed_inductive (stage_completed ds) ind = template_inductive ds ind.
+Proof.
+  unfold staged_completed_inductive, staged_completed_lookup, template_inductive.
+  rw staged_lookup_completed. destruct (template_lookup ds ind.(inductive_mind)) as [[c|d]|]; reflexivity.
+Qed.
+Lemma staged_constructor_agrees ds ind k :
+  staged_constructor (stage_completed ds) ind k = template_constructor ds ind k.
+Proof. unfold staged_constructor, template_constructor. now rw staged_completed_inductive_agrees. Qed.
+
+(** The proof-side erasure also works on unfinished PCUIC arities. *)
+Definition trans_inductive_signature (d : one_inductive_body) :=
+  {| signature_name := d.(ind_name);
+     signature_indices := trans_local d.(ind_indices);
+     signature_sort := d.(ind_sort);
+     signature_type := trans d.(ind_type);
+     signature_relevance := d.(ind_relevance) |}.
+Definition trans_mutual_signature (d : mutual_inductive_body) :=
+  {| signature_finite := d.(ind_finite);
+     signature_npars := d.(ind_npars); signature_npars_rec := d.(ind_npars_rec);
+     signature_params := trans_local d.(ind_params);
+     signature_bodies := map trans_inductive_signature d.(ind_bodies);
+     signature_universes := d.(ind_universes);
+     signature_variance := d.(ind_variance) |}.
+
+Lemma trans_arities_signature d : trans_mutual_signature (arities_decl d) = trans_mutual_signature d.
+Proof.
+  unfold trans_mutual_signature. cbn [arities_decl ind_finite ind_npars ind_params ind_bodies ind_universes ind_variance].
+  rw map_map. reflexivity.
+Qed.
+Lemma completed_signature_trans kn n p u d raw :
+  trans_one_ind_body kn n p u d = Some raw ->
+  completed_inductive_signature raw = trans_inductive_signature d.
+Proof.
+  unfold trans_one_ind_body. destruct (ind_kelim d); [|discriminate].
+  cbn [option_map]. intro same. injection same as <-. reflexivity.
+Qed.
+Lemma completed_mutual_signature_trans kn d raw :
+  trans_minductive_body kn d = Some raw ->
+  completed_mutual_signature raw = trans_mutual_signature d.
+Proof.
+  unfold trans_minductive_body. destruct (map_option_out _) as [bs|] eqn:bodies; [|discriminate].
+  cbn [option_map]. intro same. injection same as <-.
+  unfold completed_mutual_signature, trans_mutual_signature.
+  cbn [Ast.Env.ind_finite Ast.Env.ind_npars Ast.Env.ind_params Ast.Env.ind_bodies Ast.Env.ind_universes Ast.Env.ind_variance].
+  f_equal. remember #|ind_bodies d| as n in bodies. clear Heqn.
+  clear - bodies. induction (ind_bodies d) as [|b rest ih] in bs, bodies |- *.
+  - cbn in bodies. injection bodies as <-. reflexivity.
+  - cbn [map map_option_out] in bodies.
+    destruct (trans_one_ind_body _ _ _ _ b) as [rb|] eqn:body; [|discriminate].
+    destruct (map_option_out _) as [rs|] eqn:tail; [|discriminate].
+    injection bodies as <-. cbn [map]. rw (completed_signature_trans _ _ _ _ _ _ body).
+    f_equal. exact (ih rs eq_refl).
+Qed.
+
+Inductive staged_decl_translation kn : global_decl -> template_staged_decl -> Prop :=
+| staged_translate_completed d raw : trans_global_decl kn d = Some raw ->
+    staged_decl_translation kn d (template_completed raw)
+| staged_translate_pending d :
+    staged_decl_translation kn (InductiveDecl (arities_decl d))
+      (template_pending (trans_mutual_signature d)).
+Definition staged_declarations_translation (ds : global_declarations) (raw : template_staged_declarations) :=
+  All2 (fun kd rd => kd.1 = rd.1 /\ staged_decl_translation kd.1 kd.2 rd.2) ds raw.
+
+Lemma staged_translation_completed ds raw :
+  trans_global_decls ds = Some raw -> staged_declarations_translation ds (stage_completed raw).
+Proof.
+  induction ds as [|[name d] ds ih] in raw |- *.
+  - cbn. intro same. injection same as <-. constructor.
+  - unfold trans_global_decls. cbn [map map_option_out option_map fst snd].
+    destruct (trans_global_decl name d) as [rd|] eqn:head; [|discriminate].
+    cbn [option_map]. destruct (map_option_out _) as [rest|] eqn:tail; [|discriminate].
+    intro same. injection same as <-. constructor.
+    + split; [reflexivity|]. now constructor.
+    + exact (ih rest tail).
+Qed.
+
+Lemma staged_translation_arities ds raw kn d :
+  staged_declarations_translation ds raw ->
+  staged_declarations_translation ((kn, InductiveDecl (arities_decl d)) :: ds)
+    ((kn, template_pending (trans_mutual_signature d)) :: raw).
+Proof. intro translated. constructor; [split; [reflexivity|constructor]|exact translated]. Qed.
+
+Lemma staged_lookup_translation ds raw kn :
+  staged_declarations_translation ds raw ->
+  match lookup_global ds kn, staged_lookup raw kn with
+  | Some d, Some r => staged_decl_translation kn d r
+  | None, None => True
+  | _, _ => False
+  end.
+Proof.
+  intro translated. induction translated as [|[name d] [rname r] ds rs [same head] tail ih];
+    [exact I|]. cbn in same. subst rname.
+  cbn [lookup_global staged_lookup fst snd]. destruct (eqb_spec kn name) as [same|different].
+  - subst name. exact head.
+  - exact ih.
+Qed.
+
+Lemma staged_signature_translation ds raw ind md id :
+  staged_declarations_translation ds raw ->
+  lookup_global ds ind.(inductive_mind) = Some (InductiveDecl md) ->
+  nth_error md.(ind_bodies) ind.(inductive_ind) = Some id ->
+  staged_signature raw ind = Some (trans_mutual_signature md, trans_inductive_signature id).
+Proof.
+  intros translated declared selected.
+  pose proof (related := staged_lookup_translation _ _ ind.(inductive_mind) translated).
+  rw declared in related. destruct (staged_lookup raw ind.(inductive_mind)) as [r|] eqn:found;
+    [|contradiction].
+  unfold staged_signature. rw found. inversion related as [d rd erased|d]; subst.
+  - cbn [trans_global_decl] in erased.
+    destruct (trans_minductive_body _ _) as [rmd|] eqn:block; [|discriminate].
+    injection erased as <-. rw (completed_mutual_signature_trans _ _ _ block).
+    cbn [trans_mutual_signature signature_bodies]. rw nth_error_map selected. reflexivity.
+  - cbn [trans_mutual_signature signature_bodies].
+    cbn [arities_decl ind_bodies] in selected. rw nth_error_map in selected.
+    destruct (nth_error (ind_bodies d) ind.(inductive_ind)) as [b|] eqn:body; [|discriminate].
+    injection selected as <-. rw nth_error_map body trans_arities_signature. reflexivity.
+Qed.
+
+Lemma staged_completed_lookup_translation ds raw kn rd :
+  staged_declarations_translation ds raw -> staged_completed_lookup raw kn = Some rd ->
+  exists d, lookup_global ds kn = Some d /\ trans_global_decl kn d = Some rd.
+Proof.
+  intros translated found. pose proof (related := staged_lookup_translation _ _ kn translated).
+  unfold staged_completed_lookup in found.
+  destruct (staged_lookup raw kn) as [[r|s]|] eqn:lookup; try discriminate.
+  injection found as <-. destruct (lookup_global ds kn) as [d|] eqn:source; [|contradiction].
+  exists d. split; [reflexivity|]. now inversion related.
+Qed.
+
+Lemma staged_signature_lookup ds raw ind sm sb :
+  staged_declarations_translation ds raw -> staged_signature raw ind = Some (sm,sb) ->
+  exists md id, lookup_global ds ind.(inductive_mind) = Some (InductiveDecl md) /\
+    nth_error md.(ind_bodies) ind.(inductive_ind) = Some id /\
+    sm = trans_mutual_signature md /\ sb = trans_inductive_signature id.
+Proof.
+  intros translated found. pose proof (related := staged_lookup_translation _ _ ind.(inductive_mind) translated).
+  unfold staged_signature in found.
+  destruct (staged_lookup raw ind.(inductive_mind)) as [[rd|s]|] eqn:lookup; try discriminate;
+    destruct (lookup_global ds ind.(inductive_mind)) as [d|] eqn:source; try contradiction.
+  - inversion related as [d' r erased|]; subst.
+    destruct d as [cb|md]; cbn [trans_global_decl] in erased.
+    + injection erased as <-. discriminate found.
+    + destruct (trans_minductive_body _ _) as [rmd|] eqn:block; [|discriminate].
+      injection erased as <-. rw (completed_mutual_signature_trans _ _ _ block) in found.
+      cbn [trans_mutual_signature signature_bodies] in found. rw nth_error_map in found.
+      destruct (nth_error md.(ind_bodies) ind.(inductive_ind)) as [id|] eqn:body; [|discriminate].
+      injection found as <- <-. exists md, id. repeat split; assumption || reflexivity.
+  - inversion related as [|md]; subst.
+    cbn [trans_mutual_signature signature_bodies] in found. rw nth_error_map in found.
+    destruct (nth_error md.(ind_bodies) ind.(inductive_ind)) as [id|] eqn:body; [|discriminate].
+    injection found as <- <-. exists (arities_decl md), (arities_body id).
+    split; [reflexivity|]. split.
+    + cbn [arities_decl ind_bodies]. now rw nth_error_map body.
+    + split; [symmetry; apply trans_arities_signature|reflexivity].
+Qed.
+
+Lemma staged_translated_nth_inv {X Y : Type} (f : X -> option Y) xs ys i y :
+  map_option_out (map f xs) = Some ys -> nth_error ys i = Some y ->
+  {x : X & (nth_error xs i = Some x) * (f x = Some y)}.
+Proof.
+  intros translated selected. eapply (All2_nth_error_Some_r (P := fun x y => f x = Some y) i y); [|exact selected].
+  apply (All2_map_left_inv (P := fun x y => x = Some y) (f := f)).
+  now apply map_option_Some.
+Qed.
+
+Lemma staged_completed_inductive_lookup ds raw ind rmd rid :
+  staged_declarations_translation ds raw ->
+  staged_completed_inductive raw ind = Some (rmd,rid) ->
+  exists md id, lookup_global ds ind.(inductive_mind) = Some (InductiveDecl md) /\
+    nth_error md.(ind_bodies) ind.(inductive_ind) = Some id /\
+    trans_minductive_body ind.(inductive_mind) md = Some rmd /\
+    trans_one_ind_body ind.(inductive_mind) #|md.(ind_bodies)| #|md.(ind_params)|
+      (Instance.of_level_instance (abstract_instance md.(ind_universes))) id = Some rid.
+Proof.
+  intros translated. unfold staged_completed_inductive.
+  destruct (staged_completed_lookup raw ind.(inductive_mind)) as [[cb|block]|] eqn:lookup; try discriminate.
+  destruct (staged_completed_lookup_translation _ _ _ _ translated lookup) as [d [source erased]].
+  destruct d as [c|md]; cbn [trans_global_decl] in erased; [discriminate|].
+  destruct (trans_minductive_body _ _) as [r|] eqn:mind; [|discriminate].
+  injection erased as <-.
+  destruct (nth_error r.(Ast.Env.ind_bodies) ind.(inductive_ind)) as [one|] eqn:selected; [|discriminate].
+  intro same. injection same as <- <-.
+  pose proof (bodies := mind). unfold trans_minductive_body in bodies.
+  destruct (map_option_out _) as [bs|] eqn:bs_eq; [|discriminate].
+  injection bodies as <-. cbn [Ast.Env.ind_bodies] in selected.
+  destruct (staged_translated_nth_inv _ _ _ _ _ bs_eq selected) as [id [position body]].
+  exists md, id. repeat split; assumption.
+Qed.
+
+Lemma staged_constructor_lookup ds raw ind k rmd rcd :
+  staged_declarations_translation ds raw -> staged_constructor raw ind k = Some (rmd,rcd) ->
+  exists md id cd, lookup_global ds ind.(inductive_mind) = Some (InductiveDecl md) /\
+    nth_error md.(ind_bodies) ind.(inductive_ind) = Some id /\
+    nth_error id.(ind_ctors) k = Some cd /\
+    trans_minductive_body ind.(inductive_mind) md = Some rmd /\
+    trans_constructor_body ind.(inductive_mind) #|md.(ind_bodies)| #|md.(ind_params)|
+      (Instance.of_level_instance (abstract_instance md.(ind_universes))) cd = rcd.
+Proof.
+  intros translated. unfold staged_constructor.
+  destruct (staged_completed_inductive raw ind) as [[rm ri]|] eqn:lookup; [|discriminate].
+  destruct (staged_completed_inductive_lookup _ _ _ _ _ translated lookup)
+    as [md [id [source [position [block body]]]]].
+  rw (template_translated_inductive_constructors _ _ _ _ _ _ body) nth_error_map.
+  destruct (nth_error id.(ind_ctors) k) as [cd|] eqn:selected; [|discriminate].
+  intro same. injection same as <- <-. exists md, id, cd. repeat split; assumption || reflexivity.
+Qed.
+
+(** Starting a constructor-checking stage preserves the completed prefix and
+    exposes only the new block's signature. Validity of the signature is a
+    proof obligation, discharged by the arity checks before this stage. *)
+Definition stage_arities raw kn signature : template_staged_declarations :=
+  (kn, template_pending signature) :: stage_completed raw.
+
+Lemma stage_arities_translation Σ raw kn md :
+  trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some raw ->
+  staged_declarations_translation (arities_env Σ kn md).1.(PCUICEnvironment.declarations)
+    (stage_arities raw kn (trans_mutual_signature md)).
+Proof.
+  intro translated. apply staged_translation_arities. now apply staged_translation_completed.
+Qed.
+
+Lemma staged_constant_translation ds raw kn cb :
+  staged_declarations_translation ds raw -> lookup_global ds kn = Some (ConstantDecl cb) ->
+  staged_completed_lookup raw kn = Some (Ast.Env.ConstantDecl (trans_constant_body cb)).
+Proof.
+  intros translated source. pose proof (related := staged_lookup_translation _ _ kn translated).
+  rw source in related. unfold staged_completed_lookup.
+  destruct (staged_lookup raw kn) as [r|]; [|contradiction].
+  inversion related as [d rd erased|]; subst. cbn [trans_global_decl] in erased.
+  now injection erased as <-.
+Qed.
+
+Lemma staged_constructor_translation ds raw ind k md id cd :
+  staged_declarations_translation ds raw ->
+  lookup_global ds ind.(inductive_mind) = Some (InductiveDecl md) ->
+  nth_error md.(ind_bodies) ind.(inductive_ind) = Some id ->
+  nth_error id.(ind_ctors) k = Some cd ->
+  exists rmd, trans_minductive_body ind.(inductive_mind) md = Some rmd /\
+    staged_constructor raw ind k = Some (rmd,
+      trans_constructor_body ind.(inductive_mind) #|md.(ind_bodies)| #|md.(ind_params)|
+        (Instance.of_level_instance (abstract_instance md.(ind_universes))) cd).
+Proof.
+  intros translated source position ctor.
+  pose proof (related := staged_lookup_translation _ _ ind.(inductive_mind) translated).
+  rw source in related. destruct (staged_lookup raw ind.(inductive_mind)) as [r|] eqn:found; [|contradiction].
+  inversion related as [d rd erased|d]; subst.
+  - cbn [trans_global_decl] in erased.
+    destruct (trans_minductive_body _ _) as [rmd|] eqn:block; [|discriminate].
+    injection erased as <-. exists rmd. split; [reflexivity|].
+    unfold staged_constructor, staged_completed_inductive, staged_completed_lookup. rw found.
+    pose proof (bodies := block). unfold trans_minductive_body in bodies.
+    destruct (map_option_out _) as [bs|] eqn:bs_eq; [|discriminate].
+    injection bodies as <-. cbn [Ast.Env.ind_bodies].
+    destruct (template_translated_nth _ _ _ _ _ bs_eq position) as [rid [selected body]].
+    rw selected. cbn [option_map].
+    rw (template_translated_inductive_constructors _ _ _ _ _ _ body) nth_error_map ctor. reflexivity.
+  - cbn [arities_decl ind_bodies] in position. rw nth_error_map in position.
+    destruct (nth_error d.(ind_bodies) ind.(inductive_ind)) as [b|]; [|discriminate].
+    injection position as <-. cbn [arities_body ind_ctors] in ctor. destruct k; discriminate.
+Qed.
+
+(** Existing reduction and elimination code only needs completed declarations.
+    Removing a pending entry must also mask older entries with the same name. *)
+Fixpoint staged_completed_view ds : Ast.Env.global_declarations :=
+  match ds with
+  | [] => []
+  | (kn, template_completed d) :: ds => (kn,d) :: staged_completed_view ds
+  | (kn, template_pending _) :: ds =>
+      filter (fun kd => negb (eqb kn kd.1)) (staged_completed_view ds)
+  end.
+
+Lemma template_lookup_remove_name ds blocked kn :
+  template_lookup (filter (fun kd => negb (eqb blocked kd.1)) ds) kn =
+    if eqb kn blocked then None else template_lookup ds kn.
+Proof.
+  induction ds as [|[name d] ds ih]; cbn [filter template_lookup fst];
+    repeat match goal with
+    | |- context [eqb ?x ?y] => destruct (eqb_spec x y); subst; cbn [negb filter template_lookup fst]
+    end; try congruence; try exact ih.
+Qed.
+
+Lemma staged_completed_view_lookup ds kn :
+  template_lookup (staged_completed_view ds) kn = staged_completed_lookup ds kn.
+Proof.
+  induction ds as [|[name [d|s]] ds ih]; cbn [staged_completed_view template_lookup].
+  - reflexivity.
+  - unfold staged_completed_lookup at 1. cbn [staged_lookup].
+    destruct (eqb_spec kn name) as [same|different].
+    + subst name. now rw eqb_refl.
+    + destruct (eqb_spec name kn); [congruence|exact ih].
+  - rw template_lookup_remove_name. unfold staged_completed_lookup at 1. cbn [staged_lookup].
+    destruct (eqb_spec kn name); [reflexivity|exact ih].
+Qed.
+
+Lemma staged_completed_view_completed ds : staged_completed_view (stage_completed ds) = ds.
+Proof. induction ds as [|[kn d] ds ih]; [reflexivity|].
+  change ((kn,d) :: staged_completed_view (stage_completed ds) = (kn,d) :: ds). now rw ih. Qed.
+
+Lemma staged_completed_view_inductive ds ind :
+  template_inductive (staged_completed_view ds) ind = staged_completed_inductive ds ind.
+Proof. unfold template_inductive, staged_completed_inductive. now rw staged_completed_view_lookup. Qed.
+Lemma staged_completed_view_constructor ds ind k :
+  template_constructor (staged_completed_view ds) ind k = staged_constructor ds ind k.
+Proof. unfold template_constructor, staged_constructor. now rw staged_completed_view_inductive. Qed.
+
+(** Every source declaration that permits elimination has a completed view.
+    The pending case is ruled out by its actual PCUIC metadata. *)
+Lemma staged_eliminable_translation ds raw ind md id :
+  staged_declarations_translation ds raw ->
+  lookup_global ds ind.(inductive_mind) = Some (InductiveDecl md) ->
+  nth_error md.(ind_bodies) ind.(inductive_ind) = Some id ->
+  id.(ind_kelim) <> None ->
+  exists rmd rid,
+    trans_minductive_body ind.(inductive_mind) md = Some rmd /\
+    trans_one_ind_body ind.(inductive_mind) #|md.(ind_bodies)| #|md.(ind_params)|
+      (Instance.of_level_instance (abstract_instance md.(ind_universes))) id = Some rid /\
+    staged_completed_inductive raw ind = Some (rmd,rid).
+Proof.
+  intros translated source position eliminable.
+  pose proof (related := staged_lookup_translation _ _ ind.(inductive_mind) translated).
+  rw source in related. destruct (staged_lookup raw ind.(inductive_mind)) as [r|] eqn:found; [|contradiction].
+  inversion related as [d rd erased|d]; subst.
+  - cbn [trans_global_decl] in erased.
+    destruct (trans_minductive_body _ _) as [rmd|] eqn:block; [|discriminate].
+    injection erased as <-.
+    pose proof (bodies := block). unfold trans_minductive_body in bodies.
+    destruct (map_option_out _) as [bs|] eqn:bs_eq; [|discriminate].
+    injection bodies as <-.
+    destruct (template_translated_nth _ _ _ _ _ bs_eq position) as [rid [selected body]].
+    eexists _, rid. split; [reflexivity|]. split; [exact body|].
+    unfold staged_completed_inductive, staged_completed_lookup. rw found.
+    cbn [Ast.Env.ind_bodies]. now rw selected.
+  - cbn [arities_decl ind_bodies] in position. rw nth_error_map in position.
+    destruct (nth_error d.(ind_bodies) ind.(inductive_ind)) as [b|]; [|discriminate].
+    injection position as <-. exfalso. apply eliminable. reflexivity.
+Qed.
+
+Lemma staged_elimination_translation ds raw ind md id kelim :
+  staged_declarations_translation ds raw ->
+  lookup_global ds ind.(inductive_mind) = Some (InductiveDecl md) ->
+  nth_error md.(ind_bodies) ind.(inductive_ind) = Some id ->
+  id.(ind_kelim) = Some kelim -> staged_elimination raw ind = Some kelim.
+Proof.
+  intros translated source position permission.
+  destruct (staged_eliminable_translation _ _ _ _ _ translated source position)
+    as [rmd [rid [block [body found]]]]; [congruence|].
+  unfold staged_elimination. rw found. cbn [option_map].
+  unfold trans_one_ind_body in body. rw permission in body. injection body as <-. reflexivity.
+Qed.
+
+Lemma staged_elimination_lookup ds raw ind kelim :
+  staged_declarations_translation ds raw -> staged_elimination raw ind = Some kelim ->
+  exists md id, lookup_global ds ind.(inductive_mind) = Some (InductiveDecl md) /\
+    nth_error md.(ind_bodies) ind.(inductive_ind) = Some id /\ id.(ind_kelim) = Some kelim.
+Proof.
+  intros translated. unfold staged_elimination.
+  destruct (staged_completed_inductive raw ind) as [[rmd rid]|] eqn:found; [|discriminate].
+  cbn [option_map]. intro permission. injection permission as <-.
+  destruct (staged_completed_inductive_lookup _ _ _ _ _ translated found)
+    as [md [id [source [position [block body]]]]].
+  exists md, id. split; [exact source|]. split; [exact position|].
+  unfold trans_one_ind_body in body. destruct id.(ind_kelim) as [permission|]; [|discriminate].
+  injection body as <-. reflexivity.
+Qed.
+
+Lemma staged_signature_completed ds ind :
+  staged_signature (stage_completed ds) ind =
+    option_map (fun db => (completed_mutual_signature db.1, completed_inductive_signature db.2))
+      (template_inductive ds ind).
+Proof.
+  unfold staged_signature, template_inductive. rw staged_lookup_completed.
+  destruct (template_lookup ds ind.(inductive_mind)) as [[c|md]|]; try reflexivity.
+  cbn [option_map completed_mutual_signature signature_bodies]. rw nth_error_map.
+  destruct (nth_error md.(Ast.Env.ind_bodies) ind.(inductive_ind)); reflexivity.
+Qed.
+
+(** The quotient constants of a staged environment, in declaration order and
+    without the shadowing filter of the completed view, so that the list agrees
+    with the one read off the PCUIC declarations. *)
+Fixpoint staged_quot_names_of (ds : template_staged_declarations) : list kername :=
+  match ds with
+  | [] => []
+  | (kn, template_completed (Ast.Env.ConstantDecl cb)) :: ds =>
+      match cb.(Ast.Env.cst_quot) with
+      | Some _ => kn :: staged_quot_names_of ds
+      | None => staged_quot_names_of ds
+      end
+  | _ :: ds => staged_quot_names_of ds
+  end.
+
+Lemma staged_quot_names_translated ds raw :
+  staged_declarations_translation ds raw ->
+  staged_quot_names_of raw = pcuic_quot_names_of ds.
+Proof.
+  intros h.
+  induction h as [|[kn d] [kn' rd] ds raw [same rel] _ ih]; [reflexivity|].
+  cbn in same, rel. subst kn'.
+  unfold pcuic_quot_names_of in ih |- *. cbn [filter snd fst].
+  destruct rel as [d0 raw' erased|m0].
+  - destruct d0 as [cb|m]; cbn [trans_global_decl] in erased.
+    + injection erased as e; subst raw'. cbn.
+      destruct (cb.(PCUICAst.PCUICEnvironment.cst_quot)); cbn; [f_equal|]; exact ih.
+    + destruct (trans_minductive_body kn m); [|discriminate].
+      injection erased as e; subst raw'. cbn. exact ih.
+  - cbn. exact ih.
+Qed.
+
+(** * TemplateStagedConversion *)
+Set Default Goal Selector "1".
+(** Staged split conversion reuses the existing reduction/comparison steps.
+    Completed metadata is exposed through a shadow-preserving projection;
+    only reading an inductive's type needs pending signature access. This is
+    a partial internal worker: totality on pending environments still needs
+    the staged semantic simulation. *)
+Import utils.
+Import config BasicAst Universes.
+Import PCUICAst PCUICTyping.
+Import PCUICToTemplate.
+Import TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts TemplateConversionFoundations TemplateConversionVerdicts TemplateConversionOrigins TemplateConversionBackend PartialFixpoint PartialFixpoint.
+Import Equations.
+Import Util Partial PFix.
+Import ssreflect ssrbool.
+Local Open Scope type_scope.
+Set Default Goal Selector "!".
+
+Definition staged_split_step ds universes :=
+  let completed := staged_completed_view ds in
+  fun q : template_split_request =>
+  match q as q return orec template_split_request template_split_response (template_split_response q) with
+  | split_local (request_infer _ (Ast.tInd ind inst)) =>
+      o_ret (option_map (fun mdid => subst_instance inst mdid.2.(signature_type))
+        (staged_signature ds ind))
+  | q => TemplateSplit.step completed universes q
+  end.
+Definition staged_split_backend ds universes :
+    template_split_backend (staged_completed_view ds) universes.
+Proof.
+  refine {| template_split_body := staged_split_step ds universes |}.
+  intros [q| |] shared; [destruct q| |]; try reflexivity.
+  destruct t; try reflexivity; discriminate shared.
+Defined.
+
+Definition staged_split_run ds universes q := computational_pfix (staged_split_step ds universes) q.
+
+Lemma staged_split_step_completed ds universes q :
+  staged_split_step (stage_completed ds) universes q = TemplateSplit.step ds universes q.
+Proof.
+  destruct q as [q| |]; [destruct q as [Γ t|Γ t|Γ t| |]| |];
+    try (cbn [staged_split_step]; now rw staged_completed_view_completed).
+  destruct t; try (cbn [staged_split_step]; now rw staged_completed_view_completed).
+  cbn [staged_split_step]. rw staged_signature_completed.
+  cbn [TemplateSplit.step TemplatePartial.step TemplatePartial.p_infer_step].
+  match goal with
+  | |- context [template_inductive ds ?ind] => destruct (template_inductive ds ind) as [[md id]|]
+  end; reflexivity.
+Qed.
+
+(** Pointwise equality of step trees suffices; no function-extensionality
+    axiom is needed to transfer executions between the two fixed points. *)
+Lemma staged_graph_step_ext {A B} (f g : forall a : A, orec A B (B a))
+    (same : forall a, f a = g a) a (tree : orec A B (B a)) result :
+  orec_graph f tree result -> orec_graph g tree result.
+Proof.
+  intro execution.
+  refine (@orec_graph_ind_dep A B f
+    (fun a tree result _ => orec_graph g tree result) _ _ _ a tree result execution).
+  - intros. constructor.
+  - intros a' P k v h d ih. econstructor. exact ih.
+  - intros a' x k v w first ihfirst rest ihrest.
+    eapply rec_graph; [|exact ihrest].
+    unfold graph. rewrite <- same. exact ihfirst.
+Qed.
+
+Lemma staged_split_graph_completed ds universes q result :
+  graph (staged_split_step (stage_completed ds) universes) q result <->
+  graph (TemplateSplit.step ds universes) q result.
+Proof.
+  split; unfold graph; intro execution.
+  - rewrite <- (staged_split_step_completed ds universes q).
+    eapply staged_graph_step_ext; [apply staged_split_step_completed|exact execution].
+  - rw (staged_split_step_completed ds universes q).
+    eapply staged_graph_step_ext; [intro a; symmetry; apply staged_split_step_completed|exact execution].
+Qed.
+
+Lemma staged_split_graph_value ds universes q result :
+  graph (staged_split_step ds universes) q result -> staged_split_run ds universes q ↦ result.
+Proof. apply (proj1 (computational_pfix_graph_iff _ _ _)). Qed.
+
+Lemma staged_split_value_graph ds universes q result :
+  staged_split_run ds universes q ↦ result -> graph (staged_split_step ds universes) q result.
+Proof. apply (proj2 (computational_pfix_graph_iff _ _ _)). Qed.
+
+Lemma staged_split_execution_completed ds universes q result :
+  staged_split_run (stage_completed ds) universes q ↦ result <->
+  template_split_run ds universes q ↦ result.
+Proof.
+  split; intros [defined computed].
+  - apply template_split_graph_value, (proj1 (staged_split_graph_completed ds universes q result)).
+    rewrite <- (computed defined). apply computational_pfix_graph.
+  - apply staged_split_graph_value, (proj2 (staged_split_graph_completed ds universes q result)).
+    rewrite <- (computed defined). apply template_split_run_graph.
+Qed.
+
+(** The pending-head reader executes against the genuine source arity
+    environment. This lemma concerns reading its declared type; it does not
+    replace the instance validation performed by checking mode. *)
+Lemma staged_split_inductive_reader {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} (Σ : global_env_ext)
+    (wfΣ : wf Σ) raw (translated : staged_declarations_translation Σ.1.(PCUICEnvironment.declarations) raw)
+    universes Γ ind inst md id (declared : declared_inductive Σ ind md id) :
+  staged_split_run raw universes (split_local (request_infer Γ (Ast.tInd ind inst))) ↦
+    Some (trans (subst_instance inst id.(ind_type))).
+Proof.
+  pose proof (source := declared_inductive_to_gen (wfΣ := wfΣ) declared).
+  apply staged_split_graph_value. unfold graph. cbn [staged_split_step].
+  rw (staged_signature_translation _ _ _ _ _ translated (proj1 source) (proj2 source)).
+  cbn [option_map trans_inductive_signature signature_type snd].
+  rw trans_subst_instance. constructor.
+Qed.
+
+Lemma staged_split_constant_reader {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} (Σ : global_env_ext)
+    (wfΣ : wf Σ) raw (translated : staged_declarations_translation Σ.1.(PCUICEnvironment.declarations) raw)
+    universes Γ kn inst cb (declared : declared_constant Σ kn cb) :
+  staged_split_run raw universes (split_local (request_infer Γ (Ast.tConst kn inst))) ↦
+    Some (trans (subst_instance inst cb.(cst_type))).
+Proof.
+  pose proof (source := declared_constant_to_gen (wfΣ := wfΣ) declared).
+  apply staged_split_graph_value. unfold graph.
+  cbn [staged_split_step TemplateSplit.step TemplatePartial.step TemplatePartial.p_infer_step].
+  rw staged_completed_view_lookup (staged_constant_translation _ _ _ _ translated source).
+  cbn [TemplatePartial.lift_option TemplatePartial.action_bind orec_bind trans_constant_body Ast.Env.cst_type].
+  rw trans_subst_instance. constructor.
+Qed.
+
+(** The local evaluator interface deliberately leaves global inductive-head
+    reading abstract. All other local operations, including their recursive
+    comparison effects, use exactly the existing split evaluator. *)
+Import TemplateConversionLocalModel TemplateConversionTwoContextsGraph.
+
+Section StagedLocalModel.
+Context (ds : template_staged_declarations) (universes : template_universe_comparison).
+Let body := staged_split_step ds universes.
+Local Abbreviation exec tree := (orec_returns body (template_split_import tree)).
+
+Lemma staged_split_local_compare Γ A s t u result :
+  graph body (split_local (request_compare Γ A s t u)) result <->
+  graph body (split_compare Γ A s Γ A s t u) result.
+Proof.
+  apply (@template_backend_local_compare (staged_completed_view ds) universes
+    (staged_split_backend ds universes)).
+Qed.
+
+Lemma staged_split_local_neutral Γ t u result :
+  graph body (split_local (request_neutral Γ t u)) result <->
+  graph body (split_neutral Γ Γ t u) result.
+Proof.
+  apply (@template_backend_local_neutral (staged_completed_view ds) universes
+    (staged_split_backend ds universes)).
+Qed.
+
+Lemma staged_split_import_bind {X Y} (tree : orec template_request template_response X)
+    (k : X -> orec template_request template_response Y) x result :
+  exec tree x -> exec (k x) result -> exec (orec_bind tree k) result.
+Proof.
+  apply (@template_backend_import_bind (staged_completed_view ds) universes
+    (staged_split_backend ds universes)).
+Qed.
+
+Lemma staged_split_import_bind_inv {X Y} (tree : orec template_request template_response X)
+    (k : X -> orec template_request template_response Y) result :
+  exec (orec_bind tree k) result -> exists x, exec tree x /\ exec (k x) result.
+Proof.
+  apply (@template_backend_import_bind_inv (staged_completed_view ds) universes
+    (staged_split_backend ds universes)).
+Qed.
+
+(** The staged reader supplies a backend; all local-model laws are shared
+    with conversion over completed environments. *)
+Definition staged_split_local_model : template_local_model (staged_completed_view ds) universes :=
+  @template_backend_local_model (staged_completed_view ds) universes
+    (staged_split_backend ds universes).
+End StagedLocalModel.
+
+(** * TemplateStagedReaders *)
+Set Default Goal Selector "1".
+(** Telescope reading over staged declarations. The computation traverses
+    raw Template types; annotated telescopes and typing witnesses occur only
+    in the proofs. In particular, pending inductives need no elimination
+    permission to read their fully applied type. *)
+Import utils.
+Import config BasicAst Universes.
+Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICLiftSubst PCUICContextSubst PCUICAnnotatedSpine PCUICConversionBoundary PCUICAnnotatedCumulTyping PCUICUnivSubst.
+Import PCUICAlphaAdmissible PCUICCtxInst.
+Import PCUICNormalSound.
+Import PCUICToTemplate.
+Import TemplateConversion TemplateConversionPartial TemplateConversionFoundations TemplateConversionSimulations TemplateConversionPartialProofs TemplateConversionVerdicts TemplateConversionTwoContexts PartialFixpoint.
+Import Util Partial PFix.
+Import ssreflect ssrbool.
+Import TemplateConversionTranslation TemplateConversionInferenceSoundness
+  TemplateConversionEnvironment TemplateConversionBlock TemplateConversionGlobalSoundness
+  TemplateConversionTelescope TemplateConversionLocalModel
+  TemplateConversionPartialGraph TemplateConversionPartialInference
+  TemplateConversionPartialReduction TemplateConversionPartialPrefixes.
+Set Default Goal Selector "!".
+Local Open Scope type_scope.
+
+Section LocalTelescope.
+Context (declarations : Ast.Env.global_declarations) (universes : template_universe_comparison).
+Context `{model : template_local_model declarations universes}.
+Local Abbreviation exec := template_local_exec.
+
+Lemma template_generic_apply_type_prefix Γ A B args C
+    (nonempty : args <> [])
+    (prefix : forall H, template_local_call (request_whnf Γ B) (Some H) ->
+      template_local_call (request_whnf Γ A) (Some H))
+    (continued : exec (TemplatePartial.p_apply_type TemplatePartial.call_whnf Γ B args) (Some C)) :
+  exec (TemplatePartial.p_apply_type TemplatePartial.call_whnf Γ A args) (Some C).
+Proof.
+  destruct args as [|a args]; [contradiction|]. cbn [TemplatePartial.p_apply_type] in continued |- *.
+  destruct (template_generic_bind_inv declarations universes _ _ _ continued)
+    as [[failed impossible]|[H [read rest]]]; [discriminate impossible|].
+  destruct H; try (apply template_local_ret_inv in rest; discriminate rest).
+  eapply template_generic_bind.
+  - apply template_generic_head, prefix.
+    exact (template_generic_call_inv declarations universes (request_whnf Γ B) _ read).
+  - exact rest.
+Qed.
+
+Lemma template_generic_apply_telescope tel : forall s T σ args C Γ,
+  template_source_telescope tel s T σ args = Some C ->
+  exec (TemplatePartial.p_apply_type TemplatePartial.call_whnf (trans_local Γ)
+    (trans (subst0 σ (it_mkProd_or_LetIn (List.rev tel) s T))) (map trans args)) (Some (trans C)).
+Proof.
+  induction tel as [|[na [value|] A sa] tel ih]; intros s T σ args C Γ computed;
+    destruct args as [|a args].
+  all: try solve [cbn [template_source_telescope] in computed; injection computed as <-;
+    template_local_constructor].
+  - discriminate computed.
+  - rw template_telescope_product_cons.
+    cbn [mkProd_or_LetIn subst0 subst trans].
+    eapply template_generic_apply_type_prefix; [discriminate| |].
+    + intros H exposed. apply template_generic_whnf_let. exact exposed.
+    + change (exec (TemplatePartial.p_apply_type TemplatePartial.call_whnf (trans_local Γ)
+        (Ast.subst0 [trans (subst0 σ value)] (trans (subst σ 1 (it_mkProd_or_LetIn (List.rev tel) s T))))
+        (map trans (a :: args))) (Some (trans C))).
+      rw -(trans_subst (subst σ 1 (it_mkProd_or_LetIn (List.rev tel) s T)) [subst0 σ value] 0).
+      rw /subst1 -(subst_app_simpl [subst0 σ value] σ 0).
+      exact (ih s T (subst0 σ value :: σ) (a :: args) C Γ computed).
+  - rw template_telescope_product_cons.
+    cbn [mkProd_or_LetIn subst0 subst trans map].
+    eapply template_generic_apply_type_cons.
+    + apply template_generic_whnf_leaf; exact I.
+    + rw -(trans_subst (subst σ 1 (it_mkProd_or_LetIn (List.rev tel) s T)) [a] 0).
+      rw /subst1 -(subst_app_simpl [a] σ 0).
+      exact (ih s T (a :: σ) args C Γ computed).
+Qed.
+
+(** The typed telescope theorem has no search bound. Its annotated result is
+    hidden in [Prop], and the actual reader executes directly on the erasure. *)
+Lemma template_generic_typed_telescope {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
+    (wfΣ : wf Σ) Γ tel s T args
+    (arguments : ctx_inst (typing Σ) Γ args (List.rev tel))
+    (sorted : typing Σ Γ (it_mkProd_or_LetIn tel s T) (tSort (it_sort_of_prod tel s))) :
+  exists C,
+    ∥ cumulSpec0 typing Σ Γ Conv C (subst0 (ctx_inst_sub arguments) T) (tSort s) ∥ /\
+    exec (TemplatePartial.p_apply_type TemplatePartial.call_whnf (trans_local Γ)
+      (trans (it_mkProd_or_LetIn tel s T)) (map trans args)) (Some (trans C)).
+Proof.
+  pose proof (made := ctx_inst_sub_spec arguments).
+  destruct (template_source_telescope_total (List.rev tel) s T [] args _ made) as [C computed].
+  exists C. split.
+  - constructor. apply (template_source_telescope_conversion wfΣ (List.rev tel) s T [] args _ C Γ).
+    + now rw subst_telescope_empty.
+    + exact made.
+    + exact computed.
+    + now rw rev_involutive subst_empty.
+  - pose proof (applied := template_generic_apply_telescope (List.rev tel) s T [] args C Γ computed).
+    now rw rev_involutive subst_empty in applied.
+Qed.
+End LocalTelescope.
+
+Section StagedReaders.
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+  (ds : template_staged_declarations)
+  (translated : staged_declarations_translation Σ.1.(PCUICEnvironment.declarations) ds)
+  (universes : template_universe_comparison).
+Let declarations := staged_completed_view ds.
+Local Instance staged_model : template_local_model declarations universes :=
+  staged_split_local_model ds universes.
+Let body := staged_split_step ds universes.
+
+Lemma staged_declared_constant kn cb : declared_constant Σ kn cb ->
+  template_lookup declarations kn = Some (Ast.Env.ConstantDecl (trans_constant_body cb)).
+Proof.
+  intro declared. unfold declarations. rw staged_completed_view_lookup.
+  apply (staged_constant_translation _ _ _ _ translated).
+  exact (declared_constant_to_gen (wfΣ := wfΣ) declared).
+Qed.
+
+(** Both directions of the constant translation, as the quotient lemmas of
+    the Template step read them. *)
+Lemma staged_constants_translated : template_constants_translated Σ declarations.
+Proof.
+  split; [exact staged_declared_constant|].
+  intros c cb lookup. unfold declarations in lookup. rw staged_completed_view_lookup in lookup.
+  pose proof (related := staged_lookup_translation _ _ c translated).
+  unfold staged_completed_lookup in lookup.
+  destruct (lookup_global _ c) as [d|] eqn:found; destruct (staged_lookup ds c) as [[raw|sig]|];
+    try contradiction; try discriminate lookup.
+  injection lookup as e. subst raw.
+  destruct d as [d'|m].
+  - exists d'. split; [apply declared_constant_from_gen; exact found|].
+    inversion related; subst. match goal with H : trans_global_decl _ _ = Some _ |- _ =>
+      cbn in H; now injection H end.
+  - exfalso. inversion related; subst. match goal with H : trans_global_decl _ _ = Some _ |- _ =>
+      cbn in H; destruct (trans_minductive_body c m); discriminate H end.
+Qed.
+
+Lemma staged_delta_prefix Γ kn cb value inst :
+  declared_constant Σ kn cb -> cb.(cst_body) = Some value ->
+  template_generic_prefix declarations universes (trans_local Γ)
+    (trans (tConst kn inst)) (trans (subst_instance inst value)).
+Proof.
+  intros declared defined result execution. rw trans_subst_instance in execution.
+  eapply template_generic_whnf_constant with (cb := trans_constant_body cb).
+  - exact (staged_declared_constant _ _ declared).
+  - unfold trans_constant_body. cbn. rw defined. reflexivity.
+  - exact execution.
+Qed.
+
+Lemma staged_bare_constructor_reader Γ ind k inst md id cd
+    (declared : declared_constructor Σ (ind,k) md id cd)
+    (consistent : consistent_instance_ext Σ md.(ind_universes) inst) :
+  graph body (split_local (request_infer Γ (Ast.tConstruct ind k inst)))
+    (Some (trans (subst_instance inst cd.(cstr_type)))).
+Proof.
+  pose proof (source := declared_constructor_to_gen (wfΣ := wfΣ) declared).
+  destruct (staged_constructor_translation _ _ _ _ _ _ _ translated
+    (proj1 (proj1 source)) (proj2 (proj1 source)) (proj2 source)) as [rmd [block found]].
+  unfold graph. cbn [body staged_split_step TemplateSplit.step TemplatePartial.step TemplatePartial.p_infer_step].
+  rw staged_completed_view_constructor found. cbn [option_map fst snd].
+  cbn [TemplatePartial.action_bind TemplatePartial.lift_option orec_bind].
+  rw (template_constructor_type_restored ind inst md rmd cd block consistent).
+  constructor.
+Qed.
+
+(** These witnesses are existential propositions: neither their annotated
+    result nor the source typing derivation becomes part of the executable
+    reader. *)
+Definition staged_reader_complete Γ t : Prop :=
+  exists T, ∥ typing Σ Γ t T ∥ /\
+    graph body (split_local (request_infer (trans_local Γ) (trans t))) (Some (trans T)).
+
+Theorem staged_inductive_reader_total Γ ind inst args A
+    (typed : typing Σ Γ (tInd ind inst args) A) :
+  staged_reader_complete Γ (tInd ind inst args).
+Proof.
+  destruct (inversion_tInd typed) as [md [id [context [declared [consistent instances]]]]].
+  destruct (conv_boundary_ind_telescope (wfΣ := wfΣ) context declared consistent) as [telescopeWf sortWf].
+  pose proof (bodySorted := type_Sort Σ (Γ ,,, ind_telescope md id inst)
+    (subst_instance inst id.(ind_sort)) telescopeWf sortWf).
+  pose proof (aritySorted := type_annotated_prod (wfΣ := wfΣ) bodySorted).
+  destruct (template_generic_typed_telescope declarations universes (model := staged_model)
+    wfΣ Γ _ _ _ args instances aritySorted) as [X [[types] applied]].
+  change (cumulSpec0 typing Σ Γ Conv X (tSort (subst_instance inst id.(ind_sort)))
+    (tSort (Sort.super (subst_instance inst id.(ind_sort))))) in types.
+  assert (original : typing Σ Γ (tInd ind inst args) (tSort (subst_instance inst id.(ind_sort)))).
+  { eapply template_source_head_typing; [exact wfΣ|exact typed|]. now econstructor. }
+  exists X. split.
+  - constructor. eapply type_Cumul; [exact original|exact (cumul_typing wfΣ _ Conv _ _ _ types).1|now apply cumul_Sym].
+  - cbn [trans]. eapply (template_generic_infer_mkApps declarations universes (model := staged_model)).
+    + apply staged_split_value_graph.
+      exact (staged_split_inductive_reader Σ wfΣ ds translated universes _ _ _ _ _ declared).
+    + rw (template_inductive_arity wfΣ declared). exact applied.
+Qed.
+
+Corollary staged_inductive_reader_value Γ ind inst args A
+    (typed : typing Σ Γ (tInd ind inst args) A) :
+  exists T, ∥ typing Σ Γ (tInd ind inst args) T ∥ /\
+    staged_split_run ds universes
+      (split_local (request_infer (trans_local Γ) (trans (tInd ind inst args)))) ↦ Some (trans T).
+Proof.
+  destruct (staged_inductive_reader_total _ _ _ _ _ typed) as [T [checked execution]].
+  exists T. split; [exact checked|now apply staged_split_graph_value].
+Qed.
+Theorem staged_constructor_reader_total Γ ind k inst args A
+    (typed : typing Σ Γ (tConstruct ind k inst args) A) :
+  staged_reader_complete Γ (tConstruct ind k inst args).
+Proof.
+  destruct (inversion_tConstruct typed) as [md [id [cd [context [declared [consistent instances]]]]]].
+  pose proof (bodySorted := conv_boundary_cstr_conclusion (wfΣ := wfΣ) context declared consistent).
+  pose proof (aritySorted := type_annotated_prod (wfΣ := wfΣ) bodySorted).
+  destruct (template_generic_typed_telescope declarations universes (model := staged_model)
+    wfΣ Γ _ _ _ args instances aritySorted) as [X [[types] applied]].
+  rw (cstr_concl_subst consistent (ctx_inst_context_subst instances)) in types.
+  assert (original : typing Σ Γ (tConstruct ind k inst args) (cstr_node_type ind md cd inst args)).
+  { eapply template_source_head_typing; [exact wfΣ|exact typed|]. now econstructor. }
+  exists X. split.
+  - constructor. eapply type_Cumul;
+      [exact original|exact (cumul_typing wfΣ _ Conv _ _ _ types).1|now apply cumul_Sym].
+  - cbn [trans]. eapply (template_generic_infer_mkApps declarations universes (model := staged_model)).
+    + exact (staged_bare_constructor_reader _ _ _ _ _ _ _ declared consistent).
+    + rw (template_constructor_arity wfΣ declared). exact applied.
+Qed.
+
+Corollary staged_constructor_reader_value Γ ind k inst args A
+    (typed : typing Σ Γ (tConstruct ind k inst args) A) :
+  exists T, ∥ typing Σ Γ (tConstruct ind k inst args) T ∥ /\
+    staged_split_run ds universes
+      (split_local (request_infer (trans_local Γ) (trans (tConstruct ind k inst args)))) ↦ Some (trans T).
+Proof.
+  destruct (staged_constructor_reader_total _ _ _ _ _ _ typed) as [T [checked execution]].
+  exists T. split; [exact checked|now apply staged_split_graph_value].
+Qed.
+(** Functionality connects any successful execution to the typed result
+    established above, without extracting an annotated witness. *)
+Lemma staged_reader_result_sound Γ t raw :
+  staged_reader_complete Γ t ->
+  staged_split_run ds universes
+    (split_local (request_infer (trans_local Γ) (trans t))) ↦ Some raw ->
+  exists T, ∥ typing Σ Γ t T ∥ /\ trans T = raw.
+Proof.
+  intros [T [typed complete]] execution.
+  pose proof (same := graph_functional body _ _ _ complete
+    (staged_split_value_graph _ _ _ _ execution)).
+  injection same as same. exists T. split; assumption.
+Qed.
+End StagedReaders.
+
+(** Constructor checking uses this exact provisional environment: only the
+    completed prefix needs an ordinary erasure. The new block is represented
+    by signatures, with no manufactured elimination permissions. *)
+Corollary arities_inductive_reader_value {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
+    (Σ : global_env_ext) raw kn md
+    (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some raw)
+    (wfAr : wf (arities_env Σ kn md)) universes Γ ind inst args A
+    (typed : typing (arities_env Σ kn md) Γ (tInd ind inst args) A) :
+  exists T, ∥ typing (arities_env Σ kn md) Γ (tInd ind inst args) T ∥ /\
+    staged_split_run (stage_arities raw kn (trans_mutual_signature md)) universes
+      (split_local (request_infer (trans_local Γ) (trans (tInd ind inst args)))) ↦ Some (trans T).
+Proof.
+  exact (staged_inductive_reader_value wfAr _
+    (stage_arities_translation Σ raw kn md translated) universes _ _ _ _ _ typed).
+Qed.
+
+(** * TemplateStagedReduction *)
+Set Default Goal Selector "1".
+(** Head-reduction simulation over staged declarations. A pending signature
+    can be read, but completed case metadata requires evidence of elimination
+    permission or an actual constructor. *)
+Import PCUICPrimitiveFree.
+Import utils.
+Import config BasicAst Universes.
+Import PCUICAst PCUICAstUtils PCUICTyping PCUICCumulativitySpec PCUICGlobalEnv PCUICAnnotatedSpine PCUICAlphaAdmissible PCUICEquality PCUICCtxInst PCUICUnivSubst PCUICBranchInstantiation PCUICAnnotatedCumulTyping PCUICConversionBoundary.
+Import PCUICNormalSound PCUICComputationalNormalSound.
+Import PCUICToTemplate.
+Import TemplateConversion TemplateConversionFoundations TemplateConversionPartial TemplateConversionPartialProofs TemplateConversionVerdicts TemplateConversionHeadRanks TemplateConversionTwoContexts TemplateCheckCompleteness TemplateConversionEnvironmentModel.
+Import PCUICAnnotatedProjection.
+Import PCUICDeepNormal PCUICNormalCertificate PCUICComputationalNormalCertification PCUICNormalInjectivity PCUICNormalComparisonInduction.
+Import PCUICSafeConversionComplete TemplateSyntaxEquality TemplateConversionAgreements TemplateConversionOrigins PCUICCertifiedComparisonOrder PCUICCertifiedHeadComputation TemplateConversionSimulations.
+Import Util Partial PFix.
+Import ssreflect ssrbool Lia.
+Import Equations.
+Import TemplateConversionTranslation TemplateConversionCase TemplateConversionContexts
+  TemplateConversionEnvironment TemplateConversionLocalModel TemplateConversionPartialGraph
+  TemplateConversionPartialReduction TemplateConversionPartialSimulation
+  TemplateConversionPartialPrefixes TemplateConversionHeadOrder.
+Import TemplateConversionSingleton TemplateConversionPartialOrder TemplateConversionPartialTypes
+  TemplateConversionRank TemplateConversionTypeOrigins TemplateConversionHeadOrder
+  TemplateConversionApplication TemplateConversionHeadProgress TemplateConversionTypeHeadShape
+  TemplateConversionPartialEndpoint TemplateConversionHeadReduction.
+Module D := PCUICDeepNormal.
+Module C := TypingCertificates.
+Set Default Goal Selector "!".
+Local Open Scope type_scope.
+Arguments existT {A P}.
+
+Section StagedReduction.
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+  (ds : template_staged_declarations)
+  (translated : staged_declarations_translation Σ.1.(PCUICEnvironment.declarations) ds)
+  (universes : template_universe_comparison).
+Let declarations := staged_completed_view ds.
+Context `{model : template_local_model declarations universes}.
+
+Lemma staged_declared_eliminable_inductive ind md id
+    (declared : declared_inductive Σ ind md id) (eliminable : id.(ind_kelim) <> None) :
+  exists rmd rid,
+    (trans_minductive_body ind.(inductive_mind) md = Some rmd /\
+     trans_one_ind_body ind.(inductive_mind) #|md.(ind_bodies)| #|md.(ind_params)|
+       (Instance.of_level_instance (abstract_instance md.(ind_universes))) id = Some rid) /\
+    template_inductive declarations ind = Some (rmd, rid).
+Proof.
+  pose proof (source := declared_inductive_to_gen (wfΣ := wfΣ) declared).
+  destruct (staged_eliminable_translation _ _ _ _ _ translated (proj1 source) (proj2 source) eliminable)
+    as [rmd [rid [block [body lookup]]]].
+  exists rmd, rid. split; [exact (conj block body)|].
+  unfold declarations. now rw staged_completed_view_inductive.
+Qed.
+
+Lemma staged_declared_constructor_inductive ind k md id cd
+    (declared : declared_constructor Σ (ind, k) md id cd) :
+  exists rmd rid,
+    (trans_minductive_body ind.(inductive_mind) md = Some rmd /\
+     trans_one_ind_body ind.(inductive_mind) #|md.(ind_bodies)| #|md.(ind_params)|
+       (Instance.of_level_instance (abstract_instance md.(ind_universes))) id = Some rid) /\
+    template_inductive declarations ind = Some (rmd, rid).
+Proof.
+  pose proof (source := declared_inductive_to_gen (wfΣ := wfΣ) (proj1 declared)).
+  destruct (staged_constructor_translation _ _ _ _ _ _ _ translated (proj1 source) (proj2 source) (proj2 declared))
+    as [rmd [block constructor]].
+  cbn [fst snd] in constructor. unfold staged_constructor in constructor.
+  destruct (staged_completed_inductive ds ind) as [[rm ri]|] eqn:lookup; [|discriminate].
+  destruct (staged_completed_inductive_lookup _ _ _ _ _ translated lookup)
+    as [md' [id' [global [position [block' body]]]]].
+  change (lookup_global Σ.1.(PCUICEnvironment.declarations) ind.(inductive_mind) = Some (InductiveDecl md) /\
+    nth_error md.(ind_bodies) ind.(inductive_ind) = Some id) in source.
+  rw (proj1 source) in global. injection global as <-.
+  rw (proj2 source) in position. injection position as <-.
+  exists rm, ri. split; [exact (conj block' body)|].
+  unfold declarations. now rw staged_completed_view_inductive.
+Qed.
+
+(** The source interface exposes only capabilities justified by source
+    evidence. A missing completed lookup is never an eta record. *)
+Definition staged_environment_view : template_environment_view Σ declarations.
+Proof.
+  constructor.
+  - intros. eapply staged_declared_constant; eassumption.
+  - exact staged_declared_eliminable_inductive.
+  - exact staged_declared_constructor_inductive.
+  - intros ind md id declared nonrecord.
+    unfold declarations. rw staged_completed_view_inductive.
+    destruct (staged_completed_inductive ds ind) as [[rmd rid]|] eqn:lookup; [|reflexivity].
+    destruct (staged_completed_inductive_lookup _ _ _ _ _ translated lookup)
+      as [md' [id' [global [position [block one]]]]].
+    pose proof (source := declared_inductive_to_gen (wfΣ := wfΣ) declared).
+    change (lookup_global Σ.1.(PCUICEnvironment.declarations) ind.(inductive_mind) = Some (InductiveDecl md) /\
+      nth_error md.(ind_bodies) ind.(inductive_ind) = Some id) in source.
+    rw (proj1 source) in global. injection global as <-.
+    rw (proj2 source) in position. injection position as <-.
+    rw (TemplateConversionRecordTelescope.template_translated_eta_record _ _ _ _ _ _ one).
+    exact nonrecord.
+Qed.
+
+Definition staged_source_reader :
+    template_split_source_reader Σ declarations universes (staged_split_backend ds universes).
+Proof.
+  constructor. intros Γ ind inst md id declared.
+  exact (staged_split_value_graph ds universes _ _
+    (staged_split_inductive_reader Σ wfΣ ds translated universes Γ ind inst md id declared)).
+Qed.
+
+Lemma staged_typed_case_eliminable Γ ci p c brs T md id
+    (typed : typing Σ Γ (tCase ci p c brs) T)
+    (declared : declared_inductive Σ ci.(ci_ind) md id) : id.(ind_kelim) <> None.
+Proof.
+  destruct (ComputationalSoundness.annotated_case_parts typed)
+    as [ps [md' [id' [actual [returned [scrutinee [side branches]]]]]]].
+  destruct (declared_inductive_inj
+    (declared_inductive_to_gen (wfΣ := wfΣ) declared)
+    (declared_inductive_to_gen (wfΣ := wfΣ) actual)) as [-> ->].
+  destruct side. intro absent. rw absent in allowed_elim. discriminate allowed_elim.
+Qed.
+
+Lemma staged_case_congruence Γ ci p c c' brs md id
+    (declared : declared_inductive Σ ci.(ci_ind) md id)
+    (eliminable : id.(ind_kelim) <> None) (relevant : id.(ind_relevance) = Relevant)
+    (prefix : template_generic_prefix declarations universes (trans_local Γ) (trans c) (trans c')) :
+  template_generic_prefix declarations universes (trans_local Γ)
+    (trans (tCase ci p c brs)) (trans (tCase ci p c' brs)).
+Proof.
+  destruct (staged_declared_eliminable_inductive _ _ _ declared eliminable)
+    as [rawmd [rawid [[block raw] lookup]]].
+  apply template_generic_prefix_relevant_case with (md := rawmd) (id := rawid).
+  - exact lookup.
+  - rw (template_translated_relevance _ _ _ _ _ _ raw). exact relevant.
+  - exact prefix.
+Qed.
+
+Lemma staged_typed_case_congruence Γ ci p c c' brs md id T
+    (typed : typing Σ Γ (tCase ci p c brs) T)
+    (declared : declared_inductive Σ ci.(ci_ind) md id) (relevant : id.(ind_relevance) = Relevant)
+    (prefix : template_generic_prefix declarations universes (trans_local Γ) (trans c) (trans c')) :
+  template_generic_prefix declarations universes (trans_local Γ)
+    (trans (tCase ci p c brs)) (trans (tCase ci p c' brs)).
+Proof.
+  apply (staged_case_congruence Γ ci p c c' brs md id declared).
+  - exact (staged_typed_case_eliminable Γ ci p c brs T md id typed declared).
+  - exact relevant.
+  - exact prefix.
+Qed.
+
+Theorem staged_contraction_prefix Γ t u (step : template_head_contraction Σ Γ t u) :
+  template_generic_prefix declarations universes (trans_local Γ) (trans t) (trans u).
+Proof.
+  destruct step.
+  - apply template_partial_simulate_rel. rw e. cbn. now rw e0.
+  - intros result execution. rw trans_subst_instance in execution.
+    eapply template_generic_whnf_constant with (cb := trans_constant_body cb).
+    + exact (staged_declared_constant wfΣ ds translated _ _ d).
+    + unfold trans_constant_body. cbn. rw e. reflexivity.
+    + exact execution.
+  - apply template_partial_simulate_zeta.
+  - exact (template_partial_simulate_beta declarations universes Γ
+      na sa sb A B na' sa' sb' A' B' body a []).
+  - eapply template_partial_simulate_cofix_projection. exact e.
+  - apply template_partial_simulate_projection. exact e.
+Qed.
+
+Theorem staged_contractions_prefix Γ t u (trace : template_head_contractions Σ Γ t u) :
+  template_generic_prefix declarations universes (trans_local Γ) (trans t) (trans u).
+Proof.
+  induction trace.
+  - apply template_generic_prefix_refl.
+  - eapply template_generic_prefix_trans; [apply staged_contraction_prefix; exact t0|exact IHtrace].
+Qed.
+
+Lemma staged_iota Γ ci p c brs md id cd br k inst args result
+ (declared : declared_inductive Σ ci.(ci_ind) md id)
+ (relevant : id.(ind_relevance) = Relevant)
+ (constructor : nth_error id.(ind_ctors) k = Some cd)
+ (branch : nth_error brs k = Some br)
+ (shape : eq_context_upto_names br.(bcontext) (cstr_branch_context ci.(ci_ind) md cd))
+ (consistent : consistent_instance_ext Σ md.(ind_universes) p.(puinst))
+ (parameters : ctx_inst (typing Σ) Γ p.(pparams) (List.rev (subst_instance p.(puinst) md.(ind_params))))
+ (arity : #|args| = (ci.(ci_npar) + context_assumptions br.(bcontext))%nat)
+ (instances : universes.(template_instance_compare) inst p.(puinst) = Some true)
+ (exposed : template_local_call (request_whnf (trans_local Γ) (trans c))
+   (Some (trans (tConstruct ci.(ci_ind) k inst args))))
+ (reduced : template_local_call (request_whnf (trans_local Γ) (trans (iota_red ci.(ci_npar) p args br))) result) :
+ template_local_call (request_whnf (trans_local Γ) (trans (tCase ci p c brs))) result.
+Proof.
+ destruct (staged_declared_constructor_inductive _ _ _ _ _ (conj declared constructor)) as [rawmd [rawid [[block raw] lookup]]].
+ apply template_generic_whnf_case.
+ unfold TemplatePartial.p_case_step.
+ cbn [TemplatePartial.action_bind TemplatePartial.lift_option orec_bind].
+ rw lookup (template_translated_relevance _ _ _ _ _ _ raw) relevant.
+ eapply template_generic_bind; [apply template_generic_head; exact exposed|].
+ cbn [trans]. rw (AstUtils.decompose_app_mkApps (Ast.tConstruct _ _ _) _ eq_refl).
+ cbn [template_erased_predicate]. rw ReflectEq.eqb_refl.
+ cbn [TemplatePartial.action_bind TemplatePartial.lift_option orec_bind].
+ rw instances nth_error_map branch /=.
+ rw (template_translated_inductive_constructors _ _ _ _ _ _ raw) nth_error_map constructor /=.
+ rw (template_fields_context_branch _ _ _ _ _ _ block consistent parameters shape) -map_skipn.
+ destruct (template_iota_substitution ci.(ci_npar) p br args arity) as [values [computed reduct]].
+ rw computed /= reduct. apply template_generic_head. exact reduced.
+Qed.
+
+Theorem staged_typed_iota
+ {Γ ci p brs md id br k inst args T} result
+ (declared : declared_inductive Σ ci.(ci_ind) md id)
+ (relevant : id.(ind_relevance) = Relevant)
+ (branch : nth_error brs k = Some br)
+ (arity : #|args| = (ci.(ci_npar) + context_assumptions br.(bcontext))%nat)
+ (typed : typing Σ Γ (tCase ci p (tConstruct ci.(ci_ind) k inst args) brs) T)
+ (instances : universes.(template_instance_compare) inst p.(puinst) = Some true)
+ (reduced : template_local_call (request_whnf (trans_local Γ) (trans (iota_red ci.(ci_npar) p args br))) result) :
+ template_local_call (request_whnf (trans_local Γ)
+   (trans (tCase ci p (tConstruct ci.(ci_ind) k inst args) brs))) result.
+Proof.
+ destruct (ComputationalSoundness.annotated_case_parts typed)
+   as [ps [md0 [id0 [actual [returned [scrutinee [side branches]]]]]]].
+ assert (same : md0 = md /\ id0 = id).
+ { pose proof actual as left. pose proof declared as right.
+   unshelve eapply declared_inductive_to_gen in left; tea.
+   unshelve eapply declared_inductive_to_gen in right; tea.
+   exact (declared_inductive_inj right left). }
+ destruct same as [-> ->].
+ destruct (inversion_tConstruct_decl scrutinee) as [md0 [id0 [cd [constructor consistent0]]]].
+ assert (same : md0 = md /\ id0 = id).
+ { pose proof (proj1 constructor) as left. pose proof declared as right.
+   unshelve eapply declared_inductive_to_gen in left; tea.
+   unshelve eapply declared_inductive_to_gen in right; tea.
+   exact (declared_inductive_inj right left). }
+ destruct same as [-> ->].
+ pose proof (parameters := template_case_parameters wfΣ declared side).
+ assert (consistent : consistent_instance_ext Σ md.(ind_universes) p.(puinst)).
+ { destruct side. assumption. }
+ destruct branches as [size branches].
+ pose proof (shape := (All2i_nth_error branches (proj2 constructor) branch).1).
+ eapply staged_iota; [exact declared|exact relevant|exact (proj2 constructor)|exact branch|
+   exact shape|exact consistent|exact parameters|exact arity|exact instances| |exact reduced].
+ apply template_partial_simulate_constructor.
+Qed.
+Theorem staged_singleton_simulation Γ ci p c brs T
+ (d : D.irrelevant_case_data Σ Γ ci p c brs)
+ (typed : typing Σ Γ (tCase ci p c brs) T) guard result
+ (compared : template_local_call (request_compare (trans_local (D.ic_context d))
+   (Ast.tSort Sort.type0) (Sort.super Sort.type0)
+   (trans (D.ic_left d)) (trans (D.ic_right d))) (Some guard))
+ (continued : constructor_fields_are_proofs d.(D.ic_cdecl) && guard = true -> template_local_call
+   (request_whnf (trans_local Γ) (trans (D.ic_reduct d))) (Some result)) :
+ template_local_call (request_whnf (trans_local Γ) (trans (tCase ci p c brs)))
+   (if constructor_fields_are_proofs d.(D.ic_cdecl) && guard then Some result else Some (trans (tCase ci p c brs))).
+Proof.
+ destruct (constructor_fields_are_proofs d.(D.ic_cdecl) && guard) eqn:answer.
+ - apply Bool.andb_true_iff in answer as [fields accepted].
+   subst guard.
+   destruct (eqb_template_term (trans (D.ic_reduct d)) (trans (tCase ci p c brs))) eqn:same.
+   + change (eqb (trans (D.ic_reduct d)) (trans (tCase ci p c brs)) = true) in same.
+     apply ReflectEq.eqb_eq in same. rw -same. exact (continued eq_refl).
+   +
+     apply template_generic_whnf_case.
+     destruct (staged_declared_eliminable_inductive _ _ _ d.(D.ic_declared)
+       (staged_typed_case_eliminable Γ ci p c brs T _ _ typed d.(D.ic_declared)))
+       as [rawmd [rawid [[block metadata] lookup]]].
+     pose proof (raw_branches := f_equal (map template_erased_branch) d.(D.ic_one_branch)).
+     unfold TemplatePartial.p_case_step.
+     cbn [TemplatePartial.action_bind TemplatePartial.lift_option orec_bind].
+     rw lookup (template_translated_relevance _ _ _ _ _ _ metadata) d.(D.ic_relevance)
+       (template_translated_inductive_constructors _ _ _ _ _ _ metadata)
+       d.(D.ic_one_constructor) raw_branches (template_singleton_permission d rawid metadata).
+     cbn [map Ast.pinvert TemplatePartial.action_bind TemplatePartial.lift_option orec_bind].
+     rw (template_singleton_motive_application wfΣ d typed block metadata).
+     cbn [TemplatePartial.action_bind TemplatePartial.lift_option orec_bind template_erased_branch].
+     rw (template_singleton_branch_application wfΣ d typed block metadata).
+     cbn [TemplatePartial.action_bind TemplatePartial.lift_option orec_bind].
+     eapply template_generic_bind.
+     * apply template_generic_compare.
+       rw -(template_singleton_context_trans d) trans_local_length -trans_lift.
+       exact compared.
+     * rw template_constructor_proof_fields fields. cbn.
+       unfold TemplatePartial.p_singleton_finish.
+       cbn [TemplatePartial.action_bind TemplatePartial.lift_option orec_bind].
+       destruct (template_singleton_reduct_trans d) as [values [computed reduct]].
+       rw trans_local_length in computed.
+       rw trans_local_length computed reduct.
+       change (eqb_template_term (trans (D.ic_reduct d))
+         (Ast.tCase ci (template_erased_predicate p) (trans c)
+           (map template_erased_branch brs)) = false) in same.
+       rw raw_branches in same.
+       rw same. apply template_generic_head. exact (continued eq_refl).
+ - apply template_generic_whnf_case.
+   destruct (staged_declared_eliminable_inductive _ _ _ d.(D.ic_declared)
+       (staged_typed_case_eliminable Γ ci p c brs T _ _ typed d.(D.ic_declared)))
+     as [rawmd [rawid [[block metadata] lookup]]].
+   pose proof (raw_branches := f_equal (map template_erased_branch) d.(D.ic_one_branch)).
+   unfold TemplatePartial.p_case_step.
+   cbn [TemplatePartial.action_bind TemplatePartial.lift_option orec_bind].
+   rw lookup (template_translated_relevance _ _ _ _ _ _ metadata) d.(D.ic_relevance)
+     (template_translated_inductive_constructors _ _ _ _ _ _ metadata)
+     d.(D.ic_one_constructor) raw_branches (template_singleton_permission d rawid metadata).
+   cbn [map Ast.pinvert TemplatePartial.action_bind TemplatePartial.lift_option orec_bind].
+   rw (template_singleton_motive_application wfΣ d typed block metadata).
+   cbn [TemplatePartial.action_bind TemplatePartial.lift_option orec_bind template_erased_branch].
+   rw (template_singleton_branch_application wfΣ d typed block metadata).
+   cbn [TemplatePartial.action_bind TemplatePartial.lift_option orec_bind].
+   eapply template_generic_bind.
+   + apply template_generic_compare.
+     rw -(template_singleton_context_trans d) trans_local_length -trans_lift.
+     exact compared.
+   + rw template_constructor_proof_fields answer.
+     pose proof (shape := f_equal trans
+       (f_equal (fun branches => tCase ci p c branches) d.(D.ic_one_branch))).
+     rw shape. template_local_constructor.
+Qed.
+
+Corollary staged_certified_singleton Γ ci p c brs
+ (d : C.irrelevant_case_data Σ Γ ci p c brs) guard result
+ (compared : template_local_call (request_compare (trans_local (C.ic_context d))
+   (Ast.tSort Sort.type0) (Sort.super Sort.type0)
+   (trans (C.ic_left d)) (trans (C.ic_right d))) (Some guard))
+ (continued : constructor_fields_are_proofs d.(C.ic_cdecl) && guard = true -> template_local_call
+   (request_whnf (trans_local Γ) (trans (C.ic_reduct d))) (Some result)) :
+ template_local_call (request_whnf (trans_local Γ) (trans (tCase ci p c brs)))
+   (if constructor_fields_are_proofs d.(C.ic_cdecl) && guard then Some result else Some (trans (tCase ci p c brs))).
+Proof.
+ exact (staged_singleton_simulation Γ ci p c brs _
+   (computational_case_data wfΣ Γ ci p c brs d) d.(C.ic_case_typing)
+   guard result compared continued).
+Qed.
+Section Ranked.
+Context (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (hComparison : DeclarativeComparisonInjectivity Σ).
+
+Let local_type_agreement (p : template_type_origin (Σ := Σ)) : Prop :=
+ template_local_call (template_partial_type_request p)
+   (Some (conversion_answer (template_type_origin_decide wfΣ hInj hHeads hNorm hComparison p))).
+
+Theorem staged_ranked_singleton_step Γ ci p c brs
+ (d : C.irrelevant_case_data Σ Γ ci p c brs) nl nr
+ (left : C.deep_type Σ (C.ic_context d) (C.ic_left d) nl d.(C.ic_sort))
+ (right : C.deep_type Σ (C.ic_context d) (C.ic_right d) nr d.(C.ic_sort))
+ (equal : normal_case_guard Σ d.(C.ic_cdecl) nl nr = true) w (rest : C.whred Σ Γ (C.ic_reduct d) w)
+ (stop : C.whnf Σ Γ w) :
+ let parent := task_head Γ (tCase ci p c brs)
+   {| head_task_end := w; head_task_red := C.dn_red_step Σ Γ _ _ w
+      (C.dn_iota_irrel Σ Γ ci p c brs d nl nr left right equal) rest;
+      head_task_stop := stop |} in
+ (forall child, template_partial_obligation_lt
+    (partial_comparison (simulation_types child)) (partial_evaluation parent) ->
+    local_type_agreement child) ->
+ (forall Δ t (query : template_head_task (Σ := Σ) Δ t),
+    template_partial_obligation_lt (partial_evaluation (task_head Δ t query))
+      (partial_evaluation parent) ->
+    forall A, typing Σ Δ t A -> template_local_call (request_whnf (trans_local Δ) (trans t))
+      (Some (trans query.(head_task_end)))) ->
+ template_local_call (request_whnf (trans_local Γ) (trans (tCase ci p c brs))) (Some (trans w)).
+Proof.
+ cbn zeta. intros earlier_comparisons earlier_heads.
+ pose proof (compared := earlier_comparisons _
+   (template_partial_step_guard_lower wfΣ Γ ci p c brs d nl nr left right equal w rest stop)).
+ unfold local_type_agreement in compared.
+ rw (template_partial_guard_answer wfΣ hInj hHeads hNorm hComparison _ _ _ _ _ _ _ left right)
+   (normal_case_guard_comparison _ _ _ _ equal) in compared.
+ replace (Some (trans w)) with
+   (if constructor_fields_are_proofs d.(C.ic_cdecl) && true then Some (trans w)
+    else Some (trans (tCase ci p c brs)))
+   by (rw (normal_case_guard_fields _ _ _ _ equal); reflexivity).
+ apply (staged_certified_singleton Γ ci p c brs d true (trans w) compared).
+ intro accepted.
+ pose (query := ({| head_task_end := w; head_task_red := rest; head_task_stop := stop |}
+   : template_head_task (Σ := Σ) Γ (C.ic_reduct d))).
+ eapply (earlier_heads Γ (C.ic_reduct d) query).
+ - apply template_partial_evaluation_lower, template_head_reduct_smaller.
+ - exact (template_head_step_preserves_typing wfΣ hInj hHeads hNorm hComparison d.(C.ic_case_typing)
+     (C.dn_iota_irrel Σ Γ ci p c brs d nl nr left right equal)).
+Qed.
+
+Theorem staged_ranked_singleton_stop Γ ci p c brs
+ (d : C.irrelevant_case_data Σ Γ ci p c brs) nl nr
+ (left : C.deep_type Σ (C.ic_context d) (C.ic_left d) nl d.(C.ic_sort))
+ (right : C.deep_type Σ (C.ic_context d) (C.ic_right d) nr d.(C.ic_sort))
+ (different : normal_case_guard Σ d.(C.ic_cdecl) nl nr = false)
+ (red : C.whred Σ Γ (tCase ci p c brs) (tCase ci p c brs)) :
+ let parent := task_head Γ (tCase ci p c brs)
+   {| head_task_end := tCase ci p c brs; head_task_red := red;
+      head_task_stop := C.dn_whnf_ne Σ Γ _
+        (C.dn_whne_case_irrel Σ Γ ci p c brs d nl nr left right different) |} in
+ (forall child, template_partial_obligation_lt
+    (partial_comparison (simulation_types child)) (partial_evaluation parent) ->
+    local_type_agreement child) ->
+ template_local_call (request_whnf (trans_local Γ) (trans (tCase ci p c brs)))
+   (Some (trans (tCase ci p c brs))).
+Proof.
+ cbn zeta. intro earlier.
+ pose proof (compared := earlier _
+   (template_partial_stuck_guard_lower wfΣ Γ ci p c brs d nl nr left right different red)).
+ unfold local_type_agreement in compared.
+ rw (template_partial_guard_answer wfΣ hInj hHeads hNorm hComparison _ _ _ _ _ _ _ left right) in compared.
+ pose proof (run := staged_certified_singleton Γ ci p c brs d
+   (normal_form_eqb Σ nl nr) (trans (tCase ci p c brs)) compared
+   ltac:(intro accepted; change (normal_case_guard Σ d.(C.ic_cdecl) nl nr = true) in accepted;
+     rw different in accepted; discriminate)).
+ now destruct (constructor_fields_are_proofs d.(C.ic_cdecl) && normal_form_eqb Σ nl nr) in run.
+Qed.
+End Ranked.
+End StagedReduction.
+
+Section StagedEndpoints.
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
+  (ds : template_staged_declarations)
+  (translated : staged_declarations_translation Σ.1.(PCUICEnvironment.declarations) ds).
+Let declarations := staged_completed_view ds.
+Local Abbreviation universes := (template_universes Σ).
+Local Abbreviation csize c := (certified_derivation_size _ c).
+Context `{model : template_local_model declarations universes}.
+
+Lemma staged_quot_complete : template_quot_complete declarations universes.
+Proof.
+  intros kn cb found quot. unfold declarations in found. rw staged_completed_view_lookup in found.
+  destruct (staged_completed_lookup_translation _ _ _ _ translated found) as [d [look erased]].
+  destruct d as [d|m]; cbn [trans_global_decl] in erased; [|destruct (trans_minductive_body kn m); discriminate].
+  injection erased as <-.
+  unfold template_quot_registered.
+  change (template_quot_names universes) with (pcuic_quot_names_of Σ.1.(PCUICEnvironment.declarations)).
+  apply (pcuic_quot_registered_of_lookup _ _ _ look).
+  cbn [trans_constant_body Ast.Env.cst_quot] in quot. exact quot.
+Qed.
+
+Theorem staged_certified_neutral_endpoint j (cert : C.certified_derivation Σ j) :
+ template_partial_neutral_endpoint_statement j cert.
+Proof.
+ induction cert; cbn [template_partial_neutral_endpoint_statement] in *; try exact I.
+ - intros ready T typed. clear ready. apply template_partial_endpoint_ordinary; [exact I|].
+   destruct (nth_error Γ i) as [decl|] eqn:selected; [|discriminate e].
+   cbn in e. injection e as empty.
+   apply template_generic_whnf_assumption with (d := trans_decl decl).
+   + unfold trans_local. now rw nth_error_map selected.
+   + change (option_map trans decl.(decl_body) = None). now rw empty.
+ - intros ready T typed.
+   exact (template_partial_endpoint_constant wfΣ staged_quot_complete Γ c u decl (staged_declared_constant wfΣ ds translated c decl d) d e).
+ - intros ready T typed.
+   destruct (inversion_App_parts typed) as [domain [codomain [function argument]]].
+   assert (child_ready : template_partial_endpoint_guards (csize cert)).
+   { eapply template_partial_endpoint_guards_weaken; [|exact ready].
+     change (csize cert <= S (csize cert)). lia. }
+   destruct (IHcert child_ready _ function) as [bare spine].
+   change (template_partial_neutral_endpoint Γ (mkApps f [mk_app_annot na sA sB A B a])).
+   unfold template_partial_neutral_endpoint. rw trans_mkApps. cbn [map aa_arg]. split.
+   + apply (spine e [trans a]). intro completes.
+     match goal with plain : quot_eliminator_headb _ _ = false |- _ =>
+       exact (template_spine_completes_nil _ (template_spine_completes_app na sA sB A B f a [] plain completes)) end.
+   + intros nonfix args incomplete. rw AstUtils.mkApps_app. apply (spine e (trans a :: args)).
+     intro completes. apply incomplete.
+     match goal with plain : quot_eliminator_headb _ _ = false |- _ =>
+       exact (template_spine_completes_app na sA sB A B f a args plain completes) end.
+ - intros ready U typed. apply template_partial_endpoint_ordinary; [exact I|].
+   assert (child_ready : template_partial_endpoint_guards (csize cert)).
+   { eapply template_partial_endpoint_guards_weaken; [|exact ready].
+     change (csize cert <= S (csize cert)). lia. }
+   pose proof (bare := proj1 (IHcert child_ready T t)).
+   destruct (staged_declared_eliminable_inductive wfΣ ds translated _ _ _ d
+     (staged_typed_case_eliminable wfΣ _ _ _ _ _ _ _ _ typed d))
+     as [rawmd [rawid [[block raw] lookup]]].
+   apply template_generic_whnf_case.
+   pose proof (shape := template_certified_neutral_type_head _ _ cert).
+   unfold template_supported_type_head in shape.
+   destruct (AstUtils.decompose_app (trans c)) as [h args] eqn:parts.
+   eapply template_generic_case_stuck; [exact lookup| |exact bare|exact parts|].
+   + rw (template_translated_relevance _ _ _ _ _ _ raw). exact e.
+   + destruct h; try contradiction; exact I.
+ - intros ready T typed. apply template_partial_endpoint_ordinary; [exact I|].
+   pose proof (compared := ready _ _ _ _ _ _ cert1 cert2
+     ltac:(change (csize cert1 + csize cert2 < S (csize cert1 + csize cert2)); lia)).
+   pose proof (run := staged_certified_singleton wfΣ ds translated universes Γ ci p c brs d _
+     (trans (tCase ci p c brs)) compared
+     ltac:(intro accepted; unfold normal_case_guard in e; congruence)).
+   unfold normal_case_guard in e. now rw e in run.
+ - intros ready T typed. subst brs. apply template_partial_endpoint_ordinary; [exact I|].
+   destruct (staged_declared_eliminable_inductive wfΣ ds translated _ _ _ d
+     (staged_typed_case_eliminable wfΣ _ _ _ _ _ _ _ _ typed d))
+     as [rawmd [rawid [[block raw] lookup]]].
+   apply template_generic_whnf_case.
+   unfold TemplatePartial.p_case_step.
+   cbn [TemplatePartial.action_bind TemplatePartial.lift_option orec_bind].
+   rw lookup (template_translated_relevance _ _ _ _ _ _ raw) e.
+   assert (empty : rawid.(Ast.Env.ind_ctors) = []).
+   { rw (template_translated_inductive_constructors _ _ _ _ _ _ raw) e0. reflexivity. }
+   rw empty. template_local_constructor.
+ - intros ready T typed. apply template_partial_endpoint_ordinary; [exact I|].
+   destruct (annotated_projection_inversion typed)
+     as [md [id [cd [pd [declared [cu [scrutinee rest]]]]]]].
+   assert (child_ready : template_partial_endpoint_guards (csize cert)).
+   { eapply template_partial_endpoint_guards_weaken; [|exact ready].
+     change (csize cert <= S (csize cert)). lia. }
+   pose proof (bare := proj1 (IHcert child_ready _ scrutinee)).
+   eapply template_generic_whnf_projection; [exact bare|].
+   pose proof (shape := template_certified_neutral_type_head _ _ cert).
+   unfold template_supported_type_head in shape.
+   destruct (AstUtils.decompose_app (trans c)) as [h args] eqn:parts.
+   eapply template_generic_projection_stuck; [exact parts|].
+   destruct h; try contradiction; exact I.
+ - intros ready T typed.
+   change (template_partial_neutral_endpoint Γ (mkApps (tFix mfix idx) [])).
+   apply template_partial_endpoint_fix. apply template_generic_whnf_leaf. exact I.
+ - intros ready T typed. apply template_partial_endpoint_fix. rw trans_mkApps.
+   apply template_partial_fix_spine_stop.
+   apply template_generic_application_fix_short with (rarg := narg) (value := trans fn).
+   + rw trans_unfold_fix e. reflexivity.
+   + rw -map_map nth_error_map e0. reflexivity.
+ - intros ready T typed.
+   change (template_partial_endpoint_guards (S (csize cert))) in ready.
+   destruct (nth_error args narg) as [annot|] eqn:selected.
+   2: { rw nth_error_map selected in e0. discriminate e0. }
+   rw nth_error_map selected in e0. injection e0 as <-.
+   destruct (ComputationalSoundness.annotated_mkApps_argument typed selected) as [argument sorted].
+   pose proof (relevance := template_fix_relevance_typed wfΣ hInj typed e selected argument sorted).
+   assert (child_ready : template_partial_endpoint_guards (csize cert)).
+   { eapply template_partial_endpoint_guards_weaken; [|exact ready].
+     change (csize cert <= S (csize cert)). lia. }
+   apply template_partial_endpoint_fix. rw trans_mkApps. apply template_partial_fix_spine_stop.
+   assert (raw_selected : nth_error (map (fun a => trans a.(aa_arg)) args) narg = Some (trans annot.(aa_arg))).
+   { now rw nth_error_map selected. }
+   destruct (relevance_of_sort annot.(aa_sdom)).
+   + pose proof (bare := proj1 (IHcert child_ready _ argument)).
+     pose proof (shape := template_certified_neutral_type_head _ _ cert).
+     unfold template_supported_type_head in shape.
+     destruct (AstUtils.decompose_app (trans annot.(aa_arg))) as [h fields] eqn:parts.
+     rw parts in shape. cbn [fst] in shape.
+     assert (blocked : template_local_exec
+       (TemplatePartial.p_application_step declarations universes (trans_local Γ)
+         (Ast.tFix (map template_erased_definition mfix) idx)
+         (map (fun a => trans a.(aa_arg)) args))
+       (Some (Ast.mkApps (Ast.tFix (map template_erased_definition mfix) idx)
+         (firstn narg (map (fun a => trans a.(aa_arg)) args) ++ trans annot.(aa_arg) ::
+           skipn (S narg) (map (fun a => trans a.(aa_arg)) args))))).
+     { eapply template_generic_application_fix_stuck.
+       - rw trans_unfold_fix e. reflexivity.
+       - exact raw_selected.
+       - exact relevance.
+       - exact bare.
+       - exact parts.
+       - destruct h; try contradiction; exact I. }
+     rw -(template_spine_selected_split _ _ _ raw_selected) in blocked. exact blocked.
+   + eapply template_generic_application_fix_irrelevant; [|exact raw_selected|exact relevance].
+     rw trans_unfold_fix e. reflexivity.
+ - intros ready T typed. apply template_partial_endpoint_fix. rw trans_mkApps.
+   apply template_partial_fix_spine_stop.
+   eapply template_generic_application_fix_irrelevant.
+   + rw trans_unfold_fix e. reflexivity.
+   + now rw nth_error_map e0.
+   + exact (template_typed_fix_relevance wfΣ hInj typed e e0 t i).
+ (** The eliminators stuck on their matched node are bodyless constant spines,
+     which the Template weak head step leaves untouched. *)
+ - intros ready T typed. quot_stuck_endpoint (template_partial_endpoint_quot_stuck wfΣ hInj staged_quot_complete (staged_constants_translated wfΣ ds translated)) typed cert IHcert ready.
+ - intros ready T typed. quot_irrelevant_endpoint (template_partial_endpoint_quot_irrelevant wfΣ hInj staged_quot_complete (staged_constants_translated wfΣ ds translated)) typed.
+ - intros ready T typed. quot_stuck_endpoint (template_partial_endpoint_quot_stuck wfΣ hInj staged_quot_complete (staged_constants_translated wfΣ ds translated)) typed cert IHcert ready.
+ - intros ready T typed. quot_irrelevant_endpoint (template_partial_endpoint_quot_irrelevant wfΣ hInj staged_quot_complete (staged_constants_translated wfΣ ds translated)) typed.
+Qed.
+
+Theorem staged_certified_whnf_endpoint Γ t (normal : C.whnf Σ Γ t)
+ (ready : template_partial_endpoint_guards (S (csize normal))) T
+ (typed : typing Σ Γ t T) :
+ template_local_call (request_whnf (trans_local Γ) (trans t)) (Some (trans t)).
+Proof.
+ depelim normal.
+ all: try solve [apply template_generic_whnf_leaf; exact I].
+ all: try solve [match goal with |- context [trans (tPrim ?q)] => destruct q as [? []] end; apply template_generic_whnf_leaf; exact I].
+ - assert (child_ready : template_partial_endpoint_guards (csize normal)).
+   { eapply template_partial_endpoint_guards_weaken; [|exact ready].
+     change (csize normal <= S (S (csize normal))). lia. }
+   exact (proj1 (staged_certified_neutral_endpoint _ normal child_ready T typed)).
+ - apply template_generic_whnf_atomic_spine. exact I.
+ - apply template_generic_whnf_atomic_spine. exact I.
+ - rw trans_mkApps. apply template_generic_whnf_atomic_spine. exact I.
+Qed.
+
+Corollary staged_contracted_endpoint Γ t u
+ (trace : template_head_contractions Σ Γ t u) (normal : C.whnf Σ Γ u)
+ (ready : template_partial_endpoint_guards (S (csize normal))) T
+ (typed : typing Σ Γ u T) :
+ template_local_call (request_whnf (trans_local Γ) (trans t)) (Some (trans u)).
+Proof.
+ apply (staged_contractions_prefix wfΣ ds translated universes Γ t u trace).
+ exact (staged_certified_whnf_endpoint Γ u normal ready T typed).
+Qed.
+End StagedEndpoints.
+
+(** * TemplateStagedHeadProgress *)
+Set Default Goal Selector "1".
+(** The retained termination order also governs head evaluation in a staged
+    environment. Comparison and head hypotheses are requested only for the
+    strictly smaller tasks already selected by the ordinary proof. *)
+Import utils.
+Import config BasicAst Universes.
+Import PCUICAst PCUICTyping PCUICAstUtils PCUICAnnotatedSpine PCUICAnnotatedProjection PCUICAnnotatedTypingBoundary PCUICAnnotatedCumulTyping PCUICWfUniverses.
+Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction PCUICNormalSound PCUICComputationalNormalSound PCUICNormalComplete.
+Import PCUICToTemplate.
+Import TemplateConversionPartialProofs TemplateConversionComparisonRanks PCUICFixArgumentRelevance TemplateCheckCompleteness TemplateConversionTwoContexts.
+Import Util Partial PFix.
+Import ssreflect ssrbool Lia.
+Import Equations.
+Import utils.
+Import config BasicAst Universes.
+Import PCUICAst PCUICTyping PCUICAstUtils PCUICAnnotatedSpine PCUICAnnotatedProjection
+  PCUICAnnotatedTypingBoundary PCUICAnnotatedCumulTyping PCUICWfUniverses.
+Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction PCUICNormalSound
+  PCUICComputationalNormalSound PCUICNormalComplete.
+
+Import PCUICToTemplate.
+Import TemplateConversion TemplateConversionFoundations.TemplateConversionContexts PCUICCertifiedComparisonOrder TemplateConversionHeadRanks.TemplateConversionRank TemplateConversionHeadRanks.TemplateConversionHeadOrder TemplateConversionComparisonRanks.TemplateConversionSingletonProgress TemplateConversionHeadRanks.TemplateConversionReaderPlan TemplateConversionHeadRanks.TemplateConversionHeadProgress TemplateConversionHeadRanks.TemplateConversionFixProgress TemplateConversionFoundations.TemplateConversionHeadReduction TemplateConversionFoundations.TemplateConversionEnvironment PCUICFixArgumentRelevance TemplateConversionSimulations.TemplateConversionSpine TemplateConversionVerdicts.TemplateConversionWhnfApplication TemplateConversionHeadRanks.TemplateConversionCongruenceProgress TemplateConversionFoundations.TemplateConversionCase TemplateConversionSimulations.TemplateConversionApplication TemplateCheckCompleteness TemplateCheckCompleteness TemplateConversionComparisonRanks.TemplateConversionRankProgress TemplateConversionPartial TemplateConversionPartialGraph TemplateConversionPartialCongruence TemplateConversionPartialEndpoint TemplateConversionPartialOrder TemplateConversionPartialReduction TemplateConversionPartialSimulation TemplateConversionPartialIota TemplateConversionPartialSingleton PartialFixpoint TemplateConversionVerdicts.TemplateConversionLocalModel.
+Import Partial PFix.
+Import ssreflect ssrbool Lia.
+Import Equations.
+Set Default Goal Selector "!".
+Local Open Scope type_scope.
+
+Section StagedHeadProgress.
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+ (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (hComparison : DeclarativeComparisonInjectivity Σ)
+ (ds : template_staged_declarations)
+ (translated : staged_declarations_translation Σ.1.(PCUICEnvironment.declarations) ds).
+Let declarations := staged_completed_view ds.
+Local Abbreviation csize c := (certified_derivation_size _ c).
+Local Abbreviation universes := (template_universes Σ).
+Context `{model : template_local_model declarations universes}.
+
+Theorem staged_reducing_case Γ ci p c brs T md id
+  (declared : declared_inductive Σ ci.(ci_ind) md id)
+  (relevant : id.(ind_relevance) = Relevant) (typed_child : typing Σ Γ c T)
+  (parent : template_head_task (Σ := Σ) Γ (tCase ci p c brs))
+  (inner : template_head_task (Σ := Σ) Γ c)
+  (inner_smaller : template_task_lt (task_head Γ c inner) (task_head Γ _ parent))
+  (reduces : 0 < template_red_length inner.(head_task_red))
+  (earlier : forall child, template_task_lt child (task_head Γ _ parent) -> template_partial_head_call_progress child) :
+  template_partial_head_call_progress (task_head Γ _ parent).
+Proof.
+  intros X typed.
+  destruct (template_map_invariant_head_reduction _ inner.(head_task_red)
+    (fun c => typing Σ Γ c T) (fun c => tCase ci p c brs) typed_child
+    (fun x y typed step => template_head_step_preserves_typing wfΣ hInj hHeads hNorm hComparison typed step)
+    (fun x y typed step => C.dn_step_case Σ Γ ci p x y brs T md id declared relevant typed step))
+    as [prefix same_length].
+  refine (template_partial_head_context_progress wfΣ hInj hHeads hNorm hComparison Γ c T (fun c => tCase ci p c brs)
+    typed_child parent inner inner_smaller prefix _ _ earlier X typed).
+  - now rw same_length.
+  - intro equal.
+    destruct (staged_declared_eliminable_inductive wfΣ ds translated _ _ _ declared
+      (staged_typed_case_eliminable wfΣ _ _ _ _ _ _ _ _ typed declared))
+      as [rawmd [rawid [[block body] lookup]]].
+    assert (raw_relevant : rawid.(Ast.Env.ind_relevance) = Relevant).
+    { now rw (template_translated_relevance _ _ _ _ _ _ body). }
+    exact (template_generic_head_equal_case declarations universes (trans_local Γ)
+      ci (template_erased_predicate p) (trans c) (trans inner.(head_task_end))
+      (map template_erased_branch brs) rawmd rawid lookup raw_relevant equal).
+Qed.
+
+
+Lemma staged_primitive_step Γ t u (step : C.whred1 Σ Γ t u)
+  (contraction : template_head_contraction Σ Γ t u)
+  (parent : template_head_task (Σ := Σ) Γ t)
+  (earlier : forall child, template_task_lt child (task_head Γ t parent) -> template_partial_head_call_progress child) :
+  template_partial_head_call_progress (task_head Γ t parent).
+Proof.
+  intros A typed.
+  exact (staged_contraction_prefix wfΣ ds translated universes Γ t u contraction _
+    (template_partial_step_continuation wfΣ hInj hHeads hNorm hComparison Γ t u step parent earlier A typed)).
+Qed.
+
+Lemma staged_atom_primitive_spine Γ t u (step : C.whred1 Σ Γ t u)
+  (contraction : template_head_contraction Σ Γ t u) (atom : isApp t = false) outer
+  (parent : template_head_task (Σ := Σ) Γ (mkApps t outer))
+  (earlier : forall child, template_task_lt child (task_head Γ _ parent) -> template_partial_head_call_progress child) :
+  template_partial_head_call_progress (task_head Γ _ parent).
+Proof.
+  destruct outer as [|a outer].
+  - exact (staged_primitive_step Γ t u step contraction parent earlier).
+  - exact (template_partial_atom_step_spine wfΣ hInj hHeads hNorm hComparison Γ t u step (a :: outer) atom
+      ltac:(discriminate) parent earlier).
+Qed.
+
+Local Ltac partial_primitive_spine source_step outer parent earlier :=
+  lazymatch type of source_step with
+  | C.certified_derivation ?env (C.nj_step ?ctx ?src ?dst) =>
+      let primitive := fresh "primitive" in
+      assert (primitive : template_head_contraction env ctx src dst) by (econstructor; eassumption);
+      exact (staged_atom_primitive_spine ctx src dst source_step primitive eq_refl outer parent earlier)
+  end.
+
+
+Theorem staged_head_step j (cert : C.certified_derivation Σ j) :
+  template_partial_step_statement j cert.
+Proof.
+  induction cert; cbn [template_partial_step_statement] in *; try exact tt.
+  all: intros outer parent bounded earlier.
+  all: lazymatch type of bounded with
+    | certified_derivation_size _ ?step < _ => pose (source_step := step)
+    end.
+  - intros X typed.
+    pose proof (next := template_partial_step_continuation wfΣ hInj hHeads hNorm hComparison Γ _ _
+      (template_head_step_mkApps Γ _ _ outer source_step) parent earlier X typed).
+    exact (template_partial_simulate_beta declarations universes Γ
+      na sA sB A B na' sA' sB' A' B' b a outer _ next).
+  - partial_primitive_spine source_step outer parent earlier.
+  - assert (selected : ∑ decl, (nth_error Γ i = Some decl) * (decl.(decl_body) = Some body)).
+    { clear -e. destruct (nth_error Γ i) as [decl|] eqn:found; [|discriminate e].
+      cbn in e. injection e as defined. exists decl. exact (eq_refl, defined). }
+    destruct selected as [decl [found defined]]. partial_primitive_spine source_step outer parent earlier.
+  - partial_primitive_spine source_step outer parent earlier.
+  - destruct outer as [|a outer].
+    + intros X typed.
+      exact (staged_typed_iota wfΣ ds translated universes (Some (trans parent.(head_task_end)))
+        d e e0 e1 typed (template_iota_instance_agreement wfΣ hInj typed)
+        (template_partial_step_continuation wfΣ hInj hHeads hNorm hComparison Γ _ _ source_step parent earlier X typed)).
+    + exact (template_partial_atom_step_spine wfΣ hInj hHeads hNorm hComparison Γ _ _ source_step (a :: outer) eq_refl
+        ltac:(discriminate) parent earlier).
+  - destruct outer as [|a outer].
+    + intros X typed.
+      pose (guard_task := ({| type_task_left := cert1; type_task_right := cert2 |} :
+        template_type_task (Σ := Σ) (C.ic_context d) (C.ic_left d) (C.ic_right d) d.(C.ic_sort))).
+      assert (guard_lower : template_task_lt (task_types _ _ _ _ guard_task)
+        (task_head Γ _ parent)).
+      { left. change (csize cert1 + csize cert2 < template_head_task_size parent).
+        change (S (csize cert1 + csize cert2) < template_head_task_size parent) in bounded. lia. }
+      replace (Some (trans parent.(head_task_end))) with
+        (if constructor_fields_are_proofs d.(C.ic_cdecl) && true
+         then Some (trans parent.(head_task_end)) else Some (trans (tCase ci p c brs)))
+        by (rw (normal_case_guard_fields _ _ _ _ e); reflexivity).
+      apply (staged_certified_singleton wfΣ ds translated universes Γ ci p c brs d true
+        (trans parent.(head_task_end))).
+      * pose proof (compared := earlier _ guard_lower).
+        change (template_local_call (request_compare (trans_local (C.ic_context d))
+          (Ast.tSort Sort.type0) (Sort.super Sort.type0)
+          (trans (C.ic_left d)) (trans (C.ic_right d))) (Some (normal_form_eqb Σ nl nr))) in compared.
+        now rw (normal_case_guard_comparison _ _ _ _ e) in compared.
+      * intro accepted. exact (template_partial_step_continuation wfΣ hInj hHeads hNorm hComparison Γ _ _ source_step parent earlier X typed).
+    + exact (template_partial_atom_step_spine wfΣ hInj hHeads hNorm hComparison Γ _ _ source_step (a :: outer) eq_refl
+        ltac:(discriminate) parent earlier).
+  - partial_primitive_spine source_step outer parent earlier.
+  - partial_primitive_spine source_step outer parent earlier.
+  - intros X typed.
+    pose proof (next := template_partial_step_continuation wfΣ hInj hHeads hNorm hComparison Γ _ _
+      (template_head_step_mkApps Γ _ _ outer source_step) parent earlier X typed).
+    pose (value := trans parent.(head_task_end)).
+    change (template_local_call (request_whnf (trans_local Γ)
+      (trans (mkApps (mkApps fn args) outer))) (Some value)) in next.
+    change (template_local_call (request_whnf (trans_local Γ)
+      (trans (mkApps (mkApps (tFix mfix idx) args) outer))) (Some value)).
+    rw -mkApps_app in next.
+    rewrite <- mkApps_app.
+    assert (typed_flat : typing Σ Γ (mkApps (tFix mfix idx) (args ++ outer)) X).
+    { rw mkApps_app. exact typed. }
+    assert (inside : narg < #|args|) by (apply nth_error_Some; rw e1; discriminate).
+    assert (selected : nth_error (args ++ outer) narg = Some a).
+    { rw nth_error_app1; assumption. }
+    assert (constructor : isConstruct_app a.(aa_arg) = true).
+    { pose proof e0 as selected_constructor. unfold is_constructor in selected_constructor.
+      now rw nth_error_map e1 in selected_constructor. }
+    exact (template_partial_constructor_fix wfΣ hInj Γ mfix idx (args ++ outer)
+      X narg fn a Targ (Some value) typed_flat e selected constructor t0 i next).
+  - subst narg.
+    assert (flattened : mkApps (mkApps (tFix mfix idx) (pre ++ a :: suffix)) outer =
+      mkApps (tFix mfix idx) (pre ++ a :: (suffix ++ outer))).
+    { rw -mkApps_app -app_assoc. reflexivity. }
+    pose (flat_parent := template_head_task_transport flattened parent).
+    destruct (template_partial_head_transport Γ _ _ flattened parent earlier) as [flat_earlier readback].
+    apply readback.
+    destruct (template_fix_argument_smaller wfΣ hInj hHeads hNorm hComparison a e eq_refl
+      (Targ; (t, i)) flat_parent) as [inner smaller].
+    exact (template_partial_reducing_fix_argument wfΣ hInj hHeads hNorm hComparison Γ mfix idx pre a (suffix ++ outer) fn Targ
+      e t i flat_parent inner smaller
+      (template_head_task_reduces wfΣ hNorm hInj Γ _ _ cert inner) flat_earlier).
+  (** The quotient steps follow the Template step: the eliminator's matched
+      node is a [Quot.mk] spine, which the Template step recognizes after
+      reducing it to itself, or that node reduces first. *)
+  - intros X typed.
+    lazymatch type of source_step with
+    | C.certified_derivation _ (C.nj_step _ (mkApps (tConst ?c ?u) [?n1; ?n2; ?n3; ?n4; ?n5; ?n6])
+        (tApp ?na ?sA ?sB ?A ?B (aa_arg ?n4') (aa_arg ?mk3))) =>
+      pose proof (next := template_partial_step_continuation wfΣ hInj hHeads hNorm hComparison Γ _ _
+        (template_head_step_mkApps Γ _ _ outer source_step) parent earlier X typed);
+      pose (value := trans parent.(head_task_end));
+      change (template_local_call (request_whnf (trans_local Γ)
+        (trans (mkApps n4.(aa_arg) (mk_app_annot na sA sB A B mk3.(aa_arg) :: outer)))) (Some value)) in next;
+      rw trans_mkApps in next; cbn [map aa_arg] in next;
+      change (template_local_call (request_whnf (trans_local Γ)
+        (trans (mkApps (mkApps (tConst c u) [n1; n2; n3; n4; n5; n6]) outer))) (Some value));
+      rewrite <- mkApps_app;
+      assert (typed_flat : typing Σ Γ (mkApps (tConst c u) ([n1; n2; n3; n4; n5; n6] ++ outer)) X)
+        by (rw mkApps_app; exact typed);
+      lazymatch goal with
+      | spine : aa_arg n6 = mkApps (tConst ?mk ?u') [?mk1; ?mk2; ?mk3'],
+        dmk : declared_constant _ ?mk ?decl', kmk : cst_quot ?decl' = Some QuotMk,
+        d : declared_constant _ c ?decl, kd : cst_quot ?decl = Some QuotLift,
+        targ : typing _ _ (aa_arg n6) ?Tq, rel : is_relevant _ _ _ ?Tq |- _ =>
+        refine (template_partial_constructor_quot wfΣ hInj (staged_quot_complete ds translated) (staged_constants_translated wfΣ ds translated) Γ c u decl QuotLift ([n1; n2; n3; n4; n5; n6] ++ outer)
+          X 5 n6 mk3 n4 Tq (Some value) d kd eq_refl typed_flat eq_refl eq_refl _ _ targ rel next);
+        rw spine; [exact (template_partial_quot_mk_stop wfΣ (staged_quot_complete ds translated) (staged_constants_translated wfΣ ds translated) Γ mk u' decl' [mk1; mk2; mk3'] dmk kmk)
+                  |exact (template_quot_mk_spine_some (staged_constants_translated wfΣ ds translated) mk u' decl' mk1 mk2 mk3' dmk kmk)]
+      end
+    end.
+  - lazymatch goal with
+    | d : declared_constant _ ?c ?decl, kd : cst_quot ?decl = Some QuotLift,
+      targ : typing _ _ (aa_arg ?n6) ?Tq, rel : is_relevant _ _ _ ?Tq,
+      cert : C.certified_derivation _ (C.nj_step _ (aa_arg ?n6) ?q') |- context [mkApps (tConst ?c ?u) [?n1; ?n2; ?n3; ?n4; ?n5; ?n6]] =>
+      assert (flattened : mkApps (mkApps (tConst c u) [n1; n2; n3; n4; n5; n6]) outer =
+        mkApps (tConst c u) ([n1; n2; n3; n4; n5] ++ n6 :: outer)) by (rw -mkApps_app; reflexivity);
+      pose (flat_parent := template_head_task_transport flattened parent);
+      destruct (template_partial_head_transport Γ _ _ flattened parent earlier) as [flat_earlier readback];
+      apply readback;
+      destruct (template_quot_argument_smaller wfΣ hInj hHeads hNorm hComparison (pre := [n1; n2; n3; n4; n5]) (suffix := outer) n6 d kd eq_refl
+        (Tq; (targ, rel)) flat_parent) as [inner smaller];
+      exact (template_partial_reducing_quot_argument wfΣ hInj hHeads hNorm hComparison (staged_quot_complete ds translated) (staged_constants_translated wfΣ ds translated) Γ c u decl QuotLift [n1; n2; n3; n4; n5] n6 outer Tq
+        d kd eq_refl targ rel
+        (fun x y typed step => template_head_step_mkApps Γ _ _ outer
+          (C.dn_quot_lift_arg Σ Γ c u decl n1 n2 n3 n4 n5 (template_replace_argument n6 x) y Tq d kd typed rel step))
+        flat_parent inner smaller
+        (template_head_task_reduces wfΣ hNorm hInj Γ _ _ cert inner) flat_earlier)
+    end.
+  - intros X typed.
+    lazymatch type of source_step with
+    | C.certified_derivation _ (C.nj_step _ (mkApps (tConst ?c ?u) [?n1; ?n2; ?n3; ?n4; ?n5])
+        (tApp ?na ?sA ?sB ?A ?B (aa_arg ?n4') (aa_arg ?mk3))) =>
+      pose proof (next := template_partial_step_continuation wfΣ hInj hHeads hNorm hComparison Γ _ _
+        (template_head_step_mkApps Γ _ _ outer source_step) parent earlier X typed);
+      pose (value := trans parent.(head_task_end));
+      change (template_local_call (request_whnf (trans_local Γ)
+        (trans (mkApps n4.(aa_arg) (mk_app_annot na sA sB A B mk3.(aa_arg) :: outer)))) (Some value)) in next;
+      rw trans_mkApps in next; cbn [map aa_arg] in next;
+      change (template_local_call (request_whnf (trans_local Γ)
+        (trans (mkApps (mkApps (tConst c u) [n1; n2; n3; n4; n5]) outer))) (Some value));
+      rewrite <- mkApps_app;
+      assert (typed_flat : typing Σ Γ (mkApps (tConst c u) ([n1; n2; n3; n4; n5] ++ outer)) X)
+        by (rw mkApps_app; exact typed);
+      lazymatch goal with
+      | spine : aa_arg n5 = mkApps (tConst ?mk ?u') [?mk1; ?mk2; ?mk3'],
+        dmk : declared_constant _ ?mk ?decl', kmk : cst_quot ?decl' = Some QuotMk,
+        d : declared_constant _ c ?decl, kd : cst_quot ?decl = Some QuotInd,
+        targ : typing _ _ (aa_arg n5) ?Tq, rel : is_relevant _ _ _ ?Tq |- _ =>
+        refine (template_partial_constructor_quot wfΣ hInj (staged_quot_complete ds translated) (staged_constants_translated wfΣ ds translated) Γ c u decl QuotInd ([n1; n2; n3; n4; n5] ++ outer)
+          X 4 n5 mk3 n4 Tq (Some value) d kd eq_refl typed_flat eq_refl eq_refl _ _ targ rel next);
+        rw spine; [exact (template_partial_quot_mk_stop wfΣ (staged_quot_complete ds translated) (staged_constants_translated wfΣ ds translated) Γ mk u' decl' [mk1; mk2; mk3'] dmk kmk)
+                  |exact (template_quot_mk_spine_some (staged_constants_translated wfΣ ds translated) mk u' decl' mk1 mk2 mk3' dmk kmk)]
+      end
+    end.
+  - lazymatch goal with
+    | d : declared_constant _ ?c ?decl, kd : cst_quot ?decl = Some QuotInd,
+      targ : typing _ _ (aa_arg ?n5) ?Tq, rel : is_relevant _ _ _ ?Tq,
+      cert : C.certified_derivation _ (C.nj_step _ (aa_arg ?n5) ?q') |- context [mkApps (tConst ?c ?u) [?n1; ?n2; ?n3; ?n4; ?n5]] =>
+      assert (flattened : mkApps (mkApps (tConst c u) [n1; n2; n3; n4; n5]) outer =
+        mkApps (tConst c u) ([n1; n2; n3; n4] ++ n5 :: outer)) by (rw -mkApps_app; reflexivity);
+      pose (flat_parent := template_head_task_transport flattened parent);
+      destruct (template_partial_head_transport Γ _ _ flattened parent earlier) as [flat_earlier readback];
+      apply readback;
+      destruct (template_quot_argument_smaller wfΣ hInj hHeads hNorm hComparison (pre := [n1; n2; n3; n4]) (suffix := outer) n5 d kd eq_refl
+        (Tq; (targ, rel)) flat_parent) as [inner smaller];
+      exact (template_partial_reducing_quot_argument wfΣ hInj hHeads hNorm hComparison (staged_quot_complete ds translated) (staged_constants_translated wfΣ ds translated) Γ c u decl QuotInd [n1; n2; n3; n4] n5 outer Tq
+        d kd eq_refl targ rel
+        (fun x y typed step => template_head_step_mkApps Γ _ _ outer
+          (C.dn_quot_ind_arg Σ Γ c u decl n1 n2 n3 n4 (template_replace_argument n5 x) y Tq d kd typed rel step))
+        flat_parent inner smaller
+        (template_head_task_reduces wfΣ hNorm hInj Γ _ _ cert inner) flat_earlier)
+    end.
+  - apply (IHcert (mk_app_annot na sA sB A B a :: outer) parent).
+    + change (S (csize cert) < template_head_task_size parent) in bounded.
+      change (csize cert < template_head_task_size parent). lia.
+    + exact earlier.
+  - destruct outer as [|a outer].
+    + destruct (template_case_scrutinee_smaller wfΣ d e parent) as [inner smaller].
+      exact (staged_reducing_case Γ ci p c brs T mdecl idecl d e t parent inner smaller
+        (template_head_task_reduces wfΣ hNorm hInj Γ _ _ cert inner) earlier).
+    + exact (template_partial_atom_step_spine wfΣ hInj hHeads hNorm hComparison Γ _ _ source_step (a :: outer) eq_refl
+        ltac:(discriminate) parent earlier).
+  - destruct outer as [|a outer].
+    + intros X typed.
+      destruct (annotated_projection_inversion typed)
+        as [md [id [cd [pd [declared [cu [scrutinee rest]]]]]]].
+      destruct (template_projection_scrutinee_smaller parent) as [inner smaller].
+      exact (template_partial_reducing_projection wfΣ hInj hHeads hNorm hComparison Γ p u pars s c _ scrutinee parent inner smaller
+        (template_head_task_reduces wfΣ hNorm hInj Γ _ _ cert inner) earlier X typed).
+    + exact (template_partial_atom_step_spine wfΣ hInj hHeads hNorm hComparison Γ _ _ source_step (a :: outer) eq_refl
+        ltac:(discriminate) parent earlier).
+Qed.
+
+
+Lemma staged_whnf_endpoint Γ t (normal : C.whnf Σ Γ t)
+ (earlier : forall child, template_task_lt child
+   (task_head Γ t {| head_task_end := t; head_task_red := C.dn_red_refl Σ Γ t;
+     head_task_stop := normal |}) -> template_partial_head_call_progress child) :
+ template_partial_head_call_progress
+   (task_head Γ t {| head_task_end := t; head_task_red := C.dn_red_refl Σ Γ t;
+     head_task_stop := normal |}).
+Proof.
+ intros T typed.
+ eapply (staged_certified_whnf_endpoint wfΣ hInj ds translated Γ t normal); [|exact typed].
+ intros Δ A B n m r left right lower.
+ pose (guard_task := ({| type_task_left := left; type_task_right := right |} :
+   template_type_task (Σ := Σ) Δ A B r)).
+ apply (earlier (task_types Δ A B r guard_task)).
+ left. exact lower.
+Qed.
+
+Theorem staged_head_body Γ t (parent : template_head_task (Σ := Σ) Γ t)
+  (earlier : forall child, template_task_lt child (task_head Γ t parent) -> template_partial_head_call_progress child) :
+  template_partial_head_call_progress (task_head Γ t parent).
+Proof.
+  destruct parent as [w red stop]. unfold C.whred in red. depelim red.
+  - exact (staged_whnf_endpoint Γ t stop earlier).
+  - pose proof (step_progress := staged_head_step _ red1).
+    cbn [template_partial_step_statement] in step_progress.
+    apply (step_progress [] {| head_task_end := w;
+      head_task_red := C.dn_red_step Σ Γ t u w red1 red2; head_task_stop := stop |}); [|exact earlier].
+    change (csize red1 < S (csize red1 + csize red2) + csize stop). lia.
+Qed.
+
+
+(** Head evaluation is discharged by the shared accessibility hypothesis.
+    The hypothesis for each child is selected in the caller's own forest. *)
+Theorem staged_head_body_shared Γ t (parent : template_head_task (Σ := Σ) Γ t)
+ (earlier : forall child,
+   template_partial_obligation_lt (partial_evaluation child)
+     (partial_evaluation (task_head Γ t parent)) -> template_partial_head_call_progress child) :
+ template_partial_head_call_progress (task_head Γ t parent).
+Proof.
+ apply staged_head_body. intros child lower.
+ exact (earlier child (template_partial_evaluation_lower child _ lower)).
+Qed.
+
+
+Corollary staged_head_body_terminates Γ t
+ (parent : template_head_task (Σ := Σ) Γ t)
+ (earlier : forall child, template_task_lt child (task_head Γ t parent) ->
+   template_partial_head_call_progress child) A (typed : typing Σ Γ t A) :
+ template_local_run (request_whnf (trans_local Γ) (trans t))
+   ↦ Some (trans parent.(head_task_end)).
+Proof.
+ apply template_local_graph_value.
+ exact (staged_head_body Γ t parent earlier A typed).
+Qed.
+
+End StagedHeadProgress.
+
+(** Specialize the generic proof to the actual staged split evaluator. The
+    premise is the joint induction hypothesis on strictly smaller tasks;
+    closing comparison progress remains a separate obligation. *)
+Corollary staged_split_head_body_terminates {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
+    (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
+    (hComparison : DeclarativeComparisonInjectivity Σ) ds
+    (translated : staged_declarations_translation Σ.1.(PCUICEnvironment.declarations) ds)
+    Γ t (parent : template_head_task (Σ := Σ) Γ t)
+    (earlier : forall child, template_task_lt child (task_head Γ t parent) ->
+      template_partial_head_call_progress (model := staged_split_local_model ds (template_universes Σ)) child)
+    A (typed : typing Σ Γ t A) :
+  staged_split_run ds (template_universes Σ)
+    (split_local (request_whnf (trans_local Γ) (trans t))) ↦ Some (trans parent.(head_task_end)).
+Proof.
+  apply staged_split_graph_value.
+  exact (staged_head_body wfΣ hInj hHeads hNorm hComparison ds translated
+    (model := staged_split_local_model ds (template_universes Σ)) Γ t parent earlier A typed).
+Qed.
+
+(** * TemplateStagedPrincipalReaders *)
+Set Default Goal Selector "1".
+(** Principal inference over staged declarations follows the existing retained
+    certificate order, including cases, projections and recursive spines. *)
+Import utils.
+Import config BasicAst Universes.
+Import PCUICAst PCUICAstUtils PCUICTyping PCUICCumulativitySpec PCUICGlobalEnv PCUICAnnotatedSpine PCUICAlphaAdmissible PCUICEquality PCUICCtxInst PCUICUnivSubst PCUICBranchInstantiation PCUICAnnotatedCumulTyping PCUICConversionBoundary.
+Import PCUICNormalSound PCUICComputationalNormalSound.
+Import PCUICToTemplate.
+Import TemplateConversion TemplateConversionFoundations TemplateConversionPartial TemplateConversionPartialProofs TemplateConversionVerdicts TemplateConversionHeadRanks TemplateConversionTwoContexts TemplateCheckCompleteness.
+Import PCUICAnnotatedProjection.
+Import PCUICDeepNormal PCUICNormalCertificate PCUICComputationalNormalCertification PCUICNormalInjectivity PCUICNormalComparisonInduction.
+Import PCUICSafeConversionComplete TemplateSyntaxEquality TemplateConversionAgreements TemplateConversionOrigins PCUICCertifiedComparisonOrder PCUICCertifiedHeadComputation TemplateConversionSimulations.
+Import TemplateConversionPrincipalReaders.
+Import Util Partial PFix.
+Import ssreflect ssrbool Lia.
+Import Equations.
+Import TemplateConversionTranslation TemplateConversionCase TemplateConversionContexts
+  TemplateConversionEnvironment TemplateConversionLocalModel TemplateConversionPartialGraph
+  TemplateConversionPartialReduction TemplateConversionPartialSimulation
+  TemplateConversionPartialPrefixes TemplateConversionHeadOrder.
+Import TemplateConversionSingleton TemplateConversionPartialOrder TemplateConversionPartialTypes
+  TemplateConversionRank TemplateConversionTypeOrigins TemplateConversionHeadOrder
+  TemplateConversionApplication TemplateConversionHeadProgress TemplateConversionTypeHeadShape
+  TemplateConversionPartialEndpoint TemplateConversionHeadReduction.
+Set Default Goal Selector "!".
+Local Open Scope type_scope.
+Arguments existT {A P}.
+
+Import PartialFixpoint.
+Import TemplateConversionPrincipalReaderOrder TemplateConversionPrincipalSources
+  TemplateConversionCertifiedReader TemplateConversionPartialInference
+  TemplateConversionPartialSimulation.
+
+Section StagedPrincipalReaders.
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+  (ds : template_staged_declarations)
+  (translated : staged_declarations_translation Σ.1.(PCUICEnvironment.declarations) ds)
+  (universes : template_universe_comparison).
+Let declarations := staged_completed_view ds.
+Context `{local_model : template_local_model declarations universes}.
+Local Abbreviation exec := (template_local_exec).
+
+Lemma staged_infer_source_constant Γ kn cb inst :
+ declared_constant Σ kn cb ->
+ template_local_call
+   (request_infer (trans_local Γ) (trans (tConst kn inst)))
+   (Some (trans (subst_instance inst cb.(cst_type)))).
+Proof.
+ intro declared. apply (template_local_returns_graph (request_infer (trans_local Γ) (trans (tConst kn inst))) eq_refl).
+ change (template_local_exec
+   (TemplatePartial.p_infer_step declarations universes TemplatePartial.call_whnf TemplatePartial.sort_of
+     TemplatePartial.infer (trans_local Γ) (trans (tConst kn inst)))
+   (Some (trans (subst_instance inst cb.(cst_type))))).
+ cbn [TemplatePartial.p_infer_step trans TemplatePartial.action_bind TemplatePartial.lift_option orec_bind].
+ rw (staged_declared_constant wfΣ ds translated kn cb declared).
+ rw trans_subst_instance. template_local_constructor.
+Qed.
+
+Lemma staged_principal_case_reader Γ ci p c brs md id T
+ (declared : declared_inductive Σ ci.(ci_ind) md id)
+ (typed : typing Σ Γ (tCase ci p c brs) T) :
+ template_local_call (request_infer (trans_local Γ) (trans (tCase ci p c brs)))
+   (Some (trans (PCUICNormalSyntax.case_result_type ci md id p p.(pindices) c))).
+Proof.
+ destruct (ComputationalSoundness.annotated_case_parts typed)
+   as [ps [md' [id' [declared' [returned [scrutinee [side branches]]]]]]].
+ destruct (declared_inductive_inj
+   (declared_inductive_to_gen (wfΣ := wfΣ) declared)
+   (declared_inductive_to_gen (wfΣ := wfΣ) declared')) as [-> ->].
+ destruct (staged_declared_eliminable_inductive wfΣ ds translated _ _ _ declared'
+   (staged_typed_case_eliminable wfΣ _ _ _ _ _ _ _ _ typed declared'))
+   as [rawmd [rawid [[block metadata] lookup]]].
+ apply (template_local_returns_graph
+   (request_infer (trans_local Γ) (trans (tCase ci p c brs))) eq_refl).
+ change (exec (TemplatePartial.p_infer_step declarations universes TemplatePartial.call_whnf
+   TemplatePartial.sort_of TemplatePartial.infer (trans_local Γ) (trans (tCase ci p c brs)))
+   (Some (trans (PCUICNormalSyntax.case_result_type ci md id p p.(pindices) c)))).
+ cbn [TemplatePartial.p_infer_step trans Ast.pinvert]. rw lookup.
+ cbn [TemplatePartial.action_bind TemplatePartial.lift_option orec_bind].
+ rw (template_case_motive_application wfΣ declared' scrutinee side block metadata).
+ template_local_constructor.
+Qed.
+
+Definition staged_principal_reader_model : template_reader_model (Σ := Σ).
+Proof.
+ refine {| reader_head := fun Γ t h => template_local_call
+     (request_whnf (trans_local Γ) (trans t)) (Some (trans h));
+   reader_infer := fun Γ f T => template_local_call
+     (request_infer (trans_local Γ) (trans f)) (Some (trans T));
+   reader_spine := fun Γ T args R => exec
+     (TemplatePartial.p_apply_type TemplatePartial.call_whnf (trans_local Γ) (trans T)
+       (map (fun a => trans a.(aa_arg)) args)) (Some (trans R)) |}.
+ - intros Γ f T declared. destruct declared.
+   + now apply template_partial_infer_source_rel.
+   + now apply staged_infer_source_constant.
+ - intros Γ T. template_local_constructor.
+ - intros Γ T nb sc sd D E a args R exposed rest.
+   apply template_generic_apply_type_cons with (na := nb) (dom := trans D) (cod := trans E).
+   + exact exposed.
+   + rw -(trans_subst E [a.(aa_arg)] 0). exact rest.
+ - intros Γ na sa sb A B f a T nb sc sd D E inferred exposed.
+   cbn [trans]. rw trans_subst.
+   eapply template_generic_infer_mkApp; eassumption.
+ - intros. eapply (TemplateConversionPartialProofs.TemplateConversionPartialReaderProgress.template_generic_infer_projection (staged_environment_view wfΣ ds translated) universes); eassumption.
+ - intros. eapply staged_principal_case_reader; eassumption.
+ - intros Γ defs idx decl selected.
+   apply (template_local_returns_graph (request_infer (trans_local Γ) (trans (tFix defs idx))) eq_refl).
+   change (exec (TemplatePartial.p_infer_step declarations universes TemplatePartial.call_whnf
+     TemplatePartial.sort_of TemplatePartial.infer (trans_local Γ) (trans (tFix defs idx))) (Some (trans decl.(dtype)))).
+   cbn [TemplatePartial.p_infer_step trans]. rw nth_error_map selected.
+   template_local_constructor.
+ - intros Γ h T args R inferred applied.
+   rw trans_mkApps. eapply template_generic_infer_mkApps; eassumption.
+Defined.
+End StagedPrincipalReaders.
+
+Section CertifiedReaders.
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+ (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
+ (ds : template_staged_declarations)
+ (translated : staged_declarations_translation Σ.1.(PCUICEnvironment.declarations) ds)
+ (universes : template_universe_comparison).
+Local Abbreviation csize c := (certified_derivation_size _ c).
+Let declarations := staged_completed_view ds.
+Let body := staged_split_step ds universes.
+Local Instance principal_staged_model : template_local_model declarations universes :=
+  staged_split_local_model ds universes.
+Let model := staged_principal_reader_model wfΣ ds translated universes.
+
+(** Every recursive exposure uses a strict subcertificate in the shared
+    forest. The inferred type and the retained trace are chosen together. *)
+Theorem staged_certified_neutral_reader Γ f n A s
+ (cert : C.deep_neutral Σ Γ f n A s) :
+ {T : term & {source : template_principal_source (Σ := Σ) Γ f T &
+   typing Σ Γ f T *
+   {trace : C.whred Σ Γ T A &
+     (typing Σ Γ T (tSort s) * (csize trace < csize cert)) *
+     (forall evidence : template_partial_evidence (Σ := Σ),
+       csize cert <= comparison_forest_size evidence.1 ->
+       (forall Δ U (query : template_head_task (Σ := Σ) Δ U),
+         template_partial_evidence_lt
+           (template_task_forest (task_head Δ U query), template_task_syntax (task_head Δ U query))
+           evidence ->
+         forall u, typing Σ Δ U (tSort u) ->
+         graph body (split_local (request_whnf (trans_local Δ) (trans U)))
+           (Some (trans query.(head_task_end)))) ->
+       graph body (split_local (request_infer (trans_local Γ) (trans f))) (Some (trans T)))}}}.
+Proof.
+ destruct (template_neutral_principal_source wfΣ hInj hNorm Γ f n A s cert)
+   as [T [source typed]].
+ destruct (template_model_reader wfΣ hNorm hInj model _ cert _ source)
+   as [trace [[sorted lower] read]].
+ exists T, source. split; [exact typed|].
+ exists trace. split; [exact (sorted, lower)|].
+ intros evidence bounded earlier.
+ apply (read _ bounded). intros Δ U query smaller.
+ apply earlier. left. cbn [fst]. rw template_task_forest_size. exact smaller.
+Qed.
+
+Theorem staged_certified_spine_reader Γ h T args n R
+ (cert : C.deep_spine Σ Γ h T args n R) evidence
+ (bounded : csize cert <= comparison_forest_size evidence.1)
+ (earlier : forall Δ U (query : template_head_task (Σ := Σ) Δ U),
+   template_partial_evidence_lt
+     (template_task_forest (task_head Δ U query), template_task_syntax (task_head Δ U query)) evidence ->
+   forall u, typing Σ Δ U (tSort u) ->
+   graph body (split_local (request_whnf (trans_local Δ) (trans U)))
+     (Some (trans query.(head_task_end)))) :
+ orec_returns body (template_split_import
+   (TemplatePartial.p_apply_type TemplatePartial.call_whnf
+     (trans_local Γ) (trans T) (map (fun a => trans a.(aa_arg)) args))) (Some (trans R)).
+Proof.
+ destruct (template_model_spine_reader wfΣ hNorm hInj model _ cert R
+   (template_certified_spine_source _ cert)) as [same run].
+ apply (run _ bounded). intros Δ U query lower.
+ apply earlier. left. cbn [fst]. rw template_task_forest_size. exact lower.
+Qed.
+End CertifiedReaders.
+
+Import TemplateConversionPrincipalOrder.
+Section Induction.
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+ (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
+ (ds : template_staged_declarations)
+ (translated : staged_declarations_translation Σ.1.(PCUICEnvironment.declarations) ds)
+ (universes : template_universe_comparison).
+Let body := staged_split_step ds universes.
+Variable core_progress : template_partial_obligation (Σ := Σ) -> Prop.
+
+Definition staged_principal_progress (request : template_principal_obligation (Σ := Σ)) : Prop :=
+ match request with
+ | principal_core q => core_progress q
+ | principal_read Γ f =>
+     exists T, ∥ template_principal_source (Σ := Σ) Γ f T * typing Σ Γ f T ∥ /\
+       graph body (split_local (request_infer (trans_local Γ) (trans f))) (Some (trans T))
+ | principal_apply Γ T args =>
+     exists R, ∥ template_principal_spine (Σ := Σ) Γ T args R ∥ /\
+       orec_returns body (template_split_import (TemplatePartial.p_apply_type TemplatePartial.call_whnf
+         (trans_local Γ) (trans T) (map (fun a => trans a.(aa_arg)) args))) (Some (trans R))
+ end.
+
+(** Only the core comparison/evaluation cases remain obligations of the
+    caller. The inference and spine cases are proved here, using the same
+    recursive hypothesis that handles singleton guards. *)
+Theorem staged_principal_simulation_induction
+ (head_progress : forall Γ U (query : template_head_task (Σ := Σ) Γ U),
+   core_progress (partial_evaluation (task_head Γ U query)) ->
+   forall u, typing Σ Γ U (tSort u) ->
+   graph body (split_local (request_whnf (trans_local Γ) (trans U))) (Some (trans query.(head_task_end))))
+ (step : forall parent evidence, template_partial_represents parent evidence ->
+   (forall child residual, template_principal_represents child residual ->
+      template_partial_evidence_lt residual evidence -> staged_principal_progress child) ->
+   core_progress parent) :
+ forall request, ∥ {evidence & template_principal_represents request evidence} ∥ ->
+   staged_principal_progress request.
+Proof.
+ assert (progress : forall evidence request,
+   template_principal_represents request evidence -> staged_principal_progress request).
+ { intro evidence. induction (template_partial_evidence_well_founded evidence)
+     as [evidence accessible earlier].
+   intros request represented. destruct request as [parent|Γ f|Γ T args].
+   - apply (step parent evidence represented). intros child residual selected lower.
+     exact (earlier residual lower child selected).
+   - cbn [template_principal_represents] in represented.
+     destruct represented as [n [A [s [cert ->]]]].
+     destruct (staged_certified_neutral_reader wfΣ hNorm hInj ds translated universes Γ f n A s cert)
+       as [T [source [typed [trace [[sorted smaller] read]]]]].
+     exists T. split; [exact (sq (source, typed))|].
+     apply (read ([pack_comparison_certificate cert], 0));
+       [change (certified_derivation_size _ cert <= certified_derivation_size _ cert + 0); lia|].
+     intros Δ U query lower u typedU. apply (head_progress Δ U query) with (u := u); [|exact typedU].
+     exact (earlier _ lower (principal_core (partial_evaluation (task_head Δ U query))) eq_refl).
+   - cbn [template_principal_represents] in represented.
+     destruct represented as [h [n [A [cert ->]]]].
+     exists A. split; [exact (sq (template_certified_spine_source _ cert))|].
+     apply (staged_certified_spine_reader wfΣ hNorm hInj ds translated universes Γ h T args n A cert
+       ([pack_comparison_certificate cert], 0));
+       [change (certified_derivation_size _ cert <= certified_derivation_size _ cert + 0); lia|].
+     intros Δ U query lower u typed. apply (head_progress Δ U query) with (u := u); [|exact typed].
+     exact (earlier _ lower (principal_core (partial_evaluation (task_head Δ U query))) eq_refl). }
+ intros request [[evidence represented]]. exact (progress evidence request represented).
+Qed.
+End Induction.
+
+(** * TemplateStagedTotality *)
+Set Default Goal Selector "1".
+(** Typed conversion in environments containing pending arity signatures.
+    The shared comparison induction is instantiated with staged head progress;
+    pending declarations never acquire constructor or elimination metadata. *)
+Import PCUICPrimitiveFree.
+Import TemplateConversionSplitTotality TemplateConversionBackend TemplateConversionEnvironmentModel.
+Import Util Partial PFix.
+Import ssreflect ssrbool Lia.
+Import Equations.
+Import utils config BasicAst Universes Reflect PCUICAst PCUICAstUtils PCUICTyping
+  PCUICCumulativitySpec PCUICGlobalEnv PCUICCases PCUICConversionBoundary PCUICAnnotatedCumulTyping
+  PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction PCUICNormalComplete
+  PCUICNormalSound PCUICToTemplate TemplateConversion TemplateConversionPartial
+  TemplateConversionPartialProofs.TemplateConversionPartialOrder
+  TemplateConversionOrigins.TemplateConversionTypeOrigins
+  TemplateConversionComparisonRanks.TemplateConversionNeutralProgress TemplateConversionTwoContexts
+  TemplateConversionSplitValues.TemplateConversionTwoContextsFunctionAgreement
+  TemplateConversionSplitTypes.TemplateConversionTwoContextsRecords
+  TemplateConversionSplitTypes.TemplateConversionTwoContextsConstructors
+  TemplateConversionSplitTypes.TemplateConversionTwoContextsMixedTypes
+  TemplateConversionSplitTypes.TemplateConversionTwoContextsNeutralValues
+  TemplateConversionSplitValues.TemplateConversionTwoContextsValueReduction
+  TemplateConversionSplitValues.TemplateConversionTwoContextsEtaCoverage
+  TemplateConversionSplitValues.TemplateConversionTwoContextsConstructorMismatch
+  TemplateConversionSplitValues.TemplateConversionTwoContextsCofixAgreement
+  TemplateConversionSplitValues.TemplateConversionTwoContextsCofixSpines
+  TemplateConversionSplitValues.TemplateConversionTwoContextsOpaqueValues
+  TemplateConversionSplitNeutrals.TemplateConversionTwoContextsAppliedMismatch
+  TemplateSyntaxEquality
+  TemplateConversionSplitNeutrals.TemplateConversionTwoContextsNeutralMismatch
+  PCUICSafeConversionComplete PCUICSafeConversionView PCUICSafeConversionAttemptProperties
+  PCUICSafeConversionHeadProgress PCUICSafeConversionHeadComparison Equations ssreflect
+  Logic.Eqdep_dec PCUICSize TemplateConversionHeadRanks.TemplateConversionRank
+  TemplateConversionPrincipalReaders.TemplateConversionPrincipalOrder
+  TemplateConversionPrincipalReaders.TemplateConversionPrincipalReaderOrder
+  TemplateConversionPrincipalReaders.TemplateConversionCertifiedReader PCUICCertifiedComparisonOrder
+  TemplateConversionSplitNeutrals.TemplateConversionTwoContextsReader PartialFixpoint
+  TemplateConversionVerdicts.TemplateConversionLocalModel
+  TemplateConversionSplitTypes.TemplateConversionTwoContextsLocalModel
+  TemplateConversionOrigins.TemplateConversionTwoContextsGraph
+  TemplateConversionPartialProofs.TemplateConversionPartialHeadProgress
+  TemplateConversionPartialProofs.TemplateConversionPartialTypes
+  TemplateConversionSplitNeutrals.TemplateConversionTwoContextsProgress
+  TemplateConversionSplitNeutrals.TemplateConversionTwoContextsArgumentAgreement
+  TemplateConversionSplitTypes.TemplateConversionTwoContextsTypeValues
+  TemplateConversionSplitNeutrals.TemplateConversionTwoContextsNeutralAgreement
+  TemplateConversionSplitNeutrals.TemplateConversionTwoContextsApplications
+  TemplateConversionSplitValues.TemplateConversionTwoContextsOrdinarySpines
+  TemplateConversionSplitNeutrals.TemplateConversionPartialSoundness
+  TemplateConversionSplitTypes.TemplateConversionTwoContextsShortcuts
+  TemplateConversionSplitValues.TemplateConversionTwoContextsFixAgreement
+  TemplateConversionSplitValues.TemplateConversionTwoContextsRecursiveSpines
+  TemplateConversionSplitTypes.TemplateConversionTwoContextsMixedTypeValues
+  TemplateConversionSplitTypes.TemplateConversionTwoContextsTypeReduction
+  TemplateConversionSplitValues.TemplateConversionTwoContextsCases
+  TemplateConversionSplitValues.TemplateConversionTwoContextsNeutralCoverage
+  TemplateConversionSplitValues.TemplateConversionTwoContextsValueTypeReduction
+  TemplateConversionSplitValues.TemplateConversionTwoContextsFunctionReduction
+  TemplateConversionTwoContextsValueCoverage Partial PFix Lia TemplateConversionTwoContextsJoint
+  Util PCUICAnnotatedTypingBoundary PCUICAnnotatedTypingUnique PCUICWfUniverses PCUICAlphaAdmissible
+  PCUICAnnotatedSpine PCUICContextSubst PCUICClosedTyp PCUICLiftSubst PCUICSubstitution PCUICCtxInst
+  PCUICTelescopeWf PCUICComputationalNormalSound
+  TemplateConversionFoundations.TemplateConversionTranslation
+  TemplateConversionFoundations.TemplateConversionContexts
+  TemplateConversionFoundations.TemplateConversionBlock
+  TemplateConversionHeadRanks.TemplateConversionReaderPlan
+  TemplateConversionFoundations.TemplateConversionInferenceSoundness
+  TemplateConversionFoundations.TemplateConversionEnvironment
+  TemplateConversionSimulations.TemplateConversionGlobalSoundness
+  TemplateConversionSimulations.TemplateConversionSyntactic
+  TemplateConversionFoundations.TemplateConversionVariables
+  TemplateConversionFoundations.TemplateConversionCase
+  TemplateConversionSimulations.TemplateConversionProjection
+  TemplateConversionSimulations.TemplateConversionTelescope
+  TemplateConversionPartialProofs.TemplateConversionPartialReaderProgress
+  TemplateConversionPartialProofs.TemplateConversionPartialReduction
+  TemplateConversionPartialProofs.TemplateConversionPartialGraph
+  TemplateConversionTwoContextsTotal ssrbool PCUICContextConversionTyp
+  TemplateConversionTwoContextsReaderTotal.
+Set Default Goal Selector "!".
+Local Open Scope type_scope.
+Arguments existT {A P}.
+
+Definition isconv_template_staged ds universes Γ A s t u : partial (option bool) :=
+  staged_split_run ds universes (split_compare Γ A s Γ A s t u).
+
+Definition infer_template_conversion_staged ds universes Γ t u : partial (option bool) :=
+ let run := staged_split_run ds universes in
+ p_bind (run (split_local (request_infer Γ t))) (fun inferred =>
+ match inferred with
+ | None => p_ret None
+ | Some A => p_bind (run (split_local (request_sort Γ A))) (fun sorted =>
+   match sorted with
+   | None => p_ret None
+   | Some s => p_bind (run (split_local (request_infer Γ u))) (fun inferred' =>
+     match inferred' with
+     | None => p_ret None
+     | Some B => p_bind (run (split_local (request_sort Γ B))) (fun sorted' =>
+       match sorted' with
+       | None => p_ret None
+       | Some r => p_bind (run (split_compare Γ (T.tSort Sort.type0) (Sort.super Sort.type0)
+           Γ (T.tSort Sort.type0) (Sort.super Sort.type0) A B)) (fun agreement =>
+         match agreement with
+         | Some true => run (split_compare Γ A s Γ B r t u)
+         | _ => p_ret agreement
+         end)
+       end)
+     end)
+   end)
+ end).
+
+
+Section Totality.
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
+  (hComparison : DeclarativeComparisonInjectivity Σ)
+  (ds : template_staged_declarations)
+  (translated : staged_declarations_translation Σ.1.(PCUICEnvironment.declarations) ds).
+Local Abbreviation universes := (template_universes Σ).
+Let declarations := staged_completed_view ds.
+Local Instance staged_backend : template_split_backend declarations universes :=
+  staged_split_backend ds universes.
+Local Instance staged_reader : template_split_source_reader Σ declarations universes staged_backend :=
+  staged_source_reader wfΣ ds translated universes.
+Let environment := staged_environment_view wfΣ ds translated.
+Let head_rule := staged_head_body wfΣ hInj hHeads hNorm hComparison ds translated
+  (model := template_split_local_model declarations universes).
+Let joint := template_split_joint_induction wfΣ hInj hHeads hNorm hComparison environment head_rule.
+Let body := staged_split_step ds universes.
+Local Abbreviation exec tree := (orec_returns body (template_split_import tree)).
+
+Theorem staged_value_total (parent : origin_view_problem (Σ := Σ))
+ (value : parent.(origin_request).(problem_kind) = CompareValue) :
+ template_split_value_agreement declarations parent.
+Proof.
+ destruct (origin_forest_supported_value (sq wfΣ) (sq hInj) (sq hHeads) (sq hNorm) (sq hComparison) parent value)
+   as [[forest represented]].
+ apply (template_split_joint_value wfΣ hInj hHeads hNorm hComparison parent value).
+ apply (joint
+   (principal_core (partial_comparison (simulation_value parent)))).
+ apply sq. exists (forest,0). split; [exact represented|reflexivity].
+Qed.
+
+Theorem isconv_template_staged_total {Γ t u A s}
+ (left : ∥ typing Σ Γ t A ∥) (right : ∥ typing Σ Γ u A ∥)
+ (sorted : ∥ typing Σ Γ A (tSort s) ∥) :
+ exists answer,
+ isconv_template_staged ds universes (trans_local Γ) (trans A) s (trans t) (trans u) ↦ Some answer /\
+ (answer = true <-> ∥ cumulSpec0 typing Σ Γ Conv t u A ∥).
+Proof.
+ pose (problem := {| problem_context := Γ; problem_left := t; problem_right := u;
+   problem_type := A; problem_sort := s; problem_kind := CompareValue;
+   problem_left_typed := left; problem_right_typed := right; problem_type_sorted := sorted |}).
+ destruct (staged_value_total (origin_own_request problem) eq_refl) as [answer [computed agrees]].
+ exists answer. split; [|exact agrees].
+ apply staged_split_graph_value. exact computed.
+Qed.
+
+Corollary isconv_template_staged_defined {Γ t u A s}
+ (left : ∥ typing Σ Γ t A ∥) (right : ∥ typing Σ Γ u A ∥)
+ (sorted : ∥ typing Σ Γ A (tSort s) ∥) :
+ defined (isconv_template_staged ds universes (trans_local Γ) (trans A) s (trans t) (trans u)).
+Proof.
+ destruct (isconv_template_staged_total left right sorted) as [answer [[terminates result] agrees]].
+ exact terminates.
+Qed.
+
+(** No certificate is constructed by this checker at runtime. Logical deep
+    normalization supplies accessibility; the returned boolean is precisely
+    the certified checker's verdict. *)
+Theorem isconv_template_staged_certified_agreement {Γ t u A s}
+ (left : ∥ typing Σ Γ t A ∥) (right : ∥ typing Σ Γ u A ∥)
+ (sorted : ∥ typing Σ Γ A (tSort s) ∥) :
+ isconv_template_staged ds universes (trans_local Γ) (trans A) s (trans t) (trans u) ↦
+ Some (conversion_answer (isconv_term_view (sq wfΣ) (sq hInj) (sq hHeads) (sq hNorm) (sq hComparison) left right sorted)).
+Proof.
+ destruct (isconv_template_staged_total left right sorted) as [answer [computed agrees]].
+ destruct (isconv_term_view (sq wfΣ) (sq hInj) (sq hHeads) (sq hNorm) (sq hComparison) left right sorted)
+   as [accepted|error rejected]; cbn.
+ - assert (same : answer = true) by (apply agrees; exact accepted). now rw -same.
+ - destruct answer; [|exact computed]. exfalso. apply rejected, agrees. reflexivity.
+Qed.
+
+Corollary isconv_template_staged_iff {Γ t u A s}
+ (left : ∥ typing Σ Γ t A ∥) (right : ∥ typing Σ Γ u A ∥)
+ (sorted : ∥ typing Σ Γ A (tSort s) ∥) :
+ (isconv_template_staged ds universes (trans_local Γ) (trans A) s (trans t) (trans u) ↦ Some true) <->
+ ∥ cumulSpec0 typing Σ Γ Conv t u A ∥.
+Proof.
+ destruct (isconv_template_staged_total left right sorted) as [answer [computed agrees]].
+ split.
+ - intro accepted. destruct computed as [terminates result], accepted as [_ accepts].
+   apply agrees. specialize (result terminates). specialize (accepts terminates). congruence.
+ - intro converted. pose proof (proj2 agrees converted) as same. now rw same in computed.
+Qed.
+Theorem staged_type_head_total Γ A s (sorted : typing Σ Γ A (tSort s)) :
+ {H : term & cumulSpec0 typing Σ Γ Conv A H (tSort s) * C.whnf Σ Γ H *
+   graph body (split_local (request_whnf (trans_local Γ) (trans A))) (Some (trans H))}.
+Proof.
+ pose (query := template_query_of_typing wfΣ hNorm Γ A s sorted).
+ pose (task := {| head_task_end := query.(query_head); head_task_red := template_query_steps query;
+   head_task_stop := template_query_head_normal query |}).
+ assert (supported : ∥ {evidence & template_principal_represents
+   (principal_core (partial_evaluation (task_head Γ A task))) evidence} ∥).
+ { apply sq. exists (template_task_forest (task_head Γ A task), template_task_syntax (task_head Γ A task)). reflexivity. }
+ pose proof (joint
+   (principal_core (partial_evaluation (task_head Γ A task))) supported) as progress.
+ exists query.(query_head). split; [split|].
+ - exact (template_query_conversion query).
+ - exact (template_query_head_normal query).
+ - exact (progress _ sorted).
+Qed.
+
+Lemma staged_structural_sort_read Γ A X s
+ (read : graph body (split_local (request_infer Γ A)) (Some X))
+ (exposed : graph body (split_local (request_whnf Γ X)) (Some (Ast.tSort s))) :
+ graph body (split_local (request_sort Γ A)) (Some s).
+Proof.
+ apply (orec_returns_graph body (split_local (request_sort Γ A))). template_split_unfold staged_backend.
+ change (exec (TemplatePartial.step declarations universes (request_sort Γ A)) (Some s)).
+ cbn [TemplatePartial.step].
+ eapply (template_backend_import_action_bind declarations universes (backend := staged_backend)); [apply (template_backend_import_infer declarations universes (backend := staged_backend)); exact read|].
+ eapply (template_backend_import_action_bind declarations universes (backend := staged_backend)); [apply (template_backend_import_head declarations universes (backend := staged_backend)); exact exposed|constructor].
+Qed.
+
+Definition staged_structural_reader_complete Γ t : Type :=
+ {X : term & typing Σ Γ t X * graph body
+   (split_local (request_infer (trans_local Γ) (trans t))) (Some (trans X))}.
+Definition staged_structural_sort_complete Γ A : Type :=
+ {s : sort & typing Σ Γ A (tSort s) * graph body
+   (split_local (request_sort (trans_local Γ) (trans A))) (Some s)}.
+
+Lemma staged_structural_reader_sort {Γ A s} (typed : typing Σ Γ A (tSort s))
+ (reader : staged_structural_reader_complete Γ A) : staged_structural_sort_complete Γ A.
+Proof.
+ destruct reader as [X [inferred read]].
+ destruct (annotated_typing_boundary (wfΣ := wfΣ) inferred) as [sx sortedX].
+ destruct (staged_type_head_total _ _ _ sortedX) as [H [[converted normal] exposed]].
+ pose proof (types := ComputationalSoundness.typing_types_comparison wfΣ typed inferred
+   (type_Sort Σ Γ s (typing_wf_local typed) (typing_wf_sort wfΣ typed))).
+ pose proof (at_sx := conv_retarget (wfΣ := wfΣ) (cumul_Sym typing Σ Γ Conv _ _ _ types) sortedX).
+ assert (sort_to_H : cumulSpec0 typing Σ Γ Conv (tSort s) H (tSort sx)).
+ { eapply cumul_Trans; [exact (typing_closed_context (wfΣ := wfΣ) typed)|now apply cumul_Sym|exact converted]. }
+ destruct (PCUICNormalComplete.whnf_conv_sort wfΣ hInj normal sort_to_H) as [target [shape sorts]]. subst H.
+ exists target. split.
+ - eapply type_Cumul; [exact inferred|exact (cumul_typing wfΣ _ Conv _ _ _ converted).2|exact converted].
+ - exact (staged_structural_sort_read _ _ _ _ read exposed).
+Qed.
+
+Lemma staged_structural_reader_expose {Γ t A} (typed : typing Σ Γ t A)
+ (reader : staged_structural_reader_complete Γ t) :
+ {X : term & {H : term & {sx : sort &
+   typing Σ Γ t X * typing Σ Γ X (tSort sx) *
+   cumulSpec0 typing Σ Γ Conv X H (tSort sx) * C.whnf Σ Γ H *
+   graph body (split_local (request_infer (trans_local Γ) (trans t))) (Some (trans X)) *
+   graph body (split_local (request_whnf (trans_local Γ) (trans X))) (Some (trans H))}}}.
+Proof.
+ destruct reader as [X [inferred read]].
+ destruct (annotated_typing_boundary (wfΣ := wfΣ) inferred) as [sx sortedX].
+ destruct (staged_type_head_total _ _ _ sortedX) as [H [[converted normal] exposed]].
+ exists X, H, sx. exact (((((inferred, sortedX), converted), normal), read), exposed).
+Qed.
+
+Lemma staged_structural_reader_product {Γ f na sa sb A B}
+ (typed : typing Σ Γ f (tProd na sa sb A B)) (reader : staged_structural_reader_complete Γ f) :
+ {X : term & {na' : aname & {sa' : sort & {sb' : sort & {A' : term & {B' : term &
+   typing Σ Γ f (tProd na' sa' sb' A' B') *
+   graph body (split_local (request_infer (trans_local Γ) (trans f))) (Some (trans X)) *
+   graph body (split_local (request_whnf (trans_local Γ) (trans X)))
+     (Some (trans (tProd na' sa' sb' A' B')))}}}}}}.
+Proof.
+ destruct (staged_structural_reader_expose typed reader) as [X [H [sx [[[[[inferred sortedX] converted] normal] read] exposed]]]].
+ destruct (annotated_typing_boundary (wfΣ := wfΣ) typed) as [sp sortedP].
+ pose proof (types := ComputationalSoundness.typing_types_comparison wfΣ typed inferred sortedP).
+ pose proof (convertedP := conv_retarget (wfΣ := wfΣ) converted (cumul_typing wfΣ _ Conv _ _ _ types).2).
+ assert (product_to_H : cumulSpec0 typing Σ Γ Conv (tProd na sa sb A B) H (tSort sp)).
+ { eapply cumul_Trans; [exact (typing_closed_context (wfΣ := wfΣ) typed)|exact types|exact convertedP]. }
+ destruct (property1_product_left hInj Γ Conv na sa sb A B H sp sx sp
+   (C.dn_whnf_prod Σ Γ na sa sb A B) normal sortedP (cumul_typing wfΣ _ Conv _ _ _ converted).2 product_to_H)
+   as [na' [sa' [sb' [A' [B' [shape rest]]]]]]. subst H.
+ exists X, na', sa', sb', A', B'. split; [split; [|exact read]|exact exposed].
+ eapply type_Cumul; [exact inferred|exact (cumul_typing wfΣ _ Conv _ _ _ converted).2|exact converted].
+Qed.
+
+Lemma staged_structural_reader_inductive {Γ c ind u args}
+ (typed : typing Σ Γ c (tInd ind u args)) (reader : staged_structural_reader_complete Γ c) :
+ {X : term & {v : Instance.t & {bs : list term &
+   typing Σ Γ c (tInd ind v bs) *
+   graph body (split_local (request_infer (trans_local Γ) (trans c))) (Some (trans X)) *
+   graph body (split_local (request_whnf (trans_local Γ) (trans X))) (Some (trans (tInd ind v bs)))}}}.
+Proof.
+ destruct (staged_structural_reader_expose typed reader) as [X [H [sx [[[[[inferred sortedX] converted] normal] read] exposed]]]].
+ destruct (annotated_typing_boundary (wfΣ := wfΣ) typed) as [si sortedI].
+ pose proof (types := ComputationalSoundness.typing_types_comparison wfΣ typed inferred sortedI).
+ pose proof (convertedI := conv_retarget (wfΣ := wfΣ) converted (cumul_typing wfΣ _ Conv _ _ _ types).2).
+ assert (ind_to_H : cumulSpec0 typing Σ Γ Conv (tInd ind u args) H (tSort si)).
+ { eapply cumul_Trans; [exact (typing_closed_context (wfΣ := wfΣ) typed)|exact types|exact convertedI]. }
+ destruct (property1_ind_left hInj Γ Conv ind u args H si sx si
+   (C.dn_whnf_ind Σ Γ ind u args) normal sortedI (cumul_typing wfΣ _ Conv _ _ _ converted).2 ind_to_H)
+   as [v [bs [md [id [shape rest]]]]]. subst H.
+ exists X, v, bs. split; [split; [|exact read]|exact exposed].
+ eapply type_Cumul; [exact inferred|exact (cumul_typing wfΣ _ Conv _ _ _ converted).2|exact converted].
+Qed.
+
+
+Lemma staged_structural_reader_immediate Γ t
+ (immediate : template_partial_immediate_reader (trans t))
+ (shared : template_split_shared_request (split_local (request_infer (trans_local Γ) (trans t))) = true)
+ (reader : template_immediate_complete Σ declarations Γ t) : staged_structural_reader_complete Γ t.
+Proof.
+ destruct reader as [X [typed computed]]. exists X. split; [exact typed|].
+ exact (template_split_immediate_inference declarations universes _ _ _ immediate shared computed).
+Qed.
+
+Lemma staged_structural_prim_reader_total Γ p A
+ (typed : typing Σ Γ (tPrim p) A) : staged_structural_reader_complete Γ (tPrim p).
+Proof.
+ destruct (inversion_tPrim typed) as (c & cd & wfΓ & hc & hd & hinv & hyps).
+ exists (prim_type p c). split; [exact (type_Prim _ _ _ _ _ wfΓ hc hd hinv hyps)|].
+ unfold primitive_constant in hc.
+ destruct p as [tag m]; destruct m as [i|fl|st|a]; cbn in hc.
+ - apply (orec_returns_graph body (split_local (request_infer _ _))). template_split_unfold staged_backend.
+   change (exec (TemplatePartial.p_infer_step declarations universes TemplatePartial.call_whnf TemplatePartial.sort_of
+     TemplatePartial.infer (trans_local Γ) (Ast.tInt i)) (Some (trans (prim_type (primInt; primIntModel i) c)))).
+   cbn [TemplatePartial.p_infer_step]. try rw template_universes_retroknowledge. rw hc.
+   simp prim_type. cbn [trans option_map]. constructor.
+ - apply (orec_returns_graph body (split_local (request_infer _ _))). template_split_unfold staged_backend.
+   change (exec (TemplatePartial.p_infer_step declarations universes TemplatePartial.call_whnf TemplatePartial.sort_of
+     TemplatePartial.infer (trans_local Γ) (Ast.tFloat fl)) (Some (trans (prim_type (primFloat; primFloatModel fl) c)))).
+   cbn [TemplatePartial.p_infer_step]. try rw template_universes_retroknowledge. rw hc.
+   simp prim_type. cbn [trans option_map]. constructor.
+ - apply (orec_returns_graph body (split_local (request_infer _ _))). template_split_unfold staged_backend.
+   change (exec (TemplatePartial.p_infer_step declarations universes TemplatePartial.call_whnf TemplatePartial.sort_of
+     TemplatePartial.infer (trans_local Γ) (Ast.tString st)) (Some (trans (prim_type (primString; primStringModel st) c)))).
+   cbn [TemplatePartial.p_infer_step]. try rw template_universes_retroknowledge. rw hc.
+   simp prim_type. cbn [trans option_map]. constructor.
+ - apply (orec_returns_graph body (split_local (request_infer _ _))). template_split_unfold staged_backend.
+   change (exec (TemplatePartial.p_infer_step declarations universes TemplatePartial.call_whnf TemplatePartial.sort_of
+     TemplatePartial.infer (trans_local Γ) (Ast.tArray a.(array_universe) (List.map trans a.(array_value)) (trans a.(array_default)) (trans a.(array_type)))) (Some (trans (prim_type (primArray; primArrayModel a) c)))).
+   cbn [TemplatePartial.p_infer_step]. try rw template_universes_retroknowledge. rw hc.
+   simp prim_type. cbn zeta. cbn [trans option_map]. constructor.
+Qed.
+
+Lemma staged_structural_inductive_reader_total Γ ind inst args A
+ (typed : typing Σ Γ (tInd ind inst args) A) : staged_structural_reader_complete Γ (tInd ind inst args).
+Proof.
+ destruct (inversion_tInd typed) as [md [id [context [declared [consistent instances]]]]].
+ destruct (conv_boundary_ind_telescope (wfΣ := wfΣ) context declared consistent) as [telescopeWf sortWf].
+ pose proof (bodySorted := type_Sort Σ (Γ ,,, ind_telescope md id inst)
+   (subst_instance inst id.(ind_sort)) telescopeWf sortWf).
+ pose proof (aritySorted := type_annotated_prod (wfΣ := wfΣ) bodySorted).
+ destruct (template_source_telescope_typed wfΣ Γ _ _ _ args instances aritySorted)
+   as [X [types computed]].
+ change (cumulSpec0 typing Σ Γ Conv X (tSort (subst_instance inst id.(ind_sort)))
+   (tSort (Sort.super (subst_instance inst id.(ind_sort))))) in types.
+ assert (original : typing Σ Γ (tInd ind inst args) (tSort (subst_instance inst id.(ind_sort)))).
+ { eapply template_source_head_typing; [exact wfΣ|exact typed|]. now econstructor. }
+ exists X. split.
+ - eapply type_Cumul; [exact original|exact (cumul_typing wfΣ _ Conv _ _ _ types).1|now apply cumul_Sym].
+ - cbn [trans]. eapply (TemplateConversionPartialProofs.TemplateConversionPartialInference.template_generic_infer_mkApps declarations universes
+     (model := template_backend_local_model declarations universes (backend := staged_backend))).
+   + eapply template_view_inductive_reader. exact declared.
+   + rw (template_inductive_arity wfΣ declared).
+     pose proof (applied := template_generic_apply_telescope declarations universes
+       (model := template_split_local_model declarations universes)
+       (List.rev (ind_telescope md id inst)) _ _ [] args X Γ computed).
+     now rw rev_involutive subst_empty in applied.
+Qed.
+
+Lemma staged_structural_constructor_reader_total Γ ind k inst args A
+ (typed : typing Σ Γ (tConstruct ind k inst args) A) : staged_structural_reader_complete Γ (tConstruct ind k inst args).
+Proof.
+ destruct (inversion_tConstruct typed) as [md [id [cd [context [declared [consistent instances]]]]]].
+ pose proof (bodySorted := conv_boundary_cstr_conclusion (wfΣ := wfΣ) context declared consistent).
+ pose proof (aritySorted := type_annotated_prod (wfΣ := wfΣ) bodySorted).
+ destruct (template_source_telescope_typed wfΣ Γ _ _ _ args instances aritySorted)
+   as [X [types computed]].
+ rw (cstr_concl_subst consistent (ctx_inst_context_subst instances)) in types.
+ assert (original : typing Σ Γ (tConstruct ind k inst args) (cstr_node_type ind md cd inst args)).
+ { eapply template_source_head_typing; [exact wfΣ|exact typed|]. now econstructor. }
+ exists X. split.
+ - eapply type_Cumul; [exact original|exact (cumul_typing wfΣ _ Conv _ _ _ types).1|now apply cumul_Sym].
+ - cbn [trans]. eapply (TemplateConversionPartialProofs.TemplateConversionPartialInference.template_generic_infer_mkApps declarations universes
+     (model := template_backend_local_model declarations universes (backend := staged_backend))).
+   + exact (template_backend_constructor_reader wfΣ declarations environment universes _ _ _ _ _ _ _ declared consistent).
+   + rw (template_constructor_arity wfΣ declared).
+     pose proof (applied := template_generic_apply_telescope declarations universes
+       (model := template_split_local_model declarations universes)
+       (List.rev (cstr_telescope ind md cd inst)) _ _ [] args X Γ computed).
+     now rw rev_involutive subst_empty in applied.
+Qed.
+
+(** Inference recurses only into source subterms. The normalization calls
+    needed to expose their inferred types have already been proved total. *)
+Theorem staged_structural_reader_total t : forall Γ A, typing Σ Γ t A -> staged_structural_reader_complete Γ t.
+Proof.
+ revert t. refine (well_founded_induction_type (well_founded_ltof term size) _ _).
+ intros t ih Γ T typed. pose proof (supported := template_source_supported typed).
+ destruct t as [i|ident|i es|s|na sa sb A B|na sa sb A B b|
+   na sa a A b B|na sa sb A B f a|kn inst|ind inst args|
+   ind k inst args|ci p c brs|p inst pars s c|defs k|defs k|prim]; try contradiction.
+ - apply staged_structural_reader_immediate; [exact I|reflexivity|exact (template_rel_immediate_complete wfΣ declarations typed)].
+ - apply staged_structural_reader_immediate; [exact I|reflexivity|exact (template_sort_immediate_complete wfΣ declarations typed)].
+ - destruct (inversion_tProd typed) as [judge codomain].
+   destruct judge as [_ [sx [domain [[same relevance]]]]]. cbn in same. subst sx.
+   destruct (staged_structural_reader_sort domain (ih A ltac:(unfold ltof; cbn; lia) Γ _ domain))
+     as [readA [typedA completeA]].
+   destruct (staged_structural_reader_sort codomain (ih B ltac:(unfold ltof; cbn; lia) (Γ ,, vass na sa A) _ codomain))
+     as [readB [typedB completeB]].
+   exists (tSort (Sort.sort_of_product readA readB)). split.
+   + exact (template_product_retyping wfΣ hInj hNorm domain relevance codomain typedA typedB).
+   + apply (orec_returns_graph body (split_local (request_infer _ _))). template_split_unfold staged_backend.
+     change (exec (TemplatePartial.p_infer_step declarations universes TemplatePartial.call_whnf TemplatePartial.sort_of
+       TemplatePartial.infer (trans_local Γ) (trans (tProd na sa sb A B))) (Some (trans (tSort (Sort.sort_of_product readA readB))))).
+     cbn [trans TemplatePartial.p_infer_step].
+     eapply (template_backend_import_action_bind declarations universes (backend := staged_backend)); [apply (template_backend_import_sort declarations universes (backend := staged_backend)); exact completeA|].
+     eapply (template_backend_import_action_bind declarations universes (backend := staged_backend)).
+     * apply (template_backend_import_sort declarations universes (backend := staged_backend)). rw -(trans_local_assumption na sa A Γ). exact completeB.
+     * constructor.
+ - destruct (inversion_tLambda typed) as [judge [cached typedBody]].
+   destruct judge as [_ [sx [domain [[same relevance]]]]]. cbn in same. subst sx.
+   destruct (ih b ltac:(unfold ltof; cbn; lia) (Γ ,, vass na sa A) _ typedBody) as [X [inferred read]].
+   destruct (annotated_typing_boundary (wfΣ := wfΣ) inferred) as [sX sortedX].
+   exists (tProd na sa sX A X). split.
+   + exact (template_lambda_retyping wfΣ hInj hNorm domain relevance cached typedBody sortedX inferred).
+   + apply (orec_returns_graph body (split_local (request_infer _ _))). template_split_unfold staged_backend.
+     change (exec (TemplatePartial.p_infer_step declarations universes TemplatePartial.call_whnf TemplatePartial.sort_of
+       TemplatePartial.infer (trans_local Γ) (trans (tLambda na sa sb A B b))) (Some (trans (tProd na sa sX A X)))).
+     cbn [trans TemplatePartial.p_infer_step TemplatePartial.action_map].
+     eapply (template_backend_import_action_bind declarations universes (backend := staged_backend)).
+     * apply (template_backend_import_infer declarations universes (backend := staged_backend)). rw -(trans_local_assumption na sa A Γ). exact read.
+     * constructor.
+ - destruct (inversion_tLetIn typed) as [sortB [judge [cached typedBody]]].
+   destruct judge as [value [sx [domain [[same relevance]]]]]. cbn in same. subst sx.
+   destruct (ih b ltac:(unfold ltof; cbn; lia) (Γ ,, vdef na sa a A) _ typedBody) as [X [inferred read]].
+   destruct (annotated_typing_boundary (wfΣ := wfΣ) inferred) as [sX sortedX].
+   exists (subst0 [a] X). split.
+   + exact (template_let_retyping wfΣ hInj hNorm domain relevance value cached typedBody sortedX inferred).
+   + apply (orec_returns_graph body (split_local (request_infer _ _))). template_split_unfold staged_backend.
+     change (exec (TemplatePartial.p_infer_step declarations universes TemplatePartial.call_whnf TemplatePartial.sort_of
+       TemplatePartial.infer (trans_local Γ) (trans (tLetIn na sa a A b B))) (Some (trans (subst0 [a] X)))).
+     cbn [trans TemplatePartial.p_infer_step TemplatePartial.action_map].
+     eapply (template_backend_import_action_bind declarations universes (backend := staged_backend)).
+     * apply (template_backend_import_infer declarations universes (backend := staged_backend)). rw -(trans_local_definition na sa a A Γ). exact read.
+     * rw trans_subst. constructor.
+ - destruct (inversion_App_parts typed) as [domain [codomain [function argument]]].
+   destruct (staged_structural_reader_product function (ih f ltac:(unfold ltof; cbn; lia) Γ _ function))
+     as [X [na' [sa' [sb' [A' [B' [[newFunction read] exposed]]]]]]].
+   exists (subst0 [a] B'). split.
+   + exact (template_application_retyping wfΣ hInj function argument newFunction).
+   + cbn [trans]. rw trans_subst. exact (TemplateConversionPartialProofs.TemplateConversionPartialInference.template_generic_infer_mkApp declarations universes
+     (model := template_backend_local_model declarations universes (backend := staged_backend))
+     _ _ _ _ _ _ _ read exposed).
+ - destruct (inversion_tConst typed) as [cb [wfΓ [declared consistent]]].
+   exists (subst_instance inst cb.(cst_type)). split.
+   + eapply template_source_head_typing; [exact wfΣ|exact typed|]. now econstructor.
+   + exact (template_split_infer_source_constant environment universes _ _ _ _ declared).
+ - exact (staged_structural_inductive_reader_total _ _ _ _ _ typed).
+ - exact (staged_structural_constructor_reader_total _ _ _ _ _ _ typed).
+ - destruct (ComputationalSoundness.annotated_case_parts typed)
+     as [ps [md [id [declared [returned [scrutinee [side branches]]]]]]].
+   exists (PCUICNormalSyntax.case_result_type ci md id p p.(pindices) c). split.
+   + exact (template_source_head_typing wfΣ typed
+       (head_Case Σ Γ ci p c brs p.(pindices) md id declared eq_refl)).
+   + exact (staged_principal_case_reader wfΣ ds translated universes (local_model := template_split_local_model declarations universes) Γ ci p c brs md id T declared typed).
+ - destruct (inversion_tProj typed) as [md [id [cd [pd [declared [cu [scrutinee rest]]]]]]].
+   destruct (staged_structural_reader_inductive scrutinee (ih c ltac:(unfold ltof; cbn; lia) Γ _ scrutinee))
+     as [X [v [args [[newScrutinee read] exposed]]]].
+   destruct (template_projection_retyping wfΣ hInj typed declared newScrutinee) as [count inferred].
+   exists (subst0 (c :: List.rev args) pd.(proj_type)@[v]). split; [exact inferred|].
+   exact (TemplateConversionPartialProofs.TemplateConversionPartialReaderProgress.template_generic_infer_projection environment universes
+     (model := template_backend_local_model _ universes (backend := staged_backend))
+     _ _ _ _ _ _ _ _ _ _ _ _ _ declared count read exposed).
+ - apply staged_structural_reader_immediate; [exact I|reflexivity|exact (template_fix_immediate_complete wfΣ declarations typed)].
+ - apply staged_structural_reader_immediate; [exact I|reflexivity|exact (template_cofix_immediate_complete wfΣ declarations typed)].
+ - exact (staged_structural_prim_reader_total _ _ _ typed).
+Qed.
+
+Theorem staged_structural_sort_total {Γ A s} (typed : typing Σ Γ A (tSort s)) :
+ staged_structural_sort_complete Γ A.
+Proof. exact (staged_structural_reader_sort typed (staged_structural_reader_total _ _ _ typed)). Qed.
+
+Corollary staged_structural_reader_defined {Γ t A} (typed : ∥ typing Σ Γ t A ∥) :
+ defined (staged_split_run ds universes (split_local (request_infer (trans_local Γ) (trans t)))).
+Proof.
+ destruct typed as [typed]. destruct (staged_structural_reader_total _ _ _ typed) as [X [inferred computed]].
+ exact (proj1 (staged_split_graph_value ds universes _ _ computed)).
+Qed.
+
+Corollary staged_structural_sort_defined {Γ A s} (typed : ∥ typing Σ Γ A (tSort s) ∥) :
+ defined (staged_split_run ds universes (split_local (request_sort (trans_local Γ) (trans A)))).
+Proof.
+ destruct typed as [typed]. destruct (staged_structural_sort_total typed) as [r [inferred computed]].
+ exact (proj1 (staged_split_graph_value ds universes _ _ computed)).
+Qed.
+
+Lemma staged_infer_entry Γ t u A B s r agreement result
+ (left : graph body (split_local (request_infer Γ t)) (Some A))
+ (left_sort : graph body (split_local (request_sort Γ A)) (Some s))
+ (right : graph body (split_local (request_infer Γ u)) (Some B))
+ (right_sort : graph body (split_local (request_sort Γ B)) (Some r))
+ (types : graph body (split_compare Γ (Ast.tSort Sort.type0) (Sort.super Sort.type0)
+   Γ (Ast.tSort Sort.type0) (Sort.super Sort.type0) A B) (Some agreement))
+ (continued : (if agreement then staged_split_run ds universes (split_compare Γ A s Γ B r t u)
+   else p_ret (Some false)) ↦ result) :
+ infer_template_conversion_staged ds universes Γ t u ↦ result.
+Proof.
+ unfold infer_template_conversion_staged.
+ eapply hasdef_bind with (w := Some A); [apply staged_split_graph_value; exact left|].
+ eapply hasdef_bind with (w := Some s); [apply staged_split_graph_value; exact left_sort|].
+ eapply hasdef_bind with (w := Some B); [apply staged_split_graph_value; exact right|].
+ eapply hasdef_bind with (w := Some r); [apply staged_split_graph_value; exact right_sort|].
+ eapply hasdef_bind with (w := Some agreement); [apply staged_split_graph_value; exact types|].
+ destruct agreement; exact continued.
+Qed.
+
+Lemma staged_types_total (parent : template_type_origin (Σ := Σ)) :
+ template_split_type_agreement wfΣ hInj hHeads hNorm hComparison declarations parent.
+Proof.
+ destruct (view_problem_value_supported (sq wfΣ) (sq hInj) (sq hHeads) (sq hNorm) (sq hComparison)
+   parent.(types_left) parent.(types_left_kind)) as [[left representedL]].
+ destruct (view_problem_value_supported (sq wfΣ) (sq hInj) (sq hHeads) (sq hNorm) (sq hComparison)
+   parent.(types_right) parent.(types_right_kind)) as [[right representedR]].
+ apply (joint
+   (principal_core (partial_comparison (simulation_types parent)))).
+ apply sq. exists ([left;right],0). split; [|reflexivity].
+ exists left, right. split; [reflexivity|]. exact (conj representedL representedR).
+Qed.
+
+(** The inferred type may retain lets or use different annotations. Its
+    conversion to its original assigned type follows from typing uniqueness. *)
+Theorem infer_template_conversion_staged_independent_total {Γ t u A B s}
+ (left : ∥ typing Σ Γ t A ∥) (right : ∥ typing Σ Γ u B ∥)
+ (sorted : ∥ typing Σ Γ A (tSort s) ∥) :
+ exists answer,
+ infer_template_conversion_staged ds universes (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
+ (answer = true <-> ∥ cumulSpec0 typing Σ Γ Conv t u A ∥).
+Proof.
+ destruct left as [left], right as [right], sorted as [sorted].
+ destruct (staged_structural_reader_total t Γ A left)
+   as [X [typedL readL]].
+ destruct (staged_structural_reader_total u Γ B right)
+   as [Y [typedR readR]].
+ destruct (annotated_typing_boundary (wfΣ := wfΣ) typedL) as [sx sortedX].
+ destruct (annotated_typing_boundary (wfΣ := wfΣ) typedR) as [sy sortedY].
+ destruct (staged_structural_sort_total sortedX) as [rX [ownX sortL]].
+ destruct (staged_structural_sort_total sortedY) as [rY [ownY sortR]].
+ pose proof (typesL := ComputationalSoundness.typing_types_comparison wfΣ left typedL sorted).
+ assert (contexts : ∥ conv_ctx Σ Γ Γ ∥).
+ { exact (sq (cumul_ctx_pb_refl (typing_wf_local left))). }
+ pose (typeRequest := {| types_left := template_type_self wfΣ Γ X rX (sq ownX);
+   types_right := template_type_self wfΣ Γ Y rY (sq ownY);
+   types_left_sort := rX; types_right_sort := rY; types_left_kind := eq_refl;
+   types_right_kind := eq_refl; types_left_shape := eq_refl; types_right_shape := eq_refl;
+   types_contexts := contexts |}).
+ pose proof (typeGraph := staged_types_total typeRequest).
+ unfold template_split_type_agreement in typeGraph.
+ destruct (template_type_origin_decide wfΣ hInj hHeads hNorm hComparison typeRequest) as [yes|error no].
+ - cbn [conversion_answer] in typeGraph. destruct yes as [typeConversion].
+   change (cumulSpec0 typing Σ Γ Conv X Y (tSort rX)) in typeConversion.
+   assert (typedCommon : typing Σ Γ u X).
+   { eapply type_Cumul; [exact typedR|exact ownX|now apply cumul_Sym]. }
+   pose (problem := {| problem_context := Γ; problem_left := t; problem_right := u;
+     problem_type := X; problem_sort := rX; problem_kind := CompareValue;
+     problem_left_typed := sq typedL; problem_right_typed := sq typedCommon; problem_type_sorted := sq ownX |}).
+   pose (ownOrigin := @Build_view_problem_origin cf gc Σ problem Γ Y rY (sq typedR) (sq ownY) contexts).
+   pose (origin := {| origin_request := problem; request_origin := ownOrigin |}).
+   destruct (staged_value_total origin eq_refl)
+     as [answer [valueGraph agrees]].
+   exists answer. split.
+   + eapply staged_infer_entry with (agreement := true).
+     * exact readL.
+     * exact sortL.
+     * exact readR.
+     * exact sortR.
+     * exact typeGraph.
+     * apply staged_split_graph_value. exact valueGraph.
+   + split.
+     * intro accepted. destruct (proj1 agrees accepted) as [converted]. apply sq.
+       exact (conv_retarget (wfΣ := wfΣ) converted left).
+     * intros [converted]. apply agrees, sq.
+       exact (conv_retarget (wfΣ := wfΣ) converted typedL).
+ - cbn [conversion_answer] in typeGraph. exists false. split.
+   + eapply staged_infer_entry with (agreement := false).
+     * exact readL.
+     * exact sortL.
+     * exact readR.
+     * exact sortR.
+     * exact typeGraph.
+     * apply hasdef_ret.
+   + split; [discriminate|]. intros [converted]. exfalso. apply no, sq.
+     pose proof (typedAtA := (cumul_typing wfΣ _ Conv _ _ _ converted).2).
+     pose proof (typesR := ComputationalSoundness.typing_types_comparison wfΣ typedAtA typedR sorted).
+     apply (conv_retarget (wfΣ := wfΣ) (A := tSort s) (B := tSort rX)); [|exact ownX].
+     eapply cumul_Trans; [exact (typing_closed_context (wfΣ := wfΣ) left)| |exact typesR].
+     exact (cumul_Sym typing Σ Γ Conv _ _ _ typesL).
+Qed.
+
+Theorem infer_template_conversion_staged_total {Γ t u A s}
+ (left : ∥ typing Σ Γ t A ∥) (right : ∥ typing Σ Γ u A ∥)
+ (sorted : ∥ typing Σ Γ A (tSort s) ∥) :
+ exists answer,
+ infer_template_conversion_staged ds universes (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
+ (answer = true <-> ∥ cumulSpec0 typing Σ Γ Conv t u A ∥).
+Proof. exact (infer_template_conversion_staged_independent_total left right sorted). Qed.
+
+Corollary infer_template_conversion_staged_defined {Γ t u A B s}
+ (left : ∥ typing Σ Γ t A ∥) (right : ∥ typing Σ Γ u B ∥)
+ (sorted : ∥ typing Σ Γ A (tSort s) ∥) :
+ defined (infer_template_conversion_staged ds universes (trans_local Γ) (trans t) (trans u)).
+Proof.
+ destruct (infer_template_conversion_staged_independent_total left right sorted) as [answer [[terminates result] agrees]].
+ exact terminates.
+Qed.
+
+Theorem infer_template_conversion_staged_certified_agreement {Γ t u A s}
+ (left : ∥ typing Σ Γ t A ∥) (right : ∥ typing Σ Γ u A ∥)
+ (sorted : ∥ typing Σ Γ A (tSort s) ∥) :
+ infer_template_conversion_staged ds universes (trans_local Γ) (trans t) (trans u) ↦
+ Some (conversion_answer (isconv_term_view (sq wfΣ) (sq hInj) (sq hHeads) (sq hNorm) (sq hComparison) left right sorted)).
+Proof.
+ destruct (infer_template_conversion_staged_total left right sorted) as [answer [computed agrees]].
+ destruct (isconv_term_view (sq wfΣ) (sq hInj) (sq hHeads) (sq hNorm) (sq hComparison) left right sorted)
+   as [accepted|error rejected]; cbn.
+ - assert (same : answer = true) by (apply agrees; exact accepted). now rw -same.
+ - destruct answer; [|exact computed]. exfalso. apply rejected, agrees. reflexivity.
+Qed.
+
+Corollary infer_template_conversion_staged_iff {Γ t u A B s}
+ (left : ∥ typing Σ Γ t A ∥) (right : ∥ typing Σ Γ u B ∥)
+ (sorted : ∥ typing Σ Γ A (tSort s) ∥) :
+ (infer_template_conversion_staged ds universes (trans_local Γ) (trans t) (trans u) ↦ Some true) <->
+ ∥ cumulSpec0 typing Σ Γ Conv t u A ∥.
+Proof.
+ destruct (infer_template_conversion_staged_independent_total left right sorted) as [answer [computed agrees]].
+ split.
+ - intro accepted. destruct computed as [terminates result], accepted as [_ accepts].
+   apply agrees. specialize (result terminates). specialize (accepts terminates). congruence.
+ - intro converted. pose proof (proj2 agrees converted) as same. now rw same in computed.
+Qed.
+End Totality.

@@ -33,7 +33,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICNormal
   PCUICNormalSound PCUICComputationalNormalSound PCUICNormalComparisonInduction.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFoundations
-  TemplateConversionAgreements TemplateStagedEnvironment TemplateDirectProjectionFields.
+  TemplateConversionAgreements TemplateStaged TemplateDirectInductive.
 From Equations.Prop Require Import DepElim.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".

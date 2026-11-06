@@ -1,5 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
-From MetaRocq.SafeChecker Require Import PCUICEqualityDec.
+From MetaRocq.SafeChecker Require Import PCUICIndProjCheck.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalComparisonInduction.
 (** * Predicate and branch context transport shared by direct checkers *)
 From MetaRocq.Utils Require Import utils.
@@ -13,8 +13,7 @@ From MetaRocq.PCUIC.Typing Require Import PCUICRenameTyp PCUICContextConversionT
 From MetaRocq.PCUIC Require Import PCUICCaseInstantiation PCUICSubslet PCUICSubstitution.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
 From MetaRocq.SafeChecker Require Import PCUICCaseParameters PCUICSafeConversionView TemplateBidirectional TemplateAnnotationSearch
-  TemplateCaseTyping TemplateAnnotationCompleteness TemplateMetadataCompleteness TemplateElaborationCompleteness
-   TemplateGlobalApplicationCompleteness.
+  TemplateCaseTyping TemplateCheckCompleteness.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.Template Require Ast.
 From Equations Require Import Equations.
@@ -23,7 +22,7 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 
-From MetaRocq.SafeChecker Require Export TemplateCaseCompleteness.
+From MetaRocq.SafeChecker Require Export TemplateCheckCompleteness.
 From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 
 

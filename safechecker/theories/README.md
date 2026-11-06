@@ -138,16 +138,16 @@ supplies the certificates (`direct_uniform_wf_certificates`). The per-block step
 `declaration_checked_block_complete` and the uniformity-kernel lemmas
 (`TemplateDeclarationUniformityKernel.v`) are generic as well. Soundness stays
 at the production criterion internally because the checker certifies
-production positivity (`TemplateDirectBlockPositivity.v`); other criteria go
+production positivity (`TemplateDirectInductive.v`); other criteria go
 through `check_template_kernel_environment_criterion_sound`. PCUIC typing also admits container
 nesting. `TemplateNestedKernel.v` (section `TemplateNestedKernelEnvironment`) provides the environment path for
 that criterion; its API additionally requires definedness of the requested run.
 
-[`TemplateDirectInductiveCheck.v`](TemplateDirectInductiveCheck.v) checks
+[`TemplateDirectInductive.v`](TemplateDirectInductive.v) checks
 parameters and indices in the completed prefix, checks constructors against
 pending signatures, then attaches the checked constructor and projection data.
 [`TemplateDirectInductiveCorrectness.v`](TemplateDirectInductiveCorrectness.v)
-and [`TemplateDirectInductiveCompleteness.v`](TemplateDirectInductiveCompleteness.v)
+and [`TemplateDirectInductiveCorrectness.v`](TemplateDirectInductiveCorrectness.v)
 provide termination, soundness, and completeness results.
 
 ## Terms, conversion, and positivity
@@ -160,8 +160,8 @@ annotations and typing witnesses occur in the proofs.
 
 [`TemplateConversionTwoContexts.v`](TemplateConversionTwoContexts.v) runs the
 split conversion step with `computational_pfix`. The `TemplateConversionSplit*`
-files establish its contracts. [`TemplateStagedConversion.v`](TemplateStagedConversion.v)
-and [`TemplateStagedTotality.v`](TemplateStagedTotality.v) extend those contracts
+files establish its contracts. [`TemplateStaged.v`](TemplateStaged.v)
+(conversion and totality) extends those contracts
 to pending inductive signatures. Structural erasure coherence is proved in
 [`TemplateConversionVerdicts.v`](TemplateConversionVerdicts.v).
 
@@ -345,7 +345,7 @@ derives the initial symbolic signature from that arities environment.
 `TemplateNestedInductive.v` (section `TemplateNestedPositivityEvidence`) obtains those constructor inputs from the
 existing direct checker's evidence, including canonical shape, and turns accepted
 nested executions into `on_constructors` with exact encoding and source readback.
-`TemplateDirectBlockPositivity.v` exposes the common formation lemma for nested
+`TemplateDirectInductive.v` exposes the common formation lemma for nested
 witnesses; its ordinary wrapper remains available. Termination needs no extra
 obligation: the opening bound makes every checked block terminate
 (`nested_typed_checked_block_domain`, `TemplateNestedPositivityTermination.v`).

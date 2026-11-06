@@ -8,7 +8,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import BasicAst Universes.
 From MetaRocq.Template Require Import Ast AstUtils.
 From MetaRocq.SafeChecker Require Import TemplateNestedKernel TemplateDirectInductiveTests
-  TemplateDirectArityTests TemplateDirectDeclarationTests TemplateDirectBlockConstructors
+  TemplateDirectArityTests TemplateDirectDeclarationTests TemplateDirectConstructorCheck
   TemplateConstructorReadback TemplateConversion TemplateDirectEnvCheck.
 From MetaRocq.SafeChecker Require PCUICNativeTypingData TemplateNestedPositivityChecker TemplateUniformityPrimitives TemplateIndCheck TemplateNestedPositivityTypedChecker TemplateNestedPositivitySoundness TemplateConversionTestFixtures.
 From MetaRocq.PCUIC Require PCUICAst PCUICNestedPositivityTests PCUICNestedPositivityIndexedTests.

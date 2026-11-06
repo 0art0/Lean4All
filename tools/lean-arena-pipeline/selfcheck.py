@@ -167,9 +167,9 @@ CASES = {
         "Definition next_boxed a b (h : next a = next b) : Box (a = b).\n"
         "Proof. noconf h; constructor; reflexivity. Defined."),
     "boxed-noconfusion-partial": (
-        "From MetaRocq.SafeChecker Require Import PartialFixpointGraph.",
-        "Definition package := @PartialFixpointGraph.NoConfusionPackage_orec.\n"
-        "Definition homogeneous := @PartialFixpointGraph.NoConfusionHomPackage_orec."),
+        "From MetaRocq.SafeChecker Require Import PartialFixpoint.",
+        "Definition package := @PartialFixpoint.NoConfusionPackage_orec.\n"
+        "Definition homogeneous := @PartialFixpoint.NoConfusionHomPackage_orec."),
     "boxed-noconfusion-byte": (
         "From MetaRocq.Utils Require Import ByteCompareSpec.",
         "Definition subject := @ByteCompareSpec.compare_eq."),

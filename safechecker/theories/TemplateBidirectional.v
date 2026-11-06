@@ -1,6 +1,45 @@
 (* Distributed under the terms of the MIT license. *)
-From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
-From MetaRocq.PCUIC.Conversion Require Import PCUICNormalComparisonInduction.
+From MetaRocq.Utils Require utils.
+From MetaRocq.Common Require config Universes BasicAst.
+From MetaRocq.PCUIC Require PCUICAst PCUICTyping PCUICConversionBoundary PCUICClosed PCUICUnivSubst PCUICPrimitiveFree PCUICAstUtils PCUICAnnotatedTypingBoundary PCUICAnnotatedCumulTyping PCUICSubstitution PCUICWfUniverses PCUICAnnotatedSpine PCUICCumulativitySpec PCUICEquality.
+From MetaRocq.PCUIC.Typing Require PCUICClosedTyp.
+From MetaRocq.PCUIC.Conversion Require PCUICUnivSubstitutionConv PCUICNormalComparisonInduction PCUICDeepNormal PCUICNormalCertificate PCUICNormalInjectivity PCUICComputationalNormalComparison.
+From Stdlib Require ssreflect ssrbool.
+From MetaRocq.TemplatePCUIC Require PCUICToTemplate.
+From MetaRocq.SafeChecker Require PCUICSafeConversion PCUICSafeConversionComplete.
+From MetaRocq.Template Require Ast AstUtils TemplateBasicAst.
+From Equations Require Equations.
+
+(** * PCUICGlobalTelescopeClosure *)
+(** Global head telescopes introduce no variables from a local context. *)
+Import utils.
+Import config Universes.
+Import PCUICAst PCUICTyping PCUICConversionBoundary PCUICClosed PCUICUnivSubst.
+Import PCUICClosedTyp.
+Import PCUICUnivSubstitutionConv.
+Import ssreflect ssrbool.
+Set Default Goal Selector "!".
+
+Lemma declared_inductive_telescope_closed {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
+    (w : wf Σ) ind md id u (declared : declared_inductive Σ ind md id) :
+  closed_ctx (ind_telescope md id u).
+Proof.
+  unfold ind_telescope. rw closedn_subst_instance_context.
+  exact (closed_wf_local (Σ := (Σ.1, md.(ind_universes))) w (conv_boundary_ind_telescope_decl (wfΣ := w) declared)).
+Qed.
+
+Lemma declared_constructor_telescope_closed {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
+    (w : wf Σ) ind k md id cd u (declared : declared_constructor Σ (ind, k) md id cd) :
+  closed_ctx (cstr_telescope ind md cd u).
+Proof.
+  unfold cstr_telescope. rw -subst_instance_app_ctx closedn_subst_instance_context.
+  exact (closed_wf_local (Σ := (Σ.1, md.(ind_universes))) w (conv_boundary_cstr_telescope_decl (wfΣ := w) declared)).
+Qed.
+
+(** * TemplateBidirectional *)
+Set Default Goal Selector "1".
+Import PCUICPrimitiveFree.
+Import PCUICNormalComparisonInduction.
 (** * Bidirectional annotation recovery
 
     These are elaboration judgments on unannotated Template syntax. Inference
@@ -11,19 +50,14 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalComparisonInduction.
     Unlike an annotation oracle, the inference constructors describe which
     recursive checks produce each missing field. The recovery theorem below
     derives typing of the recovered term from these checks. *)
-From MetaRocq.Utils Require Import utils.
-From MetaRocq.Common Require Import config BasicAst Universes.
-From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping
-  PCUICAnnotatedTypingBoundary PCUICAnnotatedCumulTyping PCUICSubstitution
-  PCUICWfUniverses
-  PCUICAnnotatedSpine PCUICConversionBoundary PCUICCumulativitySpec PCUICEquality PCUICClosed.
-From MetaRocq.PCUIC.Conversion Require Import PCUICDeepNormal
-  PCUICNormalCertificate PCUICNormalInjectivity PCUICComputationalNormalComparison.
-From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
-From MetaRocq.SafeChecker Require Import PCUICSafeConversion PCUICSafeConversionComplete PCUICGlobalTelescopeClosure.
-From MetaRocq.Template Require Ast AstUtils TemplateBasicAst.
-From Equations Require Import Equations.
-From Stdlib Require Import ssreflect ssrbool.
+Import utils.
+Import config BasicAst Universes.
+Import PCUICAst PCUICAstUtils PCUICTyping PCUICAnnotatedTypingBoundary PCUICAnnotatedCumulTyping PCUICSubstitution PCUICWfUniverses PCUICAnnotatedSpine PCUICConversionBoundary PCUICCumulativitySpec PCUICEquality PCUICClosed.
+Import PCUICDeepNormal PCUICNormalCertificate PCUICNormalInjectivity PCUICComputationalNormalComparison.
+Import PCUICToTemplate.
+Import PCUICSafeConversion PCUICSafeConversionComplete.
+Import Equations.
+Import ssreflect ssrbool.
 
 Set Default Goal Selector "!".
 Local Open Scope type_scope.

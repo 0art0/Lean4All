@@ -9,7 +9,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICComputationalNormalSound.
 From MetaRocq.Template Require Ast.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial
-  TemplateConversionTwoContexts TemplateConversionFoundations TemplateConversionAgreements PartialFixpointGraph.
+  TemplateConversionTwoContexts TemplateConversionFoundations TemplateConversionAgreements PartialFixpoint.
 From Partial Require Import Util PFix.
 From Stdlib Require Import ssreflect ssrbool.
 Import TemplateConversionEnvironment TemplateConversionTranslation TemplateConversionRecordTelescope.

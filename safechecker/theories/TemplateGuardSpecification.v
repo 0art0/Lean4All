@@ -23,8 +23,8 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
-From MetaRocq.SafeChecker Require Import TemplateConversionFoundations TemplateStagedEnvironment
-  TemplateDirectInductiveCheck TemplateDirectCheckRecursive TemplateDirectCheckAcceptanceHelpers
+From MetaRocq.SafeChecker Require Import TemplateConversionFoundations TemplateStaged
+  TemplateDirectInductive TemplateDirectCheckEliminations TemplateDirectCheckCompleteness
   TemplateRecursiveWellformed.
 Set Default Goal Selector "!".
 

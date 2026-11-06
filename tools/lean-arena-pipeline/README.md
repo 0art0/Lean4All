@@ -250,7 +250,7 @@ schemes. Generic Equations elimination on proposition-valued hypotheses can
 still introduce proposition-valued sigma fields; replacing that broader
 interface is separate from this no-confusion compatibility layer.
 
-`PartialFixpointGraph` derives matching local instances for external
+`PartialFixpoint` derives matching local instances for external
 `Partial.orec`, preserving its dependent-elimination proofs. The
 `boxed-noconfusion-partial` probe records a separate earlier rejection at
 `Partial.Util.hProp`, whose original definition uses equality on a

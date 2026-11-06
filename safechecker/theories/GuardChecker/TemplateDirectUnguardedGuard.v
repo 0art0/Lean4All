@@ -17,8 +17,8 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICNormal
   PCUICNormalSound PCUICComputationalNormalSound PCUICNormalComparisonInduction.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFoundations
-  TemplateConversionAgreements TemplateStagedEnvironment
-  TemplateDirectProjectionFields TemplateDirectCheckRecursive TemplateDirectInductiveCheck
+  TemplateConversionAgreements TemplateStaged
+  TemplateDirectInductive TemplateDirectCheckEliminations
   TemplateDirectInductiveCorrectness TemplateDirectKernelEnvironment TemplateGuardSpecification
   TemplateRecursiveWellformed.
 From Equations.Prop Require Import DepElim.

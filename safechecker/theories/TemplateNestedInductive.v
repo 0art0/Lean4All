@@ -12,13 +12,13 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateNestedPositivityTypedChecker
   TemplateNestedPositivitySoundness TemplateDirectInductiveCorrectness TemplateConversionFoundations
-  TemplateNestedPositivityChecker TemplateDirectBlockPositivity TemplateDirectBlockConstructors
-  TemplateDirectConstructorCheck TemplateDirectInductiveSorts TemplateIndCheck PCUICConstructorType
+  TemplateNestedPositivityChecker TemplateDirectInductive TemplateDirectConstructorCheck
+ TemplateIndCheck PCUICConstructorType
   PCUICTelescopeType PCUICNestedPositivitySpec TemplateNestedPositivityLinks.
 From Partial Require Import Util Partial.
 From Stdlib Require ssreflect ssrbool Lia Program.Equality.
 From MetaRocq.PCUIC Require PCUICPositivityDefault PCUICWeakeningEnvTyp PCUICGlobalEnv PCUICCumulativitySpec PCUICUnivSubst PCUICCtxInst.
-From MetaRocq.SafeChecker Require TemplateConversion TemplateStagedEnvironment TemplateDirectInductiveCheck TemplateDirectInductiveAssembly TemplateDirectProjectionFields TemplateDirectConversionModel TemplateStagedBlockConstructors TemplateDirectCheck TemplateDirectCheckRecursive TemplateDirectCheckAcceptanceHelpers TemplateDirectArityCheck TemplateConversionEnvironmentModel TemplateConversionTwoContexts TemplateDirectInductiveMetadata TemplateDirectInductiveCorrectness TemplateDirectInductiveTyping TemplateDirectEnvCheck TemplateEnvUniverses TemplateDirectConstructorSortCompleteness TemplateDirectInductiveSortTransport TemplateDirectCheckCompleteness TemplateStagedDirectCheck TemplateConstructorCompleteness TemplateConstructorSortCompleteness TemplateDirectInductiveCompleteness TemplateNestedPositivityCompleteness.
+From MetaRocq.SafeChecker Require TemplateConversion TemplateStaged TemplateDirectInductive TemplateDirectConversionModel TemplateDirectConstructorCheck TemplateDirectCheck TemplateDirectCheckEliminations TemplateDirectCheckCompleteness TemplateDirectArityCheck TemplateConversionEnvironmentModel TemplateConversionTwoContexts TemplateDirectInductiveCorrectness TemplateDirectEnvCheck TemplateEnvUniverses TemplateConstructorCompleteness TemplateCheckCompleteness TemplateNestedPositivityCompleteness.
 From Partial Require PFix.
 From MetaRocq.PCUIC.Conversion Require PCUICNormalCertificate PCUICNormalComparisonInduction.
 From MetaRocq.TemplatePCUIC Require PCUICToTemplateVariance.
@@ -71,7 +71,7 @@ Theorem template_nested_checked_constructors_sound
  (relevant:isSortRel body.(ind_sort) body.(ind_relevance))
  (evidence:All2 (direct_constructor_evidence (arities_env Σ kn md) kn #|md.(ind_bodies)| i
    (abstract_ind_instance md) md.(ind_params) body.(ind_indices) body.(ind_sort)) raws datas)
- (execution:positivity declarations (nested_positivity_environment_of Σ.1) kn (TemplateStagedEnvironment.trans_mutual_signature md) rawmd
+ (execution:positivity declarations (nested_positivity_environment_of Σ.1) kn (TemplateStaged.trans_mutual_signature md) rawmd
     (map ind_realargs md.(ind_bodies)) i (map direct_constructor_checked datas) ↦ true) :
  ∥ ∑ cds,
    on_constructors (lift_typing typing) Σ kn md i body body.(ind_indices) cds
@@ -101,7 +101,7 @@ Import config BasicAst Universes.
 Import PCUICAst PCUICTyping PCUICGuardSpecification PCUICGlobalEnv.
 Import PCUICNormalInjectivity.
 Import PCUICToTemplate.
-Import TemplateConversion TemplateStagedEnvironment TemplateNestedPositivityLinks TemplateDirectInductiveCheck TemplateDirectInductiveAssembly TemplateDirectBlockConstructors TemplateDirectBlockPositivity TemplateDirectConstructorCheck TemplateDirectInductiveSorts TemplateDirectProjectionFields TemplateNestedPositivityChecker TemplateNestedPositivitySoundness TemplateIndCheck PCUICTelescopeType.
+Import TemplateConversion TemplateStaged TemplateNestedPositivityLinks TemplateDirectInductive TemplateDirectInductive TemplateDirectConstructorCheck TemplateDirectInductive TemplateDirectConstructorCheck TemplateDirectInductive TemplateDirectInductive TemplateNestedPositivityChecker TemplateNestedPositivitySoundness TemplateIndCheck PCUICTelescopeType.
 Import TemplateDirectInductiveCorrectness TemplateNestedPositivityLinks.
 Import Util Partial PFix.
 Import ssreflect ssrbool.
@@ -135,8 +135,8 @@ Proof.
  rw (direct_arities_signature_counts Σ kn md formed) in execution.
  apply nested_partial_bind_inv in execution as [positive [accepted finish]].
  unfold direct_finish_constructor_metadata, direct_prepared_finish_constructor_metadata in finish.
- cbv beta iota zeta delta [TemplateDirectInductiveCheck.ninds TemplateDirectInductiveCheck.params
-   TemplateDirectInductiveCheck.u trans_mutual_signature trans_inductive_signature signature_bodies signature_params
+ cbv beta iota zeta delta [TemplateDirectInductive.ninds TemplateDirectInductive.params
+   TemplateDirectInductive.u trans_mutual_signature trans_inductive_signature signature_bodies signature_params
    signature_universes signature_finite signature_npars signature_sort signature_indices] in finish.
  rw ?length_map ?trans_local_length in finish. fold(abstract_ind_instance md) in finish.
  destruct positive; [|destruct finish as [domain impossible]; discriminate(impossible domain)].
@@ -168,7 +168,7 @@ Import config BasicAst Universes.
 Import PCUICPrimitiveFree PCUICAst PCUICTyping PCUICGuardSpecification PCUICCumulativitySpec PCUICUnivSubst PCUICGlobalEnv.
 Import PCUICNormalInjectivity PCUICNormalCertificate PCUICNormalComparisonInduction.
 Import PCUICToTemplate.
-Import TemplateNestedPositivityLinks TemplateDirectInductiveAssembly TemplateDirectInductiveCheck TemplateStagedEnvironment TemplateDirectConversionModel TemplateDirectBlockConstructors TemplateStagedBlockConstructors TemplateDirectCheck TemplateDirectCheckRecursive TemplateDirectCheckAcceptanceHelpers TemplateDirectArityCheck TemplateIndCheck TemplateConversionEnvironmentModel TemplateConversionTwoContexts TemplateNestedPositivitySoundness TemplateDirectInductiveMetadata.
+Import TemplateNestedPositivityLinks TemplateDirectInductive TemplateDirectInductive TemplateStaged TemplateDirectConversionModel TemplateDirectConstructorCheck TemplateDirectConstructorCheck TemplateDirectCheck TemplateDirectCheckEliminations TemplateDirectCheckCompleteness TemplateDirectArityCheck TemplateIndCheck TemplateConversionEnvironmentModel TemplateConversionTwoContexts TemplateNestedPositivitySoundness TemplateDirectInductive.
 Import TemplateDirectInductiveCorrectness TemplateNestedPositivityLinks.
 Import Util Partial PFix.
 Import ssreflect ssrbool Lia.
@@ -289,7 +289,7 @@ Import config BasicAst Universes.
 Import PCUICPrimitiveFree PCUICAst PCUICTyping PCUICGuardSpecification PCUICGlobalEnv PCUICCumulativitySpec.
 Import PCUICNormalInjectivity PCUICNormalCertificate PCUICNormalComparisonInduction.
 Import PCUICToTemplate PCUICToTemplateVariance.
-Import TemplateNestedPositivityLinks TemplateDirectInductiveAssembly TemplateDirectInductiveCorrectness TemplateDirectInductiveTyping TemplateDirectInductiveCheck TemplateStagedEnvironment TemplateDirectArityCheck TemplateDirectEnvCheck TemplateDirectCheck TemplateDirectCheckRecursive TemplateDirectCheckAcceptanceHelpers TemplateNestedPositivityChecker TemplateDirectConversionModel.
+Import TemplateNestedPositivityLinks TemplateDirectInductive TemplateDirectInductiveCorrectness TemplateDirectInductive TemplateDirectInductive TemplateStaged TemplateDirectArityCheck TemplateDirectEnvCheck TemplateDirectCheck TemplateDirectCheckEliminations TemplateDirectCheckCompleteness TemplateNestedPositivityChecker TemplateDirectConversionModel.
 Import TemplateDirectInductiveCorrectness TemplateNestedPositivityLinks.
 Import Util Partial PFix.
 Import ssreflect ssrbool.
@@ -397,13 +397,13 @@ Import PCUICPrimitiveFree PCUICAst PCUICTyping PCUICCumulativitySpec PCUICCtxIns
 Import PCUICWeakeningEnvTyp.
 Import PCUICNormalInjectivity PCUICNormalCertificate PCUICNormalComparisonInduction.
 Import PCUICToTemplate PCUICToTemplateVariance.
-Import TemplateDirectInductiveAssembly TemplateDirectInductiveCheck TemplateDirectInductiveMetadata TemplateDirectInductiveTyping TemplateDirectInductiveCorrectness TemplateDirectArityCheck TemplateDirectEnvCheck TemplateEnvUniverses TemplateStagedEnvironment TemplateDirectConstructorSortCompleteness TemplateDirectInductiveSortTransport TemplateDirectInductiveSorts TemplateDirectProjectionFields TemplateDirectBlockPositivity TemplateDirectConstructorCheck TemplateDirectBlockConstructors TemplateDirectCheck TemplateDirectCheckRecursive TemplateDirectCheckAcceptanceHelpers TemplateDirectCheckCompleteness TemplateStagedDirectCheck TemplateDirectConversionModel TemplateConversionFoundations TemplateConversionEnvironmentModel TemplateConstructorCompleteness TemplateConstructorSortCompleteness TemplateIndCheck PCUICTelescopeType PCUICConstructorType.
+Import TemplateDirectInductive TemplateDirectInductive TemplateDirectInductive TemplateDirectInductive TemplateDirectInductiveCorrectness TemplateDirectArityCheck TemplateDirectEnvCheck TemplateEnvUniverses TemplateStaged TemplateDirectConstructorCheck TemplateDirectInductive TemplateDirectInductive TemplateDirectInductive TemplateDirectInductive TemplateDirectConstructorCheck TemplateDirectConstructorCheck TemplateDirectCheck TemplateDirectCheckEliminations TemplateDirectCheckCompleteness TemplateDirectCheckCompleteness TemplateDirectConstructorCheck TemplateDirectConversionModel TemplateConversionFoundations TemplateConversionEnvironmentModel TemplateConstructorCompleteness TemplateCheckCompleteness TemplateIndCheck PCUICTelescopeType PCUICConstructorType.
 Import Util Partial PFix.
 Import ssreflect ssrbool Program.Equality.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
-Import TemplateDirectInductiveCompleteness TemplateStagedBlockConstructors TemplateNestedPositivityLinks TemplateNestedPositivityChecker TemplateNestedPositivitySoundness TemplateNestedPositivityCompleteness TemplateDirectInductiveCorrectness PCUICNestedPositivitySpec.
+Import TemplateDirectInductiveCorrectness TemplateDirectConstructorCheck TemplateNestedPositivityLinks TemplateNestedPositivityChecker TemplateNestedPositivitySoundness TemplateNestedPositivityCompleteness TemplateDirectInductiveCorrectness PCUICNestedPositivitySpec.
 Import TemplateConversionEnvironment.
 
 Lemma nested_direct_bind_known_some {A B}(p:partial(option A))(k:A->partial(option B)) x result:
@@ -460,8 +460,8 @@ Proof.
  assert(inputs:∥ All2(nested_typed_constructor_input(Σ:=Σ)kn md i)
      (map direct_constructor_checked datas)body.(ind_ctors) ∥).
  { clear -formed same. induction same as[|cd data cds datas[encoded sorts]same ih];[apply sq;constructor|].
-   destruct(TemplateDirectBlockPositivity.All_hd formed)as[[typed shape]positive].
-   destruct(ih(TemplateDirectBlockPositivity.All_tl formed))as[tail].
+   destruct(TemplateDirectInductive.All_hd formed)as[[typed shape]positive].
+   destruct(ih(TemplateDirectInductive.All_tl formed))as[tail].
    apply sq. constructor;[split;[split|];assumption|exact tail]. }
  destruct inputs as[inputs].
  pose proof free as positive.
@@ -481,7 +481,7 @@ Context (valid_sort : sort -> bool)
   (sorts : forall s, valid_sort s = true <-> wf_sort (arities_env Σ kn md) s)
   guard (guarded : direct_recursive_guard_spec (Σ := arities_env Σ kn md) guard)
   (complete_guard : direct_recursive_guard_complete (Σ := arities_env Σ kn md) guard).
-Local Definition settings := TemplateStagedDirectCheck.staged_direct_settings wfAr hInj (comparison_neutral_injectivity hComparison) hNorm hComparison ds translated valid_sort sorts guard guarded complete_guard.
+Local Definition settings := TemplateDirectConstructorCheck.staged_direct_settings wfAr hInj (comparison_neutral_injectivity hComparison) hNorm hComparison ds translated valid_sort sorts guard guarded complete_guard.
 
 Theorem nested_inductive_body_execution_complete i body raw result
     (selected : nth_error md.(ind_bodies) i = Some body)
@@ -619,7 +619,7 @@ Import config BasicAst Universes.
 Import PCUICPrimitiveFree PCUICAst PCUICTyping PCUICGuardSpecification PCUICGlobalEnv PCUICCumulativitySpec PCUICUnivSubst.
 Import PCUICNormalInjectivity PCUICNormalCertificate PCUICNormalComparisonInduction.
 Import PCUICToTemplate PCUICToTemplateVariance.
-Import TemplateNestedPositivityLinks TemplateDirectInductiveCheck TemplateDirectInductiveAssembly TemplateDirectBlockConstructors TemplateDirectBlockPositivity TemplateDirectConstructorCheck TemplateNestedPositivityChecker TemplateNestedPositivityCompleteness TemplateNestedPositivitySoundness TemplateDirectCheckAcceptanceHelpers TemplateConversionEnvironmentModel TemplateStagedEnvironment TemplateDirectConversionModel TemplateStagedBlockConstructors TemplateDirectCheck TemplateDirectCheckRecursive TemplateDirectArityCheck TemplateIndCheck TemplateConversionTwoContexts TemplateDirectInductiveMetadata TemplateDirectInductiveCorrectness TemplateDirectInductiveTyping TemplateDirectEnvCheck.
+Import TemplateNestedPositivityLinks TemplateDirectInductive TemplateDirectInductive TemplateDirectConstructorCheck TemplateDirectInductive TemplateDirectConstructorCheck TemplateNestedPositivityChecker TemplateNestedPositivityCompleteness TemplateNestedPositivitySoundness TemplateDirectCheckCompleteness TemplateConversionEnvironmentModel TemplateStaged TemplateDirectConversionModel TemplateDirectConstructorCheck TemplateDirectCheck TemplateDirectCheckEliminations TemplateDirectArityCheck TemplateIndCheck TemplateConversionTwoContexts TemplateDirectInductive TemplateDirectInductiveCorrectness TemplateDirectInductive TemplateDirectEnvCheck.
 Import Util Partial PFix.
 Import ssreflect ssrbool.
 Import PCUICPositivityDefault.
@@ -648,8 +648,8 @@ Proof.
  destruct answer.
  2:{ unfold direct_finish_constructor_metadata, direct_prepared_finish_constructor_metadata in finish. cbn in finish.
      destruct finish as [domain impossible]. discriminate(impossible domain). }
- cbv beta iota zeta delta [TemplateDirectInductiveCheck.ninds TemplateDirectInductiveCheck.params
-   TemplateDirectInductiveCheck.u TemplateDirectInductiveCheck.arities trans_mutual_signature
+ cbv beta iota zeta delta [TemplateDirectInductive.ninds TemplateDirectInductive.params
+   TemplateDirectInductive.u TemplateDirectInductive.arities trans_mutual_signature
    trans_inductive_signature signature_bodies signature_params signature_universes] in accepted.
  rw ?length_map ?trans_local_length (direct_arities_signature_counts Σ kn md formed) in accepted.
  fold(abstract_ind_instance md) in accepted.
@@ -694,7 +694,7 @@ Proof.
  unfold direct_inductive_body, direct_prepared_inductive_body in execution.
  apply nested_direct_bind_some_inv in execution as [datas [typed finished]].
  pose proof typed as original_typed.
- cbv beta iota zeta delta [TemplateDirectInductiveCheck.ninds TemplateDirectInductiveCheck.u TemplateDirectInductiveCheck.params trans_mutual_signature trans_inductive_signature signature_bodies signature_params
+ cbv beta iota zeta delta [TemplateDirectInductive.ninds TemplateDirectInductive.u TemplateDirectInductive.params trans_mutual_signature trans_inductive_signature signature_bodies signature_params
    signature_universes signature_indices] in typed.
  rw length_map in typed.
  pose proof(contract:=staged_direct_environment_contract wfAr ds translated).

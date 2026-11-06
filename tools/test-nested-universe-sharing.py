@@ -21,8 +21,36 @@ prefix = ['opam', 'exec', f'--switch={args.switch}', '--']
 env = os.environ.copy()
 env['OCAMLPATH'] = str(root / 'template-rocq') + (':' + env['OCAMLPATH'] if env.get('OCAMLPATH') else '')
 
+# Modules merged since the baseline, keyed by their current file.
+MERGED_MODULES = {
+    'TemplateCheckCompleteness': 'TemplateAnnotationCompleteness TemplateMetadataCompleteness TemplateConstructorSortCompleteness TemplateProjectionFieldCompleteness TemplateElaborationCompleteness TemplateGlobalApplicationCompleteness TemplateCaseCompleteness TemplateFixpointCompleteness TemplateProjectionCompleteness TemplateTypingCompleteness'.split(),
+    'TemplateConstructorCompleteness': 'TemplateConstructorCheckingCompleteness'.split(),
+    'TemplateStaged': 'TemplateStagedEnvironment TemplateStagedConversion TemplateStagedReaders TemplateStagedReduction TemplateStagedHeadProgress TemplateStagedPrincipalReaders TemplateStagedTotality'.split(),
+    'TemplateStagedTests': 'TemplateStagedEnvironmentTests TemplateStagedConversionTests TemplateStagedReductionTests TemplateStagedReaderTests TemplateStagedPrincipalReaderTests TemplateStagedTotalityTests TemplateStagedDirectCheckTests'.split(),
+    'TemplateDirectCheck': 'TemplateDirectCheckHeads'.split(),
+    'TemplateDirectCheckApplication': 'TemplateDirectCheckArguments TemplateDirectCheckSpines'.split(),
+    'TemplateDirectCheckEliminations': 'TemplateDirectCheckCaseShape TemplateDirectCheckCaseContext TemplateDirectCheckCase TemplateDirectCheckProjection TemplateDirectCheckRecursive TemplateDirectCheckCasts'.split(),
+    'TemplateDirectCheckCompleteness': 'TemplateDirectCheckAcceptance TemplateDirectCheckCaseAcceptance TemplateDirectCheckAcceptanceHelpers'.split(),
+    'TemplateDirectCheckTests': 'TemplateDirectCheckUniverseTests TemplateDirectCheckHeadTests TemplateDirectCheckCaseTests TemplateDirectCheckProjectionTests TemplateDirectCheckRecursiveTests'.split(),
+    'TemplateDirectConstructorCheck': 'TemplateDirectBlockConstructors TemplateDirectConstructorSortCompleteness TemplateStagedHeads TemplateStagedDirectCheck TemplateStagedConstructorCheck TemplateStagedBlockConstructors'.split(),
+    'TemplateDirectInductive': 'TemplateDirectInductiveSorts TemplateDirectBlockPositivity TemplateDirectInductiveSortTransport TemplateDirectProjectionFields TemplateDirectInductiveCheck TemplateDirectInductiveAssembly TemplateDirectInductiveMetadata TemplateDirectInductiveTyping'.split(),
+    'TemplateDirectInductiveCorrectness': 'TemplateDirectInductiveCompleteness'.split(),
+    'TemplateDirectInductiveTests': 'TemplateDirectConstructorTests TemplateDirectBlockConstructorTests TemplateDirectInductiveSortTests'.split(),
+    'TemplateDirectPositivity': 'TemplateDirectPositivityReduction TemplateDirectPositivityReflection TemplateDirectPositivityTotal TemplateDirectPositivityCorrectness TemplateDirectPositivityCompleteness TemplateDirectPositivityAPI'.split(),
+    'PCUICIndProjCheck': 'PCUICEqualityDec'.split(),
+    'TemplateAnnotationSearch': 'PCUICCacheArguments'.split(),
+    'TemplateBidirectional': 'PCUICGlobalTelescopeClosure'.split(),
+    'PCUICCertifiedNormalComputation': 'PCUICComputationalTypeReduction'.split(),
+    'TemplateRecovery': 'TemplateRecoveryVariables TemplateRecoverySkeleton'.split(),
+    'PartialFixpoint': 'PartialFixpointGraph'.split(),
+    'PCUICNativeTypingCasePositivityTests': 'PCUICNativeTypingConversionCasePositivityTests'.split(),
+}
+MERGED_RENAME = {old: new for new, olds in MERGED_MODULES.items() for old in olds}
+
 def old_file(name):
-    return subprocess.check_output(['git', 'show', f'{args.baseline}:safechecker/theories/{name}.v'], cwd=root, text=True)
+    text = subprocess.check_output(['git', 'show', f'{args.baseline}:safechecker/theories/{name}.v'], cwd=root, text=True)
+    return re.sub(r'\b(' + '|'.join(sorted(MERGED_RENAME, key=len, reverse=True)) + r')\b',
+                  lambda m: MERGED_RENAME[m.group(1)], text)
 
 old_env = old_file('TemplateDirectEnvCheck')
 algorithm = old_env[old_env.index('Section Algorithm.'):old_env.index('End Algorithm.') + len('End Algorithm.')]
@@ -46,8 +74,8 @@ From MetaRocq.Common Require Import BasicAst Universes UniversesDec UnivConstrai
 From MetaRocq.Template Require Import Ast AstUtils.
 From MetaRocq.SafeChecker Require Import TemplateNestedPositivityLinks TemplateNestedKernel
  TemplateNestedKernelTests TemplateDirectInductiveTests TemplateDirectDeclarationTests TemplateDirectEnvCheck
- TemplateDirectInductiveCheck TemplateDirectArityCheck TemplateDirectDeclarationCheck
- TemplateStagedEnvironment TemplateConversion TemplateEnvUniverses TemplateGuardSpecification.
+ TemplateDirectInductive TemplateDirectArityCheck TemplateDirectDeclarationCheck
+ TemplateStaged TemplateConversion TemplateEnvUniverses TemplateGuardSpecification.
 From Partial Require Import Util Partial.
 ''' + old_env[:old_env.index('Definition direct_ext_levels')] + old_nested[:old_nested.index('Definition nested_finish_constructor_checks')] + old_arity[:old_arity.index('Definition direct_context_assumptions')] + '''
 Module Baseline.

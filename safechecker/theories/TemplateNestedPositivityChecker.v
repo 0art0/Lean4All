@@ -15,7 +15,7 @@ From MetaRocq.Template Require Ast.
 From MetaRocq.SafeChecker Require Import TemplateConversion.
 From MetaRocq.Common Require Universes config Environment EnvironmentTyping.
 From MetaRocq.Template Require AstUtils TemplateBasicAst.
-From MetaRocq.SafeChecker Require TemplateDirectPositivity TemplateIndCheck TemplateConstructorReadback PartialFixpoint PartialFixpointGraph TemplateConversionFoundations TemplateBlockReadback.
+From MetaRocq.SafeChecker Require TemplateDirectPositivity TemplateIndCheck TemplateConstructorReadback PartialFixpoint TemplateConversionFoundations TemplateBlockReadback.
 From MetaRocq.TemplatePCUIC Require PCUICToTemplateOccurrence PCUICToTemplate.
 From Partial Require Util Partial PFix.
 From MetaRocq.PCUIC Require PCUICAst PCUICAstUtils PCUICTyping PCUICPositivityReduction PCUICPositivitySpecification PCUICCases PCUICContextSubst PCUICCaseInstantiation PCUICUnivSubst PCUICSigmaCalculus.
@@ -629,7 +629,7 @@ Definition nested_block_fixfree {cf : checker_flags} cmp (Σ : global_env_ext) k
 
 Import utils.
 Import BasicAst Universes.
-Import TemplateDirectPositivity PartialFixpointGraph.
+Import TemplateDirectPositivity PartialFixpoint.
 Import Util Partial PFix.
 
 (** This relation records the head reductions chosen by raw uniform-parameter
@@ -648,7 +648,7 @@ Inductive nested_uniform_reduction declarations : Ast.term -> Ast.term -> Type :
     reflection to the PCUIC abstraction judgment is a separate obligation. *)
 Import utils.
 Import BasicAst Universes.
-Import PartialFixpointGraph.
+Import PartialFixpoint.
 Import PCUICToTemplateOccurrence.
 Import TemplateDirectPositivity.
 Import Util Partial PFix.
@@ -735,7 +735,7 @@ End AbstractionWorker.
 Import utils.
 Import BasicAst Universes.
 Import PCUICToTemplateOccurrence.
-Import TemplateConversion PartialFixpointGraph.
+Import TemplateConversion PartialFixpoint.
 Import Util Partial PFix.
 Import Lia Wf_nat.
 
@@ -885,7 +885,7 @@ Proof.
 Qed.
 
 Import BasicAst Universes.
-Import PartialFixpointGraph.
+Import PartialFixpoint.
 Import Util Partial PFix.
 
 Lemma nested_template_prefix_candidates lower upper candidate (bounded : lower <= upper) :
@@ -932,7 +932,7 @@ Import Equations.
 Import utils.
 Import BasicAst Universes.
 Import PCUICToTemplateOccurrence.
-Import TemplateDirectPositivity PartialFixpointGraph.
+Import TemplateDirectPositivity PartialFixpoint.
 Import Util Partial PFix.
 
 Module TemplateNestedPositivityAbstractionTotal.
@@ -1002,7 +1002,7 @@ Import PCUICToTemplateOccurrence.
 Import utils.
 Import BasicAst Universes.
 Import PCUICToTemplateOccurrence.
-Import TemplateDirectPositivity PartialFixpoint PartialFixpointGraph.
+Import TemplateDirectPositivity PartialFixpoint PartialFixpoint.
 Import Util Partial PFix.
 Import Equations.
 
@@ -1101,7 +1101,7 @@ Import utils.
 Import BasicAst Universes.
 Import PCUICToTemplateOccurrence.
 Import TemplateDirectPositivity.
-Import PartialFixpoint PartialFixpointGraph.
+Import PartialFixpoint PartialFixpoint.
 Import Util Partial PFix.
 Import Equations.
 
@@ -1195,7 +1195,7 @@ Set Default Goal Selector "1".
     worker. Candidate alternatives are inspected recursively by this worker. *)
 Import utils.
 Import BasicAst Universes.
-Import TemplateIndCheck TemplateConversion TemplateDirectPositivity PartialFixpoint PartialFixpointGraph.
+Import TemplateIndCheck TemplateConversion TemplateDirectPositivity PartialFixpoint PartialFixpoint.
 Import Util Partial PFix.
 Local Open Scope type_scope.
 (** Parameterize only the constructor-abstraction policy. Both policies use
@@ -1282,7 +1282,7 @@ if nested_template_absent kn depth t then o_ret true else
     a source-normality premise nor accessibility of unexplored field calls. *)
 Import utils.
 Import BasicAst Universes.
-Import PartialFixpoint PartialFixpointGraph.
+Import PartialFixpoint PartialFixpoint.
 Import Util Partial PFix.
 Import ssreflect ssrbool.
 Local Open Scope type_scope.
