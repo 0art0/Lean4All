@@ -1350,7 +1350,7 @@ Proof.
 Defined.
 
 Lemma ren_iota_irrel {ci p c brs}
-    (d : irrelevant_case_data Σ Γ ci p c brs) {nl nr} :
+    (d : irrelevant_case_data Σ Γ ci p c brs) {nl nr nparams} :
   certified_derivation Σ (nj_type (ic_context (rename_case_data hr d))
     (rename (shiftn #|(case_branch_result ci d.(ic_mdecl) d.(ic_idecl) p
                         d.(ic_branch) d.(ic_cdecl)).1| g) (ic_left d))
@@ -1364,10 +1364,15 @@ Lemma ren_iota_irrel {ci p c brs}
                            d.(ic_branch) d.(ic_cdecl)).1| g) nr)
     d.(ic_sort)) ->
   normal_case_guard Σ (ic_cdecl d) nl nr = true ->
+  certified_derivation Σ (nj_args Δ (map (rename g) (p.(pparams) ++ p.(pindices)))
+    (rename_telescope g (List.rev
+      (ind_telescope d.(ic_mdecl) d.(ic_idecl) p.(puinst))))
+    (rename_nf g nparams)) ->
   certified_derivation Σ (nj_step Δ (rename g (tCase ci p c brs))
     (rename g (ic_reduct d))).
 Proof.
-  intros hl hrr he.
+  intros hl hrr he hargs.
+  pose proof (hd := d.(ic_declared)).
   rw (@rename_case_data_reduct cf gc gcc Σ wfΣ Γ Δ g hr ci p c brs d).
   cbn [rename].
   eapply (dn_iota_irrel Σ Δ ci _ _ _ (rename_case_data hr d)).
@@ -1377,6 +1382,8 @@ Proof.
     rw (rename_nf_eqb (global_ext_constraints Σ) _ nl nr
           (shiftn_injective _ _ (fst (snd hr)))).
     exact he.
+  - cbn [rename_case_data ic_mdecl ic_idecl].
+    rw map_app (rename_ind_telescope g hd) in hargs. exact hargs.
 Defined.
 
 (** Unfolding a fixpoint, and stepping inside its structural argument.  The

@@ -367,10 +367,12 @@ Proof.
     pose proof (certification_case_data_typing_from_source d ht) as hdty.
     set (dc := certified_case_data d hdty).
     change (C.whred1 Σ Γ (tCase ci p c brs) (C.ic_reduct dc)).
+    destruct (annotated_typing_boundary hdty.1) as [s0 hI].
     eapply C.dn_iota_irrel with (nl := nl) (nr := nr).
     - exact (IHh1 _ hdty.2.2.2.2.1).2.
     - exact (IHh2 _ hdty.2.2.2.2.2).2.
-    - exact e. }
+    - exact e.
+    - exact (IHh3 (certification_ind_args (ic_declared d) hI)). }
   1:{ intros T ht. eapply C.dn_cofix_proj.
     - exact ht.
     - exact (cofix_projection_reduct_typing wfΣ ht e).

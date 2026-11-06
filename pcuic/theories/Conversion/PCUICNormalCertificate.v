@@ -127,10 +127,13 @@ Inductive certified_derivation : normalization_judgment -> Type :=
       (tCase ci p (tConstruct ci.(ci_ind) k u args) brs)
       (iota_red ci.(ci_npar) p args br))
 | dn_iota_irrel Γ ci p c brs
-    (d : irrelevant_case_data Σ Γ ci p c brs) nl nr :
+    (d : irrelevant_case_data Σ Γ ci p c brs) nl nr nparams :
     certified_derivation (nj_type (ic_context d) (ic_left d) nl d.(ic_sort)) ->
     certified_derivation (nj_type (ic_context d) (ic_right d) nr d.(ic_sort)) ->
     normal_case_guard Σ (ic_cdecl d) nl nr = true ->
+    (* The parameter forms, as [dn_whne_case_irrel] carries them. *)
+    certified_derivation (nj_args Γ (p.(pparams) ++ p.(pindices))
+      (List.rev (ind_telescope d.(ic_mdecl) d.(ic_idecl) p.(puinst))) nparams) ->
     certified_derivation (nj_step Γ (tCase ci p c brs) (ic_reduct d))
 | dn_cofix_proj Γ p u pars s mfix idx args narg fn T :
     typing Σ Γ (tProj p u pars s (mkApps (tCoFix mfix idx) args)) T ->

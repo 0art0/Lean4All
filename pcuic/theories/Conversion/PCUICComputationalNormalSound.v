@@ -1494,7 +1494,7 @@ Fixpoint elementary_reduction {cf : checker_flags} {gc : GuardChecker} {Σ : glo
      the bridge has to be the computational relation's own comparison soundness,
      carrying the input's typing as a hypothesis the way the theorem below does.
      See [TO_REVIEW.md]. *)
-  | dn_iota_irrel Γ ci p c brs d nl nr _ _ _ =>
+  | dn_iota_irrel Γ ci p c brs d nl nr _ _ _ _ _ =>
       forall T, typing Σ Γ (tCase ci p c brs) T ->
         cumulSpec0 typing Σ (ic_context d) Conv (ic_left d) (ic_right d)
           (tSort p.(psort))
@@ -1553,7 +1553,7 @@ Fixpoint comp_residuals {cf : checker_flags} {gc : GuardChecker} {Σ : global_en
   | dn_rel _ _ _ _ => unit
   | dn_delta _ _ _ _ _ _ _ => unit
   | dn_iota _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => unit
-  | dn_iota_irrel Γ ci p c brs d nl nr hL hR _ =>
+  | dn_iota_irrel Γ ci p c brs d nl nr _ hL hR _ _ =>
       (forall T, typing Σ Γ (tCase ci p c brs) T ->
         cumulSpec0 typing Σ (ic_context d) Conv (ic_left d) (ic_right d)
           (tSort p.(psort)))

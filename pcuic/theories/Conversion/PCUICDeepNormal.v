@@ -142,10 +142,13 @@ Inductive normal_derivation : normalization_judgment -> Type :=
       (tCase ci p (tConstruct ci.(ci_ind) k u args) brs)
       (iota_red ci.(ci_npar) p args br))
 | dn_iota_irrel Γ ci p c brs
-    (d : irrelevant_case_data Σ Γ ci p c brs) nl nr :
+    (d : irrelevant_case_data Σ Γ ci p c brs) nl nr nparams :
     normal_derivation (nj_type (ic_context d) (ic_left d) nl p.(psort)) ->
     normal_derivation (nj_type (ic_context d) (ic_right d) nr p.(psort)) ->
     normal_case_guard Σ (ic_cdecl d) nl nr = true ->
+    (* The parameter forms, as [dn_whne_case_irrel] carries them. *)
+    normal_derivation (nj_args Γ (p.(pparams) ++ p.(pindices))
+      (List.rev (ind_telescope d.(ic_mdecl) d.(ic_idecl) p.(puinst))) nparams) ->
     normal_derivation (nj_step Γ (tCase ci p c brs) (ic_reduct d))
 | dn_cofix_proj Γ p u pars s mfix idx args narg fn :
     unfold_cofix mfix idx = Some (narg, fn) ->

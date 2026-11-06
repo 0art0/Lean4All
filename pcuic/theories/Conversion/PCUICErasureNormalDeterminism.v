@@ -12,7 +12,8 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICDeepNormal
   PCUICNormalForms PCUICNormalComplete PCUICComputationalNormalSound PCUICComputationalNormalComparison
   PCUICComputationalNormalCertification PCUICErasureMismatch.
 From MetaRocq.PCUIC Require Import PCUICIrrelevantFields PCUICWeakeningEnvTyp PCUICAnnotatedProjection.
-From MetaRocq.PCUIC Require Import PCUICPositivityReduction.
+From MetaRocq.PCUIC Require Import PCUICPositivityReduction PCUICCtxInst PCUICContextSubst.
+From MetaRocq.PCUIC.Typing Require Import PCUICSubstCongr.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 
@@ -99,6 +100,23 @@ Definition erasure_move (Γ Γ' : context) : Type :=
 Definition stuck_at (Γ' : context) (e : term) : Type :=
   forall u U u', e = ea u -> Σ ;;; Γ' |- u : U -> whred1 Σ Γ' u u' -> ea u' = ea u.
 
+(** Two telescopes related entry by entry: assumption types by a Chain, and
+    the rest after substituting any two convertible instances (definitions
+    substitute their bodies).  The second telescope lives in the moved
+    context [Γ'], so its instances are typed there. *)
+Inductive tel_rel (Γ Γ' : context) : context -> context -> Type :=
+| tel_rel_nil : tel_rel Γ Γ' [] []
+| tel_rel_ass na s A Δ na' s' A' Δ' :
+    Chain Σ Γ A A' ->
+    (forall a a', Σ ;;; Γ |- a : A -> Σ ;;; Γ' |- a' : A' ->
+      cumulSpec0 typing Σ Γ Conv a a' A ->
+      tel_rel Γ Γ' (subst_telescope [a] 0 Δ) (subst_telescope [a'] 0 Δ')) ->
+    tel_rel Γ Γ' (vass na s A :: Δ) (vass na' s' A' :: Δ')
+| tel_rel_def na s b A Δ na' s' b' A' Δ' :
+    tel_rel Γ Γ' (subst_telescope [b] 0 Δ) (subst_telescope [b'] 0 Δ') ->
+    tel_rel Γ Γ' (vdef na s b A :: Δ) (vdef na' s' b' A' :: Δ').
+Derive Signature for tel_rel.
+
 Definition erasure_property (j : normalization_judgment) : Type :=
   match j with
   | nj_whne Γ t => forall Γ' T,
@@ -130,6 +148,12 @@ Definition erasure_property (j : normalization_judgment) : Type :=
       Chain Σ Γ T T2 ->
       normal_derivation Σ (nj_spine Γ' h' T2 args' m T2') ->
       (normal_form_eqb Σ n m = true) × Chain Σ Γ T' T2'
+  | nj_args Γ args Δ n => forall Γ' args' Δ' m,
+      erasure_move Γ Γ' -> map ea args = map ea args' ->
+      ctx_inst (typing Σ) Γ args Δ -> ctx_inst (typing Σ) Γ' args' Δ' ->
+      tel_rel Γ Γ' Δ Δ' ->
+      normal_derivation Σ (nj_args Γ' args' Δ' m) ->
+      normal_form_eqb Σ n m = true
   | _ => unit
   end.
 
@@ -745,6 +769,113 @@ Proof.
   destruct (quot_ind_spine_irrelevant wfΣ hNorm hInj _ _ _ _ _ _ _ _ _ _ d hk ht)
     as [s' [hs' [hi]]].
   pose proof (sort_relevance_unique wfΣ hInj hNorm hs hs') as e. congruence.
+Qed.
+
+
+(** * Argument lists over related telescopes *)
+
+(** Two instances whose computational forms agree are convertible. *)
+Lemma computational_normal_conv {Γ Γ' a a' A A' n m nA nA' s s'} :
+  normal_ctx_move Σ Γ' Γ ->
+  Σ ;;; Γ |- a : A -> Σ ;;; Γ' |- a' : A' ->
+  normal_derivation Σ (nj_type Γ A nA s) -> normal_derivation Σ (nj_normal Γ a n A nA s) ->
+  normal_derivation Σ (nj_type Γ' A' nA' s') -> normal_derivation Σ (nj_normal Γ' a' m A' nA' s') ->
+  normal_form_eqb Σ n m = true ->
+  cumulSpec0 typing Σ Γ Conv a a' A.
+Proof.
+  intros mv ha ha' dA da dA' da' e.
+  destruct (annotated_typing_boundary ha) as [s0 hA].
+  destruct (annotated_typing_boundary ha') as [s0' hA'].
+  pose proof (ComputationalCertification.computational_derivation_certification
+    wfΣ hNorm hInj hHeads dA s0 hA) as [tA _].
+  pose proof (ComputationalCertification.computational_derivation_certification
+    wfΣ hNorm hInj hHeads dA' s0' hA') as [tA' _].
+  pose proof (ComputationalCertification.computational_derivation_certification
+    wfΣ hNorm hInj hHeads da tA ha) as ca.
+  pose proof (ComputationalCertification.computational_derivation_certification
+    wfΣ hNorm hInj hHeads da' tA' ha') as ca'.
+  pose proof (normal_derivation_comparison_sound wfΣ _ ca) as cmp. cbn in cmp.
+  pose proof (normal_ctx_move_sym (typing_wf_local ha) mv) as mv'.
+  refine (cmp Γ Γ' a a' A A' m nA nA' s s' A _ ca ca' e ha).
+  exists Γ'. exact (mv', (normal_ctx_data_eq_refl, typing_wf_local ha')).
+Qed.
+
+Lemma args_nil_erasure {Γ} : erasure_property (nj_args Γ [] [] nfNil).
+Proof.
+  cbn. intros Γ' args' Δ' m _ ea' _ _ tr dm.
+  depelim tr. destruct args'; [|discriminate]. depelim dm. reflexivity.
+Qed.
+
+Lemma args_ass_erasure {Γ na s A a args Δ nA na' nargs} :
+  normal_derivation Σ (nj_type Γ A nA s) ->
+  normal_derivation Σ (nj_normal Γ a na' A nA s) ->
+  erasure_property (nj_normal Γ a na' A nA s) ->
+  erasure_property (nj_args Γ args (subst_telescope [a] 0 Δ) nargs) ->
+  erasure_property (nj_args Γ (a :: args) (vass na s A :: Δ) (nfCons na' nargs)).
+Proof.
+  intros dA da iha iht. cbn in iha, iht |- *.
+  intros Γ' args' Δ' m em eargs ci ci' tr dm.
+  depelim tr.
+  destruct args' as [|a' args']; [discriminate|]. cbn in eargs. noconf eargs.
+  depelim ci. depelim ci'. depelim dm.
+  lazymatch goal with
+  | ha : Σ ;;; Γ |- a : _, ha' : Σ ;;; Γ' |- a' : _,
+    dB : normal_derivation Σ (nj_type Γ' ?A1 ?nB _),
+    db : normal_derivation Σ (nj_normal Γ' _ ?nb _ _ _),
+    dt : normal_derivation Σ (nj_args Γ' _ ?Dt ?mt) |- _ =>
+    assert (eh : normal_form_eqb Σ na' nb = true)
+      by exact (iha Γ' a' nb _ _ _ em ltac:(assumption) ha ha' ltac:(assumption) (inl db));
+    pose proof (computational_normal_conv em.1 ha ha' dA da dB db eh) as cv;
+    cbn [normal_form_eqb]; rw eh;
+    refine (iht Γ' args' Dt mt em _ _ _ _ dt); eauto
+  end.
+Qed.
+
+Lemma args_def_erasure {Γ na s b A args Δ nargs} :
+  erasure_property (nj_args Γ args (subst_telescope [b] 0 Δ) nargs) ->
+  erasure_property (nj_args Γ args (vdef na s b A :: Δ) nargs).
+Proof.
+  intros iht. cbn in iht |- *.
+  intros Γ' args' Δ' m em eargs ci ci' tr dm.
+  depelim tr. depelim ci. depelim ci'. depelim dm.
+  exact (iht Γ' args' _ m em eargs ci ci' tr dm).
+Qed.
+
+(** A telescope is related to itself under two convertible substitutions. *)
+Lemma tel_rel_conv_subslet {Γ Γ'} (mv : normal_ctx_move Σ Γ' Γ) (tel : context) :
+  forall Δ ss ss',
+  wf_local Σ (Γ ,,, Δ ,,, List.rev tel) ->
+  conv_subslet (Σ := Σ) Γ ss ss' Δ ->
+  tel_rel Γ Γ' (subst_telescope ss 0 tel) (subst_telescope ss' 0 tel).
+Proof.
+  induction tel as [|[na [b|] T sd] tel ih]; intros Δ ss ss' hw hsub.
+  - cbn. constructor.
+  - rw !subst_telescope_cons. cbn.
+    cbn in hw. rw /app_context -app_assoc in hw.
+    assert (hwhead : wf_local Σ (Γ ,,, Δ ,, vdef na sd b T))
+      by exact (All_local_env_app_inv hw).1.
+    destruct (All_local_env_tip hwhead) as [hwΔ hj].
+    pose proof (All_local_env_app_inv hwΔ).1 as wfΓ.
+    pose proof (unlift_TermTyp hj) as hb. pose proof (unlift_TypUniv hj) as hT.
+    pose proof (substitution (Δ := []) (conv_subslet_left hsub) hb) as hbs. cbn in hbs.
+    pose proof (substitution (Δ := []) (conv_subslet_right hsub) hb) as hbs'. cbn in hbs'.
+    pose proof (typing_subst_congr_list (wfΣ := wfΣ) wfΓ hsub hb) as cb.
+    constructor.
+    rw -!(subst_app_telescope [_] _ 0 tel).
+    exact (ih (Δ ,, vdef na sd b T) _ _ hw (conv_subslet_def _ _ _ _ _ _ _ _ hsub hbs hbs' cb)).
+  - rw !subst_telescope_cons. cbn.
+    cbn in hw. rw /app_context -app_assoc in hw.
+    assert (hwhead : wf_local Σ (Γ ,,, Δ ,, vass na sd T))
+      by exact (All_local_env_app_inv hw).1.
+    destruct (All_local_env_tip hwhead) as [hwΔ hj].
+    pose proof (All_local_env_app_inv hwΔ).1 as wfΓ.
+    pose proof (unlift_TypUniv hj) as hT.
+    pose proof (typing_subst_congr_list (wfΣ := wfΣ) wfΓ hsub hT) as cT. cbn in cT.
+    constructor; [exact (chain_cons (existT _ sd cT) (chain_nil _ _ _))|].
+    intros a a' ha ha' cv.
+    rw -!(subst_app_telescope [_] _ 0 tel).
+    refine (ih (Δ ,, vass na sd T) _ _ hw (conv_subslet_ass _ _ _ _ _ _ _ _ _ hsub ha _ cv)).
+    exact (normal_ctx_move_typing wfΣ (normal_ctx_move_sym (typing_wf_local ha) mv) ha').
 Qed.
 
 End ErasureNormalDeterminism.
