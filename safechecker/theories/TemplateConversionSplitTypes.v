@@ -22,6 +22,11 @@ From MetaRocq.SafeChecker Require TemplateConversion TemplateConversionPartial T
 From Partial Require Partial PFix.
 From Equations Require Equations.
 From Stdlib Require ssreflect Lia.
+
+(** A typing at a sort that is not SProp makes the typed type relevant. *)
+Ltac nonproof_relevant h e :=
+  eexists; split; [exact h|constructor; clear -e;
+    lazymatch type of e with Universes.Sort.is_sprop ?s = false => destruct s; first [reflexivity|discriminate e] end].
 Module TemplateConversionTwoContextsBlockAgreement.
 Arguments existT {A P}.
 (** Recursive declarations are compared at their independently established
@@ -866,7 +871,7 @@ Lemma template_split_retained_stopped_type (p : view_problem (Σ := Σ)) certifi
  (earlier : forall Γ t (query : template_head_task (Σ := Σ) Γ t),
    template_partial_evidence_lt
      (template_task_forest (task_head Γ t query), template_task_syntax (task_head Γ t query)) evidence ->
-   forall T, typing Σ Γ t T ->
+   forall T, typing Σ Γ t T -> is_relevant typing Σ Γ T ->
    graph body (split_local (request_whnf (trans_local Γ) (trans t))) (Some (trans query.(head_task_end)))) :
  graph body (split_local (request_whnf (trans_local p.(problem_context)) (trans p.(problem_type))))
    (Some (trans p.(problem_type))).
@@ -880,7 +885,10 @@ Proof.
      change (template_head_task_size query < comparison_forest_size evidence.1).
      change (certified_derivation_size _ cert <= comparison_forest_size evidence.1) in bounded. lia. }
    destruct p.(problem_type_sorted) as [typed].
-   pose proof (computed := earlier _ _ query lower _ typed).
+   pose proof (computed := earlier _ _ query lower _ typed
+     ltac:(exists (Sort.super p.(problem_sort)); split;
+       [exact (type_Sort Σ _ _ (typing_wf_local typed) (PCUICWfUniverses.typing_wf_sort wfΣ typed))
+       |constructor; destruct p.(problem_sort); reflexivity])).
    destruct normal as [normal].
    pose proof (same := whnf_reduct_unique wfΣ hNorm hInj query.(head_task_red) query.(head_task_stop)
      (C.dn_red_refl Σ _ _) normal).
@@ -934,7 +942,7 @@ Theorem template_split_positive_neutral_value_agreement (parent : origin_view_pr
  (earlier_heads : forall Γ t (query : template_head_task (Σ := Σ) Γ t),
    template_partial_evidence_lt
      (template_task_forest (task_head Γ t query), template_task_syntax (task_head Γ t query)) evidence ->
-   forall T, typing Σ Γ t T ->
+   forall T, typing Σ Γ t T -> is_relevant typing Σ Γ T ->
    graph body (split_local (request_whnf (trans_local Γ) (trans t))) (Some (trans query.(head_task_end))))
  (earlier_neutrals : forall Γ Δ t u residual,
    template_partial_represents (Σ := Σ) (partial_neutral_between Γ Δ t u) residual ->
@@ -1077,7 +1085,7 @@ Theorem template_split_neutral_types_agreement (p : template_type_origin (Σ := 
  (earlier_heads : forall Γ t (query : template_head_task (Σ := Σ) Γ t),
    template_partial_evidence_lt
      (template_task_forest (task_head Γ t query), template_task_syntax (task_head Γ t query)) evidence ->
-   forall T, typing Σ Γ t T ->
+   forall T, typing Σ Γ t T -> is_relevant typing Σ Γ T ->
    graph body (split_local (request_whnf (trans_local Γ) (trans t))) (Some (trans query.(head_task_end))))
  (earlier_neutrals : forall Γ Δ t u residual,
    template_partial_represents (Σ := Σ) (partial_neutral_between Γ Δ t u) residual ->
@@ -1528,7 +1536,7 @@ Theorem template_split_case_neutral_scrutinees Γ Δ t u ind inst params inst' p
  (earlier_heads : forall Ξ V (query : template_head_task (Σ := Σ) Ξ V),
    template_partial_evidence_lt
      (template_task_forest (task_head Ξ V query), template_task_syntax (task_head Ξ V query)) evidence ->
-   forall S, typing Σ Ξ V S ->
+   forall S, typing Σ Ξ V S -> is_relevant typing Σ Ξ S ->
    graph body (split_local (request_whnf (trans_local Ξ) (trans V))) (Some (trans query.(head_task_end))))
  (earlier_neutrals : forall Ξ Ω x y residual,
    template_partial_represents (Σ := Σ) (partial_neutral_between Ξ Ω x y) residual ->
@@ -1554,8 +1562,12 @@ Proof.
    (template_task_forest (task_head Δ u queryR), template_task_syntax (task_head Δ u queryR)) evidence).
  { left. cbn [fst]. rw template_task_forest_size.
    change (1 + S (csize stopR) < comparison_forest_size evidence.1). lia. }
- pose proof (runL := earlier_heads Γ t queryL lowerL _ typedL).
- pose proof (runR := earlier_heads Δ u queryR lowerR _ typedR).
+ pose proof (runL := earlier_heads Γ t queryL lowerL _ typedL
+   ltac:(exists (subst_instance_sort inst id.(ind_sort)); split; [exact sortedL|constructor;
+     clear -nonproofL; destruct (subst_instance_sort inst id.(ind_sort)); first [reflexivity|discriminate nonproofL]])).
+ pose proof (runR := earlier_heads Δ u queryR lowerR _ typedR
+   ltac:(exists (subst_instance_sort inst' id.(ind_sort)); split; [exact sortedR|constructor;
+     clear -nonproofR; destruct (subst_instance_sort inst' id.(ind_sort)); first [reflexivity|discriminate nonproofR]])).
  assert (selected : template_partial_represents (Σ := Σ) (partial_neutral_between Γ Δ t u)
    ([pack_comparison_certificate left;pack_comparison_certificate right],0)).
  { split; [|reflexivity]. exists n,m,A,B,s,r,left,right. reflexivity. }
@@ -2334,7 +2346,7 @@ Theorem template_split_mixed_types_agreement (p : template_type_origin (Σ := Σ
  (earlier_heads : forall Γ t (query : template_head_task (Σ := Σ) Γ t),
    template_partial_evidence_lt
      (template_task_forest (task_head Γ t query), template_task_syntax (task_head Γ t query)) evidence ->
-   forall T, typing Σ Γ t T ->
+   forall T, typing Σ Γ t T -> is_relevant typing Σ Γ T ->
    graph body (split_local (request_whnf (trans_local Γ) (trans t))) (Some (trans query.(head_task_end)))) :
  template_split_type_agreement wfΣ hInj hHeads hNorm hComparison declarations p.
 Proof.
@@ -2929,7 +2941,7 @@ Theorem template_split_reducing_types_agreement (p : template_type_origin (Σ :=
  (earlier_heads : forall Γ t (query : template_head_task (Σ := Σ) Γ t),
    template_partial_evidence_lt
      (template_task_forest (task_head Γ t query), template_task_syntax (task_head Γ t query)) evidence ->
-   forall T, typing Σ Γ t T ->
+   forall T, typing Σ Γ t T -> is_relevant typing Σ Γ T ->
    graph body (split_local (request_whnf (trans_local Γ) (trans t))) (Some (trans query.(head_task_end))))
  (earlier_types : forall child residual,
    template_partial_represents (partial_comparison (simulation_types child)) residual ->
@@ -2982,8 +2994,18 @@ Proof.
      comparison_certificate_size left + (comparison_certificate_size right + 0)). lia. }
  destruct p.(types_left).(problem_left_typed) as [sourceL].
  destruct p.(types_right).(problem_left_typed) as [sourceR].
- pose proof (runL := earlier_heads _ _ queryL (head_lower _ _ queryL (or_introl smallerL)) _ sourceL).
- pose proof (runR := earlier_heads _ _ queryR (head_lower _ _ queryR (or_intror smallerR)) _ sourceR).
+ destruct p.(types_left).(problem_type_sorted) as [hrelL].
+ assert (relL : is_relevant typing Σ p.(types_left).(problem_context) p.(types_left).(problem_type)).
+ { exists p.(types_left).(problem_sort).
+   split; [exact hrelL|constructor; clear -positiveL; destruct p.(types_left).(problem_sort);
+     first [reflexivity|discriminate positiveL]]. }
+ destruct p.(types_right).(problem_type_sorted) as [hrelR].
+ assert (relR : is_relevant typing Σ p.(types_right).(problem_context) p.(types_right).(problem_type)).
+ { exists p.(types_right).(problem_sort).
+   split; [exact hrelR|constructor; clear -positiveR; destruct p.(types_right).(problem_sort);
+     first [reflexivity|discriminate positiveR]]. }
+ pose proof (runL := earlier_heads _ _ queryL (head_lower _ _ queryL (or_introl smallerL)) _ sourceL relL).
+ pose proof (runR := earlier_heads _ _ queryR (head_lower _ _ queryR (or_intror smallerR)) _ sourceR relR).
  pose (stopL := {| head_task_end := queryL.(head_task_end);
    head_task_red := C.dn_red_refl Σ _ queryL.(head_task_end); head_task_stop := queryL.(head_task_stop) |}).
  pose (stopR := {| head_task_end := queryR.(head_task_end);
@@ -2997,8 +3019,8 @@ Proof.
    unfold template_head_task_size in *. cbn [stopR head_task_red head_task_stop].
    change (1 + certified_derivation_size _ queryR.(head_task_stop) < comparison_certificate_size right). lia. }
  pose proof typedL as [endL]. pose proof typedR as [endR].
- pose proof (stoppedL := earlier_heads _ _ stopL (head_lower _ _ stopL (or_introl stoppedL_lower)) _ endL).
- pose proof (stoppedR := earlier_heads _ _ stopR (head_lower _ _ stopR (or_intror stoppedR_lower)) _ endR).
+ pose proof (stoppedL := earlier_heads _ _ stopL (head_lower _ _ stopL (or_introl stoppedL_lower)) _ endL relL).
+ pose proof (stoppedR := earlier_heads _ _ stopR (head_lower _ _ stopR (or_intror stoppedR_lower)) _ endR relR).
  pose proof (same_conversion := template_split_type_endpoints_conversion p _ _ convertedL convertedR).
  destruct computed as [answer [graph_computed verdict]].
  unfold template_split_type_agreement. exists answer. split.
@@ -3393,7 +3415,7 @@ Theorem template_split_record_agreement (parent : origin_view_problem (Σ := Σ)
  (earlier_heads : forall Γ t (query : template_head_task (Σ := Σ) Γ t),
    template_partial_evidence_lt
      (template_task_forest (task_head Γ t query), template_task_syntax (task_head Γ t query)) evidence ->
-   forall T, typing Σ Γ t T ->
+   forall T, typing Σ Γ t T -> is_relevant typing Σ Γ T ->
    graph body (split_local (request_whnf (trans_local Γ) (trans t))) (Some (trans query.(head_task_end))))
  (earlier : forall child residual, child.(origin_request).(problem_kind) = CompareValue ->
    template_partial_represents (partial_comparison (simulation_value child)) residual ->
@@ -3429,8 +3451,14 @@ Proof.
    change (template_head_task_size query < comparison_certificate_size left + (comparison_certificate_size right + 0)). lia. }
  destruct parent.(origin_request).(problem_left_typed) as [sourceL].
  destruct parent.(request_origin).(origin_right_typed) as [sourceR].
- pose proof (runL := earlier_heads _ _ queryL (head_lower _ _ queryL (or_introl smallerL)) _ sourceL).
- pose proof (runR := earlier_heads _ _ queryR (head_lower _ _ queryR (or_intror smallerR)) _ sourceR).
+ destruct parent.(origin_request).(problem_type_sorted) as [hrelL].
+ assert (relL : PCUICCumulativitySpec.is_relevant PCUICTyping.typing Σ parent.(origin_request).(problem_context) parent.(origin_request).(problem_type)).
+ { nonproof_relevant hrelL nonproof. }
+ destruct parent.(request_origin).(origin_type_sorted) as [hrelR].
+ assert (relR : PCUICCumulativitySpec.is_relevant PCUICTyping.typing Σ parent.(request_origin).(origin_context) parent.(request_origin).(origin_type)).
+ { nonproof_relevant hrelR own_nonproof. }
+ pose proof (runL := earlier_heads _ _ queryL (head_lower _ _ queryL (or_introl smallerL)) _ sourceL relL).
+ pose proof (runR := earlier_heads _ _ queryR (head_lower _ _ queryR (or_intror smallerR)) _ sourceR relR).
  pose proof parent.(origin_request).(problem_type_sorted) as [sorted]. rw shape in sorted.
  pose proof (origin_sorted_common (sq wfΣ) parent.(request_origin)) as [ownSorted]. rw own_shape in ownSorted.
  pose proof (origin_assigned_type_chain (sq wfΣ) parent.(request_origin)) as [chained].
@@ -3507,7 +3535,7 @@ Theorem template_split_record_frame_agreement {cf : checker_flags} {gc : GuardCh
  (earlier_heads : forall Γ t (query : template_head_task (Σ := Σ) Γ t),
    template_partial_evidence_lt
      (template_task_forest (task_head Γ t query), template_task_syntax (task_head Γ t query)) evidence ->
-   forall T, typing Σ Γ t T ->
+   forall T, typing Σ Γ t T -> is_relevant typing Σ Γ T ->
    graph (@template_split_body declarations (template_universes Σ) backend)
      (split_local (request_whnf (trans_local Γ) (trans t))) (Some (trans query.(head_task_end))))
  (earlier : forall child residual, child.(origin_request).(problem_kind) = CompareValue ->
