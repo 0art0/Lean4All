@@ -1649,6 +1649,47 @@ construction. `nested_model_obligations` asks for exactly that.
   failure. Remaining: (a) is reduced to R2 (annotation re-elaboration, or a
   spec reading annotations, or restricting to canonical caches); (b), (c)
   unchanged.
+  Round R2 (2026-11-07, `theories/NestedFaithfulAnnotations.v`): R2 is now
+  an explicit decidable **restriction** of the supported fragment.
+  `SupportedNestedSpec.faithful_syntax k t` (boolean): either `closedn k t`,
+  or `t` is a `tRel`/`tVar`/`tSort`/`tConst`, a `tProd`, `tInd` or
+  `tConstruct` of faithful subterms, a `tLambda` whose body-type cache is
+  `closedn (S k)`, or a `tApp` whose domain/codomain caches are `closedn k`
+  / `closedn (S k)` (caches read only locals bound inside the term).
+  `nested_annotations_faithful mdecl` asks it for every parameter type and
+  every constructor argument type; it is the fourth conjunct of
+  `nested_supported` (and of `nested_supportedb`, so `nested_supportedP`,
+  `only_supported_nestedP` decide it). Proved: `faithful_syntax_sound`
+  (fv of `t` ⊆ fv of `plain_view t` under any selection),
+  `capture_annotations_faithful_of_syntax` (R2 for a context and roots that
+  satisfy it), `nested_annotations_faithful_params` / `_args`,
+  `faithful_syntax_ind_args`, `faithful_syntax_context_app` and
+  `nested_supported_annotations_faithful` (R2 for an opening context made of
+  parameters/arguments and the roots of a nested occurrence among them).
+  Tests `snt_faithful_supported` / `snt_unfaithful_rejected`
+  (`SupportedNestedTests.v`): an application cache reading the parameter is
+  rejected; all earlier fixtures still pass. Still open: (b) the block-level
+  wiring, i.e. identify `nco_context` / the roots of every copy origin of a
+  supported source with parameters ++ constructor arguments (iterate the
+  constructor telescopes via `cpc_let` / `nested_select_positive_constructor`),
+  so that `nested_capture_checked_block_assessed` takes the block-free branch;
+  (c) protected sets ⊆ unflagged.
+  Round R2b (2026-11-07): stability of the restriction, first layer:
+  `faithful_syntax_mono` (k ≤ k'), `faithful_syntax_lift` (`lift n j`, j ≥ k)
+  and `faithful_syntax_subst` (`subst σ j`, σ faithful at 0, j ≥ k). Next
+  layer needed by (b): the copy origins come out of
+  `nested_container_expansion`, whose `nfe_let` / `nce_let` steps are
+  substitutions (covered) but whose `nfe_reduction` / `nce_reduction` steps
+  are `positivity_red` (delta, iota, fix, proj): preserving `faithful_syntax`
+  through those needs every unfolded constant body and every container branch
+  in Σ faithful too, i.e. an environment-level restriction (not yet stated),
+  plus the opening context `nested_open_context u container nrec args`
+  (container params instantiated by faithful args: use `_subst`). In the MVP
+  fragment, the constructor fields are `nondep_fields` and directly `tInd`
+  shaped, so the expansion can be chosen without reductions; the cleanest
+  route for (b) is therefore to construct the expansion of an MVP source
+  explicitly (no `*_reduction` steps) rather than to reason about an
+  arbitrary one.
 - **M3** the compiled target is well formed and `only_supported`. Done when
   the compiled mutual block of a `nested_supported` block satisfies `wf` and
   `supported_decl ∧ plain_decl`.
@@ -2029,6 +2070,12 @@ are block-free, `prod_ind_shape`, or `nested_occ`. A nested occurrence is
   not mention earlier fields (`nondep_fields`);
 - each argument is a direct `tInd (kn,_) _ pars` with block-free `pars`, or a
   closed block-free term (closed capture).
+
+- (R2, restriction added 2026-11-07) `nested_annotations_faithful`: every
+  parameter and constructor argument type satisfies `faithful_syntax 0`
+  (annotation caches read only locals bound inside the term, or the subterm
+  is closed). This excludes, e.g., a direct parameter `F A` whose cached
+  domain type mentions a parameter.
 
 Smallness of captures is not syntactic and is left to the model (M4). The
 container itself need not be plain: Rose-through-Box then Tree-through-Rose

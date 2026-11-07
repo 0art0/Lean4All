@@ -113,8 +113,17 @@ typing transport `typing_rename_inductives` (with the cumulSpec0 and
 `wf_local` companions) under `rename_agree`, `f` injective, preserved uniform
 prefixes, `rename_rec_agree` and fresh target names; the guard side follows from
 the global-renaming laws of `GuardCheckerCorrect`
-(`guard_rename_inductives`, `guard_obligations_rename_inductives`). The container-to-copy transport and
+(`guard_rename_inductives`, `guard_obligations_rename_inductives`).
+`NestedInductiveRenamingPrefix.v` discharges the uniform-prefix premise on the
+staged `arities_env` environments where the constructor typings live
+(`uniform_prefix_arities`, `prefix_agree_arities_env`); on full compiled
+declarations it is false in general. The container-to-copy transport and
 the end-to-end theorem without caller typing premises are still open.
+`NestedFaithfulAnnotations.v` proves that the decidable restriction
+`nested_annotations_faithful` (part of `nested_supported`: annotation caches
+read only locals bound inside the term) implies the R2 hypothesis of the
+capture certificates (`capture_annotations_faithful_of_syntax`,
+`nested_supported_annotations_faithful`).
 
 `ModelRealizedEnvironment.v` proves typing/conversion soundness and conditional
 consistency for an explicit semantic environment satisfying the full model

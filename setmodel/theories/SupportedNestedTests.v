@@ -134,3 +134,19 @@ Definition snt_prop_rose_block := snt_block 0 []
 Example snt_prop_rejected : only_supported_nestedb (snt_env
   [(snt_rose_name, InductiveDecl snt_prop_rose_block); (snt_list_name, InductiveDecl snt_list_block)]) = false.
 Proof. vm_compute. reflexivity. Qed.
+
+(** Faithful annotations (R2).  [frose A := node (l : list (frose (F A)))]
+    where the direct parameter is an application whose domain cache is
+    [cache]: a closed cache is accepted, a cache reading the parameter (junk
+    the skeleton does not read) is rejected by [nested_annotations_faithful]. *)
+Definition snt_faithful_rose_block cache := snt_block 1 [snt_A]
+  [snt_body "rose" [] [snt_ctor "node"
+     [vass nm_name Sort.type0 (tInd snt_list []
+        [tInd snt_rose [] [tApp nm_name Sort.type0 Sort.type0 cache (tSort Sort.type0)
+                             (tConst snt_list_name []) (tRel 0)]])] []]].
+Definition snt_faithful_env cache := snt_env
+  [(snt_rose_name, InductiveDecl (snt_faithful_rose_block cache)); (snt_list_name, InductiveDecl snt_list_block)].
+Example snt_faithful_supported : only_supported_nestedb (snt_faithful_env (tSort Sort.type0)) = true.
+Proof. vm_compute. reflexivity. Qed.
+Example snt_unfaithful_rejected : only_supported_nestedb (snt_faithful_env (tRel 0)) = false.
+Proof. vm_compute. reflexivity. Qed.

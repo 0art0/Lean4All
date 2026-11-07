@@ -30,7 +30,8 @@ Definition nested_supportedb (Σ : global_declarations) (kn : kername)
   forallb (fun d => no_ind_occ kn d.(decl_type) && option_default (no_ind_occ kn) d.(decl_body) true)
     mdecl.(ind_params) &&
   forallb (fun idecl => forallb (fun cdecl => nested_telb Σ kn cdecl.(cstr_args)) idecl.(ind_ctors))
-    mdecl.(ind_bodies).
+    mdecl.(ind_bodies) &&
+  nested_annotations_faithful mdecl.
 
 Lemma nested_supportedb_spec Σ kn mdecl :
   nested_supportedb Σ kn mdecl <-> nested_supported Σ kn mdecl.

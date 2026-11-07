@@ -90,6 +90,34 @@ Definition nested_tel (Σ : global_declarations) (kn : kername) (Δ : context) :
      is_true (no_ind_occ kn d.(decl_type) || prod_ind_shape kn d.(decl_type) ||
               nested_occ Σ kn d.(decl_type)))) Δ.
 
+(** ** Faithful annotations (restriction R2)
+
+    [faithful_syntax k t]: every annotation of [t] (the caches of an
+    application or an abstraction) reads only locals bound inside [t], or
+    the subterm is closed at depth [k]; no other annotated former occurs
+    outside closed subterms.  It implies R2 of the capture certificates
+    ([NestedFaithfulAnnotations.capture_annotations_faithful_of_syntax]):
+    the junk-cache counterexample of [NestedCaptureCertificatesTests.v] is
+    excluded.  This is an explicit restriction of the supported fragment,
+    see [NESTED_MODEL_HANDOFF.md]. *)
+Fixpoint faithful_syntax (k : nat) (t : term) : bool :=
+  closedn k t ||
+  match t with
+  | tRel _ | tVar _ | tSort _ | tConst _ _ => true
+  | tProd _ _ _ A B => faithful_syntax k A && faithful_syntax (S k) B
+  | tLambda _ _ _ A C b => faithful_syntax k A && (closedn (S k) C && faithful_syntax (S k) b)
+  | tApp _ _ _ A B f a => closedn k A && (closedn (S k) B && (faithful_syntax k f && faithful_syntax k a))
+  | tInd _ _ args | tConstruct _ _ _ args => forallb (faithful_syntax k) args
+  | _ => false
+  end.
+
+(** Parameters and constructor arguments carry faithful annotations. *)
+Definition nested_annotations_faithful (mdecl : mutual_inductive_body) : bool :=
+  forallb (fun d => faithful_syntax 0 d.(decl_type)) mdecl.(ind_params) &&
+  forallb (fun idecl => forallb (fun cdecl =>
+    forallb (fun d => faithful_syntax 0 d.(decl_type)) cdecl.(cstr_args)) idecl.(ind_ctors))
+    mdecl.(ind_bodies).
+
 (** As [rel_block /\ plain_positivity], with nested occurrences.  Every
     plain block in [Type] is [nested_supported]. *)
 Definition nested_supported (Σ : global_declarations) (kn : kername)
@@ -98,7 +126,8 @@ Definition nested_supported (Σ : global_declarations) (kn : kername)
   Forall (fun d => no_ind_occ kn d.(decl_type) /\ option_default (no_ind_occ kn) d.(decl_body) true)
     mdecl.(ind_params) /\
   Forall (fun idecl => Forall (fun cdecl => nested_tel Σ kn cdecl.(cstr_args)) idecl.(ind_ctors))
-    mdecl.(ind_bodies).
+    mdecl.(ind_bodies) /\
+  nested_annotations_faithful mdecl.
 
 Definition supported_nested_decl (Σ : global_declarations) (kn : kername)
     (mdecl : mutual_inductive_body) : Prop :=
