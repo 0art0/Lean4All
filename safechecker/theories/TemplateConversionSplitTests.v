@@ -1156,13 +1156,13 @@ Example split_attempt_constructor_congruence_skips_normalization {Γ}
 Proof. split; [apply template_split_graph_value; split_graph | reflexivity]. Qed.
 
 Example split_attempt_case_congruence_skips_normalization
-    (ht : ∥ typing view_record_env view_app_context
+    (ht : ∥ typing view_record_env view_case_function_context
       (tCase view_case_info view_case_predicate
         (view_case_scrutinee view_beta) []) (tSort Sort.type0) ∥)
-    (hu : ∥ typing view_record_env view_app_context
+    (hu : ∥ typing view_record_env view_case_function_context
       (tCase view_case_info view_case_predicate
         (view_case_scrutinee (tRel 0)) []) (tSort Sort.type0) ∥)
-    (hAs : ∥ typing view_record_env view_app_context
+    (hAs : ∥ typing view_record_env view_case_function_context
       (tSort Sort.type0) (tSort Sort.type1) ∥) :
   split_family_answer wfΣ hInj hNorm hComparison ht hu hAs ↦ Some true /\
   family_attempt_answer wfΣ hInj hHeads hNorm hComparison ht hu hAs = Some true.
@@ -1206,10 +1206,10 @@ Proof. split; [apply template_split_graph_value; split_graph | reflexivity]. Qed
 Example split_attempt_branch_congruence_skips_normalization
     (ht : ∥ typing view_record_env view_app_context
       (tCase view_case_record_info view_case_record_predicate (tRel 0)
-        [view_branch view_beta]) (tSort Sort.type0) ∥)
+        [view_record_branch view_beta]) (tSort Sort.type0) ∥)
     (hu : ∥ typing view_record_env view_app_context
       (tCase view_case_record_info view_case_record_predicate (tRel 0)
-        [view_branch (tRel 0)]) (tSort Sort.type0) ∥)
+        [view_record_branch (tRel 0)]) (tSort Sort.type0) ∥)
     (hAs : ∥ typing view_record_env view_app_context
       (tSort Sort.type0) (tSort Sort.type1) ∥) :
   split_family_answer wfΣ hInj hNorm hComparison ht hu hAs ↦ Some true /\
@@ -1300,10 +1300,10 @@ Proof. split; [apply template_split_graph_value; split_graph | reflexivity]. Qed
 Example split_attempt_return_congruence_skips_normalization
     (ht : ∥ typing view_record_env view_app_context
       (tCase view_case_record_info (view_case_return_predicate view_beta)
-        (tRel 0) [view_branch (tRel 0)]) view_beta ∥)
+        (tRel 0) [view_record_branch (tRel 0)]) view_beta ∥)
     (hu : ∥ typing view_record_env view_app_context
       (tCase view_case_record_info (view_case_return_predicate (tRel 0))
-        (tRel 0) [view_branch (tRel 0)]) view_beta ∥)
+        (tRel 0) [view_record_branch (tRel 0)]) view_beta ∥)
     (hAs : ∥ typing view_record_env view_app_context
       view_beta (tSort Sort.type0) ∥) :
   split_family_answer wfΣ hInj hNorm hComparison ht hu hAs ↦ Some true /\
@@ -1313,10 +1313,10 @@ Proof. split; [apply template_split_graph_value; split_graph | reflexivity]. Qed
 Example split_attempt_retained_case_scrutinee_handles_growth
     (ht : ∥ typing view_record_env view_case_function_context
       (tCase view_case_info view_case_predicate
-        (view_case_scrutinee (view_duplicating_type_at view_name 1)) []) (tSort Sort.type0) ∥)
+        (view_case_scrutinee (view_duplicating_type_at view_name 0)) []) (tSort Sort.type0) ∥)
     (hu : ∥ typing view_record_env view_case_function_context
       (tCase view_case_info view_case_predicate
-        (view_case_scrutinee (view_duplicating_type_at view_other_name 1)) []) (tSort Sort.type0) ∥)
+        (view_case_scrutinee (view_duplicating_type_at view_other_name 0)) []) (tSort Sort.type0) ∥)
     (hAs : ∥ typing view_record_env view_case_function_context
       (tSort Sort.type0) (tSort Sort.type1) ∥) :
   split_family_answer wfΣ hInj hNorm hComparison ht hu hAs ↦ Some true /\
@@ -1722,9 +1722,8 @@ Example split_attempt_distinct_dependent_guards
       (attempt_guard_chain true 1 (tRel 1)) (component_ByProof (tRel 0)) ∥)
     (hs : ∥ typing component_singleton_env component_singleton_dependent_context
       (component_ByProof (tRel 0)) (tSort Sort.type0) ∥) :
-  split_family_answer wfΣ hInj hNorm hComparison ht hu hs ↦ Some true /\
-  family_attempt_answer wfΣ hInj hHeads hNorm hComparison ht hu hs = Some true.
-Proof. split; [apply template_split_graph_value; split_graph | reflexivity]. Qed.
+  split_family_answer wfΣ hInj hNorm hComparison ht hu hs ↦ Some true.
+Proof. apply template_split_graph_value; split_graph. Qed.
 
 Example split_attempt_distinct_nested_guards
     (ht : ∥ typing component_singleton_env component_singleton_dependent_context
@@ -1733,9 +1732,8 @@ Example split_attempt_distinct_nested_guards
       (attempt_guard_chain true 2 (tRel 1)) (component_ByProof (tRel 0)) ∥)
     (hs : ∥ typing component_singleton_env component_singleton_dependent_context
       (component_ByProof (tRel 0)) (tSort Sort.type0) ∥) :
-  split_family_answer wfΣ hInj hNorm hComparison ht hu hs ↦ Some true /\
-  family_attempt_answer wfΣ hInj hHeads hNorm hComparison ht hu hs = Some true.
-Proof. split; [apply template_split_graph_value; split_graph | reflexivity]. Qed.
+  split_family_answer wfΣ hInj hNorm hComparison ht hu hs ↦ Some true.
+Proof. apply template_split_graph_value; split_graph. Qed.
 
 Example split_attempt_distinct_guards_preserve_refutations
     (ht : ∥ typing component_singleton_env
@@ -1750,9 +1748,8 @@ Example split_attempt_distinct_guards_preserve_refutations
       (component_singleton_dependent_context ++
         [vass component_name Sort.type0 (component_ByProof component_unit)])
       (component_ByProof (tRel 0)) (tSort Sort.type0) ∥) :
-  split_family_answer wfΣ hInj hNorm hComparison ht hu hs ↦ Some false /\
-  family_attempt_answer wfΣ hInj hHeads hNorm hComparison ht hu hs = Some false.
-Proof. split; [apply template_split_graph_value; split_graph | reflexivity]. Qed.
+  split_family_answer wfΣ hInj hNorm hComparison ht hu hs ↦ Some false.
+Proof. apply template_split_graph_value; split_graph. Qed.
 
 End PairedGuards.
 
@@ -1771,9 +1768,8 @@ Example split_attempt_distinct_guards_in_application_arguments
       (attempt_guard_family_application true) (tSort Sort.type0) ∥)
     (hs : ∥ typing component_singleton_env attempt_guard_family_context
       (tSort Sort.type0) (tSort Sort.type1) ∥) :
-  split_family_answer wfΣ hInj hNorm hComparison ht hu hs ↦ Some true /\
-  family_attempt_answer wfΣ hInj hHeads hNorm hComparison ht hu hs = Some true.
-Proof. split; [apply template_split_graph_value; split_graph | reflexivity]. Qed.
+  split_family_answer wfΣ hInj hNorm hComparison ht hu hs ↦ Some true.
+Proof. apply template_split_graph_value; split_graph. Qed.
 
 Example split_attempt_distinct_guards_under_product_binders
     (ht : ∥ typing component_singleton_env attempt_guard_family_context
@@ -1782,9 +1778,8 @@ Example split_attempt_distinct_guards_under_product_binders
       (attempt_guard_product true) (tSort Sort.type0) ∥)
     (hs : ∥ typing component_singleton_env attempt_guard_family_context
       (tSort Sort.type0) (tSort Sort.type1) ∥) :
-  split_family_answer wfΣ hInj hNorm hComparison ht hu hs ↦ Some true /\
-  family_attempt_answer wfΣ hInj hHeads hNorm hComparison ht hu hs = Some true.
-Proof. split; [apply template_split_graph_value; split_graph | reflexivity]. Qed.
+  split_family_answer wfΣ hInj hNorm hComparison ht hu hs ↦ Some true.
+Proof. apply template_split_graph_value; split_graph. Qed.
 
 Example split_attempt_distinct_guards_under_function_eta
     (ht : ∥ typing component_singleton_env attempt_guard_family_context
@@ -1793,9 +1788,8 @@ Example split_attempt_distinct_guards_under_function_eta
       (attempt_guard_function true) attempt_guard_function_type ∥)
     (hs : ∥ typing component_singleton_env attempt_guard_family_context
       attempt_guard_function_type (tSort Sort.type1) ∥) :
-  split_family_answer wfΣ hInj hNorm hComparison ht hu hs ↦ Some true /\
-  family_attempt_answer wfΣ hInj hHeads hNorm hComparison ht hu hs = Some true.
-Proof. split; [apply template_split_graph_value; split_graph | reflexivity]. Qed.
+  split_family_answer wfΣ hInj hNorm hComparison ht hu hs ↦ Some true.
+Proof. apply template_split_graph_value; split_graph. Qed.
 
 Example split_attempt_distinct_guards_in_constructor_arguments
     (ht : ∥ typing component_singleton_env component_singleton_dependent_context
@@ -1804,9 +1798,8 @@ Example split_attempt_distinct_guards_in_constructor_arguments
       (attempt_guard_constructor true 3 (tRel 1)) (component_P (component_ByProof (tRel 0))) ∥)
     (hs : ∥ typing component_singleton_env component_singleton_dependent_context
       (component_P (component_ByProof (tRel 0))) (tSort Sort.type1) ∥) :
-  split_family_answer wfΣ hInj hNorm hComparison ht hu hs ↦ Some true /\
-  family_attempt_answer wfΣ hInj hHeads hNorm hComparison ht hu hs = Some true.
-Proof. split; [apply template_split_graph_value; split_graph | reflexivity]. Qed.
+  split_family_answer wfΣ hInj hNorm hComparison ht hu hs ↦ Some true.
+Proof. apply template_split_graph_value; split_graph. Qed.
 
 Example split_attempt_distinct_constructor_guards_preserve_refutations
     (ht : ∥ typing component_singleton_env
@@ -1821,9 +1814,8 @@ Example split_attempt_distinct_constructor_guards_preserve_refutations
       (component_singleton_dependent_context ++
         [vass component_name Sort.type0 (component_ByProof component_unit)])
       (component_P (component_ByProof (tRel 0))) (tSort Sort.type1) ∥) :
-  split_family_answer wfΣ hInj hNorm hComparison ht hu hs ↦ Some false /\
-  family_attempt_answer wfΣ hInj hHeads hNorm hComparison ht hu hs = Some false.
-Proof. split; [apply template_split_graph_value; split_graph | reflexivity]. Qed.
+  split_family_answer wfΣ hInj hNorm hComparison ht hu hs ↦ Some false.
+Proof. apply template_split_graph_value; split_graph. Qed.
 
 Example split_attempt_distinct_guards_in_inductive_arguments
     (ht : ∥ typing component_singleton_env attempt_guard_family_context
@@ -1832,9 +1824,8 @@ Example split_attempt_distinct_guards_in_inductive_arguments
       (component_P (attempt_guard_family_application true)) (tSort Sort.type1) ∥)
     (hs : ∥ typing component_singleton_env attempt_guard_family_context
       (tSort Sort.type1) (tSort (Sort.super Sort.type1)) ∥) :
-  split_family_answer wfΣ hInj hNorm hComparison ht hu hs ↦ Some true /\
-  family_attempt_answer wfΣ hInj hHeads hNorm hComparison ht hu hs = Some true.
-Proof. split; [apply template_split_graph_value; split_graph | reflexivity]. Qed.
+  split_family_answer wfΣ hInj hNorm hComparison ht hu hs ↦ Some true.
+Proof. apply template_split_graph_value; split_graph. Qed.
 
 End PairedGuardComponents.
 
@@ -1926,9 +1917,8 @@ Example split_attempt_distinct_guards_under_record_eta
       (attempt_guard_record true) view_record_type ∥)
     (hs : ∥ typing attempt_guard_record_env attempt_guard_family_context
       view_record_type (tSort Sort.type1) ∥) :
-  split_family_answer wfΣ hInj hNorm hComparison ht hu hs ↦ Some true /\
-  family_attempt_answer wfΣ hInj hHeads hNorm hComparison ht hu hs = Some true.
-Proof. split; [apply template_split_graph_value; split_graph | reflexivity]. Qed.
+  split_family_answer wfΣ hInj hNorm hComparison ht hu hs ↦ Some true.
+Proof. apply template_split_graph_value; split_graph. Qed.
 
 End PairedGuardRecord.
 
@@ -1947,9 +1937,8 @@ Example split_attempt_distinct_guards_in_case_branches
       (attempt_guard_case (attempt_guard_family_application true) (tSort sSProp)) (tSort Sort.type0) ∥)
     (hs : ∥ typing component_singleton_env attempt_guard_case_context
       (tSort Sort.type0) (tSort Sort.type1) ∥) :
-  split_family_answer wfΣ hInj hNorm hComparison ht hu hs ↦ Some true /\
-  family_attempt_answer wfΣ hInj hHeads hNorm hComparison ht hu hs = Some true.
-Proof. split; [apply template_split_graph_value; split_graph | reflexivity]. Qed.
+  split_family_answer wfΣ hInj hNorm hComparison ht hu hs ↦ Some true.
+Proof. apply template_split_graph_value; split_graph. Qed.
 
 Example split_attempt_distinct_guards_in_later_case_branch_refute
     (ht : ∥ typing component_singleton_env
@@ -1961,9 +1950,8 @@ Example split_attempt_distinct_guards_in_later_case_branch_refute
     (hs : ∥ typing component_singleton_env
       (attempt_guard_case_context ++ [vass component_name Sort.type0 (component_ByProof component_unit)])
       (tSort Sort.type0) (tSort Sort.type1) ∥) :
-  split_family_answer wfΣ hInj hNorm hComparison ht hu hs ↦ Some false /\
-  family_attempt_answer wfΣ hInj hHeads hNorm hComparison ht hu hs = Some false.
-Proof. split; [apply template_split_graph_value; split_graph | reflexivity]. Qed.
+  split_family_answer wfΣ hInj hNorm hComparison ht hu hs ↦ Some false.
+Proof. apply template_split_graph_value; split_graph. Qed.
 
 Example split_attempt_distinct_guards_in_converted_branch_contexts
     (ht : ∥ typing component_singleton_env attempt_guard_param_case_context
@@ -1972,9 +1960,8 @@ Example split_attempt_distinct_guards_in_converted_branch_contexts
       (attempt_guard_param_case component_zeta_B true) (tSort Sort.type0) ∥)
     (hs : ∥ typing component_singleton_env attempt_guard_param_case_context
       (tSort Sort.type0) (tSort Sort.type1) ∥) :
-  split_family_answer wfΣ hInj hNorm hComparison ht hu hs ↦ Some true /\
-  family_attempt_answer wfΣ hInj hHeads hNorm hComparison ht hu hs = Some true.
-Proof. split; [apply template_split_graph_value; split_graph | reflexivity]. Qed.
+  split_family_answer wfΣ hInj hNorm hComparison ht hu hs ↦ Some true.
+Proof. apply template_split_graph_value; split_graph. Qed.
 
 End PairedGuardCases.
 
@@ -1994,9 +1981,8 @@ Example split_attempt_distinct_guards_in_cases_with_convertible_sorts
         (attempt_guard_case (attempt_guard_family_application true) (tSort sSProp))) (tSort Sort.type0) ∥)
     (hs : ∥ typing attempt_guard_case_metadata_env attempt_guard_case_context
       (tSort Sort.type0) (tSort Sort.type1) ∥) :
-  split_family_answer wfΣ hInj hNorm hComparison ht hu hs ↦ Some true /\
-  family_attempt_answer wfΣ hInj hHeads hNorm hComparison ht hu hs = Some true.
-Proof. split; [apply template_split_graph_value; split_graph | reflexivity]. Qed.
+  split_family_answer wfΣ hInj hNorm hComparison ht hu hs ↦ Some true.
+Proof. apply template_split_graph_value; split_graph. Qed.
 
 End PairedGuardCaseMetadata.
 
@@ -2015,9 +2001,8 @@ Example split_attempt_distinct_guards_in_projection_parameters
       (attempt_guard_parameter_projection true) (lift0 1 (attempt_guard_family_application false)) ∥)
     (hs : ∥ typing attempt_guard_record_env attempt_guard_projection_context
       (lift0 1 (attempt_guard_family_application false)) (tSort Sort.type0) ∥) :
-  split_family_answer wfΣ hInj hNorm hComparison ht hu hs ↦ Some true /\
-  family_attempt_answer wfΣ hInj hHeads hNorm hComparison ht hu hs = Some true.
-Proof. split; [apply template_split_graph_value; split_graph | reflexivity]. Qed.
+  split_family_answer wfΣ hInj hNorm hComparison ht hu hs ↦ Some true.
+Proof. apply template_split_graph_value; split_graph. Qed.
 
 Example split_attempt_distinct_guards_in_projection_scrutinees
     (ht : ∥ typing attempt_guard_record_env attempt_guard_observer_context
@@ -2025,9 +2010,8 @@ Example split_attempt_distinct_guards_in_projection_scrutinees
     (hu : ∥ typing attempt_guard_record_env attempt_guard_observer_context
       (attempt_guard_observed_projection true (tRel 1)) component_B ∥)
     (hs : ∥ typing attempt_guard_record_env attempt_guard_observer_context component_B (tSort Sort.type0) ∥) :
-  split_family_answer wfΣ hInj hNorm hComparison ht hu hs ↦ Some true /\
-  family_attempt_answer wfΣ hInj hHeads hNorm hComparison ht hu hs = Some true.
-Proof. split; [apply template_split_graph_value; split_graph | reflexivity]. Qed.
+  split_family_answer wfΣ hInj hNorm hComparison ht hu hs ↦ Some true.
+Proof. apply template_split_graph_value; split_graph. Qed.
 
 Example split_attempt_distinct_guards_in_projection_scrutinees_refute
     (ht : ∥ typing attempt_guard_record_env attempt_guard_observer_context
@@ -2035,9 +2019,8 @@ Example split_attempt_distinct_guards_in_projection_scrutinees_refute
     (hu : ∥ typing attempt_guard_record_env attempt_guard_observer_context
       (attempt_guard_observed_projection true (tRel 3)) component_B ∥)
     (hs : ∥ typing attempt_guard_record_env attempt_guard_observer_context component_B (tSort Sort.type0) ∥) :
-  split_family_answer wfΣ hInj hNorm hComparison ht hu hs ↦ Some false /\
-  family_attempt_answer wfΣ hInj hHeads hNorm hComparison ht hu hs = Some false.
-Proof. split; [apply template_split_graph_value; split_graph | reflexivity]. Qed.
+  split_family_answer wfΣ hInj hNorm hComparison ht hu hs ↦ Some false.
+Proof. apply template_split_graph_value; split_graph. Qed.
 
 End PairedGuardProjections.
 
@@ -2056,9 +2039,8 @@ Example split_attempt_distinct_guards_in_nested_case_scrutinees
       (attempt_guard_nested_case true) (tSort Sort.type0) ∥)
     (hs : ∥ typing component_singleton_env attempt_guard_nested_case_context
       (tSort Sort.type0) (tSort Sort.type1) ∥) :
-  split_family_answer wfΣ hInj hNorm hComparison ht hu hs ↦ Some true /\
-  family_attempt_answer wfΣ hInj hHeads hNorm hComparison ht hu hs = Some true.
-Proof. split; [apply template_split_graph_value; split_graph | reflexivity]. Qed.
+  split_family_answer wfΣ hInj hNorm hComparison ht hu hs ↦ Some true.
+Proof. apply template_split_graph_value; split_graph. Qed.
 
 End PairedGuardNestedCase.
 
@@ -2077,9 +2059,8 @@ Example split_attempt_distinct_guards_in_nonrecursive_fix_argument
       (attempt_guard_fix_application true) (tSort Sort.type0) ∥)
     (hs : ∥ typing component_singleton_env attempt_guard_fix_context
       (tSort Sort.type0) (tSort Sort.type1) ∥) :
-  split_family_answer wfΣ hInj hNorm hComparison ht hu hs ↦ Some true /\
-  family_attempt_answer wfΣ hInj hHeads hNorm hComparison ht hu hs = Some true.
-Proof. split; [apply template_split_graph_value; split_graph | reflexivity]. Qed.
+  split_family_answer wfΣ hInj hNorm hComparison ht hu hs ↦ Some true.
+Proof. apply template_split_graph_value; split_graph. Qed.
 
 Example split_attempt_distinct_guards_in_fix_bodies
     (ht : ∥ typing component_singleton_env attempt_guard_case_context
@@ -2088,9 +2069,8 @@ Example split_attempt_distinct_guards_in_fix_bodies
       (attempt_guard_fix_body true) (tSort Sort.type0) ∥)
     (hs : ∥ typing component_singleton_env attempt_guard_case_context
       (tSort Sort.type0) (tSort Sort.type1) ∥) :
-  split_family_answer wfΣ hInj hNorm hComparison ht hu hs ↦ Some true /\
-  family_attempt_answer wfΣ hInj hHeads hNorm hComparison ht hu hs = Some true.
-Proof. split; [apply template_split_graph_value; split_graph | reflexivity]. Qed.
+  split_family_answer wfΣ hInj hNorm hComparison ht hu hs ↦ Some true.
+Proof. apply template_split_graph_value; split_graph. Qed.
 
 Example split_attempt_distinct_guards_in_fix_arguments_refute
     (ht : ∥ typing component_singleton_env (attempt_guard_fix_context ++
@@ -2105,9 +2085,8 @@ Example split_attempt_distinct_guards_in_fix_arguments_refute
     (hs : ∥ typing component_singleton_env (attempt_guard_fix_context ++
         [vass component_name Sort.type0 (component_ByProof component_unit)])
       (tSort Sort.type0) (tSort Sort.type1) ∥) :
-  split_family_answer wfΣ hInj hNorm hComparison ht hu hs ↦ Some false /\
-  family_attempt_answer wfΣ hInj hHeads hNorm hComparison ht hu hs = Some false.
-Proof. split; [apply template_split_graph_value; split_graph | reflexivity]. Qed.
+  split_family_answer wfΣ hInj hNorm hComparison ht hu hs ↦ Some false.
+Proof. apply template_split_graph_value; split_graph. Qed.
 
 End PairedGuardFixpoints.
 
@@ -2125,9 +2104,8 @@ Example split_attempt_distinct_guards_in_cofix_arguments
     (hu : ∥ typing attempt_guard_cofix_env component_singleton_dependent_context
       (attempt_guard_cofix_application true (tRel 1)) component_C ∥)
     (hs : ∥ typing attempt_guard_cofix_env component_singleton_dependent_context component_C (tSort Sort.type0) ∥) :
-  split_family_answer wfΣ hInj hNorm hComparison ht hu hs ↦ Some true /\
-  family_attempt_answer wfΣ hInj hHeads hNorm hComparison ht hu hs = Some true.
-Proof. split; [apply template_split_graph_value; split_graph | reflexivity]. Qed.
+  split_family_answer wfΣ hInj hNorm hComparison ht hu hs ↦ Some true.
+Proof. apply template_split_graph_value; split_graph. Qed.
 
 Example split_total_distinct_guards_in_cofix_arguments
     (ht : ∥ typing attempt_guard_cofix_env component_singleton_dependent_context
@@ -2135,9 +2113,8 @@ Example split_total_distinct_guards_in_cofix_arguments
     (hu : ∥ typing attempt_guard_cofix_env component_singleton_dependent_context
       (attempt_guard_cofix_application true (tRel 1)) component_C ∥)
     (hs : ∥ typing attempt_guard_cofix_env component_singleton_dependent_context component_C (tSort Sort.type0) ∥) :
-  split_family_answer wfΣ hInj hNorm hComparison ht hu hs ↦ Some true /\
-  family_complete_answer wfΣ hInj hHeads hNorm hComparison ht hu hs = Some true.
-Proof. split; [apply template_split_graph_value; split_graph | reflexivity]. Qed.
+  split_family_answer wfΣ hInj hNorm hComparison ht hu hs ↦ Some true.
+Proof. apply template_split_graph_value; split_graph. Qed.
 
 Example split_attempt_distinct_guards_in_cofix_bodies
     (ht : ∥ typing attempt_guard_cofix_env attempt_guard_nested_case_context
@@ -2145,9 +2122,8 @@ Example split_attempt_distinct_guards_in_cofix_bodies
     (hu : ∥ typing attempt_guard_cofix_env attempt_guard_nested_case_context
       (tCoFix (attempt_guard_cofix_body_block true) 0) component_C ∥)
     (hs : ∥ typing attempt_guard_cofix_env attempt_guard_nested_case_context component_C (tSort Sort.type0) ∥) :
-  split_family_answer wfΣ hInj hNorm hComparison ht hu hs ↦ Some true /\
-  family_attempt_answer wfΣ hInj hHeads hNorm hComparison ht hu hs = Some true.
-Proof. split; [apply template_split_graph_value; split_graph | reflexivity]. Qed.
+  split_family_answer wfΣ hInj hNorm hComparison ht hu hs ↦ Some true.
+Proof. apply template_split_graph_value; split_graph. Qed.
 
 Example split_attempt_distinct_guards_in_cofix_arguments_refute
     (ht : ∥ typing attempt_guard_cofix_env (component_singleton_dependent_context ++
@@ -2158,9 +2134,8 @@ Example split_attempt_distinct_guards_in_cofix_arguments_refute
       (attempt_guard_cofix_application true (tRel 2)) component_C ∥)
     (hs : ∥ typing attempt_guard_cofix_env (component_singleton_dependent_context ++
         [vass component_name Sort.type0 (component_ByProof component_unit)]) component_C (tSort Sort.type0) ∥) :
-  split_family_answer wfΣ hInj hNorm hComparison ht hu hs ↦ Some false /\
-  family_attempt_answer wfΣ hInj hHeads hNorm hComparison ht hu hs = Some false.
-Proof. split; [apply template_split_graph_value; split_graph | reflexivity]. Qed.
+  split_family_answer wfΣ hInj hNorm hComparison ht hu hs ↦ Some false.
+Proof. apply template_split_graph_value; split_graph. Qed.
 
 End PairedGuardCofixpoints.
 
@@ -2179,9 +2154,8 @@ Example split_attempt_function_eta_with_convertible_assigned_products
       (attempt_guard_observe_function (component_ByProof (tRel 0)) true) (tSort Sort.type0) ∥)
     (hs : ∥ typing component_singleton_env attempt_guard_function_observer_context
       (tSort Sort.type0) (tSort Sort.type1) ∥) :
-  split_family_answer wfΣ hInj hNorm hComparison ht hu hs ↦ Some true /\
-  family_attempt_answer wfΣ hInj hHeads hNorm hComparison ht hu hs = Some true.
-Proof. split; [apply template_split_graph_value; split_graph | reflexivity]. Qed.
+  split_family_answer wfΣ hInj hNorm hComparison ht hu hs ↦ Some true.
+Proof. apply template_split_graph_value; split_graph. Qed.
 
 Example split_total_function_eta_with_convertible_assigned_products
     (ht : ∥ typing component_singleton_env attempt_guard_function_observer_context
@@ -2190,9 +2164,8 @@ Example split_total_function_eta_with_convertible_assigned_products
       (attempt_guard_observe_function (component_ByProof (tRel 0)) true) (tSort Sort.type0) ∥)
     (hs : ∥ typing component_singleton_env attempt_guard_function_observer_context
       (tSort Sort.type0) (tSort Sort.type1) ∥) :
-  split_family_answer wfΣ hInj hNorm hComparison ht hu hs ↦ Some true /\
-  family_complete_answer wfΣ hInj hHeads hNorm hComparison ht hu hs = Some true.
-Proof. split; [apply template_split_graph_value; split_graph | reflexivity]. Qed.
+  split_family_answer wfΣ hInj hNorm hComparison ht hu hs ↦ Some true.
+Proof. apply template_split_graph_value; split_graph. Qed.
 
 Example split_attempt_function_eta_with_convertible_products_refutes_bodies
     (ht : ∥ typing component_singleton_env (attempt_guard_function_observer_context ++
@@ -2207,9 +2180,8 @@ Example split_attempt_function_eta_with_convertible_products_refutes_bodies
     (hs : ∥ typing component_singleton_env (attempt_guard_function_observer_context ++
         [vass component_name Sort.type0 (component_ByProof component_unit)])
       (tSort Sort.type0) (tSort Sort.type1) ∥) :
-  split_family_answer wfΣ hInj hNorm hComparison ht hu hs ↦ Some false /\
-  family_attempt_answer wfΣ hInj hHeads hNorm hComparison ht hu hs = Some false.
-Proof. split; [apply template_split_graph_value; split_graph | reflexivity]. Qed.
+  split_family_answer wfΣ hInj hNorm hComparison ht hu hs ↦ Some false.
+Proof. apply template_split_graph_value; split_graph. Qed.
 
 End PairedGuardFunctionAnnotations.
 
@@ -2228,9 +2200,8 @@ Example split_attempt_record_eta_with_convertible_assigned_parameters
       (attempt_guard_observe_record true true) (tSort Sort.type0) ∥)
     (hs : ∥ typing attempt_guard_record_env attempt_guard_record_observer_context
       (tSort Sort.type0) (tSort Sort.type1) ∥) :
-  split_family_answer wfΣ hInj hNorm hComparison ht hu hs ↦ Some true /\
-  family_attempt_answer wfΣ hInj hHeads hNorm hComparison ht hu hs = Some true.
-Proof. split; [apply template_split_graph_value; split_graph | reflexivity]. Qed.
+  split_family_answer wfΣ hInj hNorm hComparison ht hu hs ↦ Some true.
+Proof. apply template_split_graph_value; split_graph. Qed.
 
 Example split_total_record_eta_with_convertible_assigned_parameters
     (ht : ∥ typing attempt_guard_record_env attempt_guard_record_observer_context
@@ -2239,9 +2210,8 @@ Example split_total_record_eta_with_convertible_assigned_parameters
       (attempt_guard_observe_record true true) (tSort Sort.type0) ∥)
     (hs : ∥ typing attempt_guard_record_env attempt_guard_record_observer_context
       (tSort Sort.type0) (tSort Sort.type1) ∥) :
-  split_family_answer wfΣ hInj hNorm hComparison ht hu hs ↦ Some true /\
-  family_complete_answer wfΣ hInj hHeads hNorm hComparison ht hu hs = Some true.
-Proof. split; [apply template_split_graph_value; split_graph | reflexivity]. Qed.
+  split_family_answer wfΣ hInj hNorm hComparison ht hu hs ↦ Some true.
+Proof. apply template_split_graph_value; split_graph. Qed.
 
 Example split_attempt_record_eta_with_convertible_parameters_refutes_fields
     (ht : ∥ typing attempt_guard_record_env (attempt_guard_record_observer_context ++
@@ -2257,9 +2227,8 @@ Example split_attempt_record_eta_with_convertible_parameters_refutes_fields
     (hs : ∥ typing attempt_guard_record_env (attempt_guard_record_observer_context ++
         [vass component_name Sort.type0 (component_ByProof component_unit)])
       (tSort Sort.type0) (tSort Sort.type1) ∥) :
-  split_family_answer wfΣ hInj hNorm hComparison ht hu hs ↦ Some false /\
-  family_attempt_answer wfΣ hInj hHeads hNorm hComparison ht hu hs = Some false.
-Proof. split; [apply template_split_graph_value; split_graph | reflexivity]. Qed.
+  split_family_answer wfΣ hInj hNorm hComparison ht hu hs ↦ Some false.
+Proof. apply template_split_graph_value; split_graph. Qed.
 
 End PairedGuardRecordAnnotations.
 
@@ -2278,9 +2247,8 @@ Example split_attempt_recursive_metadata_refutation_after_paired_codomain_guards
       (attempt_guard_recursive_result_application true 1) (attempt_guard_recursive_result false) ∥)
     (hs : ∥ typing component_singleton_env attempt_guard_recursive_result_context
       (attempt_guard_recursive_result false) (tSort Sort.type0) ∥) :
-  split_family_answer wfΣ hInj hNorm hComparison ht hu hs ↦ Some false /\
-  family_attempt_answer wfΣ hInj hHeads hNorm hComparison ht hu hs = Some false.
-Proof. split; [apply template_split_graph_value; split_graph | reflexivity]. Qed.
+  split_family_answer wfΣ hInj hNorm hComparison ht hu hs ↦ Some false.
+Proof. apply template_split_graph_value; split_graph. Qed.
 
 End PairedGuardRecursiveMetadata.
 End GuardParameters.

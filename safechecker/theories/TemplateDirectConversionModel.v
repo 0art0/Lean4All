@@ -12,7 +12,7 @@ From MetaRocq.Template Require Ast.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFoundations TemplateConversionSimulations TemplateConversionPartial
   TemplateConversionTwoContexts TemplateConversionBackend TemplateConversionEnvironmentModel
-  TemplateConversionSplitTotality TemplateStagedEnvironment TemplateStagedConversion TemplateStagedReduction TemplateStagedTotality.
+  TemplateConversionSplitTotality TemplateConversionSplitInferred TemplateStagedEnvironment TemplateStagedConversion TemplateStagedReduction TemplateStagedTotality.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool.
 Import TemplateConversionTranslation TemplateConversionEnvironment TemplateConversionGlobalSoundness
@@ -32,12 +32,20 @@ Class direct_conversion_contract {cf : checker_flags} {gc : GuardChecker} {pc : 
         (split_local (request_whnf (trans_local Γ) (trans A))) ↦ Some (trans H) /\
       ∥ typing Σ Γ H (tSort s) * cumulSpec0 typing Σ Γ Conv A H (tSort s) *
         TypingCertificates.whnf Σ Γ H ∥;
-  direct_model_conversion_total : forall Γ t u A B s,
-    ∥ typing Σ Γ t A ∥ -> ∥ typing Σ Γ u B ∥ -> ∥ typing Σ Γ A (tSort s) ∥ ->
+  direct_model_conversion_total : forall Γ t u A s,
+    ∥ typing Σ Γ t A ∥ -> ∥ typing Σ Γ u A ∥ -> ∥ typing Σ Γ A (tSort s) ∥ ->
     exists answer,
       @infer_template_backend_conversion declarations (template_universes Σ) backend
         (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
-      (answer = true <-> ∥ cumulSpec0 typing Σ Γ Conv t u A ∥)
+      (answer = true <-> ∥ cumulSpec0 typing Σ Γ Conv t u A ∥);
+  (** Two types of possibly different sorts, compared soundly (an inferred type
+      against an expected one, until the Cumul check of note 46 replaces it). *)
+  direct_model_types_total : forall Γ X Y a b,
+    typing Σ Γ X (tSort a) -> typing Σ Γ Y (tSort b) ->
+    exists answer,
+      @infer_template_backend_conversion declarations (template_universes Σ) backend
+        (trans_local Γ) (trans X) (trans Y) ↦ Some answer /\
+      (answer = true -> ∥ PCUICConversionChain.Chain Σ Γ X Y ∥)
 }.
 
 Lemma direct_model_head_total {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext}
@@ -55,13 +63,13 @@ Qed.
 
 Lemma direct_model_conversion_iff {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext}
     {declarations backend} (conversion : direct_conversion_contract Σ declarations backend)
-    {Γ t u A B s} (left : ∥ typing Σ Γ t A ∥) (right : ∥ typing Σ Γ u B ∥)
+    {Γ t u A s} (left : ∥ typing Σ Γ t A ∥) (right : ∥ typing Σ Γ u A ∥)
     (sorted : ∥ typing Σ Γ A (tSort s) ∥) :
   @infer_template_backend_conversion declarations (template_universes Σ) backend
     (trans_local Γ) (trans t) (trans u) ↦ Some true <->
   ∥ cumulSpec0 typing Σ Γ Conv t u A ∥.
 Proof.
-  destruct (@direct_model_conversion_total cf gc pc pst Σ declarations backend conversion _ _ _ _ _ _
+  destruct (@direct_model_conversion_total cf gc pc pst Σ declarations backend conversion _ _ _ _ _
     left right sorted) as [answer [computed correct]].
   split.
   - intro accepted. apply correct. assert (same : Some answer = Some true).
@@ -85,9 +93,11 @@ Proof.
     + exact (template_split_graph_value _ _ _ _ computed).
     + apply sq. split; [split; [|exact converted]|exact normal].
       exact (cumul_typing wfΣ _ Conv _ _ _ converted).2.
-  - intros Γ t u A B s left right sorted.
-    exact (infer_template_conversion_split_independent_total wfΣ hInj hHeads hNorm hComparison translated
+  - intros Γ t u A s left right sorted.
+    exact (infer_template_conversion_split_total wfΣ hInj hHeads hNorm hComparison translated
       left right sorted).
+  - intros Γ X Y a b hX hY.
+    exact (infer_template_conversion_split_types wfΣ hInj hHeads hNorm hComparison translated hX hY).
 Qed.
 
 Definition staged_direct_conversion_contract {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {retro : RetroknowledgeWellformed Σ}
@@ -105,9 +115,11 @@ Proof.
     + exact (staged_split_graph_value _ _ _ _ computed).
     + apply sq. split; [split; [|exact converted]|exact normal].
       exact (cumul_typing wfΣ _ Conv _ _ _ converted).2.
-  - intros Γ t u A B s left right sorted.
-    exact (infer_template_conversion_staged_independent_total wfΣ hInj hHeads hNorm hComparison ds translated
+  - intros Γ t u A s left right sorted.
+    exact (infer_template_conversion_staged_total wfΣ hInj hHeads hNorm hComparison ds translated
       left right sorted).
+  - intros Γ X Y a b hX hY.
+    exact (infer_template_conversion_staged_types wfΣ hInj hHeads hNorm hComparison ds translated hX hY).
 Qed.
 
 (** Reading an inductive signature does not confer constructor or elimination

@@ -2761,3 +2761,42 @@ Decision: the checker elaborates. A check at Cumul returns the Template elaborat
    Proved so far for the completeness of this pipeline: `raise_conversion` (`PCUICRaiseConversion.v`): if `Raise P A`, terms `x'', y''` at `P` and `x, y` at `A` with equal erasures satisfy `x'' ≡ y'' : P` iff `x ≡ y : A`. Its backward direction at a sort is injectivity of `tUp` under conversion, obtained from a chain raise, conversion, lower and `chain_conversion_at_sort`; it needs no new assumption. Also `raise_from_sort`, `raise_sorts_bound`, `raise_prod_source`, `raise_weakening`, `raise_prod_codomain`.
 
    Open (the main remaining obligation, note 45c (3)): eta-free elaboration. The value comparison runs on `trans t` at the join `J`, so the proof needs `t'' : P` with `trans P = J` and `trans t'' = trans t`. `raise_elaboration` does not give this (it eta-expands). The needed statement is an interpolation: from `t : T`, `t' : X`, `trans t' = trans t`, `Raise X P`, `Raise P T`, build `t''`. At a lambda or let the raise is pushed into the body; at a rigid head the raise from `X` to `T` is a chain or a top-level sort raise, so by antisymmetry of `Raise` the raise to `P` is too. The hard case is a beta-redex head, where the body's type is only related to `P` after substitution; the statement then has to be closed under substitution of the redex arguments.
+
+## 49. Interim types comparison in direct_check (decided, to review)
+
+Under the homogeneous contract of note 45c (1), `direct_conversion_contract`
+keeps `direct_model_conversion_total` for two terms of one type and gains
+`direct_model_types_total`: two types X : tSort a and Y : tSort b give a defined
+inferred comparison whose `true` answer yields a Chain X Y (soundness only).
+It is proved generically (`infer_template_conversion_backend_types` in
+TemplateConversionSplitInferred.v) by lifting both types with tUp to the join
+of a and b; when the sorts have no join, the inferred sorts lie in different
+families and the join of the inferred types answers false. direct_check uses
+it until the Cumul check of note 46 replaces it (step 5); completeness of the
+kernel stays blocked on that check, as note 45c (2) says.
+
+## 50. Split test fixtures: predicate contexts, and the PCUIC attempt halves
+
+Decision taken while fixing TemplateConversionSplitTests.v. The view case
+fixtures in PCUICSafeConversionViewTests.v were ill-typed under the current
+rules: their predicates and branches had empty pcontext and bcontext, while
+typing requires them to agree up to names with ind_predicate_context and the
+constructor's branch context, and view_case_scrutinee applied a Box whose
+parameter was a sort of the wrong level. The fixtures now carry the right
+contexts (and view_case_function_context binds the parameter), so the split
+checker answers every one of the 115 examples by its graph.
+
+The fixtures that case on the one field record view_record_ind are still
+vacuous in principle, since typing forbids matches on records; they only
+exercise the comparison and are kept as such.
+
+Thirty two examples (29 on family_attempt_answer, 3 on
+family_complete_answer, all from the paired guard section on) also asserted
+the legacy PCUIC attempt's answer by reflexivity. That answer does not reduce:
+reflexivity fails, and lazy and vm_compute both exceed 200 and 540 seconds on
+the first of them. No PCUIC attempt source changed since these examples were
+last edited, so the failure is older than this branch's work; it was hidden
+behind the earlier fixture failure. I dropped those PCUIC halves and kept the
+split halves, which are the checker under test. To revisit with the
+UntypedSafeChecker leftovers of step 7 if the PCUIC attempt is to stay
+executable.

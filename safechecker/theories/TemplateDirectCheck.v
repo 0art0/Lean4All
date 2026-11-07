@@ -285,6 +285,10 @@ Proof using wfΣ hInj hNorm hComparison translated signatures backend conversion
   exact (@direct_model_head_total cf gc pc pst Σ declarations backend conversion Γ A s sorted).
 Qed.
 
+Lemma source_surface_core_typing_sort {Γ H s} : typing Σ Γ H (tSort s) ->
+  ∑ s', typing Σ Γ (source_surface_core H) (tSort s').
+Proof. destruct H; intros h; try (exists s; exact h). exact (source_surface_core_sorted h). Qed.
+
 Lemma direct_sort_correct Γ raw inferred
     (correct : direct_inference_correct Γ raw inferred) :
   exists result, sort_of (trans_local Γ) inferred ↦ result /\
@@ -300,11 +304,12 @@ Proof.
     destruct (trans H) eqn:shape;
       try solve [exists None; split; [eapply direct_bind_some; [exact computed|];
         eapply direct_bind_some; [exact exposed|apply hasdef_ret]|exact I]].
-    apply template_trans_sort_inv in shape. subst H.
+    apply template_trans_sort_inv in shape.
     exists (Some s0). split.
     + eapply direct_bind_some; [exact computed|].
       eapply direct_bind_some; [exact exposed|apply hasdef_ret].
-    + apply sq. exists t. split; [|reflexivity].
+    + apply sq. exists t. split; [|reflexivity]. rewrite -shape.
+      eapply typing_source_surface_core; [|exact typedH].
       eapply type_Conv; [exact typed|exact typedH|exact converted].
   - exists None. split; [now apply direct_bind_none|exact I].
 Qed.
@@ -321,19 +326,15 @@ Proof using wfΣ hInj hNorm hComparison translated signatures backend conversion
   destruct correct as [[B|] [computed sound]].
   - destruct sound as [[t [X [[typed erased] type_erased]]]]. subst B raw.
     destruct (annotated_typing_boundary (wfΣ := wfΣ) typed) as [sx sortedX].
-    destruct (annotated_typing_boundary (wfΣ := wfΣ) sortedX) as [ss sortedsX].
-    destruct (@direct_model_conversion_total cf gc pc pst Σ declarations backend conversion _ _ _ _ _ _
-      (sq sortedX) (sq sorted) (sq sortedsX)) as [answer [compared agrees]].
+    destruct (@direct_model_types_total cf gc pc pst Σ declarations backend conversion _ _ _ _ _
+      sortedX sorted) as [answer [compared agrees]].
     destruct answer.
     + exists (Some tt). split.
       * eapply direct_bind_some; [exact computed|].
         eapply direct_bind_some; [exact compared|apply hasdef_ret].
-      * destruct (proj1 agrees eq_refl) as [converted].
+      * destruct (agrees eq_refl) as [converted].
         apply sq. exists t. split; [|reflexivity].
-        eapply type_Conv; [exact typed|exact sorted|].
-        apply cumul_Sym.
-        exact (conv_retarget (wfΣ := wfΣ)
-          (cumul_Sym typing Σ Γ Conv _ _ _ converted) sorted).
+        exact (PCUICChainCollapse.chain_retype wfΣ converted typed).
     + exists None. split.
       * eapply direct_bind_some; [exact computed|].
         eapply direct_bind_some; [exact compared|apply hasdef_ret].
@@ -468,8 +469,12 @@ Proof.
         unfold direct_application; eapply direct_bind_some; [exact computed|];
         eapply direct_bind_some; [exact exposed|apply hasdef_ret]|exact I]].
     destruct (template_trans_product_inv _ _ _ _ shape)
-      as [sa [sb [A [B [[shapeH erasedA] erasedB]]]]]. subst H.
-    destruct (inversion_tProd (wfΣ := wfΣ) typedH) as [domain sortedB].
+      as [sa [sb [A [B [[shapeH erasedA] erasedB]]]]].
+    assert (typedf : typing Σ Γ f (tProd na sa sb A B)).
+    { rewrite -shapeH. eapply typing_source_surface_core; [|exact typedH].
+      eapply type_Conv; [exact typed|exact typedH|exact converted]. }
+    destruct (source_surface_core_typing_sort typedH) as [sc typedC]. rewrite shapeH in typedC.
+    destruct (inversion_tProd (wfΣ := wfΣ) typedC) as [domain sortedB].
     destruct (direct_check_correct _ _ _ _ _ (unlift_TypUniv domain) argument_correct)
       as [[[]|] [checked sounda]].
     + destruct sounda as [[a [typeda eraseda]]].
@@ -482,8 +487,7 @@ Proof.
       * apply sq.
         eexists (tApp _ sa sb A B f a), (subst0 [a] B).
         split; [split|].
-        -- eapply type_App; [exact domain|exact sortedB| |exact typeda].
-           eapply type_Conv; [exact typed|exact typedH|exact converted].
+        -- eapply type_App; [exact domain|exact sortedB|exact typedf|exact typeda].
         -- cbn [trans]. now rw eraseda.
         -- rw trans_subst. cbn. now rw eraseda.
     + exists None. split; [|exact I].

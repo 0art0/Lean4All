@@ -322,6 +322,93 @@ Proof.
 Qed.
 
 End Homogeneous.
+
+(** Two types of possibly different sorts. When the sorts have a join, both
+    types are lifted to it and compared there; otherwise the inferred sorts
+    belong to different families, the join of the inferred types fails, and the
+    comparison answers false. Only soundness is claimed: this is the interim
+    comparison of an inferred type with an expected one, before the Cumul
+    check of note 46. *)
+Section Types.
+Import PCUICConversionChain PCUICArityRaise PCUICRaiseJoin PCUICChainCollapse PCUICConversionBoundary PartialFixpointGraph.
+
+Definition sort_family_of (s : sort) : nat :=
+ match s with sType _ => 0 | sProp => 1 | sSProp => 2 end.
+
+Lemma sort_join_family a b : sort_join a b = None -> sort_family_of a <> sort_family_of b.
+Proof. destruct a, b; cbn; congruence. Qed.
+
+Lemma sort_family_join a b : sort_family_of a <> sort_family_of b -> sort_join a b = None.
+Proof. destruct a, b; cbn; congruence. Qed.
+
+Lemma leq_sort_family φ a b : leq_sort φ a b -> sort_family_of a = sort_family_of b.
+Proof. destruct a, b; cbn; intros; first [reflexivity|contradiction]. Qed.
+
+Lemma eq_sort_family φ a b : compare_sort φ Conv a b -> sort_family_of a = sort_family_of b.
+Proof. destruct a, b; cbn; intros; first [reflexivity|contradiction]. Qed.
+
+Lemma sort_join_upper φ a b j : sort_join a b = Some j -> leq_sort φ a j × leq_sort φ b j.
+Proof.
+ destruct a, b; cbn; intros e; try discriminate; injection e as <-; cbn; split; try exact I.
+ - apply leq_universe_sup_l.
+ - apply leq_universe_sup_r.
+Qed.
+
+(** The inferred sort of a type has the family of its assigned sort. *)
+Lemma template_type_sort_head {Γ X a} (hX : typing Σ Γ X (tSort a)) :
+ ∑ SX h, graph body (split_local (request_infer (trans_local Γ) (trans X))) (Some (trans SX)) ×
+   (run (split_local (request_whnf (trans_local Γ) (trans SX))) ↦ Some (T.tSort h)) ×
+   sort_family_of h = sort_family_of a.
+Proof.
+ pose proof (wΓ := typing_wf_local hX).
+ destruct (template_backend_reader_full_total wfΣ hInj hHeads hNorm hComparison environment head_rule leaves X Γ (tSort a) hX)
+   as [X' [SX [[[[eX tX] rX] readX] _]]].
+ destruct (raise_to_sort wfΣ hNorm hInj wΓ (PCUICWfUniverses.typing_wf_sort wfΣ hX) rX) as [a1 [cXa la1]].
+ destruct (annotated_typing_boundary (wfΣ := wfΣ) tX) as [sX sortedX].
+ destruct (template_join_head Γ SX sX sortedX) as [H [sH [runH [hH [wH [nH cH]]]]]].
+ pose proof (cS := chain_trans (chain_sym cH) cXa).
+ pose proof (cls := chain_to_sort_head wfΣ hNorm hInj hH wH nH cS).
+ destruct H; try discriminate cls.
+ pose proof (e := eq_sort_family _ _ _ (chain_sorts wfΣ hNorm hInj wΓ (conv_boundary_Sort_wf hH) cS)).
+ exists SX, u. split; [exact readX|split; [exact runH|]].
+ rewrite e. exact (leq_sort_family _ _ _ la1).
+Qed.
+
+Theorem infer_template_conversion_backend_types {Γ X Y a b}
+ (hX : typing Σ Γ X (tSort a)) (hY : typing Σ Γ Y (tSort b)) :
+ exists answer,
+ infer_template_conversion_with run (trans_local Γ) (trans X) (trans Y) ↦ Some answer /\
+ (answer = true -> ∥ Chain Σ Γ X Y ∥).
+Proof.
+ pose proof (wΓ := typing_wf_local hX).
+ destruct (sort_join a b) as [j|] eqn:ej.
+ - destruct (sort_join_upper (global_ext_constraints Σ) _ _ _ ej) as [la lb].
+   pose proof (wj := sort_join_wf (PCUICWfUniverses.typing_wf_sort wfΣ hX) (PCUICWfUniverses.typing_wf_sort wfΣ hY) ej).
+   pose proof (hx := type_Up Σ Γ X a j hX wj la).
+   pose proof (hy := type_Up Σ Γ Y b j hY wj lb).
+   destruct (infer_template_conversion_backend_total (sq hx) (sq hy) (sq (type_Sort Σ Γ j wΓ wj)))
+     as [answer [computed agrees]].
+   exists answer. split; [exact computed|].
+   intros e. destruct (proj1 agrees e) as [converted]. apply sq.
+   exact (chain_raise hX wj la (chain_cons (j; converted)
+     (chain_lower hY wj lb (chain_nil Σ Γ Y)))).
+ - destruct (template_type_sort_head hX) as [SX [h [readX [runX fX]]]].
+   destruct (template_type_sort_head hY) as [SY [k [readY [runY fY]]]].
+   exists false. split; [|discriminate].
+   unfold infer_template_conversion_with.
+   eapply hasdef_bind with (w := Some (trans SX)); [apply template_backend_graph_value; exact readX|].
+   eapply hasdef_bind with (w := Some (trans SY)); [apply template_backend_graph_value; exact readY|].
+   eapply hasdef_bind with (w := Some None); [|apply hasdef_ret].
+   unfold template_join_with. refine (proj1 (PartialFixpoint.computational_pfix_graph_iff _ _ _) _).
+   unfold graph; apply orec_returns_graph; cbn [template_join_step].
+   eapply orec_returns_bind; [exact (o_lift_returns _ _ _ runX)|].
+   eapply orec_returns_bind; [exact (o_lift_returns _ _ _ runY)|].
+   cbv beta iota. cbn.
+   change (template_sort_join h k) with (sort_join h k).
+   rewrite (sort_family_join h k ltac:(rewrite fX fY; exact (sort_join_family _ _ ej))).
+   constructor.
+Qed.
+End Types.
 End Totality.
 
 Section Completed.
@@ -360,6 +447,17 @@ Corollary infer_template_conversion_split_defined {Γ t u A s}
 Proof.
  destruct (infer_template_conversion_split_total left right sorted) as [answer [[terminates result] agrees]].
  exact terminates.
+Qed.
+Theorem infer_template_conversion_split_types {Γ X Y a b}
+ (hX : typing Σ Γ X (tSort a)) (hY : typing Σ Γ Y (tSort b)) :
+ exists answer,
+ infer_template_conversion_split declarations universes (trans_local Γ) (trans X) (trans Y) ↦ Some answer /\
+ (answer = true -> ∥ PCUICConversionChain.Chain Σ Γ X Y ∥).
+Proof.
+ exact (infer_template_conversion_backend_types wfΣ hInj hHeads hNorm hComparison completed_view completed_head_rule
+   (template_split_completed_leaves wfΣ translated)
+   (fun Γ t u A s left right sorted => isconv_template_split_total wfΣ hInj hHeads hNorm hComparison translated left right sorted)
+   hX hY).
 Qed.
 End Completed.
 End TemplateConversionTwoContextsInferredTotal.

@@ -223,8 +223,9 @@ Context (normalize : normalization_function (Σ := view_record_env)).
 Definition view_case_info : case_info :=
   {| ci_ind := view_box_ind; ci_npar := 1; ci_relevance := Relevant |}.
 Definition view_case_predicate : predicate term :=
-  {| pparams := [tSort Sort.type0]; pindices := []; psort := Sort.type1;
-     puinst := []; pcontext := []; preturn := tSort Sort.type0 |}.
+  {| pparams := [tRel 2]; pindices := []; psort := Sort.type1;
+     puinst := []; pcontext := [vass view_name Sort.type1 (tInd view_box_ind [] [tRel 0])];
+     preturn := tSort Sort.type0 |}.
 
 (** Two matches agreeing on predicate and branches, whose scrutinees are
     STUCK applications differing in one argument. The scrutinee step cannot
@@ -233,7 +234,7 @@ Definition view_case_predicate : predicate term :=
     step settles it. Nothing is normalized. *)
 Definition view_case_scrutinee (a : term) :=
   tApp view_name Sort.type1 Sort.type1 (tSort Sort.type0)
-    (tInd view_box_ind [] [tSort Sort.type0]) (tRel 0) a.
+    (tInd view_box_ind [] [tRel 3]) (tRel 1) a.
 
 (** Two projections of the same field whose scrutinees are stuck applications
     differing in one argument. The projection congruence walks the stored
@@ -297,9 +298,15 @@ Definition view_case_record_info : case_info :=
   {| ci_ind := view_record_ind; ci_npar := 0; ci_relevance := Relevant |}.
 Definition view_case_record_predicate : predicate term :=
   {| pparams := []; pindices := []; psort := Sort.type1; puinst := [];
-     pcontext := []; preturn := tSort Sort.type0 |}.
+     pcontext := [vass view_name Sort.type1 view_record_type];
+     preturn := tSort Sort.type0 |}.
+(** A branch of the one-constructor, one-argument inductives below: its
+    context binds the constructor's argument, of type the parameter. *)
 Definition view_branch (body : term) : branch term :=
-  {| bcontext := []; bbody := body |}.
+  {| bcontext := [vass view_name Sort.type1 (tRel 0)]; bbody := body |}.
+(** A branch of the record's constructor, whose one field is a type. *)
+Definition view_record_branch (body : term) : branch term :=
+  {| bcontext := [vass view_name Sort.type1 (tSort Sort.type0)]; bbody := body |}.
 
 (** Two matches whose PREDICATES differ, in the one field a branch's type does
     not read: the indices. The walk over the parameters and indices compares
@@ -309,7 +316,9 @@ Definition view_idx_info : case_info :=
   {| ci_ind := view_idx_ind; ci_npar := 0; ci_relevance := Relevant |}.
 Definition view_idx_pred (ix : term) : predicate term :=
   {| pparams := []; pindices := [ix]; psort := Sort.type1; puinst := [];
-     pcontext := []; preturn := tSort Sort.type0 |}.
+     pcontext := [vass view_name Sort.type1 (tInd view_idx_ind [] [tRel 0]);
+                  vass view_name Sort.type1 (tSort Sort.type0)];
+     preturn := tSort Sort.type0 |}.
 
 (** Two matches whose predicates differ in their PARAMETERS and whose branch
     BODIES differ too. The branch types are related only because the return
@@ -355,7 +364,8 @@ Definition view_box_info : case_info :=
   {| ci_ind := view_box_ind; ci_npar := 1; ci_relevance := Relevant |}.
 Definition view_box_pred (a : term) : predicate term :=
   {| pparams := [a]; pindices := []; psort := Sort.type1; puinst := [];
-     pcontext := []; preturn := tSort Sort.type0 |}.
+     pcontext := [vass view_name Sort.type1 (tInd view_box_ind [] [tRel 0])];
+     preturn := tSort Sort.type0 |}.
 
 (** Two matches whose predicates differ in their RETURN, by a beta step. The
     return is the one field of a predicate that reaches a branch's type
@@ -364,13 +374,14 @@ Definition view_box_pred (a : term) : predicate term :=
     the right branch's body at the left's type across that conversion. *)
 Definition view_case_return_predicate (r : term) : predicate term :=
   {| pparams := []; pindices := []; psort := Sort.type0; puinst := [];
-     pcontext := []; preturn := r |}.
+     pcontext := [vass view_name Sort.type1 view_record_type]; preturn := r |}.
 (** These cases remain stuck while their recursively compared components grow
     under zeta. An arbitrary backend must remain unevaluated. *)
 Definition view_case_function_context : context :=
-  [vass view_name Sort.type1
+  [vass view_name Sort.type1 (tSort Sort.type0);
+   vass view_name Sort.type1
      (tProd view_name Sort.type1 Sort.type1 (tSort Sort.type0)
-       (tInd view_box_ind [] [tSort Sort.type0]));
+       (tInd view_box_ind [] [tRel 1]));
    vass view_name Sort.type1 (tSort Sort.type0)].
 
 Definition view_case_parameter_context : context :=
