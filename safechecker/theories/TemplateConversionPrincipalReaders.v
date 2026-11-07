@@ -367,8 +367,8 @@ End Reader.
 End TemplateConversionPrincipalReaderOrder.
 
 (** * [TemplateConversionPrincipalSources] *)
-From MetaRocq.PCUIC Require PCUICAnnotatedCumulTyping PCUICAnnotatedTypingUnique PCUICAlphaAdmissible PCUICConversionBoundary PCUICCtxInst PCUICClosedTyp PCUICWfUniverses PCUICSubstitution PCUICSubslet.
-From MetaRocq.PCUIC.Conversion Require PCUICProjectionRetyping PCUICNormalComparisonInduction.
+From MetaRocq.PCUIC Require PCUICAnnotatedCumulTyping PCUICAnnotatedTypingUnique PCUICAlphaAdmissible PCUICConversionBoundary PCUICCtxInst PCUICClosedTyp PCUICWfUniverses PCUICSubstitution PCUICSubslet PCUICConversionChain.
+From MetaRocq.PCUIC.Conversion Require PCUICProjectionRetyping PCUICNormalComparisonInduction PCUICChainCollapse.
 From MetaRocq.SafeChecker Require TemplateConversionSimulations TemplateFixpointCompleteness TemplateMetadataCompleteness TemplateElaborationCompleteness.
 From Stdlib Require ssrbool.
 Module TemplateConversionPrincipalSources.
@@ -427,6 +427,15 @@ Section Exposure.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hNorm : C.DeepNormalizationIn Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ).
 
+Lemma template_lagree_product_shape Γ na sa sb A B H :
+ PCUICChainCollapse.lagree (Σ := Σ) Γ (tProd na sa sb A B) H ->
+ {nb : aname & {sc : sort & {sd : sort & {D : term & {E : term & H = tProd nb sc sd D E}}}}}.
+Proof.
+ intro agree. depelim agree; [do 5 eexists; reflexivity|discriminate].
+Qed.
+
+(** Two types of one term are related by a [Chain] only, so the product
+    read off the inferred type is found through the chain's collapse. *)
 Lemma template_principal_product_exposure Γ f T na sa sb A B
  (inferred : typing Σ Γ f T) (typed : typing Σ Γ f (tProd na sa sb A B)) :
  {nb : aname & {sc : sort & {sd : sort & {D : term & {E : term &
@@ -437,39 +446,12 @@ Proof.
  pose proof (converted := template_query_conversion query).
  pose proof (normal := template_query_head_normal query).
  destruct (annotated_typing_boundary (wfΣ := wfΣ) typed) as [sp sortedP].
- pose proof (types := ComputationalSoundness.typing_types_comparison wfΣ typed inferred sortedP).
- pose proof (convertedP := conv_retarget (wfΣ := wfΣ) converted (cumul_typing wfΣ _ Conv _ _ _ types).2).
- assert (product_to_H : cumulSpec0 typing Σ Γ Conv (tProd na sa sb A B) (query_head query) (tSort sp)).
- { eapply cumul_Trans; [exact (typing_closed_context (wfΣ := wfΣ) typed)|exact types|exact convertedP]. }
- destruct (property1_product_left hInj Γ Conv na sa sb A B (query_head query) sp sx sp
-   (C.dn_whnf_prod Σ Γ na sa sb A B) normal sortedP
-   (cumul_typing wfΣ _ Conv _ _ _ converted).2 product_to_H)
-   as [nb [sc [sd [D [E [shape rest]]]]]].
+ pose proof (chain := PCUICConversionChain.chain_trans (typing_unique wfΣ Γ f _ _ typed inferred)
+   (PCUICConversionChain.chain_cons (existT sx converted) (PCUICConversionChain.chain_nil _ _ _))).
+ destruct (template_lagree_product_shape Γ na sa sb A B _
+   (PCUICChainCollapse.chain_lagree wfΣ hNorm hInj sortedP (C.dn_whnf_prod Σ Γ na sa sb A B) normal chain))
+   as [nb [sc [sd [D [E shape]]]]].
  exists nb, sc, sd, D, E. split.
- - rw -shape. exact (template_query_steps query).
- - rw -shape. eapply type_Conv; [exact inferred| |exact converted].
-   exact (cumul_typing wfΣ _ Conv _ _ _ converted).2.
-Qed.
-
-Lemma template_principal_inductive_exposure Γ c T ind u pars
- (inferred : typing Σ Γ c T) (typed : typing Σ Γ c (tInd ind u pars)) :
- {v : Instance.t & {args : list term &
- C.whred Σ Γ T (tInd ind v args) * typing Σ Γ c (tInd ind v args)}}.
-Proof.
- destruct (annotated_typing_boundary (wfΣ := wfΣ) inferred) as [sx sortedX].
- pose (query := template_query_of_typing wfΣ hNorm Γ T sx sortedX).
- pose proof (converted := template_query_conversion query).
- pose proof (normal := template_query_head_normal query).
- destruct (annotated_typing_boundary (wfΣ := wfΣ) typed) as [si sortedI].
- pose proof (types := ComputationalSoundness.typing_types_comparison wfΣ typed inferred sortedI).
- pose proof (convertedI := conv_retarget (wfΣ := wfΣ) converted (cumul_typing wfΣ _ Conv _ _ _ types).2).
- assert (ind_to_H : cumulSpec0 typing Σ Γ Conv (tInd ind u pars) (query_head query) (tSort si)).
- { eapply cumul_Trans; [exact (typing_closed_context (wfΣ := wfΣ) typed)|exact types|exact convertedI]. }
- destruct (property1_ind_left hInj Γ Conv ind u pars (query_head query) si sx si
-   (C.dn_whnf_ind Σ Γ ind u pars) normal sortedI
-   (cumul_typing wfΣ _ Conv _ _ _ converted).2 ind_to_H)
-   as [v [args [md [id [shape rest]]]]].
- exists v, args. split.
  - rw -shape. exact (template_query_steps query).
  - rw -shape. eapply type_Conv; [exact inferred| |exact converted].
    exact (cumul_typing wfΣ _ Conv _ _ _ converted).2.
@@ -480,73 +462,104 @@ Section Sources.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
  (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ).
 
-(** Every typed term of this reader grammar is its own principal source: the
-    sources follow inferred types, so no cache needs to be rewritten. *)
-Theorem template_principal_source_exists t (shape : template_principal_shape t) :
- forall Γ A, typing Σ Γ t A ->
- {T : term & template_principal_source (Σ := Σ) Γ t T * typing Σ Γ t T}.
+(** A reader model with no content: [template_model_reader] at this model
+    gives only the traces from principal types to certified types. *)
+Definition template_trace_model : template_reader_model (Σ := Σ).
 Proof.
- induction shape; intros Γ X typed.
- - destruct (typing_head_chain typed) as [T [canonical chain]]. depelim canonical.
-   exists (lift0 (S i) decl.(decl_type)). split.
+ unshelve econstructor.
+ 1-3: intros; exact True.
+ all: intros; exact I.
+Defined.
+
+Lemma template_principal_trace Γ f n A s (cert : C.certified_derivation Σ (C.nj_neutral Γ f n A s))
+ T (source : template_principal_source (Σ := Σ) Γ f T) : C.whred Σ Γ T A.
+Proof.
+ exact (projT1 (template_model_reader wfΣ hNorm hInj template_trace_model _ cert T source)).
+Qed.
+
+(** One application node over a principally sourced function. *)
+Lemma template_principal_app_source Γ na sa sb A B f a X
+ (typed : typing Σ Γ (tApp na sa sb A B f a) X)
+ (head : {T : term & template_principal_source (Σ := Σ) Γ f T * typing Σ Γ f T}) :
+ {T : term & template_principal_source (Σ := Σ) Γ (tApp na sa sb A B f a) T *
+   typing Σ Γ (tApp na sa sb A B f a) T}.
+Proof.
+ destruct head as [T [source inferred]].
+ destruct (inversion_App_parts typed) as [domain [codomain [function argument]]].
+ destruct (template_principal_product_exposure wfΣ hNorm hInj Γ f T na sa sb A B inferred function)
+   as [nb [sc [sd [D [E [exposed new_function]]]]]].
+ exists (subst0 [a] E). split.
+ - eapply principal_inferred_application; eassumption.
+ - pose proof (product := type_Prod Σ Γ na A B sa sb domain codomain).
+   destruct (PCUICChainCollapse.chain_product_collapse wfΣ hNorm hInj product
+     (typing_unique wfΣ Γ f _ _ function new_function)) as [_ codomains].
+   pose proof (applied := type_App Σ Γ f na A B sa sb a domain codomain function argument).
+   exact (PCUICChainCollapse.chain_retype wfΣ (codomains a argument) applied).
+Qed.
+
+Lemma template_principal_spine_source Γ h args X
+ (typed : typing Σ Γ (mkApps h args) X)
+ (head : forall Y, typing Σ Γ h Y -> {T : term & template_principal_source (Σ := Σ) Γ h T * typing Σ Γ h T}) :
+ {T : term & template_principal_source (Σ := Σ) Γ (mkApps h args) T * typing Σ Γ (mkApps h args) T}.
+Proof.
+ revert X typed. induction args as [|b args IH] using rev_ind; intros X typed.
+ - exact (head X typed).
+ - rewrite mkApps_app in typed |- *. destruct b as [na sa sb A B a]. cbn in typed |- *.
+   destruct (inversion_App_parts typed) as [_ [_ [function _]]].
+   exact (template_principal_app_source Γ na sa sb A B _ a X typed (IH _ function)).
+Qed.
+
+Definition template_principal_source_statement j (cert : C.certified_derivation Σ j) : Type :=
+ match j with
+ | C.nj_neutral Γ t _ A _ => typing Σ Γ t A ->
+     {T : term & template_principal_source (Σ := Σ) Γ t T * typing Σ Γ t T}
+ | _ => unit
+ end.
+
+(** Every neutral is its own principal source. The induction follows the
+    certificate, whose projection rule types the scrutinee at an inductive
+    type exactly, so the principal type of the scrutinee reduces to it. *)
+Theorem template_principal_source_exists j (cert : C.certified_derivation Σ j) :
+ template_principal_source_statement j cert.
+Proof.
+ induction cert; cbn [template_principal_source_statement] in *; try exact tt.
+ all: intro typed.
+ - exists (lift0 (S i) decl.(decl_type)). split.
    + apply principal_declaration. now apply declared_head_rel.
-   + exact (template_source_head_typing wfΣ typed (head_Rel Σ Γ i decl e)).
- - destruct (typing_head_chain typed) as [T [canonical chain]]. depelim canonical.
-   exists decl.(cst_type)@[u]. split.
+   + exact typed.
+ - exists decl.(cst_type)@[u]. split.
    + apply principal_declaration. now apply declared_head_const.
-   + exact (template_source_head_typing wfΣ typed (head_Const Σ Γ kn u decl d)).
- - destruct (inversion_App_parts typed) as [domain [codomain [function argument]]].
-   destruct (IHshape Γ _ function) as [T [source inferred]].
-   destruct (template_principal_product_exposure wfΣ hNorm hInj Γ f T na sa sb A B inferred function)
-     as [nb [sc [sd [D [E [exposed new_function]]]]]].
-   exists (subst0 [a] E). split.
-   + eapply principal_inferred_application; eassumption.
-   + (* the exposed product's codomain is convertible to the node's own *)
-     pose proof (product := type_Prod Σ Γ na A B sa sb domain codomain).
-     destruct (annotated_typing_boundary (wfΣ := wfΣ) new_function) as [sP sortedP].
-     assert (compatible : cumulSpec0 typing Σ Γ Conv (tProd nb sc sd D E)
-       (tProd na sa sb A B) (tSort (Sort.sort_of_product sa sb))).
-     { apply cumul_Sym. apply (ComputationalSoundness.chain_comparison_at_sort wfΣ);
-         [exact (typing_unique wfΣ Γ f _ _ function new_function)|exact product]. }
-     destruct (property1_product_injective hInj Γ na nb sa sc sb sd A D B E
-       _ _ _ product sortedP (cumul_Sym typing Σ Γ Conv _ _ _ compatible))
-       as [_ [_ [_ [_ [_ [_ codomains]]]]]].
-     pose proof (applied := type_App Σ Γ f na A B sa sb a domain codomain function argument).
-     assert (results : cumulSpec0 typing Σ Γ Conv (B{0 := a}) (E{0 := a}) (tSort sb)).
-     { exact (substitution_cumulSpec0_0 (wfΣ := wfΣ) (Γ' := [vass na sa A])
-         (subslet_ass_tip argument) (typing_wf_local codomain) codomains). }
-     exact (type_Conv Σ Γ _ _ _ _ applied (cumul_typing wfΣ _ Conv _ _ _ results).2 results).
- - destruct (annotated_projection_inversion typed)
-     as [md [id [cd [pd [declared [consistent [scrutinee rest]]]]]]].
-   destruct (IHshape Γ _ scrutinee) as [T [source inferred]].
-   destruct (template_principal_inductive_exposure wfΣ hNorm hInj Γ c T p.(proj_ind) u pars inferred scrutinee)
-     as [v [args [exposed new_scrutinee]]].
-   destruct (projection_retyping wfΣ hInj typed declared new_scrutinee) as [count retyped].
-   exists (subst0 (c :: List.rev args) pd.(proj_type)@[v]). split.
-   + eapply principal_projection; eassumption.
-   + exact retyped.
- - destruct (ComputationalSoundness.annotated_case_parts typed)
-     as [ps [md [id [declared [returned [scrutinee [side branches]]]]]]].
-   exists (PCUICNormalSyntax.case_result_type ci md id p p.(pindices) c). split.
-   + now apply principal_case.
-   + exact (template_source_head_typing wfΣ typed
-       (head_Case Σ Γ ci p c brs p.(pindices) md id declared eq_refl)).
- - destruct (typing_head_chain typed) as [T [canonical chain]]. depelim canonical.
-   exists decl.(dtype). split.
+   + exact typed.
+ - exists (B'{0 := a}). split; [|assumption].
+   destruct (IHcert2 (C.normal_derivation_typing Σ _ cert2)) as [T [source _]].
+   exact (principal_inferred_application Γ na sA sB A B f a T na' sA' sB' A' B' source
+     (template_principal_trace Γ f nf _ S cert2 T source)).
+ - destruct (IHcert4 (C.normal_derivation_typing Σ _ cert4)) as [T [source _]].
+   eexists. split; [|eassumption].
+   eapply principal_projection; [exact source| |eassumption|eassumption].
+   exact (template_principal_trace Γ c nc _ src cert4 T source).
+ - eexists. split.
+   + eapply principal_case. eassumption.
+   + eassumption.
+ - eexists. split.
+   + eapply principal_case. exact (C.ic_declared d).
+   + exact (C.ic_case_typing d).
+ - eexists. split.
+   + eapply principal_case. eassumption.
+   + eassumption.
+ - destruct (template_principal_spine_source Γ (tFix mfix idx) args A t) as [T rest];
+     [|exact (T; rest)].
+   intros Y fixtyped. exists decl.(dtype). split.
    + now apply principal_fix.
-   + exact (template_source_head_typing wfΣ typed (head_Fix Σ Γ ds idx decl e)).
- - destruct (typing_head_chain typed) as [T [canonical chain]]. depelim canonical.
-   exists decl.(dtype). split.
-   + now apply principal_cofix.
-   + exact (template_source_head_typing wfΣ typed (head_CoFix Σ Γ ds idx decl e)).
+   + exact (template_source_head_typing wfΣ fixtyped (head_Fix Σ Γ mfix idx decl e)).
+ - exact (IHcert1 (C.normal_derivation_typing Σ _ cert1)).
 Qed.
 
 Corollary template_neutral_principal_source Γ t n A s
  (cert : C.deep_neutral Σ Γ t n A s) :
  {T : term & template_principal_source (Σ := Σ) Γ t T * typing Σ Γ t T}.
 Proof.
- exact (template_principal_source_exists t (template_neutral_principal_shape _ cert)
-   Γ A (C.normal_derivation_typing Σ _ cert)).
+ exact (template_principal_source_exists _ cert (C.normal_derivation_typing Σ _ cert)).
 Qed.
 End Sources.
 End TemplateConversionPrincipalSources.
