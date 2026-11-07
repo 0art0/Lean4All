@@ -13,7 +13,7 @@ From MetaRocq.PCUIC.Typing Require PCUICContextConversionTyp PCUICClosedTyp.
 From MetaRocq.PCUIC.Conversion Require PCUICNormalCertificate PCUICNormalInjectivity.
 From MetaRocq.Template Require Ast.
 From MetaRocq.TemplatePCUIC Require PCUICToTemplate.
-From MetaRocq.SafeChecker Require TemplateConversion TemplateConversionFoundations TemplateConversionDirectTests TemplateConversionPartial TemplateConversionPartialProofs TemplateConversionTestFixtures TemplateConversionHeadRanks TemplateConversionPrincipalReaders PCUICCertifiedComparisonOrder PartialFixpointGraph.
+From MetaRocq.SafeChecker Require TemplateConversion TemplateConversionFoundations TemplateConversionDirectTests TemplateConversionPartial TemplateConversionPartialProofs TemplateConversionTestFixtures TemplateConversionHeadRanks TemplateConversionPrincipalReaders PCUICCertifiedComparisonOrder PartialFixpointGraph TemplateConversionSplitInferred.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 From Partial Require Partial PFix.
@@ -379,7 +379,7 @@ Import config BasicAst Universes.
 Import PCUICAst PCUICTyping PCUICWfUniverses.
 Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction.
 Import PCUICToTemplate.
-Import TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts TemplateConversionSplitTotality.TemplateConversionTwoContextsInferredTotal TemplateConversionTwoContextsTotalTests TemplateConversionDirectTests.TemplateConversionTypedTests TemplateConversionTestFixtures.TemplateConversionTransportFixtures.
+Import TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts TemplateConversionSplitInferred.TemplateConversionTwoContextsInferredTotal TemplateConversionTwoContextsTotalTests TemplateConversionDirectTests.TemplateConversionTypedTests TemplateConversionTestFixtures.TemplateConversionTransportFixtures.
 Import Util Partial.
 Import ssreflect.
 Set Default Goal Selector "!".
@@ -432,16 +432,9 @@ Example inferred_total_function_eta_computes :
      (sq typed_test_function_left) (sq inferred_total_eta_typed) (sq typed_test_function_sorted)) = Some true.
 Proof. lazy. reflexivity. Qed.
 
-(** The input typings are independent. The inferred types are a function
-    type and a sort, so rejection happens before value comparison. *)
-Example inferred_total_incompatible_types_compute :
- value (infer_template_conversion_split declarations universes (trans_local typed_test_function_context)
-   (trans (tRel 0)) (trans (tSort Sort.type0)))
-   (infer_template_conversion_split_defined wfΣ hInj hHeads hNorm hComparison translated
-     (sq typed_test_function_left)
-     (sq (type_Sort Σ typed_test_function_context Sort.type0 typed_test_function_context_wf (wf_sort_type0 Σ)))
-     (sq typed_test_function_sorted)) = Some false.
-Proof. lazy. reflexivity. Qed.
+(** Inputs of different types are outside the homogeneous contract
+    (TO_REVIEW note 45c (1)), so a function and a sort are no longer
+    compared here. *)
 End Tests.
 End TemplateConversionTwoContextsInferredTests.
 
@@ -639,24 +632,33 @@ Example split_cofix_blocks_keep_declared_types :
      (Ast.tCoFix (split_cofix_block (split_double_alias direct_C) (Ast.tConst direct_alias_kn [])) 0)) (Some true).
 Proof. split_graph. Qed.
 
+(** The join runs the split checker under guards, which the trace
+    certificates cannot cross; each guarded call is certified separately. *)
+Ltac split_join :=
+ unfold template_join_with; refine (proj1 (PartialFixpoint.computational_pfix_graph_iff _ _ _) _);
+ unfold graph; apply PartialFixpointGraph.orec_returns_graph; cbn [template_join_step];
+ repeat (eapply PartialFixpointGraph.orec_returns_bind;
+   [refine (TemplateConversionSplitInferred.TemplateConversionTwoContextsInferredTotal.o_lift_returns _ _ _ _); apply template_split_graph_value; split_graph|]; cbv beta iota);
+ cbn; constructor.
+
 Example split_inferred_entry_accepts :
  infer_template_conversion_split direct_env template_exact_universes []
    (Ast.mkApps direct_id [direct_true]) direct_true ↦ Some true.
 Proof.
- eapply template_split_infer_entry with (A := direct_B) (B := direct_B)
-   (s := subst_instance_sort [] Sort.type0) (r := subst_instance_sort [] Sort.type0) (agreement := true).
+ eapply template_split_infer_entry with (A := direct_B) (B := direct_B) (J := direct_B)
+   (sJ := subst_instance_sort [] Sort.type0).
  all: try solve [split_graph].
- apply template_split_graph_value. split_graph.
+ - split_join.
+ - apply template_split_graph_value. split_graph.
 Qed.
 
 Example split_inferred_entry_checks_types_before_values :
  infer_template_conversion_split direct_env template_exact_universes []
    direct_true (Ast.tSort Sort.type0) ↦ Some false.
 Proof.
- eapply template_split_infer_entry with (A := direct_B) (B := Ast.tSort (Sort.super Sort.type0))
-   (s := subst_instance_sort [] Sort.type0) (r := Sort.super (Sort.super Sort.type0)) (agreement := false).
+ eapply template_split_infer_entry_disjoint with (A := direct_B) (B := Ast.tSort (Sort.super Sort.type0)).
  all: try solve [split_graph].
- apply hasdef_ret.
+ split_join.
 Qed.
 End TemplateConversionTwoContextsTests.
 

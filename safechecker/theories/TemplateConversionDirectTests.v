@@ -202,7 +202,11 @@ Definition typed_test_beta_conversion :
   cumulSpec0 typing Σ typed_test_context Conv typed_test_beta (tRel 0) (tSort Sort.type0) :=
   cumul_beta typing Σ typed_test_context Conv typed_test_name (tSort Sort.type0) (tRel 0) (tRel 0)
     (tSort Sort.type0) (Sort.super Sort.type0) (Sort.super Sort.type0)
-    (typed_test_domain _ typed_test_context_wf) typed_test_beta_codomain typed_test_beta_body typed_test_left.
+    typed_test_name (tSort Sort.type0) (tSort Sort.type0) (Sort.super Sort.type0) (Sort.super Sort.type0)
+    (typed_test_domain _ typed_test_context_wf) typed_test_beta_codomain typed_test_beta_body typed_test_left
+    (type_Lambda Σ typed_test_context typed_test_name (tSort Sort.type0) (tRel 0) (tSort Sort.type0)
+      (Sort.super Sort.type0) (Sort.super Sort.type0)
+      (typed_test_domain _ typed_test_context_wf) typed_test_beta_codomain typed_test_beta_body).
 
 Context (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
   (hNorm : TypingCertificates.DeepNormalizationIn Σ)
