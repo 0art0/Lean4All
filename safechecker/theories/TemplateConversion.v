@@ -21,6 +21,8 @@ Local Open Scope type_scope.
 
 Record template_universe_comparison := {
   template_sort_compare : sort -> sort -> option bool;
+  (** [leq_sort], used only by checks up to cumulativity (ruling 26). *)
+  template_sort_leq : sort -> sort -> option bool;
   template_instance_compare : Instance.t -> Instance.t -> option bool;
   (** The primitive types registered by the environment; literals are typed
       by the constants recorded here. *)
@@ -54,9 +56,24 @@ Definition template_exact_universes : template_universe_comparison :=
  {| template_sort_compare := fun s s' =>
       if eqb s s' then Some true else
       match s,s' with Sort.sType _,Sort.sType _ => None | _,_ => Some false end;
+    template_sort_leq := fun s s' =>
+      if eqb s s' then Some true else
+      match s,s' with Sort.sType _,Sort.sType _ => None | _,_ => Some false end;
     template_instance_compare := fun u v => if eqb u v then Some true else None;
     template_retroknowledge := MetaRocq.Common.Environment.Retroknowledge.empty;
     template_quot_names := [] |}.
+
+(** [leq_sort] relates sorts of the same kind only, and Type sorts by
+    [leq_universe]. *)
+Definition template_prepared_leq_sort_dec p : forall s s',
+  {leq_sort (prepared_constraints p) s s'} + {~ leq_sort (prepared_constraints p) s s'}.
+Proof.
+  pose (compare := prepared_universe_leq_dec p). intros s s'.
+  destruct s, s'; cbn.
+  all: try (left; exact Logic.I).
+  all: try (right; exact (fun h => h)).
+  exact (compare _ _).
+Defined.
 
 (** Reuse the universe decisions of the certified checker. These operations
     consume only universe constraints, sorts and instances; they construct no
@@ -66,6 +83,8 @@ Definition template_prepared_universes (prepared : prepared_universes) (retro : 
   let compare := prepared_universe_eq_dec prepared in
   let compare_sort := eq_sort__dec compare in
   {| template_sort_compare := fun s t => Some (if compare_sort s t then true else false);
+     template_sort_leq := fun s t =>
+       Some (if template_prepared_leq_sort_dec prepared s t then true else false);
      template_instance_compare := fun u v =>
        Some (forallb2 (fun x y => if compare x y then true else false) u v);
      template_retroknowledge := retro;

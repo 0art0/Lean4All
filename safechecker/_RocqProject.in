@@ -106,6 +106,7 @@ theories/TemplateConversionDirectTests.v
 theories/TemplateConversionOrigins.v
 theories/TemplateConversionEnvironmentModel.v
 theories/TemplateConversionBackend.v
+theories/TemplateConversionCumul.v
 theories/TemplateConversionPartialProofs.v
 theories/TemplateConversionPrincipalReaders.v
 theories/TemplateConversionTestFixtures.v
