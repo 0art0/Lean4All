@@ -27,6 +27,31 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICChainCollapse PCUICErasureSim
 
 Set Default Goal Selector "!".
 
+(** The least common upper bound of two sorts of the same family. *)
+Definition sort_join (b a : sort) : option sort :=
+  match b, a with
+  | sType u, sType v => Some (sType (Universe.sup u v))
+  | sProp, sProp => Some sProp
+  | sSProp, sSProp => Some sSProp
+  | _, _ => None
+  end.
+
+Lemma leq_universe_sup_lub φ u u2 w : leq_universe φ u w -> leq_universe φ u2 w ->
+  leq_universe φ (Universe.sup u u2) w.
+Proof.
+  unfold leq_universe, leq0_universe. intros H1 H2 val0 Hv.
+  rewrite val_sup. specialize (H1 val0 Hv). specialize (H2 val0 Hv). lia.
+Qed.
+
+Lemma sort_join_lub φ a b c : leq_sort φ b c -> leq_sort φ a c ->
+  ∑ j, (sort_join b a = Some j) × leq_sort φ b j × leq_sort φ a j × leq_sort φ j c.
+Proof.
+  destruct a, b, c; cbn; intros lb la; try contradiction.
+  all: eexists; split; [reflexivity|]; repeat split.
+  all: try reflexivity.
+  all: first [apply leq_universe_sup_l|apply leq_universe_sup_r|now apply leq_universe_sup_lub].
+Qed.
+
 Section Raise.
 Context {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext).
 
@@ -216,6 +241,32 @@ Proof.
   exact (raise_substitution (Γ' := [vass na sA A]) (Δ := []) (s := [a])
     (subslet_ass_tip ha) r).
 Qed.
+
+(** Raises weaken. *)
+Lemma raise_weakening {Γ Γ' Γ'' X A} :
+  wf_local Σ (Γ ,,, Γ'') ->
+  Raise Σ (Γ ,,, Γ') X A ->
+  Raise Σ (Γ ,,, Γ'' ,,, lift_context #|Γ''| 0 Γ')
+    (lift #|Γ''| #|Γ'| X) (lift #|Γ''| #|Γ'| A).
+Proof.
+  intros hw r. remember (Γ ,,, Γ') as G eqn:eG. revert Γ' eG.
+  induction r as [G X A c|G X A a b c c' w l|G X A na sD sX D X' na' sD' sA D' A' c cd c' r IH];
+    intros Γ' ->.
+  - apply raise_chain. exact (chain_weakening wfΣ hw c).
+  - exact (raise_sort _ _ _ _ a b (chain_weakening wfΣ hw c) (chain_weakening wfΣ hw c') w l).
+  - eapply raise_prod;
+      [exact (chain_weakening wfΣ hw c)|exact (chain_weakening wfΣ hw cd)
+      |exact (chain_weakening wfΣ hw c')|].
+    specialize (IH (Γ' ,, vass na' sD' D') eq_refl).
+    rewrite lift_context_snoc in IH. cbn in IH. rewrite Nat.add_0_r in IH. exact IH.
+Qed.
+
+Lemma raise_weakening_vass {Γ na sD D X A} :
+  wf_local Σ (Γ ,, vass na sD D) ->
+  Raise Σ Γ X A -> Raise Σ (Γ ,, vass na sD D) (lift0 1 X) (lift0 1 A).
+Proof.
+  intros hw r. exact (raise_weakening (Γ' := []) (Γ'' := [vass na sD D]) hw r).
+Qed.
 End Elaboration.
 
 (** Inversions of [Raise] at a sort and at a product, through the
@@ -273,6 +324,21 @@ Proof.
   exact (raise_sort _ _ _ _ a s' c ch ws' ltac:(etransitivity; [exact la|exact l])).
 Qed.
 
+(** A raise out of a sort ends at a larger sort. *)
+Lemma raise_from_sort {Γ a A} : wf_local Σ Γ -> wf_sort Σ a ->
+  Raise Σ Γ (tSort a) A ->
+  ∑ c, Chain Σ Γ (tSort c) A × wf_sort Σ c × leq_sort (global_ext_constraints Σ) a c.
+Proof.
+  intros wΓ wa r. remember (tSort a) as S eqn:eS.
+  destruct r as [X A c|X A a0 b c c' w l|X A na sD sX D X' na' sD' sA D' A' c cd c' r];
+    subst X.
+  - exists a. split; [exact c|split; [exact wa|reflexivity]].
+  - exists b. split; [exact c'|split; [exact w|]].
+    pose proof (chain_sorts wΓ wa c) as e.
+    etransitivity; [|exact l]. now apply eq_leq_sort.
+  - exfalso. exact (chain_prod_sort_absurd wΓ wa (chain_sym c)).
+Qed.
+
 (** A raise between products: the domains are related by a chain, and the
     codomains by a raise at every argument. *)
 Lemma raise_prod_inv {Γ na sD sX D X na' sD' sA D' A s s'} :
@@ -306,6 +372,25 @@ Proof.
     eapply raise_chain_right; [exact (raise_substitution0 wfΣ hE' r)|].
     exact (c3 a hE').
 Qed.
+(** The codomains of a raise between products are related under the left
+    binder. *)
+Lemma raise_prod_codomain {Γ na sD sX D X na' sD' sA D' A s s'} :
+  typing Σ Γ (tProd na sD sX D X) (tSort s) ->
+  typing Σ Γ (tProd na' sD' sA D' A) (tSort s') ->
+  wf_local Σ (Γ ,, vass na sD D) ->
+  Raise Σ Γ (tProd na sD sX D X) (tProd na' sD' sA D' A) ->
+  Chain Σ Γ D' D × Raise Σ (Γ ,, vass na sD D) X A.
+Proof.
+  intros h h' hw r.
+  pose proof (raise_weakening_vass wfΣ hw r) as rw. cbn [lift] in rw.
+  pose proof (weakening Σ Γ [vass na sD D] _ _ wfΣ hw h) as hl.
+  pose proof (weakening Σ Γ [vass na sD D] _ _ wfΣ hw h') as hl'.
+  cbn [lift] in hl, hl'.
+  destruct (raise_prod_inv (Γ := Γ ,, vass na sD D) hl hl' rw) as [dom cod].
+  split; [exact (raise_prod_inv h h' r).1|].
+  specialize (cod (tRel 0)). rewrite !rel0_lift_subst in cod. apply cod.
+  exact (chain_retype wfΣ (chain_sym dom) (type_Rel Σ _ 0 (vass na sD D) hw eq_refl)).
+Qed.
 End RaiseInversion.
 
 Section RaiseTargets.
@@ -327,6 +412,38 @@ Proof.
     depelim la; [now repeat eexists|cbn in *; discriminate].
   - exfalso. exact (chain_prod_sort_absurd wfΣ hNorm hInj (typing_wf_local h) w (chain_sym c')).
   - pose proof (chain_lagree wfΣ hNorm hInj h hw ltac:(apply dn_whnf_prod) c) as la.
+    depelim la; [now repeat eexists|cbn in *; discriminate].
+Qed.
+
+(** Two sorts raised into the same type are below a common sort. *)
+Lemma raise_sorts_bound {Γ a b A} : wf_local Σ Γ -> wf_sort Σ a -> wf_sort Σ b ->
+  Raise Σ Γ (tSort a) A -> Raise Σ Γ (tSort b) A ->
+  ∑ c, Chain Σ Γ (tSort c) A × wf_sort Σ c ×
+    leq_sort (global_ext_constraints Σ) a c × leq_sort (global_ext_constraints Σ) b c.
+Proof.
+  intros wΓ wa wb ra rb.
+  destruct (raise_from_sort wfΣ hNorm hInj wΓ wa ra) as [c [ca [wc la]]].
+  destruct (raise_from_sort wfΣ hNorm hInj wΓ wb rb) as [d [cb [wd lb]]].
+  pose proof (chain_sorts wfΣ hNorm hInj wΓ wd (chain_trans cb (chain_sym ca))) as e.
+  exists c. split; [exact ca|split; [exact wc|split; [exact la|]]].
+  etransitivity; [exact lb|]. now apply eq_leq_sort.
+Qed.
+
+(** A weak head normal type raised from a product is a product. *)
+Lemma raise_prod_source {Γ H na sa sb A B s s0} :
+  typing Σ Γ (tProd na sa sb A B) (tSort s0) ->
+  typing Σ Γ H (tSort s) -> whnf Σ Γ H ->
+  Raise Σ Γ (tProd na sa sb A B) H ->
+  ∑ na' sa' sb' A' B', H = tProd na' sa' sb' A' B'.
+Proof.
+  intros hp h hw r. remember (tProd na sa sb A B) as Q eqn:eQ.
+  destruct r as [P Q c|P Q a b c c' w l|P Q nb sE sY E Y nb' sE' sB E' B' c cd c' r]; subst P.
+  - pose proof (chain_lagree wfΣ hNorm hInj h hw ltac:(apply dn_whnf_prod) (chain_sym c)) as la.
+    depelim la; [now repeat eexists|cbn in *; discriminate].
+  - exfalso. pose proof (chain_lagree wfΣ hNorm hInj hp ltac:(apply dn_whnf_prod)
+      ltac:(apply dn_whnf_sort) c) as la.
+    depelim la. cbn in *. discriminate.
+  - pose proof (chain_lagree wfΣ hNorm hInj h hw ltac:(apply dn_whnf_prod) (chain_sym c')) as la.
     depelim la; [now repeat eexists|cbn in *; discriminate].
 Qed.
 
