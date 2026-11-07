@@ -2846,3 +2846,44 @@ section now also takes the normalization assumption, already a parameter of
 every root. Callers supply `spine_unlifted` from their own typing facts or
 from a preceding positivity step; a caller that can meet a root lift must
 peel it first (ruling 27(a)).
+
+## 52. Direct positivity at lifted terms: totality, argument soundness, constructor shape
+
+(a) Totality (`TemplateDirectPositivityTotal.v`). The rank induction peels a
+root lift with `deep_type_up_peel`: either a smaller certificate of a term with
+the same erasure, or a step `A ~> A1` under the lift with a smaller
+certificate of `tUp s s' A1`; the unlifted analysis is the lemma
+`direct_positivity_unlifted_total`, parameterized by the product case and the
+step case. Typing the reduct of a lifted step uses
+`certified_head_derivation_computation`, which needs
+`DeclarativeComparisonInjectivity`; the `Peel` and `Total` sections and
+`direct_positivity_certificate` therefore carry `hComparison` (already among
+the kernel environment assumptions, `kernel_comparison`, so no new open
+assumption).
+
+(b) Argument soundness (`TemplateDirectPositivityCorrectness.v`). Every
+argument case first peels root lifts with `pos_arg_up`
+(`direct_positive_argument_peel`); the inductive and product inversions then
+read `source_surface_core t = t`, and the reduct case gets `spine_unlifted`
+from `typed_root_unlifted`.
+
+(c) Constructor soundness. `positive_cstr` has no rule through a lift (ruling
+27 (a) left the outer walks without one), while the Template check erases
+lifts, so soundness is false for a typed term such as
+`tUp Set Type1 (I)` with `I : Set` the block's inductive. Decision: no spec
+change. `direct_positive_constructor_sound` and the constructor half of the
+worker postcondition take `constructor_spine_shaped t` (products and lets
+ending in `tInd`), which `cstr_eq` gives for every declared constructor; it is
+preserved by codomains and by let substitution.
+`direct_positive_constructor_input` gained this component, supplied from the
+`shape` field of the constructor evidence. Adding `pos_up` (and the nested and
+comparison outer analogues) would be the alternative; it is conservative under
+`cstr_eq` but changes three judgments and their deciders.
+
+(d) Finding for step 5: `direct_erasure_typing`
+(`TemplateDirectCheckAcceptance.v`, from `typing t A`, `typing u B` and
+`trans t = trans u` derive `typing u A`) is false with explicit lifts:
+`t = tUp Set Type1 nat : Type1`, `u = nat : Set`, and `nat : Type1` is not
+derivable. Its users (`direct_erased_inference_accepts`, `direct_check_accepts`
+and the case acceptance files) are to be restated with the elaborations of
+note 46 when `direct_check` is wired to the Cumul backend.

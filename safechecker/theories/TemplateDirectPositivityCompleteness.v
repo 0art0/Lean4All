@@ -5,6 +5,8 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICPositivityReduction
   PCUICTelescopeWf PCUICAnnotatedSpine.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity.
+From MetaRocq.PCUIC.Conversion Require PCUICNormalCertificate.
+From MetaRocq.PCUIC Require PCUICConversionBoundary.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate PCUICToTemplateOccurrence.
 From MetaRocq.SafeChecker Require Import TemplateDirectPositivity TemplateDirectPositivityReduction
   TemplateConversionSimulations TemplateConversionFoundations TemplateConversionEnvironmentModel
@@ -17,6 +19,7 @@ Import TemplateConversionTranslation TemplateConversionSimulation.
 
 Section Completeness.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
+  (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ)
   {declarations : Ast.Env.global_declarations} (view : template_environment_view Σ declarations)
   (kn : kername) (md : mutual_inductive_body).
 Let worker := direct_positivity_body declarations kn (abstract_ind_instance md) (map ind_realargs md.(ind_bodies)).
@@ -66,7 +69,8 @@ Proof.
     eapply returns_call; [exact accepted|constructor]. }
   destruct (trans t) eqn:erased; try (apply orec_returns_graph; exact fallback).
   destruct (template_trans_product_inv _ _ _ _ erased) as [sa [sb [A [B [[shape left] right]]]]].
-  subst t. exfalso. exact (step_shape _ _ _ _ step).
+  exfalso. destruct t; cbn [source_surface_core] in shape; try discriminate shape;
+    exact (step_shape _ _ _ _ step).
 Qed.
 
 Lemma direct_positive_reduction_complete Γ t result (red : positivity_reduction Σ Γ t result) :
@@ -75,7 +79,7 @@ Lemma direct_positive_reduction_complete Γ t result (red : positivity_reduction
 Proof.
   induction red as [t|t u v reduction red ih]; intros T typed accepted; [exact accepted|].
   eapply direct_positive_step_complete; [exact reduction|exact typed|].
-  exact (ih _ (positivity_step_typing wfΣ hInj hHeads _ _ _ reduction _ typed).1 accepted).
+  exact (ih _ (positivity_step_typing wfΣ hInj hHeads hNorm _ _ _ reduction _ typed).1 accepted).
 Qed.
 
 Theorem direct_positive_argument_complete Γ t (positive : positive_cstr_arg Σ kn md Γ t) :
@@ -83,7 +87,8 @@ Theorem direct_positive_argument_complete Γ t (positive : positive_cstr_arg Σ 
 Proof.
   induction positive as
     [Γ ty free|Γ l ind idecl count free declared|Γ na s b ty ty' T positive ih|
-     Γ na sa sb ty ty' free positive ih|Γ ty ty' reduction positive ih]; intros result_type typed.
+     Γ na sa sb ty ty' free positive ih|Γ ty ty' reduction positive ih|Γ s s' ty positive ih];
+    intros result_type typed.
   - unfold graph, worker. cbn [direct_positivity_body].
     move/andP: free => [_ absent]. rw no_ind_occ_trans absent. constructor.
   - unfold graph, worker. cbn [direct_positivity_body].
@@ -91,7 +96,7 @@ Proof.
     pose proof (direct_positive_occurrence_complete Γ ind l idecl count free declared) as occurs.
     cbn [trans] in occurs |- *. destruct l; cbn in occurs |- *;
       rw occurs; constructor.
-  - pose proof (ih _ (positivity_step_typing wfΣ hInj hHeads _ _ _
+  - pose proof (ih _ (positivity_step_typing wfΣ hInj hHeads hNorm _ _ _
       (pos_zeta Σ Γ na s b ty ty' T) _ typed).1) as accepted.
     unfold graph, worker. cbn [direct_positivity_body].
     destruct (template_no_ind_occ kn (trans (tLetIn na s b ty ty' T))); [constructor|].
@@ -103,7 +108,8 @@ Proof.
     destruct (template_no_ind_occ kn (trans ty')); [constructor|].
     apply orec_returns_graph. eapply returns_call; [exact accepted|constructor].
   - eapply direct_positive_reduction_complete; [exact reduction|exact typed|].
-    exact (ih _ (positivity_reduction_typing wfΣ hInj hHeads _ _ _ reduction _ typed)).
+    exact (ih _ (positivity_reduction_typing wfΣ hInj hHeads hNorm _ _ _ reduction _ typed)).
+  - cbn [trans]. exact (ih _ (PCUICConversionBoundary.inversion_tUp typed).1).
 Qed.
 
 Theorem direct_positive_constructor_complete i Γ t (positive : positive_cstr Σ kn md i Γ t) :
@@ -113,7 +119,7 @@ Proof.
   - unfold graph, worker. cbn [direct_positivity_body].
     pose proof (direct_positive_conclusion_complete i Γ l free) as conclusion.
     cbn [trans] in conclusion |- *. destruct l; cbn in conclusion |- *; rw conclusion; constructor.
-  - pose proof (ih _ (positivity_step_typing wfΣ hInj hHeads _ _ _
+  - pose proof (ih _ (positivity_step_typing wfΣ hInj hHeads hNorm _ _ _
       (pos_zeta Σ Γ na s b ty ty' T) _ typed).1) as accepted.
     unfold graph, worker. cbn [direct_positivity_body trans]. rw -(trans_subst ty' [b] 0).
     apply orec_returns_graph. eapply returns_call; [exact accepted|constructor].

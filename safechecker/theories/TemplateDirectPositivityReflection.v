@@ -85,6 +85,18 @@ Proof.
   - exact (typed_spine_head_not_lift wfΣ hInj hNorm typed ltac:(discriminate)).
 Qed.
 
+Lemma typed_root_unlifted {Γ t T} :
+  typing Σ Γ t T -> match t with tUp _ _ _ => False | _ => True end -> spine_unlifted t.
+Proof.
+  intros typed root. unfold spine_unlifted.
+  destruct (decompose_app t) as [h l] eqn:spine. cbn [fst].
+  rw (decompose_app_inv spine) in typed root.
+  destruct h; try exact I.
+  destruct l as [|a l].
+  - exact root.
+  - exact (typed_spine_head_not_lift wfΣ hInj hNorm typed ltac:(discriminate)).
+Qed.
+
 Lemma direct_positive_fix_progress Γ ds idx args T raw
   (typed : typing Σ Γ (mkApps (tFix ds idx) args) T)
   (recurse : forall n a raw,
