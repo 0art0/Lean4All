@@ -42,7 +42,7 @@ Separate Extraction nte_run nte_cases nnc_cases nte_native_run nte_native_cases 
  uniform_wrong_count uniform_out_of_bounds uniform_zero_count
  uniform_conservative_box uniform_limited_nesting uniform_nested_core_run uniform_direct_core_run
  nested_env_nested_container nested_env_dead_capture
- nested_nonuniform_good nested_nonuniform_bad nested_nonuniform_generic nested_nonuniform_safe_environment nested_nonuniform_bad_generic_environment nested_nonuniform_good_generic_environment nested_nonuniform_safe_generic_environment.
+ nested_nonuniform_generic nested_nonuniform_bad_generic_environment nested_nonuniform_good_generic_environment nested_nonuniform_safe_generic_environment.
 '''
     if args.environment_only:
         extraction = '''From Stdlib Require Import Extraction ExtrOCamlInt63 ExtrOCamlFloats ExtrOCamlPString.
@@ -55,7 +55,7 @@ Separate Extraction nested_env_run nested_env_positive nested_env_repeated neste
  uniform_wrong_count uniform_out_of_bounds uniform_zero_count
  uniform_conservative_box uniform_limited_nesting uniform_nested_core_run uniform_direct_core_run
  nested_env_nested_container nested_env_dead_capture
- nested_nonuniform_good nested_nonuniform_bad nested_nonuniform_generic nested_nonuniform_safe_environment nested_nonuniform_bad_generic_environment nested_nonuniform_good_generic_environment nested_nonuniform_safe_generic_environment.
+ nested_nonuniform_generic nested_nonuniform_bad_generic_environment nested_nonuniform_good_generic_environment nested_nonuniform_safe_generic_environment.
 '''
     if args.model_environments:
         extraction = extraction.replace("Separate Extraction", "From MetaRocq.SetModel Require Import NestedGenericMaterialCapturesTests.\nSeparate Extraction")
@@ -75,10 +75,12 @@ Separate Extraction nested_env_run nested_env_positive nested_env_repeated neste
     harness_source = ("let () = NestedKernelEnvironmentSmoke.run ()\n" if args.environment_only
                       else (root / "safechecker/tests/NestedPositivitySmoke.ml").read_text())
     if args.model_environments:
-        for label, fixture in [("phantom fixed recursive value", "ngm_public_environment"),
-                               ("beta-dependent recursive value", "ngm_beta_public_environment"),
-                               ("neutral projection capture", "ngp_public_environment")]:
-            harness_source += (f"let () = NestedKernelEnvironmentSmoke.check \"{label}\" true "
+        # rc_notin exclusions: a recursive constructor argument is captured as a
+        # uniform parameter of an inner nested container (paper, pos_arg_is_nested).
+        for label, fixture in [("phantom fixed recursive value rejected (rc_notin)", "ngm_public_environment"),
+                               ("beta-dependent recursive value rejected (rc_notin)", "ngm_beta_public_environment"),
+                               ("neutral projection capture rejected (rc_notin)", "ngp_public_environment")]:
+            harness_source += (f"let () = NestedKernelEnvironmentSmoke.check \"{label}\" false "
                                f"(TemplateNestedKernelTests.nested_env_run NestedGenericMaterialCapturesTests.{fixture})\n")
         harness_source += "let () = if !NestedKernelEnvironmentSmoke.failures <> 0 then failwith \"model environment checks failed\"\n"
     (work / "NestedPositivitySmoke.ml").write_text(harness_source)

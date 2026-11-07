@@ -75,8 +75,11 @@ Example ngm_material_is_nonrecursive :
 Proof. constructor. Qed.
 End Copy.
 
-(** The corresponding source nested block remains accepted by the public
-    checker: the extra capture is not an acceptance restriction. *)
+(** The corresponding source nested block is rejected by the public kernel:
+    the recursive argument [y] is captured as a uniform parameter of the inner
+    nested container, which the [rc_notin] condition excludes (as the paper's
+    [pos_arg_is_nested] does). It remains a model-side material-capture
+    fixture. *)
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateNestedKernelTests.
 Definition ngm_outer_constructor :=

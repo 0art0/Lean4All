@@ -1384,11 +1384,24 @@ Requires were rewritten to the merged concept files (for example
 `TemplateNestedKernelEnvironment` is now `TemplateNestedKernel`). The public
 nested kernel upstream records uniform prefixes (`ind_npars_rec`) and bounds
 nested opening by them; the branch's filtered public kernel was not
-reapplied. Caveat (observed after the rebase): the upstream public kernel
-still accepts `nested_nonuniform_bad` and the typed search accepts
-`nnc_unsafe_specialization`, because the actual nonuniform suffix is
-substituted rather than checked generically. The tests now record this as a
-known limitation; the typed-generic environment policy rejects it. `nested_kernel_environment_typed_policy` is now stated for the
+reapplied. The soundness gap observed after the first rebase (the public
+kernel accepted `nested_nonuniform_bad` and the typed search accepted
+`nnc_unsafe_specialization`, because the actual nonuniform suffix was
+substituted when a container was opened) is fixed upstream by `679ddfc41`
+("keep nonuniform container parameters abstract"); the branch was rebased
+again onto it. `npa_nested`/`cpa_nested` now check the opened constructors in
+`Γ ,,, nested_open_context u container nrec args` with
+`nested_constructor_instance u (nested_open_arguments container nrec args)
+abstracted`: only the first `nrec` (uniform) parameters are substituted, the
+nonuniform ones are context variables. Both the public kernel and the typed
+checker reject `nested_nonuniform_bad` / `nnc_unsafe_specialization` again,
+and the tests expect rejection. The set model must rely on nonuniform
+container parameters being abstract in the opened constructors; this matches
+PLDI §3.1 / Appendix E, where only uniform parameters are substituted. The
+duplicated fixtures and counterexample were deduplicated in favour of
+upstream's (`TemplateNestedKernelTests`, `TemplateNestedNonuniformCounterexample`);
+`TemplateNestedKernelNonuniformTests` keeps only the typed-generic policy
+requests. `nested_kernel_environment_typed_policy` is now stated for the
 explicit composition `typed_generic_kernel_environment` (public kernel followed
 by the typed-generic filter); there is no separate ordinary fast path to
 account for in item 1 below.
@@ -1399,14 +1412,33 @@ The untyped generic worker (`TemplateNestedGenericPositivitySoundness`,
 `generic_validate_and_compile`) depended on the raw untyped abstraction that
 upstream deleted, so it was dropped; the typed-generic chain is the maintained
 one. `TemplateNestedNonuniformCounterexample` now runs its two queries through
-the typed checker: it accepts the unsafe specialization (recorded) and rejects
-the generic parameter. The upstream public kernel also rejects the three
+the typed checker: it rejects both the unsafe specialization and the generic
+parameter.
+
+Adaptations to `679ddfc41`: `nfe_open` (`NestedPositivityExpansion`) now
+records child expansions in `Γ ,,, nested_open_context u container nrec args`
+with instance `nested_constructor_instance u (nested_open_arguments container
+nrec args) abstracted`, mirroring `cpa_nested`; `NestedCopyCaptures`
+(`nco_constructors`, `nested_copy_child_expansion`) follows that shape, with
+the new lemmas `nested_open_context_assumptions` and
+`nested_open_context_scoped`. The typed-generic checker keeps the
+full-substitution opening through local copies
+(`nested_generic_exhaustive_{constructors,prefixes,open,argument_body}_with`
+in `TemplateNestedPositivityTypedGeneric` and the raw judgments
+`nested_generic_raw_{argument,constructor}_using` in its soundness file):
+its constructor search already closes the nonuniform parameters under a
+product (`nested_template_generic_source`), so substituting all actual
+parameters into that source still leaves nonuniform parameters abstract,
+which is what `gpa_nested` expects. The upstream open-context path would
+only check a weakening of the same term. The upstream public kernel rejects the three
 `--model-environments` fixtures of `NestedGenericMaterialCapturesTests`
 (`ngm_public_environment`, `ngm_beta_public_environment`,
-`ngp_public_environment`; the harness still expects acceptance). Their
-nested arguments capture constructor-local variables, so the likely cause is
-the new `rc_notin` check (not yet confirmed); if so, their comment "the extra
-capture is not an acceptance restriction" no longer holds upstream.
+`ngp_public_environment`), and the harness now expects rejection. Confirmed
+cause: the `rc_notin` capture gate. After opening `outer tree`, the recursive
+binder (`y : tree`, resp. `c : capsule tree`) is passed as a uniform parameter
+of an inner nested container; the paper's `pos_arg_is_nested` rejects this
+too. Rocq accepts them, a known incompleteness (no induction-induction). The
+model does not rely on their public acceptance.
 
 For step 2 (capture feasibility): `npa_nested`/`cpa_nested` now carry the
 checker-enforced premise `nested_capture_free Σ Γ (tInd ind u args)` (the

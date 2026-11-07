@@ -11,13 +11,64 @@ From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
+(** Raw judgments for the generic checker. They coincide with
+    [nested_raw_argument_using] except at nested openings, where the generic
+    constructor search already closes the nonuniform parameters under a
+    product ([nested_template_generic_source]), so the full parameter
+    substitution keeps the nonuniform actual parameters abstract. *)
+Section GenericRawJudgments.
+Context (declarations : Ast.Env.global_declarations) (kn : kername)
+ (instance : Instance.t) (arities : list nat).
+Context (abstraction : inductive -> inductive -> Ast.Env.mutual_inductive_body -> nat -> Ast.term -> Ast.term -> Type).
+Inductive nested_generic_raw_argument_using : list nested_template_head -> list bool -> nat -> Ast.term -> Type :=
+| ngr_closed heads rec depth t : nested_template_absent kn depth t -> nested_generic_raw_argument_using heads rec depth t
+| ngr_product heads rec depth na A B : nested_template_absent kn depth A ->
+ nested_generic_raw_argument_using heads (nested_template_recursive declarations A :: rec) (S depth) B -> nested_generic_raw_argument_using heads rec depth (Ast.tProd na A B)
+| ngr_let heads rec depth na b A B : nested_generic_raw_argument_using heads rec depth (Ast.subst0 [b] B) ->
+ nested_generic_raw_argument_using heads rec depth (Ast.tLetIn na b A B)
+| ngr_head heads rec depth t ind u args : AstUtils.decompose_app t = (Ast.tInd ind u,args) ->
+ In (ind,u) heads -> forallb (nested_template_absent kn depth) args -> nested_generic_raw_argument_using heads rec depth t
+| ngr_recursive heads rec depth t args ind u : AstUtils.decompose_app t = (Ast.tInd ind u,args) ->
+ direct_positive_occurrence kn instance arities t -> forallb (nested_template_absent kn depth) args ->
+ nested_generic_raw_argument_using heads rec depth t
+| ngr_reduction heads rec depth t next : nested_template_reduct declarations t = Some next ->
+ nested_generic_raw_argument_using heads rec depth next -> nested_generic_raw_argument_using heads rec depth t
+| ngr_nested heads rec depth t ind u args md body marker nrec :
+ AstUtils.decompose_app t = (Ast.tInd ind u,args) ->
+ template_inductive declarations ind = Some (md,body) ->
+ nested_raw_open_valid kn depth ind u args md body ->
+ nested_template_capture_free rec 0 (Ast.mkApps (Ast.tInd ind u) args) ->
+ nested_template_freshb declarations kn marker heads args
+   (map (nested_template_source ind md) body.(Ast.Env.ind_ctors)) ->
+ In nrec (seq (nested_template_prefix kn (firstn md.(Ast.Env.ind_npars) args))
+   (S (nested_template_uniform_bound md) - nested_template_prefix kn (firstn md.(Ast.Env.ind_npars) args))) ->
+ All (fun source => ∑ abstracted,
+   abstraction ind (mkInd marker 0) md nrec source abstracted *
+   nested_generic_raw_constructor_using ((mkInd marker 0,u)::heads) rec depth (mkInd marker 0) u true
+     (Ast.subst0 (List.rev (firstn md.(Ast.Env.ind_npars) args)) (subst_instance u abstracted)))
+   (map (nested_template_source ind md) body.(Ast.Env.ind_ctors)) ->
+ nested_generic_raw_argument_using heads rec depth t
+with nested_generic_raw_constructor_using : list nested_template_head -> list bool -> nat -> inductive -> Instance.t -> bool -> Ast.term -> Type :=
+| ngrc_conclusion heads rec depth head u reduce t args :
+ AstUtils.decompose_app t = (Ast.tInd head u,args) ->
+ forallb (nested_template_absent kn depth) args -> nested_generic_raw_constructor_using heads rec depth head u reduce t
+| ngrc_product heads rec depth head u reduce na A B : nested_generic_raw_argument_using heads rec depth A ->
+ nested_generic_raw_constructor_using heads (nested_template_recursive declarations A :: rec) (S depth) head u reduce B ->
+ nested_generic_raw_constructor_using heads rec depth head u reduce (Ast.tProd na A B)
+| ngrc_let heads rec depth head u reduce na b A B :
+ nested_generic_raw_constructor_using heads rec depth head u reduce (Ast.subst0 [b] B) ->
+ nested_generic_raw_constructor_using heads rec depth head u reduce (Ast.tLetIn na b A B)
+| ngrc_reduction heads rec depth head u t next : nested_template_reduct declarations t = Some next ->
+ nested_generic_raw_constructor_using heads rec depth head u true next -> nested_generic_raw_constructor_using heads rec depth head u true t.
+End GenericRawJudgments.
+
 Definition nested_typed_generic_abstraction declarations environment ind marker md nrec source output :=
  ∑ abstracted, nested_typed_constructor_abstraction declarations environment ind marker md nrec source abstracted *
    (output = nested_template_generic_source md nrec abstracted).
 Definition nested_typed_generic_raw_argument declarations constraints kn instance arities :=
- nested_raw_argument_using declarations kn instance arities(nested_typed_generic_abstraction declarations constraints).
+ nested_generic_raw_argument_using declarations kn instance arities(nested_typed_generic_abstraction declarations constraints).
 Definition nested_typed_generic_raw_constructor declarations constraints kn instance arities :=
- nested_raw_constructor_using declarations kn instance arities(nested_typed_generic_abstraction declarations constraints).
+ nested_generic_raw_constructor_using declarations kn instance arities(nested_typed_generic_abstraction declarations constraints).
 Definition nested_typed_generic_raw_post declarations constraints kn instance arities q : nested_template_response q -> Prop :=
  match q with
  |nt_argument heads bound rec depth t=>fun accepted=>accepted=true->squash(nested_typed_generic_raw_argument declarations constraints kn instance arities heads rec depth t)
@@ -88,10 +139,10 @@ Lemma nested_typed_generic_constructors_sound heads bound rec depth ind marker u
  (nested_typed_generic_raw_fields declarations constraints kn instance arities heads rec depth ind marker u md nrec actual sources ->
    orec_ind_step q(fun _=>True)post(k true)) ->
  orec_ind_step q(fun _=>True)post
-   (orec_bind(nested_exhaustive_constructors_with search heads bound rec depth ind marker u md nrec actual sources)k).
+   (orec_bind(nested_generic_exhaustive_constructors_with search heads bound rec depth ind marker u md nrec actual sources)k).
 Proof.
  revert k. induction sources as [|source sources ih]; intros k failed accepted;
- cbn[nested_exhaustive_constructors_with orec_bind].
+ cbn[nested_generic_exhaustive_constructors_with orec_bind].
  - apply accepted. constructor.
  - apply nested_ind_bind_assoc. apply nested_typed_generic_field_sound;[exact failed|].
    intros output abstracted positive. apply ih;[exact failed|]. intros rest.
@@ -105,10 +156,10 @@ Lemma nested_typed_generic_prefixes_sound heads bound rec depth ind marker u md 
  (forall nrec, In nrec candidates -> nested_typed_generic_raw_fields declarations constraints kn instance arities heads rec depth ind marker u md nrec actual sources ->
    orec_ind_step q (fun _ => True) post (k true)) ->
  orec_ind_step q (fun _ => True) post
-   (orec_bind (nested_exhaustive_prefixes_with search heads bound rec depth ind marker u md actual sources candidates) k).
+   (orec_bind (nested_generic_exhaustive_prefixes_with search heads bound rec depth ind marker u md actual sources candidates) k).
 Proof.
  revert k. induction candidates as [|nrec candidates ih]; intros k failed accepted;
- cbn [nested_exhaustive_prefixes_with orec_bind].
+ cbn [nested_generic_exhaustive_prefixes_with orec_bind].
  - exact failed.
  - apply nested_ind_bind_assoc. apply nested_typed_generic_constructors_sound.
    + apply ih; [exact failed|]. intros n member fields. apply (accepted n); [now right|exact fields].
@@ -117,9 +168,9 @@ Qed.
 Lemma nested_typed_generic_open_sound heads bound rec depth t ind u args
  (shape : AstUtils.decompose_app t = (Ast.tInd ind u,args)) :
  orec_ind_step (nt_argument heads bound rec depth t) (fun _ => True) post
-   (nested_exhaustive_open_with declarations kn search heads bound rec depth ind u args).
+   (nested_generic_exhaustive_open_with declarations kn search heads bound rec depth ind u args).
 Proof.
- unfold nested_exhaustive_open_with.
+ unfold nested_generic_exhaustive_open_with.
  destruct (template_inductive declarations ind) as [[md body]|] eqn:found;
  [|cbn [orec_ind_step post nested_typed_generic_raw_post]; intro impossible; discriminate].
  fold (nested_raw_open_valid kn depth ind u args md body).
@@ -133,16 +184,16 @@ Proof.
  intros marker fresh. apply nested_ind_bind_return. apply nested_typed_generic_prefixes_sound.
  - cbn [orec_ind_step post nested_typed_generic_raw_post]. intro impossible. discriminate.
  - intros nrec candidate fields. cbn [orec_ind_step post nested_typed_generic_raw_post]. intros _. apply sq.
-   eapply nrp_nested; eassumption.
+   eapply ngr_nested; eassumption.
 Qed.
 
 Lemma nested_typed_generic_worker_sound : funind worker (fun _ => True) post.
 Proof.
  intros q _. destruct q.
- - unfold worker, nested_typed_generic_body, nested_exhaustive_argument_body_with.
+ - unfold worker, nested_typed_generic_body, nested_generic_exhaustive_argument_body_with.
  fold search.
    destruct (nested_template_absent kn depth t) eqn:absent.
-   + cbn [orec_ind_step post nested_typed_generic_raw_post]. intros _. apply sq. now apply nrp_closed.
+   + cbn [orec_ind_step post nested_typed_generic_raw_post]. intros _. apply sq. now apply ngr_closed.
    + assert (reduce : orec_ind_step (nt_argument heads bound rec depth t) (fun _ => True) post
        (match nested_inspection_reduct declarations kn heads t with
         | Some next => nested_template_call (nt_argument heads bound rec depth next) o_ret
@@ -150,7 +201,7 @@ Proof.
      { destruct (nested_inspection_reduct declarations kn heads t) as [next|] eqn:step; [pose proof (nested_inspection_reduct_selected _ _ _ _ _ step)|];
        cbn [nested_template_call orec_ind_step post nested_typed_generic_raw_post].
        - split; [exact I|]. intros result checked accepted. destruct (checked accepted) as [proof].
-         apply sq. eapply nrp_reduction; eassumption.
+         apply sq. eapply ngr_reduction; eassumption.
        - intro impossible. discriminate. }
      assert (fallback : orec_ind_step (nt_argument heads bound rec depth t) (fun _ => True) post
        (let '(head,args) := AstUtils.decompose_app t in
@@ -159,24 +210,24 @@ Proof.
           if existsb (fun h => eqb h (ind,u)) heads then o_ret (forallb (nested_template_absent kn depth) args)
           else if eqb ind.(inductive_mind) kn then o_ret (direct_positive_occurrence kn instance arities t &&
             forallb (nested_template_absent kn depth) args)
-          else nested_exhaustive_open_with declarations kn search heads bound rec depth ind u args
+          else nested_generic_exhaustive_open_with declarations kn search heads bound rec depth ind u args
         | _ => match nested_inspection_reduct declarations kn heads t with
           | Some next => nested_template_call (nt_argument heads bound rec depth next) o_ret
           | None => o_ret false end end)).
      { destruct (AstUtils.decompose_app t) as [head args] eqn:shape.
        destruct head; try exact reduce.
        destruct (existsb (fun h => eqb h (ind,u)) heads) eqn:member.
-       - cbn [orec_ind_step post nested_typed_generic_raw_post]. intros free. apply sq. eapply nrp_head; [exact shape| |exact free].
+       - cbn [orec_ind_step post nested_typed_generic_raw_post]. intros free. apply sq. eapply ngr_head; [exact shape| |exact free].
          apply existsb_exists in member as [h [present same]]. apply eqb_eq in same. now subst h.
        - destruct (eqb ind.(inductive_mind) kn).
          + cbn [orec_ind_step post nested_typed_generic_raw_post]. intros accepted.
-           apply andb_and in accepted as [recursive free]. apply sq. eapply nrp_recursive; eassumption.
+           apply andb_and in accepted as [recursive free]. apply sq. eapply ngr_recursive; eassumption.
          + now apply nested_typed_generic_open_sound. }
      destruct t; try exact fallback.
      * destruct (nested_template_absent kn depth t1) eqn:domain;
          cbn [nested_template_call orec_ind_step post nested_typed_generic_raw_post]; [|intro impossible; discriminate].
        split; [exact I|]. intros result checked accepted. destruct (checked accepted) as [positive].
-       apply sq. now apply nrp_product.
+       apply sq. now apply ngr_product.
  - unfold worker, nested_typed_generic_body, nested_template_constructor_body.
    assert (reduct : orec_ind_step (nt_constructor heads bound rec depth head u reduce t) (fun _ => True) post
     (if reduce then match nested_inspection_reduct declarations kn heads t with
@@ -186,7 +237,7 @@ Proof.
      destruct (nested_inspection_reduct declarations kn heads t) as [next|] eqn:step; [pose proof (nested_inspection_reduct_selected _ _ _ _ _ step)|];
        cbn [nested_template_call orec_ind_step post nested_typed_generic_raw_post]; [|intro impossible; discriminate].
      split; [exact I|]. intros result checked accepted. destruct (checked accepted) as [positive].
-     apply sq. eapply nrc_reduction; eassumption. }
+     apply sq. eapply ngrc_reduction; eassumption. }
    assert (fallback : orec_ind_step (nt_constructor heads bound rec depth head u reduce t) (fun _ => True) post
      (let '(h,args) := AstUtils.decompose_app t in
       if match h with Ast.tInd i v => eqb i head && eqb v u &&
@@ -199,14 +250,14 @@ Proof.
        [|exact reduct].
      apply andb_and in checks as [both free]. apply andb_and in both as [same instance_same].
      apply eqb_eq in same. apply eqb_eq in instance_same. subst ind u0.
-     cbn [orec_ind_step post nested_typed_generic_raw_post]. intros _. apply sq. eapply nrc_conclusion; eassumption. }
+     cbn [orec_ind_step post nested_typed_generic_raw_post]. intros _. apply sq. eapply ngrc_conclusion; eassumption. }
    destruct t; try exact fallback.
    + cbn [nested_template_call orec_ind_step post nested_typed_generic_raw_post]. split; [exact I|].
      intros [|] checked; [|intro impossible; discriminate]. destruct (checked eq_refl) as [domain].
      split; [exact I|]. intros result checked_body accepted. destruct (checked_body accepted) as [body].
-     apply sq. now apply nrc_product.
+     apply sq. now apply ngrc_product.
    + cbn [nested_template_call orec_ind_step post nested_typed_generic_raw_post]. split; [exact I|].
-     intros result checked accepted. destruct (checked accepted) as [body]. apply sq. now apply nrc_let.
+     intros result checked accepted. destruct (checked accepted) as [body]. apply sq. now apply ngrc_let.
  - exact I.
  - exact I.
  - unfold worker,nested_typed_generic_body.

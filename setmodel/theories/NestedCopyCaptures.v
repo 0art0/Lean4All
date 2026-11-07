@@ -7,12 +7,49 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICClosed PCUICOnFreeVars PCUICClosedTyp
  PCUICGuardSpecification PCUICCaseInstantiation PCUICWeakeningEnvTyp.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp PCUICLiftSubst.
 From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySyntax PCUICNestedPositivityTransport.
 From MetaRocq.SetModel Require Import NestedPositivityExpansion NestedExpansionNumbering NestedCapturePruning NestedCaptureOpening NestedCaptureMinimality NestedCaptureNonrecursive.
 From MetaRocq.SetModel Require Export NestedCaptureSourceScope.
 From Stdlib Require Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
+
+Lemma nested_assumption_context_All Γ : assumption_context Γ -> All (fun d => d.(decl_body) = None) Γ.
+Proof.
+ induction Γ as [|d Γ IH]; intro h; constructor.
+ - inversion h; subst; reflexivity.
+ - apply IH. inversion h; assumption.
+Qed.
+Lemma nested_open_context_assumptions u container nrec args :
+ All (fun d => d.(decl_body) = None) (nested_open_context u container nrec args).
+Proof.
+ unfold nested_open_context. apply nested_assumption_context_All, assumption_context_subst_ctx.
+ pose proof (nested_assumption_context_All _ (assumption_context_smash_nil container.(ind_params))) as smashed.
+ apply (All_firstn (n := container.(ind_npars) - nrec)) in smashed.
+ move: smashed. generalize (firstn (container.(ind_npars) - nrec) (smash_context [] container.(ind_params))) as L.
+ induction 1 as [|d Δ none rest IH]; cbn; [constructor|].
+ destruct d as [na [b|] ty sd]; cbn in *; [discriminate|]. constructor. exact IH.
+Qed.
+Lemma nested_open_context_scoped {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect}
+ (Σ : global_env_ext) (wfΣ : wf Σ) ind container body u nrec args n :
+ declared_inductive Σ ind container body -> container.(ind_npars) = context_assumptions container.(ind_params) ->
+ nrec <= container.(ind_npars) -> nrec <= #|args| -> forallb (closedn n) args ->
+ closedn_ctx n (nested_open_context u container nrec args).
+Proof.
+ intros declared parameters prefix enough closed.
+ have params_scope : closedn_ctx 0 (smash_context [] container.(ind_params)).
+ { apply closedn_ctx_spec. apply (closed_smash_context_unfold 0 _).
+   apply closedn_ctx_spec. exact (declared_inductive_closed_params (wfΣ := wfΣ) declared). }
+ rw -(firstn_skipn (container.(ind_npars) - nrec) (smash_context [] container.(ind_params))) in params_scope.
+ change (firstn ?k ?l ++ skipn ?k ?l) with (skipn k l ,,, firstn k l) in params_scope.
+ rw closedn_ctx_app in params_scope. move/andP: params_scope=> [_ top].
+ rw length_skipn smash_context_length -parameters in top.
+ unfold nested_open_context.
+ replace n with (n + 0) by lia. apply closedn_ctx_subst.
+ - rw closedn_subst_instance_context List.length_rev length_firstn (Nat.min_l _ _ enough).
+   eapply closedn_ctx_upwards; [exact top|]. cbn. lia.
+ - rw forallb_rev. apply All_forallb, All_firstn, forallb_All. exact closed.
+Qed.
 
 Section Origins.
 Context {cf : checker_flags} {gc : GuardChecker}
@@ -40,9 +77,10 @@ Record nested_copy_origin (copy : nested_numbered_copy) := {
      (smash_context [] nco_block.(ind_params))
      (nested_constructor_source copy.(nncopy_ind).(inductive_mind) nco_block nco_body cd) abstracted *
    nested_container_expansion Σ owner md ((copy.(nncopy_marker),copy.(nncopy_instance))::nco_heads)
-     nco_context copy.(nncopy_marker) copy.(nncopy_instance)
+     (nco_context ,,, nested_open_context copy.(nncopy_instance) nco_block nco_uniform copy.(nncopy_arguments))
+     copy.(nncopy_marker) copy.(nncopy_instance)
      (nested_constructor_instance copy.(nncopy_instance)
-       (firstn nco_block.(ind_npars) copy.(nncopy_arguments)) abstracted)
+       (nested_open_arguments nco_block nco_uniform copy.(nncopy_arguments)) abstracted)
      (nested_numbered_constructor_erase child))%type nco_body.(ind_ctors) copy.(nncopy_constructors)
 }.
 
@@ -80,6 +118,20 @@ Proof.
    + inversion numbering; subst.
      cbn [nested_numbered_field_copies].
      pose proof (nested_copy_sources_scoped Σ wfΣ _ _ _ _ declared zero parameters count) as sources_scope.
+     have enough : container.(ind_npars) <= #|args|.
+     { rw count (nested_declared_inductive_arity (wfΣ := wfΣ) _ _ _ _ declared) -parameters. cbn. lia. }
+     have open_length : #|firstn container.(ind_npars) args| = #|nested_open_arguments container nrec args|.
+     { rw nested_open_arguments_length //. rw length_firstn. lia. }
+     have open_assumptions : All (fun d => d.(decl_body) = None) (Γ ,,, nested_open_context u container nrec args).
+     { apply All_app_inv; [|exact assumptions]. apply nested_open_context_assumptions. }
+     have open_scope : closedn_ctx 0 (Γ ,,, nested_open_context u container nrec args).
+     { rw closedn_ctx_app. apply/andP; split; [exact context_scope|].
+       eapply nested_open_context_scoped; [exact wfΣ|exact declared|exact parameters|exact prefix|lia|].
+       move: closed => /= closed. exact closed. }
+     have open_closed : forallb (closedn #|Γ ,,, nested_open_context u container nrec args|)
+       (nested_open_arguments container nrec args).
+     { rw app_context_length nested_open_context_length //.
+       apply nested_open_arguments_closed. move: closed => /= closed. exact closed. }
      (* Traverse source constructors and their numbered expansions together. *)
      assert (children_origins : forall cds cs,
        All (fun cd => closedn #|firstn container.(ind_npars) args|
@@ -90,8 +142,8 @@ Proof.
            (firstn nrec (to_extended_list (smash_context [] container.(ind_params))))
            (smash_context [] container.(ind_params))
            (nested_constructor_source ind.(inductive_mind) container body cd) abstracted *
-         nested_container_expansion Σ owner md ((marker,u)::heads) Γ marker u
-           (nested_constructor_instance u (firstn container.(ind_npars) args) abstracted) child)%type cds cs ->
+         nested_container_expansion Σ owner md ((marker,u)::heads) (Γ ,,, nested_open_context u container nrec args) marker u
+           (nested_constructor_instance u (nested_open_arguments container nrec args) abstracted) child)%type cds cs ->
        forall start numbered, nested_constructors_numbering (((marker,u),next)::bindings) start cs numbered ->
        (All2 (fun cd child => ∑ abstracted,
          (closedn #|firstn container.(ind_npars) args| abstracted = true) *
@@ -100,8 +152,8 @@ Proof.
            (firstn nrec (to_extended_list (smash_context [] container.(ind_params))))
            (smash_context [] container.(ind_params))
            (nested_constructor_source ind.(inductive_mind) container body cd) abstracted *
-         nested_container_expansion Σ owner md ((marker,u)::heads) Γ marker u
-           (nested_constructor_instance u (firstn container.(ind_npars) args) abstracted)
+         nested_container_expansion Σ owner md ((marker,u)::heads) (Γ ,,, nested_open_context u container nrec args) marker u
+           (nested_constructor_instance u (nested_open_arguments container nrec args) abstracted)
            (nested_numbered_constructor_erase child))%type cds numbered *
         All (fun entry => nested_copy_origin entry.2) (nested_numbered_constructors_copies numbered))%type).
      { intros cds cs scopes checked. revert cds cs checked scopes. fix loop 3.
@@ -116,9 +168,9 @@ Proof.
            * split; [eapply nested_comparison_abstraction_closed; eassumption|exact abstraction].
            * rw ((proj1 (proj2 nested_numbering_erases)) _ _ _ _ first_numbered). exact expanded.
          + cbn. apply All_app_inv; [|exact origins].
-           eapply nested_constructor_copy_origins; [exact expanded|exact assumptions|exact context_scope| |exact first_numbered].
-           eapply nested_comparison_constructor_instance_closed; [exact abstraction|exact source_scope|].
-           apply All_forallb, All_firstn, forallb_All. exact closed.
+           eapply nested_constructor_copy_origins; [exact expanded|exact open_assumptions|exact open_scope| |exact first_numbered].
+           eapply nested_comparison_constructor_instance_closed; [exact abstraction| |exact open_closed].
+           rw -open_length. exact source_scope.
      }
      match goal with numbered_ok : nested_constructors_numbering _ _ children ?numbered_children |- _ =>
        destruct (children_origins _ _ sources_scope children_ok _ _ numbered_ok) as [sources origins]
@@ -158,9 +210,11 @@ Definition nested_copy_abstraction copy (origin : nested_copy_origin copy) cd ab
      (nco_block _ origin) (nco_body _ origin) cd) abstracted.
 Definition nested_copy_child_expansion copy (origin : nested_copy_origin copy) child abstracted :=
  nested_container_expansion Σ owner md ((copy.(nncopy_marker),copy.(nncopy_instance))::nco_heads _ origin)
-   (nco_context _ origin) copy.(nncopy_marker) copy.(nncopy_instance)
+   (nco_context _ origin ,,, nested_open_context copy.(nncopy_instance) (nco_block _ origin)
+     (nco_uniform _ origin) copy.(nncopy_arguments))
+   copy.(nncopy_marker) copy.(nncopy_instance)
    (nested_constructor_instance copy.(nncopy_instance)
-     (firstn (nco_block _ origin).(ind_npars) copy.(nncopy_arguments)) abstracted)
+     (nested_open_arguments (nco_block _ origin) (nco_uniform _ origin) copy.(nncopy_arguments)) abstracted)
    (nested_numbered_constructor_erase child).
 Definition nested_copy_capture_certificate copy (origin : nested_copy_origin copy) mask :=
  All2 (fun cd child => ∑ abstracted,

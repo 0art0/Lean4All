@@ -58,8 +58,8 @@ Inductive nested_field_expansion : list nesting_head -> context -> term -> neste
       (firstn nrec (to_extended_list (smash_context [] container.(ind_params))))
       (smash_context [] container.(ind_params))
       (nested_constructor_source ind.(inductive_mind) container body cd) abstracted *
-    nested_container_expansion ((marker,u)::heads) Γ marker u
-      (nested_constructor_instance u (firstn container.(ind_npars) args) abstracted) child)
+    nested_container_expansion ((marker,u)::heads) (Γ ,,, nested_open_context u container nrec args) marker u
+      (nested_constructor_instance u (nested_open_arguments container nrec args) abstracted) child)
     body.(ind_ctors) children ->
  nested_field_expansion heads Γ (tInd ind u args) (nef_open ind u args marker children)
 with nested_container_expansion : list nesting_head -> context -> inductive -> Instance.t -> term -> nested_expanded_constructor -> Type :=
@@ -86,7 +86,7 @@ Proof.
  - destruct positive as [heads Γ t absent | heads Γ args ind body count absent current |
      heads Γ na sA sB A B absent codomain | heads Γ na s b A B T rest |
      heads Γ t reduct reduced rest | heads Γ ind u args active absent |
-     heads Γ ind u args container body nrec declared single independent zero foreign parameters prefix count absent closed captures constructors].
+     heads Γ ind u args container body nrec declared single independent zero foreign parameters prefix count absent closed capture_free constructors].
    + exists (nef_closed t). now constructor.
    + destruct current as [same found]. destruct ind as [name i]; cbn in same,found. subst name.
      exists (nef_recursive i args). eapply nfe_recursive; [eassumption|eassumption|]. exact (All_impl absent (fun _ h => unbox h)).
@@ -109,8 +109,8 @@ Proof.
         (firstn nrec (to_extended_list (smash_context [] container.(ind_params))))
         (smash_context [] container.(ind_params))
         (nested_constructor_source ind.(inductive_mind) container body cd) abstracted *
-       nested_container_expansion ((marker,u)::heads) Γ marker u
-        (nested_constructor_instance u (firstn container.(ind_npars) args) abstracted) child) body.(ind_ctors) children).
+       nested_container_expansion ((marker,u)::heads) (Γ ,,, nested_open_context u container nrec args) marker u
+        (nested_constructor_instance u (nested_open_arguments container nrec args) abstracted) child) body.(ind_ctors) children).
      { revert constructors. generalize body.(ind_ctors). fix fields 2. intros cds checked.
        destruct checked as [|cd cds payload rest].
        - exists []. constructor.

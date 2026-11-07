@@ -49,8 +49,8 @@ Record nested_opening_request := {
        (smash_context [] nor_block.(ind_params))
        (nested_constructor_source nor_ind.(inductive_mind) nor_block nor_body cd) abstracted *
      comparison_positive_container (cumulSpec0 typing) Σ owner md [(marker,nor_instance)]
-       nor_context marker nor_instance
-       (nested_constructor_instance nor_instance (firstn nor_block.(ind_npars) nor_arguments) abstracted)) nor_body.(ind_ctors)
+       (nor_context ,,, nested_open_context nor_instance nor_block nor_uniform nor_arguments) marker nor_instance
+       (nested_constructor_instance nor_instance (nested_open_arguments nor_block nor_uniform nor_arguments) abstracted)) nor_body.(ind_ctors)
 }.
 
 Inductive nested_selected_field :=
