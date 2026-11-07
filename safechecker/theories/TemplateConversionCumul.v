@@ -24,6 +24,7 @@ From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 Module T := Ast.
 Module E := Ast.Env.
+Module TB := TemplateBasicAst.
 
 (** The shape of an accepted comparison.  [cumul_conv]: the two types are
     convertible.  [cumul_sort a b]: two sorts with [leq_sort a b] that are not
@@ -121,3 +122,80 @@ End Cumul.
 Definition template_backend_cumul declarations universes
     `{backend : template_split_backend declarations universes} Γ B A :=
   template_cumul_with universes (template_backend_run declarations universes) Γ B A.
+
+(** * Elaborations and their readback (note 46 (1))
+
+    A term checked against a type above its inferred type is elaborated by
+    the plan of the comparison: a lift at a final sort, which Template does
+    not show, and an eta expansion at each product crossed.  The checker
+    continues with the elaborations, so a checked environment is read back
+    up to [template_eta_expansion]: the congruence closure of these eta
+    expansions.  This is the one relation by which the soundness root reads
+    the checked environment back. *)
+Fixpoint template_cumul_elaborate (plan : template_cumul_plan) (t : T.term) : T.term :=
+  match plan with
+  | cumul_conv | cumul_sort _ _ => t
+  | cumul_prod na D plan' =>
+      T.tLambda na D (template_cumul_elaborate plan' (T.mkApps (T.lift0 1 t) [T.tRel 0]))
+  end.
+
+Inductive template_eta_expansion : T.term -> T.term -> Type :=
+| eta_refl t : template_eta_expansion t t
+| eta_expand t na D b :
+    template_eta_expansion (T.mkApps (T.lift0 1 t) [T.tRel 0]) b ->
+    template_eta_expansion t (T.tLambda na D b)
+| eta_evar n args args' :
+    All2 template_eta_expansion args args' ->
+    template_eta_expansion (T.tEvar n args) (T.tEvar n args')
+| eta_cast t t' k A A' :
+    template_eta_expansion t t' -> template_eta_expansion A A' ->
+    template_eta_expansion (T.tCast t k A) (T.tCast t' k A')
+| eta_prod na A A' B B' :
+    template_eta_expansion A A' -> template_eta_expansion B B' ->
+    template_eta_expansion (T.tProd na A B) (T.tProd na A' B')
+| eta_lambda na A A' b b' :
+    template_eta_expansion A A' -> template_eta_expansion b b' ->
+    template_eta_expansion (T.tLambda na A b) (T.tLambda na A' b')
+| eta_letin na b b' A A' t t' :
+    template_eta_expansion b b' -> template_eta_expansion A A' ->
+    template_eta_expansion t t' ->
+    template_eta_expansion (T.tLetIn na b A t) (T.tLetIn na b' A' t')
+| eta_app f f' args args' :
+    template_eta_expansion f f' -> All2 template_eta_expansion args args' ->
+    template_eta_expansion (T.tApp f args) (T.tApp f' args')
+| eta_case ci p params' ret' c c' brs bodies' :
+    All2 template_eta_expansion p.(T.pparams) params' ->
+    template_eta_expansion p.(T.preturn) ret' ->
+    template_eta_expansion c c' ->
+    All2 template_eta_expansion (map T.bbody brs) bodies' ->
+    template_eta_expansion (T.tCase ci p c brs)
+      (T.tCase ci {| T.puinst := p.(T.puinst); T.pparams := params';
+                     T.pcontext := p.(T.pcontext); T.preturn := ret';
+                     T.pinvert := p.(T.pinvert) |} c'
+         (map2 (fun br body => {| T.bcontext := br.(T.bcontext); T.bbody := body |})
+            brs bodies'))
+| eta_proj p c c' :
+    template_eta_expansion c c' -> template_eta_expansion (T.tProj p c) (T.tProj p c')
+| eta_fix mfix mfix' idx :
+    All2 (fun d d' => template_eta_expansion d.(TB.dtype) d'.(TB.dtype) *
+      template_eta_expansion d.(TB.dbody) d'.(TB.dbody) *
+      (d.(TB.dname) = d'.(TB.dname)) * (d.(TB.rarg) = d'.(TB.rarg))) mfix mfix' ->
+    template_eta_expansion (T.tFix mfix idx) (T.tFix mfix' idx)
+| eta_cofix mfix mfix' idx :
+    All2 (fun d d' => template_eta_expansion d.(TB.dtype) d'.(TB.dtype) *
+      template_eta_expansion d.(TB.dbody) d'.(TB.dbody) *
+      (d.(TB.dname) = d'.(TB.dname)) * (d.(TB.rarg) = d'.(TB.rarg))) mfix mfix' ->
+    template_eta_expansion (T.tCoFix mfix idx) (T.tCoFix mfix' idx)
+| eta_array u arr arr' def def' ty ty' :
+    All2 template_eta_expansion arr arr' -> template_eta_expansion def def' ->
+    template_eta_expansion ty ty' ->
+    template_eta_expansion (T.tArray u arr def ty) (T.tArray u arr' def' ty').
+
+(** An elaboration is an eta expansion of the checked term. *)
+Lemma template_cumul_elaborate_expansion plan t :
+  template_eta_expansion t (template_cumul_elaborate plan t).
+Proof.
+  revert t; induction plan as [|a b|na D plan IH]; intro t; cbn.
+  1,2: apply eta_refl.
+  apply eta_expand, IH.
+Qed.
