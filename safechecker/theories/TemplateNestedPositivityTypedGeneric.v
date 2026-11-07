@@ -75,7 +75,7 @@ Definition nested_generic_exhaustive_argument_body_with declarations declared kn
 if nested_template_absent kn depth t then o_ret true else
    match t with
    | Ast.tProd _ A B => if nested_template_absent kn depth A
-     then nested_template_call (nt_argument heads bound (nested_template_recursive_in declared A :: rec) (S depth) B) o_ret else o_ret false
+     then nested_template_call (nt_argument heads bound (nested_template_binder_flag_in declared rec A :: rec) (S depth) B) o_ret else o_ret false
    | Ast.tLetIn _ b _ B => nested_template_call (nt_argument heads bound rec depth (Ast.subst0 [b] B)) o_ret
    | _ =>
      let '(head,args) := AstUtils.decompose_app t in

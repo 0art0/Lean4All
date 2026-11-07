@@ -1,7 +1,9 @@
 (* Distributed under the terms of the MIT license. *)
-(** Openings that satisfy [rc_notin] but whose lexical captures cannot be
-    block free. They show that the left branch of
-    [nested_copy_capture_assessment] does not follow from [rc_notin] alone.
+(** Openings where [rc_notin] and block-free lexical captures are compared.
+    The first satisfies [rc_notin] but its captures cannot be block free: the
+    left branch of [nested_copy_capture_assessment] does not follow from
+    [rc_notin] alone (R2, annotations). The second is now rejected by
+    [rc_notin].
 
     1. Annotation junk. The only root is an application whose codomain cache
        mentions the recursive local [x], while its skeleton does not.
@@ -12,13 +14,15 @@
        Container A -> W A] is legal, and the certificate opens [Container]
        and then [Box] in children, which the MVP syntax does not constrain.
 
-    2. Dependency taint. The context is [B : Tree -> Type] (an open
-       nonuniform parameter), [x : Tree], [y : B x], [f : B x -> Type], and
-       the root is [f y]. [y] and [f] are not flagged, since their types name
-       no undeclared inductive, so [rc_notin] holds. Capturing them forces
-       [B] and [x], which are not block free. A skeleton-based reading does
-       not help: [y]'s declaration needs [B] and [x] to be well formed, and
-       the typed [tApp] cache of [f y] is [B x] anyway. *)
+    2. Dependency taint (regression). The context is [B : Tree -> Type] (an
+       open nonuniform parameter), [x : Tree], [y : B x], [f : B x -> Type],
+       and the root is [f y]. Before [f0829b59e], [y] and [f] were not
+       flagged (their types name no undeclared inductive), so [rc_notin]
+       held although capturing them forces [B] and [x], which are not block
+       free. With the dependency-closed flags ([nested_rec_flag]) [y] and [f]
+       are flagged through [x] and [B], every local is flagged, and
+       [nested_capture_free] now rejects the occurrence. The unflagged mask
+       is trivially closed under dependencies (R1). *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes Environment EnvironmentTyping.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICOnFreeVars.
@@ -55,6 +59,14 @@ Example ncc_junk_obstruction other :
  capture_check ncc_junk_context [ncc_junk_root] (fun _ => false) other ->
  capture_only (capture_block_free ncc_owner) other ncc_junk_context = false.
 Proof. eapply (capture_prune_only_obstruction _ _ _ [true]); reflexivity. Qed.
+(** The skeleton of the root reads no flagged local, its annotations do:
+    exactly R2 ([capture_annotation_faithful]) fails. *)
+Example ncc_junk_flagged : nested_rec_flags ncc_env ncc_junk_context = [true].
+Proof. reflexivity. Qed.
+Example ncc_junk_not_faithful :
+ ~ capture_annotation_faithful (capture_selected (capture_unflagged_mask ncc_env ncc_junk_context))
+   ncc_junk_root.
+Proof. intros faithful. specialize (faithful eq_refl). discriminate. Qed.
 
 (** ** 2. Dependency taint *)
 (** Newest first: [f : B x -> Type], [y : B x], [x : Tree], [B : Tree -> Type]. *)
@@ -72,14 +84,14 @@ Definition ncc_taint_root :=
  tApp ncc_name Sort.type0 Sort.type0 (ncc_Bx 2) (tSort Sort.type0) (tRel 0) (tRel 1).
 Definition ncc_taint_occurrence := tInd ncc_box [] [ncc_taint_root].
 
-Example ncc_taint_rc_notin : nested_capture_free ncc_env ncc_taint_context ncc_taint_occurrence.
+Example ncc_taint_rc_notin_rejected :
+ nested_capture_free ncc_env ncc_taint_context ncc_taint_occurrence = false.
 Proof. reflexivity. Qed.
-Example ncc_taint_skeleton_unflagged :
- forallb (on_free_vars (capture_selected (capture_unflagged_mask ncc_env ncc_taint_context)))
-   [tRel 0; tRel 1].
+Example ncc_taint_all_flagged :
+ nested_rec_flags ncc_env ncc_taint_context = [true; true; true; true].
 Proof. reflexivity. Qed.
-Example ncc_taint_not_flag_closed :
- capture_dependencies (capture_unflagged_mask ncc_env ncc_taint_context) ncc_taint_context = false.
+Example ncc_taint_flag_closed :
+ capture_dependencies (capture_unflagged_mask ncc_env ncc_taint_context) ncc_taint_context = true.
 Proof. reflexivity. Qed.
 Example ncc_taint_capture :
  capture_prune ncc_taint_context [ncc_taint_root] (fun _ => false) = Some [true; true; true; true].

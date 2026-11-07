@@ -23,7 +23,7 @@ Context (abstraction : inductive -> inductive -> Ast.Env.mutual_inductive_body -
 Inductive nested_generic_raw_argument_using : list nested_template_head -> list bool -> nat -> Ast.term -> Type :=
 | ngr_closed heads rec depth t : nested_template_absent kn depth t -> nested_generic_raw_argument_using heads rec depth t
 | ngr_product heads rec depth na A B : nested_template_absent kn depth A ->
- nested_generic_raw_argument_using heads (nested_template_recursive declarations A :: rec) (S depth) B -> nested_generic_raw_argument_using heads rec depth (Ast.tProd na A B)
+ nested_generic_raw_argument_using heads (nested_template_binder_flag declarations rec A :: rec) (S depth) B -> nested_generic_raw_argument_using heads rec depth (Ast.tProd na A B)
 | ngr_let heads rec depth na b A B : nested_generic_raw_argument_using heads rec depth (Ast.subst0 [b] B) ->
  nested_generic_raw_argument_using heads rec depth (Ast.tLetIn na b A B)
 | ngr_head heads rec depth t ind u args : AstUtils.decompose_app t = (Ast.tInd ind u,args) ->
@@ -53,7 +53,7 @@ with nested_generic_raw_constructor_using : list nested_template_head -> list bo
  AstUtils.decompose_app t = (Ast.tInd head u,args) ->
  forallb (nested_template_absent kn depth) args -> nested_generic_raw_constructor_using heads rec depth head u reduce t
 | ngrc_product heads rec depth head u reduce na A B : nested_generic_raw_argument_using heads rec depth A ->
- nested_generic_raw_constructor_using heads (nested_template_recursive declarations A :: rec) (S depth) head u reduce B ->
+ nested_generic_raw_constructor_using heads (nested_template_binder_flag declarations rec A :: rec) (S depth) head u reduce B ->
  nested_generic_raw_constructor_using heads rec depth head u reduce (Ast.tProd na A B)
 | ngrc_let heads rec depth head u reduce na b A B :
  nested_generic_raw_constructor_using heads rec depth head u reduce (Ast.subst0 [b] B) ->

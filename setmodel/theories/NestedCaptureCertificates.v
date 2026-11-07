@@ -3,8 +3,11 @@
 
     The certificate premise [nested_capture_free] (the paper's [rc_notin])
     forbids, in the computational skeleton of an opened occurrence, every
-    local whose type names an undeclared inductive. Since the block being
-    declared is undeclared, every non-block-free local is excluded
+    recursive local. Since [f0829b59e] the recursive flags are closed under
+    dependency ([nested_rec_flag]): a local is flagged when its type names an
+    undeclared inductive or mentions, on its skeleton, an earlier flagged
+    local. Since the block being declared is undeclared, every
+    non-block-free local is excluded
     ([nested_capture_free_recursive_absent]).
 
     Capture pruning keeps the whole dependency cone of the roots and reads
@@ -17,14 +20,18 @@
     non-block-free fields ([capture_telescope_scope]). It is established from
     [rec_args_ok] for the owner's own fields.
 
-    Openings inside children (instantiated container constructors) are not
-    covered here. See the M2 entry of [NESTED_MODEL_HANDOFF.md]. *)
+    For arbitrary openings (children included), the dependency closure of the
+    flags discharges the skeleton part of the former restriction R1 (no
+    unflagged declaration mentions a flagged local); what remains is R2, a
+    condition on annotations only ([capture_annotations_faithful],
+    [capture_prune_block_free_of_annotations]). See the M2 entry of
+    [NESTED_MODEL_HANDOFF.md]. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes Environment EnvironmentTyping.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICOnFreeVars PCUICClosed
  PCUICTyping PCUICPositivitySpecification PCUICPositivityReduction.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
-From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySyntax.
+From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySyntax PCUICNestedPositivityPlainOccurrence.
 From MetaRocq.SetModel Require Import SupportedSpec NestedCapturePruning NestedCaptureMinimality
  NestedCaptureNonrecursive NestedCaptureIndependence NestedCaptureReduction
  NestedCaptureSourceScope NestedPositivityExpansion NestedPositivitySelection.
@@ -109,6 +116,23 @@ Proof.
  move: occurs; rewrite (all_ind_occ_names _ _ all kn) //; move: missing; unfold nested_declared; cbn; destruct lookup_env; congruence.
 Qed.
 
+(** ** The dependency-closed flags *)
+Lemma nested_rec_flags_length (Σ : global_env) Γ : #|nested_rec_flags Σ Γ| = #|Γ|.
+Proof. induction Γ as [|d Γ IH]; cbn; [reflexivity|now rewrite IH]. Qed.
+
+Lemma nested_rec_flags_nth (Σ : global_env) Γ i d :
+ nth_error Γ i = Some d ->
+ nth_error (nested_rec_flags Σ Γ) i = Some (nested_rec_flag Σ (nested_rec_flags Σ (skipn (S i) Γ)) d).
+Proof.
+ induction Γ as [|d' Γ IH] in i |- *; destruct i as [|i]; cbn; try discriminate.
+ - now intros [= ->].
+ - intros found. rewrite (IH i found). reflexivity.
+Qed.
+
+Lemma nested_recursive_decl_flag (Σ : global_env) flags d :
+ nested_recursive_decl Σ d -> nested_rec_flag Σ flags d.
+Proof. unfold nested_rec_flag. now move=> ->. Qed.
+
 Theorem nested_capture_free_recursive_absent (Σ : global_env) kn Γ t :
  lookup_env Σ kn = None -> nested_capture_free Σ Γ t ->
  forall i d, nth_error Γ i = Some d -> no_ind_occ kn d.(decl_type) = false ->
@@ -116,7 +140,8 @@ Theorem nested_capture_free_recursive_absent (Σ : global_env) kn Γ t :
 Proof.
  intros missing free i d found occurs.
  apply (nested_capture_free_flags_nth _ 0 t free i).
- unfold nested_rec_flags. rewrite nth_error_map found /=. unfold nested_recursive_decl.
+ rewrite (nested_rec_flags_nth Σ Γ i d found). f_equal.
+ apply nested_recursive_decl_flag. unfold nested_recursive_decl.
  now rewrite (no_ind_occ_undeclared_recursive Σ kn _ missing occurs).
 Qed.
 
@@ -330,28 +355,38 @@ End SelectedRequests.
 
 (** * The general case: the unflagged mask
 
-    [rc_notin] flags a local when its type names an undeclared inductive.
-    Since the owner is undeclared, flagged locals include every local that is
-    not block free. The pruned captures of an opening are block free as soon
-    as the unflagged locals are closed under dependencies (no unflagged
-    declaration mentions a flagged local, annotations included), and the
-    roots mention no flagged local, annotations included. [rc_notin] gives
-    the second condition only on the annotation-free skeleton. Both
-    conditions can fail for accepted certificates; see
-    [NestedCaptureCertificatesTests.v] and the M2 entry of the handoff. *)
+    [rc_notin] flags a local when its type names an undeclared inductive or
+    mentions, on its skeleton, an earlier flagged local. Since the owner is
+    undeclared, flagged locals include every local that is not block free
+    ([capture_unflagged_mask_only]). The pruned captures of an opening are
+    block free as soon as the unflagged locals are closed under dependencies
+    (no unflagged declaration mentions a flagged local, annotations
+    included: R1) and the roots mention no flagged local, annotations
+    included (R2). On the skeleton both hold by construction: R1 by the
+    dependency closure of [nested_rec_flag]
+    ([nested_rec_flag_unflagged]), R2 by [rc_notin] itself. Only the
+    annotation part remains ([capture_annotations_faithful]); the
+    annotation-junk fixture of [NestedCaptureCertificatesTests.v] shows that
+    PCUIC typing does not provide it. *)
 Definition capture_unflagged_mask (Σ : global_env) (Γ : context) : list bool :=
- map (fun d => negb (nested_recursive_decl Σ d)) Γ.
+ map negb (nested_rec_flags Σ Γ).
+
+Lemma capture_unflagged_mask_length (Σ : global_env) Γ : #|capture_unflagged_mask Σ Γ| = #|Γ|.
+Proof. unfold capture_unflagged_mask. now rewrite length_map nested_rec_flags_length. Qed.
 
 Lemma capture_unflagged_mask_only (Σ : global_env) kn Γ :
  lookup_env Σ kn = None -> All (fun d => d.(decl_body) = None) Γ ->
  capture_only (capture_block_free kn) (capture_unflagged_mask Σ Γ) Γ.
 Proof.
  intros missing assumptions. induction assumptions as [|d Γ body _ IH]; [reflexivity|].
- cbn [capture_unflagged_mask map capture_only].
- change (capture_only (capture_block_free kn) (capture_unflagged_mask Σ Γ) Γ &&
-   (if negb (nested_recursive_decl Σ d) then capture_block_free kn d else true)).
- rewrite IH /=. unfold nested_recursive_decl. rewrite negbK.
- destruct (all_ind_occ (nested_declared Σ) (decl_type d)) eqn:all; [|reflexivity].
+ unfold capture_unflagged_mask in *. cbn [nested_rec_flags map capture_only].
+ rewrite IH /=.
+ destruct (nested_rec_flag Σ (nested_rec_flags Σ Γ) d) eqn:flag; [reflexivity|]. cbn.
+ have nonrec : nested_recursive_decl Σ d = false.
+ { destruct (nested_recursive_decl Σ d) eqn:e; [|reflexivity].
+   now rewrite (nested_recursive_decl_flag Σ (nested_rec_flags Σ Γ) d e) in flag. }
+ unfold nested_recursive_decl in nonrec.
+ destruct (all_ind_occ (nested_declared Σ) (decl_type d)) eqn:all; [|discriminate].
  unfold capture_block_free. rewrite body andb_true_r.
  apply (all_ind_occ_names _ _ all kn).
  move: missing; unfold nested_declared; cbn; destruct lookup_env; congruence.
@@ -370,4 +405,166 @@ Proof.
  eapply capture_prune_nonrecursive; [exact computed| |exact (capture_unflagged_mask_only Σ kn Γ missing assumptions)].
  unfold capture_check. apply/andP; split; [apply/andP; split; [exact deps|exact roots_ok]|].
  apply forallb_forall. intros i _. destruct (protected i) eqn:e; cbn; [exact (prot i e)|reflexivity].
+Qed.
+
+(** ** R1 on the skeleton is discharged by the dependency closure *)
+Lemma nested_rec_flag_unflagged (Σ : global_env) flags d :
+ nested_rec_flag Σ flags d = false ->
+ nested_capture_free_flags flags 0 d.(decl_type) *
+ option_default (nested_capture_free_flags flags 0) d.(decl_body) true.
+Proof.
+ unfold nested_rec_flag. intros h.
+ apply orb_false_iff in h as [h body]. apply orb_false_iff in h as [_ ty].
+ split; [now apply negbFE|].
+ destruct (decl_body d) as [b|]; cbn in *; [|reflexivity].
+ apply orb_false_iff in body as [_ hb]. now apply negbFE.
+Qed.
+
+(** Two free-variable tests combine. *)
+Lemma shiftnP_impl2 (p q r : nat -> bool) k :
+ (forall i, p i -> q i -> r i) -> forall i, shiftnP k p i -> shiftnP k q i -> shiftnP k r i.
+Proof.
+ intros h i. rewrite /shiftnP. destruct (i <? k); cbn; [reflexivity|]. apply h.
+Qed.
+
+Lemma forallb_impl2 {A} (fp fq fr : A -> bool) l :
+ All (fun x => fp x -> fq x -> fr x) l -> forallb fp l -> forallb fq l -> forallb fr l.
+Proof. induction 1; cbn => //. move=> /andP [? ?] /andP [? ?]. apply/andP; split; eauto. Qed.
+
+Lemma on_free_vars_impl2 (p q r : nat -> bool) t :
+ (forall i, p i -> q i -> r i) -> on_free_vars p t -> on_free_vars q t -> on_free_vars r t.
+Proof.
+ induction t in p, q, r |- * using PCUICInduction.term_forall_list_ind; cbn => //; intros h.
+ all: try solve [intros hp hq; eauto].
+ all: try solve [rewrite !forallb_forall; intros hp hq x inx; eapply All_forall in X; [|exact inx];
+   cbn in X; exact (X p q r h (hp x inx) (hq x inx))].
+ all: try solve [move=> /andP [? ?] /andP [? ?]; apply/andP; split;
+   eauto using shiftnP_impl2].
+ all: try solve [move=> /and3P [? ? ?] /and3P [? ? ?]; apply/and3P; split;
+   eauto using shiftnP_impl2].
+ all: try solve [move=> /and4P [? ? ? ?] /and4P [? ? ? ?]; apply/and4P; split;
+   eauto using shiftnP_impl2].
+ all: try solve [eapply forallb_impl2; eapply All_impl; [eassumption|]; cbn; eauto].
+ - destruct X as [hpar [hind [_ hret]]].
+   move=> /andP [/andP [pp pi] /andP [pr /andP [pc /andP [pt pb]]]] /andP [/andP [qp qi] /andP [qr /andP [_ /andP [qt qb]]]].
+   apply/andP; split; [apply/andP; split|apply/andP; split; [|apply/andP; split; [exact pc|apply/andP; split; [eauto|]]]].
+   + eapply forallb_impl2; [|exact pp|exact qp]. eapply All_impl; [exact hpar|]. cbn; eauto.
+   + eapply forallb_impl2; [|exact pi|exact qi]. eapply All_impl; [exact hind|]. cbn; eauto.
+   + eapply hret; [|exact pr|exact qr]. now apply shiftnP_impl2.
+   + eapply forallb_impl2; [|exact pb|exact qb]. eapply All_impl; [exact X0|].
+     intros br [_ hb]. move=> /andP [c bp] /andP [_ bq]. apply/andP; split; [exact c|].
+     eapply hb; [|exact bp|exact bq]. now apply shiftnP_impl2.
+ - move=> /andP [pp pt] /andP [qp qt]. apply/andP; split; [|eauto].
+   eapply forallb_impl2; [|exact pp|exact qp]. eapply All_impl; [exact X|]. cbn; eauto.
+ - eapply forallb_impl2. eapply All_impl; [exact X|]. intros d [hty hbo].
+   rewrite /test_def. move=> /andP [pty pbo] /andP [qty qbo]. apply/andP; split; [eauto|].
+   eapply hbo; [|exact pbo|exact qbo]. now apply shiftnP_impl2.
+ - eapply forallb_impl2. eapply All_impl; [exact X|]. intros d [hty hbo].
+   rewrite /test_def. move=> /andP [pty pbo] /andP [qty qbo]. apply/andP; split; [eauto|].
+   eapply hbo; [|exact pbo|exact qbo]. now apply shiftnP_impl2.
+ - destruct p0 as [? []]; cbn in *; try easy.
+   destruct X as [hty [hdef hval]].
+   move=> /andP [/andP [pv pd] pt] /andP [/andP [qv qd] qt].
+   apply/andP; split; [apply/andP; split|eauto]; [|eauto].
+   eapply forallb_impl2; [|exact pv|exact qv]. eapply All_impl; [exact hval|]. cbn; eauto.
+Qed.
+
+Definition capture_flag_scope k (flags : list bool) i :=
+ (i <? k) || capture_selected (map negb flags) (i - k).
+
+Lemma capture_flag_scope_0 flags : capture_flag_scope 0 flags ≐1 capture_selected (map negb flags).
+Proof. intros i. now rewrite /capture_flag_scope Nat.sub_0_r. Qed.
+
+(** [rc_notin]-style capture freedom, read on the annotation-erased view. *)
+Lemma nested_capture_free_flags_plain flags k t :
+ closedn (k + #|flags|) t -> nested_capture_free_flags flags k t ->
+ on_free_vars (capture_flag_scope k flags) (plain_view t).
+Proof.
+ induction flags as [|b flags IH] in k |- *; cbn; intros scoped free.
+ - rewrite Nat.add_0_r closedP_on_free_vars in scoped.
+   eapply on_free_vars_impl; [|exact (plain_view_on_free_vars _ _ scoped)].
+   intros i. rewrite /closedP /capture_flag_scope /capture_selected /=.
+   destruct (i <? k); cbn; [reflexivity|discriminate].
+ - move/andP: free=> [here rest].
+   rewrite -Nat.add_succ_comm in scoped.
+   have tail := IH (S k) scoped rest.
+   have step : forall i, (if b then noccP k 1 i else true) ->
+     capture_flag_scope (S k) flags i -> capture_flag_scope k (b :: flags) i.
+   { intros i. rewrite /capture_flag_scope /noccP /capture_selected.
+     destruct (Nat.ltb_spec i k); [reflexivity|].
+     destruct (Nat.ltb_spec i (S k)); cbn.
+     - replace (i - k) with 0 by lia. destruct b; cbn; [|reflexivity].
+       destruct (Nat.leb_spec (k + 1) i); [lia|discriminate].
+     - intros _. replace (i - k) with (S (i - S k)) by lia. now cbn. }
+   destruct b.
+   + rewrite (plain_view_noccur t (noccP k 1) k 1 (fun _ => eq_refl)) in here.
+     exact (on_free_vars_impl2 _ _ _ _ step here tail).
+   + eapply on_free_vars_impl; [|exact tail]. intros i. now apply step.
+Qed.
+
+(** ** R2: annotations add no flagged local
+
+    [capture_annotation_faithful P t]: whenever the skeleton of [t] reads
+    only [P]-locals, so does [t] with its annotations. *)
+Definition capture_annotation_faithful (P : nat -> bool) (t : term) : Prop :=
+ on_free_vars P (plain_view t) -> on_free_vars P t.
+
+(** R2 for an assumption context (unflagged declarations, against the
+    unflagged locals of their tail) and for the roots of an opening. *)
+Fixpoint capture_annotations_faithful_context (mask : list bool) (Γ : context) : Prop :=
+ match mask, Γ with
+ | b :: rest, d :: tail => capture_annotations_faithful_context rest tail /\
+     (b -> capture_annotation_faithful (capture_selected rest) d.(decl_type))
+ | _, _ => True
+ end.
+
+Definition capture_annotations_faithful (Σ : global_env) (Γ : context) (roots : list term) : Prop :=
+ capture_annotations_faithful_context (capture_unflagged_mask Σ Γ) Γ /\
+ Forall (capture_annotation_faithful (capture_selected (capture_unflagged_mask Σ Γ))) roots.
+
+(** R1 follows from R2: the dependency closure gives it on the skeleton. *)
+Lemma capture_unflagged_dependencies (Σ : global_env) Γ :
+ All (fun d => d.(decl_body) = None) Γ -> closedn_ctx 0 Γ ->
+ capture_annotations_faithful_context (capture_unflagged_mask Σ Γ) Γ ->
+ capture_dependencies (capture_unflagged_mask Σ Γ) Γ.
+Proof.
+ intros assumptions. induction assumptions as [|d Γ body _ IH]; [reflexivity|].
+ rewrite closedn_ctx_cons /=. move/andP=> [scoped_tail scoped_d].
+ unfold capture_unflagged_mask in *. cbn [nested_rec_flags map capture_dependencies
+   capture_annotations_faithful_context].
+ intros [faithful_tail faithful_d]. apply/andP; split; [exact (IH scoped_tail faithful_tail)|].
+ destruct (nested_rec_flag Σ (nested_rec_flags Σ Γ) d) eqn:flag; cbn; [reflexivity|].
+ destruct (nested_rec_flag_unflagged Σ _ d flag) as [ty _].
+ rewrite /on_free_vars_decl /test_decl body /=.
+ apply faithful_d; [reflexivity|].
+ rewrite /test_decl body /= in scoped_d.
+ rewrite -(nested_rec_flags_length Σ Γ) in scoped_d.
+ rewrite -(capture_flag_scope_0 (nested_rec_flags Σ Γ)).
+ exact (nested_capture_free_flags_plain _ 0 _ scoped_d ty).
+Qed.
+
+(** M2 for arbitrary openings: given [rc_notin] for the opened occurrence,
+    the computed captures are block free under R2 alone. *)
+Theorem capture_prune_block_free_of_annotations (Σ : global_env) kn Γ ind u args
+   (protected : nat -> bool) mask :
+ lookup_env Σ kn = None -> All (fun d => d.(decl_body) = None) Γ ->
+ closedn_ctx 0 Γ -> forallb (closedn #|Γ|) args ->
+ nested_capture_free Σ Γ (tInd ind u args) ->
+ capture_annotations_faithful Σ Γ args ->
+ (forall i, protected i -> capture_selected (capture_unflagged_mask Σ Γ) i) ->
+ capture_prune Γ args protected = Some mask ->
+ All (capture_block_free kn) (capture_context mask Γ).
+Proof.
+ intros missing assumptions scoped args_scoped free [faithful_ctx faithful_roots] prot computed.
+ eapply capture_prune_block_free_of_unflagged; [exact missing|exact assumptions| |
+   |exact prot|exact computed].
+ - exact (capture_unflagged_dependencies Σ Γ assumptions scoped faithful_ctx).
+ - have plain : on_free_vars (capture_flag_scope 0 (nested_rec_flags Σ Γ)) (plain_view (tInd ind u args)).
+   { apply nested_capture_free_flags_plain; [|exact free].
+     rewrite nested_rec_flags_length /=. exact args_scoped. }
+   rewrite (on_free_vars_ext _ _ _ (capture_flag_scope_0 _)) in plain.
+   cbn in plain. rewrite forallb_map in plain.
+   apply forallb_forall. intros t int.
+   eapply Forall_forall in faithful_roots; [|exact int]. apply faithful_roots.
+   exact (proj1 (forallb_forall _ _) plain t int).
 Qed.

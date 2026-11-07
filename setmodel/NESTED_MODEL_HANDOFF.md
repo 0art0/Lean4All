@@ -1614,6 +1614,41 @@ construction. `nested_model_obligations` asks for exactly that.
   identify request contexts with `nco_context`, and get `_assessed` to
   always take the block-free branch.
   (c) Protected sets must be block free (`fun _ => false` is fine).
+
+  Round 3 (2026-11-07, after rebasing onto `fully-annotated-syntax`
+  `f0829b59e`): **R1 is discharged by the spec, only R2 remains.**
+  Upstream now flags by dependency closure: `nested_rec_flags` is a
+  fixpoint and `nested_rec_flag Σ flags d` also flags a declaration whose
+  type (or body) reads a flagged local on the skeleton (or whose body names
+  an undeclared inductive). In `NestedCaptureCertificates.v`:
+  - `nested_rec_flags_length`, `nested_rec_flags_nth` (the flag of the
+    `i`-th local is computed from the flags of the suffix `skipn (S i) Γ`),
+    `nested_recursive_decl_flag`. `nested_capture_free_recursive_absent`
+    is re-proved over them.
+  - `capture_unflagged_mask Σ Γ := map negb (nested_rec_flags Σ Γ)`
+    (simpler: the complement of the flags, no separate recursivity test).
+  - `nested_capture_free_flags_plain`: `nested_capture_free_flags flags k t`
+    (with `t` scoped) gives `on_free_vars` on `plain_view t` (the
+    annotation-erased view of `PCUICNestedPositivityPlainOccurrence`) for
+    the unflagged scope. So capture-freedom is exactly R2-free scoping.
+  - `capture_annotations_faithful Σ Γ roots`: the precise residue **R2**:
+    for each unflagged declaration and each root, `on_free_vars` on the
+    erased view implies `on_free_vars` on the term itself, for the unflagged
+    scope (annotations read nothing more than the skeleton does).
+  - `capture_unflagged_dependencies`: R2 on the context + closed context
+    give `capture_dependencies (unflagged mask) Γ`, i.e. R1 now **follows**
+    from the dependency-closed flags.
+  - `capture_prune_block_free_of_annotations`: the bridge without R1: owner
+    undeclared, closed assumption context, `nested_capture_free Σ Γ (tInd
+    ind u args)`, R2 for the context and the roots, protected ⊆ unflagged
+    ⇒ the pruned captures are block free.
+  Tests: `ncc_taint_*` is now a regression: `nested_capture_free` is
+  `false` (`ncc_taint_rc_notin_rejected`, all four locals flagged), and the
+  unflagged mask is dependency closed. `ncc_junk_*` still passes
+  `nested_capture_free`; `ncc_junk_not_faithful` shows it is exactly an R2
+  failure. Remaining: (a) is reduced to R2 (annotation re-elaboration, or a
+  spec reading annotations, or restricting to canonical caches); (b), (c)
+  unchanged.
 - **M3** the compiled target is well formed and `only_supported`. Done when
   the compiled mutual block of a `nested_supported` block satisfies `wf` and
   `supported_decl ∧ plain_decl`.
