@@ -1805,7 +1805,7 @@ Lemma template_split_retained_stopped_head (p : view_problem (Σ := Σ)) certifi
  (earlier : forall Γ t (query : template_head_task (Σ := Σ) Γ t),
    template_partial_evidence_lt
      (template_task_forest (task_head Γ t query), template_task_syntax (task_head Γ t query)) evidence ->
-   forall T, typing Σ Γ t T ->
+   forall T, typing Σ Γ t T -> is_relevant typing Σ Γ T ->
    graph body (split_local (request_whnf (trans_local Γ) (trans t))) (Some (trans query.(head_task_end)))) :
  graph body (split_local (request_whnf (trans_local p.(problem_context)) (trans p.(problem_left))))
    (Some (trans p.(problem_left))).
@@ -1815,7 +1815,9 @@ Proof.
    (template_task_forest (task_head _ _ query), template_task_syntax (task_head _ _ query)) evidence).
  { left. cbn [fst]. rw template_task_forest_size. cbn [template_task_certificate]. lia. }
  destruct p.(problem_left_typed) as [typed].
- pose proof (execution := earlier _ _ query lower _ typed).
+ destruct p.(problem_type_sorted) as [sorted].
+ pose proof (execution := earlier _ _ query lower _ typed
+   ltac:(exists p.(problem_sort); split; [exact sorted|constructor; clear -nonproof; destruct p.(problem_sort); first [reflexivity|discriminate nonproof]])).
  destruct normal as [normal].
  pose proof (same := whnf_reduct_unique wfΣ hNorm hInj query.(head_task_red) query.(head_task_stop)
    (C.dn_red_refl Σ _ _) normal).
