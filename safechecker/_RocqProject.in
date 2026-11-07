@@ -107,6 +107,7 @@ theories/TemplateConversionOrigins.v
 theories/TemplateConversionEnvironmentModel.v
 theories/TemplateConversionBackend.v
 theories/TemplateConversionCumul.v
+theories/PCUICRaiseConversion.v
 theories/TemplateConversionCumulSound.v
 theories/TemplateConversionPartialProofs.v
 theories/TemplateConversionPrincipalReaders.v
