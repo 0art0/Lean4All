@@ -55,9 +55,9 @@ Inductive template_principal_source (Γ : context) : term -> term -> Type :=
     template_principal_source Γ f T ->
     C.whred Σ Γ T (tProd nb sc sd D E) ->
     template_principal_source Γ (tApp na sa sb A B f a) (subst0 [a] E)
-| principal_projection p u pars s c T v args md id cd pd :
+| principal_projection p u pars s c T W v args md id cd pd :
     template_principal_source Γ c T ->
-    C.whred Σ Γ T (tInd p.(proj_ind) v args) ->
+    C.whred Σ Γ T W -> strip_ind_up W = tInd p.(proj_ind) v args ->
     declared_projection Σ p md id cd pd ->
     #|args| = md.(ind_npars) ->
     template_principal_source Γ (tProj p u pars s c)
@@ -101,6 +101,11 @@ Qed.
 
 End Sources.
 
+(** The translation erases lifts, so a lifted inductive and its lowering
+    translate alike (TO_REVIEW note 44). *)
+Lemma principal_trans_strip W : trans (strip_ind_up W) = trans W.
+Proof. destruct W; try reflexivity. destruct W; reflexivity. Qed.
+
 Section Model.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext}.
 
@@ -121,7 +126,7 @@ Record template_reader_model := {
    reader_infer Γ (tApp na sa sb A B f a) (subst0 [a] E);
  reader_projection : forall Γ p u pars s c X md id cd pd v args,
    declared_projection Σ p md id cd pd -> #|args| = md.(ind_npars) ->
-   reader_infer Γ c X -> reader_head Γ X (tInd p.(proj_ind) v args) ->
+   reader_infer Γ c X -> forall W, reader_head Γ X W -> strip_ind_up W = tInd p.(proj_ind) v args ->
    reader_infer Γ (tProj p u pars s c) (subst0 (c :: List.rev args) pd.(proj_type)@[v]);
  reader_case : forall Γ ci p c brs md id T,
    declared_inductive Σ ci.(ci_ind) md id -> typing Σ Γ (tCase ci p c brs) T ->
@@ -188,18 +193,66 @@ Proof.
         + csize cert7 + csize cert8)). lia.
 Qed.
 
+(** The type a neutral's principal type exposes: the neutral's own type, or,
+    for a neutral lowered by [dn_neutral_lower] (TO_REVIEW note 44), the lift
+    of its inductive type. *)
+Definition principal_exposure (W A : term) (s0 s : sort) : Type :=
+  ((W = A) * (s0 = s)) + ∑ i u args, (A = tInd i u args) * (W = tUp s s0 (tInd i u args)).
+
+Lemma principal_strip_red Γ X Y i u args :
+  C.whred Σ Γ X Y -> strip_ind_up X = tInd i u args -> strip_ind_up Y = strip_ind_up X.
+Proof.
+  intros h e. destruct (strip_ind_up_cases X) as [(a&b&i0&u0&args0&->)|e0].
+  - destruct (red_from_up_ind h) as [->| ->]; reflexivity.
+  - rw e0 in e. subst X. now rw (red_from_value_former _ (tInd i u args) _ eq_refl h).
+Qed.
+
+Lemma principal_strip_agree Γ T W W' i u args i' u' args' :
+  C.whred Σ Γ T W -> C.whred Σ Γ T W' ->
+  strip_ind_up W = tInd i u args -> strip_ind_up W' = tInd i' u' args' ->
+  tInd i u args = tInd i' u' args'.
+Proof.
+  intros h h' e e'. destruct (whred_prefix wfΣ h h') as [r|r].
+  - rw (principal_strip_red _ _ _ _ _ _ r e) in e'. congruence.
+  - rw (principal_strip_red _ _ _ _ _ _ r e') in e. congruence.
+Qed.
+
+(** A weak head normal exposure of an inductive, lifted or not. *)
+Lemma principal_ind_head_task Γ T W i u args (trace : C.whred Σ Γ T W) :
+  strip_ind_up W = tInd i u args ->
+  ∑ q : template_head_task (Σ := Σ) Γ T,
+    (strip_ind_up q.(head_task_end) = tInd i u args) * (template_head_task_size q <= csize trace + 3).
+Proof.
+  intro e. destruct (strip_ind_up_cases W) as [(a0&b0&i0&u0&args0&->)|e0].
+  - cbn in e. injection e as -> -> ->. destruct (normal_sort_eqb Σ a0 b0) eqn:eq.
+    + destruct (template_compose_red_size _ trace _
+        (C.dn_red_step Σ Γ _ _ _ (C.dn_up_refl Σ Γ a0 b0 _ eq) (C.dn_red_refl Σ Γ _)))
+        as [combined size].
+      exists {| head_task_end := tInd i u args; head_task_red := combined;
+        head_task_stop := C.dn_whnf_ind Σ Γ i u args |}.
+      split; [reflexivity|]. change (csize combined + 1 <= csize trace + 3). cbn in size. lia.
+    + exists {| head_task_end := tUp a0 b0 (tInd i u args); head_task_red := trace;
+        head_task_stop := C.dn_whnf_up_ind Σ Γ a0 b0 i u args eq |}.
+      split; [reflexivity|]. change (csize trace + 1 <= csize trace + 3). lia.
+  - rw e0 in e. subst W.
+    exists {| head_task_end := tInd i u args; head_task_red := trace;
+      head_task_stop := C.dn_whnf_ind Σ Γ i u args |}.
+    split; [reflexivity|]. change (csize trace + 1 <= csize trace + 3). lia.
+Qed.
+
 Definition template_model_reader_statement j (cert : C.certified_derivation Σ j) : Type :=
  match j as j0 return C.certified_derivation Σ j0 -> Type with
  | C.nj_neutral Γ f _ A s => fun cert => forall T,
      template_principal_source (Σ := Σ) Γ f T ->
-     {trace : C.whred Σ Γ T A &
-       (typing Σ Γ T (tSort s) * (csize trace < csize cert)) *
+     {W : term & {s0 : sort & principal_exposure W A s0 s *
+     {trace : C.whred Σ Γ T W &
+       (typing Σ Γ T (tSort s0) * (csize trace < csize cert)) *
        (forall budget : nat, csize cert <= budget ->
         (forall Δ U (query : template_head_task (Σ := Σ) Δ U),
           template_head_task_size query < budget ->
           forall u, typing Σ Δ U (tSort u) ->
           reader_head model Δ U query.(head_task_end)) ->
-        reader_infer model Γ f T)}
+        reader_infer model Γ f T)}}}
  | _ => fun _ => unit
  end cert.
 
@@ -211,23 +264,23 @@ Proof.
  induction cert; cbn [template_model_reader_statement] in *; try exact tt.
  all: intros T source.
  - depelim source. depelim t0. rw e in e1. injection e1 as <-.
-   exists (C.dn_red_refl Σ Γ _). split; [split; [exact t|]|].
+   eexists; eexists; split; [left; split; reflexivity|]. exists (C.dn_red_refl Σ Γ _). split; [split; [exact t|]|].
    + change (1 < Datatypes.S (csize cert)). pose proof (certified_derivation_size_positive _ cert). lia.
    + intros budget bounded earlier. exact (reader_declared model Γ _ _ (declared_head_rel Γ i decl e)).
  - depelim source.
    pose proof (same := template_declared_head_type_unique wfΣ Γ _ _ _ t1
      (declared_head_const Γ c u decl d)). subst T.
-   exists (C.dn_red_refl Σ Γ _). split; [split; [exact t0|]|].
+   eexists; eexists; split; [left; split; reflexivity|]. exists (C.dn_red_refl Σ Γ _). split; [split; [exact t0|]|].
    + change (1 < Datatypes.S (csize cert)). pose proof (certified_derivation_size_positive _ cert). lia.
    + intros budget bounded earlier. exact (reader_declared model Γ _ _ (declared_head_const Γ c u decl d)).
  - depelim source.
    + depelim t1.
-   + destruct (IHcert2 _ source) as [trace [[sorted smaller] read]].
+   + destruct (IHcert2 _ source) as [W0 [s00 [[[-> ->]|(?&?&?&eA&_)] [trace [[sorted smaller] read]]]]]; [|discriminate eA].
      pose proof (same := whnf_reduct_unique wfΣ hNorm hInj trace
        (C.dn_whnf_prod Σ Γ na' sA' sB' A' B') w
        (C.dn_whnf_prod Σ Γ na sA sB A B)).
      injection same as names domsort codsort domains codomains. subst na' sA' sB' A' B'.
-     exists (C.dn_red_refl Σ Γ _). split; [split; [exact t0|]|].
+     eexists; eexists; split; [left; split; reflexivity|]. exists (C.dn_red_refl Σ Γ _). split; [split; [exact t0|]|].
      * change (1 < Datatypes.S (csize cert1 + csize cert2 + csize cert3 +
          csize cert4 + csize cert5 + csize cert6 + csize cert7)).
        pose proof (certified_derivation_size_positive _ cert1). lia.
@@ -243,12 +296,12 @@ Proof.
        { change (csize trace + 1 < budget). lia. }
        pose proof (exposed := earlier Γ T0 query lower _ sorted).
        exact (reader_app model Γ na sA sB A B f a T0 na sA sB A B read_f exposed).
-   + destruct (IHcert2 _ source) as [trace [[sorted smaller] read]].
+   + destruct (IHcert2 _ source) as [W0 [s00 [[[-> ->]|(?&?&?&eA&_)] [trace [[sorted smaller] read]]]]]; [|discriminate eA].
      pose proof (same := whnf_reduct_unique wfΣ hNorm hInj trace
        (C.dn_whnf_prod Σ Γ na' sA' sB' A' B') w
        (C.dn_whnf_prod Σ Γ nb sc sd D E)).
      injection same as names domsort codsort domains codomains. subst nb sc sd D E.
-     exists (C.dn_red_refl Σ Γ _). split; [split; [exact t0|]|].
+     eexists; eexists; split; [left; split; reflexivity|]. exists (C.dn_red_refl Σ Γ _). split; [split; [exact t0|]|].
      * change (1 < Datatypes.S (csize cert1 + csize cert2 + csize cert3 +
          csize cert4 + csize cert5 + csize cert6 + csize cert7)).
        pose proof (certified_derivation_size_positive _ cert1). lia.
@@ -267,11 +320,13 @@ Proof.
  - depelim source.
    + match goal with d : template_declared_head_type _ _ _ |- _ => depelim d end.
    + destruct (annotated_projection_unique (wfΣ := wfΣ) d d0) as [-> [-> [-> ->]]].
-     destruct (IHcert4 _ source) as [trace [[sorted smaller] read]].
-     pose proof (same := whnf_reduct_unique wfΣ hNorm hInj trace
-       (C.dn_whnf_ind Σ Γ p.(proj_ind) u' args) w (C.dn_whnf_ind Σ Γ p.(proj_ind) v args0)).
+     destruct (IHcert4 _ source) as [W0 [s00 [ex [trace [[sorted smaller] read]]]]].
+     assert (eW0 : strip_ind_up W0 = tInd p.(proj_ind) u' args).
+     { destruct ex as [[-> ->]|(?&?&?&eA&->)]; [reflexivity|]. cbn. now rw eA. }
+     pose proof (same := principal_strip_agree _ _ _ _ _ _ _ _ _ _ trace w eW0 e2).
      injection same as insts parameters. subst v args0.
-     exists (C.dn_red_refl Σ Γ _). split; [split|].
+     destruct (principal_ind_head_task _ _ _ _ _ _ trace eW0) as [query [qend qsize]].
+     eexists; eexists; split; [left; split; reflexivity|]. exists (C.dn_red_refl Σ Γ _). split; [split|].
      * exact (C.deep_type_has_type Σ _ _ _ _ cert7).
      * change (1 < Datatypes.S (csize cert1 + csize cert2 + csize cert3 +
          csize cert4 + csize cert5 + csize cert6 + csize cert7)).
@@ -282,20 +337,23 @@ Proof.
          change (csize cert4 < Datatypes.S (csize cert1 + csize cert2 + csize cert3 +
            csize cert4 + csize cert5 + csize cert6 + csize cert7)). lia. }
        pose proof (read_c := read budget (Nat.lt_le_incl _ _ child_bound) earlier).
-       pose (query := ({| head_task_end := tInd p.(proj_ind) u' args; head_task_red := trace;
-         head_task_stop := C.dn_whnf_ind Σ Γ p.(proj_ind) u' args |} : template_head_task (Σ := Σ) Γ T0)).
        assert (lower : template_head_task_size query < budget).
-       { change (csize trace + 1 < budget). lia. }
+       { pose proof (certified_derivation_size_positive _ cert1).
+         pose proof (certified_derivation_size_positive _ cert2).
+         pose proof (certified_derivation_size_positive _ cert3).
+         eapply Nat.le_lt_trans; [exact qsize|]. eapply Nat.lt_le_trans; [|exact bounded].
+         change (csize trace + 3 < Datatypes.S (csize cert1 + csize cert2 + csize cert3 +
+           csize cert4 + csize cert5 + csize cert6 + csize cert7)). lia. }
        pose proof (exposed := earlier Γ T0 query lower _ sorted).
        exact (reader_projection model _ _ _ _ _ _ _ _ _ _ _ _ _
-         d e1 read_c exposed).
+         d e1 read_c _ exposed qend).
  - depelim source.
    + match goal with d : template_declared_head_type _ _ _ |- _ => depelim d end.
    + pose proof (same := declared_inductive_inj
        (declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) d)
        (declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) d0)).
      destruct same as [-> ->].
-     exists (C.dn_red_refl Σ Γ _). split; [split|].
+     eexists; eexists; split; [left; split; reflexivity|]. exists (C.dn_red_refl Σ Γ _). split; [split|].
      * eapply case_type_sorting; [exact d| |eassumption|eassumption].
        exact (C.deep_type_has_type Σ _ _ _ _ cert4).
      * change (1 < Datatypes.S (csize cert1 + csize cert2 + csize cert3 + csize cert4 + csize cert5 + csize cert6 + csize cert7 + csize cert8)).
@@ -308,7 +366,7 @@ Proof.
        (declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) d.(C.ic_declared))
        (declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) d0)).
      destruct same as [-> ->].
-     exists (C.dn_red_refl Σ Γ _). split; [split|].
+     eexists; eexists; split; [left; split; reflexivity|]. exists (C.dn_red_refl Σ Γ _). split; [split|].
      * eapply case_type_sorting; [exact d.(C.ic_declared)| |eassumption|exact d.(C.ic_scrutinee)].
        exact (C.deep_type_has_type Σ _ _ _ _ cert5).
      * change (1 < Datatypes.S (csize cert1 + csize cert2 + csize cert3 + csize cert4 + csize cert5 + csize cert6 + csize cert7)).
@@ -321,7 +379,7 @@ Proof.
        (declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) d)
        (declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) d0)).
      destruct same as [-> ->].
-     exists (C.dn_red_refl Σ Γ _). split; [split|].
+     eexists; eexists; split; [left; split; reflexivity|]. exists (C.dn_red_refl Σ Γ _). split; [split|].
      * eapply case_type_sorting; [exact d| |eassumption|eassumption].
        exact (C.deep_type_has_type Σ _ _ _ _ cert3).
      * change (1 < Datatypes.S (csize cert1 + csize cert2 + csize cert3 + csize cert4)).
@@ -334,7 +392,7 @@ Proof.
    + match goal with d : template_declared_head_type _ _ _ |- _ => depelim d end.
    + rw e in e0. injection e0 as <-.
      destruct (template_model_spine_reader _ cert3 _ spine) as [same run]. subst T.
-     exists (C.dn_red_refl Σ Γ _). split; [split; [exact t0|]|].
+     eexists; eexists; split; [left; split; reflexivity|]. exists (C.dn_red_refl Σ Γ _). split; [split; [exact t0|]|].
      * change (1 < Datatypes.S (csize cert1 + csize cert2 + csize cert3)).
        pose proof (certified_derivation_size_positive _ cert1). lia.
      * intros budget bounded earlier.
@@ -343,7 +401,23 @@ Proof.
        -- apply (run budget); [|exact earlier].
           eapply Nat.le_trans; [|exact bounded].
           change (csize cert3 <= Datatypes.S (csize cert1 + csize cert2 + csize cert3)). lia.
- - destruct (IHcert1 _ source) as [prefix [[sorted smaller] read]].
+ - (* a lowering exposes the lift of the inductive (note 44) *)
+   destruct (IHcert _ source) as [W0 [s00 [[[-> ->]|(?&?&?&eA&_)] [trace [[sorted smaller] read]]]]];
+     [|discriminate eA].
+   exists (tUp s s' (tInd i u args)), s'. split; [right; exists i, u, args; split; reflexivity|].
+   exists trace. split; [split; [exact sorted|change (csize trace < Datatypes.S (csize cert)); lia]|].
+   intros budget bounded earlier. apply (read budget); [|exact earlier].
+   eapply Nat.le_trans; [|exact bounded]. change (csize cert <= Datatypes.S (csize cert)). lia.
+ - destruct (IHcert1 _ source) as [W0 [s00 [[[-> ->]|(i0&u0&a0&eA&eW)] [prefix [[sorted smaller] read]]]]].
+   2:{ subst A. unfold C.deep_red_type in cert2. depelim cert2.
+       pose proof (red_from_value_former _ (tInd i0 u0 a0) _ eq_refl cert2_1) as ->.
+       exists W0, s00. split; [right; exists i0, u0, a0; split; [reflexivity|exact eW]|].
+       exists prefix. split; [split; [exact sorted|]|].
+       + change (csize prefix < Datatypes.S (csize cert1 + Datatypes.S (csize cert2_1 + csize cert2_2))). lia.
+       + intros budget bounded earlier. apply (read budget); [|exact earlier].
+         eapply Nat.le_trans; [|exact bounded].
+         change (csize cert1 <= Datatypes.S (csize cert1 + Datatypes.S (csize cert2_1 + csize cert2_2))). lia. }
+   eexists; eexists; split; [left; split; reflexivity|].
    unfold C.deep_red_type in cert2. depelim cert2.
    destruct (template_compose_red_size _ prefix _ cert2_1) as [combined size].
    exists combined. split; [split; [exact sorted|]|].
@@ -420,6 +494,7 @@ Proof.
  - constructor.
  - constructor.
  - apply template_principal_shape_mkApps. constructor.
+ - exact IHcert.
  - exact IHcert1.
 Qed.
 
@@ -472,9 +547,12 @@ Proof.
 Defined.
 
 Lemma template_principal_trace Γ f n A s (cert : C.certified_derivation Σ (C.nj_neutral Γ f n A s))
- T (source : template_principal_source (Σ := Σ) Γ f T) : C.whred Σ Γ T A.
+ T (source : template_principal_source (Σ := Σ) Γ f T) :
+ {W & {s0 & principal_exposure W A s0 s * C.whred Σ Γ T W}}.
 Proof.
- exact (projT1 (template_model_reader wfΣ hNorm hInj template_trace_model _ cert T source)).
+ destruct (template_model_reader wfΣ hNorm hInj template_trace_model _ cert T source)
+   as [W [s0 [ex [trace _]]]].
+ exact (W; (s0; (ex, trace))).
 Qed.
 
 (** One application node over a principally sourced function. *)
@@ -518,7 +596,8 @@ Definition template_principal_source_statement j (cert : C.certified_derivation 
 
 (** Every neutral is its own principal source. The induction follows the
     certificate, whose projection rule types the scrutinee at an inductive
-    type exactly, so the principal type of the scrutinee reduces to it. *)
+    type exactly, so the principal type of the scrutinee reduces to it or,
+    after a lowering (TO_REVIEW note 44), to its lift. *)
 Theorem template_principal_source_exists j (cert : C.certified_derivation Σ j) :
  template_principal_source_statement j cert.
 Proof.
@@ -532,12 +611,15 @@ Proof.
    + exact typed.
  - exists (B'{0 := a}). split; [|assumption].
    destruct (IHcert2 (C.normal_derivation_typing Σ _ cert2)) as [T [source _]].
-   exact (principal_inferred_application Γ na sA sB A B f a T na' sA' sB' A' B' source
-     (template_principal_trace Γ f nf _ S cert2 T source)).
+   destruct (template_principal_trace Γ f nf _ S cert2 T source)
+     as [W [s0 [[[-> _]|(?&?&?&eA&_)] trace]]]; [|discriminate eA].
+   exact (principal_inferred_application Γ na sA sB A B f a T na' sA' sB' A' B' source trace).
  - destruct (IHcert4 (C.normal_derivation_typing Σ _ cert4)) as [T [source _]].
    eexists. split; [|eassumption].
-   eapply principal_projection; [exact source| |eassumption|eassumption].
-   exact (template_principal_trace Γ c nc _ src cert4 T source).
+   destruct (template_principal_trace Γ c nc _ src cert4 T source)
+     as [W [s0 [ex trace]]].
+   eapply principal_projection; [exact source|exact trace| |eassumption|eassumption].
+   destruct ex as [[-> _]|(?&?&?&eA&->)]; [reflexivity|]. cbn. now rw eA.
  - eexists. split.
    + eapply principal_case. eassumption.
    + eassumption.
@@ -552,6 +634,7 @@ Proof.
    intros Y fixtyped. exists decl.(dtype). split.
    + now apply principal_fix.
    + exact (template_source_head_typing wfΣ fixtyped (head_Fix Σ Γ mfix idx decl e)).
+ - exact (IHcert (C.normal_derivation_typing Σ _ cert)).
  - exact (IHcert1 (C.normal_derivation_typing Σ _ cert1)).
 Qed.
 
@@ -807,7 +890,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 
 Definition template_contextual_types Γ Δ A B s r
  (left : ∥ typing Σ Γ A (tSort s) ∥) (right : ∥ typing Σ Δ B (tSort r) ∥)
- (contexts : ∥ conv_ctx Σ Γ Δ ∥) : template_type_origin (Σ := Σ) :=
+ (contexts : ∥ PCUICSafeConversionElChains.ctx_moves (Σ := Σ) Γ Δ ∥) : template_type_origin (Σ := Σ) :=
  {| types_left := template_type_self wfΣ Γ A s left;
     types_right := template_type_self wfΣ Δ B r right;
     types_left_sort := s; types_right_sort := r;

@@ -2699,3 +2699,5 @@ primitive support, in the stages below; nothing is merged into
    primitives (the pipeline tests exportability at run time) and the model
    has no interpretation for them; the model keeps its explicit
    empty-retroknowledge premise.
+
+Safechecker side of note 44: the principal readers (TemplateConversionPrincipalReaders.v) claimed that the principal type of a neutral weak head reduces to the neutral's certified type at its sort. That is false for a lowered neutral, whose principal type only reaches the lift `tUp s s' (tInd ..)`. Restated: `template_model_reader` and `template_principal_trace` now return the exposed type `W` and its sort through `principal_exposure W A s0 s` (either `W = A` at the same sort, or `A` is an inductive and `W` is its lift); `principal_projection` and the model field `reader_projection` accept any exposure `W` with `strip_ind_up W` the inductive, which the Template models discharge since the translation erases lifts (`principal_trans_strip`). `staged_certified_neutral_reader` and `template_split_certified_neutral_reader` carry the same exposure. No checker or rule change.

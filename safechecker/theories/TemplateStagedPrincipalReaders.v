@@ -113,7 +113,9 @@ Proof.
  - intros Γ na sa sb A B f a T nb sc sd D E inferred exposed.
    cbn [trans]. rw trans_subst.
    eapply template_generic_infer_mkApp; eassumption.
- - intros. eapply (TemplateConversionPartialProofs.TemplateConversionPartialReaderProgress.template_generic_infer_projection (staged_environment_view wfΣ ds translated) universes); eassumption.
+ - intros Γ0 p u pars s c X md id cd pd v args dp hn inf W hd hs.
+   pose proof (eW := principal_trans_strip W). rw hs in eW. cbv beta in hd. rw -eW in hd.
+   eapply (TemplateConversionPartialProofs.TemplateConversionPartialReaderProgress.template_generic_infer_projection (staged_environment_view wfΣ ds translated) universes); eassumption.
  - intros. eapply staged_principal_case_reader; eassumption.
  - intros Γ defs idx decl selected.
    apply (template_local_returns_graph (request_infer (trans_local Γ) (trans (tFix defs idx))) eq_refl).
@@ -145,8 +147,9 @@ Theorem staged_certified_neutral_reader Γ f n A s
  (cert : C.deep_neutral Σ Γ f n A s) :
  {T : term & {source : template_principal_source (Σ := Σ) Γ f T &
    typing Σ Γ f T *
-   {trace : C.whred Σ Γ T A &
-     (typing Σ Γ T (tSort s) * (csize trace < csize cert)) *
+   {W : term & {s0 : sort & principal_exposure W A s0 s *
+   {trace : C.whred Σ Γ T W &
+     (typing Σ Γ T (tSort s0) * (csize trace < csize cert)) *
      (forall evidence : template_partial_evidence (Σ := Σ),
        csize cert <= comparison_forest_size evidence.1 ->
        (forall Δ U (query : template_head_task (Σ := Σ) Δ U),
@@ -156,14 +159,14 @@ Theorem staged_certified_neutral_reader Γ f n A s
          forall u, typing Σ Δ U (tSort u) ->
          graph body (split_local (request_whnf (trans_local Δ) (trans U)))
            (Some (trans query.(head_task_end)))) ->
-       graph body (split_local (request_infer (trans_local Γ) (trans f))) (Some (trans T)))}}}.
+       graph body (split_local (request_infer (trans_local Γ) (trans f))) (Some (trans T)))}}}}}.
 Proof.
  destruct (template_neutral_principal_source wfΣ hInj hNorm Γ f n A s cert)
    as [T [source typed]].
  destruct (template_model_reader wfΣ hNorm hInj model _ cert _ source)
-   as [trace [[sorted lower] read]].
+   as [W [s0 [ex [trace [[sorted lower] read]]]]].
  exists T, source. split; [exact typed|].
- exists trace. split; [exact (sorted, lower)|].
+ exists W, s0. split; [exact ex|]. exists trace. split; [exact (sorted, lower)|].
  intros evidence bounded earlier.
  apply (read _ bounded). intros Δ U query smaller.
  apply earlier. left. cbn [fst]. rw template_task_forest_size. exact smaller.
@@ -236,7 +239,7 @@ Proof.
    - cbn [template_principal_represents] in represented.
      destruct represented as [n [A [s [cert ->]]]].
      destruct (staged_certified_neutral_reader wfΣ hNorm hInj ds translated universes Γ f n A s cert)
-       as [T [source [typed [trace [[sorted smaller] read]]]]].
+       as [T [source [typed [W [s0 [ex [trace [[sorted smaller] read]]]]]]]].
      exists T. split; [exact (sq (source, typed))|].
      apply (read ([pack_comparison_certificate cert], 0));
        [change (certified_derivation_size _ cert <= certified_derivation_size _ cert + 0); lia|].

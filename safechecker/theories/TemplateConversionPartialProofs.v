@@ -178,7 +178,7 @@ Proof.
    types_left_kind := eq_refl; types_right_kind := eq_refl;
    types_left_shape := eq_refl; types_right_shape := eq_refl;
    types_contexts := _ |}.
- destruct left as [typed]. exact (sq (cumul_ctx_pb_refl (typing_wf_local typed))).
+ destruct left as [typed]. exact (sq (PCUICSafeConversionElChains.ctx_moves_refl (typing_wf_local typed))).
 Defined.
 
 Lemma template_partial_guard_represents Γ A B n m s r

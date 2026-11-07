@@ -55,55 +55,43 @@ Section Soundness.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
 
-Lemma template_erasure_reducts_coherent Γ t u a b A B
- (left : cumulSpec0 typing Σ Γ Conv t a A)
- (right : cumulSpec0 typing Σ Γ Conv u b B)
- (same : trans a = trans b) :
- ∥ cumulSpec0 typing Σ Γ Conv t u A ∥.
-Proof.
- destruct (template_erasure_structural_coherence wfΣ hInj hNorm a b Γ same A B
-   (cumul_typing wfΣ _ Conv _ _ _ left).2
-   (cumul_typing wfΣ _ Conv _ _ _ right).2) as [middle].
- pose proof (back := conversion_retype wfΣ (cumul_Sym typing Σ Γ Conv _ _ _ right)
-   (cumul_typing wfΣ _ Conv _ _ _ middle).2).
- apply sq. eapply cumul_Trans.
- - exact (typing_closed_context (wfΣ := wfΣ) (cumul_typing wfΣ _ Conv _ _ _ left).1).
- - exact left.
- - eapply cumul_Trans; [|exact middle|exact back].
-   exact (typing_closed_context (wfΣ := wfΣ) (cumul_typing wfΣ _ Conv _ _ _ left).1).
-Qed.
-
-Theorem template_partial_probe_sound Γ t u
+(** The probe gives a join: each side converts at its own type, in its own
+    context, to a term whose translation is the other's, and terms with
+    equal translations have equal erasures. *)
+Theorem template_partial_probe_sound Γ Γ' t u
  (accepted : template_partial_probe (trans t) (trans u) = true) :
- template_heterogeneous_conversion Σ Γ t u.
+ TemplateConversionSimulations.TemplateConversionJoin.template_erased_join Σ Γ Γ' t u.
 Proof.
- intros A B left right. unfold template_partial_probe in accepted.
+ intros A B left right.
+ assert (close : forall a b, cumulSpec0 typing Σ Γ Conv t a A -> cumulSpec0 typing Σ Γ' Conv u b B ->
+   trans a = trans b ->
+   ∥ ∑ t' u', cumulSpec0 typing Σ Γ Conv t t' A × cumulSpec0 typing Σ Γ' Conv u u' B ×
+     (PCUICErasureSimulation.ea t' = PCUICErasureSimulation.ea u') ∥).
+ { intros a b ca cb same. apply sq. exists a, b. split; [exact ca|split; [exact cb|]].
+   exact (template_erasure_agreement wfΣ hInj hNorm a b Γ Γ' A B same
+     (cumul_typing wfΣ _ Conv _ _ _ ca).2 (cumul_typing wfΣ _ Conv _ _ _ cb).2). }
+ unfold template_partial_probe in accepted.
  destruct (eqb_template_term (trans t) (trans u)) eqn:same.
  - apply (@ReflectEq.eqb_eq Ast.term template_term_reflect) in same.
-   exact (template_erasure_structural_coherence wfΣ hInj hNorm t u Γ same A B left right).
+   apply (close t u); [apply cumul_Refl; exact left|apply cumul_Refl; exact right|exact same].
  - destruct (template_surface_step (trans t)) as [x|] eqn:left_step;
      destruct (template_surface_step (trans u)) as [y|] eqn:right_step; try discriminate accepted.
-   + destruct (template_surface_step_sound wfΣ hInj left left_step) as [a [erasedL stepL]].
-     destruct (template_surface_step_sound wfΣ hInj right right_step) as [b [erasedR stepR]].
+   + destruct (template_surface_step_sound wfΣ hInj hNorm left left_step) as [a [erasedL stepL]].
+     destruct (template_surface_step_sound wfΣ hInj hNorm right right_step) as [b [erasedR stepR]].
      apply orb_true_iff in accepted as [one|both].
      * apply orb_true_iff in one as [onlyL|onlyR].
        -- apply (@ReflectEq.eqb_eq Ast.term template_term_reflect) in onlyL.
-          eapply template_erasure_reducts_coherent; [exact stepL|apply cumul_Refl; exact right|].
-          now rw erasedL.
+          apply (close a u); [exact stepL|apply cumul_Refl; exact right|]. now rw erasedL.
        -- apply (@ReflectEq.eqb_eq Ast.term template_term_reflect) in onlyR.
-          eapply template_erasure_reducts_coherent; [apply cumul_Refl; exact left|exact stepR|].
-          now rw erasedR.
+          apply (close t b); [apply cumul_Refl; exact left|exact stepR|]. now rw erasedR.
      * apply (@ReflectEq.eqb_eq Ast.term template_term_reflect) in both.
-       eapply template_erasure_reducts_coherent; [exact stepL|exact stepR|].
-       now rw erasedL erasedR.
-   + destruct (template_surface_step_sound wfΣ hInj left left_step) as [a [erasedL stepL]].
+       apply (close a b); [exact stepL|exact stepR|]. now rw erasedL erasedR.
+   + destruct (template_surface_step_sound wfΣ hInj hNorm left left_step) as [a [erasedL stepL]].
      apply (@ReflectEq.eqb_eq Ast.term template_term_reflect) in accepted.
-     eapply template_erasure_reducts_coherent; [exact stepL|apply cumul_Refl; exact right|].
-     now rw erasedL.
-   + destruct (template_surface_step_sound wfΣ hInj right right_step) as [b [erasedR stepR]].
+     apply (close a u); [exact stepL|apply cumul_Refl; exact right|]. now rw erasedL.
+   + destruct (template_surface_step_sound wfΣ hInj hNorm right right_step) as [b [erasedR stepR]].
      apply (@ReflectEq.eqb_eq Ast.term template_term_reflect) in accepted.
-     eapply template_erasure_reducts_coherent; [apply cumul_Refl; exact left|exact stepR|].
-     now rw erasedR.
+     apply (close t b); [apply cumul_Refl; exact left|exact stepR|]. now rw erasedR.
 Qed.
 End Soundness.
 End TemplateConversionShortcutSoundness.
@@ -143,23 +131,7 @@ Definition template_partial_structure (x y : Ast.term) : bool :=
   | tConst c u, tConst c' u' => eqb c c' &&& eqb u u'
   | tInd i u, tInd i' u' => eqb i i' &&& eqb u u'
   | tConstruct i k u, tConstruct i' k' u' => eqb i i' &&& eqb k k' &&& eqb u u'
-  | tCase ci p c brs, tCase ci' p' c' brs' =>
-      eqb ci ci' &&& lazy_forallb2 template_partial_shortcut p.(pparams) p'.(pparams) &&
-      eqb p.(puinst) p'.(puinst) &&& lazy_forallb2 (fun a b => eqb a.(binder_relevance) b.(binder_relevance)) p.(pcontext) p'.(pcontext) &&
-      template_partial_shortcut p.(preturn) p'.(preturn) &&&
-      match p.(pinvert), p'.(pinvert) with
-      | Some l, Some l' => lazy_forallb2 template_partial_shortcut l l'
-      | None, None => true
-      | _, _ => false
-      end &&& template_partial_shortcut c c' &&
-      lazy_forallb2 (fun b b' => lazy_forallb2 (fun a b => eqb a.(binder_relevance) b.(binder_relevance)) b.(bcontext) b'.(bcontext) &&
-        template_partial_shortcut b.(bbody) b'.(bbody)) brs brs'
   | tProj pr c, tProj pr' c' => eqb pr pr' &&& template_partial_shortcut c c'
-  | tFix ds n, tFix ds' n'
-  | tCoFix ds n, tCoFix ds' n' =>
-      eqb n n' &&& lazy_forallb2 (fun d d' =>
-        template_partial_shortcut d.(dtype) d'.(dtype) &&& template_partial_shortcut d.(dbody) d'.(dbody) &&
-        eqb d.(rarg) d'.(rarg) &&& eqb d.(dname).(binder_relevance) d'.(dname).(binder_relevance)) ds ds'
   | tInt i, tInt i' => eqb i i'
   | tFloat f, tFloat f' => eqb f f'
   | tString s, tString s' => eqb s s'
@@ -361,20 +333,27 @@ Proof.
    split; [exact (ReflectEq.eqb_eq _ _ names)|]. exact (conj eq_refl accepted).
 Qed.
 
+(** The split checker on two types answers [true] exactly when the types are
+    related by a [Chain] in the left context (TO_REVIEW note 43, option 1):
+    the two sides may sit at different sorts and differ by lifts, which
+    erasure forgets. Conversion at equal sorts is recovered by
+    [template_split_type_agreement_decide]. *)
 Definition template_split_type_agreement {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
  (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ) (declarations : Ast.Env.global_declarations)
  `{backend : template_split_backend declarations (template_universes Σ)}
  (p : template_type_origin (Σ := Σ)) : Prop :=
- graph (@template_split_body declarations (template_universes Σ) backend)
+ exists answer, graph (@template_split_body declarations (template_universes Σ) backend)
    (split_compare (trans_local p.(types_left).(problem_context))
      (Ast.tSort Sort.type0) (Sort.super Sort.type0)
      (trans_local p.(types_right).(problem_context))
      (Ast.tSort Sort.type0) (Sort.super Sort.type0)
      (trans p.(types_left).(problem_left)) (trans p.(types_right).(problem_left)))
-   (Some (conversion_answer (template_type_origin_decide wfΣ hInj hHeads hNorm hComparison p))).
+   (Some answer) /\
+ (answer = true <-> ∥ PCUICConversionChain.Chain Σ p.(types_left).(problem_context)
+   p.(types_left).(problem_left) p.(types_right).(problem_left) ∥).
 
-Lemma template_split_type_shortcut_conversion {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
+Lemma template_split_type_shortcut_chain {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
  (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ) declarations
  `{backend : template_split_backend declarations (template_universes Σ)}
@@ -382,24 +361,46 @@ Lemma template_split_type_shortcut_conversion {cf : checker_flags} {gc : GuardCh
  (agreement : template_split_type_agreement wfΣ hInj hHeads hNorm hComparison declarations p)
  (shortcut : template_partial_shortcut (trans p.(types_left).(problem_left))
    (trans p.(types_right).(problem_left)) = true) :
- template_type_origin_conversion p.
+ ∥ PCUICConversionChain.Chain Σ p.(types_left).(problem_context) p.(types_left).(problem_left) p.(types_right).(problem_left) ∥.
 Proof.
- unfold template_split_type_agreement in agreement.
- destruct (template_type_origin_decide wfΣ hInj hHeads hNorm hComparison p) as [yes|error no];
-   [exact yes|].
+ destruct agreement as [answer [computed verdict]].
  pose proof (accepted := template_backend_compare_shortcut declarations (template_universes Σ)
    (trans_local p.(types_left).(problem_context)) (Ast.tSort Sort.type0) (Sort.super Sort.type0)
    (trans_local p.(types_right).(problem_context)) (Ast.tSort Sort.type0) (Sort.super Sort.type0)
    (trans p.(types_left).(problem_left)) (trans p.(types_right).(problem_left)) shortcut).
- pose proof (impossible := graph_functional (@template_split_body declarations (template_universes Σ) backend)
-   (split_compare (trans_local p.(types_left).(problem_context)) (Ast.tSort Sort.type0) (Sort.super Sort.type0)
-     (trans_local p.(types_right).(problem_context)) (Ast.tSort Sort.type0) (Sort.super Sort.type0)
-     (trans p.(types_left).(problem_left)) (trans p.(types_right).(problem_left)))
-   _ _ agreement accepted).
- discriminate.
+ pose proof (same := graph_functional (@template_split_body declarations (template_universes Σ) backend)
+   _ _ _ computed accepted).
+ injection same as ->. now apply verdict.
 Qed.
 
-
+(** At sorts the comparison treats as equal, the chain answer is the
+    conversion answer of [template_type_origin_decide]. *)
+Lemma template_split_type_agreement_decide {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
+ (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (hComparison : DeclarativeComparisonInjectivity Σ) declarations
+ `{backend : template_split_backend declarations (template_universes Σ)}
+ (p : template_type_origin (Σ := Σ))
+ (agreement : template_split_type_agreement wfΣ hInj hHeads hNorm hComparison declarations p)
+ (sorts : normal_sort_eqb Σ p.(types_left_sort) p.(types_right_sort) = true) :
+ graph (@template_split_body declarations (template_universes Σ) backend)
+   (split_compare (trans_local p.(types_left).(problem_context))
+     (Ast.tSort Sort.type0) (Sort.super Sort.type0)
+     (trans_local p.(types_right).(problem_context))
+     (Ast.tSort Sort.type0) (Sort.super Sort.type0)
+     (trans p.(types_left).(problem_left)) (trans p.(types_right).(problem_left)))
+   (Some (conversion_answer (template_type_origin_decide wfΣ hInj hHeads hNorm hComparison p))).
+Proof.
+ destruct agreement as [answer [computed verdict]].
+ enough (answer = conversion_answer (template_type_origin_decide wfΣ hInj hHeads hNorm hComparison p))
+   as <- by exact computed.
+ pose proof (template_type_origin_left p) as [left].
+ pose proof (template_type_origin_right_common wfΣ p) as [right].
+ destruct (template_type_origin_decide wfΣ hInj hHeads hNorm hComparison p) as [[yes]|error no].
+ - apply verdict. exact (sq (PCUICConversionChain.chain_cons (_; yes) (PCUICConversionChain.chain_nil _ _ _))).
+ - destruct answer; [|reflexivity]. exfalso. apply no.
+   destruct (proj1 verdict eq_refl) as [chain]. apply sq.
+   exact (PCUICNormalComparisonInduction.chain_conversion_at_sort wfΣ hNorm hInj hComparison chain left right sorts).
+Qed.
 
 Section RetainedProducts.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
@@ -412,7 +413,9 @@ Let body := @template_split_body declarations universes backend.
 
 (** Product requests can carry either value or type certificates, including
     retained reduction prefixes. The component selector handles all of these
-    representations, so the shared induction can use this theorem directly. *)
+    representations, so the shared induction can use this theorem directly.
+    The codomains are compared in contexts extended by domains that are only
+    chain related, which the context moves of [types_contexts] allow. *)
 Theorem template_split_type_products_agreement (parent : template_type_origin (Σ := Σ))
  na sa sb A B nb sc sd D E
  (left_shape : parent.(types_left).(problem_left) = tProd na sa sb A B)
@@ -426,18 +429,7 @@ Proof.
  pose proof (template_type_origin_right parent) as [right_typed].
  pose proof (template_type_origin_right_common wfΣ parent) as [right_common_product].
  rw left_shape in left_typed. rw right_shape in right_typed, right_common_product.
- pose proof (parts := template_products_conversion_iff wfΣ hInj hNorm left_typed right_common_product).
- assert (parent_parts : template_type_origin_conversion parent <->
-   eq_binder_annot na nb /\
-   ∥ cumulSpec0 typing Σ parent.(types_left).(problem_context) Conv A D (tSort sa) ∥ /\
-   ∥ cumulSpec0 typing Σ (parent.(types_left).(problem_context) ,, vass na sa A) Conv B E (tSort sb) ∥).
- { unfold template_type_origin_conversion. rw left_shape right_shape. exact parts. }
- change (graph body (split_compare (trans_local parent.(types_left).(problem_context))
-   (Ast.tSort Sort.type0) (Sort.super Sort.type0)
-   (trans_local parent.(types_right).(problem_context)) (Ast.tSort Sort.type0) (Sort.super Sort.type0)
-   (trans parent.(types_left).(problem_left)) (trans parent.(types_right).(problem_left)))
-   (Some (conversion_answer (template_type_origin_decide wfΣ hInj hHeads hNorm hComparison parent)))).
- rw left_shape right_shape.
+ unfold template_split_type_agreement. rw left_shape right_shape.
  destruct (eqb na.(binder_relevance) nb.(binder_relevance)) eqn:binders.
  2: {
    assert (shortcut : template_partial_shortcut (trans (tProd na sa sb A B))
@@ -446,12 +438,12 @@ Proof.
      destruct (template_partial_shortcut_product_components _ _ _ _ _ _ checked) as [annots _].
      change (na.(binder_relevance) = nb.(binder_relevance)) in annots.
      rw annots ReflectEq.eqb_refl in binders. discriminate. }
-   assert (rejected : conversion_answer (template_type_origin_decide wfΣ hInj hHeads hNorm hComparison parent) = false).
-   { destruct (template_type_origin_decide wfΣ hInj hHeads hNorm hComparison parent) as [yes|error no]; [|reflexivity].
-     destruct (proj1 parent_parts yes) as [annots _].
+   exists false. split.
+   - apply template_backend_compare_products; [exact shortcut|]. rw binders. constructor.
+   - split; [discriminate|]. intros [chain].
+     destruct (PCUICSafeConversionElChains.chain_products_domains wfΣ hNorm hInj left_typed right_common_product chain) as [annots _].
      change (na.(binder_relevance) = nb.(binder_relevance)) in annots.
      rw annots ReflectEq.eqb_refl in binders. discriminate. }
-   rw rejected. apply template_backend_compare_products; [exact shortcut|]. rw binders. constructor. }
  pose proof (ReflectEq.eqb_eq _ _ binders) as annots.
  pose (domain_request := template_contextual_types wfΣ
    parent.(types_left).(problem_context) parent.(types_right).(problem_context) A D sa sc
@@ -459,31 +451,28 @@ Proof.
  pose (domain_lower := template_type_product_select wfΣ hInj hHeads hNorm hComparison
    parent domain_request na sa sb A B nb sc sd D E left_shape right_shape supported
    (or_introl eq_refl) (or_introl eq_refl)).
- pose proof (domain_graph := earlier domain_request domain_lower).
- destruct (template_type_origin_decide wfΣ hInj hHeads hNorm hComparison domain_request)
-   as [domains|error rejected] eqn:domain_decision.
+ pose proof (domain_agreement := earlier domain_request domain_lower).
+ pose proof domain_agreement as [domain_answer [domain_graph domain_verdict]].
+ destruct domain_answer.
  2: {
    assert (shortcut : template_partial_shortcut (trans (tProd na sa sb A B))
      (trans (tProd nb sc sd D E)) = false).
    { destruct (template_partial_shortcut _ _) eqn:checked; [|reflexivity].
      destruct (template_partial_shortcut_product_components _ _ _ _ _ _ checked) as [_ [domain_shortcut _]].
-     exfalso. apply rejected. exact (template_split_type_shortcut_conversion wfΣ hInj hHeads hNorm hComparison
-       declarations domain_request domain_graph domain_shortcut). }
-   assert (rejected_product : conversion_answer (template_type_origin_decide wfΣ hInj hHeads hNorm hComparison parent) = false).
-   { destruct (template_type_origin_decide wfΣ hInj hHeads hNorm hComparison parent) as [yes|err no]; [|reflexivity].
-     exfalso. apply rejected. exact (proj1 (proj2 (proj1 parent_parts yes))). }
-   rw rejected_product. apply template_backend_compare_products; [exact shortcut|]. rw binders.
-   apply template_backend_and_false, template_backend_compare.
-   unfold template_split_type_agreement in domain_graph. rw domain_decision in domain_graph. exact domain_graph. }
- assert (right_common : ∥ typing Σ parent.(types_left).(problem_context) D (tSort sa) ∥).
- { destruct domains as [converted]. exact (sq (cumul_typing wfΣ _ Conv _ _ _ converted).2). }
- assert (sortsA : compare_sort Σ Conv sa sc).
- { destruct right_common as [at_left].
-   pose proof (template_type_origin_right_common wfΣ domain_request) as [at_right].
-   exact (sort_of_type_unique wfΣ hNorm hInj at_left at_right). }
- pose (body_contexts := origin_contexts_vass parent.(types_left).(problem_context)
-   parent.(types_right).(problem_context) na nb sa sc A D parent.(types_contexts)
-   annots sortsA domains right_common).
+     pose proof (template_split_type_shortcut_chain wfΣ hInj hHeads hNorm hComparison
+       declarations domain_request domain_agreement domain_shortcut) as chain.
+     discriminate (proj2 domain_verdict chain). }
+   exists false. split.
+   - apply template_backend_compare_products; [exact shortcut|]. rw binders.
+     apply template_backend_and_false, template_backend_compare. exact domain_graph.
+   - split; [discriminate|]. intros [chain]. apply (proj2 domain_verdict). apply sq.
+     exact (snd (snd (PCUICSafeConversionElChains.chain_products_domains wfΣ hNorm hInj left_typed right_common_product chain))). }
+ destruct (proj1 domain_verdict eq_refl) as [domains].
+ pose proof (prod_codomain (sq wfΣ) (sq left_typed)) as [codomainL].
+ pose proof (prod_codomain (sq wfΣ) (sq right_typed)) as [codomainR].
+ pose (body_contexts := match parent.(types_contexts) with sq contexts =>
+   sq (PCUICSafeConversionElChains.ctx_moves_vass_chain wfΣ contexts
+     (typing_wf_local codomainL) (typing_wf_local codomainR) domains) end).
  pose (body_request := template_contextual_types wfΣ
    (parent.(types_left).(problem_context) ,, vass na sa A)
    (parent.(types_right).(problem_context) ,, vass nb sc D) B E sb sd
@@ -491,29 +480,28 @@ Proof.
  pose (body_lower := template_type_product_select wfΣ hInj hHeads hNorm hComparison
    parent body_request na sa sb A B nb sc sd D E left_shape right_shape supported
    (or_intror eq_refl) (or_intror eq_refl)).
- pose proof (body_graph := earlier body_request body_lower).
- assert (same_answer : conversion_answer (template_type_origin_decide wfΣ hInj hHeads hNorm hComparison parent) =
-   conversion_answer (template_type_origin_decide wfΣ hInj hHeads hNorm hComparison body_request)).
- { destruct (template_type_origin_decide wfΣ hInj hHeads hNorm hComparison parent) as [yes|error no];
-   destruct (template_type_origin_decide wfΣ hInj hHeads hNorm hComparison body_request) as [body_yes|err body_no];
-     try reflexivity.
-   - exfalso. apply body_no. exact (proj2 (proj2 (proj1 parent_parts yes))).
-   - exfalso. apply no, (proj2 parent_parts). exact (conj annots (conj domains body_yes)). }
- rw same_answer.
- destruct (template_partial_shortcut (trans (tProd na sa sb A B))
-   (trans (tProd nb sc sd D E))) eqn:shortcut.
- - destruct (template_partial_shortcut_product_components _ _ _ _ _ _ shortcut) as [_ [_ body_shortcut]].
-   pose proof (converted := template_split_type_shortcut_conversion wfΣ hInj hHeads hNorm hComparison
-     declarations body_request body_graph body_shortcut).
-   destruct (template_type_origin_decide wfΣ hInj hHeads hNorm hComparison body_request) as [yes|error no];
-     [now apply template_backend_compare_shortcut|contradiction].
- - apply template_backend_compare_products; [exact shortcut|]. rw binders.
-   apply template_backend_and_true.
-   + apply template_backend_compare. unfold template_split_type_agreement in domain_graph.
-     rw domain_decision in domain_graph. exact domain_graph.
-   + apply template_backend_compare.
-     rw -(trans_local_assumption na sa A parent.(types_left).(problem_context))
-       -(trans_local_assumption nb sc D parent.(types_right).(problem_context)). exact body_graph.
+ pose proof (body_agreement := earlier body_request body_lower).
+ pose proof body_agreement as [body_answer [body_graph body_verdict]].
+ exists body_answer. split.
+ - destruct (template_partial_shortcut (trans (tProd na sa sb A B))
+     (trans (tProd nb sc sd D E))) eqn:shortcut.
+   + destruct (template_partial_shortcut_product_components _ _ _ _ _ _ shortcut) as [_ [_ body_shortcut]].
+     pose proof (template_split_type_shortcut_chain wfΣ hInj hHeads hNorm hComparison
+       declarations body_request body_agreement body_shortcut) as chain.
+     rw (proj2 body_verdict chain). now apply template_backend_compare_shortcut.
+   + apply template_backend_compare_products; [exact shortcut|]. rw binders.
+     apply template_backend_and_true.
+     * apply template_backend_compare. exact domain_graph.
+     * apply template_backend_compare.
+       rw -(trans_local_assumption na sa A parent.(types_left).(problem_context))
+         -(trans_local_assumption nb sc D parent.(types_right).(problem_context)). exact body_graph.
+ - split.
+   + intro yes. destruct (proj1 body_verdict yes) as [codomains].
+     pose proof (template_type_origin_right_common wfΣ body_request) as [right_codomain].
+     apply sq. exact (PCUICSafeConversionElChains.product_chain_lifted wfΣ hNorm hInj hComparison
+       left_typed right_common_product annots domains right_codomain codomains).
+   + intros [chain]. apply (proj2 body_verdict). apply sq.
+     exact (PCUICSafeConversionElChains.chain_products_codomains wfΣ hNorm hInj left_typed chain).
 Qed.
 End RetainedProducts.
 
@@ -549,27 +537,16 @@ Proof.
  pose proof (template_type_origin_left p) as [left].
  pose proof (template_type_origin_right_common wfΣ p) as [right].
  rw left_shape in left. rw right_shape in right.
- assert (verdict : normal_sort_eqb Σ x y = true <-> template_type_origin_conversion p).
- { split.
-   - intro equal. apply normal_sort_eqb_spec in equal.
-     change (∥ cumulSpec0 typing Σ p.(types_left).(problem_context) Conv
-       p.(types_left).(problem_left) p.(types_right).(problem_left) (tSort p.(types_left_sort)) ∥).
-     rw left_shape right_shape. apply sq.
-     refine (conv_retarget (wfΣ := wfΣ) (A := tSort (Sort.super y)) _ left).
-     apply cumul_Sort; [exact (typing_wf_local left)|exact (typing_sort_wf wfΣ left)|
-       exact (typing_sort_wf wfΣ right)|exact equal].
-   - intros [converted]. rw left_shape right_shape in converted.
-     apply normal_sort_eqb_spec.
-     exact (property1_sort hInj _ Conv x y _ _ _
-       (C.dn_whnf_sort Σ _ x) (C.dn_whnf_sort Σ _ y) left right converted). }
  unfold template_split_type_agreement. rw left_shape right_shape.
- assert (answer : conversion_answer (template_type_origin_decide wfΣ hInj hHeads hNorm hComparison p) =
-   normal_sort_eqb Σ x y).
- { destruct (template_type_origin_decide wfΣ hInj hHeads hNorm hComparison p) as [yes|error no].
-   - symmetry. exact (proj2 verdict yes).
-   - destruct (normal_sort_eqb Σ x y) eqn:equal; [|reflexivity].
-     exfalso. exact (no (proj1 verdict eq_refl)). }
- rw answer. apply template_split_sorts_compute.
+ exists (normal_sort_eqb Σ x y). split; [apply template_split_sorts_compute|]. split.
+ - intro equal. apply normal_sort_eqb_spec in equal. apply sq.
+   refine (PCUICConversionChain.chain_cons (_; _) (PCUICConversionChain.chain_nil _ _ _)).
+   refine (conv_retarget (wfΣ := wfΣ) (A := tSort (Sort.super y)) _ left).
+   apply cumul_Sort; [exact (typing_wf_local left)|exact (typing_sort_wf wfΣ left)|
+     exact (typing_sort_wf wfΣ right)|exact equal].
+ - intros [chain]. apply normal_sort_eqb_spec.
+   exact (PCUICChainCollapse.chain_sorts_collapse wfΣ hNorm hInj (typing_wf_local left)
+     (typing_sort_wf wfΣ left) chain).
 Qed.
 End Sorts.
 
@@ -591,21 +568,15 @@ Proof.
  pose proof (template_type_origin_left parent) as [left_typed].
  pose proof (template_type_origin_right_common wfΣ parent) as [right_typed].
  rw left_shape in left_typed. rw right_shape in right_typed.
- assert (rejected : ~ template_type_origin_conversion parent).
- { intros [converted]. rw left_shape right_shape in converted.
+ unfold template_split_type_agreement. rw left_shape right_shape.
+ exists false. split.
+ 2: { split; [discriminate|]. intros [chain]. exfalso.
    destruct product_left.
-   - destruct (property1_product_left hInj _ Conv na sa sb A B (tSort x) _ _ _
-       (C.dn_whnf_prod Σ _ _ _ _ _ _) (C.dn_whnf_sort Σ _ _)
-       left_typed right_typed converted) as [name [domSort [codSort [dom [cod [same _]]]]]].
-     discriminate same.
-   - destruct (property1_product_left hInj _ Conv na sa sb A B (tSort x) _ _ _
-       (C.dn_whnf_prod Σ _ _ _ _ _ _) (C.dn_whnf_sort Σ _ _)
-       right_typed left_typed (cumul_Sym typing Σ _ Conv _ _ _ converted))
-       as [name [domSort [codSort [dom [cod [same _]]]]]]. discriminate same. }
- assert (answer : conversion_answer (template_type_origin_decide wfΣ hInj hHeads hNorm hComparison parent) = false).
- { destruct (template_type_origin_decide wfΣ hInj hHeads hNorm hComparison parent) as [yes|error no];
-     [contradiction|reflexivity]. }
- unfold template_split_type_agreement. rw answer left_shape right_shape.
+   - pose proof (wf_sort_of := typing_sort_wf wfΣ right_typed).
+     exact (TemplateConversionSimulations.TemplateConversionSimulation.chain_sort_product_absurd wfΣ hInj hNorm
+       (typing_wf_local left_typed) wf_sort_of (PCUICConversionChain.chain_sym chain)).
+   - exact (TemplateConversionSimulations.TemplateConversionSimulation.chain_sort_product_absurd wfΣ hInj hNorm
+       (typing_wf_local left_typed) (typing_sort_wf wfΣ left_typed) chain). }
  destruct product_left.
  - exact (template_backend_compare_sort_product declarations (template_universes Σ)
      _ _ x na (trans A) (trans B) true).
@@ -893,7 +864,7 @@ Import PCUICAst PCUICAstUtils PCUICInduction PCUICTyping PCUICCumulativitySpec P
 Import PCUICNormalCertificate PCUICNormalInjectivity.
 
 Import PCUICToTemplate.
-Import TemplateConversion TemplateConversionPartial TemplateConversionShortcutSoundness TemplateConversionShortcutStructure TemplateConversionVerdicts.TemplateConversionErasureCoherence TemplateConversionSimulations.TemplateConversionSpine TemplateConversionSimulations.TemplateConversionSyntactic TemplateConversionSimulations.TemplateConversionBinders TemplateConversionSimulations.TemplateConversionReduction TemplateSyntaxEquality TemplateElaborationCompleteness TemplateConversionTwoContextsGlobalHeads.
+Import TemplateConversion TemplateConversionPartial TemplateConversionShortcutSoundness TemplateConversionShortcutStructure TemplateConversionVerdicts.TemplateConversionErasureCoherence TemplateConversionSimulations.TemplateConversionSpine TemplateConversionSimulations.TemplateConversionSyntactic TemplateConversionSimulations.TemplateConversionBinders TemplateConversionSimulations.TemplateConversionReduction TemplateSyntaxEquality TemplateElaborationCompleteness TemplateConversionTwoContextsGlobalHeads TemplateConversionSimulations.TemplateConversionJoin.
 Import Equations.
 Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
@@ -910,10 +881,10 @@ Lemma template_partial_product_global reverse Γ f na sa sb A B g
 Proof.
  destruct (template_partial_global_origin reverse (trans f) g global accepted)
    as [immediate|[reduced [step exposed]]].
- - rw (template_product_head_not_raw_global wfΣ hInj typed) in immediate. discriminate.
- - destruct (template_surface_step_sound wfΣ hInj typed step) as [v [erased converted]].
+ - rw (template_product_head_not_raw_global wfΣ hInj hNorm typed) in immediate. discriminate.
+ - destruct (template_surface_step_sound wfΣ hInj hNorm typed step) as [v [erased converted]].
    rw -erased in exposed.
-   rw (template_product_head_not_raw_global wfΣ hInj
+   rw (template_product_head_not_raw_global wfΣ hInj hNorm
      (cumul_typing wfΣ _ Conv _ _ _ converted).2) in exposed. discriminate.
 Qed.
 
@@ -923,7 +894,7 @@ Lemma template_partial_application_global reverse Γ f args T g ys
  (accepted : (if reverse then template_partial_structure (Ast.mkApps g ys) (trans (mkApps f args))
    else template_partial_structure (trans (mkApps f args)) (Ast.mkApps g ys)) = true) : False.
 Proof.
- pose proof (no_prefix := template_application_spine_no_prefix wfΣ hInj nonempty typed).
+ pose proof (no_prefix := template_application_spine_no_prefix wfΣ hInj hNorm nonempty typed).
  rw (template_trans_application_spine f args not_app no_prefix nonempty) in accepted.
  assert (raw_not_app : Ast.isApp g = false).
  { destruct g; try discriminate global; reflexivity. }
@@ -955,32 +926,82 @@ Proof.
 Qed.
 
 
-Lemma template_partial_list_sound xs ys Γ
- (ih : All (fun t => forall u Γ, template_partial_shortcut (trans t) (trans u) = true ->
-   template_heterogeneous_conversion Σ Γ t u) xs)
+(** Lifts are erased by [trans], so a shortcut sees through them; a join
+    carries over to a lifted side by the congruence of lifts. *)
+Lemma join_up_right {Γ Γ' t u s s'} :
+ template_erased_join Σ Γ Γ' t u -> template_erased_join Σ Γ Γ' t (tUp s s' u).
+Proof.
+ intros join A B left right.
+ destruct (PCUICConversionBoundary.inversion_tUp right) as [inner [ws' l]].
+ destruct (join _ _ left inner) as [[t' [u' [ct [cu e]]]]].
+ apply sq. exists t', (tUp s s' u'). split; [exact ct|split; [|exact e]].
+ eapply PCUICNormalSound.conversion_retype; [exact wfΣ| |exact right].
+ eapply cumul_Up. all: first [exact (PCUICWfUniverses.typing_wf_sort wfΣ inner)|exact ws'|exact l|exact cu
+   |exact (Universes.compare_sort_refl _ _ _)|idtac].
+Qed.
+
+Lemma join_up_left {Γ Γ' t u s s'} :
+ template_erased_join Σ Γ Γ' t u -> template_erased_join Σ Γ Γ' (tUp s s' t) u.
+Proof.
+ intros join A B left right.
+ destruct (PCUICConversionBoundary.inversion_tUp left) as [inner [ws' l]].
+ destruct (join _ _ inner right) as [[t' [u' [ct [cu e]]]]].
+ apply sq. exists (tUp s s' t'), u'. split; [|split; [exact cu|exact e]].
+ eapply PCUICNormalSound.conversion_retype; [exact wfΣ| |exact left].
+ eapply cumul_Up. all: first [exact (PCUICWfUniverses.typing_wf_sort wfΣ inner)|exact ws'|exact l|exact ct
+   |exact (Universes.compare_sort_refl _ _ _)|idtac].
+Qed.
+
+Lemma trans_strip_up u : trans (strip_up u) = trans u.
+Proof. induction u; try reflexivity. exact IHu. Qed.
+
+Lemma strip_up_unlifted u : forall s s' A, strip_up u <> tUp s s' A.
+Proof. induction u; try discriminate. exact IHu. Qed.
+
+Lemma join_strip_up_right {Γ Γ' t} u :
+ template_erased_join Σ Γ Γ' t (strip_up u) -> template_erased_join Σ Γ Γ' t u.
+Proof. induction u; try exact id. intro j. exact (join_up_right (IHu j)). Qed.
+
+Lemma template_partial_list_sound xs ys Γ Γ'
+ (ih : All (fun t => forall u Γ Γ', template_partial_shortcut (trans t) (trans u) = true ->
+   template_erased_join Σ Γ Γ' t u) xs)
  (compared : All2 (fun x y => template_partial_shortcut x y = true) (map trans xs) (map trans ys)) :
- All2 (template_heterogeneous_conversion Σ Γ) xs ys.
+ All2 (template_erased_join Σ Γ Γ') xs ys.
 Proof.
  apply All2_map_inv in compared.
  eapply All2_impl; [exact (All2_All_mix_left ih compared)|].
- intros x y [smaller accepted]. exact (smaller _ _ accepted).
+ intros x y [smaller accepted]. exact (smaller _ _ _ accepted).
 Qed.
 
+(** An accepted shortcut joins its two sides, each in its own context: the
+    recursive comparisons relate subterms whose types need not be related
+    (TO_REVIEW note 39).  Matches and recursive blocks are accepted only by
+    the probe (TO_REVIEW note 40). *)
 Theorem template_partial_shortcut_sound t :
- forall u Γ, template_partial_shortcut (trans t) (trans u) = true ->
- template_heterogeneous_conversion Σ Γ t u.
+ forall u Γ Γ', template_partial_shortcut (trans t) (trans u) = true ->
+ template_erased_join Σ Γ Γ' t u.
 Proof.
- induction t using term_forall_list_ind; intros other Γ accepted T U left right;
- lazymatch type of accepted with template_partial_shortcut ?x ?y = true =>
+ induction t using term_forall_list_ind; intros other Γ Γ' accepted.
+ all: try (match goal with
+   | IH : forall u Γ Γ', _ -> template_erased_join _ _ _ ?x u
+     |- template_erased_join _ _ _ (tUp _ _ ?x) _ =>
+       apply join_up_left; exact (IH _ _ _ accepted) end).
+ all: apply join_strip_up_right; rw -(trans_strip_up other) in accepted;
+ pose proof (unlifted_other := strip_up_unlifted other);
+ revert accepted unlifted_other; generalize (strip_up other); clear other;
+ intros other accepted unlifted_other.
+ all: lazymatch type of accepted with template_partial_shortcut ?x ?y = true =>
  destruct (template_partial_probe x y) eqn:probe end.
- all: try solve [exact (template_partial_probe_sound wfΣ hInj hNorm _ _ _ probe _ _ left right)].
+ all: try solve [eapply template_partial_probe_sound; eassumption].
+ all: intros T U left right.
  all: pose proof (structural := template_partial_shortcut_structural _ _ probe accepted);
  pose proof (tags := template_partial_structure_tag _ _ structural);
  pose proof (supportedL := template_source_supported left);
  pose proof (supportedR := template_source_supported right);
  destruct other; try contradiction.
- all: try (match goal with |- ∥ cumulSpec0 _ _ _ _ (tPrim ?q) _ _ ∥ => destruct q as [? []] end).
- all: try (match goal with |- ∥ cumulSpec0 _ _ _ _ _ (tPrim ?q) _ ∥ => destruct q as [? []] end).
+ all: try solve [exfalso; exact (unlifted_other _ _ _ eq_refl)].
+ all: try (match goal with |- ∥ ∑ _ _, cumulSpec0 _ _ _ _ (tPrim ?q) _ _ × _ ∥ => destruct q as [? []] end).
+ all: try (match goal with |- ∥ ∑ _ _, _ × cumulSpec0 _ _ _ _ (tPrim ?q) _ _ × _ ∥ => destruct q as [? []] end).
  all: cbn [trans trans_prim] in tags;
  try rw (template_nonempty_mkApps_tag _ [_] ltac:(discriminate)) in tags;
  cbn [template_syntactic_tag] in tags; try discriminate tags.
@@ -993,24 +1014,23 @@ Proof.
         (map trans (template_origin_prefix x)) (map trans (template_origin_prefix y))
         eq_refl eq_refl accepted) as [impossible _]; discriminate impossible
    end].
+ all: try solve [cbn [trans template_partial_structure] in structural; discriminate structural].
  - cbn [trans template_partial_structure] in structural.
-   apply ReflectEq.eqb_eq in structural. subst n0. apply sq. now apply cumul_Refl.
+   apply ReflectEq.eqb_eq in structural. subst n0. exact (join_refl _ _ left right).
  - cbn [trans template_partial_structure] in structural.
-   apply ReflectEq.eqb_eq in structural. subst u. apply sq. now apply cumul_Refl.
+   apply ReflectEq.eqb_eq in structural. subst u. exact (join_refl _ _ left right).
  - change (eqb n.(binder_relevance) na.(binder_relevance) &&
      template_partial_shortcut (trans t1) (trans other1) &&
      template_partial_shortcut (trans t2) (trans other2) = true) in structural.
    apply andb_true_iff in structural as [prefix bodies].
    apply andb_true_iff in prefix as [names domains]. apply ReflectEq.eqb_eq in names.
-   exact (template_product_heterogeneous_conversion wfΣ hInj hNorm names
-     (IHt1 _ _ domains) (IHt2 _ _ bodies) _ _ left right).
+   exact (join_product wfΣ names (IHt1 _ _ _ domains) (IHt2 _ _ _ bodies) _ _ left right).
  - change (eqb n.(binder_relevance) na.(binder_relevance) &&
      template_partial_shortcut (trans t1) (trans other1) &&
      template_partial_shortcut (trans t3) (trans other3) = true) in structural.
    apply andb_true_iff in structural as [prefix bodies].
    apply andb_true_iff in prefix as [names domains]. apply ReflectEq.eqb_eq in names.
-   exact (template_lambda_heterogeneous_conversion wfΣ hInj hNorm names
-     (IHt1 _ _ domains) (IHt3 _ _ bodies) _ _ left right).
+   exact (join_lambda wfΣ names (IHt1 _ _ _ domains) (IHt3 _ _ _ bodies) _ _ left right).
  - change (eqb n.(binder_relevance) na.(binder_relevance) &&
      template_partial_shortcut (trans t1) (trans other1) &&
      template_partial_shortcut (trans t2) (trans other2) &&
@@ -1018,14 +1038,11 @@ Proof.
    apply andb_true_iff in structural as [prefix bodies].
    apply andb_true_iff in prefix as [prefix domains].
    apply andb_true_iff in prefix as [names values]. apply ReflectEq.eqb_eq in names.
-   exact (template_let_heterogeneous_conversion wfΣ hInj hNorm _ _ _ _ _ _ _ _ _ _ _ _ _ names
-     (IHt2 _ _ domains) (IHt1 _ _ values) (IHt3 _ _ bodies) _ _ left right).
+   exact (join_letin wfΣ names (IHt1 _ _ _ values) (IHt2 _ _ _ domains) (IHt3 _ _ _ bodies)
+     _ _ left right).
  - destruct (template_partial_structure_last _ _ _ _
      (template_flat_trans t3) (template_flat_trans other3) structural) as [functions arguments].
-   exact (template_application_heterogeneous_conversion wfΣ hInj
-     (a := mk_app_annot n sA sB t1 t2 t4)
-     (b := mk_app_annot na sA0 sB0 other1 other2 other4)
-     (IHt3 _ _ functions) (IHt4 _ _ arguments) _ _ left right).
+   exact (join_application wfΣ (IHt3 _ _ _ functions) (IHt4 _ _ _ arguments) _ _ left right).
  - exfalso. exact (template_partial_source_application_global false Γ
      (tApp n sA sB t1 t2 t3 t4) T (Ast.tInd ind ui) (map trans args) eq_refl left eq_refl structural).
  - exfalso. exact (template_partial_source_application_global false Γ
@@ -1033,87 +1050,38 @@ Proof.
  - change (eqb s k && eqb u ui = true) in structural.
    apply andb_true_iff in structural as [names instances].
    apply ReflectEq.eqb_eq in names. apply ReflectEq.eqb_eq in instances.
-   subst k ui. apply sq. now apply cumul_Refl.
- - exfalso. exact (template_partial_source_application_global true Γ
+   subst k ui. exact (join_refl _ _ left right).
+ - exfalso. exact (template_partial_source_application_global true Γ'
      (tApp na sA sB other1 other2 other3 other4) U (Ast.tInd i u) (map trans args) eq_refl right eq_refl structural).
  - destruct (template_split_global_spine_shortcut (Ast.tInd i u) (Ast.tInd ind ui)
      (map trans args) (map trans args0) eq_refl eq_refl accepted) as [heads arguments].
    injection heads as inds instances. subst ind ui.
-   exact (template_inductive_heterogeneous_conversion wfΣ
-     (template_partial_list_sound _ _ Γ X arguments) _ _ left right).
- - exfalso. exact (template_partial_source_application_global true Γ
+   exact (join_inductive wfΣ (template_partial_list_sound _ _ Γ Γ' X arguments) _ _ left right).
+ - exfalso. exact (template_partial_source_application_global true Γ'
      (tApp na sA sB other1 other2 other3 other4) U (Ast.tConstruct i n u) (map trans args) eq_refl right eq_refl structural).
  - destruct (template_split_global_spine_shortcut (Ast.tConstruct i n u) (Ast.tConstruct ind n0 ui)
      (map trans args) (map trans args0) eq_refl eq_refl accepted) as [heads arguments].
    injection heads as inds indices instances. subst ind n0 ui.
-   exact (template_constructor_heterogeneous_conversion wfΣ
-     (template_partial_list_sound _ _ Γ X arguments) _ _ left right).
- - cbn [trans template_partial_structure] in structural.
-   repeat rw andb_true_iff in structural.
-   destruct structural as [[[[[[[cases parameters] instances] contexts] returns] indices] scrutinees] branches].
-   apply (@ReflectEq.eqb_eq case_info Reflect.reflect_case_info) in cases. subst indn.
-   destruct X as [parsIH [indsIH [contextIH returnIH]]].
-   eapply (template_case_heterogeneous_conversion wfΣ hInj hNorm
-     (IHt _ _ scrutinees) (fun Δ => returnIH _ Δ returns)); [|exact left|exact right].
-   rw lazy_forallb2_forallb2 in branches.
-   eapply All2_impl; [exact (All2_All_mix_left X0 (All2_map_inv (forallb2_All2 branches)))|].
-   intros br br' [[branchContextIH bodyIH] checked].
-   apply andb_true_iff in checked as [names bodies]. exact (fun Δ => bodyIH _ Δ bodies).
+   exact (join_constructor wfΣ (template_partial_list_sound _ _ Γ Γ' X arguments) _ _ left right).
  - change (eqb s p && template_partial_shortcut (trans t) (trans other) = true) in structural.
    apply andb_true_iff in structural as [projections scrutinees].
    apply ReflectEq.eqb_eq in projections. subst p.
-   exact (template_projection_heterogeneous_conversion wfΣ hInj
-     (IHt _ _ scrutinees) _ _ left right).
- - cbn [trans template_partial_structure] in structural.
-   apply andb_true_iff in structural as [selected definitions].
-   apply ReflectEq.eqb_eq in selected. subst idx.
-   eapply (template_recursive_heterogeneous_conversion wfΣ hInj hNorm false);
-     [|exact left|exact right].
-   rw lazy_forallb2_forallb2 in definitions.
-   eapply All2_impl; [exact (All2_All_mix_left X (All2_map_inv (forallb2_All2 definitions)))|].
-   intros d e [[typeIH bodyIH] checked].
-   change (template_partial_shortcut (trans d.(dtype)) (trans e.(dtype)) &&
-     template_partial_shortcut (trans d.(dbody)) (trans e.(dbody)) &&
-     eqb d.(rarg) e.(rarg) && eqb d.(dname).(binder_relevance) e.(dname).(binder_relevance) = true) in checked.
-   repeat rw andb_true_iff in checked.
-   destruct checked as [[[types bodies] recursive] names].
-   apply ReflectEq.eqb_eq in recursive. apply ReflectEq.eqb_eq in names.
-   unfold template_recursive_components. split; [exact recursive|].
-   split; [exact names|]. split; [exact (typeIH _ _ types)|exact (fun Δ => bodyIH _ Δ bodies)].
- - cbn [trans template_partial_structure] in structural.
-   apply andb_true_iff in structural as [selected definitions].
-   apply ReflectEq.eqb_eq in selected. subst idx.
-   eapply (template_recursive_heterogeneous_conversion wfΣ hInj hNorm true);
-     [|exact left|exact right].
-   rw lazy_forallb2_forallb2 in definitions.
-   eapply All2_impl; [exact (All2_All_mix_left X (All2_map_inv (forallb2_All2 definitions)))|].
-   intros d e [[typeIH bodyIH] checked].
-   change (template_partial_shortcut (trans d.(dtype)) (trans e.(dtype)) &&
-     template_partial_shortcut (trans d.(dbody)) (trans e.(dbody)) &&
-     eqb d.(rarg) e.(rarg) && eqb d.(dname).(binder_relevance) e.(dname).(binder_relevance) = true) in checked.
-   repeat rw andb_true_iff in checked.
-   destruct checked as [[[types bodies] recursive] names].
-   apply ReflectEq.eqb_eq in recursive. apply ReflectEq.eqb_eq in names.
-   unfold template_recursive_components. split; [exact recursive|].
-   split; [exact names|]. split; [exact (typeIH _ _ types)|exact (fun Δ => bodyIH _ Δ bodies)].
-
-
-
- - cbn in structural. apply ReflectEq.eqb_eq in structural. subst. apply sq. now apply cumul_Refl.
- - cbn in structural. apply ReflectEq.eqb_eq in structural. subst. apply sq. now apply cumul_Refl.
- - cbn in structural. apply ReflectEq.eqb_eq in structural. subst. apply sq. now apply cumul_Refl.
+   exact (join_projection wfΣ (IHt _ _ _ scrutinees) _ _ left right).
+ - cbn in structural. apply ReflectEq.eqb_eq in structural. subst. exact (join_refl _ _ left right).
+ - cbn in structural. apply ReflectEq.eqb_eq in structural. subst. exact (join_refl _ _ left right).
+ - cbn in structural. apply ReflectEq.eqb_eq in structural. subst. exact (join_refl _ _ left right).
  - match goal with ih : tPrimProp _ _ |- _ => cbn in ih; destruct ih as (ihT & ihD & ihV) end.
-   match goal with |- ∥ cumulSpec0 _ _ _ _ (tPrim (_; primArrayModel ?x)) (tPrim (_; primArrayModel ?y)) _ ∥ =>
+   match goal with |- ∥ ∑ _ _, cumulSpec0 _ _ _ _ (tPrim (_; primArrayModel ?x)) _ _ × cumulSpec0 _ _ _ _ (tPrim (_; primArrayModel ?y)) _ _ × _ ∥ =>
      change (eqb x.(array_universe) y.(array_universe) &&
        lazy_forallb2 template_partial_shortcut (map trans x.(array_value)) (map trans y.(array_value)) &&
        template_partial_shortcut (trans x.(array_default)) (trans y.(array_default)) &&
        template_partial_shortcut (trans x.(array_type)) (trans y.(array_type)) = true) in structural end.
    repeat rw andb_true_iff in structural.
    destruct structural as [[[eU vals] defaults] types]. apply ReflectEq.eqb_eq in eU.
-   refine (template_prim_array_heterogeneous_conversion wfΣ _ _ _ eU (ihT _ _ types) (ihD _ _ defaults) _ _ _ left right).
+   refine (join_array wfΣ eU (ihT _ _ _ types) (ihD _ _ _ defaults) _ _ _ left right).
    rw lazy_forallb2_forallb2 in vals.
    eapply All2_impl; [exact (All2_All_mix_left ihV (All2_map_inv (forallb2_All2 vals)))|].
-   intros v w [ih checked]. exact (ih _ _ checked).
+   intros v w [ih checked]. exact (ih _ _ _ checked).
 Qed.
 End Soundness.
 End TemplateConversionPartialSoundness.
@@ -1259,7 +1227,8 @@ Proof.
    cbn [trans]. rw trans_subst.
    exact (TemplateConversionPartialProofs.TemplateConversionPartialInference.template_generic_infer_mkApp declarations universes (model := template_backend_local_model declarations universes)
      _ _ _ _ _ _ _ inferred exposed).
- - intros Γ p u pars s c X md id cd pd v args declared count read exposed.
+ - intros Γ p u pars s c X md id cd pd v args declared count read W exposed hs.
+   pose proof (eW := principal_trans_strip W). rw hs in eW. cbv beta in exposed. rw -eW in exposed.
    exact (TemplateConversionPartialProofs.TemplateConversionPartialReaderProgress.template_generic_infer_projection translated universes
      (model := template_backend_local_model declarations universes) _ _ _ _ _ _ _ _ _ _ _ _ _
      declared count read exposed).
@@ -1292,8 +1261,9 @@ Theorem template_split_certified_neutral_reader Γ f n A s
  (cert : C.deep_neutral Σ Γ f n A s) :
  {T : term & {source : template_principal_source (Σ := Σ) Γ f T &
    typing Σ Γ f T *
-   {trace : C.whred Σ Γ T A &
-     (typing Σ Γ T (tSort s) * (csize trace < csize cert)) *
+   {W : term & {s0 : sort & principal_exposure W A s0 s *
+   {trace : C.whred Σ Γ T W &
+     (typing Σ Γ T (tSort s0) * (csize trace < csize cert)) *
      (forall evidence : template_partial_evidence (Σ := Σ),
        csize cert <= comparison_forest_size evidence.1 ->
        (forall Δ U (query : template_head_task (Σ := Σ) Δ U),
@@ -1303,14 +1273,14 @@ Theorem template_split_certified_neutral_reader Γ f n A s
          forall u, typing Σ Δ U (tSort u) ->
          graph body (split_local (request_whnf (trans_local Δ) (trans U)))
            (Some (trans query.(head_task_end)))) ->
-       graph body (split_local (request_infer (trans_local Γ) (trans f))) (Some (trans T)))}}}.
+       graph body (split_local (request_infer (trans_local Γ) (trans f))) (Some (trans T)))}}}}}.
 Proof.
  destruct (template_neutral_principal_source wfΣ hInj hNorm Γ f n A s cert)
    as [T [source typed]].
  destruct (template_model_reader wfΣ hNorm hInj model _ cert _ source)
-   as [trace [[sorted lower] read]].
+   as [W [s0 [ex [trace [[sorted lower] read]]]]].
  exists T, source. split; [exact typed|].
- exists trace. split; [exact (sorted, lower)|].
+ exists W, s0. split; [exact ex|]. exists trace. split; [exact (sorted, lower)|].
  intros evidence bounded earlier.
  apply (read _ bounded). intros Δ U query smaller.
  apply earlier. left. cbn [fst]. rw template_task_forest_size. exact smaller.
@@ -1953,8 +1923,8 @@ Variable earlier : forall child residual,
     No normalization is performed after transporting the right typing. *)
 Theorem template_split_retained_argument_agreement Γ Δ a b A B s r nA nB na nb
  (left : C.deep_normal Σ Γ a na A nA s) (right : C.deep_normal Σ Δ b nb B nB r)
- (contexts : ∥ conv_ctx Σ Γ Δ ∥)
- (common : ∥ typing Σ Γ b A ∥)
+ (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥)
+ (common : ∥ typing Σ Γ b A ∥) (sorts : relevance_of_sort s = relevance_of_sort r)
  (smaller : csize left + csize right < comparison_forest_size evidence.1) :
  exists answer, graph body
    (split_compare (trans_local Γ) (trans A) s (trans_local Δ) (trans B) r
@@ -1972,7 +1942,7 @@ Proof.
    problem_left_typed := sq typedL; problem_right_typed := common;
    problem_type_sorted := sq sortedL |}).
  pose (origin := @Build_view_problem_origin cf gc Σ request Δ B r
-   (sq typedR) (sq sortedR) contexts).
+   (sq typedR) (sq sortedR) contexts sorts).
  pose (child := {| origin_request := request; request_origin := origin |}).
  pose (forest := [pack_comparison_certificate left; pack_comparison_certificate right]).
  assert (represented : template_partial_represents (partial_comparison (simulation_value child)) (forest, 0)).
@@ -1994,10 +1964,11 @@ Theorem template_split_prefix_argument_agreement (wfΣ : wf Σ)
  Γ Δ Ξ values values' (binder : aname) A s a b B r nA nB na nb
  (left : C.deep_normal Σ Γ a na (subst0 values A) nA s)
  (right : C.deep_normal Σ Δ b nb B nB r)
- (contexts : ∥ conv_ctx Σ Γ Δ ∥)
+ (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥)
  (prefix : ∥ conv_subslet2 (Σ := Σ) Γ values values' Ξ Ξ ∥)
  (domain : ∥ typing Σ (Γ ,,, Ξ) A (tSort s) ∥)
  (right_common : ∥ typing Σ Γ b (subst0 values' A) ∥)
+ (sorts : relevance_of_sort s = relevance_of_sort r)
  (smaller : csize left + csize right < comparison_forest_size evidence.1) :
  exists answer, graph body
    (split_compare (trans_local Γ) (trans (subst0 values A)) s
@@ -2008,30 +1979,39 @@ Theorem template_split_prefix_argument_agreement (wfΣ : wf Σ)
 Proof.
  pose proof (common := prefix_right_head (sq wfΣ) prefix domain right_common).
  destruct (template_split_retained_argument_agreement Γ Δ a b _ B s r nA nB na nb
-   left right contexts common smaller) as [answer [computed correct]].
+   left right contexts common sorts smaller) as [answer [computed correct]].
  exists answer. split; [exact computed|]. split; [exact correct|]. intro accepted.
  exact (prefix_extend (na := binder) prefix
    (sq (C.deep_normal_soundness Σ _ _ _ _ _ _ left)) right_common (proj1 correct accepted)).
 Qed.
 End Arguments.
 
+(** Two types of one term have sorts of equal relevance; a view origin
+    records it. *)
+Lemma template_split_origin_sorts {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
+ (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ) {Γ Δ b A B s r}
+ (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥) (common : ∥ typing Σ Γ b A ∥)
+ (own : typing Σ Δ b B) (sortedA : typing Σ Γ A (tSort s)) (sortedB : typing Σ Δ B (tSort r)) :
+ relevance_of_sort s = relevance_of_sort r.
+Proof.
+ destruct contexts as [c], common as [cm].
+ exact (PCUICChainCollapse.chain_sort_relevance wfΣ hNorm hInj
+   (PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _ cm (EC.ctx_moves_typing wfΣ c own)) sortedA
+   (EC.ctx_moves_typing wfΣ c sortedB)).
+Qed.
+
 Lemma template_split_argument_relevance {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
  (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : C.DeepNormalizationIn Σ)
  Γ Δ a b A B s r nA nB na nb
  (left : C.deep_normal Σ Γ a na A nA s) (right : C.deep_normal Σ Δ b nb B nB r)
- (contexts : ∥ conv_ctx Σ Γ Δ ∥) (common : ∥ typing Σ Γ b A ∥) :
+ (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥) (common : ∥ typing Σ Γ b A ∥) :
  Sort.is_sprop s = Sort.is_sprop r.
 Proof.
- pose (request := {| problem_context := Γ; problem_left := a; problem_right := b;
-   problem_type := A; problem_sort := s; problem_kind := CompareValue;
-   problem_left_typed := sq (C.deep_normal_soundness Σ _ _ _ _ _ _ left);
-   problem_right_typed := common;
-   problem_type_sorted := sq (C.deep_type_has_type Σ _ _ _ _
-     (C.deep_normal_boundary Σ _ _ _ _ _ _ left)) |}).
- pose (origin := @Build_view_problem_origin cf gc Σ request Δ B r
-   (sq (C.deep_normal_soundness Σ _ _ _ _ _ _ right))
-   (sq (C.deep_type_has_type Σ _ _ _ _ (C.deep_normal_boundary Σ _ _ _ _ _ _ right))) contexts).
- symmetry. exact (origin_relevance (sq wfΣ) (sq hInj) (sq hNorm) origin).
+ pose proof (template_split_origin_sorts wfΣ hInj hNorm contexts common
+   (C.deep_normal_soundness Σ _ _ _ _ _ _ right)
+   (C.deep_type_has_type Σ _ _ _ _ (C.deep_normal_boundary Σ _ _ _ _ _ _ left))
+   (C.deep_type_has_type Σ _ _ _ _ (C.deep_normal_boundary Σ _ _ _ _ _ _ right))) as relevance.
+ destruct s, r; cbv in relevance |- *; try reflexivity; discriminate relevance.
 Qed.
 
 Lemma template_split_relevance_sort_injective x y :
@@ -2042,7 +2022,7 @@ Section PrefixWalk.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (declarations : Ast.Env.global_declarations) (Γ Δ : context)
- (contexts : ∥ conv_ctx Σ Γ Δ ∥)
+ (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥)
  (evidence : template_partial_evidence (Σ := Σ)).
 Let universes := template_universes Σ.
 Context `{backend : template_split_backend declarations universes}.
@@ -2129,6 +2109,12 @@ Proof.
    destruct (template_split_prefix_argument_agreement declarations evidence earlier wfΣ
      Γ Δ Ξ values values' binder A sd a b B sb _ _ _ _ source2 argumentR
      contexts prefix (prefix_head_sorted local) (ctx_inst_ass_head (ctx_inst_cons_move common))
+     (template_split_origin_sorts wfΣ hInj hNorm contexts
+       (prefix_right_head (sq wfΣ) prefix (prefix_head_sorted local)
+         (ctx_inst_ass_head (ctx_inst_cons_move common)))
+       (C.deep_normal_soundness Σ _ _ _ _ _ _ argumentR)
+       (C.deep_type_has_type Σ _ _ _ _ (C.deep_normal_boundary Σ _ _ _ _ _ _ source2))
+       (C.deep_type_has_type Σ _ _ _ _ (C.deep_normal_boundary Σ _ _ _ _ _ _ argumentR)))
      argument_lower) as [answer [compared [correct extend]]].
    assert (argument : graph body (split_compare
      (trans_local Γ) (trans (subst0 values A)) (template_relevance_sort binder.(binder_relevance))
@@ -2244,7 +2230,7 @@ Local Open Scope type_scope.
 Definition template_split_neutral_agreement {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext}
  (declarations : Ast.Env.global_declarations)
  `{backend : template_split_backend declarations (template_universes Σ)} Γ Δ t u : Prop :=
- ∥ conv_ctx Σ Γ Δ ∥ ->
+ ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥ ->
  exists answer, graph (@template_split_body declarations (template_universes Σ) backend)
    (split_neutral (trans_local Γ) (trans_local Δ) (trans t) (trans u)) (Some answer) /\
    (answer = true -> template_heterogeneous_conversion Σ Γ t u) /\
@@ -2267,7 +2253,7 @@ Definition template_split_atomic_neutral_tag (t : term) : option nat :=
  match t with tRel _ => Some 0 | tConst _ _ => Some 1 | tProj _ _ _ _ _ => Some 2 | _ => None end.
 
 Section Agreement.
-Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (declarations : Ast.Env.global_declarations).
 Local Abbreviation universes := (template_universes Σ).
 Context `{backend : template_split_backend declarations universes}.
@@ -2372,14 +2358,14 @@ Proof.
    injection same as ->. exists true. split.
    + apply template_split_neutral_shortcut. exact shortcut.
    + split; [intro yes|discriminate].
-     exact (template_projection_heterogeneous_conversion wfΣ hInj (positive eq_refl)).
+     exact (template_projection_heterogeneous_conversion wfΣ hInj hNorm (positive eq_refl)).
  - destruct (eqb p q) eqn:projections.
    + apply ReflectEq.eqb_eq in projections. subst q.
      destruct (continued contexts) as [answer [computed [positive negative]]].
      exists answer. split.
      * apply template_backend_projection; [exact shortcut|apply ReflectEq.eqb_refl|exact computed].
      * split.
-       -- intro yes. exact (template_projection_heterogeneous_conversion wfΣ hInj (positive yes)).
+       -- intro yes. exact (template_projection_heterogeneous_conversion wfΣ hInj hNorm (positive yes)).
        -- intros no [agrees]. apply (negative no). apply sq.
           exact (declarative_neutral_proj_head_agreement agrees).
    + exists false. split.
@@ -2530,7 +2516,7 @@ Local Open Scope type_scope.
 Module C := TypingCertificates.
 
 Section Typing.
-Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ).
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ).
 
 Lemma template_split_conversion_heterogeneous Γ t u A
  (converted : ∥ cumulSpec0 typing Σ Γ Conv t u A ∥) :
@@ -2541,7 +2527,7 @@ Proof.
 Qed.
 
 Lemma template_split_spine_argument_common Γ Δ h k na sa sb D E nb sc sd F G sT sU b
- (contexts : ∥ conv_ctx Σ Γ Δ ∥)
+ (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥)
  (heads : template_heterogeneous_conversion Σ Γ h k)
  (left : typing Σ Γ h (tProd na sa sb D E))
  (right : typing Σ Δ k (tProd nb sc sd F G))
@@ -2551,16 +2537,14 @@ Lemma template_split_spine_argument_common Γ Δ h k na sa sb D E nb sc sd F G s
  eq_binder_annot na nb /\ ∥ typing Σ Γ b D ∥.
 Proof.
  destruct contexts as [contexts].
- pose proof (right_common := context_conversion_typing (wfΣ := wfΣ) contexts (typing_wf_local left) right).
- pose proof (sorted_common := context_conversion_typing (wfΣ := wfΣ) contexts (typing_wf_local left) sorted_right).
- pose proof (argument_common := context_conversion_typing (wfΣ := wfΣ) contexts (typing_wf_local left) argument).
+ pose proof (right_common := EC.ctx_moves_typing wfΣ contexts right).
+ pose proof (sorted_common := EC.ctx_moves_typing wfΣ contexts sorted_right).
+ pose proof (argument_common := EC.ctx_moves_typing wfΣ contexts argument).
  destruct (heads _ _ left right_common) as [converted].
- pose proof (types := ComputationalSoundness.typing_types_comparison wfΣ
-   (cumul_typing wfΣ _ Conv _ _ _ converted).2 right_common sorted_left).
- destruct (property1_product_injective hInj Γ na nb sa sc sb sd D F E G sT sU sT
-   sorted_left sorted_common types) as [names [_ [_ [_ [_ [domains codomains]]]]]].
+ pose proof (ch := PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _ (cumul_typing wfΣ _ Conv _ _ _ converted).2 right_common).
+ destruct (EC.chain_products_domains wfΣ hNorm hInj sorted_left sorted_common ch) as [names [_ domains]].
  split; [exact names|]. apply sq.
- eapply type_Conv; [exact argument_common|exact domain|now apply cumul_Sym].
+ exact (PCUICChainCollapse.chain_retype wfΣ (PCUICConversionChain.chain_sym domains) argument_common).
 Qed.
 End Typing.
 
@@ -2569,9 +2553,9 @@ Definition template_split_spine_arguments_agree {cf : checker_flags} {gc : Guard
  ∥ All2 (fun a b => template_heterogeneous_conversion Σ Γ a.(aa_arg) b.(aa_arg)) args bs ∥.
 
 Section Agreement.
-Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (declarations : Ast.Env.global_declarations) (Γ Δ : context)
- (contexts : ∥ conv_ctx Σ Γ Δ ∥) (evidence : template_partial_evidence (Σ := Σ)).
+ (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥) (evidence : template_partial_evidence (Σ := Σ)).
 Context `{backend : template_split_backend declarations (template_universes Σ)}.
 Let body := @template_split_body declarations (template_universes Σ) backend.
 Local Abbreviation csize c := (certified_derivation_size _ c).
@@ -2628,13 +2612,16 @@ Proof.
    pose proof (typedL := C.deep_normal_soundness Σ _ _ _ _ _ _ argL).
    pose proof (typedR := C.deep_normal_soundness Σ _ _ _ _ _ _ argR).
    pose proof (domain := C.deep_type_has_type Σ _ _ _ _ (C.deep_normal_boundary Σ _ _ _ _ _ _ argL)).
-   destruct (template_split_spine_argument_common wfΣ hInj Γ Δ h k na sa sb D E nb sc sd F G sT sU
+   destruct (template_split_spine_argument_common wfΣ hInj hNorm Γ Δ h k na sa sb D E nb sc sd F G sT sU
      b.(aa_arg) contexts heads headL headR productL productR domain typedR) as [names common].
    assert (namesb : eqb na.(binder_relevance) nb.(binder_relevance) = true).
    { change (na.(binder_relevance) = nb.(binder_relevance)) in names. rw names. apply ReflectEq.eqb_refl. }
    assert (argument_lower : csize argL + csize argR < comparison_forest_size evidence.1) by lia.
    destruct (template_split_retained_argument_agreement declarations evidence earlier_values
-     Γ Δ a.(aa_arg) b.(aa_arg) D F sa sc nD nF nx ny argL argR contexts common argument_lower)
+     Γ Δ a.(aa_arg) b.(aa_arg) D F sa sc nD nF nx ny argL argR contexts common
+     (template_split_origin_sorts wfΣ hInj hNorm contexts common typedR domain
+       (C.deep_type_has_type Σ _ _ _ _ (C.deep_normal_boundary Σ _ _ _ _ _ _ argR)))
+     argument_lower)
      as [answer [compared correct]].
    assert (argument : graph body
      (split_compare (trans_local Γ) (trans D) (template_relevance_sort na.(binder_relevance))
@@ -2647,7 +2634,7 @@ Proof.
      - intro related. apply correct. destruct common as [common]. exact (related _ _ typedL common). }
    destruct answer.
    + pose proof (argument_converted := proj1 argument_iff eq_refl).
-     pose proof (applied := template_application_heterogeneous_conversion wfΣ hInj heads argument_converted).
+     pose proof (applied := template_application_heterogeneous_conversion wfΣ hInj hNorm heads argument_converted).
      assert (rest_bound : csize restL + csize restR <= comparison_forest_size evidence.1) by lia.
      destruct (ih _ _ _ _ restL _ _ _ _ _ restR applied rest_bound) as [last [continued [agrees shortcuts]]].
      exists last. split.
@@ -2723,9 +2710,9 @@ Proof.
 Qed.
 
 Section Applications.
-Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (declarations : Ast.Env.global_declarations) (Γ Δ : context)
- (contexts : ∥ conv_ctx Σ Γ Δ ∥) (evidence : template_partial_evidence (Σ := Σ)).
+ (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥) (evidence : template_partial_evidence (Σ := Σ)).
 Context `{backend : template_split_backend declarations (template_universes Σ)}.
 Let body := @template_split_body declarations (template_universes Σ) backend.
 Local Abbreviation csize c := (certified_derivation_size _ c).
@@ -2760,7 +2747,7 @@ Proof.
  destruct (heads related) as [answer [compared [positive negative]]].
  destruct answer.
  - pose proof (head_conversion := positive eq_refl).
-   destruct (template_split_spine_arguments_agreement wfΣ hInj declarations Γ Δ contexts evidence
+   destruct (template_split_spine_arguments_agreement wfΣ hInj hNorm declarations Γ Δ contexts evidence
      earlier_heads earlier_values args h T n R left k U bs m S right head_conversion bounded)
      as [answer [arguments [correct shortcuts]]].
    exists answer. split.
@@ -2774,7 +2761,7 @@ Proof.
      * eapply template_backend_application; eassumption.
    + split.
      * intro yes. destruct (proj1 correct yes) as [arguments_converted].
-       exact (template_mkApps_heterogeneous_conversion wfΣ hInj head_conversion arguments_converted).
+       exact (template_mkApps_heterogeneous_conversion wfΣ hInj hNorm head_conversion arguments_converted).
      * intros no agreed.
        destruct (template_split_spine_declarative_components wfΣ Γ h k args bs left_head right_head agreed)
          as [_ args_agree].
@@ -2833,19 +2820,29 @@ Lemma template_split_retained_application j (cert : C.certified_derivation Σ j)
 Proof.
  induction cert; cbn [template_split_retained_application_statement] in *; try exact tt.
  all: intros na0 sa0 sb0 dom cod f0 arg0 same ordinary; try discriminate same.
- - noconf same.
+ 1: { noconf same.
    pose (view := ({| app_certificate_head := cert2;
      app_certificate_argument := cert7; app_certificate_product := cert6 |} :
      template_application_certificates (Σ := Σ) Γ f a)).
    exists view. change (csize cert2 + csize cert7 <
-     Datatypes.S (csize cert1 + csize cert2 + csize cert3 + csize cert4 + csize cert5 + csize cert6 + csize cert7)). lia.
- - exfalso. pose proof (f_equal head same) as heads.
+     Datatypes.S (csize cert1 + csize cert2 + csize cert3 + csize cert4 + csize cert5 + csize cert6 + csize cert7)). lia. }
+ 1: { exfalso. pose proof (f_equal head same) as heads.
    change (head (mkApps (tFix mfix idx) args) =
      head (mkApp (mk_app_annot na0 sa0 sb0 dom cod arg0) f0)) in heads.
-   rw head_mkApps head_tapp in heads. unfold PCUICNormalSyntax.isFixApp in ordinary. rw -heads in ordinary. discriminate.
- - destruct (IHcert1 na0 sa0 sb0 dom cod f0 arg0 same ordinary) as [view smaller].
-   exists view. change (csize view.(app_certificate_head) + csize view.(app_certificate_argument) <
-     Datatypes.S (csize cert1 + csize cert2)). lia.
+   rw head_mkApps head_tapp in heads. unfold PCUICNormalSyntax.isFixApp in ordinary. rw -heads in ordinary. discriminate. }
+ all: try match goal with
+   | IH : forall na sa sb A B f a, _ = tApp na sa sb A B f a -> _ -> ∑ _ : _, _ |- _ =>
+       destruct (IH na0 sa0 sb0 dom cod f0 arg0 same ordinary) as [view smaller];
+       exists view; cbn [certified_derivation_size]; lia
+   end.
+ 1: { pose proof (r := IHcert na0 sa0 sb0 dom cod f0 arg0 same ordinary);
+   destruct r as [view smaller]; exists view.
+   enough (csize cert < csize (C.dn_neutral_lower Σ Γ t n s s' i u args cert t0 w l)) by lia.
+   change (csize cert < Datatypes.S (csize cert)); lia. }
+ 1: { pose proof (r := IHcert1 na0 sa0 sb0 dom cod f0 arg0 same ordinary);
+   destruct r as [view smaller]; exists view.
+   enough (csize cert1 < csize (C.dn_neutral_red Σ Γ t A A' s n cert1 cert2 t0)) by lia.
+   change (csize cert1 < Datatypes.S (csize cert1 + csize cert2)); lia. }
 Qed.
 End Retained.
 

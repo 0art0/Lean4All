@@ -22,7 +22,7 @@ End TemplateConversionOriginProgress.
 (** * [TemplateConversionTypeOrigins] *)
 From MetaRocq.PCUIC Require PCUICAnnotatedTypingBoundary PCUICEquality.
 From MetaRocq.PCUIC.Typing Require PCUICContextConversionTyp.
-From MetaRocq.SafeChecker Require PCUICCertifiedComparisonOrder.
+From MetaRocq.SafeChecker Require PCUICCertifiedComparisonOrder PCUICSafeConversionElChains.
 Module TemplateConversionTypeOrigins.
 Arguments existT [A]%_type_scope P%_function_scope x _.
 (** Type comparisons retain independent sorting judgments. Unlike a value
@@ -53,7 +53,11 @@ Record template_type_origin := {
   types_right_kind : types_right.(problem_kind) = CompareValue;
   types_left_shape : types_left.(problem_type) = tSort types_left_sort;
   types_right_shape : types_right.(problem_type) = tSort types_right_sort;
-  types_contexts : ∥ conv_ctx Σ types_left.(problem_context) types_right.(problem_context) ∥
+  (** The two contexts are related by context moves (TO_REVIEW note 43): a
+      product codomain comparison runs under domains that may differ by a lift,
+      which a [Chain] relates but conversion does not. *)
+  types_contexts : ∥ PCUICSafeConversionElChains.ctx_moves (Σ := Σ)
+    types_left.(problem_context) types_right.(problem_context) ∥
 }.
 
 Inductive template_simulation_request :=
@@ -117,7 +121,7 @@ Proof.
   pose proof (template_type_origin_left p) as [left].
   pose proof (template_type_origin_right p) as [right].
   pose proof p.(types_contexts) as [contexts]. apply sq.
-  exact (context_conversion_typing (wfΣ := wfΣ) contexts (typing_wf_local left) right).
+  exact (PCUICSafeConversionElChains.ctx_moves_typing wfΣ contexts right).
 Qed.
 End Typing.
 
