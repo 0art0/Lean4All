@@ -1700,6 +1700,113 @@ construction. `nested_model_obligations` asks for exactly that.
   installed" theorem yet. The end-to-end statements available are
   `nested_compiled_target_model` (typing premises supplied by the caller)
   plus `nested_compiled_block_realization`.
+  Round 3 (2026-11-07): **environment side of the renaming transport done,
+  typing transport still open.** `theories/NestedInductiveRenaming.v`
+  (renaming `f : kername -> kername` acting by `nested_map_names f`, the
+  safechecker's syntactic renaming, which already commutes with
+  lift/subst/subst_instance/fix_subst/unfold_fix/expand_lets/iota):
+  - `rename_agree Σ Σ'`: every inductive `kn ↦ m` of `Σ` is declared at
+    `f kn` with `rename_mib_agree m m'` (finite, npars, universes, variance
+    equal; params renamed; every body of `m` renamed at the same index —
+    `m'` may have extra bodies, e.g. the appended copies); constants renamed
+    (`map_constant_body`); universes `⊂_cs`; retroknowledge extends.
+  - `rename_consistent_instance`, `rename_wf_sort` (universe judgements
+    transfer, via a universe view and `lookup_agree`),
+    `rename_declared_constant/_inductive/_constructor`.
+  - `rename_ind_telescope`, `rename_cstr_telescope`, `rename_cstr_node_type`,
+    `rename_fix_context`, `rename_subst_telescope`, `rename_context_app`,
+    `rename_context_assumptions`; `rename_ctx_inst` (ctx_inst transfers along
+    any judgement commuting with renaming).
+  - `rename_agree_add`, `rename_agree_arities_env`: agreement extends to the
+    staged environments `arities_env Σ src m` / `arities_env Σ' (f src) m'`
+    (target fresh), i.e. exactly the environments of `ncc_typed`.
+  Round 4 (2026-11-07): **typing transport under renaming done.**
+  - `theories/NestedInductiveRenamingCases.v`: renaming commutes with
+    `it_mkProd/Lambda_or_LetIn`, `app_spine`, `lift/subst/subst_instance/
+    expand_lets/smash_context`, `to_extended_list`, `inst_case_context`,
+    `ind_predicate_context`, `cstr_branch_context`,
+    `case_predicate_context`, `case_branch_type`, `case_motive`,
+    `case_type`, `iota_red`, `make_projections`, `record_projections`/
+    `record_eta`, `eta_record`, `constructor_fields_are_proofs`,
+    `wf_predicate`, `wf_branches`.
+  - `theories/NestedInductiveRenamingTyping.v`, section premises
+    `rename_agree f Σ0 Σ'`, `f` injective, uniform prefix preserved
+    (`prefix_agree`), `rename_rec_agree Σ0 Σ'`,
+    `NoDup (map fst Σ'.(declarations))` (since Round 5; `guard_rename_stable`
+    was dropped, see below):
+    `typing_rename_all` (mutual, by `typing_cumulSpec0_ind`, all 15 typing
+    and all cumulSpec0 cases incl. iota_rel/iota_irrel/fix/cofix_proj/
+    delta/proj/quot_lift/quot_ind/PI/η_fun/η_record) and its corollaries
+    `typing_rename_inductives : Σ ;;; Γ |- t : T ->
+    (Σ',φ) ;;; rename_context f Γ |- rn t : rn T`,
+    `cumulSpec0_rename_inductives`, `wf_local_rename_inductives`.
+    Helpers proved there: `csc_rn`/`cbt_rn` (case side conditions / branch
+    typing), `wffix_rn`/`wfcofix_rn` (via `rename_check_one_fix`),
+    `cindu_rn`/`cctru_rn` (global variance at renamed refs), `cumpred_rn`,
+    `cumbrs_rn`, `cummfix_rn`, `cumprims_rn`, `obs_rn`, `primc_rn`,
+    `rename_declared_projection_sig`.
+  - Premises, precisely:
+    Guard (Round 5, 2026-11-07): the former premise `guard_rename_stable`
+    is **gone**. `GuardCheckerCorrect` now has a global-renaming law
+    (pcuic `PCUICGuardSpecification.v` /`PCUICGuardObligations.v`):
+    `guard_rename_inductives_condition` (fix and cofix: under
+    `rename_inductives_agree f Σ Σ'`, acceptance transfers to
+    `nested_map_context f Γ` / `map (nested_map_def f) mfix`) and
+    `guard_obligations_rename_inductives` (if the renamed source
+    obligations are typed in the target, the target obligations are exactly
+    `map (rename_ob f)` of the source ones). `rename_inductives_agree`
+    (pcuic `PCUICInductiveRenaming.v`) = `rename_agree` + `f` injective +
+    `uniform_prefix (f kn) m' = uniform_prefix kn m` on matched blocks. The
+    typing file assumes the last two as section premises `injective` and
+    `prefix_agree`, builds `rename_ria`, and derives `rename_fix_guard`,
+    `rename_cofix_guard` and `obs_rn` from the laws. Why these conditions:
+    the structural guard tests inductive names for equality (so a
+    non-injective `f` can add an IH and change the obligations), and it
+    reads `uniform_prefix` over all bodies of the block (so appended
+    bodies can lower the prefix and make the guard reject); counterexamples
+    for both were built. The law is proved for `structural_guard_checker`
+    (`safechecker/theories/GuardChecker/PCUICFixShapeRenameInd.v`) and the
+    trivial guards. `rename_agree`/`rename_mib_agree`/`rename_cstr`/... and
+    `nested_map_names`/`nested_map_def`/`nested_map_context` now live in
+    pcuic (`PCUICInductiveRenaming`, `PCUICInductiveRenamingFacts`);
+    `NestedInductiveRenaming.v` reuses them (`rename_context` is an
+    abbreviation for `nested_map_context`) and
+    `NestedInductiveRenamingCases.v` re-exports
+    `safechecker/theories/PCUICNestedRenamingCases.v`.
+    `prefix_agree` (Round 6, `theories/NestedInductiveRenamingPrefix.v`):
+    on the staged environments of `ncc_typed` it is automatic. A staged
+    block `arities_decl m` has no constructors, so `uniform_prefix kn
+    (arities_decl m) = ind_npars m` (`uniform_prefix_arities`), and
+    `prefix_agree_arities_env` extends `prefix_agree_on f Σ Σ'` to
+    `add_global_decl Σ (src, arities_decl m)` /
+    `add_global_decl Σ' (tgt, arities_decl m')` whenever `f src = tgt`, only
+    `src` maps to `tgt`, and the parameter counts agree, whatever extra
+    bodies (copies) `m'` has. `prefix_agree_on_fixed` gives the base case
+    for a renaming that fixes the base environment. On *full* declarations
+    `prefix_agree` is false in general for compiled targets: the compiler
+    (`canc_recursive`, then the marker) rewrites the uniform prefix of a
+    recursive occurrence to the canonical parameters but keeps the other
+    arguments, so the target prefix can be larger (a direct source field at
+    a convertible, syntactically different parameter) or smaller (a nested
+    occurrence whose non-recursive arguments are not syntactically the
+    parameters) than the source one. Only the arities case is needed for
+    the constructor typings.
+    `rename_rec_agree`: `check_recursivity_kind`/`check_no_projections`
+    transfer from `kn` to `f kn`. Needed because `m'` may have extra bodies.
+    Discharged by `rename_rec_agree_of_lengths` when the renamed blocks
+    have the same number of bodies.
+    `NoDup` of the target names: `declared_minductive` is `In`-based, so it
+    is needed to read `lookup_env`. It holds for any `wf Σ'`.
+  Still open: (4) container ↦ copy is **not** a pure renaming: `tInd C u [A]` becomes
+  `tInd copy u' pars` (arguments change), so (ii) of the task — substituting
+  the container's uniform parameters in `arities_env` — needs a separate
+  "saturated node replacement" transport on top of renaming (instantiate
+  the container's parameters by `subst (List.rev args)`, then rename; the
+  instantiation step is `PCUICSubstitution` on the container's constructor
+  types). Consequently `nested_binders_typed`/`ncc_typed`/`ncc_indices`/
+  `nbc_sorts` for the compiled target, the `NestedGenericCompilation` ↦
+  `nested_declaration_block` link, the end-to-end theorem without caller
+  typing premises, and general `pars_fit` all remain open.
   (ii) **Done for the M5 interface (2026-11-07, round 2)**, in
   `theories/ModelNestedSupportedCorr.v` (+ `ModelNestedSupportedCorrTests.v`).
   A copy specializes a container occurrence `tInd C u args` when it passes the
