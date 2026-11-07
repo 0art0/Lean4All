@@ -2,7 +2,7 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases PCUICReflect
      PCUICAnnotationSkeleton PCUICNamelessDef.
-From MetaRocq.PCUIC Require Export PCUICFixObligation.
+From MetaRocq.PCUIC Require Export PCUICFixObligation PCUICInductiveRenaming.
 
 (** * Recursor-shaped fixpoints
 
@@ -95,14 +95,9 @@ Fixpoint strip_prods_s (n : nat) (t : term) (s : sort) : option (context * term 
   | _, _ => None
   end.
 
-(** All the products of a type, innermost first, with the remaining type and
-    the sort of the innermost codomain ([s] if there is no product). *)
-Fixpoint decompose_prods (t : term) (s : sort) : context * term * sort :=
-  match t with
-  | tProd na sA sB A B =>
-    let '(Δ, T, s') := decompose_prods B sB in (Δ ++ [vass na sA A], T, s')
-  | _ => ([], t, s)
-  end.
+(** [decompose_prods] is defined in [PCUICInductiveRenaming], with the
+    uniform parameters of a block below. *)
+Notation decompose_prods := PCUICInductiveRenaming.decompose_prods (only parsing).
 
 (** ** The shape of a definition *)
 
@@ -156,68 +151,19 @@ Definition sorted_prods (b : bool) (m : nat) (t : term) : bool :=
 
 (** ** Uniform parameters *)
 
-(** The recursive arguments of the constructors of the inductive block
-    [kn] are at the [P] outermost parameters of the block: an induction
-    hypothesis is taken at the parameters of the match. *)
-Definition recarg_prefix_ok (P : nat) (kn : kername) (mdecl : mutual_inductive_body)
-    (cdecl : constructor_body) (q : nat) : bool :=
-  match nth_error cdecl.(cstr_args) q with
-  | Some dd =>
-    match dd.(decl_body), decompose_prods dd.(decl_type) sProp with
-    | None, (Δd, tInd ind' _ args', _) =>
-      if kn == ind'.(inductive_mind) then
-        firstn P args' ==
-          firstn P (to_extended_list_k mdecl.(ind_params) (#|Δd| + (#|cdecl.(cstr_args)| - S q)))
-      else true
-    | _, _ => true
-    end
-  | None => true
-  end.
-
-Definition recargs_prefix_ok (P : nat) (kn : kername) (mdecl : mutual_inductive_body) : bool :=
-  forallb (fun idecl => forallb (fun cdecl =>
-    forallb (recarg_prefix_ok P kn mdecl cdecl) (seq 0 #|cdecl.(cstr_args)|)) idecl.(ind_ctors))
-    mdecl.(ind_bodies).
-
-Fixpoint uniform_prefix_from (P : nat) (kn : kername) (mdecl : mutual_inductive_body) : nat :=
-  match P with
-  | 0 => 0
-  | S P' => if recargs_prefix_ok (S P') kn mdecl then S P' else uniform_prefix_from P' kn mdecl
-  end.
-
-(** The number of uniform parameters of the block [kn]: the longest prefix
-    of its parameters at which its recursive arguments are.  The others are
-    non-uniform: a definition on the block takes them as it takes the
-    indices. *)
-Definition uniform_prefix (kn : kername) (mdecl : mutual_inductive_body) : nat :=
-  uniform_prefix_from mdecl.(ind_npars) kn mdecl.
-
-Lemma uniform_prefix_from_le P kn mdecl : uniform_prefix_from P kn mdecl <= P.
-Proof.
-  induction P as [|P IH]; cbn; [constructor|].
-  destruct (recargs_prefix_ok (S P) kn mdecl); [constructor|]. now apply le_S.
-Qed.
-
-Lemma uniform_prefix_le kn mdecl : uniform_prefix kn mdecl <= mdecl.(ind_npars).
-Proof. apply uniform_prefix_from_le. Qed.
-
-Lemma recargs_prefix_ok_0 kn mdecl : recargs_prefix_ok 0 kn mdecl.
-Proof.
-  unfold recargs_prefix_ok. apply forallb_forall; intros idecl _. apply forallb_forall; intros cdecl _.
-  apply forallb_forall; intros q _. unfold recarg_prefix_ok.
-  destruct nth_error as [dd|]; [|reflexivity].
-  destruct decl_body; [reflexivity|]. destruct decompose_prods as [[Δd []] s]; try reflexivity.
-  destruct (kn == _); [|reflexivity]. cbn. apply eqb_refl.
-Qed.
-
-Lemma uniform_prefix_from_ok P kn mdecl : recargs_prefix_ok (uniform_prefix_from P kn mdecl) kn mdecl.
-Proof.
-  induction P as [|P IH]; cbn; [apply recargs_prefix_ok_0|].
-  destruct (recargs_prefix_ok (S P) kn mdecl) eqn:e; [exact e|exact IH].
-Qed.
-
-Lemma uniform_prefix_ok kn mdecl : recargs_prefix_ok (uniform_prefix kn mdecl) kn mdecl.
-Proof. apply uniform_prefix_from_ok. Qed.
+(** The uniform parameters of a block ([uniform_prefix]: the longest prefix
+    of its parameters at which the recursive arguments of its constructors
+    are) are defined in [PCUICInductiveRenaming], where the guard law on
+    renaming global inductives states that they are kept. *)
+Notation recarg_prefix_ok := PCUICInductiveRenaming.recarg_prefix_ok (only parsing).
+Notation recargs_prefix_ok := PCUICInductiveRenaming.recargs_prefix_ok (only parsing).
+Notation uniform_prefix_from := PCUICInductiveRenaming.uniform_prefix_from (only parsing).
+Notation uniform_prefix := PCUICInductiveRenaming.uniform_prefix (only parsing).
+Notation uniform_prefix_from_le := PCUICInductiveRenaming.uniform_prefix_from_le (only parsing).
+Notation uniform_prefix_le := PCUICInductiveRenaming.uniform_prefix_le (only parsing).
+Notation recargs_prefix_ok_0 := PCUICInductiveRenaming.recargs_prefix_ok_0 (only parsing).
+Notation uniform_prefix_from_ok := PCUICInductiveRenaming.uniform_prefix_from_ok (only parsing).
+Notation uniform_prefix_ok := PCUICInductiveRenaming.uniform_prefix_ok (only parsing).
 
 (** The [P] outermost parameters of [mdecl], with the [let]s among them,
     and the other parameters, innermost first, which live under the first

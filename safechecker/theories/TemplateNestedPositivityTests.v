@@ -105,7 +105,7 @@ Module NestedSPropCycle.
 #[local] Existing Instance sprop_checker_flags.
 #[local] Instance loop_guard : GuardChecker := {|PCUICGuard.guard:=fun _ _ _ _=>True; PCUICGuard.guard_obligations:=fun _ _=>[]|}.
 #[local] Instance loop_guard_correct : GuardCheckerCorrect.
-Proof. constructor;constructor;intros;try exact I;reflexivity. Qed.
+Proof. constructor;constructor;intros;try exact I;first [reflexivity|constructor]. Qed.
 Definition cycle_name : aname := {|binder_name:=nAnon;binder_relevance:=Relevant|}.
 Definition cycle_irrelevant_name : aname := {|binder_name:=nAnon;binder_relevance:=Irrelevant|}.
 Definition cycle_N : inductive := mkInd (MPfile [],"CycleInput") 0.

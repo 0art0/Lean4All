@@ -16,4 +16,4 @@ Definition accept_all_guard : GuardChecker :=
 
 Lemma accept_all_guard_correct {cf : checker_flags} :
   @GuardCheckerCorrect cf accept_all_guard.
-Proof. constructor; constructor; intros; first [exact I | reflexivity]. Qed.
+Proof. constructor; constructor; intros; first [exact I | reflexivity | constructor]. Qed.

@@ -5,6 +5,7 @@ From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICSigmaCalculus
      PCUICWeakeningEnv.
 From MetaRocq.PCUIC Require Export PCUICGuardCorrectSpec.
+From MetaRocq.PCUIC Require Import PCUICInductiveRenaming.
 
 (** * The laws of the obligations of a guard
 
@@ -55,6 +56,19 @@ Class GuardObligationsCorrect `{checker_flags} {gc : GuardChecker} :=
     fix_guard Σ Γ mfix ->
     All (on_obligation (typing Σ) Γ) (guard_obligations Σ mfix) ->
     guard_obligations Σ (rename_mfix mfix f) = map (inst_ob (ren f)) (guard_obligations Σ mfix) ;
+
+  (* Renaming global inductives ([PCUICInductiveRenaming.v]) along an
+     injective [f], into an environment declaring the renamed blocks (possibly
+     with appended bodies preserving the uniform prefix).  Like the laws
+     above, it is asked only when the (renamed) obligations are typed, in
+     the target environment: a checker that falls back to an untypable
+     obligation when the annotations do not fit need not commute then. *)
+  guard_obligations_rename_inductives f (Σ Σ' : global_env) φ Γ mfix :
+    rename_inductives_agree f Σ Σ' -> fix_guard (Σ, φ) Γ mfix ->
+    All (on_obligation (typing (Σ', φ)) (nested_map_context f Γ))
+      (map (rename_ob f) (guard_obligations (Σ, φ) mfix)) ->
+    guard_obligations (Σ', φ) (map (nested_map_def f) mfix) =
+      map (rename_ob f) (guard_obligations (Σ, φ) mfix) ;
 }.
 
 (** ** Consequences, in the shape the typing proofs use *)

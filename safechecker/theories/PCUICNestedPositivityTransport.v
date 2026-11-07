@@ -10,6 +10,7 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping
  PCUICAnnotationSkeleton PCUICCases PCUICWeakeningEnvTyp PCUICCompletion PCUICGuardSpecification.
 From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySpec.
+From MetaRocq.PCUIC Require Export PCUICInductiveRenaming PCUICInductiveRenamingFacts.
 From MetaRocq.PCUIC Require PCUICGlobalEnv PCUICPositivityReduction PCUICInduction PCUICLiftSubst PCUICClosed PCUICNestedPositivity PCUICPositivitySpecification PCUICUnivSubst PCUICSigmaCalculus PCUICContextSubst PCUICAnnotatedSpine PCUICTelescopeWf PCUICAnnotatedCumulTyping PCUICClosedTyp PCUICCumulativitySpec PCUICWfUniverses PCUICEquality PCUICCaseInstantiation.
 From MetaRocq.SafeChecker Require TemplateNestedPositivityReflection PCUICNestedPositivityPlainOccurrence.
 From Stdlib Require ssreflect ssrbool Lia.
@@ -306,15 +307,9 @@ Import PCUICAst PCUICAstUtils PCUICInduction PCUICLiftSubst PCUICCases PCUICClos
 Import PCUICNestedPositivitySpec.
 Local Open Scope type_scope.
 
-Definition nested_map_annot f (a : app_annot) :=
- mk_app_annot a.(aa_name) a.(aa_sdom) a.(aa_scod)
- (nested_map_names f a.(aa_dom)) (nested_map_names f a.(aa_cod))
- (nested_map_names f a.(aa_arg)).
-Definition nested_map_def f (d : BasicAst.def Sort.t term) := map_def (nested_map_names f) (nested_map_names f) d.
-Lemma nested_map_names_mkApps f t args :
- nested_map_names f (mkApps t args) =
- mkApps (nested_map_names f t) (map (nested_map_annot f) args).
-Proof. induction args in t |- *; cbn; [reflexivity|]. now rewrite IHargs. Qed.
+(* [nested_map_annot] moved to [PCUICInductiveRenamingFacts]. *)
+(* [nested_map_def] is defined in [PCUICInductiveRenaming]. *)
+(* [nested_map_names_mkApps] moved to [PCUICInductiveRenamingFacts]. *)
 Lemma nested_map_names_fix_subst f defs :
  map (nested_map_names f) (fix_subst defs) = fix_subst (map (nested_map_def f) defs).
 Proof.
@@ -368,17 +363,8 @@ Proof.
  destruct (nth_error args n) as [t|]; cbn; [|reflexivity].
  apply nested_map_names_is_constructor.
 Qed.
-Lemma nested_map_names_isApp f t : isApp (nested_map_names f t) = isApp t.
-Proof. destruct t; reflexivity. Qed.
-Lemma nested_map_names_decompose f t :
- decompose_app (nested_map_names f t) =
- (nested_map_names f (fst (decompose_app t)), map (nested_map_annot f) (snd (decompose_app t))).
-Proof.
- destruct (decompose_app t) as [head args] eqn:shape; cbn.
- pose proof (decompose_app_notApp _ _ _ shape) as nonapp.
- apply decompose_app_inv in shape. subst t. rewrite nested_map_names_mkApps.
- apply decompose_app_mkApps. now rewrite nested_map_names_isApp, nonapp.
-Qed.
+(* [nested_map_names_isApp] moved to [PCUICInductiveRenamingFacts]. *)
+(* [nested_map_names_decompose] moved to [PCUICInductiveRenamingFacts]. *)
 Lemma nested_map_names_fix_spine f t : fix_spine (nested_map_names f t) = fix_spine t.
 Proof. unfold fix_spine. rewrite nested_map_names_decompose; cbn.
  destruct (fst (decompose_app t)); reflexivity. Qed.
@@ -412,57 +398,14 @@ Proof.
 Qed.
 End FreshBodies.
 
-Lemma nested_map_names_context_count f (Γ : context) :
- context_assumptions (map (map_decl (nested_map_names f)) Γ) = context_assumptions Γ.
-Proof. induction Γ as [|[na [b|] A s] Γ ih]; cbn; congruence. Qed.
-Lemma nested_map_names_extended_subst f Γ k :
- map (nested_map_names f) (extended_subst Γ k) =
- extended_subst (map_context (nested_map_names f) Γ) k.
-Proof.
- induction Γ as [|[na [b|] A s] Γ ih] in k |- *; cbn; [reflexivity| |].
- - rewrite nested_map_names_subst, nested_map_names_lift, !ih.
-   rewrite !extended_subst_length.
-   rewrite nested_map_names_context_count.
-   now rewrite length_map.
- - now rewrite ih.
-Qed.
-Lemma nested_map_names_expand_lets f Γ t :
- nested_map_names f (expand_lets Γ t) =
- expand_lets (map_context (nested_map_names f) Γ) (nested_map_names f t).
-Proof.
- unfold expand_lets, expand_lets_k.
- rewrite nested_map_names_subst, nested_map_names_lift, nested_map_names_extended_subst.
- now rewrite context_assumptions_map, map_context_length.
-Qed.
-Lemma nested_map_names_subst_context f values k Γ :
- map_context (nested_map_names f) (subst_context values k Γ) =
- subst_context (map (nested_map_names f) values) k (map_context (nested_map_names f) Γ).
-Proof.
- rewrite !subst_context_alt, map_context_length.
- unfold map_context. rewrite map_mapi, mapi_map. apply mapi_ext.
- intros i [na [b|] A s]; unfold subst_decl, map_decl; cbn;
- now rewrite !nested_map_names_subst.
-Qed.
-Lemma nested_map_names_instance_context f u Γ :
- map_context (nested_map_names f) (subst_instance u Γ) =
- subst_instance u (map_context (nested_map_names f) Γ).
-Proof.
- change (map (map_decl (nested_map_names f))
- (map (map_decl_su (fun s : Sort.t => subst_instance u s) (fun t : term => subst_instance u t)) Γ) =
- map (map_decl_su (fun s : Sort.t => subst_instance u s) (fun t : term => subst_instance u t))
- (map (map_decl (nested_map_names f)) Γ)).
- rewrite !map_map. apply map_ext. intros [na [b|] A s]; unfold map_decl, map_decl_su; cbn;
- now rewrite !nested_map_names_instance.
-Qed.
+(* [nested_map_names_context_count] moved to [PCUICInductiveRenamingFacts]. *)
+(* [nested_map_names_extended_subst] moved to [PCUICInductiveRenamingFacts]. *)
+(* [nested_map_names_expand_lets] moved to [PCUICInductiveRenamingFacts]. *)
+(* [nested_map_names_subst_context] moved to [PCUICInductiveRenamingFacts]. *)
+(* [nested_map_names_instance_context] moved to [PCUICInductiveRenamingFacts]. *)
 
-Definition nested_map_predicate f (p : predicate term) : predicate term :=
- {| puinst := p.(puinst); pparams := map (nested_map_names f) p.(pparams);
-    pcontext := map_context (nested_map_names f) p.(pcontext);
-    preturn := nested_map_names f p.(preturn);
-    pindices := map (nested_map_names f) p.(pindices); psort := p.(psort) |}.
-Definition nested_map_branch f (br : branch term) : branch term :=
- {| bcontext := map_context (nested_map_names f) br.(bcontext);
-    bbody := nested_map_names f br.(bbody) |}.
+(* [nested_map_predicate] moved to [PCUICInductiveRenamingFacts]. *)
+(* [nested_map_branch] moved to [PCUICInductiveRenamingFacts]. *)
 Lemma nested_map_names_iota f ind md cd npar p args br
  (fixed : skeleton_context (map_context (nested_map_names f)
      (subst_instance p.(puinst) (cstr_branch_context ind md cd))) =

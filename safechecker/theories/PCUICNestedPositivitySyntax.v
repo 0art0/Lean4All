@@ -10,6 +10,7 @@ From Equations.Prop Require Import DepElim.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICLiftSubst PCUICUnivSubst PCUICClosed PCUICTyping PCUICGlobalEnv.
+From MetaRocq.PCUIC Require Export PCUICInductiveRenaming PCUICInductiveRenamingFacts.
 From Stdlib Require Import Lia.
 From MetaRocq.PCUIC Require PCUICSize PCUICCases PCUICPositivityReduction PCUICAnnotationSkeleton PCUICWeakeningEnvTyp PCUICCompletion PCUICGuardSpecification PCUICContextSubst PCUICEquality PCUICWeakeningEnv PCUICNestedPositivity PCUICSigmaCalculus PCUICSubstitution PCUICSubslet PCUICTelescopeWf PCUICPositivityDefault.
 From Stdlib Require ssreflect ssrbool.
@@ -1676,49 +1677,12 @@ Proof.
  now rewrite !nested_swap_name_involutive in same.
 Qed.
 
-Definition nested_map_inductive (f : kername -> kername) ind := mkInd (f ind.(inductive_mind)) ind.(inductive_ind).
-Fixpoint nested_map_names (f : kername -> kername) (t : term) : term :=
- match t with
- | tRel n => tRel n | tVar n => tVar n
- | tEvar n args => tEvar n (map (nested_map_names f) args)
- | tSort s => tSort s
- | tProd na sa sb A B => tProd na sa sb (nested_map_names f A) (nested_map_names f B)
- | tLambda na sa sb A B t => tLambda na sa sb (nested_map_names f A) (nested_map_names f B) (nested_map_names f t)
- | tLetIn na s v A t B => tLetIn na s (nested_map_names f v) (nested_map_names f A) (nested_map_names f t) (nested_map_names f B)
- | tApp na sa sb A B t a => tApp na sa sb (nested_map_names f A) (nested_map_names f B) (nested_map_names f t) (nested_map_names f a)
- | tConst name u => tConst name u
- | tInd ind u args => tInd (nested_map_inductive f ind) u (map (nested_map_names f) args)
- | tConstruct ind k u args => tConstruct (nested_map_inductive f ind) k u (map (nested_map_names f) args)
- | tCase ci p t branches => tCase (mk_case_info (nested_map_inductive f ci.(ci_ind)) ci.(ci_npar) ci.(ci_relevance))
-    {| puinst:=p.(puinst); psort:=p.(psort); pparams:=map (nested_map_names f) p.(pparams);
-       pindices:=map (nested_map_names f) p.(pindices);
-       pcontext:=map (map_decl (nested_map_names f)) p.(pcontext); preturn:=nested_map_names f p.(preturn) |}
-    (nested_map_names f t)
-    (map (fun b => {| bcontext:=map (map_decl (nested_map_names f)) b.(bcontext); bbody:=nested_map_names f b.(bbody) |}) branches)
- | tProj p u args s t => tProj (mkProjection (nested_map_inductive f p.(proj_ind)) p.(proj_npars) p.(proj_arg))
-     u (map (nested_map_names f) args) s (nested_map_names f t)
- | tFix ds i => tFix (map (map_def (nested_map_names f) (nested_map_names f)) ds) i
- | tCoFix ds i => tCoFix (map (map_def (nested_map_names f) (nested_map_names f)) ds) i
- | tPrim p => tPrim (map_prim (nested_map_names f) p)
- end.
+(** [nested_map_inductive] and [nested_map_names] are defined in
+    [PCUICInductiveRenaming]. *)
 
-Lemma nested_map_names_context_closed f (Γ : context)
- (ready : onctx (fun t => forall k, closedn k (nested_map_names f t) = closedn k t) Γ) k :
- test_context_k closedn k (map (map_decl (nested_map_names f)) Γ) = test_context_k closedn k Γ.
-Proof.
- induction ready as [|[na [b|] A s] Γ ready rest ih]; cbn in *; [reflexivity| |];
- destruct ready as [ht hb]; cbn in ht, hb;
- unfold map_decl, test_decl; cbn; rewrite length_map;
- unfold map_decl in ih; rewrite ih, hb; [now rewrite ht|reflexivity].
-Qed.
+(* [nested_map_names_context_closed] moved to [PCUICInductiveRenamingFacts]. *)
 
-Lemma nested_map_names_closed f t k : closedn k (nested_map_names f t) = closedn k t.
-Proof.
- induction t in k |- * using term_forall_list_ind; cbn in *;
- autorewrite with map; unfold test_def, map_def, test_predicate_k, test_branch_k, test_decl, map_decl in *;
- cbn in *; autorewrite with map; solve_all; try easy;
- repeat progress (first [apply nested_map_names_context_closed; assumption | f_equal; solve_all]).
-Qed.
+(* [nested_map_names_closed] moved to [PCUICInductiveRenamingFacts]. *)
 
 Lemma nested_map_names_all_occ f P t :
  all_ind_occ P (nested_map_names f t) = all_ind_occ (fun name => P (f name)) t.
@@ -1734,44 +1698,13 @@ Proof.
  cbn in *; autorewrite with map; solve_all; try easy;
  repeat progress (f_equal; solve_all).
 Qed.
-Lemma nested_map_names_lift f t n k :
- nested_map_names f (lift n k t) = lift n k (nested_map_names f t).
-Proof.
- induction t in n,k |- * using term_forall_list_ind; cbn in *;
- autorewrite with map; unfold map_def, map_predicate_k, map_branch_k, map_decl in *;
- cbn in *; autorewrite with map; solve_all; try easy;
- repeat progress (f_equal; solve_all).
-Qed.
+(* [nested_map_names_lift] moved to [PCUICInductiveRenamingFacts]. *)
 
-Lemma nested_map_names_subst f t values k :
- nested_map_names f (subst values k t) = subst (map (nested_map_names f) values) k (nested_map_names f t).
-Proof.
- induction t in k |- * using term_forall_list_ind; cbn in *;
- autorewrite with map; unfold map_def, map_predicate_k, map_branch_k, map_decl in *;
- cbn in *; autorewrite with map; solve_all; try easy;
- try (repeat progress (f_equal; solve_all)).
- destruct (Nat.leb k n); cbn; [|reflexivity].
- rewrite nth_error_map. destruct (nth_error values (n-k)); cbn;
- [now rewrite nested_map_names_lift|reflexivity].
-Qed.
+(* [nested_map_names_subst] moved to [PCUICInductiveRenamingFacts]. *)
 
-Lemma nested_map_names_skeleton f t :
- annotation_skeleton (nested_map_names f t) = nested_map_names f (annotation_skeleton t).
-Proof.
- induction t using term_forall_list_ind; cbn in *;
- autorewrite with map; unfold map_def, map_def_su, erased_context, map_decl in *;
- cbn in *; autorewrite with map; solve_all; try easy;
- repeat progress (f_equal; solve_all).
-Qed.
+(* [nested_map_names_skeleton] moved to [PCUICInductiveRenamingFacts]. *)
 
-Lemma nested_map_names_instance f t u :
- nested_map_names f (subst_instance u t) = subst_instance u (nested_map_names f t).
-Proof.
- induction t using term_forall_list_ind; cbn in *;
- autorewrite with map; unfold map_def, map_def_su, map_predicate, map_branch, map_decl_su, map_decl in *;
- cbn in *; autorewrite with map; solve_all; try easy;
- repeat progress (f_equal; solve_all).
-Qed.
+(* [nested_map_names_instance] moved to [PCUICInductiveRenamingFacts]. *)
 
 Lemma nested_map_names_compose f g t :
  nested_map_names f (nested_map_names g t) = nested_map_names (fun name => f (g name)) t.
@@ -1848,12 +1781,7 @@ Proof.
  - apply nested_map_names_id.
 Qed.
 
-Lemma nested_map_name_eqb (f : kername -> kername) (injective : forall x y, f x = f y -> x=y) x y :
- eqb (f x) (f y) = eqb x y.
-Proof.
- destruct (eqb_spec x y) as [same|different]; [subst y; apply eqb_refl|].
- destruct (eqb_spec (f x) (f y)) as [same|different']; [exfalso; apply different; now apply injective|reflexivity].
-Qed.
+(* [nested_map_name_eqb] moved to [PCUICInductiveRenamingFacts]. *)
 
 Lemma nested_map_names_occurrence f (injective : forall x y, f x = f y -> x=y) kn t :
  no_ind_occ (f kn) (nested_map_names f t) = no_ind_occ kn t.

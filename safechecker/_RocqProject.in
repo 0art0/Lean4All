@@ -152,6 +152,8 @@ theories/TemplateNestedPositivityReflection.v
 theories/TemplateNestedPositivitySoundness.v
 theories/PCUICNestedPositivityPlainOccurrence.v
 theories/PCUICNestedPositivityTransport.v
+theories/PCUICNestedRenamingCases.v
+theories/GuardChecker/PCUICFixShapeRenameInd.v
 theories/PCUICNestedPositivityAbstraction.v
 theories/TemplateNestedKernelTests.v
 theories/TemplateNestedNonuniformCounterexample.v

@@ -4,7 +4,8 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICEquality PCUICSigmaCalculus PCUICGuardSpecification.
 From MetaRocq.SafeChecker.GuardChecker Require Import PCUICStructuralGuard PCUICGuardCorrectProofs
-     PCUICFixShapeAlpha PCUICFixShapeInst PCUICFixShapeUnivSubst.
+     PCUICFixShapeAlpha PCUICFixShapeInst PCUICFixShapeUnivSubst PCUICFixShapeRenameInd.
+From MetaRocq.PCUIC Require Import PCUICInductiveRenaming.
 Import FixShape.
 
 (** * The structural guard satisfies the laws
@@ -48,6 +49,13 @@ Proof.
   - intros pc Σ wfΣ Γ mfix f _ hty. rw rename_mfix_inst.
     apply (structural_obligations_eq Σ Σ Γ mfix); [exact hty|].
     intros obs e. exact (fix_obligations_inst (wfΣ := wfΣ) mfix (ren f) obs e).
+  - (* Renaming global inductives: the obligations are the renamed ones, or
+       the source has the untypable [annotation_mismatch]. *)
+    intros F Σ Σ' φ Γ mfix hag _ hty. have [hi _ _] := hag.
+    rw !structural_obligations_spec /FixShape.fix_obligation_list in hty |- *. cbn in hty |- *.
+    destruct (FixShape.fix_obligations Σ mfix) as [obs|] eqn:e.
+    + rw (fix_obligations_rename F hi Σ Σ' mfix obs hag e) //.
+    + inversion hty as [|? ? [ht _] _]. destruct (typing_annotation_mismatch ht).
 Qed.
 
 End Obligations.
@@ -69,6 +77,9 @@ Proof.
     + intros cf' pc Σ wfΣ Γ Δ mfix σ _ h. exact (structural_fix_guard_inst Σ Γ Δ mfix σ h).
     + intros cf' pc P Σ wfΣ Γ Δ mfix f _ h; rw rename_mfix_inst.
       exact (structural_fix_guard_inst Σ Δ Γ mfix (ren f) h).
+    + intros F Σ Σ' φ Γ mfix hag h. have [hi _ _] := hag.
+      apply structural_guard_spec in h. apply structural_guard_spec. cbn in *.
+      exact (skeleton_accepted_rename F hi Σ Σ' mfix hag h).
   - (* No block of cofixpoints is guarded. *)
     constructor; intros;
       match goal with h : guard CoFix _ _ _ |- _ => destruct (structural_cofix_guard_false _ _ _ h) end.
