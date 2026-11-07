@@ -1617,6 +1617,98 @@ construction. `nested_model_obligations` asks for exactly that.
 - **M3** the compiled target is well formed and `only_supported`. Done when
   the compiled mutual block of a `nested_supported` block satisfies `wf` and
   `supported_decl ∧ plain_decl`.
+  Status (2026-11-07): **Partial, strongest clean intermediate**, in
+  `theories/NestedSupportedTarget.v` (+ `NestedSupportedTargetTests.v`).
+  Scope: the MVP fragment. Captures there are empty or closed, so they are
+  specialized away and copies carry no capture indices. M2's open problem
+  (restriction R: annotation junk and dependency taint in child openings)
+  does not arise in this fragment. The MVP target shape is the decidable
+  `nested_mvp_targetb target universes params originals copies`: for every
+  body in `originals ++ copies`, no captures and no indices, a
+  non-propositional sort, and every constructor with `nondep_fields 0` fields
+  and a result that is exactly the uniform parameters
+  (`skipn #|params| result = []`).
+  Proved, generic over any `nested_declaration_block` of that shape:
+  - `nested_compiled_target_supported` / `_supportedb`: from
+    `nested_binders_valid source target [] params`, per-constructor
+    `nested_constructor_valid`, and `nested_mvp_targetb`, get
+    `supported_decl target md /\ plain_decl target md` (the `rel_block` branch;
+    `rec_args_ok` via `nondep_rec_args_ok`).
+  - `nested_compiled_target_checked_supported Σ`: the same, with constructor
+    validity read off the production check `Alli (nested_body_check ..)`
+    (`nested_body_checks_valid`).
+  - `nested_compiled_target_block_shape sel`: `block_shape target md sel` for
+    **every** selection, including the M5 copy selection.
+  - `nested_compiled_target_on_inductive` and `nested_compiled_target_environment`
+    (`wf` of the extended env × `on_inductive` × supported/plain × block shape).
+  - `NestedSupportedTargetModel.nested_compiled_target_model`: `wf × env_model`
+    of the extended env. This is `nested_declaration_model` with its
+    `supported_declb`/`plain_declb` premises discharged.
+  Regressions (in `NestedSupportedTargetTests.v`): rose/list (`nmd_rose`),
+  Box→Tree (`nmb_block`) and Box→Rose→Tree (`nrs_mutual`) are MVP-shaped by
+  computation. The generic theorems give their support, their
+  copy-selection shape, and (for `nrs_mutual`) `on_inductive`.
+  Remaining:
+  (i) **Still open.** The typing premises of the production check (`nested_binders_typed`,
+  `nested_body_check`, i.e. `ncc_typed`, `ncc_indices`, `nbc_sorts`) are still
+  caller premises. They are not derived from the source `on_inductive` under
+  `uniform_comparison_positivity_criterion`. That also needs a theorem
+  connecting the generic compiler output (`NestedGenericCompilation`) to
+  `nested_declaration_block` views, for `nested_supported` sources.
+  Assessment: the repository has no typing-transport theorem for renaming a
+  global inductive (source `kn` ↦ `target`, container `C` ↦ copy) or for
+  instantiating container parameters inside the arities environment
+  `arities_env Σ target md`. So `ncc_typed`, `ncc_indices` and `nbc_sorts`
+  cannot be read off the source derivation without first proving such a
+  transport lemma over PCUIC typing (with variance and universes). For the
+  same reason there is no end-to-end "source `on_inductive` ⇒ target
+  installed" theorem yet. The end-to-end statements available are
+  `nested_compiled_target_model` (typing premises supplied by the caller)
+  plus `nested_compiled_block_realization`.
+  (ii) **Done for the M5 interface (2026-11-07, round 2)**, in
+  `theories/ModelNestedSupportedCorr.v` (+ `ModelNestedSupportedCorrTests.v`).
+  A copy specializes a container occurrence `tInd C u args` when it passes the
+  decidable certificate `nested_copy_certb kn md selc kt mt selt copies args`.
+  The certificate compares the container classification with the copy
+  classification, field by field. A recursive field must map to a recursive
+  field along `copies`. A function field must keep its sorts, and its domain
+  must be `subst (List.rev args) q X` with `X` scoped
+  (`wfm _ (q + npars) X`). A fixed field must be the scoped container field
+  under `subst (List.rev args) q`. Theorems (functor
+  `ModelNestedSupportedCorr`):
+  - `nested_fixed_field_corr`: interpretation commutes with the parameter
+    substitution (`interp_subst` + `interp_closed`), given
+    `nested_copy_parameters` (the container parameter values `As` are the
+    interpretations of `args` in the target parameter environment).
+  - `nested_compiled_blocks_corr`: `nested_copy_certb .. = true -> blocks_corr ..`.
+  - `nested_compiled_block_realization b j`: certificate + `pars_fit` on both
+    sides + `nth_error copies b = Some j` give
+    `block_original Σ kt j u v Bs ≡ block_original Σ kn b u v As`.
+  - `nested_copy_parameters_of_args`: builds `As := map (interp ..) args` for
+    containers with assumption parameters.
+  Regressions: `nsc_rose_realization` (the list copy of `nmd_rose` ≡ `list`
+  at `Tree`), `nsc_box_realization` (the Box copy of `nmb_block` ≡ `Box` at
+  `TreeM`) and `nsc_three_box_realization` (the Box copy of `nrs_mutual` ≡
+  `Box` at the Rose copy). The certificates are decided by `vm_compute`.
+  `pars_fit` is discharged semantically: the target family is small
+  (`block_family_small`) and the abstract instance is stable. Only
+  `declared_minductive` hypotheses on the container and the target remain
+  (section context, not axioms).
+  Limits of (ii):
+  - The occurrence is read at the target's universe instance (`uc = ut`).
+    Monomorphic blocks satisfy this. A different occurrence instance needs
+    `interp_subst_instance` on the fields.
+  - The Rose copy of Box→Rose→Tree is not certified. Its field
+    `Box (Rose A)` is fixed in the container but recursive (copy) in the
+    target, which is the circular case of M5 item (1) and needs M6.
+  - `pars_fit` for a general MVP source is left to the caller. It is
+    discharged only in the regressions (parameter-free targets, `Type0`
+    container parameter).
+  - The certificate is checked per block. There is no theorem saying that
+    every MVP source's compiled copies pass it, because that is the missing
+    compiler link of (i).
+  (iii) Beyond the MVP (open or dependent captures, indices, Prop
+  containers), (i) and (ii) depend on M2 / restriction R.
 - **M4** signature obligations transported from typing (monotonicity,
   smallness of non-recursive data, child indices, constructor injectivity).
   Done when they hold without caller premises.

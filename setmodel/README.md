@@ -96,6 +96,15 @@ container inside the container (`list (C A)`) remain; they need the earlier
 block's M6 realization (see the M5 entry of `NESTED_MODEL_HANDOFF.md`). Two block shapes related field by field by a copy map
 (`blocks_corr`, the interface for the M3 compiler) have equal semantics
 (`block_realization`, instance `completed_block_realization`).
+`NestedSupportedTarget.v` (M3, MVP fragment) proves that an MVP-shaped
+`nested_declaration_block` is supported/plain, block-shaped for every
+selection, and installable with an environment model when its typing check is
+supplied. `ModelNestedSupportedCorr.v` turns a decidable specialization
+certificate (`nested_copy_certb`) into `blocks_corr` and `block_realization`
+for copies that specialize a container occurrence (`subst (List.rev args)`).
+Rose/list, Box→Tree and the Box copy of Box→Rose→Tree are regressions.
+Deriving the typing check from the source derivation is still open (see the
+M3 entry of `NESTED_MODEL_HANDOFF.md`).
 
 `ModelRealizedEnvironment.v` proves typing/conversion soundness and conditional
 consistency for an explicit semantic environment satisfying the full model
