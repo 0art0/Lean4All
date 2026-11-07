@@ -3420,11 +3420,11 @@ Qed.
     ([cumul_case_up], TO_REVIEW note 37): the raised returns are convertible
     at the supremum, and every other component is compared as for
     [case_frame_conversion]. *)
-Definition case_raised_conversion {Γ ci p p' c c' brs brs' md id T}
+Definition case_raised_conversion {Γ ci p p' c c' brs brs' md id T T'}
     (einst : cmp_universe_instance (compare_universe Σ Conv) p.(puinst) p'.(puinst))
     (hd : declared_inductive Σ ci.(ci_ind) md id)
     (ht : ∥ typing Σ Γ (tCase ci p c brs) T ∥)
-    (hu : ∥ typing Σ Γ (tCase ci p' c' brs') T ∥)
+    (hu : ∥ typing Σ Γ (tCase ci p' c' brs') T' ∥)
     (indices : ∥ cumul_ctx_inst (typed_cumul (Σ := Σ)) Γ
         (p.(pparams) ++ p.(pindices)) (p'.(pparams) ++ p'.(pindices))
         (List.rev (ind_telescope md id p.(puinst))) ∥)

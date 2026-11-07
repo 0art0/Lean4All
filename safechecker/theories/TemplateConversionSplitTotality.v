@@ -561,7 +561,7 @@ Proof.
    - cbn [template_principal_represents] in represented.
      destruct represented as [n [A [s [cert ->]]]].
      destruct (template_split_certified_neutral_reader wfΣ hNorm hInj translated universes Γ f n A s cert)
-       as [T [source [typed [trace [[sorted smaller] read]]]]].
+       as [T [source [typed [W [s0 [ex [trace [[sorted smaller] read]]]]]]]].
      exists T. split; [exact (sq (source, typed))|].
      apply (read ([pack_comparison_certificate cert], 0));
        [change (certified_derivation_size _ cert <= certified_derivation_size _ cert + 0); lia|].

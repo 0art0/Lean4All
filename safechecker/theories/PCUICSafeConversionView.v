@@ -5597,10 +5597,10 @@ Lemma on_def_types_sorted {Γ ds} :
   All (fun d => typing Σ Γ d.(dtype) (tSort d.(dsort))) ds.
 Proof. intro h. induction h; constructor; [exact (unlift_TypUniv p)|exact IHh]. Qed.
 
-Definition fix_chain_conversion {Γ mfix mfix' idx idx' T}
+Definition fix_chain_conversion {Γ mfix mfix' idx idx' T T'}
     (eidx : idx' = idx)
     (ht : ∥ typing Σ Γ (tFix mfix idx) T ∥)
-    (hu : ∥ typing Σ Γ (tFix mfix' idx') T ∥)
+    (hu : ∥ typing Σ Γ (tFix mfix' idx') T' ∥)
     (chain : ∥ chain_mfixpoint Σ Γ mfix mfix' ∥) :
     ∥ cumulSpec0 typing Σ Γ Conv (tFix mfix idx) (tFix mfix' idx') T ∥.
 Proof.
@@ -5617,10 +5617,10 @@ Proof.
     types' bodies' wff wff' obs obs' ups convs).
 Qed.
 
-Definition cofix_chain_conversion {Γ mfix mfix' idx idx' T}
+Definition cofix_chain_conversion {Γ mfix mfix' idx idx' T T'}
     (eidx : idx' = idx)
     (ht : ∥ typing Σ Γ (tCoFix mfix idx) T ∥)
-    (hu : ∥ typing Σ Γ (tCoFix mfix' idx') T ∥)
+    (hu : ∥ typing Σ Γ (tCoFix mfix' idx') T' ∥)
     (chain : ∥ chain_mfixpoint Σ Γ mfix mfix' ∥) :
     ∥ cumulSpec0 typing Σ Γ Conv (tCoFix mfix idx) (tCoFix mfix' idx') T ∥.
 Proof.

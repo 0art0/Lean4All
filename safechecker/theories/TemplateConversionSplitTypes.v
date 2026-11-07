@@ -14,6 +14,9 @@ From MetaRocq.PCUIC Require PCUICAst PCUICTyping PCUICCumulativitySpec PCUICCase
 From MetaRocq.PCUIC.Typing Require PCUICContextConversionTyp.
 From MetaRocq.PCUIC.Conversion Require PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction PCUICNormalComplete.
 From MetaRocq.Template Require Ast TemplateBasicAst.
+From MetaRocq.PCUIC Require PCUICConversionChain PCUICErasureSimulation PCUICWfUniverses.
+From MetaRocq.PCUIC.Conversion Require PCUICErasureNormalDeterminism PCUICNormalSound.
+From MetaRocq.SafeChecker Require PCUICCertifiedNormalComputation TemplateConversionVerdicts TemplateConversionSimulations.
 From MetaRocq.TemplatePCUIC Require PCUICToTemplate.
 From MetaRocq.SafeChecker Require TemplateConversion TemplateConversionPartial TemplateConversionOrigins TemplateConversionPrincipalReaders TemplateConversionPartialProofs TemplateConversionAgreements TemplateConversionFoundations PCUICCertifiedComparisonOrder PCUICSafeConversionView PCUICSafeConversionComplete PCUICConversionCongruence TemplateConversionTwoContexts TemplateConversionSplitNeutrals PartialFixpointGraph.
 From Partial Require Partial PFix.
@@ -51,7 +54,7 @@ Local Abbreviation csize c := (certified_derivation_size _ c).
 
 Lemma template_split_retained_type_agreement Γ Δ A B s r n m
  (left : C.deep_type Σ Γ A n s) (right : C.deep_type Σ Δ B m r)
- (contexts : ∥ conv_ctx Σ Γ Δ ∥)
+ (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥)
  (smaller : csize left + csize right < comparison_forest_size evidence.1)
  (earlier : forall child residual,
    template_partial_represents (partial_comparison (simulation_types child)) residual ->
@@ -60,7 +63,7 @@ Lemma template_split_retained_type_agreement Γ Δ A B s r n m
  exists answer, graph body
    (split_compare (trans_local Γ) (Ast.tSort Sort.type0) (Sort.super Sort.type0)
      (trans_local Δ) (Ast.tSort Sort.type0) (Sort.super Sort.type0) (trans A) (trans B)) (Some answer) /\
-   (answer = true <-> ∥ cumulSpec0 typing Σ Γ Conv A B (tSort s) ∥).
+   (answer = true <-> ∥ PCUICConversionChain.Chain Σ Γ A B ∥).
 Proof.
  pose (child := template_contextual_types wfΣ Γ Δ A B s r
    (sq (C.deep_type_has_type Σ _ _ _ _ left))
@@ -70,13 +73,7 @@ Proof.
  { exact (template_contextual_types_represents wfΣ _ _ _ _ _ _ _ _ left right contexts). }
  assert (lower : template_partial_evidence_lt (forest, 0) evidence).
  { left. change (csize left + (csize right + 0) < comparison_forest_size evidence.1). lia. }
- pose proof (computed := earlier child (forest, 0) selected lower).
- exists (conversion_answer (template_type_origin_decide wfΣ hInj hHeads hNorm hComparison child)).
- split; [exact computed|].
- change (conversion_answer (template_type_origin_decide wfΣ hInj hHeads hNorm hComparison child) = true <->
-   template_type_origin_conversion child).
- destruct (template_type_origin_decide wfΣ hInj hHeads hNorm hComparison child) as [yes|error no];
-   cbn; split; intros; try assumption; try reflexivity; try discriminate; contradiction.
+ exact (earlier child (forest, 0) selected lower).
 Qed.
 End Types.
 
@@ -146,13 +143,13 @@ Local Abbreviation csize c := (certified_derivation_size _ c).
 
 Definition template_split_definition_type_relation Γ (d e : BasicAst.def sort term) : Prop :=
  d.(rarg) = e.(rarg) /\ eq_binder_annot d.(dname) e.(dname) /\
- ∥ cumulSpec0 typing Σ Γ Conv d.(dtype) e.(dtype) (tSort d.(dsort)) ∥.
+ ∥ PCUICConversionChain.Chain Σ Γ d.(dtype) e.(dtype) ∥.
 
 Theorem template_split_recursive_types_agreement Γ Ξ Δ Ω ds es n m
  (left : C.deep_mfix Σ Γ Ξ ds n) (right : C.deep_mfix Σ Δ Ω es m)
  (typedL : All (on_def_type (lift_typing1 (typing Σ)) Γ) ds)
  (typedR : All (on_def_type (lift_typing1 (typing Σ)) Δ) es)
- (contexts : ∥ conv_ctx Σ Γ Δ ∥)
+ (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥)
  (evidence : template_partial_evidence (Σ := Σ))
  (bounded : csize left + csize right <= comparison_forest_size evidence.1)
  (earlier : forall child residual,
@@ -187,17 +184,12 @@ Proof.
    rw indices names Nat.eqb_refl ReflectEq.eqb_refl in metadata. discriminate.
 Qed.
 
-Lemma template_split_definition_types Γ ds es
- (own : All (on_def_type (lift_typing1 (typing Σ)) Γ) es)
+Lemma template_split_definition_chains Γ ds es
  (paired : ∥ All2 (template_split_definition_type_relation Γ) ds es ∥) :
- ∥ definition_type_relation (Σ := Σ) Γ ds es ∥.
+ ∥ All2 (fun d e => PCUICConversionChain.Chain Σ Γ d.(dtype) e.(dtype)) ds es ∥.
 Proof.
  destruct paired as [paired]. apply All2_sq.
- eapply All2_impl; [exact (All2_All_mix_right own paired)|].
- intros d e [[index [names [types]]] typed].
- destruct (def_type_typing (sq typed)) as [sorted].
- pose proof (common := (cumul_typing wfΣ _ Conv _ _ _ types).2).
- apply sq. exact (types, (common, (names, sort_of_type_unique wfΣ hNorm hInj common sorted))).
+ eapply All2_impl; [exact paired|]. intros d e [_ [_ chain]]. exact chain.
 Qed.
 End TypePass.
 
@@ -207,8 +199,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
  (declarations : Ast.Env.global_declarations)
  (evidence : template_partial_evidence (Σ := Σ))
  (Γ Δ : context) (block block' : mfixpoint)
- (contexts : ∥ conv_ctx Σ (Γ ,,, fix_context block) (Δ ,,, fix_context block') ∥)
- (common_contexts : ∥ cumul_ctx Σ (Γ ,,, fix_context block) (Γ ,,, fix_context block') ∥)
+ (contexts : ∥ EC.ctx_moves (Σ := Σ) (Γ ,,, fix_context block) (Δ ,,, fix_context block') ∥)
  (local : ∥ wf_local Σ (Γ ,,, fix_context block) ∥)
  (lengths : #|fix_context block'| = #|fix_context block|).
 Context `{backend : template_split_backend declarations (template_universes Σ)}.
@@ -219,6 +210,17 @@ Local Abbreviation exec := (orec_returns body).
 Variable earlier : forall child residual, child.(origin_request).(problem_kind) = CompareValue ->
  template_partial_represents (partial_comparison (simulation_value child)) residual ->
  template_partial_evidence_lt residual evidence -> template_split_value_agreement declarations child.
+
+(** The bodies of two blocks whose types are chain related (note 37): the
+    relation [chain_mfixpoint] read against a fixed block context. *)
+Definition template_split_chain_bodies Ξ mfix (ds es : mfixpoint) : Type :=
+  All2 (fun d d' =>
+    PCUICConversionChain.Chain Σ Ξ d.(dtype) d'.(dtype) ×
+    cumulSpec0 typing Σ (Ξ ,,, fix_context mfix) Conv d.(dbody) d'.(dbody)
+      (lift0 #|fix_context mfix| d.(dtype)) ×
+    Box (d.(rarg) = d'.(rarg)) ×
+    Box (eq_binder_annot d.(dname) d'.(dname)) ×
+    Box (relevance_of_sort d.(dsort) = relevance_of_sort d'.(dsort))) ds es.
 
 Definition template_split_definition_body_check (d e : B.def Ast.term) : TemplateSplit.action bool :=
  TemplateSplit.compare
@@ -243,23 +245,27 @@ Lemma template_split_recursive_body_entry d e nT nTl nx nU nUl ny
  (smaller : csize valueL + csize valueR < comparison_forest_size evidence.1) :
  exists answer, exec (template_split_definition_body_check
    (template_erased_definition d) (template_erased_definition e)) (Some answer) /\
- (answer = true <-> ∥ cumulSpec0 typing Σ Γ Conv d.(dtype) e.(dtype) (tSort d.(dsort)) ×
+ (answer = true <-> ∥ PCUICConversionChain.Chain Σ Γ d.(dtype) e.(dtype) ×
    cumulSpec0 typing Σ (Γ ,,, fix_context block) Conv d.(dbody) e.(dbody)
      (lift0 #|fix_context block| d.(dtype)) ×
    Box (d.(rarg) = e.(rarg)) × Box (eq_binder_annot d.(dname) e.(dname)) ×
-   Box (compare_sort Σ Conv d.(dsort) e.(dsort)) ∥).
+   Box (relevance_of_sort d.(dsort) = relevance_of_sort e.(dsort)) ∥).
 Proof.
  destruct types as [index [names [types]]].
  pose (left_type := C.deep_type_has_type Σ _ _ _ _ typeL).
  pose (left_body := C.deep_normal_soundness Σ _ _ _ _ _ _ valueL).
+ pose (right_body := C.deep_normal_soundness Σ _ _ _ _ _ _ valueR).
  destruct (def_type_typing (sq commonType)) as [right_type].
- pose proof (sorts := sort_of_type_unique wfΣ hNorm hInj
-   (cumul_typing wfΣ _ Conv _ _ _ types).2 right_type).
- pose (metadata := sq (index, (names, sorts))).
- pose proof (moved := def_body_moved (sq wfΣ) metadata common_contexts local lengths
-   (sq left_type) (sq left_body) (sq types) (def_body_typing (sq commonBody))).
+ pose proof (sorts := PCUICChainCollapse.chain_sort_relevance wfΣ hNorm hInj types left_type right_type).
+ assert (moved : ∥ typing Σ (Γ ,,, fix_context block) e.(dbody)
+   (lift0 #|fix_context block| d.(dtype)) ∥).
+ { destruct contexts as [moves], local as [local'].
+   pose proof (here := EC.ctx_moves_typing wfΣ moves right_body). rw lengths in here.
+   pose proof (lifted := PCUICNormalSound.chain_weakening_0 wfΣ (Γ' := fix_context block) local'
+     (PCUICConversionChain.chain_sym types)).
+   exact (sq (PCUICChainCollapse.chain_retype wfΣ lifted here)). }
  destruct (template_split_retained_argument_agreement declarations evidence earlier
-   _ _ _ _ _ _ _ _ _ _ _ _ valueL valueR contexts moved smaller)
+   _ _ _ _ _ _ _ _ _ _ _ _ valueL valueR contexts moved sorts smaller)
    as [answer [computed correct]].
  exists answer. split.
  - unfold template_split_definition_body_check.
@@ -292,7 +298,7 @@ Theorem template_split_recursive_bodies_agreement :
  csize left + csize right <= comparison_forest_size evidence.1 ->
  exists answer, exec (TemplateSplit.compare_list template_split_definition_body_check
    (map template_erased_definition ds) (map template_erased_definition es)) (Some answer) /\
- (answer = true <-> ∥ definition_body_relation (Σ := Σ) Γ block ds es ∥).
+ (answer = true <-> ∥ template_split_chain_bodies Γ block ds es ∥).
 Proof.
  intro ds. induction ds as [|d ds ih]; intros n left es m right typedL typedR commonTypes commonBodies [types] bounded;
    depelim types.
@@ -336,7 +342,7 @@ Theorem template_split_recursive_block_agreement Γ Δ ds es n m
  (commonBodies : All (on_def_body (lift_typing1 (typing Σ)) (fix_context es) Γ) es)
  (localL : wf_local Σ (Γ ,,, fix_context ds))
  (localR : wf_local Σ (Γ ,,, fix_context es))
- (contexts : ∥ conv_ctx Σ Γ Δ ∥)
+ (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥)
  (evidence : template_partial_evidence (Σ := Σ))
  (bounded : csize left + csize right <= comparison_forest_size evidence.1)
  (earlier_types : forall child residual,
@@ -349,26 +355,22 @@ Theorem template_split_recursive_block_agreement Γ Δ ds es n m
  exists answer, orec_returns body
    (TemplateSplit.recursive_block (trans_local Γ) (trans_local Δ)
      (map template_erased_definition ds) (map template_erased_definition es)) (Some answer) /\
- (answer = true <-> ∥ cumul_mfixpoint (fun Ξ t u A => cumulSpec0 typing Σ Ξ Conv t u A)
-   (compare_sort Σ Conv) Γ ds es ∥).
+ (answer = true <-> ∥ PCUICNormalInjectivity.chain_mfixpoint Σ Γ ds es ∥).
 Proof.
  destruct (template_split_recursive_types_agreement wfΣ hInj hHeads hNorm hComparison declarations
    Γ (fix_context ds) Δ (fix_context es) ds es n m left right typedL typedR contexts
    evidence bounded earlier_types) as [answer [types_run types_correct]].
  destruct answer.
  - pose proof (types := proj1 types_correct eq_refl).
-   pose proof (relation := template_split_definition_types wfΣ hInj hNorm _ _ _ commonTypes types).
-   pose proof (common_contexts := recursive_contexts_conv (sq wfΣ) (sq localL) relation).
-   assert (body_contexts : ∥ conv_ctx Σ (Γ ,,, fix_context ds) (Δ ,,, fix_context es) ∥).
-   { destruct common_contexts as [common_contexts].
-     destruct (origin_contexts_same_extension (fix_context es) contexts (sq localR)) as [extended].
-     apply sq. exact (conv_ctx_trans (wfΣ := wfΣ) localL localR common_contexts extended). }
+   pose proof (chains := template_split_definition_chains _ _ _ types).
+   assert (body_contexts : ∥ EC.ctx_moves (Σ := Σ) (Γ ,,, fix_context ds) (Δ ,,, fix_context es) ∥).
+   { pose proof (origin_contexts_same_extension (sq wfΣ) (fix_context es) contexts (sq localR)) as [extended].
+     destruct chains as [ch]. apply sq.
+     exact (EC.ctx_moves_trans (ctx_moves_fix_context_chain wfΣ Γ ds es localL localR ch) extended). }
    assert (lengths : #|fix_context es| = #|fix_context ds|).
    { rw !fix_context_length. destruct types as [types]. symmetry. exact (All2_length types). }
-   assert (cumulative_contexts : ∥ cumul_ctx Σ (Γ ,,, fix_context ds) (Γ ,,, fix_context es) ∥).
-   { destruct common_contexts as [common_contexts]. exact (sq (conv_ctx_cumul_ctx common_contexts)). }
    destruct (template_split_recursive_bodies_agreement wfΣ hInj hNorm declarations evidence
-     Γ Δ ds es body_contexts cumulative_contexts (sq localL) lengths earlier_values
+     Γ Δ ds es body_contexts (sq localL) lengths earlier_values
      ds n left es m right typedL typedR commonTypes commonBodies types bounded)
      as [answer [bodies_run bodies_correct]].
    exists answer. split.
@@ -380,7 +382,7 @@ Proof.
    + unfold TemplateSplit.recursive_block. apply template_backend_and_false. exact types_run.
    + split; [discriminate|]. intros [converted]. apply (proj2 types_correct).
      apply sq. eapply All2_impl; [exact converted|].
-     intros d e [types [bodies [[index] [[names] [sorts]]]]].
+     intros d e [types [bodies [[index] [[names] sorts]]]].
      exact (conj index (conj names (sq types))).
 Qed.
 End Blocks.
@@ -442,11 +444,10 @@ Section Branches.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (declarations : Ast.Env.global_declarations)
- (Γ Δ : context) (contexts : ∥ conv_ctx Σ Γ Δ ∥)
+ (Γ Δ : context) (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥)
  (ci : case_info) (md : mutual_inductive_body) (id : one_inductive_body)
  (p p' : predicate term) (c c' : term) (source source' : list (branch term)) (T U : term)
  (instances : cmp_universe_instance (compare_universe Σ Conv) p.(puinst) p'.(puinst))
- (sorts : compare_sort Σ Conv p.(psort) p'.(psort))
  (typedL : ∥ typing Σ Γ (tCase ci p c source) T ∥)
  (typedR : ∥ typing Σ Γ (tCase ci p' c' source') U ∥)
  (own : ∥ typing Σ Δ (tCase ci p' c' source') U ∥)
@@ -454,8 +455,12 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
  (indices : ∥ cumul_ctx_inst (typed_cumul (Σ := Σ)) Γ
    (p.(pparams) ++ p.(pindices)) (p'.(pparams) ++ p'.(pindices))
    (List.rev (ind_telescope md id p.(puinst))) ∥)
- (returns : ∥ cumulSpec0 typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p)
-   Conv p.(preturn) p'.(preturn) (tSort p.(psort)) ∥)
+ (returns : ∥ cumulSpec0 typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p) Conv
+   (tUp p.(psort) (Sort.sup p.(psort) p'.(psort)) p.(preturn))
+   (tUp p'.(psort) (Sort.sup p.(psort) p'.(psort)) p'.(preturn))
+   (tSort (Sort.sup p.(psort) p'.(psort))) ∥)
+ (raised_common : ∥ ∑ s, leq_sort (global_ext_constraints Σ) s p.(psort) ×
+   leq_sort (global_ext_constraints Σ) s p'.(psort) ∥)
  (rawmd : Ast.Env.mutual_inductive_body) (rawid : Ast.Env.one_inductive_body)
  (block : trans_minductive_body ci.(ci_ind).(inductive_mind) md = Some rawmd)
  (body : trans_one_ind_body ci.(ci_ind).(inductive_mind) #|md.(ind_bodies)| #|md.(ind_params)|
@@ -497,23 +502,27 @@ Proof.
    pose (judgeOwn := (all2i_head_squash judgesOwn).1).
    pose (cbty := case_branch_type ci.(ci_ind) md id p br (PCUICNormalSyntax.case_predicate_term ci md id p) k cd).
    pose (ownCbty := case_branch_type ci.(ci_ind) md id p' br' (PCUICNormalSyntax.case_predicate_term ci md id p') k cd).
-   assert (body_contexts : ∥ conv_ctx Σ (Γ ,,, cbty.1) (Δ ,,, ownCbty.1) ∥).
+   assert (body_contexts : ∥ EC.ctx_moves (Σ := Σ) (Γ ,,, cbty.1) (Δ ,,, ownCbty.1) ∥).
    { destruct hd as [hd].
      pose proof (case_branch_ctx_conv (sq wfΣ) instances hd
        (branch_body_typing judgeL).2.2 (branch_body_typing judgeR).2.2
        (branch_context_wf judgeL) (branch_context_wf judgeR) typedL typedR indices) as [branches].
-     pose proof (origin_contexts_same_extension ownCbty.1 contexts (branch_context_wf judgeR)) as [extended].
+     pose proof (origin_contexts_same_extension (sq wfΣ) ownCbty.1 contexts (branch_context_wf judgeR)) as [extended].
      pose proof (branch_context_wf judgeL) as [localL].
      pose proof (branch_context_wf judgeR) as [localR]. apply sq.
-     exact (conv_ctx_trans (wfΣ := wfΣ) localL localR branches extended). }
-   pose proof (common := branch_body_moved_dep (sq wfΣ) (sq hInj) (sq hHeads) (sq hNorm) instances sorts hd typedL typedR indices returns
+     exact (EC.ctx_moves_trans (EC.ctx_moves_of_conv wfΣ localL localR branches) extended). }
+   pose proof (common := branch_body_moved_raised (sq wfΣ) (sq hInj) (sq hHeads) (sq hNorm) instances hd typedL typedR indices returns raised_common
      judgeL judgeR (branch_body_typing judgeR).1).
    depelim left. depelim right.
    assert (smaller : csize left3 + csize right3 < comparison_forest_size evidence.1).
    { change (S (csize left1 + csize left2 + csize left3 + csize left4) +
        S (csize right1 + csize right2 + csize right3 + csize right4) <= comparison_forest_size evidence.1) in bounded. lia. }
    destruct (template_split_retained_argument_agreement declarations evidence earlier
-     _ _ _ _ _ _ _ _ _ _ _ _ left3 right3 body_contexts common smaller)
+     _ _ _ _ _ _ _ _ _ _ _ _ left3 right3 body_contexts common
+     (template_split_origin_sorts wfΣ hInj hNorm body_contexts common
+       (C.deep_normal_soundness Σ _ _ _ _ _ _ right3)
+       (C.deep_type_has_type Σ _ _ _ _ (C.deep_normal_boundary Σ _ _ _ _ _ _ left3))
+       (C.deep_type_has_type Σ _ _ _ _ (C.deep_normal_boundary Σ _ _ _ _ _ _ right3))) smaller)
      as [answer [compared correct]].
    assert (relevanceL : Sort.is_sprop s = Sort.is_sprop (template_relevance_sort ci.(ci_relevance))).
    { pose proof (branch_body_typing judgeL).2.1 as [sorted].
@@ -610,7 +619,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : template_environment_view Σ declarations)
- (Γ Δ : context) (contexts : ∥ conv_ctx Σ Γ Δ ∥)
+ (Γ Δ : context) (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥)
  (evidence : template_partial_evidence (Σ := Σ)).
 Let universes := template_universes Σ.
 Context `{backend : template_split_backend declarations universes}.
@@ -646,7 +655,7 @@ Proof.
  intros [family instances]. subst ind'.
  assert (common_typed : ∥ typing Σ Γ (tInd ind inst' args') U ∥).
  { destruct contexts as [related]. apply sq.
-   exact (context_conversion_typing (wfΣ := wfΣ) related (typing_wf_local typed) own). }
+   exact (EC.ctx_moves_typing wfΣ related own). }
  destruct (ind_right_arguments (sq wfΣ) eq_refl declared instances (sq typed) common_typed) as [common].
  pose proof (localL := (conv_boundary_ind_telescope (wfΣ := wfΣ) (typing_wf_local typed) declared consistent).1).
  pose proof (localR := (conv_boundary_ind_telescope (wfΣ := wfΣ) (typing_wf_local own) declared' consistent').1).
@@ -1091,14 +1100,19 @@ Proof.
    - apply sq. constructor.
    - destruct p.(types_right_sort); reflexivity.
    - destruct p.(types_contexts) as [contexts]. apply sq.
-     exact (conv_ctx_sym (wfΣ := wfΣ) (typing_wf_local typedL) (typing_wf_local typedR) contexts).
+     exact (EC.ctx_moves_sym contexts).
    - exact (sq (typing_wf_local typedL)). }
- assert (verdict : answer = conversion_answer (template_type_origin_decide wfΣ hInj hHeads hNorm hComparison p)).
- { destruct (template_type_origin_decide wfΣ hInj hHeads hNorm hComparison p) as [yes|error no].
-   - destruct answer; [reflexivity|]. exfalso. apply (rejects eq_refl).
-     exact (neutral_conversion_agreement (sq hComparison) (dpt_sort Σ _ p.(types_left_sort))
-       left_head common_head yes).
-   - destruct answer; [|reflexivity]. exfalso. apply no. exact (accepts eq_refl _ _ typedL typedCommon). }
+ assert (verdict : answer = true <-> ∥ PCUICConversionChain.Chain Σ p.(types_left).(problem_context)
+   p.(types_left).(problem_left) p.(types_right).(problem_left) ∥).
+ { split.
+   - intro yes. destruct (accepts yes _ _ typedL typedCommon) as [converted]. apply sq.
+     exact (PCUICConversionChain.chain_cons (_; converted) (PCUICConversionChain.chain_nil _ _ _)).
+   - intros [chain]. destruct answer; [reflexivity|]. exfalso. apply (rejects eq_refl).
+     destruct left_head as [wl], common_head as [wc].
+     destruct (PCUICChainCollapse.chain_neutral_collapse wfΣ hNorm hInj typedL wl wc chain)
+       as [r converted].
+     exact (neutral_conversion_agreement (sq hComparison) (dpt_sort Σ _ r)
+       (sq wl) (sq wc) (sq converted)). }
  destruct represented as [[left [right [forest [left_rep right_rep]]]] syntax].
  assert (boundL : comparison_certificate_size left <= comparison_forest_size evidence.1).
  { rw forest. change (comparison_certificate_size left <= comparison_certificate_size left +
@@ -1115,7 +1129,7 @@ Proof.
    p.(types_right) right evidence p.(types_right_kind)
    (template_sorted_problem_nonproof wfΣ hInj hNorm _ _ p.(types_right_shape)) right_rep boundR
    (sq (C.dn_whnf_ne Σ _ _ right_head)) earlier_heads).
- unfold template_split_type_agreement. rw -verdict.
+ unfold template_split_type_agreement. exists answer. split; [|exact verdict].
  eapply template_split_neutral_value_step.
  - reflexivity.
  - exact I.
@@ -1278,8 +1292,8 @@ Proof.
      assert (instances : cmp_universe_instance (compare_universe Σ Conv) inst inst').
      { pose proof left as left_at_family. pose proof common as right_at_family.
        rw type_shape in left_at_family, right_at_family.
-       pose proof (constructor_instance_at_family (sq wfΣ) (sq hInj) _ _ _ _ _ _ _ left_at_family) as left_instances.
-       pose proof (constructor_instance_at_family (sq wfΣ) (sq hInj) _ _ _ _ _ _ _ right_at_family) as right_instances.
+       pose proof (constructor_instance_at_family (sq wfΣ) (sq hInj) (sq hNorm) _ _ _ _ _ _ _ left_at_family) as left_instances.
+       pose proof (constructor_instance_at_family (sq wfΣ) (sq hInj) (sq hNorm) _ _ _ _ _ _ _ right_at_family) as right_instances.
        apply normal_instance_eqb_spec in left_instances. apply normal_instance_eqb_spec in right_instances.
        transitivity result_inst; [exact left_instances|now symmetry]. }
      apply (proj2 correct). split.
@@ -1478,6 +1492,8 @@ Proof.
  - exists (C.dn_whne_case_empty Σ Γ ci p c [] mdecl idecl d e0 e eq_refl t0).
    change (1 < S (csize cert1 + csize cert2 + csize cert3 + csize cert4)).
    pose proof (certified_derivation_size_positive _ cert1). lia.
+ - destruct IHcert as [stopped smaller]. exists stopped.
+   change (csize stopped < S (csize cert)). lia.
  - destruct IHcert1 as [stopped smaller]. exists stopped.
    change (csize stopped < S (csize cert1 + csize cert2)). lia.
 Qed.
@@ -1497,7 +1513,7 @@ Local Abbreviation csize cert := (certified_derivation_size _ cert).
 
 Theorem template_split_case_neutral_scrutinees Γ Δ t u ind inst params inst' params' md id s r n m A B
  (left : C.deep_neutral Σ Γ t n A s) (right : C.deep_neutral Σ Δ u m B r)
- (contexts : ∥ conv_ctx Σ Γ Δ ∥) (declared : declared_inductive Σ ind md id)
+ (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥) (declared : declared_inductive Σ ind md id)
  (nonrecord : eta_record id = false)
  (typedL : typing Σ Γ t (tInd ind inst params))
  (typedR : typing Σ Δ u (tInd ind inst' params'))
@@ -1555,7 +1571,7 @@ Proof.
    - exact (sq positiveR).
    - exact nonproofR.
    - destruct contexts as [contexts]. apply sq.
-     exact (conv_ctx_sym (wfΣ := wfΣ) (typing_wf_local typedL) (typing_wf_local typedR) contexts).
+     exact (EC.ctx_moves_sym contexts).
    - exact (sq (typing_wf_local typedL)). }
  exists answer. split.
  - eapply template_split_neutral_value_step.
@@ -1925,18 +1941,12 @@ Proof.
    ind' inst' args' md' id' m _ declared' consistent' right argsR bounded)
    as [answer [computed correct]].
  pose proof (parts := template_split_inductive_conversion_iff wfΣ hInj hHeads _ _ _ _ _ _ _ _ _ _ _ declared left common).
- assert (verdict : answer = conversion_answer (template_type_origin_decide wfΣ hInj hHeads hNorm hComparison parent)).
- { destruct (template_type_origin_decide wfΣ hInj hHeads hNorm hComparison parent) as [yes|error no].
-   - apply (proj2 correct), (proj1 parts).
-     change (∥ cumulSpec0 typing Σ parent.(types_left).(problem_context) Conv
-       parent.(types_left).(problem_left) parent.(types_right).(problem_left)
-       (tSort parent.(types_left_sort)) ∥) in yes.
-     now rw left_shape right_shape in yes.
-   - destruct answer; [|reflexivity]. exfalso. apply no.
-     unfold template_type_origin_conversion. rw left_shape right_shape.
-     apply (proj2 parts), (proj1 correct). reflexivity. }
- unfold template_split_type_agreement. rw left_shape right_shape -verdict.
- apply template_split_compare_inductive_types. exact computed.
+ unfold template_split_type_agreement. rw left_shape right_shape.
+ exists answer. split; [apply template_split_compare_inductive_types; exact computed|]. split.
+ - intro yes. destruct (proj2 parts (proj1 correct yes)) as [converted]. apply sq.
+   exact (PCUICConversionChain.chain_cons (_; converted) (PCUICConversionChain.chain_nil _ _ _)).
+ - intros [chain]. apply (proj2 correct), (proj1 parts). apply sq.
+   exact (PCUICChainCollapse.chain_ind_collapse wfΣ hNorm hInj left chain).
 Qed.
 End InductiveTypes.
 
@@ -1959,26 +1969,23 @@ Proof.
  pose proof (template_type_origin_left parent) as [left_typed].
  pose proof (template_type_origin_right_common wfΣ parent) as [right_typed].
  rw left_shape in left_typed. rw right_shape in right_typed.
- assert (rejected : ~ template_type_origin_conversion parent).
- { intros [converted]. rw left_shape right_shape in converted.
-   assert (head : C.whnf Σ parent.(types_left).(problem_context) other).
-   { destruct other; try discriminate other_shape;
-       first [apply C.dn_whnf_sort | apply C.dn_whnf_prod]. }
-   destruct inductive_left.
-   - destruct (property1_ind_left hInj _ Conv ind inst args other _ _ _
-       (C.dn_whnf_ind Σ _ _ _ _) head left_typed right_typed converted)
+ assert (refute : forall s0, typing Σ parent.(types_left).(problem_context) (tInd ind inst args) (tSort s0) ->
+   PCUICConversionChain.Chain Σ parent.(types_left).(problem_context) (tInd ind inst args) other -> False).
+ { intros s0 typed chain. destruct other; try discriminate other_shape.
+   - pose proof (PCUICChainCollapse.chain_core_collapse wfΣ hNorm hInj typed
+       ltac:(apply C.dn_whnf_ind) ltac:(apply C.dn_whnf_sort) eq_refl eq_refl eq_refl chain) as converted.
+     pose proof (sorted := (cumul_typing wfΣ _ Conv _ _ _ converted).2).
+     destruct (property1_ind_left hInj _ Conv ind inst args _ _ _ _
+       (C.dn_whnf_ind Σ _ _ _ _) ltac:(apply C.dn_whnf_sort) typed sorted converted)
        as [inst0 [args0 [md [id [same _]]]]].
-     destruct other; try discriminate other_shape; discriminate same.
-   - destruct (property1_ind_left hInj _ Conv ind inst args other _ _ _
-       (C.dn_whnf_ind Σ _ _ _ _) head right_typed left_typed
-       (cumul_Sym typing Σ _ Conv _ _ _ converted))
-       as [inst0 [args0 [md [id [same _]]]]].
-     destruct other; try discriminate other_shape; discriminate same. }
- assert (answer : conversion_answer (template_type_origin_decide wfΣ hInj hHeads hNorm hComparison parent) = false).
- { destruct (template_type_origin_decide wfΣ hInj hHeads hNorm hComparison parent) as [yes|error no];
-     [contradiction|reflexivity]. }
- unfold template_split_type_agreement. rw answer left_shape right_shape.
- apply template_split_compare_inductive_other. exact other_shape.
+     discriminate same.
+   - exact (PCUICChainCollapse.chain_ind_prod_absurd wfΣ hNorm hInj typed chain). }
+ unfold template_split_type_agreement. rw left_shape right_shape.
+ exists false. split; [apply template_split_compare_inductive_other; exact other_shape|].
+ split; [discriminate|]. intros [chain]. exfalso.
+ destruct inductive_left.
+ - exact (refute _ left_typed chain).
+ - exact (refute _ right_typed (PCUICConversionChain.chain_sym chain)).
 Qed.
 End InductiveMismatch.
 End TemplateConversionTwoContextsInductiveTypes.
@@ -2137,25 +2144,29 @@ Proof.
  pose proof (left_flag := template_sorted_problem_nonproof wfΣ hInj hNorm _ _ shape).
  pose proof (right_flag := template_sorted_problem_nonproof wfΣ hInj hNorm
    (origin_problem parent.(request_origin)) _ own_shape).
- exists (conversion_answer (template_type_origin_decide wfΣ hInj hHeads hNorm hComparison types)). split.
- - unfold template_split_type_agreement in computed.
-   pose proof (at_sorts := template_split_compare_assigned_sorts declarations universes
-     _ _ _ _ _ _ _ _ _ S R computed).
+ destruct computed as [answer [graph_computed verdict]].
+ exists answer. split.
+ - pose proof (at_sorts := template_split_compare_assigned_sorts declarations universes
+     _ _ _ _ _ _ _ _ _ S R graph_computed).
    unfold template_split_value_type_origin, types in at_sorts.
    cbn [types_left types_right problem_left problem_context] in at_sorts.
    rw shape own_shape. cbn [trans].
    eapply template_split_compare_relevance; [| |exact at_sorts].
    + cbn [Sort.super Sort.is_sprop]. symmetry. exact left_flag.
    + cbn [Sort.super Sort.is_sprop]. symmetry. exact right_flag.
- - change (conversion_answer (template_type_origin_decide wfΣ hInj hHeads hNorm hComparison types) = true <->
+ - rw verdict.
+   pose proof parent.(origin_request).(problem_left_typed) as [typedL].
+   pose proof parent.(origin_request).(problem_right_typed) as [typedR].
+   rw shape in typedL typedR. rw shape.
+   change (∥ PCUICConversionChain.Chain Σ parent.(origin_request).(problem_context)
+     parent.(origin_request).(problem_left) parent.(origin_request).(problem_right) ∥ <->
      ∥ cumulSpec0 typing Σ parent.(origin_request).(problem_context) Conv
-       parent.(origin_request).(problem_left) parent.(origin_request).(problem_right)
-       parent.(origin_request).(problem_type) ∥).
-   rw shape. change (conversion_answer (template_type_origin_decide wfΣ hInj hHeads hNorm hComparison types) = true <->
-     template_type_origin_conversion types).
-   destruct (template_type_origin_decide wfΣ hInj hHeads hNorm hComparison types) as [yes|error no].
-   + split; [intro accepted; exact yes|reflexivity].
-   + split; [discriminate|intro yes; contradiction].
+       parent.(origin_request).(problem_left) parent.(origin_request).(problem_right) (tSort S) ∥).
+   split; intros [x]; apply sq.
+   + refine (PCUICNormalComparisonInduction.chain_conversion_at_sort wfΣ hNorm hInj hComparison
+       x typedL typedR _).
+     apply normal_sort_eqb_spec. destruct S; reflexivity.
+   + exact (PCUICConversionChain.chain_cons (_; x) (PCUICConversionChain.chain_nil _ _ _)).
 Qed.
 
 End TypeValues.
@@ -2299,6 +2310,24 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 Context `{backend : template_split_backend declarations (template_universes Σ)}.
 Let body := @template_split_body declarations (template_universes Σ) backend.
 
+(** A neutral type and a canonical type former are never related by a chain:
+    the chain collapses to a conversion of their cores, which are themselves. *)
+Lemma template_split_mixed_chain_absurd Γ X Y s0
+ (typedY : typing Σ Γ Y (tSort s0)) (canonical : template_split_canonical_type X = true)
+ (neutral : C.whne Σ Γ Y) (headX : C.whnf Σ Γ X)
+ (chain : PCUICConversionChain.Chain Σ Γ Y X) : False.
+Proof.
+ pose proof (C.dn_whnf_ne Σ _ _ neutral) as headY.
+ assert (coreX : PCUICChainCollapse.lift_core X = X) by (destruct X; try discriminate canonical; reflexivity).
+ pose proof (PCUICChainCollapse.chain_core_collapse wfΣ hNorm hInj typedY headY headX
+   ltac:(eapply PCUICChainCollapse.whne_not_prod; eassumption)
+   ltac:(eapply PCUICChainCollapse.whne_core; eassumption) coreX chain) as converted.
+ pose proof (typedX := (cumul_typing wfΣ _ Conv _ _ _ converted).2).
+ pose proof (hInj _ Conv _ _ _ _ _ headY headX typedY typedX converted) as agrees.
+ pose proof (template_split_type_ctor_canonical_agreement _ _ _ agrees) as same.
+ rw (template_split_neutral_not_canonical _ _ neutral) canonical in same. discriminate same.
+Qed.
+
 Theorem template_split_mixed_types_agreement (p : template_type_origin (Σ := Σ))
  (frame : template_split_mixed_type_frame p) evidence
  (represented : template_partial_represents (partial_comparison (simulation_types p)) evidence)
@@ -2333,12 +2362,25 @@ Proof.
    - apply sq. constructor.
    - destruct p.(types_right_sort); reflexivity.
    - destruct p.(types_contexts) as [contexts]. apply sq.
-     exact (conv_ctx_sym (wfΣ := wfΣ) (typing_wf_local typedL) (typing_wf_local typedR) contexts).
+     exact (EC.ctx_moves_sym contexts).
    - exact (sq (typing_wf_local typedL)). }
- assert (refutes : template_type_origin_conversion p -> False).
- { intros [converted]. destruct headL as [headL], common_head as [common_head].
-   pose proof (hInj _ Conv _ _ _ _ _ headL common_head typedL typedCommon converted) as agrees.
-   exact (different (template_split_type_ctor_canonical_agreement _ _ _ agrees)). }
+ assert (refutes : ∥ PCUICConversionChain.Chain Σ p.(types_left).(problem_context)
+   p.(types_left).(problem_left) p.(types_right).(problem_left) ∥ -> False).
+ { intros [chain]. destruct headL as [headL], common_head as [common_head].
+   destruct former_left; destruct neutral as [neutral].
+   - { assert (moved : ∥ C.whne Σ p.(types_left).(problem_context) p.(types_right).(problem_left) ∥).
+       { eapply (positive_neutral_context_conversion (sq wfΣ) (sq hInj) (sq hHeads) (sq hNorm) (sq hComparison)).
+         - exact (sq typedR).
+         - exact (sq (type_Sort Σ _ _ (typing_wf_local typedR) (typing_wf_sort wfΣ typedR))).
+         - exact (sq neutral).
+         - apply sq. constructor.
+         - destruct p.(types_right_sort); reflexivity.
+         - destruct p.(types_contexts) as [contexts]. apply sq. exact (EC.ctx_moves_sym contexts).
+         - exact (sq (typing_wf_local typedL)). }
+       destruct moved as [neutralC].
+     exact (template_split_mixed_chain_absurd _ _ _ _ typedCommon canonical neutralC headL
+       (PCUICConversionChain.chain_sym chain)). }
+   - exact (template_split_mixed_chain_absurd _ _ _ _ typedL canonical neutral common_head chain). }
  destruct represented as [[left [right [forest [left_rep right_rep]]]] syntax].
  assert (boundL : comparison_certificate_size left <= comparison_forest_size evidence.1).
  { rw forest. change (comparison_certificate_size left <= comparison_certificate_size left +
@@ -2352,8 +2394,8 @@ Proof.
  pose proof (runR := template_split_retained_stopped_head wfΣ hInj hNorm declarations
    p.(types_right) right evidence p.(types_right_kind)
    (template_sorted_problem_nonproof wfΣ hInj hNorm _ _ p.(types_right_shape)) right_rep boundR headR earlier_heads).
- unfold template_split_type_agreement.
- destruct (template_type_origin_decide wfΣ hInj hHeads hNorm hComparison p) as [yes|error no]; [contradiction|].
+ unfold template_split_type_agreement. exists false.
+ split; [|split; [discriminate|intro chain; exfalso; exact (refutes chain)]].
  destruct former_left; destruct neutral as [neutral].
  - apply (template_split_mixed_type_graph declarations (template_universes Σ) _ _
      p.(types_left).(problem_left) p.(types_right).(problem_left) true canonical); try assumption.
@@ -2428,7 +2470,8 @@ Lemma template_split_stopped_type_shape {cf : checker_flags} {gc : GuardChecker}
  (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ) Γ t S
  (typed : typing Σ Γ t (tSort S)) (stopped : C.whnf Σ Γ t) :
- template_split_canonical_type t = true \/ ∥ C.whne Σ Γ t ∥.
+ template_split_canonical_type t = true \/ ∥ C.whne Σ Γ t ∥ \/
+   exists s s' X, t = tUp s s' X.
 Proof.
  pose proof (type_Sort Σ _ _ (typing_wf_local typed) (typing_wf_sort wfΣ typed)) as sorted.
  destruct (@C.deep_type_normalization_in cf gc Σ hNorm _ _ _ _ typed sorted) as [nS [n normal]].
@@ -2436,7 +2479,7 @@ Proof.
  destruct (retained_type_head (sq wfΣ) (sq hInj) (sq hHeads) (sq hNorm) (sq hComparison) Γ t t S n type_normal
    (sq (C.dn_red_refl Σ Γ t)) (sq stopped)) as [endpoint smaller].
  unfold C.deep_type_whnf in endpoint. depelim endpoint; try (left; reflexivity).
- right. now apply sq.
+ all: first [right; left; now apply sq | right; right; do 3 eexists; reflexivity].
 Qed.
 
 Lemma template_split_neutral_type_view_total {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
@@ -2469,6 +2512,8 @@ Theorem template_split_stopped_types_covered {cf : checker_flags} {gc : GuardChe
  (hComparison : DeclarativeComparisonInjectivity Σ) (p : template_type_origin (Σ := Σ))
  (left : C.whnf Σ p.(types_left).(problem_context) p.(types_left).(problem_left))
  (right : C.whnf Σ p.(types_right).(problem_context) p.(types_right).(problem_left)) :
+ (exists s s' X, p.(types_left).(problem_left) = tUp s s' X) \/
+ (exists s s' X, p.(types_right).(problem_left) = tUp s s' X) \/
  template_split_exposed_type_heads p.(types_left).(problem_left) p.(types_right).(problem_left) = true \/
  template_split_neutral_type_view wfΣ hInj hHeads hNorm hComparison p <> None \/
  template_split_mixed_type_view wfΣ hInj hHeads hNorm hComparison p <> None.
@@ -2476,9 +2521,9 @@ Proof.
  destruct (template_type_origin_left p) as [typedL].
  destruct (template_type_origin_right p) as [typedR].
  destruct (template_split_stopped_type_shape wfΣ hInj hHeads hNorm hComparison _ _ _ typedL left)
-   as [canonicalL|[neutralL]];
- destruct (template_split_stopped_type_shape wfΣ hInj hHeads hNorm hComparison _ _ _ typedR right)
-   as [canonicalR|[neutralR]].
+   as [canonicalL|[[neutralL]|liftedL]]; [| |left; exact liftedL].
+ all: destruct (template_split_stopped_type_shape wfΣ hInj hHeads hNorm hComparison _ _ _ typedR right)
+   as [canonicalR|[[neutralR]|liftedR]]; [| |right; left; exact liftedR]; right; right.
  - left. destruct p.(types_left).(problem_left); try discriminate canonicalL;
      destruct p.(types_right).(problem_left); try discriminate canonicalR; reflexivity.
  - right; right. apply template_split_mixed_type_view_total.
@@ -2489,6 +2534,117 @@ Proof.
      split_mixed_neutral := sq neutralL |}.
  - right; left. now apply template_split_neutral_type_view_total.
 Qed.
+(** ** Stuck lifted types
+
+    A stuck lift [tUp s s' X] is erased by the translation, so the Template
+    worker compares [X] itself. The simulation peels the lift of one side and
+    keeps the other side's request, and [Chain] absorbs the lift both ways. *)
+Section LiftedTypes.
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+ (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (hComparison : DeclarativeComparisonInjectivity Σ)
+ (declarations : Ast.Env.global_declarations).
+Context `{backend : template_split_backend declarations (template_universes Σ)}.
+
+Lemma template_simulation_left_lower (child parent : template_simulation_request (Σ := Σ))
+ (supported : template_simulation_supported parent)
+ (left : view_problem_retained_lt (simulation_left child) (simulation_left parent))
+ (right : simulation_right child = simulation_right parent) :
+ template_simulation_lt child parent.
+Proof.
+ split; [exact supported|]. intros certificates [l [r [-> [hl hr]]]].
+ destruct left as [_ left]. destruct (left l hl) as [l' [hl' smaller]].
+ exists [l'; r]. split; [exists l', r; repeat split; [assumption|rewrite right; assumption]|].
+ unfold comparison_forest_lt, comparison_certificate_lt in *. cbn [comparison_forest_size]. lia.
+Qed.
+
+Lemma template_simulation_right_lower (child parent : template_simulation_request (Σ := Σ))
+ (supported : template_simulation_supported parent)
+ (left : simulation_left child = simulation_left parent)
+ (right : view_problem_retained_lt (simulation_right child) (simulation_right parent)) :
+ template_simulation_lt child parent.
+Proof.
+ split; [exact supported|]. intros certificates [l [r [-> [hl hr]]]].
+ destruct right as [_ right]. destruct (right r hr) as [r' [hr' smaller]].
+ exists [l; r']. split; [exists l, r'; repeat split; [rewrite left; assumption|assumption]|].
+ unfold comparison_forest_lt, comparison_certificate_lt in *. cbn [comparison_forest_size]. lia.
+Qed.
+
+Definition template_type_lift_left (parent : template_type_origin (Σ := Σ)) X s
+ (typed : ∥ typing Σ parent.(types_left).(problem_context) X (tSort s) ∥) : template_type_origin (Σ := Σ) :=
+ {| types_left := template_type_self wfΣ _ X s typed;
+    types_right := parent.(types_right);
+    types_left_sort := s; types_right_sort := parent.(types_right_sort);
+    types_left_kind := eq_refl; types_right_kind := parent.(types_right_kind);
+    types_left_shape := eq_refl; types_right_shape := parent.(types_right_shape);
+    types_contexts := parent.(types_contexts) |}.
+
+Definition template_type_lift_right (parent : template_type_origin (Σ := Σ)) Y s
+ (typed : ∥ typing Σ parent.(types_right).(problem_context) Y (tSort s) ∥) : template_type_origin (Σ := Σ) :=
+ {| types_left := parent.(types_left);
+    types_right := template_type_self wfΣ _ Y s typed;
+    types_left_sort := parent.(types_left_sort); types_right_sort := s;
+    types_left_kind := parent.(types_left_kind); types_right_kind := eq_refl;
+    types_left_shape := parent.(types_left_shape); types_right_shape := eq_refl;
+    types_contexts := parent.(types_contexts) |}.
+
+Theorem template_split_type_lift_left_agreement (parent : template_type_origin (Σ := Σ)) s s' X
+ (left_shape : parent.(types_left).(problem_left) = tUp s s' X)
+ (head : ∥ C.whnf Σ parent.(types_left).(problem_context) parent.(types_left).(problem_left) ∥)
+ (supported : template_simulation_supported (simulation_types parent))
+ (earlier : forall child, template_simulation_lt (simulation_types child) (simulation_types parent) ->
+   template_split_type_agreement wfΣ hInj hHeads hNorm hComparison declarations child) :
+ template_split_type_agreement wfΣ hInj hHeads hNorm hComparison declarations parent.
+Proof.
+ pose proof (template_type_origin_left parent) as [left_typed]. rw left_shape in left_typed.
+ destruct (PCUICConversionBoundary.inversion_tUp left_typed) as [inner [ws' leq]].
+ pose (child := template_type_lift_left parent X s (sq inner)).
+ assert (lower : template_simulation_lt (simulation_types child) (simulation_types parent)).
+ { apply template_simulation_left_lower; [exact supported| |reflexivity].
+   assert (left_supported : view_problem_supported parent.(types_left)).
+   { destruct supported as [[cert [l [r [eq [hl hr]]]]]]. exact (sq (@existT _ _ l hl)). }
+   exact (retained_lift_core_lower (sq wfΣ) (sq hInj) (sq hNorm) parent.(types_left) s s' X
+     parent.(types_left_sort) parent.(types_left_kind) parent.(types_left_shape)
+     (template_sorted_problem_nonproof wfΣ hInj hNorm _ _ parent.(types_left_shape))
+     head left_shape left_supported (template_type_self wfΣ _ X s (sq inner))
+     eq_refl eq_refl eq_refl eq_refl). }
+ destruct (earlier child lower) as [answer [computed verdict]].
+ unfold template_split_type_agreement. rw left_shape. exists answer. split; [exact computed|].
+ rw verdict. cbn. split; intros [chain]; apply sq.
+ - exact (PCUICConversionChain.chain_lower inner ws' leq chain).
+ - exact (PCUICConversionChain.chain_raise inner ws' leq chain).
+Qed.
+
+Theorem template_split_type_lift_right_agreement (parent : template_type_origin (Σ := Σ)) t t' Y
+ (right_shape : parent.(types_right).(problem_left) = tUp t t' Y)
+ (head : ∥ C.whnf Σ parent.(types_right).(problem_context) parent.(types_right).(problem_left) ∥)
+ (supported : template_simulation_supported (simulation_types parent))
+ (earlier : forall child, template_simulation_lt (simulation_types child) (simulation_types parent) ->
+   template_split_type_agreement wfΣ hInj hHeads hNorm hComparison declarations child) :
+ template_split_type_agreement wfΣ hInj hHeads hNorm hComparison declarations parent.
+Proof.
+ pose proof (template_type_origin_right parent) as [right_typed]. rw right_shape in right_typed.
+ destruct (PCUICConversionBoundary.inversion_tUp right_typed) as [inner [wt' leq]].
+ pose proof parent.(types_contexts) as [contexts].
+ pose proof (common := PCUICSafeConversionElChains.ctx_moves_typing wfΣ contexts inner).
+ pose (child := template_type_lift_right parent Y t (sq inner)).
+ assert (lower : template_simulation_lt (simulation_types child) (simulation_types parent)).
+ { apply template_simulation_right_lower; [exact supported|reflexivity|].
+   assert (right_supported : view_problem_supported parent.(types_right)).
+   { destruct supported as [[cert [l [r [eq [hl hr]]]]]]. exact (sq (@existT _ _ r hr)). }
+   exact (retained_lift_core_lower (sq wfΣ) (sq hInj) (sq hNorm) parent.(types_right) t t' Y
+     parent.(types_right_sort) parent.(types_right_kind) parent.(types_right_shape)
+     (template_sorted_problem_nonproof wfΣ hInj hNorm _ _ parent.(types_right_shape))
+     head right_shape right_supported (template_type_self wfΣ _ Y t (sq inner))
+     eq_refl eq_refl eq_refl eq_refl). }
+ destruct (earlier child lower) as [answer [computed verdict]].
+ unfold template_split_type_agreement. rw right_shape. exists answer. split; [exact computed|].
+ rw verdict. cbn. split; intros [chain]; apply sq; apply PCUICConversionChain.chain_sym.
+ - exact (PCUICConversionChain.chain_lower common wt' leq (PCUICConversionChain.chain_sym chain)).
+ - exact (PCUICConversionChain.chain_raise common wt' leq (PCUICConversionChain.chain_sym chain)).
+Qed.
+End LiftedTypes.
+
 End TemplateConversionTwoContextsMixedTypes.
 
 (** * [TemplateConversionTwoContextsTypeReduction] *)
@@ -2739,37 +2895,37 @@ Let universes := template_universes Σ.
 Context `{backend : template_split_backend declarations universes}.
 Let body := @template_split_body declarations universes backend.
 
-Lemma template_split_type_endpoints_conversion (p : template_type_origin (Σ := Σ)) t u typedL typedR
+Lemma template_split_type_endpoints_conversion (p : template_type_origin (Σ := Σ)) t u
  (left : ∥ cumulSpec0 typing Σ p.(types_left).(problem_context) Conv
    p.(types_left).(problem_left) t p.(types_left).(problem_type) ∥)
  (right : ∥ cumulSpec0 typing Σ p.(types_right).(problem_context) Conv
    p.(types_right).(problem_left) u p.(types_right).(problem_type) ∥) :
- template_type_origin_conversion p <->
- template_type_origin_conversion (template_split_type_endpoints p t u typedL typedR).
+ ∥ PCUICConversionChain.Chain Σ p.(types_left).(problem_context)
+   p.(types_left).(problem_left) p.(types_right).(problem_left) ∥ <->
+ ∥ PCUICConversionChain.Chain Σ p.(types_left).(problem_context) t u ∥.
 Proof.
  destruct left as [left], right as [right].
  rw p.(types_left_shape) in left. rw p.(types_right_shape) in right.
- destruct (template_type_origin_left p) as [source].
  destruct p.(types_contexts) as [contexts].
- pose proof (right_common := context_conversion_cumulSpec0 (wfΣ := wfΣ)
-   contexts (typing_wf_local source) right).
- pose proof (closed := typing_closed_context (wfΣ := wfΣ) source).
- split; intros [converted]; apply sq.
- - eapply cumul_Trans; [exact closed|now apply cumul_Sym|].
-   eapply cumul_Trans; [exact closed|exact converted|].
-   exact (conv_retarget (wfΣ := wfΣ) right_common (cumul_typing wfΣ _ _ _ _ _ converted).2).
- - eapply cumul_Trans; [exact closed|exact left|].
-   eapply cumul_Trans; [exact closed|exact converted|].
-   exact (conv_retarget (wfΣ := wfΣ) (cumul_Sym typing Σ _ Conv _ _ _ right_common)
-     (cumul_typing wfΣ _ _ _ _ _ converted).2).
+ pose proof (right_common := PCUICSafeConversionElChains.ctx_moves_cumul wfΣ contexts right).
+ pose proof (back := cumul_Sym typing Σ _ Conv _ _ _ left).
+ pose proof (back_right := cumul_Sym typing Σ _ Conv _ _ _ right_common).
+ split; intros [chain]; apply sq.
+ - refine (PCUICConversionChain.chain_cons (_; back) _).
+   refine (PCUICConversionChain.chain_trans chain _).
+   exact (PCUICConversionChain.chain_cons (_; right_common) (PCUICConversionChain.chain_nil _ _ _)).
+ - refine (PCUICConversionChain.chain_cons (_; left) _).
+   refine (PCUICConversionChain.chain_trans chain _).
+   exact (PCUICConversionChain.chain_cons (_; back_right) (PCUICConversionChain.chain_nil _ _ _)).
 Qed.
 
 Theorem template_split_reducing_types_agreement (p : template_type_origin (Σ := Σ)) evidence
  (represented : template_partial_represents (partial_comparison (simulation_types p)) evidence)
  (shortcut : template_partial_shortcut (trans p.(types_left).(problem_left))
    (trans p.(types_right).(problem_left)) = false)
- (needs_reduction : C.whnf Σ p.(types_left).(problem_context) p.(types_left).(problem_left) ->
-   C.whnf Σ p.(types_right).(problem_context) p.(types_right).(problem_left) -> False)
+ (stopped : C.whnf Σ p.(types_left).(problem_context) p.(types_left).(problem_left) ->
+   C.whnf Σ p.(types_right).(problem_context) p.(types_right).(problem_left) ->
+   template_split_type_agreement wfΣ hInj hHeads hNorm hComparison declarations p)
  (earlier_heads : forall Γ t (query : template_head_task (Σ := Σ) Γ t),
    template_partial_evidence_lt
      (template_task_forest (task_head Γ t query), template_task_syntax (task_head Γ t query)) evidence ->
@@ -2796,6 +2952,16 @@ Proof.
    p.(types_right_sort) queryR.(head_task_end) p.(types_right_kind) p.(types_right_shape) positiveR repR
    queryR.(head_task_red) queryR.(head_task_stop))
    as [typedR [resR [selectedR [convertedR [boundR strictR]]]]].
+ assert (moved_or : (p.(types_left).(problem_left) <> queryL.(head_task_end) \/
+   p.(types_right).(problem_left) <> queryR.(head_task_end)) \/
+   (p.(types_left).(problem_left) = queryL.(head_task_end) /\
+    p.(types_right).(problem_left) = queryR.(head_task_end))).
+ { destruct (eq_dec p.(types_left).(problem_left) queryL.(head_task_end)) as [sameL|differentL];
+     [|left; left; exact differentL].
+   destruct (eq_dec p.(types_right).(problem_left) queryR.(head_task_end)) as [sameR|differentR];
+     [right; split; assumption|left; right; exact differentR]. }
+ destruct moved_or as [moved|[sameL sameR]].
+ 2: { apply stopped; [rw sameL; exact queryL.(head_task_stop)|rw sameR; exact queryR.(head_task_stop)]. }
  pose (child := template_split_type_endpoints p queryL.(head_task_end) queryR.(head_task_end) typedL typedR).
  assert (selected : template_partial_represents (partial_comparison (simulation_types child)) ([resL;resR],0)).
  { split; [|reflexivity]. exists resL, resR. exact (conj eq_refl (conj selectedL selectedR)). }
@@ -2803,13 +2969,8 @@ Proof.
  { left. rw forest.
    change (comparison_certificate_size resL + (comparison_certificate_size resR + 0) <
      comparison_certificate_size left + (comparison_certificate_size right + 0)).
-   destruct (eq_dec p.(types_left).(problem_left) queryL.(head_task_end)) as [sameL|differentL].
-   - destruct (eq_dec p.(types_right).(problem_left) queryR.(head_task_end)) as [sameR|differentR].
-     + exfalso. apply needs_reduction.
-       * rw sameL. exact queryL.(head_task_stop).
-       * rw sameR. exact queryR.(head_task_stop).
-     + specialize (strictR differentR). lia.
-   - specialize (strictL differentL). lia. }
+   destruct moved as [movedL|movedR];
+     [specialize (strictL movedL)|specialize (strictR movedR)]; lia. }
  pose proof (computed := earlier_types child ([resL;resR],0) selected smaller).
  assert (head_lower : forall Γ t (query : template_head_task (Σ := Σ) Γ t),
    template_head_task_size query < comparison_certificate_size left \/
@@ -2838,17 +2999,12 @@ Proof.
  pose proof typedL as [endL]. pose proof typedR as [endR].
  pose proof (stoppedL := earlier_heads _ _ stopL (head_lower _ _ stopL (or_introl stoppedL_lower)) _ endL).
  pose proof (stoppedR := earlier_heads _ _ stopR (head_lower _ _ stopR (or_intror stoppedR_lower)) _ endR).
- pose proof (same_conversion := template_split_type_endpoints_conversion p _ _ typedL typedR convertedL convertedR).
- assert (answer : conversion_answer (template_type_origin_decide wfΣ hInj hHeads hNorm hComparison p) =
-   conversion_answer (template_type_origin_decide wfΣ hInj hHeads hNorm hComparison child)).
- { destruct (template_type_origin_decide wfΣ hInj hHeads hNorm hComparison p) as [yes|error no];
-     destruct (template_type_origin_decide wfΣ hInj hHeads hNorm hComparison child) as [yes'|error' no'];
-     try reflexivity; exfalso.
-   - apply no', same_conversion, yes.
-   - apply no, same_conversion, yes'. }
- unfold template_split_type_agreement in computed |- *. rw answer.
- exact (template_split_type_comparison_prefix declarations _ _ _ _ _ _ _ shortcut
-   runL runR stoppedL stoppedR computed).
+ pose proof (same_conversion := template_split_type_endpoints_conversion p _ _ convertedL convertedR).
+ destruct computed as [answer [graph_computed verdict]].
+ unfold template_split_type_agreement. exists answer. split.
+ - exact (template_split_type_comparison_prefix declarations _ _ _ _ _ _ _ shortcut
+     runL runR stoppedL stoppedR graph_computed).
+ - split; intro yes; [apply same_conversion, verdict, yes|apply verdict, same_conversion, yes].
 Qed.
 
 End Agreement.
@@ -3160,8 +3316,9 @@ Proof.
  pose proof (origin_typed_common (sq wfΣ) parent.(request_origin)) as commonOwn. rw own_shape in commonOwn.
  pose proof parent.(origin_request).(problem_type_sorted) as [sorted]. rw shape in sorted.
  pose proof (origin_sorted_common (sq wfΣ) parent.(request_origin)) as [ownSorted]. rw own_shape in ownSorted.
- pose proof (origin_assigned_type_conversion (sq wfΣ) parent.(request_origin)) as [converted].
- rw shape own_shape in converted.
+ pose proof (origin_assigned_type_chain (sq wfΣ) parent.(request_origin)) as [chained].
+ rw shape own_shape in chained.
+ pose proof (converted := PCUICChainCollapse.chain_ind_collapse wfΣ hNorm hInj sorted chained).
  destruct (property1_ind_injective hInj _ _ _ _ _ _ _ _ _ sorted ownSorted converted)
    as [md' [id' [declared' [ci [ci' [instances parameters']]]]]].
  pose (parameters := ind_node_conv_walk_at (sq hInj) (sq hHeads) wfΣ (proj1 declared) sorted ownSorted converted).
@@ -3276,8 +3433,9 @@ Proof.
  pose proof (runR := earlier_heads _ _ queryR (head_lower _ _ queryR (or_intror smallerR)) _ sourceR).
  pose proof parent.(origin_request).(problem_type_sorted) as [sorted]. rw shape in sorted.
  pose proof (origin_sorted_common (sq wfΣ) parent.(request_origin)) as [ownSorted]. rw own_shape in ownSorted.
- pose proof (origin_assigned_type_conversion (sq wfΣ) parent.(request_origin)) as [converted].
- rw shape own_shape in converted.
+ pose proof (origin_assigned_type_chain (sq wfΣ) parent.(request_origin)) as [chained].
+ rw shape own_shape in chained.
+ pose proof (converted := PCUICChainCollapse.chain_ind_collapse wfΣ hNorm hInj sorted chained).
  destruct (property1_ind_injective hInj _ _ _ _ _ _ _ _ _ sorted ownSorted converted)
    as [md' [id' [declared' [ci [ci' [instances parameters]]]]]].
  exists answer. split.
@@ -3372,18 +3530,59 @@ Import PCUICAst PCUICTyping.
 Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction.
 
 Import PCUICToTemplate.
-Import TemplateConversion TemplateConversionPartial TemplateConversionSplitNeutrals.TemplateConversionPartialSoundness TemplateConversionOrigins.TemplateConversionTypeOrigins PCUICSafeConversionView PCUICSafeConversionComplete TemplateConversionTwoContexts TemplateConversionOrigins.TemplateConversionTwoContextsGraph TemplateConversionSplitNeutrals.TemplateConversionTwoContextsProgress TemplateConversionSplitNeutrals.TemplateConversionTwoContextsArgumentAgreement TemplateConversionSplitNeutrals.TemplateConversionTwoContextsNeutralAgreement PartialFixpointGraph.
+Import TemplateConversion TemplateConversionPartial TemplateConversionSplitNeutrals.TemplateConversionShortcutSoundness TemplateConversionSplitNeutrals.TemplateConversionShortcutStructure TemplateConversionSplitNeutrals.TemplateConversionPartialSoundness TemplateConversionOrigins.TemplateConversionTypeOrigins PCUICSafeConversionView PCUICSafeConversionComplete TemplateConversionTwoContexts TemplateConversionOrigins.TemplateConversionTwoContextsGraph TemplateConversionSplitNeutrals.TemplateConversionTwoContextsProgress TemplateConversionSplitNeutrals.TemplateConversionTwoContextsArgumentAgreement TemplateConversionSplitNeutrals.TemplateConversionTwoContextsNeutralAgreement PartialFixpointGraph.
 Import Partial PFix.
 Import ssreflect.
+Import Equations.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Section Agreement.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
+ (hComparison : DeclarativeComparisonInjectivity Σ)
  (declarations : Ast.Env.global_declarations).
 Context `{backend : template_split_backend declarations (template_universes Σ)}.
 Local Abbreviation universes := (template_universes Σ).
+
+(** Two types with equal erasures are Chain related: both are deeply
+    normalized and the erasure determinism of their type forms gives a
+    strict agreement, which the computational comparison turns into a Chain. *)
+Lemma erased_type_chain {Γ X Y sX sY} :
+ PCUICErasureSimulation.ea X = PCUICErasureSimulation.ea Y ->
+ Σ ;;; Γ |- X : tSort sX -> Σ ;;; Γ |- Y : tSort sY -> PCUICConversionChain.Chain Σ Γ X Y.
+Proof.
+ intros erased tX tY.
+ pose proof (hSX := type_Sort Σ Γ sX (typing_wf_local tX) (PCUICWfUniverses.typing_wf_sort wfΣ tX)).
+ pose proof (hSY := type_Sort Σ Γ sY (typing_wf_local tY) (PCUICWfUniverses.typing_wf_sort wfΣ tY)).
+ destruct (@TypingCertificates.deep_type_normalization_in cf gc Σ hNorm Γ X (tSort sX) (Sort.super sX) tX hSX) as [mX [nX dX]].
+ destruct (@TypingCertificates.deep_type_normalization_in cf gc Σ hNorm Γ Y (tSort sY) (Sort.super sY) tY hSY) as [mY [nY dY]].
+ pose proof (cX := PCUICCertifiedNormalComputation.certified_deep_derivation_computation wfΣ hNorm hInj hHeads hComparison
+   (TypingCertificates.nj_type Γ X nX sX) (PCUICNormalComplete.deep_normal_sort_type wfΣ dX)).
+ pose proof (cY := PCUICCertifiedNormalComputation.certified_deep_derivation_computation wfΣ hNorm hInj hHeads hComparison
+   (TypingCertificates.nj_type Γ Y nY sY) (PCUICNormalComplete.deep_normal_sort_type wfΣ dY)).
+ cbn in cX, cY.
+ pose proof (mv := (PCUICNormalSound.normal_ctx_move_refl (typing_wf_local tX), eq_refl)
+   : PCUICErasureNormalDeterminism.erasure_move (Σ := Σ) Γ Γ).
+ pose proof (el := PCUICErasureNormalDeterminism.erasure_normal_determinism wfΣ hNorm hInj hComparison _ cX
+   Γ Y nY sY sX sY mv erased tX tY (inl cY)).
+ exact (PCUICErasureNormalDeterminism.computational_type_el_chain wfΣ hNorm hInj hComparison mv.1 tX tY cX cY el).
+Qed.
+
+(** An erased join between two types gives a Chain between them. *)
+Lemma erased_join_type_chain {Γ X Y sX sY} :
+ TemplateConversionSimulations.TemplateConversionJoin.template_erased_join Σ Γ Γ X Y ->
+ Σ ;;; Γ |- X : tSort sX -> Σ ;;; Γ |- Y : tSort sY -> ∥ PCUICConversionChain.Chain Σ Γ X Y ∥.
+Proof.
+ intros join tX tY.
+ destruct (join _ _ tX tY) as [[X' [Y' [cX [cY e]]]]].
+ pose proof (tX' := (PCUICAnnotatedCumulTyping.cumul_typing wfΣ _ Conv _ _ _ cX).2).
+ pose proof (tY' := (PCUICAnnotatedCumulTyping.cumul_typing wfΣ _ Conv _ _ _ cY).2).
+ pose proof (mid := erased_type_chain e tX' tY').
+ pose proof (back := PCUICConversionChain.chain_sym
+   (PCUICConversionChain.chain_cons (sY; cY) (PCUICConversionChain.chain_nil _ _ _))).
+ sq. exact (PCUICConversionChain.chain_cons (sX; cX) (PCUICConversionChain.chain_trans mid back)).
+Qed.
 
 Lemma template_split_shortcut_value_agreement (p : origin_view_problem (Σ := Σ))
  (accepted : template_partial_shortcut (trans p.(origin_request).(problem_left))
@@ -3395,10 +3594,256 @@ Proof.
  - split; [intro yes|reflexivity].
    destruct p.(origin_request).(problem_left_typed) as [left].
    destruct p.(origin_request).(problem_right_typed) as [right].
-   exact (template_partial_shortcut_sound wfΣ hInj hNorm _ _ _ accepted _ _ left right).
+   exact (TemplateConversionVerdicts.TemplateConversionErasureCoherence.template_erased_join_conversion
+     wfΣ hInj hHeads hNorm hComparison
+     (template_partial_shortcut_sound wfΣ hInj hNorm _ _ _ _ accepted) left right
+     (PCUICConversionChain.chain_nil _ _ _)).
+Qed.
+
+(** The context free shape of a stuck term: a stuck head (a variable, a
+    constant, a match or a recursive block) under projections and
+    applications.  Every weak head neutral term has it, in any context. *)
+Fixpoint template_stuck_shape (t : term) : bool :=
+ match t with
+ | tRel _ | tConst _ _ | tCase _ _ _ _ | tFix _ _ | tCoFix _ _ => true
+ | tProj _ _ _ _ c => template_stuck_shape c
+ | tApp _ _ _ _ _ f _ => template_stuck_shape f
+ | _ => false
+ end.
+
+Lemma template_stuck_shape_mkApps f args :
+ template_stuck_shape (mkApps f args) = template_stuck_shape f.
+Proof. induction args in f |- *; [reflexivity|]. cbn [mkApps]. rw IHargs. reflexivity. Qed.
+
+Definition template_whne_shape_property (j : TypingCertificates.normalization_judgment) : Prop :=
+ match j with
+ | TypingCertificates.nj_whne _ t => template_stuck_shape t = true
+ | _ => True
+ end.
+
+Lemma template_whne_stuck_shape_gen {j} (h : TypingCertificates.certified_derivation Σ j) :
+ template_whne_shape_property j.
+Proof.
+ induction h; cbn [template_whne_shape_property template_stuck_shape] in *; try exact I;
+   try reflexivity; try assumption; rw template_stuck_shape_mkApps; reflexivity.
+Qed.
+
+Lemma template_neutral_stuck_shape {Γ t n A s} :
+ TypingCertificates.deep_neutral Σ Γ t n A s -> template_stuck_shape t = true.
+Proof.
+ intro h. exact (template_whne_stuck_shape_gen
+   (PCUICNormalComplete.normal_derivation_neutral_whne wfΣ h)).
+Qed.
+
+Lemma template_stuck_source_surface_step t :
+ template_stuck_shape t = true ->
+ TemplateConversionSimulations.TemplateConversionReduction.template_source_surface_step t = None.
+Proof.
+ induction t; cbn [template_stuck_shape]; intro stuck; try discriminate stuck; try reflexivity.
+ cbn [TemplateConversionSimulations.TemplateConversionReduction.template_source_surface_step].
+ destruct t3; cbn [template_stuck_shape] in stuck; try discriminate stuck;
+   cbn [TemplateConversionSimulations.TemplateConversionReduction.source_surface_core];
+   rw (IHt3 stuck); reflexivity.
+Qed.
+
+Lemma template_stuck_surface_step t :
+ template_stuck_shape t = true -> template_surface_step (trans t) = None.
+Proof.
+ intro stuck. rw TemplateConversionSimulations.TemplateConversionReduction.template_surface_step_trans.
+ now rw (template_stuck_source_surface_step t stuck).
+Qed.
+
+(** Between stuck terms, the shortcut accepts only identical translations
+    or by its structural comparison. *)
+Lemma template_stuck_shortcut_cases t u :
+ template_stuck_shape t = true -> template_stuck_shape u = true ->
+ template_partial_shortcut (trans t) (trans u) = true ->
+ trans t = trans u \/ template_partial_structure (trans t) (trans u) = true.
+Proof.
+ intros stuckL stuckR accepted.
+ rw template_partial_shortcut_structure in accepted. unfold template_partial_probe in accepted.
+ destruct (TemplateSyntaxEquality.eqb_template_term (trans t) (trans u)) eqn:identical.
+ - left. apply (@ReflectEq.eqb_eq Ast.term TemplateSyntaxEquality.template_term_reflect) in identical. exact identical.
+ - right. rw (template_stuck_surface_step t stuckL) (template_stuck_surface_step u stuckR) in accepted.
+   exact accepted.
+Qed.
+
+Lemma template_partial_structure_application_refl h xs :
+ template_partial_structure (Ast.tApp h xs) (Ast.tApp h xs) = true.
+Proof.
+ cbn [template_partial_structure]. rw template_partial_shortcut_reflexive.
+ cbn. rw TemplateSyntaxEquality.lazy_forallb2_forallb2.
+ induction xs as [|x xs ih]; [reflexivity|]. cbn. now rw template_partial_shortcut_reflexive ih.
+Qed.
+
+Lemma template_partial_structure_trans_application_refl na sA sB A B f a :
+ template_partial_structure (trans (tApp na sA sB A B f a)) (trans (tApp na sA sB A B f a)) = true.
+Proof.
+ change (template_partial_structure (Ast.mkApps (trans f) [trans a]) (Ast.mkApps (trans f) [trans a]) = true).
+ destruct (trans f); apply template_partial_structure_application_refl.
+Qed.
+
+(** Two stuck heads with equal translations, typed in one context, have
+    Chain related types: their head types are read off their stored data,
+    which has equal erasures, and are compared by erasure in that context. *)
+Lemma template_stuck_head_types_chain {Γ t u T U} :
+ match t with tRel _ | tConst _ _ | tCase _ _ _ _ | tFix _ _ | tCoFix _ _ => True | _ => False end ->
+ template_stuck_shape u = true -> PCUICErasureSimulation.ea t = PCUICErasureSimulation.ea u ->
+ Σ ;;; Γ |- t : T -> Σ ;;; Γ |- u : U -> PCUICConversionChain.Chain Σ Γ T U.
+Proof.
+ intros head stuck erased left right.
+ assert (heads : forall H H', PCUICAnnotatedTypingUnique.head_type Σ Γ t H ->
+   PCUICAnnotatedTypingUnique.head_type Σ Γ u H' -> PCUICErasureSimulation.ea H = PCUICErasureSimulation.ea H' ->
+   PCUICConversionChain.Chain Σ Γ T U).
+ { intros H H' hH hH' eH.
+   destruct (PCUICAnnotatedTypingUnique.typing_head_chain left) as [H0 [hH0 chL]].
+   destruct (PCUICAnnotatedTypingUnique.typing_head_chain right) as [H0' [hH0' chR]].
+   pose proof (PCUICAnnotatedTypingUnique.head_type_unique wfΣ hH hH0) as e0.
+   pose proof (PCUICAnnotatedTypingUnique.head_type_unique wfΣ hH' hH0') as e0'.
+   subst H0 H0'.
+   pose proof (tH := PCUICChainCollapse.chain_retype wfΣ (PCUICConversionChain.chain_sym chL) left).
+   pose proof (tH' := PCUICChainCollapse.chain_retype wfΣ (PCUICConversionChain.chain_sym chR) right).
+   destruct (PCUICAnnotatedTypingBoundary.annotated_typing_boundary (wfΣ := wfΣ) tH) as [s sH].
+   destruct (PCUICAnnotatedTypingBoundary.annotated_typing_boundary (wfΣ := wfΣ) tH') as [s' sH'].
+   exact (PCUICConversionChain.chain_trans (PCUICConversionChain.chain_sym chL)
+     (PCUICConversionChain.chain_trans (erased_type_chain eH sH sH') chR)). }
+ destruct t; try contradiction; destruct u; cbn [template_stuck_shape] in stuck;
+   try discriminate stuck; cbn [PCUICErasureSimulation.erase_annotations] in erased;
+   try discriminate erased.
+ - injection erased as ->. exact (PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _ left right).
+ - injection erased as -> ->. exact (PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _ left right).
+ - change (PCUICErasureSimulation.ea (tCase indn p t brs) = PCUICErasureSimulation.ea (tCase indn0 p0 u brs0)) in erased.
+   rw !PCUICErasureSimulation.erase_case in erased.
+   assert (eci : indn = indn0) by (injection erased; intros; assumption). subst indn0.
+   assert (ep : PCUICErasureSimulation.erase_predicate p = PCUICErasureSimulation.erase_predicate p0)
+     by (injection erased; intros; unfold PCUICErasureSimulation.erase_predicate; congruence).
+   assert (ec : PCUICErasureSimulation.ea t = PCUICErasureSimulation.ea u)
+     by (injection erased; intros; assumption).
+   destruct (PCUICAnnotatedTypingUnique.typing_head_chain left) as [Hl [hH _]].
+   destruct (PCUICAnnotatedTypingUnique.typing_head_chain right) as [Hr [hH' _]].
+   apply (heads Hl Hr hH hH').
+   depelim hH. depelim hH'.
+   destruct (PCUICGlobalEnv.declared_inductive_inj
+     (declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) d)
+     (declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) d0)) as [-> ->].
+   subst indices indices0.
+   pose proof (ectx := PCUICErasureNormalDeterminism.erase_case_predicate_context_congr
+     indn.(ci_ind) mdecl idecl p p0 ep).
+   destruct (PCUICErasureNormalDeterminism.erase_predicate_parts p p0 ep) as [_ [_ [ei _]]].
+   unfold case_type. rw !PCUICErasureSimulation.erase_mkApps. f_equal.
+   + exact (PCUICErasureNormalDeterminism.erase_case_motive_congr _ _ p p0 ectx ep).
+   + apply PCUICErasureNormalDeterminism.erase_app_spine_congr; [exact ectx|].
+     now rw !map_app /= ei ec.
+ - injection erased as em ->.
+   destruct (PCUICAnnotatedTypingUnique.typing_head_chain left) as [Hl [hH _]].
+   destruct (PCUICAnnotatedTypingUnique.typing_head_chain right) as [Hr [hH' _]].
+   apply (heads Hl Hr hH hH').
+   depelim hH. depelim hH'.
+   match goal with h : nth_error _ ?n = Some _ |- _ => apply (f_equal (fun l => option_map dtype (nth_error l n))) in em end.
+   rw !nth_error_map e e0 in em. cbn in em. now injection em.
+ - injection erased as em ->.
+   destruct (PCUICAnnotatedTypingUnique.typing_head_chain left) as [Hl [hH _]].
+   destruct (PCUICAnnotatedTypingUnique.typing_head_chain right) as [Hr [hH' _]].
+   apply (heads Hl Hr hH hH').
+   depelim hH. depelim hH'.
+   match goal with h : nth_error _ ?n = Some _ |- _ => apply (f_equal (fun l => option_map dtype (nth_error l n))) in em end.
+   rw !nth_error_map e e0 in em. cbn in em. now injection em.
+Qed.
+
+Lemma template_stuck_equal_conversion {Γ t u} :
+ match t with tRel _ | tConst _ _ | tCase _ _ _ _ | tFix _ _ | tCoFix _ _ => True | _ => False end ->
+ template_stuck_shape u = true -> trans t = trans u ->
+ TemplateConversionSimulations.TemplateConversionSpine.template_heterogeneous_conversion Σ Γ t u.
+Proof.
+ intros head stuck same T U left right.
+ pose proof (erased := TemplateConversionVerdicts.TemplateConversionErasureCoherence.template_erasure_agreement
+   wfΣ hInj hNorm t u Γ Γ T U same left right).
+ exact (TemplateConversionVerdicts.TemplateConversionErasureCoherence.template_erasure_structural_coherence
+   wfΣ hInj hHeads hNorm hComparison same left right
+   (template_stuck_head_types_chain head stuck erased left right)).
+Qed.
+
+Lemma template_stuck_head_shortcut {Γ t u} :
+ match t with tRel _ | tConst _ _ | tCase _ _ _ _ | tFix _ _ | tCoFix _ _ => True | _ => False end ->
+ template_stuck_shape t = true -> template_stuck_shape u = true ->
+ template_partial_shortcut (trans t) (trans u) = true ->
+ TemplateConversionSimulations.TemplateConversionSpine.template_heterogeneous_conversion Σ Γ t u.
+Proof.
+ intros head stuckL stuckR accepted.
+ destruct (template_stuck_shortcut_cases _ _ stuckL stuckR accepted) as [same|structural].
+ { exact (template_stuck_equal_conversion head stuckR same). }
+ pose proof (tags := template_partial_structure_tag _ _ structural).
+ destruct t; try contradiction; destruct u; cbn [template_stuck_shape] in stuckR; try discriminate stuckR;
+   cbn [trans] in tags;
+   try rw (template_nonempty_mkApps_tag _ [_] ltac:(discriminate)) in tags;
+   cbn [TemplateConversionSimulations.TemplateConversionSyntactic.template_syntactic_tag] in tags; try discriminate tags;
+   cbn [trans template_partial_structure] in structural; try discriminate structural.
+ - apply ReflectEq.eqb_eq in structural. subst. (eapply template_stuck_equal_conversion; [exact I|exact stuckR|reflexivity]).
+ - apply andb_true_iff in structural as [e1 e2].
+   apply ReflectEq.eqb_eq in e1. apply ReflectEq.eqb_eq in e2. subst.
+   (eapply template_stuck_equal_conversion; [exact I|exact stuckR|reflexivity]).
+Qed.
+
+(** An accepted shortcut between two stuck terms is a conversion at the
+    left type, whatever the contexts each side was certified in: the
+    recursion follows the stuck spine, the arguments are compared at
+    Chain related domains, and the stuck heads have equal translations. *)
+Theorem template_stuck_shortcut_conversion t :
+ forall u, template_stuck_shape t = true -> template_stuck_shape u = true ->
+ template_partial_shortcut (trans t) (trans u) = true ->
+ forall Γ, TemplateConversionSimulations.TemplateConversionSpine.template_heterogeneous_conversion Σ Γ t u.
+Proof.
+ induction t; intros other stuckL stuckR accepted Γ; cbn [template_stuck_shape] in stuckL;
+   try discriminate stuckL;
+   try solve [eapply template_stuck_head_shortcut; [exact I|reflexivity|exact stuckR|exact accepted]].
+ - assert (structural : template_partial_structure (trans (tApp na sA sB t1 t2 t3 t4)) (trans other) = true).
+   { destruct (template_stuck_shortcut_cases (tApp na sA sB t1 t2 t3 t4) other stuckL stuckR accepted)
+       as [same|structural]; [|exact structural].
+     rw -same. apply template_partial_structure_trans_application_refl. }
+   pose proof (tags := template_partial_structure_tag _ _ structural).
+   destruct other; cbn [template_stuck_shape] in stuckR; try discriminate stuckR;
+     cbn [trans] in tags;
+     rw (template_nonempty_mkApps_tag _ [_] ltac:(discriminate)) in tags;
+     cbn [TemplateConversionSimulations.TemplateConversionSyntactic.template_syntactic_tag] in tags; try discriminate tags;
+     try (rw (template_nonempty_mkApps_tag _ [_] ltac:(discriminate)) in tags; discriminate tags).
+   rename other3 into g, other4 into b.
+   destruct (template_partial_structure_last _ _ _ _
+     (TemplateConversionSimulations.TemplateConversionReduction.template_flat_trans t3) (TemplateConversionSimulations.TemplateConversionReduction.template_flat_trans g) structural) as [functions arguments].
+   intros T U left right.
+   pose proof (hf := PCUICAnnotatedSpine.annotated_app_head left).
+   pose proof (hg := PCUICAnnotatedSpine.annotated_app_head right).
+   destruct (IHt3 g stuckL stuckR functions Γ _ _ hf hg) as [hc].
+   destruct (PCUICAnnotatedTypingBoundary.annotated_typing_boundary (wfΣ := wfΣ) hf) as [r hP].
+   destruct (PCUICAnnotatedTypingBoundary.annotated_typing_boundary (wfΣ := wfΣ) hg) as [r' hP'].
+   pose proof (ch := PCUICNormalValueInjectivity.converted_types_chain wfΣ hc hf hg).
+   destruct (PCUICSafeConversionElChains.chain_products_domains wfΣ hNorm hInj hP hP' ch) as [_ [_ domains]].
+   destruct (TemplateConversionVerdicts.TemplateConversionErasureCoherence.template_erased_join_conversion
+     wfΣ hInj hHeads hNorm hComparison
+     (template_partial_shortcut_sound wfΣ hInj hNorm _ _ Γ Γ arguments)
+     (PCUICAnnotatedSpine.annotated_app_argument left)
+     (PCUICAnnotatedSpine.annotated_app_argument right) domains) as [ac].
+   pose proof (converted := TemplateElaborationCompleteness.reconstructed_application_conversion
+     wfΣ hInj hNorm hc ac hg).
+   apply sq. exact (PCUICNormalSound.conversion_retype wfΣ converted left).
+ - assert (structural : template_partial_structure (trans (tProj p ui params s t)) (trans other) = true).
+   { destruct (template_stuck_shortcut_cases (tProj p ui params s t) other stuckL stuckR accepted)
+       as [same|structural]; [|exact structural].
+     rw -same. cbn [trans template_partial_structure].
+     rw template_partial_shortcut_reflexive (@ReflectEq.eqb_refl _ _ p). reflexivity. }
+   pose proof (tags := template_partial_structure_tag _ _ structural).
+   destruct other; cbn [template_stuck_shape] in stuckR; try discriminate stuckR;
+     cbn [trans] in tags;
+     try rw (template_nonempty_mkApps_tag _ [_] ltac:(discriminate)) in tags;
+     cbn [TemplateConversionSimulations.TemplateConversionSyntactic.template_syntactic_tag] in tags; try discriminate tags.
+   change (eqb p p0 && template_partial_shortcut (trans t) (trans other) = true) in structural.
+   apply andb_true_iff in structural as [projections scrutinees].
+   apply ReflectEq.eqb_eq in projections. subst p0.
+   exact (TemplateConversionSimulations.TemplateConversionSyntactic.template_projection_heterogeneous_conversion
+     wfΣ hInj hNorm (IHt _ stuckL stuckR scrutinees Γ)).
 Qed.
 
 Lemma template_split_shortcut_neutral_agreement Γ Δ t u
+ (stuckL : template_stuck_shape t = true) (stuckR : template_stuck_shape u = true)
  (accepted : template_partial_shortcut (trans t) (trans u) = true) :
  template_split_neutral_agreement (Σ := Σ) declarations Γ Δ t u.
 Proof.
@@ -3409,23 +3854,22 @@ Proof.
        (trans t) (trans u)) (Some true)).
    unfold TemplateSplit.neutral_step. rw accepted.
    constructor.
- - split; [intro yes|discriminate]. exact (template_partial_shortcut_sound wfΣ hInj hNorm _ _ _ accepted).
+ - split; [intro yes|discriminate].
+   exact (template_stuck_shortcut_conversion t u stuckL stuckR accepted Γ).
 Qed.
 
-Lemma template_split_shortcut_type_agreement
- (hComparison : DeclarativeComparisonInjectivity Σ) (p : template_type_origin (Σ := Σ))
+Lemma template_split_shortcut_type_agreement (p : template_type_origin (Σ := Σ))
  (accepted : template_partial_shortcut (trans p.(types_left).(problem_left))
    (trans p.(types_right).(problem_left)) = true) :
  template_split_type_agreement wfΣ hInj hHeads hNorm hComparison declarations p.
 Proof.
- assert (converted : template_type_origin_conversion p).
- { destruct (template_type_origin_left p) as [left].
+ exists true. split.
+ - apply template_backend_compare_shortcut. exact accepted.
+ - split; [intros _|intros _; reflexivity].
+   destruct (template_type_origin_left p) as [left].
    destruct (template_type_origin_right_common wfΣ p) as [right].
-   exact (template_partial_shortcut_sound wfΣ hInj hNorm _ _ _ accepted _ _ left right). }
- unfold template_split_type_agreement.
- destruct (template_type_origin_decide wfΣ hInj hHeads hNorm hComparison p) as [yes|error no];
-   [|contradiction].
- apply template_backend_compare_shortcut. exact accepted.
+   exact (erased_join_type_chain
+     (template_partial_shortcut_sound wfΣ hInj hNorm _ _ _ _ accepted) left right).
 Qed.
 End Agreement.
 End TemplateConversionTwoContextsShortcuts.
