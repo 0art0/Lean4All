@@ -1519,6 +1519,9 @@ Proof.
     intros [r1 [r2 [r3 [r4 [r5 [r6 r7]]]]]].
     exists na, A, B, f, a, S, (tProd na' sA' sB' A' B'), h2, h4, h5, h6.
     exact (eq_refl, (eq_refl, (r2, (r4, (r5, r6))))).
+  - (* a lowering of the stored type keeps the form *)
+    intros rI saI sbI nfI nDomI nCodI nArgI en r1.
+    exact (IHh rI saI sbI nfI nDomI nCodI nArgI en r1).
   - (* a reduction of the stored type keeps the form *)
     intros rI saI sbI nfI nDomI nCodI nArgI en [r1 r2].
     exact (IHh1 rI saI sbI nfI nDomI nCodI nArgI en r1).
@@ -1867,6 +1870,8 @@ Proof.
     intros [r1 [r2 [r3 [r4 [r5 [r6 r7]]]]]].
     exists u, params, c, mdecl, idecl, cdecl, pdecl, _, src, h3, h4.
     exact (eq_refl, (eq_refl, (d, (r3, r4)))).
+  - (* a lowering of the stored type keeps the form *)
+    intros; eapply IHh; eassumption.
   - (* a reduction of the stored type keeps the form *)
     intros pI niI nparamsI spI ncI en [r1 r2].
     exact (IHh1 pI niI nparamsI spI ncI en r1).
@@ -2458,7 +2463,7 @@ Definition comp_neutral_case_inv_property {j} (h : normal_derivation Σ j)
         (hctx : deep_context Σ Γ
           (case_predicate_context ci.(ci_ind) md' id' p) nctx)
         (hret : deep_type Σ (Γ ,,, case_predicate_context ci.(ci_ind) md' id' p)
-          p.(preturn) nret s)
+          p.(preturn) nret p.(psort))
         (hbrs : deep_branches Σ Γ ci md' id' p 0 id'.(ind_ctors) brs nbs)
         (hc : deep_neutral Σ Γ c nc Tc si),
         (t = tCase ci p c brs) ×
@@ -2466,7 +2471,6 @@ Definition comp_neutral_case_inv_property {j} (h : normal_derivation Σ j)
         (ci.(ci_relevance) = r) ×
         (p.(psort) = pso) × (ni = normal_instance p.(puinst)) ×
         declared_inductive Σ ci.(ci_ind) md' id' ×
-        (p.(psort) = s) ×
         comp_residuals hargs × comp_residuals hctx × comp_residuals hret ×
         comp_residuals hbrs × comp_residuals hc
   | _ => unit
@@ -2484,9 +2488,10 @@ Proof.
     injection en as ei enp er eps eni epar ectx eret ebrs enc.
     subst indI nparI rI psoI niI nparamsI nctxI nretI nbsI ncI.
     intros [r1 [r2 [r3 [r4 [r5 [r6 [r7 r8]]]]]]].
+    pose proof (ncc_sort _ _ _ _ _ _ n) as eps. subst ps.
     exists ci, p, c, brs, mdecl, idecl, si, Tc, h2, h3, h4, h5, h7.
     exact (eq_refl, (eq_refl, (eq_refl, (eq_refl, (eq_refl, (eq_refl,
-      (d, ((ncc_sort _ _ _ _ _ _ n), (r2, (r3, (r4, (r5, r7))))))))))))%type.
+      (d, (r2, (r3, (r4, (r5, r7)))))))))))%type.
   - (* the node at an inductive without constructors is excluded by the
          declaration's relevance *)
     intros indI nparI rI psoI niI nparamsI nctxI nretI nbsI ncI mdI idI
@@ -2497,6 +2502,8 @@ Proof.
     unshelve eapply declared_inductive_to_gen in hd1; tea.
     unshelve eapply declared_inductive_to_gen in hd2; tea.
     destruct (declared_inductive_inj hd1 hd2) as [_ ->]. congruence.
+  - (* a lowering of the stored type keeps the form *)
+    intros; eapply IHh; eassumption.
   - (* a reduction of the stored type keeps the form *)
     intros indI nparI rI psoI niI nparamsI nctxI nretI nbsI ncI mdI idI
       hd hrel en [r1 r2].
@@ -2539,14 +2546,14 @@ Proof.
     hresL) as
     [ci [p [c [brs [mdL [idL [siL [TcL
       [hargsL [hctxL [hretL [hbrsL [hcL hLL]]]]]]]]]]]]].
-  destruct hLL as [-> [eiL [enL [erL [epsL [euL [hdL [esL
-    [resargsL [resctxL [resretL [resbrsL rescL]]]]]]]]]]]].
+  destruct hLL as [-> [eiL [enL [erL [epsL [euL [hdL
+    [resargsL [resctxL [resretL [resbrsL rescL]]]]]]]]]]].
   destruct (comp_neutral_case_inv hw _ _ _ _ _ _ _ _ _ _ _ _ hd hrel eq_refl
     hresR) as
     [ci2 [p2 [c2 [brs2 [mdR [idR [siR [TcR
       [hargsR [hctxR [hretR [hbrsR [hcR hRR]]]]]]]]]]]]].
-  destruct hRR as [-> [eiR [enR [erR [epsR [euR [hdR [esR
-    [resargsR [resctxR [resretR [resbrsR rescR]]]]]]]]]]]].
+  destruct hRR as [-> [eiR [enR [erR [epsR [euR [hdR
+    [resargsR [resctxR [resretR [resbrsR rescR]]]]]]]]]]].
   destruct ci as [ciI ciN ciR]; destruct ci2 as [ciI2 ciN2 ciR2];
     cbn in eiL, enL, erL, eiR, enR, erR.
   subst ciI ciN ciR ciI2 ciN2 ciR2.
@@ -2557,7 +2564,7 @@ Proof.
   destruct (declared_inductive_inj hdg hdLg) as [-> ->].
   destruct (declared_inductive_inj hdg hdRg) as [-> ->].
   apply normal_instance_injective in euL. subst ui.
-  subst ui2 pso pso2 s s'.
+  subst ui2 pso pso2.
   pose proof (hu := proj1 (normal_instance_eqb_spec Σ _ _) eInst).
   (* the two nodes' typings *)
   destruct (annotated_case_parts htT)
@@ -2684,13 +2691,13 @@ Definition comp_neutral_case_empty_inv_property {j}
         (hctx : deep_context Σ Γ
           (case_predicate_context ci.(ci_ind) md' id' p) nctx)
         (hret : deep_type Σ (Γ ,,, case_predicate_context ci.(ci_ind) md' id' p)
-          p.(preturn) nret s),
+          p.(preturn) nret p.(psort)),
         (t = tCase ci p c []) ×
         (ci.(ci_ind) = ind) × (ci.(ci_npar) = npar) ×
         (ci.(ci_relevance) = r) ×
         (p.(psort) = pso) × (ni = normal_instance p.(puinst)) ×
         declared_inductive Σ ci.(ci_ind) md' id' ×
-        (id'.(ind_ctors) = []) × (p.(psort) = s) ×
+        (id'.(ind_ctors) = []) ×
         comp_residuals hargs × comp_residuals hctx × comp_residuals hret
   | _ => unit
   end.
@@ -2715,9 +2722,13 @@ Proof.
         hd hrel en.
       injection en; intros; subst.
       destruct X as [r1 [r2 [r3 r4]]].
+      lazymatch goal with H : normal_case_constraints _ _ _ ?ps0 _ _ |- _ =>
+        pose proof (ncc_sort _ _ _ _ _ _ H) as eps; subst ps0 end.
       exists ci, p, c, mdecl, idecl, h1, h2, h3.
       exact (eq_refl, (eq_refl, (eq_refl, (eq_refl, (eq_refl, (eq_refl,
-        (d, (e, ((ncc_sort _ _ _ _ _ _ n), (r1, (r2, r3)))))))))))%type. }
+        (d, (e, (r1, (r2, r3))))))))))%type. }
+  1:{ (* a lowering of the stored type keeps the form *)
+    intros; eapply IHh; eassumption. }
   (* a reduction of the stored type keeps the form *)
   intros indI nparI rI psoI niI nparamsI nctxI nretI ncI mdI idI
     hd hrel en [r1 r2].
@@ -2758,13 +2769,13 @@ Proof.
   destruct (comp_neutral_case_empty_inv ht _ _ _ _ _ _ _ _ _ _ _ hd hrel
     eq_refl hresL) as
     [ci [p [c [mdL [idL [hargsL [hctxL [hretL hLL]]]]]]]].
-  destruct hLL as [-> [eiL [enL [erL [epsL [euL [hdL [ectL [esL
-    [resargsL [resctxL resretL]]]]]]]]]]].
+  destruct hLL as [-> [eiL [enL [erL [epsL [euL [hdL [ectL
+    [resargsL [resctxL resretL]]]]]]]]]].
   destruct (comp_neutral_case_empty_inv hw _ _ _ _ _ _ _ _ _ _ _ hd hrel
     eq_refl hresR) as
     [ci2 [p2 [c2 [mdR [idR [hargsR [hctxR [hretR hRR]]]]]]]].
-  destruct hRR as [-> [eiR [enR [erR [epsR [euR [hdR [ectR [esR
-    [resargsR [resctxR resretR]]]]]]]]]]].
+  destruct hRR as [-> [eiR [enR [erR [epsR [euR [hdR [ectR
+    [resargsR [resctxR resretR]]]]]]]]]].
   destruct ci as [ciI ciN ciR]; destruct ci2 as [ciI2 ciN2 ciR2];
     cbn in eiL, enL, erL, eiR, enR, erR.
   subst ciI ciN ciR ciI2 ciN2 ciR2.
@@ -2775,7 +2786,7 @@ Proof.
   destruct (declared_inductive_inj hdg hdLg) as [-> ->].
   destruct (declared_inductive_inj hdg hdRg) as [-> ->].
   apply normal_instance_injective in euL. subst ui.
-  subst ui2 pso pso2 s s'.
+  subst ui2 pso pso2.
   pose proof (hu := proj1 (normal_instance_eqb_spec Σ _ _) eInst).
   destruct (annotated_case_parts htT)
     as [psL [mdL' [idL' [hdL' [hretTL [htcL [hsideL hbrtL]]]]]]].
@@ -2893,13 +2904,12 @@ Definition comp_neutral_case_irrel_inv_property {j}
           (case_predicate_context ci.(ci_ind) md' id' p) nctx)
         (hret : deep_type Σ
           (Γ ,,, case_predicate_context ci.(ci_ind) md' id' p)
-          p.(preturn) nret s)
+          p.(preturn) nret p.(psort))
         (hbrs : deep_branches Σ Γ ci md' id' p 0 id'.(ind_ctors) brs nbs),
         (t = tCase ci p c brs) ×
         (ci.(ci_ind) = ind) × (ci.(ci_npar) = npar) ×
         (ci.(ci_relevance) = r) ×
         (p.(psort) = pso) × (ni = normal_instance p.(puinst)) ×
-        (p.(psort) = s) ×
         (md' = d.(ic_mdecl)) × (id' = d.(ic_idecl)) ×
         comp_residuals hargs × comp_residuals hctx × comp_residuals hret ×
         comp_residuals hbrs
@@ -2926,9 +2936,13 @@ Proof.
       { pose proof d.(ic_one_branch) as ebr.
         pose proof d.(ic_one_constructor) as ect.
         rw -ebr. rw ect. reflexivity. }
+      lazymatch goal with H : normal_case_constraints _ _ _ ?ps0 _ _ |- _ =>
+        pose proof (ncc_sort _ _ _ _ _ _ H) as eps; subst ps0 end.
       exists ci, p, c, brs, d, d.(ic_mdecl), d.(ic_idecl), h3, h4, h5.
       exists (eq_rect _ (fun k => normal_derivation Σ k) h6 _ eb).
-      exact (eq_refl, (eq_refl, (eq_refl, (eq_refl, (eq_refl, (eq_refl, ((ncc_sort _ _ _ _ _ _ n), (eq_refl, (eq_refl, (r3, (r4, (r5, comp_residuals_transport eb h6 r6))))))))))))%type. }
+      exact (eq_refl, (eq_refl, (eq_refl, (eq_refl, (eq_refl, (eq_refl, (eq_refl, (eq_refl, (r3, (r4, (r5, comp_residuals_transport eb h6 r6)))))))))))%type. }
+  1:{ (* a lowering of the stored type keeps the form *)
+    intros; eapply IHh; eassumption. }
   (* a reduction of the stored type keeps the form *)
   intros indI nparI rI psoI niI nparamsI nctxI nretI nbsI ncI nlI nrI
     en [r1 r2].
@@ -2971,13 +2985,13 @@ Proof.
   destruct (comp_neutral_case_irrel_inv ht _ _ _ _ _ _ _ _ _ _ _ _ eq_refl
     hresL) as [ci [p [c [brs [dL [mdLv [idLv
       [hargsL [hctxL [hretL [hbrsL hLL]]]]]]]]]]].
-  destruct hLL as [-> [eiL [enL [erL [epsL [euL [esL [-> [->
-    [resargsL [resctxL [resretL resbrsL]]]]]]]]]]]].
+  destruct hLL as [-> [eiL [enL [erL [epsL [euL [-> [->
+    [resargsL [resctxL [resretL resbrsL]]]]]]]]]]].
   destruct (comp_neutral_case_irrel_inv hw _ _ _ _ _ _ _ _ _ _ _ _ eq_refl
     hresR) as [ci2 [p2 [c2 [brs2 [dR [mdRv [idRv
       [hargsR [hctxR [hretR [hbrsR hRR]]]]]]]]]]].
-  destruct hRR as [-> [eiR [enR [erR [epsR [euR [esR [emdR [eidR
-    [resargsR [resctxR [resretR resbrsR]]]]]]]]]]]].
+  destruct hRR as [-> [eiR [enR [erR [epsR [euR [emdR [eidR
+    [resargsR [resctxR [resretR resbrsR]]]]]]]]]]].
   destruct ci as [ciI ciN ciR]; destruct ci2 as [ciI2 ciN2 ciR2];
     cbn in eiL, enL, erL, eiR, enR, erR.
   subst ciI ciN ciR ciI2 ciN2 ciR2.
@@ -2990,7 +3004,7 @@ Proof.
   rw eMd in emdR. rw eId in eidR. subst mdRv idRv.
   rw eMd in hdR. rw eId in hdR.
   apply normal_instance_injective in euL. subst ui.
-  subst ui2 pso pso2 s s'.
+  subst ui2 pso pso2.
   pose proof (proj1 (normal_instance_eqb_spec Σ _ _) eInst) as hu.
   pose proof dL.(ic_one_constructor) as eCtorsL.
   (* the two nodes' typings *)
@@ -3448,6 +3462,8 @@ Proof.
     subst nds0 nargs0 idx0. intros [r1 [r2 [r3 r4]]].
     exists mfix, decl, args, A, h2, h3.
     exact (eq_refl, (e, (r2, r3))).
+  - (* a lowering of the stored type keeps the form *)
+    intros; eapply IHh; eassumption.
   - (* a reduction of the stored type keeps the form *)
     intros idx0 nds0 nargs0 en [r1 r2].
     exact (IHh1 idx0 nds0 nargs0 en r1).

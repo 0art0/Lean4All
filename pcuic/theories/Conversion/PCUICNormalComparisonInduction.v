@@ -875,8 +875,10 @@ Definition constant_spine_type_property (j : normalization_judgment) : Type :=
   match j with
   | nj_neutral Γ t _ T _ =>
       forall c u args, t = mkApps (tConst c u) args ->
-      ∑ decl, declared_constant Σ c decl ×
-        whred_instantiate Γ decl.(cst_type)@[u] args T
+      ∑ decl T', declared_constant Σ c decl ×
+        whred_instantiate Γ decl.(cst_type)@[u] args T' ×
+        (* a lowering (note 44) reads [tUp _ _ (tInd ..)] at [tInd ..] *)
+        ((T' = T) + (∑ s0 s1 i ui ia, (T' = tUp s0 s1 (tInd i ui ia)) × (T = tInd i ui ia)))
   | _ => unit
   end.
 
@@ -888,14 +890,23 @@ Proof.
   all: try (apply (f_equal head) in hargs; rw ?head_mkApps in hargs; cbn in hargs; discriminate hargs).
   - change (mkApps (tConst c u) [] = mkApps (tConst cq uq) argsq) in hargs.
     apply mkApps_notApp_inj in hargs as [he <-]; [|reflexivity|reflexivity]. noconf he.
-    exists decl. split; [assumption|]. apply wi_nil. apply dn_red_refl.
+    exists decl, (cst_type decl)@[u]. split; [assumption|]. split; [apply wi_nil; apply dn_red_refl|left; reflexivity].
   - destruct argsq as [|x argsq _] using rev_ind; [discriminate hargs|].
     rw mkApps_app in hargs. cbn in hargs. unfold mkApp in hargs. noconf hargs.
-    destruct (IHh2 cq uq argsq eq_refl) as [decl [hd hw]].
-    exists decl. split; [exact hd|]. exact (whred_instantiate_snoc hw eq_refl).
-  - destruct (IHh1 cq uq argsq hargs) as [decl [hd hw]].
-    exists decl. split; [exact hd|].
-    eapply whred_instantiate_red; [exact hw|]. depelim h2. assumption.
+    destruct (IHh2 cq uq argsq eq_refl) as [decl [T' [hd [hw [eT0|(? & ? & ? & ? & ? & _ & eT)]]]]];
+      [|discriminate eT].
+    subst T'. exists decl. eexists. split; [exact hd|].
+    split; [exact (whred_instantiate_snoc hw eq_refl)|left; reflexivity].
+  - destruct (IHh cq uq argsq hargs) as [decl [T' [hd [hw [eT0|(? & ? & ? & ? & ? & _ & eT)]]]]];
+      [|discriminate eT].
+    subst T'. exists decl. eexists. split; [exact hd|]. split; [exact hw|].
+    right. do 5 eexists. split; reflexivity.
+  - destruct (IHh1 cq uq argsq hargs) as [decl [T' [hd [hw [eT|(s0 & s1 & i0 & ui0 & ia0 & e0 & eT)]]]]].
+    + subst T'. exists decl. eexists. split; [exact hd|]. split; [|left; reflexivity].
+      eapply whred_instantiate_red; [exact hw|]. depelim h2. assumption.
+    + subst. exists decl. eexists. split; [exact hd|]. split; [exact hw|].
+      depelim h2. apply red_from_value_former in h2_1; [|reflexivity]. subst.
+      right. do 5 eexists. split; reflexivity.
 Qed.
 
 (** The declared type of a quotient eliminator is the schema, and the
@@ -938,7 +949,8 @@ Lemma quot_lift_spine_domain Γ lift u decl n1 n2 n3 n4 n5 n na sA sB A B s :
   whne Σ Γ A × Sort.is_sprop sA = false.
 Proof.
   intros d hk h.
-  destruct (certified_constant_spine_type h _ _ _ eq_refl) as [decl' [d' hw]].
+  destruct (certified_constant_spine_type h _ _ _ eq_refl)
+    as [decl' [T' [d' [hw [->|(? & ? & ? & ? & ? & _ & e)]]]]]; [|discriminate e].
   rw (declared_constant_unique wfΣ d d') in hw.
   destruct (quot_eliminator_schema d hk I) as [quot [mk [eq [declq [dq [hq hty]]]]]].
   rw hty in hw. unfold quot_type in hw. cbn in hw.
@@ -959,7 +971,8 @@ Lemma quot_ind_spine_domain Γ ind u decl n1 n2 n3 n4 n na sA sB A B s :
   whne Σ Γ A × Sort.is_sprop sA = false.
 Proof.
   intros d hk h.
-  destruct (certified_constant_spine_type h _ _ _ eq_refl) as [decl' [d' hw]].
+  destruct (certified_constant_spine_type h _ _ _ eq_refl)
+    as [decl' [T' [d' [hw [->|(? & ? & ? & ? & ? & _ & e)]]]]]; [|discriminate e].
   rw (declared_constant_unique wfΣ d d') in hw.
   destruct (quot_eliminator_schema d hk I) as [quot [mk [eq [declq [dq [hq hty]]]]]].
   rw hty in hw. unfold quot_type in hw. cbn in hw.
@@ -1576,6 +1589,7 @@ Proof.
       * exact (normal_ctx_bridge_typing_reverse wfΣ bridge wfΔ t1).
       * destruct i0 as [sarg [sorted irrelevant]]. exists sarg.
         exact (normal_ctx_bridge_typing_reverse wfΣ bridge wfΔ sorted, irrelevant).
+  - exact IHh.
   - exact IHh1.
   - intros k selected lookup. destruct k; discriminate lookup.
   - intros k selected lookup bound types Δ bridge wfΔ i u params md id declared
@@ -1750,6 +1764,7 @@ Proof.
     eapply (neutral_fix_declarative_comparison_step wfΣ);
       try eassumption; try exact (el_comparison_below_of_type bound types).
     eapply dn_neutral_fix; eassumption.
+  - exact IHh.
   - exact IHh1.
 Qed.
 

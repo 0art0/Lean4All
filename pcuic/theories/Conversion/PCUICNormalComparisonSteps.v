@@ -3449,11 +3449,11 @@ Proof.
     as (mp & mctx & mret & mbs & mc & shape').
   subst n m.
   destruct (normal_derivation_neutral_case_inv wfΣ declared relevant left)
-    as (ciL & pL & cL & brsL & mdL & idL & siL & sIL & nIL & TcL & nTcL &
+    as (ciL & pL & cL & brsL & mdL & idL & siL & sIL & nIL & TcL & nTcL & ?s_nTcL &
       nodeL & _ & _ & _ & _ & _ & declaredL & caseL & scrutineeL & sideL & typedBranchesL &
       argsL & contextL & returnL & branchesL & neutralL & indL & typeL & formsL & sortsL).
   destruct (normal_derivation_neutral_case_inv wfΣ declared relevant right)
-    as (ciR & pR & cR & brsR & mdR & idR & siR & sIR & nIR & TcR & nTcR &
+    as (ciR & pR & cR & brsR & mdR & idR & siR & sIR & nIR & TcR & nTcR & ?s_nTcR &
       nodeR & _ & _ & _ & _ & _ & declaredR & caseR & scrutineeR & sideR & typedBranchesR &
       argsR & contextR & returnR & branchesR & neutralR & indR & typeR & formsR & sortsR).
   noconf nodeL. noconf nodeR.
@@ -3535,11 +3535,11 @@ Proof.
     as (mp & mctx & mret & mc & shape').
   subst n m.
   destruct (normal_derivation_neutral_case_empty_inv wfΣ declared irrelevant left)
-    as (ciL & pL & cL & mdL & idL & nIL &
+    as (ciL & pL & cL & mdL & idL & nIL & ?s_nIL &
       nodeL & _ & _ & _ & _ & _ & declaredL & _ & caseL & scrutineeL & sideL & typedBranchesL &
       argsL & contextL & returnL & normalL).
   destruct (normal_derivation_neutral_case_empty_inv wfΣ declared irrelevant right)
-    as (ciR & pR & cR & mdR & idR & nIR &
+    as (ciR & pR & cR & mdR & idR & nIR & ?s_nIR &
       nodeR & _ & _ & _ & _ & _ & declaredR & _ & caseR & scrutineeR & sideR & typedBranchesR &
       argsR & contextR & returnR & normalR).
   noconf nodeL. noconf nodeR.
@@ -3756,6 +3756,7 @@ Proof.
     pose proof d as dg. pose proof declared as dg'.
     unshelve eapply declared_inductive_to_gen in dg, dg'; tea.
     destruct (declared_inductive_inj dg dg') as [<- <-]. congruence.
+  - exact IHh.
   - exact IHh1.
 Qed.
 
@@ -3810,11 +3811,11 @@ Proof.
     as (mp & mctx & mret & mbs & mc & ml & mr & shape').
   subst n m.
   destruct (normal_derivation_neutral_case_irrel_inv left)
-    as (ciL & pL & cL & brsL & dL & nIL &
+    as (ciL & pL & cL & brsL & dL & nIL & ?s_nIL &
       nodeL & _ & _ & _ & _ & _ & testLL & testRL & sideL & typedBranchesL &
       argsL & contextL & returnL & branchesL & normalL).
   destruct (normal_derivation_neutral_case_irrel_inv right)
-    as (ciR & pR & cR & brsR & dR & nIR &
+    as (ciR & pR & cR & brsR & dR & nIR & ?s_nIR &
       nodeR & _ & _ & _ & _ & _ & testLR & testRR & sideR & typedBranchesR &
       argsR & contextR & returnR & branchesR & normalR).
   noconf nodeL. noconf nodeR.

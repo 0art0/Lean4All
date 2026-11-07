@@ -811,6 +811,12 @@ Proof.
     - exact (IHh1 _ ht).
     - exact (IHh2 (wf_local_fix_context (typing_wf_local ht) hbods) htys hbods).
     - exact hsp. }
+  1:{ (* a lowering of the neutral's lifted inductive type (note 44) *)
+    intros T ht.
+    destruct (IHh _ ht) as [htU [hU hn]].
+    destruct (inversion_tUp hU) as [hI [hw hl]].
+    refine (type_Lower _ _ _ _ _ _ htU hI hw hl, (hI, _)).
+    eapply C.dn_neutral_lower; eassumption. }
   1:{ intros T ht.
     destruct (IHh1 _ ht) as [htA [hA hn]].
     destruct (computation_type_red_sound h2 hA) as [hA' hc].

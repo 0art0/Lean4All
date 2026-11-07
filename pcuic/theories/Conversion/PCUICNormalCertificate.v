@@ -709,6 +709,16 @@ Inductive certified_derivation : normalization_judgment -> Type :=
     certified_derivation (nj_spine Γ (tFix mfix idx) decl.(dtype) args nargs A) ->
     certified_derivation (nj_neutral Γ (mkApps (tFix mfix idx) args)
       (nfFix idx nds nargs) A s)
+(* A neutral at a stuck lift of an inductive is also a neutral at the
+   inductive, as [type_Lower] types it there, with that rule's premises
+   (TO_REVIEW note 44): this is what lets a projection or a match take a
+   scrutinee read at [tUp s s' (tInd ..)]. *)
+| dn_neutral_lower Γ t n s s' i u args :
+    certified_derivation (nj_neutral Γ t n (tUp s s' (tInd i u args)) s') ->
+    typing Σ Γ (tInd i u args) (tSort s) ->
+    wf_sort Σ s' ->
+    leq_sort (global_ext_constraints Σ) s s' ->
+    certified_derivation (nj_neutral Γ t n (tInd i u args) s)
 | dn_neutral_red Γ t A A' s n :
     certified_derivation (nj_neutral Γ t n A s) ->
     certified_derivation (nj_red_type Γ A A' s) ->
@@ -977,6 +987,7 @@ Proof.
     eapply cumul_Sym. eassumption.
   - eapply type_Rel; [eapply typing_wf_local; eassumption | eassumption].
   - exact (@ic_case_typing cf gc Σ Γ ci p c brs d).
+  - eapply type_Lower; eassumption.
   - inversion h2; subst.
     eapply type_Conv; [exact IHh1 | exact t0 | eassumption].
   - constructor.

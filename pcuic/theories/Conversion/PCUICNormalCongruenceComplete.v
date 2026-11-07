@@ -139,11 +139,11 @@ Proof.
   destruct (normal_derivation_neutral_case_relevant wfΣ _ right _ _ declared relevant)
     as (mp & mctx & mret & mbs & mc & shape'). subst m.
   destruct (normal_derivation_neutral_case_inv wfΣ declared relevant left)
-    as (ci0 & p0 & c0 & brs0 & md0 & id0 & si0 & sI0 & nI0 & Tc0 & nTc0 &
+    as (ci0 & p0 & c0 & brs0 & md0 & id0 & si0 & sI0 & nI0 & Tc0 & nTc0 & ?s_nTc0 &
       node0 & _ & _ & _ & _ & _ & declared0 & _ & _ & _ & branchTyping0 &
       args0 & context0 & return0 & branches0 & scrutinee0 & _ & _ & _).
   destruct (normal_derivation_neutral_case_inv wfΣ declared relevant right)
-    as (ci2 & p2 & c2 & brs2 & md2 & id2 & si2 & sI2 & nI2 & Tc2 & nTc2 &
+    as (ci2 & p2 & c2 & brs2 & md2 & id2 & si2 & sI2 & nI2 & Tc2 & nTc2 & ?s_nTc2 &
       node2 & _ & _ & _ & _ & _ & declared2 & _ & _ & _ & _ &
       args2 & context2 & return2 & branches2 & scrutinee2 & _ & _ & _).
   noconf node0. noconf node2.

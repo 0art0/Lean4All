@@ -69,10 +69,10 @@ Proof.
   destruct (normal_derivation_neutral_case_empty wfΣ _ right _ _ declared empty irrelevant)
     as (mp & mctx & mret & mc & shape'). subst n m.
   destruct (normal_derivation_neutral_case_empty_inv wfΣ declared irrelevant left)
-    as (ci0 & p0 & c0 & md0 & id0 & nI0 & node0 & _ & _ & _ & _ & _ &
+    as (ci0 & p0 & c0 & md0 & id0 & nI0 & ?s_nI0 & node0 & _ & _ & _ & _ & _ &
       declared0 & _ & _ & _ & side0 & branches0 & args0 & context0 & return0 & scrutinee0).
   destruct (normal_derivation_neutral_case_empty_inv wfΣ declared irrelevant right)
-    as (ci1 & p1 & c1 & md1 & id1 & nI1 & node1 & _ & _ & _ & _ & _ &
+    as (ci1 & p1 & c1 & md1 & id1 & nI1 & ?s_nI1 & node1 & _ & _ & _ & _ & _ &
       declared1 & _ & _ & _ & side1 & branches1 & args1 & context1 & return1 & scrutinee1).
   noconf node0. noconf node1.
   pose proof declared0 as decl0. pose proof declared1 as decl1.
@@ -165,10 +165,10 @@ Proof.
   destruct (normal_derivation_neutral_case_empty wfΣ _ right _ _ declared empty irrelevant)
     as (mp & mctx & mret & mc & shape'). subst m.
   destruct (normal_derivation_neutral_case_empty_inv wfΣ declared irrelevant left)
-    as (ci0 & p0 & c0 & md0 & id0 & nI0 & node0 & _ & _ & _ & _ & _ &
+    as (ci0 & p0 & c0 & md0 & id0 & nI0 & ?s_nI0 & node0 & _ & _ & _ & _ & _ &
       declared0 & _ & _ & _ & side0 & branches0 & args0 & context0 & return0 & scrutinee0).
   destruct (normal_derivation_neutral_case_empty_inv wfΣ declared irrelevant right)
-    as (ci1 & p1 & c1 & md1 & id1 & nI1 & node1 & _ & _ & _ & _ & _ &
+    as (ci1 & p1 & c1 & md1 & id1 & nI1 & ?s_nI1 & node1 & _ & _ & _ & _ & _ &
       declared1 & _ & _ & _ & side1 & branches1 & args1 & context1 & return1 & scrutinee1).
   noconf node0. noconf node1.
   pose proof declared as decl. pose proof declared0 as decl0.
@@ -270,7 +270,7 @@ Proof.
   pose proof predicateConv.2.2.2 as returnConv.
   cbn [predicate_with_return] in returnConv.
   destruct (normal_derivation_neutral_case_empty_inv wfΣ declared irrelevant left)
-    as (ci0 & p0 & c0 & md0 & id0 & nI0 & node0 & _ & _ & _ & _ & _ &
+    as (ci0 & p0 & c0 & md0 & id0 & nI0 & ?s_nI0 & node0 & _ & _ & _ & _ & _ &
       declared0 & _ & _ & _ & side0 & _).
   noconf node0.
   pose proof declared as decl. pose proof declared0 as decl0.
@@ -379,11 +379,11 @@ Proof.
   destruct (normal_derivation_neutral_case_relevant wfΣ _ right _ _ declared relevant)
     as (mp & mctx & mret & mbs & mc & shape'). subst m.
   destruct (normal_derivation_neutral_case_inv wfΣ declared relevant left)
-    as (ci0 & p0 & c0 & brs0 & md0 & id0 & si0 & sI0 & nI0 & Tc0 & nTc0 &
+    as (ci0 & p0 & c0 & brs0 & md0 & id0 & si0 & sI0 & nI0 & Tc0 & nTc0 & ?s_nTc0 &
       node0 & _ & _ & _ & _ & _ & declared0 & _ & _ & side0 & _ &
       args0 & context0 & return0 & branches0 & scrutinee0 & _ & _ & _).
   destruct (normal_derivation_neutral_case_inv wfΣ declared relevant right)
-    as (ci2 & p2 & c2 & brs2 & md2 & id2 & si2 & sI2 & nI2 & Tc2 & nTc2 &
+    as (ci2 & p2 & c2 & brs2 & md2 & id2 & si2 & sI2 & nI2 & Tc2 & nTc2 & ?s_nTc2 &
       node2 & _ & _ & _ & _ & _ & declared2 & _ & _ & _ & _ &
       args2 & context2 & return2 & branches2 & scrutinee2 & _ & _ & _).
   noconf node0. noconf node2.
@@ -443,11 +443,11 @@ Proof.
   destruct (normal_derivation_neutral_case_relevant wfΣ _ right _ _ declared relevant)
     as (mp & mctx & mret & mbs & mc & shape'). subst m.
   destruct (normal_derivation_neutral_case_inv wfΣ declared relevant left)
-    as (ci0 & p0 & c0 & brs0 & md0 & id0 & si0 & sI0 & nI0 & Tc0 & nTc0 &
+    as (ci0 & p0 & c0 & brs0 & md0 & id0 & si0 & sI0 & nI0 & Tc0 & nTc0 & ?s_nTc0 &
       node0 & _ & _ & _ & _ & _ & declared0 & _ & _ & side0 & branchTyping0 &
       args0 & context0 & return0 & branches0 & scrutinee0 & _ & _ & _).
   destruct (normal_derivation_neutral_case_inv wfΣ declared relevant right)
-    as (ci2 & p2 & c2 & brs2 & md2 & id2 & si2 & sI2 & nI2 & Tc2 & nTc2 &
+    as (ci2 & p2 & c2 & brs2 & md2 & id2 & si2 & sI2 & nI2 & Tc2 & nTc2 & ?s_nTc2 &
       node2 & _ & _ & _ & _ & _ & declared2 & _ & _ & _ & _ &
       args2 & context2 & return2 & branches2 & scrutinee2 & _ & _ & _).
   noconf node0. noconf node2.

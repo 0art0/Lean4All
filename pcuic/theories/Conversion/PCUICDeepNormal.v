@@ -640,6 +640,12 @@ Inductive normal_derivation : normalization_judgment -> Type :=
     normal_derivation (nj_type Γ A nA s) ->
     normal_derivation (nj_neutral Γ (mkApps (tFix mfix idx) args)
       (nfFix idx nds nargs) A s)
+(* A neutral at a stuck lift of an inductive is also a neutral at the
+   inductive, as [type_Lower] types it there (TO_REVIEW note 44): this is what
+   lets a projection or a match take a scrutinee read at [tUp s s' (tInd ..)]. *)
+| dn_neutral_lower Γ t n s s' i u args :
+    normal_derivation (nj_neutral Γ t n (tUp s s' (tInd i u args)) s') ->
+    normal_derivation (nj_neutral Γ t n (tInd i u args) s)
 | dn_neutral_red Γ t A A' s n :
     normal_derivation (nj_neutral Γ t n A s) ->
     normal_derivation (nj_red_type Γ A A' s) ->

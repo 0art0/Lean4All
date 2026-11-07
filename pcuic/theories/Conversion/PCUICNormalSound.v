@@ -614,6 +614,7 @@ Proof.
     try exact tt; try (intros ? ?; discriminate).
   - intros a ea. now inversion ea.
   - rw read_normal_instance_encode. intros a ea. now inversion ea.
+  - exact IHh.
   - exact IHh1.
 Qed.
 
@@ -1001,6 +1002,8 @@ Proof.
     split; [exact hr|now apply cumul_Refl].
   - rw read_normal_instance_encode. intros a ea. inversion ea; subst.
     split; [exact t|now apply cumul_Refl].
+  - intros a ea. destruct (IHh a ea) as [ha hc].
+    split; [eapply type_Lower|eapply cumul_Lower]; eassumption.
   - intros a ea. destruct (IHh1 a ea) as [ha hc]. split.
     + eapply type_Conv; [exact ha|exact t0|exact IHh2.2].
     + eapply cumul_Cumul; [exact hc|exact t0|exact IHh2.2].
@@ -6483,7 +6486,7 @@ Lemma normal_derivation_neutral_case_empty_inv {cf : checker_flags} {gc : GuardC
   id.(ind_relevance) = Irrelevant ->
   deep_neutral Σ Γ t
     (nfCase ind npar r pso ni nparams nctx nret nfNil nc nfNil) T s ->
-  ∑ ci p c md' id' nI,
+  ∑ ci p c md' id' nI s0,
     t = tCase ci p c [] ×
     ci.(ci_ind) = ind × ci.(ci_npar) = npar × ci.(ci_relevance) = r ×
     p.(psort) = pso × ni = normal_instance p.(puinst) ×
@@ -6493,16 +6496,16 @@ Lemma normal_derivation_neutral_case_empty_inv {cf : checker_flags} {gc : GuardC
       (case_result_type ci md' id' p p.(pindices) c) ×
     typing Σ Γ c
       (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))) ×
-    case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p s
+    case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p s0
       md' id' p.(pindices)
       (case_predicate_context ci.(ci_ind) md' id' p) ×
-    case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p s
+    case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p s0
       md' id' (case_predicate_term ci md' id' p) [] ×
     deep_args Σ Γ (p.(pparams) ++ p.(pindices))
       (List.rev (ind_telescope md' id' p.(puinst))) nparams ×
     deep_context Σ Γ (case_predicate_context ci.(ci_ind) md' id' p) nctx ×
     deep_type Σ (Γ ,,, case_predicate_context ci.(ci_ind) md' id' p)
-      p.(preturn) nret s ×
+      p.(preturn) nret s0 ×
     deep_normal Σ Γ c nc
       (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))) nI sSProp.
 Proof.
@@ -6515,7 +6518,7 @@ Proof.
     injection H; intros; subst.
     destruct (declared_inductive_inj hd1 hd2) as [_ ->]. congruence.
   - injection H; intros; subst.
-    exists ci, p, c, mdecl, idecl, nI.
+    exists ci, p, c, mdecl, idecl, nI, ps.
     refine (eq_refl, (eq_refl, (eq_refl, (eq_refl, (eq_refl, (eq_refl, (_, (_, (_, (_, (_, (_, (_, (_, (_, _))))))))))))))); eassumption.
 Qed.
 
@@ -6530,7 +6533,7 @@ Lemma normal_derivation_neutral_case_inv {cf : checker_flags} {gc : GuardChecker
   id.(ind_relevance) = Relevant ->
   deep_neutral Σ Γ t
     (nfCase ind npar r pso ni nparams nctx nret nbs nc nfNil) T s ->
-  ∑ ci p c brs md' id' si sI nI Tc nTc,
+  ∑ ci p c brs md' id' si sI nI Tc nTc s0,
     t = tCase ci p c brs ×
     ci.(ci_ind) = ind × ci.(ci_npar) = npar × ci.(ci_relevance) = r ×
     p.(psort) = pso × ni = normal_instance p.(puinst) ×
@@ -6539,16 +6542,16 @@ Lemma normal_derivation_neutral_case_inv {cf : checker_flags} {gc : GuardChecker
       (case_result_type ci md' id' p p.(pindices) c) ×
     typing Σ Γ c
       (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))) ×
-    case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p s
+    case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p s0
       md' id' p.(pindices)
       (case_predicate_context ci.(ci_ind) md' id' p) ×
-    case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p s
+    case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p s0
       md' id' (case_predicate_term ci md' id' p) brs ×
     deep_args Σ Γ (p.(pparams) ++ p.(pindices))
       (List.rev (ind_telescope md' id' p.(puinst))) nparams ×
     deep_context Σ Γ (case_predicate_context ci.(ci_ind) md' id' p) nctx ×
     deep_type Σ (Γ ,,, case_predicate_context ci.(ci_ind) md' id' p)
-      p.(preturn) nret s ×
+      p.(preturn) nret s0 ×
     deep_branches Σ Γ ci md' id' p 0 id'.(ind_ctors) brs nbs ×
     deep_neutral Σ Γ c nc Tc si ×
     deep_type_whnf Σ Γ
@@ -6558,7 +6561,7 @@ Lemma normal_derivation_neutral_case_inv {cf : checker_flags} {gc : GuardChecker
 Proof.
   intros hd hrel h. dependent induction h; eauto; try congruence.
   - injection H; intros; subst.
-    exists ci, p, c, brs, mdecl, idecl, si, sI, nI, Tc, nTc.
+    exists ci, p, c, brs, mdecl, idecl, si, sI, nI, Tc, nTc, ps.
     exact (eq_refl, (eq_refl, (eq_refl, (eq_refl, (eq_refl, (eq_refl,
       (d, (t, (t0, (c0, (c1, (h2, (h3, (h4, (h5, (h7, (h6, (h8, (e0, e1))))))))))))))))))).
   - (* The empty-branch rule builds a case at an irrelevant inductive, which
@@ -6580,16 +6583,16 @@ Lemma normal_derivation_neutral_case_irrel_inv {cf : checker_flags} {gc : GuardC
   deep_neutral Σ Γ t
     (nfCase ind npar r pso ni nparams nctx nret nbs nc
       (nfCons nl (nfCons nr nfNil))) T s ->
-  ∑ ci p c brs (d : irrelevant_case_data Σ Γ ci p c brs) nI,
+  ∑ ci p c brs (d : irrelevant_case_data Σ Γ ci p c brs) nI s0,
     t = tCase ci p c brs ×
     ci.(ci_ind) = ind × ci.(ci_npar) = npar × ci.(ci_relevance) = r ×
     p.(psort) = pso × ni = normal_instance p.(puinst) ×
     deep_type Σ (ic_context d) (ic_left d) nl d.(ic_sort) ×
     deep_type Σ (ic_context d) (ic_right d) nr d.(ic_sort) ×
-    case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p s
+    case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p s0
       d.(ic_mdecl) d.(ic_idecl) p.(pindices)
       (case_predicate_context ci.(ci_ind) d.(ic_mdecl) d.(ic_idecl) p) ×
-    case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p s
+    case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p s0
       d.(ic_mdecl) d.(ic_idecl)
       (case_predicate_term ci d.(ic_mdecl) d.(ic_idecl) p) brs ×
     deep_args Σ Γ (p.(pparams) ++ p.(pindices))
@@ -6598,7 +6601,7 @@ Lemma normal_derivation_neutral_case_irrel_inv {cf : checker_flags} {gc : GuardC
       (case_predicate_context ci.(ci_ind) d.(ic_mdecl) d.(ic_idecl) p) nctx ×
     deep_type Σ
       (Γ ,,, case_predicate_context ci.(ci_ind) d.(ic_mdecl) d.(ic_idecl) p)
-      p.(preturn) nret s ×
+      p.(preturn) nret s0 ×
     deep_branches Σ Γ ci d.(ic_mdecl) d.(ic_idecl) p 0
       [d.(ic_cdecl)] [d.(ic_branch)] nbs ×
     deep_normal Σ Γ c nc
@@ -6606,7 +6609,7 @@ Lemma normal_derivation_neutral_case_irrel_inv {cf : checker_flags} {gc : GuardC
 Proof.
   intro h. dependent induction h; eauto; try congruence.
   injection H; intros; subst.
-  exists ci, p, c, brs, d, nI.
+  exists ci, p, c, brs, d, nI, ps.
   refine (eq_refl, (eq_refl, (eq_refl, (eq_refl, (eq_refl, (eq_refl,
     (_, (_, (_, (_, (_, (_, (_, (_, _))))))))))))));
     eassumption.
@@ -6850,11 +6853,11 @@ Proof.
   cbn [list_el_gen] in eTests.
   pose proof (nfNil_eqb_shape (Σ := Σ) eTests) as ->.
   destruct (normal_derivation_neutral_case_inv wfΣ hd hrel ht) as
-    [ci [p [c [brs [mdL [idL [siL [sIL [nIL [TcL [nTcL hLL]]]]]]]]]]].
+    [ci [p [c [brs [mdL [idL [siL [sIL [nIL [TcL [nTcL [sCL hLL]]]]]]]]]]]].
   destruct hLL as [-> [eiL [enL [erL [epsL [euL [hdL [htL [htcL [hsideL
     [hbrtL [hargsL [hctxL [hretL [hbrsL [hcL [hIL [hTcL [eNIL _]]]]]]]]]]]]]]]]]]].
   destruct (normal_derivation_neutral_case_inv wfΣ hd hrel hw) as
-    [ci2 [p2 [c2 [brs2 [mdR [idR [siR [sIR [nIR [TcR [nTcR hRR]]]]]]]]]]].
+    [ci2 [p2 [c2 [brs2 [mdR [idR [siR [sIR [nIR [TcR [nTcR [sCR hRR]]]]]]]]]]]].
   destruct hRR as [-> [eiR [enR [erR [epsR [euR [hdR [htR [htcR [hsideR
     [hbrtR [hargsR [hctxR [hretR [hbrsR [hcR [hIR [hTcR [eNIR _]]]]]]]]]]]]]]]]]]].
   destruct ci as [ciI ciN ciR]; destruct ci2 as [ciI2 ciN2 ciR2];
@@ -6871,7 +6874,7 @@ Proof.
   pose proof (hu := proj1 (normal_instance_eqb_spec Σ _ _) eInst).
   pose proof hsideL as hsL. destruct hsL as [_ _ _ _ _ alL _ _ _ _ _ esL].
   pose proof hsideR as hsR. destruct hsR as [_ _ _ _ _ alR _ _ _ _ _ esR].
-  subst s s'.
+  subst sCL sCR.
   pose proof (hwΓ := typing_wf_local htcL).
   pose proof (htcR' := normal_ctx_bridge_typing wfΣ hm htcR).
   pose proof (hsideR' := case_side_conditions_bridge wfΣ hm hwΓ hsideR).
@@ -6984,11 +6987,11 @@ Proof.
   cbn [branches_el_gen] in eBrs.
   pose proof (nfNil_eqb_shape (Σ := Σ) eBrs) as ->.
   destruct (normal_derivation_neutral_case_empty_inv wfΣ hd hrel ht) as
-    [ci [p [c [mdL [idL [nIL hLL]]]]]].
+    [ci [p [c [mdL [idL [nIL [sL hLL]]]]]]].
   destruct hLL as [-> [eiL [enL [erL [epsL [euL [hdL [ectL [htL [htcL [hsideL
     [hbrtL [hargsL [hctxL [hretL hcL]]]]]]]]]]]]]]].
   destruct (normal_derivation_neutral_case_empty_inv wfΣ hd hrel hw) as
-    [ci2 [p2 [c2 [mdR [idR [nIR hRR]]]]]].
+    [ci2 [p2 [c2 [mdR [idR [nIR [sR hRR]]]]]]].
   destruct hRR as [-> [eiR [enR [erR [epsR [euR [hdR [ectR [htR [htcR [hsideR
     [hbrtR [hargsR [hctxR [hretR hcR]]]]]]]]]]]]]]].
   destruct ci as [ciI ciN ciR]; destruct ci2 as [ciI2 ciN2 ciR2];
@@ -7005,7 +7008,7 @@ Proof.
   pose proof (hu := proj1 (normal_instance_eqb_spec Σ _ _) eInst).
   pose proof hsideL as hsL. destruct hsL as [_ _ _ _ _ alL _ _ _ _ _ esL].
   pose proof hsideR as hsR. destruct hsR as [_ _ _ _ _ alR _ _ _ _ _ esR].
-  subst s s'.
+  subst sL sR.
   pose proof (hwΓ := typing_wf_local htcL).
   pose proof (htcR' := normal_ctx_bridge_typing wfΣ hm htcR).
   pose proof (hsideR' := case_side_conditions_bridge wfΣ hm hwΓ hsideR).
@@ -7107,11 +7110,11 @@ Proof.
   apply andb_true_iff in eTests2 as [eR eNil].
   destruct nts2_2_2; try discriminate eNil. clear eNil.
   destruct (normal_derivation_neutral_case_irrel_inv ht) as
-    [ci [p [c [brs [dL [nIL hLL]]]]]].
+    [ci [p [c [brs [dL [nIL [sIL hLL]]]]]]].
   destruct hLL as [-> [eiL [enL [erL [epsL [euL [hlL [hrL [hsideL
     [hbrtL [hargsL [hctxL [hretL [hbrsL hcL]]]]]]]]]]]]]].
   destruct (normal_derivation_neutral_case_irrel_inv hw) as
-    [ci2 [p2 [c2 [brs2 [dR [nIR hRR]]]]]].
+    [ci2 [p2 [c2 [brs2 [dR [nIR [sIR hRR]]]]]]].
   destruct hRR as [-> [eiR [enR [erR [epsR [euR [hlR [hrR [hsideR
     [hbrtR [hargsR [hctxR [hretR [hbrsR hcR]]]]]]]]]]]]]].
   destruct ci as [ciI ciN ciR]; destruct ci2 as [ciI2 ciN2 ciR2];
@@ -7130,7 +7133,7 @@ Proof.
   pose proof (proj1 (normal_instance_eqb_spec Σ _ _) eInst) as hu.
   pose proof hsideL as hsL. destruct hsL as [_ _ _ _ _ alL _ _ _ _ _ esL].
   pose proof hsideR as hsR. destruct hsR as [_ _ _ _ _ alR _ _ _ _ _ esR].
-  subst s s'.
+  subst sIL sIR.
   (* The two sides declare the same inductive, and each carries the equation
      that names its single constructor and its single branch, so the branch
      walks of the two sides run along the same list. *)

@@ -3982,12 +3982,12 @@ Lemma neutral_rel_nf {Γ i m B s} :
 Proof.
   intro d.
   remember (PCUICDeepNormal.nj_neutral Γ (tRel i) m B s) as j eqn:ej.
-  induction d in B, ej |- *; try discriminate ej.
+  induction d in B, s, ej |- *; try discriminate ej.
   all: injection ej as ? ? ? ? ?; subst.
   all: try discriminate.
   all: try reflexivity.
   all: try solve [match goal with H : _ |- _ => fix_app_clash H end].
-  all: try solve [match goal with IH : forall B, _ -> _ = _ |- _ => eapply IH; reflexivity end].
+  all: try solve [match goal with IH : forall B s, _ -> _ = _ |- _ => eapply IH; reflexivity end].
   all: reflexivity.
 Qed.
 
@@ -3997,12 +3997,12 @@ Lemma neutral_const_nf {Γ c u m B s} :
 Proof.
   intro d.
   remember (PCUICDeepNormal.nj_neutral Γ (tConst c u) m B s) as j eqn:ej.
-  induction d in B, ej |- *; try discriminate ej.
+  induction d in B, s, ej |- *; try discriminate ej.
   all: injection ej as ? ? ? ? ?; subst.
   all: try discriminate.
   all: try (injection H; intros; subst; reflexivity).
   all: try solve [match goal with H : _ |- _ => fix_app_clash H end].
-  all: try solve [match goal with IH : forall B, _ -> _ = _ |- _ => eapply IH; reflexivity end].
+  all: try solve [match goal with IH : forall B s, _ -> _ = _ |- _ => eapply IH; reflexivity end].
   all: reflexivity.
 Qed.
 
@@ -4073,11 +4073,29 @@ Proof.
   exact (chain_trans (chain_sym (chain_cons (existT _ s cA) (chain_nil Σ Γ _))) ch).
 Qed.
 
+(** A lowering of a neutral's lifted inductive type (TO_REVIEW note 44)
+    extends the chain by a raise. *)
+Lemma neutral_lower_erasure {Γ t n s s' i u args} :
+  normal_derivation Σ (nj_neutral Γ t n (tUp s s' (tInd i u args)) s') ->
+  erasure_property (nj_neutral Γ t n (tUp s s' (tInd i u args)) s') ->
+  erasure_property (nj_neutral Γ t n (tInd i u args) s).
+Proof.
+  intros dn ihn. split; [exact (fst ihn)|].
+  intros Γ' u0 m B s0 T U em e tt tu d'.
+  destruct (snd ihn Γ' u0 m B s0 T U em e tt tu d') as [en ch].
+  split; [exact en|].
+  pose proof (ComputationalCertification.computational_derivation_certification
+    wfΣ hNorm hInj hHeads dn _ tt) as [_ [tA _]].
+  destruct (inversion_tUp tA) as [hI [w l]].
+  exact (chain_raise hI w l ch).
+Qed.
+
 (** The other side of a neutral comparison may first reduce its type; the
     comparison against its underlying derivation extends along that
     reduction. *)
 Definition neutral_root_not_red {j} (d : normal_derivation Σ j) : Prop :=
-  match d with dn_neutral_red _ _ _ _ _ _ _ _ => False | _ => True end.
+  match d with dn_neutral_red _ _ _ _ _ _ _ _ => False
+  | dn_neutral_lower _ _ _ _ _ _ _ _ _ => False | _ => True end.
 
 Definition neutral_base Γ t n A :=
   forall Γ' u m B s' T U,
@@ -4097,12 +4115,18 @@ Proof.
   intros base Γ' u m B s' T U em e tt tu d'.
   pose proof (mvs := normal_ctx_move_sym (typing_wf_local tt) em.1).
   remember (PCUICDeepNormal.nj_neutral Γ' u m B s') as j eqn:ej.
-  revert B ej.
-  induction d'; intros B0 ej; try discriminate ej.
+  revert B s' ej.
+  induction d'; intros B0 s0 ej; try discriminate ej.
   all: injection ej as ? ? ? ? ?; subst.
   all: try solve [exact (base _ _ _ _ _ _ _ em e tt tu ltac:(econstructor; eassumption) I)].
+  1:{ (* a lowering (note 44): the chain ends with a lower *)
+    destruct (IHd' _ _ eq_refl) as [en ch]. split; [exact en|].
+    pose proof (ComputationalCertification.computational_derivation_certification
+      wfΣ hNorm hInj hHeads d' _ tu) as [_ [tA _]].
+    destruct (inversion_tUp tA) as [hI [w l]].
+    exact (chain_trans ch (chain_move mvs (chain_lower hI w l (chain_nil Σ _ _)))). }
   rename d'1 into dn, d'2 into drt.
-  destruct (IHd'1 _ eq_refl) as [en ch]. split; [exact en|].
+  destruct (IHd'1 _ _ eq_refl) as [en ch]. split; [exact en|].
   pose proof (ComputationalCertification.computational_derivation_certification
     wfΣ hNorm hInj hHeads dn _ tu) as [_ [tA _]].
   pose proof (ComputationalCertification.computation_type_red_sound
@@ -4872,7 +4896,7 @@ Qed.
 Theorem erasure_normal_determinism j (h : normal_derivation Σ j) : erasure_property j.
 Proof.
   induction h.
-  all: try first [ solve [eapply args_nil_erasure; eassumption] | solve [eapply args_ass_erasure; eassumption] | solve [eapply args_def_erasure; eassumption] | solve [eapply context_nil_erasure; eassumption] | solve [eapply context_assum_erasure; eassumption] | solve [eapply context_def_erasure; eassumption] | solve [eapply prims_nil_erasure; eassumption] | solve [eapply prims_cons_erasure; eassumption] | solve [eapply branches_nil_erasure; eassumption] | solve [eapply branches_cons_erasure; eassumption] | solve [eapply mfix_nil_erasure; eassumption] | solve [eapply mfix_cons_erasure; eassumption] | solve [eapply whnf_ne_erasure; eassumption] | solve [eapply whnf_up_ne_erasure; eassumption] | solve [eapply whnf_value_erasure; eassumption] | solve [eapply whnf_cofix_app_erasure; eassumption] | solve [eapply red_refl_erasure; eassumption] | solve [eapply red_step_erasure; eassumption] | solve [eapply red_whnf_erasure; eassumption] | solve [eapply red_type_erasure; eassumption] | solve [eapply red_term_erasure; eassumption] | solve [eapply beta_keeps; eassumption] | solve [eapply zeta_keeps; eassumption] | solve [eapply rel_keeps; eassumption] | solve [eapply delta_keeps; eassumption] | solve [eapply up_refl_keeps; eassumption] | solve [eapply up_up_keeps; eassumption] | solve [eapply up_prod_keeps; eassumption] | solve [eapply step_up_keeps; eassumption] | solve [eapply step_app_keeps; eassumption] | solve [eapply cofix_proj_keeps; eassumption] | solve [eapply proj_keeps; eassumption] | solve [eapply step_proj_keeps; eassumption] | solve [eapply iota_keeps; eassumption] | solve [eapply step_case_keeps; eassumption] | solve [eapply fix_keeps; eassumption] | solve [eapply fix_arg_keeps; eassumption] | solve [eapply quot_lift_keeps; eassumption] | solve [eapply quot_lift_arg_keeps; eassumption] | solve [eapply quot_ind_keeps; eassumption] | solve [eapply iota_irrel_keeps; eassumption] | solve [eapply rel_whne_erasure; eassumption] | solve [eapply const_whne_erasure; eassumption] | solve [eapply app_whne_erasure; eassumption] | solve [eapply case_whne_erasure; eassumption] | solve [eapply case_irrel_whne_erasure; eassumption] | solve [eapply case_empty_whne_erasure; eassumption] | solve [eapply proj_whne_erasure; eassumption] | solve [eapply fix_undef_whne_erasure; eassumption] | solve [eapply fix_short_whne_erasure; eassumption] | solve [eapply fix_stuck_whne_erasure; eassumption] | solve [eapply fix_irrel_whne_erasure; eassumption] | solve [eapply quot_lift_stuck_whne_erasure; eassumption] | solve [eapply quot_lift_irrel_whne_erasure; eassumption] | solve [eapply quot_ind_whne_erasure; eassumption] | solve [eapply type_red_erasure; eassumption] | solve [eapply type_sort_erasure; eassumption] | solve [eapply type_up_erasure; eassumption] | solve [eapply type_neutral_erasure; eassumption] | solve [eapply type_ind_erasure; eassumption] | solve [eapply type_prod_erasure; eassumption] | solve [eapply normal_sort_erasure; eassumption] | solve [eapply normal_ind_erasure; eassumption] | solve [eapply normal_prod_erasure; eassumption] | solve [eapply normal_up_erasure; eassumption] | solve [eapply normal_fun_erasure; eassumption] | solve [eapply normal_construct_erasure; eassumption] | solve [eapply normal_record_erasure; eassumption] | solve [eapply normal_prim_int_erasure; eassumption] | solve [eapply normal_prim_float_erasure; eassumption] | solve [eapply normal_prim_string_erasure; eassumption] | solve [eapply normal_prim_array_erasure; eassumption] | solve [eapply normal_cofix_erasure; eassumption] | solve [eapply normal_neutral_erasure; eassumption] | solve [eapply normal_at_up_erasure; eassumption] | solve [eapply normal_red_erasure; eassumption] | solve [eapply normal_proof_erasure; eassumption] | solve [eapply neutral_rel_erasure; eassumption] | solve [eapply neutral_const_erasure; eassumption] | solve [eapply neutral_red_erasure; eassumption] | solve [eapply neutral_app_erasure; eassumption] | solve [eapply neutral_proj_erasure; eassumption] | solve [eapply neutral_case_erasure; eassumption] | solve [eapply neutral_case_irrel_erasure; eassumption] | solve [eapply neutral_case_empty_erasure; eassumption] | solve [eapply neutral_fix_erasure; eassumption] | solve [eapply spine_nil_erasure; eassumption] | solve [eapply spine_cons_erasure; eassumption] ].
+  all: try first [ solve [eapply args_nil_erasure; eassumption] | solve [eapply args_ass_erasure; eassumption] | solve [eapply args_def_erasure; eassumption] | solve [eapply context_nil_erasure; eassumption] | solve [eapply context_assum_erasure; eassumption] | solve [eapply context_def_erasure; eassumption] | solve [eapply prims_nil_erasure; eassumption] | solve [eapply prims_cons_erasure; eassumption] | solve [eapply branches_nil_erasure; eassumption] | solve [eapply branches_cons_erasure; eassumption] | solve [eapply mfix_nil_erasure; eassumption] | solve [eapply mfix_cons_erasure; eassumption] | solve [eapply whnf_ne_erasure; eassumption] | solve [eapply whnf_up_ne_erasure; eassumption] | solve [eapply whnf_value_erasure; eassumption] | solve [eapply whnf_cofix_app_erasure; eassumption] | solve [eapply red_refl_erasure; eassumption] | solve [eapply red_step_erasure; eassumption] | solve [eapply red_whnf_erasure; eassumption] | solve [eapply red_type_erasure; eassumption] | solve [eapply red_term_erasure; eassumption] | solve [eapply beta_keeps; eassumption] | solve [eapply zeta_keeps; eassumption] | solve [eapply rel_keeps; eassumption] | solve [eapply delta_keeps; eassumption] | solve [eapply up_refl_keeps; eassumption] | solve [eapply up_up_keeps; eassumption] | solve [eapply up_prod_keeps; eassumption] | solve [eapply step_up_keeps; eassumption] | solve [eapply step_app_keeps; eassumption] | solve [eapply cofix_proj_keeps; eassumption] | solve [eapply proj_keeps; eassumption] | solve [eapply step_proj_keeps; eassumption] | solve [eapply iota_keeps; eassumption] | solve [eapply step_case_keeps; eassumption] | solve [eapply fix_keeps; eassumption] | solve [eapply fix_arg_keeps; eassumption] | solve [eapply quot_lift_keeps; eassumption] | solve [eapply quot_lift_arg_keeps; eassumption] | solve [eapply quot_ind_keeps; eassumption] | solve [eapply iota_irrel_keeps; eassumption] | solve [eapply rel_whne_erasure; eassumption] | solve [eapply const_whne_erasure; eassumption] | solve [eapply app_whne_erasure; eassumption] | solve [eapply case_whne_erasure; eassumption] | solve [eapply case_irrel_whne_erasure; eassumption] | solve [eapply case_empty_whne_erasure; eassumption] | solve [eapply proj_whne_erasure; eassumption] | solve [eapply fix_undef_whne_erasure; eassumption] | solve [eapply fix_short_whne_erasure; eassumption] | solve [eapply fix_stuck_whne_erasure; eassumption] | solve [eapply fix_irrel_whne_erasure; eassumption] | solve [eapply quot_lift_stuck_whne_erasure; eassumption] | solve [eapply quot_lift_irrel_whne_erasure; eassumption] | solve [eapply quot_ind_whne_erasure; eassumption] | solve [eapply type_red_erasure; eassumption] | solve [eapply type_sort_erasure; eassumption] | solve [eapply type_up_erasure; eassumption] | solve [eapply type_neutral_erasure; eassumption] | solve [eapply type_ind_erasure; eassumption] | solve [eapply type_prod_erasure; eassumption] | solve [eapply normal_sort_erasure; eassumption] | solve [eapply normal_ind_erasure; eassumption] | solve [eapply normal_prod_erasure; eassumption] | solve [eapply normal_up_erasure; eassumption] | solve [eapply normal_fun_erasure; eassumption] | solve [eapply normal_construct_erasure; eassumption] | solve [eapply normal_record_erasure; eassumption] | solve [eapply normal_prim_int_erasure; eassumption] | solve [eapply normal_prim_float_erasure; eassumption] | solve [eapply normal_prim_string_erasure; eassumption] | solve [eapply normal_prim_array_erasure; eassumption] | solve [eapply normal_cofix_erasure; eassumption] | solve [eapply normal_neutral_erasure; eassumption] | solve [eapply normal_at_up_erasure; eassumption] | solve [eapply normal_red_erasure; eassumption] | solve [eapply normal_proof_erasure; eassumption] | solve [eapply neutral_rel_erasure; eassumption] | solve [eapply neutral_const_erasure; eassumption] | solve [eapply neutral_red_erasure; eassumption] | solve [eapply neutral_lower_erasure; eassumption] | solve [eapply neutral_app_erasure; eassumption] | solve [eapply neutral_proj_erasure; eassumption] | solve [eapply neutral_case_erasure; eassumption] | solve [eapply neutral_case_irrel_erasure; eassumption] | solve [eapply neutral_case_empty_erasure; eassumption] | solve [eapply neutral_fix_erasure; eassumption] | solve [eapply spine_nil_erasure; eassumption] | solve [eapply spine_cons_erasure; eassumption] ].
   all: try solve [apply whnf_value_erasure; reflexivity].
   all: first [ solve [eapply neutral_case_empty_erasure; try eassumption; econstructor; eassumption]
     | solve [first [eapply neutral_proj_erasure | eapply neutral_case_erasure

@@ -1861,6 +1861,7 @@ Proof.
       apply (f_equal head) in em; rw head_mkApps in em;
       cbn in em; discriminate em).
   - reflexivity.
+  - exact IHh.
   - exact IHh1.
 Qed.
 
@@ -1879,6 +1880,7 @@ Proof.
       apply (f_equal head) in em; rw head_mkApps in em;
       cbn in em; discriminate em).
   - reflexivity.
+  - exact IHh.
   - exact IHh1.
 Qed.
 
@@ -1970,6 +1972,7 @@ Proof.
     apply (f_equal head) in em. rw head_mkApps in em. cbn in em.
     rw (head_tapp (mk_app_annot na sA sB t1_1 t1_2 t1_4) t1_3) in em.
     rw -em in hf. discriminate hf.
+  - exact IHh.
   - exact IHh1.
 Qed.
 
@@ -2018,6 +2021,7 @@ Proof.
       apply (f_equal head) in em; rw head_mkApps in em;
       cbn in em; discriminate em).
   - exists nparams, nc. reflexivity.
+  - exact IHh.
   - exact IHh1.
 Qed.
 
@@ -2214,6 +2218,7 @@ Proof.
     unfold isFixApp in e. rw he in e. discriminate e.
   - apply mkApps_notApp_inj in he as [eh _]; [|reflexivity|reflexivity].
     noconf eh. exists nds, nargs. reflexivity.
+  - exact (IHh _ _ _ he).
   - exact (IHh1 _ _ _ he).
 Qed.
 
@@ -2274,6 +2279,7 @@ Proof.
     exact (relevance_absurd hd (ic_declared d) hr (ic_relevance d)).
   - intros md id hd hr. exfalso.
     exact (relevance_absurd hd d hr e0).
+  - exact IHh.
   - exact IHh1.
 Qed.
 
@@ -2296,11 +2302,11 @@ Proof.
   destruct (normal_derivation_neutral_case_relevant _ h' _ _ hd hr)
     as (nparams' & nctx' & nret' & nbs' & nc' & ->).
   destruct (normal_derivation_neutral_case_inv wfΣ hd hr h)
-    as (ci0 & p0 & c0 & brs0 & md0 & id0 & si0 & sI0 & nI0 & Tc0 & nTc0 &
+    as (ci0 & p0 & c0 & brs0 & md0 & id0 & si0 & sI0 & nI0 & Tc0 & nTc0 & ?s_nTc0 &
         he0 & _ & _ & _ & _ & _ & hd0 & _ & _ & _ & _ &
         hargs0 & hctx0 & hret0 & hbr0 & hc0 & _ & _ & _).
   destruct (normal_derivation_neutral_case_inv wfΣ hd hr h')
-    as (ci1 & p1 & c1 & brs1 & md1 & id1 & si1 & sI1 & nI1 & Tc1 & nTc1 &
+    as (ci1 & p1 & c1 & brs1 & md1 & id1 & si1 & sI1 & nI1 & Tc1 & nTc1 & ?s_nTc1 &
         he1 & _ & _ & _ & _ & _ & hd1 & _ & _ & _ & _ &
         hargs1 & hctx1 & hret1 & hbr1 & hc1 & _ & _ & _).
   noconf he0. noconf he1.
@@ -2346,6 +2352,7 @@ Proof.
     pose proof (ic_one_branch d) as eb. discriminate eb.
   - intros md id hd hctors hr.
     exists nparams, nctx, nret, nc. reflexivity.
+  - exact IHh.
   - exact IHh1.
 Qed.
 
@@ -2364,10 +2371,10 @@ Proof.
   destruct (normal_derivation_neutral_case_empty _ h' _ _ hd hctors hr)
     as (nparams' & nctx' & nret' & nc' & ->).
   destruct (normal_derivation_neutral_case_empty_inv wfΣ hd hr h)
-    as (ci0 & p0 & c0 & md0 & id0 & nI0 & he0 & _ & _ & _ & _ & _ &
+    as (ci0 & p0 & c0 & md0 & id0 & nI0 & ?s_nI0 & he0 & _ & _ & _ & _ & _ &
         hd0 & _ & _ & _ & _ & hargs0 & hctx0 & hret0 & hc0).
   destruct (normal_derivation_neutral_case_empty_inv wfΣ hd hr h')
-    as (ci1 & p1 & c1 & md1 & id1 & nI1 & he1 & _ & _ & _ & _ & _ &
+    as (ci1 & p1 & c1 & md1 & id1 & nI1 & ?s_nI1 & he1 & _ & _ & _ & _ & _ &
         hd1 & _ & _ & _ & _ & hargs1 & hctx1 & hret1 & hc1).
   noconf he0. noconf he1.
   destruct hc0 as [hreturn0 hnormal0].
@@ -2410,6 +2417,7 @@ Proof.
     exists nparams, nctx, nret, nbs, nc, nl, nr. reflexivity.
   - intro d'. exfalso.
     pose proof (ic_one_branch d') as eb. discriminate eb.
+  - exact IHh.
   - exact IHh1.
 Qed.
 
@@ -2427,10 +2435,10 @@ Proof.
   destruct (normal_derivation_neutral_case_irrel _ h' d)
     as (nparams' & nctx' & nret' & nbs' & nc' & nl' & nr' & ->).
   destruct (normal_derivation_neutral_case_irrel_inv h)
-    as (ci0 & p0 & c0 & brs0 & d0 & nI0 & he0 & _ & _ & _ & _ & _ &
+    as (ci0 & p0 & c0 & brs0 & d0 & nI0 & ?s_nI0 & he0 & _ & _ & _ & _ & _ &
         hleft0 & hright0 & _ & _ & hargs0 & hctx0 & hret0 & hbr0 & hc0).
   destruct (normal_derivation_neutral_case_irrel_inv h')
-    as (ci1 & p1 & c1 & brs1 & d1 & nI1 & he1 & _ & _ & _ & _ & _ &
+    as (ci1 & p1 & c1 & brs1 & d1 & nI1 & ?s_nI1 & he1 & _ & _ & _ & _ & _ &
         hleft1 & hright1 & _ & _ & hargs1 & hctx1 & hret1 & hbr1 & hc1).
   noconf he0. noconf he1.
   destruct (ic_components_unique d0 d1) as [[[emd eid] ecd] ebr].
@@ -2500,6 +2508,7 @@ Proof.
   - intros m B s' hm.
     eapply (neutral_fix_unique htype hterm);
       [eapply dn_neutral_fix; eassumption|exact hm].
+  - intros m B s'' hm. exact (IHh _ _ _ hm).
   - intros m B s' hm. exact (IHh1 _ _ _ hm).
 Qed.
 
@@ -3097,6 +3106,114 @@ Proof.
   congruence.
 Qed.
 
+(** * Neutral types up to one lowering
+
+    A neutral read at a stuck lift of an inductive [tUp s s' (tInd ..)] is also
+    read at the inductive itself ([dn_neutral_lower], TO_REVIEW note 44), so
+    two readings of one neutral have types that weak head reduce to terms
+    equal up to that one lift. *)
+Definition strip_ind_up (t : term) : term :=
+  match t with
+  | tUp _ _ (tInd i u args) => tInd i u args
+  | _ => t
+  end.
+
+Definition neutral_types_related Γ (A B : term) : Type :=
+  ∑ C D, whred Σ Γ A C × whred Σ Γ B D × strip_ind_up C = strip_ind_up D.
+
+Lemma neutral_types_related_of_joinable {Γ A B} :
+  whred_joinable Γ A B -> neutral_types_related Γ A B.
+Proof. intros [C [h1 h2]]. exists C, C. repeat split; assumption. Qed.
+
+Lemma neutral_types_related_refl {Γ A} : neutral_types_related Γ A A.
+Proof. apply neutral_types_related_of_joinable, whred_joinable_refl. Qed.
+
+Lemma neutral_types_related_sym {Γ A B} :
+  neutral_types_related Γ A B -> neutral_types_related Γ B A.
+Proof. intros (C & D & h1 & h2 & e). exists D, C. repeat split; auto. Qed.
+
+Lemma red_from_up_ind {Γ s s' i u args X} :
+  whred Σ Γ (tUp s s' (tInd i u args)) X ->
+  (X = tUp s s' (tInd i u args)) + (X = tInd i u args).
+Proof.
+  intro h. depelim h; [left; reflexivity|right].
+  depelim h1;
+    try solve [exfalso; pose proof (step_not_value_former _ _ _ h1) as hv;
+      discriminate hv].
+  all: try solve [exfalso; apply (f_equal head) in H; rw head_mkApps in H;
+    discriminate H].
+  exact (red_from_value_former _ (tInd i u args) _ eq_refl h2).
+Qed.
+
+Lemma strip_ind_up_cases t :
+  (∑ a b i u args, t = tUp a b (tInd i u args)) + (strip_ind_up t = t).
+Proof.
+  destruct t; try (right; reflexivity).
+  destruct t; try (right; reflexivity).
+  left. do 5 eexists. reflexivity.
+Qed.
+
+Lemma strip_ind_up_red {Γ C D X} :
+  strip_ind_up C = strip_ind_up D -> whred Σ Γ D X ->
+  ∑ C', whred Σ Γ C C' × strip_ind_up C' = strip_ind_up X.
+Proof.
+  intros e r.
+  destruct (strip_ind_up_cases D) as [(a & b & i & u & args & ->)|eD].
+  - exists C. split; [apply dn_red_refl|].
+    destruct (red_from_up_ind r) as [->| ->]; exact e.
+  - rw eD in e.
+    destruct (strip_ind_up_cases C) as [(a & b & i & u & args & ->)|eC].
+    + cbn in e. subst D.
+      rw (red_from_value_former _ (tInd i u args) _ eq_refl r).
+      exists (tUp a b (tInd i u args)). split; [apply dn_red_refl|reflexivity].
+    + rw eC in e. subst D. exists X. split; [exact r|reflexivity].
+Qed.
+
+Lemma neutral_types_related_red_r {Γ A B B'} :
+  whred Σ Γ B B' -> neutral_types_related Γ A B -> neutral_types_related Γ A B'.
+Proof.
+  intros r (C & D & h1 & h2 & e).
+  destruct (whred_prefix h2 r) as [hDB'|hB'D].
+  - destruct (strip_ind_up_red e hDB') as (C' & hC & e').
+    exists C', B'. repeat split; [exact (whred_trans h1 hC)|apply dn_red_refl|exact e'].
+  - exists C, D. repeat split; assumption.
+Qed.
+
+Lemma neutral_types_related_red_l {Γ A A' B} :
+  whred Σ Γ A A' -> neutral_types_related Γ A B -> neutral_types_related Γ A' B.
+Proof.
+  intros r h. apply neutral_types_related_sym.
+  apply (neutral_types_related_red_r r). now apply neutral_types_related_sym.
+Qed.
+
+Lemma neutral_types_related_lower_l {Γ s s' i u args B} :
+  neutral_types_related Γ (tUp s s' (tInd i u args)) B ->
+  neutral_types_related Γ (tInd i u args) B.
+Proof.
+  intros (C & D & h1 & h2 & e). exists (tInd i u args), D.
+  repeat split; [apply dn_red_refl|exact h2|].
+  rw -e. destruct (red_from_up_ind h1) as [->| ->]; reflexivity.
+Qed.
+
+Lemma neutral_types_related_lower_r {Γ s s' i u args A} :
+  neutral_types_related Γ A (tUp s s' (tInd i u args)) ->
+  neutral_types_related Γ A (tInd i u args).
+Proof.
+  intros h. apply neutral_types_related_sym, (neutral_types_related_lower_l (s := s) (s' := s')).
+  now apply neutral_types_related_sym.
+Qed.
+
+(** Two value formers other than an inductive under no lift are related only
+    when equal; a weak head normal type of a neutral is read this way. *)
+Lemma neutral_types_related_value_former {Γ A B} :
+  neutral_types_related Γ A B ->
+  value_former A = true -> value_former B = true -> A = B.
+Proof.
+  intros (C & D & h1 & h2 & e) hA hB.
+  rw (red_from_value_former _ _ _ hA h1) (red_from_value_former _ _ _ hB h2) in e.
+  destruct A; try discriminate hA; destruct B; try discriminate hB; exact e.
+Qed.
+
 Definition determinism_property (j : normalization_judgment) : Type :=
   match j with
   | nj_step Γ t _ => whnf Σ Γ t -> False
@@ -3129,7 +3246,7 @@ Definition determinism_property (j : normalization_judgment) : Type :=
           normal_form_eqb Σ nA mA = true × normal_sort_eqb Σ s s' = true)
   | nj_neutral Γ t n A _ =>
       forall m B s', deep_neutral Σ Γ t m B s' ->
-        normal_form_eqb Σ n m = true × whred_joinable Γ A B
+        normal_form_eqb Σ n m = true × neutral_types_related Γ A B
   | nj_spine Γ h T args n U =>
       forall m V, deep_spine Σ Γ h T args m V ->
         normal_form_eqb Σ n m = true × whred_joinable Γ U V
@@ -3277,6 +3394,16 @@ Fixpoint up_core_sort (W : term) : option sort :=
   | tSort r => Some r
   | _ => None
   end.
+
+(** A term reducing to a chain of lifts over a sort is not a lift of an
+    inductive. *)
+Lemma strip_ind_up_core_sort {Γ C W r} :
+  whred Σ Γ C W -> up_core_sort W = Some r -> strip_ind_up C = C.
+Proof.
+  intros h e. destruct (strip_ind_up_cases C) as [(a & b & i & u & args & ->)|eC];
+    [|exact eC].
+  destruct (red_from_up_ind h) as [->| ->]; cbn in e; discriminate e.
+Qed.
 
 (** A weak head normal type whose normal form is a sort up to lifts is a
     chain of lifts over that sort, and takes no step (TO_REVIEW 1.12,
@@ -3551,21 +3678,28 @@ Proof.
       try (pose proof (whne_not_value_former _ _ h1) as hv;
         discriminate hv);
       try (exfalso; exact (whne_not_up _ _ _ _ h1)).
-      destruct (IHh2 _ _ _ hm2) as [en [C [hC1 hC2]]].
+      destruct (IHh2 _ _ _ hm2) as [en (C & D & hC1 & hC2 & eCD)].
       split; [exact en|].
       (* both inferred types reduce to whnfs that are chains of lifts over a
          sort; neither takes a step, so they are the same term *)
       depelim h3. depelim h3_1.
       depelim hm3. depelim hm3_1.
-      assert (toC : forall X W n S u s, whnf Σ Γ W ->
+      assert (toC : forall X C W n S u s, whnf Σ Γ W ->
         deep_type_whnf Σ Γ W n S -> normal_type_el_eqb Σ u (nfSort s) S n = true ->
         whred Σ Γ X C -> whred Σ Γ X W -> whred Σ Γ C W).
-      { intros X W n0 S1 u1 s1 hw hd he hXC hXW.
+      { intros X C0 W n0 S1 u1 s1 hw hd he hXC hXW.
         destruct (whred_prefix wfΣ hXC hXW) as [hCW|hWC]; [exact hCW|].
         unfold whred in hWC. depelim hWC; [apply dn_red_refl|].
         exfalso. eapply type_whnf_sort_el_no_step; eassumption. }
-      pose proof (toC _ _ _ _ _ _ h3_1_2 h3_2 e hC1 h3_1_1) as hCW.
-      pose proof (toC _ _ _ _ _ _ hm3_1_2 hm3_2 e0 hC2 hm3_1_1) as hCW0.
+      pose proof (toC _ _ _ _ _ _ _ h3_1_2 h3_2 e hC1 h3_1_1) as hCW.
+      pose proof (toC _ _ _ _ _ _ _ hm3_1_2 hm3_2 e0 hC2 hm3_1_1) as hCW0.
+      (* both reducts reach chains of lifts over a sort, so neither is a lift
+         of an inductive and the two are equal *)
+      assert (C = D) as <-.
+      { destruct (type_whnf_sort_el_core h3_2 e) as [r0 [er0 _]].
+        destruct (type_whnf_sort_el_core hm3_2 e0) as [r1 [er1 _]].
+        rw (strip_ind_up_core_sort hCW er0) (strip_ind_up_core_sort hCW0 er1) in eCD.
+        exact eCD. }
       assert (eW : A'0 = A'2).
       { destruct (whred_prefix wfΣ hCW hCW0) as [h'|h']; unfold whred in h';
           depelim h'; try reflexivity; exfalso.
@@ -3957,11 +4091,13 @@ Proof.
         match goal with
         | hx : nth_error Γ i = Some ?d |- _ => rw e in hx; noconf hx
         end.
-        split; [apply normal_form_eqb_refl|apply whred_joinable_refl].
+        split; [apply normal_form_eqb_refl|apply neutral_types_related_refl].
       - exfalso. head_absurd.
+      - destruct (IHhm _ _ _ eq_refl) as [en ej].
+        split; [exact en|]. exact (neutral_types_related_lower_r ej).
       - destruct (IHhm1 _ _ _ eq_refl) as [en ej].
         split; [exact en|].
-        depelim hm2. exact (whred_joinable_red_r wfΣ hm2_1 ej). }
+        depelim hm2. exact (neutral_types_related_red_r wfΣ hm2_1 ej). }
   1:{ intros m B s' hm. unfold deep_neutral in hm.
       remember (nj_neutral Γ (tConst c u) m B s') as j' eqn:ej' in hm.
       revert m B s' ej'.
@@ -3969,26 +4105,27 @@ Proof.
       - pose proof d as dg. pose proof d0 as dg0.
         unshelve eapply declared_constant_to_gen in dg, dg0; tea.
         rw (declared_constant_inj _ _ dg dg0).
-        split; [apply normal_form_eqb_refl|apply whred_joinable_refl].
+        split; [apply normal_form_eqb_refl|apply neutral_types_related_refl].
       - exfalso. head_absurd.
+      - destruct (IHhm _ _ _ eq_refl) as [en ej].
+        split; [exact en|]. exact (neutral_types_related_lower_r ej).
       - destruct (IHhm1 _ _ _ eq_refl) as [en ej].
         split; [exact en|].
-        depelim hm2. exact (whred_joinable_red_r wfΣ hm2_1 ej). }
+        depelim hm2. exact (neutral_types_related_red_r wfΣ hm2_1 ej). }
   1:{ intros m B0 s' hm. unfold deep_neutral in hm.
       remember (nj_neutral Γ (tApp na sA sB A B f a) m B0 s')
         as j' eqn:ej' in hm.
       revert m B0 s' ej'.
       induction hm; intros m2 B2 sB2 ej'; noconf ej'.
-      - destruct (IHh2 _ _ _ hm2) as [ef [C [r1 r2]]].
+      - destruct (IHh2 _ _ _ hm2) as [ef ej].
         destruct (IHh3 _ _ hm3) as [ea _].
         destruct (IHh4 _ _ hm4) as [eb _].
         destruct (fst IHh5 _ _ _ hm5) as [earg _].
         (* both heads' types are products, which do not reduce, so the two
            products, hence the two result types, are the same term *)
-        pose proof (red_from_value_former Γ (tProd na' sA' sB' A' B') C eq_refl r1) as same1.
-        pose proof (red_from_value_former Γ (tProd na'0 sA'0 sB'0 A'0 B'0) C eq_refl r2) as same2.
-        rw same1 in same2. noconf same2.
-        split; [|apply whred_joinable_refl].
+        pose proof (neutral_types_related_value_former ej eq_refl eq_refl) as same.
+        noconf same.
+        split; [|apply neutral_types_related_refl].
         cbn [normal_form_eqb].
         rw !eqb_refl ?normal_sort_eqb_refl ef (normal_form_eqb_el _ _ _ _ _ ea (normal_sort_eqb_refl _ _)) (normal_form_eqb_el _ _ _ _ _ eb (normal_sort_eqb_refl _ _)) earg.
         reflexivity.
@@ -3996,9 +4133,11 @@ Proof.
         rw (head_tapp (mk_app_annot na sA sB A B a) f)
           head_mkApps in H.
         unfold isFixApp in e. rw H in e. discriminate e.
+      - destruct (IHhm _ _ _ eq_refl) as [en ej].
+        split; [exact en|]. exact (neutral_types_related_lower_r ej).
       - destruct (IHhm1 _ _ _ eq_refl) as [en ej].
         split; [exact en|].
-        depelim hm2. exact (whred_joinable_red_r wfΣ hm2_1 ej). }
+        depelim hm2. exact (neutral_types_related_red_r wfΣ hm2_1 ej). }
   1:{ intros m B s' hm. unfold deep_neutral in hm.
       remember (nj_neutral Γ (tProj p u params s c) m B s')
         as j' eqn:ej' in hm.
@@ -4009,19 +4148,20 @@ Proof.
         destruct (declared_projection_inj dg dg0)
           as [<- [<- [<- <-]]].
         pose proof (IHh3 _ hm3) as eparams.
-        destruct (IHh4 _ _ _ hm4) as [ec [C [r1 r2]]].
-        pose proof (red_from_value_former Γ (tInd (proj_ind p) u' args) C eq_refl r1) as same1.
-        pose proof (red_from_value_former Γ (tInd (proj_ind p) u'0 args0) C eq_refl r2) as same2.
-        rw same1 in same2. noconf same2.
-        split; [|apply whred_joinable_refl].
+        destruct (IHh4 _ _ _ hm4) as [ec ej].
+        pose proof (neutral_types_related_value_former ej eq_refl eq_refl) as same.
+        noconf same.
+        split; [|apply neutral_types_related_refl].
         cbn [normal_form_eqb].
         rw !eqb_refl ?normal_sort_eqb_refl
           (normal_form_eqb_refl _ (normal_instance u)) eparams ec.
         reflexivity.
       - exfalso. head_absurd.
+      - destruct (IHhm _ _ _ eq_refl) as [en ej].
+        split; [exact en|]. exact (neutral_types_related_lower_r ej).
       - destruct (IHhm1 _ _ _ eq_refl) as [en ej].
         split; [exact en|].
-        depelim hm2. exact (whred_joinable_red_r wfΣ hm2_1 ej). }
+        depelim hm2. exact (neutral_types_related_red_r wfΣ hm2_1 ej). }
   1:{ intros m B s' hm. unfold deep_neutral in hm.
       remember (nj_neutral Γ (tCase ci p c brs) m B s')
         as j' eqn:ej' in hm.
@@ -4035,7 +4175,7 @@ Proof.
         destruct (IHh4 _ _ hm4) as [er _].
         pose proof (IHh5 _ hm5) as ebs.
         destruct (IHh7 _ _ _ hm7) as [escr _].
-        split; [|apply whred_joinable_refl].
+        split; [|apply neutral_types_related_refl].
         cbn [normal_form_eqb list_el_gen].
         rw !eqb_refl ?normal_sort_eqb_refl
           (normal_form_eqb_refl _ (normal_instance (puinst p)))
@@ -4051,9 +4191,11 @@ Proof.
         destruct (declared_inductive_inj dg dg0) as [_ ->].
         congruence.
       - exfalso. head_absurd.
+      - destruct (IHhm _ _ _ eq_refl) as [en ej].
+        split; [exact en|]. exact (neutral_types_related_lower_r ej).
       - destruct (IHhm1 _ _ _ eq_refl) as [en ej].
         split; [exact en|].
-        depelim hm2. exact (whred_joinable_red_r wfΣ hm2_1 ej). }
+        depelim hm2. exact (neutral_types_related_red_r wfΣ hm2_1 ej). }
   1:{ intros m B s' hm. unfold deep_neutral in hm.
       remember (nj_neutral Γ (tCase ci p c brs) m B s')
         as j' eqn:ej' in hm.
@@ -4078,7 +4220,7 @@ Proof.
         pose proof (IHh6 _ hm6) as ebs.
         pose proof (fst (fst IHh7 _ _ _ hm7)) as escr.
         rw emd eid.
-        split; [|apply whred_joinable_refl].
+        split; [|apply neutral_types_related_refl].
         cbn [normal_form_eqb list_el_gen].
         rw !eqb_refl ?normal_sort_eqb_refl
           (normal_form_eqb_refl _ (normal_instance (puinst p)))
@@ -4087,9 +4229,11 @@ Proof.
       - exfalso. pose proof (ic_one_branch d) as eb.
         congruence.
       - exfalso. head_absurd.
+      - destruct (IHhm _ _ _ eq_refl) as [en ej].
+        split; [exact en|]. exact (neutral_types_related_lower_r ej).
       - destruct (IHhm1 _ _ _ eq_refl) as [en ej].
         split; [exact en|].
-        depelim hm2. exact (whred_joinable_red_r wfΣ hm2_1 ej). }
+        depelim hm2. exact (neutral_types_related_red_r wfΣ hm2_1 ej). }
   1:{ intros m B s' hm. unfold deep_neutral in hm.
       remember (nj_neutral Γ (tCase ci p c []) m B s')
         as j' eqn:ej' in hm.
@@ -4106,16 +4250,18 @@ Proof.
         pose proof (IHh2 _ hm2) as ecx.
         destruct (IHh3 _ _ hm3) as [eret _].
         destruct (fst IHh4 _ _ _ hm4) as [escr _].
-        split; [|apply whred_joinable_refl].
+        split; [|apply neutral_types_related_refl].
         cbn [normal_form_eqb list_el_gen].
         rw !eqb_refl ?normal_sort_eqb_refl
           (normal_form_eqb_refl _ (normal_instance (puinst p)))
           ep ecx (normal_form_eqb_el _ _ _ _ _ eret (normal_sort_eqb_refl _ _)) escr.
         reflexivity.
       - exfalso. head_absurd.
+      - destruct (IHhm _ _ _ eq_refl) as [en ej].
+        split; [exact en|]. exact (neutral_types_related_lower_r ej).
       - destruct (IHhm1 _ _ _ eq_refl) as [en ej].
         split; [exact en|].
-        depelim hm2. exact (whred_joinable_red_r wfΣ hm2_1 ej). }
+        depelim hm2. exact (neutral_types_related_red_r wfΣ hm2_1 ej). }
   1:{ intros m B s' hm. unfold deep_neutral in hm.
       remember (nj_neutral Γ (mkApps (tFix mfix idx) args) m B s')
         as j' eqn:ej' in hm.
@@ -4131,16 +4277,21 @@ Proof.
         noconf he. subst args0. rw e in e0. noconf e0.
         pose proof (IHh2 _ hm2) as eds.
         destruct (IHh3 _ _ hm3) as [ens ej].
-        split; [|exact ej].
+        split; [|exact (neutral_types_related_of_joinable ej)].
         cbn [normal_form_eqb]. rw !eqb_refl eds ens.
         reflexivity.
+      - destruct (IHhm _ _ _ eq_refl) as [en ej].
+        split; [exact en|]. exact (neutral_types_related_lower_r ej).
       - destruct (IHhm1 _ _ _ eq_refl) as [en ej].
         split; [exact en|].
-        depelim hm2. exact (whred_joinable_red_r wfΣ hm2_1 ej). }
+        depelim hm2. exact (neutral_types_related_red_r wfΣ hm2_1 ej). }
+  1:{ intros m B s'' hm.
+      destruct (IHh _ _ _ hm) as [en ej].
+      split; [exact en|]. exact (neutral_types_related_lower_l ej). }
   1:{ intros m B s' hm.
       destruct (IHh1 _ _ _ hm) as [en ej].
       split; [exact en|].
-      depelim h2. exact (whred_joinable_red_l wfΣ h2_1 ej). }
+      depelim h2. exact (neutral_types_related_red_l wfΣ h2_1 ej). }
   (* [dn_spine_nil]: the other walk on an empty list is the same rule, so the
      two results are the incoming type itself. *)
   1:{ intros m V hm. depelim hm.
