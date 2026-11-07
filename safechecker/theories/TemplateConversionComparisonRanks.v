@@ -334,6 +334,8 @@ Proof.
   - exfalso. destruct (mkApps_shape (tFix mfix idx) args) as [head|app].
     + rw head in same. discriminate same.
     + rw same in app. discriminate app.
+  - destruct (IHcert pr inst pars field_sort0 scrutinee same) as [nc [Tc [sc [child smaller]]]].
+    exists nc, Tc, sc, child. change (csize child < S (csize cert)). lia.
   - destruct (IHcert1 pr inst pars field_sort0 scrutinee same) as [nc [Tc [sc [child smaller]]]].
     exists nc, Tc, sc, child. change (csize child < S (csize cert1 + csize cert2)). lia.
 Qed.
