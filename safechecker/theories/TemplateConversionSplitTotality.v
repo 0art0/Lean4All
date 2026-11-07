@@ -11,10 +11,10 @@ From MetaRocq.SafeChecker Require Import TemplateConversionEnvironmentModel Temp
 From MetaRocq.Utils Require utils.
 From MetaRocq.Common Require config BasicAst Universes Reflect.
 From MetaRocq.PCUIC Require PCUICAst PCUICAstUtils PCUICTyping PCUICCumulativitySpec PCUICGlobalEnv PCUICCases PCUICConversionBoundary PCUICAnnotatedCumulTyping.
-From MetaRocq.PCUIC.Conversion Require PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction PCUICNormalComplete PCUICNormalSound.
+From MetaRocq.PCUIC.Conversion Require PCUICArityRaise PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction PCUICNormalComplete PCUICNormalSound.
 From MetaRocq.Template Require Ast.
 From MetaRocq.TemplatePCUIC Require PCUICToTemplate.
-From MetaRocq.SafeChecker Require TemplateConversion TemplateConversionPartial TemplateConversionPartialProofs TemplateConversionOrigins TemplateConversionComparisonRanks TemplateConversionTwoContexts TemplateConversionSplitValues TemplateConversionSplitTypes TemplateConversionSplitNeutrals TemplateSyntaxEquality PCUICSafeConversionComplete PCUICSafeConversionView PCUICSafeConversionAttemptProperties PCUICSafeConversionHeadProgress PCUICSafeConversionHeadComparison.
+From MetaRocq.SafeChecker Require TemplateConversion TemplateConversionPartial TemplateConversionPartialProofs TemplateConversionOrigins TemplateConversionComparisonRanks TemplateConversionTwoContexts TemplateConversionSplitValues TemplateConversionSplitTypes TemplateConversionSplitNeutrals TemplateConversionVerdicts TemplateSyntaxEquality PCUICSafeConversionComplete PCUICSafeConversionView PCUICSafeConversionAttemptProperties PCUICSafeConversionHeadProgress PCUICSafeConversionHeadComparison.
 From Equations Require Equations.
 From Stdlib Require ssreflect Logic.Eqdep_dec.
 (** A typing at a sort that is not SProp makes the typed type relevant. *)
@@ -1198,6 +1198,7 @@ Import utils.
 Import config BasicAst Universes.
 Import PCUICAst PCUICAstUtils PCUICTyping PCUICSize PCUICCumulativitySpec PCUICAnnotatedTypingBoundary PCUICAnnotatedTypingUnique PCUICAnnotatedCumulTyping PCUICConversionBoundary PCUICWfUniverses PCUICAlphaAdmissible PCUICAnnotatedSpine PCUICContextSubst PCUICClosedTyp PCUICLiftSubst PCUICSubstitution PCUICCases PCUICGlobalEnv PCUICCtxInst PCUICTelescopeWf.
 Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalSound PCUICNormalComparisonInduction PCUICNormalComplete PCUICComputationalNormalSound.
+Import PCUICArityRaise PCUICNormalSound.
 
 Import PCUICToTemplate.
 Import TemplateConversion TemplateConversionPartial TemplateConversionFoundations.TemplateConversionTranslation TemplateConversionFoundations.TemplateConversionContexts TemplateConversionOrigins.TemplateConversionTypeOrigins TemplateConversionHeadRanks.TemplateConversionRank TemplateConversionPartialProofs.TemplateConversionPartialOrder TemplateConversionPrincipalReaders.TemplateConversionPrincipalOrder PartialFixpointGraph TemplateConversionFoundations.TemplateConversionBlock TemplateConversionHeadRanks.TemplateConversionReaderPlan TemplateConversionFoundations.TemplateConversionInferenceSoundness TemplateConversionFoundations.TemplateConversionEnvironment TemplateConversionSimulations.TemplateConversionGlobalSoundness TemplateConversionSimulations.TemplateConversionSyntactic TemplateConversionFoundations.TemplateConversionVariables TemplateConversionFoundations.TemplateConversionCase TemplateConversionSimulations.TemplateConversionProjection TemplateConversionSimulations.TemplateConversionTelescope TemplateConversionPartialProofs.TemplateConversionPartialHeadProgress TemplateConversionPartialProofs.TemplateConversionPartialReaderProgress TemplateConversionPartialProofs.TemplateConversionPartialReduction TemplateConversionPartialProofs.TemplateConversionPartialGraph TemplateConversionVerdicts.TemplateConversionLocalModel TemplateConversionTwoContexts TemplateConversionOrigins.TemplateConversionTwoContextsGraph TemplateConversionSplitNeutrals.TemplateConversionTwoContextsReader TemplateConversionSplitTypes.TemplateConversionTwoContextsLocalModel TemplateConversionTwoContextsJoint TemplateConversionTwoContextsTotal.
@@ -1373,31 +1374,43 @@ Proof.
  end.
 Qed.
 
-Definition template_split_reader_complete Γ t : Type :=
- {X : term & typing Σ Γ t X * graph body
-   (split_local (request_infer (trans_local Γ) (trans t))) (Some (trans X))}.
-Definition template_split_sort_complete Γ A : Type :=
- {s : sort & typing Σ Γ A (tSort s) * graph body
-   (split_local (request_sort (trans_local Γ) (trans A))) (Some s)}.
+(** Readers up to elaboration (note 47). Inference reads the erasure of a
+    source term, so its answer is the type of some elaboration [t'] of the
+    term with the same erasure, and that type raises to every type of the
+    source term. *)
+Definition template_split_reader_complete Γ t T : Type :=
+ {t' : term & {X : term & (trans t' = trans t) * typing Σ Γ t' X * Raise Σ Γ X T *
+   graph body (split_local (request_infer (trans_local Γ) (trans t))) (Some (trans X))}}.
+Definition template_split_sort_complete Γ A s : Type :=
+ {A' : term & {k : sort & (trans A' = trans A) * typing Σ Γ A' (tSort k) *
+   leq_sort (global_ext_constraints Σ) k s *
+   graph body (split_local (request_sort (trans_local Γ) (trans A))) (Some k)}}.
+
+Lemma template_split_reader_same {Γ t T X} (typed : typing Σ Γ t T) (inferred : typing Σ Γ t X)
+ (read : graph body (split_local (request_infer (trans_local Γ) (trans t))) (Some (trans X))) :
+ template_split_reader_complete Γ t T.
+Proof.
+ exists t, X. split; [split; [split; [reflexivity|exact inferred]|]|exact read].
+ apply raise_chain, PCUICConversionChain.chain_sym.
+ exact (PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _ typed inferred).
+Qed.
 
 Lemma template_split_reader_sort {Γ A s} (typed : typing Σ Γ A (tSort s))
- (reader : template_split_reader_complete Γ A) : template_split_sort_complete Γ A.
+ (reader : template_split_reader_complete Γ A (tSort s)) : template_split_sort_complete Γ A s.
 Proof.
- destruct reader as [X [inferred read]].
- destruct (annotated_typing_boundary (wfΣ := wfΣ) inferred) as [sx sortedX].
+ destruct reader as [A' [X [[[same inferredA] raised] read]]].
+ destruct (raise_to_sort wfΣ hNorm hInj (typing_wf_local typed) (typing_wf_sort wfΣ typed) raised)
+   as [a [toSort below]].
+ destruct (annotated_typing_boundary (wfΣ := wfΣ) inferredA) as [sx sortedX].
  destruct (template_split_type_head_total _ _ _ sortedX) as [H [[converted normal] exposed]].
- pose proof (hS := type_Sort Σ Γ s (typing_wf_local typed) (typing_wf_sort wfΣ typed)).
- (* The two types of [A] are related by a chain (lifts falsify a direct
-    conversion), and the weak head normal end of the chain agrees with the
-    sort up to an outer lift. *)
- pose proof (chain := PCUICConversionChain.chain_trans
-   (PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _ typed inferred)
+ destruct (chain_target_sorted_any wfΣ toSort sx sortedX) as [sa hS].
+ pose proof (chain := PCUICConversionChain.chain_trans (PCUICConversionChain.chain_sym toSort)
    (PCUICConversionChain.chain_cons (sx; converted) (PCUICConversionChain.chain_nil _ _ _))).
  pose proof (agree := PCUICChainCollapse.chain_lagree wfΣ hNorm hInj hS ltac:(apply C.dn_whnf_sort) normal chain).
  depelim agree.
  match goal with c : cumulSpec0 _ _ _ _ _ _ _ |- _ => rename c into core end.
  cbn [PCUICChainCollapse.lift_core] in core.
- assert (target : {k : sort & (trans H = Ast.tSort k) * cumulSpec0 typing Σ Γ Conv (tSort s) (tSort k) (tSort r)}).
+ assert (target : {k : sort & (trans H = Ast.tSort k) * cumulSpec0 typing Σ Γ Conv (tSort a) (tSort k) (tSort r)}).
  { destruct H; cbn [PCUICChainCollapse.lift_core] in core;
      try solve [destruct (PCUICNormalComplete.whnf_conv_sort wfΣ hInj normal core) as [k [shape _]]; discriminate shape].
    all: try solve [match type of core with cumulSpec0 _ _ _ _ _ (tSort ?k) _ => exists k end; split; [reflexivity|exact core]].
@@ -1416,62 +1429,58 @@ Proof.
        ].
    all: try (match goal with e : _ = mkApps _ ?l |- _ =>
        exfalso; clear -e; induction l using rev_ind;
-       [cbn in e; discriminate e|rewrite PCUICAstUtils.mkApps_app in e; cbn in e; discriminate e] end).
-   }
+       [cbn in e; discriminate e|rewrite PCUICAstUtils.mkApps_app in e; cbn in e; discriminate e] end). }
  destruct target as [k [shape core']].
- exists k. split.
- - eapply type_Conv; [exact typed|exact (cumul_typing wfΣ _ Conv _ _ _ core').2|exact core'].
+ destruct (PCUICNormalComplete.whnf_conv_sort wfΣ hInj (C.dn_whnf_sort Σ Γ k) core') as [k' [ek cmp]].
+ injection ek as <-.
+ exists A', k. split; [split; [split; [exact same|]|]|].
+ - eapply type_Conv; [exact (PCUICChainCollapse.chain_retype wfΣ toSort inferredA)
+     |exact (cumul_typing wfΣ _ Conv _ _ _ core').2|exact core'].
+ - transitivity a; [|exact below]. apply eq_leq_sort. symmetry. exact cmp.
  - rewrite shape in exposed. exact (template_split_sort_read declarations universes _ _ _ _ read exposed).
 Qed.
 
-Lemma template_split_reader_expose {Γ t A} (typed : typing Σ Γ t A)
- (reader : template_split_reader_complete Γ t) :
- {X : term & {H : term & {sx : sort &
-   typing Σ Γ t X * typing Σ Γ X (tSort sx) *
-   cumulSpec0 typing Σ Γ Conv X H (tSort sx) * C.whnf Σ Γ H *
-   graph body (split_local (request_infer (trans_local Γ) (trans t))) (Some (trans X)) *
-   graph body (split_local (request_whnf (trans_local Γ) (trans X))) (Some (trans H))}}}.
-Proof.
- destruct reader as [X [inferred read]].
- destruct (annotated_typing_boundary (wfΣ := wfΣ) inferred) as [sx sortedX].
- destruct (template_split_type_head_total _ _ _ sortedX) as [H [[converted normal] exposed]].
- exists X, H, sx. exact (((((inferred, sortedX), converted), normal), read), exposed).
-Qed.
-
 Lemma template_split_reader_product {Γ f na sa sb A B}
- (typed : typing Σ Γ f (tProd na sa sb A B)) (reader : template_split_reader_complete Γ f) :
- {X : term & {na' : aname & {sa' : sort & {sb' : sort & {A' : term & {B' : term &
-   typing Σ Γ f (tProd na' sa' sb' A' B') *
+ (typed : typing Σ Γ f (tProd na sa sb A B))
+ (reader : template_split_reader_complete Γ f (tProd na sa sb A B)) :
+ {f' : term & {X : term & {na' : aname & {sa' : sort & {sb' : sort & {A' : term & {B' : term &
+   (trans f' = trans f) * typing Σ Γ f' (tProd na' sa' sb' A' B') *
+   PCUICConversionChain.Chain Σ Γ A A' *
+   (forall a, typing Σ Γ a A -> Raise Σ Γ (subst0 [a] B') (subst0 [a] B)) *
    graph body (split_local (request_infer (trans_local Γ) (trans f))) (Some (trans X)) *
    graph body (split_local (request_whnf (trans_local Γ) (trans X)))
-     (Some (trans (tProd na' sa' sb' A' B')))}}}}}}.
+     (Some (trans (tProd na' sa' sb' A' B')))}}}}}}}.
 Proof.
- destruct (template_split_reader_expose typed reader) as [X [H [sx [[[[[inferred sortedX] converted] normal] read] exposed]]]].
+ destruct reader as [f' [X [[[same inferred] raised] read]]].
+ destruct (annotated_typing_boundary (wfΣ := wfΣ) inferred) as [sx sortedX].
+ destruct (template_split_type_head_total _ _ _ sortedX) as [H [[converted normal] exposed]].
  destruct (annotated_typing_boundary (wfΣ := wfΣ) typed) as [sp sortedP].
- pose proof (chain := PCUICConversionChain.chain_trans
-   (PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _ typed inferred)
-   (PCUICConversionChain.chain_cons (sx; converted) (PCUICConversionChain.chain_nil _ _ _))).
- pose proof (agree := PCUICChainCollapse.chain_lagree wfΣ hNorm hInj sortedP
-   (C.dn_whnf_prod Σ Γ na sa sb A B) normal chain).
- depelim agree.
- 2: match goal with e : PCUICChainCollapse.is_prod (tProd _ _ _ _ _) = false |- _ => discriminate e end.
- match type of converted with cumulSpec0 _ _ _ _ _ (tProd ?n ?a ?b ?c ?d) _ =>
-   exists X, n, a, b, c, d end.
- split; [split; [|exact read]|exact exposed].
- eapply type_Conv; [exact inferred|exact (cumul_typing wfΣ _ Conv _ _ _ converted).2|exact converted].
+ pose proof (sortedH := (cumul_typing wfΣ _ Conv _ _ _ converted).2).
+ pose proof (toH := PCUICConversionChain.chain_cons (sx; converted) (PCUICConversionChain.chain_nil Σ Γ H)).
+ pose proof (rH := raise_chain_left Σ (PCUICConversionChain.chain_sym toH) raised).
+ destruct (raise_prod_target wfΣ hNorm hInj sortedH normal rH) as (na' & sa' & sb' & A' & B' & ->).
+ destruct (raise_prod_inv wfΣ hNorm hInj sortedH sortedP rH) as [domains codomains].
+ exists f', X, na', sa', sb', A', B'.
+ split; [split; [split; [split; [split; [exact same|]|exact domains]|exact codomains]|exact read]|exact exposed].
+ exact (PCUICChainCollapse.chain_retype wfΣ toH inferred).
 Qed.
 
 Lemma template_split_reader_inductive {Γ c ind u args}
- (typed : typing Σ Γ c (tInd ind u args)) (reader : template_split_reader_complete Γ c) :
+ (typed : typing Σ Γ c (tInd ind u args))
+ (reader : template_split_reader_complete Γ c (tInd ind u args)) :
  {X : term & {v : Instance.t & {bs : list term &
    typing Σ Γ c (tInd ind v bs) *
    graph body (split_local (request_infer (trans_local Γ) (trans c))) (Some (trans X)) *
    graph body (split_local (request_whnf (trans_local Γ) (trans X))) (Some (trans (tInd ind v bs)))}}}.
 Proof.
- destruct (template_split_reader_expose typed reader) as [X [H [sx [[[[[inferred sortedX] converted] normal] read] exposed]]]].
+ destruct reader as [c' [X [[[same inferred'] raised] read]]].
  destruct (annotated_typing_boundary (wfΣ := wfΣ) typed) as [si sortedI].
+ pose proof (toInd := raise_ind_chain wfΣ hNorm hInj sortedI raised).
+ pose proof (inferred := PCUICChainCollapse.chain_retype wfΣ (PCUICConversionChain.chain_sym toInd) typed).
+ destruct (annotated_typing_boundary (wfΣ := wfΣ) inferred') as [sx sortedX].
+ destruct (template_split_type_head_total _ _ _ sortedX) as [H [[converted normal] exposed]].
  pose proof (chain := PCUICConversionChain.chain_trans
-   (PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _ typed inferred)
+   (PCUICConversionChain.chain_sym toInd)
    (PCUICConversionChain.chain_cons (sx; converted) (PCUICConversionChain.chain_nil _ _ _))).
  pose proof (agree := PCUICChainCollapse.chain_lagree wfΣ hNorm hInj sortedI
    (C.dn_whnf_ind Σ Γ ind u args) normal chain).
@@ -1510,19 +1519,19 @@ Proof.
 Qed.
 
 
-Lemma template_split_reader_immediate Γ t
+Lemma template_split_reader_immediate Γ t T (typed : typing Σ Γ t T)
  (immediate : template_partial_immediate_reader (trans t))
- (reader : template_immediate_complete Σ declarations Γ t) : template_split_reader_complete Γ t.
+ (reader : template_immediate_complete Σ declarations Γ t) : template_split_reader_complete Γ t T.
 Proof.
- destruct reader as [X [typed computed]]. exists X. split; [exact typed|].
+ destruct reader as [X [inferred computed]]. apply (template_split_reader_same typed inferred).
  exact (template_completed_immediate_inference declarations universes _ _ _ immediate computed).
 Qed.
 
 Lemma template_split_prim_reader_total Γ p A
- (typed : typing Σ Γ (tPrim p) A) : template_split_reader_complete Γ (tPrim p).
+ (typed : typing Σ Γ (tPrim p) A) : template_split_reader_complete Γ (tPrim p) A.
 Proof.
  destruct (inversion_tPrim typed) as (c & cd & wfΓ & hc & hd & hinv & hyps).
- exists (prim_type p c). split; [exact (type_Prim _ _ _ _ _ wfΓ hc hd hinv hyps)|].
+ apply (template_split_reader_same typed (type_Prim _ _ _ _ _ wfΓ hc hd hinv hyps)).
  apply (orec_returns_graph body (split_local (request_infer _ _))).
  change (exec (TemplatePartial.p_infer_step declarations universes TemplatePartial.call_whnf TemplatePartial.sort_of
    TemplatePartial.infer (trans_local Γ) (trans (tPrim p))) (Some (trans (prim_type p c)))).
@@ -1544,7 +1553,7 @@ Proof.
 Qed.
 
 Lemma template_split_inductive_reader_total Γ ind inst args A
- (typed : typing Σ Γ (tInd ind inst args) A) : template_split_reader_complete Γ (tInd ind inst args).
+ (typed : typing Σ Γ (tInd ind inst args) A) : template_split_reader_complete Γ (tInd ind inst args) A.
 Proof.
  destruct (inversion_tInd typed) as [md [id [context [declared [consistent instances]]]]].
  destruct (conv_boundary_ind_telescope (wfΣ := wfΣ) context declared consistent) as [telescopeWf sortWf].
@@ -1557,7 +1566,7 @@ Proof.
    (tSort (Sort.super (subst_instance inst id.(ind_sort))))) in types.
  assert (original : typing Σ Γ (tInd ind inst args) (tSort (subst_instance inst id.(ind_sort)))).
  { eapply template_source_head_typing; [exact wfΣ|exact typed|]. now econstructor. }
- exists X. split.
+ refine (template_split_reader_same (X := X) typed _ _).
  - eapply type_Conv; [exact original|exact (cumul_typing wfΣ _ Conv _ _ _ types).1|now apply cumul_Sym].
  - cbn [trans]. eapply (TemplateConversionPartialProofs.TemplateConversionPartialInference.template_generic_infer_mkApps declarations universes
      (model := template_backend_local_model declarations universes (backend := completed_backend))).
@@ -1571,7 +1580,7 @@ Proof.
 Qed.
 
 Lemma template_split_constructor_reader_total Γ ind k inst args A
- (typed : typing Σ Γ (tConstruct ind k inst args) A) : template_split_reader_complete Γ (tConstruct ind k inst args).
+ (typed : typing Σ Γ (tConstruct ind k inst args) A) : template_split_reader_complete Γ (tConstruct ind k inst args) A.
 Proof.
  destruct (inversion_tConstruct typed) as [md [id [cd [context [declared [consistent instances]]]]]].
  pose proof (bodySorted := conv_boundary_cstr_conclusion (wfΣ := wfΣ) context declared consistent).
@@ -1581,7 +1590,7 @@ Proof.
  rw (cstr_concl_subst consistent (ctx_inst_context_subst instances)) in types.
  assert (original : typing Σ Γ (tConstruct ind k inst args) (cstr_node_type ind md cd inst args)).
  { eapply template_source_head_typing; [exact wfΣ|exact typed|]. now econstructor. }
- exists X. split.
+ refine (template_split_reader_same (X := X) typed _ _).
  - eapply type_Conv; [exact original|exact (cumul_typing wfΣ _ Conv _ _ _ types).1|now apply cumul_Sym].
  - cbn [trans]. eapply (TemplateConversionPartialProofs.TemplateConversionPartialInference.template_generic_infer_mkApps declarations universes
      (model := template_backend_local_model declarations universes (backend := completed_backend))).
@@ -1595,38 +1604,69 @@ Proof.
 Qed.
 
 (** Inference recurses only into source subterms. The normalization calls
-    needed to expose their inferred types have already been proved total. *)
-Theorem template_split_reader_total t : forall Γ A, typing Σ Γ t A -> template_split_reader_complete Γ t.
+    needed to expose their inferred types have already been proved total.
+    At binders the answer is read on an elaboration whose cached types are
+    the inferred ones; at a lift the answer is the type of the lifted term. *)
+Theorem template_split_reader_total t : forall Γ T, typing Σ Γ t T -> template_split_reader_complete Γ t T.
 Proof.
  revert t. refine (well_founded_induction_type (well_founded_ltof term size) _ _).
  intros t ih Γ T typed. pose proof (supported := template_source_supported typed).
- destruct t as [i|ident|i es|s|na sa sb A B|na sa sb A B b|
+ destruct t as [i|ident|i es|s|s s' A|na sa sb A B|na sa sb A B b|
    na sa a A b B|na sa sb A B f a|kn inst|ind inst args|
    ind k inst args|ci p c brs|p inst pars s c|ds k|ds k|prim]; try contradiction.
- - apply template_split_reader_immediate; [exact I|exact (template_rel_immediate_complete wfΣ declarations typed)].
- - apply template_split_reader_immediate; [exact I|exact (template_sort_immediate_complete wfΣ declarations typed)].
+ - exact (template_split_reader_immediate _ _ _ typed I (template_rel_immediate_complete wfΣ declarations typed)).
+ - exact (template_split_reader_immediate _ _ _ typed I (template_sort_immediate_complete wfΣ declarations typed)).
+ - destruct (PCUICConversionBoundary.inversion_tUp typed) as [lifted [wide below]].
+   destruct (ih A ltac:(unfold ltof; cbn; lia) Γ _ lifted) as [A' [X [[[same inferred] raised] read]]].
+   pose proof (lift := PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _
+     (type_Up Σ Γ A s s' lifted wide below) typed).
+   exists A', X. split; [split; [split; [exact same|exact inferred]|]|exact read].
+   exact (raise_up wfΣ hNorm hInj (typing_wf_local lifted) (typing_wf_sort wfΣ lifted) wide below lift raised).
  - destruct (inversion_tProd typed) as [judge codomain].
+   pose proof (original := type_Prod _ _ _ _ _ _ _ judge codomain).
    destruct judge as [_ [sx [domain [[same relevance]]]]]. cbn in same. subst sx.
    destruct (template_split_reader_sort domain (ih A ltac:(unfold ltof; cbn; lia) Γ _ domain))
-     as [readA [typedA completeA]].
+     as [A' [ka [[[sameA typedA] belowA] completeA]]].
    destruct (template_split_reader_sort codomain (ih B ltac:(unfold ltof; cbn; lia) (Γ ,, vass na sa A) _ codomain))
-     as [readB [typedB completeB]].
-   exists (tSort (Sort.sort_of_product readA readB)). split.
-   + exact (template_product_retyping wfΣ hInj hNorm domain relevance codomain typedA typedB).
+     as [B' [kb [[[sameB typedB] belowB] completeB]]].
+   pose proof (domains := TemplateConversionSplitTypes.TemplateConversionTwoContextsShortcuts.erased_type_chain wfΣ hInj hHeads hNorm hComparison
+     (TemplateConversionVerdicts.TemplateConversionErasureCoherence.template_erasure_agreement wfΣ hInj hNorm
+        A' A Γ Γ _ _ sameA typedA domain) typedA domain).
+   assert (relevanceA : isSortRel ka na.(binder_relevance)).
+   { rewrite (leq_relevance_eq belowA). exact relevance. }
+   assert (judgeA : lift_typing typing Σ Γ (j_vass_s na A' ka)).
+   { split; [exact tt|]. exists ka. split; [exact typedA|now split]. }
+   assert (contextA : wf_local Σ (Γ ,, vass na ka A')).
+   { constructor; [exact (typing_wf_local typedA)|exact judgeA]. }
+   pose proof (move := normal_ctx_move_vass_chain wfΣ (normal_ctx_move_refl (typing_wf_local typedA))
+     contextA (typing_wf_local typedB) domains).
+   pose proof (typedB' := normal_ctx_move_typing wfΣ move typedB).
+   exists (tProd na ka kb A' B'), (tSort (Sort.sort_of_product ka kb)).
+   split; [split; [split|]|].
+   + cbn [trans]. now rewrite sameA sameB.
+   + exact (type_Prod _ _ _ _ _ _ _ judgeA typedB').
+   + eapply raise_sort; [apply PCUICConversionChain.chain_nil
+       |exact (PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _ original typed)
+       |apply wf_sort_product; [exact (typing_wf_sort wfΣ domain)|exact (typing_wf_sort wfΣ codomain)]
+       |exact (leq_sort_product_mon _ _ _ _ _ belowA belowB)].
    + apply (orec_returns_graph body (split_local (request_infer _ _))).
      change (exec (TemplatePartial.p_infer_step declarations universes TemplatePartial.call_whnf TemplatePartial.sort_of
-       TemplatePartial.infer (trans_local Γ) (trans (tProd na sa sb A B))) (Some (trans (tSort (Sort.sort_of_product readA readB))))).
+       TemplatePartial.infer (trans_local Γ) (trans (tProd na sa sb A B))) (Some (trans (tSort (Sort.sort_of_product ka kb))))).
      cbn [trans TemplatePartial.p_infer_step].
      eapply template_split_import_action_bind; [apply template_split_import_sort; exact completeA|].
      eapply template_split_import_action_bind.
      * apply template_split_import_sort. rw -(trans_local_assumption na sa A Γ). exact completeB.
      * constructor.
  - destruct (inversion_tLambda typed) as [judge [cached typedBody]].
-   destruct judge as [_ [sx [domain [[same relevance]]]]]. cbn in same. subst sx.
-   destruct (ih b ltac:(unfold ltof; cbn; lia) (Γ ,, vass na sa A) _ typedBody) as [X [inferred read]].
+   pose proof (original := type_Lambda _ _ _ _ _ _ _ _ judge cached typedBody).
+   destruct (ih b ltac:(unfold ltof; cbn; lia) (Γ ,, vass na sa A) _ typedBody) as [b' [X [[[same inferred] raised] read]]].
    destruct (annotated_typing_boundary (wfΣ := wfΣ) inferred) as [sX sortedX].
-   exists (tProd na sa sX A X). split.
-   + exact (template_lambda_retyping wfΣ hInj hNorm domain relevance cached typedBody sortedX inferred).
+   exists (tLambda na sa sX A X b'), (tProd na sa sX A X).
+   split; [split; [split|]|].
+   + cbn [trans]. now rewrite same.
+   + exact (type_Lambda _ _ _ _ _ _ _ _ judge sortedX inferred).
+   + eapply raise_prod; [apply PCUICConversionChain.chain_nil|apply PCUICConversionChain.chain_nil
+       |exact (PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _ original typed)|exact raised].
    + apply (orec_returns_graph body (split_local (request_infer _ _))).
      change (exec (TemplatePartial.p_infer_step declarations universes TemplatePartial.call_whnf TemplatePartial.sort_of
        TemplatePartial.infer (trans_local Γ) (trans (tLambda na sa sb A B b))) (Some (trans (tProd na sa sX A X)))).
@@ -1635,11 +1675,19 @@ Proof.
      * apply template_split_import_infer. rw -(trans_local_assumption na sa A Γ). exact read.
      * constructor.
  - destruct (inversion_tLetIn typed) as [sortB [judge [cached typedBody]]].
+   pose proof (original := type_LetIn _ _ _ _ _ _ _ _ _ judge cached typedBody).
    destruct judge as [value [sx [domain [[same relevance]]]]]. cbn in same. subst sx.
-   destruct (ih b ltac:(unfold ltof; cbn; lia) (Γ ,, vdef na sa a A) _ typedBody) as [X [inferred read]].
+   destruct (ih b ltac:(unfold ltof; cbn; lia) (Γ ,, vdef na sa a A) _ typedBody) as [b' [X [[[same inferred] raised] read]]].
    destruct (annotated_typing_boundary (wfΣ := wfΣ) inferred) as [sX sortedX].
-   exists (subst0 [a] X). split.
-   + exact (template_let_retyping wfΣ hInj hNorm domain relevance value cached typedBody sortedX inferred).
+   exists (tLetIn na sa a A b' X), (subst0 [a] X).
+   split; [split; [split|]|].
+   + cbn [trans]. now rewrite same.
+   + assert (judge : lift_typing typing Σ Γ
+       (Judge (Some a) A (Some sa) (Some na.(binder_relevance)))).
+     { split; [exact value|]. exists sa. split; [exact domain|now split]. }
+     exact (type_LetIn _ _ _ _ _ _ _ _ _ judge sortedX inferred).
+   + eapply raise_chain_right; [|exact (PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _ original typed)].
+     exact (raise_substitution wfΣ (Δ := []) (PCUICSubslet.subslet_def_tip (na := na) (sT := sa) value) raised).
    + apply (orec_returns_graph body (split_local (request_infer _ _))).
      change (exec (TemplatePartial.p_infer_step declarations universes TemplatePartial.call_whnf TemplatePartial.sort_of
        TemplatePartial.infer (trans_local Γ) (trans (tLetIn na sa a A b B))) (Some (trans (subst0 [a] X)))).
@@ -1648,32 +1696,40 @@ Proof.
      * apply template_split_import_infer. rw -(trans_local_definition na sa a A Γ). exact read.
      * rw trans_subst. constructor.
  - destruct (inversion_App_parts typed) as [domain [codomain [function argument]]].
+   pose proof (original := type_App _ _ _ _ _ _ _ _ _ domain codomain function argument).
    destruct (template_split_reader_product function (ih f ltac:(unfold ltof; cbn; lia) Γ _ function))
-     as [X [na' [sa' [sb' [A' [B' [[newFunction read] exposed]]]]]]].
-   exists (subst0 [a] B'). split.
-   + exact (template_application_retyping wfΣ hInj hNorm function argument newFunction).
+     as [f' [X [na' [sa' [sb' [A' [B' [[[[[same newFunction] domains] codomains] read] exposed]]]]]]]].
+   destruct (annotated_typing_boundary (wfΣ := wfΣ) newFunction) as [sp sortedP].
+   destruct (inversion_tProd sortedP) as [judge' codomain'].
+   exists (tApp na' sa' sb' A' B' f' a), (subst0 [a] B').
+   split; [split; [split|]|].
+   + cbn [trans]. now rewrite same.
+   + exact (type_App _ _ _ _ _ _ _ _ _ judge' codomain' newFunction
+       (PCUICChainCollapse.chain_retype wfΣ domains argument)).
+   + eapply raise_chain_right; [exact (codomains a argument)|].
+     exact (PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _ original typed).
    + cbn [trans]. rw trans_subst. exact (TemplateConversionPartialProofs.TemplateConversionPartialInference.template_generic_infer_mkApp declarations universes
      (model := template_backend_local_model declarations universes (backend := completed_backend))
      _ _ _ _ _ _ _ read exposed).
- - apply template_split_reader_immediate; [exact I|exact (template_constant_immediate_complete wfΣ translated typed)].
+ - exact (template_split_reader_immediate _ _ _ typed I (template_constant_immediate_complete wfΣ translated typed)).
  - exact (template_split_inductive_reader_total _ _ _ _ _ typed).
  - exact (template_split_constructor_reader_total _ _ _ _ _ _ typed).
- - apply template_split_reader_immediate; [eexists; reflexivity|exact (template_case_immediate_complete wfΣ translated typed)].
+ - exact (template_split_reader_immediate _ _ _ typed ltac:(eexists; reflexivity) (template_case_immediate_complete wfΣ translated typed)).
  - destruct (inversion_tProj typed) as [md [id [cd [pd [declared [cu [scrutinee rest]]]]]]].
    destruct (template_split_reader_inductive scrutinee (ih c ltac:(unfold ltof; cbn; lia) Γ _ scrutinee))
      as [X [v [args [[newScrutinee read] exposed]]]].
-   destruct (template_projection_retyping wfΣ hInj typed declared newScrutinee) as [count inferred].
-   exists (subst0 (c :: List.rev args) pd.(proj_type)@[v]). split; [exact inferred|].
+   destruct (template_projection_retyping wfΣ hInj hNorm typed declared newScrutinee) as [count inferred].
+   apply (template_split_reader_same typed inferred).
    exact (TemplateConversionPartialProofs.TemplateConversionPartialReaderProgress.template_generic_infer_projection completed_view universes
      (model := template_backend_local_model _ universes (backend := completed_backend))
      _ _ _ _ _ _ _ _ _ _ _ _ _ declared count read exposed).
- - apply template_split_reader_immediate; [exact I|exact (template_fix_immediate_complete wfΣ declarations typed)].
- - apply template_split_reader_immediate; [exact I|exact (template_cofix_immediate_complete wfΣ declarations typed)].
+ - exact (template_split_reader_immediate _ _ _ typed I (template_fix_immediate_complete wfΣ declarations typed)).
+ - exact (template_split_reader_immediate _ _ _ typed I (template_cofix_immediate_complete wfΣ declarations typed)).
  - exact (template_split_prim_reader_total _ _ _ typed).
 Qed.
 
 Theorem template_split_sort_total {Γ A s} (typed : typing Σ Γ A (tSort s)) :
- template_split_sort_complete Γ A.
+ template_split_sort_complete Γ A s.
 Proof. exact (template_split_reader_sort typed (template_split_reader_total _ _ _ typed)). Qed.
 End Totality.
 End TemplateConversionTwoContextsReaderTotal.
