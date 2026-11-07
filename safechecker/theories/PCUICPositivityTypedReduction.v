@@ -114,11 +114,11 @@ Proof.
     eapply D.dn_iota; [exact declared|exact e0|exact e2| |].
     + rw (eq_context_upto_names_context_assumptions _ _ alpha) cstr_branch_context_assumptions.
       exact e3.
-    + pose proof (template_iota_instance_agreement wfΣ hInj typed) as instances.
+    + pose proof (template_iota_instance_agreement wfΣ hInj hNorm typed) as instances.
       rw template_universes_instance_eqb in instances. now injection instances.
   - eapply D.dn_cofix_proj; eassumption.
   - eapply D.dn_proj; [exact e|].
-    exact (template_projection_instance_agreement wfΣ hInj typed).
+    exact (template_projection_instance_agreement wfΣ hInj hNorm typed).
   - assert (selected : ∑ a, nth_error args narg = Some a).
     { unfold is_constructor in e1. rw nth_error_map in e1.
       destruct (nth_error args narg) as [a|]; [now exists a|discriminate]. }
