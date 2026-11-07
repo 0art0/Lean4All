@@ -72,9 +72,10 @@ Qed.
 Lemma transfer_local q r : graph split (split_local q) r -> graph body (untyped_local q) r.
 Proof. exact (transfer_split_tree (split_local q) _ _). Qed.
 
-Lemma whnf_total Γ t (task : template_head_task (Σ := Σ) Γ t) A (typed : typing Σ Γ t A) :
+Lemma whnf_total Γ t (task : template_head_task (Σ := Σ) Γ t) A (typed : typing Σ Γ t A)
+ (relevant : is_relevant typing Σ Γ A) :
  graph body (untyped_local (request_whnf (trans_local Γ) (trans t))) (Some (trans task.(head_task_end))).
-Proof. apply transfer_local. exact (template_split_head_task_total wfΣ hInj hHeads hNorm hComparison translated Γ t task A typed). Qed.
+Proof. apply transfer_local. exact (template_split_head_task_total wfΣ hInj hHeads hNorm hComparison translated Γ t task A typed relevant). Qed.
 
 (** A type reduces to a weak head normal form convertible to it. *)
 Lemma type_head_total Γ A s (sorted : typing Σ Γ A (tSort s)) :

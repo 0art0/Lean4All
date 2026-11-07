@@ -17,6 +17,19 @@ From MetaRocq.TemplatePCUIC Require PCUICToTemplate.
 From MetaRocq.SafeChecker Require TemplateConversion TemplateConversionPartial TemplateConversionPartialProofs TemplateConversionOrigins TemplateConversionComparisonRanks TemplateConversionTwoContexts TemplateConversionSplitValues TemplateConversionSplitTypes TemplateConversionSplitNeutrals TemplateSyntaxEquality PCUICSafeConversionComplete PCUICSafeConversionView PCUICSafeConversionAttemptProperties PCUICSafeConversionHeadProgress PCUICSafeConversionHeadComparison.
 From Equations Require Equations.
 From Stdlib Require ssreflect Logic.Eqdep_dec.
+(** A typing at a sort that is not SProp makes the typed type relevant. *)
+Ltac nonproof_relevant h e :=
+  eexists; split; [exact h|constructor; clear -e;
+    lazymatch type of e with Universes.Sort.is_sprop ?s = false => destruct s; first [reflexivity|discriminate e] end].
+
+(** Every sort is relevant: it lives in its successor, which is never SProp. *)
+Ltac sort_relevant typed :=
+  lazymatch type of typed with PCUICTyping.typing ?Σ ?Γ _ (PCUICAst.tSort ?v) =>
+    exists (Universes.Sort.super v); split;
+    [apply (PCUICTyping.type_Sort Σ Γ v (PCUICTyping.typing_wf_local typed));
+     eapply PCUICWfUniverses.typing_wf_sort; [eassumption|exact typed]
+    |constructor; destruct v; reflexivity] end.
+
 Module TemplateConversionTwoContextsValueCoverage.
 Arguments existT {A P}.
 (** Exhaustiveness of value dispatch at exposed, well-typed heads. *)
@@ -689,7 +702,7 @@ Lemma template_split_types_dispatch (p : template_type_origin (Σ := Σ)) eviden
  (earlier_heads : forall Γ t (query : template_head_task (Σ := Σ) Γ t),
    template_partial_evidence_lt
      (template_task_forest (task_head Γ t query), template_task_syntax (task_head Γ t query)) evidence ->
-   forall T, typing Σ Γ t T ->
+   forall T, typing Σ Γ t T -> is_relevant typing Σ Γ T ->
    graph (@template_split_body declarations universes backend)
      (split_local (request_whnf (trans_local Γ) (trans t))) (Some (trans query.(head_task_end))))
  (earlier_types : forall child residual,
@@ -746,7 +759,7 @@ Lemma template_split_neutral_dispatch Γ Δ t u evidence
  (earlier_heads : forall Ξ V (query : template_head_task (Σ := Σ) Ξ V),
    template_partial_evidence_lt
      (template_task_forest (task_head Ξ V query), template_task_syntax (task_head Ξ V query)) evidence ->
-   forall S, typing Σ Ξ V S ->
+   forall S, typing Σ Ξ V S -> is_relevant typing Σ Ξ S ->
    graph (@template_split_body declarations universes backend)
      (split_local (request_whnf (trans_local Ξ) (trans V))) (Some (trans query.(head_task_end))))
  (earlier_types : forall child residual,
@@ -762,7 +775,7 @@ Lemma template_split_neutral_dispatch Γ Δ t u evidence
    template_split_neutral_agreement (Σ := Σ) declarations Ξ Ω x y) :
  template_split_neutral_agreement (Σ := Σ) declarations Γ Δ t u.
 Proof.
- pose (sorted_heads := fun Ξ V query lower v typed => earlier_heads Ξ V query lower (tSort v) typed).
+ pose (sorted_heads := fun Ξ V query lower v typed => earlier_heads Ξ V query lower (tSort v) typed ltac:(sort_relevant typed)).
  destruct (template_split_neutral_metadata_mismatch t u) eqn:mismatch.
  { exact (template_split_neutral_metadata_rejection declarations Γ Δ t u shortcut mismatch). }
  destruct (template_split_applied_head_mismatch t u) eqn:applied_mismatch.
@@ -884,14 +897,14 @@ Proof.
                PCUICChainCollapse.lift_core p.(origin_request).(problem_type) = p.(origin_request).(problem_type)).
              { destruct (problem_type (origin_request p)); try (right; reflexivity). left; do 3 eexists; reflexivity. }
              destruct core_or as [[ls [ls' [lX lifted]]]|core].
-             { exact (template_split_value_common_lift_agreement wfΣ hInj hHeads hNorm hComparison translated
-                 p ls ls' lX lifted (sq assigned_left_head) value proof_sort lift_supported lift_earlier). }
+             { eapply (template_split_value_common_lift_agreement) with (parent := p) (s := ls) (s' := ls');
+                 first [exact lifted|exact (sq assigned_left_head)|exact value|exact proof_sort|exact lift_supported|exact lift_earlier|exact wfΣ|exact hInj|exact hNorm|exact hHeads|exact hComparison|exact translated|eassumption]. }
              assert (own_or : (exists s s' Y, p.(request_origin).(origin_type) = tUp s s' Y) \/
                PCUICChainCollapse.lift_core p.(request_origin).(origin_type) = p.(request_origin).(origin_type)).
              { destruct (origin_type (request_origin p)); try (right; reflexivity). left; do 3 eexists; reflexivity. }
              destruct own_or as [[ls [ls' [lY lifted]]]|ownCore].
-             { exact (template_split_value_own_lift_agreement wfΣ hInj hHeads hNorm hComparison translated
-                 p ls ls' lY lifted (sq assigned_right_head) value proof_sort lift_supported lift_earlier). }
+             { eapply (template_split_value_own_lift_agreement) with (parent := p) (s := ls) (s' := ls');
+                 first [exact lifted|exact (sq assigned_right_head)|exact value|exact proof_sort|exact lift_supported|exact lift_earlier|exact wfΣ|exact hInj|exact hNorm|exact hHeads|exact hComparison|exact translated|eassumption]. }
              apply (template_split_value_subjects_agreement wfΣ hInj hNorm declarations p evidence
                represented value proof_sort probe assigned_left_head assigned_right_head).
              { intros Γ t query smaller T typed.
@@ -1074,9 +1087,21 @@ Proof.
        pose proof (ready := earlier _ _ selected lower).
        change (template_split_type_agreement wfΣ hInj hHeads hNorm hComparison declarations p) in ready.
        unfold template_split_type_agreement in ready.
-       rw (template_partial_guard_answer wfΣ hInj hHeads hNorm hComparison
-         Γ A B n m s s left right) in ready.
-       apply template_backend_local_compare. exact ready.
+       destruct ready as [answer [graphed agrees]].
+       apply template_backend_local_compare.
+       enough (same : answer = normal_form_eqb Σ n m) by (subst answer; exact graphed).
+       pose proof (verdict := TemplateConversionComparisonRanks.TemplateConversionSingletonProgress.template_type_forms_verdict wfΣ hInj hNorm hComparison
+         Γ A B n m s s left right).
+       pose proof (hA := C.deep_type_has_type Σ _ _ _ _ left).
+       pose proof (hB := C.deep_type_has_type Σ _ _ _ _ right).
+       destruct answer, (normal_form_eqb Σ n m) eqn:forms; try reflexivity; exfalso.
+       { destruct (proj1 agrees eq_refl) as [chain].
+         pose proof (converted := PCUICNormalComparisonInduction.chain_conversion_at_sort
+           wfΣ hNorm hInj hComparison chain hA hB (PCUICNormalForms.normal_sort_eqb_refl _ s)).
+         pose proof (proj2 verdict (sq converted)). congruence. }
+       { destruct (proj1 verdict eq_refl) as [converted].
+         pose proof (proj2 agrees (sq (PCUICConversionChain.chain_cons (s; converted)
+           (PCUICConversionChain.chain_nil _ _ _)))). discriminate. }
      * exact I.
    + exact (neutral_ready Γ Γ t u represented).
    + exact (neutral_ready Γ Δ t u represented).
@@ -1306,11 +1331,12 @@ Proof.
  exists query.(query_head). split; [split|].
  - exact (template_query_conversion query).
  - exact (template_query_head_normal query).
- - exact (progress _ sorted).
+ - exact (progress _ sorted ltac:(sort_relevant sorted)).
 Qed.
 
-(** Any head task of a typed term: the whnf request reaches its endpoint. *)
-Theorem template_split_head_task_total Γ t (task : template_head_task (Σ := Σ) Γ t) A (typed : typing Σ Γ t A) :
+(** Any head task of a term of relevant type: the whnf request reaches its endpoint. *)
+Theorem template_split_head_task_total Γ t (task : template_head_task (Σ := Σ) Γ t) A (typed : typing Σ Γ t A)
+ (relevant : is_relevant typing Σ Γ A) :
  graph body (split_local (request_whnf (trans_local Γ) (trans t))) (Some (trans task.(head_task_end))).
 Proof.
  assert (supported : ∥ {evidence & template_principal_represents
@@ -1319,7 +1345,7 @@ Proof.
    reflexivity. }
  pose proof (template_split_joint_induction wfΣ hInj hHeads hNorm hComparison completed_view completed_head_rule
    (principal_core (partial_evaluation (task_head Γ t task))) supported) as progress.
- exact (progress _ typed).
+ exact (progress _ typed relevant).
 Qed.
 
 (** The same for a value: a term whose type's sort is not [SProp] has a
@@ -1329,6 +1355,7 @@ Theorem template_split_value_head_total Γ t A s (typed : typing Σ Γ t A) (sor
  {H : term & cumulSpec0 typing Σ Γ Conv t H A * C.whnf Σ Γ H *
    graph body (split_local (request_whnf (trans_local Γ) (trans t))) (Some (trans H))}.
 Proof.
+ assert (relA : is_relevant typing Σ Γ A) by nonproof_relevant sorted relevant.
  destruct (@C.deep_type_normalization_in cf gc Σ hNorm Γ t A s typed sorted) as [nA [n cert]].
  unfold C.deep_normal in cert. depelim cert.
  all: try (cbn in relevant; discriminate relevant).
@@ -1342,7 +1369,7 @@ Proof.
    pose proof (template_split_joint_induction wfΣ hInj hHeads hNorm hComparison completed_view completed_head_rule
      (principal_core (partial_evaluation (task_head Γ t task))) supported) as progress;
    exists w; split; [split|];
-   [exact (conversion_retype wfΣ conv typed)|exact stop|exact (progress _ typed)]
+   [exact (conversion_retype wfΣ conv typed)|exact stop|exact (progress _ typed relA)]
  end.
 Qed.
 
@@ -1359,15 +1386,42 @@ Proof.
  destruct reader as [X [inferred read]].
  destruct (annotated_typing_boundary (wfΣ := wfΣ) inferred) as [sx sortedX].
  destruct (template_split_type_head_total _ _ _ sortedX) as [H [[converted normal] exposed]].
- pose proof (types := ComputationalSoundness.typing_types_comparison wfΣ typed inferred
-   (type_Sort Σ Γ s (typing_wf_local typed) (typing_wf_sort wfΣ typed))).
- pose proof (at_sx := conv_retarget (wfΣ := wfΣ) (cumul_Sym typing Σ Γ Conv _ _ _ types) sortedX).
- assert (sort_to_H : cumulSpec0 typing Σ Γ Conv (tSort s) H (tSort sx)).
- { eapply cumul_Trans; [exact (typing_closed_context (wfΣ := wfΣ) typed)|now apply cumul_Sym|exact converted]. }
- destruct (PCUICNormalComplete.whnf_conv_sort wfΣ hInj normal sort_to_H) as [target [shape sorts]]. subst H.
- exists target. split.
- - eapply type_Conv; [exact inferred|exact (cumul_typing wfΣ _ Conv _ _ _ converted).2|exact converted].
- - exact (template_split_sort_read declarations universes _ _ _ _ read exposed).
+ pose proof (hS := type_Sort Σ Γ s (typing_wf_local typed) (typing_wf_sort wfΣ typed)).
+ (* The two types of [A] are related by a chain (lifts falsify a direct
+    conversion), and the weak head normal end of the chain agrees with the
+    sort up to an outer lift. *)
+ pose proof (chain := PCUICConversionChain.chain_trans
+   (PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _ typed inferred)
+   (PCUICConversionChain.chain_cons (sx; converted) (PCUICConversionChain.chain_nil _ _ _))).
+ pose proof (agree := PCUICChainCollapse.chain_lagree wfΣ hNorm hInj hS ltac:(apply C.dn_whnf_sort) normal chain).
+ depelim agree.
+ match goal with c : cumulSpec0 _ _ _ _ _ _ _ |- _ => rename c into core end.
+ cbn [PCUICChainCollapse.lift_core] in core.
+ assert (target : {k : sort & (trans H = Ast.tSort k) * cumulSpec0 typing Σ Γ Conv (tSort s) (tSort k) (tSort r)}).
+ { destruct H; cbn [PCUICChainCollapse.lift_core] in core;
+     try solve [destruct (PCUICNormalComplete.whnf_conv_sort wfΣ hInj normal core) as [k [shape _]]; discriminate shape].
+   all: try solve [match type of core with cumulSpec0 _ _ _ _ _ (tSort ?k) _ => exists k end; split; [reflexivity|exact core]].
+   all: depelim normal.
+     all: try (match goal with w : C.certified_derivation _ (C.nj_whne _ (tUp _ _ _)) |- _ => depelim w end).
+     all: try (match goal with e : _ = mkApps _ ?l |- _ =>
+       exfalso; clear -e; induction l using rev_ind;
+       [cbn in e; discriminate e|rewrite PCUICAstUtils.mkApps_app in e; cbn in e; discriminate e] end).
+     all: try first
+       [ match type of core with cumulSpec0 _ _ _ _ _ (tSort ?k) _ => exists k; split; [reflexivity|exact core] end
+       | match goal with w : _ |- _ =>
+           destruct (PCUICNormalComplete.whnf_conv_sort wfΣ hInj (C.dn_whnf_ne _ _ _ w) core) as [kk [shape _]];
+           first [discriminate shape|subst; exfalso; exact (PCUICChainCollapse.certified_whne_not_sort w)] end
+       | destruct (PCUICNormalComplete.whnf_conv_sort wfΣ hInj (C.dn_whnf_ind _ _ _ _ _) core) as [kk [shape _]];
+         discriminate shape
+       ].
+   all: try (match goal with e : _ = mkApps _ ?l |- _ =>
+       exfalso; clear -e; induction l using rev_ind;
+       [cbn in e; discriminate e|rewrite PCUICAstUtils.mkApps_app in e; cbn in e; discriminate e] end).
+   }
+ destruct target as [k [shape core']].
+ exists k. split.
+ - eapply type_Conv; [exact typed|exact (cumul_typing wfΣ _ Conv _ _ _ core').2|exact core'].
+ - rewrite shape in exposed. exact (template_split_sort_read declarations universes _ _ _ _ read exposed).
 Qed.
 
 Lemma template_split_reader_expose {Γ t A} (typed : typing Σ Γ t A)
@@ -1394,14 +1448,16 @@ Lemma template_split_reader_product {Γ f na sa sb A B}
 Proof.
  destruct (template_split_reader_expose typed reader) as [X [H [sx [[[[[inferred sortedX] converted] normal] read] exposed]]]].
  destruct (annotated_typing_boundary (wfΣ := wfΣ) typed) as [sp sortedP].
- pose proof (types := ComputationalSoundness.typing_types_comparison wfΣ typed inferred sortedP).
- pose proof (convertedP := conv_retarget (wfΣ := wfΣ) converted (cumul_typing wfΣ _ Conv _ _ _ types).2).
- assert (product_to_H : cumulSpec0 typing Σ Γ Conv (tProd na sa sb A B) H (tSort sp)).
- { eapply cumul_Trans; [exact (typing_closed_context (wfΣ := wfΣ) typed)|exact types|exact convertedP]. }
- destruct (property1_product_left hInj Γ Conv na sa sb A B H sp sx sp
-   (C.dn_whnf_prod Σ Γ na sa sb A B) normal sortedP (cumul_typing wfΣ _ Conv _ _ _ converted).2 product_to_H)
-   as [na' [sa' [sb' [A' [B' [shape rest]]]]]]. subst H.
- exists X, na', sa', sb', A', B'. split; [split; [|exact read]|exact exposed].
+ pose proof (chain := PCUICConversionChain.chain_trans
+   (PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _ typed inferred)
+   (PCUICConversionChain.chain_cons (sx; converted) (PCUICConversionChain.chain_nil _ _ _))).
+ pose proof (agree := PCUICChainCollapse.chain_lagree wfΣ hNorm hInj sortedP
+   (C.dn_whnf_prod Σ Γ na sa sb A B) normal chain).
+ depelim agree.
+ 2: match goal with e : PCUICChainCollapse.is_prod (tProd _ _ _ _ _) = false |- _ => discriminate e end.
+ match type of converted with cumulSpec0 _ _ _ _ _ (tProd ?n ?a ?b ?c ?d) _ =>
+   exists X, n, a, b, c, d end.
+ split; [split; [|exact read]|exact exposed].
  eapply type_Conv; [exact inferred|exact (cumul_typing wfΣ _ Conv _ _ _ converted).2|exact converted].
 Qed.
 
@@ -1414,15 +1470,43 @@ Lemma template_split_reader_inductive {Γ c ind u args}
 Proof.
  destruct (template_split_reader_expose typed reader) as [X [H [sx [[[[[inferred sortedX] converted] normal] read] exposed]]]].
  destruct (annotated_typing_boundary (wfΣ := wfΣ) typed) as [si sortedI].
- pose proof (types := ComputationalSoundness.typing_types_comparison wfΣ typed inferred sortedI).
- pose proof (convertedI := conv_retarget (wfΣ := wfΣ) converted (cumul_typing wfΣ _ Conv _ _ _ types).2).
- assert (ind_to_H : cumulSpec0 typing Σ Γ Conv (tInd ind u args) H (tSort si)).
- { eapply cumul_Trans; [exact (typing_closed_context (wfΣ := wfΣ) typed)|exact types|exact convertedI]. }
- destruct (property1_ind_left hInj Γ Conv ind u args H si sx si
-   (C.dn_whnf_ind Σ Γ ind u args) normal sortedI (cumul_typing wfΣ _ Conv _ _ _ converted).2 ind_to_H)
-   as [v [bs [md [id [shape rest]]]]]. subst H.
- exists X, v, bs. split; [split; [|exact read]|exact exposed].
- eapply type_Conv; [exact inferred|exact (cumul_typing wfΣ _ Conv _ _ _ converted).2|exact converted].
+ pose proof (chain := PCUICConversionChain.chain_trans
+   (PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _ typed inferred)
+   (PCUICConversionChain.chain_cons (sx; converted) (PCUICConversionChain.chain_nil _ _ _))).
+ pose proof (agree := PCUICChainCollapse.chain_lagree wfΣ hNorm hInj sortedI
+   (C.dn_whnf_ind Σ Γ ind u args) normal chain).
+ depelim agree.
+ match goal with c : cumulSpec0 _ _ _ _ _ _ _ |- _ => rename c into core end.
+ cbn [PCUICChainCollapse.lift_core] in core.
+ (* The weak head normal type of [c] is an inductive, possibly under one
+    outer lift that [trans] erases. *)
+ assert (target : {v : Instance.t & {bs : list term &
+   (trans H = trans (tInd ind v bs)) * cumulSpec0 typing Σ Γ Conv (tInd ind u args) (tInd ind v bs) (tSort r)}}).
+ { destruct H; cbn [PCUICChainCollapse.lift_core] in core.
+   all: try (match type of normal with C.whnf _ _ (tUp _ _ _) => depelim normal end).
+   all: try (match goal with w : C.whne _ _ (tUp _ _ _) |- _ => depelim w end).
+   all: try (match goal with w : C.certified_derivation _ (C.nj_whne _ (tUp _ _ _)) |- _ => depelim w end).
+   all: try (match goal with e : _ = mkApps _ ?l |- _ =>
+       exfalso; clear -e; induction l using rev_ind;
+       [cbn in e; discriminate e|rewrite PCUICAstUtils.mkApps_app in e; cbn in e; discriminate e] end).
+   all: match type of core with cumulSpec0 _ _ _ _ _ ?R _ =>
+     assert (wR : C.whnf Σ Γ R) by first
+       [ assumption | eapply C.dn_whnf_ne; eassumption | apply C.dn_whnf_ind | apply C.dn_whnf_sort ] end.
+   all: destruct (property1_ind_left hInj Γ Conv ind u args _ si r r (C.dn_whnf_ind _ _ _ _ _) wR sortedI
+          (cumul_typing wfΣ _ Conv _ _ _ core).2 core) as [v [bs [md [id [shape rest]]]]].
+   all: try discriminate shape.
+   all: try (injection shape; intros; subst).
+   all: subst.
+   all: try (match goal with w : C.certified_derivation _ (C.nj_whne _ (tInd _ _ _)) |- _ =>
+       exfalso; depelim w end).
+   all: try (match goal with w : C.whne _ _ (tInd _ _ _) |- _ => exfalso; depelim w end).
+   all: try (match goal with e : _ = mkApps _ ?l |- _ =>
+       exfalso; clear -e; induction l using rev_ind;
+       [cbn in e; discriminate e|rewrite PCUICAstUtils.mkApps_app in e; cbn in e; discriminate e] end).
+   all: eexists _, _; split; [reflexivity|exact core]. }
+ destruct target as [v [bs [shape core']]].
+ exists X, v, bs. split; [split; [|exact read]|rewrite <- shape; exact exposed].
+ eapply type_Conv; [exact typed|exact (cumul_typing wfΣ _ Conv _ _ _ core').2|exact core'].
 Qed.
 
 

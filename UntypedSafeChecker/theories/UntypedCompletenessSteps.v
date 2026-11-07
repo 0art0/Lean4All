@@ -150,8 +150,10 @@ Proof.
  depelim certL2. depelim certR2.
  pose (ht := {| head_task_end := t'; head_task_red := certL2_1; head_task_stop := certL2_2 |}).
  pose (hu := {| head_task_end := t'0; head_task_red := certR2_1; head_task_stop := certR2_2 |}).
- pose proof (whnfT := whnf_total wfΣ hInj hHeads hNorm hComparison translated Γ t ht A left).
- pose proof (whnfU := whnf_total wfΣ hInj hHeads hNorm hComparison translated Γ u hu A' right).
+ pose proof (whnfT := whnf_total wfΣ hInj hHeads hNorm hComparison translated Γ t ht A left
+   ltac:(exists s; split; [exact sorted|constructor; clear -sprop; destruct s; first [reflexivity|discriminate sprop]])).
+ pose proof (whnfU := whnf_total wfΣ hInj hHeads hNorm hComparison translated Γ u hu A' right
+   ltac:(exists s'; split; [exact sorted'|constructor; clear -sprop'; destruct s'; first [reflexivity|discriminate sprop']])).
  cbn [head_task_end ht hu] in whnfT, whnfU.
  pose proof (redT := conversion_retype wfΣ c left).
  pose proof (redU' := conversion_retype wfΣ c0 right).
