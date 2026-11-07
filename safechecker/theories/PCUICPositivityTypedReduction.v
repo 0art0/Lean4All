@@ -96,8 +96,8 @@ Proof.
   destruct (fix_argument_binder wfΣ hInj hNorm typed declared selected argument sorted)
     as [na [binder relevance]].
   unfold fix_recursive_relevance in relevant. rw declared /= in relevant.
-  destruct (telescope_binder (rarg d) (dtype d)) as [na'|] eqn:raw; cbn in relevant; [|discriminate].
-  rw (telescope_binder_strip_up _ _ _ raw) in binder. injection binder as <-.
+  destruct (telescope_binder (rarg d) (strip_up (dtype d))) as [na'|] eqn:raw; cbn in relevant; [|discriminate].
+  injection binder as <-.
   injection relevant as relevant. congruence.
 Qed.
 Lemma positivity_step_computational Γ t u (step : positivity_step Σ Γ t u) :

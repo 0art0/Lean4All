@@ -57,25 +57,28 @@ Proof.
     exact (IHstep _ scrutinee).
 Qed.
 
-Lemma positivity_reduction_prefix (hInj : Property1 Σ') (hHeads : DeclarativeNeutralInjectivity Σ') Γ t u
+Lemma positivity_reduction_prefix (hInj : Property1 Σ') (hHeads : DeclarativeNeutralInjectivity Σ')
+  (hNorm : C.DeepNormalizationIn Σ') Γ t u
   (red : positivity_reduction Σ' Γ t u) :
   forall T, typing Σ' Γ t T -> positivity_reduction Σ Γ t u.
 Proof.
   induction red; intros result_type typed; [apply pos_red_refl|].
   eapply pos_red_step.
   - exact (positivity_step_prefix _ _ _ p _ typed).
-  - exact (IHred _ (positivity_step_typing wfΣ' hInj hHeads _ _ _ p _ typed).1).
+  - exact (IHred _ (positivity_step_typing wfΣ' hInj hHeads hNorm _ _ _ p _ typed).1).
 Qed.
 
-Lemma positivity_reduction_typing (hInj : Property1 Σ') (hHeads : DeclarativeNeutralInjectivity Σ') Γ t u
+Lemma positivity_reduction_typing (hInj : Property1 Σ') (hHeads : DeclarativeNeutralInjectivity Σ')
+  (hNorm : C.DeepNormalizationIn Σ') Γ t u
   (red : positivity_reduction Σ' Γ t u) :
   forall T, typing Σ' Γ t T -> typing Σ' Γ u T.
 Proof.
   induction red; intros T typed; [exact typed|].
-  exact (IHred _ (positivity_step_typing wfΣ' hInj hHeads _ _ _ p _ typed).1).
+  exact (IHred _ (positivity_step_typing wfΣ' hInj hHeads hNorm _ _ _ p _ typed).1).
 Qed.
 
-Lemma positive_argument_prefix (hInj : Property1 Σ') (hHeads : DeclarativeNeutralInjectivity Σ') kn md Γ t
+Lemma positive_argument_prefix (hInj : Property1 Σ') (hHeads : DeclarativeNeutralInjectivity Σ')
+  (hNorm : C.DeepNormalizationIn Σ') kn md Γ t
   (positive : positive_cstr_arg Σ' kn md Γ t) :
   forall T, typing Σ' Γ t T -> positive_cstr_arg Σ kn md Γ t.
 Proof.
@@ -83,26 +86,29 @@ Proof.
   - now apply pos_arg_closed.
   - eapply pos_arg_concl; eassumption.
   - apply pos_arg_let. eapply IHpositive.
-    exact (positivity_step_typing wfΣ' hInj hHeads _ _ _
+    exact (positivity_step_typing wfΣ' hInj hHeads hNorm _ _ _
       (pos_zeta Σ' Γ na s b ty ty' T) _ typed).1.
   - apply pos_arg_ass; [assumption|].
     exact (IHpositive _ (inversion_Prod_codom typed)).
   - eapply pos_arg_red.
-    + exact (positivity_reduction_prefix hInj hHeads _ _ _ p _ typed).
-    + exact (IHpositive _ (positivity_reduction_typing hInj hHeads _ _ _ p _ typed)).
+    + exact (positivity_reduction_prefix hInj hHeads hNorm _ _ _ p _ typed).
+    + exact (IHpositive _ (positivity_reduction_typing hInj hHeads hNorm _ _ _ p _ typed)).
+  - apply pos_arg_up.
+    exact (IHpositive _ (PCUICConversionBoundary.inversion_tUp typed).1).
 Qed.
 
-Lemma positive_constructor_prefix (hInj : Property1 Σ') (hHeads : DeclarativeNeutralInjectivity Σ') kn md i Γ t
+Lemma positive_constructor_prefix (hInj : Property1 Σ') (hHeads : DeclarativeNeutralInjectivity Σ')
+  (hNorm : C.DeepNormalizationIn Σ') kn md i Γ t
   (positive : positive_cstr Σ' kn md i Γ t) :
   forall T, typing Σ' Γ t T -> positive_cstr Σ kn md i Γ t.
 Proof.
   induction positive; intros result_type typed.
   - now apply pos_concl.
   - apply pos_let. eapply IHpositive.
-    exact (positivity_step_typing wfΣ' hInj hHeads _ _ _
+    exact (positivity_step_typing wfΣ' hInj hHeads hNorm _ _ _
       (pos_zeta Σ' Γ na s b ty ty' T) _ typed).1.
   - apply pos_ass.
-    + eapply positive_argument_prefix; [exact hInj|exact hHeads|exact p|].
+    + eapply positive_argument_prefix; [exact hInj|exact hHeads|exact hNorm|exact p|].
       exact (unlift_TypUniv (annotated_prod_decl typed)).
     + exact (IHpositive _ (inversion_Prod_codom typed)).
 Qed.

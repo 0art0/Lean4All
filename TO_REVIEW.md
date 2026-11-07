@@ -2800,3 +2800,49 @@ behind the earlier fixture failure. I dropped those PCUIC halves and kept the
 split halves, which are the checker under test. To revisit with the
 UntypedSafeChecker leftovers of step 7 if the PCUIC attempt is to stay
 executable.
+
+## 51. Positivity reduction and lifts: the fixpoint's recursive relevance, and lifted spine heads
+
+Decisions taken while repairing TemplateDirectPositivityReduction.v (the
+pre-existing failure at line 82), which the nested positivity files of step 1
+depend on.
+
+(a) Specification change, small. `fix_recursive_relevance`
+(`pcuic/theories/PCUICPositivityReduction.v`), which gates the positivity
+fixpoint unfolding `pos_fix`, now reads the binder from
+`strip_up d.(dtype)` instead of `d.(dtype)`. This is how typing reads it
+(`check_one_fix` strips the root lift) and how the Template side reads it
+(`template_fix_relevance` sees the erased type). Before, a fixpoint whose
+declared type is a lifted product, for instance
+`tUp Type0 Type1 (forall n : nat, P n)`, is well typed, its Template
+readback unfolds at a relevant constructor argument, and the PCUIC positivity
+reduction had no step, so the template reduction was not reflected. The
+change only adds positivity steps at such fixpoints; every fixpoint that
+unfolded before unfolds the same way. `positivity_fix_relevance`
+(`PCUICPositivityTypedReduction.v`) became shorter.
+
+(b) Internal restatement. `direct_positivity_fix_head_trans` was false: the
+readback erases lifts, so `trans (tApp (tUp s s' F) a)` has a fixpoint head
+when `F` is an applied fixpoint while `fix_spine` of the source does not. It
+now takes `spine_unlifted t` (the head of `decompose_app t` is not a lift).
+Every positivity step starts at such a spine (`positivity_step_unlifted`),
+and a typed application never has a lift at its head
+(`typed_spine_head_not_lift`), which covers the callers.
+
+(c) Internal restatement, continued. `direct_positive_progress` and
+`direct_positivity_reduct_sound` (`TemplateDirectPositivityReflection.v`)
+were false at a root lift: for `t = tUp Type0 Type1 ((fun X : Type0 => X) nat)`
+the readback reduces while the source has no positivity step (there is no
+step under `tUp`, as for the whnf certificates, where a stuck lift is normal).
+Both now take `spine_unlifted t`. Inside the proof the hypothesis is
+discharged from typing: a case or projection scrutinee is typed at an
+inductive, and a term typed at an inductive is not a lift nor a lift-headed
+spine (`typed_inductive_unlifted`); the recursive argument of a typed
+fixpoint application is typed at an inductive (new
+`fix_argument_inductive` with `spine_path_argument` in
+`pcuic/theories/Conversion/PCUICFixArgumentRelevance.v`, from the guard's
+domain through `comparison_wf_fixpoint_argument_path`). The reflection
+section now also takes the normalization assumption, already a parameter of
+every root. Callers supply `spine_unlifted` from their own typing facts or
+from a preceding positivity step; a caller that can meet a root lift must
+peel it first (ruling 27(a)).

@@ -18,7 +18,7 @@
     annotations, reduction included. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
-From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICLiftSubst
+From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICLiftSubst PCUICCumulativitySpec
   PCUICClosed PCUICCases PCUICPositivityReduction.
 From MetaRocq.SafeChecker Require Import PCUICPositivityReduce.
 From MetaRocq.PCUIC Require Export PCUICAnnotationSkeleton.
@@ -602,6 +602,13 @@ Proof.
   - exact (IHe3 _ h).
 Qed.
 
+Lemma lift_erasure_strip_up t t' :
+  lift_erasure t t' -> lift_erasure (strip_up t) (strip_up t').
+Proof.
+  intros e. generalize e. induction e; intros e0; cbn [strip_up]; try exact e0.
+  all: exact (IHe e).
+Qed.
+
 Lemma lift_erasure_fix_relevance mfix mfix' idx r :
   All2 (def_erasure_with lift_erasure) mfix mfix' ->
   fix_recursive_relevance mfix idx = Some r -> fix_recursive_relevance mfix' idx = Some r.
@@ -609,8 +616,9 @@ Proof.
   unfold fix_recursive_relevance. intros h.
   destruct (nth_error mfix idx) as [d|] eqn:hd; [|discriminate].
   destruct (All2_nth_error_Some _ _ h hd) as [d' [hd' [_ [hty [_ hra]]]]]. rw hd'.
-  destruct (telescope_binder (rarg d) (dtype d)) as [na|] eqn:ht; cbn; [|discriminate]. intros e.
-  rw -hra (lift_erasure_telescope_binder _ _ _ _ hty ht). exact e.
+  destruct (telescope_binder (rarg d) (strip_up (dtype d))) as [na|] eqn:ht; cbn; [|discriminate].
+  intros e.
+  rw -hra (lift_erasure_telescope_binder _ _ _ _ (lift_erasure_strip_up _ _ hty) ht). exact e.
 Qed.
 
 Lemma lift_erasure_fix_subst mfix mfix' :

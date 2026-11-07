@@ -141,14 +141,15 @@ Proof.
   destruct (direct_projection_decl declarations p) as [rawpd|] eqn:lookup; [|discriminate].
   cbn [option_map] in computed. injection computed as <-.
   destruct (direct_projection_lookup translated _ _ lookup) as [md [id [cd [pd [declared <-]]]]].
-  destruct (template_trans_inductive_inv wfΣ hInj sorted decomposed) as [pars [-> <-]].
+  destruct (template_trans_inductive_typed wfΣ hInj hNorm typed sorted decomposed)
+    as [pars [s' [[<- typedI] sortedI]]].
   rw length_map -(proj2 (proj2 declared)) in count.
-  pose proof (parameters := typed_inductive_arguments wfΣ (proj1 (proj1 declared)) sorted).
+  pose proof (parameters := typed_inductive_arguments wfΣ (proj1 (proj1 declared)) sortedI).
   rw (projection_parameter_telescope wfΣ declared u) in parameters.
   apply sq. exists (tProj p u pars pd.(proj_sort)@[u] c),
     (subst0 (c :: List.rev pars) pd.(proj_type)@[u]).
   split; [split; [|reflexivity]|].
-  - exact (declared_projection_typing (wfΣ := wfΣ) declared typed count parameters).
+  - exact (declared_projection_typing (wfΣ := wfΣ) declared typedI count parameters).
   - symmetry. apply direct_projection_type_trans.
 Qed.
 

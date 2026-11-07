@@ -285,10 +285,6 @@ Proof using wfΣ hInj hNorm hComparison translated signatures backend conversion
   exact (@direct_model_head_total cf gc pc pst Σ declarations backend conversion Γ A s sorted).
 Qed.
 
-Lemma source_surface_core_typing_sort {Γ H s} : typing Σ Γ H (tSort s) ->
-  ∑ s', typing Σ Γ (source_surface_core H) (tSort s').
-Proof. destruct H; intros h; try (exists s; exact h). exact (source_surface_core_sorted h). Qed.
-
 Lemma direct_sort_correct Γ raw inferred
     (correct : direct_inference_correct Γ raw inferred) :
   exists result, sort_of (trans_local Γ) inferred ↦ result /\

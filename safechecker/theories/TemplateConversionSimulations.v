@@ -1822,6 +1822,24 @@ Proof.
   - destruct prim as [tag value]. destruct value; discriminate.
 Qed.
 
+Lemma source_surface_core_typing_sort {Γ H s} : typing Σ Γ H (tSort s) ->
+  ∑ s', typing Σ Γ (source_surface_core H) (tSort s').
+Proof. destruct H; intros h; try (exists s; exact h). exact (source_surface_core_sorted h). Qed.
+
+(** A term whose sorted type reads back as an inductive has that inductive as
+    a type, the lifts of its type being erased. *)
+Lemma template_trans_inductive_typed {Γ t T s ind inst rawargs}
+  (typed : typing Σ Γ t T) (sorted : typing Σ Γ T (tSort s))
+  (decomposed : AstUtils.decompose_app (trans T) = (Ast.tInd ind inst, rawargs)) :
+  ∑ args s', (map trans args = rawargs) * typing Σ Γ t (tInd ind inst args) *
+    typing Σ Γ (tInd ind inst args) (tSort s').
+Proof.
+  destruct (template_trans_inductive_inv sorted decomposed) as [args [shape erased]].
+  destruct (source_surface_core_typing_sort sorted) as [s' sorted'].
+  rewrite shape in sorted'. exists args, s'. split; [split|]; try assumption.
+  rewrite -shape. exact (typing_source_surface_core typed sorted).
+Qed.
+
 Lemma template_trans_constructor_inv_unlifted {Γ t T ind k inst rawargs}
   (typed : typing Σ Γ t T)
   (decomposed : AstUtils.decompose_app (trans t) = (Ast.tConstruct ind k inst, rawargs))

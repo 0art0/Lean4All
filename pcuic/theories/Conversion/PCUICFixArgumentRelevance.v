@@ -17,6 +17,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst PCUICTy
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormalInjectivity PCUICComputationalNormalSound
   PCUICNormalComplete PCUICChainCollapse.
 From MetaRocq.PCUIC Require Import PCUICConversionChain PCUICAnnotatedTypingUnique PCUICConversionBoundary.
+From MetaRocq.PCUIC.Conversion Require PCUICNormalComparisonInduction.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -261,6 +262,58 @@ Proof using wfΣ hInj hNorm gc pc pst gcc.
   exists na. split; [exact binder|].
   destruct (fix_argument_relevance typed declared binder selected argument) as [s'' [sorted' relevant]].
   rw -relevant. exact (sort_relevance_unique sorted' sorted).
+Qed.
+
+(** Walking an application spine along a path to the [k]-th argument of a
+    type related by a chain to the head's type, the argument has the path's
+    instantiated domain. *)
+Lemma spine_path_argument {Q args k a D} :
+  PCUICNormalComparisonInduction.instantiated_telescope_argument Q args k a D ->
+  forall Γ f U S T, typing Σ Γ (mkApps f args) T -> typing Σ Γ f U ->
+  typing Σ Γ Q (tSort S) -> Chain Σ Γ U Q -> typing Σ Γ a.(aa_arg) D.
+Proof using wfΣ hInj hNorm gc pc pst gcc.
+  intros path. induction path as [na sa sb X Y c rest|na sa sb X Y c rest k selected A path IH
+    |na sd b X Y R rest k selected A path IH];
+    intros Γ f U S T typed head sorted chUQ.
+  1,2: cbn in typed; destruct (annotated_mkApps_head typed) as [V node];
+    destruct (annotated_app_inversion node) as [domain_sorting [codomain [function value]]];
+    assert (annotation : typing Σ Γ (tProd c.(aa_name) c.(aa_sdom) c.(aa_scod) c.(aa_dom) c.(aa_cod))
+      (tSort (Sort.sort_of_product c.(aa_sdom) c.(aa_scod))))
+      by (eapply type_Prod; [exact domain_sorting|exact codomain]);
+    pose proof (chProd := chain_trans (typing_unique wfΣ Γ f _ _ function head) chUQ);
+    destruct (chain_product_collapse wfΣ hNorm hInj annotation chProd) as [dch codch];
+    pose proof (valueX := chain_retype wfΣ dch value).
+  - exact valueX.
+  - destruct (annotated_prod_inversion sorted) as [_ codY].
+    pose proof (codQ := substitution0 codY valueX). cbn in codQ.
+    eapply (IH Γ _ _ _ T typed);
+      [eapply type_App; [exact domain_sorting|exact codomain|exact function|exact value]
+      |exact codQ|exact (codch _ value)].
+  - destruct (annotated_let_inversion sorted) as [definition [[sA sortedR] body]].
+    pose proof (zeta := cumul_zeta typing Σ Γ Conv _ _ _ _ _ _ _ definition body sortedR).
+    pose proof (zeta' := conv_retarget (wfΣ := wfΣ) zeta sorted).
+    pose proof (reduct := (cumul_typing wfΣ _ Conv _ _ _ zeta').2).
+    exact (IH Γ f U S T typed head reduct (chain_snoc chUQ (S; zeta'))).
+Qed.
+
+(** The recursive argument of a typed fixpoint application is typed at an
+    inductive type: the guard reads an inductive domain through the lifts. *)
+Theorem fix_argument_inductive {Γ mfix idx args T d a} :
+  typing Σ Γ (mkApps (tFix mfix idx) args) T -> nth_error mfix idx = Some d ->
+  nth_error args d.(rarg) = Some a ->
+  ∑ ind u pars, typing Σ Γ a.(aa_arg) (tInd ind u pars).
+Proof using wfΣ hInj hNorm gc pc pst gcc.
+  intros typed declared selected.
+  destruct (annotated_mkApps_head typed) as [V head].
+  destruct (annotated_fix_inversion head) as [d' [s [declared' [at_type [sorted guarded]]]]].
+  rw declared in declared'. injection declared' as <-.
+  destruct (strip_up_chain sorted) as [s' [stripped ch]].
+  destruct (PCUICNormalComparisonInduction.comparison_wf_fixpoint_argument_path (Σ := Σ)
+    guarded declared selected) as [ind [u [D [path [headed _]]]]].
+  pose proof (PCUICNormalComparisonInduction.comparison_typing_strip_up (Σ := Σ) wfΣ
+    (spine_path_argument path Γ _ _ _ T typed at_type stripped ch)) as typedD.
+  destruct (strip_up D); try discriminate headed.
+  do 3 eexists. exact typedD.
 Qed.
 
 End FixArgumentRelevance.

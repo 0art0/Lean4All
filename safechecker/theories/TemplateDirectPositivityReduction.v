@@ -75,25 +75,75 @@ Lemma direct_positivity_fix_head_apps f args :
   direct_positivity_fix_head (Ast.mkApps f args) = direct_positivity_fix_head f.
 Proof. destruct f, args; reflexivity. Qed.
 
-Lemma direct_positivity_fix_head_trans t :
+(** A spine whose head is not a lift. *)
+Definition spine_unlifted (t : term) : Prop :=
+  match fst (decompose_app t) with tUp _ _ _ => False | _ => True end.
+
+Lemma spine_unlifted_app na sA sB A B f a :
+  spine_unlifted (tApp na sA sB A B f a) = spine_unlifted f.
+Proof.
+  unfold spine_unlifted, decompose_app. cbn [decompose_app_rec].
+  now rw decompose_app_rec_head.
+Qed.
+
+Lemma spine_unlifted_mkApps f args :
+  isApp f = false -> match f with tUp _ _ _ => False | _ => True end ->
+  spine_unlifted (mkApps f args).
+Proof.
+  intros napp h. unfold spine_unlifted. rw decompose_app_mkApps; [now rw napp|exact h].
+Qed.
+
+(** A lift is erased, so the readback sees a fixpoint under it: the two
+    heads agree only on a spine whose head is not a lift. *)
+Lemma direct_positivity_fix_head_trans t (unlifted : spine_unlifted t) :
   direct_positivity_fix_head (trans t) = fix_spine t.
 Proof.
   induction t; cbn [trans]; try reflexivity.
-  - rw direct_positivity_fix_head_apps fix_spine_app. exact IHt3.
-  - rw direct_positivity_fix_head_apps. reflexivity.
-  - rw direct_positivity_fix_head_apps. reflexivity.
-  - destruct prim as [tag value]. destruct value; reflexivity.
+  all: try (unfold spine_unlifted in unlifted; cbn in unlifted; contradiction).
+  all: try (rw direct_positivity_fix_head_apps fix_spine_app;
+    rw spine_unlifted_app in unlifted; exact (IHt3 unlifted)).
+  all: try (rw direct_positivity_fix_head_apps; reflexivity).
+  destruct prim as [tag value]. destruct value; reflexivity.
+Qed.
+
+(** No positivity step starts at a spine headed by a lift. *)
+Lemma positivity_step_unlifted {Σ Γ t u} : positivity_step Σ Γ t u -> spine_unlifted t.
+Proof.
+  induction 1; try (rw spine_unlifted_app; assumption);
+    try (apply spine_unlifted_mkApps; reflexivity || exact I);
+    try (unfold spine_unlifted; cbn; exact I).
+Qed.
+
+Lemma direct_positivity_mkApps_nonempty h l :
+  match h with Ast.tApp _ [] => False | _ => True end ->
+  match Ast.mkApps h l with Ast.tApp _ [] => False | _ => True end.
+Proof.
+  intros nonempty. destruct l as [|a l]; [exact nonempty|].
+  destruct h; cbn; try exact I. destruct args; cbn; exact I.
 Qed.
 
 Lemma direct_positivity_trans_nonempty t :
   match trans t with Ast.tApp _ [] => False | _ => True end.
 Proof.
-  destruct t; cbn [trans]; try exact I.
-  - destruct (trans t3); cbn; try exact I.
-    destruct args; exact I.
-  - destruct args; exact I.
-  - destruct args; exact I.
-  - destruct prim as [tag value]. destruct value; exact I.
+  induction t; cbn [trans]; try exact I; try exact IHt.
+  all: try (apply direct_positivity_mkApps_nonempty; first [exact I|assumption]).
+  destruct prim as [tag value]; destruct value; exact I.
+Qed.
+
+Lemma direct_positivity_mkApps_nonlambda h l :
+  match h with Ast.tLambda _ _ _ => False | _ => True end ->
+  match Ast.mkApps h l with Ast.tLambda _ _ _ => False | _ => True end.
+Proof. intros shape. destruct l; [exact shape|]. destruct h; cbn; exact I. Qed.
+
+Lemma direct_positivity_trans_lambda t :
+  match t with tLambda _ _ _ _ _ _ | tUp _ _ _ => False | _ => True end ->
+  match trans t with Ast.tLambda _ _ _ => False | _ => True end.
+Proof.
+  intros shape. destruct t; try contradiction; cbn [trans]; try exact I.
+  all: try (match goal with |- context [Ast.mkApps ?h [?a]] =>
+    destruct h; cbn; exact I end).
+  all: try (apply direct_positivity_mkApps_nonlambda; exact I).
+  destruct prim as [tag value]; destruct value; exact I.
 Qed.
 
 Lemma direct_positivity_step_app declarations Γ Σ na sA sB A B f f' a :
@@ -103,16 +153,16 @@ Lemma direct_positivity_step_app declarations Γ Σ na sA sB A B f f' a :
     Some (trans (tApp na sA sB A B f' a)).
 Proof.
   intros nonfix step reduced. cbn [trans].
+  pose proof (unlifted := positivity_step_unlifted step).
   rw direct_positivity_reduct_app; [| |now rw reduced].
   - now rw direct_positivity_fix_head_trans.
   - pose proof (direct_positivity_trans_nonempty f) as nonempty.
-    destruct f; cbn [trans] in *; try exact I;
-      try (exfalso; eapply lambda_no_step; exact step).
-    + destruct (trans f3); cbn in *; try exact I.
-      destruct args; exact I.
-    + destruct args; exact I.
-    + destruct args; exact I.
-    + destruct prim as [tag value]. destruct value; exact I.
+    assert (shape : match f with tLambda _ _ _ _ _ _ | tUp _ _ _ => False | _ => True end).
+    { destruct f; try exact I;
+        try (unfold spine_unlifted in unlifted; cbn in unlifted; contradiction).
+      exfalso; eapply lambda_no_step; exact step. }
+    pose proof (direct_positivity_trans_lambda f shape) as nonlambda.
+    destruct (trans f); try exact I; assumption.
 Qed.
 
 Lemma direct_positivity_reduct_fix declarations ds idx args :
@@ -188,14 +238,17 @@ Lemma direct_positivity_step_fix declarations mfix idx args narg fn
   Some (trans (mkApps fn args)).
 Proof.
   rw !trans_mkApps. cbn [trans]. rw direct_positivity_reduct_fix.
-  unfold direct_positivity_fix. rw trans_fix_relevance.
-  change (fix_recursive_relevance mfix idx) with
-    (match nth_error mfix idx with Some d => option_map binder_relevance (telescope_binder (rarg d) (dtype d)) | None => None end) in relevant.
-  rw relevant trans_unfold_fix unfolded /=.
+  unfold direct_positivity_fix.
+  unfold fix_recursive_relevance in relevant.
+  destruct (nth_error mfix idx) as [d|] eqn:declared; [|discriminate].
+  destruct (telescope_binder (rarg d) (strip_up (dtype d))) as [na|] eqn:binder;
+    cbn [option_map] in relevant; [|discriminate].
+  rw (trans_fix_relevance _ _ _ _ declared binder).
+  injection relevant as ->. rw trans_unfold_fix unfolded /=.
   unfold is_constructor in constructor. rw nth_error_map in constructor.
   rw nth_error_map. destruct (nth_error args narg) as [a|] eqn:selected; [|discriminate].
   cbn [option_map] in *.
-  destruct a as [na sa sb A B a]. destruct a; try discriminate constructor.
+  destruct a as [na0 sa sb A B a]. destruct a; try discriminate constructor.
   cbn [aa_arg trans]. rw AstUtils.decompose_app_mkApps; reflexivity.
 Qed.
 
@@ -214,9 +267,13 @@ Lemma direct_positivity_step_fix_arg declarations mfix idx pre a suffix a' narg 
     (pre ++ mk_app_annot a.(aa_name) a.(aa_sdom) a.(aa_scod) a.(aa_dom) a.(aa_cod) a' :: suffix))).
 Proof.
   rw !trans_mkApps. cbn [trans]. rw direct_positivity_reduct_fix.
-  unfold direct_positivity_fix. rw trans_fix_relevance.
-  fold (fix_recursive_relevance mfix idx).
-  rw relevant trans_unfold_fix unfolded /=.
+  unfold direct_positivity_fix.
+  unfold fix_recursive_relevance in relevant.
+  destruct (nth_error mfix idx) as [d|] eqn:declared; [|discriminate].
+  destruct (telescope_binder (rarg d) (strip_up (dtype d))) as [na|] eqn:binder;
+    cbn [option_map] in relevant; [|discriminate].
+  rw (trans_fix_relevance _ _ _ _ declared binder).
+  injection relevant as ->. rw trans_unfold_fix unfolded /=.
   assert (selected : nth_error (pre ++ a :: suffix) narg = Some a).
   { rw -index (nth_error_app_ge pre (a :: suffix) #|pre| ltac:(lia)) Nat.sub_diag. reflexivity. }
   rw nth_error_map selected /=.

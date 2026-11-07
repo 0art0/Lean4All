@@ -42,7 +42,7 @@
     whose steps are the fixpoint rules on the whole spine. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
-From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases PCUICCumulativitySpec.
 
 Set Default Goal Selector "!".
 
@@ -60,10 +60,11 @@ Fixpoint telescope_binder (k : nat) (t : term) : option aname :=
   end.
 
 (** The relevance of a fixpoint's recursive argument, read from the binder
-    its declared type gives it. *)
+    its declared type gives it, through a lift at the root of that type as
+    [check_one_fix] reads it. *)
 Definition fix_recursive_relevance (mfix : mfixpoint) (idx : nat) : option relevance :=
   match nth_error mfix idx with
-  | Some d => option_map binder_relevance (telescope_binder d.(rarg) d.(dtype))
+  | Some d => option_map binder_relevance (telescope_binder d.(rarg) (strip_up d.(dtype)))
   | None => None
   end.
 
