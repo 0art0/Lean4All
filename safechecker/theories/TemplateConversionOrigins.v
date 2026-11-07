@@ -539,24 +539,34 @@ Section Entry.
 Context (declarations : Ast.Env.global_declarations) (universes : template_universe_comparison).
 Let body := TemplateSplit.step declarations universes.
 
-Lemma template_split_infer_entry Γ t u A B s r agreement result
+Lemma template_split_infer_entry Γ t u A B J sJ result
  (left : graph body (split_local (request_infer Γ t)) (Some A))
- (left_sort : graph body (split_local (request_sort Γ A)) (Some s))
  (right : graph body (split_local (request_infer Γ u)) (Some B))
- (right_sort : graph body (split_local (request_sort Γ B)) (Some r))
- (types : graph body (split_compare Γ (Ast.tSort Sort.type0) (Sort.super Sort.type0)
-   Γ (Ast.tSort Sort.type0) (Sort.super Sort.type0) A B) (Some agreement))
- (continued : (if agreement then template_split_run declarations universes (split_compare Γ A s Γ B r t u)
-   else p_ret (Some false)) ↦ result) :
+ (joined : template_join_with (template_split_run declarations universes) Γ A B ↦ Some (Some J))
+ (sorted : graph body (split_local (request_sort Γ J)) (Some sJ))
+ (continued : template_split_run declarations universes (split_compare Γ J sJ Γ J sJ t u) ↦ result) :
  infer_template_conversion_split declarations universes Γ t u ↦ result.
 Proof.
  unfold infer_template_conversion_split, infer_template_conversion_with.
  eapply hasdef_bind with (w := Some A); [apply template_split_graph_value; exact left|].
- eapply hasdef_bind with (w := Some s); [apply template_split_graph_value; exact left_sort|].
  eapply hasdef_bind with (w := Some B); [apply template_split_graph_value; exact right|].
- eapply hasdef_bind with (w := Some r); [apply template_split_graph_value; exact right_sort|].
- eapply hasdef_bind with (w := Some agreement); [apply template_split_graph_value; exact types|].
- destruct agreement; exact continued.
+ eapply hasdef_bind with (w := Some (Some J)); [exact joined|].
+ eapply hasdef_bind with (w := Some sJ); [apply template_split_graph_value; exact sorted|].
+ exact continued.
+Qed.
+
+(** Two types without a join: the comparison answers [false]. *)
+Lemma template_split_infer_entry_disjoint Γ t u A B
+ (left : graph body (split_local (request_infer Γ t)) (Some A))
+ (right : graph body (split_local (request_infer Γ u)) (Some B))
+ (joined : template_join_with (template_split_run declarations universes) Γ A B ↦ Some None) :
+ infer_template_conversion_split declarations universes Γ t u ↦ Some false.
+Proof.
+ unfold infer_template_conversion_split, infer_template_conversion_with.
+ eapply hasdef_bind with (w := Some A); [apply template_split_graph_value; exact left|].
+ eapply hasdef_bind with (w := Some B); [apply template_split_graph_value; exact right|].
+ eapply hasdef_bind with (w := Some None); [exact joined|].
+ apply hasdef_ret.
 Qed.
 
 End Entry.

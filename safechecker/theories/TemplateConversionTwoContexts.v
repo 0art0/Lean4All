@@ -294,28 +294,117 @@ Lemma template_split_graph_value declarations universes q result :
  template_split_run declarations universes q ↦ result.
 Proof. apply (proj1 (computational_pfix_graph_iff _ _ _)). Qed.
 
+(** * The join of two inferred types (ruling (c) of TO_REVIEW note 45b)
+
+    The two terms of an inference-mode comparison have principal types that
+    agree up to the final sorts of their arities.  The comparison runs at
+    their join: both types are put in weak head normal form; two sorts of
+    one family give their supremum; two products of one binder relevance
+    convert their domains and join their codomains under the left binder;
+    every other pair is converted and the left head is kept.  The answer
+    [Some None] means that the two types have no join, [None] that a
+    request was undefined. *)
+Record template_join_request := join_types {
+  join_context : E.context;
+  join_left : T.term;
+  join_right : T.term
+}.
+
+Definition template_join_response (_ : template_join_request) : Type :=
+  option (option T.term).
+
+(** The supremum of two sorts of one family. *)
+Definition template_sort_join (b a : sort) : option sort :=
+  match b, a with
+  | sType u, sType v => Some (sType (Universe.sup u v))
+  | sProp, sProp => Some sProp
+  | sSProp, sSProp => Some sSProp
+  | _, _ => None
+  end.
+
+Variant template_join_heads_view :=
+| join_heads_sorts (b a : sort)
+| join_heads_prods (na : aname) (D B' : T.term) (na' : aname) (D' A' : T.term)
+| join_heads_other.
+
+Definition template_join_heads HB HA :=
+  match HB, HA with
+  | T.tSort b, T.tSort a => join_heads_sorts b a
+  | T.tProd na D B', T.tProd na' D' A' => join_heads_prods na D B' na' D' A'
+  | _, _ => join_heads_other
+  end.
+
+Section Join.
+Context (run : forall q, partial (template_split_response q)).
+
+(** The conversion of two types at the shared sort-of-sorts annotation. *)
+Definition template_types_conv Γ B A : partial (option bool) :=
+  run (split_compare Γ (T.tSort Sort.type0) (Sort.super Sort.type0)
+    Γ (T.tSort Sort.type0) (Sort.super Sort.type0) B A).
+
+Definition template_join_step (q : template_join_request) :
+    orec template_join_request template_join_response (template_join_response q) :=
+  let '(join_types Γ B A) := q in
+  orec_bind (o_lift (run (split_local (request_whnf Γ B)))) (fun hB =>
+  match hB with
+  | None => o_ret None
+  | Some HB =>
+  orec_bind (o_lift (run (split_local (request_whnf Γ A)))) (fun hA =>
+  match hA with
+  | None => o_ret None
+  | Some HA =>
+  match template_join_heads HB HA with
+  | join_heads_sorts b a =>
+      o_ret (Some (option_map T.tSort (template_sort_join b a)))
+  | join_heads_prods na D B' na' D' A' =>
+      if eqb na.(binder_relevance) na'.(binder_relevance) then
+        orec_bind (o_lift (template_types_conv Γ D D')) (fun domains =>
+        match domains with
+        | Some true =>
+            o_rec (join_types (E.vass na D :: Γ) B' A') (fun codomains =>
+            o_ret (match codomains with
+              | Some (Some J) => Some (Some (T.tProd na D J))
+              | other => other
+              end))
+        | Some false => o_ret (Some None)
+        | None => o_ret None
+        end)
+      else o_ret (Some None)
+  | join_heads_other =>
+      orec_bind (o_lift (template_types_conv Γ HB HA)) (fun answer =>
+      o_ret (match answer with
+        | Some true => Some (Some HB)
+        | Some false => Some None
+        | None => None
+        end))
+  end
+  end)
+  end).
+
+Definition template_join_with Γ B A : partial (option (option T.term)) :=
+  computational_pfix template_join_step (join_types Γ B A).
+End Join.
+
 (** Shared inference-mode comparison pipeline. The runner chooses the
-    completed or staged backend; the order and rejection behavior are shared. *)
+    completed or staged backend; the order and rejection behavior are shared.
+    Both terms are inferred, their types are joined, and the terms are
+    compared at the join (ruling (c) of note 45b). *)
 Definition infer_template_conversion_with
  (run : forall q, partial (template_split_response q)) Γ t u : partial (option bool) :=
  p_bind (run (split_local (request_infer Γ t))) (fun inferred =>
  match inferred with
  | None => p_ret None
- | Some A => p_bind (run (split_local (request_sort Γ A))) (fun sorted =>
-   match sorted with
+ | Some A => p_bind (run (split_local (request_infer Γ u))) (fun inferred' =>
+   match inferred' with
    | None => p_ret None
-   | Some s => p_bind (run (split_local (request_infer Γ u))) (fun inferred' =>
-     match inferred' with
+   | Some B => p_bind (template_join_with run Γ A B) (fun joined =>
+     match joined with
      | None => p_ret None
-     | Some B => p_bind (run (split_local (request_sort Γ B))) (fun sorted' =>
-       match sorted' with
+     | Some None => p_ret (Some false)
+     | Some (Some J) => p_bind (run (split_local (request_sort Γ J))) (fun sorted =>
+       match sorted with
        | None => p_ret None
-       | Some r => p_bind (run (split_compare Γ (T.tSort Sort.type0) (Sort.super Sort.type0)
-           Γ (T.tSort Sort.type0) (Sort.super Sort.type0) A B)) (fun agreement =>
-         match agreement with
-         | Some true => run (split_compare Γ A s Γ B r t u)
-         | _ => p_ret agreement
-         end)
+       | Some sJ => run (split_compare Γ J sJ Γ J sJ t u)
        end)
      end)
    end)

@@ -88,30 +88,9 @@ Module C := TypingCertificates.
 Definition isconv_template_staged ds universes Γ A s t u : partial (option bool) :=
   staged_split_run ds universes (split_compare Γ A s Γ A s t u).
 
+(** The staged pipeline is the shared one over the staged runner. *)
 Definition infer_template_conversion_staged ds universes Γ t u : partial (option bool) :=
- let run := staged_split_run ds universes in
- p_bind (run (split_local (request_infer Γ t))) (fun inferred =>
- match inferred with
- | None => p_ret None
- | Some A => p_bind (run (split_local (request_sort Γ A))) (fun sorted =>
-   match sorted with
-   | None => p_ret None
-   | Some s => p_bind (run (split_local (request_infer Γ u))) (fun inferred' =>
-     match inferred' with
-     | None => p_ret None
-     | Some B => p_bind (run (split_local (request_sort Γ B))) (fun sorted' =>
-       match sorted' with
-       | None => p_ret None
-       | Some r => p_bind (run (split_compare Γ (T.tSort Sort.type0) (Sort.super Sort.type0)
-           Γ (T.tSort Sort.type0) (Sort.super Sort.type0) A B)) (fun agreement =>
-         match agreement with
-         | Some true => run (split_compare Γ A s Γ B r t u)
-         | _ => p_ret agreement
-         end)
-       end)
-     end)
-   end)
- end).
+ infer_template_conversion_with (staged_split_run ds universes) Γ t u.
 
 
 Section Totality.
@@ -498,24 +477,33 @@ Proof.
  exact (proj1 (staged_split_graph_value ds universes _ _ computed)).
 Qed.
 
-Lemma staged_infer_entry Γ t u A B s r agreement result
+Lemma staged_infer_entry Γ t u A B J sJ result
  (left : graph body (split_local (request_infer Γ t)) (Some A))
- (left_sort : graph body (split_local (request_sort Γ A)) (Some s))
  (right : graph body (split_local (request_infer Γ u)) (Some B))
- (right_sort : graph body (split_local (request_sort Γ B)) (Some r))
- (types : graph body (split_compare Γ (Ast.tSort Sort.type0) (Sort.super Sort.type0)
-   Γ (Ast.tSort Sort.type0) (Sort.super Sort.type0) A B) (Some agreement))
- (continued : (if agreement then staged_split_run ds universes (split_compare Γ A s Γ B r t u)
-   else p_ret (Some false)) ↦ result) :
+ (joined : template_join_with (staged_split_run ds universes) Γ A B ↦ Some (Some J))
+ (sorted : graph body (split_local (request_sort Γ J)) (Some sJ))
+ (continued : staged_split_run ds universes (split_compare Γ J sJ Γ J sJ t u) ↦ result) :
  infer_template_conversion_staged ds universes Γ t u ↦ result.
 Proof.
- unfold infer_template_conversion_staged.
+ unfold infer_template_conversion_staged; try unfold infer_template_conversion_with.
  eapply hasdef_bind with (w := Some A); [apply staged_split_graph_value; exact left|].
- eapply hasdef_bind with (w := Some s); [apply staged_split_graph_value; exact left_sort|].
  eapply hasdef_bind with (w := Some B); [apply staged_split_graph_value; exact right|].
- eapply hasdef_bind with (w := Some r); [apply staged_split_graph_value; exact right_sort|].
- eapply hasdef_bind with (w := Some agreement); [apply staged_split_graph_value; exact types|].
- destruct agreement; exact continued.
+ eapply hasdef_bind with (w := Some (Some J)); [exact joined|].
+ eapply hasdef_bind with (w := Some sJ); [apply staged_split_graph_value; exact sorted|].
+ exact continued.
+Qed.
+
+Lemma staged_infer_entry_disjoint Γ t u A B
+ (left : graph body (split_local (request_infer Γ t)) (Some A))
+ (right : graph body (split_local (request_infer Γ u)) (Some B))
+ (joined : template_join_with (staged_split_run ds universes) Γ A B ↦ Some None) :
+ infer_template_conversion_staged ds universes Γ t u ↦ Some false.
+Proof.
+ unfold infer_template_conversion_staged; try unfold infer_template_conversion_with.
+ eapply hasdef_bind with (w := Some A); [apply staged_split_graph_value; exact left|].
+ eapply hasdef_bind with (w := Some B); [apply staged_split_graph_value; exact right|].
+ eapply hasdef_bind with (w := Some None); [exact joined|].
+ apply hasdef_ret.
 Qed.
 
 Lemma staged_types_total (parent : template_type_origin (Σ := Σ)) :
