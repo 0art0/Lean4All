@@ -75,6 +75,28 @@ fixed-point equation at completed Tree, and BoxRoseTree equals original Box at
 the small completed RoseTree. Constructor/case computation and nested induction
 are proved without assuming an original Rose model.
 
+`ModelNestedFiniteFamily.v` generalizes the pair to N copy families (joint
+least fixed point of the selected copies, nested equation for the main family,
+copies at the completed main family). `ModelNestedContainerRealization.v`
+proves, for every first-order container block (uniform `Type` parameters, no
+indices, non-dependent fields that are parameters or block bodies), that the
+original container evaluated at completed families equals the corresponding
+copy families (`completed_container_realization`), and that it is small.
+`ModelNestedContainerRealizationTests.v` re-derives Rose/Box as instances.
+`ModelNestedBlockRealization.v` drops the templates and works on the
+declaration. Every block accepted by `SupportedNestedSpec.nested_container`
+(including universe-polymorphic ones, at any consistent instance) is a
+`block_shape`. A selected body is the least fixed point of its constructor
+algebra at any fitting parameters (`block_fixed_point`). Recursive fields may
+be direct (`C A`) or under a closed-domain arrow (`X -> C A`). Every other
+field (parameters, closed captures, closed function types) is read by its
+fixed semantics. Every selected body, informative or not, is small at its
+declared sort (`block_family_small_selected`). Fields nested through another
+container inside the container (`list (C A)`) remain; they need the earlier
+block's M6 realization (see the M5 entry of `NESTED_MODEL_HANDOFF.md`). Two block shapes related field by field by a copy map
+(`blocks_corr`, the interface for the M3 compiler) have equal semantics
+(`block_realization`, instance `completed_block_realization`).
+
 `ModelRealizedEnvironment.v` proves typing/conversion soundness and conditional
 consistency for an explicit semantic environment satisfying the full model
 contract. Successful emission reading constructs that contract for the ordinary

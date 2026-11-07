@@ -88,6 +88,8 @@ theories/NestedCaptureOpening.v
 theories/NestedGenericCaptureInstance.v
 theories/NestedCaptureSourceScope.v
 theories/NestedCopyCaptures.v
+theories/NestedCaptureCertificates.v
+theories/NestedCaptureCertificatesTests.v
 theories/NestedGenericCopyCaptures.v
 theories/NestedGenericOpeningOrigin.v
 theories/NestedGenericHeadCaptures.v
@@ -284,6 +286,15 @@ theories/ModelNestedPolynomialRealization.v
 theories/ModelNestedPolynomialRealizationTests.v
 theories/ModelNestedFinitePair.v
 theories/ModelNestedCompositionalRealizationTests.v
+theories/ModelNestedFiniteFamily.v
+theories/ModelNestedContainerRealization.v
+theories/ModelNestedContainerRealizationTests.v
+theories/ModelNestedBlockRealization.v
+theories/ModelNestedBlockRealizationTests.v
 theories/ModelRealizedEnvironment.v
 theories/ModelNestedPolynomialSets.v
 theories/ModelNestedPolynomialSetsTests.v
+theories/SupportedNestedSpec.v
+theories/SupportedNestedDec.v
+theories/NestedConsistency.v
+theories/SupportedNestedTests.v
