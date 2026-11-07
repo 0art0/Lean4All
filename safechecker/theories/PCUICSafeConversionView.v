@@ -3165,6 +3165,15 @@ Proof.
   - apply retained_fix_application_requests.
   - destruct t; cbn [neutral_application_requests] in *; try exact I.
     intros nonfix q component.
+    destruct (IHnormal nonfix q component) as [child [represented smaller]].
+    exists child. split; [exact represented|].
+    unfold comparison_certificate_lt in *. eapply Nat.lt_trans; [exact smaller|].
+    apply comparison_certificate_child_smaller.
+    unfold comparison_certificate_child.
+    cbv beta iota zeta delta [pack_comparison_certificate comparison_certificate_children].
+    cbn [List.In]. auto 10.
+  - destruct t; cbn [neutral_application_requests] in *; try exact I.
+    intros nonfix q component.
     destruct (IHnormal1 nonfix q component) as [child [represented smaller]].
     exists child. split; [exact represented|].
     unfold comparison_certificate_lt in *. eapply Nat.lt_trans; [exact smaller|].
@@ -3202,6 +3211,12 @@ Proof.
     change (head (tApp na0 sa0 sb0 dom0 cod0 f0 arg0) = head f0) in app_head.
     rewrite app_head in heads. cbn in heads.
     rewrite <- heads in nonfix. discriminate nonfix.
+  - destruct (IHnormal na0 sa0 sb0 dom0 cod0 f0 arg0 shape nonfix) as [nB' [c smaller]].
+    exists nB', c. unfold comparison_certificate_lt in *. eapply Nat.lt_trans; [exact smaller|].
+    apply comparison_certificate_child_smaller.
+    unfold comparison_certificate_child.
+    cbv beta iota zeta delta [pack_comparison_certificate comparison_certificate_children].
+    cbn [List.In]. auto 10.
   - destruct (IHnormal1 na0 sa0 sb0 dom0 cod0 f0 arg0 shape nonfix) as [nB' [c smaller]].
     exists nB', c. unfold comparison_certificate_lt in *. eapply Nat.lt_trans; [exact smaller|].
     apply comparison_certificate_child_smaller.
@@ -3238,6 +3253,12 @@ Proof.
     change (head (tApp na0 sa0 sb0 dom0 cod0 f0 arg0) = head f0) in app_head.
     rewrite app_head in heads. cbn in heads.
     rewrite <- heads in nonfix. discriminate nonfix.
+  - destruct (IHnormal na0 sa0 sb0 dom0 cod0 f0 arg0 shape nonfix) as [nA' [c smaller]].
+    exists nA', c. unfold comparison_certificate_lt in *. eapply Nat.lt_trans; [exact smaller|].
+    apply comparison_certificate_child_smaller.
+    unfold comparison_certificate_child.
+    cbv beta iota zeta delta [pack_comparison_certificate comparison_certificate_children].
+    cbn [List.In]. auto 10.
   - destruct (IHnormal1 na0 sa0 sb0 dom0 cod0 f0 arg0 shape nonfix) as [nA' [c smaller]].
     exists nA', c. unfold comparison_certificate_lt in *. eapply Nat.lt_trans; [exact smaller|].
     apply comparison_certificate_child_smaller.
@@ -3298,6 +3319,22 @@ Proof.
         cbv beta iota zeta delta [pack_comparison_certificate comparison_certificate_children].
         cbn [List.In]. auto 10.
   - apply retained_fix_projection_requests.
+  - destruct t; cbn [neutral_projection_requests] in *; try exact I.
+    destruct IHnormal as [parameters scrutinee]. split.
+    + intros md id cd pd declared. destruct (parameters md id cd pd declared) as [nP [walk smaller]].
+      exists nP, walk.
+      unfold comparison_certificate_lt in *. eapply Nat.lt_trans; [exact smaller|].
+      apply comparison_certificate_child_smaller.
+      unfold comparison_certificate_child.
+      cbv beta iota zeta delta [pack_comparison_certificate comparison_certificate_children].
+      cbn [List.In]. auto.
+    + intros q shape. destruct (scrutinee q shape) as [child [represented smaller]].
+      exists child. split; [exact represented|].
+      unfold comparison_certificate_lt in *. eapply Nat.lt_trans; [exact smaller|].
+      apply comparison_certificate_child_smaller.
+      unfold comparison_certificate_child.
+      cbv beta iota zeta delta [pack_comparison_certificate comparison_certificate_children].
+      cbn [List.In]. auto.
   - destruct t; cbn [neutral_projection_requests] in *; try exact I.
     destruct IHnormal1 as [parameters scrutinee]. split.
     + intros md id cd pd declared. destruct (parameters md id cd pd declared) as [nP [walk smaller]].
@@ -3490,6 +3527,31 @@ Proof.
         cbv beta iota zeta delta [pack_comparison_certificate comparison_certificate_children].
         cbn [List.In]. auto 12.
   - apply retained_fix_case_requests.
+  - destruct t; cbn [neutral_case_requests] in *; try exact I.
+    intros md id declared.
+    destruct (IHnormal md id declared) as [params [ret [branches scrutinee]]].
+    repeat split.
+    + destruct params as [rn [walk smaller]]. exists rn, walk.
+      unfold comparison_certificate_lt in *. eapply Nat.lt_trans; [exact smaller|].
+      apply comparison_certificate_child_smaller. unfold comparison_certificate_child.
+      cbv beta iota zeta delta [pack_comparison_certificate comparison_certificate_children].
+      cbn [List.In]. auto.
+    + destruct ret as [rn [ret smaller]]. exists rn, ret.
+      unfold comparison_certificate_lt in *. eapply Nat.lt_trans; [exact smaller|].
+      apply comparison_certificate_child_smaller. unfold comparison_certificate_child.
+      cbv beta iota zeta delta [pack_comparison_certificate comparison_certificate_children].
+      cbn [List.In]. auto.
+    + destruct branches as [rn [branches smaller]]. exists rn, branches.
+      unfold comparison_certificate_lt in *. eapply Nat.lt_trans; [exact smaller|].
+      apply comparison_certificate_child_smaller. unfold comparison_certificate_child.
+      cbv beta iota zeta delta [pack_comparison_certificate comparison_certificate_children].
+      cbn [List.In]. auto.
+    + intros q component. destruct (scrutinee q component) as [child [represented smaller]].
+      exists child. split; [exact represented|].
+      unfold comparison_certificate_lt in *. eapply Nat.lt_trans; [exact smaller|].
+      apply comparison_certificate_child_smaller. unfold comparison_certificate_child.
+      cbv beta iota zeta delta [pack_comparison_certificate comparison_certificate_children].
+      cbn [List.In]. auto.
   - destruct t; cbn [neutral_case_requests] in *; try exact I.
     intros md id declared.
     destruct (IHnormal1 md id declared) as [params [ret [branches scrutinee]]].
@@ -3759,6 +3821,13 @@ Proof.
       apply comparison_certificate_child_smaller. unfold comparison_certificate_child.
       cbv beta iota zeta delta [pack_comparison_certificate comparison_certificate_children].
       cbn [List.In]. auto.
+  - unfold neutral_fix_requests in *.
+    destruct (decompose_app t) as [h spine_args] eqn:spine; destruct h; try exact I.
+    eapply recursive_certificate_requests_weaken; [|exact IHnormal].
+    apply Nat.lt_le_incl. apply comparison_certificate_child_smaller.
+    unfold comparison_certificate_child.
+    cbv beta iota zeta delta [pack_comparison_certificate comparison_certificate_children].
+    cbn [List.In]. auto.
   - unfold neutral_fix_requests in *.
     destruct (decompose_app t) as [h args] eqn:spine; destruct h; try exact I.
     eapply recursive_certificate_requests_weaken; [|exact IHnormal1].
@@ -6612,6 +6681,9 @@ Proof.
     cbv beta iota zeta delta [comparison_certificate_size pack_comparison_certificate
       certified_derivation_size C.certified_derivation_rec projT1 projT2]. lia.
   - intro nonproof. eapply singleton_guard_bound_weaken; [exact IHnormal2|].
+    cbv beta iota zeta delta [comparison_certificate_size pack_comparison_certificate
+      certified_derivation_size C.certified_derivation_rec projT1 projT2]. lia.
+  - eapply singleton_guard_bound_weaken; [exact IHnormal|].
     cbv beta iota zeta delta [comparison_certificate_size pack_comparison_certificate
       certified_derivation_size C.certified_derivation_rec projT1 projT2]. lia.
   - eapply singleton_guard_bound_weaken; [exact IHnormal1|].

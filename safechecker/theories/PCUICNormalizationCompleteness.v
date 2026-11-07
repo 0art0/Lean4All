@@ -336,4 +336,25 @@ Proof.
   - exact (computational_type_whnf_at_sort _ _ _ _ cert2 requested valid equal).
 Defined.
 
+(** The type of a neutral lowered by [dn_neutral_lower] (TO_REVIEW note
+    44): a normal type of an inductive gives one of its lift. *)
+Lemma computational_lift_ind_type Γ s s' i u args nI
+    (cert : deep_type Σ Γ (tInd i u args) nI s) :
+  wf_sort Σ s' -> leq_sort (global_ext_constraints Σ) s s' ->
+  ∑ nU, deep_type Σ Γ (tUp s s' (tInd i u args)) nU s'.
+Proof.
+  intros valid le. depelim cert. depelim cert1.
+  pose proof (PCUICDeepNormalDeterminism.red_from_value_former Γ
+    (tInd i u args) _ eq_refl cert1_1) as ->.
+  destruct (normal_sort_eqb Σ s s') eqn:e.
+  - exists nI. eapply dn_type_red.
+    + eapply dn_red_type; [|exact cert1_2].
+      eapply dn_red_step; [apply dn_up_refl; exact e|apply dn_red_refl].
+    + exact (computational_type_whnf_at_sort _ _ _ _ cert2 s' valid e).
+  - exists (nfUp s s' nI). eapply dn_type_red.
+    + eapply dn_red_type; [apply dn_red_refl|apply dn_whnf_up_ind; exact e].
+    + eapply dn_type_up; [exact valid|exact valid|apply normal_sort_eqb_refl|
+        exact e|exact le|exact cert2].
+Defined.
+
 End ComputationalTypeTerms.
