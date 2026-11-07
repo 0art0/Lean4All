@@ -89,6 +89,8 @@ Lemma template_split_residual_positive (parent : origin_view_problem (Σ := Σ))
  (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false)
  (typeL : ∥ C.whnf Σ parent.(origin_request).(problem_context) parent.(origin_request).(problem_type) ∥)
  (typeR : ∥ C.whnf Σ parent.(request_origin).(origin_context) parent.(request_origin).(origin_type) ∥)
+ (core : PCUICChainCollapse.lift_core parent.(origin_request).(problem_type) = parent.(origin_request).(problem_type))
+ (ownCore : PCUICChainCollapse.lift_core parent.(request_origin).(origin_type) = parent.(request_origin).(origin_type))
  (sorts : template_split_sorted_value parent = false)
  (functions : template_split_function_view parent = None)
  (records : template_split_record_view parent = None) :
@@ -97,7 +99,7 @@ Lemma template_split_residual_positive (parent : origin_view_problem (Σ := Σ))
  (forall s, parent.(origin_request).(problem_type) <> tSort s) /\
  (forall s, parent.(request_origin).(origin_type) <> tSort s).
 Proof.
- pose proof (origin_type_head_agreement (sq wfΣ) (sq hInj) (sq hHeads) (sq hNorm) (sq hComparison) parent typeL typeR) as agreement.
+ pose proof (origin_type_head_agreement (sq wfΣ) (sq hInj) (sq hHeads) (sq hNorm) (sq hComparison) parent typeL typeR core ownCore) as agreement.
  assert (positive : ∥ declarative_positive_type Σ parent.(origin_request).(problem_context) parent.(origin_request).(problem_type) ∥ /\
    (forall s, parent.(origin_request).(problem_type) <> tSort s)).
  { pose proof (typed_type_head_certificate (sq wfΣ) (sq hInj) (sq hHeads) (sq hNorm) (sq hComparison) _ _ _
@@ -107,6 +109,8 @@ Proof.
      problem_left_typed problem_right_typed problem_type_sorted origin_context origin_type origin_sort
      origin_right_typed origin_type_sorted origin_contexts origin_sorts] in *. subst kind.
    unfold C.deep_type_whnf in cert. depelim cert.
+   all: try solve [exfalso; cbn [PCUICChainCollapse.lift_core] in core;
+     apply (f_equal PCUICSize.size) in core; cbn [PCUICSize.size] in core; exact (n_Sn _ core)].
    - destruct agreement as [agreement].
      destruct (sort_agreement_right Γ _ R (sq agreement)) as [S' shape]. subst R. discriminate sorts.
    - exfalso. destruct agreement as [agreement].
@@ -169,6 +173,8 @@ Proof.
  - exfalso. specialize (nonrecord ind u params mdecl idecl eq_refl (proj1 d)). congruence.
  - right; left. do 3 eexists. reflexivity.
  - right; right; left. apply sq. exact (PCUICNormalComplete.normal_derivation_neutral_whne wfΣ normal2).
+ - exfalso. apply (notSort S). reflexivity.
+ - contradiction.
 Qed.
 
 
@@ -391,6 +397,8 @@ Theorem template_split_value_classifiers_exhaustive (parent : origin_view_proble
  (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false)
  (typeL : ∥ C.whnf Σ parent.(origin_request).(problem_context) parent.(origin_request).(problem_type) ∥)
  (typeR : ∥ C.whnf Σ parent.(request_origin).(origin_context) parent.(request_origin).(origin_type) ∥)
+ (core : PCUICChainCollapse.lift_core parent.(origin_request).(problem_type) = parent.(origin_request).(problem_type))
+ (ownCore : PCUICChainCollapse.lift_core parent.(request_origin).(origin_type) = parent.(request_origin).(origin_type))
  (sourceL : ∥ C.whnf Σ parent.(origin_request).(problem_context) parent.(origin_request).(problem_left) ∥)
  (sourceR : ∥ C.whnf Σ parent.(request_origin).(origin_context) parent.(origin_request).(problem_right) ∥)
  (sorts : template_split_sorted_value parent = false)
@@ -404,7 +412,7 @@ Theorem template_split_value_classifiers_exhaustive (parent : origin_view_proble
  (opaqueMismatch : template_split_opaque_mismatch_view wfΣ hInj hHeads hNorm hComparison parent = None)
  (literals : template_split_prim_view wfΣ hInj hHeads hNorm hComparison parent = None) : False.
 Proof.
- destruct (template_split_residual_positive wfΣ hInj hHeads hNorm hComparison parent value nonproof typeL typeR sorts functions records)
+ destruct (template_split_residual_positive wfΣ hInj hHeads hNorm hComparison parent value nonproof typeL typeR core ownCore sorts functions records)
    as [positive [ownPositive [notSort ownNotSort]]].
  assert (ownNonproof : Sort.is_sprop parent.(request_origin).(origin_sort) = false).
  { rw (origin_relevance (sq wfΣ) (sq hInj) (sq hNorm) parent.(request_origin)). exact nonproof. }
@@ -418,7 +426,7 @@ Proof.
    |[[ds [idx [xs shape]]]|[leftNeutral|[p shape]]]];
  destruct right as [[j [l [inst' [args' [v' [params' [md' [id' [cd' [rightShape [ownShape [declared' nonrecord']]]]]]]]]]]]
    |[[es [idx' [ys rightShape]]]|[rightNeutral|[p' rightShape]]]].
- - pose proof (origin_type_head_agreement (sq wfΣ) (sq hInj) (sq hHeads) (sq hNorm) (sq hComparison) parent typeL typeR) as [agreement].
+ - pose proof (origin_type_head_agreement (sq wfΣ) (sq hInj) (sq hHeads) (sq hNorm) (sq hComparison) parent typeL typeR core ownCore) as [agreement].
    rw typeShape ownShape in agreement.
    destruct (deep_ind_agreement_left agreement) as [ownInst [ownParams [md0 [id0 [same rest]]]]].
    injection same as family. subst j.
@@ -623,16 +631,49 @@ Definition template_split_request_shortcut (request : template_partial_obligatio
      template_partial_shortcut (trans t) (trans u)
  end.
 
+Definition template_split_request_stuck (request : template_partial_obligation (Σ := Σ)) : Prop :=
+ match request with
+ | partial_comparison (simulation_value p) => p.(origin_request).(problem_kind) = CompareNeutral ->
+     template_stuck_shape p.(origin_request).(problem_left) = true /\
+     template_stuck_shape p.(origin_request).(problem_right) = true
+ | partial_neutral _ t u | partial_neutral_between _ _ t u =>
+     template_stuck_shape t = true /\ template_stuck_shape u = true
+ | _ => True
+ end.
+
+(** Represented neutral requests carry neutral certificates on both sides, so
+    both sides have stuck shapes. *)
+Lemma template_split_represents_stuck request evidence
+ (represented : template_partial_represents (Σ := Σ) request evidence) : template_split_request_stuck request.
+Proof.
+ destruct request as [[p|p]|task|Γ t u|Γ Δ t u]; cbn [template_split_request_stuck]; try exact I.
+ - intro kind. destruct represented as [[l [r [_ [hl hr]]]] _].
+   unfold view_problem_represents in hl, hr.
+   cbn [simulation_left simulation_right origin_problem problem_kind problem_left problem_context] in hl, hr.
+   rw kind in hl. rw kind in hr.
+   destruct hl as [n [A [s [cl _]]]]. destruct hr as [m [B [s' [cr _]]]].
+   split; [exact (template_neutral_stuck_shape wfΣ cl)|exact (template_neutral_stuck_shape wfΣ cr)].
+ - destruct represented as [[n [m [A [B [s [r [l [rr _]]]]]]]] _].
+   split; [exact (template_neutral_stuck_shape wfΣ l)|exact (template_neutral_stuck_shape wfΣ rr)].
+ - destruct represented as [[n [m [A [B [s [r [l [rr _]]]]]]]] _].
+   split; [exact (template_neutral_stuck_shape wfΣ l)|exact (template_neutral_stuck_shape wfΣ rr)].
+Qed.
+
 Lemma template_split_shortcut_core_agreement request
+ (stuck : template_split_request_stuck request)
  (accepted : template_split_request_shortcut request = true) : template_split_joint_core request.
 Proof.
  destruct request as [[p|p]|task|Γ t u|Γ Δ t u]; try discriminate accepted.
- - cbn [template_split_joint_core]. destruct p.(origin_request).(problem_kind).
-   + exact (template_split_shortcut_value_agreement wfΣ hInj hNorm declarations p accepted).
-   + exact (template_split_shortcut_neutral_agreement wfΣ hInj hNorm declarations _ _ _ _ accepted).
- - exact (template_split_shortcut_type_agreement wfΣ hInj hHeads hNorm declarations hComparison p accepted).
- - exact (template_split_shortcut_neutral_agreement wfΣ hInj hNorm declarations _ _ _ _ accepted).
- - exact (template_split_shortcut_neutral_agreement wfΣ hInj hNorm declarations _ _ _ _ accepted).
+ - cbn [template_split_joint_core template_split_request_stuck] in *.
+   destruct p.(origin_request).(problem_kind) eqn:kind.
+   + exact (template_split_shortcut_value_agreement wfΣ hInj hHeads hNorm hComparison declarations p accepted).
+   + destruct (stuck eq_refl) as [sl sr].
+     exact (template_split_shortcut_neutral_agreement wfΣ hInj hHeads hNorm hComparison declarations _ _ _ _ sl sr accepted).
+ - exact (template_split_shortcut_type_agreement wfΣ hInj hHeads hNorm hComparison declarations p accepted).
+ - destruct stuck as [sl sr].
+   exact (template_split_shortcut_neutral_agreement wfΣ hInj hHeads hNorm hComparison declarations _ _ _ _ sl sr accepted).
+ - destruct stuck as [sl sr].
+   exact (template_split_shortcut_neutral_agreement wfΣ hInj hHeads hNorm hComparison declarations _ _ _ _ sl sr accepted).
 Qed.
 
 Lemma template_split_joint_value p (value : p.(origin_request).(problem_kind) = CompareValue) :
@@ -666,7 +707,7 @@ Lemma template_split_types_dispatch (p : template_type_origin (Σ := Σ)) eviden
 Proof.
  destruct (template_partial_shortcut (trans p.(types_left).(problem_left))
    (trans p.(types_right).(problem_left))) eqn:probe.
- { exact (template_split_shortcut_type_agreement wfΣ hInj hHeads hNorm declarations hComparison p probe). }
+ { exact (template_split_shortcut_type_agreement wfΣ hInj hHeads hNorm hComparison declarations p probe). }
  destruct (template_split_exposed_type_heads p.(types_left).(problem_left)
    p.(types_right).(problem_left)) eqn:heads.
  { exact (template_split_exposed_types_agreement wfΣ hInj hHeads hNorm hComparison translated
@@ -682,8 +723,21 @@ Proof.
  apply (template_split_reducing_types_agreement wfΣ hInj hHeads hNorm hComparison declarations
    p evidence represented probe); [|exact earlier_heads|exact earlier_types].
  intros left right.
+ assert (supported : template_simulation_supported (simulation_types p)).
+ { apply sq. exists evidence.1. exact (proj1 represented). }
+ assert (earlier : forall child, template_simulation_lt (simulation_types child) (simulation_types p) ->
+   template_split_type_agreement wfΣ hInj hHeads hNorm hComparison declarations child).
+ { intros child lower.
+   destruct (template_partial_comparison_lower _ _ lower) as [_ select].
+   destruct (select evidence represented) as [residual [selected smaller]].
+   exact (earlier_types child residual selected smaller). }
  destruct (template_split_stopped_types_covered wfΣ hInj hHeads hNorm hComparison p left right)
-   as [covered|[covered|covered]]; congruence.
+   as [[s [s' [X lifted]]]|[[s [s' [X lifted]]]|covered]].
+ - exact (template_split_type_lift_left_agreement wfΣ hInj hHeads hNorm hComparison declarations
+     p s s' X lifted (sq left) supported earlier).
+ - exact (template_split_type_lift_right_agreement wfΣ hInj hHeads hNorm hComparison declarations
+     p s s' X lifted (sq right) supported earlier).
+ - destruct covered as [covered|[covered|covered]]; congruence.
 Qed.
 
 Lemma template_split_neutral_dispatch Γ Δ t u evidence
@@ -729,7 +783,7 @@ Proof.
      [reflexivity|reflexivity|discriminate]].
    + apply template_split_relative_agreement.
    + apply template_split_constant_agreement. exact wfΣ.
-   + eapply (template_split_retained_projection_agreement wfΣ hInj declarations
+   + eapply (template_split_retained_projection_agreement wfΣ hInj hNorm declarations
        Γ Δ _ _ _ _ _ _ _ _ _ _ evidence represented). exact earlier.
  - destruct (template_split_ordinary_applications t u) eqn:applications.
    + exact (template_split_ordinary_spines_agreement wfΣ hInj hNorm translated Γ Δ t u evidence
@@ -777,14 +831,18 @@ Theorem template_split_joint_induction :
 Proof.
  apply (template_split_principal_simulation_induction wfΣ hNorm hInj translated universes
    template_split_joint_core).
- - intros Γ U query ready u typed. exact (ready (tSort u) typed).
+ - intros Γ U query ready u typed. apply (ready (tSort u) typed).
+   exists (Sort.super u). split;
+     [exact (type_Sort Σ Γ u (typing_wf_local typed) (PCUICWfUniverses.typing_wf_sort wfΣ typed))|].
+   constructor. destruct u; reflexivity.
  - intros parent evidence represented earlier.
    assert (neutral_ready : forall Γ Δ t u,
      template_partial_represents (Σ := Σ) (partial_neutral_between Γ Δ t u) evidence ->
      template_split_neutral_agreement (Σ := Σ) declarations Γ Δ t u).
    { intros Γ Δ t u selected.
      destruct (template_partial_shortcut (trans t) (trans u)) eqn:probe.
-     { exact (template_split_shortcut_neutral_agreement wfΣ hInj hNorm declarations Γ Δ t u probe). }
+     { destruct (template_split_represents_stuck _ evidence selected) as [sl sr].
+       exact (template_split_shortcut_neutral_agreement wfΣ hInj hHeads hNorm hComparison declarations Γ Δ t u sl sr probe). }
      apply (template_split_neutral_dispatch Γ Δ t u evidence selected probe).
      - intros Ξ V query smaller S typed.
        exact (earlier (principal_core (partial_evaluation (task_head Ξ V query)))
@@ -798,7 +856,7 @@ Proof.
        exact (earlier (principal_core (partial_neutral_between Ξ Ω x y)) residual selected' smaller).
    }
    destruct (template_split_request_shortcut parent) eqn:probe.
-   { exact (template_split_shortcut_core_agreement parent probe). }
+   { exact (template_split_shortcut_core_agreement parent (template_split_represents_stuck parent evidence represented) probe). }
    destruct parent as [request|task|Γ t u|Γ Δ t u].
    + destruct request as [p|p].
      * cbn [template_split_joint_core]. destruct p.(origin_request).(problem_kind) eqn:value.
@@ -813,6 +871,27 @@ Proof.
              { intros child residual kind selected smaller. apply (template_split_joint_value child kind).
                exact (earlier (principal_core (partial_comparison (simulation_value child))) residual selected smaller). }
              intros assigned_left_head assigned_right_head.
+             assert (lift_earlier : forall child, child.(origin_request).(problem_kind) = CompareValue ->
+               origin_forest_lt child p -> template_split_value_agreement declarations child).
+             { intros child kind lower.
+               destruct (template_partial_comparison_lower _ _ (template_simulation_origin_lower _ _ lower)) as [_ select].
+               destruct (select evidence represented) as [residual [selected smaller]].
+               apply (template_split_joint_value child kind).
+               exact (earlier (principal_core (partial_comparison (simulation_value child))) residual selected smaller). }
+             assert (lift_supported : origin_forest_supported p).
+             { apply sq. exists evidence.1. exact (proj1 represented). }
+             assert (core_or : (exists s s' X, p.(origin_request).(problem_type) = tUp s s' X) \/
+               PCUICChainCollapse.lift_core p.(origin_request).(problem_type) = p.(origin_request).(problem_type)).
+             { destruct (problem_type (origin_request p)); try (right; reflexivity). left; do 3 eexists; reflexivity. }
+             destruct core_or as [[ls [ls' [lX lifted]]]|core].
+             { exact (template_split_value_common_lift_agreement wfΣ hInj hHeads hNorm hComparison translated
+                 p ls ls' lX lifted (sq assigned_left_head) value proof_sort lift_supported lift_earlier). }
+             assert (own_or : (exists s s' Y, p.(request_origin).(origin_type) = tUp s s' Y) \/
+               PCUICChainCollapse.lift_core p.(request_origin).(origin_type) = p.(request_origin).(origin_type)).
+             { destruct (origin_type (request_origin p)); try (right; reflexivity). left; do 3 eexists; reflexivity. }
+             destruct own_or as [[ls [ls' [lY lifted]]]|ownCore].
+             { exact (template_split_value_own_lift_agreement wfΣ hInj hHeads hNorm hComparison translated
+                 p ls ls' lY lifted (sq assigned_right_head) value proof_sort lift_supported lift_earlier). }
              apply (template_split_value_subjects_agreement wfΣ hInj hNorm declarations p evidence
                represented value proof_sort probe assigned_left_head assigned_right_head).
              { intros Γ t query smaller T typed.
@@ -878,7 +957,7 @@ Proof.
                             exact (earlier (principal_core (partial_comparison (simulation_value child)))
                               residual selected smaller). }
                         destruct (template_split_residual_subjects_stopped wfΣ hInj hHeads hNorm hComparison translated p
-                          (sq assigned_left_head) (sq assigned_right_head) functions records subjects_ready)
+                          (sq assigned_left_head) (sq assigned_right_head) core ownCore functions records subjects_ready)
                           as [subject_left_head subject_right_head].
                         destruct (template_split_constructor_view p) as [constructor_frame|] eqn:constructors.
                         { apply (template_split_constructor_frame_agreement wfΣ hInj hHeads hNorm hComparison translated
@@ -947,7 +1026,7 @@ Proof.
                             eq_refl smaller T typed). }
                         exfalso.
                         exact (template_split_value_classifiers_exhaustive wfΣ hInj hHeads hNorm hComparison
-                          p evidence represented value proof_sort (sq assigned_left_head) (sq assigned_right_head)
+                          p evidence represented value proof_sort (sq assigned_left_head) (sq assigned_right_head) core ownCore
                           subject_left_head subject_right_head heads framed functions records constructors
                           constructor_mismatch cofixpoints cofix_spines opaque_mismatch literals).
        -- pose proof (selected := template_split_neutral_mode_represents p evidence value represented).
@@ -1583,8 +1662,8 @@ Proof.
  destruct (template_split_sort_total wfΣ hInj hHeads hNorm hComparison translated sortedX) as [rX [ownX sortL]].
  destruct (template_split_sort_total wfΣ hInj hHeads hNorm hComparison translated sortedY) as [rY [ownY sortR]].
  pose proof (typesL := ComputationalSoundness.typing_types_comparison wfΣ left typedL sorted).
- assert (contexts : ∥ conv_ctx Σ Γ Γ ∥).
- { exact (sq (cumul_ctx_pb_refl (typing_wf_local left))). }
+ assert (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Γ ∥).
+ { exact (sq (EC.ctx_moves_refl (typing_wf_local left))). }
  pose (typeRequest := {| types_left := template_type_self wfΣ Γ X rX (sq ownX);
    types_right := template_type_self wfΣ Γ Y rY (sq ownY);
    types_left_sort := rX; types_right_sort := rY; types_left_kind := eq_refl;
@@ -1600,7 +1679,8 @@ Proof.
    pose (problem := {| problem_context := Γ; problem_left := t; problem_right := u;
      problem_type := X; problem_sort := rX; problem_kind := CompareValue;
      problem_left_typed := sq typedL; problem_right_typed := sq typedCommon; problem_type_sorted := sq ownX |}).
-   pose (ownOrigin := @Build_view_problem_origin cf gc Σ problem Γ Y rY (sq typedR) (sq ownY) contexts).
+   pose (ownOrigin := @Build_view_problem_origin cf gc Σ problem Γ Y rY (sq typedR) (sq ownY) contexts
+     (template_split_origin_sorts wfΣ hInj hNorm contexts (sq typedCommon) typedR ownX ownY)).
    pose (origin := {| origin_request := problem; request_origin := ownOrigin |}).
    destruct (template_split_value_total wfΣ hInj hHeads hNorm hComparison translated origin eq_refl)
      as [answer [valueGraph agrees]].

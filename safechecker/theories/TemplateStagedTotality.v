@@ -550,8 +550,8 @@ Proof.
  destruct (staged_structural_sort_total sortedX) as [rX [ownX sortL]].
  destruct (staged_structural_sort_total sortedY) as [rY [ownY sortR]].
  pose proof (typesL := ComputationalSoundness.typing_types_comparison wfΣ left typedL sorted).
- assert (contexts : ∥ conv_ctx Σ Γ Γ ∥).
- { exact (sq (cumul_ctx_pb_refl (typing_wf_local left))). }
+ assert (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Γ ∥).
+ { exact (sq (EC.ctx_moves_refl (typing_wf_local left))). }
  pose (typeRequest := {| types_left := template_type_self wfΣ Γ X rX (sq ownX);
    types_right := template_type_self wfΣ Γ Y rY (sq ownY);
    types_left_sort := rX; types_right_sort := rY; types_left_kind := eq_refl;
@@ -567,7 +567,8 @@ Proof.
    pose (problem := {| problem_context := Γ; problem_left := t; problem_right := u;
      problem_type := X; problem_sort := rX; problem_kind := CompareValue;
      problem_left_typed := sq typedL; problem_right_typed := sq typedCommon; problem_type_sorted := sq ownX |}).
-   pose (ownOrigin := @Build_view_problem_origin cf gc Σ problem Γ Y rY (sq typedR) (sq ownY) contexts).
+   pose (ownOrigin := @Build_view_problem_origin cf gc Σ problem Γ Y rY (sq typedR) (sq ownY) contexts
+     (template_split_origin_sorts wfΣ hInj hNorm contexts (sq typedCommon) typedR ownX ownY)).
    pose (origin := {| origin_request := problem; request_origin := ownOrigin |}).
    destruct (staged_value_total origin eq_refl)
      as [answer [valueGraph agrees]].
