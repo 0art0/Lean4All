@@ -21,7 +21,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICCumul
   PCUICConversionChain PCUICAnnotatedTypingUnique PCUICWfUniverses PCUICLiftSubst
   PCUICAnnotatedTypingBoundary PCUICAlphaAdmissible PCUICAnnotatedCumulTyping PCUICSigmaCalculus.
 From MetaRocq.PCUIC.Typing Require Import PCUICWeakeningTyp.
-From MetaRocq.PCUIC.Conversion Require Import PCUICChainCollapse PCUICErasureSimulation.
+From MetaRocq.PCUIC.Conversion Require Import PCUICChainCollapse PCUICErasureSimulation
+  PCUICNormalSound.
 
 Set Default Goal Selector "!".
 
@@ -34,28 +35,33 @@ Inductive Raise (Γ : context) : term -> term -> Type :=
 | raise_sort X A a b :
     Chain Σ Γ X (tSort a) -> Chain Σ Γ (tSort b) A ->
     wf_sort Σ b -> leq_sort (global_ext_constraints Σ) a b -> Raise Γ X A
-| raise_prod X A na sD sX sA D X' A' :
-    Chain Σ Γ X (tProd na sD sX D X') -> Chain Σ Γ (tProd na sD sA D A') A ->
-    Raise (Γ ,, vass na sD D) X' A' -> Raise Γ X A.
+| raise_prod X A na sD sX D X' na' sD' sA D' A' :
+    Chain Σ Γ X (tProd na sD sX D X') -> Chain Σ Γ D' D ->
+    Chain Σ Γ (tProd na' sD' sA D' A') A ->
+    Raise (Γ ,, vass na' sD' D') X' A' -> Raise Γ X A.
 
+(** The domains of a raise are related by a chain only, so they may sit at
+    different sorts: Template compares types up to lift erasure (note 43),
+    and a variable of type [D'] has type [D] as well, since a chain retypes
+    every term. *)
 Lemma raise_refl Γ X : Raise Γ X X.
 Proof. apply raise_chain, chain_nil. Qed.
 
 (** Chains on either side are absorbed. *)
 Lemma raise_chain_left {Γ Y X A} : Chain Σ Γ Y X -> Raise Γ X A -> Raise Γ Y A.
 Proof.
-  intros ch r. destruct r as [X A c|X A a b c c' w l|X A na sD sX sA D X' A' c c' r].
+  intros ch r. destruct r as [X A c|X A a b c c' w l|X A na sD sX D X' na' sD' sA D' A' c cd c' r].
   - exact (raise_chain _ _ _ (chain_trans ch c)).
   - exact (raise_sort _ _ _ a b (chain_trans ch c) c' w l).
-  - exact (raise_prod _ _ _ na sD sX sA D X' A' (chain_trans ch c) c' r).
+  - exact (raise_prod _ _ _ na sD sX D X' na' sD' sA D' A' (chain_trans ch c) cd c' r).
 Qed.
 
 Lemma raise_chain_right {Γ X A B} : Raise Γ X A -> Chain Σ Γ A B -> Raise Γ X B.
 Proof.
-  intros r ch. destruct r as [X A c|X A a b c c' w l|X A na sD sX sA D X' A' c c' r].
+  intros r ch. destruct r as [X A c|X A a b c c' w l|X A na sD sX D X' na' sD' sA D' A' c cd c' r].
   - exact (raise_chain _ _ _ (chain_trans c ch)).
   - exact (raise_sort _ _ _ a b c (chain_trans c' ch) w l).
-  - exact (raise_prod _ _ _ na sD sX sA D X' A' c (chain_trans c' ch) r).
+  - exact (raise_prod _ _ _ na sD sX D X' na' sD' sA D' A' c cd (chain_trans c' ch) r).
 Qed.
 
 (** A raised sort keeps its relevance. *)
@@ -115,22 +121,25 @@ Proof.
   - exact (IH s0 h).
 Qed.
 
-(** A term at a product type applied to the bound variable, under that
-    binder: the body of its eta expansion. *)
-Lemma eta_body_typing {Γ t0 na sD sX D X'} :
-  typing Σ Γ t0 (tProd na sD sX D X') ->
-  ∑ sA sB A B, typing Σ (Γ ,, vass na sD D) (tApp na sA sB A B (lift0 1 t0) (tRel 0)) X'.
+(** A term at a product type applied to the bound variable of a binder
+    whose type is chain related to the domain: the body of its eta
+    expansion. *)
+Lemma eta_body_typing {Γ t0 na sD sX D X' na' sD' D'} :
+  typing Σ Γ t0 (tProd na sD sX D X') -> Chain Σ Γ D' D ->
+  lift_typing typing Σ Γ (j_vass_s na' D' sD') ->
+  ∑ sA sB A B, typing Σ (Γ ,, vass na' sD' D') (tApp na sA sB A B (lift0 1 t0) (tRel 0)) X'.
 Proof.
-  intro ht.
+  intros ht cd hD'.
   destruct (annotated_typing_boundary (wfΣ := wfΣ) ht) as [sp hp].
-  destruct (inversion_tProd hp) as [hD hX'].
-  pose proof (typing_wf_local hX') as hw.
-  pose proof (weakening Σ Γ [vass na sD D] _ _ wfΣ hw ht) as ht1.
-  pose proof (weakening Σ Γ [vass na sD D] _ _ wfΣ hw hp) as hp1.
+  pose proof (typing_wf_local ht) as hwΓ.
+  assert (hw : wf_local Σ (Γ ,, vass na' sD' D')) by (constructor; assumption).
+  pose proof (weakening Σ Γ [vass na' sD' D'] _ _ wfΣ hw ht) as ht1.
+  pose proof (weakening Σ Γ [vass na' sD' D'] _ _ wfΣ hw hp) as hp1.
   cbn in ht1, hp1. destruct (inversion_tProd hp1) as [hD1 hX1].
+  pose proof (chain_weakening_0 wfΣ (Γ' := [vass na' sD' D']) hw cd) as cd1. cbn in cd1.
+  pose proof (chain_retype wfΣ cd1 (type_Rel Σ _ 0 (vass na' sD' D') hw eq_refl)) as hv.
   exists sD, sX, (lift0 1 D), (lift 1 1 X').
-  pose proof (type_App _ _ _ _ _ _ _ _ _ hD1 hX1 ht1
-    (type_Rel Σ _ 0 (vass na sD D) hw eq_refl)) as h.
+  pose proof (type_App _ _ _ _ _ _ _ _ _ hD1 hX1 ht1 hv) as h.
   rewrite rel0_lift_subst in h. exact h.
 Qed.
 
@@ -140,17 +149,17 @@ Theorem raise_elaboration {Γ X A} : Raise Σ Γ X A ->
   forall t0 s, typing Σ Γ t0 X -> typing Σ Γ A (tSort s) ->
   ∑ t', eta_up t0 t' × typing Σ Γ t' A.
 Proof.
-  induction 1 as [Γ X A ch|Γ X A a b ch ch' w l|Γ X A na sD sX sA D X' A' ch ch' r IH];
+  induction 1 as [Γ X A ch|Γ X A a b ch ch' w l|Γ X A na sD sX D X' na' sD' sA D' A' ch cd ch' r IH];
     intros t0 s ht hA.
   - exists t0. split; [apply eta_up_refl|exact (chain_retype wfΣ ch ht)].
   - destruct (sort_elaboration ht ch w l) as [t' [e h]].
     exists t'. split; [now apply eta_up_same|exact (chain_retype wfΣ ch' h)].
   - pose proof (chain_retype wfΣ ch ht) as hp.
-    destruct (eta_body_typing hp) as (sA0 & sB0 & A0 & B0 & hb).
     destruct (chain_target_sorted_any (chain_sym ch') _ hA) as [sP hP].
     destruct (inversion_tProd hP) as [hD hA'].
+    destruct (eta_body_typing hp cd hD) as (sA0 & sB0 & A0 & B0 & hb).
     destruct (IH _ _ hb hA') as [b [eb hb']].
-    exists (tLambda na sD sA D A' b). split.
+    exists (tLambda na' sD' sA D' A' b). split.
     + exact (eta_up_expand _ _ _ _ _ _ _ _ _ _ _ _ eb).
     + exact (chain_retype wfΣ ch' (type_Lambda _ _ _ _ _ _ _ _ hD hA' hb')).
 Qed.
