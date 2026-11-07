@@ -8,7 +8,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICNormal
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateDirectInductiveAssembly TemplateDirectInductiveCheck
   TemplateStagedEnvironment TemplateDirectConversionModel TemplateDirectBlockConstructors
-  TemplateStagedBlockConstructors TemplateDirectCheck TemplateDirectCheckRecursive TemplateDirectCheckAcceptanceHelpers
+  TemplateStagedBlockConstructors TemplateDirectCheck TemplateDirectCheckRecursive TemplateDirectCheckAcceptance
   TemplateDirectArityCheck TemplateIndCheck TemplateConversionEnvironmentModel TemplateConversionTwoContexts.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool Lia.

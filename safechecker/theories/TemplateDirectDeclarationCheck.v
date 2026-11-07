@@ -7,13 +7,14 @@ From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICConversionBoundary
-  PCUICWfUniverses PCUICQuotSchemaTyping.
+  PCUICWfUniverses PCUICQuotSchemaTyping PCUICWeakeningEnvTyp.
+From MetaRocq.PCUIC.Conversion Require Import PCUICErasureNormalDeterminism.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
   PCUICNormalInjectivity PCUICNormalComparisonInduction.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFoundations
   TemplateSyntaxEquality TemplateDirectCheck TemplateDirectCheckCasts TemplateDirectCheckRecursive
-  TemplateDirectCheckAcceptance TemplateDirectCheckCompleteness TemplateEnvWalk.
+  TemplateDirectCheckAcceptance TemplateEnvWalk.
 From MetaRocq.SafeChecker Require Import TemplateDirectConversionModel TemplateConversionTwoContexts.
 From MetaRocq.PCUIC.Conversion Require Import PCUICFixArgumentRelevance.
 From Partial Require Import Util Partial.
@@ -189,15 +190,15 @@ Ltac trans_head_inv :=
   | |- trans_prim _ ?p = _ -> _ => destruct p as [? []]; cbn; discriminate
   end.
 
-Lemma trans_rel_inv t n : trans t = Ast.tRel n -> t = tRel n.
+Lemma trans_rel_inv t n : not_up t -> trans t = Ast.tRel n -> t = tRel n.
 Proof.
-  destruct t; cbn; try discriminate; try congruence.
+  intros nu; destruct t; cbn in nu |- *; try contradiction; try discriminate; try congruence.
   all: trans_head_inv.
 Qed.
 
-Lemma trans_sort_inv t s : trans t = Ast.tSort s -> t = tSort s.
+Lemma trans_sort_inv t s : not_up t -> trans t = Ast.tSort s -> t = tSort s.
 Proof.
-  destruct t; cbn; try discriminate; try congruence.
+  intros nu; destruct t; cbn in nu |- *; try contradiction; try discriminate; try congruence.
   all: trans_head_inv.
 Qed.
 
@@ -209,9 +210,9 @@ Proof. destruct l; cbn; [now intros ->|]. destruct t; discriminate. Qed.
     arity is inserted below the parameters, and an occurrence of the block
     itself would read a variable at the parameters' depth. *)
 Lemma abstract_trans_rel0_inv kn ninds k u t :
-  0 < k -> abstract_inductive_block kn ninds k u (trans t) = Ast.tRel 0 -> t = tRel 0.
+  0 < k -> not_up t -> abstract_inductive_block kn ninds k u (trans t) = Ast.tRel 0 -> t = tRel 0.
 Proof.
-  intros hk. destruct t; cbn; try discriminate.
+  intros hk nu. destruct t; cbn in nu |- *; try discriminate; try contradiction.
   - destruct (Nat.leb k n) eqn:hle; intros [= h]; [|now subst].
     apply Nat.leb_le in hle. lia.
   - have app : forall x y : Ast.term, exists g l,
@@ -334,13 +335,50 @@ Lemma direct_no_body_trans d :
   direct_no_body (trans_decl d).(TemplateBasicAst.decl_body) = true -> d.(decl_body) = None.
 Proof. unfold trans_decl; cbn. destruct d.(decl_body); cbn; [discriminate|reflexivity]. Qed.
 
-Lemma trans_decl_rel d n :
+Lemma trans_decl_rel d n : not_up d.(decl_type) ->
   eqb (trans_decl d).(TemplateBasicAst.decl_type) (Ast.tRel n) = true -> d.(decl_type) = tRel n.
-Proof. unfold trans_decl; cbn. intros h. apply eqb_eq in h. now apply trans_rel_inv. Qed.
+Proof. unfold trans_decl; cbn. intros nu h. apply eqb_eq in h. now apply trans_rel_inv. Qed.
 
-Lemma trans_decl_sort d s :
+Lemma trans_decl_sort d s : not_up d.(decl_type) ->
   eqb (trans_decl d).(TemplateBasicAst.decl_type) (Ast.tSort s) = true -> d.(decl_type) = tSort s.
-Proof. unfold trans_decl; cbn. intros h. apply eqb_eq in h. now apply trans_sort_inv. Qed.
+Proof. unfold trans_decl; cbn. intros nu h. apply eqb_eq in h. now apply trans_sort_inv. Qed.
+
+(** An inductive's telescope carries no root lift (TO_REVIEW.md, 54).  The
+    checker reads the shape on the erased declaration, where
+    [tUp s s' (tRel 0)] and [tRel 0] look alike, so the shape it checks is the
+    PCUIC one only for a declaration whose types have no root lift; an
+    elaborated environment has none there, since a context type is elaborated
+    by inference alone and never coerced.  A constructor index may be
+    coerced, but not one whose type is a parameter assumption: [tUp] has a
+    sort for type, and a variable without a body is not convertible to one.
+    The clause states that fact for the one shape the quotient schema reads,
+    a single index of type [tRel 1] over two parameters. *)
+Definition inductive_surface (m : mutual_inductive_body) : Prop :=
+  forall b, List.In b m.(ind_bodies) ->
+    Logic.and (Forall (fun d => not_up d.(decl_type)) (app_context m.(ind_params) b.(ind_indices)))
+      (forall c i d, List.In c b.(ind_ctors) -> c.(cstr_args) = [] -> c.(cstr_indices) = [i] ->
+        b.(ind_indices) = [d] -> d.(decl_type) = tRel 1 ->
+        option_map decl_body (nth_error m.(ind_params) 1) = Some None -> not_up i).
+
+Definition surface_inductives (Σ : PCUICEnvironment.global_env) : Prop :=
+  forall kn m, PCUICEnvironment.lookup_env Σ kn = Some (InductiveDecl m) -> inductive_surface m.
+
+Definition quot_eq_surface (Σ : PCUICEnvironment.global_env) (name : option kername) : Prop :=
+  match name with
+  | Some e =>
+    match PCUICEnvironment.lookup_env Σ e with
+    | Some (InductiveDecl m) => inductive_surface m
+    | _ => True
+    end
+  | None => True
+  end.
+
+Lemma surface_inductives_quot_eq Σ0 name : surface_inductives Σ0 -> quot_eq_surface Σ0 name.
+Proof.
+  intros h. destruct name as [e|]; cbn; [|exact I].
+  destruct (PCUICEnvironment.lookup_env Σ0 e) as [[|m]|] eqn:found; try exact I.
+  exact (h _ _ found).
+Qed.
 
 (** A declared inductive block with two parameters has a parameter: the
     environment is well formed, so the declared count is the number of
@@ -355,14 +393,15 @@ Proof.
   rw hn in h. move: h. destruct md.(ind_params) => /= h; lia.
 Qed.
 
-Lemma direct_eq_shape_sound name :
+Lemma direct_eq_shape_sound name : quot_eq_surface Σ.1 name ->
   direct_eq_shape declarations name = true -> quot_eq_shape Σ.1 name.
 Proof.
-  unfold direct_eq_shape, quot_eq_shape. destruct name as [e|]; [|discriminate].
+  unfold direct_eq_shape, quot_eq_shape, quot_eq_surface, inductive_surface. destruct name as [e|]; [|intros _; discriminate].
+  intros surface.
   destruct (template_lookup declarations e) as [[rd|rm]|] eqn:look; try discriminate.
   intros h.
   destruct (translated.(direct_completed_reflection) _ _ look) as [d [found erased]].
-  unfold lookup_env. rw found.
+  unfold lookup_env in surface |- *. rw found. rw found in surface.
   destruct d as [cd|md]; cbn in erased; [discriminate|].
   unfold trans_minductive_body, trans_one_ind_body in erased.
   destruct md.(ind_bodies) as [|pb [|pb' rest]] eqn:hbodies; cbn in erased.
@@ -373,6 +412,7 @@ Proof.
       destruct (map_option_out _) as [tl|]; cbn in erased; [|discriminate].
       injection erased as <-. cbn [Ast.Env.ind_bodies] in h.
       move: h => /andP [_ h]. by [] . }
+  destruct (surface pb) as [sctx sctor]; [try rw hbodies; now left|].
   destruct pb.(ind_kelim) as [kelim|]; cbn in erased; [|discriminate].
   injection erased as <-.
   cbn [Ast.Env.ind_universes Ast.Env.ind_npars Ast.Env.ind_bodies Ast.Env.ind_sort
@@ -383,28 +423,51 @@ Proof.
   split; [now apply PCUICEnvironment.quot_universesb_spec|].
   split; [exact hnpars|].
   split; [now apply eqb_eq|].
-  split.
-  { move: hctor. destruct pb.(ind_ctors) as [|c [|c' cs]] => //=.
-    destruct c.(cstr_args) as [|a args] => //=.
-    destruct c.(cstr_indices) as [|i [|i' idx]] => //=.
-    intros hi; apply eqb_eq in hi. split; [reflexivity|].
-    apply abstract_trans_rel0_inv in hi; [now rw hi|lia]. }
-  unfold trans_local in h. rw -map_app in h. unfold app_context.
-  destruct (pb.(ind_indices) ++ md.(ind_params)) as [|p0 [|p1 [|p2 [|p3 rest]]]];
-    cbn [map] in h; try discriminate.
-  move: h => /andP [h0 /andP [h1 /andP [h2 /andP [h3 /andP [h4 h5]]]]].
-  cbn [map]. rw (direct_no_body_trans _ h0) (direct_no_body_trans _ h1) (direct_no_body_trans _ h2).
-  now rw (trans_decl_rel _ _ h3) (trans_decl_rel _ _ h4) (trans_decl_sort _ _ h5).
+  have decls : Logic.and (map decl_body (md.(ind_params) ,,, pb.(ind_indices)) = [None; None; None])
+    (map decl_type (md.(ind_params) ,,, pb.(ind_indices)) =
+      [tRel 1; tRel 0; tSort (sType (Universe.make (LevelExpr.make (Level.lvar 0))))]).
+  { clear hctor. unfold trans_local in h. rw -map_app in h. unfold app_context in sctx |- *.
+    destruct (pb.(ind_indices) ++ md.(ind_params)) as [|p0 [|p1 [|p2 [|p3 rest]]]];
+      cbn [map] in h; try discriminate.
+    move: sctx => /Forall_cons_iff [n0 /Forall_cons_iff [n1 /Forall_cons_iff [n2 _]]].
+    move: h => /andP [h0 /andP [h1 /andP [h2 /andP [h3 /andP [h4 h5]]]]].
+    cbn [map]. rw (direct_no_body_trans _ h0) (direct_no_body_trans _ h1) (direct_no_body_trans _ h2).
+    now rw (trans_decl_rel _ _ n0 h3) (trans_decl_rel _ _ n1 h4) (trans_decl_sort _ _ n2 h5). }
+  split; [|exact decls].
+  move: hctor. destruct pb.(ind_ctors) as [|c [|c' cs]] eqn:hcs => //=.
+  destruct c.(cstr_args) as [|a args] eqn:hargs => //=.
+  destruct c.(cstr_indices) as [|i [|i' idx]] eqn:hi0 => //=.
+  intros hi; apply eqb_eq in hi. split; [reflexivity|].
+  have nc : not_up i.
+  { have hdc : declared_constructor Σ.1 (mkInd e 0, 0) md pb c.
+    { split; [split; [now apply declared_minductive_from_gen|now rw hbodies]|now rw hcs]. }
+    destruct (on_declared_constructor hdc) as [[_ _] [cs0 [_ onc]]].
+    pose proof (size := ctx_inst_length onc.(on_cindices)).
+    rw context_assumptions_rev context_assumptions_lift_context hi0 in size. cbn in size.
+    destruct decls as [hb ht]. unfold app_context in hb, ht.
+    destruct pb.(ind_indices) as [|d [|d' r]] eqn:hind; cbn in size; [lia| |].
+    2:{ cbn in hb. injection hb as hd hd' _. destruct d as [? [?|] ? ?], d' as [? [?|] ? ?];
+        cbn in hd, hd', size; try discriminate; lia. }
+    destruct md.(ind_params) as [|q1 [|q2 [|q3 qs]]] eqn:hps; cbn in hb, ht; try discriminate.
+    injection hb as _ _ hq2. injection ht as hd _ _.
+    eapply (sctor c i d).
+    + try rw hcs; now left.
+    + exact hargs.
+    + exact hi0.
+    + first [exact hind|reflexivity].
+    + exact hd.
+    + cbn. now rw hq2. }
+  apply abstract_trans_rel0_inv in hi; [now rw hi|lia|exact nc].
 Qed.
 
-Lemma direct_quot_names_sound kn k :
+Lemma direct_quot_names_sound (eq_surface : quot_eq_surface Σ.1 Σ.1.(retroknowledge).(Retroknowledge.retro_eq)) kn k :
   direct_quot_names declarations Σ.1.(retroknowledge) kn k = true -> quot_names_kinds Σ.1 kn k.
 Proof.
   unfold direct_quot_names, quot_names_kinds. destruct k.
   - intros h. now apply eqb_eq in h.
   - move=> /andP [h1 h2]. apply eqb_eq in h1. split; [exact h1|now apply direct_quot_name_sound].
   - move=> /andP [/andP [h1 h2] h3]. split; [now apply direct_quot_name_sound|].
-    split; [now apply direct_quot_name_sound|now apply direct_eq_shape_sound].
+    split; [now apply direct_quot_name_sound|exact (direct_eq_shape_sound _ eq_surface h3)].
   - move=> /andP [h1 h2]. split; now apply direct_quot_name_sound.
 Qed.
 
@@ -417,12 +480,13 @@ Proof.
   intros ->. now apply sorts.
 Qed.
 
-Lemma direct_quot_declaration_correct kn k raw s :
+Lemma direct_quot_declaration_correct (eq_surface : quot_eq_surface Σ.1 Σ.1.(retroknowledge).(Retroknowledge.retro_eq)) kn k raw s :
   direct_quot_declaration declarations valid_sort valid_instance Σ.1.(retroknowledge) kn k raw = Some s ->
   raw.(Ast.Env.cst_quot) = Some k ->
   ∥ ∑ d, on_constant_decl (lift_typing typing) Σ kn d *
       (trans_constant_body d = direct_constant_view declarations valid_instance raw) ∥.
 Proof.
+  have names0 := direct_quot_names_sound eq_surface. clear eq_surface.
   unfold direct_quot_declaration.
   destruct (Retroknowledge.retro_quot _) as [q|] eqn:hrq; [|discriminate].
   destruct (Retroknowledge.retro_quot_mk _) as [m|] eqn:hrm; [|discriminate].
@@ -435,7 +499,7 @@ Proof.
   apply sq.
   try (revert computed; rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated); intro computed).
   destruct (direct_quot_sorts_sound _ hsorts) as [hsP [hsu hsv]].
-  have names := direct_quot_names_sound _ _ hnames.
+  have names := names0 _ _ hnames.
   have typed := quot_schema_typed wfΣ q m e hrq hrm hre k kn hsP hsu hsv names.
   apply eqb_eq in hrel. apply eqb_eq in hty.
   exists {| cst_type := quot_type q m e k; cst_body := None; cst_universes := univs;
@@ -448,7 +512,7 @@ Proof.
   - unfold trans_constant_body, direct_constant_view. cbn. now rw hty.
 Qed.
 
-Lemma direct_constant_declaration_correct kn raw :
+Lemma direct_constant_declaration_correct (eq_surface : quot_eq_surface Σ.1 Σ.1.(retroknowledge).(Retroknowledge.retro_eq)) kn raw :
   exists result, direct_constant_declaration declarations universes valid_sort valid_instance guard
       Σ.1.(retroknowledge) kn raw ↦ result /\
     match result with
@@ -461,7 +525,7 @@ Proof.
   destruct raw.(Ast.Env.cst_quot) as [k|] eqn:plain.
   { eexists. split; [apply hasdef_ret|].
     destruct (direct_quot_declaration _ _ _ _ _ _ _) as [s|] eqn:checked; [|exact I].
-    exact (direct_quot_declaration_correct kn k raw s checked plain). }
+    exact (direct_quot_declaration_correct eq_surface kn k raw s checked plain). }
   destruct (direct_declaration_correct [] localenv_nil raw.(Ast.Env.cst_relevance)
     raw.(Ast.Env.cst_type) raw.(Ast.Env.cst_body)) as [result [computed sound]].
   exists result. split; [exact computed|]. destruct result as [s|]; [|exact I].
@@ -475,183 +539,6 @@ Proof.
 Qed.
 End Correctness.
 
-Section Completeness.
-Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (settings : direct_complete_settings Σ).
-Local Abbreviation declarations := settings.(direct_complete_declarations).
-Local Abbreviation universes := (template_universes Σ).
-Local Instance declaration_signatures : direct_signature_backend declarations := settings.(direct_complete_signatures).
-Local Instance declaration_backend : template_split_backend declarations universes := settings.(direct_complete_backend).
-Local Abbreviation valid_sort := settings.(direct_complete_sort).
-Local Abbreviation valid_instance := settings.(direct_complete_instance).
-Local Abbreviation guard := settings.(direct_complete_guard).
-
-Lemma direct_declaration_complete Γ relevance A b s
-    (typed : lift_typing typing Σ Γ (Judge b A (Some s) (Some relevance))) :
-  exists r, direct_declaration declarations universes valid_sort valid_instance guard
-    (trans_local Γ) relevance (trans A) (option_map trans b) ↦ Some r /\ compare_sort Σ Conv s r.
-Proof.
-  destruct typed as [typedb [sa [typedA [[equal rel]]]]]. cbn in equal, rel. subst sa.
-  pose proof (readyA := template_direct_infer_terms_complete settings typedA).
-  destruct (direct_sort_accepts settings.(direct_complete_environment) settings.(direct_complete_injectivity) (direct_complete_heads settings)
-    settings.(direct_complete_normalization) settings.(direct_complete_comparison) settings.(direct_complete_translation) settings.(direct_complete_conversion)
-    _ _ _ _ typedA readyA.2) as [r [sorted [typeAr same]]].
-  exists r. split; [|exact same]. unfold direct_declaration.
-  eapply direct_bind_some; [exact sorted|].
-  rw -(PCUICConversionBoundary.compare_sort_relevance same) rel eqb_refl.
-  destruct b as [b|]; [|apply hasdef_ret]. cbn [option_map]. rw readyA.1.
-  eapply direct_bind_some; [|apply hasdef_ret].
-  exact (direct_check_accepts settings.(direct_complete_environment) settings.(direct_complete_injectivity) (direct_complete_heads settings)
-    settings.(direct_complete_normalization) settings.(direct_complete_comparison) settings.(direct_complete_translation) settings.(direct_complete_conversion)
-    _ _ _ _ _ typedb typedA (template_direct_infer_terms_complete settings typedb).2).
-Qed.
-
-Lemma direct_context_complete Γ Δ (typed : wf_local Σ (Γ ,,, Δ)) :
-  direct_context_view declarations valid_instance (trans_local Δ) = trans_local Δ /\
-  exists ss, direct_context declarations universes valid_sort valid_instance guard
-    (trans_local Γ) (trans_local Δ) ↦ Some ss.
-Proof.
-  induction Δ as [|[na b A s] Δ ih].
-  - split; [reflexivity|exists []; apply hasdef_ret].
-  - destruct (All_local_env_tip typed) as [tail decl].
-    destruct (ih tail) as [erased [ss computed]].
-    destruct (direct_declaration_complete _ _ _ _ _ decl) as [r [checked same]].
-    pose proof decl as decl0. destruct decl0 as [typedb [sa [typedA [[equal rel]]]]].
-    cbn in equal, rel. subst sa.
-    pose proof (viewA := direct_cast_view_typed_erasure settings typedA).
-    assert (viewb : option_map (direct_cast_view declarations valid_instance) (option_map trans b) = option_map trans b).
-    { destruct b as [b|]; [|reflexivity]. cbn [option_map].
-      now rw (direct_cast_view_typed_erasure settings typedb). }
-    split.
-    + change (TemplateBasicAst.map_decl (direct_cast_view declarations valid_instance)
-        (trans_decl {| decl_name := na; decl_body := b; decl_type := A; decl_sort := s |}) ::
-        direct_context_view declarations valid_instance (trans_local Δ) =
-        trans_decl {| decl_name := na; decl_body := b; decl_type := A; decl_sort := s |} :: trans_local Δ).
-      rw erased. unfold TemplateBasicAst.map_decl, trans_decl. cbn. now rw viewA viewb.
-    + exists (r :: ss). cbn [trans_local map direct_context].
-      eapply direct_bind_some; [exact computed|]. rw erased -map_app.
-      eapply direct_bind_some; [exact checked|apply hasdef_ret].
-Qed.
-
-(** Completeness of the quotient checks: each clause of [on_quot_decl] makes
-    its boolean true, the Template declarations being the translation of the
-    PCUIC ones ([forward]). *)
-Definition direct_forward_translation :=
-  forall kn d, lookup_global Σ.1.(PCUICEnvironment.declarations) kn = Some d ->
-    exists raw, trans_global_decl kn d = Some raw /\ template_lookup declarations kn = Some raw.
-
-Lemma direct_quot_name_complete (forward : direct_forward_translation) name k :
-  quot_name_kind Σ.1 name k -> direct_quot_name declarations name k = true.
-Proof.
-  unfold quot_name_kind, direct_quot_name. destruct name as [c|]; [|intros []].
-  destruct (lookup_env Σ.1 c) as [[cd|md]|] eqn:look; [|intros []|intros []].
-  intros h. destruct (forward _ _ look) as [raw [erased found]].
-  cbn in erased. injection erased as <-. rw found. cbn [Ast.Env.cst_quot trans_constant_body].
-  rw h. apply eqb_refl.
-Qed.
-
-Lemma direct_eq_shape_complete (forward : direct_forward_translation) name :
-  quot_eq_shape Σ.1 name -> direct_eq_shape declarations name = true.
-Proof.
-  unfold quot_eq_shape, direct_eq_shape. destruct name as [e|]; [|intros []].
-  destruct (lookup_env Σ.1 e) as [[cd|md]|] eqn:look; [intros []| |intros []].
-  intros [huniv [hnpars h]]. destruct (forward _ _ look) as [raw [erased found]].
-  cbn in erased. unfold trans_minductive_body, trans_one_ind_body in erased.
-  destruct md.(ind_bodies) as [|pb [|pb' rest]] eqn:hbodies; try (exact (False_ind _ h)).
-  destruct h as [hsort [hctors [hdecls htypes]]].
-  cbn in erased. destruct pb.(ind_kelim) as [kelim|]; cbn in erased; [|discriminate].
-  injection erased as <-. rw found.
-  cbn [Ast.Env.ind_universes Ast.Env.ind_npars Ast.Env.ind_bodies Ast.Env.ind_sort
-    Ast.Env.ind_ctors Ast.Env.ind_indices Ast.Env.ind_params].
-  have hpars : 0 < #|md.(ind_params)| := quot_eq_params_nonempty settings.(direct_complete_environment) e md look hnpars.
-  rw (proj2 (PCUICEnvironment.quot_universesb_spec _ _) huniv) hnpars hsort eqb_refl.
-  have hc : forall u, match map (trans_constructor_body e 1 #|md.(ind_params)| u) pb.(ind_ctors) with
-    | [c] =>
-      match c.(Ast.Env.cstr_args), c.(Ast.Env.cstr_indices) with
-      | [], [i] => eqb i (Ast.tRel 0)
-      | _, _ => false
-      end
-    | _ => false
-    end = true.
-  { intros u. move: hctors. destruct pb.(ind_ctors) as [|c [|c' cs]] => //.
-    intros [hargs hidx]. cbn. rw hargs hidx. cbn.
-    move: hpars. case: #|md.(ind_params)| => [|n] hp; [lia|cbn; apply eqb_refl]. }
-  rw hc.
-  unfold app_context in hdecls, htypes. unfold trans_local. rw -map_app.
-  destruct (pb.(ind_indices) ++ md.(ind_params)) as [|p0 [|p1 [|p2 [|p3 rest]]]];
-    cbn [map] in hdecls, htypes |- *; try discriminate.
-  injection hdecls as hb0 hb1 hb2. injection htypes as ht0 ht1 ht2.
-  cbn [TemplateBasicAst.decl_body TemplateBasicAst.decl_type trans_decl].
-  rw hb0 hb1 hb2 ht0 ht1 ht2. cbn [option_map direct_no_body trans]. now rw !eqb_refl.
-Qed.
-
-Lemma direct_quot_names_complete (forward : direct_forward_translation) kn k :
-  quot_names_kinds Σ.1 kn k -> direct_quot_names declarations Σ.1.(retroknowledge) kn k = true.
-Proof.
-  unfold quot_names_kinds, direct_quot_names. destruct k.
-  - intros h. rw h. apply eqb_refl.
-  - intros [h1 h2]. rw h1 (direct_quot_name_complete forward _ _ h2). now rw eqb_refl.
-  - intros [h1 [h2 h3]].
-    now rw (direct_quot_name_complete forward _ _ h1) (direct_quot_name_complete forward _ _ h2)
-      (direct_eq_shape_complete forward _ h3).
-  - intros [h1 h2].
-    now rw (direct_quot_name_complete forward _ _ h1) (direct_quot_name_complete forward _ _ h2).
-Qed.
-
-Lemma direct_quot_sorts_complete k :
-  wf_sort Σ sSProp -> wf_sort Σ (sType lu) -> (k = QuotLift -> wf_sort Σ (sType lv)) ->
-  direct_quot_sorts valid_sort k = true.
-Proof.
-  intros h1 h2 h3. unfold direct_quot_sorts.
-  rw (proj2 (settings.(direct_complete_sorts) _) h1) (proj2 (settings.(direct_complete_sorts) _) h2).
-  destruct k; try reflexivity. now rw (proj2 (settings.(direct_complete_sorts) _) (h3 eq_refl)).
-Qed.
-
-Lemma direct_constant_declaration_complete (forward : direct_forward_translation) kn d
-    (typed : on_constant_decl (lift_typing typing) Σ kn d) :
-  direct_constant_view declarations valid_instance (trans_constant_body d) = trans_constant_body d /\
-  exists s, direct_constant_declaration declarations universes valid_sort valid_instance guard
-    Σ.1.(retroknowledge) kn (trans_constant_body d) ↦ Some s.
-Proof.
-  destruct typed as [[body [s [sorted [[unused rel]]]]] [quot]].
-  destruct d as [ty bd univs rl qt]. cbn in body, sorted, rel, quot.
-  unfold direct_constant_declaration. cbn [Ast.Env.cst_quot trans_constant_body].
-  split.
-  { unfold direct_constant_view, trans_constant_body. cbn.
-    rw (direct_cast_view_typed_erasure settings sorted).
-    destruct bd as [b|]; [|reflexivity]. cbn [option_map].
-    now rw (direct_cast_view_typed_erasure settings body). }
-  destruct qt as [k|]; cbn [cst_quot].
-  - destruct quot as [hbody [huniv [hschema hnames]]]. cbn in hbody. subst bd.
-    unfold quot_schema in hschema.
-    destruct (Retroknowledge.retro_quot _) as [q|] eqn:hrq; [|discriminate].
-    destruct (Retroknowledge.retro_quot_mk _) as [m|] eqn:hrm; [|discriminate].
-    destruct (Retroknowledge.retro_eq _) as [e|] eqn:hre; [|discriminate].
-    injection hschema as hschema. subst ty.
-    exists (quot_sort q m e k). unfold direct_quot_declaration. rw hrq hrm hre.
-    have checks : direct_quot_checks declarations valid_sort valid_instance Σ.1.(retroknowledge) kn k q m e
-      (trans_constant_body {| cst_type := quot_type q m e k; cst_body := None; cst_universes := univs;
-        cst_relevance := rl; cst_quot := Some k |}) = true.
-    { unfold direct_quot_checks, trans_constant_body.
-      cbn [Ast.Env.cst_type Ast.Env.cst_body Ast.Env.cst_universes Ast.Env.cst_relevance option_map direct_no_body].
-      have wfΣ := settings.(direct_complete_environment).
-      destruct (proj1 (andb_true_iff _ _) (typing_wf_universes wfΣ sorted)) as [wfu _].
-      destruct (quot_schema_wf_sorts _ _ _ _ wfu) as [hsP [hsu hsv]].
-      have typedQ := quot_schema_typed wfΣ q m e hrq hrm hre k kn hsP hsu hsv hnames.
-      have hrel := sort_relevance_unique wfΣ settings.(direct_complete_injectivity) settings.(direct_complete_normalization) sorted typedQ.
-      rw (proj2 (PCUICEnvironment.quot_universesb_spec _ _) huniv).
-      rw -hrel rel eqb_refl.
-      rw (direct_quot_sorts_complete _ hsP hsu hsv) (direct_quot_names_complete forward _ _ hnames).
-      now rw (direct_cast_view_typed_erasure settings sorted) eqb_refl. }
-    lazymatch goal with
-    | |- context [direct_quot_checks ?a ?b ?c ?d ?e ?f ?g ?h ?i ?j] =>
-      have -> : direct_quot_checks a b c d e f g h i j = true by exact checks
-    end.
-    apply hasdef_ret.
-  - destruct (direct_declaration_complete [] rl ty bd s (body, (s; (sorted, (box (conj eq_refl rel))))))
-      as [r [checked same]].
-    exists r. exact checked.
-Qed.
-End Completeness.
 
 (** Total entry points erase their certificates, including the annotated
     context and environment witnesses. *)

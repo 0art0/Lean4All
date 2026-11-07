@@ -134,6 +134,7 @@ theories/TemplateDirectCheckCaseAcceptance.v
 theories/TemplateDirectCheckCompleteness.v
 theories/TemplateDirectDeclarationCheck.v
 theories/TemplateDirectEnvCheck.v
+theories/TemplateDirectEnvCheckCompleteness.v
 theories/TemplateStagedEnvironment.v
 theories/TemplateStagedHeads.v
 theories/TemplateStagedConversion.v
@@ -148,6 +149,11 @@ theories/TemplateDirectArityCheck.v
 theories/TemplateDirectConstructorCheck.v
 theories/TemplateStagedConstructorCheck.v
 theories/TemplateDirectBlockConstructors.v
+theories/TemplateDirectDeclarationCheckCompleteness.v
+theories/TemplateStagedDirectCheckCompleteness.v
+theories/TemplateDirectArityCheckCompleteness.v
+theories/TemplateDirectConstructorCheckCompleteness.v
+theories/TemplateDirectBlockConstructorsCompleteness.v
 theories/TemplateStagedBlockConstructors.v
 theories/TemplateDirectInductiveSorts.v
 theories/TemplateDirectProjectionFields.v

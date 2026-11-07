@@ -3,7 +3,7 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCtxInst PCUICCumulativitySpec PCUICAnnotatedTypingBoundary.
-From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormalInjectivity.
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateDirectPositivity TemplateDirectPositivityTotal
   TemplateDirectPositivityCorrectness TemplateDirectPositivityCompleteness
@@ -41,11 +41,12 @@ Definition All_tl {A} {P : A -> Type} {x l} (h : All P (x :: l)) : All P l :=
 Definition direct_positive_constructor_input {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} (Σ : global_env_ext)
     kn ninds npars u (cd : constructor_body) (data : direct_constructor_data) : Type :=
   (∑ s, typing Σ [] cd.(cstr_type) (tSort s)) *
-  (trans_constructor_body kn ninds npars u cd = data.(direct_constructor_checked)).
+  (trans_constructor_body kn ninds npars u cd = data.(direct_constructor_checked)) *
+  constructor_spine_shaped cd.(cstr_type).
 
 Section Lists.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
-  (hNorm : TypingCertificates.DeepNormalizationIn Σ)
+  (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hComparison : DeclarativeComparisonInjectivity Σ)
   {declarations : Ast.Env.global_declarations} (view : template_environment_view Σ declarations)
   (kn : kername) (md : mutual_inductive_body) (ninds npars i : nat).
 
@@ -56,9 +57,9 @@ Theorem direct_block_positivity_correct cds datas
       (map ind_realargs md.(ind_bodies)) i datas ↦ answer /\
     (answer = true -> ∥ All (fun cd => positive_cstr Σ kn md i [] cd.(cstr_type)) cds ∥).
 Proof.
-  induction inputs as [|cd data cds datas [[s typed] erased] inputs ih].
+  induction inputs as [|cd data cds datas [[[s typed] erased] shaped] inputs ih].
   - exists true. split; [apply hasdef_ret|]. intro. apply sq. constructor.
-  - destruct (direct_positivity_typed_total wfΣ hInj hHeads hNorm view kn (abstract_ind_instance md)
+  - destruct (direct_positivity_typed_total wfΣ hInj hHeads hNorm hComparison view kn (abstract_ind_instance md)
       (map ind_realargs md.(ind_bodies)) [] cd.(cstr_type) s (Some i) typed) as [answer graph].
     cbn [direct_block_positivity]. rw -erased direct_name_constructor_trans.
     cbn [direct_named_constructor_erasure Ast.Env.cstr_type].
@@ -66,7 +67,7 @@ Proof.
     + destruct ih as [answer [execution sound]]. exists answer. split.
       * eapply hasdef_bind; [exact (direct_positivity_graph_value _ _ _ _ _ _ graph)|exact execution].
       * intro accepted. destruct (sound accepted) as [positive].
-        destruct (direct_positive_constructor_sound wfΣ hInj hHeads view kn md _ _ _ _ typed graph) as [head].
+        destruct (direct_positive_constructor_sound wfΣ hInj hHeads hNorm view kn md _ _ _ _ typed shaped graph) as [head].
         apply sq. now constructor.
     + exists false. split.
       * eapply hasdef_bind; [exact (direct_positivity_graph_value _ _ _ _ _ _ graph)|apply hasdef_ret].
@@ -79,7 +80,7 @@ Theorem direct_block_positivity_complete cds datas
   direct_block_positivity declarations kn ninds npars (abstract_ind_instance md)
     (map ind_realargs md.(ind_bodies)) i datas ↦ true.
 Proof.
-  induction inputs as [|cd data cds datas [[s typed] erased] inputs ih]; [apply hasdef_ret|].
+  induction inputs as [|cd data cds datas [[[s typed] erased] shaped] inputs ih]; [apply hasdef_ret|].
   dependent destruction positive.
   cbn [direct_block_positivity]. rw -erased direct_name_constructor_trans.
   eapply hasdef_bind.
@@ -94,6 +95,7 @@ Theorem direct_block_positivity_prefix {cf : checker_flags} {gc : GuardChecker} 
     kn md ninds npars i datas cds declarations
     (wfAr : wf (arities_env Σ kn md)) (hInj : Property1 (arities_env Σ kn md)) (hHeads : DeclarativeNeutralInjectivity (arities_env Σ kn md))
     (hNorm : TypingCertificates.DeepNormalizationIn (arities_env Σ kn md))
+    (hComparison : DeclarativeComparisonInjectivity (arities_env Σ kn md))
     (view : template_environment_view (arities_env Σ kn md) declarations)
     (inputs : All2 (direct_positive_constructor_input (arities_env Σ kn md)
       kn ninds npars (abstract_ind_instance md)) cds datas) :
@@ -102,12 +104,12 @@ Theorem direct_block_positivity_prefix {cf : checker_flags} {gc : GuardChecker} 
       (map ind_realargs md.(ind_bodies)) i datas ↦ answer /\
     (answer = true -> ∥ All (fun cd => positive_cstr Σ kn md i [] cd.(cstr_type)) cds ∥).
 Proof.
-  destruct (direct_block_positivity_correct wfAr hInj hHeads hNorm view kn md ninds npars i cds datas inputs)
+  destruct (direct_block_positivity_correct wfAr hInj hHeads hNorm hComparison view kn md ninds npars i cds datas inputs)
     as [answer [execution sound]].
   exists answer. split; [exact execution|]. intro accepted. destruct (sound accepted) as [positive].
-  clear execution sound. apply sq. induction inputs as [|cd data cds datas [[s typed] erased] inputs ih]; [constructor|].
+  clear execution sound. apply sq. induction inputs as [|cd data cds datas [[[s typed] erased] shaped] inputs ih]; [constructor|].
   dependent destruction positive. constructor; [|now apply ih].
-  eapply positive_constructor_prefix; [exact wfAr|apply arities_positivity_prefix|exact hInj|exact hHeads|eassumption|exact typed].
+  eapply positive_constructor_prefix; [exact wfAr|apply arities_positivity_prefix|exact hInj|exact hHeads|exact hNorm|eassumption|exact typed].
 Qed.
 
 Lemma direct_evidence_on_nested_constructor {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} (Σ : global_env_ext)
@@ -166,9 +168,12 @@ Proof.
   induction evidence as [|raw data raws datas head tail [cds [[[inputs encoded] formed] readback]]].
   - exists []. repeat split; constructor.
   - exists (constructor_source _ _ _ _ _ _ _ _ _ _ head :: cds). repeat split.
-    + constructor; [|exact inputs]. split.
+    + constructor; [|exact inputs]. split; [split|].
       * eexists. exact (constructor_source_typing _ _ _ _ _ _ _ _ _ _ head).
       * exact (constructor_source_erasure _ _ _ _ _ _ _ _ _ _ head).
+      * clear -head. destruct head as [cd shape]. cbn. rw shape.
+        apply constructor_spine_shaped_it_mkProd_or_LetIn, constructor_spine_shaped_it_mkProd_or_LetIn.
+        exact I.
     + constructor; [apply direct_constructor_encoding_evidence|exact encoded].
     + intro positive. constructor.
       * exact (direct_evidence_on_constructor Σ kn md ninds i body raw data wfAr head relevant (All_hd positive)).

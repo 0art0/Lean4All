@@ -50,13 +50,12 @@ Fixpoint direct_index_position k (indices : list Ast.term) : option nat :=
 
 Lemma direct_rel_test_trans k t :
   (match trans t with Ast.tRel n => Nat.eqb k n | _ => false end) =
-  (match t with tRel n => Nat.eqb k n | _ => false end).
+  (match up_rel_index t with Some n => Nat.eqb k n | None => false end).
 Proof.
-  destruct t; cbn; try reflexivity.
-  - destruct (trans t3); reflexivity.
-  - destruct args; reflexivity.
-  - destruct args; reflexivity.
-  - destruct prim as [tag value]. destruct value; reflexivity.
+  induction t; cbn; try reflexivity; try assumption.
+  all: try (destruct (trans t3); reflexivity).
+  all: try (destruct args; reflexivity).
+  destruct prim as [? v]; destruct v; reflexivity.
 Qed.
 
 Lemma direct_index_position_trans k indices :

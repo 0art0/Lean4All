@@ -7,15 +7,15 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCtxInst PCUICContextSubst PCUICConversionBoundary
-  PCUICAnnotatedTypingBoundary PCUICAnnotatedCumulTyping PCUICWfUniverses PCUICAlphaAdmissible.
+  PCUICAnnotatedTypingBoundary PCUICAnnotatedTypingUnique PCUICAnnotatedCumulTyping PCUICWfUniverses PCUICAlphaAdmissible.
 From MetaRocq.PCUIC.Typing Require Import PCUICClosedTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
   PCUICNormalInjectivity PCUICNormalComparisonInduction PCUICNormalComplete
-  PCUICComputationalNormalSound.
+  PCUICComputationalNormalSound PCUICChainCollapse PCUICRaiseJoin PCUICArityRaise PCUICErasureNormalDeterminism.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFoundations
   TemplateConversionTwoContexts TemplateConversionSplitTotality TemplateConversionAgreements
-  TemplateDirectCheck TemplateDirectCheckArguments TemplateDirectCheckHeads TemplateDirectCheckSpines TemplateAnnotationSearch.
+  TemplateDirectCheck TemplateDirectCheckArguments TemplateDirectCheckHeads TemplateDirectCheckSpines TemplateAnnotationSearch TemplateConversionSimulations.
 From MetaRocq.SafeChecker Require Import TemplateDirectConversionModel TemplateStagedEnvironment.
 From Partial Require Import Util Partial.
 From Equations Require Import Equations.
@@ -37,31 +37,6 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
   (conversion : direct_conversion_contract Σ declarations backend).
 Local Abbreviation universes := (template_universes Σ).
 
-(** Faithfulness follows from certified self-comparison; recovery and guard
-    invariance are not needed for this proof. *)
-Lemma direct_erasure_typing Γ t u A B
-    (left : typing Σ Γ t A) (right : typing Σ Γ u B)
-    (erased : trans t = trans u) : ∥ typing Σ Γ u A ∥.
-Proof using All.
-  destruct (annotated_typing_boundary (wfΣ := wfΣ) left) as [s sorted].
-  pose proof (self := proj2 (direct_model_conversion_iff conversion (sq left) (sq left) (sq sorted))
-    (sq (cumul_Refl typing Σ Γ Conv t A left))).
-  pose proof (equivalent := direct_model_conversion_iff conversion (sq left) (sq right) (sq sorted)).
-  rw -erased in equivalent.
-  destruct (proj1 equivalent self) as [converted].
-  exact (sq (cumul_typing wfΣ _ Conv _ _ _ converted).2).
-Qed.
-
-Lemma direct_erased_inference_accepts Γ t inferred
-    (typed : exists A, ∥ typing Σ Γ t A ∥)
-    (successful : exists T, inferred ↦ Some T /\ direct_inference_spec (Σ := Σ) Γ (trans t) (Some T)) :
-  direct_inference_accepts Σ Γ t inferred.
-Proof using All.
-  destruct typed as [A [typed]], successful as [rawT [computed [[u [T [[typedU erased] erasedT]]]]]].
-  destruct (direct_erasure_typing _ _ _ _ _ typedU typed erased) as [typedT].
-  exists T. split; [exact (sq typedT)|now rw erasedT].
-Qed.
-
 Lemma direct_check_accepts Γ t A s inferred
     (typed : typing Σ Γ t A) (sorted : typing Σ Γ A (tSort s))
     (accepted : direct_inference_accepts Σ Γ t inferred) :
@@ -69,11 +44,11 @@ Lemma direct_check_accepts Γ t A s inferred
 Proof using All.
   destruct accepted as [B [[inferred_type] executed]].
   destruct (annotated_typing_boundary (wfΣ := wfΣ) inferred_type) as [r sortedB].
-  destruct (annotated_typing_boundary (wfΣ := wfΣ) sortedB) as [sr sortedr].
-  pose proof (converted := ComputationalSoundness.typing_types_comparison wfΣ inferred_type typed sortedB).
-  pose proof (comparison := proj2 (direct_model_conversion_iff conversion (sq sortedB) (sq sorted) (sq sortedr)) (sq converted)).
+  destruct (@direct_model_types_total cf gc pc pst Σ declarations backend conversion _ _ _ _ _
+    sortedB sorted) as [answer [compared agrees]].
+  rewrite (proj2 agrees (sq (typing_unique wfΣ _ _ _ _ inferred_type typed))) in compared.
   unfold direct_check. eapply direct_bind_some; [exact executed|].
-  eapply direct_bind_some; [exact comparison|apply hasdef_ret].
+  eapply direct_bind_some; [exact compared|apply hasdef_ret].
 Qed.
 
 Lemma direct_sort_accepts Γ t s inferred
@@ -85,18 +60,30 @@ Proof using All.
   destruct accepted as [B [[inferred_type] executed]].
   destruct (annotated_typing_boundary (wfΣ := wfΣ) inferred_type) as [sb sortedB].
   destruct (@direct_model_head_complete cf gc pc pst Σ declarations backend conversion Γ B sb sortedB)
-    as [H [exposed [[[_ converted] normal]]]].
-  pose proof (types := ComputationalSoundness.typing_types_comparison wfΣ typed inferred_type
-    (type_Sort Σ Γ s (typing_wf_local typed) (typing_wf_sort wfΣ typed))).
-  pose proof (at_sb := conv_retarget (wfΣ := wfΣ) (cumul_Sym typing Σ Γ Conv _ _ _ types) sortedB).
-  assert (sort_to_H : cumulSpec0 typing Σ Γ Conv (tSort s) H (tSort sb)).
-  { eapply cumul_Trans; [exact (typing_closed_context (wfΣ := wfΣ) typed)|now apply cumul_Sym|exact converted]. }
-  destruct (PCUICNormalComplete.whnf_conv_sort wfΣ hInj normal sort_to_H) as [r [shape same]]. subst H.
-  exists r. split.
+    as [H [exposed [[[typedH converted] normal]]]].
+  pose proof (ch := PCUICConversionChain.chain_trans
+    (typing_unique wfΣ _ _ _ _ typed inferred_type)
+    (PCUICConversionChain.chain_cons (sb; converted) (PCUICConversionChain.chain_nil Σ Γ H))).
+  pose proof (chc := PCUICConversionChain.chain_trans ch (PCUICRaiseJoin.lift_core_chain typedH)).
+  destruct (PCUICRaiseJoin.lift_core_typing typedH) as [s1 h1].
+  destruct (PCUICErasureNormalDeterminism.whnf_lift_core normal) as [wh1 nu1].
+  pose proof (cls := PCUICRaiseJoin.chain_to_sort_head wfΣ hNorm hInj h1 wh1 nu1
+    (PCUICConversionChain.chain_sym chc)).
+  destruct (PCUICChainCollapse.lift_core H) eqn:core; try discriminate cls.
+  match type of core with _ = tSort ?x => rename x into s0 end.
+  assert (shape : trans H = Ast.tSort s0).
+  { transitivity (trans (PCUICChainCollapse.lift_core H)); [now destruct H|now rewrite core]. }
+  assert (typedR : typing Σ Γ t (tSort s0)).
+  { rewrite -(template_trans_sort_inv _ _ shape).
+    eapply typing_source_surface_core; [|exact typedH].
+    eapply type_Conv; [exact inferred_type|exact typedH|exact converted]. }
+  exists s0. split.
   - unfold direct_sort, direct_head. eapply direct_bind_some; [exact executed|].
-    eapply direct_bind_some; [exact exposed|apply hasdef_ret].
-  - split; [|exact same].
-    apply sq. eapply type_Conv; [exact inferred_type|exact (cumul_typing wfΣ _ Conv _ _ _ converted).2|exact converted].
+    eapply direct_bind_some; [exact exposed|rewrite shape; apply hasdef_ret].
+  - split; [exact (sq typedR)|].
+    eapply PCUICArityRaise.chain_sorts; [exact wfΣ|exact hNorm|exact hInj|exact (typing_wf_local typed)
+      |exact (typing_wf_sort wfΣ typed)|].
+    exact (typing_unique wfΣ _ _ _ _ typed typedR).
 Qed.
 
 Lemma direct_arguments_accepts Γ Δ subs args inputs

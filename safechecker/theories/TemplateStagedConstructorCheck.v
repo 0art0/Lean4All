@@ -11,7 +11,7 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionTw
   TemplateDirectConversionModel TemplateDirectConstructorCheck TemplateDirectCheck
   TemplateDirectCheckRecursive TemplateStagedEnvironment TemplateStagedConversion
   PCUICConstructorType PCUICTelescopeType TemplateStagedDirectCheck
-  TemplateDirectCheckAcceptanceHelpers TemplateEnvWalk TemplateBidirectional.
+  TemplateDirectCheckAcceptance TemplateEnvWalk TemplateBidirectional.
 From Partial Require Import Util Partial.
 From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.

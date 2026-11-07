@@ -2887,3 +2887,82 @@ comparison outer analogues) would be the alternative; it is conservative under
 derivable. Its users (`direct_erased_inference_accepts`, `direct_check_accepts`
 and the case acceptance files) are to be restated with the elaborations of
 note 46 when `direct_check` is wired to the Cumul backend.
+
+## 53. The interim types comparison is complete for chains; completeness halves split out
+
+(a) `infer_template_conversion_backend_types` (and its completed and staged
+corollaries, and the `direct_model_types_total` field) now state
+`answer = true <-> ∥Chain Σ Γ X Y∥` instead of an implication. Completeness
+comes from `chain_upper_conversion`: a chain gives a common lower sort, so the
+sort join exists, and the lifted types are convertible at every common upper
+sort, in particular at the join.
+
+(b) With that iff, `direct_check_accepts` and `direct_sort_accepts`
+(`TemplateDirectCheckAcceptance.v`) hold again for the current
+`direct_inference_accepts` (the term itself is typed at `T`): two types of one
+term are chained by `typing_unique`. `direct_erasure_typing` and
+`direct_erased_inference_accepts` are removed, as note 52 (d) found them false.
+
+(c) `direct_erased_inference_accepts` was the bridge of the completeness proof
+(`TemplateDirectCheckCompleteness.v`), and its conclusion is false for the
+interim checker: `(fun X : Type1 => X) (tUp Set Type1 nat)` is accepted by
+Template, but `nat` infers `Set` and `Chain Set Type1` fails. So the
+completeness root stays blocked until the Cumul backend (note 45c (2)). To let
+the soundness root compile meanwhile, the completeness sections of
+`TemplateDirectDeclarationCheck`, `ArityCheck`, `ConstructorCheck`,
+`BlockConstructors`, `EnvCheck` and `TemplateStagedDirectCheck` moved to
+companion files `...Completeness.v`, and the soundness files no longer import
+`TemplateDirectCheckCompleteness` or `TemplateDirectCheckAcceptanceHelpers`
+(whose lemmas are used only by completeness). No statement changed.
+
+## 54. Root lifts in the declaration checker's shape reads
+
+`trans_rel_inv` and `trans_sort_inv` (`TemplateDirectDeclarationCheck.v`,
+`trans t = tRel n -> t = tRel n`) are false at `tUp s s' (tRel n)`, so
+`direct_eq_shape_sound` (the Template check of the quotient's equality reads
+the erased declaration) was false over an arbitrary environment. Decision: no
+change to `quot_eq_shape`, whose exact shape the quotient schema typing and the
+model read. Instead the environment carries `surface_inductives`: every
+inductive's parameter and index telescope types have no root lift (a context
+type is elaborated by inference alone, never coerced), and a single constructor
+index whose type is `tRel 1`, a parameter assumption, has none either (`tUp`
+has a sort for type, and a variable without a body is not convertible to a
+sort, so a typed elaboration never puts a lift there). The single-index clause
+is all the quotient check reads; the index length comes from the declared
+constructor's `ctx_inst`. `direct_inductive_correct` returns `inductive_surface
+m` for the block it adds, and `direct_global_declarations_correct` threads the
+invariant. The inductive workers still have to prove it (from their typing,
+with `chain_to_sort_head` for the index clause).
+
+## 55. Constructor indices recover arguments through root lifts
+
+`constructor_indices_cover` (the SProp large elimination condition) asked for
+`In (tRel k) cd.(cstr_indices)`. An index is checked against its type, so an
+index that is a type may be elaborated with a root lift
+(`tUp Set Type1 (tRel k)` for a raw `tRel k : Set` at an index of type
+`Type1`), which the Template check, reading the erasure, accepts as `tRel k`.
+Decision: the condition reads indices through root lifts,
+`Exists (up_rel k) cd.(cstr_indices)`, with `up_rel k` the terms `tRel k`
+under any number of `tUp`. A lift does not change the value an index carries,
+so the argument is still determined: `recover_constructor_index_argument`
+peels as many lifts as the index has (`peel_up_rel_subst`). The only semantic
+use (`PCUICIrrelevantFields`, the no-index case) is unaffected. Lean has no
+lifts, so this restores parity rather than departing from it.
+
+## 56. Uniform parameters of the reduction criterion read through root lifts
+
+`anc_recursive` (the uniform-parameter rule of `abstract_nested_constructor`,
+used by `nested_positivity_criterion`) asked each of the first `nrec`
+arguments of a recursive occurrence to reduce to exactly its parameter. The
+Template uniform check reduces the erasure, so it accepts a typed argument
+whose reduct is `tUp s s' (tRel n)`, and `nested_uniform_variable_readback`
+(`trans t = tRel n -> t = tRel n`) was false. Decision: the rule reads the
+reduct through root lifts, with `up_of p r` (r is p under any number of
+`tUp`) in common, as `up_rel` does for indices (note 55). The production
+criterion (`comparison_positivity_criterion`) is unchanged: its uniform
+premise is typed conversion, which already identifies such a lift with the
+variable through `cumul_up_refl`, so its soundness route (the typed uniform
+check) needs no change. The reduction criterion carries no semantic claim
+(`PCUICPositivitySpecification`), so relaxing it costs nothing; restricting
+the Template soundness lemma to unlifted reducts instead would need a
+hypothesis no caller can supply.
