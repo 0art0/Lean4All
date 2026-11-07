@@ -17,7 +17,7 @@ From Stdlib Require ssreflect Logic.Eqdep_dec.
 (** * [TemplateConversionTwoContextsInferredTotal] *)
 From MetaRocq.PCUIC.Conversion Require PCUICRaiseJoin PCUICErasureNormalDeterminism PCUICNormalStructuralComplete PCUICChainCollapse PCUICArityRaise.
 From MetaRocq.PCUIC Require PCUICConversionChain.
-From MetaRocq.SafeChecker Require PartialFixpointGraph TemplateConversionCumulSound.
+From MetaRocq.SafeChecker Require PartialFixpoint PartialFixpointGraph TemplateConversionCumulSound PCUICRaiseConversion.
 From MetaRocq.PCUIC.Typing Require PCUICContextConversionTyp.
 Module TemplateConversionTwoContextsInferredTotal.
 Arguments existT {A P}.
@@ -234,84 +234,74 @@ Qed.
 
 End JoinComplete.
 
-(** The inferred type may retain lets or use different annotations. Its
-    conversion to its original assigned type follows from typing uniqueness. *)
-Theorem infer_template_conversion_split_independent_total {Γ t u A B s}
- (left : ∥ typing Σ Γ t A ∥) (right : ∥ typing Σ Γ u B ∥)
+(** Homogeneous totality (note 45c (1)): two terms of one sorted type [A].
+    The readers elaborate both sides at their inferred types, the join of
+    those types is complete, the sort reader gives the joined type's sort,
+    both sides are interpolated at the join (plan step 2 (iii)), the
+    comparison there is total, and [raise_conversion] carries its verdict
+    back to [A]. *)
+Section Homogeneous.
+Import PCUICConversionChain PCUICArityRaise PCUICChainCollapse.
+
+Theorem infer_template_conversion_split_total {Γ t u A s}
+ (left : ∥ typing Σ Γ t A ∥) (right : ∥ typing Σ Γ u A ∥)
  (sorted : ∥ typing Σ Γ A (tSort s) ∥) :
  exists answer,
  infer_template_conversion_split declarations universes (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
  (answer = true <-> ∥ cumulSpec0 typing Σ Γ Conv t u A ∥).
 Proof.
  destruct left as [left], right as [right], sorted as [sorted].
- destruct (template_split_reader_total wfΣ hInj hHeads hNorm hComparison translated t Γ A left)
-   as [X [typedL readL]].
- destruct (template_split_reader_total wfΣ hInj hHeads hNorm hComparison translated u Γ B right)
-   as [Y [typedR readR]].
- destruct (annotated_typing_boundary (wfΣ := wfΣ) typedL) as [sx sortedX].
- destruct (annotated_typing_boundary (wfΣ := wfΣ) typedR) as [sy sortedY].
- destruct (template_split_sort_total wfΣ hInj hHeads hNorm hComparison translated sortedX) as [rX [ownX sortL]].
- destruct (template_split_sort_total wfΣ hInj hHeads hNorm hComparison translated sortedY) as [rY [ownY sortR]].
- pose proof (typesL := ComputationalSoundness.typing_types_comparison wfΣ left typedL sorted).
- assert (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Γ ∥).
- { exact (sq (EC.ctx_moves_refl (typing_wf_local left))). }
- pose (typeRequest := {| types_left := template_type_self wfΣ Γ X rX (sq ownX);
-   types_right := template_type_self wfΣ Γ Y rY (sq ownY);
-   types_left_sort := rX; types_right_sort := rY; types_left_kind := eq_refl;
-   types_right_kind := eq_refl; types_left_shape := eq_refl; types_right_shape := eq_refl;
-   types_contexts := contexts |}).
- pose proof (typeGraph := template_split_types_total typeRequest).
- unfold template_split_type_agreement in typeGraph.
- destruct (template_type_origin_decide wfΣ hInj hHeads hNorm hComparison typeRequest) as [yes|error no].
- - cbn [conversion_answer] in typeGraph. destruct yes as [typeConversion].
-   change (cumulSpec0 typing Σ Γ Conv X Y (tSort rX)) in typeConversion.
-   assert (typedCommon : typing Σ Γ u X).
-   { eapply type_Conv; [exact typedR|exact ownX|now apply cumul_Sym]. }
-   pose (problem := {| problem_context := Γ; problem_left := t; problem_right := u;
-     problem_type := X; problem_sort := rX; problem_kind := CompareValue;
-     problem_left_typed := sq typedL; problem_right_typed := sq typedCommon; problem_type_sorted := sq ownX |}).
-   pose (ownOrigin := @Build_view_problem_origin cf gc Σ problem Γ Y rY (sq typedR) (sq ownY) contexts
-     (template_split_origin_sorts wfΣ hInj hNorm contexts (sq typedCommon) typedR ownX ownY)).
-   pose (origin := {| origin_request := problem; request_origin := ownOrigin |}).
-   destruct (template_split_value_total wfΣ hInj hHeads hNorm hComparison translated origin eq_refl)
-     as [answer [valueGraph agrees]].
-   exists answer. split.
-   + eapply template_split_infer_entry with (agreement := true).
-     * exact readL.
-     * exact sortL.
-     * exact readR.
-     * exact sortR.
-     * exact typeGraph.
-     * apply template_split_graph_value. exact valueGraph.
-   + split.
-     * intro accepted. destruct (proj1 agrees accepted) as [converted]. apply sq.
-       exact (conv_retarget (wfΣ := wfΣ) converted left).
-     * intros [converted]. apply agrees, sq.
-       exact (conv_retarget (wfΣ := wfΣ) converted typedL).
- - cbn [conversion_answer] in typeGraph. exists false. split.
-   + eapply template_split_infer_entry with (agreement := false).
-     * exact readL.
-     * exact sortL.
-     * exact readR.
-     * exact sortR.
-     * exact typeGraph.
-     * apply hasdef_ret.
-   + split; [discriminate|]. intros [converted]. exfalso. apply no, sq.
-     pose proof (typedAtA := (cumul_typing wfΣ _ Conv _ _ _ converted).2).
-     pose proof (typesR := ComputationalSoundness.typing_types_comparison wfΣ typedAtA typedR sorted).
-     apply (conv_retarget (wfΣ := wfΣ) (A := tSort s) (B := tSort rX)); [|exact ownX].
-     eapply cumul_Trans; [exact (typing_closed_context (wfΣ := wfΣ) left)| |exact typesR].
-     exact (cumul_Sym typing Σ Γ Conv _ _ _ typesL).
+ destruct (template_split_reader_full_total wfΣ hInj hHeads hNorm hComparison translated t Γ A left)
+   as [t' [X [[[[et tX] rXA] readL] interpL]]].
+ destruct (template_split_reader_full_total wfΣ hInj hHeads hNorm hComparison translated u Γ A right)
+   as [u' [Y [[[[eu tY] rYA] readR] interpR]]].
+ destruct (annotated_typing_boundary (wfΣ := wfΣ) tX) as [sX sortedX].
+ destruct (annotated_typing_boundary (wfΣ := wfΣ) tY) as [sY sortedY].
+ destruct (comparison_type_normalization wfΣ hNorm sorted) as [n cert].
+ destruct (template_join_complete n Γ Γ X Y A sX sY s
+   (normal_ctx_move_refl (typing_wf_local left)) sortedX sortedY sorted cert rXA rYA)
+   as [P [joinGraph [[sP [hP [rXP [rYP rPA]]]]]]].
+ destruct (template_split_sort_total wfΣ hInj hHeads hNorm hComparison translated hP)
+   as [P' [k [[[eP hP'] _] sortG]]].
+ pose proof (TemplateConversionVerdicts.TemplateConversionErasureCoherence.template_erasure_agreement
+   wfΣ hInj hNorm P P' Γ Γ _ _ (eq_sym eP) hP hP') as eaP.
+ pose proof (TemplateConversionSplitTypes.TemplateConversionTwoContextsShortcuts.erased_type_chain
+   wfΣ hInj hHeads hNorm hComparison eaP hP hP') as chP.
+ destruct (interpL P sP hP rXP rPA) as [t'' [et'' ht'']].
+ destruct (interpR P sP hP rYP rPA) as [u'' [eu'' hu'']].
+ pose proof (chain_retype wfΣ chP ht'') as htP.
+ pose proof (chain_retype wfΣ chP hu'') as huP.
+ pose proof (rP'A := raise_chain_left Σ (chain_sym chP) rPA).
+ destruct (isconv_template_split_total wfΣ hInj hHeads hNorm hComparison translated
+   (sq htP) (sq huP) (sq hP')) as [answer [run agrees]].
+ rewrite eP et'' eu'' in run.
+ pose proof (eat := TemplateConversionVerdicts.TemplateConversionErasureCoherence.template_erasure_agreement
+   wfΣ hInj hNorm t'' t Γ Γ _ _ et'' htP left).
+ pose proof (eau := TemplateConversionVerdicts.TemplateConversionErasureCoherence.template_erasure_agreement
+   wfΣ hInj hNorm u'' u Γ Γ _ _ eu'' huP right).
+ pose proof (back := PCUICRaiseConversion.raise_conversion wfΣ hNorm hInj hHeads hComparison rP'A
+   t'' u'' t u htP huP left right eat eau).
+ exists answer. split.
+ - eapply template_split_infer_entry.
+   + exact readL.
+   + exact readR.
+   + exact (proj1 (PartialFixpoint.computational_pfix_graph_iff _ _ _) joinGraph).
+   + exact sortG.
+   + exact run.
+ - split.
+   + intro accepted. destruct (proj1 agrees accepted) as [converted]. exact (sq (fst back converted)).
+   + intros [converted]. apply agrees, sq. exact (snd back converted).
 Qed.
 
-Corollary infer_template_conversion_split_defined {Γ t u A B s}
- (left : ∥ typing Σ Γ t A ∥) (right : ∥ typing Σ Γ u B ∥)
+Corollary infer_template_conversion_split_defined {Γ t u A s}
+ (left : ∥ typing Σ Γ t A ∥) (right : ∥ typing Σ Γ u A ∥)
  (sorted : ∥ typing Σ Γ A (tSort s) ∥) :
  defined (infer_template_conversion_split declarations universes (trans_local Γ) (trans t) (trans u)).
 Proof.
- destruct (infer_template_conversion_split_independent_total left right sorted) as [answer [[terminates result] agrees]].
+ destruct (infer_template_conversion_split_total left right sorted) as [answer [[terminates result] agrees]].
  exact terminates.
 Qed.
+End Homogeneous.
 End Totality.
 End TemplateConversionTwoContextsInferredTotal.
 
