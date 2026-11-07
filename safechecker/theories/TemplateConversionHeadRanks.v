@@ -1332,6 +1332,279 @@ Proof.
     destruct b; unfold annot_size; cbn. lia.
 Qed.
 
+(** *** Tasks under a stuck lift
+
+    A lift [tUp s s' X] whose sorts differ steps only inside [X] while [X]
+    is not itself a lift or a product, and is stuck exactly when [X] is
+    neutral. A frame whose hole is never a lift, a product, an inductive or
+    a sort therefore stays forced under such a lift. *)
+Section Wrapped.
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}.
+Local Abbreviation csize c := (certified_derivation_size _ c).
+
+Definition template_wrap (w : option (sort * sort)) (t : term) : term :=
+  match w with None => t | Some (s, s') => tUp s s' t end.
+
+Definition template_not_up (t : term) : Prop :=
+  match t with tUp _ _ _ => False | _ => True end.
+
+Definition template_wrap_ready (w : option (sort * sort)) (t : term) : Prop :=
+  match w with
+  | None => True
+  | Some (s, s') => normal_sort_eqb Σ s s' = false /\ template_not_up t
+  end.
+
+Lemma template_wrap_ready_other w t t' :
+  template_not_up t' -> template_wrap_ready w t -> template_wrap_ready w t'.
+Proof. destruct w as [[s s']|]; cbn; tauto. Qed.
+
+Lemma template_wrap_size w t : size t <= size (template_wrap w t).
+Proof. destruct w as [[s s']|]; cbn; lia. Qed.
+
+Lemma template_wrap_step Γ w x y (ready : template_wrap_ready w x) (step : C.whred1 Σ Γ x y) :
+  C.whred1 Σ Γ (template_wrap w x) (template_wrap w y).
+Proof.
+  destruct w as [[s s']|]; cbn in *; [|exact step].
+  destruct ready as [diff nu]. exact (C.dn_step_up Σ Γ s s' x y diff nu step).
+Qed.
+
+Lemma template_wrap_frame_steps Γ w G P (steps : template_frame_steps (Σ := Σ) Γ G P)
+  (shape : forall x, P x -> template_wrap_ready w (G x) /\
+    match G x with tProd _ _ _ _ _ => False | _ => True end) :
+  template_frame_steps (Σ := Σ) Γ (fun x => template_wrap w (G x)) P.
+Proof.
+  destruct w as [[s s']|]; [|exact steps].
+  intros x y px step. cbn in step.
+  destruct (shape x px) as [[diff nu] np].
+  remember (G x) as gx eqn:hgx.
+  depelim step.
+  all: try solve [exfalso; first [spine_absurd | congruence | (cbn in nu; exact nu) | (cbn in np; exact np)]].
+  subst gx.
+  match goal with inner : C.certified_derivation _ (C.nj_step _ _ ?A') |- _ =>
+    destruct (steps x A' px inner) as [[x' [inner' [[same px'] small]]]|[stop small]];
+    [ left; exists x', inner'; split; [split; [rw same; reflexivity|exact px']|];
+      change (csize inner' <= S (csize inner))%nat; lia
+    | right; exists stop; change (csize stop <= S (S (csize inner)))%nat; lia ] end.
+Qed.
+
+Lemma template_wrap_frame_stops Γ w G P (stops : template_frame_stops (Σ := Σ) Γ G P)
+  (shape : forall x, P x -> match G x with tInd _ _ _ | tSort _ => False | _ => True end) :
+  template_frame_stops (Σ := Σ) Γ (fun x => template_wrap w (G x)) P.
+Proof.
+  destruct w as [[s s']|]; [|exact stops].
+  intros x px stop. cbn in stop. pose proof (shape x px) as sh.
+  remember (G x) as gx eqn:hgx. depelim stop.
+  all: try solve [exfalso; first [spine_absurd | (eapply PCUICNormalComplete.whne_not_up; eassumption) | (cbn in sh; exact sh)]].
+  subst gx.
+  match goal with ne : C.certified_derivation _ (C.nj_whne _ _) |- _ =>
+    destruct (stops x px (C.dn_whnf_ne Σ Γ _ ne)) as [inner small];
+    exists inner; refine (Nat.le_trans _ _ _ small _);
+    change (S (csize ne) <= S (csize ne))%nat; lia end.
+Qed.
+
+Lemma template_task_lt_widen child Γ y (mid : template_head_task (Σ := Σ) Γ y) z (parent : template_head_task (Σ := Σ) Γ z)
+  (lower : template_task_lt (Σ := Σ) child (task_head Γ y mid))
+  (le_size : template_head_task_size mid <= template_head_task_size parent)
+  (le_syntax : size y <= size z) :
+  template_task_lt (Σ := Σ) child (task_head Γ z parent).
+Proof.
+  unfold template_task_lt in *. cbn [template_task_certificate template_task_syntax] in *.
+  destruct (Compare_dec.lt_dec (template_head_task_size mid) (template_head_task_size parent)); lia.
+Qed.
+
+Corollary template_wrap_case_scrutinee_smaller (wfΣ : wf Σ) {Γ ci p c brs md id} w
+  (declared : declared_inductive Σ ci.(ci_ind) md id) (relevant : id.(ind_relevance) = Relevant)
+  (ready : template_wrap_ready w (tCase ci p c brs))
+  (parent : template_head_task (Σ := Σ) Γ (template_wrap w (tCase ci p c brs))) :
+  ∑ inner : template_head_task (Σ := Σ) Γ c,
+    template_task_lt (Σ := Σ) (task_head Γ c inner) (task_head Γ _ parent).
+Proof.
+  apply (template_forced_subterm_smaller Γ (fun c => template_wrap w (tCase ci p c brs)) (fun _ => True) c
+    (template_wrap_frame_steps Γ w _ _ (template_case_frame_steps wfΣ declared relevant)
+      (fun x _ => conj (template_wrap_ready_other w _ (tCase ci p x brs) I ready) I))
+    (template_wrap_frame_stops Γ w _ _ (template_case_frame_stops wfΣ declared relevant) (fun _ _ => I)) I).
+  pose proof (template_wrap_size w (tCase ci p c brs)). cbn [size] in *. lia.
+Qed.
+
+Corollary template_wrap_projection_scrutinee_smaller {Γ p u pars s c} w
+  (ready : template_wrap_ready w (tProj p u pars s c))
+  (parent : template_head_task (Σ := Σ) Γ (template_wrap w (tProj p u pars s c))) :
+  ∑ inner : template_head_task (Σ := Σ) Γ c,
+    template_task_lt (Σ := Σ) (task_head Γ c inner) (task_head Γ _ parent).
+Proof.
+  apply (template_forced_subterm_smaller Γ (fun c => template_wrap w (tProj p u pars s c)) (fun _ => True) c
+    (template_wrap_frame_steps Γ w _ _ (template_projection_frame_steps Γ p u pars s)
+      (fun x _ => conj (template_wrap_ready_other w _ (tProj p u pars s x) I ready) I))
+    (template_wrap_frame_stops Γ w _ _ (template_projection_frame_stops Γ p u pars s) (fun _ _ => I)) I).
+  pose proof (template_wrap_size w (tProj p u pars s c)). cbn [size] in *. lia.
+Qed.
+
+(** Peeling the last argument of a lifted spine leaves an unlifted task. *)
+Lemma template_wrap_application_bound (wfΣ : wf Σ) Γ w h args b
+  (ready : template_wrap_ready w (mkApps h (args ++ [b])))
+  (parent : template_head_task (Σ := Σ) Γ (template_wrap w (mkApps h (args ++ [b])))) :
+  ∑ inner : template_head_task (Σ := Σ) Γ (mkApps h args),
+    template_head_task_size inner <= template_head_task_size parent.
+Proof.
+  destruct parent as [e red stop].
+  pose (same := f_equal (template_wrap w) (mkApps_app h args [b])).
+  pose (red' := eq_rect _ (fun t => C.whred Σ Γ t e) red _ same).
+  destruct (template_forced_reduction _ red' _ (fun _ => True)
+    (template_wrap_frame_steps Γ w _ _
+      (template_application_frame_steps wfΣ Γ b.(aa_name) b.(aa_sdom) b.(aa_scod) b.(aa_dom) b.(aa_cod) b.(aa_arg))
+      (fun x _ => conj (template_wrap_ready_other w _ (tApp b.(aa_name) b.(aa_sdom) b.(aa_scod) b.(aa_dom) b.(aa_cod) x b.(aa_arg)) I ready) I))
+    (template_wrap_frame_stops Γ w _ _
+      (template_application_frame_stops wfΣ Γ b.(aa_name) b.(aa_sdom) b.(aa_scod) b.(aa_dom) b.(aa_cod) b.(aa_arg))
+      (fun _ _ => I))
+    (mkApps h args) I eq_refl stop) as [shorter bounded].
+  exists shorter. unfold template_head_task_size in *. cbn [head_task_red head_task_stop head_task_end] in *.
+  pose proof (size_transport_red Γ _ _ e same red) as same_size.
+  fold red' in same_size. lia.
+Qed.
+
+Lemma template_spine_syntax h args b : size (mkApps h args) < size (mkApps h (args ++ [b])).
+Proof. rw !size_mkApps list_size_app. cbn. destruct b; unfold annot_size; cbn. lia. Qed.
+
+Lemma template_wrap_spine_head_bound (wfΣ : wf Σ) Γ w h args (nonempty : args <> [])
+  (ready : template_wrap_ready w (mkApps h args))
+  (parent : template_head_task (Σ := Σ) Γ (template_wrap w (mkApps h args))) :
+  ∑ inner : template_head_task (Σ := Σ) Γ h,
+    template_head_task_size inner <= template_head_task_size parent.
+Proof.
+  destruct args as [|b args _] using rev_ind; [contradiction|].
+  destruct (template_wrap_application_bound wfΣ Γ w h args b ready parent) as [shorter b1].
+  destruct (template_spine_head_bound wfΣ Γ h args shorter) as [inner b2].
+  exists inner. lia.
+Qed.
+
+Corollary template_wrap_spine_head_smaller (wfΣ : wf Σ) Γ w h args (nonempty : args <> [])
+  (ready : template_wrap_ready w (mkApps h args))
+  (parent : template_head_task (Σ := Σ) Γ (template_wrap w (mkApps h args))) :
+  ∑ inner : template_head_task (Σ := Σ) Γ h,
+    template_task_lt (Σ := Σ) (task_head Γ h inner) (task_head Γ _ parent).
+Proof.
+  destruct args as [|b args _] using rev_ind; [contradiction|].
+  destruct (template_wrap_application_bound wfΣ Γ w h args b ready parent) as [shorter b1].
+  destruct (template_spine_head_bound wfΣ Γ h args shorter) as [inner b2].
+  exists inner.
+  destruct (Compare_dec.lt_dec (template_head_task_size inner) (template_head_task_size parent))
+    as [less|more].
+  - now left.
+  - right. split; [cbn [template_task_certificate]; lia|].
+    cbn [template_task_syntax].
+    pose proof (template_wrap_size w (mkApps h (args ++ [b]))).
+    pose proof (template_spine_syntax h args b).
+    pose proof (size_mkApps h args). lia.
+Qed.
+End Wrapped.
+
+Corollary template_wrap_fix_argument_smaller {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ) (hComparison : DeclarativeComparisonInjectivity Σ)
+  {Γ mfix idx narg fn pre suffix} w (b : app_annot)
+  (unfolded : unfold_fix mfix idx = Some (narg, fn)) (length_pre : #|pre| = narg)
+  (relevant : template_relevant_argument (Σ := Σ) Γ b.(aa_arg))
+  (ready : template_wrap_ready (Σ := Σ) w (mkApps (tFix mfix idx) (pre ++ b :: suffix)))
+  (parent : template_head_task (Σ := Σ) Γ (template_wrap w (mkApps (tFix mfix idx) (pre ++ b :: suffix)))) :
+  ∑ inner : template_head_task Γ b.(aa_arg),
+    template_task_lt (task_head Γ b.(aa_arg) inner) (task_head Γ _ parent).
+Proof.
+  destruct suffix as [|c suffix _] using rev_ind.
+  - pose (same := f_equal (template_wrap w) (mkApps_app (tFix mfix idx) pre [b])).
+    pose (whole := template_head_task_transport same parent).
+    destruct whole as [e red stop] eqn:whole_shape.
+    destruct (template_forced_reduction _ red _ _
+      (template_wrap_frame_steps Γ w _ _
+        (template_fix_argument_frame_steps wfΣ hInj hHeads hNorm hComparison unfolded length_pre
+          b.(aa_name) b.(aa_sdom) b.(aa_scod) b.(aa_dom) b.(aa_cod))
+        (fun x _ => conj (template_wrap_ready_other w _ (tApp b.(aa_name) b.(aa_sdom) b.(aa_scod) b.(aa_dom) b.(aa_cod) (mkApps (tFix mfix idx) pre) x) I ready) I))
+      (template_wrap_frame_stops Γ w _ _
+        (template_fix_argument_frame_stops wfΣ hInj hNorm unfolded length_pre
+          b.(aa_name) b.(aa_sdom) b.(aa_scod) b.(aa_dom) b.(aa_cod))
+        (fun _ _ => I))
+      b.(aa_arg) relevant eq_refl stop) as [inner smaller].
+    exists inner.
+    assert (chain : template_head_task_size inner <= template_head_task_size parent).
+    { pose proof (template_head_task_transport_size (Γ := Γ) same parent) as same1.
+      fold whole in same1.
+      assert (shape : template_head_task_size whole = (certified_derivation_size _ red + certified_derivation_size _ stop)%nat) by (rw whole_shape; reflexivity).
+      lia. }
+    destruct (Compare_dec.lt_dec (template_head_task_size inner) (template_head_task_size parent))
+      as [less|more].
+    + now left.
+    + right. split; [cbn [template_task_certificate]; lia|].
+      cbn [template_task_syntax].
+      pose proof (template_wrap_size w (mkApps (tFix mfix idx) (pre ++ [b]))).
+      rw size_mkApps list_size_app in H. cbn in H.
+      destruct b; unfold annot_size in *; cbn in *. lia.
+  - assert (assoc : pre ++ b :: (suffix ++ [c]) = (pre ++ b :: suffix) ++ [c]) by (now rw -app_assoc).
+    pose (same := f_equal (fun l => template_wrap w (mkApps (tFix mfix idx) l)) assoc).
+    pose (whole := template_head_task_transport same parent).
+    assert (ready' : template_wrap_ready (Σ := Σ) w (mkApps (tFix mfix idx) ((pre ++ b :: suffix) ++ [c])))
+      by (rw -assoc; exact ready).
+    destruct (template_wrap_application_bound wfΣ Γ w _ _ c ready' whole) as [shorter bounded].
+    destruct (template_fix_argument_smaller wfΣ hInj hHeads hNorm hComparison b unfolded length_pre
+      relevant shorter) as [inner smaller].
+    exists inner.
+    apply (template_task_lt_widen _ Γ _ shorter _ parent smaller).
+    + pose proof (template_head_task_transport_size (Γ := Γ) same parent). fold whole in H. lia.
+    + pose proof (template_wrap_size w (mkApps (tFix mfix idx) (pre ++ b :: suffix ++ [c]))).
+      rewrite assoc in H |- *. pose proof (template_spine_syntax (tFix mfix idx) (pre ++ b :: suffix) c). lia.
+Qed.
+
+Corollary template_wrap_quot_argument_smaller {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ) (hComparison : DeclarativeComparisonInjectivity Σ)
+  {Γ c u decl k pre suffix} w (b : app_annot)
+  (declared : declared_constant Σ c decl) (kind : decl.(cst_quot) = Some k)
+  (length_pre : match k with QuotLift => #|pre| = 5 | QuotInd => #|pre| = 4 | _ => False end)
+  (relevant : template_relevant_argument (Σ := Σ) Γ b.(aa_arg))
+  (ready : template_wrap_ready (Σ := Σ) w (mkApps (tConst c u) (pre ++ b :: suffix)))
+  (parent : template_head_task (Σ := Σ) Γ (template_wrap w (mkApps (tConst c u) (pre ++ b :: suffix)))) :
+  ∑ inner : template_head_task Γ b.(aa_arg),
+    template_task_lt (task_head Γ b.(aa_arg) inner) (task_head Γ _ parent).
+Proof.
+  destruct suffix as [|d suffix _] using rev_ind.
+  - pose (same := f_equal (template_wrap w) (mkApps_app (tConst c u) pre [b])).
+    pose (whole := template_head_task_transport same parent).
+    destruct whole as [e red stop] eqn:whole_shape.
+    destruct (template_forced_reduction _ red _ _
+      (template_wrap_frame_steps Γ w _ _
+        (template_quot_argument_frame_steps wfΣ hInj hHeads hNorm hComparison declared kind length_pre
+          b.(aa_name) b.(aa_sdom) b.(aa_scod) b.(aa_dom) b.(aa_cod))
+        (fun x _ => conj (template_wrap_ready_other w _ (tApp b.(aa_name) b.(aa_sdom) b.(aa_scod) b.(aa_dom) b.(aa_cod) (mkApps (tConst c u) pre) x) I ready) I))
+      (template_wrap_frame_stops Γ w _ _
+        (template_quot_argument_frame_stops wfΣ hInj hNorm declared kind length_pre
+          b.(aa_name) b.(aa_sdom) b.(aa_scod) b.(aa_dom) b.(aa_cod))
+        (fun _ _ => I))
+      b.(aa_arg) relevant eq_refl stop) as [inner smaller].
+    exists inner.
+    assert (chain : template_head_task_size inner <= template_head_task_size parent).
+    { pose proof (template_head_task_transport_size (Γ := Γ) same parent) as same1.
+      fold whole in same1.
+      assert (shape : template_head_task_size whole = (certified_derivation_size _ red + certified_derivation_size _ stop)%nat) by (rw whole_shape; reflexivity).
+      lia. }
+    destruct (Compare_dec.lt_dec (template_head_task_size inner) (template_head_task_size parent))
+      as [less|more].
+    + now left.
+    + right. split; [cbn [template_task_certificate]; lia|].
+      cbn [template_task_syntax].
+      pose proof (template_wrap_size w (mkApps (tConst c u) (pre ++ [b]))).
+      rw size_mkApps list_size_app in H. cbn in H.
+      destruct b; unfold annot_size in *; cbn in *. lia.
+  - assert (assoc : pre ++ b :: (suffix ++ [d]) = (pre ++ b :: suffix) ++ [d]) by (now rw -app_assoc).
+    pose (same := f_equal (fun l => template_wrap w (mkApps (tConst c u) l)) assoc).
+    pose (whole := template_head_task_transport same parent).
+    assert (ready' : template_wrap_ready (Σ := Σ) w (mkApps (tConst c u) ((pre ++ b :: suffix) ++ [d])))
+      by (rw -assoc; exact ready).
+    destruct (template_wrap_application_bound wfΣ Γ w _ _ d ready' whole) as [shorter bounded].
+    destruct (template_quot_argument_smaller wfΣ hInj hHeads hNorm hComparison b declared kind length_pre
+      relevant shorter) as [inner smaller].
+    exists inner.
+    apply (template_task_lt_widen _ Γ _ shorter _ parent smaller).
+    + pose proof (template_head_task_transport_size (Γ := Γ) same parent). fold whole in H. lia.
+    + pose proof (template_wrap_size w (mkApps (tConst c u) (pre ++ b :: suffix ++ [d]))).
+      rewrite assoc in H |- *. pose proof (template_spine_syntax (tConst c u) (pre ++ b :: suffix) d). lia.
+Qed.
+
 Arguments head_task_end {cf gc Σ Γ t} _.
 Arguments head_task_red {cf gc Σ Γ t} _.
 Arguments head_task_stop {cf gc Σ Γ t} _.

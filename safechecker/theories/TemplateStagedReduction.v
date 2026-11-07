@@ -419,6 +419,7 @@ End StagedReduction.
 
 Section StagedEndpoints.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
+  (hNorm : C.DeepNormalizationIn Σ)
   (ds : template_staged_declarations)
   (translated : staged_declarations_translation Σ.1.(PCUICEnvironment.declarations) ds).
 Let declarations := staged_completed_view ds.
@@ -442,20 +443,21 @@ Theorem staged_certified_neutral_endpoint j (cert : C.certified_derivation Σ j)
  template_partial_neutral_endpoint_statement j cert.
 Proof.
  induction cert; cbn [template_partial_neutral_endpoint_statement] in *; try exact I.
- - intros ready T typed. clear ready. apply template_partial_endpoint_ordinary; [exact I|].
+ - intros ready T typed hr. clear ready. apply template_partial_endpoint_ordinary; [exact I|].
    destruct (nth_error Γ i) as [decl|] eqn:selected; [|discriminate e].
    cbn in e. injection e as empty.
    apply template_generic_whnf_assumption with (d := trans_decl decl).
    + unfold trans_local. now rw nth_error_map selected.
    + change (option_map trans decl.(decl_body) = None). now rw empty.
- - intros ready T typed.
+ - intros ready T typed hr.
    exact (template_partial_endpoint_constant wfΣ staged_quot_complete Γ c u decl (staged_declared_constant wfΣ ds translated c decl d) d e).
- - intros ready T typed.
+ - intros ready T typed hr.
    destruct (inversion_App_parts typed) as [domain [codomain [function argument]]].
    assert (child_ready : template_partial_endpoint_guards (csize cert)).
    { eapply template_partial_endpoint_guards_weaken; [|exact ready].
      change (csize cert <= S (csize cert)). lia. }
-   destruct (IHcert child_ready _ function) as [bare spine].
+   destruct (IHcert child_ready _ (annotated_app_head typed)
+     (PCUICErasureNormalDeterminism.app_function_relevant wfΣ hNorm hInj typed hr)) as [bare spine].
    change (template_partial_neutral_endpoint Γ (mkApps f [mk_app_annot na sA sB A B a])).
    unfold template_partial_neutral_endpoint. rw trans_mkApps. cbn [map aa_arg]. split.
    + apply (spine e [trans a]). intro completes.
@@ -465,11 +467,11 @@ Proof.
      intro completes. apply incomplete.
      match goal with plain : quot_eliminator_headb _ _ = false |- _ =>
        exact (template_spine_completes_app na sA sB A B f a args plain completes) end.
- - intros ready U typed. apply template_partial_endpoint_ordinary; [exact I|].
+ - intros ready U typed hr. apply template_partial_endpoint_ordinary; [exact I|].
    assert (child_ready : template_partial_endpoint_guards (csize cert)).
    { eapply template_partial_endpoint_guards_weaken; [|exact ready].
      change (csize cert <= S (csize cert)). lia. }
-   pose proof (bare := proj1 (IHcert child_ready T t)).
+   pose proof (bare := proj1 (IHcert child_ready T t (template_case_scrutinee_relevant wfΣ hInj hNorm d e typed t))).
    destruct (staged_declared_eliminable_inductive wfΣ ds translated _ _ _ d
      (staged_typed_case_eliminable wfΣ _ _ _ _ _ _ _ _ typed d))
      as [rawmd [rawid [[block raw] lookup]]].
@@ -480,14 +482,14 @@ Proof.
    eapply template_generic_case_stuck; [exact lookup| |exact bare|exact parts|].
    + rw (template_translated_relevance _ _ _ _ _ _ raw). exact e.
    + destruct h; try contradiction; exact I.
- - intros ready T typed. apply template_partial_endpoint_ordinary; [exact I|].
+ - intros ready T typed hr. apply template_partial_endpoint_ordinary; [exact I|].
    pose proof (compared := ready _ _ _ _ _ _ cert1 cert2
-     ltac:(change (csize cert1 + csize cert2 < S (csize cert1 + csize cert2)); lia)).
+     ltac:(change (csize cert1 + csize cert2 < S (csize cert1 + csize cert2 + csize cert3)); lia)).
    pose proof (run := staged_certified_singleton wfΣ ds translated universes Γ ci p c brs d _
      (trans (tCase ci p c brs)) compared
      ltac:(intro accepted; unfold normal_case_guard in e; congruence)).
    unfold normal_case_guard in e. now rw e in run.
- - intros ready T typed. subst brs. apply template_partial_endpoint_ordinary; [exact I|].
+ - intros ready T typed hr. subst brs. apply template_partial_endpoint_ordinary; [exact I|].
    destruct (staged_declared_eliminable_inductive wfΣ ds translated _ _ _ d
      (staged_typed_case_eliminable wfΣ _ _ _ _ _ _ _ _ typed d))
      as [rawmd [rawid [[block raw] lookup]]].
@@ -498,42 +500,43 @@ Proof.
    assert (empty : rawid.(Ast.Env.ind_ctors) = []).
    { rw (template_translated_inductive_constructors _ _ _ _ _ _ raw) e0. reflexivity. }
    rw empty. template_local_constructor.
- - intros ready T typed. apply template_partial_endpoint_ordinary; [exact I|].
+ - intros ready T typed hr. apply template_partial_endpoint_ordinary; [exact I|].
    destruct (annotated_projection_inversion typed)
      as [md [id [cd [pd [declared [cu [scrutinee rest]]]]]]].
    assert (child_ready : template_partial_endpoint_guards (csize cert)).
    { eapply template_partial_endpoint_guards_weaken; [|exact ready].
      change (csize cert <= S (csize cert)). lia. }
-   pose proof (bare := proj1 (IHcert child_ready _ scrutinee)).
+   pose proof (bare := proj1 (IHcert child_ready _ scrutinee
+     (PCUICErasureNormalDeterminism.projection_record_relevant wfΣ hNorm hInj typed hr))).
    eapply template_generic_whnf_projection; [exact bare|].
    pose proof (shape := template_certified_neutral_type_head _ _ cert).
    unfold template_supported_type_head in shape.
    destruct (AstUtils.decompose_app (trans c)) as [h args] eqn:parts.
    eapply template_generic_projection_stuck; [exact parts|].
    destruct h; try contradiction; exact I.
- - intros ready T typed.
+ - intros ready T typed hr.
    change (template_partial_neutral_endpoint Γ (mkApps (tFix mfix idx) [])).
    apply template_partial_endpoint_fix. apply template_generic_whnf_leaf. exact I.
- - intros ready T typed. apply template_partial_endpoint_fix. rw trans_mkApps.
+ - intros ready T typed hr. apply template_partial_endpoint_fix. rw trans_mkApps.
    apply template_partial_fix_spine_stop.
    apply template_generic_application_fix_short with (rarg := narg) (value := trans fn).
    + rw trans_unfold_fix e. reflexivity.
    + rw -map_map nth_error_map e0. reflexivity.
- - intros ready T typed.
+ - intros ready T typed hr.
    change (template_partial_endpoint_guards (S (csize cert))) in ready.
    destruct (nth_error args narg) as [annot|] eqn:selected.
    2: { rw nth_error_map selected in e0. discriminate e0. }
    rw nth_error_map selected in e0. injection e0 as <-.
    destruct (ComputationalSoundness.annotated_mkApps_argument typed selected) as [argument sorted].
-   pose proof (relevance := template_fix_relevance_typed wfΣ hInj typed e selected argument sorted).
+   pose proof (relevance := template_fix_relevance_typed wfΣ hInj hNorm typed e selected argument sorted).
    assert (child_ready : template_partial_endpoint_guards (csize cert)).
    { eapply template_partial_endpoint_guards_weaken; [|exact ready].
      change (csize cert <= S (csize cert)). lia. }
    apply template_partial_endpoint_fix. rw trans_mkApps. apply template_partial_fix_spine_stop.
    assert (raw_selected : nth_error (map (fun a => trans a.(aa_arg)) args) narg = Some (trans annot.(aa_arg))).
    { now rw nth_error_map selected. }
-   destruct (relevance_of_sort annot.(aa_sdom)).
-   + pose proof (bare := proj1 (IHcert child_ready _ argument)).
+   destruct (relevance_of_sort annot.(aa_sdom)) eqn:sort_rel.
+   + pose proof (bare := proj1 (IHcert child_ready _ argument (template_sorted_relevant sorted sort_rel))).
      pose proof (shape := template_certified_neutral_type_head _ _ cert).
      unfold template_supported_type_head in shape.
      destruct (AstUtils.decompose_app (trans annot.(aa_arg))) as [h fields] eqn:parts.
@@ -555,23 +558,24 @@ Proof.
      rw -(template_spine_selected_split _ _ _ raw_selected) in blocked. exact blocked.
    + eapply template_generic_application_fix_irrelevant; [|exact raw_selected|exact relevance].
      rw trans_unfold_fix e. reflexivity.
- - intros ready T typed. apply template_partial_endpoint_fix. rw trans_mkApps.
+ - intros ready T typed hr. apply template_partial_endpoint_fix. rw trans_mkApps.
    apply template_partial_fix_spine_stop.
    eapply template_generic_application_fix_irrelevant.
    + rw trans_unfold_fix e. reflexivity.
    + now rw nth_error_map e0.
-   + exact (template_typed_fix_relevance wfΣ hInj typed e e0 t i).
+   + exact (template_typed_fix_relevance wfΣ hInj hNorm typed e e0 t i).
  (** The eliminators stuck on their matched node are bodyless constant spines,
      which the Template weak head step leaves untouched. *)
- - intros ready T typed. quot_stuck_endpoint (template_partial_endpoint_quot_stuck wfΣ hInj staged_quot_complete (staged_constants_translated wfΣ ds translated)) typed cert IHcert ready.
- - intros ready T typed. quot_irrelevant_endpoint (template_partial_endpoint_quot_irrelevant wfΣ hInj staged_quot_complete (staged_constants_translated wfΣ ds translated)) typed.
- - intros ready T typed. quot_stuck_endpoint (template_partial_endpoint_quot_stuck wfΣ hInj staged_quot_complete (staged_constants_translated wfΣ ds translated)) typed cert IHcert ready.
- - intros ready T typed. quot_irrelevant_endpoint (template_partial_endpoint_quot_irrelevant wfΣ hInj staged_quot_complete (staged_constants_translated wfΣ ds translated)) typed.
+ - intros ready T typed hr. quot_stuck_endpoint (template_partial_endpoint_quot_stuck wfΣ hInj hNorm staged_quot_complete (staged_constants_translated wfΣ ds translated)) typed cert IHcert ready wfΣ hNorm hInj.
+ - intros ready T typed hr. quot_irrelevant_endpoint (template_partial_endpoint_quot_irrelevant wfΣ hInj hNorm staged_quot_complete (staged_constants_translated wfΣ ds translated)) typed.
+ - intros ready T typed hr. exfalso.
+   refine (PCUICErasureNormalDeterminism.quot_ind_relevant_absurd wfΣ hNorm hInj _ _ typed hr); eassumption.
+ - intros ready T typed hr. quot_irrelevant_endpoint (template_partial_endpoint_quot_irrelevant wfΣ hInj hNorm staged_quot_complete (staged_constants_translated wfΣ ds translated)) typed.
 Qed.
 
 Theorem staged_certified_whnf_endpoint Γ t (normal : C.whnf Σ Γ t)
  (ready : template_partial_endpoint_guards (S (csize normal))) T
- (typed : typing Σ Γ t T) :
+ (typed : typing Σ Γ t T) (relevant : is_relevant typing Σ Γ T) :
  template_local_call (request_whnf (trans_local Γ) (trans t)) (Some (trans t)).
 Proof.
  depelim normal.
@@ -580,19 +584,29 @@ Proof.
  - assert (child_ready : template_partial_endpoint_guards (csize normal)).
    { eapply template_partial_endpoint_guards_weaken; [|exact ready].
      change (csize normal <= S (S (csize normal))). lia. }
-   exact (proj1 (staged_certified_neutral_endpoint _ normal child_ready T typed)).
+   exact (proj1 (staged_certified_neutral_endpoint _ normal child_ready T typed relevant)).
  - apply template_generic_whnf_atomic_spine. exact I.
  - apply template_generic_whnf_atomic_spine. exact I.
  - rw trans_mkApps. apply template_generic_whnf_atomic_spine. exact I.
+ (** A lift translates to its code, which is typed at a sort and so relevant. *)
+ - change (trans (tUp s s' A)) with (trans A).
+   assert (child_ready : template_partial_endpoint_guards (csize normal)).
+   { eapply template_partial_endpoint_guards_weaken; [|exact ready].
+     change (csize normal <= S (S (csize normal))). lia. }
+   pose proof (code := PCUICErasureNormalDeterminism.up_code_typing typed).
+   exact (proj1 (staged_certified_neutral_endpoint _ normal child_ready _ code
+     (PCUICErasureNormalDeterminism.sort_relevant wfΣ code))).
+ - change (trans (tUp s s' (tInd i u args))) with (trans (tInd i u args)).
+   cbn [trans]. rw ?trans_mkApps. apply template_generic_whnf_atomic_spine. exact I.
 Qed.
 
 Corollary staged_contracted_endpoint Γ t u
  (trace : template_head_contractions Σ Γ t u) (normal : C.whnf Σ Γ u)
  (ready : template_partial_endpoint_guards (S (csize normal))) T
- (typed : typing Σ Γ u T) :
+ (typed : typing Σ Γ u T) (relevant : is_relevant typing Σ Γ T) :
  template_local_call (request_whnf (trans_local Γ) (trans t)) (Some (trans u)).
 Proof.
  apply (staged_contractions_prefix wfΣ ds translated universes Γ t u trace).
- exact (staged_certified_whnf_endpoint Γ u normal ready T typed).
+ exact (staged_certified_whnf_endpoint Γ u normal ready T typed relevant).
 Qed.
 End StagedEndpoints.
