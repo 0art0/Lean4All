@@ -328,7 +328,7 @@ Proof using wfΣ hInj hNorm hComparison translated signatures backend conversion
     + exists (Some tt). split.
       * eapply direct_bind_some; [exact computed|].
         eapply direct_bind_some; [exact compared|apply hasdef_ret].
-      * destruct (agrees eq_refl) as [converted].
+      * destruct (proj1 agrees eq_refl) as [converted].
         apply sq. exists t. split; [|reflexivity].
         exact (PCUICChainCollapse.chain_retype wfΣ converted typed).
     + exists None. split.

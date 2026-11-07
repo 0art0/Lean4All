@@ -17,7 +17,7 @@ From Stdlib Require ssreflect Logic.Eqdep_dec.
 (** * [TemplateConversionTwoContextsInferredTotal] *)
 From MetaRocq.PCUIC.Conversion Require PCUICRaiseJoin PCUICErasureNormalDeterminism PCUICNormalStructuralComplete PCUICChainCollapse PCUICArityRaise.
 From MetaRocq.PCUIC Require PCUICConversionChain.
-From MetaRocq.SafeChecker Require PartialFixpoint PartialFixpointGraph TemplateConversionCumulSound PCUICRaiseConversion.
+From MetaRocq.SafeChecker Require PartialFixpoint PartialFixpointGraph TemplateConversionCumulSound PCUICRaiseConversion PCUICSafeConversionElChains.
 From MetaRocq.PCUIC.Typing Require PCUICContextConversionTyp.
 Module TemplateConversionTwoContextsInferredTotal.
 Arguments existT {A P}.
@@ -378,9 +378,10 @@ Theorem infer_template_conversion_backend_types {Γ X Y a b}
  (hX : typing Σ Γ X (tSort a)) (hY : typing Σ Γ Y (tSort b)) :
  exists answer,
  infer_template_conversion_with run (trans_local Γ) (trans X) (trans Y) ↦ Some answer /\
- (answer = true -> ∥ Chain Σ Γ X Y ∥).
+ (answer = true <-> ∥ Chain Σ Γ X Y ∥).
 Proof.
  pose proof (wΓ := typing_wf_local hX).
+ pose proof (upper := fun chain => PCUICSafeConversionElChains.chain_upper_conversion wfΣ hNorm hInj hComparison chain hX hY).
  destruct (sort_join a b) as [j|] eqn:ej.
  - destruct (sort_join_upper (global_ext_constraints Σ) _ _ _ ej) as [la lb].
    pose proof (wj := sort_join_wf (PCUICWfUniverses.typing_wf_sort wfΣ hX) (PCUICWfUniverses.typing_wf_sort wfΣ hY) ej).
@@ -388,13 +389,19 @@ Proof.
    pose proof (hy := type_Up Σ Γ Y b j hY wj lb).
    destruct (infer_template_conversion_backend_total (sq hx) (sq hy) (sq (type_Sort Σ Γ j wΓ wj)))
      as [answer [computed agrees]].
-   exists answer. split; [exact computed|].
-   intros e. destruct (proj1 agrees e) as [converted]. apply sq.
-   exact (chain_raise hX wj la (chain_cons (j; converted)
-     (chain_lower hY wj lb (chain_nil Σ Γ Y)))).
+   exists answer. split; [exact computed|]. split.
+   + intros e. destruct (proj1 agrees e) as [converted]. apply sq.
+     exact (chain_raise hX wj la (chain_cons (j; converted)
+       (chain_lower hY wj lb (chain_nil Σ Γ Y)))).
+   + intros [chain]. apply (proj2 agrees). apply sq.
+     exact ((upper chain).2 j wj la lb).
  - destruct (template_type_sort_head hX) as [SX [h [readX [runX fX]]]].
    destruct (template_type_sort_head hY) as [SY [k [readY [runY fY]]]].
-   exists false. split; [|discriminate].
+   exists false. split; cycle 1.
+   { split; [discriminate|]. intros [chain].
+     destruct (upper chain) as [[c [lca lcb]] _].
+     exfalso. apply (sort_join_family _ _ ej).
+     now rewrite -(leq_sort_family _ _ _ lca) -(leq_sort_family _ _ _ lcb). }
    unfold infer_template_conversion_with.
    eapply hasdef_bind with (w := Some (trans SX)); [apply template_backend_graph_value; exact readX|].
    eapply hasdef_bind with (w := Some (trans SY)); [apply template_backend_graph_value; exact readY|].
@@ -452,7 +459,7 @@ Theorem infer_template_conversion_split_types {Γ X Y a b}
  (hX : typing Σ Γ X (tSort a)) (hY : typing Σ Γ Y (tSort b)) :
  exists answer,
  infer_template_conversion_split declarations universes (trans_local Γ) (trans X) (trans Y) ↦ Some answer /\
- (answer = true -> ∥ PCUICConversionChain.Chain Σ Γ X Y ∥).
+ (answer = true <-> ∥ PCUICConversionChain.Chain Σ Γ X Y ∥).
 Proof.
  exact (infer_template_conversion_backend_types wfΣ hInj hHeads hNorm hComparison completed_view completed_head_rule
    (template_split_completed_leaves wfΣ translated)

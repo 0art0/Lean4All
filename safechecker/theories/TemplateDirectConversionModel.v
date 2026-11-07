@@ -38,14 +38,14 @@ Class direct_conversion_contract {cf : checker_flags} {gc : GuardChecker} {pc : 
       @infer_template_backend_conversion declarations (template_universes Σ) backend
         (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
       (answer = true <-> ∥ cumulSpec0 typing Σ Γ Conv t u A ∥);
-  (** Two types of possibly different sorts, compared soundly (an inferred type
+  (** Two types of possibly different sorts, compared up to a chain (an inferred type
       against an expected one, until the Cumul check of note 46 replaces it). *)
   direct_model_types_total : forall Γ X Y a b,
     typing Σ Γ X (tSort a) -> typing Σ Γ Y (tSort b) ->
     exists answer,
       @infer_template_backend_conversion declarations (template_universes Σ) backend
         (trans_local Γ) (trans X) (trans Y) ↦ Some answer /\
-      (answer = true -> ∥ PCUICConversionChain.Chain Σ Γ X Y ∥)
+      (answer = true <-> ∥ PCUICConversionChain.Chain Σ Γ X Y ∥)
 }.
 
 Lemma direct_model_head_total {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext}
