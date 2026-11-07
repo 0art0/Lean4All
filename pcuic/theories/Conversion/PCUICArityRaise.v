@@ -17,8 +17,10 @@
     telescope, where the elaboration is a lift. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
-From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec
-  PCUICConversionChain PCUICAnnotatedTypingUnique PCUICWfUniverses.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICCumulativitySpec
+  PCUICConversionChain PCUICAnnotatedTypingUnique PCUICWfUniverses PCUICLiftSubst
+  PCUICAnnotatedTypingBoundary PCUICAlphaAdmissible PCUICAnnotatedCumulTyping PCUICSigmaCalculus.
+From MetaRocq.PCUIC.Typing Require Import PCUICWeakeningTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICChainCollapse PCUICErasureSimulation.
 
 Set Default Goal Selector "!".
@@ -63,6 +65,26 @@ Lemma raise_sort_relevance {a b rel} :
 Proof. intros l e. exact (leq_relevance l e). Qed.
 End Raise.
 
+(** [eta_up t0 t]: the elaboration [t] of [t0] has the same erasure as
+    [t0] after eta expansions.  This is the one relation by which the
+    checker's elaborations (TO_REVIEW note 46) are read back: an expansion
+    abstracts over the domain and applies the weakened term to the bound
+    variable; a lift is erased, so lifts are invisible to it. *)
+Inductive eta_up : term -> term -> Type :=
+| eta_up_same t t' : erase_annotations t' = erase_annotations t -> eta_up t t'
+| eta_up_expand t na sA sB A B na' s1 s2 D C b :
+    eta_up (tApp na sA sB A B (lift0 1 t) (tRel 0)) b ->
+    eta_up t (tLambda na' s1 s2 D C b).
+
+Lemma eta_up_refl t : eta_up t t.
+Proof. now apply eta_up_same. Qed.
+
+Lemma rel0_lift_subst (M : term) : (lift 1 1 M) {0 := tRel 0} = M.
+Proof.
+  unfold subst1. change 1 with (Datatypes.S 0) at 2.
+  rewrite (subst_reli_lift_id 0 0 M (le_n 0)). apply lift0_id.
+Qed.
+
 Section Elaboration.
 Context {positivity_criterion : PositivityCriterion} {positivity_stable : PositivityStable}.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
@@ -78,5 +100,58 @@ Proof.
   intros typed ch w l.
   exists (tUp a c t0). split; [reflexivity|].
   apply type_Up; [exact (chain_retype wfΣ ch typed)|exact w|exact l].
+Qed.
+
+(** The target of a chain is a type when its source is (as
+    [chain_target_sorted], without that file's injectivity context). *)
+Lemma chain_target_sorted_any {Γ A B} (ch : Chain Σ Γ A B) :
+  forall s, typing Σ Γ A (tSort s) -> ∑ s', typing Σ Γ B (tSort s').
+Proof.
+  induction ch as [A|A X B [r st] ch IH|A s0 s1 B h w l ch IH|A s0 s1 B h w l ch IH];
+    intros s hA.
+  - exists s. exact hA.
+  - exact (IH r (cumul_typing wfΣ _ _ _ _ _ st).2).
+  - exact (IH s1 (type_Up _ _ _ _ _ h w l)).
+  - exact (IH s0 h).
+Qed.
+
+(** A term at a product type applied to the bound variable, under that
+    binder: the body of its eta expansion. *)
+Lemma eta_body_typing {Γ t0 na sD sX D X'} :
+  typing Σ Γ t0 (tProd na sD sX D X') ->
+  ∑ sA sB A B, typing Σ (Γ ,, vass na sD D) (tApp na sA sB A B (lift0 1 t0) (tRel 0)) X'.
+Proof.
+  intro ht.
+  destruct (annotated_typing_boundary (wfΣ := wfΣ) ht) as [sp hp].
+  destruct (inversion_tProd hp) as [hD hX'].
+  pose proof (typing_wf_local hX') as hw.
+  pose proof (weakening Σ Γ [vass na sD D] _ _ wfΣ hw ht) as ht1.
+  pose proof (weakening Σ Γ [vass na sD D] _ _ wfΣ hw hp) as hp1.
+  cbn in ht1, hp1. destruct (inversion_tProd hp1) as [hD1 hX1].
+  exists sD, sX, (lift0 1 D), (lift 1 1 X').
+  pose proof (type_App _ _ _ _ _ _ _ _ _ hD1 hX1 ht1
+    (type_Rel Σ _ 0 (vass na sD D) hw eq_refl)) as h.
+  rewrite rel0_lift_subst in h. exact h.
+Qed.
+
+(** Every raise of the type of a term has an elaboration: a lift at a final
+    sort, an eta expansion at each product of the raised telescope. *)
+Theorem raise_elaboration {Γ X A} : Raise Σ Γ X A ->
+  forall t0 s, typing Σ Γ t0 X -> typing Σ Γ A (tSort s) ->
+  ∑ t', eta_up t0 t' × typing Σ Γ t' A.
+Proof.
+  induction 1 as [Γ X A ch|Γ X A a b ch ch' w l|Γ X A na sD sX sA D X' A' ch ch' r IH];
+    intros t0 s ht hA.
+  - exists t0. split; [apply eta_up_refl|exact (chain_retype wfΣ ch ht)].
+  - destruct (sort_elaboration ht ch w l) as [t' [e h]].
+    exists t'. split; [now apply eta_up_same|exact (chain_retype wfΣ ch' h)].
+  - pose proof (chain_retype wfΣ ch ht) as hp.
+    destruct (eta_body_typing hp) as (sA0 & sB0 & A0 & B0 & hb).
+    destruct (chain_target_sorted_any (chain_sym ch') _ hA) as [sP hP].
+    destruct (inversion_tProd hP) as [hD hA'].
+    destruct (IH _ _ hb hA') as [b [eb hb']].
+    exists (tLambda na sD sA D A' b). split.
+    + exact (eta_up_expand _ _ _ _ _ _ _ _ _ _ _ _ eb).
+    + exact (chain_retype wfΣ ch' (type_Lambda _ _ _ _ _ _ _ _ hD hA' hb')).
 Qed.
 End Elaboration.
