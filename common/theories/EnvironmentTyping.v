@@ -2059,12 +2059,20 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
     Definition constructor_univs := list sort.
     (* The sorts of the arguments context (without lets) *)
 
+    (** [tRel k] under any number of root lifts.  An index is elaborated
+        against its type, so an index that is a type may be coerced to a
+        larger sort; the lift does not change the value it carries, and the
+        kernel, which has no lifts, reads it as [tRel k] (TO_REVIEW.md, 55). *)
+    Inductive up_rel (k : nat) : term -> Prop :=
+    | up_rel_rel : up_rel k (tRel k)
+    | up_rel_up s s' t : up_rel k t -> up_rel k (tUp s s' t).
+
     (** A data argument may be eliminated when the result indices already
         supply its value. Positions include let declarations. *)
     Definition constructor_indices_cover (cd : constructor_body) : Prop :=
       forall k d, nth_error cd.(cstr_args) k = Some d ->
         d.(decl_body) = None -> d.(decl_name).(binder_relevance) = Relevant ->
-        In (tRel k) cd.(cstr_indices).
+        Exists (up_rel k) cd.(cstr_indices).
 
     Definition constructor_fields_are_proofs (cd : constructor_body) : bool :=
       forallb (fun d => match d.(decl_body) with

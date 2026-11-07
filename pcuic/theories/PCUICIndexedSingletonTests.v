@@ -92,7 +92,8 @@ Example unforced_data_cannot_have_large_elimination {cf : checker_flags} Σ :
     [[Sort.type0; Sort.type0]] Finite sSProp -> False.
 Proof.
   intros [_ [covered]].
-  exact (covered 0 (vass data_name Sort.type0 (tRel 1)) eq_refl eq_refl eq_refl).
+  pose proof (covered 0 (vass data_name Sort.type0 (tRel 1)) eq_refl eq_refl eq_refl) as absurd.
+  inversion absurd.
 Qed.
 
 Example multiple_constructors_cannot_have_large_elimination {cf : checker_flags} Σ :

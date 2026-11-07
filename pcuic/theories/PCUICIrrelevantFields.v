@@ -161,7 +161,7 @@ Proof using wfΣ gc gcc positivity_stable.
   destruct d.(decl_name).(binder_relevance) eqn:relevance; [|reflexivity].
   destruct (In_nth_error _ _ present) as [k selected].
   pose proof (impossible := covered k d selected body relevance).
-  now rw empty in impossible.
+  rw empty in impossible. inversion impossible.
 Qed.
 
 Lemma assumptions_prop_sorts {Σ' Γ Δ us} :
