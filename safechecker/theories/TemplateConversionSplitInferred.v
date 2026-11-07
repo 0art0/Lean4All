@@ -30,6 +30,7 @@ Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduct
 
 Import PCUICToTemplate.
 Import TemplateConversion TemplateConversionPartial TemplateConversionOrigins.TemplateConversionTypeOrigins TemplateConversionPartialProofs.TemplateConversionPartialOrder TemplateConversionPrincipalReaders.TemplateConversionPrincipalOrder TemplateConversionTwoContexts TemplateConversionOrigins.TemplateConversionTwoContextsGraph TemplateConversionSplitNeutrals.TemplateConversionTwoContextsArgumentAgreement TemplateConversionSplitNeutrals.TemplateConversionTwoContextsProgress TemplateConversionTwoContextsJoint TemplateConversionTwoContextsTotal TemplateConversionTwoContextsReaderTotal PCUICSafeConversionView PCUICSafeConversionComplete.
+Import TemplateConversionHeadRanks.TemplateConversionRank TemplateConversionPartialProofs.TemplateConversionPartialHeadProgress TemplateConversionSplitTotality.TemplateConversionTwoContextsReaderTotal TemplateConversionSplitTypes.TemplateConversionTwoContextsLocalModel.
 Import Util Partial PFix.
 Import ssreflect.
 Set Default Goal Selector "!".
@@ -41,26 +42,54 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
- (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
+ (environment : template_environment_view Σ declarations).
 Local Abbreviation universes := (template_universes Σ).
-Local Instance completed_backend : template_split_backend declarations universes :=
-  template_completed_backend declarations universes.
-Local Instance completed_source_reader : template_split_source_reader Σ declarations universes
-    (template_completed_backend declarations universes) :=
-  template_completed_source_reader wfΣ declarations translated universes.
-Let completed_view := template_completed_environment_view wfΣ declarations translated.
-Let completed_head_rule := TemplateConversionPartialProofs.TemplateConversionPartialHeadProgress.template_partial_head_body wfΣ hInj hHeads hNorm hComparison translated
-  (model := TemplateConversionSplitTypes.TemplateConversionTwoContextsLocalModel.template_split_local_model declarations universes) (TemplateConversionFoundations.TemplateConversionEnvironment.template_universes_quot_complete Σ declarations translated).
-Let body := TemplateSplit.step declarations universes.
+Context `{backend : template_split_backend declarations universes}.
+Context {source_reader : template_split_source_reader Σ declarations universes backend}.
+Context (head_rule : forall Γ t (parent : template_head_task (Σ := Σ) Γ t),
+  (forall child, template_task_lt child (task_head Γ t parent) ->
+    template_partial_head_call_progress
+      (model := template_split_local_model declarations universes) child) ->
+  template_partial_head_call_progress
+    (model := template_split_local_model declarations universes) (task_head Γ t parent)).
+Let body := @template_split_body declarations universes backend.
+Local Abbreviation run := (PartialFixpoint.computational_pfix body).
+Context (leaves : forall Γ t T, typing Σ Γ t T -> template_split_leaf t ->
+  {X : term & typing Σ Γ t X *
+    graph body (split_local (request_infer (trans_local Γ) (trans t))) (Some (trans X))}).
+(** The value comparison on two terms of one type is total. *)
+Context (value_total : forall Γ t u A s, ∥ typing Σ Γ t A ∥ -> ∥ typing Σ Γ u A ∥ ->
+  ∥ typing Σ Γ A (tSort s) ∥ -> exists answer,
+  run (split_compare (trans_local Γ) (trans A) s (trans_local Γ) (trans A) s (trans t) (trans u)) ↦ Some answer /\
+  (answer = true <-> ∥ cumulSpec0 typing Σ Γ Conv t u A ∥)).
 
-Lemma template_split_types_total (parent : template_type_origin (Σ := Σ)) :
+Lemma template_backend_graph_value q result : graph body q result -> run q ↦ result.
+Proof. exact (proj1 (PartialFixpoint.computational_pfix_graph_iff _ _ _)). Qed.
+
+Lemma template_backend_infer_entry Γ t u A B J sJ result
+ (left : graph body (split_local (request_infer Γ t)) (Some A))
+ (right : graph body (split_local (request_infer Γ u)) (Some B))
+ (joined : template_join_with run Γ A B ↦ Some (Some J))
+ (sorted : graph body (split_local (request_sort Γ J)) (Some sJ))
+ (continued : run (split_compare Γ J sJ Γ J sJ t u) ↦ result) :
+ infer_template_conversion_with run Γ t u ↦ result.
+Proof.
+ unfold infer_template_conversion_with.
+ eapply hasdef_bind with (w := Some A); [apply template_backend_graph_value; exact left|].
+ eapply hasdef_bind with (w := Some B); [apply template_backend_graph_value; exact right|].
+ eapply hasdef_bind with (w := Some (Some J)); [exact joined|].
+ eapply hasdef_bind with (w := Some sJ); [apply template_backend_graph_value; exact sorted|].
+ exact continued.
+Qed.
+
+Lemma template_backend_types_total (parent : template_type_origin (Σ := Σ)) :
  template_split_type_agreement wfΣ hInj hHeads hNorm hComparison declarations parent.
 Proof.
  destruct (view_problem_value_supported (sq wfΣ) (sq hInj) (sq hHeads) (sq hNorm) (sq hComparison)
    parent.(types_left) parent.(types_left_kind)) as [[left representedL]].
  destruct (view_problem_value_supported (sq wfΣ) (sq hInj) (sq hHeads) (sq hNorm) (sq hComparison)
    parent.(types_right) parent.(types_right_kind)) as [[right representedR]].
- apply (template_split_joint_induction wfΣ hInj hHeads hNorm hComparison completed_view completed_head_rule
+ apply (template_split_joint_induction wfΣ hInj hHeads hNorm hComparison environment head_rule
    (principal_core (partial_comparison (simulation_types parent)))).
  apply sq. exists ([left;right],0). split; [|reflexivity].
  exists left, right. split; [reflexivity|]. exact (conj representedL representedR).
@@ -69,7 +98,6 @@ Qed.
 (** ** Completeness of the join of inferred types *)
 Section JoinComplete.
 Import PCUICConversionBoundary PCUICConversionChain PCUICChainCollapse PCUICArityRaise PCUICRaiseJoin PCUICErasureNormalDeterminism PCUICNormalStructuralComplete PartialFixpointGraph.
-Local Abbreviation run := (template_split_run declarations universes).
 
 Lemma o_lift_returns {A' : Type} {B' : A' -> Type} {X'} (f : forall a, orec A' B' (B' a))
   (u : partial X') x : u ↦ x -> orec_returns f (o_lift u) x.
@@ -87,14 +115,14 @@ Lemma template_join_head Γ X s (typed : typing Σ Γ X (tSort s)) :
  ∑ H sH, (run (split_local (request_whnf (trans_local Γ) (trans X))) ↦ Some (trans H)) ×
    typing Σ Γ H (tSort sH) × C.whnf Σ Γ H × not_up H × Chain Σ Γ X H.
 Proof.
- destruct (template_split_type_head_total wfΣ hInj hHeads hNorm hComparison translated Γ X s typed)
+ destruct (template_backend_type_head_total wfΣ hInj hHeads hNorm hComparison environment head_rule Γ X s typed)
    as [H0 [[conv0 wh0] graph0]].
  pose proof (chain_cons (s; conv0) (chain_nil Σ Γ H0)) as ch0.
  destruct (chain_target_sorted_any wfΣ ch0 s typed) as [s0 h0].
  destruct (lift_core_typing h0) as [s1 h1].
  destruct (whnf_lift_core wh0) as [wh1 nu1].
  exists (lift_core H0), s1. split; [|split; [exact h1|split; [exact wh1|split; [exact nu1|]]]].
- - rewrite trans_lift_core. now apply template_split_graph_value.
+ - rewrite trans_lift_core. now apply template_backend_graph_value.
  - exact (chain_trans ch0 (lift_core_chain h0)).
 Qed.
 
@@ -109,9 +137,9 @@ Proof.
    types_left_sort := sD; types_right_sort := sE; types_left_kind := eq_refl;
    types_right_kind := eq_refl; types_left_shape := eq_refl; types_right_shape := eq_refl;
    types_contexts := sq (EC.ctx_moves_refl (typing_wf_local hD)) |}).
- destruct (template_split_types_total request) as [answer [graphed agrees]].
+ destruct (template_backend_types_total request) as [answer [graphed agrees]].
  assert (answer = true) as -> by (apply agrees; exact (sq ch)).
- exact (template_split_graph_value _ _ _ _ graphed).
+ exact (template_backend_graph_value _ _ graphed).
 Qed.
 
 Lemma head_class_view H :
@@ -243,17 +271,17 @@ End JoinComplete.
 Section Homogeneous.
 Import PCUICConversionChain PCUICArityRaise PCUICChainCollapse.
 
-Theorem infer_template_conversion_split_total {Γ t u A s}
+Theorem infer_template_conversion_backend_total {Γ t u A s}
  (left : ∥ typing Σ Γ t A ∥) (right : ∥ typing Σ Γ u A ∥)
  (sorted : ∥ typing Σ Γ A (tSort s) ∥) :
  exists answer,
- infer_template_conversion_split declarations universes (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
+ infer_template_conversion_with run (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
  (answer = true <-> ∥ cumulSpec0 typing Σ Γ Conv t u A ∥).
 Proof.
  destruct left as [left], right as [right], sorted as [sorted].
- destruct (template_split_reader_full_total wfΣ hInj hHeads hNorm hComparison translated t Γ A left)
+ destruct (template_backend_reader_full_total wfΣ hInj hHeads hNorm hComparison environment head_rule leaves t Γ A left)
    as [t' [X [[[[et tX] rXA] readL] interpL]]].
- destruct (template_split_reader_full_total wfΣ hInj hHeads hNorm hComparison translated u Γ A right)
+ destruct (template_backend_reader_full_total wfΣ hInj hHeads hNorm hComparison environment head_rule leaves u Γ A right)
    as [u' [Y [[[[eu tY] rYA] readR] interpR]]].
  destruct (annotated_typing_boundary (wfΣ := wfΣ) tX) as [sX sortedX].
  destruct (annotated_typing_boundary (wfΣ := wfΣ) tY) as [sY sortedY].
@@ -261,7 +289,7 @@ Proof.
  destruct (template_join_complete n Γ Γ X Y A sX sY s
    (normal_ctx_move_refl (typing_wf_local left)) sortedX sortedY sorted cert rXA rYA)
    as [P [joinGraph [[sP [hP [rXP [rYP rPA]]]]]]].
- destruct (template_split_sort_total wfΣ hInj hHeads hNorm hComparison translated hP)
+ destruct (template_backend_sort_total wfΣ hInj hHeads hNorm hComparison environment head_rule leaves hP)
    as [P' [k [[[eP hP'] _] sortG]]].
  pose proof (TemplateConversionVerdicts.TemplateConversionErasureCoherence.template_erasure_agreement
    wfΣ hInj hNorm P P' Γ Γ _ _ (eq_sym eP) hP hP') as eaP.
@@ -272,7 +300,7 @@ Proof.
  pose proof (chain_retype wfΣ chP ht'') as htP.
  pose proof (chain_retype wfΣ chP hu'') as huP.
  pose proof (rP'A := raise_chain_left Σ (chain_sym chP) rPA).
- destruct (isconv_template_split_total wfΣ hInj hHeads hNorm hComparison translated
+ destruct (value_total _ _ _ _ _
    (sq htP) (sq huP) (sq hP')) as [answer [run agrees]].
  rewrite eP et'' eu'' in run.
  pose proof (eat := TemplateConversionVerdicts.TemplateConversionErasureCoherence.template_erasure_agreement
@@ -282,7 +310,7 @@ Proof.
  pose proof (back := PCUICRaiseConversion.raise_conversion wfΣ hNorm hInj hHeads hComparison rP'A
    t'' u'' t u htP huP left right eat eau).
  exists answer. split.
- - eapply template_split_infer_entry.
+ - eapply template_backend_infer_entry.
    + exact readL.
    + exact readR.
    + exact (proj1 (PartialFixpoint.computational_pfix_graph_iff _ _ _) joinGraph).
@@ -293,6 +321,38 @@ Proof.
    + intros [converted]. apply agrees, sq. exact (snd back converted).
 Qed.
 
+End Homogeneous.
+End Totality.
+
+Section Completed.
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+ (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (hComparison : DeclarativeComparisonInjectivity Σ)
+ {declarations : Ast.Env.global_declarations}
+ (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
+Local Abbreviation universes := (template_universes Σ).
+Local Instance completed_backend : template_split_backend declarations universes :=
+  template_completed_backend declarations universes.
+Local Instance completed_source_reader : template_split_source_reader Σ declarations universes
+    (template_completed_backend declarations universes) :=
+  template_completed_source_reader wfΣ declarations translated universes.
+Let completed_view := template_completed_environment_view wfΣ declarations translated.
+Let completed_head_rule := TemplateConversionPartialProofs.TemplateConversionPartialHeadProgress.template_partial_head_body wfΣ hInj hHeads hNorm hComparison translated
+  (model := TemplateConversionSplitTypes.TemplateConversionTwoContextsLocalModel.template_split_local_model declarations universes) (TemplateConversionFoundations.TemplateConversionEnvironment.template_universes_quot_complete Σ declarations translated).
+
+Theorem infer_template_conversion_split_total {Γ t u A s}
+ (left : ∥ typing Σ Γ t A ∥) (right : ∥ typing Σ Γ u A ∥)
+ (sorted : ∥ typing Σ Γ A (tSort s) ∥) :
+ exists answer,
+ infer_template_conversion_split declarations universes (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
+ (answer = true <-> ∥ cumulSpec0 typing Σ Γ Conv t u A ∥).
+Proof.
+ exact (infer_template_conversion_backend_total wfΣ hInj hHeads hNorm hComparison completed_view completed_head_rule
+   (template_split_completed_leaves wfΣ translated)
+   (fun Γ t u A s left right sorted => isconv_template_split_total wfΣ hInj hHeads hNorm hComparison translated left right sorted)
+   left right sorted).
+Qed.
+
 Corollary infer_template_conversion_split_defined {Γ t u A s}
  (left : ∥ typing Σ Γ t A ∥) (right : ∥ typing Σ Γ u A ∥)
  (sorted : ∥ typing Σ Γ A (tSort s) ∥) :
@@ -301,8 +361,7 @@ Proof.
  destruct (infer_template_conversion_split_total left right sorted) as [answer [[terminates result] agrees]].
  exact terminates.
 Qed.
-End Homogeneous.
-End Totality.
+End Completed.
 End TemplateConversionTwoContextsInferredTotal.
 
 Export TemplateConversionTwoContextsInferredTotal.
