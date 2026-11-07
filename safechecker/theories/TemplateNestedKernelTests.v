@@ -189,5 +189,147 @@ Proof.
  - exact false.
  - exact(check_template_nested_typed_positive_block declarations {| nested_global_constraints := UnivConstraintSet.empty; nested_retroknowledge := MetaRocq.Common.Environment.Retroknowledge.empty |} kn md terminates).
 Defined.
+(** * Nonuniform container parameters (soundness regression)
+    Opening a nested container instantiates only its recursive-uniform prefix
+    ([nrec] parameters); the remaining parameters stay abstract. Substituting
+    the actual nonuniform argument would accept [nested_nonuniform_bad]
+    below, which mirrors [TemplateNestedNonuniformCounterexample.bad]: the
+    recursive call [shifting A (fun X => X -> bool)] is abstracted to the
+    marker, but the actual [F := fun X => X] would make the field [F A] look
+    like the plain recursive occurrence [bad]. The host kernel rejects it, and
+    the round trip of such a type is contradictory. [nested_nonuniform_safe]
+    changes a nonuniform data parameter recursively and only uses it in a
+    nonrecursive position; it must stay accepted. *)
+Definition nested_nonuniform_record_prefix (rec : nat) (b : Ast.Env.mutual_inductive_body) :=
+ {| Ast.Env.ind_finite := b.(Ast.Env.ind_finite); Ast.Env.ind_npars := b.(Ast.Env.ind_npars);
+    Ast.Env.ind_npars_rec := rec; Ast.Env.ind_params := b.(Ast.Env.ind_params);
+    Ast.Env.ind_bodies := b.(Ast.Env.ind_bodies); Ast.Env.ind_universes := b.(Ast.Env.ind_universes);
+    Ast.Env.ind_variance := b.(Ast.Env.ind_variance) |}.
+Definition nested_nonuniform_bool_kn := declaration_test_kn "nested_nonuniform_bool".
+Definition nested_nonuniform_shift_kn := declaration_test_kn "nested_nonuniform_shift".
+Definition nested_nonuniform_bad_kn := declaration_test_kn "nested_nonuniform_bad".
+Definition nested_nonuniform_bool := Ast.tInd (mkInd nested_nonuniform_bool_kn 0) [].
+Definition nested_nonuniform_shift A F := Ast.mkApps (Ast.tInd (mkInd nested_nonuniform_shift_kn 0) []) [A;F].
+Definition nested_nonuniform_neg := Ast.tLambda declaration_test_name (Ast.tSort Sort.type0)
+ (Ast.tProd declaration_test_name (Ast.tRel 0) nested_nonuniform_bool).
+Definition nested_nonuniform_id := Ast.tLambda declaration_test_name (Ast.tSort Sort.type0) (Ast.tRel 0).
+Definition nested_nonuniform_params :=
+ [Ast.Env.vass declaration_test_name (Ast.tProd declaration_test_name (Ast.tSort Sort.type0) (Ast.tSort Sort.type0));
+  Ast.Env.vass declaration_test_name (Ast.tSort Sort.type0)].
+Definition nested_nonuniform_bool_block := arity_test_block [] 0
+ [nested_env_body [] [nested_env_ctor nested_nonuniform_bool_kn 1 0 [] []; nested_env_ctor nested_nonuniform_bool_kn 1 0 [] []]].
+(** [shifting A F := stop | step : F A -> shifting A (fun X => X -> bool) -> shifting A F]. *)
+Definition nested_nonuniform_shift_block := nested_nonuniform_record_prefix 1 (arity_test_block nested_nonuniform_params 2
+ [nested_env_body nested_nonuniform_params
+  [nested_env_ctor nested_nonuniform_shift_kn 1 0 nested_nonuniform_params [];
+   nested_env_ctor nested_nonuniform_shift_kn 1 0 nested_nonuniform_params
+    [Ast.Env.vass declaration_test_name (nested_nonuniform_shift (Ast.tRel 2) nested_nonuniform_neg);
+     Ast.Env.vass declaration_test_name (Ast.mkApps (Ast.tRel 0) [Ast.tRel 1])]]]).
+Definition nested_nonuniform_prefix := [(nested_nonuniform_shift_kn,Ast.Env.InductiveDecl nested_nonuniform_shift_block);
+ (nested_nonuniform_bool_kn,Ast.Env.InductiveDecl nested_nonuniform_bool_block)].
+(** [bad := wrap : shifting bad (fun X => X) -> bad]. *)
+Definition nested_nonuniform_bad_block := arity_test_block [] 0 [nested_env_body []
+ [nested_env_ctor nested_nonuniform_bad_kn 1 0 [] [Ast.Env.vass declaration_test_name
+  (nested_nonuniform_shift (Ast.tInd (mkInd nested_nonuniform_bad_kn 0) []) nested_nonuniform_id)]]].
+Definition nested_nonuniform_good := inductive_test_environment nested_nonuniform_prefix.
+Definition nested_nonuniform_bad := inductive_test_environment
+ ((nested_nonuniform_bad_kn,Ast.Env.InductiveDecl nested_nonuniform_bad_block)::nested_nonuniform_prefix).
+(** [safe A B := leaf | node : safe A bool -> B -> safe A B] and
+    [tree := mk : safe tree bool -> tree]. *)
+Definition nested_nonuniform_safe_kn := declaration_test_kn "nested_nonuniform_safe".
+Definition nested_nonuniform_tree_kn := declaration_test_kn "nested_nonuniform_tree".
+Definition nested_nonuniform_safe_params :=
+ [Ast.Env.vass declaration_test_name (Ast.tSort Sort.type0);
+  Ast.Env.vass declaration_test_name (Ast.tSort Sort.type0)].
+Definition nested_nonuniform_safe A B :=
+ Ast.mkApps (Ast.tInd (mkInd nested_nonuniform_safe_kn 0) []) [A; B].
+Definition nested_nonuniform_safe_block := nested_nonuniform_record_prefix 1 (arity_test_block nested_nonuniform_safe_params 2
+ [nested_env_body nested_nonuniform_safe_params
+  [nested_env_ctor nested_nonuniform_safe_kn 1 0 nested_nonuniform_safe_params [];
+   nested_env_ctor nested_nonuniform_safe_kn 1 0 nested_nonuniform_safe_params
+    [Ast.Env.vass declaration_test_name (nested_nonuniform_safe (Ast.tRel 2) nested_nonuniform_bool);
+     Ast.Env.vass declaration_test_name (Ast.tRel 1)]]]).
+Definition nested_nonuniform_tree_block := arity_test_block [] 0 [nested_env_body []
+ [nested_env_ctor nested_nonuniform_tree_kn 1 0 [] [Ast.Env.vass declaration_test_name
+  (nested_nonuniform_safe (Ast.tInd (mkInd nested_nonuniform_tree_kn 0) []) nested_nonuniform_bool)]]].
+Definition nested_nonuniform_safe_environment := inductive_test_environment
+ [(nested_nonuniform_tree_kn, Ast.Env.InductiveDecl nested_nonuniform_tree_block);
+  (nested_nonuniform_safe_kn, Ast.Env.InductiveDecl nested_nonuniform_safe_block);
+  (nested_nonuniform_bool_kn, Ast.Env.InductiveDecl nested_nonuniform_bool_block)].
+
+(** * Capture closure (soundness regression)
+    The capture condition must close the recursive binders under dependency:
+    in
+<<
+    Set Primitive Projections.
+    Record R (A : Type) : Type := mkR { fam : Type }.
+    Inductive T : Type :=
+      c : forall (x : R T) (f : fam x -> Type) (y : fam x), box (f y -> T) -> T.
+>>
+    the local [x] is recursive (its type mentions [T]), and [f] and [y] mention
+    no undeclared name but depend on [x] (through the projection, which hides
+    the parameter [T]). The nested instantiation [box (f y -> T)] mentions only
+    [f] and [y] on its skeleton (the application annotations are skipped), so
+    flags computed per binder type alone would accept it, although keeping [f]
+    and [y] as indices of the mutual encoding needs [x]. The Rocq kernel
+    accepts this declaration. [nested_capture_control] replaces the dependent
+    locals with [f : bool -> Type] and [y : bool] and must stay accepted. *)
+Definition nested_capture_record_kn := declaration_test_kn "nested_capture_record".
+Definition nested_capture_tree_kn := declaration_test_kn "nested_capture_tree".
+Definition nested_capture_control_kn := declaration_test_kn "nested_capture_control".
+Definition nested_capture_fam (x : Ast.term) :=
+ Ast.tProj (mkProjection (mkInd nested_capture_record_kn 0) 1 0) x.
+Definition nested_capture_record_block : Ast.Env.mutual_inductive_body :=
+ {| Ast.Env.ind_finite := BiFinite; Ast.Env.ind_npars := 1; Ast.Env.ind_npars_rec := 1;
+    Ast.Env.ind_params := arity_test_param;
+    Ast.Env.ind_bodies :=
+      [{| Ast.Env.ind_name:="nested_capture_record"; Ast.Env.ind_indices:=[]; Ast.Env.ind_sort:=Sort.type0;
+          Ast.Env.ind_type:=template_products arity_test_param (Ast.tSort Sort.type0);
+          Ast.Env.ind_kelim:=IntoAny;
+          Ast.Env.ind_ctors:=[nested_env_ctor nested_capture_record_kn 1 0 arity_test_param
+            [Ast.Env.vass declaration_test_name (Ast.tSort Sort.type0)]];
+          Ast.Env.ind_projs:=[{| Ast.Env.proj_name:="fam"; Ast.Env.proj_relevance:=Relevant;
+            Ast.Env.proj_type:=Ast.tSort Sort.type0 |}];
+          Ast.Env.ind_relevance:=Relevant |}];
+    Ast.Env.ind_universes := Monomorphic_ctx; Ast.Env.ind_variance := None |}.
+Definition nested_capture_record (A : Ast.term) :=
+ Ast.mkApps (Ast.tInd (mkInd nested_capture_record_kn 0) []) [A].
+(** Fields in context order (innermost first): [z; y; f; x]. *)
+Definition nested_capture_block_with kn (f_dom y_type arg : Ast.term) := arity_test_block [] 0 [nested_env_body []
+ [nested_env_ctor kn 1 0 []
+  [Ast.Env.vass declaration_test_name (nested_env_box arg);
+   Ast.Env.vass declaration_test_name y_type;
+   Ast.Env.vass declaration_test_name (Ast.tProd declaration_test_name f_dom (Ast.tSort Sort.type0));
+   Ast.Env.vass declaration_test_name (nested_capture_record (Ast.tInd (mkInd kn 0) []))]]].
+Definition nested_capture_block kn (f_dom y_type : Ast.term) :=
+ nested_capture_block_with kn f_dom y_type
+  (Ast.tProd declaration_test_name (Ast.mkApps (Ast.tRel 1) [Ast.tRel 0]) (Ast.tInd (mkInd kn 0) [])).
+Definition nested_capture_prefix :=
+ [(nested_capture_record_kn, Ast.Env.InductiveDecl nested_capture_record_block);
+  (nested_env_box_kn, Ast.Env.InductiveDecl nested_env_box_block);
+  (nested_nonuniform_bool_kn, Ast.Env.InductiveDecl nested_nonuniform_bool_block)].
+Definition nested_capture_dependent := inductive_test_environment
+ ((nested_capture_tree_kn, Ast.Env.InductiveDecl
+   (nested_capture_block nested_capture_tree_kn (nested_capture_fam (Ast.tRel 0)) (nested_capture_fam (Ast.tRel 1))))
+  :: nested_capture_prefix).
+Definition nested_capture_control := inductive_test_environment
+ ((nested_capture_control_kn, Ast.Env.InductiveDecl
+   (nested_capture_block nested_capture_control_kn nested_nonuniform_bool nested_nonuniform_bool))
+  :: nested_capture_prefix).
+
+(* Same dependent binders, but the container argument [bool -> T] mentions
+   neither [f] nor [y]: accepted, so the rejection above is the capture
+   condition and not the projection-typed binders. *)
+Definition nested_capture_unused_kn := declaration_test_kn "nested_capture_unused".
+Definition nested_capture_unused := inductive_test_environment
+ ((nested_capture_unused_kn, Ast.Env.InductiveDecl
+   (nested_capture_block_with nested_capture_unused_kn
+      (nested_capture_fam (Ast.tRel 0)) (nested_capture_fam (Ast.tRel 1))
+      (Ast.tProd declaration_test_name nested_nonuniform_bool (Ast.tInd (mkInd nested_capture_unused_kn 0) []))))
+  :: nested_capture_prefix).
+
 Definition nte_block_cases:=[(nested_env_positive,true);(nested_env_repeated,true);
- (nested_env_negative,false);(nested_env_mutual,true)].
+ (nested_env_negative,false);(nested_env_mutual,true);
+ (nested_nonuniform_bad,false);(nested_nonuniform_safe_environment,true);
+ (nested_capture_dependent,false);(nested_capture_control,true);
+ (nested_capture_unused,true)].

@@ -1648,6 +1648,23 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
     Definition nested_constructor_instance u (parameters : list term) abstracted :=
       subst (List.rev parameters) 0 (subst_instance u abstracted).
 
+    (** Opening a container instantiates only its uniform prefix of [nrec]
+        parameters.  The remaining (nonuniform) parameters stay abstract: they
+        form [nested_open_context], pushed above the context of the
+        occurrence, and the opened constructors refer to them as variables
+        ([nested_open_arguments]).  Instantiating them with the actual
+        arguments would be unsound: the marker standing for the recursive
+        calls of the container ranges over every value of these parameters,
+        so a field [F A] must be positive for an abstract [F], not just for
+        the [F] of the occurrence (Rocq's [ienv_decompose_prod] over the
+        nonuniform parameters, and [arg_is_nested] of Lamiaux et al.). *)
+    Definition nested_open_context u (container : mutual_inductive_body) nrec (args : list term) : context :=
+      subst_context (List.rev (firstn nrec args)) 0
+        (subst_instance u (firstn (container.(ind_npars) - nrec) (smash_context [] container.(ind_params)))).
+    Definition nested_open_arguments (container : mutual_inductive_body) nrec (args : list term) : list term :=
+      map (lift0 (container.(ind_npars) - nrec)) (firstn nrec args) ++
+      map tRel (List.rev (seq 0 (container.(ind_npars) - nrec))).
+
     (** Index domains and local definitions are inspected after parameter
         instantiation. They may depend on data parameters, but not on the
         recursive block: this admits indexed proof containers such as [All]
@@ -1663,9 +1680,9 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
     Definition nesting_head := (inductive * Instance.t)%type.
 
     (** A binder of the local context is recursive when its type mentions a
-        name that is not declared in [Σ]: the block being checked and the
+        name that is not declared in [Σ] (the block being checked and the
         fresh markers standing for opened containers are exactly the names
-        undeclared in a well-scoped context.  [nested_capture_free Σ Γ t]
+        undeclared in a well-scoped context), or an earlier recursive binder.  [nested_capture_free Σ Γ t]
         then asks [t] to mention no recursive binder, the [rc_notin]
         conditions of "Nested Inductive Types: Justified and Usable Nested
         Inductive Types in Lean and Rocq" (section 3.1): a nested occurrence
@@ -1681,7 +1698,24 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
       | recursive :: flags =>
         (if recursive then noccur_plain k 1 t else true) && nested_capture_free_flags flags (S k) t
       end.
-    Definition nested_rec_flags Σ (Γ : context) : list bool := map (nested_recursive_decl Σ) Γ.
+    (** Recursive flags are closed under dependency: a binder is also
+        recursive when its type (or body) mentions an earlier recursive
+        binder.  Keeping such a binder [y : B x] as an index of the mutual
+        encoding would need the recursive [x] as well.  The formal [rc_notin]
+        rule of the paper (over [check_lax] flags) lacks this closure. *)
+    Definition nested_rec_flag Σ (flags : list bool) (d : context_decl) : bool :=
+      nested_recursive_decl Σ d || negb (nested_capture_free_flags flags 0 d.(decl_type)) ||
+      match d.(decl_body) with
+      | Some b => negb (all_ind_occ (nested_declared Σ) b) || negb (nested_capture_free_flags flags 0 b)
+      | None => false
+      end.
+    (** [Γ] lists the innermost binder first: the type of its head lives in
+        the tail, whose flags are therefore computed first. *)
+    Fixpoint nested_rec_flags Σ (Γ : context) : list bool :=
+      match Γ with
+      | [] => []
+      | d :: Γ => let flags := nested_rec_flags Σ Γ in nested_rec_flag Σ flags d :: flags
+      end.
     Definition nested_capture_free Σ (Γ : context) (t : term) : bool :=
       nested_capture_free_flags (nested_rec_flags Σ Γ) 0 t.
 
@@ -1734,8 +1768,9 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
               (firstn nrec (to_extended_list (smash_context [] container.(ind_params))))
               (smash_context [] container.(ind_params))
               (nested_constructor_source ind.(inductive_mind) container body cd) abstracted *
-            nested_positive_container Σ kn md ((marker, u) :: heads) Γ marker u
-              (nested_constructor_instance u (firstn container.(ind_npars) args) abstracted))
+            nested_positive_container Σ kn md ((marker, u) :: heads)
+              (Γ ,,, nested_open_context u container nrec args) marker u
+              (nested_constructor_instance u (nested_open_arguments container nrec args) abstracted))
             body.(ind_ctors)) ->
         nested_positive_argument Σ kn md heads Γ (tInd ind u args)
     with nested_positive_container (Σ : global_env_ext) (kn : kername)
@@ -1848,8 +1883,9 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
               (firstn nrec (to_extended_list (smash_context [] container.(ind_params))))
               (smash_context [] container.(ind_params))
               (nested_constructor_source ind.(inductive_mind) container body cd) abstracted *
-            comparison_positive_container Σ kn md ((marker, u) :: heads) Γ marker u
-              (nested_constructor_instance u (firstn container.(ind_npars) args) abstracted))
+            comparison_positive_container Σ kn md ((marker, u) :: heads)
+              (Γ ,,, nested_open_context u container nrec args) marker u
+              (nested_constructor_instance u (nested_open_arguments container nrec args) abstracted))
             body.(ind_ctors)) ->
         comparison_positive_argument Σ kn md heads Γ (tInd ind u args)
     with comparison_positive_container (Σ : global_env_ext) (kn : kername)

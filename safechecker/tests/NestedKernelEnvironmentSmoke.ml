@@ -21,7 +21,12 @@ let run () =
   check "nested environment: ill-typed field rejected" false (nested_env_run nested_env_bad_type);
   check "nested environment: mutual nested recursion" true (nested_env_run nested_env_mutual);
   check "nested environment: distinct SProp proof parameters" true
-    (nested_env_sprop_run nested_env_sprop_uniform)
+    (nested_env_sprop_run nested_env_sprop_uniform);
+  (* Nonuniform container parameters stay abstract when a container is opened
+     (see TemplateNestedNonuniformCounterexample). *)
+  check "nonuniform nesting: container prefix accepted" true (nested_env_run nested_nonuniform_good);
+  check "nonuniform nesting: unsafe function change rejected" false (nested_env_run nested_nonuniform_bad);
+  check "nonuniform nesting: safe data change accepted" true (nested_env_run nested_nonuniform_safe_environment)
 ;
   let open TemplateUniformityPublicTests in
   check "nonuniform fixture passes direct core" true (uniform_direct_core_run uniform_nonuniform_environment);

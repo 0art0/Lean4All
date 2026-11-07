@@ -171,22 +171,41 @@ Proof.
   now rw (impl name e) in absent.
 Qed.
 
+(** Capture freedom only weakens when fewer binders are recursive. *)
+Lemma nested_capture_free_flags_antitone flags flags' k t :
+  Forall2 (fun b b' : bool => b' -> b) flags flags' ->
+  nested_capture_free_flags flags k t -> nested_capture_free_flags flags' k t.
+Proof.
+  intro impl. induction impl as [|b b' flags flags' weaker _ ih] in k |- *; cbn; [trivial|].
+  move=> /andP [here rest]. apply/andP. split; [|now apply ih].
+  destruct b'; [|reflexivity]. now rewrite (weaker eq_refl) in here.
+Qed.
+
 (** Capture freedom transfers along an extension of the declared names:
     the recursive binders can only shrink. *)
 Lemma nested_capture_free_lookup (Σ Σ' : global_env) Γ t :
   (forall name, lookup_env Σ' name = None -> lookup_env Σ name = None) ->
   nested_capture_free Σ Γ t -> nested_capture_free Σ' Γ t.
 Proof.
-  intros fresh. unfold nested_capture_free, nested_rec_flags. generalize 0.
-  induction Γ as [|d Γ ih]; intros k; cbn; [trivial|].
-  move=> /andP [hd tl]. apply/andP; split; [|now apply ih].
-  destruct (nested_recursive_decl Σ' d) eqn:rec'; [|trivial].
-  unfold nested_recursive_decl in *.
-  destruct (all_ind_occ (nested_declared Σ) (decl_type d)) eqn:occ; [|exact hd].
-  exfalso. eapply (all_ind_occ_impl _ (nested_declared Σ')) in occ.
-  - now rewrite occ in rec'.
-  - intros name. unfold nested_declared.
-    destruct (lookup_env Σ' name) eqn:found; [trivial|]. now rewrite (fresh _ found).
+  intros fresh. unfold nested_capture_free. apply nested_capture_free_flags_antitone.
+  assert (occ : forall u, all_ind_occ (nested_declared Σ) u -> all_ind_occ (nested_declared Σ') u).
+  { intros u. apply all_ind_occ_impl. intros name. unfold nested_declared.
+    destruct (lookup_env Σ' name) eqn:found; [trivial|]. now rewrite (fresh _ found). }
+  induction Γ as [|d Γ ih]; cbn; constructor; [|exact ih].
+  unfold nested_rec_flag, nested_recursive_decl.
+  move=> /orP [/orP [rec|captured]|body].
+  - apply/orP; left; apply/orP; left.
+    destruct (all_ind_occ (nested_declared Σ) (decl_type d)) eqn:e; [|reflexivity].
+    now rewrite (occ _ e) in rec.
+  - apply/orP; left; apply/orP; right.
+    destruct (nested_capture_free_flags (nested_rec_flags Σ Γ) 0 (decl_type d)) eqn:e; [|reflexivity].
+    now rewrite (nested_capture_free_flags_antitone _ _ _ _ ih e) in captured.
+  - apply/orP; right. destruct (decl_body d) as [b|]; [|discriminate].
+    move: body => /orP [rec|captured]; apply/orP.
+    + left. destruct (all_ind_occ (nested_declared Σ) b) eqn:e; [|reflexivity].
+      now rewrite (occ _ e) in rec.
+    + right. destruct (nested_capture_free_flags (nested_rec_flags Σ Γ) 0 b) eqn:e; [|reflexivity].
+      now rewrite (nested_capture_free_flags_antitone _ _ _ _ ih e) in captured.
 Qed.
 
 Lemma positivity_lookup_fresh (Σ Σ' : global_env) name :

@@ -41,7 +41,7 @@ Context (abstraction : inductive -> inductive -> Ast.Env.mutual_inductive_body -
 Inductive nested_raw_argument_using : list nested_template_head -> list bool -> nat -> Ast.term -> Type :=
 | nrp_closed heads rec depth t : nested_template_absent kn depth t -> nested_raw_argument_using heads rec depth t
 | nrp_product heads rec depth na A B : nested_template_absent kn depth A ->
- nested_raw_argument_using heads (nested_template_recursive declarations A :: rec) (S depth) B -> nested_raw_argument_using heads rec depth (Ast.tProd na A B)
+ nested_raw_argument_using heads (nested_template_binder_flag declarations rec A :: rec) (S depth) B -> nested_raw_argument_using heads rec depth (Ast.tProd na A B)
 | nrp_let heads rec depth na b A B : nested_raw_argument_using heads rec depth (Ast.subst0 [b] B) ->
  nested_raw_argument_using heads rec depth (Ast.tLetIn na b A B)
 | nrp_head heads rec depth t ind u args : AstUtils.decompose_app t = (Ast.tInd ind u,args) ->
@@ -62,8 +62,11 @@ Inductive nested_raw_argument_using : list nested_template_head -> list bool -> 
    (S (nested_template_uniform_bound md) - nested_template_prefix kn (firstn md.(Ast.Env.ind_npars) args))) ->
  All (fun source => ∑ abstracted,
    abstraction ind (mkInd marker 0) md nrec source abstracted *
-   nested_raw_constructor_using ((mkInd marker 0,u)::heads) rec depth (mkInd marker 0) u true
-     (Ast.subst0 (List.rev (firstn md.(Ast.Env.ind_npars) args)) (subst_instance u abstracted)))
+   nested_raw_constructor_using ((mkInd marker 0,u)::heads)
+     (nested_template_open_flags declarations u md nrec (firstn md.(Ast.Env.ind_npars) args) (rec))
+     (md.(Ast.Env.ind_npars) - nrec + depth) (mkInd marker 0) u true
+     (Ast.subst0 (List.rev (nested_template_open_arguments md nrec (firstn md.(Ast.Env.ind_npars) args)))
+       (subst_instance u abstracted)))
    (map (nested_template_source ind md) body.(Ast.Env.ind_ctors)) ->
  nested_raw_argument_using heads rec depth t
 with nested_raw_constructor_using : list nested_template_head -> list bool -> nat -> inductive -> Instance.t -> bool -> Ast.term -> Type :=
@@ -71,7 +74,7 @@ with nested_raw_constructor_using : list nested_template_head -> list bool -> na
  AstUtils.decompose_app t = (Ast.tInd head u,args) ->
  forallb (nested_template_absent kn depth) args -> nested_raw_constructor_using heads rec depth head u reduce t
 | nrc_product heads rec depth head u reduce na A B : nested_raw_argument_using heads rec depth A ->
- nested_raw_constructor_using heads (nested_template_recursive declarations A :: rec) (S depth) head u reduce B ->
+ nested_raw_constructor_using heads (nested_template_binder_flag declarations rec A :: rec) (S depth) head u reduce B ->
  nested_raw_constructor_using heads rec depth head u reduce (Ast.tProd na A B)
 | nrc_let heads rec depth head u reduce na b A B :
  nested_raw_constructor_using heads rec depth head u reduce (Ast.subst0 [b] B) ->
@@ -261,7 +264,7 @@ Inductive nested_inspection_descent declarations kn :
 | nid_argument_product heads bound rec depth na A B :
  nested_template_absent kn depth (Ast.tProd na A B)=false ->
  nested_template_absent kn depth A=true ->
- nested_inspection_descent declarations kn (nt_argument heads bound (nested_template_recursive declarations A :: rec) (S depth) B)
+ nested_inspection_descent declarations kn (nt_argument heads bound (nested_template_binder_flag declarations rec A :: rec) (S depth) B)
    (nt_argument heads bound rec depth (Ast.tProd na A B))
 | nid_argument_let heads bound rec depth na b A B :
  nested_template_absent kn depth (Ast.tLetIn na b A B)=false ->
@@ -275,7 +278,7 @@ Inductive nested_inspection_descent declarations kn :
  nested_inspection_descent declarations kn (nt_argument heads bound rec depth A)
    (nt_constructor heads bound rec depth head u reduce (Ast.tProd na A B))
 | nid_constructor_body heads bound rec depth head u reduce na A B :
- nested_inspection_descent declarations kn (nt_constructor heads bound (nested_template_recursive declarations A :: rec) (S depth) head u reduce B)
+ nested_inspection_descent declarations kn (nt_constructor heads bound (nested_template_binder_flag declarations rec A :: rec) (S depth) head u reduce B)
    (nt_constructor heads bound rec depth head u reduce (Ast.tProd na A B))
 | nid_constructor_let heads bound rec depth head u reduce na b A B :
  nested_inspection_descent declarations kn
@@ -335,8 +338,9 @@ Definition nested_typed_raw_post declarations constraints kn instance arities q 
 Definition nested_typed_raw_fields declarations constraints kn instance arities heads rec depth ind marker u md nrec actual sources :=
  All(fun source=>∑ abstracted,
    nested_typed_constructor_abstraction declarations constraints ind marker md nrec source abstracted *
-   nested_typed_raw_constructor declarations constraints kn instance arities((marker,u)::heads) rec depth marker u true
-     (Ast.subst0(List.rev actual)(subst_instance u abstracted)))sources.
+   nested_typed_raw_constructor declarations constraints kn instance arities((marker,u)::heads)
+     (nested_template_open_flags declarations u md nrec actual rec) (md.(Ast.Env.ind_npars) - nrec + depth) marker u true
+     (Ast.subst0(List.rev (nested_template_open_arguments md nrec actual))(subst_instance u abstracted)))sources.
 Section Soundness.
 Context(declarations:Ast.Env.global_declarations)(constraints:nested_positivity_environment)(kn:kername)(instance:Instance.t)(arities:list nat).
 Let worker:=nested_typed_exhaustive_body declarations constraints kn instance arities.
@@ -395,7 +399,7 @@ Lemma nested_typed_exhaustive_constructors_sound heads bound rec depth ind marke
  (nested_typed_raw_fields declarations constraints kn instance arities heads rec depth ind marker u md nrec actual sources ->
    orec_ind_step q(fun _=>True)post(k true)) ->
  orec_ind_step q(fun _=>True)post
-   (orec_bind(nested_exhaustive_constructors_with search heads bound rec depth ind marker u md nrec actual sources)k).
+   (orec_bind(nested_exhaustive_constructors_with declarations search heads bound rec depth ind marker u md nrec actual sources)k).
 Proof.
  revert k. induction sources as [|source sources ih]; intros k failed accepted;
  cbn[nested_exhaustive_constructors_with orec_bind].
@@ -410,7 +414,7 @@ Lemma nested_typed_exhaustive_prefixes_sound heads bound rec depth ind marker u 
  (forall nrec, In nrec candidates -> nested_typed_raw_fields declarations constraints kn instance arities heads rec depth ind marker u md nrec actual sources ->
    orec_ind_step q (fun _ => True) post (k true)) ->
  orec_ind_step q (fun _ => True) post
-   (orec_bind (nested_exhaustive_prefixes_with search heads bound rec depth ind marker u md actual sources candidates) k).
+   (orec_bind (nested_exhaustive_prefixes_with declarations search heads bound rec depth ind marker u md actual sources candidates) k).
 Proof.
  revert k. induction candidates as [|nrec candidates ih]; intros k failed accepted;
  cbn [nested_exhaustive_prefixes_with orec_bind].
@@ -1383,7 +1387,7 @@ Proof.
  exact raw.
 Qed.
 
-Lemma nested_typed_opening_payload_trans name u args container body rawmd rawbody marker nrec
+Lemma nested_typed_opening_payload_trans name u ps container body rawmd rawbody marker nrec
  (P:term->Type)(check:Ast.term->Type)
  (declared:declared_inductive Σ (mkInd name 0) container body)
  (parameters:container.(ind_npars)=context_assumptions container.(ind_params))
@@ -1399,10 +1403,10 @@ Lemma nested_typed_opening_payload_trans name u args container body rawmd rawbod
     (firstn nrec(to_extended_list(smash_context [] container.(ind_params))))
     (smash_context [] container.(ind_params)) (nested_constructor_source name container body cd) abstracted ->
    P abstracted ->
-   ∥ check(trans(nested_constructor_instance u(firstn container.(ind_npars) args) abstracted)) ∥) :
+   ∥ check(trans(nested_constructor_instance u ps abstracted)) ∥) :
  ∥ All(fun source=>∑ abstracted,
   nested_typed_constructor_abstraction declarations (nested_positivity_environment_of Σ.1) (mkInd name 0) marker rawmd nrec source abstracted *
-  check(Ast.subst0(List.rev(firstn rawmd.(Ast.Env.ind_npars)(map trans args)))(subst_instance u abstracted)))
+  check(Ast.subst0(List.rev(map trans ps))(subst_instance u abstracted)))
   (map(nested_template_source (mkInd name 0) rawmd) rawbody.(Ast.Env.ind_ctors)) ∥.
 Proof.
  destruct(nested_translated_block_data _ _ _ block) as [params [instance npars]].
@@ -1411,14 +1415,14 @@ Proof.
   nested_typed_constructor_abstraction declarations (nested_positivity_environment_of Σ.1) (mkInd name 0) marker rawmd nrec
    (nested_template_source (mkInd name 0) rawmd
     (trans_constructor_body name 1 #|container.(ind_params)| (abstract_ind_instance container) cd)) (trans abstracted) *
-  check(Ast.subst0(List.rev(firstn rawmd.(Ast.Env.ind_npars)(map trans args)))(subst_instance u(trans abstracted)))) body.(ind_ctors) ∥).
+  check(Ast.subst0(List.rev(map trans ps))(subst_instance u(trans abstracted)))) body.(ind_ctors) ∥).
  { revert typed_sources complete. induction fields as [|cd cds [abstracted [abstraction positive]] fields ih].
    - intros. apply sq. constructor.
    - intros typed_sources complete. destruct(nested_all_uncons typed_sources) as [typed remaining].
      destruct(nested_original_comparison_abstraction_trans name container body rawmd rawbody marker nrec cd abstracted
        block parameters metadata typed abstraction) as [raw].
      destruct(complete cd (or_introl eq_refl) abstracted abstraction positive) as [child].
-     rw nested_constructor_instance_trans -firstn_map -npars in child.
+     rw nested_constructor_instance_trans in child.
      destruct(ih remaining (fun c member output abstracts accepted=>
        complete c (or_intror member) output abstracts accepted)) as [tail].
      apply sq. constructor.
@@ -1515,15 +1519,15 @@ Context {cf:checker_flags} {gc:GuardChecker} {pc : PositivityCriterion} {pst : P
  (kn:kername) (md:mutual_inductive_body).
 Let instance:=abstract_ind_instance md.
 Let arities:=map ind_realargs md.(ind_bodies).
-Lemma nested_typed_instantiated_field_reflect signature name container body cd rawmd marker nrec raw_abstracted u actual (Γ:context) T
+Lemma nested_typed_instantiated_field_reflect signature name container body cd rawmd marker nrec raw_abstracted u ps (Γ:context) T
  (models:nested_signature_models Σ signature)
  (block:trans_minductive_body name container=Some rawmd)
  (parameters:container.(ind_npars)=context_assumptions container.(ind_params))
  (owner_count:signature(mkInd name 0) None=Some(ind_realargs body))
  (marker_missing:signature(mkInd marker 0) None=None)
- (length_actual:#|firstn container.(ind_npars) actual|=#|smash_context [] container.(ind_params)|)
- (actual_saturated:forallb(nested_head_saturated signature) actual)
- (closed_arguments:forallb(closedn #|Γ|) actual)
+ (length_actual:#|ps|=#|smash_context [] container.(ind_params)|)
+ (actual_saturated:forallb(nested_head_saturated signature) ps)
+ (closed_arguments:forallb(closedn #|Γ|) ps)
  (typed:typing (Σ.1,container.(ind_universes)) (smash_context [] container.(ind_params))
    (nested_constructor_source name container body cd) T)
  (original:nested_typed_constructor_abstraction declarations(nested_positivity_environment_of Σ.1)
@@ -1534,13 +1538,13 @@ Lemma nested_typed_instantiated_field_reflect signature name container body cd r
    comparison_abstract_nested_constructor (cumulSpec0 typing) (Σ.1,container.(ind_universes)) (mkInd name 0) (mkInd marker 0) (abstract_ind_instance container) nrec
      (firstn nrec (to_extended_list(smash_context [] container.(ind_params))))
      (smash_context [] container.(ind_params)) (nested_constructor_source name container body cd) abstracted *
-   (trans(nested_constructor_instance u (firstn container.(ind_npars) actual) abstracted)=
-     Ast.subst0 (List.rev(firstn rawmd.(Ast.Env.ind_npars) (map trans actual))) (subst_instance u raw_abstracted)) *
-   closedn #|Γ| (nested_constructor_instance u (firstn container.(ind_npars) actual) abstracted) *
+   (trans(nested_constructor_instance u ps abstracted)=
+     Ast.subst0 (List.rev(map trans ps)) (subst_instance u raw_abstracted)) *
+   closedn #|Γ| (nested_constructor_instance u ps abstracted) *
    nested_head_saturated (nested_signature_add signature (mkInd marker 0) (ind_realargs body-nrec))
-     (nested_constructor_instance u (firstn container.(ind_npars) actual) abstracted) *
+     (nested_constructor_instance u ps abstracted) *
    nested_constructor_telescope (mkInd marker 0)
-     (nested_constructor_instance u (firstn container.(ind_npars) actual) abstracted) ∥.
+     (nested_constructor_instance u ps abstracted) ∥.
 Proof.
  destruct(nested_original_typed_abstraction_reflect wfΣ kernel declarations translated
    name container body cd rawmd (mkInd marker 0)nrec raw_abstracted T block (eq_sym parameters) typed original)
@@ -1551,24 +1555,24 @@ Proof.
          assert(source_sat:nested_head_saturated signature (nested_constructor_source name container body cd)).
          { exact(env_prop_typing typing_head_saturation (Σ.1,container.(ind_universes)) wfΣ _ _ _ typed signature source_models). }
          assert(field_sat:nested_head_saturated target_signature
-           (nested_constructor_instance u (firstn container.(ind_npars) actual) abstracted)).
+           (nested_constructor_instance u ps abstracted)).
          { eapply (nested_comparison_instance_saturated (cumulSpec0 typing) (cf:=cf)(gc:=gc)(gcc:=gcc)(Σ:=(Σ.1,container.(ind_universes)))); [exact wfΣ|exact models|exact owner_count|exact marker_missing|exact abstraction|exact source_sat|].
-           apply All_forallb, All_firstn; now apply forallb_All. }
-         assert(field_closed:closedn #|Γ| (nested_constructor_instance u (firstn container.(ind_npars) actual) abstracted)).
-         { eapply nested_comparison_constructor_instance_closed; [exact abstraction| |apply All_forallb, All_firstn; now apply forallb_All].
+           exact actual_saturated. }
+         assert(field_closed:closedn #|Γ| (nested_constructor_instance u ps abstracted)).
+         { eapply nested_comparison_constructor_instance_closed; [exact abstraction| |exact closed_arguments].
            rw length_actual. exact(subject_closed (Σ:=(Σ.1,container.(ind_universes))) (wfΣ:=wfΣ) typed). }
          assert(field_shape:nested_constructor_telescope (mkInd marker 0)
-           (nested_constructor_instance u (firstn container.(ind_npars) actual) abstracted)).
+           (nested_constructor_instance u ps abstracted)).
          { apply nested_constructor_instance_telescope. eapply nested_comparison_abstraction_telescope; [exact abstraction|].
            apply nested_constructor_source_telescope. }
-         assert(field_erased:trans(nested_constructor_instance u (firstn container.(ind_npars) actual) abstracted)=
-           Ast.subst0 (List.rev(firstn rawmd.(Ast.Env.ind_npars) (map trans actual))) (subst_instance u raw_abstracted)).
-         { rw nested_constructor_instance_trans output -firstn_map npars. reflexivity. }
+         assert(field_erased:trans(nested_constructor_instance u ps abstracted)=
+           Ast.subst0 (List.rev(map trans ps)) (subst_instance u raw_abstracted)).
+         { rw nested_constructor_instance_trans output. reflexivity. }
  apply sq. exists abstracted. repeat split; assumption.
 Qed.
 Lemma nested_rec_flags_extend Γ na sa A B :
- trans A=B -> nested_template_recursive declarations B :: nested_rec_flags Σ Γ = nested_rec_flags Σ (Γ,,vass na sa A).
-Proof. intros <-. cbn. f_equal. now apply nested_template_recursive_spec. Qed.
+ trans A=B -> nested_template_binder_flag declarations (nested_rec_flags Σ Γ) B :: nested_rec_flags Σ Γ = nested_rec_flags Σ (Γ,,vass na sa A).
+Proof. intros <-. exact (nested_rec_flags_translated_extend Σ declarations translated Γ na sa A). Qed.
 
 Fixpoint nested_typed_raw_argument_reflect heads rec depth raw
  (checked:nested_typed_raw_argument declarations(nested_positivity_environment_of Σ.1)kn instance arities heads rec depth raw) {struct checked} :
@@ -1687,12 +1691,31 @@ Proof.
        by exact(nested_symbolic_models valid).
      pose proof(template_completed_environment_view wfΣ declarations translated) as view.
      pose proof(nested_template_environment_view_universes Σ container.(ind_universes) declarations view) as source_view.
+     assert(open_length:#|nested_open_arguments container nrec actual|=#|smash_context [] container.(ind_params)|).
+     { rw nested_open_arguments_length; [exact bounded|rw actual_arity (nested_declared_inductive_arity (wfΣ:=wfΣ) _ _ _ _ declared) -parameters; cbn; lia|].
+       now rw smash_context_length -parameters. }
+     assert(open_saturated:forallb(nested_head_saturated signature)(nested_open_arguments container nrec actual))
+       by now apply nested_open_arguments_saturated.
+     assert(open_closed:forallb(closedn #|Γ ,,, nested_open_context u container nrec actual|)(nested_open_arguments container nrec actual)).
+     { rw app_context_length (nested_open_context_length u container nrec actual parameters).
+       now apply nested_open_arguments_closed. }
+     assert(open_depth:#|Γ ,,, nested_open_context u container nrec actual|=(rawmd.(Ast.Env.ind_npars)-nrec+#|Γ|)%nat).
+     { rw app_context_length (nested_open_context_length u container nrec actual parameters) npars. reflexivity. }
+     assert(open_flags:nested_template_open_flags declarations u rawmd nrec (firstn rawmd.(Ast.Env.ind_npars) args) (nested_rec_flags Σ Γ)=
+       nested_rec_flags Σ (Γ ,,, nested_open_context u container nrec actual)).
+     { rw nested_template_open_flags_firstn; [rw npars; exact bounded|].
+       rw -arguments (nested_template_open_flags_agree declarations Σ (nested_declared_agree_translated Σ declarations translated) rawmd container u nrec actual Γ params npars).
+       reflexivity. }
+     assert(open_erased:map trans (nested_open_arguments container nrec actual)=
+       nested_template_open_arguments rawmd nrec (firstn rawmd.(Ast.Env.ind_npars) args)).
+     { rw nested_template_open_arguments_firstn; [rw npars; exact bounded|].
+       rw -arguments (nested_template_open_arguments_trans rawmd container nrec actual npars). reflexivity. }
      assert(interpreted:∥ All (fun cd => ∑ abstracted,
        comparison_abstract_nested_constructor (cumulSpec0 typing) (Σ.1,container.(ind_universes)) (mkInd name 0) (mkInd marker 0) (abstract_ind_instance container) nrec
          (firstn nrec (to_extended_list (smash_context [] container.(ind_params))))
          (smash_context [] container.(ind_params)) (nested_constructor_source name container body cd) abstracted *
-       comparison_positive_container (cumulSpec0 typing) Σ kn md ((mkInd marker 0,u)::heads) Γ (mkInd marker 0) u
-         (nested_constructor_instance u (firstn container.(ind_npars) actual) abstracted)) body.(ind_ctors) ∥).
+       comparison_positive_container (cumulSpec0 typing) Σ kn md ((mkInd marker 0,u)::heads) (Γ ,,, nested_open_context u container nrec actual) (mkInd marker 0) u
+         (nested_constructor_instance u (nested_open_arguments container nrec actual) abstracted)) body.(ind_ctors) ∥).
      { revert source_order source_types.
        generalize body.(ind_ctors) as constructors.
        revert fields.
@@ -1708,11 +1731,11 @@ Proof.
            map (fun c=>nested_template_source (mkInd name 0) rawmd (trans_constructor_body name 1 #|container.(ind_params)| (abstract_ind_instance container) c)) constructors) in order. injection order as source_equal tail_equal.
          destruct(nested_all_uncons typed_sources) as [[T typed] typed_tail].
          pose proof abstracts as original. rw source_equal in original.
-         destruct(nested_typed_instantiated_field_reflect signature name container body cd rawmd marker nrec raw_abstracted u actual (Γ:context) T
-           (nested_symbolic_models valid) block parameters owner_count marker_missing length_actual actual_saturated closed_arguments typed original)
+         destruct(nested_typed_instantiated_field_reflect signature name container body cd rawmd marker nrec raw_abstracted u (nested_open_arguments container nrec actual) (Γ ,,, nested_open_context u container nrec actual) T
+           (nested_symbolic_models valid) block parameters owner_count marker_missing open_length open_saturated open_closed typed original)
            as [[abstracted [[[[abstraction field_erased] field_closed] field_sat] field_shape]]].
-         rw arguments in field_erased.
-         destruct(nested_typed_raw_container_reflect _ _ _ _ _ _ _ child Γ _ target_signature eq_refl eq_refl field_erased field_closed field_sat extended target_active field_shape) as [positive].
+         rw open_erased in field_erased.
+         destruct(nested_typed_raw_container_reflect _ _ _ _ _ _ _ child (Γ ,,, nested_open_context u container nrec actual) _ target_signature open_depth open_flags field_erased field_closed field_sat extended target_active field_shape) as [positive].
          destruct(traverse sources remaining constructors tail_equal typed_tail) as [tail].
          apply sq. constructor; [exists abstracted;split;assumption|exact tail]. }
      destruct interpreted as [interpreted]. apply sq.

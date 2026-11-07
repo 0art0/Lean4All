@@ -307,7 +307,12 @@ Nested openings are additionally gated by the paper's `rc_notin` condition:
 requests carry the recursiveness flags of the enclosing binders (`rec`), an
 opening `tInd ind u args` is refused when it mentions a recursive binder
 (`nested_template_capture_free`), and `TemplateNestedPositivityChecker.v` (section `TemplateNestedPositivityCaptureBridge`)
-relates the executable flags to the specification's `nested_rec_flags`.
+relates the executable flags to the specification's `nested_rec_flags`. A binder is
+recursive when its type mentions an undeclared name or an earlier recursive
+binder (dependency closure, `nested_template_binder_flag`,
+`nested_template_rec_flags_ext`; the paper's formal rule and the PLDI artifact
+lack this closure). Regression: `nested_capture_dependent` /
+`nested_capture_control` in `TemplateNestedKernelTests.v`.
 
 `TemplateNestedPositivityChecker.v` (section `TemplateNestedPositivity`) implements the container criterion on named,
 checked Template types. Its argument, constructor and block entry points return
@@ -321,6 +326,18 @@ actual substitution, and checks instantiated index domains and definitions after
 eliminating parameter lets. It rejects contravariant fields, hidden nonuniform
 recursion, recursive index values, and equality at the recursive carrier. Foreign
 mutual containers remain excluded; ordinary mutual recursion remains available.
+
+Opening a container instantiates only the uniform prefix (`nrec` parameters)
+of its constructors; the remaining nonuniform parameters are pushed as
+abstract binders of the opened request (`nested_template_open_context`,
+depth `npars - nrec + depth`), mirroring the specification's
+`nested_open_context`/`nested_open_arguments`. Substituting the actual
+nonuniform arguments accepted an inconsistent declaration
+(`TemplateNestedNonuniformCounterexample.v`); the public kernel and the typed
+block checker now reject it (`nested_nonuniform_bad` in
+`TemplateNestedKernelTests.v`), while a container whose nonuniform data
+parameter changes recursively stays accepted
+(`nested_nonuniform_safe_environment`).
 
 The raw worker's untyped entry point and its Rocq execution tests have been
 removed; only the typed worker (`TemplateNestedPositivityTypedChecker.v` (section `TemplateNestedPositivityTypedExhaustive`)) is

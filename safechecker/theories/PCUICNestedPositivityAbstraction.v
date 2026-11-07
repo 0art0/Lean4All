@@ -131,8 +131,8 @@ Theorem nested_positive_argument_one_marker heads Γ ind u args container body n
      (firstn nrec (to_extended_list (smash_context [] container.(ind_params))))
      (smash_context [] container.(ind_params))
      (nested_constructor_source ind.(inductive_mind) container body cd) abstracted *
-   nested_positive_container Σ kn md ((mkInd selected 0,u)::heads) Γ (mkInd selected 0) u
-     (nested_constructor_instance u (firstn container.(ind_npars) args) abstracted)) body.(ind_ctors) ->
+   nested_positive_container Σ kn md ((mkInd selected 0,u)::heads) (Γ ,,, nested_open_context u container nrec args) (mkInd selected 0) u
+     (nested_constructor_instance u (nested_open_arguments container nrec args) abstracted)) body.(ind_ctors) ->
  nested_positive_argument Σ kn md heads Γ (tInd ind u args).
 Proof.
  intros declared bodies independent index foreign npars prefix arity absent closed captures missing current active actuals fields.
@@ -153,6 +153,9 @@ Proof.
  { rewrite length_firstn, smash_context_length, <- npars.
    pose proof (nested_declared_inductive_arity (wfΣ:=wfΣ) ind.(inductive_mind) ind.(inductive_ind) container body declared) as dimensions.
    apply Nat.min_l. rewrite arity, dimensions, <- npars. cbn. lia. }
+ assert (open_length : #|nested_open_arguments container nrec args| = #|smash_context [] container.(ind_params)|).
+ { rewrite nested_open_arguments_length, smash_context_length, <- npars; [reflexivity|exact prefix|].
+   revert length_actual. rewrite length_firstn, smash_context_length, <- npars. lia. }
  assert (declared_zero : declared_inductive Σ (mkInd ind.(inductive_mind) 0) container body).
  { destruct ind as [owner idx]; cbn in index; subst idx; exact declared. }
  pose proof (nested_declared_body_sources_typed (wfΣ:=wfΣ) ind.(inductive_mind) container body declared_zero) as sources.
@@ -165,11 +168,12 @@ Proof.
  rewrite formal in abstracts |- *.
  eapply nested_fresh_constructor_field_choice with (left:=selected) (abstracted:=abstracted); try eassumption.
  - eapply (typing_undeclared_inductive_absent (Σ:=(Σ.1,container.(ind_universes)))); eassumption.
- - now apply All_firstn.
- - now apply All_firstn.
- - rewrite length_actual. exact (subject_closed (Σ:=(Σ.1,container.(ind_universes))) (wfΣ:=wfΣ) typed).
+ - now apply nested_open_arguments_no_ind_occ.
+ - now apply nested_open_arguments_no_ind_occ.
+ - rewrite open_length. exact (subject_closed (Σ:=(Σ.1,container.(ind_universes))) (wfΣ:=wfΣ) typed).
  - change (is_true (forallb (closedn #|Γ|) args)) in closed.
-   apply All_forallb, All_firstn, forallb_All; exact closed.
+   rewrite app_context_length, (nested_open_context_length u container nrec args npars).
+   apply nested_open_arguments_closed. exact closed.
 Qed.
 End SelectedMarker.
 
@@ -296,8 +300,8 @@ Theorem comparison_positive_argument_one_marker heads Γ ind u args container bo
      (firstn nrec (to_extended_list (smash_context [] container.(ind_params))))
      (smash_context [] container.(ind_params))
      (nested_constructor_source ind.(inductive_mind) container body cd) abstracted *
-   comparison_positive_container cmp Σ kn md ((mkInd selected 0,u)::heads) Γ (mkInd selected 0) u
-     (nested_constructor_instance u (firstn container.(ind_npars) args) abstracted)) body.(ind_ctors) ->
+   comparison_positive_container cmp Σ kn md ((mkInd selected 0,u)::heads) (Γ ,,, nested_open_context u container nrec args) (mkInd selected 0) u
+     (nested_constructor_instance u (nested_open_arguments container nrec args) abstracted)) body.(ind_ctors) ->
  comparison_positive_argument cmp Σ kn md heads Γ (tInd ind u args).
 Proof.
  intros declared bodies independent index foreign npars prefix arity absent closed captures missing current active actuals fields.
@@ -318,6 +322,9 @@ Proof.
  { rewrite length_firstn, smash_context_length, <- npars.
    pose proof (nested_declared_inductive_arity (wfΣ:=wfΣ) ind.(inductive_mind) ind.(inductive_ind) container body declared) as dimensions.
    apply Nat.min_l. rewrite arity, dimensions, <- npars. cbn. lia. }
+ assert (open_length : #|nested_open_arguments container nrec args| = #|smash_context [] container.(ind_params)|).
+ { rewrite nested_open_arguments_length, smash_context_length, <- npars; [reflexivity|exact prefix|].
+   revert length_actual. rewrite length_firstn, smash_context_length, <- npars. lia. }
  assert (declared_zero : declared_inductive Σ (mkInd ind.(inductive_mind) 0) container body).
  { destruct ind as [owner idx]; cbn in index; subst idx; exact declared. }
  pose proof (nested_declared_body_sources_typed (wfΣ:=wfΣ) ind.(inductive_mind) container body declared_zero) as sources.
@@ -330,11 +337,12 @@ Proof.
  rewrite formal in abstracts |- *.
  eapply comparison_fresh_constructor_field_choice with (left:=selected) (abstracted:=abstracted); try eassumption.
  - eapply (typing_undeclared_inductive_absent (Σ:=(Σ.1,container.(ind_universes)))); eassumption.
- - now apply All_firstn.
- - now apply All_firstn.
- - rewrite length_actual. exact (subject_closed (Σ:=(Σ.1,container.(ind_universes))) (wfΣ:=wfΣ) typed).
+ - now apply nested_open_arguments_no_ind_occ.
+ - now apply nested_open_arguments_no_ind_occ.
+ - rewrite open_length. exact (subject_closed (Σ:=(Σ.1,container.(ind_universes))) (wfΣ:=wfΣ) typed).
  - change (is_true (forallb (closedn #|Γ|) args)) in closed.
-   apply All_forallb, All_firstn, forallb_All; exact closed.
+   rewrite app_context_length, (nested_open_context_length u container nrec args npars).
+   apply nested_open_arguments_closed. exact closed.
 Qed.
 End SelectedMarker.
 

@@ -1045,8 +1045,8 @@ Module NestedUniformParameters
             (smash_context [] container.(ind_params))
             (nested_constructor_source ind.(inductive_mind) container body cd)
             (fun abstracted => comparison_positive_container cmp Σ kn md
-              ((marker, u) :: heads) Γ marker u
-              (nested_constructor_instance u (firstn container.(ind_npars) args) abstracted)))
+              ((marker, u) :: heads) (Γ ,,, nested_open_context u container nrec args) marker u
+              (nested_constructor_instance u (nested_open_arguments container nrec args) abstracted)))
             body.(ind_ctors)) ->
         comparison_positive_argument cmp Σ kn md heads Γ (tInd ind u args).
     Proof.

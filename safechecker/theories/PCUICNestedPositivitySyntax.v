@@ -15,6 +15,7 @@ From MetaRocq.PCUIC Require PCUICSize PCUICCases PCUICPositivityReduction PCUICA
 From Stdlib Require ssreflect ssrbool.
 From MetaRocq.SafeChecker Require PCUICConstructorType.
 From MetaRocq.PCUIC.Conversion Require PCUICNormalFormEquality PCUICNormalSyntax PCUICDeepNormal PCUICDeepNormalDeterminism.
+From MetaRocq.PCUIC.Conversion Require PCUICInstConv.
 From MetaRocq.PCUIC.Typing Require PCUICCompletion PCUICWeakeningEnvTyp.
 From Equations Require Equations.
 Local Open Scope type_scope.
@@ -2359,4 +2360,279 @@ Proof.
  eapply(nested_checked_constructor_source_sorted(Σ:=(Σ.1,md.(ind_universes)))
    (wfΣ:=wfΣ)kn md body cd s mind);[|exact checked].
  intro empty. pose proof at_body as present. rw empty in present. discriminate.
+Qed.
+
+(** * Opened nonuniform parameters
+
+    Facts about [nested_open_arguments] and [nested_open_context]: opening a
+    container substitutes its uniform prefix and keeps the remaining
+    parameters as variables of the opened context. *)
+Lemma nested_open_arguments_length container nrec args :
+ nrec <= container.(ind_npars) -> container.(ind_npars) <= #|args| ->
+ #|nested_open_arguments container nrec args| = container.(ind_npars).
+Proof.
+ intros prefix count. unfold nested_open_arguments.
+ rw length_app !length_map length_firstn List.length_rev length_seq. lia.
+Qed.
+
+Lemma nested_open_context_length u container nrec args :
+ container.(ind_npars) = context_assumptions container.(ind_params) ->
+ #|nested_open_context u container nrec args| = container.(ind_npars) - nrec.
+Proof.
+ intro parameters. unfold nested_open_context.
+ rw subst_context_length length_map length_firstn smash_context_length. cbn. lia.
+Qed.
+
+Lemma nested_open_arguments_closed container nrec args n :
+ forallb (closedn n) args ->
+ forallb (closedn (container.(ind_npars) - nrec + n)) (nested_open_arguments container nrec args).
+Proof.
+ intro closed. unfold nested_open_arguments. rw forallb_app. apply andb_true_intro. split.
+ - rw forallb_map. apply forallb_All in closed. apply (All_firstn (n:=nrec)) in closed.
+   apply All_forallb. eapply All_impl; [exact closed|]. intros t closed_t.
+   rw Nat.add_comm. now apply closedn_lift.
+ - rw forallb_map. apply All_forallb, In_All. intros i member.
+   apply in_rev, in_seq in member. cbn. apply Nat.ltb_lt. lia.
+Qed.
+
+Lemma nested_open_arguments_no_ind_occ name container nrec args :
+ All (fun t => Box (no_ind_occ name t)) args ->
+ All (fun t => Box (no_ind_occ name t)) (nested_open_arguments container nrec args).
+Proof.
+ intro absent. unfold nested_open_arguments. apply All_app_inv.
+ - apply All_map. apply (All_firstn (n:=nrec)) in absent.
+   eapply All_impl; [exact absent|]. intros t [h]. constructor. now rw no_ind_occ_lift.
+ - apply All_map, In_All. intros i _. now constructor.
+Qed.
+
+Lemma nested_open_arguments_saturated signature container nrec args :
+ forallb (nested_head_saturated signature) args ->
+ forallb (nested_head_saturated signature) (nested_open_arguments container nrec args).
+Proof.
+ intro saturated. unfold nested_open_arguments. rw forallb_app. apply andb_true_intro. split.
+ - rw forallb_map. apply forallb_All in saturated. apply (All_firstn (n:=nrec)) in saturated.
+   apply All_forallb. eapply All_impl; [exact saturated|]. intros t h. now rw nested_head_saturated_lift.
+ - rw forallb_map. apply All_forallb, In_All. intros i _. reflexivity.
+Qed.
+
+Lemma nested_open_arguments_annotations container nrec args args'
+ (same : map annotation_skeleton (firstn nrec args) = map annotation_skeleton (firstn nrec args')) :
+ map annotation_skeleton (nested_open_arguments container nrec args) =
+ map annotation_skeleton (nested_open_arguments container nrec args').
+Proof.
+ unfold nested_open_arguments. rw !map_app. apply (f_equal2 (@app _)); [|reflexivity].
+ transitivity (map (lift0 (ind_npars container - nrec)) (map annotation_skeleton (firstn nrec args))).
+ - rw map_map map_map. apply map_ext => t. apply annotation_skeleton_lift.
+ - rw same map_map map_map. apply map_ext => t. symmetry. apply annotation_skeleton_lift.
+Qed.
+
+Lemma all_ind_occ_lift P t n k :
+  all_ind_occ P (lift n k t) = all_ind_occ P t.
+Proof.
+  induction t in n, k |- * using term_forall_list_ind;
+    cbn in *; autorewrite with map;
+    unfold test_predicate, test_branch, test_def in *;
+    solve_all; try easy.
+  - unfold map_predicate_k, map_branch_k. cbn.
+    autorewrite with map. rw IHt b. repeat (f_equal; solve_all).
+  - unfold map_def, test_def. cbn. repeat (f_equal; solve_all).
+  - unfold map_def, test_def. cbn. repeat (f_equal; solve_all).
+Qed.
+
+(** [all_ind_occ] of a substitution instance only depends on the
+    [all_ind_occ] values of the substituted terms. *)
+Lemma all_ind_occ_subst_congr P σ τ k t
+    (values : map (all_ind_occ P) σ = map (all_ind_occ P) τ) :
+  all_ind_occ P (subst σ k t) = all_ind_occ P (subst τ k t).
+Proof.
+  induction t in k |- * using term_forall_list_ind;
+    cbn in *; autorewrite with map;
+    unfold test_predicate, test_branch, test_def in *;
+    solve_all; try easy.
+  - destruct (Nat.leb k n); [|reflexivity].
+    pose proof (f_equal (fun l => nth_error l (n - k)) values) as at_index. cbn in at_index.
+    rw !nth_error_map in at_index.
+    pose proof (f_equal (@List.length bool) values) as counts. rw !length_map in counts.
+    destruct (nth_error σ (n - k)) as [a|] eqn:ea; destruct (nth_error τ (n - k)) as [b|] eqn:eb;
+      cbn in at_index; try discriminate.
+    + injection at_index as same. now rw !all_ind_occ_lift.
+    + apply nth_error_None in ea, eb. rw counts. reflexivity.
+  - unfold map_predicate_k, map_branch_k. cbn.
+    autorewrite with map. rw IHt b. repeat (f_equal; solve_all).
+  - unfold map_def, test_def. cbn. repeat (f_equal; solve_all).
+  - unfold map_def, test_def. cbn. repeat (f_equal; solve_all).
+Qed.
+
+(** Flags of a context extension, computed from the flags of the context
+    being extended (innermost binder first). *)
+Fixpoint nested_rec_flags_ext Σ (flags : list bool) (Δ : context) : list bool :=
+ match Δ with
+ | [] => flags
+ | d :: Δ => let fs := nested_rec_flags_ext Σ flags Δ in nested_rec_flag Σ fs d :: fs
+ end.
+
+Lemma nested_rec_flags_ext_nil Σ Δ : nested_rec_flags_ext Σ [] Δ = nested_rec_flags Σ Δ.
+Proof. induction Δ as [|d Δ ih]; cbn; [reflexivity|]. now rewrite ih. Qed.
+
+Lemma nested_rec_flags_app Σ Γ Δ :
+ nested_rec_flags Σ (Γ ,,, Δ) = nested_rec_flags_ext Σ (nested_rec_flags Σ Γ) Δ.
+Proof. unfold app_context. induction Δ as [|d Δ ih]; cbn; [reflexivity|]. now rewrite ih. Qed.
+
+Lemma nested_rec_flags_ext_length Σ flags Δ : #|nested_rec_flags_ext Σ flags Δ| = (#|Δ| + #|flags|)%nat.
+Proof. induction Δ as [|d Δ ih]; cbn; [reflexivity|]. now rewrite ih. Qed.
+
+Lemma nested_capture_free_flags_noccur_congr flags k t t'
+ (same : forall k n, noccur_plain k n t = noccur_plain k n t') :
+ nested_capture_free_flags flags k t = nested_capture_free_flags flags k t'.
+Proof. induction flags as [|b flags ih] in k |- *; cbn; [reflexivity|]. now rw same ih. Qed.
+
+(** Two declarations get the same flag over the same earlier flags when
+    their types (and bodies) agree on undeclared names and free variables. *)
+Definition nested_decl_flag_equiv Σ (d d' : context_decl) : Prop :=
+ all_ind_occ (nested_declared Σ) d.(decl_type) = all_ind_occ (nested_declared Σ) d'.(decl_type) /\
+ (forall k n, noccur_plain k n d.(decl_type) = noccur_plain k n d'.(decl_type)) /\
+ match d.(decl_body), d'.(decl_body) with
+ | None, None => True
+ | Some b, Some b' => all_ind_occ (nested_declared Σ) b = all_ind_occ (nested_declared Σ) b' /\
+   (forall k n, noccur_plain k n b = noccur_plain k n b')
+ | _, _ => False
+ end.
+
+Lemma nested_rec_flag_congr Σ flags d d' (same : nested_decl_flag_equiv Σ d d') :
+ nested_rec_flag Σ flags d = nested_rec_flag Σ flags d'.
+Proof.
+ destruct same as [occ [noc body]]. unfold nested_rec_flag, nested_recursive_decl.
+ rw occ (nested_capture_free_flags_noccur_congr flags 0 _ _ noc).
+ destruct (decl_body d), (decl_body d'); try contradiction; [|reflexivity].
+ destruct body as [bocc bnoc]. now rw bocc (nested_capture_free_flags_noccur_congr flags 0 _ _ bnoc).
+Qed.
+
+Lemma nested_rec_flags_ext_congr Σ flags Δ Δ' (same : All2 (nested_decl_flag_equiv Σ) Δ Δ') :
+ nested_rec_flags_ext Σ flags Δ = nested_rec_flags_ext Σ flags Δ'.
+Proof.
+ induction same as [|d d' Δ Δ' here _ ih]; cbn; [reflexivity|].
+ rewrite ih. f_equal. now apply nested_rec_flag_congr.
+Qed.
+
+Lemma nested_rec_flags_congr Σ Δ Δ' (same : All2 (nested_decl_flag_equiv Σ) Δ Δ') :
+ nested_rec_flags Σ Δ = nested_rec_flags Σ Δ'.
+Proof. rw -!nested_rec_flags_ext_nil. now apply nested_rec_flags_ext_congr. Qed.
+
+Lemma nested_rec_flags_subst_context_annotations Σ flags σ τ k Γ
+ (same : map annotation_skeleton σ = map annotation_skeleton τ) :
+ nested_rec_flags_ext Σ flags (subst_context σ k Γ) = nested_rec_flags_ext Σ flags (subst_context τ k Γ).
+Proof.
+ apply nested_rec_flags_ext_congr.
+ induction Γ as [|d Γ ih]; [constructor|]. rewrite !subst_context_snoc. constructor; [|exact ih].
+ assert (h : forall t, same_computational_annotations (subst σ (#|Γ| + k)%nat t) (subst τ (#|Γ| + k)%nat t)).
+ { intro t. apply same_annotations_subst; [exact same|reflexivity]. }
+ destruct d as [na b A s]. destruct b as [b|]; cbn.
+ all: unfold subst_decl, map_decl, nested_decl_flag_equiv; cbn.
+ - split; [apply same_annotations_all_occ, h|split; [intros; apply same_annotations_noccur, h|]].
+   split; [apply same_annotations_all_occ, h|intros; apply same_annotations_noccur, h].
+ - split; [apply same_annotations_all_occ, h|split; [intros; apply same_annotations_noccur, h|trivial]].
+Qed.
+
+Lemma nested_open_flags_annotations Σ flags u container nrec args args'
+ (same : map annotation_skeleton (firstn nrec args) = map annotation_skeleton (firstn nrec args')) :
+ nested_rec_flags_ext Σ flags (nested_open_context u container nrec args) =
+ nested_rec_flags_ext Σ flags (nested_open_context u container nrec args').
+Proof.
+ unfold nested_open_context. apply nested_rec_flags_subst_context_annotations. rw !map_rev same. reflexivity.
+Qed.
+
+(** Free variables ignore inductive names. *)
+Lemma nested_map_names_subst_noccur f σ j t k n :
+ noccur_plain k n (subst (map (nested_map_names f) σ) j t) = noccur_plain k n (subst σ j t).
+Proof.
+ set (c := fun _ : kername => (MPfile [], ""%bs)).
+ rw -(nested_map_names_noccur c (subst (map (nested_map_names f) σ) j t))
+   -(nested_map_names_noccur c (subst σ j t)) !nested_map_names_subst map_map.
+ do 2 f_equal. apply map_ext => a. rw nested_map_names_compose. now apply nested_map_names_ext.
+Qed.
+
+Lemma nested_rec_flags_subst_context_names Σ flags f σ k Γ
+ (values : forall t, all_ind_occ (nested_declared Σ) (nested_map_names f t) = all_ind_occ (nested_declared Σ) t) :
+ nested_rec_flags_ext Σ flags (subst_context (map (nested_map_names f) σ) k Γ) =
+ nested_rec_flags_ext Σ flags (subst_context σ k Γ).
+Proof.
+ apply nested_rec_flags_ext_congr.
+ assert (vals : map (all_ind_occ (nested_declared Σ)) (map (nested_map_names f) σ) = map (all_ind_occ (nested_declared Σ)) σ).
+ { rewrite map_map. apply map_ext => t. apply values. }
+ induction Γ as [|d Γ ih]; [constructor|]. rewrite !subst_context_snoc. constructor; [|exact ih].
+ destruct d as [na b A s]. destruct b as [b|]; cbn.
+ all: unfold subst_decl, map_decl, nested_decl_flag_equiv; cbn.
+ - split; [now apply all_ind_occ_subst_congr|split; [intros; apply nested_map_names_subst_noccur|]].
+   split; [now apply all_ind_occ_subst_congr|intros; apply nested_map_names_subst_noccur].
+ - split; [now apply all_ind_occ_subst_congr|split; [intros; apply nested_map_names_subst_noccur|trivial]].
+Qed.
+
+Lemma nested_open_arguments_map_names f container nrec args :
+ nested_open_arguments container nrec (map (nested_map_names f) args) =
+ map (nested_map_names f) (nested_open_arguments container nrec args).
+Proof.
+ unfold nested_open_arguments. rw map_app firstn_map !map_map. apply (f_equal2 (@app _)).
+ - apply map_ext => t. symmetry. apply nested_map_names_lift.
+ - apply map_ext => i. reflexivity.
+Qed.
+
+Lemma nested_open_arguments_firstn container nrec n args :
+ nrec <= n ->
+ nested_open_arguments container nrec (firstn n args) = nested_open_arguments container nrec args.
+Proof.
+ intro le. unfold nested_open_arguments. rw firstn_firstn. now replace (Nat.min nrec n) with nrec by lia.
+Qed.
+
+Lemma nested_open_context_firstn u container nrec n args :
+ nrec <= n ->
+ nested_open_context u container nrec (firstn n args) = nested_open_context u container nrec args.
+Proof.
+ intro le. unfold nested_open_context. rw firstn_firstn. now replace (Nat.min nrec n) with nrec by lia.
+Qed.
+
+Lemma nested_open_arguments_map f container nrec args
+ (lifted : forall t, f (lift0 (container.(ind_npars) - nrec) t) = lift0 (container.(ind_npars) - nrec) (f t))
+ (variables : forall i, f (tRel i) = tRel i) :
+ map f (nested_open_arguments container nrec args) = nested_open_arguments container nrec (map f args).
+Proof.
+ unfold nested_open_arguments. rw map_app firstn_map !map_map. apply (f_equal2 (@app _)).
+ - apply map_ext => t. apply lifted.
+ - apply map_ext => i. apply variables.
+Qed.
+
+Lemma nested_idsn_seq n : PCUICSigmaCalculus.idsn n = map tRel (seq 0 n).
+Proof.
+ induction n as [|n ih]; [reflexivity|].
+ cbn [PCUICSigmaCalculus.idsn]. rw ih seq_S map_app. reflexivity.
+Qed.
+
+Lemma nested_open_arguments_subst container nrec args x
+ (bounded : nrec <= container.(ind_npars)) (enough : nrec <= #|args|)
+ (closed : closedn container.(ind_npars) x) :
+ subst (List.rev (nested_open_arguments container nrec args)) 0 x =
+ subst (List.rev (firstn nrec args)) (container.(ind_npars) - nrec) x.
+Proof.
+ set (k := container.(ind_npars) - nrec).
+ have len : #|firstn nrec args| = nrec by rw length_firstn; lia.
+ assert (shape : List.rev (nested_open_arguments container nrec args) =
+   PCUICSigmaCalculus.idsn k ++ map (lift0 k) (List.rev (firstn nrec args))).
+ { unfold nested_open_arguments. fold k. rw rev_app_distr nested_idsn_seq.
+   f_equal; [now rw -map_rev rev_involutive|now rw map_rev]. }
+ rw !PCUICSigmaCalculus.subst_inst. eapply PCUICInstConv.inst_ext_closed; [|exact closed].
+ intros i lt.
+ rw PCUICSigmaCalculus.Upn_0 shape.
+ rw PCUICSigmaCalculus.Upn_subst_consn_lt; [rw List.length_rev len; lia|].
+ destruct (Nat.lt_ge_cases i k) as [small|large].
+ - rw !PCUICSigmaCalculus.subst_consn_lt; try (rw ?length_app PCUICSigmaCalculus.idsn_length; lia).
+   unfold PCUICSigmaCalculus.subst_fn.
+   rw nth_error_app_lt; [rw PCUICSigmaCalculus.idsn_length; lia|].
+   now rw (PCUICSigmaCalculus.idsn_lt small).
+ - rw (PCUICSigmaCalculus.subst_consn_ge (l:=PCUICSigmaCalculus.idsn k)); [rw PCUICSigmaCalculus.idsn_length; lia|].
+   rw PCUICSigmaCalculus.subst_consn_lt; [rw length_app PCUICSigmaCalculus.idsn_length length_map List.length_rev len; lia|].
+   unfold PCUICSigmaCalculus.subst_fn, PCUICSigmaCalculus.subst_compose.
+   rw nth_error_app_ge; [rw PCUICSigmaCalculus.idsn_length; lia|].
+   rw PCUICSigmaCalculus.idsn_length nth_error_map.
+   destruct (nth_error (List.rev (firstn nrec args)) (i - k)) as [t|] eqn:found.
+   + cbn. now rw PCUICInstConv.lift0_inst.
+   + apply nth_error_None in found. rw List.length_rev len in found. lia.
 Qed.
