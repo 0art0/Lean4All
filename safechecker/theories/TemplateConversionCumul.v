@@ -43,9 +43,11 @@ Definition cumul_prod_plan na D plan :=
   | _ => cumul_prod na D plan
   end.
 
+(** Both types live in one context.  Under products the codomains are
+    compared under the expected binder: the inferred codomain is well typed
+    there too, since the domains are related by a chain. *)
 Record template_cumul_request := cumul_types {
-  cumul_left_context : E.context;
-  cumul_right_context : E.context;
+  cumul_context : E.context;
   cumul_left : T.term;
   cumul_right : T.term
 }.
@@ -58,9 +60,22 @@ Context (universes : template_universe_comparison)
   (run : forall q, partial (template_split_response q)).
 
 (** The conversion of two types, as in [infer_template_conversion_with]. *)
-Definition template_cumul_conv Γ Δ B A : partial (option bool) :=
+Definition template_cumul_conv Γ B A : partial (option bool) :=
   run (split_compare Γ (T.tSort Sort.type0) (Sort.super Sort.type0)
-    Δ (T.tSort Sort.type0) (Sort.super Sort.type0) B A).
+    Γ (T.tSort Sort.type0) (Sort.super Sort.type0) B A).
+
+(** The heads of the two types as the comparison distinguishes them. *)
+Variant template_cumul_heads_view :=
+| cumul_heads_sorts (b a : sort)
+| cumul_heads_prods (na : aname) (D B' : T.term) (na' : aname) (D' A' : T.term)
+| cumul_heads_other.
+
+Definition template_cumul_heads HB HA :=
+  match HB, HA with
+  | T.tSort b, T.tSort a => cumul_heads_sorts b a
+  | T.tProd na D B', T.tProd na' D' A' => cumul_heads_prods na D B' na' D' A'
+  | _, _ => cumul_heads_other
+  end.
 
 Definition cumul_accept (answer : option bool) plan : option (option template_cumul_plan) :=
   match answer with
@@ -69,20 +84,20 @@ Definition cumul_accept (answer : option bool) plan : option (option template_cu
   | None => None
   end.
 
-(** [B] is the inferred type, in [Γ]; [A] is the expected type, in [Δ]. *)
+(** [B] is the inferred type and [A] the expected type. *)
 Definition template_cumul_step (q : template_cumul_request) :
     orec template_cumul_request template_cumul_response (template_cumul_response q) :=
-  let '(cumul_types Γ Δ B A) := q in
+  let '(cumul_types Γ B A) := q in
   orec_bind (o_lift (run (split_local (request_whnf Γ B)))) (fun hB =>
   match hB with
   | None => o_ret None
   | Some HB =>
-  orec_bind (o_lift (run (split_local (request_whnf Δ A)))) (fun hA =>
+  orec_bind (o_lift (run (split_local (request_whnf Γ A)))) (fun hA =>
   match hA with
   | None => o_ret None
   | Some HA =>
-  match HB, HA with
-  | T.tSort b, T.tSort a =>
+  match template_cumul_heads HB HA with
+  | cumul_heads_sorts b a =>
       match universes.(template_sort_compare) b a with
       | Some true => o_ret (Some (Some cumul_conv))
       | Some false =>
@@ -93,12 +108,12 @@ Definition template_cumul_step (q : template_cumul_request) :
             end)
       | None => o_ret None
       end
-  | T.tProd na D B', T.tProd na' D' A' =>
+  | cumul_heads_prods na D B' na' D' A' =>
       if eqb na.(binder_relevance) na'.(binder_relevance) then
-        orec_bind (o_lift (template_cumul_conv Γ Δ D D')) (fun domains =>
+        orec_bind (o_lift (template_cumul_conv Γ D D')) (fun domains =>
         match domains with
         | Some true =>
-            o_rec (cumul_types (E.vass na D :: Γ) (E.vass na' D' :: Δ) B' A') (fun codomains =>
+            o_rec (cumul_types (E.vass na' D' :: Γ) B' A') (fun codomains =>
             o_ret (match codomains with
               | Some (Some plan) => Some (Some (cumul_prod_plan na' D' plan))
               | other => other
@@ -107,15 +122,15 @@ Definition template_cumul_step (q : template_cumul_request) :
         | None => o_ret None
         end)
       else o_ret (Some None)
-  | _, _ =>
-      orec_bind (o_lift (template_cumul_conv Γ Δ B A)) (fun answer =>
+  | cumul_heads_other =>
+      orec_bind (o_lift (template_cumul_conv Γ B A)) (fun answer =>
       o_ret (cumul_accept answer cumul_conv))
   end
   end)
   end).
 
 Definition template_cumul_with Γ B A : partial (option (option template_cumul_plan)) :=
-  computational_pfix template_cumul_step (cumul_types Γ Γ B A).
+  computational_pfix template_cumul_step (cumul_types Γ B A).
 End Cumul.
 
 (** The comparison up to cumulativity over a split backend. *)
