@@ -228,6 +228,20 @@ Proof.
     simpl. now rw shiftn_add IHt3.
 Qed.
 
+Lemma rename_decompose_prod_assum_up f Γ t :
+    decompose_prod_assum_up (rename_context f Γ) (rename (shiftn #|Γ| f) t)
+    = let '(Γ, t) := decompose_prod_assum_up Γ t in (rename_context f Γ, rename (shiftn #|Γ| f) t).
+Proof.
+  induction t in Γ |- *. all: try reflexivity.
+  - apply IHt.
+  - specialize (IHt2 (Γ ,, vass na sA t1)).
+    rw rename_context_snoc /= in IHt2.
+    simpl. now rw shiftn_add IHt2.
+  - specialize (IHt3 (Γ ,, vdef na sB t1 t2)).
+    rw rename_context_snoc /= in IHt3.
+    simpl. now rw shiftn_add IHt3.
+Qed.
+
 Lemma rename_app_context f Γ Δ :
   rename_context f (Γ ,,, Δ) =
   rename_context f Γ ,,, rename_context (shiftn #|Γ| f) Δ.
@@ -274,10 +288,9 @@ Lemma rename_check_one_fix f (mfix : mfixpoint) d x :
   check_one_fix (map_def (rename f) (rename (shiftn #|mfix| f)) d) = Some x.
 Proof.
   destruct d; simpl.
-  rw rename_strip_up.
-  move: (rename_decompose_prod_assum f [] (strip_up dtype)).
+  move: (rename_decompose_prod_assum_up f [] dtype).
   rw shiftn0. intros ->.
-  destruct decompose_prod_assum.
+  destruct decompose_prod_assum_up.
   rw -(rename_smash_context f []).
   destruct nth_error eqn:hnth => //.
   pose proof (nth_error_Some_length hnth). len in H.
@@ -301,10 +314,9 @@ Lemma rename_check_one_cofix f (mfix : mfixpoint) d x :
   check_one_cofix (map_def (rename f) (rename (shiftn #|mfix| f)) d) = Some x.
 Proof.
   destruct d; simpl.
-  rw rename_strip_up.
-  move: (rename_decompose_prod_assum f [] (strip_up dtype)).
+  move: (rename_decompose_prod_assum_up f [] dtype).
   rw shiftn0. intros ->.
-  destruct decompose_prod_assum.
+  destruct decompose_prod_assum_up.
   (* As in [check_one_fix]: the conclusion is MATCHED, and a renaming leaves a
      node's head inductive and the lifts above it alone. *)
   induction t => /= //.

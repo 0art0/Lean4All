@@ -29,6 +29,7 @@ Local Open Scope type_scope.
 Fixpoint leading_lets (t : term) : nat :=
   match t with
   | tLetIn _ _ _ _ t _ => S (leading_lets t)
+  | tUp _ _ t => S (leading_lets t)
   | _ => 0
   end.
 
@@ -36,6 +37,7 @@ Lemma telescope_binder_subst k t σ j na :
   telescope_binder k t = Some na -> telescope_binder k (subst σ j t) = Some na.
 Proof.
   induction t in k, j |- *; cbn; try discriminate.
+  - apply IHt.
   - destruct k; [trivial|]. apply IHt2.
   - apply IHt3.
 Qed.
@@ -43,29 +45,31 @@ Qed.
 Lemma leading_lets_subst k t σ j na :
   telescope_binder k t = Some na -> leading_lets (subst σ j t) = leading_lets t.
 Proof.
-  induction t in k, j |- *; cbn; try discriminate; [reflexivity|].
-  intro h. now rw (IHt3 _ _ h).
+  induction t in k, j |- *; cbn; try discriminate; try reflexivity.
+  - intro h. now rw (IHt _ _ h).
+  - intro h. now rw (IHt3 _ _ h).
 Qed.
 
 Lemma telescope_binder_assumptions k t :
-  k < context_assumptions (decompose_prod_assum [] t).1 -> ∑ na, telescope_binder k t = Some na.
+  k < context_assumptions (decompose_prod_assum_up [] t).1 -> ∑ na, telescope_binder k t = Some na.
 Proof.
   induction t in k |- *; cbn; try (intros; lia).
-  - rw decompose_prod_assum_ctx. set (r := decompose_prod_assum [] t2) in *.
+  - apply IHt.
+  - rw decompose_prod_assum_up_ctx. set (r := decompose_prod_assum_up [] t2) in *.
     destruct r as [ctx t']. cbn in IHt2 |- *.
     rw /app_context context_assumptions_app /=. intro bound.
     destruct k; [eexists; reflexivity|]. apply IHt2. lia.
-  - rw decompose_prod_assum_ctx. set (r := decompose_prod_assum [] t3) in *.
+  - rw decompose_prod_assum_up_ctx. set (r := decompose_prod_assum_up [] t3) in *.
     destruct r as [ctx t']. cbn in IHt3 |- *.
     rw /app_context context_assumptions_app /=. intro bound.
     apply IHt3. lia.
 Qed.
 
 Lemma check_one_fix_binder d m :
-  check_one_fix d = Some m -> ∑ na, telescope_binder d.(rarg) (strip_up d.(dtype)) = Some na.
+  check_one_fix d = Some m -> ∑ na, telescope_binder d.(rarg) d.(dtype) = Some na.
 Proof.
   destruct d; unfold check_one_fix; cbn.
-  destruct (decompose_prod_assum [] (strip_up dtype)) as [ctx ty] eqn:dec.
+  destruct (decompose_prod_assum_up [] dtype) as [ctx ty] eqn:dec.
   destruct (nth_error (List.rev (smash_context [] ctx)) rarg) as [decl|] eqn:nth; [|discriminate].
   intros _. apply telescope_binder_assumptions. rw dec /=.
   apply nth_error_Some_length in nth. rw List.length_rev smash_context_length /= in nth. lia.
@@ -75,7 +79,7 @@ Qed.
     a product or a local definition, so it has no lift at its root. *)
 Lemma telescope_binder_strip_up k t na :
   telescope_binder k t = Some na -> telescope_binder k (strip_up t) = Some na.
-Proof. now destruct t. Qed.
+Proof. induction t; cbn; auto. Qed.
 
 Lemma map_option_out_selected {A B} (f : A -> option B) l l' i x :
   map_option_out (map f l) = Some l' -> nth_error l i = Some x -> ∑ y, f x = Some y.
@@ -90,7 +94,7 @@ Qed.
 
 Lemma wf_fixpoint_binder {Σ0 : global_env} {mfix idx d} :
   wf_fixpoint Σ0 mfix -> nth_error mfix idx = Some d ->
-  ∑ na, telescope_binder d.(rarg) (strip_up d.(dtype)) = Some na.
+  ∑ na, telescope_binder d.(rarg) d.(dtype) = Some na.
 Proof.
   unfold wf_fixpoint, wf_fixpoint_gen. cbv zeta. move/andP => [_ checks] selected.
   destruct (map_option_out (map check_one_fix mfix)) as [l|] eqn:out; [|discriminate checks].
@@ -134,25 +138,30 @@ Qed.
     unfolding its leading local definitions, to a product exposing it. *)
 Lemma telescope_expose n : forall Γ t S k na,
   leading_lets t = n -> typing Σ Γ t (tSort S) -> telescope_binder k t = Some na ->
-  ∑ na0 sA sB A B, typing Σ Γ (tProd na0 sA sB A B) (tSort S) ×
-    cumulSpec0 typing Σ Γ Conv t (tProd na0 sA sB A B) (tSort S) ×
+  ∑ na0 sA sB A B S', typing Σ Γ (tProd na0 sA sB A B) (tSort S') ×
+    Chain Σ Γ t (tProd na0 sA sB A B) ×
     match k with 0 => na0 = na | S k => telescope_binder k B = Some na end.
 Proof using wfΣ gc pc pst gcc.
   induction n as [|n ih]; intros Γ t S k na lets typed binder.
   - destruct t; cbn in lets, binder; try discriminate.
-    do 5 eexists. split; [exact typed|]. split; [now apply cumul_Refl|].
+    do 6 eexists. split; [exact typed|]. split; [apply chain_nil|].
     destruct k; [now injection binder|exact binder].
-  - destruct t; cbn in lets, binder; try discriminate. injection lets as lets.
+  - destruct t; cbn in lets, binder; try discriminate; injection lets as lets.
+    { destruct (inversion_tUp typed) as (code & target & order).
+      destruct (ih Γ _ _ k na lets code binder)
+        as [pna [psA [psB [pA [pB [pS [product [ch shape]]]]]]]].
+      exists pna, psA, psB, pA, pB, pS. split; [exact product|]. split; [|exact shape].
+      exact (chain_lower code target order ch). }
     destruct (annotated_let_inversion typed) as [definition [[sA sorted] body]].
     pose proof (zeta := cumul_zeta typing Σ Γ Conv _ _ _ _ _ _ _ definition body sorted).
     pose proof (zeta' := conv_retarget (wfΣ := wfΣ) zeta typed).
     pose proof (reduct := (cumul_typing wfΣ _ Conv _ _ _ zeta').2).
-    destruct (ih Γ (t3 {0 := t1}) S k na) as [pna [psA [psB [pA [pB [product [conv shape]]]]]]].
+    destruct (ih Γ (t3 {0 := t1}) S k na) as [pna [psA [psB [pA [pB [pS [product [conv shape]]]]]]]].
     + now rw (leading_lets_subst _ _ _ _ _ binder).
     + exact reduct.
     + now apply telescope_binder_subst.
-    + exists pna, psA, psB, pA, pB. split; [exact product|]. split; [|exact shape].
-      eapply cumul_Trans; [exact (wf_local_closed_context (typing_wf_local typed))|exact zeta'|exact conv].
+    + exists pna, psA, psB, pA, pB, pS. split; [exact product|]. split; [|exact shape].
+      exact (chain_cons (S; zeta') conv).
 Qed.
 
 (** The target of a chain is a type when its source is. *)
@@ -198,12 +207,12 @@ Proof using wfΣ hInj hNorm gc pc pst gcc.
   cbn in typed. destruct (annotated_mkApps_head typed) as [V node].
   destruct (annotated_app_inversion node) as [domain_sorting [codomain [function value]]].
   destruct (telescope_expose _ Γ Q S k na eq_refl sorted binder)
-    as [na0 [sA0 [sB0 [A0 [B0 [product [exposed shape]]]]]]].
+    as [na0 [sA0 [sB0 [A0 [B0 [S0 [product [exposed shape]]]]]]]].
   assert (annotation : typing Σ Γ (tProd b.(aa_name) b.(aa_sdom) b.(aa_scod) b.(aa_dom) b.(aa_cod))
     (tSort (Sort.sort_of_product b.(aa_sdom) b.(aa_scod))))
     by (eapply type_Prod; [exact domain_sorting|exact codomain]).
   pose proof (chProd := chain_trans (typing_unique wfΣ Γ f _ _ function head)
-    (chain_snoc chUQ (S; exposed))).
+    (chain_trans chUQ exposed)).
   destruct (chain_product_collapse wfΣ hNorm hInj annotation chProd) as [dch codch].
   destruct (annotated_prod_inversion product) as [prod_dom codB0].
   destruct prod_dom as [_ [s0 [hA0 [[equal0 relevant0]]]]]. cbn in equal0. subst s0.
@@ -225,7 +234,7 @@ Qed.
 
 Theorem fix_argument_relevance {Γ mfix idx args T d a Targ na} :
   typing Σ Γ (mkApps (tFix mfix idx) args) T -> nth_error mfix idx = Some d ->
-  telescope_binder d.(rarg) (strip_up d.(dtype)) = Some na -> nth_error args d.(rarg) = Some a ->
+  telescope_binder d.(rarg) d.(dtype) = Some na -> nth_error args d.(rarg) = Some a ->
   typing Σ Γ a.(aa_arg) Targ ->
   ∑ s, typing Σ Γ Targ (tSort s) × isSortRel s na.(binder_relevance).
 Proof using wfΣ hInj hNorm gc pc pst gcc.
@@ -233,9 +242,8 @@ Proof using wfΣ hInj hNorm gc pc pst gcc.
   destruct (annotated_mkApps_head typed) as [V head].
   destruct (annotated_fix_inversion head) as [d' [s [declared' [at_type [sorted _]]]]].
   rw declared in declared'. injection declared' as <-.
-  destruct (strip_up_chain sorted) as [s' [stripped ch]].
-  exact (spine_binder_relevance args Γ _ _ _ s' _ na a Targ T typed at_type stripped
-    ch binder selected argument).
+  exact (spine_binder_relevance args Γ _ _ _ s _ na a Targ T typed at_type sorted
+    (chain_nil _ _ _) binder selected argument).
 Qed.
 
 Lemma sort_relevance_unique {Γ A s s'} :
@@ -251,7 +259,7 @@ Qed.
 Theorem fix_argument_binder {Γ mfix idx args T d a Targ s} :
   typing Σ Γ (mkApps (tFix mfix idx) args) T -> nth_error mfix idx = Some d ->
   nth_error args d.(rarg) = Some a -> typing Σ Γ a.(aa_arg) Targ -> typing Σ Γ Targ (tSort s) ->
-  ∑ na, (telescope_binder d.(rarg) (strip_up d.(dtype)) = Some na) ×
+  ∑ na, (telescope_binder d.(rarg) d.(dtype) = Some na) ×
     (na.(binder_relevance) = relevance_of_sort s).
 Proof using wfΣ hInj hNorm gc pc pst gcc.
   intros typed declared selected argument sorted.
@@ -273,7 +281,7 @@ Lemma spine_path_argument {Q args k a D} :
   typing Σ Γ Q (tSort S) -> Chain Σ Γ U Q -> typing Σ Γ a.(aa_arg) D.
 Proof using wfΣ hInj hNorm gc pc pst gcc.
   intros path. induction path as [na sa sb X Y c rest|na sa sb X Y c rest k selected A path IH
-    |na sd b X Y R rest k selected A path IH];
+    |na sd b X Y R rest k selected A path IH|s0 s1 X rest k selected A path IH];
     intros Γ f U S T typed head sorted chUQ.
   1,2: cbn in typed; destruct (annotated_mkApps_head typed) as [V node];
     destruct (annotated_app_inversion node) as [domain_sorting [codomain [function value]]];
@@ -294,6 +302,9 @@ Proof using wfΣ hInj hNorm gc pc pst gcc.
     pose proof (zeta' := conv_retarget (wfΣ := wfΣ) zeta sorted).
     pose proof (reduct := (cumul_typing wfΣ _ Conv _ _ _ zeta').2).
     exact (IH Γ f U S T typed head reduct (chain_snoc chUQ (S; zeta'))).
+  - destruct (inversion_tUp sorted) as (code & target & order).
+    exact (IH Γ f U s0 T typed head code
+      (chain_trans chUQ (chain_lower code target order (chain_nil _ _ _)))).
 Qed.
 
 (** The recursive argument of a typed fixpoint application is typed at an
@@ -307,11 +318,10 @@ Proof using wfΣ hInj hNorm gc pc pst gcc.
   destruct (annotated_mkApps_head typed) as [V head].
   destruct (annotated_fix_inversion head) as [d' [s [declared' [at_type [sorted guarded]]]]].
   rw declared in declared'. injection declared' as <-.
-  destruct (strip_up_chain sorted) as [s' [stripped ch]].
   destruct (PCUICNormalComparisonInduction.comparison_wf_fixpoint_argument_path (Σ := Σ)
     guarded declared selected) as [ind [u [D [path [headed _]]]]].
   pose proof (PCUICNormalComparisonInduction.comparison_typing_strip_up (Σ := Σ) wfΣ
-    (spine_path_argument path Γ _ _ _ T typed at_type stripped ch)) as typedD.
+    (spine_path_argument path Γ _ _ _ T typed at_type sorted (chain_nil _ _ _))) as typedD.
   destruct (strip_up D); try discriminate headed.
   do 3 eexists. exact typedD.
 Qed.

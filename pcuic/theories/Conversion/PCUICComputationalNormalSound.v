@@ -1273,6 +1273,28 @@ Proof.
     exists (S n). now econstructor.
 Qed.
 
+(** The same through lifts inside the telescope (TO_REVIEW note 57). *)
+Lemma arity_concl_of_decompose_up A : forall i0 u0,
+  destInd (strip_up (decompose_prod_assum_up [] A).2) = Some (i0, u0) ->
+  ∑ n, arity_concl i0.(inductive_mind) n A.
+Proof.
+  induction A; intros i0 u0 h;
+    try (exact (arity_concl_of_strip_up _ _ _ h)); cbn in h.
+  - (* tUp *)
+    destruct (IHA i0 u0 h) as [n hn].
+    exists (S n). now econstructor.
+  - (* tProd *)
+    rw decompose_prod_assum_up_ctx in h.
+    destruct (decompose_prod_assum_up [] A2) as [ctx' t'] eqn:e. cbn in h.
+    destruct (IHA2 i0 u0 h) as [n hn].
+    exists (S n). now econstructor.
+  - (* tLetIn *)
+    rw decompose_prod_assum_up_ctx in h.
+    destruct (decompose_prod_assum_up [] A3) as [ctx' t'] eqn:e. cbn in h.
+    destruct (IHA3 i0 u0 h) as [n hn].
+    exists (S n). now econstructor.
+Qed.
+
 (** What [wf_cofixpoint] says about one definition of the block: its declared
     type concludes in a family whose block is declared CoFinite. *)
 Lemma wf_cofixpoint_arity {cf : checker_flags} {Σ : global_env_ext}
@@ -1299,12 +1321,11 @@ Proof.
     symmetry. now apply ReflectEq.eqb_eq. }
   (* the conclusion is an applied inductive of that block *)
   unfold check_one_cofix in hone. destruct decl as [na ty bo ra sd]. cbn in hone |- *.
-  destruct (decompose_prod_assum [] (strip_up ty)) as [ctx cl] eqn:ed. cbn in hone.
+  destruct (decompose_prod_assum_up [] ty) as [ctx cl] eqn:ed. cbn in hone.
   destruct (destInd (strip_up cl)) as [[[mind k] u0]|] eqn:ei; try discriminate hone.
   cbn in hone. inversion hone as [ekn]. subst kn.
-  destruct (arity_concl_of_decompose (strip_up ty) (mkInd mind k) u0
-    ltac:(rw ed; exact ei)) as [n0 hn0].
-  destruct (arity_concl_unstrip_up ty n0 hn0) as [n hn'].
+  destruct (arity_concl_of_decompose_up ty (mkInd mind k) u0
+    ltac:(rw ed; exact ei)) as [n hn'].
   (* and its block is declared CoFinite *)
   unfold check_recursivity_kind in hrec.
   destruct (lookup_env Σ mind) as [[|mib]|] eqn:el; try discriminate hrec.

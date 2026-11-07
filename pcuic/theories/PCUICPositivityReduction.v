@@ -51,11 +51,13 @@ Definition fix_spine (t : term) : bool :=
   match fst (decompose_app t) with tFix _ _ => true | _ => false end.
 
 (** Iota with the branch context read off the constructor's declaration. *)
-(** The [k]-th product binder of a type, skipping local definitions. *)
+(** The [k]-th product binder of a type, skipping local definitions and
+    lifts (TO_REVIEW note 57). *)
 Fixpoint telescope_binder (k : nat) (t : term) : option aname :=
   match t with
   | tProd na _ _ _ B => match k with 0 => Some na | S k => telescope_binder k B end
   | tLetIn _ _ _ _ t _ => telescope_binder k t
+  | tUp _ _ A => telescope_binder k A
   | _ => None
   end.
 

@@ -2966,3 +2966,22 @@ check) needs no change. The reduction criterion carries no semantic claim
 (`PCUICPositivitySpecification`), so relaxing it costs nothing; restricting
 the Template soundness lemma to unlifted reducts instead would need a
 hypothesis no caller can supply.
+
+## 57. Recursive-argument checks read the whole telescope through lifts
+
+`check_one_fix` and `check_one_cofix` stripped the lifts at the root of a
+definition's type (note 37) and then decomposed it with
+`decompose_prod_assum`, which stops at a lift inside the telescope. The
+Template checks decompose the erasure, which has no lifts, so they accept a
+typed type such as `nat -> tUp Set Type1 (nat -> nat)` at recursive argument
+1, where the PCUIC check rejects: `direct_check_one_fix_sound` (and the
+`isLambda` agreement of `direct_wf_fixpoint_sound`) were false for lifted
+witnesses. Decision: the PCUIC checks decompose with
+`decompose_prod_assum_up`, which steps through a lift at every position of
+the telescope, and `telescope_binder` (the recursive binder read by
+`fix_recursive_relevance` and the guard obligations) reads through lifts the
+same way. A lift only records that a code is used at a larger sort, so the
+binder structure is the erasure's. The `isLambda` check on bodies stays
+syntactic: a typed body under a lift is typed at a sort, so it is never a
+lambda (`surface_core_lambda_not_sorted`), and soundness takes the bodies'
+typing.

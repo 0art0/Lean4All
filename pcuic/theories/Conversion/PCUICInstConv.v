@@ -979,6 +979,29 @@ Proof.
     simpl. now rw up_up IHt3.
 Qed.
 
+Lemma inst_decompose_prod_assum_up f Γ t :
+  decompose_prod_assum_up (inst_context f Γ) (inst (up #|Γ| f) t)
+  = let '(Γ, t) := decompose_prod_assum_up Γ t in
+    let '(Γ', t') := decompose_prod_assum_up [] (inst (up #|Γ| f) t) in
+    (Γ' ++ inst_context f Γ, t').
+Proof.
+  induction t in Γ |- *. all: simpl; try (rw ?app_nil_r; reflexivity).
+  all: try (now rw decompose_prod_assum_up_ctx).
+  - apply IHt.
+  - specialize (IHt2 (Γ ,, vass na sA t1)).
+    rw inst_context_snoc /= in IHt2.
+    rewrite <-up_Upn in IHt2.
+    simpl. now rw up_up IHt2.
+  - specialize (IHt3 (Γ ,, vdef na sB t1 t2)).
+    rw inst_context_snoc /= in IHt3.
+    simpl. rewrite <- up_Upn in IHt3.
+    simpl. now rw up_up IHt3.
+Qed.
+
+Lemma decompose_prod_assum_up_strip_ind Γ t x :
+  destInd (strip_up t) = Some x -> decompose_prod_assum_up Γ t = (Γ, strip_up t).
+Proof. induction t => //=. Qed.
+
 (* An inductive type is a fully applied NODE, so there is no spine to see
    through. *)
 Lemma decompose_prod_assum_tInd ctx ind u args :
@@ -1042,14 +1065,11 @@ Lemma inst_check_one_fix f (mfix : mfixpoint) d x :
   check_one_fix d = Some x ->
   check_one_fix (map_def (inst f) (inst (up #|mfix| f)) d) = Some x.
 Proof.
-  destruct d; simpl. intros h.
-  have nr : forall n, strip_up dtype <> tRel n.
-  { intros n e. rewrite e in h. cbn in h. destruct rarg; discriminate. }
-  revert h. rewrite (inst_strip_up _ _ nr).
-  move: (inst_decompose_prod_assum f [] (strip_up dtype)).
+  destruct d; simpl.
+  move: (inst_decompose_prod_assum_up f [] dtype).
   rw up_0. intros ->.
-  destruct decompose_prod_assum.
-  destruct decompose_prod_assum as [Γ' t'].
+  destruct decompose_prod_assum_up.
+  destruct decompose_prod_assum_up as [Γ' t'].
   rw smash_context_app (smash_context_acc (inst_context _ _)).
   rw -(inst_smash_context f []).
   destruct nth_error eqn:hnth => //.
@@ -1077,20 +1097,17 @@ Lemma inst_check_one_cofix f (mfix : mfixpoint) d x :
   check_one_cofix d = Some x ->
   check_one_cofix (map_def (inst f) (inst (up #|mfix| f)) d) = Some x.
 Proof.
-  destruct d; simpl. intros h.
-  have nr : forall n, strip_up dtype <> tRel n.
-  { intros n e. rewrite e in h. cbn in h. destruct rarg; discriminate. }
-  revert h. rewrite (inst_strip_up _ _ nr).
-  move: (inst_decompose_prod_assum f [] (strip_up dtype)).
+  destruct d; simpl.
+  move: (inst_decompose_prod_assum_up f [] dtype).
   rw up_0. intros ->.
-  destruct decompose_prod_assum.
-  destruct decompose_prod_assum eqn:dp.
+  destruct decompose_prod_assum_up.
+  destruct decompose_prod_assum_up eqn:dp.
   (* As in [check_one_fix]: the conclusion is MATCHED, and a substitution leaves
      a node's head inductive and the lifts above it alone. *)
   destruct (destInd (strip_up t)) as [x'|] eqn:ht => //= hx.
   have hi := strip_up_inst_destInd (up #|c| f) _ _ ht.
-  rw (decompose_prod_assum_strip_ind [] _ _ hi) in dp. noconf dp.
-  now rw hi.
+  rw (decompose_prod_assum_up_strip_ind [] _ _ hi) in dp. noconf dp.
+  now rw strip_up_idem hi.
 Qed.
 
 Lemma inst_wf_fixpoint Σ f mfix :

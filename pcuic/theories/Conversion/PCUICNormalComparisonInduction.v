@@ -425,7 +425,11 @@ Inductive instantiated_telescope_argument :
     instantiated_telescope_argument (tProd na sa sb X Y) (a :: args) (S k) selected A
 | ita_let na sd b X Y R args k selected A :
     instantiated_telescope_argument (Y{0 := b}) args k selected A ->
-    instantiated_telescope_argument (tLetIn na sd b X Y R) args k selected A.
+    instantiated_telescope_argument (tLetIn na sd b X Y R) args k selected A
+(** The telescope is read through lifts (TO_REVIEW note 57). *)
+| ita_up s s' X args k selected A :
+    instantiated_telescope_argument X args k selected A ->
+    instantiated_telescope_argument (tUp s s' X) args k selected A.
 Derive Signature for instantiated_telescope_argument.
 
 Lemma instantiated_telescope_argument_lookup {T args k selected A} :
@@ -488,16 +492,18 @@ Proof. induction t => //=. Qed.
 
 Lemma comparison_smashed_telescope_inductive T :
   forall σ args k selected d ind u,
-  nth_error (List.rev (smash_context [] (decompose_prod_assum [] T).1)) k = Some d ->
+  nth_error (List.rev (smash_context [] (decompose_prod_assum_up [] T).1)) k = Some d ->
   nth_error args k = Some selected ->
   destInd (strip_up (subst σ k d.(decl_type))) = Some (ind, u) ->
   ∑ D, instantiated_telescope_argument (subst σ 0 T) args k selected D ×
     destInd (strip_up D) = Some (ind, u).
 Proof.
   induction T; intros σ apps slot chosen decl head instance lookup argument domain;
-    cbn [decompose_prod_assum] in lookup; try (destruct slot; discriminate lookup).
-  - rw decompose_prod_assum_ctx in lookup.
-    destruct (decompose_prod_assum [] T2) as [ctx result] eqn:telescope.
+    cbn [decompose_prod_assum_up] in lookup; try (destruct slot; discriminate lookup).
+  - destruct (IHT _ _ _ _ _ _ _ lookup argument domain) as [D [next headed]].
+    exists D. split; [|exact headed]. cbn [subst]. now apply ita_up.
+  - rw decompose_prod_assum_up_ctx in lookup.
+    destruct (decompose_prod_assum_up [] T2) as [ctx result] eqn:telescope.
     cbn in lookup. rw smash_context_app_ass List.rev_app_distr in lookup.
     cbn in lookup. destruct apps as [|a apps];
       [rw nth_error_nil in argument; discriminate argument|].
@@ -514,8 +520,8 @@ Proof.
       change (instantiated_telescope_argument
         (subst [a.(aa_arg)] 0 (subst σ 1 T2)) apps slot chosen D).
       rw -(subst_app_simpl [a.(aa_arg)] σ 0 T2). exact next.
-  - rw decompose_prod_assum_ctx in lookup.
-    destruct (decompose_prod_assum [] T3) as [ctx result] eqn:telescope.
+  - rw decompose_prod_assum_up_ctx in lookup.
+    destruct (decompose_prod_assum_up [] T3) as [ctx result] eqn:telescope.
     cbn in lookup. rw smash_context_app_def comparison_smash_subst in lookup.
     destruct (comparison_rev_subst_context_lookup_inv _ _ _ _ lookup)
       as [original [raw same]]. subst decl.
@@ -545,6 +551,9 @@ Proof.
     match goal with tail : certified_derivation _ (nj_spine _ _ _ _ _ _) |- _ =>
       exact (IHpath _ _ _ _ _ next tail) end.
   - exact (IHpath _ _ _ _ _ (comparison_spine_let_head typed) spine).
+  - destruct (annotated_typing_boundary typed) as [sD sorted].
+    destruct (inversion_tUp sorted) as (code & target & order).
+    exact (IHpath _ _ _ _ _ (type_Lower _ _ _ _ _ _ typed code target order) spine).
 Qed.
 
 Definition spine_selected_normal_property (j : normalization_judgment) : Type :=
@@ -611,14 +620,14 @@ Proof.
 Qed.
 
 Lemma comparison_check_one_fix_domain {decl argument ind u} :
-  nth_error (List.rev (smash_context [] (decompose_prod_assum [] (strip_up decl.(dtype))).1))
+  nth_error (List.rev (smash_context [] (decompose_prod_assum_up [] decl.(dtype)).1))
     decl.(rarg) = Some argument ->
   destInd (strip_up argument.(decl_type)) = Some (ind, u) ->
   check_one_fix decl = Some ind.(inductive_mind).
 Proof.
   intros lookup domain. destruct decl as [name ty body recursive sort].
   cbn [check_one_fix].
-  destruct (decompose_prod_assum [] (strip_up ty)) as [ctx result] eqn:telescope.
+  destruct (decompose_prod_assum_up [] ty) as [ctx result] eqn:telescope.
   cbn in lookup. rw telescope in lookup. cbn in lookup |- *.
   rw lookup domain. destruct ind. reflexivity.
 Qed.
@@ -649,7 +658,7 @@ Qed.
 Lemma comparison_wf_fixpoint_domain {defs idx decl} :
   wf_fixpoint Σ defs -> nth_error defs idx = Some decl ->
   ∑ argument ind u,
-    nth_error (List.rev (smash_context [] (decompose_prod_assum [] (strip_up decl.(dtype))).1))
+    nth_error (List.rev (smash_context [] (decompose_prod_assum_up [] decl.(dtype)).1))
       decl.(rarg) = Some argument ×
     destInd (strip_up argument.(decl_type)) = Some (ind, u).
 Proof.
@@ -662,7 +671,7 @@ Proof.
   destruct (comparison_map_option_out_member _ _ checksValid _ _ lookup) as [mind checked].
   destruct decl as [name ty body recursive sort].
   cbn [check_one_fix] in checked. cbn.
-  destruct (decompose_prod_assum [] (strip_up ty)) as [ctx result] eqn:telescope.
+  destruct (decompose_prod_assum_up [] ty) as [ctx result] eqn:telescope.
   cbn in checked |- *.
   destruct (nth_error (List.rev (smash_context [] ctx)) recursive)
     as [argument|] eqn:domain; [|discriminate checked].
@@ -676,7 +685,7 @@ Qed.
 Theorem comparison_wf_fixpoint_argument_path {defs idx decl args selected} :
   wf_fixpoint Σ defs -> nth_error defs idx = Some decl ->
   nth_error args decl.(rarg) = Some selected ->
-  ∑ ind u D, instantiated_telescope_argument (strip_up decl.(dtype)) args decl.(rarg)
+  ∑ ind u D, instantiated_telescope_argument decl.(dtype) args decl.(rarg)
     selected D × destInd (strip_up D) = Some (ind, u) ×
     check_recursivity_kind (lookup_env Σ) ind.(inductive_mind) Finite = true ×
     check_no_projections (lookup_env Σ) ind.(inductive_mind) = true.
@@ -687,7 +696,7 @@ Proof.
   assert (substituted : destInd (strip_up (subst [] decl.(rarg) domain.(decl_type))) =
     Some (ind, u)).
   { now rw subst_empty inductive. }
-  destruct (comparison_smashed_telescope_inductive (strip_up decl.(dtype)) [] args decl.(rarg)
+  destruct (comparison_smashed_telescope_inductive decl.(dtype) [] args decl.(rarg)
     selected domain ind u lookup argument substituted) as [actual [path headed]].
   rw subst_empty in path.
   pose proof (comparison_check_one_fix_domain lookup inductive) as checked.
@@ -721,7 +730,7 @@ Proof.
   destruct (comparison_wf_fixpoint_argument_path guarded definition argument)
     as [ind [u [D [path [headed [finite nonrecord]]]]]].
   destruct args as [|a rest]; [rw nth_error_nil in argument; discriminate argument|].
-  pose proof (comparison_typing_strip_up (comparison_spine_head_typing spine)) as head.
+  pose proof (comparison_spine_head_typing spine) as head.
   pose proof (comparison_typing_strip_up
     (comparison_spine_declared_argument path _ _ _ _ _ head spine)) as typed.
   destruct (strip_up D) eqn:stripped; cbn [destInd] in headed; try discriminate headed.

@@ -595,6 +595,35 @@ Fixpoint strip_up (t : term) : term :=
   | _ => t
   end.
 
+(** The telescope of a type read through the lifts at every position, as its
+    erasure shows it (TO_REVIEW note 57): a lift inside the telescope, like
+    one at the root, only records that a code is used at a larger sort. *)
+Fixpoint decompose_prod_assum_up (Γ : context) (t : term) : context * term :=
+  match t with
+  | tUp _ _ A => decompose_prod_assum_up Γ A
+  | tProd n sA _ A B => decompose_prod_assum_up (Γ ,, vass n sA A) B
+  | tLetIn na sB b bty b' _ => decompose_prod_assum_up (Γ ,, vdef na sB b bty) b'
+  | _ => (Γ, t)
+  end.
+
+Lemma decompose_prod_assum_up_ctx ctx t : decompose_prod_assum_up ctx t =
+  let (ctx', t') := decompose_prod_assum_up [] t in
+  (ctx ,,, ctx', t').
+Proof.
+  induction t in ctx |- *; simpl; auto.
+  - simpl. rewrite IHt2.
+    rewrite (IHt2 ([] ,, vass _ _ _)).
+    destruct (decompose_prod_assum_up [] t2). simpl.
+    unfold snoc. now rewrite app_context_assoc.
+  - simpl. rewrite IHt3.
+    rewrite (IHt3 ([] ,, vdef _ _ _ _)).
+    destruct (decompose_prod_assum_up [] t3). simpl.
+    unfold snoc. now rewrite app_context_assoc.
+Qed.
+
+Lemma strip_up_idem t : strip_up (strip_up t) = strip_up t.
+Proof. induction t; cbn; auto. Qed.
+
 Definition isFinite (r : recursivity_kind) :=
   match r with
   | Finite => true
@@ -650,9 +679,9 @@ Definition check_one_fix (d : def sort term) :=
          dtype := ty;
          dbody := b;
          rarg := arg |} := d in
-  (* The lifts at the root are stripped first: raising a definition
-     ([up_def]) lifts its whole type. *)
-  let '(ctx, ty) := decompose_prod_assum [] (strip_up ty) in
+  (* The lifts are stripped along the telescope: raising a definition
+     ([up_def]) lifts its whole type, and a codomain may be lifted too. *)
+  let '(ctx, ty) := decompose_prod_assum_up [] ty in
   match nth_error (List.rev (smash_context [] ctx)) arg with
   | Some argd =>
     (* An inductive type is a fully applied NODE, so this is a match on the
@@ -686,7 +715,7 @@ Definition check_one_cofix (d : def sort term) :=
          dtype := ty;
          dbody := b;
          rarg := arg |} := d in
-  let '(ctx, ty) := decompose_prod_assum [] (strip_up ty) in
+  let '(ctx, ty) := decompose_prod_assum_up [] ty in
   (* As in [check_one_fix]: the root lifts are stripped, and the conclusion is a node, so it is matched, once
      the lifts at its head are stripped. *)
   match destInd (strip_up ty) with

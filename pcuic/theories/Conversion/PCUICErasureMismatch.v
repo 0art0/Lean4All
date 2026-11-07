@@ -33,6 +33,7 @@ Lemma telescope_binder_erase k t na :
   telescope_binder k t = Some na -> telescope_binder k (ea t) = Some na.
 Proof.
   induction t in k |- *; cbn; try discriminate.
+  - apply IHt.
   - destruct k; auto.
   - auto.
 Qed.
@@ -152,7 +153,7 @@ Proof.
   destruct (fix_argument_binder wfΣ hInj hNorm typed' declared' selected' arg' sorted')
     as [na' [binder' relevance']].
   apply telescope_binder_erase in binder, binder'.
-  rw erase_strip_up in binder. rw !erase_strip_up et er binder in binder'.
+  rw et er binder in binder'.
   injection binder' as <-. congruence.
 Qed.
 

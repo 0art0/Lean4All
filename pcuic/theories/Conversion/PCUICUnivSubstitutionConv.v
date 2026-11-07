@@ -1471,6 +1471,16 @@ Proof.
   - apply IHt3.
 Qed.
 
+Lemma subst_instance_decompose_prod_assum_up u Γ t :
+  subst_instance u (decompose_prod_assum_up Γ t)
+  = decompose_prod_assum_up (subst_instance u Γ) (subst_instance u t).
+Proof.
+  induction t in Γ |- *; cbnr.
+  - apply IHt.
+  - apply IHt2.
+  - apply IHt3.
+Qed.
+
 Lemma subst_instance_smash u Γ Δ :
   subst_instance u (smash_context Δ Γ) =
   smash_context (subst_instance u Δ) (subst_instance u Γ).
@@ -1501,9 +1511,9 @@ Lemma subst_instance_check_one_fix u mfix :
   = List.map check_one_fix mfix.
 Proof.
   apply map_ext. intros [na ty bod rarg ds]; simpl.
-  rw strip_up_subst_instance decompose_prod_assum_ctx.
-  destruct (decompose_prod_assum _ (strip_up ty)) eqn:decomp.
-  rw -(subst_instance_decompose_prod_assum u []) decomp /=.
+  rw decompose_prod_assum_up_ctx.
+  destruct (decompose_prod_assum_up _ ty) eqn:decomp.
+  rw -(subst_instance_decompose_prod_assum_up u []) decomp /=.
   rw app_context_nil_l -(subst_instance_smash u _ []).
   rw /subst_instance /= /subst_instance_context /map_context_su -map_rev
      nth_error_map.
@@ -1517,9 +1527,9 @@ Lemma subst_instance_check_one_cofix u mfix :
   = List.map check_one_cofix mfix.
 Proof.
   apply map_ext. intros [na ty bod rarg ds]; simpl.
-  rw strip_up_subst_instance decompose_prod_assum_ctx.
-  destruct (decompose_prod_assum _ (strip_up ty)) eqn:decomp.
-  rw -(subst_instance_decompose_prod_assum u []) decomp /=.
+  rw decompose_prod_assum_up_ctx.
+  destruct (decompose_prod_assum_up _ ty) eqn:decomp.
+  rw -(subst_instance_decompose_prod_assum_up u []) decomp /=.
   rw strip_up_subst_instance destInd_subst_instance.
   destruct destInd as [[i u']|]; simpl; auto.
 Qed.
