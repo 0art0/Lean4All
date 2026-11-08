@@ -3302,3 +3302,28 @@ placements. The acceptance predicate quantifies over every `t'` with
 `trans t' = trans t` (equivalently, over the preimages up to `tUp`), and
 the completeness induction is on the term structure with typing inversion,
 not on one derivation.
+
+## 67. Check acceptance by derivation, between the inferred and the typed type (decided, to review)
+
+Refines the consequence drawn in note 66. The completeness induction stays
+on the typing derivation (`typing_ind_env`); it does not quantify over the
+PCUIC preimages of the Template term. Instead the check part of the
+predicate is stated for every expected type lying between the two types
+the derivation provides. For `typing Σ Γ t A`, with `B` the type inference
+returns (`trans B`):
+
+- `B` raises to `A` in the syntactic form of note 65 (`SynRaise`: products
+  of `B` that are strictly raised are syntactic `tProd`, sorts may be
+  reached by chains);
+- if `trans t` is rigid (the check falls back to `direct_check`), `B`
+  chains to `A`, or `A` chains to a sort;
+- the check of `trans t` accepts `trans P` for every sorted `P` with
+  `Raise B P`, provided `Raise P A` or `P` chains to a sort.
+
+The second disjunct covers the expected type of a term under a `tUp`
+(`type_Up`), which is not a type of the term itself: this is how the
+preimage with a different `tUp` placement of note 66 is avoided. A redex
+spine `tApp f a` is handled from the hypothesis on `f` alone: the check of
+the whole spine against `P` is the check of `f` against the one argument
+interpolant `P'` computed from the type inferred for `f`, and `P'` lies
+between that type and the type of `f`. No root changes.
