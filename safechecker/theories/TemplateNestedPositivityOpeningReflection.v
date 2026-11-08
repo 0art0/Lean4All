@@ -9,9 +9,9 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFo
  TemplateDirectPositivity TemplateNestedPositivity TemplateNestedPositivityRawSoundness
  PCUICNestedPositivitySaturation PCUICNestedPositivitySymbolicSignature PCUICNestedPositivitySourceTyping
  TemplateNestedPositivityReductionReflection TemplateNestedPositivityFieldReadback
- TemplateNestedPositivitySaturation TemplateNestedPositivityInstantiation TemplateNestedPositivityFreshReflection.
+ TemplateNestedPositivitySaturation TemplateNestedPositivityInstantiation TemplateNestedPositivityFreshReflection TemplateConversionSimulations.
 From Stdlib Require Import ssreflect ssrbool Lia.
-Import TemplateConversionTranslation TemplateConversionEnvironment.
+Import TemplateConversionTranslation TemplateConversionEnvironment TemplateConversionSimulation.
 Local Open Scope type_scope.
 Lemma nested_recursive_field_readback Σ kn md heads signature t ind u args
  (valid:nested_symbolic_signature Σ kn md heads signature)
@@ -19,7 +19,7 @@ Lemma nested_recursive_field_readback Σ kn md heads signature t ind u args
  (decomposed:AstUtils.decompose_app(trans t)=(Ast.tInd ind u,args))
  (accepted:direct_positive_occurrence kn (abstract_ind_instance md) (map ind_realargs md.(ind_bodies)) (trans t)) :
  ∑ body actual, mdecl_at_i kn md body ind * (u=abstract_ind_instance md) *
-   (t=tInd ind u actual) * (map trans actual=args).
+   (source_surface_core t=tInd ind u actual) * (map trans actual=args).
 Proof.
  unfold direct_positive_occurrence in accepted. rw decomposed in accepted.
  apply andb_and in accepted as [before after]. apply andb_and in before as [owner instance].
@@ -47,7 +47,7 @@ Lemma nested_foreign_field_readback signature (models:nested_signature_models Σ
    (trans_minductive_body ind.(inductive_mind) container=Some rawmd) *
    (trans_one_ind_body ind.(inductive_mind) #|container.(ind_bodies)| #|container.(ind_params)|
      (abstract_ind_instance container) body=Some rawbody) *
-   (t=tInd ind u actual) * (map trans actual=args).
+   (source_surface_core t=tInd ind u actual) * (map trans actual=args).
 Proof.
  destruct(nested_inductive_lookup_reflect translated _ _ _ lookup) as [container [body [[declared block] erased]]].
  destruct(nested_translated_block_data _ _ _ block) as [_ [_ npars]].
