@@ -840,3 +840,167 @@ Proof.
   - intros (_ & _ & e & h). apply/andP; split; [now apply Nat.eqb_eq|]. apply/forallb_forall.
     intros b hb. now rewrite (h b hb).
 Qed.
+
+(** ** Copy restrictions (for (b3), user decision 2026-11-08)
+
+    Typing a copy constructor instantiates the container's own constructor
+    typing at the key arguments ([PCUICSubstitution.substitution]).  Four
+    documented decidable restrictions make that possible without typing
+    strengthening (the key generalisation item, see the handoff):
+    - [mvp_args_okb]: every key argument is a direct occurrence, i.e. an
+      original target body at the abstract instance and the uniform
+      parameters, and the container parameter it instantiates has type
+      literally [tSort] of that body's sort (cumul_Sort is Conv-only);
+    - [mvp_monomorphicb]: containers are monomorphic (the compiler does not
+      instantiate the container's universes);
+    - [mvp_rec_fields_okb]: container fields mentioning the container are
+      direct recursive references ([mk_rec]), no function domains;
+    - [mvp_rec_sorts_okb]: such a field's declared sort is literally the
+      sort of the referenced container body. *)
+
+Definition mvp_monomorphicb (cmd : mutual_inductive_body) : bool :=
+  match cmd.(ind_universes) with Monomorphic_ctx => true | _ => false end.
+
+Lemma mvp_monomorphicb_spec cmd : reflect (cmd.(ind_universes) = Monomorphic_ctx) (mvp_monomorphicb cmd).
+Proof. rw /mvp_monomorphicb. destruct (ind_universes cmd); constructor; congruence. Qed.
+
+Section CopyChecks.
+Context (target : kername) (md : mutual_inductive_body).
+
+Definition mvp_arg_okb (a : term) (p : context_decl) : bool :=
+  match a with
+  | tInd ind u pars =>
+    (ind.(inductive_mind) == target) && (u == mvp_instance md) &&
+    (pars == mvp_params_at #|md.(ind_params)| 0) &&
+    match nth_error md.(ind_bodies) ind.(inductive_ind) with
+    | Some b => p.(decl_type) == tSort b.(ind_sort)
+    | None => false
+    end
+  | _ => false
+  end.
+
+Definition mvp_arg_ok (a : term) (p : context_decl) : Prop :=
+  exists j b, a = tInd (mkInd target j) (mvp_instance md) (mvp_params_at #|md.(ind_params)| 0) /\
+    nth_error md.(ind_bodies) j = Some b /\ p.(decl_type) = tSort b.(ind_sort).
+
+Lemma mvp_arg_okb_spec a p : reflect (mvp_arg_ok a p) (mvp_arg_okb a p).
+Proof.
+  apply iff_reflect. rw /mvp_arg_okb /mvp_arg_ok. split.
+  - intros (j & b & -> & hb & ht). cbn. rw hb ht !eqb_refl. reflexivity.
+  - intros h0. destruct a; try discriminate. destruct ind as [m j].
+    move/andP: h0 => [/andP [/andP [e1 e2] e3] h].
+    apply eqb_eq in e1, e2, e3. cbn in e1. subst.
+    move: h. change (inductive_ind (mkInd target j)) with j.
+    destruct (nth_error (ind_bodies md) j) as [b|] eqn:hb; [|discriminate].
+    intros ht. apply eqb_eq in ht. now exists j, b.
+Qed.
+
+Definition mvp_args_okb (k : mvp_key) (cmd : mutual_inductive_body) : bool :=
+  forallb2 mvp_arg_okb k.2 (List.rev cmd.(ind_params)).
+
+Lemma mvp_args_okb_spec k cmd : mvp_args_okb k cmd = true <-> Forall2 mvp_arg_ok k.2 (List.rev cmd.(ind_params)).
+Proof.
+  rw /mvp_args_okb. generalize k.2 (List.rev (ind_params cmd)). clear k.
+  induction l as [|a l IH]; intros [|p l']; cbn; split; try easy; try (intros h; now inversion h).
+  - move/andP => [/mvp_arg_okb_spec h1 /IH h2]. now constructor.
+  - intros h. inversion h; subst. apply/andP; split; [now apply/mvp_arg_okb_spec|now apply IH].
+Qed.
+End CopyChecks.
+
+Section ContainerChecks.
+Context (C : kername) (cmd : mutual_inductive_body).
+Let classify q t := mvp_classify C (abstract_instance cmd.(ind_universes)) cmd.(ind_npars) q t.
+
+Fixpoint mvp_rec_fields_okb (q : nat) (T : context) : bool :=
+  match T with
+  | [] => true
+  | d :: T =>
+    (no_ind_occ C d.(decl_type) ||
+     match classify q d.(decl_type) with mk_rec _ => true | _ => false end) &&
+    mvp_rec_fields_okb (S q) T
+  end.
+
+Lemma mvp_rec_fields_okb_spec q T : mvp_rec_fields_okb q T = true <->
+  forall i d, nth_error T i = Some d -> no_ind_occ C d.(decl_type) \/ exists b, classify (q + i) d.(decl_type) = mk_rec b.
+Proof.
+  induction T as [|d T IH] in q |- *; cbn.
+  - split; [intros _ [] ? ?; discriminate|reflexivity].
+  - split.
+    + move/andP => [h1 /IH h2] [|i] d' hi; cbn in hi.
+      * injection hi as <-. rw Nat.add_0_r. move/orP: h1 => [h|h]; [now left|right].
+        destruct (classify q _); try discriminate. now eexists.
+      * rw -plus_n_Sm. exact (h2 i d' hi).
+    + intros h. apply/andP; split.
+      * destruct (h 0 d eq_refl) as [h'|[b e]]; apply/orP; [now left|right]. rw Nat.add_0_r in e. now rw e.
+      * apply IH. intros i d' hi. rw plus_Sn_m plus_n_Sm. exact (h (S i) d' hi).
+Qed.
+
+Fixpoint mvp_rec_sorts_okb (q : nat) (T : context) : bool :=
+  match T with
+  | [] => true
+  | d :: T =>
+    match classify q d.(decl_type) with
+    | mk_rec b =>
+      match nth_error cmd.(ind_bodies) b with
+      | Some cb => cb.(ind_sort) == d.(decl_sort)
+      | None => false
+      end
+    | _ => true
+    end && mvp_rec_sorts_okb (S q) T
+  end.
+
+Lemma mvp_rec_sorts_okb_spec q T : mvp_rec_sorts_okb q T = true <->
+  forall i d b, nth_error T i = Some d -> classify (q + i) d.(decl_type) = mk_rec b ->
+    exists cb, nth_error cmd.(ind_bodies) b = Some cb /\ cb.(ind_sort) = d.(decl_sort).
+Proof.
+  induction T as [|d T IH] in q |- *; cbn.
+  - split; [intros _ [] ? ? ?; discriminate|reflexivity].
+  - split.
+    + move/andP => [h1 /IH h2] [|i] d' b hi; cbn in hi.
+      * injection hi as <-. rw Nat.add_0_r. intros e. rw e in h1.
+        destruct nth_error as [cb|]; [|easy]. apply eqb_eq in h1. now exists cb.
+      * rw -plus_n_Sm. exact (h2 i d' b hi).
+    + intros h. apply/andP; split.
+      * destruct (classify q _) as [b| | ] eqn:e; try reflexivity.
+        rw -(Nat.add_0_r q) in e. destruct (h 0 d b eq_refl e) as [cb [-> ->]]. apply eqb_refl.
+      * apply IH. intros i d' b hi. rw plus_Sn_m plus_n_Sm. exact (h (S i) d' b hi).
+Qed.
+
+Definition mvp_ctors_allb (f : context -> bool) : bool :=
+  forallb (fun b => forallb (fun c => f (List.rev c.(cstr_args))) b.(ind_ctors)) cmd.(ind_bodies).
+
+Lemma mvp_ctors_allb_spec f : mvp_ctors_allb f = true <->
+  forall b c, In b cmd.(ind_bodies) -> In c b.(ind_ctors) -> f (List.rev c.(cstr_args)) = true.
+Proof.
+  rw /mvp_ctors_allb. split.
+  - move=> /forallb_forall h b c hb hc. move: (h b hb) => /forallb_forall h'. exact (h' c hc).
+  - intros h. apply/forallb_forall => b hb. apply/forallb_forall => c hc. exact (h b c hb hc).
+Qed.
+End ContainerChecks.
+
+Definition mvp_container_okb (k : mvp_key) (cmd : mutual_inductive_body) (target : kername)
+  (md : mutual_inductive_body) : bool :=
+  mvp_monomorphicb cmd && mvp_args_okb target md k cmd &&
+  mvp_ctors_allb cmd (mvp_rec_fields_okb k.1.1 cmd 0) &&
+  mvp_ctors_allb cmd (mvp_rec_sorts_okb k.1.1 cmd 0).
+
+Definition mvp_copy_okb Σ kn target md : bool :=
+  forallb (fun k => match mvp_container Σ k with
+    | Some cmd => mvp_container_okb k cmd target md
+    | None => true end) (mvp_keys Σ kn target md).
+
+Lemma mvp_copy_okb_spec Σ kn target md : mvp_copy_okb Σ kn target md = true <->
+  forall k cmd, In k (mvp_keys Σ kn target md) -> mvp_container Σ k = Some cmd ->
+    cmd.(ind_universes) = Monomorphic_ctx /\ Forall2 (mvp_arg_ok target md) k.2 (List.rev cmd.(ind_params)) /\
+    mvp_ctors_allb cmd (mvp_rec_fields_okb k.1.1 cmd 0) = true /\
+    mvp_ctors_allb cmd (mvp_rec_sorts_okb k.1.1 cmd 0) = true.
+Proof.
+  rw /mvp_copy_okb /mvp_container_okb. split.
+  - move=> /forallb_forall h k cmd hk e. move: (h k hk). rw e.
+    move/andP => [/andP [/andP [/mvp_monomorphicb_spec h1 /mvp_args_okb_spec h2] h3] h4]. easy.
+  - intros h. apply/forallb_forall => k hk. destruct (mvp_container Σ k) as [cmd|] eqn:e; [|reflexivity].
+    destruct (h k cmd hk e) as (h1 & h2 & h3 & h4).
+    apply/andP; split; [apply/andP; split; [apply/andP; split|]|]; try assumption.
+    + now apply/mvp_monomorphicb_spec.
+    + now apply/mvp_args_okb_spec.
+Qed.

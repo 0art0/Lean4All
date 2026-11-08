@@ -303,6 +303,7 @@ theories/NestedInductiveRenamingPrefix.v
 theories/NestedSupportedTarget.v
 theories/NestedSupportedTargetTests.v
 theories/ModelNestedSupportedCorr.v
+theories/ModelNestedMvpParsFit.v
 theories/ModelNestedSupportedCorrTests.v
 theories/NestedMvpCompile.v
 theories/NestedMvpCompileTests.v
@@ -310,6 +311,8 @@ theories/FreshNameInvariance.v
 theories/NestedMvpTarget.v
 theories/NestedMvpTyping.v
 theories/NestedMvpCtorTyping.v
+theories/NestedMvpBodyCheck.v
+theories/NestedMvpBodyCheckTests.v
 theories/ModelNestedMvpCorr.v
 theories/ModelRealizedEnvironment.v
 theories/ModelNestedPolynomialSets.v

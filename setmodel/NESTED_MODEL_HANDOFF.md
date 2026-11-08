@@ -2604,6 +2604,129 @@ to be revisited.
   Recommended (smallest, decidable): 1(ii), 2 monomorphic, 3 `mk_rec`
   only, 4 checked; expected to cover the GuardTree/Box and Rose/list
   fixtures (to be confirmed by `nmc_*` tests once the checks exist).
+  (b3) DONE (2026-11-08): `ncc_typed` for copy constructors.
+  - Restrictions (user decision 2026-11-08), all decidable, in
+    NestedMvpTarget.v "Copy restrictions": `mvp_copy_okb Σ kn target md`
+    (spec `mvp_copy_okb_spec`), per key/container the conjunction
+    `mvp_container_okb` of `mvp_monomorphicb` (container universes are
+    Monomorphic_ctx), `mvp_args_okb` (key arguments are direct occurrences
+    `tInd target j (mvp_instance md) (mvp_params_at #|params| 0)` and the
+    container parameter they instantiate has type literally
+    `tSort (ind_sort body_j)`), `mvp_rec_fields_okb` (container fields
+    mentioning the container are `mk_rec`) and `mvp_rec_sorts_okb` (an
+    `mk_rec b` field's decl_sort is literally body b's sort). Tests in
+    NestedMvpCompileTests.v: GuardTree/Box and ListTree/list accepted,
+    Rose (nested container: b5 chaining case), polymorphic list,
+    wrong rec sort, wrong parameter sort rejected.
+  - Theorem `mvp_copy_ncc_typed` (NestedMvpCtorTyping.v, after
+    `Section Copy`): premises `mvp_order_okb`, `mvp_copy_okb` (+ the Env
+    section premises). Route: container `on_cargs` (at
+    `arities_env (Σ0,Monomorphic_ctx) C cmd`) -> `mono_complete_typing`
+    (PCUICCompletion.typing_complete + universe instance []) -> weaken to Σs
+    -> `weakening_typing` by md params -> `substitution` with the source-side
+    arguments `map rn (rev k.2)` (`copy_subslet_src`, typed by
+    `mvp_type_ind_src`) -> `mvp_typing_swap` to Σt (`copy_lead`). Trailing
+    `mk_rec` fields: `mvp_type_ind` on the copy body. Generic induction
+    `copy_fields_typed`.
+  - KEY GENERALISATION ITEM: typing strengthening. With strengthening the
+    direct-occurrence-only argument restriction (1ii) and the
+    mk_rec-only restriction could be lifted (arguments closed in params and
+    function-domain recursive fields). Monomorphic containers would be
+    lifted by applying subst_instance in `mvp_copy_field`.
+  (b4) DONE (2026-11-08): end-to-end target theorem, no caller typing
+  premises. File theories/NestedMvpBodyCheck.v:
+  - `nested_mvp_body_check_of` (generic): `ncc_indices` from
+    `nested_mvp_targetb` (skipn of the result and body indices are nil, so
+    `ctx_inst_nil`).
+  - `mvp_check_ind_sorts` (generic): source `check_ind_sorts` transports
+    to `Some (kelim or IntoAny)` for a non-propositional sort under a
+    constraint subset; `mvp_fields_universes(_rev)` +
+    `sorts_local_ctx_assumptions` / `on_ind_body_cunivs` identify
+    `nested_constructor_universes` with the source `ind_cunivs`;
+    copies go through `mono_constraints_subset`.
+  - Section Env: `mvp_original_body_check`, `mvp_copy_body_check`,
+    `mvp_bodies_check` (Alli over originals ++ copies, copy indices
+    decoded by `mvp_copies_in_inv` + `mvp_dedup_nodup`),
+    `mvp_params_valid` (closedness + `no_ind_occ_of_fixed` from
+    `mvp_params_fixed`), `mvp_params_typed`, `mvp_compile_targetb_true`.
+  - `mvp_compiled_target_environment` (gc/gcc generic) and
+    `MvpCompiledTargetModel.mvp_compiled_target_model` (wf × env_model of
+    the extended env). Premises: wf base (+ env_model), `on_udecl`, the
+    source `on_inductive`, freshness of kn/target, `kn <> target`, and the
+    decidable checks `mvp_source_okb`, `mvp_block_okb`,
+    `forallb is_assumption ind_params`, `mvp_fields_okb`,
+    `mvp_copies_validb`, `mvp_order_okb`, `mvp_copy_sorts_okb`,
+    `mvp_copy_okb`.
+  - Instance test theories/NestedMvpBodyCheckTests.v:
+    `nmbc_guard_tree_target`, `NmbcModel.nmbc_guard_tree_model`
+    (GuardTree over GuardBox; all checks by `reflexivity`; only wf/model of
+    the base env and source `on_inductive` assumed).
+  Next: (b5) `pars_fit` and Rose chaining.
+
+- (b5) `pars_fit` DONE (2026-11-08), `theories/ModelNestedMvpParsFit.v`
+  (functor `ModelNestedMvpParsFit Z C`, includes `ModelNestedSupportedCorr`).
+  * `mvp_arg_ok_compiled` (outside the functor): an argument accepted by
+    `mvp_arg_okb` (stated on the source block) is `tInd (mkInd target j)
+    (abstract instance of mt) (mvp_params_at mt.npars 0)` with
+    `nth_error mt.bodies j = Some body` and parameter type `tSort
+    body.ind_sort`, for `mt := mvp_compile ...`.
+  * Section `ParsFit` (generic target `kt mt` with `block_shape kt mt
+    (fun _ => true)`, declared, `env_model`, `wf`, consistent instance,
+    satisfying valuation): `mvp_target_arg_small` (such an argument denotes,
+    in `penv g w mt Bs`, a member of `interp_sort w body.ind_sort`, via
+    `block_args_interp` + `abstract_ind_stable` +
+    `block_family_small_selected`), `mvp_target_args_tsat`,
+    `mvp_container_pars_fit`.
+  * `mvp_copy_pars_fit`: for `mt := mvp_compile Σ kn target md`, a key `k`
+    with container `cmd` (assumption params, `#|params| = npars`) and
+    `mvp_args_okb target md k cmd = true`, `pars_fit g mt w Bs` implies
+    `pars_fit g cmd w (map (interp g w (penv g w mt Bs)) k.2)`.
+  * Rose chaining (nested fields inside the container) needs no new work:
+    it is excluded by the settled `mvp_copy_okb` restriction
+    (`nmc_rose_copy_rejected`); container fields mention only the
+    container's own block and its parameters.
+  Remaining for b5-to-M6 glue: `pars_fit g mt w Bs` for the target itself
+  is supplied by the caller (it is the source's parameter fit, transported
+  along `mvp_params_context`).
+
+- M6 decision pending (2026-11-08, stopped here). b1-b5 give: the compiled
+  target is a well-formed plain block extending any modeled base
+  (`mvp_compiled_target_environment`/`_model`), the copy selection fits
+  (`mvp_copy_pars_fit`), and copies realize the containers
+  (`nested_compiled_block_realization`, M5). What is still missing is the
+  *global interpretation* of the source block. `genv_of`/`ind_of`
+  (`ModelGlobal.v:123-147`) have no nested case: a nested source block falls
+  into the generic `block_lfp` branch, which is the closed direct route.
+  M6 therefore needs a semantic change to the core, so it is a design
+  decision rather than a lemma:
+  (A) add a nested branch to `ind_of`/`ctor_of`/`branch_of`: when
+      `only_supported_nested`'s MVP check holds for `(kn, mdecl)`,
+      interpret `mkInd kn i` as the target block's `block_lfp` fibre at
+      original `i` for `mvp_compile (decls) kn kn' mdecl`. The target name
+      `kn'` is virtual (it is not in `decls`). One candidate is to use `kn`
+      itself, after renaming, so that copies are bodies `o + …` of the same
+      name. But `mvp_compile`/the typing transport currently assume
+      `kn <> target`, so the b2/b3 swap lemmas would have to be reproved
+      for `target = kn` (the renaming becomes the identity on names).
+      Then every `rm_*` field of `realized_env_model`
+      (`ModelRealizedEnvironment.v`) and the `env_model` induction of
+      `ModelGlobal`/`ModelBlocks` must be re-proved for the new branch,
+      using the target theorems on the extended environment and transport
+      back (constructors map `cstr j ↦` target `cstr j` at original
+      bodies, recursion via the target's eliminator restricted to originals).
+  (B) leave `genv_of` alone and build, in a new file, a separate genv
+      `genv_nested decls` (equal to `genv_of` on non-nested declarations)
+      only for `nmo_model`. Its `realized_env_model` would be proved by
+      induction on the environment, with the nested step given by the
+      compiled target model. This changes no existing proof, but it
+      duplicates the `rm_*` step for ordinary blocks over a different genv
+      (they would need a "genv agrees on the prefix" transport).
+  Either way this is a multi-session task (M6 then M7). M4 (signature
+  obligations) is subsumed by the target route: the target is a plain block,
+  whose obligations come from `env_model` of the extended environment.
+  Task 4 (deriving `mvp_occurrences_okb`, `mvp_copies_validb`, closedness
+  from typing) has not been started.
+
 ## Ordered plan and completion gates (superseded 2026-11-07)
 
 Superseded by "Finishing plan" above. The six-step plan (1 target statement,
