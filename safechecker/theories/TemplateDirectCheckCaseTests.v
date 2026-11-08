@@ -100,6 +100,12 @@ Ltac cases_step :=
   | |- context [template_sort_leq ?u ?a ?b] =>
       let r := eval vm_compute in (template_sort_leq u a b) in
       change (template_sort_leq u a b) with r; cbv beta iota; cases_step
+  | |- context [@length ?A ?l] =>
+      let r := eval vm_compute in (@length A l) in
+      progress change (@length A l) with r; cbv beta iota; cases_step
+  | |- context [if ?b then _ else _] =>
+      let r := eval vm_compute in b in
+      progress change b with r; cbv beta iota; cases_step
   | |- ?G => fail 1 "Unsupported execution goal:" G
   end.
 
