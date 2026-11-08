@@ -9,9 +9,9 @@ From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateNestedInductiveTyping TemplateNestedInductiveCheck
  TemplateDirectInductiveAssembly TemplateDirectInductiveCorrectness TemplateDirectInductiveTyping
  TemplateDirectInductiveCheck TemplateStagedEnvironment TemplateDirectArityCheck TemplateDirectEnvCheck
- TemplateDirectCheck TemplateDirectCheckRecursive TemplateDirectCheckAcceptanceHelpers
+ TemplateDirectCheck TemplateDirectCheckRecursive TemplateDirectCheckAcceptance
  TemplateNestedPositivity TemplateDirectConversionModel.
-From MetaRocq.SafeChecker Require Import TemplateDirectKernelEnvironment TemplateNestedPositivityLinks.
+From MetaRocq.SafeChecker Require Import TemplateDirectKernelEnvironment TemplateNestedPositivityLinks TemplateDirectDeclarationCheck TemplateDirectInductiveCorrectness.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
@@ -48,7 +48,8 @@ Theorem nested_inductive_sound {cf:checker_flags} {gc:GuardChecker} {pc : Positi
  kn raw checked (own:raw.(Ast.Env.ind_universes)=Σ.2)
  (execution:nested_inductive use_sprop guard positivity (direct_raw_ext Σ decls) kn raw ↦ Some checked) :
  ∥ ∑ source,on_inductive (lift_typing typing) Σ kn source *
-   (trans_minductive_body kn source=Some checked) * (source.(ind_universes)=Σ.2) ∥.
+   (trans_minductive_body kn source=Some checked) * (source.(ind_universes)=Σ.2) *
+   inductive_surface source ∥.
 Proof.
  assert (kernel : direct_kernel_assumptions).
  { destruct resources as [injectivity normalization comparison guarded].
@@ -96,8 +97,9 @@ Proof.
    (direct_sortb_spec(arities_env Σ kn md)) _ guardPending positivity psound raw 0 md.(ind_bodies) raw.(Ast.Env.ind_bodies) bodies
    instance bodycount (direct_all_bodies_selected md.(ind_bodies)) checkedBodies)
    as [[sources [[[same formed] erased] readback]]].
- apply sq. exists(direct_source_finished_block md sources). split; [split|].
+ apply sq. exists(direct_source_finished_block md sources). split; [split; [split|]|].
  - exact(direct_finished_block_correct Σ kn md sources same (direct_arities_formation Σ kn md sameUniverses wfAr) formed).
  - exact(direct_finished_block_erasure kn md sources bodies same erased).
  - exact sameUniverses.
+ - exact(direct_finished_block_surface Σ kn md sources wfAr hNormAr hInjAr surfaceMd same formed).
 Qed.

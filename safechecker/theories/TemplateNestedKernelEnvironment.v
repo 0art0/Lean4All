@@ -9,7 +9,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification 
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateNestedInductiveCorrectness TemplateNestedInductiveCheck
  TemplateNestedInductiveTyping TemplateDirectKernelEnvironment TemplateDirectInductiveCorrectness TemplateDirectInductiveCheck
- TemplateDirectEnvCheck TemplateDirectDeclarationCheck TemplateDirectCheck TemplateDirectCheckAcceptanceHelpers
+ TemplateDirectEnvCheck TemplateDirectDeclarationCheck TemplateDirectCheck TemplateDirectCheckAcceptance
  TemplateDirectConversionModel TemplateStagedEnvironment TemplateEnvUniverses TemplateEnvWalk
  TemplateNestedPositivityLinks.
 From Partial Require Import Util Partial.
@@ -28,16 +28,18 @@ Context {cf:checker_flags} {gc:GuardChecker} {pc : PositivityCriterion} {pst : P
 Lemma nested_kernel_declaration_sound ds decls
  (wfds:on_global_decls (lift_typing typing) univs retro ds)
  (translated:trans_global_decls ds=Some decls)
- (hretro:retroknowledge_wellformed_env (mk_global_env univs ds retro)) kn raw checked
+ (hretro:retroknowledge_wellformed_env (mk_global_env univs ds retro))
+ (surface:surface_inductives (mk_global_env univs ds retro)) kn raw checked
  (execution:direct_global_declaration use_sprop (direct_completed_guard guard) (nested_inductive use_sprop guard positivity)
    univs retro decls kn raw ↦ Some checked) :
  ∥ ∑ d,on_global_decls_data (lift_typing typing) univs retro ds kn d *
    (trans_global_decl kn d=Some checked) *
-   retroknowledge_wellformed_env (mk_global_env univs ((kn,d)::ds) retro) ∥.
+   retroknowledge_wellformed_env (mk_global_env univs ((kn,d)::ds) retro) *
+   surface_inductives (mk_global_env univs ((kn,d)::ds) retro) ∥.
 Proof.
  destruct raw as [rawc|rawm].
  - destruct (direct_kernel_constant_correct_with guard resources (nested_inductive use_sprop guard positivity) univs retro hunivs
-     ds decls wfds translated hretro kn rawc) as [result [computed sound]].
+     ds decls wfds translated hretro surface kn rawc) as [result [computed sound]].
    assert (same : result = Some checked).
    { eapply direct_hasdef_unique; [exact computed|exact execution]. }
    now subst result.
@@ -53,8 +55,9 @@ Proof.
    destruct returned as [domain finished]. specialize(finished domain). cbn in finished. injection finished as <-.
    destruct(nested_inductive_sound guard resources positivity psound Σ decls wfΣ translated kn rawm result eq_refl
      (hretroW:=retroknowledge_wellformed_of_env Σ hretro) computed)
-     as [[md [[typed erased] equal]]].
-   apply sq. exists(InductiveDecl md). split; [split|].
+     as [[md [[[typed erased] equal] surfaceM]]].
+   apply sq. exists(InductiveDecl md). split; [split; [split|]|]; cycle 3.
+   { apply surface_inductives_cons; [exact surface|now intros ? [= <-]]. }
    + refine {|kn_fresh:=fresh; on_udecl_udecl:=_; on_global_decl_d:=_|}.
      * cbn. rw equal. exact udecl.
      * cbn. rw equal. exact typed.
@@ -66,18 +69,20 @@ Theorem nested_kernel_declarations_sound raws checked
  (execution:direct_global_declarations use_sprop (direct_completed_guard guard) (nested_inductive use_sprop guard positivity)
    univs retro raws ↦ Some checked) :
  ∥ ∑ ds,on_global_decls (lift_typing typing) univs retro ds * (trans_global_decls ds=Some checked) *
-   retroknowledge_wellformed_env (mk_global_env univs ds retro) ∥.
+   retroknowledge_wellformed_env (mk_global_env univs ds retro) *
+   surface_inductives (mk_global_env univs ds retro) ∥.
 Proof.
  induction raws as [|[kn raw] rest ih] in checked,execution |- *.
  - destruct execution as [domain finished]. specialize(finished domain). cbn in finished. injection finished as <-.
-   apply sq. exists []; split; [split; [constructor|reflexivity]|apply retroknowledge_wellformed_nil].
+   apply sq. exists []; split; [split; [split; [constructor|reflexivity]|apply retroknowledge_wellformed_nil]|].
+   intros kn' m. discriminate.
  - cbn[direct_global_declarations] in execution.
    apply nested_direct_bind_some_inv in execution as [decls [computed remaining]].
    apply nested_direct_bind_some_inv in remaining as [head [accepted returned]].
    destruct returned as [domain finished]. specialize(finished domain). cbn in finished. injection finished as <-.
-   destruct(ih decls computed) as [[ds [[wfds translated] hretro]]].
-   destruct(nested_kernel_declaration_sound ds decls wfds translated hretro kn raw head accepted) as [[d [[typed erased] hretro']]].
-   apply sq. exists((kn,d)::ds). split; [split; [constructor;assumption|now apply trans_global_declarations_cons]|exact hretro'].
+   destruct(ih decls computed) as [[ds [[[wfds translated] hretro] surface]]].
+   destruct(nested_kernel_declaration_sound ds decls wfds translated hretro surface kn raw head accepted) as [[d [[[typed erased] hretro'] surface']]].
+   apply sq. exists((kn,d)::ds). split; [split; [split; [constructor;assumption|now apply trans_global_declarations_cons]|exact hretro']|exact surface'].
 Qed.
 End Correctness.
 Theorem nested_kernel_environment_sound {cf:checker_flags} {gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc:GuardCheckerCorrect} guard
@@ -91,7 +96,7 @@ Proof.
  apply nested_direct_bind_some_inv in execution as [decls [computed returned]].
  destruct returned as [domain finished]. specialize(finished domain). cbn in finished. injection finished as <-.
  destruct(nested_kernel_declarations_sound guard resources positivity psound raw.(Ast.Env.universes) raw.(Ast.Env.retroknowledge)
-   univs raw.(Ast.Env.declarations) decls computed) as [[sources [[wfdecls translated] hretro]]].
+   univs raw.(Ast.Env.declarations) decls computed) as [[sources [[[wfdecls translated] hretro] _]]].
  apply sq. exists(mk_global_env raw.(Ast.Env.universes) sources raw.(Ast.Env.retroknowledge)). split; [split|exact hretro].
  - exact(box univs,wfdecls).
  - unfold trans_global_env. cbn[declarations universes retroknowledge]. now rw translated.
