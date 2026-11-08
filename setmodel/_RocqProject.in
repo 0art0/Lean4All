@@ -309,6 +309,7 @@ theories/NestedMvpCompileTests.v
 theories/FreshNameInvariance.v
 theories/NestedMvpTarget.v
 theories/NestedMvpTyping.v
+theories/NestedMvpCtorTyping.v
 theories/ModelNestedMvpCorr.v
 theories/ModelRealizedEnvironment.v
 theories/ModelNestedPolynomialSets.v

@@ -2466,7 +2466,7 @@ to be revisited.
     `nmc_misordered_flags` (`node : Box Tree -> Type0 -> Tree`, flags
     `[true; false]`).
 
-  (b2) `ncc_typed` - EXACT REMAINING PLAN (not started in Rocq):
+  (b2) `ncc_typed` - PLAN (kept for reference; now DONE, see the next entry):
   Resources found:
   - `MetaRocq.SafeChecker.PCUICAbstractUniverseIdentity` (in the setmodel
     load path, built): `abstract_instance_consistent Σ : wf_ext_wk Σ ->
@@ -2520,6 +2520,90 @@ to be revisited.
   `nested_container`), and assemble
   `nested_compiled_target_environment_unstaged` with no typing premises.
 
+
+  (b2) `ncc_typed` DONE for original constructors (2026-11-08,
+  `theories/NestedMvpCtorTyping.v`, no strengthening needed):
+  - `ctx_inst_rels`, `ctx_inst_params` (plan step 1: the parameter variables
+    instantiate `rev Δ` for a closed assumption context Δ);
+  - Section Env (Σ0 kn target md, `wf Σ0`, `on_udecl`, both names fresh,
+    `kn <> target`, `on_inductive Σ kn md`, `mvp_source_okb`, `mvp_block_okb`,
+    and the new documented decidable premise `forallb is_assumption
+    md.(ind_params)`, already part of the MVP restriction "params are
+    assumptions"):
+    - renaming setup for `mvp_swap kn target` from the source arities
+      environment to the target one: `mvp_rename_arities`
+      (`rename_mib_agree` on the arities), `mvp_agree`, `mvp_prefix_agree`,
+      `mvp_rec_agree`, `mvp_fresh_target`, then `mvp_typing_swap`,
+      `mvp_lift_typing_swap`, `mvp_wf_local_swap`;
+    - universes: `mvp_wf_ext_wk`, `mvp_sort_id`, `mvp_params_inst`,
+      `mvp_consistent`; `mvp_type_ind` (plan step 2: `type_Ind` for any
+      compiled body without indices, applied to the parameter variables);
+    - `mvp_fields_typed` (plan step 3: induction on the fields, outermost
+      first; leading non-occurrence fields come from `on_cargs`, transported
+      by the swap, and the compiled context is `rnc` of the source prefix;
+      trailing occurrence fields use `mvp_type_ind` on the copy and the sort
+      from `mvp_occ_sorts_okb`; ordering from `mvp_occ_orderb`);
+    - `mvp_original_ncc_typed (hord : mvp_order_okb ..) (hsorts :
+      mvp_copy_sorts_okb ..) i b j c`: `nested_constructor_typed Σt target
+      (abstract_ind_instance mt) #|mvp_originals| i b.(ind_sort)
+      (nested_binders_context (mvp_params md))
+      (mvp_original_constructor .. c).2` where `Σt = arities_env (Σ0,
+      md.(ind_universes)) target mt`.
+  Next: (b3) the same for copy constructors (container fields from the
+  container's `on_cargs` with `subst (rev k.2)`, trailing recursive fields
+  by `mvp_type_ind`), then (b4), (b5).
+
+  (b3) BLOCKER ANALYSIS (2026-11-08, no code change; decision needed):
+  Proof route for a copy constructor of key `k = (C, u, args')` (container
+  `cmd`, `n = #|args'|`), field `d` at depth `q`, compiled type
+  `subst (rev args') q tc` in `params md ,,, Ξt`:
+  - container typing: `on_declared_minductive` (PCUICWeakeningEnvTyp.v)
+    gives `on_inductive` at `(Σ0, ind_universes cmd)`; `on_cargs` is typed in
+    `arities_env _ C cmd`, moved to `Σ0` by `typing_complete`
+    (PCUICCompletion.v); then `Σ0 -> Σs` (`weakening_env` along
+    `nested_arities_extends`) and `Σs -> Σt` by `mvp_typing_swap`
+    (`rn t = t` on `Σ0`-typed terms by `typing_fixed`/`mvp_swap_fixes`);
+  - lift by `#|params md|` is the identity (closed fields / closed params),
+    then `PCUICSubstitution.substitution` with
+    `subslet Σt (params md) (rev args') (params cmd)`; for leading
+    (C-free, hence `mk_fixed`) fields `subst_context (rev args') 0 Ξ1` is
+    exactly the compiled prefix, so no strengthening there;
+  - trailing `mk_rec` fields by `mvp_type_ind`.
+  Four gaps, each needs a decision (new restriction or new theory):
+  1. ARGUMENT TYPING (main blocker). The `subslet` needs every key argument
+     typed in `params md` ALONE. The only typing available is the source
+     occurrence's (`inversion_tInd`, PCUICAlphaAdmissible.v) in
+     `params md ,,, earlier source fields`; going to `params md` is typing
+     strengthening again (also for `closedn 0` arguments). Options:
+     (i) prove strengthening in pcuic (large);
+     (ii) restriction: occurrence arguments are direct occurrences only
+          (`direct_occ kn`, e.g. `list Tree`, `Box Tree`), typed in
+          `params md` by `mvp_type_ind`, plus the decidable check that the
+          instantiated container parameter type is literally
+          `tSort (ind_sort body)` (cumul_Sort is Conv-only);
+     (iii) like (ii) but also admit closed arguments from a decidable
+          self-typing fragment (e.g. `tInd I u []` of a parameterless,
+          index-free body, `tSort`), typed by `type_Ind`/`type_Sort` in
+          any well-formed context.
+  2. UNIVERSES. `mvp_copy_field` uses the container fields without
+     `subst_instance k.1.2`, so polymorphic containers give ill-typed
+     copies. Either restriction `ind_universes cmd = Monomorphic_ctx`
+     (then `typing_subst_instance_decl` at `[]` plus
+     `abstract_term_identity` at `(Σ0, Monomorphic_ctx)` moves the typing to
+     `(Σ0, ind_universes md)`), or change the compiler to apply
+     `subst_instance k.1.2` (touches NestedMvpCompile, the certificates in
+     ModelNestedMvpCorr/NestedMvpTarget, and the tests).
+  3. `mk_pi` RECURSIVE FIELDS after another recursive field: the domain
+     `X` is typed in the container context, whose earlier recursive fields
+     are `tInd C ..`, while the copy context has `tInd target ..` there
+     (strengthening again). Restriction option: container recursive fields
+     are `mk_rec` only (or `mk_pi` only as the first recursive field).
+  4. RECURSIVE FIELD SORTS: a trailing `mk_rec` field's `decl_sort` must be
+     literally the referenced container body's `ind_sort` (decidable check,
+     the container-side analogue of `mvp_copy_sorts_okb`).
+  Recommended (smallest, decidable): 1(ii), 2 monomorphic, 3 `mk_rec`
+  only, 4 checked; expected to cover the GuardTree/Box and Rose/list
+  fixtures (to be confirmed by `nmc_*` tests once the checks exist).
 ## Ordered plan and completion gates (superseded 2026-11-07)
 
 Superseded by "Finishing plan" above. The six-step plan (1 target statement,
