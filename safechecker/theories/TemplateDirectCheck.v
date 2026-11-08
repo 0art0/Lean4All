@@ -24,6 +24,9 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPa
   TemplateConversionTwoContexts TemplateConversionFoundations TemplateConversionSimulations
   TemplateConversionSplitTotality TemplateAnnotationSearch
   TemplateDirectConversionModel TemplateConversionBackend TemplateConversionEnvironmentModel.
+From MetaRocq.SafeChecker Require TemplateConversionCumulSound.
+From MetaRocq.PCUIC Require Import PCUICConversionChain.
+From MetaRocq.PCUIC.Conversion Require PCUICChainCollapse PCUICRaiseJoin.
 From Partial Require Import Util Partial.
 From Equations Require Import Equations.
 From Stdlib Require Import ssreflect ssrbool.
@@ -96,8 +99,16 @@ Definition direct_check declarations universes
     `{backend : template_split_backend declarations universes} Γ
     (inferred : partial (option T.term)) A : partial (option unit) :=
   let* B := inferred in
-  let* answer := infer_template_backend_conversion declarations universes Γ B A in
-  p_ret (if answer then Some tt else None).
+  let* HB := direct_head declarations universes Γ B in
+  let* HA := direct_head declarations universes Γ A in
+  match HB, HA with
+  | T.tSort b, T.tSort a =>
+      (** Two sorts compare at Cumul: the checked term is lifted (note 26). *)
+      p_ret (match universes.(template_sort_leq) b a with Some true => Some tt | _ => None end)
+  | _, _ =>
+      let* answer := infer_template_backend_conversion declarations universes Γ B A in
+      p_ret (if answer then Some tt else None)
+  end.
 
 Definition direct_product declarations universes
     `{backend : template_split_backend declarations universes} Γ na A
@@ -310,6 +321,14 @@ Proof.
   - exists None. split; [now apply direct_bind_none|exact I].
 Qed.
 
+Lemma direct_chain_surface_core Γ H s : typing Σ Γ H (tSort s) -> Chain Σ Γ H (source_surface_core H).
+Proof.
+  revert s. induction H; intros s0 h; try apply chain_nil.
+  cbn [source_surface_core].
+  destruct (PCUICConversionBoundary.inversion_tUp h) as [inner _].
+  exact (chain_trans (PCUICRaiseJoin.lift_core_chain h) (IHterm _ inner)).
+Qed.
+
 Lemma direct_check_correct Γ raw inferred A s
     (sorted : typing Σ Γ A (tSort s))
     (correct : direct_inference_correct Γ raw inferred) :
@@ -322,19 +341,56 @@ Proof using wfΣ hInj hNorm hComparison translated signatures backend conversion
   destruct correct as [[B|] [computed sound]].
   - destruct sound as [[t [X [[typed erased] type_erased]]]]. subst B raw.
     destruct (annotated_typing_boundary (wfΣ := wfΣ) typed) as [sx sortedX].
+    destruct (direct_head_total _ _ _ sortedX) as [HX [exposedX [[typedHX convX]]]].
+    destruct (direct_head_total _ _ _ sorted) as [HA [exposedA [[typedHA convA]]]].
+    assert (sorts : forall b a, trans HX = T.tSort b -> trans HA = T.tSort a ->
+      exists result, check (trans_local Γ) inferred (trans A) ↦ result /\
+        match result with None => True | Some _ => ∥ ∑ u, typing Σ Γ u A * (trans u = trans t) ∥ end).
+    { intros b a eb ea.
+      exists (match universes.(template_sort_leq) b a with Some true => Some tt | _ => None end). split.
+      - eapply direct_bind_some; [exact computed|].
+        eapply direct_bind_some; [exact exposedX|].
+        eapply direct_bind_some; [exact exposedA|]. rewrite eb ea. apply hasdef_ret.
+      - destruct (template_sort_leq _ b a) as [[]|] eqn:leq; try exact I.
+        apply TemplateConversionCumulSound.template_sort_leq_sound in leq.
+        apply template_trans_sort_inv in eb, ea.
+        pose proof (typing_source_surface_core (PCUICChainCollapse.chain_retype wfΣ (chain_cons (sx; convX) (chain_nil Σ Γ HX)) typed) typedHX) as tb.
+        rewrite eb in tb.
+        destruct (source_surface_core_typing_sort typedHA) as [sa' ha]. rewrite ea in ha.
+        pose proof (type_Up Σ Γ t b a tb (typing_sort_wf wfΣ ha) leq) as lifted.
+        pose proof (chain_trans (chain_cons (s; convA) (chain_nil Σ Γ HA))
+          (direct_chain_surface_core Γ HA s typedHA)) as cA.
+        rewrite ea in cA.
+        apply sq. exists (tUp b a t). split; [|reflexivity].
+        exact (PCUICChainCollapse.chain_retype wfΣ (chain_sym cA) lifted). }
     destruct (@direct_model_types_total cf gc pc pst Σ declarations backend conversion _ _ _ _ _
       sortedX sorted) as [answer [compared agrees]].
-    destruct answer.
-    + exists (Some tt). split.
-      * eapply direct_bind_some; [exact computed|].
-        eapply direct_bind_some; [exact compared|apply hasdef_ret].
-      * destruct (proj1 agrees eq_refl) as [converted].
-        apply sq. exists t. split; [|reflexivity].
-        exact (PCUICChainCollapse.chain_retype wfΣ converted typed).
-    + exists None. split.
-      * eapply direct_bind_some; [exact computed|].
-        eapply direct_bind_some; [exact compared|apply hasdef_ret].
-      * exact I.
+    assert (other : forall HB HA', head (trans_local Γ) (trans X) ↦ Some HB ->
+      head (trans_local Γ) (trans A) ↦ Some HA' ->
+      (exists result, (let* answer := infer_template_backend_conversion declarations universes
+          (trans_local Γ) (trans X) (trans A) in p_ret (if answer then Some tt else None)) ↦ result /\
+        match result with None => True | Some _ => ∥ ∑ u, typing Σ Γ u A * (trans u = trans t) ∥ end)).
+    { intros HB HA' _ _. destruct answer.
+      + exists (Some tt). split.
+        * eapply direct_bind_some; [exact compared|apply hasdef_ret].
+        * destruct (proj1 agrees eq_refl) as [converted].
+          apply sq. exists t. split; [|reflexivity].
+          exact (PCUICChainCollapse.chain_retype wfΣ converted typed).
+      + exists None. split; [eapply direct_bind_some; [exact compared|apply hasdef_ret]|exact I]. }
+    destruct (other _ _ exposedX exposedA) as [result [run spec]].
+    assert (generic : (forall b a, trans HX = T.tSort b -> trans HA = T.tSort a -> False) ->
+      exists result, check (trans_local Γ) inferred (trans A) ↦ result /\
+        match result with None => True | Some _ => ∥ ∑ u, typing Σ Γ u A * (trans u = trans t) ∥ end).
+    { intros notsorts. exists result. split; [|exact spec].
+      eapply direct_bind_some; [exact computed|].
+      eapply direct_bind_some; [exact exposedX|].
+      eapply direct_bind_some; [exact exposedA|].
+      destruct (trans HX) eqn:eb; try exact run.
+      destruct (trans HA) eqn:ea; try exact run.
+      exfalso. exact (notsorts _ _ eq_refl eq_refl). }
+    destruct (trans HX) eqn:eb; try (apply generic; intros ? ? e; discriminate e).
+    destruct (trans HA) eqn:ea; try (apply generic; intros ? ? ? e; discriminate e).
+    exact (sorts _ _ eq_refl eq_refl).
   - exists None. split; [now apply direct_bind_none|exact I].
 Qed.
 

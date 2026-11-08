@@ -289,6 +289,12 @@ Proof.
  exfalso. exact (n l).
 Qed.
 
+Lemma template_sort_compare_complete b a : eq_sort (global_ext_constraints Σ) b a ->
+ universes.(template_sort_compare) b a = Some true.
+Proof.
+ intros l. cbn. destruct (UniversesDec.eq_sort__dec _ b a) as [l0|n]; cbn; [reflexivity|]. exfalso. apply n. exact l.
+Qed.
+
 Ltac cumul_start runX runA :=
  unfold graph; apply orec_returns_graph; cbn [template_cumul_step];
  eapply orec_returns_bind; [exact (o_lift_returns _ _ _ runX)|];
@@ -301,7 +307,8 @@ Definition cumul_goal (n : normal_form) : Prop :=
   typing Σ Γ X (tSort sX) -> typing Σ Γ A (tSort sA) -> typing Σ Γ T (tSort sT) ->
   C.deep_type Σ Δ T n sT -> Chain Σ Γ A T -> Raise Σ Γ X A ->
   exists plan, graph (template_cumul_step universes run)
-    (cumul_types (trans_local Γ) (trans X) (trans A)) (Some (Some plan)).
+    (cumul_types (trans_local Γ) (trans X) (trans A)) (Some (Some plan)) /\
+    (Chain Σ Γ X A -> plan = cumul_conv).
 
 Lemma template_cumul_step_complete n :
  (forall r sa sb nA nB, n = nfProd r sa sb nA nB -> cumul_goal nB) -> cumul_goal n.
@@ -323,10 +330,15 @@ Proof.
    assert (ecmp : exists x, universes.(template_sort_compare) b a = Some x)
      by (cbn; eexists; reflexivity).
    destruct ecmp as [[|] ecmp].
-   + exists cumul_conv. cumul_start runX runA. cbn [trans template_cumul_heads].
+   + exists cumul_conv. split; [|reflexivity]. cumul_start runX runA. cbn [trans template_cumul_heads].
      rewrite ecmp. constructor.
-   + exists (cumul_sort b a). cumul_start runX runA. cbn [trans template_cumul_heads].
-     rewrite ecmp (template_sort_leq_complete _ _ leq). constructor.
+   + exists (cumul_sort b a). split.
+     * cumul_start runX runA. cbn [trans template_cumul_heads].
+       rewrite ecmp (template_sort_leq_complete _ _ leq). constructor.
+     * intros cXA. exfalso.
+       pose proof (chain_trans (chain_trans (chain_sym cX) cXA) cA) as cba.
+       pose proof (chain_sorts wfΣ hNorm hInj wΓ (conv_boundary_Sort_wf hHX) cba) as eba.
+       rewrite (template_sort_compare_complete _ _ eba) in ecmp. discriminate.
  - (* two products *)
    destruct (raise_join_prods wfΣ hNorm hInj hHX hHX hHA rH rH) as [_ [_ [cAD [rX' _]]]].
    pose proof (prod_chain_relevance wfΣ hNorm hInj hHA hHX cAD) as erel.
@@ -362,15 +374,19 @@ Proof.
      (typing_wf_local (C.deep_type_has_type _ _ _ _ _ certB)) wA'
      (chain_transport (fst mv) [] (chain_sym cDT))) as mvB.
    destruct (IH _ _ _ _ _ en _ _ X' A' BT sXc sAc sTb mvB hX'' hA' hBT' certB cod rX'')
-     as [plan gplan].
-   exists (cumul_prod_plan na' (trans D') plan).
+     as [plan [gplan convplan]].
+   exists (cumul_prod_plan na' (trans D') plan). split; cycle 1.
+   { intros cXA. rewrite convplan; [|reflexivity].
+     pose proof (chain_trans (chain_trans (chain_sym cX) cXA) cA) as cHH.
+     pose proof (PCUICSafeConversionElChains.chain_products_codomains wfΣ hNorm hInj hHX cHH) as cod'.
+     exact (chain_transport (normal_ctx_transport_vass_chain wfΣ wA' cAD) [] cod'). }
    cumul_start runX runA. cbn [trans template_cumul_heads]. rewrite erel ReflectEq.eqb_refl.
    eapply orec_returns_bind;
      [exact (o_lift_returns _ _ _ (template_join_types_conv Γ D D' sD sD' hD hD' (chain_sym cAD)))|].
    cbv beta iota. eapply returns_call; [exact gplan|]. cbv beta iota. constructor.
  - (* two other heads *)
    pose proof (raise_core_chain wfΣ hNorm hInj hHX wX nX kX rH) as cXA.
-   exists cumul_conv. cumul_start runX runA.
+   exists cumul_conv. split; [|reflexivity]. cumul_start runX runA.
    rewrite (template_cumul_heads_other HX HA kX nX).
    eapply orec_returns_bind;
      [exact (o_lift_returns _ _ _ (template_join_types_conv Γ X A sX sA hX hA (chain_trans cX (chain_trans cXA (chain_sym cA)))))|].
@@ -395,7 +411,7 @@ Proof.
  destruct (comparison_type_normalization wfΣ hNorm hA) as [n cert].
  destruct (template_cumul_complete n Γ Γ X A A sX sA sA
    (normal_ctx_move_refl (typing_wf_local hX)) hX hA hA cert (PCUICConversionChain.chain_nil Σ Γ A) r)
-   as [plan g].
+   as [plan [g _]].
  exists plan. unfold TemplateConversionCumul.template_cumul_with.
  exact (proj1 (PartialFixpoint.computational_pfix_graph_iff _ _ _) g).
 Qed.

@@ -3148,7 +3148,7 @@ at an elimination position (application head, case scrutinee, projection
 argument, recursive fixpoint argument), and the reflections return a
 `positivity_reduction` instead of a single step.
 
-## 62. The body of a beta redex is checked against an interpolant, not the lifted expected type (decided, to review)
+## 62. The body of a beta redex is checked against an interpolant, not the lifted expected type (decided, to review; RULED, 2026-11-08)
 
 Ruling 60 (a) checks the body `b` of a redex head `(fun y : D => b) a`
 against the lift of the expected type `A` under `y`. That check is sound, but
@@ -3186,3 +3186,39 @@ within note 60 (a) (bidirectional redex check with an interpolation lemma
 along the redex) and note 48 (whose open case already said the statement must
 be closed under substitution of the redex arguments); only the expected type
 of the body changes.
+
+RULED (2026-11-08): the user approved the decision, "go with 62". The
+redex body is checked against the interpolant as written above.
+
+## 63. Staging of the Cumul check: elaboration only at declaration checks (decided, interim, to review)
+
+Ruling 60 (a) together with note 46 (1) makes every check elaborate and
+every inference return its elaborated term, so that application and let
+types substitute elaborations. Threading elaborations through every
+combinator of the direct checker (`TemplateDirectCheck.v`,
+`TemplateDirectCheckArguments.v`, `...Case.v`, `...Recursive.v`,
+`...Casts.v`, `TemplateDirectDeclarationCheck.v`) and all their
+completeness files is the bulk of step 2. The four roots need less:
+completeness only asks that translations are accepted with the elaboration
+equal to the input, and on translations eta never fires (rigid heads have
+chained types, note 60, and `template_cumul_step_complete` now returns
+`cumul_conv` on chained types).
+
+Decision (interim): checks inside terms are term directed and never eta
+expand. `check t A` pushes under lambdas (comparing the annotation with the
+expected domain at Conv) and let bodies (against `lift0 1 A`), checks the
+body of a redex head against the interpolant of note 62, and otherwise
+infers and accepts when both weak head forms are sorts with
+`leq_sort`, or when the types convert. A check that would need an eta
+expansion inside a term is rejected. The full Cumul comparison with eta
+(`template_backend_cumul`, `template_cumul_elaborate`) runs only at a
+declaration's top level check (body against declared type), whose
+elaboration is the readback of the soundness root, up to
+`template_eta_expansion` (notes 26 and 46). The tests of note 26 are
+top level checks: `d_simple : Type := nat` (a sort raise, no elaboration)
+and `d : nat -> Type := h 0` (eta at the top level), both accepted.
+What is lost relative to note 46 is acceptance of Template terms that need
+an eta expansion at an inner position, such as `f (h 0)` with
+`f : (nat -> Type) -> nat`; no translation of a PCUIC term is among them.
+Extending to note 46 (1) in full later only adds elaboration outputs to the
+combinators; the check modes stay.
