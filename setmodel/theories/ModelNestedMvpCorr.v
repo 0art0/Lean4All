@@ -15,10 +15,11 @@ From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICReflect.
 From MetaRocq.SetModel Require Import SetTheory SetLogic SupportedNestedSpec NestedMutualSyntax
  NestedMutualDeclarations NestedMvpCompile NestedMvpTarget ModelNestedBlockRealization ModelNestedSupportedCorr.
+From MetaRocq.SetModel Require ModelGenericBlockRealization.
 Set Default Goal Selector "!".
 
 Module ModelNestedMvpCorr (Import Z : IZFU) (Import C : ChoiceOp Z).
-Include ModelNestedSupportedCorr.ModelNestedSupportedCorr Z C.
+Include ModelGenericBlockRealization.ModelGenericBlockRealization Z C.
 
 Lemma rels_eqb_refl ks : rels_eqb ks (map tRel ks) = true.
 Proof. induction ks; cbn; [reflexivity|]. now rewrite Nat.eqb_refl IHks. Qed.
