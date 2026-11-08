@@ -2328,11 +2328,13 @@ to be revisited.
     not propositional, constructors with `cstr_indices = []`,
     `nondep_fields 0 (rev cstr_args)`, and fields closed in the parameter
     context (`mvp_fields_closedb #|ind_params| 0`; the last is a typing
-    consequence). Non-propositional sorts already follow from `rel_block`;
+    consequence, derived in Task 4 by `mvp_fields_closed_typed`, so
+    `mvp_env_okb` only checks `mvp_source_shapeb`). Non-propositional sorts already follow from `rel_block`;
     nil indices and non-dependency are genuine MVP restrictions (not in
     `nested_supported`). Test: `nmc_source_ok`, `nmc_mvp_general`
     (GuardTree).
-  - Still checked, not derived: `mvp_occurrences_okb`. Derivation plan:
+  - (Task 4: now derived, `mvp_occurrences_okb_typed`; see the Task 4
+    status entry.) Original derivation plan:
     `hargs` from `nested_arg kn` (direct occurrences: index < `o` from the
     declared source arities; block-free args: freshness of `target`, i.e.
     `no_ind_occ target` on the source); `mvp_container_ok`: `wfm` from the
@@ -2821,7 +2823,50 @@ to be revisited.
        `tg`; derivable from typing of the parameters in `rest`). Monomorphy
        keeps container and target at the same instance `[]`, so the
        single-instance `Section Correspondence` of `GR` applies unchanged.
-       B3c STATUS (2026-11-08, partial; read this before the plan below):
+       B3c/B4/M7 DONE (2026-11-08), commits 04e96ff31, f24d37016, d7e2069fe,
+       4eaf94f60, 3c9cc051d:
+       - decision (a): `ind_occ_ok`, `kn_bounded`, `src_occb`
+         (top level in ModelGenericBlockRealization.v), `GR.genv_rename_on`,
+         `GR.interp_rename_on` (old `genv_rename_off`/`interp_rename_off`
+         kept as corollaries), `GR.nested_step_rename_on`,
+         `GR.nested_step_interp_renamed` (premise `src_occb kn tg nb t`);
+         `nested_step g kn tg mt nb` (∅/[] for `ind >= nb`), `genv_nested`
+         passes `#|ind_bodies mdecl|`; `mvp_bounded_okb kn md` with
+         `mvp_bounded_okb_spec`/`_complete` (ModelNestedSourceTransfer.v),
+         hypothesis `bnd` of ST Ctor/Body, `source_field_facts`, NewInd.
+       - `ni_rec_new`, `nested_new_ind_model`, `nested_env_model_cons`
+         (ModelNestedNewInd.v); `ST.ctor_fits_transfer`.
+       - B4 (ModelNestedEnv.v): `mvp_nested_okb rest kn md` bundles
+         `mvp_block_checksb`, `mvp_transfer_okb`, `mvp_params_noocb`,
+         `mvp_bounded_okb`, `closedu_mindb md`, `closedu_mindb mt`,
+         `no_projsb md`, `mvp_closedb` (names declared in
+         `(kn, md) :: rest`) [Task 4 later dropped `mvp_params_noocb`,
+         `mvp_bounded_okb`, `mvp_closedb`, `mvp_occurrences_okb` and the
+         closedness of `mvp_source_okb`: see the Task 4 status entry]; `mvp_env_okb decls` asks
+         `plain_blockb || mvp_nested_okb` per inductive block;
+         `mvp_env_ok` + `mvp_env_okbP` (reflect), `mvp_nested_okb_spec`,
+         `plain_blockb_spec`; `nested_cons_checked`; `nested_env_model`:
+         retro empty, `on_global_univs`, `on_global_decls`, `axiom_free`,
+         `mvp_env_okb` ⇒ `realized_env_model Σ (genv_nested decls)`.
+         `ind_npars = #|ind_params|` is derived (onNpars + assumption
+         params), not checked. Tests (ModelNestedEnvTests.v, vm_compute):
+         GuardTree over GuardBox passes (`guard_env_ok`), Tree over Rose
+         over Box fails (`rose_env_rejected`, `rose_tree_rejected`).
+       - M7 (NestedEnvConsistency.v): `checked_model`,
+         `checked_consistency_gen`, `checked_empty_inductive`, uniform
+         variants `checked_uniform_*`; public `NestedEnvConsistency(Z)`:
+         `checked_sprop_consistency`, `checked_prop_consistency`,
+         `checked_empty_inductive`, premises exactly those of
+         `ConsistencySig` with `only_supported` replaced by `mvp_env_okb`.
+         `Plain : ConsistencySig` is re-derived as a corollary
+         (`only_supported_mvp_env`). Print Assumptions: only the IZFU
+         functor parameters and primitive-type axioms.
+         `nested_model_obligations` (premise `only_supported_nested`) is not
+         discharged as such and cannot be: Rose chaining is
+         `only_supported_nested` but rejected by `mvp_copy_okb`; the checked
+         theorems are its restatement under the documented restriction.
+       Historical B3c status (before decision (a) was implemented):
+       (was: B3c STATUS 2026-11-08, partial)
        - DONE, commit 571a0d882: satisfaction premise added to `rm_sub` and
          `rm_rec` (realized_env_model) and to the consumer hypotheses
          `hind_sub` (ModelSound), `hind_sub`/`hpfit`/`fix_ok_block` `hind_sub`
@@ -2845,39 +2890,86 @@ to be revisited.
        - DONE, commit ed8fed2ff: `ST.tsmall_fields_transfer` and
          `ST.ctor_tsmall_transfer n` (iff, at w), the `tsmall` analogues of
          the tsat transfers.
-       - TODO `nested_new_ind_model`, field by field (i := inductive_ind ind,
-         b' := body_target, mdecl = md via declared_minductive_cons_inv):
-         * ind: u = [] from consistent_instance_ext at Monomorphic_ctx
-           (ST.source_mono); target rm_ind at (mkInd tg i) + pars_fit_transfer
-           + ST.ind_sem_transfer. `valid` is `hv` (global_ext_constraints only
-           reads `universes`, the same `univs`).
-         * sub (arbitrary u!), small/single_args/cidx/field_prop (arbitrary
-           v): need the closedu bridge: `closedu 0 t -> interp g (siv u v) γ t
-           ≡ interp g v γ t` (interp_subst_instance + closedu_subst_instance),
-           hence tagree between siv u v / v / siv [] v on ptel/ctel, and
-           `lvl` invariance via closedu_subst_instance_univ. Plan: one
-           decidable check `closedu_mindb` (params, body sorts, ctor args and
-           indices) on BOTH md and mt := mvp_compile rest kn tg md (mt is
-           computable, so this is a documented decidable restriction).
-         * empty: source not informative ⇒ no ctors ⇒ target rm_noctors gives
-           g_ind ≡ ∅; needs ∅ ∈ interp_sort v s for non-prop s (sources are
-           non-propositional by mvp_source_okb). Target kelim is always
-           `Some`, so b' is informative even when b is not.
-         * noctors/ctor/irr: from target fields (b'.ind_sort = b.ind_sort,
-           relevance equal, ctors = map).
-         * branch: tenv over assumption telescopes; only indices < #args are
-           read, so a variant of `ST.tenv_assumptions` with different γ
-           below the length is needed.
-         * single_ctors/single_args: vacuous (non-propositional sources).
-           proj_rec/field_prop: need `ind_projs = []` for source bodies —
-           add to the decidable check (target ind_projs is always []).
-         * rec (u = [] since #|u| = 0): define target predicate P' j :=
-           P j for originals (j < #|ind_bodies md|), TrueS for copies; prove
-           target rec_step from source rec_step (direct recursive fields map
-           to original indices, container fields to copies) via
-           field_transfer; then target rm_rec. Hardest field.
-         * block_shape for ST's `sht`: `nested_compiled_target_block_shape`
-           (NestedSupportedTarget.v:173) / the B2 environment lemma.
+       - DONE (commits bf9f9c113, 593ae3aa8, 900383894, f797c49a8,
+         2e45c2d5a): `ModelNestedNewInd.v` (new file, both _RocqProject
+         files, after ModelNestedEnvCons.v).
+         * Decidable restrictions, documented in the file:
+           `closedu_mindb md` (params, body sorts, body indices, ctor args
+           and indices are universe-closed; to be checked on md AND
+           mt := mvp_compile rest kn tg md), `no_projsb md` (source
+           `ind_projs = []`), and `mvp_closedb P md` (boolean mirror of
+           `ind_closed P md b` for every body, P = declared names of the
+           environment of the block). The plain path derives `ind_closed`
+           from typing in `block_ok_of`; deriving it here is Task 4 material.
+           Spec lemmas: closedu_mindb_params/_body, closedu_bodyb_sort/
+           _indices/_ctor, closedu_ctorb_args/_indices, no_projsb_spec,
+           ind_closedb_spec, mvp_closedb_spec.
+         * Valuation bridge: closedu_interp/closedu_lvl/closedu_tagree/
+           closedu_ind_agree (+ the `2` variants between two instances).
+         * Section NewInd: the `new_ind_model` fields are proved as
+           separate lemmas ni_ind_new, ni_sub_new, ni_empty_new,
+           ni_noctors_new, ni_ctor_new, ni_branch_new, ni_closed_new,
+           ni_udecl_new, ni_small_new, ni_single_ctors_new,
+           ni_single_args_new, ni_irr_new, ni_proj_rec_new,
+           ni_field_prop_new, ni_recarg_new, ni_idxcl_new, ni_cidx_new.
+           Section hypotheses: wft, modeled, genv_ok g0, fresh kn,
+           block_shape, mvp_transfer_okb, mvp_copy_okb, mvp_source_okb,
+           mvp_fields_okb, mvp_params_noocb, assumption params,
+           npars = #params, closedu_mindb md/mt, no_projsb, mvp_block_okb,
+           on_udecl; ni_closed_new also takes `mvp_closedb (declared_name Σc) md`.
+       - BLOCKED (decision needed): ni_rec. It is FALSE for the current
+         `nested_step`. `nested_step g kn tg mt` reads `mkInd kn j` as
+         `mkInd tg j` for EVERY j, so for j >= #|ind_bodies md| the source
+         name exposes the target's copies. `rm_rec` quantifies over all j.
+         Counterexample: GuardTree (one source body, list copy at index 1,
+         nil ∈ copy); P j _ _ := if j =? 0 then TrueS else FalseS
+         satisfies the source rec_step (only j = 0 is constrained), but the
+         conclusion at j = 1, x = nil, is FalseS. In the plain path the
+         out-of-range g_ind is ∅, so the problem is specific to nested_step.
+         Fix options:
+         (a) guard nested_step: pass nb := #|ind_bodies md| and read
+             `mkInd tg j` only when j < nb (∅ / [] otherwise). genv_nested
+             has md at hand. This needs a bound check on kn-occurrences in
+             field types for `GR.nested_step_interp_renamed` (decidable:
+             every `tInd kn j` in ctor args has j < nb; it is implied by
+             typing) and re-proving ~25 nested_step sites.
+         (b) add `j < #|ind_bodies mdecl|` (or `nth_error bodies j <> None`)
+             to `rm_rec`/`em_rec` and the consumer hypotheses `hrec`
+             (ModelFixSol/ModelFixType). Producers get an extra unused
+             premise. The fix-soundness consumers must supply it (j is the
+             index of a typed `tInd`, hence declared). This changes the core
+             interface.
+         DECISION (coordinator, 2026-11-08): option (a). Implementation plan
+         (not started; tree clean at the commit recording this):
+         * ModelGenericBlockRealization.v: add a structural Fixpoint
+           `ind_occ_ok (p : inductive -> bool) t` (same shape as PCUIC
+           `no_ind_occ`, testing `p ind` at tInd/tConstruct/tCase ci_ind/
+           tProj proj_ind), `genv_rename_on p f g g'` (as genv_rename_off
+           with `p ind` instead of `negb (x == mind)`), and copy
+           `interp_rename_off_box` to `interp_rename_on_box` (the proof
+           only uses the hypothesis via `ltac:(assumption)`). Keep the old
+           lemmas as corollaries via `no_ind_occ x t -> ind_occ_ok (fun i =>
+           negb (x == mind i)) t` and an `ind_occ_ok_and` lemma.
+         * ModelNestedGenv.v: `nested_step g kn tg mt nb`, branch
+           `if mind == kn then (if ind <? nb then gt at (tg, ind) else ∅/[])`;
+           genv_nested passes `#|ind_bodies mdecl|`. Users: nested_step_ok,
+           genv_nested_ok, GR.nested_step_rename_off (becomes genv_rename_on
+           with p ind := negb (tg == mind) && ((mind == kn) ==> (ind <? nb))),
+           GR.nested_step_interp_renamed (extra premise: kn-occurrences in t
+           are < nb), ST (Let gs, field_transfer l.232/257,
+           gs_g0_agree l.444), ModelNestedNewInd (gs_ind_kn etc. need j < nb).
+         * New decidable check `mvp_bounded_okb kn md`: every `tInd kn j`
+           (all kn occurrences) in source ctor args has j < #|ind_bodies md|
+           (= ind_occ_ok on decl_type); spec lemma; add as an ST Container
+           hypothesis and to source_field_facts. Derivable from typing.
+         * ni_rec_new for j >= nb: g_ind (kn, j) = ∅, conclusion vacuous.
+         Once fixed, the planned proof stands: u = [], target predicate
+         P' j := if j <? nb then P j else TrueS, target rec_step from
+         source rec_step (direct recursive fields: rec shape gives j < nb
+         and the same instance; `decompose_prods_rename`, `dsetp_renamed`,
+         `uncn_rename`, `tenv_assumptions_env` in ModelNestedNewInd.v are
+         ready), then target rm_rec. Then nested_env_model_cons :=
+         env_model_cons_ind + ST.gs_g0_agree + nested_step_ok, B4, M7.
 
        B3c plan (worked out 2026-11-08, not started):
        - Shape. `G.env_model_cons` (`ModelGenericBlocks.v:433-766`, with
@@ -2967,8 +3059,68 @@ to be revisited.
   by `block_ok_of` on the extended environment (B2). Source smallness then
   follows by the (B3) transfer. This is a claim about the plan, not yet a
   theorem.
-  Task 4 (deriving `mvp_occurrences_okb`, `mvp_copies_validb` and
-  closedness from typing) has not been started.
+  (B4, M7: DONE, see "B3c/B4/M7 DONE" above.)
+  M4 status: still a claim about the plan; no separate theorem is needed
+  since `nested_env_model` uses the target's realized model directly.
+  Task 4 (deriving checked premises from typing): DONE (2026-11-08),
+  commits a49234055, dd54025cf, 9c5ed115b, 497b21e20. Derived in
+  `nested_cons_checked` (ModelNestedEnv.v) from `wf`, `on_inductive`,
+  `on_udecl` and the realized model of `rest`, and dropped from
+  `mvp_nested_okb` (the old boolean definitions stay, since the model
+  theorems consume them):
+  - `ind_npars = #|ind_params|` (earlier, via `onNpars`).
+  - `mvp_params_noocb`: `mvp_params_noocb_typed` (ModelTypedOccurrences.v).
+    It rests on `typecheck_ind_occ_ok`/`typed_ind_occ_ok`: a typed term
+    has `ind_occ_ok (decl_indb Σ)`, i.e. every inductive reference is
+    declared in Σ with an in-range index. The proof is a `typing_ind_env`
+    induction, then `wf_local_ind_occ` on `onParams` plus the freshness of
+    `kn` and of `mvp_target_name` (`decl_indb_fresh`,
+    `ind_occ_ok_no_ind_occ`).
+  - `mvp_bounded_okb`: `mvp_bounded_okb_typed`, by
+    `sorts_local_ctx_ind_occ` on `on_cargs` in `arities_env`
+    (`wf_arities_env`).
+  - `mvp_closedb`: `mvp_closedb_typed`. The `bo_closed` proof of
+    `block_ok_of` is factored out as `G.ind_closed_typed`
+    (ModelGenericBlocks.v), plus `ind_closedb_complete`
+    (ModelNestedNewInd.v).
+  - The closedness conjunct of `mvp_source_okb`: `mvp_fields_closed_typed`,
+    which uses PCUIC `subject_closed` through
+    `sorts_local_ctx_fields_closed`. `mvp_source_okb` is split into
+    `mvp_source_shapeb && mvp_source_closedb` (`mvp_source_okb_of_shape`,
+    NestedMvpTarget.v). `mvp_nested_okb` checks
+    `mvp_nested_block_checksb` (`mvp_block_checksb` with
+    `mvp_source_shapeb`; `mvp_block_checksb_of` rebuilds the full check).
+    The split lives in ModelNestedEnv.v because ModelNestedStep cannot
+    import ModelTypedOccurrences (ModelGenericBlockRealization includes
+    ModelNestedStep).
+  - `mvp_occurrences_okb`: `mvp_occurrences_okb_typed`, which uses:
+    - `container_fields_typed`: the container's constructor fields are
+      target-free and in range, by `on_global_decls_lookup_ind`;
+    - `rm_closed` of the container, for `wfm` at `ind_npars` = `#params`
+      (from `nested_container`);
+    - `mvp_bounded_okb_typed` and the target freeness from `mvp_fields_okb`
+      for the key spines (`spine_below_lower`, `spine_below_map_names`).
+    `mvp_nested_okb` now checks `mvp_nested_transfer_okb` (monomorphy and
+    empty key instances only); `mvp_transfer_okb_of` rebuilds the full
+    check.
+  Kept: `mvp_copies_validb`. It is a syntactic check on the container's
+  constructor fields after the key arguments are substituted in (retained
+  fields closed and block-free, recursive and container views in range).
+  Typing gives no syntactic positivity of a container in its parameters.
+  The production criterion (`comparison_positivity_criterion
+  (cumulSpec0 typing)`) works up to conversion, so a container field such
+  as `(fun X => X) A` would presumably be accepted, but after substitution
+  it is a constant that mentions the target, which is invalid. Deriving
+  the check would need a syntactic positivity of containers in their
+  parameters, which is a strengthening, not a consequence of `wf`.
+  Genuine restrictions, untouched: R2, R3, `closedu_mindb` (source and
+  target), `no_projsb`, monomorphy, order, copy and sort checks,
+  `mvp_block_okb`.
+  Final `mvp_nested_okb rest kn md` = `mvp_nested_block_checksb` (source
+  shape, `mvp_block_okb`, assumption params, `mvp_fields_okb`,
+  `mvp_copies_validb`, `mvp_order_okb`, `mvp_copy_sorts_okb`,
+  `mvp_copy_okb`) && `mvp_nested_transfer_okb` && `closedu_mindb md` &&
+  `closedu_mindb mt` && `no_projsb md`.
 
 ## Ordered plan and completion gates (superseded 2026-11-07)
 

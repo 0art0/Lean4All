@@ -1509,6 +1509,37 @@ Qed.
 
 End RelOk.
 (** A block whose constructors are checked against its arities. *)
+(** The scope closedness of a typed block, [bo_closed] of [block_ok]: it
+    follows from the typing alone, plain or nested. *)
+Lemma ind_closed_typed {cf : checker_flags} univs retro kn mdecl rest :
+  wf (mk_global_env univs rest retro) -> fresh_global kn rest ->
+  realized_env_model (mk_global_env univs rest retro) g ->
+  on_udecl univs mdecl.(ind_universes) ->
+  on_inductive (lift_typing typing) (mk_global_env univs rest retro, mdecl.(ind_universes)) kn mdecl ->
+  forall i idecl, nth_error mdecl.(ind_bodies) i = Some idecl ->
+  ind_closed (fun c => (kn == c) || declared_name (mk_global_env univs rest retro) c) mdecl idecl.
+Proof.
+  intros wfr hfresh IH hud hoi i idecl hn.
+  destruct (realized_sound_in _ _ (ind_universes mdecl) _ IH wfr eq_refl) as [sndr _].
+  have hp := wfl_tclosed _ _ sndr _ (onParams hoi).
+  have hma := env_model_cons univs retro kn (InductiveDecl (arities_decl mdecl)) rest
+                (mk_global_env univs rest retro) wfr eq_refl hfresh IH
+                (or_introl (variant_arities kn mdecl),
+                 block_ok_arities univs retro kn mdecl rest wfr IH hud hoi).
+  destruct (realized_sound_in _ _ (ind_universes mdecl) _ hma wfr eq_refl) as [snda _].
+  split; [exact (eq_sym (onNpars hoi))|exact (tclosed_impl _ _ _ _ (fun c h => or_right kn c _ h) hp)|].
+  apply Forall_forall. intros cdecl hin. destruct (In_nth_error _ _ hin) as [k hk].
+  have hb := Alli_nth_error _ _ _ _ _ _ (onInductives hoi) hn.
+  destruct (All2_nth_error_Some _ _ (onConstructors hb) hk) as [cunivs [_ oc]].
+  split; [|split].
+  - exact (tclosed_impl _ _ _ _ (fun c h => h) (sorts_tclosed _ _ snda _ _ _ (on_cargs oc))).
+  - eapply (ctx_inst_forallb _ _ _ _ (on_cindices oc)). intros t U hj.
+    destruct (snda _ _ _ hj.1) as [hw _]. rw app_context_length in hw.
+    exact (wfm_impl _ _ _ _ (fun c h => h) hw).
+  - have hl := ctx_inst_length (on_cindices oc).
+    rw context_assumptions_rev context_assumptions_lift_context in hl. exact hl.
+Qed.
+
 Lemma block_ok_of {cf : checker_flags} univs retro kn mdecl rest :
   wf (mk_global_env univs rest retro) -> fresh_global kn rest ->
   realized_env_model (mk_global_env univs rest retro) g ->
@@ -1654,17 +1685,7 @@ Proof.
   split.
   - exact hud.
   - exact hp.
-  - intros i idecl hn.
-    split; [exact (eq_sym (onNpars hoi))|exact (tclosed_impl _ _ _ _ (fun c h => or_right kn c _ h) hp)|].
-    apply Forall_forall. intros cdecl hin. destruct (In_nth_error _ _ hin) as [k hk].
-    destruct (hctor i idecl k cdecl hn hk) as [hb [cunivs [_ oc]]].
-    split; [|split].
-    + exact (tclosed_impl _ _ _ _ (fun c h => h) (sorts_tclosed _ _ snda _ _ _ (on_cargs oc))).
-    + eapply (ctx_inst_forallb _ _ _ _ (on_cindices oc)). intros t U hj.
-      destruct (snda _ _ _ hj.1) as [hw _]. rw app_context_length in hw.
-      exact (wfm_impl _ _ _ _ (fun c h => h) hw).
-    + have hl := ctx_inst_length (on_cindices oc).
-      rw context_assumptions_rev context_assumptions_lift_context in hl. exact hl.
+  - exact (ind_closed_typed univs retro kn mdecl rest wfr hfresh IH hud hoi).
   - intros i idecl k cdecl v pv hn hk hv hps hpv hf. constructor.
     destruct (block_noocc kn mdecl) eqn:hno.
     2:{ destruct (supported_rec _ _ hsup hno) as [hpb|hrb].

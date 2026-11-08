@@ -21,7 +21,11 @@ From MetaRocq.SetModel Require Import SetLogic SetTheory ConsistencySpec Consist
     Environments without nested block ([only_supported]) do not need it:
     the ordinary model of [ModelBlocks.v] is realized
     ([ordinary_realized_environment]), and the plain theorems at the end
-    are derived from the same core without any obligation. *)
+    are derived from the same core without any obligation.
+
+    Update (M7): [NestedEnvConsistency.v] proves the consistency theorems
+    without obligation for environments passing the decidable check
+    [mvp_env_okb] of [ModelNestedEnv.v]. *)
 
 Definition uniform_positivity {cf : checker_flags} : PositivityCriterion :=
   uniform_comparison_positivity_criterion

@@ -141,6 +141,33 @@ Definition mvp_source_okb (md : mutual_inductive_body) : bool :=
     forallb (fun c => is_nil c.(cstr_indices) && nondep_fields 0 (List.rev c.(cstr_args)) &&
        mvp_fields_closedb #|md.(ind_params)| 0 (List.rev c.(cstr_args))) b.(ind_ctors)) md.(ind_bodies).
 
+(** The checked part of [mvp_source_okb]: its closedness conjunct follows
+    from the typing of the block ([mvp_fields_closed_typed],
+    [ModelTypedOccurrences.v]) and is not checked by [mvp_nested_okb]. *)
+Definition mvp_source_shapeb (md : mutual_inductive_body) : bool :=
+  forallb (fun b => negb (Sort.is_propositional b.(ind_sort)) &&
+    forallb (fun c => is_nil c.(cstr_indices) && nondep_fields 0 (List.rev c.(cstr_args))) b.(ind_ctors))
+    md.(ind_bodies).
+
+Definition mvp_source_closedb (md : mutual_inductive_body) : bool :=
+  forallb (fun b => forallb (fun c => mvp_fields_closedb #|md.(ind_params)| 0 (List.rev c.(cstr_args)))
+    b.(ind_ctors)) md.(ind_bodies).
+
+Lemma mvp_source_okb_of_shape md : mvp_source_shapeb md -> mvp_source_closedb md -> mvp_source_okb md.
+Proof.
+  rewrite /mvp_source_shapeb /mvp_source_closedb /mvp_source_okb.
+  move=> /forallb_forall h1 /forallb_forall h2. apply/forallb_forall => b hb.
+  move: (h1 b hb) (h2 b hb) => /andP [-> /forallb_forall h3] /forallb_forall h4 /=.
+  apply/forallb_forall => c hc. by rewrite (h3 c hc) (h4 c hc).
+Qed.
+
+Lemma mvp_fields_closedb_app m q A B :
+  mvp_fields_closedb m q (A ++ B) = mvp_fields_closedb m q A && mvp_fields_closedb m (q + #|A|) B.
+Proof.
+  induction A as [|d A IH] in q |- *; cbn; [now rewrite Nat.add_0_r|].
+  rewrite IH andb_assoc. by rewrite Nat.add_succ_comm.
+Qed.
+
 (** ** Field compilers preserve non-dependency *)
 
 Section Fields.

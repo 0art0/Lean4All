@@ -66,16 +66,22 @@ Include ModelRealizedEnvironment.ModelRealizedEnvironment Z C.
 Definition block_step (g : genv) (kn : kername) (mdecl : mutual_inductive_body) : genv :=
   mk_genv g.(g_const) (ind_of g kn mdecl) (ctor_of g kn mdecl) (branch_of g kn mdecl).
 
-(** A nested block [kn] is read through the target block [tg]/[mt]. *)
-Definition nested_step (g : genv) (kn tg : kername) (mt : mutual_inductive_body) : genv :=
+(** A nested block [kn] with [nb] bodies is read through the target block
+    [tg]/[mt]: [mkInd kn j] is the target family [mkInd tg j] when [j < nb],
+    and empty otherwise (as an out-of-range name of a plain block), so the
+    copies of the target ([j >= nb]) are not exposed under the source name. *)
+Definition nested_step (g : genv) (kn tg : kername) (mt : mutual_inductive_body) (nb : nat) : genv :=
   let gt := block_step g tg mt in
   mk_genv g.(g_const)
     (fun ind u v args => if ind.(inductive_mind) == kn
-       then gt.(g_ind) (mkInd tg ind.(inductive_ind)) u v args else g.(g_ind) ind u v args)
+       then (if ind.(inductive_ind) <? nb then gt.(g_ind) (mkInd tg ind.(inductive_ind)) u v args else ∅)
+       else g.(g_ind) ind u v args)
     (fun ind k u v args => if ind.(inductive_mind) == kn
-       then gt.(g_ctor) (mkInd tg ind.(inductive_ind)) k u v args else g.(g_ctor) ind k u v args)
+       then (if ind.(inductive_ind) <? nb then gt.(g_ctor) (mkInd tg ind.(inductive_ind)) k u v args else ∅)
+       else g.(g_ctor) ind k u v args)
     (fun ind k u v pv cv => if ind.(inductive_mind) == kn
-       then gt.(g_branch) (mkInd tg ind.(inductive_ind)) k u v pv cv else g.(g_branch) ind k u v pv cv).
+       then (if ind.(inductive_ind) <? nb then gt.(g_branch) (mkInd tg ind.(inductive_ind)) k u v pv cv else [])
+       else g.(g_branch) ind k u v pv cv).
 
 Definition plain_blockb (kn : kername) (mdecl : mutual_inductive_body) : bool :=
   supported_declb kn mdecl && plain_declb kn mdecl.
@@ -89,7 +95,7 @@ Fixpoint genv_nested (decls : global_declarations) : genv :=
   | (kn, InductiveDecl mdecl) :: rest =>
     let g := genv_nested rest in
     if plain_blockb kn mdecl then block_step g kn mdecl
-    else let tg := mvp_target_name rest kn in nested_step g kn tg (mvp_compile rest kn tg mdecl)
+    else let tg := mvp_target_name rest kn in nested_step g kn tg (mvp_compile rest kn tg mdecl) #|mdecl.(ind_bodies)|
   end.
 
 (** On declarations without nested block, it is [genv_of]. *)
@@ -132,13 +138,13 @@ Proof.
   + exact (fib_vagree mdecl _ _ _ _ args (block_lfp_inv _ kn mdecl) (vagree_inst _ _ _ _ hu)).
 Qed.
 
-Lemma nested_step_ok g kn tg mt : genv_ok g -> genv_ok (nested_step g kn tg mt).
+Lemma nested_step_ok g kn tg mt nb : genv_ok g -> genv_ok (nested_step g kn tg mt nb).
 Proof.
   intros IH. destruct (block_step_ok g tg mt IH) as [_ [ti [tk tb]]]. destruct IH as [hc [hi [hk hb]]].
   split; [exact hc|split; [|split]]; cbn.
-  - intros ind *. destruct (_ == kn); [apply ti|apply hi].
-  - intros ind *. destruct (_ == kn); [apply tk|apply hk].
-  - intros ind *. destruct (_ == kn); [apply tb|apply hb].
+  - intros ind *. destruct (_ == kn); [destruct (_ <? nb); [apply ti|reflexivity]|apply hi].
+  - intros ind *. destruct (_ == kn); [destruct (_ <? nb); [apply tk|reflexivity]|apply hk].
+  - intros ind *. destruct (_ == kn); [destruct (_ <? nb); [apply tb|reflexivity]|apply hb].
 Qed.
 
 Lemma genv_nested_ok decls : genv_ok (genv_nested decls).
@@ -146,7 +152,7 @@ Proof.
   induction decls as [|[kn [cb|mdecl]] rest IH]; cbn.
   - exact (genv_of_ok []).
   - exact (const_step_ok _ kn cb IH).
-  - destruct plain_blockb; [exact (block_step_ok _ _ _ IH)|exact (nested_step_ok _ _ _ _ IH)].
+  - destruct plain_blockb; [exact (block_step_ok _ _ _ IH)|exact (nested_step_ok _ _ _ _ _ IH)].
 Qed.
 
 End ModelNestedGenv.

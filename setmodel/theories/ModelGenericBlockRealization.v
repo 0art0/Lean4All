@@ -26,6 +26,71 @@ From MetaRocq.SetModel Require Import SetTheory SetLogic NestedFixedPoint Nested
 From MetaRocq.SetModel Require Import NestedMutualDeclarations ModelNestedContainerRealization ModelNestedBlockRealization.
 From MetaRocq.SetModel Require Import NestedMvpCompile NestedMvpTarget NestedMvpCtorTyping ModelNestedMvpParsFit ModelNestedStep.
 
+(** ** Reference-wise renaming (decision (a))
+
+    [ind_occ_ok p t] holds when every inductive reference of [t] (in
+    [tInd], [tConstruct], [tCase] and [tProj], at the positions inspected
+    by [no_ind_occ]) satisfies [p]. *)
+Fixpoint ind_occ_ok (p : inductive -> bool) (t : term) : bool :=
+  match t with
+  | tRel _ | tVar _ | tSort _ | tConst _ _ => true
+  | tEvar ev args => forallb (ind_occ_ok p) args
+  | tProd _ _ _ A B => ind_occ_ok p A && ind_occ_ok p B
+  | tLambda _ _ _ A _ t => ind_occ_ok p A && ind_occ_ok p t
+  | tLetIn _ _ b B t _ => ind_occ_ok p b && ind_occ_ok p B && ind_occ_ok p t
+  | tApp _ _ _ _ _ u v => ind_occ_ok p u && ind_occ_ok p v
+  | tInd ind _ args => p ind && forallb (ind_occ_ok p) args
+  | tConstruct ind _ _ args => p ind && forallb (ind_occ_ok p) args
+  | tCase ci pr c brs =>
+      p ci.(ci_ind)
+      && forallb (ind_occ_ok p) pr.(pparams) && forallb (ind_occ_ok p) pr.(pindices)
+      && ind_occ_ok p pr.(preturn)
+      && ind_occ_ok p c && forallb (fun b => ind_occ_ok p b.(bbody)) brs
+  | tProj pj _ _ _ c => p pj.(proj_ind) && ind_occ_ok p c
+  | tFix mfix _ => forallb (test_def (ind_occ_ok p) (ind_occ_ok p)) mfix
+  | tCoFix mfix _ => forallb (test_def (ind_occ_ok p) (ind_occ_ok p)) mfix
+  | tPrim prm => test_prim (ind_occ_ok p) prm
+  end.
+
+Lemma ind_occ_ok_impl (p q : inductive -> bool) t : (forall i, p i -> q i) -> ind_occ_ok p t -> ind_occ_ok q t.
+Proof.
+  intros hpq. induction t using term_forall_list_ind; cbn; intros h; rtoProp; try solve_all.
+  all: try (repeat split; solve_all; fail).
+  all: try (unfold test_def in *; cbn in *; rtoProp; intuition eauto; fail).
+  all: try (match goal with pr : PCUICPrimitive.prim_val _ |- _ => destruct pr as [? []]; cbn in *; rtoProp; solve_all end).
+Qed.
+
+Lemma ind_occ_ok_and (p q : inductive -> bool) t :
+  ind_occ_ok p t -> ind_occ_ok q t -> ind_occ_ok (fun i => p i && q i) t.
+Proof.
+  induction t using term_forall_list_ind; cbn; intros h1 h2; rtoProp; try solve_all.
+  all: try (repeat split; solve_all; fail).
+  all: try (unfold test_def in *; cbn in *; rtoProp; intuition eauto; fail).
+  all: try (match goal with pr : PCUICPrimitive.prim_val _ |- _ => destruct pr as [? []]; cbn in *; rtoProp; solve_all end).
+Qed.
+
+Lemma no_ind_occ_ok x t : no_ind_occ x t -> ind_occ_ok (fun i => negb (x == i.(inductive_mind))) t.
+Proof.
+  induction t using term_forall_list_ind; cbn; intros h; rtoProp; try solve_all.
+  all: try (repeat split; solve_all; fail).
+  all: try (unfold test_def in *; cbn in *; rtoProp; intuition eauto; fail).
+  all: try (match goal with pr : PCUICPrimitive.prim_val _ |- _ => destruct pr as [? []]; cbn in *; rtoProp; solve_all end).
+Qed.
+
+Definition kn_bounded (kn : kername) (nb : nat) (ind : inductive) : bool :=
+  negb (ind.(inductive_mind) == kn) || (ind.(inductive_ind) <? nb).
+
+Definition src_ind_ok (kn tg : kername) (nb : nat) (ind : inductive) : bool :=
+  negb (tg == ind.(inductive_mind)) && kn_bounded kn nb ind.
+
+(** The source-term condition: no reference to [tg], references to [kn] in
+    range. *)
+Definition src_occb (kn tg : kername) (nb : nat) (t : term) : bool :=
+  no_ind_occ tg t && ind_occ_ok (kn_bounded kn nb) t.
+
+Lemma src_occb_ok kn tg nb t : src_occb kn tg nb t -> ind_occ_ok (src_ind_ok kn tg nb) t.
+Proof. move=> /andP [h1 h2]. exact (ind_occ_ok_and _ _ t (no_ind_occ_ok tg t h1) h2). Qed.
+
 Module ModelGenericBlockRealization (Import Z : IZFU) (Import C : ChoiceOp Z).
 Include ModelNestedStep.ModelNestedStep Z C.
 Import L.
@@ -98,19 +163,18 @@ Lemma interp_rename f g g' v γ t : genv_rename f g g' ->
   interp g v γ t ≡ interp g' v γ (nested_map_names f t).
 Proof. intros hg. destruct (interp_rename_box f g g' v t hg) as [h]. exact (h γ). Qed.
 
-(** The same, when [g] and [g'] are only related off one name [x] that the
-    term does not mention. *)
-Definition genv_rename_off (x : kername) (f : kername -> kername) (g g' : genv) : SProp :=
+(** [g] reads every reference satisfying [p] as [g'] reads its renaming. *)
+Definition genv_rename_on (p : inductive -> bool) (f : kername -> kername) (g g' : genv) : SProp :=
   (forall c u v, g.(g_const) c u v ≡ g'.(g_const) c u v) ∧
-  (forall ind u v args, negb (x == ind.(inductive_mind)) ->
+  (forall ind u v args, p ind ->
      g.(g_ind) ind u v args ≡ g'.(g_ind) (nested_map_inductive f ind) u v args) ∧
-  (forall ind k u v args, negb (x == ind.(inductive_mind)) ->
+  (forall ind k u v args, p ind ->
      g.(g_ctor) ind k u v args ≡ g'.(g_ctor) (nested_map_inductive f ind) k u v args) ∧
-  (forall ind k u v pv cv, negb (x == ind.(inductive_mind)) ->
+  (forall ind k u v pv cv, p ind ->
      g.(g_branch) ind k u v pv cv ≡ g'.(g_branch) (nested_map_inductive f ind) k u v pv cv).
 
-Lemma interp_rename_off_box x f g g' v t : genv_rename_off x f g g' ->
-  ModelSets.Box (forall γ, no_ind_occ x t -> interp g v γ t ≡ interp g' v γ (nested_map_names f t)).
+Lemma interp_rename_on_box p f g g' v t : genv_rename_on p f g g' ->
+  ModelSets.Box (forall γ, ind_occ_ok p t -> interp g v γ t ≡ interp g' v γ (nested_map_names f t)).
 Proof.
   intros hg.
   induction t using term_forall_list_ind; constructor; intros γ hno;
@@ -135,15 +199,15 @@ Proof.
     rewrite map_map. apply map_eqS. solve_all. match goal with hb' : ModelSets.Box _ |- _ => destruct hb' as [h] end. constructor. intros; now apply h.
   - destruct X as [hpars _]. destruct IHt as [IHt].
     destruct Sort.is_propositional; [reflexivity|].
-    change (case_val g v γ ind p l (map (interp g v γ) (pparams p)) (interp g v γ t) ≡
+    change (case_val g v γ ind p0 l (map (interp g v γ) (pparams p0)) (interp g v γ t) ≡
             case_sel (interp g' v γ (nested_map_names f t))
               (mapi (fun k br => interp g' v (ctx_env #|br.(bcontext)|
-                (g'.(g_branch) (nested_map_inductive f ind.(ci_ind)) k p.(puinst) v
-                   (map (interp g' v γ) (map (nested_map_names f) p.(pparams)))
+                (g'.(g_branch) (nested_map_inductive f ind.(ci_ind)) k p0.(puinst) v
+                   (map (interp g' v γ) (map (nested_map_names f) p0.(pparams)))
                    (interp g' v γ (nested_map_names f t))) γ) br.(bbody))
                 (map (fun b => {| bcontext := map (map_decl (nested_map_names f)) b.(bcontext);
                                   bbody := nested_map_names f b.(bbody) |}) l))).
-    assert (epv : map (interp g v γ) (pparams p) ≡ map (interp g' v γ) (map (nested_map_names f) p.(pparams))).
+    assert (epv : map (interp g v γ) (pparams p0) ≡ map (interp g' v γ) (map (nested_map_names f) p0.(pparams))).
     { rewrite map_map. apply map_eqS. solve_all. match goal with hb' : ModelSets.Box _ |- _ => destruct hb' as [h] end. constructor. intros; now apply h. }
     refine (trans (case_val_args _ _ _ _ _ _ _ _ _ _ epv (IHt γ ltac:(assumption))) _).
     unfold case_val. apply fequal. rewrite mapi_map. apply mapi_eqS. solve_all.
@@ -161,35 +225,54 @@ Proof.
       intros vals. unfold test_def in hd; rtoProp. exact (h _ ltac:(assumption)).
 Qed.
 
+Lemma interp_rename_on p f g g' v γ t : genv_rename_on p f g g' -> ind_occ_ok p t ->
+  interp g v γ t ≡ interp g' v γ (nested_map_names f t).
+Proof. intros hg hno. destruct (interp_rename_on_box p f g g' v t hg) as [h]. exact (h γ hno). Qed.
+
+(** The same, when [g] and [g'] are only related off one name [x] that the
+    term does not mention (a corollary). *)
+Definition genv_rename_off (x : kername) (f : kername -> kername) (g g' : genv) : SProp :=
+  genv_rename_on (fun ind => negb (x == ind.(inductive_mind))) f g g'.
+
+Lemma interp_rename_off_box x f g g' v t : genv_rename_off x f g g' ->
+  ModelSets.Box (forall γ, no_ind_occ x t -> interp g v γ t ≡ interp g' v γ (nested_map_names f t)).
+Proof.
+  intros hg. destruct (interp_rename_on_box _ f g g' v t hg) as [h].
+  constructor. intros γ hno. exact (h γ (no_ind_occ_ok x t hno)).
+Qed.
+
 Lemma interp_rename_off x f g g' v γ t : genv_rename_off x f g g' -> no_ind_occ x t ->
   interp g v γ t ≡ interp g' v γ (nested_map_names f t).
 Proof. intros hg hno. destruct (interp_rename_off_box x f g g' v t hg) as [h]. exact (h γ hno). Qed.
 
-(** The source block [kn], read by [nested_step], is the target block [tg]
-    read by [block_step] after renaming [kn] to [tg], on every name other
-    than [tg] (which source terms do not mention). *)
+(** The source block [kn] (with [nb] bodies), read by [nested_step], is the
+    target block [tg] read by [block_step] after renaming [kn] to [tg], on
+    every reference that is not to [tg] (which source terms do not
+    mention) and, when to [kn], is in range. *)
 Definition rename_to (kn tg : kername) (k : kername) : kername := if k == kn then tg else k.
 
-Lemma nested_step_rename_off (g : genv) kn tg mt :
-  genv_rename_off tg (rename_to kn tg) (nested_step g kn tg mt) (block_step g tg mt).
+Lemma nested_step_rename_on (g : genv) kn tg mt nb :
+  genv_rename_on (src_ind_ok kn tg nb) (rename_to kn tg) (nested_step g kn tg mt nb) (block_step g tg mt).
 Proof.
-  unfold genv_rename_off, nested_step, block_step, nested_map_inductive, rename_to; cbn.
   split; [intros; reflexivity|].
-  split; [|split]; intros ind; destruct ind as [m i]; cbn;
-    destruct (eqb_spec m kn) as [->|ne]; intros *; try (intros; reflexivity);
-    intros hx; (unfold ind_of || unfold ctor_of || unfold branch_of); cbn;
-    move: hx; destruct (eqb_spec tg m); cbn; try discriminate; intros _;
-    destruct (eqb_spec m tg); first [congruence|reflexivity].
+  split; [|split]; intros [m i]; intros *;
+    rw /src_ind_ok /kn_bounded /nested_step /block_step /ind_of /ctor_of /branch_of /nested_map_inductive /rename_to /=;
+    repeat first [ match goal with |- context [?a == ?b] => destruct (eqb_spec a b) end
+                 | match goal with |- context [?a <? ?b] => destruct (Nat.ltb_spec a b) end ];
+    cbn; intros; first [reflexivity | discriminate | congruence].
 Qed.
 
 Lemma mvp_rename_to kn tg : mvp_rename kn tg = rename_to kn tg.
 Proof. reflexivity. Qed.
 
-(** Fixed source fields (not mentioning [tg]) are read by [nested_step] as
-    their compiled renaming is read by [block_step]. *)
-Lemma nested_step_interp_renamed (g : genv) kn tg mt v γ t : no_ind_occ tg t ->
-  interp (nested_step g kn tg mt) v γ t ≡ interp (block_step g tg mt) v γ (nested_map_names (mvp_rename kn tg) t).
-Proof. intros hno. rewrite mvp_rename_to. exact (interp_rename_off _ _ _ _ v γ t (nested_step_rename_off g kn tg mt) hno). Qed.
+(** Fixed source fields are read by [nested_step] as their compiled
+    renaming is read by [block_step]. *)
+Lemma nested_step_interp_renamed (g : genv) kn tg mt nb v γ t : src_occb kn tg nb t ->
+  interp (nested_step g kn tg mt nb) v γ t ≡ interp (block_step g tg mt) v γ (nested_map_names (mvp_rename kn tg) t).
+Proof.
+  intros hno. rewrite mvp_rename_to.
+  exact (interp_rename_on _ _ _ _ v γ t (nested_step_rename_on g kn tg mt nb) (src_occb_ok _ _ _ _ hno)).
+Qed.
 
 (** Completed informative families of a realized model are small. *)
 Lemma realized_completed_family_small {cf : checker_flags} Σ (g : genv) (modeled : realized_env_model Σ g)
