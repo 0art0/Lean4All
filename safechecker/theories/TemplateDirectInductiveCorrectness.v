@@ -4,11 +4,11 @@ From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec.
-From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICNormalCertificate PCUICNormalComparisonInduction.
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICNormalCertificate PCUICNormalComparisonInduction PCUICErasureNormalDeterminism.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateDirectInductiveAssembly TemplateDirectInductiveCheck
   TemplateDirectInductiveTyping TemplateStagedEnvironment TemplateDirectArityCheck
-  TemplateDirectEnvCheck TemplateDirectCheck TemplateDirectCheckRecursive TemplateDirectCheckAcceptance.
+  TemplateDirectEnvCheck TemplateDirectCheck TemplateDirectCheckRecursive TemplateDirectCheckAcceptance TemplateDirectDeclarationCheck.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
@@ -26,6 +26,28 @@ Record direct_inductive_resources {cf : checker_flags} {gc : GuardChecker} {pc :
         (guard Σ.1.(universes) Σ.2 Σ.1.(retroknowledge) ds) ∥
 }.
 
+(** The finished block keeps the signature's telescopes, which carry no root
+    lift, and its typed constructors give the index clause (TO_REVIEW.md, 54). *)
+Lemma direct_finished_block_surface {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
+    (Σ : global_env_ext) kn md completed (wfAr : wf (arities_env Σ kn md))
+    (hNorm : TypingCertificates.DeepNormalizationIn (arities_env Σ kn md)) (hInj : Property1 (arities_env Σ kn md))
+    (surfaceMd : forall b, In b md.(ind_bodies) ->
+      Forall (fun d => not_up d.(decl_type)) (app_context md.(ind_params) b.(ind_indices)))
+    (same : All2 direct_same_signature md.(ind_bodies) completed)
+    (formed : Alli (on_ind_body (lift_typing typing) Σ kn md) 0 completed) :
+  inductive_surface (direct_source_finished_block md completed).
+Proof.
+  intros b hin. cbn in hin |- *. split.
+  - clear formed. induction same as [|b0 b' sig rest same tl ih]; [destruct hin|].
+    destruct hin as [<-|hin]; [|apply ih; [intros b1 h1; apply surfaceMd; now right|exact hin]].
+    have e : b0.(ind_indices) = b'.(ind_indices) by exact (f_equal ind_indices same).
+    rw -e. apply surfaceMd. now left.
+  - clear same. set (k0 := 0) in formed. clearbody k0.
+    induction formed as [k|k b' rest ob formed ih]; [destruct hin|].
+    destruct hin as [<-|hin]; [|exact (ih hin)].
+    exact (on_ind_body_constructor_surface Σ kn md wfAr hNorm hInj k b' ob).
+Qed.
+
 Theorem direct_inductive_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} guard
     (resources : direct_inductive_resources guard) (Σ : global_env_ext) decls
     (wfΣ : wf Σ) (translated : trans_global_decls Σ.1.(declarations) = Some decls)
@@ -35,7 +57,8 @@ Theorem direct_inductive_sound {cf : checker_flags} {gc : GuardChecker} {gcc : P
     | None => True
     | Some checked => ∥ ∑ completed,
         on_inductive (lift_typing typing) Σ kn completed *
-        (trans_minductive_body kn completed = Some checked) * (completed.(ind_universes) = Σ.2) ∥
+        (trans_minductive_body kn completed = Some checked) * (completed.(ind_universes) = Σ.2) *
+        inductive_surface completed ∥
     end.
 Proof.
   destruct resources as [injectivity normalization comparison guarded].
@@ -68,11 +91,12 @@ Proof.
   eexists. split.
   - eapply direct_bind_some; [exact computed|]. eapply direct_bind_some; [exact checked|apply hasdef_ret].
   - destruct valid as [[completed [[[same formed] erased] readback]]].
-    apply sq. exists (direct_source_finished_block md completed). split; [split|].
+    apply sq. exists (direct_source_finished_block md completed). split; [split; [split|]|].
     + exact (direct_finished_block_correct Σ kn md completed same
         (direct_arities_formation Σ kn md sameUniverses wfAr) formed).
     + exact (direct_finished_block_erasure kn md completed bodies same erased).
     + exact sameUniverses.
+    + exact (direct_finished_block_surface Σ kn md completed wfAr hNormAr hInjAr surfaceMd same formed).
 Qed.
 
 Inductive direct_inductive_certificate {gc : GuardChecker} sprop guard env raw : Prop :=
@@ -107,6 +131,6 @@ Proof.
   destruct (direct_inductive_sound guard resources Σ decls wfΣ translated kn raw own (hretroW := hretroW))
     as [result [actual sound]].
   pose proof (same := direct_hasdef_unique _ _ _ actual computed). subst result.
-  destruct sound as [[completed [[typed erased] univs]]].
+  destruct sound as [[completed [[[typed erased] univs] _]]].
   apply sq. exists cf, Σ, decls, completed. repeat first [assumption | reflexivity | split].
 Qed.

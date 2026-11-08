@@ -9,6 +9,8 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICConversionBoundary
   PCUICWfUniverses PCUICQuotSchemaTyping PCUICWeakeningEnvTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICErasureNormalDeterminism.
+From MetaRocq.PCUIC.Conversion Require PCUICRaiseJoin.
+From MetaRocq.PCUIC Require PCUICAnnotatedTypingBoundary PCUICAnnotatedTypingUnique.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
   PCUICNormalInjectivity PCUICNormalComparisonInduction.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
@@ -603,6 +605,40 @@ Proof.
 Qed.
 End Correctness.
 
+(** A term typed at a parameter assumption has no root lift (TO_REVIEW.md,
+    54): a lift has a sort for type, and the variable, a weak head normal
+    form without a lift, is not chained to a sort. *)
+Lemma surface_parameter_index {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
+    (Σ : global_env_ext) (wfΣ : wf Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hInj : Property1 Σ) Γ t :
+  option_map decl_body (nth_error Γ 1) = Some None -> typing Σ Γ t (tRel 1) -> not_up t.
+Proof.
+  intros assumption typed. destruct t; cbn; try exact I.
+  pose proof (ch := PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _ typed (up_typing_sort (Σ := Σ) typed)).
+  destruct (PCUICAnnotatedTypingBoundary.annotated_typing_boundary (wfΣ := wfΣ) typed) as [sT sorted].
+  pose proof (whnfRel := TypingCertificates.dn_whnf_ne Σ Γ (tRel 1) (TypingCertificates.dn_whne_rel Σ Γ 1 assumption)).
+  pose proof (PCUICRaiseJoin.chain_to_sort_head wfΣ hNorm hInj sorted whnfRel I ch) as cls.
+  discriminate cls.
+Qed.
+
+(** The constructor clause of [inductive_surface] holds of a typed body. *)
+Lemma on_ind_body_constructor_surface {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
+    (Σ : global_env_ext) kn m (wfAr : wf (arities_env Σ kn m))
+    (hNorm : TypingCertificates.DeepNormalizationIn (arities_env Σ kn m)) (hInj : Property1 (arities_env Σ kn m)) i b
+    (typed : on_ind_body (lift_typing typing) Σ kn m i b) :
+  forall c x d, List.In c b.(ind_ctors) -> c.(cstr_args) = [] -> c.(cstr_indices) = [x] ->
+    b.(ind_indices) = [d] -> d.(decl_type) = tRel 1 ->
+    option_map decl_body (nth_error m.(ind_params) 1) = Some None -> not_up x.
+Proof.
+  intros c x d hin args indices bindices dtype assumption.
+  pose proof (ctors := typed.(onConstructors)). revert hin ctors. generalize (ind_cunivs typed) as us. generalize (ind_ctors b) as cs. intros cs us hin ctors.
+  induction ctors as [|c' us cs us' oc ctors ih]; [destruct hin|].
+  destruct hin as [<-|hin]; [|exact (ih hin)].
+  pose proof (inst := oc.(on_cindices)). rw args indices bindices in inst.
+  destruct d as [na body ty]. cbn in dtype. subst ty. cbn in inst.
+  inversion inst as [|? ? ? ? ? ? typedx|? ? ? ? ? ? rest]; subst.
+  - exact (surface_parameter_index _ wfAr hNorm hInj _ _ assumption (unlift_TermTyp typedx)).
+  - cbn in rest. inversion rest.
+Qed.
 
 (** Total entry points erase their certificates, including the annotated
     context and environment witnesses. *)

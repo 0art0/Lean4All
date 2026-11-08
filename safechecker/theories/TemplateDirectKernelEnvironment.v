@@ -29,7 +29,8 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 Lemma direct_kernel_constant_correct_with ds decls
     (wfds : on_global_decls (lift_typing typing) univs retro ds)
     (translated : trans_global_decls ds = Some decls)
-    (hretro : retroknowledge_wellformed_env (mk_global_env univs ds retro)) kn rawc :
+    (hretro : retroknowledge_wellformed_env (mk_global_env univs ds retro))
+    (surface : surface_inductives (mk_global_env univs ds retro)) kn rawc :
   exists result,
     direct_global_declaration use_sprop (direct_completed_guard guard) check_ind
       univs retro decls kn (Ast.Env.ConstantDecl rawc) ↦ result /\
@@ -38,7 +39,8 @@ Lemma direct_kernel_constant_correct_with ds decls
     | Some checked => ∥ ∑ d,
         on_global_decls_data (lift_typing typing) univs retro ds kn d *
         (trans_global_decl kn d = Some checked) *
-        retroknowledge_wellformed_env (mk_global_env univs ((kn, d) :: ds) retro) ∥
+        retroknowledge_wellformed_env (mk_global_env univs ((kn, d) :: ds) retro) *
+        surface_inductives (mk_global_env univs ((kn, d) :: ds) retro) ∥
     end.
 Proof.
   unfold direct_global_declaration. try rw direct_declaration_universes_prepare. fold (on_udecl_dec univs).
@@ -65,7 +67,8 @@ Proof.
          apply sq. exists (ConstantDecl d).
          assert (equal : d.(cst_universes) = rawc.(Ast.Env.cst_universes)).
          { exact (f_equal Ast.Env.cst_universes erased). }
-         split; [split|].
+         split; [split; [split|]|]; cycle 3.
+         { apply surface_inductives_cons; [exact surface|discriminate]. }
          - refine {| kn_fresh := fresh; on_udecl_udecl := _; on_global_decl_d := _ |}.
            + cbn. now rw equal.
            + cbn. rw equal. exact typed.
@@ -79,14 +82,16 @@ Proof.
       (completed_direct_environment_contract wfΣ decls translated)
       (completed_direct_conversion_contract wfΣ hInj hHeads hNorm hComparison decls translated)
       (direct_sortb use_sprop (global_ext_levels Σ)) (direct_instanceb (global_ext_levels Σ) Σ)
-      (direct_sortb_spec Σ) (direct_instanceb_spec _ _) _ guarded kn rawc)
+      (direct_sortb_spec Σ) (direct_instanceb_spec _ _) _ guarded
+      (surface_inductives_quot_eq _ (Retroknowledge.retro_eq retro) surface) kn rawc)
       as [[s|] [computed sound]].
     + eexists. split.
       * try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated). eapply direct_bind_some; [exact computed|apply hasdef_ret].
       * destruct sound as [[d [typed erased]]]. apply sq. exists (ConstantDecl d).
         assert (equal : d.(cst_universes) = rawc.(Ast.Env.cst_universes)).
         { exact (f_equal Ast.Env.cst_universes erased). }
-        split; [split|].
+        split; [split; [split|]|]; cycle 3.
+        { apply surface_inductives_cons; [exact surface|discriminate]. }
         -- refine {| kn_fresh := fresh; on_udecl_udecl := _; on_global_decl_d := _ |}.
            ++ cbn. now rw equal.
            ++ cbn. rw equal. exact typed.
@@ -105,7 +110,8 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
 Lemma direct_kernel_declaration_correct ds decls
     (wfds : on_global_decls (lift_typing typing) univs retro ds)
     (translated : trans_global_decls ds = Some decls)
-    (hretro : retroknowledge_wellformed_env (mk_global_env univs ds retro)) kn raw :
+    (hretro : retroknowledge_wellformed_env (mk_global_env univs ds retro))
+    (surface : surface_inductives (mk_global_env univs ds retro)) kn raw :
   exists result,
     direct_global_declaration use_sprop (direct_completed_guard guard) (direct_inductive use_sprop guard)
       univs retro decls kn raw ↦ result /\
@@ -114,11 +120,12 @@ Lemma direct_kernel_declaration_correct ds decls
     | Some checked => ∥ ∑ d,
         on_global_decls_data (lift_typing typing) univs retro ds kn d *
         (trans_global_decl kn d = Some checked) *
-        retroknowledge_wellformed_env (mk_global_env univs ((kn, d) :: ds) retro) ∥
+        retroknowledge_wellformed_env (mk_global_env univs ((kn, d) :: ds) retro) *
+        surface_inductives (mk_global_env univs ((kn, d) :: ds) retro) ∥
     end.
 Proof.
   destruct raw as [rawc|rawm].
-  - exact (direct_kernel_constant_correct_with guard resources (direct_inductive use_sprop guard) univs retro hunivs ds decls wfds translated hretro kn rawc).
+  - exact (direct_kernel_constant_correct_with guard resources (direct_inductive use_sprop guard) univs retro hunivs ds decls wfds translated hretro surface kn rawc).
   -
     unfold direct_global_declaration. try rw direct_declaration_universes_prepare. fold (on_udecl_dec univs).
     destruct (direct_freshb kn decls) eqn:fresh.
@@ -138,7 +145,9 @@ Proof.
       as [[checked|] [computed sound]].
     + exists (Some (Ast.Env.InductiveDecl checked)). split.
       * try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated). eapply direct_bind_some; [exact computed|apply hasdef_ret].
-      * destruct sound as [[m [[typed erased] equal]]]. apply sq. exists (InductiveDecl m). split; [split|].
+      * destruct sound as [[m [[[typed erased] equal] surfaceM]]]. apply sq. exists (InductiveDecl m).
+        split; [split; [split|]|]; cycle 3.
+        { apply surface_inductives_cons; [exact surface|now intros ? [= <-]]. }
         -- refine {| kn_fresh := fresh; on_udecl_udecl := _; on_global_decl_d := _ |}.
            ++ cbn. rw equal. exact udecl.
            ++ cbn. rw equal. exact typed.
@@ -155,20 +164,23 @@ Theorem direct_kernel_declarations_correct raws :
     | None => True
     | Some checked => ∥ ∑ ds,
         on_global_decls (lift_typing typing) univs retro ds * (trans_global_decls ds = Some checked) *
-        retroknowledge_wellformed_env (mk_global_env univs ds retro) ∥
+        retroknowledge_wellformed_env (mk_global_env univs ds retro) *
+        surface_inductives (mk_global_env univs ds retro) ∥
     end.
 Proof.
   induction raws as [|[kn raw] rest ih].
   - exists (Some []). split; [apply hasdef_ret|]. apply sq. exists [].
-    split; [split; [constructor|reflexivity]|apply retroknowledge_wellformed_nil].
+    split; [split; [split; [constructor|reflexivity]|apply retroknowledge_wellformed_nil]|].
+    intros kn' m. discriminate.
   - destruct ih as [[decls|] [computed sound]].
     all: try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated). 2: { exists None. split; [now apply direct_bind_none|exact I]. }
-    destruct sound as [[ds [[wfds translated] hretro]]].
-    destruct (direct_kernel_declaration_correct ds decls wfds translated hretro kn raw)
+    destruct sound as [[ds [[[wfds translated] hretro] surface]]].
+    destruct (direct_kernel_declaration_correct ds decls wfds translated hretro surface kn raw)
       as [[checked|] [accepted sound]].
     + exists (Some ((kn, checked) :: decls)). split.
       * try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated). eapply direct_bind_some; [exact computed|]. eapply direct_bind_some; [exact accepted|apply hasdef_ret].
-      * destruct sound as [[d [[typed erased] hretro']]]. apply sq. exists ((kn, d) :: ds). split; [split|exact hretro'].
+      * destruct sound as [[d [[[typed erased] hretro'] surface']]]. apply sq. exists ((kn, d) :: ds).
+        split; [split; [split|exact hretro']|exact surface'].
         -- constructor; assumption.
         -- now apply trans_global_declarations_cons.
     + try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated). exists None. split; [|exact I]. eapply direct_bind_some; [exact computed|now apply direct_bind_none].
@@ -189,7 +201,7 @@ Proof.
   destruct (direct_kernel_declarations_correct guard resources raw.(Ast.Env.universes)
     raw.(Ast.Env.retroknowledge) univs raw.(Ast.Env.declarations)) as [[ds|] [computed sound]].
   - try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated). eexists. split; [eapply direct_bind_some; [exact computed|apply hasdef_ret]|].
-    destruct sound as [[decls [[wfdecls translated] hretro]]]. apply sq.
+    destruct sound as [[decls [[[wfdecls translated] hretro] _]]]. apply sq.
     exists (mk_global_env raw.(Ast.Env.universes) decls raw.(Ast.Env.retroknowledge)). split; [split|exact hretro].
     + exact (box univs, wfdecls).
     + unfold trans_global_env. cbn [declarations universes retroknowledge]. now rw translated.
