@@ -6,7 +6,7 @@
     theorem and does not establish accessibility of repeated container openings. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
-From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICGuardSpecification.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICGuardSpecification PCUICSize.
 From MetaRocq.SafeChecker Require Import PCUICNestedPositivityMarkerRestoration
  PCUICNestedPositivityRestorationReduction PCUICNestedPositivitySourceAnnotations
  PCUICPositivitySkeleton PCUICPositivityReduce TemplateNestedPositivityNormalization.
@@ -19,56 +19,53 @@ Section Reflection.
 Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(wfΣ:wf Σ)(marker owner:inductive)
  (fresh:lookup_env Σ marker.(inductive_mind)=None).
-Lemma nested_restored_source_descent_depth Γ source Δ child
- (edge:nested_source_descent Σ(Δ,child)(Γ,source)):
- forall parameters Γ',exists parameters' Δ' child',
- nested_source_descent Σ(Δ',child')(Γ',nested_restore_marker marker owner parameters source) /\
- annotation_skeleton child'=annotation_skeleton(nested_restore_marker marker owner parameters' child) /\
- Nat.add #|Δ'| #|Γ|=Nat.add #|Δ| #|Γ'|.
+Theorem nested_restoration_accessibility_erasure Γ' original
+ (accessible:Acc(nested_source_descent Σ)(Γ',original)):
+ forall parameters Γ source,
+ lift_erasure(nested_restore_marker marker owner parameters source)original ->
+ Acc(nested_source_descent Σ)(Γ,source).
 Proof.
- dependent destruction edge;intros parameters Γ';cbn[nested_restore_marker].
- - do 3 eexists. split;[apply nsd_product_domain|split;[reflexivity|cbn;lia]].
- - do 3 eexists. split;[apply nsd_product_body|split;[reflexivity|cbn;lia]].
- - do 3 eexists. split;[apply nsd_lambda_domain|split;[reflexivity|cbn;lia]].
- - do 3 eexists. split;[apply nsd_lambda_body|split;[reflexivity|cbn;lia]].
- - exists parameters,Γ',(nested_restore_marker marker owner parameters child).
-   destruct(eqb_spec ind marker);split;try solve[split;[reflexivity|cbn;lia]];apply nsd_argument.
-   + apply in_or_app;right. now apply in_map.
-   + now apply in_map.
- - match goal with step:positivity_step _ _ _ _ |- _ =>
-    destruct(nested_restoration_step wfΣ marker owner parameters fresh _ _ _ step)
-      as[actual[restored same]] end.
-   exists parameters,Γ',actual. split;[|split;[exact same|cbn;lia]]. apply nsd_reduction.
-   now eapply positivity_step_context.
-Qed.
-Lemma nested_restored_source_descent Γ source Δ child
- (edge:nested_source_descent Σ(Δ,child)(Γ,source)):
- forall parameters Γ',exists parameters' Δ' child',
- nested_source_descent Σ(Δ',child')(Γ',nested_restore_marker marker owner parameters source) /\
- annotation_skeleton child'=annotation_skeleton(nested_restore_marker marker owner parameters' child).
-Proof.
- intros parameters Γ'.
- destruct(nested_restored_source_descent_depth _ _ _ _ edge parameters Γ')
-   as[parameters'[Δ'[child'[step[aligned depth]]]]]. eauto.
+ remember(Γ',original)as state eqn:erased in accessible. revert Γ' original erased.
+ induction accessible as[state _ ih]. intros Γ' original erased. subst state.
+ intros parameters Γ source. remember(size source)as n eqn:sized.
+ revert parameters Γ source sized.
+ induction n as[n inner]using Wf_nat.lt_wf_ind. intros parameters Γ source sized related. subst n.
+ constructor. intros[Δ child]edge. dependent destruction edge;cbn[nested_restore_marker]in related.
+ - destruct(lift_erasure_prod_inv _ _ _ _ _ _ related)as[sA'[sB'[A'[B'[->[hA hB]]]]]].
+   exact(ih _ (nsd_product_domain _ _ _ _ _ _ _) _ _ eq_refl _ _ _ hA).
+ - destruct(lift_erasure_prod_inv _ _ _ _ _ _ related)as[sA'[sB'[A'[B'[->[hA hB]]]]]].
+   exact(ih _ (nsd_product_body _ _ _ _ _ _ _) _ _ eq_refl _ _ _ hB).
+ - dependent destruction related.
+   exact(ih _ (nsd_lambda_domain _ _ _ _ _ _ _ _) _ _ eq_refl _ _ _ related1).
+ - destruct(lift_erasure_lambda_inv _ _ _ _ _ _ _ related)as[sA'[sB'[A'[B'[b'[->hb]]]]]].
+   exact(ih _ (nsd_lambda_body _ _ _ _ _ _ _ _) _ _ eq_refl _ _ _ hb).
+ - assert(member:In(nested_restore_marker marker owner parameters child)
+     (if eqb ind marker then parameters++map(nested_restore_marker marker owner parameters)args
+      else map(nested_restore_marker marker owner parameters)args)).
+   { destruct(eqb ind marker);[apply in_or_app;right|];now apply in_map. }
+   destruct(eqb ind marker);
+   destruct(lift_erasure_ind_inv _ _ _ _ related)as[args'[->hargs]];
+   destruct(nested_All2_In_member _ _ _ _ member hargs)as[[a'[member' ha]]];
+   exact(ih _ (nsd_argument _ _ _ _ _ _ member') _ _ eq_refl _ _ _ ha).
+ - match goal with st:positivity_step _ _ _ _ |- _=>rename st into reduced end.
+   destruct(nested_restoration_step_drop wfΣ marker owner parameters fresh _ _ _ reduced)
+     as[actual[restored[dropped same]]].
+   destruct(nested_erasure_step_simulation_size Σ Γ Γ' _ _ _ restored related)
+     as[[drop_restored[aligned smaller]]|[next[[step ha] _]]].
+   + apply(inner(size child))with(parameters:=parameters).
+     * apply nested_drop_step_size with(st:=reduced). congruence.
+     * reflexivity.
+     * exact(lift_erasure_trans _ _ _ same aligned).
+   + exact(ih _ (nsd_reduction _ _ _ _ step) _ _ eq_refl _ _ _ (lift_erasure_trans _ _ _ same ha)).
+ - destruct(lift_erasure_up_inv _ _ _ _ related)as[aligned|[r[r'[A'[->hA]]]]].
+   + exact(inner(size child) ltac:(cbn;lia) _ _ _ eq_refl aligned).
+   + exact(ih _ (nsd_up _ _ _ _ _) _ _ eq_refl _ _ _ hA).
 Qed.
 Theorem nested_restoration_accessibility Γ source parameters
  (normal:Acc(nested_source_descent Σ)(Γ,nested_restore_marker marker owner parameters source)):
  Acc(nested_source_descent Σ)(Γ,source).
 Proof.
- remember(Γ,nested_restore_marker marker owner parameters source)as state eqn:erased in normal.
- assert(reflect:forall state,Acc(nested_source_descent Σ)state ->
-   forall parameters Γ source,annotation_skeleton(snd state)=
-      annotation_skeleton(nested_restore_marker marker owner parameters source) ->
-      Acc(nested_source_descent Σ)(Γ,source)).
- { intros start accessible. induction accessible as[[base original] children ih].
-   intros prefix context source' same. cbn in same. constructor. intros[Δ child]edge.
-   destruct(nested_restored_source_descent _ _ _ _ edge prefix base)
-     as[prefix'[Δ'[child'[restored aligned]]]].
-   destruct(nested_source_descent_skeleton Σ _ _ _ _ restored base original(eq_sym same))
-     as[Δ0[child0[actual matched]]].
-   eapply(ih (Δ0,child0) actual prefix' Δ child).
-   exact(eq_trans(eq_sym matched)aligned). }
- subst state. eapply reflect;[exact normal|reflexivity].
+ exact(nested_restoration_accessibility_erasure _ _ normal parameters Γ source(lift_erasure_refl _)).
 Qed.
 End Reflection.
 

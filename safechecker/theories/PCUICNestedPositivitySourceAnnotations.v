@@ -18,12 +18,12 @@ Local Ltac spine' := first [reflexivity|apply lift_erasure_fix_spine; [eassumpti
   first [reflexivity|unfold decompose_app; rw decompose_app_rec_mkApps; reflexivity].
 (** The simulation [lift_erasure_step_simulation], also recording that a
     step matched by no step (a lift drop) shrinks the side with more lifts. *)
-Theorem nested_erasure_step_simulation_size Γ Γ' t u t' :
-  positivity_step Σ Γ t u -> lift_erasure t t' ->
-  (lift_erasure u t' × size u < size t) +
+Theorem nested_erasure_step_simulation_size Γ Γ' t u t' (st:positivity_step Σ Γ t u) :
+  lift_erasure t t' ->
+  (positivity_drop st = true × (lift_erasure u t' × size u < size t)) +
   ∑ u', (positivity_step Σ Γ' t' u' × lift_erasure u u') × (fix_spine t' = fix_spine t).
 Proof.
-  intros st. induction st in t' |- *; intros hle.
+  induction st in t' |- *; intros hle.
   - destruct (lift_erasure_app_inv _ _ _ _ _ _ _ _ hle) as [na1 [sA1 [sB1 [A1 [B1 [f1 [a1 [-> [hf ha]]]]]]]]].
     destruct (lift_erasure_lambda_inv _ _ _ _ _ _ _ hf) as [sA2 [sB2 [A2 [B2 [b2 [-> hb]]]]]].
     right. eexists. split; [|spine']. split; [apply pos_beta|]. apply lift_erasure_subst; [|exact hb]. now repeat constructor.
@@ -63,8 +63,8 @@ Proof.
     destruct (lift_erasure_fix_inv _ _ _ hf) as [mfix1 [-> hmfix]].
     destruct (lift_erasure_unfold_fix _ _ _ _ _ hmfix ltac:(eassumption)) as [fn1 [hfn1 hfn]].
     destruct (All2_split_cons _ _ _ _ _ hargs) as [pre1 [a1 [suffix1 [-> [hpre [ha hsuffix]]]]]].
-    destruct (IHst _ ha) as [[ha2 sz]|[a2 [[sta ha2] _]]].
-    + left. split.
+    destruct (IHst _ ha) as [[dropped [ha2 sz]]|[a2 [[sta ha2] _]]].
+    + left. split;[first[reflexivity|exact dropped]|]. split.
       * apply lift_erasure_mkApps; [now constructor|].
         apply All2_app; [exact hpre|]. constructor; [exact ha2|exact hsuffix].
       * rw !size_mkApps !list_size_app. cbn. unfold annot_size in *. cbn. lia.
@@ -78,15 +78,15 @@ Proof.
         apply All2_app; [exact hpre|]. constructor; [exact ha2|exact hsuffix].
   - destruct (lift_erasure_app_inv _ _ _ _ _ _ _ _ hle) as [na1 [sA1 [sB1 [A1 [B1 [f1 [a1 [-> [hf ha]]]]]]]]].
     destruct (lift_erasure_up_inv _ _ _ _ hf) as [hf'|[r [r' [f2 [-> hf']]]]].
-    + left. split; [now constructor|cbn; lia].
+    + left. split;[first[reflexivity|exact dropped]|]. split; [now constructor|cbn; lia].
     + right. eexists. split; [split; [apply pos_up_app|now constructor]|reflexivity].
   - destruct (lift_erasure_case_inv _ _ _ _ _ hle) as [p1 [c1 [brs1 [-> [hu [hpars [hctx [hret [hc hbrs]]]]]]]]].
     destruct (lift_erasure_up_inv _ _ _ _ hc) as [hc'|[r [r' [c2 [-> hc']]]]].
-    + left. split; [now constructor|cbn; lia].
+    + left. split;[first[reflexivity|exact dropped]|]. split; [now constructor|cbn; lia].
     + right. eexists. split; [split; [eapply pos_up_case; eassumption|now constructor]|reflexivity].
   - destruct (lift_erasure_proj_inv _ _ _ _ _ _ hle) as [u1 [pars1 [s1 [c1 [-> hc]]]]].
     destruct (lift_erasure_up_inv _ _ _ _ hc) as [hc'|[r [r' [c2 [-> hc']]]]].
-    + left. split; [now constructor|cbn; lia].
+    + left. split;[first[reflexivity|exact dropped]|]. split; [now constructor|cbn; lia].
     + right. eexists. split; [split; [apply pos_up_proj|now constructor]|reflexivity].
   - destruct (lift_erasure_mkApps_inv _ _ _ hle) as [f1 [args1 [-> [hf hargs]]]].
     destruct (lift_erasure_fix_inv _ _ _ hf) as [mfix1 [-> hmfix]].
@@ -95,7 +95,7 @@ Proof.
     unfold annot_erasure in ha.
     match goal with H : aa_arg a = tUp _ _ _ |- _ => rw H in ha end.
     destruct (lift_erasure_up_inv _ _ _ _ ha) as [ha'|[r [r' [x1 [harg1 hx]]]]].
-    + left. split.
+    + left. split;[first[reflexivity|exact dropped]|]. split.
       * apply lift_erasure_mkApps; [now constructor|].
         apply All2_app; [exact hpre|]. constructor; [exact ha'|exact hsuffix].
       * match goal with H : aa_arg a = tUp _ _ _ |- _ => rename H into lifted end.
@@ -109,22 +109,30 @@ Proof.
       * apply lift_erasure_mkApps; [now constructor|].
         apply All2_app; [exact hpre|]. constructor; [exact hx|exact hsuffix].
   - destruct (lift_erasure_app_inv _ _ _ _ _ _ _ _ hle) as [na1 [sA1 [sB1 [A1 [B1 [f1 [a1 [-> [hf ha]]]]]]]]].
-    destruct (IHst _ hf) as [[hf2 sz]|[f2 [[stf hf2] spine_eq]]].
-    + left. split; [now constructor|cbn; lia].
+    destruct (IHst _ hf) as [[dropped [hf2 sz]]|[f2 [[stf hf2] spine_eq]]].
+    + left. split;[first[reflexivity|exact dropped]|]. split; [now constructor|cbn; lia].
     + right. eexists. split; [split|].
       * apply pos_step_app; [|exact stf]. rw spine_eq. assumption.
       * now constructor.
       * rw !fix_spine_app. exact spine_eq.
   - destruct (lift_erasure_case_inv _ _ _ _ _ hle) as [p1 [c1 [brs1 [-> [hu [hpars [hctx [hret [hc hbrs]]]]]]]]].
-    destruct (IHst _ hc) as [[hc2 sz]|[c2 [[stc hc2] _]]].
-    + left. split; [now constructor|cbn; lia].
+    destruct (IHst _ hc) as [[dropped [hc2 sz]]|[c2 [[stc hc2] _]]].
+    + left. split;[first[reflexivity|exact dropped]|]. split; [now constructor|cbn; lia].
     + right. eexists. split; [split; [eapply pos_step_case; eassumption|now constructor]|reflexivity].
   - destruct (lift_erasure_proj_inv _ _ _ _ _ _ hle) as [u1 [pars1 [s1 [c1 [-> hc]]]]].
-    destruct (IHst _ hc) as [[hc2 sz]|[c2 [[stc hc2] _]]].
-    + left. split; [now constructor|cbn; lia].
+    destruct (IHst _ hc) as [[dropped [hc2 sz]]|[c2 [[stc hc2] _]]].
+    + left. split;[first[reflexivity|exact dropped]|]. split; [now constructor|cbn; lia].
     + right. eexists. split; [split; [apply pos_step_proj; exact stc|now constructor]|reflexivity].
 Qed.
 
+Lemma nested_drop_step_size Γ t u (st:positivity_step Σ Γ t u):
+ positivity_drop st = true -> size u < size t.
+Proof.
+ induction st;cbn[positivity_drop];intros dropped;try discriminate;
+ try (specialize(IHst dropped));
+ try (rw ?size_mkApps ?list_size_app;cbn;unfold annot_size;cbn;
+  try match goal with h:aa_arg _=tUp _ _ _ |- _=>rw h;cbn end;lia).
+Qed.
 Lemma nested_All2_In_member {A B} (P:A->B->Type) l l' x:In x l->All2 P l l'->∥∑ x',In x' l' × P x x'∥.
 Proof. intros member related. induction related;cbn in member;[contradiction|].
  destruct member as[->|member];[exact(sq(_;(or_introl eq_refl,r)))|].
@@ -153,7 +161,7 @@ Proof.
  - destruct(lift_erasure_ind_inv _ _ _ _ related)as[args'[->hargs]].
    destruct(nested_All2_In_member _ _ _ _ H hargs)as[[a' [member ha]]].
    exact(ih _ (nsd_argument _ _ _ _ _ _ member) _ _ eq_refl _ _ ha).
- - destruct(nested_erasure_step_simulation_size Γ Γ' _ _ _ ltac:(eassumption) related)as[[same smaller]|[next[[step ha] _]]].
+ - destruct(nested_erasure_step_simulation_size Γ Γ' _ _ _ ltac:(eassumption) related)as[[_ [same smaller]]|[next[[step ha] _]]].
    + exact(inner _ smaller _ _ eq_refl same).
    + exact(ih _ (nsd_reduction _ _ _ _ step) _ _ eq_refl _ _ ha).
  - destruct(lift_erasure_up_inv _ _ _ _ related)as[same|[r[r'[A'[->hA]]]]].
