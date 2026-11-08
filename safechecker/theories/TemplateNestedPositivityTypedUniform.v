@@ -161,6 +161,64 @@ Proof.
  eapply(nested_uniform_typed_of_instances_aux Γ base Ξ[][][]);
    [exact local|constructor| |];rw PCUICCtxInst.subst_telescope_empty;assumption.
 Qed.
+
+(** Note 71: the arguments instantiate a telescope extending [Ξ] and the
+    parameters are a prefix of an instance of [Ξ]; the walk stops as soon
+    as either list runs out. *)
+Lemma nested_uniform_typed_of_prefixes_aux Γ(base:wf_local Σ Γ) Ξ:
+ forall Δ σ σ' R args rest parameters extra,
+ wf_local Σ(Γ,,,Δ,,,List.rev Ξ)->
+ conv_subslet2(Σ:=Σ)Γ σ σ' Δ Δ->
+ ctx_inst(typing Σ)Γ (args ++ rest)(subst_telescope σ 0 Ξ ++ R)->
+ ctx_inst(typing Σ)Γ (parameters ++ extra)(subst_telescope σ' 0 Ξ)->
+ nested_uniform_typed Σ Γ args parameters.
+Proof.
+ induction Ξ as[|d Ξ ih];intros Δ σ σ' R args rest parameters extra local subs left right;
+ (destruct args as [|a args], parameters as [|p parameters];
+   [apply nested_uniform_nil|apply nested_uniform_right|apply nested_uniform_left|]).
+ - cbn in right. depelim right.
+ - cbn[List.rev]in local. rw /app_context -!app_assoc in local.
+   pose proof(head:=(All_local_env_app_inv local).1).
+   pose proof(prefix:=(All_local_env_tip head).1).
+   pose proof(prefix_conv:=cumul_ctx_pb_refl(pb:=Conv)prefix).
+   rewrite PCUICContextSubst.subst_telescope_cons in left. rewrite PCUICContextSubst.subst_telescope_cons in right.
+   cbn [app] in left, right.
+   destruct d as[na[b|]T sd].
+   + depelim left. depelim right.
+     pose proof(body_typed:=unlift_TermTyp(All_local_env_tip head).2). cbn in body_typed.
+     rewrite PCUICCtxInst.subst_telescope_app in left.
+     pose proof(e_left:=PCUICCtxInst.subst_app_telescope[subst0 σ b]σ 0 Ξ). cbn[length Nat.add]in e_left,left. rewrite <-e_left in left. clear e_left.
+     pose proof(e_right:=PCUICCtxInst.subst_app_telescope[subst0 σ' b]σ' 0 Ξ). cbn[length Nat.add]in e_right,right. rewrite <-e_right in right. clear e_right.
+     eapply(ih(Δ,,vdef na sd b T)(subst0 σ b::σ)(subst0 σ' b::σ') _ (a::args) rest (p::parameters) extra);
+       [exact local| |exact left|exact right].
+     econstructor;[exact subs| | |].
+     * exact(substitution(Δ:=[])(conv_subslet2_left subs)body_typed).
+     * exact(substitution(Δ:=[])(conv_subslet2_right subs)body_typed).
+     * exact(paired_substitution_conversion valid base prefix prefix_conv subs(cumul_Refl _ _ _ _ _ _ body_typed)).
+   + depelim left. depelim right.
+     pose proof(domain:=unlift_TypUniv(All_local_env_tip head).2). cbn in domain.
+     pose proof(types:=paired_substitution_conversion valid base prefix prefix_conv subs(cumul_Refl _ _ _ _ _ _ domain)).
+     cbn in types.
+     pose proof(sorted:=(cumul_typing valid _ _ _ _ _ types).1).
+     assert(moved:typing Σ Γ p(subst0 σ T)).
+     { eapply type_Conv;[eassumption|exact sorted|]. apply cumul_Sym. exact types. }
+     eapply nested_uniform_cons;[eassumption|exact moved|exact sorted|]. intro converted.
+     rewrite PCUICCtxInst.subst_telescope_app in left.
+     pose proof(e_left:=PCUICCtxInst.subst_app_telescope[a]σ 0 Ξ). cbn[length Nat.add]in e_left,left. rewrite <-e_left in left. clear e_left.
+     pose proof(e_right:=PCUICCtxInst.subst_app_telescope[p]σ' 0 Ξ). cbn[length Nat.add]in e_right,right. rewrite <-e_right in right. clear e_right.
+     eapply(ih(Δ,,vass na sd T)(a::σ)(p::σ'));[exact local| |exact left|exact right].
+     econstructor;[exact subs|eassumption|eassumption|exact converted].
+Qed.
+
+Lemma nested_uniform_typed_of_prefixes Γ Ξ R args rest parameters extra
+ (local:wf_local Σ(Γ,,,List.rev Ξ))
+ (left:ctx_inst(typing Σ)Γ (args ++ rest)(Ξ ++ R))(right:ctx_inst(typing Σ)Γ (parameters ++ extra) Ξ):
+ nested_uniform_typed Σ Γ args parameters.
+Proof.
+ pose proof(base:=(All_local_env_app_inv local).1).
+ eapply(nested_uniform_typed_of_prefixes_aux Γ base Ξ[][][] R args rest parameters extra);
+   [exact local|constructor| |];rw PCUICCtxInst.subst_telescope_empty;assumption.
+Qed.
 End Typings.
 
 Definition nested_typed_uniform declarations universes Γ args parameters :=
