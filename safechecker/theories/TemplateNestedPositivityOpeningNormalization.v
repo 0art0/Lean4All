@@ -32,7 +32,7 @@ Proof.
  destruct(kernel_injectivity assumptions Σ wfΣ)as[injectivity].
  destruct(kernel_normalization assumptions Σ wfΣ)as[normalization].
  destruct(kernel_comparison assumptions Σ wfΣ)as[comparison].
- eapply nested_source_accessibility_trans;[exact wfΣ|exact injectivity|exact(comparison_neutral_injectivity comparison)|exact view| |exact typed].
+ eapply nested_source_accessibility_trans;[exact wfΣ|exact injectivity|exact(comparison_neutral_injectivity comparison)|exact normalization|exact view| |exact typed].
  exact(nested_typed_prop_source_accessible wfΣ injectivity (comparison_neutral_injectivity comparison) normalization comparison
    prop_mode _ _ _ typed).
 Qed.
