@@ -114,6 +114,7 @@ Context {cf:checker_flags}{gc:GuardChecker} {pc : PositivityCriterion} {pst : Po
  {Σ:global_env_ext}(wfΣ:wf Σ)
  (hInj:forall universes, ∥ Property1(Σ.1,universes) ∥)
  (hHeads:forall universes, ∥ DeclarativeNeutralInjectivity(Σ.1,universes) ∥)
+ (hNorm:forall universes, ∥ PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn(Σ.1,universes) ∥)
  {declarations:Ast.Env.global_declarations}
  (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some declarations).
 
@@ -134,6 +135,7 @@ Lemma nested_original_abstraction_trans name container body rawmd rawbody marker
 Proof.
  destruct(hInj container.(ind_universes)) as [injectivity].
  destruct(hHeads container.(ind_universes)) as [heads].
+ destruct(hNorm container.(ind_universes)) as [normalization].
  destruct(nested_translated_block_data _ _ _ block) as [params [instance npars]].
  destruct typed as [T typed].
  assert(at_source:abstract_nested_constructor (Σ.1,container.(ind_universes)) (mkInd name 0) marker
@@ -145,7 +147,7 @@ Proof.
    exact(nested_positivity_reduction_universes global universes container.(ind_universes) Δ a b reduces). }
  pose proof(nested_template_environment_view_universes Σ container.(ind_universes) declarations
    (template_completed_environment_view wfΣ declarations translated)) as view.
- pose proof(nested_abstraction_trans (Σ:=(Σ.1,container.(ind_universes))) wfΣ injectivity heads view
+ pose proof(nested_abstraction_trans (Σ:=(Σ.1,container.(ind_universes))) wfΣ injectivity heads normalization view
    (mkInd name 0) marker (abstract_ind_instance container) nrec _ _ _ _ at_source _ typed) as raw.
  rw(nested_constructor_formal_parameters _ _ _ (eq_sym parameters)) map_map in raw.
  change(nested_raw_abstraction declarations (mkInd name 0) marker (abstract_ind_instance container) nrec
@@ -210,6 +212,7 @@ Context {cf:checker_flags}{gc:GuardChecker} {pc : PositivityCriterion} {pst : Po
  {Σ:global_env_ext}(wfΣ:wf Σ)
  (hInj:forall universes, ∥ Property1(Σ.1,universes) ∥)
  (hHeads:forall universes, ∥ DeclarativeNeutralInjectivity(Σ.1,universes) ∥)
+ (hNorm:forall universes, ∥ PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn(Σ.1,universes) ∥)
  {declarations:Ast.Env.global_declarations}
  (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some declarations)
  (kn:kername)(md:mutual_inductive_body).
@@ -292,7 +295,7 @@ Proof.
    pose proof(positive (mkInd selected 0) missing different eq_refl (All_impl distinct (fun _ h=>box h))
      (All_impl actuals (fun _ h=>box h)) (All_impl original_sources (fun _ h=>box h))) as fields.
    apply sq. exists nrec. split; [exact candidate|].
-   destruct(nested_opening_payload_trans wfΣ hInj hHeads translated name u args container body rawmd rawbody
+   destruct(nested_opening_payload_trans wfΣ hInj hHeads hNorm translated name u args container body rawmd rawbody
        (mkInd selected 0) nrec
        (fun abstracted=>Pc ((mkInd selected 0,u)::heads) Γ (mkInd selected 0) u
           (nested_constructor_instance u(firstn container.(ind_npars) args) abstracted))
