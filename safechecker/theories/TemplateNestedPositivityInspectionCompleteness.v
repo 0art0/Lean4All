@@ -62,6 +62,7 @@ Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(wfΣ:wf Σ)
  (hInj:forall universes, ∥ Property1(Σ.1,universes) ∥)
  (hHeads:forall universes, ∥ DeclarativeNeutralInjectivity(Σ.1,universes) ∥)
+ (hNorm:forall universes,∥ PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn(Σ.1,universes) ∥)
  {declarations:Ast.Env.global_declarations}
  (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some declarations)
  (kn:kername)(md:mutual_inductive_body).
@@ -121,7 +122,8 @@ Proof.
     |heads0 Γ0 na sort b A B T positive
     |heads0 Γ0 t0 reduct reduction positive
     |heads0 Γ0 ind u args member free
-    |heads0 Γ0 ind u args container body nrec declared single indices index foreign parameters bounded arity absent closed positive].
+    |heads0 Γ0 ind u args container body nrec declared single indices index foreign parameters bounded arity absent closed positive
+    |heads0 Γ0 s s' A positive].
    all: subst heads0. all: cbn[nested_argument_fixfree] in fixfree.
    + rw -scoped (nested_absent_trans kn Γ0 t0 free) in present; discriminate.
    + cbn[trans]. apply nested_argument_occurrence_complete.
@@ -149,17 +151,24 @@ Proof.
      unfold graph,worker. cbn[nested_template_body]. unfold nested_template_argument_body.
      rw present. cbn[trans]. rw -(trans_subst B [b] 0).
      apply orec_returns_graph. eapply returns_call; [exact accepted|constructor].
-   + destruct reduction as [t0|t0 next reduct step tail].
-     * rw erased. exact(complete heads Γ0 t0 eq_refl scoped erased missing valid_term positive (proj2 fixfree)).
-     * pose proof(nested_metadata_step_trans wfΣ translated _ _ _ step valid_term) as raw_step.
-       pose proof(eq_trans(nested_inspection_reduct_ungated _ _ _ _ (proj1 (proj1 fixfree))) raw_step) as gated_step.
+   + destruct fixfree as[gates bodyfree].
+     pose proof(fun e v=>complete heads Γ0 reduct eq_refl scoped e missing v positive bodyfree) as base. clear complete.
+     revert erased valid_term gates present. revert t0 reduct reduction positive bodyfree base.
+     fix walk 3. intros t0 reduct reduction positive bodyfree base erased valid_term gates present.
+     destruct reduction as [t0|t0 next reduct step tail].
+     * rw erased. exact(base erased valid_term).
+     * cbn[nested_reduction_fixfree] in gates. destruct gates as[gate gates].
        pose proof(nested_reduction_metadata_step wfΣ _ _ _ step valid_term) as valid_next.
-       assert(edge:nested_inspection_descent declarations kn
-         (nt_argument heads bound depth(trans next))(nt_argument heads bound depth raw)).
-       { rw -erased. now apply nid_argument_reduction. }
-       pose proof(ih _ edge
-         Γ0 next scoped eq_refl missing valid_next (npa_reduction _ _ _ _ _ _ _ tail positive) (conj (proj2 (proj1 fixfree)) (proj2 fixfree))) as accepted.
-       eapply nested_argument_step_complete; eassumption.
+       destruct(nested_metadata_step_trans wfΣ translated _ _ _ step valid_term) as[same|raw_step].
+       -- rw -same. exact(walk next _ tail positive bodyfree base ltac:(now rw same) valid_next gates ltac:(now rw same)).
+       -- pose proof(eq_trans(nested_inspection_reduct_ungated _ _ _ _ gate) raw_step) as gated_step.
+          assert(edge:nested_inspection_descent declarations kn
+            (nt_argument heads bound depth(trans next))
+            (nt_argument heads bound depth raw)).
+          { rw -erased. now apply nid_argument_reduction. }
+          pose proof(ih _ edge
+            Γ0 next scoped eq_refl missing valid_next (npa_reduction _ _ _ _ _ _ _ tail positive) (conj gates bodyfree)) as accepted.
+          eapply nested_argument_step_complete; eassumption.
    + cbn[trans]. apply nested_argument_active_complete; [exact member|].
      rw -scoped. now apply nested_free_arguments.
    + destruct ind as [name idx]. cbn in index. subst idx.
@@ -171,7 +180,7 @@ Proof.
      rw sources in source_normal. rw single in metadata.
      pose proof(nested_declared_body_sources_typed (wfΣ:=wfΣ) name container body declared) as source_types.
      rw -scoped in present |- *.
-     eapply(nested_declarative_normal_open_complete wfΣ hInj hHeads translated kn md (nested_fixfree_container Σ kn md declarations (Some (nested_boundary declarations (mkInd name 0) u (map trans args)))) heads bound Γ0 name u args
+     eapply(nested_declarative_normal_open_complete wfΣ hInj hHeads hNorm translated kn md (nested_fixfree_container Σ kn md declarations (Some (nested_boundary declarations (mkInd name 0) u (map trans args)))) heads bound Γ0 name u args
        container body nrec) with (admits:=proj1 fixfree); try eassumption.
      all: try (intros marker h1 h2 h3 h4 h5 h6; exact(nested_fixfree_opening_pack Σ kn md declarations _ _ _ _ _ _ _ _ (positive marker h1 h2 h3 h4 h5 h6) (proj2 fixfree marker h1 h2 h3 h4 h5 h6))).
      * rw scoped erased. constructor. exact smaller.
@@ -181,7 +190,7 @@ Proof.
          (map(nested_template_source(mkInd name 0) rawmd) rawbody.(Ast.Env.ind_ctors))).
        { now rw sources. }
        destruct(All_In _ _ _ member source_types) as [typed_source].
-       destruct(nested_original_abstraction_trans wfΣ hInj hHeads translated name container body rawmd rawbody
+       destruct(nested_original_abstraction_trans wfΣ hInj hHeads hNorm translated name container body rawmd rawbody
          (mkInd selected 0) nrec cd abstracted block parameters metadata typed_source abstraction) as [raw_abstraction].
        destruct(nested_translated_block_data _ _ _ block) as [params [instance npars]].
        assert(edge:nested_inspection_descent declarations kn
@@ -216,6 +225,7 @@ Proof.
          - apply All_forallb, All_firstn. now apply forallb_All. }
        rw scoped. exact(ih _ edge
          Γ0 _ scoped eq_refl missing_extended valid_field (projT1 field_positive) (projT2 field_positive)).
+   + rw erased. exact(complete heads Γ0 A eq_refl scoped erased missing valid_term positive fixfree).
    } intros Γ t scoped erased missing valid_term positive fixfree.
    exact(interpret heads Γ t eq_refl scoped erased missing valid_term positive fixfree).
  - destruct reduce; [|exact I].
@@ -261,18 +271,24 @@ Proof.
        Γ0 (subst0 [b] B) scoped eq_refl missing valid_next positive fixfree) as accepted.
      unfold graph,worker. cbn[nested_template_body nested_template_constructor_body trans].
      rw -(trans_subst B [b] 0). apply orec_returns_graph. eapply returns_call; [exact accepted|constructor].
-   + destruct reduction as [t0|t0 next reduct step tail].
-     * rw erased. exact(complete heads head u Γ0 t0 eq_refl eq_refl eq_refl scoped erased missing valid_term positive (proj2 fixfree)).
-     * pose proof(nested_metadata_step_trans wfΣ translated _ _ _ step valid_term) as raw_step.
-       pose proof(eq_trans(nested_inspection_reduct_ungated _ _ _ _ (proj1 (proj1 fixfree))) raw_step) as gated_step.
+   + destruct fixfree as[gates bodyfree]. try clear present.
+     pose proof(fun e v=>complete heads head u Γ0 reduct eq_refl eq_refl eq_refl scoped e missing v positive bodyfree) as base. clear complete.
+     revert erased valid_term gates. revert t0 reduct reduction positive bodyfree base.
+     fix walk 3. intros t0 reduct reduction positive bodyfree base erased valid_term gates.
+     destruct reduction as [t0|t0 next reduct step tail].
+     * rw erased. exact(base erased valid_term).
+     * cbn[nested_reduction_fixfree] in gates. destruct gates as[gate gates].
        pose proof(nested_reduction_metadata_step wfΣ _ _ _ step valid_term) as valid_next.
-       assert(edge:nested_inspection_descent declarations kn
-         (nt_constructor heads bound depth head u true(trans next))
-         (nt_constructor heads bound depth head u true raw)).
-       { rw -erased. now apply nid_constructor_reduction. }
-       pose proof(ih _ edge
-         Γ0 next scoped eq_refl missing valid_next (npc_reduction _ _ _ _ _ _ _ _ _ tail positive) (conj (proj2 (proj1 fixfree)) (proj2 fixfree))) as accepted.
-       eapply nested_container_step_complete; eassumption.
+       destruct(nested_metadata_step_trans wfΣ translated _ _ _ step valid_term) as[same|raw_step].
+       -- rw -same. exact(walk next _ tail positive bodyfree base ltac:(now rw same) valid_next gates).
+       -- pose proof(eq_trans(nested_inspection_reduct_ungated _ _ _ _ gate) raw_step) as gated_step.
+          assert(edge:nested_inspection_descent declarations kn
+            (nt_constructor heads bound depth head u true(trans next))
+            (nt_constructor heads bound depth head u true raw)).
+          { rw -erased. now apply nid_constructor_reduction. }
+          pose proof(ih _ edge
+            Γ0 next scoped eq_refl missing valid_next (npc_reduction _ _ _ _ _ _ _ _ _ tail positive) (conj gates bodyfree)) as accepted.
+          eapply nested_container_step_complete; eassumption.
    } intros Γ t scoped erased missing valid_term positive fixfree.
    exact(interpret heads head u Γ t eq_refl eq_refl eq_refl scoped erased missing valid_term positive fixfree).
 Qed.
@@ -427,7 +443,7 @@ Theorem check_template_nested_normal_block_correct rawmd certificate
   check_template_nested_positive_block declarations kn rawmd certificate=true).
 Proof.
  split.
- - exact(check_template_nested_positive_block_sound wfΣ hInj hHeads kn md wfAr fresh declarations translated
+ - exact(check_template_nested_positive_block_sound wfΣ hInj hHeads hNorm kn md wfAr fresh declarations translated
     rawmd certificate instance bodycount arities inputs).
  - intros [positive]. destruct certificate as [[sources] [accessible]].
    apply(proj1(hasdef_equiv _ _ (nested_block_domain declarations kn rawmd
