@@ -127,6 +127,12 @@ Proof.
       * destruct us as [|u0 us]; [destruct h|]. exact (IH _ h.1 _ _ _ e1 hb).
 Qed.
 
+Lemma assumption_fields_none A : forallb is_assumption A -> forall d, In d A -> d.(decl_body) = None.
+Proof.
+  induction A as [|d0 A IH]; cbn; [easy|]. move/andP => [h0 h] d [<-|hin]; [|exact (IH h d hin)].
+  move: h0. rewrite /is_assumption. destruct (decl_body d0); [discriminate|reflexivity].
+Qed.
+
 Lemma nondep_fields_assumption n A : nondep_fields n A -> forall d, In d A -> d.(decl_body) = None.
 Proof.
   induction A as [|d0 A IH] in n |- *; cbn; [easy|].
@@ -596,7 +602,7 @@ Proof.
   destruct (All2_nth_sig _ _ _ _ _ hj (onConstructors (mvp_source_body _ _ hb))) as [cu [_ oc]].
   have hcargs := on_cargs oc.
   move: hsrc => /forallb_forall /(_ b hbI) /andP [_ /forallb_forall /(_ c hcI) /andP [/andP [hnil hnd] _]].
-  have hbody := nondep_fields_assumption _ _ hnd.
+  have hbody := assumption_fields_none _ hnd.
   rewrite mvp_params_context. cbn [snd mvp_original_constructor].
   change (md.(ind_params)) with (md.(ind_params) ,,, []).
   refine (mvp_fields_typed wfΣt (List.rev c.(cstr_args)) (mvp_first_occ D kn (List.rev c.(cstr_args))) _ i b.(ind_sort)
@@ -648,7 +654,7 @@ Proof.
   destruct (In_nth_error _ _ hb) as [i hi]. destruct (In_nth_error _ _ hc) as [j hj].
   destruct (All2_nth_sig _ _ _ _ _ hj (onConstructors (mvp_source_body _ _ hi))) as [cu [_ oc]].
   move: (hsrc) => /forallb_forall /(_ b hb) /andP [_ /forallb_forall /(_ c hc) /andP [/andP [_ hnd] _]].
-  have hbody := nondep_fields_assumption _ _ hnd.
+  have hbody := assumption_fields_none _ hnd.
   have hbd : d.(decl_body) = None by apply hbody; rewrite e; apply in_or_app; right; now left.
   destruct (sorts_local_ctx_nth _ _ _ _ _ (on_cargs oc) Ξ1 d Ξ2 e hbd) as [_ [s [hty _]]].
   cbn in hty. rewrite hd in hty.

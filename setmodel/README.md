@@ -177,7 +177,16 @@ alone; the compiled field is then typed by weakening, so no typing
 strengthening is needed (`mvp_late_okb`, `mvp_copy_orderb`,
 `mvp_copy_pi_domsb` in `NestedMvpTarget.v`). Recursive container fields may
 be products (`mk_pi`). Key arguments must still be direct block references
-(`mvp_args_okb`).
+(`mvp_args_okb`). Since G3, source constructor fields may be dependent:
+`mvp_source_okb` only requires assumptions, and the positional check
+`mvp_deps_okb` (`mvp_depsb` in `NestedMvpTarget.v`) lets a fixed field
+(block-free, not a copy key) mention earlier fixed fields only, while
+occurrence and recursive fields mention no earlier field (e.g.
+`node (n : nat) (v : natbox n) (l : list Tree)` is accepted). Keys stay
+closed and container/copy fields stay non-dependent; the compiled originals
+are only required to be assumptions with `rec_args_ok`
+(`nested_mvp_orig_bodyb`), and `block_shape` asks non-dependence only of
+the selected bodies.
 
 `ModelRealizedEnvironment.v` proves typing/conversion soundness and conditional
 consistency for an explicit semantic environment satisfying the full model

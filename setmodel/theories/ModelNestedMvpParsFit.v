@@ -70,7 +70,7 @@ Lemma mvp_target_arg_small Bs j body : #|Bs| = mt.(ind_npars) -> pars_fit g mt w
     ∈ interp_sort w body.(ind_sort).
 Proof.
   intros hl fit found.
-  destruct (bs_bodies _ _ _ shape j body eq_refl found) as [nonprop _].
+  destruct (bs_bodies _ _ _ shape j body found) as [nonprop _].
   rw (interp_sort_relevant_lvl w _ nonprop).
   have small := block_family_small_selected Σ modeled kt mt (fun _ => true) shape declared φ u instance v valid
     wellformed Bs j body eq_refl found fit.

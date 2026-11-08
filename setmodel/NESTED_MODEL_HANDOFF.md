@@ -19,6 +19,9 @@ below (milestones G0-G13). The spurious-occurrence classification fix
 route-(B) fragment `mvp_env_okb`. R2 (`nested_annotations_faithful`), R3
 (`nested_rigid_sources`) and the capture-route files are **not** part of
 `mvp_env_okb` and not on its critical path (G0, done).
+G1 (late fields, mk_pi), G2 (polymorphic containers) and G3 phase 1
+(source fields depending on earlier fixed fields, `mvp_deps_okb`) are done;
+next are G3b (field-dependent keys / recursive indices) and G4.
 
 **Current plan:** see "Finishing plan (2026-11-07)" below (milestones M0-M7).
 M0 and M1 are done: `only_supported_nested` (`SupportedNestedSpec.v`,
@@ -3185,7 +3188,7 @@ Effort is in sessions.
 | G1 | Decidable syntax-directed type inference for occurrence arguments (`key_type_of`) with a soundness lemma, replacing strengthening. Lifts `mvp_order_okb`, the direct-argument part of `mvp_arg_okb`, and the mk_rec-only part of `mvp_rec_fields_okb`. The spurious-occurrence classification fix found by G13 is **done** (2026-11-08, see "G1 part: classification fix" below). **Order and mk_pi parts done 2026-11-08** (see "G1: late fields and mk_pi containers"); closed key arguments still open (semantic side). | 2-3 | G0 |
 | G1a | (optional, high risk) Real typing strengthening. | 6-10+ | - |
 | G2 | (Containers done 2026-11-08, sources remain as G2b; see the G2 entry.) Universe-polymorphic containers and sources. Lifts `mvp_monomorphicb`, the empty key instances and `closedu_mindb`. Needs `subst_instance` in `mvp_copy_field`, and ST at an abstract instance. Risks: key dedup up to instance equality, source variance (G2b), template containers. | 2-3 | independent |
-| G3 | Dependent fields that depend only on non-recursive fields, via a telescopic `field_corr`. | 3 | G1 |
+| G3 | Dependent fields that depend only on non-recursive fields, via a telescopic `field_corr`. **Phase 1 done 2026-11-08** (source fixed fields depending on earlier fixed fields; see "G3: dependent fields"). Open: occurrence arguments and recursive fields mentioning fixed fields (G3b, mostly needed with G4), dependent container fields. | 3 | G1 |
 | G4 | Indexed source blocks. | 3-4 | G3 |
 | G5 | Indexed containers. Non-uniform container parameters become copy indices. Gives All, All2i, All_local_env, ctx_inst. | 3-4 | G4 |
 | G6 | Higher-order occurrence arguments (lambdas, relation parameters), with β/δ in the compiler. Risks: `pars_fit` for Π-typed parameters, the GuardTree size issue. | 3-4 | G1, G2 |
@@ -3547,6 +3550,78 @@ Remaining restrictions:
 - Combined test: `UWTree@{u} (A : Type@{u}) := wnode : (nat -> UWTree A) -> UWTree A`
   used at `Set` (`nmc_uwtree_copy_ok`, `nmc_uwtree_others_ok`,
   `uwt_container_env_ok`, `uwtree_nested_ok`, `uwtree_env_ok`).
+
+### G3: dependent fields, phase 1 (done 2026-11-08, setmodel-m5)
+
+Smallest coherent extension: **keys stay closed, containers and copies stay
+non-dependent**. Only source constructor fields may depend, and only on
+earlier *fixed* fields.
+
+- **Restriction.** `mvp_source_okb`/`mvp_source_shapeb` (kn-free) replace
+  `nondep_fields 0 (rev args)` by `forallb is_assumption (rev args)`. The new
+  Σ-dependent positional check is `mvp_deps_okb Σ kn target md`
+  (`NestedMvpTarget.v`, section "G3: dependent fields"), built from
+  `mvp_fixedb g q t := no_ind_occ kn t && ~~ isSome (mvp_occurrence g q t)`
+  and `mvp_depsb g nf q T`: every field is an assumption; a fixed field avoids
+  the positions `nf` of earlier non-fixed fields; a non-fixed field
+  (occurrence or recursive) satisfies `noccur_between 0 q`. Spec lemmas:
+  `mvp_depsb_assumptions`, `mvp_depsb_nonfixed`, `mvp_depsb_occurrence`,
+  `mvp_depsb_fixed`; the old check implies the new one
+  (`mvp_depsb_of_nondep`). `mvp_deps_okb` is a new conjunct of
+  `ModelNestedStep.mvp_block_checksb` and
+  `ModelNestedEnv.mvp_nested_block_checksb`.
+- **Compiler.** Unchanged. Fixed fields before `g` are copied by renaming;
+  occurrence fields have no field dependencies, so their keys stay closed.
+  Late fields (`mvp_late_fieldb`) still mention no field.
+- **Target check.** `NestedSupportedTarget.nested_mvp_targetb` now requires of
+  the originals only `nested_mvp_orig_constructorb` (assumptions,
+  `rec_args_ok target []`, no result args) and keeps `nondep` for the copies
+  (`nested_mvp_body_weak`, `nested_mvp_body_copy`).
+  `mvp_compile_targetb Σ kn target md : mvp_source_okb -> mvp_deps_okb ->
+  mvp_fields_okb -> nested_mvp_targetb ..` (proved via
+  `mvp_original_fields_rec_args`).
+- **Realization interface.** `block_shape.bs_bodies` now states
+  informativeness and `cstr_indices = []` for all bodies, and `nondep` only
+  for selected ones (`sel b = true -> nondep ..`). The ParsFit section and
+  `GR.mvp_copy_pars_fit` take a `block_shape` at any selection `psel`.
+  `nested_compiled_target_block_shape sel` needs `forall b, sel b = true ->
+  #|originals| <= b` (copies only), and so does the `sht` hypothesis of ST /
+  NewInd and the last component of
+  `nested_compiled_target_environment(_unstaged)` and
+  `mvp_compiled_target_environment`. ST instantiates it at
+  `mvp_target_selection` (`target_selection_copies`).
+  `block_family_small_selected` lost an unused hypothesis.
+- **Typing.** No new typing argument was needed. `mvp_fields_typed`
+  transports the fixed prefix (before `g`) from the source `on_cargs` with the
+  same renamed context, so dependencies among fixed fields come for free; the
+  `nondep` uses were only for bodies-None (`assumption_fields_none`).
+- **Semantics.** `ST.field_transfer` and `tset/tsat/tsmall_fields_transfer`
+  now ask `noccur_between 0 q t` only for occurrence fields
+  (`mvp_occurrence .. = Some _ -> noccur ..`); the fixed case was already
+  telescopic (`GR.nested_step_interp_renamed` under the shared valuation γ).
+  `source_field_facts` takes `mvp_deps_okb`; the Ctor/Body sections of ST and
+  NewInd have a `deps` context variable. No change to `field_corr` was
+  needed, because copy fields remain non-dependent.
+- **Tests** (`ModelNestedEnvTests.v`): container `natbox (n : nat)` with a
+  term parameter (`dep_container_env_ok`);
+  `node (n : nat) (v : natbox n) (l : list Tree)` accepted
+  (`dep_tree_deps_ok`, `dep_tree_nested_ok`, `dep_tree_env_ok`);
+  `node (l : list Tree) (v : natbox l)` rejected (`dep_bad_deps_rejected`,
+  `dep_bad_rejected`). GuardTree, UWTree, ulist still accepted, Rose still
+  rejected. `Print Assumptions checked_sprop_consistency` unchanged.
+- **G13 probe delta** (`typing_block`, `scratchpad/g3/probe/Probe8.v`,
+  `Probe9.v`): every constructor has 4 indices (G4) and `type_Case` has a
+  let-in field. With `mvp_depsb`, all fixed fields pass, including fixed
+  fields after a recursive one; every failure is a **recursive field**
+  (`typing Σ Γ t T`) whose indices mention earlier fixed fields. That is the
+  G3b/G4 lift: recursive fields with field-dependent indices.
+- **Remaining restrictions (G3b).** Occurrence arguments mentioning fixed
+  fields (`node (A : Type0) (l : list (prod A T))`) would need keys with local
+  variables, i.e. copies abstracting over them; recursive fields (or mk_pi
+  domains) mentioning fixed fields; dependent container fields; late fields
+  mentioning fixed fields (`mvp_late_fieldb` checks in the parameter context
+  only). Fields mentioning occurrence/recursive fields stay forbidden
+  ("cannot be lifted").
 
 ## Ordered plan and completion gates (superseded 2026-11-07)
 

@@ -119,14 +119,15 @@ Definition mvp_nested_block_checksb (rest : global_declarations) kn (md : mutual
   let tg := mvp_target_name rest kn in
   mvp_source_shapeb md && mvp_block_okb md && forallb is_assumption md.(ind_params) &&
   mvp_fields_okb rest kn tg md && mvp_copies_validb rest kn tg md &&
-  mvp_order_okb rest kn tg md && mvp_copy_sorts_okb rest kn tg md && mvp_copy_okb rest kn tg md.
+  mvp_order_okb rest kn tg md && mvp_copy_sorts_okb rest kn tg md && mvp_copy_okb rest kn tg md &&
+  mvp_deps_okb rest kn tg md.
 
 Lemma mvp_block_checksb_of rest kn md :
   mvp_nested_block_checksb rest kn md -> mvp_source_closedb md -> mvp_block_checksb rest kn md.
 Proof.
   rw /mvp_nested_block_checksb /mvp_block_checksb.
-  move=> /andP [/andP [/andP [/andP [/andP [/andP [/andP [h1 h2] h3] h4] h5] h6] h7] h8] hc.
-  rw (mvp_source_okb_of_shape md h1 hc). now rw h2 h3 h4 h5 h6 h7 h8.
+  move=> /andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [h1 h2] h3] h4] h5] h6] h7] h8] h9] hc.
+  rw (mvp_source_okb_of_shape md h1 hc). now rw h2 h3 h4 h5 h6 h7 h8 h9.
 Qed.
 
 (** [mvp_transfer_okb] without the occurrence certificate
@@ -277,7 +278,7 @@ Proof.
   have hbd : mvp_bounded_okb kn md := mvp_bounded_okb_typed univs retro rest kn md wfr hfresh hud hon.
   pose proof hb as hb'.
   unfold mvp_block_checksb in hb'.
-  move: hb' => /andP [/andP [/andP [/andP [/andP [/andP [/andP [hsrc hblk] hpa] hfo] _] _] _] hcopy].
+  move: hb' => /andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [hsrc hblk] hpa] hfo] _] _] _] hcopy] hdeps].
   have htr := mvp_transfer_okb_of rest kn _ md
     (mvp_occurrences_okb_typed univs retro rest kn md g wfr hfresh IH hud hon hfo) htr0.
   have hkc : forall k cmd, In k (mvp_keys rest kn (mvp_target_name rest kn) md) -> mvp_container rest k = Some cmd ->
@@ -289,9 +290,9 @@ Proof.
   have hnp : md.(ind_npars) = #|md.(ind_params)|.
   { rewrite -(onNpars hon). exact (assumptions_context_length _ hpa). }
   exact (nested_env_model_cons univs retro rest kn md g wft modeled (rm_ok _ _ IH) hfresh
-    (fun sel => nested_compiled_target_block_shape _ _ _ _ _ sel
-                  (mvp_compile_targetb rest kn (mvp_target_name rest kn) md hsrc))
-    htr hcopy hkc hsrc hfo hbd hpn hpa hnp cls clt nop hblk hud clo IH).
+    (fun sel hsel => nested_compiled_target_block_shape _ _ _ _ _ sel
+                  (mvp_compile_targetb rest kn (mvp_target_name rest kn) md hsrc hdeps hfo) hsel)
+    htr hcopy hkc hsrc hdeps hfo hbd hpn hpa hnp cls clt nop hblk hud clo IH).
 Qed.
 
 (** B4: environment induction. *)

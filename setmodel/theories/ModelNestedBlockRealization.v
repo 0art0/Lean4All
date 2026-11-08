@@ -134,10 +134,10 @@ Qed.
 Record block_shape (kn : kername) (md : mutual_inductive_body) (sel : nat -> bool) : Prop := {
  bs_count : #|md.(ind_params)| = md.(ind_npars);
  bs_parameters : assumption_context md.(ind_params);
- bs_bodies : forall b body, sel b = true -> nth_error md.(ind_bodies) b = Some body ->
+ bs_bodies : forall b body, nth_error md.(ind_bodies) b = Some body ->
    Sort.is_propositional body.(ind_sort) = false /\
    forall k cd, nth_error body.(ind_ctors) k = Some cd ->
-     cd.(cstr_indices) = [] /\ nondep_fields 0 (List.rev cd.(cstr_args)) = true }.
+     cd.(cstr_indices) = [] /\ (sel b = true -> nondep_fields 0 (List.rev cd.(cstr_args)) = true) }.
 
 (** Every container accepted by [nested_container] (MVP fragment) is a block
     shape, whatever the selection and the universe declaration. *)
@@ -147,12 +147,12 @@ Proof.
  unfold SupportedNestedSpec.nested_container.
  move=> /andP [/andP [/andP [/andP [_ _] /Nat.eqb_eq count] assumptions] bodies].
  split; [exact count|exact (is_assumption_context _ assumptions)|].
- intros b body _ found. have inside := nth_error_In _ _ found.
+ intros b body found. have inside := nth_error_In _ _ found.
  move: (proj1 (forallb_forall _ _) bodies body inside) => /andP [/andP [_ informative] ctors].
  split; [destruct (Sort.is_propositional body.(ind_sort)); [discriminate|reflexivity]|].
  intros k cd cfound. have cinside := nth_error_In _ _ cfound.
  move: (proj1 (forallb_forall _ _) ctors cd cinside) => /andP [indices fields].
- split; [destruct cd.(cstr_indices); [reflexivity|discriminate]|exact fields].
+ split; [destruct cd.(cstr_indices); [reflexivity|discriminate]|intros _; exact fields].
 Qed.
 
 Lemma nth_of_error {A} (l : list A) q x d : nth_error l q = Some x -> nth q l d = x.
@@ -400,8 +400,8 @@ Lemma block_lookup b body k cd : sel b = true -> nth_error md.(ind_bodies) b = S
  (Sort.is_propositional body.(ind_sort) = false) /\ cd.(cstr_indices) = [] /\
  nondep_fields 0 (List.rev cd.(cstr_args)) = true.
 Proof.
- intros selected bfound cfound. destruct (bs_bodies _ _ _ shape b body selected bfound) as [informative ctors].
- destruct (ctors k cd cfound) as [indices fields]. tauto.
+ intros selected bfound cfound. destruct (bs_bodies _ _ _ shape b body bfound) as [informative ctors].
+ destruct (ctors k cd cfound) as [indices fields]. have := fields selected. tauto.
 Qed.
 Lemma block_fits As b body k cd values indices : #|As| = n -> sel b = true ->
  nth_error md.(ind_bodies) b = Some body -> nth_error body.(ind_ctors) k = Some cd ->
@@ -551,7 +551,7 @@ Theorem block_family_small_selected (wellformed : wf Σ) As b body : sel b = tru
  block_original Σ kn b u v As ∈ 𝕍 (lvl w body.(ind_sort)).
 Proof.
  intros selected bfound parameters.
- destruct (bs_bodies _ _ _ shape b body selected bfound) as [informative _].
+ destruct (bs_bodies _ _ _ shape b body bfound) as [informative _].
  destruct body.(ind_ctors) as [|c cs] eqn:ctors.
  - assert (body_found : declared_inductive Σ (mkInd kn b) md body) by (split; [exact declared|exact bfound]).
    assert (empty : block_original Σ kn b u v As ≡ ∅).
@@ -749,7 +749,7 @@ Proof. induction fields as [|[na i] fields IH]; intro q; cbn; [reflexivity|exact
 Lemma finite_target_block_shape target families sel : block_shape target (finite_target target families) sel.
 Proof.
  split; [reflexivity|constructor|].
- intros b body _ found.
+ intros b body found.
  have count := finite_body_count target families.
  destruct (nth_error families b) as [fam|] eqn:ff; cycle 1.
  { apply nth_error_None in ff. rw -count in ff. apply nth_error_None in ff. rw ff in found. discriminate. }
@@ -760,7 +760,7 @@ Proof.
  destruct (nth_error fam.(ff_constructors) k) as [[name fields]|]; cbn in cfound; [|discriminate].
  inversion cfound; subst cd; clear cfound. cbn.
  rw finite_constructor_fields List.rev_involutive.
- split; [exact (finite_constructor_result fields)|exact (finite_context_nondep target fields 0)].
+ split; [exact (finite_constructor_result fields)|intros _; exact (finite_context_nondep target fields 0)].
 Qed.
 Lemma finite_target_pars_fit {cf : checker_flags} (Σ : global_env) target families w :
  pars_fit (genv_of Σ.(declarations)) (finite_target target families) w [].

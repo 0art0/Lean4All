@@ -39,13 +39,26 @@ Set Default Goal Selector "!".
 Definition nested_mvp_constructorb target u originals (params : list nested_binder) view : bool :=
  nondep_fields 0 (nested_constructor_fields target u originals view) &&
  is_nil (skipn #|params| (nested_constructor_result view)).
-Definition nested_mvp_bodyb target u originals params (view : nested_body_view) : bool :=
+(** G3: the constructors of the compiled originals may have dependent fields
+    (a field may mention earlier non-recursive fields), as in the plain
+    supported fragment ([rec_args_ok]); only the copies stay non-dependent. *)
+Definition nested_mvp_orig_constructorb target u originals (params : list nested_binder) view : bool :=
+ forallb is_assumption (nested_constructor_fields target u originals view) &&
+ rec_args_ok target [] (nested_constructor_fields target u originals view) &&
+ is_nil (skipn #|params| (nested_constructor_result view)).
+Definition nested_mvp_body_withb (cb : nested_constructor_view -> bool) (view : nested_body_view) : bool :=
  is_nil view.(nbv_captures) && is_nil view.(nbv_indices) &&
  negb (Sort.is_propositional view.(nbv_sort)) &&
- forallb (fun c => nested_mvp_constructorb target u originals params c.2) view.(nbv_constructors).
+ forallb (fun c => cb c.2) view.(nbv_constructors).
+Definition nested_mvp_bodyb target u originals params (view : nested_body_view) : bool :=
+ nested_mvp_body_withb (nested_mvp_constructorb target u originals params) view.
+Definition nested_mvp_orig_bodyb target u originals params (view : nested_body_view) : bool :=
+ nested_mvp_body_withb (nested_mvp_orig_constructorb target u originals params) view.
 Definition nested_mvp_targetb target universes params originals copies : bool :=
+ forallb (nested_mvp_orig_bodyb target (Instance.of_level_instance (abstract_instance universes)) #|originals| params)
+   originals &&
  forallb (nested_mvp_bodyb target (Instance.of_level_instance (abstract_instance universes)) #|originals| params)
-   (originals ++ copies).
+   copies.
 
 (** ** Generic syntactic facts *)
 
@@ -98,26 +111,65 @@ Proof.
  inversion found; subst body. exact (each b view fv).
 Qed.
 
-Lemma nested_mvp_body_of target universes params originals copies b view :
- nested_mvp_targetb target universes params originals copies = true ->
- nth_error (originals ++ copies) b = Some view ->
- nested_mvp_bodyb target (Instance.of_level_instance (abstract_instance universes)) #|originals| params view = true.
-Proof. intros mvp found. exact (proj1 (forallb_forall _ _) mvp view (nth_error_In _ _ found)). Qed.
-
-Lemma nested_mvp_body_spec target u originals params view :
- nested_mvp_bodyb target u originals params view = true ->
+Lemma nested_mvp_body_with_spec cb view :
+ nested_mvp_body_withb cb view = true ->
  view.(nbv_captures) = [] /\ view.(nbv_indices) = [] /\
  Sort.is_propositional view.(nbv_sort) = false /\
- forall c, In c view.(nbv_constructors) ->
-   nondep_fields 0 (nested_constructor_fields target u originals c.2) = true /\
-   skipn #|params| (nested_constructor_result c.2) = [].
+ forall c, In c view.(nbv_constructors) -> cb c.2 = true.
 Proof.
- unfold nested_mvp_bodyb. move=> /andP [/andP [/andP [caps idx] sort] ctors].
+ unfold nested_mvp_body_withb. move=> /andP [/andP [/andP [caps idx] sort] ctors].
  split; [destruct (nbv_captures view); [reflexivity|discriminate]|].
  split; [destruct (nbv_indices view); [reflexivity|discriminate]|].
  split; [destruct (Sort.is_propositional (nbv_sort view)); [discriminate|reflexivity]|].
- intros c hc. move: (proj1 (forallb_forall _ _) ctors c hc) => /andP [nd res].
- split; [exact nd|]. destruct (skipn _ _); [reflexivity|discriminate].
+ intros c hc. exact (proj1 (forallb_forall _ _) ctors c hc).
+Qed.
+
+Lemma nondep_forallb_assumption q T : nondep_fields q T = true -> forallb is_assumption T = true.
+Proof.
+ induction T as [|[na [b|] ty s] T IH] in q |- *; cbn; [reflexivity|discriminate|].
+ move/andP => [_ rest]. exact (IH _ rest).
+Qed.
+
+Lemma forallb_assumption_bodies T : forallb is_assumption T = true -> Forall (fun d => d.(decl_body) = None) T.
+Proof.
+ induction T as [|[na [b|] ty s] T IH]; cbn; [constructor|discriminate|].
+ intro rest. constructor; [reflexivity|exact (IH rest)].
+Qed.
+
+(** The facts every body of an MVP target satisfies (originals and copies). *)
+Lemma nested_mvp_body_weak target universes params originals copies b view :
+ nested_mvp_targetb target universes params originals copies = true ->
+ nth_error (originals ++ copies) b = Some view ->
+ let u := Instance.of_level_instance (abstract_instance universes) in
+ view.(nbv_captures) = [] /\ view.(nbv_indices) = [] /\
+ Sort.is_propositional view.(nbv_sort) = false /\
+ forall c, In c view.(nbv_constructors) ->
+   forallb is_assumption (nested_constructor_fields target u #|originals| c.2) = true /\
+   rec_args_ok target [] (nested_constructor_fields target u #|originals| c.2) = true /\
+   skipn #|params| (nested_constructor_result c.2) = [].
+Proof.
+ move=> /andP [ho hc] found u. apply nth_error_In, in_app_or in found. destruct found as [fo|fc].
+ - destruct (nested_mvp_body_with_spec _ _ (proj1 (forallb_forall _ _) ho view fo)) as (? & ? & ? & ctors).
+   do 3 (split; [assumption|]). intros c hcin. move: (ctors c hcin) => /andP [/andP [ha hr] hn].
+   split; [exact ha|split; [exact hr|]]. destruct (skipn _ _); [reflexivity|discriminate].
+ - destruct (nested_mvp_body_with_spec _ _ (proj1 (forallb_forall _ _) hc view fc)) as (? & ? & ? & ctors).
+   do 3 (split; [assumption|]). intros c hcin. move: (ctors c hcin) => /andP [nd hn].
+   split; [exact (nondep_forallb_assumption _ _ nd)|split; [exact (nondep_rec_args_ok _ _ 0 [] nd eq_refl)|]].
+   destruct (skipn _ _); [reflexivity|discriminate].
+Qed.
+
+(** The copies are moreover non-dependent. *)
+Lemma nested_mvp_body_copy target universes params originals copies b view :
+ nested_mvp_targetb target universes params originals copies = true ->
+ #|originals| <= b -> nth_error (originals ++ copies) b = Some view ->
+ forall c, In c view.(nbv_constructors) ->
+   nondep_fields 0 (nested_constructor_fields target (Instance.of_level_instance (abstract_instance universes))
+     #|originals| c.2) = true.
+Proof.
+ move=> /andP [_ hc] le found. rw nth_error_app_ge in found; [exact le|].
+ destruct (nested_mvp_body_with_spec _ _ (proj1 (forallb_forall _ _) hc view (nth_error_In _ _ found)))
+   as (_ & _ & _ & ctors).
+ intros c hcin. move: (ctors c hcin) => /andP [nd _]. exact nd.
 Qed.
 
 (** ** M3 (b): the compiled target is in the plain supported fragment *)
@@ -137,14 +189,13 @@ Theorem nested_compiled_target_supported :
 Proof.
  intros pvalid cvalid mvp. split; [|split; [split|]].
  - right; right. apply nested_block_bodies_forall. intros b view found.
-   destruct (nested_mvp_body_spec _ _ _ _ _ (nested_mvp_body_of _ _ _ _ _ _ _ mvp found))
-     as [_ [_ [sort ctors]]].
+   destruct (nested_mvp_body_weak _ _ _ _ _ _ _ mvp found) as [_ [_ [sort ctors]]].
    split; [exact sort|]. apply Forall_forall. intros cd hcd. cbn in hcd.
    apply in_map_iff in hcd. destruct hcd as [c [<- hc]]. cbn.
-   destruct (ctors c hc) as [nd _]. split.
+   destruct (ctors c hc) as [ha [hr _]]. split.
    + apply Forall_rev_intro. apply Forall_forall. intros d hd.
-     have none := proj1 (Forall_forall _ _) (nondep_bodies _ _ nd) d hd. now rw none.
-   + rw List.rev_involutive. exact (nondep_rec_args_ok _ _ 0 [] nd eq_refl).
+     have none := proj1 (Forall_forall _ _) (forallb_assumption_bodies _ ha) d hd. now rw none.
+   + rw List.rev_involutive. exact hr.
  - exact (nested_binders_valid_absent _ _ _ _ pvalid).
  - apply nested_block_bodies_forall. intros b view found.
    apply Forall_forall. intros cd hcd. cbn in hcd.
@@ -152,8 +203,7 @@ Proof.
    apply In_nth_error in hc. destruct hc as [k hk].
    apply Forall_rev_intro. exact (nested_constructor_fields_plain _ _ _ _ _ _ (cvalid b view k c found hk)).
  - apply nested_block_bodies_forall. intros b view found.
-   destruct (nested_mvp_body_spec _ _ _ _ _ (nested_mvp_body_of _ _ _ _ _ _ _ mvp found))
-     as [_ [_ [sort _]]].
+   destruct (nested_mvp_body_weak _ _ _ _ _ _ _ mvp found) as [_ [_ [sort _]]].
    cbn. intro e. rw e in sort. discriminate.
 Qed.
 
@@ -171,21 +221,22 @@ Qed.
 (** ** M3 (c): the M5 block shape, for every selection *)
 
 Theorem nested_compiled_target_block_shape sel :
- nested_mvp_targetb target universes params originals copies = true -> block_shape target md sel.
+ nested_mvp_targetb target universes params originals copies = true ->
+ (forall b, sel b = true -> #|originals| <= b) -> block_shape target md sel.
 Proof.
- intro mvp. split.
+ intros mvp hsel. split.
  - cbn. unfold nested_binders_context. now rw ?List.length_rev ?length_map.
  - exact (bodies_assumption_context _ (nested_binders_context_assumptions_none params)).
- - intros b body _ found. cbn in found. rw nth_error_mapi in found.
+ - intros b body found. cbn in found. rw nth_error_mapi in found.
    destruct (nth_error (originals ++ copies) b) as [view|] eqn:fv; [|discriminate].
    inversion found; subst body; clear found.
-   destruct (nested_mvp_body_spec _ _ _ _ _ (nested_mvp_body_of _ _ _ _ _ _ _ mvp fv))
-     as [_ [_ [sort ctors]]].
+   destruct (nested_mvp_body_weak _ _ _ _ _ _ _ mvp fv) as [_ [_ [sort ctors]]].
    split; [exact sort|]. intros k cd cfound. cbn in cfound. rw nth_error_map in cfound.
    destruct (nth_error (nbv_constructors view) k) as [c|] eqn:fc; [|discriminate].
    inversion cfound; subst cd; clear cfound. cbn.
-   destruct (ctors c (nth_error_In _ _ fc)) as [nd res].
-   split; [exact res|]. rw List.rev_involutive. exact nd.
+   destruct (ctors c (nth_error_In _ _ fc)) as [_ [_ res]].
+   split; [exact res|]. intros selected. rw List.rev_involutive.
+   exact (nested_mvp_body_copy _ _ _ _ _ _ _ mvp (hsel b selected) fv c (nth_error_In _ _ fc)).
 Qed.
 
 (** ** M3 (a): checked targets are inductives and install *)
@@ -236,7 +287,7 @@ Theorem nested_compiled_target_environment {cf : checker_flags} {gc : GuardCheck
  wf (mk_global_env univs ((target, InductiveDecl md) :: rest) retro) ×
  (on_inductive (lift_typing typing) Σ target md ×
   (supported_decl target md /\ plain_decl target md) ×
-  forall sel, block_shape target md sel).
+  forall sel, (forall b, sel b = true -> #|originals| <= b) -> block_shape target md sel).
 Proof.
  intros base Σ md wellformed fresh universes_wf valid typed staged bodies mvp.
  split; [|split; [|split]].
@@ -263,7 +314,7 @@ Theorem nested_compiled_target_environment_unstaged {cf : checker_flags} {gc : G
  wf (mk_global_env univs ((target, InductiveDecl md) :: rest) retro) ×
  (on_inductive (lift_typing typing) Σ target md ×
   (supported_decl target md /\ plain_decl target md) ×
-  forall sel, block_shape target md sel).
+  forall sel, (forall b, sel b = true -> #|originals| <= b) -> block_shape target md sel).
 Proof.
  intros base Σ md wellformed fresh universes_wf valid typed bodies mvp.
  exact (nested_compiled_target_environment univs retro rest source target universes params originals copies

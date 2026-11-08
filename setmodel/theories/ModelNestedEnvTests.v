@@ -10,6 +10,35 @@ From MetaRocq.SetModel Require Import SetTheory NestedMutualSyntax NestedMutualS
   NestedSupportedTarget NestedMvpCompile NestedMvpTarget NestedRepeatedSpecializationTests
   NestedMvpCompileTests ModelNestedGenv ModelNestedEnv.
 
+(** [natbox (n : nat) : Type0 := nb], a container with a term parameter. *)
+Definition dep_natbox_name : kername := (MPfile [], "dep_natbox").
+Definition dep_natbox_param := {| nb_name := nm_name; nb_sort := Sort.type0; nb_type := nmc_nat |}.
+Definition dep_natbox_view :=
+ {| nbv_name := "natbox"; nbv_captures := []; nbv_indices := []; nbv_sort := Sort.type0;
+    nbv_elimination := IntoAny; nbv_relevance := Relevant;
+    nbv_constructors := [("nb", ncv_result [tRel 0])] |}.
+Definition dep_natbox_block := nested_declaration_block dep_natbox_name Monomorphic_ctx [dep_natbox_param] [dep_natbox_view] [].
+Definition dep_env := (dep_natbox_name, InductiveDecl dep_natbox_block) :: nmc_mix_env.
+(** G3: [node (n : nat) (v : natbox n) (l : list Tree) : Tree], a later
+    fixed field depending on an earlier fixed field. *)
+Definition dep_tree_view :=
+ {| nbv_name := "Tree"; nbv_captures := []; nbv_indices := []; nbv_sort := Sort.type0;
+    nbv_elimination := IntoAny; nbv_relevance := Relevant;
+    nbv_constructors := [("leaf", ncv_result []);
+      ("node", ncv_argument nm_name Sort.type0 Sort.type0 (nfv_constant nmc_nat)
+        (ncv_argument nm_name Sort.type0 Sort.type0 (nfv_constant (tInd (mkInd dep_natbox_name 0) [] [tRel 0]))
+          (ncv_argument nm_name Sort.type0 Sort.type0 (nfv_constant (tInd (mkInd nmc_list_name 0) [] [nrs_tree])) (ncv_result []))))] |}.
+Definition dep_tree_block := nested_declaration_block nm_source Monomorphic_ctx [] [dep_tree_view] [].
+(** G3 restriction: [node (l : list Tree) (v : natbox l)] (ill-typed, but
+    syntactically a field mentioning an occurrence field) is rejected by
+    [mvp_deps_okb]. *)
+Definition dep_bad_view :=
+ {| nbv_name := "Tree"; nbv_captures := []; nbv_indices := []; nbv_sort := Sort.type0;
+    nbv_elimination := IntoAny; nbv_relevance := Relevant;
+    nbv_constructors := [("node", ncv_argument nm_name Sort.type0 Sort.type0 (nfv_constant (tInd (mkInd nmc_list_name 0) [] [nrs_tree]))
+          (ncv_argument nm_name Sort.type0 Sort.type0 (nfv_constant (tInd (mkInd dep_natbox_name 0) [] [tRel 0])) (ncv_result [])))] |}.
+Definition dep_bad_block := nested_declaration_block nm_source Monomorphic_ctx [] [dep_bad_view] [].
+
 Module ModelNestedEnvTests (Import Z : IZFU) (Import C : ChoiceOp Z).
   Module Import E := ModelNestedEnv.ModelNestedEnv Z C.
 
@@ -101,5 +130,20 @@ Module ModelNestedEnvTests (Import Z : IZFU) (Import C : ChoiceOp Z).
     nested_declaration_block nm_source (Polymorphic_ctx ([nAnon], UnivConstraintSet.empty)) []
       [nmc_ulisttree_view] [].
   Example ptree_rejected : mvp_nested_okb nmc_ulist_env nm_source ptree_block = false.
+  Proof. vm_compute. reflexivity. Qed.
+  (** G3: dependent fields. *)
+  Example dep_container_env_ok : mvp_env_okb dep_env = true.
+  Proof. vm_compute. reflexivity. Qed.
+  Example dep_tree_deps_ok :
+    mvp_deps_okb dep_env nm_source (mvp_target_name dep_env nm_source) dep_tree_block = true.
+  Proof. vm_compute. reflexivity. Qed.
+  Example dep_tree_nested_ok : mvp_nested_okb dep_env nm_source dep_tree_block = true.
+  Proof. vm_compute. reflexivity. Qed.
+  Example dep_tree_env_ok : mvp_env_okb ((nm_source, InductiveDecl dep_tree_block) :: dep_env) = true.
+  Proof. vm_compute. reflexivity. Qed.
+  Example dep_bad_deps_rejected :
+    mvp_deps_okb dep_env nm_source (mvp_target_name dep_env nm_source) dep_bad_block = false.
+  Proof. vm_compute. reflexivity. Qed.
+  Example dep_bad_rejected : mvp_nested_okb dep_env nm_source dep_bad_block = false.
   Proof. vm_compute. reflexivity. Qed.
 End ModelNestedEnvTests.

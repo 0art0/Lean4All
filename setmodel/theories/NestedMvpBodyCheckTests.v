@@ -37,11 +37,12 @@ Theorem nmbc_guard_tree_target :
   (on_inductive (lift_typing typing) (mk_global_env univs nmc_env retro, guard_tree_block.(ind_universes))
      nmb_target nmc_out ×
    (supported_decl nmb_target nmc_out /\ plain_decl nmb_target nmc_out) ×
-   forall sel, block_shape nmb_target nmc_out sel).
+   forall sel, (forall b, sel b = true -> #|mvp_originals nmc_env nm_source nmb_target guard_tree_block| <= b) ->
+     block_shape nmb_target nmc_out sel).
 Proof.
   exact (mvp_compiled_target_environment univs retro nmc_env nm_source nmb_target guard_tree_block
     wfbase hud nmbc_fresh_source nmbc_fresh_target nmbc_distinct source nmc_source_ok nmc_block_ok
-    nmbc_params nmc_fields_ok nmc_copies_valid nmc_order_ok nmc_copy_sorts nmc_copy_ok).
+    nmbc_params nmc_fields_ok nmc_copies_valid nmc_order_ok nmc_copy_sorts nmc_copy_ok ltac:(vm_compute; reflexivity)).
 Qed.
 End GuardTree.
 
@@ -60,6 +61,6 @@ Proof.
   intros wfbase model hud source.
   exact (mvp_compiled_target_model univs retro nmc_env nm_source nmb_target guard_tree_block
     wfbase model hud nmbc_fresh_source nmbc_fresh_target nmbc_distinct source nmc_source_ok nmc_block_ok
-    nmbc_params nmc_fields_ok nmc_copies_valid nmc_order_ok nmc_copy_sorts nmc_copy_ok).
+    nmbc_params nmc_fields_ok nmc_copies_valid nmc_order_ok nmc_copy_sorts nmc_copy_ok ltac:(vm_compute; reflexivity)).
 Qed.
 End NmbcModel.

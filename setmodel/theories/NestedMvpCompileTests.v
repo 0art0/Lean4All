@@ -26,7 +26,10 @@ Proof. reflexivity. Qed.
 Example nmc_mvp_general : nested_mvp_targetb nmb_target (ind_universes guard_tree_block)
  (mvp_params guard_tree_block) (mvp_originals nmc_env nm_source nmb_target guard_tree_block)
  (mvp_copies nmc_env nm_source nmb_target guard_tree_block) = true.
-Proof. exact (mvp_compile_targetb _ _ _ _ nmc_source_ok). Qed.
+Proof.
+  exact (mvp_compile_targetb nmc_env nm_source nmb_target guard_tree_block nmc_source_ok
+    ltac:(vm_compute; reflexivity) ltac:(vm_compute; reflexivity)).
+Qed.
 (** The checked premises of [mvp_compile_valid] hold on GuardTree. *)
 Example nmc_fields_ok : mvp_fields_okb nmc_env nm_source nmb_target guard_tree_block = true.
 Proof. reflexivity. Qed.

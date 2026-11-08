@@ -48,7 +48,7 @@ Theorem nsc_three_cert : nested_copy_certb nm_target nmd_parameter_block (fun _ 
  nrs_target nrs_mutual nsc_three_sel [2] nsc_three_args [] = true.
 Proof. vm_compute. reflexivity. Qed.
 Theorem nsc_three_shape : block_shape nrs_target nrs_mutual nsc_three_sel.
-Proof. exact (nested_compiled_target_block_shape _ _ _ _ _ _ nst_three_mvp). Qed.
+Proof. apply (nested_compiled_target_block_shape _ _ _ _ _ _ nst_three_mvp). intros b h. apply Nat.eqb_eq in h. subst b. cbn. lia. Qed.
 
 
 Section Realization.

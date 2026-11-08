@@ -475,8 +475,8 @@ Lemma block_lookup b body k cd : sel b = true -> nth_error md.(ind_bodies) b = S
  (Sort.is_propositional body.(ind_sort) = false) /\ cd.(cstr_indices) = [] /\
  nondep_fields 0 (List.rev cd.(cstr_args)) = true.
 Proof.
- intros selected bfound cfound. destruct (bs_bodies _ _ _ shape b body selected bfound) as [informative ctors].
- destruct (ctors k cd cfound) as [indices fields]. tauto.
+ intros selected bfound cfound. destruct (bs_bodies _ _ _ shape b body bfound) as [informative ctors].
+ destruct (ctors k cd cfound) as [indices fields]. have := fields selected. tauto.
 Qed.
 Lemma block_fits As b body k cd values indices : #|As| = n -> sel b = true ->
  nth_error md.(ind_bodies) b = Some body -> nth_error body.(ind_ctors) k = Some cd ->
@@ -621,12 +621,12 @@ Proof.
 Qed.
 (** Every selected body is small, informative or not: a body without
     constructors is empty. *)
-Theorem block_family_small_selected (wellformed : wf Σ) As b body : sel b = true ->
+Theorem block_family_small_selected (wellformed : wf Σ) As b body :
  nth_error md.(ind_bodies) b = Some body -> pars_fit g md w As ->
  block_original g kn b u v As ∈ 𝕍 (lvl w body.(ind_sort)).
 Proof.
- intros selected bfound parameters.
- destruct (bs_bodies _ _ _ shape b body selected bfound) as [informative _].
+ intros bfound parameters.
+ destruct (bs_bodies _ _ _ shape b body bfound) as [informative _].
  destruct body.(ind_ctors) as [|c cs] eqn:ctors.
  - assert (body_found : declared_inductive Σ (mkInd kn b) md body) by (split; [exact declared|exact bfound]).
    assert (empty : block_original g kn b u v As ≡ ∅).
@@ -959,7 +959,7 @@ Qed.
 
 Section ParsFit.
 Context {cf : checker_flags} (Σ : global_env) (wellformed : wf Σ) (g : genv) (modeled : realized_env_model Σ g)
-  kt mt (shape : block_shape kt mt (fun _ => true)) (declared : declared_minductive Σ kt mt)
+  kt mt psel (shape : block_shape kt mt psel) (declared : declared_minductive Σ kt mt)
   φ u (instance : consistent_instance_ext (Σ,φ) mt.(ind_universes) u)
   v (valid : satisfies v (global_ext_constraints (Σ,φ))).
 Let w := subst_instance_valuation u v.
@@ -970,14 +970,14 @@ Lemma mvp_target_arg_small Bs j body : #|Bs| = mt.(ind_npars) -> pars_fit g mt w
     ∈ interp_sort w body.(ind_sort).
 Proof.
   intros hl fit found.
-  destruct (bs_bodies _ _ _ shape j body eq_refl found) as [nonprop _].
+  destruct (bs_bodies _ _ _ shape j body found) as [nonprop _].
   rw (interp_sort_relevant_lvl w _ nonprop).
-  have small := block_family_small_selected Σ g modeled kt mt (fun _ => true) shape declared φ u instance v valid
-    wellformed Bs j body eq_refl found fit.
+  have small := block_family_small_selected Σ g modeled kt mt psel shape declared φ u instance v valid
+    wellformed Bs j body found fit.
   refine (transpS (fun X => X ∈ _) _ small). cbn. unfold block_original.
   refine (trans (sym (abstract_ind_stable g _ mt.(ind_universes) u v Bs (rm_ok _ _ modeled) (consistent_instance_length instance))) _).
   refine (transpS (fun l => g_ind g _ _ w Bs ≡ g_ind g _ _ w l) (sym _) (eqS_refl _)).
-  apply (block_args_interp g kt mt (fun _ => true) shape u v (penv g w mt Bs) Bs 0 hl). intros i. reflexivity.
+  apply (block_args_interp g kt mt psel shape u v (penv g w mt Bs) Bs 0 hl). intros i. reflexivity.
 Qed.
 
 Lemma mvp_target_args_tsat ui (cu : closedu_instance 0 ui) Bs args ps γ : #|Bs| = mt.(ind_npars) -> pars_fit g mt w Bs ->
@@ -1008,7 +1008,7 @@ End ParsFit.
 Theorem mvp_copy_pars_fit {cf : checker_flags} (Σ : global_env) (wellformed : wf Σ) (g : genv)
   (modeled : realized_env_model Σ g) D
   kn target md (ne : kn <> target)
-  (shape : block_shape target (mvp_compile D kn target md) (fun _ => true))
+  psel (shape : block_shape target (mvp_compile D kn target md) psel)
   (declared : declared_minductive Σ target (mvp_compile D kn target md))
   φ u (instance : consistent_instance_ext (Σ,φ) md.(ind_universes) u)
   v (valid : satisfies v (global_ext_constraints (Σ,φ)))
@@ -1022,7 +1022,7 @@ Theorem mvp_copy_pars_fit {cf : checker_flags} (Σ : global_env) (wellformed : w
       (penv g (subst_instance_valuation u v) (mvp_compile D kn target md) Bs)) k.2).
 Proof.
   intros cu hn hpa hargs hl fit.
-  apply (mvp_container_pars_fit Σ wellformed g modeled target _ shape declared φ u instance v valid k.1.2 cu); [exact hn| |cbn; rw /mvp_params List.length_rev length_map; exact hl|exact fit].
+  apply (mvp_container_pars_fit Σ wellformed g modeled target _ psel shape declared φ u instance v valid k.1.2 cu); [exact hn| |cbn; rw /mvp_params List.length_rev length_map; exact hl|exact fit].
   apply mvp_args_okb_spec in hargs.
   have hpa' : forall d, In d (List.rev cmd.(ind_params)) -> d.(decl_body) = None.
   { intros d hd. apply In_rev in hd. have := proj1 (forallb_forall _ _) hpa d hd. rw /is_assumption. by destruct (decl_body d). }

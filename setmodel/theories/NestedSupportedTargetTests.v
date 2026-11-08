@@ -24,11 +24,11 @@ Proof. vm_compute. reflexivity. Qed.
 Definition nst_copies (originals : nat) (b : nat) : bool := originals <=? b.
 
 Theorem nst_rose_shape : block_shape nm_target nmd_rose (nst_copies 1).
-Proof. exact (nested_compiled_target_block_shape _ _ _ _ _ _ nst_rose_mvp). Qed.
+Proof. exact (nested_compiled_target_block_shape _ _ _ _ _ _ nst_rose_mvp (fun b h => proj1 (Nat.leb_le _ _) h)). Qed.
 Theorem nst_box_shape : block_shape nmb_target nmb_block (nst_copies 1).
-Proof. exact (nested_compiled_target_block_shape _ _ _ _ _ _ nst_box_mvp). Qed.
+Proof. exact (nested_compiled_target_block_shape _ _ _ _ _ _ nst_box_mvp (fun b h => proj1 (Nat.leb_le _ _) h)). Qed.
 Theorem nst_three_shape : block_shape nrs_target nrs_mutual (nst_copies 1).
-Proof. exact (nested_compiled_target_block_shape _ _ _ _ _ _ nst_three_mvp). Qed.
+Proof. exact (nested_compiled_target_block_shape _ _ _ _ _ _ nst_three_mvp (fun b h => proj1 (Nat.leb_le _ _) h)). Qed.
 
 Section Checked.
 Context {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext).

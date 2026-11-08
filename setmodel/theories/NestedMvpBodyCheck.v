@@ -165,13 +165,12 @@ Lemma nested_mvp_body_check_of {cf : checker_flags} {gc : GuardChecker} (Σ : gl
   nested_body_check Σ source target md #|originals| params r view.
 Proof.
   intros md u hmvp hr har hv hp ht hs hrel.
-  have hb := nested_mvp_body_spec _ _ _ _ _ (nested_mvp_body_of _ _ _ _ _ _ _ hmvp hr).
-  destruct hb as (hcap & hidx & _ & hc).
+  destruct (nested_mvp_body_weak _ _ _ _ _ _ _ hmvp hr) as (hcap & hidx & _ & hc).
   split; [exact har| |exact hs|exact hrel].
   have hall : All (fun c => In c view.(nbv_constructors)) view.(nbv_constructors) by (apply In_All; auto).
   eapply All_impl; [exact (All_mix hall (All_mix hv (All_mix hp ht)))|].
   intros c [hin [hvc [hpc htc]]]. split; [exact hvc|exact hpc|exact htc|].
-  rewrite (proj2 (hc c hin)) /nested_body_indices hcap hidx /=. constructor.
+  rewrite (proj2 (proj2 (hc c hin))) /nested_body_indices hcap hidx /=. constructor.
 Qed.
 
 Lemma All2_map_eq {A B} (R : A -> B -> Type) (f : A -> B) l l' :
@@ -186,12 +185,12 @@ Lemma mvp_fields_universes_rev field q args res :
 Proof. now rewrite mvp_fields_universes map_rev List.rev_involutive. Qed.
 
 Lemma on_ind_body_cunivs {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} Σ kn mdecl i idecl (ob : on_ind_body (lift_typing typing) Σ kn mdecl i idecl) :
-  forallb (fun c => nondep_fields 0 (List.rev c.(cstr_args))) idecl.(ind_ctors) ->
+  forallb (fun c => forallb is_assumption (List.rev c.(cstr_args))) idecl.(ind_ctors) ->
   ind_cunivs ob = map (fun c => map decl_sort c.(cstr_args)) idecl.(ind_ctors).
 Proof.
   intros hnd. eapply All2_map_eq; [exact (onConstructors ob)|]. intros c us hc oc.
   apply (sorts_local_ctx_assumptions _ _ _ _ (on_cargs oc)). intros d hd.
-  apply (nondep_fields_assumption 0 (List.rev c.(cstr_args))); [|now apply In_rev in hd].
+  apply (assumption_fields_none (List.rev c.(cstr_args))); [|now apply In_rev in hd].
   exact (proj1 (forallb_forall _ _) hnd c hc).
 Qed.
 
@@ -244,11 +243,11 @@ Context (wfΣ0 : wf Σ0) (hud : on_udecl Σ0.(universes) md.(ind_universes))
   (hsrc : mvp_source_okb md) (hblk : mvp_block_okb md) (hpa : forallb is_assumption md.(ind_params))
   (hfo : mvp_fields_okb D kn target md) (hcv : mvp_copies_validb D kn target md)
   (hord : mvp_order_okb D kn target md) (hsorts : mvp_copy_sorts_okb D kn target md)
-  (hcopy : mvp_copy_okb D kn target md).
+  (hcopy : mvp_copy_okb D kn target md) (hdeps : mvp_deps_okb D kn target md).
 
 Lemma mvp_compile_targetb_true : nested_mvp_targetb target md.(ind_universes) (mvp_params md)
   (mvp_originals D kn target md) (mvp_copies D kn target md) = true.
-Proof. exact (mvp_compile_targetb D kn target md hsrc). Qed.
+Proof. exact (mvp_compile_targetb D kn target md hsrc hdeps hfo). Qed.
 
 Lemma mvp_params_wf_ext : wf_local Σ (nested_binders_context (mvp_params md)).
 Proof. rewrite mvp_params_context //. exact (onParams onI). Qed.
@@ -315,7 +314,7 @@ Proof.
     Some (mvp_original_body D kn target md b).
   { rewrite nth_error_app_lt; [rewrite mvp_originals_length; now apply nth_error_Some_length in hb|].
     rewrite /mvp_originals nth_error_map hb. reflexivity. }
-  have hnd : forallb (fun c => nondep_fields 0 (List.rev c.(cstr_args))) b.(ind_ctors).
+  have hnd : forallb (fun c => forallb is_assumption (List.rev c.(cstr_args))) b.(ind_ctors).
   { move: (proj1 (forallb_forall _ _) hsrc b (nth_error_In _ _ hb)) => /andP [_ h].
     apply forallb_forall. intros c hc. move: (proj1 (forallb_forall _ _) h c hc) => /andP [/andP [_ ?] _]. done. }
   have hnp : Sort.is_propositional b.(ind_sort) = false.
@@ -353,8 +352,9 @@ Proof.
   have hcont := copy_container Σ0 kn target md hsrc k cmd hk hcm.
   move: hcont => /andP [_ hbod].
   move: (proj1 (forallb_forall _ _) hbod bc (nth_error_In _ _ hb)) => /andP [/andP [_ hnp'] hcs].
-  have hnd : forallb (fun c => nondep_fields 0 (List.rev c.(cstr_args))) bc.(ind_ctors).
-  { apply forallb_forall. intros c hc. move: (proj1 (forallb_forall _ _) hcs c hc) => /andP [_ ?]. done. }
+  have hnd : forallb (fun c => forallb is_assumption (List.rev c.(cstr_args))) bc.(ind_ctors).
+  { apply forallb_forall. intros c hc. move: (proj1 (forallb_forall _ _) hcs c hc) => /andP [_ h].
+    exact (nondep_forallb_assumption _ _ h). }
   have hnp : Sort.is_propositional bc.(ind_sort) = false by destruct (Sort.is_propositional _); [discriminate|reflexivity].
   have ob := Alli_nth_error _ _ _ _ _ _ (onInductives (@copy_onI cf gc _ mvp_pst gcc Σ0 wfΣ0 k cmd hcm)) hb.
   apply (nested_mvp_body_check_of Σ kn target md.(ind_universes) (mvp_params md) _ _ r _ mvp_compile_targetb_true hr).
@@ -433,18 +433,19 @@ Theorem mvp_compiled_target_environment {cf : checker_flags} {gc : GuardChecker}
   mvp_source_okb md -> mvp_block_okb md -> forallb is_assumption md.(ind_params) ->
   mvp_fields_okb rest kn target md -> mvp_copies_validb rest kn target md ->
   mvp_order_okb rest kn target md -> mvp_copy_sorts_okb rest kn target md -> mvp_copy_okb rest kn target md ->
+  mvp_deps_okb rest kn target md ->
   wf (mk_global_env univs ((target, InductiveDecl mt) :: rest) retro) ×
   (on_inductive (lift_typing typing) (Σ0, md.(ind_universes)) target mt ×
    (supported_decl target mt /\ plain_decl target mt) ×
-   forall sel, block_shape target mt sel).
+   forall sel, (forall b, sel b = true -> #|mvp_originals rest kn target md| <= b) -> block_shape target mt sel).
 Proof.
-  intros Σ0 mt wfΣ0 hud fkn ftg ne onI hsrc hblk hpa hfo hcv hord hsorts hcopy.
+  intros Σ0 mt wfΣ0 hud fkn ftg ne onI hsrc hblk hpa hfo hcv hord hsorts hcopy hdeps.
   apply (nested_compiled_target_environment_unstaged univs retro rest kn target md.(ind_universes) (mvp_params md)
     (mvp_originals rest kn target md) (mvp_copies rest kn target md)); [exact wfΣ0|exact ftg|exact hud|..].
   - eapply mvp_params_valid; eassumption.
   - eapply mvp_params_typed; eassumption.
   - eapply mvp_bodies_check; eassumption.
-  - exact (mvp_compile_targetb rest kn target md hsrc).
+  - exact (mvp_compile_targetb rest kn target md hsrc hdeps hfo).
 Qed.
 
 (** ** The end-to-end target model for an MVP-restricted nested block *)
@@ -461,15 +462,16 @@ Theorem mvp_compiled_target_model {cf : checker_flags} univs retro rest kn targe
   mvp_source_okb md -> mvp_block_okb md -> forallb is_assumption md.(ind_params) ->
   mvp_fields_okb rest kn target md -> mvp_copies_validb rest kn target md ->
   mvp_order_okb rest kn target md -> mvp_copy_sorts_okb rest kn target md -> mvp_copy_okb rest kn target md ->
+  mvp_deps_okb rest kn target md ->
   wf (mk_global_env univs ((target, InductiveDecl mt) :: rest) retro) ×
   env_model (mk_global_env univs ((target, InductiveDecl mt) :: rest) retro).
 Proof.
-  intros Σ0 mt wfΣ0 model hud fkn ftg ne onI hsrc hblk hpa hfo hcv hord hsorts hcopy.
+  intros Σ0 mt wfΣ0 model hud fkn ftg ne onI hsrc hblk hpa hfo hcv hord hsorts hcopy hdeps.
   apply (nested_compiled_target_model_unstaged univs retro rest kn target md.(ind_universes) (mvp_params md)
     (mvp_originals rest kn target md) (mvp_copies rest kn target md)); [exact wfΣ0|exact model|exact ftg|exact hud|..].
   - eapply mvp_params_valid; eassumption.
   - eapply mvp_params_typed; eassumption.
   - eapply (mvp_bodies_check (gcc := structural_guard_checker_correct)); eassumption.
-  - exact (mvp_compile_targetb rest kn target md hsrc).
+  - exact (mvp_compile_targetb rest kn target md hsrc hdeps hfo).
 Qed.
 End MvpCompiledTargetModel.

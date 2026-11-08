@@ -295,11 +295,12 @@ Section NewInd.
   Let o := #|mvp_originals rest kn tg md|.
   Let body' i b := nested_declaration_body tg (mvp_instance md) o (mvp_params md) i (mvp_original_body rest kn tg md b).
   Context (wft : wf Σt) (modeled : realized_env_model Σt gt) (hg0 : genv_ok g0)
-    (fkn : fresh_global kn rest) (sht : forall sel, ModelNestedBlockRealization.block_shape tg mt sel)
+    (fkn : fresh_global kn rest) (sht : forall sel, (forall b, sel b = true -> #|mvp_originals rest kn tg md| <= b) ->
+       ModelNestedBlockRealization.block_shape tg mt sel)
     (transfer : mvp_transfer_okb rest kn tg md) (copy : mvp_copy_okb rest kn tg md)
     (keys_consistent : forall k cmd, In k (mvp_keys rest kn tg md) -> mvp_container rest k = Some cmd ->
        consistent_instance_ext (mk_global_env univs rest retro, md.(ind_universes)) cmd.(ind_universes) k.1.2)
-    (src : mvp_source_okb md) (fok : mvp_fields_okb rest kn tg md) (bnd : mvp_bounded_okb kn md)
+    (src : mvp_source_okb md) (deps : mvp_deps_okb rest kn tg md) (fok : mvp_fields_okb rest kn tg md) (bnd : mvp_bounded_okb kn md)
     (pnoc : mvp_params_noocb kn tg md) (hpa : forallb is_assumption md.(ind_params))
     (hnp : md.(ind_npars) = #|md.(ind_params)|)
     (cls : closedu_mindb md) (clt : closedu_mindb mt) (nop : no_projsb md)
@@ -388,7 +389,7 @@ Section NewInd.
     intros hb hf. have hl := pars_fit_len _ _ _ _ hf. rw hnp in hl.
     have hf' := pars_fit_firstn _ _ _ _ hf. rw hnp in hf'.
     exact (ST.ind_sem_transfer univs retro rest kn tg md g0 wft modeled ne sht transfer copy keys_consistent φ v hv
-             pnoc hpa hnp src fok bnd i b hb args hl hf').
+             pnoc hpa hnp src deps fok bnd i b hb args hl hf').
   Qed.
 
   Lemma ind_sem_at i b u args : nth_error md.(ind_bodies) i = Some b ->
@@ -591,7 +592,7 @@ Section NewInd.
 
   Lemma ctor_src_assum b c : In b md.(ind_bodies) -> In c b.(ind_ctors) -> forallb is_assumption c.(cstr_args).
   Proof.
-    intros hb hc. have hT := ST.source_field_facts rest kn tg md b c src fok bnd hb hc.
+    intros hb hc. have hT := ST.source_field_facts rest kn tg md b c deps fok bnd hb hc.
     rw -forallb_rev. apply forallb_forall. intros d hd. apply In_nth_error in hd as [j hj].
     rw /is_assumption. now rw (proj1 (hT j d hj)).
   Qed.
@@ -607,7 +608,7 @@ Section NewInd.
   Proof.
     intros hb hc. rw -(ST.context_assumptions_forallb _ (ctor_tgt_assum i b c))
       -(ST.context_assumptions_forallb _ (ctor_src_assum b c hb hc)).
-    exact (ST.ctor_assumptions rest kn tg md src fok bnd b hb c hc i (ind_sort b)).
+    exact (ST.ctor_assumptions rest kn tg md src b hb c hc i (ind_sort b)).
   Qed.
 
   Lemma ctel_closed_src i b k c : nth_error md.(ind_bodies) i = Some b -> nth_error b.(ind_ctors) k = Some c ->
@@ -698,7 +699,7 @@ Section NewInd.
     rw /branch_sem body'_ctors nth_error_map.
     destruct (nth_error (ind_ctors b) k) as [c|] eqn:hk; cbn; [|reflexivity].
     have hbi := nth_error_In _ _ hb. have hci := nth_error_In _ _ hk.
-    rw (ST.ctor_assumptions rest kn tg md src fok bnd b hbi c hci i (ind_sort b)) (ctor_len i b c hbi hci).
+    rw (ST.ctor_assumptions rest kn tg md src b hbi c hci i (ind_sort b)) (ctor_len i b c hbi hci).
     apply ST.map_eqS. intros j _. apply tenv_assumptions_env.
     - rw /ctel forallb_rev. exact (ctor_tgt_assum i b c).
     - rw /ctel forallb_rev. exact (ctor_src_assum b c hbi hci).
@@ -735,7 +736,7 @@ Section NewInd.
       rw List.app_nil_r in e. exact e. }
     pose proof (tsmall_vw gt v [] _ _ _ _ hgt (ctel_closed_tgt i b k c hb hk) (penv_vw gt v [] mt pv hgt hPt) h) as hw.
     pose proof (sndS (ST.ctor_tsmall_transfer univs retro rest kn tg md g0 wft modeled ne sht transfer copy keys_consistent
-                  _ v hv src fok bnd b hbi c hci pv hnp' fit (ST.penv_transfer rest kn tg md g0 v hpa pv)
+                  _ v hv deps fok bnd b hbi c hci pv hnp' fit (ST.penv_transfer rest kn tg md g0 v hpa pv)
                   i (ind_sort b) _) hw) as hw'.
     exact (tsmall_wv gs v [] _ _ _ _ hgs (ctel_closed_src i b k c hb hk)
              (fun j => sym (penv_vw gs v [] md pv hgs hP j)) hw').
@@ -890,7 +891,7 @@ Section NewInd.
       - rw (ST.ptel_target rest kn tg md hpa) in hpt.
         exact (tsat_agree _ _ _ _ _ _ _ _ (tagree_sym _ _ _ _ _ (params_agree_at v [])) (fun _ => eqS_refl _) hpt).
       - exact (sndS (ST.ctor_fits_transfer univs retro rest kn tg md g0 wft modeled ne sht transfer copy keys_consistent φ v hv
-                       hpa src fok bnd j' b hb pv iv k bs hnp' fit) hfit).
+                       hpa src deps fok bnd j' b hb pv iv k bs hnp' fit) hfit).
       - intros q dd Δd ind' u' args' s' hq hbd hdec hm e he hmem.
         destruct (rec_arg_facts b c dd Δd ind' u' args' s' hbi hci (nth_error_In _ _ hq) hdec hm)
           as [hlt [hargs [_ hso]]].
