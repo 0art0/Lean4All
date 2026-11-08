@@ -3427,3 +3427,23 @@ the nested roots and carry the hypothesis. The typed abstraction
 (PCUICNestedPositivityTypedAbstraction, uniform parameters by conversion) is on
 the root path and is unaffected apart from a `tanc_up` case.
 
+
+## 72. The typed nested reflection reads sort relevance through a Raise
+
+Working decision (2026-11-08). With explicit lifts the backend reader returns a
+type `X` related to the declared type `T` only by `Raise` (chain, sort raise or
+product raise), so `nested_source_sort_total` can no longer return the declared
+sort itself. It now returns some type `A` of the source, a sort `s` of `A`, the
+computed sort `r`, and `Sort.is_sprop r = Sort.is_sprop s`. The new lemma
+`nested_raise_sprop` (TemplateNestedPositivityTypedReflection.v) proves that
+`Raise` preserves whether a sort of the endpoints is SProp: chains preserve
+relevance, a sort raise relates sorts of sorts, and a product raise reduces to
+the codomains. The classification of proofs versus non-proofs is unchanged.
+
+Also on the root path, the typed raw abstraction reflection now carries the
+note 71 parameter instance (generalized so the parameters may be a prefix of
+a longer instance, which is what the formal parameters of a block are), since
+`nested_typed_uniform_total` needs both argument lists typed against a common
+telescope. Sources whose erasure is an inductive, product, lambda or redex may
+sit under lifts; the reflection peels them (`nested_typed_peel_lifts`, one
+`tanc_up` per lift) and works on the lift core.

@@ -269,8 +269,8 @@ Lemma nested_ind_typing_inversion Γ ind u args T (typed:typing Σ Γ (tInd ind 
  ∑ mdecl idecl, declared_inductive Σ ind mdecl idecl ×
    consistent_instance_ext Σ mdecl.(ind_universes) u ×
    PCUICTyping.ctx_inst (typing Σ) Γ args (List.rev (ind_telescope mdecl idecl u)).
-Proof.
- depind typed;[do 2 eexists;split;[eassumption|split;eassumption]|..];
+Proof using pc.
+ clear wfΣ hInj hHeads hNorm. depind typed;[do 2 eexists;split;[eassumption|split;eassumption]|..];
  first[eapply IHtyped1|eapply IHtyped2|eapply IHtyped3];try reflexivity;eassumption.
 Qed.
 
