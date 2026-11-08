@@ -34,8 +34,9 @@ Lemma nested_source_nonproof_classified Γ t(nonproof:nested_typed_nonproof Σ �
 Proof.
  destruct nonproof as [A[s[[typed sorted]relevant]]].
  destruct(nested_source_sort_total wfΣ hInj hNorm hComparison translated Γ t A typed)
-   as[[B[r[[typedB sortedB]classified]]]].
+   as[[B[s0[r[[[typedB sortedB]classified]agree]]]]].
  apply sq. exists r. split;[exact classified|]. intro same. subst r.
+ assert(proof:s0=sSProp) by (destruct s0;cbn in agree;congruence). subst s0.
  eapply(nested_typed_nonproof_excludes_proof wfΣ hInj hNorm Γ t B);[|exact typedB|exact sortedB].
  exists A,s. split;[split;assumption|exact relevant].
 Qed.
@@ -46,20 +47,16 @@ Proof.
  assert(converted:nested_uniform_conversion Σ Γ args parameters).
  { eapply All2_impl;[exact uniform|]. intros a b[A same]. exists A. split;[|exact same].
    exact(cumul_typing wfΣ Γ Conv a b A same).1. }
- assert(left:All(fun t=>∑ A,typing Σ Γ t A)args).
- { eapply All2_All_left;[exact uniform|]. intros a b[A same]. exists A. exact(cumul_typing wfΣ Γ Conv a b A same).1. }
- assert(right:All(fun t=>∑ A,typing Σ Γ t A)parameters).
- { eapply All2_All_right;[exact uniform|]. intros a b[A same]. exists A. exact(cumul_typing wfΣ Γ Conv a b A same).2. }
  destruct(nested_typed_uniform_total wfΣ
    (completed_direct_conversion_contract wfΣ hInj (comparison_neutral_injectivity hComparison) hNorm hComparison declarations translated)
-   Γ args parameters left right)as[answer[computed correct]].
+   Γ args parameters (nested_uniform_typed_of_conversions wfΣ Γ args parameters uniform))as[answer[computed correct]].
  assert(answer=true)by(apply(proj2 correct);exact(sq converted)). now subst answer.
 Qed.
 Lemma nested_typed_nonproof_step Γ t next(nonproof:nested_typed_nonproof Σ Γ t)
  (step:positivity_step Σ Γ t next):nested_typed_nonproof Σ Γ next.
 Proof.
  destruct nonproof as[A[s[[typed sorted]relevant]]]. exists A,s. split;[split|];try assumption.
- exact(positivity_step_typing wfΣ hInj (comparison_neutral_injectivity hComparison) Γ t next step A typed).1.
+ exact(positivity_step_typing wfΣ hInj (comparison_neutral_injectivity hComparison) hNorm Γ t next step A typed).1.
 Qed.
 Context(owner marker:inductive)(u:Instance.t)(nrec:nat).
 Lemma nested_typed_raw_reduction parameters Γ t next output
@@ -74,7 +71,7 @@ Proof.
  destruct(nested_source_nonproof_classified _ _ nonproof)as[[s[classified relevant]]].
  destruct nonproof as[A[r[[typed sorted]irr]]]. apply sq.
  eapply ntra_reduction;[exact classified|exact relevant| |exact following].
- exact(direct_positivity_step_trans wfΣ view _ _ _ p _ typed).
+ exact(direct_positivity_step_trans wfΣ hInj hNorm view _ _ _ p _ typed).
 Qed.
 Theorem nested_typed_abstraction_trans:forall parameters Γ source output,
  typed_abstract_nested_constructor Σ owner marker u nrec parameters Γ source output ->
@@ -88,9 +85,10 @@ Proof.
    parameters Γ ind inst args outputs nonproof foreign fields|
    parameters Γ na sA sB A B A' B' nonproof domain body|
    parameters Γ na sA sB A B b A' b' nonproof domain body|
-   parameters Γ t next output nonproof reduction rest].
+   parameters Γ t next output nonproof reduction rest|
+   parameters Γ s s' A A' nonproof inner].
  - destruct(nested_source_sort_total wfΣ hInj hNorm hComparison translated Γ t T typed)
-     as[[A[s[[typedA sorted]classified]]]]. apply sq. eapply ntra_closed;[exact classified|].
+     as[[A[s0[s[[[typedA sorted]classified]agree]]]]]. apply sq. eapply ntra_closed;[exact classified|].
    now rw no_ind_occ_trans.
  - destruct(nested_source_nonproof_classified _ _ nonproof)as[[s[classified relevant]]].
    apply sq. cbn[trans]. rw -skipn_map. eapply ntra_recursive.
@@ -128,8 +126,10 @@ Proof.
    destruct(nested_source_nonproof_classified _ _ nonproof)as[[s[classified relevant]]].
    apply sq. cbn[trans]. eapply ntra_lambda;[exact classified|exact relevant|exact domain'|].
    rw -nested_trans_lifted_parameters. exact body'.
- - pose proof(positivity_reduction_typing wfΣ hInj (comparison_neutral_injectivity hComparison) _ _ _ reduction _ typed)as next_typed.
+ - pose proof(positivity_reduction_typing wfΣ hInj (comparison_neutral_injectivity hComparison) hNorm _ _ _ reduction _ typed)as next_typed.
    destruct(reflect _ _ _ _ rest _ next_typed)as[following].
    exact(nested_typed_raw_reduction _ _ _ _ _ nonproof reduction following).
+ - destruct(PCUICConversionBoundary.inversion_tUp typed)as[typedA _].
+   cbn[trans]. exact(reflect _ _ _ _ inner _ typedA).
 Qed.
 End Simulation.
