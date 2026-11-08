@@ -3428,7 +3428,9 @@ the nested roots and carry the hypothesis. The typed abstraction
 the root path and is unaffected apart from a `tanc_up` case.
 
 
-## 72. The typed nested reflection reads sort relevance through a Raise
+## 72. The typed nested reflection reads sort relevance through a Raise (RULED 2026-11-08)
+
+RULED 2026-11-08: go with 72.
 
 Working decision (2026-11-08). With explicit lifts the backend reader returns a
 type `X` related to the declared type `T` only by `Raise` (chain, sort raise or

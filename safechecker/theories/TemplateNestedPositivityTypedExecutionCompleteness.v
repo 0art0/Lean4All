@@ -98,7 +98,8 @@ Proof.
       |heads0 Γ0 na sort b A B T positive
       |heads0 Γ0 t0 reduct reduction positive
       |heads0 Γ0 ind u args member free
-      |heads0 Γ0 ind u args container body nrec declared single indices index foreign parameters bounded arity absent closed positive].
+      |heads0 Γ0 ind u args container body nrec declared single indices index foreign parameters bounded arity absent closed positive
+      |heads0 Γ0 s s' A positive].
      all:subst heads0. all:cbn[nested_cargument_fixfree]in fixfree.
      + rw -scoped(nested_absent_trans kn Γ0 t0 free)in present;discriminate.
      + cbn[trans]. apply nested_typed_exhaustive_argument_occurrence_post.
@@ -113,13 +114,19 @@ Proof.
        rw present. cbn[trans]. rw -(trans_subst B[b]0) -scoped.
        eapply nested_typed_executed_argument_call;try eassumption.
        eapply nested_reduction_metadata_let;exact valid_term.
-     + destruct reduction as[t0|t0 next reduct step tail].
-       * rw erased. exact(complete heads Γ0 t0 eq_refl scoped erased missing valid_term positive(proj2 fixfree)).
-       * eapply nested_typed_exhaustive_argument_step_post.
-         -- erewrite nested_inspection_reduct_ungated by exact(proj1(proj1 fixfree)).
-            exact(nested_metadata_step_trans wfΣ translated _ _ _ step valid_term).
-         -- rw -scoped. refine(nested_typed_executed_argument_call _ _ _ _ missing _(ltac:(eapply cpa_reduction;[exact tail|exact positive]))(conj(proj2(proj1 fixfree))(proj2 fixfree))).
-            exact(nested_reduction_metadata_step wfΣ _ _ _ step valid_term).
+     + destruct fixfree as[gates bodyfree]. try clear present.
+       pose proof(fun e v=>complete heads Γ0 reduct eq_refl scoped e missing v positive bodyfree) as base. clear complete.
+       revert erased valid_term gates. revert t0 reduct reduction positive bodyfree base.
+       fix walk 3. intros t0 reduct reduction positive bodyfree base erased valid_term gates.
+       destruct reduction as[t0|t0 next reduct step tail].
+       * rw erased. exact(base erased valid_term).
+       * cbn[nested_reduction_fixfree] in gates. destruct gates as[gate gates].
+         destruct(nested_metadata_step_trans wfΣ translated _ _ _ step valid_term) as[same|reduced].
+         -- rw -same. exact(walk next _ tail positive bodyfree base ltac:(now rw same) (nested_reduction_metadata_step wfΣ _ _ _ step valid_term) gates).
+         -- eapply nested_typed_exhaustive_argument_step_post.
+            ++ erewrite nested_inspection_reduct_ungated by exact gate. exact reduced.
+            ++ rw -scoped. refine(nested_typed_executed_argument_call _ _ _ _ missing _(ltac:(eapply cpa_reduction;[exact tail|exact positive]))(conj gates bodyfree)).
+               exact(nested_reduction_metadata_step wfΣ _ _ _ step valid_term).
      + assert(found:existsb(fun h=>eqb h(ind,u))heads=true).
        { apply existsb_exists. exists(ind,u). split;[exact member|apply eqb_refl]. }
        pose proof(nested_free_arguments kn Γ0 args free)as absent. rw scoped in absent.
@@ -143,6 +150,7 @@ Proof.
                destruct(All_In _ _ _ member source_types)as[[source_sort source_typed]].
                exact(nested_typed_reduction_metadata(Σ:=(Σ.1,container.(ind_universes)))wfΣ source_typed).
             ++ apply All_forallb,All_firstn. now apply forallb_All.
+     + rw erased. exact(complete heads Γ0 A eq_refl scoped erased missing valid_term positive fixfree).
    }
    change(nested_orec_post post(worker(nt_argument heads bound depth raw))
      (fun result=>forall Γ t,#|Γ|=depth->trans t=raw->
@@ -180,13 +188,19 @@ Proof.
      + unfold worker;cbn[nested_typed_exhaustive_body nested_template_constructor_body trans].
        rw -(trans_subst B[b]0) -scoped. eapply nested_typed_executed_container_call;try eassumption.
        eapply nested_reduction_metadata_let;exact valid_term.
-     + destruct reduction as[t0|t0 next reduct step tail].
-       * rw erased. exact(complete heads head u Γ0 t0 eq_refl eq_refl eq_refl scoped erased missing valid_term positive(proj2 fixfree)).
-       * eapply nested_typed_exhaustive_container_step_post.
-         -- erewrite nested_inspection_reduct_ungated by exact(proj1(proj1 fixfree)).
-            exact(nested_metadata_step_trans wfΣ translated _ _ _ step valid_term).
-         -- rw -scoped. refine(nested_typed_executed_container_call _ _ _ _ _ _ missing _(ltac:(eapply cpc_reduction;[exact tail|exact positive]))(conj(proj2(proj1 fixfree))(proj2 fixfree))).
-            exact(nested_reduction_metadata_step wfΣ _ _ _ step valid_term).
+     + destruct fixfree as[gates bodyfree]. try clear present.
+       pose proof(fun e v=>complete heads head u Γ0 reduct eq_refl eq_refl eq_refl scoped e missing v positive bodyfree) as base. clear complete.
+       revert erased valid_term gates. revert t0 reduct reduction positive bodyfree base.
+       fix walk 3. intros t0 reduct reduction positive bodyfree base erased valid_term gates.
+       destruct reduction as[t0|t0 next reduct step tail].
+       * rw erased. exact(base erased valid_term).
+       * cbn[nested_reduction_fixfree] in gates. destruct gates as[gate gates].
+         destruct(nested_metadata_step_trans wfΣ translated _ _ _ step valid_term) as[same|reduced].
+         -- rw -same. exact(walk next _ tail positive bodyfree base ltac:(now rw same) (nested_reduction_metadata_step wfΣ _ _ _ step valid_term) gates).
+         -- eapply nested_typed_exhaustive_container_step_post.
+            ++ erewrite nested_inspection_reduct_ungated by exact gate. exact reduced.
+            ++ rw -scoped. refine(nested_typed_executed_container_call _ _ _ _ _ _ missing _(ltac:(eapply cpc_reduction;[exact tail|exact positive]))(conj gates bodyfree)).
+               exact(nested_reduction_metadata_step wfΣ _ _ _ step valid_term).
    }
    change(nested_orec_post post(worker(nt_constructor heads bound depth head u true raw))
      (fun result=>forall Γ t,#|Γ|=depth->trans t=raw->
