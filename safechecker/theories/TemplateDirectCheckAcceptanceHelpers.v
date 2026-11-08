@@ -17,6 +17,11 @@ From MetaRocq.SafeChecker Require Import TemplateConversionEnvironmentModel Temp
   TemplateDirectCheckRecursive TemplateDirectCheckProjection TemplateDirectCheckCase
   TemplateAnnotationSearch TemplateRecursiveTyping TemplateRecoverySkeleton TemplateTypingCompleteness TemplateElaborationCompleteness TemplateGlobalApplicationCompleteness.
 From MetaRocq.SafeChecker Require Import TemplateDirectConversionModel TemplateStagedEnvironment.
+From MetaRocq.SafeChecker Require PCUICSafeConversionElChains.
+From MetaRocq.PCUIC Require Import PCUICAnnotatedTypingUnique.
+From MetaRocq.PCUIC Require Import PCUICConversionChain.
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormalStructuralComplete PCUICNormalSound.
+From MetaRocq.PCUIC.Conversion Require PCUICChainCollapse.
 From Partial Require Import Util Partial.
 From Equations Require Import Equations.
 From Stdlib Require Import ssreflect ssrbool Lia.
@@ -154,20 +159,17 @@ Proof using All.
   destruct acceptedf as [X [[inferredf] readf]].
   destruct (annotated_typing_boundary (wfΣ := wfΣ) inferredf) as [sx sortedX].
   destruct (@direct_model_head_complete cf gc pc pst Σ declarations backend conversion Γ X sx sortedX)
-    as [H [exposed [[[_ converted] normal]]]].
+    as [H [exposed [[[typedH converted] normal]]]].
   destruct (annotated_typing_boundary (wfΣ := wfΣ) typedf) as [sp sortedP].
-  pose proof (types := ComputationalSoundness.typing_types_comparison wfΣ typedf inferredf sortedP).
-  pose proof (convertedP := conv_retarget (wfΣ := wfΣ) converted (cumul_typing wfΣ _ Conv _ _ _ types).2).
-  assert (product_to_H : cumulSpec0 typing Σ Γ Conv (tProd na sa sb A B) H (tSort sp)).
-  { eapply cumul_Trans; [exact (typing_closed_context (wfΣ := wfΣ) typedf)|exact types|exact convertedP]. }
-  destruct (property1_product_left hInj Γ Conv na sa sb A B H sp sx sp
-    (TypingCertificates.dn_whnf_prod Σ Γ na sa sb A B) normal sortedP
-    (cumul_typing wfΣ _ Conv _ _ _ converted).2 product_to_H)
-    as [na' [sa' [sb' [A' [B' [shape [names [sortA [wfA [sortB [wfB [dom cod]]]]]]]]]]]].
-  subst H.
-  pose proof (typedA' := (cumul_typing wfΣ _ Conv _ _ _ dom.2.2).2).
-  assert (typeda' : typing Σ Γ a A').
-  { eapply type_Conv; [exact typeda|exact typedA'|exact dom.2.2]. }
+  pose proof (wΓ := typing_wf_local sortedP).
+  pose proof (cPH := chain_trans (typing_unique wfΣ _ _ _ _ typedf inferredf)
+    (chain_cons (sx; converted) (chain_nil Σ Γ H))).
+  destruct (chain_product_right wfΣ hNorm hInj (normal_ctx_bridge_refl wΓ) wΓ sortedP normal cPH)
+    as (na' & sa' & sb' & A' & B' & ->).
+  destruct (PCUICSafeConversionElChains.chain_products_domains wfΣ hNorm hInj sortedP typedH cPH)
+    as [_ [_ cAA']].
+  assert (typeda' : typing Σ Γ a A') by exact (PCUICChainCollapse.chain_retype wfΣ cAA' typeda).
+  destruct (annotated_typing_boundary (wfΣ := wfΣ) typeda') as [sA' typedA'].
   exists (Ast.subst0 [trans a] (trans B')). unfold direct_apply.
   eapply direct_bind_some; [|apply hasdef_ret]. unfold direct_application.
   eapply direct_bind_some; [exact readf|].
@@ -185,17 +187,26 @@ Proof using All.
   destruct accepted as [X [[inferredc] readc]].
   destruct (annotated_typing_boundary (wfΣ := wfΣ) inferredc) as [sx sortedX].
   destruct (@direct_model_head_complete cf gc pc pst Σ declarations backend conversion Γ X sx sortedX)
-    as [H [exposed [[[_ converted] normal]]]].
+    as [H [exposed [[[typedH converted] normal]]]].
   destruct (annotated_typing_boundary (wfΣ := wfΣ) typed) as [si sortedI].
-  pose proof (types := ComputationalSoundness.typing_types_comparison wfΣ typed inferredc sortedI).
-  pose proof (convertedI := conv_retarget (wfΣ := wfΣ) converted (cumul_typing wfΣ _ Conv _ _ _ types).2).
-  assert (ind_to_H : cumulSpec0 typing Σ Γ Conv (tInd p.(proj_ind) u args) H (tSort si)).
-  { eapply cumul_Trans; [exact (typing_closed_context (wfΣ := wfΣ) typed)|exact types|exact convertedI]. }
-  destruct (property1_ind_left hInj Γ Conv p.(proj_ind) u args H si sx si
-    (TypingCertificates.dn_whnf_ind Σ Γ p.(proj_ind) u args) normal sortedI
-    (cumul_typing wfΣ _ Conv _ _ _ converted).2 ind_to_H)
+  pose proof (cIH := chain_trans (typing_unique wfΣ _ _ _ _ typed inferredc)
+    (chain_cons (sx; converted) (chain_nil Σ Γ H))).
+  pose proof (chain_trans cIH (PCUICRaiseJoin.lift_core_chain typedH)) as cIC.
+  destruct (PCUICRaiseJoin.lift_core_typing typedH) as [sc typedC].
+  destruct (PCUICErasureNormalDeterminism.whnf_lift_core normal) as [whC nuC].
+  pose proof (la := PCUICChainCollapse.chain_lagree wfΣ hNorm hInj sortedI
+    (TypingCertificates.dn_whnf_ind Σ Γ p.(proj_ind) u args) whC cIC).
+  depelim la.
+  lazymatch goal with h : context [PCUICChainCollapse.lift_core (PCUICChainCollapse.lift_core H)] |- _ =>
+    rename h into convIC end.
+  rewrite (PCUICErasureNormalDeterminism.not_up_core nuC) in convIC.
+  cbn [PCUICChainCollapse.lift_core] in convIC.
+  destruct (property1_ind_left hInj Γ Conv p.(proj_ind) u args _ si sc _
+    (TypingCertificates.dn_whnf_ind Σ Γ p.(proj_ind) u args) whC sortedI typedC convIC)
     as [v [bs [md' [id' [shape [declared' [cons [cons' [instances arguments]]]]]]]]].
-  subst H.
+  assert (eH : trans H = trans (tInd p.(proj_ind) v bs)).
+  { rewrite <- shape. destruct H; reflexivity. }
+  rewrite eH in exposed. clear eH shape.
   assert (count' : #|bs| = md.(ind_npars)).
   { assert (sizes : #|args| = #|bs|) by (clear -arguments; induction arguments; cbn; congruence). lia. }
   exists (trans (subst0 (c :: List.rev bs) pd.(proj_type)@[v])).

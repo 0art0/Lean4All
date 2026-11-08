@@ -3222,3 +3222,25 @@ an eta expansion at an inner position, such as `f (h 0)` with
 `f : (nat -> Type) -> nat`; no translation of a PCUIC term is among them.
 Extending to note 46 (1) in full later only adds elaboration outputs to the
 combinators; the check modes stay.
+
+## 64. Completeness invariant of the direct checker: the inferred type raises to the typed one (decided, to review)
+
+With lifts, the type the checker infers for `trans t` need not be a type of
+`t` (note 52 (d), note 53 (c)), so the completeness bridge
+`direct_erased_inference_accepts` stays removed. Decision: completeness is
+proved with the invariant that inference on `trans t`, for `typing Σ Γ t A`,
+returns `trans B` for a sorted `B` with `Raise Σ Γ B A`
+(`PCUICArityRaise.v`): the inferred type is related to `A` by chains, sort
+raises, and product raises with chained domains. A strict raise arises only
+from a root `tUp` (sort raise), a lambda (raise of the codomain), a let (raise
+of the body type), and a beta redex head (note 62); at every rigid form
+(variables, constants, applications with a rigid head, cases, fixpoints,
+projections) the inferred type chains to `A`, since PCUIC types those forms
+through annotations and conversion only. The check of `trans t` against `A`
+is therefore term directed (note 63): the check thunks become
+`T.term -> partial (option unit)` with the specification of
+`direct_check_correct` as their contract, built by a check function mutually
+recursive with `template_direct_infer_terms`, which pushes under lambdas and
+lets and falls back to `direct_check` (sorts at `leq`, otherwise conversion)
+at every other form. The basic `template_direct_infer` keeps the fallback
+only. No root changes.
