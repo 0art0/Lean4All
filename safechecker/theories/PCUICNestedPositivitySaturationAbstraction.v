@@ -23,7 +23,8 @@ Proof.
  |parameters Γ ind inst args args' different children
  |parameters Γ na sA sB A A' B B' domain body
  |parameters Γ na sA sB A A' B b b' domain body
- |parameters Γ t t' result reduces rest].
+ |parameters Γ t t' result reduces rest
+ |parameters Γ s s' A A' rest].
  - eapply nested_head_saturated_extension; [apply nested_signature_add_extends; exact fresh|exact saturated].
  - cbn in saturated |- *. apply andb_and in saturated as [count arguments]. apply andb_and; split.
    + unfold nested_head_count,target. rewrite nested_signature_added. unfold nested_head_count in count. rewrite original in count.
@@ -40,6 +41,7 @@ Proof.
  - cbn in saturated |- *. apply andb_and in saturated as [domain_valid body_valid]. apply andb_and; split; eapply transport; eassumption.
  - cbn in saturated |- *. apply andb_and in saturated as [domain_valid body_valid]. apply andb_and; split; eapply transport; eassumption.
  - eapply transport; [exact rest|]. eapply nested_head_saturated_reduction; [exact wfΣ|exact models|exact reduces|exact saturated].
+ - cbn in saturated |- *. eapply transport; eassumption.
 Qed.
 Lemma nested_abstraction_instance_saturated parameters Γ source result inst actual :
  abstract_nested_constructor Σ owner marker u nrec parameters Γ source result ->

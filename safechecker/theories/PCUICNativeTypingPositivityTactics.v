@@ -10,8 +10,8 @@ Fixpoint recursive_prefix kn (ps : list NP.term) : nat :=
  | 0 => if NP.no_ind_occ kn p then 0 else 1
  | S n => S (S n)
  end end.
-Lemma reflexive_arguments env ctx xs : All2 (positivity_red env ctx) xs xs.
-Proof. induction xs; constructor; auto. apply pos_red_refl. Qed.
+Lemma reflexive_arguments env ctx xs : All2 (fun a p => ∑ r, up_reduct env ctx a r * up_of p r) xs xs.
+Proof. induction xs; constructor; auto. exists a. split; [apply up_reduct_red; apply pos_red_refl|constructor]. Qed.
 
 Ltac absent_compute := vm_compute; reflexivity.
 (** Stop immediately on a computed negative result. Structural absence

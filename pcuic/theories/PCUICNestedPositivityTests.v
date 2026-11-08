@@ -156,7 +156,9 @@ Ltac no_occurrence := vm_compute; reflexivity.
 Ltac abstract_list_constructor :=
   vm_compute;
   repeat first [apply anc_product | apply anc_closed; no_occurrence |
-    apply anc_recursive; [repeat constructor|repeat constructor; no_occurrence]].
+    apply anc_recursive;
+      [repeat first [apply All2_nil | apply All2_cons; [eexists; split; [apply up_reduct_red; constructor|apply up_of_refl]|]]
+      |repeat constructor; no_occurrence]].
 
 (** The prefix is checked on formal variables, not on actual parameters. *)
 Example list_constructor_abstraction :

@@ -97,7 +97,9 @@ Proof.
  |parameters Γ s s' A A' body].
  - now apply anc_closed.
  - apply anc_recursive; [|exact absent]. eapply All2_impl; [exact uniform|].
-   intros a b steps. exact(positivity_reduction_context Σ Γ Δ _ _ steps).
+   intros a b [r [steps up]]. exists r. split; [|exact up].
+   exact (up_reduct_map _ _ _ _ (fun t => t) ltac:(intros; do 2 eexists; reflexivity)
+     (fun x y step => up_reduct_red _ _ _ _ (positivity_reduction_context Σ Γ Δ _ _ step)) _ _ steps).
  - apply anc_inductive; [exact foreign|].
    revert args outputs fields. fix traverse 3. intros args outputs fields.
    destruct fields as [|a b args outputs first rest].

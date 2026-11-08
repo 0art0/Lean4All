@@ -74,7 +74,7 @@ Proof.
    apply eqb_eq in instance. subst ui. inversion checked; subst result.
    apply anc_recursive.
    + apply uniform_variables_sound in variables. rewrite <- variables.
-     apply All2_refl. intros. apply pos_red_refl.
+     apply All2_refl. intros x. exists x. split; [apply up_reduct_red; apply pos_red_refl|constructor].
    + now apply forallb_All_box.
  - destruct (negb (eqb ind.(inductive_mind) owner.(inductive_mind))) eqn:foreign;
      try discriminate.

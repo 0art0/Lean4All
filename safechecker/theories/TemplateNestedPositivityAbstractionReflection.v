@@ -8,7 +8,8 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICNestedPositivity
  PCUICTelescopeWf PCUICAnnotatedSpine.
-From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity.
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICNormalCertificate.
+From MetaRocq.PCUIC Require PCUICConversionBoundary.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate PCUICToTemplateOccurrence.
 From MetaRocq.SafeChecker Require Import TemplateConversionSimulations
  TemplateConversionFoundations TemplateConversionEnvironmentModel
@@ -21,10 +22,11 @@ From Stdlib Require Import ssreflect ssrbool.
 Local Open Scope type_scope.
 Import TemplateConversionTranslation TemplateConversionSimulation TemplateConversionEnvironment.
 
-Lemma nested_trans_lambda_inv t na A body : trans t = Ast.tLambda na A body ->
+Lemma nested_trans_lambda_inv t na A body :
+ match t with tUp _ _ _ => False | _ => True end -> trans t = Ast.tLambda na A body ->
  ∑ sa sb C D b, (t = tLambda na sa sb C D b) * (trans C = A) * (trans b = body).
 Proof.
- destruct t; cbn [trans]; try discriminate.
+ intros root. destruct t; cbn [trans]; try discriminate; try contradiction.
  - intros [= names domains bodies]. exists sA, sB, t1, t2, t3.
    repeat split; try assumption. now rewrite names.
  - cbn [Ast.mkApps]. destruct (trans t3); discriminate.
@@ -70,8 +72,29 @@ Section TypedAbstraction.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
  {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
  (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
+ (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ)
  {declarations : Ast.Env.global_declarations} (view : template_positivity_view Σ declarations)
  (owner marker : inductive) (u : Instance.t) (nrec : nat).
+
+Lemma nested_surface_core_unlifted t :
+ match t with tUp _ _ _ => False | _ => True end -> source_surface_core t = t.
+Proof. destruct t; cbn; tauto. Qed.
+
+(** Root lifts are erased by [trans]; the abstraction keeps them ([anc_up]). *)
+Lemma nested_abstraction_peel parameters Γ source output
+ (unlifted : forall t T, typing Σ Γ t T -> trans t = source ->
+   match t with tUp _ _ _ => False | _ => True end ->
+   ∥ ∑ result, abstract_nested_constructor Σ owner marker u nrec parameters Γ t result *
+       (trans result = output) ∥) :
+ forall t T, typing Σ Γ t T -> trans t = source ->
+ ∥ ∑ result, abstract_nested_constructor Σ owner marker u nrec parameters Γ t result *
+       (trans result = output) ∥.
+Proof.
+ intros t. induction t; intros T typed erased; try exact (unlifted _ _ typed erased I).
+ match goal with ih : forall T : term, _ |- _ =>
+   destruct (ih _ (PCUICConversionBoundary.inversion_tUp typed).1 erased) as [[result [abstracted same]]] end.
+ apply sq. exists (tUp s s' result). split; [now apply anc_up|exact same].
+Qed.
 
 Theorem nested_raw_abstraction_reflect : forall parameters source output,
  nested_raw_abstraction declarations owner marker u nrec parameters source output ->
@@ -88,17 +111,17 @@ Proof.
  |parameters na A B A' B' domain body
  |parameters na A B A' B' domain body
  |parameters raw next output step rest];
- intros variables formal Γ original T typed erased.
+ intros variables formal Γ; apply nested_abstraction_peel; intros original T typed erased root.
  - apply sq. exists original. split; [apply anc_closed|exact erased].
    rewrite <- no_ind_occ_trans, erased. exact absent.
  - rewrite <- erased in decomposed.
-   destruct (template_trans_inductive_inv wfΣ hInj typed decomposed)
-     as [inputs [shape arguments]]. subst original args parameters.
+   destruct (template_trans_inductive_inv wfΣ hInj hNorm typed decomposed)
+     as [inputs [shape arguments]]. rewrite nested_surface_core_unlifted in shape; [exact root|]. subst original args parameters.
    rewrite firstn_map in uniform.
    pose proof (nested_inductive_arguments typed) as typed_inputs.
    pose proof (nested_template_uniform_complete declarations owner.(inductive_mind) u []
       _ _ uniform) as execution.
-   destruct (nested_uniform_parameters_sound wfΣ hInj hHeads view owner.(inductive_mind) u []
+   destruct (nested_uniform_parameters_sound wfΣ hInj hHeads hNorm view owner.(inductive_mind) u []
      Γ (firstn nrec inputs) variables (All_firstn typed_inputs) execution) as [reductions].
    pose proof (All_map_inv _ _ _ (forallb_All_box _ _ absent)) as free.
    apply sq. exists (tInd marker u (skipn nrec inputs)). split.
@@ -107,8 +130,8 @@ Proof.
      rewrite <- no_ind_occ_trans. exact absent_t.
    + cbn [trans]. rewrite skipn_map. reflexivity.
  - rewrite <- erased in decomposed.
-   destruct (template_trans_inductive_inv wfΣ hInj typed decomposed)
-     as [inputs [shape arguments]]. subst original.
+   destruct (template_trans_inductive_inv wfΣ hInj hNorm typed decomposed)
+     as [inputs [shape arguments]]. rewrite nested_surface_core_unlifted in shape; [exact root|]. subst original.
    pose proof (nested_inductive_arguments typed) as typed_inputs.
    assert (converted : ∥ ∑ outputs,
        All2 (abstract_nested_constructor Σ owner marker u nrec (map tRel variables) Γ) inputs outputs *
@@ -134,7 +157,8 @@ Proof.
    + eapply anc_inductive; eassumption.
    + cbn [trans]. now rewrite erased_outputs.
  - destruct (template_trans_product_inv _ _ _ _ erased)
-     as [sa [sb [A0 [B0 [[shape left] right]]]]]. subst original.
+     as [sa [sb [A0 [B0 [[shape left] right]]]]].
+   rewrite nested_surface_core_unlifted in shape; [exact root|]. subst original.
    destruct (reflect _ _ _ domain variables formal Γ A0 _
      (unlift_TypUniv (annotated_prod_decl typed)) left) as [[A1 [abstractA erasedA]]].
    assert (lifted : map (Ast.lift 1 0) parameters = map Ast.tRel (map S variables)).
@@ -144,7 +168,7 @@ Proof.
    apply sq. exists (tProd na sa sb A1 B1). split.
    + apply anc_product; [exact abstractA|]. now rewrite nested_lift_variables.
    + cbn [trans]. rewrite erasedA. now rewrite erasedB.
- - destruct (nested_trans_lambda_inv _ _ _ _ erased)
+ - destruct (nested_trans_lambda_inv _ _ _ _ root erased)
      as [sa [sb [A0 [B0 [b0 [[shape left] right]]]]]]. subst original.
    destruct (nested_lambda_inputs typed) as [domain_typed body_typed].
    destruct (reflect _ _ _ domain variables formal Γ A0 _
@@ -156,10 +180,10 @@ Proof.
    apply sq. exists (tLambda na sa sb A1 B0 b1). split.
    + apply anc_lambda; [exact abstractA|]. now rewrite nested_lift_variables.
    + cbn [trans]. rewrite erasedA. now rewrite erasedB.
- - destruct (direct_positivity_reduct_sound wfΣ hInj view _ _ _ _ typed
-     ltac:(now rewrite erased)) as [[next_term [reduced next_erased]]].
+ - destruct (direct_positivity_reduct_sound wfΣ hInj hNorm view _ _ _ _ typed
+     (typed_root_unlifted wfΣ hInj hNorm typed root) ltac:(now rewrite erased)) as [[next_term [reduced next_erased]]].
    destruct (reflect _ _ _ rest variables formal Γ next_term T
-     (positivity_step_typing wfΣ hInj hHeads _ _ _ reduced _ typed).1 next_erased)
+     (positivity_step_typing wfΣ hInj hHeads hNorm _ _ _ reduced _ typed).1 next_erased)
      as [[result [abstract_result result_erased]]].
    apply sq. exists result. split; [|exact result_erased].
    eapply anc_reduction; [eapply pos_red_step; [exact reduced|apply pos_red_refl]|exact abstract_result].

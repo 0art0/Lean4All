@@ -415,7 +415,8 @@ Proof.
  |parameters0 Γ0 ind v args outputs other fields
  |parameters0 Γ0 na sa sb A B A' B' domain body
  |parameters0 Γ0 na sa sb A B b A' b' domain body
- |parameters0 Γ0 source next output reduces field]; intro valid.
+ |parameters0 Γ0 source next output reduces field
+ |parameters0 Γ0 s s' A A' field]; intro valid.
  - exact valid.
  - cbn in valid |- *. now apply forallb_skipn.
  - cbn in valid |- *. apply All_forallb. apply forallb_All in valid.
@@ -433,6 +434,7 @@ Proof.
    + exact(nested_abstraction_reduction_metadata _ _ _ _ _ _ _ _ body valid_b).
  - apply(nested_abstraction_reduction_metadata _ _ _ _ _ _ _ _ field).
    eapply nested_reduction_metadata_reduction; eassumption.
+ - cbn in valid |- *. exact(nested_abstraction_reduction_metadata _ _ _ _ _ _ _ _ field valid).
 Defined.
 Lemma nested_constructor_instance_reduction_metadata u actual abstracted :
  nested_reduction_metadata Σ.1 abstracted -> forallb(nested_reduction_metadata Σ.1) actual ->

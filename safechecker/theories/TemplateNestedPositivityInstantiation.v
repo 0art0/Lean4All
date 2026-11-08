@@ -6,6 +6,7 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICNestedPositivity PCUICCaseInstantiation PCUICLiftSubst PCUICClosed.
 From MetaRocq.PCUIC.Typing Require Import PCUICClosedTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity.
+From MetaRocq.PCUIC.Conversion Require PCUICNormalCertificate.
 From Partial Require Import Util Partial PFix.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate PCUICToTemplateOccurrence.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFoundations
@@ -122,6 +123,7 @@ Section TypedConstructorInstantiation.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
  {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
  {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
+ (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ)
  (declarations : Ast.Env.global_declarations)
  (view : template_environment_view Σ declarations).
 
@@ -149,7 +151,7 @@ Theorem nested_template_constructor_instantiation_sound
 Proof.
  destruct (nested_translated_block_data _ _ _ translated) as [_ [_ npars]].
  rw npars firstn_map (nested_constructor_source_trans _ _ body _ _ translated) in execution.
- destruct (nested_template_abstraction_typed_sound wfΣ hInj hHeads view
+ destruct (nested_template_abstraction_typed_sound wfΣ hInj hHeads hNorm view
    (mkInd container_name 0) marker (abstract_ind_instance md) nrec
    kn instance arities _ _ _ _ _ typed execution) as [[abstracted [checked erased]]].
  apply sq. exists abstracted. split.
@@ -172,7 +174,8 @@ Proof.
    |parameters Γ ind v args args' different children
    |parameters Γ na sa sb A B A' B' domain codomain
    |parameters Γ na sa sb A B b A' b' domain body
-   |parameters Γ t reduct result reduces rest]; cbn [closedn] in *.
+   |parameters Γ t reduct result reduces rest
+   |parameters Γ s s' A A' rest]; cbn [closedn] in *.
  - exact ready.
  - now apply forallb_skipn.
  - revert args args' children ready. fix fields 3.
@@ -191,6 +194,7 @@ Proof.
    + exact (preserve _ _ _ _ body (S k) body_closed).
  - apply (preserve _ _ _ _ rest k).
    exact (positivity_reduction_closed Σ Γ t reduct reduces k ready).
+ - exact (preserve _ _ _ _ rest k ready).
 Qed.
 
 Theorem nested_constructor_instance_closed Σ owner marker v nrec parameters Γ source abstracted

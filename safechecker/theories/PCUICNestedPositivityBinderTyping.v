@@ -8,6 +8,7 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification PCUICPositivityReduction
  PCUICAnnotatedSpine PCUICTelescopeWf PCUICAnnotatedCumulTyping PCUICClosedTyp PCUICCumulativitySpec PCUICWfUniverses PCUICEquality.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICNormalSound PCUICComputationalNormalSound.
+From MetaRocq.PCUIC.Conversion Require PCUICNormalCertificate.
 From MetaRocq.SafeChecker Require Import PCUICPositivityTypedReduction PCUICPositivityReduce
  PCUICNestedPositivityBinderNormalization PCUICNestedPositivitySubstitutionReduction
  PCUICNestedPositivityUniverseReduction PCUICNestedPositivityReductionMetadata.
@@ -54,12 +55,13 @@ Qed.
 End Syntax.
 Section Typed.
 Context {cf:checker_flags}{gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}{gcc:GuardCheckerCorrect}
- {Σ:global_env_ext}(wfΣ:wf Σ)(hInj:Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ).
+ {Σ:global_env_ext}(wfΣ:wf Σ)(hInj:Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
+ (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ).
 Lemma nested_head_reduction_comparison Γ t u (reduced:positivity_reduction Σ Γ t u) :
  forall T, typing Σ Γ t T -> cumulSpec0 typing Σ Γ Conv t u T.
 Proof.
  induction reduced; intros T typed; [now apply cumul_Refl|].
- destruct(positivity_step_typing wfΣ hInj hHeads _ _ _ p _ typed) as [typed_next comparison].
+ destruct(positivity_step_typing wfΣ hInj hHeads hNorm _ _ _ p _ typed) as [typed_next comparison].
  eapply cumul_Trans; [exact(typing_closed_context typed)|exact comparison|now apply IHreduced].
 Qed.
 Theorem nested_binder_reduction_comparison Γ t u (reduced:nested_binder_reduction Σ Γ t u) :

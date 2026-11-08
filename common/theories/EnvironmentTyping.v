@@ -1557,6 +1557,41 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
         (to_extended_list_k mdecl.(ind_params) #|cstr_args cdecl|
          ++ cstr_indices cdecl).
 
+    (** [r] is [p] under any number of root lifts.  A uniform argument may
+        reduce to its parameter coerced to a larger sort; the lift does not
+        change the value, and the kernel, which has no lifts, reads it as the
+        parameter (TO_REVIEW.md, 56). *)
+    Inductive up_of (p : term) : term -> Prop :=
+    | up_of_refl : up_of p p
+    | up_of_up s s' r : up_of p r -> up_of p (tUp s s' r).
+
+    (** Reduction of a uniform argument may also peel root lifts, before or
+        between reduction steps: the kernel, which has no lifts, reduces the
+        argument's erasure (TO_REVIEW.md, 58). *)
+    Inductive up_reduct Σ Γ : term -> term -> Type :=
+    | up_reduct_red a b : positivity_red Σ Γ a b -> up_reduct Σ Γ a b
+    | up_reduct_peel s s' a b : up_reduct Σ Γ a b -> up_reduct Σ Γ (tUp s s' a) b
+    | up_reduct_trans a b c : up_reduct Σ Γ a b -> up_reduct Σ Γ b c -> up_reduct Σ Γ a c.
+
+    Lemma up_of_map (f : term -> term)
+      (hf : forall s s' a, ∑ r r', f (tUp s s' a) = tUp r r' (f a)) p r :
+      up_of p r -> up_of (f p) (f r).
+    Proof.
+      induction 1 as [|s s' r up ih]; [constructor|].
+      destruct (hf s s' r) as [q [q' ->]]. now constructor.
+    Qed.
+
+    Lemma up_reduct_map Σ Γ Σ' Γ' (f : term -> term)
+      (hf : forall s s' a, ∑ r r', f (tUp s s' a) = tUp r r' (f a))
+      (hr : forall a b, positivity_red Σ Γ a b -> up_reduct Σ' Γ' (f a) (f b)) a b :
+      up_reduct Σ Γ a b -> up_reduct Σ' Γ' (f a) (f b).
+    Proof.
+      induction 1 as [a b red|s s' a b red ih|a b c ab ihab bc ihbc].
+      - now apply hr.
+      - destruct (hf s s' a) as [q [q' ->]]. now apply up_reduct_peel.
+      - eapply up_reduct_trans; eassumption.
+    Qed.
+
     (** Abstraction checks a candidate uniform prefix in the ORIGINAL constructor,
         before actual parameters can hide a non-uniform recursive call. The list
         [parameters] is expressed in [Γ], and lifted under each product. *)
@@ -1567,7 +1602,8 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
         no_ind_occ owner.(inductive_mind) t ->
         abstract_nested_constructor Σ owner marker u nrec parameters Γ t t
     | anc_recursive parameters Γ args :
-        All2 (positivity_red Σ Γ) (firstn nrec args) parameters ->
+        All2 (fun arg parameter => ∑ r, up_reduct Σ Γ arg r * up_of parameter r)
+          (firstn nrec args) parameters ->
         All (fun occurrence_term => Box (no_ind_occ owner.(inductive_mind) occurrence_term)) args ->
         abstract_nested_constructor Σ owner marker u nrec parameters Γ
           (tInd owner u args) (tInd marker u (skipn nrec args))
@@ -2555,7 +2591,8 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
         parameters Γ s s' A A' inner].
       - now apply anc_closed.
       - apply anc_recursive; [|exact absent].
-        eapply All2_impl; [exact uniform|]. intros x y red. now apply hr.
+        eapply All2_impl; [exact uniform|]. intros x y [r [red up]]. exists r. split; [|exact up].
+        clear -hr red. induction red; [apply up_reduct_red; now apply hr|now apply up_reduct_peel|eapply up_reduct_trans; eassumption].
       - apply anc_inductive; [exact different|].
         revert args args' children. fix pairs 3. intros xs ys children. destruct children.
         + constructor.

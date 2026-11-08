@@ -154,8 +154,11 @@ Proof.
  - apply anc_closed. now rw no_ind_occ_subst_instance.
  - cbn. rw -skipn_map. apply anc_recursive.
    + rw firstn_map. apply All2_map. eapply All2_impl; [exact uniform|].
-     intros a b reduced. eapply positivity_reduction_context.
-     exact(nested_positivity_reduction_instance Σ instance Γ a b reduced).
+     intros a b [r [reduced up]]. exists r@[instance]. split.
+     * eapply (up_reduct_map _ _ _ _ (fun t => t@[instance])); [intros; do 2 eexists; reflexivity| |exact reduced].
+       intros x y step. apply up_reduct_red. eapply positivity_reduction_context.
+       exact(nested_positivity_reduction_instance Σ instance Γ x y step).
+     * exact (up_of_map (fun t => t@[instance]) ltac:(intros; do 2 eexists; reflexivity) _ _ up).
    + apply All_map. eapply All_impl; [exact absent|]. intros a free.
      now rw no_ind_occ_subst_instance.
  - cbn. apply anc_inductive; [exact foreign|]. apply All2_map.

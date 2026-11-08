@@ -5,6 +5,8 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICNestedPositivity
  PCUICTelescopeWf PCUICAnnotatedSpine PCUICGuardSpecification.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity.
+From MetaRocq.PCUIC.Conversion Require PCUICNormalCertificate.
+From MetaRocq.PCUIC Require PCUICConversionBoundary.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate PCUICToTemplateOccurrence.
 From MetaRocq.SafeChecker Require Import TemplateConversionFoundations TemplateConversionEnvironmentModel
  TemplateConversionSimulations PCUICPositivityStaged PCUICPositivityTypedReduction
@@ -29,6 +31,7 @@ Proof. rw !map_map. apply map_ext. intro t. apply trans_lift. Qed.
 Section Typed.
 Context {cf:checker_flags} {gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc:PCUICGuardSpecification.GuardCheckerCorrect}
  {Σ:global_env_ext} (wfΣ:wf Σ) (hInj:Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
+ (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ)
  {declarations:Ast.Env.global_declarations}(view:template_environment_view Σ declarations)
  (owner marker:inductive)(u:Instance.t)(nrec:nat).
 
@@ -43,14 +46,16 @@ Proof.
  |parameters Γ ind inst args outputs foreign fields
  |parameters Γ na sA sB A B A' B' domain body
  |parameters Γ na sA sB A B b A' b' domain body
- |parameters Γ t next output reduction rest].
+ |parameters Γ t next output reduction rest
+ |parameters Γ s s' A A' rest].
  - apply nra_closed. now rw no_ind_occ_trans.
  - cbn[trans]. rw -skipn_map. eapply nra_recursive.
    + apply AstUtils.decompose_app_mkApps. reflexivity.
    + rw firstn_map. apply All2_map.
      pose proof(All2_All_mix_left (All_firstn (n:=nrec) (nested_inductive_arguments typed)) uniform) as paired.
-     eapply All2_impl; [exact paired|]. intros a b [[U valid] reduced].
-     exact(nested_uniform_reduction_simulate wfΣ hInj hHeads view _ _ _ reduced _ valid).
+     eapply All2_impl; [exact paired|]. intros a b [[U valid] [r [reduced up]]].
+     have erased := nested_up_of_trans _ _ up.
+     rw -erased. exact(nested_up_reduct_simulate wfΣ hInj hHeads hNorm view _ _ _ reduced _ valid).1.
    + rw forallb_map. apply All_box_forallb. eapply All_impl; [exact absent|].
      intros a free. now rw no_ind_occ_trans.
  - cbn[trans]. eapply nra_inductive.
@@ -72,8 +77,9 @@ Proof.
    + exact(reflect _ _ _ _ domain _ (unlift_TypUniv domain_typed)).
    + rw -nested_trans_lifted_parameters. exact(reflect _ _ _ _ body _ body_typed).
  - eapply nested_raw_abstraction_reduction.
-   + exact(nested_uniform_reduction_simulate wfΣ hInj hHeads view _ _ _ reduction _ typed).
-   + exact(reflect _ _ _ _ rest _ (positivity_reduction_typing wfΣ hInj hHeads _ _ _ reduction _ typed)).
+   + exact(nested_uniform_reduction_simulate wfΣ hInj hHeads hNorm view _ _ _ reduction _ typed).
+   + exact(reflect _ _ _ _ rest _ (positivity_reduction_typing wfΣ hInj hHeads hNorm _ _ _ reduction _ typed)).
+ - cbn[trans]. exact(reflect _ _ _ _ rest _ (PCUICConversionBoundary.inversion_tUp typed).1).
 Defined.
 
 Corollary nested_typed_normal_abstraction_complete kn instance arities parameters Γ source output T
@@ -96,7 +102,7 @@ Theorem nested_typed_normal_abstraction_iff kn instance arities variables Γ sou
    (trans output=raw_output)).
 Proof.
  split.
- - exact(nested_template_abstraction_typed_sound wfΣ hInj hHeads view owner marker u nrec
+ - exact(nested_template_abstraction_typed_sound wfΣ hInj hHeads hNorm view owner marker u nrec
      kn instance arities variables Γ source T raw_output typed).
  - intros [[output [witness erased]]]. subst raw_output.
    change(map Ast.tRel variables) with (map (fun i=>trans(tRel i)) variables).

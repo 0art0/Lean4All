@@ -16,17 +16,32 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
  {Σ : global_env_ext} (wfΣ : wf Σ) (left right : kername)
  (left_missing : lookup_env Σ left = None) (right_missing : lookup_env Σ right = None).
 Let f := nested_swap_name left right.
+Lemma nested_fresh_swap_up_reduct Γ Γ' a r :
+ up_reduct Σ Γ a r ->
+ ∑ r', up_reduct Σ Γ' (nested_map_names f a) r' * lift_erasure (nested_map_names f r) r'.
+Proof.
+ induction 1 as [a b red|s s' a b _ ih|a b c _ ih1 _ ih2].
+ - destruct (nested_fresh_swap_reduction wfΣ left right left_missing right_missing Γ a b red)
+     as [b' [reduces e]].
+   exists b'. split; [apply up_reduct_red; eapply positivity_reduction_context; exact reduces|exact e].
+ - destruct ih as [b' [red e]]. exists b'. split; [cbn; now apply up_reduct_peel|exact e].
+ - destruct ih1 as [b1 [red1 e1]]. destruct ih2 as [c1 [red2 e2]].
+   destruct (nested_up_reduct_erasure Σ Γ' Γ' _ _ red2 b1 e1) as [c2 [red3 e3]].
+   exists c2. split; [eapply up_reduct_trans; eassumption|eapply lift_erasure_trans; eassumption].
+Qed.
+
 Lemma nested_fresh_swap_uniform Γ Γ' variables args :
- All2 (positivity_reduction Σ Γ) args (map tRel variables) ->
- All2 (positivity_reduction Σ Γ') (map (nested_map_names f) args) (map tRel variables).
+ All2 (fun a p => ∑ r, up_reduct Σ Γ a r * up_of p r) args (map tRel variables) ->
+ All2 (fun a p => ∑ r, up_reduct Σ Γ' a r * up_of p r) (map (nested_map_names f) args) (map tRel variables).
 Proof.
  induction variables as [|n variables ih] in args |- *; intros checked;
  destruct args as [|a args]; try solve [inversion checked]; [constructor|].
- inversion checked as [|x y xs ys head tail]; subst. cbn.
- destruct (nested_fresh_swap_reduction wfΣ left right left_missing right_missing Γ a (tRel n) head)
-   as [result [reduces same]].
- assert (result = tRel n) as -> by (apply nested_skeleton_variable; symmetry; exact same).
- constructor; [eapply positivity_reduction_context; exact reduces|now apply ih].
+ inversion checked as [|x y xs ys [r [head up]] tail]; subst. cbn.
+ destruct (nested_fresh_swap_up_reduct Γ Γ' a r head) as [result [reduces same]].
+ constructor; [|now apply ih].
+ exists result. split; [exact reduces|].
+ eapply nested_up_of_erasure; [|exact same].
+ clear -up. induction up; cbn; constructor; assumption.
 Qed.
 
 Variables owner marker : inductive.
@@ -56,7 +71,8 @@ Proof.
  |parameters Γ ind v args outputs foreign fields
  |parameters Γ na sa sb A B A' B' domain body
  |parameters Γ na sa sb A B b A' b' domain body
- |parameters Γ t next result reduced rest]; intros variables formal Γ'.
+ |parameters Γ t next result reduced rest
+ |parameters Γ s s' A A' inner]; intros variables formal Γ'.
  - exists (nested_map_names f t). split; [apply anc_closed; now rewrite nested_swap_owner_absence|reflexivity].
  - cbn. rewrite nested_swap_owner_inductive.
    exists (tInd (nested_map_inductive f marker) u (skipn nrec (map (nested_map_names f) args))). split.
@@ -104,5 +120,10 @@ Proof.
    exists final. split.
    + eapply anc_reduction; [eapply positivity_reduction_context; exact steps|exact abstract_final].
    + unfold same_computational_annotations in *. now rewrite result_same, final_same.
+ - destruct (transport _ _ _ _ inner variables formal Γ') as [A1 [abstractA sameA]].
+   exists (tUp s s' A1). split.
+   + cbn. apply anc_up. exact abstractA.
+   + unfold same_computational_annotations in *. cbn. exact sameA.
 Qed.
 End FreshAbstraction.
+

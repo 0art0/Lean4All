@@ -98,3 +98,41 @@ Proof.
  rewrite nested_map_names_subst, map_rev, nested_map_names_instance.
  apply same_annotations_subst; [reflexivity|now apply nested_same_annotations_instance].
 Qed.
+
+Lemma erased_context_subst_instance u Γ :
+ erased_context (subst_instance u Γ) = erased_context Γ.
+Proof. induction Γ as [|d Γ ih]; [reflexivity|]. cbn. unfold erased_context in *. cbn. f_equal. exact ih. Qed.
+
+Lemma lift_erasure_subst_instance u t t' :
+ lift_erasure t t' -> lift_erasure (subst_instance u t) (subst_instance u t').
+Proof.
+ intros e. induction e using lift_erasure_rect'; cbn.
+ all: try solve [constructor; auto].
+ - constructor. apply All2_map. eapply All2_impl; [exact X0|]. auto.
+ - constructor. apply All2_map. eapply All2_impl; [exact X0|]. auto.
+ - constructor. apply All2_map. eapply All2_impl; [exact X0|]. auto.
+ - constructor; cbn; auto; try now rewrite H.
+   all: apply All2_map; eapply All2_impl; [eassumption|]; cbn;
+     first [intros b b' [hctx hb]; split; [exact hctx|auto] | auto].
+ - constructor. apply All2_map. eapply All2_impl; [exact X0|].
+   intros d d' [n' [ty [body ra]]]. cbn. repeat split; auto.
+ - constructor. apply All2_map. eapply All2_impl; [exact X0|].
+   intros d d' [n' [ty [body ra]]]. cbn. repeat split; auto.
+ - apply le_prim.
+   pose proof (nested_skeleton_instance_retract u (tPrim p)) as e1.
+   pose proof (nested_skeleton_instance_retract u (tPrim p')) as e2.
+   cbn in e1, e2, H |- *. congruence.
+Qed.
+
+Lemma nested_map_instance_erasure f u actual actual' source target :
+ All2 lift_erasure (map (nested_map_names f) actual) actual' ->
+ lift_erasure (nested_map_names f source) target ->
+ lift_erasure
+   (nested_map_names f (nested_constructor_instance u actual source))
+   (nested_constructor_instance u actual' target).
+Proof.
+ intros args same. unfold nested_constructor_instance.
+ rewrite nested_map_names_subst, map_rev, nested_map_names_instance.
+ apply lift_erasure_subst; [|now apply lift_erasure_subst_instance].
+ apply All2_rev. exact args.
+Qed.
