@@ -108,14 +108,15 @@ Proof.
  eapply nested_no_ind_occ_step; [exact valid|exact fresh| |exact absent].
  exact(positivity_step_prefix staged (arities_positivity_prefix Σ name md) Γ source target step T typed).
 Qed.
-Lemma nested_original_owner_absent_reduction (injectivity:Property1(arities_env Σ name md)) (heads:DeclarativeNeutralInjectivity(arities_env Σ name md)) Γ source target T
+Lemma nested_original_owner_absent_reduction (injectivity:Property1(arities_env Σ name md)) (heads:DeclarativeNeutralInjectivity(arities_env Σ name md))
+ (normalization:C.DeepNormalizationIn(arities_env Σ name md)) Γ source target T
  (typed:typing (arities_env Σ name md) Γ source T)
  (reduced:positivity_reduction (arities_env Σ name md) Γ source target)
  (absent:no_ind_occ name source) : no_ind_occ name target.
 Proof.
  eapply nested_no_ind_occ_reduction; [exact valid|exact fresh| |exact absent].
  exact(positivity_reduction_prefix staged (arities_positivity_prefix Σ name md)
-   injectivity heads Γ source target reduced T typed).
+   injectivity heads normalization Γ source target reduced T typed).
 Qed.
 End Absence.
 
@@ -138,7 +139,8 @@ Proof.
  |parameters Γ ind inst args outputs foreign fields
  |parameters Γ na sA sB A B A' B' domain body
  |parameters Γ na sA sB A B b A' b' domain body
- |parameters Γ source middle output reduction rest].
+ |parameters Γ source middle output reduction rest
+ |parameters Γ s s' A A' inner].
  - exists target. split.
    + eapply pos_red_step; [exact step|apply pos_red_refl].
    + apply anc_closed. exact(nested_original_owner_absent_step valid name md fresh staged Γ source target T typed step absent).
@@ -152,10 +154,12 @@ Proof.
    + assert(same:middle=target) by (eapply positivity_step_deterministic; eassumption).
      subst target. exists output. split; [apply pos_red_refl|].
      eapply anc_reduction; [exact rest_steps|exact rest].
+ - exfalso. exact(@step_shape _ Γ _ _ step).
 Qed.
 
 Theorem nested_original_abstraction_reduction (injectivity:Property1(arities_env Σ name md))
  (heads:DeclarativeNeutralInjectivity(arities_env Σ name md))
+ (normalization:C.DeepNormalizationIn(arities_env Σ name md))
  Γ source target (steps:positivity_reduction (arities_env Σ name md) Γ source target) :
  forall parameters output,
  abstract_nested_constructor (arities_env Σ name md) (mkInd name 0) marker u nrec parameters Γ source output ->
@@ -168,7 +172,7 @@ Proof.
  - exists output. split; [apply pos_red_refl|exact abstraction].
  - destruct(nested_original_abstraction_step parameters Γ source output abstraction T typed middle step)
      as [next [output_steps residual]].
-   pose proof(positivity_step_typing staged injectivity heads Γ source middle step T typed).1 as next_typed.
+   pose proof(positivity_step_typing staged injectivity heads normalization Γ source middle step T typed).1 as next_typed.
    destruct(ih parameters next residual T next_typed) as [result [remaining final]].
    exists result. split; [|exact final].
    assert(compose:forall a b c, positivity_reduction (arities_env Σ name md) Γ a b ->
