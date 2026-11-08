@@ -103,6 +103,21 @@ Definition nt_native_type_Cumul := Eval vm_compute in
 Example native_Cumul_executes : nt_native_check nt_native_type_Cumul ↦ true.
 Proof. native_nested_exec 14. Qed.
 
+Definition nt_native_type_Up := Eval vm_compute in
+ List.nth 15 nt_native_types (Ast.tSort Sort.type0).
+Example native_Up_executes : nt_native_check nt_native_type_Up ↦ true.
+Proof. native_nested_exec 15. Qed.
+
+Definition nt_native_type_Raise := Eval vm_compute in
+ List.nth 16 nt_native_types (Ast.tSort Sort.type0).
+Example native_Raise_executes : nt_native_check nt_native_type_Raise ↦ true.
+Proof. native_nested_exec 16. Qed.
+
+Definition nt_native_type_Lower := Eval vm_compute in
+ List.nth 17 nt_native_types (Ast.tSort Sort.type0).
+Example native_Lower_executes : nt_native_check nt_native_type_Lower ↦ true.
+Proof. native_nested_exec 17. Qed.
+
 Theorem native_typing_all_constructors_execute :
  All (fun t => nt_native_check t ↦ true) nt_native_types.
 Proof.
@@ -121,6 +136,9 @@ Proof.
  apply All_cons; [exact native_CoFix_executes |].
  apply All_cons; [exact native_Prim_executes |].
  apply All_cons; [exact native_Cumul_executes |].
+ apply All_cons; [exact native_Up_executes |].
+ apply All_cons; [exact native_Raise_executes |].
+ apply All_cons; [exact native_Lower_executes |].
  apply All_nil.
 Qed.
 
