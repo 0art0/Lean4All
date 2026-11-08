@@ -41,6 +41,10 @@ Proof.
  |p u pars s args u' arg found
  |defs idx args narg fn fixrel unfolds constructor
  |defs idx pre a suffix a' narg fn fixrel unfolds count step ih
+ |na sA sB A B s s' f a
+ |ci p s s' c brs md body lookup relevant
+ |p u pars s0 s s' c
+ |defs idx pre a suffix s s' x narg fn fixrel unfolds count lifted
  |na sA sB A B head head' a notfix step ih
  |ci p c c' brs md body lookup relevant step ih
  |p u pars s c c' step ih]; intro metadata.
@@ -58,6 +62,13 @@ Proof.
    rw nested_reduction_metadata_spine in metadata. apply andb_and in metadata as [head_metadata arguments].
    eapply pos_fix_arg; try eassumption. apply ih.
    exact(nth_error_all selected (forallb_All _ _ arguments)).
+ - apply pos_up_app.
+ - cbn[nested_reduction_metadata] in metadata. apply andb_and in metadata as [head_metadata children].
+   eapply pos_up_case; [|exact relevant].
+   eapply positivity_prefix_eliminable; [exact prefix|exact lookup|].
+   exact(nested_metadata_case_eliminable _ _ _ _ _ lookup head_metadata).
+ - apply pos_up_proj.
+ - eapply pos_up_fix_arg; eassumption.
  - cbn[nested_reduction_metadata] in metadata. apply andb_and in metadata as [head_metadata argument].
    apply pos_step_app; [exact notfix|now apply ih].
  - cbn[nested_reduction_metadata] in metadata. apply andb_and in metadata as [head_metadata children].

@@ -3389,6 +3389,8 @@ Consequences:
 
 ## 70. The nested rank ignores lifts
 
+RULED 2026-11-08: go with 70.
+
 `normal_form_eqb` compares normal forms up to lifts (`el_gen` strips `nfUp`
 layers), so `nested_nf_eqb_size` (equal `nf_size`) is false. The rank used by
 the nested positivity termination arguments is now `nf_core_size`, which counts
@@ -3396,3 +3398,32 @@ the nested positivity termination arguments is now `nf_core_size`, which counts
 `nested_chain_core_size` (chain related types have equal core sizes) replace it.
 Head descent reads a term below its root lifts (`nested_head_descent`), as
 `trans` does, and the uniform helper domain is stated with it.
+
+## 71. Untyped marker restoration needs a typed parameter instance (RULED 2026-11-08)
+
+RULED 2026-11-08: go with 71. Implemented as `nested_parameter_instance` in
+`PCUICNestedPositivityMarkerRestoration.v`: the owner is declared, its reversed
+telescope splits as `Ξp ++ Ξr`, and in every well formed extension `Γ ,,, Δ` the
+lifted parameters are a `ctx_inst` of `Ξp`.
+
+Working decision, awaiting review. After note 58, `anc_recursive` relates each
+recursive argument to its parameter by `up_reduct` and `up_of`, so an argument
+may be a lift of the parameter. The untyped `nested_abstraction_restoration`
+(PCUICNestedPositivityMarkerRestoration) is then false as stated.
+Counterexample: `Γ = [X : Set]`, an owner `I` whose parameter is `A : Type1`,
+source `tInd I u [tUp Set Type1 (tRel 0)]` (well typed), parameters
+`[tRel 0]`. The abstraction holds (peel, then reflexivity), but the restored
+`tInd I u [tRel 0]` is ill typed, since `tRel 0 : Set` is not `Type1`. The
+note 59 squeeze needs `typing (tRel n) P` at the owner's telescope type, which
+the statement does not provide.
+
+Decision: the untyped theorem gains a hypothesis that the parameters are a
+typed instance of the prefix of the owner's parameter telescope (for every
+context extension), and the `anc_recursive` case walks that telescope as
+`ctx_inst_telescope_conversion_aux` does, using the note 59 squeeze at each
+step. Its callers (OpeningRestoration, RestorationNormalization,
+RepresentativeInvariant, RestorationTests) are outside the import closure of
+the nested roots and carry the hypothesis. The typed abstraction
+(PCUICNestedPositivityTypedAbstraction, uniform parameters by conversion) is on
+the root path and is unaffected apart from a `tanc_up` case.
+

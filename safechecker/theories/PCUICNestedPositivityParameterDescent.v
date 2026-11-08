@@ -59,6 +59,46 @@ Proof.
    | |- context[nf_size(rename_nf ?g ?x)] => rw (fst(ih x ltac:(unfold ltof;cbn[nf_size];lia) g)) end.
    all:reflexivity.
 Qed.
+Lemma nested_nf_rename_core_sizes n : forall f,
+ (nf_core_size(rename_nf f n)=nf_core_size n) *
+ ((nf_core_size(rename_nf_ctx f n)=nf_core_size n) *
+ (forall k,nf_core_size(rename_nf_mfix k f n)=nf_core_size n)).
+Proof.
+ induction n using(well_founded_induction_type(well_founded_ltof _ nf_size)).
+ rename H into ih. intro f.
+ assert(main:nf_core_size(rename_nf f n)=nf_core_size n).
+ { destruct n;rw ?rename_nf_case ?rename_nf_branch ?rename_nf_fix ?rename_nf_cofix;
+     cbn[rename_nf nf_core_size];try reflexivity.
+   all:repeat match goal with
+   | |- context[nf_core_size(rename_nf ?g ?x)] => rw (fst(ih x ltac:(unfold ltof;cbn[nf_size];lia) g))
+   | |- context[nf_core_size(rename_nf_ctx ?g ?x)] => rw (fst(snd(ih x ltac:(unfold ltof;cbn[nf_size];lia) g)))
+   | |- context[nf_core_size(rename_nf_mfix ?k ?g ?x)] => rw (snd(snd(ih x ltac:(unfold ltof;cbn[nf_size];lia) g))k)
+   end.
+   all:reflexivity. }
+ split;[exact main|split].
+ - destruct n;try exact main.
+   rw rename_nf_ctx_cons. cbn[nf_core_size].
+   rw (fst(snd(ih n2 ltac:(unfold ltof;cbn[nf_size];lia) f))). f_equal. f_equal.
+   destruct n1;cbn[rename_nf_decl];
+     try match goal with |- nf_core_size(rename_nf ?g ?x)=_ =>
+       exact(fst(ih x ltac:(unfold ltof;cbn[nf_size];lia) g)) end.
+   all:cbn[nf_core_size].
+   all:repeat match goal with
+   | |- context[nf_core_size(rename_nf ?g ?x)] => rw (fst(ih x ltac:(unfold ltof;cbn[nf_size];lia) g)) end.
+   all:reflexivity.
+ - intro k. destruct n;try exact main.
+   rw rename_nf_mfix_cons. cbn[nf_core_size].
+   rw (snd(snd(ih n2 ltac:(unfold ltof;cbn[nf_size];lia) f))k). f_equal. f_equal.
+   destruct n1;cbn[rename_nf_def];
+     try match goal with |- nf_core_size(rename_nf ?g ?x)=_ =>
+       exact(fst(ih x ltac:(unfold ltof;cbn[nf_size];lia) g)) end.
+   all:cbn[nf_core_size].
+   all:repeat match goal with
+   | |- context[nf_core_size(rename_nf ?g ?x)] => rw (fst(ih x ltac:(unfold ltof;cbn[nf_size];lia) g)) end.
+   all:reflexivity.
+Qed.
+Lemma nested_nf_rename_core_size f n : nf_core_size(rename_nf f n)=nf_core_size n.
+Proof. exact(fst(nested_nf_rename_core_sizes n f)). Qed.
 Lemma nested_nf_rename_size f n : nf_size(rename_nf f n)=nf_size n.
 Proof. exact(fst(nested_nf_rename_sizes n f)). Qed.
 
@@ -81,7 +121,7 @@ Proof.
  exists(rename_nf(lift_renaming #|Ξ| 0)n),(lift0 #|Ξ| A),
    (rename_nf(lift_renaming #|Ξ| 0)nA),s. split.
  - exact(nested_normal_lift _ _ _ _ _ _ _ local normal).
- - now rw nested_nf_rename_size.
+ - now rw nested_nf_rename_core_size.
 Qed.
 Context(injectivity:Property1 Σ)(neutral_heads:DeclarativeNeutralInjectivity Σ)(normalization:C.DeepNormalizationIn Σ)
  (comparison:DeclarativeComparisonInjectivity Σ).
@@ -99,7 +139,7 @@ Theorem nested_actual_parameter_rank Γ Ξ ind u args n T nT s count index param
  (normal:C.deep_normal Σ Γ(tInd ind u args)n T nT s)
  (selected:nth_error(List.rev(firstn count args))index=Some parameter)
  (local:wf_local Σ(Γ,,,Ξ)):
- nested_term_below (Σ:=Σ)(Γ,,,Ξ)(lift0 #|Ξ| parameter)(nf_size n).
+ nested_term_below (Σ:=Σ)(Γ,,,Ξ)(lift0 #|Ξ| parameter)(nf_core_size n).
 Proof.
  apply nested_term_below_lift;[exact local|].
  pose proof(nested_inductive_term_children valid injectivity neutral_heads normalization comparison
@@ -128,7 +168,8 @@ Proof.
  |parameters Γ ind inst args outputs foreign fields
  |parameters Γ na sa sb A B Aout Bout domain body
  |parameters Γ na sa sb A B b Aout bout domain body
- |parameters Γ t middle output reduction rest];try discriminate same.
+ |parameters Γ t middle output reduction rest
+ |parameters Γ s s' A A' inner];try discriminate same.
  - exact same.
  - change(positivity_reduction Σ Γ t middle)in reduction.
    destruct reduction as[t|t next middle step steps].
@@ -142,6 +183,7 @@ Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(valid:wf Σ)name md(fresh:lookup_env Σ name=None)
  (staged:wf(arities_env Σ name md))(injectivity:Property1(arities_env Σ name md))
  (neutral_heads:DeclarativeNeutralInjectivity(arities_env Σ name md))
+ (staged_normalization:PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn(arities_env Σ name md))
  (completed:global_env_ext)(wfCompleted:wf completed)(extension:extends Σ.1 completed.1).
 Theorem nested_original_parameter_reduction marker u nrec parameters Γ source output T
  offset index instance actual parameter Δ
@@ -154,7 +196,7 @@ Theorem nested_original_parameter_reduction marker u nrec parameters Γ source o
    (subst(List.rev actual)offset(subst_instance instance output))(lift0 offset parameter).
 Proof.
  destruct(nested_original_abstraction_reduction valid name md fresh staged marker u nrec
-   injectivity neutral_heads Γ source(tRel(offset+index))steps parameters output abstraction T typed)
+   injectivity neutral_heads staged_normalization Γ source(tRel(offset+index))steps parameters output abstraction T typed)
    as[result[reduces residual]].
  pose proof(nested_abstraction_variable_inv _ _ _ _ _ _ _ _ _ residual _ eq_refl)as same.
  subst result.
@@ -196,6 +238,7 @@ Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(valid:wf Σ)name md(fresh:lookup_env Σ name=None)
  (staged:wf(arities_env Σ name md))(injectivity:Property1(arities_env Σ name md))
  (neutral_heads:DeclarativeNeutralInjectivity(arities_env Σ name md))
+ (staged_normalization:C.DeepNormalizationIn(arities_env Σ name md))
  (completed:global_env_ext)(wfCompleted:wf completed)(extension:extends Σ.1 completed.1)
  (completed_injectivity:Property1 completed)
  (normalization:C.DeepNormalizationIn completed)
@@ -212,11 +255,11 @@ Theorem nested_original_parameter_descent marker u nrec parameters Γ source out
  positivity_reduction completed(rootΓ,,,Ξ)
    (subst(List.rev(firstn count actual))#|Ξ|(subst_instance instance output))
    (lift0 #|Ξ| parameter) *
- nested_term_below(Σ:=completed)(rootΓ,,,Ξ)(lift0 #|Ξ| parameter)(nf_size n).
+ nested_term_below(Σ:=completed)(rootΓ,,,Ξ)(lift0 #|Ξ| parameter)(nf_core_size n).
 Proof.
  split.
  - eapply(nested_original_parameter_reduction valid name md fresh staged injectivity neutral_heads
-     completed wfCompleted extension);eassumption.
+     staged_normalization completed wfCompleted extension);eassumption.
  - exact(nested_actual_parameter_rank wfCompleted completed_injectivity (comparison_neutral_injectivity comparison) normalization comparison
      _ _ _ _ _ _ _ _ _ _ _ _ normal selected local).
 Qed.
@@ -233,7 +276,7 @@ Theorem nested_typed_actual_parameter_rank
  (local:wf_local Σ(Γ,,,Ξ)):
  ∥∑ n nT s, C.deep_normal Σ Γ(tInd ind u args)n T nT s *
    (forall target, positivity_reduction Σ(Γ,,,Ξ)(lift0 #|Ξ| parameter)target ->
-    nested_term_below(Σ:=Σ)(Γ,,,Ξ)target(nf_size n))∥.
+    nested_term_below(Σ:=Σ)(Γ,,,Ξ)target(nf_core_size n))∥.
 Proof.
  destruct(kernel_injectivity assumptions Σ valid)as[injectivity].
  destruct(kernel_normalization assumptions Σ valid)as[normalization].

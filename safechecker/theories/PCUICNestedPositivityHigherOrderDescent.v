@@ -34,7 +34,7 @@ Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
  (normalization:C.DeepNormalizationIn Σ)(comparison:DeclarativeComparisonInjectivity Σ).
 Lemma nested_normal_rank_retype Γ f n T nT s U
  (normal:C.deep_normal Σ Γ f n T nT s)(typed:typing Σ Γ f U):
- ∑ m nU su, C.deep_normal Σ Γ f m U nU su * (nf_size m=nf_size n).
+ ∑ m nU su, C.deep_normal Σ Γ f m U nU su * (nf_core_size m=nf_core_size n).
 Proof.
  destruct(annotated_typing_boundary(wfΣ:=valid)typed)as[su sorted].
  destruct(@C.deep_type_normalization_in _ _ Σ normalization _ _ _ _ typed sorted)
@@ -42,14 +42,11 @@ Proof.
  exists m,nU,su. split;[exact retyped|].
  pose proof(C.deep_normal_soundness Σ _ _ _ _ _ _ normal)as original.
  pose proof(C.deep_type_has_type Σ _ _ _ _(C.deep_normal_boundary Σ _ _ _ _ _ _ normal))as original_sorted.
- pose proof(ComputationalSoundness.typing_types_comparison valid original typed original_sorted)as types.
- symmetry. apply(nested_nf_eqb_size Σ).
- eapply(PCUICNormalComplete.comparison_complete_observe valid normalization injectivity
-   (joint_steps_certified_neutral_app valid normalization injectivity comparison)).
- - exact types.
- - apply cumul_Refl. exact original.
- - exact normal.
- - exact retyped.
+ destruct(joint_comparison_induction valid normalization injectivity comparison(S(nf_size n)))
+   as[_[terms _]].
+ symmetry. apply(nested_nf_eqb_core_size Σ).
+ exact(terms n ltac:(lia) Γ Γ f f T U m nT nU s su T
+   (normal_ctx_bridge_refl(typing_wf_local typed)) normal retyped ltac:(apply cumul_Refl; exact original)).
 Qed.
 
 (** Conversion changes syntax and cached annotations without changing the
@@ -58,7 +55,7 @@ Qed.
 Lemma nested_normal_rank_conversion Γ f g T n A nA s
  (normal:C.deep_normal Σ Γ f n A nA s)
  (converted:cumulSpec0 typing Σ Γ Conv f g T):
- ∑ m nB, C.deep_normal Σ Γ g m A nB s * (nf_size m=nf_size n).
+ ∑ m nB, C.deep_normal Σ Γ g m A nB s * (nf_core_size m=nf_core_size n).
 Proof.
  pose proof(C.deep_normal_soundness Σ _ _ _ _ _ _ normal)as typed.
  pose proof(C.deep_type_has_type Σ _ _ _ _(C.deep_normal_boundary Σ _ _ _ _ _ _ normal))as sorted.
@@ -67,7 +64,7 @@ Proof.
  destruct(@C.deep_type_normalization_in _ _ Σ normalization _ _ _ _ target_typed sorted)
    as[nB[m target_normal]].
  exists m,nB. split;[exact target_normal|].
- symmetry. apply(nested_nf_eqb_size Σ).
+ symmetry. apply(nested_nf_eqb_core_size Σ).
  exact(PCUICNormalComplete.deep_normal_comparison_complete valid normalization injectivity
    (joint_steps_certified_neutral_app valid normalization injectivity comparison)
    _ _ _ _ _ _ _ _ _ _ normal target_normal retyped).
@@ -86,7 +83,7 @@ Qed.
 Lemma nested_fresh_application_rank Γ f na sa sb A B n nT s
  (normal:C.deep_normal Σ Γ f n(tProd na sa sb A B)nT s):
  nested_term_below(Σ:=Σ)(Γ,,vass na sa A)
-   (tApp na sa sb(lift0 1 A)(lift 1 1 B)(lift0 1 f)(tRel 0))(nf_size n).
+   (tApp na sa sb(lift0 1 A)(lift 1 1 B)(lift0 1 f)(tRel 0))(nf_core_size n).
 Proof.
  pose proof(C.deep_normal_soundness Σ _ _ _ _ _ _ normal)as typed.
  pose proof(C.deep_type_has_type Σ _ _ _ _(C.deep_normal_boundary Σ _ _ _ _ _ _ normal))as sorted.
@@ -104,7 +101,7 @@ Proof.
          assert(proof_sort:sb=sSProp)by(destruct sa,sb;cbn in e;congruence).
          subst sb. exists(nfProof nB),B,nB,sSProp. split.
          * apply C.dn_normal_proof;assumption.
-         * cbn[nf_size];lia.
+         * cbn[nf_core_size];lia.
        + exfalso. now eapply deep_whne_not_product.
      - exfalso. eapply(PCUICNormalComplete.deep_whnf_nostep valid normalization injectivity).
        + apply C.dn_whnf_prod.
@@ -119,7 +116,7 @@ Proof.
      (joint_steps_certified_neutral_app valid normalization injectivity comparison)
      _ _ _ _ _ _ _ _ _ _ application head3 converted)as equal.
    exists m,B,mB,sb. split;[exact application|].
-   pose proof(nested_nf_eqb_size Σ _ _ equal)as size. cbn[nf_size];lia.
+   pose proof(nested_nf_eqb_core_size Σ _ _ equal)as size. cbn[nf_core_size];lia.
  - exfalso. eapply(PCUICNormalComplete.deep_whnf_nostep valid normalization injectivity).
    + apply C.dn_whnf_prod.
    + exact type_reduces1_1.
@@ -187,7 +184,7 @@ Lemma nested_parameter_residual_expansion Γ f Δ source result T
 Proof.
  induction reduces in residual,typed|-*.
  - exact residual.
- - destruct(positivity_step_typing valid injectivity (comparison_neutral_injectivity comparison) _ _ _ p _ typed)as[next converted].
+ - destruct(positivity_step_typing valid injectivity (comparison_neutral_injectivity comparison) normalization _ _ _ p _ typed)as[next converted].
    eapply npr_conversion;[exact(IHreduces residual next)|].
    now apply cumul_Sym.
 Qed.
@@ -241,10 +238,10 @@ Qed.
 Lemma nested_parameter_application_frontier_rank Γ f Δ target n T nT s
  (normal:C.deep_normal Σ Γ f n T nT s)
  (frontier:nested_parameter_application_frontier Σ(Δ,target)(Γ,f)):
- nested_term_below(Σ:=Σ)Δ target(nf_size n).
+ nested_term_below(Σ:=Σ)Δ target(nf_core_size n).
 Proof.
  depelim frontier.
- assert(below:nested_term_below(Σ:=Σ)Γ f(S(nf_size n))).
+ assert(below:nested_term_below(Σ:=Σ)Γ f(S(nf_core_size n))).
  { exists n,T,nT,s. split;[exact normal|lia]. }
  pose proof(nested_parameter_residual_below _ _ _ _ _ n0 below)as before.
  destruct before as[m[U[nU[su[certificate smaller]]]]].
@@ -260,7 +257,7 @@ Theorem nested_parameter_application_frontier_accessible Γ f n T nT s
  (normal:C.deep_normal Σ Γ f n T nT s):
  Acc(fun child parent=>∥nested_parameter_application_frontier Σ child parent∥)(Γ,f).
 Proof.
- remember(nf_size n)as rank eqn:size.
+ remember(nf_core_size n)as rank eqn:size.
  revert Γ f n T nT s normal size.
  induction rank using lt_wf_ind.
  intros Γ f n T nT s normal size. constructor. intros[Δ target][frontier].
@@ -278,7 +275,7 @@ Theorem nested_typed_higher_order_parameter_rank
  (selected:nth_error(List.rev(firstn count args))index=Some parameter):
  ∥∑ n nT s, C.deep_normal Σ Γ(tInd ind u args)n T nT s *
    (forall Δ target,nested_parameter_residual Σ Γ parameter Δ target ->
-    nested_term_below(Σ:=Σ)Δ target(nf_size n))∥.
+    nested_term_below(Σ:=Σ)Δ target(nf_core_size n))∥.
 Proof.
  destruct(kernel_injectivity assumptions Σ valid)as[injectivity].
  destruct(kernel_normalization assumptions Σ valid)as[normalization].
