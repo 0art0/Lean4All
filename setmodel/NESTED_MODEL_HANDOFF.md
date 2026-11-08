@@ -2340,7 +2340,65 @@ to be revisited.
     on_global_env-based lemma or an extra restriction), `no_ind_occ target`
     from freshness of `target` w.r.t. the earlier `Σ`, spine bound from the
     container's own `on_constructor` positivity/typing.
-  Next: (b2) original-field typing via `typing_rename_inductives`.
+  (b2) PARTIAL (2026-11-08, commits fae11c6db .. b89258777), all in
+  `NestedMvpTarget.v`:
+  - `ncc_uniform` DONE: `mvp_compile_parameters` (every constructor of
+    `originals ++ copies` satisfies `nested_constructor_parameters`).
+  - `ncc_valid` DONE modulo one checked premise: `mvp_compile_valid :
+    kn <> target -> mvp_source_okb md -> mvp_fields_okb Σ kn target md ->
+    mvp_copies_validb Σ kn target md -> All (All nested_constructor_valid ..)
+    (originals ++ copies)` (context `nested_binders_context (mvp_params md)`).
+    - Originals are derived (`mvp_original_constructor_valid`,
+      `mvp_original_field_valid`, `mvp_view_rec_valid`). New documented
+      decidable restriction `mvp_fields_okb` (every source field is
+      target-free and is either a `nested_occ` occurrence, kn-free, or a
+      direct recursive shape `mvp_rec_shapeb`: products with kn-free
+      domains ending in `tInd kn i (mvp_instance md) args`, `i < #bodies`,
+      `#|args| = npars`, args kn-free). The rec-shape part is a typing
+      consequence (full application at the abstract instance) but is kept
+      decidable.
+    - Copies: checked by the reflected decision procedure
+      `nested_constructor_validb` / `nested_field_validb` (soundness
+      `nested_constructor_validb_spec`), premise `mvp_copies_validb`.
+      Not derivable from `nested_supported` alone: a target-mentioning
+      occurrence argument substituted into a pi domain or into a
+      non-spine position of a container field gives a non-retained
+      domain. Deriving it needs a further restriction ("parameters of the
+      container instantiated by direct occurrences occur only as whole
+      fields or spine codomains"), i.e. the chaining condition of (b5).
+    - Tests: `nmc_fields_ok`, `nmc_copies_valid` (GuardTree).
+    - Helpers: `mvp_keys_complete`, `mvp_dedup_complete`,
+      `mvp_fields_valid`, `mvp_retained`, `mvp_compile_original_body`;
+      the copy-locating lemmas (`mvp_copies_nth`, `mvp_compile_body`) were
+      moved here from `ModelNestedMvpCorr.v`.
+  - `ncc_typed` NOT STARTED. Obstacles identified (2026-11-08):
+    1. Base environment: `rename_agree mvp_rename Σ Σ` needs
+       `rename_cst d = d` / `rename_mib_agree m m` for every earlier
+       declaration, i.e. "a name fresh in a well-formed env occurs in no
+       earlier declaration". No such lemma exists in pcuic; prove it from
+       `on_global_env` (each decl typed in its prefix; `declared_*` of the
+       fresh `kn` impossible) or add `all_ind_occ` freshness of `kn` and
+       `target` over `Σ` as a decidable restriction.
+    2. Per-field source typing: take it from `on_cargs`
+       (`sorts_local_ctx (arities_env Σ kn md) ind_params (cstr_args) cunivs`),
+       giving `j_decl_s` per field in `params ,,, earlier fields`; then
+       `typing_rename_inductives` with `rename_agree_arities_env`
+       (`rename_mib_agree (arities_decl md) (arities_decl mt)`: mt's first
+       `#|bodies|` arities are the renamed source ones; mt has extra copy
+       bodies, so also `rename_rec_agree` - `rename_rec_agree_of_lengths`
+       does NOT apply, the kind/no-projection checks of mt's arities must be
+       shown directly; they are trivial for `arities_decl`, which has no
+       constructors) and `prefix_agree_arities_env` (npars agree).
+       Non-occurrence fields: `rn t = nested_field_target .. (mvp_original_field ..)`
+       by `mvp_view_of_term_target`.
+    3. Occurrence fields are not renamings: `tInd C i ui args` becomes
+       `tInd target (o+base+i) u params`; typing via `type_Ind` of the copy
+       arity in `arities_env Σ target mt` plus applying the parameter
+       `tRel`s; the sort is the container body sort at instance `ui`, so a
+       sort restriction is needed (monomorphic containers, or the copy body
+       sort `ind_sort` of the container must be `<=` the source field sort;
+       use `type_Cumul`).
+  Next: (b2) `ncc_typed`, in the order 1, 2, 3 above; then (b3).
 
 ## Ordered plan and completion gates (superseded 2026-11-07)
 

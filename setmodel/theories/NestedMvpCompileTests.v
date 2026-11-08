@@ -24,3 +24,8 @@ Example nmc_mvp_general : nested_mvp_targetb nmb_target (ind_universes guard_tre
  (mvp_params guard_tree_block) (mvp_originals nmc_env nm_source nmb_target guard_tree_block)
  (mvp_copies nmc_env nm_source nmb_target guard_tree_block) = true.
 Proof. exact (mvp_compile_targetb _ _ _ _ nmc_source_ok). Qed.
+(** The checked premises of [mvp_compile_valid] hold on GuardTree. *)
+Example nmc_fields_ok : mvp_fields_okb nmc_env nm_source nmb_target guard_tree_block = true.
+Proof. reflexivity. Qed.
+Example nmc_copies_valid : mvp_copies_validb nmc_env nm_source nmb_target guard_tree_block = true.
+Proof. reflexivity. Qed.

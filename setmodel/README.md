@@ -142,7 +142,9 @@ sources to mutual target blocks; `ModelNestedMvpCorr.v` proves its copy
 blocks satisfy the M5 certificate (`mvp_compile_copies_certb`, under the
 decidable `mvp_occurrences_okb`), and `NestedMvpTarget.v` proves the
 compiled block satisfies the MVP target restriction (`mvp_compile_targetb`,
-under the source restriction `mvp_source_okb`).
+under the source restriction `mvp_source_okb`), uniform parameters
+(`mvp_compile_parameters`) and constructor validity (`mvp_compile_valid`,
+under `mvp_fields_okb` and the checked `mvp_copies_validb`).
 
 `ModelRealizedEnvironment.v` proves typing/conversion soundness and conditional
 consistency for an explicit semantic environment satisfying the full model

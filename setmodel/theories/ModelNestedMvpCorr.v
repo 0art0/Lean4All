@@ -14,7 +14,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICReflect.
 From MetaRocq.SetModel Require Import SetTheory SetLogic SupportedNestedSpec NestedMutualSyntax
- NestedMutualDeclarations NestedMvpCompile ModelNestedBlockRealization ModelNestedSupportedCorr.
+ NestedMutualDeclarations NestedMvpCompile NestedMvpTarget ModelNestedBlockRealization ModelNestedSupportedCorr.
 Set Default Goal Selector "!".
 
 Module ModelNestedMvpCorr (Import Z : IZFU) (Import C : ChoiceOp Z).
@@ -128,49 +128,6 @@ Fixpoint mvp_container_fields_ok (C target : kername) (w n : nat) (q : nat) (T :
   | d :: T => wfm (fun _ => true) (q + n) d.(decl_type) && no_ind_occ target d.(decl_type) &&
       mvp_spine_below C w d.(decl_type) && mvp_container_fields_ok C target w n (S q) T
   end.
-
-(** ** Locating the copies of an occurrence *)
-
-Lemma mvp_copies_of_length Σ kn target md k : #|mvp_copies_of Σ kn target md k| = mvp_width Σ k.
-Proof. rewrite /mvp_copies_of /mvp_width. destruct (mvp_container Σ k); [apply length_map|reflexivity]. Qed.
-
-Lemma mvp_copies_nth_in Σ kn target md keys k b :
-  In k keys -> b < mvp_width Σ k ->
-  nth_error (concat (map (mvp_copies_of Σ kn target md) keys)) (mvp_base_in Σ keys k + b) =
-  nth_error (mvp_copies_of Σ kn target md k) b.
-Proof.
-  induction keys as [|k' keys IH]; [intros []|]. intros hin hb. cbn [map concat mvp_base_in].
-  destruct (eqb_spec k k') as [<-|ne].
-  - rewrite nth_error_app_lt //. now rewrite mvp_copies_of_length.
-  - destruct hin as [->|hin]; [congruence|].
-    rewrite nth_error_app_ge; rewrite mvp_copies_of_length; [lia|].
-    rewrite -(IH hin hb). f_equal. lia.
-Qed.
-
-Lemma mvp_copies_nth Σ kn target md k cmd b bc :
-  In k (mvp_keys Σ kn target md) -> mvp_container Σ k = Some cmd ->
-  nth_error cmd.(ind_bodies) b = Some bc ->
-  nth_error (mvp_copies Σ kn target md) (mvp_base Σ kn target md k + b) = Some (mvp_copy_body Σ kn target md k.1.1 cmd k bc).
-Proof.
-  intros hin hc hb. rewrite /mvp_copies /mvp_base mvp_copies_nth_in //.
-  - rewrite /mvp_width hc. apply nth_error_Some_length in hb. exact hb.
-  - rewrite /mvp_copies_of hc nth_error_map hb. reflexivity.
-Qed.
-
-Lemma mvp_compile_body Σ kn target md k cmd b bc :
-  In k (mvp_keys Σ kn target md) -> mvp_container Σ k = Some cmd ->
-  nth_error cmd.(ind_bodies) b = Some bc ->
-  nth_error (mvp_compile Σ kn target md).(ind_bodies) (#|md.(ind_bodies)| + (mvp_base Σ kn target md k + b)) =
-  Some (nested_declaration_body target (mvp_instance md) #|mvp_originals Σ kn target md| (mvp_params md)
-     (#|md.(ind_bodies)| + (mvp_base Σ kn target md k + b)) (mvp_copy_body Σ kn target md k.1.1 cmd k bc)).
-Proof.
-  intros hin hc hb. cbn [mvp_compile nested_declaration_block ind_bodies].
-  rewrite nth_error_mapi.
-  have lo : #|mvp_originals Σ kn target md| = #|md.(ind_bodies)| by rewrite /mvp_originals length_map.
-  rewrite nth_error_app_ge; [lia|]. rewrite lo.
-  replace (#|md.(ind_bodies)| + _ - #|md.(ind_bodies)|) with (mvp_base Σ kn target md k + b) by lia.
-  rewrite (mvp_copies_nth Σ kn target md k cmd b bc) //; cbn; now rewrite ?lo.
-Qed.
 
 Section Occurrence.
 Context (Σ : global_declarations) (kn target : kername) (md : mutual_inductive_body)
