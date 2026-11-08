@@ -21,6 +21,7 @@ Section Sources.
 Context {cf:checker_flags} {gc:GuardChecker} {gcc:PCUICGuardSpecification.GuardCheckerCorrect}
  {Σ:global_env_ext} (wfΣ:wf Σ) (hInj:forall universes,∥ Property1(Σ.1,universes) ∥)
  (hHeads:forall universes,∥ DeclarativeNeutralInjectivity(Σ.1,universes) ∥)
+ (hNorm:forall universes,∥ PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn(Σ.1,universes) ∥)
  {declarations:Ast.Env.global_declarations}
  (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some declarations).
 
@@ -61,7 +62,8 @@ Proof.
  rw(nested_constructor_source_trans name container body cd rawmd block).
  destruct(hInj container.(ind_universes)) as [container_injectivity].
  destruct(hHeads container.(ind_universes)) as [container_heads].
- exact(nested_source_accessibility_trans (Σ:=(Σ.1,container.(ind_universes))) wfΣ container_injectivity container_heads source_view
+ destruct(hNorm container.(ind_universes)) as [container_normalization].
+ exact(nested_source_accessibility_trans (Σ:=(Σ.1,container.(ind_universes))) wfΣ container_injectivity container_heads container_normalization source_view
    _ _ accessible T typed).
 Qed.
 
