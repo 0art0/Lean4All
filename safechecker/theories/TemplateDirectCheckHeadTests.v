@@ -8,6 +8,7 @@ From MetaRocq.SafeChecker Require Import TemplateSyntaxEquality TemplateConversi
   TemplateConversionPartial TemplateConversionTwoContexts TemplateConversionSplitValues PartialFixpointGraph TemplateConversionTestFixtures
   TemplateDirectCheck TemplateDirectCheckHeads TemplateDirectCheckSpines TemplateDirectCheckArguments TemplateDirectCheckCasts.
 From MetaRocq.SafeChecker Require Import TemplateConversionBackend TemplateDirectConversionModel.
+From MetaRocq.SafeChecker Require Import TemplateConversionCumul.
 From MetaRocq.SafeChecker Require PartialFixpoint.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool.
@@ -56,7 +57,8 @@ Ltac heads_compute :=
 Ltac heads_step :=
   cbv beta iota zeta delta [Ast.isApp map eqb relevance_of_sort heads_name binder_relevance
     template_direct_infer template_direct_infer_casts template_direct_infer_terms direct_cast_view direct_spine direct_product
-    direct_lambda direct_let direct_apply direct_application direct_global_infer direct_global_checked_view direct_cast direct_sort direct_check direct_head];
+    direct_lambda direct_let direct_apply direct_application direct_global_infer direct_global_checked_view direct_cast direct_sort direct_check direct_head
+    direct_check_with direct_redex_head direct_product_view template_cumul_conv];
   lazymatch goal with
   | |- direct_global_application _ _ _ _ _ _ ↦ _ =>
       cbn [direct_global_application]; heads_step
@@ -99,6 +101,18 @@ Ltac heads_step :=
       cbn; constructor
   | |- (if ?b then _ else _) ↦ _ =>
       let reduced := eval compute in b in change b with reduced; heads_step
+  | |- context [TemplateDirectCheck.T.lift ?n ?k ?t] =>
+      let r := eval compute in (TemplateDirectCheck.T.lift n k t) in
+      change (TemplateDirectCheck.T.lift n k t) with r; cbv beta iota; heads_step
+  | |- context [TemplateDirectCheck.T.subst ?n ?k ?t] =>
+      let r := eval compute in (TemplateDirectCheck.T.subst n k t) in
+      change (TemplateDirectCheck.T.subst n k t) with r; cbv beta iota; heads_step
+  | |- context [direct_constructor_result ?a ?b ?c ?d ?e ?f] =>
+      let r := eval vm_compute in (direct_constructor_result a b c d e f) in
+      change (direct_constructor_result a b c d e f) with r; cbv beta iota; heads_step
+  | |- context [direct_constructor_head ?a ?b ?c ?d ?e] =>
+      let r := eval vm_compute in (direct_constructor_head a b c d e) in
+      change (direct_constructor_head a b c d e) with r; cbv beta iota delta [fst snd]; heads_step
   | |- ?G => fail 1 "Unsupported execution goal:" G
   end.
 
