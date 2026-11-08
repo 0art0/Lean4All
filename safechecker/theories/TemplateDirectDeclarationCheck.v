@@ -162,7 +162,7 @@ Definition direct_declaration Γ relevance rawA rawb : partial (option sort) :=
     if eqb (relevance_of_sort s) relevance then
       match rawb with
       | None => p_ret (Some s)
-      | Some b => direct_bind (direct_check declarations universes Γ (infer b Γ) (view rawA))
+      | Some b => direct_bind (direct_check_with declarations universes valid_instance infer b Γ (view rawA))
           (fun _ => p_ret (Some s))
       end
     else p_ret None).
@@ -273,7 +273,8 @@ Proof.
   2: { exists None. split; [|exact I]. eapply direct_bind_some; [exact sorted|]. rw rel. apply hasdef_ret. }
   destruct soundA as [[A [typedA erasedA]]].
   destruct rawb as [rawb|].
-  - destruct (direct_check_correct wfΣ hInj hNorm hComparison translated conversion _ _ _ _ _ typedA (correct rawb Γ wfΓ))
+  - destruct (template_direct_check_terms_view_correct wfΣ hInj hNorm hComparison translated conversion
+      valid_sort valid_instance sorts instances guard guard_sound rawb Γ wfΓ _ _ typedA)
       as [[[]|] [checked soundb]].
     + exists (Some s). split.
       * eapply direct_bind_some; [exact sorted|]. rw rel -erasedA.

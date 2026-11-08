@@ -63,7 +63,7 @@ Local Abbreviation view := (direct_cast_view declarations valid_instance).
 Local Abbreviation context_view := (direct_context_view declarations valid_instance).
 
 Definition direct_constructor_inputs Γ indices : list direct_argument :=
-  map (fun t => (view t, fun _ : unit => infer t Γ)) indices.
+  map (fun t => (view t, direct_check_with declarations universes valid_instance infer t Γ)) indices.
 
 (** Here recursive block references have already been replaced by names.
     Arguments and indices are checked before the complete stored type. *)
@@ -112,6 +112,14 @@ Local Lemma constructor_inference_correct t Γ (wfΓ : wf_local Σ Γ) :
   direct_inference_correct (Σ := Σ) Γ (view t) (infer t (trans_local Γ)).
 Proof.
   exact (template_direct_infer_terms_view_correct wfΣ hInj hNorm hComparison translated conversion
+    valid_sort valid_instance sorts instances guard guard_sound t Γ wfΓ).
+Qed.
+
+Local Lemma constructor_check_correct t Γ (wfΓ : wf_local Σ Γ) :
+  direct_check_contract (Σ := Σ) Γ (view t)
+    (direct_check_with declarations universes valid_instance infer t (trans_local Γ)).
+Proof.
+  exact (template_direct_check_terms_view_correct wfΣ hInj hNorm hComparison translated conversion
     valid_sort valid_instance sorts instances guard guard_sound t Γ wfΓ).
 Qed.
 
@@ -166,12 +174,12 @@ Proof.
     List.rev (subst_telescope [] 0 (List.rev (lift_context #|args| 0 indices))))).
   { rw subst_telescope_empty List.rev_involutive.
     exact (weakening_wf_local (wfΣ := wfΣ) wfindices wfargs). }
-  assert (inputs_correct : All (fun input => direct_inference_correct (Σ := Σ) (params ,,, args)
-    input.1 (input.2 tt)) (direct_constructor_inputs declarations universes valid_sort valid_instance guard
+  assert (inputs_correct : All (fun input => direct_check_contract (Σ := Σ) (params ,,, args)
+    input.1 input.2) (direct_constructor_inputs declarations universes valid_sort valid_instance guard
       (trans_local (params ,,, args)) raw.(Ast.Env.cstr_indices))).
   { apply All_map. induction raw.(Ast.Env.cstr_indices) as [|t ts ih]; constructor;
-      [exact (constructor_inference_correct t _ wfargs)|exact ih]. }
-  destruct (direct_arguments_correct wfΣ hInj hNorm hComparison translated conversion
+      [exact (constructor_check_correct t _ wfargs)|exact ih]. }
+  destruct (direct_arguments_correct wfΣ
     (params ,,, args) (List.rev (lift_context #|args| 0 indices)) [] _ wfcheck inputs_correct)
     as [[[]|] [arguments arguments_sound]].
   all: let returned := match type of arguments with _ ↦ ?result => result end in
