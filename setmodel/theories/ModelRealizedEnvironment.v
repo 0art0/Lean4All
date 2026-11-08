@@ -8,9 +8,9 @@ From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICUnivSubstitutionConv.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SafeChecker.GuardChecker Require Import PCUICFixShape PCUICStructuralGuard.
-From MetaRocq.SetModel Require Import SetTheory SetLogic ModelSets ModelFixOk NestedFiniteTarget NestedFiniteTargetReading ModelNestedFinitePair.
+From MetaRocq.SetModel Require Import SetTheory SetLogic ModelSets ModelFixOk NestedFiniteTarget NestedFiniteTargetReading ModelNestedFinitePair ModelNestedMvpParsFit.
 Module ModelRealizedEnvironment (Import Z : IZFU) (Import C : ChoiceOp Z).
-Include ModelNestedFinitePair.ModelNestedFinitePair Z C.
+Include ModelNestedMvpParsFit.ModelNestedMvpParsFit Z C.
 Import L.
 Set Default Goal Selector "!".
 Record realized_env_model {cf : checker_flags} (Σ : global_env) (g : genv) : Type := {
