@@ -313,6 +313,7 @@ theories/NestedMvpCompileTests.v
 theories/FreshNameInvariance.v
 theories/NestedMvpTarget.v
 theories/NestedMvpTyping.v
+theories/NestedMvpInfer.v
 theories/NestedMvpCtorTyping.v
 theories/NestedMvpBodyCheck.v
 theories/NestedMvpBodyCheckTests.v

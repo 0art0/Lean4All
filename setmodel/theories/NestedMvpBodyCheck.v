@@ -231,6 +231,59 @@ Proof. exact (mvp_compile_targetb D kn target md hsrc). Qed.
 Lemma mvp_params_wf_ext : wf_local Σ (nested_binders_context (mvp_params md)).
 Proof. rewrite mvp_params_context //. exact (onParams onI). Qed.
 
+(** The arities alone (no constructor): typed and relevance-compatible.
+    They give the well-formedness of the target arities environment, used
+    to weaken the late fields inferred in the parameter context. *)
+Lemma mvp_original_arity_check i b : nth_error md.(ind_bodies) i = Some b ->
+  nested_arity_check Σ target mt o (mvp_params md) i (mvp_original_body D kn target md b).
+Proof.
+  intros hb. have ob := mvp_source_body Σ0 kn md onI i b hb. split.
+  - apply (nested_declaration_arity_typed Σ wfΣ0); [|exact (mvp_body_sort_wf Σ0 kn md wfΣ0 onI hblk i b hb)].
+    cbn. rewrite !app_nil_r. exact mvp_params_wf_ext.
+  - exact (ind_relevance_compat ob).
+Qed.
+
+Lemma mvp_copy_arity_check k cmd b0 bc : In k (mvp_keys D kn target md) -> mvp_container D k = Some cmd ->
+  nth_error cmd.(ind_bodies) b0 = Some bc ->
+  nested_arity_check Σ target mt o (mvp_params md) (#|md.(ind_bodies)| + (mvp_base D kn target md k + b0))
+    (mvp_copy_body D kn target md k.1.1 cmd k bc).
+Proof.
+  intros hk hcm hb.
+  destruct (proj1 (mvp_copy_okb_spec D kn target md) hcopy k cmd hk hcm) as (hmono & _).
+  have ob := Alli_nth_error _ _ _ _ _ _ (onInductives (@copy_onI cf gc _ mvp_pst gcc Σ0 wfΣ0 k cmd hcm hmono)) hb.
+  split.
+  - apply (nested_declaration_arity_typed Σ wfΣ0); [|exact (copy_body_sort_wf Σ0 kn target md wfΣ0 hsrc k cmd hk hcm hmono b0 bc hb)].
+    cbn. rewrite !app_nil_r. exact mvp_params_wf_ext.
+  - exact (ind_relevance_compat ob).
+Qed.
+
+Lemma mvp_arities_check : Alli (nested_arity_check Σ target mt o (mvp_params md)) 0
+  (mvp_originals D kn target md ++ mvp_copies D kn target md).
+Proof.
+  apply forall_nth_error_Alli. intros r view hr. cbn [Nat.add].
+  destruct (lt_dec r o) as [lt|ge].
+  - rewrite nth_error_app_lt // in hr. rewrite /mvp_originals nth_error_map in hr.
+    destruct (nth_error md.(ind_bodies) r) as [b|] eqn:hb; [|discriminate]. injection hr as <-.
+    exact (mvp_original_arity_check r b hb).
+  - rewrite nth_error_app_ge in hr; [lia|]. rewrite /mvp_copies in hr.
+    destruct (mvp_copies_in_inv _ _ _ _ _ _ _ (mvp_dedup_nodup _) hr) as (k & cmd & b0 & bc & [hin hc hb er ev]).
+    subst view.
+    have -> : r = #|md.(ind_bodies)| + (mvp_base D kn target md k + b0).
+    { rewrite /mvp_base -er. move: ge. rewrite /o mvp_originals_length. lia. }
+    exact (mvp_copy_arity_check k cmd b0 bc hin hc hb).
+Qed.
+
+Lemma mvp_params_typed_ext : nested_binders_typed Σ [] (mvp_params md).
+Proof. exact (nested_binders_typed_of_on_inductive Σ kn md (mvp_params md) onI (eq_sym (mvp_params_context md hpa))). Qed.
+
+Lemma mvp_target_arities_wf : wf (arities_env Σ target mt).1.
+Proof.
+  have h := mvp_arities_check. have ht := mvp_params_typed_ext.
+  rewrite /Σ /mt /o /mvp_compile /D in h ht |- *. move: wfΣ0 ftg hud h ht. clear.
+  destruct Σ0 as [u r rt]. cbn. intros wfΣ0' ftg' hud' h ht.
+  exact (nested_arities_env_wf_of_arities u rt r target md.(ind_universes) (mvp_params md) _ _ wfΣ0' ftg' hud' ht h).
+Qed.
+
 Lemma mvp_original_body_check i b : nth_error md.(ind_bodies) i = Some b ->
   nested_body_check Σ kn target mt o (mvp_params md) i (mvp_original_body D kn target md b).
 Proof.
@@ -253,7 +306,7 @@ Proof.
   - exact (All_nth_error _ _ _ _ _ (mvp_compile_parameters D kn target md) hr).
   - apply forall_nth_error_All. intros j c hj. cbn in hj. rewrite nth_error_map in hj.
     destruct (nth_error b.(ind_ctors) j) as [c'|] eqn:hc; [|discriminate]. injection hj as <-.
-    exact (mvp_original_ncc_typed Σ0 kn target md wfΣ0 hud fkn ftg ne onI hsrc hblk hpa hord hsorts i b j c' hb hc).
+    exact (mvp_original_ncc_typed Σ0 kn target md wfΣ0 hud fkn ftg ne onI hsrc hblk hpa mvp_target_arities_wf hord hsorts i b j c' hb hc).
   - have e : map (fun ctor => nested_constructor_universes ctor.2) (map (mvp_original_constructor D kn target md) b.(ind_ctors)) =
       ind_cunivs ob.
     { rewrite (on_ind_body_cunivs _ _ _ _ _ ob hnd) map_map. apply map_ext. intros c. apply mvp_fields_universes_rev. }
@@ -288,7 +341,7 @@ Proof.
   - exact (All_nth_error _ _ _ _ _ (mvp_compile_parameters D kn target md) hr).
   - apply forall_nth_error_All. intros j c hj. cbn in hj. rewrite nth_error_map in hj.
     destruct (nth_error bc.(ind_ctors) j) as [c'|] eqn:hc; [|discriminate]. injection hj as <-.
-    exact (mvp_copy_ncc_typed Σ0 kn target md wfΣ0 hud fkn ftg onI hsrc hblk hpa hord hcopy k cmd b0 bc j c' hk hcm hb hc).
+    exact (mvp_copy_ncc_typed Σ0 kn target md wfΣ0 hud fkn ftg onI hsrc hblk hpa mvp_target_arities_wf hord hcopy k cmd b0 bc j c' hk hcm hb hc).
   - have e : map (fun ctor => nested_constructor_universes ctor.2) (map (mvp_copy_constructor D kn target md k.1.1 cmd k) bc.(ind_ctors)) =
       ind_cunivs ob.
     { rewrite (on_ind_body_cunivs _ _ _ _ _ ob hnd) map_map. apply map_ext. intros c. apply mvp_fields_universes_rev. }

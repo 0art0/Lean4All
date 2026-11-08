@@ -157,13 +157,22 @@ name fixes every well-typed term and declaration (`fixed_env_prop`,
 `fixed_env_rename_agree`, `fresh_rename_agree`); `NestedMvpTyping.v` holds the
 recursivity agreement for blocks with trailing copies
 (`rename_rec_agree_arities`). The fragment is further restricted by the
-decidable `mvp_order_okb` (in source constructors every field from the first
-genuine occurrence, i.e. a nested occurrence that mentions the block, on is a
-nested occurrence; recursive fields last in container constructors) and `mvp_block_okb`
+decidable `mvp_order_okb` and `mvp_block_okb`
 (Finite, no variance, `ind_npars_rec = #|params|`, no indices). Block-free
 fields before the first genuine occurrence (`n : nat`, `l : list nat`) are
 ordinary fixed fields of the compiled original, not copy keys
-(`mvp_first_occ`, `mvp_occurrence` in `NestedMvpCompile.v`).
+(`mvp_first_occ`, `mvp_occurrence` in `NestedMvpCompile.v`). Since G1,
+`mvp_order_okb` no longer requires occurrence/recursive fields to come last:
+a non-key field after the first genuine occurrence (resp. a fixed container
+field after a recursive one, or the domain of a `forall x : X, C ...`
+recursive container field) must be the lift of a term accepted by the
+decidable syntax-directed inference `mvp_check` of `NestedMvpInfer.v`
+(sound by `mvp_infer_sound`/`mvp_check_sound`) in the parameter context
+alone; the compiled field is then typed by weakening, so no typing
+strengthening is needed (`mvp_late_okb`, `mvp_copy_orderb`,
+`mvp_copy_pi_domsb` in `NestedMvpTarget.v`). Recursive container fields may
+be products (`mk_pi`). Key arguments must still be direct block references
+(`mvp_args_okb`).
 
 `ModelRealizedEnvironment.v` proves typing/conversion soundness and conditional
 consistency for an explicit semantic environment satisfying the full model

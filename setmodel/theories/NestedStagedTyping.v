@@ -50,11 +50,17 @@ Proof.
  intros oi e. apply nested_binders_typed_of_wf_local. rewrite app_nil_r -e. exact (onParams oi).
 Qed.
 
-(** The arities of a checked block are an inductive. *)
-Theorem nested_declaration_arities_checked Σ source target universes params originals copies :
+(** The arities of a block are an inductive as soon as each arity is typed
+    and each relevance is compatible; the constructors play no role. *)
+Definition nested_arity_check Σ target md originals params (r : nat) (view : nested_body_view) : Type :=
+ typing Σ [] (ind_type (nested_declaration_body target (abstract_ind_instance md) originals params r view))
+   (tSort (ind_type_sort (nested_declaration_body target (abstract_ind_instance md) originals params r view))) ×
+ isSortRel view.(nbv_sort) view.(nbv_relevance).
+
+Theorem nested_declaration_arities_typed Σ target universes params originals copies :
  let md := nested_declaration_block target universes params originals copies in
  nested_binders_typed Σ [] params ->
- Alli (nested_body_check Σ source target md #|originals| params) 0 (originals ++ copies) ->
+ Alli (nested_arity_check Σ target md #|originals| params) 0 (originals ++ copies) ->
  on_inductive (lift_typing typing) Σ target (arities_decl md).
 Proof.
  intros md typed bodies. constructor.
@@ -64,7 +70,7 @@ Proof.
    rewrite nth_error_map nth_error_mapi in lookup.
    destruct (nth_error (originals ++ copies) i) as [view|] eqn:found; [|discriminate].
    injection lookup as <-.
-   destruct (Alli_nth_error _ _ _ _ _ _ bodies found) as [arity _ _ relevance].
+   destruct (Alli_nth_error _ _ _ _ _ _ bodies found) as [arity relevance].
    refine {| ind_cunivs := [] |}.
    + apply nested_declaration_body_arity.
    + apply nested_declaration_body_sort.
@@ -83,6 +89,33 @@ Proof.
  - apply nested_declaration_block_parameters.
  - reflexivity.
  - reflexivity.
+Qed.
+
+(** The arities of a checked block are an inductive. *)
+Theorem nested_declaration_arities_checked Σ source target universes params originals copies :
+ let md := nested_declaration_block target universes params originals copies in
+ nested_binders_typed Σ [] params ->
+ Alli (nested_body_check Σ source target md #|originals| params) 0 (originals ++ copies) ->
+ on_inductive (lift_typing typing) Σ target (arities_decl md).
+Proof.
+ intros md typed bodies. apply nested_declaration_arities_typed; [exact typed|].
+ eapply Alli_impl; [exact bodies|]. intros r view [arity _ _ relevance]. split; [exact arity|exact relevance].
+Qed.
+
+(** The arities environment of a block whose arities are checked is well formed. *)
+Theorem nested_arities_env_wf_of_arities univs retro rest target universes params originals copies :
+ let base := mk_global_env univs rest retro in
+ let Σ := (base, universes) in
+ let md := nested_declaration_block target universes params originals copies in
+ wf base -> fresh_global target rest -> on_udecl univs universes ->
+ nested_binders_typed Σ [] params ->
+ Alli (nested_arity_check Σ target md #|originals| params) 0 (originals ++ copies) ->
+ wf (arities_env Σ target md).1.
+Proof.
+ intros base Σ md [univs_wf decls_wf] fresh universes_wf typed bodies.
+ split; [exact univs_wf|]. cbn. constructor; [exact decls_wf|].
+ constructor; [exact fresh|exact universes_wf|].
+ exact (nested_declaration_arities_typed Σ target universes params originals copies typed bodies).
 Qed.
 
 Section Env.

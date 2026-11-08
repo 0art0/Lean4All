@@ -3182,7 +3182,7 @@ Effort is in sessions.
 |----|------|--------|-------|
 | G0 | Take R2/R3 and the capture route off the critical path (documentation only). **Done 2026-11-08**, see below. | 0.5 | - |
 | G13 | Feasibility probe on PCUICTyping. **Done 2026-11-08**, see below. | 1-2 | - |
-| G1 | Decidable syntax-directed type inference for occurrence arguments (`key_type_of`) with a soundness lemma, replacing strengthening. Lifts `mvp_order_okb`, the direct-argument part of `mvp_arg_okb`, and the mk_rec-only part of `mvp_rec_fields_okb`. The spurious-occurrence classification fix found by G13 is **done** (2026-11-08, see "G1 part: classification fix" below). | 2-3 | G0 |
+| G1 | Decidable syntax-directed type inference for occurrence arguments (`key_type_of`) with a soundness lemma, replacing strengthening. Lifts `mvp_order_okb`, the direct-argument part of `mvp_arg_okb`, and the mk_rec-only part of `mvp_rec_fields_okb`. The spurious-occurrence classification fix found by G13 is **done** (2026-11-08, see "G1 part: classification fix" below). **Order and mk_pi parts done 2026-11-08** (see "G1: late fields and mk_pi containers"); closed key arguments still open (semantic side). | 2-3 | G0 |
 | G1a | (optional, high risk) Real typing strengthening. | 6-10+ | - |
 | G2 | Universe-polymorphic containers and sources. Lifts `mvp_monomorphicb`, the empty key instances and `closedu_mindb`. Needs `subst_instance` in `mvp_copy_field`, and ST at an abstract instance. Risks: key dedup up to instance equality, source variance (G2b), template containers. | 2-3 | independent |
 | G3 | Dependent fields that depend only on non-recursive fields, via a telescopic `field_corr`. | 3 | G1 |
@@ -3378,6 +3378,79 @@ the historical `only_supported_nested` chain are untouched.
   `closedu_mindb` of the compiled block true (was false). Still false:
   `mvp_source_shapeb`/`mvp_source_okb` (indices, dependent fields: G3, G4),
   `mvp_block_okb` (indices: G4), `mvp_fields_okb` (G4-G6).
+
+### G1: late fields and mk_pi containers (done 2026-11-08, commits 55b8e7155..614119fbb)
+
+Route: no strengthening. A field that the old order checks forbade is now
+required to be *typable in the parameter context alone* by a decidable
+inference, and the compiled field is typed by weakening into the compiled
+context (which differs from the source one only at occurrence positions,
+which the field does not reference by `nondep_fields`).
+
+- `NestedMvpInfer.v` (new): `mvp_infer lk oki Γ t` (tRel, tSort, tProd with
+  annotation/relevance checks, tConst, fully applied tInd with a structural
+  `ctx_inst` over assumption telescopes; syntactic equality instead of
+  conversion), `mvp_check`. Soundness `mvp_infer_sound`/`mvp_check_sound`
+  (needs `lk = lookup_env`, `oki` implies `consistent_instance_ext`,
+  `wf_local`, `wf_universes t`), `mvp_check_weaken`. Lookups
+  `mvp_ext_lookup rest kn md` (= arities env, `mvp_ext_lookup_spec`),
+  `mvp_mono_inst` (Monomorphic and `u = []`).
+- Originals: `mvp_late_fieldb Σ kn md q d := lift0 q (mvp_lower q ty) == ty &&
+  mvp_check (mvp_ext_lookup ..) (mvp_src_oki md) params (mvp_lower q ty)
+  (tSort decl_sort)`; `mvp_late_okb` requires it for non-key fields at
+  positions >= `mvp_first_occ` (spec `mvp_late_okb_spec`). `mvp_src_oki`
+  is monomorphic-only (comparing `universes_decl` with `==` pulled in
+  `ProofIrrelevance`).
+- Containers: `mvp_copy_late_fieldb`/`mvp_copy_late_fieldsb`: fixed fields
+  after a recursive field are checked in `cmd.params` (container env
+  `lookup_global rest`, `mvp_mono_inst`). `mvp_copy_pi_domsb`: an `mk_pi`
+  field `forall x : X, C_b params` needs `X` late-checked at `s1`, the body
+  sort `= s2` and `sort_of_product s1 s2 = decl_sort`. `mvp_copy_orderb`
+  (specs `mvp_copy_orderb_spec`, `mvp_copy_orderb_pi`).
+  `mvp_containers_orderb` now uses `mvp_copy_orderb`;
+  `mvp_order_okb := mvp_late_okb && mvp_containers_orderb`.
+  `mvp_rec_fields_okb` accepts every non-`mk_fixed` classification (old
+  check kept as `mvp_rec_fields_direct_okb`).
+- Old implies new: `mvp_late_okb_of_occ_orderb`, `mvp_copy_orderb_of_rec_orderb`,
+  `mvp_order_okb_of_old`, `mvp_rec_fields_okb_of_direct`,
+  `mvp_copy_okb_of_direct`.
+- Typing: `mvp_fields_typed`/`copy_fields_typed` take `wf Σt.1` and the late
+  hypotheses instead of the trailing ones. `wf Σt.1` (arities env of the
+  compiled block) comes from the arity checks only:
+  `NestedStagedTyping.nested_declaration_arities_typed`,
+  `nested_arities_env_wf_of_arities`, `NestedMvpBodyCheck.mvp_target_arities_wf`.
+  mk_pi copy fields: `type_Prod` + `mvp_type_ind`, binder relevance by
+  inversion of the source `tProd` typing (`prod_dom_rel`), domain by
+  `copy_late_typed`. The semantic side needed no change (it already handled
+  `fk_pi` and per-field `noccur`).
+- Tests: `nmc_misordered_accepted` (order check), `nmc_latefun_*` and
+  `ModelNestedEnvTests.latefun_nested_ok/latefun_env_ok`
+  (`node : Box Tree -> (nat -> nat) -> Tree`, rejected by the old check),
+  `nmc_wtree_*`, `wtree_nested_ok/wtree_env_ok`
+  (`Tree := node : WTree Tree -> Tree`, `WTree A := wnode : (nat -> WTree A) -> WTree A`),
+  `latenat_*` (a late `nat` stays a parameterless key). GuardTree still
+  accepted, Rose still rejected. `nmc_misordered` (source in Type1) passes
+  every check but `mvp_copy_okb` (Box parameter is Type0, as `nmc_bigtree`).
+- `Print Assumptions checked_sprop_consistency`: IZFU parameters and
+  primitive axioms only.
+
+Remaining (not lifted):
+- Closed key arguments (`mvp_args_okb`, direct `tInd target j uabs params`
+  only). The typing side is easy with `mvp_check` (`copy_subslet_src` from
+  `subslet_sorts` + `mvp_check_sound` in `params`), but the semantic side
+  uses the direct shape: `ModelNestedMvpParsFit.mvp_copy_pars_fit` (via
+  `mvp_arg_ok_compiled`, interpretation of each argument in the parameter
+  sort through `block_family_small_selected`), the generic
+  `ModelGenericBlockRealization.mvp_copy_pars_fit`, and
+  `ModelNestedSourceTransfer.container_field_transfer`
+  (`interp_closed ... ST.wfm_container_args`, `mvp_target_args_tsat`).
+  Allowing closed arguments needs an interpretation lemma for closed
+  `mvp_check`-typed terms (interp in `interp_sort` of the inferred sort),
+  i.e. a small model-soundness fragment for the inferred syntax.
+- Later fields that mention an occurrence/recursive field (dependent
+  fields, G3); late fields referencing a universe-polymorphic block at its
+  abstract instance (G2); late terms outside the inference fragment
+  (lambdas, applications, lets, conversion).
 
 ## Ordered plan and completion gates (superseded 2026-11-07)
 
