@@ -10,7 +10,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
 From MetaRocq.Template Require Ast.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import PartialFixpointGraph TemplateConversionPartial TemplateConversion TemplateConversionTwoContexts
-  TemplateConversionTestFixtures TemplateConversionOrigins TemplateDirectCheck TemplateDirectCheckCasts.
+  TemplateConversionTestFixtures TemplateConversionOrigins TemplateDirectCheck TemplateDirectCheckCasts TemplateConversionCumul.
 From MetaRocq.SafeChecker Require Import TemplateConversionBackend TemplateDirectConversionModel.
 From MetaRocq.SafeChecker Require PartialFixpoint.
 From Partial Require Import Util Partial PFix.
@@ -60,7 +60,8 @@ Definition direct_test_run raw Γ (wfΓ : wf_local Σ Γ) :=
 Ltac direct_test_exec :=
   cbv beta iota zeta delta [Ast.isApp map eqb relevance_of_sort direct_test_name binder_relevance
     template_direct_infer template_direct_infer_casts template_direct_infer_terms direct_cast_view direct_spine direct_product
-    direct_lambda direct_let direct_apply direct_application direct_cast direct_sort direct_check direct_head];
+    direct_lambda direct_let direct_apply direct_application direct_cast direct_sort direct_check direct_head
+    direct_check_with direct_redex_head direct_product_view template_cumul_conv];
   try match goal with H : valid_sort _ = true |- _ => rw H end;
   lazymatch goal with
   | |- p_ret _ ↦ _ => apply hasdef_ret
@@ -85,6 +86,12 @@ Ltac direct_test_exec :=
       cbn; constructor
   | |- (if ?b then _ else _) ↦ _ =>
       let reduced := eval compute in b in change b with reduced; direct_test_exec
+  | |- context [TemplateDirectCheck.T.lift ?n ?k ?t] =>
+      let r := eval compute in (TemplateDirectCheck.T.lift n k t) in
+      change (TemplateDirectCheck.T.lift n k t) with r; cbv beta iota; direct_test_exec
+  | |- context [TemplateDirectCheck.T.subst ?n ?k ?t] =>
+      let r := eval compute in (TemplateDirectCheck.T.subst n k t) in
+      change (TemplateDirectCheck.T.subst n k t) with r; cbv beta iota; direct_test_exec
   | |- ?G => fail 1 "Unsupported execution goal:" G
   end.
 
