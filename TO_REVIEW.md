@@ -3327,3 +3327,22 @@ spine `tApp f a` is handled from the hypothesis on `f` alone: the check of
 the whole spine against `P` is the check of `f` against the one argument
 interpolant `P'` computed from the type inferred for `f`, and `P'` lies
 between that type and the type of `f`. No root changes.
+
+## 68. Declaration sorts are complete up to a smaller inferred sort
+
+The erasure forgets lifts, so a declaration type `tUp s0 s A : tSort s` is
+inferred by the direct checker at the sort `s0` of `A`, with `s0 <= s`, not at
+`s`. Completeness of `direct_declaration` (and the context and constructor
+argument sort lists built from it) therefore states `leq_sort Σ r s` for the
+inferred sort `r`, not `compare_sort Conv`. Relevance agrees by
+`leq_relevance_eq`, and the propositional family by
+`leq_prop_is_propositonal`. The inductive sort check is monotone in the
+argument sorts (`direct_block_sorts_complete_below` in
+TemplateDirectInductiveSortTransport.v): elimination of a propositional
+inductive only reads the family, and `check_constructors_smaller` is closed
+under smaller argument sorts by transitivity. Soundness is unchanged: it
+records the inferred sorts. The staged inference completeness
+(`template_direct_infer_staged_complete`, `infer_template_direct_staged_complete`)
+now states a sorted inferred type raising to the source type, as in notes 64
+and 67; `infer_template_direct_staged_type_agreement` is removed, its content
+being that statement.

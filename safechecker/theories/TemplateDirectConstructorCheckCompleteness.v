@@ -47,11 +47,11 @@ Lemma direct_named_constructor_complete kn i u params indices args xs s r raw
     Some {| direct_constructor_checked := raw; direct_constructor_sorts := ss |}.
 Proof.
   destruct (direct_context_complete settings params args wfargs) as [args_view [ss contexts]].
-  assert (ready : All (direct_ready settings (params ,,, args)) xs).
+  assert (ready : All (fun a => {A & direct_ready_at settings (params ,,, args) a A}) xs).
   { clear -gcc settings inst.
     induction inst as [|na sort A a ts Δ ha tail ih|na sort b A ts Δ tail ih].
     - constructor.
-    - constructor; [exact (template_direct_infer_terms_complete settings ha)|exact ih].
+    - constructor; [exact (A; template_direct_terms_ready settings ha)|exact ih].
     - exact ih. }
   pose proof (indices_view := direct_ready_views settings ready).
   pose proof (type_view := direct_cast_view_typed_erasure settings typed).

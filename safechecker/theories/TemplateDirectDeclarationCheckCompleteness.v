@@ -32,21 +32,19 @@ Local Abbreviation guard := settings.(direct_complete_guard).
 Lemma direct_declaration_complete Γ relevance A b s
     (typed : lift_typing typing Σ Γ (Judge b A (Some s) (Some relevance))) :
   exists r, direct_declaration declarations universes valid_sort valid_instance guard
-    (trans_local Γ) relevance (trans A) (option_map trans b) ↦ Some r /\ compare_sort Σ Conv s r.
+    (trans_local Γ) relevance (trans A) (option_map trans b) ↦ Some r /\ leq_sort Σ r s.
 Proof.
   destruct typed as [typedb [sa [typedA [[equal rel]]]]]. cbn in equal, rel. subst sa.
   pose proof (readyA := template_direct_infer_terms_complete settings typedA).
   destruct (direct_sort_accepts settings.(direct_complete_environment) settings.(direct_complete_injectivity) (direct_complete_heads settings)
     settings.(direct_complete_normalization) settings.(direct_complete_comparison) settings.(direct_complete_translation) settings.(direct_complete_conversion)
-    _ _ _ _ typedA readyA.2) as [r [sorted [typeAr same]]].
-  exists r. split; [|exact same]. unfold direct_declaration.
+    _ _ _ _ typedA readyA.2) as [r [sorted [smaller _]]].
+  exists r. split; [|exact smaller]. unfold direct_declaration.
   eapply direct_bind_some; [exact sorted|].
-  rw -(PCUICConversionBoundary.compare_sort_relevance same) rel eqb_refl.
+  rw (leq_relevance_eq smaller) rel eqb_refl.
   destruct b as [b|]; [|apply hasdef_ret]. cbn [option_map]. rw readyA.1.
   eapply direct_bind_some; [|apply hasdef_ret].
-  exact (direct_check_accepts settings.(direct_complete_environment) settings.(direct_complete_injectivity) (direct_complete_heads settings)
-    settings.(direct_complete_normalization) settings.(direct_complete_comparison) settings.(direct_complete_translation) settings.(direct_complete_conversion)
-    _ _ _ _ _ typedb typedA (template_direct_infer_terms_complete settings typedb).2).
+  exact (direct_ready_at_accepted settings _ _ _ (template_direct_terms_ready settings typedb) _ _ typedb typedA).
 Qed.
 
 Lemma direct_context_complete Γ Δ (typed : wf_local Σ (Γ ,,, Δ)) :
@@ -140,6 +138,9 @@ Proof.
   - intros [h1 h2].
     now rw (direct_quot_name_complete forward _ _ h1) (direct_quot_name_complete forward _ _ h2).
 Qed.
+
+Local Abbreviation lu := (Universe.make (LevelExpr.make (Level.lvar 0))).
+Local Abbreviation lv := (Universe.make (LevelExpr.make (Level.lvar 1))).
 
 Lemma direct_quot_sorts_complete k :
   wf_sort Σ sSProp -> wf_sort Σ (sType lu) -> (k = QuotLift -> wf_sort Σ (sType lv)) ->

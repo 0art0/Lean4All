@@ -8,6 +8,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec PC
 From MetaRocq.PCUIC.Typing Require Import PCUICWeakeningEnvTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICNormalCertificate PCUICNormalComparisonInduction.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
+From MetaRocq.SafeChecker Require Import TemplateDirectPositivityCorrectness PCUICConstructorType.
 From MetaRocq.SafeChecker Require Import TemplateDirectInductiveAssembly TemplateDirectInductiveCheck
   TemplateDirectInductiveMetadata TemplateDirectInductiveTyping TemplateDirectInductiveCorrectness
   TemplateDirectArityCheck TemplateDirectEnvCheck TemplateDirectEnvCheckCompleteness TemplateEnvUniverses TemplateStagedEnvironment
@@ -19,6 +20,8 @@ From MetaRocq.SafeChecker Require Import TemplateDirectInductiveAssembly Templat
   TemplateConstructorCompleteness TemplateConstructorSortCompleteness TemplateIndCheck PCUICTelescopeType PCUICConstructorType.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool.
+From MetaRocq.SafeChecker Require TemplateStagedDirectCheckCompleteness.
+From MetaRocq.SafeChecker Require Import TemplateDirectArityCheckCompleteness.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
@@ -44,13 +47,13 @@ Lemma direct_finish_constructor_metadata_complete i body raw datas
     (erased : trans_one_ind_body kn #|md.(ind_bodies)| #|md.(ind_params)| (abstract_ind_instance md) body = Some raw)
     (same : Forall2 (fun cd data => trans_constructor_body kn #|md.(ind_bodies)| #|md.(ind_params)|
         (abstract_ind_instance md) cd = data.(direct_constructor_checked) /\
-      Forall2 (eq_sort (arities_env Σ kn md)) (map decl_sort cd.(cstr_args)) data.(direct_constructor_sorts)) body.(ind_ctors) datas) :
+      Forall2 (direct_sort_below (arities_env Σ kn md)) (map decl_sort cd.(cstr_args)) data.(direct_constructor_sorts)) body.(ind_ctors) datas) :
   direct_finish_constructor_metadata Σ kn (trans_mutual_signature md) i
     (trans_inductive_signature body) raw datas true ↦ Some raw.
 Proof.
   assert (sorts : direct_block_sorts kn #|md.(ind_bodies)| #|md.(ind_params)| (abstract_ind_instance md)
       Σ body.(ind_kelim) datas md.(ind_finite) body.(ind_sort) = true).
-  { eapply direct_block_sorts_complete_comparison; [exact same|].
+  { eapply direct_block_sorts_complete_below; [exact same|].
     rw (source_constructor_sorts _ _ _ _ _ _ _ _ (onConstructors valid)). exact (ind_sorts valid). }
   assert (names : map (fun data => direct_name_constructor kn #|md.(ind_bodies)| #|md.(ind_params)|
       (abstract_ind_instance md) data.(direct_constructor_checked)) datas = map direct_named_constructor_erasure body.(ind_ctors)).
@@ -82,19 +85,22 @@ Lemma direct_finish_constructor_checks_complete i body raw datas
     (erased : trans_one_ind_body kn #|md.(ind_bodies)| #|md.(ind_params)| (abstract_ind_instance md) body = Some raw)
     (same : Forall2 (fun cd data => trans_constructor_body kn #|md.(ind_bodies)| #|md.(ind_params)|
         (abstract_ind_instance md) cd = data.(direct_constructor_checked) /\
-      Forall2 (eq_sort (arities_env Σ kn md)) (map decl_sort cd.(cstr_args)) data.(direct_constructor_sorts)) body.(ind_ctors) datas) :
+      Forall2 (direct_sort_below (arities_env Σ kn md)) (map decl_sort cd.(cstr_args)) data.(direct_constructor_sorts)) body.(ind_ctors) datas) :
   direct_finish_constructor_checks ds Σ kn (trans_mutual_signature md) i
     (trans_inductive_signature body) raw datas ↦ Some raw.
 Proof.
-  assert (typed : All (fun cd => ∑ s, typing (arities_env Σ kn md) [] cd.(cstr_type) (tSort s)) body.(ind_ctors)).
+  assert (typed : All (fun cd => (∑ s, typing (arities_env Σ kn md) [] cd.(cstr_type) (tSort s)) *
+      constructor_spine_shaped cd.(cstr_type)) body.(ind_ctors)).
   { pose proof (constructors := onConstructors valid). clear -constructors.
     induction constructors as [|cd us cds sortss formed rest ih]; [constructor|].
-    constructor; [|exact ih]. destruct (on_ctype formed) as [_ [s [typed _]]]. now exists s. }
+    constructor; [|exact ih]. destruct (on_ctype formed) as [_ [s [typed _]]]. split; [now exists s|].
+    rw (cstr_eq formed). unfold cstr_canonical.
+    apply constructor_spine_shaped_it_mkProd_or_LetIn, constructor_spine_shaped_it_mkProd_or_LetIn. exact I. }
   assert (inputs : ∥ All2 (direct_positive_constructor_input (arities_env Σ kn md)
     kn #|md.(ind_bodies)| #|md.(ind_params)| (abstract_ind_instance md)) body.(ind_ctors) datas ∥).
   { clear -typed same. induction same as [|cd data cds datas [encoded sorts] same ih]; [apply sq; constructor|].
     destruct (ih (TemplateDirectBlockPositivity.All_tl typed)) as [tail]. apply sq. constructor; [|exact tail].
-    split; [exact (TemplateDirectBlockPositivity.All_hd typed)|exact encoded]. }
+    split; [split; [exact (TemplateDirectBlockPositivity.All_hd typed).1|exact encoded]|exact (TemplateDirectBlockPositivity.All_hd typed).2]. }
   destruct inputs as [inputs].
   assert (positive : All (fun cd => positive_cstr (arities_env Σ kn md) kn md i [] cd.(cstr_type)) body.(ind_ctors)).
   { clear -ordinary wfAr.
@@ -102,7 +108,7 @@ Proof.
     constructor; [|exact ih]. eapply positive_cstr_red_impl; [|exact positive].
     intros Γ t u reduction. destruct Σ as [env universes]. eapply weakening_env_positivity_reduction;
       [exact wfAr|apply extends_add_global_decl|exact reduction]. }
-  pose proof (positivity := direct_block_positivity_complete wfAr hInj hHeads view kn md
+  pose proof (positivity := direct_block_positivity_complete wfAr hInj hHeads hNorm view kn md
     #|md.(ind_bodies)| #|md.(ind_params)| i _ _ inputs positive).
   unfold direct_finish_constructor_checks, direct_prepared_finish_constructor_checks.
   cbv beta iota zeta delta [TemplateDirectInductiveCheck.ninds TemplateDirectInductiveCheck.params TemplateDirectInductiveCheck.u
@@ -116,7 +122,7 @@ Context (valid_sort : sort -> bool)
   (sorts : forall s, valid_sort s = true <-> wf_sort (arities_env Σ kn md) s)
   guard (guarded : direct_recursive_guard_spec (Σ := arities_env Σ kn md) guard)
   (complete_guard : direct_recursive_guard_complete (Σ := arities_env Σ kn md) guard).
-Local Definition settings := TemplateStagedDirectCheck.staged_direct_settings wfAr hInj hHeads hNorm hComparison ds translated valid_sort sorts guard guarded complete_guard.
+Local Definition settings := TemplateStagedDirectCheckCompleteness.staged_direct_settings wfAr hInj hHeads hNorm hComparison ds translated valid_sort sorts guard guarded complete_guard.
 
 Theorem direct_inductive_body_complete i body raw
     (selected : nth_error md.(ind_bodies) i = Some body)

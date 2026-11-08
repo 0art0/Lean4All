@@ -18,7 +18,7 @@ From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
-From MetaRocq.SafeChecker Require Import TemplateDirectConstructorCheck TemplateDirectBlockConstructors.
+From MetaRocq.SafeChecker Require Import TemplateDirectConstructorCheck TemplateDirectBlockConstructors TemplateDirectDeclarationCheckCompleteness.
 Section Completeness.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (settings : direct_complete_settings Σ).
 Local Abbreviation declarations := settings.(direct_complete_declarations).
@@ -34,7 +34,7 @@ Local Abbreviation context_view := (direct_context_view declarations valid_insta
 Lemma direct_context_complete_sorts Γ Δ (typed : wf_local Σ (Γ ,,, Δ)) :
   exists ss, direct_context declarations universes valid_sort valid_instance guard
     (trans_local Γ) (trans_local Δ) ↦ Some ss /\
-    Forall2 (compare_sort Σ Conv) (map decl_sort Δ) ss.
+    Forall2 (fun s r => leq_sort Σ r s) (map decl_sort Δ) ss.
 Proof.
   induction Δ as [|[na b A s] Δ ih].
   - exists []. split; [apply hasdef_ret|constructor].
@@ -61,15 +61,15 @@ Lemma direct_named_constructor_complete_sorts kn i u params indices args xs s r 
   exists ss, direct_named_constructor declarations universes valid_sort valid_instance guard
       kn i u (trans_local params) (trans_local indices) raw ↦
     Some {| direct_constructor_checked := raw; direct_constructor_sorts := ss |} /\
-    Forall2 (compare_sort Σ Conv) (map decl_sort args) ss.
+    Forall2 (fun s r => leq_sort Σ r s) (map decl_sort args) ss.
 Proof.
   pose proof (args_view := proj1 (direct_context_complete settings params args wfargs)).
   destruct (direct_context_complete_sorts params args wfargs) as [ss [contexts same]].
-  assert (ready : All (direct_ready settings (params ,,, args)) xs).
+  assert (ready : All (fun a => {A & direct_ready_at settings (params ,,, args) a A}) xs).
   { clear -gcc settings inst.
     induction inst as [|na sort A a ts Δ ha tail ih|na sort b A ts Δ tail ih].
     - constructor.
-    - constructor; [exact (template_direct_infer_terms_complete settings ha)|exact ih].
+    - constructor; [exact (A; template_direct_terms_ready settings ha)|exact ih].
     - exact ih. }
   pose proof (indices_view := direct_ready_views settings ready).
   pose proof (type_view := direct_cast_view_typed_erasure settings typed).
@@ -125,7 +125,7 @@ Theorem direct_block_constructor_complete_sorts kn ninds i u params indices cd s
     kn ninds i u (trans_local params) (trans_local indices) (trans_constructor_body kn ninds #|params| u cd) ↦
     Some {| direct_constructor_checked := trans_constructor_body kn ninds #|params| u cd;
       direct_constructor_sorts := ss |} /\
-    Forall2 (compare_sort Σ Conv) (map decl_sort cd.(cstr_args)) ss.
+    Forall2 (fun s r => leq_sort Σ r s) (map decl_sort cd.(cstr_args)) ss.
 Proof.
   destruct (direct_named_constructor_complete_sorts settings kn i u params indices cd.(cstr_args)
     cd.(cstr_indices) s r (direct_named_constructor_erasure cd) wfargs wfindices inst
@@ -158,7 +158,7 @@ Theorem direct_block_constructors_complete_sorts kn ninds i u params indices s c
     kn ninds i u (trans_local params) (trans_local indices)
     (map (trans_constructor_body kn ninds #|params| u) cds) ↦ Some datas /\
     Forall2 (fun cd data => trans_constructor_body kn ninds #|params| u cd = data.(direct_constructor_checked) /\
-      Forall2 (compare_sort Σ Conv) (map decl_sort cd.(cstr_args)) data.(direct_constructor_sorts)) cds datas.
+      Forall2 (fun s r => leq_sort Σ r s) (map decl_sort cd.(cstr_args)) data.(direct_constructor_sorts)) cds datas.
 Proof.
   induction ready as [|cd cds [[[[wfargs inst] [r typed]] shape] arity] ready ih].
   - exists []. split; [apply hasdef_ret|constructor].

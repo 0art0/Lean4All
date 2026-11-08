@@ -14,6 +14,8 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionTw
   TemplateDirectCheckAcceptance TemplateEnvWalk TemplateBidirectional.
 From Partial Require Import Util Partial.
 From Stdlib Require Import ssreflect ssrbool.
+From MetaRocq.SafeChecker Require TemplateStagedDirectCheckCompleteness.
+From MetaRocq.SafeChecker Require Import TemplateDirectCheckAcceptanceHelpers.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 Set Default Goal Selector "!".
@@ -44,7 +46,7 @@ Theorem check_template_staged_block_constructors_complete kn ninds i u params in
     (map (trans_constructor_body kn ninds #|params| u) cds) certificate = Some datas /\
     map direct_constructor_checked datas = map (trans_constructor_body kn ninds #|params| u) cds.
 Proof.
-  pose (settings := TemplateStagedDirectCheck.staged_direct_settings wfΣ hInj hHeads hNorm hComparison
+  pose (settings := TemplateStagedDirectCheckCompleteness.staged_direct_settings wfΣ hInj hHeads hNorm hComparison
     ds translated valid_sort sorts guard sound_guard complete_guard).
   destruct (direct_block_constructors_complete settings kn ninds i u params indices s cds wfindices ready)
     as [datas [computed erased]].
