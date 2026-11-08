@@ -12,6 +12,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICGuard
  PCUICAnnotatedSpine PCUICTelescopeWf PCUICAnnotatedCumulTyping PCUICCumulativitySpec
  PCUICWfUniverses PCUICClosedTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICNormalSound PCUICComputationalNormalSound.
+From MetaRocq.PCUIC Require PCUICConversionBoundary.
+From MetaRocq.PCUIC.Conversion Require PCUICNormalCertificate.
 From MetaRocq.SafeChecker Require Import PCUICNestedPositivityMarkerRestoration
  PCUICNestedPositivityBinderTyping PCUICNestedPositivityAbsenceReduction PCUICNestedPositivityFreshness
  TemplateNestedPositivityAbstractionReflection PCUICPositivityTypedReduction PCUICPositivityStaged.
@@ -54,11 +56,16 @@ Inductive typed_abstract_nested_constructor (Σ:global_env_ext)(owner marker:ind
  nested_typed_nonproof Σ Γ t ->
  positivity_reduction Σ Γ t next ->
  typed_abstract_nested_constructor Σ owner marker u nrec parameters Γ next output ->
- typed_abstract_nested_constructor Σ owner marker u nrec parameters Γ t output.
+ typed_abstract_nested_constructor Σ owner marker u nrec parameters Γ t output
+| tanc_up parameters Γ s s' A A':
+ nested_typed_nonproof Σ Γ(tUp s s' A) ->
+ typed_abstract_nested_constructor Σ owner marker u nrec parameters Γ A A' ->
+ typed_abstract_nested_constructor Σ owner marker u nrec parameters Γ(tUp s s' A)(tUp s s' A').
 End Specification.
 Section Restoration.
 Context {cf:checker_flags}{gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}{gcc:GuardCheckerCorrect}
- {Σ:global_env_ext}(wfΣ:wf Σ)(hInj:Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ).
+ {Σ:global_env_ext}(wfΣ:wf Σ)(hInj:Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
+ (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ).
 (** The shared specification is independent of the environment induction's
     auxiliary typing predicate. Reflexive comparisons encode the same typing
     evidence as the concrete PCUIC nonproof witness. *)
@@ -87,7 +94,8 @@ Proof.
    parameters Γ ind inst args outputs nonproof foreign children|
    parameters Γ na sa sb A B A' B' nonproof domain codomain|
    parameters Γ na sa sb A B b A' b' nonproof domain body|
-   parameters Γ t next output nonproof reduced rest].
+   parameters Γ t next output nonproof reduced rest|
+   parameters Γ s s' A A' nonproof inner].
  - now apply canc_closed.
  - apply canc_recursive;[now apply nested_typed_nonproof_to_comparison|exact uniform|exact absent].
  - apply canc_inductive;[now apply nested_typed_nonproof_to_comparison|exact foreign|].
@@ -96,6 +104,7 @@ Proof.
  - apply canc_product;[now apply nested_typed_nonproof_to_comparison|eapply transport|eapply transport];eassumption.
  - apply canc_lambda;[now apply nested_typed_nonproof_to_comparison|eapply transport|eapply transport];eassumption.
  - eapply canc_reduction;[now apply nested_typed_nonproof_to_comparison|exact reduced|eapply transport;exact rest].
+ - apply canc_up;[now apply nested_typed_nonproof_to_comparison|eapply transport;exact inner].
 Qed.
 Theorem nested_common_abstraction_to_typed owner marker u nrec:
  forall parameters Γ source output,
@@ -108,7 +117,8 @@ Proof.
    parameters Γ ind inst args outputs nonproof foreign children|
    parameters Γ na sa sb A B A' B' nonproof domain codomain|
    parameters Γ na sa sb A B b A' b' nonproof domain body|
-   parameters Γ t next output nonproof reduced rest].
+   parameters Γ t next output nonproof reduced rest|
+   parameters Γ s s' A A' nonproof inner].
  - now apply tanc_closed.
  - apply tanc_recursive;[now apply nested_comparison_nonproof_to_typed|exact uniform|exact absent].
  - apply tanc_inductive;[now apply nested_comparison_nonproof_to_typed|exact foreign|].
@@ -117,6 +127,7 @@ Proof.
  - apply tanc_product;[now apply nested_comparison_nonproof_to_typed|eapply transport|eapply transport];eassumption.
  - apply tanc_lambda;[now apply nested_comparison_nonproof_to_typed|eapply transport|eapply transport];eassumption.
  - eapply tanc_reduction;[now apply nested_comparison_nonproof_to_typed|exact reduced|eapply transport;exact rest].
+ - apply tanc_up;[now apply nested_comparison_nonproof_to_typed|eapply transport;exact inner].
 Qed.
 Lemma nested_typed_uniform_arguments_conversion Γ nrec args parameters
  (uniform:nested_typed_uniform_parameters Σ Γ(firstn nrec args)parameters):
@@ -146,7 +157,8 @@ Proof.
  |parameters Γ ind inst args outputs nonproof foreign fields
  |parameters Γ na sa sb A B A' B' nonproof domain body
  |parameters Γ na sa sb A B b A' b' nonproof domain body
- |parameters Γ t next output nonproof reduction rest].
+ |parameters Γ t next output nonproof reduction rest
+ |parameters Γ s s' A A' nonproof inner].
  - rw (nested_restore_marker_absent marker owner t parameters missing). now apply cumul_Refl.
  - cbn[nested_restore_marker]. rw eqb_refl.
    assert(arguments:All(no_ind_occ marker.(inductive_mind))args).
@@ -156,13 +168,13 @@ Proof.
      apply map_ext_in. intros arg member.
      destruct(All_In _ _ _ member (All_skipn (n:=nrec) arguments))as[free].
      now apply nested_restore_marker_absent. }
-   rw unchanged. eapply(nested_inductive_arguments_conversion wfΣ hInj hHeads);[exact typed|].
+   rw unchanged. eapply(nested_inductive_arguments_conversion wfΣ hInj hHeads hNorm);[exact typed|].
    now apply nested_typed_uniform_arguments_conversion.
  - cbn[nested_restore_marker].
    assert(different:ind<>marker).
    { intro same;subst ind. cbn in missing. rw eqb_refl in missing. discriminate. }
    destruct(eqb_specT ind marker);[contradiction|].
-   eapply(nested_inductive_arguments_conversion wfΣ hInj hHeads);[exact typed|].
+   eapply(nested_inductive_arguments_conversion wfΣ hInj hHeads hNorm);[exact typed|].
    cbn in missing. apply andb_and in missing as [_ free]. apply forallb_All in free.
    clear typed nonproof foreign different n. revert free.
    induction fields as[|arg out args outputs child children ih];intro free;cbn;[constructor|].
@@ -194,11 +206,19 @@ Proof.
      - exact(typing_wf_sort wfΣ cod_typed).
      - now apply cumul_Refl. }
    exact(conversion_retype wfΣ compared typed).
- - pose proof(positivity_reduction_typing wfΣ hInj hHeads _ _ _ reduction _ typed)as next_typed.
+ - pose proof(positivity_reduction_typing wfΣ hInj hHeads hNorm _ _ _ reduction _ typed)as next_typed.
    pose proof(nested_no_ind_occ_reduction wfΣ marker.(inductive_mind) fresh _ _ _ reduction missing)as next_missing.
    pose proof(restore _ _ _ _ rest _ next_typed next_missing)as compared.
    eapply cumul_Trans;[exact(typing_closed_context typed)| |exact compared].
-   exact(nested_head_reduction_comparison wfΣ hInj hHeads _ _ _ reduction _ typed).
+   exact(nested_head_reduction_comparison wfΣ hInj hHeads hNorm _ _ _ reduction _ typed).
+ - cbn in missing. cbn[nested_restore_marker].
+   destruct(PCUICConversionBoundary.inversion_tUp typed) as [A_typed [wf_target order]].
+   pose proof(restore _ _ _ _ inner _ A_typed missing) as cA.
+   assert(compared:cumulSpec0 typing Σ Γ Conv(tUp s s' A)
+     (tUp s s'(nested_restore_marker marker owner parameters A'))(tSort s')).
+   { eapply cumul_Up; first [exact(typing_wf_sort wfΣ A_typed)|exact wf_target
+       |apply compare_sort_refl|exact order|exact cA]. }
+   exact(conversion_retype wfΣ compared typed).
 Qed.
 
 Corollary nested_fresh_typed_abstraction_restoration owner marker u nrec parameters Γ source output T
