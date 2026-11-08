@@ -12,7 +12,10 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalForms PCUICNormalRenami
  PCUICNormalCertificate PCUICNormalComplete PCUICNormalInjectivity.
 From MetaRocq.SafeChecker Require Import PCUICNestedPositivityNormalizationOrder
  TemplateNestedPositivityNormalization TemplateNestedPositivityHeadNormalization
- PCUICNestedPositivitySourceTyping.
+ PCUICNestedPositivitySourceTyping PCUICNestedPositivityTypedAbstraction.
+From MetaRocq.SafeChecker Require PCUICNestedPositivityTypedSourceNormalization PCUICPositivityTypedReduction.
+From MetaRocq.PCUIC Require PCUICAnnotatedSpine PCUICTelescopeWf PCUICConversionBoundary.
+From MetaRocq.PCUIC.Conversion Require PCUICNormalComparisonInduction.
 From Stdlib Require Import ssreflect ssrbool Lia Wellfounded.Inclusion.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Local Open Scope type_scope.
@@ -26,11 +29,13 @@ Inductive nested_type_descent (Σ:global_env_ext) : (context*term)->(context*ter
 | ntd_product_body Γ na sa sb A B:
  nested_type_descent Σ(vass na sa A::Γ,B)(Γ,tProd na sa sb A B)
 | ntd_reduction Γ t u: positivity_step Σ Γ t u ->
- nested_type_descent Σ(Γ,u)(Γ,t).
+ nested_type_descent Σ(Γ,u)(Γ,t)
+| ntd_up Γ s s' A:
+ nested_type_descent Σ(Γ,A)(Γ,tUp s s' A).
 Derive Signature for nested_type_descent.
 Lemma nested_type_descent_source Σ child parent:
  nested_type_descent Σ child parent -> nested_source_descent Σ child parent.
-Proof. destruct 1;constructor;assumption. Qed.
+Proof. destruct 1;[apply nsd_product_domain|apply nsd_product_body|apply nsd_reduction;assumption|apply nsd_up]. Qed.
 End TypeDescent.
 Section Normalization.
 Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
@@ -52,32 +57,33 @@ Proof.
  eapply PCUICNormalComplete.deep_normal_sort_type;[exact valid|].
  exact(nested_normal_reduct valid injectivity neutral_heads normalization _ _ _ _ _ _ _ term_normal step).
 Qed.
-Theorem nested_type_normal_accessible Γ t n s (normal:C.deep_type Σ Γ t n s):
- Acc(nested_type_descent Σ)(Γ,t).
+(** A sorted type stays sorted along the type descent, so its type
+    descent is part of the typed source descent. *)
+Lemma nested_type_descent_sorted Γ t s Δ child
+ (typed:typing Σ Γ t(tSort s))(edge:nested_type_descent Σ(Δ,child)(Γ,t)):
+ ∥∑ s',typing Σ Δ child(tSort s')∥.
 Proof.
- remember(PCUICNestedPositivityNormalizationOrder.nf_core_size n)as bound eqn:rank.
- revert Γ t n s normal rank.
- induction bound using lt_wf_ind. intros Γ t n s normal rank.
- pose proof(nested_type_head_accessible _ _ _ _ normal)as head.
- revert n s normal rank.
- induction head as[t children ih]. intros n s normal rank.
- constructor. intros[Δ child]edge. depelim edge.
- - destruct(nested_product_normal_children valid injectivity normalization _ _ _ _ _ _ _ _ normal)
-     as[nA[nB[domain[codomain[smaller _]]]]].
-   eapply(H(PCUICNestedPositivityNormalizationOrder.nf_core_size nA));[lia|exact domain|reflexivity].
- - destruct(nested_product_normal_children valid injectivity normalization _ _ _ _ _ _ _ _ normal)
-     as[nA[nB[domain[codomain[_ smaller]]]]].
-   eapply(H(PCUICNestedPositivityNormalizationOrder.nf_core_size nB));[lia|exact codomain|reflexivity].
- - match goal with step:positivity_step _ _ _ _ |- _ =>
-     destruct(nested_type_reduct_rank _ _ _ _ _ normal step)as[m[next same]];
-     exact(ih _ (sq step) m s next(ltac:(lia))) end.
+ depelim edge.
+ - apply sq. eexists. exact(unlift_TypUniv(PCUICAnnotatedSpine.annotated_prod_decl typed)).
+ - apply sq. eexists. exact(PCUICTelescopeWf.inversion_Prod_codom typed).
+ - apply sq. eexists. exact(PCUICPositivityTypedReduction.positivity_step_typing valid injectivity neutral_heads normalization _ _ _ ltac:(eassumption) _ typed).1.
+ - apply sq. eexists. exact(PCUICConversionBoundary.inversion_tUp typed).1.
 Qed.
-Theorem nested_sorted_type_accessible Γ t s (typed:typing Σ Γ t(tSort s)):
+Theorem nested_sorted_type_accessible(comparison:PCUICNormalComparisonInduction.DeclarativeComparisonInjectivity Σ) Γ t s
+ (typed:typing Σ Γ t(tSort s)):
  Acc(nested_type_descent Σ)(Γ,t).
 Proof.
- destruct(@C.deep_type_normalization_in _ _ Σ normalization Γ t(tSort s)(Sort.super s)
-   typed(type_Sort Σ Γ s(typing_wf_local typed)(typing_wf_sort valid typed)))as[nS[n normal]].
- exact(nested_type_normal_accessible _ _ _ _(PCUICNormalComplete.deep_normal_sort_type valid normal)).
+ pose proof(PCUICNestedPositivityTypedSourceNormalization.nested_typed_source_accessible
+   valid injectivity normalization comparison _ _ _ typed) as accessible.
+ remember(Γ,t) as state eqn:same. revert Γ t s typed same.
+ induction accessible as [state _ ih]. intros Γ t s typed same. subst state.
+ constructor. intros [Δ child] edge.
+ destruct(nested_type_descent_sorted _ _ _ _ _ typed edge) as [[s' child_typed]].
+ eapply ih; [|exact child_typed|reflexivity].
+ split; [exact(nested_type_descent_source _ _ _ edge)|].
+ apply sq. exists(tSort s),(Sort.super s). split; [split; [exact typed|]|].
+ - exact(type_Sort Σ Γ s(typing_wf_local typed)(typing_wf_sort valid typed)).
+ - destruct s; cbn; discriminate.
 Qed.
 End Normalization.
 

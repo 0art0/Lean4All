@@ -6,6 +6,7 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification.
+From MetaRocq.PCUIC.Conversion Require PCUICNormalComparisonInduction.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormalInjectivity.
 From MetaRocq.SafeChecker Require Import PCUICNestedPositivityConstructorShape
  PCUICNestedPositivityTypeNormalization
@@ -25,7 +26,8 @@ Proof. intro shape. induction shape in k|-*;cbn;try reflexivity. now rw IHshape.
 Section Accessibility.
 Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(valid:wf Σ)(injectivity:Property1 Σ)(neutral_heads:DeclarativeNeutralInjectivity Σ)
- (normalization:TypingCertificates.DeepNormalizationIn Σ).
+ (normalization:TypingCertificates.DeepNormalizationIn Σ)
+ (comparison:PCUICNormalComparisonInduction.DeclarativeComparisonInjectivity Σ).
 Theorem nested_constructor_type_accessible ind Γ t T
  (shape:nested_constructor_telescope ind t)(typed:typing Σ Γ t T):
  Acc(nested_type_descent Σ)(Γ,t).
