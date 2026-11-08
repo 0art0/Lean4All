@@ -134,6 +134,7 @@ Context {cf:checker_flags}{gc:GuardChecker} {pc : PositivityCriterion} {pst : Po
  {Σ:global_env_ext}(wfΣ:wf Σ)
  (hInj:forall universes, ∥ Property1(Σ.1,universes) ∥)
  (hHeads:forall universes, ∥ DeclarativeNeutralInjectivity(Σ.1,universes) ∥)
+ (hNorm:forall universes,∥ PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn(Σ.1,universes) ∥)
  {declarations:Ast.Env.global_declarations}
  (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some declarations)
  (kn:kername)(md:mutual_inductive_body).
@@ -202,7 +203,7 @@ Proof.
    pose proof(positive (mkInd selected 0) missing different eq_refl (All_impl distinct (fun _ h=>box h))
      (All_impl actuals (fun _ h=>box h)) (All_impl original_sources (fun _ h=>box h))) as fields.
    apply sq. exists nrec. split; [exact candidate|].
-   destruct(nested_opening_payload_trans wfΣ hInj hHeads translated name u args container body rawmd rawbody
+   destruct(nested_opening_payload_trans wfΣ hInj hHeads hNorm translated name u args container body rawmd rawbody
        (mkInd selected 0) nrec
        (fun abstracted=>nested_positive_container Σ kn md ((mkInd selected 0,u)::heads) Γ (mkInd selected 0) u
           (nested_constructor_instance u(firstn container.(ind_npars) args) abstracted))
