@@ -56,7 +56,8 @@ Proof.
  |parameters Γ ind inst arguments outputs foreign fields
  |parameters Γ na sa sb A B Aout Bout domain body
  |parameters Γ na sa sb A B b Aout bout domain body
- |parameters Γ t middle output reduction rest];try discriminate heads.
+ |parameters Γ t middle output reduction rest
+ |parameters Γ s s' A A' inner];try discriminate heads.
  - reflexivity.
  - change(positivity_reduction Σ Γ t middle)in reduction.
    destruct reduction as[t|t next middle step steps].
@@ -97,6 +98,7 @@ Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(valid:wf Σ)name md(fresh:lookup_env Σ name=None)
  (staged:wf(arities_env Σ name md))(injectivity:Property1(arities_env Σ name md))
  (neutral_heads:DeclarativeNeutralInjectivity(arities_env Σ name md))
+ (staged_normalization:PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn(arities_env Σ name md))
  (completed:global_env_ext)(wfCompleted:wf completed)(extension:extends Σ.1 completed.1).
 Theorem nested_original_parameter_spine_reduction marker u nrec parameters Γ source output T
  offset index instance actual parameter Δ args
@@ -112,7 +114,7 @@ Theorem nested_original_parameter_spine_reduction marker u nrec parameters Γ so
      (map(map_annot_k(subst(List.rev actual))offset)(map(subst_instance instance)args))).
 Proof.
  destruct(nested_original_abstraction_reduction valid name md fresh staged marker u nrec
-   injectivity neutral_heads Γ source _ steps parameters output abstraction T typed)
+   injectivity neutral_heads staged_normalization Γ source _ steps parameters output abstraction T typed)
    as[result[reduces residual]].
  pose proof(nested_abstraction_parameter_spine_inv _ _ _ _ _ _ _ _ _ residual
    _ _ eq_refl)as same. subst result.
@@ -155,6 +157,7 @@ Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(valid:wf Σ)name md(fresh:lookup_env Σ name=None)
  (staged:wf(arities_env Σ name md))(injectivity:Property1(arities_env Σ name md))
  (neutral_heads:DeclarativeNeutralInjectivity(arities_env Σ name md))
+ (staged_normalization:PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn(arities_env Σ name md))
  (completed:global_env_ext)(wfCompleted:wf completed)(extension:extends Σ.1 completed.1)
  (completed_injectivity:Property1 completed)
  (normalization:TypingCertificates.DeepNormalizationIn completed)
@@ -189,10 +192,10 @@ Theorem nested_original_converted_parameter_spine_descent
    (mkApps(lift0 offset parameter)
      (map(map_annot_k(subst(List.rev(firstn count actual)))offset)
        (map(subst_instance instance)args))) *
- nested_term_below(Σ:=completed)Ξ target(nf_size n).
+ nested_term_below(Σ:=completed)Ξ target(PCUICNestedPositivityNormalizationOrder.nf_core_size n).
 Proof.
  split.
- - exact(nested_original_parameter_spine_reduction valid name md fresh staged injectivity neutral_heads
+ - exact(nested_original_parameter_spine_reduction valid name md fresh staged injectivity neutral_heads staged_normalization
      completed wfCompleted extension marker u nrec parameters Γ source output T
      offset index instance(firstn count actual)parameter Δ args abstraction typed steps selected).
  - eapply nested_parameter_residual_below;
@@ -233,10 +236,10 @@ Theorem nested_original_fresh_parameter_application_descent
    (subst(List.rev(firstn count actual))offset(subst_instance instance output))
    (tApp binder domain_sort codomain_sort(lift0 1 domain)(lift 1 1 codomain)
      (lift0 1(lift0 #|Ξ| parameter))(tRel 0)) *
- nested_term_below(Σ:=completed)Δ target(nf_size n).
+ nested_term_below(Σ:=completed)Δ target(PCUICNestedPositivityNormalizationOrder.nf_core_size n).
 Proof.
  split.
- - pose proof(nested_original_parameter_application_reduction valid name md fresh staged injectivity neutral_heads
+ - pose proof(nested_original_parameter_application_reduction valid name md fresh staged injectivity neutral_heads staged_normalization
      completed wfCompleted extension marker u nrec parameters Γ source output T
      offset index instance(firstn count actual)parameter
      ((rootΓ,,,Ξ),,vass binder domain_sort domain)na sa sb A B arg abstraction typed steps selected)as reduced.
