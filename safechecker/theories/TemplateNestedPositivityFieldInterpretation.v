@@ -24,6 +24,7 @@ Section Interpretation.
 Context {cf:checker_flags} {gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc:PCUICGuardSpecification.GuardCheckerCorrect}
  {Σ:global_env_ext} (wfΣ:wf Σ) (hInj:forall universes,∥ Property1(Σ.1,universes) ∥)
  (hHeads:forall universes,∥ DeclarativeNeutralInjectivity(Σ.1,universes) ∥)
+ (hNorm:forall universes,∥ PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn(Σ.1,universes) ∥)
  (declarations:Ast.Env.global_declarations)
  (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some declarations)
  (kn:kername) (md:mutual_inductive_body).
@@ -61,8 +62,9 @@ Proof.
  pose proof(nested_template_environment_view_universes Σ container.(ind_universes) declarations view) as source_view.
  destruct(hInj container.(ind_universes)) as [container_injectivity].
  destruct(hHeads container.(ind_universes)) as [container_heads].
+ destruct(hNorm container.(ind_universes)) as [container_normalization].
  destruct(nested_original_abstraction_raw_reflect (Σ:=(Σ.1,container.(ind_universes)))
-   wfΣ container_injectivity container_heads declarations source_view
+   wfΣ container_injectivity container_heads container_normalization declarations source_view
    name container body cd rawmd (mkInd marker 0) nrec raw_abstracted T block (eq_sym parameters) typed original)
    as [[abstracted [abstraction output]]].
  pose(target_signature:=nested_signature_add signature (mkInd marker 0) (ind_realargs body-nrec)).
@@ -112,13 +114,25 @@ Proof.
    intros Γ t signature length erased closed saturated valid active; subst depth.
    + apply sq,npa_closed. apply nested_field_absent; [exact closed|].
      unfold nested_template_absent in absent. apply andb_and in absent as [_ absent]. now rw erased.
-   + destruct(template_trans_product_inv _ _ _ _ erased) as [sa [sb [domain [codomain [[same domain_erased] body_erased]]]]]. subst t.
+   + destruct(template_trans_product_inv _ _ _ _ erased) as [sa [sb [domain [codomain [[same domain_erased] body_erased]]]]].
+     pose proof(nested_surface_core_closed _ _ closed) as closed_core.
+     pose proof(nested_surface_core_saturated _ _ saturated) as saturated_core.
+     rw same in closed_core saturated_core. clear closed saturated.
+     rename closed_core into closed, saturated_core into saturated.
+     cut(∥ nested_positive_argument Σ kn md heads Γ (source_surface_core t) ∥);
+       [intros [core]; exact(sq(nested_positive_argument_core _ _ _ _ _ core))|rw same].
      cbn[closedn] in closed. apply andb_and in closed as [domain_closed body_closed].
      cbn[nested_head_saturated] in saturated. apply andb_and in saturated as [domain_sat body_sat].
      destruct(nested_raw_argument_reflect _ _ _ body (Γ,,vass na sa domain) codomain signature eq_refl body_erased body_closed body_sat valid active) as [positive].
      apply sq. eapply npa_product; [|exact positive]. apply nested_field_absent; [exact domain_closed|].
      unfold nested_template_absent in absent. apply andb_and in absent as [_ absent]. now rw domain_erased.
-   + destruct(nested_trans_let_inv _ _ _ _ _ erased) as [sa [value [domain [bodyterm [cache [[[same value_erased] domain_erased] body_erased]]]]]]. subst t.
+   + destruct(nested_trans_let_inv _ _ _ _ _ (source_surface_core_not_lift t) (eq_trans (template_trans_source_surface_core t) erased)) as [sa [value [domain [bodyterm [cache [[[same value_erased] domain_erased] body_erased]]]]]].
+     pose proof(nested_surface_core_closed _ _ closed) as closed_core.
+     pose proof(nested_surface_core_saturated _ _ saturated) as saturated_core.
+     rw same in closed_core saturated_core. clear closed saturated.
+     rename closed_core into closed, saturated_core into saturated.
+     cut(∥ nested_positive_argument Σ kn md heads Γ (source_surface_core t) ∥);
+       [intros [core]; exact(sq(nested_positive_argument_core _ _ _ _ _ core))|rw same].
      destruct(nested_field_substitution_valid _ _ _ _ _ _ _ _ closed saturated) as [next_closed next_sat].
      assert(next_erased:trans(subst10 value bodyterm)=Ast.subst0 [b] B).
      { rw trans_subst body_erased. cbn. now rw value_erased. }
@@ -128,7 +142,13 @@ Proof.
      eapply nested_active_head_closed; [exact closed|now rw erased|exact different|exact absent].
    + rw -erased in shape,accepted.
      destruct(nested_recursive_field_readback _ _ _ _ _ _ _ _ _ valid saturated shape accepted)
-       as [body [actual [[[selected univ] same] arguments]]]. subst t u.
+       as [body [actual [[[selected univ] same] arguments]]]. subst u.
+     pose proof(nested_surface_core_closed _ _ closed) as closed_core.
+     pose proof(nested_surface_core_saturated _ _ saturated) as saturated_core.
+     rw same in closed_core saturated_core. clear closed saturated.
+     rename closed_core into closed, saturated_core into saturated.
+     cut(∥ nested_positive_argument Σ kn md heads Γ (source_surface_core t) ∥);
+       [intros [core]; exact(sq(nested_positive_argument_core _ _ _ _ _ core))|rw same].
      cbn[closedn] in closed. apply sq. eapply npa_recursive with(body:=body); [| |exact selected].
      * cbn[nested_head_saturated] in saturated. apply andb_and in saturated as [count _].
        assert(found:signature ind None=Some(ind_realargs body)).
@@ -139,15 +159,27 @@ Proof.
    + rw -erased in step.
      destruct(nested_positivity_reduct_reflect wfΣ translated signature (nested_symbolic_models valid) t Γ next saturated step)
        as [[result [reduces result_erased]]].
-     assert(result_closed:closedn #|Γ| result) by (eapply positivity_step_closed; eassumption).
-     assert(result_sat:nested_head_saturated signature result).
-     { eapply nested_head_saturated_step; [exact wfΣ|exact(nested_symbolic_models valid)|exact reduces|exact saturated]. }
+     apply pos_at_reduction in reduces.
+     pose proof(nested_surface_core_closed _ _ closed) as closed_core.
+     pose proof(nested_surface_core_saturated _ _ saturated) as saturated_core.
+     assert(result_closed:closedn #|Γ| result).
+     { clear -reduces closed_core. induction reduces; [exact closed_core|].
+       apply IHreduces. eapply positivity_step_closed; eassumption. }
+     assert(result_sat:nested_head_saturated signature result)
+       by exact(nested_head_saturated_reduction wfΣ signature (nested_symbolic_models valid) _ _ _ reduces saturated_core).
      destruct(nested_raw_argument_reflect _ _ _ rest Γ result signature eq_refl result_erased result_closed result_sat valid active) as [positive].
-     apply sq. eapply npa_reduction; [eapply pos_red_step; [exact reduces|apply pos_red_refl]|exact positive].
+     apply sq. apply nested_positive_argument_core. eapply npa_reduction; [exact reduces|exact positive].
    + rw -erased in shape.
      destruct(nested_foreign_field_readback wfΣ translated signature (nested_symbolic_models valid)
        kn #|Γ| t ind u args rawmd rawbody saturated shape lookup opening)
-       as [container [body [actual [[[[declared block] body_translated] same] arguments]]]]. subst t.
+       as [container [body [actual [[[[declared block] body_translated] same] arguments]]]].
+     pose proof(nested_surface_core_closed _ _ closed) as closed_core.
+     pose proof(nested_surface_core_saturated _ _ saturated) as saturated_core.
+     rw same in closed_core saturated_core. clear closed saturated.
+     rename closed_core into closed, saturated_core into saturated.
+     cut(∥ nested_positive_argument Σ kn md heads Γ (source_surface_core t) ∥);
+       [intros [core]; exact(sq(nested_positive_argument_core _ _ _ _ _ core))|rw same].
+     clear erased shape.
      destruct(nested_translated_block_data _ _ _ block) as [params [abstract_instance npars]].
      pose proof opening as opened. unfold nested_raw_open_valid in opened. cbn zeta in opened.
      apply andb_and in opened as [opened raw_closed]. apply andb_and in opened as [opened suffix].
@@ -241,7 +273,7 @@ Proof.
      eapply nested_positive_argument_one_marker with (container:=container) (body:=body) (nrec:=nrec) (selected:=marker);
        try eassumption; try reflexivity.
      * eapply All_impl; [exact head_fresh|]. intros h evidence. exact (box evidence).
-     * eapply All_impl; [exact argument_fresh|]. intros t evidence. exact (box evidence).
+     * eapply All_impl; [exact argument_fresh|]. intros a evidence. exact (box evidence).
  - destruct checked as
    [heads depth head u reduce raw args erased_head absent|
     heads depth head u reduce na A B domain body|
@@ -251,14 +283,15 @@ Proof.
    + rw -erased in erased_head.
      destruct(nested_telescope_conclusion_readback _ _ _ _ _ telescope erased_head) as [actual [same arguments]]. subst t.
      apply sq,npc_conclusion. apply nested_field_arguments_absent; [exact closed|now rw arguments].
-   + destruct(template_trans_product_inv _ _ _ _ erased) as [sa [sb [A' [B' [[same domain_erased] body_erased]]]]]. subst t.
+   + assert(plain:source_surface_core t=t) by (destruct telescope; reflexivity).
+     destruct(template_trans_product_inv _ _ _ _ erased) as [sa [sb [A' [B' [[same domain_erased] body_erased]]]]]. rw plain in same. subst t.
      cbn[closedn] in closed. apply andb_and in closed as [domain_closed body_closed].
      cbn[nested_head_saturated] in saturated. apply andb_and in saturated as [domain_sat body_sat].
      assert(body_shape:nested_constructor_telescope head B') by now inversion telescope.
      destruct(nested_raw_argument_reflect _ _ _ domain Γ A' signature eq_refl domain_erased domain_closed domain_sat valid active) as [domain_positive].
      destruct(nested_raw_container_reflect _ _ _ _ _ _ body (Γ,,vass na sa A') B' signature eq_refl body_erased body_closed body_sat valid active body_shape) as [body_positive].
      apply sq. now apply npc_product.
-   + destruct(nested_trans_let_inv _ _ _ _ _ erased) as [sa [value [A' [B' [cache [[[same value_erased] domain_erased] body_erased]]]]]]. subst t.
+   + destruct(nested_trans_let_inv t _ _ _ _ ltac:(destruct telescope; exact I) erased) as [sa [value [A' [B' [cache [[[same value_erased] domain_erased] body_erased]]]]]]. subst t.
      destruct(nested_field_substitution_valid _ _ _ _ _ _ _ _ closed saturated) as [next_closed next_sat].
      assert(next_erased:trans(subst10 value B')=Ast.subst0 [b] B).
      { rw trans_subst body_erased. cbn. now rw value_erased. }
@@ -269,12 +302,18 @@ Proof.
    + rw -erased in step.
      destruct(nested_positivity_reduct_reflect wfΣ translated signature (nested_symbolic_models valid) t Γ next saturated step)
        as [[result [reduces result_erased]]].
-     assert(result_closed:closedn #|Γ| result) by (eapply positivity_step_closed; eassumption).
-     assert(result_sat:nested_head_saturated signature result).
-     { eapply nested_head_saturated_step; [exact wfΣ|exact(nested_symbolic_models valid)|exact reduces|exact saturated]. }
-     assert(result_shape:nested_constructor_telescope head result) by (eapply nested_constructor_telescope_step; eassumption).
+     apply pos_at_reduction in reduces.
+     pose proof(nested_surface_core_closed _ _ closed) as closed_core.
+     pose proof(nested_surface_core_saturated _ _ saturated) as saturated_core.
+     assert(result_closed:closedn #|Γ| result).
+     { clear -reduces closed_core. induction reduces; [exact closed_core|].
+       apply IHreduces. eapply positivity_step_closed; eassumption. }
+     assert(result_sat:nested_head_saturated signature result)
+       by exact(nested_head_saturated_reduction wfΣ signature (nested_symbolic_models valid) _ _ _ reduces saturated_core).
+     assert(plain:source_surface_core t=t) by (destruct telescope; reflexivity). rw plain in reduces.
+     assert(result_shape:nested_constructor_telescope head result) by (eapply nested_constructor_telescope_reduction; eassumption).
      destruct(nested_raw_container_reflect _ _ _ _ _ _ rest Γ result signature eq_refl result_erased result_closed result_sat valid active result_shape) as [positive].
-     apply sq. eapply npc_reduction; [eapply pos_red_step; [exact reduces|apply pos_red_refl]|exact positive].
+     apply sq. eapply npc_reduction; [exact reduces|exact positive].
 Defined.
 Lemma nested_raw_constructor_reflect i heads depth head u reduce raw
  (checked:nested_raw_constructor declarations kn instance arities heads depth head u reduce raw) :
@@ -296,14 +335,15 @@ Proof.
  - rw -erased in erased_head.
    destruct(nested_telescope_conclusion_readback _ _ _ _ _ telescope erased_head) as [actual [same arguments]]. subst t.
    apply sq,npc_outer_conclusion. apply nested_field_arguments_absent; [exact closed|now rw arguments].
- - destruct(template_trans_product_inv _ _ _ _ erased) as [sa [sb [A' [B' [[same domain_erased] body_erased]]]]]. subst t.
+ - assert(plain:source_surface_core t=t) by (destruct telescope; reflexivity).
+     destruct(template_trans_product_inv _ _ _ _ erased) as [sa [sb [A' [B' [[same domain_erased] body_erased]]]]]. rw plain in same. subst t.
    cbn[closedn] in closed. apply andb_and in closed as [domain_closed body_closed].
    cbn[nested_head_saturated] in saturated. apply andb_and in saturated as [domain_sat body_sat].
    assert(body_shape:nested_constructor_telescope (mkInd kn i) B') by now inversion telescope.
    destruct(nested_raw_argument_reflect _ _ _ domain Γ A' signature eq_refl domain_erased domain_closed domain_sat valid All_nil) as [domain_positive].
    destruct(outer _ _ _ _ _ _ body eq_refl eq_refl eq_refl eq_refl (Γ,,vass na sa A') B' signature eq_refl body_erased body_closed body_sat valid body_shape) as [body_positive].
    apply sq. now apply npc_outer_product.
- - destruct(nested_trans_let_inv _ _ _ _ _ erased) as [sa [value [A' [B' [cache [[[same value_erased] domain_erased] body_erased]]]]]]. subst t.
+ - destruct(nested_trans_let_inv t _ _ _ _ ltac:(destruct telescope; exact I) erased) as [sa [value [A' [B' [cache [[[same value_erased] domain_erased] body_erased]]]]]]. subst t.
    destruct(nested_field_substitution_valid _ _ _ _ _ _ _ _ closed saturated) as [next_closed next_sat].
    assert(next_erased:trans(subst10 value B')=Ast.subst0 [b] B).
    { rw trans_subst body_erased. cbn. now rw value_erased. }
