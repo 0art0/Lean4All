@@ -14,6 +14,45 @@ From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 Import MRMonadNotation.
 Module NT := Ast.
 Module NP := PCUICAst.
+
+(** Universe unions retain the histories of both sortedness and nonemptiness
+    proofs. Normalizing quoted syntax repeats those histories throughout the
+    positivity certificates. For computed valid level lists, replace both
+    Boolean equality witnesses with [eq_refl]. The represented levels are
+    unchanged; the equalities below use decidable equality without a
+    proof-irrelevance axiom. *)
+Definition native_compact_false (b : bool) (p : b = false) : b = false :=
+ match b as b' return b' = false -> b' = false with
+ | true => fun q => q
+ | false => fun _ => eq_refl
+ end p.
+Definition native_compact_true (b : bool) (p : b = true) : b = true :=
+ match b as b' return b' = true -> b' = true with
+ | true => fun _ => eq_refl
+ | false => fun q => q
+ end p.
+Definition native_compact_levels (s : LevelExprSet.t) : LevelExprSet.t :=
+ {| LevelExprSet.this := LevelExprSet.this s;
+    LevelExprSet.is_ok := native_compact_true _ (LevelExprSet.is_ok s) |}.
+Lemma native_compact_levels_eq s : native_compact_levels s = s.
+Proof. apply LevelExprSet.eq_leibniz. intro x; reflexivity. Qed.
+Definition native_compact_universe (u : Universe.t) : Universe.t :=
+ {| Universe.t_set := native_compact_levels (Universe.t_set u);
+    Universe.t_ne := native_compact_false _ (Universe.t_ne u) |}.
+Lemma native_compact_universe_eq u : native_compact_universe u = u.
+Proof. apply Universe.eq_exprsets, native_compact_levels_eq. Qed.
+Definition native_compact_instance (u : Instance.t) := map native_compact_universe u.
+Lemma native_compact_instance_eq u : native_compact_instance u = u.
+Proof.
+ unfold native_compact_instance. induction u as [|u us IH]; cbn; [reflexivity|].
+ now rewrite native_compact_universe_eq, IH.
+Qed.
+Definition native_compact_sort (s : Sort.t) :=
+ match s with Sort.sType u => Sort.sType (native_compact_universe u) | _ => s end.
+
+Lemma native_compact_sort_eq s : native_compact_sort s = s.
+Proof. destruct s; cbn; try reflexivity. now rewrite native_compact_universe_eq. Qed.
+
 MetaRocq Run (p <- tmQuoteRecTransp (@PCUICTyping.typing) false ;; tmDefinition "native_typing_program" p).
 Definition native_env := native_typing_program.1.
 Definition native_owner := match native_typing_program.2 with NT.tInd i _ => i | _ => mkInd (MPfile [], "invalid") 0 end.
@@ -32,17 +71,17 @@ Fixpoint plain (t : NT.term) : NP.term :=
  match t with
  | NT.tRel n => NP.tRel n | NT.tVar n => NP.tVar n
  | NT.tEvar n args => NP.tEvar n (map plain args)
- | NT.tSort s => NP.tSort s | NT.tCast t _ _ => plain t
+ | NT.tSort s => NP.tSort (native_compact_sort s) | NT.tCast t _ _ => plain t
  | NT.tProd na A B => NP.tProd na witness_sort witness_sort (plain A) (plain B)
  | NT.tLambda na A b => NP.tLambda na witness_sort witness_sort (plain A) witness_type (plain b)
  | NT.tLetIn na b A t => NP.tLetIn na witness_sort (plain b) (plain A) (plain t) witness_type
- | NT.tApp (NT.tInd i u) args => NP.tInd i u (map plain args)
- | NT.tApp (NT.tConstruct i k u) args => NP.tConstruct i k u (map plain args)
+ | NT.tApp (NT.tInd i u) args => NP.tInd i (native_compact_instance u) (map plain args)
+ | NT.tApp (NT.tConstruct i k u) args => NP.tConstruct i k (native_compact_instance u) (map plain args)
  | NT.tApp f args => fold_left witness_app (map plain args) (plain f)
- | NT.tConst c u => NP.tConst c u | NT.tInd i u => NP.tInd i u []
- | NT.tConstruct i k u => NP.tConstruct i k u []
+ | NT.tConst c u => NP.tConst c (native_compact_instance u) | NT.tInd i u => NP.tInd i (native_compact_instance u) []
+ | NT.tConstruct i k u => NP.tConstruct i k (native_compact_instance u) []
  | NT.tCase ci p c bs => NP.tCase ci
-     {| NP.puinst := NT.puinst p; NP.pparams := map plain (NT.pparams p);
+     {| NP.puinst := native_compact_instance (NT.puinst p); NP.pparams := map plain (NT.pparams p);
         NP.pcontext := map witness_decl (NT.pcontext p); NP.preturn := plain (NT.preturn p);
         NP.pindices := match NT.pinvert p with Some xs => map plain xs | None => [] end;
         NP.psort := witness_sort |}
@@ -53,7 +92,7 @@ Fixpoint plain (t : NT.term) : NP.term :=
  | NT.tInt n => NP.tPrim (primInt; primIntModel n)
  | NT.tFloat n => NP.tPrim (primFloat; primFloatModel n)
  | NT.tString n => NP.tPrim (primString; primStringModel n)
- | NT.tArray u a d t => NP.tPrim (primArray; primArrayModel {| array_universe := u; array_value := map plain a; array_default := plain d; array_type := plain t |})
+ | NT.tArray u a d t => NP.tPrim (primArray; primArrayModel {| array_universe := native_compact_universe u; array_value := map plain a; array_default := plain d; array_type := plain t |})
  end.
 Fixpoint native_binders (ty : NT.term) : list PCUICEnvironment.context_decl :=
  match ty with
@@ -82,23 +121,24 @@ Fixpoint saturate (ds : list PCUICEnvironment.context_decl) (rho pending built :
    end
  end.
 Definition saturated_ind i u args :=
+ let u := native_compact_instance u in
  saturate (native_binders (subst_instance u (native_ind_type i))) [] args [] (NP.tInd i u).
 
 Fixpoint annotate (t : NT.term) : NP.term :=
  match t with
  | NT.tRel n => NP.tRel n | NT.tVar n => NP.tVar n
  | NT.tEvar n args => NP.tEvar n (map annotate args)
- | NT.tSort s => NP.tSort s | NT.tCast t _ _ => annotate t
+ | NT.tSort s => NP.tSort (native_compact_sort s) | NT.tCast t _ _ => annotate t
  | NT.tProd na A B => NP.tProd na witness_sort witness_sort (annotate A) (annotate B)
  | NT.tLambda na A b => NP.tLambda na witness_sort witness_sort (annotate A) witness_type (annotate b)
  | NT.tLetIn na b A t => NP.tLetIn na witness_sort (annotate b) (annotate A) (annotate t) witness_type
  | NT.tApp (NT.tInd i u) args => saturated_ind i u (map annotate args)
- | NT.tApp (NT.tConstruct i k u) args => NP.tConstruct i k u (map annotate args)
+ | NT.tApp (NT.tConstruct i k u) args => NP.tConstruct i k (native_compact_instance u) (map annotate args)
  | NT.tApp f args => fold_left witness_app (map annotate args) (annotate f)
- | NT.tConst c u => NP.tConst c u | NT.tInd i u => saturated_ind i u []
- | NT.tConstruct i k u => NP.tConstruct i k u []
+ | NT.tConst c u => NP.tConst c (native_compact_instance u) | NT.tInd i u => saturated_ind i u []
+ | NT.tConstruct i k u => NP.tConstruct i k (native_compact_instance u) []
  | NT.tCase ci p c bs => NP.tCase ci
-     {| NP.puinst := NT.puinst p; NP.pparams := map annotate (NT.pparams p);
+     {| NP.puinst := native_compact_instance (NT.puinst p); NP.pparams := map annotate (NT.pparams p);
         NP.pcontext := map witness_decl (NT.pcontext p); NP.preturn := annotate (NT.preturn p);
         NP.pindices := match NT.pinvert p with Some xs => map annotate xs | None => [] end;
         NP.psort := witness_sort |}
@@ -109,7 +149,7 @@ Fixpoint annotate (t : NT.term) : NP.term :=
  | NT.tInt n => NP.tPrim (primInt; primIntModel n)
  | NT.tFloat n => NP.tPrim (primFloat; primFloatModel n)
  | NT.tString n => NP.tPrim (primString; primStringModel n)
- | NT.tArray u a d t => NP.tPrim (primArray; primArrayModel {| array_universe := u; array_value := map annotate a; array_default := annotate d; array_type := annotate t |})
+ | NT.tArray u a d t => NP.tPrim (primArray; primArrayModel {| array_universe := native_compact_universe u; array_value := map annotate a; array_default := annotate d; array_type := annotate t |})
  end.
 Module NEP := NP.PCUICEnvironment.
 Definition annotate_decl (d : NT.Env.context_decl) : NEP.context_decl :=
@@ -139,7 +179,7 @@ Definition annotate_constructor kn ninds npars u (cd : NT.Env.constructor_body) 
     NEP.cstr_arity := named.(NT.Env.cstr_arity) |}.
 Definition annotate_body kn ninds npars u (b : NT.Env.one_inductive_body) : NEP.one_inductive_body :=
  {| NEP.ind_name := b.(NT.Env.ind_name); NEP.ind_indices := map annotate_decl b.(NT.Env.ind_indices);
-    NEP.ind_sort := b.(NT.Env.ind_sort); NEP.ind_type := annotate b.(NT.Env.ind_type);
+    NEP.ind_sort := native_compact_sort b.(NT.Env.ind_sort); NEP.ind_type := annotate b.(NT.Env.ind_type);
     NEP.ind_type_sort := witness_sort; NEP.ind_kelim := Some b.(NT.Env.ind_kelim);
     NEP.ind_ctors := map (annotate_constructor kn ninds npars u) b.(NT.Env.ind_ctors);
     NEP.ind_projs := []; NEP.ind_relevance := b.(NT.Env.ind_relevance) |}.

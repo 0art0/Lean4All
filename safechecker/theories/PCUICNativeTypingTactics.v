@@ -1,3 +1,4 @@
+From MetaRocq.SafeChecker Require Import PCUICNativeTypingCompact.
 (* Distributed under the terms of the MIT license. *)
 
 (** * PCUICNativeTypingPositivityTactics *)
@@ -183,7 +184,7 @@ Ltac witness_abstract_slow :=
 (** The structural checker proves original uniformity and every transformed
     field by its soundness theorem. Aliases use explicit reduction witnesses. *)
 Ltac witness_abstract ::=
- first [solve [eapply checked_native_abstraction_sound; vm_compute; reflexivity]
+ first [solve [eapply checked_native_compact_abstraction_sound; lazy; reflexivity]
        |witness_abstract_slow].
 Ltac witness_lookup := first
  [apply native_cached_lookup; vm_compute; reflexivity
@@ -195,7 +196,7 @@ Ltac witness_abs_fields :=
  | |- All _ [] => constructor
  | |- All _ (_ :: _) => constructor;
    [lazymatch goal with |- {a : _ & (abstract_nested_constructor ?e ?o ?m ?u ?n ?ps ?ctx ?src a * _)%type} =>
-      let output := eval vm_compute in (checked_native_abstraction o m u n src ps) in
+      let output := eval lazy in (checked_native_compact_abstraction o m u n src ps) in
       lazymatch output with Some ?t => exists t | None => eexists end
     end;
     split; [witness_abstract|witness_positive]
@@ -205,6 +206,11 @@ Ltac witness_local_model :=
  lazymatch goal with |- nested_positive_argument ?env ?owner ?md ?heads ?ctx (NP.tInd ?ind ?inst ?args) =>
  let found := eval lazy in (PCUICAst.lookup_inductive env ind) in
  lazymatch found with Some (?container, ?body) =>
+ (* Keep the looked-up records shared across the premises and subsequent
+    nested openings instead of embedding their full syntax at each use. *)
+ let c := fresh "source_container" in pose (c := container);
+ let b := fresh "source_body" in pose (b := body);
+ let container := constr:(c) in let body := constr:(b) in
  let count := eval vm_compute in (recursive_prefix owner (firstn container.(NEP.ind_npars) args)) in
  eapply (npa_nested env owner md heads ctx ind inst args container body count);
  [ apply PCUICTyping.declared_inductive_from_gen; apply NP.lookup_inductive_declared_gen; witness_lookup
@@ -275,26 +281,56 @@ Ltac witness_normalize :=
  | |- nested_positive_container ?env ?owner ?md ?heads ?ctx ?marker ?u ?t =>
     let t0 := eval vm_compute in t in change (nested_positive_container env owner md heads ctx marker u t0)
  end.
-(** A nested opening extends the context by the container's nonuniform
-    parameters ([nested_open_context]); evaluate that extension once so the
-    later binder and capture computations see a literal context. *)
+(** Prepare the context lazily at each nested opening, before traversing the
+    universe invariant-proof histories being discarded. The equality transports
+    retain the original certificate statement.
+
+    Keep the prepared context behind a local definition. Ordinary binder steps
+    add declarations from the already compacted term; retain their shared tail
+    instead of expanding and compacting it again. A new [nested_open_context]
+    expression does not match this cache and is prepared afresh.
+
+    [native_shared_context] is a transparent identity used only as a tactic
+    marker. Skipping preparation changes neither the goal nor its premises;
+    an unrecognized context simply falls back to equality-proved compaction. *)
+Definition native_shared_context (ctx : PCUICEnvironment.context) := ctx.
+Ltac native_context_cached ctx :=
+ first [match goal with h := native_shared_context _ : _ |- _ => constr_eq h ctx end
+ | lazymatch ctx with
+   | native_shared_context _ => idtac
+   | _ :: ?tail => native_context_cached tail
+   end].
 Ltac witness_open_context :=
  lazymatch goal with
  | |- nested_positive_argument ?env ?owner ?md ?heads ?ctx ?t =>
-    lazymatch ctx with context [nested_open_context] =>
-      let c0 := eval vm_compute in ctx in change (nested_positive_argument env owner md heads c0 t)
-    | _ => idtac end
+   first [native_context_cached ctx |
+    let c0 := eval lazy in (native_compact_context ctx) in
+    first [change (nested_positive_argument env owner md heads c0 t)
+    | eapply (native_compact_context_goal (fun c => nested_positive_argument env owner md heads c t) ctx);
+      change (nested_positive_argument env owner md heads c0 t)];
+    let g := fresh "shared_context" in pose (g := native_shared_context c0);
+    change (nested_positive_argument env owner md heads g t)]
  | |- nested_positive_container ?env ?owner ?md ?heads ?ctx ?marker ?u ?t =>
-    lazymatch ctx with context [nested_open_context] =>
-      let c0 := eval vm_compute in ctx in change (nested_positive_container env owner md heads c0 marker u t)
-    | _ => idtac end
+   first [native_context_cached ctx |
+    let c0 := eval lazy in (native_compact_context ctx) in
+    first [change (nested_positive_container env owner md heads c0 marker u t)
+    | eapply (native_compact_context_goal (fun c => nested_positive_container env owner md heads c marker u t) ctx);
+      change (nested_positive_container env owner md heads c0 marker u t)];
+    let g := fresh "shared_context" in pose (g := native_shared_context c0);
+    change (nested_positive_container env owner md heads g marker u t)]
  end.
 Ltac witness_normalize ::= witness_open_context;
  lazymatch goal with
  | |- nested_positive_argument ?env ?owner ?md ?heads ?ctx ?t =>
-    let t0 := eval vm_compute in t in change (nested_positive_argument env owner md heads ctx t0)
+    let t0 := eval lazy in (native_compact_term t) in
+    first [change (nested_positive_argument env owner md heads ctx t0)
+    | eapply (native_compact_goal (fun x => nested_positive_argument env owner md heads ctx x) t);
+      change (nested_positive_argument env owner md heads ctx t0)]
  | |- nested_positive_container ?env ?owner ?md ?heads ?ctx ?marker ?u ?t =>
-    let t0 := eval vm_compute in t in change (nested_positive_container env owner md heads ctx marker u t0)
+    let t0 := eval lazy in (native_compact_term t) in
+    first [change (nested_positive_container env owner md heads ctx marker u t0)
+    | eapply (native_compact_goal (fun x => nested_positive_container env owner md heads ctx marker u x) t);
+      change (nested_positive_container env owner md heads ctx marker u t0)]
  end.
 Ltac witness_positive ::= witness_normalize; first [solve [apply npa_closed; no_block_compute]
  | apply npc_product; [witness_positive|witness_positive]
@@ -395,7 +431,7 @@ Ltac native_conversion_constructor_witness :=
  unfold native_conversion_constructor_certificate;
  let a := fresh "abstracted" in
  lazymatch goal with |- sigT (fun a => abstract_nested_constructor ?env ?owner ?mark ?u ?n ?ps ?ctx ?src a * _) =>
- let output := eval vm_compute in (checked_native_abstraction owner mark u n src ps) in
+ let output := eval lazy in (checked_native_compact_abstraction owner mark u n src ps) in
  lazymatch output with
  | Some ?dst => exists dst
  | None => eexists

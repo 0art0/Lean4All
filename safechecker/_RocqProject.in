@@ -137,6 +137,7 @@ theories/TemplateKernelViewTests.v
 theories/TemplateExportPipeline.v
 theories/TemplateExportPipelineTests.v
 theories/PCUICNativeTypingData.v
+theories/PCUICNativeTypingCompact.v
 theories/PCUICNativeTypingTactics.v
 theories/PCUICNativeTypingBasicPositivityTests.v
 theories/PCUICNativeTypingCasePositivityTests.v

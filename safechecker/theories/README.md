@@ -298,6 +298,76 @@ instantiation and inspect every instantiated field. `anc_lambda` permits the
 required syntactic abstraction underneath higher-order container parameters;
 it does not introduce a positivity rule accepting arbitrary lambdas.
 
+### Native positivity proof compilation
+
+`PCUICNativeTypingData.v` compacts the sortedness and nonemptiness witnesses in quoted
+universes before those universes are copied into annotated terms. A normalized
+`Universe.NES.union_obligation_1 u v` retains the previous universe records as
+arguments. Repeated annotation, instantiation and certificate construction can
+therefore carry a long history of otherwise irrelevant invariant proofs. The
+underlying `LevelExprSet.Raw.union_ok` similarly retains sortedness proofs.
+
+The largest Case certificate had 27,711 physically distinct term nodes but
+1,323,327,040 occurrences when shared subterms were counted repeatedly. One
+25,202-node universe payload appeared 23,003 times. Invariant compaction reduces this to
+372,713,351 expanded occurrences; sharing prepared contexts reduces it further to
+179,669,573. Both stages retain the same 42 nested openings.
+These are term-sharing statistics, not physically allocated proof-node counts.
+
+A small reproducer repeatedly unions one singleton universe with itself. After
+16 unions its normalized term has 37,224,456 expanded occurrences; compacting
+only nonemptiness leaves 4,456,431. Compacting both invariants after each union
+leaves 69, with the represented universe unchanged. This separates the growth
+from the positivity search itself.
+
+`native_compact_levels` preserves the underlying level list and replaces its
+computed sortedness witness with Boolean reflexivity. `native_compact_universe`
+also compacts the nonemptiness witness. `native_compact_levels_eq`,
+`native_compact_universe_eq`,
+`native_compact_instance_eq`, and `native_compact_sort_eq` prove equality with
+the original values, using decidable Boolean equality and no additional axiom.
+Compaction covers sorts, instances, arrays and declaration sorts in both the
+ordinary annotation and the annotation of eta-expansion domains. The native
+constructor readback checks and all positivity theorem statements remain intact.
+
+Universe substitution can rebuild these histories after initial annotation.
+`PCUICNativeTypingCompact.v` therefore also compacts intermediate terms and
+contexts and proves them equal to the originals. The witness tactics prepare
+these compact representations with lazy reduction, then transport the resulting
+certificates back to the original goals. Their abstraction checker similarly
+returns compact witnesses through a proved soundness wrapper. The positivity
+rules, constructor coverage and theorem statements are unchanged.
+
+Blanket VM/lazy replacements, explicit dependent constructors and batched
+reductions alone gave only a small whole-file improvement. Combining invariant
+compaction with lazy intermediate preparation avoids eagerly traversing the
+proof histories that are about to be discarded. Measurements and dependency provenance
+are recorded in [`native-typing-compilation.json`](../../tools/benchmarks/native-typing-compilation.json).
+The first optimization reduced the complete Case module from 2,055.050 seconds
+to 576.987 seconds (3.56× faster, including kernel checking). All five companion modules and
+the aggregate coverage theorem also passed; companion speedups were 3.15–3.62×.
+These are single local samples with the dependency-cache provenance recorded in
+the benchmark, not a fresh whole-repository build. Native readbacks and the 31
+extracted public environment checks passed as well.
+
+The follow-up tactic optimization keeps looked-up container declarations and
+prepared contexts in local definitions. Ordinary binder steps reuse the prepared
+context tail; nested openings prepare their changed context again. The transparent
+`native_shared_context` identity marks these local definitions for the tactic.
+Every premise is still proved, and the equality transports are unchanged.
+Sharing declarations alone was insufficient on the large Case certificate;
+retaining prepared context tails avoids repeatedly expanding and recompacting them.
+The source-matching follow-up rebuild took 354.984 seconds for Case: another
+1.63× speedup, or 5.79× against the original. All seven positivity modules passed;
+the five companion modules improved another 1.31–1.67× and the aggregate improved
+from 35.374 to 33.096 seconds. The benchmark retains both stages and their
+per-proof build/check timings. The final assumption audit still reports only the
+existing primitive string/int/float types. These are targeted builds using the
+same dependency cache described above.
+
+The read-only [`native_proof_shape.ml`](../../tools/benchmarks/native_proof_shape.ml)
+diagnostic reproduces the sharing counts on Rocq 9.4+alpha.
+
 ## Native annotation recovery
 
 
