@@ -42,8 +42,10 @@ Proof.
  destruct(nested_computation_reflect wfΣ translated signature models kn child parent edge Γ source depth erased saturated)
    as[[Δ[t[count[reduced[valid matched]]]]]].
  apply sq. exists Δ,t. split;[exact count|]. split;[exact matched|]. split;[exact valid|].
- eapply nested_represented_source_transition;[exact wfFull|exact assumptions| |exact represented].
- apply nrt_computation. eapply nested_source_descent_extension;eassumption.
+ eapply nested_represented_source_path;[exact wfFull|exact assumptions| |exact represented].
+ clear -reduced wfFull extends_prefix. induction reduced as[x y edge|x y z _ left _ right].
+ - apply rt_step. apply nrt_computation. eapply nested_source_descent_extension;eassumption.
+ - eapply rt_trans;eassumption.
 Qed.
 Theorem nested_represented_computation_path kn child parent
  (path:clos_refl_trans _ (nested_computation_descent declarations kn)child parent):
@@ -69,7 +71,7 @@ Proof.
  eapply nested_symbolic_type_computation_accessible;
    [exact wfΣ|exact translated|exact models| |exact depth|exact erased|exact saturated].
  eapply nested_type_accessibility_prefix;[exact wfFull|exact extends_prefix|].
- exact(nested_sorted_type_accessible wfFull injectivity (comparison_neutral_injectivity comparison) normalization _ _ _ typed).
+ exact(nested_sorted_type_accessible wfFull injectivity (comparison_neutral_injectivity comparison) normalization comparison _ _ _ typed).
 Qed.
 Context(prop_mode:use_sprop=false).
 Theorem nested_represented_computation_accessible kn q

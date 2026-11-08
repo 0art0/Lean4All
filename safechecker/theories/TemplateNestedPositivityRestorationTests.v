@@ -6,6 +6,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICNestedPositivityTests PCUICTyping PCUICGuardSpecification PCUICPositivityReduction.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity.
+From MetaRocq.PCUIC.Conversion Require PCUICNormalCertificate.
 From MetaRocq.SafeChecker Require Import PCUICNestedPositivityRestorationStack PCUICNestedPositivityRestorationAccessibility PCUICNestedPositivityRestorationReduction PCUICNestedPositivityRestorationComputation PCUICPositivitySkeleton PCUICNestedPositivityMarkerRestoration PCUICNestedPositivityRestorationSubstitution.
 From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
@@ -36,11 +37,14 @@ Lemma restoration_nontrivial_uniform {cf:checker_flags}(Σ:global_env_ext)Γ:
    (tInd restoration_owner [] [restoration_uniform_argument])(tInd restoration_marker [] []).
 Proof.
  eapply anc_recursive with(args:=[restoration_uniform_argument]);[|constructor;[constructor; reflexivity|constructor]].
- constructor;[|constructor]. eapply pos_red_step;[apply pos_zeta|]. cbn. apply pos_red_refl.
+ constructor;[|constructor]. exists(tRel 0). split;[|apply up_of_refl].
+ apply up_reduct_red. eapply pos_red_step;[apply pos_zeta|]. cbn. apply pos_red_refl.
 Qed.
 Lemma restoration_nontrivial_uniform_conversion {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(wfΣ:wf Σ)(hInj:Property1 Σ)(heads:DeclarativeNeutralInjectivity Σ)Γ T
+ (hNorm:PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ)
  (fresh:lookup_env Σ restoration_marker.(inductive_mind)=None)
+ (instance:nested_parameter_instance(Σ:=Σ)restoration_owner [] Γ [tRel 0])
  (typed:typing Σ Γ(tInd restoration_owner [] [restoration_uniform_argument])T):
  cumulSpec0 typing Σ Γ Conv(tInd restoration_owner [] [restoration_uniform_argument])
    (tInd restoration_owner [] [tRel 0])T.
@@ -48,7 +52,7 @@ Proof.
  change(cumulSpec0 typing Σ Γ Conv(tInd restoration_owner [] [restoration_uniform_argument])
   (nested_restore_marker restoration_marker restoration_owner [tRel 0](tInd restoration_marker [] []))T).
  eapply nested_fresh_abstraction_restoration;
-   [exact wfΣ|exact hInj|exact heads|exact fresh|apply restoration_nontrivial_uniform|exact typed].
+   [exact wfΣ|exact hInj|exact heads|exact hNorm|exact fresh|apply restoration_nontrivial_uniform|exact instance|exact typed].
 Qed.
 
 Definition restoration_parameters_with_let : context :=
@@ -97,7 +101,14 @@ Example restoration_marker_beta_simulation {cf:checker_flags}(Σ:global_env_ext)
     restoration_inserted_marker))next *
  (annotation_skeleton next=annotation_skeleton(nested_restore_marker restoration_marker restoration_owner []
    (subst0[restoration_inserted_marker]restoration_cache_body))).
-Proof. apply nested_restored_beta_step. Qed.
+Proof.
+ destruct(nested_restored_beta_step Σ restoration_marker restoration_owner [] Γ
+   restoration_name Sort.type0 Sort.type0 (tSort Sort.type0)(tSort Sort.type0)
+   restoration_name Sort.type0 Sort.type0(tSort Sort.type0)(tSort Sort.type0)
+   restoration_cache_body restoration_inserted_marker)as[next[st[_ erased]]].
+ exists next. split;[exact st|].
+ symmetry. exact(lift_erasure_skeleton _ _ erased).
+Qed.
 
 (** A constructor field definition aliases its preceding assumption. Both the
     match parameter and field argument contain the restored marker; branch

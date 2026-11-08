@@ -10,6 +10,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGlobalEnv
  PCUICGuardSpecification PCUICPrimitiveFree PCUICWeakeningEnv PCUICWeakeningEnvTyp PCUICAnnotatedSpine PCUICTelescopeWf.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICNormalComparisonInduction.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate PCUICToTemplateOccurrence.
+From MetaRocq.PCUIC.Conversion Require PCUICNormalCertificate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFoundations TemplateConversionTwoContexts
  TemplateNestedPositivityPrefixReflection TemplateNestedPositivityAbstractionReflection
  TemplateConversionEnvironmentModel TemplateConversionSimulations TemplateDirectPositivityReduction
@@ -28,12 +29,23 @@ Import TemplateConversionTranslation TemplateConversionEnvironment.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 
+Lemma nested_surface_core_no_ind_occ name t :
+ no_ind_occ name t -> no_ind_occ name (TemplateConversionReduction.source_surface_core t).
+Proof. induction t; cbn; auto. Qed.
+
 Section SourceProvenance.
 Context {cf:checker_flags} {gc:GuardChecker} {gcc:GuardCheckerCorrect}
  {Σ:global_env_ext} (valid:wf Σ) (injectivity:Property1 Σ)
- (heads:DeclarativeNeutralInjectivity Σ)
+ (heads:DeclarativeNeutralInjectivity Σ) (normalization:PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ)
  {declarations:Ast.Env.global_declarations} (view:template_positivity_view Σ declarations)
  (run:forall q,Partial.partial(template_split_response q)) (owner marker:inductive) (u:Instance.t) (nrec:nat).
+
+Lemma nested_provenance_core_typed Γ t T (typed:typing Σ Γ t T) :
+ ∑ U,typing Σ Γ(TemplateConversionReduction.source_surface_core t)U.
+Proof.
+ destruct t; try(exists T;exact typed).
+ destruct(source_surface_core_sorted typed)as[s1 h]. exact(tSort s1;h).
+Qed.
 
 (** Returning an annotated representative also permits the usual PCUIC
     occurrence/substitution lemmas to be used after parameter instantiation.
@@ -58,22 +70,25 @@ Proof.
    intros name missing different.
    exact(typing_undeclared_inductive_absent name Γ original T valid missing typed).
  - rw -erased in decomposed.
-   destruct(template_trans_inductive_inv valid injectivity typed decomposed)
-     as[inputs[shape arguments]]. subst original args.
+   destruct(template_trans_inductive_inv valid injectivity normalization typed decomposed)
+     as[inputs[shape arguments]]. subst args.
    apply sq. exists(tInd marker u(skipn nrec inputs)). split.
    + cbn[trans]. now rw skipn_map.
    + intros name missing different.
-     pose proof(typing_undeclared_inductive_absent name Γ _ T valid missing typed)as free.
-     cbn in free|-*. apply andb_and in free as[_ free]. apply andb_and;split.
+     pose proof(nested_surface_core_no_ind_occ name original
+       (typing_undeclared_inductive_absent name Γ _ T valid missing typed))as free.
+     rw shape in free. cbn in free|-*. apply andb_and in free as[_ free]. apply andb_and;split.
      * now apply ReflectEq.neqb.
      * now apply forallb_skipn.
  - rw -erased in decomposed.
-   destruct(template_trans_inductive_inv valid injectivity typed decomposed)
-     as[inputs[shape arguments]]. subst original.
-   pose proof(nested_inductive_arguments typed)as typed_inputs.
+   destruct(template_trans_inductive_inv valid injectivity normalization typed decomposed)
+     as[inputs[shape arguments]].
+   destruct(nested_provenance_core_typed Γ original T typed)as[Ucore core_typed].
+   rw shape in core_typed.
+   pose proof(nested_inductive_arguments core_typed)as typed_inputs.
    assert(mapped:∥∑ results, (map trans results=output) * (forall name, lookup_env Σ name=None -> name<>marker.(inductive_mind) ->
        forallb(no_ind_occ name)results)∥).
-   { clear typed erased decomposed.
+   { clear typed erased decomposed shape core_typed.
      revert inputs typed_inputs arguments. revert args output fields.
      fix list_reflect 3. intros args output fields.
      destruct fields as[|a b args output child children].
@@ -91,28 +106,36 @@ Proof.
    apply sq. exists(tInd ind v results). split.
    + cbn[trans]. now rw erased_results.
    + intros name missing different.
-     pose proof(typing_undeclared_inductive_absent name Γ _ T valid missing typed)as free.
-     cbn in free|-*. apply andb_and in free as[head _]. apply andb_and;split;auto.
+     pose proof(nested_surface_core_no_ind_occ name original
+       (typing_undeclared_inductive_absent name Γ _ T valid missing typed))as free.
+     rw shape in free. cbn in free|-*. apply andb_and in free as[head _]. apply andb_and;split;auto.
  - destruct(template_trans_product_inv _ _ _ _ erased)
-     as[sa[sb[A0[B0[[shape left]right]]]]]. subst original.
+     as[sa[sb[A0[B0[[shape left]right]]]]].
+   destruct(nested_provenance_core_typed Γ original T typed)as[Ucore core_typed].
+   rw shape in core_typed.
    destruct(reflect _ _ _ _ domain _ _ _
-     (unlift_TypUniv(annotated_prod_decl typed))left)as[[A1[erasedA freeA]]].
-   destruct(reflect _ _ _ _ body _ _ _(inversion_Prod_codom typed)right)as[[B1[erasedB freeB]]].
+     (unlift_TypUniv(annotated_prod_decl core_typed))left)as[[A1[erasedA freeA]]].
+   destruct(reflect _ _ _ _ body _ _ _(inversion_Prod_codom core_typed)right)as[[B1[erasedB freeB]]].
    apply sq. exists(tProd na sa sb A1 B1). split.
    + cbn[trans]. now rw erasedA erasedB.
    + intros name missing different. cbn. apply andb_and;split;auto.
- - destruct(nested_trans_lambda_inv _ _ _ _ erased)
-     as[sa[sb[A0[B0[b0[[shape left]right]]]]]]. subst original.
-   destruct(nested_lambda_inputs typed)as[domain_typed body_typed].
+ - destruct(nested_trans_lambda_inv(TemplateConversionReduction.source_surface_core original)_ _ _
+       (source_surface_core_not_lift original)(eq_trans(template_trans_source_surface_core original)erased))
+     as[sa[sb[A0[B0[b0[[shape left]right]]]]]].
+   destruct(nested_provenance_core_typed Γ original T typed)as[Ucore core_typed].
+   rw shape in core_typed.
+   destruct(nested_lambda_inputs core_typed)as[domain_typed body_typed].
    destruct(reflect _ _ _ _ domain _ _ _(unlift_TypUniv domain_typed)left)as[[A1[erasedA freeA]]].
    destruct(reflect _ _ _ _ body _ _ _ body_typed right)as[[b1[erasedB freeB]]].
    apply sq. exists(tLambda na sa sb A1 B0 b1). split.
    + cbn[trans]. now rw erasedA erasedB.
    + intros name missing different. cbn. apply andb_and;split;auto.
- - destruct(direct_positivity_reduct_sound valid injectivity view _ _ _ _ typed
-     ltac:(now rw erased))as[[next_term[reduced next_erased]]].
+ - destruct(nested_provenance_core_typed Γ original T typed)as[Ucore core_typed].
+   destruct(direct_positivity_reduct_sound valid injectivity normalization view _ _ _ _ core_typed
+     (typed_root_unlifted valid injectivity normalization core_typed(source_surface_core_not_lift original))
+     ltac:(now rw template_trans_source_surface_core erased))as[[next_term[reduced next_erased]]].
    exact(reflect _ _ _ _ rest _ _ _
-     (positivity_step_typing valid injectivity heads _ _ _ reduced _ typed).1 next_erased).
+     (positivity_step_typing valid injectivity heads normalization _ _ _ reduced _ core_typed).1 next_erased).
 Qed.
 End SourceProvenance.
 
@@ -141,13 +164,14 @@ Proof.
  destruct(All_nth_error _ _ _ _ _ sources(proj2 declared))as[T typed].
  destruct(kernel_injectivity assumptions(arities_env(prefix,md.(ind_universes))name md)staged)as[injectivity].
  destruct(kernel_comparison assumptions(arities_env(prefix,md.(ind_universes))name md)staged)as[comparison].
+ destruct(kernel_normalization assumptions(arities_env(prefix,md.(ind_universes))name md)staged)as[normalization].
  pose proof(template_completed_environment_view valid declarations translated)as view.
  pose proof(template_positivity_arities_view (prefix,md.(ind_universes)) name md staged declarations
    (template_positivity_prefix_view (prefix,md.(ind_universes)) Σ valid
      (strictly_extends_decls_extends_subrel _ _ extension) declarations view))as prefix_view.
  unfold nested_typed_constructor_abstraction in abstraction.
  destruct(nested_typed_abstraction_missing_name staged injectivity
-   (comparison_neutral_injectivity comparison) prefix_view _ _ _ _ _
+   (comparison_neutral_injectivity comparison) normalization prefix_view _ _ _ _ _
    _ _ _ _ abstraction _ _ _ typed
    (eq_sym(nested_constructor_source_trans name md body cd raw block)))as[[result[erased provenance]]].
  apply sq. exists prefix. split;[exact prefix_valid|]. split;[exact fresh|]. split;[exact extension|].

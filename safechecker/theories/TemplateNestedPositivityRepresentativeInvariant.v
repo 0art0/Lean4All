@@ -27,7 +27,7 @@ Definition nested_represented_source (state:context * term):Prop :=
  ∥∑ entries Γ representative T,
  All(fun entry=>lookup_env Σ entry.(restoration_marker_head).(inductive_mind)=None)entries *
  (typing Σ Γ representative T *
-  ((annotation_skeleton representative=annotation_skeleton(nested_restore_markers entries(snd state))) *
+  (lift_erasure(nested_restore_markers entries(snd state))representative *
    (#|Γ|=#|fst state|)))∥.
 
 (** Annotated computational calls and declared constructor openings. This relation
@@ -50,7 +50,7 @@ Inductive nested_representative_transition : (context * term)->(context * term)-
 Lemma nested_typed_source_represented Γ source T (typed:typing Σ Γ source T):
  nested_represented_source(Γ,source).
 Proof.
- apply sq. exists [],Γ,source,T. split;[constructor|]. split;[exact typed|now split].
+ apply sq. exists [],Γ,source,T. split;[constructor|]. split;[exact typed|split;[apply lift_erasure_refl|reflexivity]].
 Qed.
 Context(wfΣ:wf Σ)(assumptions:direct_kernel_assumptions).
 Theorem nested_represented_source_transition child parent
@@ -62,7 +62,8 @@ Proof.
  cbn in same,depth.
  - destruct(kernel_injectivity assumptions Σ wfΣ)as[injectivity].
    destruct(kernel_comparison assumptions Σ wfΣ)as[comparison].
-   destruct(nested_representative_source_descent wfΣ injectivity (comparison_neutral_injectivity comparison) entries Γ source Δ child
+   destruct(kernel_normalization assumptions Σ wfΣ)as[normalization].
+   destruct(nested_representative_source_descent wfΣ injectivity (comparison_neutral_injectivity comparison) normalization entries Γ source Δ child
      represented_context representative T edge older typed same depth)
     as[[entries'[Δ'[child'[U[names[child_typed[aligned count]]]]]]]].
    apply sq. exists entries',Δ',child',U. split;[exact names|]. split;[exact child_typed|now split].
@@ -99,7 +100,7 @@ Proof.
  destruct represented as[[entries[base[representative[T[older[typed[same depth]]]]]]]].
  pose proof(nested_declared_opening_type_accessible wfΣ assumptions entries name c md body cd
    marker nrec base u args representative T output older fresh marker_free declared typed same abstraction)as normal.
- eapply nested_type_accessibility_skeleton;[exact normal|reflexivity].
+ eapply nested_type_accessibility_erasure;[exact normal|apply lift_erasure_refl].
 Qed.
 Context(prop_mode:use_sprop=false).
 Theorem nested_represented_source_accessible state
@@ -110,7 +111,7 @@ Proof.
  destruct(kernel_normalization assumptions Σ wfΣ)as[normalization].
  destruct(kernel_comparison assumptions Σ wfΣ)as[comparison].
  apply(nested_restorations_accessibility wfΣ entries Γ source older).
- eapply nested_source_accessibility_skeleton;[|exact same].
+ eapply nested_source_accessibility_erasure;[|exact same].
  exact(nested_typed_prop_source_accessible wfΣ injectivity (comparison_neutral_injectivity comparison) normalization comparison prop_mode _ _ _ typed).
 Qed.
 Corollary nested_represented_path_source_accessible child parent

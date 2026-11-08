@@ -9,6 +9,9 @@ From MetaRocq.PCUIC Require Import PCUICNormalComparisonInduction.
     or universal termination theorem is asserted here. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
+From MetaRocq.SafeChecker Require TemplateConversionSimulations.
+From MetaRocq.SafeChecker Require TemplateNestedPositivityNormalization.
+From MetaRocq.PCUIC Require PCUICInduction.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification PCUICWeakeningEnv PCUICWeakeningEnvTyp PCUICNormalInjectivity.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateNestedPositivityRepresentedComputation
@@ -29,6 +32,23 @@ From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Import TemplateConversionTranslation TemplateConversionEnvironment.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
+(** Surface lifts are peeled by computational calls, so a represented source
+    also represents its surface core. *)
+Lemma nested_surface_core_represented {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
+ (Σ:global_env_ext)(wfΣ:wf Σ)(assumptions:direct_kernel_assumptions) Γ t :
+ nested_represented_source Σ(Γ,t) -> nested_represented_source Σ(Γ,TemplateConversionSimulations.TemplateConversionReduction.source_surface_core t).
+Proof.
+ induction t using PCUICInduction.term_forall_list_ind;intros represented;cbn;try exact represented.
+ match goal with IH:nested_represented_source _ _ -> _ |- _ => apply IH end.
+ eapply nested_represented_source_transition;[exact wfΣ|exact assumptions| |exact represented].
+ apply nrt_computation. apply TemplateNestedPositivityNormalization.nsd_up.
+Qed.
+Lemma nested_surface_core_saturated signature t :
+ nested_head_saturated signature t -> nested_head_saturated signature(TemplateConversionSimulations.TemplateConversionReduction.source_surface_core t).
+Proof.
+ induction t using PCUICInduction.term_forall_list_ind;intros saturated;cbn in *;try exact saturated.
+ match goal with IH:is_true(nested_head_saturated _ _) -> _ |- _ => apply IH end. exact saturated.
+Qed.
 Section Opening.
 Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(wfΣ:wf Σ)
@@ -72,7 +92,10 @@ Proof.
  destruct(nested_foreign_field_readback wfΣ translated signature(nested_symbolic_models valid)
    kn depth t ind u args rawmd rawbody saturated shape lookup opened)
  as[container[body[actual[[[[declared block]body_translated]head]arguments]]]].
- subst t.
+ pose proof(nested_surface_core_represented full wfFull assumptions Γ t represented)as represented_core.
+ pose proof(nested_surface_core_saturated signature t saturated)as saturated_core.
+ rw head in represented_core saturated_core. clear represented saturated.
+ rename represented_core into represented. rename saturated_core into saturated.
  destruct(nested_translated_block_data _ _ _ block)as[params[abstract_instance npars]].
  pose proof opened as guards. unfold nested_raw_open_valid in guards. cbn zeta in guards.
  apply andb_and in guards as[guards raw_closed].
@@ -110,8 +133,9 @@ Proof.
  destruct(kernel_injectivity assumptions(Σ.1,container.(ind_universes))wfΣ)as[injectivity].
  destruct(kernel_comparison assumptions(Σ.1,container.(ind_universes))wfΣ)as[comparison].
  rw -equal abstract_instance in abstraction.
+ destruct(kernel_normalization assumptions(Σ.1,container.(ind_universes))wfΣ)as[source_norm].
  destruct(nested_original_abstraction_raw_reflect(Σ:=(Σ.1,container.(ind_universes)))
-  wfΣ injectivity (comparison_neutral_injectivity comparison) declarations source_view name container body cd rawmd(mkInd marker 0)nrec output T
+  wfΣ injectivity (comparison_neutral_injectivity comparison) source_norm declarations source_view name container body cd rawmd(mkInd marker 0)nrec output T
   block(onNpars formed)typed abstraction)as[[result[abstracted result_erased]]].
  assert(here:abstract_nested_constructor Σ(mkInd name 0)(mkInd marker 0)(abstract_ind_instance container)nrec
   (firstn nrec(to_extended_list(smash_context [] container.(ind_params))))
@@ -305,7 +329,7 @@ Proof.
  eapply nested_symbolic_type_computation_accessible;
  [exact wfΣ|exact translated|exact(nested_symbolic_models signature)| |exact depth|exact erased|].
  - eapply nested_type_accessibility_prefix;[exact wfAr|exact nested_represented_arities_extension|].
-   exact(nested_constructor_type_accessible wfAr injectivity (comparison_neutral_injectivity comparison) normalization ind Γ source T shape typed).
+   exact(nested_constructor_type_accessible wfAr injectivity (comparison_neutral_injectivity comparison) normalization comparison ind Γ source T shape typed).
  - exact(nested_typed_head_saturated wfAr typed).
 Qed.
 Context(prop_mode:use_sprop=false).

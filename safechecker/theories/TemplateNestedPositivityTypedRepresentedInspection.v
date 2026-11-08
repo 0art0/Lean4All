@@ -29,6 +29,7 @@ From MetaRocq.SafeChecker Require Import TemplateNestedPositivityRepresentedComp
  PCUICNestedPositivityTypeRestoration PCUICNestedPositivityRestorationAccessibility.
 From Stdlib Require Import ssreflect ssrbool Lia Relations Operators_Properties Wellfounded.Inclusion.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
+From MetaRocq.SafeChecker Require PCUICPositivitySkeleton.
 Import TemplateConversionTranslation TemplateConversionEnvironment.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
@@ -65,7 +66,7 @@ Proof.
    split;[exact checked|]. split;[|exact depth]. rw nested_restore_markers_app. exact aligned.
  - pose proof(nested_declared_typed_opening_type_accessible wfΣ assumptions entries name c md body cd
      marker nrec base u args representative T output older fresh marker_free declared typed same abstraction)as normal.
-   eapply nested_type_accessibility_skeleton;[exact normal|reflexivity].
+   eapply nested_type_accessibility_erasure;[exact normal|apply PCUICPositivitySkeleton.lift_erasure_refl].
 Qed.
 End Representative.
 Section Opening.
@@ -101,7 +102,10 @@ Proof.
  destruct(nested_foreign_field_readback wfΣ translated signature(nested_symbolic_models valid)
    kn depth t ind u args rawmd rawbody saturated shape lookup opened)
  as[container[body[actual[[[[declared block]body_translated]head]arguments]]]].
- subst t.
+ pose proof(nested_surface_core_represented full wfFull assumptions Γ t represented)as represented_core.
+ pose proof(nested_surface_core_saturated signature t saturated)as saturated_core.
+ rw head in represented_core saturated_core. clear represented saturated.
+ rename represented_core into represented. rename saturated_core into saturated.
  destruct(nested_translated_block_data _ _ _ block)as[params[abstract_instance npars]].
  pose proof opened as guards. unfold nested_raw_open_valid in guards. cbn zeta in guards.
  apply andb_and in guards as[guards raw_closed].
@@ -136,7 +140,7 @@ Proof.
  destruct(on_declared_constructor(wfΣ:=wfΣ)ctor)as[[formed _]_].
  rw -equal in abstraction.
  destruct(nested_original_typed_abstraction_reflect wfΣ assumptions declarations translated name container body cd rawmd
-   (mkInd marker 0)nrec output T block(onNpars formed)typed abstraction)
+   (mkInd marker 0)nrec output T block(onNpars formed)(proj1 ctor)eq_refl typed abstraction)
    as[[result[abstracted result_erased]]].
  assert(source_saturated:nested_head_saturated signature(nested_constructor_source name container body cd)).
  { exact(env_prop_typing typing_head_saturation(Σ.1,container.(ind_universes))wfΣ _ _ _ typed signature(nested_symbolic_models valid)). }
@@ -280,7 +284,7 @@ Proof.
  apply nested_typed_computation_accessible. eapply nested_symbolic_type_computation_accessible;
  [exact wfΣ|exact translated|exact(nested_symbolic_models signature)| |exact depth|exact erased|].
  - eapply nested_type_accessibility_prefix;[exact wfAr|exact (nested_represented_arities_extension kn md)|].
-   exact(nested_constructor_type_accessible wfAr injectivity (comparison_neutral_injectivity comparison) normalization ind Γ source T shape typed).
+   exact(nested_constructor_type_accessible wfAr injectivity (comparison_neutral_injectivity comparison) normalization comparison ind Γ source T shape typed).
  - exact(nested_typed_head_saturated wfAr typed).
 Qed.
 End Staged.
