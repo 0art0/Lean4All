@@ -510,7 +510,7 @@ Proof.
    - exact (block_recursion pv j idecl k cd values count bfound cfound selected fields_fit ih).
    - unfold ctor_val. rw informative. reflexivity. }
  intros selected member.
- destruct (rm_rec _ _ modeled kn md u v least_pred declared (consistent_instance_length instance) step b As x member) as [result].
+ destruct (rm_rec _ _ modeled φ kn md u v least_pred declared valid (consistent_instance_length instance) step b As x member) as [result].
  exact (result selected).
 Qed.
 

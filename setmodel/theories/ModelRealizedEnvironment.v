@@ -42,8 +42,8 @@ Record realized_env_model {cf : checker_flags} (Σ : global_env) (g : genv) : Ty
     pars_fit g mdecl (subst_instance_valuation u v) args ->
     Box (g.(g_ind) ind u v args ≡
          ind_sem g mdecl idecl u v args);
-  rm_sub : forall ind mdecl idecl u v args x, declared_inductive Σ ind mdecl idecl ->
-    ind_informative idecl ->
+  rm_sub : forall φ ind mdecl idecl u v args x, declared_inductive Σ ind mdecl idecl ->
+    ind_informative idecl -> satisfies v (global_ext_constraints (Σ, φ)) ->
     x ∈ g.(g_ind) ind u v args ->
     Box (pars_fit g mdecl (subst_instance_valuation u v) args ∧
          x ∈ ind_sem g mdecl idecl u v args ∧ projs_ok idecl x);
@@ -105,8 +105,8 @@ Record realized_env_model {cf : checker_flags} (Σ : global_env) (g : genv) : Ty
     Box (nth j bs ∅ ≡ ∅);
   rm_uniq : forall kn m m', declared_minductive Σ kn m -> declared_minductive Σ kn m' -> m = m';
   rm_prim_free : Σ.(retroknowledge) = Retroknowledge.empty;
-  rm_rec : forall kn mdecl u v (P : nat -> list ZFSet -> ZFSet -> SProp),
-    declared_minductive Σ kn mdecl ->
+  rm_rec : forall φ kn mdecl u v (P : nat -> list ZFSet -> ZFSet -> SProp),
+    declared_minductive Σ kn mdecl -> satisfies v (global_ext_constraints (Σ, φ)) ->
     #|u| = #|abstract_instance mdecl.(ind_universes)| ->
     rec_step g kn mdecl u v P ->
     forall j a x,
@@ -141,7 +141,7 @@ Proof.
  - exact (em_quot_ty Σ modeled).
  - exact (em_quot_lift Σ modeled).
  - exact (em_ind Σ modeled).
- - exact (em_sub Σ modeled).
+ - intros φ ind mdecl idecl u v args x hd hinf _ hx. exact (em_sub Σ modeled ind mdecl idecl u v args x hd hinf hx).
  - exact (em_empty Σ modeled).
  - exact (em_noctors Σ modeled).
  - exact (em_ctor Σ modeled).
@@ -156,7 +156,7 @@ Proof.
  - exact (em_field_prop Σ modeled).
  - exact (em_uniq Σ modeled).
  - exact (em_prim_free Σ modeled).
- - exact (em_rec Σ modeled).
+ - intros φ kn mdecl u v P hd _. exact (em_rec Σ modeled kn mdecl u v P hd).
  - exact (em_recarg Σ modeled).
  - exact (em_idxcl Σ modeled).
  - exact (em_cidx Σ modeled).
@@ -172,7 +172,7 @@ Lemma realized_indices {cf : checker_flags} (Σ : global_env) (g : genv) φ (Σ0
          (skipn mdecl.(ind_npars) args)).
 Proof.
   intros hm wf0 e ind mdecl idecl u v args x hd hinf hu hv hx. constructor.
-  destruct (rm_sub _ _ hm ind mdecl idecl u v args x hd hinf hx) as [[[hle hp] [hxs _]]].
+  destruct (rm_sub _ _ hm φ ind mdecl idecl u v args x hd hinf hv hx) as [[[hle hp] [hxs _]]].
   have hv' := instance_valuation_satisfies Σ Σ0 φ _ u v wf0 e (rm_udecl _ _ hm _ _ (proj1 hd)) hu hv.
   unfold ind_sem in hxs. apply ZFincomp in hxs. destruct hxs as [_ [k [bs [_ hfit]]]].
   unfold ctor_fits in hfit. destruct (nth_error (ind_ctors idecl) k) as [cdecl|] eqn:hk; [|destruct hfit].
@@ -199,8 +199,8 @@ Proof.
   - intros c cb u v hc hk. destruct (rm_quot_lift _ _ hm c cb u v hc hk) as [h]. exact h.
   - intros ind mdecl idecl u v args hd hinf hu hv hpf.
     destruct (rm_ind _ _ hm φ ind mdecl idecl u v args hd hinf hu hv hpf) as [h]. exact h.
-  - intros ind mdecl idecl u v args x hd hinf hx.
-    destruct (rm_sub _ _ hm ind mdecl idecl u v args x hd hinf hx) as [h]. exact h.
+  - intros ind mdecl idecl u v args x hd hinf hv hx.
+    destruct (rm_sub _ _ hm φ ind mdecl idecl u v args x hd hinf hv hx) as [h]. exact h.
   - intros ind mdecl idecl u v args hd hni _ _ hpf.
     destruct (rm_empty _ _ hm ind mdecl idecl u v args hd hni hpf) as [h]. exact h.
   - intros. destruct (rm_ctor _ _ hm ind k mdecl idecl u v args ltac:(assumption)) as [h]. exact h.
@@ -228,14 +228,14 @@ Proof.
                (fun ind mdecl idecl u v args x hd hinf hu hv hx =>
                   match realized_indices Σ g φ Σ0 hm wf0 e ind mdecl idecl u v args x hd hinf hu hv hx with
                   | box h => h end)
-               (fun ind mdecl idecl u v args x hd hinf hx =>
-                  match rm_sub _ _ hm ind mdecl idecl u v args x hd hinf hx with box h => fstS h end)
+               (fun ind mdecl idecl u v args x hd hinf hv hx =>
+                  match rm_sub _ _ hm φ ind mdecl idecl u v args x hd hinf hv hx with box h => fstS h end)
                (rm_idxcl _ _ hm) Γ mfix obs bf hp (hh obs bf))].
     * intros. destruct (rm_ctor _ _ hm ind k mdecl idecl u v args ltac:(assumption)) as [h]. exact h.
     * exact (rm_closed _ _ hm).
     * intros. destruct (rm_branch _ _ hm ind k mdecl idecl u v pv cv ltac:(assumption)) as [h]. exact h.
-    * intros ind mdecl idecl u v args x hd hinf hx.
-      destruct (rm_sub _ _ hm ind mdecl idecl u v args x hd hinf hx) as [[h1 [h2 _]]]. split; [exact h1|exact h2].
+    * intros ind mdecl idecl u v args x hd hinf hv hx.
+      destruct (rm_sub _ _ hm φ ind mdecl idecl u v args x hd hinf hv hx) as [[h1 [h2 _]]]. split; [exact h1|exact h2].
     * exact (rm_single_ctors _ _ hm).
     * intros ind mdecl idecl s cdecl u v pv bs hd hip hs hel hk hu hv hpv hf hbl hbs.
       have hv' := instance_valuation_satisfies Σ Σ0 φ _ u v wf0 e (rm_udecl _ _ hm _ _ (proj1 hd)) hu hv.
@@ -243,7 +243,7 @@ Proof.
         as [h].
       exact h.
     * exact (rm_uniq _ _ hm).
-    * intros kn mdecl u v P hd _ hu hs j a x hx. destruct (rm_rec _ _ hm kn mdecl u v P hd hu hs j a x hx) as [h].
+    * intros kn mdecl u v P hd _ hv hu hs j a x hx. destruct (rm_rec _ _ hm φ kn mdecl u v P hd hv hu hs j a x hx) as [h].
       exact h.
   - exact (rm_uniq _ _ hm).
   - exact (rm_prim_free _ _ hm).

@@ -310,6 +310,37 @@ Proof.
   - apply (IH (S q) _ _ hf' hl fit (fun i => hγ i)). exact h2.
 Qed.
 
+Theorem tsmall_fields_transfer n q L res Bs γ :
+  (forall i d, nth_error L i = Some d ->
+     decl_body d = None /\ noccur_between 0 (q + i) (decl_type d) /\ no_ind_occ tg (decl_type d) /\
+     (forall ind k, mvp_occurrence rest kn tg (q + i) (decl_type d) = Some (ind, k) ->
+        In k (mvp_keys rest kn tg md))) ->
+  #|Bs| = np -> pars_fit gt mt w Bs -> (forall i, γ (q + i) ≡ penv gt w mt Bs i) ->
+  tsmall gs w n L γ ↔
+  tsmall gt w n (nested_constructor_fields tg (mvp_instance md) #|mvp_originals rest kn tg md|
+    (mvp_fields (mvp_original_field rest kn tg md) q L res)) γ.
+Proof.
+  induction L as [|d L IH] in q, γ |- *; intros hf hl fit hγ; [split; intros h; exact h|].
+  assert (hd : decl_body d = None /\ noccur_between 0 q (decl_type d) /\ no_ind_occ tg (decl_type d) /\
+     (forall ind k, mvp_occurrence rest kn tg q (decl_type d) = Some (ind, k) -> In k (mvp_keys rest kn tg md))).
+  { have h := hf 0 d eq_refl. now rw Nat.add_0_r in h. }
+  destruct hd as (hb & hno & htg & hkeys).
+  assert (hf' : forall i d', nth_error L i = Some d' ->
+     decl_body d' = None /\ noccur_between 0 (S q + i) (decl_type d') /\ no_ind_occ tg (decl_type d') /\
+     (forall ind k, mvp_occurrence rest kn tg (S q + i) (decl_type d') = Some (ind, k) ->
+        In k (mvp_keys rest kn tg md))).
+  { intros i d' hi. have h := hf (S i) d' hi. now rw -plus_n_Sm in h. }
+  cbn [tsmall mvp_fields nested_constructor_fields vass decl_body]. rw hb.
+  pose proof (field_transfer q _ Bs γ hno htg hkeys hl fit hγ) as hft.
+  split; intros [h1 h2]; split.
+  - exact (transpS (fun X => X ∈ _) hft h1).
+  - intros a ha. apply (IH (S q) _ hf' hl fit (fun i => hγ i)).
+    exact (h2 a (transpS (fun X => a ∈ X) (sym hft) ha)).
+  - exact (transpS (fun X => X ∈ _) (sym hft) h1).
+  - intros a ha. apply (IH (S q) _ hf' hl fit (fun i => hγ i)).
+    exact (h2 a (transpS (fun X => a ∈ X) hft ha)).
+Qed.
+
 Lemma source_field_facts b c : mvp_source_okb md -> mvp_fields_okb rest kn tg md ->
   In b md.(ind_bodies) -> In c b.(ind_ctors) ->
   forall i d, nth_error (List.rev c.(cstr_args)) i = Some d ->
@@ -386,6 +417,21 @@ Proof.
     (source_field_facts b c src fok hb hc) hl fit hpenv) _).
   apply tset_agree; [|exact hpenv].
   exact (tagree_vagree _ _ _ _ (rm_ok _ _ modeled) (conj (fun _ => eq_refl) (fun _ => eq_refl))).
+Qed.
+Theorem ctor_tsmall_transfer n :
+  tsmall gs w n (ctel c) (penv gs w md pv) ↔ tsmall gt w n (ctel c') (penv gt w mt pv).
+Proof.
+  rw ctor_fields.
+  pose proof (tsmall_fields_transfer n 0 (List.rev c.(cstr_args))
+    (fun q => mvp_params_at (mvp_npars md) q ++ map (nested_map_names (mvp_rename kn tg)) c.(cstr_indices))
+    pv (penv gs w md pv) (source_field_facts b c src fok hb hc) hl fit hpenv) as h.
+  pose proof (tagree_vagree gt w w (nested_constructor_fields tg (mvp_instance md) #|mvp_originals rest kn tg md|
+    (mvp_fields (mvp_original_field rest kn tg md) 0 (List.rev c.(cstr_args))
+      (fun q => mvp_params_at (mvp_npars md) q ++ map (nested_map_names (mvp_rename kn tg)) c.(cstr_indices))))
+    (rm_ok _ _ modeled) (conj (fun _ => eq_refl) (fun _ => eq_refl))) as ha.
+  split; intros hx.
+  - exact (tsmall_agree _ _ _ _ _ _ _ _ ha hpenv (fstS h hx)).
+  - apply h. exact (tsmall_agree _ _ _ _ _ _ _ _ ha (fun j => sym (hpenv j)) hx).
 Qed.
 End Ctor.
 

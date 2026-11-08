@@ -548,7 +548,7 @@ Proof.
       { destruct hpf as [hle hp]. split; [exact hle|].
         exact (tsat_agree _ _ _ _ _ _ _ _ (tagree_sym _ _ _ _ _ (fstS ha)) (fun _ => eqS_refl _) hp). }
       destruct (rm_ind _ _ IH φ ind m idecl u v args (conj hdm' hn) hinf hu hv hpf') as [h]. exact h.
-  - intros ind m idecl u v args x hd hinf hx. constructor.
+  - intros φ ind m idecl u v args x hd hinf hsat hx. constructor.
     have hd' := hd. destruct hd' as [hdm hn].
     destruct (declared_minductive_cons_inv univs retro kn d rest _ _ hfresh hdm) as [[em ->]|[hne hdm']].
     + destruct hdecl as [hsup bo]. destruct (block_noocc kn m) eqn:hno.
@@ -567,7 +567,7 @@ Proof.
     + have ha := hagree ind m idecl (subst_instance_valuation u v) hd (fun e => match hne e with end).
       destruct (genv_agree_other (g:=g) kn d rest) as [_ [hi _]].
       have hx' := transpS (fun X => x ∈ X) (hi ind u v args (neq_negb _ _ hne)) hx.
-      destruct (rm_sub _ _ IH ind m idecl u v args x (conj hdm' hn) hinf hx') as [[[hle hp] [h hpo]]].
+      destruct (rm_sub _ _ IH φ ind m idecl u v args x (conj hdm' hn) hinf hsat hx') as [[[hle hp] [h hpo]]].
       split; [split; [exact hle|]|split; [exact (transpS (fun X => x ∈ X) (ind_sem_agree _ _ _ _ _ _ _ _ _ ha) h)|exact hpo]].
       exact (tsat_agree _ _ _ _ _ _ _ _ (fstS ha) (fun _ => eqS_refl _) hp).
   - intros ind m idecl u v args hd hni hpf. constructor.
@@ -705,7 +705,7 @@ Proof.
     + contradiction.
     + exact (rm_uniq _ _ IH _ _ _ h1' h2').
   - exact (rm_prim_free _ _ IH).
-  - intros kn' m u v P hdm hu H j a x hx. constructor.
+  - intros φ kn' m u v P hdm hsat hu H j a x hx. constructor.
     destruct (declared_minductive_cons_inv univs retro kn d rest _ _ hfresh hdm) as [[-> ->]|[hne hdm']].
     + destruct hdecl as [hsup bo]. destruct (block_noocc kn m) eqn:hno.
       * (* a variant: its values are its constructors' values, whose arguments do not mention it *)
@@ -738,7 +738,7 @@ Proof.
       have H' := rec_step_agree _ _ _ kn' m u v P hgf (declared_name_In _ _ _ hdm') hcl H.
       destruct (genv_agree_other (g:=g) kn d rest) as [_ [hi _]].
       have hx' := transpS (fun X => x ∈ X) (hi {| inductive_mind := kn'; inductive_ind := j |} u v a (neq_negb _ _ hne)) hx.
-      destruct (rm_rec _ _ IH kn' m u v P hdm' hu H' j a x hx') as [h]. exact h.
+      destruct (rm_rec _ _ IH φ kn' m u v P hdm' hsat hu H' j a x hx') as [h]. exact h.
   - intros ind m idecl k cdecl q dd Δd ind' u' args' s' [hdm hn] hk hq hb hd hm.
     destruct (declared_minductive_cons_inv univs retro kn d rest _ _ hfresh hdm) as [[em ->]|[_ hdm']].
     + destruct hdecl as [_ bo]. rw em in hm.
@@ -904,16 +904,16 @@ Proof.
   { intros ind u v args hne. cbn. now rw (fr _ hne). }
   pose (Σa := mk_global_env univs ((kn, InductiveDecl (arities_decl mdecl)) :: rest) retro).
   assert (hsubA : forall ind m idecl u v args x, declared_inductive Σa ind m idecl ->
-    ind_informative idecl -> x ∈ gA.(g_ind) ind u v args ->
+    ind_informative idecl -> satisfies v (global_ext_constraints (Σa, φ)) -> x ∈ gA.(g_ind) ind u v args ->
     pars_fit gA m (subst_instance_valuation u v) args ∧ x ∈ ind_sem gA m idecl u v args ∧ projs_ok idecl x).
-  { intros ind m idecl u v args x hd hinf hx.
+  { intros ind m idecl u v args x hd hinf hsat hx.
     destruct (hcases ind m idecl hd) as [[em ->]|[hne hd']].
     + exfalso. destruct hd as [_ hn]. cbn in hn. rw nth_error_map in hn.
       destruct (nth_error (ind_bodies mdecl) _); [|discriminate]. injection hn as <-.
       destruct hinf as [h|h]; apply h; reflexivity.
     + have ha := hagr ind m idecl (subst_instance_valuation u v) hd'.
       rw (hgi ind u v args hne) in hx.
-      destruct (rm_sub _ _ IH ind m idecl u v args x hd' hinf hx) as [[[hle hp] [h hpo]]].
+      destruct (rm_sub _ _ IH φ ind m idecl u v args x hd' hinf hsat hx) as [[[hle hp] [h hpo]]].
       split; [split; [exact hle|]|split; [exact (transpS (fun X => x ∈ X) (ind_sem_agree _ _ _ _ _ _ _ _ _ ha) h)|exact hpo]].
       exact (tsat_agree _ _ _ _ _ _ _ _ (fstS ha) (fun _ => eqS_refl _) hp). }
   assert (hctorA : forall ind k m idecl u v args, declared_inductive Σa ind m idecl ->
@@ -1058,11 +1058,11 @@ Proof.
     apply (fix_ok_block (Σa, φ) gA (gV_ok _ kn mdecl (block_base_ok _ kn _ ((rm_ok _ _ IH))) _ hXi));
       [exact hctorA|exact (rm_closed _ _ hma)|exact hbranchA| |exact (rm_single_ctors _ _ hma)|exact hsingle_argsA
       |exact (rm_uniq _ _ hma)| |exact hp|].
-    * intros ind m idecl u v args x hd hinf hx.
-      destruct (hsubA ind m idecl u v args x hd hinf hx) as [h1 [h2 _]]. split; [exact h1|exact h2].
+    * intros ind m idecl u v args x hd hinf hsat hx.
+      destruct (hsubA ind m idecl u v args x hd hinf hsat hx) as [h1 [h2 _]]. split; [exact h1|exact h2].
     * (* the induction principle: the block's arities have no eliminations, the others are
          the environment's *)
-      intros kn' m u v P hdm hck hu hs j a x hx.
+      intros kn' m u v P hdm hck hsat hu hs j a x hx.
       destruct (declared_minductive_cons_inv univs retro kn _ rest _ _ hfresh hdm) as [[em e]|[hne hdm']].
       -- subst kn'. injection e as <-.
          cbn in hx. rw eqb_refl in hx. apply ZFincomp in hx. destruct hx as [hx _]. unfold bbnd in hx.
@@ -1076,11 +1076,11 @@ Proof.
            := fun j idecl hn => rm_closed _ _ IH {| inductive_mind := kn'; inductive_ind := j |} m idecl (conj hdm' hn).
          have hs' := rec_step_agree _ _ _ kn' m u v P hra (declared_name_In _ _ _ hdm') hcl hs.
          rw (hgi {| inductive_mind := kn'; inductive_ind := j |} u v a hne) in hx.
-         destruct (rm_rec _ _ IH kn' m u v P hdm' hu hs' j a x hx) as [h]. exact h.
+         destruct (rm_rec _ _ IH φ kn' m u v P hdm' hsat hu hs' j a x hx) as [h]. exact h.
     * intros obs bf.
       refine (block_hyps_of (Σa, φ) gA (gV_ok _ kn mdecl (block_base_ok _ kn _ ((rm_ok _ _ IH))) _ hXi)
                 (rm_closed _ _ hma) (rm_uniq _ _ hma) (rm_recarg _ _ hma) _
-                (fun ind m idecl u v args x hd hinf hx => fstS (hsubA ind m idecl u v args x hd hinf hx))
+                (fun ind m idecl u v args x hd hinf hsat hx => fstS (hsubA ind m idecl u v args x hd hinf hsat hx))
                 (rm_idxcl _ _ hma) Γ mfix obs bf hp (hh obs bf)).
       (* the indices of the values: the block's arities have no values, the others are the
          environment's *)

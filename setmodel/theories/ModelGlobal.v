@@ -1000,7 +1000,7 @@ Proof.
   - intros c cb u v hc hk. destruct (em_quot_lift _ hm c cb u v hc hk) as [h]. exact h.
   - intros ind mdecl idecl u v args hd hinf hu hv hpf.
     destruct (em_ind _ hm φ ind mdecl idecl u v args hd hinf hu hv hpf) as [h]. exact h.
-  - intros ind mdecl idecl u v args x hd hinf hx.
+  - intros ind mdecl idecl u v args x hd hinf _ hx.
     destruct (em_sub _ hm ind mdecl idecl u v args x hd hinf hx) as [h]. exact h.
   - intros ind mdecl idecl u v args hd hni _ _ hpf.
     destruct (em_empty _ hm ind mdecl idecl u v args hd hni hpf) as [h]. exact h.
@@ -1029,13 +1029,13 @@ Proof.
                (fun ind mdecl idecl u v args x hd hinf hu hv hx =>
                   match em_indices Σ φ Σ0 hm wf0 e ind mdecl idecl u v args x hd hinf hu hv hx with
                   | box h => h end)
-               (fun ind mdecl idecl u v args x hd hinf hx =>
+               (fun ind mdecl idecl u v args x hd hinf _ hx =>
                   match em_sub _ hm ind mdecl idecl u v args x hd hinf hx with box h => fstS h end)
                (em_idxcl _ hm) Γ mfix obs bf hp (hh obs bf))].
     * intros. destruct (em_ctor _ hm ind k mdecl idecl u v args ltac:(assumption)) as [h]. exact h.
     * exact (em_closed _ hm).
     * intros. destruct (em_branch _ hm ind k mdecl idecl u v pv cv ltac:(assumption)) as [h]. exact h.
-    * intros ind mdecl idecl u v args x hd hinf hx.
+    * intros ind mdecl idecl u v args x hd hinf _ hx.
       destruct (em_sub _ hm ind mdecl idecl u v args x hd hinf hx) as [[h1 [h2 _]]]. split; [exact h1|exact h2].
     * exact (em_single_ctors _ hm).
     * intros ind mdecl idecl s cdecl u v pv bs hd hip hs hel hk hu hv hpv hf hbl hbs.
@@ -1044,7 +1044,7 @@ Proof.
         as [h].
       exact h.
     * exact (em_uniq _ hm).
-    * intros kn mdecl u v P hd _ hu hs j a x hx. destruct (em_rec _ hm kn mdecl u v P hd hu hs j a x hx) as [h].
+    * intros kn mdecl u v P hd _ _ hu hs j a x hx. destruct (em_rec _ hm kn mdecl u v P hd hu hs j a x hx) as [h].
       exact h.
   - exact (em_uniq _ hm).
   - exact (em_prim_free _ hm).
@@ -2070,7 +2070,7 @@ Proof.
       { destruct hpf as [hle hp]. split; [exact hle|].
         exact (tsat_agree _ _ _ _ _ _ _ _ (tagree_sym _ _ _ _ _ (fstS ha)) (fun _ => eqS_refl _) hp). }
       destruct (em_ind _ IH φ ind m idecl u v args hd' hinf hu hv hpf') as [h]. exact h.
-  - exact hsubA.
+  - intros ind m idecl u v args x hd hinf _ hx; exact (hsubA ind m idecl u v args x hd hinf hx).
   - intros ind m idecl u v args hd hni hu hv hpf.
     destruct (hcases ind m idecl hd) as [[em ->]|[hne hd']].
     + destruct hd as [_ hn]. cbn in hn. rw nth_error_map in hn.
@@ -2124,11 +2124,11 @@ Proof.
     apply (fix_ok_block (Σa, φ) gA (gV_ok _ kn mdecl (block_base_ok _ kn _ (genv_of_ok rest)) _ hXi));
       [exact hctorA|exact (em_closed _ hma)|exact hbranchA| |exact (em_single_ctors _ hma)|exact hsingle_argsA
       |exact (em_uniq _ hma)| |exact hp|].
-    * intros ind m idecl u v args x hd hinf hx.
+    * intros ind m idecl u v args x hd hinf _ hx.
       destruct (hsubA ind m idecl u v args x hd hinf hx) as [h1 [h2 _]]. split; [exact h1|exact h2].
     * (* the induction principle: the block's arities have no eliminations, the others are
          the environment's *)
-      intros kn' m u v P hdm hck hu hs j a x hx.
+      intros kn' m u v P hdm hck _ hu hs j a x hx.
       destruct (declared_minductive_cons_inv univs retro kn _ rest _ _ hfresh hdm) as [[em e]|[hne hdm']].
       -- subst kn'. injection e as <-.
          cbn in hx. rw eqb_refl in hx. apply ZFincomp in hx. destruct hx as [hx _]. unfold bbnd in hx.
@@ -2146,7 +2146,7 @@ Proof.
     * intros obs bf.
       refine (block_hyps_of (Σa, φ) gA (gV_ok _ kn mdecl (block_base_ok _ kn _ (genv_of_ok rest)) _ hXi)
                 (em_closed _ hma) (em_uniq _ hma) (em_recarg _ hma) _
-                (fun ind m idecl u v args x hd hinf hx => fstS (hsubA ind m idecl u v args x hd hinf hx))
+                (fun ind m idecl u v args x hd hinf _ hx => fstS (hsubA ind m idecl u v args x hd hinf hx))
                 (em_idxcl _ hma) Γ mfix obs bf hp (hh obs bf)).
       (* the indices of the values: the block's arities have no values, the others are the
          environment's *)

@@ -451,7 +451,8 @@ Section FixType.
     forall cdecl, nth_error idecl.(ind_ctors) k = Some cdecl ->
     g.(g_branch) ind k u v pv cv ≡ branch_sem g mdecl idecl k u v pv cv).
   Context (hind_sub : forall ind mdecl idecl u v args x, declared_inductive Σ ind mdecl idecl ->
-    ind_informative idecl -> x ∈ g.(g_ind) ind u v args -> x ∈ ind_sem g mdecl idecl u v args).
+    ind_informative idecl -> satisfies v (global_ext_constraints Σ) ->
+    x ∈ g.(g_ind) ind u v args -> x ∈ ind_sem g mdecl idecl u v args).
   Context (mfix : mfixpoint) (shapes : list FixShape.fix_def_shape) (kn : kername)
     (mdecl : mutual_inductive_body) (obs : list fix_obligation).
   Context (hmap : map_option_out (map (FixShape.def_shape Σ) mfix) = Some shapes).
@@ -469,7 +470,8 @@ Section FixType.
       of the definitions are at a consistent instance and at an allowed
       elimination (their typing says so). *)
   Context (hpfit : forall ind mdecl idecl u v args x, declared_inductive Σ ind mdecl idecl ->
-    ind_informative idecl -> x ∈ g.(g_ind) ind u v args -> pars_fit g mdecl (subst_instance_valuation u v) args).
+    ind_informative idecl -> satisfies v (global_ext_constraints Σ) ->
+    x ∈ g.(g_ind) ind u v args -> pars_fit g mdecl (subst_instance_valuation u v) args).
   Context (hsingle_ctors : forall ind mdecl idecl (s : sort) k cdecl,
     declared_inductive Σ ind mdecl idecl ->
     Sort.is_propositional idecl.(ind_sort) -> Sort.is_propositional s = false ->
@@ -615,8 +617,8 @@ Section FixType.
     have hx := sat_ass_app_r _ _ _ _ _ hsat. rw (sf_tele _ _ _ sf) in hx. destruct hx as [_ hx].
     cbv beta iota delta [vass decl_body decl_type] in hx. cbn [interp] in hx. rw Nat.add_0_r in hx.
     set (a := map (interp g v (fun n => N (#|FixShape.fs_rest sh| + S n))) (sf_args _ _ _ sf)) in hx.
-    have hxs := hind_sub _ _ _ _ _ _ _ hd (or_intror hkel) hx.
-    have hpf := hpfit _ _ _ _ _ _ _ hd (or_intror hkel) hx. destruct hpf as [_ hpf].
+    have hxs := hind_sub _ _ _ _ _ _ _ hd (or_intror hkel) hvsat hx.
+    have hpf := hpfit _ _ _ _ _ _ _ hd (or_intror hkel) hvsat hx. destruct hpf as [_ hpf].
     unfold ind_sem in hxs. apply ZFincomp in hxs. destruct hxs as [_ [c [bs [hxc hfit]]]].
     unfold ctor_fits in hfit. destruct (nth_error (ind_ctors idecl) c) as [cdecl|] eqn:hc; [|destruct hfit].
     destruct hfit as [hbsl [hts hci]].
@@ -2152,7 +2154,7 @@ Theorem fix_ok_block {cf : checker_flags} (Σ : global_env_ext) (g : genv) (hg :
     forall cdecl, nth_error idecl.(ind_ctors) k = Some cdecl ->
     g.(g_branch) ind k u v pv cv ≡ branch_sem g mdecl idecl k u v pv cv)
   (hind_sub : forall ind mdecl idecl u v args x, declared_inductive Σ ind mdecl idecl ->
-    ind_informative idecl -> x ∈ g.(g_ind) ind u v args ->
+    ind_informative idecl -> satisfies v (global_ext_constraints Σ) -> x ∈ g.(g_ind) ind u v args ->
     pars_fit g mdecl (subst_instance_valuation u v) args ∧ x ∈ ind_sem g mdecl idecl u v args)
   (hsingle_ctors : forall ind mdecl idecl (s : sort) k cdecl,
     declared_inductive Σ ind mdecl idecl ->
@@ -2173,6 +2175,7 @@ Theorem fix_ok_block {cf : checker_flags} (Σ : global_env_ext) (g : genv) (hg :
   (huniq : forall kn m m', declared_minductive Σ kn m -> declared_minductive Σ kn m' -> m = m')
   (hrec : forall kn mdecl u v (P : nat -> list ZFSet -> ZFSet -> SProp),
     declared_minductive Σ kn mdecl -> check_recursivity_kind (lookup_env Σ) kn Finite ->
+    satisfies v (global_ext_constraints Σ) ->
     #|u| = #|abstract_instance mdecl.(ind_universes)| ->
     rec_step g kn mdecl u v P ->
     forall j a x, x ∈ g.(g_ind) {| inductive_mind := kn; inductive_ind := j |} u v a -> P j a x)
@@ -2191,10 +2194,8 @@ Proof.
   assert (hfixed : forall k sh, nth_error (bf_shapes _ _ _ bf) k = Some sh -> sh.(FixShape.fs_fixed) = Δf).
   { intros k sh hk. unfold Δf. destruct (bf_shapes _ _ _ bf) as [|sh0 shs] eqn:e; [destruct k; discriminate|].
     have h := bf_fixed _ _ _ bf k 0 sh sh0. rw e in h. exact (h hk eq_refl). }
-  have hrec' := fun P hs => hrec _ _ _ _ P (lookup_global_Some_if_In _ _ _ (bf_lookup _ _ _ bf))
-    (block_facts_finite Σ g Γ mfix obs bf hp) (bh_u0len _ _ _ _ _ _ _ bh) hs.
-  have hind_sub' := fun ind mdecl idecl u v args x hd hinf hx => sndS (hind_sub ind mdecl idecl u v args x hd hinf hx).
-  have hpfit := fun ind mdecl idecl u v args x hd hinf hx => fstS (hind_sub ind mdecl idecl u v args x hd hinf hx).
+  have hind_sub' := fun ind mdecl idecl u v args x hd hinf hv hx => sndS (hind_sub ind mdecl idecl u v args x hd hinf hv hx).
+  have hpfit := fun ind mdecl idecl u v args x hd hinf hv hx => fstS (hind_sub ind mdecl idecl u v args x hd hinf hv hx).
   (* the matches, from the typing of the bodies *)
   assert (hcasety : forall k sh, nth_error (bf_shapes _ _ _ bf) k = Some sh ->
     consistent_instance_ext Σ (bf_mdecl _ _ _ bf).(ind_universes) sh.(FixShape.fs_p).(puinst) ×
@@ -2211,20 +2212,22 @@ Proof.
       rw -(bf_kn_eq _ _ _ bf _ _ hsh). exact (proj1 hd). }
     subst mdecl. split; [exact hcons|]. intros idecl' hi. rw (proj2 hd) in hi. injection hi as <-. exact hel. }
   constructor. intros v γ hv hγ.
+  have hrec' := fun P hs => hrec _ _ _ v P (lookup_global_Some_if_In _ _ _ (bf_lookup _ _ _ bf))
+    (block_facts_finite Σ g Γ mfix obs bf hp) hv (bh_u0len _ _ _ _ _ _ _ bh) hs.
   have hobm := fix_prems_obligations Σ g Γ mfix obs hp ho v γ hv hγ.
   destruct hmot as [hprop|hrelm].
   - exact (fix_ok_prop Σ g hg hctor hclosed mfix (bf_shapes _ _ _ bf) (bf_kn _ _ _ bf) (bf_mdecl _ _ _ bf) obs
              (bf_map _ _ _ bf) (bf_lookup _ _ _ bf) (bf_kn_eq _ _ _ bf) (bf_defs _ _ _ bf) Δf hfixed
              (bh_Pf _ _ _ _ _ _ _ bh) (bh_u0 _ _ _ _ _ _ _ bh) (bh_pars _ _ _ _ _ _ _ bh) (bh_u0len _ _ _ _ _ _ _ bh)
              (bh_recarg _ _ _ _ _ _ _ bh) hprop v γ hobm
-             (hrec' _) (bh_idx _ _ _ _ _ _ _ bh Δf hfixed v γ hv hγ)
+             hrec' (bh_idx _ _ _ _ _ _ _ bh Δf hfixed v γ hv hγ)
              (fix_prems_bodies Σ g Γ mfix hp v γ hv hγ)).
   - exact (fix_ok_type Σ g hg hctor hclosed hbranch hind_sub' mfix (bf_shapes _ _ _ bf) (bf_kn _ _ _ bf)
              (bf_mdecl _ _ _ bf) obs (bf_map _ _ _ bf) (bf_lookup _ _ _ bf) (bf_kn_eq _ _ _ bf) (bf_defs _ _ _ bf)
              hrelm hpfit hsingle_ctors hsingle_args hcasety v γ hobm hv Γ hγ
              (fix_prems_obligations_abs Σ g Γ mfix obs hp ho) Δf hfixed
              (bh_Pf _ _ _ _ _ _ _ bh) (bh_u0 _ _ _ _ _ _ _ bh) (bh_pars _ _ _ _ _ _ _ bh) (bh_u0len _ _ _ _ _ _ _ bh)
-             (bh_recarg _ _ _ _ _ _ _ bh) (hrec' _) (fix_prems_headok Σ g Γ mfix hp v γ hv hγ)
+             (bh_recarg _ _ _ _ _ _ _ bh) hrec' (fix_prems_headok Σ g Γ mfix hp v γ hv hγ)
              (fix_prems_obligations_headok Σ g Γ mfix obs hp ho v γ hv hγ)
              (bh_idx _ _ _ _ _ _ _ bh Δf hfixed v γ hv hγ)
              (fix_prems_bodies Σ g Γ mfix hp v γ hv hγ)).
@@ -2434,7 +2437,7 @@ Section Checks.
       (penv g (subst_instance_valuation u v) mdecl (firstn mdecl.(ind_npars) args)) (skipn mdecl.(ind_npars) args)).
   (** Its parameters are in their telescope. *)
   Context (hparsem : forall ind mdecl idecl u v args x, declared_inductive Σ ind mdecl idecl ->
-    ind_informative idecl -> x ∈ g.(g_ind) ind u v args -> pars_fit g mdecl (subst_instance_valuation u v) args).
+    ind_informative idecl -> satisfies v (global_ext_constraints Σ) -> x ∈ g.(g_ind) ind u v args -> pars_fit g mdecl (subst_instance_valuation u v) args).
   Context (hidxcl : forall ind mdecl idecl, declared_inductive Σ ind mdecl idecl ->
     tclosed (declared_name Σ) #|mdecl.(ind_params)| (List.rev idecl.(ind_indices))).
 
@@ -2542,7 +2545,7 @@ Section Checks.
         have hal : mdecl.(ind_npars) <= #|map (interp g v F) Pf ++ ivs|.
         { rw length_app length_map hPfl hivl (sf_nidx _ _ _ sf). have := sf_npars _ _ _ sf. rw hmd. lia. }
         have hs' := nu_tele_tsat g _ mdecl idecl P _ hP (ic_npars _ _ _ hcl) hal hnu
-                      (sndS (hparsem _ _ _ _ v _ x hd hinf hx)) (hidxsem _ _ _ _ v _ x hd hinf hcons hv hx).
+                      (sndS (hparsem _ _ _ _ v _ x hd hinf hv hx)) (hidxsem _ _ _ _ v _ x hd hinf hcons hv hx).
         rw (firstn_app_left _ (map (interp g v F) Pf) ivs) in hs'; [rw length_map; exact (eq_sym hPfl)|].
         rw (skipn_all_app_eq _ (map (interp g v F) Pf) ivs) in hs'; [rw length_map; exact (eq_sym hPfl)|].
         destruct (idx_check_nth _ _ _ _ _ hic) as [hil hidx].

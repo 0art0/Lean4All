@@ -2821,6 +2821,64 @@ to be revisited.
        `tg`; derivable from typing of the parameters in `rest`). Monomorphy
        keeps container and target at the same instance `[]`, so the
        single-instance `Section Correspondence` of `GR` applies unchanged.
+       B3c STATUS (2026-11-08, partial; read this before the plan below):
+       - DONE, commit 571a0d882: satisfaction premise added to `rm_sub` and
+         `rm_rec` (realized_env_model) and to the consumer hypotheses
+         `hind_sub` (ModelSound), `hind_sub`/`hpfit`/`fix_ok_block` `hind_sub`
+         and `hrec`/`hparsem` (ModelFixType). Reason: the nested `rm_sub` and
+         `rm_rec` are read through ST, and ST needs `satisfies v` (container
+         = copy depends on universe bounds). This only weakens the
+         hypotheses of the soundness theorems (stronger results); every
+         consumer site already had `hv` in scope. `env_model`'s
+         `em_sub`/`em_rec` are unchanged (callers ignore the new argument).
+       - DONE, commit 1df345e8d: `ModelNestedEnvCons.v` (new file, in both
+         _RocqProject files after ModelNestedSourceTransfer.v). Record
+         `new_ind_model Σ g kn` (the inductive fields of realized_env_model
+         restricted to `ind.(inductive_mind) = kn`), and
+         `env_model_cons_ind univs retro kn md rest g g' : fresh_global kn rest ->
+         realized_env_model Σrest g -> genv_ok g' ->
+         genv_agree (fun c => negb (kn == c)) g' g -> new_ind_model Σc g' kn ->
+         realized_env_model Σc g'`, with all old-declaration fields
+         transported as in `G.env_model_cons`. So `nested_env_model_cons`
+         reduces to proving `new_ind_model Σc (nested_step g0 kn tg mt) kn`
+         (use `ST.gs_g0_agree` for the agreement).
+       - DONE, commit ed8fed2ff: `ST.tsmall_fields_transfer` and
+         `ST.ctor_tsmall_transfer n` (iff, at w), the `tsmall` analogues of
+         the tsat transfers.
+       - TODO `nested_new_ind_model`, field by field (i := inductive_ind ind,
+         b' := body_target, mdecl = md via declared_minductive_cons_inv):
+         * ind: u = [] from consistent_instance_ext at Monomorphic_ctx
+           (ST.source_mono); target rm_ind at (mkInd tg i) + pars_fit_transfer
+           + ST.ind_sem_transfer. `valid` is `hv` (global_ext_constraints only
+           reads `universes`, the same `univs`).
+         * sub (arbitrary u!), small/single_args/cidx/field_prop (arbitrary
+           v): need the closedu bridge: `closedu 0 t -> interp g (siv u v) γ t
+           ≡ interp g v γ t` (interp_subst_instance + closedu_subst_instance),
+           hence tagree between siv u v / v / siv [] v on ptel/ctel, and
+           `lvl` invariance via closedu_subst_instance_univ. Plan: one
+           decidable check `closedu_mindb` (params, body sorts, ctor args and
+           indices) on BOTH md and mt := mvp_compile rest kn tg md (mt is
+           computable, so this is a documented decidable restriction).
+         * empty: source not informative ⇒ no ctors ⇒ target rm_noctors gives
+           g_ind ≡ ∅; needs ∅ ∈ interp_sort v s for non-prop s (sources are
+           non-propositional by mvp_source_okb). Target kelim is always
+           `Some`, so b' is informative even when b is not.
+         * noctors/ctor/irr: from target fields (b'.ind_sort = b.ind_sort,
+           relevance equal, ctors = map).
+         * branch: tenv over assumption telescopes; only indices < #args are
+           read, so a variant of `ST.tenv_assumptions` with different γ
+           below the length is needed.
+         * single_ctors/single_args: vacuous (non-propositional sources).
+           proj_rec/field_prop: need `ind_projs = []` for source bodies —
+           add to the decidable check (target ind_projs is always []).
+         * rec (u = [] since #|u| = 0): define target predicate P' j :=
+           P j for originals (j < #|ind_bodies md|), TrueS for copies; prove
+           target rec_step from source rec_step (direct recursive fields map
+           to original indices, container fields to copies) via
+           field_transfer; then target rm_rec. Hardest field.
+         * block_shape for ST's `sht`: `nested_compiled_target_block_shape`
+           (NestedSupportedTarget.v:173) / the B2 environment lemma.
+
        B3c plan (worked out 2026-11-08, not started):
        - Shape. `G.env_model_cons` (`ModelGenericBlocks.v:433-766`, with
          Section `Rec` l.236-430) is fixed to the genv `step_of g kn d`, so
