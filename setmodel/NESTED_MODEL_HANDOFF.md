@@ -2506,10 +2506,11 @@ to be revisited.
      `prefix_agree_arities_env`, recursivity via
      `rename_rec_agree_arities`. Relate swap and `mvp_rename` on typed
      terms: `fixed_env_prop` with `h := target ↦ kn` gives `rn h t = t`,
-     then a composition lemma `rn g (rn h t) = rn (g ∘ h) t` and pointwise
-     extensionality of `nested_map_names` (neither exists yet; both
-     straightforward by `term_forall_list_ind`, cf.
-     `noccur_between_nested_map_names`). Leading fields are exactly the
+     then DONE (NestedMvpTyping.v): `nested_map_names_compose` (`rn g (rn h
+     t) = rn gh t` when `g (h k) = gh k` pointwise; also gives
+     extensionality), `mvp_swap kn target`, `mvp_swap_injective`,
+     `mvp_swap_rename` (`rn (target ↦ kn) t = t -> rn mvp_swap t = rn
+     mvp_rename t`). Leading fields are exactly the
      non-occurrence fields by `mvp_occ_orderb`, so their target context is
      the renamed source context (no strengthening).
   4. Copy constructors (b3): container fields before the recursive ones are

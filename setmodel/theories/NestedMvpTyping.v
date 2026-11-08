@@ -69,3 +69,54 @@ Theorem rename_rec_agree_arities f (Σ : global_env) src tgt m m' :
   rename_rec_agree f (add_global_decl Σ (src, InductiveDecl (arities_decl m)))
     (add_global_decl Σ (tgt, InductiveDecl (arities_decl m'))).
 Proof. intros hf; apply rename_rec_agree_add, rename_rec_agree_fixed, hf. Qed.
+
+(** ** Composing inductive renamings
+
+    Used to relate the injective swap [kn <-> target] (which the typing
+    transport needs) and [mvp_rename] on terms that do not mention
+    [target] ([fixed_env_prop] with [target ↦ kn]). *)
+From MetaRocq.PCUIC Require Import PCUICInduction.
+
+Lemma nested_map_names_compose g h gh t :
+  (forall k, g (h k) = gh k) ->
+  nested_map_names g (nested_map_names h t) = nested_map_names gh t.
+Proof.
+  intros e.
+  induction t using term_forall_list_ind; cbn; f_equal; rewrite ?map_map;
+    unfold map_def, map_predicate, map_branch, map_decl, nested_map_inductive in *; cbn in *;
+    rewrite ?e; solve_all.
+  all: try (destruct p; cbn in *; f_equal; solve_all).
+  all: try (destruct x; cbn in *; f_equal; solve_all).
+  all: try (destruct x; cbn in *; f_equal; solve_all).
+  all: try (match goal with X : ondecl _ _ |- _ => destruct X as [h1 h2] end;
+            unfold option_default in *; cbn in *;
+            first [exact h1 | exact h2 | destruct decl_body; cbn in *; [f_equal; first [exact h1|exact h2]|reflexivity]]).
+Qed.
+
+From MetaRocq.SetModel Require Import NestedMvpCompile.
+
+(** The injective swap of [kn] and [target]. *)
+Definition mvp_swap (kn target k : kername) : kername :=
+  if k == kn then target else if k == target then kn else k.
+
+Lemma mvp_swap_injective kn target x y : mvp_swap kn target x = mvp_swap kn target y -> x = y.
+Proof.
+  rewrite /mvp_swap.
+  destruct (eqb_spec x kn), (eqb_spec y kn), (eqb_spec x target), (eqb_spec y target);
+    intros; subst; congruence.
+Qed.
+
+(** On a term not mentioning [target] (i.e. fixed by [target ↦ kn], e.g.
+    by [fixed_env_prop] when [target] is undeclared), the swap and
+    [mvp_rename] agree. *)
+Lemma mvp_swap_rename kn target t :
+  nested_map_names (fun k => if k == target then kn else k) t = t ->
+  nested_map_names (mvp_swap kn target) t = nested_map_names (mvp_rename kn target) t.
+Proof.
+  intros e. rewrite -{1}e. apply nested_map_names_compose. intros k.
+  rewrite /mvp_swap /mvp_rename.
+  destruct (eqb_spec k target) as [->|ne].
+  - rewrite eqb_refl. destruct (eqb_spec kn kn) as [_|n]; [|congruence].
+    destruct (eqb_spec target kn); [subst; reflexivity|reflexivity].
+  - destruct (eqb_spec k kn); [reflexivity|]. destruct (eqb_spec k target); [congruence|reflexivity].
+Qed.
