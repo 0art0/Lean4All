@@ -18,7 +18,7 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Definition direct_case_branch := Ast.branch Ast.term *
-  (Ast.Env.context -> partial (option Ast.term)).
+  (Ast.Env.context -> Ast.term -> partial (option unit)).
 
 Fixpoint direct_case_branches declarations universes
     `{backend : template_split_backend declarations universes} Γ ci md id p
@@ -26,11 +26,11 @@ Fixpoint direct_case_branches declarations universes
     partial (option unit) :=
   match ctors, inputs with
   | [], [] => p_ret (Some tt)
-  | cd :: ctors, (br, infer_body) :: inputs =>
+  | cd :: ctors, (br, check_body) :: inputs =>
     if direct_case_names br.(Ast.bcontext) cd.(Ast.Env.cstr_args) then
       match template_branch_application ci md id p cd k br.(Ast.bcontext) with
       | Some (Δ, A) =>
-        direct_bind (direct_check declarations universes (Δ ++ Γ) (infer_body (Δ ++ Γ)) A)
+        direct_bind (check_body (Δ ++ Γ) A)
           (fun _ => direct_case_branches declarations universes Γ ci md id p ctors (S k) inputs)
       | None => p_ret None
       end
@@ -100,7 +100,7 @@ Lemma direct_case_branches_correct Γ ci md id p rawmd rawid cds (k : nat) input
     (returns : typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p) p.(preturn) (tSort p.(psort)))
     (constructors : forall j cd, nth_error cds j = Some cd -> declared_constructor Σ (ci.(ci_ind), Nat.add k j) md id cd)
     (correct : All (fun i : direct_case_branch => forall Δ, wf_local Σ (Γ ,,, Δ) ->
-      direct_inference_correct (Σ := Σ) (Γ ,,, Δ) i.1.(Ast.bbody) (i.2 (trans_local (Γ ,,, Δ)))) inputs) :
+      direct_check_contract (Σ := Σ) (Γ ,,, Δ) i.1.(Ast.bbody) (i.2 (trans_local (Γ ,,, Δ)))) inputs) :
   exists result,
     direct_case_branches declarations universes (trans_local Γ) ci rawmd rawid (template_erased_predicate p)
       (map (trans_constructor_body ci.(ci_ind).(inductive_mind) #|md.(ind_bodies)| #|md.(ind_params)|
@@ -142,8 +142,7 @@ Proof.
           (case_motive (case_predicate_context ci.(ci_ind) md id p) p) k cd).2)) in computed.
     rw erased_names -(case_branch_context_eq (p := p) (br := br) cache) in computed.
     rw computed. cbn.
-    destruct (direct_check_correct wfΣ hInj hNorm hComparison translated conversion _ _ _ _ _ sorted
-      (d _ wfBranch)) as [[[]|] [checked typed]].
+    destruct (d _ wfBranch _ _ sorted) as [[[]|] [checked typed]].
     + rw /trans_local /app_context !map_app in checked.
       destruct typed as [[b [typed erased]]].
       assert (constructors_tail : forall j cd', nth_error cds j = Some cd' ->
@@ -173,12 +172,12 @@ Theorem direct_case_correct Γ ci rawp rawc params indices motive scrutinee bran
     (params_erased : map fst params = rawp.(Ast.pparams))
     (indices_erased : forall inversion, rawp.(Ast.pinvert) = Some inversion -> map fst indices = inversion)
     (arguments_correct : All (fun i : direct_argument =>
-      direct_inference_correct (Σ := Σ) Γ i.1 (i.2 tt)) (params ++ indices))
+      direct_check_contract (Σ := Σ) Γ i.1 i.2) (params ++ indices))
     (motive_correct : forall Δ, wf_local Σ (Γ ,,, Δ) ->
       direct_inference_correct (Σ := Σ) (Γ ,,, Δ) rawp.(Ast.preturn) (motive (trans_local (Γ ,,, Δ))))
     (scrutinee_correct : direct_inference_correct (Σ := Σ) Γ rawc scrutinee)
     (branches_correct : All (fun i : direct_case_branch => forall Δ, wf_local Σ (Γ ,,, Δ) ->
-      direct_inference_correct (Σ := Σ) (Γ ,,, Δ) i.1.(Ast.bbody) (i.2 (trans_local (Γ ,,, Δ)))) branches) :
+      direct_check_contract (Σ := Σ) (Γ ,,, Δ) i.1.(Ast.bbody) (i.2 (trans_local (Γ ,,, Δ)))) branches) :
   direct_inference_correct (Σ := Σ) Γ (Ast.tCase ci rawp rawc (map fst branches))
     (direct_case declarations universes valid_instance (trans_local Γ) ci rawp rawc params indices motive scrutinee branches).
 Proof.
@@ -195,7 +194,7 @@ Proof.
   pose proof (boundary := (conv_boundary_ind_telescope (wfΣ := wfΣ) wfΓ declared valid).1).
   assert (wfΔ : wf_local Σ (Γ ,,, List.rev (subst_telescope [] 0 (List.rev (ind_telescope md id rawp.(Ast.puinst)))))).
   { now rw subst_telescope_empty List.rev_involutive. }
-  destruct (direct_arguments_correct wfΣ hInj hNorm hComparison translated conversion _ _ [] _ wfΔ arguments_correct)
+  destruct (direct_arguments_correct wfΣ _ _ [] _ wfΔ arguments_correct)
     as [[[]|] [checked_arguments arguments_sound]].
   2: { exists None. split; [|exact I]. apply direct_bind_none.
        rw (template_inductive_telescope_trans _ _ _ _ _ _ block body). exact checked_arguments. }

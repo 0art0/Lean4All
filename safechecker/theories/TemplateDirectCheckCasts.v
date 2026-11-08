@@ -25,9 +25,9 @@ Arguments existT {A P}.
 Definition direct_cast declarations universes
     `{backend : template_split_backend declarations universes} Γ A
     (declared_type : partial (option Ast.term))
-    (operand : unit -> partial (option Ast.term)) : partial (option Ast.term) :=
+    (operand : Ast.term -> partial (option unit)) : partial (option Ast.term) :=
   direct_bind (direct_sort declarations universes Γ declared_type) (fun _ =>
-    direct_bind (direct_check declarations universes Γ (operand tt) A) (fun _ =>
+    direct_bind (operand A) (fun _ =>
       p_ret (Some A))).
 
 (** Only checked subterms are inserted into inferred types and local
@@ -71,6 +71,32 @@ Fixpoint direct_cast_view declarations
   | _ => raw
   end.
 
+(** Checking is term directed and never eta expands (TO_REVIEW note 63).
+    A checked abstraction pushes under the binder: its annotation is
+    converted with the domain of the expected type, whose codomain checks
+    the body. A checked let checks its bound term against its annotation and
+    its body against the weakened expected type. Every other checked term
+    is inferred and compared by [direct_check]. The inference is a
+    parameter, instantiated below by the inference it is mutually
+    recursive with; it is only called on subterms of the checked term. *)
+Fixpoint direct_check_with declarations universes
+    `{signature_backend : direct_signature_backend declarations}
+    `{backend : template_split_backend declarations universes} valid_instance
+    (infer : Ast.term -> Ast.Env.context -> partial (option Ast.term))
+    (raw : Ast.term) (Γ : Ast.Env.context) (A : Ast.term) {struct raw} : partial (option unit) :=
+  match raw with
+  | Ast.tLambda na D b =>
+      direct_check_lambda declarations universes Γ na (direct_cast_view declarations valid_instance D)
+        (infer D Γ) (fun Γ' B => direct_check_with declarations universes valid_instance infer b Γ' B)
+        (fun A => direct_check declarations universes Γ (infer raw Γ) A) A
+  | Ast.tLetIn na b D t =>
+      direct_check_let declarations universes Γ na (direct_cast_view declarations valid_instance b)
+        (direct_cast_view declarations valid_instance D) (infer D Γ)
+        (direct_check_with declarations universes valid_instance infer b Γ)
+        (fun Γ' A => direct_check_with declarations universes valid_instance infer t Γ' A) A
+  | _ => direct_check declarations universes Γ (infer raw Γ) A
+  end.
+
 Fixpoint template_direct_infer_terms declarations universes
     `{signature_backend : direct_signature_backend declarations}
     `{backend : template_split_backend declarations universes} valid_sort valid_instance guard
@@ -79,7 +105,7 @@ Fixpoint template_direct_infer_terms declarations universes
   | Ast.tCast t _ A =>
       direct_cast declarations universes Γ (direct_cast_view declarations valid_instance A)
         (template_direct_infer_terms declarations universes valid_sort valid_instance guard A Γ)
-        (fun _ => template_direct_infer_terms declarations universes valid_sort valid_instance guard t Γ)
+        (direct_check_with declarations universes valid_instance (template_direct_infer_terms declarations universes valid_sort valid_instance guard) t Γ)
   | Ast.tProd na A B =>
       direct_product declarations universes Γ na (direct_cast_view declarations valid_instance A)
         (template_direct_infer_terms declarations universes valid_sort valid_instance guard A Γ)
@@ -94,7 +120,7 @@ Fixpoint template_direct_infer_terms declarations universes
       direct_let declarations universes Γ na
         (direct_cast_view declarations valid_instance b) (direct_cast_view declarations valid_instance A)
         (template_direct_infer_terms declarations universes valid_sort valid_instance guard A Γ)
-        (fun _ => template_direct_infer_terms declarations universes valid_sort valid_instance guard b Γ)
+        (direct_check_with declarations universes valid_instance (template_direct_infer_terms declarations universes valid_sort valid_instance guard) b Γ)
         (fun _ => template_direct_infer_terms declarations universes valid_sort valid_instance guard t
           (Ast.Env.vdef na (direct_cast_view declarations valid_instance b)
             (direct_cast_view declarations valid_instance A) :: Γ))
@@ -104,47 +130,47 @@ Fixpoint template_direct_infer_terms declarations universes
       | [] => p_ret None
       | _ :: _ => if direct_saturated declarations f #|args| then
           direct_global_application declarations universes valid_instance Γ f
-            (map (fun a => (direct_cast_view declarations valid_instance a, fun _ : unit =>
-              template_direct_infer_terms declarations universes valid_sort valid_instance guard a Γ)) args)
+            (map (fun a => (direct_cast_view declarations valid_instance a,
+              direct_check_with declarations universes valid_instance (template_direct_infer_terms declarations universes valid_sort valid_instance guard) a Γ)) args)
         else direct_spine declarations universes Γ
-          (map (fun a => (direct_cast_view declarations valid_instance a, fun _ : unit =>
-            template_direct_infer_terms declarations universes valid_sort valid_instance guard a Γ)) args)
+          (map (fun a => (direct_cast_view declarations valid_instance a,
+            direct_check_with declarations universes valid_instance (template_direct_infer_terms declarations universes valid_sort valid_instance guard) a Γ)) args)
           (template_direct_infer_terms declarations universes valid_sort valid_instance guard f Γ)
       end
   | Ast.tCase ci p c brs => direct_case declarations universes valid_instance Γ ci
       (Ast.map_predicate (fun u => u) (direct_cast_view declarations valid_instance)
         (direct_cast_view declarations valid_instance) p)
       (direct_cast_view declarations valid_instance c)
-      (map (fun a => (direct_cast_view declarations valid_instance a, fun _ : unit =>
-        template_direct_infer_terms declarations universes valid_sort valid_instance guard a Γ)) p.(Ast.pparams))
+      (map (fun a => (direct_cast_view declarations valid_instance a,
+        direct_check_with declarations universes valid_instance (template_direct_infer_terms declarations universes valid_sort valid_instance guard) a Γ)) p.(Ast.pparams))
       (match p.(Ast.pinvert) with
-       | Some indices => map (fun a => (direct_cast_view declarations valid_instance a, fun _ : unit =>
-           template_direct_infer_terms declarations universes valid_sort valid_instance guard a Γ)) indices
+       | Some indices => map (fun a => (direct_cast_view declarations valid_instance a,
+           direct_check_with declarations universes valid_instance (template_direct_infer_terms declarations universes valid_sort valid_instance guard) a Γ)) indices
        | None => [] end)
       (fun Ξ => template_direct_infer_terms declarations universes valid_sort valid_instance guard p.(Ast.preturn) Ξ)
       (template_direct_infer_terms declarations universes valid_sort valid_instance guard c Γ)
       (map (fun b => (Ast.map_branch (direct_cast_view declarations valid_instance) b,
-        fun Ξ => template_direct_infer_terms declarations universes valid_sort valid_instance guard b.(Ast.bbody) Ξ)) brs)
+        fun Ξ => direct_check_with declarations universes valid_instance (template_direct_infer_terms declarations universes valid_sort valid_instance guard) b.(Ast.bbody) Ξ)) brs)
   | Ast.tFix ds n =>
       direct_recursive declarations universes guard Γ false
         (map (fun d => (TemplateBasicAst.map_def
           (direct_cast_view declarations valid_instance) (direct_cast_view declarations valid_instance) d,
           ((fun _ : unit => template_direct_infer_terms declarations universes valid_sort valid_instance guard d.(TemplateBasicAst.dtype) Γ),
-           (fun Ξ => template_direct_infer_terms declarations universes valid_sort valid_instance guard d.(TemplateBasicAst.dbody) Ξ)))) ds) n
+           (fun Ξ => direct_check_with declarations universes valid_instance (template_direct_infer_terms declarations universes valid_sort valid_instance guard) d.(TemplateBasicAst.dbody) Ξ)))) ds) n
   | Ast.tCoFix ds n =>
       direct_recursive declarations universes guard Γ true
         (map (fun d => (TemplateBasicAst.map_def
           (direct_cast_view declarations valid_instance) (direct_cast_view declarations valid_instance) d,
           ((fun _ : unit => template_direct_infer_terms declarations universes valid_sort valid_instance guard d.(TemplateBasicAst.dtype) Γ),
-           (fun Ξ => template_direct_infer_terms declarations universes valid_sort valid_instance guard d.(TemplateBasicAst.dbody) Ξ)))) ds) n
+           (fun Ξ => direct_check_with declarations universes valid_instance (template_direct_infer_terms declarations universes valid_sort valid_instance guard) d.(TemplateBasicAst.dbody) Ξ)))) ds) n
   | Ast.tProj p c =>
       direct_projection declarations universes Γ p (direct_cast_view declarations valid_instance c)
         (template_direct_infer_terms declarations universes valid_sort valid_instance guard c Γ)
   | Ast.tArray u xs d A =>
-      direct_array_literal declarations universes valid_sort Γ u (direct_cast_view declarations valid_instance A)
-        (template_direct_infer_terms declarations universes valid_sort valid_instance guard A Γ)
-        (fun _ => template_direct_infer_terms declarations universes valid_sort valid_instance guard d Γ)
-        (map (fun x => fun _ : unit => template_direct_infer_terms declarations universes valid_sort valid_instance guard x Γ) xs)
+      direct_array_literal declarations universes valid_sort u (direct_cast_view declarations valid_instance A)
+        (direct_check_with declarations universes valid_instance (template_direct_infer_terms declarations universes valid_sort valid_instance guard) A Γ)
+        (direct_check_with declarations universes valid_instance (template_direct_infer_terms declarations universes valid_sort valid_instance guard) d Γ)
+        (map (fun x => direct_check_with declarations universes valid_instance (template_direct_infer_terms declarations universes valid_sort valid_instance guard) x Γ) xs)
   | Ast.tInd _ _ | Ast.tConstruct _ _ _ =>
       direct_global_infer declarations universes valid_instance Γ raw
   | _ => template_direct_infer declarations universes valid_sort valid_instance raw Γ
@@ -169,64 +195,19 @@ Definition direct_adapted_spec Γ raw result : Prop :=
 Definition direct_adapted_correct Γ raw (inferred : partial (option Ast.term)) : Prop :=
   exists result, inferred ↦ result /\ direct_adapted_spec Γ raw result.
 
-Lemma direct_check_adapted_correct Γ raw inferred A s
-    (sorted : typing Σ Γ A (tSort s))
-    (correct : direct_adapted_correct Γ raw inferred) :
-  exists result, direct_check declarations universes (trans_local Γ) inferred (trans A) ↦ result /\
-    match result with
-    | None => True
-    | Some _ => ∥ ∑ t, typing Σ Γ t A * template_adaptation raw (trans t) ∥
-    end.
-Proof.
-  destruct correct as [[B|] [computed sound]].
-  - destruct sound as [[t [X [[typed adapted] erasedX]]]].
-    assert (exact_origin : direct_inference_correct (Σ := Σ) Γ (trans t) inferred).
-    { exists (Some B). split; [exact computed|]. apply sq. exists t, X.
-      split; [split; [exact typed|reflexivity]|exact erasedX]. }
-    destruct (direct_check_correct wfΣ hInj hNorm hComparison translated conversion
-      _ _ _ _ _ sorted exact_origin) as [[[]|] [checked sound]].
-    + exists (Some tt). split; [exact checked|].
-      destruct sound as [[u [typedu erasedu]]]. apply sq. exists u.
-      split; [exact typedu|]. now rw erasedu.
-    + exists None. split; [exact checked|exact I].
-  - exists None. split; [now apply direct_bind_none|exact I].
-Qed.
-
-Lemma direct_cast_correct Γ kind rawt rawA declared_type operand
-    (type_correct : direct_inference_correct (Σ := Σ) Γ rawA declared_type)
-    (operand_correct : direct_adapted_correct Γ rawt (operand tt)) :
-  direct_adapted_correct Γ (Ast.tCast rawt kind rawA)
-    (direct_cast declarations universes (trans_local Γ) rawA declared_type operand).
-Proof.
-  destruct (direct_sort_correct wfΣ hInj hNorm hComparison translated conversion _ _ _ type_correct)
-    as [[s|] [sorted soundA]].
-  - destruct soundA as [[A [typedA erasedA]]].
-    destruct (direct_check_adapted_correct _ _ _ _ _ typedA operand_correct)
-      as [[[]|] [checked soundt]].
-    + exists (Some rawA). split.
-      * unfold direct_cast. eapply direct_bind_some; [exact sorted|].
-        rw -erasedA. eapply direct_bind_some; [exact checked|apply hasdef_ret].
-      * destruct soundt as [[t [typed adapted]]]. apply sq. exists t, A.
-        split; [split; [exact typed|now apply adapt_cast]|exact erasedA].
-    + exists None. split; [|exact I]. unfold direct_cast.
-      eapply direct_bind_some; [exact sorted|]. rw -erasedA. now apply direct_bind_none.
-  - exists None. split; [now apply direct_bind_none|exact I].
-Qed.
-
 (** The stronger internal invariant gives an exact erasure for the
     checked view as well as for its inferred type. Existing conversion and
     exposure totality therefore apply without an adaptation hypothesis. *)
 Lemma direct_cast_view_correct Γ rawt rawA declared_type operand
     (type_correct : direct_inference_correct (Σ := Σ) Γ rawA declared_type)
-    (operand_correct : direct_inference_correct (Σ := Σ) Γ rawt (operand tt)) :
+    (operand_correct : direct_check_contract (Σ := Σ) Γ rawt operand) :
   direct_inference_correct (Σ := Σ) Γ rawt
     (direct_cast declarations universes (trans_local Γ) rawA declared_type operand).
 Proof.
   destruct (direct_sort_correct wfΣ hInj hNorm hComparison translated conversion _ _ _ type_correct)
     as [[s|] [sorted soundA]].
   - destruct soundA as [[A [typedA erasedA]]].
-    destruct (direct_check_correct wfΣ hInj hNorm hComparison translated conversion
-      _ _ _ _ _ typedA operand_correct) as [[[]|] [checked soundt]].
+    destruct (operand_correct _ _ typedA) as [[[]|] [checked soundt]].
     + exists (Some rawA). split.
       * unfold direct_cast. eapply direct_bind_some; [exact sorted|].
         rw -erasedA. eapply direct_bind_some; [exact checked|apply hasdef_ret].
@@ -280,105 +261,147 @@ Qed.
 Context (guard : bool -> Ast.Env.context -> TemplateBasicAst.mfixpoint Ast.term -> bool)
     (guard_sound : direct_recursive_guard_spec (Σ := Σ) guard).
 
-Theorem template_direct_infer_terms_view_correct raw : forall Γ, wf_local Σ Γ ->
+Local Ltac inf ih := eapply (fun w => proj1 (ih _ _ w)).
+Local Ltac chk ih := eapply (fun w => proj2 (ih _ _ w)).
+
+(** Inference and checking are proved together, by one structural
+    induction, as they are defined. *)
+Theorem template_direct_terms_view_correct raw : forall Γ, wf_local Σ Γ ->
+  direct_inference_correct (Σ := Σ) Γ (direct_cast_view declarations valid_instance raw)
+    (template_direct_infer_terms declarations universes valid_sort valid_instance guard raw (trans_local Γ)) /\
+  direct_check_contract (Σ := Σ) Γ (direct_cast_view declarations valid_instance raw)
+    (direct_check_with declarations universes valid_instance
+      (template_direct_infer_terms declarations universes valid_sort valid_instance guard) raw (trans_local Γ)).
+Proof.
+  revert raw. fix ih 1. intros raw Γ wfΓ.
+  assert (inferred : direct_inference_correct (Σ := Σ) Γ (direct_cast_view declarations valid_instance raw)
+    (template_direct_infer_terms declarations universes valid_sort valid_instance guard raw (trans_local Γ))).
+  { destruct raw;
+      try solve [exact (template_direct_infer_correct wfΣ hInj hNorm hComparison translated conversion
+        valid_sort valid_instance valid_sort_spec valid_instance_spec _ Γ wfΓ)].
+    - cbn [template_direct_infer_terms direct_cast_view].
+      apply direct_cast_view_correct; [now inf ih|now chk ih].
+    - cbn [template_direct_infer_terms direct_cast_view].
+      apply (direct_product_correct wfΣ hInj hNorm hComparison translated conversion); [now inf ih|].
+      intros sa A typedA erasedA rel.
+      rw -erasedA -(trans_local_assumption na sa A Γ).
+      inf ih. apply All_local_env_snoc; [exact wfΓ|].
+      split; [exact tt|]. exists sa. split; [exact typedA|].
+      constructor; split; [reflexivity|exact rel].
+    - cbn [template_direct_infer_terms direct_cast_view].
+      apply (direct_lambda_correct wfΣ hInj hNorm hComparison translated conversion); [now inf ih|].
+      intros sa A typedA erasedA rel.
+      rw -erasedA -(trans_local_assumption na sa A Γ).
+      inf ih. apply All_local_env_snoc; [exact wfΓ|].
+      split; [exact tt|]. exists sa. split; [exact typedA|].
+      constructor; split; [reflexivity|exact rel].
+    - cbn [template_direct_infer_terms direct_cast_view].
+      apply (direct_let_correct wfΣ hInj hNorm hComparison translated conversion); [now inf ih|now chk ih|].
+      intros s b A typedA typedb erasedA erasedb rel.
+      rw -erasedA -erasedb -(trans_local_definition na s b A Γ).
+      inf ih. apply All_local_env_snoc; [exact wfΓ|].
+      split; [exact typedb|]. exists s. split; [exact typedA|].
+      constructor; split; [reflexivity|exact rel].
+    - cbn [template_direct_infer_terms direct_cast_view].
+      destruct (Ast.isApp raw) eqn:canonical;
+        [exists None; split; [apply hasdef_ret|exact I]|].
+      destruct args as [|a args]; [exists None; split; [apply hasdef_ret|exact I]|].
+      assert (arguments_correct : All (fun a =>
+        direct_check_contract (Σ := Σ) Γ a.1 a.2)
+        (map (fun a => (direct_cast_view declarations valid_instance a, 
+          direct_check_with declarations universes valid_instance
+            (template_direct_infer_terms declarations universes valid_sort valid_instance guard) a (trans_local Γ)))
+          (a :: args))).
+      { apply All_map. induction (a :: args) as [|arg rest restIH]; constructor.
+        - now chk ih.
+        - exact restIH. }
+      destruct (direct_saturated declarations raw #|a :: args|) eqn:saturated.
+      + pose proof (complete := direct_global_application_correct wfΣ translated
+          valid_instance valid_instance_spec Γ raw _ wfΓ arguments_correct).
+        rw map_map in complete. exact complete.
+      + pose proof (complete := direct_spine_correct wfΣ hInj hNorm hComparison translated conversion
+        Γ (direct_cast_view declarations valid_instance raw) _ _ (proj1 (ih raw Γ wfΓ)) arguments_correct).
+        rw map_map in complete. exact complete.
+    - exact (direct_global_infer_correct wfΣ translated valid_instance valid_instance_spec Γ _ wfΓ).
+    - exact (direct_global_infer_correct wfΣ translated valid_instance valid_instance_spec Γ _ wfΓ).
+    - cbn [template_direct_infer_terms direct_cast_view].
+      match goal with |- direct_inference_correct _ (Ast.tCase ?ci ?p ?c ?brs)
+        (direct_case _ _ _ _ _ _ _ _ _ _ _ ?inputs) =>
+        assert (same : brs = map fst inputs) by (now rw map_map); rw same
+      end.
+      apply (direct_case_correct wfΣ hInj hNorm hComparison translated conversion valid_instance valid_instance_spec);
+        [exact wfΓ| | | | | |].
+      + now rw map_map.
+      + cbn [Ast.map_predicate Ast.pinvert]. destruct type_info.(Ast.pinvert) as [indices|];
+          intros inversion same_indices; [inversion same_indices; now rw map_map|discriminate].
+      + apply All_app_inv.
+        * apply All_map. induction (Ast.pparams type_info) as [|a rest tail]; constructor; [now chk ih|exact tail].
+        * destruct type_info.(Ast.pinvert) as [indices|]; [|constructor].
+          apply All_map. induction indices as [|a rest tail]; constructor; [now chk ih|exact tail].
+      + intros Δ wfΔ. now inf ih.
+      + now inf ih.
+      + apply All_map. clear same. induction branches as [|b rest tail]; [constructor|].
+        constructor; [intros Δ wfΔ; now chk ih|exact tail].
+    - cbn [template_direct_infer_terms direct_cast_view].
+      apply (direct_projection_correct wfΣ hInj hNorm hComparison translated conversion). now inf ih.
+    - cbn [template_direct_infer_terms direct_cast_view].
+      match goal with |- direct_inference_correct _ ?subject (direct_recursive _ _ _ _ ?kind ?inputs _) =>
+        assert (same : subject = (if kind then Ast.tCoFix (direct_recursive_definitions inputs) idx
+          else Ast.tFix (direct_recursive_definitions inputs) idx)) by (unfold direct_recursive_definitions; now rw map_map);
+        rw same
+      end.
+      apply (direct_recursive_correct wfΣ hInj hNorm hComparison translated conversion guard guard_sound); [exact wfΓ| |].
+      + apply All_map. clear same. induction mfix as [|d ds tail]; [constructor|].
+        constructor; [now inf ih|exact tail].
+      + intros Ξ wfΞ. apply All_map.
+        clear same. induction mfix as [|d ds tail]; [constructor|].
+        constructor; [now chk ih|exact tail].
+    - cbn [template_direct_infer_terms direct_cast_view].
+      match goal with |- direct_inference_correct _ ?subject (direct_recursive _ _ _ _ ?kind ?inputs _) =>
+        assert (same : subject = (if kind then Ast.tCoFix (direct_recursive_definitions inputs) idx
+          else Ast.tFix (direct_recursive_definitions inputs) idx)) by (unfold direct_recursive_definitions; now rw map_map);
+        rw same
+      end.
+      apply (direct_recursive_correct wfΣ hInj hNorm hComparison translated conversion guard guard_sound); [exact wfΓ| |].
+      + apply All_map. clear same. induction mfix as [|d ds tail]; [constructor|].
+        constructor; [now inf ih|exact tail].
+      + intros Ξ wfΞ. apply All_map.
+        clear same. induction mfix as [|d ds tail]; [constructor|].
+        constructor; [now chk ih|exact tail].
+  - cbn [template_direct_infer_terms direct_cast_view].
+      eapply (direct_array_literal_correct translated valid_sort valid_sort_spec Γ wfΓ); [now chk ih|now chk ih|].
+      match goal with |- All2 _ (map _ ?xs) _ => induction xs as [|x rest tail] end; cbn [map]; constructor; [now chk ih|exact tail].
+  }
+  split; [exact inferred|].
+  destruct raw; try exact (direct_check_contract_of wfΣ hInj hNorm hComparison translated conversion _ _ _ inferred).
+  - cbn [direct_check_with direct_cast_view].
+    apply (direct_check_lambda_correct wfΣ hInj hNorm hComparison translated conversion _ wfΓ).
+    + now inf ih.
+    + intros s D typedD erasedD rel.
+      chk ih. apply All_local_env_snoc; [exact wfΓ|].
+      split; [exact tt|]. exists s. split; [exact typedD|].
+      constructor; split; [reflexivity|exact rel].
+    + exact (direct_check_contract_of wfΣ hInj hNorm hComparison translated conversion _ _ _ inferred).
+  - cbn [direct_check_with direct_cast_view].
+    apply (direct_check_let_correct wfΣ hInj hNorm hComparison translated conversion _ wfΓ).
+    + now inf ih.
+    + now chk ih.
+    + intros s b D typedD typedb erasedD erasedb rel.
+      chk ih. apply All_local_env_snoc; [exact wfΓ|].
+      split; [exact typedb|]. exists s. split; [exact typedD|].
+      constructor; split; [reflexivity|exact rel].
+Qed.
+
+Theorem template_direct_infer_terms_view_correct raw Γ (wfΓ : wf_local Σ Γ) :
   direct_inference_correct (Σ := Σ) Γ (direct_cast_view declarations valid_instance raw)
     (template_direct_infer_terms declarations universes valid_sort valid_instance guard raw (trans_local Γ)).
-Proof.
-  revert raw. fix ih 1. intros raw Γ wfΓ. destruct raw;
-    try solve [exact (template_direct_infer_correct wfΣ hInj hNorm hComparison translated conversion
-      valid_sort valid_instance valid_sort_spec valid_instance_spec _ Γ wfΓ)].
-  - cbn [template_direct_infer_terms direct_cast_view].
-    apply direct_cast_view_correct; now apply ih.
-  - cbn [template_direct_infer_terms direct_cast_view].
-    apply (direct_product_correct wfΣ hInj hNorm hComparison translated conversion); [now apply ih|].
-    intros sa A typedA erasedA rel.
-    rw -erasedA -(trans_local_assumption na sa A Γ).
-    apply ih. apply All_local_env_snoc; [exact wfΓ|].
-    split; [exact tt|]. exists sa. split; [exact typedA|].
-    constructor; split; [reflexivity|exact rel].
-  - cbn [template_direct_infer_terms direct_cast_view].
-    apply (direct_lambda_correct wfΣ hInj hNorm hComparison translated conversion); [now apply ih|].
-    intros sa A typedA erasedA rel.
-    rw -erasedA -(trans_local_assumption na sa A Γ).
-    apply ih. apply All_local_env_snoc; [exact wfΓ|].
-    split; [exact tt|]. exists sa. split; [exact typedA|].
-    constructor; split; [reflexivity|exact rel].
-  - cbn [template_direct_infer_terms direct_cast_view].
-    apply (direct_let_correct wfΣ hInj hNorm hComparison translated conversion); [now apply ih|now apply ih|].
-    intros s b A typedA typedb erasedA erasedb rel.
-    rw -erasedA -erasedb -(trans_local_definition na s b A Γ).
-    apply ih. apply All_local_env_snoc; [exact wfΓ|].
-    split; [exact typedb|]. exists s. split; [exact typedA|].
-    constructor; split; [reflexivity|exact rel].
-  - cbn [template_direct_infer_terms direct_cast_view].
-    destruct (Ast.isApp raw) eqn:canonical;
-      [exists None; split; [apply hasdef_ret|exact I]|].
-    destruct args as [|a args]; [exists None; split; [apply hasdef_ret|exact I]|].
-    assert (arguments_correct : All (fun a =>
-      direct_inference_correct (Σ := Σ) Γ a.1 (a.2 tt))
-      (map (fun a => (direct_cast_view declarations valid_instance a, fun _ : unit =>
-        template_direct_infer_terms declarations universes valid_sort valid_instance guard a (trans_local Γ)))
-        (a :: args))).
-    { apply All_map. induction (a :: args) as [|arg rest restIH]; constructor.
-      - now apply ih.
-      - exact restIH. }
-    destruct (direct_saturated declarations raw #|a :: args|) eqn:saturated.
-    + pose proof (complete := direct_global_application_correct wfΣ hInj hNorm hComparison translated conversion
-        valid_instance valid_instance_spec Γ raw _ wfΓ arguments_correct).
-      rw map_map in complete. exact complete.
-    + pose proof (complete := direct_spine_correct wfΣ hInj hNorm hComparison translated conversion
-      Γ (direct_cast_view declarations valid_instance raw) _ _ (ih raw Γ wfΓ) arguments_correct).
-      rw map_map in complete. exact complete.
-  - exact (direct_global_infer_correct wfΣ hInj hNorm hComparison translated conversion valid_instance valid_instance_spec Γ _ wfΓ).
-  - exact (direct_global_infer_correct wfΣ hInj hNorm hComparison translated conversion valid_instance valid_instance_spec Γ _ wfΓ).
-  - cbn [template_direct_infer_terms direct_cast_view].
-    match goal with |- direct_inference_correct _ (Ast.tCase ?ci ?p ?c ?brs)
-      (direct_case _ _ _ _ _ _ _ _ _ _ _ ?inputs) =>
-      assert (same : brs = map fst inputs) by (now rw map_map); rw same
-    end.
-    apply (direct_case_correct wfΣ hInj hNorm hComparison translated conversion valid_instance valid_instance_spec);
-      [exact wfΓ| | | | | |].
-    + now rw map_map.
-    + cbn [Ast.map_predicate Ast.pinvert]. destruct type_info.(Ast.pinvert) as [indices|];
-        intros inversion same_indices; [inversion same_indices; now rw map_map|discriminate].
-    + apply All_app_inv.
-      * apply All_map. induction (Ast.pparams type_info) as [|a rest tail]; constructor; [now apply ih|exact tail].
-      * destruct type_info.(Ast.pinvert) as [indices|]; [|constructor].
-        apply All_map. induction indices as [|a rest tail]; constructor; [now apply ih|exact tail].
-    + intros Δ wfΔ. now apply ih.
-    + now apply ih.
-    + apply All_map. clear same. induction branches as [|b rest tail]; [constructor|].
-      constructor; [intros Δ wfΔ; now apply ih|exact tail].
-  - cbn [template_direct_infer_terms direct_cast_view].
-    apply (direct_projection_correct wfΣ hInj hNorm hComparison translated conversion). now apply ih.
-  - cbn [template_direct_infer_terms direct_cast_view].
-    match goal with |- direct_inference_correct _ ?subject (direct_recursive _ _ _ _ ?kind ?inputs _) =>
-      assert (same : subject = (if kind then Ast.tCoFix (direct_recursive_definitions inputs) idx
-        else Ast.tFix (direct_recursive_definitions inputs) idx)) by (unfold direct_recursive_definitions; now rw map_map);
-      rw same
-    end.
-    apply (direct_recursive_correct wfΣ hInj hNorm hComparison translated conversion guard guard_sound); [exact wfΓ| |].
-    + apply All_map. clear same. induction mfix as [|d ds tail]; [constructor|].
-      constructor; [now apply ih|exact tail].
-    + intros Ξ wfΞ. apply All_map.
-      clear same. induction mfix as [|d ds tail]; [constructor|].
-      constructor; [now apply ih|exact tail].
-  - cbn [template_direct_infer_terms direct_cast_view].
-    match goal with |- direct_inference_correct _ ?subject (direct_recursive _ _ _ _ ?kind ?inputs _) =>
-      assert (same : subject = (if kind then Ast.tCoFix (direct_recursive_definitions inputs) idx
-        else Ast.tFix (direct_recursive_definitions inputs) idx)) by (unfold direct_recursive_definitions; now rw map_map);
-      rw same
-    end.
-    apply (direct_recursive_correct wfΣ hInj hNorm hComparison translated conversion guard guard_sound); [exact wfΓ| |].
-    + apply All_map. clear same. induction mfix as [|d ds tail]; [constructor|].
-      constructor; [now apply ih|exact tail].
-    + intros Ξ wfΞ. apply All_map.
-      clear same. induction mfix as [|d ds tail]; [constructor|].
-      constructor; [now apply ih|exact tail].
-- cbn [template_direct_infer_terms direct_cast_view].
-    eapply (direct_array_literal_correct wfΣ hInj hNorm hComparison translated conversion valid_sort valid_sort_spec Γ wfΓ); [now apply ih|now apply ih|].
-    match goal with |- All2 _ (map _ ?xs) _ => induction xs as [|x rest tail] end; cbn [map]; constructor; [now apply ih|exact tail].
-Qed.
+Proof. exact (proj1 (template_direct_terms_view_correct raw Γ wfΓ)). Qed.
+
+Theorem template_direct_check_terms_view_correct raw Γ (wfΓ : wf_local Σ Γ) :
+  direct_check_contract (Σ := Σ) Γ (direct_cast_view declarations valid_instance raw)
+    (direct_check_with declarations universes valid_instance
+      (template_direct_infer_terms declarations universes valid_sort valid_instance guard) raw (trans_local Γ)).
+Proof. exact (proj2 (template_direct_terms_view_correct raw Γ wfΓ)). Qed.
 
 Theorem template_direct_infer_terms_correct raw Γ (wfΓ : wf_local Σ Γ) :
   direct_adapted_correct Γ raw

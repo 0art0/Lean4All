@@ -27,6 +27,8 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPa
 From MetaRocq.SafeChecker Require TemplateConversionCumulSound.
 From MetaRocq.PCUIC Require Import PCUICConversionChain.
 From MetaRocq.PCUIC.Conversion Require PCUICChainCollapse PCUICRaiseJoin.
+From MetaRocq.PCUIC.Syntax Require PCUICLiftSubst.
+From MetaRocq.PCUIC.Typing Require PCUICWeakeningTyp.
 From Partial Require Import Util Partial.
 From Equations Require Import Equations.
 From Stdlib Require Import ssreflect ssrbool.
@@ -123,12 +125,12 @@ Definition direct_product declarations universes
 Definition direct_application declarations universes
     `{backend : template_split_backend declarations universes} Γ
     (function_type : partial (option T.term))
-    (argument : unit -> partial (option T.term)) : partial (option T.term) :=
+    (argument : T.term -> partial (option unit)) : partial (option T.term) :=
   let* F := function_type in
   let* H := direct_head declarations universes Γ F in
   match H with
   | T.tProd _ A B =>
-      let* _ := direct_check declarations universes Γ (argument tt) A in
+      let* _ := argument A in
       (** The argument itself is needed for dependent substitution, so the
           spine worker below supplies it after the premise has been checked. *)
       p_ret (Some B)
@@ -147,24 +149,24 @@ Definition direct_lambda declarations universes
 Definition direct_let declarations universes
     `{backend : template_split_backend declarations universes} Γ (na : aname) b A
     (declared_type : partial (option T.term))
-    (bound : unit -> partial (option T.term))
+    (bound : T.term -> partial (option unit))
     (body : unit -> partial (option T.term)) : partial (option T.term) :=
   let* s := direct_sort declarations universes Γ declared_type in
   if eqb (relevance_of_sort s) na.(binder_relevance) then
-    let* _ := direct_check declarations universes Γ (bound tt) A in
+    let* _ := bound A in
     let* B := body tt in p_ret (Some (T.subst0 [b] B))
   else p_ret None.
 
 Definition direct_apply declarations universes
     `{backend : template_split_backend declarations universes} Γ a
     (function_type : partial (option T.term))
-    (argument : unit -> partial (option T.term)) : partial (option T.term) :=
+    (argument : T.term -> partial (option unit)) : partial (option T.term) :=
   let* B := direct_application declarations universes Γ function_type argument in
   p_ret (Some (T.subst0 [a] B)).
 
 Fixpoint direct_spine declarations universes
     `{backend : template_split_backend declarations universes} Γ
-    (arguments : list (T.term * (unit -> partial (option T.term))))
+    (arguments : list (T.term * (T.term -> partial (option unit))))
     (function_type : partial (option T.term)) : partial (option T.term) :=
   match arguments with
   | [] => function_type
@@ -172,6 +174,38 @@ Fixpoint direct_spine declarations universes
       direct_spine declarations universes Γ rest
         (direct_apply declarations universes Γ a function_type inferred)
   end.
+
+(** Term directed checks (TO_REVIEW note 63). A checked abstraction
+    exposes the head of the expected type; at a product it converts its
+    annotation with the domain and checks its body against the codomain,
+    otherwise it falls back. A checked let checks its bound term against its
+    annotation and its body against the weakened expected type. Neither
+    ever eta expands. *)
+Definition direct_check_lambda declarations universes
+    `{backend : template_split_backend declarations universes} Γ (na : aname) D
+    (domain : partial (option T.term))
+    (body : T.Env.context -> T.term -> partial (option unit))
+    (fallback : T.term -> partial (option unit)) (A : T.term) : partial (option unit) :=
+  let* H := direct_head declarations universes Γ A in
+  match H with
+  | T.tProd _ E B =>
+      let* s := direct_sort declarations universes Γ domain in
+      if eqb (relevance_of_sort s) na.(binder_relevance) then
+        let* same := infer_template_backend_conversion declarations universes Γ D E in
+        if same then body (T.Env.vass na D :: Γ) B else p_ret None
+      else p_ret None
+  | _ => fallback A
+  end.
+
+Definition direct_check_let declarations universes
+    `{backend : template_split_backend declarations universes} Γ (na : aname) b D
+    (declared_type : partial (option T.term))
+    (bound : T.term -> partial (option unit))
+    (body : T.Env.context -> T.term -> partial (option unit)) (A : T.term) : partial (option unit) :=
+  let* s := direct_sort declarations universes Γ declared_type in
+  if eqb (relevance_of_sort s) na.(binder_relevance) then
+    let* _ := bound D in body (T.Env.vdef na b D :: Γ) (T.lift0 1 A)
+  else p_ret None.
 
 Section Algorithm.
 Context (declarations : E.global_declarations) (universes : template_universe_comparison)
@@ -189,26 +223,25 @@ Definition direct_scalar_literal (registered : option kername) : partial (option
         | _ => None end
     | None => None end).
 
-Fixpoint direct_check_all Γ (values : list (unit -> partial (option T.term))) (A : T.term) :
+Fixpoint direct_check_all (values : list (T.term -> partial (option unit))) (A : T.term) :
     partial (option unit) :=
   match values with
   | [] => p_ret (Some tt)
-  | v :: vs => direct_bind (direct_check declarations universes Γ (v tt) A)
-      (fun _ => direct_check_all Γ vs A)
+  | v :: vs => direct_bind (v A) (fun _ => direct_check_all vs A)
   end.
 
-Definition direct_array_literal Γ (u : Universe.t) (A : T.term)
-    (typeof : partial (option T.term)) (default : unit -> partial (option T.term))
-    (values : list (unit -> partial (option T.term))) : partial (option T.term) :=
+Definition direct_array_literal (u : Universe.t) (A : T.term)
+    (typeof : T.term -> partial (option unit)) (default : T.term -> partial (option unit))
+    (values : list (T.term -> partial (option unit))) : partial (option T.term) :=
   match universes.(template_retroknowledge).(MetaRocq.Common.Environment.Retroknowledge.retro_array) with
   | None => p_ret None
   | Some c =>
       match template_lookup declarations c with
       | Some (E.ConstantDecl _) =>
       if valid_sort (sType u) then
-        direct_bind (direct_check declarations universes Γ typeof (T.tSort (sType u))) (fun _ =>
-        direct_bind (direct_check declarations universes Γ (default tt) A) (fun _ =>
-        direct_bind (direct_check_all Γ values A) (fun _ =>
+        direct_bind (typeof (T.tSort (sType u))) (fun _ =>
+        direct_bind (default A) (fun _ =>
+        direct_bind (direct_check_all values A) (fun _ =>
         p_ret (Some (T.mkApps (T.tConst c [u]) [A])))))
       else p_ret None
       | _ => p_ret None
@@ -227,7 +260,7 @@ Fixpoint template_direct_infer (raw : T.term) (Γ : E.context) : partial (option
         (fun _ => template_direct_infer b (E.vass na A :: Γ))
   | T.tLetIn na b A t =>
       direct_let declarations universes Γ na b A (template_direct_infer A Γ)
-        (fun _ => template_direct_infer b Γ)
+        (direct_check declarations universes Γ (template_direct_infer b Γ))
         (fun _ => template_direct_infer t (E.vdef na b A :: Γ))
   | T.tConst kn inst => direct_constant declarations valid_instance kn inst
   | T.tApp f args =>
@@ -236,15 +269,16 @@ Fixpoint template_direct_infer (raw : T.term) (Γ : E.context) : partial (option
       match args with
       | [] => p_ret None
       | _ :: _ => direct_spine declarations universes Γ
-          (map (fun a => (a, fun _ : unit => template_direct_infer a Γ)) args)
+          (map (fun a => (a, direct_check declarations universes Γ (template_direct_infer a Γ))) args)
           (template_direct_infer f Γ)
       end
   | T.tInt _ => direct_scalar_literal universes.(template_retroknowledge).(MetaRocq.Common.Environment.Retroknowledge.retro_int63)
   | T.tFloat _ => direct_scalar_literal universes.(template_retroknowledge).(MetaRocq.Common.Environment.Retroknowledge.retro_float64)
   | T.tString _ => direct_scalar_literal universes.(template_retroknowledge).(MetaRocq.Common.Environment.Retroknowledge.retro_string)
   | T.tArray u xs d A =>
-      direct_array_literal Γ u A (template_direct_infer A Γ) (fun _ => template_direct_infer d Γ)
-        (map (fun x => fun _ : unit => template_direct_infer x Γ) xs)
+      direct_array_literal u A (direct_check declarations universes Γ (template_direct_infer A Γ))
+        (direct_check declarations universes Γ (template_direct_infer d Γ))
+        (map (fun x => direct_check declarations universes Γ (template_direct_infer x Γ)) xs)
   | _ => p_ret None
   end.
 End Algorithm.
@@ -394,6 +428,137 @@ Proof using wfΣ hInj hNorm hComparison translated signatures backend conversion
   - exists None. split; [now apply direct_bind_none|exact I].
 Qed.
 
+(** A checker at a checked position: for every sorted expected type, the
+    run terminates, and acceptance yields an annotated term of that type
+    erasing to the checked raw term. *)
+Definition direct_check_contract Γ raw (checker : T.term -> partial (option unit)) : Prop :=
+  forall A s, typing Σ Γ A (tSort s) ->
+    exists result, checker (trans A) ↦ result /\
+      match result with
+      | None => True
+      | Some _ => ∥ ∑ t, typing Σ Γ t A * (trans t = raw) ∥
+      end.
+
+Lemma direct_check_contract_of Γ raw inferred
+    (correct : direct_inference_correct Γ raw inferred) :
+  direct_check_contract Γ raw (check (trans_local Γ) inferred).
+Proof using wfΣ hInj hNorm hComparison translated signatures backend conversion gc pc pst gcc.
+  intros A s sorted. exact (direct_check_correct Γ raw inferred A s sorted correct).
+Qed.
+
+Lemma direct_check_lambda_correct Γ (wfΓ : wf_local Σ Γ) na rawD rawb domain body fallback
+    (domain_correct : direct_inference_correct Γ rawD domain)
+    (body_correct : forall s D, typing Σ Γ D (tSort s) -> trans D = rawD ->
+      isSortRel s na.(binder_relevance) ->
+      direct_check_contract (Γ ,, vass na s D) rawb (body (trans_local (Γ ,, vass na s D))))
+    (fallback_correct : direct_check_contract Γ (T.tLambda na rawD rawb) fallback) :
+  direct_check_contract Γ (T.tLambda na rawD rawb)
+    (direct_check_lambda declarations universes (trans_local Γ) na rawD domain body fallback).
+Proof using wfΣ hInj hNorm hComparison translated signatures backend conversion gc pc pst gcc.
+  intros A s sorted.
+  destruct (direct_head_total _ _ _ sorted) as [H [exposed [[typedH convH]]]].
+  unfold direct_check_lambda.
+  destruct (trans H) eqn:shape;
+    try solve [destruct (fallback_correct _ _ sorted) as [r [run spec]];
+      exists r; split; [eapply direct_bind_some; [exact exposed|exact run]|exact spec]].
+  destruct (template_trans_product_inv _ _ _ _ shape) as [sa [sb [Dp [Bp [[shapeH erasedE] erasedB]]]]].
+  subst t1 t2.
+  pose proof (cA := chain_trans (chain_cons (s; convH) (chain_nil Σ Γ H))
+    (direct_chain_surface_core Γ H s typedH)).
+  rewrite shapeH in cA.
+  destruct (source_surface_core_typing_sort typedH) as [sc typedP]. rewrite shapeH in typedP.
+  destruct (inversion_tProd (wfΣ := wfΣ) typedP) as [domainP sortedBp].
+  pose proof (typedDp := unlift_TypUniv domainP).
+  destruct (direct_sort_correct _ _ _ domain_correct) as [[s0|] [sortedD soundD]].
+  2: { exists None. split; [|exact I]. eapply direct_bind_some; [exact exposed|].
+       now apply direct_bind_none. }
+  destruct soundD as [[D [typedD erasedD]]]. subst rawD.
+  destruct (eqb (relevance_of_sort s0) na.(binder_relevance)) eqn:relevant.
+  2: { exists None. split; [|exact I]. eapply direct_bind_some; [exact exposed|].
+       eapply direct_bind_some; [exact sortedD|]. rw relevant. apply hasdef_ret. }
+  pose proof (rel := eqb_eq _ _ relevant).
+  destruct (@direct_model_types_total cf gc pc pst Σ declarations backend conversion _ _ _ _ _
+    typedD typedDp) as [answer [compared agrees]].
+  destruct answer.
+  2: { exists None. split; [|exact I]. eapply direct_bind_some; [exact exposed|].
+       eapply direct_bind_some; [exact sortedD|]. rw relevant.
+       eapply direct_bind_some; [exact compared|]. apply hasdef_ret. }
+  destruct (proj1 agrees eq_refl) as [chD].
+  assert (wfD : wf_local Σ (Γ ,, vass na s0 D)).
+  { apply All_local_env_snoc; [exact wfΓ|].
+    split; [exact tt|]. exists s0. split; [exact typedD|].
+    constructor; split; [reflexivity|exact rel]. }
+  assert (wfDp : wf_local Σ (Γ ,, vass na0 sa Dp)).
+  { apply All_local_env_snoc; [exact wfΓ|exact domainP]. }
+  pose proof (moves := PCUICSafeConversionElChains.ctx_moves_vass_chain wfΣ
+    (PCUICSafeConversionElChains.ctx_moves_refl wfΓ) wfD wfDp chD).
+  pose proof (sortedB := PCUICSafeConversionElChains.ctx_moves_typing wfΣ moves sortedBp).
+  destruct (body_correct s0 D typedD eq_refl rel _ _ sortedB) as [[[]|] [checked soundb]].
+  2: { exists None. split; [|exact I]. eapply direct_bind_some; [exact exposed|].
+       eapply direct_bind_some; [exact sortedD|]. rw relevant.
+       eapply direct_bind_some; [exact compared|]. exact checked. }
+  destruct soundb as [[bt [typedb erasedb]]].
+  exists (Some tt). split.
+  { eapply direct_bind_some; [exact exposed|].
+    eapply direct_bind_some; [exact sortedD|]. rw relevant.
+    eapply direct_bind_some; [exact compared|]. exact checked. }
+  assert (lamD : lift_typing typing Σ Γ (j_vass_s na D s0)).
+  { split; [exact tt|]. exists s0. split; [exact typedD|].
+    constructor; split; [reflexivity|exact rel]. }
+  pose proof (typedL := type_Lambda _ _ _ _ _ _ _ _ lamD sortedB typedb).
+  pose proof (typedPD := type_Prod _ _ _ _ _ _ _ lamD sortedB).
+  pose proof (chP := PCUICSafeConversionElChains.product_chain_lifted wfΣ hNorm hInj hComparison
+    typedPD typedP (PCUICRaiseJoin.prod_chain_relevance wfΣ hNorm hInj typedPD typedP chD)
+    chD sortedB (chain_nil _ _ _)).
+  apply sq. exists (tLambda na s0 sb D Bp bt). split.
+  - exact (PCUICChainCollapse.chain_retype wfΣ (chain_trans chP (chain_sym cA)) typedL).
+  - cbn [trans]. now rw erasedb.
+Qed.
+
+Lemma direct_check_let_correct Γ (wfΓ : wf_local Σ Γ) na rawb rawD rawt declared_type bound body
+    (type_correct : direct_inference_correct Γ rawD declared_type)
+    (bound_correct : direct_check_contract Γ rawb bound)
+    (body_correct : forall s b D,
+      typing Σ Γ D (tSort s) -> typing Σ Γ b D ->
+      trans D = rawD -> trans b = rawb -> isSortRel s na.(binder_relevance) ->
+      direct_check_contract (Γ ,, vdef na s b D) rawt (body (trans_local (Γ ,, vdef na s b D)))) :
+  direct_check_contract Γ (T.tLetIn na rawb rawD rawt)
+    (direct_check_let declarations universes (trans_local Γ) na rawb rawD declared_type bound body).
+Proof using wfΣ hInj hNorm hComparison translated signatures backend conversion gc pc pst gcc.
+  intros A sA sorted. unfold direct_check_let.
+  destruct (direct_sort_correct _ _ _ type_correct) as [[s|] [sortedD soundD]].
+  2: { exists None. split; [now apply direct_bind_none|exact I]. }
+  destruct soundD as [[D [typedD erasedD]]]. subst rawD.
+  destruct (eqb (relevance_of_sort s) na.(binder_relevance)) eqn:relevant.
+  2: { exists None. split; [|exact I]. eapply direct_bind_some; [exact sortedD|]. rw relevant.
+       apply hasdef_ret. }
+  pose proof (rel := eqb_eq _ _ relevant).
+  destruct (bound_correct _ _ typedD) as [[[]|] [checkedb soundb]].
+  2: { exists None. split; [|exact I]. eapply direct_bind_some; [exact sortedD|]. rw relevant.
+       now apply direct_bind_none. }
+  destruct soundb as [[b [typedb erasedb]]]. subst rawb.
+  assert (wfE : wf_local Σ (Γ ,, vdef na s b D)).
+  { apply All_local_env_snoc; [exact wfΓ|].
+    split; [exact typedb|]. exists s. split; [exact typedD|].
+    constructor; split; [reflexivity|exact rel]. }
+  pose proof (sortedA := PCUICWeakeningTyp.weakening Σ Γ [vdef na s b D] A (tSort sA) wfΣ wfE sorted).
+  cbn [lift List.length] in sortedA.
+  destruct (body_correct s b D typedD typedb eq_refl eq_refl rel _ _ sortedA) as [[[]|] [checkedt soundt]].
+  2: { exists None. split; [|exact I]. eapply direct_bind_some; [exact sortedD|]. rw relevant.
+       eapply direct_bind_some; [exact checkedb|]. rw trans_lift in checkedt. exact checkedt. }
+  destruct soundt as [[t [typedt erasedt]]].
+  exists (Some tt). split.
+  { eapply direct_bind_some; [exact sortedD|]. rw relevant.
+    eapply direct_bind_some; [exact checkedb|]. rw trans_lift in checkedt. exact checkedt. }
+  apply sq. exists (tLetIn na s b D t (lift0 1 A)). split.
+  - assert (typedL : typing Σ Γ (tLetIn na s b D t (lift0 1 A)) (subst0 [b] (lift0 1 A))).
+    { eapply type_LetIn; [|exact sortedA|exact typedt].
+      split; [exact typedb|]. exists s. split; [exact typedD|].
+      constructor; split; [reflexivity|exact rel]. }
+    rewrite (PCUICLiftSubst.simpl_subst' [b] A 0 0 1 eq_refl (Nat.le_refl 0)) PCUICLiftSubst.lift0_id in typedL. exact typedL.
+  - cbn [trans]. now rw erasedt.
+Qed.
+
 Lemma direct_product_correct Γ na rawA rawB domain codomain
     (domain_correct : direct_inference_correct Γ rawA domain)
     (codomain_correct : forall sa A,
@@ -465,7 +630,7 @@ Qed.
 
 Lemma direct_let_correct Γ na rawb rawA rawt declared_type bound body
     (type_correct : direct_inference_correct Γ rawA declared_type)
-    (bound_correct : direct_inference_correct Γ rawb (bound tt))
+    (bound_correct : direct_check_contract Γ rawb bound)
     (body_correct : forall s b A,
       typing Σ Γ A (tSort s) -> typing Σ Γ b A ->
       trans A = rawA -> trans b = rawb -> isSortRel s na.(binder_relevance) ->
@@ -477,7 +642,7 @@ Proof.
   - destruct soundA as [[A [typedA erasedA]]].
     destruct (eqb (relevance_of_sort s) na.(binder_relevance)) eqn:relevant.
     + pose proof (rel := eqb_eq _ _ relevant).
-      destruct (direct_check_correct _ _ _ _ _ typedA bound_correct)
+      destruct (bound_correct _ _ typedA)
         as [[[]|] [checked soundb]].
       * destruct soundb as [[b [typedb erasedb]]].
         destruct (body_correct s b A typedA typedb erasedA erasedb rel)
@@ -508,7 +673,7 @@ Qed.
 
 Lemma direct_apply_correct Γ rawf rawa function_type argument
     (function_correct : direct_inference_correct Γ rawf function_type)
-    (argument_correct : direct_inference_correct Γ rawa (argument tt)) :
+    (argument_correct : direct_check_contract Γ rawa argument) :
   direct_inference_correct Γ (T.mkApps rawf [rawa])
     (direct_apply declarations universes (trans_local Γ) rawa function_type argument).
 Proof.
@@ -527,7 +692,7 @@ Proof.
       eapply type_Conv; [exact typed|exact typedH|exact converted]. }
     destruct (source_surface_core_typing_sort typedH) as [sc typedC]. rewrite shapeH in typedC.
     destruct (inversion_tProd (wfΣ := wfΣ) typedC) as [domain sortedB].
-    destruct (direct_check_correct _ _ _ _ _ (unlift_TypUniv domain) argument_correct)
+    destruct (argument_correct _ _ (unlift_TypUniv domain))
       as [[[]|] [checked sounda]].
     + destruct sounda as [[a [typeda eraseda]]].
       exists (Some (T.subst0 [rawa] (trans B))). split.
@@ -554,7 +719,7 @@ Qed.
 Lemma direct_spine_correct Γ rawf arguments function_type
     (function_correct : direct_inference_correct Γ rawf function_type)
     (arguments_correct : All (fun a =>
-      direct_inference_correct Γ a.1 (a.2 tt)) arguments) :
+      direct_check_contract Γ a.1 a.2) arguments) :
   direct_inference_correct Γ (T.mkApps rawf (map fst arguments))
     (direct_spine declarations universes (trans_local Γ) arguments function_type).
 Proof.
@@ -626,8 +791,8 @@ Proof.
 Qed.
 
 Lemma direct_check_all_correct Γ A s (sorted : typing Σ Γ A (tSort s)) :
-  forall xs values, All2 (fun x v => direct_inference_correct Γ x (v tt)) xs values ->
-  exists result, direct_check_all declarations universes (trans_local Γ) values (trans A) ↦ result /\
+  forall xs values, All2 (fun x v => direct_check_contract Γ x v) xs values ->
+  exists result, direct_check_all values (trans A) ↦ result /\
     match result with
     | None => True
     | Some _ => ∥ ∑ xs', All (fun x => typing Σ Γ x A) xs' * (map trans xs' = xs) ∥
@@ -635,7 +800,7 @@ Lemma direct_check_all_correct Γ A s (sorted : typing Σ Γ A (tSort s)) :
 Proof.
   intros xs values walk. induction walk as [|x v xs values correct _ IH].
   - exists (Some tt). split; [apply hasdef_ret|]. apply sq. exists []. split; constructor.
-  - destruct (direct_check_correct Γ x (v tt) A s sorted correct) as [[r|] [hv specv]].
+  - destruct (correct A s sorted) as [[r|] [hv specv]].
     + destruct IH as [[rest|] [hrest specrest]].
       * eexists (Some _). split; [exact (direct_bind_some _ _ _ _ hv hrest)|].
         destruct specv as [[x' [typedx erasedx]]]. destruct specrest as [[xs' [typedxs erasedxs]]].
@@ -645,10 +810,10 @@ Proof.
 Qed.
 
 Lemma direct_array_literal_correct Γ (wfΓ : wf_local Σ Γ) u A d xs typeof default values
-    (typeC : direct_inference_correct Γ A typeof)
-    (defaultC : direct_inference_correct Γ d (default tt))
-    (valuesC : All2 (fun x v => direct_inference_correct Γ x (v tt)) xs values) :
-  direct_inference_correct Γ (T.tArray u xs d A) (direct_array_literal declarations universes valid_sort (trans_local Γ) u A typeof default values).
+    (typeC : direct_check_contract Γ A typeof)
+    (defaultC : direct_check_contract Γ d default)
+    (valuesC : All2 (fun x v => direct_check_contract Γ x v) xs values) :
+  direct_inference_correct Γ (T.tArray u xs d A) (direct_array_literal declarations universes valid_sort u A typeof default values).
 Proof.
   unfold direct_array_literal.
   change (universes.(template_retroknowledge).(MetaRocq.Common.Environment.Retroknowledge.retro_array))
@@ -663,10 +828,10 @@ Proof.
   destruct (valid_sort (sType u)) eqn:valid; [|exists None; split; [apply hasdef_ret|exact I]].
   pose proof (wfu := proj1 (valid_sort_spec _) valid).
   pose proof (sortedU := type_Sort _ _ _ wfΓ wfu).
-  destruct (direct_check_correct Γ A typeof (tSort (sType u)) _ sortedU typeC) as [[r1|] [h1 spec1]];
+  destruct (typeC (tSort (sType u)) _ sortedU) as [[r1|] [h1 spec1]];
     [|exists None; split; [exact (direct_bind_none _ _ h1)|exact I]].
   destruct spec1 as [[A' [typedA erasedA]]].
-  pose proof (C2 := direct_check_correct Γ d (default tt) A' (sType u) typedA defaultC).
+  pose proof (C2 := defaultC A' (sType u) typedA).
   destruct C2 as [[r2|] [h2 spec2]];
     [|exists None; split; [rewrite <- erasedA; eapply direct_bind_some; [exact h1|exact (direct_bind_none _ _ h2)]|exact I]].
   destruct spec2 as [[d' [typedd erasedd]]].
@@ -772,7 +937,7 @@ Proof.
     apply ih. apply All_local_env_snoc; [exact wfΓ|].
     split; [exact tt|]. exists sa. split; [exact typedA|].
     constructor; split; [reflexivity|exact rel].
-  - apply direct_let_correct; [now apply ih|now apply ih|].
+  - apply direct_let_correct; [now apply ih|apply direct_check_contract_of; now apply ih|].
     intros s b A typedA typedb erasedA erasedb rel.
     rw -erasedA -erasedb -(trans_local_definition na s b A Γ).
     apply ih. apply All_local_env_snoc; [exact wfΓ|].
@@ -781,11 +946,11 @@ Proof.
   - destruct (T.isApp raw) eqn:canonical;
       [exists None; split; [apply hasdef_ret|exact I]|].
     destruct args as [|a args]; [exists None; split; [apply hasdef_ret|exact I]|].
-    assert (arguments_correct : All (fun a => direct_inference_correct Γ a.1 (a.2 tt))
-      (map (fun a => (a, fun _ : unit =>
-        template_direct_infer declarations universes valid_sort valid_instance a (trans_local Γ))) (a :: args))).
+    assert (arguments_correct : All (fun a => direct_check_contract Γ a.1 a.2)
+      (map (fun a => (a, check (trans_local Γ)
+        (template_direct_infer declarations universes valid_sort valid_instance a (trans_local Γ)))) (a :: args))).
     { apply All_map. induction (a :: args) as [|arg rest restIH]; constructor.
-      - now apply ih.
+      - apply direct_check_contract_of. now apply ih.
       - exact restIH. }
     pose proof (complete := direct_spine_correct Γ raw _ _ (ih raw Γ wfΓ) arguments_correct).
     cbn [map fst] in complete. rw map_map in complete. cbn in complete.
@@ -795,8 +960,8 @@ Proof.
   - exact (direct_Int_literal_correct Γ wfΓ _).
   - exact (direct_Float_literal_correct Γ wfΓ _).
   - exact (direct_String_literal_correct Γ wfΓ _).
-  - apply direct_array_literal_correct; [exact wfΓ|now apply ih|now apply ih|].
-    match goal with |- All2 _ ?l _ => induction l as [|x xs xsIH] end; cbn [map]; constructor; [now apply ih|exact xsIH].
+  - apply direct_array_literal_correct; [exact wfΓ|apply direct_check_contract_of; now apply ih|apply direct_check_contract_of; now apply ih|].
+    match goal with |- All2 _ ?l _ => induction l as [|x xs xsIH] end; cbn [map]; constructor; [apply direct_check_contract_of; now apply ih|exact xsIH].
 Qed.
 
 Corollary template_direct_infer_total raw Γ (wfΓ : wf_local Σ Γ) :

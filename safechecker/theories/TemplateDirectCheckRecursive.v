@@ -22,7 +22,7 @@ Arguments existT {A P}.
 
 Definition direct_recursive_input :=
   (TemplateBasicAst.def Ast.term *
-    ((unit -> partial (option Ast.term)) * (Ast.Env.context -> partial (option Ast.term)))).
+    ((unit -> partial (option Ast.term)) * (Ast.Env.context -> Ast.term -> partial (option unit)))).
 Definition direct_recursive_definitions (inputs : list direct_recursive_input) := map fst inputs.
 
 Fixpoint direct_recursive_types declarations universes
@@ -41,9 +41,8 @@ Fixpoint direct_recursive_bodies declarations universes
     partial (option unit) :=
   match inputs with
   | [] => p_ret (Some tt)
-  | (d, (_, inferred)) :: rest =>
-      direct_bind (direct_check declarations universes (Ξ ++ Γ) (inferred (Ξ ++ Γ))
-        (Ast.lift0 #|Ξ| d.(TemplateBasicAst.dtype))) (fun _ =>
+  | (d, (_, check_body)) :: rest =>
+      direct_bind (check_body (Ξ ++ Γ) (Ast.lift0 #|Ξ| d.(TemplateBasicAst.dtype))) (fun _ =>
           direct_recursive_bodies declarations universes Γ Ξ rest)
   end.
 
@@ -129,7 +128,7 @@ Lemma direct_recursive_bodies_correct Γ Ξ inputs ds
     (wfΞ : wf_local Σ (Γ ,,, Ξ))
     (same : All2 direct_recursive_signature (direct_recursive_definitions inputs) ds)
     (types : All (on_def_type (lift_typing1 (typing Σ)) Γ) ds)
-    (correct : All (fun i => direct_inference_correct (Σ := Σ) (Γ ,,, Ξ)
+    (correct : All (fun i => direct_check_contract (Σ := Σ) (Γ ,,, Ξ)
       i.1.(TemplateBasicAst.dbody) (i.2.2 (trans_local (Γ ,,, Ξ)))) inputs) :
   exists result, direct_recursive_bodies declarations universes (trans_local Γ) (trans_local Ξ) inputs ↦ result /\
     match result with
@@ -147,7 +146,7 @@ Proof.
   - depelim same. depelim types. depelim correct.
     destruct d as [names [erased argument]].
     pose proof (sorted := recursive_lifted_type wfΣ wfΞ o).
-    destruct (direct_check_correct wfΣ hInj hNorm hComparison translated conversion _ _ _ _ _ sorted d0)
+    destruct (d0 _ _ sorted)
       as [result [computed sound]].
     cbn [direct_recursive_bodies].
     assert (ctx : trans_local (Γ ,,, Ξ) = trans_local Ξ ++ trans_local Γ).
@@ -175,7 +174,7 @@ Lemma direct_recursive_correct guard
     (types_correct : All (fun i => direct_inference_correct (Σ := Σ) Γ
       i.1.(TemplateBasicAst.dtype) (i.2.1 tt)) inputs)
     (bodies_correct : forall Ξ, wf_local Σ (Γ ,,, Ξ) ->
-      All (fun i => direct_inference_correct (Σ := Σ) (Γ ,,, Ξ)
+      All (fun i => direct_check_contract (Σ := Σ) (Γ ,,, Ξ)
         i.1.(TemplateBasicAst.dbody) (i.2.2 (trans_local (Γ ,,, Ξ)))) inputs) :
   direct_inference_correct (Σ := Σ) Γ
     (if is_cofix then Ast.tCoFix (direct_recursive_definitions inputs) n

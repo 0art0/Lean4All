@@ -142,7 +142,7 @@ Local Abbreviation universes := (template_universes Σ).
 
 Theorem direct_global_application_correct Γ head inputs
     (wfΓ : wf_local Σ Γ)
-    (correct : All (fun i => direct_inference_correct (Σ := Σ) Γ i.1 (i.2 tt)) inputs) :
+    (correct : All (fun i => direct_check_contract (Σ := Σ) Γ i.1 i.2) inputs) :
   direct_inference_correct (Σ := Σ) Γ (Ast.mkApps head (map fst inputs))
     (direct_global_application declarations universes valid_instance (trans_local Γ) head inputs).
 Proof.
@@ -158,7 +158,7 @@ Proof.
     pose proof (boundary := (conv_boundary_ind_telescope (wfΣ := wfΣ) wfΓ declared valid).1).
     assert (wfΔ : wf_local Σ (Γ ,,, List.rev (subst_telescope [] 0 (List.rev (ind_telescope md id u))))).
     { now rw subst_telescope_empty List.rev_involutive. }
-    destruct (direct_arguments_correct wfΣ hInj hNorm hComparison translated conversion _ _ [] inputs wfΔ correct)
+    destruct (direct_arguments_correct wfΣ _ _ [] inputs wfΔ correct)
       as [[[]|] [computed sound]].
     + destruct sound as [[args [typed erased]]]. rw subst_telescope_empty in typed.
       exists (Some (Ast.tSort (subst_instance_sort u id.(ind_sort)))). split.
@@ -182,7 +182,7 @@ Proof.
     pose proof (boundary := conv_boundary_cstr_telescope (wfΣ := wfΣ) wfΓ declared valid).
     assert (wfΔ : wf_local Σ (Γ ,,, List.rev (subst_telescope [] 0 (List.rev (cstr_telescope ind md cd u))))).
     { now rw subst_telescope_empty List.rev_involutive. }
-    destruct (direct_arguments_correct wfΣ hInj hNorm hComparison translated conversion _ _ [] inputs wfΔ correct)
+    destruct (direct_arguments_correct wfΣ _ _ [] inputs wfΔ correct)
       as [[[]|] [computed sound]].
     + destruct sound as [[args [typed erased]]]. rw subst_telescope_empty in typed.
       eexists (Some _). split.
