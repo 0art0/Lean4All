@@ -56,7 +56,7 @@ Proof.
  apply nested_direct_bind_some_inv in remaining as [head [accepted returned]].
  pose proof(ih decls computed) as nested_tail.
  destruct(nested_kernel_declarations_sound guard resources template_nested_positivity_check template_nested_positivity_sound univs retro hunivs rest decls nested_tail)
-   as [[ds [[wfds translated] hretro]]].
+   as [[ds [[[wfds translated] hretro] _]]].
  eapply direct_bind_some; [exact nested_tail|].
  eapply direct_bind_some; [|exact returned].
  exact(nested_declaration_preserves_direct_acceptance ds decls wfds translated hretro kn raw head accepted).

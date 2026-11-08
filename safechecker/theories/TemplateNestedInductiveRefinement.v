@@ -24,6 +24,7 @@ Section Finish.
 Context {cf:checker_flags} {gc:GuardChecker} {gcc:GuardCheckerCorrect}
  (Σ:global_env_ext) {hretroW : RetroknowledgeWellformed Σ} kn md (wfAr:wf(arities_env Σ kn md))
  (hInj:Property1(arities_env Σ kn md)) (hHeads:DeclarativeNeutralInjectivity(arities_env Σ kn md)) (hNorm:TypingCertificates.DeepNormalizationIn(arities_env Σ kn md))
+ (hComparison:DeclarativeComparisonInjectivity(arities_env Σ kn md))
  ds (view:template_environment_view (arities_env Σ kn md) (staged_completed_view ds))
  (formed:on_inductive (lift_typing typing) Σ kn (arities_decl md)).
 Theorem nested_finish_preserves_direct_acceptance rawmd i body raw datas checked
@@ -49,7 +50,7 @@ Proof.
  fold(abstract_ind_instance md) in accepted.
  destruct(direct_constructor_evidence_list Σ kn md #|md.(ind_bodies)| i body _ datas wfAr
    (ind_relevance_compat bodyValid) evidence) as [cds [[[inputs encoded] constructors] readback]].
- destruct(direct_block_positivity_correct wfAr hInj hHeads hNorm view kn md #|md.(ind_bodies)|
+ destruct(direct_block_positivity_correct wfAr hInj hHeads hNorm hComparison view kn md #|md.(ind_bodies)|
    #|md.(ind_params)| i cds datas inputs) as [result [computed sound]].
  pose proof(direct_hasdef_unique _ _ _ computed accepted) as same. subst result.
  destruct(sound eq_refl) as [positive].
@@ -103,7 +104,7 @@ Proof.
  pose proof(direct_hasdef_unique _ _ _ computed typed) as result_eq. subst result.
  destruct sound as [evidence]. cbn in evidence. rw sort_identity in evidence.
  unfold nested_inductive_body. eapply direct_bind_some; [exact original_typed|].
- eapply (nested_finish_preserves_direct_acceptance Σ kn md wfAr hInj (comparison_neutral_injectivity hComparison) hNorm ds
+ eapply (nested_finish_preserves_direct_acceptance Σ kn md wfAr hInj (comparison_neutral_injectivity hComparison) hNorm hComparison ds
    (@direct_environment_view _ _ _ _ contract) formed); eassumption.
 Qed.
 End Body.
