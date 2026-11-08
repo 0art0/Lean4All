@@ -290,6 +290,59 @@ Proof using All.
     rw (direct_projection_result_complete translated _ _ _ _ _ _ _ _ declared count').
     apply hasdef_ret.
 Qed.
+
+(** The projection's inferred type is a type of the projection. *)
+Lemma direct_projection_exact Γ p u args s c md id cd pd inferred
+    (declared : declared_projection Σ p md id cd pd)
+    (typedc : typing Σ Γ c (tInd p.(proj_ind) u args))
+    (typed : typing Σ Γ (tProj p u args s c) (subst0 (c :: List.rev args) pd.(proj_type)@[u]))
+    (sorted : typing Σ Γ (subst0 (c :: List.rev args) pd.(proj_type)@[u]) (tSort s))
+    (accepted : direct_inference_accepts Σ Γ c inferred) :
+  exists B, ∥ typing Σ Γ (tProj p u args s c) B ∥ /\
+    direct_projection declarations universes (trans_local Γ) p (trans c) inferred ↦ Some (trans B).
+Proof using All.
+  destruct accepted as [Ac [X [sx [[[[typedAc sortedX] raisedc]] readc]]]].
+  destruct (annotated_typing_boundary (wfΣ := wfΣ) typedc) as [si sortedI].
+  pose proof (raisedI := PCUICArityRaise.raise_chain_right Σ raisedc (typing_unique wfΣ _ _ _ _ typedAc typedc)).
+  pose proof (cXI := PCUICArityRaise.raise_ind_chain wfΣ hNorm hInj sortedI raisedI).
+  pose proof (inferredc := PCUICChainCollapse.chain_retype wfΣ (chain_sym cXI) typedc).
+  destruct (@direct_model_head_complete cf gc pc pst Σ declarations backend conversion Γ X sx sortedX)
+    as [H [exposed [[[typedH converted] normal]]]].
+  pose proof (cIH := chain_trans (typing_unique wfΣ _ _ _ _ typedc inferredc)
+    (chain_cons (sx; converted) (chain_nil Σ Γ H))).
+  pose proof (chain_trans cIH (PCUICRaiseJoin.lift_core_chain typedH)) as cIC.
+  destruct (PCUICRaiseJoin.lift_core_typing typedH) as [sc typedC].
+  destruct (PCUICErasureNormalDeterminism.whnf_lift_core normal) as [whC nuC].
+  pose proof (la := PCUICChainCollapse.chain_lagree wfΣ hNorm hInj sortedI
+    (TypingCertificates.dn_whnf_ind Σ Γ p.(proj_ind) u args) whC cIC).
+  depelim la.
+  lazymatch goal with h : context [PCUICChainCollapse.lift_core (PCUICChainCollapse.lift_core H)] |- _ =>
+    rename h into convIC end.
+  rewrite (PCUICErasureNormalDeterminism.not_up_core nuC) in convIC.
+  cbn [PCUICChainCollapse.lift_core] in convIC.
+  destruct (property1_ind_left hInj Γ Conv p.(proj_ind) u args _ si sc _
+    (TypingCertificates.dn_whnf_ind Σ Γ p.(proj_ind) u args) whC sortedI typedC convIC)
+    as [v [bs [md' [id' [shape [declared' [cons [cons' [instances arguments]]]]]]]]].
+  pose proof (exposedc := PCUICChainCollapse.chain_retype wfΣ cIC typedc).
+  rewrite shape in exposedc.
+  destruct (PCUICProjectionRetyping.projection_retyping_sorted wfΣ hNorm hInj typed sorted declared exposedc)
+    as [retyped sortedB].
+  assert (eH : trans H = trans (tInd p.(proj_ind) v bs)).
+  { rewrite <- shape. destruct H; reflexivity. }
+  rewrite eH in exposed. clear eH shape.
+  assert (count : #|args| = md.(ind_npars)).
+  { destruct (inversion_tProj typed) as [md0 [id0 [cd0 [pd0 [declared0 [_ [_ [count0 _]]]]]]]].
+    destruct (PCUICAnnotatedProjection.annotated_projection_unique (wfΣ := wfΣ) declared declared0) as [-> _]. exact count0. }
+  assert (count' : #|bs| = md.(ind_npars)).
+  { assert (sizes : #|args| = #|bs|) by (clear -arguments; induction arguments; cbn; congruence). lia. }
+  exists (subst0 (c :: List.rev bs) pd.(proj_type)@[v]).
+  split.
+  - apply sq. exact retyped.
+  - unfold direct_projection. eapply direct_bind_some; [exact readc|].
+    eapply direct_bind_some; [exact exposed|].
+    rw (direct_projection_result_complete translated _ _ _ _ _ _ _ _ declared count').
+    apply hasdef_ret.
+Qed.
 End Acceptance.
 
 (** Soundness permits rejecting recursive blocks. Completeness additionally
