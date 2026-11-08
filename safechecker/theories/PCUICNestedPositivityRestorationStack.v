@@ -119,3 +119,37 @@ Proof.
    exists actual. split;[exact restored_steps|].
    etransitivity;[exact alignment|]. apply nested_restore_marker_same_skeleton;[reflexivity|exact same].
 Qed.
+(** Restoration is monotone for lift erasure: the omitted prefix is inserted
+    identically on both sides. *)
+Lemma nested_restore_marker_erasure marker owner t t' (e:lift_erasure t t'):
+ forall parameters,lift_erasure(nested_restore_marker marker owner parameters t)
+  (nested_restore_marker marker owner parameters t').
+Proof.
+ induction e using lift_erasure_rect';intros parameters;cbn[nested_restore_marker].
+ all:try solve[constructor;auto].
+ - constructor. apply All2_map. eapply All2_impl;[exact X0|]. auto.
+ - destruct(eqb ind marker);constructor;[apply All2_app;[apply All2_refl;intros;apply lift_erasure_refl|]|];
+   apply All2_map;eapply All2_impl;try exact X0;auto.
+ - constructor. apply All2_map. eapply All2_impl;[exact X0|]. auto.
+ - constructor;cbn;auto.
+   + apply All2_map. eapply All2_impl;[exact X0|]. auto.
+   + rw(erased_context_length _ _ H0). auto.
+   + apply All2_map. eapply All2_impl;[exact X2|]. intros b b'[hctx hb]. cbn. split;[exact hctx|].
+     rw(erased_context_length _ _ hctx). auto.
+ - constructor. apply All2_map. rw(All2_length X). eapply All2_impl;[exact X0|].
+   intros d d'[n'[ty[body ra]]]. cbn. repeat split;auto.
+ - constructor. apply All2_map. rw(All2_length X). eapply All2_impl;[exact X0|].
+   intros d d'[n'[ty[body ra]]]. cbn. repeat split;auto.
+ - apply le_prim.
+   change(tPrim(map_prim(nested_restore_marker marker owner parameters)p))
+     with(nested_restore_marker marker owner parameters(tPrim p)).
+   change(tPrim(map_prim(nested_restore_marker marker owner parameters)p'))
+     with(nested_restore_marker marker owner parameters(tPrim p')).
+   apply nested_restore_marker_same_skeleton;[reflexivity|exact H].
+Qed.
+Lemma nested_restore_markers_erasure entries t t' (e:lift_erasure t t'):
+ lift_erasure(nested_restore_markers entries t)(nested_restore_markers entries t').
+Proof.
+ induction entries;[exact e|]. cbn[nested_restore_markers fold_right].
+ apply nested_restore_marker_erasure,IHentries.
+Qed.
