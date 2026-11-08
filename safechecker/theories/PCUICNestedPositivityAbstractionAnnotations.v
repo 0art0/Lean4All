@@ -80,7 +80,7 @@ Theorem nested_constructor_abstraction_annotations : forall parameters Γ source
  forall variables, parameters = map tRel variables -> forall Γ' source',
  lift_erasure source source' ->
  ∑ output', abstract_nested_constructor Σ owner marker u nrec (map tRel variables) Γ' source' output' *
-   same_computational_annotations output output'.
+   lift_erasure output output'.
 Proof.
  fix transport 5. intros parameters Γ source output checked.
  destruct checked as
@@ -92,7 +92,7 @@ Proof.
  |parameters Γ t next result reduced rest
  |parameters Γ s s' A A' rest];
  intros variables formal Γ' source' same.
- - exists source'. split; [apply anc_closed|exact (lift_erasure_skeleton _ _ same)].
+ - exists source'. split; [apply anc_closed|exact same].
    rewrite <- (same_annotations_occurrence owner.(inductive_mind) _ _ (lift_erasure_skeleton _ _ same)).
    exact absent.
  - destruct (lift_erasure_ind_inv _ _ _ _ same) as [inputs [-> arguments]].
@@ -103,13 +103,11 @@ Proof.
      * eapply nested_same_occurrences; [|eassumption].
        apply All2_skeleton_map. eapply All2_impl; [exact arguments|].
        intros ? ? e. exact (lift_erasure_skeleton _ _ e).
-   + unfold same_computational_annotations; cbn. f_equal. rewrite <- !skipn_map.
-     f_equal. apply All2_skeleton_map. eapply All2_impl; [exact arguments|].
-     intros ? ? e. exact (lift_erasure_skeleton _ _ e).
+   + apply le_ind. now apply All2_skipn.
  - destruct (lift_erasure_ind_inv _ _ _ _ same) as [inputs [-> arguments]].
    assert (mapped : ∑ results,
      All2 (abstract_nested_constructor Σ owner marker u nrec (map tRel variables) Γ') inputs results *
-     (map annotation_skeleton outputs = map annotation_skeleton results)).
+     All2 lift_erasure outputs results).
    { clear same. revert inputs arguments. revert args outputs fields. fix children 3.
      intros args outputs fields. destruct fields as [|a b args outputs first rest].
      - intros [|a' args'] equal; [exists []; split; constructor|inversion equal].
@@ -118,10 +116,10 @@ Proof.
        assert (tail : All2 lift_erasure args args') by (inversion equal; assumption).
        destruct (transport _ _ _ _ first variables formal Γ' a' head) as [b' [abstracted same_b]].
        destruct (children _ _ rest args' tail) as [results [abstracted_rest same_rest]].
-       exists (b'::results). split; [constructor; assumption|]. cbn. now rewrite same_b, same_rest. }
+       exists (b'::results). split; constructor; assumption. }
    destruct mapped as [results [abstracted aligned]].
    exists (tInd ind v results). split; [eapply anc_inductive; eassumption|].
-   unfold same_computational_annotations; cbn. now rewrite aligned.
+   apply le_ind. exact aligned.
  - destruct (lift_erasure_prod_inv _ _ _ _ _ _ same)
      as [target_sa [target_sb [target_domain [target_body [-> [types bodies]]]]]].
    destruct (transport _ _ _ _ domain variables formal Γ' target_domain types)
@@ -132,7 +130,7 @@ Proof.
      (vass na target_sa target_domain :: Γ') target_body bodies) as [B1 [abstractB sameB]].
    exists (tProd na target_sa target_sb A1 B1). split.
    + apply anc_product; [exact abstractA|now rewrite nested_lift_variables].
-   + unfold same_computational_annotations; cbn. now rewrite sameA, sameB.
+   + apply le_prod; assumption.
  - destruct (nested_lift_erasure_lambda_inv _ _ _ _ _ _ _ same)
      as [target_sa [target_sb [target_domain [target_type [target_body [-> [types bodies]]]]]]].
    destruct (transport _ _ _ _ domain variables formal Γ' target_domain types)
@@ -143,7 +141,7 @@ Proof.
      (vass na target_sa target_domain :: Γ') target_body bodies) as [b1 [abstractB sameB]].
    exists (tLambda na target_sa target_sb A1 target_type b1). split.
    + apply anc_lambda; [exact abstractA|now rewrite nested_lift_variables].
-   + unfold same_computational_annotations; cbn. now rewrite sameA, sameB.
+   + apply le_lambda; assumption.
  - destruct (lift_erasure_reduction_simulation Σ Γ Γ' t next source' reduced same)
      as [next' [steps aligned]].
    destruct (transport _ _ _ _ rest variables formal Γ' next' aligned)
@@ -151,10 +149,8 @@ Proof.
    exists result'. split; [eapply anc_reduction; eassumption|exact result_same].
  - apply lift_erasure_up_inv in same as [same|[r [r' [A0 [-> same]]]]].
    + destruct (transport _ _ _ _ rest variables formal Γ' source' same) as [out [abstracted annotations]].
-     exists out. split; [exact abstracted|].
-     unfold same_computational_annotations in *. cbn. exact annotations.
+     exists out. split; [exact abstracted|]. apply le_drop. exact annotations.
    + destruct (transport _ _ _ _ rest variables formal Γ' A0 same) as [out [abstracted annotations]].
-     exists (tUp r r' out). split; [now apply anc_up|].
-     unfold same_computational_annotations in *. cbn. exact annotations.
+     exists (tUp r r' out). split; [now apply anc_up|]. apply le_up. exact annotations.
 Qed.
 End AbstractionAnnotations.

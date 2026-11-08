@@ -26,7 +26,8 @@ Proof.
    |parameters Γ ind v args args' nonproof different children
    |parameters Γ na sa sb A B A' B' nonproof domain codomain
    |parameters Γ na sa sb A B b A' b' nonproof domain body
-   |parameters Γ t reduct result nonproof reduces rest]; cbn [closedn] in *.
+   |parameters Γ t reduct result nonproof reduces rest
+   |parameters Γ s s' A A' nonproof inner]; cbn [closedn] in *.
  - exact ready.
  - now apply forallb_skipn.
  - clear nonproof. revert args args' children ready. fix fields 3.
@@ -45,6 +46,7 @@ Proof.
    + exact (preserve _ _ _ _ body (S k) body_closed).
  - apply (preserve _ _ _ _ rest k).
    exact (positivity_reduction_closed Σ Γ t reduct reduces k ready).
+ - exact (preserve _ _ _ _ inner k ready).
 Qed.
 
 Theorem nested_comparison_constructor_instance_closed Σ owner marker v nrec parameters Γ source abstracted
@@ -73,6 +75,7 @@ Proof.
  - inversion shape; subst. constructor. now apply IHchecked2.
  - inversion shape.
  - apply IHchecked. eapply nested_constructor_telescope_reduction; eassumption.
+ - inversion shape.
 Qed.
 Section Saturation.
 Context {cf:checker_flags} {gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc:PCUICGuardSpecification.GuardCheckerCorrect}
@@ -90,7 +93,8 @@ Proof.
  |parameters Γ ind inst args args' nonproof different children
  |parameters Γ na sA sB A A' B B' nonproof domain body
  |parameters Γ na sA sB A A' B b b' nonproof domain body
- |parameters Γ t t' result nonproof reduces rest].
+ |parameters Γ t t' result nonproof reduces rest
+ |parameters Γ s s' A A' nonproof inner].
  - eapply nested_head_saturated_extension; [apply nested_signature_add_extends; exact fresh|exact saturated].
  - cbn in saturated |- *. apply andb_and in saturated as [count arguments]. apply andb_and; split.
    + unfold nested_head_count,target. rw nested_signature_added. unfold nested_head_count in count. rw original in count.
@@ -107,6 +111,7 @@ Proof.
  - cbn in saturated |- *. apply andb_and in saturated as [domain_valid body_valid]. apply andb_and; split; eapply transport; eassumption.
  - cbn in saturated |- *. apply andb_and in saturated as [domain_valid body_valid]. apply andb_and; split; eapply transport; eassumption.
  - eapply transport; [exact rest|]. eapply nested_head_saturated_reduction; [exact wfΣ|exact models|exact reduces|exact saturated].
+ - cbn in saturated |- *. eapply transport; eassumption.
 Qed.
 Lemma nested_comparison_instance_saturated parameters Γ source result inst actual :
  comparison_abstract_nested_constructor cmp Σ owner marker u nrec parameters Γ source result ->
@@ -136,7 +141,8 @@ Proof.
  |parameters0 Γ0 ind v args outputs nonproof other fields
  |parameters0 Γ0 na sa sb A B A' B' nonproof domain body
  |parameters0 Γ0 na sa sb A B b A' b' nonproof domain body
- |parameters0 Γ0 source next output nonproof reduces field]; intro valid.
+ |parameters0 Γ0 source next output nonproof reduces field
+ |parameters0 Γ0 s s' A A' nonproof inner]; intro valid.
  - exact valid.
  - cbn in valid |- *. now apply forallb_skipn.
  - cbn in valid |- *. apply All_forallb. apply forallb_All in valid.
@@ -154,5 +160,7 @@ Proof.
    + exact(nested_comparison_abstraction_reduction_metadata _ _ _ _ _ _ _ _ body valid_b).
  - apply(nested_comparison_abstraction_reduction_metadata _ _ _ _ _ _ _ _ field).
    eapply nested_reduction_metadata_reduction; eassumption.
+ - cbn in valid |- *.
+   exact(nested_comparison_abstraction_reduction_metadata _ _ _ _ _ _ _ _ inner valid).
 Defined.
 End ComparisonMetadata.

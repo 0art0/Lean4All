@@ -62,6 +62,17 @@ Proof.
  eapply (typing_undeclared_inductive_absent (Σ := (Σ.1,container.(ind_universes)))); [exact wfΣ|exact left_missing|exact typed|exact wfΣ|exact right_missing|exact typed].
 Qed.
 
+Lemma nested_swap_source_erasure ind container body cd T :
+ typing (Σ.1,container.(ind_universes)) (smash_context [] container.(ind_params))
+   (nested_constructor_source ind.(inductive_mind) container body cd) T ->
+ lift_erasure
+   (nested_map_names f (nested_constructor_source ind.(inductive_mind) container body cd))
+   (nested_constructor_source ind.(inductive_mind) container body cd).
+Proof.
+ intro typed. apply nested_swap_fresh_erasure;
+ eapply (typing_undeclared_inductive_absent (Σ := (Σ.1,container.(ind_universes)))); [exact wfΣ|exact left_missing|exact typed|exact wfΣ|exact right_missing|exact typed].
+Qed.
+
 Fixpoint nested_positive_argument_swap heads Γ t
  (positive : nested_positive_argument Σ kn md heads Γ t) {struct positive} :
  closedn #|Γ| t -> forall Γ', #|Γ'| = #|Γ| ->
@@ -80,7 +91,8 @@ Proof.
     |heads Γ t reduct red positive
     |heads Γ ind u args member absent
     |heads Γ ind u args container body nrec declared single independent index foreign
-      npars bounded arity absent original_closed constructors].
+      npars bounded arity absent original_closed constructors
+    |heads Γ s s' A positive].
    + apply npa_closed. now rewrite (nested_swap_block_occurrence Γ Γ' _ lengths).
    + cbn. rewrite nested_swap_current_head by exact (proj1 selected).
      eapply npa_recursive; [now rewrite length_map|eapply nested_swap_block_arguments; eassumption|exact selected].
@@ -170,7 +182,7 @@ Proof.
           destruct (nested_constructor_abstraction_annotations ind marker (abstract_ind_instance container) nrec
             _ _ _ _ abstract_renamed variables eq_refl (smash_context [] container.(ind_params))
             (nested_constructor_source ind.(inductive_mind) container body cd)
-            (nested_swap_source_fixed ind container body cd T typed))
+            (nested_swap_source_erasure ind container body cd T typed))
             as [final [abstract_final same_final]].
           constructor; [exists final; split; [now rewrite formals|]|now apply fields].
           assert (source_closed : closedn #|firstn container.(ind_npars) args|
@@ -187,12 +199,16 @@ Proof.
             (nested_map_names f (nested_constructor_instance u (firstn container.(ind_npars) args) abstracted))) in swapped.
           rewrite nested_swap_head_twice in swapped.
           rewrite firstn_map. eapply nested_positive_container_annotation_transport; [exact swapped| |].
-          ++ apply nested_map_instance_annotations. exact (eq_trans same_renamed same_final).
+          ++ apply nested_map_instance_erasure.
+             ** apply All2_refl. intros; apply lift_erasure_refl.
+             ** exact (lift_erasure_trans _ _ _ same_renamed same_final).
           ++ eapply nested_constructor_instance_closed; [exact abstract_final| |].
              ** rewrite length_map. exact source_closed.
              ** rewrite forallb_map. apply All_forallb. eapply All_impl.
                 --- apply All_firstn, forallb_All. exact original_closed.
                 --- intros term present. now rewrite nested_map_names_closed, lengths.
+   + cbn in closed |- *. apply npa_up.
+     eapply nested_positive_argument_swap; [exact positive|exact closed|exact lengths].
  - intros closed Γ' lengths. destruct positive as
     [heads Γ marker u args absent
     |heads Γ marker u na sa sb A B argument body
