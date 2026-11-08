@@ -196,4 +196,15 @@ Proof.
       as [r [checked same]].
     exists r. exact checked.
 Qed.
+(** The checked constant is read back exactly: the term directed check
+    accepts it, so the Cumul fallback is not reached. *)
+Lemma direct_constant_check_complete (forward : direct_forward_translation) kn d
+    (typed : on_constant_decl (lift_typing typing) Σ kn d) :
+  direct_constant_check declarations universes valid_sort valid_instance guard
+    Σ.1.(retroknowledge) kn (trans_constant_body d) ↦ Some (trans_constant_body d).
+Proof.
+  destruct (direct_constant_declaration_complete forward kn d typed) as [view [s computed]].
+  unfold direct_constant_check. eapply hasdef_bind; [exact computed|]. cbn beta iota.
+  rw view. apply hasdef_ret.
+Qed.
 End Completeness.

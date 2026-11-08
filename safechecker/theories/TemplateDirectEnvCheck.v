@@ -17,6 +17,7 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateEnvUniverses
   TemplateBidirectional TemplateDirectCheck TemplateDirectCheckCasts TemplateDirectCheckRecursive
   TemplateDirectCheckAcceptance TemplateDirectCheckAcceptance TemplateDirectDeclarationCheck.
 From MetaRocq.SafeChecker Require Import TemplateDirectConversionModel TemplateConversionTwoContexts TemplateConversionFoundations.
+From MetaRocq.SafeChecker Require Import TemplateConversionCumul.
 From Partial Require Import Util Partial.
 From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
@@ -238,9 +239,9 @@ Definition direct_global_declaration : Ast.Env.global_declarations ->
           | [] =>
             let prepared := direct_declaration_universes univs ambient udecl in
             let valid_instance := direct_prepared_instanceb levels prepared in
-            direct_bind (direct_constant_declaration decls (template_prepared_universes prepared retro (template_quot_names_of decls))
+            direct_bind (direct_constant_check decls (template_prepared_universes prepared retro (template_quot_names_of decls))
               (direct_sortb sprop levels) valid_instance (guard Σ) retro kn c)
-              (fun _ => p_ret (Some (Ast.Env.ConstantDecl (direct_constant_view decls valid_instance c))))
+              (fun checked => p_ret (Some (Ast.Env.ConstantDecl checked)))
           | tags =>
             if forallb (fun tag => direct_primitive_shape tag c) tags
             then p_ret (Some (Ast.Env.ConstantDecl c)) else p_ret None
@@ -265,9 +266,28 @@ End Algorithm.
 Definition direct_raw_ext (Σ : global_env_ext) (decls : Ast.Env.global_declarations) : Ast.Env.global_env_ext :=
   (direct_prefix Σ.1.(universes) Σ.1.(retroknowledge) decls, Σ.2).
 
+(** A constant body checked by the top level Cumul check is elaborated by
+    eta expansions (notes 46 and 63): constants are read back up to them. *)
+Definition template_eta_adaptation (raw t : Ast.term) : Type :=
+  ∑ m, template_adaptation raw m × template_eta_expansion m t.
+
+Definition direct_decl_adaptation (raw d : Ast.Env.global_decl) : Type :=
+  match raw, d with
+  | Ast.Env.ConstantDecl a, Ast.Env.ConstantDecl b => constant_adaptation template_eta_adaptation a b
+  | _, _ => global_decl_adaptation template_adaptation raw d
+  end.
+
+Lemma constant_adaptation_eta raw d :
+  constant_adaptation template_adaptation raw d -> constant_adaptation template_eta_adaptation raw d.
+Proof.
+  intros [ty [body rest]]. split; [exact (_; (ty, eta_refl _))|split; [|exact rest]].
+  destruct raw.(Ast.Env.cst_body), d.(Ast.Env.cst_body); cbn in body |- *; try exact body.
+  exact (_; (body, eta_refl _)).
+Qed.
+
 Definition direct_declarations_adaptation :=
   All2 (fun (a b : kername * Ast.Env.global_decl) =>
-    (a.1 = b.1) * global_decl_adaptation template_adaptation a.2 b.2).
+    (a.1 = b.1) * direct_decl_adaptation a.2 b.2).
 
 Definition direct_environment_adaptation (raw checked : Ast.Env.global_env) :=
   (raw.(Ast.Env.universes) = checked.(Ast.Env.universes)) *
@@ -286,6 +306,25 @@ Proof.
   - destruct raw.(Ast.Env.cst_body); cbn [option_adaptation option_map]; [|exact tt].
     eapply direct_cast_view_adaptation; eauto using direct_instanceb_spec.
   - split; [reflexivity|split; reflexivity].
+Qed.
+
+Lemma direct_constant_check_adaptation {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} (Σ : global_env_ext) decls
+    (wfΣ : wf Σ) (translated : trans_global_decls Σ.1.(declarations) = Some decls) raw c
+    (shape : (c = direct_constant_view decls (direct_instanceb (global_ext_levels Σ) Σ) raw) +
+      ∑ b plan, (raw.(Ast.Env.cst_body) = Some b) *
+        (c = direct_constant_eta_view decls (direct_instanceb (global_ext_levels Σ) Σ) raw
+          (template_cumul_elaborate plan (direct_cast_view decls (direct_instanceb (global_ext_levels Σ) Σ) b)))) :
+  direct_decl_adaptation (Ast.Env.ConstantDecl raw) (Ast.Env.ConstantDecl c).
+Proof.
+  destruct shape as [->|[b [plan [hb ->]]]].
+  { exact (constant_adaptation_eta _ _ (direct_constant_view_adaptation Σ decls wfΣ translated raw)). }
+  pose proof (environment := completed_direct_environment_contract wfΣ decls translated).
+  cbn. unfold constant_adaptation, direct_constant_eta_view. cbn.
+  split; [exact (_; (ltac:(eapply direct_cast_view_adaptation; eauto using direct_instanceb_spec), eta_refl _))|].
+  split; [|split; [reflexivity|split; reflexivity]].
+  rw hb. cbn. exists (direct_cast_view decls (direct_instanceb (global_ext_levels Σ) Σ) b). split.
+  - eapply direct_cast_view_adaptation; eauto using direct_instanceb_spec.
+  - apply template_cumul_elaborate_expansion.
 Qed.
 
 Definition direct_inductive_correct {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} (check_ind : direct_inductive_worker) : Prop :=
@@ -356,7 +395,7 @@ Lemma direct_global_declaration_correct ds decls
     | Some checked => ∥ ∑ d,
         on_global_decls_data (lift_typing typing) univs retro ds kn d *
         (trans_global_decl kn d = Some checked) *
-        global_decl_adaptation template_adaptation raw checked *
+        direct_decl_adaptation raw checked *
         retroknowledge_wellformed_env (mk_global_env univs ((kn, d) :: ds) retro) *
         surface_inductives (mk_global_env univs ((kn, d) :: ds) retro) ∥
     end.
@@ -394,29 +433,35 @@ Proof.
            + cbn. now rw equal.
            + cbn. rw equal. exact typed.
          - cbn. now rw erased.
-         - exact (direct_primitive_adaptation tag rawc (shape tag (or_introl eq_refl))).
+         - exact (constant_adaptation_eta _ _ (direct_primitive_adaptation tag rawc (shape tag (or_introl eq_refl)))).
          - apply (retroknowledge_wellformed_cons _ _ _ _ _ hretro). intros tag' cdecl hc e. injection e as <-.
            rw direct_primitive_constant_env in hc.
            apply (proj2 (direct_registered_tags_spec _ _ _)) in hc. rw registered in hc.
            exact (invs _ (shape _ hc)). }
-    destruct (direct_constant_declaration_correct wfΣ hInj hNorm hComparison
+    destruct (direct_constant_check_correct wfΣ hInj hNorm hComparison
       (completed_direct_environment_contract wfΣ decls translated)
       (completed_direct_conversion_contract wfΣ hInj hHeads hNorm hComparison decls translated)
       (direct_sortb use_sprop (global_ext_levels Σ)) (direct_instanceb (global_ext_levels Σ) Σ)
       (direct_sortb_spec Σ) (direct_instanceb_spec _ _) _ guarded eq_surface kn rawc)
-      as [[s|] [computed sound]].
-    + eexists. split.
+      as [[c|] [computed spec]].
+    + destruct spec as [sound shape]. eexists. split.
       * try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated). eapply direct_bind_some; [exact computed|apply hasdef_ret].
-      * destruct sound as [[d [typed erased]]]. apply sq. exists (ConstantDecl d).
+      * assert (shape' : ∥ (c = direct_constant_view decls (direct_instanceb (global_ext_levels Σ) Σ) rawc) +
+          ∑ b plan, (rawc.(Ast.Env.cst_body) = Some b) *
+            (c = direct_constant_eta_view decls (direct_instanceb (global_ext_levels Σ) Σ) rawc
+              (template_cumul_elaborate plan (direct_cast_view decls (direct_instanceb (global_ext_levels Σ) Σ) b))) ∥).
+        { destruct shape as [e|[b [plan [hb e]]]]; apply sq; [now left|right; exact (b; (plan; (hb, e)))]. }
+        clear shape. destruct shape' as [shape].
+        destruct sound as [[d [typed erased]]]. apply sq. exists (ConstantDecl d).
         assert (equal : d.(cst_universes) = rawc.(Ast.Env.cst_universes)).
-        { exact (f_equal Ast.Env.cst_universes erased). }
+        { etransitivity; [exact (f_equal Ast.Env.cst_universes erased)|]. now destruct shape as [->|[b [plan [_ ->]]]]. }
         split; [split; [split; [split|]|]|]; cycle 4.
         { apply surface_inductives_cons; [exact surface|discriminate]. }
         -- refine {| kn_fresh := fresh; on_udecl_udecl := _; on_global_decl_d := _ |}.
            ++ cbn. now rw equal.
            ++ cbn. rw equal. exact typed.
         -- cbn. now rw erased.
-        -- exact (direct_constant_view_adaptation Σ decls wfΣ translated rawc).
+        -- exact (direct_constant_check_adaptation Σ decls wfΣ translated rawc c shape).
         -- apply (retroknowledge_wellformed_cons _ _ _ _ _ hretro). intros tag' cdecl hc _. exfalso.
            rw direct_primitive_constant_env in hc.
            apply (proj2 (direct_registered_tags_spec _ _ _)) in hc. rw registered in hc. exact hc.

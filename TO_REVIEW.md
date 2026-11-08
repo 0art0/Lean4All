@@ -3346,3 +3346,29 @@ records the inferred sorts. The staged inference completeness
 now states a sorted inferred type raising to the source type, as in notes 64
 and 67; `infer_template_direct_staged_type_agreement` is removed, its content
 being that statement.
+
+## 69. Constants fall back to the Cumul check; constants are read back up to eta
+
+Working decision implementing note 63.  `direct_constant_check`
+(TemplateDirectDeclarationCheck.v) runs the term directed check of a
+constant first.  Only when it rejects the body does it run the Cumul
+check at the top level: it sorts the declared type, infers the type of the
+body, compares the two with `template_backend_cumul`, and emits the body
+elaborated by the plan (`direct_constant_eta`).  Always running Cumul was
+rejected: an elaboration would eta expand bodies the term directed check
+already accepts, and completeness would no longer read a translated
+environment back exactly.  Inductive declarations and local contexts keep
+the term directed check.
+
+Consequences:
+- the contract `direct_conversion_contract` gains `direct_model_cumul_complete`,
+  `direct_model_cumul_total` and `direct_model_cumul_sound`; Cumul is proved
+  total on any two sorted types (`template_backend_cumul_total`), so the
+  fallback never diverges on well typed input;
+- `check_template_kernel_environment_sound` is unchanged (it states only
+  the translation equation); the environment check's readback relation
+  (`direct_decl_adaptation`, TemplateDirectEnvCheck.v) compares constants by
+  `template_eta_adaptation` (adaptation followed by `template_eta_expansion`,
+  note 46) and inductives as before;
+- completeness takes the term directed path (`direct_constant_check_complete`),
+  so `check_template_kernel_environment_complete` still reads back exactly.
