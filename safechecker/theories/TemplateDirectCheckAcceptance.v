@@ -17,6 +17,9 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFo
   TemplateConversionTwoContexts TemplateConversionSplitTotality TemplateConversionAgreements
   TemplateDirectCheck TemplateDirectCheckArguments TemplateDirectCheckHeads TemplateDirectCheckSpines TemplateAnnotationSearch TemplateConversionSimulations.
 From MetaRocq.SafeChecker Require Import TemplateDirectConversionModel TemplateStagedEnvironment.
+From MetaRocq.SafeChecker Require TemplateConversionSplitInferred.
+From MetaRocq.PCUIC Require Import PCUICConversionChain.
+From MetaRocq.PCUIC.Conversion Require PCUICArityRaise.
 From Partial Require Import Util Partial.
 From Equations Require Import Equations.
 From Stdlib Require Import ssreflect ssrbool.
@@ -44,11 +47,34 @@ Lemma direct_check_accepts Γ t A s inferred
 Proof using All.
   destruct accepted as [B [[inferred_type] executed]].
   destruct (annotated_typing_boundary (wfΣ := wfΣ) inferred_type) as [r sortedB].
-  destruct (@direct_model_types_total cf gc pc pst Σ declarations backend conversion _ _ _ _ _
-    sortedB sorted) as [answer [compared agrees]].
-  rewrite (proj2 agrees (sq (typing_unique wfΣ _ _ _ _ inferred_type typed))) in compared.
+  destruct (direct_head_total wfΣ hInj hNorm hComparison translated conversion _ _ _ sortedB)
+    as [HB [exposedB [[typedHB convB]]]].
+  destruct (direct_head_total wfΣ hInj hNorm hComparison translated conversion _ _ _ sorted)
+    as [HA [exposedA [[typedHA convA]]]].
+  pose proof (chBA := typing_unique wfΣ _ _ _ _ inferred_type typed).
   unfold direct_check. eapply direct_bind_some; [exact executed|].
-  eapply direct_bind_some; [exact compared|apply hasdef_ret].
+  eapply direct_bind_some; [exact exposedB|].
+  eapply direct_bind_some; [exact exposedA|].
+  assert (generic : direct_bind (infer_template_backend_conversion declarations universes
+      (trans_local Γ) (trans B) (trans A)) (fun answer => p_ret (if answer then Some tt else None)) ↦ Some tt).
+  { destruct (@direct_model_types_total cf gc pc pst Σ declarations backend conversion _ _ _ _ _
+      sortedB sorted) as [answer [compared agrees]].
+    rewrite (proj2 agrees (sq chBA)) in compared.
+    eapply direct_bind_some; [exact compared|apply hasdef_ret]. }
+  destruct (trans HB) eqn:eb; try exact generic.
+  destruct (trans HA) eqn:ea; try exact generic.
+  apply template_trans_sort_inv in eb, ea.
+  pose proof (cB := chain_trans (chain_cons (r; convB) (chain_nil Σ Γ HB))
+    (direct_chain_surface_core Γ HB r typedHB)).
+  pose proof (cA := chain_trans (chain_cons (s; convA) (chain_nil Σ Γ HA))
+    (direct_chain_surface_core Γ HA s typedHA)).
+  rewrite eb in cB. rewrite ea in cA.
+  pose proof (cs := chain_trans (chain_trans (chain_sym cB) chBA) cA).
+  destruct (source_surface_core_typing_sort typedHB) as [sb hb]. rewrite eb in hb.
+  pose proof (e := PCUICArityRaise.chain_sorts wfΣ hNorm hInj (typing_wf_local hb)
+    (typing_sort_wf wfΣ hb) cs).
+  rewrite (TemplateConversionSplitInferred.TemplateConversionTwoContextsInferredTotal.template_sort_leq_complete _ _ (eq_leq_sort _ _ e)).
+  apply hasdef_ret.
 Qed.
 
 Lemma direct_sort_accepts Γ t s inferred
