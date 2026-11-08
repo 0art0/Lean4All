@@ -3386,3 +3386,13 @@ Consequences:
   note 46) and inductives as before;
 - completeness takes the term directed path (`direct_constant_check_complete`),
   so `check_template_kernel_environment_complete` still reads back exactly.
+
+## 70. The nested rank ignores lifts
+
+`normal_form_eqb` compares normal forms up to lifts (`el_gen` strips `nfUp`
+layers), so `nested_nf_eqb_size` (equal `nf_size`) is false. The rank used by
+the nested positivity termination arguments is now `nf_core_size`, which counts
+`nfUp` layers as transparent: `nested_nf_eqb_core_size` and
+`nested_chain_core_size` (chain related types have equal core sizes) replace it.
+Head descent reads a term below its root lifts (`nested_head_descent`), as
+`trans` does, and the uniform helper domain is stated with it.

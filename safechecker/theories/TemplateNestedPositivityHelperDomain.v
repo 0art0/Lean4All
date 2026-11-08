@@ -95,31 +95,33 @@ From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification PCUICPositivityReduction.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
-From MetaRocq.SafeChecker Require Import TemplateNestedPositivityNormalization
+From MetaRocq.SafeChecker Require Import TemplateNestedPositivityNormalization TemplateConversionSimulations
  TemplateDirectPositivityReduction PCUICPositivityTypedReduction
  TemplateConversionFoundations TemplateConversionEnvironmentModel.
 Import TemplateConversionEnvironment.
 Section TypedDomain.
 Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
- {Σ:global_env_ext}(wfΣ:wf Σ)(injectivity:Property1 Σ)(heads:DeclarativeNeutralInjectivity Σ)
+ {Σ:global_env_ext}(wfΣ:wf Σ)(injectivity:Property1 Σ)(heads:DeclarativeNeutralInjectivity Σ)(hNorm:PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ)
  {declarations:Ast.Env.global_declarations}(view:template_environment_view Σ declarations).
 Lemma nested_reduction_accessibility_from_trans Γ t T (typed:typing Σ Γ t T)
  (normal:Acc(fun next source=>direct_positivity_reduct declarations source=Some next)(trans t)):
- Acc(fun next source=>∥positivity_step Σ Γ source next∥)t.
+ Acc(nested_head_descent Σ Γ)t.
 Proof.
  remember(trans t)as raw eqn:erased in normal. revert t T typed erased.
  induction normal as[raw children ih]. intros t T typed erased. subst raw.
+ destruct(nested_surface_core_typed Γ t T typed) as [U core_typed].
  constructor. intros next[step].
- eapply(ih(trans next));[|exact(positivity_step_typing wfΣ injectivity heads _ _ _ step _ typed).1|reflexivity].
- exact(direct_positivity_step_trans wfΣ view _ _ _ step _ typed).
+ eapply(ih(trans next));[|exact(positivity_step_typing wfΣ injectivity heads hNorm _ _ _ step _ core_typed).1|reflexivity].
+ rw -(template_trans_source_surface_core t).
+ exact(direct_positivity_step_trans wfΣ injectivity hNorm view _ _ _ step _ core_typed).
 Qed.
 Theorem nested_typed_uniform_variable_domain_iff kn u arities Γ t T index
  (typed:typing Σ Γ t T):
  defined(template_nested_positivity declarations kn u arities(nt_uniform [trans t][Ast.tRel index])) <->
- Acc(fun next source=>∥positivity_step Σ Γ source next∥)t.
+ Acc(nested_head_descent Σ Γ)t.
 Proof.
  rw nested_uniform_variable_domain_iff. split.
  - exact(nested_reduction_accessibility_from_trans Γ t T typed).
- - intro normal. exact(nested_reduction_accessibility_trans wfΣ injectivity heads view _ _ normal _ typed).
+ - intro normal. exact(nested_reduction_accessibility_trans wfΣ injectivity heads hNorm view _ _ normal _ typed).
 Qed.
 End TypedDomain.
