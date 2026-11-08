@@ -139,14 +139,21 @@ Ltac quot_force_arg e k :=
         let r := eval vm_compute in x in
         tryif constr_eq x r then quot_force_arg f k else (change x with r; k)
       end
+  | context [if ?b then _ else _] =>
+      let r := eval vm_compute in b in
+      lazymatch r with
+      | true => change b with r; k
+      | false => change b with r; k
+      | _ => fail 1 "stuck computation:" e
+      end
   | _ => fail 1 "stuck computation:" e
   end.
 
 Ltac quot_step :=
   lazymatch goal with
-  | |- p_ret _ ↦ _ => first [apply hasdef_ret | apply hasdef_ret_eq; vm_compute; reflexivity]
+  | |- p_ret _ ↦ _ => first [apply hasdef_ret_eq; vm_compute; reflexivity | apply hasdef_ret]
   | |- direct_bind _ _ ↦ _ =>
-      first [eapply direct_bind_some; [quot_step|quot_step] | apply direct_bind_none; quot_step]
+      unfold direct_bind; eapply hasdef_bind; [quot_step|cbv beta iota; quot_step]
   | |- p_bind _ _ ↦ _ => eapply hasdef_bind; [quot_step|quot_step]
   | |- template_split_run _ _ _ ↦ _ => apply template_split_graph_value; solve_partial_graph
   | |- template_backend_run _ _ _ ↦ _ => apply template_backend_graph_value; solve_partial_graph
