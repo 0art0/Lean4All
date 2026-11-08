@@ -137,11 +137,11 @@ Proof.
  - vm_compute.
    apply anc_product.
    + apply anc_recursive.
-     * repeat first [apply All2_nil|apply All2_cons|apply pos_red_refl|
+     * repeat first [apply All2_nil|apply All2_cons|(eexists; split; [apply up_reduct_red|apply up_of_refl])|apply pos_red_refl|
          eapply pos_red_step; [apply pos_zeta|apply pos_red_refl]].
      * repeat constructor.
    + apply anc_recursive.
-     * repeat first [apply All2_nil|apply All2_cons|apply pos_red_refl].
+     * repeat first [apply All2_nil|apply All2_cons|(eexists; split; [apply up_reduct_red|apply up_of_refl])|apply pos_red_refl].
      * repeat constructor.
  - cbn [nested_constructor_instance].
    apply npc_product.
@@ -182,7 +182,7 @@ Proof.
      * eapply anc_reduction; [eapply pos_red_step; [apply pos_zeta|apply pos_red_refl]|].
        apply anc_closed. reflexivity.
      * apply anc_closed. reflexivity.
-   + apply anc_recursive; repeat first [apply All2_nil|apply All2_cons|apply pos_red_refl|constructor].
+   + apply anc_recursive; repeat first [apply All2_nil|apply All2_cons|(eexists; split; [apply up_reduct_red|apply up_of_refl])|apply pos_red_refl|constructor].
  - cbn[nested_constructor_instance]. apply npc_product.
    + apply npa_product; [reflexivity|]. eapply npa_recursive with (body:=nested_test_outer_body); [reflexivity|constructor|split; reflexivity].
    + apply npc_conclusion. constructor.
