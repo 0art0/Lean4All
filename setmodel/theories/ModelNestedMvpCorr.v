@@ -262,4 +262,32 @@ Proof.
 Qed.
 
 End Occurrence.
+
+(** ** All copies of the compiled block certify *)
+
+(** Decidable per-occurrence check: the container exists, its fields are
+    well formed, do not mention the target and only reach the container's own
+    bodies through their spines, and the occurrence's actual parameters only
+    reach the originals of the target through their spines.  It is checked on
+    the compiled keys; the discharge from typing and freshness of [target] is
+    listed in the handoff (route (b), b1). *)
+Definition mvp_key_certb Σ (target : kername) md (k : mvp_key) : bool :=
+  match mvp_container Σ k with
+  | Some cmd => forallb (mvp_spine_below target #|md.(ind_bodies)|) k.2 && mvp_container_ok target k cmd
+  | None => false
+  end.
+
+Definition mvp_occurrences_okb Σ kn target md : bool :=
+  forallb (mvp_key_certb Σ target md) (mvp_keys Σ kn target md).
+
+Theorem mvp_compile_copies_certb Σ kn target md : mvp_occurrences_okb Σ kn target md ->
+  forall k, In k (mvp_keys Σ kn target md) ->
+  exists cmd, mvp_container Σ k = Some cmd /\
+    nested_copy_certb k.1.1 cmd (fun _ => true) target (mvp_compile Σ kn target md)
+      (mvp_target_selection md) (mvp_copy_indices Σ kn target md k cmd) k.2 = true.
+Proof.
+  intros hok k hk. move: hok => /forallb_forall /(_ k hk). rewrite /mvp_key_certb.
+  destruct (mvp_container Σ k) as [cmd|] eqn:hc; [|discriminate]. move/andP=> [hargs hcok].
+  exists cmd. split; [reflexivity|]. exact (mvp_compile_copy_certb Σ kn target md k cmd hargs hk hc hcok).
+Qed.
 End ModelNestedMvpCorr.

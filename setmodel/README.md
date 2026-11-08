@@ -139,7 +139,10 @@ compiled block (`nested_staged_binders_typed`) and the base parameter typing
 from the source `on_inductive` (`nested_binders_typed_of_on_inductive`).
 `NestedMvpCompile.v` is the explicit compiler of route (b) from MVP nested
 sources to mutual target blocks; `ModelNestedMvpCorr.v` proves its copy
-fields satisfy the M5 field certificate (`mvp_copy_field_certb`).
+blocks satisfy the M5 certificate (`mvp_compile_copies_certb`, under the
+decidable `mvp_occurrences_okb`), and `NestedMvpTarget.v` proves the
+compiled block satisfies the MVP target restriction (`mvp_compile_targetb`,
+under the source restriction `mvp_source_okb`).
 
 `ModelRealizedEnvironment.v` proves typing/conversion soundness and conditional
 consistency for an explicit semantic environment satisfying the full model

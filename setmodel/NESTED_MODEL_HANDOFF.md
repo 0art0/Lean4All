@@ -2308,13 +2308,39 @@ to be revisited.
   Premises: container field `wfm` at `q + npars`, `no_ind_occ target`,
   own-block references below the body count (`mvp_container_fields_ok`), and
   occurrence arguments naming the target only at original bodies.
-  Next for (b1): lift to constructors/bodies/`nested_copy_certb` (lemmas:
-  `nth_error` of `mvp_copies` at `mvp_base k + b` for `In k mvp_keys`,
-  `rev_involutive` on `cstr_args`, induction over `seq`), then the general
-  `nested_mvp_targetb` (needs: source params assumptions, no indices,
-  non-dependent owner fields, occurrence args not mentioning earlier fields
-  — to be added as documented restrictions or checked), and discharge the
-  container premises from R3/`nested_container`.
+  (b1) DONE (2026-11-08, commits ffd7893fd, 71d487120, 51a26125c):
+  - `ModelNestedMvpCorr.v`: `mvp_copies_nth` / `mvp_compile_body` (the
+    body of `mvp_compile` at `o + (mvp_base k + b)` is the compiled copy of
+    container body `b`), `mvp_copy_fields_certb`, and
+    `mvp_compile_copy_certb` (`nested_copy_certb` for one key, premises
+    `hargs`, `In k mvp_keys`, `mvp_container Σ k = Some cmd`,
+    `mvp_container_ok`). Whole block: `mvp_compile_copies_certb` under the
+    decidable `mvp_occurrences_okb Σ kn target md` (per key: container
+    exists, `mvp_container_ok`, and `forallb (mvp_spine_below target o) k.2`).
+  - `NestedMvpTarget.v` (non-functor): `mvp_compile_targetb :
+    mvp_source_okb md -> nested_mvp_targetb target md.(ind_universes)
+    (mvp_params md) (mvp_originals ..) (mvp_copies ..)`. Container-side
+    conditions come from `nested_occ` → `nested_container` (`mvp_keys_ok`).
+    Syntax helpers: `noccur_between_nested_map_names`,
+    `closedn_noccur_between`, `noccur_between_subst_closed`,
+    `mvp_fields_nondep`, `mvp_fields_result`.
+  - Documented restriction `mvp_source_okb md` (decidable): source bodies
+    not propositional, constructors with `cstr_indices = []`,
+    `nondep_fields 0 (rev cstr_args)`, and fields closed in the parameter
+    context (`mvp_fields_closedb #|ind_params| 0`; the last is a typing
+    consequence). Non-propositional sorts already follow from `rel_block`;
+    nil indices and non-dependency are genuine MVP restrictions (not in
+    `nested_supported`). Test: `nmc_source_ok`, `nmc_mvp_general`
+    (GuardTree).
+  - Still checked, not derived: `mvp_occurrences_okb`. Derivation plan:
+    `hargs` from `nested_arg kn` (direct occurrences: index < `o` from the
+    declared source arities; block-free args: freshness of `target`, i.e.
+    `no_ind_occ target` on the source); `mvp_container_ok`: `wfm` from the
+    container's typing (wfm rejects tVar/tEvar/tCoFix/tPrim; needs an
+    on_global_env-based lemma or an extra restriction), `no_ind_occ target`
+    from freshness of `target` w.r.t. the earlier `Σ`, spine bound from the
+    container's own `on_constructor` positivity/typing.
+  Next: (b2) original-field typing via `typing_rename_inductives`.
 
 ## Ordered plan and completion gates (superseded 2026-11-07)
 
