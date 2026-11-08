@@ -9,6 +9,8 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPa
   TemplateStagedEnvironment TemplateStagedEnvironmentTests TemplateStagedConversion
   TemplateStagedConversionTests TemplateStagedReductionTests
   TemplateStagedPrincipalReaderTests TemplateStagedTotality.
+From MetaRocq.SafeChecker Require Import PartialFixpointGraph TemplateConversionTestFixtures.
+From MetaRocq.SafeChecker Require PartialFixpoint.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool.
 
@@ -16,9 +18,15 @@ Definition staged_inferred_test_compare := infer_template_conversion_staged stag
   (template_constraint_universes UnivConstraintSet.empty).
 
 Ltac staged_inferred_exec :=
-  cbv beta iota zeta delta [staged_inferred_test_compare infer_template_conversion_staged];
+  cbv beta iota zeta delta [staged_inferred_test_compare infer_template_conversion_staged infer_template_conversion_with];
   lazymatch goal with
   | |- p_ret _ ↦ _ => apply hasdef_ret
+  | |- template_join_with _ _ _ _ ↦ _ =>
+      unfold template_join_with; refine (proj1 (PartialFixpoint.computational_pfix_graph_iff _ _ _) _);
+      unfold graph; apply orec_returns_graph; cbn [template_join_step];
+      repeat (eapply orec_returns_bind; [refine (test_o_lift_returns _ _ _ _);
+        apply staged_split_graph_value; solve_partial_graph|]; cbv beta iota);
+      cbn; constructor
   | |- staged_split_run _ _ _ ↦ _ =>
       apply staged_split_graph_value;
       solve_partial_graph
