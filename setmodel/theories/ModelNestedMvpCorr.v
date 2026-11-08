@@ -129,6 +129,49 @@ Fixpoint mvp_container_fields_ok (C target : kername) (w n : nat) (q : nat) (T :
       mvp_spine_below C w d.(decl_type) && mvp_container_fields_ok C target w n (S q) T
   end.
 
+(** ** Locating the copies of an occurrence *)
+
+Lemma mvp_copies_of_length Σ kn target md k : #|mvp_copies_of Σ kn target md k| = mvp_width Σ k.
+Proof. rewrite /mvp_copies_of /mvp_width. destruct (mvp_container Σ k); [apply length_map|reflexivity]. Qed.
+
+Lemma mvp_copies_nth_in Σ kn target md keys k b :
+  In k keys -> b < mvp_width Σ k ->
+  nth_error (concat (map (mvp_copies_of Σ kn target md) keys)) (mvp_base_in Σ keys k + b) =
+  nth_error (mvp_copies_of Σ kn target md k) b.
+Proof.
+  induction keys as [|k' keys IH]; [intros []|]. intros hin hb. cbn [map concat mvp_base_in].
+  destruct (eqb_spec k k') as [<-|ne].
+  - rewrite nth_error_app_lt //. now rewrite mvp_copies_of_length.
+  - destruct hin as [->|hin]; [congruence|].
+    rewrite nth_error_app_ge; rewrite mvp_copies_of_length; [lia|].
+    rewrite -(IH hin hb). f_equal. lia.
+Qed.
+
+Lemma mvp_copies_nth Σ kn target md k cmd b bc :
+  In k (mvp_keys Σ kn target md) -> mvp_container Σ k = Some cmd ->
+  nth_error cmd.(ind_bodies) b = Some bc ->
+  nth_error (mvp_copies Σ kn target md) (mvp_base Σ kn target md k + b) = Some (mvp_copy_body Σ kn target md k.1.1 cmd k bc).
+Proof.
+  intros hin hc hb. rewrite /mvp_copies /mvp_base mvp_copies_nth_in //.
+  - rewrite /mvp_width hc. apply nth_error_Some_length in hb. exact hb.
+  - rewrite /mvp_copies_of hc nth_error_map hb. reflexivity.
+Qed.
+
+Lemma mvp_compile_body Σ kn target md k cmd b bc :
+  In k (mvp_keys Σ kn target md) -> mvp_container Σ k = Some cmd ->
+  nth_error cmd.(ind_bodies) b = Some bc ->
+  nth_error (mvp_compile Σ kn target md).(ind_bodies) (#|md.(ind_bodies)| + (mvp_base Σ kn target md k + b)) =
+  Some (nested_declaration_body target (mvp_instance md) #|mvp_originals Σ kn target md| (mvp_params md)
+     (#|md.(ind_bodies)| + (mvp_base Σ kn target md k + b)) (mvp_copy_body Σ kn target md k.1.1 cmd k bc)).
+Proof.
+  intros hin hc hb. cbn [mvp_compile nested_declaration_block ind_bodies].
+  rewrite nth_error_mapi.
+  have lo : #|mvp_originals Σ kn target md| = #|md.(ind_bodies)| by rewrite /mvp_originals length_map.
+  rewrite nth_error_app_ge; [lia|]. rewrite lo.
+  replace (#|md.(ind_bodies)| + _ - #|md.(ind_bodies)|) with (mvp_base Σ kn target md k + b) by lia.
+  rewrite (mvp_copies_nth Σ kn target md k cmd b bc) //; cbn; now rewrite ?lo.
+Qed.
+
 Section Occurrence.
 Context (Σ : global_declarations) (kn target : kername) (md : mutual_inductive_body)
   (k : mvp_key) (cmd : mutual_inductive_body).
@@ -172,6 +215,50 @@ Proof.
     rewrite (classify_spine_fixed target o) //.
     { apply mvp_spine_below_subst; [now rewrite forallb_rev|exact hno]. }
     now rewrite hw eqb_refl.
+Qed.
+
+(** ** Lifting to constructors, bodies and the whole certificate *)
+
+Lemma mvp_copy_fields_certb q T result :
+  mvp_container_fields_ok Cn target w cmd.(ind_npars) q T ->
+  nested_fields_certb Cn cmd (fun _ => true) target mt mvp_target_selection mvp_copy_indices k.2 q T
+    (nested_constructor_fields target u o (mvp_fields (mvp_copy_field Σ kn target md Cn cmd k) q T result)) = true.
+Proof.
+  induction T as [|d T IH] in q |- *; [reflexivity|]. cbn [mvp_container_fields_ok].
+  move/andP=> [/andP [/andP [hw hno] hsp] hT]. cbn [mvp_fields nested_constructor_fields nested_fields_certb decl_type].
+  now rewrite mvp_copy_field_certb // IH.
+Qed.
+
+Definition mvp_container_ok : bool :=
+  forallb (fun bc => forallb (fun c => mvp_container_fields_ok Cn target w cmd.(ind_npars) 0 (List.rev c.(cstr_args)))
+    bc.(ind_ctors)) cmd.(ind_bodies).
+
+Context (hin : In k (mvp_keys Σ kn target md)) (hc : mvp_container Σ k = Some cmd)
+  (hok : mvp_container_ok).
+
+Lemma mvp_compile_copy_certb :
+  nested_copy_certb Cn cmd (fun _ => true) target mt mvp_target_selection mvp_copy_indices k.2 = true.
+Proof.
+  unfold nested_copy_certb.
+  enough (forall b0 bs, b0 + #|bs| = w -> skipn b0 cmd.(ind_bodies) = bs ->
+    nested_copies_certb Cn cmd (fun _ => true) target mt mvp_target_selection mvp_copy_indices k.2 b0
+      (map (fun b => o + base + b) (seq b0 #|bs|)) = true) as H.
+  { exact (H 0 cmd.(ind_bodies) eq_refl eq_refl). }
+  intros b0 bs. induction bs as [|bc bs IH] in b0 |- *; intros hl hs; [reflexivity|].
+  cbn [length seq map nested_copies_certb]. rewrite (IH (S b0)); [cbn in hl; lia| |].
+  { have -> : S b0 = b0 + 1 by lia. rewrite -(skipn_skipn 1 b0) hs. reflexivity. }
+  rewrite andb_true_r /nested_body_certb /mvp_target_selection.
+  have hb : nth_error cmd.(ind_bodies) b0 = Some bc.
+  { rewrite -(Nat.add_0_r b0) -nth_error_skipn hs. reflexivity. }
+  have -> : o + base + b0 = o + (base + b0) by lia.
+  rewrite hb (mvp_compile_body Σ kn target md k cmd b0 bc hin hc hb).
+  have -> : (o <=? o + (base + b0)) = true by apply Nat.leb_le; lia.
+  cbn [andb ind_ctors nested_declaration_body mvp_copy_body nbv_constructors].
+  move: hok => /forallb_forall /(_ bc (nth_error_In _ _ hb)).
+  induction bc.(ind_ctors) as [|c cs IHc]; [reflexivity|]. cbn [forallb map nested_ctors_certb].
+  move/andP=> [hf hcs]. rewrite IHc // andb_true_r.
+  cbn [nested_declaration_constructor mvp_copy_constructor cstr_args fst snd]. rewrite List.rev_involutive.
+  move: (mvp_copy_fields_certb 0 _ (mvp_params_at (mvp_npars md)) hf). by rewrite /mvp_originals length_map.
 Qed.
 
 End Occurrence.
