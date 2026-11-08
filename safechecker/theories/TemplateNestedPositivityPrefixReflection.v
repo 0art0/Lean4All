@@ -1,4 +1,6 @@
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalComparisonInduction.
+From MetaRocq.PCUIC.Conversion Require PCUICNormalCertificate.
+From MetaRocq.PCUIC Require PCUICConversionBoundary.
 (* Distributed under the terms of the MIT license. *)
 (** Reflect an abstraction computed in a completed declaration table in the
     older staged environment in which its constructor was checked. This retains
@@ -89,7 +91,8 @@ Theorem nested_original_raw_abstraction_reflect (prefix full:global_env_ext)
  name md (valid:wf full) (extension:extends prefix.1 full.1)
  (staged:wf(arities_env prefix name md))
  (injectivity:Property1(arities_env prefix name md))
- (heads:DeclarativeNeutralInjectivity(arities_env prefix name md)) declarations
+ (heads:DeclarativeNeutralInjectivity(arities_env prefix name md))
+ (normalization:PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn(arities_env prefix name md)) declarations
  (view:template_positivity_view full declarations)
  marker u nrec variables source output Γ t T
  (abstraction:nested_raw_abstraction declarations (mkInd name 0) marker u nrec
@@ -99,7 +102,7 @@ Theorem nested_original_raw_abstraction_reflect (prefix full:global_env_ext)
    (mkInd name 0) marker u nrec (map tRel variables) Γ t result * (trans result=output)∥.
 Proof.
  eapply nested_raw_abstraction_reflect;
-   [exact staged|exact injectivity|exact heads| |exact abstraction|reflexivity|exact typed|exact erased].
+   [exact staged|exact injectivity|exact heads|exact normalization| |exact abstraction|reflexivity|exact typed|exact erased].
  apply template_positivity_arities_view;[exact staged|].
  exact(template_positivity_prefix_view prefix full valid extension declarations view).
 Qed.
@@ -111,6 +114,7 @@ End Reflection.
 Section Provenance.
 Context {cf:checker_flags} {gc:GuardChecker} {gcc:GuardCheckerCorrect}
  {Σ:global_env_ext} (valid:wf Σ) (injectivity:Property1 Σ)(heads:DeclarativeNeutralInjectivity Σ)
+ (normalization:PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ)
  (owner marker:inductive) (u:Instance.t) (nrec:nat)
  (name:kername) (missing:lookup_env Σ name=None)
  (different:name<>marker.(inductive_mind)).
@@ -125,7 +129,8 @@ Proof.
  |parameters Γ ind inst args outputs foreign fields
  |parameters Γ na sa sb A B A' B' domain body
  |parameters Γ na sa sb A B b A' b' domain body
- |parameters Γ t next output reduction rest].
+ |parameters Γ t next output reduction rest
+ |parameters Γ s s' A A' inner].
  - exact absent.
  - cbn in absent|-*. apply andb_and in absent as[_ arguments]. apply andb_and;split.
    + now apply ReflectEq.neqb.
@@ -144,7 +149,8 @@ Proof.
    + exact(provenance _ _ _ _ domain _ (unlift_TypUniv(nested_lambda_inputs typed).1)).
    + exact(provenance _ _ _ _ body _ (nested_lambda_inputs typed).2).
  - exact(provenance _ _ _ _ rest _
-     (positivity_reduction_typing valid injectivity heads _ _ _ reduction _ typed)).
+     (positivity_reduction_typing valid injectivity heads normalization _ _ _ reduction _ typed)).
+ - cbn. exact(provenance _ _ _ _ inner _ (PCUICConversionBoundary.inversion_tUp typed).1).
 Qed.
 End Provenance.
 
@@ -181,12 +187,13 @@ Proof.
  destruct(kernel_injectivity assumptions(arities_env(prefix,md.(ind_universes))name md)staged)
    as[injectivity].
  destruct(kernel_comparison assumptions(arities_env(prefix,md.(ind_universes))name md)staged) as[comparison].
+ destruct(kernel_normalization assumptions(arities_env(prefix,md.(ind_universes))name md)staged) as[normalization].
  destruct(on_declared_constructor(wfΣ:=valid)declared)as[[formed _]_].
  pose proof(template_completed_environment_view valid declarations translated)as view.
  destruct(nested_translated_block_data _ _ _ block)as[_[_ npars]].
  rw (nested_constructor_source_trans name md body cd raw block) npars firstn_map in abstraction.
  destruct(nested_original_raw_abstraction_reflect (prefix,md.(ind_universes)) Σ name md valid
-   (strictly_extends_decls_extends_subrel _ _ extension) staged injectivity (comparison_neutral_injectivity comparison) declarations view
+   (strictly_extends_decls_extends_subrel _ _ extension) staged injectivity (comparison_neutral_injectivity comparison) normalization declarations view
    marker(abstract_ind_instance md)nrec(firstn nrec(List.rev(seq 0 md.(ind_npars))))
    _ output _ _ T abstraction typed eq_refl)as[[result[witness erased]]].
  apply sq. exists prefix. split;[exact prefix_valid|]. split;[exact fresh|].
@@ -217,6 +224,7 @@ Proof.
  destruct(kernel_injectivity assumptions(arities_env(prefix,md.(ind_universes))name md)staged)
    as[injectivity].
  destruct(kernel_comparison assumptions(arities_env(prefix,md.(ind_universes))name md)staged) as[comparison].
+ destruct(kernel_normalization assumptions(arities_env(prefix,md.(ind_universes))name md)staged) as[normalization].
  apply sq. exists prefix. split;[exact prefix_valid|]. split;[exact fresh|]. split;[exact extension|].
  split.
  - eapply nested_missing_prefix_shorter;[exact extension|exact fresh|].
@@ -227,7 +235,7 @@ Proof.
      { change((if eqb other name then Some(InductiveDecl(arities_decl md)) else lookup_env prefix other)=None).
        destruct(eqb_specT other name);[contradiction|exact missing]. }
      rw -erased no_ind_occ_trans.
-     exact(nested_abstraction_missing_name staged injectivity (comparison_neutral_injectivity comparison) _ _ _ _ other absent different
+     exact(nested_abstraction_missing_name staged injectivity (comparison_neutral_injectivity comparison) normalization _ _ _ _ other absent different
        _ _ _ _ witness _ typed).
 Qed.
 
