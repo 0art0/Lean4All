@@ -17,6 +17,7 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFo
  TemplateNestedPositivityNormalization PCUICNestedPositivitySourceNormalization
  PCUICNestedPositivityBinderNormalization PCUICNestedPositivityBinderTyping PCUICNestedPositivityBinderResidual PCUICPositivityReduce.
 From Stdlib Require Import ssreflect ssrbool.
+From MetaRocq.PCUIC Require PCUICAstUtils.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 Import TemplateConversionTranslation TemplateConversionEnvironment.
@@ -29,9 +30,18 @@ Inductive nested_binder_normal {cf:checker_flags}(Σ:global_env_ext) : term -> P
  nested_binder_normal Σ(tLambda na sa sb A B b)
 | nbn_atomic t : (match t with tProd _ _ _ _ _ | tLambda _ _ _ _ _ _ => False | _ => True end) ->
  (forall Γ next, positivity_step Σ Γ t next -> False) -> nested_binder_normal Σ t.
+Lemma nested_mkApps_fix_not_up m i l s s' A : mkApps (tFix m i) l <> tUp s s' A.
+Proof. induction l as [|x l _] using rev_ind; [discriminate|rewrite MetaRocq.PCUIC.utils.PCUICAstUtils.mkApps_app; discriminate]. Qed.
+Lemma nested_up_no_step {cf:checker_flags}(Σ:global_env_ext) Γ s s' A next :
+ positivity_step Σ Γ (tUp s s' A) next -> False.
+Proof.
+ intro step. remember (tUp s s' A) as lifted eqn:e. destruct step; try discriminate.
+ all: match goal with e: _ |- _ => solve[eapply nested_mkApps_fix_not_up; first[exact e|exact (eq_sym e)]] end.
+Qed.
 Section Existence.
 Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(wfΣ:wf Σ)(hInj:Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
+ (hNorm:TypingCertificates.DeepNormalizationIn Σ)
  {declarations:Ast.Env.global_declarations}(view:template_environment_view Σ declarations).
 Theorem nested_accessible_binder_normal_form Γ t
  (accessible:Acc(nested_source_descent Σ)(Γ,t)) :
@@ -40,10 +50,15 @@ Theorem nested_accessible_binder_normal_form Γ t
 Proof.
  remember(Γ,t) as state eqn:state_eq in accessible. revert Γ t state_eq.
  induction accessible as [state children ih]. intros Γ t state_eq T typed. subst state.
+ assert(root:(match t with tUp _ _ _ => False | _ => True end) + {s & {s' & {A & t = tUp s s' A}}})
+   by (destruct t; first [right; do 3 eexists; reflexivity|left; exact I]).
+ destruct root as [root|[s[s'[A ->]]]]; cycle 1.
+ { apply sq. eexists; split; [apply nbr_head,pos_red_refl|apply nbn_atomic; [exact I|]].
+   intros Δ next step. exact(nested_up_no_step _ _ _ _ _ _ step). }
  destruct(direct_positivity_reduct declarations(trans t)) as [raw|] eqn:reduct.
- - destruct(direct_positivity_reduct_sound wfΣ hInj view _ _ _ _ typed reduct)
+ - destruct(direct_positivity_reduct_sound wfΣ hInj hNorm view _ _ _ _ typed (typed_root_unlifted wfΣ hInj hNorm typed ltac:(clear -root; destruct t; try exact I; destruct root)) reduct)
      as [[next [step erased]]].
-   pose proof(positivity_step_typing wfΣ hInj hHeads _ _ _ step _ typed).1 as typed_next.
+   pose proof(positivity_step_typing wfΣ hInj hHeads hNorm _ _ _ step _ typed).1 as typed_next.
    destruct(ih (Γ,next) (nsd_reduction _ _ _ _ step) Γ next eq_refl _ typed_next)
      as [[target [reduced normal]]].
    apply sq. exists target. split; [|exact normal].
@@ -51,7 +66,7 @@ Proof.
  - assert(stopped:forall Δ next, positivity_step Σ Δ t next -> False).
    { intros Δ next step.
      pose proof(positivity_step_context Σ Δ Γ _ _ step) as in_context.
-     pose proof(direct_positivity_step_trans wfΣ view _ _ _ in_context _ typed) as simulated.
+     pose proof(direct_positivity_step_trans wfΣ hInj hNorm view _ _ _ in_context _ typed) as simulated.
      rw reduct in simulated. discriminate. }
    destruct t; try solve [apply sq; eexists; split; [apply nbr_head,pos_red_refl|apply nbn_atomic; [exact I|exact stopped]]].
    + match type of typed with
@@ -75,7 +90,7 @@ Proof.
      apply sq. exists(tLambda binder domain_sort codomain_sort domain t2 body). split; [now apply nbr_lambda|now apply nbn_lambda].
 Qed.
 Corollary nested_typed_prop_binder_normal_form
- (hNorm:TypingCertificates.DeepNormalizationIn Σ)(hCompare:DeclarativeComparisonInjectivity Σ)
+ (hCompare:DeclarativeComparisonInjectivity Σ)
  (prop_mode:use_sprop=false) Γ t T (typed:typing Σ Γ t T) :
  ∥ ∑ target, nested_binder_reduction Σ Γ t target * nested_binder_normal Σ target ∥.
 Proof.
@@ -107,7 +122,8 @@ Proof.
  |parameters Γ ind inst args outputs foreign fields
  |parameters Γ na sa sb A B Aout Bout domain body
  |parameters Γ na sa sb A B b Aout bout domain body
- |parameters Γ source middle output reduction rest].
+ |parameters Γ source middle output reduction rest
+ |parameters Γ s s' A A' inner].
  - exact normal.
  - apply nested_binder_normal_inductive.
  - apply nested_binder_normal_inductive.
@@ -119,6 +135,7 @@ Proof.
    destruct reduction as [source|source middle target step steps].
    + exact(preserve _ _ _ _ rest normal).
    + exfalso. exact(nested_binder_normal_no_step _ normal _ _ step).
+ - apply nbn_atomic; [exact I|]. intros Δ next step. exact(nested_up_no_step _ _ _ _ _ _ step).
 Qed.
 End Abstraction.
 Section PositiveNormalForms.
@@ -147,9 +164,9 @@ Theorem nested_original_positive_binder_normal_form marker u nrec parameters Γ 
  nested_positive_container completed current block heads Δ head head_instance
    (nested_constructor_instance instance actual output_normal)))) ∥.
 Proof.
- destruct(nested_typed_prop_binder_normal_form staged injectivity (comparison_neutral_injectivity comparison) view normalization comparison prop_mode _ _ _ typed)
+ destruct(nested_typed_prop_binder_normal_form staged injectivity (comparison_neutral_injectivity comparison) normalization view comparison prop_mode _ _ _ typed)
    as [[source_normal [reduced normal]]].
- destruct(nested_original_instantiated_positive_binder_residual valid name md fresh staged injectivity (comparison_neutral_injectivity comparison)
+ destruct(nested_original_instantiated_positive_binder_residual valid name md fresh staged injectivity (comparison_neutral_injectivity comparison) normalization
    completed wfCompleted extension marker u nrec parameters Γ source output T source_normal
    abstraction typed reduced instance actual Δ current block heads head head_instance fresh_current positive)
    as [output_normal [residual output_positive]].
