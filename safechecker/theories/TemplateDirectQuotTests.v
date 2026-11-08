@@ -21,7 +21,9 @@ From MetaRocq.SafeChecker Require Import TemplateGuardSpecification TemplateDire
   TemplateDirectPositivity TemplateDirectCheck TemplateDirectDeclarationTests
   TemplateDirectInductiveTests TemplateConversionTestFixtures PartialFixpointGraph
   TemplateDirectConversionModel.
-From Partial Require Import Util Partial.
+From MetaRocq.SafeChecker Require PartialFixpoint.
+From MetaRocq.SafeChecker Require Import PartialFixpointGraph TemplateConversionTwoContexts TemplateConversionTestFixtures.
+From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool.
 
 Set Default Goal Selector "!".
@@ -149,6 +151,11 @@ Ltac quot_step :=
   | |- template_split_run _ _ _ ↦ _ => apply template_split_graph_value; solve_partial_graph
   | |- template_backend_run _ _ _ ↦ _ => apply template_backend_graph_value; solve_partial_graph
   | |- direct_positivity _ _ _ _ _ ↦ _ => apply direct_positivity_graph_value; solve_partial_graph
+  | |- template_join_with _ _ _ _ ↦ _ =>
+      unfold template_join_with; refine (proj1 (PartialFixpoint.computational_pfix_graph_iff _ _ _) _);
+      unfold graph; apply orec_returns_graph; cbn [template_join_step];
+      repeat (eapply orec_returns_bind; [refine (test_o_lift_returns _ _ _ _); quot_step|]; cbv beta iota);
+      cbn; constructor
   | |- ?e ↦ ?v =>
       let e' := eval lazy beta iota zeta in e in
       tryif constr_eq e e' then
