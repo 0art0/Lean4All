@@ -44,7 +44,7 @@ Proof.
 Qed.
 Lemma nested_type_reduct_rank Γ t n s result
  (normal:C.deep_type Σ Γ t n s)(step:positivity_step Σ Γ t result):
- ∑ m,C.deep_type Σ Γ result m s * (nf_size m=nf_size n).
+ ∑ m,C.deep_type Σ Γ result m s * (PCUICNestedPositivityNormalizationOrder.nf_core_size m=PCUICNestedPositivityNormalizationOrder.nf_core_size n).
 Proof.
  destruct(nested_type_as_normal_rank valid injectivity normalization _ _ _ _ normal)
    as[m[nS[term_normal size]]].
@@ -55,7 +55,7 @@ Qed.
 Theorem nested_type_normal_accessible Γ t n s (normal:C.deep_type Σ Γ t n s):
  Acc(nested_type_descent Σ)(Γ,t).
 Proof.
- remember(nf_size n)as bound eqn:rank.
+ remember(PCUICNestedPositivityNormalizationOrder.nf_core_size n)as bound eqn:rank.
  revert Γ t n s normal rank.
  induction bound using lt_wf_ind. intros Γ t n s normal rank.
  pose proof(nested_type_head_accessible _ _ _ _ normal)as head.
@@ -64,10 +64,10 @@ Proof.
  constructor. intros[Δ child]edge. depelim edge.
  - destruct(nested_product_normal_children valid injectivity normalization _ _ _ _ _ _ _ _ normal)
      as[nA[nB[domain[codomain[smaller _]]]]].
-   eapply(H(nf_size nA));[lia|exact domain|reflexivity].
+   eapply(H(PCUICNestedPositivityNormalizationOrder.nf_core_size nA));[lia|exact domain|reflexivity].
  - destruct(nested_product_normal_children valid injectivity normalization _ _ _ _ _ _ _ _ normal)
      as[nA[nB[domain[codomain[_ smaller]]]]].
-   eapply(H(nf_size nB));[lia|exact codomain|reflexivity].
+   eapply(H(PCUICNestedPositivityNormalizationOrder.nf_core_size nB));[lia|exact codomain|reflexivity].
  - match goal with step:positivity_step _ _ _ _ |- _ =>
      destruct(nested_type_reduct_rank _ _ _ _ _ normal step)as[m[next same]];
      exact(ih _ (sq step) m s next(ltac:(lia))) end.
