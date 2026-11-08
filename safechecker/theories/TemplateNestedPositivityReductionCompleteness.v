@@ -7,7 +7,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICPositivityReduction PCUICGuardSpecification.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
-From MetaRocq.SafeChecker Require Import TemplateNestedPositivity TemplateNestedPositivityReduction
+From MetaRocq.SafeChecker Require Import PCUICPositivityReduce TemplateNestedPositivity TemplateNestedPositivityReduction
  TemplateNestedPositivityStructuralSimulation TemplateNestedPositivityOrdinaryCompleteness
  TemplateDirectPositivity PartialFixpointGraph.
 From Partial Require Import Util Partial PFix.
@@ -58,9 +58,14 @@ Theorem nested_symbolic_argument_reduction_complete heads bound depth Γ t u
  graph worker(nt_argument heads bound depth (trans t)) true.
 Proof.
  induction reduced as [t|t middle u step rest ih]; intros guards ungated accepted; [exact accepted|].
+ destruct(PCUICPositivityReduce.positivity_drop step) eqn:drop.
+ { rw -(positivity_drop_erasure _ _ _ _ step drop).
+   apply ih; [| |exact accepted]; intros x y prefix next suffix.
+   + eapply guards; [econstructor; [exact step|exact prefix]|exact next|exact suffix].
+   + eapply ungated; [econstructor; [exact step|exact prefix]|exact next|exact suffix]. }
  eapply nested_argument_step_complete.
  - unfold nested_inspection_reduct. rw (ungated _ _ ltac:(constructor) step rest).
-   eapply nested_guarded_structural_step_trans; [exact wfΣ|exact translated|exact step|].
+   eapply (nested_guarded_structural_step_trans wfΣ translated _ _ _ step drop).
    eapply guards; [constructor|exact step|exact rest].
  - apply ih; [| |exact accepted]; intros x y prefix next suffix.
    + eapply guards; [econstructor; [exact step|exact prefix]|exact next|exact suffix].
@@ -77,9 +82,14 @@ Theorem nested_symbolic_container_reduction_complete heads bound depth head inst
  graph worker(nt_constructor heads bound depth head inst true (trans t)) true.
 Proof.
  induction reduced as [t|t middle u step rest ih]; intros guards ungated accepted; [exact accepted|].
+ destruct(PCUICPositivityReduce.positivity_drop step) eqn:drop.
+ { rw -(positivity_drop_erasure _ _ _ _ step drop).
+   apply ih; [| |exact accepted]; intros x y prefix next suffix.
+   + eapply guards; [econstructor; [exact step|exact prefix]|exact next|exact suffix].
+   + eapply ungated; [econstructor; [exact step|exact prefix]|exact next|exact suffix]. }
  eapply nested_container_step_complete.
  - unfold nested_inspection_reduct. rw (ungated _ _ ltac:(constructor) step rest).
-   eapply nested_guarded_structural_step_trans; [exact wfΣ|exact translated|exact step|].
+   eapply (nested_guarded_structural_step_trans wfΣ translated _ _ _ step drop).
    eapply guards; [constructor|exact step|exact rest].
  - apply ih; [| |exact accepted]; intros x y prefix next suffix.
    + eapply guards; [econstructor; [exact step|exact prefix]|exact next|exact suffix].
