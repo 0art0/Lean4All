@@ -6,7 +6,7 @@ From MetaRocq.Template Require Ast.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial
   PartialFixpointGraph TemplateConversionTwoContexts TemplateConversionTestFixtures TemplateConversionOrigins
   TemplateDirectCheck TemplateDirectCheckCasts
-  TemplateDirectDeclarationCheck TemplateDirectEnvCheck.
+  TemplateDirectDeclarationCheck TemplateDirectEnvCheck TemplateConversionCumul.
 From MetaRocq.SafeChecker Require Import TemplateConversionBackend TemplateDirectConversionModel.
 From MetaRocq.SafeChecker Require PartialFixpoint.
 From Partial Require Import Util Partial PFix.
@@ -36,12 +36,37 @@ Definition declaration_test_check_context :=
   direct_context [] (template_constraint_universes UnivConstraintSet.empty)
     declaration_test_sort declaration_test_instance (fun _ _ _ => false) [].
 
+Ltac declaration_reduce_step :=
+  first
+    [ progress cbn [template_cumul_step template_cumul_heads cumul_accept cumul_prod_plan]
+    | match goal with
+      | |- context [if ?b then _ else _] =>
+          let reduced := eval compute in b in change b with reduced; cbv beta iota
+      | |- context [match template_sort_compare ?u ?x ?y with _ => _ end] =>
+          let reduced := eval compute in (template_sort_compare u x y) in
+          change (template_sort_compare u x y) with reduced; cbv beta iota
+      | |- context [match template_sort_leq ?u ?x ?y with _ => _ end] =>
+          let reduced := eval compute in (template_sort_leq u x y) in
+          change (template_sort_leq u x y) with reduced; cbv beta iota
+      end ].
+
+(** Computes the closed conditions left in a goal by an earlier step. *)
+Ltac declaration_reduce_ifs :=
+  repeat match goal with
+  | |- context [if ?b then _ else _] =>
+      let reduced := eval compute in b in progress change b with reduced; cbv beta iota
+  end.
+
 Ltac declaration_graph :=
   cbv beta iota zeta delta [Ast.isApp map eqb relevance_of_sort declaration_test_name binder_relevance
     template_direct_infer template_direct_infer_casts template_direct_infer_terms direct_cast_view direct_spine direct_product
-    direct_constant direct_lambda direct_let direct_apply direct_application direct_cast direct_sort direct_check direct_head];
+    direct_constant direct_lambda direct_let direct_apply direct_application direct_cast direct_sort direct_check direct_head
+    direct_check_with direct_redex_head direct_product_view template_cumul_conv];
   lazymatch goal with
-  | |- p_ret _ ↦ _ => apply hasdef_ret
+  | |- p_ret ?v ↦ ?w =>
+      let v' := eval compute in v in
+      let w' := eval compute in w in
+      change (p_ret v' ↦ w'); apply hasdef_ret
   | |- template_backend_run _ _ _ ↦ _ =>
       apply template_backend_graph_value;
       solve_partial_graph
@@ -49,20 +74,43 @@ Ltac declaration_graph :=
       apply template_split_graph_value;
       solve_partial_graph
   | |- direct_bind _ _ ↦ _ =>
-      first [eapply direct_bind_some; [declaration_graph|declaration_graph]
-            |apply direct_bind_none; declaration_graph]
-  | |- p_bind _ _ ↦ _ => eapply hasdef_bind; [declaration_graph|declaration_graph]
+      unfold direct_bind; eapply hasdef_bind; [declaration_graph|cbv beta iota; declaration_reduce_ifs; declaration_graph]
+  | |- p_bind _ _ ↦ _ => eapply hasdef_bind; [declaration_graph|cbv beta iota; declaration_reduce_ifs; declaration_graph]
   | |- infer_template_backend_conversion _ _ _ _ _ ↦ _ =>
       unfold infer_template_backend_conversion, infer_template_conversion_with; declaration_graph
   | |- infer_template_conversion_split _ _ _ _ _ ↦ _ =>
       unfold infer_template_conversion_split, infer_template_conversion_with; declaration_graph
+  | |- template_backend_cumul _ _ _ _ _ ↦ _ =>
+      unfold template_backend_cumul, template_cumul_with; refine (proj1 (PartialFixpoint.computational_pfix_graph_iff _ _ _) _);
+      unfold graph; apply orec_returns_graph; declaration_graph
+  | |- orec_returns _ (o_ret _) _ => apply returns_ret
+  | |- orec_returns _ (orec_bind (o_lift _) _) _ =>
+      eapply orec_returns_bind; [refine (test_o_lift_returns _ _ _ _); declaration_graph|cbv beta iota; declaration_graph]
+  | |- orec_returns _ (o_rec _ _) _ =>
+      eapply returns_call; [unfold graph; apply orec_returns_graph; declaration_graph|cbv beta iota; declaration_graph]
+  | |- orec_returns _ _ _ => declaration_reduce_step; declaration_graph
   | |- template_join_with _ _ _ _ ↦ _ =>
       unfold template_join_with; refine (proj1 (PartialFixpoint.computational_pfix_graph_iff _ _ _) _);
       unfold graph; apply orec_returns_graph; cbn [template_join_step];
       repeat (eapply orec_returns_bind; [refine (test_o_lift_returns _ _ _ _); declaration_graph|]; cbv beta iota);
-      cbn; constructor
+      cbn; apply returns_ret
+  | |- context [template_lookup ?Σ ?kn] =>
+      let reduced := eval compute in (template_lookup Σ kn) in
+      change (template_lookup Σ kn) with reduced; declaration_graph
+  | |- context [subst_instance ?u ?t] =>
+      let reduced := eval compute in (subst_instance u t) in
+      change (subst_instance u t) with reduced; declaration_graph
   | |- (if ?b then _ else _) ↦ _ =>
       let reduced := eval compute in b in change b with reduced; declaration_graph
+  | |- context [template_sort_compare ?u ?x ?y] =>
+      let reduced := eval compute in (template_sort_compare u x y) in
+      change (template_sort_compare u x y) with reduced; cbv beta iota; declaration_graph
+  | |- context [template_sort_leq ?u ?x ?y] =>
+      let reduced := eval compute in (template_sort_leq u x y) in
+      change (template_sort_leq u x y) with reduced; cbv beta iota; declaration_graph
+  | |- context [direct_prepared_instanceb ?l ?p ?d ?u] =>
+      let reduced := eval compute in (direct_prepared_instanceb l p d u) in
+      change (direct_prepared_instanceb l p d u) with reduced; cbv beta iota; declaration_graph
   | |- _ => fail 1 "Unsupported declaration execution goal"
   end.
 
@@ -136,8 +184,22 @@ Definition declaration_test_prefix : Ast.Env.global_declarations :=
    (declaration_test_kn "A", Ast.Env.ConstantDecl
       (declaration_test_constant declaration_test_type None))].
 
+(** The tests of note 26: a sort raise and a top level eta expansion. *)
+Definition eta_test_nat := Ast.tConst (declaration_test_kn "nat") [].
+Definition eta_test_zero := Ast.tConst (declaration_test_kn "zero") [].
+Definition eta_test_h := Ast.tConst (declaration_test_kn "h") [].
+Definition eta_test_d_type := Ast.tProd declaration_test_name eta_test_nat (Ast.tSort Sort.type1).
+Definition eta_test_prefix : Ast.Env.global_declarations :=
+  [(declaration_test_kn "h", Ast.Env.ConstantDecl (declaration_test_constant
+      (Ast.tProd declaration_test_name eta_test_nat
+        (Ast.tProd declaration_test_name eta_test_nat declaration_test_type)) None));
+   (declaration_test_kn "zero", Ast.Env.ConstantDecl (declaration_test_constant eta_test_nat None));
+   (declaration_test_kn "nat", Ast.Env.ConstantDecl (declaration_test_constant declaration_test_type None))].
+
 Ltac environment_test_exec :=
   cbv beta iota zeta delta [direct_global_declarations direct_global_declaration
+    direct_constant_check direct_constant_eta direct_constant_eta_view template_cumul_elaborate
+    eta_test_prefix eta_test_nat eta_test_h eta_test_zero eta_test_d_type
     direct_constant_declaration direct_constant_view direct_declaration
     direct_freshb direct_registered_tags direct_registered direct_primitive_constant List.filter
     MetaRocq.Common.Environment.Retroknowledge.empty MetaRocq.Common.Environment.Retroknowledge.retro_int63
@@ -197,4 +259,28 @@ Example environment_rejects_invalid_cast_in_constant :
     declaration_test_univs MetaRocq.Common.Environment.Retroknowledge.empty [] (declaration_test_kn "bad_cast")
     (Ast.Env.ConstantDecl (declaration_test_constant
       (Ast.tCast declaration_test_type Cast (Ast.tSort Sort.sProp)) None)) ↦ None.
+Proof. environment_test_exec. Qed.
+
+(** [d_simple : Type := nat] is a sort raise: accepted unchanged. *)
+Example environment_accepts_sort_raise :
+  direct_global_declarations false declaration_test_guard direct_reject_inductive
+    declaration_test_univs MetaRocq.Common.Environment.Retroknowledge.empty
+    ((declaration_test_kn "d_simple", Ast.Env.ConstantDecl
+       (declaration_test_constant (Ast.tSort Sort.type1) (Some eta_test_nat))) :: eta_test_prefix) ↦
+  Some ((declaration_test_kn "d_simple", Ast.Env.ConstantDecl
+       (declaration_test_constant (Ast.tSort Sort.type1) (Some eta_test_nat))) :: eta_test_prefix).
+Proof. environment_test_exec. Qed.
+
+(** [d : nat -> Type := h 0] needs an eta expansion at the top level: the
+    term directed check rejects it, and the Cumul check accepts it with
+    the body elaborated to [fun x : nat => h 0 x]. *)
+Example environment_accepts_top_level_eta :
+  direct_global_declarations false declaration_test_guard direct_reject_inductive
+    declaration_test_univs MetaRocq.Common.Environment.Retroknowledge.empty
+    ((declaration_test_kn "d", Ast.Env.ConstantDecl
+       (declaration_test_constant eta_test_d_type (Some (Ast.tApp eta_test_h [eta_test_zero])))) :: eta_test_prefix) ↦
+  Some ((declaration_test_kn "d", Ast.Env.ConstantDecl
+       (declaration_test_constant eta_test_d_type
+         (Some (Ast.tLambda declaration_test_name eta_test_nat
+           (Ast.tApp eta_test_h [eta_test_zero; Ast.tRel 0]))))) :: eta_test_prefix).
 Proof. environment_test_exec. Qed.

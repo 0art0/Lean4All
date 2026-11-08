@@ -3190,7 +3190,9 @@ of the body changes.
 RULED (2026-11-08): the user approved the decision, "go with 62". The
 redex body is checked against the interpolant as written above.
 
-## 63. Staging of the Cumul check: elaboration only at declaration checks (decided, interim, to review)
+## 63. Staging of the Cumul check: elaboration only at declaration checks (RULED 2026-11-08)
+
+RULED 2026-11-08, user's wording: "go with 63 and 67".
 
 Ruling 60 (a) together with note 46 (1) makes every check elaborate and
 every inference return its elaborated term, so that application and let
@@ -3223,7 +3225,9 @@ an eta expansion at an inner position, such as `f (h 0)` with
 Extending to note 46 (1) in full later only adds elaboration outputs to the
 combinators; the check modes stay.
 
-## 64. Completeness invariant of the direct checker: the inferred type raises to the typed one (decided, to review)
+## 64. Completeness invariant of the direct checker: the inferred type raises to the typed one (RULED 2026-11-08)
+
+RULED 2026-11-08, user's wording: "go with 64, 65 and 66".
 
 With lifts, the type the checker infers for `trans t` need not be a type of
 `t` (note 52 (d), note 53 (c)), so the completeness bridge
@@ -3245,7 +3249,9 @@ lets and falls back to `direct_check` (sorts at `leq`, otherwise conversion)
 at every other form. The basic `template_direct_infer` keeps the fallback
 only. No root changes.
 
-## 65. Redex spines: let heads, syntactic product view, structural interpolation (decided, to review)
+## 65. Redex spines: let heads, syntactic product view, structural interpolation (RULED 2026-11-08)
+
+RULED 2026-11-08, user's wording: "go with 64, 65 and 66".
 
 Implementation choices for note 62, made while writing the checker.
 
@@ -3276,7 +3282,9 @@ product view is what lets completeness reason on the raise derivation of
 64 invariant: products in the inferred type are syntactic, sorts may be
 reached by chains.
 
-## 66. Saturated spines at a sort are lifted outside the head (decided, to review)
+## 66. Saturated spines at a sort are lifted outside the head (RULED 2026-11-08)
+
+RULED 2026-11-08, user's wording: "go with 64, 65 and 66".
 
 Found while planning the completeness of note 65. With the base case
 `[] => A` of `direct_spine_interpolant`, the checker rejects a typed term.
@@ -3295,7 +3303,7 @@ spine, where a `tUp` can always be placed. Otherwise the interpolant is
 (a `tUp` only wraps a term whose type is a sort), so it stays in the head.
 Soundness is unchanged in shape (the base case builds `tUp x a h`).
 
-Consequence for completeness: check acceptance must be stated for the
+(This paragraph is superseded by note 67, also ruled.) Consequence for completeness: check acceptance must be stated for the
 Template term, not for one PCUIC preimage. The head of a redex spine is
 typed at the interpolant only by a preimage with different `tUp`
 placements. The acceptance predicate quantifies over every `t'` with
@@ -3303,7 +3311,9 @@ placements. The acceptance predicate quantifies over every `t'` with
 the completeness induction is on the term structure with typing inversion,
 not on one derivation.
 
-## 67. Check acceptance by derivation, between the inferred and the typed type (decided, to review)
+## 67. Check acceptance by derivation, between the inferred and the typed type (RULED 2026-11-08)
+
+RULED 2026-11-08, user's wording: "go with 63 and 67".
 
 Refines the consequence drawn in note 66. The completeness induction stays
 on the typing derivation (`typing_ind_env`); it does not quantify over the
@@ -3328,7 +3338,9 @@ the whole spine against `P` is the check of `f` against the one argument
 interpolant `P'` computed from the type inferred for `f`, and `P'` lies
 between that type and the type of `f`. No root changes.
 
-## 68. Declaration sorts are complete up to a smaller inferred sort
+## 68. Declaration sorts are complete up to a smaller inferred sort (RULED 2026-11-08)
+
+RULED 2026-11-08, user's wording: "go with 68 and 69".
 
 The erasure forgets lifts, so a declaration type `tUp s0 s A : tSort s` is
 inferred by the direct checker at the sort `s0` of `A`, with `s0 <= s`, not at
@@ -3347,7 +3359,9 @@ now states a sorted inferred type raising to the source type, as in notes 64
 and 67; `infer_template_direct_staged_type_agreement` is removed, its content
 being that statement.
 
-## 69. Constants fall back to the Cumul check; constants are read back up to eta
+## 69. Constants fall back to the Cumul check; constants are read back up to eta (RULED 2026-11-08)
+
+RULED 2026-11-08, user's wording: "go with 68 and 69".
 
 Working decision implementing note 63.  `direct_constant_check`
 (TemplateDirectDeclarationCheck.v) runs the term directed check of a
