@@ -3244,3 +3244,61 @@ recursive with `template_direct_infer_terms`, which pushes under lambdas and
 lets and falls back to `direct_check` (sorts at `leq`, otherwise conversion)
 at every other form. The basic `template_direct_infer` keeps the fallback
 only. No root changes.
+
+## 65. Redex spines: let heads, syntactic product view, structural interpolation (decided, to review)
+
+Implementation choices for note 62, made while writing the checker.
+
+(a) Heads treated as redexes. `direct_check_with` checks `tApp f args`
+against an interpolant when `f` is a `tLambda` or a `tLetIn`
+(`direct_redex_head`). A let head such as
+`(let z := 0 in fun y x => h y x) 0` has the same problem as a lambda head:
+its inferred type may be a strict raise of the expected one, so the plain
+fallback would reject it. Both are handled by one spine check.
+
+(b) The spine check (`direct_check_spine`, `direct_spine_interpolant`) walks
+the arguments left to right. At each argument it takes a product view of the
+current head type (`direct_product_view`: a syntactic `tProd` is kept as is,
+otherwise whnf), checks the argument against the domain, computes the
+interpolant `Q` for the rest of the spine against the expected type, builds
+the codomain interpolant `P` from the codomain `C` and `Q`, and verifies
+`P[a] conv Q` with the backend conversion. The head is then checked against
+the product of the interpolants. Soundness: `direct_check_spine_correct`
+(TemplateDirectCheck.v).
+
+(c) The interpolant is computed by `direct_interpolate`, structurally on the
+inferred codomain `C` (not on a cumul plan): a syntactic product is kept
+with its domain and its codomain interpolated under the binder when the
+expected side whnfs to a product; at any other leaf, if both sides whnf to
+sorts, the expected sort is used; otherwise `C` itself. The syntactic
+product view is what lets completeness reason on the raise derivation of
+`C` by inversion. Completeness therefore uses a syntactic form of the note
+64 invariant: products in the inferred type are syntactic, sorts may be
+reached by chains.
+
+## 66. Saturated spines at a sort are lifted outside the head (decided, to review)
+
+Found while planning the completeness of note 65. With the base case
+`[] => A` of `direct_spine_interpolant`, the checker rejects a typed term.
+Take `g : nat -> nat -> Set` a constant and the Template term
+`(fun y => g y) 0 1` checked against `Type`. Its PCUIC preimage
+`tUp Set Type ((fun y => g y) 0 1)` is typed at `Type`. The interpolant was
+`nat -> nat -> Type`, so the head check pushed under the lambda and checked
+the rigid `g y : nat -> Set` against `nat -> Type`, which needs eta and is
+rejected (note 63).
+
+Decision: when all the arguments are consumed and both the remaining head
+type `X` and the expected type `A` whnf to sorts `x` and `a` with
+`x <= a`, the interpolant is `X` itself: the lift happens outside the
+spine, where a `tUp` can always be placed. Otherwise the interpolant is
+`A` as before. A lift strictly inside a product cannot be placed outside
+(a `tUp` only wraps a term whose type is a sort), so it stays in the head.
+Soundness is unchanged in shape (the base case builds `tUp x a h`).
+
+Consequence for completeness: check acceptance must be stated for the
+Template term, not for one PCUIC preimage. The head of a redex spine is
+typed at the interpolant only by a preimage with different `tUp`
+placements. The acceptance predicate quantifies over every `t'` with
+`trans t' = trans t` (equivalently, over the preimages up to `tUp`), and
+the completeness induction is on the term structure with typing inversion,
+not on one derivation.

@@ -29,6 +29,7 @@ From MetaRocq.PCUIC Require Import PCUICConversionChain.
 From MetaRocq.PCUIC.Conversion Require PCUICChainCollapse PCUICRaiseJoin.
 From MetaRocq.PCUIC.Syntax Require PCUICLiftSubst.
 From MetaRocq.PCUIC.Typing Require PCUICWeakeningTyp.
+From MetaRocq.PCUIC Require PCUICSubstitution.
 From Partial Require Import Util Partial.
 From Equations Require Import Equations.
 From Stdlib Require Import ssreflect ssrbool.
@@ -122,12 +123,23 @@ Definition direct_product declarations universes
     p_ret (Some (T.tSort (Sort.sort_of_product sa sb)))
   else p_ret None.
 
+(** The product view of a function type: a syntactic product is used as
+    is, otherwise its weak head normal form.  Inferred types keep their raised
+    products syntactically (note 65), so the codomain of a raised product is
+    the one the inference built. *)
+Definition direct_product_view declarations universes
+    `{backend : template_split_backend declarations universes} Γ F : partial (option T.term) :=
+  match F with
+  | T.tProd _ _ _ => p_ret (Some F)
+  | _ => direct_head declarations universes Γ F
+  end.
+
 Definition direct_application declarations universes
     `{backend : template_split_backend declarations universes} Γ
     (function_type : partial (option T.term))
     (argument : T.term -> partial (option unit)) : partial (option T.term) :=
   let* F := function_type in
-  let* H := direct_head declarations universes Γ F in
+  let* H := direct_product_view declarations universes Γ F in
   match H with
   | T.tProd _ A B =>
       let* _ := argument A in
@@ -206,6 +218,78 @@ Definition direct_check_let declarations universes
   if eqb (relevance_of_sort s) na.(binder_relevance) then
     let* _ := bound D in body (T.Env.vdef na b D :: Γ) (T.lift0 1 A)
   else p_ret None.
+
+(** * Redex heads (notes 62 and 65)
+
+    [direct_interpolate Γc Γq C Q] walks the syntactic products of the
+    inferred type [C] of a redex body (under the redex binder, context [Γc])
+    along the weak head products of the expected type [Q] of its instance
+    (context [Γq]), keeps the domains of [C] and replaces a final sort by the
+    expected sort.  The result is checked against [Q] by the caller after
+    instantiation. *)
+Fixpoint direct_interpolate declarations universes
+    `{backend : template_split_backend declarations universes}
+    (Γc Γq : T.Env.context) (C Q : T.term) {struct C} : partial (option T.term) :=
+  match C with
+  | T.tProd na D C' =>
+      let* HQ := direct_head declarations universes Γq Q in
+      match HQ with
+      | T.tProd na' E Q' =>
+          let* P := direct_interpolate declarations universes
+            (T.Env.vass na D :: Γc) (T.Env.vass na' E :: Γq) C' Q' in
+          p_ret (Some (T.tProd na D P))
+      | _ => p_ret (Some C)
+      end
+  | _ =>
+      let* HC := direct_head declarations universes Γc C in
+      let* HQ := direct_head declarations universes Γq Q in
+      match HC, HQ with
+      | T.tSort _, T.tSort b => p_ret (Some (T.tSort b))
+      | _, _ => p_ret (Some C)
+      end
+  end.
+
+(** The type at which the head of a spine is checked so that the spine
+    has type [A]: walking the arguments, each is checked against the domain
+    of the head type [X] inferred so far, and the codomain is interpolated
+    against the type the rest of the spine requires. *)
+Fixpoint direct_spine_interpolant declarations universes
+    `{backend : template_split_backend declarations universes} Γ
+    (X : T.term) (arguments : list (T.term * (T.term -> partial (option unit))))
+    (A : T.term) {struct arguments} : partial (option T.term) :=
+  match arguments with
+  | [] =>
+      (** A saturated spine at a sort is lifted outside the head (note 66). *)
+      let* HX := direct_head declarations universes Γ X in
+      let* HA := direct_head declarations universes Γ A in
+      p_ret (match HX, HA with
+        | T.tSort x, T.tSort a =>
+            match universes.(template_sort_leq) x a with Some true => Some X | _ => Some A end
+        | _, _ => Some A
+        end)
+  | (a, argument) :: rest =>
+      let* H := direct_product_view declarations universes Γ X in
+      match H with
+      | T.tProd na E C =>
+          let* _ := argument E in
+          let* Q := direct_spine_interpolant declarations universes Γ (T.subst0 [a] C) rest A in
+          let* P := direct_interpolate declarations universes (T.Env.vass na E :: Γ) Γ C Q in
+          let* answer := infer_template_backend_conversion declarations universes Γ
+            (T.subst0 [a] P) Q in
+          p_ret (if answer then Some (T.tProd na E P) else None)
+      | _ => p_ret None
+      end
+  end.
+
+(** A spine whose head is checked against its interpolant. *)
+Definition direct_check_spine declarations universes
+    `{backend : template_split_backend declarations universes} Γ
+    (head_type : partial (option T.term))
+    (arguments : list (T.term * (T.term -> partial (option unit))))
+    (head : T.term -> partial (option unit)) A : partial (option unit) :=
+  let* X := head_type in
+  let* P := direct_spine_interpolant declarations universes Γ X arguments A in
+  head P.
 
 Section Algorithm.
 Context (declarations : E.global_declarations) (universes : template_universe_comparison)
@@ -328,6 +412,17 @@ Lemma direct_head_total Γ A s (sorted : typing Σ Γ A (tSort s)) :
     ∥ typing Σ Γ H (tSort s) * cumulSpec0 typing Σ Γ Conv A H (tSort s) ∥.
 Proof using wfΣ hInj hNorm hComparison translated signatures backend conversion gc pc pst.
   exact (@direct_model_head_total cf gc pc pst Σ declarations backend conversion Γ A s sorted).
+Qed.
+
+Lemma direct_product_view_total Γ A s (sorted : typing Σ Γ A (tSort s)) :
+  exists H, direct_product_view declarations universes (trans_local Γ) (trans A) ↦ Some (trans H) /\
+    ∥ typing Σ Γ H (tSort s) * cumulSpec0 typing Σ Γ Conv A H (tSort s) ∥.
+Proof using wfΣ hInj hNorm hComparison translated signatures backend conversion gc pc pst.
+  destruct (direct_head_total _ _ _ sorted) as [H [run rest]].
+  unfold direct_product_view. revert run. destruct (trans A) eqn:shape; intros run;
+    try solve [exists H; split; [exact run|exact rest]].
+  exists A. rw shape. split; [apply hasdef_ret|].
+  apply sq. split; [exact sorted|]. now apply cumul_Refl.
 Qed.
 
 Lemma direct_sort_correct Γ raw inferred
@@ -680,7 +775,7 @@ Proof.
   destruct function_correct as [[F|] [computed sound]].
   - destruct sound as [[f [X [[typed erased] type_erased]]]]. subst F rawf.
     destruct (annotated_typing_boundary (wfΣ := wfΣ) typed) as [sx sortedX].
-    destruct (direct_head_total _ _ _ sortedX) as [H [exposed [[typedH converted]]]].
+    destruct (direct_product_view_total _ _ _ sortedX) as [H [exposed [[typedH converted]]]].
     destruct (trans H) eqn:shape;
       try solve [exists None; split; [unfold direct_apply; apply direct_bind_none;
         unfold direct_application; eapply direct_bind_some; [exact computed|];
@@ -714,6 +809,187 @@ Proof.
       now apply direct_bind_none.
   - exists None. split; [|exact I]. unfold direct_apply. apply direct_bind_none.
     unfold direct_application. now apply direct_bind_none.
+Qed.
+
+Definition direct_typed_preimage Γ (result : option T.term) : Prop :=
+  match result with
+  | None => True
+  | Some P => ∥ ∑ Pp sP, typing Σ Γ Pp (tSort sP) * (trans Pp = P) ∥
+  end.
+
+Lemma direct_interpolate_leaf Γc Γq Cp sC Qp sQ
+    (hC : typing Σ Γc Cp (tSort sC)) (hQ : typing Σ Γq Qp (tSort sQ)) :
+  exists result,
+    (let* HC := head (trans_local Γc) (trans Cp) in
+     let* HQ := head (trans_local Γq) (trans Qp) in
+     match HC, HQ with
+     | T.tSort _, T.tSort b => p_ret (Some (T.tSort b))
+     | _, _ => p_ret (Some (trans Cp))
+     end) ↦ result /\ direct_typed_preimage Γc result.
+Proof using wfΣ hInj hNorm hComparison translated signatures backend conversion gc pc pst gcc.
+  destruct (direct_head_total _ _ _ hC) as [HC [runC _]].
+  destruct (direct_head_total _ _ _ hQ) as [HQ [runQ [[typedHQ _]]]].
+  revert runC runQ. destruct (trans HC) eqn:shapeC; intros runC runQ;
+    destruct (trans HQ) eqn:shapeQ; intros;
+    try solve [eexists; split;
+      [eapply direct_bind_some; [exact runC|]; eapply direct_bind_some; [exact runQ|]; apply hasdef_ret
+      |cbn; apply sq; exists Cp, sC; split; [exact hC|reflexivity]]].
+  eexists; split.
+  - eapply direct_bind_some; [exact runC|]. eapply direct_bind_some; [exact runQ|]. apply hasdef_ret.
+  - cbn. apply template_trans_sort_inv in shapeQ.
+    destruct (source_surface_core_typing_sort typedHQ) as [sq' hs]. rewrite shapeQ in hs.
+    apply sq. exists (tSort s0), (Sort.super s0). split; [|reflexivity].
+    exact (type_Sort _ _ _ (typing_wf_local hC) (typing_sort_wf wfΣ hs)).
+Qed.
+
+Lemma direct_interpolate_correct C : forall Γc Γq Cp sC Qp sQ,
+  typing Σ Γc Cp (tSort sC) -> typing Σ Γq Qp (tSort sQ) -> trans Cp = C ->
+  exists result, direct_interpolate declarations universes (trans_local Γc) (trans_local Γq) C (trans Qp)
+    ↦ result /\ direct_typed_preimage Γc result.
+Proof using wfΣ hInj hNorm hComparison translated signatures backend conversion gc pc pst gcc.
+  induction C; intros Γc Γq Cp sC Qp sQ hC hQ eC;
+    try solve [cbn [direct_interpolate]; rewrite -eC; exact (direct_interpolate_leaf _ _ _ _ _ _ hC hQ)].
+  cbn [direct_interpolate].
+  destruct (direct_head_total _ _ _ hQ) as [HQ [runQ [[typedHQ _]]]].
+  revert runQ. destruct (trans HQ) eqn:shapeQ; intros runQ;
+    try solve [eexists; split; [eapply direct_bind_some; [exact runQ|]; apply hasdef_ret
+      |cbn; apply sq; exists Cp, sC; split; [exact hC|exact eC]]].
+  destruct (template_trans_product_inv _ _ _ _ shapeQ) as [sE [sQ' [E [Q' [[coreQ eE] eQ']]]]].
+  destruct (source_surface_core_typing_sort typedHQ) as [sq' hcQ]. rewrite coreQ in hcQ.
+  destruct (inversion_tProd (wfΣ := wfΣ) hcQ) as [domQ sortedQ'].
+  destruct (template_trans_product_inv _ _ _ _ eC) as [sa [sb [D [C' [[coreC eD] eC']]]]].
+  destruct (source_surface_core_typing_sort hC) as [sc hcC]. rewrite coreC in hcC.
+  destruct (inversion_tProd (wfΣ := wfΣ) hcC) as [domC sortedC'].
+  destruct (IHC2 (Γc ,, vass na sa D) (Γq ,, vass na0 sE E) C' sb Q' sQ' sortedC' sortedQ' eC')
+    as [[P|] [runP specP]].
+  - exists (Some (Ast.tProd na C1 P)); split.
+    + eapply direct_bind_some; [exact runQ|]. cbv beta iota. rewrite -eD -eE -eQ'.
+      eapply direct_bind_some; [exact runP|]. apply hasdef_ret.
+    + destruct specP as [[Pp [sP [hP eP]]]].
+      apply sq. exists (tProd na sa sP D Pp), (Sort.sort_of_product sa sP). split.
+      * now apply type_Prod.
+      * cbn [trans]. now rewrite eD eP.
+  - exists None. split; [|exact I].
+    eapply direct_bind_some; [exact runQ|]. cbv beta iota. rewrite -eD -eE -eQ'.
+    now apply direct_bind_none.
+Qed.
+
+Definition direct_spine_target Γ Ap (arguments : list (T.term * (T.term -> partial (option unit))))
+    (result : option T.term) : Prop :=
+  match result with
+  | None => True
+  | Some P => ∥ ∑ Pp sP, typing Σ Γ Pp (tSort sP) * (trans Pp = P) *
+      (forall h, typing Σ Γ h Pp ->
+        ∥ ∑ t, typing Σ Γ t Ap * (trans t = T.mkApps (trans h) (map fst arguments)) ∥) ∥
+  end.
+
+Lemma direct_spine_interpolant_correct Γ Ap sA (sortedA : typing Σ Γ Ap (tSort sA)) arguments :
+  All (fun a => direct_check_contract Γ a.1 a.2) arguments ->
+  forall Xp sX, typing Σ Γ Xp (tSort sX) ->
+  exists result, direct_spine_interpolant declarations universes (trans_local Γ) (trans Xp) arguments (trans Ap)
+    ↦ result /\ direct_spine_target Γ Ap arguments result.
+Proof using wfΣ hInj hNorm hComparison translated signatures backend conversion gc pc pst gcc.
+  intros correct. induction correct as [|[a argument] rest d rest_correct ih]; intros Xp sX hX.
+  { destruct (direct_head_total _ _ _ hX) as [HX [exposedX [[typedHX convX]]]].
+    destruct (direct_head_total _ _ _ sortedA) as [HA [exposedA [[typedHA convA]]]].
+    assert (target : direct_spine_target Γ Ap [] (Some (trans Ap))).
+    { apply sq. exists Ap, sA. split; [split; [exact sortedA|reflexivity]|].
+      intros h typedh. apply sq. exists h. split; [exact typedh|reflexivity]. }
+    eexists. split.
+    { cbn [direct_spine_interpolant]. eapply direct_bind_some; [exact exposedX|].
+      eapply direct_bind_some; [exact exposedA|]. apply hasdef_ret. }
+    cbv beta iota.
+    destruct (trans HX) eqn:eX; try exact target; destruct (trans HA) eqn:eA; try exact target.
+    lazymatch goal with
+    | eX : trans HX = T.tSort ?x, eA : trans HA = T.tSort ?a |- _ =>
+      destruct (template_sort_leq _ x a) as [[]|] eqn:leq; try exact target;
+      apply TemplateConversionCumulSound.template_sort_leq_sound in leq;
+      apply template_trans_sort_inv in eX, eA;
+      apply sq; exists Xp, sX; split; [split; [exact hX|reflexivity]|];
+      intros h typedh;
+      pose proof (typing_source_surface_core (PCUICChainCollapse.chain_retype wfΣ
+        (chain_cons (sX; convX) (chain_nil Σ Γ HX)) typedh) typedHX) as tb;
+      rewrite eX in tb;
+      destruct (source_surface_core_typing_sort typedHA) as [sa' ha]; rewrite eA in ha;
+      pose proof (type_Up Σ Γ h x a tb (typing_sort_wf wfΣ ha) leq) as lifted;
+      pose proof (chain_trans (chain_cons (sA; convA) (chain_nil Σ Γ HA))
+        (direct_chain_surface_core Γ HA sA typedHA)) as cA;
+      rewrite eA in cA;
+      apply sq; exists (tUp x a h); split; [|reflexivity];
+      exact (PCUICChainCollapse.chain_retype wfΣ (chain_sym cA) lifted)
+    end. }
+  cbn [direct_spine_interpolant fst snd] in *.
+  destruct (direct_product_view_total _ _ _ hX) as [H [runH [[typedH _]]]].
+  revert runH. destruct (trans H) eqn:shape; intros runH;
+    try solve [exists None; split; [eapply direct_bind_some; [exact runH|]; apply hasdef_ret|exact I]].
+  destruct (template_trans_product_inv _ _ _ _ shape) as [sa [sb [E [C [[coreH eE] eC]]]]].
+  subst t1 t2.
+  destruct (source_surface_core_typing_sort typedH) as [sc hcore]. rewrite coreH in hcore.
+  destruct (inversion_tProd (wfΣ := wfΣ) hcore) as [domain sortedC].
+  destruct (d _ _ (unlift_TypUniv domain)) as [[[]|] [checked sounda]];
+    idtac.
+  2:{ exists None. split; [|exact I]. eapply direct_bind_some; [exact runH|].
+      now apply direct_bind_none. }
+  destruct sounda as [[ap [typeda eraseda]]].
+  pose proof (sortedX' := PCUICSubstitution.substitution0 (wfΣ := wfΣ) sortedC typeda).
+  cbn in sortedX'.
+  destruct (ih _ _ sortedX') as [[Q|] [runQ specQ]];
+    rewrite trans_subst in runQ; cbn [map trans] in runQ; rewrite eraseda in runQ.
+  2:{ exists None. split; [|exact I]. eapply direct_bind_some; [exact runH|].
+      eapply direct_bind_some; [exact checked|]. now apply direct_bind_none. }
+  destruct specQ as [[Qp [sQ [[hQ eQ] hk]]]]. subst Q.
+  destruct (direct_interpolate_correct (trans C) (Γ ,, vass na sa E) Γ C sb Qp sQ sortedC hQ eq_refl)
+    as [[P|] [runP specP]].
+  2:{ exists None. split; [|exact I]. eapply direct_bind_some; [exact runH|].
+      eapply direct_bind_some; [exact checked|]. eapply direct_bind_some; [exact runQ|].
+      now apply direct_bind_none. }
+  destruct specP as [[Pp [sP [hP eP]]]]. subst P.
+  pose proof (sortedI := PCUICSubstitution.substitution0 (wfΣ := wfΣ) hP typeda). cbn in sortedI.
+  destruct (@direct_model_types_total cf gc pc pst Σ declarations backend conversion _ _ _ _ _
+    sortedI hQ) as [answer [compared agrees]].
+  rewrite trans_subst in compared. cbn [map trans] in compared. rewrite eraseda in compared.
+  exists (if answer then Some (Ast.tProd na (trans E) (trans Pp)) else None). split.
+  { eapply direct_bind_some; [exact runH|]. eapply direct_bind_some; [exact checked|].
+    eapply direct_bind_some; [exact runQ|]. eapply direct_bind_some; [exact runP|].
+    eapply direct_bind_some; [exact compared|]. apply hasdef_ret. }
+  destruct answer; [|exact I].
+  destruct (proj1 agrees eq_refl) as [chained].
+  apply sq. exists (tProd na sa sP E Pp), (Sort.sort_of_product sa sP). split; [split|].
+  - now apply type_Prod.
+  - reflexivity.
+  - intros h typedh.
+    pose proof (applied := type_App Σ Γ h na E Pp sa sP ap domain hP typedh typeda).
+    destruct (hk _ (PCUICChainCollapse.chain_retype wfΣ chained applied)) as [[t [typedt erasedt]]].
+    apply sq. exists t. split; [exact typedt|]. rewrite erasedt.
+    cbn [trans map fst]. rewrite eraseda.
+    now rewrite -(AstUtils.mkApps_app (trans h) [a] (map fst rest)).
+Qed.
+
+Lemma direct_check_spine_correct Γ rawf arguments head_type head
+    (type_correct : direct_inference_correct Γ rawf head_type)
+    (arguments_correct : All (fun a => direct_check_contract Γ a.1 a.2) arguments)
+    (head_correct : direct_check_contract Γ rawf head) :
+  direct_check_contract Γ (T.mkApps rawf (map fst arguments))
+    (direct_check_spine declarations universes (trans_local Γ) head_type arguments head).
+Proof using wfΣ hInj hNorm hComparison translated signatures backend conversion gc pc pst gcc.
+  intros A s sorted. unfold direct_check_spine.
+  destruct type_correct as [[X|] [computed sound]].
+  2:{ exists None. split; [now apply direct_bind_none|exact I]. }
+  destruct sound as [[f [Xp [[typedf _] erasedX]]]]. subst X.
+  destruct (annotated_typing_boundary (wfΣ := wfΣ) typedf) as [sx sortedX].
+  destruct (direct_spine_interpolant_correct Γ A s sorted arguments arguments_correct Xp sx sortedX)
+    as [[P|] [runP specP]].
+  2:{ exists None. split; [|exact I]. eapply direct_bind_some; [exact computed|].
+      now apply direct_bind_none. }
+  destruct specP as [[Pp [sP [[hP eP] hk]]]]. subst P.
+  destruct (head_correct _ _ hP) as [[[]|] [checked soundh]].
+  2:{ exists None. split; [|exact I]. eapply direct_bind_some; [exact computed|].
+      eapply direct_bind_some; [exact runP|exact checked]. }
+  exists (Some tt). split.
+  - eapply direct_bind_some; [exact computed|]. eapply direct_bind_some; [exact runP|exact checked].
+  - destruct soundh as [[h [typedh erasedh]]].
+    destruct (hk _ typedh) as [[t [typedt erasedt]]].
+    apply sq. exists t. split; [exact typedt|]. now rewrite erasedt erasedh.
 Qed.
 
 Lemma direct_spine_correct Γ rawf arguments function_type
