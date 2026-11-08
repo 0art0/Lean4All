@@ -222,16 +222,17 @@ Qed.
 (** Note 71: walk the owner's parameter telescope. Arguments and parameters
     are instances of one telescope; each argument reaches lifts of its parameter. *)
 Lemma nested_parameter_walk Γ (base:wf_local Σ Γ) Ξ :
- forall Δ σ args parameters,
+ forall Δ σ args parameters extra,
  wf_local Σ (Γ ,,, Δ ,,, List.rev Ξ) ->
  conv_subslet2 (Σ:=Σ) Γ σ σ Δ Δ ->
  PCUICTyping.ctx_inst (typing Σ) Γ args (subst_telescope σ 0 Ξ) ->
- PCUICTyping.ctx_inst (typing Σ) Γ parameters (subst_telescope σ 0 Ξ) ->
- All2 (fun a p => ∑ r, up_reduct Σ Γ a r * up_of p r) args parameters ->
- All2 (fun a p => forall A, typing Σ Γ a A -> cumulSpec0 typing Σ Γ Conv a p A) args parameters.
+ PCUICTyping.ctx_inst (typing Σ) Γ (parameters ++ extra) (subst_telescope σ 0 Ξ) ->
+ All2 (fun a p => ∑ r, up_reduct Σ Γ a r * up_of p r) (firstn #|parameters| args) parameters ->
+ All2 (fun a p => forall A, typing Σ Γ a A -> cumulSpec0 typing Σ Γ Conv a p A)
+   (firstn #|parameters| args) parameters.
 Proof.
- induction Ξ as [|d Ξ ih]; intros Δ σ args parameters source subs targs tparams pairs.
- - cbn in targs. depelim targs. depelim pairs. constructor.
+ induction Ξ as [|d Ξ ih]; intros Δ σ args parameters extra source subs targs tparams pairs.
+ - cbn in targs. depelim targs. rw firstn_nil in pairs |- *. depelim pairs. constructor.
  - pose proof (source' := source). cbn [List.rev] in source'. rw /app_context -!app_assoc in source'.
    pose proof (head := (All_local_env_app_inv source').1).
    rw PCUICContextSubst.subst_telescope_cons in targs tparams.
@@ -239,14 +240,16 @@ Proof.
    + depelim targs. depelim tparams.
      assert(body:typing Σ Γ (subst0 σ b) (subst0 σ T)).
      { exact (substitution (Δ := []) (conv_subslet2_left subs) (unlift_TermTyp (All_local_env_tip head).2)). }
-     apply (ih (Δ ,, vdef na sd b T) (subst0 σ b :: σ)).
+     apply (ih (Δ ,, vdef na sd b T) (subst0 σ b :: σ) _ _ extra).
      * exact source'.
      * econstructor; [exact subs|exact body|exact body|now apply cumul_Refl].
      * rw (PCUICCtxInst.subst_app_telescope [subst0 σ b] σ 0 Ξ). eassumption.
      * rw (PCUICCtxInst.subst_app_telescope [subst0 σ b] σ 0 Ξ). eassumption.
      * exact pairs.
-   + depelim targs. depelim tparams. depelim pairs.
-     rename i into a, i0 into p.
+   + destruct parameters as [|p0 parameters];[cbn;constructor|].
+     cbn [app] in tparams.
+     depelim targs. depelim tparams. cbn [length firstn] in pairs |- *. depelim pairs.
+     rename i into a, p0 into p.
      match goal with H:typing _ _ a _ |- _ => rename H into t0 end.
      match goal with H:typing _ _ p _ |- _ => rename H into t2 end.
      match goal with H:∑ r, up_reduct _ _ a r * _ |- _ => rename H into pair end.
@@ -258,7 +261,7 @@ Proof.
        (p :: σ) (a :: σ) _ source' source' (cumul_ctx_pb_refl source')
        (conv_subslet2_ass _ _ _ _ _ _ _ _ _ _ _ _ _ subs t2 t0 (cumul_Sym _ _ _ _ _ _ _ (pairc _ t0)))
        tparams)as moved.
-     apply (ih (Δ ,, vass na sd T) (a :: σ));
+     apply (ih (Δ ,, vass na sd T) (a :: σ) _ _ extra);
        [exact source'|econstructor;[exact subs|exact t0|exact t0|now apply cumul_Refl]|exact targs|exact moved|exact pairs].
 Qed.
 
@@ -274,20 +277,20 @@ Qed.
 (** Note 71: the parameters are a typed instance of a prefix of the owner's
     parameter telescope, in every extension of the context. *)
 Definition nested_parameter_instance owner u Γ parameters :=
- ∑ mdecl idecl Ξp Ξr, declared_inductive Σ owner mdecl idecl ×
+ ∑ mdecl idecl Ξp Ξr extra, declared_inductive Σ owner mdecl idecl ×
    (List.rev (ind_telescope mdecl idecl u) = Ξp ++ Ξr) ×
    (forall Δ, wf_local Σ (Γ ,,, Δ) ->
-     PCUICTyping.ctx_inst (typing Σ) (Γ ,,, Δ) (map (lift0 #|Δ|) parameters) Ξp).
+     PCUICTyping.ctx_inst (typing Σ) (Γ ,,, Δ) (map (lift0 #|Δ|) (parameters ++ extra)) Ξp).
 
 Lemma nested_parameter_instance_lift owner u Γ parameters d :
  nested_parameter_instance owner u Γ parameters ->
  nested_parameter_instance owner u (d :: Γ) (map (lift 1 0) parameters).
 Proof.
- intros (mdecl&idecl&Ξp&Ξr&decl&split&inst).
- exists mdecl,idecl,Ξp,Ξr. split;[exact decl|split;[exact split|]].
+ intros (mdecl&idecl&Ξp&Ξr&extra&decl&split&inst).
+ exists mdecl,idecl,Ξp,Ξr,(map (lift 1 0) extra). split;[exact decl|split;[exact split|]].
  intros Δ wfl. specialize(inst (Δ ++ [d])).
  rw /app_context -app_assoc /= in inst. rw /app_context in wfl.
- specialize(inst wfl). rw map_map.
+ specialize(inst wfl). rw -map_app map_map.
  erewrite map_ext;[rw length_app /= in inst;exact inst|].
  intro t. apply simpl_lift;lia.
 Qed.
@@ -303,7 +306,7 @@ Lemma nested_parameter_instance_conversion owner u Γ nrec args parameters T
  All2 (fun a b=>forall A,typing Σ Γ a A->cumulSpec0 typing Σ Γ Conv a b A)
    args (parameters ++ skipn nrec args).
 Proof.
- destruct instance as (mdecl&idecl&Ξp&Ξr&decl&split&inst).
+ destruct instance as (mdecl&idecl&Ξp&Ξr&extra&decl&split&inst).
  destruct(nested_ind_typing_inversion _ _ _ _ _ typed)as(mdecl'&idecl'&decl'&cons&targs).
  assert(same_decl:mdecl'=mdecl /\ idecl'=idecl).
  { pose proof decl as hd1. pose proof decl' as hd2.
@@ -314,16 +317,18 @@ Proof.
  pose proof(typing_wf_local typed)as base.
  specialize(inst [] base). cbn in inst. rw (map_ext _ id) in inst;[intro t;apply lift0_id|]. rw map_id in inst.
  rw split in targs. destruct(PCUICCtxInst.ctx_inst_app_inv targs)as[dom _].
- assert(same:firstn nrec args=firstn (context_assumptions Ξp) args).
- { rw nested_firstn_length_firstn (All2_length uniform) (ctx_inst_length inst). reflexivity. }
- rw -same in dom.
+ assert(bound:#|parameters| <= context_assumptions Ξp).
+ { rw -(ctx_inst_length inst) length_app. lia. }
+ assert(same:firstn nrec args=firstn #|parameters| (firstn (context_assumptions Ξp) args)).
+ { rw firstn_firstn (Nat.min_l _ _ bound) nested_firstn_length_firstn (All2_length uniform). reflexivity. }
  destruct(PCUICConversionBoundary.conv_boundary_ind_telescope (Σ:=Σ) (Γ:=Γ) base decl cons)as[tele _].
  assert(prefix:wf_local Σ (Γ ,,, [] ,,, List.rev Ξp)).
  { rw -(List.rev_involutive (ind_telescope mdecl idecl u)) split List.rev_app_distr in tele.
    rw /app_context -app_assoc in tele. exact (All_local_env_app_inv tele).1. }
- pose proof(nested_parameter_walk Γ base Ξp [] [] (firstn nrec args) parameters prefix (conv_subslet2_nil Γ)) as walk.
+ pose proof(nested_parameter_walk Γ base Ξp [] [] (firstn (context_assumptions Ξp) args) parameters extra prefix (conv_subslet2_nil Γ)) as walk.
  rw PCUICCtxInst.subst_telescope_empty in walk.
- pose proof(walk dom inst uniform)as head.
+ rw same in uniform.
+ pose proof(walk dom inst uniform)as head. rw -same in head.
  assert(tail:All2(fun a b=>forall A,typing Σ Γ a A->cumulSpec0 typing Σ Γ Conv a b A)
    (skipn nrec args)(skipn nrec args)).
  { apply All2_refl. intros a A ta. now apply cumul_Refl. }
