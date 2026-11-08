@@ -53,7 +53,7 @@ Local Abbreviation universes := (template_universes Σ).
 Lemma direct_head_sort_accepts Γ X sx a
     (sortedX : typing Σ Γ X (tSort sx)) (chain : Chain Σ Γ X (tSort a)) :
   exists a', direct_head declarations universes (trans_local Γ) (trans X) ↦ Some (Ast.tSort a') /\
-    compare_sort Σ Conv a' a.
+    compare_sort Σ Conv a' a /\ wf_sort Σ a'.
 Proof using All.
   destruct (@direct_model_head_complete cf gc pc pst Σ declarations backend conversion Γ X sx sortedX)
     as [H [exposed [[[typedH converted] normal]]]].
@@ -71,7 +71,8 @@ Proof using All.
   try rewrite core in chc; try rewrite core in h1.
   pose proof (e := PCUICArityRaise.chain_sorts wfΣ hNorm hInj (typing_wf_local h1)
     (typing_sort_wf wfΣ h1) chc).
-  exists s0. split; [|exact e]. unfold direct_head. now rewrite -shape.
+  exists s0. split; [unfold direct_head; now rewrite -shape|].
+  split; [exact e|exact (typing_sort_wf wfΣ h1)].
 Qed.
 
 (** The fallback check accepts an inferred type chaining to the expected
@@ -112,12 +113,12 @@ Proof using All.
     rewrite (TemplateConversionSplitInferred.TemplateConversionTwoContextsInferredTotal.template_sort_leq_complete _ _ (eq_leq_sort _ _ e)).
     apply hasdef_ret.
   - pose proof (wΓ := typing_wf_local sorted).
-    destruct (direct_head_sort_accepts Γ A s a sorted cA) as [a' [exposedA ea]].
+    destruct (direct_head_sort_accepts Γ A s a sorted cA) as [a' [exposedA [ea _]]].
     destruct (PCUICArityRaise.chain_target_sorted_any wfΣ cA s sorted) as [sa ha].
     pose proof (wa := typing_sort_wf wfΣ ha).
     destruct (PCUICArityRaise.raise_to_sort wfΣ hNorm hInj wΓ wa
       (PCUICArityRaise.raise_chain_right Σ raised cA)) as [b [cB lb]].
-    destruct (direct_head_sort_accepts Γ B sB b sortedB cB) as [b' [exposedB eb]].
+    destruct (direct_head_sort_accepts Γ B sB b sortedB cB) as [b' [exposedB [eb _]]].
     assert (l : leq_sort (global_ext_constraints Σ) b' a').
     { transitivity b; [now apply eq_leq_sort|]. transitivity a; [exact lb|].
       apply eq_leq_sort. now symmetry. }
@@ -132,15 +133,15 @@ Lemma direct_sort_accepts Γ t s inferred
     (typed : typing Σ Γ t (tSort s))
     (accepted : direct_inference_accepts Σ Γ t inferred) :
   exists r, direct_sort declarations universes (trans_local Γ) inferred ↦ Some r /\
-    leq_sort (global_ext_constraints Σ) r s.
+    leq_sort (global_ext_constraints Σ) r s /\ wf_sort Σ r.
 Proof using All.
   destruct accepted as [A [B [sB [[[[typedA sortedB] raised]] executed]]]].
   pose proof (wΓ := typing_wf_local typed).
   pose proof (chA := typing_unique wfΣ _ _ _ _ typedA typed).
   destruct (PCUICArityRaise.raise_to_sort wfΣ hNorm hInj wΓ (typing_wf_sort wfΣ typed)
     (PCUICArityRaise.raise_chain_right Σ raised chA)) as [b [cB lb]].
-  destruct (direct_head_sort_accepts Γ B sB b sortedB cB) as [b' [exposedB eb]].
-  exists b'. split.
+  destruct (direct_head_sort_accepts Γ B sB b sortedB cB) as [b' [exposedB [eb wb]]].
+  exists b'. split; [|split; [|exact wb]].
   - unfold direct_sort. eapply direct_bind_some; [exact executed|].
     eapply direct_bind_some; [exact exposedB|apply hasdef_ret].
   - transitivity b; [now apply eq_leq_sort|exact lb].
