@@ -9,6 +9,7 @@ From MetaRocq.SafeChecker Require Import TemplateNestedPositivityTypedUniform Te
  TemplateNestedPositivityHelperDomainTests PCUICNestedPositivityTypedAbstraction PCUICNestedPositivityProofCertificateTests
  TemplateConversionTestFixtures TemplateConversionTwoContexts TemplateConversion
  TemplateConversionFoundations TemplateConversionEnvironmentModel PartialFixpointGraph.
+From MetaRocq.SafeChecker Require PartialFixpoint.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool.
 Import TemplateConversionTranslation TemplateConversionEnvironment.
@@ -16,17 +17,26 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Definition typed_uniform_test_universes:template_universe_comparison:={|
  template_sort_compare:=fun s r=>Some(eqb s r);
+ template_sort_leq:=fun s r=>Some(eqb s r);
  template_instance_compare:=fun u v=>Some(eqb u v);
  template_retroknowledge:=MetaRocq.Common.Environment.Retroknowledge.empty;
  template_quot_names:=[]|}.
+Ltac uniform_join :=
+ unfold template_join_with; refine (proj1 (PartialFixpoint.computational_pfix_graph_iff _ _ _) _);
+ unfold graph; apply orec_returns_graph; cbn [template_join_step];
+ repeat (eapply orec_returns_bind; [refine (test_o_lift_returns _ _ _ _);
+   apply template_split_graph_value; solve_partial_graph|]; cbv beta iota);
+ cbn; constructor.
+Ltac uniform_infer :=
+ unfold infer_template_conversion_with;
+ repeat (eapply hasdef_bind;[first[apply template_split_graph_value;solve_partial_graph|uniform_join]|];cbv beta iota);
+ first[apply hasdef_ret|apply template_split_graph_value;solve_partial_graph].
 Lemma proof_variables_typed_uniform:
  nested_typed_uniform_with(template_split_run [] typed_uniform_test_universes)
  (trans_local proof_variables_context)[Ast.tRel 0][Ast.tRel 1] ↦ Some true.
 Proof.
  cbn[nested_typed_uniform_with]. eapply hasdef_bind.
- - unfold infer_template_conversion_with.
-   repeat (eapply hasdef_bind;[apply template_split_graph_value;solve_partial_graph|]).
-   apply template_split_graph_value. solve_partial_graph.
+ - uniform_infer.
  - apply hasdef_ret.
 Qed.
 
@@ -38,9 +48,7 @@ Lemma different_proof_types_rejected:
  (trans_local distinct_proof_types_context)[Ast.tRel 0][Ast.tRel 1] ↦ Some false.
 Proof.
  cbn[nested_typed_uniform_with]. eapply hasdef_bind.
- - unfold infer_template_conversion_with.
-   repeat (eapply hasdef_bind;[apply template_split_graph_value;solve_partial_graph|]).
-   apply hasdef_ret.
+ - uniform_infer.
  - apply hasdef_ret.
 Qed.
 Lemma unknown_proof_rejected:
@@ -65,9 +73,7 @@ Lemma looping_proof_typed_uniform:
  loop_proof_context[trans loop_term][Ast.tRel 0] ↦ Some true.
 Proof.
  cbn[nested_typed_uniform_with]. eapply hasdef_bind.
- - unfold infer_template_conversion_with.
-   repeat (eapply hasdef_bind;[apply template_split_graph_value;solve_partial_graph|]).
-   apply template_split_graph_value. solve_partial_graph.
+ - uniform_infer.
  - apply hasdef_ret.
 Qed.
 Lemma looping_proof_classified:
