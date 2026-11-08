@@ -8,7 +8,7 @@ From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
 From MetaRocq.SetModel Require Import SetTheory SetLogic ModelNestedExtractedFixedPoint
  NestedRepeatedSpecializationTests NestedMutualDeclarationsTests NestedMutualSyntaxTests
- NestedMutualDeclarations NestedMutualSyntax SupportedDec.
+ NestedMutualDeclarations NestedMutualSyntax SupportedDec SupportedNestedSpec SupportedNestedDec.
 From Stdlib Require Import ssreflect.
 Module GuardKernelExample.
 Inductive GuardBox (A : Type) := wrap : A -> GuardBox A.
@@ -23,6 +23,18 @@ Definition guard_tree_view :=
 Definition guard_tree_block := nested_declaration_block nm_source Monomorphic_ctx [] [guard_tree_view] [].
 Definition guard_tree_body := nested_declaration_body nm_source [] 1 [] 0 guard_tree_view.
 Example guard_tree_outside_supported_fragment : plain_declb nm_source guard_tree_block = false.
+Proof. reflexivity. Qed.
+(** It is, however, inside the nested MVP fragment, restrictions R2 (faithful
+    annotations) and R3 (rigid sources) included: the non-monotonicity
+    below is caused by the parameter-size guard of the container's
+    semantics ([pars_fit]), not by syntax.  So no decidable syntactic
+    restriction of [nested_supported] excludes it, and the direct
+    least-fixed-point route for M6 is closed (see the handoff). *)
+Example guard_tree_nested_supported :
+ nested_supportedb [(nm_target, InductiveDecl nmd_parameter_block)] nm_source guard_tree_block = true.
+Proof. reflexivity. Qed.
+Example guard_tree_rigid :
+ nested_rigid_sources [(nm_target, InductiveDecl nmd_parameter_block)] nm_source guard_tree_block = true.
 Proof. reflexivity. Qed.
 Module ModelNestedUniverseGuardTests (Import Z : IZFU) (Import C : ChoiceOp Z).
 Include ModelNestedExtractedFixedPoint.ModelNestedExtractedFixedPoint Z C.
