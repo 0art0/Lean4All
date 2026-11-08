@@ -306,6 +306,7 @@ theories/ModelNestedSupportedCorr.v
 theories/ModelNestedSupportedCorrTests.v
 theories/NestedMvpCompile.v
 theories/NestedMvpCompileTests.v
+theories/NestedMvpTarget.v
 theories/ModelNestedMvpCorr.v
 theories/ModelRealizedEnvironment.v
 theories/ModelNestedPolynomialSets.v
