@@ -7,7 +7,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICGloba
  PCUICInduction PCUICLiftSubst PCUICCases PCUICWeakeningEnvTyp PCUICCompletion PCUICPositivityReduction PCUICGuardSpecification.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
-From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFoundations
+From MetaRocq.SafeChecker Require Import PCUICPositivityReduce TemplateDirectPositivityReduction TemplateConversion TemplateConversionFoundations
  TemplateConversionSimulations TemplateConversionEnvironmentModel TemplateDirectPositivity
  TemplateDirectPositivityReduction TemplateNestedPositivityReduction
  TemplateNestedPositivityReductionReflection TemplateNestedPositivityReductionSimulation
@@ -47,6 +47,7 @@ Proof.
 Qed.
 
 Theorem nested_metadata_reduction_guard Γ t result (step:positivity_step Σ Γ t result) :
+ positivity_drop step=false ->
  nested_reduction_metadata Σ.1 t -> nested_template_reduction_guard declarations(trans t)=true.
 Proof.
  induction step as [na sA sB A B na' sA' sB' A' B' b a
@@ -57,9 +58,13 @@ Proof.
  |p u pars s args u' arg found
  |defs idx args narg fn fixrel unfolds constructor
  |defs idx pre a suffix a' narg fn fixrel unfolds count step ih
+ |na sA sB A B s s' f a
+ |ci p s s' c brs md idecl lookup relevant
+ |p u pars s0 s s' c
+ |defs idx pre a suffix s s' x narg fn fixrel unfolds count harg
  |na sA sB A B head head' a notfix step ih
  |ci p c c' brs md idecl lookup relevant step ih
- |p u pars s c c' step ih]; intros metadata; try reflexivity.
+ |p u pars s c c' step ih]; cbn[positivity_drop]; intros real metadata; try discriminate real; try reflexivity.
  - cbn[nested_reduction_metadata] in metadata. apply andb_and in metadata as [head_valid children].
    apply andb_and in children as [main branches]. apply andb_and in main as [predicate scrutinee].
    pose proof(nested_metadata_constructor_count _ _ Instance.empty _ scrutinee) as actual_count.
@@ -93,39 +98,42 @@ Proof.
    rw nested_reduction_metadata_spine in metadata. apply andb_and in metadata as [head_valid children].
    pose proof(nth_error_all selected (forallb_All _ _ children)) as child.
    rw(nested_reduction_guard_fix_trans _ _ _ _ _ _ fixrel unfolds) selected.
-   pose proof(nested_step_erased_nonvalue _ _ _ _ step) as nonvalue.
+   pose proof(nested_step_erased_nonvalue _ _ _ _ step real) as nonvalue.
    unfold nested_erased_nonvalue in nonvalue.
    destruct(AstUtils.decompose_app(trans a.(aa_arg))) as [head actual].
-   cbn[fst] in nonvalue. destruct head; try contradiction; exact(ih child).
+   cbn[fst] in nonvalue. destruct head; try contradiction; exact(ih real child).
  - cbn[nested_reduction_metadata] in metadata. apply andb_and in metadata as [head_metadata arg_metadata].
    cbn[trans]. rw nested_reduction_guard_app.
-   + now rw direct_positivity_fix_head_trans.
+   + rw (direct_positivity_fix_head_trans head (positivity_step_unlifted step real)). exact notfix.
    + exact(nested_step_erased_app_shape _ _ _ _ step).
-   + exact(ih head_metadata).
+   + exact(ih real head_metadata).
  - cbn[nested_reduction_metadata] in metadata. apply andb_and in metadata as [head_valid children].
    apply andb_and in children as [main branches_valid]. apply andb_and in main as [predicate_valid child].
-   pose proof(nested_step_erased_nonvalue _ _ _ _ step) as nonvalue.
+   pose proof(nested_step_erased_nonvalue _ _ _ _ step real) as nonvalue.
    unfold nested_erased_nonvalue in nonvalue.
    cbn[trans nested_template_reduction_guard].
    destruct(AstUtils.decompose_app(trans c)) as [head args].
-   cbn[fst] in nonvalue. destruct head; try contradiction; exact(ih child).
- - pose proof(nested_step_erased_nonvalue _ _ _ _ step) as nonvalue.
+   cbn[fst] in nonvalue. destruct head; try contradiction; exact(ih real child).
+ - pose proof(nested_step_erased_nonvalue _ _ _ _ step real) as nonvalue.
    unfold nested_erased_nonvalue in nonvalue.
    cbn[trans nested_template_reduction_guard].
    destruct(AstUtils.decompose_app(trans c)) as [head args].
-   cbn[fst] in nonvalue. destruct head; try contradiction; exact(ih metadata).
+   cbn[fst] in nonvalue. destruct head; try contradiction; exact(ih real metadata).
 Qed.
 End Guard.
 Section Simulation.
 Context {cf:checker_flags}{gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(wfΣ:wf Σ){declarations:Ast.Env.global_declarations}
  (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some declarations).
+(** A step that only drops a lift (TO_REVIEW note 61) is invisible after
+    erasure; every other step is a raw reduct. *)
 Lemma nested_metadata_step_trans Γ t result (step:positivity_step Σ Γ t result)
  (metadata:nested_reduction_metadata Σ.1 t) :
- nested_template_reduct declarations(trans t)=Some(trans result).
+ (trans result=trans t) + (nested_template_reduct declarations(trans t)=Some(trans result)).
 Proof.
- apply(nested_guarded_structural_step_trans wfΣ translated _ _ _ step).
- exact(nested_metadata_reduction_guard wfΣ translated _ _ _ step metadata).
+ destruct(positivity_drop step) eqn:drop; [left; exact(positivity_drop_erasure _ _ _ _ step drop)|right].
+ apply(nested_guarded_structural_step_trans wfΣ translated _ _ _ step drop).
+ exact(nested_metadata_reduction_guard wfΣ translated _ _ _ step drop metadata).
 Qed.
 Theorem nested_metadata_reduction_trans Γ t result
  (steps:positivity_reduction Σ Γ t result) (metadata:nested_reduction_metadata Σ.1 t) :
@@ -133,14 +141,16 @@ Theorem nested_metadata_reduction_trans Γ t result
 Proof.
  induction steps as [t|t next result first steps ih].
  - apply nur_refl.
- - eapply nur_step.
-   + apply nested_template_reduct_selected. exact(nested_metadata_step_trans Γ t next first metadata).
-   + apply ih. exact(nested_reduction_metadata_step wfΣ Γ t next first metadata).
+ - pose proof(ih (nested_reduction_metadata_step wfΣ Γ t next first metadata)) as rest.
+   destruct(nested_metadata_step_trans Γ t next first metadata) as [same|reduced].
+   + rw -same. exact rest.
+   + eapply nur_step; [apply nested_template_reduct_selected; exact reduced|exact rest].
 Qed.
 Lemma nested_metadata_instance_step_trans Γ t result instance
  (step:positivity_step Σ Γ t result) (metadata:nested_reduction_metadata Σ.1 t) :
- nested_template_reduct declarations(trans(subst_instance instance t))=
- Some(trans(subst_instance instance result)).
+ (trans(subst_instance instance result)=trans(subst_instance instance t)) +
+ (nested_template_reduct declarations(trans(subst_instance instance t))=
+ Some(trans(subst_instance instance result))).
 Proof.
  eapply nested_metadata_step_trans.
  - exact(nested_positivity_step_instance Σ instance Γ t result step).
@@ -158,8 +168,9 @@ Qed.
 Lemma nested_metadata_substitution_step_trans Γ t result values offset
  (step:positivity_step Σ Γ t result) (metadata:nested_reduction_metadata Σ.1 t)
  (arguments:forallb(nested_reduction_metadata Σ.1)values) :
- nested_template_reduct declarations(trans(subst values offset t))=
- Some(trans(subst values offset result)).
+ (trans(subst values offset result)=trans(subst values offset t)) +
+ (nested_template_reduct declarations(trans(subst values offset t))=
+ Some(trans(subst values offset result))).
 Proof.
  eapply nested_metadata_step_trans.
  - exact(nested_positivity_step_substitution Σ values offset Γ t result step).

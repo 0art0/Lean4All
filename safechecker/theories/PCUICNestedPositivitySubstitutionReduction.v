@@ -146,9 +146,8 @@ Lemma nested_substitution_fix_spine_step Σ Γ t result values offset :
  positivity_step Σ Γ t result -> fix_spine(subst values offset t)=fix_spine t.
 Proof.
  induction 1; cbn -[fix_spine mkApps]; try reflexivity.
- - rw subst_mkApps !fix_spine_fix. reflexivity.
- - rw subst_mkApps !fix_spine_fix. reflexivity.
- - rw !fix_spine_app. exact IHX.
+ all: first [rw subst_mkApps !fix_spine_fix; reflexivity
+            |rw !fix_spine_app; first [exact IHX|reflexivity]].
 Qed.
 Lemma nested_substitution_annot_update values offset (a:app_annot) t :
  map_annot_k(subst values)offset (mk_app_annot a.(aa_name) a.(aa_sdom) a.(aa_scod) a.(aa_dom) a.(aa_cod) t)=
@@ -172,6 +171,10 @@ Proof.
  |p u pars s args u' arg found
  |defs idx args narg fn fixrel unfolds constructor
  |defs idx pre a suffix a' narg fn fixrel unfolds count step ih
+ |na sA sB A B s s' f a
+ |ci p s s' c brs md body lookup relevant
+ |p u pars s0 s s' c
+ |defs idx pre a suffix s s' x narg fn fixrel unfolds count harg
  |na sA sB A B head head' a notfix step ih
  |ci p c c' brs md body lookup relevant step ih
  |p u pars s c c' step ih].
@@ -202,6 +205,17 @@ Proof.
    + now apply nested_substitution_unfold_fix.
    + now rw length_map.
    + exact ih.
+ - cbn. apply pos_up_app.
+ - cbn. eapply pos_up_case; eassumption.
+ - cbn. apply pos_up_proj.
+ - rw !subst_mkApps. cbn -[mkApps]. rw !map_app. cbn -[mkApps].
+   rw (nested_substitution_annot_update values offset a x).
+   eapply pos_up_fix_arg with (pre:=map(map_annot_k(subst values)offset)pre)
+    (a:=map_annot_k(subst values)offset a) (suffix:=map(map_annot_k(subst values)offset)suffix).
+   + now apply nested_substitution_fix_relevance.
+   + now apply nested_substitution_unfold_fix.
+   + now rw length_map.
+   + destruct a; cbn in harg |- *. rw harg. reflexivity.
  - cbn. apply pos_step_app; [|exact ih].
    rw (nested_substitution_fix_spine_step _ _ _ _ values offset step). exact notfix.
  - cbn. eapply pos_step_case; eassumption.

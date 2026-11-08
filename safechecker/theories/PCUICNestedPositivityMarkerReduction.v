@@ -229,6 +229,10 @@ Proof.
     |p u pars s args u' arg found
     |defs idx args narg fn fixrel unfolds constructor
     |defs idx pre a suffix a' narg fn fixrel unfolds count step ih
+    |na sA sB A B s s' f' a
+    |ci p s s' c brs md body lookup relevant
+    |p u pars s0 s s' c
+    |defs idx pre a suffix s s' x narg fn fixrel unfolds count harg
     |na sA sB A B head head' a notfix step ih
     |ci p c c' brs md body lookup relevant step ih
     |p u pars s c c' step ih].
@@ -265,6 +269,15 @@ Proof.
    + apply lift_erasure_mkApps; [apply lift_erasure_refl|].
      rewrite map_app. apply All2_app; [apply All2_refl; intros; apply lift_erasure_refl|].
      constructor; [exact same|apply All2_refl; intros; apply lift_erasure_refl].
+ - cbn. eexists. split; [apply pos_up_app|apply lift_erasure_refl].
+ - cbn. eexists. split; [eapply pos_up_case; [now rewrite (inductives_fixed _ _ _ lookup)|exact relevant]|apply lift_erasure_refl].
+ - cbn. eexists. split; [apply pos_up_proj|apply lift_erasure_refl].
+ - destruct a as [an asd asc ad ac aarg]; cbn in harg; subst aarg.
+   rewrite !nested_map_names_mkApps. cbn.
+   rewrite map_app; cbn. eexists. split.
+   + eapply pos_up_fix_arg; [exact (eq_trans (nested_map_names_fix_relevance f defs idx) fixrel)|now apply nested_map_names_unfold_fix|now rewrite length_map|].
+     reflexivity.
+   + rewrite map_app. cbn. apply lift_erasure_refl.
  - destruct ih as [next [reduces same]]. cbn. eexists. split.
    + apply pos_step_app; [now rewrite nested_map_names_fix_spine|exact reduces].
    + cbn. constructor; [exact same|apply lift_erasure_refl].

@@ -3147,3 +3147,42 @@ RULED (2026-11-08), user's wording: "go with 60 (a) and 61 (A)". Option (A):
 at an elimination position (application head, case scrutinee, projection
 argument, recursive fixpoint argument), and the reflections return a
 `positivity_reduction` instead of a single step.
+
+## 62. The body of a beta redex is checked against an interpolant, not the lifted expected type (decided, to review)
+
+Ruling 60 (a) checks the body `b` of a redex head `(fun y : D => b) a`
+against the lift of the expected type `A` under `y`. That check is sound, but
+completeness (the elaboration returns its input on translations) is false
+with the lifted type. Counterexample: the PCUIC term
+
+    t := (fun Y : Type1 => fun x : Y => tUp Set Type2 nat) Set   :   Set -> Type2
+
+is well typed, and its erasure `(fun Y : Type1 => fun x : Y => nat) Set` has
+the principal type `Set -> Set`, so the Cumul comparison against
+`Set -> Type2` returns a product plan. The redex check then checks
+`fun x : Y => nat` against `lift0 1 (Set -> Type2) = Set -> Type2` under
+`Y : Type1`; pushing under the lambda compares the annotation `Y` with
+`Set`, which fails, and the fallback eta expands, so the elaboration is not
+the input. The body's type depends on the redex variable, and only its
+instance at `a` is related to `A`.
+
+Decision: the body is checked against an interpolant `Pb` computed from the
+body's inferred type `Xb` (under `y : D`) and the plan of `Xb[a]` against
+`A`: walk the weak head forms of `Xb` under `y` along the plan, replacing
+each raised sort by the target sort and keeping domains; if a weak head form
+under `y` does not expose the shape the plan needs, or the conversion of
+`Pb[a]` with `A` fails, fall back to eta expansion. Soundness: the checker
+verifies `Pb[a]` against `A` by conversion, so the result has type `A` after
+one chain step. Completeness is note 48's `raise_interpolate`
+(`PCUICRaiseInterpolation.v`, an interpolant between the body's principal
+type and its annotation whose instance chains to the expected type) together
+with uniqueness of such interpolants up to `Chain` (two types raised from
+`Xb` whose instances at `a` chain to each other are chained, since a raise
+only changes sorts at positive positions of the weak head structure, and
+sorts do not mention `y`). In the example `Xb = forall x : Y, Set`, the plan
+is `cumul_prod Set (cumul_sort Set Type2)`, and `Pb = forall x : Y, Type2`,
+against which `fun x : Y => nat` checks by pushing under the lambda. This is
+within note 60 (a) (bidirectional redex check with an interpolation lemma
+along the redex) and note 48 (whose open case already said the statement must
+be closed under substitution of the redex arguments); only the expected type
+of the body changes.

@@ -95,6 +95,10 @@ Proof.
  |p u pars s args u' arg found
  |defs idx args narg fn fixrel unfolds constructor
  |defs idx pre a suffix a' narg fn fixrel unfolds count step ih
+ |na sA sB A B s s' f a
+ |ci p s s' c brs md idecl lookup relevant
+ |p u pars s0 s s' c
+ |defs idx pre a suffix s s' x narg fn fixrel unfolds count harg
  |na sA sB A B head head' a notfix step ih
  |ci p c c' brs md body lookup relevant step ih
  |p u pars s c c' step ih].
@@ -122,6 +126,15 @@ Proof.
    + now apply nested_instance_unfold_fix.
    + now rw length_map.
    + exact ih.
+ - cbn. apply pos_up_app.
+ - cbn. eapply pos_up_case; eassumption.
+ - cbn. apply pos_up_proj.
+ - rw !subst_instance_mkApps. cbn -[mkApps]. rw !map_app. cbn -[mkApps].
+   rw (nested_instance_annot_update instance a x). eapply pos_up_fix_arg with (pre:=map(subst_instance instance)pre) (a:=subst_instance instance a) (suffix:=map(subst_instance instance)suffix).
+   + rw nested_instance_fix_relevance. exact fixrel.
+   + now apply nested_instance_unfold_fix.
+   + now rw length_map.
+   + destruct a; cbn in harg |- *. now rw harg.
  - cbn. apply pos_step_app; [now rw nested_instance_fix_spine|exact ih].
  - cbn. eapply pos_step_case; eassumption.
  - cbn. apply pos_step_proj. exact ih.

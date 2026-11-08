@@ -35,6 +35,14 @@ Proof.
  intros constructor step. pose proof (@step_shape Σ Γ _ _ step) as shape.
  destruct argument; try discriminate constructor; exact shape.
 Qed.
+Lemma positivity_constructor_prefix_not_up pre a suffix s s' x :
+ is_constructor #|pre| (map aa_arg (pre++a::suffix))=true ->
+ a.(aa_arg)=tUp s s' x -> False.
+Proof.
+ unfold is_constructor. rw map_app nth_error_app_ge; [now len|].
+ replace (#|pre| - #|map aa_arg pre|)%nat with 0 by (len; lia). cbn.
+ intros constructor shape. destruct a as [? ? ? ? ? arg]; cbn in shape; subst arg; discriminate constructor.
+Qed.
 Ltac positivity_absurd := exfalso;
  match goal with
  | H:positivity_step _ _ (mkApps (tCoFix _ _) _) _ |- _ => eapply positivity_step_not_cofix; exact H
@@ -62,11 +70,28 @@ Proof.
  all: noconf heads.
  - subst args0. assert (fn=fn0) by congruence. now subst fn0.
  - exfalso. subst args. assert(count:narg=#|pre|) by congruence. rw count in e1. exact(positivity_constructor_prefix_no_step _ _ _ _ e1 other).
+ - exfalso. subst args. assert(count:narg=#|pre|) by congruence. rw count in e1.
+   exact(positivity_constructor_prefix_not_up _ _ _ _ _ _ e1 e5).
  - exfalso. subst args. assert(count:narg0=#|pre|) by congruence. rw count in e4.
    exact(positivity_constructor_prefix_no_step _ _ _ _ e4 X).
  - assert(count:#|pre|=#|pre0|) by congruence.
    apply app_inj_length_l in arguments as [same_pre same_tail]; [|exact count].
    subst pre0. injection same_tail as same_arg same_suffix. subst a0 suffix0.
    now rw (IHX _ other).
+ - exfalso. assert(count:#|pre|=#|pre0|) by congruence.
+   apply app_inj_length_l in arguments as [same_pre same_tail]; [|exact count].
+   subst pre0. injection same_tail as same_arg same_suffix. subst a0 suffix0.
+   rw e5 in X. positivity_absurd.
+ - exfalso. subst args. assert(count:narg0=#|pre|) by congruence. rw count in e5.
+   exact(positivity_constructor_prefix_not_up _ _ _ _ _ _ e5 e2).
+ - exfalso. assert(count:#|pre|=#|pre0|) by congruence.
+   apply app_inj_length_l in arguments as [same_pre same_tail]; [|exact count].
+   subst pre0. injection same_tail as same_arg same_suffix. subst a0 suffix0.
+   rw e2 in other. positivity_absurd.
+ - assert(count:#|pre|=#|pre0|) by congruence.
+   apply app_inj_length_l in arguments as [same_pre same_tail]; [|exact count].
+   subst pre0. injection same_tail as same_arg same_suffix. subst a0 suffix0.
+   match goal with H: aa_arg a = tUp _ _ _, H': aa_arg a = tUp _ _ _ |- _ => rw H in H'; noconf H' end.
+   reflexivity.
 Qed.
 End Steps.

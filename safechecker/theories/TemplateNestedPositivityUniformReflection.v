@@ -93,7 +93,7 @@ Proof.
  induction reduces as [t|t next result step rest ih]; intros T typed.
  - constructor.
  - eapply nur_step.
-   + exact (direct_positivity_step_trans wfΣ view _ _ _ step _ typed).
+   + exact (direct_positivity_step_trans wfΣ hInj hNorm view _ _ _ step _ typed).
    + apply (ih T). exact (positivity_step_typing wfΣ hInj hHeads hNorm _ _ _ step _ typed).1.
 Qed.
 

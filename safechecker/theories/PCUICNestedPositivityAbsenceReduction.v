@@ -82,6 +82,10 @@ Proof.
  |p u pars s args u' arg found
  |defs idx args narg fn fixrel unfolds constructor
  |defs idx pre a suffix a' narg fn fixrel unfolds count step ih
+ |na sA sB A B s s' f a
+ |ci p s s' c brs md idecl lookup relevant
+ |p u pars s0 s s' c
+ |defs idx pre a suffix s s' x narg fn fixrel unfolds count harg
  |na sA sB A B head head' a notfix step ih
  |ci p c c' brs md idecl lookup relevant step ih
  |p u pars s c c' step ih]; intro valid.
@@ -108,6 +112,15 @@ Proof.
    rewrite forallb_app in arguments |- *. cbn in arguments |- *.
    apply andb_and in arguments as [prefix rest]. apply andb_and in rest as [argument suffix_valid].
    apply andb_and; split; [exact prefix|]. apply andb_and; split; auto.
+ - cbn in valid |- *. exact valid.
+ - cbn in valid |- *. exact valid.
+ - cbn in valid |- *. exact valid.
+ - rewrite nested_absent_spine in valid |- *. apply andb_and in valid as [definitions arguments].
+   apply andb_and; split; [exact definitions|].
+   rewrite forallb_app in arguments |- *. cbn in arguments |- *.
+   apply andb_and in arguments as [prefix rest]. apply andb_and in rest as [argument suffix_valid].
+   apply andb_and; split; [exact prefix|]. apply andb_and; split; [|exact suffix_valid].
+   rewrite harg in argument. exact argument.
  - cbn in valid |- *. apply andb_and in valid as [head_valid arg_valid]. apply andb_and; split; auto.
  - cbn in valid |- *. repeat (rtoProp; cbn in *; solve_all); intuition auto.
  - cbn in valid |- *. apply andb_and in valid as [foreign valid]. rewrite foreign. cbn. now apply ih.
