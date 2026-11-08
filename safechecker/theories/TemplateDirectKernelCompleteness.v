@@ -13,6 +13,7 @@ From MetaRocq.SafeChecker Require Import TemplateGuardSpecification TemplateGuar
   TemplateStagedEnvironment TemplateEnvUniverses TemplateEnvWalk PCUICEqualityDec.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool.
+From MetaRocq.SafeChecker Require Import TemplateDirectDeclarationCheckCompleteness.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
