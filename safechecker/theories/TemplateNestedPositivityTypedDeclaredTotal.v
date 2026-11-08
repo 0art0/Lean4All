@@ -15,7 +15,7 @@ From MetaRocq.SafeChecker Require Import TemplateNestedPositivity
  PartialFixpointGraph TemplateNestedPositivityFieldReadback
  TemplateNestedPositivityInstantiation PCUICNestedPositivitySourceTyping
  TemplateConversionFoundations TemplateConversionTwoContexts TemplateConversion
- TemplateDirectKernelEnvironment.
+ TemplateDirectKernelEnvironment TemplateNestedPositivityTypedFieldReadback.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
@@ -31,6 +31,7 @@ Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
 Lemma nested_original_typed_helpers_total name md body cd raw marker nrec T
  (block:trans_minductive_body name md=Some raw)
  (count:context_assumptions md.(ind_params)=md.(ind_npars))
+ {ind other}(declared:declared_inductive Σ.1 ind md other)(named:ind.(inductive_mind)=name)
  (typed:typing (Σ.1,md.(ind_universes))(smash_context [] md.(ind_params))
    (nested_constructor_source name md body cd)T):
  let run:=nested_typed_container_reader declarations(nested_positivity_environment_of Σ.1)raw in
@@ -66,9 +67,11 @@ Proof.
    (map trans(map tRel(firstn nrec(List.rev(seq 0 md.(ind_npars))))))
    (trans(nested_constructor_source name md body cd)) ↦ results)).
  eapply(nested_kernel_helpers_total (Σ:=(Σ.1,md.(ind_universes))) (hretroW:=hretroW)valid kernel translated);
-   [exact typed|].
- pose proof(nested_formal_prefix_typed _ nrec(typing_wf_local typed))as ready.
- rw smash_context_length /= count in ready. exact ready.
+   [exact typed| |].
+ - pose proof(nested_formal_prefix_typed _ nrec(typing_wf_local typed))as ready.
+   rw smash_context_length /= count in ready. exact ready.
+ - exact(TemplateNestedPositivityTypedFieldReadback.nested_formal_parameter_instance valid
+     name md ind other nrec declared named count(typing_wf_local typed)).
 Qed.
 Theorem nested_declared_typed_helpers_total name md body cd c raw marker nrec
  (declared:declared_constructor Σ(mkInd name 0,c)md body cd)
@@ -85,7 +88,7 @@ Theorem nested_declared_typed_helpers_total name md body cd c raw marker nrec
    (nested_template_instance raw)nrec Γ ps source).
 Proof.
  destruct(nested_declared_constructor_source_typed(wfΣ:=valid)name md body cd c declared)as[T typed].
- destruct(nested_original_typed_helpers_total _ _ _ _ _ marker nrec _ block count typed)
+ destruct(nested_original_typed_helpers_total _ _ _ _ _ marker nrec _ block count(proj1 declared)eq_refl typed)
    as[[result[first checked]][results[second enumerated]]].
  split;assumption.
 Qed.
@@ -108,7 +111,7 @@ Theorem nested_declared_typed_search_total
        (trans_constructor_body name 1 #|md.(ind_params)|(abstract_ind_instance md)cd))check)accepted.
 Proof.
  destruct(nested_declared_constructor_source_typed(wfΣ:=valid)name md body cd c declared)as[T typed].
- destruct(nested_original_typed_helpers_total _ _ _ _ _ marker nrec _ block count typed)
+ destruct(nested_original_typed_helpers_total _ _ _ _ _ marker nrec _ block count(proj1 declared)eq_refl typed)
    as[preferred enumerated].
  unfold nested_typed_constructor_search. eapply nested_typed_candidate_preferred_total;
    [exact preferred|exact enumerated|exact fields].

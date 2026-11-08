@@ -58,7 +58,7 @@ Proof.
  pose proof(nested_declared_body_sources_typed (wfΣ:=wfΣ) name container body declared) as typed_sources.
  rw(template_translated_inductive_constructors _ _ _ _ _ _ body_translated)map_map single_source.
  apply All_map. eapply All_impl;[exact typed_sources|]. intros cd[T typed].
- eapply nested_original_typed_helpers_total;[exact wfΣ|exact hretroW|exact kernel|exact translated|exact block| |exact typed].
+ eapply nested_original_typed_helpers_total;[exact wfΣ|exact hretroW|exact kernel|exact translated|exact block| |exact declared|reflexivity|exact typed].
  symmetry. exact(declared_minductive_ind_npars(wfΣ:=wfΣ)(proj1 declared)).
 Qed.
 
