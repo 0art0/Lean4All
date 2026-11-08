@@ -319,5 +319,9 @@ theories/ModelNestedPolynomialSets.v
 theories/ModelNestedPolynomialSetsTests.v
 theories/SupportedNestedSpec.v
 theories/SupportedNestedDec.v
+theories/ModelNestedGenv.v
+theories/ModelGenericBlocks.v
+theories/ModelNestedStep.v
+theories/ModelGenericBlockRealization.v
 theories/NestedConsistency.v
 theories/SupportedNestedTests.v
