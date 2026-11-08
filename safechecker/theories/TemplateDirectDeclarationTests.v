@@ -8,6 +8,7 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPa
   TemplateDirectCheck TemplateDirectCheckCasts
   TemplateDirectDeclarationCheck TemplateDirectEnvCheck.
 From MetaRocq.SafeChecker Require Import TemplateConversionBackend TemplateDirectConversionModel.
+From MetaRocq.SafeChecker Require PartialFixpoint.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool.
 Local Open Scope type_scope.
@@ -55,6 +56,11 @@ Ltac declaration_graph :=
       unfold infer_template_backend_conversion, infer_template_conversion_with; declaration_graph
   | |- infer_template_conversion_split _ _ _ _ _ ↦ _ =>
       unfold infer_template_conversion_split, infer_template_conversion_with; declaration_graph
+  | |- template_join_with _ _ _ _ ↦ _ =>
+      unfold template_join_with; refine (proj1 (PartialFixpoint.computational_pfix_graph_iff _ _ _) _);
+      unfold graph; apply orec_returns_graph; cbn [template_join_step];
+      repeat (eapply orec_returns_bind; [refine (test_o_lift_returns _ _ _ _); declaration_graph|]; cbv beta iota);
+      cbn; constructor
   | |- (if ?b then _ else _) ↦ _ =>
       let reduced := eval compute in b in change b with reduced; declaration_graph
   | |- _ => fail 1 "Unsupported declaration execution goal"

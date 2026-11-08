@@ -12,6 +12,7 @@ From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import PartialFixpointGraph TemplateConversionPartial TemplateConversion TemplateConversionTwoContexts
   TemplateConversionTestFixtures TemplateConversionOrigins TemplateDirectCheck TemplateDirectCheckCasts.
 From MetaRocq.SafeChecker Require Import TemplateConversionBackend TemplateDirectConversionModel.
+From MetaRocq.SafeChecker Require PartialFixpoint.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
@@ -77,6 +78,11 @@ Ltac direct_test_exec :=
       unfold infer_template_backend_conversion, infer_template_conversion_with; direct_test_exec
   | |- infer_template_conversion_split _ _ _ _ _ ↦ _ =>
       unfold infer_template_conversion_split, infer_template_conversion_with; direct_test_exec
+  | |- template_join_with _ _ _ _ ↦ _ =>
+      unfold template_join_with; refine (proj1 (PartialFixpoint.computational_pfix_graph_iff _ _ _) _);
+      unfold graph; apply orec_returns_graph; cbn [template_join_step];
+      repeat (eapply orec_returns_bind; [refine (test_o_lift_returns _ _ _ _); direct_test_exec|]; cbv beta iota);
+      cbn; constructor
   | |- (if ?b then _ else _) ↦ _ =>
       let reduced := eval compute in b in change b with reduced; direct_test_exec
   | |- ?G => fail 1 "Unsupported execution goal:" G

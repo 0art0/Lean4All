@@ -8,6 +8,7 @@ From MetaRocq.SafeChecker Require Import TemplateSyntaxEquality TemplateConversi
   TemplateConversionPartial TemplateConversionTwoContexts TemplateConversionSplitValues PartialFixpointGraph TemplateConversionTestFixtures
   TemplateDirectCheck TemplateDirectCheckHeads TemplateDirectCheckSpines TemplateDirectCheckArguments TemplateDirectCheckCasts.
 From MetaRocq.SafeChecker Require Import TemplateConversionBackend TemplateDirectConversionModel.
+From MetaRocq.SafeChecker Require PartialFixpoint.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool.
 Local Open Scope string_scope.
@@ -91,6 +92,11 @@ Ltac heads_step :=
       unfold infer_template_backend_conversion, infer_template_conversion_with; heads_step
   | |- infer_template_conversion_split _ _ _ _ _ ↦ _ =>
       unfold infer_template_conversion_split, infer_template_conversion_with; heads_step
+  | |- template_join_with _ _ _ _ ↦ _ =>
+      unfold template_join_with; refine (proj1 (PartialFixpoint.computational_pfix_graph_iff _ _ _) _);
+      unfold graph; apply orec_returns_graph; cbn [template_join_step];
+      repeat (eapply orec_returns_bind; [refine (test_o_lift_returns _ _ _ _); heads_step|]; cbv beta iota);
+      cbn; constructor
   | |- (if ?b then _ else _) ↦ _ =>
       let reduced := eval compute in b in change b with reduced; heads_step
   | |- ?G => fail 1 "Unsupported execution goal:" G

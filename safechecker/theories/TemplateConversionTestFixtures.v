@@ -16,6 +16,15 @@ From Partial Require Import Util Partial PFix.
 From MetaRocq.SafeChecker Require Import PartialFixpointGraph.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
+(** A lifted partial call inside a fixpoint body returns what the call
+    returns; the join of the inference pipeline runs its calls this way. *)
+Lemma test_o_lift_returns {A' : Type} {B' : A' -> Type} {X'} (f : forall a, orec A' B' (B' a))
+  (u : partial X') x : u ↦ x -> orec_returns f (o_lift u) x.
+Proof.
+ intros computed. pose proof computed as [d e]. unfold o_lift.
+ apply returns_guard with (h := d). replace (value u d) with x; [constructor|].
+ symmetry. apply e.
+Qed.
 Inductive test_trace := trace_ret | trace_call (called rest : test_trace).
 Fixpoint trace_run {Q R} (body : forall q : Q, orec Q R (R q))
  (trace : test_trace) {C} (tree : orec Q R C) : option C :=
