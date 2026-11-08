@@ -447,7 +447,7 @@ Proof.
       (Ast.Env.ind_indices b)) b]).
   { unfold sig, kernel_signature_view, direct_arity_block. cbn [signature_bodies]. rewrite hb. reflexivity. }
   assert (hkiv : kernel_inductive_view univs decls k m = direct_finished_block sig
-      (kernel_bodies_view dsS vi k 1 #|signature_params sig| u (signature_bodies sig) (Ast.Env.ind_bodies
+      (kernel_bodies_view dsS vi k 1 #|signature_params sig| u (signature_params sig) (signature_npars sig) (signature_finite sig) 0 (signature_bodies sig) (Ast.Env.ind_bodies
         m))).
   { unfold kernel_inductive_view. fold vi sig dsS u. now rewrite hsigb. }
   rewrite hkiv. rewrite hsigb, hb. cbn [kernel_bodies_view].

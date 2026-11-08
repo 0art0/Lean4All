@@ -230,6 +230,12 @@ Proof.
  rw (staged_quot_names_translated _ _ translated) in typed.
  pose proof(direct_hasdef_unique _ _ _ computed typed) as result_eq. subst result.
  destruct sound as [evidence]. cbn in evidence. rw sort_identity in evidence.
+ pose (repaired := direct_staged_projection_metadata ds
+   (direct_instanceb (global_ext_levels (arities_env Σ kn md)) (arities_env Σ kn md))
+   kn (trans_mutual_signature md) i (trans_inductive_signature body) raw datas).
+ assert (samectors : repaired.(Ast.Env.ind_ctors) = raw.(Ast.Env.ind_ctors))
+   by apply direct_staged_projection_metadata_ctors.
+ rw -samectors in evidence |- *.
  eapply nested_finish_constructor_checks_sound; eassumption.
 Qed.
 End Body.
@@ -523,6 +529,7 @@ Proof.
     unfold staged_block_constructors, staged_prepared_block_constructors.
     rw (staged_quot_names_translated _ _ translated). exact checked. }
   pose proof(nested_direct_bind_known_some _ _ datas result first execution)as finished.
+  rw (direct_staged_projection_metadata_complete Σ kn md i body raw datas valid erased same) in finished.
   pose proof (fixfree i body selected) as free.
   eapply nested_finish_constructor_execution_complete; eassumption.
 Qed.
@@ -710,7 +717,8 @@ Proof.
  destruct sound as [evidence]. cbn in evidence. rw sort_identity in evidence.
  unfold nested_inductive_body. eapply direct_bind_some; [exact original_typed|].
  eapply (nested_finish_preserves_direct_acceptance Σ kn md wfAr hInj (comparison_neutral_injectivity hComparison) hNorm ds
-   (@direct_environment_view _ _ _ _ contract) formed); eassumption.
+   (@direct_environment_view _ _ _ _ contract) formed); try eassumption.
+ all: try (rw direct_staged_projection_metadata_ctors; exact evidence).
 Qed.
 End Body.
 

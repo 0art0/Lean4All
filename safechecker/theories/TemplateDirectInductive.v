@@ -844,6 +844,49 @@ Definition direct_staged_guard := ContextSet.t -> universes_decl -> Retroknowled
   template_staged_declarations -> bool -> Ast.Env.context ->
   TemplateBasicAst.mfixpoint Ast.term -> bool.
 
+(** Projection metadata is produced before constructor elaboration. Keep already
+    canonical metadata unchanged; otherwise apply the same staged term view as
+    constructor fields, and let the existing exact projection check validate it.
+    No field is accepted merely because its type was replaced by the expected one. *)
+Definition direct_projection_view (view : Ast.term -> Ast.term) (p : Ast.Env.projection_body) :=
+  {| Ast.Env.proj_name := p.(Ast.Env.proj_name);
+     Ast.Env.proj_relevance := p.(Ast.Env.proj_relevance);
+     Ast.Env.proj_type := view p.(Ast.Env.proj_type) |}.
+
+Definition direct_body_projections (raw : Ast.Env.one_inductive_body) projs :=
+  {| Ast.Env.ind_name := raw.(Ast.Env.ind_name);
+     Ast.Env.ind_indices := raw.(Ast.Env.ind_indices);
+     Ast.Env.ind_sort := raw.(Ast.Env.ind_sort);
+     Ast.Env.ind_type := raw.(Ast.Env.ind_type);
+     Ast.Env.ind_kelim := raw.(Ast.Env.ind_kelim);
+     Ast.Env.ind_ctors := raw.(Ast.Env.ind_ctors);
+     Ast.Env.ind_projs := projs;
+     Ast.Env.ind_relevance := raw.(Ast.Env.ind_relevance) |}.
+
+Definition direct_projection_metadata view kn ninds i u npars params indices finite
+    (ctors : list Ast.Env.constructor_body) (raw : Ast.Env.one_inductive_body) :=
+  if direct_projections kn i npars params indices (Some raw.(Ast.Env.ind_kelim)) finite
+      (map (direct_name_constructor kn ninds #|params| u) ctors) raw.(Ast.Env.ind_projs)
+  then raw
+  else direct_body_projections raw (map (direct_projection_view view) raw.(Ast.Env.ind_projs)).
+
+Lemma direct_projection_metadata_ctors view kn ninds i u npars params indices finite ctors raw :
+  (direct_projection_metadata view kn ninds i u npars params indices finite ctors raw).(Ast.Env.ind_ctors) =
+  raw.(Ast.Env.ind_ctors).
+Proof. unfold direct_projection_metadata. destruct (direct_projections _ _ _ _ _ _ _ _ _); reflexivity. Qed.
+
+Definition direct_staged_projection_metadata ds valid_instance kn signature i body raw datas :=
+  direct_projection_metadata
+    (@TemplateDirectCheckEliminations.direct_cast_view (staged_completed_view ds) (staged_direct_signatures ds) valid_instance)
+    kn #|signature.(signature_bodies)| i
+    (Instance.of_level_instance (abstract_instance signature.(signature_universes)))
+    signature.(signature_npars) signature.(signature_params) body.(signature_indices)
+    signature.(signature_finite) (map direct_constructor_checked datas) raw.
+
+Lemma direct_staged_projection_metadata_ctors ds vi kn signature i body raw datas :
+  (direct_staged_projection_metadata ds vi kn signature i body raw datas).(Ast.Env.ind_ctors) = raw.(Ast.Env.ind_ctors).
+Proof. apply direct_projection_metadata_ctors. Qed.
+
 Definition direct_finished_body (signature : template_inductive_signature)
     (raw : Ast.Env.one_inductive_body) (datas : list direct_constructor_data) : Ast.Env.one_inductive_body :=
   {| Ast.Env.ind_name := signature.(signature_name);
@@ -894,7 +937,8 @@ Definition direct_prepared_finish_constructor_checks prepared i body raw datas :
 Definition direct_prepared_inductive_body prepared i body raw :=
   direct_bind (staged_prepared_block_constructors ds levels prepared retro valid_sort guard kn ninds i u
     params body.(signature_indices) raw.(Ast.Env.ind_ctors))
-    (direct_prepared_finish_constructor_checks prepared i body raw).
+    (fun datas => direct_prepared_finish_constructor_checks prepared i body
+      (direct_staged_projection_metadata ds (direct_prepared_instanceb levels prepared) kn signature i body raw datas) datas).
 
 Fixpoint direct_prepared_inductive_bodies prepared i bodies raws : partial (option (list Ast.Env.one_inductive_body)) :=
   match bodies, raws with
@@ -1369,9 +1413,18 @@ Proof.
     declared consistent params_identity indices_identity wfparams wfindices)
     as [[datas|] [computed sound]].
   - destruct sound as [evidence]. cbn in evidence. rw sort_identity in evidence.
+    pose (repaired := direct_staged_projection_metadata ds
+      (direct_instanceb (global_ext_levels (arities_env Σ kn md)) (arities_env Σ kn md))
+      kn (trans_mutual_signature md) i (trans_inductive_signature body) raw datas).
+    assert (samectors : repaired.(Ast.Env.ind_ctors) = raw.(Ast.Env.ind_ctors))
+      by apply direct_staged_projection_metadata_ctors.
+    assert (evidence' : All2 (direct_constructor_evidence (arities_env Σ kn md) kn #|md.(ind_bodies)| i
+      (abstract_ind_instance md) md.(ind_params) body.(ind_indices) body.(ind_sort)) repaired.(Ast.Env.ind_ctors) datas).
+    { now rw samectors. }
     destruct (direct_finish_constructor_checks_correct Σ kn md wfAr hInj hHeads hNorm ds
-      (@direct_environment_view _ _ _ _ contract) formed i body raw datas bodyValid evidence)
+      (@direct_environment_view _ _ _ _ contract) formed i body repaired datas bodyValid evidence')
       as [result [finished accepted]].
+    rw samectors in accepted.
     exists result. split; [|exact accepted]. unfold direct_inductive_body.
     eapply direct_bind_some; [|exact finished].
     cbv beta iota zeta delta [TemplateDirectInductive.ninds TemplateDirectInductive.u

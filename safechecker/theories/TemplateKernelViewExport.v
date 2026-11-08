@@ -407,20 +407,37 @@ Proof.
   now apply kv_name_constructor_exportable.
 Qed.
 
-Lemma kernel_bodies_view_exportable ds vi kn ninds npars u sigs raws :
+Lemma kernel_projection_metadata_exportable view kn N i u P params indices finite ctors raw :
+  (forall t, exportable t -> exportable (view t)) ->
+  forallb (fun p => exportable p.(Env.proj_type)) raw.(Env.ind_projs) ->
+  forallb (fun p => exportable p.(Env.proj_type))
+    (direct_projection_metadata view kn N i u P params indices finite ctors raw).(Env.ind_projs).
+Proof.
+  intros hview hraw. unfold direct_projection_metadata.
+  destruct (direct_projections kn i P params indices (Some raw.(Env.ind_kelim)) finite
+    (map (direct_name_constructor kn N #|params| u) ctors) raw.(Env.ind_projs)); [exact hraw|].
+  change (forallb (fun p => exportable p.(Env.proj_type))
+    (map (direct_projection_view view) raw.(Env.ind_projs))).
+  rewrite forallb_map. eapply forallb_impl; [|exact hraw].
+  intros p _ hp. cbn. now apply hview.
+Qed.
+
+Lemma kernel_bodies_view_exportable ds vi kn ninds npars u params count finite i sigs raws :
   staged_exportable ds ->
   forallb (fun s => exportable_ctx s.(signature_indices) && exportable s.(signature_type)) sigs ->
   forallb exportable_ibody raws ->
-  forallb exportable_ibody (kernel_bodies_view ds vi kn ninds npars u sigs raws).
+  forallb exportable_ibody (kernel_bodies_view ds vi kn ninds npars u params count finite i sigs raws).
 Proof.
-  intros hds. induction sigs as [|s sigs ih] in raws |- *; cbn; [easy|].
+  intros hds. induction sigs as [|s sigs ih] in i, raws |- *; cbn; [easy|].
   move=> /andP [/andP [hidx hty] hsigs].
   destruct raws as [|r raws]; cbn; [easy|]. move=> /andP [hr hraws].
   rewrite ih // andb_true_r. unfold exportable_ibody, kernel_body_view in *. cbn.
   rtoProp. repeat split; [exact hidx|exact hty| |].
   - rewrite forallb_map. eapply forallb_impl; [|eassumption]. intros.
     now apply kernel_constructor_view_exportable.
-  - assumption.
+  - eapply kernel_projection_metadata_exportable; [|eassumption].
+    intros t ht. unfold template_direct_staged_view.
+    exact (direct_cast_view_exportable _ _ (staged_backend_exportable ds hds) t ht).
 Qed.
 
 Lemma kernel_inductive_view_exportable univs decls kn m :

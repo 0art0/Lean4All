@@ -20,8 +20,9 @@
       [cst_relevance] are copied ([direct_constant_view]);
     - an inductive block: [ind_finite], [ind_npars], [ind_universes] and
       [ind_variance] are copied, [ind_params] are viewed; of each body,
-      [ind_name], [ind_sort], [ind_kelim], [ind_projs] (whole, with the
-      projection types) and [ind_relevance] are copied, [ind_indices] are
+      [ind_name], [ind_sort], [ind_kelim] and [ind_relevance] are copied;
+      projection metadata is preserved when it already matches the checked
+      fields, otherwise its types are viewed before exact validation; [ind_indices] are
       viewed, and [ind_type] is rebuilt as the products of the viewed
       parameters and indices over [tSort ind_sort] (the checker requires
       the input's [ind_type] to be the products of the input's parameters
@@ -39,8 +40,9 @@
       canonical type.
 
     Nothing else is computed: the checker's derived data (relevances,
-    [ind_kelim], [ind_projs]) is checked against the input, not
-    recomputed.  The proof inverts the run of the checker through the
+    [ind_kelim]) is checked against the input. Projection names/relevances
+    are preserved and their possibly viewed types are checked exactly against
+    the checked fields.  The proof inverts the run of the checker through the
     partial monad ([kernel_direct_bind_inv]). *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
@@ -119,7 +121,7 @@ Definition kernel_constructor_view ds valid_instance kn ninds npars u (c : Ast.E
     (kernel_named_constructor_view ds valid_instance (direct_name_constructor kn ninds npars u c)).
 
 (** A body of the block, from its signature and its input. *)
-Definition kernel_body_view ds valid_instance kn ninds npars u
+Definition kernel_body_view ds valid_instance kn ninds npars u params count finite i
     (s : template_inductive_signature) (r : Ast.Env.one_inductive_body) : Ast.Env.one_inductive_body :=
   {| Ast.Env.ind_name := s.(signature_name);
      Ast.Env.ind_indices := s.(signature_indices);
@@ -127,15 +129,17 @@ Definition kernel_body_view ds valid_instance kn ninds npars u
      Ast.Env.ind_type := s.(signature_type);
      Ast.Env.ind_kelim := r.(Ast.Env.ind_kelim);
      Ast.Env.ind_ctors := map (kernel_constructor_view ds valid_instance kn ninds npars u) r.(Ast.Env.ind_ctors);
-     Ast.Env.ind_projs := r.(Ast.Env.ind_projs);
+     Ast.Env.ind_projs := (direct_projection_metadata
+       (template_direct_staged_view ds valid_instance) kn ninds i u count params s.(signature_indices) finite
+       (map (kernel_constructor_view ds valid_instance kn ninds npars u) r.(Ast.Env.ind_ctors)) r).(Ast.Env.ind_projs);
      Ast.Env.ind_relevance := s.(signature_relevance) |}.
 
-Fixpoint kernel_bodies_view ds valid_instance kn ninds npars u
+Fixpoint kernel_bodies_view ds valid_instance kn ninds npars u params count finite i
     (signatures : list template_inductive_signature) (raws : list Ast.Env.one_inductive_body) :=
   match signatures, raws with
   | s :: signatures, r :: raws =>
-      kernel_body_view ds valid_instance kn ninds npars u s r ::
-      kernel_bodies_view ds valid_instance kn ninds npars u signatures raws
+      kernel_body_view ds valid_instance kn ninds npars u params count finite i s r ::
+      kernel_bodies_view ds valid_instance kn ninds npars u params count finite (S i) signatures raws
   | _, _ => []
   end.
 
@@ -147,7 +151,8 @@ Definition kernel_inductive_view univs (decls : Ast.Env.global_declarations) kn
   let u := Instance.of_level_instance (abstract_instance signature.(signature_universes)) in
   direct_finished_block signature
     (kernel_bodies_view ds valid_instance kn #|signature.(signature_bodies)|
-      #|signature.(signature_params)| u signature.(signature_bodies) raw.(Ast.Env.ind_bodies)).
+      #|signature.(signature_params)| u signature.(signature_params) signature.(signature_npars) signature.(signature_finite) 0
+      signature.(signature_bodies) raw.(Ast.Env.ind_bodies)).
 
 (** A constant registered as a primitive type ([direct_registered_tags])
     is checked against its primitive shape and returned unchanged. *)
@@ -279,7 +284,8 @@ Lemma kernel_inductive_bodies_inv ds levels constraints retro valid_sort guard k
   direct_inductive_bodies ds levels constraints retro valid_sort guard kn signature i bodies raws ↦ Some checked ->
   checked = kernel_bodies_view ds (direct_instanceb levels constraints) kn
     #|signature.(signature_bodies)| #|signature.(signature_params)|
-    (Instance.of_level_instance (abstract_instance signature.(signature_universes))) bodies raws.
+    (Instance.of_level_instance (abstract_instance signature.(signature_universes)))
+    signature.(signature_params) signature.(signature_npars) signature.(signature_finite) i bodies raws.
 Proof.
   induction bodies as [|body bodies ih] in i, raws, checked |- *; destruct raws as [|raw raws];
     unfold direct_inductive_bodies in *; cbn [direct_prepared_inductive_bodies kernel_bodies_view]; intros h;
@@ -295,8 +301,12 @@ Proof.
     unfold direct_prepared_finish_constructor_metadata in hone.
     destruct (_ && _ && _); [|kernel_none].
     apply kernel_ret_inv in hone. injection hone as <-.
-    unfold direct_finished_body, kernel_body_view. f_equal.
-    exact (kernel_staged_constructors_inv _ _ _ _ _ _ _ _ _ _ _ _ _ _ hdatas).
+    pose proof (samectors := kernel_staged_constructors_inv _ _ _ _ _ _ _ _ _ _ _ _ _ _ hdatas).
+    unfold direct_finished_body, kernel_body_view, direct_staged_projection_metadata.
+    rewrite samectors.
+    unfold TemplateDirectInductive.ninds, TemplateDirectInductive.params, TemplateDirectInductive.u.
+    f_equal. unfold direct_projection_metadata.
+    match goal with |- context [if ?b then _ else _] => destruct b end; reflexivity.
 Qed.
 
 Section Arities.

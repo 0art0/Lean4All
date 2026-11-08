@@ -19,6 +19,15 @@ theorem. A declined import remains distinct from positivity rejection.
 Lean NDJSON → Template environment → extracted Rocq4All environment checker
 ```
 
+Primitive-projection types pass through the same staged term view as constructor
+fields when their imported metadata does not already match the checked fields.
+The exact projection validator still checks names, relevance, counts, record
+flags and canonical types; the returned declaration stores the validated viewed
+metadata. This handles higher-order eta expansion such as `H FreeM` becoming
+`H (fun F A => FreeM F A)`, without accepting arbitrary replacement types.
+`tests/EtaProjection.lean` and its Lean/raw Template exports reproduce this case;
+the importer suite also checks malformed projection metadata remains rejected.
+
 ## Build and run
 
 The importer is part of the extracted pipeline, `pipeline/checker.exe`: the

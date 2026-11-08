@@ -245,8 +245,9 @@ Proof.
  rw (staged_quot_names_translated _ _ translated) in typed.
  pose proof(direct_hasdef_unique _ _ _ computed typed) as result_eq. subst result.
  destruct sound as [evidence]. cbn in evidence. rw sort_identity in evidence.
- exact(nested_finish_constructor_checks_refines Σ wfΣ kernel kn md wfAr fresh ds completed formed own
-   fine coarse refines rawmd i body raw datas bodyValid evidence).
+ eapply (nested_finish_constructor_checks_refines Σ wfΣ kernel kn md wfAr fresh ds completed formed own
+   fine coarse refines rawmd i body _ datas bodyValid).
+ rw direct_staged_projection_metadata_ctors. exact evidence.
 Qed.
 End RefinedBody.
 
@@ -683,7 +684,8 @@ Lemma nested_kernel_inductive_bodies_inv positivity ds prefix levels constraints
   nested_inductive_bodies positivity ds prefix levels constraints valid_sort guard kn signature rawmd i bodies raws ↦ Some checked ->
   checked = kernel_bodies_view ds (direct_instanceb levels constraints) kn
     #|signature.(signature_bodies)| #|signature.(signature_params)|
-    (Instance.of_level_instance (abstract_instance signature.(signature_universes))) bodies raws.
+    (Instance.of_level_instance (abstract_instance signature.(signature_universes)))
+    signature.(signature_params) signature.(signature_npars) signature.(signature_finite) i bodies raws.
 Proof.
   induction bodies as [|body bodies ih] in i, raws, checked |- *; destruct raws as [|raw raws];
     cbn [nested_inductive_bodies kernel_bodies_view]; intros h;
@@ -699,8 +701,12 @@ Proof.
     unfold direct_finish_constructor_metadata, direct_prepared_finish_constructor_metadata in hone.
     destruct (_ && _ && _); [|kernel_none].
     apply kernel_ret_inv in hone. injection hone as <-.
-    unfold direct_finished_body, kernel_body_view. f_equal.
-    exact (kernel_staged_constructors_inv _ _ _ _ _ _ _ _ _ _ _ _ _ _ hdatas).
+    pose proof (samectors := kernel_staged_constructors_inv _ _ _ _ _ _ _ _ _ _ _ _ _ _ hdatas).
+    unfold direct_finished_body, kernel_body_view, direct_staged_projection_metadata.
+    rewrite samectors.
+    unfold TemplateDirectInductive.ninds, TemplateDirectInductive.params, TemplateDirectInductive.u.
+    f_equal. unfold direct_projection_metadata.
+    match goal with |- context [if ?b then _ else _] => destruct b end; reflexivity.
 Qed.
 
 Lemma nested_kernel_inductive_inv sprop guard positivity (env : Ast.Env.global_env_ext) kn raw checked :

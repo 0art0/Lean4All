@@ -211,6 +211,27 @@ check("an applied projection must yield a function", bad, False)
 proof_record = [json.loads(line) for line in (HERE / "ProofRecordEta.ndjson").read_text().splitlines()]
 check("eta for a structure of proofs", proof_record, True)
 
+# A higher-order inductive head is eta-expanded by constructor elaboration.
+# Primitive projection metadata must use the same view (FreeM.Interprets regression).
+eta_projection = [json.loads(line) for line in (HERE / "EtaProjection.ndjson").read_text().splitlines()]
+check("projection metadata follows higher-order constructor elaboration", eta_projection, True)
+eta_raw = [json.loads(line) for line in (HERE / "EtaProjection.raw.ndjson").read_text().splitlines()]
+check("raw projection metadata follows higher-order constructor elaboration", eta_raw, True)
+for label, mutate in [
+    ("wrong projection type", lambda b: b["projs"][0].update(type=1)),
+    ("wrong projection name", lambda b: b["projs"][0].update(name="wrong")),
+    ("wrong projection relevance", lambda b: b["projs"][0].update(relevance="relevant")),
+    ("extra projection", lambda b: b["projs"].append(copy.deepcopy(b["projs"][0]))),
+]:
+    bad = copy.deepcopy(eta_raw)
+    body = next(r["rinductive"]["bodies"][0] for r in reversed(bad) if "rinductive" in r)
+    mutate(body)
+    check("eta projection repair still rejects " + label, bad, False, code=1)
+bad = copy.deepcopy(eta_raw)
+next(r["rinductive"] for r in reversed(bad) if "rinductive" in r)["finite"] = "finite"
+check("eta projection repair still requires record finiteness", bad, False, code=1)
+
+
 # natVal literals up to 100000 are expanded to successor chains (deep
 # recursion: this needs the raised stack).  The checker's time and memory
 # grow quadratically with the chain (natVal 10000: about 25 s and 2.4 GB),

@@ -302,6 +302,35 @@ Proof.
   unfold direct_finished_body, trans_inductive_signature. cbn. rw fields. apply hasdef_ret.
 Qed.
 
+Lemma direct_staged_projection_metadata_complete i body raw datas
+    (valid : on_ind_body (lift_typing typing) Σ kn md i body)
+    (erased : trans_one_ind_body kn #|md.(ind_bodies)| #|md.(ind_params)| (abstract_ind_instance md) body = Some raw)
+    (same : Forall2 (fun cd data => trans_constructor_body kn #|md.(ind_bodies)| #|md.(ind_params)|
+        (abstract_ind_instance md) cd = data.(direct_constructor_checked) /\
+      Forall2 (eq_sort (arities_env Σ kn md)) (map decl_sort cd.(cstr_args)) data.(direct_constructor_sorts)) body.(ind_ctors) datas) :
+  forall ds' vi, direct_staged_projection_metadata ds' vi kn (trans_mutual_signature md) i
+    (trans_inductive_signature body) raw datas = raw.
+Proof.
+  intros ds' vi.
+  assert (names : map (fun data => direct_name_constructor kn #|md.(ind_bodies)| #|md.(ind_params)|
+      (abstract_ind_instance md) data.(direct_constructor_checked)) datas = map direct_named_constructor_erasure body.(ind_ctors)).
+  { clear -same. induction same as [|cd data cds datas [encoded _] same ih]; cbn; [reflexivity|].
+    now rw -encoded direct_name_constructor_trans ih. }
+  assert (projections : direct_block_projections kn #|md.(ind_bodies)| i (abstract_ind_instance md) md.(ind_npars)
+    (trans_local md.(ind_params)) (trans_local body.(ind_indices)) body.(ind_kelim) md.(ind_finite) datas
+    (map trans_projection_body body.(ind_projs)) = true).
+  { unfold direct_block_projections. rw trans_local_length names.
+    exact (direct_projections_complete md body kn i body.(ind_indices) (onProjections valid)). }
+  unfold trans_one_ind_body in erased. destruct body.(ind_kelim) as [kelim|] eqn:elimination; [|discriminate].
+  cbn in erased. injection erased as <-.
+  unfold direct_staged_projection_metadata, direct_projection_metadata.
+  cbn [trans_mutual_signature trans_inductive_signature signature_bodies signature_universes
+    signature_npars signature_params signature_indices signature_finite].
+  rw length_map. fold (abstract_ind_instance md).
+  unfold direct_block_projections in projections. rw map_map.
+  cbn in projections. now rw projections.
+Qed.
+
 Lemma direct_finish_constructor_checks_complete i body raw datas
     (valid : on_ind_body (lift_typing typing) Σ kn md i body)
     (ordinary : All (fun cd => positive_cstr Σ kn md i [] cd.(cstr_type)) body.(ind_ctors))
@@ -373,7 +402,10 @@ Proof.
     #|md.(ind_params)| (abstract_ind_instance md)) body.(ind_ctors)).
   { unfold trans_one_ind_body in erased. destruct body.(ind_kelim); [|discriminate].
     cbn in erased. now injection erased as <-. }
-  unfold direct_inductive_body. eapply direct_bind_some; [|exact finished].
+  unfold direct_inductive_body, direct_prepared_inductive_body. eapply (direct_bind_some _ _ datas).
+  2: { unfold direct_prepared_inductive_body in *.
+       rw (direct_staged_projection_metadata_complete i body raw datas valid erased same).
+       exact finished. }
   cbv beta iota zeta delta [TemplateDirectInductive.ninds TemplateDirectInductive.u
     TemplateDirectInductive.params trans_mutual_signature trans_inductive_signature
     signature_bodies signature_params signature_universes signature_indices].

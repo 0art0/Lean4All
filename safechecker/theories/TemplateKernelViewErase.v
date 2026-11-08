@@ -45,10 +45,10 @@ Set Default Goal Selector "!".
 
 Ltac kvcbn := cbn -[norm_term map_context name_block_context abstract_block_context name_inductive_block
   abstract_inductive_block direct_context_view direct_cast_view template_products kernel_constructor_view
-  direct_name_constructor].
+  direct_name_constructor direct_projection_metadata].
 Tactic Notation "kvcbn" "in" hyp(h) := cbn -[norm_term map_context name_block_context abstract_block_context
   name_inductive_block abstract_inductive_block direct_context_view direct_cast_view template_products
-  kernel_constructor_view direct_name_constructor] in h.
+  kernel_constructor_view direct_name_constructor direct_projection_metadata] in h.
 
 (** ** Lists and applications *)
 
@@ -463,10 +463,31 @@ Definition kernel_name_env (Σ : global_env) : global_env :=
      declarations := map (fun kd => (kd.1, kernel_name_decl kd.1 kd.2)) Σ.(declarations);
      retroknowledge := Σ.(retroknowledge) |}.
 
-Lemma kv_bodies_map ds valid_instance kn ninds npars u g raws :
-  kernel_bodies_view ds valid_instance kn ninds npars u (map g raws) raws =
-  map (fun r => kernel_body_view ds valid_instance kn ninds npars u (g r) r) raws.
-Proof. induction raws as [|r raws ih]; kvcbn; [reflexivity|]. now rewrite ih. Qed.
+Lemma kv_bodies_map ds valid_instance kn ninds npars u params count finite i g raws :
+  kernel_bodies_view ds valid_instance kn ninds npars u params count finite i (map g raws) raws =
+  mapi_rec (fun j r => kernel_body_view ds valid_instance kn ninds npars u params count finite j (g r) r) raws i.
+Proof. induction raws as [|r raws ih] in i |- *; kvcbn; [reflexivity|]. now rewrite ih. Qed.
+
+Lemma kv_map_mapi_Forall {A B C} (f : nat -> A -> B) (g : A -> C) (h : B -> C) l :
+  Forall (fun x => forall i, h (f i x) = g x) l ->
+  forall i, map h (mapi_rec f l i) = map g l.
+Proof. induction 1; intros i; cbn [mapi_rec map]; [reflexivity|]. now rewrite H, IHForall. Qed.
+
+Lemma kv_projection_metadata_norm ds vi kn N P u params indices finite i ctors r :
+  map (map_pbody_terms norm_term)
+    (direct_projection_metadata (template_direct_staged_view ds vi) kn N i u P params indices finite ctors r).(ind_projs) =
+  map (map_pbody_terms norm_term) r.(ind_projs).
+Proof.
+  unfold direct_projection_metadata.
+  destruct (direct_projections kn i P params indices (Some r.(ind_kelim)) finite
+    (map (direct_name_constructor kn N #|params| u) ctors) r.(ind_projs)); [reflexivity|].
+  change (map (map_pbody_terms norm_term)
+    (map (direct_projection_view (template_direct_staged_view ds vi)) r.(ind_projs)) =
+    map (map_pbody_terms norm_term) r.(ind_projs)).
+  rewrite map_map.
+  apply map_ext. intros p. unfold map_pbody_terms, direct_projection_view.
+  cbn -[norm_term template_direct_staged_view]. f_equal. apply norm_cast_view.
+Qed.
 
 Lemma kv_constant_norm univs decls c :
   map_cst_terms norm_term (kernel_constant_view univs decls c) = map_cst_terms norm_term c.
@@ -487,14 +508,15 @@ Proof.
   intros ok. kvcbn in ok.
   unfold kernel_inductive_view, kernel_signature_view, direct_finished_block, direct_arity_block,
     kernel_name_mib, map_mib_terms. kvcbn.
-  rewrite kv_bodies_map, !length_map, !kv_context_view_length, norm_context_view, !map_map. f_equal.
-  apply kv_map_ext_Forall. eapply Forall_impl; [exact ok|]. intros b hb.
+  rewrite kv_bodies_map, !mapi_rec_length, !length_map, !kv_context_view_length, norm_context_view, !map_map. f_equal.
+  apply kv_map_mapi_Forall. eapply Forall_impl; [exact ok|]. intros b hb i.
   unfold kernel_name_body, kernel_body_view, map_ibody_terms, direct_arity_signature. kvcbn.
   rewrite norm_context_view, !map_map. f_equal.
   - unfold kernel_arity_ok in hb. rewrite hb. apply kv_norm_products.
     + apply norm_context_view.
     + apply kv_norm_products; [apply norm_context_view|reflexivity].
   - apply kv_map_ext_Forall, Forall_forall. intros c _. apply kv_constructor_view_norm.
+  - apply kv_projection_metadata_norm.
 Qed.
 
 Lemma kv_decls_named_norm univs retro decls :
@@ -536,9 +558,24 @@ Definition kernel_ctor_eqb (c c' : constructor_body) : bool :=
   forallb2 eqb c.(cstr_indices) c'.(cstr_indices) && eqb c.(cstr_type) c'.(cstr_type) &&
   Nat.eqb c.(cstr_arity) c'.(cstr_arity).
 
+Definition kernel_projection_eqb (p p' : projection_body) : bool :=
+  eqb p.(proj_name) p'.(proj_name) && eqb p.(proj_relevance) p'.(proj_relevance) &&
+  eqb p.(proj_type) p'.(proj_type).
+
+Lemma kernel_projections_eqb_eq ps ps' :
+  forallb2 kernel_projection_eqb ps ps' = true -> ps = ps'.
+Proof.
+  induction ps as [|[n r t] ps ih] in ps' |- *;
+    destruct ps' as [|[n' r' t'] ps']; cbn; try discriminate; [reflexivity|].
+  intros h. apply andb_prop in h as [hp ht].
+  unfold kernel_projection_eqb in hp; cbn in hp.
+  apply andb_prop in hp as [hp hty]. apply andb_prop in hp as [hn hr].
+  apply eqb_eq in hn, hr, hty. subst. f_equal. now apply ih.
+Qed.
+
 Definition kernel_body_types_eqb (b b' : one_inductive_body) : bool :=
   kernel_ctx_eqb b.(ind_indices) b'.(ind_indices) && eqb b.(ind_type) b'.(ind_type) &&
-  forallb2 kernel_ctor_eqb b.(ind_ctors) b'.(ind_ctors).
+  forallb2 kernel_ctor_eqb b.(ind_ctors) b'.(ind_ctors) && forallb2 kernel_projection_eqb b.(ind_projs) b'.(ind_projs).
 
 Definition kernel_decl_types_eqb (d d' : global_decl) : bool :=
   match d, d' with
@@ -557,8 +594,8 @@ Definition kernel_decl_ctors_eqb (d d' : global_decl) : bool :=
 
 (** [types_plain Σ]: the checker's view leaves every type of [Σ]
     unchanged: the type of every constant, and of every inductive block
-    its parameters and, of every body, its indices, its arity and its
-    constructors.  [ctors_plain Σ]: the constructors.  Both are computed
+    its parameters and, of every body, its indices, its arity, its
+    constructors and its projection metadata.  [ctors_plain Σ]: the constructors.  Both are computed
     from [Σ] alone, without checking it. *)
 Definition types_plain (Σ : global_env) : bool :=
   forallb2 (fun kd kd' => kernel_decl_types_eqb kd.2 kd'.2)
@@ -619,19 +656,21 @@ Definition kernel_plain_env (Σ Σ' : global_env) : Prop :=
   Σ'.(universes) = Σ.(universes) /\ Σ'.(retroknowledge) = Σ.(retroknowledge) /\
   Forall2 (fun kd kd' => kd'.1 = kd.1 /\ kernel_same_types kd.2 kd'.2) Σ.(declarations) Σ'.(declarations).
 
-Lemma kv_bodies_plain ds vi kn N P u g bs :
+Lemma kv_bodies_plain ds vi kn N P u params count finite i g bs :
   (forall b, signature_name (g b) = ind_name b /\ signature_sort (g b) = ind_sort b /\
      signature_relevance (g b) = ind_relevance b) ->
-  forallb2 kernel_body_types_eqb (map (fun r => kernel_body_view ds vi kn N P u (g r) r) bs) bs = true ->
-  map (fun r => kernel_body_view ds vi kn N P u (g r) r) bs = bs.
+  forallb2 kernel_body_types_eqb (mapi_rec (fun j r => kernel_body_view ds vi kn N P u params count finite j (g r) r) bs i) bs = true ->
+  mapi_rec (fun j r => kernel_body_view ds vi kn N P u params count finite j (g r) r) bs i = bs.
 Proof.
-  intros hg. induction bs as [|b bs ih]; [reflexivity|]. cbn [map forallb2]. intros h.
-  apply andb_prop in h as [hb hbs]. f_equal; [|exact (ih hbs)].
-  unfold kernel_body_types_eqb in hb. apply andb_prop in hb as [hb hctors].
+  intros hg. induction bs as [|b bs ih] in i |- *; [reflexivity|]. cbn [mapi_rec map forallb2]. intros h.
+  apply andb_prop in h as [hb hbs]. f_equal; [|exact (ih _ hbs)].
+  unfold kernel_body_types_eqb in hb. apply andb_prop in hb as [hb hprojs].
+  apply andb_prop in hb as [hb hctors].
   apply andb_prop in hb as [hidx hty]. apply kernel_ctx_eqb_eq in hidx. apply eqb_eq in hty.
+  apply kernel_projections_eqb_eq in hprojs.
   apply kernel_forallb2_ctor_eq in hctors. destruct (hg b) as (hn & hs & hr).
-  revert hidx hty hctors. unfold kernel_body_view. kvcbn. intros hidx hty hctors.
-  rewrite hn, hs, hr, hidx, hty, hctors. destruct b; reflexivity.
+  revert hidx hty hctors hprojs. unfold kernel_body_view. kvcbn. intros hidx hty hctors hprojs.
+  rewrite hprojs, hn, hs, hr, hidx, hty, hctors. destruct b; reflexivity.
 Qed.
 
 Lemma kv_plain_inductive univs decls kn m :
@@ -663,22 +702,22 @@ Proof.
   - exact (kv_plain_inductive _ _ _ _ hd).
 Qed.
 
-Lemma kv_bodies_ctors_norm ds vi kn N P u decls vi' params bs :
+Lemma kv_bodies_ctors_norm ds vi kn N P u count finite i decls vi' params bs :
   Forall (kernel_arity_ok params) bs ->
   forallb2 (fun b b' => forallb2 kernel_ctor_eqb b.(ind_ctors) b'.(ind_ctors))
-    (map (fun r => kernel_body_view ds vi kn N P u
-      (direct_arity_signature (direct_context_view decls vi' params)
-        (direct_context_view decls vi' r.(ind_indices)) r) r) bs) bs = true ->
-  map (map_ibody_terms norm_term) (map (fun r => kernel_body_view ds vi kn N P u
-      (direct_arity_signature (direct_context_view decls vi' params)
-        (direct_context_view decls vi' r.(ind_indices)) r) r) bs) =
+    (mapi_rec (fun j r => kernel_body_view ds vi kn N P u
+      (direct_context_view decls vi' params) count finite j (direct_arity_signature (direct_context_view decls vi' params)
+        (direct_context_view decls vi' r.(ind_indices)) r) r) bs i) bs = true ->
+  map (map_ibody_terms norm_term) (mapi_rec (fun j r => kernel_body_view ds vi kn N P u
+      (direct_context_view decls vi' params) count finite j (direct_arity_signature (direct_context_view decls vi' params)
+        (direct_context_view decls vi' r.(ind_indices)) r) r) bs i) =
   map (map_ibody_terms norm_term) bs.
 Proof.
-  induction 1 as [|b bs hb _ ih]; [reflexivity|]. cbn [map forallb2]. intros h.
-  apply andb_prop in h as [hctors hbs]. f_equal; [|exact (ih hbs)].
+  intros ok. induction ok as [|b bs hb _ ih] in i |- *; [reflexivity|]. cbn [mapi_rec map forallb2]. intros h.
+  apply andb_prop in h as [hctors hbs]. f_equal; [|exact (ih _ hbs)].
   apply kernel_forallb2_ctor_eq in hctors.
   unfold kernel_body_view, map_ibody_terms, direct_arity_signature in *. kvcbn in hctors. kvcbn.
-  rewrite hctors, norm_context_view. f_equal.
+  rewrite hctors, norm_context_view, kv_projection_metadata_norm. f_equal.
   unfold kernel_arity_ok in hb. rewrite hb. apply kv_norm_products.
   - apply norm_context_view.
   - apply kv_norm_products; [apply norm_context_view|reflexivity].
@@ -692,7 +731,7 @@ Proof.
   intros ok. kvcbn in ok. unfold kernel_decl_ctors_eqb.
   unfold kernel_inductive_view, kernel_signature_view, direct_finished_block, direct_arity_block, map_mib_terms.
   kvcbn. rewrite kv_bodies_map, norm_context_view. intros h. f_equal.
-  exact (kv_bodies_ctors_norm _ _ _ _ _ _ _ _ _ _ ok h).
+  eapply kv_bodies_ctors_norm; eassumption.
 Qed.
 
 
@@ -721,7 +760,7 @@ Proof.
   generalize (ind_bodies m') (ind_bodies m). intros bs' bs.
   induction bs' as [|b' bs' ihb] in bs |- *; destruct bs as [|b bs]; kvcbn; try discriminate; [reflexivity|].
   intros h. apply andb_prop in h as [hb hbs]. rewrite (ihb _ hbs), andb_true_r.
-  unfold kernel_body_types_eqb in hb. now apply andb_prop in hb as [_ ->].
+  unfold kernel_body_types_eqb in hb. apply andb_prop in hb as [hb _]. now apply andb_prop in hb as [_ ->].
 Qed.
 
 (** ** In terms of the erasure *)

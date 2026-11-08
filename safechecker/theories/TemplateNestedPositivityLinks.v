@@ -40,7 +40,8 @@ Definition nested_inductive_body positivity ds prefix_constraints levels constra
  direct_bind (staged_block_constructors ds levels constraints prefix_constraints.(nested_retroknowledge) valid_sort guard kn
    #|signature.(signature_bodies)| i (Instance.of_level_instance (abstract_instance signature.(signature_universes)))
    signature.(signature_params) body.(signature_indices) raw.(Ast.Env.ind_ctors))
-   (nested_finish_constructor_checks positivity ds prefix_constraints constraints kn signature rawmd i body raw).
+   (fun datas => nested_finish_constructor_checks positivity ds prefix_constraints constraints kn signature rawmd i body
+     (direct_staged_projection_metadata ds (direct_instanceb levels constraints) kn signature i body raw datas) datas).
 Fixpoint nested_inductive_bodies positivity ds prefix_constraints levels constraints valid_sort guard kn signature rawmd i bodies raws :=
  match bodies,raws with
  | [],[] => p_ret (Some [])
@@ -64,7 +65,8 @@ Definition nested_prepared_inductive_body positivity ds prefix_constraints level
  direct_bind (staged_prepared_block_constructors ds levels prepared prefix_constraints.(nested_retroknowledge) valid_sort guard kn
    #|signature.(signature_bodies)| i (Instance.of_level_instance (abstract_instance signature.(signature_universes)))
    signature.(signature_params) body.(signature_indices) raw.(Ast.Env.ind_ctors))
-   (nested_prepared_finish_constructor_checks positivity ds prefix_constraints prepared kn signature rawmd i body raw).
+   (fun datas => nested_prepared_finish_constructor_checks positivity ds prefix_constraints prepared kn signature rawmd i body
+     (direct_staged_projection_metadata ds (direct_prepared_instanceb levels prepared) kn signature i body raw datas) datas).
 
 Fixpoint nested_prepared_inductive_bodies positivity ds prefix_constraints levels prepared valid_sort guard kn signature rawmd i bodies raws :=
  match bodies,raws with
