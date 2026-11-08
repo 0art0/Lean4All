@@ -101,7 +101,10 @@ block's M6 realization (see the M5 entry of `NESTED_MODEL_HANDOFF.md`). Two bloc
 selection, and installable with an environment model when its typing check is
 supplied. `ModelNestedSupportedCorr.v` turns a decidable specialization
 certificate (`nested_copy_certb`) into `blocks_corr` and `block_realization`
-for copies that specialize a container occurrence (`subst (List.rev args)`).
+for copies that specialize a container occurrence (`subst (List.rev args)`,
+after `subst_instance` at the key instance: since G2 the container may be
+universe polymorphic, the source instance and the target instance may differ
+as long as the key instance is closed).
 Rose/list, Box→Tree and the Box copy of Box→Rose→Tree are regressions.
 Deriving the typing check from the source derivation is still open (see the
 M3 entry of `NESTED_MODEL_HANDOFF.md`). `NestedInductiveRenaming.v` provides
@@ -125,7 +128,9 @@ R2/R3 of `SupportedNestedSpec.nested_supported`, belong to the old capture
 route. They are not on the route-(B) critical path. R2 and R3 are not
 conjuncts of `mvp_env_okb` (`ModelNestedEnv.v`), and no route-(B) file
 imports these files. They still build and are kept for reference (see
-"Generalization plan (2026-11-08)", G0, in `NESTED_MODEL_HANDOFF.md`).
+"Generalization plan (2026-11-08)", G0, in `NESTED_MODEL_HANDOFF.md`;
+G2 there lists the remaining universe restrictions: monomorphic sources and
+closed key instances).
 `NestedFaithfulAnnotations.v` proves that the decidable restriction
 `nested_annotations_faithful` (part of `nested_supported`, not of `mvp_env_okb`: annotation caches
 read only locals bound inside the term) implies the R2 hypothesis of the

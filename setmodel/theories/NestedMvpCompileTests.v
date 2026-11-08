@@ -8,10 +8,13 @@ From MetaRocq.SetModel Require Import NestedMutualSyntax NestedMutualSyntaxTests
  NestedSupportedTarget NestedMvpCompile NestedMvpTarget NestedRepeatedSpecializationTests.
 Definition nmc_env := [(nm_target, InductiveDecl nmd_parameter_block)].
 Definition nmc_out := mvp_compile nmc_env nm_source nmb_target guard_tree_block.
+(** Since G2 the copy fields are read at the key instance ([subst_instance
+    []] here), which rebuilds the universe sets with fresh well-formedness
+    proofs: the comparison is the decidable syntactic equality. *)
 Example nmc_types :
- map (fun b => map cstr_type b.(ind_ctors)) nmc_out.(ind_bodies) =
- map (fun b => map cstr_type b.(ind_ctors)) nmb_block.(ind_bodies).
-Proof. reflexivity. Qed.
+ (map (fun b => map cstr_type b.(ind_ctors)) nmc_out.(ind_bodies) ==
+  map (fun b => map cstr_type b.(ind_ctors)) nmb_block.(ind_bodies)) = true.
+Proof. vm_compute. reflexivity. Qed.
 Example nmc_mvp : nested_mvp_targetb nmb_target Monomorphic_ctx
  (mvp_params guard_tree_block) (mvp_originals nmc_env nm_source nmb_target guard_tree_block)
  (mvp_copies nmc_env nm_source nmb_target guard_tree_block) = true.
@@ -104,11 +107,61 @@ Example nmc_rose_copy_rejected :
   mvp_copy_okb nrs_env.1.(declarations) nm_source nmb_target nrs_tree_block = false.
 Proof. reflexivity. Qed.
 
-(** Rejected (monomorphic containers): a universe-polymorphic list. *)
+(** G2: universe-polymorphic containers are accepted: first a list
+    declared polymorphic over no universe variable, *)
 Definition nmc_plist_env :=
   [(nmc_list_name, InductiveDecl (nmc_list_block_gen Sort.type0 (Polymorphic_ctx ([], UnivConstraintSet.empty))))].
-Example nmc_plist_copy_rejected : mvp_copy_okb nmc_plist_env nm_source nmb_target nmc_listtree_block = false.
-Proof. reflexivity. Qed.
+Example nmc_plist_copy_ok : mvp_copy_okb nmc_plist_env nm_source nmb_target nmc_listtree_block = true.
+Proof. vm_compute. reflexivity. Qed.
+
+(** ... and [list@{u} (A : Type@{u})], used at [list@{Set} Tree]
+    ([node : list@{Set} Tree -> Tree]).  The copy is [list] read at the key
+    instance: its parameter, field and body sorts are instantiated. *)
+Definition nmc_ul : Universe.t := Universe.make (LevelExpr.make (Level.lvar 0)).
+Definition nmc_us : sort := sType nmc_ul.
+Definition nmc_uparameter := {| nb_name := nm_name; nb_sort := Sort.super nmc_us; nb_type := tSort nmc_us |}.
+Definition nmc_ulist_view :=
+ {| nbv_name := "list"; nbv_captures := []; nbv_indices := []; nbv_sort := nmc_us;
+    nbv_elimination := IntoAny; nbv_relevance := Relevant;
+    nbv_constructors := [("nil", ncv_result [tRel 0]);
+      ("cons", ncv_argument nm_name nmc_us Sort.type0 (nfv_constant (tRel 0))
+        (ncv_argument nm_name nmc_us Sort.type0 (nfv_recursive 0 [tRel 1]) (ncv_result [tRel 2])))] |}.
+Definition nmc_ulist_block :=
+  nested_declaration_block nmc_list_name (Polymorphic_ctx ([nAnon], UnivConstraintSet.empty))
+    [nmc_uparameter] [nmc_ulist_view] [].
+Definition nmc_ulist_env := [(nmc_list_name, InductiveDecl nmc_ulist_block)].
+Definition nmc_uset : Universe.t := Universe.make LevelExpr.set.
+Definition nmc_ulisttree_view :=
+ {| nbv_name := "ListTree"; nbv_captures := []; nbv_indices := []; nbv_sort := Sort.type0;
+    nbv_elimination := IntoAny; nbv_relevance := Relevant;
+    nbv_constructors := [("lnode", ncv_argument nm_name Sort.type0 Sort.type0
+      (nfv_constant (tInd (mkInd nmc_list_name 0) [nmc_uset] [nrs_tree])) (ncv_result []))] |}.
+Definition nmc_ulisttree_block := nested_declaration_block nm_source Monomorphic_ctx [] [nmc_ulisttree_view] [].
+Example nmc_ulisttree_keys : #|mvp_keys nmc_ulist_env nm_source nmb_target nmc_ulisttree_block| = 1.
+Proof. vm_compute. reflexivity. Qed.
+Example nmc_ulisttree_copy_ok : mvp_copy_okb nmc_ulist_env nm_source nmb_target nmc_ulisttree_block = true.
+Proof. vm_compute. reflexivity. Qed.
+Example nmc_ulisttree_others_ok :
+  mvp_source_okb nmc_ulisttree_block && mvp_block_okb nmc_ulisttree_block &&
+  mvp_order_okb nmc_ulist_env nm_source nmb_target nmc_ulisttree_block &&
+  mvp_fields_okb nmc_ulist_env nm_source nmb_target nmc_ulisttree_block &&
+  mvp_copies_validb nmc_ulist_env nm_source nmb_target nmc_ulisttree_block &&
+  mvp_copy_sorts_okb nmc_ulist_env nm_source nmb_target nmc_ulisttree_block = true.
+Proof. vm_compute. reflexivity. Qed.
+(** The copy body lives in the instantiated sort [Set]. *)
+Example nmc_ulisttree_copy_sort :
+  option_map nbv_sort (nth_error (mvp_copies nmc_ulist_env nm_source nmb_target nmc_ulisttree_block) 0) =
+  Some (subst_instance [nmc_uset] nmc_us).
+Proof. vm_compute. reflexivity. Qed.
+(** The same list at the open level [u] is not closed: rejected. *)
+Definition nmc_uopen_view :=
+ {| nbv_name := "ListTree"; nbv_captures := []; nbv_indices := []; nbv_sort := Sort.type0;
+    nbv_elimination := IntoAny; nbv_relevance := Relevant;
+    nbv_constructors := [("lnode", ncv_argument nm_name Sort.type0 Sort.type0
+      (nfv_constant (tInd (mkInd nmc_list_name 0) [nmc_ul] [nrs_tree])) (ncv_result []))] |}.
+Definition nmc_uopen_block := nested_declaration_block nm_source Monomorphic_ctx [] [nmc_uopen_view] [].
+Example nmc_uopen_copy_rejected : mvp_copy_okb nmc_ulist_env nm_source nmb_target nmc_uopen_block = false.
+Proof. vm_compute. reflexivity. Qed.
 
 (** Rejected (recursive-field sort): the recursive field of [cons] is
     declared at sort Type1 while list lives in Type0. *)

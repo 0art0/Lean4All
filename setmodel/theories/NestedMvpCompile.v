@@ -211,9 +211,21 @@ Definition mvp_copy_field (C : kername) (cmd : mutual_inductive_body) (k : mvp_k
   let ref b d := nfv_container (mkInd C b) k.1.2 k.2 (mvp_params_at mvp_npars d) [] (mvp_base k + b) in
   match mvp_classify C uv n q tc with
   | mk_rec b => ref b q
-  | mk_pi na s1 s2 X b => nfv_product na s1 s2 (subst (List.rev k.2) q X) (ref b (S q))
-  | mk_fixed => mvp_view_of_term target mvp_instance (subst (List.rev k.2) q tc)
+  | mk_pi na s1 s2 X b =>
+    nfv_product na (subst_instance k.1.2 s1) (subst_instance k.1.2 s2)
+      (subst (List.rev k.2) q (subst_instance k.1.2 X)) (ref b (S q))
+  | mk_fixed => mvp_view_of_term target mvp_instance (subst (List.rev k.2) q (subst_instance k.1.2 tc))
   end.
+
+(** G2: the fields of a copy are the container's fields read at the
+    occurrence instance [k.1.2].  Classification reads the raw field (whose
+    recursive references carry the container's abstract instance), the
+    produced types and sorts are instantiated; [mvp_inst_sorts] instantiates
+    only the sorts of a context, so that the raw types stay available to the
+    classification in [mvp_fields]. *)
+Definition mvp_inst_sorts (u : Instance.t) (T : context) : context :=
+  map (fun d => {| decl_name := d.(decl_name); decl_body := d.(decl_body); decl_type := d.(decl_type);
+                   decl_sort := subst_instance u d.(decl_sort) |}) T.
 
 (** ** Constructors and bodies *)
 
@@ -238,10 +250,11 @@ Definition mvp_original_body (b : one_inductive_body) : nested_body_view :=
      nbv_constructors := map mvp_original_constructor b.(ind_ctors) |}.
 
 Definition mvp_copy_constructor C cmd k (c : constructor_body) : ident * nested_constructor_view :=
-  (c.(cstr_name), mvp_fields (mvp_copy_field C cmd k) 0 (List.rev c.(cstr_args)) (mvp_params_at mvp_npars)).
+  (c.(cstr_name), mvp_fields (mvp_copy_field C cmd k) 0 (List.rev (mvp_inst_sorts k.1.2 c.(cstr_args)))
+     (mvp_params_at mvp_npars)).
 
 Definition mvp_copy_body C cmd k (b : one_inductive_body) : nested_body_view :=
-  {| nbv_name := b.(ind_name); nbv_captures := []; nbv_indices := []; nbv_sort := b.(ind_sort);
+  {| nbv_name := b.(ind_name); nbv_captures := []; nbv_indices := []; nbv_sort := subst_instance k.1.2 b.(ind_sort);
      nbv_elimination := mvp_elimination b; nbv_relevance := b.(ind_relevance);
      nbv_constructors := map (mvp_copy_constructor C cmd k) b.(ind_ctors) |}.
 

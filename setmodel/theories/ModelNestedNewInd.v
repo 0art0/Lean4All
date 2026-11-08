@@ -297,6 +297,8 @@ Section NewInd.
   Context (wft : wf Σt) (modeled : realized_env_model Σt gt) (hg0 : genv_ok g0)
     (fkn : fresh_global kn rest) (sht : forall sel, ModelNestedBlockRealization.block_shape tg mt sel)
     (transfer : mvp_transfer_okb rest kn tg md) (copy : mvp_copy_okb rest kn tg md)
+    (keys_consistent : forall k cmd, In k (mvp_keys rest kn tg md) -> mvp_container rest k = Some cmd ->
+       consistent_instance_ext (mk_global_env univs rest retro, md.(ind_universes)) cmd.(ind_universes) k.1.2)
     (src : mvp_source_okb md) (fok : mvp_fields_okb rest kn tg md) (bnd : mvp_bounded_okb kn md)
     (pnoc : mvp_params_noocb kn tg md) (hpa : forallb is_assumption md.(ind_params))
     (hnp : md.(ind_npars) = #|md.(ind_params)|)
@@ -385,7 +387,7 @@ Section NewInd.
   Proof.
     intros hb hf. have hl := pars_fit_len _ _ _ _ hf. rw hnp in hl.
     have hf' := pars_fit_firstn _ _ _ _ hf. rw hnp in hf'.
-    exact (ST.ind_sem_transfer univs retro rest kn tg md g0 wft modeled ne sht transfer copy φ v hv
+    exact (ST.ind_sem_transfer univs retro rest kn tg md g0 wft modeled ne sht transfer copy keys_consistent φ v hv
              pnoc hpa hnp src fok bnd i b hb args hl hf').
   Qed.
 
@@ -732,7 +734,7 @@ Section NewInd.
         (tsat_vw gt v [] _ _ _ pv hgt hPt (fun _ => eqS_refl _) hpt).
       rw List.app_nil_r in e. exact e. }
     pose proof (tsmall_vw gt v [] _ _ _ _ hgt (ctel_closed_tgt i b k c hb hk) (penv_vw gt v [] mt pv hgt hPt) h) as hw.
-    pose proof (sndS (ST.ctor_tsmall_transfer univs retro rest kn tg md g0 wft modeled ne sht transfer copy
+    pose proof (sndS (ST.ctor_tsmall_transfer univs retro rest kn tg md g0 wft modeled ne sht transfer copy keys_consistent
                   _ v hv src fok bnd b hbi c hci pv hnp' fit (ST.penv_transfer rest kn tg md g0 v hpa pv)
                   i (ind_sort b) _) hw) as hw'.
     exact (tsmall_wv gs v [] _ _ _ _ hgs (ctel_closed_src i b k c hb hk)
@@ -887,7 +889,7 @@ Section NewInd.
       - rw target_npars' in hpv. exact hpv.
       - rw (ST.ptel_target rest kn tg md hpa) in hpt.
         exact (tsat_agree _ _ _ _ _ _ _ _ (tagree_sym _ _ _ _ _ (params_agree_at v [])) (fun _ => eqS_refl _) hpt).
-      - exact (sndS (ST.ctor_fits_transfer univs retro rest kn tg md g0 wft modeled ne sht transfer copy φ v hv
+      - exact (sndS (ST.ctor_fits_transfer univs retro rest kn tg md g0 wft modeled ne sht transfer copy keys_consistent φ v hv
                        hpa src fok bnd j' b hb pv iv k bs hnp' fit) hfit).
       - intros q dd Δd ind' u' args' s' hq hbd hdec hm e he hmem.
         destruct (rec_arg_facts b c dd Δd ind' u' args' s' hbi hci (nth_error_In _ _ hq) hdec hm)

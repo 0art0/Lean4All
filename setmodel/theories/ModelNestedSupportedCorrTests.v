@@ -33,19 +33,19 @@ Include ModelNestedSupportedCorr.ModelNestedSupportedCorr Z C.
 (** Rose: the list copy (body 1 of [nmd_rose]) specializes [list] at [Tree]. *)
 Definition nsc_rose_args := [tInd (mkInd nm_target 0) [] []].
 Theorem nsc_rose_cert : nested_copy_certb nm_list.(inductive_mind) nsc_list_block (fun _ => true)
- nm_target nmd_rose (nst_copies 1) [1] nsc_rose_args = true.
+ nm_target nmd_rose (nst_copies 1) [1] nsc_rose_args [] = true.
 Proof. vm_compute. reflexivity. Qed.
 (** Box -> Tree: the Box copy (body 1 of [nmb_block]) specializes [Box] at [TreeM]. *)
 Definition nsc_box_args := [nmb_family 0].
 Theorem nsc_box_cert : nested_copy_certb nm_target nmd_parameter_block (fun _ => true)
- nmb_target nmb_block (nst_copies 1) [1] nsc_box_args = true.
+ nmb_target nmb_block (nst_copies 1) [1] nsc_box_args [] = true.
 Proof. vm_compute. reflexivity. Qed.
 (** Box -> Rose -> Tree: the Box copy (body 2) specializes [Box] at the Rose
     copy (body 1), which is read by its fixed semantics. *)
 Definition nsc_three_sel j := Nat.eqb j 2.
 Definition nsc_three_args := [nrs_family 1].
 Theorem nsc_three_cert : nested_copy_certb nm_target nmd_parameter_block (fun _ => true)
- nrs_target nrs_mutual nsc_three_sel [2] nsc_three_args = true.
+ nrs_target nrs_mutual nsc_three_sel [2] nsc_three_args [] = true.
 Proof. vm_compute. reflexivity. Qed.
 Theorem nsc_three_shape : block_shape nrs_target nrs_mutual nsc_three_sel.
 Proof. exact (nested_compiled_target_block_shape _ _ _ _ _ _ nst_three_mvp). Qed.
@@ -86,12 +86,12 @@ Proof.
  have inform : ind_informative nmb_tree_body by (left; discriminate).
  have pars := nsc_target_parameter nmb_target nmb_block 0 nmb_tree_body declared_t eq_refl found
    inform eq_refl eq_refl eq_refl.
- have hp := nested_copy_parameters_of_args Σ nmd_parameter_block nmb_block [] v nsc_box_args []
+ have hp := nested_copy_parameters_of_args Σ nmd_parameter_block nmb_block [] [] v nsc_box_args []
    (is_assumption_context nmd_parameter_block.(ind_params) eq_refl) eq_refl eq_refl.
  have shc := nested_container_block_shape nm_target nmd_parameter_block (fun _ => true) nsc_box_container.
  have r := nested_compiled_block_realization Σ modeled nm_target nmd_parameter_block (fun _ => true)
    shc declared_c nmb_target nmb_block (nst_copies 1) nst_box_shape declared_t Monomorphic_ctx v valid []
-   (nsc_instance nmd_parameter_block eq_refl) (nsc_instance nmb_block eq_refl) [1] nsc_box_args _ [] eq_refl
+   (nsc_instance nmd_parameter_block eq_refl) [] (nsc_instance nmb_block eq_refl) eq_refl [1] nsc_box_args _ [] eq_refl
    (hp cf) 0 1 nsc_box_cert.
  exact (r eq_refl pars eq_refl ltac:(split; exact ttS) eq_refl).
 Qed.
@@ -106,12 +106,12 @@ Proof.
  have inform : ind_informative (nested_declaration_body nm_target [] 1 [] 0 nmd_tree_view) by (left; discriminate).
  have pars := nsc_target_parameter nm_target nmd_rose 0 (nested_declaration_body nm_target [] 1 [] 0 nmd_tree_view) declared_t eq_refl found
    inform eq_refl eq_refl eq_refl.
- have hp := nested_copy_parameters_of_args Σ nsc_list_block nmd_rose [] v nsc_rose_args []
+ have hp := nested_copy_parameters_of_args Σ nsc_list_block nmd_rose [] [] v nsc_rose_args []
    (is_assumption_context nsc_list_block.(ind_params) eq_refl) eq_refl eq_refl.
  have shc := nested_container_block_shape nm_list.(inductive_mind) nsc_list_block (fun _ => true) nsc_list_container.
  have r := nested_compiled_block_realization Σ modeled nm_list.(inductive_mind) nsc_list_block (fun _ => true)
    shc declared_c nm_target nmd_rose (nst_copies 1) nst_rose_shape declared_t Monomorphic_ctx v valid []
-   (nsc_instance nsc_list_block eq_refl) (nsc_instance nmd_rose eq_refl) [1] nsc_rose_args _ [] eq_refl
+   (nsc_instance nsc_list_block eq_refl) [] (nsc_instance nmd_rose eq_refl) eq_refl [1] nsc_rose_args _ [] eq_refl
    (hp cf) 0 1 nsc_rose_cert.
  exact (r eq_refl pars eq_refl ltac:(split; exact ttS) eq_refl).
 Qed.
@@ -126,12 +126,12 @@ Proof.
  have inform : ind_informative (nested_declaration_body nrs_target [] 1 [] 1 nrs_copy_rose_view) by (left; discriminate).
  have pars := nsc_target_parameter nrs_target nrs_mutual 1 (nested_declaration_body nrs_target [] 1 [] 1 nrs_copy_rose_view) declared_t eq_refl found
    inform eq_refl eq_refl eq_refl.
- have hp := nested_copy_parameters_of_args Σ nmd_parameter_block nrs_mutual [] v nsc_three_args []
+ have hp := nested_copy_parameters_of_args Σ nmd_parameter_block nrs_mutual [] [] v nsc_three_args []
    (is_assumption_context nmd_parameter_block.(ind_params) eq_refl) eq_refl eq_refl.
  have shc := nested_container_block_shape nm_target nmd_parameter_block (fun _ => true) nsc_box_container.
  have r := nested_compiled_block_realization Σ modeled nm_target nmd_parameter_block (fun _ => true)
    shc declared_c nrs_target nrs_mutual nsc_three_sel nsc_three_shape declared_t Monomorphic_ctx v valid []
-   (nsc_instance nmd_parameter_block eq_refl) (nsc_instance nrs_mutual eq_refl) [2] nsc_three_args _ [] eq_refl
+   (nsc_instance nmd_parameter_block eq_refl) [] (nsc_instance nrs_mutual eq_refl) eq_refl [2] nsc_three_args _ [] eq_refl
    (hp cf) 0 2 nsc_three_cert.
  exact (r eq_refl pars eq_refl ltac:(split; exact ttS) eq_refl).
 Qed.

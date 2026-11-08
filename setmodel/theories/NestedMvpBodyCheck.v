@@ -9,6 +9,7 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.SafeChecker Require Import PCUICStructuralGuardCorrect.
 From MetaRocq.Common Require Import config BasicAst Universes Environment EnvironmentTyping.
+From MetaRocq.PCUIC Require Import PCUICUnivSubstitutionConv.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICLiftSubst
   PCUICTyping PCUICCumulativitySpec PCUICClosed PCUICClosedTyp PCUICCtxInst PCUICInductiveRenaming
   PCUICGuardSpecification PCUICWeakeningEnv PCUICWeakeningEnvTyp PCUICWfUniverses PCUICPositivityDefault.
@@ -73,6 +74,27 @@ Proof.
   - destruct s as [| |l]; try discriminate. cbn in hs |- *.
     eapply Forall_impl; [exact hs|]. intros us hus. eapply Forall_impl; [exact hus|].
     intros a [h|h]; [now left|right]. exact (leq_sort_subset _ _ _ _ hsub h).
+Qed.
+
+(** G2: the sort check of a polymorphic container, read at a consistent
+    instance. *)
+Lemma mvp_check_ind_sorts_inst {cf : checker_flags} {gc : GuardChecker} {pst : PositivityStable} Σ0 univs φ' (u : Instance.t)
+  kelim ctors ctors' cunivs fin fin' s :
+  wf_ext_wk (Σ0, univs) -> consistent_instance_ext (Σ0, φ') univs u ->
+  Sort.is_propositional s = false ->
+  check_ind_sorts (Σ0, univs) kelim ctors cunivs fin s ->
+  check_ind_sorts (Σ0, φ') (Some (match kelim with Some e => e | None => IntoAny end)) ctors'
+    (map (map (subst_instance u)) cunivs) fin' s@[u].
+Proof.
+  intros wk hu hp [[ha] [hs]].
+  have hv := consistent_instance_valid_constraints Σ0 univs u φ' wk hu. specialize (hv pst).
+  destruct s as [| |l]; try discriminate. split; constructor.
+  - left. destruct kelim as [e|]; [|reflexivity].
+    destruct ha as [ha|[? _]]; [|discriminate]. rewrite -ha. now destruct e.
+  - cbn in hs |- *. apply Forall_map. eapply Forall_impl; [exact hs|]. intros us hus.
+    apply Forall_map. eapply Forall_impl; [exact hus|].
+    intros a [h|h]; [left; now destruct a|right].
+    exact (leq_sort_subst_instance _ _ u hv a (sType l) h).
 Qed.
 
 Lemma mvp_fields_universes field q T res :
@@ -273,14 +295,14 @@ Proof.
   { rewrite nth_error_app_ge; [rewrite mvp_originals_length; lia|].
     rewrite mvp_originals_length /r. replace (_ + _ - _) with (mvp_base D kn target md k + b0) by lia.
     exact (mvp_copies_nth D kn target md k cmd b0 bc hk hcm hb). }
-  destruct (proj1 (mvp_copy_okb_spec D kn target md) hcopy k cmd hk hcm) as (hmono & _).
+  have hmono := mvp_key_consistent Σ0 kn target md wfΣ0 onI hsrc k cmd hk hcm.
   have hcont := copy_container Σ0 kn target md hsrc k cmd hk hcm.
   move: hcont => /andP [_ hbod].
   move: (proj1 (forallb_forall _ _) hbod bc (nth_error_In _ _ hb)) => /andP [/andP [_ hnp'] hcs].
   have hnd : forallb (fun c => nondep_fields 0 (List.rev c.(cstr_args))) bc.(ind_ctors).
   { apply forallb_forall. intros c hc. move: (proj1 (forallb_forall _ _) hcs c hc) => /andP [_ ?]. done. }
   have hnp : Sort.is_propositional bc.(ind_sort) = false by destruct (Sort.is_propositional _); [discriminate|reflexivity].
-  have ob := Alli_nth_error _ _ _ _ _ _ (onInductives (@copy_onI cf gc _ mvp_pst gcc Σ0 wfΣ0 k cmd hcm hmono)) hb.
+  have ob := Alli_nth_error _ _ _ _ _ _ (onInductives (@copy_onI cf gc _ mvp_pst gcc Σ0 wfΣ0 k cmd hcm)) hb.
   apply (nested_mvp_body_check_of Σ kn target md.(ind_universes) (mvp_params md) _ _ r _ mvp_compile_targetb_true hr).
   - apply (nested_declaration_arity_typed Σ wfΣ0); [|exact (copy_body_sort_wf Σ0 kn target md wfΣ0 hsrc k cmd hk hcm hmono b0 bc hb)].
     cbn. rewrite !app_nil_r. exact mvp_params_wf_ext.
@@ -290,11 +312,15 @@ Proof.
     destruct (nth_error bc.(ind_ctors) j) as [c'|] eqn:hc; [|discriminate]. injection hj as <-.
     exact (mvp_copy_ncc_typed Σ0 kn target md wfΣ0 hud fkn ftg onI hsrc hblk hpa hord hcopy k cmd b0 bc j c' hk hcm hb hc).
   - have e : map (fun ctor => nested_constructor_universes ctor.2) (map (mvp_copy_constructor D kn target md k.1.1 cmd k) bc.(ind_ctors)) =
-      ind_cunivs ob.
-    { rewrite (on_ind_body_cunivs _ _ _ _ _ ob hnd) map_map. apply map_ext. intros c. apply mvp_fields_universes_rev. }
+      map (map (subst_instance k.1.2)) (ind_cunivs ob).
+    { rewrite (on_ind_body_cunivs _ _ _ _ _ ob hnd) !map_map. apply map_ext. intros c.
+      rewrite /mvp_copy_constructor /= mvp_fields_universes_rev /mvp_inst_sorts !map_map. reflexivity. }
     cbn [mvp_copy_body nbv_constructors nbv_sort nbv_elimination]. rewrite e.
-    apply (mvp_check_ind_sorts _ Σ _ _ _ _ _ _ _ hnp (mono_constraints_subset Σ0 _) (ind_sorts ob)).
-  - exact (ind_relevance_compat ob).
+    have wk : wf_ext_wk (Σ0, cmd.(ind_universes)).
+    { split; [exact wfΣ0|]. exact (weaken_lookup_on_global_env' _ _ _ wfΣ0 (declared_minductive_to_gen (wfΣ := wfΣ0) (copy_declared Σ0 k cmd hcm))). }
+    exact (mvp_check_ind_sorts_inst Σ0 _ _ k.1.2 _ _ _ _ _ _ _ wk hmono hnp (ind_sorts ob)).
+  - have hr' := ind_relevance_compat ob. cbn [mvp_copy_body nbv_sort nbv_relevance].
+    move: hr'. now destruct (ind_sort bc).
 Qed.
 Lemma mvp_bodies_check : Alli (nested_body_check Σ kn target mt o (mvp_params md)) 0
   (mvp_originals D kn target md ++ mvp_copies D kn target md).

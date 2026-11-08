@@ -21,12 +21,12 @@ Set Default Goal Selector "!".
 (** The checked container arguments of [mvp_args_okb] (stated against the
     source block) are direct occurrences of the compiled target at its own
     parameters (stated against the compiled block). *)
-Lemma mvp_arg_ok_compiled Σ kn target md a p : kn <> target ->
-  mvp_arg_ok target md a p -> p.(decl_body) = None ->
+Lemma mvp_arg_ok_compiled Σ kn target md ui a p : kn <> target ->
+  mvp_arg_ok target md ui a p -> p.(decl_body) = None ->
   exists j body, a = tInd (mkInd target j) (Instance.of_level_instance (abstract_instance (mvp_compile Σ kn target md).(ind_universes)))
       (mvp_params_at (mvp_compile Σ kn target md).(ind_npars) 0) /\
     nth_error (mvp_compile Σ kn target md).(ind_bodies) j = Some body /\
-    p.(decl_type) = tSort body.(ind_sort) /\ p.(decl_body) = None.
+    subst_instance ui p.(decl_type) = tSort body.(ind_sort) /\ p.(decl_body) = None.
 Proof.
   intros ne (j & b & -> & hb & ht) hp.
   eexists j, _. split; [|split; [exact (mvp_compile_original_body Σ kn target md j b hb)|split; [exact ht|exact hp]]].
@@ -60,9 +60,9 @@ Let g := genv_of Σ.(declarations).
 Let w := subst_instance_valuation u v.
 
 (** A direct occurrence of target body [j] at its parameters. *)
-Definition mvp_target_arg (a : term) (p : context_decl) : Prop :=
+Definition mvp_target_arg (ui : Instance.t) (a : term) (p : context_decl) : Prop :=
   exists j body, a = tInd (mkInd kt j) (abstract_instance mt.(ind_universes)) (container_args mt.(ind_npars) 0) /\
-    nth_error mt.(ind_bodies) j = Some body /\ p.(decl_type) = tSort body.(ind_sort) /\ p.(decl_body) = None.
+    nth_error mt.(ind_bodies) j = Some body /\ subst_instance ui p.(decl_type) = tSort body.(ind_sort) /\ p.(decl_body) = None.
 
 Lemma mvp_target_arg_small Bs j body : #|Bs| = mt.(ind_npars) -> pars_fit g mt w Bs ->
   nth_error mt.(ind_bodies) j = Some body ->
@@ -80,23 +80,25 @@ Proof.
   apply (block_args_interp Σ kt mt (fun _ => true) shape u v (penv g w mt Bs) Bs 0 hl). intros i. reflexivity.
 Qed.
 
-Lemma mvp_target_args_tsat Bs args ps γ : #|Bs| = mt.(ind_npars) -> pars_fit g mt w Bs ->
-  Forall2 mvp_target_arg args ps -> tsat g w ps γ (map (interp g w (penv g w mt Bs)) args).
+Lemma mvp_target_args_tsat ui (cu : closedu_instance 0 ui) Bs args ps γ : #|Bs| = mt.(ind_npars) -> pars_fit g mt w Bs ->
+  Forall2 (mvp_target_arg ui) args ps -> tsat g (subst_instance_valuation ui v) ps γ (map (interp g w (penv g w mt Bs)) args).
 Proof.
   intros hl fit h. induction h as [|a p args ps (j & body & -> & found & hty & hb) _ IH] in γ |- *; [exact ttS|].
-  cbn. rw hb hty. split; [exact (mvp_target_arg_small Bs j body hl fit found)|exact (IH _)].
+  cbn. rw hb. split; [|exact (IH _)].
+  refine (transpS (fun X => _ ∈ X) (interp_closedu_instance g ui u v γ _ (genv_of_ok _) cu) _).
+  rw hty. exact (mvp_target_arg_small Bs j body hl fit found).
 Qed.
 
-Theorem mvp_container_pars_fit cmd args Bs :
+Theorem mvp_container_pars_fit ui (cu : closedu_instance 0 ui) cmd args Bs :
   #|cmd.(ind_params)| = cmd.(ind_npars) ->
-  Forall2 mvp_target_arg args (List.rev cmd.(ind_params)) ->
+  Forall2 (mvp_target_arg ui) args (List.rev cmd.(ind_params)) ->
   #|Bs| = mt.(ind_npars) -> pars_fit g mt w Bs ->
-  pars_fit g cmd w (map (interp g w (penv g w mt Bs)) args).
+  pars_fit g cmd (subst_instance_valuation ui v) (map (interp g w (penv g w mt Bs)) args).
 Proof.
   intros hn hargs hl fit. have hlen := Forall2_length hargs. rw List.length_rev in hlen.
   split.
   - rw length_map hlen hn Nat.leb_refl. exact ttS.
-  - rw firstn_all2; [rw length_map; lia|]. exact (mvp_target_args_tsat Bs args _ junk hl fit hargs).
+  - rw firstn_all2; [rw length_map; lia|]. exact (mvp_target_args_tsat ui cu Bs args _ junk hl fit hargs).
 Qed.
 End ParsFit.
 
@@ -108,22 +110,22 @@ Theorem mvp_copy_pars_fit {cf : checker_flags} (Σ : global_env) (wellformed : w
   (declared : declared_minductive Σ target (mvp_compile Σ.(declarations) kn target md))
   φ u (instance : consistent_instance_ext (Σ,φ) md.(ind_universes) u)
   v (valid : satisfies v (global_ext_constraints (Σ,φ)))
-  (k : mvp_key) cmd Bs :
+  (k : mvp_key) cmd Bs : closedu_instance 0 k.1.2 ->
   #|cmd.(ind_params)| = cmd.(ind_npars) -> forallb is_assumption cmd.(ind_params) ->
   mvp_args_okb target md k cmd = true ->
   #|Bs| = #|md.(ind_params)| ->
   pars_fit (genv_of Σ.(declarations)) (mvp_compile Σ.(declarations) kn target md) (subst_instance_valuation u v) Bs ->
-  pars_fit (genv_of Σ.(declarations)) cmd (subst_instance_valuation u v)
+  pars_fit (genv_of Σ.(declarations)) cmd (subst_instance_valuation k.1.2 v)
     (map (interp (genv_of Σ.(declarations)) (subst_instance_valuation u v)
       (penv (genv_of Σ.(declarations)) (subst_instance_valuation u v) (mvp_compile Σ.(declarations) kn target md) Bs)) k.2).
 Proof.
-  intros hn hpa hargs hl fit.
-  apply (mvp_container_pars_fit Σ wellformed modeled target _ shape declared φ u instance v valid); [exact hn| |cbn; rw /mvp_params List.length_rev length_map; exact hl|exact fit].
+  intros cu hn hpa hargs hl fit.
+  apply (mvp_container_pars_fit Σ wellformed modeled target _ shape declared φ u instance v valid k.1.2 cu); [exact hn| |cbn; rw /mvp_params List.length_rev length_map; exact hl|exact fit].
   apply mvp_args_okb_spec in hargs.
   have hpa' : forall d, In d (List.rev cmd.(ind_params)) -> d.(decl_body) = None.
   { intros d hd. apply In_rev in hd. have := proj1 (forallb_forall _ _) hpa d hd. rw /is_assumption. by destruct (decl_body d). }
   induction hargs as [|a p args ps h _ IH]; constructor.
-  - exact (mvp_arg_ok_compiled Σ.(declarations) kn target md a p ne h (hpa' p (or_introl eq_refl))).
+  - exact (mvp_arg_ok_compiled Σ.(declarations) kn target md k.1.2 a p ne h (hpa' p (or_introl eq_refl))).
   - apply IH. intros d hd. exact (hpa' d (or_intror hd)).
 Qed.
 End ModelNestedMvpParsFit.

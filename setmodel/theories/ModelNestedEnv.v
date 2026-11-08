@@ -9,6 +9,7 @@ From MetaRocq.SetModel Require Import SetTheory SetLogic ModelSets ModelPCUICLem
 From MetaRocq.SetModel Require Import ModelSound ModelGlobal ModelInductive SupportedDec.
 From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMutualSyntax NestedMutualDeclarations NestedMvpCompile NestedMvpTarget NestedSupportedTarget ModelNestedGenv ModelNestedEnvCons.
 From MetaRocq.SetModel Require Import ModelGenericBlockRealization ModelNestedNewInd ModelTypedOccurrences ConsistencySpec.
+From MetaRocq.SetModel Require NestedMvpCtorTyping.
 
 (** ** Task 4: spine facts for the occurrence certificate *)
 
@@ -89,7 +90,9 @@ Qed.
     - [mvp_nested_block_checksb] (source shape, fields, copies, order, copy
       sorts, copy restriction: [mvp_block_checksb] of [ModelNestedStep.v]
       without the closedness conjunct of [mvp_source_okb]);
-    - [mvp_nested_transfer_okb] (monomorphic source, empty key instances:
+    - [mvp_nested_transfer_okb] (monomorphic source; since G2 the key
+      instances are arbitrary, their consistency is derived from typing by
+      [mvp_key_consistent] and their closedness is checked by [mvp_copy_okb]:
       [mvp_transfer_okb] of [ModelNestedSourceTransfer.v] without the
       occurrence certificate);
     - [closedu_mindb] of the source and of the compiled target and
@@ -128,12 +131,12 @@ Qed.
 
 (** [mvp_transfer_okb] without the occurrence certificate
     [mvp_occurrences_okb] (derived from typing by [mvp_occurrences_okb_typed]). *)
-Definition mvp_nested_transfer_okb (rest : global_declarations) kn tg (md : mutual_inductive_body) : bool :=
-  mvp_monomorphicb md && forallb (fun k => is_nil k.1.2) (mvp_keys rest kn tg md).
+Definition mvp_nested_transfer_okb (rest : global_declarations) (kn tg : kername) (md : mutual_inductive_body) : bool :=
+  mvp_monomorphicb md.
 
 Lemma mvp_transfer_okb_of rest kn tg md :
   mvp_occurrences_okb rest kn tg md -> mvp_nested_transfer_okb rest kn tg md -> mvp_transfer_okb rest kn tg md.
-Proof. rw /mvp_nested_transfer_okb /mvp_transfer_okb. move=> -> /andP [-> ->]. reflexivity. Qed.
+Proof. rw /mvp_nested_transfer_okb /mvp_transfer_okb. move=> -> ->. reflexivity. Qed.
 
 Definition mvp_nested_okb (rest : global_declarations) (kn : kername) (md : mutual_inductive_body) : bool :=
   let tg := mvp_target_name rest kn in
@@ -277,13 +280,18 @@ Proof.
   move: hb' => /andP [/andP [/andP [/andP [/andP [/andP [/andP [hsrc hblk] hpa] hfo] _] _] _] hcopy].
   have htr := mvp_transfer_okb_of rest kn _ md
     (mvp_occurrences_okb_typed univs retro rest kn md g wfr hfresh IH hud hon hfo) htr0.
+  have hkc : forall k cmd, In k (mvp_keys rest kn (mvp_target_name rest kn) md) -> mvp_container rest k = Some cmd ->
+      consistent_instance_ext (mk_global_env univs rest retro, md.(ind_universes)) cmd.(ind_universes) k.1.2.
+  { intros k cmd hk hcm.
+    exact (NestedMvpCtorTyping.mvp_key_consistent (mk_global_env univs rest retro) kn (mvp_target_name rest kn) md
+      wfr hon hsrc k cmd hk hcm). }
   destruct (nested_target_step univs retro rest kn md g wfr IH hud hfresh hon hb) as [wft modeled].
   have hnp : md.(ind_npars) = #|md.(ind_params)|.
   { rewrite -(onNpars hon). exact (assumptions_context_length _ hpa). }
   exact (nested_env_model_cons univs retro rest kn md g wft modeled (rm_ok _ _ IH) hfresh
     (fun sel => nested_compiled_target_block_shape _ _ _ _ _ sel
                   (mvp_compile_targetb rest kn (mvp_target_name rest kn) md hsrc))
-    htr hcopy hsrc hfo hbd hpn hpa hnp cls clt nop hblk hud clo IH).
+    htr hcopy hkc hsrc hfo hbd hpn hpa hnp cls clt nop hblk hud clo IH).
 Qed.
 
 (** B4: environment induction. *)

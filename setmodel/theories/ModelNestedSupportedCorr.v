@@ -12,9 +12,12 @@
     the parameter substitution, [interp_subst]/[interp_closed]) and derives
     the [block_realization] instances.
 
-    Scope: the occurrence is read at the same universe instance as the target
-    ([uc = ut]); this covers monomorphic blocks.  Specializing at a different
-    instance would additionally need [interp_subst_instance] on the fields.
+    Universes (G2): the occurrence instance [uc] of the container may differ
+    from the target's instance [ut]; the certificate then specializes the
+    container fields at [uc] ([subst_instance uc], [nested_field_certb]'s
+    [ui]), and the correspondence holds when [uc] is universe-closed
+    ([closedu_instance 0 uc]), so that reading it under [ut] does not change
+    it ([interp_subst_instance]).
     The specialization is checked by a decidable certificate
     [nested_copy_certb]; the semantic premise is that the container
     parameter values [As] are the interpretations of [args] in the target's
@@ -23,6 +26,7 @@
 From Stdlib Require Import ssreflect ssrbool Lia.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
+From MetaRocq.PCUIC Require PCUICUnivSubst.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICReflect PCUICUnivSubstitutionConv.
 From MetaRocq.SetModel Require Import SetTheory SetLogic SupportedNestedSpec NestedMutualDeclarations
  ModelNestedBlockRealization.
@@ -36,17 +40,17 @@ Include ModelNestedBlockRealization.ModelNestedBlockRealization Z C.
 Section Certificate.
 Context (kn : kername) (md : mutual_inductive_body) (selc : nat -> bool)
  (kt : kername) (mt : mutual_inductive_body) (selt : nat -> bool)
- (copies : list nat) (args : list term).
+ (copies : list nat) (args : list term) (ui : Instance.t).
 
 Definition nested_field_certb q (tc tt : term) : bool :=
  match classify_field kn selc (abstract_instance md.(ind_universes)) md.(ind_npars) q tc,
        classify_field kt selt (abstract_instance mt.(ind_universes)) mt.(ind_npars) q tt with
  | fk_rec b, fk_rec j => nth_error copies b == Some j
  | fk_pi _ s1 s2 X b, fk_pi _ s1' s2' X' j =>
-   (nth_error copies b == Some j) && (s1 == s1') && (s2 == s2') &&
-   wfm (fun _ => true) (q + md.(ind_npars)) X && (X' == subst (List.rev args) q X)
+   (nth_error copies b == Some j) && (subst_instance ui s1 == s1') && (subst_instance ui s2 == s2') &&
+   wfm (fun _ => true) (q + md.(ind_npars)) X && (X' == subst (List.rev args) q (subst_instance ui X))
  | fk_fixed, fk_fixed =>
-   wfm (fun _ => true) (q + md.(ind_npars)) tc && (tt == subst (List.rev args) q tc)
+   wfm (fun _ => true) (q + md.(ind_npars)) tc && (tt == subst (List.rev args) q (subst_instance ui tc))
  | _, _ => false
  end.
 Fixpoint nested_fields_certb q (Tc Tt : context) : bool :=
@@ -92,26 +96,43 @@ Context {cf : checker_flags} (Σ : global_env) (modeled : env_model Σ)
  kn md selc (shc : block_shape kn md selc) (declared_c : declared_minductive Σ kn md)
  kt mt selt (sht : block_shape kt mt selt) (declared_t : declared_minductive Σ kt mt)
  φ v (valid : satisfies v (global_ext_constraints (Σ,φ)))
- u (instc : consistent_instance_ext (Σ,φ) md.(ind_universes) u)
- (instt : consistent_instance_ext (Σ,φ) mt.(ind_universes) u)
+ uc (instc : consistent_instance_ext (Σ,φ) md.(ind_universes) uc)
+ ut (instt : consistent_instance_ext (Σ,φ) mt.(ind_universes) ut)
+ (closed_uc : closedu_instance 0 uc)
  (copies : list nat) (args : list term) (As Bs : list ZFSet).
 Let g := genv_of Σ.(declarations).
-Let w := subst_instance_valuation u v.
+Let wc := subst_instance_valuation uc v.
+Let wt := subst_instance_valuation ut v.
+
+(** A universe-closed instance reads the same under every outer instance. *)
+Lemma closedu_instance_vagree : vagree (subst_instance_valuation uc wt) wc.
+Proof.
+ exact (vagree_closedu_instance uc ut v closed_uc).
+Qed.
+
+Lemma closedu_instance_lvl s : lvl wt (subst_instance uc s) = lvl wc s.
+Proof.
+ unfold lvl. rw (subst_instance_sort_val uc s wt (subst_instance_valuation uc wt)) //.
+ now rw (to_csort_agree _ _ s closedu_instance_vagree).
+Qed.
 
 (** The container parameters are the occurrence arguments, read in the
     target's parameter environment. *)
 Definition nested_copy_parameters : SProp :=
  forall i, i < md.(ind_npars) ->
-   penv g w md As i ≡ interp g w (penv g w mt Bs) (nth i (List.rev args) (tRel 0)).
+   penv g wc md As i ≡ interp g wt (penv g wt mt Bs) (nth i (List.rev args) (tRel 0)).
 
 Context (hlen : #|args| = md.(ind_npars)) (hpars : nested_copy_parameters).
 
 (** Fixed fields: interpretation commutes with the parameter substitution. *)
 Lemma nested_fixed_field_corr q tc : wfm (fun _ => true) (q + md.(ind_npars)) tc ->
- interp g w (block_env Σ md u v As q) tc ≡ interp g w (block_env Σ mt u v Bs q) (subst (List.rev args) q tc).
+ interp g wc (block_env Σ md uc v As q) tc ≡
+ interp g wt (block_env Σ mt ut v Bs q) (subst (List.rev args) q (subst_instance uc tc)).
 Proof.
- intros closed. apply sym. refine (trans (interp_subst g w _ _ _ _) _).
- apply (interp_closed g w (q + md.(ind_npars)) tc _ _ (fun _ => true) closed).
+ intros closed. apply sym. refine (trans (interp_subst g wt _ _ _ _) _).
+ refine (trans (interp_subst_instance g wt uc tc _ (genv_of_ok _)) _).
+ refine (trans (interp_agree g _ wc tc _ (genv_of_ok _) closedu_instance_vagree) _).
+ apply (interp_closed g wc (q + md.(ind_npars)) tc _ _ (fun _ => true) closed).
  intros n0 hn. unfold subst_env, block_env.
  destruct (Nat.ltb_spec n0 q) as [lt|ge]; [reflexivity|].
  destruct (Nat.ltb_spec (n0 - q) #|List.rev args|) as [lt2|ge2];
@@ -122,8 +143,8 @@ Proof.
 Qed.
 
 Lemma nested_field_corr_of_cert q tc tt :
- nested_field_certb kn md selc kt mt selt copies args q tc tt = true ->
- field_corr Σ kn md selc kt mt selt v u u copies As Bs q tc tt.
+ nested_field_certb kn md selc kt mt selt copies args uc q tc tt = true ->
+ field_corr Σ kn md selc kt mt selt v uc ut copies As Bs q tc tt.
 Proof.
  unfold nested_field_certb, field_corr.
  destruct (classify_field kn selc _ _ q tc) as [b|na s1 s2 X b|];
@@ -131,43 +152,43 @@ Proof.
  - destruct (eqb_spec (nth_error copies b) (Some j)) as [e|]; [|discriminate]. intros _.
    unfold copy_rel. rw e. now rw Nat.eqb_refl.
  - destruct (eqb_spec (nth_error copies b) (Some j)) as [e|]; [|discriminate].
-   destruct (eqb_spec s1 s1') as [e1|]; [|discriminate].
-   destruct (eqb_spec s2 s2') as [e2|]; [|discriminate].
-   destruct (eqb_spec X' (subst (List.rev args) q X)) as [eX|]; [|rw andb_false_r; discriminate].
+   destruct (eqb_spec (subst_instance uc s1) s1') as [e1|]; [|discriminate].
+   destruct (eqb_spec (subst_instance uc s2) s2') as [e2|]; [|discriminate].
+   destruct (eqb_spec X' (subst (List.rev args) q (subst_instance uc X))) as [eX|]; [|rw andb_false_r; discriminate].
    cbn. rw andb_true_r. intro closed.
    subst s1' s2' X'. split; [|split].
    + unfold copy_rel. rw e. now rw Nat.eqb_refl.
-   + reflexivity.
+   + rw -PCUICUnivSubst.product_subst_instance closedu_instance_lvl. reflexivity.
    + exact (nested_fixed_field_corr q X closed).
- - destruct (eqb_spec tt (subst (List.rev args) q tc)) as [e|]; [|rw andb_false_r; discriminate].
+ - destruct (eqb_spec tt (subst (List.rev args) q (subst_instance uc tc))) as [e|]; [|rw andb_false_r; discriminate].
    rw andb_true_r. intro closed. subst tt. exact (nested_fixed_field_corr q tc closed).
 Qed.
 
 Lemma nested_fields_corr_of_cert Tc Tt q :
- nested_fields_certb kn md selc kt mt selt copies args q Tc Tt = true ->
- fields_corr Σ kn md selc kt mt selt v u u copies As Bs q Tc Tt.
+ nested_fields_certb kn md selc kt mt selt copies args uc q Tc Tt = true ->
+ fields_corr Σ kn md selc kt mt selt v uc ut copies As Bs q Tc Tt.
 Proof.
  induction Tc as [|c Tc IH] in Tt, q |- *; destruct Tt as [|t Tt]; cbn; try discriminate; [intros; exact ttS|].
- destruct (nested_field_certb kn md selc kt mt selt copies args q _ _) eqn:hf; [|discriminate]. cbn. intro hr.
+ destruct (nested_field_certb kn md selc kt mt selt copies args uc q _ _) eqn:hf; [|discriminate]. cbn. intro hr.
  split; [exact (nested_field_corr_of_cert _ _ _ hf)|exact (IH Tt (S q) hr)].
 Qed.
 
 Lemma nested_ctors_corr_of_cert Cc Ct :
- nested_ctors_certb kn md selc kt mt selt copies args Cc Ct = true ->
- ctors_corr Σ kn md selc kt mt selt v u u copies As Bs Cc Ct.
+ nested_ctors_certb kn md selc kt mt selt copies args uc Cc Ct = true ->
+ ctors_corr Σ kn md selc kt mt selt v uc ut copies As Bs Cc Ct.
 Proof.
  induction Cc as [|c Cc IH] in Ct |- *; destruct Ct as [|t Ct]; cbn; try discriminate; [intros; exact ttS|].
- destruct (nested_fields_certb kn md selc kt mt selt copies args 0 _ _) eqn:hf; [|discriminate]. cbn. intro hr.
+ destruct (nested_fields_certb kn md selc kt mt selt copies args uc 0 _ _) eqn:hf; [|discriminate]. cbn. intro hr.
  split; [exact (nested_fields_corr_of_cert _ _ _ hf)|exact (IH Ct hr)].
 Qed.
 
 (** The M5 certificate from the decidable specialization certificate. *)
 Theorem nested_compiled_blocks_corr :
- nested_copy_certb kn md selc kt mt selt copies args = true ->
- blocks_corr Σ kn md selc kt mt selt v u u copies As Bs.
+ nested_copy_certb kn md selc kt mt selt copies args uc = true ->
+ blocks_corr Σ kn md selc kt mt selt v uc ut copies As Bs.
 Proof.
  intros cert b j found.
- have hb := nested_copies_certb_nth kn md selc kt mt selt copies args 0 copies cert b j found.
+ have hb := nested_copies_certb_nth kn md selc kt mt selt copies args uc 0 copies cert b j found.
  cbn in hb. unfold nested_body_certb in hb.
  destruct (selc b); [|discriminate]. destruct (selt j); [|discriminate]. cbn in hb |- *.
  destruct (nth_error md.(ind_bodies) b), (nth_error mt.(ind_bodies) j); try discriminate.
@@ -177,23 +198,23 @@ Qed.
 (** Each copy of the compiled target denotes the original container read at
     the occurrence arguments. *)
 Theorem nested_compiled_block_realization b j :
- nested_copy_certb kn md selc kt mt selt copies args = true ->
- #|As| = md.(ind_npars) -> pars_fit g md w As ->
- #|Bs| = mt.(ind_npars) -> pars_fit g mt w Bs ->
+ nested_copy_certb kn md selc kt mt selt copies args uc = true ->
+ #|As| = md.(ind_npars) -> pars_fit g md wc As ->
+ #|Bs| = mt.(ind_npars) -> pars_fit g mt wt Bs ->
  nth_error copies b = Some j ->
- block_original Σ kt j u v Bs ≡ block_original Σ kn b u v As.
+ block_original Σ kt j ut v Bs ≡ block_original Σ kn b uc v As.
 Proof.
  intros cert. exact (block_realization Σ modeled kn md selc shc declared_c kt mt selt sht declared_t
-   φ v valid u instc u instt copies As Bs b j (nested_compiled_blocks_corr cert)).
+   φ v valid uc instc ut instt copies As Bs b j (nested_compiled_blocks_corr cert)).
 Qed.
 End Correspondence.
 
 (** Assumption parameters: the parameter values read off the occurrence
     arguments satisfy [nested_copy_parameters]. *)
-Lemma nested_copy_parameters_of_args {cf : checker_flags} (Σ : global_env) md mt u v
+Lemma nested_copy_parameters_of_args {cf : checker_flags} (Σ : global_env) md mt uc u v
  (args : list term) (Bs : list ZFSet) :
  PCUICLiftSubst.assumption_context md.(ind_params) -> #|md.(ind_params)| = md.(ind_npars) -> #|args| = md.(ind_npars) ->
- nested_copy_parameters Σ md mt v u args
+ nested_copy_parameters Σ md mt v uc u args
    (map (interp (genv_of Σ.(declarations)) (subst_instance_valuation u v)
      (penv (genv_of Σ.(declarations)) (subst_instance_valuation u v) mt Bs)) args) Bs.
 Proof.

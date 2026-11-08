@@ -636,6 +636,24 @@ Lemma interp_subst_instance g v u t γ :
   interp g v γ (subst_instance u t) ≡ interp g (subst_instance_valuation u v) γ t.
 Proof. intros hg. destruct (interp_subst_instance_box g v u t hg) as [h]. apply h. Qed.
 
+(** A universe-closed instance reads the same under every outer instance. *)
+Lemma vagree_closedu_instance ui u v : closedu_instance 0 ui ->
+  vagree (subst_instance_valuation ui (subst_instance_valuation u v)) (subst_instance_valuation ui v).
+Proof.
+  intros hc. split; [reflexivity|]. intros n. cbn.
+  rewrite -subst_instance_universe_val'. f_equal.
+  destruct (nth_in_or_default n ui Universe.zero) as [hin| ->].
+  - apply closedu_subst_instance_universe. move/forallb_forall: hc. now apply.
+  - apply closedu_subst_instance_universe. reflexivity.
+Qed.
+
+Lemma interp_closedu_instance g ui u v γ t : genv_ok g -> closedu_instance 0 ui ->
+  interp g (subst_instance_valuation u v) γ (subst_instance ui t) ≡ interp g (subst_instance_valuation ui v) γ t.
+Proof.
+  intros hg hc. refine (trans (interp_subst_instance g _ ui t γ hg) _).
+  exact (interp_agree g _ _ t γ hg (vagree_closedu_instance ui u v hc)).
+Qed.
+
 (** ** Terms of the fragment
 
     [wfm P k t]: [t] is built from the nodes the interpretation covers, its
