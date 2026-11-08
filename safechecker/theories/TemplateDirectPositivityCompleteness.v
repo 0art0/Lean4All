@@ -65,7 +65,7 @@ Proof.
      then o_ret true else match direct_positivity_reduct declarations (trans t) with
      | Some next => o_rec (positive_argument_request next) o_ret | None => o_ret false end) true).
   { destruct (direct_positive_occurrence kn (abstract_ind_instance md) (map ind_realargs md.(ind_bodies)) (trans t)); [constructor|].
-    rw (direct_positivity_step_trans wfΣ view _ _ _ step _ typed).
+    rw (direct_positivity_step_trans wfΣ hInj hNorm view _ _ _ step _ typed).
     eapply returns_call; [exact accepted|constructor]. }
   destruct (trans t) eqn:erased; try (apply orec_returns_graph; exact fallback).
   destruct (template_trans_product_inv _ _ _ _ erased) as [sa [sb [A [B [[shape left] right]]]]].

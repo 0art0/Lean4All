@@ -3031,7 +3031,7 @@ note 58. Not yet done; the nested root is outside the four final roots.
 Recorded 2026-11-08: the decision above stands (sort squeeze lemma, rule of
 note 58 kept). No change of rule or assumption.
 
-## 60. The elaboration of note 46 (1) is unsound at beta redex heads (STOP, 2026-11-08)
+## 60. The elaboration of note 46 (1) is unsound at beta redex heads (STOP, 2026-11-08; RULED (a), 2026-11-08)
 
 Done before the stop: `template_backend_cumul_complete`
 (`TemplateConversionSplitInferred.v`): if the inferred type `X` raises to
@@ -3092,7 +3092,17 @@ Nothing of step 2 (wiring `direct_check` to `template_backend_cumul`) is
 applied: its shape (what `direct_check` returns and how inference builds
 contexts from elaborations) depends on this choice.
 
-## 61. Untyped nested positivity reflection is false at inner lifts (STOP, 2026-11-08)
+RULED (2026-11-08), user's wording: "go with 60 (a) and 61 (A)". Option (a):
+at a beta redex head the Cumul check is bidirectional, checking the argument
+against the domain and then the body against the lifted expected type under
+the redex variable, falling back to eta expansion when that fails; lambdas
+and lets push under; rigid heads eta expand (or use `cumul_conv` when the
+types are chained, a strengthening of `template_cumul_step_complete`).
+Completeness rests on a PCUIC interpolation lemma along the redex, the
+analogue of the eta free elaboration of note 48, and the elaboration returns
+its input on translations (note 46).
+
+## 61. Untyped nested positivity reflection is false at inner lifts (STOP, 2026-11-08; RULED (A), 2026-11-08)
 
 `nested_positivity_reduct_reflect` (`TemplateNestedPositivityReductionReflection.v`)
 and the field interpretation fixpoints built on it
@@ -3131,3 +3141,9 @@ needs a typed marker environment that does not exist yet.
 (C) Keep the spec and the untyped statements, restricting the reflection to
 terms obtained from typed sources by the abstraction, with a simulation of
 their steps; heavier than (B).
+
+RULED (2026-11-08), user's wording: "go with 60 (a) and 61 (A)". Option (A):
+`positivity_step` (`PCUICPositivityReduction.v`) gets steps that drop a lift
+at an elimination position (application head, case scrutinee, projection
+argument, recursive fixpoint argument), and the reflections return a
+`positivity_reduction` instead of a single step.

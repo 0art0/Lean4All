@@ -81,6 +81,10 @@ Proof.
       [pose proof (mkApps_cons_isApp (tFix mfix idx) a suffix) as h
       |pose proof (mkApps_cons_isApp (tFix mfix idx) p0 (pre ++ a :: suffix)) as h];
       destruct (mkApps _ _); try exact I; discriminate h.
+  - destruct pre as [|p0 pre]; cbn [app];
+      [pose proof (mkApps_cons_isApp (tFix mfix idx) a suffix) as h
+      |pose proof (mkApps_cons_isApp (tFix mfix idx) p0 (pre ++ a :: suffix)) as h];
+      destruct (mkApps _ _); try exact I; discriminate h.
 Qed.
 
 Lemma let_step_inv na sB b B t T v :
@@ -109,6 +113,10 @@ Proof.
   - eapply pos_proj; eassumption.
   - eapply pos_fix; eassumption.
   - eapply pos_fix_arg; eassumption.
+  - apply pos_up_app.
+  - eapply pos_up_case; eassumption.
+  - apply pos_up_proj.
+  - eapply pos_up_fix_arg; eassumption.
   - eapply pos_step_app; eassumption.
   - eapply pos_step_case; eassumption.
   - eapply pos_step_proj; eassumption.
@@ -121,3 +129,19 @@ Proof.
   - apply pos_red_refl.
   - eapply pos_red_step; [exact (positivity_step_context Σ Γ Γ' _ _ p)|exact IHX].
 Qed.
+
+(** Whether a step only drops a lift at an elimination position
+    (TO_REVIEW note 61). Erasure forgets lifts, so such a step is silent on
+    the Template side, and every other step is simulated by a Template step. *)
+Fixpoint positivity_drop {Σ Γ t u} (step : positivity_step Σ Γ t u) : bool :=
+  match step with
+  | pos_up_app _ _ _ _ _ _ _ _ _ => true
+  | pos_up_case _ _ _ _ _ _ _ _ _ _ => true
+  | pos_up_proj _ _ _ _ _ _ _ => true
+  | pos_up_fix_arg _ _ _ _ _ _ _ _ _ _ _ _ _ _ => true
+  | pos_fix_arg _ _ _ _ _ _ _ _ _ _ _ inner => positivity_drop inner
+  | pos_step_app _ _ _ _ _ _ _ _ _ inner => positivity_drop inner
+  | pos_step_case _ _ _ _ _ _ _ _ _ inner => positivity_drop inner
+  | pos_step_proj _ _ _ _ _ _ inner => positivity_drop inner
+  | _ => false
+  end.

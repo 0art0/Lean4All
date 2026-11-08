@@ -39,7 +39,15 @@
     checker that computes one reduct decide it: declarations are found by
     [lookup_env], so a name unfolds to one body, and a step inside the head
     of an application is not taken when that head is a fixpoint's spine,
-    whose steps are the fixpoint rules on the whole spine. *)
+    whose steps are the fixpoint rules on the whole spine.
+
+    A lift at an elimination position (the head of an application, the
+    scrutinee of a match on a relevant inductive, the argument of a
+    projection, the recursive argument of a fixpoint) is dropped by a step of
+    its own (TO_REVIEW note 61). No well typed term has such a lift, so the
+    criterion is unchanged on typed declarations; the steps let a checker
+    that reduces the erasure of a term, which has no lifts, be reflected on
+    terms that are not typed, such as nested container field instances. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases PCUICCumulativitySpec.
@@ -124,6 +132,25 @@ Inductive positivity_step (Γ : context) : term -> term -> Type :=
       (mkApps (tFix mfix idx)
         (pre ++ mk_app_annot a.(aa_name) a.(aa_sdom) a.(aa_scod)
           a.(aa_dom) a.(aa_cod) a' :: suffix))
+| pos_up_app na sA sB A B s s' f a :
+    positivity_step Γ
+      (tApp na sA sB A B (tUp s s' f) a) (tApp na sA sB A B f a)
+| pos_up_case ci p s s' c brs mdecl idecl :
+    lookup_inductive Σ ci.(ci_ind) = Some (mdecl, idecl) ->
+    idecl.(ind_relevance) = Relevant ->
+    positivity_step Γ (tCase ci p (tUp s s' c) brs) (tCase ci p c brs)
+| pos_up_proj p u pars s0 s s' c :
+    positivity_step Γ (tProj p u pars s0 (tUp s s' c)) (tProj p u pars s0 c)
+| pos_up_fix_arg mfix idx pre a suffix s s' x narg fn :
+    fix_recursive_relevance mfix idx = Some Relevant ->
+    unfold_fix mfix idx = Some (narg, fn) ->
+    #|pre| = narg ->
+    a.(aa_arg) = tUp s s' x ->
+    positivity_step Γ
+      (mkApps (tFix mfix idx) (pre ++ a :: suffix))
+      (mkApps (tFix mfix idx)
+        (pre ++ mk_app_annot a.(aa_name) a.(aa_sdom) a.(aa_scod)
+          a.(aa_dom) a.(aa_cod) x :: suffix))
 | pos_step_app na sA sB A B f f' a :
     fix_spine f = false ->
     positivity_step Γ f f' ->

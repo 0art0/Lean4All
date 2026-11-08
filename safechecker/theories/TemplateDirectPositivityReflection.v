@@ -232,7 +232,7 @@ Theorem direct_positivity_reduct_sound Γ t T raw
   ∥ ∑ result, positivity_step Σ Γ t result * (trans result = raw) ∥.
 Proof.
   destruct (direct_positive_progress t Γ T raw typed unlifted reduces) as [[result step]].
-  pose proof (direct_positivity_step_trans wfΣ view _ _ _ step _ typed) as simulated.
+  pose proof (direct_positivity_step_trans wfΣ hInj hNorm view _ _ _ step _ typed) as simulated.
   rw reduces in simulated. injection simulated as same.
   apply sq. exists result. split; [exact step|symmetry; exact same].
 Qed.

@@ -106,10 +106,13 @@ Proof.
   destruct prim as [tag value]. destruct value; reflexivity.
 Qed.
 
-(** No positivity step starts at a spine headed by a lift. *)
-Lemma positivity_step_unlifted {Σ Γ t u} : positivity_step Σ Γ t u -> spine_unlifted t.
+(** No positivity step other than a lift drop (TO_REVIEW note 61) starts at a
+    spine headed by a lift. *)
+Lemma positivity_step_unlifted {Σ Γ t u} (step : positivity_step Σ Γ t u) :
+  positivity_drop step = false -> spine_unlifted t.
 Proof.
-  induction 1; try (rw spine_unlifted_app; assumption);
+  induction step; cbn [positivity_drop]; intro real; try discriminate real;
+    try (rw spine_unlifted_app; now apply IHstep);
     try (apply spine_unlifted_mkApps; reflexivity || exact I);
     try (unfold spine_unlifted; cbn; exact I).
 Qed.
@@ -147,13 +150,13 @@ Proof.
 Qed.
 
 Lemma direct_positivity_step_app declarations Γ Σ na sA sB A B f f' a :
-  fix_spine f = false -> positivity_step Σ Γ f f' ->
+  fix_spine f = false -> forall step : positivity_step Σ Γ f f', positivity_drop step = false ->
   direct_positivity_reduct declarations (trans f) = Some (trans f') ->
   direct_positivity_reduct declarations (trans (tApp na sA sB A B f a)) =
     Some (trans (tApp na sA sB A B f' a)).
 Proof.
-  intros nonfix step reduced. cbn [trans].
-  pose proof (unlifted := positivity_step_unlifted step).
+  intros nonfix step real reduced. cbn [trans].
+  pose proof (unlifted := positivity_step_unlifted step real).
   rw direct_positivity_reduct_app; [| |now rw reduced].
   - now rw direct_positivity_fix_head_trans.
   - pose proof (direct_positivity_trans_nonempty f) as nonempty.
@@ -289,6 +292,7 @@ Qed.
 
 Section StepErasure.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+  (hInj : Property1 Σ) (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ)
   {declarations : Ast.Env.global_declarations} (view : template_positivity_view Σ declarations).
 
 Theorem direct_positivity_step_trans Γ t u (step : positivity_step Σ Γ t u) :
@@ -330,8 +334,19 @@ Proof.
     { rw -e1 (nth_error_app_ge pre (a :: suffix) #|pre| ltac:(lia)) Nat.sub_diag. reflexivity. }
     destruct (positivity_spine_argument _ _ _ _ _ _ typed selected) as [argument sorted].
     exact (IHstep _ argument).
-  - eapply direct_positivity_step_app; [exact e|exact step|].
-    exact (IHstep _ (annotated_app_head typed)).
+  - exfalso. exact (typed_up_product wfΣ hInj hNorm (annotated_app_head typed)).
+  - exfalso. destruct (ComputationalSoundness.annotated_case_parts typed)
+      as [ps [md [id [d [hp [hc rest]]]]]].
+    exact (typed_up_inductive wfΣ hInj hNorm hc).
+  - exfalso. destruct (annotated_projection_inversion typed)
+      as [md [id [cd [pd [declared [consistent [scrutinee rest]]]]]]].
+    exact (typed_up_inductive wfΣ hInj hNorm scrutinee).
+  - exfalso. pose proof (positivity_step_typed_real wfΣ hInj hNorm _ _ _
+      (pos_up_fix_arg Σ Γ mfix idx pre a suffix s s' x narg fn e e0 e1 e2) _ typed) as real.
+    discriminate real.
+  - eapply (direct_positivity_step_app declarations Γ Σ na sA sB A B f f' a e step).
+    + exact (positivity_step_typed_real wfΣ hInj hNorm _ _ _ step _ (annotated_app_head typed)).
+    + exact (IHstep _ (annotated_app_head typed)).
   - assert (declared : declared_inductive Σ ci.(ci_ind) mdecl idecl).
     { apply declared_inductive_from_gen. exact (lookup_inductive_declared _ _ _ _ e). }
     destruct (template_positivity_eliminable _ _ view _ _ _ declared

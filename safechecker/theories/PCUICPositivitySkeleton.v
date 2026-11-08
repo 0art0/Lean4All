@@ -577,15 +577,6 @@ Qed.
 
 Definition is_up (t : term) : bool := match t with tUp _ _ _ => true | _ => false end.
 
-(** A lift never steps, and neither does a spine headed by one. *)
-Lemma positivity_step_head_not_up Σ Γ t u :
-  positivity_step Σ Γ t u -> is_up (fst (decompose_app t)) = false.
-Proof.
-  induction 1; try reflexivity.
-  1-2: unfold decompose_app; rw decompose_app_rec_mkApps; reflexivity.
-  unfold decompose_app; cbn [decompose_app_rec]. rw fst_decompose_app_rec. exact IHX.
-Qed.
-
 Lemma lift_erasure_fix_spine t t' :
   lift_erasure t t' -> is_up (fst (decompose_app t)) = false -> fix_spine t' = fix_spine t.
 Proof.
@@ -831,27 +822,31 @@ Qed.
 Section Simulation.
 Context (Σ : global_env_ext).
 
-(** A step of the side with more lifts is matched by a step of the side with
-    fewer, to reducts that are again related. The stepping side is never a
-    lift, so the other side has the same head; a spine whose head is a lift
-    does not step either, so whether a head is a fixpoint's spine is read
+(** A step of the side with more lifts is matched by at most one step of
+    the side with fewer, to reducts that are again related. A step that only
+    drops a lift the other side has already dropped is matched by no step.
+    When a step is matched, whether the head is a fixpoint's spine is read
     alike on both sides. *)
+Ltac spine := first [reflexivity|apply lift_erasure_fix_spine; [eassumption|]];
+  first [reflexivity|unfold decompose_app; rw decompose_app_rec_mkApps; reflexivity].
+
 Theorem lift_erasure_step_simulation Γ Γ' t u t' :
   positivity_step Σ Γ t u -> lift_erasure t t' ->
-  ∑ u', positivity_step Σ Γ' t' u' × lift_erasure u u'.
+  lift_erasure u t' +
+  ∑ u', (positivity_step Σ Γ' t' u' × lift_erasure u u') × (fix_spine t' = fix_spine t).
 Proof.
   intros st. induction st in t' |- *; intros hle.
   - destruct (lift_erasure_app_inv _ _ _ _ _ _ _ _ hle) as [na1 [sA1 [sB1 [A1 [B1 [f1 [a1 [-> [hf ha]]]]]]]]].
     destruct (lift_erasure_lambda_inv _ _ _ _ _ _ _ hf) as [sA2 [sB2 [A2 [B2 [b2 [-> hb]]]]]].
-    eexists. split; [apply pos_beta|]. apply lift_erasure_subst; [|exact hb]. now repeat constructor.
+    right. eexists. split; [|spine]. split; [apply pos_beta|]. apply lift_erasure_subst; [|exact hb]. now repeat constructor.
   - destruct (lift_erasure_letin_inv _ _ _ _ _ _ _ hle) as [s1 [b1 [A1 [t1 [T1 [-> [hb ht]]]]]]].
-    eexists. split; [apply pos_zeta|]. apply lift_erasure_subst; [|exact ht]. now repeat constructor.
-  - rw (lift_erasure_const_inv _ _ _ hle). eexists. split; [eapply pos_delta; eassumption|].
+    right. eexists. split; [|spine]. split; [apply pos_zeta|]. apply lift_erasure_subst; [|exact ht]. now repeat constructor.
+  - rw (lift_erasure_const_inv _ _ _ hle). right. eexists. split; [|spine]. split; [eapply pos_delta; eassumption|].
     apply lift_erasure_refl.
   - destruct (lift_erasure_case_inv _ _ _ _ _ hle) as [p1 [c1 [brs1 [-> [hu [hpars [_ [_ [hc hbrs]]]]]]]]].
     destruct (lift_erasure_construct_inv _ _ _ _ _ hc) as [args1 [-> hargs]].
     destruct (All2_nth_error_Some _ _ hbrs ltac:(eassumption)) as [br1 [hbr1 [hctx hbody]]].
-    eexists. split.
+    right. eexists. split; [|spine]. split.
     + eapply pos_iota; try eassumption.
       * rw -(All2_length hargs). assumption.
       * rw -(All2_length hpars). assumption.
@@ -861,16 +856,16 @@ Proof.
     destruct (lift_erasure_mkApps_inv _ _ _ hc) as [f1 [args1 [-> [hf hargs]]]].
     destruct (lift_erasure_cofix_inv _ _ _ hf) as [mfix1 [-> hmfix]].
     destruct (lift_erasure_unfold_cofix _ _ _ _ _ hmfix ltac:(eassumption)) as [fn1 [hfn1 hfn]].
-    eexists. split; [eapply pos_cofix_proj; exact hfn1|].
+    right. eexists. split; [|spine]. split; [eapply pos_cofix_proj; exact hfn1|].
     apply le_proj. now apply lift_erasure_mkApps.
   - destruct (lift_erasure_proj_inv _ _ _ _ _ _ hle) as [u1 [pars1 [s1 [c1 [-> hc]]]]].
     destruct (lift_erasure_construct_inv _ _ _ _ _ hc) as [args1 [-> hargs]].
     destruct (All2_nth_error_Some _ _ hargs ltac:(eassumption)) as [arg1 [harg1 harg]].
-    eexists. split; [eapply pos_proj; exact harg1|exact harg].
+    right. eexists. split; [|spine]. split; [eapply pos_proj; exact harg1|exact harg].
   - destruct (lift_erasure_mkApps_inv _ _ _ hle) as [f1 [args1 [-> [hf hargs]]]].
     destruct (lift_erasure_fix_inv _ _ _ hf) as [mfix1 [-> hmfix]].
     destruct (lift_erasure_unfold_fix _ _ _ _ _ hmfix ltac:(eassumption)) as [fn1 [hfn1 hfn]].
-    eexists. split.
+    right. eexists. split; [|spine]. split.
     + eapply pos_fix.
       * exact (lift_erasure_fix_relevance _ _ _ _ hmfix ltac:(eassumption)).
       * exact hfn1.
@@ -880,27 +875,61 @@ Proof.
     destruct (lift_erasure_fix_inv _ _ _ hf) as [mfix1 [-> hmfix]].
     destruct (lift_erasure_unfold_fix _ _ _ _ _ hmfix ltac:(eassumption)) as [fn1 [hfn1 hfn]].
     destruct (All2_split_cons _ _ _ _ _ hargs) as [pre1 [a1 [suffix1 [-> [hpre [ha hsuffix]]]]]].
-    destruct (IHst _ ha) as [a2 [sta ha2]].
-    eexists. split.
-    + eapply pos_fix_arg.
-      * exact (lift_erasure_fix_relevance _ _ _ _ hmfix ltac:(eassumption)).
-      * exact hfn1.
-      * rw -(All2_length hpre). assumption.
-      * exact sta.
-    + apply lift_erasure_mkApps; [now constructor|].
+    destruct (IHst _ ha) as [ha2|[a2 [[sta ha2] _]]].
+    + left. apply lift_erasure_mkApps; [now constructor|].
       apply All2_app; [exact hpre|]. constructor; [exact ha2|exact hsuffix].
+    + right. eexists. split; [|spine]. split.
+      * eapply pos_fix_arg.
+        -- exact (lift_erasure_fix_relevance _ _ _ _ hmfix ltac:(eassumption)).
+        -- exact hfn1.
+        -- rw -(All2_length hpre). assumption.
+        -- exact sta.
+      * apply lift_erasure_mkApps; [now constructor|].
+        apply All2_app; [exact hpre|]. constructor; [exact ha2|exact hsuffix].
   - destruct (lift_erasure_app_inv _ _ _ _ _ _ _ _ hle) as [na1 [sA1 [sB1 [A1 [B1 [f1 [a1 [-> [hf ha]]]]]]]]].
-    destruct (IHst _ hf) as [f2 [stf hf2]].
-    eexists. split.
-    + apply pos_step_app; [|exact stf].
-      rw (lift_erasure_fix_spine _ _ hf (positivity_step_head_not_up _ _ _ _ st)). assumption.
-    + now constructor.
+    destruct (lift_erasure_up_inv _ _ _ _ hf) as [hf'|[r [r' [f2 [-> hf']]]]].
+    + left. now constructor.
+    + right. eexists. split; [split; [apply pos_up_app|now constructor]|reflexivity].
   - destruct (lift_erasure_case_inv _ _ _ _ _ hle) as [p1 [c1 [brs1 [-> [hu [hpars [hctx [hret [hc hbrs]]]]]]]]].
-    destruct (IHst _ hc) as [c2 [stc hc2]].
-    eexists. split; [eapply pos_step_case; eassumption|]. now constructor.
+    destruct (lift_erasure_up_inv _ _ _ _ hc) as [hc'|[r [r' [c2 [-> hc']]]]].
+    + left. now constructor.
+    + right. eexists. split; [split; [eapply pos_up_case; eassumption|now constructor]|reflexivity].
   - destruct (lift_erasure_proj_inv _ _ _ _ _ _ hle) as [u1 [pars1 [s1 [c1 [-> hc]]]]].
-    destruct (IHst _ hc) as [c2 [stc hc2]].
-    eexists. split; [apply pos_step_proj; exact stc|]. now constructor.
+    destruct (lift_erasure_up_inv _ _ _ _ hc) as [hc'|[r [r' [c2 [-> hc']]]]].
+    + left. now constructor.
+    + right. eexists. split; [split; [apply pos_up_proj|now constructor]|reflexivity].
+  - destruct (lift_erasure_mkApps_inv _ _ _ hle) as [f1 [args1 [-> [hf hargs]]]].
+    destruct (lift_erasure_fix_inv _ _ _ hf) as [mfix1 [-> hmfix]].
+    destruct (lift_erasure_unfold_fix _ _ _ _ _ hmfix ltac:(eassumption)) as [fn1 [hfn1 hfn]].
+    destruct (All2_split_cons _ _ _ _ _ hargs) as [pre1 [a1 [suffix1 [-> [hpre [ha hsuffix]]]]]].
+    unfold annot_erasure in ha.
+    match goal with H : aa_arg a = tUp _ _ _ |- _ => rw H in ha end.
+    destruct (lift_erasure_up_inv _ _ _ _ ha) as [ha'|[r [r' [x1 [harg1 hx]]]]].
+    + left. apply lift_erasure_mkApps; [now constructor|].
+      apply All2_app; [exact hpre|]. constructor; [exact ha'|exact hsuffix].
+    + right. eexists. split; [|spine]. split.
+      * eapply pos_up_fix_arg.
+        -- exact (lift_erasure_fix_relevance _ _ _ _ hmfix ltac:(eassumption)).
+        -- exact hfn1.
+        -- rw -(All2_length hpre). assumption.
+        -- exact harg1.
+      * apply lift_erasure_mkApps; [now constructor|].
+        apply All2_app; [exact hpre|]. constructor; [exact hx|exact hsuffix].
+  - destruct (lift_erasure_app_inv _ _ _ _ _ _ _ _ hle) as [na1 [sA1 [sB1 [A1 [B1 [f1 [a1 [-> [hf ha]]]]]]]]].
+    destruct (IHst _ hf) as [hf2|[f2 [[stf hf2] spine_eq]]].
+    + left. now constructor.
+    + right. eexists. split; [split|].
+      * apply pos_step_app; [|exact stf]. rw spine_eq. assumption.
+      * now constructor.
+      * rw !fix_spine_app. exact spine_eq.
+  - destruct (lift_erasure_case_inv _ _ _ _ _ hle) as [p1 [c1 [brs1 [-> [hu [hpars [hctx [hret [hc hbrs]]]]]]]]].
+    destruct (IHst _ hc) as [hc2|[c2 [[stc hc2] _]]].
+    + left. now constructor.
+    + right. eexists. split; [split; [eapply pos_step_case; eassumption|now constructor]|reflexivity].
+  - destruct (lift_erasure_proj_inv _ _ _ _ _ _ hle) as [u1 [pars1 [s1 [c1 [-> hc]]]]].
+    destruct (IHst _ hc) as [hc2|[c2 [[stc hc2] _]]].
+    + left. now constructor.
+    + right. eexists. split; [split; [apply pos_step_proj; exact stc|now constructor]|reflexivity].
 Qed.
 
 Corollary lift_erasure_reduction_simulation Γ Γ' t u t' :
@@ -909,9 +938,10 @@ Corollary lift_erasure_reduction_simulation Γ Γ' t u t' :
 Proof.
   intros red. induction red in t' |- *; intros e.
   - exists t'. split; [constructor|exact e].
-  - destruct (lift_erasure_step_simulation Γ Γ' _ _ _ p e) as [u' [st e']].
-    destruct (IHred _ e') as [v' [red' e'']].
-    exists v'. split; [econstructor; eassumption|exact e''].
+  - destruct (lift_erasure_step_simulation Γ Γ' _ _ _ p e) as [e'|[u' [[st e'] _]]].
+    + exact (IHred _ e').
+    + destruct (IHred _ e') as [v' [red' e'']].
+      exists v'. split; [econstructor; eassumption|exact e''].
 Qed.
 End Simulation.
 
@@ -1007,6 +1037,10 @@ Proof.
     |p u pars s args u' arg found
     |mfix idx args narg fn fixrel unfold constructor
     |mfix idx pre a suffix a' narg fn fixrel unfold count step IH
+    |na sA sB A B s s' f a
+    |ci p s s' c brs mdecl idecl lookup relevant
+    |p u pars s0 s s' c
+    |mfix idx pre a suffix s s' x narg fn fixrel unfold count harg
     |na sA sB A B f f' a notfix step IH
     |ci p c c' brs mdecl idecl lookup relevant step IH
     |p u pars s c c' step IH]; intros k cl.
@@ -1035,6 +1069,15 @@ Proof.
     unfold test_annot_k in annot. move/andP: annot=> [/andP [dom cod] arg].
     rw closedn_mkApps head forallb_app before /=. rw after andb_true_r.
     unfold test_annot_k. cbn. rw dom cod /=. exact (IH k arg).
+  - cbn in cl |- *. exact cl.
+  - cbn in cl |- *. exact cl.
+  - cbn in cl |- *. exact cl.
+  - rw closedn_mkApps in cl. move/andP: cl=> [head arguments].
+    rw forallb_app in arguments. move/andP: arguments=> [before rest].
+    cbn in rest. move/andP: rest=> [annot after].
+    unfold test_annot_k in annot. move/andP: annot=> [/andP [dom cod] arg].
+    rw closedn_mkApps head forallb_app before /=. rw after andb_true_r.
+    unfold test_annot_k. cbn. rw dom cod /=. rw harg in arg. exact arg.
   - cbn in cl |- *. rtoProp. repeat split; try assumption. now apply IH.
   - cbn in cl |- *. move/andP: cl=> [/andP [pred scrutinee] branches].
     rw pred branches andb_true_r /=. now apply IH.

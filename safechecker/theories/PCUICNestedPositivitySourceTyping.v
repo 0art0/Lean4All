@@ -112,6 +112,10 @@ Proof.
  - eapply pos_proj; eassumption.
  - eapply pos_fix; eassumption.
  - eapply pos_fix_arg; eassumption.
+ - apply pos_up_app.
+ - eapply pos_up_case; eassumption.
+ - apply pos_up_proj.
+ - eapply pos_up_fix_arg; eassumption.
  - eapply pos_step_app; eassumption.
  - eapply pos_step_case; eassumption.
  - eapply pos_step_proj; eassumption.

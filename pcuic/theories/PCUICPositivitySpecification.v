@@ -29,6 +29,10 @@ Proof.
   - eapply pos_proj; eassumption.
   - eapply pos_fix; eassumption.
   - eapply pos_fix_arg; eassumption.
+  - apply pos_up_app.
+  - eapply pos_up_case; [|eassumption..]. now apply inductive.
+  - apply pos_up_proj.
+  - eapply pos_up_fix_arg; eassumption.
   - now apply pos_step_app.
   - eapply pos_step_case; [|eassumption..]. now apply inductive.
   - now apply pos_step_proj.

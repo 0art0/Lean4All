@@ -12,6 +12,9 @@ From MetaRocq.PCUIC.Typing Require Import PCUICRenameTyp PCUICClosedTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICDeepNormal PCUICNormalCertificate
   PCUICNormalInjectivity PCUICNormalComplete PCUICComputationalNormalSound PCUICComputationalNormalCertification.
 From MetaRocq.SafeChecker Require Import TemplateConversionFoundations.
+From MetaRocq.SafeChecker Require TemplateConversionSimulations.
+From MetaRocq.SafeChecker Require Import PCUICPositivityReduce.
+From MetaRocq.PCUIC Require PCUICConversionChain.
 From MetaRocq.PCUIC.Conversion Require Import PCUICFixArgumentRelevance.
 From MetaRocq.SafeChecker Require Import PCUICCertifiedComparisonOrder TemplateConversionHeadRanks.
 From Stdlib Require Import ssreflect ssrbool Lia.
@@ -100,6 +103,16 @@ Proof.
   injection binder as <-.
   injection relevant as relevant. congruence.
 Qed.
+Lemma typed_up_inductive {Γ s s' A i u args} : typing Σ Γ (tUp s s' A) (tInd i u args) -> False.
+Proof.
+  intro typed. eapply TemplateConversionSimulations.TemplateConversionSimulation.typed_lift_not_inductive;
+    [eassumption..|exact typed|apply PCUICConversionChain.chain_nil].
+Qed.
+Lemma typed_up_product {Γ s s' A na sa sb B C} : typing Σ Γ (tUp s s' A) (tProd na sa sb B C) -> False.
+Proof.
+  intro typed. eapply TemplateConversionSimulations.TemplateConversionSimulation.typed_lift_not_product;
+    [eassumption..|exact typed].
+Qed.
 Lemma positivity_step_computational Γ t u (step : positivity_step Σ Γ t u) :
   forall T, typing Σ Γ t T -> D.whred1 Σ Γ t u.
 Proof.
@@ -130,6 +143,24 @@ Proof.
     destruct (positivity_spine_argument _ _ _ _ _ _ typed selected) as [argument sorted].
     eapply D.dn_fix_arg; [exact e0|exact e1| |exact (IHstep _ argument)].
     exact (positivity_fix_relevance _ _ _ _ _ _ _ _ typed e e0 selected).
+  - exfalso. exact (typed_up_product (annotated_app_head typed)).
+  - exfalso. destruct (ComputationalSoundness.annotated_case_parts typed)
+      as [ps [md [id [d [hp [hc rest]]]]]].
+    exact (typed_up_inductive hc).
+  - exfalso. destruct (annotated_projection_inversion typed)
+      as [md [id [cd [pd [declared [consistent [scrutinee rest]]]]]]].
+    exact (typed_up_inductive scrutinee).
+  - exfalso.
+    assert (selected : nth_error (pre ++ a :: suffix) narg = Some a).
+    { rw -e1 (nth_error_app_ge pre (a :: suffix) #|pre| ltac:(lia)) Nat.sub_diag. reflexivity. }
+    destruct (annotated_mkApps_head typed) as [V fixTyped].
+    destruct (PCUICFixArgumentRelevance.annotated_fix_inversion fixTyped)
+      as [d [s0 [declared [_ [_ guarded]]]]].
+    assert (narg = d.(rarg)) as ->.
+    { unfold unfold_fix in e0. rw declared in e0. congruence. }
+    destruct (PCUICFixArgumentRelevance.fix_argument_inductive wfΣ hInj hNorm typed declared selected)
+      as [ind' [u' [pars' typedArg]]].
+    rw e2 in typedArg. exact (typed_up_inductive typedArg).
   - apply D.dn_step_app. eapply IHstep. exact (annotated_app_head typed).
   - assert (declared : declared_inductive Σ ci.(ci_ind) mdecl idecl).
     { apply declared_inductive_from_gen. exact (lookup_inductive_declared _ _ _ _ e). }
@@ -138,6 +169,43 @@ Proof.
     eapply D.dn_step_case; [exact declared|exact e0|exact (IHstep _ hc)].
   - apply D.dn_step_proj.
     destruct (annotated_projection_inversion typed)
+      as [md [id [cd [pd [declared [consistent [scrutinee rest]]]]]]].
+    exact (IHstep _ scrutinee).
+Qed.
+
+(** A typed term takes no lift-dropping step (TO_REVIEW note 61): elimination
+    positions of typed terms never hold a lift. *)
+Lemma positivity_step_typed_real Γ t u (step : positivity_step Σ Γ t u) :
+  forall T, typing Σ Γ t T -> positivity_drop step = false.
+Proof.
+  induction step; intros result_type typed; cbn [positivity_drop]; try reflexivity.
+  - assert (selected : nth_error (pre ++ a :: suffix) narg = Some a).
+    { rw -e1 (nth_error_app_ge pre (a :: suffix) #|pre| ltac:(lia)) Nat.sub_diag. reflexivity. }
+    destruct (positivity_spine_argument _ _ _ _ _ _ typed selected) as [argument sorted].
+    exact (IHstep _ argument).
+  - exfalso. exact (typed_up_product (annotated_app_head typed)).
+  - exfalso. destruct (ComputationalSoundness.annotated_case_parts typed)
+      as [ps [md [id [d [hp [hc rest]]]]]].
+    exact (typed_up_inductive hc).
+  - exfalso. destruct (annotated_projection_inversion typed)
+      as [md [id [cd [pd [declared [consistent [scrutinee rest]]]]]]].
+    exact (typed_up_inductive scrutinee).
+  - exfalso.
+    assert (selected : nth_error (pre ++ a :: suffix) narg = Some a).
+    { rw -e1 (nth_error_app_ge pre (a :: suffix) #|pre| ltac:(lia)) Nat.sub_diag. reflexivity. }
+    destruct (annotated_mkApps_head typed) as [V fixTyped].
+    destruct (PCUICFixArgumentRelevance.annotated_fix_inversion fixTyped)
+      as [d [s0 [declared [_ [_ guarded]]]]].
+    assert (narg = d.(rarg)) as ->.
+    { unfold unfold_fix in e0. rw declared in e0. congruence. }
+    destruct (PCUICFixArgumentRelevance.fix_argument_inductive wfΣ hInj hNorm typed declared selected)
+      as [ind' [u' [pars' typedArg]]].
+    rw e2 in typedArg. exact (typed_up_inductive typedArg).
+  - exact (IHstep _ (annotated_app_head typed)).
+  - destruct (ComputationalSoundness.annotated_case_parts typed)
+      as [ps [md [id [d [hp [hc rest]]]]]].
+    exact (IHstep _ hc).
+  - destruct (annotated_projection_inversion typed)
       as [md [id [cd [pd [declared [consistent [scrutinee rest]]]]]]].
     exact (IHstep _ scrutinee).
 Qed.

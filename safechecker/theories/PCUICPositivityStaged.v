@@ -43,6 +43,13 @@ Proof.
     assert (selected : nth_error (pre ++ a :: suffix) narg = Some a).
     { rw -e1 (nth_error_app_ge pre (a :: suffix) #|pre| ltac:(lia)) Nat.sub_diag. reflexivity. }
     exact (IHstep _ (positivity_spine_argument _ _ _ _ _ _ typed selected).1).
+  - apply pos_up_app.
+  - eapply pos_up_case; [|exact e0].
+    eapply positivity_prefix_eliminable; [exact prefix|exact e|].
+    eapply (template_typed_case_eliminable wfΣ'); [exact typed|].
+    apply declared_inductive_from_gen. exact (lookup_inductive_declared _ _ _ _ e).
+  - apply pos_up_proj.
+  - eapply pos_up_fix_arg; eassumption.
   - eapply pos_step_app; [exact e|]. exact (IHstep _ (annotated_app_head typed)).
   - eapply pos_step_case; [|exact e0|].
     + eapply positivity_prefix_eliminable; [exact prefix|exact e|].
