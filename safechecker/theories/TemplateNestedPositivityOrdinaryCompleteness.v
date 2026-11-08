@@ -104,7 +104,7 @@ End RawStep.
 
 Section Completeness.
 Context {cf:checker_flags} {gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc:PCUICGuardSpecification.GuardCheckerCorrect}
- {Σ:global_env_ext} (wfΣ:wf Σ) (hInj:Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
+ {Σ:global_env_ext} (wfΣ:wf Σ) (hInj:Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm:PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ)
  {declarations:Ast.Env.global_declarations} (view:template_environment_view Σ declarations)
  (kn:kername) (md:mutual_inductive_body).
 Let worker := nested_template_body declarations kn (abstract_ind_instance md) (map ind_realargs md.(ind_bodies)).
@@ -122,8 +122,8 @@ Lemma nested_ordinary_reduction_complete heads bound (closed:nested_opened kn he
 Proof.
  induction red as [t|t u v reduction red ih]; intros T typed accepted; [exact accepted|].
  eapply nested_argument_step_complete.
- - rw (nested_inspection_reduct_unopened _ _ _ _ closed). exact(nested_positivity_step_trans wfΣ view _ _ _ reduction _ typed).
- - exact(ih _ (positivity_step_typing wfΣ hInj hHeads _ _ _ reduction _ typed).1 accepted).
+ - rw (nested_inspection_reduct_unopened _ _ _ _ closed). exact(nested_positivity_step_trans wfΣ hInj hNorm view _ _ _ reduction _ typed).
+ - exact(ih _ (positivity_step_typing wfΣ hInj hHeads hNorm _ _ _ reduction _ typed).1 accepted).
 Qed.
 
 Theorem nested_ordinary_argument_complete heads bound (closed:nested_opened kn heads=false) Γ t (positive:positive_cstr_arg Σ kn md Γ t) :
@@ -131,7 +131,7 @@ Theorem nested_ordinary_argument_complete heads bound (closed:nested_opened kn h
 Proof.
  induction positive as
    [Γ ty free|Γ args ind body count free declared|Γ na s b ty ty' T positive ih|
-    Γ na sa sb ty ty' free positive ih|Γ ty ty' reduction positive ih]; intros result_type typed.
+    Γ na sa sb ty ty' free positive ih|Γ ty ty' reduction positive ih|Γ s s' ty positive ih]; intros result_type typed.
  - unfold graph,worker. cbn[nested_template_body]. unfold nested_template_argument_body.
    rw (nested_absent_trans _ _ _ free). constructor.
  - cbn[trans]. apply nested_argument_occurrence_complete.
@@ -139,15 +139,16 @@ Proof.
    + exact(direct_positive_occurrence_complete kn md Γ ind args body count free declared).
    + exact(nested_free_arguments _ _ free).
  - eapply nested_argument_step_complete.
-   + rw (nested_inspection_reduct_unopened _ _ _ _ closed). exact(nested_positivity_step_trans wfΣ view _ _ _ (pos_zeta Σ Γ na s b ty ty' T) _ typed).
-   + exact(ih _ (positivity_step_typing wfΣ hInj hHeads _ _ _ (pos_zeta Σ Γ na s b ty ty' T) _ typed).1).
+   + rw (nested_inspection_reduct_unopened _ _ _ _ closed). exact(nested_positivity_step_trans wfΣ hInj hNorm view _ _ _ (pos_zeta Σ Γ na s b ty ty' T) _ typed).
+   + exact(ih _ (positivity_step_typing wfΣ hInj hHeads hNorm _ _ _ (pos_zeta Σ Γ na s b ty ty' T) _ typed).1).
  - pose proof(ih _ (inversion_Prod_codom typed)) as accepted.
    unfold graph,worker. cbn[nested_template_body]. unfold nested_template_argument_body.
    destruct(nested_template_absent kn #|Γ| (trans(tProd na sa sb ty ty'))); [constructor|].
    cbn[trans]. rw (nested_absent_trans _ _ _ free).
    apply orec_returns_graph. eapply returns_call; [exact accepted|constructor].
  - eapply nested_ordinary_reduction_complete; [exact closed|exact reduction|exact typed|].
-   exact(ih _ (positivity_reduction_typing wfΣ hInj hHeads _ _ _ reduction _ typed)).
+   exact(ih _ (positivity_reduction_typing wfΣ hInj hHeads hNorm _ _ _ reduction _ typed)).
+ - cbn [trans]. exact (ih _ (PCUICConversionBoundary.inversion_tUp typed).1).
 Qed.
 Theorem nested_ordinary_constructor_complete heads bound (closed:nested_opened kn heads=false) reduce i Γ t
  (positive:positive_cstr Σ kn md i Γ t) :
@@ -160,7 +161,7 @@ Proof.
    unfold graph,worker. cbn[nested_template_body]. unfold nested_template_constructor_body.
    cbn[trans]. destruct args; cbn[map Ast.mkApps AstUtils.decompose_app] in absent |- *;
      rw !eqb_refl absent; constructor.
- - pose proof(ih _ (positivity_step_typing wfΣ hInj hHeads _ _ _
+ - pose proof(ih _ (positivity_step_typing wfΣ hInj hHeads hNorm _ _ _
      (pos_zeta Σ Γ na s b ty ty' T) _ typed).1) as accepted.
    unfold graph,worker. cbn[nested_template_body nested_template_constructor_body trans].
    rw -(trans_subst ty' [b] 0).
@@ -200,7 +201,7 @@ Theorem template_nested_ordinary_checked_constructors_complete rawmd i cds datas
  nested_template_check_constructors declarations kn rawmd (map ind_realargs md.(ind_bodies))
    i (map direct_constructor_checked datas) ↦ true.
 Proof.
- induction inputs as [|cd data cds datas [[s typed] encoded] inputs ih]; [apply hasdef_ret|].
+ induction inputs as [|cd data cds datas [[[s typed] encoded] shaped] inputs ih]; [apply hasdef_ret|].
  destruct(All_uncons positive) as [head tail].
  cbn[map nested_template_check_constructors]. rw instance -encoded.
  destruct(translated_constructor_naming kn #|rawmd.(Ast.Env.ind_bodies)| #|md.(ind_params)|
