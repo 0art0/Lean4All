@@ -6,6 +6,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICClosed PCUICCaseInstantiation PCUICGuardSpecification.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity.
+From MetaRocq.PCUIC.Conversion Require PCUICNormalCertificate.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate PCUICToTemplateOccurrence.
 From MetaRocq.SafeChecker Require Import TemplateNestedPositivity TemplateNestedPositivityAbstraction
  TemplateNestedPositivityInstantiation TemplateNestedPositivityAbstractionReflection TemplateNestedPositivityDeclared
@@ -15,11 +16,12 @@ From MetaRocq.SafeChecker Require Import TemplateNestedPositivity TemplateNested
 From Stdlib Require Import ssreflect ssrbool Lia.
 Import TemplateConversionTranslation TemplateConversionEnvironment TemplateConversionSimulation.
 Local Open Scope type_scope.
-Lemma nested_trans_let_inv t na b A B : trans t=Ast.tLetIn na b A B ->
+Lemma nested_trans_let_inv t na b A B :
+ match t with tUp _ _ _ => False | _ => True end -> trans t=Ast.tLetIn na b A B ->
  ∑ sa value domain body cache, (t=tLetIn na sa value domain body cache) *
    (trans value=b) * (trans domain=A) * (trans body=B).
 Proof.
- destruct t; cbn[trans]; try discriminate.
+ destruct t; cbn[trans]; intros root; try discriminate; try contradiction.
  - intros [= names values domains bodies]. subst. repeat eexists; reflexivity.
  - cbn[Ast.mkApps]. destruct(trans t3); discriminate.
  - destruct args; discriminate.
@@ -48,7 +50,7 @@ Proof.
 Qed.
 Section Source.
 Context {cf:checker_flags} {gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc:PCUICGuardSpecification.GuardCheckerCorrect}
- {Σ:global_env_ext} (wfΣ:wf Σ) (hInj:Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (declarations:Ast.Env.global_declarations)
+ {Σ:global_env_ext} (wfΣ:wf Σ) (hInj:Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ) (declarations:Ast.Env.global_declarations)
  (view:template_environment_view Σ declarations).
 Lemma nested_original_abstraction_raw_reflect name md body cd raw marker nrec output T
  (translated:trans_minductive_body name md=Some raw)
@@ -65,7 +67,7 @@ Proof.
  destruct(nested_translated_block_data _ _ _ translated) as [_ [_ npars]].
  rw (nested_constructor_source_trans name md body cd raw translated) npars firstn_map in abstraction.
  rw (nested_constructor_formal_parameters _ _ _ count).
- eapply (nested_raw_abstraction_reflect wfΣ hInj hHeads view); try eassumption; reflexivity.
+ eapply (nested_raw_abstraction_reflect wfΣ hInj hHeads hNorm view); try eassumption; reflexivity.
 Qed.
 Lemma nested_declared_signature_count signature (models:nested_signature_models Σ signature)
  ind container body (declared:declared_inductive Σ ind container body) :
@@ -77,6 +79,17 @@ Proof.
  rw (nested_declared_inductive_arity (wfΣ:=wfΣ) _ _ _ _ declared).
  rw Nat.add_comm. exact count.
 Qed.
+Lemma nested_surface_core_closed k t : closedn k t -> closedn k (source_surface_core t).
+Proof. induction t; cbn; auto. Qed.
+Lemma nested_surface_core_saturated signature t :
+ nested_head_saturated signature t -> nested_head_saturated signature (source_surface_core t).
+Proof. induction t; cbn; auto. Qed.
+Lemma nested_positive_argument_core kn md heads Γ t :
+ nested_positive_argument Σ kn md heads Γ (source_surface_core t) -> nested_positive_argument Σ kn md heads Γ t.
+Proof. induction t; cbn; auto. intro h. apply npa_up. auto. Qed.
+Lemma comparison_positive_argument_core kn md heads Γ t :
+ comparison_positive_argument (cumulSpec0 typing) Σ kn md heads Γ (source_surface_core t) -> comparison_positive_argument (cumulSpec0 typing) Σ kn md heads Γ t.
+Proof. induction t; cbn; auto. intro h. apply cpa_up. auto. Qed.
 End Source.
 
 Lemma nested_raw_inductive_absence kn raw ind u args :
