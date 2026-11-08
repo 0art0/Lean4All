@@ -21,6 +21,7 @@ Section Correctness.
 Context {cf:checker_flags} {gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc:GuardCheckerCorrect}
  {Σ:global_env_ext} (wfΣ:wf Σ) (hInj:forall universes,∥ Property1(Σ.1,universes) ∥)
  (hHeads:forall universes, ∥ DeclarativeNeutralInjectivity(Σ.1,universes) ∥)
+ (hNorm:forall universes, ∥ PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn(Σ.1,universes) ∥)
  (kn:kername) (md:mutual_inductive_body)
  (wfAr:wf(arities_env Σ kn md)) (fresh:lookup_env Σ kn=None)
  (declarations:Ast.Env.global_declarations)
@@ -33,7 +34,7 @@ Theorem template_nested_exhaustive_argument_sound Γ t T
 Proof.
  apply (proj2(computational_pfix_graph_iff _ _ _)) in execution.
  destruct(nested_exhaustive_argument_raw_sound _ _ _ _ _ _ _ _ execution) as [checked].
- exact(nested_raw_argument_reflect wfΣ hInj hHeads declarations translated kn md _ _ _ checked
+ exact(nested_raw_argument_reflect wfΣ hInj hHeads hNorm declarations translated kn md _ _ _ checked
    Γ t _ eq_refl eq_refl (subject_closed (wfΣ:=wfAr) typed)
    (nested_typed_head_saturated wfAr typed)
    (nested_arities_symbolic_signature wfΣ kn md wfAr fresh) All_nil).
@@ -47,7 +48,7 @@ Theorem template_nested_exhaustive_constructor_sound i t T
 Proof.
  apply (proj2(computational_pfix_graph_iff _ _ _)) in execution.
  destruct(nested_exhaustive_constructor_raw_sound _ _ _ _ _ _ _ _ _ _ _ execution) as [checked].
- exact(nested_raw_constructor_reflect wfΣ hInj hHeads declarations translated kn md i _ _ _ _ _ _ checked
+ exact(nested_raw_constructor_reflect wfΣ hInj hHeads hNorm declarations translated kn md i _ _ _ _ _ _ checked
    eq_refl eq_refl eq_refl eq_refl [] t _ eq_refl eq_refl (subject_closed (wfΣ:=wfAr) typed)
    (nested_typed_head_saturated wfAr typed)
    (nested_arities_symbolic_signature wfΣ kn md wfAr fresh) shape).
