@@ -62,13 +62,9 @@ Qed.
 Lemma proof_prefix_uniform:nested_typed_uniform_with run context[Ast.tRel 2;Ast.tRel 0]formal ↦ Some true.
 Proof.
  unfold formal. cbn[nested_typed_uniform_with]. eapply hasdef_bind.
- - unfold infer_template_conversion_with.
-   repeat(eapply hasdef_bind;[apply template_split_graph_value;solve_partial_graph|]).
-   apply template_split_graph_value;solve_partial_graph.
+ - uniform_infer.
  - eapply hasdef_bind.
-   + unfold infer_template_conversion_with.
-     repeat(eapply hasdef_bind;[apply template_split_graph_value;solve_partial_graph|]).
-     apply template_split_graph_value;solve_partial_graph.
+   + uniform_infer.
    + apply hasdef_ret.
 Qed.
 Lemma recursive_proof_abstracted:
