@@ -365,4 +365,30 @@ Proof.
    apply agrees. specialize (result terminates). specialize (accepts terminates). congruence.
  - intro converted. pose proof (proj2 agrees converted) as same. now rw same in computed.
 Qed.
+Theorem staged_cumul_complete {Γ X A sX sA}
+ (hX : typing Σ Γ X (tSort sX)) (hA : typing Σ Γ A (tSort sA)) (r : PCUICArityRaise.Raise Σ Γ X A) :
+ exists plan, TemplateConversionCumul.template_backend_cumul declarations universes
+   (trans_local Γ) (trans X) (trans A) ↦ Some (Some plan).
+Proof.
+ exact (template_backend_cumul_complete wfΣ hInj hHeads hNorm hComparison environment head_rule
+   Γ X A sX sA hX hA r).
+Qed.
+
+Theorem staged_cumul_total {Γ X A sX sA}
+ (hX : typing Σ Γ X (tSort sX)) (hA : typing Σ Γ A (tSort sA)) :
+ exists r, TemplateConversionCumul.template_backend_cumul declarations universes
+   (trans_local Γ) (trans X) (trans A) ↦ Some r.
+Proof.
+ exact (template_backend_cumul_total wfΣ hInj hHeads hNorm hComparison environment head_rule
+   Γ X A sX sA hX hA).
+Qed.
+
+Theorem staged_cumul_sound {Γ B A sB sA plan}
+ (hB : typing Σ Γ B (tSort sB)) (hA : typing Σ Γ A (tSort sA))
+ (run : TemplateConversionCumul.template_backend_cumul declarations universes
+   (trans_local Γ) (trans B) (trans A) ↦ Some (Some plan)) :
+ TemplateConversionCumulSound.cumul_sound (Σ := Σ) Γ B A plan.
+Proof.
+ exact (template_backend_cumul_sound wfΣ hInj hHeads hNorm hComparison environment head_rule hB hA run).
+Qed.
 End Totality.

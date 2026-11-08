@@ -399,6 +399,116 @@ Proof.
  injection e as <- <- <- <- <-. assumption.
 Qed.
 
+Lemma template_join_types_total Γ D E sD sE (hD : typing Σ Γ D (tSort sD))
+  (hE : typing Σ Γ E (tSort sE)) :
+ exists answer, template_types_conv run (trans_local Γ) (trans D) (trans E) ↦ Some answer /\
+   (answer = true -> ∥ Chain Σ Γ D E ∥).
+Proof.
+ pose (request := {| types_left := template_type_self wfΣ Γ D sD (sq hD);
+   types_right := template_type_self wfΣ Γ E sE (sq hE);
+   types_left_sort := sD; types_right_sort := sE; types_left_kind := eq_refl;
+   types_right_kind := eq_refl; types_left_shape := eq_refl; types_right_shape := eq_refl;
+   types_contexts := sq (EC.ctx_moves_refl (typing_wf_local hD)) |}).
+ destruct (template_backend_types_total request) as [answer [graphed agrees]].
+ exists answer. split; [exact (template_backend_graph_value _ _ graphed)|].
+ exact (proj1 agrees).
+Qed.
+
+Lemma template_cumul_heads_other_r HX HY : head_class HY = 2 -> not_up HY ->
+ template_cumul_heads (trans HX) (trans HY) = cumul_heads_other.
+Proof.
+ intros k nu. rewrite <- (strip_up_not_up nu) in k.
+ destruct (trans HY) eqn:e; try (destruct (trans HX); reflexivity).
+ - rewrite (TemplateConversionCumulSound.trans_strip_up_sort _ _ e) in k. discriminate.
+ - destruct (TemplateConversionCumulSound.trans_strip_up_prod _ _ _ _ e) as (? & ? & ? & ? & [e' _]).
+   rewrite e' in k. discriminate.
+Qed.
+
+(** Totality of the Cumul comparison on two sorted types: it answers,
+    accepting or rejecting, without a raise between them. *)
+Definition cumul_total_goal (n : normal_form) : Prop :=
+ forall Γ Δ X A T sX sA sT,
+  normal_ctx_move Σ Δ Γ ->
+  typing Σ Γ X (tSort sX) -> typing Σ Γ A (tSort sA) -> typing Σ Γ T (tSort sT) ->
+  C.deep_type Σ Δ T n sT -> Chain Σ Γ A T ->
+  exists r, graph (template_cumul_step universes run)
+    (cumul_types (trans_local Γ) (trans X) (trans A)) (Some r).
+
+Lemma template_cumul_step_total n :
+ (forall r sa sb nA nB, n = nfProd r sa sb nA nB -> cumul_total_goal nB) -> cumul_total_goal n.
+Proof.
+ intros IH Γ Δ X A T sX sA sT mv hX hA hT cert cAT.
+ pose proof (typing_wf_local hX) as wΓ.
+ destruct (template_join_head Γ X sX hX) as [HX [sHX [runX [hHX [wX [nX cX]]]]]].
+ destruct (template_join_head Γ A sA hA) as [HA [sHA [runA [hHA [wA [nA cA]]]]]].
+ assert (other : template_cumul_heads (trans HX) (trans HA) = cumul_heads_other ->
+   exists r, graph (template_cumul_step universes run)
+    (cumul_types (trans_local Γ) (trans X) (trans A)) (Some r)).
+ { intros eh. destruct (template_join_types_total Γ X A sX sA hX hA) as [answer [conv _]].
+   destruct answer; eexists; cumul_start runX runA; rewrite eh;
+   (eapply orec_returns_bind; [exact (o_lift_returns _ _ _ conv)|]);
+   cbv beta iota; unfold cumul_accept; constructor. }
+ destruct (head_class_view HX) as [[[b ->]|(na & sD & sXc & D & X' & ->)]|kX];
+ [| |exact (other (template_cumul_heads_other HX HA kX nX))];
+ (destruct (head_class_view HA) as [[[a ->]|(na' & sD' & sAc & D' & A' & ->)]|kA];
+  [| |exact (other (template_cumul_heads_other_r _ HA kA nA))]);
+ try (apply other; reflexivity).
+ - (* two sorts *)
+   assert (ecmp : exists x, universes.(template_sort_compare) b a = Some x)
+     by (cbn; eexists; reflexivity).
+   assert (eleq : exists x, universes.(template_sort_leq) b a = Some x)
+     by (cbn; eexists; reflexivity).
+   destruct ecmp as [[|] ecmp]; destruct eleq as [[|] eleq];
+   eexists; cumul_start runX runA; cbn [trans template_cumul_heads]; rewrite ecmp ?eleq; constructor.
+ - (* two products *)
+   destruct (inversion_tProd hHX) as [ltD hX'].
+   destruct (inversion_tProd hHA) as [ltD' hA'].
+   pose proof (conv_boundary_vass_typ ltD) as hD.
+   pose proof (conv_boundary_vass_typ ltD') as hD'.
+   pose proof (typing_wf_local hA') as wA'.
+   destruct (eqb na.(binder_relevance) na'.(binder_relevance)) eqn:erel.
+   2:{ eexists. cumul_start runX runA. cbn [trans template_cumul_heads]. rewrite erel. constructor. }
+   destruct (template_join_types_total Γ D D' sD sD' hD hD') as [[|] [conv agrees]].
+   2:{ eexists. cumul_start runX runA. cbn [trans template_cumul_heads]. rewrite erel.
+       eapply orec_returns_bind; [exact (o_lift_returns _ _ _ conv)|]. cbv beta iota. constructor. }
+   destruct (agrees eq_refl) as [cDD]. pose proof (chain_sym cDD) as cAD.
+   pose proof (fst (snd (normal_ctx_transport_vass_chain (na' := na) (s' := sD) wfΣ wA' cAD)) [] _ _ hX')
+     as hX''.
+   destruct (deep_type_reduction_certificate _ _ _ _ _ cert) as [T0 [red whT0]].
+   destruct (deep_red_type_cumul red) as [cvΔ whΔ].
+   pose proof (normal_ctx_move_sym wΓ mv) as mv'.
+   pose proof (normal_ctx_move_typing wfΣ mv hT) as hTΔ.
+   pose proof (typing_wf_local hTΔ) as wΔ.
+   pose proof (chain_cons (sT; cvΔ) (chain_nil Σ Δ T0)) as chΔ.
+   destruct (chain_target_sorted_any wfΣ chΔ sT hTΔ) as [s0 hT0Δ].
+   pose proof (normal_ctx_move_typing wfΣ mv' hT0Δ) as hT0.
+   pose proof (chain_transport (fst mv') [] chΔ) as chΓ.
+   pose proof (chain_trans (chain_trans (chain_sym cA) cAT) chΓ) as cHT.
+   destruct (chain_product_right wfΣ hNorm hInj (normal_ctx_bridge_refl wΔ) wΔ
+     (normal_ctx_move_typing wfΣ mv hHA) whΔ (chain_transport (fst mv) [] cHT))
+     as (nT & sTa & sTb & DT & BT & ->).
+   destruct (deep_type_whnf_product_parts whT0) as [nTA [nB [en [certD certB]]]].
+   pose proof (PCUICSafeConversionElChains.chain_products_codomains wfΣ hNorm hInj hHA cHT) as cod.
+   destruct (PCUICSafeConversionElChains.chain_products_domains wfΣ hNorm hInj hHA hT0 cHT) as [_ [_ cDT]].
+   destruct (inversion_tProd hT0) as [_ hBT].
+   pose proof (fst (snd (normal_ctx_transport_vass_chain (na' := nT) (s' := sTa) wfΣ wA' cDT)) [] _ _ hBT)
+     as hBT'.
+   pose proof (normal_ctx_move_vass_chain wfΣ mv
+     (typing_wf_local (C.deep_type_has_type _ _ _ _ _ certB)) wA'
+     (chain_transport (fst mv) [] (chain_sym cDT))) as mvB.
+   destruct (IH _ _ _ _ _ en _ _ X' A' BT sXc sAc sTb mvB hX'' hA' hBT' certB cod) as [r gr].
+   destruct r as [plan|]; eexists;
+   cumul_start runX runA; cbn [trans template_cumul_heads]; rewrite erel;
+   (eapply orec_returns_bind; [exact (o_lift_returns _ _ _ conv)|]);
+   cbv beta iota; (eapply returns_call; [exact gr|]); cbv beta iota; constructor.
+Qed.
+
+Theorem template_cumul_total n : cumul_total_goal n.
+Proof.
+ induction n; apply template_cumul_step_total; intros * e; try discriminate e.
+ injection e as <- <- <- <- <-. assumption.
+Qed.
+
 End CumulComplete.
 
 (** The Cumul comparison accepts every raise. *)
@@ -413,6 +523,20 @@ Proof.
    (normal_ctx_move_refl (typing_wf_local hX)) hX hA hA cert (PCUICConversionChain.chain_nil Σ Γ A) r)
    as [plan [g _]].
  exists plan. unfold TemplateConversionCumul.template_cumul_with.
+ exact (proj1 (PartialFixpoint.computational_pfix_graph_iff _ _ _) g).
+Qed.
+
+Theorem template_backend_cumul_total Γ X A sX sA :
+  typing Σ Γ X (tSort sX) -> typing Σ Γ A (tSort sA) ->
+  exists r, TemplateConversionCumul.template_cumul_with universes run (trans_local Γ) (trans X) (trans A)
+    ↦ Some r.
+Proof.
+ intros hX hA.
+ destruct (comparison_type_normalization wfΣ hNorm hA) as [n cert].
+ destruct (template_cumul_total n Γ Γ X A A sX sA sA
+   (normal_ctx_move_refl (typing_wf_local hX)) hX hA hA cert (PCUICConversionChain.chain_nil Σ Γ A))
+   as [r g].
+ exists r. unfold TemplateConversionCumul.template_cumul_with.
  exact (proj1 (PartialFixpoint.computational_pfix_graph_iff _ _ _) g).
 Qed.
 
@@ -663,6 +787,33 @@ Proof.
    (template_split_completed_leaves wfΣ translated)
    (fun Γ t u A s left right sorted => isconv_template_split_total wfΣ hInj hHeads hNorm hComparison translated left right sorted)
    hX hY).
+Qed.
+
+Theorem template_split_cumul_complete {Γ X A sX sA}
+ (hX : typing Σ Γ X (tSort sX)) (hA : typing Σ Γ A (tSort sA)) (r : PCUICArityRaise.Raise Σ Γ X A) :
+ exists plan, TemplateConversionCumul.template_backend_cumul declarations universes
+   (trans_local Γ) (trans X) (trans A) ↦ Some (Some plan).
+Proof.
+ exact (template_backend_cumul_complete wfΣ hInj hHeads hNorm hComparison completed_view completed_head_rule
+   Γ X A sX sA hX hA r).
+Qed.
+
+Theorem template_split_cumul_total {Γ X A sX sA}
+ (hX : typing Σ Γ X (tSort sX)) (hA : typing Σ Γ A (tSort sA)) :
+ exists r, TemplateConversionCumul.template_backend_cumul declarations universes
+   (trans_local Γ) (trans X) (trans A) ↦ Some r.
+Proof.
+ exact (template_backend_cumul_total wfΣ hInj hHeads hNorm hComparison completed_view completed_head_rule
+   Γ X A sX sA hX hA).
+Qed.
+
+Theorem template_split_cumul_sound {Γ B A sB sA plan}
+ (hB : typing Σ Γ B (tSort sB)) (hA : typing Σ Γ A (tSort sA))
+ (run : TemplateConversionCumul.template_backend_cumul declarations universes
+   (trans_local Γ) (trans B) (trans A) ↦ Some (Some plan)) :
+ TemplateConversionCumulSound.cumul_sound (Σ := Σ) Γ B A plan.
+Proof.
+ exact (template_backend_cumul_sound wfΣ hInj hHeads hNorm hComparison completed_view completed_head_rule hB hA run).
 Qed.
 End Completed.
 End TemplateConversionTwoContextsInferredTotal.

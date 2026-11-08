@@ -12,7 +12,9 @@ From MetaRocq.Template Require Ast.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFoundations TemplateConversionSimulations TemplateConversionPartial
   TemplateConversionTwoContexts TemplateConversionBackend TemplateConversionEnvironmentModel
-  TemplateConversionSplitTotality TemplateConversionSplitInferred TemplateStagedEnvironment TemplateStagedConversion TemplateStagedReduction TemplateStagedTotality.
+  TemplateConversionSplitTotality TemplateConversionSplitInferred TemplateStagedEnvironment TemplateStagedConversion TemplateStagedReduction TemplateStagedTotality
+  TemplateConversionCumul TemplateConversionCumulSound.
+From MetaRocq.PCUIC.Conversion Require PCUICArityRaise.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool.
 Import TemplateConversionTranslation TemplateConversionEnvironment TemplateConversionGlobalSoundness
@@ -45,7 +47,23 @@ Class direct_conversion_contract {cf : checker_flags} {gc : GuardChecker} {pc : 
     exists answer,
       @infer_template_backend_conversion declarations (template_universes Σ) backend
         (trans_local Γ) (trans X) (trans Y) ↦ Some answer /\
-      (answer = true <-> ∥ PCUICConversionChain.Chain Σ Γ X Y ∥)
+      (answer = true <-> ∥ PCUICConversionChain.Chain Σ Γ X Y ∥);
+  (** The Cumul comparison of a declaration's top level check (note 63):
+      it accepts every raise, and an accepted plan elaborates a term of the
+      inferred type into one of the expected type, read back up to eta. *)
+  direct_model_cumul_complete : forall Γ X A sX sA,
+    typing Σ Γ X (tSort sX) -> typing Σ Γ A (tSort sA) -> PCUICArityRaise.Raise Σ Γ X A ->
+    exists plan, @template_backend_cumul declarations (template_universes Σ) backend
+      (trans_local Γ) (trans X) (trans A) ↦ Some (Some plan);
+  direct_model_cumul_total : forall Γ X A sX sA,
+    typing Σ Γ X (tSort sX) -> typing Σ Γ A (tSort sA) ->
+    exists r, @template_backend_cumul declarations (template_universes Σ) backend
+      (trans_local Γ) (trans X) (trans A) ↦ Some r;
+  direct_model_cumul_sound : forall Γ B A sB sA plan,
+    typing Σ Γ B (tSort sB) -> typing Σ Γ A (tSort sA) ->
+    @template_backend_cumul declarations (template_universes Σ) backend
+      (trans_local Γ) (trans B) (trans A) ↦ Some (Some plan) ->
+    TemplateConversionCumulSound.cumul_sound (Σ := Σ) Γ B A plan
 }.
 
 Lemma direct_model_head_total {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext}
@@ -98,6 +116,12 @@ Proof.
       left right sorted).
   - intros Γ X Y a b hX hY.
     exact (infer_template_conversion_split_types wfΣ hInj hHeads hNorm hComparison translated hX hY).
+  - intros Γ X A sX sA hX hA r.
+    exact (template_split_cumul_complete wfΣ hInj hHeads hNorm hComparison translated hX hA r).
+  - intros Γ X A sX sA hX hA.
+    exact (template_split_cumul_total wfΣ hInj hHeads hNorm hComparison translated hX hA).
+  - intros Γ B A sB sA plan hB hA run.
+    exact (template_split_cumul_sound wfΣ hInj hHeads hNorm hComparison translated hB hA run).
 Qed.
 
 Definition staged_direct_conversion_contract {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {retro : RetroknowledgeWellformed Σ}
@@ -120,6 +144,12 @@ Proof.
       left right sorted).
   - intros Γ X Y a b hX hY.
     exact (infer_template_conversion_staged_types wfΣ hInj hHeads hNorm hComparison ds translated hX hY).
+  - intros Γ X A sX sA hX hA r.
+    exact (staged_cumul_complete wfΣ hInj hHeads hNorm hComparison ds translated hX hA r).
+  - intros Γ X A sX sA hX hA.
+    exact (staged_cumul_total wfΣ hInj hHeads hNorm hComparison ds translated hX hA).
+  - intros Γ B A sB sA plan hB hA run.
+    exact (staged_cumul_sound wfΣ hInj hHeads hNorm hComparison ds translated hB hA run).
 Qed.
 
 (** Reading an inductive signature does not confer constructor or elimination
