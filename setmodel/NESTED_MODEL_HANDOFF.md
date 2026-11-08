@@ -1690,6 +1690,54 @@ construction. `nested_model_obligations` asks for exactly that.
   route for (b) is therefore to construct the expansion of an MVP source
   explicitly (no `*_reduction` steps) rather than to reason about an
   arbitrary one.
+  Round R2c (2026-11-08, user decision: explicit route for (b)).
+  (c) is closed: the protected set is a caller choice of
+  `nested_capture_checked_block(_assessed)`; the empty choice (the one the
+  pipeline and the tests use) is unflagged
+  (`capture_protected_none_unflagged`), any other choice must be supplied
+  unflagged. For (b), `theories/NestedRigidExpansion.v` gives the reduction
+  layer: `positivity_step_rigid` / `positivity_red_rigid` (no positivity
+  step fires on a `tRel`/`tVar`/`tSort`/`tProd`/`tLambda`/`tInd`/
+  `tConstruct` root, so a positivity reduction from such a term is the
+  stutter `pos_red_refl`), and `rigid_faithful k t` (= `faithful_syntax`
+  minus open applications: every node not closed in `k` is rigid) with
+  `rigid_faithful_syntax`, `_reduction` / `_red` (stable under positivity
+  reduction: closed nodes reduce to closed terms, open nodes do not reduce),
+  `_mono`, `_lift`, `_subst`.
+  Finding: a from-scratch construction of the expansion is not possible
+  syntactically. `nfe_open` needs, for each container constructor, a
+  `comparison_abstract_nested_constructor` whose `canc_recursive` /
+  `canc_inductive` / `canc_product` nodes carry typing data
+  (`nested_comparison_nonproof`, `nested_comparison_uniform` by `Pcmp`), and
+  that data only comes from the source certificate (`cpa_nested`). The
+  workable explicit route is therefore: keep the certificate expansion and
+  prove its reduction steps are stutters on rigid positions, so its origin
+  contexts are syntactic subterms of the instantiated constructor types.
+  Planned restriction (to be added to `nested_container`, documented in "MVP
+  restriction"; not added yet): every container's parameter types and
+  constructor field types satisfy `rigid_faithful 0`, **hereditarily**
+  (containers mentioned in a container's fields are checked too, by
+  structural recursion on the environment suffix, no fuel). With depth 0,
+  caches never mention locals outside the term, so instantiation
+  (`rigid_faithful_subst` with the faithful owner arguments) keeps every
+  pushed domain `faithful_syntax 0`, which is what
+  `capture_annotations_faithful_of_syntax` consumes. Remaining proof steps:
+  (1) owner sources: also ask `rigid_faithful 0` of the owner's parameter /
+  argument types (strengthening `nested_annotations_faithful`), (2)
+  invariant by mutual induction on `nested_field_expansion` /
+  `nested_container_expansion`: context entries `faithful_syntax 0`, current
+  term `rigid_faithful 0` (reduction case: `rigid_faithful_red`; product /
+  field cases: subterms; let case: `rigid_faithful` excludes open lets;
+  open case: the abstraction `canc_*` of a rigid-faithful container source
+  is rigid-faithful (canc_reduction stutters by `positivity_red_rigid`,
+  closed subterms stay closed), then `rigid_faithful_subst` for
+  `nested_constructor_instance`, and the open context from the container
+  parameter types), (3) `nested_capture_free` at each origin: `nfe_open` does
+  not record it (only `cpa_nested` does), so either add it to `nfe_open` /
+  `nested_copy_origin` (propagated by `nested_expand_argument` and
+  `nested_constructor_copy_origins`) or derive it from `nondep_fields`, (4)
+  conclude with `capture_prune_block_free_of_annotations` for every copy of
+  `nested_capture_checked_block_assessed` with protected unflagged.
 - **M3** the compiled target is well formed and `only_supported`. Done when
   the compiled mutual block of a `nested_supported` block satisfies `wf` and
   `supported_decl ∧ plain_decl`.

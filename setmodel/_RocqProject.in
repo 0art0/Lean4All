@@ -90,6 +90,7 @@ theories/NestedCaptureSourceScope.v
 theories/NestedCopyCaptures.v
 theories/NestedCaptureCertificates.v
 theories/NestedFaithfulAnnotations.v
+theories/NestedRigidExpansion.v
 theories/NestedCaptureCertificatesTests.v
 theories/NestedGenericCopyCaptures.v
 theories/NestedGenericOpeningOrigin.v

@@ -124,6 +124,10 @@ the end-to-end theorem without caller typing premises are still open.
 read only locals bound inside the term) implies the R2 hypothesis of the
 capture certificates (`capture_annotations_faithful_of_syntax`,
 `nested_supported_annotations_faithful`).
+`NestedRigidExpansion.v` shows positivity reduction stutters on rigid roots
+and that `rigid_faithful` (faithful terms without open applications) is
+stable under reduction, lift and substitution: the layer for wiring the
+capture certificates to the block-free branch (still open, see the handoff).
 
 `ModelRealizedEnvironment.v` proves typing/conversion soundness and conditional
 consistency for an explicit semantic environment satisfying the full model

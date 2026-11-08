@@ -18,7 +18,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes Environment EnvironmentTyping.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICLiftSubst PCUICOnFreeVars PCUICClosed.
 From MetaRocq.SafeChecker Require Import PCUICNestedPositivityPlainOccurrence.
-From MetaRocq.SetModel Require Import SupportedNestedSpec NestedCaptureCertificates.
+From MetaRocq.SetModel Require Import SupportedNestedSpec NestedCapturePruning NestedCaptureCertificates.
 From Stdlib Require Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
 
@@ -192,3 +192,11 @@ Proof.
   - apply/orP; right. rewrite forallb_map. induction X; cbn in *; [reflexivity|]. move/andP: h=> [hx hl].
     apply/andP; split; [exact (p _ _ hle hx)|exact (IHX hl)].
 Qed.
+
+(** Open item (c) of M2: the protected sets. The protected locals are a
+    caller choice of [nested_capture_checked_block(_assessed)]; the bridge
+    needs them unflagged. The empty choice, the one used by the pipeline and
+    the tests, satisfies it; any other choice must be supplied unflagged. *)
+Lemma capture_protected_none_unflagged (Σ : global_env) Γ :
+ forall i, (fun _ : nat => false) i -> NestedCapturePruning.capture_selected (capture_unflagged_mask Σ Γ) i.
+Proof. intros i h. discriminate h. Qed.
