@@ -15,7 +15,7 @@ From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICPositivityDefault PCUICUnivSubstitutionConv.
 From MetaRocq.SetModel Require Import SetTheory SetLogic SupportedNestedSpec NestedMutualDeclarations
   ModelNestedBlockRealization ModelNestedSupportedCorr
-  NestedMvpCompile NestedMvpTarget.
+  NestedMvpCompile NestedMvpTarget NestedMvpCtorTyping.
 Set Default Goal Selector "!".
 
 (** The checked container arguments of [mvp_args_okb] (stated against the
@@ -40,6 +40,16 @@ Import L.
 Lemma interp_sort_relevant_lvl v (s : sort) :
   Sort.is_propositional s = false -> interp_sort v s = 𝕍 (lvl v s).
 Proof. destruct s; cbn; try discriminate; reflexivity. Qed.
+
+(** The compiled target has the source's parameter telescope, so the
+    target parameters fit exactly when the source parameters do. *)
+Lemma mvp_compile_pars_fit g D kn target md w Bs :
+  forallb is_assumption md.(ind_params) -> md.(ind_npars) = #|md.(ind_params)| ->
+  pars_fit g md w Bs -> pars_fit g (mvp_compile D kn target md) w Bs.
+Proof.
+  intros hpa hn. unfold pars_fit, ptel. cbn [mvp_compile nested_declaration_block ind_npars ind_params].
+  rw (mvp_params_context md hpa) /mvp_params List.length_rev length_map -hn. exact (fun h => h).
+Qed.
 
 Section ParsFit.
 Context {cf : checker_flags} (Σ : global_env) (wellformed : wf Σ) (modeled : env_model Σ)
