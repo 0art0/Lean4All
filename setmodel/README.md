@@ -149,7 +149,10 @@ under `mvp_fields_okb` and the checked `mvp_copies_validb`).
 name fixes every well-typed term and declaration (`fixed_env_prop`,
 `fixed_env_rename_agree`, `fresh_rename_agree`); `NestedMvpTyping.v` holds the
 recursivity agreement for blocks with trailing copies
-(`rename_rec_agree_arities`).
+(`rename_rec_agree_arities`). The fragment is further restricted by the
+decidable `mvp_order_okb` (occurrence fields last in source constructors,
+recursive fields last in container constructors) and `mvp_block_okb`
+(Finite, no variance, `ind_npars_rec = #|params|`, no indices).
 
 `ModelRealizedEnvironment.v` proves typing/conversion soundness and conditional
 consistency for an explicit semantic environment satisfying the full model

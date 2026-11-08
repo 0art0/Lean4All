@@ -2448,6 +2448,77 @@ to be revisited.
     (`onNpars` with assumption params; `fixed_env_prop` on `onParams`).
   Next: (b2) `ncc_typed`, in the order 1, 2, 3 above; then (b3).
 
+  (b2) DECISION + RESTRICTIONS DONE (2026-11-08, commit 7d21cc202):
+  - User chose option (ii). `NestedMvpTarget.v`, section "Ordering and
+    block restrictions": `trailingb` (falses then trues) with
+    `trailingb_spec : reflect (exists n m, l = repeat false n ++ repeat true
+    m)`; `mvp_occ_flags Σ kn c` (occurrence flags of `rev cstr_args`),
+    `mvp_rec_flags C c` (fields mentioning container `C`);
+    `mvp_occ_orderb`, `mvp_rec_orderb`, `mvp_containers_orderb` (over
+    `mvp_keys`), `mvp_order_okb := occ && containers`, specs
+    `mvp_occ_orderb_spec`, `mvp_rec_orderb_spec`,
+    `mvp_containers_orderb_spec`.
+  - Block facts: `mvp_block_okb md` (Finite, variance None, `ind_npars_rec =
+    #|params|`, every body `ind_indices = []`), `mvp_block_okb_spec`.
+  - Tests (NestedMvpCompileTests.v): `nmc_order_ok`, `nmc_block_ok`
+    (GuardTree over Box), `nmc_rose_order_ok`, `nmc_rose_block_ok` (Tree over
+    Rose over Box, env `nrs_env`), rejection `nmc_misordered_rejected` /
+    `nmc_misordered_flags` (`node : Box Tree -> Type0 -> Tree`, flags
+    `[true; false]`).
+
+  (b2) `ncc_typed` - EXACT REMAINING PLAN (not started in Rocq):
+  Resources found:
+  - `MetaRocq.SafeChecker.PCUICAbstractUniverseIdentity` (in the setmodel
+    load path, built): `abstract_instance_consistent Σ : wf_ext_wk Σ ->
+    consistent_instance_ext Σ Σ.2 (declaration_instance Σ)` and
+    `abstract_instance_identity Σ u : wf_ext_wk Σ -> wf_instance Σ u ->
+    u@[declaration_instance Σ] = u` (`declaration_instance Σ =
+    Instance.of_level_instance (abstract_instance Σ.2)`, i.e.
+    `abstract_ind_instance md` when `Σ.2 = ind_universes md`).
+    `wf_ext_wk Σ = wf Σ.1 * on_udecl_prop Σ.1 Σ.2`.
+    `subst_instance_id_mdecl` (PCUICUnivSubstitutionConv.v:1617).
+  - NOT available in this pcuic: inversion lemmas (`inversion_Ind`,
+    `inversion_Prod`; only `inversion_Prod_codom` in PCUICTelescopeWf.v),
+    a `ctx_inst` lemma for `to_extended_list` (identity instantiation of a
+    parameter telescope), typing strengthening.
+  Steps:
+  1. Generic `ctx_inst_extended_params`: for an assumption-only `Δ` and
+     wf `Γ ,,, Δ ,,, Ξ`, `ctx_inst (typing Σ) (Γ,,,Δ,,,Ξ)
+     (to_extended_list_k Δ #|Ξ|) (rev (lift_context #|Ξ| 0 Δ))`-style
+     statement in the exact form of `rev (ind_telescope md body u)`
+     (use `type_Rel`, `PCUICLiftSubst` simpl_lift/subst-lift lemmas,
+     `PCUICCtxInst` `subst_telescope_*`). Note `mvp_params_at np q =
+     to_extended_list_k (nested_binders_context params) q`
+     (`mvp_fields_parameters` / `nested_binders_extended`).
+  2. Trailing fields + result: with step 1, `abstract_instance_consistent`
+     on `(arities_env Σ target mt)` (its `Σ.2 = ind_universes md`),
+     the abstract-instance identity on `params` (closedu / identity),
+     `nested_constructor_result_typed` (NestedMutualTyping.v:60) gives
+     `nct_result`; the same for each trailing occurrence field (copy
+     `tInd`, sort from `mvp_copy_sorts_okb` up to `@[u]` identity).
+  3. Leading (non-occurrence) fields: `on_cargs` (sorts_local_ctx in
+     `arities_env Σ kn md`) transported with `typing_rename_inductives`
+     for the swap `kn <-> target` (injective), base agreement from
+     `fresh_rename_agree` (kn, target undeclared in Σ), arities agreement
+     `rename_agree_arities_env` with `rename_mib_agree (arities_decl md)
+     (arities_decl mt)` (needs `mvp_block_okb`, params assumptions,
+     `on_inductive_fixed`/`ind_arity_eq` for `ind_type`), prefix via
+     `prefix_agree_arities_env`, recursivity via
+     `rename_rec_agree_arities`. Relate swap and `mvp_rename` on typed
+     terms: `fixed_env_prop` with `h := target ↦ kn` gives `rn h t = t`,
+     then a composition lemma `rn g (rn h t) = rn (g ∘ h) t` and pointwise
+     extensionality of `nested_map_names` (neither exists yet; both
+     straightforward by `term_forall_list_ind`, cf.
+     `noccur_between_nested_map_names`). Leading fields are exactly the
+     non-occurrence fields by `mvp_occ_orderb`, so their target context is
+     the renamed source context (no strengthening).
+  4. Copy constructors (b3): container fields before the recursive ones are
+     substituted (`subst (rev k.2)`) from the container's own `on_cargs`;
+     recursive (trailing, `mvp_rec_orderb`) ones by step 2.
+  Then (b4) `nbc_sorts`/`ncc_indices` (indices are nil: `mvp_block_okb`,
+  `nested_container`), and assemble
+  `nested_compiled_target_environment_unstaged` with no typing premises.
+
 ## Ordered plan and completion gates (superseded 2026-11-07)
 
 Superseded by "Finishing plan" above. The six-step plan (1 target statement,

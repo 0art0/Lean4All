@@ -719,3 +719,124 @@ Fixpoint mvp_occ_sorts_okb Σ kn target (q : nat) (T : context) : bool :=
 Definition mvp_copy_sorts_okb Σ kn target md : bool :=
   forallb (fun b => forallb (fun c => mvp_occ_sorts_okb Σ kn target 0 (List.rev c.(cstr_args)))
     b.(ind_ctors)) md.(ind_bodies).
+
+(** ** Ordering and block restrictions (for [ncc_typed] and (b3))
+
+    Typing a compiled constructor field happens in the context of the
+    earlier COMPILED fields.  Where a source occurrence field (or a
+    container's recursive field, for the copies) is compiled to a copy
+    [tInd], the context changes; moving the typing of the later fields
+    across that change would need typing strengthening, which is not
+    available.  Documented decidable restriction (user decision
+    2026-11-08, option 2): in every source constructor the nested-occurrence
+    fields come after all the other fields, and in every container
+    constructor the recursive fields (those mentioning the container) come
+    after all the other fields.  The trailing fields are then typed directly
+    by [type_Ind] in any well-formed context. *)
+
+(** A list of flags is [false]s followed by [true]s. *)
+Fixpoint trailingb (l : list bool) : bool :=
+  match l with
+  | [] => true
+  | b :: l => if b then forallb (fun x => x) l else trailingb l
+  end.
+
+Lemma forallb_id_repeat (l : list bool) : forallb (fun x => x) l = true <-> l = repeat true #|l|.
+Proof.
+  induction l as [|[] l IH]; cbn; [easy| |].
+  - rewrite IH. split; [intros e; now f_equal|now intros [= e]].
+  - split; [discriminate|intros [=]].
+Qed.
+
+Lemma trailingb_spec l : reflect (exists n m, l = repeat false n ++ repeat true m) (trailingb l).
+Proof.
+  apply iff_reflect. induction l as [|[] l IH]; cbn.
+  - split; [reflexivity|]. intros _. now exists 0, 0.
+  - split.
+    + intros [[|n] [m e]]; cbn in e; [|discriminate].
+      destruct m as [|m]; [discriminate|]. injection e as e. apply forallb_id_repeat.
+      now rewrite e repeat_length.
+    + intros h. apply forallb_id_repeat in h. exists 0, (S #|l|). cbn. now rewrite -h.
+  - split.
+    + intros [[|n] [m e]]; cbn in e.
+      * destruct m; discriminate.
+      * injection e as e. apply IH. now exists n, m.
+    + intros h. apply IH in h. destruct h as [n [m e]]. exists (S n), m. now rewrite e.
+Qed.
+
+Definition mvp_occ_flags Σ kn (c : constructor_body) : list bool :=
+  map (fun d => nested_occ Σ kn d.(decl_type)) (List.rev c.(cstr_args)).
+
+Definition mvp_rec_flags (C : kername) (c : constructor_body) : list bool :=
+  map (fun d => negb (no_ind_occ C d.(decl_type))) (List.rev c.(cstr_args)).
+
+(** Source side: occurrence fields last. *)
+Definition mvp_occ_orderb Σ kn md : bool :=
+  forallb (fun b => forallb (fun c => trailingb (mvp_occ_flags Σ kn c)) b.(ind_ctors)) md.(ind_bodies).
+
+(** Container side: recursive fields last, for every container used. *)
+Definition mvp_rec_orderb (C : kername) (cmd : mutual_inductive_body) : bool :=
+  forallb (fun b => forallb (fun c => trailingb (mvp_rec_flags C c)) b.(ind_ctors)) cmd.(ind_bodies).
+
+Definition mvp_containers_orderb Σ kn target md : bool :=
+  forallb (fun k => match mvp_container Σ k with Some cmd => mvp_rec_orderb k.1.1 cmd | None => true end)
+    (mvp_keys Σ kn target md).
+
+Definition mvp_order_okb Σ kn target md : bool :=
+  mvp_occ_orderb Σ kn md && mvp_containers_orderb Σ kn target md.
+
+Lemma mvp_occ_orderb_spec Σ kn md :
+  mvp_occ_orderb Σ kn md = true <->
+  forall b c, In b md.(ind_bodies) -> In c b.(ind_ctors) ->
+    exists n m, mvp_occ_flags Σ kn c = repeat false n ++ repeat true m.
+Proof.
+  rewrite /mvp_occ_orderb. split.
+  - intros h b c hb hc. apply/trailingb_spec.
+    move/forallb_forall: h => h. move/forallb_forall: (h b hb) => h2. exact (h2 c hc).
+  - intros h. apply/forallb_forall. intros b hb. apply/forallb_forall. intros c hc. apply/trailingb_spec. exact (h b c hb hc).
+Qed.
+
+Lemma mvp_rec_orderb_spec C cmd :
+  mvp_rec_orderb C cmd = true <->
+  forall b c, In b cmd.(ind_bodies) -> In c b.(ind_ctors) ->
+    exists n m, mvp_rec_flags C c = repeat false n ++ repeat true m.
+Proof.
+  rewrite /mvp_rec_orderb. split.
+  - intros h b c hb hc. apply/trailingb_spec.
+    move/forallb_forall: h => h. move/forallb_forall: (h b hb) => h2. exact (h2 c hc).
+  - intros h. apply/forallb_forall. intros b hb. apply/forallb_forall. intros c hc. apply/trailingb_spec. exact (h b c hb hc).
+Qed.
+
+Lemma mvp_containers_orderb_spec Σ kn target md :
+  mvp_containers_orderb Σ kn target md = true <->
+  forall k cmd, In k (mvp_keys Σ kn target md) -> mvp_container Σ k = Some cmd -> mvp_rec_orderb k.1.1 cmd = true.
+Proof.
+  rewrite /mvp_containers_orderb. split.
+  - move=> /forallb_forall h k cmd hk e. move: (h k hk). now rewrite e.
+  - intros h. apply/forallb_forall. intros k hk.
+    destruct (mvp_container Σ k) eqn:e; [now apply h|reflexivity].
+Qed.
+
+(** The compiled block hard-codes [Finite], no variance,
+    [ind_npars_rec = #|params|] and no indices; the source must agree for
+    the arities of the two blocks to be renamings of each other.
+    Documented decidable restriction. *)
+Definition mvp_block_okb (md : mutual_inductive_body) : bool :=
+  match md.(ind_finite) with Finite => true | _ => false end &&
+  match md.(ind_variance) with None => true | _ => false end &&
+  Nat.eqb md.(ind_npars_rec) #|md.(ind_params)| &&
+  forallb (fun b => is_nil b.(ind_indices)) md.(ind_bodies).
+
+Lemma mvp_block_okb_spec md :
+  mvp_block_okb md = true <->
+  md.(ind_finite) = Finite /\ md.(ind_variance) = None /\ md.(ind_npars_rec) = #|md.(ind_params)| /\
+  (forall b, In b md.(ind_bodies) -> b.(ind_indices) = []).
+Proof.
+  rewrite /mvp_block_okb. destruct (ind_finite md), (ind_variance md); cbn;
+    try (split; [discriminate|intros (? & ? & _); discriminate]).
+  split.
+  - move=> /andP [e /forallb_forall h]. apply Nat.eqb_eq in e. repeat split; [exact e|]. intros b hb.
+    move: (h b hb). destruct (ind_indices b); [reflexivity|discriminate].
+  - intros (_ & _ & e & h). apply/andP; split; [now apply Nat.eqb_eq|]. apply/forallb_forall.
+    intros b hb. now rewrite (h b hb).
+Qed.
