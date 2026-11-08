@@ -598,8 +598,7 @@ Lemma lift_erasure_telescope_binder k t t' na :
   lift_erasure t t' -> telescope_binder k t = Some na -> telescope_binder k t' = Some na.
 Proof.
   intros e. induction e in k |- *; cbn; intros h; try discriminate h.
-  - destruct k; [exact h|exact (IHe2 _ h)].
-  - exact (IHe3 _ h).
+  all: first [ exact (IHe _ h) | destruct k; [exact h|exact (IHe2 _ h)] | exact (IHe3 _ h) ].
 Qed.
 
 Lemma lift_erasure_strip_up t t' :
@@ -616,9 +615,9 @@ Proof.
   unfold fix_recursive_relevance. intros h.
   destruct (nth_error mfix idx) as [d|] eqn:hd; [|discriminate].
   destruct (All2_nth_error_Some _ _ h hd) as [d' [hd' [_ [hty [_ hra]]]]]. rw hd'.
-  destruct (telescope_binder (rarg d) (strip_up (dtype d))) as [na|] eqn:ht; cbn; [|discriminate].
+  destruct (telescope_binder (rarg d) (dtype d)) as [na|] eqn:ht; cbn; [|discriminate].
   intros e.
-  rw -hra (lift_erasure_telescope_binder _ _ _ _ (lift_erasure_strip_up _ _ hty) ht). exact e.
+  rw -hra (lift_erasure_telescope_binder _ _ _ _ hty ht). exact e.
 Qed.
 
 Lemma lift_erasure_fix_subst mfix mfix' :

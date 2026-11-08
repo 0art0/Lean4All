@@ -60,7 +60,7 @@ Proof.
     declared consistent params_identity indices_identity wfparams wfindices)
     as [[datas|] [computed sound]].
   - destruct sound as [evidence]. cbn in evidence. rw sort_identity in evidence.
-    destruct (direct_finish_constructor_checks_correct Σ kn md wfAr hInj hHeads hNorm ds
+    destruct (direct_finish_constructor_checks_correct Σ kn md wfAr hInj hHeads hNorm hComparison ds
       (@direct_environment_view _ _ _ _ contract) formed i body raw datas bodyValid evidence)
       as [result [finished accepted]].
     exists result. split; [|exact accepted]. unfold direct_inductive_body.

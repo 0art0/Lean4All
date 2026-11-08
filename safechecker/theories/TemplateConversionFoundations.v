@@ -259,12 +259,12 @@ Lemma trans_strip_up t : trans (strip_up t) = trans t.
 Proof. induction t; cbn; auto. Qed.
 
 Lemma trans_fix_relevance ds idx d na :
-  nth_error ds idx = Some d -> telescope_binder d.(rarg) (strip_up d.(dtype)) = Some na ->
+  nth_error ds idx = Some d -> telescope_binder d.(rarg) d.(dtype) = Some na ->
   template_fix_relevance (map template_erased_definition ds) idx = Some na.(binder_relevance).
 Proof.
   intros declared binder.
   unfold template_fix_relevance. rw nth_error_map declared /=.
-  rw -trans_strip_up. now rw (trans_telescope_binder _ _ _ binder).
+  now rw (trans_telescope_binder _ _ _ binder).
 Qed.
 
 Lemma trans_unfold_cofix ds idx :

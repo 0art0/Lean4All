@@ -24,7 +24,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversionFoundations TemplateStagedEnvironment
-  TemplateDirectInductiveCheck TemplateDirectCheckRecursive TemplateDirectCheckAcceptanceHelpers
+  TemplateDirectInductiveCheck TemplateDirectCheckRecursive
   TemplateRecursiveWellformed.
 Set Default Goal Selector "!".
 
@@ -105,7 +105,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
   (wfΣ : wf Σ).
 
 (** Soundness needs [Property1]: see [TemplateRecursiveWellformed]. *)
-Lemma template_guard_sound (hInj : Property1 Σ) :
+Lemma template_guard_sound (hInj : Property1 Σ) (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ) :
   direct_recursive_guard_spec (Σ := Σ)
     (template_recursive_guard Σ.1.(universes) Σ.2 Σ.1.(retroknowledge) ds).
 Proof.
@@ -114,22 +114,10 @@ Proof.
   pose proof (guarded := proj1 (template_guard_coincides Σ ds is_cofix Γ mfix translated) accepted).
   destruct is_cofix.
   - split; [exact guarded|].
-    exact (direct_wf_cofixpoint_sound wfΣ hInj translated types wellformed).
+    exact (direct_wf_cofixpoint_sound wfΣ hInj hNorm translated types wellformed).
   - split; [exact guarded|]. split.
-    + exact (direct_wf_fixpoint_sound wfΣ hInj translated types wellformed).
+    + exact (direct_wf_fixpoint_sound wfΣ hInj hNorm translated types bodies wellformed).
     + exact (template_guard_obligations Σ ds Γ mfix translated wfΓ types bodies accepted).
-Qed.
-
-Lemma template_guard_complete :
-  direct_recursive_guard_complete (Σ := Σ)
-    (template_recursive_guard Σ.1.(universes) Σ.2 Σ.1.(retroknowledge) ds).
-Proof.
-  intros is_cofix Γ mfix wfΓ types bodies guarded.
-  apply Bool.andb_true_iff. destruct is_cofix; destruct guarded as [guarded wellformed]; split.
-  - exact (proj2 (template_guard_coincides Σ ds true Γ mfix translated) guarded).
-  - exact (direct_wf_cofixpoint_complete wfΣ translated types wellformed).
-  - exact (proj2 (template_guard_coincides Σ ds false Γ mfix translated) guarded).
-  - exact (direct_wf_fixpoint_complete wfΣ translated types wellformed).
 Qed.
 
 End Consequences.

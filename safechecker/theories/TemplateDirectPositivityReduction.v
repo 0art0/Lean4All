@@ -241,7 +241,7 @@ Proof.
   unfold direct_positivity_fix.
   unfold fix_recursive_relevance in relevant.
   destruct (nth_error mfix idx) as [d|] eqn:declared; [|discriminate].
-  destruct (telescope_binder (rarg d) (strip_up (dtype d))) as [na|] eqn:binder;
+  destruct (telescope_binder (rarg d) (dtype d)) as [na|] eqn:binder;
     cbn [option_map] in relevant; [|discriminate].
   rw (trans_fix_relevance _ _ _ _ declared binder).
   injection relevant as ->. rw trans_unfold_fix unfolded /=.
@@ -270,7 +270,7 @@ Proof.
   unfold direct_positivity_fix.
   unfold fix_recursive_relevance in relevant.
   destruct (nth_error mfix idx) as [d|] eqn:declared; [|discriminate].
-  destruct (telescope_binder (rarg d) (strip_up (dtype d))) as [na|] eqn:binder;
+  destruct (telescope_binder (rarg d) (dtype d)) as [na|] eqn:binder;
     cbn [option_map] in relevant; [|discriminate].
   rw (trans_fix_relevance _ _ _ _ declared binder).
   injection relevant as ->. rw trans_unfold_fix unfolded /=.

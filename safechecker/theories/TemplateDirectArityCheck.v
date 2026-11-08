@@ -13,6 +13,7 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateEnvUniverses
   TemplateDirectDeclarationCheck TemplateDirectEnvCheck TemplateStagedEnvironment
   TemplateIndCheck TemplateConstructorReadback PCUICTelescopeType.
 From MetaRocq.SafeChecker Require Import TemplateDirectConversionModel TemplateConversionTwoContexts.
+From MetaRocq.PCUIC.Conversion Require Import PCUICErasureNormalDeterminism.
 From Partial Require Import Util Partial.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
@@ -130,23 +131,24 @@ Lemma direct_arity_body_correct params raw_params raw
         wf_local Σ (params ,,, indices) * wf_sort Σ raw.(Ast.Env.ind_sort) *
         isSortRel raw.(Ast.Env.ind_sort) raw.(Ast.Env.ind_relevance) *
         (trans_inductive_signature (arity_body params indices raw.(Ast.Env.ind_sort)
-          raw.(Ast.Env.ind_name) raw.(Ast.Env.ind_kelim) raw.(Ast.Env.ind_relevance)) = signature) ∥
+          raw.(Ast.Env.ind_name) raw.(Ast.Env.ind_kelim) raw.(Ast.Env.ind_relevance)) = signature) *
+        Forall (fun d => not_up d.(decl_type)) indices ∥
     end.
 Proof.
   unfold direct_arity_body.
   destruct (_ && _ && _) eqn:valid.
   2: { exists None. split; [apply hasdef_ret|exact I]. }
   apply andb_true_iff in valid as [valid shape]. apply andb_true_iff in valid as [sorted relevant].
-  destruct (direct_context_correct wfΣ hInj hNorm hComparison
+  destruct (direct_surface_context_correct wfΣ hInj hNorm hComparison
     (completed_direct_environment_contract wfΣ declarations translated)
     (completed_direct_conversion_contract wfΣ hInj hHeads hNorm hComparison declarations translated) valid_sort valid_instance
     sorts instances guard guard_sound params wfparams raw.(Ast.Env.ind_indices))
     as [[ss|] [checked sound]].
   all: try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated). 2: { exists None. split; [rw -params_view; now apply direct_bind_none|exact I]. }
-  destruct sound as [[indices [[wfindices erased] recorded]]].
+  destruct sound as [[indices [[wfindices erased] surface]]].
   eexists. split.
   - rw -params_view. eapply direct_bind_some; [exact checked|apply hasdef_ret].
-  - apply sq. exists indices. split; [split; [split|]|].
+  - apply sq. exists indices. split; [split; [split; [split|]|]|exact surface].
     + exact wfindices.
     + now apply sorts.
     + now apply eqb_eq in relevant.
@@ -161,11 +163,12 @@ Lemma direct_arity_bodies_correct params raw_params raws
     | Some signatures => ∥ ∑ bodies,
         (map trans_inductive_signature bodies = signatures) *
         (forall kn md, md.(ind_params) = params -> forall i,
-          Alli (on_ind_body (lift_typing typing) Σ kn md) i (map arities_body bodies)) ∥
+          Alli (on_ind_body (lift_typing typing) Σ kn md) i (map arities_body bodies)) *
+        Forall (fun b => Forall (fun d => not_up d.(decl_type)) b.(ind_indices)) bodies ∥
     end.
 Proof.
   induction raws as [|raw rest ih].
-  - exists (Some []). split; [apply hasdef_ret|]. apply sq. exists []. split; [reflexivity|]. intros. constructor.
+  - exists (Some []). split; [apply hasdef_ret|]. apply sq. exists []. split; [split; [reflexivity|]|constructor]. intros. constructor.
   - cbn [direct_arity_bodies].
     destruct (direct_arity_body_correct params raw_params raw wfparams params_view)
       as [[signature|] [head sound]].
@@ -174,11 +177,11 @@ Proof.
     all: try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated). 2: { exists None. split; [eapply direct_bind_some; [exact head|now apply direct_bind_none]|exact I]. }
     exists (Some (signature :: signatures)). split.
     + eapply direct_bind_some; [exact head|]. eapply direct_bind_some; [exact tail|apply hasdef_ret].
-    + destruct sound as [[indices [[[wfindices sorted] relevant] erased]]].
-      destruct restSound as [[bodies [erasedBodies validBodies]]].
+    + destruct sound as [[indices [[[[wfindices sorted] relevant] erased] surface]]].
+      destruct restSound as [[bodies [[erasedBodies validBodies] surfaces]]].
       apply sq. exists (arity_body params indices raw.(Ast.Env.ind_sort)
         raw.(Ast.Env.ind_name) raw.(Ast.Env.ind_kelim) raw.(Ast.Env.ind_relevance) :: bodies).
-      split.
+      split; [split|constructor; [exact surface|exact surfaces]].
       * cbn [map]. now rw erased erasedBodies.
       * intros kn md parameters i. constructor.
         -- exact (on_ind_body_arity wfΣ parameters wfindices sorted relevant).
@@ -192,7 +195,9 @@ Theorem direct_arities_correct kn raw
     | None => True
     | Some signature => ∥ ∑ m,
         wf (arities_env Σ kn m) * (trans_mutual_signature m = signature) *
-        (m.(ind_universes) = Σ.2) ∥
+        (m.(ind_universes) = Σ.2) *
+        (forall b, In b m.(ind_bodies) ->
+          Forall (fun d => not_up d.(decl_type)) (app_context m.(ind_params) b.(ind_indices))) ∥
     end.
 Proof.
   unfold direct_arities, direct_arities_with_universe_check.
@@ -204,13 +209,13 @@ Proof.
   destruct (Nat.eqb _ _) eqn:npars.
   2: { exists None. split; [apply hasdef_ret|exact I]. }
   apply Nat.eqb_eq in npars.
-  destruct (direct_context_correct wfΣ hInj hNorm hComparison
+  destruct (direct_surface_context_correct wfΣ hInj hNorm hComparison
     (completed_direct_environment_contract wfΣ declarations translated)
     (completed_direct_conversion_contract wfΣ hInj hHeads hNorm hComparison declarations translated) valid_sort valid_instance
     sorts instances guard guard_sound [] localenv_nil raw.(Ast.Env.ind_params))
     as [[ss|] [checked sound]].
   all: try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated). 2: { exists None. split; [now apply direct_bind_none|exact I]. }
-  destruct sound as [[params [[wfparams erased] recorded]]].
+  destruct sound as [[params [[wfparams erased] surfaceParams]]].
   rw app_context_nil_l in wfparams.
   destruct (direct_arity_bodies_correct params raw.(Ast.Env.ind_params) raw.(Ast.Env.ind_bodies)
     wfparams erased) as [[signatures|] [checkedBodies bodiesSound]].
@@ -218,8 +223,10 @@ Proof.
   eexists. split.
   - eapply direct_bind_some; [exact checked|].
     eapply direct_bind_some; [exact checkedBodies|apply hasdef_ret].
-  - destruct bodiesSound as [[bodies [bodiesErased bodiesValid]]].
-    apply sq. exists (arities_block raw params bodies). split; [split|exact own_universes].
+  - destruct bodiesSound as [[bodies [[bodiesErased bodiesValid] surfaces]]].
+    apply sq. exists (arities_block raw params bodies). split; [split; [split|exact own_universes]|].
+    3: { intros b inb. cbn in inb |- *. unfold app_context. apply List.Forall_app; split; [|exact surfaceParams].
+      eapply Forall_forall in surfaces; [exact surfaces|exact inb]. }
     2: { rw -erased -bodiesErased. reflexivity. }
     assert (parameters : context_assumptions params = raw.(Ast.Env.ind_npars)).
     { rw -direct_context_assumptions_trans erased direct_context_assumptions_view. exact npars. }
@@ -297,7 +304,7 @@ Proof.
     as [result [actual sound]].
   revert computed. try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated). intro computed.
   pose proof (same := direct_hasdef_unique _ _ _ actual computed). subst result.
-  destruct sound as [[m [[wfAr erased] univsM]]]. apply sq. exists cf, Σ, m.
+  destruct sound as [[m [[[wfAr erased] univsM] _]]]. apply sq. exists cf, Σ, m.
   split; [split; [split; assumption|exact univsM]|].
   rw -erased. exact (stage_arities_translation Σ declarations kn m translated).
 Qed.

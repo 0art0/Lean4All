@@ -53,7 +53,7 @@ Proof.
     as [[signature|] [computed accepted]].
   all: try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated).
   2: { exists None. split; [now apply direct_bind_none|exact I]. }
-  destruct accepted as [[md [[wfAr erased] sameUniverses]]]. subst signature.
+  destruct accepted as [[md [[[wfAr erased] sameUniverses] surfaceMd]]]. subst signature.
   pose proof (pending := stage_arities_translation Σ decls kn md translated).
   destruct (injectivity _ wfAr) as [hInjAr], (normalization _ wfAr) as [hNormAr],
     (comparison _ wfAr) as [hComparisonAr], (guarded _ _ wfAr pending) as [guardPending].

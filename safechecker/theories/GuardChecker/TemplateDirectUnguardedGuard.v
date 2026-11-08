@@ -40,16 +40,17 @@ Definition direct_unguarded_guard : direct_staged_guard :=
 (** ** The oracle's specification at [accept_all_guard] *)
 
 Lemma direct_unguarded_guard_spec {cf : checker_flags}
-    {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) univs udecl retro raw :
+    {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ)
+    (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ) univs udecl retro raw :
   staged_declarations_translation Σ.1.(declarations) raw ->
   direct_recursive_guard_spec (Σ := Σ) (direct_unguarded_guard univs udecl retro raw).
 Proof.
   intros translated is_cofix Γ mfix wfΓ types bodies accepted.
   destruct is_cofix; cbn [direct_unguarded_guard] in accepted.
   - split; [exact I|].
-    exact (direct_wf_cofixpoint_sound wfΣ hInj translated types accepted).
+    exact (direct_wf_cofixpoint_sound wfΣ hInj hNorm translated types accepted).
   - split; [exact I|]. split.
-    + exact (direct_wf_fixpoint_sound wfΣ hInj translated types accepted).
+    + exact (direct_wf_fixpoint_sound wfΣ hInj hNorm translated types bodies accepted).
     + apply sq. constructor.
 Qed.
 
@@ -66,7 +67,8 @@ Lemma direct_unguarded_resources {cf : checker_flags}
 Proof.
   split; try assumption.
   intros Σ raw wfΣ translated. destruct (injectivity Σ wfΣ) as [hInj].
-  apply sq. exact (direct_unguarded_guard_spec wfΣ hInj _ _ _ _ translated).
+  destruct (normalization Σ wfΣ) as [hNorm].
+  apply sq. exact (direct_unguarded_guard_spec wfΣ hInj hNorm _ _ _ _ translated).
 Qed.
 
 (** The direct checker with this oracle is sound at [accept_all_guard], given

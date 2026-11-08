@@ -33,7 +33,8 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICNormal
   PCUICNormalSound PCUICComputationalNormalSound PCUICNormalComparisonInduction.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFoundations
-  TemplateConversionAgreements TemplateStagedEnvironment TemplateDirectProjectionFields.
+  TemplateConversionAgreements TemplateStagedEnvironment TemplateDirectProjectionFields
+  TemplateConversionSimulations.
 From Equations.Prop Require Import DepElim.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
@@ -114,27 +115,27 @@ Definition direct_wf_cofixpoint ds (mfix : TemplateBasicAst.mfixpoint Ast.term) 
 Lemma direct_isLambda_mkApps h l : Ast.isLambda h = false -> Ast.isLambda (Ast.mkApps h l) = false.
 Proof. intro h0. destruct l; [exact h0|]. cbn [Ast.mkApps]. now destruct h. Qed.
 
-Lemma direct_isLambda_trans t : Ast.isLambda (trans t) = isLambda t.
-Proof.
-  destruct t; cbn [trans isLambda]; try reflexivity.
-  all: try (apply direct_isLambda_mkApps; reflexivity).
-  - cbn [Ast.mkApps]. destruct (trans t3); reflexivity.
-  - match goal with p : prim_val |- _ => destruct p as [? []]; reflexivity end.
-Qed.
+(** Erasure drops root lifts; a lambda never sits under one (see
+    [direct_isLambda_typed]). *)
+Lemma direct_isLambda_complete t : isLambda t = true -> Ast.isLambda (trans t) = true.
+Proof. destruct t; cbn; congruence. Qed.
 
+(** The Template telescope is read after lift erasure, the PCUIC one through
+    lifts (TO_REVIEW note 57). *)
 Lemma direct_decompose_prod_assum_trans Δ t :
   direct_decompose_prod_assum (trans_local Δ) (trans t) =
-  let '(ctx, c) := decompose_prod_assum Δ t in (trans_local ctx, trans c).
+  let '(ctx, c) := decompose_prod_assum_up Δ t in (trans_local ctx, trans c).
 Proof.
   induction t in Δ |- *; try reflexivity.
-  all: try (cbn [trans decompose_prod_assum trans_prim]; unfold Ast.mkApps;
+  1: exact (IHt Δ).
+  all: try (cbn [trans decompose_prod_assum_up direct_decompose_prod_assum trans_prim]; unfold Ast.mkApps;
     repeat match goal with |- context [match ?x with _ => _ end] => destruct x end;
     reflexivity).
-  - cbn [trans direct_decompose_prod_assum decompose_prod_assum].
-    match goal with |- context [decompose_prod_assum (Δ ,, ?d) _] => exact (IHt2 (Δ ,, d)) end.
-  - cbn [trans direct_decompose_prod_assum decompose_prod_assum].
-    match goal with |- context [decompose_prod_assum (Δ ,, ?d) _] => exact (IHt3 (Δ ,, d)) end.
-  - match goal with p : prim_val |- _ => destruct p as [? []]; reflexivity end.
+  - cbn [trans direct_decompose_prod_assum decompose_prod_assum_up].
+    exact (IHt2 (Δ ,, vass _ _ _)).
+  - cbn [trans direct_decompose_prod_assum decompose_prod_assum_up].
+    exact (IHt3 (Δ ,, vdef _ _ _ _)).
+  - destruct prim as [? v]; destruct v; reflexivity.
 Qed.
 
 Lemma direct_destInd_mkApps h l : direct_destInd (Ast.mkApps h l) = direct_destInd h.
@@ -209,7 +210,9 @@ Qed.
 Lemma direct_typing_ind_sort {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext} {Γ i u l T} :
   Σ ;;; Γ |- tInd i u l : T -> ∑ r, Σ ;;; Γ |- tInd i u l : tSort r.
 Proof.
-  intro h. depind h; [eexists; econstructor; eassumption|eauto].
+  intro h. depind h.
+  1: (eexists; econstructor; eassumption).
+  all: assumption.
 Qed.
 
 
@@ -218,10 +221,10 @@ Qed.
     These directions are syntactic: a node translates to a spine, so what the
     kernel's [destInd] sees, [direct_destInd] sees too. *)
 
-Lemma direct_destInd_complete t x : destInd t = Some x -> direct_destInd (trans t) = Some x.
+Lemma direct_destInd_complete t x : destInd (strip_up t) = Some x -> direct_destInd (trans t) = Some x.
 Proof.
-  destruct t; cbn [destInd]; try discriminate. intro e. cbn [trans].
-  rw direct_destInd_mkApps. exact e.
+  induction t; cbn [destInd strip_up]; try discriminate; [exact IHt|].
+  intro e. cbn [trans]. rw direct_destInd_mkApps. exact e.
 Qed.
 
 Lemma direct_check_one_fix_complete d mind :
@@ -231,12 +234,12 @@ Proof.
   cbn [TemplateBasicAst.dtype TemplateBasicAst.rarg dtype rarg].
   change (direct_decompose_prod_assum [] (trans ty)) with (direct_decompose_prod_assum (trans_local []) (trans ty)).
   rw direct_decompose_prod_assum_trans.
-  destruct (decompose_prod_assum [] ty) as [ctx c].
+  destruct (decompose_prod_assum_up [] ty) as [ctx c].
   change (direct_smash_context [] (trans_local ctx)) with (direct_smash_context (trans_local []) (trans_local ctx)).
   rw direct_smash_context_trans. unfold trans_local. rw -map_rev nth_error_map.
   destruct (nth_error (List.rev (smash_context [] ctx)) arg) as [argd|]; [|discriminate].
   cbn [option_map trans_decl TemplateBasicAst.decl_type].
-  destruct (destInd argd.(decl_type)) as [[[m i] u]|] eqn:found; [|discriminate].
+  destruct (destInd (strip_up argd.(decl_type))) as [[[m i] u]|] eqn:found; [|discriminate].
   rw (direct_destInd_complete _ _ found). trivial.
 Qed.
 
@@ -247,8 +250,8 @@ Proof.
   cbn [TemplateBasicAst.dtype dtype].
   change (direct_decompose_prod_assum [] (trans ty)) with (direct_decompose_prod_assum (trans_local []) (trans ty)).
   rw direct_decompose_prod_assum_trans.
-  destruct (decompose_prod_assum [] ty) as [ctx c].
-  destruct (destInd c) as [[[m i] u]|] eqn:found; [|discriminate].
+  destruct (decompose_prod_assum_up [] ty) as [ctx c].
+  destruct (destInd (strip_up c)) as [[[m i] u]|] eqn:found; [|discriminate].
   rw (direct_destInd_complete _ _ found). trivial.
 Qed.
 
@@ -326,36 +329,61 @@ Section Typed.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
   {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ).
 
-Lemma direct_ind_not_product {Γ i u l na sA sB A B} :
-  Σ ;;; Γ |- tInd i u l : tProd na sA sB A B -> False.
-Proof using wfΣ hInj gcc pc pst.
-  intro hf. destruct (direct_typing_ind_sort hf) as [r hI].
-  destruct (annotated_typing_boundary (wfΣ := wfΣ) hf) as [s hP].
-  destruct (annotated_typing_boundary (wfΣ := wfΣ) hI) as [s' hS].
-  pose proof (ComputationalSoundness.typing_types_comparison wfΣ hf hI hP) as c.
-  destruct (property1_product_left hInj Γ Conv na sA sB A B (tSort r) s s' s
-    (TypingCertificates.dn_whnf_prod _ _ _ _ _ _ _) (TypingCertificates.dn_whnf_sort _ _ _) hP hS c) as (? & ? & ? & ? & ? & same & _).
-  discriminate same.
+(** A typed body under a root lift is not a lambda: the lifted term is
+    typed at a sort. *)
+Lemma direct_isLambda_typed (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ) {Γ t T} :
+  Σ ;;; Γ |- t : T -> Ast.isLambda (trans t) = isLambda t.
+Proof.
+  intros typed. rewrite template_trans_isLambda.
+  destruct t; try reflexivity. cbn [source_surface_core isLambda].
+  destruct (isLambda (source_surface_core t)) eqn:head; [|reflexivity].
+  destruct (PCUICConversionBoundary.inversion_tUp typed) as [inner _].
+  exfalso. exact (surface_core_lambda_not_sorted wfΣ hInj hNorm inner head).
 Qed.
 
-Lemma direct_typed_destInd {Γ t T x} :
-  Σ ;;; Γ |- t : T -> direct_destInd (trans t) = Some x -> destInd t = Some x.
+Lemma direct_sorted_not_product (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ)
+    {Γ t r na sA sB A B} :
+  Σ ;;; Γ |- t : tSort r -> Σ ;;; Γ |- t : tProd na sA sB A B -> False.
+Proof using wfΣ hInj gcc pc pst.
+  intros hS hf.
+  pose proof (ch := PCUICAnnotatedTypingUnique.typing_unique wfΣ Γ t _ _ hS hf).
+  exact (chain_sort_product_absurd wfΣ hInj hNorm (typing_wf_local hS)
+    (PCUICWfUniverses.typing_wf_sort wfΣ hS) ch).
+Qed.
+
+Lemma direct_typed_destInd (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ)
+    {Γ t T x} :
+  Σ ;;; Γ |- t : T -> direct_destInd (trans t) = Some x -> destInd (strip_up t) = Some x.
 Proof using wfΣ hInj gcc pc pst.
   induction t in Γ, T |- *; intros ht found; cbn [trans] in found.
   all: try (rw direct_destInd_mkApps in found).
   all: cbn [direct_destInd trans_prim] in found; try discriminate.
+  - destruct (PCUICConversionBoundary.inversion_tUp ht) as [code _].
+    exact (IHt _ _ code found).
   - destruct (inversion_App_parts ht) as [_ [_ [hf _]]].
-    pose proof (IHt3 _ _ hf found) as head.
-    destruct t3; try discriminate. exfalso. exact (direct_ind_not_product hf).
+    pose proof (IHt3 _ _ hf found) as head. exfalso.
+    destruct t3; cbn [strip_up destInd] in head; try discriminate.
+    + destruct (PCUICConversionBoundary.inversion_tUp hf) as (code & target & order).
+      exact (direct_sorted_not_product hNorm (type_Up _ _ _ _ _ code target order) hf).
+    + destruct (direct_typing_ind_sort hf) as [r hI].
+      exact (direct_sorted_not_product hNorm hI hf).
   - exact found.
   - match goal with p : prim_val |- _ => destruct p as [? []]; discriminate end.
 Qed.
 
+Lemma direct_strip_up_typed {Γ t T} :
+  Σ ;;; Γ |- t : T -> ∑ T', Σ ;;; Γ |- strip_up t : T'.
+Proof using Type.
+  induction t in T |- *; intro h; cbn [strip_up]; try (now exists T).
+  destruct (PCUICConversionBoundary.inversion_tUp h) as [code _]. exact (IHt _ code).
+Qed.
+
 Lemma direct_decompose_typed {Γ Δ t T} :
   Σ ;;; Γ ,,, Δ |- t : T ->
-  let '(ctx, c) := decompose_prod_assum Δ t in ∑ T', Σ ;;; Γ ,,, ctx |- c : T'.
+  let '(ctx, c) := decompose_prod_assum_up Δ t in ∑ T', Σ ;;; Γ ,,, ctx |- c : T'.
 Proof using wfΣ gcc pc pst.
-  induction t in Δ, T |- *; intro h; cbn [decompose_prod_assum]; try (now exists T).
+  induction t in Δ, T |- *; intro h; cbn [decompose_prod_assum_up]; try (now exists T).
+  - destruct (PCUICConversionBoundary.inversion_tUp h) as [code _]. exact (IHt Δ _ code).
   - exact (IHt2 (Δ ,, vass na sA t1) _ (inversion_Prod_codom h)).
   - destruct (inversion_LetIn_body (wfΣ := wfΣ) h) as [A hb].
     exact (IHt3 (Δ ,, vdef na sB t1 t2) _ hb).
@@ -381,7 +409,7 @@ Lemma direct_def_typed {Γ d} :
   on_def_type (lift_typing1 (typing Σ)) Γ d -> Σ ;;; Γ ,,, [] |- d.(dtype) : tSort d.(dsort).
 Proof using Type. intro h. exact (unlift_TypUniv h). Qed.
 
-Lemma direct_check_one_fix_sound {Γ d mind} :
+Lemma direct_check_one_fix_sound (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ) {Γ d mind} :
   on_def_type (lift_typing1 (typing Σ)) Γ d ->
   direct_check_one_fix (template_erased_definition d) = Some mind -> check_one_fix d = Some mind.
 Proof using wfΣ hInj gcc pc pst.
@@ -390,17 +418,17 @@ Proof using wfΣ hInj gcc pc pst.
   cbn [TemplateBasicAst.dtype TemplateBasicAst.rarg dtype rarg] in *.
   change (direct_decompose_prod_assum [] (trans ty)) with (direct_decompose_prod_assum (trans_local []) (trans ty)).
   rw direct_decompose_prod_assum_trans.
-  destruct (decompose_prod_assum [] ty) as [ctx c] eqn:split. destruct decomposed as [T hc].
+  destruct (decompose_prod_assum_up [] ty) as [ctx c] eqn:split. destruct decomposed as [T hc].
   change (direct_smash_context [] (trans_local ctx)) with (direct_smash_context (trans_local []) (trans_local ctx)).
   rw direct_smash_context_trans. unfold trans_local. rw -map_rev nth_error_map.
   destruct (nth_error (List.rev (smash_context [] ctx)) arg) as [argd|] eqn:selected; [|discriminate].
   cbn [option_map trans_decl TemplateBasicAst.decl_type].
   destruct (direct_destInd (trans argd.(decl_type))) as [[[m i] u]|] eqn:found; [|discriminate].
   intro same. destruct (direct_smash_typed hc selected) as [Γ' [s' typedArg]].
-  now rw (direct_typed_destInd typedArg found).
+  now rw (direct_typed_destInd hNorm typedArg found).
 Qed.
 
-Lemma direct_check_one_cofix_sound {Γ d mind} :
+Lemma direct_check_one_cofix_sound (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ) {Γ d mind} :
   on_def_type (lift_typing1 (typing Σ)) Γ d ->
   direct_check_one_cofix (template_erased_definition d) = Some mind -> check_one_cofix d = Some mind.
 Proof using wfΣ hInj gcc pc pst.
@@ -409,9 +437,9 @@ Proof using wfΣ hInj gcc pc pst.
   cbn [TemplateBasicAst.dtype dtype] in *.
   change (direct_decompose_prod_assum [] (trans ty)) with (direct_decompose_prod_assum (trans_local []) (trans ty)).
   rw direct_decompose_prod_assum_trans.
-  destruct (decompose_prod_assum [] ty) as [ctx c] eqn:split. destruct decomposed as [T hc].
+  destruct (decompose_prod_assum_up [] ty) as [ctx c] eqn:split. destruct decomposed as [T hc].
   destruct (direct_destInd (trans c)) as [[[m i] u]|] eqn:found; [|discriminate].
-  intro same. now rw (direct_typed_destInd hc found).
+  intro same. now rw (direct_typed_destInd hNorm hc found).
 Qed.
 
 Lemma direct_checks_sound {Γ} (check : def sort term -> option kername)
@@ -429,19 +457,24 @@ Proof using Type.
   intro same. injection same as <-. now rw (ih _ eq_refl).
 Qed.
 
-Lemma direct_wf_fixpoint_sound {Γ raw mfix} :
+Lemma direct_wf_fixpoint_sound (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ) {Γ raw mfix} :
   staged_declarations_translation Σ.1.(declarations) raw ->
   All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix ->
+  All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix) Γ) mfix ->
   direct_wf_fixpoint raw (map template_erased_definition mfix) -> wf_fixpoint Σ mfix.
 Proof using wfΣ hInj gcc pc pst.
-  intros translated typed. unfold direct_wf_fixpoint, wf_fixpoint, wf_fixpoint_gen.
+  intros translated typed bodies. unfold direct_wf_fixpoint, wf_fixpoint, wf_fixpoint_gen.
   move/andP => [lambdas rest]. apply/andP; split.
-  - rw forallb_map in lambdas. erewrite forallb_ext; [exact lambdas|].
-    intro d. cbn [template_erased_definition TemplateBasicAst.dbody]. symmetry. exact (direct_isLambda_trans _).
+  - rw forallb_map in lambdas. clear -wfΣ hInj hNorm gcc pc pst bodies lambdas.
+    set (ctx := fix_context mfix) in bodies. clearbody ctx. revert lambdas.
+    induction bodies as [|d mfix' body _ ih]; [reflexivity|].
+    cbn [forallb template_erased_definition TemplateBasicAst.dbody] in |- *.
+    move/andP => [l ls]. apply/andP; split; [|exact (ih ls)].
+    unfold on_def_body in body. rewrite -(direct_isLambda_typed hNorm body.1). exact l.
   - revert rest.
     destruct (map_option_out (map direct_check_one_fix (map template_erased_definition mfix)))
       as [[|ind inds]|] eqn:checks; try discriminate.
-    rw (direct_checks_sound _ _ _ _ typed (fun d m => direct_check_one_fix_sound) checks).
+    rw (direct_checks_sound _ _ _ _ typed (fun d m => direct_check_one_fix_sound hNorm) checks).
     move/andP => [/andP [same kind] projections].
     apply/andP; split; [apply/andP; split|].
     + exact same.
@@ -449,7 +482,7 @@ Proof using wfΣ hInj gcc pc pst.
     + exact (direct_check_no_projections_sound translated projections).
 Qed.
 
-Lemma direct_wf_cofixpoint_sound {Γ raw mfix} :
+Lemma direct_wf_cofixpoint_sound (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ) {Γ raw mfix} :
   staged_declarations_translation Σ.1.(declarations) raw ->
   All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix ->
   direct_wf_cofixpoint raw (map template_erased_definition mfix) -> wf_cofixpoint Σ mfix.
@@ -457,7 +490,7 @@ Proof using wfΣ hInj gcc pc pst.
   intros translated typed. unfold direct_wf_cofixpoint, wf_cofixpoint, wf_cofixpoint_gen.
   destruct (map_option_out (map direct_check_one_cofix (map template_erased_definition mfix)))
     as [[|ind inds]|] eqn:checks; try discriminate.
-  rw (direct_checks_sound _ _ _ _ typed (fun d m => direct_check_one_cofix_sound) checks).
+  rw (direct_checks_sound _ _ _ _ typed (fun d m => direct_check_one_cofix_sound hNorm) checks).
   move/andP => [same kind]. apply/andP; split; [exact same|].
   exact (direct_check_recursivity_kind_sound translated kind).
 Qed.
@@ -483,11 +516,12 @@ Lemma direct_check_one_fix_nonempty {Γ d mind} :
 Proof using wfΣ gcc pc pst.
   intro typed. pose proof (decomposed := direct_decompose_typed (direct_def_typed typed)).
   destruct d as [na ty b arg s]. unfold check_one_fix. cbn [dtype rarg] in *.
-  destruct (decompose_prod_assum [] ty) as [ctx c]. destruct decomposed as [T hc].
+  destruct (decompose_prod_assum_up [] ty) as [ctx c]. destruct decomposed as [T hc].
   destruct (nth_error (List.rev (smash_context [] ctx)) arg) as [argd|] eqn:selected; [|discriminate].
   destruct (direct_smash_typed hc selected) as [Γ' [s' typedArg]].
-  destruct argd.(decl_type) as [| | | | | | | | | [m k] u l | | | | | |]; cbn [destInd]; try discriminate.
-  intro same. injection same as <-. exact (direct_declared_block_nonempty typedArg).
+  destruct (direct_strip_up_typed typedArg) as [T' stripped].
+  destruct (strip_up argd.(decl_type)); cbn [destInd]; try discriminate.
+  destruct ind as [m k]. intro same. injection same as <-. exact (direct_declared_block_nonempty stripped).
 Qed.
 
 Lemma direct_check_one_cofix_nonempty {Γ d mind} :
@@ -496,9 +530,10 @@ Lemma direct_check_one_cofix_nonempty {Γ d mind} :
 Proof using wfΣ gcc pc pst.
   intro typed. pose proof (decomposed := direct_decompose_typed (direct_def_typed typed)).
   destruct d as [na ty b arg s]. unfold check_one_cofix. cbn [dtype] in *.
-  destruct (decompose_prod_assum [] ty) as [ctx c]. destruct decomposed as [T hc].
-  destruct c as [| | | | | | | | | [m k] u l | | | | | |]; cbn [destInd]; try discriminate.
-  intro same. injection same as <-. exact (direct_declared_block_nonempty hc).
+  destruct (decompose_prod_assum_up [] ty) as [ctx c]. destruct decomposed as [T hc].
+  destruct (direct_strip_up_typed hc) as [T' stripped].
+  destruct (strip_up c); cbn [destInd]; try discriminate.
+  destruct ind as [m k]. intro same. injection same as <-. exact (direct_declared_block_nonempty stripped).
 Qed.
 
 Lemma direct_wf_fixpoint_complete {Γ raw mfix} :
@@ -508,8 +543,9 @@ Lemma direct_wf_fixpoint_complete {Γ raw mfix} :
 Proof using wfΣ gcc pc pst.
   intros translated typed. unfold direct_wf_fixpoint, wf_fixpoint, wf_fixpoint_gen.
   move/andP => [lambdas rest]. apply/andP; split.
-  - rw forallb_map. erewrite forallb_ext; [exact lambdas|].
-    intro d. cbn [template_erased_definition TemplateBasicAst.dbody]. exact (direct_isLambda_trans _).
+  - rw forallb_map. clear -lambdas. induction mfix as [|d mfix' ih]; [reflexivity|].
+    cbn [forallb template_erased_definition TemplateBasicAst.dbody] in lambdas |- *.
+    move/andP: lambdas => [l ls]. apply/andP; split; [exact (direct_isLambda_complete _ l)|exact (ih ls)].
   - revert rest.
     destruct (map_option_out (map check_one_fix mfix)) as [[|ind inds]|] eqn:checks; try discriminate.
     rw (direct_checks_complete _ _ _ _ direct_check_one_fix_complete checks).
@@ -545,23 +581,24 @@ Proof using wfΣ gcc pc pst.
 Qed.
 
 (** The checks decide the kernel's restrictions on a typed block. *)
-Theorem direct_wf_fixpoint_agrees {Γ raw mfix} :
+Theorem direct_wf_fixpoint_agrees (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ) {Γ raw mfix} :
   staged_declarations_translation Σ.1.(declarations) raw ->
   All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix ->
+  All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix) Γ) mfix ->
   direct_wf_fixpoint raw (map template_erased_definition mfix) = true <-> wf_fixpoint Σ mfix.
 Proof using wfΣ hInj gcc pc pst.
-  intros translated typed. split.
-  - exact (direct_wf_fixpoint_sound translated typed).
+  intros translated typed bodies. split.
+  - exact (direct_wf_fixpoint_sound hNorm translated typed bodies).
   - exact (direct_wf_fixpoint_complete translated typed).
 Qed.
 
-Theorem direct_wf_cofixpoint_agrees {Γ raw mfix} :
+Theorem direct_wf_cofixpoint_agrees (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ) {Γ raw mfix} :
   staged_declarations_translation Σ.1.(declarations) raw ->
   All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix ->
   direct_wf_cofixpoint raw (map template_erased_definition mfix) = true <-> wf_cofixpoint Σ mfix.
 Proof using wfΣ hInj gcc pc pst.
   intros translated typed. split.
-  - exact (direct_wf_cofixpoint_sound translated typed).
+  - exact (direct_wf_cofixpoint_sound hNorm translated typed).
   - exact (direct_wf_cofixpoint_complete translated typed).
 Qed.
 End Typed.

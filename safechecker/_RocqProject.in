@@ -148,6 +148,7 @@ theories/TemplateStagedDirectCheck.v
 theories/TemplateDirectArityCheck.v
 theories/TemplateDirectConstructorCheck.v
 theories/TemplateStagedConstructorCheck.v
+theories/TemplateStagedConstructorCheckCompleteness.v
 theories/TemplateDirectBlockConstructors.v
 theories/TemplateDirectDeclarationCheckCompleteness.v
 theories/TemplateStagedDirectCheckCompleteness.v
@@ -155,6 +156,7 @@ theories/TemplateDirectArityCheckCompleteness.v
 theories/TemplateDirectConstructorCheckCompleteness.v
 theories/TemplateDirectBlockConstructorsCompleteness.v
 theories/TemplateStagedBlockConstructors.v
+theories/TemplateStagedBlockConstructorsCompleteness.v
 theories/TemplateDirectInductiveSorts.v
 theories/TemplateDirectProjectionFields.v
 theories/PCUICPositivityTypedReduction.v
@@ -175,6 +177,7 @@ theories/TemplateDirectInductiveMetadata.v
 theories/TemplateDirectInductiveTyping.v
 theories/TemplateRecursiveWellformed.v
 theories/TemplateGuardSpecification.v
+theories/TemplateGuardSpecificationCompleteness.v
 theories/TemplateDirectInductiveCorrectness.v
 theories/TemplateDirectKernelEnvironment.v
 theories/GuardChecker/TemplateDirectUnguardedGuard.v

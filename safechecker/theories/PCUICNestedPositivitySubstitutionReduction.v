@@ -125,8 +125,7 @@ Lemma nested_substitution_telescope values offset t n na :
  telescope_binder n t=Some na ->
  telescope_binder n(subst values offset t)=Some na.
 Proof. induction t in offset,n |- *; cbn; try discriminate.
- - destruct n; cbn; [trivial|apply IHt2].
- - apply IHt3.
+ all: first [ apply IHt | destruct n; cbn; [trivial|apply IHt2] | apply IHt3 ].
 Qed.
 Lemma nested_substitution_fix_relevance values offset defs idx rel :
  fix_recursive_relevance defs idx=Some rel ->

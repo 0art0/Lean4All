@@ -36,8 +36,7 @@ Qed.
 Lemma nested_instance_telescope_binder u t k :
  telescope_binder k (subst_instance u t)=telescope_binder k t.
 Proof. induction t in k |- *; cbn; try reflexivity.
- - destruct k; cbn; [reflexivity|apply IHt2].
- - apply IHt3.
+ all: first [ apply IHt | destruct k; cbn; [reflexivity|apply IHt2] | apply IHt3 ].
 Qed.
 Lemma nested_instance_fix_relevance u defs idx :
  fix_recursive_relevance (subst_instance u defs) idx=fix_recursive_relevance defs idx.
@@ -45,7 +44,7 @@ Proof.
  unfold fix_recursive_relevance. change(nth_error(subst_instance u defs)idx) with
  (nth_error(map(subst_instance u)defs)idx). rw nth_error_map.
  destruct(nth_error defs idx) as [d|]; cbn; [|reflexivity].
- now rw strip_up_subst_instance nested_instance_telescope_binder.
+ now rw nested_instance_telescope_binder.
 Qed.
 Lemma nested_instance_constructor_argument u n args :
  is_constructor n(map(subst_instance u) args)=is_constructor n args.

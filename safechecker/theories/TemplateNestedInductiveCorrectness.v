@@ -78,7 +78,7 @@ Proof.
    as [result [computed accepted]].
  rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated) in arities.
  pose proof(direct_hasdef_unique _ _ _ computed arities) as same_result. subst result.
- destruct accepted as [[md [[wfAr erased] sameUniverses]]]. subst signature.
+ destruct accepted as [[md [[[wfAr erased] sameUniverses] surfaceMd]]]. subst signature.
  pose proof(pending:=stage_arities_translation Σ decls kn md translated).
  destruct(injectivity _ wfAr) as [hInjAr],(normalization _ wfAr) as [hNormAr],
    (comparison _ wfAr) as [hComparisonAr],(guarded _ _ wfAr pending) as [guardPending].

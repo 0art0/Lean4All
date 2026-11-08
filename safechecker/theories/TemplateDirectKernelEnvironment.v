@@ -212,7 +212,8 @@ Proof.
   destruct assumptions as [injectivity normalization comparison].
   constructor; [exact injectivity|exact normalization|exact comparison|].
   intros Σ ds wfΣ translated. destruct (injectivity Σ wfΣ) as [hInj].
-  exact (sq (template_guard_sound Σ ds translated wfΣ hInj)).
+  destruct (normalization Σ wfΣ) as [hNorm].
+  exact (sq (template_guard_sound Σ ds translated wfΣ hInj hNorm)).
 Qed.
 
 (** The guard checkers are parameters, as everywhere; the flags, the

@@ -52,8 +52,7 @@ Qed.
 Lemma nested_map_names_telescope_binder f t k :
  telescope_binder k (nested_map_names f t) = telescope_binder k t.
 Proof. induction t in k |- *; cbn; try reflexivity.
- - destruct k; cbn; [reflexivity|apply IHt2].
- - apply IHt3.
+ all: first [ apply IHt | destruct k; cbn; [reflexivity|apply IHt2] | apply IHt3 ].
 Qed.
 Lemma nested_map_names_fix_relevance f defs idx :
  fix_recursive_relevance (map (nested_map_def f) defs) idx = fix_recursive_relevance defs idx.

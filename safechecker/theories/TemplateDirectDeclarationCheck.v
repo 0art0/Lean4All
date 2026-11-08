@@ -17,6 +17,7 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFo
   TemplateDirectCheckAcceptance TemplateEnvWalk.
 From MetaRocq.SafeChecker Require Import TemplateDirectConversionModel TemplateConversionTwoContexts.
 From MetaRocq.PCUIC.Conversion Require Import PCUICFixArgumentRelevance.
+From MetaRocq.SafeChecker Require Import TemplateConversionSimulations.
 From Partial Require Import Util Partial.
 From MetaRocq.PCUIC Require PCUICGlobalEnv.
 From Stdlib Require Import ssreflect ssrbool.
@@ -313,6 +314,69 @@ Proof.
            fold (trans_local Δ). fold (direct_context_view declarations valid_instance raw).
            rw erasedΔ. unfold TemplateBasicAst.map_decl, trans_decl. cbn. now rw erasedA erasedb.
         -- cbn [map decl_sort]. now rw sortedΔ.
+    + exists None. split; [|exact I]. cbn [direct_context].
+      eapply direct_bind_some; [exact computed|]. rw -erasedΔ -map_app. now apply direct_bind_none.
+Qed.
+
+(** Surface elaborations of a telescope (TO_REVIEW.md 54). A declaration's
+    type may be elaborated with root lifts, by a cast; the lifts below a sort
+    leave the type's elements alone, so the type read below them is an
+    elaboration at a sort of the same relevance. The parameter and index
+    telescopes of an inductive are elaborated this way, which is what
+    [surface_inductives] records. Their sorts are not the inferred ones, and
+    nothing reads them. *)
+Lemma surface_sorted {Γ A s} : typing Σ Γ A (tSort s) ->
+  ∑ s0, typing Σ Γ (source_surface_core A) (tSort s0) * (relevance_of_sort s0 = relevance_of_sort s).
+Proof.
+  revert s. induction A; intros s0 h; try (exists s0; split; [exact h|reflexivity]).
+  cbn [source_surface_core]. destruct (inversion_tUp h) as [inner [w l]].
+  destruct (IHA _ inner) as [s1 [h1 r1]]. exists s1. split; [exact h1|].
+  rewrite r1 (leq_relevance_eq l).
+  exact (sort_relevance_unique wfΣ hInj hNorm (type_Up _ _ _ _ _ inner w l) h).
+Qed.
+
+Lemma surface_declaration {Γ b A s r} :
+  lift_typing typing Σ Γ (Judge b A (Some s) (Some r)) ->
+  ∑ s0, lift_typing typing Σ Γ (Judge b (source_surface_core A) (Some s0) (Some r)).
+Proof.
+  intros [value [r0 [typeA [[equal rel]]]]]. cbn in equal, rel, value, typeA. subst r0.
+  destruct (surface_sorted typeA) as [s0 [typed0 rel0]].
+  exists s0. split.
+  - destruct b as [b|]; cbn in value |- *; [|exact tt].
+    exact (typing_source_surface_core value typeA).
+  - exists s0. split; [exact typed0|]. constructor; split; [reflexivity|].
+    cbn in rel |- *. now rewrite rel0.
+Qed.
+
+Lemma direct_surface_context_correct Γ (wfΓ : wf_local Σ Γ) raw :
+  exists result, direct_context declarations universes valid_sort valid_instance guard (trans_local Γ) raw ↦ result /\
+    match result with
+    | None => True
+    | Some _ => ∥ ∑ Δ, wf_local Σ (Γ ,,, Δ) *
+        (trans_local Δ = direct_context_view declarations valid_instance raw) *
+        Forall (fun d => not_up d.(decl_type)) Δ ∥
+    end.
+Proof.
+  induction raw as [|[na rawb rawA] raw ih].
+  - exists (Some []). split; [apply hasdef_ret|]. apply sq. exists []. repeat split; try reflexivity; try exact wfΓ; constructor.
+  - destruct ih as [[ss|] [computed sound]].
+    2: { exists None. split; [now apply direct_bind_none|exact I]. }
+    destruct sound as [[Δ [[wfΔ erasedΔ] surfaceΔ]]].
+    destruct (direct_declaration_correct (Γ ,,, Δ) wfΔ na.(binder_relevance) rawA rawb)
+      as [[s|] [checked typed]].
+    + exists (Some (s :: ss)). split.
+      * cbn [direct_context]. eapply direct_bind_some; [exact computed|].
+        rw -erasedΔ -map_app. eapply direct_bind_some; [exact checked|apply hasdef_ret].
+      * destruct typed as [[A [b [[typed erasedA] erasedb]]]].
+        destruct (surface_declaration typed) as [s0 typed0]. apply sq.
+        exists ({| decl_name := na; decl_body := b; decl_type := source_surface_core A; decl_sort := s0 |} :: Δ).
+        split; [split|].
+        -- apply All_local_env_snoc; assumption.
+        -- cbn [trans_local direct_context_view map trans_decl TemplateBasicAst.map_decl].
+           fold (trans_local Δ). fold (direct_context_view declarations valid_instance raw).
+           rw erasedΔ. unfold TemplateBasicAst.map_decl, trans_decl. cbn.
+           now rw template_trans_source_surface_core erasedA erasedb.
+        -- constructor; [exact (source_surface_core_not_lift A)|exact surfaceΔ].
     + exists None. split; [|exact I]. cbn [direct_context].
       eapply direct_bind_some; [exact computed|]. rw -erasedΔ -map_app. now apply direct_bind_none.
 Qed.

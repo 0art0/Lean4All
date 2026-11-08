@@ -2082,6 +2082,16 @@ Proof.
   intros h. injection h as <- <-. rw (IH _ _ _ _ e) -app_assoc. reflexivity.
 Qed.
 
+Lemma strip_prods_decompose_up n t Δ T Γ :
+  FixShape.strip_prods n t = Some (Δ, T) ->
+  decompose_prod_assum_up Γ t = decompose_prod_assum_up (Δ ++ Γ) T.
+Proof.
+  induction n as [|n IH] in t, Δ, T, Γ |- *; cbn; [intros h; now injection h as <- <-|].
+  destruct t; try discriminate. cbn.
+  destruct (FixShape.strip_prods n t2) as [[Δ0 T0]|] eqn:e; cbn; [|discriminate].
+  intros h. injection h as <- <-. rw (IH _ _ _ _ e) -app_assoc. reflexivity.
+Qed.
+
 Lemma smash_context_assumptions Δ Γ : Forall (fun d => d.(decl_body) = None) Γ ->
   smash_context Δ Γ = Δ ++ Γ.
 Proof.
@@ -2095,10 +2105,10 @@ Lemma check_one_fix_shape Σ d sh : FixShape.def_shape Σ d = Some sh ->
 Proof.
   intros hs. have sf := def_shape_facts _ _ _ hs.
   have hass := strip_prods_ass _ _ _ _ (sf_stripB _ _ _ sf).
-  have hdec := strip_prods_decompose _ _ _ _ [] (sf_stripB _ _ _ sf).
-  rw (PCUICAstUtils.decompose_prod_assum_ctx (FixShape.fs_tele sh ++ [])) in hdec.
+  have hdec := strip_prods_decompose_up _ _ _ _ [] (sf_stripB _ _ _ sf).
+  rw (decompose_prod_assum_up_ctx (FixShape.fs_tele sh ++ [])) in hdec.
   destruct d as [na ty b arg]. unfold check_one_fix. cbn in hdec |- *. rw hdec.
-  destruct (PCUICAstUtils.decompose_prod_assum [] (FixShape.fs_B sh)) as [c' t'].
+  destruct (decompose_prod_assum_up [] (FixShape.fs_B sh)) as [c' t'].
   rw /app_context smash_context_app app_nil_r (smash_context_assumptions _ _ hass).
   rw List.rev_app_distr (sf_tele _ _ _ sf). cbn [List.rev].
   have hl := sf_Δlen _ _ _ sf. cbn in hl.

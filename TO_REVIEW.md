@@ -2934,6 +2934,17 @@ m` for the block it adds, and `direct_global_declarations_correct` threads the
 invariant. The inductive workers still have to prove it (from their typing,
 with `chain_to_sort_head` for the index clause).
 
+Correction: a context type is not elaborated by inference alone, since a cast
+`(A : Type1)` in a parameter type is checked and may elaborate to a root lift.
+The arity check therefore elaborates parameter and index telescopes through
+`direct_surface_context_correct` (`TemplateDirectDeclarationCheck.v`), which
+reads each declared type below its root lifts (`source_surface_core`). A lift
+leaves a type's elements alone (`type_Lower`), so later declarations still
+type, and the sort below the lifts has the same relevance (`surface_sorted`).
+The sorts of these telescopes are then not the inferred ones; nothing reads
+them (the constructor argument telescopes, whose sorts are read, keep
+`direct_context_correct`).
+
 ## 55. Constructor indices recover arguments through root lifts
 
 `constructor_indices_cover` (the SProp large elimination condition) asked for
