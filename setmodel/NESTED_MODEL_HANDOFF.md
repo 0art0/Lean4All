@@ -2398,6 +2398,54 @@ to be revisited.
        sort restriction is needed (monomorphic containers, or the copy body
        sort `ind_sort` of the container must be `<=` the source field sort;
        use `type_Cumul`).
+  (b2) `ncc_typed` PROGRESS (2026-11-08, commits 71eadc0b4, 8b3532c6c):
+  - Obstacle 1 DONE (user decision: option a, no freshness restriction):
+    new generic file `theories/FreshNameInvariance.v` (pcuic-independent of
+    setmodel; can move to pcuic). `fixed_env_prop : env_prop fixedP Pj
+    fixedPΓ` by `typing_ind_env`: a renaming `f` fixing every declared name
+    (`fixes_names Σ f`) fixes every typed term, its type and its context.
+    Corollaries `typing_fixed`, `fixed_env_rename_agree : wf Σ ->
+    fixes_names Σ f -> rename_agree f Σ Σ`, `fresh_rename_agree` (f moves
+    only undeclared names). Declaration part: `on_constructor_fixed`,
+    `on_ind_body_fixed`, `on_inductive_fixed`, `on_global_env_fixed`.
+  - `rename_rec_agree` for trailing copies DONE: `theories/NestedMvpTyping.v`,
+    `rename_rec_agree_arities` (base fixed + arities blocks with same
+    finiteness, target nonempty when source is), from
+    `rename_rec_agree_add`, `rename_rec_agree_fixed`.
+  - Occurrence-field sorts: checked premise `mvp_copy_sorts_okb`
+    (NestedMvpTarget.v; container body sort literally equals the source
+    field's `decl_sort`; no monomorphic restriction). Test `nmc_copy_sorts`.
+  - BLOCKER (decision needed): typing STRENGTHENING. `ncc_typed` types each
+    target field in `params ,,, earlier TARGET fields`. At an occurrence
+    position the target context holds `tInd target (o+base+i) u params`
+    where the source context (from `on_cargs`) holds the renamed occurrence
+    `tInd C ui args'`. Later fields do not mention the variable
+    (`nondep_fields`), but moving their typing derivations to the changed
+    context is typing strengthening for an unused variable (derivations may
+    go through intermediate types/conversions mentioning it). PCUIC here has
+    no strengthening lemma (`NestedCaptureTyping.v` explicitly leaves it
+    out), and no substitution trick applies (no closed inhabitant of the
+    occurrence type). The same problem hits (b3): a copy turns the
+    container's recursive fields into `tInd copy`, so later container
+    fields change context. Options:
+    (i) prove typing strengthening for unused variables in pcuic (large:
+        needs the confluence-based argument for conversions);
+    (ii) documented decidable restriction: in source constructors every
+        occurrence field comes after all non-occurrence fields, and in
+        container constructors every recursive field comes after all
+        non-recursive ones (Rose `node : A -> list Tree -> Tree`, `list`
+        `cons : A -> list A -> list A` pass; `node : list Tree -> nat -> Tree`
+        fails); then later fields are occurrence/rec fields typed directly
+        by `type_Ind` in any well-formed context, so no strengthening;
+    (iii) change the compiled telescope (reorder fields) - breaks the
+        field-by-field correspondence certificate, not recommended.
+    Remaining (after the decision): `rename_mib_agree (arities_decl md)
+    (arities_decl mt)` needs further documented restrictions: `ind_finite md
+    = Finite`, `ind_variance md = None`, `ind_npars_rec md = #|params|`,
+    `ind_indices = []` for every body (the compiled block hard-codes
+    Finite / None / npars_rec = #|params| / no indices); `ind_npars =
+    #|params|` and `params = rnc params` follow from `on_inductive`
+    (`onNpars` with assumption params; `fixed_env_prop` on `onParams`).
   Next: (b2) `ncc_typed`, in the order 1, 2, 3 above; then (b3).
 
 ## Ordered plan and completion gates (superseded 2026-11-07)

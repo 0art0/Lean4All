@@ -688,3 +688,34 @@ Proof.
     apply nested_constructor_validb_spec. rewrite mvp_params_context_length.
     move: hc => /forallb_forall /(_ bv hbv) /forallb_forall /(_ c hc'). exact.
 Qed.
+
+(** ** Occurrence-field sorts (checked premise for [ncc_typed])
+
+    An occurrence field [tInd C u args] of a source constructor is compiled
+    to the copy [tInd (target, o + base + i) u params]; the copy body keeps
+    the sort of the container body.  The field is typed at its source sort
+    [decl_sort], so [ncc_typed] needs the copy sort to be that sort.  This
+    is decided syntactically (no restriction to monomorphic containers: a
+    polymorphic container passes as soon as its body sort is literally the
+    field sort). *)
+Fixpoint mvp_occ_sorts_okb Σ kn target (q : nat) (T : context) : bool :=
+  match T with
+  | [] => true
+  | d :: T =>
+    match mvp_occurrence Σ kn target q d.(decl_type) with
+    | Some (ind, k) =>
+      match mvp_container Σ k with
+      | Some cmd =>
+        match nth_error cmd.(ind_bodies) ind.(inductive_ind) with
+        | Some b => eqb b.(ind_sort) d.(decl_sort)
+        | None => false
+        end
+      | None => false
+      end
+    | None => true
+    end && mvp_occ_sorts_okb Σ kn target (S q) T
+  end.
+
+Definition mvp_copy_sorts_okb Σ kn target md : bool :=
+  forallb (fun b => forallb (fun c => mvp_occ_sorts_okb Σ kn target 0 (List.rev c.(cstr_args)))
+    b.(ind_ctors)) md.(ind_bodies).

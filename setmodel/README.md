@@ -145,6 +145,11 @@ compiled block satisfies the MVP target restriction (`mvp_compile_targetb`,
 under the source restriction `mvp_source_okb`), uniform parameters
 (`mvp_compile_parameters`) and constructor validity (`mvp_compile_valid`,
 under `mvp_fields_okb` and the checked `mvp_copies_validb`).
+`FreshNameInvariance.v` (generic) shows that a renaming fixing every declared
+name fixes every well-typed term and declaration (`fixed_env_prop`,
+`fixed_env_rename_agree`, `fresh_rename_agree`); `NestedMvpTyping.v` holds the
+recursivity agreement for blocks with trailing copies
+(`rename_rec_agree_arities`).
 
 `ModelRealizedEnvironment.v` proves typing/conversion soundness and conditional
 consistency for an explicit semantic environment satisfying the full model

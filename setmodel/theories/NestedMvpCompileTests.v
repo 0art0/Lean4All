@@ -29,3 +29,6 @@ Example nmc_fields_ok : mvp_fields_okb nmc_env nm_source nmb_target guard_tree_b
 Proof. reflexivity. Qed.
 Example nmc_copies_valid : mvp_copies_validb nmc_env nm_source nmb_target guard_tree_block = true.
 Proof. reflexivity. Qed.
+
+Example nmc_copy_sorts : mvp_copy_sorts_okb nmc_env nm_source nmb_target guard_tree_block = true.
+Proof. reflexivity. Qed.
