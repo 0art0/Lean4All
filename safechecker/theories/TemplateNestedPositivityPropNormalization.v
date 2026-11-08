@@ -28,7 +28,7 @@ Corollary nested_template_prop_abstraction_terminates kn instance arities
  exists result, template_nested_positivity declarations kn instance arities
    (nt_abstract owner marker u nrec parameters(trans t)) ↦ result.
 Proof.
- eapply nested_template_typed_abstraction_terminates; [exact wfΣ|exact hInj|exact hHeads|exact view|exact typed|].
+ eapply nested_template_typed_abstraction_terminates; [exact wfΣ|exact hInj|exact hHeads|exact hNorm|exact view|exact typed|].
  exact(nested_typed_prop_source_accessible wfΣ hInj hHeads hNorm hCompare prop_mode _ _ _ typed).
 Qed.
 End Abstraction.
@@ -59,6 +59,7 @@ Proof.
  exact(template_nested_block_source_terminates wfΣ
    (fun universes=>kernel_injectivity assumptions (Σ.1,universes) wfΣ)
    heads
+   (fun universes=>kernel_normalization assumptions (Σ.1,universes) wfΣ)
    translated nested_prop_declared_sources_normal kn rawmd fields).
 Qed.
 Corollary nested_prop_block_certificate kn rawmd
@@ -71,6 +72,7 @@ Proof.
  exact(nested_block_source_certificate wfΣ
    (fun universes=>kernel_injectivity assumptions (Σ.1,universes) wfΣ)
    heads
+   (fun universes=>kernel_normalization assumptions (Σ.1,universes) wfΣ)
    translated kn rawmd nested_prop_declared_sources_normal fields).
 Qed.
 End DeclaredSources.
