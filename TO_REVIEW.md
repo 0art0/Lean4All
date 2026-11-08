@@ -3449,3 +3449,26 @@ a longer instance, which is what the formal parameters of a block are), since
 telescope. Sources whose erasure is an inductive, product, lambda or redex may
 sit under lifts; the reflection peels them (`nested_typed_peel_lifts`, one
 `tanc_up` per lift) and works on the lift core.
+
+## 73. Nested source accessibility transports along lift erasure, not skeletons (RULED 2026-11-08)
+
+RULED 2026-11-08: go with 73.
+
+Working decision (2026-11-08). Since `nsd_up` peels a lift as its own descent
+edge, the per-edge lemma `nested_source_descent_skeleton_depth` is false
+(t = A, t' = tUp A: same skeleton, but t' has an extra edge to A). The three
+skeleton lemmas of PCUICNestedPositivitySourceAnnotations.v
+(`nested_source_descent_skeleton_depth`, `nested_source_descent_skeleton`,
+`nested_source_accessibility_skeleton`) are replaced by
+`nested_source_accessibility_erasure`: if (Γ', t') is accessible and
+`lift_erasure t t'` (t has at least the lifts of t'), then (Γ, t) is
+accessible. The proof is an outer induction on the accessibility of t' and
+an inner induction on `size t`: a lift that t' lacks is peeled by `nsd_up` or
+dropped by a step, both strictly shrinking t (the step case uses
+`nested_erasure_step_simulation_size`, a copy of
+`lift_erasure_step_simulation` that records the size decrease), and every
+other edge is matched by an edge of t'. This is the directed transport
+planned in note 29. Callers (all off the roots) transport from the side with
+fewer lifts to the side with more, using the lift erasure facts of the
+restoration (`nested_restore_marker_substitution_erasure`,
+`nested_restoration_reduction_erasure`).

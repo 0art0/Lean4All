@@ -142,23 +142,23 @@ Qed.
 Section Simulation.
 Context {cf:checker_flags}(Σ:global_env_ext)(marker owner:inductive)(parameters:list term).
 Lemma nested_restored_beta_step Γ na sa sb A B na' sa' sb' A' B' body value:
- ∑ next,positivity_step Σ Γ
+ ∑ next (st:positivity_step Σ Γ
    (nested_restore_marker marker owner parameters
-    (tApp na sa sb A B(tLambda na' sa' sb' A' B' body)value))next *
+    (tApp na sa sb A B(tLambda na' sa' sb' A' B' body)value))next),(positivity_drop st=false) *
    (lift_erasure(nested_restore_marker marker owner parameters(subst0[value]body))next).
 Proof.
  exists(subst0[nested_restore_marker marker owner parameters value]
    (nested_restore_marker marker owner(map(lift 1 0)parameters)body)).
- split;[apply pos_beta|apply nested_restore_marker_beta_erasure].
+ simple refine(_;(_,_));[apply pos_beta|reflexivity|apply nested_restore_marker_beta_erasure].
 Qed.
 Lemma nested_restored_zeta_step Γ na s value A body B:
- ∑ next,positivity_step Σ Γ
-   (nested_restore_marker marker owner parameters(tLetIn na s value A body B))next *
+ ∑ next (st:positivity_step Σ Γ
+   (nested_restore_marker marker owner parameters(tLetIn na s value A body B))next),(positivity_drop st=false) *
    (lift_erasure(nested_restore_marker marker owner parameters(subst0[value]body))next).
 Proof.
  exists(subst0[nested_restore_marker marker owner parameters value]
    (nested_restore_marker marker owner(map(lift 1 0)parameters)body)).
- split;[apply pos_zeta|apply nested_restore_marker_beta_erasure].
+ simple refine(_;(_,_));[apply pos_zeta|reflexivity|apply nested_restore_marker_beta_erasure].
 Qed.
 End Simulation.
 
@@ -176,17 +176,18 @@ Lemma nested_restored_projection_step Γ p u pars s inst args value
  positivity_step Σ Γ
   (nested_restore_marker marker owner parameters(tProj p u pars s(tConstruct p.(proj_ind) 0 inst args)))
   (nested_restore_marker marker owner parameters value).
-Proof. apply pos_proj. now rw nth_error_map selected. Qed.
+Proof. apply pos_proj. now rw nth_error_map selected. Defined.
 Lemma nested_restored_application_step Γ na sa sb A B f f' arg reduced
  (not_fix:fix_spine f=false)
  (step:positivity_step Σ Γ(nested_restore_marker marker owner parameters f)reduced)
  (same:lift_erasure(nested_restore_marker marker owner parameters f')reduced):
- ∑ next,positivity_step Σ Γ
-  (nested_restore_marker marker owner parameters(tApp na sa sb A B f arg))next *
+ ∑ next (st:positivity_step Σ Γ
+  (nested_restore_marker marker owner parameters(tApp na sa sb A B f arg))next),(positivity_drop st=positivity_drop step) *
   (lift_erasure(nested_restore_marker marker owner parameters(tApp na sa sb A B f' arg))next).
 Proof.
- exists(tApp na sa sb A B reduced(nested_restore_marker marker owner parameters arg)). split.
+ exists(tApp na sa sb A B reduced(nested_restore_marker marker owner parameters arg)). simple refine(_;(_,_)).
  - apply pos_step_app;[now rw nested_restore_marker_fix_spine|exact step].
+ - reflexivity.
  - cbn. constructor;[exact same|apply lift_erasure_refl].
 Qed.
 Lemma nested_restored_case_step Γ ci p c c' branches reduced mdecl idecl
@@ -194,34 +195,34 @@ Lemma nested_restored_case_step Γ ci p c c' branches reduced mdecl idecl
  (relevant:idecl.(ind_relevance)=Relevant)
  (step:positivity_step Σ Γ(nested_restore_marker marker owner parameters c)reduced)
  (same:lift_erasure(nested_restore_marker marker owner parameters c')reduced):
- ∑ next,positivity_step Σ Γ
-  (nested_restore_marker marker owner parameters(tCase ci p c branches))next *
+ ∑ next (st:positivity_step Σ Γ
+  (nested_restore_marker marker owner parameters(tCase ci p c branches))next),(positivity_drop st=positivity_drop step) *
   (lift_erasure(nested_restore_marker marker owner parameters(tCase ci p c' branches))next).
 Proof.
- cbn[nested_restore_marker]. eexists. split;[eapply pos_step_case;eassumption|]. cbn. apply le_case;cbn;try reflexivity;try exact same;try apply lift_erasure_refl;
+ cbn[nested_restore_marker]. eexists. simple refine(_;(_,_));[eapply pos_step_case;eassumption|reflexivity|]. cbn. apply le_case;cbn;try reflexivity;try exact same;try apply lift_erasure_refl;
   apply All2_refl;intros;try split;try reflexivity;apply lift_erasure_refl.
 Qed.
 Lemma nested_restored_projection_congruence Γ p u pars s c c' reduced
  (step:positivity_step Σ Γ(nested_restore_marker marker owner parameters c)reduced)
  (same:lift_erasure(nested_restore_marker marker owner parameters c')reduced):
- ∑ next,positivity_step Σ Γ
-  (nested_restore_marker marker owner parameters(tProj p u pars s c))next *
+ ∑ next (st:positivity_step Σ Γ
+  (nested_restore_marker marker owner parameters(tProj p u pars s c))next),(positivity_drop st=positivity_drop step) *
   (lift_erasure(nested_restore_marker marker owner parameters(tProj p u pars s c'))next).
 Proof.
- cbn[nested_restore_marker]. eexists. split;[now apply pos_step_proj|]. cbn. constructor. exact same.
+ cbn[nested_restore_marker]. eexists. simple refine(_;(_,_));[now apply pos_step_proj|reflexivity|]. cbn. constructor. exact same.
 Qed.
 Context {gc:GuardChecker}{gcc:GuardCheckerCorrect}(wfΣ:wf Σ)
  (fresh:lookup_env Σ marker.(inductive_mind)=None).
 Lemma nested_restored_delta_step Γ name u declaration body
  (declared:declared_constant Σ name declaration)(value:declaration.(cst_body)=Some body)
  (closed:closed body):
- positivity_step Σ Γ(nested_restore_marker marker owner parameters(tConst name u))
-   (nested_restore_marker marker owner parameters(subst_instance u body)).
+ ∑ st:positivity_step Σ Γ(nested_restore_marker marker owner parameters(tConst name u))
+   (nested_restore_marker marker owner parameters(subst_instance u body)),positivity_drop st=false.
 Proof.
  rw (nested_restore_marker_absent marker owner (subst_instance u body) parameters).
  - rw no_ind_occ_subst_instance. eapply declared_constant_body_fresh_absent;
      [exact wfΣ| |exact declared|exact value]. now apply fresh_global_iff_lookup_global_None.
- - apply pos_delta with(decl:=declaration);try assumption.
+ - simple refine(_;_);[apply pos_delta with(decl:=declaration);try assumption|reflexivity].
    exact(declared_constant_to_gen (wfΣ:=wfΣ) declared).
 Qed.
 End SelectedSimulation.
@@ -307,29 +308,33 @@ Lemma nested_restored_fix_step Γ defs idx args narg fn
  (relevant:fix_recursive_relevance defs idx=Some Relevant)
  (unfolds:unfold_fix defs idx=Some(narg,fn))
  (constructor:is_constructor narg(map aa_arg args)=true):
- ∑ next,positivity_step Σ Γ(nested_restore_marker marker owner parameters(mkApps(tFix defs idx)args))next *
+ ∑ next (st:positivity_step Σ Γ(nested_restore_marker marker owner parameters(mkApps(tFix defs idx)args))next),(positivity_drop st=false) *
  (lift_erasure(nested_restore_marker marker owner parameters(mkApps fn args))next).
 Proof.
  destruct(nested_restored_unfold_fix marker owner parameters _ _ _ _ unfolds)as[restored[unfolded same]].
- exists(mkApps restored(map(nested_restored_annot marker owner parameters)args)). split.
- - rw nested_restore_marker_mkApps. eapply pos_fix.
+ rw !nested_restore_marker_mkApps.
+ exists(mkApps restored(map(nested_restored_annot marker owner parameters)args)). simple refine(_;(_,_)).
+ - eapply pos_fix.
    + now apply nested_restored_fix_relevance.
    + exact unfolded.
    + rw map_map. change(is_constructor narg(map(fun a=>nested_restore_marker marker owner parameters a.(aa_arg))args)=true).
      rw -(map_map aa_arg(nested_restore_marker marker owner parameters)args).
      now apply nested_restored_constructor_argument.
- - rw nested_restore_marker_mkApps. apply lift_erasure_mkApps;[exact same|apply All2_refl;intro;apply lift_erasure_refl].
+ - reflexivity.
+ - apply lift_erasure_mkApps;[exact same|apply All2_refl;intro;apply lift_erasure_refl].
 Qed.
 Lemma nested_restored_cofix_projection Γ p u pars s defs idx args narg fn
  (unfolds:unfold_cofix defs idx=Some(narg,fn)):
- ∑ next,positivity_step Σ Γ
- (nested_restore_marker marker owner parameters(tProj p u pars s(mkApps(tCoFix defs idx)args)))next *
+ ∑ next (st:positivity_step Σ Γ
+ (nested_restore_marker marker owner parameters(tProj p u pars s(mkApps(tCoFix defs idx)args)))next),(positivity_drop st=false) *
  (lift_erasure(nested_restore_marker marker owner parameters(tProj p u pars s(mkApps fn args)))next).
 Proof.
  destruct(nested_restored_unfold_cofix marker owner parameters _ _ _ _ unfolds)as[restored[unfolded same]].
- exists(tProj p u pars s(mkApps restored(map(nested_restored_annot marker owner parameters)args))). split.
- - cbn[nested_restore_marker]. rw nested_restore_marker_mkApps. now apply pos_cofix_proj with(narg:=narg).
- - cbn[nested_restore_marker]. rw nested_restore_marker_mkApps. constructor.
+ cbn[nested_restore_marker]. rw !nested_restore_marker_mkApps.
+ exists(tProj p u pars s(mkApps restored(map(nested_restored_annot marker owner parameters)args))). simple refine(_;(_,_)).
+ - now apply pos_cofix_proj with(narg:=narg).
+ - reflexivity.
+ - constructor.
    apply lift_erasure_mkApps;[exact same|apply All2_refl;intro;apply lift_erasure_refl].
 Qed.
 End RecursiveSimulation.
@@ -341,24 +346,24 @@ Lemma nested_restored_fix_argument Γ defs idx pre a suffix value reduced narg f
  (unfolds:unfold_fix defs idx=Some(narg,fn))(position:#|pre|=narg)
  (step:positivity_step Σ Γ(nested_restore_marker marker owner parameters a.(aa_arg))reduced)
  (same:lift_erasure(nested_restore_marker marker owner parameters value)reduced):
- ∑ next,positivity_step Σ Γ
-  (nested_restore_marker marker owner parameters(mkApps(tFix defs idx)(pre++a::suffix)))next *
+ ∑ next (st:positivity_step Σ Γ
+  (nested_restore_marker marker owner parameters(mkApps(tFix defs idx)(pre++a::suffix)))next),(positivity_drop st=positivity_drop step) *
   (lift_erasure(nested_restore_marker marker owner parameters
     (mkApps(tFix defs idx)(pre++mk_app_annot a.(aa_name)a.(aa_sdom)a.(aa_scod)a.(aa_dom)a.(aa_cod)value::suffix)))next).
 Proof.
  destruct(nested_restored_unfold_fix marker owner parameters _ _ _ _ unfolds)as[restored[unfolded matches]].
+ rw !nested_restore_marker_mkApps !map_app. cbn[map].
  exists(mkApps(tFix(nested_restored_definitions marker owner parameters defs)idx)
    (map(nested_restored_annot marker owner parameters)pre++
     mk_app_annot a.(aa_name)a.(aa_sdom)a.(aa_scod)a.(aa_dom)a.(aa_cod)reduced::
-    map(nested_restored_annot marker owner parameters)suffix)). split.
- - rw nested_restore_marker_mkApps map_app. cbn[map].
-   apply pos_fix_arg with(narg:=narg)(fn:=restored)(a:=nested_restored_annot marker owner parameters a).
+    map(nested_restored_annot marker owner parameters)suffix)). simple refine(_;(_,_)).
+ - apply pos_fix_arg with(narg:=narg)(fn:=restored)(a:=nested_restored_annot marker owner parameters a).
    + now apply nested_restored_fix_relevance.
    + exact unfolded.
    + now rw length_map.
    + exact step.
- - rw nested_restore_marker_mkApps !map_app.
-   apply lift_erasure_mkApps;[apply lift_erasure_refl|]. apply All2_app;[apply All2_refl;intro;apply lift_erasure_refl|].
+ - reflexivity.
+ -    apply lift_erasure_mkApps;[apply lift_erasure_refl|]. apply All2_app;[apply All2_refl;intro;apply lift_erasure_refl|].
    constructor;[exact same|apply All2_refl;intro;apply lift_erasure_refl].
 Qed.
 End FixArgument.
@@ -388,36 +393,38 @@ Context {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
 Theorem nested_restoration_non_iota_step Γ source target
  (reduced:positivity_step Σ Γ source target):
  nested_step_without_iota Σ _ _ _ reduced ->
- ∑ actual,positivity_step Σ Γ(nested_restore_marker marker owner parameters source)actual *
+ ∑ actual (st:positivity_step Σ Γ(nested_restore_marker marker owner parameters source)actual),
+  (positivity_drop st=positivity_drop reduced) *
   (lift_erasure(nested_restore_marker marker owner parameters target)actual).
 Proof.
  induction reduced;cbn[nested_step_without_iota];intro compatible.
  - apply nested_restored_beta_step.
  - apply nested_restored_zeta_step.
- - eexists. split;[eapply nested_restored_delta_step;try eassumption|apply lift_erasure_refl].
-   now apply declared_constant_from_gen.
+ - destruct(nested_restored_delta_step Σ marker owner parameters wfΣ fresh Γ c u decl body ltac:(now apply declared_constant_from_gen) e0 i)as[st dropped].
+   exists _,st. split;[exact dropped|apply lift_erasure_refl].
  - contradiction.
  - eapply nested_restored_cofix_projection;eassumption.
- - eexists. split;[eapply nested_restored_projection_step;eassumption|apply lift_erasure_refl].
+ - eexists. simple refine(_;(_,_));[eapply nested_restored_projection_step;eassumption|reflexivity|apply lift_erasure_refl].
  - eapply nested_restored_fix_step;eassumption.
- - destruct(IHreduced compatible)as[actual[step same]].
+ - destruct(IHreduced compatible)as[actual[step[dropped same]]]. cbn[positivity_drop]. rw -dropped.
    eapply nested_restored_fix_argument;eassumption.
- - eexists. split;[cbn[nested_restore_marker];apply pos_up_app|apply lift_erasure_refl].
- - eexists. split;[cbn[nested_restore_marker];eapply pos_up_case;eassumption|apply lift_erasure_refl].
- - eexists. split;[cbn[nested_restore_marker];apply pos_up_proj|apply lift_erasure_refl].
+ - eexists. simple refine(_;(_,_));[cbn[nested_restore_marker];apply pos_up_app|reflexivity|apply lift_erasure_refl].
+ - eexists. simple refine(_;(_,_));[cbn[nested_restore_marker];eapply pos_up_case;eassumption|reflexivity|apply lift_erasure_refl].
+ - eexists. simple refine(_;(_,_));[cbn[nested_restore_marker];apply pos_up_proj|reflexivity|apply lift_erasure_refl].
  - match goal with unfolds:unfold_fix _ _=Some(?n,_), lifted:aa_arg _=tUp ?s ?s' ?x |- _ =>
      rename unfolds into unfolds0; rename lifted into lifted0 end.
    destruct(nested_restored_unfold_fix marker owner parameters _ _ _ _ unfolds0)as[restored[unfolded matches]].
-   eexists. split.
-   + rw nested_restore_marker_mkApps map_app. cbn[map].
-     eapply pos_up_fix_arg;[now apply nested_restored_fix_relevance|exact unfolded|now rw length_map|].
+   rw !nested_restore_marker_mkApps !map_app. cbn[map].
+   eexists. simple refine(_;(_,_)).
+   + eapply pos_up_fix_arg;[now apply nested_restored_fix_relevance|exact unfolded|now rw length_map|].
      unfold nested_restored_annot;cbn. rw lifted0. reflexivity.
-   + rw nested_restore_marker_mkApps !map_app. cbn[map]. unfold nested_restored_annot;cbn. apply lift_erasure_refl.
- - destruct(IHreduced compatible)as[actual[step same]].
+   + reflexivity.
+   + unfold nested_restored_annot;cbn. apply lift_erasure_refl.
+ - destruct(IHreduced compatible)as[actual[step[dropped same]]]. cbn[positivity_drop]. rw -dropped.
    eapply nested_restored_application_step;eassumption.
- - destruct(IHreduced compatible)as[actual[step same]].
+ - destruct(IHreduced compatible)as[actual[step[dropped same]]]. cbn[positivity_drop]. rw -dropped.
    eapply nested_restored_case_step;eassumption.
- - destruct(IHreduced compatible)as[actual[step same]].
+ - destruct(IHreduced compatible)as[actual[step[dropped same]]]. cbn[positivity_drop]. rw -dropped.
    eapply nested_restored_projection_congruence;eassumption.
 Qed.
 Theorem nested_restoration_non_iota_reduction_erasure Γ source target
@@ -429,7 +436,7 @@ Proof.
  induction reduced as[t|t u v first rest ih];intro compatible.
  - eexists. split;[apply pos_red_refl|apply lift_erasure_refl].
  - destruct compatible as[head tail].
-   destruct(nested_restoration_non_iota_step _ _ _ first head)as[actual[step same]].
+   destruct(nested_restoration_non_iota_step _ _ _ first head)as[actual[step[_ same]]].
    destruct(ih tail)as[endpoint[chain target_same]].
    destruct(lift_erasure_reduction_simulation Σ Γ Γ _ _ _ chain same)
      as[endpoint'[followed alignment]].
