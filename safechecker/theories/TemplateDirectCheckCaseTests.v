@@ -11,6 +11,7 @@ From MetaRocq.SafeChecker Require Import TemplateSyntaxEquality TemplateConversi
   TemplateDirectCheckCaseShape TemplateDirectCheckCase TemplateDirectCheckCasts TemplateDirectCheckHeadTests.
 From MetaRocq.SafeChecker Require Import TemplateConversionBackend TemplateDirectConversionModel.
 From MetaRocq.SafeChecker Require PartialFixpoint.
+From MetaRocq.SafeChecker Require Import TemplateConversionCumul.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool.
 Local Open Scope string_scope.
@@ -33,9 +34,9 @@ Definition cases_type := Ast.mkApps (Ast.tLambda heads_name (Ast.tInd cases_bool
   (Ast.tInd heads_unit [])) [Ast.tRel 0].
 
 Ltac cases_step :=
-  cbv beta iota zeta delta [Ast.isApp Ast.mkApps Ast.map_predicate Ast.map_branch Ast.pparams Ast.preturn Ast.puinst Ast.pcontext Ast.pinvert Ast.bcontext Ast.bbody Ast.Env.ind_ctors app map fst snd option_map eqb relevance_of_sort heads_name binder_relevance
+  cbv beta iota zeta delta [Ast.isApp Ast.mkApps Ast.map_predicate Ast.map_branch Ast.pparams Ast.preturn Ast.puinst Ast.pcontext Ast.pinvert Ast.bcontext Ast.bbody Ast.Env.ind_ctors app map fst snd nth_error option_map eqb relevance_of_sort heads_name binder_relevance
     template_direct_infer template_direct_infer_casts template_direct_infer_terms direct_cast_view direct_spine direct_product
-    direct_lambda direct_let direct_apply direct_application direct_global_infer direct_global_checked_view direct_cast direct_sort direct_check direct_head direct_case direct_case_branches];
+    direct_lambda direct_let direct_apply direct_application direct_global_infer direct_global_checked_view direct_cast direct_sort direct_check direct_head direct_case direct_case_branches direct_check_with direct_redex_head direct_product_view template_cumul_conv];
   lazymatch goal with
   | |- context [@direct_global_head ?ds ?sig ?vi ?raw] =>
       let result := eval vm_compute in (@direct_global_head ds sig vi raw) in
@@ -77,8 +78,7 @@ Ltac cases_step :=
       apply template_split_graph_value;
       solve_partial_graph
   | |- direct_bind _ _ ↦ _ =>
-      first [eapply direct_bind_some; [cases_step|cases_step]
-            |apply direct_bind_none; cases_step]
+      unfold direct_bind; eapply hasdef_bind; [cases_step|cbv beta iota; cases_step]
   | |- p_bind _ _ ↦ _ => eapply hasdef_bind; [cases_step|cases_step]
   | |- infer_template_backend_conversion _ _ _ _ _ ↦ _ =>
       unfold infer_template_backend_conversion, infer_template_conversion_with; cases_step
@@ -91,6 +91,15 @@ Ltac cases_step :=
       cbn; constructor
   | |- (if ?b then _ else _) ↦ _ =>
       let reduced := eval compute in b in change b with reduced; cases_step
+  | |- context [TemplateDirectCheck.T.lift ?n ?k ?t] =>
+      let r := eval compute in (TemplateDirectCheck.T.lift n k t) in
+      change (TemplateDirectCheck.T.lift n k t) with r; cbv beta iota; cases_step
+  | |- context [TemplateDirectCheck.T.subst ?n ?k ?t] =>
+      let r := eval compute in (TemplateDirectCheck.T.subst n k t) in
+      change (TemplateDirectCheck.T.subst n k t) with r; cbv beta iota; cases_step
+  | |- context [template_sort_leq ?u ?a ?b] =>
+      let r := eval vm_compute in (template_sort_leq u a b) in
+      change (template_sort_leq u a b) with r; cbv beta iota; cases_step
   | |- ?G => fail 1 "Unsupported execution goal:" G
   end.
 
