@@ -118,6 +118,61 @@ Definition nested_annotations_faithful (mdecl : mutual_inductive_body) : bool :=
     forallb (fun d => faithful_syntax 0 d.(decl_type)) cdecl.(cstr_args)) idecl.(ind_ctors))
     mdecl.(ind_bodies).
 
+(** ** Rigid sources (restriction R3, first version)
+
+    [rigid_source ok t]: [t] is built from variables, sorts, products,
+    abstractions with a cache closed above their binder, and inductive types
+    and constructors whose names satisfy [ok].  No constant, application,
+    let, case, projection or fixpoint occurs, so no positivity reduction step
+    applies anywhere in [t] ([NestedRigidSources.v]), and every annotation is
+    faithful.  This makes the expansion of the positivity certificate
+    syntactic.  Generalising it (faithful annotations preserved by positivity
+    reduction) is planned, see [NESTED_MODEL_HANDOFF.md]. *)
+Fixpoint rigid_source (ok : kername -> bool) (t : term) : bool :=
+  match t with
+  | tRel _ | tVar _ | tSort _ => true
+  | tProd _ _ _ A B => rigid_source ok A && rigid_source ok B
+  | tLambda _ _ _ A C b => rigid_source ok A && (closedn 1 C && rigid_source ok b)
+  | tInd ind _ args => ok ind.(inductive_mind) && forallb (rigid_source ok) args
+  | tConstruct ind _ _ args => ok ind.(inductive_mind) && forallb (rigid_source ok) args
+  | _ => false
+  end.
+
+(** A container whose (smashed) parameter types and constructor sources are
+    rigid, mentioning only inductives accepted by [ok]. *)
+Definition rigid_container (ok : kername -> bool) (kn : kername) (m : mutual_inductive_body) : bool :=
+  forallb (fun d => rigid_source ok d.(decl_type)) (smash_context [] m.(ind_params)) &&
+  forallb (fun body => forallb (fun cd => rigid_source ok (nested_constructor_source kn m body cd))
+    body.(ind_ctors)) m.(ind_bodies).
+
+(** The hereditarily rigid inductives of an environment: by structural
+    recursion on the declarations, a declaration is accepted when it is a
+    rigid container whose sources mention only itself and earlier accepted
+    inductives.  Lookup order: the first declaration of a name decides. *)
+Fixpoint rigid_containers (decls : global_declarations) (k : kername) : bool :=
+  match decls with
+  | [] => false
+  | d :: rest =>
+    if k == d.1 then
+      match d.2 with
+      | InductiveDecl m => rigid_container (fun k' => (k' == d.1) || rigid_containers rest k') d.1 m
+      | ConstantDecl _ => false
+      end
+    else rigid_containers rest k
+  end.
+
+(** The parameter types, constructor types and constructor argument types
+    of the block are rigid, mentioning only the block and hereditarily rigid
+    inductives.  (The constructor types are what the positivity expansion
+    traverses; the others make the restriction readable on the telescope.) *)
+Definition nested_rigid_sources (Σ : global_declarations) (kn : kername) (mdecl : mutual_inductive_body) : bool :=
+  let ok k := (k == kn) || rigid_containers Σ k in
+  forallb (fun d => rigid_source ok d.(decl_type)) mdecl.(ind_params) &&
+  forallb (fun idecl => forallb (fun cdecl =>
+    rigid_source ok cdecl.(cstr_type) &&
+    forallb (fun d => rigid_source ok d.(decl_type)) cdecl.(cstr_args)) idecl.(ind_ctors))
+    mdecl.(ind_bodies).
+
 (** As [rel_block /\ plain_positivity], with nested occurrences.  Every
     plain block in [Type] is [nested_supported]. *)
 Definition nested_supported (Σ : global_declarations) (kn : kername)
@@ -127,7 +182,8 @@ Definition nested_supported (Σ : global_declarations) (kn : kername)
     mdecl.(ind_params) /\
   Forall (fun idecl => Forall (fun cdecl => nested_tel Σ kn cdecl.(cstr_args)) idecl.(ind_ctors))
     mdecl.(ind_bodies) /\
-  nested_annotations_faithful mdecl.
+  nested_annotations_faithful mdecl /\
+  nested_rigid_sources Σ kn mdecl.
 
 Definition supported_nested_decl (Σ : global_declarations) (kn : kername)
     (mdecl : mutual_inductive_body) : Prop :=

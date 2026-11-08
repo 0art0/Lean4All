@@ -32,7 +32,7 @@ Context {cf : checker_flags} {gc : GuardChecker}.
 Definition ncc_origin : nested_copy_origin ncc_environment nm_source nmd_rose ncc_copy.
 Proof.
  refine (@Build_nested_copy_origin cf gc ncc_environment nm_source nmd_rose ncc_copy
-   cp_context [] _ _ _ ncc_container ncc_body 1 _ _ _ _).
+   cp_context [] _ _ _ ncc_container ncc_body 1 _ _ _ _ _).
  - repeat constructor.
  - reflexivity.
  - reflexivity.
@@ -40,6 +40,7 @@ Proof.
  - reflexivity.
  - reflexivity.
  - constructor.
+ - reflexivity.
 Defined.
 
 Example ncc_capture_plan : nested_copy_capture_plan ncc_environment nm_source nmd_rose ncc_copy (fun _ => false).

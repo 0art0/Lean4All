@@ -146,7 +146,42 @@ Definition snt_faithful_rose_block cache := snt_block 1 [snt_A]
                              (tConst snt_list_name []) (tRel 0)]])] []]].
 Definition snt_faithful_env cache := snt_env
   [(snt_rose_name, InductiveDecl (snt_faithful_rose_block cache)); (snt_list_name, InductiveDecl snt_list_block)].
-Example snt_faithful_supported : only_supported_nestedb (snt_faithful_env (tSort Sort.type0)) = true.
+(** Since R3 ([nested_rigid_sources]) the application is rejected whatever
+    its cache: no application may occur in a supported nested block. *)
+Example snt_faithful_rigid_rejected : only_supported_nestedb (snt_faithful_env (tSort Sort.type0)) = false.
 Proof. vm_compute. reflexivity. Qed.
 Example snt_unfaithful_rejected : only_supported_nestedb (snt_faithful_env (tRel 0)) = false.
+Proof. vm_compute. reflexivity. Qed.
+
+(** Rigid sources (R3).  A container whose constructor field is a constant is
+    not a rigid container, so a block nested in it is rejected; so is a block
+    nested in a container that itself mentions such an inductive
+    (hereditary check). *)
+Definition snt_cst_name : kername := (MPfile [], "snt_cst").
+Definition snt_clist_block := snt_block 1 [snt_A]
+  [snt_body "list" [] [snt_ctor "nil" [] [];
+     snt_ctor "cons" [vass nm_name Sort.type0 (tInd snt_list [] [tRel 1]);
+                      vass nm_name Sort.type0 (tConst snt_cst_name [])] []]].
+Definition snt_cst_decl : global_decl :=
+  ConstantDecl {| cst_type := tSort Sort.type0; cst_body := Some (tSort Sort.type0);
+                  cst_universes := Monomorphic_ctx; cst_relevance := Relevant; cst_quot := None |}.
+Example snt_constant_container_rejected : only_supported_nestedb (snt_env
+  [(snt_rose_name, InductiveDecl snt_rose_block); (snt_list_name, InductiveDecl snt_clist_block);
+   (snt_cst_name, snt_cst_decl)]) = false.
+Proof. vm_compute. reflexivity. Qed.
+
+Definition snt_wrap_name : kername := (MPfile [], "snt_wrap").
+Definition snt_wrap := mkInd snt_wrap_name 0.
+(** [wrap A := mk (x : list A)] over the constant-field list. *)
+Definition snt_wrap_block := snt_block 1 [snt_A]
+  [snt_body "wrap" [] [snt_ctor "mk" [vass nm_name Sort.type0 (tInd snt_list [] [tRel 0])] []]].
+Definition snt_wrose_block := snt_block 0 []
+  [snt_body "rose" [] [snt_ctor "node"
+     [vass nm_name Sort.type0 (tInd snt_wrap [] [tInd snt_rose [] []])] []]].
+Definition snt_wrap_env lst := snt_env
+  [(snt_rose_name, InductiveDecl snt_wrose_block); (snt_wrap_name, InductiveDecl snt_wrap_block);
+   (snt_list_name, InductiveDecl lst); (snt_cst_name, snt_cst_decl)].
+Example snt_hereditary_rigid_supported : only_supported_nestedb (snt_wrap_env snt_list_block) = true.
+Proof. vm_compute. reflexivity. Qed.
+Example snt_hereditary_rigid_rejected : only_supported_nestedb (snt_wrap_env snt_clist_block) = false.
 Proof. vm_compute. reflexivity. Qed.

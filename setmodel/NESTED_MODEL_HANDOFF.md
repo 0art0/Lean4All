@@ -1738,6 +1738,59 @@ construction. `nested_model_obligations` asks for exactly that.
   `nested_constructor_copy_origins`) or derive it from `nondep_fields`, (4)
   conclude with `capture_prune_block_free_of_annotations` for every copy of
   `nested_capture_checked_block_assessed` with protected unflagged.
+  Round R2d (2026-11-08, user decision: first complete version with a rigid
+  restriction, generalise later). **(b) done for supported sources.**
+  - R3, `SupportedNestedSpec.rigid_source ok t` (no closed escape: only
+    `tRel`/`tVar`/`tSort`/`tProd`/`tLambda` with cache closed above its
+    binder/`tInd`/`tConstruct` with names accepted by `ok`), hereditary
+    `rigid_containers decls k` (first declaration of `k` is a
+    `rigid_container`: smashed parameter types and
+    `nested_constructor_source`s rigid over itself and earlier accepted
+    names; structural on the declarations), and the owner conjunct
+    `nested_rigid_sources Σ kn mdecl` (parameter, constructor and argument
+    types rigid over `kn` and `rigid_containers Σ`), 5th conjunct of
+    `nested_supported` and of `nested_supportedb` (reflect lemma unchanged:
+    `tauto`). Tests in `SupportedNestedTests.v`:
+    `snt_faithful_rigid_rejected` (the R2 application fixture is now
+    rejected whatever its cache), `snt_constant_container_rejected`,
+    `snt_hereditary_rigid_supported` / `_rejected`. The closed escape of
+    `faithful_syntax` is deliberately absent: `closedn` does not exclude
+    `tInd owner` nor junk caches under binders that the expansion pushes into
+    contexts.
+  - `nfe_open` and `nested_copy_origin` now store `nested_capture_free`
+    (`nco_capture_free`), propagated from `cpa_nested`.
+  - Interface: `NestedCopyCaptures.expansion_invariant Σ owner Inv` (fields
+    `ei_product`, `ei_domain`, `ei_let`, `ei_reduction`, `ei_open`) and
+    `nested_field_copy_origins_inv` / `nested_constructor_copy_origins_inv`
+    (every copy origin carries `Inv (nco_context) (tInd copy ...)`); the old
+    origins are the `unit` instance.
+  - R3 is used **only** in `theories/NestedRigidSources.v`:
+    `nested_rigid_invariant Σ owner (nodup) : expansion_invariant Σ owner
+    (rigid_inv Σ)` (`rigid_inv Γ t` = context and term `rigid_source
+    rigid_ok`, `rigid_ok k` = hereditarily rigid or undeclared, which covers
+    the owner and the markers via `smf_lookup`), and `rigid_inv_faithful`
+    (origins are `faithful_syntax 0`). Supporting lemmas:
+    `rigid_source_{positivity_rigid,mono,faithful,lift,subst,subst_instance}`,
+    `rigid_context_*`, `rigid_containers_declared`,
+    `rigid_containers_container`, `rigid_source_canc` (abstraction keeps
+    sources rigid; `canc_reduction` stutters).
+  - Block wiring, `theories/NestedRigidCaptures.v`:
+    `nested_capture_checked_block_free` (fresh owner, `on_udecl`,
+    `on_inductive`, `nested_block_rigid` ⇒ the checked expansion and
+    numbering, and for every copy a `nested_copy_block_free_plan`: origin,
+    mask computed by `capture_prune` with the empty protected set, its
+    certificate, and `All (capture_block_free owner)` of the pruned
+    context), `nested_block_rigid_of_sources` (R3 ⇒ `nested_block_rigid`),
+    `nested_copy_block_free_assessed` (a block-free plan is an assessed plan
+    in the `inl` branch), and `nested_supported_capture_block_free` (the
+    statement for `nested_rigid_sources`).
+  - **Planned generalisation** (not done): to cover All-like containers
+    needed for PCUIC typing (applications, constants), prove
+    `faithful_syntax` preservation under positivity reduction (delta/iota
+    need the environment faithful) and provide another
+    `expansion_invariant` instance; only `NestedRigidSources.v` changes,
+    `NestedRigidCaptures.v` consumes the invariant through
+    `rigid_inv_faithful`-shaped facts.
 - **M3** the compiled target is well formed and `only_supported`. Done when
   the compiled mutual block of a `nested_supported` block satisfies `wf` and
   `supported_decl ∧ plain_decl`.
@@ -2124,6 +2177,13 @@ are block-free, `prod_ind_shape`, or `nested_occ`. A nested occurrence is
   (annotation caches read only locals bound inside the term, or the subterm
   is closed). This excludes, e.g., a direct parameter `F A` whose cached
   domain type mentions a parameter.
+- (R3, restriction added 2026-11-08) `nested_rigid_sources`: parameter,
+  constructor and argument types of the block are `rigid_source`s (no
+  constant, application, let, case, projection, fixpoint; abstraction
+  caches closed above their binder) mentioning only the block and
+  `rigid_containers` (containers whose smashed parameters and constructor
+  sources are rigid over themselves and earlier rigid containers,
+  hereditarily). Generalisation planned (see M2 Round R2d).
 
 Smallness of captures is not syntactic and is left to the model (M4). The
 container itself need not be plain: Rose-through-Box then Tree-through-Rose

@@ -50,6 +50,7 @@ Inductive nested_field_expansion : list nesting_head -> context -> term -> neste
  container.(ind_npars) = context_assumptions container.(ind_params) -> nrec <= container.(ind_npars) ->
  #|args| = ind_realargs body -> All (no_block_occ owner Γ) (skipn nrec args) ->
  closedn #|Γ| (tInd ind u args) ->
+ nested_capture_free Σ Γ (tInd ind u args) ->
  specialization_marker_fresh Σ.1 owner heads args
    (map (nested_constructor_source ind.(inductive_mind) container body) body.(ind_ctors)) marker ->
  All2 (fun cd child => ∑ abstracted,

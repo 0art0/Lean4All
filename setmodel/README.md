@@ -127,7 +127,13 @@ capture certificates (`capture_annotations_faithful_of_syntax`,
 `NestedRigidExpansion.v` shows positivity reduction stutters on rigid roots
 and that `rigid_faithful` (faithful terms without open applications) is
 stable under reduction, lift and substitution: the layer for wiring the
-capture certificates to the block-free branch (still open, see the handoff).
+capture certificates to the block-free branch. The restriction R3
+`nested_rigid_sources` (part of `nested_supported`: rigid sources over the
+block and hereditarily rigid containers) is used only in
+`NestedRigidSources.v` (`nested_rigid_invariant`, an instance of the
+expansion invariant of `NestedCopyCaptures.v`), and
+`NestedRigidCaptures.v` concludes that every copy of a supported block takes
+the block-free capture branch (`nested_supported_capture_block_free`).
 
 `ModelRealizedEnvironment.v` proves typing/conversion soundness and conditional
 consistency for an explicit semantic environment satisfying the full model
