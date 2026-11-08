@@ -37,12 +37,12 @@ Proof.
  - constructor. intros[Δ child]edge. depelim edge.
    exfalso. exact(step_shape Σ Γ _ _ X).
  - eapply nested_sorted_type_accessible;
-     [exact valid|exact injectivity|exact neutral_heads|exact normalization|].
-   clear -typed. depind typed;[apply type_Prod;assumption|eauto].
+     try eassumption.
+   clear -typed. depind typed;try solve[apply type_Prod;assumption|first[eapply IHtyped|eapply IHtyped1|eapply IHtyped2|eapply IHtyped3];try reflexivity;eassumption|eauto].
  - constructor. intros[Δ child]edge. depelim edge.
    pose proof(let_step_inv _ _ _ _ _ _ _ _ _ X)as next.
    subst child.
-   destruct(positivity_step_typing valid injectivity neutral_heads _ _ _ X _ typed)as[child_typed _].
+   destruct(positivity_step_typing valid injectivity neutral_heads normalization _ _ _ X _ typed)as[child_typed _].
    eapply H;[|eapply nested_constructor_telescope_subst;exact shape|exact child_typed|reflexivity].
    rw(nested_constructor_leading_lets_subst ind B [b] 0 shape). cbn in rank;lia.
 Qed.
