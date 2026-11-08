@@ -27,10 +27,11 @@ From Stdlib Require Import ssreflect ssrbool Lia.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp PCUICGuardSpecification.
+From MetaRocq.SafeChecker Require Import PCUICStructuralGuardCorrect.
 From MetaRocq.SetModel Require Import SupportedSpec SupportedDec SupportedNestedSpec
  NestedMutualSyntax NestedMutualDeclarations NestedMutualTyping NestedMutualChecking
- ModelNestedBlockRealization SetTheory ModelNestedChecking.
+ ModelNestedBlockRealization SetTheory ModelNestedChecking NestedStagedTyping.
 Set Default Goal Selector "!".
 
 (** ** The MVP shape of a compiled target *)
@@ -246,6 +247,31 @@ Proof.
  - intro sel. exact (nested_compiled_target_block_shape target universes params originals copies sel mvp).
 Qed.
 
+(** The same without the staged premise (derived by
+    [NestedStagedTyping.nested_staged_binders_typed]). *)
+Theorem nested_compiled_target_environment_unstaged {cf : checker_flags} {gc : GuardChecker}
+ {gcc : GuardCheckerCorrect}
+ univs retro rest source target universes params originals copies :
+ let base := mk_global_env univs rest retro in
+ let Σ := (base, universes) in
+ let md := nested_declaration_block target universes params originals copies in
+ wf base -> fresh_global target rest -> on_udecl univs universes ->
+ nested_binders_valid source target [] params ->
+ nested_binders_typed Σ [] params ->
+ Alli (nested_body_check Σ source target md #|originals| params) 0 (originals ++ copies) ->
+ nested_mvp_targetb target universes params originals copies = true ->
+ wf (mk_global_env univs ((target, InductiveDecl md) :: rest) retro) ×
+ (on_inductive (lift_typing typing) Σ target md ×
+  (supported_decl target md /\ plain_decl target md) ×
+  forall sel, block_shape target md sel).
+Proof.
+ intros base Σ md wellformed fresh universes_wf valid typed bodies mvp.
+ exact (nested_compiled_target_environment univs retro rest source target universes params originals copies
+   wellformed fresh universes_wf valid typed
+   (nested_staged_binders_typed univs retro rest source target universes params originals copies
+      wellformed fresh universes_wf typed bodies) bodies mvp).
+Qed.
+
 (** ** M3 (a)+(b) in the set model: a checked MVP target extends a modeled
     environment, with the supported/plain premises of
     [nested_declaration_model] discharged generically. *)
@@ -271,5 +297,26 @@ Proof.
    (nested_body_checks_valid source target universes params originals copies Σ bodies) mvp) as [s p].
  exact (nested_declaration_model univs retro rest source target universes params originals copies
    wellformed model fresh universes_wf valid typed staged bodies s p).
+Qed.
+
+Theorem nested_compiled_target_model_unstaged {cf : checker_flags}
+ univs retro rest source target universes params originals copies :
+ let base := mk_global_env univs rest retro in
+ let Σ := (base, universes) in
+ let md := nested_declaration_block target universes params originals copies in
+ wf base -> env_model base -> fresh_global target rest -> on_udecl univs universes ->
+ nested_binders_valid source target [] params ->
+ nested_binders_typed Σ [] params ->
+ Alli (nested_body_check Σ source target md #|originals| params) 0 (originals ++ copies) ->
+ nested_mvp_targetb target universes params originals copies = true ->
+ wf (mk_global_env univs ((target, InductiveDecl md) :: rest) retro) ×
+ env_model (mk_global_env univs ((target, InductiveDecl md) :: rest) retro).
+Proof.
+ intros base Σ md wellformed model fresh universes_wf valid typed bodies mvp.
+ exact (nested_compiled_target_model univs retro rest source target universes params originals copies
+   wellformed model fresh universes_wf valid typed
+   (nested_staged_binders_typed (gcc := structural_guard_checker_correct)
+      univs retro rest source target universes params originals copies
+      wellformed fresh universes_wf typed bodies) bodies mvp).
 Qed.
 End NestedSupportedTargetModel.

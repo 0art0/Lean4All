@@ -1939,6 +1939,26 @@ construction. `nested_model_obligations` asks for exactly that.
     have the same number of bodies.
     `NoDup` of the target names: `declared_minductive` is `In`-based, so it
     is needed to read `lookup_env`. It holds for any `wf Σ'`.
+  Round 7 (2026-11-08, `theories/NestedStagedTyping.v`): the staged typing
+  premise `nested_binders_typed (arities_env Σ target md) [] params` is
+  **derived**. `nested_declaration_arities_checked` (the arities of a
+  checked block are an `on_inductive` `arities_decl`, from
+  `nested_binders_typed Σ [] params` and `nbc_arity`/`nbc_relevance`),
+  `nested_arities_env_wf` (the staged environment is `wf`),
+  `nested_arities_extends`, `nested_binders_typed_weaken` (needs
+  `GuardCheckerCorrect`), `nested_staged_binders_typed`, and
+  `nested_declaration_environment_checked_unstaged`. In
+  `NestedSupportedTarget.v`: `nested_compiled_target_environment_unstaged`
+  and `NestedSupportedTargetModel.nested_compiled_target_model_unstaged`
+  (instantiated at `structural_guard_checker_correct`), i.e. the M3 target
+  theorems with only `nested_binders_typed Σ [] params` and the body checks
+  as typing premises. The base premise itself follows from the source:
+  `nested_binders_typed_of_wf_local` (converse of
+  `nested_binders_context_typed`) and `nested_binders_typed_of_on_inductive`
+  (`onParams` of any `on_inductive` whose parameters are
+  `nested_binders_context bs`). What remains of the typing premises is the
+  body check (`nbc_arity` is generic; `ncc_typed`/`ncc_indices`/`nbc_sorts`
+  need the field-by-field transport of (4)).
   Still open: (4) container ↦ copy is **not** a pure renaming: `tInd C u [A]` becomes
   `tInd copy u' pars` (arguments change), so (ii) of the task — substituting
   the container's uniform parameters in `arities_env` — needs a separate
@@ -2232,6 +2252,40 @@ to be revisited.
   is not inspected).
 - Guard: see above. No recursion through containers, so nothing to decide
   unless the guard changes.
+- **M6 route (raised 2026-11-08, needs a decision).** The plan realizes a
+  nested block *through its compiled target* (M3 transport + M5 chaining).
+  A shorter route looks available: `ModelGlobal.ind_of` already sends every
+  block with `block_noocc = false` to the impredicative least fixed point
+  `ModelRecursive.block_lfp` of `blockΨ`. That definition is generic: it
+  does not care whether the block is plain or nested. Only the proofs are
+  plain-specific:
+  `blockΨ_mono`/`pos_arg_mono` go through `mpos_arg`, which has no
+  constructor for `tInd C u args` with `C ≠ kn`, and `block_ok_of` goes
+  through `postel`/`plain_tel`. The direct route would:
+  (1) add `mpos_nested` (a container occurrence whose arguments are direct
+  occurrences or block-free) and prove `pos_arg_mono` for it under a
+  semantic premise "`g0.(g_ind) C u v` is monotone (pointwise `⊂`) in the
+  argument positions the block occupies";
+  (2) prove that premise for every container accepted by the uniform
+  criterion, by induction on the environment. A variant container is a
+  comprehension over `ind_sem`. A recursive container is `block_lfp` again,
+  and is monotone in a parameter in which its own constructor fields are
+  strictly positive (`lfp_least` at the larger parameter). Positivity of
+  the container fields in that parameter is what the child expansion of
+  `cpa_nested` certifies. R3 makes that child syntactic (stuttering
+  reductions only);
+  (3) generalise `block_ok_of` to `nested_supported` blocks. `rm_recarg`
+  only looks at heads `tInd kn`, so it is unchanged. `rm_rec` only needs
+  the IH at direct arguments: the nested positions follow from
+  monotonicity of the container (`container(lfp ∧ P) ⊂ container(lfp)`).
+  `rm_small` follows from the source `on_constructor` sorts plus container
+  smallness.
+  If (1)-(3) hold, M7 is discharged without the compiled target: the M3
+  field transport, the NestedGenericCompilation link, general `pars_fit`
+  and the M5 `list (C A)` chaining would no longer be on the consistency
+  path. They would remain only as the "compilation is faithful" result.
+  The target route stays open, but each of its remaining items is a large
+  development.
 
 ## Ordered plan and completion gates (superseded 2026-11-07)
 

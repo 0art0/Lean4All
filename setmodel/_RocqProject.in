@@ -123,6 +123,7 @@ theories/ModelGenericCopyCaptures.v
 theories/NestedMutualTyping.v
 theories/NestedMutualTypingTests.v
 theories/NestedMutualChecking.v
+theories/NestedStagedTyping.v
 theories/NestedMutualCheckingTests.v
 theories/NestedExpansionNumberingTests.v
 theories/NestedCopyCapturesTests.v
