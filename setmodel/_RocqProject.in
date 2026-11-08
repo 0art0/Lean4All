@@ -88,12 +88,15 @@ theories/NestedCaptureOpening.v
 theories/NestedGenericCaptureInstance.v
 theories/NestedCaptureSourceScope.v
 theories/NestedCopyCaptures.v
+# Capture route (historical, not on the route-(B) critical path, see
+# NESTED_MODEL_HANDOFF.md "Generalization plan" G0): R2/R3 and capture certificates.
 theories/NestedCaptureCertificates.v
 theories/NestedFaithfulAnnotations.v
 theories/NestedRigidExpansion.v
 theories/NestedRigidSources.v
 theories/NestedRigidCaptures.v
 theories/NestedCaptureCertificatesTests.v
+# End of capture route.
 theories/NestedGenericCopyCaptures.v
 theories/NestedGenericOpeningOrigin.v
 theories/NestedGenericHeadCaptures.v

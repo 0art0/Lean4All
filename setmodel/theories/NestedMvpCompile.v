@@ -129,8 +129,28 @@ Definition mvp_lower (q : nat) (t : term) : term := subst (repeat (tRel 0) q) 0 
     parameter context. *)
 Definition mvp_key : Type := kername * Instance.t * list term.
 
-Definition mvp_occurrence (q : nat) (t : term) : option (inductive * mvp_key) :=
-  if nested_occ Σ kn t then
+(** A genuine nested occurrence: a nested occurrence whose arguments
+    mention the block (at least one direct argument).  A field whose type
+    does not mention the block is a plain (fixed) field. *)
+Definition mvp_genuine (t : term) : bool := nested_occ Σ kn t && negb (no_ind_occ kn t).
+
+(** The position of the first genuine occurrence among the fields [T]
+    (outermost first), [#|T|] if there is none. *)
+Fixpoint mvp_first_occ (T : context) : nat :=
+  match T with
+  | [] => 0
+  | d :: T => if mvp_genuine d.(decl_type) then 0 else S (mvp_first_occ T)
+  end.
+
+(** The field at position [q] of a constructor whose first genuine
+    occurrence is at position [g] is compiled to a copy iff it is a nested
+    occurrence at or after [g].  Block-free fields before [g] (such as
+    [n : nat] or [l : list nat]) stay fixed fields.  Block-free nested
+    occurrences after [g] are still copied: a fixed field after a copy
+    field would have to be typed in the context of the compiled fields,
+    which needs typing strengthening (see [mvp_occ_orderb]). *)
+Definition mvp_occurrence (g q : nat) (t : term) : option (inductive * mvp_key) :=
+  if nested_occ Σ kn t && (g <=? q) then
     match t with
     | tInd ind u args =>
       Some (ind, (ind.(inductive_mind), u, map (fun a => nested_map_names mvp_rename (mvp_lower q a)) args))
@@ -138,15 +158,18 @@ Definition mvp_occurrence (q : nat) (t : term) : option (inductive * mvp_key) :=
     end
   else None.
 
-Fixpoint mvp_field_keys (q : nat) (T : context) : list mvp_key :=
+Fixpoint mvp_field_keys (g q : nat) (T : context) : list mvp_key :=
   match T with
   | [] => []
   | d :: T =>
-    match mvp_occurrence q d.(decl_type) with
-    | Some (_, k) => k :: mvp_field_keys (S q) T
-    | None => mvp_field_keys (S q) T
+    match mvp_occurrence g q d.(decl_type) with
+    | Some (_, k) => k :: mvp_field_keys g (S q) T
+    | None => mvp_field_keys g (S q) T
     end
   end.
+
+(** The keys of the fields [T] of a constructor. *)
+Definition mvp_ctor_keys (T : context) : list mvp_key := mvp_field_keys (mvp_first_occ T) 0 T.
 
 Fixpoint mvp_dedup (l : list mvp_key) : list mvp_key :=
   match l with
@@ -155,7 +178,7 @@ Fixpoint mvp_dedup (l : list mvp_key) : list mvp_key :=
   end.
 
 Definition mvp_keys : list mvp_key :=
-  mvp_dedup (concat (map (fun b => concat (map (fun c => mvp_field_keys 0 (List.rev c.(cstr_args)))
+  mvp_dedup (concat (map (fun b => concat (map (fun c => mvp_ctor_keys (List.rev c.(cstr_args)))
     b.(ind_ctors))) md.(ind_bodies))).
 
 Definition mvp_container (k : mvp_key) : option mutual_inductive_body :=
@@ -174,8 +197,8 @@ Definition mvp_base (k : mvp_key) : nat := mvp_base_in mvp_keys k.
 
 (** ** Fields *)
 
-Definition mvp_original_field (q : nat) (t : term) : nested_field_view :=
-  match mvp_occurrence q t with
+Definition mvp_original_field (g q : nat) (t : term) : nested_field_view :=
+  match mvp_occurrence g q t with
   | Some (ind, k) =>
     nfv_container ind (k.1.2) k.2 (mvp_params_at mvp_npars q) [] (mvp_base k + ind.(inductive_ind))
   | None => mvp_view_of_term target mvp_instance (nested_map_names mvp_rename t)
@@ -203,7 +226,7 @@ Fixpoint mvp_fields (field : nat -> term -> nested_field_view) (q : nat) (T : co
   end.
 
 Definition mvp_original_constructor (c : constructor_body) : ident * nested_constructor_view :=
-  (c.(cstr_name), mvp_fields mvp_original_field 0 (List.rev c.(cstr_args))
+  (c.(cstr_name), mvp_fields (mvp_original_field (mvp_first_occ (List.rev c.(cstr_args)))) 0 (List.rev c.(cstr_args))
      (fun q => mvp_params_at mvp_npars q ++ map (nested_map_names mvp_rename) c.(cstr_indices))).
 
 Definition mvp_elimination (b : one_inductive_body) : allowed_eliminations :=

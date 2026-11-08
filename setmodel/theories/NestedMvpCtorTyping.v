@@ -143,9 +143,9 @@ Proof.
   - injection h as hx h. destruct hin as [<-|hin]; [exact hx|]. exact (IH _ h hd e hin).
 Qed.
 
-Lemma mvp_occ_sorts_nth Σ kn target q Ξ1 d Ξ2 ind k :
-  mvp_occ_sorts_okb Σ kn target q (Ξ1 ++ d :: Ξ2) ->
-  mvp_occurrence Σ kn target (q + #|Ξ1|) d.(decl_type) = Some (ind, k) ->
+Lemma mvp_occ_sorts_nth Σ kn target g q Ξ1 d Ξ2 ind k :
+  mvp_occ_sorts_okb Σ kn target g q (Ξ1 ++ d :: Ξ2) ->
+  mvp_occurrence Σ kn target g (q + #|Ξ1|) d.(decl_type) = Some (ind, k) ->
   ∑ cmd bc, (mvp_container Σ k = Some cmd) × (nth_error cmd.(ind_bodies) ind.(inductive_ind) = Some bc) ×
     (bc.(ind_sort) = d.(decl_sort)).
 Proof.
@@ -156,15 +156,6 @@ Proof.
     exists cmd, bc. split; [reflexivity|split; [exact e2|]]. now apply/eqb_spec.
   - move/andP => [_ h] ho. apply (IH (S q) h). now rewrite Nat.add_succ_comm.
 Qed.
-
-Lemma mvp_occurrence_none Σ kn target q t : mvp_occurrence Σ kn target q t = None -> nested_occ Σ kn t = false.
-Proof.
-  rewrite /mvp_occurrence. destruct (nested_occ Σ kn t) eqn:e; [|easy].
-  destruct t; cbn in e |- *; discriminate.
-Qed.
-
-Lemma mvp_occurrence_some Σ kn target q t ik : mvp_occurrence Σ kn target q t = Some ik -> nested_occ Σ kn t = true.
-Proof. rewrite /mvp_occurrence. now destruct (nested_occ Σ kn t). Qed.
 
 Lemma lift_typing_retype {cf : checker_flags} {gc : GuardChecker} (Σ1 Σ2 : global_env_ext) Γ1 Γ2 T T' s r :
   lift_typing typing Σ1 Γ1 (TypUnivRel T s r) -> Σ2 ;;; Γ2 |- T' : tSort s ->
@@ -474,21 +465,20 @@ Local Notation o := #|mvp_originals D kn target md|.
 
 (** *** The fields of an original constructor *)
 
-Lemma mvp_fields_typed (A : context) (res : nat -> list term) (ri : nat) (s : sort)
+Lemma mvp_fields_typed (A : context) (g : nat) (res : nat -> list term) (ri : nat) (s : sort)
   (hbody : forall d, In d A -> d.(decl_body) = None)
   (hT : forall Ξ1 d Ξ2, A = Ξ1 ++ d :: Ξ2 ->
      lift_typing typing Σs (md.(ind_params) ,,, List.rev Ξ1) (j_vass_s d.(decl_name) d.(decl_type) d.(decl_sort)))
-  (hord : forall Ξ1 d Ξ2 e, A = Ξ1 ++ d :: Ξ2 -> nested_occ D kn d.(decl_type) = false -> In e Ξ1 ->
-     nested_occ D kn e.(decl_type) = false)
+  (hord : forall Ξ1 d Ξ2, A = Ξ1 ++ d :: Ξ2 -> g <= #|Ξ1| -> nested_occ D kn d.(decl_type))
   (hkey : forall Ξ1 d Ξ2 ind k, A = Ξ1 ++ d :: Ξ2 ->
-     mvp_occurrence D kn target #|Ξ1| d.(decl_type) = Some (ind, k) -> In k (mvp_keys D kn target md))
-  (hsort : mvp_occ_sorts_okb D kn target 0 A)
+     mvp_occurrence D kn target g #|Ξ1| d.(decl_type) = Some (ind, k) -> In k (mvp_keys D kn target md))
+  (hsort : mvp_occ_sorts_okb D kn target g 0 A)
   (hres : forall Ξ, #|Ξ| = #|A| -> wf_local Σt (md.(ind_params) ,,, Ξ) ->
      nested_constructor_typed Σt target uabs o ri s (md.(ind_params) ,,, Ξ) (ncv_result (res #|A|))) :
   forall T Ξ1 Ξc, A = Ξ1 ++ T -> #|Ξc| = #|Ξ1| -> wf_local Σt (md.(ind_params) ,,, Ξc) ->
-  ((forall e, In e Ξ1 -> nested_occ D kn e.(decl_type) = false) -> Ξc = nested_map_context sw (List.rev Ξ1)) ->
+  (#|Ξ1| <= g -> Ξc = nested_map_context sw (List.rev Ξ1)) ->
   nested_constructor_typed Σt target uabs o ri s (md.(ind_params) ,,, Ξc)
-    (mvp_fields (mvp_original_field D kn target md) #|Ξ1| T res).
+    (mvp_fields (mvp_original_field D kn target md g) #|Ξ1| T res).
 Proof.
   induction T as [|d T IH]; intros Ξ1 Ξc eA hl hw hinv; cbn [mvp_fields].
   - rewrite app_nil_r in eA. subst A. apply hres; [exact hl|exact hw].
@@ -497,11 +487,11 @@ Proof.
     have hd' : A = (Ξ1 ++ [d]) ++ T by rewrite eA -app_assoc.
     have el : S #|Ξ1| = #|Ξ1 ++ [d]| by rewrite length_app /=; lia.
     pose proof hT' as [_ [s' [hty [[es _]]]]]. cbn in es, hty. subst s'.
-    destruct (mvp_occurrence D kn target #|Ξ1| d.(decl_type)) as [[ind k]|] eqn:ho.
-    + have ef : mvp_original_field D kn target md #|Ξ1| d.(decl_type) =
+    destruct (mvp_occurrence D kn target g #|Ξ1| d.(decl_type)) as [[ind k]|] eqn:ho.
+    + have ef : mvp_original_field D kn target md g #|Ξ1| d.(decl_type) =
         nfv_container ind k.1.2 k.2 (mvp_params_at (mvp_npars md) #|Ξ1|) [] (mvp_base D kn target md k + inductive_ind ind)
         by rewrite /mvp_original_field ho.
-      destruct (mvp_occ_sorts_nth D kn target 0 Ξ1 d T ind k ltac:(rewrite -eA; exact hsort) ho)
+      destruct (mvp_occ_sorts_nth D kn target g 0 Ξ1 d T ind k ltac:(rewrite -eA; exact hsort) ho)
         as (cmd & bc & hcm & hbc & hs).
       have hk := hkey Ξ1 d T ind k eA ho.
       have hcb := mvp_compile_body D kn target md k cmd _ bc hk hcm hbc.
@@ -520,11 +510,14 @@ Proof.
         -- exact hd'.
         -- cbn. rewrite length_app /=. lia.
         -- apply localenv_cons_abs; [exact hw|exact hlt].
-        -- intros h. exfalso. have := h d ltac:(apply in_or_app; right; now left).
-           now rewrite (mvp_occurrence_some _ _ _ _ _ _ ho).
-    + have hno := mvp_occurrence_none _ _ _ _ _ ho.
-      have eΞ := hinv (fun e => hord Ξ1 d T e eA hno).
-      have ef : mvp_original_field D kn target md #|Ξ1| d.(decl_type) =
+        -- intros h. exfalso. have [_ hle] := mvp_occurrence_some _ _ _ _ _ _ _ ho.
+           rewrite length_app /= in h. lia.
+    + have hgt : #|Ξ1| < g.
+      { destruct (mvp_occurrence_none _ _ _ _ _ _ ho) as [hno|hgt]; [|exact hgt].
+        destruct (Nat.leb_spec g #|Ξ1|) as [hle|hgt]; [|exact hgt].
+        have := hord Ξ1 d T eA hle. by rewrite hno. }
+      have eΞ := hinv ltac:(lia).
+      have ef : mvp_original_field D kn target md g #|Ξ1| d.(decl_type) =
         mvp_view_of_term target (mvp_instance md) (nested_map_names (mvp_rename kn target) d.(decl_type))
         by rewrite /mvp_original_field ho.
       have eft : nested_field_target target uabs o
@@ -558,16 +551,15 @@ Proof.
   have hbody := nondep_fields_assumption _ _ hnd.
   rewrite mvp_params_context. cbn [snd mvp_original_constructor].
   change (md.(ind_params)) with (md.(ind_params) ,,, []).
-  refine (mvp_fields_typed (List.rev c.(cstr_args)) _ i b.(ind_sort) _ _ _ _ _ _ (List.rev c.(cstr_args)) [] []
+  refine (mvp_fields_typed (List.rev c.(cstr_args)) (mvp_first_occ D kn (List.rev c.(cstr_args))) _ i b.(ind_sort)
+    _ _ _ _ _ _ (List.rev c.(cstr_args)) [] []
     eq_refl eq_refl _ _).
   - exact hbody.
   - intros Ξ1 d Ξ2 e. apply (sorts_local_ctx_nth _ _ _ _ _ hcargs Ξ1 d Ξ2 e). apply hbody. rewrite e.
     apply in_or_app. right. now left.
-  - intros Ξ1 d Ξ2 e eA hd.
-    destruct (proj1 (mvp_occ_orderb_spec D kn md) (proj1 (andb_prop _ _ hord)) b c hbI hcI) as (n & m & hfl).
-    apply (repeat_order_prefix (fun d => nested_occ D kn d.(decl_type)) n m Ξ1 d Ξ2).
-    + rewrite -eA. exact hfl.
-    + exact hd.
+  - intros Ξ1 d Ξ2 eA hle.
+    apply (mvp_occ_orderb_spec D kn md (proj1 (andb_prop _ _ hord)) b c hbI hcI #|Ξ1| d); [|exact hle].
+    rewrite eA nth_error_app2 // Nat.sub_diag. reflexivity.
   - intros Ξ1 d Ξ2 ind k eA ho. apply (mvp_keys_complete D kn target md b c #|Ξ1| d ind k hbI hcI); [|exact ho].
     rewrite eA nth_error_app2 // Nat.sub_diag. reflexivity.
   - move: hsorts => /forallb_forall /(_ b hbI) /forallb_forall /(_ c hcI). exact.

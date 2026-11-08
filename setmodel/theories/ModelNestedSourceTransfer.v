@@ -180,17 +180,17 @@ Lemma source_instance : consistent_instance_ext (Σt, φ) md.(ind_universes) [].
 Proof. rw source_mono. reflexivity. Qed.
 
 (** A container occurrence denotes the copy it is compiled to. *)
-Theorem container_field_transfer q t ind k Bs γ :
-  mvp_occurrence rest kn tg q t = Some (ind, k) -> In k (mvp_keys rest kn tg md) ->
+Theorem container_field_transfer g q t ind k Bs γ :
+  mvp_occurrence rest kn tg g q t = Some (ind, k) -> In k (mvp_keys rest kn tg md) ->
   noccur_between 0 q t -> src_occb kn tg #|md.(ind_bodies)| t ->
   #|Bs| = np -> pars_fit gt mt w Bs -> (forall i, γ (q + i) ≡ penv gt w mt Bs i) ->
   interp gs w γ t ≡
   interp gt w γ (nested_field_target tg (mvp_instance md) #|mvp_originals rest kn tg md|
-    (mvp_original_field rest kn tg md q t)).
+    (mvp_original_field rest kn tg md g q t)).
 Proof.
   intros hocc hin hno htg hl fit hγ.
   rw /mvp_original_field hocc.
-  move: hocc. rw /mvp_occurrence. destruct (nested_occ rest kn t) eqn:hn; [|discriminate].
+  move: hocc. rw /mvp_occurrence. destruct (nested_occ rest kn t) eqn:hn; [|discriminate]. destruct (g <=? q); [|discriminate].
   destruct t; try discriminate.
   intros heq; injection heq; clear heq; intros hk hind; subst ind k.
   destruct ind0 as [C b]. cbn [inductive_mind inductive_ind fst snd] in *.
@@ -265,67 +265,67 @@ Proof.
 Qed.
 
 (** Every source field denotes its compiled target field. *)
-Theorem field_transfer q t Bs γ :
+Theorem field_transfer g q t Bs γ :
   noccur_between 0 q t -> src_occb kn tg #|md.(ind_bodies)| t ->
-  (forall ind k, mvp_occurrence rest kn tg q t = Some (ind, k) -> In k (mvp_keys rest kn tg md)) ->
+  (forall ind k, mvp_occurrence rest kn tg g q t = Some (ind, k) -> In k (mvp_keys rest kn tg md)) ->
   #|Bs| = np -> pars_fit gt mt w Bs -> (forall i, γ (q + i) ≡ penv gt w mt Bs i) ->
   interp gs w γ t ≡
   interp gt w γ (nested_field_target tg (mvp_instance md) #|mvp_originals rest kn tg md|
-    (mvp_original_field rest kn tg md q t)).
+    (mvp_original_field rest kn tg md g q t)).
 Proof.
   intros hno htg hkeys hl fit hγ.
-  destruct (mvp_occurrence rest kn tg q t) as [[ind k]|] eqn:hocc.
-  - exact (container_field_transfer q t ind k Bs γ hocc (hkeys _ _ eq_refl) hno htg hl fit hγ).
+  destruct (mvp_occurrence rest kn tg g q t) as [[ind k]|] eqn:hocc.
+  - exact (container_field_transfer g q t ind k Bs γ hocc (hkeys _ _ eq_refl) hno htg hl fit hγ).
   - rw /mvp_original_field hocc mvp_view_of_term_target.
     exact (GR.nested_step_interp_renamed g0 kn tg mt #|md.(ind_bodies)| w γ t htg).
 Qed.
 
 (** The constructor telescopes agree field by field. *)
-Theorem tset_fields_transfer q L res Bs γ :
+Theorem tset_fields_transfer g q L res Bs γ :
   (forall i d, nth_error L i = Some d ->
      decl_body d = None /\ noccur_between 0 (q + i) (decl_type d) /\ src_occb kn tg #|md.(ind_bodies)| (decl_type d) /\
-     (forall ind k, mvp_occurrence rest kn tg (q + i) (decl_type d) = Some (ind, k) ->
+     (forall ind k, mvp_occurrence rest kn tg g (q + i) (decl_type d) = Some (ind, k) ->
         In k (mvp_keys rest kn tg md))) ->
   #|Bs| = np -> pars_fit gt mt w Bs -> (forall i, γ (q + i) ≡ penv gt w mt Bs i) ->
   tset gs w L γ ≡
   tset gt w (nested_constructor_fields tg (mvp_instance md) #|mvp_originals rest kn tg md|
-    (mvp_fields (mvp_original_field rest kn tg md) q L res)) γ.
+    (mvp_fields (mvp_original_field rest kn tg md g) q L res)) γ.
 Proof.
   induction L as [|d L IH] in q, γ |- *; intros hf hl fit hγ; [reflexivity|].
   assert (hd : decl_body d = None /\ noccur_between 0 q (decl_type d) /\ src_occb kn tg #|md.(ind_bodies)| (decl_type d) /\
-     (forall ind k, mvp_occurrence rest kn tg q (decl_type d) = Some (ind, k) -> In k (mvp_keys rest kn tg md))).
+     (forall ind k, mvp_occurrence rest kn tg g q (decl_type d) = Some (ind, k) -> In k (mvp_keys rest kn tg md))).
   { have h := hf 0 d eq_refl. now rw Nat.add_0_r in h. }
   destruct hd as (hb & hno & htg & hkeys).
   cbn [tset mvp_fields nested_constructor_fields vass decl_body]. rw hb.
   refine (fequal ZFunion _). apply repl_ext.
-  - exact (field_transfer q _ Bs γ hno htg hkeys hl fit hγ).
+  - exact (field_transfer g q _ Bs γ hno htg hkeys hl fit hγ).
   - intros a _. apply repl_ext; [|intros e _; reflexivity].
     apply IH; [|exact hl|exact fit|intros i; exact (hγ i)].
     intros i d' hi. have h := hf (S i) d' hi. now rw -plus_n_Sm in h.
 Qed.
 
-Theorem tsat_fields_transfer q L res Bs γ bs :
+Theorem tsat_fields_transfer g q L res Bs γ bs :
   (forall i d, nth_error L i = Some d ->
      decl_body d = None /\ noccur_between 0 (q + i) (decl_type d) /\ src_occb kn tg #|md.(ind_bodies)| (decl_type d) /\
-     (forall ind k, mvp_occurrence rest kn tg (q + i) (decl_type d) = Some (ind, k) ->
+     (forall ind k, mvp_occurrence rest kn tg g (q + i) (decl_type d) = Some (ind, k) ->
         In k (mvp_keys rest kn tg md))) ->
   #|Bs| = np -> pars_fit gt mt w Bs -> (forall i, γ (q + i) ≡ penv gt w mt Bs i) ->
   tsat gs w L γ bs ↔
   tsat gt w (nested_constructor_fields tg (mvp_instance md) #|mvp_originals rest kn tg md|
-    (mvp_fields (mvp_original_field rest kn tg md) q L res)) γ bs.
+    (mvp_fields (mvp_original_field rest kn tg md g) q L res)) γ bs.
 Proof.
   induction L as [|d L IH] in q, γ, bs |- *; intros hf hl fit hγ; [split; intros h; exact h|].
   assert (hd : decl_body d = None /\ noccur_between 0 q (decl_type d) /\ src_occb kn tg #|md.(ind_bodies)| (decl_type d) /\
-     (forall ind k, mvp_occurrence rest kn tg q (decl_type d) = Some (ind, k) -> In k (mvp_keys rest kn tg md))).
+     (forall ind k, mvp_occurrence rest kn tg g q (decl_type d) = Some (ind, k) -> In k (mvp_keys rest kn tg md))).
   { have h := hf 0 d eq_refl. now rw Nat.add_0_r in h. }
   destruct hd as (hb & hno & htg & hkeys).
   assert (hf' : forall i d', nth_error L i = Some d' ->
      decl_body d' = None /\ noccur_between 0 (S q + i) (decl_type d') /\ src_occb kn tg #|md.(ind_bodies)| (decl_type d') /\
-     (forall ind k, mvp_occurrence rest kn tg (S q + i) (decl_type d') = Some (ind, k) ->
+     (forall ind k, mvp_occurrence rest kn tg g (S q + i) (decl_type d') = Some (ind, k) ->
         In k (mvp_keys rest kn tg md))).
   { intros i d' hi. have h := hf (S i) d' hi. now rw -plus_n_Sm in h. }
   cbn [tsat mvp_fields nested_constructor_fields vass decl_body]. rw hb.
-  pose proof (field_transfer q _ Bs γ hno htg hkeys hl fit hγ) as hft.
+  pose proof (field_transfer g q _ Bs γ hno htg hkeys hl fit hγ) as hft.
   split; intros [h1 h2]; split.
   - exact (transpS (fun X => _ ∈ X) hft h1).
   - apply (IH (S q) _ _ hf' hl fit (fun i => hγ i)). exact h2.
@@ -333,28 +333,28 @@ Proof.
   - apply (IH (S q) _ _ hf' hl fit (fun i => hγ i)). exact h2.
 Qed.
 
-Theorem tsmall_fields_transfer n q L res Bs γ :
+Theorem tsmall_fields_transfer g n q L res Bs γ :
   (forall i d, nth_error L i = Some d ->
      decl_body d = None /\ noccur_between 0 (q + i) (decl_type d) /\ src_occb kn tg #|md.(ind_bodies)| (decl_type d) /\
-     (forall ind k, mvp_occurrence rest kn tg (q + i) (decl_type d) = Some (ind, k) ->
+     (forall ind k, mvp_occurrence rest kn tg g (q + i) (decl_type d) = Some (ind, k) ->
         In k (mvp_keys rest kn tg md))) ->
   #|Bs| = np -> pars_fit gt mt w Bs -> (forall i, γ (q + i) ≡ penv gt w mt Bs i) ->
   tsmall gs w n L γ ↔
   tsmall gt w n (nested_constructor_fields tg (mvp_instance md) #|mvp_originals rest kn tg md|
-    (mvp_fields (mvp_original_field rest kn tg md) q L res)) γ.
+    (mvp_fields (mvp_original_field rest kn tg md g) q L res)) γ.
 Proof.
   induction L as [|d L IH] in q, γ |- *; intros hf hl fit hγ; [split; intros h; exact h|].
   assert (hd : decl_body d = None /\ noccur_between 0 q (decl_type d) /\ src_occb kn tg #|md.(ind_bodies)| (decl_type d) /\
-     (forall ind k, mvp_occurrence rest kn tg q (decl_type d) = Some (ind, k) -> In k (mvp_keys rest kn tg md))).
+     (forall ind k, mvp_occurrence rest kn tg g q (decl_type d) = Some (ind, k) -> In k (mvp_keys rest kn tg md))).
   { have h := hf 0 d eq_refl. now rw Nat.add_0_r in h. }
   destruct hd as (hb & hno & htg & hkeys).
   assert (hf' : forall i d', nth_error L i = Some d' ->
      decl_body d' = None /\ noccur_between 0 (S q + i) (decl_type d') /\ src_occb kn tg #|md.(ind_bodies)| (decl_type d') /\
-     (forall ind k, mvp_occurrence rest kn tg (S q + i) (decl_type d') = Some (ind, k) ->
+     (forall ind k, mvp_occurrence rest kn tg g (S q + i) (decl_type d') = Some (ind, k) ->
         In k (mvp_keys rest kn tg md))).
   { intros i d' hi. have h := hf (S i) d' hi. now rw -plus_n_Sm in h. }
   cbn [tsmall mvp_fields nested_constructor_fields vass decl_body]. rw hb.
-  pose proof (field_transfer q _ Bs γ hno htg hkeys hl fit hγ) as hft.
+  pose proof (field_transfer g q _ Bs γ hno htg hkeys hl fit hγ) as hft.
   split; intros [h1 h2]; split.
   - exact (transpS (fun X => X ∈ _) hft h1).
   - intros a ha. apply (IH (S q) _ hf' hl fit (fun i => hγ i)).
@@ -368,8 +368,8 @@ Lemma source_field_facts b c : mvp_source_okb md -> mvp_fields_okb rest kn tg md
   In b md.(ind_bodies) -> In c b.(ind_ctors) ->
   forall i d, nth_error (List.rev c.(cstr_args)) i = Some d ->
     decl_body d = None /\ noccur_between 0 (0 + i) (decl_type d) /\ src_occb kn tg #|md.(ind_bodies)| (decl_type d) /\
-    (forall ind k, mvp_occurrence rest kn tg (0 + i) (decl_type d) = Some (ind, k) ->
-       In k (mvp_keys rest kn tg md)).
+    (forall ind k, mvp_occurrence rest kn tg (mvp_first_occ rest kn (List.rev c.(cstr_args))) (0 + i) (decl_type d) =
+       Some (ind, k) -> In k (mvp_keys rest kn tg md)).
 Proof.
   intros src fok bnd hb hc i d hi.
   move: src => /forallb_forall /(_ _ hb) /andP [_ /forallb_forall /(_ _ hc) /andP [/andP [_ hnd] _]].
@@ -392,7 +392,7 @@ Let c' := nested_declaration_constructor tg (mvp_instance md) #|mvp_originals re
   (mvp_original_constructor rest kn tg md c).
 
 Lemma ctor_fields : ctel c' = nested_constructor_fields tg (mvp_instance md) #|mvp_originals rest kn tg md|
-    (mvp_fields (mvp_original_field rest kn tg md) 0 (List.rev c.(cstr_args))
+    (mvp_fields (mvp_original_field rest kn tg md (mvp_first_occ rest kn (List.rev c.(cstr_args)))) 0 (List.rev c.(cstr_args))
       (fun q => mvp_params_at (mvp_npars md) q ++ map (nested_map_names (mvp_rename kn tg)) c.(cstr_indices))).
 Proof. by rw /ctel /c' /= List.rev_involutive. Qed.
 
@@ -421,11 +421,11 @@ Theorem ctor_tsat_transfer bs :
   tsat gs w (ctel c) (penv gs w md pv) bs ↔ tsat gt w (ctel c') (penv gt w mt pv) bs.
 Proof.
   rw ctor_fields.
-  pose proof (tsat_fields_transfer 0 (List.rev c.(cstr_args))
+  pose proof (tsat_fields_transfer (mvp_first_occ rest kn (List.rev c.(cstr_args))) 0 (List.rev c.(cstr_args))
     (fun q => mvp_params_at (mvp_npars md) q ++ map (nested_map_names (mvp_rename kn tg)) c.(cstr_indices))
     pv (penv gs w md pv) bs (source_field_facts b c src fok bnd hb hc) hl fit hpenv) as h.
   pose proof (tagree_vagree gt w w (nested_constructor_fields tg (mvp_instance md) #|mvp_originals rest kn tg md|
-    (mvp_fields (mvp_original_field rest kn tg md) 0 (List.rev c.(cstr_args))
+    (mvp_fields (mvp_original_field rest kn tg md (mvp_first_occ rest kn (List.rev c.(cstr_args)))) 0 (List.rev c.(cstr_args))
       (fun q => mvp_params_at (mvp_npars md) q ++ map (nested_map_names (mvp_rename kn tg)) c.(cstr_indices))))
     (rm_ok _ _ modeled) (conj (fun _ => eq_refl) (fun _ => eq_refl))) as ha.
   split; intros hx.
@@ -437,7 +437,7 @@ Theorem ctor_tset_transfer :
   tset gs w (ctel c) (penv gs w md pv) ≡ tset gt w (ctel c') (penv gt w mt pv).
 Proof.
   rw ctor_fields.
-  refine (trans (tset_fields_transfer 0 (List.rev c.(cstr_args)) _ pv (penv gs w md pv)
+  refine (trans (tset_fields_transfer (mvp_first_occ rest kn (List.rev c.(cstr_args))) 0 (List.rev c.(cstr_args)) _ pv (penv gs w md pv)
     (source_field_facts b c src fok bnd hb hc) hl fit hpenv) _).
   apply tset_agree; [|exact hpenv].
   exact (tagree_vagree _ _ _ _ (rm_ok _ _ modeled) (conj (fun _ => eq_refl) (fun _ => eq_refl))).
@@ -446,11 +446,11 @@ Theorem ctor_tsmall_transfer n :
   tsmall gs w n (ctel c) (penv gs w md pv) ↔ tsmall gt w n (ctel c') (penv gt w mt pv).
 Proof.
   rw ctor_fields.
-  pose proof (tsmall_fields_transfer n 0 (List.rev c.(cstr_args))
+  pose proof (tsmall_fields_transfer (mvp_first_occ rest kn (List.rev c.(cstr_args))) n 0 (List.rev c.(cstr_args))
     (fun q => mvp_params_at (mvp_npars md) q ++ map (nested_map_names (mvp_rename kn tg)) c.(cstr_indices))
     pv (penv gs w md pv) (source_field_facts b c src fok bnd hb hc) hl fit hpenv) as h.
   pose proof (tagree_vagree gt w w (nested_constructor_fields tg (mvp_instance md) #|mvp_originals rest kn tg md|
-    (mvp_fields (mvp_original_field rest kn tg md) 0 (List.rev c.(cstr_args))
+    (mvp_fields (mvp_original_field rest kn tg md (mvp_first_occ rest kn (List.rev c.(cstr_args)))) 0 (List.rev c.(cstr_args))
       (fun q => mvp_params_at (mvp_npars md) q ++ map (nested_map_names (mvp_rename kn tg)) c.(cstr_indices))))
     (rm_ok _ _ modeled) (conj (fun _ => eq_refl) (fun _ => eq_refl))) as ha.
   split; intros hx.

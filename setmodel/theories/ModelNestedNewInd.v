@@ -794,7 +794,7 @@ Section NewInd.
     In dd c.(cstr_args) ->
     FixShape.decompose_prods dd.(decl_type) sProp = (Δd, tInd ind' u' args', s') -> ind'.(inductive_mind) = kn ->
     ind'.(inductive_ind) < #|md.(ind_bodies)| /\ forallb (no_ind_occ kn) args' /\
-    (forall q, mvp_occurrence rest kn tg q dd.(decl_type) = None) /\
+    (forall g q, mvp_occurrence rest kn tg g q dd.(decl_type) = None) /\
     src_occb kn tg #|md.(ind_bodies)| dd.(decl_type).
   Proof.
     intros hbi hci hd hdec hm.
@@ -811,7 +811,8 @@ Section NewInd.
     - destruct (decompose_prods_rec_shape _ _ _ _ _ _ _ _ _ hn hdec) as [ind0 [args0 [e [_ [hlt hargs]]]]].
       injection e as e1 _ e3. subst ind0 args0.
       split; [exact hlt|split; [exact hargs|split; [|exact hso]]].
-      intros q. rw /mvp_occurrence. destruct (nested_occ rest kn (decl_type dd)) eqn:hno; [|reflexivity].
+      intros g q. rw /mvp_occurrence. destruct (nested_occ rest kn (decl_type dd)) eqn:hno; [|reflexivity].
+      destruct (g <=? q); [|reflexivity].
       destruct (decl_type dd) eqn:et; try reflexivity.
       cbn in hdec. injection hdec as _ e1 _ _ _. rw -e1 in hm. cbn in hno.
       move: hno => /andP [hn' _]. by rw hm eqb_refl in hn'.
@@ -838,7 +839,7 @@ Section NewInd.
     { rw List.length_rev. move: hlq hlen. rw /ctor' /= !List.length_rev. lia. }
     move: h1. rw List.rev_involutive.
     have el : #|nested_constructor_fields tg (mvp_instance md) o
-        (mvp_fields (mvp_original_field rest kn tg md) 0 (List.rev (cstr_args c))
+        (mvp_fields (mvp_original_field rest kn tg md (mvp_first_occ rest kn (List.rev (cstr_args c)))) 0 (List.rev (cstr_args c))
            (fun q0 => mvp_params_at (mvp_npars md) q0 ++ map (nested_map_names (mvp_rename kn tg)) (cstr_indices c)))|
       = #|c.(cstr_args)|.
     { move: hlen. rw /ctor' /= List.length_rev. exact. }

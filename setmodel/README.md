@@ -119,8 +119,15 @@ staged `arities_env` environments where the constructor typings live
 (`uniform_prefix_arities`, `prefix_agree_arities_env`); on full compiled
 declarations it is false in general. The container-to-copy transport and
 the end-to-end theorem without caller typing premises are still open.
+*Capture route (historical).* The next four files, together with
+`NestedCaptureCertificates.v`, `NestedCopyCaptures.v` and the restrictions
+R2/R3 of `SupportedNestedSpec.nested_supported`, belong to the old capture
+route. They are not on the route-(B) critical path. R2 and R3 are not
+conjuncts of `mvp_env_okb` (`ModelNestedEnv.v`), and no route-(B) file
+imports these files. They still build and are kept for reference (see
+"Generalization plan (2026-11-08)", G0, in `NESTED_MODEL_HANDOFF.md`).
 `NestedFaithfulAnnotations.v` proves that the decidable restriction
-`nested_annotations_faithful` (part of `nested_supported`: annotation caches
+`nested_annotations_faithful` (part of `nested_supported`, not of `mvp_env_okb`: annotation caches
 read only locals bound inside the term) implies the R2 hypothesis of the
 capture certificates (`capture_annotations_faithful_of_syntax`,
 `nested_supported_annotations_faithful`).
@@ -128,7 +135,7 @@ capture certificates (`capture_annotations_faithful_of_syntax`,
 and that `rigid_faithful` (faithful terms without open applications) is
 stable under reduction, lift and substitution: the layer for wiring the
 capture certificates to the block-free branch. The restriction R3
-`nested_rigid_sources` (part of `nested_supported`: rigid sources over the
+`nested_rigid_sources` (part of `nested_supported`, not of `mvp_env_okb`: rigid sources over the
 block and hereditarily rigid containers) is used only in
 `NestedRigidSources.v` (`nested_rigid_invariant`, an instance of the
 expansion invariant of `NestedCopyCaptures.v`), and
@@ -150,9 +157,13 @@ name fixes every well-typed term and declaration (`fixed_env_prop`,
 `fixed_env_rename_agree`, `fresh_rename_agree`); `NestedMvpTyping.v` holds the
 recursivity agreement for blocks with trailing copies
 (`rename_rec_agree_arities`). The fragment is further restricted by the
-decidable `mvp_order_okb` (occurrence fields last in source constructors,
-recursive fields last in container constructors) and `mvp_block_okb`
-(Finite, no variance, `ind_npars_rec = #|params|`, no indices).
+decidable `mvp_order_okb` (in source constructors every field from the first
+genuine occurrence, i.e. a nested occurrence that mentions the block, on is a
+nested occurrence; recursive fields last in container constructors) and `mvp_block_okb`
+(Finite, no variance, `ind_npars_rec = #|params|`, no indices). Block-free
+fields before the first genuine occurrence (`n : nat`, `l : list nat`) are
+ordinary fixed fields of the compiled original, not copy keys
+(`mvp_first_occ`, `mvp_occurrence` in `NestedMvpCompile.v`).
 
 `ModelRealizedEnvironment.v` proves typing/conversion soundness and conditional
 consistency for an explicit semantic environment satisfying the full model

@@ -127,3 +127,90 @@ Definition nmc_bigtree_view :=
 Definition nmc_bigtree_block := nested_declaration_block nm_source Monomorphic_ctx [] [nmc_bigtree_view] [].
 Example nmc_bigtree_copy_rejected : mvp_copy_okb nmc_list_env nm_source nmb_target nmc_bigtree_block = false.
 Proof. reflexivity. Qed.
+
+(** ** Block-free fields are not occurrences (G13 fix)
+
+    A field whose type does not mention the block, placed before the first
+    genuine occurrence, is an ordinary fixed field of the compiled original
+    and produces no copy key.  Source:
+    [node : list nat -> nat -> Box Tree -> Tree] over a monomorphic [nat],
+    the monomorphic [list] above and [Box]. *)
+Definition nmc_nat_name : kername := (MPfile [], "nmc_nat").
+Definition nmc_nat := tInd (mkInd nmc_nat_name 0) [] [].
+Definition nmc_nat_view :=
+ {| nbv_name := "nat"; nbv_captures := []; nbv_indices := []; nbv_sort := Sort.type0;
+    nbv_elimination := IntoAny; nbv_relevance := Relevant;
+    nbv_constructors := [("O", ncv_result []);
+      ("S", ncv_argument nm_name Sort.type0 Sort.type0 (nfv_recursive 0 []) (ncv_result []))] |}.
+Definition nmc_nat_block := nested_declaration_block nmc_nat_name Monomorphic_ctx [] [nmc_nat_view] [].
+Definition nmc_mix_env :=
+  [(nm_target, InductiveDecl nmd_parameter_block); (nmc_list_name, InductiveDecl nmc_list_block);
+   (nmc_nat_name, InductiveDecl nmc_nat_block)].
+Definition nmc_plain_view :=
+ {| nbv_name := "Tree"; nbv_captures := []; nbv_indices := []; nbv_sort := Sort.type0;
+    nbv_elimination := IntoAny; nbv_relevance := Relevant;
+    nbv_constructors := [("leaf", ncv_result []);
+      ("node", ncv_argument nm_name Sort.type0 Sort.type0 (nfv_constant (tInd (mkInd nmc_list_name 0) [] [nmc_nat]))
+        (ncv_argument nm_name Sort.type0 Sort.type0 (nfv_constant nmc_nat)
+          (ncv_argument nm_name Sort.type0 Sort.type0 (nfv_constant (tInd nrs_box [] [nrs_tree])) (ncv_result []))))] |}.
+Definition nmc_plain_block := nested_declaration_block nm_source Monomorphic_ctx [] [nmc_plain_view] [].
+
+(** The block-free fields are still [nested_occ] (the classification of
+    [SupportedNestedSpec] is unchanged), but they precede the first genuine
+    occurrence, so only [Box] is a key. *)
+Example nmc_plain_keys :
+  map (fun k => k.1.1) (mvp_keys nmc_mix_env nm_source nmb_target nmc_plain_block) = [nm_target].
+Proof. reflexivity. Qed.
+Example nmc_plain_first_occ :
+  map (fun c => mvp_first_occ nmc_mix_env nm_source (List.rev c.(cstr_args)))
+    (concat (map ind_ctors nmc_plain_block.(ind_bodies))) = [0; 2].
+Proof. reflexivity. Qed.
+Example nmc_plain_checks :
+  mvp_source_okb nmc_plain_block && mvp_block_okb nmc_plain_block &&
+  mvp_order_okb nmc_mix_env nm_source nmb_target nmc_plain_block &&
+  mvp_fields_okb nmc_mix_env nm_source nmb_target nmc_plain_block &&
+  mvp_copy_okb nmc_mix_env nm_source nmb_target nmc_plain_block &&
+  mvp_copy_sorts_okb nmc_mix_env nm_source nmb_target nmc_plain_block &&
+  mvp_copies_validb nmc_mix_env nm_source nmb_target nmc_plain_block = true.
+Proof. reflexivity. Qed.
+(** The compiled block has the original and the single Box copy, and the
+    block-free fields are kept verbatim in the original's [node] (they are
+    closed and do not mention the block, so the renaming is the identity). *)
+Example nmc_plain_bodies : #|(mvp_compile nmc_mix_env nm_source nmb_target nmc_plain_block).(ind_bodies)| = 2.
+Proof. reflexivity. Qed.
+Example nmc_plain_fixed_fields :
+  map (fun c => firstn 2 (map decl_type (List.rev c.(cstr_args))))
+    (concat (map ind_ctors (firstn 1 (mvp_compile nmc_mix_env nm_source nmb_target nmc_plain_block).(ind_bodies)))) =
+  map (fun c => firstn 2 (map decl_type (List.rev c.(cstr_args))))
+    (concat (map ind_ctors nmc_plain_block.(ind_bodies))).
+Proof. vm_compute. reflexivity. Qed.
+
+(** A block-free nested occurrence after a genuine one is still a key
+    (moving it would need typing strengthening): [Box Tree -> list nat -> Tree]
+    has the two keys [Box] and [list]. *)
+Definition nmc_late_view :=
+ {| nbv_name := "Tree"; nbv_captures := []; nbv_indices := []; nbv_sort := Sort.type0;
+    nbv_elimination := IntoAny; nbv_relevance := Relevant;
+    nbv_constructors := [("node", ncv_argument nm_name Sort.type0 Sort.type0 (nfv_constant (tInd nrs_box [] [nrs_tree]))
+        (ncv_argument nm_name Sort.type0 Sort.type0 (nfv_constant (tInd (mkInd nmc_list_name 0) [] [nmc_nat]))
+          (ncv_result [])))] |}.
+Definition nmc_late_block := nested_declaration_block nm_source Monomorphic_ctx [] [nmc_late_view] [].
+Example nmc_late_keys :
+  map (fun k => k.1.1) (mvp_keys nmc_mix_env nm_source nmb_target nmc_late_block) = [nm_target; nmc_list_name].
+Proof. reflexivity. Qed.
+
+(** The example of the G13 note: [node : list nat -> list Tree -> Tree] over
+    [nat] and [list].  The key [(list, [nat])] used to fail [mvp_arg_okb];
+    now the only key is the list instance at the (renamed) block. *)
+Definition nmc_ln_env := [(nmc_list_name, InductiveDecl nmc_list_block); (nmc_nat_name, InductiveDecl nmc_nat_block)].
+Definition nmc_ln_view :=
+ {| nbv_name := "Tree"; nbv_captures := []; nbv_indices := []; nbv_sort := Sort.type0;
+    nbv_elimination := IntoAny; nbv_relevance := Relevant;
+    nbv_constructors := [("node", ncv_argument nm_name Sort.type0 Sort.type0 (nfv_constant (tInd (mkInd nmc_list_name 0) [] [nmc_nat]))
+        (ncv_argument nm_name Sort.type0 Sort.type0 (nfv_constant (tInd (mkInd nmc_list_name 0) [] [nrs_tree]))
+          (ncv_result [])))] |}.
+Definition nmc_ln_block := nested_declaration_block nm_source Monomorphic_ctx [] [nmc_ln_view] [].
+Example nmc_ln_keys :
+  map (fun k => (k.1.1, map (no_ind_occ nm_source) k.2, map (no_ind_occ nmb_target) k.2))
+    (mvp_keys nmc_ln_env nm_source nmb_target nmc_ln_block) = [(nmc_list_name, [true], [false])].
+Proof. reflexivity. Qed.

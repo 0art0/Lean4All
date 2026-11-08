@@ -52,11 +52,11 @@ Proof.
   destruct (eqb_spec c c') as [->|]; [intros [= ->]; now left|intros h; right; exact (IH h)].
 Qed.
 
-Lemma mvp_field_keys_inv Σ kn target q T k : In k (mvp_field_keys Σ kn target q T) ->
-  exists d q' ind, In d T /\ mvp_occurrence Σ kn target q' d.(decl_type) = Some (ind, k).
+Lemma mvp_field_keys_inv Σ kn target g q T k : In k (mvp_field_keys Σ kn target g q T) ->
+  exists d q' ind, In d T /\ mvp_occurrence Σ kn target g q' d.(decl_type) = Some (ind, k).
 Proof.
   induction T as [|d T IH] in q |- *; cbn; [intros []|].
-  destruct (mvp_occurrence Σ kn target q (decl_type d)) as [[ind k']|] eqn:e.
+  destruct (mvp_occurrence Σ kn target g q (decl_type d)) as [[ind k']|] eqn:e.
   - intros [<-|h]; [now exists d, q, ind; split; [left|]|].
     destruct (IH _ h) as [d' [q' [ind' [hi ho]]]]. exists d', q', ind'. split; [right|]; assumption.
   - intros h. destruct (IH _ h) as [d' [q' [ind' [hi ho]]]]. exists d', q', ind'. split; [right|]; assumption.
@@ -222,12 +222,14 @@ Proof.
   apply mvp_dedup_incl in hk.
   apply in_concat in hk as [l [hl hk]]. apply in_map_iff in hl as [b [<- hb]].
   apply in_concat in hk as [l [hl hk]]. apply in_map_iff in hl as [c [<- hc]].
-  destruct (mvp_field_keys_inv _ _ _ _ _ _ hk) as [d [q [ind [hd ho]]]].
+  rw /mvp_ctor_keys in hk.
+  destruct (mvp_field_keys_inv _ _ _ _ _ _ _ hk) as [d [q [ind [hd ho]]]].
   apply in_rev in hd.
   move: hbd => /forallb_forall /(_ b hb) /forallb_forall /(_ c hc) /forallb_forall /(_ d hd) hbd.
   move: hfo => /forallb_forall /(_ b hb) /forallb_forall /(_ c hc) /forallb_forall /(_ d hd) /andP [htg _].
   move: ho. rw /mvp_occurrence.
   destruct (nested_occ rest kn (decl_type d)) eqn:hn; [|discriminate].
+  destruct (_ <=? q); [|discriminate].
   destruct (decl_type d) eqn:et; try discriminate.
   rename ind0 into ind'.
   intros [= <- <-]. move: hn. rw /nested_occ.
