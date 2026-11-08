@@ -2292,6 +2292,29 @@ to be revisited.
   (b5) `pars_fit` for the copy selection, then M5 chaining for containers
   that are themselves nested (the Rose copy of Box→Rose→Tree), and M6/M7
   through the target.
+  Progress on (b1) (2026-11-08): `NestedMvpCompile.v` defines the total
+  compiler `mvp_compile Σ kn target md` (occurrence keys
+  `(container, instance, args lowered and renamed kn ↦ target)`, deduplicated;
+  one copy per container body; `mvp_classify` mirrors `classify_field`;
+  `mvp_view_of_term` turns target references into `nfv_recursive` /
+  `nfv_product`, with `mvp_view_of_term_target` showing the view denotes the
+  term back; `mvp_spine_below` with lift/subst lemmas).
+  `NestedMvpCompileTests.v`: on GuardTree it reproduces the constructor types
+  of the hand-written `nmb_block` and satisfies `nested_mvp_targetb`.
+  `ModelNestedMvpCorr.v` (functor): `classify_mvp`, `uniform_rec_mvp`,
+  `classify_canonical(_pi)`, `classify_spine_fixed`, and the field-level
+  certificate `mvp_copy_field_certb` (each copy field passes
+  `nested_field_certb` with copies `o + base + b` and selection `o <=? j`).
+  Premises: container field `wfm` at `q + npars`, `no_ind_occ target`,
+  own-block references below the body count (`mvp_container_fields_ok`), and
+  occurrence arguments naming the target only at original bodies.
+  Next for (b1): lift to constructors/bodies/`nested_copy_certb` (lemmas:
+  `nth_error` of `mvp_copies` at `mvp_base k + b` for `In k mvp_keys`,
+  `rev_involutive` on `cstr_args`, induction over `seq`), then the general
+  `nested_mvp_targetb` (needs: source params assumptions, no indices,
+  non-dependent owner fields, occurrence args not mentioning earlier fields
+  — to be added as documented restrictions or checked), and discharge the
+  container premises from R3/`nested_container`.
 
 ## Ordered plan and completion gates (superseded 2026-11-07)
 

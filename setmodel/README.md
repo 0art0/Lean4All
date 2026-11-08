@@ -137,6 +137,9 @@ the block-free capture branch (`nested_supported_capture_block_free`).
 `NestedStagedTyping.v` derives the staged parameter typing of a checked
 compiled block (`nested_staged_binders_typed`) and the base parameter typing
 from the source `on_inductive` (`nested_binders_typed_of_on_inductive`).
+`NestedMvpCompile.v` is the explicit compiler of route (b) from MVP nested
+sources to mutual target blocks; `ModelNestedMvpCorr.v` proves its copy
+fields satisfy the M5 field certificate (`mvp_copy_field_certb`).
 
 `ModelRealizedEnvironment.v` proves typing/conversion soundness and conditional
 consistency for an explicit semantic environment satisfying the full model
