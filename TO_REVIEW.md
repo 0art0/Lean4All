@@ -3013,3 +3013,121 @@ carries no semantic claim, so the relaxation costs nothing; the soundness
 lemma peels a lift whenever the current term is one (`typed_root_unlifted`
 then supplies `spine_unlifted` for the next reflected step).
 
+
+## 59. Restoring a lifted uniform argument (decided, nested chain only)
+
+`nested_abstraction_restoration` (`PCUICNestedPositivityMarkerRestoration`)
+converts the source to the restored abstraction, so after note 58 it must
+convert a uniform argument `a` to its parameter `tRel n` when `a` only
+reaches `tUp^k (tRel n)`. This stays true for typed arguments: the argument
+is checked at the parameter's type, `tRel n` has that type too, and
+formation gives `s <= s'` at every lift while the shared type forces the
+outermost sort back down to the innermost one, so every lift is
+`tUp s s A` with `s = s'` and `cumul_up_refl` (with `cumul_up_up`) removes
+it. Decision: prove `up_of (tRel n) r -> typing r P -> typing (tRel n) P ->
+cumulSpec0 Conv r (tRel n) P` by this sort squeeze, and keep the rule of
+note 58. Not yet done; the nested root is outside the four final roots.
+
+Recorded 2026-11-08: the decision above stands (sort squeeze lemma, rule of
+note 58 kept). No change of rule or assumption.
+
+## 60. The elaboration of note 46 (1) is unsound at beta redex heads (STOP, 2026-11-08)
+
+Done before the stop: `template_backend_cumul_complete`
+(`TemplateConversionSplitInferred.v`): if the inferred type `X` raises to
+the expected type `A` (`Raise Σ Γ X A`, both sorted), the Cumul comparison
+accepts with some plan. It is proved like the join, by induction on the
+normal form of a type chained to the expected one.
+
+The finding. Note 46 (1) says a check at Cumul returns an elaboration that is
+"pushed under lambdas, let bodies and the head of a beta redex spine, and eta
+expanded only at a rigid head", and that completeness rests on this
+elaboration returning its input on translations of well typed PCUIC terms
+(guard and positivity run on the elaborations, and the staged direct
+checker has fixpoints and a guard). Pushing a product plan under the head of
+a beta redex is unsound, because the body's type depends on the redex
+variable. Counterexample: take axioms `G := fun Y : Type1 => Y` (a constant
+with a body) and `k : forall Y : Type1, G Y`, and check
+
+    t := (fun Y : Type1 => fun x : nat => k Y) Set   against   nat -> Type2.
+
+The inferred type is `nat -> G Set`, whose weak head form is `nat -> Set`,
+so the Cumul comparison returns `cumul_prod nat (cumul_sort Set Type2)`.
+Pushing this plan under the head lambda and then under `fun x` reaches `k Y`
+with a sort plan, which Template does not show, so the elaboration is `t`
+itself. No PCUIC term of type `nat -> Type2` erases to `t`: a lift applies
+only to a code of a sort, `k Y : G Y` is not a sort under the abstract `Y`,
+and the type of the application is its codomain annotation instantiated at
+`Set`, whose final sort stays `Set` along any `Chain`. So the readback of
+ruling 26 (up to `template_eta_expansion`) fails for an accepted term.
+
+The pushes under lambdas and let bodies are sound: under a lambda the
+codomain plan is compared under the expected binder, and under a let the
+body's type converts by zeta to the lift of the substituted type. The
+problem is only the beta redex head. Making the push sound there needs
+a check of the pushed body (in the example, `k Y` against `Type2` under
+`Y : Type1` fails). Eta at the redex instead loses completeness of
+elaboration-equals-input: `(fun y : nat => fun x : nat => tUp Set Type (h y x)) 0
+: nat -> Type` is a translation whose erasure is not a lambda but needs a
+product plan.
+
+Options, for you to decide:
+(a) A checking mode: `check t A` pushes into lambdas and let bodies, and at
+a beta redex head `(fun y : D => b) a` checks `a` against `D` and then
+checks `b` against the lift of `A` under `y`, falling back to eta when that
+check fails. Soundness is per case. Completeness (the push succeeds on
+translations) needs a PCUIC interpolation lemma along the redex, in the
+spirit of the eta free elaboration of note 48.
+(b) Eta at every non lambda, non let head (beta redexes included), and
+restate completeness without "elaboration equals input": the guard
+obligation becomes guard on eta expansions of the translation
+(`TemplateGuardCoincide` would need a lemma that eta expansions at
+argument positions preserve the guard), and every completeness proof
+tracks PCUIC conversions between elaborated and original arguments.
+(c) Restrict the soundness root's readback to a relation that also allows
+moving lifts across beta redexes (a readback that is not an eta expansion),
+which changes the soundness root beyond notes 26 and 46.
+
+Nothing of step 2 (wiring `direct_check` to `template_backend_cumul`) is
+applied: its shape (what `direct_check` returns and how inference builds
+contexts from elaborations) depends on this choice.
+
+## 61. Untyped nested positivity reflection is false at inner lifts (STOP, 2026-11-08)
+
+`nested_positivity_reduct_reflect` (`TemplateNestedPositivityReductionReflection.v`)
+and the field interpretation fixpoints built on it
+(`nested_raw_argument_reflect`, `nested_raw_container_reflect` and their
+comparison twins in `TemplateNestedPositivityTypedFieldInterpretation.v`) are
+stated for arbitrary closed, saturated terms, without typing. With explicit
+lifts they are false. Take `t = tCase ci p (tUp s s (tConstruct ci.(ci_ind) k u args)) brs`
+with the counts right and a branch `tInd kn ...` for the block `kn`. The
+readback erases the lift, so the checker reduces `trans t` by iota and
+accepts the recursive occurrence; `positivity_step` has no rule for `t`
+(`pos_iota` needs a literal constructor, `pos_step_case` needs a step of the
+scrutinee, and no rule reduces under or through `tUp`), so neither
+`npa_reduction` nor `npa_closed` nor `npa_recursive` applies. The same happens
+with a lift at an application head, a projection scrutinee or a fixpoint's
+recursive argument.
+
+Note 51 (c) repairs the direct path with typing (`spine_unlifted` from
+`typed_inductive_unlifted` and `typed_spine_head_not_lift`). The nested path
+cannot take that fix: its terms are container field instances
+`nested_constructor_instance u actual abstracted`, and `abstracted` mentions
+the fresh marker inductive, which is not declared in Σ, so they have no typing
+derivation. A syntactic replacement for typing ("no lift at an elimination
+position") is not stable under substitution (beta can put a lift at a head),
+so it cannot be the invariant either.
+
+Options:
+(A) Spec change in `PCUICPositivityReduction.v`: add steps that drop a lift
+at an elimination position (`tApp (tUp s s' f) a ~> tApp f a`, the same for a
+case scrutinee, a projection argument and a fixpoint's recursive argument).
+No typed term has such a redex (the lemmas above), so the criterion is
+unchanged on well typed declarations; the reflections then return a
+`positivity_reduction` (lift drops, then the step) instead of one step.
+(B) Keep the spec and type the nested instances in Σ extended with the marker
+declaration, threading that typing through the field interpretation; this
+needs a typed marker environment that does not exist yet.
+(C) Keep the spec and the untyped statements, restricting the reflection to
+terms obtained from typed sources by the abstraction, with a simulation of
+their steps; heavier than (B).

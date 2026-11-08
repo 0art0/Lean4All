@@ -82,7 +82,8 @@ Proof.
     |heads Γ t reduct red positive
     |heads Γ ind u args member absent
     |heads Γ ind u args container body nrec declared single independent index foreign
-      npars bounded arity absent original_closed constructors].
+      npars bounded arity absent original_closed constructors
+    |heads Γ s s' A positive].
    + apply cpa_closed. now rewrite (nested_swap_block_occurrence Γ Γ' _ lengths).
    + cbn. rewrite nested_swap_current_head by exact (proj1 selected).
      eapply cpa_recursive; [now rewrite length_map|eapply nested_swap_block_arguments; eassumption|exact selected].
@@ -189,12 +190,16 @@ Proof.
             (nested_map_names f (nested_constructor_instance u (firstn container.(ind_npars) args) abstracted))) in swapped.
           rewrite nested_swap_head_twice in swapped.
           rewrite firstn_map. eapply comparison_positive_container_annotation_transport; [exact swapped| |].
-          ++ apply nested_map_instance_annotations. exact same_final.
+          ++ apply nested_map_instance_erasure.
+             ** apply All2_refl. intros; apply lift_erasure_refl.
+             ** exact same_final.
           ++ eapply nested_comparison_constructor_instance_closed; [exact abstract_final| |].
              ** rewrite length_map. exact source_closed.
              ** rewrite forallb_map. apply All_forallb. eapply All_impl.
                 --- apply All_firstn, forallb_All. exact original_closed.
                 --- intros term present. now rewrite nested_map_names_closed, lengths.
+   + cbn in closed |- *. apply cpa_up.
+     eapply comparison_positive_argument_swap; [exact positive|exact closed|exact lengths].
  - intros closed Γ' lengths. destruct positive as
     [heads Γ marker u args absent
     |heads Γ marker u na sa sb A B argument body

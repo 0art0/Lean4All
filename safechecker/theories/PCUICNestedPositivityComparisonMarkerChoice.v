@@ -44,6 +44,16 @@ Proof.
  f_equal. exact (nested_swap_fresh_skeleton left right a first next).
 Qed.
 
+Lemma nested_choice_arguments_erasure args :
+ All (fun occurrence_term => Box (no_ind_occ left occurrence_term)) args -> All (fun occurrence_term => Box (no_ind_occ right occurrence_term)) args ->
+ All2 lift_erasure (map (nested_map_names f) args) args.
+Proof.
+ intros hl hr. induction hl as [|a args [first] rest ih]; [constructor|].
+ destruct (nested_all_uncons hr) as [[next] tail]. cbn. constructor.
+ - exact (nested_swap_fresh_erasure left right a first next).
+ - exact (ih tail).
+Qed.
+
 Theorem comparison_fresh_constructor_field_choice
  heads Γ owner source_universes original_u nrec variables source_context source u actual abstracted :
  owner.(inductive_mind) <> left -> owner.(inductive_mind) <> right ->
@@ -84,10 +94,9 @@ Proof.
     (nested_map_names f (nested_constructor_instance u actual abstracted))) in swapped.
  rewrite marker, (nested_choice_heads_fixed heads heads_left heads_right) in swapped.
  eapply comparison_positive_container_annotation_transport; [exact swapped| |].
- - unfold nested_constructor_instance. rewrite nested_map_names_subst, nested_map_names_instance, map_rev.
-   apply same_annotations_subst.
-   + rewrite !map_rev. exact (f_equal (@List.rev term) (nested_choice_arguments_fixed actual actual_left actual_right)).
-   + apply nested_same_annotations_instance. exact same_final.
+ - apply nested_map_instance_erasure.
+   + exact (nested_choice_arguments_erasure actual actual_left actual_right).
+   + exact same_final.
  - eapply nested_comparison_constructor_instance_closed; eassumption.
 Qed.
 End MarkerChoice.
