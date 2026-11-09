@@ -233,6 +233,20 @@ Definition case_step Γ ci (p p' : T.predicate T.term) c c' (brs brs' : list (T.
  else pure (Some false)))))
  end.
 
+(** The shape of a stuck term: a variable, a constant, a match or a recursive
+    block under projections and applications. The neutral comparison takes
+    its syntactic shortcut only between such terms: two stuck terms with the
+    same erasure have chained types, while for other terms (two functions
+    whose domains differ by a lift, say) the shortcut gives no conversion at
+    a common type. *)
+Fixpoint untyped_stuck (t : T.term) : bool :=
+ match t with
+ | T.tRel _ | T.tConst _ _ | T.tCase _ _ _ _ | T.tFix _ _ | T.tCoFix _ _ => true
+ | T.tProj _ c => untyped_stuck c
+ | T.tApp f _ => untyped_stuck f
+ | _ => false
+ end.
+
 (** The heads of two applications when one is an inductive or a constructor:
     they are compared by name and universe instance, with no recursive call,
     so that the comparison of the arguments is a comparison of saturated
@@ -248,7 +262,7 @@ Definition global_heads (f g : T.term) : option (option bool) :=
  end.
 
 Definition neutral_step Γ t u : action bool :=
- if template_partial_shortcut t u then pure (Some true) else
+ if template_partial_shortcut t u && untyped_stuck t && untyped_stuck u then pure (Some true) else
  match t,u with
  | T.tRel i,T.tRel j => pure (Some (Nat.eqb i j))
  | T.tConst kn inst,T.tConst kn' inst' =>

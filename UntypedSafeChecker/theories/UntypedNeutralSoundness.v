@@ -18,6 +18,7 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPa
   PartialFixpointGraph.
 From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConversionGraph
   UntypedConversionSoundness UntypedRecordSoundness UntypedCaseSoundness UntypedFixSoundness.
+From MetaRocq.PCUIC Require PCUICWfUniverses.
 From MetaRocq.PCUIC Require Import PCUICGlobalEnv PCUICEquality PCUICConversionBoundary PCUICCtxInst.
 From MetaRocq.PCUIC.Typing Require Import PCUICSubstCongr.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
@@ -25,6 +26,9 @@ From Partial Require Import Util Partial PFix.
 From Equations.Prop Require Import DepElim.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
+From MetaRocq.PCUIC Require PCUICAnnotatedTypingUnique PCUICAnnotatedCumulTyping.
+From MetaRocq.PCUIC.Conversion Require PCUICNormalComparisonInduction PCUICChainCollapse.
+From MetaRocq.SafeChecker Require PCUICSafeConversionElChains TemplateElaborationCompleteness.
 Import TemplateConversionSimulations.TemplateConversionSpine
   TemplateConversionSimulations.TemplateConversionSyntactic
   TemplateConversionVerdicts.TemplateConversionErasureCoherence.
@@ -54,74 +58,212 @@ Proof. induction t; try reflexivity. cbn. destruct (spine t3). exact IHt3. Qed.
 
 Lemma spine_nonempty t : isApp t = true -> (spine t).2 <> [].
 Proof.
- destruct t; try discriminate. cbn. destruct (spine t3) as [h args]. cbn.
+ destruct t; try discriminate. cbn. match goal with |- context [spine ?f] => destruct (spine f) as [h args] end. cbn.
  intros _ empty. destruct args; discriminate.
 Qed.
 
 (** ** Origins of Template shapes *)
 
-Lemma trans_rel_inv t i : trans t = Ast.tRel i -> t = tRel i.
+Lemma trans_rel_inv t i : trans t = Ast.tRel i -> strip_up t = tRel i.
 Proof.
- destruct t; cbn; try discriminate; try (now intros [= ->]).
- - destruct (trans t3); discriminate.
+ induction t; cbn; try discriminate; try (now intros [= ->]).
+ - exact IHt.
+ - match goal with |- context [trans ?f] => destruct (trans f) end; discriminate.
  - destruct args; discriminate.
  - destruct args; discriminate.
  - destruct prim as [tag value]. destruct value; discriminate.
 Qed.
 
 Lemma trans_array_inv t u xs d A : trans t = Ast.tArray u xs d A ->
- ∑ a, (t = tPrim (primArray; primArrayModel a)) × (a.(array_universe) = u)
+ ∑ a, (strip_up t = tPrim (primArray; primArrayModel a)) × (a.(array_universe) = u)
   × (map trans a.(array_value) = xs) × (trans a.(array_default) = d) × (trans a.(array_type) = A).
 Proof.
- destruct t; cbn; try discriminate.
- - destruct (trans t3); discriminate.
+ induction t; cbn; try discriminate.
+ - exact IHt.
+ - match goal with |- context [trans ?f] => destruct (trans f) end; discriminate.
  - destruct args; discriminate.
  - destruct args; discriminate.
  - destruct prim as [tag value]. destruct value; try discriminate.
    intros e. injection e as <- <- <- <-. exists a. repeat split.
 Qed.
 
-Lemma trans_const_inv t c u : trans t = Ast.tConst c u -> t = tConst c u.
+Lemma trans_const_inv t c u : trans t = Ast.tConst c u -> strip_up t = tConst c u.
 Proof.
- destruct t; cbn; try discriminate; try (now intros [= -> ->]).
- - destruct (trans t3); discriminate.
+ induction t; cbn; try discriminate; try (now intros [= -> ->]).
+ - exact IHt.
+ - match goal with |- context [trans ?f] => destruct (trans f) end; discriminate.
  - destruct args; discriminate.
  - destruct args; discriminate.
  - destruct prim as [tag value]. destruct value; discriminate.
 Qed.
 
 Lemma trans_proj_inv t p c' : trans t = Ast.tProj p c' ->
- ∑ u pars s c, (t = tProj p u pars s c) × (trans c = c').
+ ∑ u pars s c, (strip_up t = tProj p u pars s c) × (trans c = c').
 Proof.
- destruct t; cbn; try discriminate.
- - destruct (trans t3); discriminate.
+ induction t; cbn; try discriminate.
+ - exact IHt.
+ - match goal with |- context [trans ?f] => destruct (trans f) end; discriminate.
  - destruct args; discriminate.
  - destruct args; discriminate.
  - intros [= -> <-]. do 4 eexists. split; reflexivity.
  - destruct prim as [tag value]. destruct value; discriminate.
 Qed.
 
+Lemma trans_scalar_inv t a : trans t = a ->
+ match a with Ast.tInt _ | Ast.tFloat _ | Ast.tString _ => True | _ => False end ->
+ ∑ p, (strip_up t = tPrim p) × (trans (tPrim p) = a).
+Proof.
+ intros e; subst a. induction t; cbn [strip_up trans]; intros h; cbn in h; try contradiction.
+ all: try exact (IHt h).
+ all: try (destruct args; cbn in h; contradiction).
+ all: try (match type of h with context [trans ?f] => destruct (trans f) end; cbn in h; contradiction).
+ all: try (destruct prim as [tag value]; destruct value; cbn in h; contradiction).
+ all: eexists; split; reflexivity.
+Qed.
+
+(** Two scalar literals with the same erasure are the same literal. *)
+Lemma trans_scalar_same t u : trans t = trans u ->
+ match trans t with Ast.tInt _ | Ast.tFloat _ | Ast.tString _ => True | _ => False end ->
+ strip_up t = strip_up u.
+Proof.
+ intros e h. destruct (trans_scalar_inv t _ eq_refl h) as [p [-> ep]].
+ rewrite e in h. destruct (trans_scalar_inv u _ eq_refl h) as [p' [-> ep']].
+ rewrite <- e, <- ep in ep'. rewrite <- e, <- ep in h. clear -ep' h.
+ destruct p as [tag v], p' as [tag' v']. destruct v, v'; cbn in ep', h; try discriminate; try contradiction;
+   injection ep' as ->; reflexivity.
+Qed.
+
 Section Neutral.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
   {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
+ (hComparison : PCUICNormalComparisonInduction.DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
 Local Abbreviation universes := (template_universes Σ).
 Local Abbreviation under := (returns_under declarations universes (sound_request (Σ := Σ) (declarations := declarations))).
 
-(** A typed ordinary application is the translation of its spine. *)
-Lemma ordinary_application_origin {Γ t T f xs} (typed : typing Σ Γ t T)
- (erased : trans t = Ast.tApp f xs) (ordinary : template_global_head f = false) :
- ((spine t).2 <> []) × (trans (spine t).1 = f) ×
- (map (fun a => trans a.(aa_arg)) (spine t).2 = xs).
+(** Lifts are erased, and below them a typed term stays typed. *)
+Lemma trans_strip_up_eq t : trans (strip_up t) = trans t.
+Proof. induction t; cbn [strip_up trans]; try reflexivity. exact IHt. Qed.
+
+Lemma strip_up_not_up t : match strip_up t with tUp _ _ _ => False | _ => True end.
+Proof. induction t; cbn [strip_up]; try exact I. exact IHt. Qed.
+
+Lemma strip_up_typing {Γ t T} : typing Σ Γ t T -> ∑ T', typing Σ Γ (strip_up t) T'.
 Proof.
- pose proof (origin := template_source_application_origin wfΣ hInj typed).
+ induction t in T |- *; intros typed; try exact (T; typed).
+ cbn [strip_up]. exact (IHt _ (fst (PCUICConversionBoundary.inversion_tUp typed))).
+Qed.
+
+(** A lift is typed at a sort, never at a product or an inductive type. *)
+Lemma up_not_prod {Γ s s' X na sA sB A B} :
+ typing Σ Γ (tUp s s' X) (tProd na sA sB A B) -> False.
+Proof.
+ intro h. destruct (inversion_tUp h) as [hX [w l]].
+ pose proof (ch := PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _ h (type_Up _ _ _ _ _ hX w l)).
+ destruct (annotated_typing_boundary (wfΣ := wfΣ) h) as [r hr].
+ pose proof (la := PCUICChainCollapse.chain_lagree wfΣ hNorm hInj hr
+   ltac:(apply TypingCertificates.dn_whnf_prod) ltac:(apply TypingCertificates.dn_whnf_sort) ch).
+ depelim la. cbn in *. discriminate.
+Qed.
+
+(** The head of a typed application is not a lift: it has a product type. *)
+Lemma spine_head_unlifted {t Γ T} : typing Σ Γ t T -> (spine t).2 <> [] ->
+ strip_up (spine t).1 = (spine t).1.
+Proof.
+ induction t in Γ, T |- *; intros h app; try (exfalso; apply app; reflexivity).
+ destruct (PCUICAlphaAdmissible.inversion_tApp h) as (_ & _ & hf & _).
+ destruct (isApp t3) eqn:ia.
+ - specialize (IHt3 _ _ hf (spine_nonempty _ ia)). cbn. destruct (spine t3). exact IHt3.
+ - destruct t3; try discriminate ia; cbn; try reflexivity. exfalso; exact (up_not_prod hf).
+Qed.
+
+Lemma up_not_ind {Γ s s' X i u l} :
+ typing Σ Γ (tUp s s' X) (tInd i u l) -> False.
+Proof.
+ intro h. destruct (inversion_tUp h) as [hX [w l']].
+ pose proof (ch := PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _ h (type_Up _ _ _ _ _ hX w l')).
+ destruct (annotated_typing_boundary (wfΣ := wfΣ) h) as [r hr].
+ pose proof (la := PCUICChainCollapse.chain_lagree wfΣ hNorm hInj hr
+   ltac:(apply TypingCertificates.dn_whnf_ind) ltac:(apply TypingCertificates.dn_whnf_sort) ch).
+ depelim la. cbn in c.
+ pose proof (PCUICAnnotatedCumulTyping.cumul_typing wfΣ Γ Conv _ _ _ c) as [t0 t1].
+ pose proof (hInj Γ Conv _ _ _ _ _ ltac:(apply TypingCertificates.dn_whnf_ind) ltac:(apply TypingCertificates.dn_whnf_sort) t0 t1 c) as ag.
+ depelim ag.
+ eapply PCUICChainCollapse.certified_whne_not_sort; eassumption.
+Qed.
+
+(** The subject of a typed projection is not a lift: it has an inductive type. *)
+Lemma proj_subject_unlifted {Γ p u pars s c T} :
+ typing Σ Γ (tProj p u pars s c) T -> strip_up c = c.
+Proof.
+ intros h. destruct (PCUICAlphaAdmissible.inversion_tProj h) as (md & id & cd & pd & _ & _ & hc & _).
+ destruct c; try reflexivity. exfalso. exact (up_not_ind hc).
+Qed.
+
+(** The Template stuck test sees the stuck shape below the lifts. *)
+Lemma untyped_stuck_app1 x y : Untyped.untyped_stuck (Ast.mkApps x [y]) = Untyped.untyped_stuck x.
+Proof. destruct x; reflexivity. Qed.
+
+Lemma stuck_strip_up {Γ t T} : typing Σ Γ t T -> Untyped.untyped_stuck (trans t) = true ->
+ TemplateConversionSplitTypes.TemplateConversionTwoContextsShortcuts.template_stuck_shape (strip_up t) = true.
+Proof.
+ revert Γ T. induction t; intros Γ T h st; cbn [trans strip_up] in st |- *; try discriminate; try reflexivity.
+ all: try (destruct (map trans _); discriminate).
+ all: try (destruct (inversion_tUp h) as [hX _]; exact (IHt _ _ hX st)).
+ all: try (destruct (PCUICAlphaAdmissible.inversion_tApp h) as (_ & _ & hf & _); cbn;
+   rewrite untyped_stuck_app1 in st; specialize (IHt3 _ _ hf st);
+   destruct t3; try exact IHt3; exfalso; exact (up_not_prod hf)).
+ all: try (destruct (PCUICAlphaAdmissible.inversion_tProj h) as (md & id & cd & pd & _ & _ & hc & _); cbn;
+   specialize (IHt _ _ hc st); destruct t; try exact IHt; exfalso; exact (up_not_ind hc)).
+ all: try (destruct prim as [tag value]; destruct value; discriminate).
+Qed.
+
+Lemma strip_up_strip_up t : strip_up (strip_up t) = strip_up t.
+Proof. induction t; try reflexivity. exact IHt. Qed.
+
+(** The neutral shortcut, taken between stuck terms only, is a conversion of
+    the terms below their lifts. *)
+Lemma stuck_shortcut_sound {Γ t u} :
+ template_partial_shortcut (trans t) (trans u) && Untyped.untyped_stuck (trans t) && Untyped.untyped_stuck (trans u) = true ->
+ template_heterogeneous_conversion Σ Γ (strip_up t) (strip_up u).
+Proof.
+ intros accepted. apply andb_true_iff in accepted. destruct accepted as [accepted stuckR]. apply andb_true_iff in accepted. destruct accepted as [accepted stuckL].
+ intros A B left right.
+ rewrite <- (trans_strip_up_eq t) in accepted, stuckL.
+ rewrite <- (trans_strip_up_eq u) in accepted, stuckR.
+ pose proof (sL := stuck_strip_up left stuckL). pose proof (sR := stuck_strip_up right stuckR).
+ rewrite strip_up_strip_up in sL, sR.
+ exact (TemplateConversionSplitTypes.TemplateConversionTwoContextsShortcuts.template_stuck_shortcut_conversion
+   wfΣ hInj hHeads hNorm hComparison (strip_up t) (strip_up u) sL sR accepted Γ A B left right).
+Qed.
+
+(** A term is heterogeneously convertible to itself. *)
+Lemma same_heterogeneous {Γ t} : template_heterogeneous_conversion Σ Γ t t.
+Proof.
+ intros A B left right.
+ exact (template_erasure_structural_coherence wfΣ hInj hHeads hNorm hComparison eq_refl left right
+   (PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _ left right)).
+Qed.
+
+(** A typed ordinary application is, below its lifts, the translation of its
+    spine. *)
+Lemma ordinary_application_origin {Γ t0 T0 f xs} (typed0 : typing Σ Γ t0 T0)
+ (erased : trans t0 = Ast.tApp f xs) (ordinary : template_global_head f = false) :
+ ((spine (strip_up t0)).2 <> []) × (trans (spine (strip_up t0)).1 = f) ×
+ (map (fun a => trans a.(aa_arg)) (spine (strip_up t0)).2 = xs).
+Proof.
+ destruct (strip_up_typing typed0) as [T typed].
+ rewrite <- trans_strip_up_eq in erased.
+ pose proof (unlifted := strip_up_not_up t0).
+ remember (strip_up t0) as t eqn:et. clear et typed0.
+ pose proof (origin := template_source_application_origin_unlifted wfΣ hInj hNorm typed unlifted).
  rewrite erased in origin. cbn in origin. rewrite ordinary in origin. cbn in origin.
  pose proof (nonempty := spine_nonempty t (eq_sym origin)).
  pose proof (not_app := spine_head t).
  rewrite <- (spine_mkApps t) in typed, erased.
- pose proof (no_prefix := template_application_spine_no_prefix wfΣ hInj nonempty typed).
+ pose proof (no_prefix := template_application_spine_no_prefix wfΣ hInj hNorm nonempty typed).
  rewrite (template_trans_application_spine _ _ not_app no_prefix nonempty) in erased.
  injection erased as <- <-. repeat split; assumption.
 Qed.
@@ -137,15 +279,17 @@ Proof.
  cbn [mkApps]. apply ih. clear ih. intros T U left right. unfold mkApp in left, right.
  pose proof (headL := annotated_app_head left). pose proof (headR := annotated_app_head right).
  destruct (heads _ _ headL headR) as [head_conversion].
- destruct (reconstructed_type_conversion wfΣ head_conversion headR) as [r products].
+ pose proof (products := PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _
+   (PCUICAnnotatedCumulTyping.cumul_typing wfΣ _ Conv _ _ _ head_conversion).2 headR).
  destruct (annotated_typing_boundary (wfΣ := wfΣ) headL) as [s old_product].
  destruct (annotated_typing_boundary (wfΣ := wfΣ) headR) as [s' new_product].
- destruct (property1_product_injective hInj Γ _ _ _ _ _ _ _ _ _ _ s s' r old_product new_product products)
-   as (_ & _ & _ & _ & _ & domains & _).
- destruct (pair _ _ (annotated_app_argument left) (annotated_app_argument right) (inl (_; domains)))
-   as [argument_conversion].
+ destruct (PCUICSafeConversionElChains.chain_products_domains wfΣ hNorm hInj old_product new_product products)
+   as [_ [_ domains]].
+ destruct (untyped_convertible_conversion wfΣ hInj hHeads hNorm hComparison pair
+   (annotated_app_argument left) (annotated_app_argument right) domains) as [argument_conversion].
  apply sq. exact (conversion_retype wfΣ
-   (reconstructed_application_conversion wfΣ hInj head_conversion argument_conversion headR) left).
+   (TemplateElaborationCompleteness.reconstructed_application_conversion wfΣ hInj hNorm
+     head_conversion argument_conversion headR) left).
 Qed.
 
 Definition global_application (t : Ast.term) : bool :=
@@ -189,7 +333,7 @@ Proof.
  destruct (conv_boundary_ind_telescope (wfΣ := wfΣ) local declared consistent) as [hw _].
  assert (hw' : wf_local Σ (Γ ,,, [] ,,, List.rev (List.rev (ind_telescope mdecl idecl v))))
    by (rewrite List.rev_involutive; exact hw).
- destruct (untyped_telescope_walk wfΣ Γ (List.rev (ind_telescope mdecl idecl v)) [] [] [] args args' hw'
+ destruct (untyped_telescope_walk wfΣ hInj hHeads hNorm hComparison Γ (List.rev (ind_telescope mdecl idecl v)) [] [] [] args args' hw'
    (conv_subslet2_nil Γ) ltac:(rewrite subst_telescope_empty; exact walkL)
    ltac:(rewrite subst_telescope_empty; exact walkR') pairs) as [walk].
  rewrite subst_telescope_empty in walk.
@@ -216,7 +360,7 @@ Proof.
  pose proof (hw := conv_boundary_cstr_telescope (wfΣ := wfΣ) local declared consistent).
  assert (hw' : wf_local Σ (Γ ,,, [] ,,, List.rev (List.rev (cstr_telescope i mdecl cdecl v))))
    by (rewrite List.rev_involutive; exact hw).
- destruct (untyped_telescope_walk wfΣ Γ (List.rev (cstr_telescope i mdecl cdecl v)) [] [] [] args args' hw'
+ destruct (untyped_telescope_walk wfΣ hInj hHeads hNorm hComparison Γ (List.rev (cstr_telescope i mdecl cdecl v)) [] [] [] args args' hw'
    (conv_subslet2_nil Γ) ltac:(rewrite subst_telescope_empty; exact walkL)
    ltac:(rewrite subst_telescope_empty; exact walkR') pairs) as [walk].
  rewrite subst_telescope_empty in walk.
@@ -231,9 +375,8 @@ Lemma global_application_sound Γ' t' u' r :
 Proof.
  intros global execution same Γ t u -> -> -> A B left right. subst r.
  unfold Untyped.neutral_step in execution.
- destruct (template_partial_shortcut (trans t) (trans u)) eqn:shortcut.
- { exact (TemplateConversionSplitNeutrals.TemplateConversionPartialSoundness.template_partial_shortcut_sound
-     wfΣ hInj hNorm t u Γ shortcut A B left right). }
+ destruct (template_partial_shortcut (trans t) (trans u) && Untyped.untyped_stuck (trans t) && Untyped.untyped_stuck (trans u)) eqn:shortcut.
+ { exact (stuck_shortcut_sound shortcut A B left right). }
  destruct (trans t) eqn:et; destruct (trans u) eqn:eu;
    try (apply under_ret_inv in execution; discriminate execution);
    try (cbn [global_application template_global_head orb] in global; discriminate global);
@@ -253,8 +396,10 @@ Proof.
        try (apply under_ret_inv in execution; discriminate execution).
      apply template_constraint_instance_accepts in instances.
      apply under_all_conv_true in execution.
-     destruct (template_trans_inductive_inv wfΣ hInj left ltac:(rewrite et; reflexivity)) as [pargs [-> eargs]].
-     destruct (template_trans_inductive_inv wfΣ hInj right ltac:(rewrite eu; reflexivity)) as [pargs' [-> eargs']].
+     destruct (template_trans_inductive_inv wfΣ hInj hNorm left ltac:(rewrite trans_strip_up_eq, et; reflexivity)) as [pargs [eleft eargs]].
+     rewrite surface_core_strip_up, strip_up_strip_up in eleft. rewrite eleft in left |- *.
+     destruct (template_trans_inductive_inv wfΣ hInj hNorm right ltac:(rewrite trans_strip_up_eq, eu; reflexivity)) as [pargs' [eright eargs']].
+     rewrite surface_core_strip_up, strip_up_strip_up in eright. rewrite eright in right |- *.
      rewrite <- eargs, <- eargs' in execution. apply Forall2_map_inv in execution.
      refine (inductive_nodes_conversion Γ _ _ _ _ _ A B instances _ left right).
      apply Forall2_All2. eapply Forall2_impl; [exact execution|]. cbn. intros a b sound.
@@ -269,8 +414,10 @@ Proof.
        try (apply under_ret_inv in execution; discriminate execution).
      apply template_constraint_instance_accepts in instances.
      apply under_all_conv_true in execution.
-     destruct (template_trans_constructor_inv wfΣ hInj left ltac:(rewrite et; reflexivity)) as [pargs [-> eargs]].
-     destruct (template_trans_constructor_inv wfΣ hInj right ltac:(rewrite eu; reflexivity)) as [pargs' [-> eargs']].
+     destruct (template_trans_constructor_inv wfΣ hInj hNorm left ltac:(rewrite trans_strip_up_eq, et; reflexivity)) as [pargs [eleft eargs]].
+     rewrite eleft in left |- *.
+     destruct (template_trans_constructor_inv wfΣ hInj hNorm right ltac:(rewrite trans_strip_up_eq, eu; reflexivity)) as [pargs' [eright eargs']].
+     rewrite eright in right |- *.
      rewrite <- eargs, <- eargs' in execution. apply Forall2_map_inv in execution.
      refine (constructor_nodes_conversion Γ _ _ _ _ _ _ A B instances _ left right).
      apply Forall2_All2. eapply Forall2_impl; [exact execution|]. cbn. intros a b sound.
@@ -279,8 +426,10 @@ Proof.
    apply under_ret_inv in execution.
    match type of execution with context [eqb ?a ?b] => destruct (eqb a b) eqn:names end; [|discriminate execution].
    apply ReflectEq.eqb_eq in names. subst. apply template_constraint_instance_accepts in execution.
-   destruct (template_trans_inductive_inv wfΣ hInj left ltac:(rewrite et; reflexivity)) as [pargs [-> eargs]].
-   destruct (template_trans_inductive_inv wfΣ hInj right ltac:(rewrite eu; reflexivity)) as [pargs' [-> eargs']].
+   destruct (template_trans_inductive_inv wfΣ hInj hNorm left ltac:(rewrite trans_strip_up_eq, et; reflexivity)) as [pargs [eleft eargs]].
+     rewrite surface_core_strip_up, strip_up_strip_up in eleft. rewrite eleft in left |- *.
+   destruct (template_trans_inductive_inv wfΣ hInj hNorm right ltac:(rewrite trans_strip_up_eq, eu; reflexivity)) as [pargs' [eright eargs']].
+     rewrite surface_core_strip_up, strip_up_strip_up in eright. rewrite eright in right |- *.
    destruct pargs; [|discriminate eargs]. destruct pargs'; [|discriminate eargs'].
    exact (inductive_nodes_conversion Γ _ _ _ [] [] A B execution All2_nil left right).
  - (* bare constructors *)
@@ -290,8 +439,10 @@ Proof.
      cbn [andb] in execution; try discriminate execution.
    apply ReflectEq.eqb_eq in names. apply Nat.eqb_eq in ks. subst.
    apply template_constraint_instance_accepts in execution.
-   destruct (template_trans_constructor_inv wfΣ hInj left ltac:(rewrite et; reflexivity)) as [pargs [-> eargs]].
-   destruct (template_trans_constructor_inv wfΣ hInj right ltac:(rewrite eu; reflexivity)) as [pargs' [-> eargs']].
+   destruct (template_trans_constructor_inv wfΣ hInj hNorm left ltac:(rewrite trans_strip_up_eq, et; reflexivity)) as [pargs [eleft eargs]].
+     rewrite eleft in left |- *.
+   destruct (template_trans_constructor_inv wfΣ hInj hNorm right ltac:(rewrite trans_strip_up_eq, eu; reflexivity)) as [pargs' [eright eargs']].
+     rewrite eright in right |- *.
    destruct pargs; [|discriminate eargs]. destruct pargs'; [|discriminate eargs'].
    exact (constructor_nodes_conversion Γ _ _ _ _ [] [] A B execution All2_nil left right).
 Qed.
@@ -307,16 +458,15 @@ Proof.
  intros -> Γ t u -> -> ->.
  pose proof (original := execution).
  unfold Untyped.neutral_step in execution.
- destruct (template_partial_shortcut (trans t) (trans u)) eqn:shortcut.
- { exact (TemplateConversionSplitNeutrals.TemplateConversionPartialSoundness.template_partial_shortcut_sound
-     wfΣ hInj hNorm t u Γ shortcut). }
+ destruct (template_partial_shortcut (trans t) (trans u) && Untyped.untyped_stuck (trans t) && Untyped.untyped_stuck (trans u)) eqn:shortcut.
+ { exact (stuck_shortcut_sound shortcut). }
  destruct (trans t) eqn:et; destruct (trans u) eqn:eu;
    try (apply under_ret_inv in execution; discriminate execution);
    try discriminate global; try discriminate global'.
  all: cbn beta iota match in execution.
  - (* variables *)
    apply under_ret_inv in execution. injection execution as same. apply Nat.eqb_eq in same. subst.
-   apply (template_erasure_structural_coherence wfΣ hInj hNorm t). congruence.
+   rewrite (trans_rel_inv _ _ et), (trans_rel_inv _ _ eu). exact same_heterogeneous.
  - (* ordinary applications *)
    cbn in global, global'.
    rewrite (global_heads_none _ _ global global') in execution.
@@ -325,11 +475,13 @@ Proof.
    apply under_and_then_true in execution as [heads arguments].
    apply under_neutral_true in heads. apply under_all_conv_true in arguments.
    intros A B left right.
-   destruct (ordinary_application_origin left et global) as [nonemptyL [headL argsL]].
-   destruct (ordinary_application_origin right eu global') as [nonemptyR [headR argsR]].
-   rewrite <- (spine_mkApps t) in left |- *. rewrite <- (spine_mkApps u) in right |- *.
+   destruct (ordinary_application_origin left (eq_trans (trans_strip_up_eq t) et) global) as [nonemptyL [headL argsL]].
+   destruct (ordinary_application_origin right (eq_trans (trans_strip_up_eq u) eu) global') as [nonemptyR [headR argsR]].
+   rewrite strip_up_strip_up in nonemptyL, headL, argsL, nonemptyR, headR, argsR.
+   pose proof (uL := spine_head_unlifted left nonemptyL). pose proof (uR := spine_head_unlifted right nonemptyR).
+   rewrite <- (spine_mkApps (strip_up t)) in left |- *. rewrite <- (spine_mkApps (strip_up u)) in right |- *.
    refine (application_spine_conversion Γ _ _ _ _ _ _ A B left right).
-   + exact (heads eq_refl Γ _ _ eq_refl (eq_sym headL) (eq_sym headR)).
+   + rewrite <- uL, <- uR. exact (heads eq_refl Γ _ _ eq_refl (eq_sym headL) (eq_sym headR)).
    + apply Forall2_All2. rewrite <- argsL, <- argsR in arguments. apply Forall2_map_inv in arguments.
      eapply Forall2_impl; [exact arguments|]. cbn. intros a b sound.
      exact (sound eq_refl Γ _ _ eq_refl eq_refl eq_refl).
@@ -338,7 +490,7 @@ Proof.
      [|apply under_ret_inv in execution; discriminate execution].
    apply ReflectEq.eqb_eq in names. subst.
    apply under_ret_inv in execution. apply template_constraint_instance_accepts in execution.
-   apply trans_const_inv in et, eu. subst t u.
+   rewrite (trans_const_inv _ _ _ et), (trans_const_inv _ _ _ eu).
    intros A B left right.
    destruct (inversion_tConst (wfΣ := wfΣ) left) as [decl [local [declared consistent]]].
    destruct (const_node_data (sq wfΣ) declared (sq right)) as [[_ consistent']].
@@ -357,22 +509,24 @@ Proof.
    apply under_neutral_true in execution.
    destruct (trans_proj_inv _ _ _ et) as (v & pars & s & c & -> & <-).
    destruct (trans_proj_inv _ _ _ eu) as (v' & pars' & s' & c' & -> & <-).
-   apply (template_projection_heterogeneous_conversion wfΣ hInj).
+   intros A B left right.
+   refine (template_projection_heterogeneous_conversion wfΣ hInj hNorm _ A B left right).
+   rewrite <- (proj_subject_unlifted left), <- (proj_subject_unlifted right).
    exact (execution eq_refl Γ _ _ eq_refl eq_refl eq_refl).
  - (* fixpoints *)
-   exact (fix_sound wfΣ hInj hNorm _ _ _ _ _ _ original eq_refl Γ t u eq_refl (eq_sym et) (eq_sym eu)).
+   exact (fix_sound wfΣ hInj hHeads hNorm hComparison _ _ _ _ _ _ original eq_refl Γ t u eq_refl (eq_sym et) (eq_sym eu)).
  - (* cofixpoints *)
-   exact (cofix_sound wfΣ hInj hNorm _ _ _ _ _ _ original eq_refl Γ t u eq_refl (eq_sym et) (eq_sym eu)).
+   exact (cofix_sound wfΣ hInj hHeads hNorm hComparison _ _ _ _ _ _ original eq_refl Γ t u eq_refl (eq_sym et) (eq_sym eu)).
  (* Scalar literals are convertible exactly when they are the same literal. *)
  - apply under_ret_inv in execution. injection execution as same.
    apply ReflectEq.eqb_eq in same. subst.
-   apply (template_erasure_structural_coherence wfΣ hInj hNorm t). congruence.
+   rewrite (trans_scalar_same t u ltac:(congruence) ltac:(rewrite et; exact I)). exact same_heterogeneous.
  - apply under_ret_inv in execution. injection execution as same.
    apply ReflectEq.eqb_eq in same. subst.
-   apply (template_erasure_structural_coherence wfΣ hInj hNorm t). congruence.
+   rewrite (trans_scalar_same t u ltac:(congruence) ltac:(rewrite et; exact I)). exact same_heterogeneous.
  - apply under_ret_inv in execution. injection execution as same.
    apply ReflectEq.eqb_eq in same. subst.
-   apply (template_erasure_structural_coherence wfΣ hInj hNorm t). congruence.
+   rewrite (trans_scalar_same t u ltac:(congruence) ltac:(rewrite et; exact I)). exact same_heterogeneous.
  - (* arrays *)
    apply under_and_then_true in execution as [universe execution].
    apply under_and_then_true in execution as [types execution].
@@ -386,16 +540,20 @@ Proof.
    destruct (prim_typing_hyps_of right) as (c' & cd' & hc' & hd' & hinv' & hyps').
    pose proof (hyps0 := hyps). pose proof (hyps0' := hyps').
    depelim hyps0. depelim hyps0'.
-   destruct (types eq_refl Γ _ _ eq_refl eq_refl eq_refl _ _ hty hty0 (inr (_; _; (eq_refl, eq_refl)))) as [convT].
-   destruct (defaults eq_refl Γ _ _ eq_refl eq_refl eq_refl _ _ hdef hdef0 (inl (_; convT))) as [convD].
+   assert (cu : compare_sort Σ Conv (sType (array_universe a)) (sType (array_universe a'))).
+   { inversion universe; subst. cbn. assumption. }
+   destruct (untyped_convertible_conversion wfΣ hInj hHeads hNorm hComparison (types eq_refl Γ _ _ eq_refl eq_refl eq_refl) hty hty0
+     (PCUICConversionChain.chain_cons (_; cumul_Sort typing Σ Γ Conv _ _ (typing_wf_local left)
+        (PCUICWfUniverses.typing_wf_sort wfΣ hty) (PCUICWfUniverses.typing_wf_sort wfΣ hty0) cu) (PCUICConversionChain.chain_nil _ _ _))) as [convT].
+   destruct (untyped_convertible_conversion wfΣ hInj hHeads hNorm hComparison (defaults eq_refl Γ _ _ eq_refl eq_refl eq_refl) hdef hdef0 (PCUICConversionChain.chain_cons (_; convT) (PCUICConversionChain.chain_nil _ _ _))) as [convD].
    assert (vals : ∥ All2 (fun x y => cumulSpec0 typing Σ Γ Conv x y a.(array_type))
      a.(array_value) a'.(array_value) ∥).
    { apply Forall2_map_inv in values. apply Forall2_All2 in values.
-     clear -values hvalue hvalue0 convT.
+     clear -wfΣ hInj hHeads hNorm hComparison values hvalue hvalue0 convT.
      induction values as [|x y xs ys sound rest IH] in hvalue, hvalue0 |- *.
      { exact (sq All2_nil). }
      depelim hvalue. depelim hvalue0.
-     destruct (sound eq_refl Γ _ _ eq_refl eq_refl eq_refl _ _ t t0 (inl (_; convT))) as [conv].
+     destruct (untyped_convertible_conversion wfΣ hInj hHeads hNorm hComparison (sound eq_refl Γ _ _ eq_refl eq_refl eq_refl) t t0 (PCUICConversionChain.chain_cons (_; convT) (PCUICConversionChain.chain_nil _ _ _))) as [conv].
      destruct (IH hvalue hvalue0) as [rest']. exact (sq (All2_cons conv rest')). }
    destruct vals as [vals].
    apply sq. eapply (conversion_retype wfΣ); [|exact left].
