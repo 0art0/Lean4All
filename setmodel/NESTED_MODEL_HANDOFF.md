@@ -3190,7 +3190,7 @@ Effort is in sessions.
 | G2 | (Containers done 2026-11-08, sources remain as G2b; see the G2 entry.) Universe-polymorphic containers and sources. Lifts `mvp_monomorphicb`, the empty key instances and `closedu_mindb`. Needs `subst_instance` in `mvp_copy_field`, and ST at an abstract instance. Risks: key dedup up to instance equality, source variance (G2b), template containers. | 2-3 | independent |
 | G3 | Dependent fields that depend only on non-recursive fields, via a telescopic `field_corr`. **Phase 1 done 2026-11-08** (source fixed fields depending on earlier fixed fields; see "G3: dependent fields"). Open: occurrence arguments and recursive fields mentioning fixed fields (G3b, mostly needed with G4), dependent container fields. | 3 | G1 |
 | G4 | Indexed source blocks. Phase 1 done (indexed bodies without genuine occurrence, setmodel-m5); phase 2 (indexed constructors with occurrences) open, see G4 entry. | 3-4 | G3 |
-| G5 | Indexed containers. Non-uniform container parameters become copy indices. Gives All, All2i, All_local_env, ctx_inst. In progress: copy side done (indexed copy typing, `copy_ncc_indices`, gate checks in `mvp_container_okb`, `mvp_copies_recb`); gate switch, original indexed occurrences and semantic transfer remain (RESUME HERE). | 3-4 | G4 |
+| G5 | Indexed containers. Non-uniform container parameters become copy indices. Gives All, All2i, All_local_env, ctx_inst. **Uniform-parameter indexed containers done 2026-11-09** (stage 2 steps 1-3, see the notes below): `vec T n` / `vlist T l` containers are accepted end to end. Open: nonuniform container parameters (decision (a)), containers whose index types mention their parameters (rejected by `mvp_copy_indices_okb`), higher-order key arguments (G6). | 3-4 | G4 |
 
 **G5 stage 2, step 1 (committed, green).** The syntactic and typing side of indexed containers is done.
 - Gate switch: `mvp_genuine`/`mvp_occurrence` use `mvp_iocc`; `mvp_key_ok` = `mvp_icontainer` + `ind_npars = #|k.2|`.
@@ -3205,16 +3205,34 @@ Effort is in sessions.
   `mvp_fields_typed` takes a new hypothesis `hocc` (typing of the target field of an occurrence) and a prefix-form
   invariant `hinv : ∑ Ξr, Ξc = Ξr ++ nmc sw (rev (firstn g Ξ1))`, with helpers `mvp_prefix_eq/firstn/cons`.
   `mvp_original_ncc_typed` is moved after `End Copy` and takes `hcopy`.
-- **Transitional check (decidable, to be lifted in step 2):** `ST.mvp_keys_nestedb` (ModelNestedSourceTransfer) asks
-  every key container to satisfy the old `SupportedNestedSpec.nested_container cmd cmd.ind_npars`, so every
-  container is index-free and has nondependent fields. It is the 4th conjunct of `ST.mvp_transfer_okb` and the 3rd of
-  `mvp_nested_transfer_okb` (ModelNestedEnv). It rejects nothing HEAD accepted, because the old `nested_occ` gate
-  implied it. So the end-to-end theorem has the same strength as at HEAD. Indexed containers are accepted by the
-  compiler/typing layer but are still refused by the semantic layer through this check.
-  `mvp_occurrences_okb_typed` takes it as a hypothesis; `mvp_keys_nested_indices` gives empty occurrence indices.
-Next (step 2): move `container_field_transfer` (ST ~277) onto `iblock_shape` with interpreted index args, adapt
-`source_field_facts`, NewInd `rec_arg_facts`, Env `mvp_occurrences_okb_typed`, and MvpCorr. Then drop
-`mvp_keys_nestedb` and the two index-free conjuncts of `mvp_key_certb`. Then step 3 (tests, Probe10) and step 4 (docs).
+- A transitional check `ST.mvp_keys_nestedb` (old `nested_container` on every key container) kept the end-to-end
+  theorem at HEAD strength during step 1. It was removed in step 2.
+
+**G5 stage 2, step 2 (commit 307bd2ed9, green).** Semantic transfer for indexed containers.
+- ST: new `mvp_key_free rest q t` (for `tInd ind u args`, the first `mvp_ind_npars` args are `noccur_between 0 q`;
+  this is exactly what `mvp_depsb_occurrence` provides). It replaces `noccur_between 0 q (decl_type d)` in
+  `container_field_transfer` and in the `field_transfer` / `tset|tsat|tsmall_fields_transfer` hypotheses.
+  `source_field_facts` derives it from `mvp_depsb_occurrence` and no longer needs `transfer`.
+- ST: new `mvp_icontainer_iblock_shape : mvp_icontainer cdecl -> iblock_shape cdecl sel`. `container_field_transfer`
+  splits the args into key `P := firstn npars args` and indices `I := skipn npars args`, and applies
+  `GR.nested_compiled_iblock_realization` at `Is := map (interp gt w γ) (renamed I)`. Index args need no freeness.
+- Dropped: `ST.mvp_keys_nestedb` (4th conjunct of `ST.mvp_transfer_okb`, 3rd of Env `mvp_nested_transfer_okb`),
+  `mvp_keys_nested_indices`, and conjuncts 3-4 (empty body / ctor indices) of `mvp_key_certb`, which is now
+  spine_below && `mvp_container_ok`. `mvp_compile_copies_certb` (unused, comments only) takes those index-free
+  facts as hypotheses. Env `mvp_occurrences_okb_typed` no longer takes the key hypothesis; it uses `mvp_icontainer`.
+- No new restriction: the gate only lost checks, so `checked_sprop_consistency` got stronger.
+
+**G5 stage 2, step 3 (commit 9b3967fcc, green).** Tests in `ModelNestedEnvTests.v` (vm_compute):
+- accepted: `node (n : nat) (v : vec Tree n)` with `vec : Type0 -> nat -> Type0`, and `node (l : list nat)
+  (v : vlist Tree l)` with `vlist : Type0 -> list nat -> Type0` (container envs and the nested blocks);
+- rejected: nonuniform container parameter (`vec` with `ind_npars_rec := 0`: no keys, fields_okb false);
+  lambda key argument (`pbox (fun n => Tree)`: fields_okb false); index type mentioning the container
+  parameter (`eqbox`: order_okb/copy_okb false); original index argument mentioning an earlier occurrence
+  (`node (l : list Tree) (v : vec Tree l)`: deps_okb/order_okb false);
+- all earlier verdicts unchanged (GuardTree, UWTree, ulist, natbox, dep_tree, G4 indexed T accepted; Rose rejected).
+- G13 probe (Probe10 on PCUIC `typing_block`): output identical to before. The same fields still fail
+  (All_local_env, ctx_inst, All, case_side_conditions, case_branch_typing, and `app` heads), so these need more than
+  uniform-parameter indexed containers (predicate parameters / higher-order key args, G6; nonuniform parameters).
 | G6 | Higher-order occurrence arguments (lambdas, relation parameters), with β/δ in the compiler. Risks: `pars_fit` for Π-typed parameters, the GuardTree size issue. | 3-4 | G1, G2 |
 | G7 | Rose chaining via copy-set closure with fuel, and an inner-container `field_corr`. | 3-4 | G5, G6 |
 | G8 | Non-uniform source parameters and let-parameters. | 2-3 | G4 |
@@ -4136,12 +4154,11 @@ fb9b708cf):
     `ncc_indices` bullet uses `mvp_copy_ncc_indices`, no longer
     `nested_mvp_empty_indices`.
 
-RESUME HERE (G5 stage 2, after step 1). Items 1-2 below (the gate switch and
-original indexed occurrences) are DONE and committed. See the "G5 stage 2,
-step 1" note under the milestone table. Next is item 3 (semantic transfer onto
-`iblock_shape`, then drop the transitional `ST.mvp_keys_nestedb` and the
-index-free conjuncts of `mvp_key_certb`), then item 4. The text below is the
-original plan, kept for reference.
+RESUME HERE (G5 stage 2 done, 2026-11-09). Uniform-parameter indexed containers are accepted end to end
+(see the "G5 stage 2, step 2/3" notes under the milestone table). Next candidates: nonuniform container
+parameters (G5 decision (a)), containers whose index types mention their parameters, or G6 (higher-order key
+arguments), which the G13 probe points to for All / All_local_env / ctx_inst. The text below is the original
+stage 2 plan, kept for reference; all its items are done.
 
 (Original) RESUME HERE (G5 phase 6, stage 2: the gate switch). The copy side is done
 for indexed containers. The gate still admits only `nested_occ` /

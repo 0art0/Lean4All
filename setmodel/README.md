@@ -223,11 +223,14 @@ copy constructors with indexed recursive fields are typed
 (`copy_fields_typed`, `copy_ncc_indices`), and the gate side of phase 6 has
 started: `mvp_container_okb` checks `mvp_copy_lead_okb` and
 `mvp_copy_indices_okb`, and the new runtime check `mvp_copies_recb`
-(compiled copies satisfy `rec_args_ok`) feeds `mvp_compile_itargetb`. The
-gate switch to `mvp_iocc`, indexed original occurrences, and the semantic
-transfer remain. Containers are still index-free with
-uniform parameters; nonuniform container parameters are deferred (decision
-(a), see the G5 entry of `NESTED_MODEL_HANDOFF.md`).
+(compiled copies satisfy `rec_args_ok`) feeds `mvp_compile_itargetb`. G5 stage 2: the gate uses `mvp_iocc`, original
+occurrences may carry index arguments (typed in the leading fixed prefix,
+`mvp_orig_lead_okb`), and `container_field_transfer` runs on `iblock_shape`
+with interpreted index arguments. So indexed containers with uniform
+parameters are accepted end to end, e.g. `node (n : nat) (v : vec Tree n)`.
+Nonuniform container parameters are deferred (decision (a), see the G5 entry
+of `NESTED_MODEL_HANDOFF.md`); container index types may not mention the
+parameters.
 
 `ModelRealizedEnvironment.v` proves typing/conversion soundness and conditional
 consistency for an explicit semantic environment satisfying the full model
