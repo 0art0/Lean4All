@@ -18,6 +18,9 @@ From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConvers
 From Partial Require Import Util Partial PFix.
 From Equations.Prop Require Import DepElim.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
+From MetaRocq.PCUIC Require PCUICConversionChain.
+From MetaRocq.PCUIC.Conversion Require PCUICNormalSound PCUICNormalComparisonInduction.
+From MetaRocq.SafeChecker Require TemplateConversionVerdicts.
 From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 Import TemplateConversionSimulations.TemplateConversionSpine.
 Set Default Goal Selector "!".
@@ -32,17 +35,37 @@ Local Abbreviation universes := (template_universes Σ).
 Let body := Untyped.step declarations universes.
 
 (** Unlike [template_heterogeneous_conversion], the operands' types are
-    assumed convertible: proof irrelevance is decided before any descent, so
-    two proofs of different propositions must not be related. Two types are
+    assumed related: proof irrelevance is decided before any descent, so two
+    proofs of different propositions must not be related. Two types are
     compared whatever their sorts (the domains of two convertible products
-    may live in different sorts); a type is never a proof. *)
+    may live in different sorts, a lift moving one of them up); a type is
+    never a proof. The property carried through the recursion is the
+    lift-insensitive join of the split checker (TO_REVIEW note 75): each side
+    converts, at its own type, to a term with the same erasure. Once the
+    types are chain related, [template_erased_join_conversion] turns the join
+    into a conversion at the left type. *)
 Definition comparable_types Γ A B : Type :=
- (∑ s, cumulSpec0 typing Σ Γ Conv A B (tSort s))
+ PCUICConversionChain.Chain Σ Γ A B
  + (∑ s s', (A = tSort s) * (B = tSort s')).
 
 Definition untyped_convertible Γ t u : Prop :=
  forall A B, typing Σ Γ t A -> typing Σ Γ u B -> comparable_types Γ A B ->
- ∥ cumulSpec0 typing Σ Γ Conv t u A ∥.
+ TemplateConversionSimulations.TemplateConversionJoin.template_erased_join Σ Γ Γ t u.
+
+(** A conversion at one side's type is a join; a cumulativity at a sort
+    relates two types. *)
+Lemma conversion_join {Γ t u A} : cumulSpec0 typing Σ Γ Conv t u A ->
+ TemplateConversionSimulations.TemplateConversionJoin.template_erased_join Σ Γ Γ t u.
+Proof.
+ intros c A' B' left right. apply sq. exists u, u. split; [|split].
+ - exact (PCUICNormalSound.conversion_retype wfΣ c left).
+ - exact (cumul_Refl typing Σ Γ Conv u B' right).
+ - reflexivity.
+Qed.
+
+Definition comparable_cumul {Γ A B s} (c : cumulSpec0 typing Σ Γ Conv A B (tSort s)) :
+ comparable_types Γ A B :=
+ inl (PCUICConversionChain.chain_cons (s; c) (PCUICConversionChain.chain_nil _ _ _)).
 
 Definition comparison_sound Γ' t' u' (r : option bool) : Prop :=
  r = Some true -> forall Γ t u, Γ' = trans_local Γ -> t' = trans t -> u' = trans u ->
@@ -145,6 +168,17 @@ Proof.
    eq_refl Γ t u eq_refl eq_refl eq_refl).
 Qed.
 
+(** At chain related types the join is a conversion at the left type. *)
+Lemma untyped_convertible_conversion
+ (hComparison : PCUICNormalComparisonInduction.DeclarativeComparisonInjectivity Σ) {Γ t u A B} :
+ untyped_convertible Γ t u -> typing Σ Γ t A -> typing Σ Γ u B -> PCUICConversionChain.Chain Σ Γ A B ->
+ ∥ cumulSpec0 typing Σ Γ Conv t u A ∥.
+Proof.
+ intros h left right ch.
+ exact (TemplateConversionVerdicts.TemplateConversionErasureCoherence.template_erased_join_conversion
+   wfΣ hInj hHeads hNorm hComparison (h A B left right (inl ch)) left right ch).
+Qed.
+
 (** ** Discharged pieces *)
 
 (** The syntactic shortcut is sound without any typing assumption on the pair. *)
@@ -153,6 +187,6 @@ Lemma shortcut_sound Γ' t' u' :
 Proof.
  intros accepted _ Γ t u -> -> -> A B left right _.
  exact (TemplateConversionSplitNeutrals.TemplateConversionPartialSoundness.template_partial_shortcut_sound
-   wfΣ hInj hNorm t u Γ accepted A B left right).
+   wfΣ hInj hNorm t u Γ Γ accepted).
 Qed.
 End Soundness.
