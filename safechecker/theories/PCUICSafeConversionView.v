@@ -1012,8 +1012,8 @@ Proof.
     ht as [ht], hu as [hu], converted as [converted].
   apply sq.
   pose proof (happ := joint_steps_certified_neutral_app w normalizes inj comparison).
-  pose proof (left := inversion_tProd (wfΣ := w) ht).
-  pose proof (right := inversion_tProd (wfΣ := w) hu).
+  pose proof (left := inversion_tProd ht).
+  pose proof (right := inversion_tProd hu).
   pose proof (principal := type_Prod Σ Γ na A B sA sB left.1 left.2).
   pose proof (principal' := type_Prod Σ Γ na' A' B' sA' sB' right.1 right.2).
   pose proof (c := conversion_retype w converted principal).
@@ -12979,12 +12979,12 @@ Proof.
  destruct wfΣ as [w], sorted as [sorted0], ownSorted as [ownSorted0], ownTyped as [ownTyped0],
    domains as [domains0], codomains as [codomains0].
  pose proof (inv := inversion_tApp (wfΣ := w) body).
- pose proof (typing_wf_local (inversion_tProd (wfΣ := w) sorted0).2) as hwext.
+ pose proof (typing_wf_local (inversion_tProd sorted0).2) as hwext.
  pose proof (typing_wf_local sorted0) as hwΓ.
  pose proof (PCUICWeakeningTyp.weakening Σ Γ [vass na sa A] _ _ w hwext ownTyped0) as hf'.
  pose proof (PCUICWeakeningTyp.weakening Σ Γ [vass na sa A] _ _ w hwext ownSorted0) as hP'.
  cbn in hf', hP'.
- pose proof (inversion_tProd (wfΣ := w) hP') as [hj' hB'].
+ pose proof (inversion_tProd hP') as [hj' hB'].
  pose proof (chain_weakening w (Γ' := []) (Γ'' := [vass na sa A]) hwext domains0) as domainLift.
  pose proof (chain_weakening w (Γ' := [vass na sa A]) (Γ'' := [vass na sa A]) hwext codomains0) as codomainLift.
  cbn in domainLift, codomainLift.

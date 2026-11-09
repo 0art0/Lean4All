@@ -6,7 +6,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICWeakeningEnv.
 From MetaRocq.SafeChecker.GuardChecker Require Import PCUICStructuralGuard.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelInterp ModelSound ModelQuot ModelRecursive ModelW
-  ModelRel ModelGlobal ModelRelBlock ModelAxioms ConsistencySpec.
+  ModelRel ModelGlobal ModelRelBlock ModelAxioms ConsistencySpec SupportedSpec.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 
 (** * The interpretation of a well-formed environment is a model
@@ -35,19 +35,23 @@ Qed.
     argument's type do not mention the block, and that its conclusion is
     one of the block's types at the block's own instance. *)
 
-Lemma decompose_prods_pshape t s Δ ind u args s' :
-  FixShape.decompose_prods t s = (Δ, tInd ind u args, s') -> pshape t.
+Lemma decompose_prods_recursive_shape kn t s Δ ind u args s' :
+  FixShape.decompose_prods t s = (Δ, tInd ind u args, s') ->
+  ind.(inductive_mind) = kn -> prod_ind_shape kn t.
 Proof.
-  induction t in s, Δ, s' |- *; cbn; try (intros h; discriminate h); [| |reflexivity].
+  induction t in s, Δ, s' |- *; cbn; try (intros h; discriminate h); try reflexivity.
   - intros h. exact (IHt _ _ _ h).
   - destruct (FixShape.decompose_prods t2 sB) as [[Δ' T'] s''] eqn:e. intros h.
     injection h as <- -> _. exact (IHt2 _ _ _ e).
+  - intros h same. injection h as _ <- <- <- _. now rw same eqb_refl.
 Qed.
 
 Lemma pos_shape_dom kn nb u0 t : pos_shape kn nb u0 t -> dom_noocc kn t.
 Proof.
-  induction t; cbn; try (intros; reflexivity); [discriminate|].
-  intros h. apply andb_prop in h as [h1 h2]. now rw h1 (IHt2 h2).
+  induction t; cbn; try (intros; reflexivity).
+  - discriminate.
+  - intros h. apply andb_prop in h as [h1 h2]. now rw h1 (IHt2 h2).
+  - intros h. apply andb_prop in h as [prefix body]. now rw prefix (IHt3 body).
 Qed.
 
 Lemma pos_shape_concl kn nb u0 t s Δ ind u args s' :
@@ -57,6 +61,7 @@ Proof.
   induction t in s, Δ, s' |- *; cbn; try (intros h; discriminate h).
   - intros h. destruct (FixShape.decompose_prods t2 sB) as [[Δ' T'] s''] eqn:e. intros hd.
     injection hd as <- -> _. apply andb_prop in h as [_ h]. exact (IHt2 _ _ _ h e).
+  - intros _ hd. discriminate hd.
   - intros h hd. injection hd as _ <- <- <- _.
     apply andb_prop in h as [h h4]. apply andb_prop in h as [_ h3].
     split; [exact (eqb_eq _ _ h3)|exact h4].
@@ -76,13 +81,13 @@ Proof.
     replace (#|ptel mdecl| + (#|cstr_args cdecl| - S q) - #|ptel mdecl|) with (#|cstr_args cdecl| - S q)
       by lia.
     unfold ctel. rw -nth_error_rev; [exact hql|exact hq]. }
-  have hsh := decompose_prods_pshape _ _ _ _ _ _ _ hd.
+  have hsh := decompose_prods_recursive_shape _ _ _ _ _ _ _ _ hd hm.
   have hno : no_ind_occ kn dd.(decl_type) = false.
   { destruct (no_ind_occ kn (decl_type dd)) eqn:e; [|reflexivity].
     have hc := decompose_prods_noocc _ _ _ _ _ _ e hd. cbn in hc. rw hm eqb_refl in hc. discriminate. }
   destruct (postel_args _ _ _ _ _ hpos _ _ hq' hb) as [Γ [ty' [hs hp]]].
-  apply (pos_shape_substs _ _ _ _ _ hs hsh).
-  apply (pos_shape_of_positive _ _ _ _ hp); [|exact (pshape_substs _ _ hs hsh)].
+  apply (pos_shape_substs _ _ _ _ _ hs (prod_ind_pshape _ _ hsh)).
+  apply (pos_shape_of_positive _ _ _ _ hp); [|exact (prod_shape_substs _ _ _ hs hsh)].
   destruct (no_ind_occ kn ty') eqn:e; [|reflexivity].
   now rw (noocc_substs _ _ _ hs e) in hno.
 Qed.

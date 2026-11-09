@@ -1,68 +1,42 @@
-(* Execute the worker after proof erasure; the domain witnesses certify that
-   these inputs terminate, but do not replace their computed answers. *)
-let rec check index = function
-  | Datatypes.Rocq_nil -> Printf.printf "PASS %d extracted nested positivity cases\n" index
-  | Datatypes.Rocq_cons ((actual, expected), rest) ->
-      if actual <> expected then
-        failwith (Printf.sprintf "nested positivity case %d: expected %b, got %b"
-          index expected actual);
-      check (index + 1) rest
-let () = check 0 TemplateNestedPositivityTests.nt_extracted_examples
-let () = check 0 TemplateNestedPositivityAPITests.nt_certified_api_examples
-let () = check 0 TemplateNestedPositivityCandidateTests.nt_candidate_examples
-let () = check 0 TemplateNestedPositivityCandidateTests.nt_candidate_search_examples
-
-let () =
-  if not TemplateNestedPositivityNativeTests.nt_native_extracted_result then
-    failwith "actual PCUIC typing block rejected";
-  print_endline "PASS actual PCUIC typing block (all 14 constructors)"
-
+(* Execute the typed worker after proof erasure; the domain witnesses certify
+   that these inputs terminate, but do not replace their computed answers. *)
 let () = NestedKernelEnvironmentSmoke.run ()
 
-(* The exhaustive worker is tested on the same retained fixtures and native
-   constructor syntax. Its explicit definedness argument erases in this run. *)
-let rec check_exhaustive index = function
-  | Datatypes.Rocq_nil -> Printf.printf "PASS %d exhaustive positivity fixtures\n" index
-  | Datatypes.Rocq_cons ((input, expected), rest) ->
-      let actual = TemplateNestedPositivityExhaustiveTests.ne_run input in
-      if actual <> expected then failwith (Printf.sprintf "exhaustive fixture %d" index);
-      check_exhaustive (index + 1) rest
-let rec check_exhaustive_native index = function
-  | Datatypes.Rocq_nil -> Printf.printf "PASS %d exhaustive actual typing constructors\n" index
+(* Every actual quoted PCUIC typing constructor must be accepted. This is an
+   extracted run; the Rocq-level evidence that typing satisfies the comparison
+   specification is in the PCUICNativeTyping*PositivityTests witness files. *)
+let rec check_typed_native index = function
+  | Datatypes.Rocq_nil ->
+      if index <> 15 then
+        failwith (Printf.sprintf "expected 15 PCUIC typing constructors, found %d" index);
+      Printf.printf "PASS actual PCUIC typing block (all %d constructors)\n%!" index
   | Datatypes.Rocq_cons (input, rest) ->
-      if not (TemplateNestedPositivityExhaustiveTests.ne_run input) then
-        failwith (Printf.sprintf "exhaustive typing constructor %d" index);
-      check_exhaustive_native (index + 1) rest
-let () =
-  check 0 TemplateNestedPositivityExhaustiveTests.ne_certified_examples;
-  check_exhaustive 0 TemplateNestedPositivityExhaustiveTests.ne_cases;
-  check_exhaustive_native 0 TemplateNestedPositivityExhaustiveTests.ne_native_cases
+      let t0 = Sys.time () in
+      if not (TemplateNestedKernelTests.nte_native_run input) then
+        failwith (Printf.sprintf "PCUIC typing constructor %d rejected" index);
+      Printf.printf "PASS typing constructor %d (%.1fs)\n%!" index (Sys.time () -. t0);
+      check_typed_native (index + 1) rest
 
-(* The typed replacement uses the same opening guards, but comparison-aware
-   abstraction and fallback. The certified environment API above now uses
-   this same implementation and comparison-based specification. *)
 let rec check_typed_exhaustive index = function
   | Datatypes.Rocq_nil -> Printf.printf "PASS %d typed exhaustive fixtures\n" index
   | Datatypes.Rocq_cons ((input, expected), rest) ->
-      let actual = TemplateNestedPositivityTypedExhaustiveTests.nte_run input in
+      let actual = TemplateNestedKernelTests.nte_run input in
       if actual <> expected then
         failwith (Printf.sprintf "typed exhaustive fixture %d: expected %b, got %b" index expected actual);
       check_typed_exhaustive (index + 1) rest
-let rec check_typed_native index = function
-  | Datatypes.Rocq_nil -> Printf.printf "PASS %d typed exhaustive actual typing constructors\n" index
-  | Datatypes.Rocq_cons (input, rest) ->
-      if not (TemplateNestedPositivityTypedExhaustiveTests.nte_run input) then
-        failwith (Printf.sprintf "typed exhaustive typing constructor %d" index);
-      check_typed_native (index + 1) rest
-let () =
-  check_typed_native 0 TemplateNestedPositivityExhaustiveTests.ne_native_cases;
-  check_typed_exhaustive 0 TemplateNestedPositivityTypedExhaustiveTests.nte_cases
 
 let rec check_typed_blocks index = function
   | Datatypes.Rocq_nil -> Printf.printf "PASS %d typed exhaustive block fixtures\n" index
   | Datatypes.Rocq_cons ((env, expected), rest) ->
-      let actual = TemplateNestedPositivityTypedExhaustiveTests.nte_block_run env in
+      let actual = TemplateNestedKernelTests.nte_block_run env in
       if actual <> expected then
         failwith (Printf.sprintf "typed exhaustive block %d: expected %b, got %b" index expected actual);
       check_typed_blocks (index + 1) rest
-let () = check_typed_blocks 0 TemplateNestedPositivityTypedExhaustiveTests.nte_block_cases
+
+let () =
+  check_typed_exhaustive 0 TemplateNestedKernelTests.nte_cases;
+  (* Former untyped-search counterexample: both requests are now rejected. *)
+  check_typed_exhaustive 0 TemplateNestedNonuniformCounterexample.nnc_cases;
+  check_typed_blocks 0 TemplateNestedKernelTests.nte_block_cases;
+  if Array.length Sys.argv < 2 || Sys.argv.(1) <> "--skip-native" then
+    check_typed_native 0 TemplateNestedKernelTests.nte_native_cases

@@ -5,12 +5,7 @@
 From Stdlib Require Import Morphisms.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
-From MetaRocq.PCUIC Require Import PCUICPrimitive PCUICAst PCUICOnOne PCUICAstUtils PCUICCases PCUICInduction
-  PCUICLiftSubst PCUICUnivSubst
-  PCUICGlobalEnv PCUICClosed PCUICEquality PCUICRenameDef PCUICWeakeningEnvConv
-  PCUICSigmaCalculus PCUICClosed PCUICOnFreeVars
-  PCUICClosedConv PCUICViews
-  PCUICCumulativitySpec PCUICOnFreeVarsConv.
+From MetaRocq.PCUIC Require Import PCUICPrimitive PCUICAst PCUICOnOne PCUICAstUtils PCUICCases PCUICInduction PCUICLiftSubst PCUICUnivSubst PCUICGlobalEnv PCUICEquality PCUICRenameDef PCUICWeakeningEnvConv PCUICSigmaCalculus PCUICClosed PCUICOnFreeVars PCUICClosedConv PCUICViews PCUICCumulativitySpec PCUICOnFreeVarsConv.
 
 From Stdlib Require Import ssreflect ssrbool.
 From Equations Require Import Equations.

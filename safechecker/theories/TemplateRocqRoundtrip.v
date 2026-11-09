@@ -35,9 +35,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config Kernames.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.
 From MetaRocq.SafeChecker Require Import TemplateGuardSpecification TemplateDirectKernelEnvironment
-  TemplateNestedKernelEnvironment TemplateNestedKernelView
-  TemplateKernelView TemplateKernelViewErase TemplateKernelViewExport TemplateKernelEtaExport
-  TemplateKernelEtaView.
+  TemplateNestedKernel TemplateKernelView TemplateKernelViewErase TemplateKernelViewExport TemplateKernelEtaExport TemplateKernelEtaView.
 From MetaRocq.Template Require Ast.
 From MetaRocq.Export Require ExportJsonEnv TemplateContract TemplateErase DialectSpec.
 Import ExportJsonEnv(exportable_env).

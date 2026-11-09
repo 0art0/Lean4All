@@ -15,7 +15,7 @@
 \setlist{nosep,leftmargin=*}
 \setlength{\emergencystretch}{2em}
 \newcommand{\code}[1]{\texttt{\detokenize{#1}}}
-\newcommand{\src}[2]{\href{https://github.com/tabareau/Rocq4All/blob/5582ad98373620525c9881603805a8d234a857d0/#1}{#2}}
+\newcommand{\src}[2]{\href{https://github.com/tabareau/Rocq4All/blob/b095d2c1307a7d72379390954954e371b793e5db/#1}{#2}}
 \newcommand{\ty}[3]{#1\vdash #2:#3}
 \newcommand{\cv}[4]{#1\vdash #2\equiv #3:#4}
 \newcommand{\Sort}[1]{\mathsf{Sort}(#1)}
@@ -255,10 +255,13 @@ because the general comparison theorems quantify over it.
 Global well-formedness checks declarations in an accepted prefix. Constants
 have sorted declared types and, when present, bodies of those types.
 Inductive blocks require well-formed parameters, arities and constructors,
-strict positivity, universe bounds, allowed eliminations and coherent
-projections. Pending arities provide types during constructor checking but
+positivity, universe bounds, allowed eliminations and coherent projections.
+Positivity is an abstract criterion (\code{PositivityCriterion}), a
+parameter of well-formedness only; the production instance accepts nested
+occurrences and checks the recorded uniform parameters
+(\code{ind_npars_rec}). Pending arities provide types during constructor checking but
 no eliminators; completion transports the resulting judgments [S10].
-Native primitive nodes have no active typing rule in this revision.
+Native primitive values are typed by \code{type_Prim}.
 
 \section{Typed definitional equality}
 
@@ -720,10 +723,13 @@ terms already justified as typed by earlier successful checks. Structural
 induction on raw syntax, combined with semantic-call totality, proves
 all-input termination relative to the stated certificates and well-formed
 ambient context. A successful result has an annotated typing witness only
-under squash. The complete environment checker adds staged declaration
-checking and positivity. This differs from the almost untyped conversion
-theorem, whose inputs are assumed typed. The production direct checker uses
-the split backend; the separate \code{UntypedSafeChecker} result does not
+under squash. The environment checkers add staged declaration checking,
+positivity and uniform parameters. The executable kernel is the nested one
+(\code{run_template_nested_kernel_environment}): sound for every accepted
+run, complete for fixpoint-free blocks whose container openings decrease,
+with formally terminating nested inspection. The direct kernel, with
+ordinary positivity, is its total, complete refinement reference. This differs from the almost untyped conversion
+theorem, whose inputs are assumed typed. Both kernels use the split backend; the separate \code{UntypedSafeChecker} result does not
 by itself replace that backend.
 
 Three boundaries delimit the result:
@@ -736,8 +742,9 @@ Three boundaries delimit the result:
  and a PCUIC set-model consistency result exists separately; those results
  do not certify the default extracted guard [S11].
 \item The Lean importer is not a proved typing-preserving translation of the
- full Lean kernel. In this revision it declines nested and mutual inductive
- imports, although the internal theory supports mutual blocks. Quotient
+ full Lean kernel. In this revision it declines mutual inductive imports,
+ although the internal theory supports mutual blocks; nested inductives are
+ imported with their recursor groups. Quotient
  reduction, record elimination and native primitive support also have the
  restrictions stated above. Correctness is relative to the translated
  calculus and environment, not unrestricted Lean input [S12].
@@ -748,8 +755,7 @@ Three boundaries delimit the result:
 \section{Rule inventory}\label{sec:inventory}
 
 All active typing and conversion constructors are listed below [S2, S3].
-Commented primitive rules are excluded; administrative premises remain in
-the cited definitions.
+Administrative premises remain in the cited definitions.
 
 \begin{center}\small
 \begin{tabularx}{\linewidth}{@{}lX@{}}
@@ -831,9 +837,11 @@ assembled theorem bodies take precedence over historical progress notes.
  \src{UntypedSafeChecker/theories/UntypedCompleteness.v}{normal-form-size induction};
  \src{UntypedSafeChecker/theories/UntypedGlobalCompleteness.v}{assembled termination and completeness}.
 \item \src{safechecker/theories/TemplateDirectCheck.v}{Direct term inference};
- \src{safechecker/theories/TemplateDirectKernelEnvironment.v}{public environment checker};
- \src{safechecker/theories/TemplateDirectKernelCompleteness.v}{environment completeness};
- \src{safechecker/theories/TemplateDirectInductiveCheck.v}{staged inductive checking};
+ \src{safechecker/theories/TemplateNestedKernel.v}{executable nested environment checker};
+ \src{safechecker/theories/TemplateNestedUniformPositivity.v}{nested positivity and uniform parameters};
+ \src{safechecker/theories/TemplateDirectKernelEnvironment.v}{direct reference checker};
+ \src{safechecker/theories/TemplateDirectKernelCompleteness.v}{direct environment completeness};
+ \src{safechecker/theories/TemplateDirectInductive.v}{staged inductive checking};
  \src{safechecker/theories/TemplateDirectPositivity.v}{positivity checking}.
 \item \src{pcuic/theories/PCUICGuardSpecification.v}{Guard contract};
  \src{safechecker/theories/GuardChecker/PCUICUncheckedGuard.v}{accept-all instance};

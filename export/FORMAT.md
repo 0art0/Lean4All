@@ -1,6 +1,6 @@
 # The `rocq4all` dialect of the lean4export 3.1 NDJSON format
 
-Status: normative. Dialect `rocq4all`, dialect version `1`, base format lean4export `3.1.0`.
+Status: normative. Dialect `rocq4all`, dialect version `2`, base format lean4export `3.1.0`.
 
 This document specifies the files that the verified Rocq printer writes
 (`ExportJsonEnv.print_env`, `ExportJsonTerm.print_term_file`) and that the
@@ -90,7 +90,7 @@ guaranteed to be refused.
 The writer prints exactly this line:
 
 ```
-{"meta":{"exporter":{"name":"rocq4all-export","version":"1.0.0"},"format":{"dialect":{"name":"rocq4all","version":"1"},"version":"3.1.0"},"rocq":{"version":"9.4"}}}
+{"meta":{"exporter":{"name":"rocq4all-export","version":"1.0.0"},"format":{"dialect":{"name":"rocq4all","version":"2"},"version":"3.1.0"},"rocq":{"version":"9.4"}}}
 ```
 
 - The meta line is an object with the single key `meta`, whose value is an object
@@ -374,7 +374,7 @@ Example: `fun (x : nat) => x` is
 
 ```
 {"rconst":{"body":e|null,"name":n,"quot":"type"|"mk"|"lift"|"ind","relevance":..,"type":e,"univs":U}}
-{"rinductive":{"bodies":[IB..],"finite":"finite"|"cofinite"|"bifinite","name":n,"npars":p,
+{"rinductive":{"bodies":[IB..],"finite":"finite"|"cofinite"|"bifinite","name":n,"npars":p,"npars_rec":r,
                "params":CTX,"univs":U,"variance":null|["irrelevant"|"covariant"|"invariant"..]}}
 U   = "mono" | {"poly":{"cstrs":[C..],"names":[n..]}}
 IB  = {"ctors":[CB..],"indices":CTX,"kelim":"sprop"|"prop"|"any","name":s,"projs":[PB..],
@@ -384,6 +384,8 @@ PB  = {"name":s,"relevance":..,"type":e}
 CTX = [{"body":e|null,"name":n,"relevance":..,"type":e}..]
 ```
 
+- `npars_rec` records the recursively uniform parameter prefix; it is a required
+  natural number no greater than `npars`. Quotation uses Rocq’s `mind_nparams_rec`.
 - `name` of a declaration is a kername name id. The names of bodies, constructors and
   projections (`s`) are plain JSON strings.
 - **`quot` is optional** and names the quotient primitive the constant declares
@@ -419,7 +421,7 @@ What `print_env`/`print_term_file` emit, and what a writer of this dialect SHOUL
 A complete small file, the environment of `nat` (`ExportTests.example_file`):
 
 ```
-{"meta":{"exporter":{"name":"rocq4all-export","version":"1.0.0"},"format":{"dialect":{"name":"rocq4all","version":"1"},"version":"3.1.0"},"rocq":{"version":"9.4"}}}
+{"meta":{"exporter":{"name":"rocq4all-export","version":"1.0.0"},"format":{"dialect":{"name":"rocq4all","version":"2"},"version":"3.1.0"},"rocq":{"version":"9.4"}}}
 {"univs":{"cstrs":[],"levels":[0]}}
 {"in":1,"str":{"pre":0,"str":"Corelib"}}
 {"in":2,"str":{"pre":1,"str":"Array"}}
@@ -440,7 +442,7 @@ A complete small file, the environment of `nat` (`ExportTests.example_file`):
 {"in":21,"str":{"pre":20,"str":"Datatypes"}}
 {"in":22,"num":{"i":0,"pre":21}}
 {"in":23,"str":{"pre":22,"str":"nat"}}
-{"rinductive":{"bodies":[{"ctors":[{"args":[],"arity":0,"indices":[],"name":"O","type":0},{"args":[{"body":null,"name":0,"type":1}],"arity":1,"indices":[],"name":"S","type":4}],"indices":[],"kelim":"any","name":"nat","projs":[],"sort":5,"type":6}],"finite":"finite","name":23,"npars":0,"params":[],"univs":"mono","variance":null}}
+{"rinductive":{"bodies":[{"ctors":[{"args":[],"arity":0,"indices":[],"name":"O","type":0},{"args":[{"body":null,"name":0,"type":1}],"arity":1,"indices":[],"name":"S","type":4}],"indices":[],"kelim":"any","name":"nat","projs":[],"sort":5,"type":6}],"finite":"finite","name":23,"npars":0,"npars_rec":0,"params":[],"univs":"mono","variance":null}}
 ```
 
 In the constructor types, `tRel 0` and `tRel 1` refer to the inductive itself, as in
@@ -685,9 +687,11 @@ is not an application and at least one argument.
 
 ## 14. Versioning policy
 
+Dialect version `2` requires `npars_rec` on inductive blocks. Version `1` is rejected rather than assigning an unverified default count.
+
 - `meta.format.version` tracks the lean4export base format. It is `"3.1.0"` and changes only
   when this dialect is rebased on a new lean4export format version.
-- `meta.format.dialect.version` (a string, currently `"1"`) **is bumped on any
+- `meta.format.dialect.version` (a string, currently `"2"`) **is bumped on any
   incompatible change**: a change that makes a file of the old version unreadable, or
   read with a different meaning, by a reader of the new version, or the other way round.
   Examples are renaming a tag or key, changing a default, changing the sort shift or the
@@ -707,7 +711,7 @@ its input, computed without checking (`TemplateKernelView.kernel_env_view`; theo
 `run_template_nested_kernel_environment_view`, for either dialect, of the imported environment
 `raw`: the checker returns `Σt = kernel_env_view raw`). The view keeps the universes, the
 retroknowledge and the names and order of the declarations, copies every field the checker
-does not elaborate (constant universes and relevance; `ind_finite`, `ind_npars`,
+does not elaborate (constant universes and relevance; `ind_finite`, `ind_npars`, `ind_npars_rec`,
 `ind_universes`, `ind_variance`; of each body its name, sort, `ind_kelim`, `ind_projs` and
 relevance; of each constructor its name and arity), and replaces every term by the
 checker's view of it, relative to the declarations before: casts removed, bare and

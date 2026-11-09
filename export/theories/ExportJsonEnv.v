@@ -4,7 +4,7 @@
     An environment file of the [rocq4all] dialect is
 
 <<
-    {"meta":{"exporter":{..},"format":{"dialect":{"name":"rocq4all","version":"1"},"version":"3.1.0"},"rocq":{..}}}
+    {"meta":{"exporter":{..},"format":{"dialect":{"name":"rocq4all","version":"2"},"version":"3.1.0"},"rocq":{..}}}
     term lines                                              the levels and universes of the header
     {"univs":{"cstrs":[{"l":u,"r":v,"type":"le"|"eq"}],"levels":[l..]}}
     term lines                                              the names of the retroknowledge
@@ -40,7 +40,7 @@
     file.
 
     The meta line is read by [ExportMeta]; the parser requires
-    [format.dialect] to be the object [{"name":"rocq4all","version":"1"}]
+    [format.dialect] to be the object [{"name":"rocq4all","version":"2"}]
     (other keys inside it are ignored, as in every inner object) and does
     not look at the other members ([parse_env_meta]).  The parser state
     has a header phase: the first non-term line must be [univs], the
@@ -227,11 +227,11 @@ Definition c_ibody (tb : table) :=
 (** [(bodies, (finite, (name, (npars, (params, (univs, variance))))))]. *)
 Definition rind_tuple (km : kername * mutual_inductive_body) :=
   let m := snd km in
-  (ind_bodies m, (ind_finite m, (fst km, (ind_npars m, (ind_params m, (ind_universes m, ind_variance m)))))).
+  (ind_bodies m, (ind_finite m, (fst km, (ind_npars m, (ind_params m, (ind_universes m, (ind_variance m, ind_npars_rec m))))))).
 
 Definition rind_rel (tb : table) b (km : kername * mutual_inductive_body) : Prop :=
   prod_rel (Forall2 (ibody_rel tb)) (prod_rel eq (prod_rel (kn_rel tb) (prod_rel eq
-    (prod_rel (Forall2 (cdecl_rel tb)) (prod_rel (udecl_rel_tb tb) eq))))) b (rind_tuple km).
+    (prod_rel (Forall2 (cdecl_rel tb)) (prod_rel (udecl_rel_tb tb) (prod_rel eq eq)))))) b (rind_tuple km).
 
 Definition c_rind (tb : table) :=
   c_object
@@ -240,15 +240,16 @@ Definition c_rind (tb : table) :=
                   (c_fpair (c_field "name" (c_ref (kn_of tb)))
                      (c_fpair (c_field "npars" c_nat)
                         (c_fpair (c_field "params" (c_list (c_cdecl tb)))
-                           (c_fpair (c_field "univs" (c_udecl tb)) (c_field "variance" c_ovariance) eq_refl)
+                           (c_fpair (c_field "univs" (c_udecl tb))
+                             (c_fpair (c_field "variance" c_ovariance) (c_field "npars_rec" c_nat) eq_refl) eq_refl)
                            eq_refl) eq_refl) eq_refl) eq_refl) eq_refl)
        (fun b => b) rind_tuple
        (fun x => (fst (snd (snd x)),
-                  {| ind_finite := fst (snd x); ind_npars := fst (snd (snd (snd x)));
+                  {| ind_finite := fst (snd x); ind_npars := fst (snd (snd (snd x))); ind_npars_rec := snd (snd (snd (snd (snd (snd (snd x))))));
                      ind_params := fst (snd (snd (snd (snd x)))); ind_bodies := fst x;
                      ind_universes := fst (snd (snd (snd (snd (snd x)))));
-                     ind_variance := snd (snd (snd (snd (snd (snd x))))) |}))
-       (fun km => match km with (_, Build_mutual_inductive_body _ _ _ _ _ _) => eq_refl end)).
+                     ind_variance := fst (snd (snd (snd (snd (snd (snd x)))))) |}))
+       (fun km => match km with (_, Build_mutual_inductive_body _ _ _ _ _ _ _) => eq_refl end)).
 
 (** [(body, (name, (quot, (relevance, (type, univs)))))]. *)
 Definition rconst_tuple (kc : kername * constant_body) :=
@@ -294,17 +295,17 @@ Proof. reflexivity. Qed.
 Definition c_dialect : ljcodec (string * string) :=
   c_object (c_lfpair (c_field "name" c_string) (c_field "version" c_string) eq_refl).
 
-(** [{"name":"rocq4all","version":"1"}]. *)
-Definition rocq_dialect : json := jenc c_dialect ("rocq4all", "1").
+(** [{"name":"rocq4all","version":"2"}]. *)
+Definition rocq_dialect : json := jenc c_dialect ("rocq4all", "2").
 
 Definition dialect_ok (d : json) : bool :=
   match jdec c_dialect d with
-  | Some (n, v) => String.eqb n "rocq4all" && String.eqb v "1"
+  | Some (n, v) => String.eqb n "rocq4all" && String.eqb v "2"
   | None => false
   end.
 
 (** The meta members of a [rocq4all] file: [format.dialect] is the
-    [rocq4all] dialect, version [1]. *)
+    [rocq4all] dialect, version [2]. *)
 Definition rocq_meta_wf (m : list (string * json)) : bool :=
   match meta_format m with
   | Some fmt =>
@@ -483,7 +484,7 @@ Definition ibodyW (b : one_inductive_body) :=
 Definition rindW (kn : kername) (m : mutual_inductive_body) :=
   pairW (listW ibodyW (ind_bodies m)) (pairW (retW (ind_finite m)) (pairW (knW kn)
     (pairW (retW (ind_npars m)) (pairW (ctxW (ind_params m))
-      (pairW (udeclW (ind_universes m)) (retW (ind_variance m))))))).
+      (pairW (udeclW (ind_universes m)) (pairW (retW (ind_variance m)) (retW (ind_npars_rec m)))))))).
 
 Definition rconstW (kn : kername) (c : constant_body) :=
   pairW (optW print_term (cst_body c)) (pairW (knW kn) (pairW (retW (cst_quot c)) (pairW (retW (cst_relevance c))
@@ -519,7 +520,7 @@ Definition canon_cst (c : constant_body) : constant_body :=
      cst_quot := cst_quot c |}.
 
 Definition canon_mib (m : mutual_inductive_body) : mutual_inductive_body :=
-  {| ind_finite := ind_finite m; ind_npars := ind_npars m; ind_params := ind_params m;
+  {| ind_finite := ind_finite m; ind_npars := ind_npars m; ind_npars_rec := ind_npars_rec m; ind_params := ind_params m;
      ind_bodies := ind_bodies m; ind_universes := canon_univdecl (ind_universes m);
      ind_variance := ind_variance m |}.
 
@@ -682,13 +683,14 @@ Section EnvPrints.
   Proof.
     intros h. apply andb_prop in h as [h1 h2].
     eapply (prints_weaken _ _ _ (rind_tuple (kn, canon_mib m))).
-    unfold rind_tuple. cbn [fst snd canon_mib ind_bodies ind_finite ind_npars ind_params ind_universes ind_variance].
+    unfold rind_tuple. cbn [fst snd canon_mib ind_bodies ind_finite ind_npars ind_npars_rec ind_params ind_universes ind_variance].
     apply prints_pair; [apply (prints_list_forallb exportable_ibody); [apply prints_ibody|exact h2]|].
     apply prints_pair; [apply prints_eq|].
     apply prints_pair; [apply prints_kn|].
     apply prints_pair; [apply prints_eq|].
     apply prints_pair; [now apply prints_ctx|].
-    apply prints_pair; [apply prints_udecl|apply prints_eq].
+    apply prints_pair; [apply prints_udecl|].
+    apply prints_pair; apply prints_eq.
     now intros.
   Qed.
 
@@ -909,7 +911,7 @@ Definition constant_equiv (c c' : constant_body) : Prop :=
 Definition mib_equiv (m m' : mutual_inductive_body) : Prop :=
   ind_finite m = ind_finite m' /\ ind_npars m = ind_npars m' /\
   ind_params m = ind_params m' /\ ind_bodies m = ind_bodies m' /\
-  univdecl_equiv (ind_universes m) (ind_universes m') /\ ind_variance m = ind_variance m'.
+  univdecl_equiv (ind_universes m) (ind_universes m') /\ ind_variance m = ind_variance m' /\ ind_npars_rec m = ind_npars_rec m'.
 
 Definition decl_equiv (d d' : global_decl) : Prop :=
   match d, d' with
@@ -1040,9 +1042,9 @@ Proof.
                   (pairW_ext _ _ _ _ (fun _ => eq_refl)
                      (pairW_ext _ _ _ _ (fun _ => eq_refl) (udeclW_ext u u' h))))) ws).
     reflexivity.
-  - destruct m as [fin np ps bs u var], m' as [fin' np' ps' bs' u' var'].
-    destruct h as (e1 & e2 & e3 & e4 & h & e6); cbn in e1, e2, e3, e4, h, e6; subst.
-    unfold rindW; cbn [ind_finite ind_npars ind_params ind_bodies ind_universes ind_variance].
+  - destruct m as [fin np nr ps bs u var], m' as [fin' np' nr' ps' bs' u' var'].
+    destruct h as (e1 & e2 & e3 & e4 & h & e6 & e7); cbn in e1, e2, e3, e4, h, e6, e7; subst.
+    unfold rindW; cbn [ind_finite ind_npars ind_npars_rec ind_params ind_bodies ind_universes ind_variance].
     rewrite (pairW_ext _ _ _ _ (fun _ => eq_refl)
                (pairW_ext _ _ _ _ (fun _ => eq_refl) (pairW_ext _ _ _ _ (fun _ => eq_refl)
                   (pairW_ext _ _ _ _ (fun _ => eq_refl) (pairW_ext _ _ _ _ (fun _ => eq_refl)
@@ -1332,7 +1334,7 @@ Module Examples.
                                                      (tRel 0));
                                  cst_universes := Polymorphic_ctx ([nNamed "v"], UnivConstraintSet.empty);
                                  cst_relevance := Irrelevant; cst_quot := None |});
-          (kn_unit, InductiveDecl {| ind_finite := Finite; ind_npars := 0; ind_params := []; ind_bodies := [unit_body];
+          (kn_unit, InductiveDecl {| ind_finite := Finite; ind_npars := 0; ind_npars_rec := 0; ind_params := []; ind_bodies := [unit_body];
                                      ind_universes := Monomorphic_ctx; ind_variance := None |})];
        retroknowledge := {| Retroknowledge.retro_int63 := Some kn_c; Retroknowledge.retro_float64 := None;
                             Retroknowledge.retro_string := None; Retroknowledge.retro_array := None;
@@ -1349,7 +1351,7 @@ Module Examples.
   (** The meta line ([export/FORMAT.md], section 3). *)
   Example meta_line :
     option_map (fun x => print_json (fst x) "") (parse_line (print_env small_env)) =
-    Some "{""meta"":{""exporter"":{""name"":""rocq4all-export"",""version"":""1.0.0""},""format"":{""dialect"":{""name"":""rocq4all"",""version"":""1""},""version"":""3.1.0""},""rocq"":{""version"":""9.4""}}}".
+    Some "{""meta"":{""exporter"":{""name"":""rocq4all-export"",""version"":""1.0.0""},""format"":{""dialect"":{""name"":""rocq4all"",""version"":""2""},""version"":""3.1.0""},""rocq"":{""version"":""9.4""}}}".
   Proof. vm_compute. reflexivity. Qed.
 
   Definition parses (s : string) : option nat :=
@@ -1358,7 +1360,7 @@ Module Examples.
     | None => None
     end.
 
-  Definition meta := "{""meta"":{""format"":{""dialect"":{""name"":""rocq4all"",""version"":""1""},""version"":""3.1.0""}}}".
+  Definition meta := "{""meta"":{""format"":{""dialect"":{""name"":""rocq4all"",""version"":""2""},""version"":""3.1.0""}}}".
   Definition univs := "{""univs"":{""cstrs"":[],""levels"":[]}}".
   Definition retro := "{""retro"":{""array"":null,""eq"":null,""float"":null,""int"":null,""quot"":null,""quotMk"":null,""string"":null}}".
 
@@ -1368,7 +1370,7 @@ Module Examples.
     map parses
       [file [meta; univs; retro];
        file [meta; "{""ie"":0,""prop"":null}"; univs; "{""in"":1,""str"":{""pre"":0,""str"":""a""}}"; retro];
-       file ["{""meta"":{""format"":{""dialect"":{""version"":""1"",""x"":0,""name"":""rocq4all""}}}}"; univs; retro]] =
+       file ["{""meta"":{""format"":{""dialect"":{""version"":""2"",""x"":0,""name"":""rocq4all""}}}}"; univs; retro]] =
     [Some 0; Some 0; Some 0].
   Proof. vm_compute. reflexivity. Qed.
 
@@ -1379,7 +1381,7 @@ Module Examples.
   Example refused :
     map parses
       [file ["{""meta"":{""format"":{""version"":""3.1.0""}}}"; univs; retro];
-       file ["{""meta"":{""format"":{""dialect"":{""name"":""rocq4all"",""version"":""2""},""version"":""3.1.0""}}}";
+       file ["{""meta"":{""format"":{""dialect"":{""name"":""rocq4all"",""version"":""1""},""version"":""3.1.0""}}}";
              univs; retro];
        file [univs; retro];
        file [meta; retro; univs];

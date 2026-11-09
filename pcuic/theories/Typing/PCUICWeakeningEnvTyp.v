@@ -1014,13 +1014,15 @@ Hint Resolve weaken_wf_local | 100 : pcuic.
 Proof.
   constructor.
   - intros Σ Σ' φ kn md i T agreement positive.
-    eapply comparison_positive_constructor_impl; [| | | | |exact positive].
+    eapply comparison_positive_constructor_impl; [| | | | | |exact positive].
     + intros. now eapply positivity_reduction_lookup.
     + intros univs Γ pb t u A converted.
       exact (weakening_env_cumulSpec0_lookup (Σ, univs) Γ pb t u A converted Σ' agreement).
     + intros. now eapply positivity_reduction_lookup.
     + intros. now eapply lookup_agree_declared_inductive.
     + intros. now eapply positivity_lookup_fresh.
-  - intros Σ kn source target i T universes arities positive.
+    + intros Γ t captures. eapply nested_capture_free_lookup; [|exact captures].
+      intros name fresh. eapply positivity_lookup_fresh; eassumption.
+  - intros Σ kn source target i T universes arities signature positive.
     eapply comparison_positive_constructor_block_transport; eassumption.
 Qed.

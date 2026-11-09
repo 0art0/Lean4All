@@ -389,9 +389,9 @@ Proof.
 Qed.
 
 Definition eqb_mutual_inductive_body (x y : mutual_inductive_body) :=
-  let (f, n, p, b, u, v) := x in
-  let (f', n', p', b', u', v') := y in
-  eqb f f' && eqb n n' && eqb b b' && eqb p p' && eqb u u' && eqb v v'.
+  let (f, n, nr, p, b, u, v) := x in
+  let (f', n', nr', p', b', u', v') := y in
+  eqb f f' && eqb n n' && eqb nr nr' && eqb b b' && eqb p p' && eqb u u' && eqb v v'.
 
 #[program, global]
 Instance reflect_mutual_inductive_body : ReflectEq mutual_inductive_body :=

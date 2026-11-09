@@ -7,6 +7,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils
      PCUICNamelessDef PCUICRenameDef PCUICInstDef PCUICWeakeningEnv.
 
 From MetaRocq.PCUIC Require Export PCUICGuard PCUICGuardObligations.
+From MetaRocq.PCUIC Require Import PCUICInductiveRenaming.
 
 (** Required preservation properties for a Fix or CoFix acceptance predicate.
     The predicate parameter lets each implementation prove its own correctness,
@@ -88,6 +89,15 @@ Record GuardFixCofixCorrect {cf : checker_flags} {gc : GuardChecker}
     guard_predicate Σ Γ mfix ->
     guard_predicate Σ Δ (rename_mfix mfix f) ;
 
+  (* Renaming global inductives along an injective [f]
+     ([PCUICInductiveRenaming.rename_inductives_agree]): the target
+     environment declares, at [f kn], the renamed block of every source block
+     [kn], possibly with appended bodies preserving its uniform prefix. *)
+  guard_rename_inductives_condition f (Σ Σ' : global_env) φ Γ mfix :
+    rename_inductives_agree f Σ Σ' ->
+    guard_predicate (Σ, φ) Γ mfix ->
+    guard_predicate (Σ', φ) (nested_map_context f Γ) (map (nested_map_def f) mfix) ;
+
 }.
 
 (** The full specification packages separate Fix and CoFix evidence for the
@@ -153,6 +163,11 @@ Definition guard_rename {cf : checker_flags} {gc : GuardChecker}
     {gcc : GuardCheckerCorrect} {H : checker_flags} {pc : PositivityCriterion} (b : FixCoFix) :=
   @guard_rename_condition cf gc b (guard b) (guard_correct_kind b) H pc.
 Arguments guard_rename {cf gc gcc H pc} b P Σ {wfΣ}.
+
+Definition guard_rename_inductives {cf : checker_flags} {gc : GuardChecker}
+    {gcc : GuardCheckerCorrect} (b : FixCoFix) :=
+  @guard_rename_inductives_condition cf gc b (guard b) (guard_correct_kind b).
+Arguments guard_rename_inductives {cf gc gcc} b.
 
 Definition fix_guard_eq_term `{checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} := guard_eq_term Fix.
 Definition fix_guard_subst_instance `{checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} := guard_subst_instance Fix.

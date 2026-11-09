@@ -8,9 +8,8 @@ From MetaRocq.Utils Require Import utils bytestring.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuard.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
-From MetaRocq.SafeChecker Require Import TemplateGuardSpecification TemplateDirectKernelEnvironment
-  TemplateExportSupport TemplateKernelView TemplateKernelViewErase TemplateKernelEtaView
-  TemplateRocqRoundtrip TemplateLeanRoundtrip.
+From MetaRocq.SafeChecker Require Import TemplateGuardSpecification TemplateDirectInductiveCorrectness TemplateDirectKernelEnvironment
+  TemplateExportSupport TemplateKernelView TemplateKernelViewErase TemplateRocqRoundtrip TemplateLeanRoundtrip TemplateKernelEtaView.
 From MetaRocq.Template Require Ast.
 From MetaRocq.Export Require ExportJsonEnv LeanFormat LeanQuotient LeanTranslate LeanNorm LeanBack ImportUnified
   TemplateContract TemplateErase DialectSpec LeanEquiv LeanBackSpec LeanAdmissible.
@@ -38,8 +37,7 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 
-From MetaRocq.SafeChecker Require Import TemplateExportPipeline TemplateNestedKernelEnvironment
-  TemplateNestedKernelView.
+From MetaRocq.SafeChecker Require Import TemplateExportPipeline TemplateNestedKernel.
 
 Definition run_outcome_of_import {tgc : TemplateGuardChecker} sprop s r : partial checker_outcome :=
   match r with

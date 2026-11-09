@@ -37,7 +37,7 @@ Definition arities_block (raw : Ast.Env.mutual_inductive_body)
     (params : context) (bodies : list one_inductive_body) :
     mutual_inductive_body :=
   {| ind_finite := raw.(Ast.Env.ind_finite);
-     ind_npars := raw.(Ast.Env.ind_npars);
+     ind_npars := raw.(Ast.Env.ind_npars); ind_npars_rec := raw.(Ast.Env.ind_npars_rec);
      ind_params := params;
      ind_bodies := bodies;
      ind_universes := raw.(Ast.Env.ind_universes);

@@ -1,33 +1,59 @@
 (* Distributed under the terms of the MIT license. *)
-From MetaRocq.PCUIC.Conversion Require Import PCUICNormalComparisonInduction.
+From MetaRocq.Utils Require utils.
+From Equations.Prop Require DepElim.
+From MetaRocq.Common Require config BasicAst Universes.
+From MetaRocq.PCUIC Require PCUICAst PCUICAstUtils PCUICTyping PCUICLiftSubst PCUICGlobalEnv PCUICCases PCUICAnnotatedSpine PCUICAnnotatedProjection PCUICAnnotatedTypingBoundary PCUICAnnotatedTypingUnique PCUICWfUniverses PCUICConversionChain PCUICCumulativitySpec PCUICBranchInstantiation PCUICConversionBoundary PCUICContextSubst PCUICEquality.
+From MetaRocq.PCUIC.Conversion Require PCUICDeepNormal PCUICNormalFormEquality PCUICDeepNormalDeterminism PCUICNormalComparisonInduction PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalSound PCUICComputationalNormalSound PCUICComputationalNormalComparison PCUICComputationalNormalCertification PCUICNormalComplete.
+From MetaRocq.SafeChecker Require PCUICNormalization PCUICNormalizationCompleteness PCUICSafeConversionView TemplateAnnotationSearch PCUICCertifiedHeadComputation PCUICNormalizationCertificateTypes.
+From Stdlib Require ssreflect ssrbool Eqdep_dec Lia.
+
+(** * PCUICComputationalTypeReduction *)
+(** * Computational certificates for neutral evaluation *)
+Import utils.
+Import DepElim.
+Import config BasicAst Universes.
+Import PCUICAst PCUICAstUtils PCUICTyping PCUICLiftSubst PCUICGlobalEnv.
+Import PCUICDeepNormal PCUICNormalFormEquality.
+Import PCUICNormalization PCUICNormalizationCompleteness PCUICSafeConversionView TemplateAnnotationSearch.
+Import ssreflect ssrbool Eqdep_dec.
+Set Default Goal Selector "!".
+Local Open Scope type_scope.
+
+Section TypeReduction.
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext} (wfΣ : wf Σ).
+
+Context (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).
+
+Lemma computational_type_before_reduction Γ A A' s n
+    (red : deep_red_type Σ Γ A A' s) (normal : deep_type Σ Γ A' n s) :
+  deep_type Σ Γ A n s.
+Proof.
+  destruct (type_head Γ A' n s normal) as [B [next endpoint]].
+  depelim red. depelim next.
+  apply (dn_type_red Σ Γ A B n s); [|exact endpoint].
+  apply dn_red_type; [|exact next2].
+  exact (PCUICDeepNormalDeterminism.whred_trans red1 next1).
+Defined.
+
+End TypeReduction.
+
+(** * PCUICCertifiedNormalComputation *)
+Set Default Goal Selector "1".
+Import PCUICNormalComparisonInduction.
 (** * Structural translation of certified deep normalization
 
     Head and deep judgments are translated in one certificate induction.
     Neutral translations receive their inferred-type cache from the caller.
     Application spines carry their incoming-type caches as child certificates.
     Auxiliary walks carry relevance and branch constraints from the source. *)
-From Equations.Prop Require Import DepElim.
-From MetaRocq.Utils Require Import utils.
-From MetaRocq.Common Require Import config BasicAst Universes.
-From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping
-  PCUICCases PCUICGlobalEnv PCUICAnnotatedSpine PCUICAnnotatedProjection
-  PCUICAnnotatedTypingBoundary PCUICAnnotatedTypingUnique PCUICWfUniverses
-  PCUICConversionChain
-  PCUICCumulativitySpec PCUICLiftSubst PCUICBranchInstantiation
-  PCUICConversionBoundary
-  PCUICContextSubst PCUICEquality.
-From MetaRocq.PCUIC.Conversion Require Import PCUICDeepNormal
-  PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalSound
-  PCUICComputationalNormalSound PCUICComputationalNormalComparison
-  PCUICNormalFormEquality
-  PCUICComputationalNormalCertification.
-From MetaRocq.PCUIC.Conversion Require PCUICNormalComplete.
-From MetaRocq.SafeChecker Require Import PCUICCertifiedHeadComputation
-  PCUICNormalizationCertificateTypes PCUICNormalizationCompleteness
-  PCUICComputationalTypeReduction.
-From MetaRocq.PCUIC.Conversion Require Import PCUICErasureSimulation
-  PCUICErasureNormalDeterminism.
-From Stdlib Require Import ssreflect ssrbool Lia.
+Import DepElim.
+Import utils.
+Import config BasicAst Universes.
+Import PCUICAst PCUICAstUtils PCUICTyping PCUICCases PCUICGlobalEnv PCUICAnnotatedSpine PCUICAnnotatedProjection PCUICAnnotatedTypingBoundary PCUICAnnotatedTypingUnique PCUICWfUniverses PCUICConversionChain PCUICCumulativitySpec PCUICLiftSubst PCUICBranchInstantiation PCUICConversionBoundary PCUICContextSubst PCUICEquality.
+Import PCUICDeepNormal PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalSound PCUICComputationalNormalSound PCUICComputationalNormalComparison PCUICNormalFormEquality PCUICComputationalNormalCertification.
+Import PCUICCertifiedHeadComputation PCUICNormalizationCertificateTypes PCUICNormalizationCompleteness.
+Import ssreflect ssrbool Lia.
+From MetaRocq.PCUIC.Conversion Require Import PCUICErasureSimulation PCUICErasureNormalDeterminism.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Import ComputationalSoundness ComputationalComparison ComputationalCertification.

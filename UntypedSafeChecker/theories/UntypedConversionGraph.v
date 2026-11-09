@@ -4,7 +4,7 @@
     recursive calls' properties to every step. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial
-  TemplateConversionVerdicts PartialFixpoint PartialFixpointGraph TemplateConversionTwoContexts.
+  TemplateConversionVerdicts PartialFixpoint TemplateConversionTwoContexts.
 From MetaRocq.UntypedSafeChecker Require Import UntypedConversion.
 From Partial Require Import Util Partial PFix.
 From Equations Require Import Equations.

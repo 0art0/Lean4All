@@ -147,9 +147,13 @@ CASES = {
     "pcuic-typing": (PCUIC_IMPORT, "Definition subject := @PCUICTyping.typing."),
     "pcuic-conversion": (PCUIC_IMPORT, "Definition subject := @cumulSpec0."),
     "pcuic-wf": (PCUIC_IMPORT, "Definition subject := @PCUICTyping.wf."),
-    "pcuic-definitions": (PCUIC_IMPORT, "\n".join(
-        "Definition subject_" + name + " := @PCUICTyping." + name + "."
-        for name in PCUIC_DEFINITIONS)),
+    "pcuic-definitions": (
+        PCUIC_IMPORT + "\nFrom MetaRocq.PCUIC Require Import PCUICPositivityDefault.",
+        "\n".join(
+            "Definition subject_" + name + " := @"
+            + ("PCUICPositivityDefault." if name == "pcuic_positivity_criterion" else "PCUICTyping.")
+            + name + "."
+            for name in PCUIC_DEFINITIONS)),
     "boxed-noconfusion": ("From MetaRocq.Utils Require Import MRNoConfusion.",
                           "Definition package := @MRNoConfusion.NoConfusionPackage.\n"
                           "Definition eliminate := @MRNoConfusion.apply_noConfusion."),
@@ -163,9 +167,9 @@ CASES = {
         "Definition next_boxed a b (h : next a = next b) : Box (a = b).\n"
         "Proof. noconf h; constructor; reflexivity. Defined."),
     "boxed-noconfusion-partial": (
-        "From MetaRocq.SafeChecker Require Import PartialFixpointGraph.",
-        "Definition package := @PartialFixpointGraph.NoConfusionPackage_orec.\n"
-        "Definition homogeneous := @PartialFixpointGraph.NoConfusionHomPackage_orec."),
+        "From MetaRocq.SafeChecker Require Import PartialFixpoint.",
+        "Definition package := @PartialFixpoint.NoConfusionPackage_orec.\n"
+        "Definition homogeneous := @PartialFixpoint.NoConfusionHomPackage_orec."),
     "boxed-noconfusion-byte": (
         "From MetaRocq.Utils Require Import ByteCompareSpec.",
         "Definition subject := @ByteCompareSpec.compare_eq."),
@@ -185,9 +189,9 @@ CASES = {
     "ground-product": ("", "Definition subject := (O, O)."),
     "utility": ("From MetaRocq.Utils Require Import MRProd.",
                 "Definition subject := @MRProd.map_pair."),
-    "checker": ("From MetaRocq.SafeChecker Require Import TemplateNestedKernelEnvironment.",
+    "checker": ("From MetaRocq.SafeChecker Require Import TemplateNestedKernel.",
                 "Definition subject := @run_template_nested_kernel_environment."),
-    "soundness": ("From MetaRocq.SafeChecker Require Import TemplateNestedKernelEnvironment.",
+    "soundness": ("From MetaRocq.SafeChecker Require Import TemplateNestedKernel.",
                   "Definition subject := @run_template_nested_kernel_environment_sound."),
     "sort-polymorphism": ("From Stdlib Require Import ssreflect.",
                           "Definition subject := @ssr_have_upoly."),

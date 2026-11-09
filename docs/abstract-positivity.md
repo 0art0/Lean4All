@@ -56,6 +56,17 @@ safechecker files that mean the production criterion import
 `PCUICPositivityDefault` and `PCUICWeakeningEnvTyp`; every other file in the
 dependency cone of the nested kernel binds `{pc : PositivityCriterion}
 {pst : PositivityStable}` next to `{gc : GuardChecker}`.
+Completeness-side files of the direct kernel are generic too
+(`TemplateDeclarationUniformityKernel.v`, `TemplateDirectKernelCompleteness.v`
+sections `CheckedComplete`/`Complete`, the nested-positivity normalization and
+termination files), and so is all of `UntypedSafeChecker/`. The files that
+still import the default are those whose proofs use production positivity of
+the checker's output: `TemplateDirectInductive.v` (block positivity,
+assembly, typing) and its users (`TemplateDirectInductiveCorrectness.v`,
+`TemplateNestedInductive.v`), `TemplateNestedPositivityLinks.v`, the soundness
+half of `TemplateDirectKernelEnvironment.v`, the uniform instantiations
+(`TemplateNestedUniformPositivity.v`, `TemplateNestedKernel.v`), the set model,
+the pipeline and tests.
 
 The nested kernel is also parameterized by its executable positivity check,
 as it is by its guard (`TemplateNestedPositivityLinks.v`). A
@@ -78,6 +89,49 @@ and the completeness link at the production criterion only, with the condition
 `nested_fixfree_condition` (fixpoint-freedom with decreasing openings); that
 completeness instance is the one place still specific to the production
 criterion, because the condition names the production positivity derivations.
+
+The public nested kernel instantiates the generic kernel with
+`template_uniform_positivity_check` (`TemplateNestedUniformPositivity.v`):
+per inductive body it runs `template_nested_positivity_check` and then the
+recorded-prefix uniform-parameter check on the kernel's staged signature.
+Its soundness link `template_uniform_positivity_sound` is stated at
+`uniform_comparison_positivity_criterion (cumulSpec0 typing)`, so
+`run_template_nested_kernel_environment_uniform_sound` follows directly from
+`nested_kernel_environment_sound`; there is no separate post-pass. The link
+receives, besides the typed constructor inputs, the canonical constructor shape
+(`nested_constructor_shape`), the parameter count and the block universes.
+Its completeness link `nested_uniform_positivity_complete` lifts any base
+completeness link, stated at the uniform criterion, to the condition
+`nested_uniform_condition`. That condition adds the block universes, the
+canonical constructor shape and `constructor_uniform`, which is exactly what
+`on_constructor` provides under the uniform criterion (`cstr_eq`,
+`on_ctype_positive`). The per-constructor uniform check is complete for it
+(`declaration_signature_constructor_complete`, from
+`declaration_uniform_complete` in `TemplateDeclarationUniformityKernel.v`):
+a `declaration_source` certificate cannot make the abstraction return `None`.
+
+The direct reference kernel (`TemplateDirectKernelEnvironment.v`) runs the
+same uniform check per inductive declaration, after its hardcoded ordinary
+positivity check (`direct_uniform_inductive`, using `declaration_uniform_block`
+on the declaration's prefix), so it has no post-pass either. Its soundness
+lifts the per-block facts (`declaration_checked_block_sound`) to
+`uniform_declaration_certificates` and concludes uniform well-formedness via
+`uniform_global_environment`; its completeness
+(`check_template_kernel_environment_criterion_complete`) is generic in the
+criterion, taking well-formedness at `pc`, ordinary positivity and
+`uniform_declaration_certificates`; `check_template_kernel_environment_complete`
+specializes it to the uniform criterion, which supplies the certificates.
+Public completeness therefore derives the condition from well-formedness under
+the uniform criterion and the base condition (`nested_wf_uniform_condition`);
+it no longer assumes successful validation. The ordinary-positivity fragment
+gets its own base link, `template_nested_positivity_ordinary_complete`.
+Termination does not depend on the uniform check:
+`template_uniform_positivity_refines` shows the uniform check is defined
+whenever the base check is (totality of the per-constructor check on the typed
+inputs), and `nested_kernel_environment_refines` lifts this through
+environments, so `run_template_nested_kernel_environment_terminates` turns
+definedness of the base run into definedness of the public run. Positivity
+conditions take the constructor body rather than only its type.
 The public `run_template_*`/`check_template_*` entry points are its instances,
 and `nested_env_fixfree` is `nested_env_condition nested_fixfree_condition`.
 Its stability proof, `comparison_positivity_stable`, follows conversion lookup
@@ -132,96 +186,82 @@ input; it is not a total checker for arbitrary nested declarations.
 
 ## Termination proof development
 
-`TemplateNestedPositivityTypedProvenance.v` locates each opened constructor in
-its original, strictly smaller declaration prefix. After parameter substitution,
-names absent from both that prefix and the actual parameters remain absent from
-the opened field. This does not bound containers exposed by later computation
-of the actual parameters.
-
-`TemplateNestedPositivityParameterComputability.v` proves beta-expansion
-closure for the production argument and constructor inspection relations. Its
-parameter candidates support dependent functions and finite application spines;
-an opaque candidate imposes no reduction requirement on proof bodies.
-`TemplateNestedPositivityParameterSubstitution.v` proves variable, lambda and
-application substitution rules for annotated PCUIC terms and specializes the
-lambda rule to constructor inspection. The lambda rule still requires the
-substituted body to satisfy its candidate for every admissible argument.
-
-`TemplateNestedPositivityParameterHeads.v` proves that inspection accessibility
-survives extension of the active symbolic-head list. Every descent edge under
-the larger list is simulated under the smaller list, including container
-lookup, fresh-marker, and typed-abstraction obligations. Active recursive heads
-are terminal argument requests; inductive heads are terminal constructor
-requests. These results establish termination of those requests, not acceptance.
-
-`TemplateNestedPositivityParameterKripke.v` packages the extension law into
-head-indexed candidates. Function membership quantifies over admissible
-arguments in every future head extension, so it supports arguments that become
-computable after an opening. The substitution module supplies corresponding
-variable, lambda and application rules, proves stability of substitution
-environments extended by typed computable arguments, and connects application
-under a fresh marker to the production constructor-inspection relation.
-The opaque candidate still imposes no requirement on proof-body evaluation.
-
-`TemplateNestedPositivitySingleFieldComputability.v` derives computability for
-a declaration class: one parameter, with each constructor containing one field
-of that parameter followed by an inductive result. The proof covers every typed
-abstraction result and transports parameter accessibility beneath the fresh
-marker. It also gives a function candidate for the container and proves
-accessibility of arbitrary finite sequences of such wrappers around an active
-recursive head. The syntactic descriptor is a hypothesis of these specialized
-theorems; it does not change the production positivity criterion.
-`TemplateNestedPositivitySingleFieldTermination.v` connects this accessibility
-proof to completed production executions under the existing kernel contract,
-including constructor checking with such a wrapped field, without an additional
-accessibility premise. The corresponding regression
-module constructs an actual abstracted `Box` declaration and proves that it
-meets the descriptor and supports arbitrarily many repetitions.
-
-`TemplateNestedPositivityApplicationFieldComputability.v` handles a genuine
-higher-order declaration case: a two-parameter container whose field is `F A`.
-It proves that every typed abstraction preserves that field, then uses function
-computability in the extended active-head context to justify its inspection.
-Partial application of this container preserves the function candidate.
-The required candidate is derived for supplied lambdas of the form
-`fun X => Box1 (... BoxN X)`, with any finite sequence of single-field
-containers. Thus application can expose additional nested containers without
-requiring normal-form size to decrease across substitution.
-
-`TemplateNestedPositivityApplicationFieldTermination.v` proves completed
-argument and constructor executions for any finite sequence of these
-higher-order openings, where each supplied lambda can introduce a different
-finite wrapper sequence. Accessibility follows from the declaration descriptors
-and the active recursive head; no function-computability or accessibility premise
-is added to these execution theorems. The raw `ApplyBox` regression proves its
-source descriptor and accessibility for arbitrary repetitions. These results
-still do not establish computability for arbitrary well-typed supplied functions.
-
-`TemplateNestedPositivityParameterReduction.v` proves expansion closure for
-selected checker reductions. For function candidates, the reduction must commute
-with every subsequent application spine; this property is proved for beta,
-constant/local-definition unfolding, and selected non-fix head reductions.
-The closure is proved for inspection, opaque, dependent function, and future-head
-candidates, and extends to finite computation paths. It is not an assumption
-about the guard or a general conversion-invariance theorem.
-
-`TemplateNestedPositivityParameterReductionSubstitution.v` adds the annotated
-local-definition substitution rule, including dependent result candidates and
-future head extensions, and transfers constant-body computability through lookup
-and universe instantiation. The application-field execution theorem now also
-accepts a supplied function with a certified computation to a wrapping lambda.
-The new regression opens `ApplyBox` with a locally defined function whose
-application introduces any finite sequence of boxes. No accessibility or abstract
-function-computability premise is added to that execution theorem; the finite
-computation path remains an explicit hypothesis. General typing must still yield
-a suitable computable representative, including the guarded recursion cases.
-
 These are components of a computability proof, not a completed interpretation
 of PCUIC typing. In particular, type interpretation, its compatibility with
 conversion and context extension, and the remaining computation and
 container-opening cases are outstanding. No theorem yet derives candidate
 membership for every checked constructor from `direct_kernel_assumptions`.
 Termination is instead obtained by the checker restriction described below.
+
+## Capture condition on nested occurrences (2026-11-04)
+
+The nested rules `npa_nested`/`cpa_nested` now carry the `rc_notin` condition
+of Lamiaux, Forster, Sozeau and Tabareau (§3.1): a nested occurrence
+`tInd ind u args` may not mention a *recursive* binder of the constructor
+context, where a binder is recursive when its type mentions an undeclared
+name (the block itself or a fresh marker; `nested_recursive_decl`,
+`nested_rec_flags`, `nested_capture_free` in `EnvironmentTyping.v`, built on
+the new `all_ind_occ` and `noccur_plain` term operations). This is what the
+mutual encoding needs: captured binders become indices of the specialized
+copies and may not depend on earlier recursive arguments. The executable
+checkers thread the flags through their requests (`rec` after `bound`) and
+gate openings with `nested_template_capture_free`; soundness relates `rec`
+to `nested_rec_flags Σ Γ` (`TemplateNestedPositivityChecker.v` (section `TemplateNestedPositivityCaptureBridge`)), the
+ordinary completeness lemmas hold for any flags, and the transports take the
+flags of both contexts as a hypothesis. PCUIC typing still satisfies the
+condition (the native witnesses prove it with `capture_compute`, which probes
+binder types with an opaque predicate so that no symbolic marker is ever
+evaluated against the environment).
+
+**Dependency closure (2026-11-07).** Recursiveness is now closed under
+dependency: a binder is recursive when its type (or let body) mentions an
+undeclared name *or* mentions, on its skeleton (`noccur_plain`), an earlier
+recursive binder (`nested_rec_flag`, `nested_rec_flags` is now a fixpoint over
+the context). Flags computed from each binder type alone accepted
+`c : forall (x : R T) (f : fam x -> Type) (y : fam x), box (f y -> T) -> T`
+(`R A := { fam : Type }` a primitive record): `x` is recursive, `f` and `y`
+mention no undeclared name (the projection hides `T`), and the instantiation
+`f y -> T` mentions only them, yet `f`/`y` cannot become indices of the mutual
+encoding without `x` (ill-scoped, inductive-inductive). The formal `rc_notin`
+rule of the PLDI paper and its artifact (`check_lax` flags per binder type)
+has the same gap; its prose intends the closure. The checker pushes
+`nested_template_binder_flag rec A` (recursive or not capture-free w.r.t.
+`rec`) and extends the open-context flags with `nested_template_rec_flags_ext`;
+the transports carry free-variable inclusion in `nested_occurrence_context`,
+which needs `positivity_reduction_noccur`
+(`PCUICNestedPositivityPlainOccurrence.v`, via `on_free_vars` of an erased
+view). Regressions: `nested_capture_dependent` (rejected) and
+`nested_capture_control` (accepted) in `TemplateNestedKernelTests.v`. The Rocq
+kernel accepts the rejected example.
+
+## Nonuniform container parameters stay abstract (2026-11-06)
+
+When `npa_nested`/`cpa_nested` open a container `tInd ind u args`, the
+abstraction (`anc_recursive`/`canc_recursive`) replaces the container's
+recursive calls by the marker after matching only the first `nrec` parameters.
+The opened constructors are therefore instantiated with those `nrec` actual
+arguments only; the remaining `ind_npars - nrec` (nonuniform) parameters stay
+abstract. They form the context `nested_open_context u container nrec args`
+(the smashed parameter suffix, with `u` and the uniform prefix substituted),
+which is appended to `Γ`, and the opened constructor is instantiated with
+`nested_open_arguments container nrec args` (the lifted prefix followed by
+the bound variables of that suffix). The suffix arguments must still be
+block-free. Substituting all actual arguments, as before, is unsound: it
+accepted `bad := wrap : shifting bad (fun X => X) -> bad` for
+`shifting A F := stop | step : F A -> shifting A (fun X => X -> bool) -> ...`,
+whose recursive call changes `F`; the marker stands for every value of `F`,
+but `F A` was checked at `F := id` only (Rocq rejects it; the round trip is
+contradictory, `TemplateNestedNonuniformCounterexample.v`). This follows the
+kernel (instantiate `ind_nparams_rec`, the remaining arguments are ind-free)
+and `arg_is_nested` of Lamiaux et al. Abstract nonuniform binders get the
+same recursiveness flags as constructor binders (from their types and the
+flags of the binders they depend on), so they
+are ordinary local variables for the capture condition. The executable
+checker does the same (`nested_template_open_context`,
+`nested_template_open_flags`, `nested_template_open_arguments`): the opened
+request has depth `npars - nrec + depth` and flags extended by those of the
+suffix. PCUIC typing stays accepted (its `All2i` nesting has one abstract
+parameter).
 
 ## Termination: checker-enforced opening bound (2026-11-01)
 
@@ -232,7 +272,7 @@ decreases by itself (higher-order parameters, type-level recursion on value
 parameters), and the semantic computability route amounts to a normalization
 proof for fixpoint-free PCUIC. The checker therefore enforces the decrease.
 
-- `TemplateNestedPositivityPathOrder.v` erases a container boundary
+- `TemplateNestedPositivityChecker.v` (section `TemplateNestedPositivityPathOrder`) erases a container boundary
   `tInd C u args` to a tree: inductives and constants are ranked by their
   environment position, inductive arguments are kept only at parameters whose
   declared type ends in a sort, and value arguments and indices become leaves.
@@ -243,13 +283,16 @@ proof for fixpoint-free PCUIC. The checker therefore enforces the decrease.
   strictly below the bound (`nested_bound_admits`) and the opened fields are
   inspected with that boundary as their new bound; computation steps keep it.
 - `nested_opening_frontier_wf` / `nested_typed_opening_frontier_wf` prove the
-  opening frontier well-founded for every request, which gives the unconditional block domains
-  (`nested_checked_block_domain`, `nested_typed_checked_block_domain`); the
+  opening frontier well-founded for every request, which gives the unconditional typed block
+  domain (`nested_typed_checked_block_domain`); the
   premise itself is gone.
 - Completeness assumes positivity derivations whose openings decrease; this is
   folded into the fixpoint-free conditions (`nested_block_fixfree`,
-  `nested_env_fixfree`). A prototype run on the native PCUIC typing block
-  accepted all constructors (462 openings, no violation).
+  `nested_env_fixfree`). The extracted typed worker accepts all 15 constructors of
+  the native PCUIC typing block (`tools/test-nested-positivity.py`); this is an
+  extracted run, while the Rocq-level evidence that `typing` satisfies the
+  comparison specification is in the `PCUICNativeTyping*PositivityTests.v`
+  witness files.
 
 The correctness of the termination argument does not depend on the erasure;
 the erasure only determines which nested blocks remain accepted.

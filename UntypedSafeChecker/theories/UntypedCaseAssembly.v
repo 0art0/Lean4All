@@ -17,13 +17,12 @@ From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateCaseContextTransport.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial
   TemplateConversionFoundations TemplateConversionSimulations TemplateConversionAgreements
-  TemplateCaseCompleteness PCUICConversionCongruence PartialFixpoint PartialFixpointGraph.
+  TemplateCheckCompleteness PCUICConversionCongruence PartialFixpoint.
 From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConversionGraph
   UntypedConversionSoundness UntypedRecordSoundness UntypedCaseSoundness UntypedNeutralSoundness.
 From MetaRocq.Template Require Ast.
 From Partial Require Import Util Partial PFix.
 From Equations.Prop Require Import DepElim.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 From MetaRocq.PCUIC Require Import PCUICWfUniverses.
 From MetaRocq.SafeChecker Require TemplateConversionSplitTypes PCUICSafeConversionElChains.
@@ -34,7 +33,7 @@ Set Default Goal Selector "!".
 Module C := TypingCertificates.
 
 Section Assembly.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+Context {cf : checker_flags} {gc : GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable} {gcc : GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
  (hComparison : PCUICNormalComparisonInduction.DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}

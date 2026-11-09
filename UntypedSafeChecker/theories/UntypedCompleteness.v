@@ -13,18 +13,17 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICGuardSpecification.
 From MetaRocq.PCUIC.Conversion Require PCUICArityRaise.
-From MetaRocq.SafeChecker Require PCUICNestedPositivityNormalizationOrder TemplateConversionVerdicts TemplateConversionSimulations.
+From MetaRocq.SafeChecker Require PCUICNestedPositivityNormalization TemplateConversionVerdicts TemplateConversionSimulations.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalRenaming
   PCUICNormalComparisonInduction.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts
-  TemplateConversionHeadRanks TemplateConversionSplitTotality PartialFixpoint PartialFixpointGraph
+  TemplateConversionHeadRanks TemplateConversionSplitTotality PartialFixpoint
   PCUICCertifiedComparisonOrder.
 From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConversionGraph UntypedConversionSoundness.
 From Partial Require Import Util Partial PFix.
 From Equations.Prop Require Import DepElim.
 From Stdlib Require Import Wf_nat Lia.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 Import TemplateConversionSplitTotality.TemplateConversionTwoContextsTotal.
 Set Default Goal Selector "!".
@@ -34,7 +33,7 @@ Module C := TypingCertificates.
 Derive NoConfusion NoConfusionHom for orec.
 
 Section Completeness.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
+Context {cf : checker_flags} {gc : GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
   {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
@@ -109,15 +108,15 @@ Qed.
 (** The size of a normal form ignoring its lifts. Normal forms that agree
     compare their annotations up to lifts ([el_gen]), so they have the same
     lift free size (TO_REVIEW note 80). *)
-Abbreviation nf_core_size := PCUICNestedPositivityNormalizationOrder.nf_core_size.
+Abbreviation nf_core_size := PCUICNestedPositivityNormalization.nf_core_size.
 
 Lemma nf_core_size_pos n : 0 < nf_core_size n.
 Proof.
- induction n; cbn [PCUICNestedPositivityNormalizationOrder.nf_core_size]; lia.
+ induction n; cbn [PCUICNestedPositivityNormalization.nf_core_size]; lia.
 Qed.
 
 Lemma normal_form_eqb_size phi x y : normal_form_eqb phi x y = true -> nf_core_size x = nf_core_size y.
-Proof. exact (PCUICNestedPositivityNormalizationOrder.nested_nf_eqb_core_size phi x y). Qed.
+Proof. exact (PCUICNestedPositivityNormalization.nested_nf_eqb_core_size phi x y). Qed.
 
 (** ** Tasks and their order *)
 

@@ -53,7 +53,7 @@ Definition body_with (name : ident) ctors : one_inductive_body :=
      ind_projs := []; ind_relevance := Relevant |}.
 
 Definition block_with body : mutual_inductive_body :=
-  {| ind_finite := Finite; ind_npars := 0; ind_params := []; ind_bodies := [body];
+  {| ind_finite := Finite; ind_npars := 0; ind_npars_rec := 0; ind_params := []; ind_bodies := [body];
      ind_universes := Monomorphic_ctx; ind_variance := None |}.
 
 Definition ctor (name : ident) (args : context) : constructor_body :=
@@ -89,7 +89,7 @@ Definition vec_block :=
     [inil A : ivec A O]. *)
 Definition ivecT A i := tInd (mkInd ivec_kn 0) g_inst [A; i].
 Definition ivec_block :=
-  {| ind_finite := Finite; ind_npars := 1; ind_params := [vass g_name g_sort g_dummy];
+  {| ind_finite := Finite; ind_npars := 1; ind_npars_rec := 1; ind_params := [vass g_name g_sort g_dummy];
      ind_bodies :=
        [{| ind_name := "ivec"; ind_indices := [vass g_name g_sort natT]; ind_sort := g_sort;
            ind_type := g_dummy; ind_type_sort := Sort.type1; ind_kelim := Some IntoAny;
@@ -104,7 +104,7 @@ Definition ivec_block :=
     the parameter, and [ncons : nlst nat -> nlst A], recursive at another
     one, so that [A] is a non-uniform parameter. *)
 Definition lst_block (kn : kername) (name : ident) (par : term) :=
-  {| ind_finite := Finite; ind_npars := 1; ind_params := [vass g_name g_sort g_dummy];
+  {| ind_finite := Finite; ind_npars := 1; ind_npars_rec := 1; ind_params := [vass g_name g_sort g_dummy];
      ind_bodies :=
        [{| ind_name := name; ind_indices := []; ind_sort := g_sort;
            ind_type := g_dummy; ind_type_sort := Sort.type1; ind_kelim := Some IntoAny;
@@ -539,7 +539,7 @@ Definition accnT x := tInd (mkInd accn_kn 0) g_inst [x].
 (** [le (n : nat) : nat -> Prop] with [le_n : le n n] and
     [le_S m : le n m -> le n (S m)]. *)
 Definition le_block :=
-  {| ind_finite := Finite; ind_npars := 1; ind_params := [vass g_name s0 natT];
+  {| ind_finite := Finite; ind_npars := 1; ind_npars_rec := 1; ind_params := [vass g_name s0 natT];
      ind_bodies :=
        [{| ind_name := "le"; ind_indices := [vass g_name s0 natT]; ind_sort := sProp;
            ind_type := g_dummy; ind_type_sort := Sort.type1; ind_kelim := Some IntoProp;
@@ -558,7 +558,7 @@ Definition accn_argT :=
   tProd g_name s0 sProp natT (tProd g_name sProp sProp (ltT (tRel 0) (tRel 1)) (accnT (tRel 1))).
 
 Definition accn_block :=
-  {| ind_finite := Finite; ind_npars := 1; ind_params := [vass g_name s0 natT];
+  {| ind_finite := Finite; ind_npars := 1; ind_npars_rec := 0; ind_params := [vass g_name s0 natT];
      ind_bodies :=
        [{| ind_name := "AccN"; ind_indices := []; ind_sort := sProp;
            ind_type := g_dummy; ind_type_sort := Sort.type1; ind_kelim := Some IntoAny;

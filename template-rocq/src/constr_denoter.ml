@@ -330,11 +330,25 @@ struct
       | _ -> bad_term_verb qp "unquote_proj"
     else not_supported_verb qp "unquote_proj"
 
+  (* The quoter emits a copy [<label>@Prop] (or [<label>@Prop_<code>]) of a
+     template block for the occurrences Rocq lowers to [Prop] (see
+     [Quoter.template_copy]); ['@'] cannot occur in a Rocq identifier, so such
+     a name reads back as the original block (whose instance the denoter
+     erases). *)
+  let original_of_template_copy l =
+    match String.index_opt l '@' with
+    | Some i when i > 0 && String.length l >= i + 5 && String.sub l i 5 = "@Prop" -> String.sub l 0 i
+    | _ -> l
+
+  let unquote_inductive_kn (k : quoted_kernel_name) : KerName.t =
+    let (mp, id) = unquote_pair k in
+    KerName.make (unquote_modpath mp) (Names.Id.of_string (original_of_template_copy (unquote_string id)))
+
   let unquote_inductive trm : inductive =
     let (h,args) = app_full trm [] in
     if constr_equall h tmkInd then
       match args with
-      | nm :: num :: [] -> Names.MutInd.make1 (unquote_kn nm), unquote_nat num
+      | nm :: num :: [] -> Names.MutInd.make1 (unquote_inductive_kn nm), unquote_nat num
       | _ -> bad_term_verb trm "unquote_inductive"
     else
       not_supported_verb trm "unquote_inductive"

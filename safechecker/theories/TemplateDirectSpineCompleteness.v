@@ -12,10 +12,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormal
   PCUICNormalInjectivity PCUICNormalComparisonInduction PCUICChainCollapse PCUICArityRaise PCUICRaiseJoin
   PCUICErasureNormalDeterminism.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
-From MetaRocq.SafeChecker Require Import TemplateConversionEnvironmentModel TemplateConversion
-  TemplateConversionFoundations TemplateConversionTwoContexts TemplateConversionSimulations
-  TemplateDirectCheck TemplateDirectCheckAcceptance TemplateDirectConversionModel
-  PCUICSafeConversionElChains PCUICRaiseInterpolation PCUICSyntacticRaise.
+From MetaRocq.SafeChecker Require Import TemplateConversionEnvironmentModel TemplateConversion TemplateConversionFoundations TemplateConversionTwoContexts TemplateConversionSimulations TemplateDirectCheck TemplateDirectCheckCompleteness TemplateDirectConversionModel PCUICSafeConversionElChains PCUICRaiseInterpolation PCUICSyntacticRaise.
 From Partial Require Import Util Partial.
 From Stdlib Require Import ssreflect ssrbool.
 
@@ -260,7 +257,7 @@ Proof using All.
   destruct (template_trans_product_inv _ _ _ _ eC) as [sa [sb [D [C' [[coreC eD] eC']]]]].
   destruct (source_surface_core_typing_sort hC) as [sc hcC]. rewrite coreC in hcC.
   pose proof (cCc := direct_chain_surface_core _ Cp sC hC). rewrite coreC in cCc.
-  destruct (inversion_tProd (wfΣ := wfΣ) hcC) as [domC sortedC'].
+  destruct (inversion_tProd hcC) as [domC sortedC'].
   destruct (direct_head_whnf _ _ _ hQ) as [HQ [runQ _]].
   destruct (trans HQ) eqn:shapeQ;
     try solve [exists Cp; rewrite eC; split; [eapply direct_bind_some; [exact runQ|]; apply hasdef_ret|
@@ -275,7 +272,7 @@ Proof using All.
   pose proof (hσq := transport_typing tr hσ).
   destruct (chain_products_domains wfΣ hNorm hInj hσq hH chP) as [annot [_ cD]].
   pose proof (cod := chain_products_codomains wfΣ hNorm hInj hσq chP).
-  destruct (inversion_tProd (wfΣ := wfΣ) hH) as [domE sortedQ'].
+  destruct (inversion_tProd hH) as [domE sortedQ'].
   pose proof (wq := typing_wf_local sortedQ').
   pose proof (hC'σ := subst_sorted wfΣ hs (Δ := Δ ,, vass na sa D) sortedC').
   rewrite subst_context_vass in hC'σ.
@@ -410,9 +407,9 @@ Proof using All.
   pose proof (rq := raise_chain_right Σ (transport_raise tr r1) cQH). cbn in rq.
   destruct (raise_prod_source wfΣ hNorm hInj (transport_typing tr hσ) hH whH rq)
     as (nE & sE & sQ' & E & Q' & ->).
-  destruct (inversion_tProd (wfΣ := wfΣ) hσ) as [domσ hX'σ].
+  destruct (inversion_tProd hσ) as [domσ hX'σ].
   pose proof (wsD := typing_wf_local hX'σ).
-  destruct (inversion_tProd (wfΣ := wfΣ) hH) as [domE hQ'].
+  destruct (inversion_tProd hH) as [domE hQ'].
   pose proof (wq := typing_wf_local hQ').
   pose proof (hHσ := transport_typing tr' hH).
   destruct (raise_prod_codomain wfΣ hNorm hInj hσ hHσ wsD (transport_raise tr' rq)) as [cED rXQ].
@@ -421,13 +418,13 @@ Proof using All.
   pose proof (h2σ := subst_sorted wfΣ hs h2). cbn in h2σ.
   pose proof (r2' := raise_chain_right Σ (raise_chain_left Σ (chain_sym (transport_chain tr' cQH)) r2)
     (chain_sym cBσ)).
-  pose proof (wPσ := typing_wf_local (snd (inversion_tProd (wfΣ := wfΣ) hHσ))).
+  pose proof (wPσ := typing_wf_local (snd (inversion_tProd hHσ))).
   destruct (raise_prod_codomain wfΣ hNorm hInj hHσ h2σ wPσ r2') as [cD'E rQA].
   pose proof (rQA' := raise_move_vass wfΣ wsD (chain_sym cED) rQA).
   destruct (transport_vass_pair tr tr' wq wsD (chain_sym cED)) as [trv trv'].
-  destruct (inversion_tProd (wfΣ := wfΣ) hC) as [ltD hX'].
+  destruct (inversion_tProd hC) as [ltD hX'].
   pose proof (wD := typing_wf_local hX').
-  destruct (inversion_tProd (wfΣ := wfΣ) h2) as [ltD' hA'].
+  destruct (inversion_tProd h2) as [ltD' hA'].
   pose proof (hA'D := transport_typing
     (normal_ctx_transport_vass_chain (na' := na') (s' := sD') wfΣ wD (chain_sym cd)) hA').
   pose proof (syn' := syn_move_vass wfΣ wD (chain_sym cd) r).
@@ -547,7 +544,7 @@ Proof using All.
   - destruct (chain_target_sorted_any wfΣ (chain_sym c') _ hP) as [s' h'].
     destruct (chain_products_domains wfΣ hNorm hInj h' hP c') as [_ [_ cD'A]].
     pose proof (cod := chain_products_codomains wfΣ hNorm hInj h' c').
-    destruct (inversion_tProd (wfΣ := wfΣ) hX) as [ltD hX'].
+    destruct (inversion_tProd hX) as [ltD hX'].
     pose proof (wD := typing_wf_local hX').
     pose proof (tr := normal_ctx_transport_vass_chain (na' := na') (s' := sD') wfΣ wD (chain_sym cd)).
     exists nP, sD, sX0, D, X'. split; [apply hasdef_ret|].
@@ -574,8 +571,8 @@ Lemma direct_spine_step G Bg sg na sA sB A B sP u c Pt sPt nE sE sC E C sH
       Raise Σ G Bg (tProd nE sE sPb E Pb) × Raise Σ G (tProd nE sE sPb E Pb) (tProd na sA sB A B) ∥.
 Proof using All.
   pose proof (hu' := chain_retype wfΣ cAE hu).
-  destruct (inversion_tProd (wfΣ := wfΣ) hH) as [ltE hC].
-  destruct (inversion_tProd (wfΣ := wfΣ) hP) as [ltA hB].
+  destruct (inversion_tProd hH) as [ltE hC].
+  destruct (inversion_tProd hP) as [ltA hB].
   pose proof (hs := subslet_ass_tip (na := nE) (sT := sE) hu').
   pose proof (hsA := subslet_ass_tip (na := na) (sT := sA) hu).
   pose proof (hCu := subst_sorted wfΣ (Δ := []) hs hC). cbn in hCu.

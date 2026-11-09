@@ -4,8 +4,8 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes UnivConstraintType.
 From MetaRocq.Template Require Ast.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial
-  PartialFixpointGraph TemplateConversionTwoContexts TemplateConversionTestFixtures TemplateConversionOrigins
-  TemplateDirectCheck TemplateDirectCheckCasts
+  PartialFixpoint TemplateConversionTwoContexts TemplateConversionTestFixtures TemplateConversionOrigins
+  TemplateDirectCheck TemplateDirectCheckEliminations
   TemplateDirectDeclarationCheck TemplateDirectEnvCheck TemplateConversionCumul.
 From MetaRocq.SafeChecker Require Import TemplateConversionBackend TemplateDirectConversionModel.
 From MetaRocq.SafeChecker Require PartialFixpoint.

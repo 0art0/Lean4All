@@ -676,7 +676,8 @@ Fixpoint closedu (k : nat) (t : term) : bool :=
     [no_ind_occ] is what states the absence of such a reference where
     [noccur_between] used to. *)
 (** Positivity inspects computational syntax: type caches and case-context
-    annotations removed by translation to Template do not contribute occurrences. *)
+    annotations removed by translation to Template do not contribute occurrences.
+    Case inversion indices retained by translation are inspected. *)
 Fixpoint no_ind_occ (kn : kername) (t : term) : bool :=
   match t with
   | tRel _ | tVar _ | tSort _ | tConst _ _ => true
@@ -693,13 +694,64 @@ Fixpoint no_ind_occ (kn : kername) (t : term) : bool :=
       negb (kn == ind.(inductive_mind)) && forallb (no_ind_occ kn) args
   | tCase ci p c brs =>
       negb (kn == ci.(ci_ind).(inductive_mind))
-      && forallb (no_ind_occ kn) p.(pparams) && no_ind_occ kn p.(preturn)
+      && forallb (no_ind_occ kn) p.(pparams) && forallb (no_ind_occ kn) p.(pindices)
+      && no_ind_occ kn p.(preturn)
       && no_ind_occ kn c && forallb (fun b => no_ind_occ kn b.(bbody)) brs
   | tProj p _ _ _ c =>
       negb (kn == p.(proj_ind).(inductive_mind)) && no_ind_occ kn c
   | tFix mfix _ => forallb (test_def (no_ind_occ kn) (no_ind_occ kn)) mfix
   | tCoFix mfix _ => forallb (test_def (no_ind_occ kn) (no_ind_occ kn)) mfix
   | tPrim p => test_prim (no_ind_occ kn) p
+  end.
+
+Fixpoint all_ind_occ (P : kername -> bool) (t : term) : bool :=
+  match t with
+  | tRel _ | tVar _ | tSort _ | tConst _ _ => true
+  | tEvar ev args => forallb (all_ind_occ P) args
+  | tProd _ _ _ A B => all_ind_occ P A && all_ind_occ P B
+  | tLambda _ _ _ A _ t => all_ind_occ P A && all_ind_occ P t
+  | tLetIn _ _ b B t _ =>
+      all_ind_occ P b && all_ind_occ P B && all_ind_occ P t
+  | tApp _ _ _ _ _ u v => all_ind_occ P u && all_ind_occ P v
+  | tInd ind _ args => P ind.(inductive_mind) && forallb (all_ind_occ P) args
+  | tConstruct ind _ _ args => P ind.(inductive_mind) && forallb (all_ind_occ P) args
+  | tCase ci p c brs =>
+      P ci.(ci_ind).(inductive_mind)
+      && forallb (all_ind_occ P) p.(pparams) && forallb (all_ind_occ P) p.(pindices)
+      && all_ind_occ P p.(preturn)
+      && all_ind_occ P c && forallb (fun b => all_ind_occ P b.(bbody)) brs
+  | tProj p _ _ _ c => P p.(proj_ind).(inductive_mind) && all_ind_occ P c
+  | tFix mfix _ => forallb (test_def (all_ind_occ P) (all_ind_occ P)) mfix
+  | tCoFix mfix _ => forallb (test_def (all_ind_occ P) (all_ind_occ P)) mfix
+  | tPrim p => test_prim (all_ind_occ P) p
+  | tUp _ _ A => all_ind_occ P A
+  end.
+
+(** Occurrence of the variables [k..k+n-1] in the computational skeleton
+    of a term: annotations are not inspected, as for [no_ind_occ], so the
+    test is preserved by the translation to Template terms. *)
+Fixpoint noccur_plain (k n : nat) (t : term) : bool :=
+  match t with
+  | tRel i => Nat.ltb i k || Nat.leb (k + n) i
+  | tVar _ | tSort _ | tConst _ _ => true
+  | tEvar ev args => forallb (noccur_plain k n) args
+  | tProd _ _ _ A B => noccur_plain k n A && noccur_plain (S k) n B
+  | tLambda _ _ _ A _ t => noccur_plain k n A && noccur_plain (S k) n t
+  | tLetIn _ _ b B t _ =>
+      noccur_plain k n b && noccur_plain k n B && noccur_plain (S k) n t
+  | tApp _ _ _ _ _ u v => noccur_plain k n u && noccur_plain k n v
+  | tInd _ _ args => forallb (noccur_plain k n) args
+  | tConstruct _ _ _ args => forallb (noccur_plain k n) args
+  | tCase ci p c brs =>
+      (forallb (noccur_plain k n) p.(pparams)
+       && noccur_plain (#|p.(pcontext)| + k) n p.(preturn))
+      && noccur_plain k n c
+      && forallb (fun b => noccur_plain (#|b.(bcontext)| + k) n b.(bbody)) brs
+  | tProj _ _ _ _ c => noccur_plain k n c
+  | tFix mfix _ => forallb (test_def (noccur_plain k n) (noccur_plain (#|mfix| + k) n)) mfix
+  | tCoFix mfix _ => forallb (test_def (noccur_plain k n) (noccur_plain (#|mfix| + k) n)) mfix
+  | tPrim p => test_prim (noccur_plain k n) p
+  | tUp _ _ A => noccur_plain k n A
   end.
 
 Module PCUICTerm <: Term.
@@ -728,6 +780,8 @@ Module PCUICTerm <: Term.
   Definition closedn := closedn.
   Definition noccur_between := noccur_between.
   Definition no_ind_occ := no_ind_occ.
+  Definition all_ind_occ := all_ind_occ.
+  Definition noccur_plain := noccur_plain.
   Definition subst_instance_constr : UnivSubst term := subst_instance.
 End PCUICTerm.
 
@@ -766,9 +820,159 @@ Definition type_of_constructor (mdecl : mutual_inductive_body)
     (cdecl : constructor_body) (c : inductive * nat) (u : Instance.t) :=
   subst_instance u (cstr_type cdecl).
 
+(** ** Well-formedness of a block's variance declaration
+
+    A universe position of a cumulative block declared [Variance.Irrelevant]
+    may be ignored when two fully applied occurrences of the block are
+    compared in the cumulative order ([PCUICNormalVariance]).  That is sound
+    only for levels that, as Rocq's template levels, are determined by the
+    parameters.  Such a level may occur in the parameters [ind_params], in
+    the conclusion sort and arity, and in binder annotation sorts (checked
+    bounds that duplicate the sorts of the types they annotate), but in no
+    sort node and no universe instance of the indices, the constructor
+    arguments and indices, nor the projection types.  [cstr_type] and
+    [cstr_arity] restate the parameters and are not inspected.  The
+    soundness argument is in [Conversion/PCUICTemplateVariance.v]. *)
+Section IrrelevantFree.
+  Context (irr : nat -> bool).
+
+  Definition irr_level (l : Level.t) :=
+    match l with
+    | Level.lvar n => irr n
+    | _ => false
+    end.
+
+  Definition irr_free_universe (u : Universe.t) :=
+    LevelExprSet.for_all (fun e => negb (irr_level (LevelExpr.get_level e))) u.
+
+  Definition irr_free_sort (s : sort) :=
+    match s with
+    | sType u => irr_free_universe u
+    | _ => true
+    end.
+
+  Definition irr_free_instance (u : Instance.t) := forallb irr_free_universe u.
+
+  (** [own] recognises the recursive occurrences of the block being declared
+      (its inductives at the block's own abstract instance), which may carry
+      its levels.  The check reads exactly the data a Rocq term also has:
+      sort nodes and universe instances, but neither the stored annotation
+      sorts nor the stored annotation types ([tApp]'s domain and codomain,
+      [tLambda]'s codomain, [tLetIn]'s body type), the motive sort of a
+      [tCase], nor the instance and parameters of a [tProj]: these are
+      checked bounds that duplicate data read elsewhere. *)
+  Context (own : inductive -> Instance.t -> bool).
+
+  Fixpoint irr_free (t : term) : bool :=
+    match t with
+    | tSort s => irr_free_sort s
+    | tInd i u args => (own i u || irr_free_instance u) && forallb irr_free args
+    | tConstruct _ _ u args => irr_free_instance u && forallb irr_free args
+    | tConst _ u => irr_free_instance u
+    | tEvar _ args => forallb irr_free args
+    | tProd _ _ _ A B => irr_free A && irr_free B
+    | tLambda _ _ _ A _ t => irr_free A && irr_free t
+    | tApp _ _ _ _ _ f u => irr_free f && irr_free u
+    | tLetIn _ _ b ty u _ => irr_free b && irr_free ty && irr_free u
+    | tCase _ p c brs =>
+        irr_free_instance p.(puinst) && forallb irr_free p.(pparams)
+        && forallb irr_free p.(pindices) && irr_free p.(preturn) && irr_free c
+        && forallb (fun br => irr_free br.(bbody)) brs
+    | tProj _ _ _ _ c => irr_free c
+    | tUp _ _ A => irr_free A
+    | tFix mfix _ | tCoFix mfix _ =>
+        forallb (fun d => irr_free d.(dtype) && irr_free d.(dbody)) mfix
+    | tPrim p => test_primu irr_free_universe irr_free p
+    | _ => true
+    end.
+
+  Definition irr_free_decl (d : context_decl) :=
+    irr_free d.(decl_type) && option_default irr_free d.(decl_body) true.
+
+  Definition irr_free_context (Γ : context) := forallb irr_free_decl Γ.
+End IrrelevantFree.
+
+Definition irrelevant_positions (v : list Variance.t) (n : nat) : bool :=
+  match nth_error v n with
+  | Some Variance.Irrelevant => true
+  | _ => false
+  end.
+
+(** No occurrence is a recursive one. *)
+Definition no_own : inductive -> Instance.t -> bool := fun _ _ => false.
+
+(** The recursive occurrences of the block [kn] with [ninds] bodies at
+    instance [u], as Template's [abstract_inductive_block] recognises them. *)
+Definition own_occurrence (kn : kername) (ninds : nat) (u : Instance.t) (i : inductive) (ui : Instance.t) : bool :=
+  eqb i.(inductive_mind) kn && Nat.ltb i.(inductive_ind) ninds && eqb ui u.
+
+(** The constructors' arguments and indices may mention the block itself at
+    its own instance; the projection types are checked as they are.  The
+    block's parameter and index TYPES, like its sort, may mention the
+    irrelevant levels: a fully applied occurrence supplies the parameters and
+    indices, whose own types then pin those levels, exactly as in Rocq's
+    template polymorphism.  What must not mention them is the data an
+    inhabitant stores or exposes. *)
+Definition irrelevant_variance_ok_body (irr : nat -> bool) (own : inductive -> Instance.t -> bool)
+    (idecl : one_inductive_body) :=
+  forallb (fun c => irr_free_context irr own c.(cstr_args)
+                   && forallb (irr_free irr own) c.(cstr_indices)) idecl.(ind_ctors)
+  && forallb (fun p => irr_free irr no_own p.(proj_type)) idecl.(ind_projs).
+
+(** The well-formedness condition on the variance declaration of the block
+    [kn]. *)
+Definition irrelevant_variance_ok (kn : kername) (mdecl : mutual_inductive_body) : bool :=
+  match mdecl.(ind_variance) with
+  | None => true
+  | Some v =>
+    forallb (irrelevant_variance_ok_body (irrelevant_positions v)
+      (own_occurrence kn #|mdecl.(ind_bodies)|
+        (Instance.of_level_instance (abstract_instance mdecl.(ind_universes)))))
+      mdecl.(ind_bodies)
+  end.
+
+(** The variance list, when present, has one entry per level of a
+    universe-polymorphic block. *)
+Definition variance_universes_ok (mdecl : mutual_inductive_body) : bool :=
+  match mdecl.(ind_variance), mdecl.(ind_universes) with
+  | None, _ => true
+  | Some v, Polymorphic_ctx (names, _) => #|v| =? #|names|
+  | Some _, Monomorphic_ctx => false
+  end.
+
+(** The variance condition of [on_inductive] ([onVariance]). *)
+Definition pcuic_inductive_variance_ok (kn : kername) (mdecl : mutual_inductive_body) : bool :=
+  variance_universes_ok mdecl && irrelevant_variance_ok kn mdecl.
+
+Lemma irrelevant_variance_ok_arities_bodies irr own l :
+  forallb (fun b => irrelevant_variance_ok_body irr own (arities_body b)) l = true.
+Proof. by elim: l => //= b l ->. Qed.
+
+(** At a declaration's arities stage only the shape of the variance list is
+    constrained. *)
+Lemma pcuic_inductive_variance_ok_arities kn mdecl :
+  pcuic_inductive_variance_ok kn (arities_decl mdecl) = variance_universes_ok mdecl.
+Proof.
+  rw /pcuic_inductive_variance_ok /variance_universes_ok /irrelevant_variance_ok /arities_decl /=.
+  case: (ind_variance mdecl) => [v|]; rw ?forallb_map ?irrelevant_variance_ok_arities_bodies;
+    now rw ?andb_true_r.
+Qed.
+
+Lemma pcuic_inductive_variance_ok_arities_decl kn mdecl :
+  pcuic_inductive_variance_ok kn mdecl = true ->
+  pcuic_inductive_variance_ok kn (arities_decl mdecl) = true.
+Proof.
+  rw pcuic_inductive_variance_ok_arities /pcuic_inductive_variance_ok.
+  now move/andP => [].
+Qed.
+
+
+
 Module PCUICTermUtils <: TermUtils PCUICTerm PCUICEnvironment.
 
 Definition destArity := destArity.
+Definition inductive_variance_ok := pcuic_inductive_variance_ok.
+Definition inductive_variance_ok_arities_decl := pcuic_inductive_variance_ok_arities_decl.
 
 End PCUICTermUtils.
 

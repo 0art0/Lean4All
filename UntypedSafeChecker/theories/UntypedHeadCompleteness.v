@@ -22,20 +22,18 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormal
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import PCUICConversionCongruence PCUICNormalizationCompleteness TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts
   TemplateConversionFoundations TemplateConversionAgreements
-  TemplateConversionHeadRanks TemplateConversionSimulations PartialFixpoint PartialFixpointGraph
+  TemplateConversionHeadRanks TemplateConversionSimulations PartialFixpoint
   PCUICCertifiedComparisonOrder.
 From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConversionGraph UntypedRecordSoundness
   UntypedConversionSoundness UntypedConversionStepSoundness UntypedCompleteness UntypedCompletenessSteps.
 From Partial Require Import Util Partial PFix.
 From Equations.Prop Require Import DepElim.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 Import TemplateConversionAgreements.TemplateConversionRecordTelescope.
 Import TemplateConversionSyntactic.
 From MetaRocq.PCUIC Require PCUICConversionChain PCUICAnnotatedTypingUnique.
 From MetaRocq.PCUIC.Conversion Require PCUICChainCollapse PCUICErasureNormalDeterminism PCUICRaiseJoin PCUICArityRaise.
-From MetaRocq.SafeChecker Require PCUICSafeConversionElChains PCUICNestedPositivityNormalizationOrder
-  TemplateConversionVerdicts TemplateConversionSplitTypes.
+From MetaRocq.SafeChecker Require PCUICSafeConversionElChains PCUICNestedPositivityNormalization TemplateConversionVerdicts TemplateConversionSplitTypes.
 Import PCUICAnnotatedTypingUnique.
 Set Default Goal Selector "!".
 Module C := TypingCertificates.
@@ -56,7 +54,7 @@ Ltac refute_prim_type_node :=
   end.
 
 Section Heads.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
+Context {cf : checker_flags} {gc : GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
   {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
@@ -67,7 +65,7 @@ Local Abbreviation body := (Untyped.step declarations universes).
 Local Abbreviation exec := (orec_returns body).
 Local Abbreviation not_up := PCUICErasureNormalDeterminism.not_up.
 Local Abbreviation is_prod := PCUICChainCollapse.is_prod.
-Local Abbreviation nf_core_size := PCUICNestedPositivityNormalizationOrder.nf_core_size.
+Local Abbreviation nf_core_size := PCUICNestedPositivityNormalization.nf_core_size.
 
 (** The data of a head comparison: the two heads, their certificates, the
     induction hypothesis on the left certificate, and the typings. *)
@@ -254,8 +252,8 @@ Proof.
  rewrite (core_not_up _ nu) in e1. subst t A B.
  destruct (template_trans_product_inv _ _ _ _ eu) as (sa' & sb' & C' & D' & [[e1 e2] e3]).
  rewrite (core_not_up _ nu') in e1. subst u A' B'.
- destruct (inversion_tProd (wfΣ := wfΣ) left) as [domain codomain].
- destruct (inversion_tProd (wfΣ := wfΣ) right) as [domain' codomain'].
+ destruct (inversion_tProd left) as [domain codomain].
+ destruct (inversion_tProd right) as [domain' codomain'].
  pose proof (typedC := conv_boundary_vass_typ domain).
  pose proof (typedC' := conv_boundary_vass_typ domain').
  pose proof (prodL := type_Prod _ _ _ _ _ _ _ domain codomain).
@@ -289,7 +287,7 @@ Proof.
      (normal_ctx_bridge_refl (typing_wf_local typedC)) certT2 certC' (cumul_Refl _ _ _ _ _ _ typedC))) end.
  match type of ih with forall child, task_size child < ?bound -> _ =>
    assert (smallerC : task_size (utask_values Γ C C' (tSort sa) (tSort sa') (Sort.super sa) (Sort.super sa') _ _ certC) < bound) end.
- { cbn [task_size PCUICNestedPositivityNormalizationOrder.nf_core_size] in *. lia. }
+ { cbn [task_size PCUICNestedPositivityNormalization.nf_core_size] in *. lia. }
  destruct (ih _ smallerC typedC typedC' sortC sortC' (inr (sa; sa'; (eq_refl, eq_refl))))
    as [answerC [graphC [soundC completeC]]].
  destruct answerC.
@@ -314,7 +312,7 @@ Proof.
      (normal_ctx_bridge_refl (typing_wf_local codomain)) certT3 certD' (cumul_Refl _ _ _ _ _ _ codomain))) end.
  match type of ih with forall child, task_size child < ?bound -> _ =>
    assert (smallerD : task_size (utask_values (Γ ,, vass na sa C) D D' (tSort sb) (tSort sb') (Sort.super sb) (Sort.super sb') _ _ certD) < bound) end.
- { cbn [task_size PCUICNestedPositivityNormalizationOrder.nf_core_size] in *. lia. }
+ { cbn [task_size PCUICNestedPositivityNormalization.nf_core_size] in *. lia. }
  destruct (ih _ smallerD codomain codomain'C sortD sortD' (inr (sb; sb'; (eq_refl, eq_refl))))
    as [answerD [graphD [_ completeD]]].
  exists answerD. split.
@@ -361,7 +359,7 @@ Lemma eta_complete_at i na sa sb C D sp na0 sa0 C0
 Proof.
  destruct i as [Γ t u A A2 s s' n n' AT AU nA nA' certT certU t0 cert0 red stop stop' ih left right sorted sorted' comparable sprop nu nu'];
    cbn [hi_Γ hi_t hi_u hi_A] in *.
- destruct (inversion_tProd (wfΣ := wfΣ) product) as [domain codomain].
+ destruct (inversion_tProd product) as [domain codomain].
  (* The children are typed at the codomain. *)
  pose proof (etaL := eta_body_conversion wfΣ hInj hNorm Γ na sa sb C D sp t product leftP).
  pose proof (etaR := eta_body_conversion wfΣ hInj hNorm Γ na sa sb C D sp u product rightP).
@@ -414,7 +412,7 @@ Proof.
    (terms _ (Nat.lt_succ_diag_r _) _ _ _ _ _ _ _ _ _ _ _ _ bridge0 certApp certB etaL)).
  match type of ih with forall child, task_size child < ?bound -> _ =>
    assert (smaller : task_size (utask_values (Γ ,, vass na0 sa0 C0) _ (eta_body na sa sb C D u) D D sb sb m mD certB) < bound) end.
- { cbn [task_size]. rewrite sizes. cbn [PCUICNestedPositivityNormalizationOrder.nf_core_size] in *. lia. }
+ { cbn [task_size]. rewrite sizes. cbn [PCUICNestedPositivityNormalization.nf_core_size] in *. lia. }
  destruct (ih _ smaller bodyL0 bodyR0 codomain0 codomain0 (inl (PCUICConversionChain.chain_nil _ _ _))) as [answer [graph [_ complete]]].
  exists answer. split; [exact (exec_conv _ _ _ _ graph)|].
  intros [converted]. apply complete. left.
@@ -434,7 +432,7 @@ Lemma eta_complete i na sa sb C D sp
      (trans (eta_body na sa sb C D i.(hi_t))) (trans (eta_body na sa sb C D i.(hi_u)))) (Some answer) /\
    (∥ cumulSpec0 typing Σ i.(hi_Γ) Conv i.(hi_t) i.(hi_u) i.(hi_A) ∥ -> answer = true).
 Proof.
- destruct (inversion_tProd (wfΣ := wfΣ) product) as [_ codomain].
+ destruct (inversion_tProd product) as [_ codomain].
  exact (eta_complete_at i na sa sb C D sp na sa C (typing_wf_local codomain)
    (PCUICConversionChain.chain_nil _ _ _) product leftP rightP).
 Qed.
@@ -557,14 +555,14 @@ Proof.
        exact (sorted_not_at_product _ _ _ _ _ _ _ _ _
          (type_Sort Σ _ _ (typing_wf_local hP) (typing_sort_wf wfΣ hP)) hP hS) end.
    + match goal with hP : typing _ _ (tProd _ _ _ _ _) (tProd _ _ _ _ _), hS : typing _ _ (tProd _ _ _ _ _) (tSort _) |- _ =>
-       destruct (inversion_tProd (wfΣ := wfΣ) hP) as [dom cod];
+       destruct (inversion_tProd hP) as [dom cod];
        exact (sorted_not_at_product _ _ _ _ _ _ _ _ _ (type_Prod Σ _ _ _ _ _ _ dom cod) hP hS) end.
  - (* a record value *)
    destruct tx; try (split; reflexivity); exfalso.
    + match goal with hI : typing _ _ (tSort _) (tInd _ _ _) |- _ =>
        exact (sorted_not_at_ind _ _ _ _ _ _ (type_Sort Σ _ _ (typing_wf_local hI) (typing_sort_wf wfΣ hI)) hI) end.
    + match goal with hI : typing _ _ (tProd _ _ _ _ _) (tInd _ _ _) |- _ =>
-       destruct (inversion_tProd (wfΣ := wfΣ) hI) as [dom cod];
+       destruct (inversion_tProd hI) as [dom cod];
        exact (sorted_not_at_ind _ _ _ _ _ _ (type_Prod Σ _ _ _ _ _ _ dom cod) hI) end.
  - match goal with |- _ = shape_sort (mkApps ?f ?args) /\ _ =>
      destruct (shape_mkApps f args eq_refl eq_refl) as [hs hp]; rewrite hs, hp; split; reflexivity end.
@@ -679,7 +677,7 @@ Proof.
    pose proof (leftP := PCUICChainCollapse.chain_retype wfΣ chA left).
    destruct (PCUICArityRaise.chain_target_sorted_any wfΣ chA _ sorted) as [sP product].
    pose proof (rightP := comparable_product wfΣ hInj hNorm Γ na' sa' sb' D' B A _ sP t u product leftP left right comparable).
-   destruct (inversion_tProd (wfΣ := wfΣ) sortedHc) as [_ codomainH].
+   destruct (inversion_tProd sortedHc) as [_ codomainH].
    destruct (eta_complete_at i na' sa' sb' D' B sP na sa C (typing_wf_local codomainH)
      (PCUICConversionChain.chain_sym chCD) product leftP rightP) as [answer [graph correct]].
    exists answer. split; [|exact correct].
@@ -732,7 +730,7 @@ Proof.
  match goal with d : AstUtils.decompose_app _ = (Ast.tInd _ ?x, _) |- _ => rename x into inst end.
  destruct (template_trans_inductive_inv wfΣ hInj hNorm sortedHc dec) as [args [eH eargs]].
  rewrite (core_not_up _ nuHc) in eH. subst Hc.
- destruct (inversion_tInd (wfΣ := wfΣ) sortedHc) as [mdecl [idecl [_ [declared _]]]].
+ destruct (inversion_tInd sortedHc) as [mdecl [idecl [_ [declared _]]]].
  pose proof (lookup := declared_minductive_to_gen (wfΣ := wfΣ) (proj1 declared)).
  destruct (template_inductive_translated _ _ ind mdecl idecl translated lookup (proj2 declared))
    as [rmd [rid [[block one] found]]].

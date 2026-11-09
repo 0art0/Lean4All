@@ -11,19 +11,19 @@ From MetaRocq.PCUIC Require PCUICAst PCUICAstUtils PCUICTyping PCUICCumulativity
 From MetaRocq.PCUIC.Conversion Require PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalSound PCUICNormalComplete PCUICComputationalNormalSound PCUICAlphaCase PCUICDeepNormal PCUICComputationalNormalCertification.
 From MetaRocq.Template Require Ast AstUtils TemplateBasicAst.
 From MetaRocq.TemplatePCUIC Require PCUICToTemplate.
-From MetaRocq.SafeChecker Require TemplateConversion TemplateConversionFoundations TemplateConversionSimulations TemplateMetadataCompleteness.
+From MetaRocq.SafeChecker Require TemplateConversion TemplateConversionFoundations TemplateConversionSimulations TemplateCheckCompleteness.
 From Stdlib Require ssreflect ssrbool Lia.
 From Equations Require Equations.
 
 (** * [TemplateConversionWorkerPositive] *)
-From MetaRocq.SafeChecker Require TemplateElaborationCompleteness PCUICConversionCongruence TemplateConversionAgreements.
+From MetaRocq.SafeChecker Require TemplateCheckCompleteness PCUICConversionCongruence TemplateConversionAgreements.
 Module TemplateConversionWorkerPositive.
 
 End TemplateConversionWorkerPositive.
 
 From MetaRocq.PCUIC.Conversion Require PCUICNormalComparisonInduction.
+From MetaRocq.SafeChecker Require TemplateCheckCompleteness TemplateBidirectional PCUICSafeConversionComplete.
 From MetaRocq.PCUIC Require PCUICConversionChain.
-From MetaRocq.SafeChecker Require TemplateFixpointCompleteness TemplateBidirectional PCUICSafeConversionComplete.
 
 (** * [TemplateConversionPositiveHeadAgreement] *)
 From MetaRocq.PCUIC Require PCUICLiftSubst PCUICSubstCongr.
@@ -69,7 +69,7 @@ Import PCUICAst PCUICAstUtils PCUICTyping PCUICCumulativitySpec PCUICAnnotatedCu
 Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalSound PCUICNormalComplete PCUICComputationalNormalSound PCUICAlphaCase PCUICDeepNormal PCUICComputationalNormalCertification.
 
 Import PCUICToTemplate.
-Import TemplateConversion TemplateConversionFoundations.TemplateConversionTranslation TemplateConversionFoundations.TemplateConversionContexts TemplateConversionFoundations.TemplateConversionInference TemplateConversionFoundations.TemplateConversionInferenceSoundness TemplateConversionSimulations.TemplateConversionTelescope TemplateConversionSimulations.TemplateConversionGlobalSoundness TemplateConversionFoundations.TemplateConversionEnvironment TemplateConversionFoundations.TemplateConversionCase TemplateConversionSimulations.TemplateConversionProjection TemplateConversionSimulations.TemplateConversionSpine TemplateConversionSimulations.TemplateConversionSyntactic TemplateMetadataCompleteness TemplateConversionFoundations.TemplateConversionVariables TemplateConversionFoundations.TemplateConversionBlock TemplateConversionFoundations.TemplateConversionHeadReduction.
+Import TemplateConversion TemplateConversionFoundations.TemplateConversionTranslation TemplateConversionFoundations.TemplateConversionContexts TemplateConversionFoundations.TemplateConversionInference TemplateConversionFoundations.TemplateConversionInferenceSoundness TemplateConversionSimulations.TemplateConversionTelescope TemplateConversionSimulations.TemplateConversionGlobalSoundness TemplateConversionFoundations.TemplateConversionEnvironment TemplateConversionFoundations.TemplateConversionCase TemplateConversionSimulations.TemplateConversionProjection TemplateConversionSimulations.TemplateConversionSpine TemplateConversionSimulations.TemplateConversionSyntactic TemplateCheckCompleteness TemplateConversionFoundations.TemplateConversionVariables TemplateConversionFoundations.TemplateConversionBlock TemplateConversionFoundations.TemplateConversionHeadReduction.
 Import ssreflect ssrbool Lia.
 Import Equations.
 Set Default Goal Selector "!".
@@ -127,13 +127,13 @@ Module TemplateConversionWhnfProjection.
 End TemplateConversionWhnfProjection.
 
 (** * [TemplateConversionLocalModel] *)
-From MetaRocq.SafeChecker Require TemplateConversionPartial PartialFixpointGraph.
+From MetaRocq.SafeChecker Require TemplateConversionPartial PartialFixpoint.
 From Partial Require Util Partial PFix.
 Module TemplateConversionLocalModel.
 Arguments existT {A P}.
 (** Local evaluator semantics. These rules describe finite executions and
     partial results; they make no assumption of termination. *)
-Import TemplateConversion TemplateConversionPartial PartialFixpointGraph.
+Import TemplateConversion TemplateConversionPartial PartialFixpoint.
 
 Import Util Partial PFix.
 Import ssreflect.
@@ -228,7 +228,7 @@ Import PCUICAst PCUICAstUtils PCUICInduction PCUICTyping PCUICCumulativitySpec P
 Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalSound PCUICComputationalNormalSound PCUICNormalComplete.
 
 Import PCUICToTemplate.
-Import TemplateConversion TemplateConversionFoundations.TemplateConversionTranslation TemplateConversionSimulations.TemplateConversionReduction TemplateConversionSimulations.TemplateConversionSpine TemplateConversionSimulations.TemplateConversionBinders TemplateConversionSimulations.TemplateConversionSyntactic TemplateSyntaxEquality TemplateElaborationCompleteness PCUICConversionCongruence.
+Import TemplateConversion TemplateConversionFoundations.TemplateConversionTranslation TemplateConversionSimulations.TemplateConversionReduction TemplateConversionSimulations.TemplateConversionSpine TemplateConversionSimulations.TemplateConversionBinders TemplateConversionSimulations.TemplateConversionSyntactic TemplateSyntaxEquality TemplateCheckCompleteness PCUICConversionCongruence.
 Import Equations.
 Import ssreflect Lia.
 Set Default Goal Selector "!".
@@ -463,7 +463,7 @@ Proof.
    lazymatch x with tPrim _ => fail | _ => exfalso; destruct (trans_literal_inv _ _ (eq_sym e)) as [? ?]; discriminate end end).
  all: try solve [injection heads; intros; subst; reflexivity].
  - injection heads as names doms cods. subst.
-   destruct (inversion_tProd (wfΣ := wfΣ) left) as [dl cl]. destruct (inversion_tProd (wfΣ := wfΣ) right') as [dr cr].
+   destruct (inversion_tProd left) as [dl cl]. destruct (inversion_tProd right') as [dr cr].
    cbn [erase_annotations]. f_equal;
      [exact (IHt1 _ _ _ _ _ doms (unlift_TypUniv dl) (unlift_TypUniv dr))|exact (IHt2 _ _ _ _ _ cods cl cr)].
  - injection heads as names doms bods. subst.
@@ -471,7 +471,7 @@ Proof.
    cbn [erase_annotations]. f_equal;
      [exact (IHt1 _ _ _ _ _ doms (unlift_TypUniv dl) (unlift_TypUniv dr))|exact (IHt3 _ _ _ _ _ bods bl br)].
  - injection heads as names vals doms bods. subst.
-   destruct (inversion_tLetIn (wfΣ := wfΣ) left) as [? [dl [_ bl]]]. destruct (inversion_tLetIn (wfΣ := wfΣ) right') as [? [dr [_ br]]].
+   destruct (inversion_tLetIn left) as [? [dl [_ bl]]]. destruct (inversion_tLetIn right') as [? [dr [_ br]]].
    cbn [erase_annotations]. f_equal;
      [exact (IHt1 _ _ _ _ _ vals (unlift_TermTyp dl) (unlift_TermTyp dr))
      |exact (IHt2 _ _ _ _ _ doms (unlift_TypUniv dl) (unlift_TypUniv dr))
@@ -486,8 +486,8 @@ Proof.
    cbn [trans] in decomposed.
    rw !AstUtils.decompose_app_mkApps in decomposed; try reflexivity.
    injection decomposed as arguments.
-   destruct (inversion_tInd (wfΣ := wfΣ) left) as [? [? [_ [_ [_ wl]]]]].
-   destruct (inversion_tInd (wfΣ := wfΣ) right') as [? [? [_ [_ [_ wr]]]]].
+   destruct (inversion_tInd left) as [? [? [_ [_ [_ wl]]]]].
+   destruct (inversion_tInd right') as [? [? [_ [_ [_ wr]]]]].
    cbn [erase_annotations]. f_equal.
    exact (ea_list_agree _ _ _ _ X (template_context_arguments_typed wl) (template_context_arguments_typed wr) arguments).
  - injection heads as inds indices instances. subst.

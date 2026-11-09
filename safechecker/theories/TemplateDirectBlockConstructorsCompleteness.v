@@ -6,21 +6,17 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec PC
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
   PCUICNormalInjectivity PCUICNormalComparisonInduction.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
-From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionTwoContexts
-  TemplateDirectConversionModel TemplateDirectConstructorCheck TemplateDirectCheck
-  TemplateDirectCheckRecursive TemplateDirectCheckCompleteness
-  TemplateBlockReadback TemplateIndCheck TemplateEnvWalk TemplateBidirectional
-  PCUICConstructorType PCUICTelescopeType.
+From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionTwoContexts TemplateDirectConversionModel TemplateDirectConstructorCheck TemplateDirectCheck TemplateDirectCheckEliminations TemplateDirectCheckCompleteness TemplateBlockReadback TemplateIndCheck TemplateEnvWalk TemplateBidirectional PCUICConstructorType PCUICTelescopeType.
 From Partial Require Import Util Partial.
 From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
-From MetaRocq.SafeChecker Require Import TemplateDirectBlockConstructors TemplateDirectCheckCompleteness TemplateDirectConstructorCheckCompleteness.
+From MetaRocq.SafeChecker Require Import TemplateDirectConstructorCheck TemplateDirectCheckCompleteness TemplateDirectConstructorCheckCompleteness.
 
 Section Completeness.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (settings : direct_complete_settings Σ).
+Context {cf : checker_flags} {gc : GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (settings : direct_complete_settings Σ).
 Local Abbreviation declarations := settings.(direct_complete_declarations).
 Local Abbreviation universes := (template_universes Σ).
 #[local] Instance block_signatures : direct_signature_backend declarations := settings.(direct_complete_signatures).
@@ -52,7 +48,7 @@ Qed.
 End Completeness.
 
 Section ListCompleteness.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (settings : direct_complete_settings Σ).
+Context {cf : checker_flags} {gc : GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (settings : direct_complete_settings Σ).
 Local Abbreviation declarations := settings.(direct_complete_declarations).
 Local Abbreviation universes := (template_universes Σ).
 #[local] Instance list_signatures : direct_signature_backend declarations := settings.(direct_complete_signatures).

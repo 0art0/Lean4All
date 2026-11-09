@@ -16,10 +16,7 @@ From Stdlib Require Import List Bool.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import BasicAst Universes Kernames.
 From MetaRocq.Template Require Import Ast AstUtils.
-From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionCumul
-  TemplateKernelView TemplateDirectDeclarationCheck TemplateDirectEnvCheck TemplateStagedEnvironment
-  TemplateDirectConversionModel TemplateDirectCheckHeads TemplateDirectCheckSpines TemplateDirectCheckCasts
-  TemplateKernelViewExport TemplateExportSupport.
+From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionCumul TemplateKernelView TemplateDirectDeclarationCheck TemplateDirectEnvCheck TemplateStaged TemplateDirectConversionModel TemplateDirectCheck TemplateDirectCheckApplication TemplateDirectCheckEliminations TemplateKernelViewExport TemplateExportSupport.
 From MetaRocq.PCUIC Require PCUICAstUtils.
 Import ListNotations.
 Ltac solve_all := PCUICAstUtils.solve_all.

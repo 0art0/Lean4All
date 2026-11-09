@@ -41,7 +41,7 @@ Definition accnT x := tInd (mkInd accn_kn 0) g_inst [x].
 
 (** [nat] with [O] and [S]. *)
 Definition nat_block :=
-  {| ind_finite := Finite; ind_npars := 0; ind_params := [];
+  {| ind_finite := Finite; ind_npars := 0; ind_npars_rec := 0; ind_params := [];
      ind_bodies :=
        [{| ind_name := "nat"; ind_indices := []; ind_sort := s0;
            ind_type := g_dummy; ind_type_sort := Sort.type1; ind_kelim := Some IntoAny;
@@ -55,7 +55,7 @@ Definition nat_block :=
 (** [le (n : nat) : nat -> Prop] with [le_n : le n n] and
     [le_S m : le n m -> le n (S m)]. *)
 Definition le_block :=
-  {| ind_finite := Finite; ind_npars := 1; ind_params := [vass g_name s0 natT];
+  {| ind_finite := Finite; ind_npars := 1; ind_npars_rec := 1; ind_params := [vass g_name s0 natT];
      ind_bodies :=
        [{| ind_name := "le"; ind_indices := [vass g_name s0 natT]; ind_sort := sProp;
            ind_type := g_dummy; ind_type_sort := Sort.type1; ind_kelim := Some IntoProp;
@@ -74,7 +74,7 @@ Definition accn_argT :=
   tProd g_name s0 sProp natT (tProd g_name sProp sProp (ltT (tRel 0) (tRel 1)) (accnT (tRel 1))).
 
 Definition accn_block :=
-  {| ind_finite := Finite; ind_npars := 1; ind_params := [vass g_name s0 natT];
+  {| ind_finite := Finite; ind_npars := 1; ind_npars_rec := 0; ind_params := [vass g_name s0 natT];
      ind_bodies :=
        [{| ind_name := "AccN"; ind_indices := []; ind_sort := sProp;
            ind_type := g_dummy; ind_type_sort := Sort.type1; ind_kelim := Some IntoAny;
@@ -184,7 +184,7 @@ Definition nu_kn : kername := (MPfile ["AccNExample"], "T").
 Definition nuT n := tInd (mkInd nu_kn 0) g_inst [n].
 
 Definition nu_block :=
-  {| ind_finite := Finite; ind_npars := 1; ind_params := [vass g_name s0 natT];
+  {| ind_finite := Finite; ind_npars := 1; ind_npars_rec := 0; ind_params := [vass g_name s0 natT];
      ind_bodies :=
        [{| ind_name := "T"; ind_indices := []; ind_sort := s0;
            ind_type := g_dummy; ind_type_sort := Sort.type1; ind_kelim := Some IntoAny;
@@ -210,7 +210,7 @@ Definition muA := tInd (mkInd mu_kn 0) g_inst [].
 Definition muB := tInd (mkInd mu_kn 1) g_inst [].
 
 Definition mu_block :=
-  {| ind_finite := Finite; ind_npars := 0; ind_params := [];
+  {| ind_finite := Finite; ind_npars := 0; ind_npars_rec := 0; ind_params := [];
      ind_bodies :=
        [{| ind_name := "A"; ind_indices := []; ind_sort := Sort.type1;
            ind_type := g_dummy; ind_type_sort := Sort.type1; ind_kelim := Some IntoAny;

@@ -167,7 +167,7 @@ Definition block_body (name : string) (ctors : list string) : one_inductive_body
 
 Definition block_mib (name : string) (npars : nat) (ctors : list string) (names : list string) :
     mutual_inductive_body :=
-  {| ind_finite := Finite; ind_npars := npars; ind_params := []; ind_bodies := [block_body name ctors];
+  {| ind_finite := Finite; ind_npars := npars; ind_npars_rec := npars; ind_params := []; ind_bodies := [block_body name ctors];
      ind_universes := poly names; ind_variance := None |}.
 
 Definition block (name : string) (npars : nat) (ctors : list string) (names : list string) : global_decl :=
@@ -309,7 +309,7 @@ Definition bool_ctor (name : string) : constructor_body :=
   {| cstr_name := name; cstr_args := []; cstr_indices := []; cstr_type := tRel 0; cstr_arity := 0 |}.
 
 Definition bool_block (finite : recursivity_kind) : global_decl :=
-  InductiveDecl {| ind_finite := finite; ind_npars := 0; ind_params := [];
+  InductiveDecl {| ind_finite := finite; ind_npars := 0; ind_npars_rec := 0; ind_params := [];
     ind_bodies := [{| ind_name := "Bool"; ind_indices := []; ind_sort := type1; ind_type := tSort type1;
       ind_kelim := IntoAny; ind_ctors := [bool_ctor "Bool.false"; bool_ctor "Bool.true"]; ind_projs := [];
       ind_relevance := Relevant |}];
@@ -365,7 +365,7 @@ Definition xminors (body : xexpr) : xexpr :=
 
 Example back_bool :
   back_ind (benv_of (Σb BiFinite (rec_body good))) be_none (kn Bool 0)
-    (match bool_block BiFinite with InductiveDecl m => m | _ => {| ind_finite := BiFinite; ind_npars := 0;
+    (match bool_block BiFinite with InductiveDecl m => m | _ => {| ind_finite := BiFinite; ind_npars := 0; ind_npars_rec := 0;
        ind_params := []; ind_bodies := []; ind_universes := Monomorphic_ctx; ind_variance := None |} end) =
   Some {| xi_name := Bool; xi_univs := []; xi_type := XSort (LvSucc LvZero); xi_nparams := 0; xi_nindices := 0;
           xi_recursive := false;

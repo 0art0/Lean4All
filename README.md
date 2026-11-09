@@ -97,10 +97,8 @@ use the sibling source directories.
 ## Documentation
 
 - [Lean typing and conversion](docs/lean-typing-theory/README.md): a ten-page PDF with rules and proof sketches, documenting revision `5582ad983`.
-- [DEVELOPMENT-NOTES.md](DEVELOPMENT-NOTES.md): an index of the development notes.
 - [PLAN.md](PLAN.md): proved results and the open assumptions.
 - [TO_REVIEW.md](TO_REVIEW.md): specification choices awaiting review.
-- [SQUASH_PLAN.md](SQUASH_PLAN.md): the route to squashed certificates.
 
 ## Credits
 

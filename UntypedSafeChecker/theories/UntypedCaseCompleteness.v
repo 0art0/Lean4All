@@ -28,7 +28,7 @@ From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateSyntaxEquality TemplateConversion TemplateConversionPartial
   TemplateConversionFoundations TemplateConversionSimulations TemplateConversionAgreements
   TemplateCaseContextTransport
-  PCUICConversionCongruence PartialFixpoint PartialFixpointGraph TemplateElaborationCompleteness.
+  PCUICConversionCongruence PartialFixpoint TemplateCheckCompleteness.
 From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConversionGraph
   UntypedConversionSoundness UntypedConversionStepSoundness UntypedCaseSoundness UntypedCaseAssembly UntypedRecordSoundness
   UntypedLocalSoundness UntypedNeutralSoundness UntypedCompleteness UntypedCompletenessSteps
@@ -37,13 +37,12 @@ From MetaRocq.Template Require Ast AstUtils.
 From Partial Require Import Util Partial PFix.
 From Equations.Prop Require Import DepElim.
 From MetaRocq.UntypedSafeChecker Require UntypedCaseBranchChain.
-From MetaRocq.SafeChecker Require PCUICNestedPositivityNormalizationOrder.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
+From MetaRocq.SafeChecker Require PCUICNestedPositivityNormalization.
 
 Set Default Goal Selector "!".
 
 Module C := TypingCertificates.
-Local Abbreviation nf_core_size := PCUICNestedPositivityNormalizationOrder.nf_core_size.
+Local Abbreviation nf_core_size := PCUICNestedPositivityNormalization.nf_core_size.
 
 (** ** Lifted cases *)
 
@@ -145,7 +144,7 @@ Proof.
     cbn [decl_name vass vdef]; rewrite e, ReflectEq.eqb_refl; exact IHnames.
 Qed.
 
-Lemma ctx_inst_typed {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} Γ xs Δ :
+Lemma ctx_inst_typed {cf : checker_flags} {gc : GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable} {Σ : global_env_ext} Γ xs Δ :
   ctx_inst (typing Σ) Γ xs Δ -> All (fun x => ∑ A, typing Σ Γ x A) xs.
 Proof.
   induction 1.
@@ -155,7 +154,7 @@ Proof.
 Qed.
 
 Section Case.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {Σ : global_env_ext}
+Context {cf : checker_flags} {gc : GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable} {gcc : GuardCheckerCorrect} {Σ : global_env_ext}
  (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}

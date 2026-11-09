@@ -1095,7 +1095,7 @@ Definition build_inductive (st : istate) (env : uenv) (uctx : universes_decl) (m
     Env.ind_sort := s; Env.ind_type := ty; Env.ind_kelim := IntoSProp; Env.ind_ctors := [];
     Env.ind_projs := []; Env.ind_relevance := relevance_of_sort s |} in
   let m := {| Env.ind_finite := if xi_recursive i then Finite else BiFinite;
-    Env.ind_npars := xi_nparams i; Env.ind_params := List.rev params; Env.ind_bodies := [body];
+    Env.ind_npars := xi_nparams i; Env.ind_npars_rec := xi_nparams i; Env.ind_params := List.rev params; Env.ind_bodies := [body];
     Env.ind_universes := uctx; Env.ind_variance := None |} in
   let k := kn (xi_name i) mask in
   let st := add_global st k (Env.InductiveDecl m) in
@@ -1123,7 +1123,7 @@ Definition build_inductive (st : istate) (env : uenv) (uctx : universes_decl) (m
   let body := {| Env.ind_name := Env.ind_name body; Env.ind_indices := Env.ind_indices body;
     Env.ind_sort := Env.ind_sort body; Env.ind_type := Env.ind_type body; Env.ind_kelim := kelim;
     Env.ind_ctors := ctors; Env.ind_projs := projs; Env.ind_relevance := Env.ind_relevance body |} in
-  let st := push st k (Env.InductiveDecl {| Env.ind_finite := Env.ind_finite m; Env.ind_npars := Env.ind_npars m;
+  let st := push st k (Env.InductiveDecl {| Env.ind_finite := Env.ind_finite m; Env.ind_npars := Env.ind_npars m; Env.ind_npars_rec := Env.ind_npars_rec m;
     Env.ind_params := Env.ind_params m; Env.ind_bodies := [body]; Env.ind_universes := Env.ind_universes m;
     Env.ind_variance := Env.ind_variance m |}) in
   mret (fold_left (fun st c => set_done st (KernameSet.add (kn (xk_name c) mask) (st_done st))) (xi_ctors i) st).

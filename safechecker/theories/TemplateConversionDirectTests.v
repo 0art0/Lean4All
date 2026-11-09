@@ -17,7 +17,7 @@ End TemplateConversionParityTests.
 
 (** * [TemplateConversionCoherenceTests] *)
 From MetaRocq.PCUIC Require PCUICCumulativitySpec.
-From MetaRocq.SafeChecker Require TemplateFixpointCompleteness TemplateConversionSimulations.
+From MetaRocq.SafeChecker Require TemplateCheckCompleteness TemplateConversionSimulations.
 From Stdlib Require ssreflect ssrbool.
 Module TemplateConversionCoherenceTests.
 End TemplateConversionCoherenceTests.
@@ -67,7 +67,7 @@ Definition direct_ind_body name s relevance ctors projs : RE.one_inductive_body 
     RE.ind_type := R.tSort s; RE.ind_kelim := IntoAny;
     RE.ind_ctors := ctors; RE.ind_projs := projs; RE.ind_relevance := relevance |}.
 Definition direct_block finite body : RE.mutual_inductive_body :=
- {| RE.ind_finite := finite; RE.ind_npars := 0; RE.ind_params := [];
+ {| RE.ind_finite := finite; RE.ind_npars := 0; RE.ind_npars_rec := 0; RE.ind_params := [];
     RE.ind_bodies := [body]; RE.ind_universes := Monomorphic_ctx; RE.ind_variance := None |}.
 Definition direct_axiom_kn := (MPfile [],"DirectAxiom").
 Definition direct_alias_kn := (MPfile [],"DirectAlias").
@@ -116,7 +116,7 @@ Definition direct_parameterized_body : RE.one_inductive_body :=
     RE.ind_projs := [direct_projection_body "parameterized_field" (R.tRel 1)] |}.
 Definition direct_parameterized_env : RE.global_declarations :=
  (direct_parameterized_record.(inductive_mind), RE.InductiveDecl
-   {| RE.ind_finite := BiFinite; RE.ind_npars := 1;
+   {| RE.ind_finite := BiFinite; RE.ind_npars := 1; RE.ind_npars_rec := 1;
       RE.ind_params := [RE.vass direct_name (R.tSort Sort.type0)];
       RE.ind_bodies := [direct_parameterized_body]; RE.ind_universes := Monomorphic_ctx;
       RE.ind_variance := None |}) :: direct_env.
@@ -127,7 +127,7 @@ Definition direct_parameterized_variant := mkInd (MPfile [],"DirectParameterized
 Definition direct_parameterized_variant_type A := R.mkApps (R.tInd direct_parameterized_variant []) [A].
 Definition direct_parameterized_case_env : RE.global_declarations :=
  (direct_parameterized_variant.(inductive_mind), RE.InductiveDecl
-   {| RE.ind_finite := Finite; RE.ind_npars := 1;
+   {| RE.ind_finite := Finite; RE.ind_npars := 1; RE.ind_npars_rec := 1;
       RE.ind_params := [RE.vass direct_name (R.tSort Sort.type0)];
       RE.ind_bodies :=
        [{| RE.ind_name := "Variant"; RE.ind_indices := []; RE.ind_sort := Sort.type0;
@@ -142,7 +142,7 @@ End TemplateConversionTests.
 (** * [TemplateConversionTypedTests] *)
 From MetaRocq.PCUIC Require PCUICWfUniverses PCUICAnnotatedCumulTyping PCUICAnnotatedSpine.
 From MetaRocq.PCUIC.Conversion Require PCUICComputationalNormalComparison.
-From MetaRocq.SafeChecker Require TemplateConversionFoundations TemplateMetadataCompleteness TemplateBidirectional TemplateSyntaxEquality.
+From MetaRocq.SafeChecker Require TemplateConversionFoundations TemplateCheckCompleteness TemplateBidirectional TemplateSyntaxEquality.
 From Stdlib Require Lia.
 Module TemplateConversionTypedTests.
 Arguments existT [A]%_type_scope P%_function_scope x _.
@@ -153,7 +153,7 @@ Import config BasicAst Universes.
 Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICWfUniverses PCUICAnnotatedCumulTyping PCUICAnnotatedSpine.
 Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction PCUICComputationalNormalComparison.
 Import PCUICToTemplate.
-Import PCUICSafeConversionComplete TemplateConversion TemplateConversionFoundations.TemplateConversionCorrectness TemplateConversionFoundations.TemplateConversionVariables TemplateConversionFoundations.TemplateConversionInference TemplateConversionFoundations.TemplateConversionInferenceSoundness TemplateConversionSimulations.TemplateConversionReduction TemplateConversionFoundations.TemplateConversionHeadReduction TemplateConversionFoundations.TemplateConversionComparison TemplateMetadataCompleteness TemplateConversionSimulations.TemplateConversionSyntactic TemplateFixpointCompleteness TemplateBidirectional TemplateSyntaxEquality.
+Import PCUICSafeConversionComplete TemplateConversion TemplateConversionFoundations.TemplateConversionCorrectness TemplateConversionFoundations.TemplateConversionVariables TemplateConversionFoundations.TemplateConversionInference TemplateConversionFoundations.TemplateConversionInferenceSoundness TemplateConversionSimulations.TemplateConversionReduction TemplateConversionFoundations.TemplateConversionHeadReduction TemplateConversionFoundations.TemplateConversionComparison TemplateConversionSimulations.TemplateConversionSyntactic TemplateCheckCompleteness TemplateBidirectional TemplateSyntaxEquality.
 Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.

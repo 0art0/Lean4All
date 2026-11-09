@@ -36,7 +36,7 @@ Example function_eta :
 Proof. apply untyped_graph_value. solve_partial_graph. Qed.
 
 (** * Record eta, through the projection fixtures of the direct checker. *)
-From MetaRocq.SafeChecker Require Import TemplateDirectCheckHeadTests TemplateDirectCheckProjectionTests.
+From MetaRocq.SafeChecker Require Import TemplateDirectCheckTests.
 Local Open Scope string_scope.
 
 Definition run_in Σ Γ t u :=

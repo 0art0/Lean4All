@@ -1,5 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
-From MetaRocq.SafeChecker Require Import PCUICEqualityDec.
+From MetaRocq.SafeChecker Require Import PCUICIndProjCheck.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalComparisonInduction.
 (** * Predicate and branch context transport shared by direct checkers *)
 From MetaRocq.Utils Require Import utils.
@@ -13,8 +13,7 @@ From MetaRocq.PCUIC.Typing Require Import PCUICRenameTyp PCUICContextConversionT
 From MetaRocq.PCUIC Require Import PCUICCaseInstantiation PCUICSubslet PCUICSubstitution.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
 From MetaRocq.SafeChecker Require Import PCUICCaseParameters PCUICSafeConversionView TemplateBidirectional TemplateAnnotationSearch
-  TemplateCaseTyping TemplateAnnotationCompleteness TemplateMetadataCompleteness TemplateElaborationCompleteness
-   TemplateGlobalApplicationCompleteness.
+  TemplateCaseTyping TemplateCheckCompleteness.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.Template Require Ast.
 From Equations Require Import Equations.
@@ -23,12 +22,11 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 
-From MetaRocq.SafeChecker Require Export TemplateCaseCompleteness.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
+From MetaRocq.SafeChecker Require Export TemplateCheckCompleteness.
 From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 
 
-Lemma predicate_context_conversion_from_spines {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
+Lemma predicate_context_conversion_from_spines {cf : checker_flags} {gc : GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) {Γ ci md id p p'}
     (declared : declared_inductive Σ ci.(ci_ind) md id)
     (pred : wf_predicate md id p) (pred' : wf_predicate md id p')
@@ -68,7 +66,7 @@ Proof.
     count count' sub sub' compared parameters cache cache' hw hw').
 Qed.
 Section PredicateTransport.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
+Context {cf : checker_flags} {gc : GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 
 (** Branch-context transport needs only the constructor declaration and the

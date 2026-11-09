@@ -263,7 +263,7 @@ Definition prod_binder {Γ na sA sB A B T}
     ∥ lift_typing typing Σ Γ (j_vass_s na A sA) ∥.
 Proof.
   destruct wfΣ as [w]. destruct ht as [h].
-  exact (sq (inversion_tProd (wfΣ := w) h).1).
+  exact (sq (inversion_tProd h).1).
 Qed.
 
 Definition prod_domain {Γ na sA sB A B T}
@@ -271,7 +271,7 @@ Definition prod_domain {Γ na sA sB A B T}
     ∥ typing Σ Γ A (tSort sA) ∥.
 Proof.
   destruct wfΣ as [w]. destruct ht as [h].
-  exact (sq (conv_boundary_vass_typ (inversion_tProd (wfΣ := w) h).1)).
+  exact (sq (conv_boundary_vass_typ (inversion_tProd h).1)).
 Qed.
 
 Definition prod_codomain {Γ na sA sB A B T}
@@ -279,7 +279,7 @@ Definition prod_codomain {Γ na sA sB A B T}
     ∥ typing Σ (Γ ,, vass na sA A) B (tSort sB) ∥.
 Proof.
   destruct wfΣ as [w]. destruct ht as [h].
-  exact (sq (inversion_tProd (wfΣ := w) h).2).
+  exact (sq (inversion_tProd h).2).
 Qed.
 
 Definition prod_right_domain {Γ na' sA' sB' A' B' T sA}
@@ -314,7 +314,7 @@ Definition prod_conversion {Γ na na' sA sA' sB sB' A A' B B' T}
 Proof.
   destruct wfΣ as [w]. destruct ht as [h].
   destruct domains as [cA]. destruct codomains as [cB].
-  pose proof (inv := inversion_tProd (wfΣ := w) h).
+  pose proof (inv := inversion_tProd h).
   apply sq. eapply (conv_retarget (wfΣ := w)); [|exact h].
   eapply cumul_Prod; try eassumption.
   exact inv.1.
@@ -335,8 +335,8 @@ Proof.
   assert (components : ∥ PCUICConversionChain.Chain Σ Γ A A' ×
     PCUICConversionChain.Chain Σ (Γ ,, vass na sA A) B B' ∥).
   { destruct wfΣ as [w], hInj as [injective], ht as [ht], hu as [hu], converted as [converted].
-    pose proof (left := inversion_tProd (wfΣ := w) ht).
-    pose proof (right := inversion_tProd (wfΣ := w) hu).
+    pose proof (left := inversion_tProd ht).
+    pose proof (right := inversion_tProd hu).
     pose proof (principal := type_Prod Σ Γ na A B sA sB left.1 left.2).
     pose proof (principal' := type_Prod Σ Γ na' A' B' sA' sB' right.1 right.2).
     pose proof (parts := property1_product_injective injective Γ na na' sA sA' sB sB'
@@ -748,7 +748,7 @@ Definition letin_node_data {Γ na sB b B t T U}
     ∥ (typing Σ Γ b B) × (typing Σ Γ B (tSort sB)) ∥.
 Proof.
   destruct wfΣ as [w]. destruct ht as [h].
-  destruct (inversion_tLetIn (wfΣ := w) h) as (sT & hj & hT & htt).
+  destruct (inversion_tLetIn h) as (sT & hj & hT & htt).
   exact (sq (unlift_TermTyp hj, judge_type_sorting hj)).
 Qed.
 
@@ -805,7 +805,7 @@ Proof.
   destruct (letin_right_type_typing esort hu) as [hB'].
   destruct ht as [h]. destruct hu as [h'].
   destruct defs as [cb]. destruct types as [cB].
-  destruct (inversion_tLetIn (wfΣ := w) h) as (sT & hj & hT & htt).
+  destruct (inversion_tLetIn h) as (sT & hj & hT & htt).
   apply sq. eapply (conv_retarget (wfΣ := w)); [|exact h].
   subst sB'.
   eapply cumul_LetIn;
@@ -3789,7 +3789,7 @@ Definition eta_codomain {Γ na sA sB A B s}
     ∥ typing Σ (Γ ,, vass na sA A) B (tSort sB) ∥.
 Proof.
   destruct wfΣ as [w]. destruct hT as [h].
-  exact (sq (inversion_tProd (wfΣ := w) h).2).
+  exact (sq (inversion_tProd h).2).
 Qed.
 
 (** The expansion's typing is the existing one from the normalizer's eta case:
@@ -3893,7 +3893,7 @@ Definition eta_fun_conversion {Γ na sA sB A B t u s}
 Proof.
   destruct wfΣ as [w]. destruct hT as [hT0]. destruct ht as [ht0].
   destruct hu as [hu0]. destruct bodies as [c].
-  pose proof (inv := inversion_tProd (wfΣ := w) hT0).
+  pose proof (inv := inversion_tProd hT0).
   apply sq. eapply cumul_η_fun; [exact inv.1|exact inv.2|exact ht0|exact hu0|exact c].
 Qed.
 

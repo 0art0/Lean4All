@@ -7,24 +7,19 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
   PCUICNormalInjectivity PCUICNormalComparisonInduction PCUICUnivSubstitutionConv.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
-From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionTwoContexts
-  TemplateDirectConversionModel TemplateDirectConstructorCheck TemplateDirectCheck
-  TemplateDirectCheckRecursive TemplateStagedEnvironment TemplateStagedConversion
-  PCUICConstructorType PCUICTelescopeType TemplateStagedDirectCheck
-  TemplateDirectCheckAcceptance TemplateEnvWalk TemplateBidirectional.
+From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionTwoContexts TemplateDirectConversionModel TemplateDirectConstructorCheck TemplateDirectCheck TemplateDirectCheckEliminations TemplateStaged PCUICConstructorType PCUICTelescopeType TemplateDirectCheckCompleteness TemplateEnvWalk TemplateBidirectional.
 From Partial Require Import Util Partial.
 From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.SafeChecker Require TemplateStagedDirectCheckCompleteness.
-From MetaRocq.SafeChecker Require Import TemplateDirectCheckAcceptanceHelpers.
+From MetaRocq.SafeChecker Require Import TemplateDirectCheckCompleteness.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
-From MetaRocq.SafeChecker Require Import TemplateStagedConstructorCheck TemplateDirectCheckCompleteness
-  TemplateDirectConstructorCheckCompleteness TemplateStagedDirectCheckCompleteness.
+From MetaRocq.SafeChecker Require Import TemplateDirectConstructorCheck TemplateDirectCheckCompleteness TemplateDirectConstructorCheckCompleteness TemplateStagedDirectCheckCompleteness.
 
 Section Completeness.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) {hretroW : RetroknowledgeWellformed Σ}
+Context {cf : checker_flags} {gc : GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) {hretroW : RetroknowledgeWellformed Σ}
   (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ) ds
   (translated : staged_declarations_translation Σ.1.(PCUICEnvironment.declarations) ds)

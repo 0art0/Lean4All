@@ -27,7 +27,7 @@ From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateSyntaxEquality TemplateConversion TemplateConversionPartial
   TemplateConversionFoundations TemplateConversionSimulations TemplateConversionAgreements
   TemplateCaseContextTransport
-  PCUICConversionCongruence PartialFixpoint PartialFixpointGraph TemplateElaborationCompleteness.
+  PCUICConversionCongruence PartialFixpoint TemplateCheckCompleteness.
 From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConversionGraph
   UntypedConversionSoundness UntypedConversionStepSoundness UntypedCaseSoundness UntypedCaseAssembly UntypedRecordSoundness
   UntypedLocalSoundness UntypedNeutralSoundness UntypedCompleteness UntypedCompletenessSteps
@@ -38,15 +38,14 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalValueInjectivity PCUICNormalStructuralComplete.
 From Partial Require Import Util Partial PFix.
 From Equations.Prop Require Import DepElim.
-From MetaRocq.SafeChecker Require PCUICNestedPositivityNormalizationOrder TemplateRecursiveWellformed.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
+From MetaRocq.SafeChecker Require PCUICNestedPositivityNormalization TemplateRecursiveWellformed.
 
 Set Default Goal Selector "!".
 
 Module C := TypingCertificates.
 
 Section Global.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {Σ : global_env_ext}
+Context {cf : checker_flags} {gc : GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable} {gcc : GuardCheckerCorrect} {Σ : global_env_ext}
  (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
@@ -55,7 +54,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {Σ
 Local Abbreviation universes := (template_universes Σ).
 Local Abbreviation body := (Untyped.step declarations universes).
 Local Abbreviation exec := (orec_returns body).
-Local Abbreviation nf_core_size := PCUICNestedPositivityNormalizationOrder.nf_core_size.
+Local Abbreviation nf_core_size := PCUICNestedPositivityNormalization.nf_core_size.
 
 (** ** Typing shapes of the saturated nodes *)
 
@@ -119,7 +118,7 @@ Lemma ind_complete bound (ih : forall child, task_size child < bound -> @task_pr
 Proof.
   intros declared typedX typedY normalY certs.
   pose proof (plainY := whnf_trans_plain _ _ _ typedY normalY).
-  destruct (inversion_tInd (wfΣ := wfΣ) typedX) as [mdecl' [idecl' [wfΓ [declared' [consistent walkL]]]]].
+  destruct (inversion_tInd typedX) as [mdecl' [idecl' [wfΓ [declared' [consistent walkL]]]]].
   destruct (declared_inductive_inj (declared_inductive_to_gen (wfΣ := wfΣ) declared')
     (declared_inductive_to_gen (wfΣ := wfΣ) declared)) as [<- <-].
   (* The completeness premise forces the shape of the translated right operand. *)
@@ -196,7 +195,7 @@ Proof.
     rewrite surface_core_strip_up in eSY.
     destruct (TemplateRecursiveWellformed.direct_strip_up_typed (Σ := Σ) typedY) as [TY0 typedY0].
     rewrite eSY in typedY0.
-    destruct (inversion_tInd (wfΣ := wfΣ) typedY0) as [mdecl2 [idecl2 [_ [declared2 [consistent' walkR]]]]].
+    destruct (inversion_tInd typedY0) as [mdecl2 [idecl2 [_ [declared2 [consistent' walkR]]]]].
     destruct (declared_inductive_inj (declared_inductive_to_gen (wfΣ := wfΣ) declared2)
       (declared_inductive_to_gen (wfΣ := wfΣ) declared)) as [<- <-].
     pose proof (look := declared_minductive_to_gen (wfΣ := wfΣ) (proj1 declared)).

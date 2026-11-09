@@ -17,23 +17,22 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormal
   PCUICNormalComparisonInduction PCUICNormalSound PCUICComputationalNormalSound.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts
-  TemplateConversionHeadRanks PartialFixpoint PartialFixpointGraph PCUICCertifiedComparisonOrder.
+  TemplateConversionHeadRanks PartialFixpoint PCUICCertifiedComparisonOrder.
 From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConversionGraph UntypedRelevance
   UntypedConversionSoundness UntypedLocalSoundness UntypedCompleteness.
 From Partial Require Import Util Partial PFix.
 From Equations.Prop Require Import DepElim.
 From Stdlib Require Import Lia.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 From MetaRocq.PCUIC Require PCUICConversionChain PCUICAnnotatedTypingUnique.
 From MetaRocq.PCUIC.Conversion Require PCUICChainCollapse PCUICRaiseJoin PCUICErasureNormalDeterminism PCUICNormalReductionComplete PCUICNormalComplete.
-From MetaRocq.SafeChecker Require TemplateConversionVerdicts TemplateConversionSplitTypes PCUICNestedPositivityNormalizationOrder.
+From MetaRocq.SafeChecker Require TemplateConversionVerdicts TemplateConversionSplitTypes PCUICNestedPositivityNormalization.
 Import PCUICAnnotatedTypingUnique.
 Set Default Goal Selector "!".
 Module C := TypingCertificates.
 
 Section Steps.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
+Context {cf : checker_flags} {gc : GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
   {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
@@ -97,7 +96,7 @@ Qed.
 Local Abbreviation not_up := PCUICErasureNormalDeterminism.not_up.
 Local Abbreviation lift_core := PCUICChainCollapse.lift_core.
 Local Abbreviation is_prod := PCUICChainCollapse.is_prod.
-Local Abbreviation nf_core_size := PCUICNestedPositivityNormalizationOrder.nf_core_size.
+Local Abbreviation nf_core_size := PCUICNestedPositivityNormalization.nf_core_size.
 
 Lemma not_up_dec x : not_up x + ~ not_up x.
 Proof. destruct x; cbn; first [left; exact I|right; intro f; exact f]. Qed.
@@ -312,7 +311,7 @@ Proof.
      (PCUICRaiseJoin.lift_core_chain tk)).
    destruct (PCUICNormalComplete.deep_normal_typed_at_sort wfΣ hNorm hInj cert0 tT) as [R1 dT].
    destruct (PCUICNormalComplete.deep_normal_typed_at_sort wfΣ hNorm hInj cX0 hX) as [R2 dX].
-   pose proof (size := PCUICNestedPositivityNormalizationOrder.nested_chain_core_size wfΣ hInj hNorm hComparison
+   pose proof (size := PCUICNestedPositivityNormalization.nested_chain_core_size wfΣ hInj hNorm hComparison
      Γ _ _ _ _ _ _ dT dX toCore).
    assert (ihX : forall child, task_size child < nf_core_size nX -> @task_progress cf gc gcc Σ declarations child).
    { intros child lower. apply leftIH. rewrite size. exact lower. }

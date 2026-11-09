@@ -16,13 +16,12 @@ From MetaRocq.PCUIC.Typing Require Import PCUICClosedTyp PCUICContextConversionT
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial
   TemplateConversionFoundations TemplateConversionSimulations TemplateConversionAgreements
-  PCUICConversionCongruence PartialFixpoint PartialFixpointGraph.
+  PCUICConversionCongruence PartialFixpoint.
 From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConversionGraph
   UntypedConversionSoundness.
 From MetaRocq.Template Require Ast AstUtils.
 From Partial Require Import Util Partial PFix.
 From Equations.Prop Require Import DepElim.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 From MetaRocq.PCUIC Require PCUICAnnotatedTypingUnique PCUICConversionChain PCUICTelescopeWf.
 From MetaRocq.PCUIC.Conversion Require PCUICChainCollapse PCUICArityRaise.
@@ -33,7 +32,7 @@ Set Default Goal Selector "!".
 Module C := TypingCertificates.
 
 Section Record.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
+Context {cf : checker_flags} {gc : GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
   {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
  (hComparison : PCUICNormalComparisonInduction.DeclarativeComparisonInjectivity Σ)
@@ -270,7 +269,7 @@ Proof.
        (cumul_typing wfΣ _ _ _ _ _ c).2 c) as (? & ? & ? & ? & [absurd _]).
      discriminate absurd. }
  (* the declaration behind the Template data *)
- destruct (inversion_tInd (wfΣ := wfΣ) sortedI) as [mdecl [idecl [_ [declared _]]]].
+ destruct (inversion_tInd sortedI) as [mdecl [idecl [_ [declared _]]]].
  pose proof (lookup := declared_minductive_to_gen (wfΣ := wfΣ) (proj1 declared)).
  destruct (template_inductive_translated _ _ ind mdecl idecl translated lookup (proj2 declared))
    as [rmd' [rid' [[block one] found']]].

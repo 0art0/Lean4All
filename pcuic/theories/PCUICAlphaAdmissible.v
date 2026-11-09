@@ -115,7 +115,8 @@ Lemma inversion_tProd {Γ na sA sB A B T} :
   Σ ;;; Γ |- tProd na sA sB A B : T ->
   lift_typing typing Σ Γ (j_vass_s na A sA)
   × (Σ ;;; Γ ,, vass na sA A |- B : tSort sB).
-Proof using All.
+Proof using Type.
+  clear wfΣ gcc positivity_stable positivity_criterion.
   intro h. depind h; [now split|eauto..].
 Qed.
 
@@ -145,7 +146,8 @@ Lemma inversion_tLetIn {Γ na sB b B t T U} :
           (Judge (Some b) B (Some sB) (Some na.(binder_relevance)))
         × (Σ ;;; Γ ,, vdef na sB b B |- T : tSort sT)
         × (Σ ;;; Γ ,, vdef na sB b B |- t : T).
-Proof using All.
+Proof using Type.
+  clear wfΣ gcc positivity_stable positivity_criterion.
   intro h. depind h; [|eauto..].
   eexists; split; [eassumption|split; eassumption].
 Qed.
@@ -155,9 +157,29 @@ Lemma inversion_tInd {Γ ind ui args T} :
   ∑ mdecl idecl, wf_local Σ Γ × declared_inductive Σ ind mdecl idecl
     × consistent_instance_ext Σ mdecl.(ind_universes) ui
     × ctx_inst (typing Σ) Γ args (List.rev (ind_telescope mdecl idecl ui)).
-Proof using All.
+Proof using Type.
+  clear wfΣ gcc positivity_stable positivity_criterion.
   intro h. depind h; [|eauto..].
   do 2 eexists; split; [eassumption|split; [eassumption|split; eassumption]].
+Qed.
+
+(** A typed inductive node supplies one argument per telescope assumption.
+    This fact uses typing alone, independently of positivity. *)
+Lemma typing_inductive_argument_count {Γ ind u args T} :
+  typing Σ Γ (tInd ind u args) T ->
+  ∑ mib component, declared_inductive Σ ind mib component ×
+    (#|args| = (context_assumptions mib.(ind_params) +
+      context_assumptions component.(ind_indices))%nat).
+Proof using Type.
+  clear wfΣ gcc positivity_stable positivity_criterion.
+  intro typed.
+  destruct (inversion_tInd typed) as [mib [component [_ [declared [_ instantiated]]]]].
+  exists mib, component. split; [exact declared|].
+  pose proof (ctx_inst_length instantiated) as count.
+  rw context_assumptions_rev in count.
+  unfold ind_telescope in count.
+  rw context_assumptions_subst_instance context_assumptions_app in count.
+  lia.
 Qed.
 
 Lemma inversion_tConstruct {Γ ind k ui args T} :

@@ -6,8 +6,8 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst.
 From MetaRocq.Template Require Ast.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
-From MetaRocq.SafeChecker Require Import TemplateDirectPositivity TemplateDirectPositivityTotal
-  PCUICPositivityCheckTests TemplateConversionTestFixtures.
+From MetaRocq.SafeChecker Require Import TemplateDirectPositivity
+  PCUICNestedPositivitySpecTests TemplateConversionTestFixtures.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".

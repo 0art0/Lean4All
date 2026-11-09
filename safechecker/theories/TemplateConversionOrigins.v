@@ -12,7 +12,7 @@ From MetaRocq.PCUIC Require PCUICAst PCUICTyping PCUICCumulativitySpec PCUICAnno
 From MetaRocq.PCUIC.Conversion Require PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction PCUICNormalComplete.
 From MetaRocq.Template Require Ast AstUtils.
 From MetaRocq.TemplatePCUIC Require PCUICToTemplate.
-From MetaRocq.SafeChecker Require TemplateConversion TemplateConversionFoundations TemplateConversionVerdicts TemplateConversionComparisonRanks TemplateMetadataCompleteness TemplateFixpointCompleteness PCUICSafeConversionComplete PCUICConversionCongruence.
+From MetaRocq.SafeChecker Require TemplateConversion TemplateConversionFoundations TemplateConversionVerdicts TemplateConversionComparisonRanks TemplateCheckCompleteness PCUICSafeConversionComplete PCUICConversionCongruence.
 From Stdlib Require ssreflect ssrbool Lia.
 From Equations Require Equations.
 Module TemplateConversionOriginProgress.
@@ -34,7 +34,7 @@ Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduct
 Import PCUICContextConversionTyp.
 
 Import PCUICToTemplate.
-Import TemplateConversion TemplateConversionFoundations.TemplateConversionContexts TemplateConversionFoundations.TemplateConversionCorrectness TemplateConversionComparisonRanks.TemplateConversionComparisonProgress TemplateConversionOriginProgress TemplateMetadataCompleteness TemplateFixpointCompleteness PCUICSafeConversionComplete PCUICConversionCongruence PCUICCertifiedComparisonOrder.
+Import TemplateConversion TemplateConversionFoundations.TemplateConversionContexts TemplateConversionFoundations.TemplateConversionCorrectness TemplateConversionComparisonRanks.TemplateConversionComparisonProgress TemplateConversionOriginProgress TemplateCheckCompleteness PCUICSafeConversionComplete PCUICConversionCongruence PCUICCertifiedComparisonOrder.
 Import ssreflect ssrbool Lia.
 Import Equations.
 Set Default Goal Selector "!".
@@ -205,7 +205,7 @@ End TemplateConversionTwoContextsOrder.
 
 (** * [TemplateConversionTwoContextsGraph] *)
 From MetaRocq.Template Require TemplateBasicAst.
-From MetaRocq.SafeChecker Require TemplateConversionPartial TemplateConversionTwoContexts TemplateSyntaxEquality PartialFixpointGraph.
+From MetaRocq.SafeChecker Require TemplateConversionPartial TemplateConversionTwoContexts TemplateSyntaxEquality PartialFixpoint.
 From Partial Require Util Partial PFix.
 Module TemplateConversionTwoContextsGraph.
 Arguments existT {A P}.
@@ -213,7 +213,7 @@ Arguments existT {A P}.
 Import utils.
 Import BasicAst Universes.
 Import Ast AstUtils TemplateBasicAst.
-Import TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts TemplateSyntaxEquality PartialFixpointGraph.
+Import TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts TemplateSyntaxEquality PartialFixpoint.
 Import Util Partial PFix.
 Import Equations.
 Import ssreflect ssrbool.

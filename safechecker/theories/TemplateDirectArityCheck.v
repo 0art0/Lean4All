@@ -7,10 +7,10 @@ From MetaRocq.Common Require Import config BasicAst UniversesDec Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICTelescopeWf PCUICConversionBoundary.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
   PCUICNormalInjectivity PCUICNormalComparisonInduction.
-From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
+From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate PCUICToTemplateVariance.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateEnvUniverses
-  TemplateDirectCheck TemplateDirectCheckCasts TemplateDirectCheckRecursive
-  TemplateDirectDeclarationCheck TemplateDirectEnvCheck TemplateStagedEnvironment
+  TemplateDirectCheck TemplateDirectCheckEliminations
+  TemplateDirectCheckCompleteness TemplateDirectDeclarationCheck TemplateDirectEnvCheck TemplateStaged
   TemplateIndCheck TemplateConstructorReadback PCUICTelescopeType.
 From MetaRocq.SafeChecker Require Import TemplateDirectConversionModel TemplateConversionTwoContexts.
 From MetaRocq.PCUIC.Conversion Require Import PCUICErasureNormalDeterminism.
@@ -42,7 +42,7 @@ Definition direct_arity_signature params indices (raw : Ast.Env.one_inductive_bo
      signature_relevance := raw.(Ast.Env.ind_relevance) |}.
 Definition direct_arity_block params bodies (raw : Ast.Env.mutual_inductive_body) :=
   {| signature_finite := raw.(Ast.Env.ind_finite);
-     signature_npars := raw.(Ast.Env.ind_npars);
+     signature_npars := raw.(Ast.Env.ind_npars); signature_npars_rec := raw.(Ast.Env.ind_npars_rec);
      signature_params := params;
      signature_bodies := bodies;
      signature_universes := raw.(Ast.Env.ind_universes);
@@ -77,7 +77,9 @@ Definition direct_arities_with_universe_check (valid_universes : unit -> bool) (
     (raw : Ast.Env.mutual_inductive_body) : partial (option template_mutual_signature) :=
   if direct_freshb kn declarations then
     if valid_universes tt then
-      if Nat.eqb (direct_context_assumptions raw.(Ast.Env.ind_params)) raw.(Ast.Env.ind_npars) then
+      if Nat.eqb (direct_context_assumptions raw.(Ast.Env.ind_params)) raw.(Ast.Env.ind_npars)
+        && (Nat.leb raw.(Ast.Env.ind_npars_rec) raw.(Ast.Env.ind_npars)
+          && template_variance_universes_ok raw) then
         direct_bind (check_context [] raw.(Ast.Env.ind_params)) (fun _ =>
           direct_bind (direct_arity_bodies raw.(Ast.Env.ind_params) raw.(Ast.Env.ind_bodies)) (fun bodies =>
             p_ret (Some (direct_arity_block (view raw.(Ast.Env.ind_params)) bodies raw))))
@@ -206,8 +208,11 @@ Proof.
   apply (direct_freshb_spec _ _ _ translated) in fresh.
   destruct (on_udecl_dec _ _) as [udecl|bad].
   2: { exists None. split; [apply hasdef_ret|exact I]. }
-  destruct (Nat.eqb _ _) eqn:npars.
+  destruct (Nat.eqb _ _ && _) eqn:npars.
   2: { exists None. split; [apply hasdef_ret|exact I]. }
+  apply andb_true_iff in npars as [npars variance].
+  apply andb_true_iff in variance as [recursive_bound variance].
+  apply Nat.leb_le in recursive_bound.
   apply Nat.eqb_eq in npars.
   destruct (direct_surface_context_correct wfΣ hInj hNorm hComparison
     (completed_direct_environment_contract wfΣ declarations translated)
@@ -237,10 +242,14 @@ Proof.
     refine {| kn_fresh := fresh; on_udecl_udecl := _; on_global_decl_d := _ |}.
     + exact udecl.
     + cbn. rw same_env.
-      refine {| onInductives := _; onParams := _; onNpars := _ |}.
+      refine {| onInductives := _; onParams := _; onNpars := _; onVariance := _; onNparsRec := _ |}.
       * exact (bodiesValid kn (arities_decl (arities_block raw params bodies)) eq_refl 0).
       * exact wfparams.
       * exact parameters.
+      * apply (fun h : pcuic_inductive_variance_ok _ _ = true => h).
+        rw pcuic_inductive_variance_ok_arities.
+        now rw -(template_variance_universes_ok_spec raw).
+      * exact recursive_bound.
 Qed.
 End Correctness.
 

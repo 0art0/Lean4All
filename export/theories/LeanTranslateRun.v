@@ -2986,7 +2986,7 @@ Proof.
   assert (hgood : forall (P : xctor -> Prop) kelim ctors projs,
     Forall2 (fun c => good_ctor env params (P c) c) (xi_ctors i) ctors ->
     good_ind P i m (Env.InductiveDecl {| Env.ind_finite := if xi_recursive i then Finite else BiFinite;
-      Env.ind_npars := xi_nparams i;
+      Env.ind_npars := xi_nparams i; Env.ind_npars_rec := xi_nparams i;
       Env.ind_params := List.rev params; Env.ind_bodies := [{| Env.ind_name := show_name (xi_name i);
         Env.ind_indices := List.rev indices; Env.ind_sort := srt; Env.ind_type := ty'; Env.ind_kelim := kelim;
         Env.ind_ctors := ctors; Env.ind_projs := projs; Env.ind_relevance := relevance_of_sort srt |}];

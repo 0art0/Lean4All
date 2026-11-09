@@ -786,7 +786,7 @@ Section Sound.
     pars_fit g mdecl (subst_instance_valuation u v) args ->
     g.(g_ind) ind u v args ≡ ind_sem g mdecl idecl u v args).
   Context (hind_sub : forall ind mdecl idecl u v args x, declared_inductive Σ ind mdecl idecl ->
-    ind_informative idecl ->
+    ind_informative idecl -> satisfies v (global_ext_constraints Σ) ->
     x ∈ g.(g_ind) ind u v args ->
     pars_fit g mdecl (subst_instance_valuation u v) args ∧ x ∈ ind_sem g mdecl idecl u v args ∧
     projs_ok idecl x).
@@ -797,7 +797,10 @@ Section Sound.
     g.(g_ind) ind u v args ∈ interp_sort v (subst_instance_sort u idecl.(ind_sort))).
   Context (hctor : forall ind k mdecl idecl u v args, declared_inductive Σ ind mdecl idecl ->
     g.(g_ctor) ind k u v args ≡ ctor_sem mdecl idecl k u v args).
+  (** Branch equations are needed only for constructors present in the
+      checked declaration; pending arities have none. *)
   Context (hbranch : forall ind k mdecl idecl u v pv cv, declared_inductive Σ ind mdecl idecl ->
+    forall cdecl, nth_error idecl.(ind_ctors) k = Some cdecl ->
     g.(g_branch) ind k u v pv cv ≡ branch_sem g mdecl idecl k u v pv cv).
   Context (hclosed : forall ind mdecl idecl, declared_inductive Σ ind mdecl idecl ->
     ind_closed (declared_name Σ) mdecl idecl).
@@ -1313,7 +1316,7 @@ Section Sound.
   Proof.
     intros hd hk hl hbs. apply interp_ext. intros i.
     unfold branch_env, ctx_env. rw hl. destruct (i <? #|cstr_args cdecl|); [|reflexivity].
-    apply (fequal (fun l => nth i l ∅)). refine (trans (hbranch _ _ _ _ _ _ _ _ hd) _).
+    apply (fequal (fun l => nth i l ∅)). refine (trans (hbranch _ _ _ _ _ _ _ _ hd cdecl hk) _).
     unfold branch_sem. rw hk. exact (fequal (fun X => map (tenv g _ _ _ X) _) hbs).
   Qed.
 
@@ -1369,7 +1372,7 @@ Section Sound.
     set (cv := interp g v γ c).
     set (v' := subst_instance_valuation (puinst p) v).
     pose proof (hc v γ hv hγ) as hcm. cbn [interp] in hcm. rw map_app in hcm.
-    pose proof (fstS (sndS (hind_sub _ _ _ _ v _ cv hd (allowed_informative _ _ allowed_elim) hcm))) as hcm'.
+    pose proof (fstS (sndS (hind_sub _ _ _ _ v _ cv hd (allowed_informative _ _ allowed_elim) hv hcm))) as hcm'.
     apply ind_sem_elim in hcm'; [|unfold pv; rw length_map; exact hpp].
     destruct hcm' as [k [bs [hcv hfit]]].
     unfold ctor_fits in hfit. destruct (nth_error (ind_ctors idecl) k) as [cdecl|] eqn:hk;
@@ -1726,7 +1729,7 @@ Section Sound.
     set (pv := map (interp g v γ) (pparams p)).
     set (cv := interp g v γ c).
     pose proof (hc v γ hv hγ) as hcm. cbn [interp] in hcm. rw map_app in hcm.
-    pose proof (fstS (sndS (hind_sub _ _ _ _ v _ cv hd (allowed_informative _ _ (hall Sort.type0)) hcm))) as hcm'.
+    pose proof (fstS (sndS (hind_sub _ _ _ _ v _ cv hd (allowed_informative _ _ (hall Sort.type0)) hv hcm))) as hcm'.
     apply ind_sem_elim in hcm'; [|unfold pv; rw length_map; exact hpp].
     destruct hcm' as [k [bs [hcv hfit]]].
     unfold ctor_fits in hfit. destruct (nth_error (ind_ctors idecl) k) as [cdecl'|] eqn:hk;
@@ -1754,7 +1757,7 @@ Section Sound.
       have hjl : j < #|cbty.1| by (now apply nth_error_Some_length in hj).
       rw cstr_branch_context_length. rw (proj2 (Nat.ltb_lt j #|cstr_args cdecl|) ltac:(lia)).
       apply (fequal (fun l => nth j l ∅)) in hrep.
-      refine (trans (fequal (fun l => nth j l ∅) (hbranch _ _ _ _ _ _ _ _ hd)) _).
+      refine (trans (fequal (fun l => nth j l ∅) (hbranch _ _ _ _ _ _ _ _ hd cdecl hk0)) _).
       unfold branch_sem. rw hk0. unfold branch_bs. rw hip. rw nth_map_seq; [lia|].
       rw hctxeq in hj.
       destruct (nth_error_body_shape _ _ _ _ (body_shape_case_branch_context _ _ _ _ _ hbnl) hj hb)
@@ -2364,7 +2367,7 @@ Section Sound.
     refine (trans _ (case_val_args g v Eo _ _ brs0 _ _ _ _ epv ecv)).
     (* the scrutinee is a constructor's value *)
     pose proof (hc v Ea hv hsat) as hcm. cbn [interp] in hcm. rw map_app in hcm.
-    pose proof (fstS (sndS (hind_sub _ _ _ _ v _ _ hd (allowed_informative _ _ allowed_elim) hcm))) as hcm'.
+    pose proof (fstS (sndS (hind_sub _ _ _ _ v _ _ hd (allowed_informative _ _ allowed_elim) hv hcm))) as hcm'.
     apply ind_sem_elim in hcm'; [|rw length_map; exact hpp].
     destruct hcm' as [kk [bs [hcv hfit]]].
     unfold ctor_fits in hfit. destruct (nth_error (ind_ctors idecl) kk) as [cdecl|] eqn:hk; [|destruct hfit].
@@ -2517,7 +2520,7 @@ Section Sound.
     constructor. intros v γ hv hγ.
     set (x := interp g v γ c). set (vals := map (interp g v γ) args).
     have hinf : ind_informative idecl by (left; rw hcs; discriminate).
-    destruct (hind_sub _ _ _ _ v _ x hd hinf (hc v γ hv hγ)) as [[_ hp] [hx _]].
+    destruct (hind_sub _ _ _ _ v _ x hd hinf hv (hc v γ hv hγ)) as [[_ hp] [hx _]].
     have hvl : #|vals| = mdecl.(ind_npars) by (unfold vals; rw length_map; exact hl).
     assert (hx' : x ∈ ind_sem g mdecl idecl u v (vals ++ [])) by (rw app_nil_r; exact hx).
     destruct (ind_sem_elim g mdecl idecl u v vals [] x hvl hx') as [k [bs [ex hfit]]].
@@ -2689,7 +2692,7 @@ Section Sound.
     refine (trans _ (case_val_cong v γ ci p p' brs' pv _ cv _
                        (inst_agree_cmp v _ _ hv (unbox hu)) hpv hce)).
     cbn [interp] in hcm. rw map_app in hcm.
-    pose proof (fstS (sndS (hind_sub _ _ _ _ v _ cv hd (allowed_informative _ _ allowed_elim) hcm))) as hcm'.
+    pose proof (fstS (sndS (hind_sub _ _ _ _ v _ cv hd (allowed_informative _ _ allowed_elim) hv hcm))) as hcm'.
     apply ind_sem_elim in hcm'; [|unfold pv; rw length_map; exact hpp].
     destruct hcm' as [k [bs [hcv hfit]]].
     unfold ctor_fits in hfit. destruct (nth_error (ind_ctors idecl) k) as [cdecl|] eqn:hk;
@@ -2735,10 +2738,11 @@ Section Sound.
   (** The η-expansion of a value of a record is that value. *)
   Lemma eta_val ind mdecl idecl cdecl univ args t v γ :
     declared_constructor Σ (ind, 0) mdecl idecl cdecl -> eta_record idecl = true ->
+    satisfies v (global_ext_constraints Σ) ->
     interp g v γ t ∈ interp g v γ (tInd ind univ args) ->
     interp g v γ (record_eta ind mdecl idecl cdecl univ args t) ≡ interp g v γ t.
   Proof.
-    intros [hd hk] he ht.
+    intros [hd hk] he hv ht.
     assert (hc : ind_ctors idecl = [cdecl] /\ ind_indices idecl = [] /\
                  #|ind_projs idecl| = context_assumptions cdecl.(cstr_args)).
     { revert he hk. unfold eta_record.
@@ -2751,7 +2755,7 @@ Section Sound.
     set (x := interp g v γ t). set (vals := map (interp g v γ) args).
     have hinf : ind_informative idecl by (left; rw hc; discriminate).
     assert (ht' : x ∈ g.(g_ind) ind univ v vals) by exact ht.
-    destruct (hind_sub _ _ _ _ v _ x hd hinf ht') as [[hle _] [hx hpo]].
+    destruct (hind_sub _ _ _ _ v _ x hd hinf hv ht') as [[hle _] [hx hpo]].
     destruct (Nat.leb_spec mdecl.(ind_npars) #|vals|) as [hle'|]; [|destruct hle].
     have hfl : #|firstn mdecl.(ind_npars) vals| = mdecl.(ind_npars) by (rw length_firstn; lia).
     assert (hx' : x ∈ ind_sem g mdecl idecl univ v (firstn mdecl.(ind_npars) vals ++ skipn mdecl.(ind_npars) vals))
@@ -2793,9 +2797,9 @@ Section Sound.
   Proof.
     intros hdc he [ht] [hu] [he'].
     constructor. intros v γ hv hγ.
-    refine (trans (sym (eta_val _ _ _ _ _ _ _ v γ hdc he (ht v γ hv hγ))) _).
+    refine (trans (sym (eta_val _ _ _ _ _ _ _ v γ hdc he hv (ht v γ hv hγ))) _).
     refine (trans (sndS (he' v γ hv hγ)) _).
-    exact (eta_val _ _ _ _ _ _ _ v γ hdc he (hu v γ hv hγ)).
+    exact (eta_val _ _ _ _ _ _ _ v γ hdc he hv (hu v γ hv hγ)).
   Qed.
 
   (** ** The premises of the soundness induction

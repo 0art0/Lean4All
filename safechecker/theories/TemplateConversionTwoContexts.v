@@ -7,7 +7,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import BasicAst Universes.
 From MetaRocq.Template Require Import Ast AstUtils TemplateBasicAst.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial
- TemplateSyntaxEquality PartialFixpoint PartialFixpointGraph.
+ TemplateSyntaxEquality PartialFixpoint.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".

@@ -173,7 +173,7 @@ Lemma ind_node_fit φ Γ ind u args T v γ :
     Box (pars_fit g mdecl (subst_instance_valuation u v) (map (interp g v γ) args)).
 Proof.
   intros ht hv hγ.
-  destruct (@inversion_tInd _ _ _ _ _ (Σr, φ) wfr _ _ _ _ _ ht) as [mdecl [idecl [_ [hd [hu hinst]]]]].
+  destruct (inversion_tInd ht) as [mdecl [idecl [_ [hd [hu hinst]]]]].
   exists mdecl, idecl. split; [exact hd|]. split; [exact hu|].
   destruct (sound_in Σr φ Σr hm wfr eq_refl) as [snd _].
   assert (hinst' : ctx_inst (fun Δ t T => ((Σr, φ) ;;; Δ |- t : T) × Pty (Σr, φ) g Δ t T)
@@ -288,7 +288,7 @@ Proof.
   intros [_ [hnp hb]].
   destruct (lookup_on_global_env wfr hl) as [Σ' [_ [_ hoi]]]. cbn in hoi.
   have hn := onNpars hoi. clear hoi.
-  destruct m as [fin np params bodies univs var]; cbn in *. subst np.
+  destruct m as [fin np nprec params bodies univs var]; cbn in *. subst np.
   destruct bodies as [|b [|b' bs]]; cbn in hb; try solve [destruct hb].
   destruct hb as [hs [hc [hbod hty]]].
   destruct b; cbn in *.
@@ -642,7 +642,7 @@ Lemma ind_node_tele φ Γ ind u args T v γ :
            (skipn mdecl.(ind_npars) (map (interp g v γ) args))).
 Proof.
   intros ht hv hγ.
-  destruct (@inversion_tInd _ _ _ _ _ (Σr, φ) wfr _ _ _ _ _ ht) as [mdecl [idecl [_ [hd [hu hinst]]]]].
+  destruct (inversion_tInd ht) as [mdecl [idecl [_ [hd [hu hinst]]]]].
   exists mdecl, idecl. split; [exact hd|].
   destruct (sound_in Σr φ Σr hm wfr eq_refl) as [snd _].
   assert (hinst' : ctx_inst (fun Δ t T => ((Σr, φ) ;;; Δ |- t : T) × Pty (Σr, φ) g Δ t T)

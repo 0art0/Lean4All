@@ -1,7 +1,7 @@
 (* Distributed under the terms of the MIT license. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
-From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICNestedPositivity PCUICPositivityReduction.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICNestedPositivity PCUICPositivityReduction PCUICAnnotationSkeleton.
 From Stdlib Require Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
 
@@ -48,7 +48,7 @@ Definition nested_test_body (params : context) (ctors : list constructor_body) :
      ind_type_sort := Sort.type1; ind_kelim := Some IntoAny;
      ind_ctors := ctors; ind_projs := []; ind_relevance := Relevant |}.
 Definition nested_test_block params body : mutual_inductive_body :=
-  {| ind_finite := Finite; ind_npars := context_assumptions params;
+  {| ind_finite := Finite; ind_npars := context_assumptions params; ind_npars_rec := context_assumptions params;
      ind_params := params; ind_bodies := [body]; ind_universes := Monomorphic_ctx;
      ind_variance := None |}.
 Definition nested_test_outer_body := nested_test_body [] [].
@@ -175,7 +175,7 @@ Ltac use_list :=
   eapply npa_nested with (container := nested_test_list_block)
     (body := nested_test_list_body) (nrec := 1);
   [exact declared_list | reflexivity | reflexivity | reflexivity | discriminate | reflexivity |
-   cbn; lia | reflexivity | repeat constructor | no_occurrence |];
+   cbn; lia | reflexivity | repeat constructor | no_occurrence | vm_compute; reflexivity |];
   let marker := fresh "marker" in intros marker _ _ _ _ _ _.
 
 Ltac direct_rose :=
@@ -234,7 +234,7 @@ Proof.
   eapply npa_nested with (container := nested_test_phantom_block)
     (body := nested_test_phantom_body) (nrec := 1);
   [exact declared_phantom | reflexivity | reflexivity | reflexivity | discriminate | reflexivity |
-   cbn; lia | reflexivity | repeat constructor | no_occurrence |].
+   cbn; lia | reflexivity | repeat constructor | no_occurrence | vm_compute; reflexivity |].
   intros marker _ _ _ _ _ _.
   constructor; [|constructor].
   eexists; split; [abstract_list_constructor|].
@@ -310,3 +310,27 @@ Proof.
 Qed.
 
 End Examples.
+
+Module OccurrenceIndices.
+
+Definition block_name : kername := (MPfile ["OccurrenceTests"], "recursive").
+Definition recursive_head := tInd (mkInd block_name 0) [] [].
+
+(** These raw terms isolate occurrence traversal, independently of typing. *)
+Definition case_with_indices (indices : list term) : term :=
+  tCase {| ci_ind := mkInd (MPfile ["OccurrenceTests"], "foreign") 0;
+           ci_npar := 0; ci_relevance := Relevant |}
+    {| pparams := []; pindices := indices; psort := Sort.type0;
+       puinst := []; pcontext := []; preturn := tSort Sort.type0 |}
+    (tRel 0) [].
+
+Check eq_refl : no_ind_occ block_name (case_with_indices []) = true.
+Check eq_refl : no_ind_occ block_name (case_with_indices [tSort Sort.type0]) = true.
+Check eq_refl : no_ind_occ block_name (case_with_indices [recursive_head]) = false.
+Check eq_refl : no_ind_occ block_name
+  (case_with_indices [tInd (mkInd (MPfile ["OccurrenceTests"], "foreign") 0) [] [recursive_head]]) = false.
+
+Check eq_refl : no_ind_occ block_name
+  (annotation_skeleton (case_with_indices [recursive_head])) = false.
+
+End OccurrenceIndices.

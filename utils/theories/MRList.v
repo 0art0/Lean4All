@@ -36,6 +36,14 @@ Proof.
   induction l; cbn; auto. congruence.
 Qed.
 
+(** A fold whose steps decrease the accumulator stays below its initial value. *)
+Lemma fold_left_le_acc {A} (f : nat -> A -> nat) xs initial :
+  (forall n x, f n x <= n) -> fold_left f xs initial <= initial.
+Proof.
+  intro decreases. induction xs as [|x xs ih] in initial |- *; cbn; [lia|].
+  eapply Nat.le_trans; [apply ih|apply decreases].
+Qed.
+
 Fixpoint fold_left_i_aux {A B} (f : A -> nat -> B -> A) (n0 : nat) (l : list B)
          (a0 : A) {struct l} : A
   := match l with
@@ -1531,4 +1539,19 @@ Qed.
 Lemma nth_error_firstn A n m (l:list A) x : nth_error (firstn n l) m = Some x -> nth_error l m = Some x.
 Proof.
   revert n l. induction m; intros n l H; destruct n, l; cbn in *; try solve [inversion H]; eauto.
+Qed.
+
+(** Mapping and lookup through list traversals. *)
+Lemma map_flat_map {A B C} (f : B -> C) (g : A -> list B) xs :
+  map f (flat_map g xs) = flat_map (fun x => map f (g x)) xs.
+Proof. induction xs; cbn; congruence || now rw map_app IHxs. Qed.
+
+
+Lemma nth_error_combine_Some {A B} (xs : list A) (ys : list B) q x y :
+  nth_error (combine xs ys) q = Some (x,y) ->
+  nth_error xs q = Some x /\ nth_error ys q = Some y.
+Proof.
+  induction xs as [|a xs ih] in ys, q |- *; destruct ys as [|b ys]; destruct q; cbn; try discriminate.
+  - intros [= <- <-]. auto.
+  - apply ih.
 Qed.

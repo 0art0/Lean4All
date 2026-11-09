@@ -530,7 +530,7 @@ Definition map_ibody_terms (g : term -> term) (b : one_inductive_body) : one_ind
      ind_projs := map (map_pbody_terms g) b.(ind_projs); ind_relevance := b.(ind_relevance) |}.
 
 Definition map_mib_terms (g : term -> term) (m : mutual_inductive_body) : mutual_inductive_body :=
-  {| ind_finite := m.(ind_finite); ind_npars := m.(ind_npars);
+  {| ind_finite := m.(ind_finite); ind_npars := m.(ind_npars); ind_npars_rec := m.(ind_npars_rec);
      ind_params := map_context g m.(ind_params);
      ind_bodies := map (map_ibody_terms g) m.(ind_bodies);
      ind_universes := m.(ind_universes); ind_variance := m.(ind_variance) |}.
@@ -636,7 +636,7 @@ Section MapEnv.
     Lemma map_decl_terms_idem d : exportable_decl d = true ->
       map_decl_terms g (map_decl_terms g d) = map_decl_terms g d.
     Proof.
-      destruct d as [[ty b u r]|[fin np ps bs u var]]; cbn; intros h; split_hyps.
+      destruct d as [[ty b u r]|[fin np nr ps bs u var]]; cbn; intros h; split_hyps.
       - unfold map_cst_terms; cbn. f_equal. f_equal; [now auto|].
         destruct b; cbn in *; [f_equal; now auto|reflexivity].
       - unfold map_mib_terms; cbn. f_equal. f_equal; [now apply map_ctx_idem|].

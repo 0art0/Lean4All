@@ -14,7 +14,7 @@ From MetaRocq.PCUIC.Syntax Require Import PCUICOnFreeVars.
 From MetaRocq.PCUIC.Typing Require Import PCUICClosedTyp PCUICContextConversionTyp.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial
-  TemplateConversionSimulations TemplateConversionSplitNeutrals TemplateConversionTwoContexts PartialFixpoint PartialFixpointGraph
+  TemplateConversionSimulations TemplateConversionSplitNeutrals TemplateConversionTwoContexts PartialFixpoint
   PCUICConversionCongruence TemplateConversionFoundations.
 From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConversionGraph UntypedRelevance
   UntypedConversionSoundness UntypedRecordSoundness UntypedNeutralSoundness UntypedCaseSoundness.
@@ -22,14 +22,13 @@ From Partial Require Import Util Partial PFix.
 From MetaRocq.SafeChecker Require TemplateConversionSplitTypes TemplateConversionVerdicts.
 From MetaRocq.PCUIC Require PCUICConversionChain PCUICChainCollapse PCUICAnnotatedTypingUnique.
 From MetaRocq.PCUIC.Conversion Require PCUICNormalComparisonInduction.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 Import TemplateConversionSimulations.TemplateConversionSpine TemplateConversionSyntactic.
 Set Default Goal Selector "!".
 Module C := TypingCertificates.
 
 Section Step.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
+Context {cf : checker_flags} {gc : GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
   {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
  (hComparison : PCUICNormalComparisonInduction.DeclarativeComparisonInjectivity Σ)
@@ -143,8 +142,8 @@ Proof.
  destruct (TemplateConversionVerdicts.TemplateConversionErasureCoherence.strip_up_typed left) as [P typedP]. rewrite eT in typedP.
  destruct (TemplateConversionVerdicts.TemplateConversionErasureCoherence.strip_up_typed right) as [P' typedP']. rewrite eU in typedP'.
  apply join_strip_up. rewrite eT, eU.
- destruct (inversion_tProd (wfΣ := wfΣ) typedP) as [domain codomain].
- destruct (inversion_tProd (wfΣ := wfΣ) typedP') as [domain' codomain'].
+ destruct (inversion_tProd typedP) as [domain codomain].
+ destruct (inversion_tProd typedP') as [domain' codomain'].
  pose proof (typedC := conv_boundary_vass_typ domain).
  pose proof (typedC' := conv_boundary_vass_typ domain').
  pose proof (joinC := domains eq_refl Γ C C' eq_refl eq_refl eq_refl (tSort sa) (tSort sa') typedC typedC'

@@ -330,7 +330,7 @@ End TypedFixRelevance.
 End TemplateConversionContexts.
 
 (** * [TemplateConversionInference] *)
-From MetaRocq.SafeChecker Require TemplateMetadataCompleteness.
+From MetaRocq.SafeChecker Require TemplateCheckCompleteness.
 Module TemplateConversionInference.
 Arguments existT [A]%_type_scope P%_function_scope x _.
 (** Equations for the bare type reader on erased binders and recursive blocks.
@@ -341,7 +341,7 @@ Import BasicAst Universes.
 Import PCUICAst.
 
 Import PCUICToTemplate.
-Import TemplateConversion TemplateConversionTranslation TemplateConversionContexts TemplateMetadataCompleteness.
+Import TemplateConversion TemplateConversionTranslation TemplateConversionContexts TemplateCheckCompleteness.
 Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -372,8 +372,9 @@ End TemplateConversionVariables.
 
 (** * [TemplateConversionInferenceSoundness] *)
 From MetaRocq.PCUIC Require PCUICAnnotatedCumulTyping PCUICAnnotatedTypingUnique PCUICConversionChain PCUICAlphaAdmissible PCUICWfUniverses PCUICConversionBoundary PCUICSubstitution PCUICAnnotatedTypingBoundary.
-From MetaRocq.PCUIC.Conversion Require PCUICNormalComplete PCUICNormalSound.
-From MetaRocq.SafeChecker Require TemplateAnnotationCompleteness TemplateElaborationCompleteness.
+From MetaRocq.PCUIC.Conversion Require PCUICNormalComplete.
+From MetaRocq.SafeChecker Require TemplateCheckCompleteness.
+From MetaRocq.PCUIC.Conversion Require PCUICNormalSound.
 From Equations.Prop Require DepElim.
 Module TemplateConversionInferenceSoundness.
 Arguments existT [A]%_type_scope P%_function_scope x _.
@@ -385,7 +386,7 @@ Import config BasicAst Universes.
 Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICAnnotatedCumulTyping PCUICAnnotatedTypingUnique PCUICConversionChain PCUICAlphaAdmissible PCUICWfUniverses PCUICConversionBoundary PCUICSubstitution PCUICAnnotatedTypingBoundary.
 Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComplete PCUICNormalSound.
 Import PCUICToTemplate.
-Import TemplateConversion TemplateConversionInference TemplateAnnotationCompleteness TemplateElaborationCompleteness TemplateConversionVariables TemplateMetadataCompleteness.
+Import TemplateConversion TemplateConversionInference TemplateConversionVariables TemplateCheckCompleteness.
 Import ssreflect ssrbool Lia.
 Import DepElim.
 Set Default Goal Selector "!".
@@ -657,7 +658,7 @@ Import utils.
 Import config BasicAst Universes.
 Import PCUICAst PCUICTyping PCUICAnnotatedTypingUnique.
 Import PCUICToTemplate.
-Import TemplateConversion TemplateConversionTranslation TemplateConversionInference TemplateConversionInferenceSoundness TemplateMetadataCompleteness.
+Import TemplateConversion TemplateConversionTranslation TemplateConversionInference TemplateConversionInferenceSoundness TemplateCheckCompleteness.
 Import ssreflect ssrbool Lia.
 Import DepElim.
 Set Default Goal Selector "!".
@@ -1127,7 +1128,7 @@ Import config BasicAst Universes.
 Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICAstUtils PCUICCases PCUICAnnotatedCumulTyping PCUICAnnotatedTypingBoundary PCUICClosedTyp PCUICAnnotatedProjection PCUICAnnotatedTypingUnique PCUICGlobalEnv.
 Import PCUICComputationalNormalSound PCUICNormalInjectivity PCUICNormalForms PCUICNormalFormEquality PCUICNormalSound PCUICNormalCertificate PCUICChainCollapse.
 Import PCUICToTemplate.
-Import TemplateConversion TemplateConversionTranslation TemplateConversionContexts TemplateConversionInference TemplateConversionInferenceSoundness TemplateConversionEnvironment TemplateMetadataCompleteness.
+Import TemplateConversion TemplateConversionTranslation TemplateConversionContexts TemplateConversionInference TemplateConversionInferenceSoundness TemplateConversionEnvironment TemplateCheckCompleteness.
 Import Equations.
 Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
@@ -1214,7 +1215,7 @@ Import PCUICRenameTyp.
 Import PCUICUnivSubstitutionConv PCUICNormalForms PCUICNormalSound PCUICNormalInjectivity PCUICComputationalNormalSound PCUICContextSelfInstantiation PCUICConstructorObserver PCUICAlphaCase PCUICChainCollapse PCUICNormalCertificate.
 
 Import PCUICToTemplate.
-Import TemplateConversion TemplateConversionTranslation TemplateConversionContexts TemplateConversionBlock TemplateConversionEnvironment TemplateConversionInference TemplateConversionInferenceSoundness TemplateConversionHeadReduction TemplateMetadataCompleteness TemplateBlockReadback.
+Import TemplateConversion TemplateConversionTranslation TemplateConversionContexts TemplateConversionBlock TemplateConversionEnvironment TemplateConversionInference TemplateConversionInferenceSoundness TemplateConversionHeadReduction TemplateCheckCompleteness TemplateBlockReadback.
 Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -1393,17 +1394,6 @@ Proof.
   cbn [List.fold_left]. rw ih. unfold trans_local. cbn [map template_abstract].
   f_equal. unfold mkLambda_or_LetIn, trans_decl. cbn.
   destruct (decl_body d); reflexivity.
-Qed.
-
-Lemma map_app_spine_tel_args tel s T σ args :
-  #|args| = context_assumptions tel ->
-  map aa_arg (app_spine_tel tel s T σ args) = args.
-Proof.
-  induction tel as [|[na [b|] A sd] tel ih] in σ, args |- *; intro hlen.
-  - destruct args; [reflexivity|discriminate hlen].
-  - cbn in hlen |- *. now apply ih.
-  - destruct args as [|a args]; [discriminate hlen|].
-    cbn in hlen |- *. f_equal. apply ih. lia.
 Qed.
 
 (** An annotated spine that takes all its arguments erases to the plain
@@ -1719,7 +1709,7 @@ Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalSound PCUICNorma
 Import PCUICContextConversionTyp.
 
 Import PCUICToTemplate.
-Import TemplateConversion TemplateConversionTranslation TemplateConversionContexts TemplateConversionCorrectness TemplateSyntaxEquality TemplateMetadataCompleteness TemplateAnnotationCompleteness PCUICConversionCongruence PCUICSafeConversionComplete.
+Import TemplateConversion TemplateConversionTranslation TemplateConversionContexts TemplateConversionCorrectness TemplateSyntaxEquality TemplateCheckCompleteness PCUICConversionCongruence PCUICSafeConversionComplete.
 Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -1755,8 +1745,8 @@ Theorem template_products_conversion_parts {Γ na na' sa sa' sb sb' A A' B B' T 
     ∥ PCUICConversionChain.Chain Σ Γ A A' ∥ /\
     ∥ PCUICConversionChain.Chain Σ (Γ ,, vass na sa A) B B' ∥.
 Proof.
-  pose proof (inv_left := inversion_tProd (wfΣ := wfΣ) left).
-  pose proof (inv_right := inversion_tProd (wfΣ := wfΣ) right).
+  pose proof (inv_left := inversion_tProd left).
+  pose proof (inv_right := inversion_tProd right).
   pose proof (principal_left := type_Prod Σ Γ na A B sa sb inv_left.1 inv_left.2).
   pose proof (principal_right := type_Prod Σ Γ na' A' B' sa' sb' inv_right.1 inv_right.2).
   intros [converted].
@@ -1773,8 +1763,8 @@ Theorem template_products_conversion_of_parts {Γ na na' sa sa' sb sb' A A' B B'
     ∥ cumulSpec0 typing Σ (Γ ,, vass na sa A) Conv B B' (tSort sb) ∥ ->
   ∥ cumulSpec0 typing Σ Γ Conv (tProd na sa sb A B) (tProd na' sa' sb' A' B') T ∥.
 Proof.
-  pose proof (inv_left := inversion_tProd (wfΣ := wfΣ) left).
-  pose proof (inv_right := inversion_tProd (wfΣ := wfΣ) right).
+  pose proof (inv_left := inversion_tProd left).
+  pose proof (inv_right := inversion_tProd right).
   pose proof (domain_left := conv_boundary_vass_typ inv_left.1).
   pose proof (domain_right := conv_boundary_vass_typ inv_right.1).
   intros [annots [[domains] [codomains]]].

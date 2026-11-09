@@ -51,7 +51,7 @@ Definition named_nat_env : global_env :=
   {| universes := nat_env.(universes); retroknowledge := nat_env.(retroknowledge);
      declarations := map (fun '(kn, d) => (kn, match d with
        | InductiveDecl m => InductiveDecl
-           {| ind_finite := m.(ind_finite); ind_npars := m.(ind_npars); ind_params := m.(ind_params);
+           {| ind_finite := m.(ind_finite); ind_npars := m.(ind_npars); ind_npars_rec := m.(ind_npars_rec); ind_params := m.(ind_params);
               ind_bodies := map (fun b =>
                 {| ind_name := b.(ind_name); ind_indices := b.(ind_indices); ind_sort := b.(ind_sort);
                    ind_type := b.(ind_type); ind_kelim := b.(ind_kelim);

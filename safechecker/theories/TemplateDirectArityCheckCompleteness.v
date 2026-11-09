@@ -6,10 +6,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICTelescopeWf PCUICCo
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
   PCUICNormalInjectivity PCUICNormalComparisonInduction.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
-From MetaRocq.SafeChecker Require Import TemplateConversion TemplateEnvUniverses
-  TemplateDirectCheck TemplateDirectCheckCasts TemplateDirectCheckRecursive
-  TemplateDirectCheckCompleteness TemplateDirectDeclarationCheck TemplateDirectEnvCheck TemplateStagedEnvironment
-  TemplateIndCheck TemplateConstructorReadback PCUICTelescopeType.
+From MetaRocq.SafeChecker Require Import TemplateConversion TemplateEnvUniverses TemplateDirectCheck TemplateDirectCheckEliminations TemplateDirectCheckCompleteness TemplateDirectDeclarationCheck TemplateDirectEnvCheck TemplateStaged TemplateIndCheck TemplateConstructorReadback PCUICTelescopeType.
 From MetaRocq.SafeChecker Require Import TemplateDirectConversionModel TemplateConversionTwoContexts.
 From Partial Require Import Util Partial.
 From Stdlib Require Import ssreflect ssrbool.
@@ -125,7 +122,14 @@ Proof.
   unfold direct_arities, direct_arities_with_universe_check.
   rw (proj2 (direct_freshb_spec _ _ _ translated) fresh).
   destruct (on_udecl_dec _ _) as [valid|invalid]; [|contradiction].
-  rw params direct_context_assumptions_trans (onNpars typed) npars Nat.eqb_refl.
+  assert (recursive_bound : Nat.leb raw.(Ast.Env.ind_npars_rec) raw.(Ast.Env.ind_npars) = true).
+  { apply Nat.leb_le. pose proof (f_equal signature_npars_rec erased) as nrec.
+    cbn in nrec. rw nrec npars. exact (onNparsRec typed). }
+  rw recursive_bound params direct_context_assumptions_trans (onNpars typed) npars Nat.eqb_refl.
+  rw (template_variance_universes_ok_spec raw md
+    (f_equal signature_variance erased) (f_equal signature_universes erased)).
+  pose proof (onVariance typed : pcuic_inductive_variance_ok kn md = true) as variance.
+  apply andb_true_iff in variance as [-> _]. cbn.
   eapply direct_bind_some; [exact checked|].
   eapply direct_bind_some.
   - exact (direct_arity_bodies_complete kn md _ _ 0 (onInductives typed) bodies).

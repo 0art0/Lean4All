@@ -164,7 +164,7 @@ Definition trans_minductive_body kn (d : PE.mutual_inductive_body) :
     option TE.mutual_inductive_body :=
   option_map (fun bodies =>
     {| TE.ind_finite := d.(PE.ind_finite);
-       TE.ind_npars := d.(PE.ind_npars);
+       TE.ind_npars := d.(PE.ind_npars); TE.ind_npars_rec := d.(PE.ind_npars_rec);
        TE.ind_params := trans_local d.(PE.ind_params);
        TE.ind_bodies := bodies;
        TE.ind_universes := d.(PE.ind_universes);

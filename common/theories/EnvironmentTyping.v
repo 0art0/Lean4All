@@ -1535,11 +1535,10 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
     Definition level_var_instance n (inst : list name) : LevelInstance.t :=
       mapi_rec (fun i _ => Level.lvar i) inst n.
 
-    (** A constructor type respects the given variance [v] if each constructor
-        argument respects it and each index (in the conclusion) does as well.
-        We formalize this by asking for a cumulativity relation between the contexts
-        of arguments and conversion of the lists of indices instanciated with [u] and
-        [u'] where [u `v` u']. *)
+    (** The variance declaration of a block is checked by the field
+        [onVariance] of [on_inductive], through the syntax-specific
+        [TermUtils.inductive_variance_ok]; for PCUIC this is
+        [pcuic_inductive_variance_ok] (PCUICAst.v). *)
 
     (* Constructor conclusion shape: the inductive of the block this
        constructor belongs to, FULLY APPLIED to variables for the (non-let)
@@ -1700,6 +1699,23 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
     Definition nested_constructor_instance u (parameters : list term) abstracted :=
       subst (List.rev parameters) 0 (subst_instance u abstracted).
 
+    (** Opening a container instantiates only its uniform prefix of [nrec]
+        parameters.  The remaining (nonuniform) parameters stay abstract: they
+        form [nested_open_context], pushed above the context of the
+        occurrence, and the opened constructors refer to them as variables
+        ([nested_open_arguments]).  Instantiating them with the actual
+        arguments would be unsound: the marker standing for the recursive
+        calls of the container ranges over every value of these parameters,
+        so a field [F A] must be positive for an abstract [F], not just for
+        the [F] of the occurrence (Rocq's [ienv_decompose_prod] over the
+        nonuniform parameters, and [arg_is_nested] of Lamiaux et al.). *)
+    Definition nested_open_context u (container : mutual_inductive_body) nrec (args : list term) : context :=
+      subst_context (List.rev (firstn nrec args)) 0
+        (subst_instance u (firstn (container.(ind_npars) - nrec) (smash_context [] container.(ind_params)))).
+    Definition nested_open_arguments (container : mutual_inductive_body) nrec (args : list term) : list term :=
+      map (lift0 (container.(ind_npars) - nrec)) (firstn nrec args) ++
+      map tRel (List.rev (seq 0 (container.(ind_npars) - nrec))).
+
     (** Index domains and local definitions are inspected after parameter
         instantiation. They may depend on data parameters, but not on the
         recursive block: this admits indexed proof containers such as [All]
@@ -1713,6 +1729,46 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
         of containers currently being inspected. They carry no actual parameters,
         since those were removed by [anc_recursive]. *)
     Definition nesting_head := (inductive * Instance.t)%type.
+
+    (** A binder of the local context is recursive when its type mentions a
+        name that is not declared in [Σ] (the block being checked and the
+        fresh markers standing for opened containers are exactly the names
+        undeclared in a well-scoped context), or an earlier recursive binder.  [nested_capture_free Σ Γ t]
+        then asks [t] to mention no recursive binder, the [rc_notin]
+        conditions of "Nested Inductive Types: Justified and Usable Nested
+        Inductive Types in Lean and Rocq" (section 3.1): a nested occurrence
+        may capture earlier arguments of the constructor, which become
+        indices of the mutual encoding, only when they are not recursive. *)
+    Definition nested_declared Σ (name : kername) : bool :=
+      match lookup_env Σ name with Some _ => true | None => false end.
+    Definition nested_recursive_decl Σ (d : context_decl) : bool :=
+      negb (all_ind_occ (nested_declared Σ) d.(decl_type)).
+    Fixpoint nested_capture_free_flags (flags : list bool) (k : nat) (t : term) : bool :=
+      match flags with
+      | [] => true
+      | recursive :: flags =>
+        (if recursive then noccur_plain k 1 t else true) && nested_capture_free_flags flags (S k) t
+      end.
+    (** Recursive flags are closed under dependency: a binder is also
+        recursive when its type (or body) mentions an earlier recursive
+        binder.  Keeping such a binder [y : B x] as an index of the mutual
+        encoding would need the recursive [x] as well.  The formal [rc_notin]
+        rule of the paper (over [check_lax] flags) lacks this closure. *)
+    Definition nested_rec_flag Σ (flags : list bool) (d : context_decl) : bool :=
+      nested_recursive_decl Σ d || negb (nested_capture_free_flags flags 0 d.(decl_type)) ||
+      match d.(decl_body) with
+      | Some b => negb (all_ind_occ (nested_declared Σ) b) || negb (nested_capture_free_flags flags 0 b)
+      | None => false
+      end.
+    (** [Γ] lists the innermost binder first: the type of its head lives in
+        the tail, whose flags are therefore computed first. *)
+    Fixpoint nested_rec_flags Σ (Γ : context) : list bool :=
+      match Γ with
+      | [] => []
+      | d :: Γ => let flags := nested_rec_flags Σ Γ in nested_rec_flag Σ flags d :: flags
+      end.
+    Definition nested_capture_free Σ (Γ : context) (t : term) : bool :=
+      nested_capture_free_flags (nested_rec_flags Σ Γ) 0 t.
 
     Inductive nested_positive_argument (Σ : global_env_ext) (kn : kername)
         (md : mutual_inductive_body) : list nesting_head -> context -> term -> Type :=
@@ -1748,6 +1804,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
         #|args| = ind_realargs body ->
         All (fun occurrence_term => Box (no_block_occ kn Γ occurrence_term)) (skipn nrec args) ->
         closedn #|Γ| (tInd ind u args) ->
+        nested_capture_free Σ Γ (tInd ind u args) ->
         (** Quantifying over fresh markers makes the witness independent of the
             fresh name chosen by an environment extension. *)
         (forall marker,
@@ -1762,8 +1819,9 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
               (firstn nrec (to_extended_list (smash_context [] container.(ind_params))))
               (smash_context [] container.(ind_params))
               (nested_constructor_source ind.(inductive_mind) container body cd) abstracted *
-            nested_positive_container Σ kn md ((marker, u) :: heads) Γ marker u
-              (nested_constructor_instance u (firstn container.(ind_npars) args) abstracted))
+            nested_positive_container Σ kn md ((marker, u) :: heads)
+              (Γ ,,, nested_open_context u container nrec args) marker u
+              (nested_constructor_instance u (nested_open_arguments container nrec args) abstracted))
             body.(ind_ctors)) ->
         nested_positive_argument Σ kn md heads Γ (tInd ind u args)
     (** An explicit universe lift is read through. *)
@@ -1866,6 +1924,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
         #|args| = ind_realargs body ->
         All (fun occurrence_term => Box (no_block_occ kn Γ occurrence_term)) (skipn nrec args) ->
         closedn #|Γ| (tInd ind u args) ->
+        nested_capture_free Σ Γ (tInd ind u args) ->
         (** Quantifying over fresh markers makes the witness independent of the
             fresh name chosen by an environment extension. *)
         (forall marker,
@@ -1880,8 +1939,9 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
               (firstn nrec (to_extended_list (smash_context [] container.(ind_params))))
               (smash_context [] container.(ind_params))
               (nested_constructor_source ind.(inductive_mind) container body cd) abstracted *
-            comparison_positive_container Σ kn md ((marker, u) :: heads) Γ marker u
-              (nested_constructor_instance u (firstn container.(ind_npars) args) abstracted))
+            comparison_positive_container Σ kn md ((marker, u) :: heads)
+              (Γ ,,, nested_open_context u container nrec args) marker u
+              (nested_constructor_instance u (nested_open_arguments container nrec args) abstracted))
             body.(ind_ctors)) ->
         comparison_positive_argument Σ kn md heads Γ (tInd ind u args)
     (** An explicit universe lift is read through. *)
@@ -1970,6 +2030,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
       source.(ind_universes) = target.(ind_universes) ->
       All2 (fun body body' => ind_realargs body = ind_realargs body')
         source.(ind_bodies) target.(ind_bodies) ->
+      arities_decl source = arities_decl target ->
       positive_constructor Σ kn source i T ->
       positive_constructor Σ kn target i T
   }.
@@ -2216,6 +2277,11 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
             the size annotation counts assumptions only (no let-ins). *)
         onParams : on_context Σ mdecl.(ind_params);
         onNpars : context_assumptions mdecl.(ind_params) = mdecl.(ind_npars);
+        (** The variance declaration is well formed, as the syntax defines it
+            ([TermUtils.inductive_variance_ok]). *)
+        onVariance : inductive_variance_ok mind mdecl = true;
+        (** Recursive uniform parameters form a prefix of all parameters. *)
+        onNparsRec : mdecl.(ind_npars_rec) <= mdecl.(ind_npars);
       }.
 
     (** *** Typing of constant declarations *)
@@ -2423,6 +2489,8 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
   Arguments onInductives {_ _ Σ mind mdecl}.
   Arguments onParams {_ _ Σ mind mdecl}.
   Arguments onNpars {_ _ Σ mind mdecl}.
+  Arguments onNparsRec {_ _ Σ mind mdecl}.
+  Arguments onVariance {_ _ Σ mind mdecl}.
 
 
   Local Ltac destr_prod :=
@@ -2606,6 +2674,10 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
     Context (hd : forall ind container body, declared_inductive Σ ind container body ->
       declared_inductive Σ' ind container body).
     Context (hf : forall name, lookup_env Σ' name = None -> lookup_env Σ name = None).
+    (** Capture freedom transfers along the extension: the declared names only
+        grow, so the recursive binders only shrink ([all_ind_occ] is monotone,
+        proved where the term syntax is known). *)
+    Context (hcapture : forall Γ t, nested_capture_free Σ Γ t -> nested_capture_free Σ' Γ t).
     Context (kn : kername) (md : mutual_inductive_body).
 
     Fixpoint nested_positive_argument_impl heads Γ t
@@ -2622,7 +2694,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
           heads Γ t reduct reduced rest |
           heads Γ ind u args active absent |
           heads Γ ind u args container body nrec declared single independent zero foreign
-            parameters prefix count absent closed constructors |
+            parameters prefix count absent closed captures constructors |
           heads Γ s s' A inner].
         + now apply npa_closed.
         + eapply npa_recursive; eassumption.
@@ -2632,6 +2704,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
         + now apply npa_head.
         + eapply npa_nested; try eassumption.
           * now apply hd.
+          * now apply hcapture.
           * intros marker fresh different index freshheads freshargs freshsources.
             specialize (constructors marker (hf _ fresh) different index freshheads freshargs freshsources).
             revert constructors. generalize (ind_ctors body).
@@ -2677,6 +2750,10 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
     Context (hd : forall ind container body, declared_inductive Σ ind container body ->
       declared_inductive Σ' ind container body).
     Context (hf : forall name, lookup_env Σ' name = None -> lookup_env Σ name = None).
+    (** Capture freedom transfers along the extension: the declared names only
+        grow, so the recursive binders only shrink ([all_ind_occ] is monotone,
+        proved where the term syntax is known). *)
+    Context (hcapture : forall Γ t, nested_capture_free Σ Γ t -> nested_capture_free Σ' Γ t).
     Context (kn : kername) (md : mutual_inductive_body).
 
     Fixpoint comparison_positive_argument_impl heads Γ t
@@ -2693,7 +2770,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
           heads Γ t reduct reduced rest |
           heads Γ ind u args active absent |
           heads Γ ind u args container body nrec declared single independent zero foreign
-            parameters prefix count absent closed constructors |
+            parameters prefix count absent closed captures constructors |
           heads Γ s s' A inner].
         + now apply cpa_closed.
         + eapply cpa_recursive; eassumption.
@@ -2703,6 +2780,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
         + now apply cpa_head.
         + eapply cpa_nested; try eassumption.
           * now apply hd.
+          * now apply hcapture.
           * intros marker fresh different index freshheads freshargs freshsources.
             specialize (constructors marker (hf _ fresh) different index freshheads freshargs freshsources).
             revert constructors. generalize (ind_ctors body).
@@ -2780,7 +2858,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
       + exact (conj (Xname _ _ (proj1 hn) _ hq)
           (conj (Xname _ _ (proj1 (proj2 hn)) _ hm) (Xeq _ (proj2 (proj2 hn)) _ he))).
       + exact (conj (Xname _ _ (proj1 hn) _ hq) (Xname _ _ (proj2 hn) _ hm)).
-    - revert Xv.  intros [onI onP onNP].
+    - revert Xv.  intros [onI onP onNP onV].
       constructor; auto.
       2: { eapply All_local_env_impl with (1 := onP). intros; apply XP => //. }
 
@@ -2855,7 +2933,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
     @on_global_decl _ P Σ kn (InductiveDecl mdecl) ->
     @on_global_decl _ Q Σ kn (InductiveDecl (arities_decl mdecl)).
   Proof.
-    intros XP [onI onP onNP]. constructor; cbn.
+    intros XP [onI onP onNP onV onNR]. constructor; cbn.
     - apply Alli_map_gen. eapply Alli_impl; tea => n idecl X.
       refine {| ind_cunivs := [] |}.
       + exact X.(ind_arity_eq).
@@ -2869,6 +2947,8 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
       + apply (ind_relevance_compat X).
     - eapply All_local_env_impl with (1 := onP). intros; apply XP => //.
     - exact onNP.
+    - exact (inductive_variance_ok_arities_decl _ _ onV).
+    - exact onNR.
   Qed.
 
   Lemma on_global_env_impl_config {pc : PositivityCriterion} P Q :

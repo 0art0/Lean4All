@@ -249,6 +249,9 @@ struct
     (* we assume that valid instances do not contain [Prop] or [SProp] *)
     to_coq_listl tuniverse (CArray.map_to_list quote_universe (Array.map Universe.make uarr))
 
+  let quote_univ_instance_universes us =
+    to_coq_listl tuniverse (CArray.map_to_list quote_universe us)
+
   (* a universe CONTEXT binds levels, not universes: [Instance.t] is a list
      of universes and [LevelInstance.t] a list of levels, and the two are
      different types in this tree *)
@@ -415,10 +418,10 @@ struct
     | None -> constr_mkApp (cNone, [| ty |])
     | Some x -> constr_mkApp (cSome, [| ty; f x |])
 
-  let mk_mutual_inductive_body finite npars params inds uctx var =
+  let mk_mutual_inductive_body finite npars npars_rec params inds uctx var =
     let inds = to_coq_listl tone_inductive_body inds in
     let var = to_coq_option (constr_mkAppl (tlist, [| tVariance |])) (to_coq_listl tVariance) var in
-    constr_mkApp (tBuild_mutual_inductive_body, [|finite; npars; params; inds; uctx; var|])
+    constr_mkApp (tBuild_mutual_inductive_body, [|finite; npars; npars_rec; params; inds; uctx; var|])
 
   (* A constant quoted from Rocq is never one of Lean's quotient constants. *)
   let mk_constant_body ty tm uctx rel =

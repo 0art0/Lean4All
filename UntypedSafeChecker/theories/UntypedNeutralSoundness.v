@@ -14,8 +14,8 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormal
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial
   TemplateConversionSimulations TemplateConversionVerdicts TemplateConversionAgreements
-  TemplateConversionSplitNeutrals TemplateElaborationCompleteness PCUICConversionCongruence
-  PartialFixpointGraph.
+  TemplateConversionSplitNeutrals TemplateCheckCompleteness PCUICConversionCongruence
+  PartialFixpoint.
 From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConversionGraph
   UntypedConversionSoundness UntypedRecordSoundness UntypedCaseSoundness UntypedFixSoundness.
 From MetaRocq.PCUIC Require PCUICWfUniverses.
@@ -24,11 +24,10 @@ From MetaRocq.PCUIC.Typing Require Import PCUICSubstCongr.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
 From Partial Require Import Util Partial PFix.
 From Equations.Prop Require Import DepElim.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 From MetaRocq.PCUIC Require PCUICAnnotatedTypingUnique PCUICAnnotatedCumulTyping.
 From MetaRocq.PCUIC.Conversion Require PCUICNormalComparisonInduction PCUICChainCollapse.
-From MetaRocq.SafeChecker Require PCUICSafeConversionElChains TemplateElaborationCompleteness.
+From MetaRocq.SafeChecker Require PCUICSafeConversionElChains TemplateCheckCompleteness.
 Import TemplateConversionSimulations.TemplateConversionSpine
   TemplateConversionSimulations.TemplateConversionSyntactic
   TemplateConversionVerdicts.TemplateConversionErasureCoherence.
@@ -134,7 +133,7 @@ Proof.
 Qed.
 
 Section Neutral.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
+Context {cf : checker_flags} {gc : GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
   {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
  (hComparison : PCUICNormalComparisonInduction.DeclarativeComparisonInjectivity Σ)
@@ -323,8 +322,8 @@ Lemma inductive_nodes_conversion Γ i v v' args args' A B
  (left : typing Σ Γ (tInd i v args) A) (right : typing Σ Γ (tInd i v' args') B) :
  ∥ cumulSpec0 typing Σ Γ Conv (tInd i v args) (tInd i v' args') A ∥.
 Proof.
- destruct (inversion_tInd (wfΣ := wfΣ) left) as [mdecl [idecl [local [declared [consistent walkL]]]]].
- destruct (inversion_tInd (wfΣ := wfΣ) right) as [mdecl' [idecl' [_ [declared' [consistent' walkR]]]]].
+ destruct (inversion_tInd left) as [mdecl [idecl [local [declared [consistent walkL]]]]].
+ destruct (inversion_tInd right) as [mdecl' [idecl' [_ [declared' [consistent' walkR]]]]].
  destruct (declared_inductive_inj (declared_inductive_to_gen (wfΣ := wfΣ) declared')
    (declared_inductive_to_gen (wfΣ := wfΣ) declared)) as [<- <-].
  pose proof (look := declared_minductive_to_gen (wfΣ := wfΣ) (proj1 declared)).

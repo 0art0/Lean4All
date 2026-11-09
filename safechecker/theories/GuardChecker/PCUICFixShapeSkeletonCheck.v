@@ -5,7 +5,7 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICLiftSubst
      PCUICSigmaCalculus PCUICUnivSubst PCUICClosed PCUICCases PCUICAnnotationSkeleton
      PCUICGuardCorrectSpec PCUICInstConv PCUICWeakeningConv
-     PCUICTyping.
+     PCUICTyping PCUICAnnotatedSpine.
 From MetaRocq.SafeChecker.GuardChecker Require Import PCUICFixShape PCUICFixShapeSubst
      PCUICFixShapeSkeleton PCUICFixShapeNameless PCUICFixShapeInst PCUICGuardCorrectProofs
      PCUICStructuralGuard.
@@ -301,7 +301,7 @@ Qed.
 
 Definition skel_predicate (p : predicate term) : predicate term :=
   {| puinst := p.(puinst); psort := Sort.type0;
-     pparams := map sk p.(pparams); pindices := [];
+     pparams := map sk p.(pparams); pindices := map sk p.(pindices);
      pcontext := erased_context p.(pcontext); preturn := sk p.(preturn) |}.
 
 Definition skel_branch (b : branch term) : branch term :=
@@ -439,7 +439,8 @@ Section Phi.
     | tCase ci p c brs =>
       w (tCase ci
            {| puinst := p.(puinst); psort := Sort.type0;
-              pparams := map (phi k []) p.(pparams); pindices := [];
+              pparams := map (phi k []) p.(pparams);
+              pindices := map (phi k []) p.(pindices);
               pcontext := erased_context p.(pcontext);
               preturn := phi (#|p.(pcontext)| + k) [] p.(preturn) |}
            (phi k [] c)
@@ -766,6 +767,9 @@ Section Phi.
         cbn [pparams pindices preturn pcontext psort puinst].
         erewrite (map_option_out_skel _ _ _ (phi k [])); [|eapply All_impl; [exact hpars|]|exact ha].
         2: { cbn. intros ? ih ? hx. exact (proj1 (ih _ [] _ (Forall_nil _) hx)). }
+        cbn [obind].
+        erewrite (map_option_out_skel _ _ _ (phi k [])); [|eapply All_impl; [exact hinds|]|exact ha0].
+        2: { cbn. intros ? ih ? hx. exact (proj1 (ih _ [] _ (Forall_nil _) hx)). }
         cbn [obind map map_option_out]. rw length_erased_context. ih_sk. ih_sk.
         erewrite (map_option_out_skel _ _
           (fun b => {| bcontext := erased_context b.(bcontext); bbody := sk b.(bbody) |})
@@ -816,19 +820,10 @@ Section Phi.
 
   (** ** The induction hypotheses of the two runs *)
 
-  Lemma aa_arg_app_spine_tel tel s T σ args :
-    context_assumptions tel = #|args| -> map aa_arg (app_spine_tel tel s T σ args) = args.
-  Proof.
-    induction tel as [|[na [b|] A sd] tel ih] in σ, args |- *; cbn.
-    - destruct args; [reflexivity|discriminate].
-    - intro count. now apply ih.
-    - destruct args as [|a args]; [discriminate|].
-      intro count. cbn in count. cbn. f_equal. apply ih. lia.
-  Qed.
 
   Lemma aa_arg_app_spine Γ s T args :
     context_assumptions Γ = #|args| -> map aa_arg (app_spine Γ s T args) = args.
-  Proof. intros h. apply aa_arg_app_spine_tel. rw context_assumptions_rev //. Qed.
+  Proof. intros h. apply map_app_spine_tel_args. rw context_assumptions_rev. symmetry; exact h. Qed.
 
   (** The entry [e'] of the run on the skeleton for the entry [e] at
       position [q] of the other run. *)
@@ -1224,6 +1219,11 @@ Proof.
             (map sk (pparams (fs_p sh)))) = Some (map sk pars')).
   { apply map_option_out_map_Some in hp. rw map_map. apply map_option_out_map_All2.
     eapply All2_impl; [exact hp|]. intros x y. apply abstract_no_call_skel. }
+  cbn [obind].
+  rw (_ : map_option_out (map (abstract (#|fs_rest sh| + #|fs_tele sh|) nfix 0 no_call 0 [])
+            (map sk (pindices (fs_p sh)))) = Some (map sk inds')).
+  { apply map_option_out_map_Some in hi. rw map_map. apply map_option_out_map_All2.
+    eapply All2_impl; [exact hi|]. intros x y. apply abstract_no_call_skel. }
   cbn [obind map map_option_out]. rw length_erased_context.
   destruct ((pars' == fs_pars sh) && _ && _ && _) eqn:hc; [|discriminate].
   move/andP: hc => [/andP [/andP [hpe hue] hce] _].

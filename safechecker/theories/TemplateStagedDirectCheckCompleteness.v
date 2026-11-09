@@ -6,15 +6,12 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec PC
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
   PCUICNormalInjectivity PCUICNormalComparisonInduction PCUICComputationalNormalSound.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
-From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionTwoContexts
-  TemplateStagedEnvironment TemplateStagedConversion TemplateDirectConversionModel
-  TemplateBidirectional TemplateDirectCheck TemplateDirectCheckCasts TemplateDirectCheckRecursive
-  TemplateDirectCheckCompleteness TemplateDirectCheckAcceptanceHelpers.
+From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionTwoContexts TemplateStaged TemplateDirectConversionModel TemplateBidirectional TemplateDirectCheck TemplateDirectCheckEliminations TemplateDirectCheckCompleteness.
 From Partial Require Import Util Partial.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
-From MetaRocq.SafeChecker Require Import TemplateStagedDirectCheck TemplateDirectCheckCompleteness.
+From MetaRocq.SafeChecker Require Import TemplateDirectConstructorCheck TemplateDirectCheckCompleteness.
 From MetaRocq.PCUIC.Conversion Require Import PCUICArityRaise.
 
 Section Completeness.

@@ -8,11 +8,7 @@ From MetaRocq.PCUIC.Typing Require Import PCUICWeakeningTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
   PCUICNormalInjectivity PCUICNormalComparisonInduction.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
-From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFoundations TemplateConversionTwoContexts
-  TemplateDirectConversionModel TemplateDirectCheck TemplateDirectCheckArguments
-  TemplateDirectCheckCasts TemplateDirectCheckRecursive TemplateDirectCheckAcceptance TemplateDirectCheckCompleteness TemplateDirectDeclarationCheck
-  TemplateDirectArityCheck TemplateConstructorReadback TemplateIndCheck TemplateEnvWalk
-  PCUICConstructorType PCUICTelescopeType TemplateBidirectional.
+From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFoundations TemplateConversionTwoContexts TemplateDirectConversionModel TemplateDirectCheck TemplateDirectCheckApplication TemplateDirectCheckEliminations TemplateDirectCheckCompleteness TemplateDirectDeclarationCheck TemplateDirectArityCheck TemplateConstructorReadback TemplateIndCheck TemplateEnvWalk PCUICConstructorType PCUICTelescopeType TemplateBidirectional.
 From Partial Require Import Util Partial.
 From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
@@ -22,7 +18,7 @@ Local Open Scope type_scope.
 From MetaRocq.SafeChecker Require Import TemplateDirectConstructorCheck TemplateDirectCheckCompleteness TemplateDirectDeclarationCheckCompleteness TemplateDirectArityCheckCompleteness.
 
 Section Completeness.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (settings : direct_complete_settings Σ).
+Context {cf : checker_flags} {gc : GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (settings : direct_complete_settings Σ).
 Local Abbreviation declarations := settings.(direct_complete_declarations).
 Local Abbreviation universes := (template_universes Σ).
 #[local] Instance constructor_signatures : direct_signature_backend declarations := settings.(direct_complete_signatures).

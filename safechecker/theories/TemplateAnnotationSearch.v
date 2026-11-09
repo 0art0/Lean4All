@@ -1,28 +1,57 @@
 (* Distributed under the terms of the MIT license. *)
-From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
-From MetaRocq.SafeChecker Require Import PCUICEqualityDec PCUICCaseParameters.
-From MetaRocq.PCUIC.Conversion Require Import PCUICNormalComparisonInduction.
-(** * Shared principal typing and metadata lemmas for direct Template checking *)
-From MetaRocq.Utils Require Import utils.
-From MetaRocq.Common Require Import config BasicAst Universes UniversesDec uGraph.
-From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping
-  PCUICCumulativitySpec PCUICAnnotatedTypingBoundary PCUICConversionBoundary
-  PCUICAnnotatedCumulTyping PCUICAnnotatedSpine PCUICWfUniverses PCUICCtxInst
-  PCUICSubstitution PCUICSubslet PCUICEquality PCUICCases PCUICAnnotatedProjection PCUICGlobalEnv.
-From MetaRocq.PCUIC Require Import PCUICAnnotatedTypingUnique PCUICConversionChain.
-From MetaRocq.PCUIC Require Import PCUICCaseInstantiation PCUICLiftSubst PCUICContextSubst.
-From MetaRocq.PCUIC Require Import PCUICSize.
-From MetaRocq.PCUIC.Typing Require Import PCUICWeakeningTyp PCUICContextConversionTyp PCUICRenameTyp
-  PCUICClosedTyp.
-From MetaRocq.PCUIC.Conversion Require Import PCUICDeepNormal
-  PCUICNormalInjectivity PCUICNormalCertificate PCUICComputationalNormalComparison.
-From MetaRocq.PCUIC.Conversion Require Import PCUICAlphaCase PCUICComputationalNormalCertification.
-From MetaRocq.SafeChecker Require Import PCUICSafeConversion PCUICSafeConversionComplete PCUICCertifiedHeadExposure
-  PCUICGlobalTelescopeClosure TemplateBidirectional TemplateCaseTyping TemplateRecursiveTyping PCUICCacheArguments.
-From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
+From MetaRocq.Utils Require utils.
+From MetaRocq.Common Require config BasicAst Universes UniversesDec uGraph.
+From MetaRocq.PCUIC Require PCUICAst PCUICAstUtils PCUICTyping PCUICCumulativitySpec PCUICAnnotatedSpine PCUICConversionBoundary PCUICAnnotatedCumulTyping PCUICAnnotatedTypingUnique PCUICConversionChain PCUICWfUniverses PCUICCtxInst PCUICAnnotatedTypingBoundary PCUICPrimitiveFree PCUICSubstitution PCUICSubslet PCUICEquality PCUICCases PCUICAnnotatedProjection PCUICGlobalEnv PCUICCaseInstantiation PCUICLiftSubst PCUICContextSubst PCUICSize.
+From MetaRocq.PCUIC.Typing Require PCUICClosedTyp PCUICWeakeningTyp PCUICContextConversionTyp PCUICRenameTyp.
+From MetaRocq.PCUIC.Conversion Require PCUICDeepNormal PCUICNormalInjectivity PCUICComputationalNormalComparison PCUICNormalComparisonInduction PCUICNormalCertificate PCUICAlphaCase PCUICComputationalNormalCertification.
+From MetaRocq.SafeChecker Require TemplateBidirectional PCUICCaseParameters PCUICIndProjCheck PCUICSafeConversion PCUICSafeConversionComplete PCUICCertifiedHeadExposure TemplateCaseTyping TemplateRecursiveTyping.
+From Equations.Prop Require DepElim.
+From Stdlib Require ssreflect ssrbool.
+From MetaRocq.TemplatePCUIC Require PCUICToTemplate.
 From MetaRocq.Template Require Ast AstUtils TemplateBasicAst.
-From Equations Require Import Equations.
-From Stdlib Require Import ssreflect ssrbool.
+From Equations Require Equations.
+
+(** * PCUICCacheArguments *)
+(** Typing predicate for cache-head reducers. *)
+Import utils.
+Import config BasicAst Universes.
+Import PCUICAst PCUICAstUtils PCUICTyping PCUICCumulativitySpec PCUICAnnotatedSpine PCUICConversionBoundary PCUICAnnotatedCumulTyping PCUICAnnotatedTypingUnique PCUICConversionChain PCUICWfUniverses PCUICCtxInst PCUICAnnotatedTypingBoundary.
+Import PCUICClosedTyp.
+Import PCUICDeepNormal PCUICNormalInjectivity PCUICComputationalNormalComparison.
+Import TemplateBidirectional PCUICCaseParameters.
+Import DepElim.
+Import ssreflect ssrbool.
+Set Default Goal Selector "!".
+Local Open Scope type_scope.
+
+Section CacheArguments.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}.
+
+(** The pass runs on terms that have SOME type. The type is never computed
+    here: the hypothesis only justifies the reducer's termination. *)
+Definition typed_term Γ t : Prop := ∥ ∑ T, typing Σ Γ t T ∥.
+
+End CacheArguments.
+
+(** * TemplateAnnotationSearch *)
+Set Default Goal Selector "1".
+Import PCUICPrimitiveFree.
+Import PCUICIndProjCheck PCUICCaseParameters.
+Import PCUICNormalComparisonInduction.
+(** * Shared principal typing and metadata lemmas for direct Template checking *)
+Import utils.
+Import config BasicAst Universes UniversesDec uGraph.
+Import PCUICAst PCUICAstUtils PCUICTyping PCUICCumulativitySpec PCUICAnnotatedTypingBoundary PCUICConversionBoundary PCUICAnnotatedCumulTyping PCUICAnnotatedSpine PCUICWfUniverses PCUICCtxInst PCUICSubstitution PCUICSubslet PCUICEquality PCUICCases PCUICAnnotatedProjection PCUICGlobalEnv.
+Import PCUICAnnotatedTypingUnique PCUICConversionChain.
+Import PCUICCaseInstantiation PCUICLiftSubst PCUICContextSubst.
+Import PCUICSize.
+Import PCUICWeakeningTyp PCUICContextConversionTyp PCUICRenameTyp PCUICClosedTyp.
+Import PCUICDeepNormal PCUICNormalInjectivity PCUICNormalCertificate PCUICComputationalNormalComparison.
+Import PCUICAlphaCase PCUICComputationalNormalCertification.
+Import PCUICSafeConversion PCUICSafeConversionComplete PCUICCertifiedHeadExposure TemplateBidirectional TemplateCaseTyping TemplateRecursiveTyping.
+Import PCUICToTemplate.
+Import Equations.
+Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 

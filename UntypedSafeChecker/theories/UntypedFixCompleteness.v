@@ -20,7 +20,7 @@ From MetaRocq.PCUIC.Typing Require Import PCUICClosedTyp PCUICContextConversionT
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial
   TemplateConversionFoundations TemplateConversionSimulations TemplateConversionAgreements
-  PCUICConversionCongruence PartialFixpoint PartialFixpointGraph TemplateElaborationCompleteness.
+  PCUICConversionCongruence PartialFixpoint TemplateCheckCompleteness.
 From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConversionGraph
   UntypedConversionSoundness UntypedConversionStepSoundness UntypedCaseAssembly UntypedLocalSoundness
   UntypedNeutralSoundness UntypedCompleteness UntypedCompletenessSteps
@@ -28,8 +28,7 @@ From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConvers
 From MetaRocq.Template Require Ast AstUtils.
 From Partial Require Import Util Partial PFix.
 From Equations.Prop Require Import DepElim.
-From MetaRocq.SafeChecker Require PCUICNestedPositivityNormalizationOrder.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
+From MetaRocq.SafeChecker Require PCUICNestedPositivityNormalization.
 From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 
 Set Default Goal Selector "!".
@@ -98,7 +97,7 @@ Lemma template_mkApps_cofix_cons ds i b bs :
 Proof. reflexivity. Qed.
 
 Section Fix.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {Σ : global_env_ext}
+Context {cf : checker_flags} {gc : GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable} {gcc : GuardCheckerCorrect} {Σ : global_env_ext}
  (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
@@ -107,7 +106,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {Σ
 Local Abbreviation universes := (template_universes Σ).
 Local Abbreviation body := (Untyped.step declarations universes).
 Local Abbreviation exec := (orec_returns body).
-Local Abbreviation nf_core_size := PCUICNestedPositivityNormalizationOrder.nf_core_size.
+Local Abbreviation nf_core_size := PCUICNestedPositivityNormalization.nf_core_size.
 
 (** ** Certificates of a fixpoint spine *)
 

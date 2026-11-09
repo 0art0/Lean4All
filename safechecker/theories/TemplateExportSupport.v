@@ -25,7 +25,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICPrimitiveFree PCUICAst PCUICAstUtils PCUICInduction
   PCUICTyping PCUICGuard.
-From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
+From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate PCUICToTemplateVariance.
 From MetaRocq.Template Require Ast TemplateBasicAst.
 From MetaRocq.Export Require ExportJsonTerm ExportJsonEnv TemplateContract.
 Import ExportJsonTerm(exportable, is_nil) ExportJsonEnv(exportable_oterm,
@@ -97,44 +97,6 @@ Proof.
   - destruct p as [tag value]. now destruct value.
 Qed.
 
-(** An induction principle on Template terms through the lists they store. *)
-Lemma template_term_ind (P : Ast.term -> Type) :
-  (forall n, P (Ast.tRel n)) ->
-  (forall i, P (Ast.tVar i)) ->
-  (forall n l, All P l -> P (Ast.tEvar n l)) ->
-  (forall s, P (Ast.tSort s)) ->
-  (forall t k A, P t -> P A -> P (Ast.tCast t k A)) ->
-  (forall na A B, P A -> P B -> P (Ast.tProd na A B)) ->
-  (forall na A b, P A -> P b -> P (Ast.tLambda na A b)) ->
-  (forall na b A t, P b -> P A -> P t -> P (Ast.tLetIn na b A t)) ->
-  (forall f args, P f -> All P args -> P (Ast.tApp f args)) ->
-  (forall c u, P (Ast.tConst c u)) ->
-  (forall ind u, P (Ast.tInd ind u)) ->
-  (forall ind i u, P (Ast.tConstruct ind i u)) ->
-  (forall ci p c brs, Ast.tCasePredProp P P p -> P c ->
-     All (fun b => P b.(Ast.bbody)) brs -> P (Ast.tCase ci p c brs)) ->
-  (forall pr c, P c -> P (Ast.tProj pr c)) ->
-  (forall defs n, All (fun d => P d.(TemplateBasicAst.dtype) *
-     P d.(TemplateBasicAst.dbody)) defs -> P (Ast.tFix defs n)) ->
-  (forall defs n, All (fun d => P d.(TemplateBasicAst.dtype) *
-     P d.(TemplateBasicAst.dbody)) defs -> P (Ast.tCoFix defs n)) ->
-  (forall i, P (Ast.tInt i)) ->
-  (forall f, P (Ast.tFloat f)) ->
-  (forall s, P (Ast.tString s)) ->
-  (forall u l d ty, All P l -> P d -> P ty -> P (Ast.tArray u l d ty)) ->
-  forall t, P t.
-Proof.
-  intros until t. revert t.
-  fix auxt 1. move auxt at top.
-  destruct t; match goal with H : _ |- _ => apply H end; try apply auxt.
-  all: try (match goal with |- All _ ?l => revert l end;
-    fix auxl 1; intros []; constructor; [|apply auxl]; try split; apply auxt).
-  split; [|split; [apply auxt|]].
-  - generalize (Ast.pparams type_info). fix auxl 1.
-    intros []; constructor; [|apply auxl]. apply auxt.
-  - destruct (Ast.pinvert type_info) as [l|]; cbn; [|exact I].
-    revert l. fix auxl 1. intros []; constructor; [|apply auxl]. apply auxt.
-Defined.
 
 Lemma abstract_inductive_block_not_app kn ninds k u t :
   Ast.isApp t = false -> Ast.isApp (abstract_inductive_block kn ninds k u t) = false.

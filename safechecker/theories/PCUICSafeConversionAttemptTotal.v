@@ -322,7 +322,7 @@ Lemma product_codomain_relevance {Γ na sa sb A B S}
   relevance_of_sort S = relevance_of_sort sb.
 Proof.
  destruct wfΣ as [w], hInj as [inj], hNorm as [norm], typed as [typed].
- pose proof (parts := PCUICAlphaAdmissible.inversion_tProd (wfΣ := w) typed).
+ pose proof (parts := PCUICAlphaAdmissible.inversion_tProd typed).
  pose proof (principal := type_Prod Σ Γ na A B sa sb parts.1 parts.2).
  rewrite (compare_sort_relevance _ _ _ (PCUICChainCollapse.sort_of_type_compare w norm inj typed principal)).
  destruct sa, sb; reflexivity.

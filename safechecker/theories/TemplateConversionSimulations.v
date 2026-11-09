@@ -148,7 +148,7 @@ End TemplateConversionTelescope.
 (** * [TemplateConversionGlobalSoundness] *)
 From MetaRocq.PCUIC Require PCUICAlphaAdmissible PCUICAnnotatedTypingUnique PCUICUnivSubst PCUICWfUniverses PCUICWeakeningEnvTyp.
 From MetaRocq.PCUIC.Conversion Require PCUICUnivSubstitutionConv.
-From MetaRocq.SafeChecker Require TemplateMetadataCompleteness.
+From MetaRocq.SafeChecker Require TemplateCheckCompleteness.
 Module TemplateConversionGlobalSoundness.
 Arguments existT [A]%_type_scope P%_function_scope x _.
 (** Sound and complete type reading for saturated global heads. *)
@@ -157,7 +157,7 @@ Import config BasicAst Universes.
 Import PCUICAst PCUICAstUtils PCUICLiftSubst PCUICTyping PCUICCumulativitySpec PCUICAlphaAdmissible PCUICAnnotatedTypingUnique PCUICAnnotatedCumulTyping PCUICAnnotatedSpine PCUICConversionBoundary PCUICCtxInst PCUICUnivSubst PCUICWfUniverses PCUICWeakeningEnvTyp.
 Import PCUICUnivSubstitutionConv.
 Import PCUICToTemplate.
-Import TemplateConversion TemplateConversionFoundations.TemplateConversionBlock TemplateConversionTelescope TemplateConversionFoundations.TemplateConversionEnvironment TemplateConversionFoundations.TemplateConversionInferenceSoundness TemplateMetadataCompleteness.
+Import TemplateConversion TemplateConversionFoundations.TemplateConversionBlock TemplateConversionTelescope TemplateConversionFoundations.TemplateConversionEnvironment TemplateConversionFoundations.TemplateConversionInferenceSoundness TemplateCheckCompleteness.
 Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -199,7 +199,7 @@ End TemplateConversionGlobalSoundness.
 From MetaRocq.PCUIC Require PCUICCases PCUICEquality PCUICGlobalEnv PCUICAnnotatedTypingBoundary PCUICAnnotatedProjection PCUICConversionChain.
 From MetaRocq.PCUIC.Conversion Require PCUICNormalInjectivity PCUICNormalCertificate.
 From MetaRocq.Template Require AstUtils.
-From MetaRocq.SafeChecker Require TemplateProjectionCompleteness TemplateAnnotationSearch.
+From MetaRocq.SafeChecker Require TemplateCheckCompleteness TemplateAnnotationSearch.
 Module TemplateConversionProjection.
 Arguments existT [A]%_type_scope P%_function_scope x _.
 (** Projection type reading from translated declaration metadata. *)
@@ -209,7 +209,7 @@ Import PCUICAst PCUICTyping PCUICCases PCUICEquality PCUICGlobalEnv PCUICWeakeni
 Import PCUICNormalInjectivity PCUICComputationalNormalSound PCUICUnivSubstitutionConv.
 
 Import PCUICToTemplate.
-Import TemplateConversion TemplateConversionFoundations.TemplateConversionTranslation TemplateConversionFoundations.TemplateConversionEnvironment TemplateConversionFoundations.TemplateConversionInferenceSoundness TemplateMetadataCompleteness TemplateProjectionCompleteness TemplateAnnotationSearch.
+Import TemplateConversion TemplateConversionFoundations.TemplateConversionTranslation TemplateConversionFoundations.TemplateConversionEnvironment TemplateConversionFoundations.TemplateConversionInferenceSoundness TemplateCheckCompleteness TemplateAnnotationSearch.
 Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -471,7 +471,7 @@ End TemplateConversionReduction.
 (** * [TemplateConversionSpine] *)
 From MetaRocq.PCUIC.Conversion Require PCUICNormalSound PCUICDeepNormal PCUICNormalCertificate.
 From MetaRocq.PCUIC.Typing Require PCUICClosedTyp.
-From MetaRocq.SafeChecker Require TemplateElaborationCompleteness.
+From MetaRocq.SafeChecker Require TemplateCheckCompleteness.
 From Equations Require Equations.
 Module TemplateConversionSpine.
 Arguments existT [A]%_type_scope P%_function_scope x _.
@@ -483,7 +483,7 @@ Import PCUICNormalInjectivity PCUICNormalSound PCUICDeepNormal PCUICNormalCertif
 Import PCUICClosedTyp.
 
 Import PCUICToTemplate.
-Import TemplateConversion TemplateConversionFoundations.TemplateConversionTranslation TemplateElaborationCompleteness TemplateConversionFoundations.TemplateConversionCorrectness TemplateSyntaxEquality TemplateConversionFoundations.TemplateConversionInferenceSoundness TemplateConversionReduction.
+Import TemplateConversion TemplateConversionFoundations.TemplateConversionTranslation TemplateCheckCompleteness TemplateConversionFoundations.TemplateConversionCorrectness TemplateSyntaxEquality TemplateConversionFoundations.TemplateConversionInferenceSoundness TemplateConversionReduction.
 Import ssreflect ssrbool.
 Import Equations.
 Set Default Goal Selector "!".
@@ -602,7 +602,7 @@ Lemma template_origin_parts_typed {Γ t T} (typed : typing Σ Γ t T) :
   All (fun a => ∑ A, typing Σ Γ a A) (snd (template_origin_parts t)).
 Proof.
   revert T typed. induction t; intros T typed; cbn [template_origin_parts]; try constructor.
-  all: try (destruct (inversion_tInd (wfΣ := wfΣ) typed) as [md [id [local [declared [instance walk]]]]];
+  all: try (destruct (inversion_tInd typed) as [md [id [local [declared [instance walk]]]]];
     exact (template_context_arguments_typed walk)).
   all: try (destruct (inversion_tConstruct (wfΣ := wfΣ) typed) as [md [id [cd [local [declared [instance walk]]]]]];
     exact (template_context_arguments_typed walk)).
@@ -620,7 +620,7 @@ Lemma template_origin_prefix_typed {Γ h T} (typed : typing Σ Γ h T) :
 Proof.
   destruct h; try constructor.
   all: try exact (template_origin_parts_typed (fst (PCUICConversionBoundary.inversion_tUp typed))).
-  - destruct (inversion_tInd (wfΣ := wfΣ) typed) as [md [id [local [declared [instance walk]]]]].
+  - destruct (inversion_tInd typed) as [md [id [local [declared [instance walk]]]]].
     exact (template_context_arguments_typed walk).
   - destruct (inversion_tConstruct (wfΣ := wfΣ) typed) as [md [id [cd [local [declared [instance walk]]]]]].
     exact (template_context_arguments_typed walk).
@@ -741,7 +741,7 @@ Theorem template_inductive_heterogeneous_conversion {Γ ind inst args args'}
 Proof.
   intros A B left right.
   pose proof (right_arguments := template_origin_prefix_typed wfΣ right).
-  destruct (inversion_tInd (wfΣ := wfΣ) left)
+  destruct (inversion_tInd left)
     as [md [id [local [declared [instance walk]]]]].
   destruct (template_heterogeneous_telescope walk right_arguments pairs) as [arguments].
   assert (converted : cumulSpec0 typing Σ Γ Conv
@@ -826,7 +826,7 @@ Lemma join_product_side {Γ na na0 sa sb A A0 B B0 T}
   (codomain : cumulSpec0 typing Σ (Γ ,, vass na sa A) Conv B B0 (tSort sb)) :
   cumulSpec0 typing Σ Γ Conv (tProd na sa sb A B) (tProd na0 sa sb A0 B0) T.
 Proof.
-  destruct (inversion_tProd (wfΣ := wfΣ) typed) as [judge codom].
+  destruct (inversion_tProd typed) as [judge codom].
   eapply conversion_retype; [exact wfΣ| |exact typed].
   eapply cumul_Prod. all: join_side_close.
 Qed.
@@ -851,7 +851,7 @@ Lemma join_letin_side {Γ na na0 sb b b0 B B0 t t0 T U}
   (bodies : cumulSpec0 typing Σ (Γ ,, vdef na sb b B) Conv t t0 T) :
   cumulSpec0 typing Σ Γ Conv (tLetIn na sb b B t T) (tLetIn na0 sb b0 B0 t0 T) U.
 Proof.
-  destruct (inversion_tLetIn (wfΣ := wfΣ) typed) as [sT [judge [codom body]]].
+  destruct (inversion_tLetIn typed) as [sT [judge [codom body]]].
   eapply conversion_retype; [exact wfΣ| |exact typed].
   eapply cumul_LetIn. all: join_side_close.
 Qed.
@@ -939,7 +939,7 @@ Lemma join_inductive_side {Γ ind u args args1 T}
   (conv : All2 (join_retypable Γ) args args1) :
   cumulSpec0 typing Σ Γ Conv (tInd ind u args) (tInd ind u args1) T.
 Proof.
-  destruct (inversion_tInd (wfΣ := wfΣ) typed) as [md [id [local [declared [instance walk]]]]].
+  destruct (inversion_tInd typed) as [md [id [local [declared [instance walk]]]]].
   eapply conversion_retype; [exact wfΣ| |exact typed].
   eapply cumul_Ind; try eassumption.
   - apply PCUICEquality.cmp_universe_instance_refl. intro z. reflexivity.
@@ -964,8 +964,8 @@ Theorem join_inductive {Γ Γ' ind u args args'}
   template_erased_join Σ Γ Γ' (tInd ind u args) (tInd ind u args').
 Proof.
   intros A B left right.
-  destruct (inversion_tInd (wfΣ := wfΣ) left) as [md [id [_ [_ [_ walk]]]]].
-  destruct (inversion_tInd (wfΣ := wfΣ) right) as [md' [id' [_ [_ [_ walk']]]]].
+  destruct (inversion_tInd left) as [md [id [_ [_ [_ walk]]]]].
+  destruct (inversion_tInd right) as [md' [id' [_ [_ [_ walk']]]]].
   destruct (join_list_witness pairs (join_ctx_inst_typed walk) (join_ctx_inst_typed walk'))
     as [(xs & ys & cx & cy & e)].
   apply sq. exists (tInd ind u xs), (tInd ind u ys). split; [|split].
@@ -1089,8 +1089,8 @@ Theorem join_product {Γ Γ' na na' sa sa' sb sb' A A' B B'}
   template_erased_join Σ Γ Γ' (tProd na sa sb A B) (tProd na' sa' sb' A' B').
 Proof.
   intros T U left right.
-  destruct (inversion_tProd (wfΣ := wfΣ) left) as [judge codom].
-  destruct (inversion_tProd (wfΣ := wfΣ) right) as [judge' codom'].
+  destruct (inversion_tProd left) as [judge codom].
+  destruct (inversion_tProd right) as [judge' codom'].
   destruct (domains _ _ (conv_boundary_vass_typ judge) (conv_boundary_vass_typ judge'))
     as [(A1 & A1' & cA & cA' & eA)].
   destruct (codomains _ _ codom codom') as [(B1 & B1' & cB & cB' & eB)].
@@ -1126,8 +1126,8 @@ Theorem join_letin {Γ Γ' na na' s s' b b' B B' t t' T T'}
   template_erased_join Σ Γ Γ' (tLetIn na s b B t T) (tLetIn na' s' b' B' t' T').
 Proof.
   intros U V left right.
-  destruct (inversion_tLetIn (wfΣ := wfΣ) left) as [sT [judge [codom body]]].
-  destruct (inversion_tLetIn (wfΣ := wfΣ) right) as [sT' [judge' [codom' body']]].
+  destruct (inversion_tLetIn left) as [sT [judge [codom body]]].
+  destruct (inversion_tLetIn right) as [sT' [judge' [codom' body']]].
   destruct (types _ _ (judge_type_sorting judge) (judge_type_sorting judge'))
     as [(B1 & B1' & cB & cB' & eB)].
   destruct (values _ _ (unlift_TermTyp judge) (unlift_TermTyp judge'))
@@ -1197,8 +1197,8 @@ Theorem template_product_heterogeneous_conversion {Γ na na' sa sa' sb sb' A A' 
     (tProd na sa sb A B) (tProd na' sa' sb' A' B').
 Proof.
   intros T U left right.
-  pose proof (inv_left := inversion_tProd (wfΣ := wfΣ) left).
-  pose proof (inv_right := inversion_tProd (wfΣ := wfΣ) right).
+  pose proof (inv_left := inversion_tProd left).
+  pose proof (inv_right := inversion_tProd right).
   pose proof (domain_left := conv_boundary_vass_typ inv_left.1).
   pose proof (domain_right := conv_boundary_vass_typ inv_right.1).
   destruct (domains _ _ domain_left domain_right) as [converted_domains].
@@ -1284,7 +1284,7 @@ End TemplateConversionBinders.
 
 (** * [TemplateConversionCoherence] *)
 From MetaRocq.PCUIC.Conversion Require PCUICNormalComparisonInduction.
-From MetaRocq.SafeChecker Require  TemplateFixpointCompleteness PCUICSafeConversionComplete.
+From MetaRocq.SafeChecker Require  TemplateCheckCompleteness PCUICSafeConversionComplete.
 Module TemplateConversionCoherence.
 End TemplateConversionCoherence.
 
@@ -1302,7 +1302,7 @@ Import PCUICNormalInjectivity PCUICNormalCertificate PCUICNormalSound PCUICNorma
 Import PCUICContextConversionTyp PCUICClosedTyp.
 
 Import PCUICToTemplate.
-Import TemplateConversion TemplateConversionSpine TemplateConversionBinders TemplateConversionFoundations.TemplateConversionComparison TemplateConversionFoundations.TemplateConversionContexts TemplateConversionFoundations.TemplateConversionCorrectness TemplateSyntaxEquality TemplateElaborationCompleteness TemplateProjectionCompleteness PCUICConversionCongruence TemplateConversionReduction TemplateConversionCoherence TemplateFixpointCompleteness TemplateBidirectional PCUICSafeConversionComplete TemplateMetadataCompleteness.
+Import TemplateConversion TemplateConversionSpine TemplateConversionBinders TemplateConversionFoundations.TemplateConversionComparison TemplateConversionFoundations.TemplateConversionContexts TemplateConversionFoundations.TemplateConversionCorrectness TemplateSyntaxEquality PCUICConversionCongruence TemplateConversionReduction TemplateConversionCoherence TemplateBidirectional PCUICSafeConversionComplete TemplateCheckCompleteness.
 Import ssreflect ssrbool.
 Import Equations.
 Set Default Goal Selector "!".
@@ -1662,7 +1662,7 @@ Import PCUICAst PCUICAstUtils PCUICTyping PCUICCumulativitySpec PCUICAnnotatedCu
 Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalSound PCUICNormalComplete PCUICComputationalNormalSound PCUICAlphaCase.
 
 Import PCUICToTemplate.
-Import TemplateConversion TemplateConversionFoundations.TemplateConversionTranslation TemplateConversionFoundations.TemplateConversionContexts TemplateConversionFoundations.TemplateConversionInference TemplateConversionFoundations.TemplateConversionInferenceSoundness TemplateConversionTelescope TemplateConversionGlobalSoundness TemplateConversionFoundations.TemplateConversionEnvironment TemplateConversionFoundations.TemplateConversionCase TemplateConversionProjection TemplateConversionSpine TemplateConversionSyntactic TemplateMetadataCompleteness TemplateConversionFoundations.TemplateConversionVariables TemplateConversionFoundations.TemplateConversionBlock TemplateConversionFoundations.TemplateConversionHeadReduction.
+Import TemplateConversion TemplateConversionFoundations.TemplateConversionTranslation TemplateConversionFoundations.TemplateConversionContexts TemplateConversionFoundations.TemplateConversionInference TemplateConversionFoundations.TemplateConversionInferenceSoundness TemplateConversionTelescope TemplateConversionGlobalSoundness TemplateConversionFoundations.TemplateConversionEnvironment TemplateConversionFoundations.TemplateConversionCase TemplateConversionProjection TemplateConversionSpine TemplateConversionSyntactic TemplateCheckCompleteness TemplateConversionFoundations.TemplateConversionVariables TemplateConversionFoundations.TemplateConversionBlock TemplateConversionFoundations.TemplateConversionHeadReduction.
 Import PCUICConversionChain.
 Import TemplateConversionReduction.
 Import ssreflect ssrbool Lia.
@@ -1912,7 +1912,7 @@ Import PCUICAst PCUICAstUtils PCUICTyping PCUICCumulativitySpec PCUICAnnotatedCu
 Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalSound PCUICNormalComplete PCUICComputationalNormalSound PCUICAlphaCase.
 
 Import PCUICToTemplate.
-Import TemplateConversion TemplateConversionFoundations.TemplateConversionTranslation TemplateConversionFoundations.TemplateConversionContexts TemplateConversionFoundations.TemplateConversionInference TemplateConversionFoundations.TemplateConversionInferenceSoundness TemplateConversionTelescope TemplateConversionGlobalSoundness TemplateConversionFoundations.TemplateConversionEnvironment TemplateConversionFoundations.TemplateConversionCase TemplateConversionProjection TemplateConversionSpine TemplateConversionSyntactic TemplateMetadataCompleteness TemplateConversionFoundations.TemplateConversionVariables TemplateConversionFoundations.TemplateConversionBlock TemplateConversionFoundations.TemplateConversionHeadReduction PCUICFixArgumentRelevance.
+Import TemplateConversion TemplateConversionFoundations.TemplateConversionTranslation TemplateConversionFoundations.TemplateConversionContexts TemplateConversionFoundations.TemplateConversionInference TemplateConversionFoundations.TemplateConversionInferenceSoundness TemplateConversionTelescope TemplateConversionGlobalSoundness TemplateConversionFoundations.TemplateConversionEnvironment TemplateConversionFoundations.TemplateConversionCase TemplateConversionProjection TemplateConversionSpine TemplateConversionSyntactic TemplateCheckCompleteness TemplateConversionFoundations.TemplateConversionVariables TemplateConversionFoundations.TemplateConversionBlock TemplateConversionFoundations.TemplateConversionHeadReduction PCUICFixArgumentRelevance.
 Import ssreflect ssrbool Lia.
 Import Equations.
 Set Default Goal Selector "!".

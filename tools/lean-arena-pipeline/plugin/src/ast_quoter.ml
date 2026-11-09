@@ -236,14 +236,16 @@ struct
     | Sorts.Prop -> MC.Universes.Sort.Rocq_sProp
     | Sorts.SProp -> MC.Universes.Sort.Rocq_sSProp
     | Sorts.Type u -> MC.Universes.Sort.Rocq_sType (quote_universe u)
-    | Sorts.GSort _ | Sorts.VSort _ -> CErrors.user_err Pp.(str "Unresolved sort quality after specialization.")
+    (* template qualities: a template block is quoted at its [Type] reading,
+       Prop-lowered occurrences go to its copy at [Prop] (see [Quoter]) *)
+    | Sorts.GSort (_, u) | Sorts.VSort (_, u) -> MC.Universes.Sort.Rocq_sType (quote_universe u)
 
   let quote_sort_quality_or_set = function
     | UnivGen.QualityOrSet.(Qual (QConstant QProp)) -> MC.Universes.IntoProp
     | UnivGen.QualityOrSet.(Qual (QConstant QSProp)) -> MC.Universes.IntoSProp
     | UnivGen.QualityOrSet.Set -> MC.Universes.IntoAny
     | UnivGen.QualityOrSet.(Qual (QConstant QType)) -> MC.Universes.IntoAny
-    | UnivGen.QualityOrSet.(Qual (QVar _ | QGlobal _)) -> CErrors.user_err Pp.(str "Unresolved elimination quality after specialization.")
+    | UnivGen.QualityOrSet.(Qual (QVar _ | QGlobal _)) -> MC.Universes.IntoAny
 
   let quote_constraint_type = function
     | Univ.UnivConstraint.Lt | Univ.UnivConstraint.Le -> MC.UnivConstraintType.ConstraintType.Le
@@ -269,6 +271,9 @@ struct
     let qarr, uarr = UVars.Instance.to_array u in
     no_sort_variables qarr "instances";
     CArray.map_to_list (fun l -> quote_universe (Univ.Universe.make l)) uarr
+
+  let quote_univ_instance_universes us =
+    CArray.map_to_list quote_universe us
 
   let quote_univ_level_instance u =
     let qarr, uarr = UVars.Instance.to_array u in
@@ -366,8 +371,8 @@ struct
       MC.Ast.Env.ind_type = ty; MC.Ast.Env.ind_kelim = kelim; MC.Ast.Env.ind_ctors = ctors;
       MC.Ast.Env.ind_projs = projs; MC.Ast.Env.ind_relevance = relevance }
 
-  let mk_mutual_inductive_body finite npars params inds uctx var =
-    { MC.Ast.Env.ind_finite = finite; MC.Ast.Env.ind_npars = npars; MC.Ast.Env.ind_params = params;
+  let mk_mutual_inductive_body finite npars npars_rec params inds uctx var =
+    { MC.Ast.Env.ind_finite = finite; MC.Ast.Env.ind_npars = npars; ind_npars_rec = npars_rec; MC.Ast.Env.ind_params = params;
       MC.Ast.Env.ind_bodies = inds; MC.Ast.Env.ind_universes = uctx; MC.Ast.Env.ind_variance = var }
 
   let mk_constant_body ty body uctx rel =

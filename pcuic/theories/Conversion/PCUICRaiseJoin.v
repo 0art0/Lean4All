@@ -107,7 +107,7 @@ Lemma prod_chain_relevance {Γ na sD sB D B na' sD' sB' D' B' T T'} :
   Chain Σ Γ D D' -> na.(binder_relevance) = na'.(binder_relevance).
 Proof.
   intros h h' ch.
-  rewrite -(prod_binder_relevance wfΣ h) -(prod_binder_relevance wfΣ h').
+  rewrite -(prod_binder_relevance h) -(prod_binder_relevance h').
   exact (chain_sort_relevance wfΣ hNorm hInj ch (conv_boundary_vass_typ (inversion_tProd h).1)
     (conv_boundary_vass_typ (inversion_tProd h').1)).
 Qed.

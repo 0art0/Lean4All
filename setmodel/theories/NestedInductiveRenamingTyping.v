@@ -1,0 +1,860 @@
+(* Distributed under the terms of the MIT license. *)
+(** * Renaming global inductives: the typing transport (M3)
+
+    Under [rename_agree f Σ Σ'], [f] injective and the uniform prefix of
+    every renamed block preserved, every typing and conversion derivation of
+    [Σ] is mapped by [nested_map_names f] to one of [Σ']
+    ([typing_rename_inductives]).  The guard side is discharged by the
+    global-renaming laws of [GuardCheckerCorrect]
+    ([guard_rename_inductives], [guard_obligations_rename_inductives]). *)
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import config BasicAst Universes Environment EnvironmentTyping.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst PCUICCases PCUICTyping
+  PCUICCumulativitySpec PCUICCumulSize PCUICGuardSpecification PCUICWeakeningEnv
+  PCUICWeakeningEnvTyp PCUICEquality PCUICFixObligation PCUICOnFreeVars.
+From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySyntax PCUICNestedPositivityTransport.
+From MetaRocq.SetModel Require Import NestedInductiveRenaming NestedInductiveRenamingCases.
+From Stdlib Require Import ssreflect ssrbool.
+Set Default Goal Selector "!".
+
+Section Rename.
+Context (f : kername -> kername).
+Local Notation rn := (nested_map_names f).
+Local Notation rnc := (rename_context f).
+Local Notation rni := (nested_map_inductive f).
+
+Local Notation rename_ob := (PCUICInductiveRenaming.rename_ob f).
+
+(** ** Recursivity checks read whole blocks *)
+
+(** [wf_fixpoint] asks [check_recursivity_kind] and [check_no_projections] of
+    the WHOLE block the fixpoint recurses on.  [rename_mib_agree] lets the
+    renamed block carry extra bodies, so these checks transfer only under the
+    following premise, which holds when the blocks have the same number of
+    bodies ([rename_rec_agree_of_lengths]). *)
+Record rename_rec_agree (Σ Σ' : global_env) : Prop := {
+  rra_kind : forall kn r, check_recursivity_kind (lookup_env Σ) kn r ->
+    check_recursivity_kind (lookup_env Σ') (f kn) r;
+  rra_noproj : forall kn, check_no_projections (lookup_env Σ) kn ->
+    check_no_projections (lookup_env Σ') (f kn) }.
+
+Lemma rename_mib_bodies_eq m m' : rename_mib_agree f m m' ->
+  #|ind_bodies m'| = #|ind_bodies m| -> ind_bodies m' = map (rename_oib f) (ind_bodies m).
+Proof.
+  intros a hl. apply List.nth_error_ext.
+  intros i. rewrite nth_error_map.
+  destruct (nth_error (ind_bodies m) i) eqn:e.
+  - now rewrite (rma_bodies _ _ _ a _ _ e).
+  - apply nth_error_None. rewrite hl. now apply nth_error_None.
+Qed.
+
+Lemma rename_rec_agree_of_lengths Σ Σ' : rename_agree f Σ Σ' ->
+  (forall kn m m', lookup_env Σ kn = Some (InductiveDecl m) ->
+     lookup_env Σ' (f kn) = Some (InductiveDecl m') -> #|ind_bodies m'| = #|ind_bodies m|) ->
+  rename_rec_agree Σ Σ'.
+Proof.
+  intros agree hl. split.
+  - intros kn r. rewrite /check_recursivity_kind.
+    destruct lookup_env as [[|m]|] eqn:e => //.
+    destruct (ra_lookup_inductive f _ _ agree _ _ e) as [m' [e' a]]. rewrite e'.
+    rewrite (rename_mib_bodies_eq _ _ a (hl _ _ _ e e')) forallb_map (rma_finite _ _ _ a) //.
+  - intros kn. rewrite /check_no_projections.
+    destruct lookup_env as [[|m]|] eqn:e => //.
+    destruct (ra_lookup_inductive f _ _ agree _ _ e) as [m' [e' a]]. rewrite e'.
+    rewrite (rename_mib_bodies_eq _ _ a (hl _ _ _ e e')) forallb_map.
+    intros h. erewrite forallb_ext; [exact h|]. intros b. now rewrite /= rename_eta_record.
+Qed.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect}.
+Context (Σ0 : global_env) (φ : universes_decl) (Σ' : global_env).
+Context (agree : rename_agree f Σ0 Σ').
+(** What the guard laws for renaming global inductives ask on top of
+    [agree] ([rename_inductives_agree]): [f] separates names, and the
+    renamed block (which may carry extra bodies) keeps the uniform prefix
+    of parameters. *)
+Context (injective : forall kn kn', f kn = f kn' -> kn = kn').
+Context (prefix_agree : forall kn m m', lookup_env Σ0 kn = Some (InductiveDecl m) ->
+  lookup_env Σ' (f kn) = Some (InductiveDecl m') -> uniform_prefix (f kn) m' = uniform_prefix kn m).
+Context (rec_agree : rename_rec_agree Σ0 Σ').
+(** Fresh names in the target, so that a declaration is determined by its name. *)
+Context (fresh_target : NoDup (map fst Σ'.(declarations))).
+Local Abbreviation Σ := ((Σ0, φ) : global_env_ext).
+Local Abbreviation Σx := ((Σ', φ) : global_env_ext).
+
+Lemma rename_ria : rename_inductives_agree f Σ0 Σ'.
+Proof. split; [exact injective|exact agree|exact prefix_agree]. Qed.
+
+(** The guard premises formerly assumed ([guard_rename_stable]), now
+    consequences of [GuardCheckerCorrect]. *)
+Lemma rename_fix_guard Γ mfix : fix_guard Σ Γ mfix ->
+  fix_guard Σx (rnc Γ) (map (nested_map_def f) mfix).
+Proof. exact (guard_rename_inductives Fix f Σ0 Σ' φ Γ mfix rename_ria). Qed.
+
+Lemma rename_cofix_guard Γ mfix : cofix_guard Σ Γ mfix ->
+  cofix_guard Σx (rnc Γ) (map (nested_map_def f) mfix).
+Proof. exact (guard_rename_inductives CoFix f Σ0 Σ' φ Γ mfix rename_ria). Qed.
+
+Definition rename_ty Γ t T := Σx ;;; rnc Γ |- rn t : rn T.
+Definition rename_cu Γ pb t u A := @cumulSpec0 cf gc typing Σx (rnc Γ) pb (rn t) (rn u) (rn A).
+
+Local Abbreviation TPr := (fun Γ t T => ((Σ ;;; Γ |- t : T) × rename_ty Γ t T)%type).
+
+Lemma rn_tSort s : rn (tSort s) = tSort s.
+Proof. reflexivity. Qed.
+
+Lemma lt_rn Γ j : lift_typing0 (TPr Γ) j -> lift_typing typing Σx (rnc Γ) (judgment_map rn j).
+Proof.
+  intros [htm [s [[_ hs] hb]]]. split.
+  - destruct j as [[tm|] ty u r]; cbn in *; [exact htm.2|exact tt].
+  - exists s. split; [exact hs|exact hb].
+Qed.
+
+Lemma wfl_rn Γ : All_local_env (fun Γ => lift_typing0 (TPr Γ)) Γ -> wf_local Σx (rnc Γ).
+Proof.
+  induction 1 as [|Γ na s t _ ih h|Γ na s b t _ ih h]; cbn.
+  - constructor.
+  - apply localenv_cons_abs; [exact ih|]. exact (lt_rn _ _ h).
+  - apply localenv_cons_def; [exact ih|]. exact (lt_rn _ _ h).
+Qed.
+
+Lemma ctxi_rn Γ args Δ :
+  ctx_inst (fun Γ t T => (Σ ;;; Γ |- t : T) × rename_ty Γ t T) Γ args Δ ->
+  ctx_inst (typing Σx) (rnc Γ) (map rn args) (rnc Δ).
+Proof. apply rename_ctx_inst. now intros t T [_ h]. Qed.
+
+Lemma ctxi_rev_rn Γ args Δ :
+  ctx_inst (fun Γ t T => (Σ ;;; Γ |- t : T) × rename_ty Γ t T) Γ args (List.rev Δ) ->
+  ctx_inst (typing Σx) (rnc Γ) (map rn args) (List.rev (rnc Δ)).
+Proof.
+  intros h. have e : List.rev (rnc Δ) = rnc (List.rev Δ).
+  { rewrite /nested_map_context /map_context map_rev //. }
+  rewrite e. now apply ctxi_rn.
+Qed.
+
+Lemma univ_view : lookup_agree Σ0 (rename_universe_view Σ0 Σ').
+Proof. exact (rename_universe_view_agree f _ _ agree). Qed.
+
+Lemma cie_rn ctrs u : consistent_instance_ext Σ ctrs u -> consistent_instance_ext Σx ctrs u.
+Proof. now apply (rename_consistent_instance f Σ0 Σ' φ). Qed.
+
+Lemma wfsort_rn s : wf_sort Σ s -> wf_sort Σx s.
+Proof. now apply (rename_wf_sort f Σ). Qed.
+
+Lemma wfuniv_rn u : wf_universe Σ u -> wf_universe Σx u.
+Proof. exact (lookup_agree_wf_universe (Σ := Σ) (rename_universe_view Σ0 Σ') u univ_view). Qed.
+
+Lemma csort_rn pb s s' : compare_sort Σ pb s s' -> compare_sort Σx pb s s'.
+Proof. exact (subrelations_compare_lookup_agree Σ0 (rename_universe_view Σ0 Σ') pb φ univ_view s s'). Qed.
+
+Lemma cuniv_rn pb : RelationClasses.subrelation (compare_universe Σ pb) (compare_universe Σx pb).
+Proof. exact (subrel_lookup_agree_cmp_universe pb Σ0 (rename_universe_view Σ0 Σ') φ univ_view). Qed.
+
+Lemma cui_rn u u' :
+  cmp_universe_instance (compare_universe Σ Conv) u u' ->
+  cmp_universe_instance (compare_universe Σx Conv) u u'.
+Proof. apply cmp_universe_instance_impl, cuniv_rn. Qed.
+
+(** ** Declarations and global instances *)
+Lemma rename_destArity Γ t :
+  destArity (rnc Γ) (rn t) = option_map (fun p => (rnc p.1, p.2)) (destArity Γ t).
+Proof.
+  induction t in Γ |- *; cbn; try reflexivity.
+  - exact (IHt2 (Γ ,, vass _ _ _)).
+  - exact (IHt3 (Γ ,, vdef _ _ _ _)).
+Qed.
+
+Lemma rename_destArity_nil t :
+  destArity [] (rn t) = option_map (fun p => (rnc p.1, p.2)) (destArity [] t).
+Proof. exact (rename_destArity [] t). Qed.
+
+Lemma rename_decompose_prod_assum Γ t :
+  decompose_prod_assum (rnc Γ) (rn t) =
+  (rnc (decompose_prod_assum Γ t).1, rn (decompose_prod_assum Γ t).2).
+Proof.
+  induction t in Γ |- *; cbn; try reflexivity.
+  - exact (IHt2 (Γ ,, vass _ _ _)).
+  - exact (IHt3 (Γ ,, vdef _ _ _ _)).
+Qed.
+
+Lemma lookup_inductive_rn ind m b :
+  lookup_inductive_gen (lookup_env Σ0) ind = Some (m, b) ->
+  exists m', lookup_inductive_gen (lookup_env Σ') (rni ind) = Some (m', rename_oib f b) /\
+    rename_mib_agree f m m'.
+Proof.
+  rewrite /lookup_inductive_gen /lookup_minductive_gen.
+  destruct lookup_env as [[|m0]|] eqn:e => //.
+  destruct nth_error eqn:en => //. intros [= <- <-].
+  destruct (ra_lookup_inductive f _ _ agree _ _ e) as [m' [e' a]].
+  exists m'. cbn. rewrite e' (rma_bodies _ _ _ a _ _ en). auto.
+Qed.
+
+Lemma global_variance_ind_rn i napp :
+  global_variance_gen (lookup_env Σ0) (IndRef i) napp = AllEqual \/
+  global_variance_gen (lookup_env Σ0) (IndRef i) napp =
+  global_variance_gen (lookup_env Σ') (IndRef (rni i)) napp.
+Proof.
+  cbn [global_variance_gen].
+  destruct (lookup_inductive_gen _ i) as [[m b]|] eqn:e; [|now left].
+  destruct (lookup_inductive_rn _ _ _ e) as [m' [e' a]]. rewrite e' /=.
+  rewrite rename_destArity_nil. destruct destArity as [[ctx s]|]; cbn; [|now left].
+  rewrite rename_context_assumptions (rma_variance _ _ _ a). now right.
+Qed.
+
+Lemma global_variance_cstr_rn i k napp :
+  global_variance_gen (lookup_env Σ0) (ConstructRef i k) napp = AllEqual \/
+  global_variance_gen (lookup_env Σ0) (ConstructRef i k) napp =
+  global_variance_gen (lookup_env Σ') (ConstructRef (rni i) k) napp.
+Proof.
+  cbn [global_variance_gen]. rewrite /lookup_constructor_gen.
+  destruct (lookup_inductive_gen _ i) as [[m b]|] eqn:e; [|now left].
+  destruct (lookup_inductive_rn _ _ _ e) as [m' [e' a]]. rewrite e' /= nth_error_map.
+  destruct nth_error; cbn; [|now left]. rewrite (rma_npars _ _ _ a). now right.
+Qed.
+
+Lemma cmp_opt_variance_rn v v' pb u u' : v = AllEqual \/ v = v' ->
+  cmp_opt_variance (compare_universe Σ) pb v u u' ->
+  cmp_opt_variance (compare_universe Σx) pb v' u u'.
+Proof.
+  intros [->| <-] h.
+  - apply cmp_instance_opt_variance. cbn in *. now apply cui_rn.
+  - destruct v; cbn in *; auto.
+    + now apply cui_rn.
+    + destruct h as [h|h]; [left; now apply cui_rn|right].
+      eapply cmp_universe_instance_variance_impl; [..|exact h]; apply cuniv_rn.
+Qed.
+
+Lemma cindu_rn pb i napp u u' :
+  cumul_Ind_univ Σ pb i napp u u' -> cumul_Ind_univ Σx pb (rni i) napp u u'.
+Proof. apply cmp_opt_variance_rn, global_variance_ind_rn. Qed.
+
+Lemma cctru_rn pb i k napp u u' :
+  cumul_Construct_univ Σ pb i k napp u u' -> cumul_Construct_univ Σx pb (rni i) k napp u u'.
+Proof. apply cmp_opt_variance_rn, global_variance_cstr_rn. Qed.
+
+Lemma rename_destInd t :
+  destInd (rn t) = option_map (fun p => (rni p.1, p.2)) (destInd t).
+Proof. destruct t; reflexivity. Qed.
+
+Lemma rename_check_one_fix d :
+  check_one_fix (nested_map_def f d) = option_map f (check_one_fix d).
+Proof.
+  destruct d as [na ty b arg ds]. rewrite /check_one_fix /nested_map_def /map_def /=.
+  have := rename_decompose_prod_assum [] ty. cbn [rename_context map_context map].
+  intros ->. destruct decompose_prod_assum as [ctx t]; cbn.
+  have e : smash_context [] (rnc ctx) = rnc (smash_context [] ctx).
+  { now rewrite rename_smash_context. }
+  rewrite e /nested_map_context /map_context -map_rev nth_error_map.
+  destruct nth_error as [d|] => //=. rewrite rename_destInd.
+  destruct destInd as [[[mind i] u]|] => //.
+Qed.
+
+Lemma rename_check_one_cofix d :
+  check_one_cofix (nested_map_def f d) = option_map f (check_one_cofix d).
+Proof.
+  destruct d as [na ty b arg ds]. rewrite /check_one_cofix /nested_map_def /map_def /=.
+  have := rename_decompose_prod_assum [] ty. cbn [rename_context map_context map].
+  intros ->. destruct decompose_prod_assum as [ctx t]; cbn. rewrite rename_destInd.
+  destruct destInd as [[[mind i] u]|] => //.
+Qed.
+
+Lemma map_option_out_map_option_map {A B} (g : A -> B) l :
+  map_option_out (map (option_map g) l) = option_map (map g) (map_option_out l).
+Proof.
+  induction l as [|[a|] l ih]; cbn; auto. rewrite ih. destruct (map_option_out l); reflexivity.
+Qed.
+
+Lemma forallb_eqb_map_f (ind : kername) inds :
+  forallb (eqb ind) inds -> forallb (eqb (f ind)) (map f inds).
+Proof.
+  rewrite forallb_map. apply forallb_impl => x _.
+  intros h. apply ReflectEq.eqb_eq in h. subst x. apply ReflectEq.eqb_refl.
+Qed.
+
+Lemma wffix_rn mfix : wf_fixpoint Σ mfix -> wf_fixpoint Σx (map (nested_map_def f) mfix).
+Proof.
+  rewrite /wf_fixpoint /wf_fixpoint_gen.
+  move/andb_and => [hl]. rewrite forallb_map.
+  have -> : forallb (fun x => (isLambda ∘ dbody) (nested_map_def f x)) mfix = forallb (isLambda ∘ dbody) mfix.
+  { apply forallb_ext => [[]] /= ? ? []; reflexivity. }
+  rewrite hl /=.
+  have -> : map check_one_fix (map (nested_map_def f) mfix) = map (option_map f) (map check_one_fix mfix).
+  { rewrite !map_map. apply map_ext, rename_check_one_fix. }
+  rewrite map_option_out_map_option_map.
+  destruct map_option_out as [[|ind inds]|] => //=.
+  move/andb_and => [] /andb_and [he hk] hp.
+  rewrite (forallb_eqb_map_f _ _ he) (rra_kind _ _ rec_agree _ _ hk) (rra_noproj _ _ rec_agree _ hp) //.
+Qed.
+
+Lemma wfcofix_rn mfix : wf_cofixpoint Σ mfix -> wf_cofixpoint Σx (map (nested_map_def f) mfix).
+Proof.
+  rewrite /wf_cofixpoint /wf_cofixpoint_gen.
+  have -> : map check_one_cofix (map (nested_map_def f) mfix) = map (option_map f) (map check_one_cofix mfix).
+  { rewrite !map_map. apply map_ext, rename_check_one_cofix. }
+  rewrite map_option_out_map_option_map.
+  destruct map_option_out as [[|ind inds]|] => //=.
+  move/andb_and => [he hk].
+  rewrite (forallb_eqb_map_f _ _ he) (rra_kind _ _ rec_agree _ _ hk) //.
+Qed.
+
+(** ** Case and fixpoint premises *)
+Lemma eq_context_upto_names_rn Γ Δ :
+  eq_context_upto_names Γ Δ -> eq_context_upto_names (rnc Γ) (rnc Δ).
+Proof.
+  induction 1 as [|d d' Γ Δ hd _ ih]; [constructor|].
+  rewrite !rename_context_cons. constructor; [|exact ih].
+  destruct hd; constructor; assumption.
+Qed.
+
+Local Abbreviation WFL := (fun (_ : global_env_ext) Δ =>
+  All_local_env (fun Γ0 => lift_typing0 (Trel_conj (typing Σ Γ0) (rename_ty Γ0))) Δ).
+Local Abbreviation TYP := (fun _ : global_env_ext => Prop_local_conj (typing Σ) rename_ty).
+
+Lemma csc_rn Γ ci p ps m b indices predctx m' :
+  rename_mib_agree f m m' ->
+  case_side_conditions WFL TYP Σ Γ ci p ps m b indices predctx ->
+  case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σx (rnc Γ)
+    (mk_case_info (rni ci.(ci_ind)) ci.(ci_npar) ci.(ci_relevance)) (nested_map_predicate f p) ps
+    m' (rename_oib f b) (map rn indices) (rnc predctx).
+Proof.
+  intros a [enp wfp cons wfpc cpc ae er ii nc ne ie se]. econstructor.
+  - rewrite (rma_npars _ _ _ a) //.
+  - exact (rename_wf_predicate f _ _ _ _ a wfp).
+  - rewrite (rma_universes _ _ _ a). now apply cie_rn.
+  - rewrite -rename_context_app. now apply wfl_rn.
+  - cbn. rewrite -(rename_ind_predicate_context f _ _ a). exact (eq_context_upto_names_rn _ _ cpc).
+  - exact ae.
+  - exact er.
+  - rewrite -(rename_ind_telescope _ _ _ _ _ a). cbn. rewrite -map_app. exact (ctxi_rev_rn _ _ _ ii).
+  - rewrite (rma_finite _ _ _ a) //.
+  - rewrite rename_eta_record //.
+  - cbn. now rewrite ie.
+  - exact se.
+Qed.
+
+Lemma cbt_rn Γ ci p ps m b ptm brs m' :
+  rename_mib_agree f m m' ->
+  case_branch_typing WFL TYP Σ Γ ci p ps m b ptm brs ->
+  case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σx (rnc Γ)
+    (mk_case_info (rni ci.(ci_ind)) ci.(ci_npar) ci.(ci_relevance)) (nested_map_predicate f p) ps
+    m' (rename_oib f b) (rn ptm) (map (nested_map_branch f) brs).
+Proof.
+  intros a [wfb bt]. econstructor.
+  - exact (rename_wf_branches f _ _ wfb).
+  - change (ind_ctors (rename_oib f b)) with (map (rename_cstr f) (ind_ctors b)).
+    apply All2i_map.
+    eapply All2i_impl; [exact bt|]. cbn zeta.
+    intros i c br [hc [hwf [[_ hb] [_ hty]]]].
+    destruct (rename_case_branch_type f _ _ a ci.(ci_ind) b p br ptm i c) as [e1 e2].
+    cbn zeta in e1, e2. split; [|split; [|split]].
+    + cbn. rewrite -(rename_cstr_branch_context f _ _ a). exact (eq_context_upto_names_rn _ _ hc).
+    + rewrite -e1 -rename_context_app. now apply wfl_rn.
+    + rewrite -e1 -e2 -rename_context_app. exact hb.
+    + rewrite -e1 -e2 -rename_context_app. exact hty.
+Qed.
+
+Lemma odt_rn Γ mfix :
+  All (on_def_type (fun Γ => lift_typing0 (TPr Γ)) Γ) mfix ->
+  All (on_def_type (lift_typing typing Σx) (rnc Γ)) (map (nested_map_def f) mfix).
+Proof. intros h. apply All_map. eapply All_impl; [exact h|]. intros d hd. exact (lt_rn _ _ hd). Qed.
+
+Lemma odb_rn Γ mfix :
+  All (on_def_body (fun Γ => lift_typing0 (TPr Γ)) (fix_context mfix) Γ) mfix ->
+  All (on_def_body (lift_typing typing Σx) (fix_context (map (nested_map_def f) mfix)) (rnc Γ))
+    (map (nested_map_def f) mfix).
+Proof.
+  intros h. apply All_map. eapply All_impl; [exact h|]. intros d hd.
+  rewrite /on_def_body in hd. have h' := lt_rn _ _ hd.
+  rewrite rename_context_app /judgment_map /= (nested_map_names_lift f) in h'.
+  rewrite /on_def_body rename_fix_context /= rename_context_length. exact h'.
+Qed.
+
+Lemma rename_ob_lambda ob : ob_lambda (rename_ob ob) = rn (ob_lambda ob).
+Proof. rewrite /ob_lambda rename_it_mkLambda_or_LetIn //. Qed.
+Lemma rename_ob_pi ob : ob_pi (rename_ob ob) = rn (ob_pi ob).
+Proof. rewrite /ob_pi rename_it_mkProd_or_LetIn //. Qed.
+Lemma rename_ob_pi_sort ob : ob_pi_sort (rename_ob ob) = ob_pi_sort ob.
+Proof. rewrite /ob_pi_sort /= rename_it_sort_of_prod //. Qed.
+
+Lemma obs_rn Γ mfix : fix_guard Σ Γ mfix ->
+  All (fun ob => (Σ ;;; Γ |- ob_lambda ob : ob_pi ob × rename_ty Γ (ob_lambda ob) (ob_pi ob)) *
+     (Σ ;;; Γ |- ob_pi ob : tSort (ob_pi_sort ob) × rename_ty Γ (ob_pi ob) (tSort (ob_pi_sort ob))))
+    (guard_obligations Σ mfix) ->
+  All (on_obligation (typing Σx) (rnc Γ)) (guard_obligations Σx (map (nested_map_def f) mfix)).
+Proof.
+  intros hg h.
+  have hall : All (on_obligation (typing Σx) (rnc Γ)) (map rename_ob (guard_obligations Σ mfix)).
+  { apply All_map. eapply All_impl; [exact h|]. intros ob [[_ h1] [_ h2]].
+    rewrite /on_obligation rename_ob_lambda rename_ob_pi rename_ob_pi_sort. split; assumption. }
+  rewrite (guard_obligations_rename_inductives f Σ0 Σ' φ Γ mfix rename_ria hg hall). exact hall.
+Qed.
+
+Lemma rename_on_free_vars0 t : on_free_vars xpred0 t -> on_free_vars xpred0 (rn t).
+Proof.
+  have e : forall u, on_free_vars xpred0 u = closedn 0 u.
+  { intros u. rewrite closedP_on_free_vars. apply on_free_vars_ext. intros i. reflexivity. }
+  rewrite !e (nested_map_names_closed f) //.
+Qed.
+
+Lemma rename_on_free_vars_ctx0 Γ : on_free_vars_ctx xpred0 Γ -> on_free_vars_ctx xpred0 (rnc Γ).
+Proof.
+  rewrite !(on_free_vars_ctx_all_term _ _ sProp).
+  have e := rename_it_mkProd_or_LetIn f Γ sProp (tSort sProp). cbn in e |- *. rewrite -e.
+  apply rename_on_free_vars0.
+Qed.
+
+Lemma rename_prim_type p cst : rn (prim_type p cst) = prim_type (map_prim rn p) cst.
+Proof. destruct p as [? []]; reflexivity. Qed.
+
+Lemma rename_prim_val_tag p : prim_val_tag (map_prim rn p) = prim_val_tag p.
+Proof. destruct p as [? []]; reflexivity. Qed.
+
+Lemma prim_rn Γ p :
+  primitive_typing_hyps (fun _ => Prop_local_conj (typing Σ) rename_ty) Σ Γ p ->
+  primitive_typing_hyps typing Σx (rnc Γ) (map_prim rn p).
+Proof.
+  intros h. destruct h as [i|fl|s|a wfl [_ hty] [_ hdef] hvalue]; cbn; try constructor.
+  - now apply wfuniv_rn.
+  - exact hty.
+  - exact hdef.
+  - apply All_map. eapply All_impl; [exact hvalue|]. now intros x [_ hx].
+Qed.
+
+Lemma rename_primitive_invariants tag d :
+  primitive_invariants tag d -> primitive_invariants tag (rename_cst f d).
+Proof.
+  destruct tag; cbn; intros [h1 h2 h3]; split; cbn; rewrite ?h1 ?h2 ?h3 //.
+Qed.
+
+Lemma primc_rn tag cst : primitive_constant Σ0 tag = Some cst -> primitive_constant Σ' tag = Some cst.
+Proof. exact (lookup_agree_primitive_constant Σ0 (rename_universe_view Σ0 Σ') tag cst univ_view). Qed.
+
+(** Type-valued forms of [rename_declared_inductive]/[_constructor]: the
+    target block is determined by the lookup. *)
+Lemma ex_lookup_sig kn (P : mutual_inductive_body -> Prop) :
+  (forall m', P m' -> lookup_env Σ' kn = Some (InductiveDecl m')) ->
+  (exists m', P m') -> ∑ m', P m'.
+Proof.
+  intros hl hex. destruct (lookup_env Σ' kn) as [[c|m']|] eqn:e.
+  1,3: exfalso; destruct hex as [m' hm]; have e' := hl _ hm; congruence.
+  exists m'. destruct hex as [m'' hm]. have e' := hl _ hm.
+  have em : m'' = m' by congruence. subst m''. exact hm.
+Qed.
+
+Lemma rename_declared_inductive_sig ind m b : declared_inductive Σ0 ind m b ->
+  ∑ m', declared_inductive Σ' (rni ind) m' (rename_oib f b) × rename_mib_agree f m m'.
+Proof.
+  intros hd.
+  destruct (ex_lookup_sig (inductive_mind (rni ind))
+    (fun m' => declared_inductive Σ' (rni ind) m' (rename_oib f b) /\ rename_mib_agree f m m'))
+    as [m' [h1 h2]].
+  - intros m' [[hm _] _]. exact (proj1 (lookup_global_Some_iff_In_NoDup _ _ _ fresh_target) hm).
+  - exact (rename_declared_inductive f _ _ _ _ _ agree hd).
+  - now exists m'.
+Qed.
+
+Lemma rename_declared_constructor_sig ind k m b c : declared_constructor Σ0 (ind, k) m b c ->
+  ∑ m', declared_constructor Σ' (rni ind, k) m' (rename_oib f b) (rename_cstr f c) ×
+    rename_mib_agree f m m'.
+Proof.
+  intros hd.
+  destruct (ex_lookup_sig (inductive_mind (rni ind))
+    (fun m' => declared_constructor Σ' (rni ind, k) m' (rename_oib f b) (rename_cstr f c) /\
+      rename_mib_agree f m m')) as [m' [h1 h2]].
+  - intros m' [[[hm _] _] _]. exact (proj1 (lookup_global_Some_iff_In_NoDup _ _ _ fresh_target) hm).
+  - exact (rename_declared_constructor f _ _ _ _ _ _ _ agree hd).
+  - now exists m'.
+Qed.
+
+Lemma rename_declared_projection_sig p m b c pd : declared_projection Σ0 p m b c pd ->
+  ∑ m', declared_projection Σ' (mkProjection (rni p.(proj_ind)) p.(proj_npars) p.(proj_arg))
+      m' (rename_oib f b) (rename_cstr f c) (rename_proj f pd) × rename_mib_agree f m m'.
+Proof.
+  intros [hc [hp hn]]. destruct (rename_declared_constructor_sig _ _ _ _ _ hc) as [m' [hc' a]].
+  exists m'. split; [|exact a]. split; [exact hc'|split].
+  - cbn. rewrite nth_error_map hp //.
+  - cbn. rewrite (rma_npars _ _ _ a) //.
+Qed.
+
+(** ** Cumulativity helpers *)
+
+Local Abbreviation CPr := (fun Δ t u A =>
+  ((@cumulSpec0 cf gc typing Σ Δ Conv t u A) × rename_cu Δ Conv t u A)%type).
+Local Abbreviation CSx := (fun Δ t u A => @cumulSpec0 cf gc typing Σx Δ Conv t u A).
+
+Lemma cci_rn Γ args args' Δ :
+  cumul_ctx_inst CPr Γ args args' Δ ->
+  cumul_ctx_inst CSx (rnc Γ) (map rn args) (map rn args') (rnc Δ).
+Proof.
+  induction 1 as [|na s t i i' inst inst' Δ [_ hi] _ ih|na s b t inst inst' Δ _ ih].
+  - constructor.
+  - rewrite rename_context_cons /=. constructor; [exact hi|].
+    rewrite -(rename_subst_telescope f [i]). exact ih.
+  - rewrite rename_context_cons /=. constructor.
+    rewrite -(rename_subst_telescope f [b]). exact ih.
+Qed.
+
+Lemma cci_rev_rn Γ args args' Δ :
+  cumul_ctx_inst CPr Γ args args' (List.rev Δ) ->
+  cumul_ctx_inst CSx (rnc Γ) (map rn args) (map rn args') (List.rev (rnc Δ)).
+Proof.
+  intros h. have e : List.rev (rnc Δ) = rnc (List.rev Δ).
+  { rewrite /nested_map_context /map_context map_rev //. }
+  rewrite e. now apply cci_rn.
+Qed.
+
+Lemma rename_inst_case_predicate_context p :
+  rnc (inst_case_predicate_context p) = inst_case_predicate_context (nested_map_predicate f p).
+Proof. rewrite /inst_case_predicate_context rename_inst_case_context //. Qed.
+
+Lemma rename_inst_case_branch_context p br :
+  rnc (inst_case_branch_context p br) =
+  inst_case_branch_context (nested_map_predicate f p) (nested_map_branch f br).
+Proof. rewrite /inst_case_branch_context rename_inst_case_context //. Qed.
+
+Lemma cumpred_rn Γ p p' ptel ps :
+  cumul_predicate CPr (compare_universe Σ Conv) Γ p p' ptel ps ->
+  cumul_predicate CSx (compare_universe Σx Conv) (rnc Γ)
+    (nested_map_predicate f p) (nested_map_predicate f p') (rnc ptel) ps.
+Proof.
+  intros [hc [[hu] [he [_ hr]]]]. split; [|split; [|split]].
+  - cbn. rewrite -!map_app. exact (cci_rn _ _ _ _ hc).
+  - constructor. now apply cui_rn.
+  - exact (eq_context_upto_names_rn _ _ he).
+  - rewrite /rename_cu rename_context_app rename_inst_case_predicate_context in hr. exact hr.
+Qed.
+
+Lemma cumbrs_rn Γ p brs brs' typs :
+  cumul_branches CPr Γ p brs brs' typs ->
+  cumul_branches CSx (rnc Γ) (nested_map_predicate f p)
+    (map (nested_map_branch f) brs) (map (nested_map_branch f) brs') (map rn typs).
+Proof.
+  rewrite /cumul_branches. induction 1 as [|br br' ty brs brs' typs [he [_ hb]] _ ih];
+    cbn; constructor; [|exact ih].
+  split.
+  - exact (eq_context_upto_names_rn _ _ he).
+  - rewrite /rename_cu rename_context_app rename_inst_case_branch_context in hb. exact hb.
+Qed.
+
+Lemma cummfix_rn Γ mfix mfix' :
+  cumul_mfixpoint CPr (compare_sort Σ Conv) Γ mfix mfix' ->
+  cumul_mfixpoint CSx (compare_sort Σx Conv) (rnc Γ)
+    (map (nested_map_def f) mfix) (map (nested_map_def f) mfix').
+Proof.
+  rewrite /cumul_mfixpoint rename_fix_context.
+  generalize (fix_context mfix) => Δ.
+  induction 1 as [|d d' l l' [[_ ht] [[_ hb] [hr [hn [hs]]]]] _ ih]; cbn; constructor; [|exact ih].
+  rewrite /rename_cu rename_context_app (nested_map_names_lift f) in hb.
+  cbn. split; [exact ht|split; [|split; [exact hr|split; [exact hn|constructor; exact (csort_rn _ _ _ hs)]]]].
+  rewrite rename_context_length. exact hb.
+Qed.
+
+Lemma cumprims_rn Γ p p' :
+  cumul_prims CPr (compare_universe Σ Conv) Γ p p' ->
+  cumul_prims CSx (compare_universe Σx Conv) (rnc Γ) (map_prim rn p) (map_prim rn p').
+Proof.
+  intros h. destruct h as [i|fl|s|a a' hu [_ ht] [_ hd] hv]; cbn; try constructor.
+  - exact (cuniv_rn Conv _ _ hu).
+  - exact ht.
+  - exact hd.
+  - apply All2_map. eapply All2_impl; [exact hv|]. now intros x y [_ hx].
+Qed.
+
+Lemma isrel_rn Γ A :
+  is_relevant (fun _ => Prop_local_conj (typing Σ) rename_ty) Σ Γ A ->
+  is_relevant typing Σx (rnc Γ) (rn A).
+Proof. intros [s [[_ h] hr]]. exists s. split; [exact h|exact hr]. Qed.
+
+Lemma isirrel_rn Γ A :
+  is_irrelevant (fun _ => Prop_local_conj (typing Σ) rename_ty) Σ Γ A ->
+  is_irrelevant typing Σx (rnc Γ) (rn A).
+Proof. intros [s [[_ h] hr]]. exists s. split; [exact h|exact hr]. Qed.
+
+Ltac rnsimpl := rewrite /rename_ty /rename_cu /=;
+  rewrite ?(nested_map_names_lift f) ?(nested_map_names_subst f) ?(nested_map_names_instance f) ?map_app /=.
+
+Theorem typing_rename_all :
+  (forall Γ t T, Σ ;;; Γ |- t : T -> rename_ty Γ t T) ×
+  (forall Γ pb t u A, @cumulSpec0 cf gc typing Σ Γ pb t u A -> rename_cu Γ pb t u A).
+Proof.
+  apply typing_cumulSpec0_ind.
+  - (* Rel *) intros Γ n decl wf hn. rnsimpl.
+    have hn' : nth_error (rnc Γ) n = Some (map_decl rn decl).
+    { rewrite /nested_map_context /map_context nth_error_map hn //. }
+    exact (type_Rel _ _ _ _ (wfl_rn _ wf) hn').
+  - (* Sort *) intros Γ s wf hs. rnsimpl. apply type_Sort; [exact (wfl_rn _ wf)|now apply wfsort_rn].
+  - (* Prod *) intros Γ na A B s1 s2 hA _ hB. rnsimpl. eapply type_Prod; [exact (lt_rn _ _ hA)|exact hB].
+  - (* Lambda *) intros Γ na A t B s1 s2 hA _ hB _ ht. rnsimpl.
+    eapply type_Lambda; [exact (lt_rn _ _ hA)|exact hB|exact ht].
+  - (* LetIn *) intros Γ na b B t A s sA hb _ hA _ ht. rnsimpl.
+    eapply type_LetIn; [exact (lt_rn _ _ hb)|exact hA|exact ht].
+  - (* App *) intros Γ t na A B sA sB u hA _ hB _ ht _ hu. rnsimpl.
+    eapply type_App; [exact (lt_rn _ _ hA)|exact hB|exact ht|exact hu].
+  - (* Const *) intros Γ cst u decl wf hd hc. rnsimpl.
+    have hd' := rename_declared_constant f _ _ _ _ agree hd.
+    eapply (type_Const _ _ _ _ (rename_cst f decl)); [exact (wfl_rn _ wf)|exact hd'|now apply cie_rn].
+  - (* Ind *) intros Γ ind u args m b wf hd hc hi. rnsimpl.
+    destruct (rename_declared_inductive_sig _ _ _ hd) as [m' [hd' a]].
+    eapply (type_Ind _ _ _ _ _ m' (rename_oib f b)); [exact (wfl_rn _ wf)|exact hd'| |].
+    + rewrite (rma_universes _ _ _ a). now apply cie_rn.
+    + rewrite -(rename_ind_telescope _ _ _ _ _ a). exact (ctxi_rev_rn _ _ _ hi).
+  - (* Construct *) intros Γ ind i u args m b c wf hd hc hi. rewrite /rename_ty.
+    destruct (rename_declared_constructor_sig _ _ _ _ _ hd) as [m' [hd' a]].
+    rewrite (rename_cstr_node_type _ _ _ _ _ _ _ a).
+    eapply (type_Construct _ _ _ _ _ _ m' (rename_oib f b)); [exact (wfl_rn _ wf)|exact hd'| |].
+    + rewrite (rma_universes _ _ _ a). now apply cie_rn.
+    + rewrite -(rename_cstr_telescope _ _ _ _ _ _ a). exact (ctxi_rev_rn _ _ _ hi).
+  - (* Case *) intros Γ ci p c brs indices ps m b predctx ptm hd _ hret _ hc hcsc hcbt _ hty.
+    rewrite /rename_ty rename_tCase rename_case_type in hty |- *.
+    destruct (rename_declared_inductive_sig _ _ _ hd) as [m' [hd' a]].
+    have ep := rename_case_predicate_context f _ _ a ci b p.
+    rewrite /rename_ty rename_context_app ep in hret.
+    rewrite /predctx ep. rewrite /predctx ep in hty.
+    have em := rename_case_motive f predctx p. rewrite /predctx ep in em.
+    eapply type_Case; [exact hd'|exact hret| | | |].
+    + rewrite /rename_ty /= map_app in hc. exact hc.
+    + have h := csc_rn _ _ _ _ _ _ _ _ _ a hcsc. rewrite /predctx ep in h. exact h.
+    + have h := cbt_rn _ _ _ _ _ _ _ _ _ a hcbt. rewrite /ptm /predctx em in h. exact h.
+    + exact hty.
+  - (* Proj *) intros Γ p c u m b cd pd args s hd hc _ hct hlen hci _ hst hcs.
+    destruct (rename_declared_projection_sig _ _ _ _ _ hd) as [m' [hd' a]].
+    have e : rn (subst0 (c :: List.rev args) (proj_type pd)@[u]) =
+      subst0 (rn c :: List.rev (map rn args)) (proj_type (rename_proj f pd))@[u].
+    { rewrite (nested_map_names_subst f) (nested_map_names_instance f) /= map_rev //. }
+    have hst' : Σx ;;; rnc Γ |- subst0 (rn c :: List.rev (map rn args)) (proj_type (rename_proj f pd))@[u] : tSort s.
+    { rewrite -e. exact hst. }
+    rewrite /rename_ty e.
+    eapply (type_Proj _ _ _ (rn c) u m' (rename_oib f b) (rename_cstr f cd) (rename_proj f pd)
+      (map rn args) s); [exact hd'| |exact hct| | |exact hst'|].
+    + rewrite (rma_universes _ _ _ a). now apply cie_rn.
+    + rewrite length_map hlen (rma_npars _ _ _ a) //.
+    + rewrite (rma_params _ _ _ a) -rename_subst_instance_context. exact (ctxi_rev_rn _ _ _ hci).
+    + exact (csort_rn _ _ _ hcs).
+  - (* Fix *) intros Γ mfix n decl wf hg hn hty hbody _ hwf hobs. rnsimpl.
+    change (rn (dtype decl)) with (dtype (nested_map_def f decl)).
+    eapply (type_Fix _ _ (map (nested_map_def f) mfix) n (nested_map_def f decl)).
+    + exact (wfl_rn _ wf).
+    + exact (rename_fix_guard _ _ hg).
+    + rewrite nth_error_map hn //.
+    + exact (odt_rn _ _ hty).
+    + exact (odb_rn _ _ hbody).
+    + exact (wffix_rn _ hwf).
+    + exact (obs_rn _ _ hg hobs).
+  - (* CoFix *) intros Γ mfix n decl wf hg hn hty hbody _ hwf. rnsimpl.
+    change (rn (dtype decl)) with (dtype (nested_map_def f decl)).
+    eapply (type_CoFix _ _ (map (nested_map_def f) mfix) n (nested_map_def f decl)).
+    + exact (wfl_rn _ wf).
+    + exact (rename_cofix_guard _ _ hg).
+    + rewrite nth_error_map hn //.
+    + exact (odt_rn _ _ hty).
+    + exact (odb_rn _ _ hbody).
+    + exact (wfcofix_rn _ hwf).
+  - (* Prim *) intros Γ p prim_ty cdecl wf hp hd hinv hh. rnsimpl. rewrite rename_prim_type.
+    eapply (type_Prim _ _ _ _ (rename_cst f cdecl)).
+    + exact (wfl_rn _ wf).
+    + rewrite rename_prim_val_tag. exact (primc_rn _ _ hp).
+    + exact (rename_declared_constant f _ _ _ _ agree hd).
+    + rewrite rename_prim_val_tag. exact (rename_primitive_invariants _ _ hinv).
+    + exact (prim_rn _ _ hh).
+  - (* Cumul *) intros Γ t A B s _ ht _ hB _ hc. eapply type_Cumul; [exact ht|exact hB|exact hc].
+  - (* Trans *) intros Γ pb t u v A hfv _ h1 _ h2.
+    eapply cumul_Trans; [exact (rename_on_free_vars_ctx0 _ hfv)|exact h1|exact h2].
+  - (* Sym *) intros Γ pb t u A _ h. eapply cumul_Sym; exact h.
+  - (* Refl *) intros Γ pb t A _ h. eapply cumul_Refl; exact h.
+  - (* Cumul *) intros Γ pb t u A B s _ h _ hB _ hc. eapply cumul_Cumul; [exact h|exact hB|exact hc].
+  - (* Ind *) intros Γ pb i u u' args args' m b wf hd hc hc' hcu hci. rnsimpl.
+    destruct (rename_declared_inductive_sig _ _ _ hd) as [m' [hd' a]].
+    eapply (cumul_Ind _ _ _ _ _ _ _ _ _ m' (rename_oib f b)); [exact (wfl_rn _ wf)|exact hd'| | | |].
+    1,2: rewrite (rma_universes _ _ _ a); now apply cie_rn.
+    + exact (cui_rn _ _ hcu).
+    + rewrite -(rename_ind_telescope _ _ _ _ _ a). exact (cci_rev_rn _ _ _ _ hci).
+  - (* Construct *) intros Γ pb i k u u' args args' m b c wf hd hc hc' hcu hci. rewrite /rename_cu.
+    destruct (rename_declared_constructor_sig _ _ _ _ _ hd) as [m' [hd' a]].
+    rewrite (rename_cstr_node_type _ _ _ _ _ _ _ a).
+    eapply (cumul_Construct _ _ _ _ _ _ _ _ _ _ m' (rename_oib f b)); [exact (wfl_rn _ wf)|exact hd'| | | |].
+    1,2: rewrite (rma_universes _ _ _ a); now apply cie_rn.
+    + exact (cui_rn _ _ hcu).
+    + rewrite -(rename_cstr_telescope _ _ _ _ _ _ a). exact (cci_rev_rn _ _ _ _ hci).
+  - (* Sort *) intros Γ pb s s' wf hs hs' hc. rnsimpl.
+    eapply cumul_Sort; [exact (wfl_rn _ wf)|now apply wfsort_rn|now apply wfsort_rn|exact (csort_rn _ _ _ hc)].
+  - (* Const *) intros Γ pb c decl u u' wf hd hc hc' hcu. rnsimpl.
+    eapply (cumul_Const _ _ _ _ _ (rename_cst f decl)); [exact (wfl_rn _ wf)|exact (rename_declared_constant f _ _ _ _ agree hd)| | |].
+    1,2: now apply cie_rn.
+    exact (cui_rn _ _ hcu).
+  - (* App *) intros Γ pb na na' t t' u u' A A' B B' sA sA' sB sB' hna hsA hwA hsB hwB hA _ hAA _ hBB _ htt _ huu.
+    rnsimpl. eapply cumul_App; [exact hna|exact (csort_rn _ _ _ hsA)|now apply wfsort_rn|exact (csort_rn _ _ _ hsB)|now apply wfsort_rn|exact (lt_rn _ _ hA)|exact hAA|exact hBB|exact htt|exact huu].
+  - (* Lambda *) intros Γ pb na na' ty ty' codom codom' s s' s2 s2' t t' hna hs hws hs2 hws2 hty _ h1 _ h2 _ h3.
+    rnsimpl. eapply cumul_Lambda; [exact hna|exact (csort_rn _ _ _ hs)|now apply wfsort_rn|exact (csort_rn _ _ _ hs2)|now apply wfsort_rn|exact (lt_rn _ _ hty)|exact h1|exact h2|exact h3].
+  - (* Prod *) intros Γ pb na na' a a' b b' s1 s1' s2 s2' hna hs1 hw1 hs2 hw2 ha _ h1 _ h2.
+    rnsimpl. eapply cumul_Prod; [exact hna|exact (csort_rn _ _ _ hs1)|now apply wfsort_rn|exact (csort_rn _ _ _ hs2)|now apply wfsort_rn|exact (lt_rn _ _ ha)|exact h1|exact h2].
+  - (* LetIn *) intros Γ pb na na' t t' ty ty' codom codom' s s' s2 u u' hna hs hws hty _ h1 _ h2 _ h3 _ h4.
+    rnsimpl. eapply cumul_LetIn; [exact hna|exact (csort_rn _ _ _ hs)|now apply wfsort_rn|exact (lt_rn _ _ hty)|exact h1|exact h2|exact h3|exact h4].
+  - (* Case *) intros Γ pb ci p p' ps ps' c c' brs brs' typs indices indices' m b predctx ptm predctx' ptm'
+      hd hps _ hret hcsc hcbt _ hty _ hret' hcsc' hcbt' hpred _ hc hbrs _ hcase.
+    rewrite /rename_cu !rename_tCase rename_case_type.
+    rewrite /rename_ty !rename_tCase rename_case_type in hty hcase.
+    destruct (rename_declared_inductive_sig _ _ _ hd) as [m' [hd' a]].
+    have ep := rename_case_predicate_context f _ _ a ci b p.
+    have ep' := rename_case_predicate_context f _ _ a ci b p'.
+    rewrite /rename_ty rename_context_app ep in hret.
+    rewrite /rename_ty rename_context_app ep' in hret'.
+    rewrite /predctx ep. rewrite /predctx ep in hty hcase.
+    have em := rename_case_motive f predctx p. rewrite /predctx ep in em.
+    have em' := rename_case_motive f predctx' p'. rewrite /predctx' ep' in em'.
+    eapply cumul_Case; [exact hd'|exact (csort_rn _ _ _ hps)|exact hret| | |exact hty|exact hret'| | | | | |exact hcase].
+    + have h := csc_rn _ _ _ _ _ _ _ _ _ a hcsc. rewrite /predctx ep in h. exact h.
+    + have h := cbt_rn _ _ _ _ _ _ _ _ _ a hcbt. rewrite /ptm /predctx em in h. exact h.
+    + have h := csc_rn _ _ _ _ _ _ _ _ _ a hcsc'. rewrite /predctx' ep' in h. exact h.
+    + have h := cbt_rn _ _ _ _ _ _ _ _ _ a hcbt'. rewrite /ptm' /predctx' em' in h. exact h.
+    + have h := cumpred_rn _ _ _ _ _ hpred.
+      have e : rnc (List.rev (ind_telescope m b (puinst p))) =
+        List.rev (ind_telescope m' (rename_oib f b) (puinst (nested_map_predicate f p))).
+      { rewrite -(rename_ind_telescope _ _ _ _ _ a) /nested_map_context /map_context map_rev //. }
+      rewrite e in h. exact h.
+    + rewrite /rename_cu /= map_app in hc. exact hc.
+    + exact (cumbrs_rn _ _ _ _ _ hbrs).
+  - (* Proj *) intros Γ pb p c c' u u' m b cd pd args args' s s' hd hs hws hcu hc hc' hlen _ hst hci _ hcc hcs.
+    destruct (rename_declared_projection_sig _ _ _ _ _ hd) as [m' [hd' a]].
+    have e : rn (subst0 (c :: List.rev args) (proj_type pd)@[u]) =
+      subst0 (rn c :: List.rev (map rn args)) (proj_type (rename_proj f pd))@[u].
+    { rewrite (nested_map_names_subst f) (nested_map_names_instance f) /= map_rev //. }
+    have hst' : Σx ;;; rnc Γ |- subst0 (rn c :: List.rev (map rn args)) (proj_type (rename_proj f pd))@[u] : tSort s.
+    { rewrite -e. exact hst. }
+    rewrite /rename_cu e /=.
+    eapply (cumul_Proj _ _ _ _ _ _ _ _ _ m' (rename_oib f b) (rename_cstr f cd) (rename_proj f pd));
+      [exact hd'|exact (csort_rn _ _ _ hs)|now apply wfsort_rn|exact (cui_rn _ _ hcu)| | | |exact hst'| |exact hcc|exact (csort_rn _ _ _ hcs)].
+    1,2: rewrite (rma_universes _ _ _ a); now apply cie_rn.
+    + rewrite length_map hlen (rma_npars _ _ _ a) //.
+    + rewrite (rma_params _ _ _ a) -rename_subst_instance_context. exact (cci_rev_rn _ _ _ _ hci).
+  - (* Fix *) intros Γ pb mfix mfix' idx decl hn wf hg hg' hty hbody hty' hbody' _ _ hwf hwf' hcm hobs hobs'.
+    rnsimpl. change (rn (dtype decl)) with (dtype (nested_map_def f decl)).
+    eapply cumul_Fix; [rewrite nth_error_map hn //|exact (wfl_rn _ wf)
+      |exact (rename_fix_guard _ _ hg)|exact (rename_fix_guard _ _ hg')
+      |exact (odt_rn _ _ hty)|exact (odb_rn _ _ hbody)|exact (odt_rn _ _ hty')|exact (odb_rn _ _ hbody')
+      |exact (wffix_rn _ hwf)|exact (wffix_rn _ hwf')|exact (cummfix_rn _ _ _ hcm)
+      |exact (obs_rn _ _ hg hobs)|exact (obs_rn _ _ hg' hobs')].
+  - (* CoFix *) intros Γ pb mfix mfix' idx decl hn wf hg hg' hty hbody hty' hbody' _ _ hwf hwf' hcm.
+    rnsimpl. change (rn (dtype decl)) with (dtype (nested_map_def f decl)).
+    eapply cumul_CoFix; [rewrite nth_error_map hn //|exact (wfl_rn _ wf)
+      |exact (rename_cofix_guard _ _ hg)|exact (rename_cofix_guard _ _ hg')
+      |exact (odt_rn _ _ hty)|exact (odb_rn _ _ hbody)|exact (odt_rn _ _ hty')|exact (odb_rn _ _ hbody')
+      |exact (wfcofix_rn _ hwf)|exact (wfcofix_rn _ hwf')|exact (cummfix_rn _ _ _ hcm)].
+  - (* Prim *) intros Γ pb p p' prim_ty cdecl wf hp hd hinv hh hh' hcp. rnsimpl. rewrite rename_prim_type.
+    eapply (cumul_Prim _ _ _ _ _ _ _ (rename_cst f cdecl)).
+    + exact (wfl_rn _ wf).
+    + rewrite rename_prim_val_tag. exact (primc_rn _ _ hp).
+    + exact (rename_declared_constant f _ _ _ _ agree hd).
+    + rewrite rename_prim_val_tag. exact (rename_primitive_invariants _ _ hinv).
+    + exact (prim_rn _ _ hh).
+    + exact (prim_rn _ _ hh').
+    + exact (cumprims_rn _ _ _ hcp).
+  - (* beta *) intros Γ pb na A t a B sA sB hA _ hB _ ht _ ha. rnsimpl.
+    eapply cumul_beta; [exact (lt_rn _ _ hA)|exact hB|exact ht|exact ha].
+  - (* zeta *) intros Γ pb na A t a B sA sB hA _ ht _ hB. rnsimpl.
+    eapply cumul_zeta; [exact (lt_rn _ _ hA)|exact ht|exact hB].
+  - (* rel *) intros Γ pb i body decl wf hn hb. rnsimpl.
+    eapply (cumul_rel _ _ _ _ _ (rn body) (map_decl rn decl)); [exact (wfl_rn _ wf)| |rewrite /= hb //].
+    rewrite /nested_map_context /map_context nth_error_map hn //.
+  - (* iota_rel *) intros Γ pb ci m b cd c u args p ps brs br indices predctx ptm hd hcu hrel _ hct hisr hn hci hnt _ hret hcsc hcbt _ hty hbr hlen.
+    destruct (rename_declared_inductive_sig _ _ _ hd) as [m' [hd' a]].
+    have ep := rename_case_predicate_context f _ _ a ci b p.
+    have em := rename_case_motive f predctx p. rewrite /predctx ep in em.
+    rewrite /rename_ty rename_context_app ep in hret.
+    rewrite /rename_ty rename_case_type /predctx ep in hty.
+    rewrite /rename_cu rename_tCase rename_case_type rename_iota_red /predctx ep.
+    rewrite /rename_ty /= map_app in hct.
+    change (rn (tConstruct ci c u args)) with (tConstruct (rni ci) c u (map rn args)) in hty |- *.
+    eapply (cumul_iota_rel _ _ _ _ (mk_case_info (rni ci) (ci_npar ci) (ci_relevance ci)) m' (rename_oib f b) (rename_cstr f cd)); [exact hd'|exact (cui_rn _ _ hcu)|exact hrel|exact hct| | | | |exact hret| | |exact hty| |].
+    + have h := isrel_rn _ _ hisr. rewrite /= map_app in h. exact h.
+    + change (ind_ctors (rename_oib f b)) with (map (rename_cstr f) (ind_ctors b)). rewrite nth_error_map hn //.
+    + rewrite -(rename_cstr_telescope _ _ _ _ _ _ a). exact (ctxi_rev_rn _ _ _ hci).
+    + have e := f_equal rn hnt. rewrite (rename_cstr_node_type _ _ _ _ _ _ _ a) /= map_app in e. exact e.
+    + have h := csc_rn _ _ _ _ _ _ _ _ _ a hcsc. rewrite /predctx ep in h. exact h.
+    + have h := cbt_rn _ _ _ _ _ _ _ _ _ a hcbt. rewrite /ptm /predctx em in h. exact h.
+    + rewrite nth_error_map hbr //.
+    + rewrite length_map hlen /= /map_context. f_equal. len.
+  - (* iota_irrel *) intros Γ pb ci m b cd indices c p ps brs br s predctx ptm hd hirr hall hcfp _ hc hisi _ hret hcsc hcbt _ hty hn0 hbr0 cbty _ hcu ci_br get_proj.
+    destruct (rename_declared_inductive_sig _ _ _ hd) as [m' [hd' a]].
+    have ep := rename_case_predicate_context f _ _ a ci b p.
+    have em := rename_case_motive f predctx p. rewrite /predctx ep in em.
+    have [e1 e2] := rename_case_branch_type f _ _ a ci b p br ptm 0 cd.
+    rewrite /ptm em in e1 e2.
+    rewrite /rename_ty rename_context_app ep in hret.
+    rewrite /rename_ty rename_case_type /predctx ep in hty.
+    rewrite /rename_ty /= map_app in hc.
+    rewrite /rename_cu /= rename_context_app (nested_map_names_lift f) rename_case_type /predctx ep in hcu.
+    rewrite -(rename_context_length f cbty.1) in hcu.
+    rewrite /cbty e1 e2 in hcu.
+    rewrite /rename_cu rename_tCase rename_case_type rename_iota_red /predctx ep.
+    rewrite /get_proj map_rev rename_make_projections (rename_cstr_branch_context f _ _ a) /cbty e1.
+    eapply (cumul_iota_irrel typing Σx (rnc Γ) pb (mk_case_info (rni ci) (ci_npar ci) (ci_relevance ci)) m' (rename_oib f b) (rename_cstr f cd)
+      (map rn indices) (rn c) (nested_map_predicate f p) ps (map (nested_map_branch f) brs) (nested_map_branch f br) s);
+      [exact hd'|exact hirr|exact hall|rewrite rename_constructor_fields_are_proofs //|exact hc| |exact hret| | |exact hty| | |exact hcu].
+    + have h := isirrel_rn _ _ hisi. rewrite /= map_app in h. exact h.
+    + have h := csc_rn _ _ _ _ _ _ _ _ _ a hcsc. rewrite /predctx ep in h. exact h.
+    + have h := cbt_rn _ _ _ _ _ _ _ _ _ a hcbt. rewrite /ptm /predctx em in h. exact h.
+    + change (ind_ctors (rename_oib f b)) with (map (rename_cstr f) (ind_ctors b)). rewrite nth_error_map hn0 //.
+    + rewrite nth_error_map hbr0 //.
+  - (* fix *) intros Γ pb mfix idx args narg fn arg Targ T _ hfix hu hc hn _ harg hrel.
+    rewrite /rename_cu !(nested_map_names_mkApps f).
+    rewrite /rename_ty (nested_map_names_mkApps f) in hfix.
+    eapply (cumul_fix _ _ _ _ _ _ _ _ _ (nested_map_annot f arg) (rn Targ)); [exact hfix|exact (nested_map_names_unfold_fix f _ _ _ _ hu)| |rewrite nth_error_map hn //|exact harg|exact (isrel_rn _ _ hrel)].
+    have -> : map aa_arg (map (nested_map_annot f) args) = map rn (map aa_arg args) by rewrite !map_map.
+    rewrite nested_map_names_constructor_argument //.
+  - (* cofix_proj *) intros Γ pb p u pars sp mfix idx args narg fn T _ h1 _ h2 hu.
+    rewrite /rename_cu /=. rewrite /rename_ty /= in h1 h2.
+    rewrite !(nested_map_names_mkApps f) in h1 h2 |- *.
+    eapply cumul_cofix_proj; [exact h1|exact h2|exact (nested_map_names_unfold_cofix f _ _ _ _ hu)].
+  - (* delta *) intros Γ pb c decl body hd u _ hc hb. rnsimpl.
+    rewrite /rename_ty (nested_map_names_instance f) in hc.
+    eapply (cumul_delta typing Σx (rnc Γ) pb c (rename_cst f decl) (rn body) (rename_declared_constant f _ _ _ _ agree hd)); [exact hc|rewrite /= hb //].
+  - (* proj *) intros Γ pb p u pars sp m b cd pd args u' arg T _ ht _ harg hn hd hci heq.
+    destruct (rename_declared_projection_sig _ _ _ _ _ hd) as [m' [hd' a]].
+    rewrite /rename_cu /=. rewrite /rename_ty /= in ht.
+    eapply (cumul_proj typing Σx (rnc Γ) pb (mkProjection (rni (proj_ind p)) (proj_npars p) (proj_arg p)) u (map rn pars) sp m' (rename_oib f b) (rename_cstr f cd) (rename_proj f pd) (map rn args)); [exact ht|exact harg|rewrite nth_error_map hn //|exact hd'| |].
+    + rewrite -(rename_cstr_telescope _ _ _ _ _ _ a). exact (ctxi_rev_rn _ _ _ hci).
+    + have e := f_equal rn heq. rewrite (rename_cstr_node_type _ _ _ _ _ _ _ a) /= in e. exact e.
+  - (* quot_lift *) intros Γ pb lift u decl mk u' decl' n1 n2 n3 n4 n5 n6 m1 m2 m3 fa args Tq T hd hq hd' hq' h6 hfa hprop _ hn6 hrel _ hred _ hct.
+    rewrite /rename_cu !(nested_map_names_mkApps f); cbn [map].
+    rewrite /rename_ty (nested_map_names_mkApps f) in hred; cbn [map] in hred.
+    rewrite /rename_ty (nested_map_names_mkApps f) in hct; cbn [map] in hct.
+    eapply (cumul_quot_lift typing Σx (rnc Γ) pb lift u (rename_cst f decl) mk u' (rename_cst f decl') (nested_map_annot f n1) (nested_map_annot f n2) (nested_map_annot f n3) (nested_map_annot f n4) (nested_map_annot f n5) (nested_map_annot f n6) (nested_map_annot f m1) (nested_map_annot f m2) (nested_map_annot f m3) (nested_map_annot f fa) (map (nested_map_annot f) args) (rn Tq) (rn T));
+      [exact (rename_declared_constant f _ _ _ _ agree hd)|exact hq|exact (rename_declared_constant f _ _ _ _ agree hd')|exact hq'
+      | | |exact hprop|exact hn6|exact (isrel_rn _ _ hrel)|exact hred|exact hct].
+    + rewrite /= h6 (nested_map_names_mkApps f) //.
+    + rewrite /= hfa //.
+  - (* quot_ind *) intros Γ pb ind u decl mk u' decl' n1 n2 n3 n4 n5 m1 m2 m3 fa args Tq T hd hq hd' hq' h5 hfa _ hn5 hrel _ hred _ hct.
+    rewrite /rename_cu !(nested_map_names_mkApps f); cbn [map].
+    rewrite /rename_ty (nested_map_names_mkApps f) in hred; cbn [map] in hred.
+    rewrite /rename_ty (nested_map_names_mkApps f) in hct; cbn [map] in hct.
+    eapply (cumul_quot_ind typing Σx (rnc Γ) pb ind u (rename_cst f decl) mk u' (rename_cst f decl') (nested_map_annot f n1) (nested_map_annot f n2) (nested_map_annot f n3) (nested_map_annot f n4) (nested_map_annot f n5) (nested_map_annot f m1) (nested_map_annot f m2) (nested_map_annot f m3) (nested_map_annot f fa) (map (nested_map_annot f) args) (rn Tq) (rn T));
+      [exact (rename_declared_constant f _ _ _ _ agree hd)|exact hq|exact (rename_declared_constant f _ _ _ _ agree hd')|exact hq'
+      | | |exact hn5|exact (isrel_rn _ _ hrel)|exact hred|exact hct].
+    + rewrite /= h5 (nested_map_names_mkApps f) //.
+    + rewrite /= hfa //.
+  - (* PI *) intros Γ pb t u A _ ht _ hu hirr. rewrite /rename_cu.
+    eapply cumul_PI; [exact ht|exact hu|exact (isirrel_rn _ _ hirr)].
+  - (* eta_fun *) intros Γ pb na t u A B sA sB hA _ hB _ ht _ hu _ hc. rnsimpl.
+    eapply cumul_η_fun; [exact (lt_rn _ _ hA)|exact hB|exact ht|exact hu|].
+    rewrite /rename_cu /= !(nested_map_names_lift f) in hc. exact hc.
+  - (* eta_record *) intros Γ pb t u ind m b cd univ args hd heta _ ht _ hu _ hc.
+    destruct (rename_declared_constructor_sig _ _ _ _ _ hd) as [m' [hd' a]]. rnsimpl.
+    eapply (cumul_η_record _ _ _ _ _ _ (rni ind) m' (rename_oib f b) (rename_cstr f cd)); [exact hd'|rewrite rename_eta_record //|exact ht|exact hu|].
+    rewrite /rename_cu !(rename_record_eta _ _ _ _ _ _ _ _ _ a) in hc. exact hc.
+Qed.
+
+Corollary typing_rename_inductives Γ t T :
+  Σ ;;; Γ |- t : T -> Σx ;;; rnc Γ |- rn t : rn T.
+Proof. exact (fst typing_rename_all Γ t T). Qed.
+
+Corollary cumulSpec0_rename_inductives Γ pb t u A :
+  cumulSpec0 typing Σ Γ pb t u A ->
+  cumulSpec0 typing Σx (rnc Γ) pb (rn t) (rn u) (rn A).
+Proof. exact (snd typing_rename_all Γ pb t u A). Qed.
+
+Corollary wf_local_rename_inductives Γ :
+  wf_local Σ Γ -> wf_local Σx (rnc Γ).
+Proof.
+  intros wf. apply wfl_rn.
+  eapply All_local_env_impl; [exact wf|]. intros Δ j h.
+  eapply lift_typing_impl; [exact h|]. intros t T ht. exact (ht, typing_rename_inductives _ _ _ ht).
+Qed.
+End Rename.

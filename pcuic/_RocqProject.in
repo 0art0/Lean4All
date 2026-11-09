@@ -3,6 +3,9 @@
 -R ../common/theories MetaRocq.Common
 
 theories/PCUICAst.v
+theories/PCUICUniformParameters.v
+theories/PCUICUniformParametersTests.v
+theories/PCUICUniformParametersObstructionTests.v
 theories/Syntax/PCUICAnnotationSkeleton.v
 
 theories/utils/PCUICOnOne.v
@@ -31,6 +34,8 @@ theories/PCUICEquality.v
 theories/PCUICContextSubst.v
 theories/PCUICSigmaCalculus.v
 theories/PCUICFixObligation.v
+theories/PCUICInductiveRenaming.v
+theories/PCUICInductiveRenamingFacts.v
 theories/PCUICGuard.v
 theories/PCUICCumulativitySpec.v
 theories/PCUICPositivityReduction.v
@@ -48,6 +53,8 @@ theories/PCUICPositivitySpecification.v
 theories/Conversion/PCUICWeakeningEnvConv.v
 theories/Typing/PCUICWeakeningEnvTyp.v
 theories/PCUICComparisonPositivity.v
+theories/PCUICUniformPositivity.v
+theories/PCUICUniformDeclaration.v
 theories/Conversion/PCUICClosedConv.v
 theories/Typing/PCUICClosedTyp.v
 theories/Conversion/PCUICOnFreeVarsConv.v
@@ -133,6 +140,7 @@ theories/Conversion/PCUICProjectionRetyping.v
 theories/Conversion/PCUICComputationalNormalCertification.v
 theories/Conversion/PCUICNormalComparisonEquivalence.v
 theories/Conversion/PCUICErasureNormalDeterminism.v
+theories/Conversion/PCUICTemplateVarianceTests.v
 theories/PCUICCaseInstantiation.v
 theories/PCUICPrimitiveFree.v
 

@@ -66,6 +66,14 @@ Module Type Term.
       into a context of arities; positivity is stated with this test where it
       used to be stated with [noccur_between]. *)
   Parameter Inline no_ind_occ : kername -> term -> bool.
+  (** [all_ind_occ P t] tests that every inductive type, constructor, case
+      and projection name occurring in [t] satisfies [P]; [no_ind_occ kn] is
+      the instance [P name := name <> kn]. *)
+  Parameter Inline all_ind_occ : (kername -> bool) -> term -> bool.
+  (** Occurrence of the variables [k..k+n-1] in the computational
+      skeleton of a term: annotations are not inspected, as for
+      [no_ind_occ]. *)
+  Parameter Inline noccur_plain : nat -> nat -> term -> bool.
   Parameter Inline subst_instance_constr : UnivSubst term.
 
   Abbreviation lift0 n := (lift n 0).
@@ -499,6 +507,8 @@ Derive NoConfusion EqDec for quot_kind.
     (** Number of parameters (including non-uniform ones), _without_ counting let-in parameters.
         This should be equal to `context_assumptions ind_params`. *)
     ind_npars : nat;
+    (** Certified prefix of recursively uniform parameter assumptions. *)
+    ind_npars_rec : nat;
     (** Context of parameters (including non-uniform ones), _with_ let-in parameters. *)
     ind_params : context;
     (** Components of the mutual inductive block. Order is important. *)
@@ -1414,7 +1424,7 @@ Derive NoConfusion EqDec for quot_kind.
 
   Definition arities_decl (mdecl : mutual_inductive_body) :=
     {| ind_finite := mdecl.(ind_finite);
-       ind_npars := mdecl.(ind_npars);
+       ind_npars := mdecl.(ind_npars); ind_npars_rec := mdecl.(ind_npars_rec);
        ind_params := mdecl.(ind_params);
        ind_bodies := map arities_body mdecl.(ind_bodies);
        ind_universes := mdecl.(ind_universes);
@@ -1435,9 +1445,9 @@ Derive NoConfusion EqDec for quot_kind.
 
   Definition map_mutual_inductive_body f m :=
     match m with
-    | Build_mutual_inductive_body finite ind_npars ind_pars ind_bodies ind_universes ind_variance =>
+    | Build_mutual_inductive_body finite ind_npars ind_npars_rec ind_pars ind_bodies ind_universes ind_variance =>
       let pars := fold_context_k f ind_pars in
-      Build_mutual_inductive_body finite ind_npars pars
+      Build_mutual_inductive_body finite ind_npars ind_npars_rec pars
                                   (map (map_one_inductive_body (context_assumptions pars) f) ind_bodies)
                                   ind_universes ind_variance
     end.
@@ -1703,5 +1713,14 @@ Module Type TermUtils (T: Term) (E: EnvironmentSig T).
       substitution cannot produce one, and a constructor type names its block
       instead of abstracting over it. *)
   Parameter Inline destArity : context -> term -> option (context × Sort.t).
+
+  (** The syntax-specific well-formedness of a block's variance declaration
+      ([ind_variance]), asked for by [on_inductive]. *)
+  Parameter Inline inductive_variance_ok : kername -> mutual_inductive_body -> bool.
+
+  (** The arities-only copy of a block, in which its constructors are typed,
+      keeps a well-formed variance declaration. *)
+  Parameter inductive_variance_ok_arities_decl : forall kn mdecl,
+    inductive_variance_ok kn mdecl = true -> inductive_variance_ok kn (arities_decl mdecl) = true.
 
 End TermUtils.

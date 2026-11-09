@@ -14,12 +14,12 @@ From MetaRocq.Common Require Import BasicAst Universes Environment.
 From MetaRocq.Template Require Import Ast.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICQuotSchemaTyping.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
-From MetaRocq.SafeChecker Require Import TemplateGuardSpecification TemplateDirectInductiveCheck
+From MetaRocq.SafeChecker Require Import TemplateGuardSpecification TemplateDirectInductive
   TemplateDirectKernelEnvironment TemplateDirectEnvCheck TemplateDirectDeclarationCheck
-  TemplateDirectBlockConstructors TemplateConstructorReadback TemplateStagedEnvironment
+  TemplateDirectConstructorCheck TemplateConstructorReadback TemplateStaged
   TemplateConversion TemplateConversionTwoContexts TemplateConversionBackend
   TemplateDirectPositivity TemplateDirectCheck TemplateDirectDeclarationTests
-  TemplateDirectInductiveTests TemplateConversionTestFixtures PartialFixpointGraph
+  TemplateDirectInductiveTests TemplateConversionTestFixtures PartialFixpoint
   TemplateDirectConversionModel.
 From MetaRocq.SafeChecker Require PartialFixpoint.
 From MetaRocq.SafeChecker Require Import PartialFixpointGraph TemplateConversionTwoContexts TemplateConversionTestFixtures.
@@ -60,7 +60,7 @@ Definition eq_body : Ast.Env.one_inductive_body :=
      Ast.Env.ind_kelim := IntoSProp; Ast.Env.ind_ctors := [eq_refl_ctor]; Ast.Env.ind_projs := [];
      Ast.Env.ind_relevance := Irrelevant |}.
 Definition eq_decl : Ast.Env.mutual_inductive_body :=
-  {| Ast.Env.ind_finite := Finite; Ast.Env.ind_npars := 2; Ast.Env.ind_params := eq_params;
+  {| Ast.Env.ind_finite := Finite; Ast.Env.ind_npars := 2; Ast.Env.ind_npars_rec := 2; Ast.Env.ind_params := eq_params;
      Ast.Env.ind_bodies := [eq_body];
      Ast.Env.ind_universes := Polymorphic_ctx ([nAnon], UnivConstraintSet.empty);
      Ast.Env.ind_variance := None |}.
@@ -77,7 +77,7 @@ Definition bool_body : Ast.Env.one_inductive_body :=
      Ast.Env.ind_ctors := [bool_ctor "true"; bool_ctor "false"]; Ast.Env.ind_projs := [];
      Ast.Env.ind_relevance := Relevant |}.
 Definition bool_decl : Ast.Env.mutual_inductive_body :=
-  {| Ast.Env.ind_finite := Finite; Ast.Env.ind_npars := 0; Ast.Env.ind_params := [];
+  {| Ast.Env.ind_finite := Finite; Ast.Env.ind_npars := 0; Ast.Env.ind_npars_rec := 0; Ast.Env.ind_params := [];
      Ast.Env.ind_bodies := [bool_body]; Ast.Env.ind_universes := Monomorphic_ctx;
      Ast.Env.ind_variance := None |}.
 
@@ -110,10 +110,15 @@ Definition quot_test_env := direct_prefix declaration_test_univs quot_test_retro
 
 (** * Observing the kernel environment checker
 
-    [direct_kernel_environment] is a partial computation whose nodes are
+    [direct_base_kernel_environment] is a partial computation whose nodes are
     binds, conditionals and partial fixed points; the tactic below walks it,
     certifying each fixed point with [solve_partial_graph].  The guard rejects
-    every fixpoint, which is harmless here since no fixpoint appears. *)
+    every fixpoint, which is harmless here since no fixpoint appears.  The
+    public [direct_kernel_environment] additionally runs the uniform-parameter
+    check on each inductive block; its abstraction calls partial split runs
+    under guard nodes, which [solve_partial_graph] cannot certify, so these
+    observations use the base run.  Constants, including the quotient
+    schema checked here, take the same path in both runs. *)
 
 Definition quot_test_guard := direct_completed_guard inductive_test_guard.
 Definition quot_test_worker := direct_inductive true inductive_test_guard.
@@ -172,7 +177,11 @@ Ltac quot_step :=
             lazymatch r with
             | true => change b with r
             | false => change b with r
-            | _ => fail 1 "condition did not compute:" b
+            | _ =>
+              (* a two-constructor match on another type (e.g. a list) *)
+              let hr := quot_head_of r in
+              tryif is_constructor hr then change b with r
+              else fail 1 "condition did not compute:" b
             end; quot_step
         | _ =>
             let h := quot_head_of e in
@@ -229,7 +238,7 @@ Proof. quot_step. Qed.
     The kernel environment checker returns the environment unchanged. *)
 
 Ltac quot_environment :=
-  unfold direct_kernel_environment, direct_global_environment, direct_prefix;
+  unfold direct_base_kernel_environment, direct_global_environment, direct_prefix;
   cbn [Ast.Env.universes Ast.Env.declarations Ast.Env.retroknowledge];
   fold quot_test_guard; fold quot_test_worker;
   lazymatch goal with
@@ -246,7 +255,7 @@ Ltac quot_node lemma :=
   eapply direct_bind_some; [| eapply direct_bind_some; [exact lemma | apply hasdef_ret]].
 
 Example quot_environment_accepted :
-  direct_kernel_environment true inductive_test_guard quot_test_env ↦ Some quot_test_env.
+  direct_base_kernel_environment true inductive_test_guard quot_test_env ↦ Some quot_test_env.
 Proof.
   quot_environment.
   quot_node quot_ind_accepted.
@@ -293,10 +302,10 @@ Definition quot_test_bad_declarations : Ast.Env.global_declarations :=
   ++ skipn 2 quot_test_declarations.
 
 Example quot_environment_wrong_codomain_rejected :
-  direct_kernel_environment true inductive_test_guard
+  direct_base_kernel_environment true inductive_test_guard
     (direct_prefix declaration_test_univs quot_test_retro quot_test_bad_declarations) ↦ None.
 Proof.
-  unfold direct_kernel_environment, direct_global_environment, direct_prefix.
+  unfold direct_base_kernel_environment, direct_global_environment, direct_prefix.
   cbn [Ast.Env.universes Ast.Env.declarations Ast.Env.retroknowledge].
   fold quot_test_guard; fold quot_test_worker.
   lazymatch goal with

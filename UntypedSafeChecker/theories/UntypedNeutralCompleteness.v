@@ -29,7 +29,7 @@ From MetaRocq.PCUIC.Typing Require Import PCUICClosedTyp PCUICContextConversionT
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial
   TemplateConversionFoundations TemplateConversionSimulations TemplateConversionAgreements
-  PCUICConversionCongruence PartialFixpoint PartialFixpointGraph TemplateElaborationCompleteness.
+  PCUICConversionCongruence PartialFixpoint TemplateCheckCompleteness.
 From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConversionGraph
   UntypedConversionSoundness UntypedConversionStepSoundness UntypedCaseAssembly UntypedLocalSoundness
   UntypedNeutralSoundness UntypedCompleteness UntypedCompletenessSteps
@@ -37,10 +37,9 @@ From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConvers
 From MetaRocq.Template Require Ast AstUtils.
 From Partial Require Import Util Partial PFix.
 From Equations.Prop Require Import DepElim.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 
-From MetaRocq.SafeChecker Require PCUICNestedPositivityNormalizationOrder PCUICSafeConversionElChains TemplateConversionVerdicts.
+From MetaRocq.SafeChecker Require PCUICNestedPositivityNormalization PCUICSafeConversionElChains TemplateConversionVerdicts.
 From MetaRocq.PCUIC Require PCUICConversionChain PCUICAnnotatedTypingUnique.
 From MetaRocq.PCUIC.Conversion Require PCUICChainCollapse.
 
@@ -100,7 +99,7 @@ Qed.
 Lemma nf_size_rename f n : nf_size (rename_nf f n) = nf_size n.
 Proof. exact (fst (nf_size_rename_gen (S (nf_size n)) n ltac:(lia) f)). Qed.
 
-Local Abbreviation nf_core_size := PCUICNestedPositivityNormalizationOrder.nf_core_size.
+Local Abbreviation nf_core_size := PCUICNestedPositivityNormalization.nf_core_size.
 
 (** Renaming a form keeps its lift-free size as well. *)
 Lemma nf_core_size_rename_gen k : forall n, nf_size n < k -> forall f,
@@ -111,7 +110,7 @@ Proof.
   assert (main : nf_core_size (rename_nf f n) = nf_core_size n).
   { destruct n; rewrite ?rename_nf_case, ?rename_nf_fix, ?rename_nf_cofix, ?rename_nf_branch;
       cbn [rename_nf].
-    all: cbn [nf_size] in hn; cbn [PCUICNestedPositivityNormalizationOrder.nf_core_size].
+    all: cbn [nf_size] in hn; cbn [PCUICNestedPositivityNormalization.nf_core_size].
     all: repeat match goal with
       | |- context [nf_core_size (rename_nf ?g ?x)] =>
           rewrite (fst (IH x ltac:(cbn [nf_size] in hn |- *; lia) g))
@@ -123,26 +122,26 @@ Proof.
     all: reflexivity. }
   split; [exact main|split].
   - destruct n; try exact main.
-    rewrite rename_nf_ctx_cons. cbn [nf_size] in hn; cbn [PCUICNestedPositivityNormalizationOrder.nf_core_size].
+    rewrite rename_nf_ctx_cons. cbn [nf_size] in hn; cbn [PCUICNestedPositivityNormalization.nf_core_size].
     pose proof (nf_size_pos n2).
     rewrite (fst (snd (IH n2 ltac:(lia) f))).
     f_equal. f_equal.
     destruct n1; cbn [rename_nf_decl];
       try (exact (fst (IH _ ltac:(cbn [nf_size] in hn |- *; lia) f))).
-    all: cbn [nf_size] in hn; cbn [PCUICNestedPositivityNormalizationOrder.nf_core_size].
+    all: cbn [nf_size] in hn; cbn [PCUICNestedPositivityNormalization.nf_core_size].
     all: repeat match goal with
       | |- context [nf_core_size (rename_nf ?g ?x)] =>
           rewrite (fst (IH x ltac:(cbn [nf_size] in hn |- *; lia) g))
       end.
     all: reflexivity.
   - intro j. destruct n; try exact main.
-    rewrite rename_nf_mfix_cons. cbn [nf_size] in hn; cbn [PCUICNestedPositivityNormalizationOrder.nf_core_size].
+    rewrite rename_nf_mfix_cons. cbn [nf_size] in hn; cbn [PCUICNestedPositivityNormalization.nf_core_size].
     pose proof (nf_size_pos n2).
     rewrite (snd (snd (IH n2 ltac:(lia) f)) j).
     f_equal. f_equal.
     destruct n1; cbn [rename_nf_def];
       try (exact (fst (IH _ ltac:(cbn [nf_size] in hn |- *; lia) f))).
-    all: cbn [nf_size] in hn; cbn [PCUICNestedPositivityNormalizationOrder.nf_core_size].
+    all: cbn [nf_size] in hn; cbn [PCUICNestedPositivityNormalization.nf_core_size].
     all: repeat match goal with
       | |- context [nf_core_size (rename_nf ?g ?x)] =>
           rewrite (fst (IH x ltac:(cbn [nf_size] in hn |- *; lia) g))
@@ -154,7 +153,7 @@ Lemma nf_core_size_rename f n : nf_core_size (rename_nf f n) = nf_core_size n.
 Proof. exact (fst (nf_core_size_rename_gen (S (nf_size n)) n ltac:(lia) f)). Qed.
 
 Section Neutral.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {Σ : global_env_ext}
+Context {cf : checker_flags} {gc : GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable} {gcc : GuardCheckerCorrect} {Σ : global_env_ext}
  (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
@@ -447,13 +446,13 @@ Proof.
       destruct (IHcert2 _ _ _ _ _ eq_refl Z xs eq_refl nonapp nonfix) as [argsCerts headCert].
       split.
       * apply All_app_inv.
-        { eapply All_impl; [exact argsCerts|]. intros x. apply spine_certificate_weaken. cbn [PCUICNestedPositivityNormalizationOrder.nf_core_size]. lia. }
+        { eapply All_impl; [exact argsCerts|]. intros x. apply spine_certificate_weaken. cbn [PCUICNestedPositivityNormalization.nf_core_size]. lia. }
         constructor; [|constructor]. unfold spine_certificate. exists A, nA, sA, narg.
-        split; [rewrite <- ea; exact cert5|cbn [PCUICNestedPositivityNormalizationOrder.nf_core_size]; lia].
+        split; [rewrite <- ea; exact cert5|cbn [PCUICNestedPositivityNormalization.nf_core_size]; lia].
       * intros _. destruct xs as [|a1 xs].
-        { exists nf, (tProd na' sA' sB' A' B'), S. split; [exact cert2|cbn [PCUICNestedPositivityNormalizationOrder.nf_core_size]; lia]. }
+        { exists nf, (tProd na' sA' sB' A' B'), S. split; [exact cert2|cbn [PCUICNestedPositivityNormalization.nf_core_size]; lia]. }
         destruct (headCert ltac:(discriminate)) as (n'' & T'' & S'' & cert' & lt).
-        exists n'', T'', S''. split; [exact cert'|cbn [PCUICNestedPositivityNormalizationOrder.nf_core_size]; lia].
+        exists n'', T'', S''. split; [exact cert'|cbn [PCUICNestedPositivityNormalization.nf_core_size]; lia].
   - injection shape as <- <- <- <- <-.
     destruct xs as [|a xs] using rev_ind; [|rewrite mkApps_snoc in split; discriminate split].
     split; [constructor|intro absurd; contradiction].
@@ -541,7 +540,7 @@ Lemma neutral_proj_certificate j (cert : C.certified_derivation Σ j) :
 Proof.
   induction cert; intros Γ0 p0 u0 params0 s0 c0' n0 T0 S0 shape; try discriminate shape.
   - injection shape as <- <- <- <- <- <- <- <- <-.
-    exists nc, (tInd p.(proj_ind) u' args), src. split; [exact cert4|cbn [PCUICNestedPositivityNormalizationOrder.nf_core_size]; lia].
+    exists nc, (tInd p.(proj_ind) u' args), src. split; [exact cert4|cbn [PCUICNestedPositivityNormalization.nf_core_size]; lia].
   - injection shape as _ split _ _ _. refute_fix_spine.
   - injection shape as <- -> <- <- <-. match goal with IH : _ |- _ => exact (IH _ _ _ _ _ _ _ _ _ eq_refl) end.
 - injection shape as <- -> <- <- <-. match goal with IH : _ |- _ => exact (IH _ _ _ _ _ _ _ _ _ eq_refl) end.
@@ -1146,10 +1145,10 @@ Proof.
   - left. exact normal.
   - exfalso. destruct (inversion_tSort typed) as [wf ws].
     exact (sorted_not_at_product wfΣ hInj hNorm _ _ _ _ _ _ _ _ _ (type_Sort _ _ _ wf ws) typed sortedP).
-  - exfalso. destruct (inversion_tProd (wfΣ := wfΣ) typed) as [dom cod].
+  - exfalso. destruct (inversion_tProd typed) as [dom cod].
     exact (sorted_not_at_product wfΣ hInj hNorm _ _ _ _ _ _ _ _ _ (type_Prod _ _ _ _ _ _ _ dom cod) typed sortedP).
   - discriminate nonlambda.
-  - exfalso. destruct (inversion_tInd (wfΣ := wfΣ) typed) as (mdecl & idecl & wf & declared & consistent & inst).
+  - exfalso. destruct (inversion_tInd typed) as (mdecl & idecl & wf & declared & consistent & inst).
     exact (sorted_not_at_product wfΣ hInj hNorm _ _ _ _ _ _ _ _ _ (type_Ind _ _ _ _ _ _ _ wf declared consistent inst) typed sortedP).
   - exfalso. destruct (inversion_tConstruct (wfΣ := wfΣ) typed) as (mdecl & idecl & cdecl & wf & declared & consistent & inst).
     pose proof (atInd := type_Construct _ _ _ _ _ _ _ _ _ wf declared consistent inst).
@@ -1352,7 +1351,7 @@ Proof.
     pose proof (opaqueY := product_shape_opaque _ _ _ _ _ _ _ typedY' normalY nonlambdaY).
     refine (IHk _ _ (Δ ,, vass na sA A0) (map (map_annot_k (lift 1) 0) extra ++ [eta_annot na sA sB A0 B]) B nB sB _ wfΔ' _ body _ _ _ _ _ (fun _ => viaOK nonempty) _).
     all: change #|Δ ,, vass na sA A0| with (S #|Δ|).
-    + cbn [PCUICNestedPositivityNormalizationOrder.nf_core_size] in lt. lia.
+    + cbn [PCUICNestedPositivityNormalization.nf_core_size] in lt. lia.
     + exact (product_codomain_relevant _ _ _ sorts relevant).
     + unfold descent_head. change #|Δ ,, vass na sA A0| with (S #|Δ|).
       destruct opaqueX as [neutralX|cof]; [left|right; exact cof].
@@ -1360,7 +1359,7 @@ Proof.
       * exact (comparison_whne_weakening wfΣ (Δ := [vass na sA A0]) wfΔ' neutralX).
       * exact (weakening Σ _ [vass na sA A0] _ _ wfΣ wfΔ' typedX).
       * reflexivity.
-    + cbn [PCUICNestedPositivityNormalizationOrder.nf_core_size] in small. lia.
+    + cbn [PCUICNestedPositivityNormalization.nf_core_size] in small. lia.
     + rewrite <- eta_spine. apply opaque_whnf.
       apply (opaque_app_variable _ _ (lift0 1 (tProd na sA sB A0 B)) _ _ _ _ _ 0).
       * exact (opaque_lift _ [vass na sA A0] _ wfΔ' opaqueY).

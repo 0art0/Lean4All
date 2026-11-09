@@ -1,4 +1,25 @@
 (* Distributed under the terms of the MIT license. *)
+From MetaRocq.Utils Require utils.
+From MetaRocq.PCUIC Require PCUICReflect PCUICAst PCUICAstUtils PCUICTyping.
+From MetaRocq.Common Require config BasicAst Universes.
+From Equations.Prop Require DepElim.
+From Stdlib Require ssreflect ssrbool.
+
+(** * PCUICEqualityDec *)
+(** Equality decisions for executable syntax checks.
+
+    Derived equality decisions can inspect opaque component equality proofs
+    when building their result for names, lists, or pairs. The reflected
+    Boolean comparison exposes the decision's constructor without inspecting
+    those proofs. *)
+Import utils.
+Import PCUICReflect.
+
+Definition computable_eq_dec {A : Type} {r : ReflectEq A} (x y : A) :
+    {x = y} + {x <> y} :=
+  @Classes.eq_dec A (@ReflectEq_EqDec A r) x y.
+
+(** * PCUICIndProjCheck *)
 (** * The projections of an inductive block, decided
 
     [onProjections] is the last field of [on_ind_body] that is not about
@@ -11,12 +32,11 @@
     The answer is a sum rather than a [sumbool] because [on_projections]
     carries an [Alli], which lives in [Type]. *)
 
-From MetaRocq.Utils Require Import utils.
-From MetaRocq.Common Require Import config BasicAst Universes.
-From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping.
-From MetaRocq.SafeChecker Require Import PCUICEqualityDec.
-From Equations.Prop Require Import DepElim.
-From Stdlib Require Import ssreflect ssrbool.
+Import utils.
+Import config BasicAst Universes.
+Import PCUICAst PCUICAstUtils PCUICTyping.
+Import DepElim.
+Import ssreflect ssrbool.
 
 Set Default Goal Selector "!".
 Local Open Scope type_scope.

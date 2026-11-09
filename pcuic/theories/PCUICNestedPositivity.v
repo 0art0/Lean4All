@@ -61,7 +61,7 @@ Proof.
       heads Γ t reduct reduced rest |
       heads Γ ind u args active absent |
       heads Γ ind u args container body nrec declared single independent zero foreign
-        parameters prefix count absent closed constructors |
+        parameters prefix count absent closed captures constructors |
       heads Γ s s' A inner].
     + now apply npa_closed.
     + destruct current as [name lookup].
@@ -133,7 +133,7 @@ Proof.
       heads Γ t reduct reduced rest |
       heads Γ ind u args active absent |
       heads Γ ind u args container body nrec declared single independent zero foreign
-        parameters prefix count absent closed constructors |
+        parameters prefix count absent closed captures constructors |
       heads Γ s s' A inner].
     + now apply cpa_closed.
     + destruct current as [name lookup].

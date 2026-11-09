@@ -117,7 +117,7 @@ Module ListOrderedType (A : UsualOrderedType) <: UsualOrderedType.
   Fixpoint compare (l1 l2 : t) : comparison :=
     match l1, l2 with
     | [], [] => Eq
-    | hd :: tl, hd' :: tl' => compare_cont (A.compare hd hd') (compare tl tl')
+    | hd :: tl, hd' :: tl' => match A.compare hd hd' with Eq => compare tl tl' | c => c end
     | [], _ :: _ => Lt
     | _, [] => Gt
     end.

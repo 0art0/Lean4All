@@ -18,18 +18,17 @@ From MetaRocq.PCUIC.Typing Require Import PCUICClosedTyp PCUICContextConversionT
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial
   TemplateConversionFoundations TemplateConversionSimulations TemplateConversionAgreements
-  PCUICConversionCongruence PartialFixpoint PartialFixpointGraph.
+  PCUICConversionCongruence PartialFixpoint.
 From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConversionGraph
   UntypedConversionSoundness UntypedRecordSoundness UntypedCompleteness UntypedCompletenessSteps
   UntypedHeadCompleteness.
 From MetaRocq.Template Require Ast AstUtils.
 From Partial Require Import Util Partial PFix.
 From Equations.Prop Require Import DepElim.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 From MetaRocq.PCUIC Require PCUICConversionChain PCUICAnnotatedTypingUnique.
 From MetaRocq.PCUIC.Conversion Require PCUICChainCollapse.
-From MetaRocq.SafeChecker Require TemplateConversionVerdicts PCUICNestedPositivityNormalizationOrder.
+From MetaRocq.SafeChecker Require TemplateConversionVerdicts PCUICNestedPositivityNormalization.
 Import TemplateConversionAgreements.TemplateConversionRecordTelescope.
 Import PCUICAnnotatedTypingUnique.
 
@@ -37,7 +36,7 @@ Set Default Goal Selector "!".
 Module C := TypingCertificates.
 
 Section Record.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {Σ : global_env_ext}
+Context {cf : checker_flags} {gc : GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable} {gcc : GuardCheckerCorrect} {Σ : global_env_ext}
  (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
@@ -46,7 +45,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {Σ
 Local Abbreviation universes := (template_universes Σ).
 Local Abbreviation body := (Untyped.step declarations universes).
 Local Abbreviation exec := (orec_returns body).
-Local Abbreviation nf_core_size := PCUICNestedPositivityNormalizationOrder.nf_core_size.
+Local Abbreviation nf_core_size := PCUICNestedPositivityNormalization.nf_core_size.
 
 (** Each argument of an arguments certificate has a certificate of its
     own, with a smaller normal form. *)
@@ -60,9 +59,9 @@ Proof.
  all: injection shape as <- <- <- <-.
  - constructor.
  - constructor.
-   + eexists _, _, _, _. split; [eassumption|cbn [PCUICNestedPositivityNormalizationOrder.nf_core_size]; lia].
+   + eexists _, _, _, _. split; [eassumption|cbn [PCUICNestedPositivityNormalization.nf_core_size]; lia].
    + eapply All_impl; [eassumption|]. intros x (A' & nA' & s' & m & cert & lt).
-     exists A', nA', s', m. split; [exact cert|cbn [PCUICNestedPositivityNormalizationOrder.nf_core_size]; lia].
+     exists A', nA', s', m. split; [exact cert|cbn [PCUICNestedPositivityNormalization.nf_core_size]; lia].
  - assumption.
 Qed.
 
@@ -246,7 +245,7 @@ Proof.
  match goal with h : C.certified_derivation _ (C.nj_args _ _ _ _) |- _ =>
    pose proof (certs := args_certificates _ h _ _ _ _ eq_refl) end.
  apply All_app in certs as [_ certs].
- cbn [PCUICNestedPositivityNormalizationOrder.nf_core_size] in sizes.
+ cbn [PCUICNestedPositivityNormalization.nf_core_size] in sizes.
  assert (bounded : All (fun x => ∑ A0 nA0 s0 m, C.deep_normal Σ Γ x m A0 nA0 s0 × nf_core_size m < nf_core_size n)
    (PCUICCumulativitySpec.record_projections ind mdecl idecl inst args t)).
  { eapply All_impl; [exact certs|]. intros x (A0 & nA0 & s0 & m & cx & lt).
