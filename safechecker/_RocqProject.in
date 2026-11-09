@@ -203,6 +203,8 @@ theories/TemplateDirectInductiveSortTests.v
 theories/TemplateDirectProjectionFieldTests.v
 theories/TemplateStagedReaderTests.v
 theories/TemplateDirectCheckProjectionTests.v
+theories/TemplateDirectCheckRecursiveRun.v
+theories/TemplateDirectCheckRecursiveCofixRun.v
 theories/TemplateDirectCheckRecursiveTests.v
 theories/TemplateDirectCheckCaseTests.v
 theories/TemplateConversionSplitTests.v
