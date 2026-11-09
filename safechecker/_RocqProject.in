@@ -216,6 +216,8 @@ theories/TemplateExportSupport.v
 theories/TemplateKernelView.v
 theories/TemplateKernelViewErase.v
 theories/TemplateKernelViewExport.v
+theories/TemplateKernelEtaExport.v
+theories/TemplateKernelEtaView.v
 theories/TemplateRocqRoundtrip.v
 theories/TemplateLeanRoundtrip.v
 theories/TemplateKernelViewTests.v
