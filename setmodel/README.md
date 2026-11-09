@@ -230,12 +230,62 @@ with interpreted index arguments. So indexed containers with uniform
 parameters are accepted end to end, e.g. `node (n : nat) (v : vec Tree n)`.
 Nonuniform container parameters are deferred (decision (a), see the G5 entry
 of `NESTED_MODEL_HANDOFF.md`); container index types may not mention the
-parameters.
-G6 (higher-order key arguments) is at the design stage: a field-by-field probe
+parameters. G6 step B1: a key argument may also be a closed, block-free term that
+`mvp_check` types against the (closed) parameter type, using only level `lzero`
+(`mvp_closed_arg_okb`), e.g. `node (p : pair nat Tree)`.
+G6 step (A): a key argument may also be a one-binder lambda
+`fun _ : A => I` with `A` closed and `I` an index-free body of the block
+(`mvp_lam_arg_okb`), e.g. `node (b : pfbox (fun _ => Tree))`. A container field
+`Π ȳ. P y` then β-reduces in the copy (`mvp_beta`), which needs the redex
+argument to be Π-bound and the container to be index-free
+(`mvp_beta_key_okb`). Uses of `P` at earlier fields (`pbox`) or at closed
+arguments are still refused. G6 background: a field-by-field probe
 of the PCUIC typing block shows that no rejected field is blocked by lambda key
 arguments alone (open key arguments, δ-unfolding of `lift_typing`, closed key
 arguments and parameter-mentioning index types are also needed); see the G6
-entry of `NESTED_MODEL_HANDOFF.md`.
+entry of `NESTED_MODEL_HANDOFF.md`. G6b (open key arguments, i.e. keys that
+mention earlier fields such as `ctx_inst .. Γ args`) is in progress under the
+S1 "value translation" design (handoff, G6b entry): the compiler now abstracts
+a key over the bare earlier fields it mentions (`mvp_occ_captures`,
+`mvp_abstract`, `mvp_key_caps`), the copies get the captured fields as leading
+fixed fields (`nbv_captures`) and the originals pass them as index arguments;
+`mvp_caps_okb` (in `mvp_copies_validb`) checks that every occurrence of a key
+agrees on the capture telescope, and `mvp_occ_depsb` lets key arguments
+mention earlier fixed fields. The gate is still closed: `mvp_arg_okb` rejects
+the abstracted capture variables until the typing (layer c) and the τ model
+(layer d: source `mkInd kn i` denotes the image of the compiled family under a
+capture-stripping translation) are proved, so every verdict is unchanged.
+Layer (c) is proved for the constructors: `NestedMvpCtorTyping.v` types the
+copy constructors under the capture telescope and the original occurrences
+with captured variables, from the capture-aware checks `mvp_copy_capb`
+(`mvp_args_capb`, `mvp_caps_closedb`; implied by `mvp_copy_okb`, not yet part
+of the accepted fragment), and at the body level: `NestedMvpBodyCheck.v`
+proves that the compiled target of a block with captures is a well-typed,
+supported block with a model (`mvp_compiled_target_environment` on
+`mvp_copy_capb`). A captured field becomes a field of every constructor of the
+copy, so its sort must fit the copy's sort: the decidable check
+`mvp_cap_sorts_okb` asks each capture sort to be propositional, `Set`, or the
+(instantiated) sort of the container body. Still open: the τ model of a
+capturing block (the source read through the translation).
+The generic core of the translation is in `ModelNestedTau.v`: `tau_rel` (least
+relation on body, index values, compiled value, translated value),
+`tau_functional`, `tau_injective` (on each fibre, when the index values
+determine the capture fields), `tau_total` (first version: for blocks without
+function fields into the block, `tau_nopib`), `tau_identity` /
+`tau_img_identity` (without captures the translation is the identity) and the
+image family `tau_img` with `tau_img_spec`. `ModelNestedTauCopy.v` adds the two
+generic readings through the translation: `tau_copy_realization` (the image of
+a copy with leading capture fields, at the capture values, is the container
+family at the key-argument values, from a field-wise correspondence
+`tblocks_corr`) and `tau_source_realization` (the image of a compiled original
+is `ind_sem` of the source body in the source interpretation, from
+`sctors_corr`). They are not yet connected to the compiler nor to the
+environment model. Known gaps before the gate can open (handoff, RESUME HERE):
+`mvp_copy_capb` is still false on every capturing block (`mvp_copies_recb`
+demands capture-free copies, and the β-field check refuses a redex argument
+that is a capture, as in `ctxbox (P : nat -> Type) (n : nat) := mk : P n ->
+ctxbox P n`), so the layer (c) statements are vacuous for captures until both
+checks are widened.
 
 `ModelRealizedEnvironment.v` proves typing/conversion soundness and conditional
 consistency for an explicit semantic environment satisfying the full model

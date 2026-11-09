@@ -198,3 +198,86 @@ Definition mvp_mono_inst (ud : universes_decl) (u : Instance.t) : bool :=
 
 Lemma mvp_mono_inst_sound {cf : checker_flags} Σ ud u : mvp_mono_inst ud u -> consistent_instance_ext Σ ud u.
 Proof. destruct ud, u; cbn; easy. Qed.
+
+(** G6 (B1): a universe-free term, in the syntax [mvp_infer] accepts: no
+    universe instance and every sort a [Type] at level-[Set] expressions.
+    Such a term is universe-well-formed in every environment
+    ([mvp_univ_free_wf]), which is what a closed key argument needs to be
+    typed by [mvp_check_sound] without the source typing. *)
+Definition mvp_sort_free (s : sort) : bool :=
+  match s with
+  | sType u => LevelExprSet.for_all (fun l => LevelExpr.get_level l == Level.lzero) u
+  | _ => false
+  end.
+
+Fixpoint mvp_univ_free (t : term) : bool :=
+  match t with
+  | tRel _ => true
+  | tSort s => mvp_sort_free s
+  | tProd _ s1 s2 A B => mvp_sort_free s1 && mvp_sort_free s2 && mvp_univ_free A && mvp_univ_free B
+  | tConst _ u => match u with [] => true | _ => false end
+  | tInd _ u args => match u with [] => true | _ => false end && forallb mvp_univ_free args
+  | tConstruct _ _ u args => match u with [] => true | _ => false end && forallb mvp_univ_free args
+  | _ => false
+  end.
+
+Lemma mvp_sort_free_wf {cf : checker_flags} (Σ : global_env_ext) s : mvp_sort_free s -> on_sortb (wf_universeb Σ) s.
+Proof.
+  destruct s as [| |u]; cbn; try discriminate. intros h.
+  apply LevelExprSet.for_all_spec; [intros x y ->; reflexivity|].
+  apply LevelExprSet.for_all_spec in h; [|intros x y ->; reflexivity].
+  intros e he. specialize (h e he). cbn in h. apply eqb_eq in h. rewrite h.
+  apply LevelSet.mem_spec. apply global_ext_levels_InSet.
+Qed.
+
+Lemma mvp_univ_free_wf {cf : checker_flags} (Σ : global_env_ext) t : mvp_univ_free t -> wf_universes Σ t.
+Proof.
+  induction t using term_forall_list_ind; cbn; try discriminate; try reflexivity.
+  - exact (mvp_sort_free_wf Σ s).
+  - move=> /andP [/andP [/andP [h1 h2] h3] h4].
+    rewrite /wf_universes /= -/(wf_universes Σ t1) -/(wf_universes Σ t2) (mvp_sort_free_wf Σ _ h1) (mvp_sort_free_wf Σ _ h2) (IHt1 h3) (IHt2 h4). reflexivity.
+  - destruct u; [reflexivity|discriminate].
+  - move=> /andP [hu ha]. destruct u; [|discriminate]. cbn. solve_all.
+  - move=> /andP [hu ha]. destruct u; [|discriminate]. cbn. solve_all.
+Qed.
+
+(** G6 (B1): inference only grows with the environment lookup, so a check
+    in an earlier environment still holds after later declarations. *)
+Lemma mvp_infer_mono (lk lk' : kername -> option global_decl) oki
+  (hlk : forall c d, lk c = Some d -> lk' c = Some d) t :
+  forall Γ T, mvp_infer lk oki Γ t = Some T -> mvp_infer lk' oki Γ t = Some T.
+Proof.
+  induction t using term_forall_list_ind; intros Γ T; cbn; try discriminate; auto.
+  - destruct (_ == _); [|discriminate].
+    destruct (mvp_infer lk oki Γ t1) eqn:e1; [|discriminate]. rewrite (IHt1 _ _ e1).
+    destruct (mvp_infer lk oki _ t2) eqn:e2; [|destruct t; try discriminate; destruct s3; discriminate].
+    rewrite (IHt2 _ _ e2). exact.
+  - match goal with |- context [lk ?c] => destruct (lk c) as [d|] eqn:e; [|discriminate] end. rewrite (hlk _ _ e). exact.
+  - match goal with |- context [lk ?c] => destruct (lk c) as [d|] eqn:e; [|discriminate] end. rewrite (hlk _ _ e).
+    destruct d as [|mdecl]; [discriminate|]. destruct nth_error as [idecl|]; [|discriminate].
+    destruct (oki _ _); cbn; [|discriminate].
+    match goal with |- (if ?b then _ else _) = _ -> (if ?b' then _ else _) = _ =>
+      enough (hb : b = true -> b' = true) by (destruct b; [intros h; now rewrite (hb eq_refl)|discriminate]) end.
+    match goal with |- context [List.rev (ind_telescope ?m ?i ?u)] => generalize (List.rev (ind_telescope m i u)) as Δ end.
+    induction X as [|a l Pa X IHX]; intros Δ; destruct Δ as [|d Δ]; cbn; try easy.
+    destruct (decl_body d); [discriminate|]. destruct (mvp_infer lk oki Γ a) eqn:ea; [|discriminate].
+    rewrite (Pa _ _ ea). move/andP => [h1 h2]. rewrite h1. exact (IHX _ h2).
+  - match goal with |- context [lk ?c] => destruct (lk c) as [d|] eqn:e; [|discriminate] end. rewrite (hlk _ _ e).
+    destruct d as [|mdecl]; [discriminate|]. destruct nth_error as [idecl|]; [|discriminate].
+    destruct nth_error as [cdecl|]; [|discriminate].
+    destruct (oki _ _); cbn; [|discriminate].
+    match goal with |- (if ?b then _ else _) = _ -> (if ?b' then _ else _) = _ =>
+      enough (hb : b = true -> b' = true) by (destruct b; [intros h; now rewrite (hb eq_refl)|discriminate]) end.
+    match goal with |- context [List.rev (cstr_telescope ?a ?m ?i ?u)] => generalize (List.rev (cstr_telescope a m i u)) as Δ end.
+    induction X as [|a l Pa X IHX]; intros Δ; destruct Δ as [|d Δ]; cbn; try easy.
+    destruct (decl_body d); [discriminate|]. destruct (mvp_infer lk oki Γ a) eqn:ea; [|discriminate].
+    rewrite (Pa _ _ ea). move/andP => [h1 h2]. rewrite h1. exact (IHX _ h2).
+Qed.
+
+Lemma mvp_check_mono (lk lk' : kername -> option global_decl) oki
+  (hlk : forall c d, lk c = Some d -> lk' c = Some d) Γ t T :
+  mvp_check lk oki Γ t T -> mvp_check lk' oki Γ t T.
+Proof.
+  rewrite /mvp_check. destruct (mvp_infer lk oki Γ t) eqn:e; [|discriminate].
+  now rewrite (mvp_infer_mono lk lk' oki hlk t Γ _ e).
+Qed.

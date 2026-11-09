@@ -36,6 +36,24 @@ Proof.
   intros _. rw mvp_spine_below_lift. apply nth_error_In, repeat_spec in e. now subst.
 Qed.
 
+(** G6b: abstracting captured fields substitutes variables for variables. *)
+Lemma spine_below_subst_rels X o s k t : (forall x, In x s -> exists i, x = tRel i) ->
+  mvp_spine_below X o t -> mvp_spine_below X o (subst s k t).
+Proof.
+  intros hs. induction t in k |- *; cbn; try reflexivity; auto.
+  destruct (k <=? n); [|reflexivity].
+  destruct (nth_error _ _) as [t'|] eqn:e; [|reflexivity].
+  intros _. rw mvp_spine_below_lift. apply nth_error_In in e. destruct (hs _ e) as [i ->]. reflexivity.
+Qed.
+
+Lemma spine_below_abstract X o cs q t : mvp_spine_below X o t ->
+  mvp_spine_below X o (mvp_abstract cs q t).
+Proof.
+  intros h. rw /mvp_abstract. apply spine_below_subst_rels.
+  - intros x hx. apply in_map_iff in hx as [i [<- _]]. destruct (existsb _ _); eexists; reflexivity.
+  - now rw mvp_spine_below_lift.
+Qed.
+
 Lemma spine_below_map_names X kn o t :
   mvp_spine_below kn o t -> mvp_spine_below X 0 t ->
   mvp_spine_below X o (nested_map_names (fun k => if k == kn then X else k) t).
@@ -251,8 +269,8 @@ Proof.
     have {}ha : In a args by rewrite -(firstn_skipn (ind_npars cdecl) args); apply in_or_app; left.
     move: hbd => /forallb_forall /(_ a ha) hba. move: htg => /forallb_forall /(_ a ha) hta.
     rw /mvp_rename. apply spine_below_map_names.
-    + apply spine_below_lower. exact (ind_occ_ok_spine _ _ _ _ (fun i h => h) hba).
-    + apply spine_below_lower. exact (no_ind_occ_spine _ _ _ hta).
+    + apply spine_below_abstract. exact (ind_occ_ok_spine _ _ _ _ (fun i h => h) hba).
+    + apply spine_below_abstract. exact (no_ind_occ_spine _ _ _ hta).
   - have hcf := container_fields_typed univs retro rest tg _ cdecl wfr (mvp_target_name_fresh rest kn) hl.
     rw /mvp_container_ok. apply forallb_forall. intros bc hbc. apply forallb_forall. intros ct hct.
     destruct (In_nth_error _ _ hbc) as [i hi].
@@ -297,9 +315,8 @@ Proof.
   { rewrite -(onNpars hon). exact (assumptions_context_length _ hpa). }
   exact (nested_env_model_cons univs retro rest kn md g wft modeled (rm_ok _ _ IH) hfresh
     (fun sel => nested_compiled_target_iblock_shape _ _ _ _ _ sel
-                  (mvp_compile_itargetb rest kn (mvp_target_name rest kn) md hsrc hdeps hfo hcopy))
-    htr hcopy hkc hsrc hdeps hfo hbd hind hpn hpa hnp cls clt nop hud
-    (proj1 (proj2 (proj1 (mvp_block_okb_spec md) hblk))) clo IH).
+                  (mvp_compile_itargetb rest kn (mvp_target_name rest kn) md hsrc hdeps hfo (mvp_copy_okb_capb _ _ _ _ hcopy)))
+    htr hcopy hkc hsrc hdeps hfo hbd hind hpn hpa hnp cls clt nop hud clo IH).
 Qed.
 
 (** B4: environment induction. *)

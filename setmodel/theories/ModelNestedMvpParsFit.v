@@ -21,8 +21,8 @@ Set Default Goal Selector "!".
 (** The checked container arguments of [mvp_args_okb] (stated against the
     source block) are direct occurrences of the compiled target at its own
     parameters (stated against the compiled block). *)
-Lemma mvp_arg_ok_compiled Σ kn target md ui a p : kn <> target ->
-  mvp_arg_ok target md ui a p -> p.(decl_body) = None ->
+Lemma mvp_direct_arg_ok_compiled Σ kn target md ui a p : kn <> target ->
+  mvp_direct_arg_ok target md ui a p -> p.(decl_body) = None ->
   exists j body, a = tInd (mkInd target j) (Instance.of_level_instance (abstract_instance (mvp_compile Σ kn target md).(ind_universes)))
       (mvp_params_at (mvp_compile Σ kn target md).(ind_npars) 0) /\
     nth_error (mvp_compile Σ kn target md).(ind_bodies) j = Some body /\
@@ -103,30 +103,7 @@ Proof.
 Qed.
 End ParsFit.
 
-(** The copy selection of an MVP-compiled target: every container key
-    accepted by [mvp_args_okb] fits as soon as the target parameters fit. *)
-Theorem mvp_copy_pars_fit {cf : checker_flags} (Σ : global_env) (wellformed : wf Σ) (modeled : env_model Σ)
-  kn target md (ne : kn <> target)
-  psel (shape : iblock_shape (mvp_compile Σ.(declarations) kn target md) psel)
-  (declared : declared_minductive Σ target (mvp_compile Σ.(declarations) kn target md))
-  φ u (instance : consistent_instance_ext (Σ,φ) md.(ind_universes) u)
-  v (valid : satisfies v (global_ext_constraints (Σ,φ)))
-  (k : mvp_key) cmd Bs : closedu_instance 0 k.1.2 ->
-  #|cmd.(ind_params)| = cmd.(ind_npars) -> forallb is_assumption cmd.(ind_params) ->
-  mvp_args_okb target md k cmd = true ->
-  #|Bs| = #|md.(ind_params)| ->
-  pars_fit (genv_of Σ.(declarations)) (mvp_compile Σ.(declarations) kn target md) (subst_instance_valuation u v) Bs ->
-  pars_fit (genv_of Σ.(declarations)) cmd (subst_instance_valuation k.1.2 v)
-    (map (interp (genv_of Σ.(declarations)) (subst_instance_valuation u v)
-      (penv (genv_of Σ.(declarations)) (subst_instance_valuation u v) (mvp_compile Σ.(declarations) kn target md) Bs)) k.2).
-Proof.
-  intros cu hn hpa hargs hl fit.
-  apply (mvp_container_pars_fit Σ wellformed modeled target _ psel shape declared φ u instance v valid k.1.2 cu); [exact hn| |cbn; rw /mvp_params List.length_rev length_map; exact hl|exact fit].
-  apply mvp_args_okb_spec in hargs.
-  have hpa' : forall d, In d (List.rev cmd.(ind_params)) -> d.(decl_body) = None.
-  { intros d hd. apply In_rev in hd. have := proj1 (forallb_forall _ _) hpa d hd. rw /is_assumption. by destruct (decl_body d). }
-  induction hargs as [|a p args ps h _ IH]; constructor.
-  - exact (mvp_arg_ok_compiled Σ.(declarations) kn target md k.1.2 a p ne h (hpa' p (or_introl eq_refl))).
-  - apply IH. intros d hd. exact (hpa' d (or_intror hd)).
-Qed.
+(** The copy-selection corollary [mvp_copy_pars_fit] is stated (and,
+    since G6, covers closed key arguments) for realized environment models
+    in [ModelGenericBlockRealization.GR]. *)
 End ModelNestedMvpParsFit.

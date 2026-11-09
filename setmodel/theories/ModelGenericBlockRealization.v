@@ -25,7 +25,7 @@ From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp P
 From MetaRocq.SafeChecker.GuardChecker Require PCUICFixShape.
 From MetaRocq.SetModel Require Import SetTheory SetLogic NestedFixedPoint NestedFiniteTarget SupportedNestedSpec.
 From MetaRocq.SetModel Require Import NestedMutualDeclarations ModelNestedContainerRealization ModelNestedBlockRealization.
-From MetaRocq.SetModel Require Import NestedMvpCompile NestedMvpTarget NestedMvpCtorTyping ModelNestedMvpParsFit ModelNestedStep ModelNestedIndexedRealization.
+From MetaRocq.SetModel Require Import NestedMvpCompile NestedMvpInfer NestedMvpTarget NestedMvpCtorTyping ModelNestedMvpParsFit ModelNestedStep ModelNestedIndexedRealization.
 
 (** ** Reference-wise renaming (decision (a))
 
@@ -967,6 +967,80 @@ Qed.
 
 (** ** Indexed copies (G5): correspondence from [nested_icopy_certb] *)
 
+(** ** G6 (A): semantic β for recognised β-fields
+
+    [mvp_beta] reduces a field [Π ȳ. (fun _ : A => I) x] to [Π ȳ. I{0 := x}].
+    The two interpret to the same set as soon as [x] denotes an element of
+    [A] (otherwise [app (lam A f) x] is not [f x]).  [mvp_beta_okb] makes
+    that decidable: [A] is closed ([aok], instantiated with [wfm _ 0]) and
+    [x] is either bound by one of the field's own products with domain
+    syntactically [A], or accepted by [xok] (closed and typed against [A]). *)
+Lemma mvp_wf_wfm k t : mvp_wf k t = true -> wfm (fun _ => true) k t.
+Proof.
+  induction t using term_forall_list_ind in k |- *; cbn; intros h; try discriminate h; try exact h.
+  - move/andP: h => [h1 h2]. apply/andP; split; auto.
+  - match goal with hA : All _ _ |- _ => induction hA as [|x l hx hA IH] end; cbn in h |- *; [reflexivity|].
+    move/andP: h => [h1 h2]. apply/andP; split; [exact (hx k h1)|exact (IH h2)].
+Qed.
+
+Section Beta.
+Context (g : genv) (v : valuation) (target : kername)
+  (aok : term -> bool) (xok : term -> term -> bool)
+  (haok : forall A, aok A = true -> wfm (fun _ => true) 0 A)
+  (hxok : forall γ x A, xok x A = true -> interp g v γ x ∈ interp g v γ A).
+
+Lemma interp_closed0_mem A γ γ' a : wfm (fun _ => true) 0 A ->
+  a ∈ interp g v γ A -> a ∈ interp g v γ' A.
+Proof.
+  intros hw m. refine (transpS (fun X => a ∈ X) _ m).
+  exact (interp_closed g v 0 A γ γ' _ hw (fun n hn => match Nat.nlt_0_r n hn with end)).
+Qed.
+
+Lemma beta_arg_mem doms γ x A :
+  (forall i B, nth_error doms i = Some B -> aok B = true -> γ i ∈ interp g v γ B) ->
+  aok A = true ->
+  match x with
+  | tRel i => (nth_error doms i == Some A) || xok x A
+  | _ => xok x A
+  end = true -> interp g v γ x ∈ interp g v γ A.
+Proof.
+  intros hdom ha hx. destruct x; try exact (hxok _ _ _ hx).
+  destruct (orb_prop _ _ hx) as [hn|hx']; [apply eqb_eq in hn; exact (hdom _ _ hn ha)|exact (hxok _ _ _ hx')].
+Qed.
+
+Lemma interp_mvp_beta t : forall t' doms γ, mvp_beta target t = Some t' ->
+  mvp_beta_okb aok xok doms t = true ->
+  (forall i B, nth_error doms i = Some B -> aok B = true -> γ i ∈ interp g v γ B) ->
+  interp g v γ t ≡ interp g v γ t'.
+Proof.
+  induction t; intros t' doms γ hb hok hdom; cbn in hb; try discriminate.
+  - destruct (mvp_beta target t2) as [b|] eqn:e; cbn in hb; [|discriminate].
+    injection hb as <-. cbn in hok |- *.
+    assert (key : forall a, a ∈ interp g v γ t1 -> interp g v (scons a γ) t2 ≡ interp g v (scons a γ) b).
+    { intros a ha. apply (IHt2 b (t1 :: doms) _ eq_refl hok). intros [|i] B hB hB'; cbn in hB.
+      - injection hB as <-. exact (interp_closed0_mem _ _ _ _ (haok _ hB') ha).
+      - exact (interp_closed0_mem _ _ _ _ (haok _ hB') (hdom i B hB hB')). }
+    destruct (Sort.is_propositional _); [apply propPi_ext|apply setPi_ext]; try reflexivity; exact key.
+  - destruct t3; try discriminate. destruct t3_3; try discriminate.
+    destruct (inductive_mind _ == target); [|discriminate]. injection hb as <-.
+    lazymatch goal with
+    | |- interp _ _ _ (tApp _ _ ?sB ?A _ (tLambda _ _ ?sB' ?A' _ ?I) ?x) ≡ _ =>
+      cbn in hok;
+      destruct (Sort.is_propositional sB) eqn:hp; [discriminate|];
+      destruct (Sort.is_propositional sB') eqn:hp'; [discriminate|];
+      cbn in hok; destruct (andb_prop _ _ hok) as [hok' hx]; destruct (andb_prop _ _ hok') as [eA ha]; apply eqb_eq in eA;
+      have mx := beta_arg_mem doms γ x A hdom ha hx;
+      rewrite eA in mx;
+      cbn; rewrite hp hp'; refine (trans (app_lam _ _ _ mx) _);
+      apply sym; refine (trans (interp_subst g v [x] 0 I γ : interp g v γ (subst1 x 0 I) ≡ _) _);
+      refine (interp_ext g v I _ _ _); intros [|n]; [reflexivity|];
+      unfold subst_env; destruct (Nat.ltb_spec (S n) 0) as [hlt|_]; [lia|];
+      destruct (Nat.ltb_spec (S n - 0) #|[x]|) as [hlt|_]; [cbn in hlt; lia|];
+      cbn [length]; replace (S n - 1) with n by lia; reflexivity
+    end.
+Qed.
+End Beta.
+
 Section ICorrespondence.
 Context {cf : checker_flags} (Σ : global_env) (g : genv) (modeled : realized_env_model Σ g)
  kn md selc (shc : iblock_shape md selc) (declared_c : declared_minductive Σ kn md)
@@ -1045,7 +1119,13 @@ Proof.
    + rw -PCUICUnivSubst.product_subst_instance icorr_lvl. reflexivity.
    + exact (ifixed_corr q Ec Et X rel hX).
    + intros d. exact (iidx_corr (S q) _ _ ic it (ienv_rel_scons q Ec Et d rel) hi).
- - intros h. destruct (andb_prop _ _ h) as [hw he]. apply eqb_eq in he. subst tt. exact (ifixed_corr q Ec Et tc rel hw).
+ - intros h. destruct (andb_prop _ _ h) as [hw he]. destruct (orb_prop _ _ he) as [he'|hb].
+   + apply eqb_eq in he'. subst tt. exact (ifixed_corr q Ec Et tc rel hw).
+   + destruct (andb_prop _ _ hb) as [hok hbeta]. apply eqb_eq in hbeta.
+     refine (trans (ifixed_corr q Ec Et tc rel hw) _).
+     refine (interp_mvp_beta g wt kt (mvp_wf 0) (fun _ _ => false) (fun _ h => mvp_wf_wfm 0 _ h)
+       (fun _ _ _ h => match diff_false_true h with end) _ tt [] Et (eq_sym hbeta) hok _).
+     intros [|i] B hB; discriminate.
 Qed.
 
 Lemma nested_ifields_corr_of_cert Tc Tt ic it : forall q Ec Et, ienv_rel q Ec Et ->
@@ -1120,18 +1200,82 @@ Proof.
   apply (block_args_interp g kt mt (fun _ => false) shape u v (penv g w mt Bs) Bs 0 hl). intros i. reflexivity.
 Qed.
 
-Lemma mvp_target_args_tsat ui (cu : closedu_instance 0 ui) Bs args ps γ : #|Bs| = mt.(ind_npars) -> pars_fit g mt w Bs ->
-  Forall2 ((mvp_target_arg kt mt) ui) args ps -> tsat g (subst_instance_valuation ui v) ps γ (map (interp g w (penv g w mt Bs)) args).
+(** G6 (B1): a closed key argument, checked by [mvp_check] in [Σ], is typed
+    there ([mvp_check_sound]); by soundness it denotes an element of the
+    parameter type, independently of the environment and, being
+    universe-closed, of the outer instance. *)
+Definition mvp_lam_target_arg (ui : Instance.t) (a : term) (p : context_decl) : Prop :=
+  exists na na' sA j body A,
+    a = tLambda na sA (Sort.super body.(ind_sort)) A (tSort body.(ind_sort))
+          (tInd (mkInd kt j) (abstract_instance mt.(ind_universes)) (container_args mt.(ind_npars) 1)) /\
+    nth_error mt.(ind_bodies) j = Some body /\
+    subst_instance ui p.(decl_type) = tProd na' sA (Sort.super body.(ind_sort)) A (tSort body.(ind_sort)) /\
+    p.(decl_body) = None /\ closedu 0 A /\ mvp_univ_free A /\
+    mvp_check (lookup_global Σ.(declarations)) mvp_mono_inst [] A (tSort sA).
+
+Definition mvp_target_arg_g (ui : Instance.t) (a : term) (p : context_decl) : Prop :=
+  mvp_target_arg kt mt ui a p \/ (p.(decl_body) = None /\ mvp_closed_arg_okb Σ.(declarations) ui a p = true) \/
+  mvp_lam_target_arg ui a p.
+
+Lemma mvp_closed_arg_mem ui a p γ γ' : mvp_closed_arg_okb Σ.(declarations) ui a p = true ->
+  interp g w γ a ∈ interp g (subst_instance_valuation ui v) γ' p.(decl_type).
 Proof.
-  intros hl fit h. induction h as [|a p args ps (j & body & -> & found & hty & hb) _ IH] in γ |- *; [exact ttS|].
-  cbn. rw hb. split; [|exact (IH _)].
+  intros hok. destruct (andb_prop _ _ hok) as [hok1 hck]. destruct (andb_prop _ _ hok1) as [hok2 _].
+  destruct (andb_prop _ _ hok2) as [hok3 _]. destruct (andb_prop _ _ hok3) as [hcu hfree].
+  have ht : (Σ, φ) ;;; [] |- a : subst_instance ui p.(decl_type).
+  { exact (mvp_check_sound _ _ (Σ, φ) (fun _ => eq_refl) (mvp_mono_inst_sound _) [] a _ hck localenv_nil (mvp_univ_free_wf _ a hfree)). }
+  destruct ((realized_sound_in Σ g φ Σ modeled wellformed eq_refl).1 [] a _ ht) as [hw hb].
+  destruct hb as [hm _].
+  have m := hm v γ' valid ttS.
+  have m' := transpS (fun X => _ ∈ X) (interp_subst_instance g v ui _ γ' (rm_ok _ _ modeled)) m.
+  refine (transpS (fun X => X ∈ _) _ m').
+  refine (trans (interp_closed g v 0 a γ' γ _ hw (fun n hn => match Nat.nlt_0_r n hn with end)) _).
+  have e := interp_subst_instance g v u a γ (rm_ok _ _ modeled).
+  rewrite (PCUICUnivSubst.closedu_subst_instance u a hcu) in e. exact e.
+Qed.
+
+(** G6 (A): a lambda key argument [fun x : A => I_j pars] denotes the
+    constant function [x ↦ I_j] over [A], an element of [Π x : A. Type_b]. *)
+Lemma mvp_lam_arg_mem ui (cu : closedu_instance 0 ui) Bs a p γ : #|Bs| = mt.(ind_npars) -> pars_fit g mt w Bs ->
+  mvp_lam_target_arg ui a p ->
+  interp g w (penv g w mt Bs) a ∈ interp g (subst_instance_valuation ui v) γ p.(decl_type).
+Proof.
+  intros hl fit (na & na' & sA & j & body & A & -> & found & hty & _ & hcu & hfree & hck).
   refine (transpS (fun X => _ ∈ X) (interp_closedu_instance g ui u v γ _ (rm_ok _ _ modeled) cu) _).
-  rw hty. exact (mvp_target_arg_small Bs j body hl fit found).
+  rw hty.
+  have hsp : Sort.is_propositional (Sort.super body.(ind_sort)) = false by destruct (ind_sort body).
+  cbn [interp]. rw hsp.
+  have ht : (Σ, φ) ;;; [] |- A : tSort sA.
+  { exact (mvp_check_sound _ _ (Σ, φ) (fun _ => eq_refl) (mvp_mono_inst_sound _) [] A _ hck localenv_nil (mvp_univ_free_wf _ A hfree)). }
+  destruct ((realized_sound_in Σ g φ Σ modeled wellformed eq_refl).1 [] A _ ht) as [hw _].
+  have eA := interp_closed g w 0 A (penv g w mt Bs) γ _ hw (fun n hn => match Nat.nlt_0_r n hn with end).
+  refine (transpS (fun X => lam X _ ∈ setPi _ (interp g w γ A) _) (sym eA) _).
+  apply lam_in_pi.
+  - intros _ _. apply lvl_product_cod; [exact hsp|]. unfold interp_sort. rw to_csort_super.
+    destruct (Sort.to_csort _ (ind_sort body)); [apply prop_in_univ|apply prop_in_univ|apply ZFuniv_hierarchy].
+  - intros x _.
+    have ec : container_args mt.(ind_npars) 1 = map (lift0 1) (container_args mt.(ind_npars) 0).
+    { rw /container_args map_map. apply map_ext. intros i. reflexivity. }
+    rw ec.
+    refine (transpS (fun X => X ∈ _) (sym (interp_lift0 g w 1 (tInd (mkInd kt j) (abstract_instance mt.(ind_universes)) (container_args mt.(ind_npars) 0)) (scons x (penv g w mt Bs)))) _).
+    exact (mvp_target_arg_small Bs j body hl fit found).
+Qed.
+
+Lemma mvp_target_args_tsat ui (cu : closedu_instance 0 ui) Bs args ps γ : #|Bs| = mt.(ind_npars) -> pars_fit g mt w Bs ->
+  Forall2 (mvp_target_arg_g ui) args ps -> tsat g (subst_instance_valuation ui v) ps γ (map (interp g w (penv g w mt Bs)) args).
+Proof.
+  intros hl fit h. induction h as [|a p args ps [(j & body & -> & found & hty & hb)|[[hb hc]|hlam]] _ IH] in γ |- *; [exact ttS| | |].
+  - cbn. rw hb. split; [|exact (IH _)].
+    refine (transpS (fun X => _ ∈ X) (interp_closedu_instance g ui u v γ _ (rm_ok _ _ modeled) cu) _).
+    rw hty. exact (mvp_target_arg_small Bs j body hl fit found).
+  - cbn. rw hb. split; [|exact (IH _)]. exact (mvp_closed_arg_mem ui a p _ γ hc).
+  - have hb : p.(decl_body) = None by destruct hlam as (? & ? & ? & ? & ? & ? & _ & _ & _ & hb & _).
+    cbn. rw hb. split; [|exact (IH _)]. exact (mvp_lam_arg_mem ui cu Bs a p γ hl fit hlam).
 Qed.
 
 Theorem mvp_container_pars_fit ui (cu : closedu_instance 0 ui) cmd args Bs :
   #|cmd.(ind_params)| = cmd.(ind_npars) ->
-  Forall2 ((mvp_target_arg kt mt) ui) args (List.rev cmd.(ind_params)) ->
+  Forall2 (mvp_target_arg_g ui) args (List.rev cmd.(ind_params)) ->
   #|Bs| = mt.(ind_npars) -> pars_fit g mt w Bs ->
   pars_fit g cmd (subst_instance_valuation ui v) (map (interp g w (penv g w mt Bs)) args).
 Proof.
@@ -1152,9 +1296,10 @@ Theorem mvp_copy_pars_fit {cf : checker_flags} (Σ : global_env) (wellformed : w
   (declared : declared_minductive Σ target (mvp_compile D kn target md))
   φ u (instance : consistent_instance_ext (Σ,φ) md.(ind_universes) u)
   v (valid : satisfies v (global_ext_constraints (Σ,φ)))
+  (hD : forall c d, lookup_global D c = Some d -> lookup_global Σ.(declarations) c = Some d)
   (k : mvp_key) cmd Bs : closedu_instance 0 k.1.2 ->
   #|cmd.(ind_params)| = cmd.(ind_npars) -> forallb is_assumption cmd.(ind_params) ->
-  mvp_args_okb target md k cmd = true ->
+  mvp_args_okb D target md k cmd = true ->
   #|Bs| = #|md.(ind_params)| ->
   pars_fit g (mvp_compile D kn target md) (subst_instance_valuation u v) Bs ->
   pars_fit g cmd (subst_instance_valuation k.1.2 v)
@@ -1167,7 +1312,16 @@ Proof.
   have hpa' : forall d, In d (List.rev cmd.(ind_params)) -> d.(decl_body) = None.
   { intros d hd. apply In_rev in hd. have := proj1 (forallb_forall _ _) hpa d hd. rw /is_assumption. by destruct (decl_body d). }
   induction hargs as [|a p args ps h _ IH]; constructor.
-  - exact (mvp_arg_ok_compiled D kn target md k.1.2 a p ne h (hpa' p (or_introl eq_refl))).
+  - destruct h as [h|[h|h]]; [left|right; left|right; right].
+    + exact (mvp_direct_arg_ok_compiled D kn target md k.1.2 a p ne h (hpa' p (or_introl eq_refl))).
+    + split; [exact (hpa' p (or_introl eq_refl))|]. move: h. rw /mvp_closed_arg_okb.
+      move=> /andP [h1 h2]. rw h1 /=. exact (mvp_check_mono _ _ _ hD _ _ _ h2).
+    + destruct (mvp_lam_arg_okb_inv _ _ _ _ _ _ h) as (na & na' & sA & b & j & bd & A & -> & ep & hrel & hcu & hfree & hca & hck & hr & hb & eb & hbi).
+      subst b. have hc := mvp_compile_original_body D kn target md j bd hb.
+      refine (ex_intro _ na (ex_intro _ na' (ex_intro _ sA (ex_intro _ j (ex_intro _ _ (ex_intro _ A (conj _ (conj hc _)))))))).
+      { cbn. rw /mvp_params List.length_rev length_map. reflexivity. }
+      split; [exact ep|split; [exact (hpa' p (or_introl eq_refl))|]].
+      split; [exact hcu|split; [exact hfree|exact (mvp_check_mono _ _ _ hD _ _ _ hck)]].
   - apply IH. intros d hd. exact (hpa' d (or_intror hd)).
 Qed.
 

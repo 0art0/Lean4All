@@ -21,13 +21,60 @@
     [nested_mvp_targetb] is proved in [NestedMvpCompileCorrect.v]. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
-From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICReflect PCUICInductiveRenaming.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICReflect PCUICLiftSubst PCUICClosed PCUICInductiveRenaming.
 From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMvpIContainer NestedMutualSyntax NestedMutualDeclarations.
 From Stdlib Require Import ssreflect ssrbool.
 
 (** The canonical parameter references at depth [depth] (as
     [ModelNestedContainerRealization.container_args]). *)
 Definition mvp_params_at (n depth : nat) : list term := map (fun p => tRel (depth + (n - S p))) (seq 0 n).
+
+(** A small, functor-free sufficient condition for model well-scopedness
+    ([wfm (fun _ => true) k], see [mvp_wf_wfm]): used for the closed
+    domain of a β-field. *)
+Fixpoint mvp_wf (k : nat) (t : term) : bool :=
+  match t with
+  | tRel n => n <? k
+  | tSort _ => true
+  | tProd _ _ _ A B => mvp_wf k A && mvp_wf (S k) B
+  | tInd _ _ args => forallb (mvp_wf k) args
+  | _ => false
+  end.
+
+(** G6 (A): a recognised β-field.  After substitution of a lambda key
+    argument [fun _ : A => tInd (target, j) ...] for a container parameter
+    [P], a field [Π ȳ. P x] becomes a product spine ending in a β-redex
+    whose lambda body is a [target] reference; [mvp_beta] returns its
+    β-reduct [Π ȳ. tInd (target, j) ...].  Nothing else is reduced: keys
+    without lambda arguments never mention [target] under a lambda. *)
+Fixpoint mvp_beta (target : kername) (t : term) : option term :=
+  match t with
+  | tProd na s1 s2 B T => option_map (tProd na s1 s2 B) (mvp_beta target T)
+  | tApp _ _ _ _ _ (tLambda _ _ _ _ _ (tInd ind u pars)) x =>
+    if ind.(inductive_mind) == target then Some (subst1 x 0 (tInd ind u pars)) else None
+  | _ => None
+  end.
+
+Definition mvp_beta_or (target : kername) (t : term) : term :=
+  match mvp_beta target t with Some t' => t' | None => t end.
+
+(** The decidable side condition of a β-field: the application and the
+    lambda are relevant, the lambda domain [A] is closed and is the
+    application domain, and the argument [x] is either a variable bound by
+    one of the spine's own products whose domain is syntactically [A]
+    ([doms] lists the domains, innermost first), or accepted by the oracle
+    [xok x A] (closed and checked against [A], see [mvp_xokb]). *)
+Fixpoint mvp_beta_okb (aok : term -> bool) (xok : term -> term -> bool) (doms : list term) (t : term) : bool :=
+  match t with
+  | tProd _ _ _ B T => mvp_beta_okb aok xok (B :: doms) T
+  | tApp _ _ sB A _ (tLambda _ _ sB' A' _ (tInd _ _ _)) x =>
+    negb (Sort.is_propositional sB) && negb (Sort.is_propositional sB') && (A == A') && aok A &&
+    match x with
+    | tRel i => (nth_error doms i == Some A) || xok x A
+    | _ => xok x A
+    end
+  | _ => true
+  end.
 
 (** Terms as field views: references to the original bodies of [target]
     become [nfv_recursive], products ending in such a reference become
@@ -172,12 +219,176 @@ Definition mvp_ind_npars (ind : inductive) (args : list term) : nat :=
     occurrences after [g] are still copied: a fixed field after a copy
     field would have to be typed in the context of the compiled fields,
     which needs typing strengthening (see [mvp_occ_orderb]). *)
+(** ** G6b: captures
+
+    An open key argument is a bare earlier field [tRel i] ([i < q]) of the
+    constructor; the copy captures it.  The captured fields of an occurrence
+    are listed in order of first use ([mvp_occ_captures]); the [j]-th one is
+    [tRel j] in the abstracted key, which lives in the copy's context
+    [params ,,, captures] (captures innermost, the parameters lifted over
+    them).  Without captures, [mvp_abstract [] q] is [mvp_lower q]
+    ([mvp_abstract_nil]).  A bare parameter key argument (rejected by
+    [mvp_arg_okb]) would be abstracted like a capture; [mvp_caps_consistentb]
+    rejects a block where two occurrences of a key disagree on captures. *)
+Definition mvp_rel_var (q : nat) (a : term) : option nat :=
+  match a with tRel i => if i <? q then Some i else None | _ => None end.
+
+Fixpoint mvp_dedup_nat (l : list nat) : list nat :=
+  match l with
+  | [] => []
+  | i :: l => i :: filter (fun j => negb (j =? i)) (mvp_dedup_nat l)
+  end.
+
+Definition mvp_occ_captures (q : nat) (t : term) : list nat :=
+  match t with
+  | tInd ind u args =>
+    mvp_dedup_nat (flat_map (fun a => match mvp_rel_var q a with Some i => [i] | None => [] end)
+      (firstn (mvp_ind_npars ind args) args))
+  | _ => []
+  end.
+
+Fixpoint mvp_cap_index (cs : list nat) (i : nat) : nat :=
+  match cs with [] => 0 | j :: cs => if i =? j then 0 else S (mvp_cap_index cs i) end.
+
+Definition mvp_abstract (cs : list nat) (q : nat) (t : term) : term :=
+  subst (map (fun i => if existsb (Nat.eqb i) cs then tRel (mvp_cap_index cs i) else tRel 0) (seq 0 q)) 0
+    (lift #|cs| q t).
+
+Lemma mvp_abstract_nil q t : mvp_abstract [] q t = mvp_lower q t.
+Proof.
+  unfold mvp_abstract, mvp_lower. rewrite lift0_id. f_equal.
+  have h : forall n, map (fun i => if existsb (Nat.eqb i) [] then tRel (mvp_cap_index [] i) else tRel 0) (seq n q) = repeat (tRel 0) q.
+  { induction q as [|q IH]; intros n; cbn; [reflexivity|]. f_equal. apply IH. }
+  apply h.
+Qed.
+
+Lemma mvp_forallb_firstn {A} (p : A -> bool) n (l : list A) : forallb p l -> forallb p (firstn n l).
+Proof.
+  induction l as [|x l IH] in n |- *; destruct n; try reflexivity. cbn. move/andP => [hx hl].
+  by rewrite hx (IH _ hl).
+Qed.
+
+(** Capture-free occurrences (every key argument avoids the fields): no
+    captures, abstraction is lowering. *)
+Lemma mvp_occ_captures_nil q ind u args :
+  forallb (noccur_between 0 q) (firstn (mvp_ind_npars ind args) args) -> mvp_occ_captures q (tInd ind u args) = [].
+Proof.
+  rewrite /mvp_occ_captures. generalize (firstn (mvp_ind_npars ind args) args) => l.
+  intros h. suff e : flat_map (fun a => match mvp_rel_var q a with Some i => [i] | None => [] end) l = [] by rewrite e.
+  move: h. induction l as [|a l IH]; cbn; [reflexivity|]. move/andP => [ha hl]. rewrite (IH hl) app_nil_r.
+  destruct a; try reflexivity. rewrite /mvp_rel_var. destruct (Nat.ltb_spec n q) as [hn|hn]; [|reflexivity].
+  exfalso. cbn in ha. apply Nat.leb_le in ha. lia.
+Qed.
+
+(** A capturing occurrence has a bare field variable among its key
+    arguments; the first captured field is one. *)
+Lemma mvp_occ_captures_rel q ind u args cs i : mvp_occ_captures q (tInd ind u args) = i :: cs ->
+  In (tRel i) (firstn (mvp_ind_npars ind args) args) /\ i < q.
+Proof.
+  rewrite /mvp_occ_captures. generalize (firstn (mvp_ind_npars ind args) args) => l.
+  intros h.
+  have hd : forall l' i cs, mvp_dedup_nat l' = i :: cs -> In i l'.
+  { intros [|a l'] i' cs'; cbn; [discriminate|]. intros [= <- _]. now left. }
+  apply hd in h. apply in_flat_map in h as (a & ha & hi).
+  destruct a; try (cbn in hi; easy). unfold mvp_rel_var in hi.
+  destruct (Nat.ltb_spec n q) as [hn|hn]; cbn in hi; [|easy]. destruct hi as [<-|[]]. auto.
+Qed.
+
+Lemma mvp_dedup_nat_in l i : In i (mvp_dedup_nat l) -> In i l.
+Proof.
+  induction l as [|a l IH]; cbn; [easy|]. intros [->|h]; [now left|right]. apply IH.
+  exact (proj1 (proj1 (filter_In _ _ _) h)).
+Qed.
+
+Lemma mvp_dedup_nat_complete l i : In i l -> In i (mvp_dedup_nat l).
+Proof.
+  induction l as [|a l IH]; cbn; [easy|]. intros [->|h]; [now left|].
+  destruct (Nat.eqb_spec i a) as [->|ne]; [now left|right]. apply filter_In. split; [exact (IH h)|].
+  by apply negb_true_iff, Nat.eqb_neq.
+Qed.
+
+(** Every bare earlier field among the key arguments is captured. *)
+Lemma mvp_occ_captures_complete q ind u args i : In (tRel i) (firstn (mvp_ind_npars ind args) args) -> i < q ->
+  In i (mvp_occ_captures q (tInd ind u args)).
+Proof.
+  intros hin hlt. rewrite /mvp_occ_captures. apply mvp_dedup_nat_complete. apply in_flat_map. exists (tRel i).
+  split; [exact hin|]. have hl : (i <? q) = true by apply Nat.ltb_lt.
+  cbn in hl |- *. rewrite hl. now left.
+Qed.
+
+Lemma mvp_occ_captures_mem q ind u args i : In i (mvp_occ_captures q (tInd ind u args)) ->
+  In (tRel i) (firstn (mvp_ind_npars ind args) args) /\ i < q.
+Proof.
+  rewrite /mvp_occ_captures. generalize (firstn (mvp_ind_npars ind args) args) => l.
+  intros h. apply mvp_dedup_nat_in in h. apply in_flat_map in h as (a & ha & hi).
+  destruct a; try (cbn in hi; easy). unfold mvp_rel_var in hi.
+  destruct (Nat.ltb_spec n q) as [hn|hn]; cbn in hi; [|easy]. destruct hi as [<-|[]]. auto.
+Qed.
+
+Lemma mvp_abstract_rel cs q i : In i cs -> i < q -> mvp_abstract cs q (tRel i) = tRel (mvp_cap_index cs i).
+Proof.
+  intros hi hq. rewrite /mvp_abstract /=. destruct (Nat.leb_spec q i); [lia|].
+  rewrite /= Nat.sub_0_r nth_error_map nth_error_seq.
+  destruct (Nat.ltb_spec i q); [|lia]. cbn.
+  have -> : existsb (Nat.eqb i) cs = true.
+  { apply (proj2 (existsb_exists _ _)). exists i. split; [exact hi|apply Nat.eqb_refl]. }
+  reflexivity.
+Qed.
+
+Lemma mvp_cap_index_le cs i : mvp_cap_index cs i <= #|cs|.
+Proof. induction cs as [|j cs IH]; cbn; [lia|]. destruct (i =? j); lia. Qed.
+
+Lemma mvp_abstract_closed cs q m a : closedn (q + m) a -> closedn (S (#|cs| + m)) (mvp_abstract cs q a).
+Proof.
+  intros h. rewrite /mvp_abstract. replace (S (#|cs| + m)) with (S (#|cs| + m) + 0) by lia. apply closedn_subst.
+  - apply forallb_forall. intros x hx. apply in_map_iff in hx as [i [<- _]].
+    pose proof (mvp_cap_index_le cs i). destruct existsb; cbn; [apply Nat.leb_le; lia|reflexivity].
+  - rewrite length_map length_seq. eapply closed_upwards; [apply closedn_lift; exact h|lia].
+Qed.
+
+Lemma mvp_occ_captures_in q ind u args : forall cs, mvp_occ_captures q (tInd ind u args) = cs ->
+  forall i, In i cs -> i < q.
+Proof.
+  rewrite /mvp_occ_captures. generalize (firstn (mvp_ind_npars ind args) args) => l.
+  have hd : forall l' i, In i (mvp_dedup_nat l') -> In i l'.
+  { induction l' as [|a l' IH]; cbn; [easy|]. intros i [->|h]; [now left|]. right. apply IH. apply filter_In in h. exact (proj1 h). }
+  intros cs <- i hi. apply hd in hi. apply in_flat_map in hi as (a & _ & ha).
+  destruct a; try (cbn in ha; easy). unfold mvp_rel_var in ha.
+  destruct (Nat.ltb_spec n q) as [hn|hn]; cbn in ha; [|easy]. destruct ha as [<-|[]]. lia.
+Qed.
+
+(** The capture arguments passed to a copy at depth [d] (outermost first:
+    the capture [tRel j] of the key is the field [tRel (d + j)]). *)
+Definition mvp_cap_args (m d : nat) : list term := List.rev (map (fun j => tRel (d + j)) (seq 0 m)).
+
+Lemma mvp_cap_args_noccur m d k n : k + n <= d -> forallb (noccur_between k n) (mvp_cap_args m d).
+Proof.
+  intros le. rewrite /mvp_cap_args forallb_rev forallb_map. apply forallb_forall. intros j _. cbn.
+  apply orb_true_iff. right. apply Nat.leb_le. lia.
+Qed.
+
+Definition mvp_dummy_binder : nested_binder :=
+  {| nb_name := {| binder_name := nAnon; binder_relevance := Relevant |}; nb_sort := Sort.type0; nb_type := tSort Sort.type0 |}.
+
+(** The capture telescope of an occurrence at depth [q] among the fields
+    [Tc] (outermost first): the type of the captured field [tRel i] (the
+    field at position [q - 1 - i], lowered to the parameters, v1 requires it
+    closed up to the parameters) lifted over the earlier capture binders;
+    outermost first, i.e. the reverse of the order of first use. *)
+Definition mvp_cap_binders (Tc : context) (q : nat) (cs : list nat) : list nested_binder :=
+  mapi (fun p i => match nth_error Tc (q - 1 - i) with
+    | Some d => {| nb_name := d.(decl_name); nb_sort := d.(decl_sort);
+                   nb_type := lift0 p (nested_map_names mvp_rename (mvp_lower (q - 1 - i) d.(decl_type))) |}
+    | None => mvp_dummy_binder
+    end) (List.rev cs).
+
 Definition mvp_occurrence (g q : nat) (t : term) : option (inductive * mvp_key) :=
   if mvp_iocc Σ kn t && (g <=? q) then
     match t with
     | tInd ind u args =>
       Some (ind, (ind.(inductive_mind), u,
-        map (fun a => nested_map_names mvp_rename (mvp_lower q a)) (firstn (mvp_ind_npars ind args) args)))
+        map (fun a => nested_map_names mvp_rename (mvp_abstract (mvp_occ_captures q (tInd ind u args)) q a))
+          (firstn (mvp_ind_npars ind args) args)))
     | _ => None
     end
   else None.
@@ -189,6 +400,33 @@ Definition mvp_occ_indices (t : term) : list term :=
   | tInd ind u args => map (nested_map_names mvp_rename) (skipn (mvp_ind_npars ind args) args)
   | _ => []
   end.
+
+(** Bridging lemmas: an occurrence whose key mentions no bare variable has
+    no captures, and its key is the lowered key prefix (the pre-G6b key). *)
+Lemma mvp_occurrence_rel_free g q t ind k : mvp_occurrence g q t = Some (ind, k) ->
+  (forall j, ~ In (tRel j) k.2) -> mvp_occ_captures q t = [].
+Proof.
+  rewrite /mvp_occurrence. destruct (mvp_iocc Σ kn t && (g <=? q)); [|discriminate].
+  destruct t as [| | | | | | | | | | ind' u args| | | | | |]; try discriminate. intros [= <- <-] hno.
+  destruct (mvp_occ_captures q (tInd ind' u args)) as [|i cs] eqn:ec; [reflexivity|].
+  exfalso. destruct (mvp_occ_captures_rel _ _ _ _ _ _ ec) as [hin hlt].
+  apply (hno (mvp_cap_index (i :: cs) i)). cbv beta iota zeta.
+  apply in_map_iff. exists (tRel i). split; [|exact hin].
+  cbv beta. change (mvp_dedup_nat _) with (mvp_occ_captures q (tInd ind' u args)).
+  rewrite ec (mvp_abstract_rel (i :: cs) q i); [now left|exact hlt|reflexivity].
+Qed.
+
+Lemma mvp_occurrence_capfree g q t ind k : mvp_occurrence g q t = Some (ind, k) -> mvp_occ_captures q t = [] ->
+  exists u args, (t = tInd ind u args) /\
+    (k = (ind.(inductive_mind), u, map (fun a => nested_map_names mvp_rename (mvp_lower q a)) (firstn (mvp_ind_npars ind args) args))) /\
+    mvp_iocc Σ kn t /\ g <= q.
+Proof.
+  rewrite /mvp_occurrence. destruct (mvp_iocc Σ kn t && (g <=? q)) eqn:hc; [|discriminate].
+  destruct t as [| | | | | | | | | | ind' u args| | | | | |]; try discriminate. intros [= <- <-] ec. exists u, args.
+  change (mvp_dedup_nat _) with (mvp_occ_captures q (tInd ind' u args)). rewrite ec.
+  move/andP: hc => [hio /Nat.leb_le hg]. split; [reflexivity|]. split; [|split; [exact hio|exact hg]].
+  f_equal. apply map_ext => a. by rewrite mvp_abstract_nil.
+Qed.
 
 Fixpoint mvp_field_keys (g q : nat) (T : context) : list mvp_key :=
   match T with
@@ -227,28 +465,142 @@ Fixpoint mvp_base_in (keys : list mvp_key) (k : mvp_key) : nat :=
   end.
 Definition mvp_base (k : mvp_key) : nat := mvp_base_in mvp_keys k.
 
+(** G6b: the capture telescope of a key is the one of its first occurrence
+    (every occurrence of the key must agree: [mvp_caps_consistentb]). *)
+Fixpoint mvp_fields_caps (Tc : context) (g q : nat) (T : context) (k : mvp_key) : option (list nested_binder) :=
+  match T with
+  | [] => None
+  | d :: T =>
+    match mvp_occurrence g q d.(decl_type) with
+    | Some (_, k') =>
+      if k == k' then Some (mvp_cap_binders Tc q (mvp_occ_captures q d.(decl_type)))
+      else mvp_fields_caps Tc g (S q) T k
+    | None => mvp_fields_caps Tc g (S q) T k
+    end
+  end.
+
+Definition mvp_ctor_caps (c : constructor_body) (k : mvp_key) : option (list nested_binder) :=
+  let Tc := List.rev c.(cstr_args) in mvp_fields_caps Tc (mvp_first_occ Tc) 0 Tc k.
+
+Fixpoint mvp_first_some {A} (l : list (option A)) : option A :=
+  match l with [] => None | Some a :: _ => Some a | None :: l => mvp_first_some l end.
+
+Definition mvp_key_caps (k : mvp_key) : list nested_binder :=
+  match mvp_first_some (concat (map (fun b => map (fun c => mvp_ctor_caps c k) b.(ind_ctors)) md.(ind_bodies))) with
+  | Some caps => caps
+  | None => []
+  end.
+
+(** The capture telescope of a key without bare variables is empty. *)
+Lemma mvp_fields_caps_nil Tc g q T k caps : (forall j, ~ In (tRel j) k.2) ->
+  mvp_fields_caps Tc g q T k = Some caps -> caps = [].
+Proof.
+  intros hno. induction T as [|d T IH] in q |- *; cbn; [discriminate|].
+  destruct (mvp_occurrence g q (decl_type d)) as [[ind k']|] eqn:ho; [|exact (IH _)].
+  match goal with |- context [if ?b then _ else _] => destruct b eqn:hk end; [|exact (IH _)].
+  apply eqb_eq in hk. subst k'.
+  intros [= <-]. by rewrite (mvp_occurrence_rel_free _ _ _ _ _ ho hno).
+Qed.
+
+Lemma mvp_first_some_in {A} (l : list (option A)) a : mvp_first_some l = Some a -> In (Some a) l.
+Proof. induction l as [|[x|] l IH]; cbn; [discriminate|intros [= <-]; now left|intros h; right; exact (IH h)]. Qed.
+
+Lemma mvp_key_caps_nil k : (forall j, ~ In (tRel j) k.2) -> mvp_key_caps k = [].
+Proof.
+  intros hno. rewrite /mvp_key_caps. destruct mvp_first_some as [caps|] eqn:hf; [|reflexivity].
+  apply mvp_first_some_in in hf. apply in_concat in hf as [l [hl hf]]. apply in_map_iff in hl as [b [<- _]].
+  apply in_map_iff in hf as [c [hc _]]. exact (mvp_fields_caps_nil _ _ _ _ _ _ hno hc).
+Qed.
+
+(** G6b: capture consistency. Every occurrence of key [k] in the source
+    block must read the capture telescope recorded on [k]'s copies
+    ([mvp_key_caps k], taken from the first occurrence). Decidable; part of
+    [mvp_copies_validb]. *)
+Definition mvp_binder_eqb (b b' : nested_binder) : bool :=
+  (b.(nb_name) == b'.(nb_name)) && (b.(nb_sort) == b'.(nb_sort)) && (b.(nb_type) == b'.(nb_type)).
+
+Lemma mvp_binder_eqb_eq b b' : mvp_binder_eqb b b' -> b = b'.
+Proof.
+  destruct b, b'. rewrite /mvp_binder_eqb /=.
+  move/andP => [/andP [h1 h2] h3]. apply eqb_eq in h1, h2, h3. subst. reflexivity.
+Qed.
+
+Lemma mvp_binders_eqb_eq l l' : forallb2 mvp_binder_eqb l l' -> l = l'.
+Proof.
+  induction l as [|b l IH] in l' |- *; destruct l' as [|b' l']; cbn; try discriminate; [reflexivity|].
+  move/andP => [h1 h2]. apply mvp_binder_eqb_eq in h1. apply IH in h2. subst. reflexivity.
+Qed.
+
+Fixpoint mvp_fields_caps_okb (Tc : context) (g q : nat) (T : context) : bool :=
+  match T with
+  | [] => true
+  | d :: T =>
+    match mvp_occurrence g q d.(decl_type) with
+    | Some (_, k) => forallb2 mvp_binder_eqb (mvp_cap_binders Tc q (mvp_occ_captures q d.(decl_type))) (mvp_key_caps k)
+    | None => true
+    end && mvp_fields_caps_okb Tc g (S q) T
+  end.
+
+Definition mvp_ctor_caps_okb (c : constructor_body) : bool :=
+  let Tc := List.rev c.(cstr_args) in mvp_fields_caps_okb Tc (mvp_first_occ Tc) 0 Tc.
+
+Definition mvp_caps_okb : bool :=
+  forallb (fun b => forallb mvp_ctor_caps_okb b.(ind_ctors)) md.(ind_bodies).
+
+Lemma mvp_fields_caps_okb_nth Tc g q T i d ind k : mvp_fields_caps_okb Tc g q T -> nth_error T i = Some d ->
+  mvp_occurrence g (q + i) d.(decl_type) = Some (ind, k) ->
+  mvp_cap_binders Tc (q + i) (mvp_occ_captures (q + i) d.(decl_type)) = mvp_key_caps k.
+Proof.
+  induction T as [|d' T IH] in q, i |- *; intros h hi ho; destruct i; cbn in hi; try discriminate.
+  - injection hi as <-. cbn in h. move/andP: h => [h _]. rewrite Nat.add_0_r in ho |- *. rewrite ho in h.
+    exact (mvp_binders_eqb_eq _ _ h).
+  - cbn in h. move/andP: h => [_ h]. rewrite -Nat.add_succ_comm in ho |- *. exact (IH (S q) i h hi ho).
+Qed.
+
+Lemma mvp_caps_okb_spec b c i d ind k : mvp_caps_okb -> In b md.(ind_bodies) -> In c b.(ind_ctors) ->
+  nth_error (List.rev c.(cstr_args)) i = Some d ->
+  mvp_occurrence (mvp_first_occ (List.rev c.(cstr_args))) i d.(decl_type) = Some (ind, k) ->
+  mvp_cap_binders (List.rev c.(cstr_args)) i (mvp_occ_captures i d.(decl_type)) = mvp_key_caps k.
+Proof.
+  move=> /forallb_forall h hb hc hi ho. move: (h b hb) => /forallb_forall /(_ c hc) hcc.
+  exact (mvp_fields_caps_okb_nth _ _ 0 _ i d ind k hcc hi ho).
+Qed.
+
+Lemma mvp_cap_binders_length Tc q cs : #|mvp_cap_binders Tc q cs| = #|cs|.
+Proof. by rewrite /mvp_cap_binders mapi_length List.length_rev. Qed.
+
 (** ** Fields *)
 
 Definition mvp_original_field (g q : nat) (t : term) : nested_field_view :=
   match mvp_occurrence g q t with
   | Some (ind, k) =>
-    nfv_container ind (k.1.2) k.2 (mvp_params_at mvp_npars q) (mvp_occ_indices t) (mvp_base k + ind.(inductive_ind))
+    nfv_container ind (k.1.2) k.2 (mvp_params_at mvp_npars q)
+      (map tRel (List.rev (mvp_occ_captures q t)) ++ mvp_occ_indices t) (mvp_base k + ind.(inductive_ind))
   | None => mvp_view_of_term target mvp_instance (nested_map_names mvp_rename t)
   end.
 
-Definition mvp_copy_field (C : kername) (cmd : mutual_inductive_body) (k : mvp_key) (q : nat) (tc : term)
+(** G6b: a copy field of a container field at container depth [q] sits at
+    copy depth [m + q] below the [m] capture fields; the key substitution
+    stays at depth [q] (the key's captures [tRel j] land on the capture
+    fields [tRel (q + j)]), recursive references pass the captures along. *)
+Definition mvp_copy_field_m (C : kername) (cmd : mutual_inductive_body) (k : mvp_key) (m q : nat) (tc : term)
   : nested_field_view :=
   let n := cmd.(ind_npars) in
   let uv := abstract_instance cmd.(ind_universes) in
-  let ref b d idx := nfv_container (mkInd C b) k.1.2 k.2 (mvp_params_at mvp_npars d)
-    (map (fun t => subst (List.rev k.2) d (subst_instance k.1.2 t)) idx) (mvp_base k + b) in
+  let ref b d idx := nfv_container (mkInd C b) k.1.2 k.2 (mvp_params_at mvp_npars (m + d))
+    (mvp_cap_args m d ++ map (fun t => subst (List.rev k.2) d (subst_instance k.1.2 t)) idx) (mvp_base k + b) in
   match mvp_classify C uv n (mvp_icounts cmd) q tc with
   | mk_rec b idx => ref b q idx
   | mk_pi na s1 s2 X b idx =>
     nfv_product na (subst_instance k.1.2 s1) (subst_instance k.1.2 s2)
       (subst (List.rev k.2) q (subst_instance k.1.2 X)) (ref b (S q) idx)
-  | mk_fixed => mvp_view_of_term target mvp_instance (subst (List.rev k.2) q (subst_instance k.1.2 tc))
+  | mk_fixed =>
+    (* G6 (A): a recognised β-field is read at its β-reduct *)
+    mvp_view_of_term target mvp_instance (mvp_beta_or target (subst (List.rev k.2) q (subst_instance k.1.2 tc)))
   end.
+
+Definition mvp_copy_field (C : kername) (cmd : mutual_inductive_body) (k : mvp_key) (q : nat) (tc : term)
+  : nested_field_view := mvp_copy_field_m C cmd k #|mvp_key_caps k| q tc.
 
 (** G2: the fields of a copy are the container's fields read at the
     occurrence instance [k.1.2].  Classification reads the raw field (whose
@@ -294,9 +646,14 @@ Definition mvp_original_body (b : one_inductive_body) : nested_body_view :=
 Definition mvp_copy_cindices (k : mvp_key) (c : constructor_body) (q : nat) : list term :=
   map (fun t => subst (List.rev k.2) q (subst_instance k.1.2 t)) c.(cstr_indices).
 
+(** G6b: the copy constructor starts with the capture fields (the key's
+    telescope, as fixed fields), its result passes them as the leading
+    indices of the copy. *)
 Definition mvp_copy_constructor C cmd k (c : constructor_body) : ident * nested_constructor_view :=
-  (c.(cstr_name), mvp_fields (mvp_copy_field C cmd k) 0 (List.rev (mvp_inst_sorts k.1.2 c.(cstr_args)))
-     (fun q => mvp_params_at mvp_npars q ++ mvp_copy_cindices k c q)).
+  let m := #|mvp_key_caps k| in
+  (c.(cstr_name), nested_parameters_prepend (mvp_key_caps k)
+     (mvp_fields (mvp_copy_field C cmd k) 0 (List.rev (mvp_inst_sorts k.1.2 c.(cstr_args)))
+       (fun q => mvp_params_at mvp_npars (m + q) ++ mvp_cap_args m q ++ mvp_copy_cindices k c q))).
 
 (** G5: the copy of an indexed container body has the container indices
     under the key substitution; the [i]-th index (outermost first) lies
@@ -308,7 +665,7 @@ Definition mvp_copy_indices (k : mvp_key) (b : one_inductive_body) : list nested
   mapi (mvp_copy_index_binder k) (List.rev b.(ind_indices)).
 
 Definition mvp_copy_body C cmd k (b : one_inductive_body) : nested_body_view :=
-  {| nbv_name := b.(ind_name); nbv_captures := []; nbv_indices := mvp_copy_indices k b;
+  {| nbv_name := b.(ind_name); nbv_captures := mvp_key_caps k; nbv_indices := mvp_copy_indices k b;
      nbv_sort := subst_instance k.1.2 b.(ind_sort);
      nbv_elimination := mvp_elimination b; nbv_relevance := b.(ind_relevance);
      nbv_constructors := map (mvp_copy_constructor C cmd k) b.(ind_ctors) |}.
@@ -441,7 +798,7 @@ Lemma mvp_iocc_split Σ kn ind u args : mvp_iocc Σ kn (tInd ind u args) ->
   exists cdecl idecl, lookup_global Σ ind.(inductive_mind) = Some (InductiveDecl cdecl) /\
     nth_error cdecl.(ind_bodies) ind.(inductive_ind) = Some idecl /\ mvp_icontainer cdecl /\
     mvp_ind_npars Σ ind args = cdecl.(ind_npars) /\ #|args| = cdecl.(ind_npars) + #|idecl.(ind_indices)| /\
-    forallb (nested_arg kn) (firstn cdecl.(ind_npars) args) /\ forallb (no_ind_occ kn) (skipn cdecl.(ind_npars) args) /\
+    forallb (mvp_key_arg kn) (firstn cdecl.(ind_npars) args) /\ forallb (no_ind_occ kn) (skipn cdecl.(ind_npars) args) /\
     inductive_mind ind <> kn.
 Proof.
   intros h. destruct (proj1 (mvp_iocc_spec _ _ _) h) as (ind' & u' & args' & cdecl & idecl & e & hk & hl & hb & hc & hn & ha & hi).
@@ -454,7 +811,7 @@ Lemma mvp_iocc_split_at Σ kn ind u args cdecl idecl : mvp_iocc Σ kn (tInd ind 
   nth_error cdecl.(ind_bodies) ind.(inductive_ind) = Some idecl ->
   mvp_icontainer cdecl /\
     mvp_ind_npars Σ ind args = cdecl.(ind_npars) /\ #|args| = cdecl.(ind_npars) + #|idecl.(ind_indices)| /\
-    forallb (nested_arg kn) (firstn cdecl.(ind_npars) args) /\ forallb (no_ind_occ kn) (skipn cdecl.(ind_npars) args) /\
+    forallb (mvp_key_arg kn) (firstn cdecl.(ind_npars) args) /\ forallb (no_ind_occ kn) (skipn cdecl.(ind_npars) args) /\
     inductive_mind ind <> kn.
 Proof.
   intros h hl hb. destruct (mvp_iocc_split _ _ _ _ _ h) as (c & i & hl' & hb' & r).

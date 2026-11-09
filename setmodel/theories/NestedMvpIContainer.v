@@ -83,9 +83,25 @@ Proof.
 Qed.
 
 (** A nested occurrence of the block [kn] in an indexed container: the
-    [ind_npars] key arguments are [nested_arg]s (direct block references or
+    [ind_npars] key arguments are [mvp_key_arg]s (direct block references,
+    lambda abstractions of direct references (G6), or
     closed block-free terms); the index arguments are block-free (they may
     mention earlier fields). *)
+(** G6 (A): a lambda key argument [fun _ : A => t], [A] closed and
+    block-free, [t] a direct block reference. *)
+Definition lam_occ_arg (kn : kername) (a : term) : bool :=
+  match a with
+  | tLambda _ _ _ A _ t => no_ind_occ kn A && closedn 0 A && direct_occ kn t
+  | _ => false
+  end.
+
+(** G6b: an open key argument: a bare variable, i.e. an earlier field of the
+    constructor, captured by the copy (which field, and whether it is a fixed
+    field, is checked by [mvp_occ_depsb]; [mvp_iocc] is a shape check). *)
+Definition rel_occ_arg (a : term) : bool := match a with tRel _ => true | _ => false end.
+
+Definition mvp_key_arg (kn : kername) (a : term) : bool := nested_arg kn a || lam_occ_arg kn a || rel_occ_arg a.
+
 Definition mvp_iocc (Σ : global_declarations) (kn : kername) (t : term) : bool :=
   match t with
   | tInd ind _ args =>
@@ -96,7 +112,7 @@ Definition mvp_iocc (Σ : global_declarations) (kn : kername) (t : term) : bool 
       | Some idecl =>
         mvp_icontainer cdecl &&
         (#|args| =? cdecl.(ind_npars) + #|idecl.(ind_indices)|) &&
-        forallb (nested_arg kn) (firstn cdecl.(ind_npars) args) &&
+        forallb (mvp_key_arg kn) (firstn cdecl.(ind_npars) args) &&
         forallb (no_ind_occ kn) (skipn cdecl.(ind_npars) args)
       | None => false
       end
@@ -112,7 +128,7 @@ Lemma mvp_iocc_spec Σ kn t :
     lookup_global Σ ind.(inductive_mind) = Some (InductiveDecl cdecl) /\
     nth_error cdecl.(ind_bodies) ind.(inductive_ind) = Some idecl /\
     icontainer_spec cdecl /\ #|args| = cdecl.(ind_npars) + #|idecl.(ind_indices)| /\
-    forallb (nested_arg kn) (firstn cdecl.(ind_npars) args) /\
+    forallb (mvp_key_arg kn) (firstn cdecl.(ind_npars) args) /\
     forallb (no_ind_occ kn) (skipn cdecl.(ind_npars) args).
 Proof.
   split.
@@ -140,5 +156,6 @@ Proof.
   { move: hc. rw /nested_container. move/andP => [_ hbs]. apply forallb_Forall in hbs.
     apply nth_error_In in hb. have := proj1 (Forall_forall _ _) hbs _ hb.
     move/andP => [/andP [h0 _] _]. destruct (ind_indices idecl); [reflexivity|discriminate]. }
-  rw hi hidx e /= Nat.add_0_r Nat.eqb_refl firstn_all skipn_all ha. reflexivity.
+  rw hi hidx e /= Nat.add_0_r Nat.eqb_refl firstn_all skipn_all
+    (forallb_impl _ _ _ (fun a _ h => orb_true_intro _ _ (or_introl (orb_true_intro _ _ (or_introl h)))) ha). reflexivity.
 Qed.

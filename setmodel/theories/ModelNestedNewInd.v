@@ -409,7 +409,7 @@ Section NewInd.
   Proof.
     intros hb hf. have hl := pars_fit_len _ _ _ _ hf. rw hnp in hl.
     have hf' := pars_fit_firstn _ _ _ _ hf. rw hnp in hf'.
-    exact (ST.ind_sem_transfer univs retro rest kn tg md g0 wft modeled ne sht transfer copy keys_consistent φ v hv
+    exact (ST.ind_sem_transfer univs retro rest kn tg md g0 wft modeled ne (mvp_target_name_fresh rest kn) sht transfer copy keys_consistent φ v hv
              pnoc hpa hnp src deps fok bnd idx i b hb args hl hf').
   Qed.
 
@@ -631,7 +631,7 @@ Section NewInd.
 
   Lemma ctor_src_assum b c : In b md.(ind_bodies) -> In c b.(ind_ctors) -> forallb is_assumption c.(cstr_args).
   Proof.
-    intros hb hc. have hT := ST.source_field_facts rest kn tg md b c deps fok bnd hb hc.
+    intros hb hc. have hT := ST.source_field_facts rest kn tg md copy b c deps fok bnd hb hc.
     rw -forallb_rev. apply forallb_forall. intros d hd. apply In_nth_error in hd as [j hj].
     rw /is_assumption. now rw (proj1 (hT j d hj)).
   Qed.
@@ -731,7 +731,7 @@ Section NewInd.
       rw List.app_nil_r in e. exact e. }
     have hpe := ST.penv_transfer rest kn tg md g0 v hpa pv.
     have hbw := tsat_vw gs v [] _ _ _ bs hgs (ctel_closed_src i b k c hb hk) (penv_vw gs v [] md pv hgs hP) hbs.
-    pose proof (fstS (ST.ctor_tsat_transfer univs retro rest kn tg md g0 wft modeled ne sht transfer copy keys_consistent
+    pose proof (fstS (ST.ctor_tsat_transfer univs retro rest kn tg md g0 wft modeled ne (mvp_target_name_fresh rest kn) sht transfer copy keys_consistent
                   _ v hv deps fok bnd b hbi c hci pv hnp' fit hpe i (ind_sort b) bs) hbw) as hbtw.
     have hbt := tsat_wv gt v [] _ _ _ bs hgt (ctel_closed_tgt i b k c hb hk) (fun j => sym (penv_vw gt v [] mt pv hgt hPt j)) hbtw.
     destruct (rm_cidx _ _ modeled (mkInd tg i) mt (body' i b) k (ctor' i b c) v pv bs (decl_target i b hb)
@@ -814,7 +814,7 @@ Section NewInd.
         (tsat_vw gt v [] _ _ _ pv hgt hPt (fun _ => eqS_refl _) hpt).
       rw List.app_nil_r in e. exact e. }
     pose proof (tsmall_vw gt v [] _ _ _ _ hgt (ctel_closed_tgt i b k c hb hk) (penv_vw gt v [] mt pv hgt hPt) h) as hw.
-    pose proof (sndS (ST.ctor_tsmall_transfer univs retro rest kn tg md g0 wft modeled ne sht transfer copy keys_consistent
+    pose proof (sndS (ST.ctor_tsmall_transfer univs retro rest kn tg md g0 wft modeled ne (mvp_target_name_fresh rest kn) sht transfer copy keys_consistent
                   _ v hv deps fok bnd b hbi c hci pv hnp' fit (ST.penv_transfer rest kn tg md g0 v hpa pv)
                   i (ind_sort b) _) hw) as hw'.
     exact (tsmall_wv gs v [] _ _ _ _ hgs (ctel_closed_src i b k c hb hk)
@@ -972,7 +972,7 @@ Section NewInd.
       - rw target_npars' in hpv. exact hpv.
       - rw (ST.ptel_target rest kn tg md hpa) in hpt.
         exact (tsat_agree _ _ _ _ _ _ _ _ (tagree_sym _ _ _ _ _ (params_agree_at v [])) (fun _ => eqS_refl _) hpt).
-      - exact (sndS (ST.ctor_fits_transfer univs retro rest kn tg md g0 wft modeled ne sht transfer copy keys_consistent φ v hv
+      - exact (sndS (ST.ctor_fits_transfer univs retro rest kn tg md g0 wft modeled ne (mvp_target_name_fresh rest kn) sht transfer copy keys_consistent φ v hv
                        hpa src deps fok bnd idx j' b hb pv iv k bs hnp' fit) hfit).
       - intros q dd Δd ind' u' args' s' hq hbd hdec hm e he hmem.
         destruct (rec_arg_facts b c dd Δd ind' u' args' s' hbi hci (nth_error_In _ _ hq) hdec hm)

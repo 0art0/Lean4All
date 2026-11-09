@@ -28,7 +28,7 @@ From MetaRocq.PCUIC Require Import PCUICInductiveRenaming PCUICInductiveRenaming
 From MetaRocq.PCUIC Require Import PCUICWeakeningEnv.
 From MetaRocq.SetModel Require Import SetTheory SetLogic SupportedNestedSpec NestedMvpIContainer NestedMutualSyntax NestedMutualDeclarations.
 From MetaRocq.SetModel Require Import ModelNestedContainerRealization ModelNestedBlockRealization.
-From MetaRocq.SetModel Require Import NestedMvpCompile NestedMvpTarget ModelNestedMvpCorr ModelGenericBlockRealization.
+From MetaRocq.SetModel Require Import NestedMvpCompile NestedMvpInfer NestedMvpTarget ModelNestedMvpCorr ModelGenericBlockRealization.
 From MetaRocq.SetModel Require Import NestedMvpCtorTyping NestedMvpBodyCheck.
 
 Module ModelNestedSourceTransfer (Import Z : IZFU) (Import C : ChoiceOp Z).
@@ -305,7 +305,15 @@ Proof.
   destruct t; try discriminate.
   destruct (mvp_iocc_split _ _ _ _ _ hn) as (cdecl & body & hlk & hb & hic & hnp' & hlen' & _ & _ & hneq').
   intros heq; injection heq; clear heq; intros hk hind; subst ind k.
-  cbn [mvp_key_free] in hno. rewrite /mvp_occ_indices. rewrite hnp' in hno hin |- *.
+  cbn [mvp_key_free] in hno.
+  (* G6b: a key-free occurrence has no captures, so its abstracted key is the lowered key. *)
+  have hcaps := mvp_occ_captures_nil rest q ind0 ui args hno.
+  rewrite hcaps. unfold mvp_occ_captures in hcaps. rewrite !hcaps in hin |- *. cbn [List.rev map app].
+  have ek : forall l, map (fun a => nested_map_names (mvp_rename kn tg) (mvp_abstract [] q a)) l
+    = map (fun a => nested_map_names (mvp_rename kn tg) (mvp_lower q a)) l.
+  { intros l. apply map_ext. intros a. now rewrite mvp_abstract_nil. }
+  rewrite !ek in hin |- *.
+  rewrite /mvp_occ_indices. rewrite hnp' in hno hin |- *.
   set P := firstn (ind_npars cdecl) args in hno hin |- *.
   set I := skipn (ind_npars cdecl) args.
   have hsplit : args = P ++ I by rewrite /P /I firstn_skipn.
@@ -321,7 +329,7 @@ Proof.
   have hcmd : mvp_container rest (C, ui, k2) = Some cdecl by rw /mvp_container /= hlk.
   have hocc : mvp_ioccurrences_okb rest kn tg md.
   { move: transfer => /andP [/andP [h1 _] h2]. exact (mvp_ioccurrences_okb_of _ _ _ _ h1 h2). }
-  destruct (mvp_compile_icopies_certb rest kn tg md hocc _ hin) as (cmd & hc & cert).
+  destruct (mvp_compile_icopies_certb rest kn tg md hocc copy _ hin) as (cmd & hc & cert).
   rw hcmd in hc. injection hc as <-.
   destruct (proj1 (proj1 (mvp_copy_okb_spec rest kn tg md) copy) _ _ hin hcmd) as (cu & hargs & _).
   cbn [fst snd] in cert, hargs.
@@ -336,9 +344,12 @@ Proof.
   set As := map (interp gt w (penv gt w mt Bs)) k2.
   have hpars := GR.nested_copy_parameters_of_args gt cdecl mt ui [] v k2 Bs (ibs_parameters _ _ ishc) count hlen.
   have hAs : #|As| = ind_npars cdecl by rw /As length_map.
-  have hok2 : mvp_args_okb tg md (C, ui, k2) cdecl by apply/mvp_args_okb_spec.
+  have hok2 : mvp_args_okb rest tg md (C, ui, k2) cdecl by apply/mvp_args_okb_spec.
+  have hD : forall c d, lookup_global rest c = Some d -> lookup_global (declarations Σt) c = Some d.
+  { intros c d h. cbn. case: eqb_spec => [e|_]; [|exact h]. subst c.
+    move: ftg => /fresh_global_iff_lookup_global_None. congruence. }
   pose proof (GR.mvp_copy_pars_fit Σt wft gt modeled rest kn tg md ne _ shs declared_target φ []
-      source_instance v valid (C, ui, k2) cdecl Bs cu count hass hok2 hl fit) as fitA.
+      source_instance v valid hD (C, ui, k2) cdecl Bs cu count hass hok2 hl fit) as fitA.
   set J := #|ind_bodies md| + (mvp_base rest kn tg md (C, ui, k2) + b).
   have hnth : nth_error (mvp_copy_indices rest kn tg md (C, ui, k2) cdecl) b = Some J.
   { rw /mvp_copy_indices nth_error_map nth_error_seq.
@@ -363,10 +374,34 @@ Proof.
     { rw noccur_between_nested_map_names. move: hno => /= /forallb_forall h. exact (h _ ha). }
     refine (trans (ST.interp_lower gt w γ q _ hnoa) _). rw ST.mvp_lower_rename.
     have hx : In (nested_map_names (mvp_rename kn tg) (mvp_lower q a)) k2 by (apply in_map_iff; eexists; split; [reflexivity|exact ha]).
-    destruct (ST.Forall2_in_left _ _ _ _ hargs hx) as (p & j & body' & hxe & _ & _).
-    rw hxe. apply (interp_closed _ _ np _ _ _ xpredT).
-    - cbn. exact (ST.wfm_container_args xpredT np).
-    - intros n _. exact (hγ n). }
+    destruct (ST.Forall2_in_left _ _ _ _ hargs hx) as [p [(j & body' & hxe & _ & _)|hcl]].
+    - rw hxe. apply (interp_closed _ _ np _ _ _ xpredT).
+      + cbn. exact (ST.wfm_container_args xpredT np).
+      + intros n _. exact (hγ n).
+    - destruct hcl as [hcl|hlam]; last first.
+      { (* G6 (A): a lambda key argument reads only the parameters. *)
+        set x := nested_map_names (mvp_rename kn tg) (mvp_lower q a) in hlam |- *.
+        destruct (mvp_lam_arg_okb_inv _ _ _ _ _ _ hlam) as (na & na' & sA & sb & j & bd & A & hxe & _ & _ & _ & hfree & _ & hck & _).
+        rw hxe. cbn [interp]. destruct (Sort.is_propositional (Sort.super sb)); [reflexivity|].
+        have ht : (Σt, φ) ;;; [] |- A : tSort sA.
+        { exact (mvp_check_sound _ _ (Σt, φ) (fun _ => eq_refl) (mvp_mono_inst_sound _) [] A _
+            (mvp_check_mono _ _ _ hD _ _ _ hck) localenv_nil (mvp_univ_free_wf _ A hfree)). }
+        have hw := ((realized_sound_in Σt gt φ Σt modeled wft eq_refl).1 [] A _ ht).1.
+        apply lam_ext.
+        - apply (interp_closed _ _ 0 _ _ _ _ hw). intros n hn. lia.
+        - intros y _. apply (interp_closed _ _ (S np) (tInd (mkInd tg j) (mvp_instance md) (mvp_params_at np 1)) _ _ xpredT).
+          + cbn. apply forallb_forall. intros t' ht'. rw /mvp_params_at in ht'.
+            apply in_map_iff in ht' as [i [<- hi]]. apply in_seq in hi. cbn. apply Nat.ltb_lt. lia.
+          + intros [|n] hn; [reflexivity|]. exact (hγ n). }
+      (* G6 (B1): a closed key argument does not read the environment. *)
+      set x := nested_map_names (mvp_rename kn tg) (mvp_lower q a) in hcl |- *.
+      destruct (andb_prop _ _ hcl) as [hok1 hck]. destruct (andb_prop _ _ hok1) as [hok2' _].
+      destruct (andb_prop _ _ hok2') as [hok3 _]. destruct (andb_prop _ _ hok3) as [_ hfree].
+      have ht : (Σt, φ) ;;; [] |- x : subst_instance ui p.(decl_type).
+      { exact (mvp_check_sound _ _ (Σt, φ) (fun _ => eq_refl) (mvp_mono_inst_sound _) [] x _
+          (mvp_check_mono _ _ _ hD _ _ _ hck) localenv_nil (mvp_univ_free_wf _ x hfree)). }
+      have hw := ((realized_sound_in Σt gt φ Σt modeled wft eq_refl).1 [] x _ ht).1.
+      apply (interp_closed _ _ 0 _ _ _ _ hw). intros n hn. lia. }
   assert (e6 : map (interp gt w γ) (mvp_params_at np q) ≡ Bs).
   { have := GR.block_args_interp gt tg mt _ shs0 [] v γ Bs q (eq_trans hl (eq_sym target_npars)) hγ.
     rw target_npars. exact. }
@@ -499,7 +534,10 @@ Proof.
     rewrite /is_assumption. by case: decl_body. }
   have hno : forall ind k, mvp_occurrence rest kn tg (mvp_first_occ rest kn (List.rev c.(cstr_args))) (0 + i) (decl_type d) =
       Some (ind, k) -> mvp_key_free rest (0 + i) (decl_type d).
-  { intros ind k ho. destruct (mvp_depsb_occurrence _ _ _ _ _ _ _ hdeps i d (ind, k) hi ho) as (ind' & u' & args' & e & h).
+  { intros ind k ho.
+    have hk := mvp_keys_complete rest kn tg md b c i d ind k hb hc hi ho.
+    have [hcf _] := mvp_copy_okb_capfree rest kn tg md _ _ _ _ _ copy hk ho.
+    destruct (mvp_depsb_occurrence_capfree _ _ _ _ _ _ _ hdeps i d (ind, k) hi ho hcf) as (ind' & u' & args' & e & h).
     by rewrite e. }
   move: fok => /forallb_forall /(_ _ hb) /forallb_forall /(_ _ hc) /forallb_forall hf.
   have hd : In d c.(cstr_args) by apply (proj2 (in_rev _ _)), (nth_error_In _ _ hi).

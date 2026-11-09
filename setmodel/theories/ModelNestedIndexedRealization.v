@@ -26,7 +26,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICTy
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SafeChecker.GuardChecker Require PCUICFixShape.
 From MetaRocq.SetModel Require Import SetTheory SetLogic NestedFixedPoint NestedFiniteTarget SupportedNestedSpec.
-From MetaRocq.SetModel Require Import NestedMutualDeclarations ModelNestedContainerRealization ModelNestedBlockRealization ModelNestedStep.
+From MetaRocq.SetModel Require Import NestedMutualDeclarations ModelNestedContainerRealization ModelNestedBlockRealization ModelNestedStep NestedMvpCompile.
 
 (** ** Syntax *)
 
@@ -89,7 +89,13 @@ Definition nested_ifield_certb q (tc tt : term) : bool :=
    (nth_error copies b == Some j) && (subst_instance ui s1 == s1') && (subst_instance ui s2 == s2') &&
    wfm (fun _ => true) (q + md.(ind_npars)) X && (X' == nested_spec_term q X) && nested_idx_certb (S q) ic it
  | ik_fixed, ik_fixed =>
-   wfm (fun _ => true) (q + md.(ind_npars)) tc && (tt == nested_spec_term q tc)
+   (* G6 (A): [tt] may also be the recognised β-reduct of the specialised
+      field ([mvp_beta]), when the redex argument is bound by the field's
+      own products with the lambda's (closed) domain. *)
+   wfm (fun _ => true) (q + md.(ind_npars)) tc &&
+   ((tt == nested_spec_term q tc) ||
+    (mvp_beta_okb (mvp_wf 0) (fun _ _ => false) [] (nested_spec_term q tc) &&
+     (Some tt == mvp_beta kt (nested_spec_term q tc))))
  | _, _ => false
  end.
 Fixpoint nested_ifields_certb q (Tc Tt : context) (ic it : list term) : bool :=
