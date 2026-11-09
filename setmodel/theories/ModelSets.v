@@ -227,6 +227,62 @@ Lemma setPi_ext n A A' B B' :
   A ≡ A' -> (∀ a ∈ A, B a ≡ B' a) -> setPi n A B ≡ setPi n A' B'.
 Proof. intros eA eB. destruct eA. now apply setPi_cong. Qed.
 
+(** A function into [B] is a function into any superset [C] of [B], with the
+    same values; conversely a function into [C] whose values are in [D ⊂ C]
+    is a function into [D].  Hence [setPi] does not depend on the level it is
+    formed at, as long as the codomains fit in it. *)
+Lemma setArr_cod_mono {A B C f : ZFSet} : B ⊂ C -> f ∈ A ⇒ B -> f ∈ A ⇒ C.
+Proof.
+  intros hBC hf. apply ZFincomp in hf. destruct hf as [hp hr].
+  apply ZFincomp. split.
+  - apply ZFinpower. intros x hx. apply ZFinpower in hp.
+    exact (setProd_incl (fun a h => h) hBC x (hp x hx)).
+  - intros a ha. destruct (hr a ha) as [b [[hb hab] hu]]. exists b.
+    split; [split; [exact (hBC b hb)|exact hab]|].
+    intros b' [hb' hab']. apply hu. split; [|exact hab'].
+    apply ZFinpower in hp. exact (sndS (setMkPair_detyping (hp _ hab'))).
+Qed.
+
+Lemma setAppArr_cod_mono {A B C f a : ZFSet} : B ⊂ C -> f ∈ A ⇒ B -> a ∈ A ->
+  setAppArr A B f a ≡ setAppArr A C f a.
+Proof.
+  intros hBC hf ha. pose proof (setArr_cod_mono hBC hf) as hf'.
+  apply (funRel_unique (graphToRel_typing hf') ha).
+  - exact (hBC _ (setAppArr_typing hf ha)).
+  - exact (setAppArr_typing hf' ha).
+  - exact (setAppArr_inRel hf ha).
+  - exact (setAppArr_inRel hf' ha).
+Qed.
+
+Lemma setArr_cod_restrict {A C D f : ZFSet} : f ∈ A ⇒ C -> (∀ a ∈ A, setAppArr A C f a ∈ D) ->
+  D ⊂ C -> f ∈ A ⇒ D.
+Proof.
+  intros hf hD hDC. pose proof hf as hf0. apply ZFincomp in hf. destruct hf as [hp hr].
+  apply ZFincomp. split.
+  - apply ZFinpower. intros x hx. apply ZFinpower in hp. pose proof (hp x hx) as hxp.
+    refine (transpS (fun X => X ∈ A ⨯ D) (sym (setPairη hxp)) _).
+    apply setMkPair_typing; [exact (setFstPair_typing hxp)|].
+    refine (transpS (fun X => X ∈ D) (sym (inSetArr_l hf0 hx)) _).
+    exact (hD _ (setFstPair_typing hxp)).
+  - intros a ha. destruct (hr a ha) as [b [[hb hab] hu]]. exists b. split.
+    + split; [|exact hab]. refine (transpS (fun X => X ∈ D) _ (hD a ha)).
+      exact (funRel_unique (graphToRel_typing hf0) ha (setAppArr_typing hf0 ha) hb
+               (setAppArr_inRel hf0 ha) hab).
+    + intros b' [hb' hab']. apply hu. split; [exact (hDC _ hb')|exact hab'].
+Qed.
+
+Lemma setPi_level n m A B : n <= m -> (∀ a ∈ A, B a ⊂ 𝕍 n) -> setPi n A B ≡ setPi m A B.
+Proof.
+  intros hnm hB. pose proof (@univ_le_incl n m hnm) as hV. apply ZFext.
+  - intros f hf. apply ZFincomp in hf. destruct hf as [hf hb]. apply ZFincomp. split.
+    + exact (setArr_cod_mono hV hf).
+    + intros a ha. exact (transpS (fun X => X ∈ B a) (setAppArr_cod_mono hV hf ha) (hb a ha)).
+  - intros f hf. apply ZFincomp in hf. destruct hf as [hf hb].
+    pose proof (setArr_cod_restrict hf (fun a ha => hB a ha _ (hb a ha)) hV) as hf'.
+    apply ZFincomp. split; [exact hf'|].
+    intros a ha. exact (transpS (fun X => X ∈ B a) (sym (setAppArr_cod_mono hV hf' ha)) (hb a ha)).
+Qed.
+
 (** *** Impredicative products *)
 
 Definition propPi (A : ZFSet) (B : ZFSet -> ZFSet) : ZFSet :=

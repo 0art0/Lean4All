@@ -155,6 +155,7 @@ Proof.
       exact (h P γ γ' h1 e).
     + apply nth_map_fun_ext. eapply All_impl; [exact (All_mix X ha)|]. intros d [[_ [h]] [_ h2]]. constructor.
       intros vals. apply (h (pshift #|m| P)); [exact (pshift_noccur _ _ _ h2)|exact (pshift_ctx_env _ _ _ _ _ e)].
+  - destruct IHt as [IHt]. exact (IHt P γ γ' (fun k hk => hP k hk) e).
 Qed.
 
 Lemma interp_noccur g v t (P : nat -> bool) γ γ' :
@@ -401,6 +402,7 @@ Qed.
 Fixpoint dom_noocc (kn : kername) (t : term) : bool :=
   match t with
   | tProd _ _ _ A B => no_ind_occ kn A && dom_noocc kn B
+  | tUp _ _ A => dom_noocc kn A
   | _ => true
   end.
 

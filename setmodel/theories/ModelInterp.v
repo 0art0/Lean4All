@@ -143,6 +143,7 @@ Fixpoint interp (g : genv) (v : valuation) (γ : nat -> ZFSet) (t : term) {struc
   | tFix mfix idx =>
     fix_val #|mfix| (map (fun d => interp g v γ d.(dtype)) mfix)
       (map (fun d vals => interp g v (ctx_env #|mfix| vals γ) d.(dbody)) mfix) idx
+  | tUp _ _ A => interp g v γ A
   | _ => ∅
   end.
 
@@ -215,6 +216,7 @@ Fixpoint headok (g : genv) (v : valuation) (γ : nat -> ZFSet) (t : term) : SPro
     headok g v γ A ∧
     ∀ a ∈ interp g v γ A, interp g v (scons a γ) B ∈ interp_sort v s2 ∧ headok g v (scons a γ) B
   | tLetIn _ _ b _ t _ => headok g v (scons (interp g v γ b) γ) t
+  | tUp _ _ A => headok g v γ A
   | tFix mfix _ => exS (list ZFSet) (uniqueS (fix_sol #|mfix| (fix_tys g v γ mfix) (fix_bods g v γ mfix)))
   | _ => TrueS
   end.
@@ -305,6 +307,7 @@ Proof.
     + apply map_eqS. eapply All_impl; [exact X|]. intros d [[h] _]. constructor. exact (h γ γ' e).
     + apply nth_map_fun_ext. eapply All_impl; [exact X|]. intros d [_ [h]]. constructor.
       intros vals. apply h. apply ctx_env_ext, e.
+  - destruct IHt as [IHt]. exact (IHt γ γ' e).
 Qed.
 
 Lemma interp_ext g v t γ γ' :
@@ -374,6 +377,7 @@ Proof.
     + apply map_eqS. eapply All_impl; [exact X|]. intros d [[h] _]. constructor. cbn. exact (h f γ).
     + apply nth_map_fun_ext. eapply All_impl; [exact X|]. intros d [_ [h]]. constructor. intros vals. cbn.
       refine (trans (h _ _) _). apply interp_ext. intros i. apply ctx_env_shiftn.
+  - destruct IHt as [IHt]. exact (IHt f γ).
 Qed.
 
 Lemma interp_rename g v f t γ :
@@ -450,6 +454,7 @@ Proof.
     + apply map_eqS. eapply All_impl; [exact X|]. intros d [[h] _]. constructor. cbn. exact (h σ γ).
     + apply nth_map_fun_ext. eapply All_impl; [exact X|]. intros d [_ [h]]. constructor. intros vals. cbn.
       refine (trans (h _ _) _). apply interp_ext. intros i. apply interp_up.
+  - destruct IHt as [IHt]. exact (IHt σ γ).
 Qed.
 
 Lemma interp_inst g v σ t γ :
@@ -545,6 +550,7 @@ Proof.
   - apply fix_val_ext.
     + apply map_eqS. eapply All_impl; [exact X|]. intros d [[h] _]. constructor. apply h.
     + apply nth_map_fun_ext. eapply All_impl; [exact X|]. intros d [_ [h]]. constructor. intros vals. apply h.
+  - destruct IHt as [IHt]. exact (IHt γ).
 Qed.
 
 Lemma interp_agree g v v' t γ :
@@ -629,6 +635,7 @@ Proof.
   - rw !length_map !map_map. apply fix_val_ext.
     + apply map_eqS. eapply All_impl; [exact X|]. intros d [[h] _]. constructor. cbn. apply h.
     + apply nth_map_fun_ext. eapply All_impl; [exact X|]. intros d [_ [h]]. constructor. intros vals. cbn. apply h.
+  - destruct IHt as [IHt]. exact (IHt γ).
 Qed.
 
 Lemma interp_subst_instance g v u t γ :
@@ -662,6 +669,7 @@ Fixpoint wfm (P : kername -> bool) (k : nat) (t : term) : bool :=
   | tProj p _ _ _ c => P p.(proj_ind).(inductive_mind) && wfm P k c
   | tFix mfix _ =>
     forallb (fun d => wfm P k d.(dtype) && wfm P (#|mfix| + k) d.(dbody)) mfix
+  | tUp _ _ A => wfm P k A
   | _ => false
   end.
 
@@ -726,6 +734,7 @@ Proof.
     + apply nth_map_fun_ext. eapply All_impl; [exact (All_mix X ha)|]. intros d [[_ [h]] hd]. constructor.
       intros vals. rtoProp. apply (h (#|m| + k)); [assumption|].
       intros j hj. unfold ctx_env. destruct (Nat.ltb_spec j #|m|); [reflexivity|]. apply e. lia.
+  - destruct IHt as [IHt]. exact (IHt k γ γ' ht e).
 Qed.
 
 Lemma interp_closed g v k t γ γ' (P : kername -> bool) :
@@ -787,6 +796,7 @@ Proof.
       rtoProp. exact (h k γ ltac:(assumption)).
     + apply nth_map_fun_ext. eapply All_impl; [exact (All_mix X ha)|]. intros d [[_ [h]] hd]. constructor.
       intros vals. rtoProp. exact (h (#|m| + k) _ ltac:(assumption)).
+  - destruct IHt as [IHt]. exact (IHt k γ ht).
 Qed.
 
 Lemma interp_genv g g' v k t γ (P : kername -> bool) :
@@ -843,6 +853,7 @@ Proof.
       unfold test_def in hd. rtoProp. now apply h.
     + apply nth_map_fun_ext. eapply All_impl; [exact (All_mix X ha)|]. intros d [[_ [h]] hd]. constructor.
       intros vals. unfold test_def in hd. rtoProp. now apply h.
+  - destruct IHt as [IHt]. exact (IHt γ ht).
 Qed.
 
 Lemma interp_genv_noocc g g' v t γ kn :

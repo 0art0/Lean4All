@@ -114,7 +114,7 @@ Lemma mpos_of_positive {Σ kn mdecl Γ t} :
   no_ind_occ kn t || prod_ind_shape kn t -> mpos_arg kn mdecl Γ t.
 Proof.
   induction 1 as [Γ ty hty|Γ l ind idecl hl hall hat|Γ na s b ty ty' T _ IH
-                 |Γ na sA sB ty ty' hty _ IH|Γ ty ty' hr _ IH]; intros hpre.
+                 |Γ na sA sB ty ty' hty _ IH|Γ ty ty' hr _ IH|Γ s s' ty _ IH]; intros hpre.
   - apply mpos_closed. unfold no_block_occ in hty. now rtoProp.
   - apply (mpos_concl _ _ _ _ _ idecl); [exact hl| |exact hat].
     eapply All_impl; [exact hall|]. intros x [hx]. unfold no_block_occ in hx. now rtoProp.
@@ -127,6 +127,8 @@ Proof.
     destruct hr as [t0|t0 u0 v0 hs _].
     + apply IH. now rw h.
     + exfalso. rw (positivity_step_shape _ _ _ _ _ hs) in hpre. discriminate hpre.
+  - (* A lift is not of the shape [forall Δ, I ...]: it is block-free. *)
+    destruct (no_ind_occ kn (tUp s s' ty)) eqn:h; [exact (mpos_closed _ _ _ _ h)|discriminate hpre].
 Qed.
 
 Lemma mpos_of_comparison {cf : checker_flags} {Σ kn mdecl Γ t} :
@@ -148,6 +150,8 @@ Proof.
    + exfalso. rw (positivity_step_shape _ _ _ _ _ hs) in hpre. discriminate hpre.
  - contradiction.
  - cbn in hpre. apply eqb_eq in hpre. contradiction.
+ - (* A lift is not of the shape [forall Δ, I ...]. *)
+   discriminate hpre.
 Qed.
 
 (** ** Positive occurrences are monotone
@@ -518,6 +522,7 @@ Proof.
   - apply fix_val_ext.
     + apply map_eqS. eapply All_impl; [exact X|]. intros d [[h] _]. constructor. apply h.
     + apply nth_map_fun_ext. eapply All_impl; [exact X|]. intros d [_ [h]]. constructor. intros vals. apply h.
+  - destruct IHt as [IHt]. exact (IHt γ).
 Qed.
 
 Lemma tagree_trans g1 v1 g2 v2 g3 v3 T :

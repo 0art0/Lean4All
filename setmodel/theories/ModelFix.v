@@ -291,34 +291,56 @@ Section Prefix.
   Context (g : genv) (v : valuation).
 
   Fixpoint dsetn (m : nat) (t : term) (γ : nat -> ZFSet) : ZFSet :=
-    match m, t with
-    | 0, _ => oneS
-    | S m, tProd _ _ s2 A B =>
-      if Sort.is_propositional s2 then ∅ else
-      ⋃ (repl (interp g v γ A) (fun a => repl (dsetn m B (scons a γ)) (fun e => ⟨ a ; e ⟩)))
-    | S _, _ => ∅
+    match m with
+    | 0 => oneS
+    | S m =>
+      (fix go t γ :=
+        match t with
+        | tUp _ _ A => go A γ
+        | tProd _ _ s2 A B =>
+          if Sort.is_propositional s2 then ∅ else
+          ⋃ (repl (interp g v γ A) (fun a => repl (dsetn m B (scons a γ)) (fun e => ⟨ a ; e ⟩)))
+        | _ => ∅
+        end) t γ
     end.
 
   Fixpoint curn (m : nat) (t : term) (γ : nat -> ZFSet) (F : ZFSet -> ZFSet) : ZFSet :=
-    match m, t with
-    | 0, _ => F ∅
-    | S m, tProd _ _ s2 A B =>
-      if Sort.is_propositional s2 then ∅ else
-      lam (interp g v γ A) (fun a => curn m B (scons a γ) (fun e => F ⟨ a ; e ⟩))
-    | S _, _ => ∅
+    match m with
+    | 0 => F ∅
+    | S m =>
+      (fix go t γ F :=
+        match t with
+        | tUp _ _ A => go A γ F
+        | tProd _ _ s2 A B =>
+          if Sort.is_propositional s2 then ∅ else
+          lam (interp g v γ A) (fun a => curn m B (scons a γ) (fun e => F ⟨ a ; e ⟩))
+        | _ => ∅
+        end) t γ F
     end.
 End Prefix.
 
 Fixpoint uncn (m : nat) (t : term) (f e : ZFSet) : ZFSet :=
-  match m, t with
-  | S m, tProd _ _ _ _ B => uncn m B (app f (pfst e)) (psnd e)
-  | _, _ => f
+  match m with
+  | 0 => f
+  | S m =>
+    (fix go t f e :=
+      match t with
+      | tUp _ _ A => go A f e
+      | tProd _ _ _ _ B => uncn m B (app f (pfst e)) (psnd e)
+      | _ => f
+      end) t f e
   end.
 
 Fixpoint dconcln (m : nat) (t : term) : term :=
-  match m, t with
-  | S m, tProd _ _ _ _ B => dconcln m B
-  | _, _ => t
+  match m with
+  | 0 => t
+  | S m =>
+    (fix go t :=
+      match t with
+      | tUp _ _ A => go A
+      | tProd _ _ _ _ B => dconcln m B
+      | _ => t
+      end) t
   end.
 
 (** [E] extended by the [m] components of a tuple, the first outermost. *)
@@ -328,10 +350,33 @@ Fixpoint tenvn (m : nat) (E : nat -> ZFSet) (e : ZFSet) : nat -> ZFSet :=
   | S m => tenvn m (scons (pfst e) E) (psnd e)
   end.
 
-Lemma relprods_S m t : relprods (S m) t ->
+(** The functions along the first products of a type look through the
+    lifts at its head, as [relprods] and [proprods] do, and [interp] and
+    [headok] see through lifts: a statement about a type follows from the
+    statement about the type under its head lift, so it is proved for the
+    types with no head lift. *)
+Definition not_up (t : term) : Prop := match t with tUp _ _ _ => False | _ => True end.
+
+Lemma up_ind (P : term -> Type) :
+  (forall s s' A, P A -> P (tUp s s' A)) -> (forall t, not_up t -> P t) -> forall t, P t.
+Proof.
+  intros hup hother t. induction t; try (apply hother; exact I). apply hup, IHt.
+Qed.
+
+Lemma up_indS (P : term -> SProp) :
+  (forall s s' A, P A -> P (tUp s s' A)) -> (forall t, not_up t -> P t) -> forall t, P t.
+Proof.
+  intros hup hother t. induction t; try (apply hother; exact I). apply hup, IHt.
+Qed.
+
+Ltac up_induct t :=
+  first [induction t as [? ? ? ?|t nu] using up_ind|induction t as [? ? ? ?|t nu] using up_indS];
+  [assumption|].
+
+Lemma relprods_S m t : not_up t -> relprods (S m) t ->
   ∑ na s1 s2 A B, (t = tProd na s1 s2 A B) × (Sort.is_propositional s2 = false) × relprods m B.
 Proof.
-  destruct t; cbn; try discriminate. intros h. apply andb_prop in h as [h1 h2].
+  destruct t; cbn; try discriminate; try contradiction. intros _ h. apply andb_prop in h as [h1 h2].
   eexists _, _, _, _, _. split; [reflexivity|split; [|exact h2]].
   now destruct Sort.is_propositional.
 Qed.
@@ -374,7 +419,7 @@ Section PrefixLemmas.
   Proof.
     induction m as [|m IH] in t, γ, F, e |- *.
     - cbn. intros _ he. apply in_oneS in he. exact (fequal F (sym he)).
-    - intros hr. destruct (relprods_S _ _ hr) as (na & s1 & s2 & A & B & -> & hs2 & hr').
+    - up_induct t. intros hr. destruct (relprods_S _ _ nu hr) as (na & s1 & s2 & A & B & -> & hs2 & hr').
       intros he. apply (in_dsetn_prod _ _ _ _ _ _ _ _ _ _ hs2) in he. destruct he as [a [ha [e' [he' ee]]]].
       destruct (sym ee). cbn [curn uncn]. rw hs2.
       refine (trans (fequal2 (fun x y => uncn m B (app (lam (interp g v γ A) _) x) y)
@@ -387,7 +432,7 @@ Section PrefixLemmas.
   Proof.
     induction m as [|m IH] in t, γ, F, F' |- *.
     - cbn. intros h. exact (h ∅ empty_in_oneS).
-    - intros h. destruct t; try reflexivity. cbn [curn].
+    - up_induct t. intros h. destruct t; try reflexivity; try (exfalso; exact nu). cbn [curn].
       destruct (Sort.is_propositional sB) eqn:hs2; [reflexivity|].
       apply lam_ext; [reflexivity|]. intros a ha. apply IH.
       intros e' he'. apply h. exact (pair_in_dsetn _ _ _ _ _ _ _ _ _ _ _ hs2 ha he').
@@ -396,7 +441,7 @@ Section PrefixLemmas.
   Lemma curn_uncn m t γ f : relprods m t -> f ∈ interp g v γ t -> curn g v m t γ (uncn m t f) ≡ f.
   Proof.
     induction m as [|m IH] in t, γ, f |- *; [intros _ _; reflexivity|].
-    intros hr. destruct (relprods_S _ _ hr) as (na & s1 & s2 & A & B & -> & hs2 & hr').
+    up_induct t. intros hr. destruct (relprods_S _ _ nu hr) as (na & s1 & s2 & A & B & -> & hs2 & hr').
     intros hf. rw interp_prod_rel in hf; [exact hs2|].
     cbn [curn]. rw hs2. refine (trans _ (lam_app_eta _ _ _ _ hf)).
     apply lam_ext; [reflexivity|]. intros a ha.
@@ -409,7 +454,7 @@ Section PrefixLemmas.
     uncn m t f e ∈ interp g v (tenvn m γ e) (dconcln m t).
   Proof.
     induction m as [|m IH] in t, γ, f, e |- *; [intros _ hf _; exact hf|].
-    intros hr. destruct (relprods_S _ _ hr) as (na & s1 & s2 & A & B & -> & hs2 & hr').
+    up_induct t. intros hr. destruct (relprods_S _ _ nu hr) as (na & s1 & s2 & A & B & -> & hs2 & hr').
     intros hf he. rw interp_prod_rel in hf; [exact hs2|].
     apply (in_dsetn_prod _ _ _ _ _ _ _ _ _ _ hs2) in he. destruct he as [a [ha [e' [he' ee]]]].
     destruct (sym ee). cbn [uncn tenvn dconcln].
@@ -425,7 +470,7 @@ Section PrefixLemmas.
     curn g v m t γ F ∈ interp g v γ t.
   Proof.
     induction m as [|m IH] in t, γ, F |- *; [intros _ _ h; exact (h ∅ empty_in_oneS)|].
-    intros hr. destruct (relprods_S _ _ hr) as (na & s1 & s2 & A & B & -> & hs2 & hr').
+    up_induct t. intros hr. destruct (relprods_S _ _ nu hr) as (na & s1 & s2 & A & B & -> & hs2 & hr').
     intros hk hF. rw interp_prod_rel; [exact hs2|]. cbn [curn headok] in hk |- *. rw hs2.
     apply lam_in_pi.
     - intros a ha. apply lvl_product_cod; [exact hs2|]. exact (fstS (sndS hk a ha)).
@@ -468,7 +513,7 @@ Section PrefixLemmas.
     induction m as [|m IH] in t, γ, body, E, e |- *.
     - cbn. intros h. injection h as ->. reflexivity.
     - intros hb. destruct (strip_lambdas_S _ _ _ hb) as (naL & s1L & s2L & AL & BL & b & -> & hb').
-      intros hr. destruct (relprods_S _ _ hr) as (na & s1 & s2 & A & B & -> & hs2 & hr').
+      up_induct t. intros hr. destruct (relprods_S _ _ nu hr) as (na & s1 & s2 & A & B & -> & hs2 & hr').
       intros hf he. rw interp_prod_rel in hf; [exact hs2|].
       apply (in_dsetn_prod _ _ _ _ _ _ _ _ _ _ hs2) in he. destruct he as [a [ha [e' [he' ee]]]].
       destruct (sym ee). cbn [uncn tenvn].
@@ -650,11 +695,16 @@ Section PropPrefix.
   (** The tuples of the values of the first [m] domains, through products
       into propositions. *)
   Fixpoint dsetp (m : nat) (t : term) (γ : nat -> ZFSet) : ZFSet :=
-    match m, t with
-    | 0, _ => oneS
-    | S m, tProd _ _ _ A B =>
-      ⋃ (repl (interp g v γ A) (fun a => repl (dsetp m B (scons a γ)) (fun e => ⟨ a ; e ⟩)))
-    | S _, _ => ∅
+    match m with
+    | 0 => oneS
+    | S m =>
+      (fix go t γ :=
+        match t with
+        | tUp _ _ A => go A γ
+        | tProd _ _ _ A B =>
+          ⋃ (repl (interp g v γ A) (fun a => repl (dsetp m B (scons a γ)) (fun e => ⟨ a ; e ⟩)))
+        | _ => ∅
+        end) t γ
     end.
 
   Lemma pair_in_dsetp m na s1 s2 A B γ a e' :
@@ -671,7 +721,7 @@ Lemma empty_in_prods g v m t γ : proprods m t ->
   (∀ e ∈ dsetp g v m t γ, ∅ ∈ interp g v (tenvn m γ e) (dconcln m t)) -> ∅ ∈ interp g v γ t.
 Proof.
   induction m as [|m IH] in t, γ |- *; [intros _ h; exact (h ∅ empty_in_oneS)|].
-  destruct t; cbn [proprods]; try discriminate. intros hp h. apply andb_prop in hp as [hs hp].
+  up_induct t. destruct t; cbn [proprods]; try discriminate; try (exfalso; exact nu). intros hp h. apply andb_prop in hp as [hs hp].
   cbn [interp]. rw hs. apply empty_in_propPi. intros a ha. apply IH; [exact hp|].
   intros e he. have h' := h ⟨ a ; e ⟩ (pair_in_dsetp _ _ _ _ _ _ _ _ _ _ _ ha he).
   cbn [tenvn dconcln] in h'.
@@ -681,7 +731,7 @@ Qed.
 
 Lemma proprods_sub g v m t γ : 0 < m -> proprods m t -> interp g v γ t ⊂ oneS.
 Proof.
-  destruct m as [|m]; [lia|]. destruct t; cbn [proprods]; try discriminate. intros _ hp.
+  destruct m as [|m]; [lia|]. up_induct t. destruct t; cbn [proprods]; try discriminate; try (exfalso; exact nu). intros _ hp.
   apply andb_prop in hp as [hs _]. cbn [interp]. rw hs. apply propPi_sub.
 Qed.
 
@@ -737,7 +787,7 @@ Lemma uncn_in_p g v m t γ f e : f ∈ interp g v γ t -> e ∈ dsetp g v m t γ
   uncn m t f e ∈ interp g v (tenvn m γ e) (dconcln m t).
 Proof.
   induction m as [|m IH] in t, γ, f, e |- *; [intros hf _; exact hf|].
-  destruct t; intros hf he; try (cbn in he; destruct (ZFinempty _ he)).
+  up_induct t. destruct t; intros hf he; try (exfalso; exact nu); try (cbn in he; destruct (ZFinempty _ he)).
   apply in_dsetp_prod in he. destruct he as [a [ha [e' [he' ee]]]].
   destruct (sym ee). cbn [uncn tenvn dconcln].
   assert (hap : app f a ∈ interp g v (scons a γ) t2).
@@ -762,7 +812,7 @@ Lemma dsetp_genv (P : kername -> bool) g1 g2 v k m t γ γ' :
   dsetp g1 v m t γ ≡ dsetp g2 v m t γ'.
 Proof.
   intros hg. induction m as [|m IH] in k, t, γ, γ' |- *; [intros; reflexivity|].
-  destruct t; try (intros; reflexivity). cbn [wfm dsetp]. intros ht e. apply andb_prop in ht as [hA hB].
+  up_induct t. destruct t; try (exfalso; exact nu); try (intros; reflexivity). cbn [wfm dsetp]. intros ht e. apply andb_prop in ht as [hA hB].
   assert (eA : interp g1 v γ t1 ≡ interp g2 v γ' t1)
     by exact (trans (interp_genv _ _ _ _ _ γ P hA hg) (interp_ext _ _ _ _ _ e)).
   apply fequal. apply repl_ext; [exact eA|]. intros a _.
@@ -776,7 +826,7 @@ Lemma dsetp_noocc g1 g2 v kn m t γ γ' :
   dsetp g1 v m t γ ≡ dsetp g2 v m t γ'.
 Proof.
   intros hc hg. induction m as [|m IH] in t, γ, γ' |- *; [intros; reflexivity|].
-  destruct t; try (intros; reflexivity). cbn [dom_noocc dsetp]. intros ht e. apply andb_prop in ht as [hA hB].
+  up_induct t. destruct t; try (exfalso; exact nu); try (intros; reflexivity). cbn [dom_noocc dsetp]. intros ht e. apply andb_prop in ht as [hA hB].
   assert (eA : interp g1 v γ t1 ≡ interp g2 v γ' t1)
     by exact (trans (interp_genv_noocc _ _ _ _ γ kn hc hg hA) (interp_ext _ _ _ _ _ e)).
   apply fequal. apply repl_ext; [exact eA|]. intros a _.
@@ -785,10 +835,17 @@ Proof.
 Qed.
 
 (** The products [FixShape.decompose_prods] takes apart. *)
+Lemma interp_strip_up g v γ t : interp g v γ (strip_up t) = interp g v γ t.
+Proof. induction t; try reflexivity. exact IHt. Qed.
+
+(** The conclusion [decompose_prods] returns has no head lift, the
+    conclusion [dconcln] returns may keep the lifts of a type with no
+    product. *)
 Lemma decompose_prods_concl t s Δ T s' :
-  FixShape.decompose_prods t s = (Δ, T, s') -> dconcln #|Δ| t = T.
+  FixShape.decompose_prods t s = (Δ, T, s') -> strip_up (dconcln #|Δ| t) = T.
 Proof.
   induction t in s, Δ, T, s' |- *; cbn; try (intros h; injection h as <- <- _; reflexivity).
+  { intros h. specialize (IHt _ _ _ _ h). destruct #|Δ|; exact IHt. }
   destruct (FixShape.decompose_prods t2 sB) as [[Δ' T'] s''] eqn:e. intros h. injection h as <- <- _.
   rw length_app Nat.add_comm. cbn. exact (IHt2 _ _ _ _ e).
 Qed.
@@ -797,7 +854,8 @@ Lemma decompose_prods_wfm (P : kername -> bool) k t s Δ ind u args s' :
   wfm P k t -> FixShape.decompose_prods t s = (Δ, tInd ind u args, s') ->
   forallb (wfm P (#|Δ| + k)) args.
 Proof.
-  induction t in k, s, Δ, s' |- *; cbn; try (intros _ h; discriminate h).
+  induction t in k, s, Δ, s' |- *; cbn; try (intros _ h; discriminate h);
+    try (intros ht h; exact (IHt _ _ _ _ ht h)).
   - intros ht. destruct (FixShape.decompose_prods t2 sB) as [[Δ' T'] s''] eqn:e. intros h.
     injection h as <- -> _. apply andb_prop in ht as [_ hB].
     rw length_app. cbn. replace (#|Δ'| + 1 + k) with (#|Δ'| + S k) by lia. exact (IHt2 _ _ _ _ hB e).
@@ -807,13 +865,18 @@ Qed.
 Lemma decompose_prods_noocc kn t s Δ T s' :
   no_ind_occ kn t -> FixShape.decompose_prods t s = (Δ, T, s') -> no_ind_occ kn T.
 Proof.
-  induction t in s, Δ, T, s' |- *; cbn; try (intros ht h; injection h as <- <- _; exact ht).
+  induction t in s, Δ, T, s' |- *; cbn; try (intros ht h; injection h as <- <- _; exact ht);
+    try (intros ht h; exact (IHt _ _ _ _ ht h)).
   intros ht. destruct (FixShape.decompose_prods t2 sB) as [[Δ' T'] s''] eqn:e. intros h.
   injection h as <- <- _. apply andb_prop in ht as [_ hB]. exact (IHt2 _ _ _ _ hB e).
 Qed.
 
 (** The value of an assumption of a telescope is in its type, read at the
     values of the declarations before it. *)
+Lemma decompose_prods_concl_interp g v γ t s Δ T s' :
+  FixShape.decompose_prods t s = (Δ, T, s') -> interp g v γ (dconcln #|Δ| t) = interp g v γ T.
+Proof. intros h. rw -(decompose_prods_concl _ _ _ _ _ h). symmetry. apply interp_strip_up. Qed.
+
 Lemma tsat_nth g v T γ bs q d :
   tsat g v T γ bs -> nth_error T q = Some d -> d.(decl_body) = None ->
   tenv g v T γ bs (#|T| - S q) ∈ interp g v (fun i => tenv g v T γ bs (#|T| - q + i)) d.(decl_type).
