@@ -14,10 +14,9 @@ names are unchanged.
 | Directory | Implementation and proofs |
 |---|---|
 | [`support`](support/) | Universe adapters, syntax, telescopes and partial-computation support |
-| [`normal`](normal/) | Full-normalization comparison, parameterized by a supplied normalizer |
 | [`typed`](typed/) | Typed weak-head comparison, progress, soundness and completeness |
 | [`template`](template/) | Two-context Template conversion, cumulative elaboration, annotation/readback support and correctness |
-| [`typing`](typing/) | Core/full/staged term and declaration checking, shared positivity specifications and structural guards |
+| [`typing`](typing/) | Core/full/staged term and declaration checking, supplied-normalizer comparison, shared positivity specifications and structural guards |
 | [`nested`](nested/) | Nested positivity algorithms and their reflection, soundness, completeness and termination proofs |
 | [`untyped`](untyped/) | One-context, almost-untyped conversion and all its soundness/completeness proofs |
 | [`kernel`](kernel/) | Ordinary/nested environment assembly, uniformity and environment-level correctness/refinement |
@@ -27,11 +26,15 @@ The almost-untyped checker's correctness proofs also use the shared
 nested-positivity normalization results. Declarative metatheory stays in
 `pcuic`; set-model semantics stay in `setmodel`.
 
-The dependency direction is `normal → typed → template → typing → nested → kernel
-→ pipeline`, where an arrow points from a dependency to its consumer. The `untyped` checker also consumes `template`, `typing` and `nested`
-results. Shared support can be used throughout. Environment assembly is separate because
-the ordinary checker also uses nested positivity for declaration uniformity.
-These are module dependencies, not a sequence of checker executions.
+The main checking layers run from typed comparison through Template conversion,
+term checking, nested positivity and environment assembly to the pipeline.
+The supplied-normalizer comparison interface, `typing/PCUICSafeConversion.v`,
+is also used by comparison modules in other directories, so directory grouping
+does not impose a strict dependency order. The `untyped` checker consumes
+`template`, `typing` and `nested` results. Shared support can be used throughout.
+Environment assembly is separate because the ordinary checker also uses nested
+positivity for declaration uniformity. These dependencies do not prescribe a
+sequence of checker executions.
 Fixtures exercising complete environments live in `kernel`, including the
 inductive/projection and positivity integration tests; local algorithm tests
 stay beside their implementation.

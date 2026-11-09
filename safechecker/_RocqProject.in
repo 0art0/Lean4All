@@ -1,6 +1,5 @@
 -R theories/untyped MetaRocq.UntypedSafeChecker
 -R theories/support MetaRocq.SafeChecker
--R theories/normal MetaRocq.SafeChecker
 -R theories/typed MetaRocq.SafeChecker
 -R theories/template MetaRocq.SafeChecker
 -R theories/typing MetaRocq.SafeChecker
@@ -24,9 +23,6 @@ theories/support/PartialFixpoint.v
 theories/support/TemplateEnvUniverses.v
 theories/support/TemplateEnvWalk.v
 theories/support/TemplateSyntaxEquality.v
-
-# normal
-theories/normal/PCUICSafeConversion.v
 
 # typed
 theories/typed/PCUICCaseParameters.v
@@ -91,6 +87,7 @@ theories/template/TemplateIndCheck.v
 theories/template/TemplateRecursiveTyping.v
 
 # typing
+theories/typing/PCUICSafeConversion.v
 theories/typing/GuardChecker/PCUICFixShape.v
 theories/typing/GuardChecker/PCUICFixShapeAlpha.v
 theories/typing/GuardChecker/PCUICFixShapeInst.v

@@ -32,12 +32,12 @@ class CheckerLayoutTests(unittest.TestCase):
 
     def test_manifest_is_the_source_of_load_paths(self):
         self.write("safechecker/_RocqProject.in",
-                   "# -R bogus Ignored\n-R theories/normal MetaRocq.SafeChecker\n"
+                   "# -R bogus Ignored\n-R theories/typing MetaRocq.SafeChecker\n"
                    "-R ../utils/theories MetaRocq.Utils\n"
                    "-R theories/typed MetaRocq.SafeChecker\n"
                    "-R theories/untyped MetaRocq.UntypedSafeChecker\n")
         self.assertEqual(LAYOUT.checker_flags(self.root, "../safechecker/theories"), [
-            "-R", "../safechecker/theories/normal", "MetaRocq.SafeChecker",
+            "-R", "../safechecker/theories/typing", "MetaRocq.SafeChecker",
             "-R", "../safechecker/theories/typed", "MetaRocq.SafeChecker",
             "-R", "../safechecker/theories/untyped", "MetaRocq.UntypedSafeChecker"])
 
@@ -51,13 +51,13 @@ class CheckerLayoutTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which("rocq"), "Rocq is needed for the namespace smoke test")
     def test_split_roots_preserve_qualified_imports(self):
         self.write("safechecker/_RocqProject.in",
-                   "-R theories/normal MetaRocq.SafeChecker\n"
+                   "-R theories/typing MetaRocq.SafeChecker\n"
                    "-R theories/typed MetaRocq.SafeChecker\n"
                    "-R theories/untyped MetaRocq.UntypedSafeChecker\n")
         # The GuardChecker namespace occurs under more than one physical root.
         sources = [
-            ("normal/Value.v", "Definition value : nat := 1.\n"),
-            ("normal/GuardChecker/One.v", "Definition first : nat := 1.\n"),
+            ("typing/Value.v", "Definition value : nat := 1.\n"),
+            ("typing/GuardChecker/One.v", "Definition first : nat := 1.\n"),
             ("typed/GuardChecker/Two.v",
              "From MetaRocq.SafeChecker.GuardChecker Require Import One.\n"
              "Definition second := first.\n"),
