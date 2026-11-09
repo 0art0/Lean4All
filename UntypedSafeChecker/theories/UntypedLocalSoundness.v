@@ -39,13 +39,15 @@ Proof.
    pose proof (same := graph_functional split _ _ _ derivation total). injection same as ->.
    exact (sq (H; (eq_refl, converted))).
  - intros Γ' t' r derivation Γ t A -> -> typed X computed. subst r.
-   destruct (template_split_reader_total wfΣ hInj hHeads hNorm hComparison translated t Γ A typed) as [X0 [typedX total]].
-   pose proof (same := graph_functional split _ _ _ derivation total). injection same as ->.
-   exact (sq (X0; (eq_refl, typedX))).
+   destruct (template_split_reader_total wfΣ hInj hHeads hNorm hComparison translated t Γ A typed)
+     as [t0 [X0 [[[same typed0] raised] total]]].
+   pose proof (agree := graph_functional split _ _ _ derivation total). injection agree as ->.
+   exact (sq (t0; (X0; (same, (typed0, (eq_refl, raised)))))).
  - intros Γ' A' r derivation Γ A s0 -> -> sorted s computed. subst r.
-   destruct (template_split_sort_total wfΣ hInj hHeads hNorm hComparison translated sorted) as [s1 [sorted1 total]].
-   pose proof (same := graph_functional split _ _ _ derivation total). injection same as ->.
-   exact (sq sorted1).
+   destruct (template_split_sort_total wfΣ hInj hHeads hNorm hComparison translated sorted)
+     as [A1 [s1 [[[same sorted1] below] total]]].
+   pose proof (agree := graph_functional split _ _ _ derivation total). injection agree as ->.
+   exact (sq (A1; (same, (sorted1, below)))).
 Qed.
 
 (** The soundness theorem of the one-context checker, with no obligation left. *)
@@ -53,7 +55,7 @@ Theorem untyped_checker_sound Γ t u :
  untyped_conversion declarations universes (trans_local Γ) (trans t) (trans u) ↦ Some true ->
  untyped_convertible (Σ := Σ) Γ t u.
 Proof.
- exact (untyped_sound_from_steps wfΣ hInj hNorm translated untyped_local_sound
-   (untyped_case_sound wfΣ hInj hHeads translated) Γ t u).
+ exact (untyped_sound_from_steps wfΣ hInj hHeads hNorm hComparison translated untyped_local_sound
+   (untyped_case_sound wfΣ hInj hHeads hNorm hComparison translated) Γ t u).
 Qed.
 End Local.

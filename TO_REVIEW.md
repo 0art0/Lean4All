@@ -3623,3 +3623,18 @@ cases, which cover stuck pairs, so completeness should be unaffected; the
 completeness files still have to be re-checked against the new guard.
 `neutral_sound` is stated about `strip_up t` and `strip_up u`, and
 `heterogeneous_join` turns it into the erased join the recursion carries.
+
+## 79. The untyped checker's inference reports a raised elaboration of the term (decided 2026-11-09)
+
+The split checker's reader totality now returns an elaborated term `t'` with
+`trans t' = trans t`, typed at some `X` with `Raise Σ Γ X A`, instead of a
+type of `t` itself (likewise the sort totality returns `A'` at a sort below
+the requested one). The untyped checker's `infer_sound` and `sort_sound`
+follow: `infer` reports the erasure of a type of an elaboration that raises
+to the declared type, and `sort_of` an elaboration at a sort below `s0`.
+Only `default_head_sound` consumes `infer`. It reads the head form of the
+inferred type through `Raise`: a product splits into a domain chain-related
+to the actual product's domain (`raise_prod_split`), and an inductive
+type is reached by a chain (`raise_from_ind`). The eta hook therefore
+compares bodies in the checker's context `Γ ,, vass na sa C` and moves the
+comparison to the actual domain with `untyped_convertible_vass_chain`.

@@ -24,8 +24,8 @@ From Partial Require Import Util Partial PFix.
 From Equations.Prop Require Import DepElim.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
-From MetaRocq.PCUIC Require PCUICAnnotatedTypingUnique PCUICConversionChain.
-From MetaRocq.PCUIC.Conversion Require PCUICChainCollapse.
+From MetaRocq.PCUIC Require PCUICAnnotatedTypingUnique PCUICConversionChain PCUICTelescopeWf.
+From MetaRocq.PCUIC.Conversion Require PCUICChainCollapse PCUICArityRaise.
 Import TemplateConversionSimulations.TemplateConversionSpine
   TemplateConversionSimulations.TemplateConversionSyntactic
   TemplateConversionAgreements.TemplateConversionRecordTelescope.
@@ -132,14 +132,54 @@ Qed.
 (** The product case of the default head is proved later, once the eta
     expansion lemmas are available; here it is a hypothesis. *)
 Definition product_default_hook Γ' t' u' : Prop :=
- forall Γ t u X Y s na sa sb C D,
+ forall Γ t u X Y s na sa C na' sa' sb' D' B,
    Γ' = trans_local Γ -> t' = trans t -> u' = trans u ->
    Ast.isLambda t' || Ast.isLambda u' = false ->
    typing Σ Γ t X -> typing Σ Γ u Y -> comparable_types (Σ := Σ) Γ X Y ->
-   typing Σ Γ t (tProd na sa sb C D) -> typing Σ Γ (tProd na sa sb C D) (tSort s) ->
+   wf_local Σ (Γ ,, vass na sa C) -> PCUICConversionChain.Chain Σ Γ C D' ->
+   typing Σ Γ t (tProd na' sa' sb' D' B) -> typing Σ Γ (tProd na' sa' sb' D' B) (tSort s) ->
    under (Untyped.conv (Ast.Env.vass na (trans C) :: trans_local Γ)
      (Ast.mkApps (Ast.lift 1 0 (trans t)) [Ast.tRel 0]) (Ast.mkApps (Ast.lift 1 0 (trans u)) [Ast.tRel 0])) (Some true) ->
    ∥ cumulSpec0 typing Σ Γ Conv t u X ∥.
+
+(** The inferred type of an elaboration is raised into the assigned type.
+    Raised from a product, the assigned type is chain related to a product
+    whose domain is chain related to the inferred one. *)
+Lemma raise_prod_split {Γ na sa sb C D sP A} :
+ typing Σ Γ (tProd na sa sb C D) (tSort sP) -> PCUICArityRaise.Raise Σ Γ (tProd na sa sb C D) A ->
+ ∑ na' sa' sb' D' B, PCUICConversionChain.Chain Σ Γ A (tProd na' sa' sb' D' B) × PCUICConversionChain.Chain Σ Γ C D'.
+Proof.
+ intros h r. remember (tProd na sa sb C D) as Q eqn:eQ.
+ destruct r as [P Q c|P Q a b c c' w l|P Q nb sE sY E Y nb' sE' sB E' B' c cd c' r]; subst P.
+ - exists na, sa, sb, C, D. exact (PCUICConversionChain.chain_sym c, PCUICConversionChain.chain_nil _ _ _).
+ - exfalso. pose proof (la := PCUICChainCollapse.chain_lagree wfΣ hNorm hInj h
+     ltac:(apply C.dn_whnf_prod) ltac:(apply C.dn_whnf_sort) c).
+   inversion la; cbn in *; discriminate.
+ - pose proof (la := PCUICChainCollapse.chain_lagree wfΣ hNorm hInj h
+     ltac:(apply C.dn_whnf_prod) ltac:(apply C.dn_whnf_prod) c).
+   depelim la; [|cbn in *; discriminate].
+   match goal with hd : PCUICConversionChain.Chain Σ Γ C E |- _ =>
+     exists nb', sE', sB, E', B';
+     exact (PCUICConversionChain.chain_sym c', PCUICConversionChain.chain_trans hd (PCUICConversionChain.chain_sym cd)) end.
+Qed.
+
+(** Raised from an inductive type, the assigned type is chain related to it. *)
+Lemma raise_from_ind {Γ i ui l s A} :
+ typing Σ Γ (tInd i ui l) (tSort s) -> PCUICArityRaise.Raise Σ Γ (tInd i ui l) A ->
+ PCUICConversionChain.Chain Σ Γ (tInd i ui l) A.
+Proof.
+ intros h r. remember (tInd i ui l) as Q eqn:eQ.
+ destruct r as [P Q c|P Q a b c c' w l'|P Q nb sE sY E Y nb' sE' sB E' B' c cd c' r]; subst P.
+ - exact c.
+ - exfalso.
+   pose proof (k := PCUICChainCollapse.chain_core_collapse wfΣ hNorm hInj h
+     ltac:(apply C.dn_whnf_ind) ltac:(apply C.dn_whnf_sort) eq_refl eq_refl eq_refl c).
+   destruct (property1_ind_left hInj Γ Conv i ui l (tSort a) s s s
+     ltac:(apply C.dn_whnf_ind) ltac:(apply C.dn_whnf_sort) h
+     (cumul_typing wfΣ _ _ _ _ _ k).2 k) as (? & ? & ? & ? & [absurd _]).
+   discriminate absurd.
+ - exfalso. exact (PCUICChainCollapse.chain_ind_prod_absurd wfΣ hNorm hInj h c).
+Qed.
 
 Lemma template_product_cases (A' : Ast.term) :
  (∑ na A0 B, A' = Ast.tProd na A0 B) + (forall na A0 B, A' <> Ast.tProd na A0 B).
@@ -177,10 +217,10 @@ Proof.
  unfold Untyped.head_default in execution.
  apply under_bind_inv in execution as [[_ absurd]|[A [inferred rest]]]; [discriminate absurd|].
  apply under_infer in inferred. cbn [sound_request] in inferred. destruct inferred as [_ inferred].
- destruct (inferred Γ t X eq_refl eq_refl left A eq_refl) as [[X0 [eX0 typedX0]]].
+ destruct (inferred Γ t X eq_refl eq_refl left A eq_refl) as [[t0 [X0 [et0 [typed0 [eX0 raised]]]]]].
  apply under_bind_inv in rest as [[_ absurd]|[A' [reduced continued']]]; [discriminate absurd|].
  apply under_whnf in reduced. cbn [sound_request] in reduced. destruct reduced as [_ reduced].
- destruct (annotated_typing_boundary (wfΣ := wfΣ) typedX0) as [s sortedX0].
+ destruct (annotated_typing_boundary (wfΣ := wfΣ) typed0) as [s sortedX0].
  pose proof (sortTyped := type_Sort Σ Γ s (typing_wf_local left) (typing_wf_sort wfΣ sortedX0)).
  destruct (reduced Γ X0 (tSort s) (Sort.super s) eq_refl (eq_sym eX0) sortedX0 sortTyped
    ltac:(destruct s; reflexivity) A' eq_refl) as [[A0 [eA0 convX0]]].
@@ -191,10 +231,14 @@ Proof.
    destruct (trans_prod_inv _ _ _ _ eProd) as (sa & sb & C & D & eS & <- & _).
    destruct (cumul_typing wfΣ _ _ _ _ _ convX0) as [_ sortedA0].
    destruct (chain_strip_up _ _ _ sortedA0) as [sP [sortedP chP]]. rewrite eS in sortedP, chP.
-   pose proof (atP := PCUICChainCollapse.chain_retype wfΣ
-     (PCUICConversionChain.chain_cons (s; convX0) chP) typedX0).
-   destruct (productSound sP na sa sb C D eq_refl eq_refl eq_refl lambda left right comparable atP sortedP
-     continued') as [c]. exact (conversion_join wfΣ c). }
+   pose proof (chXP := PCUICConversionChain.chain_cons (s; convX0) chP).
+   pose proof (raisedP := PCUICArityRaise.raise_chain_left Σ (PCUICConversionChain.chain_sym chXP) raised).
+   destruct (raise_prod_split sortedP raisedP) as (na' & sa' & sb' & D' & B & chX & chCD).
+   pose proof (atP := PCUICChainCollapse.chain_retype wfΣ chX left).
+   destruct (annotated_typing_boundary (wfΣ := wfΣ) atP) as [sQ sortedQ].
+   pose proof (hw := typing_wf_local (PCUICTelescopeWf.inversion_Prod_codom sortedP)).
+   destruct (productSound sQ na sa C na' sa' sb' D' B eq_refl eq_refl eq_refl lambda left right comparable
+     hw chCD atP sortedQ continued') as [c]. exact (conversion_join wfΣ c). }
  rewrite (match_not_product (trans A0) _ _ notProd) in continued'.
  unfold Untyped.record_projections_of in continued'.
  destruct (AstUtils.decompose_app (trans A0)) as [head rawargs] eqn:dec.
@@ -209,17 +253,16 @@ Proof.
  rewrite surface_core_strip_up in ecore.
  destruct (chain_strip_up _ _ _ sortedA0) as [sI [sortedI chI]]. rewrite ecore in sortedI, chI.
  pose proof (chX0 := PCUICConversionChain.chain_cons (s; convX0) chI).
- pose proof (ht := PCUICChainCollapse.chain_retype wfΣ chX0 typedX0).
+ pose proof (raisedI := PCUICArityRaise.raise_chain_left Σ (PCUICConversionChain.chain_sym chX0) raised).
+ pose proof (chIX := raise_from_ind sortedI raisedI).
+ pose proof (ht := PCUICChainCollapse.chain_retype wfΣ (PCUICConversionChain.chain_sym chIX) left).
  assert (closed : is_closed_context Γ) by exact (wf_local_closed_context (typing_wf_local left)).
- pose proof (toX := PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _ left typedX0).
  assert (hu : typing Σ Γ u (tInd ind ui args)).
  { destruct comparable as [ch|(s0 & s0' & -> & ->)].
-   - pose proof (uX0 := PCUICChainCollapse.chain_retype wfΣ
-       (PCUICConversionChain.chain_trans (PCUICConversionChain.chain_sym ch) toX) right).
-     exact (PCUICChainCollapse.chain_retype wfΣ chX0 uX0).
+   - pose proof (uX := PCUICChainCollapse.chain_retype wfΣ (PCUICConversionChain.chain_sym ch) right).
+     exact (PCUICChainCollapse.chain_retype wfΣ (PCUICConversionChain.chain_sym chIX) uX).
    - exfalso.
-     pose proof (ch := PCUICConversionChain.chain_trans (PCUICConversionChain.chain_sym chX0)
-       (PCUICConversionChain.chain_sym toX)).
+     pose proof (ch := chIX).
      pose proof (c := PCUICChainCollapse.chain_core_collapse wfΣ hNorm hInj sortedI
        ltac:(apply C.dn_whnf_ind) ltac:(apply C.dn_whnf_sort) eq_refl eq_refl eq_refl ch).
      destruct (property1_ind_left hInj Γ Conv ind ui args (tSort s0) sI sI sI

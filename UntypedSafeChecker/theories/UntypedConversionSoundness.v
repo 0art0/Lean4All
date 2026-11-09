@@ -11,6 +11,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormalInjectivity.
+From MetaRocq.PCUIC.Conversion Require PCUICArityRaise.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts
   TemplateConversionSimulations TemplateConversionSplitNeutrals PartialFixpoint PartialFixpointGraph.
@@ -104,11 +105,13 @@ Definition whnf_sound Γ' t' (r : option Ast.term) : Prop :=
 
 Definition infer_sound Γ' t' (r : option Ast.term) : Prop :=
  forall Γ t A, Γ' = trans_local Γ -> t' = trans t -> typing Σ Γ t A ->
- forall X, r = Some X -> ∥ ∑ X0, (trans X0 = X) × typing Σ Γ t X0 ∥.
+ forall X, r = Some X -> ∥ ∑ t0 X0, (trans t0 = trans t) × typing Σ Γ t0 X0 × (trans X0 = X) ×
+   PCUICArityRaise.Raise Σ Γ X0 A ∥.
 
 Definition sort_sound Γ' A' (r : option sort) : Prop :=
  forall Γ A s0, Γ' = trans_local Γ -> A' = trans A -> typing Σ Γ A (tSort s0) ->
- forall s, r = Some s -> ∥ typing Σ Γ A (tSort s) ∥.
+ forall s, r = Some s -> ∥ ∑ A0, (trans A0 = trans A) × typing Σ Γ A0 (tSort s) ×
+   leq_sort (global_ext_constraints Σ) s s0 ∥.
 
 Local Abbreviation split := (TemplateSplit.step declarations universes).
 
