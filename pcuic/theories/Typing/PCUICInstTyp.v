@@ -1002,6 +1002,14 @@ Proof.
     cbn. eapply type_Raise; [exact (iht _ _ hΔ hσ)|exact (ihA _ _ hΔ hσ)|exact hws|exact hle].
   - intros Γ t A s s' ht iht hA ihA hws hle Δ σ hΔ hσ.
     eapply type_Lower; [exact (iht _ _ hΔ hσ)|exact (ihA _ _ hΔ hσ)|exact hws|exact hle].
+  (* T18. type_UpA *)
+  - intros Γ na sA sB A B s s' sT sU g wfΓ hg ihg hT ihT hc hws hle hU ihU Δ σ hΔ hσ.
+    have ihT' := ihT _ _ hΔ hσ. cbn [inst] in ihT'.
+    have hc' : arity_concl (tProd na sA sB A B) = Some s := hc.
+    have ihU' := ihU _ _ hΔ hσ. rw (inst_arity_up σ _ _ s' hc') in ihU'. cbn [inst] in ihU'.
+    have ihg' := ihg _ _ hΔ hσ. cbn [inst] in ihg'.
+    rw (inst_arity_up σ _ _ s' hc'). cbn [inst].
+    eapply type_UpA; [exact ihg'|exact ihT'|now apply inst_arity_concl|exact hws|exact hle|exact ihU'].
 
   (* ---------------------------------------------------------------- *)
   (* C1. conv_Trans *)
@@ -1695,6 +1703,34 @@ Proof.
     * exact (unbox hrarg).
     * exact (unbox hname).
     * exact (unbox hsort).
+
+  (* C41. cumul_UpA *)
+  - intros Γ pb T T' s' t' g g' sU ht iht hu ihu cT icT hs cg icg Δ σ hΔ hσ hΓ.
+    destruct (typing_tUpA_arity ht) as [s hc].
+    have iht' := iht _ _ hΔ hσ. rw (inst_arity_up σ _ _ s' hc) in iht'. cbn [inst] in iht'.
+    have ihu' := ihu _ _ hΔ hσ. rw (inst_arity_up σ _ _ s' hc) in ihu'. cbn [inst] in ihu'.
+    have icT' := icT _ _ hΔ hσ hΓ. cbn [inst] in icT'.
+    have icg' := icg _ _ hΔ hσ hΓ.
+    rw (inst_arity_up σ _ _ s' hc). cbn [inst].
+    eapply cumul_UpA; [exact iht'|exact ihu'|exact icT'|exact hs|exact icg'].
+  (* C42. cumul_upA_beta *)
+  - intros Γ pb na sA sB A B na' sA' sB' A' B' s s' g a X hB ihB ha iha hc hh ihh hr ihr Δ σ hΔ hσ hΓ.
+    assert (HA : lift_typing0 (typing Σ Δ) (j_vass_s na A.[σ] sA))
+      by exact (lt_inst (j := j_vass_s na A sA) X hΔ hσ).
+    assert (wfext : wf_local Σ (Δ ,, vass na sA A.[σ]))
+      by (constructor; [exact hΔ|exact HA]).
+    have hc0 : arity_concl (B' {0 := a}) = Some s by now apply subst_arity_concl.
+    have ihr' := ihr _ _ hΔ hσ. rw (inst_up_at σ _ _ s' _ hc0) in ihr'.
+    rw !subst10_inst in ihr'. cbn [inst] in ihr'. rw ?inst_up_Up in ihr'.
+    have ihh' := ihh _ _ hΔ hσ. cbn [inst] in ihh'. rw ?inst_up_Up in ihh'.
+    rw (inst_up_at σ _ _ s' _ hc0) !subst10_inst. cbn [inst]. rw !inst_up_Up.
+    eapply cumul_upA_beta.
+    + exact HA.
+    + eapply ihB; [exact wfext|now eapply well_subst_Up].
+    + exact (iha _ _ hΔ hσ).
+    + now apply inst_arity_concl.
+    + exact ihh'.
+    + exact ihr'.
   Unshelve. all: exact wfΣ.
 Qed.
 

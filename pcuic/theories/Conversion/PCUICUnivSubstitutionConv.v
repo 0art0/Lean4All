@@ -850,6 +850,30 @@ Proof.
   now rw [_@[u]](subst_instance_universe_plus _ 1).
 Qed.
 
+(** The arity lift helpers commute with universe instantiation (TO_REVIEW
+    note 88): an instance maps a sort to a sort and a product to a product. *)
+Lemma subst_instance_arity_concl u T s :
+  arity_concl T = Some s -> arity_concl (subst_instance u T) = Some (subst_instance_sort u s).
+Proof. induction T; cbn; try congruence. eauto. Qed.
+
+Lemma subst_instance_arity_up_sort u B s' :
+  subst_instance_sort u (arity_up_sort B s') = arity_up_sort (subst_instance u B) (subst_instance_sort u s').
+Proof.
+  induction B; cbn; try apply subst_instance_univ_super.
+  now rw product_subst_instance IHB2.
+Qed.
+
+Lemma subst_instance_arity_up u T s' :
+  subst_instance u (arity_up T s') = arity_up (subst_instance u T) (subst_instance_sort u s').
+Proof.
+  induction T; cbn; auto.
+  now rw -IHT2 subst_instance_arity_up_sort.
+Qed.
+
+Lemma subst_instance_up_at u T s' g :
+  subst_instance u (up_at T s' g) = up_at (subst_instance u T) (subst_instance_sort u s') (subst_instance u g).
+Proof. destruct T; reflexivity. Qed.
+
 
 Lemma subst_instance_extended_subst u Γ :
   subst_instance u (extended_subst Γ 0) =

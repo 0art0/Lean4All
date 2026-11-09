@@ -64,7 +64,9 @@ Inductive head_type {cf : checker_flags} (Σ : global_env_ext) (Γ : context) :
     primitive_constant Σ (prim_val_tag p) = Some prim_ty ->
     head_type Σ Γ (tPrim p) (prim_type p prim_ty)
 | head_Up s s' A :
-    head_type Σ Γ (tUp s s' A) (tSort s').
+    head_type Σ Γ (tUp s s' A) (tSort s')
+| head_UpA T s' f :
+    head_type Σ Γ (tUpA T s' f) (arity_up T s').
 
 Derive Signature for head_type.
 

@@ -500,6 +500,17 @@ Proof.
 Qed.
 
 (** Sorts of one type compare. *)
+(** A product is not related to a sort by a chain; arity lifts, typed at
+    products, are therefore never types (notes 87 and 88). *)
+Lemma chain_prod_sort_absurd {Γ na sA sB A B s s0} :
+  typing Σ Γ (tProd na sA sB A B) (tSort s0) ->
+  Chain Σ Γ (tProd na sA sB A B) (tSort s) -> False.
+Proof.
+  intros h ch.
+  pose proof (chain_lagree h ltac:(apply dn_whnf_prod) ltac:(apply dn_whnf_sort) ch) as la.
+  depelim la. cbn in *. discriminate.
+Qed.
+
 Lemma sort_of_type_compare {Γ X s s'} :
   typing Σ Γ X (tSort s) -> typing Σ Γ X (tSort s') -> eq_sort Σ  s s'.
 Proof.

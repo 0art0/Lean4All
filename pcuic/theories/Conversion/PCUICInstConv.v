@@ -1373,6 +1373,7 @@ Proof.
     * eapply map_predicate_shift_eq_spec; solve_all; eauto using up_ext_cond.
     * apply map_branch_shift_eq_spec; solve_all; eauto using up_ext_cond.
   - f_equal; eauto.
+  - move/andP: Ht => [? ?]; f_equal; eauto.
 Qed.
 
 Lemma inst_on_free_vars n t σ :

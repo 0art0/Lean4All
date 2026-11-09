@@ -25,6 +25,7 @@ Fixpoint spine_up_free (t : term) : bool :=
   match t with
   | tApp _ _ _ _ _ f _ => spine_up_free f
   | tUp _ _ _ => false
+  | tUpA _ _ _ => false
   | _ => true
   end.
 
@@ -349,16 +350,20 @@ Proof. intros h. exact (normal_derivation_progress _ h e). Qed.
 (** A weak head normal form whose erasure steps is neutral, possibly under a
     lift, with a head mismatch. *)
 Definition whnf_mismatch Γ t :=
-  head_mismatch Γ t + ∑ s s' A, (t = tUp s s' A) * head_mismatch Γ A.
+  head_mismatch Γ t + (∑ s s' A, (t = tUp s s' A) * head_mismatch Γ A)
+  (* An arity lift is a value whatever its body is (note 89), while its erasure
+     is the body's, which may still compute. *)
+  + ∑ T s' f, t = tUpA T s' f.
 
 Lemma whnf_progress Γ t e :
   whnf Σ Γ t -> erased_step Σ (erase_context Γ) (ea t) e -> whnf_mismatch Γ t.
 Proof.
   intros h hs. pose proof (es_not_value_former _ _ _ _ hs) as hv.
   depelim h; cbn in hv; try discriminate hv.
-  - left. exact (whne_progress _ _ _ h hs).
+  - left. left. exact (whne_progress _ _ _ h hs).
   - exfalso. rw erase_mkApps in hs. exact (es_not_mkApps_cofix _ _ _ _ _ _ hs).
-  - right. exists s, s', A. split; [reflexivity|]. exact (whne_progress _ _ _ h hs).
+  - left. right. exists s, s', A. split; [reflexivity|]. exact (whne_progress _ _ _ h hs).
+  - right. exists T, s', f. reflexivity.
 Qed.
 
 End Progress.

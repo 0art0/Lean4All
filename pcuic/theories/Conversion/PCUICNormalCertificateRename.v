@@ -210,10 +210,10 @@ Lemma quot_function_domain_rename f {ty u n1 n2 n3 D} :
 Proof.
   intros hc hD. unfold quot_function_domain in *.
   assert (hcu : closedn 0 (ty@[u])) by (rw closedn_subst_instance; exact hc).
-  destruct (ty@[u]) as [| | | | | ? ? ? A1 B1| | | | | | | | | | |]; try discriminate hD.
-  destruct B1 as [| | | | | ? ? ? A2 B2| | | | | | | | | | |]; try discriminate hD.
-  destruct B2 as [| | | | | ? ? ? A3 B3| | | | | | | | | | |]; try discriminate hD.
-  destruct B3 as [| | | | | ? ? ? A4 B4| | | | | | | | | | |]; try discriminate hD.
+  destruct (ty@[u]) as [ |  |  |  |  | ? ? ? A1 B1 |  |  |  |  |  |  |  |  |  |  |  | ]; try discriminate hD.
+  destruct B1 as [ |  |  |  |  | ? ? ? A2 B2 |  |  |  |  |  |  |  |  |  |  |  | ]; try discriminate hD.
+  destruct B2 as [ |  |  |  |  | ? ? ? A3 B3 |  |  |  |  |  |  |  |  |  |  |  | ]; try discriminate hD.
+  destruct B3 as [ |  |  |  |  | ? ? ? A4 B4 |  |  |  |  |  |  |  |  |  |  |  | ]; try discriminate hD.
   injection hD as <-. cbn in hcu. rtoProp.
   cbn [map_annot_shift aa_arg]. rw rename_subst0. cbn [map length].
   rw (rename_closedn f 3 A4). 2: reflexivity. assumption.
@@ -2556,8 +2556,18 @@ Proof.
     |- certified_derivation _ (nj_step _ (rename _ (tUp _ _ ?A)) (rename _ (tUp _ _ _))) =>
       cbn [rename]; apply dn_step_up;
         [assumption | destruct A; cbn in *; trivial | eauto] end].
+  (* dn_step_app, whose side condition reads the head *)
+  all: try solve [match goal with
+    |- certified_derivation _ (nj_step _ (rename _ (tApp _ _ _ _ _ ?g _)) (rename _ (tApp _ _ _ _ _ _ _))) =>
+      cbn [rename]; apply dn_step_app;
+        [eauto | destruct g; cbn in *; trivial] end].
   all: try solve [ren_prelude hr; econstructor; eauto].
   all: try solve [cbn [rename]; rw rename_subst10; econstructor].
+  (* the arity lift beta step *)
+  all: try solve [match goal with
+    |- certified_derivation _ (nj_step _ (rename _ (tApp _ _ _ _ _ (tUpA _ _ _) _)) _) =>
+      rw rename_up_at rename_subst10; cbn [rename]; eapply dn_upA_beta;
+      rw rename_arity_concl; eassumption end].
   all: try solve [rw rename_mkApps; cbn [rename]; apply dn_whnf_cofix_app].
   all: try solve [eauto 6 with certrename].
   all: try solve [eapply (ren_normal_neutral hr); eauto 6 with certnren].

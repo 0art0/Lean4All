@@ -465,6 +465,13 @@ Inductive eq_term_upto_univ_napp Σ
     cmp_sort  s' t' ->
     Σ ⊢ A ==[ 0 ] A' ->
     Σ ⊢ tUp s s' A ==[ napp ] tUp t t' A'
+
+(** An arity lift compares its arity, its target sort and its function. *)
+| eq_UpA T T' s' t' f f' :
+    Σ ⊢ T ==[ 0 ] T' ->
+    cmp_sort s' t' ->
+    Σ ⊢ f ==[ 0 ] f' ->
+    Σ ⊢ tUpA T s' f ==[ napp ] tUpA T' t' f'
 where " Σ ⊢ t ==[ napp ] u " := (eq_term_upto_univ_napp Σ _ _  napp t u) : type_scope.
 
 Abbreviation eq_term_upto_univ Σ cmp_universe cmp_sort  := (eq_term_upto_univ_napp Σ cmp_universe cmp_sort  0) (only parsing).

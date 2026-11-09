@@ -707,6 +707,7 @@ Proof.
       rw /brctx' case_branch_type_fst.
       relativize #|bcontext br|; [eapply urenaming_context, hf|].
       rw case_branch_context_length //. }
+
   Unshelve. all: exact wfΣ.
 Qed.
 
@@ -1325,6 +1326,13 @@ Proof.
     cbn. eapply type_Raise; [exact (iht _ _ _ hf)|exact (ihA _ _ _ hf)|exact hws|exact hle].
   - intros Γ t A s s' ht iht hA ihA hws hle P Δ f hf.
     eapply type_Lower; [exact (iht _ _ _ hf)|exact (ihA _ _ _ hf)|exact hws|exact hle].
+  (* T18. type_UpA *)
+  - intros Γ na sA sB A B s s' sT sU g wfΓ hg ihg hT ihT hc hws hle hU ihU P Δ f hf.
+    have ihU' := ihU _ _ _ hf. rw rename_arity_up in ihU'.
+    have ihg' := ihg _ _ _ hf. cbn in ihg'.
+    have ihT' := ihT _ _ _ hf. cbn in ihT'.
+    rw rename_arity_up. cbn. cbn in ihU'.
+    eapply type_UpA; [exact ihg'|exact ihT'|now rw rename_arity_concl|exact hws|exact hle|exact ihU'].
 
   (* ---------------------------------------------------------------- *)
   (* C1. conv_Trans *)
@@ -2064,6 +2072,31 @@ Proof.
     * exact (unbox hrarg).
     * exact (unbox hname).
     * exact (unbox hsort).
+  (* C41. cumul_UpA *)
+  - intros Γ pb T T' s' t' g g' sU ht iht hu ihu cT icT hs cg icg P Δ f hf hΓ.
+    have iht' := iht _ _ _ hf. have ihu' := ihu _ _ _ hf.
+    have icT' := icT _ _ _ hf hΓ. have icg' := icg _ _ _ hf hΓ.
+    rw rename_arity_up in iht'. rw rename_arity_up in ihu'. cbn [rename] in iht'. cbn [rename] in ihu'. cbn [rename] in icT'.
+    rw rename_arity_up. cbn [rename].
+    eapply cumul_UpA; [exact iht'|exact ihu'|exact icT'|exact hs|exact icg'].
+  (* C42. cumul_upA_beta *)
+  - intros Γ pb na sA sB A B na' sA' sB' A' B' s s' g a X hB ihB ha iha hc hh ihh hr ihr P Δ f hf hΓ.
+    assert (HA : lift_typing0 (typing Σ Δ) (j_vass_s na (rename f A) sA))
+      by exact (lt_rename (j := j_vass_s na A sA) X hf).
+    assert (hren : renaming (shiftnP 1 (shiftnP #|Γ| P)) Σ (Γ ,, vass na sA A)
+                     (Δ ,, vass na sA (rename f A)) (shiftn 1 f)).
+    { eapply renaming_vass. 2: exact hf.
+      constructor; [apply hf|exact HA]. }
+    have ihr' := ihr _ _ _ hf. rw rename_up_at !rename_subst10 in ihr'. cbn [rename] in ihr'.
+    have ihh' := ihh _ _ _ hf. cbn [rename] in ihh'.
+    rw rename_up_at !rename_subst10. cbn [rename].
+    eapply cumul_upA_beta.
+    + exact HA.
+    + eapply ihB. eapply renaming_extP. { now rw -(shiftnP_add 1). } exact hren.
+    + exact (iha _ _ _ hf).
+    + rw rename_arity_concl. exact hc.
+    + exact ihh'.
+    + exact ihr'.
   Unshelve. all: exact wfΣ.
 Qed.
 

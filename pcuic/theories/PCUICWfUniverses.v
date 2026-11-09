@@ -447,6 +447,7 @@ Section CheckerFlags.
       | tConstruct _ _ u args => forallb fu u && forallb (on_universes fu fc) args
       | tEvar _ args => forallb (on_universes fu fc) args
       | tUp s s' A => on_sortb fu s && on_sortb fu s' && on_universes fu fc A
+      | tUpA T s' f => on_universes fu fc T && on_sortb fu s' && on_universes fu fc f
       | tPrim p => test_primu (fun x => fu x) (on_universes fu fc) p
       | _ => true
       end.

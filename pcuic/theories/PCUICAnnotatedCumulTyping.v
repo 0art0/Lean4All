@@ -188,6 +188,10 @@ Proof.
       conv_boundary_η_record, conv_boundary_Proj, iota_rel_conv_boundary, iota_irrel_conv_boundary,
       conv_boundary_Raise, conv_boundary_Lower, conv_boundary_Up, conv_boundary_up_refl,
       conv_boundary_up_up, conv_boundary_up_Prod, conv_boundary_up_dom.
+  (* the arity lift: the congruence carries both typings, and the beta rule
+     types its redex by [type_App] and carries its reduct's typing *)
+  all: try solve [ split; assumption
+                 | split; [eapply type_App; eassumption|assumption] ].
   - split; [eapply typing_case_redex|assumption].
     all: try eassumption.
     all: shelve.

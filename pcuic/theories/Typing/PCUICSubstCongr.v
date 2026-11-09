@@ -964,6 +964,22 @@ Proof using All.
   - intros Γ t A s s' ht iht hA ihA hws hle Γ' Δ Δ' σ σ' h.
     eapply conv_Lower; [exact (iht _ _ _ _ _ h)| |exact hws|exact hle].
     exact (type_inst (wfΣ := wfΣ) (cs_wf h) (cs_left h) hA).
+  (* T18. type_UpA: the congruence, with the right side moved to the left
+     side's type by the hypothesis on the raised arity. *)
+  - intros Γ na sA sB A B s s' sT sU g wfΓ hg ihg hT ihT hc hws hle hU ihU Γ' Δ Δ' σ σ' h.
+    have hc' : arity_concl (tProd na sA sB A B) = Some s := hc.
+    have d := type_UpA Σ Γ na sA sB A B s s' sT sU g hg hT hc hws hle hU.
+    pose proof (dL := type_inst (wfΣ := wfΣ) (cs_wf h) (cs_left h) d).
+    have dR := cs_prime h d.
+    pose proof (hUL := type_inst (wfΣ := wfΣ) (cs_wf h) (cs_left h) hU).
+    have cU := ihU _ _ _ _ _ h.
+    have dR' := type_Conv Σ Δ _ _ _ sU dR hUL
+                  (cumul_Sym typing Σ Δ Conv _ _ _ cU).
+    have ihT' := ihT _ _ _ _ _ h. have ihg' := ihg _ _ _ _ _ h.
+    rw (inst_arity_up σ _ _ s' hc') in dL. rw (inst_arity_up σ _ _ s' hc') in dR'.
+    rw (inst_arity_up σ _ _ s' hc').
+    cbn [inst] in dL, dR', ihT', ihg' |- *.
+    eapply cumul_UpA; [exact dL|exact dR'|exact ihT'|apply compare_sort_refl|exact ihg'].
 
   (* the 29 conversion cases: the motive is [unit] *)
   - intros; exact tt.
@@ -1007,6 +1023,9 @@ Proof using All.
   - intros; exact tt.
   (* C38-C40. the match return and block type lift rules *)
   - intros; exact tt.
+  - intros; exact tt.
+  - intros; exact tt.
+  (* C41-C42. the arity lift *)
   - intros; exact tt.
   - intros; exact tt.
 Qed.

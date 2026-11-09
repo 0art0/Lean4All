@@ -234,7 +234,7 @@ Proof.
     apply app_inj_length_l in hl as [-> hl]; [|lia].
     noconf hl. now rw (huniq _ h).
   - (* the congruence: the same redex seen at a shorter spine *)
-    destruct suffix' as [|y suf] using rev_ind; [|clear IHsuf].
+    destruct suffix' as [|yy suf] using rev_ind; [|clear IHsuf].
     + (* nothing left of the recursive argument: the function cannot step *)
       exfalso.
       rw mkApps_app in hargs. cbn in hargs.
@@ -685,6 +685,49 @@ Definition step_unique_property (j : normalization_judgment) : Type :=
   | _ => unit
   end.
 
+(** Nor is it weak head neutral (note 89). *)
+Lemma certified_whne_not_upA {Γ T s' f} :
+  certified_derivation Σ (nj_whne Γ (tUpA T s' f)) -> False.
+Proof.
+  enough (H : forall j, certified_derivation Σ j ->
+    match j with nj_whne _ t => match t with tUpA _ _ _ => False | _ => True end
+    | _ => True end) by exact (H _).
+  intros j h0. destruct h0; cbn; try exact I.
+  all: match goal with |- context [mkApps ?hd ?l] =>
+    let l' := fresh "l" in generalize l; intros l';
+    destruct l' as [|x l' _] using rev_ind; [cbn; exact I|rw mkApps_app; cbn; exact I] end.
+Qed.
+
+(** The head of a weak head neutral is never an arity lift, nor is the head
+    of an applied weak head normal form: an applied arity lift steps. *)
+Definition isUpA_c (t : term) : bool :=
+  match t with tUpA _ _ _ => true | _ => false end.
+
+Lemma certified_whnf_head_not_upA_all j : certified_derivation Σ j ->
+  match j with
+  | nj_whne _ t => isUpA_c (head t) = false
+  | nj_whnf _ t => isApp t = true -> isUpA_c (head t) = false
+  | _ => True end.
+Proof.
+  intros h0. induction h0; cbn [isApp]; try exact I; try (intros; reflexivity).
+  all: try (intros _; exact IHh0).
+  all: try (match goal with |- isUpA_c (head (tApp ?na ?sA ?sB ?A ?B ?f ?a)) = _ =>
+    change (tApp na sA sB A B f a) with (mkApp (mk_app_annot na sA sB A B a) f);
+    rw head_tapp; assumption end).
+  all: try (intros; rw head_mkApps; reflexivity).
+  all: try (rw head_mkApps; reflexivity).
+  all: intro hf; discriminate hf.
+Qed.
+
+Lemma certified_upA_app_not_whnf {Γ na sA sB A B T s' f a} :
+  certified_derivation Σ (nj_whnf Γ (tApp na sA sB A B (tUpA T s' f) a)) -> False.
+Proof.
+  intro h. pose proof (certified_whnf_head_not_upA_all _ h eq_refl) as e.
+  change (tApp na sA sB A B (tUpA T s' f) a) with
+    (mkApp (mk_app_annot na sA sB A B a) (tUpA T s' f)) in e.
+  rw head_tapp in e. discriminate e.
+Qed.
+
 Lemma normal_derivation_step_unique j (h : certified_derivation Σ j) :
   step_unique_property j.
 Proof.
@@ -698,6 +741,8 @@ Proof.
                 eq_refl e e0 h (fun w hw => eq_sym (IHh w hw))). }
   all: depelim hv.
   all: try reflexivity.
+  (* an applied arity lift steps by its beta rule only *)
+  all: try solve [exfalso; eassumption].
   all: try head_absurd.
   all: try step_absurd.
   all: try relevance_clash.
@@ -723,7 +768,7 @@ Proof.
   - (* the application congruence against the argument congruence: either the
        shorter spine no longer reaches the recursive argument, and then it
        cannot step, or it does and the induction hypothesis applies to it *)
-    destruct suffix as [|y suf] using rev_ind; [|clear IHsuf].
+    destruct suffix as [|yy suf] using rev_ind; [|clear IHsuf].
     + exfalso.
       rw mkApps_app in H. cbn in H. unfold mkApp in H. noconf H.
       destruct (normal_derivation_step_fix _ h _ _ _ _ _ eq_refl e) as [hlt _].
@@ -753,11 +798,33 @@ Definition whnf_no_step : Type :=
 
 Lemma whnf_no_step_of_whne : whne_no_step -> whnf_no_step.
 Proof.
-  intros hne Γ t u h hs. depelim h; [now eapply hne|..].
+  intros hne Γ t. induction t; intros u0 h hs.
+  (* an arity lift is weak head normal when its function is, and it steps
+     only under the lift *)
+  18:{ depelim h; try solve [exfalso; eapply certified_whne_not_upA; eassumption];
+       try solve [exfalso; match goal with
+         | H : mkApps _ ?l = _ |- _ =>
+             destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+         | H : _ = mkApps _ ?l |- _ =>
+             destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+         end].
+       depelim hs; try (match goal with
+         | H : mkApps _ ?l = _ |- _ =>
+             destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+         | H : _ = mkApps _ ?l |- _ =>
+             destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+         end).
+       eapply IHt2; eassumption. }
+  all: repeat match goal with H : forall _ : term, whnf _ _ _ -> _ |- _ =>
+    clear H end.
+  all: depelim h; [now eapply hne|..].
+  (* the induction fixed the shape of the term: put the spine shapes back *)
+  all: try (match goal with H : tApp _ _ _ _ _ _ _ = mkApps _ _ |- _ =>
+    rewrite H in hs; clear H end).
   all: try (pose proof (step_not_value_former _ _ _ hs) as hv; discriminate hv).
   (* a cofixpoint applied to a spine is weak head normal without being a value
      former, and it is the head that rules a step out there *)
-  1: exact (step_not_mkApps_cofix _ _ _ _ _ hs).
+  all: try solve [exact (step_not_mkApps_cofix _ _ _ _ _ hs)].
   (* a stuck lift: its sorts differ and its body is a neutral, an inductive
      or a sort, none of which steps or is itself a lift or a product *)
   all: depelim hs; try congruence;
@@ -1480,6 +1547,7 @@ Proof.
         cbn in hnth; [congruence|noconf hnth].
       exact (term_relevance_unique hT' t hrel i). }
   all: depelim hu.
+  all: try solve [exfalso; eapply certified_whne_not_upA; eassumption].
   all: try quot_eliminator_absurd.
   all: try (exfalso; match goal with
     | W : certified_derivation Σ (nj_whne _ _) |- _ =>
@@ -3536,6 +3604,7 @@ Proof.
       all: try (pose proof (whne_not_value_former _ _ h) as hv;
         discriminate hv).
       all: try quot_eliminator_absurd_det.
+      all: try solve [exfalso; eapply certified_whne_not_upA; eassumption].
       all: apply (f_equal head) in H;
         rw (head_tapp (mk_app_annot na sA sB A B a) f) head_mkApps in H;
         unfold isFixApp in e; rw H in e; discriminate e. }
@@ -4398,6 +4467,17 @@ Proof.
         destruct (snd IHh2 _ _ hA) as [ea _].
         split; [cbn [normal_form_eqb]; rw !normal_sort_eqb_refl ea; reflexivity|].
         eapply normal_sort_eqb_trans; [eassumption|apply normal_sort_eqb_sym; exact e']. }
+  all: try solve [intro hw; exact (certified_upA_app_not_whnf hw)].
+  (* a step under an arity lift: the lifted function is not weak head normal *)
+  all: intro hw; depelim hw;
+    first [exfalso; eapply certified_whne_not_upA; eassumption
+          |exact (IHh ltac:(eassumption))
+          |exfalso; match goal with
+         | H : mkApps _ ?l = _ |- _ =>
+             destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+         | H : _ = mkApps _ ?l |- _ =>
+             destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+         end].
 Qed.
 
 End Det.

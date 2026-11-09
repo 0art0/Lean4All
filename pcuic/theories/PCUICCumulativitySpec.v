@@ -1536,6 +1536,31 @@ Inductive convSpec0 {cf : checker_flags} {gc : GuardChecker}
       (leq_sort (global_ext_constraints Σ)) Γ mfix mfix' ->
     Σ ;;; Γ ⊢ tCoFix mfix' idx =s tCoFix mfix idx : T
 
+(** Arity lifts (TO_REVIEW notes 87 and 88).  Congruence mirrors [type_UpA]
+    on both sides, at the left node's type, as [conv_case_up] does.  The
+    beta rule pushes an applied arity lift into the application: the
+    argument is substituted into the stored arity, and the lift becomes a
+    [tUp] when the arity is spent ([up_at]).  Its premises mirror
+    [type_App] at the redex, plus the typing of the reduct, as in
+    [conv_beta]. *)
+| conv_UpA : forall T T' s' t' f f' sU,
+    typing Σ Γ (tUpA T s' f) (arity_up T s') ->
+    typing Σ Γ (tUpA T' t' f') (arity_up T s') ->
+    Σ ;;; Γ ⊢ T =s T' : tSort sU ->
+    eq_sort Σ s' t' ->
+    Σ ;;; Γ ⊢ f =s f' : T ->
+    Σ ;;; Γ ⊢ tUpA T s' f =s tUpA T' t' f' : arity_up T s'
+
+| conv_upA_beta : forall na sA sB A B na' sA' sB' A' B' s s' f a,
+    lift_typing typing Σ Γ (j_vass_s na A sA) ->
+    typing Σ (Γ ,, vass na sA A) B (tSort sB) ->
+    typing Σ Γ a A ->
+    arity_concl B' = Some s ->
+    typing Σ Γ (tUpA (tProd na' sA' sB' A' B') s' f) (tProd na sA sB A B) ->
+    typing Σ Γ (up_at (B' {0 := a}) s' (tApp na' sA' sB' A' B' f a)) (B {0 := a}) ->
+    Σ ;;; Γ ⊢ tApp na sA sB A B (tUpA (tProd na' sA' sB' A' B') s' f) a
+        =s up_at (B' {0 := a}) s' (tApp na' sA' sB' A' B' f a) : B {0 := a}
+
 where " Σ ;;; Γ ⊢ t =s u : A" := (@convSpec0 _ _ _ Σ Γ  t u A) : type_scope.
 Derive Signature for convSpec0.
 
@@ -2058,13 +2083,33 @@ Section ConvSpec0IndAll.
         conv_mfixpoint_up (convP ) (leq_sort (global_ext_constraints Σ)) Γ mfix mfix' ->
         P Γ  (tCoFix mfix' idx) (tCoFix mfix idx) T) ->
 
+    (* 41. conv_UpA *)
+    (forall Γ T T' s' t' f f' sU,
+        typing Σ Γ (tUpA T s' f) (arity_up T s') ->
+        typing Σ Γ (tUpA T' t' f') (arity_up T s') ->
+        convP Γ T T' (tSort sU) ->
+        eq_sort Σ s' t' ->
+        convP Γ f f' T ->
+        P Γ (tUpA T s' f) (tUpA T' t' f') (arity_up T s')) ->
+
+    (* 42. conv_upA_beta *)
+    (forall Γ na sA sB A B na' sA' sB' A' B' s s' f a,
+        lift_typing typing Σ Γ (j_vass_s na A sA) ->
+        typing Σ (Γ ,, vass na sA A) B (tSort sB) ->
+        typing Σ Γ a A ->
+        arity_concl B' = Some s ->
+        typing Σ Γ (tUpA (tProd na' sA' sB' A' B') s' f) (tProd na sA sB A B) ->
+        typing Σ Γ (up_at (B' {0 := a}) s' (tApp na' sA' sB' A' B' f a)) (B {0 := a}) ->
+        P Γ (tApp na sA sB A B (tUpA (tProd na' sA' sB' A' B') s' f) a)
+          (up_at (B' {0 := a}) s' (tApp na' sA' sB' A' B' f a)) (B {0 := a})) ->
+
     forall Γ  t u A (Xlast : convS Γ  t u A), P Γ  t u A.
   Proof.
     intros Xtrans Xsym Xrefl Xconversion Xind Xconstruct Xsort Xconst Xapp Xlambda
            Xprod Xletin Xcase Xproj Xfix Xcofix Xprim Xbeta Xzeta Xrel Xiotarel
            Xiotairrel Xunfoldfix Xcofixproj Xdelta Xprojc Xquotlift Xquotind XPI
            Xetafun Xetarecord Xraise Xlower Xup Xuprefl Xupup Xupprod Xupdom
-           Xcaseup Xfixup Xcofixup.
+           Xcaseup Xfixup Xcofixup XUpA XupAbeta.
     (* [fix aux 5] introduces the six leading binders itself, taking their
        names from the goal (cf. PCUICInduction.v:49, PCUICWcbvEval.v:451). *)
     fix aux 5.
@@ -2135,6 +2180,8 @@ Section ConvSpec0IndAll.
       | ci p c brs s' T Hw Hl Ht Hu                            (* 38 case_up *)
       | mfix mfix' idx T Ht Hu Hmfix                            (* 39 fix_up *)
       | mfix mfix' idx T Ht Hu Hmfix                            (* 40 cofix_up *)
+      | T T' s' t' f f' sU Ht Hu HT Hs Hf                       (* 41 UpA *)
+      | na sA sB A B na' sA' sB' A' B' s s' f a Hj HB Ha Hc Hh Hr (* 42 upA_beta *)
       ].
 
     (*  1 *) - exact (Xtrans Γ  t u v A Hctx
@@ -2335,6 +2382,9 @@ Section ConvSpec0IndAll.
                { refine (All2_cons _ (aux' _ _ rs)).
                  destruct r as [Hty rest].
                  exact ((Hty , aux _ _ _ _ Hty) , rest). }
+    (* 41 *) - exact (XUpA Γ T T' s' t' f f' sU Ht Hu
+                        (HT , aux _ _ _ _ HT) Hs (Hf , aux _ _ _ _ Hf)).
+    (* 42 *) - exact (XupAbeta Γ na sA sB A B na' sA' sB' A' B' s s' f a Hj HB Ha Hc Hh Hr).
   Defined.
 
 End ConvSpec0IndAll.
@@ -2871,13 +2921,33 @@ Section ConvSpec0Rect.
         conv_mfixpoint_up_dep Hmfix PConv ->
         P _ _ _ _ (@conv_cofix_up cf gc typing Σ Γ  mfix mfix' idx T Ht Hu Hmfix)) ->
 
+    (* 41. conv_UpA *)
+    (forall Γ T T' s' t' f f' sU
+        (Ht : typing Σ Γ (tUpA T s' f) (arity_up T s'))
+        (Hu : typing Σ Γ (tUpA T' t' f') (arity_up T s'))
+        (HT : convS Γ T T' (tSort sU))
+        (Hs : eq_sort Σ s' t')
+        (Hf : convS Γ f f' T),
+        P _ _ _ _ HT -> P _ _ _ _ Hf ->
+        P _ _ _ _ (@conv_UpA cf gc typing Σ Γ T T' s' t' f f' sU Ht Hu HT Hs Hf)) ->
+
+    (* 42. conv_upA_beta *)
+    (forall Γ na sA sB A B na' sA' sB' A' B' s s' f a
+        (Hj : lift_typing typing Σ Γ (j_vass_s na A sA))
+        (HB : typing Σ (Γ ,, vass na sA A) B (tSort sB))
+        (Ha : typing Σ Γ a A)
+        (Hc : arity_concl B' = Some s)
+        (Hh : typing Σ Γ (tUpA (tProd na' sA' sB' A' B') s' f) (tProd na sA sB A B))
+        (Hr : typing Σ Γ (up_at (B' {0 := a}) s' (tApp na' sA' sB' A' B' f a)) (B {0 := a})),
+        P _ _ _ _ (@conv_upA_beta cf gc typing Σ Γ na sA sB A B na' sA' sB' A' B' s s' f a Hj HB Ha Hc Hh Hr)) ->
+
     forall Γ  t u A (Xlast : convS Γ  t u A), P Γ  t u A Xlast.
   Proof.
     intros Xtrans Xsym Xrefl Xconversion Xind Xconstruct Xsort Xconst Xapp Xlambda
            Xprod Xletin Xcase Xproj Xfix Xcofix Xprim Xbeta Xzeta Xrel Xiotarel
            Xiotairrel Xunfoldfix Xcofixproj Xdelta Xprojc Xquotlift Xquotind XPI
            Xetafun Xetarecord Xraise Xlower Xup Xuprefl Xupup Xupprod Xupdom
-           Xcaseup Xfixup Xcofixup.
+           Xcaseup Xfixup Xcofixup XUpA XupAbeta.
     fix aux 5.
     intros Γ  t u A Xlast.
     move aux at top.
@@ -2941,6 +3011,8 @@ Section ConvSpec0Rect.
       | ci p c brs s' T Hw Hl Ht Hu                            (* 38 case_up *)
       | mfix mfix' idx T Ht Hu Hmfix                            (* 39 fix_up *)
       | mfix mfix' idx T Ht Hu Hmfix                            (* 40 cofix_up *)
+      | T T' s' t' f f' sU Ht Hu HT Hs Hf                       (* 41 UpA *)
+      | na sA sB A B na' sA' sB' A' B' s s' f a Hj HB Ha Hc Hh Hr (* 42 upA_beta *)
       ].
 
     (*  1 *) - exact (Xtrans Γ  t u v A Hctx Htu Huv
@@ -3134,6 +3206,9 @@ Section ConvSpec0Rect.
                { refine (All2_dep_cons _ (aux' _ _ rs)).
                  destruct r as [Hty rest]. cbn.
                  exact (aux _ _ _ _ Hty). }
+    (* 41 *) - exact (XUpA Γ T T' s' t' f f' sU Ht Hu HT Hs Hf
+                        (aux _ _ _ _ HT) (aux _ _ _ _ Hf)).
+    (* 42 *) - exact (XupAbeta Γ na sA sB A B na' sA' sB' A' B' s s' f a Hj HB Ha Hc Hh Hr).
   Defined.
 
 End ConvSpec0Rect.

@@ -462,6 +462,7 @@ Proof.
   - eapply type_Up; eauto with cp.
   - eapply type_Raise; eauto with cp.
   - eapply type_Lower; eauto with cp.
+  - eapply type_UpA; eauto with cp.
   (* --- the 30 convSpec0 constructors --------------------------------- *)
   - eapply conv_Trans; eauto with cp.
   - eapply conv_Sym; eauto with cp.
@@ -516,6 +517,8 @@ Proof.
   - eapply conv_case_up; eauto with cp.
   - eapply conv_fix_up; eauto with cp.
   - eapply conv_cofix_up; eauto with cp.
+  - eapply cumul_UpA; eauto with cp.
+  - eapply cumul_upA_beta; eauto with cp.
 Qed.
 
 

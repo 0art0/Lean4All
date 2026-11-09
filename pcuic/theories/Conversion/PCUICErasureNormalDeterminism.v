@@ -498,8 +498,22 @@ Lemma up_code_typing {Γ s s' A T} :
   Σ ;;; Γ |- tUp s s' A : T -> Σ ;;; Γ |- A : tSort s.
 Proof. clear -Σ. intro h. depind h; eauto. Qed.
 
+(** [not_up] also excludes an arity lift, which is neither a type nor a
+    neutral term (note 89). *)
 Definition not_up (t : term) : Prop :=
-  match t with tUp _ _ _ => False | _ => True end.
+  match t with tUp _ _ _ | tUpA _ _ _ => False | _ => True end.
+
+(** An arity lift is never a type: it is typed at a product. *)
+Lemma upA_not_type {Δ T s' f s} : Σ ;;; Δ |- tUpA T s' f : tSort s -> False.
+Proof.
+  intro h.
+  destruct (PCUICComputationalNormalSound.ComputationalSoundness.inversion_tUpA_parts h)
+    as (na & sA & sB & A & B & s1 & sT & sU & e & hg & hT & hc & hws & hle & hU).
+  subst T.
+  pose proof (type_UpA _ _ _ _ _ _ _ _ _ _ _ _ hg hT hc hws hle hU) as h2.
+  pose proof (typing_unique wfΣ _ _ _ _ h2 h) as ch. cbn [PCUICAst.arity_up] in ch, hU.
+  exact (chain_prod_sort_absurd wfΣ hNorm hInj hU ch).
+Qed.
 
 Lemma type_whnf_peel_base {Γ' B m s' s0'} :
   not_up B ->
@@ -529,6 +543,7 @@ Lemma type_whnf_peel {Γ' B m s' s0'} :
 Proof.
   induction B in m, s', s0' |- *; intros tB dB.
   all: try solve [refine (type_whnf_peel_base _ tB dB); exact I].
+  all: try solve [exfalso; exact (upA_not_type tB)].
   depelim dB.
   { exfalso. exact (PCUICDeepNormalDeterminism.whne_not_up _ _ _ _ dB2). }
   pose proof (up_code_typing tB) as tA.
@@ -545,7 +560,7 @@ Proof. clear -Σ. intro h. depind h; try solve [eauto]. eapply type_Up; eassumpt
 
 (** A lift is typed at a sort, never at a product, so it is never applied. *)
 Lemma app_head_not_up {Γ na sA sB A B f a U} :
-  Σ ;;; Γ |- tApp na sA sB A B f a : U -> not_up f.
+  Σ ;;; Γ |- tApp na sA sB A B f a : U -> match f with tUp _ _ _ => False | _ => True end.
 Proof.
   intro h. pose proof (annotated_app_head h) as hf.
   destruct f; cbn; try exact I.
@@ -557,30 +572,67 @@ Proof.
   depelim la. cbn in *. discriminate.
 Qed.
 
-Lemma typed_spine_up_free {Γ u U} : Σ ;;; Γ |- u : U -> not_up u -> spine_up_free u.
+(** An application whose spine has a lift in function position (an arity
+    lift, note 89: a type lift is never applied) steps by the lift-beta rule
+    or inside its function, and both keep the erasure. *)
+Lemma spine_up_app_step {Γ na sA sB A B f a U v} :
+  spine_up_free f = false -> Σ ;;; Γ |- tApp na sA sB A B f a : U ->
+  whred1 Σ Γ (tApp na sA sB A B f a) v -> ea v = ea (tApp na sA sB A B f a).
 Proof.
-  induction u in U |- *; intros h nu; cbn; try reflexivity; try contradiction.
-  match goal with |- is_true (spine_up_free ?f) =>
-    match goal with ih : forall _, typing _ _ f _ -> _ |- _ =>
-      exact (ih _ (annotated_app_head h) (app_head_not_up h)) end end.
+  induction f in na, sA, sB, A, B, a, U, v |- *; intros sf h hs; cbn in sf;
+    try discriminate sf.
+  - exfalso. exact (app_head_not_up h).
+  - depelim hs.
+    all: try solve [cbn in sf; discriminate sf].
+    all: try solve [match goal with
+      | H : mkApps _ _ = _ |- _ => apply (f_equal spine_up_free) in H
+      | H : _ = mkApps _ _ |- _ => apply (f_equal spine_up_free) in H end;
+      rw ?spine_up_free_mkApps in H; cbn in H; congruence].
+    all: try solve [match goal with
+      | H : tApp _ _ _ _ _ (mkApps _ _) _ = _ |- _ => apply (f_equal spine_up_free) in H
+      | H : _ = tApp _ _ _ _ _ (mkApps _ _) _ |- _ => apply (f_equal spine_up_free) in H end;
+      cbn in H; rw ?spine_up_free_mkApps in H; cbn in H; congruence].
+    cbn [ea]. f_equal.
+    exact (IHf3 _ _ _ _ _ _ _ _ sf (annotated_app_head h) ltac:(eassumption)).
+  - depelim hs.
+    all: try solve [cbn in sf; discriminate sf].
+    all: try solve [match goal with
+      | H : mkApps _ _ = _ |- _ => apply (f_equal spine_up_free) in H
+      | H : _ = mkApps _ _ |- _ => apply (f_equal spine_up_free) in H end;
+      rw ?spine_up_free_mkApps in H; cbn in H; congruence].
+    all: try solve [match goal with
+      | H : tApp _ _ _ _ _ (mkApps _ _) _ = _ |- _ => apply (f_equal spine_up_free) in H
+      | H : _ = tApp _ _ _ _ _ (mkApps _ _) _ |- _ => apply (f_equal spine_up_free) in H end;
+      cbn in H; rw ?spine_up_free_mkApps in H; cbn in H; congruence].
+    + exfalso. eassumption.
+    + match goal with |- context [up_at ?T _ _] => destruct T; reflexivity end.
 Qed.
 
-(** The steps of a lift keep the erasure, except the step of its code; so a
-    statement about the steps of typed terms that are not lifts extends to all
-    typed terms. *)
+(** The steps of a lift keep the erasure, except the step of its code, and so
+    do the steps of an application whose spine has an arity lift in function
+    position; so a statement about the steps of typed terms whose spine is
+    free of lifts extends to all typed terms. *)
 Lemma stuck_peel {Γ' e}
-  (P : forall u U u', e = ea u -> Σ ;;; Γ' |- u : U -> not_up u ->
+  (P : forall u U u', e = ea u -> Σ ;;; Γ' |- u : U -> is_true (spine_up_free u) ->
     whred1 Σ Γ' u u' -> ea u' = ea u) :
   forall u U u', e = ea u -> Σ ;;; Γ' |- u : U ->
     whred1 Σ Γ' u u' -> ea u' = ea u.
 Proof.
   intro u. induction u; intros U u' eu h hs;
-    try exact (P _ _ _ eu h I hs).
-  depelim hs; cbn [ea]; try reflexivity.
-  all: try solve [cbn; reflexivity].
-  all: try head_absurd.
-  all: match goal with ih : forall _ _, _ -> _ -> _ -> ea _ = ea _ |- _ =>
-    exact (ih _ _ eu (up_code_typing h) ltac:(eassumption)) end.
+    try exact (P _ _ _ eu h eq_refl hs).
+  - depelim hs; cbn [ea]; try reflexivity.
+    all: try solve [cbn; reflexivity].
+    all: try head_absurd.
+    all: match goal with ih : forall _ _, _ -> _ -> _ -> ea _ = ea _ |- _ =>
+      exact (ih _ _ eu (up_code_typing h) ltac:(eassumption)) end.
+  - destruct (spine_up_free u3) eqn:sf.
+    + exact (P _ _ _ eu h sf hs).
+    + exact (spine_up_app_step sf h hs).
+  - (* a step under an arity lift is a step of the lifted function *)
+    depelim hs; try head_absurd.
+    destruct (PCUICComputationalNormalSound.ComputationalSoundness.inversion_tUpA_parts h)
+      as (? & ? & ? & ? & ? & ? & ? & ? & _ & hg & _).
+    cbn [ea]. exact (IHu2 _ _ eu hg ltac:(eassumption)).
 Qed.
 
 (** * The steps of applications *)
@@ -609,11 +661,13 @@ Proof.
 Qed.
 
 Lemma app_step_cases {Γ na sA sB A B f a v} :
+  is_true (spine_up_free f) ->
   whred1 Σ Γ (tApp na sA sB A B f a) v ->
   (value_former f = true) + (isFixApp f = true) + (quot_eliminator_headb Σ f = true) +
   ∑ f', whred1 Σ Γ f f' × (v = tApp na sA sB A B f' a).
 Proof.
-  intro hs. depelim hs.
+  intros sf hs. depelim hs.
+  all: try solve [cbn in sf; discriminate sf].
   all: try solve [left; left; left; reflexivity].
   all: try solve [left; left; right; match goal with
     | H : mkApps (tFix _ _) _ = _ |- _ => exact (mkApps_fix_app H)
@@ -692,8 +746,8 @@ Proof.
   destruct v; cbn in ev, nv; try discriminate; try contradiction. noconf ev.
   rename v3 into g. assert (ef : ea f = ea g) by congruence.
   pose proof (whne_spine_up_free _ _ wf) as sf.
-  pose proof (typed_spine_up_free (annotated_app_head h) (app_head_not_up h)) as sg.
-  destruct (app_step_cases hs) as [[[hv|hv]|hv]|[g' [hs' ->]]].
+  pose proof nv as sg.
+  destruct (app_step_cases sg hs) as [[[hv|hv]|hv]|[g' [hs' ->]]].
   - exfalso. rw -(erase_value_former _ sg) -ef (erase_value_former _ sf) in hv.
     rw (PCUICDeepNormalDeterminism.whne_not_value_former _ _ wf) in hv. discriminate hv.
   - exfalso. rw -(erase_isFixApp _ sg) -ef (erase_isFixApp _ sf) hfix in hv. discriminate hv.
@@ -919,7 +973,7 @@ Lemma whne_fix_undef_stuck {Γ' mfix idx} :
   unfold_fix mfix idx = None -> stuck_at Γ' (ea (tFix mfix idx)).
 Proof.
   intros hu. refine (stuck_peel _). intros v U v' ev h nv hs. exfalso.
-  destruct (erase_fix_spine_inv v (erase_defs mfix) idx [] (typed_spine_up_free h nv) (eq_sym ev))
+  destruct (erase_fix_spine_inv v (erase_defs mfix) idx [] nv (eq_sym ev))
     as [mf [args' [[-> em] _]]].
   destruct (fix_step_cases hs) as [narg [fn [a [[[hu' _] _] _]]]].
   apply erase_unfold_fix in hu'. rw em (erase_unfold_fix_none _ _ hu) in hu'. discriminate hu'.
@@ -931,7 +985,7 @@ Lemma whne_fix_short_stuck {Γ' mfix idx args narg fn} :
 Proof.
   intros hu hn. refine (stuck_peel _). intros v U v' ev h nv hs. exfalso.
   rw erase_mkApps in ev.
-  destruct (erase_fix_spine_inv v (erase_defs mfix) idx _ (typed_spine_up_free h nv) (eq_sym ev))
+  destruct (erase_fix_spine_inv v (erase_defs mfix) idx _ nv (eq_sym ev))
     as [mf [args' [[-> em] el]]].
   destruct (fix_step_cases hs) as [narg' [fn' [a [[[hu' hn'] _] _]]]].
   apply erase_unfold_fix in hu, hu'. rw em hu in hu'. noconf hu'.
@@ -960,7 +1014,7 @@ Lemma whne_fix_stuck_stuck {Γ Γ' mfix idx args narg fn a T} :
 Proof.
   intros hu hn wa ih ht. refine (stuck_peel _). intros v U v' ev h nv hs.
   rw erase_mkApps in ev.
-  destruct (erase_fix_spine_inv v (erase_defs mfix) idx _ (typed_spine_up_free h nv) (eq_sym ev))
+  destruct (erase_fix_spine_inv v (erase_defs mfix) idx _ nv (eq_sym ev))
     as [mf [args' [[-> em] el]]].
   destruct (fix_step_cases hs) as [narg' [fn' [a' [[[hu' hn'] hr] hc]]]].
   pose proof hu as hu0. apply erase_unfold_fix in hu0, hu'. rw em hu0 in hu'. noconf hu'.
@@ -988,7 +1042,7 @@ Lemma whne_fix_irrel_stuck {Γ Γ' mfix idx args narg fn a T} :
 Proof.
   intros hu hn hirr ht. refine (stuck_peel _). intros v U v' ev h nv hs. exfalso.
   rw erase_mkApps in ev.
-  destruct (erase_fix_spine_inv v (erase_defs mfix) idx _ (typed_spine_up_free h nv) (eq_sym ev))
+  destruct (erase_fix_spine_inv v (erase_defs mfix) idx _ nv (eq_sym ev))
     as [mf [args' [[-> em] el]]].
   destruct (fix_step_cases hs) as [narg' [fn' [a' [[[hu' hn'] hr] _]]]].
   pose proof hu as hu0. apply erase_unfold_fix in hu0, hu'. rw em hu0 in hu'. noconf hu'.
@@ -1064,7 +1118,7 @@ Lemma whne_quot_lift_stuck {Γ Γ' lift u decl n1 n2 n3 n4 n5 n6 T} :
 Proof.
   intros d hk wn hmk ih ht. refine (stuck_peel _). intros v U v' ev h nv hs.
   rw erase_mkApps in ev.
-  destruct (erase_const_spine_inv v lift u _ (typed_spine_up_free h nv) (eq_sym ev))
+  destruct (erase_const_spine_inv v lift u _ nv (eq_sym ev))
     as [args [-> el]].
   assert (hl : #|args| <= 6).
   { apply (f_equal (@List.length _)) in el. rw length_map in el. cbn in el. lia. }
@@ -1881,6 +1935,68 @@ Proof.
   - constructor. destruct s; reflexivity.
 Qed.
 
+(** The pieces of a typed product. *)
+Lemma inversion_Prod_pieces {Γ na sA sB A B X} :
+  Σ ;;; Γ |- tProd na sA sB A B : X ->
+  lift_typing typing Σ Γ (j_vass_s na A sA) × (Σ ;;; Γ ,, vass na sA A |- B : tSort sB).
+Proof.
+  intro h. remember (tProd na sA sB A B) as t eqn:e.
+  induction h; try discriminate; try exact (IHh1 e); try solve [eauto].
+  injection e; intros; subst. split; assumption.
+Qed.
+
+Lemma inversion_Sort_wf {Γ s X} : Σ ;;; Γ |- tSort s : X -> wf_sort Σ s.
+Proof.
+  intro h. remember (tSort s) as t eqn:e.
+  induction h; try discriminate; try exact (IHh1 e); try solve [eauto].
+  injection e; intros; subst. assumption.
+Qed.
+
+(** A typed arity is a relevant type: its sort is a product ending in the
+    successor of a sort. *)
+Lemma arity_relevant {Γ B s X} :
+  PCUICAst.arity_concl B = Some s -> Σ ;;; Γ |- B : X -> is_relevant typing Σ Γ B.
+Proof.
+  induction B in Γ, s, X |- *; cbn; intros hc hB; try discriminate.
+  - match goal with |- is_relevant _ _ _ (tSort ?u) =>
+      exists (Sort.super u); split;
+      [apply type_Sort; [exact (typing_wf_local hB)|exact (inversion_Sort_wf hB)]
+      |constructor; destruct u; reflexivity] end.
+  - destruct (inversion_Prod_pieces hB) as [hj hB2].
+    destruct (IHB2 _ _ _ hc hB2) as [S [hS [rS]]].
+    match goal with |- is_relevant _ _ _ (tProd _ ?u ?v _ _) =>
+      exists (Sort.sort_of_product u v) end. split.
+    + eapply type_Prod; eassumption.
+    + constructor. cbn in rS |- *. rw relevance_sort_of_product.
+      rw -rS. symmetry.
+      exact (chain_sort_relevance wfΣ hNorm hInj (chain_nil _ _ _) hS hB2).
+Qed.
+
+(** A relevant weak head normal form erases as one that is not an arity
+    lift: the erasure of an arity lift is that of its function, itself a
+    relevant weak head normal form (note 89). *)
+Lemma whnf_upA_peel {Γ u U} :
+  whnf Σ Γ u -> Σ ;;; Γ |- u : U -> is_relevant typing Σ Γ U ->
+  ∑ u0 U0, whnf Σ Γ u0 × (Σ ;;; Γ |- u0 : U0) × is_relevant typing Σ Γ U0
+    × (ea u0 = ea u) × (match u0 with tUpA _ _ _ => False | _ => True end).
+Proof.
+  induction u in U |- *; intros hw hu hr.
+  18:{ depelim hw; try solve [exfalso; eapply PCUICDeepNormalDeterminism.whne_not_upA; eassumption];
+       try solve [exfalso; match goal with
+         | H : mkApps _ ?l = _ |- _ =>
+             destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+         | H : _ = mkApps _ ?l |- _ =>
+             destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+         end].
+       destruct (PCUICComputationalNormalSound.ComputationalSoundness.inversion_tUpA_parts hu)
+         as (na & sA & sB & A & B & s & sT & sU & e & hg & hT & hc & _).
+       subst u1.
+       destruct (IHu2 _ ltac:(eassumption) hg (arity_relevant (B := tProd na sA sB A B) hc hT))
+         as (u0 & U0 & h1 & h2 & h3 & h4 & h5).
+       exists u0, U0. repeat split; try assumption. all: cbn [ea]; exact h4. }
+  all: match goal with hw : whnf _ _ ?t |- _ => exists t, U end; repeat split; first [assumption | reflexivity | exact I].
+Qed.
+
 (** A step that a relevant weak head normal form of the same erasure in [Γ']
     sees through erasure keeps the erasure. *)
 Lemma whnf_step_keeps {Γ Γ' t t' u U e T} :
@@ -1888,9 +2004,11 @@ Lemma whnf_step_keeps {Γ Γ' t t' u U e T} :
   whnf Σ Γ' u -> Σ ;;; Γ' |- u : U -> is_relevant typing Σ Γ' U ->
   erased_step Σ (erase_context Γ') (ea u) e -> ea t = ea u -> ea t' = ea t.
 Proof.
-  intros hk ht hw hu hr hs et.
+  intros hk ht hw0 hu0 hr0 hs et.
+  destruct (whnf_upA_peel hw0 hu0 hr0) as (u0 & U0 & hw & hu & hr & e0 & nu).
+  rw -e0 in hs, et. clear hw0 hu0 hr0 e0.
   pose proof (es_not_value_former _ _ _ _ hs) as hv.
-  depelim hw; cbn in hv; try discriminate hv.
+  depelim hw; cbn in hv; try discriminate hv; try (cbn in nu; contradiction).
   - exact (hk _ _ _ ht hu hr ltac:(eassumption) et).
   - exfalso. rw erase_mkApps in hs. exact (es_not_mkApps_cofix _ _ _ _ _ _ hs).
   - pose proof (up_code_typing hu) as hA.
@@ -2202,12 +2320,43 @@ Proof.
   exact (ih Γ' em _ _ _ (up_code_typing ht) hu hr wu eu).
 Qed.
 
+(** The arity lift steps (notes 87 to 89): the erasure drops the lift. *)
+Lemma upA_beta_keeps {Γ na sA sB A B na' sA' sB' A' B' s s' f a} :
+  PCUICAst.arity_concl B' = Some s ->
+  erasure_property (nj_step Γ (tApp na sA sB A B (tUpA (tProd na' sA' sB' A' B') s' f) a)
+    (up_at (B' {0 := a}) s' (tApp na' sA' sB' A' B' f a))).
+Proof.
+  intros _. cbn [erasure_property]. step_prelude.
+  match goal with |- context [up_at ?T _ _] => destruct T; reflexivity end.
+Qed.
+
+Lemma step_upA_keeps {Γ T s' f f'} :
+  erasure_property (nj_step Γ f f') ->
+  erasure_property (nj_step Γ (tUpA T s' f) (tUpA T s' f')).
+Proof.
+  cbn [erasure_property]. intros ih. step_prelude. cbn [ea].
+  destruct (PCUICComputationalNormalSound.ComputationalSoundness.inversion_tUpA_parts ht)
+    as (? & ? & ? & ? & ? & ? & ? & ? & _ & hg & _).
+  exact (ih Γ' em _ _ _ hg hu hr wu eu).
+Qed.
+
+Lemma whnf_upA_erasure {Γ T s' f} :
+  erasure_property (nj_whnf Γ f) -> erasure_property (nj_whnf Γ (tUpA T s' f)).
+Proof.
+  intros ih Γ' X em ht hr y hs.
+  destruct (PCUICComputationalNormalSound.ComputationalSoundness.inversion_tUpA_parts ht)
+    as (na & sA & sB & A & B & s & sT & sU & e & hg & hT & hc & _).
+  subst T.
+  exact (ih Γ' _ em hg (arity_relevant (B := tProd na sA sB A B) hc hT) y hs).
+Qed.
+
 Lemma step_app_keeps {Γ na sA sB A B f f' a} :
   erasure_property (nj_step Γ f f') ->
   erasure_property (nj_step Γ (tApp na sA sB A B f a) (tApp na sA sB A B f' a)).
 Proof.
   cbn [erasure_property]. intros ih. step_prelude.
   destruct uu; try solve [exfalso; exact (PCUICDeepNormalDeterminism.whne_not_up _ _ _ _ wu)];
+    try solve [exfalso; eapply PCUICDeepNormalDeterminism.whne_not_upA; eassumption];
     cbn [ea] in eu; try discriminate eu.
   noconf eu. cbn [ea]. f_equal.
   exact (ih Γ' em _ _ _ (annotated_app_head ht) (annotated_app_head hu)
@@ -2247,6 +2396,7 @@ Lemma step_proj_keeps {Γ p u pars s c c'} :
 Proof.
   cbn [erasure_property]. intros ih. step_prelude.
   destruct uu; try solve [exfalso; exact (PCUICDeepNormalDeterminism.whne_not_up _ _ _ _ wu)];
+    try solve [exfalso; eapply PCUICDeepNormalDeterminism.whne_not_upA; eassumption];
     cbn [ea] in eu; try discriminate eu.
   noconf eu. cbn [ea]. f_equal.
   assert (wc : whne Σ Γ' uu).
@@ -2690,6 +2840,21 @@ Definition type_whnf_core Γ A n s : Type :=
     normal_derivation Σ (nj_type_whnf Γ' B m s') -> not_up B -> whnf Σ Γ' B ->
     normal_type_el_eqb Σ s n s' m = true.
 
+(** An arity lift is never a type in weak head normal form: its type is an
+    arity product or a sort lift, and it is not neutral. *)
+Lemma type_whnf_not_upA {Γ T s' f m S} :
+  normal_derivation Σ (nj_type_whnf Γ (tUpA T s' f) m S) -> False.
+Proof.
+  intro d. depelim d.
+  all: try solve [exfalso; eapply PCUICDeepNormalDeterminism.whne_not_upA; eassumption].
+  all: try solve [match goal with
+    | H : mkApps _ ?l = _ |- _ =>
+        destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+    | H : _ = mkApps _ ?l |- _ =>
+        destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+    end].
+Qed.
+
 Lemma type_whnf_of_core {Γ A n s} :
   erasure_property (nj_whnf Γ A) -> type_whnf_core Γ A n s ->
   erasure_property (nj_type_whnf Γ A n s).
@@ -2718,7 +2883,8 @@ Lemma type_sort_erasure {Γ s S} :
 Proof.
   intros ws wS eS. refine (type_whnf_of_core (whnf_value_erasure (t := tSort s) eq_refl) _).
   intros Γ' B m s' s0 s0' em e hA hB d' nu wB.
-  destruct B; cbn in e; try discriminate e; [|destruct nu].
+  destruct B; cbn in e; try discriminate e;
+    try solve [exfalso; exact (type_whnf_not_upA d') | destruct nu].
   injection e as <-.
   pose proof d' as d''. depelim d''.
   - exact (type_core_finish em hA hB (dn_whnf_sort Σ Γ s) wB
@@ -2891,6 +3057,7 @@ Proof.
   induction B; intros uu1 mm1 mB1 sB1 hB1 hs1 dd1.
   all: try solve [exact (existT _ _ (existT _ mB1 (existT _ sB1
     (hB1, (hs1, (dd1, (I, chain_nil _ _ _)))))))].
+  all: try solve [exfalso; exact (upA_not_type hB1)].
   depelim dd1.
   all: try solve [simp prim_type in H; discriminate H | contradiction].
   - rename dd1_1 into dw, dd1_2 into din.
@@ -2971,7 +3138,8 @@ Lemma code_sorts_agree {Δ X Y sX sY} :
   normal_sort_eqb Σ sX sY = true.
 Proof.
   intros hX hY e nX nY f.
-  destruct X; try contradiction; destruct Y; cbn in e; try discriminate e; try contradiction.
+  destruct X; try contradiction; destruct Y; cbn in e; try discriminate e; try contradiction;
+    try solve [exfalso; exact (upA_not_type hY)].
   - injection e as <-. apply normal_sort_eqb_spec. exact (sort_of_type_compare wfΣ hNorm hInj hX hY).
   - injection e as <- <- _.
     destruct (ind_sort_of hX) as [md [id [hd e1]]].
@@ -3303,8 +3471,18 @@ Definition core_class (T : term) : nat * option inductive :=
 
 Definition type_class (T : term) : nat * option inductive := core_class (lift_core T).
 
+(** A typed type that is not a sort lift is not a lift at all: an arity lift
+    is never a type. *)
+Lemma not_up_of_type {Δ X s} :
+  match X with tUp _ _ _ => False | _ => True end -> Σ ;;; Δ |- X : tSort s -> not_up X.
+Proof.
+  intros n h. destruct X; cbn in *; try exact I; try exact n.
+  exact (upA_not_type h).
+Qed.
+
 Lemma whnf_lift_core {Δ X} : TypingCertificates.whnf Σ Δ X ->
-  TypingCertificates.whnf Σ Δ (lift_core X) × not_up (lift_core X).
+  TypingCertificates.whnf Σ Δ (lift_core X)
+  × (match lift_core X with tUp _ _ _ => False | _ => True end : Prop).
 Proof.
   intro h. destruct X; cbn; try solve [split; [exact h|exact I]].
   unfold TypingCertificates.whnf in h. inversion h; subst.
@@ -3340,7 +3518,8 @@ Proof.
   - reflexivity.
   - destruct (whnf_lift_core wX) as [wT nT]. destruct (whnf_lift_core wY) as [wU nU].
     pose proof (conv_typing wfΣ _  _ _ _ c) as [tT tU].
-    exact (dtca_class (hInj Δ  _ _ r r r wT wU tT tU c) nT nU).
+    exact (dtca_class (hInj Δ  _ _ r r r wT wU tT tU c)
+      (not_up_of_type (X := lift_core T) nT tT) (not_up_of_type (X := lift_core U) nU tU)).
 Qed.
 
 
@@ -3843,7 +4022,7 @@ Proof.
   assert (cA : TypingCertificates.whnf Σ Γ A).
   { refine (ComputationalCertification.computational_derivation_certification
       wfΣ hNorm hInj hHeads (type_whnf_not_up_whnf dA _) _ tA).
-    destruct A; try contradiction; exact I. }
+    destruct A; try contradiction; first [exact I | exact (type_whnf_not_upA dA)]. }
   pose proof d' as d''. depelim d''.
   all: try solve [destruct nu].
   all: try solve [cbn in hv; discriminate hv].
@@ -3875,9 +4054,9 @@ Proof.
     wfΣ hNorm hInj hHeads dn0 _ tA0) as [_ [tA'' _]].
   pose proof (mvs := normal_ctx_move_sym (typing_wf_local tA) em.1).
   pose proof (wA := ComputationalCertification.computational_derivation_certification
-    wfΣ hNorm hInj hHeads (type_whnf_not_up_whnf dA ltac:(destruct A; try contradiction; exact I)) _ tA).
+    wfΣ hNorm hInj hHeads (type_whnf_not_up_whnf dA ltac:(destruct A; try contradiction; first [exact I | exact (type_whnf_not_upA dA)])) _ tA).
   pose proof (ch1 := computational_type_el_chain (normal_ctx_move_refl (typing_wf_local tA))
-    tA tA' (type_of_whnf (type_whnf_not_up_whnf dA ltac:(destruct A; try contradiction; exact I)) dA)
+    tA tA' (type_of_whnf (type_whnf_not_up_whnf dA ltac:(destruct A; try contradiction; first [exact I | exact (type_whnf_not_upA dA)])) dA)
     dA' el).
   pose proof (hS1 := type_Sort _ _ _ (typing_wf_local tA0) (typing_wf_sort wfΣ tA0)).
   pose proof (ch2 := computational_type_el_chain (normal_ctx_move_refl (typing_wf_local tA0))
@@ -4006,13 +4185,21 @@ Proof.
   all: reflexivity.
 Qed.
 
+Lemma neutral_spine_up_free {Γ u m B s} :
+  normal_derivation Σ (PCUICDeepNormal.nj_neutral Γ u m B s) -> spine_up_free u.
+Proof.
+  intro d. pose proof (PCUICDeepNormalDeterminism.normal_derivation_neutral_whne d) as w.
+  cbn [neutral_whne_property] in w. exact (whne_spine_up_free _ _ w).
+Qed.
+
 Lemma neutral_not_up {Γ u m B s} :
   normal_derivation Σ (PCUICDeepNormal.nj_neutral Γ u m B s) -> not_up u.
 Proof.
   intro d. pose proof (PCUICDeepNormalDeterminism.normal_derivation_neutral_whne d) as w.
   cbn [neutral_whne_property] in w.
   destruct u; cbn; try exact I.
-  exact (PCUICDeepNormalDeterminism.whne_not_up _ _ _ _ w).
+  - exact (PCUICDeepNormalDeterminism.whne_not_up _ _ _ _ w).
+  - exact (PCUICDeepNormalDeterminism.whne_not_upA w).
 Qed.
 
 Lemma neutral_rel_erasure {Γ i decl s nA} :
@@ -4135,14 +4322,12 @@ Proof.
 Qed.
 
 Lemma app_fix_clash {Γ na sA sB A B f a U mfix idx args} :
-  Σ ;;; Γ |- tApp na sA sB A B f a : U -> isFixApp f = false ->
+  Σ ;;; Γ |- tApp na sA sB A B f a : U -> isFixApp f = false -> spine_up_free f ->
   ea (tApp na sA sB A B f a) = ea (mkApps (tFix mfix idx) args) -> False.
 Proof.
-  intros h hfx e.
+  intros h hfx hs e.
   destruct args as [|x l] using rev_ind; [cbn in e; discriminate e|].
   rw mkApps_app in e. cbn in e. injection e as ef _.
-  destruct (annotated_app_inversion h) as [_ [_ [hf _]]].
-  pose proof (typed_spine_up_free hf (app_head_not_up h)) as hs.
   rw erase_mkApps in ef. cbn in ef.
   destruct (erase_fix_spine_inv f _ _ _ hs ef) as [mf [args' [[ef' _] _]]].
   subst f. rw isFixApp_mkApps_fix in hfx. discriminate hfx.
@@ -4166,7 +4351,7 @@ Proof.
   apply neutral_of_base. intros Γ' u m B0 s' T U em e tt tu d' nr.
   pose proof (mvs := normal_ctx_move_sym (typing_wf_local tt) em.1).
   depelim d'; try solve [cbn in e; discriminate e | destruct nr].
-  2: { exfalso. exact (app_fix_clash tt hfx e). }
+  2: { exfalso. exact (app_fix_clash tt hfx (neutral_spine_up_free df) e). }
   cbn in e. injection e as ef ea0.
   destruct (annotated_app_inversion tt) as [hA [hB [hf ha]]].
   destruct (annotated_app_inversion tu) as [hA0 [hB0 [hf0 ha0]]].
@@ -4766,7 +4951,7 @@ Proof.
   apply neutral_of_base. intros Γ' u0 m B0 s' T U em e tt tu d' nr.
   pose proof d' as dfull0.
   depelim d'; try solve [destruct nr | cbn in e; discriminate e | exfalso; fix_app_clash e
-    | exfalso; refine (app_fix_clash tu _ (eq_sym e)); assumption].
+    | exfalso; refine (app_fix_clash tu _ (neutral_spine_up_free ltac:(eassumption)) (eq_sym e)); assumption].
   rename d'2 into dm0, d'3 into dsp0.
   rw !erase_mkApps in e.
   apply mkApps_eq_inj in e; [|reflexivity|reflexivity].
@@ -4896,7 +5081,7 @@ Qed.
 Theorem erasure_normal_determinism j (h : normal_derivation Σ j) : erasure_property j.
 Proof.
   induction h.
-  all: try first [ solve [eapply args_nil_erasure; eassumption] | solve [eapply args_ass_erasure; eassumption] | solve [eapply args_def_erasure; eassumption] | solve [eapply context_nil_erasure; eassumption] | solve [eapply context_assum_erasure; eassumption] | solve [eapply context_def_erasure; eassumption] | solve [eapply prims_nil_erasure; eassumption] | solve [eapply prims_cons_erasure; eassumption] | solve [eapply branches_nil_erasure; eassumption] | solve [eapply branches_cons_erasure; eassumption] | solve [eapply mfix_nil_erasure; eassumption] | solve [eapply mfix_cons_erasure; eassumption] | solve [eapply whnf_ne_erasure; eassumption] | solve [eapply whnf_up_ne_erasure; eassumption] | solve [eapply whnf_value_erasure; eassumption] | solve [eapply whnf_cofix_app_erasure; eassumption] | solve [eapply red_refl_erasure; eassumption] | solve [eapply red_step_erasure; eassumption] | solve [eapply red_whnf_erasure; eassumption] | solve [eapply red_type_erasure; eassumption] | solve [eapply red_term_erasure; eassumption] | solve [eapply beta_keeps; eassumption] | solve [eapply zeta_keeps; eassumption] | solve [eapply rel_keeps; eassumption] | solve [eapply delta_keeps; eassumption] | solve [eapply up_refl_keeps; eassumption] | solve [eapply up_up_keeps; eassumption] | solve [eapply up_prod_keeps; eassumption] | solve [eapply step_up_keeps; eassumption] | solve [eapply step_app_keeps; eassumption] | solve [eapply cofix_proj_keeps; eassumption] | solve [eapply proj_keeps; eassumption] | solve [eapply step_proj_keeps; eassumption] | solve [eapply iota_keeps; eassumption] | solve [eapply step_case_keeps; eassumption] | solve [eapply fix_keeps; eassumption] | solve [eapply fix_arg_keeps; eassumption] | solve [eapply quot_lift_keeps; eassumption] | solve [eapply quot_lift_arg_keeps; eassumption] | solve [eapply quot_ind_keeps; eassumption] | solve [eapply iota_irrel_keeps; eassumption] | solve [eapply rel_whne_erasure; eassumption] | solve [eapply const_whne_erasure; eassumption] | solve [eapply app_whne_erasure; eassumption] | solve [eapply case_whne_erasure; eassumption] | solve [eapply case_irrel_whne_erasure; eassumption] | solve [eapply case_empty_whne_erasure; eassumption] | solve [eapply proj_whne_erasure; eassumption] | solve [eapply fix_undef_whne_erasure; eassumption] | solve [eapply fix_short_whne_erasure; eassumption] | solve [eapply fix_stuck_whne_erasure; eassumption] | solve [eapply fix_irrel_whne_erasure; eassumption] | solve [eapply quot_lift_stuck_whne_erasure; eassumption] | solve [eapply quot_lift_irrel_whne_erasure; eassumption] | solve [eapply quot_ind_whne_erasure; eassumption] | solve [eapply type_red_erasure; eassumption] | solve [eapply type_sort_erasure; eassumption] | solve [eapply type_up_erasure; eassumption] | solve [eapply type_neutral_erasure; eassumption] | solve [eapply type_ind_erasure; eassumption] | solve [eapply type_prod_erasure; eassumption] | solve [eapply normal_sort_erasure; eassumption] | solve [eapply normal_ind_erasure; eassumption] | solve [eapply normal_prod_erasure; eassumption] | solve [eapply normal_up_erasure; eassumption] | solve [eapply normal_fun_erasure; eassumption] | solve [eapply normal_construct_erasure; eassumption] | solve [eapply normal_record_erasure; eassumption] | solve [eapply normal_prim_int_erasure; eassumption] | solve [eapply normal_prim_float_erasure; eassumption] | solve [eapply normal_prim_string_erasure; eassumption] | solve [eapply normal_prim_array_erasure; eassumption] | solve [eapply normal_cofix_erasure; eassumption] | solve [eapply normal_neutral_erasure; eassumption] | solve [eapply normal_at_up_erasure; eassumption] | solve [eapply normal_red_erasure; eassumption] | solve [eapply normal_proof_erasure; eassumption] | solve [eapply neutral_rel_erasure; eassumption] | solve [eapply neutral_const_erasure; eassumption] | solve [eapply neutral_red_erasure; eassumption] | solve [eapply neutral_lower_erasure; eassumption] | solve [eapply neutral_app_erasure; eassumption] | solve [eapply neutral_proj_erasure; eassumption] | solve [eapply neutral_case_erasure; eassumption] | solve [eapply neutral_case_irrel_erasure; eassumption] | solve [eapply neutral_case_empty_erasure; eassumption] | solve [eapply neutral_fix_erasure; eassumption] | solve [eapply spine_nil_erasure; eassumption] | solve [eapply spine_cons_erasure; eassumption] ].
+  all: try first [ solve [eapply args_nil_erasure; eassumption] | solve [eapply args_ass_erasure; eassumption] | solve [eapply args_def_erasure; eassumption] | solve [eapply context_nil_erasure; eassumption] | solve [eapply context_assum_erasure; eassumption] | solve [eapply context_def_erasure; eassumption] | solve [eapply prims_nil_erasure; eassumption] | solve [eapply prims_cons_erasure; eassumption] | solve [eapply branches_nil_erasure; eassumption] | solve [eapply branches_cons_erasure; eassumption] | solve [eapply mfix_nil_erasure; eassumption] | solve [eapply mfix_cons_erasure; eassumption] | solve [eapply whnf_ne_erasure; eassumption] | solve [eapply whnf_up_ne_erasure; eassumption] | solve [eapply whnf_value_erasure; eassumption] | solve [eapply whnf_cofix_app_erasure; eassumption] | solve [eapply red_refl_erasure; eassumption] | solve [eapply red_step_erasure; eassumption] | solve [eapply red_whnf_erasure; eassumption] | solve [eapply red_type_erasure; eassumption] | solve [eapply red_term_erasure; eassumption] | solve [eapply beta_keeps; eassumption] | solve [eapply zeta_keeps; eassumption] | solve [eapply rel_keeps; eassumption] | solve [eapply delta_keeps; eassumption] | solve [eapply up_refl_keeps; eassumption] | solve [eapply up_up_keeps; eassumption] | solve [eapply up_prod_keeps; eassumption] | solve [eapply step_up_keeps; eassumption] | solve [eapply step_app_keeps; eassumption] | solve [eapply upA_beta_keeps; eassumption] | solve [eapply step_upA_keeps; eassumption] | solve [eapply whnf_upA_erasure; eassumption] | solve [eapply cofix_proj_keeps; eassumption] | solve [eapply proj_keeps; eassumption] | solve [eapply step_proj_keeps; eassumption] | solve [eapply iota_keeps; eassumption] | solve [eapply step_case_keeps; eassumption] | solve [eapply fix_keeps; eassumption] | solve [eapply fix_arg_keeps; eassumption] | solve [eapply quot_lift_keeps; eassumption] | solve [eapply quot_lift_arg_keeps; eassumption] | solve [eapply quot_ind_keeps; eassumption] | solve [eapply iota_irrel_keeps; eassumption] | solve [eapply rel_whne_erasure; eassumption] | solve [eapply const_whne_erasure; eassumption] | solve [eapply app_whne_erasure; eassumption] | solve [eapply case_whne_erasure; eassumption] | solve [eapply case_irrel_whne_erasure; eassumption] | solve [eapply case_empty_whne_erasure; eassumption] | solve [eapply proj_whne_erasure; eassumption] | solve [eapply fix_undef_whne_erasure; eassumption] | solve [eapply fix_short_whne_erasure; eassumption] | solve [eapply fix_stuck_whne_erasure; eassumption] | solve [eapply fix_irrel_whne_erasure; eassumption] | solve [eapply quot_lift_stuck_whne_erasure; eassumption] | solve [eapply quot_lift_irrel_whne_erasure; eassumption] | solve [eapply quot_ind_whne_erasure; eassumption] | solve [eapply type_red_erasure; eassumption] | solve [eapply type_sort_erasure; eassumption] | solve [eapply type_up_erasure; eassumption] | solve [eapply type_neutral_erasure; eassumption] | solve [eapply type_ind_erasure; eassumption] | solve [eapply type_prod_erasure; eassumption] | solve [eapply normal_sort_erasure; eassumption] | solve [eapply normal_ind_erasure; eassumption] | solve [eapply normal_prod_erasure; eassumption] | solve [eapply normal_up_erasure; eassumption] | solve [eapply normal_fun_erasure; eassumption] | solve [eapply normal_construct_erasure; eassumption] | solve [eapply normal_record_erasure; eassumption] | solve [eapply normal_prim_int_erasure; eassumption] | solve [eapply normal_prim_float_erasure; eassumption] | solve [eapply normal_prim_string_erasure; eassumption] | solve [eapply normal_prim_array_erasure; eassumption] | solve [eapply normal_cofix_erasure; eassumption] | solve [eapply normal_neutral_erasure; eassumption] | solve [eapply normal_at_up_erasure; eassumption] | solve [eapply normal_red_erasure; eassumption] | solve [eapply normal_proof_erasure; eassumption] | solve [eapply neutral_rel_erasure; eassumption] | solve [eapply neutral_const_erasure; eassumption] | solve [eapply neutral_red_erasure; eassumption] | solve [eapply neutral_lower_erasure; eassumption] | solve [eapply neutral_app_erasure; eassumption] | solve [eapply neutral_proj_erasure; eassumption] | solve [eapply neutral_case_erasure; eassumption] | solve [eapply neutral_case_irrel_erasure; eassumption] | solve [eapply neutral_case_empty_erasure; eassumption] | solve [eapply neutral_fix_erasure; eassumption] | solve [eapply spine_nil_erasure; eassumption] | solve [eapply spine_cons_erasure; eassumption] ].
   all: try solve [apply whnf_value_erasure; reflexivity].
   all: first [ solve [eapply neutral_case_empty_erasure; try eassumption; econstructor; eassumption]
     | solve [first [eapply neutral_proj_erasure | eapply neutral_case_erasure

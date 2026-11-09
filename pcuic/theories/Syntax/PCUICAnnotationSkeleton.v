@@ -21,6 +21,7 @@ Fixpoint annotation_skeleton (t : term) : term :=
   | tSort s => tSort s
   (* [trans] erases a lift, so the skeleton does too. *)
   | tUp _ _ A => annotation_skeleton A
+  | tUpA _ _ f => annotation_skeleton f
   | tProd na _ _ A B => tProd na Sort.type0 Sort.type0 (annotation_skeleton A) (annotation_skeleton B)
   | tLambda na _ _ A _ b => tLambda na Sort.type0 Sort.type0 (annotation_skeleton A) (tSort Sort.type0) (annotation_skeleton b)
   | tLetIn na _ b A t _ => tLetIn na Sort.type0 (annotation_skeleton b) (annotation_skeleton A) (annotation_skeleton t) (tSort Sort.type0)

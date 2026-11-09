@@ -499,6 +499,83 @@ Proof using wfΣ gc gcc positivity_stable.
   - exact (ihA Γ  (tSort s) (tSort t) hA hA').
 Qed.
 
+(** The predicate of the induction below; the arity lift case reads it on
+    the domains of its annotation. *)
+Definition alpha_pred (t : term) :=
+  forall napp u,
+    eq_term_upto_univ_napp empty_global_env (compare_universe Σ)
+      (compare_sort Σ) Conv napp t u ->
+    alpha_ih t u.
+
+(** An arity lift records a family [f] of codes along an arity [T] and the
+    target sort; the node carries no other annotation, and its type
+    [arity_up T s'] is built from [T]. *)
+Lemma inversion_tUpA {Γ T s' f X} :
+  Σ ;;; Γ |- tUpA T s' f : X ->
+  ∑ na sA sB A B s sT sU, (T = tProd na sA sB A B) × (Σ ;;; Γ |- f : T)
+    × (Σ ;;; Γ |- T : tSort sT) × (arity_concl B = Some s) × wf_sort Σ s'
+    × leq_sort (global_ext_constraints Σ) s s'
+    × (Σ ;;; Γ |- arity_up T s' : tSort sU).
+Proof using Type.
+  intro h. clear wfΣ. remember (tUpA T s' f) as t eqn:e. induction h; try discriminate; try exact (IHh1 e).
+  injection e; intros; subst. do 8 eexists. repeat split; eassumption.
+Qed.
+
+Lemma alpha_arity_up_sort {B B' s' t'} :
+  eq_term_upto_univ_napp empty_global_env (compare_universe Σ)
+    (compare_sort Σ) Conv 0 B B' ->
+  compare_sort Σ Conv s' t' ->
+  compare_sort Σ Conv (arity_up_sort B s') (arity_up_sort B' t').
+Proof using cf Σ.
+  induction B in B' |- *; intros e es; depelim e; cbn;
+    try exact (compare_sort_super' es).
+  apply compare_sort_product'; [assumption|eauto].
+Qed.
+
+(** The raised arities of two compared arities are compared: the walk goes
+    down the binders with [alpha_Prod], reading each domain's comparison off
+    the induction hypotheses on the domains, and ends at two target sorts. *)
+Lemma alpha_arity_up {T T' s' t'} :
+  eq_term_upto_univ_napp empty_global_env (compare_universe Σ)
+    (compare_sort Σ) Conv 0 T T' ->
+  PCUICInduction.arity_doms alpha_pred T ->
+  compare_sort Σ Conv s' t' ->
+  alpha_ih (arity_up T s') (arity_up T' t').
+Proof using wfΣ gc gcc positivity_stable.
+  induction T in T' |- *; intros e hd es; depelim e; cbn [arity_up PCUICInduction.arity_doms] in *;
+    try (intros ? ? ? ? hl hr; exact (alpha_Sort es hl hr)).
+  destruct hd as [hA hB]. intros Γ pb X Y hl hr.
+  eapply alpha_Prod;
+    [eassumption|eassumption|apply alpha_arity_up_sort; eassumption
+    |exact (hA _ _ ltac:(eassumption))|exact (IHT2 _ ltac:(eassumption) hB es)
+    |exact hl|exact hr].
+Qed.
+
+Lemma alpha_UpA {Γ pb T T' s' t' f f' X X'} :
+  eq_term_upto_univ_napp empty_global_env (compare_universe Σ)
+    (compare_sort Σ) Conv 0 T T' ->
+  PCUICInduction.arity_doms alpha_pred T ->
+  compare_sort Σ Conv s' t' ->
+  alpha_ih T T' -> alpha_ih f f' ->
+  Σ ;;; Γ |- tUpA T s' f : X ->
+  Σ ;;; Γ |- tUpA T' t' f' : X' ->
+  cumulSpec0 typing Σ Γ pb (tUpA T s' f) (tUpA T' t' f') X.
+Proof using wfΣ gc gcc positivity_stable.
+  intros eT hd es ihT ihf hl hr.
+  destruct (inversion_tUpA hl)
+    as (na & sA & sB & A & B & s & sT & sU & -> & hf & hT & hc & ws & le & hU).
+  destruct (inversion_tUpA hr)
+    as (na' & sA' & sB' & A' & B' & s2 & sT' & sU' & -> & hf' & hT' & hc' & ws' & le' & hU').
+  pose proof (dL := type_UpA _ _ _ _ _ _ _ _ _ _ _ _ hf hT hc ws le hU).
+  pose proof (dR := type_UpA _ _ _ _ _ _ _ _ _ _ _ _ hf' hT' hc' ws' le' hU').
+  pose proof (cU := alpha_arity_up eT hd es Γ Conv _ _ hU hU').
+  pose proof (dR' := type_Conv _ _ _ _ _ _ dR hU (cumul_Sym typing Σ Γ Conv _ _ _ cU)).
+  eapply conv_retarget; [|exact hl].
+  eapply cumul_UpA;
+    [exact dL|exact dR'|exact (ihT Γ Conv _ _ hT hT')|exact es
+    |exact (ihf Γ Conv _ _ hf hf')].
+Qed.
+
 (** ** Abstractions *)
 
 Lemma alpha_Lambda {Γ  na na' sA sA' sB sB' A A' B B' t t' T T'} :
@@ -845,11 +922,6 @@ Qed.
     [eq_term] compares an application's head at [S napp], so the predicate
     quantifies the count.  Nothing here reads it: variance is looked up in the
     EMPTY environment, where it is [AllEqual] whatever the count. *)
-Definition alpha_pred (t : term) :=
-  forall napp u,
-    eq_term_upto_univ_napp empty_global_env (eq_universe Σ)
-      (eq_sort Σ)  napp t u ->
-    alpha_ih t u.
 
 (** ** The one case proved elsewhere
 
@@ -962,6 +1034,10 @@ Proof using All.
     + eapply All2_impl; [exact (All2_All_mix_left ihvals evals)|].
       intros x y [ih e]. exact (ih 0 _ e).
   - depelim he. eapply alpha_Up; [eassumption|eassumption|exact (IHt _ _ ltac:(eassumption))|exact hl|exact hr].
+  - depelim he.
+    eapply alpha_UpA; [eassumption|eassumption|eassumption| | |exact hl|exact hr].
+    + exact (IHt1 _ _ ltac:(eassumption)).
+    + exact (IHt2 _ _ ltac:(eassumption)).
 Qed.
 
 (** The two endpoints at ONE type, which is the shape the deleted rule had.

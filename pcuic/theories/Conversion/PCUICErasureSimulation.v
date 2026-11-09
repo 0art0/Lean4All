@@ -42,6 +42,7 @@ Fixpoint erase_annotations (t : term) : term :=
   | tEvar n args => tEvar n (map erase_annotations args)
   | tSort s => tSort s
   | tUp _ _ A => erase_annotations A
+  | tUpA _ _ f => erase_annotations f
   | tProd na _ _ A B =>
       tProd na er_sort er_sort (erase_annotations A) (erase_annotations B)
   | tLambda na _ _ A _ b =>
@@ -232,6 +233,10 @@ Qed.
 
 Definition erase_annot (a : app_annot) : app_annot :=
   mk_app_annot er_name er_sort er_sort er_ph er_ph (ea a.(aa_arg)).
+
+(** Erasure drops a lift of either kind. *)
+Lemma erase_up_at T s' g : ea (up_at T s' g) = ea g.
+Proof. destruct T; reflexivity. Qed.
 
 Lemma erase_mkApps f args : ea (mkApps f args) = mkApps (ea f) (map erase_annot args).
 Proof. induction args in f |- *; cbn; [reflexivity|]. now rw IHargs. Qed.
@@ -501,6 +506,8 @@ Proof.
   - (* projection *) cbn [ea]. destruct IHh as [eq|st]; [left; now rw eq|right].
     now apply es_proj_cong.
   - (* under a lift *) exact IHh.
+  - (* arity lift beta: erasure drops the lift *) left. cbn [ea]. rw erase_up_at. reflexivity.
+  - (* under an arity lift *) exact IHh.
 Qed.
 
 End Simulation.

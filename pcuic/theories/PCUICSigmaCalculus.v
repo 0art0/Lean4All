@@ -128,6 +128,7 @@ Fixpoint rename (f : renamingT) t : term :=
   | tRel i => tRel (f i)
   | tEvar ev args => tEvar ev (List.map (rename f) args)
   | tUp s s' A => tUp s s' (rename f A)
+  | tUpA T s' g => tUpA (rename f T) s' (rename f g)
   | tLambda na sA sB T C M =>
       tLambda na sA sB (rename f T) (rename (shiftn 1 f) C) (rename (shiftn 1 f) M)
   | tApp na sA sB A B u v =>
@@ -526,6 +527,7 @@ Fixpoint inst s u :=
   | tRel n => s n
   | tEvar ev args => tEvar ev (List.map (inst s) args)
   | tUp s0 s1 A => tUp s0 s1 (inst s A)
+  | tUpA T s1 f => tUpA (inst s T) s1 (inst s f)
   | tLambda na sA sB T C M =>
       tLambda na sA sB (inst s T) (inst (up 1 s) C) (inst (up 1 s) M)
   | tApp na sA sB A B u v =>
@@ -2046,3 +2048,76 @@ Proof.
 Qed.
 #[global]
 Hint Rewrite rename_context_length : sigma wf.
+
+(** ** The arity lift helpers commute with renaming and instantiation.
+
+    See TO_REVIEW notes 87 and 88.  A renaming keeps a sort a sort and a
+    product a product, so it commutes with [arity_up] and [up_at] outright.  An
+    instantiation can turn a variable into a sort, so it commutes only at a
+    syntactic arity, which is how both rules use them. *)
+
+Lemma rename_arity_concl f T : arity_concl (rename f T) = arity_concl T.
+Proof. induction T in f |- *; cbn; auto. Qed.
+
+Lemma rename_arity_up_sort f B s' : arity_up_sort (rename f B) s' = arity_up_sort B s'.
+Proof. induction B in f |- *; cbn; auto. now rw IHB2. Qed.
+
+Lemma rename_arity_up f T s' : rename f (arity_up T s') = arity_up (rename f T) s'.
+Proof.
+  induction T in f |- *; cbn; auto.
+  now rw IHT2 rename_arity_up_sort.
+Qed.
+
+Lemma rename_up_at f T s' g : rename f (up_at T s' g) = up_at (rename f T) s' (rename f g).
+Proof. destruct T; reflexivity. Qed.
+
+Lemma inst_arity_concl σ T s : arity_concl T = Some s -> arity_concl (inst σ T) = Some s.
+Proof. induction T in σ |- *; cbn; try congruence. eauto. Qed.
+
+Lemma inst_arity_up_sort σ B s s' :
+  arity_concl B = Some s -> arity_up_sort (inst σ B) s' = arity_up_sort B s'.
+Proof. induction B in σ |- *; cbn; try congruence. intros h. now rw (IHB2 _ h). Qed.
+
+Lemma inst_arity_up σ T s s' :
+  arity_concl T = Some s -> inst σ (arity_up T s') = arity_up (inst σ T) s'.
+Proof.
+  induction T in σ |- *; cbn; try congruence; auto.
+  intros h. now rw (IHT2 _ h) (inst_arity_up_sort _ _ _ _ h).
+Qed.
+
+Lemma inst_up_at σ T s s' g :
+  arity_concl T = Some s -> inst σ (up_at T s' g) = up_at (inst σ T) s' (inst σ g).
+Proof. destruct T; cbn; congruence. Qed.
+
+Lemma lift_arity_concl n k T : arity_concl (lift n k T) = arity_concl T.
+Proof. induction T in k |- *; cbn; auto. Qed.
+
+Lemma lift_arity_up_sort n k B s' : arity_up_sort (lift n k B) s' = arity_up_sort B s'.
+Proof. induction B in k |- *; cbn; auto. now rw IHB2. Qed.
+
+Lemma lift_arity_up n k T s' : lift n k (arity_up T s') = arity_up (lift n k T) s'.
+Proof.
+  induction T in k |- *; cbn; auto.
+  now rw IHT2 lift_arity_up_sort.
+Qed.
+
+Lemma lift_up_at n k T s' g : lift n k (up_at T s' g) = up_at (lift n k T) s' (lift n k g).
+Proof. destruct T; reflexivity. Qed.
+
+Lemma subst_arity_concl l k T s : arity_concl T = Some s -> arity_concl (subst l k T) = Some s.
+Proof. induction T in k |- *; cbn; try congruence. eauto. Qed.
+
+Lemma subst_arity_up_sort l k B s s' :
+  arity_concl B = Some s -> arity_up_sort (subst l k B) s' = arity_up_sort B s'.
+Proof. induction B in k |- *; cbn; try congruence. intros h. now rw (IHB2 _ h). Qed.
+
+Lemma subst_arity_up l k T s s' :
+  arity_concl T = Some s -> subst l k (arity_up T s') = arity_up (subst l k T) s'.
+Proof.
+  induction T in k |- *; cbn; try congruence; auto.
+  intros h. now rw (IHT2 _ h) (subst_arity_up_sort _ _ _ _ _ h).
+Qed.
+
+Lemma subst_up_at l k T s s' g :
+  arity_concl T = Some s -> subst l k (up_at T s' g) = up_at (subst l k T) s' (subst l k g).
+Proof. destruct T; cbn; congruence. Qed.

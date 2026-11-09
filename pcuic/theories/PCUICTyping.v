@@ -288,6 +288,22 @@ Inductive typing `{checker_flags} {gc : GuardChecker} : forall (Σ : global_env_
     leq_sort (global_ext_constraints Σ) s s' ->
     Σ ;;; Γ |- t : A
 
+(** The arity lift (TO_REVIEW notes 87 and 88).  [tUpA T s' f] is a family
+    [f : T] whose arity [T = Π Δ. tSort s] has a first binder, read as a
+    family of codes of [tSort s'].  Its type [arity_up T s'] replaces the
+    conclusion; [tUp] is the case of an empty telescope.  The second premise
+    sorts the stored arity, so that congruences under a substitution have an
+    induction hypothesis for the annotation; the last one types the raised
+    arity, so that validity needs no induction on [T]. *)
+| type_UpA : forall Σ Γ na sA sB A B s s' sT sU f,
+    Σ ;;; Γ |- f : tProd na sA sB A B ->
+    Σ ;;; Γ |- tProd na sA sB A B : tSort sT ->
+    arity_concl B = Some s ->
+    wf_sort Σ s' ->
+    leq_sort (global_ext_constraints Σ) s s' ->
+    Σ ;;; Γ |- arity_up (tProd na sA sB A B) s' : tSort sU ->
+    Σ ;;; Γ |- tUpA (tProd na sA sB A B) s' f : arity_up (tProd na sA sB A B) s'
+
 where " Σ ;;; Γ |- t : T " := (typing Σ Γ t T)
 and "'wf_local' Σ Γ " := (All_local_env (lift_typing1 (typing Σ)) Γ).
 Derive Signature for typing.
@@ -500,6 +516,8 @@ Proof.
   - match goal with H : size |- _ => exact (S H) end.
   - match goal with H1 : size, H2 : size |- _ => exact (S (Nat.max H1 H2)) end.
   - match goal with H1 : size, H2 : size |- _ => exact (S (Nat.max H1 H2)) end.
+  (* type_UpA *)
+  - match goal with H1 : size, H2 : size, H3 : size |- _ => exact (S (Nat.max H1 (Nat.max H2 H3))) end.
 Defined.
 
 Lemma typing_size_pos `{checker_flags} {gc : GuardChecker} {Σ Γ t T} (d : Σ ;;; Γ |- t : T) : typing_size d > 0.
@@ -775,6 +793,8 @@ Proof.
     | l : lift_typing0 _ _ |- _ =>
         pose proof (f _ _ _ _ l.2.π2.1); unfold lift_sorting_size; cbn in *; lia
     end.
+  all: try solve [match goal with d : _ ;;; _ |- _ : tProd _ _ _ _ _ |- _ =>
+    pose proof (f _ _ _ _ d); cbn in *; lia end].
   pose proof (f _ _ _ _ d4) as IHd4; cbn in *.
   pose proof (Nat.le_max_r (branches_size (@typing_size cf gc) brs_ty) (typing_size d4)) as h1.
   pose proof (Nat.le_max_r (typing_size d3)
@@ -1063,10 +1083,24 @@ Lemma typing_ind_env_app_size `{cf : checker_flags} {gc : GuardChecker} :
        leq_sort (global_ext_constraints Σ) s s' ->
        P Σ Γ t A) ->
 
+   (* type_UpA *)
+   (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) na sA sB A B s s' sT sU f,
+       PΓ Σ Γ ->
+       Σ ;;; Γ |- f : tProd na sA sB A B ->
+       P Σ Γ f (tProd na sA sB A B) ->
+       Σ ;;; Γ |- tProd na sA sB A B : tSort sT ->
+       P Σ Γ (tProd na sA sB A B) (tSort sT) ->
+       arity_concl B = Some s ->
+       wf_sort Σ s' ->
+       leq_sort (global_ext_constraints Σ) s s' ->
+       Σ ;;; Γ |- arity_up (tProd na sA sB A B) s' : tSort sU ->
+       P Σ Γ (arity_up (tProd na sA sB A B)  s') (tSort sU) ->
+       P Σ Γ (tUpA (tProd na sA sB A B) s' f) (arity_up (tProd na sA sB A B) s')) ->
+
       env_prop P Pj PΓ.
 Proof.
   intros P Pj Pdecl PΓ.
-  intros Xj XΓ X X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 XUp XRaise XLower Σ wfΣ Γ t T H.
+  intros Xj XΓ X X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 XUp XRaise XLower XUpA Σ wfΣ Γ t T H.
   (* NOTE (Danil): while porting to 8.9, I had to split original "pose" into 2 pieces,
     otherwise it takes forever to execure the "pose", for some reason *)
   pose proof (@Fix_F { Σ & { wfΣ : wf Σ.1 & { Γ & { t & { T & Σ ;;; Γ |- t : T }}}}}) as p0.
@@ -1088,7 +1122,7 @@ Proof.
   intros (Σ & wfΣ & Γ & t & t0 & H). simpl.
   intros IH. simpl in IH.
   split.
-  - clear X X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 XUp XRaise XLower.
+  - clear X X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 XUp XRaise XLower XUpA.
     destruct Σ as [Σ φ].
     red. cbn. do 2 red in wfΣ. cbn in wfΣ.
     destruct Σ as [univs Σ]; cbn in *.
@@ -1344,7 +1378,7 @@ Proof.
         eapply (X14 _ _ _  H). simpl. lia.
         eapply (X14 _ _ _  H0). simpl. lia.
 
-    -- clear X X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X11 X12 X13 XUp XRaise XLower.
+    -- clear X X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X11 X12 X13 XUp XRaise XLower XUpA.
         eapply X10; eauto; clear X10. simpl in *.
         * assert(forall Γ0 (t T : term) (Hty : Σ;;; Γ0 |- t : T),
                   typing_size Hty <
@@ -1393,7 +1427,7 @@ Proof.
           ++ split; [eapply X with (Hty := p.1)|eapply X with (Hty := p.2)]; cbn; lia.
           ++ apply IHa2. intros. eapply X with (Hty := Hty). cbn. lia.
 
-    -- clear X X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X12 X13 XUp XRaise XLower.
+    -- clear X X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X12 X13 XUp XRaise XLower XUpA.
         eapply X11; eauto; clear X11. simpl in *.
         * assert(forall Γ0 (t T : term) (Hty : Σ;;; Γ0 |- t : T),
                   typing_size Hty <
@@ -1434,7 +1468,7 @@ Proof.
 
     (* [type_Prim]: the components of an array are typing premises, and the
        hypothesis asks for them under [P]. *)
-    -- clear X X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X13 XUp XRaise XLower.
+    -- clear X X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X13 XUp XRaise XLower XUpA.
        eapply X12; eauto; clear X12. simpl in X14.
        match goal with h : primitive_typing_hyps _ _ _ _ |- _ => generalize dependent h end.
        intros h X14; destruct h as [i|f|s|arr wfl hty hdef hvals]; cbn in X14; constructor; auto.
@@ -1455,6 +1489,7 @@ Proof.
     -- eapply XUp; eauto; unshelve eapply X14; simpl; eauto; lia.
     -- eapply XRaise; eauto; unshelve eapply X14; simpl; eauto; lia.
     -- eapply XLower; eauto; unshelve eapply X14; simpl; eauto; lia.
+    -- eapply XUpA; eauto; unshelve eapply X14; simpl; eauto; lia.
 Qed.
 
 Lemma typing_ind_env `{cf : checker_flags} {gc : GuardChecker} :
@@ -1673,10 +1708,24 @@ Lemma typing_ind_env `{cf : checker_flags} {gc : GuardChecker} :
        leq_sort (global_ext_constraints Σ) s s' ->
        P Σ Γ t A) ->
 
+   (* type_UpA *)
+   (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) na sA sB A B s s' sT sU f,
+       PΓ Σ Γ ->
+       Σ ;;; Γ |- f : tProd na sA sB A B ->
+       P Σ Γ f (tProd na sA sB A B) ->
+       Σ ;;; Γ |- tProd na sA sB A B : tSort sT ->
+       P Σ Γ (tProd na sA sB A B) (tSort sT) ->
+       arity_concl B = Some s ->
+       wf_sort Σ s' ->
+       leq_sort (global_ext_constraints Σ) s s' ->
+       Σ ;;; Γ |- arity_up (tProd na sA sB A B) s' : tSort sU ->
+       P Σ Γ (arity_up (tProd na sA sB A B)  s') (tSort sU) ->
+       P Σ Γ (tUpA (tProd na sA sB A B) s' f) (arity_up (tProd na sA sB A B) s')) ->
+
        env_prop P Pj PΓ.
 Proof.
   intros P Pj Pdecl PΓ; unfold env_prop.
-  intros Xj XΓ X X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 XUp XRaise XLower Σ wfΣ Γ t T H.
+  intros Xj XΓ X X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 XUp XRaise XLower XUpA Σ wfΣ Γ t T H.
   apply typing_ind_env_app_size; eauto.
 Qed.
 
@@ -1733,3 +1782,14 @@ Hint Extern 4 (wf_local _ ?Γ) =>
 Hint Resolve typing_wf_local : wf.
 #[global]
 Hint Resolve lift_typing_wf_local : wf.
+
+(** A typed arity lift records a syntactic arity (TO_REVIEW note 88): only
+    [type_UpA] introduces the node, and the conversion and lift rules keep
+    the term. *)
+Lemma typing_tUpA_arity `{checker_flags} {gc : GuardChecker} {Σ Γ T s' f X} :
+  Σ ;;; Γ |- tUpA T s' f : X -> ∑ s, arity_concl T = Some s.
+Proof.
+  intros d. remember (tUpA T s' f) as t eqn:e.
+  induction d; try discriminate; eauto.
+  injection e; intros; subst. cbn. eauto.
+Qed.

@@ -46,6 +46,7 @@ Fixpoint nested_map_names (f : kername -> kername) (t : term) : term :=
  | tCoFix ds i => tCoFix (map (map_def (nested_map_names f) (nested_map_names f)) ds) i
  | tPrim p => tPrim (map_prim (nested_map_names f) p)
  | tUp s s' A => tUp s s' (nested_map_names f A)
+ | tUpA T s' g => tUpA (nested_map_names f T) s' (nested_map_names f g)
  end.
 
 Definition nested_map_def f (d : BasicAst.def Sort.t term) := map_def (nested_map_names f) (nested_map_names f) d.

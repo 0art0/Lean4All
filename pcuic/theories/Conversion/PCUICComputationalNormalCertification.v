@@ -427,7 +427,7 @@ Proof.
     exists n5.(aa_sdom). split; [assumption|now constructor]. }
   1:{ intros T ht.
     destruct (inversion_App_parts ht) as [hj [hB [hf ha]]].
-    apply C.dn_step_app. exact (IHh _ hf). }
+    apply C.dn_step_app; [exact (IHh _ hf)|assumption]. }
   1:{ intros T ht.
     destruct (annotated_case_parts ht) as [ps [md [id [hd [hp [hc [hs hb]]]]]]].
     eapply C.dn_step_case; [exact d|exact e|exact hc|exact (IHh _ hc)]. }
@@ -913,6 +913,11 @@ Proof.
     assert (ht' : typing Σ Γ t A) by (eapply type_Lower; eassumption).
     eapply C.dn_normal_at_up; [exact ht|exact hU|eassumption|eassumption|eassumption
       |eassumption|exact (IHh1 _ hU)|exact (IHh2 hA ht')]. }
+  (* arity lifts *)
+  all: try solve [intros; eapply C.dn_upA_beta; eassumption].
+  all: intros T0 ht; destruct (inversion_tUpA_parts ht)
+      as (? & ? & ? & ? & ? & ? & ? & ? & _ & hg & _);
+    first [eapply C.dn_step_upA | eapply C.dn_whnf_upA]; exact (IHh _ hg).
 Qed.
 End Certification.
 

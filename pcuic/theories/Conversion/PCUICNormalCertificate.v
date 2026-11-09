@@ -227,6 +227,8 @@ Inductive certified_derivation : normalization_judgment -> Type :=
           n5.(aa_dom) n5.(aa_cod) q']))
 | dn_step_app Γ na sA sB A B f f' a :
     certified_derivation (nj_step Γ f f') ->
+    (* an applied arity lift steps by [dn_upA_beta] only *)
+    (match f with tUpA _ _ _ => False | _ => True end) ->
     certified_derivation (nj_step Γ (tApp na sA sB A B f a)
       (tApp na sA sB A B f' a))
 | dn_step_case Γ ci p c c' brs T mdecl idecl :
@@ -871,7 +873,24 @@ Inductive certified_derivation : normalization_judgment -> Type :=
     (* The lifted type is stuck (a whnf), so no redex hides under it. *)
     certified_derivation (nj_whnf Γ (tUp s s' A)) ->
     certified_derivation (nj_normal_whnf Γ t n A nA s) ->
-    certified_derivation (nj_normal_whnf Γ t n (tUp s s' A) (nfUp s s' nA) S).
+    certified_derivation (nj_normal_whnf Γ t n (tUp s s' A) (nfUp s s' nA) S)
+(** The arity lift (TO_REVIEW notes 87 to 89).  An applied arity lift steps
+    to the lift of the application at the instantiated arity, whatever the
+    lifted function; an unapplied one is a value once the lifted function is a
+    weak head normal form, and steps under the lift before (so its erasure,
+    the erasure of the function, is stuck when it is a value).  Deep normal
+    forms eta expand it by [dn_normal_fun] at its product type. *)
+| dn_upA_beta Γ na sA sB A B na' sA' sB' A' B' s s' f a :
+    arity_concl B' = Some s ->
+    certified_derivation (nj_step Γ
+      (tApp na sA sB A B (tUpA (tProd na' sA' sB' A' B') s' f) a)
+      (up_at (B'{0 := a}) s' (tApp na' sA' sB' A' B' f a)))
+| dn_step_upA Γ T s' f f' :
+    certified_derivation (nj_step Γ f f') ->
+    certified_derivation (nj_step Γ (tUpA T s' f) (tUpA T s' f'))
+| dn_whnf_upA Γ T s' f :
+    certified_derivation (nj_whnf Γ f) ->
+    certified_derivation (nj_whnf Γ (tUpA T s' f)).
 
 Derive Signature for certified_derivation.
 End Derivations.

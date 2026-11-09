@@ -78,6 +78,7 @@ Fixpoint on_free_vars (p : nat -> bool) (t : term) : bool :=
   | tRel i => p i
   | tEvar ev args => List.forallb (on_free_vars p) args
   | tUp _ _ A => on_free_vars p A
+  | tUpA T _ f => on_free_vars p T && on_free_vars p f
   | tProd _ _ _ T M => on_free_vars p T && on_free_vars (shiftnP 1 p) M
   | tLambda _ _ _ T C M =>
     [&& on_free_vars p T, on_free_vars (shiftnP 1 p) C & on_free_vars (shiftnP 1 p) M]
@@ -147,6 +148,7 @@ Proof.
   - simpl; intuition auto. f_equal; eauto 2.
     eapply b; rw H //.
   - solve_all.
+  - f_equal; eauto.
 Qed.
 
 #[global]
@@ -395,6 +397,7 @@ Proof.
   - unfold test_def in *. simpl; intros ? [].
     len; rw shiftnP_strengthenP. f_equal; eauto.
   - solve_all.
+  - now rw ?IHt1 ?IHt2.
 Qed.
 
 Definition on_free_vars_terms p s :=

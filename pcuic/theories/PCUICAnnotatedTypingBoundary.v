@@ -145,6 +145,8 @@ Proof.
     exact w.
   - exists s'. now apply type_Up.
   - exists s. exact ht2.
+  (* a lifted family is typed at its raised arity, the rule's last premise *)
+  - eexists. eassumption.
 Qed.
 
 End AbstractPositivity.

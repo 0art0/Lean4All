@@ -1546,12 +1546,13 @@ Fixpoint elementary_reduction {cf : checker_flags} {gc : GuardChecker} {Σ : glo
       forall T, typing Σ Γ (mkApps (tConst ind u) [n1; n2; n3; n4; n5]) T ->
         typing Σ Γ (tApp na sA sB A B n4.(aa_arg) mk3.(aa_arg)) T
   | dn_quot_ind_arg _ _ _ _ _ _ _ _ _ _ _ _ _ hq => elementary_reduction hq
-  | dn_step_app _ _ _ _ _ _ _ _ _ hf => elementary_reduction hf
+  | dn_step_app _ _ _ _ _ _ _ _ _ hf _ => elementary_reduction hf
   | dn_step_proj _ _ _ _ _ _ _ hc => elementary_reduction hc
   | dn_step_case _ _ _ _ _ _ _ _ _ _ hc => elementary_reduction hc
   | dn_red_refl _ _ => unit
   | dn_red_step _ _ _ _ htu huv => elementary_reduction htu × elementary_reduction huv
   | dn_step_up _ _ _ _ _ _ _ h => elementary_reduction h
+  | dn_step_upA _ _ _ _ _ h => elementary_reduction h
   (* Every rule that concludes a step or a reduction is listed above, so what
      the default covers is the judgements that reduce nothing.  Those carry no
      residual premise, which is why the check reads as the premises of the
@@ -1596,7 +1597,7 @@ Fixpoint comp_residuals {cf : checker_flags} {gc : GuardChecker} {Σ : global_en
       forall T, typing Σ Γ (mkApps (tConst ind u) [n1; n2; n3; n4; n5]) T ->
         typing Σ Γ (tApp na sA sB A B n4.(aa_arg) mk3.(aa_arg)) T
   | dn_quot_ind_arg _ _ _ _ _ _ _ _ _ _ _ _ _ hq => comp_residuals hq
-  | dn_step_app _ _ _ _ _ _ _ _ _ h1 => comp_residuals h1
+  | dn_step_app _ _ _ _ _ _ _ _ _ h1 _ => comp_residuals h1
   | dn_step_case _ _ _ _ _ _ _ _ _ _ h3 => comp_residuals h3
   | dn_step_proj _ _ _ _ _ _ _ h1 => comp_residuals h1
   | dn_red_refl _ _ => unit
@@ -1704,6 +1705,10 @@ Fixpoint comp_residuals {cf : checker_flags} {gc : GuardChecker} {Σ : global_en
   | dn_normal_up _ _ _ _ _ _ _ _ h1 _ _ _ hw h5 =>
     comp_residuals h1 × comp_residuals hw × comp_residuals h5
   | dn_normal_at_up _ _ _ _ _ _ _ _ _ _ _ _ _ h1 h2 => comp_residuals h1 × comp_residuals h2
+
+  | dn_upA_beta _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => unit
+  | dn_step_upA _ _ _ _ _ h1 => comp_residuals h1
+  | dn_whnf_upA _ _ _ _ h1 => comp_residuals h1
   end.
 
 (** What the reduction layer consumes, read off the walk. *)
@@ -1787,6 +1792,99 @@ Proof.
     |exact hl|exact hl|exact (ih _ hA)].
 Qed.
 
+(** The arity lift (notes 87 and 88). *)
+Lemma inversion_tUpA_parts {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
+    {Γ T s' f X} :
+  typing Σ Γ (tUpA T s' f) X ->
+  ∑ na sA sB A B s sT sU, (T = tProd na sA sB A B) × typing Σ Γ f T
+    × typing Σ Γ T (tSort sT) × (PCUICAst.arity_concl B = Some s) × wf_sort Σ s'
+    × leq_sort (global_ext_constraints Σ) s s'
+    × typing Σ Γ (PCUICAst.arity_up T s') (tSort sU).
+Proof.
+  intro h. remember (tUpA T s' f) as t eqn:e.
+  induction h; try discriminate; try exact (IHh1 e).
+  injection e; intros; subst. do 8 eexists. repeat split; eassumption.
+Qed.
+
+Lemma inversion_Prod_dom {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
+    {Γ na sA sB A B T} :
+  typing Σ Γ (tProd na sA sB A B) T -> lift_typing typing Σ Γ (j_vass_s na A sA).
+Proof. intro h. depind h; eauto. Qed.
+
+(** A lift at an arity, of either kind. *)
+Lemma type_up_at {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
+    {Γ X s s' sX sU g} :
+  typing Σ Γ g X -> typing Σ Γ X (tSort sX) -> PCUICAst.arity_concl X = Some s ->
+  wf_sort Σ s' -> leq_sort (global_ext_constraints Σ) s s' ->
+  typing Σ Γ (PCUICAst.arity_up X s') (tSort sU) ->
+  typing Σ Γ (up_at X s' g) (PCUICAst.arity_up X s').
+Proof.
+  intros hg hX hc hw hl hU. destruct X; cbn in hc; try discriminate.
+  - injection hc as ->. cbn. eapply type_Up; eassumption.
+  - cbn [up_at]. eapply type_UpA; eassumption.
+Qed.
+
+(** A step under an arity lift is an instance of the congruence [cumul_UpA]. *)
+Lemma upA_step_comparison_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
+    {Σ : global_env_ext} (wfΣ : wf Σ) {Γ T s' f f' X} :
+  typing Σ Γ (tUpA T s' f) X ->
+  (forall U, typing Σ Γ f U -> cumulSpec0 typing Σ Γ Conv f f' U) ->
+  cumulSpec0 typing Σ Γ Conv (tUpA T s' f) (tUpA T s' f') X.
+Proof.
+  intros ht ih.
+  destruct (inversion_tUpA_parts ht)
+    as (na & sA & sB & A & B & s & sT & sU & e & hg & hT & hc & hws & hle & hU).
+  subst T. pose proof (ih _ hg) as hc'.
+  pose proof (cumul_typing wfΣ _ _ _ _ _ hc').2 as hg'.
+  eapply conversion_retype; [exact wfΣ| |exact ht].
+  eapply cumul_UpA;
+    [exact (type_UpA _ _ _ _ _ _ _ _ _ _ _ _ hg hT hc hws hle hU)
+    |exact (type_UpA _ _ _ _ _ _ _ _ _ _ _ _ hg' hT hc hws hle hU)
+    |now apply cumul_Refl
+    |reflexivity
+    |exact hc'].
+Qed.
+
+(** The arity lift beta step is an instance of [cumul_upA_beta]: the redex's
+    head is typed at the lifted product, which a chain relates to the node's
+    product, and the codomain chain retypes the reduct. *)
+Lemma upA_beta_step_comparison_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
+    {Σ : global_env_ext} (wfΣ : wf Σ)
+    (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ) (hInj : Property1 Σ)
+    {Γ na sA sB A B na' sA' sB' A' B' s s' f a T} :
+  PCUICAst.arity_concl B' = Some s ->
+  typing Σ Γ (tApp na sA sB A B (tUpA (tProd na' sA' sB' A' B') s' f) a) T ->
+  cumulSpec0 typing Σ Γ Conv
+    (tApp na sA sB A B (tUpA (tProd na' sA' sB' A' B') s' f) a)
+    (up_at (B' {0 := a}) s' (tApp na' sA' sB' A' B' f a)) T.
+Proof.
+  intros hc ht.
+  destruct (inversion_App_parts ht) as [hj [hB [hf ha]]].
+  destruct (inversion_tUpA_parts hf)
+    as (na1 & sA1 & sB1 & A1 & B1 & s1 & sT & sU & e & hg & hT & hc1 & hws & hle & hU).
+  injection e as <- <- <- <- <-.
+  pose proof (type_UpA _ _ _ _ _ _ _ _ _ _ _ _ hg hT hc1 hws hle hU) as hf2.
+  pose proof (typing_unique wfΣ _ _ _ _ hf hf2) as ch. cbn [PCUICAst.arity_up] in ch.
+  destruct (chain_product_collapse wfΣ hNorm hInj (type_Prod _ _ _ _ _ _ _ hj hB) ch)
+    as [chA hcod].
+  pose proof (type_chain_with_sortings chA (chain_target_sortings_of wfΣ _) _ ha) as ha'.
+  pose proof (inversion_Prod_codom hT) as hB'.
+  pose proof (inversion_Prod_dom hT) as hj'.
+  pose proof (inversion_Prod_codom hU) as hUB.
+  pose proof (substitution0 (wfΣ := wfΣ) hB' ha') as hBa. cbn in hBa.
+  assert (hUa : typing Σ Γ (PCUICAst.arity_up (B' {0 := a}) s') (tSort (arity_up_sort B' s'))).
+  { unfold subst1. rw -(subst_arity_up [a] 0 B' s1 s' hc1).
+    exact (substitution0 (wfΣ := wfΣ) hUB ha'). }
+  pose proof (type_App _ _ _ _ _ _ _ _ _ hj' hB' hg ha') as happ.
+  pose proof (type_up_at happ hBa (subst_arity_concl [a] 0 B' s1 hc1) hws hle hUa) as hr.
+  pose proof (hcod a ha) as chB.
+  rw -(subst_arity_up [a] 0 B' s1 s' hc1) in hr.
+  pose proof (type_chain_with_sortings (chain_sym chB) (chain_target_sortings_of wfΣ _) _ hr)
+    as hr'.
+  eapply conversion_retype; [exact wfΣ| |exact ht].
+  eapply cumul_upA_beta; [exact hj|exact hB|exact ha|exact hc|exact hf|exact hr'].
+Qed.
+
 Lemma normal_derivation_elementary_reduction_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ)
     j (h : normal_derivation Σ j) :
@@ -1849,6 +1947,8 @@ Proof.
   - intros _ Ty ht. exact (up_up_step_comparison_sound wfΣ ht).
   - intros _ Ty ht. exact (up_prod_step_comparison_sound wfΣ ltac:(eassumption) ht).
   - intros he Ty ht. exact (up_step_comparison_sound wfΣ ht (IHh he)).
+  - intros _ Ty ht. eapply upA_beta_step_comparison_sound; eassumption.
+  - intros he Ty ht. exact (upA_step_comparison_sound wfΣ ht (IHh he)).
 Qed.
 
 Theorem elementary_whred_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}

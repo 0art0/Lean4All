@@ -962,6 +962,24 @@ Proof using All.
     + exact (typing_subst_instance (wfΣ := wfΣ) cu hA).
     + eapply (wf_sort_subst_instance Σ); [exact wfΣ1|exact hws|exact cu].
     + refine (leq_sort_subst_instance  _ _ u _ _ _ hle); now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2).
+
+  (* T18. type_UpA: the congruence, with the right node moved to the left
+     instance's context and type by the hypothesis on the raised arity. *)
+  - intros Γ na sA sB A B s s' sT sU g wfΓ hg ihg hT ihT hc hws hle hU ihU u u' univs cu cu' hcmp.
+    destruct (ctx_conv_ui cu cu' hcmp wfΓ) as [w hctx].
+    have d := type_UpA Σ Γ na sA sB A B s s' sT sU g hg hT hc hws hle hU.
+    pose proof (dL := typing_subst_instance (wfΣ := wfΣ) cu d).
+    pose proof (dR := context_cumulativity_typing hctx w (typing_subst_instance (wfΣ := wfΣ) cu' d)).
+    pose proof (hUL := typing_subst_instance (wfΣ := wfΣ) cu hU).
+    have dR' : (Σ.1, univs) ;;; Γ@[u] |- (tUpA (tProd na sA sB A B) s' g)@[u']
+                 : (arity_up (tProd na sA sB A B) s')@[u].
+    { eapply type_Conv; [exact dR|exact hUL|].
+      eapply cumul_Sym. exact (ihU _ _ _ cu cu' hcmp). }
+    have ihT' := ihT _ _ _ cu cu' hcmp. have ihg' := ihg _ _ _ cu cu' hcmp.
+    rw subst_instance_arity_up in dL. rw subst_instance_arity_up in dR'.
+    rw subst_instance_arity_up.
+    cbn [subst_instance subst_instance_constr] in dL, dR', ihT', ihg' |- *.
+    eapply cumul_UpA; [exact dL|exact dR'|exact ihT'|exact (sort_ui hcmp)|exact ihg'].
 Qed.
 
 (** ** The congruence

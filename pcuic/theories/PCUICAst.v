@@ -310,7 +310,13 @@ Abbreviation test_branches_k p test k brs :=
      speaks about. *)
 | tFix (mfix : mfixpoint sort term) (idx : nat)
 | tCoFix (mfix : mfixpoint sort term) (idx : nat)
-| tPrim (prim : prim_val term).
+| tPrim (prim : prim_val term)
+| tUpA (T : term) (s' : sort) (f : term)
+  (* [tUpA T s' f] is the arity lift (TO_REVIEW notes 87 and 88): for [f : T]
+     with [T = Π Δ. tSort s] a syntactic arity with at least one binder and
+     [leq_sort s s'], it has type [arity_up T s' = Π Δ. tSort s'].  Its empty
+     telescope instance is [tUp s s' f].  It binds nothing.  It is the last
+     constructor so that positional patterns on [term] keep their meaning. *).
 
 Derive NoConfusion for term.
 
@@ -336,6 +342,36 @@ Fixpoint mkApps t us :=
   | u :: us => mkApps (mkApp u t) us
   end.
 
+(** Arity lifts (TO_REVIEW notes 87 and 88).  [arity_concl T] is the sort
+    concluding the syntactic arity [T]; [arity_up T s'] replaces it by
+    [tSort s'] and recomputes the product sorts stored on the way;
+    [up_at T s' f] lifts [f : T] to [arity_up T s'], as [tUp] when [T] is a
+    sort and as [tUpA] otherwise. *)
+Fixpoint arity_concl (T : term) : option sort :=
+  match T with
+  | tSort s => Some s
+  | tProd _ _ _ _ B => arity_concl B
+  | _ => None
+  end.
+
+Fixpoint arity_up_sort (T : term) (s' : sort) : sort :=
+  match T with
+  | tProd _ sA _ _ B => Sort.sort_of_product sA (arity_up_sort B s')
+  | _ => Sort.super s'
+  end.
+
+Fixpoint arity_up (T : term) (s' : sort) : term :=
+  match T with
+  | tProd na sA _ A B => tProd na sA (arity_up_sort B s') A (arity_up B s')
+  | _ => tSort s'
+  end.
+
+Definition up_at (T : term) (s' : sort) (f : term) : term :=
+  match T with
+  | tSort s => tUp s s' f
+  | _ => tUpA T s' f
+  end.
+
 Definition isApp t :=
   match t with
   | tApp _ _ _ _ _ _ _ => true
@@ -359,6 +395,7 @@ Fixpoint lift n k t : term :=
   | tRel i => tRel (if Nat.leb k i then (n + i) else i)
   | tEvar ev args => tEvar ev (List.map (lift n k) args)
   | tUp s s' A => tUp s s' (lift n k A)
+  | tUpA T s' f => tUpA (lift n k T) s' (lift n k f)
   | tLambda na sA sB T C M =>
       tLambda na sA sB (lift n k T) (lift n (S k) C) (lift n (S k) M)
   | tApp na sA sB A B u v =>
@@ -401,6 +438,7 @@ Fixpoint subst s k u :=
     else tRel n
   | tEvar ev args => tEvar ev (List.map (subst s k) args)
   | tUp s0 s1 A => tUp s0 s1 (subst s k A)
+  | tUpA T s1 f => tUpA (subst s k T) s1 (subst s k f)
   | tLambda na sA sB T C M =>
       tLambda na sA sB (subst s k T) (subst s (S k) C) (subst s (S k) M)
   | tApp na sA sB A B u v =>
@@ -440,6 +478,7 @@ Fixpoint closedn k (t : term) : bool :=
   | tRel i => Nat.ltb i k
   | tEvar ev args => List.forallb (closedn k) args
   | tUp _ _ A => closedn k A
+  | tUpA T _ f => closedn k T && closedn k f
   | tProd _ _ _ T M => closedn k T && closedn (S k) M
   | tLambda _ _ _ T C M => closedn k T && closedn (S k) C && closedn (S k) M
   | tApp _ _ _ A B u v =>
@@ -486,6 +525,7 @@ Fixpoint nlict (t : term) : bool :=
   match t with
   | tEvar ev args => List.forallb nlict args
   | tUp _ _ A => nlict A
+  | tUpA T _ f => nlict T && nlict f
   | tProd _ _ _ T M => nlict T && nlict M
   | tLambda _ _ _ T C M => nlict T && nlict C && nlict M
   | tApp _ _ _ A B u v => nlict A && nlict B && nlict u && nlict v
@@ -515,6 +555,7 @@ Fixpoint noccur_between k n (t : term) : bool :=
   | tRel i => Nat.ltb i k || Nat.leb (k + n) i
   | tEvar ev args => List.forallb (noccur_between k n) args
   | tUp _ _ A => noccur_between k n A
+  | tUpA T _ f => noccur_between k n T && noccur_between k n f
   | tProd _ _ _ T M => noccur_between k n T && noccur_between (S k) n M
   | tLambda _ _ _ T C M =>
       noccur_between k n T && noccur_between (S k) n C && noccur_between (S k) n M
@@ -553,6 +594,7 @@ Instance subst_instance_constr : UnivSubst term :=
   | tRel _ | tVar _ => c
   | tEvar ev args => tEvar ev (List.map (subst_instance_constr u) args)
   | tUp s s' A => tUp (subst_instance_sort u s) (subst_instance_sort u s') (subst_instance_constr u A)
+  | tUpA T s' f => tUpA (subst_instance_constr u T) (subst_instance_sort u s') (subst_instance_constr u f)
   | tSort s => tSort (subst_instance_sort u s)
   | tConst c u' => tConst c (subst_instance_instance u u')
   | tInd i u' args =>
@@ -635,6 +677,7 @@ Fixpoint closedu (k : nat) (t : term) : bool :=
   | tRel i => true
   | tEvar ev args => forallb (closedu k) args
   | tUp s s' A => closedu_sort k s && closedu_sort k s' && closedu k A
+  | tUpA T s' f => closedu k T && closedu_sort k s' && closedu k f
   | tProd _ sA sB T M =>
       closedu_sort k sA && closedu_sort k sB && closedu k T && closedu k M
   | tLambda _ sA sB T C M =>
@@ -682,6 +725,7 @@ Fixpoint no_ind_occ (kn : kername) (t : term) : bool :=
   | tRel _ | tVar _ | tSort _ | tConst _ _ => true
   | tEvar ev args => forallb (no_ind_occ kn) args
   | tUp _ _ A => no_ind_occ kn A
+  | tUpA T _ f => no_ind_occ kn T && no_ind_occ kn f
   | tProd _ _ _ A B => no_ind_occ kn A && no_ind_occ kn B
   | tLambda _ _ _ A _ t => no_ind_occ kn A && no_ind_occ kn t
   | tLetIn _ _ b B t _ =>
@@ -724,6 +768,7 @@ Fixpoint all_ind_occ (P : kername -> bool) (t : term) : bool :=
   | tCoFix mfix _ => forallb (test_def (all_ind_occ P) (all_ind_occ P)) mfix
   | tPrim p => test_prim (all_ind_occ P) p
   | tUp _ _ A => all_ind_occ P A
+  | tUpA T _ f => all_ind_occ P T && all_ind_occ P f
   end.
 
 (** Occurrence of the variables [k..k+n-1] in the computational skeleton
@@ -751,6 +796,7 @@ Fixpoint noccur_plain (k n : nat) (t : term) : bool :=
   | tCoFix mfix _ => forallb (test_def (noccur_plain k n) (noccur_plain (#|mfix| + k) n)) mfix
   | tPrim p => test_prim (noccur_plain k n) p
   | tUp _ _ A => noccur_plain k n A
+  | tUpA T _ f => noccur_plain k n T && noccur_plain k n f
   end.
 
 Module PCUICTerm <: Term.
@@ -766,6 +812,7 @@ Module PCUICTerm <: Term.
   Definition tRel := tRel.
   Definition tSort := tSort.
   Definition tUp := tUp.
+  Definition tUpA := tUpA.
   Definition tProd := tProd.
   Definition tLambda := tLambda.
   Definition tLetIn := tLetIn.
@@ -876,6 +923,7 @@ Section IrrelevantFree.
         && forallb (fun br => irr_free br.(bbody)) brs
     | tProj _ _ _ _ c => irr_free c
     | tUp _ _ A => irr_free A
+    | tUpA T _ f => irr_free T && irr_free f
     | tFix mfix _ | tCoFix mfix _ =>
         forallb (fun d => irr_free d.(dtype) && irr_free d.(dbody)) mfix
     | tPrim p => test_primu irr_free_universe irr_free p

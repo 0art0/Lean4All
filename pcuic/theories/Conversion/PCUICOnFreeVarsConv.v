@@ -67,6 +67,7 @@ Proof.
     1: auto.
     by rw length_map ebod shiftnP_shiftn.
   - solve_all.
+  - by rw IHt1 IHt2.
 Qed.
 
 Lemma shiftn_ext_cond (P : nat -> bool) f f' n :
@@ -107,6 +108,7 @@ Proof.
     rw /test_def in Ht.
     solve_all ; eauto using shiftn_ext_cond.
   - f_equal; eauto.
+  - move/andP: Ht => [? ?]; f_equal; eauto.
 Qed.
 
 Lemma rename_on_free_vars n t f :

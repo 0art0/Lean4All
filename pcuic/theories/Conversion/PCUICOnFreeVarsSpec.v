@@ -908,6 +908,26 @@ Proof.
     destruct (Hty _ _ _ hΓ ht) as [ht' hT].
     destruct (Hty _ _ _ hΓ hu) as [hu' _].
     repeat split => //.
+  (* --- 41-42. the arity lift (TO_REVIEW notes 87, 88) ------------------- *)
+  (* Both endpoints of the congruence are typed at the common type. *)
+  - intros Γ pb T T' s' t' f f' sU ht hu _ _ _ hΓ.
+    destruct (Hty _ _ _ hΓ ht) as [ht' hT].
+    destruct (Hty _ _ _ hΓ hu) as [hu' _].
+    repeat split => //.
+  (* The reduct is typed at the common type; the redex is an application of
+     a typed head to a typed argument at the recorded product. *)
+  - intros Γ pb na sA sB A B na' sA' sB' A' B' s s' f a hj hBs ha _ hh hr hΓ.
+    destruct hj as [_ (sx & hAs & _)].
+    destruct (Hty _ _ _ hΓ hAs) as [hA _].
+    assert (hΓ' : is_closed_context (Γ ,, vass na sA A))
+      by now apply on_free_vars_ctx_snoc_ass.
+    destruct (Hty _ _ _ hΓ' hBs) as [hB _].
+    destruct (Hty _ _ _ hΓ ha) as [hao _].
+    destruct (Hty _ _ _ hΓ hh) as [hho _].
+    destruct (Hty _ _ _ hΓ hr) as [hro hBa].
+    rw open_snoc in hB.
+    repeat split => //=.
+    cbn in hho. now rw hA hB hho hao.
 Qed.
 
 (* [convSpec0] is parameterised by the [typing] relation and the notation of

@@ -3859,6 +3859,54 @@ telescope argument added to `tUp`:
 - Storing `T` as a term rather than a context `Δ` keeps the syntax free of
   a new nested list, so renaming, substitution, closedness and the term
   induction principles get a plain three-field case.
+- `tUpA` is the LAST constructor of `term`, so positional patterns on
+  `term` keep their meaning.
+- `type_UpA` also types the stored arity `T` (a premise `T : tSort sT`),
+  so induction on typing has a hypothesis for it; the size of a typing
+  derivation and every typing induction principle carry it.
+
+## 89. When an arity lift is a weak head value (RULED 2026-11-09)
+
+RULED 2026-11-09: ok with 89.
+
+Decision. In the normalization judgments (`normal_derivation`,
+`certified_derivation`):
+- `tUpA T s' f` is a weak head normal form when `f` is one
+  (`dn_whnf_upA` takes `whnf f`).
+- Otherwise it reduces under the lift: `dn_step_upA` steps `f` to `f'` and
+  `tUpA T s' f` to `tUpA T s' f'`.
+- `dn_step_app` excludes a `tUpA` head (a side condition
+  `match f with tUpA _ _ _ => False | _ => True end`), so the lift-beta step
+  `dn_upA_beta` is the only step of `tApp (tUpA ..) a`, whatever the lifted
+  function. Steps stay deterministic.
+- A deep normal form eta-expands an arity lift at its product type
+  (`dn_normal_fun`), and the expansion's body computes by `dn_upA_beta`, so
+  deep normal forms never contain an unapplied arity lift.
+
+Reason. Erasure determinism needs every weak head normal form to be stuck
+after erasure. The erasure of `tUpA T s' f` is the erasure of `f`. If the
+lift were a value whatever `f` is (the first version of this note), a
+reducible `f` would give a weak head normal form whose erasure still steps,
+and `kept_red_agreement` (equal erasures reduce to weak head normal forms of
+equal erasures) would fail for `f` against `tUpA T s' f`. Requiring `whnf f`
+makes the lift's erasure as stuck as `f`'s. No rule pushes the lift into a
+lambda: `tUpA T s' (tLambda ..)` is a value whose erasure is a lambda.
+
+## 90. The open assumptions under the arity lift (decided, to review)
+
+`Property1` (`DeepTypeCtorInjStatement`) is unchanged in text. It relates two
+weak head normal types, and an arity lift is never a type: `tUpA T s' f` is
+typed at `arity_up T s'`, a product, and a chain never relates a product to a
+sort (`chain_prod_sort_absurd`, `upA_not_type`). So `dtca_Up` keeps its sort
+lift shape and no `tUpA` case is needed. `DeepNormalizationIn` keeps its text
+too; its meaning changes through `deep_normal`, whose derivations gain the
+three arity lift rules of note 89 (`dn_upA_beta`, `dn_step_upA`,
+`dn_whnf_upA`). So the approved extension of both assumptions is exactly the
+extension of the normal derivation judgment, with no new statement.
+
+In the erasure determinism proof, `not_up` now excludes `tUpA` as well, since
+every use is about a type or a neutral, and `whnf_upA_peel` reads a relevant
+weak head normal form through its arity lifts before the stuck analysis.
 
 ---
 

@@ -24,6 +24,15 @@ Import PCUICEnvTyping.
 
 (** Custom induction principle on syntax, dealing with the various lists appearing in terms. *)
 
+(** The binder domains of an arity, as a conjunction of [P]: the induction
+    case of an arity lift [tUpA T s' f] receives them, since its type
+    [arity_up T s'] is built from those domains and is not a subterm. *)
+Fixpoint arity_doms (P : term -> Type) (T : term) : Type :=
+  match T with
+  | tProd _ _ _ A B => P A × arity_doms P B
+  | _ => unit
+  end.
+
 Lemma term_forall_list_ind :
   forall P : term -> Type,
     (forall n : nat, P (tRel n)) ->
@@ -54,6 +63,7 @@ Lemma term_forall_list_ind :
     (forall p, tPrimProp P p -> P (tPrim p)) ->
     (* last, so that bullet-ordered proofs keep their order *)
     (forall s s' (A : term), P A -> P (tUp s s' A)) ->
+    (forall T s' (f : term), P T -> arity_doms P T -> P f -> P (tUpA T s' f)) ->
     forall t : term, P t.
 Proof.
   intros until t. revert t.
@@ -62,6 +72,10 @@ Proof.
   destruct t; match goal with
                  H : _ |- _ => apply H
               end; auto.
+  (* the domains of an arity lift's annotation *)
+  all: try (match goal with |- arity_doms _ ?T => revert T end;
+       fix auxd 1; intro T; destruct T; cbn; try exact tt;
+       split; [apply auxt|apply auxd]).
   * revert l.
     fix auxl' 1.
     destruct l; constructor; [|apply auxl'].

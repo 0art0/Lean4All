@@ -73,6 +73,9 @@ Fixpoint eqb_term (u v : term) : bool :=
   | tUp s s1 A, tUp s' s1' A' =>
     eqb s s' &&& eqb s1 s1' &&& eqb_term A A'
 
+  | tUpA T s1 f, tUpA T' s1' f' =>
+    eqb_term T T' &&& eqb s1 s1' &&& eqb_term f f'
+
   | tApp na sA sB A B u v, tApp na' sA' sB' A' B' u' v' =>
     eqb na na' &&& eqb sA sA' &&& eqb sB sB' &&&
     eqb_term A A' &&& eqb_term B B' &&& eqb_term u u' &&& eqb_term v v'
@@ -254,6 +257,8 @@ Proof.
   (* [tUp], the last case of the induction principle. *)
   2: (match goal with |- reflectProp (tUp ?a ?b ?A = tUp ?c ?d ?B) _ =>
         destruct (eqb_spec a c); t'; destruct (eqb_spec b d); t'; destruct (IHx B); t' end).
+  2: (match goal with |- reflectProp (tUpA ?a ?b ?A = tUpA ?c ?d ?B) _ =>
+        destruct (IHx1 c); t'; destruct (eqb_spec b d); t'; destruct (IHx2 B); t' end).
   (* [tPrim] is untouched by the annotation. *)
   apply reflectProp_noConfusion; cbn.
   destruct p, p; cbn in *; destruct prim, p; cbn; nodec.
