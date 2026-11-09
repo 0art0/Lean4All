@@ -1327,7 +1327,7 @@ Proof.
   destruct d as [na bd ty sd]; cbn in hty, ho, hs, hinst |- *.
   pose proof ho as ho0.
   rewrite /mvp_occurrence hio (proj2 (Nat.leb_le _ _) hle) in ho. cbn in ho.
-  destruct ty as [| | | | | | | | |ind' u args| | | | | |]; try discriminate.
+  destruct ty as [| | | | | | | | | | ind' u args| | | | | |]; try discriminate.
   injection ho as -> ek.
   have hlk : lookup_global D (inductive_mind ind) = Some (InductiveDecl cmd).
   { move: hcm. rewrite /mvp_container -ek /=. destruct (lookup_global D (inductive_mind ind)) as [[c0|cc]|] => //. now intros [= ->]. }
