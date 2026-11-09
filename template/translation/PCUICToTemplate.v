@@ -33,6 +33,7 @@ Fixpoint trans (t : P.term) : T.term :=
   | P.tProd na _ _ A B => T.tProd na (trans A) (trans B)
   (* Explicit universe lifts are erased: Template has no lift node. *)
   | P.tUp _ _ A => trans A
+  | P.tUpA _ _ f => trans f
   | P.tLambda na _ _ A _ b => T.tLambda na (trans A) (trans b)
   | P.tLetIn na _ b A t _ => T.tLetIn na (trans b) (trans A) (trans t)
   | P.tApp _ _ _ _ _ f a => T.mkApps (trans f) [trans a]

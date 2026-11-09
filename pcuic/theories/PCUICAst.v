@@ -725,7 +725,7 @@ Fixpoint no_ind_occ (kn : kername) (t : term) : bool :=
   | tRel _ | tVar _ | tSort _ | tConst _ _ => true
   | tEvar ev args => forallb (no_ind_occ kn) args
   | tUp _ _ A => no_ind_occ kn A
-  | tUpA T _ f => no_ind_occ kn T && no_ind_occ kn f
+  | tUpA _ _ f => no_ind_occ kn f (* the arity is an annotation, as at [tApp] *)
   | tProd _ _ _ A B => no_ind_occ kn A && no_ind_occ kn B
   | tLambda _ _ _ A _ t => no_ind_occ kn A && no_ind_occ kn t
   | tLetIn _ _ b B t _ =>
@@ -768,7 +768,7 @@ Fixpoint all_ind_occ (P : kername -> bool) (t : term) : bool :=
   | tCoFix mfix _ => forallb (test_def (all_ind_occ P) (all_ind_occ P)) mfix
   | tPrim p => test_prim (all_ind_occ P) p
   | tUp _ _ A => all_ind_occ P A
-  | tUpA T _ f => all_ind_occ P T && all_ind_occ P f
+  | tUpA _ _ f => all_ind_occ P f
   end.
 
 (** Occurrence of the variables [k..k+n-1] in the computational skeleton
@@ -796,7 +796,7 @@ Fixpoint noccur_plain (k n : nat) (t : term) : bool :=
   | tCoFix mfix _ => forallb (test_def (noccur_plain k n) (noccur_plain (#|mfix| + k) n)) mfix
   | tPrim p => test_prim (noccur_plain k n) p
   | tUp _ _ A => noccur_plain k n A
-  | tUpA T _ f => noccur_plain k n T && noccur_plain k n f
+  | tUpA _ _ f => noccur_plain k n f
   end.
 
 Module PCUICTerm <: Term.
@@ -923,7 +923,7 @@ Section IrrelevantFree.
         && forallb (fun br => irr_free br.(bbody)) brs
     | tProj _ _ _ _ c => irr_free c
     | tUp _ _ A => irr_free A
-    | tUpA T _ f => irr_free T && irr_free f
+    | tUpA _ _ f => irr_free f
     | tFix mfix _ | tCoFix mfix _ =>
         forallb (fun d => irr_free d.(dtype) && irr_free d.(dbody)) mfix
     | tPrim p => test_primu irr_free_universe irr_free p
