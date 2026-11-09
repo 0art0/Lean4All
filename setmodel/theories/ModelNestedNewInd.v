@@ -304,8 +304,7 @@ Section NewInd.
   Let o := #|mvp_originals rest kn tg md|.
   Let body' i b := nested_declaration_body tg (mvp_instance md) o (mvp_params md) i (mvp_original_body rest kn tg md b).
   Context (wft : wf Σt) (modeled : realized_env_model Σt gt) (hg0 : genv_ok g0)
-    (fkn : fresh_global kn rest) (sht : forall sel, (forall b, sel b = true -> #|mvp_originals rest kn tg md| <= b) ->
-       ModelNestedBlockRealization.block_shape tg mt sel)
+    (fkn : fresh_global kn rest) (sht : forall sel, ModelNestedBlockRealization.iblock_shape mt sel)
     (transfer : mvp_transfer_okb rest kn tg md) (copy : mvp_copy_okb rest kn tg md)
     (keys_consistent : forall k cmd, In k (mvp_keys rest kn tg md) -> mvp_container rest k = Some cmd ->
        consistent_instance_ext (mk_global_env univs rest retro, md.(ind_universes)) cmd.(ind_universes) k.1.2)

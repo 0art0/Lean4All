@@ -199,7 +199,35 @@ genuine occurrence in any of its constructors. So
 `T : nat -> Type := leaf : T 0 | node n (u : U) (t : T n) : T (S n) with
 U := mk : list U -> U` is accepted, but an indexed constructor with a
 `list U` field is not. Copy key arguments must name index-free bodies
-(`mvp_arg_okb`).
+(`mvp_arg_okb`). G5 phase 1 (`ModelNestedIndexedRealization.v`)
+proves the semantic core for indexed containers with dependent fields
+(`iblock_fixed_point`, `iblock_realization`); it is not yet connected to
+the compiler. G5 phase 2 (`NestedMvpIContainer.v`) adds the decidable
+indexed-container checks `mvp_icontainer` / `mvp_iocc` (implied by the old
+ones), not yet used by the gate. G5 phase 3: the compiler (`NestedMvpCompile.v`)
+splits occurrences into a uniform-prefix key and an index suffix and gives
+copies the container's indices (index-free output unchanged). G5 phase 4a
+(`NestedMvpILead.v`) adds the decidable restriction `mvp_copy_lead_okb`
+(copy indices mention only parameters and leading fields) with
+`mvp_inst_check_sound`; not yet in the gate. G5 phase 5: the indexed realization runs over
+`realized_env_model`, the indexed copy certificate (`nested_icopy_certb`,
+`nested_compiled_iblock_realization`) is proved for compiled copies
+(`mvp_compile_icopies_certb`, given the new gate check `mvp_counts_okb`),
+and the source transfer of container fields goes through it. G5 phase 4b
+(partial): the target check accepts indexed copies (`nested_mvp_itargetb`,
+copy selection on `iblock_shape`), `NestedMvpCtxInst.v` transports and joins
+`ctx_inst` derivations, `mvp_type_iind` types indexed target inductives, and
+the copy arity is typed under the new decidable restriction
+`mvp_copy_indices_okb` (container index types checked in the empty context);
+copy constructors with indexed recursive fields are typed
+(`copy_fields_typed`, `copy_ncc_indices`), and the gate side of phase 6 has
+started: `mvp_container_okb` checks `mvp_copy_lead_okb` and
+`mvp_copy_indices_okb`, and the new runtime check `mvp_copies_recb`
+(compiled copies satisfy `rec_args_ok`) feeds `mvp_compile_itargetb`. The
+gate switch to `mvp_iocc`, indexed original occurrences, and the semantic
+transfer remain. Containers are still index-free with
+uniform parameters; nonuniform container parameters are deferred (decision
+(a), see the G5 entry of `NESTED_MODEL_HANDOFF.md`).
 
 `ModelRealizedEnvironment.v` proves typing/conversion soundness and conditional
 consistency for an explicit semantic environment satisfying the full model

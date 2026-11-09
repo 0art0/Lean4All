@@ -158,6 +158,34 @@ Qed.
 Lemma nth_of_error {A} (l : list A) q x d : nth_error l q = Some x -> nth q l d = x.
 Proof. induction l as [|y l IH] in q |- *; destruct q; cbn; try discriminate; [congruence|apply IH]. Qed.
 
+(** Uniform assumption parameters; selected bodies informative with
+    assumption constructor telescopes (indices and dependencies allowed). *)
+Record iblock_shape (md : mutual_inductive_body) (sel : nat -> bool) : Prop := {
+ ibs_count : #|md.(ind_params)| = md.(ind_npars);
+ ibs_parameters : assumption_context md.(ind_params);
+ ibs_bodies : forall b body, nth_error md.(ind_bodies) b = Some body ->
+   Sort.is_propositional body.(ind_sort) = false /\
+   forall k cd, nth_error body.(ind_ctors) k = Some cd ->
+     sel b = true -> Forall (fun d => d.(decl_body) = None) (List.rev cd.(cstr_args)) }.
+
+Lemma block_shape_iblock_shape kn md sel : block_shape kn md sel -> iblock_shape md sel.
+Proof.
+ intros [count params bodies]. split; [exact count|exact params|].
+ intros b body found. destruct (bodies b body found) as [informative ctors].
+ split; [exact informative|]. intros k cd cfound selected.
+ exact (nondep_bodies _ _ (proj2 (ctors k cd cfound selected))).
+Qed.
+
+
+(** An [iblock_shape] gives a [block_shape] for the empty selection (only
+    the parameter and informativity facts are kept). *)
+Lemma iblock_shape_block_shape_none kn md sel : iblock_shape md sel -> block_shape kn md (fun _ => false).
+Proof.
+ intros [count params bodies]. split; [exact count|exact params|].
+ intros b body found. destruct (bodies b body found) as [informative _].
+ split; [exact informative|]. intros k cd _ h. discriminate.
+Qed.
+
 Module ModelNestedBlockRealization (Import Z : IZFU) (Import C : ChoiceOp Z).
 Include ModelNestedContainerRealization.ModelNestedContainerRealization Z C.
 Import L.
@@ -551,6 +579,23 @@ Theorem block_family_small_selected (wellformed : wf Σ) As b body : sel b = tru
  block_original Σ kn b u v As ∈ 𝕍 (lvl w body.(ind_sort)).
 Proof.
  intros selected bfound parameters.
+ destruct (bs_bodies _ _ _ shape b body bfound) as [informative _].
+ destruct body.(ind_ctors) as [|c cs] eqn:ctors.
+ - assert (body_found : declared_inductive Σ (mkInd kn b) md body) by (split; [exact declared|exact bfound]).
+   assert (empty : block_original Σ kn b u v As ≡ ∅).
+   { apply ZFext; intros x member.
+     - destruct (em_noctors Σ modeled (mkInd kn b) md body u v As x body_found ctors member) as [f]. destruct f.
+     - destruct (ZFinempty _ member). }
+   apply (transpS (fun X => X ∈ _) (sym empty)). apply empty_in_univ.
+ - apply (block_family_small wellformed As b body bfound); [|exact informative|exact parameters].
+   left. rw ctors. discriminate.
+Qed.
+(** The same without the selection premise (only informativity is used). *)
+Theorem block_family_small_any (wellformed : wf Σ) As b body :
+ nth_error md.(ind_bodies) b = Some body -> pars_fit g md w As ->
+ block_original Σ kn b u v As ∈ 𝕍 (lvl w body.(ind_sort)).
+Proof.
+ intros bfound parameters.
  destruct (bs_bodies _ _ _ shape b body bfound) as [informative _].
  destruct body.(ind_ctors) as [|c cs] eqn:ctors.
  - assert (body_found : declared_inductive Σ (mkInd kn b) md body) by (split; [exact declared|exact bfound]).

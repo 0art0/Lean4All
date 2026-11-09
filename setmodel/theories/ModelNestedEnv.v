@@ -134,11 +134,11 @@ Qed.
 (** [mvp_transfer_okb] without the occurrence certificate
     [mvp_occurrences_okb] (derived from typing by [mvp_occurrences_okb_typed]). *)
 Definition mvp_nested_transfer_okb (rest : global_declarations) (kn tg : kername) (md : mutual_inductive_body) : bool :=
-  mvp_monomorphicb md.
+  mvp_monomorphicb md && mvp_counts_okb rest kn tg md.
 
 Lemma mvp_transfer_okb_of rest kn tg md :
   mvp_occurrences_okb rest kn tg md -> mvp_nested_transfer_okb rest kn tg md -> mvp_transfer_okb rest kn tg md.
-Proof. rw /mvp_nested_transfer_okb /mvp_transfer_okb. move=> -> ->. reflexivity. Qed.
+Proof. rw /mvp_nested_transfer_okb /mvp_transfer_okb. move=> -> /andP [-> ->]. reflexivity. Qed.
 
 Definition mvp_nested_okb (rest : global_declarations) (kn : kername) (md : mutual_inductive_body) : bool :=
   let tg := mvp_target_name rest kn in
@@ -241,12 +241,16 @@ Proof.
   destruct (_ <=? q); [|discriminate].
   destruct (decl_type d) eqn:et; try discriminate.
   rename ind0 into ind'.
+  have hn' := hn. rewrite ?et in hn'. rewrite (mvp_firstn_occ _ _ _ _ _ hn').
   intros [= <- <-]. move: hn. rw /nested_occ.
   destruct (lookup_global rest (inductive_mind ind')) as [[|cdecl]|] eqn:hl; cbn; try by rw andb_false_r.
   destruct (nth_error (ind_bodies cdecl) (inductive_ind ind')); cbn; [|by rw andb_false_r].
-  move=> /andP [_ /andP [hnc _]].
+  move=> /andP [_ /andP [hnc _]]. have hnc0 := hnc.
   move: hnc. rw /nested_container => /andP [/andP [/andP [/andP [/Nat.eqb_eq hnp _] /Nat.eqb_eq hpl] _] _].
-  rw /mvp_key_certb /mvp_container /= hl. apply/andP; split.
+  rw /mvp_key_certb /mvp_container /= hl. apply/andP; split; [apply/andP; split; [apply/andP; split|]|].
+  3: { apply forallb_forall. intros bc hbc. by rewrite (proj1 (nested_container_body_indices _ _ _ hnc0 hbc)). }
+  3: { apply forallb_forall. intros bc hbc. apply forallb_forall. intros c' hc'.
+       by rewrite (proj2 (nested_container_body_indices _ _ _ hnc0 hbc) c' hc'). }
   - cbn in hbd, htg. move/andP: hbd => [_ hbd]. move/andP: htg => [_ htg].
     rw forallb_map. apply forallb_forall. intros a ha.
     move: hbd => /forallb_forall /(_ a ha) hba. move: htg => /forallb_forall /(_ a ha) hta.
@@ -296,8 +300,8 @@ Proof.
   have hnp : md.(ind_npars) = #|md.(ind_params)|.
   { rewrite -(onNpars hon). exact (assumptions_context_length _ hpa). }
   exact (nested_env_model_cons univs retro rest kn md g wft modeled (rm_ok _ _ IH) hfresh
-    (fun sel hsel => nested_compiled_target_block_shape _ _ _ _ _ sel
-                  (mvp_compile_targetb rest kn (mvp_target_name rest kn) md hsrc hdeps hfo) hsel)
+    (fun sel => nested_compiled_target_iblock_shape _ _ _ _ _ sel
+                  (mvp_compile_itargetb rest kn (mvp_target_name rest kn) md hsrc hdeps hfo hcopy))
     htr hcopy hkc hsrc hdeps hfo hbd hind hpn hpa hnp cls clt nop hud clo IH).
 Qed.
 

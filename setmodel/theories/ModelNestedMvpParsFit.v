@@ -53,10 +53,11 @@ Qed.
 
 Section ParsFit.
 Context {cf : checker_flags} (Σ : global_env) (wellformed : wf Σ) (modeled : env_model Σ)
-  kt mt (shape : block_shape kt mt (fun _ => true)) (declared : declared_minductive Σ kt mt)
+  kt mt psel (ishape : iblock_shape mt psel) (declared : declared_minductive Σ kt mt)
   φ u (instance : consistent_instance_ext (Σ,φ) mt.(ind_universes) u)
   v (valid : satisfies v (global_ext_constraints (Σ,φ))).
 Let g := genv_of Σ.(declarations).
+Let shape := iblock_shape_block_shape_none kt mt psel ishape.
 Let w := subst_instance_valuation u v.
 
 (** A direct occurrence of target body [j] at its parameters. *)
@@ -72,12 +73,12 @@ Proof.
   intros hl fit found.
   destruct (bs_bodies _ _ _ shape j body found) as [nonprop _].
   rw (interp_sort_relevant_lvl w _ nonprop).
-  have small := block_family_small_selected Σ modeled kt mt (fun _ => true) shape declared φ u instance v valid
-    wellformed Bs j body eq_refl found fit.
+  have small := block_family_small_any Σ modeled kt mt (fun _ => false) shape declared φ u instance v valid
+    wellformed Bs j body found fit.
   refine (transpS (fun X => X ∈ _) _ small). cbn. unfold block_original.
   refine (trans (sym (abstract_ind_stable g _ mt.(ind_universes) u v Bs (genv_of_ok _) (consistent_instance_length instance))) _).
   refine (transpS (fun l => g_ind g _ _ w Bs ≡ g_ind g _ _ w l) (sym _) (eqS_refl _)).
-  apply (block_args_interp Σ kt mt (fun _ => true) shape u v (penv g w mt Bs) Bs 0 hl). intros i. reflexivity.
+  apply (block_args_interp Σ kt mt (fun _ => false) shape u v (penv g w mt Bs) Bs 0 hl). intros i. reflexivity.
 Qed.
 
 Lemma mvp_target_args_tsat ui (cu : closedu_instance 0 ui) Bs args ps γ : #|Bs| = mt.(ind_npars) -> pars_fit g mt w Bs ->
@@ -106,7 +107,7 @@ End ParsFit.
     accepted by [mvp_args_okb] fits as soon as the target parameters fit. *)
 Theorem mvp_copy_pars_fit {cf : checker_flags} (Σ : global_env) (wellformed : wf Σ) (modeled : env_model Σ)
   kn target md (ne : kn <> target)
-  (shape : block_shape target (mvp_compile Σ.(declarations) kn target md) (fun _ => true))
+  psel (shape : iblock_shape (mvp_compile Σ.(declarations) kn target md) psel)
   (declared : declared_minductive Σ target (mvp_compile Σ.(declarations) kn target md))
   φ u (instance : consistent_instance_ext (Σ,φ) md.(ind_universes) u)
   v (valid : satisfies v (global_ext_constraints (Σ,φ)))
@@ -120,7 +121,7 @@ Theorem mvp_copy_pars_fit {cf : checker_flags} (Σ : global_env) (wellformed : w
       (penv (genv_of Σ.(declarations)) (subst_instance_valuation u v) (mvp_compile Σ.(declarations) kn target md) Bs)) k.2).
 Proof.
   intros cu hn hpa hargs hl fit.
-  apply (mvp_container_pars_fit Σ wellformed modeled target _ shape declared φ u instance v valid k.1.2 cu); [exact hn| |cbn; rw /mvp_params List.length_rev length_map; exact hl|exact fit].
+  apply (mvp_container_pars_fit Σ wellformed modeled target _ psel shape declared φ u instance v valid k.1.2 cu); [exact hn| |cbn; rw /mvp_params List.length_rev length_map; exact hl|exact fit].
   apply mvp_args_okb_spec in hargs.
   have hpa' : forall d, In d (List.rev cmd.(ind_params)) -> d.(decl_body) = None.
   { intros d hd. apply In_rev in hd. have := proj1 (forallb_forall _ _) hpa d hd. rw /is_assumption. by destruct (decl_body d). }
