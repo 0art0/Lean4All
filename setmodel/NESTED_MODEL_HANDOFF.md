@@ -3191,6 +3191,30 @@ Effort is in sessions.
 | G3 | Dependent fields that depend only on non-recursive fields, via a telescopic `field_corr`. **Phase 1 done 2026-11-08** (source fixed fields depending on earlier fixed fields; see "G3: dependent fields"). Open: occurrence arguments and recursive fields mentioning fixed fields (G3b, mostly needed with G4), dependent container fields. | 3 | G1 |
 | G4 | Indexed source blocks. Phase 1 done (indexed bodies without genuine occurrence, setmodel-m5); phase 2 (indexed constructors with occurrences) open, see G4 entry. | 3-4 | G3 |
 | G5 | Indexed containers. Non-uniform container parameters become copy indices. Gives All, All2i, All_local_env, ctx_inst. In progress: copy side done (indexed copy typing, `copy_ncc_indices`, gate checks in `mvp_container_okb`, `mvp_copies_recb`); gate switch, original indexed occurrences and semantic transfer remain (RESUME HERE). | 3-4 | G4 |
+
+**G5 stage 2, step 1 (committed, green).** The syntactic and typing side of indexed containers is done.
+- Gate switch: `mvp_genuine`/`mvp_occurrence` use `mvp_iocc`; `mvp_key_ok` = `mvp_icontainer` + `ind_npars = #|k.2|`.
+  `mvp_keys_index_free`, `mvp_compile_targetb` and the false `mvp_occurrence_indices` are deleted. New Compile lemmas
+  `mvp_iocc_split(_at)` and `mvp_iocc_lookup`. `copy_icontainer`/`copy_body_ishape` (CtorTyping, BodyCheck).
+- `mvp_depsb`: an occurrence at q >= g checks `mvp_occ_depsb` (the key args are `noccur_between 0 q`; the index args may
+  mention earlier fixed fields but not nf). `mvp_depsb_occurrence` (key part) and `mvp_depsb_occurrence_free` (index-free).
+- `mvp_orig_instb`/`mvp_orig_leadsb`/`mvp_orig_lead_okb` (Target), the user-approved restriction: the index args of
+  an original occurrence are typed in the leading fixed prefix by `mvp_inst_check`. Third conjunct of `mvp_order_okb`.
+- CtorTyping: `wf_local_decl_universes`, `orig_index_inst` (inst_check_sound in Σs -> `rename_ctx_inst` -> fixed
+  telescope -> `mvp_params_app` -> `ctx_inst_weaken_ctx` -> closed-telescope lift) and `orig_occ_typed` (Section Copy).
+  `mvp_fields_typed` takes a new hypothesis `hocc` (typing of the target field of an occurrence) and a prefix-form
+  invariant `hinv : ∑ Ξr, Ξc = Ξr ++ nmc sw (rev (firstn g Ξ1))`, with helpers `mvp_prefix_eq/firstn/cons`.
+  `mvp_original_ncc_typed` is moved after `End Copy` and takes `hcopy`.
+- **Transitional check (decidable, to be lifted in step 2):** `ST.mvp_keys_nestedb` (ModelNestedSourceTransfer) asks
+  every key container to satisfy the old `SupportedNestedSpec.nested_container cmd cmd.ind_npars`, so every
+  container is index-free and has nondependent fields. It is the 4th conjunct of `ST.mvp_transfer_okb` and the 3rd of
+  `mvp_nested_transfer_okb` (ModelNestedEnv). It rejects nothing HEAD accepted, because the old `nested_occ` gate
+  implied it. So the end-to-end theorem has the same strength as at HEAD. Indexed containers are accepted by the
+  compiler/typing layer but are still refused by the semantic layer through this check.
+  `mvp_occurrences_okb_typed` takes it as a hypothesis; `mvp_keys_nested_indices` gives empty occurrence indices.
+Next (step 2): move `container_field_transfer` (ST ~277) onto `iblock_shape` with interpreted index args, adapt
+`source_field_facts`, NewInd `rec_arg_facts`, Env `mvp_occurrences_okb_typed`, and MvpCorr. Then drop
+`mvp_keys_nestedb` and the two index-free conjuncts of `mvp_key_certb`. Then step 3 (tests, Probe10) and step 4 (docs).
 | G6 | Higher-order occurrence arguments (lambdas, relation parameters), with β/δ in the compiler. Risks: `pars_fit` for Π-typed parameters, the GuardTree size issue. | 3-4 | G1, G2 |
 | G7 | Rose chaining via copy-set closure with fuel, and an inner-container `field_corr`. | 3-4 | G5, G6 |
 | G8 | Non-uniform source parameters and let-parameters. | 2-3 | G4 |
@@ -4112,7 +4136,14 @@ fb9b708cf):
     `ncc_indices` bullet uses `mvp_copy_ncc_indices`, no longer
     `nested_mvp_empty_indices`.
 
-RESUME HERE (G5 phase 6, stage 2: the gate switch). The copy side is done
+RESUME HERE (G5 stage 2, after step 1). Items 1-2 below (the gate switch and
+original indexed occurrences) are DONE and committed. See the "G5 stage 2,
+step 1" note under the milestone table. Next is item 3 (semantic transfer onto
+`iblock_shape`, then drop the transitional `ST.mvp_keys_nestedb` and the
+index-free conjuncts of `mvp_key_certb`), then item 4. The text below is the
+original plan, kept for reference.
+
+(Original) RESUME HERE (G5 phase 6, stage 2: the gate switch). The copy side is done
 for indexed containers. The gate still admits only `nested_occ` /
 `nested_container`, so nothing indexed is accepted yet, and the tests and
 probe are unchanged. Remaining, in order:

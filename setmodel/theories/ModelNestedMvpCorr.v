@@ -226,9 +226,7 @@ End Occurrence.
     listed in the handoff (route (b), b1). *)
 Definition mvp_key_certb Σ (target : kername) md (k : mvp_key) : bool :=
   match mvp_container Σ k with
-  | Some cmd => forallb (mvp_spine_below target #|md.(ind_bodies)|) k.2 && mvp_container_ok target k cmd &&
-    forallb (fun b => is_nil b.(ind_indices)) cmd.(ind_bodies) &&
-    forallb (fun bc => forallb (fun c => is_nil c.(cstr_indices)) bc.(ind_ctors)) cmd.(ind_bodies)
+  | Some cmd => forallb (mvp_spine_below target #|md.(ind_bodies)|) k.2 && mvp_container_ok target k cmd
   | None => false
   end.
 
@@ -237,14 +235,14 @@ Definition mvp_occurrences_okb Σ kn target md : bool :=
 
 Theorem mvp_compile_copies_certb Σ kn target md : mvp_occurrences_okb Σ kn target md ->
   forall k, In k (mvp_keys Σ kn target md) ->
-  exists cmd, mvp_container Σ k = Some cmd /\
+  forall cmd, mvp_container Σ k = Some cmd -> mvp_index_free cmd ->
+  forallb (fun bc => forallb (fun c => is_nil c.(cstr_indices)) bc.(ind_ctors)) cmd.(ind_bodies) ->
     nested_copy_certb k.1.1 cmd (fun _ => true) target (mvp_compile Σ kn target md)
       (mvp_target_selection md) (mvp_copy_indices Σ kn target md k cmd) k.2 k.1.2 = true.
 Proof.
-  intros hok k hk. move: hok => /forallb_forall /(_ k hk). rewrite /mvp_key_certb.
-  destruct (mvp_container Σ k) as [cmd|] eqn:hc; [|discriminate]. move/andP=> [/andP [/andP [hargs hcok] hfree] hcfree].
-  exists cmd. split; [reflexivity|].
-  exact (mvp_compile_copy_certb Σ kn target md k cmd hargs (mvp_index_free_of _ hfree) hk hc hcok hcfree).
+  intros hok k hk cmd hc hfree hcfree. move: hok => /forallb_forall /(_ k hk). rewrite /mvp_key_certb hc.
+  move/andP=> [hargs hcok].
+  exact (mvp_compile_copy_certb Σ kn target md k cmd hargs hfree hk hc hcok hcfree).
 Qed.
 (** ** G5: the indexed certificate of the compiled copies *)
 
@@ -491,7 +489,7 @@ Proof.
   move=> /forallb_forall h1 /forallb_forall h2. apply forallb_forall. intros k hk.
   move: (h1 k hk) (h2 k hk). rewrite /mvp_key_certb /mvp_ikey_certb.
   destruct (mvp_container Σ k) as [cmd|]; [|discriminate].
-  move=> /andP [/andP [/andP [-> hok] _] _] hcnt /=.
+  move=> /andP [-> hok] hcnt /=.
   move: hok hcnt. rewrite /mvp_container_ok /mvp_container_countb /mvp_icontainer_ok.
   move=> /forallb_forall hok /forallb_forall hcnt. apply forallb_forall. intros bc hbc.
   move: (hok bc hbc) (hcnt bc hbc) => /forallb_forall hok' /forallb_forall hcnt'.

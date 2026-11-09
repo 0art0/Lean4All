@@ -24,7 +24,7 @@ From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 From MetaRocq.SafeChecker.GuardChecker Require Import PCUICFixShape PCUICStructuralGuard.
 From MetaRocq.SetModel Require Import SetTheory SetLogic ModelSets ModelPCUICLemmas ModelInterp.
 From MetaRocq.SetModel Require Import ModelSound ModelGlobal ModelInductive.
-From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMutualSyntax NestedMutualDeclarations NestedMvpCompile NestedMvpTarget ModelNestedGenv ModelNestedEnvCons.
+From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMvpIContainer NestedMutualSyntax NestedMutualDeclarations NestedMvpCompile NestedMvpTarget ModelNestedGenv ModelNestedEnvCons.
 From MetaRocq.SetModel Require Import ModelGenericBlockRealization.
 
 (** ** The restrictions *)
@@ -883,7 +883,7 @@ Section NewInd.
       { have hs : nth_error (mvp_arities #|md.(ind_params)| md.(ind_bodies)) (inductive_ind ind') <> None by rw hlt.
         apply nth_error_Some in hs. by rw /mvp_arities length_map in hs. }
       split; [exact hlt'|split; [exact hargs|split; [|exact hso]]].
-      intros g q. rw /mvp_occurrence. destruct (nested_occ rest kn (decl_type dd)) eqn:hno; [|reflexivity].
+      intros g q. rw /mvp_occurrence. destruct (mvp_iocc rest kn (decl_type dd)) eqn:hno; [|reflexivity].
       destruct (g <=? q); [|reflexivity].
       destruct (decl_type dd) eqn:et; try reflexivity.
       cbn in hdec. injection hdec as _ e1 _ _ _. rw -e1 in hm. cbn in hno.

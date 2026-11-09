@@ -371,7 +371,7 @@ Proof.
   - exact (All_nth_error _ _ _ _ _ (mvp_compile_parameters D kn target md) hr).
   - apply forall_nth_error_All. intros j c hj. cbn in hj. rewrite nth_error_map in hj.
     destruct (nth_error b.(ind_ctors) j) as [c'|] eqn:hc; [|discriminate]. injection hj as <-.
-    exact (mvp_original_ncc_typed Σ0 kn target md wfΣ0 hud fkn ftg ne onI hsrc hblk hpa hidx mvp_target_arities_wf hord hsorts i b j c' hb hc).
+    exact (mvp_original_ncc_typed Σ0 kn target md wfΣ0 hud fkn ftg ne onI hsrc hblk hpa hidx mvp_target_arities_wf hord hsorts hcopy i b j c' hb hc).
   - have e : map (fun ctor => nested_constructor_universes ctor.2) (map (mvp_original_constructor D kn target md) b.(ind_ctors)) =
       ind_cunivs ob.
     { rewrite (on_ind_body_cunivs _ _ _ _ _ ob hnd) map_map. apply map_ext. intros c. apply mvp_fields_universes_rev. }
@@ -397,13 +397,10 @@ Proof.
     rewrite mvp_originals_length /r. replace (_ + _ - _) with (mvp_base D kn target md k + b0) by lia.
     exact (mvp_copies_nth D kn target md k cmd b0 bc hk hcm hb). }
   have hmono := mvp_key_consistent Σ0 kn target md wfΣ0 onI hsrc k cmd hk hcm.
-  have hcont := copy_container Σ0 kn target md hsrc k cmd hk hcm.
-  move: hcont => /andP [_ hbod].
-  move: (proj1 (forallb_forall _ _) hbod bc (nth_error_In _ _ hb)) => /andP [/andP [_ hnp'] hcs].
+  have [hnp hcs] := copy_body_ishape Σ0 kn target md hsrc k cmd hk hcm bc (nth_error_In _ _ hb).
   have hnd : forallb (fun c => forallb is_assumption (List.rev c.(cstr_args))) bc.(ind_ctors).
-  { apply forallb_forall. intros c hc. move: (proj1 (forallb_forall _ _) hcs c hc) => /andP [_ h].
-    exact (nondep_forallb_assumption _ _ h). }
-  have hnp : Sort.is_propositional bc.(ind_sort) = false by destruct (Sort.is_propositional _); [discriminate|reflexivity].
+  { apply forallb_forall. intros c hc. have h := hcs c hc. apply forallb_forall. intros d hd.
+    exact (proj1 (forallb_forall _ _) h d (proj2 (in_rev _ _) hd)). }
   have ob := Alli_nth_error _ _ _ _ _ _ (onInductives (@copy_onI cf gc _ mvp_pst gcc Σ0 wfΣ0 k cmd hcm)) hb.
   apply (nested_mvp_body_check_of Σ kn target md.(ind_universes) (mvp_params md) _ _ r _ hr).
   - apply (nested_declaration_arity_typed Σ wfΣ0); [|exact (copy_body_sort_wf Σ0 md wfΣ0 k cmd hcm hmono b0 bc hb)].

@@ -22,7 +22,7 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICReflect PCUICInductiveRenaming.
-From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMutualSyntax NestedMutualDeclarations.
+From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMvpIContainer NestedMutualSyntax NestedMutualDeclarations.
 From Stdlib Require Import ssreflect ssrbool.
 
 (** The canonical parameter references at depth [depth] (as
@@ -146,7 +146,7 @@ Definition mvp_key : Type := kername * Instance.t * list term.
 (** A genuine nested occurrence: a nested occurrence whose arguments
     mention the block (at least one direct argument).  A field whose type
     does not mention the block is a plain (fixed) field. *)
-Definition mvp_genuine (t : term) : bool := nested_occ Σ kn t && negb (no_ind_occ kn t).
+Definition mvp_genuine (t : term) : bool := mvp_iocc Σ kn t && negb (no_ind_occ kn t).
 
 (** The position of the first genuine occurrence among the fields [T]
     (outermost first), [#|T|] if there is none. *)
@@ -173,7 +173,7 @@ Definition mvp_ind_npars (ind : inductive) (args : list term) : nat :=
     field would have to be typed in the context of the compiled fields,
     which needs typing strengthening (see [mvp_occ_orderb]). *)
 Definition mvp_occurrence (g q : nat) (t : term) : option (inductive * mvp_key) :=
-  if nested_occ Σ kn t && (g <=? q) then
+  if mvp_iocc Σ kn t && (g <=? q) then
     match t with
     | tInd ind u args =>
       Some (ind, (ind.(inductive_mind), u,
@@ -436,9 +436,37 @@ Proof.
   by rewrite (proj1 (nested_container_body_indices _ _ _ h hb)).
 Qed.
 
-Lemma mvp_occurrence_indices Σ kn target g q t r : mvp_occurrence Σ kn target g q t = Some r ->
-  mvp_occ_indices Σ kn target t = [].
+(** G5: an indexed occurrence splits at the container's parameter count. *)
+Lemma mvp_iocc_split Σ kn ind u args : mvp_iocc Σ kn (tInd ind u args) ->
+  exists cdecl idecl, lookup_global Σ ind.(inductive_mind) = Some (InductiveDecl cdecl) /\
+    nth_error cdecl.(ind_bodies) ind.(inductive_ind) = Some idecl /\ mvp_icontainer cdecl /\
+    mvp_ind_npars Σ ind args = cdecl.(ind_npars) /\ #|args| = cdecl.(ind_npars) + #|idecl.(ind_indices)| /\
+    forallb (nested_arg kn) (firstn cdecl.(ind_npars) args) /\ forallb (no_ind_occ kn) (skipn cdecl.(ind_npars) args) /\
+    inductive_mind ind <> kn.
 Proof.
-  rewrite /mvp_occurrence. destruct (nested_occ Σ kn t) eqn:h; [|discriminate]. intros _.
-  exact (mvp_occ_indices_occ _ _ _ _ h).
+  intros h. destruct (proj1 (mvp_iocc_spec _ _ _) h) as (ind' & u' & args' & cdecl & idecl & e & hk & hl & hb & hc & hn & ha & hi).
+  injection e as <- <- <-. exists cdecl, idecl. rewrite /mvp_ind_npars hl.
+  repeat split; try assumption. exact (proj2 (mvp_icontainer_spec _) hc).
 Qed.
+
+Lemma mvp_iocc_split_at Σ kn ind u args cdecl idecl : mvp_iocc Σ kn (tInd ind u args) ->
+  lookup_global Σ ind.(inductive_mind) = Some (InductiveDecl cdecl) ->
+  nth_error cdecl.(ind_bodies) ind.(inductive_ind) = Some idecl ->
+  mvp_icontainer cdecl /\
+    mvp_ind_npars Σ ind args = cdecl.(ind_npars) /\ #|args| = cdecl.(ind_npars) + #|idecl.(ind_indices)| /\
+    forallb (nested_arg kn) (firstn cdecl.(ind_npars) args) /\ forallb (no_ind_occ kn) (skipn cdecl.(ind_npars) args) /\
+    inductive_mind ind <> kn.
+Proof.
+  intros h hl hb. destruct (mvp_iocc_split _ _ _ _ _ h) as (c & i & hl' & hb' & r).
+  rewrite hl in hl'. injection hl' as <-. rewrite hb in hb'. injection hb' as <-. exact r.
+Qed.
+
+Lemma mvp_iocc_lookup Σ kn ind u args : mvp_iocc Σ kn (tInd ind u args) ->
+  match lookup_global Σ ind.(inductive_mind) with
+  | Some (InductiveDecl cdecl) => nth_error cdecl.(ind_bodies) ind.(inductive_ind) <> None
+  | _ => False
+  end.
+Proof.
+  intros h. destruct (mvp_iocc_split _ _ _ _ _ h) as (c & i & hl & hb & _). rewrite hl hb. discriminate.
+Qed.
+
