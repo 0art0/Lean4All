@@ -1369,7 +1369,7 @@ Proof.
  all: try (match goal with |- lift_erasure(if eq_inductive ?i ?m then _ else _)_=>destruct(eq_inductive i m)end;
    cbn;rw ?map_app ?map_map;constructor;try apply All2_app;try (apply nested_prefix_subst_erasure;now rw length_map);re_list).
  all: try (apply le_prim;apply(nested_restore_skeleton_substitution _ _(tPrim _))).
- all: try match goal with h:tCasePredProp _ _ _ |- _ => destruct h as [? [_ [_ ?]]] end.
+ all: try match goal with h:tCasePredProp _ _ _ |- _ => destruct h as [? [? [_ ?]]] end.
  all: try (apply le_up;re_child). all: try solve[constructor].
  all: try (constructor;cbn;
    repeat first[reflexivity|re_child|re_list|br_list|def_list|apply All2_app|progress rw map_map|progress rw !Nat.add_assoc]).

@@ -5,7 +5,7 @@ From MetaRocq.Common Require Import config BasicAst UniversesDec Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICTelescopeWf PCUICConversionBoundary.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
   PCUICNormalInjectivity PCUICNormalComparisonInduction.
-From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
+From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate PCUICToTemplateVariance.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateEnvUniverses TemplateDirectCheck TemplateDirectCheckEliminations TemplateDirectCheckCompleteness TemplateDirectDeclarationCheck TemplateDirectEnvCheck TemplateStaged TemplateIndCheck TemplateConstructorReadback PCUICTelescopeType.
 From MetaRocq.SafeChecker Require Import TemplateDirectConversionModel TemplateConversionTwoContexts.
 From Partial Require Import Util Partial.

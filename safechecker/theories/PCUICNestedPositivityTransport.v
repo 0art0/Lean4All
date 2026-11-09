@@ -546,8 +546,7 @@ Proof.
  - destruct ih as [next [reduces same]]. cbn. eexists. split.
    + eapply pos_step_case; [now rewrite (inductives_fixed _ _ _ lookup)|exact relevant|exact reduces].
    + cbn. apply le_case; cbn; auto using lift_erasure_refl.
-     * apply All2_refl; intros; apply lift_erasure_refl.
-     * apply All2_refl; intros; split; [reflexivity|apply lift_erasure_refl].
+     all: apply All2_refl; intros; first [apply lift_erasure_refl|split; [reflexivity|apply lift_erasure_refl]].
  - destruct ih as [next [reduces same]]. cbn. eexists. split; [now apply pos_step_proj|].
    cbn. constructor. exact same.
 Qed.

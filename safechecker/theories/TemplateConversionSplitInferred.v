@@ -17,7 +17,7 @@ From Stdlib Require ssreflect Logic.Eqdep_dec.
 (** * [TemplateConversionTwoContextsInferredTotal] *)
 From MetaRocq.PCUIC.Conversion Require PCUICRaiseJoin PCUICErasureNormalDeterminism PCUICNormalStructuralComplete PCUICChainCollapse PCUICArityRaise.
 From MetaRocq.PCUIC Require PCUICConversionChain.
-From MetaRocq.SafeChecker Require PartialFixpoint PartialFixpointGraph TemplateConversionCumulSound PCUICRaiseConversion PCUICSafeConversionElChains.
+From MetaRocq.SafeChecker Require PartialFixpoint TemplateConversionCumulSound PCUICRaiseConversion PCUICSafeConversionElChains.
 From MetaRocq.PCUIC.Typing Require PCUICContextConversionTyp.
 Module TemplateConversionTwoContextsInferredTotal.
 Arguments existT {A P}.
@@ -97,7 +97,7 @@ Qed.
 
 (** ** Completeness of the join of inferred types *)
 Section JoinComplete.
-Import PCUICConversionBoundary PCUICConversionChain PCUICChainCollapse PCUICArityRaise PCUICRaiseJoin PCUICErasureNormalDeterminism PCUICNormalStructuralComplete PartialFixpointGraph.
+Import PCUICConversionBoundary PCUICConversionChain PCUICChainCollapse PCUICArityRaise PCUICRaiseJoin PCUICErasureNormalDeterminism PCUICNormalStructuralComplete PartialFixpoint.
 
 Lemma o_lift_returns {A' : Type} {B' : A' -> Type} {X'} (f : forall a, orec A' B' (B' a))
   (u : partial X') x : u ↦ x -> orec_returns f (o_lift u) x.
@@ -270,7 +270,7 @@ End JoinComplete.
     induction runs on the normal form of a type [T] chained to the expected
     one, certified in a moved context, as for the join. *)
 Section CumulComplete.
-Import PCUICConversionBoundary PCUICConversionChain PCUICChainCollapse PCUICArityRaise PCUICRaiseJoin PCUICErasureNormalDeterminism PCUICNormalStructuralComplete PartialFixpointGraph TemplateConversionCumul.
+Import PCUICConversionBoundary PCUICConversionChain PCUICChainCollapse PCUICArityRaise PCUICRaiseJoin PCUICErasureNormalDeterminism PCUICNormalStructuralComplete PartialFixpoint TemplateConversionCumul.
 
 Lemma template_cumul_heads_other HX HY : head_class HX = 2 -> not_up HX ->
  template_cumul_heads (trans HX) (trans HY) = cumul_heads_other.
@@ -608,7 +608,7 @@ End Homogeneous.
     comparison of an inferred type with an expected one, before the Cumul
     check of note 46. *)
 Section Types.
-Import PCUICConversionChain PCUICArityRaise PCUICRaiseJoin PCUICChainCollapse PCUICConversionBoundary PartialFixpointGraph.
+Import PCUICConversionChain PCUICArityRaise PCUICRaiseJoin PCUICChainCollapse PCUICConversionBoundary PartialFixpoint.
 
 Definition sort_family_of (s : sort) : nat :=
  match s with sType _ => 0 | sProp => 1 | sSProp => 2 end.

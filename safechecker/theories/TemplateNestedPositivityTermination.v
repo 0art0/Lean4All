@@ -828,7 +828,7 @@ Theorem nested_declared_typed_open_sorted entries name c md body cd marker nrec 
  ∥∑ Δ field s,(#|Δ|=md.(ind_npars)-nrec) * (typing Σ(Γ,,,Δ)field (tSort s) *
   lift_erasure(nested_restore_markers(nested_lift_entries(md.(ind_npars)-nrec)entries)
     (nested_restore_marker marker(mkInd name 0)(firstn nrec(nested_open_arguments md nrec args))
-      (nested_constructor_instance u(nested_open_arguments md nrec args)output)))field))∥.
+      (nested_constructor_instance u(nested_open_arguments md nrec args)output)))field)∥.
 Proof.
  destruct Σ as[global universes].
  rw(nested_restore_markers_inductive entries(mkInd name 0)u args
@@ -884,7 +884,7 @@ Proof.
  eapply nested_restorations_type_accessibility with(entries:=nested_lift_entries(md.(ind_npars)-nrec)entries);
    [exact wfΣ|exact(nested_lift_entries_fresh _ _ older)|].
  eapply nested_type_accessibility_erasure;[|exact same].
- exact(nested_sorted_type_accessible wfΣ injectivity (comparison_neutral_injectivity comparison) normalization _ _ _ sorted).
+ exact(nested_sorted_type_accessible wfΣ injectivity (comparison_neutral_injectivity comparison) normalization comparison _ _ _ sorted).
 Qed.
 
 Context(prop_mode:use_sprop=false).
@@ -1234,7 +1234,7 @@ Proof.
    as[[Δ[t[count[reduced[valid matched]]]]]].
  apply sq. exists Δ,t. split;[exact count|]. split;[exact matched|]. split;[exact valid|].
  eapply nested_represented_source_path;[exact wfFull|exact assumptions| |exact represented].
- clear -reduced wfFull extends_prefix. induction reduced as[x y edge|x y z _ left _ right].
+ clear -reduced wfFull extends_prefix pc pst. induction reduced as[x y edge|x y z _ left _ right].
  - apply rt_step. apply nrt_computation. eapply nested_source_descent_extension;eassumption.
  - eapply rt_trans;eassumption.
 Qed.
@@ -1319,14 +1319,14 @@ Local Open Scope type_scope.
 Set Default Goal Selector "!".
 (** Surface lifts are peeled by computational calls, so a represented source
     also represents its surface core. *)
-Lemma nested_surface_core_represented {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
+Lemma nested_surface_core_represented {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}{gcc:GuardCheckerCorrect}
  (Σ:global_env_ext)(wfΣ:wf Σ)(assumptions:direct_kernel_assumptions) Γ t :
  nested_represented_source Σ(Γ,t) -> nested_represented_source Σ(Γ,TemplateConversionSimulations.TemplateConversionReduction.source_surface_core t).
 Proof.
  induction t using PCUICInduction.term_forall_list_ind;intros represented;cbn;try exact represented.
  match goal with IH:nested_represented_source _ _ -> _ |- _ => apply IH end.
  eapply nested_represented_source_transition;[exact wfΣ|exact assumptions| |exact represented].
- apply nrt_computation. apply TemplateNestedPositivityNormalization.nsd_up.
+ apply nrt_computation. apply TemplateNestedPositivityReflection.nsd_up.
 Qed.
 Lemma nested_surface_core_saturated signature t :
  nested_head_saturated signature t -> nested_head_saturated signature(TemplateConversionSimulations.TemplateConversionReduction.source_surface_core t).
@@ -1625,7 +1625,7 @@ Lemma nested_typed_call_reflect_core q parent(step:nested_typed_call_descent dec
  parent=(trans_local Γ,(map trans ps,trans source))->
  ∥∑ Δ child U formals,nested_source_descent Σ(Δ,child)(Γ,source)*
    (typing Σ Δ child U*(All(fun p=>∑ V,typing Σ Δ p V)formals*
-     ((forall owner u,PCUICNestedPositivityMarkerRestoration.nested_parameter_instance (Σ:=Σ) owner u Γ ps->PCUICNestedPositivityMarkerRestoration.nested_parameter_instance (Σ:=Σ) owner u Δ formals)*
+     ((forall owner u,PCUICNestedPositivityAbstraction.nested_parameter_instance (Σ:=Σ) owner u Γ ps->PCUICNestedPositivityAbstraction.nested_parameter_instance (Σ:=Σ) owner u Δ formals)*
      (q=(trans_local Δ,(map trans formals,trans child))))))∥.
 Proof.
  destruct step as[rawΓ rawps na A B|rawΓ rawps na A B|
@@ -1641,7 +1641,7 @@ Proof.
    pose proof(inversion_Prod_codom typed)as body_typed.
    apply sq. exists(vass na sa domain::Γ),body,(tSort sb),(map(lift 1 0)ps). split;[constructor|]. split;[exact body_typed|]. split.
    + apply(nested_typed_parameters_weaken valid);[exact(typing_wf_local body_typed)|exact parameters].
-   + split;[exact(fun o v i=>PCUICNestedPositivityMarkerRestoration.nested_parameter_instance_lift o v Γ ps _ i)|].
+   + split;[exact(fun o v i=>PCUICNestedPositivityAbstraction.nested_parameter_instance_lift o v Γ ps _ i)|].
      rw nested_trans_lifted_parameters. rw -left -right. reflexivity.
  - destruct(nested_trans_lambda_inv source _ _ _ root (eq_sym source_eq))as[sa[sb[domain[cache[body[[shape left]right]]]]]]. subst source.
    destruct(nested_lambda_inputs typed)as[domain_typed body_typed].
@@ -1652,7 +1652,7 @@ Proof.
    destruct(nested_lambda_inputs typed)as[domain_typed body_typed].
    apply sq. exists(vass na sa domain::Γ),body,cache,(map(lift 1 0)ps). split;[constructor|]. split;[exact body_typed|]. split.
    + apply(nested_typed_parameters_weaken valid);[exact(typing_wf_local body_typed)|exact parameters].
-   + split;[exact(fun o v i=>PCUICNestedPositivityMarkerRestoration.nested_parameter_instance_lift o v Γ ps _ i)|].
+   + split;[exact(fun o v i=>PCUICNestedPositivityAbstraction.nested_parameter_instance_lift o v Γ ps _ i)|].
      rw nested_trans_lifted_parameters. rw -left -right. reflexivity.
  - subst t. destruct(template_trans_inductive_inv valid injectivity normalization typed shape)as[actual[core arguments]]. rw plain in core. subst source.
    rw -arguments in member. apply in_map_iff in member. destruct member as[child[same member]].
@@ -1686,7 +1686,7 @@ Lemma nested_typed_call_reflect q parent(step:nested_typed_call_descent declarat
  parent=(trans_local Γ,(map trans ps,trans source))->
  ∥∑ Δ child U formals,Relation_Operators.clos_trans _ (nested_typed_source_descent Σ)(Δ,child)(Γ,source)*
    (typing Σ Δ child U*(All(fun p=>∑ V,typing Σ Δ p V)formals*
-     ((forall owner u,PCUICNestedPositivityMarkerRestoration.nested_parameter_instance (Σ:=Σ) owner u Γ ps->PCUICNestedPositivityMarkerRestoration.nested_parameter_instance (Σ:=Σ) owner u Δ formals)*
+     ((forall owner u,PCUICNestedPositivityAbstraction.nested_parameter_instance (Σ:=Σ) owner u Γ ps->PCUICNestedPositivityAbstraction.nested_parameter_instance (Σ:=Σ) owner u Δ formals)*
      (q=(trans_local Δ,(map trans formals,trans child))))))∥.
 Proof.
  intros Γ ps source T typed nonproof parameters erased.
@@ -1704,7 +1704,7 @@ Let candidates:=nested_typed_candidate_body declarations run owner marker u nrec
 Theorem nested_typed_helpers_accessible Γ t
  (accessible:Acc(nested_typed_source_descent Σ)(Γ,t)):
  forall T ps,typing Σ Γ t T->All(fun p=>∑ U,typing Σ Γ p U)ps->
- PCUICNestedPositivityMarkerRestoration.nested_parameter_instance (Σ:=Σ) owner u Γ ps->
+ PCUICNestedPositivityAbstraction.nested_parameter_instance (Σ:=Σ) owner u Γ ps->
  (exists result,graph preferred(trans_local Γ,(map trans ps,trans t))result)/\
  (exists results,graph candidates(trans_local Γ,(map trans ps,trans t))results).
 Proof.
@@ -1732,7 +1732,7 @@ Proof.
    destruct(nested_typed_uniform_total valid
      (completed_direct_conversion_contract valid injectivity (comparison_neutral_injectivity comparison) normalization comparison declarations translated)
      Γ(firstn nrec actual)ps
-     ltac:(eapply TemplateNestedPositivityTypedReflection.nested_parameter_instance_uniform_typed;[exact valid|exact instance|exact typedc]))
+     ltac:(eapply TemplateNestedPositivitySoundness.nested_parameter_instance_uniform_typed;[exact valid|exact instance|exact typedc]))
      as[answer[computed correct]]. exists answer. exact computed. }
  destruct r.
  - split.
@@ -1763,7 +1763,7 @@ Proof.
 Qed.
 Theorem nested_typed_helpers_total Γ t T ps(typed:typing Σ Γ t T)
  (parameters:All(fun p=>∑ U,typing Σ Γ p U)ps)
- (instance:PCUICNestedPositivityMarkerRestoration.nested_parameter_instance (Σ:=Σ) owner u Γ ps):
+ (instance:PCUICNestedPositivityAbstraction.nested_parameter_instance (Σ:=Σ) owner u Γ ps):
  (exists result,nested_typed_abstraction declarations run owner marker u nrec
     (trans_local Γ)(map trans ps)(trans t) ↦ result)/\
  (exists results,nested_typed_candidates declarations run owner marker u nrec
@@ -1785,7 +1785,7 @@ Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:Positivi
  (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some declarations).
 Theorem nested_kernel_helpers_total owner marker u nrec Γ t T ps
  (typed:typing Σ Γ t T)(parameters:All(fun p=>∑ U,typing Σ Γ p U)ps)
- (instance:PCUICNestedPositivityMarkerRestoration.nested_parameter_instance (Σ:=Σ) owner u Γ ps):
+ (instance:PCUICNestedPositivityAbstraction.nested_parameter_instance (Σ:=Σ) owner u Γ ps):
  (exists result,nested_typed_abstraction declarations
    (template_split_run declarations(template_universes Σ))owner marker u nrec
    (trans_local Γ)(map trans ps)(trans t) ↦ result)/\
@@ -2187,7 +2187,7 @@ Proof.
    [exact typed| |].
  - pose proof(nested_formal_prefix_typed _ nrec(typing_wf_local typed))as ready.
    rw smash_context_length /= count in ready. exact ready.
- - exact(TemplateNestedPositivityTypedFieldReadback.nested_formal_parameter_instance valid
+ - exact(TemplateNestedPositivitySoundness.nested_formal_parameter_instance valid
      name md ind other nrec declared named count(typing_wf_local typed)).
 Qed.
 Theorem nested_declared_typed_helpers_total name md body cd c raw marker nrec
@@ -2447,7 +2447,7 @@ Proof.
    split;[exact checked|]. split;[|exact depth]. rw nested_restore_markers_app. exact aligned.
  - pose proof(nested_declared_typed_opening_type_accessible wfΣ assumptions entries name c md body cd
      marker nrec base u args representative T output older fresh marker_free declared typed same abstraction)as normal.
-   eapply nested_type_accessibility_erasure;[exact normal|apply PCUICNestedPositivitySyntax.lift_erasure_refl].
+   eapply nested_type_accessibility_erasure;[exact normal|apply PCUICPositivitySkeleton.lift_erasure_refl].
 Qed.
 Theorem nested_represented_typed_open Γ name c md body cd marker nrec u args output
  (bounded:nrec<=md.(ind_npars))(npars:md.(ind_npars)=context_assumptions md.(ind_params))

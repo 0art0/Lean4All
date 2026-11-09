@@ -18,6 +18,8 @@ From MetaRocq.Common Require Import BasicAst Universes Kernames.
 From MetaRocq.Template Require Import Ast AstUtils.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionCumul TemplateKernelView TemplateDirectDeclarationCheck TemplateDirectEnvCheck TemplateStaged TemplateDirectConversionModel TemplateDirectCheck TemplateDirectCheckApplication TemplateDirectCheckEliminations TemplateKernelViewExport TemplateExportSupport.
 From MetaRocq.PCUIC Require PCUICAstUtils.
+From MetaRocq.TemplatePCUIC Require Import PCUICToTemplateVariance.
+From MetaRocq.SafeChecker Require Import TemplateDirectInductive.
 Import ListNotations.
 Ltac solve_all := PCUICAstUtils.solve_all.
 Set Default Goal Selector "!".
@@ -143,15 +145,23 @@ Context (S1 S2 : template_staged_declarations)
 Lemma staged_view_same vi t : template_direct_staged_view S1 vi t = template_direct_staged_view S2 vi t.
 Proof. unfold template_direct_staged_view. now apply direct_cast_view_ext. Qed.
 
-Lemma kernel_bodies_view_same vi kn ninds npars u sigs raws :
-  kernel_bodies_view S1 vi kn ninds npars u sigs raws = kernel_bodies_view S2 vi kn ninds npars u sigs raws.
+Lemma kernel_bodies_view_same vi kn ninds npars u params count finite i sigs raws :
+  kernel_bodies_view S1 vi kn ninds npars u params count finite i sigs raws =
+  kernel_bodies_view S2 vi kn ninds npars u params count finite i sigs raws.
 Proof.
-  induction sigs as [|s sigs ih] in raws |- *; destruct raws as [|r raws]; cbn; try reflexivity.
-  rewrite ih. f_equal. unfold kernel_body_view. f_equal. apply map_ext. intros c.
-  unfold kernel_constructor_view, kernel_named_constructor_view. f_equal. f_equal.
-  - apply direct_context_view_ext; assumption.
-  - apply map_ext. intros; apply staged_view_same.
-  - apply staged_view_same.
+  induction sigs as [|s sigs ih] in i, raws |- *; destruct raws as [|r raws]; cbn; try reflexivity.
+  rewrite ih. f_equal. unfold kernel_body_view.
+  assert (hctors : map (kernel_constructor_view S1 vi kn ninds npars u) r.(Ast.Env.ind_ctors) =
+    map (kernel_constructor_view S2 vi kn ninds npars u) r.(Ast.Env.ind_ctors)).
+  { apply map_ext. intros c.
+    unfold kernel_constructor_view, kernel_named_constructor_view. f_equal. f_equal.
+    - apply direct_context_view_ext; assumption.
+    - apply map_ext. intros; apply staged_view_same.
+    - apply staged_view_same. }
+  rewrite hctors. f_equal. unfold direct_projection_metadata.
+  destruct direct_projections; [reflexivity|].
+  erewrite (map_ext (direct_projection_view (template_direct_staged_view S1 vi))); [reflexivity|].
+  intros p. unfold direct_projection_view. now rewrite staged_view_same.
 Qed.
 End StagedExt.
 

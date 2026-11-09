@@ -287,7 +287,7 @@ Proof.
  destruct (untyped_convertible_conversion wfΣ hInj hHeads hNorm hComparison pair
    (annotated_app_argument left) (annotated_app_argument right) domains) as [argument_conversion].
  apply sq. exact (conversion_retype wfΣ
-   (TemplateElaborationCompleteness.reconstructed_application_conversion wfΣ hInj hNorm
+   (TemplateCheckCompleteness.reconstructed_application_conversion wfΣ hInj hNorm
      head_conversion argument_conversion headR) left).
 Qed.
 

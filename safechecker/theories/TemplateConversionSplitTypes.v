@@ -3558,7 +3558,7 @@ Import PCUICAst PCUICTyping.
 Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction.
 
 Import PCUICToTemplate.
-Import TemplateConversion TemplateConversionPartial TemplateConversionSplitNeutrals.TemplateConversionPartialSoundness TemplateConversionOrigins.TemplateConversionTypeOrigins PCUICSafeConversionView PCUICSafeConversionComplete TemplateConversionTwoContexts TemplateConversionOrigins.TemplateConversionTwoContextsGraph TemplateConversionSplitNeutrals.TemplateConversionTwoContextsProgress TemplateConversionSplitNeutrals.TemplateConversionTwoContextsArgumentAgreement TemplateConversionSplitNeutrals.TemplateConversionTwoContextsNeutralAgreement PartialFixpoint.
+Import TemplateConversion TemplateConversionPartial TemplateConversionSplitNeutrals.TemplateConversionPartialSoundness TemplateConversionSplitNeutrals.TemplateConversionShortcutStructure TemplateConversionSplitNeutrals.TemplateConversionShortcutSoundness TemplateConversionOrigins.TemplateConversionTypeOrigins PCUICSafeConversionView PCUICSafeConversionComplete TemplateConversionTwoContexts TemplateConversionOrigins.TemplateConversionTwoContextsGraph TemplateConversionSplitNeutrals.TemplateConversionTwoContextsProgress TemplateConversionSplitNeutrals.TemplateConversionTwoContextsArgumentAgreement TemplateConversionSplitNeutrals.TemplateConversionTwoContextsNeutralAgreement PartialFixpoint.
 Import Partial PFix.
 Import ssreflect.
 Import Equations.
@@ -3850,7 +3850,7 @@ Proof.
      (template_partial_shortcut_sound wfΣ hInj hNorm _ _ Γ Γ arguments)
      (PCUICAnnotatedSpine.annotated_app_argument left)
      (PCUICAnnotatedSpine.annotated_app_argument right) domains) as [ac].
-   pose proof (converted := TemplateElaborationCompleteness.reconstructed_application_conversion
+   pose proof (converted := TemplateCheckCompleteness.reconstructed_application_conversion
      wfΣ hInj hNorm hc ac hg).
    apply sq. exact (PCUICNormalSound.conversion_retype wfΣ converted left).
  - assert (structural : template_partial_structure (trans (tProj p ui params s t)) (trans other) = true).

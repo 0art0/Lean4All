@@ -162,7 +162,8 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 Lemma direct_kernel_constant_correct_with ds decls
     (wfds : on_global_decls (lift_typing typing) univs retro ds)
     (translated : trans_global_decls ds = Some decls)
-    (hretro : retroknowledge_wellformed_env (mk_global_env univs ds retro)) kn rawc :
+    (hretro : retroknowledge_wellformed_env (mk_global_env univs ds retro))
+    (surface : surface_inductives (mk_global_env univs ds retro)) kn rawc :
   exists result,
     direct_global_declaration use_sprop (direct_completed_guard guard) check_ind
       univs retro decls kn (Ast.Env.ConstantDecl rawc) ↦ result /\
@@ -171,7 +172,8 @@ Lemma direct_kernel_constant_correct_with ds decls
     | Some checked => ∥ ∑ d,
         on_global_decls_data (lift_typing typing) univs retro ds kn d *
         (trans_global_decl kn d = Some checked) *
-        retroknowledge_wellformed_env (mk_global_env univs ((kn, d) :: ds) retro) ∥
+        retroknowledge_wellformed_env (mk_global_env univs ((kn, d) :: ds) retro) *
+        surface_inductives (mk_global_env univs ((kn, d) :: ds) retro) ∥
     end.
 Proof.
   unfold direct_global_declaration. try rw direct_declaration_universes_prepare. fold (on_udecl_dec univs).
@@ -198,7 +200,8 @@ Proof.
          apply sq. exists (ConstantDecl d).
          assert (equal : d.(cst_universes) = rawc.(Ast.Env.cst_universes)).
          { exact (f_equal Ast.Env.cst_universes erased). }
-         split; [split|].
+         split; [split; [split|]|]; cycle 3.
+         { apply surface_inductives_cons; [exact surface|discriminate]. }
          - refine {| kn_fresh := fresh; on_udecl_udecl := _; on_global_decl_d := _ |}.
            + cbn. now rw equal.
            + cbn. rw equal. exact typed.
@@ -208,18 +211,22 @@ Proof.
            apply (proj2 (direct_registered_tags_spec _ _ _)) in hc. rw registered in hc.
            exact (invs _ (shape _ hc)). }
     pose proof (retroI := retroknowledge_wellformed_of_env Σ hretro).
-    destruct (direct_constant_declaration_correct wfΣ hInj hNorm hComparison
+    destruct (direct_constant_check_correct wfΣ hInj hNorm hComparison
       (completed_direct_environment_contract wfΣ decls translated)
       (completed_direct_conversion_contract wfΣ hInj hHeads hNorm hComparison decls translated)
       (direct_sortb use_sprop (global_ext_levels Σ)) (direct_instanceb (global_ext_levels Σ) Σ)
-      (direct_sortb_spec Σ) (direct_instanceb_spec _ _) _ guarded kn rawc)
-      as [[s|] [computed sound]].
-    + eexists. split.
+      (direct_sortb_spec Σ) (direct_instanceb_spec _ _) _ guarded
+      (surface_inductives_quot_eq _ (Retroknowledge.retro_eq retro) surface) kn rawc)
+      as [[c|] [computed spec]].
+    + destruct spec as [sound shape]. eexists. split.
       * try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated). eapply direct_bind_some; [exact computed|apply hasdef_ret].
-      * destruct sound as [[d [typed erased]]]. apply sq. exists (ConstantDecl d).
+      * assert (same : c.(Ast.Env.cst_universes) = rawc.(Ast.Env.cst_universes)).
+        { now destruct shape as [->|[b [plan [_ ->]]]]. }
+        destruct sound as [[d [typed erased]]]. apply sq. exists (ConstantDecl d).
         assert (equal : d.(cst_universes) = rawc.(Ast.Env.cst_universes)).
-        { exact (f_equal Ast.Env.cst_universes erased). }
-        split; [split|].
+        { etransitivity; [exact (f_equal Ast.Env.cst_universes erased)|exact same]. }
+        split; [split; [split|]|]; cycle 3.
+        { apply surface_inductives_cons; [exact surface|discriminate]. }
         -- refine {| kn_fresh := fresh; on_udecl_udecl := _; on_global_decl_d := _ |}.
            ++ cbn. now rw equal.
            ++ cbn. rw equal. exact typed.
@@ -247,7 +254,8 @@ Proof.
   destruct assumptions as [injectivity normalization comparison].
   constructor; [exact injectivity|exact normalization|exact comparison|].
   intros Σ ds wfΣ translated. destruct (injectivity Σ wfΣ) as [hInj].
-  exact (sq (template_guard_sound Σ ds translated wfΣ hInj)).
+  destruct (normalization Σ wfΣ) as [hNorm].
+  exact (sq (template_guard_sound Σ ds translated wfΣ hInj hNorm)).
 Qed.
 
 (** The guard checkers are parameters, as everywhere; the flags, the
@@ -274,6 +282,7 @@ Import ssreflect ssrbool.
 From MetaRocq.SafeChecker Require Import PCUICConstructorType TemplateDirectEnvCheckCompleteness.
 From MetaRocq.SafeChecker Require TemplateStagedDirectCheckCompleteness.
 From MetaRocq.SafeChecker Require Import TemplateDirectArityCheckCompleteness.
+From MetaRocq.SafeChecker Require Import TemplateDirectPositivity.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
@@ -336,7 +345,7 @@ Lemma direct_staged_projection_metadata_complete i body raw datas
     (erased : trans_one_ind_body kn #|md.(ind_bodies)| #|md.(ind_params)| (abstract_ind_instance md) body = Some raw)
     (same : Forall2 (fun cd data => trans_constructor_body kn #|md.(ind_bodies)| #|md.(ind_params)|
         (abstract_ind_instance md) cd = data.(direct_constructor_checked) /\
-      Forall2 (eq_sort (arities_env Σ kn md)) (map decl_sort cd.(cstr_args)) data.(direct_constructor_sorts)) body.(ind_ctors) datas) :
+      Forall2 (direct_sort_below (arities_env Σ kn md)) (map decl_sort cd.(cstr_args)) data.(direct_constructor_sorts)) body.(ind_ctors) datas) :
   forall ds' vi, direct_staged_projection_metadata ds' vi kn (trans_mutual_signature md) i
     (trans_inductive_signature body) raw datas = raw.
 Proof.

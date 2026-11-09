@@ -43,7 +43,8 @@ Proof.
  |parameters Γ ind inst args outputs nonproof foreign fields
  |parameters Γ na sA sB A B A' B' nonproof domain body
  |parameters Γ na sA sB A B b A' b' nonproof domain body
- |parameters Γ source middle output nonproof reduction rest].
+ |parameters Γ source middle output nonproof reduction rest
+ |parameters Γ s s' A A' nonproof inner].
  - apply canc_closed. now rw no_ind_occ_subst_instance.
  - cbn. rw -skipn_map. apply canc_recursive.
    + exact (nested_comparison_nonproof_instance _ _ nonproof).
@@ -72,5 +73,8 @@ Proof.
      exact (nested_positivity_reduction_universes base (universes_decl_of_decl decl) univs Γ _ _
        (nested_positivity_reduction_instance source_environment instance Γ source middle reduction)).
    + exact (transform _ _ _ _ rest).
+ - cbn. apply canc_up.
+   + exact (nested_comparison_nonproof_instance _ _ nonproof).
+   + exact (transform _ _ _ _ inner).
 Qed.
 End Instantiation.

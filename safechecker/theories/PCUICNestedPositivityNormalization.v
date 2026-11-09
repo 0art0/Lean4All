@@ -1,6 +1,6 @@
 (* Distributed under the terms of the MIT license. *)
 
-(** * PCUICNestedPositivityNormalizationOrder *)
+(** * PCUICNestedPositivityNormalization *)
 
 (** Normal-form ranks for hereditary constructor-source traversal. Selected
     reductions preserve the form; binder/type and inductive-argument children
@@ -149,7 +149,7 @@ Module C:=TypingCertificates.
 Local Open Scope type_scope.
 (** Types related by a chain have normal forms equal up to lifts, so their
     lift free sizes agree. *)
-Lemma nested_chain_core_size {cf:checker_flags} {gc:GuardChecker} {gcc:PCUICGuardSpecification.GuardCheckerCorrect}
+Lemma nested_chain_core_size {cf:checker_flags} {gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable} {gcc:PCUICGuardSpecification.GuardCheckerCorrect}
  {Σ:global_env_ext}(wfΣ:wf Σ)(hInj:Property1 Σ)(hNorm:C.DeepNormalizationIn Σ)
  (hCompare:DeclarativeComparisonInjectivity Σ) Γ A B n m s s'
  (hA:C.deep_type Σ Γ A n s)(hB:C.deep_type Σ Γ B m s')(ch:Chain Σ Γ A B) :
@@ -282,6 +282,7 @@ Import PCUICWeakeningEnvTyp.
 Import PCUICAnnotatedTypingUnique PCUICConversionChain.
 Import PCUICChainCollapse.
 Import PCUICSafeConversionElChains.
+From MetaRocq.SafeChecker Require Import TemplateConversionSimulations PCUICNestedPositivitySyntax.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Section Normalization.
@@ -557,157 +558,6 @@ Proof.
  exact(nested_source_normal_accessible prop_mode _ _ _ _ _ _ normal).
 Qed.
 End Normalization.
-
-(** * PCUICNestedPositivityTypeNormalization *)
-
-(** Local inspection of types descends through products and selected head
-    reductions only. Deep type certificates retain those head reductions even
-    in SProp mode. Thus this relation is accessible without proof-body
-    normalization. It excludes recursive visits into inductive arguments and
-    lambda bodies, and does not include container openings. *)
-Import Equations.
-Import utils.
-Import config BasicAst Universes.
-Import PCUICAst PCUICTyping PCUICGuardSpecification PCUICWfUniverses PCUICWeakeningEnvTyp.
-Import PCUICNormalForms PCUICNormalRenaming PCUICNormalCertificate PCUICNormalComplete PCUICNormalInjectivity.
-Import TemplateNestedPositivityReflection PCUICNestedPositivitySpec.
-Import ssreflect ssrbool Lia Wellfounded.Inclusion.
-Import PCUICNestedPositivityAbstraction.
-Local Open Scope type_scope.
-Set Default Goal Selector "!".
-Section TypeDescent.
-Context {cf:checker_flags}.
-Inductive nested_type_descent (Σ:global_env_ext) : (context*term)->(context*term)->Prop :=
-| ntd_product_domain Γ na sa sb A B:
- nested_type_descent Σ(Γ,A)(Γ,tProd na sa sb A B)
-| ntd_product_body Γ na sa sb A B:
- nested_type_descent Σ(vass na sa A::Γ,B)(Γ,tProd na sa sb A B)
-| ntd_reduction Γ t u: positivity_step Σ Γ t u ->
- nested_type_descent Σ(Γ,u)(Γ,t)
-| ntd_up Γ s s' A:
- nested_type_descent Σ(Γ,A)(Γ,tUp s s' A).
-Derive Signature for nested_type_descent.
-Lemma nested_type_descent_source Σ child parent:
- nested_type_descent Σ child parent -> nested_source_descent Σ child parent.
-Proof. destruct 1;[apply nsd_product_domain|apply nsd_product_body|apply nsd_reduction;assumption|apply nsd_up]. Qed.
-End TypeDescent.
-Section Normalization.
-Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}{gcc:GuardCheckerCorrect}
- {Σ:global_env_ext}(valid:wf Σ)(injectivity:Property1 Σ)(neutral_heads:DeclarativeNeutralInjectivity Σ)(normalization:C.DeepNormalizationIn Σ).
-Lemma nested_type_head_accessible Γ t n s (normal:C.deep_type Σ Γ t n s):
- Acc(fun next source=>∥positivity_step Σ Γ source next∥)t.
-Proof.
- unfold C.deep_type in normal. depelim normal.
- unfold C.deep_red_type in normal1. depelim normal1.
- eapply positivity_head_chain_accessible; eassumption.
-Qed.
-Lemma nested_type_reduct_rank Γ t n s result
- (normal:C.deep_type Σ Γ t n s)(step:positivity_step Σ Γ t result):
- ∑ m,C.deep_type Σ Γ result m s * (PCUICNestedPositivityNormalizationOrder.nf_core_size m=PCUICNestedPositivityNormalizationOrder.nf_core_size n).
-Proof.
- destruct(nested_type_as_normal_rank valid injectivity normalization _ _ _ _ normal)
-   as[m[nS[term_normal size]]].
- exists m. split;[|exact size].
- eapply PCUICNormalComplete.deep_normal_sort_type;[exact valid|].
- exact(nested_normal_reduct valid injectivity neutral_heads normalization _ _ _ _ _ _ _ term_normal step).
-Qed.
-(** A sorted type stays sorted along the type descent, so its type
-    descent is part of the typed source descent. *)
-Lemma nested_type_descent_sorted Γ t s Δ child
- (typed:typing Σ Γ t(tSort s))(edge:nested_type_descent Σ(Δ,child)(Γ,t)):
- ∥∑ s',typing Σ Δ child(tSort s')∥.
-Proof.
- depelim edge.
- - apply sq. eexists. exact(unlift_TypUniv(PCUICAnnotatedSpine.annotated_prod_decl typed)).
- - apply sq. eexists. exact(PCUICTelescopeWf.inversion_Prod_codom typed).
- - apply sq. eexists. exact(PCUICPositivityTypedReduction.positivity_step_typing valid injectivity neutral_heads normalization _ _ _ ltac:(eassumption) _ typed).1.
- - apply sq. eexists. exact(PCUICConversionBoundary.inversion_tUp typed).1.
-Qed.
-Theorem nested_sorted_type_accessible(comparison:PCUICNormalComparisonInduction.DeclarativeComparisonInjectivity Σ) Γ t s
- (typed:typing Σ Γ t(tSort s)):
- Acc(nested_type_descent Σ)(Γ,t).
-Proof.
- pose proof(PCUICNestedPositivityTypedSourceNormalization.nested_typed_source_accessible
-   valid injectivity normalization comparison _ _ _ typed) as accessible.
- remember(Γ,t) as state eqn:same. revert Γ t s typed same.
- induction accessible as [state _ ih]. intros Γ t s typed same. subst state.
- constructor. intros [Δ child] edge.
- destruct(nested_type_descent_sorted _ _ _ _ _ typed edge) as [[s' child_typed]].
- eapply ih; [|exact child_typed|reflexivity].
- split; [exact(nested_type_descent_source _ _ _ edge)|].
- apply sq. exists(tSort s),(Sort.super s). split; [split; [exact typed|]|].
- - exact(type_Sort Σ Γ s(typing_wf_local typed)(typing_wf_sort valid typed)).
- - destruct s; cbn; discriminate.
-Qed.
-End Normalization.
-
-(** Raw lookup may use a completed prefix while the source is typed in its
-    checked extension, including the staged arity environment. *)
-Lemma nested_type_descent_extension {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}
- (prefix full:global_env_ext)(valid:wf full)(extends_prefix:extends prefix.1 full.1)
- child parent:nested_type_descent prefix child parent -> nested_type_descent full child parent.
-Proof.
- destruct prefix as[small u],full as[large v]. intro edge. destruct edge;
- try solve[constructor;assumption].
- apply ntd_reduction. eapply nested_positivity_step_universes.
- eapply weakening_env_positivity_step;eassumption.
-Qed.
-Theorem nested_type_accessibility_prefix {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}
- (prefix full:global_env_ext)(valid:wf full)(extends_prefix:extends prefix.1 full.1)state:
- Acc(nested_type_descent full)state -> Acc(nested_type_descent prefix)state.
-Proof.
- apply Acc_incl. intros child parent edge.
- eapply nested_type_descent_extension;eassumption.
-Qed.
-
-(** * PCUICNestedPositivityConstructorNormalization *)
-
-(** Checked constructor telescopes have finite local inspection in both sort
-    modes. Leading lets decrease structurally; products use deep type
-    normalization. Arbitrary cached let annotations need not themselves be
-    syntactic sorts. This does not normalize constructor arguments as terms. *)
-Import utils.
-Import config BasicAst Universes.
-Import PCUICAst PCUICTyping PCUICGuardSpecification.
-Import PCUICNormalCertificate PCUICNormalInjectivity.
-Import PCUICNestedPositivitySpec.
-Import Equations.
-Import ssreflect ssrbool Lia.
-Import PCUICWeakeningEnvTyp.
-Local Open Scope type_scope.
-Set Default Goal Selector "!".
-Fixpoint nested_constructor_leading_lets t:nat:=
- match t with tLetIn _ _ _ _ body _=>S(nested_constructor_leading_lets body)|_=>0 end.
-Lemma nested_constructor_leading_lets_subst ind t values k:
- nested_constructor_telescope ind t ->
- nested_constructor_leading_lets(subst values k t)=nested_constructor_leading_lets t.
-Proof. intro shape. induction shape in k|-*;cbn;try reflexivity. now rw IHshape. Qed.
-Section Accessibility.
-Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}{gcc:GuardCheckerCorrect}
- {Σ:global_env_ext}(valid:wf Σ)(injectivity:Property1 Σ)(neutral_heads:DeclarativeNeutralInjectivity Σ)
- (normalization:TypingCertificates.DeepNormalizationIn Σ)
- (comparison:PCUICNormalComparisonInduction.DeclarativeComparisonInjectivity Σ).
-Theorem nested_constructor_type_accessible ind Γ t T
- (shape:nested_constructor_telescope ind t)(typed:typing Σ Γ t T):
- Acc(nested_type_descent Σ)(Γ,t).
-Proof.
- remember(nested_constructor_leading_lets t)as bound eqn:rank.
- revert Γ t T shape typed rank.
- induction bound using lt_wf_ind. intros Γ t T shape typed rank.
- destruct shape.
- - constructor. intros[Δ child]edge. depelim edge.
-   exfalso. exact(step_shape Σ Γ _ _ X).
- - eapply nested_sorted_type_accessible;
-     try eassumption.
-   clear -typed. depind typed;try solve[apply type_Prod;assumption|first[eapply IHtyped|eapply IHtyped1|eapply IHtyped2|eapply IHtyped3];try reflexivity;eassumption|eauto].
- - constructor. intros[Δ child]edge. depelim edge.
-   pose proof(let_step_inv _ _ _ _ _ _ _ _ _ X)as next.
-   subst child.
-   destruct(positivity_step_typing valid injectivity neutral_heads normalization _ _ _ X _ typed)as[child_typed _].
-   eapply H;[|eapply nested_constructor_telescope_subst;exact shape|exact child_typed|reflexivity].
-   rw(nested_constructor_leading_lets_subst ind B [b] 0 shape). cbn in rank;lia.
-Qed.
-End Accessibility.
 
 (** * PCUICNestedPositivityConstructorPrefix *)
 
@@ -1764,6 +1614,157 @@ Proof.
 Qed.
 End Normalization.
 
+(** * PCUICNestedPositivityTypeNormalization *)
+
+(** Local inspection of types descends through products and selected head
+    reductions only. Deep type certificates retain those head reductions even
+    in SProp mode. Thus this relation is accessible without proof-body
+    normalization. It excludes recursive visits into inductive arguments and
+    lambda bodies, and does not include container openings. *)
+Import Equations.
+Import utils.
+Import config BasicAst Universes.
+Import PCUICAst PCUICTyping PCUICGuardSpecification PCUICWfUniverses PCUICWeakeningEnvTyp.
+Import PCUICNormalForms PCUICNormalRenaming PCUICNormalCertificate PCUICNormalComplete PCUICNormalInjectivity.
+Import TemplateNestedPositivityReflection PCUICNestedPositivitySpec.
+Import ssreflect ssrbool Lia Wellfounded.Inclusion.
+Import PCUICNestedPositivityAbstraction.
+Local Open Scope type_scope.
+Set Default Goal Selector "!".
+Section TypeDescent.
+Context {cf:checker_flags}.
+Inductive nested_type_descent (Σ:global_env_ext) : (context*term)->(context*term)->Prop :=
+| ntd_product_domain Γ na sa sb A B:
+ nested_type_descent Σ(Γ,A)(Γ,tProd na sa sb A B)
+| ntd_product_body Γ na sa sb A B:
+ nested_type_descent Σ(vass na sa A::Γ,B)(Γ,tProd na sa sb A B)
+| ntd_reduction Γ t u: positivity_step Σ Γ t u ->
+ nested_type_descent Σ(Γ,u)(Γ,t)
+| ntd_up Γ s s' A:
+ nested_type_descent Σ(Γ,A)(Γ,tUp s s' A).
+Derive Signature for nested_type_descent.
+Lemma nested_type_descent_source Σ child parent:
+ nested_type_descent Σ child parent -> nested_source_descent Σ child parent.
+Proof. destruct 1;[apply nsd_product_domain|apply nsd_product_body|apply nsd_reduction;assumption|apply nsd_up]. Qed.
+End TypeDescent.
+Section Normalization.
+Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}{gcc:GuardCheckerCorrect}
+ {Σ:global_env_ext}(valid:wf Σ)(injectivity:Property1 Σ)(neutral_heads:DeclarativeNeutralInjectivity Σ)(normalization:C.DeepNormalizationIn Σ).
+Lemma nested_type_head_accessible Γ t n s (normal:C.deep_type Σ Γ t n s):
+ Acc(fun next source=>∥positivity_step Σ Γ source next∥)t.
+Proof.
+ unfold C.deep_type in normal. depelim normal.
+ unfold C.deep_red_type in normal1. depelim normal1.
+ eapply positivity_head_chain_accessible; eassumption.
+Qed.
+Lemma nested_type_reduct_rank Γ t n s result
+ (normal:C.deep_type Σ Γ t n s)(step:positivity_step Σ Γ t result):
+ ∑ m,C.deep_type Σ Γ result m s * (nf_core_size m=nf_core_size n).
+Proof.
+ destruct(nested_type_as_normal_rank valid injectivity normalization _ _ _ _ normal)
+   as[m[nS[term_normal size]]].
+ exists m. split;[|exact size].
+ eapply PCUICNormalComplete.deep_normal_sort_type;[exact valid|].
+ exact(nested_normal_reduct valid injectivity neutral_heads normalization _ _ _ _ _ _ _ term_normal step).
+Qed.
+(** A sorted type stays sorted along the type descent, so its type
+    descent is part of the typed source descent. *)
+Lemma nested_type_descent_sorted Γ t s Δ child
+ (typed:typing Σ Γ t(tSort s))(edge:nested_type_descent Σ(Δ,child)(Γ,t)):
+ ∥∑ s',typing Σ Δ child(tSort s')∥.
+Proof.
+ depelim edge.
+ - apply sq. eexists. exact(unlift_TypUniv(PCUICAnnotatedSpine.annotated_prod_decl typed)).
+ - apply sq. eexists. exact(PCUICTelescopeWf.inversion_Prod_codom typed).
+ - apply sq. eexists. exact(PCUICPositivityTypedReduction.positivity_step_typing valid injectivity neutral_heads normalization _ _ _ ltac:(eassumption) _ typed).1.
+ - apply sq. eexists. exact(PCUICConversionBoundary.inversion_tUp typed).1.
+Qed.
+Theorem nested_sorted_type_accessible(comparison:PCUICNormalComparisonInduction.DeclarativeComparisonInjectivity Σ) Γ t s
+ (typed:typing Σ Γ t(tSort s)):
+ Acc(nested_type_descent Σ)(Γ,t).
+Proof.
+ pose proof(nested_typed_source_accessible
+   valid injectivity normalization comparison _ _ _ typed) as accessible.
+ remember(Γ,t) as state eqn:same. revert Γ t s typed same.
+ induction accessible as [state _ ih]. intros Γ t s typed same. subst state.
+ constructor. intros [Δ child] edge.
+ destruct(nested_type_descent_sorted _ _ _ _ _ typed edge) as [[s' child_typed]].
+ eapply ih; [|exact child_typed|reflexivity].
+ split; [exact(nested_type_descent_source _ _ _ edge)|].
+ apply sq. exists(tSort s),(Sort.super s). split; [split; [exact typed|]|].
+ - exact(type_Sort Σ Γ s(typing_wf_local typed)(typing_wf_sort valid typed)).
+ - destruct s; cbn; discriminate.
+Qed.
+End Normalization.
+
+(** Raw lookup may use a completed prefix while the source is typed in its
+    checked extension, including the staged arity environment. *)
+Lemma nested_type_descent_extension {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}
+ (prefix full:global_env_ext)(valid:wf full)(extends_prefix:extends prefix.1 full.1)
+ child parent:nested_type_descent prefix child parent -> nested_type_descent full child parent.
+Proof.
+ destruct prefix as[small u],full as[large v]. intro edge. destruct edge;
+ try solve[constructor;assumption].
+ apply ntd_reduction. eapply nested_positivity_step_universes.
+ eapply weakening_env_positivity_step;eassumption.
+Qed.
+Theorem nested_type_accessibility_prefix {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}
+ (prefix full:global_env_ext)(valid:wf full)(extends_prefix:extends prefix.1 full.1)state:
+ Acc(nested_type_descent full)state -> Acc(nested_type_descent prefix)state.
+Proof.
+ apply Acc_incl. intros child parent edge.
+ eapply nested_type_descent_extension;eassumption.
+Qed.
+
+(** * PCUICNestedPositivityConstructorNormalization *)
+
+(** Checked constructor telescopes have finite local inspection in both sort
+    modes. Leading lets decrease structurally; products use deep type
+    normalization. Arbitrary cached let annotations need not themselves be
+    syntactic sorts. This does not normalize constructor arguments as terms. *)
+Import utils.
+Import config BasicAst Universes.
+Import PCUICAst PCUICTyping PCUICGuardSpecification.
+Import PCUICNormalCertificate PCUICNormalInjectivity.
+Import PCUICNestedPositivitySpec.
+Import Equations.
+Import ssreflect ssrbool Lia.
+Import PCUICWeakeningEnvTyp.
+Local Open Scope type_scope.
+Set Default Goal Selector "!".
+Fixpoint nested_constructor_leading_lets t:nat:=
+ match t with tLetIn _ _ _ _ body _=>S(nested_constructor_leading_lets body)|_=>0 end.
+Lemma nested_constructor_leading_lets_subst ind t values k:
+ nested_constructor_telescope ind t ->
+ nested_constructor_leading_lets(subst values k t)=nested_constructor_leading_lets t.
+Proof. intro shape. induction shape in k|-*;cbn;try reflexivity. now rw IHshape. Qed.
+Section Accessibility.
+Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}{gcc:GuardCheckerCorrect}
+ {Σ:global_env_ext}(valid:wf Σ)(injectivity:Property1 Σ)(neutral_heads:DeclarativeNeutralInjectivity Σ)
+ (normalization:TypingCertificates.DeepNormalizationIn Σ)
+ (comparison:PCUICNormalComparisonInduction.DeclarativeComparisonInjectivity Σ).
+Theorem nested_constructor_type_accessible ind Γ t T
+ (shape:nested_constructor_telescope ind t)(typed:typing Σ Γ t T):
+ Acc(nested_type_descent Σ)(Γ,t).
+Proof.
+ remember(nested_constructor_leading_lets t)as bound eqn:rank.
+ revert Γ t T shape typed rank.
+ induction bound using lt_wf_ind. intros Γ t T shape typed rank.
+ destruct shape.
+ - constructor. intros[Δ child]edge. depelim edge.
+   exfalso. exact(step_shape Σ Γ _ _ X).
+ - eapply nested_sorted_type_accessible;
+     try eassumption.
+   clear -typed. depind typed;try solve[apply type_Prod;assumption|first[eapply IHtyped|eapply IHtyped1|eapply IHtyped2|eapply IHtyped3];try reflexivity;eassumption|eauto].
+ - constructor. intros[Δ child]edge. depelim edge.
+   pose proof(let_step_inv _ _ _ _ _ _ _ _ _ X)as next.
+   subst child.
+   destruct(positivity_step_typing valid injectivity neutral_heads normalization _ _ _ X _ typed)as[child_typed _].
+   eapply H;[|eapply nested_constructor_telescope_subst;exact shape|exact child_typed|reflexivity].
+   rw(nested_constructor_leading_lets_subst ind B [b] 0 shape). cbn in rank;lia.
+Qed.
+End Accessibility.
+
 (** * PCUICNestedPositivitySourceAnnotations *)
 
 (** Hereditary source accessibility depends only on computational syntax.
@@ -2189,8 +2190,9 @@ Proof.
  - constructor. apply All2_map. eapply All2_impl;[exact X0|]. auto.
  - constructor;cbn;auto.
    + apply All2_map. eapply All2_impl;[exact X0|]. auto.
+   + apply All2_map. eapply All2_impl;[exact X2|]. auto.
    + rw(erased_context_length _ _ H0). auto.
-   + apply All2_map. eapply All2_impl;[exact X2|]. intros b b'[hctx hb]. cbn. split;[exact hctx|].
+   + apply All2_map. eapply All2_impl;[exact X4|]. intros b b'[hctx hb]. cbn. split;[exact hctx|].
      rw(erased_context_length _ _ hctx). auto.
  - constructor. apply All2_map. rw(All2_length X). eapply All2_impl;[exact X0|].
    intros d d'[n'[ty[body ra]]]. cbn. repeat split;auto.

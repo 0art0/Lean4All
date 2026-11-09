@@ -22,7 +22,7 @@ From MetaRocq.SafeChecker Require Import TemplateGuardSpecification TemplateDire
   TemplateDirectInductiveTests TemplateConversionTestFixtures PartialFixpoint
   TemplateDirectConversionModel.
 From MetaRocq.SafeChecker Require PartialFixpoint.
-From MetaRocq.SafeChecker Require Import PartialFixpointGraph TemplateConversionTwoContexts TemplateConversionTestFixtures.
+From MetaRocq.SafeChecker Require Import PartialFixpoint TemplateConversionTwoContexts TemplateConversionTestFixtures.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool.
 

@@ -3721,6 +3721,36 @@ substitution and swap lemmas follow; `lift_erasure_case_inv_indices`
 exposes it). Every producer of a `lift_erasure` on cases already relates
 the indices pointwise, so no root statement changes.
 
+
+## 84. The declaration uniformity reader contract under lifts (merge of `fully-annotated-syntax`, 2026-11-09)
+
+Their new `TemplateDeclarationUniformityKernel.v` (commit e795361ee)
+states a reader contract `declaration_uniform_reader_contract` with two
+fields that are false once lifts exist.
+
+- Classification asked for the raw sort the reader computes for `trans t`
+  to be the sort of a type of `t`. With lifts, `trans (tUp s s' A) = trans A`,
+  so the reader computes the sort of `A`'s type (`s` or below), while `t`
+  lives in `tSort s'`. Counterexample: `t := tUp Prop Type0 P` with
+  `P : Prop`. Decision: the field now states, like our
+  `nested_source_sort_total`, that some type `A : tSort s` of `t` and the
+  computed `r` agree on `Sort.is_sprop`, which is all the checker uses (the
+  proof/non-proof split).
+- The parameter comparison took two independently typed argument lists.
+  Under lifts, a compared pair needs a common type (note 45c), so the field
+  now takes `nested_uniform_typed` instead. To produce it, the reflection,
+  completeness and totality theorems carry, for every member `j` of the
+  block, `nested_parameter_instance (mkInd owner.mind j) u Γ ps` (lifted
+  under binders by `nested_parameter_instance_lift`), obtained at the roots
+  from the new `nested_formal_parameter_instance_at` (any declared member,
+  the old lemma is now its instance at member 0).
+
+Both changes weaken hypotheses or premises only inside the checker's
+internal contract; the kernel roots in `TemplateNestedUniformPositivity.v`
+keep their statements. A lift case `dus_up` is added to
+`declaration_source` and the reflection peels lifts with
+`declaration_peel_lifts`.
+
 ---
 
 # Block merged from `fully-annotated-syntax` (merge of 2026-11-09)

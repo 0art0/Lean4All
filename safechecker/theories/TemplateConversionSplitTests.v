@@ -636,8 +636,8 @@ Proof. split_graph. Qed.
     certificates cannot cross; each guarded call is certified separately. *)
 Ltac split_join :=
  unfold template_join_with; refine (proj1 (PartialFixpoint.computational_pfix_graph_iff _ _ _) _);
- unfold graph; apply PartialFixpointGraph.orec_returns_graph; cbn [template_join_step];
- repeat (eapply PartialFixpointGraph.orec_returns_bind;
+ unfold graph; apply PartialFixpoint.orec_returns_graph; cbn [template_join_step];
+ repeat (eapply PartialFixpoint.orec_returns_bind;
    [refine (TemplateConversionSplitInferred.TemplateConversionTwoContextsInferredTotal.o_lift_returns _ _ _ _); apply template_split_graph_value; split_graph|]; cbv beta iota);
  cbn; constructor.
 

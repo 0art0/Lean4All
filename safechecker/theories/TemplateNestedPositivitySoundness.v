@@ -825,7 +825,7 @@ Lemma nested_parameter_instance_uniform_typed owner u Γ nrec inputs parameters 
  nested_uniform_typed Σ Γ (firstn nrec inputs) parameters.
 Proof.
  destruct instance as (mdecl&idecl&Ξp&Ξr&extra&decl&split&inst).
- destruct(PCUICNestedPositivityMarkerRestoration.nested_ind_typing_inversion _ _ _ _ _ typed)as(mdecl'&idecl'&decl'&cons&targs).
+ destruct(PCUICNestedPositivityAbstraction.nested_ind_typing_inversion _ _ _ _ _ typed)as(mdecl'&idecl'&decl'&cons&targs).
  assert(same_decl:mdecl'=mdecl /\ idecl'=idecl).
  { pose proof decl as hd1. pose proof decl' as hd2.
    unshelve eapply declared_inductive_to_gen in hd1; tea.
@@ -1583,22 +1583,16 @@ Context {cf:checker_flags}{gc:GuardChecker} {pc : PositivityCriterion} {pst : Po
 (** Note 71 at the root: the formal parameters of a block, read in its
     smashed parameter context, instantiate the whole parameter telescope of the
     block in every extension of that context. *)
-Lemma nested_formal_parameter_instance name md ind other nrec
- (declared_any:declared_inductive Σ.1 ind md other)(named:ind.(inductive_mind)=name)
+(** Every declared member of a block, not only the first, receives the
+    formal parameter instance. *)
+Lemma nested_formal_parameter_instance_at md ind body nrec
+ (declared:declared_inductive Σ.1 ind md body)
  (count:context_assumptions md.(ind_params)=md.(ind_npars))
  (local:wf_local (Σ.1,md.(ind_universes)) (smash_context [] md.(ind_params))):
- nested_parameter_instance (Σ:=(Σ.1,md.(ind_universes))) (mkInd name 0) (abstract_ind_instance md)
+ nested_parameter_instance (Σ:=(Σ.1,md.(ind_universes))) ind (abstract_ind_instance md)
    (smash_context [] md.(ind_params)) (map tRel(firstn nrec(List.rev(seq 0 md.(ind_npars))))).
 Proof.
- assert(first:∑ body, declared_inductive Σ.1 (mkInd name 0) md body).
- { destruct declared_any as [minductive nth].
-   destruct(nth_error(ind_bodies md) 0)as [b|] eqn:e.
-   - exists b. split;[cbn;rw -named;exact minductive|exact e].
-   - exfalso. apply nth_error_None in e.
-     assert(none:nth_error(ind_bodies md)(inductive_ind ind)=None) by (apply nth_error_None;lia).
-     congruence. }
- destruct first as [body declared].
- pose proof(declared_inductive_wf_ext_wk Σ.1 md name wfΣ (proj1 declared))as wk.
+ pose proof(declared_inductive_wf_ext_wk Σ.1 md ind.(inductive_mind) wfΣ (proj1 declared))as wk.
  pose proof(onParams(on_declared_inductive (Σ:=Σ.1) (wfΣ:=wfΣ) declared).1)as wfparams.
  assert(identity:(ind_params md)@[abstract_ind_instance md]=ind_params md).
  { exact(abstract_typed_context_identity (Σ.1,md.(ind_universes)) _ wk wfparams). }
@@ -1624,6 +1618,24 @@ Proof.
      pose proof(PCUICContextSelfInstantiation.self_instantiation_subslet_lift (Σ:=(Σ.1,md.(ind_universes))) (wfΣ:=wfΣ) wfΔ base)as lifted.
      rw (closed_ctx_lift _ _ _ closedS) in lifted.
      rw -List.map_rev. exact lifted.
+Qed.
+
+Lemma nested_formal_parameter_instance name md ind other nrec
+ (declared_any:declared_inductive Σ.1 ind md other)(named:ind.(inductive_mind)=name)
+ (count:context_assumptions md.(ind_params)=md.(ind_npars))
+ (local:wf_local (Σ.1,md.(ind_universes)) (smash_context [] md.(ind_params))):
+ nested_parameter_instance (Σ:=(Σ.1,md.(ind_universes))) (mkInd name 0) (abstract_ind_instance md)
+   (smash_context [] md.(ind_params)) (map tRel(firstn nrec(List.rev(seq 0 md.(ind_npars))))).
+Proof.
+ assert(first:∑ body, declared_inductive Σ.1 (mkInd name 0) md body).
+ { destruct declared_any as [minductive nth].
+   destruct(nth_error(ind_bodies md) 0)as [b|] eqn:e.
+   - exists b. split;[cbn;rw -named;exact minductive|exact e].
+   - exfalso. apply nth_error_None in e.
+     assert(none:nth_error(ind_bodies md)(inductive_ind ind)=None) by (apply nth_error_None;lia).
+     congruence. }
+ destruct first as [body declared].
+ exact(nested_formal_parameter_instance_at md _ body nrec declared count local).
 Qed.
 
 Lemma nested_original_typed_abstraction_reflect name md body cd raw marker nrec output T

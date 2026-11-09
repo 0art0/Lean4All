@@ -268,6 +268,22 @@ Let reader := declaration_staged_reader formed injectivity normalization compari
 Let view := template_environment_positivity_view (staged_environment_view formed staged translated).
 Let variables := firstn md.(ind_npars_rec) (List.rev (seq 0 md.(ind_npars))).
 
+(** Every member of the staged block receives the formal parameter
+    instance, which the lift-aware parameter comparison needs. *)
+Lemma declaration_signature_member_instances
+ (local:wf_local stagedΣ (smash_context [] md.(ind_params))) :
+ forall j, j < #|md.(ind_bodies)| ->
+ nested_parameter_instance (Σ:=stagedΣ) (mkInd kn j) (abstract_ind_instance md)
+   (smash_context [] md.(ind_params)) (map tRel variables).
+Proof.
+ intros j hj. destruct (nth_error md.(ind_bodies) j) as [b|] eqn:e;
+   [|apply nth_error_None in e; lia].
+ assert(declared:declared_inductive stagedΣ.1 (mkInd kn j) (arities_decl md) (arities_body b)).
+ { split; [left; reflexivity|cbn; rw nth_error_map e; reflexivity]. }
+ exact(TemplateNestedPositivitySoundness.nested_formal_parameter_instance_at (Σ:=stagedΣ) formed
+   (arities_decl md) (mkInd kn j) (arities_body b) md.(ind_npars_rec) declared count local).
+Qed.
+
 Lemma declaration_signature_constructor_sound i cd T
  (typed:typing stagedΣ [] cd.(cstr_type) T)
  (shape:nested_constructor_shape kn md i cd)
@@ -288,9 +304,10 @@ Proof.
  rw /app_context app_nil_r in source_typed.
  pose proof(nested_formal_prefix_typed _ md.(ind_npars_rec)(typing_wf_local source_typed))as parameters.
  rw smash_context_length /= count in parameters.
- destruct(declaration_uniform_execution_reflect formed injectivity comparison view run reader
+ destruct(declaration_uniform_execution_reflect formed injectivity normalization comparison view run reader
    (mkInd kn i)(mkInd kn i)(abstract_ind_instance md)#|md.(ind_bodies)|md.(ind_npars_rec)
-   _ variables _ _ output source_typed parameters computed)as[certificate].
+   _ variables _ _ output source_typed
+   (declaration_signature_member_instances (typing_wf_local source_typed)) computed)as[certificate].
  apply sq. exists (it_mkProd_or_LetIn cd.(cstr_args) s (cstr_concl kn md i cd)),
    (it_sort_of_prod cd.(cstr_args) s). split.
  - constructor. exact shape.
@@ -317,7 +334,8 @@ Proof.
  rw smash_context_length /= count in parameters.
  destruct(declaration_uniform_total formed injectivity normalization comparison view run reader
    (mkInd kn i)(mkInd kn i)(abstract_ind_instance md)#|md.(ind_bodies)|md.(ind_npars_rec)
-   _ _ _ (map tRel variables) source_typed parameters)as[result computed].
+   _ _ _ (map tRel variables) source_typed parameters
+   (declaration_signature_member_instances (typing_wf_local source_typed)))as[result computed].
  exists(match result with Some _=>true|None=>false end).
  eapply hasdef_bind;[|apply hasdef_ret].
  rw map_map in computed. exact computed.
@@ -351,7 +369,8 @@ Proof.
  rw (nested_constructor_formal_parameters _ _ _ count) in certificate.
  refine (declaration_uniform_abstraction_complete formed injectivity normalization comparison view run reader
    (mkInd kn i) (mkInd kn i) (abstract_ind_instance md) #|md.(ind_bodies)| md.(ind_npars_rec)
-   _ _ _ _ None certificate source_typed parameters _ eq_refl).
+   _ _ _ _ None certificate source_typed parameters
+   (declaration_signature_member_instances (typing_wf_local source_typed)) _ eq_refl).
  rw map_map. exact computed.
 Qed.
 End SignatureConstructors.
@@ -541,7 +560,8 @@ Theorem template_nested_positivity_ordinary_complete {cf:checker_flags} {gc:Guar
 Proof.
  intros Σ wfΣ hretroW kernel kn md wfAr fresh declarations translated rawmd i raws cds instance bodycount inputs result conditions execution.
  pose proof (wf_uniform_production _ wfAr) as formed.
- destruct (kernel_injectivity kernel _ wfAr) as [hInj], (kernel_comparison kernel _ wfAr) as [hComparison].
+ destruct (kernel_injectivity kernel _ wfAr) as [hInj], (kernel_comparison kernel _ wfAr) as [hComparison],
+   (kernel_normalization kernel _ wfAr) as [hNorm].
  pose (staged := stage_arities declarations kn (trans_mutual_signature md)).
  pose proof (stage_arities_translation Σ declarations kn md translated) as pending.
  assert (freshb : direct_freshb kn declarations = true).
@@ -566,6 +586,6 @@ Proof.
      [exact formed|apply extends_add_global_decl|exact reduction]. }
  eapply hasdef_bind.
  - exact (template_nested_typed_exhaustive_ordinary_constructor_complete formed hInj
-     (comparison_neutral_injectivity hComparison) view (nested_positivity_environment_of Σ.1) kn md i _ _ typed positive).
+     (comparison_neutral_injectivity hComparison) hNorm view (nested_positivity_environment_of Σ.1) kn md i _ _ typed positive).
  - exact (ih tail).
 Qed.

@@ -113,7 +113,6 @@ theories/TemplateDirectConstructorCheck.v
 theories/TemplateDirectConversionModel.v
 theories/TemplateDirectArityCheck.v
 theories/TemplateDirectInductive.v
-theories/TemplateDirectSpineCompleteness.v
 theories/TemplateDirectEnvCheckCompleteness.v
 theories/TemplateStagedConstructorCheckCompleteness.v
 theories/TemplateDirectDeclarationCheckCompleteness.v
@@ -135,8 +134,6 @@ theories/TemplateDirectDeclarationTests.v
 theories/TemplateDirectArityTests.v
 theories/TemplateDirectCheckTests.v
 theories/TemplateStagedTests.v
-theories/TemplateDirectCheckRecursiveRun.v
-theories/TemplateDirectCheckRecursiveCofixRun.v
 theories/TemplateDirectInductiveTests.v
 theories/TemplateDirectProjectionFieldTests.v
 theories/TemplateConversionSplitTests.v
