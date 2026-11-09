@@ -24,6 +24,8 @@ From Partial Require Import Util Partial PFix.
 From Equations.Prop Require Import DepElim.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
+From MetaRocq.PCUIC Require PCUICAnnotatedTypingUnique PCUICConversionChain.
+From MetaRocq.PCUIC.Conversion Require PCUICChainCollapse.
 Import TemplateConversionSimulations.TemplateConversionSpine
   TemplateConversionSimulations.TemplateConversionSyntactic
   TemplateConversionAgreements.TemplateConversionRecordTelescope.
@@ -34,13 +36,17 @@ Section Record.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
   {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
+ (hComparison : PCUICNormalComparisonInduction.DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
 Local Abbreviation universes := (template_universes Σ).
 Local Abbreviation under := (returns_under declarations universes (sound_request (Σ := Σ) (declarations := declarations))).
 
 Lemma untyped_convertible_refl Γ a : untyped_convertible (Σ := Σ) Γ a a.
-Proof. intros A B left _ _. exact (sq (cumul_Refl typing Σ _ Conv _ _ left)). Qed.
+Proof.
+ intros A B _ _ _ A' B' left right. apply sq. exists a, a.
+ split; [|split]; [exact (cumul_Refl typing Σ _ Conv _ _ left)|exact (cumul_Refl typing Σ _ Conv _ _ right)|reflexivity].
+Qed.
 
 Lemma all2_untyped_refl Γ args : All2 (untyped_convertible (Σ := Σ) Γ) args args.
 Proof. induction args; constructor; [apply untyped_convertible_refl|assumption]. Qed.
@@ -94,7 +100,8 @@ Proof.
    pose proof (types := typing_subst_congr_list2 hwbase hwΔ (cumul_ctx_pb_refl hwΔ) hsub hT).
    cbn [subst0 subst] in types.
    destruct (cumul_typing wfΣ _ _ _ _ _ types) as [leftType rightType].
-   destruct (u _ _ t0 t1 (inl (sd; types))) as [converted].
+   destruct (untyped_convertible_conversion wfΣ hInj hHeads hNorm hComparison u t0 t1
+     (PCUICConversionChain.chain_cons (sd; types) (PCUICConversionChain.chain_nil _ _ _))) as [converted].
    pose proof (retyped := type_Conv _ _ _ _ _ _ t1 leftType (cumul_Sym typing Σ _ Conv _ _ _ types)).
    assert (extended : conv_subslet2 (Σ := Σ) Γ (i :: σ) (i0 :: σ') (Δ ,, vass na sd T) (Δ ,, vass na sd T))
      by (econstructor; [exact hsub|exact t0|exact t1|exact converted]).
@@ -111,9 +118,10 @@ Qed.
     specification's [cumul_η_record] through the telescope walk; otherwise it
     compares the two neutrals. *)
 Lemma trans_prod_inv t na A B : trans t = Ast.tProd na A B ->
- ∑ sa sb C D, (t = tProd na sa sb C D) × (trans C = A) × (trans D = B).
+ ∑ sa sb C D, (strip_up t = tProd na sa sb C D) × (trans C = A) × (trans D = B).
 Proof.
- destruct t; cbn; try discriminate.
+ induction t; cbn; try discriminate.
+ - exact IHt.
  - intros [= -> <- <-]. do 4 eexists. exact (eq_refl, (eq_refl, eq_refl)).
  - destruct (trans t3); discriminate.
  - destruct args; discriminate.
@@ -124,12 +132,11 @@ Qed.
 (** The product case of the default head is proved later, once the eta
     expansion lemmas are available; here it is a hypothesis. *)
 Definition product_default_hook Γ' t' u' : Prop :=
- forall Γ t u X Y X0 A0 s na sa sb C D,
+ forall Γ t u X Y s na sa sb C D,
    Γ' = trans_local Γ -> t' = trans t -> u' = trans u ->
    Ast.isLambda t' || Ast.isLambda u' = false ->
    typing Σ Γ t X -> typing Σ Γ u Y -> comparable_types (Σ := Σ) Γ X Y ->
-   typing Σ Γ t X0 -> typing Σ Γ X0 (tSort s) ->
-   cumulSpec0 typing Σ Γ Conv X0 A0 (tSort s) -> A0 = tProd na sa sb C D ->
+   typing Σ Γ t (tProd na sa sb C D) -> typing Σ Γ (tProd na sa sb C D) (tSort s) ->
    under (Untyped.conv (Ast.Env.vass na (trans C) :: trans_local Γ)
      (Ast.mkApps (Ast.lift 1 0 (trans t)) [Ast.tRel 0]) (Ast.mkApps (Ast.lift 1 0 (trans u)) [Ast.tRel 0])) (Some true) ->
    ∥ cumulSpec0 typing Σ Γ Conv t u X ∥.
@@ -143,6 +150,20 @@ Lemma match_not_product {R : Type} (A' : Ast.term) (P : aname -> Ast.term -> Ast
  (match A' with Ast.tProd na A0 B => P na A0 B | _ => Q end) = Q.
 Proof. intro h. destruct A'; try reflexivity. exfalso. eapply h. reflexivity. Qed.
 
+Lemma surface_core_strip_up t : source_surface_core t = strip_up t.
+Proof. induction t; cbn; try reflexivity; exact IHt. Qed.
+
+(** A type and the type it lifts, read through its lifts, are chain related. *)
+Lemma chain_strip_up Γ A s0 : typing Σ Γ A (tSort s0) ->
+ ∑ s, typing Σ Γ (strip_up A) (tSort s) × PCUICConversionChain.Chain Σ Γ A (strip_up A).
+Proof.
+ induction A in s0 |- *; intros h; cbn [strip_up];
+   try (exists s0; exact (h, PCUICConversionChain.chain_nil _ _ _)).
+ destruct (PCUICConversionBoundary.inversion_tUp h) as [hA [w l]].
+ destruct (IHA _ hA) as [s1 [h1 ch]].
+ exists s1. exact (h1, PCUICConversionChain.chain_lower hA w l ch).
+Qed.
+
 Lemma default_head_sound Γ' t' u' r (productSound : product_default_hook Γ' t' u')
  (lambda : Ast.isLambda t' || Ast.isLambda u' = false) :
  under (Untyped.head_default declarations Γ' t' u') r -> comparison_sound (Σ := Σ) Γ' t' u' r.
@@ -150,9 +171,9 @@ Proof.
  intros execution same Γ t u eΓ et eu X Y left right comparable. subst r.
  specialize (productSound Γ t u X Y). subst Γ' t' u'.
  assert (viaNeutral : under (Untyped.neutral (trans_local Γ) (trans t) (trans u)) (Some true) ->
-   ∥ cumulSpec0 typing Σ Γ Conv t u X ∥).
+   TemplateConversionSimulations.TemplateConversionJoin.template_erased_join Σ Γ Γ t u).
  { intro ex. apply under_neutral_true in ex. cbn [sound_request] in ex.
-   exact (ex eq_refl Γ t u eq_refl eq_refl eq_refl X Y left right). }
+   exact (heterogeneous_join wfΣ (ex eq_refl Γ t u eq_refl eq_refl eq_refl)). }
  unfold Untyped.head_default in execution.
  apply under_bind_inv in execution as [[_ absurd]|[A [inferred rest]]]; [discriminate absurd|].
  apply under_infer in inferred. cbn [sound_request] in inferred. destruct inferred as [_ inferred].
@@ -167,9 +188,13 @@ Proof.
  destruct (template_product_cases (trans A0)) as [(na & A0' & B' & eProd)|notProd].
  { (* a product: both sides are eta expanded *)
    rewrite eProd in continued'. cbv beta iota in continued'.
-   destruct (trans_prod_inv _ _ _ _ eProd) as (sa & sb & C & D & -> & <- & _).
-   exact (productSound X0 _ s na sa sb C D eq_refl eq_refl eq_refl lambda left right comparable typedX0 sortedX0 convX0
-     eq_refl continued'). }
+   destruct (trans_prod_inv _ _ _ _ eProd) as (sa & sb & C & D & eS & <- & _).
+   destruct (cumul_typing wfΣ _ _ _ _ _ convX0) as [_ sortedA0].
+   destruct (chain_strip_up _ _ _ sortedA0) as [sP [sortedP chP]]. rewrite eS in sortedP, chP.
+   pose proof (atP := PCUICChainCollapse.chain_retype wfΣ
+     (PCUICConversionChain.chain_cons (s; convX0) chP) typedX0).
+   destruct (productSound sP na sa sb C D eq_refl eq_refl eq_refl lambda left right comparable atP sortedP
+     continued') as [c]. exact (conversion_join wfΣ c). }
  rewrite (match_not_product (trans A0) _ _ notProd) in continued'.
  unfold Untyped.record_projections_of in continued'.
  destruct (AstUtils.decompose_app (trans A0)) as [head rawargs] eqn:dec.
@@ -180,27 +205,29 @@ Proof.
  rename continued' into continued.
  (* the left side's type is the inductive [ind] *)
  destruct (cumul_typing wfΣ _ _ _ _ _ convX0) as [_ sortedA0].
- destruct (template_trans_inductive_inv wfΣ hInj sortedA0 dec) as [args [-> eargs]].
- pose proof (ht := type_Conv _ _ _ _ _ _ typedX0 sortedA0 convX0).
+ destruct (template_trans_inductive_inv wfΣ hInj hNorm sortedA0 dec) as [args [ecore eargs]].
+ rewrite surface_core_strip_up in ecore.
+ destruct (chain_strip_up _ _ _ sortedA0) as [sI [sortedI chI]]. rewrite ecore in sortedI, chI.
+ pose proof (chX0 := PCUICConversionChain.chain_cons (s; convX0) chI).
+ pose proof (ht := PCUICChainCollapse.chain_retype wfΣ chX0 typedX0).
  assert (closed : is_closed_context Γ) by exact (wf_local_closed_context (typing_wf_local left)).
- pose proof (toX := ComputationalSoundness.typing_types_comparison wfΣ typedX0 left sortedX0).
+ pose proof (toX := PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _ left typedX0).
  assert (hu : typing Σ Γ u (tInd ind ui args)).
- { destruct comparable as [[s' types]|(s0 & s0' & -> & ->)].
-   - destruct (cumul_typing wfΣ _ _ _ _ _ types) as [sortedX' _].
-     pose proof (xx0 := conversion_retype wfΣ (cumul_Sym typing Σ _ Conv _ _ _ toX) sortedX').
-     destruct (cumul_typing wfΣ _ _ _ _ _ xx0) as [_ sortedX0'].
-     pose proof (x0a := conversion_retype wfΣ convX0 sortedX0').
-     eapply type_Conv; [exact right|exact (cumul_typing wfΣ _ _ _ _ _ x0a).2|].
-     eapply cumul_Trans; [exact closed|exact (cumul_Sym typing Σ _ Conv _ _ _ types)|].
-     eapply cumul_Trans; [exact closed|exact xx0|exact x0a].
-   - destruct (cumul_typing wfΣ _ _ _ _ _ toX) as [_ sortedS].
-     destruct (property1_ind_left hInj Γ Conv ind ui args (tSort s0) s s s
-       ltac:(apply C.dn_whnf_ind) ltac:(apply C.dn_whnf_sort) sortedA0 sortedS
-       ltac:(eapply cumul_Trans; [exact closed|exact (cumul_Sym typing Σ _ Conv _ _ _ convX0)|exact toX]))
-       as (? & ? & ? & ? & [absurd _]).
+ { destruct comparable as [ch|(s0 & s0' & -> & ->)].
+   - pose proof (uX0 := PCUICChainCollapse.chain_retype wfΣ
+       (PCUICConversionChain.chain_trans (PCUICConversionChain.chain_sym ch) toX) right).
+     exact (PCUICChainCollapse.chain_retype wfΣ chX0 uX0).
+   - exfalso.
+     pose proof (ch := PCUICConversionChain.chain_trans (PCUICConversionChain.chain_sym chX0)
+       (PCUICConversionChain.chain_sym toX)).
+     pose proof (c := PCUICChainCollapse.chain_core_collapse wfΣ hNorm hInj sortedI
+       ltac:(apply C.dn_whnf_ind) ltac:(apply C.dn_whnf_sort) eq_refl eq_refl eq_refl ch).
+     destruct (property1_ind_left hInj Γ Conv ind ui args (tSort s0) sI sI sI
+       ltac:(apply C.dn_whnf_ind) ltac:(apply C.dn_whnf_sort) sortedI
+       (cumul_typing wfΣ _ _ _ _ _ c).2 c) as (? & ? & ? & ? & [absurd _]).
      discriminate absurd. }
  (* the declaration behind the Template data *)
- destruct (inversion_tInd (wfΣ := wfΣ) sortedA0) as [mdecl [idecl [_ [declared _]]]].
+ destruct (inversion_tInd (wfΣ := wfΣ) sortedI) as [mdecl [idecl [_ [declared _]]]].
  pose proof (lookup := declared_minductive_to_gen (wfΣ := wfΣ) (proj1 declared)).
  destruct (template_inductive_translated _ _ ind mdecl idecl translated lookup (proj2 declared))
    as [rmd' [rid' [[block one] found']]].
@@ -227,6 +254,6 @@ Proof.
    ltac:(rewrite subst_telescope_empty; exact walkU) (All2_app _ _ _ _ _ _ _ (all2_untyped_refl Γ args) pairs)) as [walk].
  rewrite subst_telescope_empty in walk.
  destruct (record_eta_conversion_walk (sq wfΣ) hd heta (sq ht) (sq hu) (sq walk)) as [done].
- exact (sq (conversion_retype wfΣ done left)).
+ exact (conversion_join wfΣ (conversion_retype wfΣ done left)).
 Qed.
 End Record.

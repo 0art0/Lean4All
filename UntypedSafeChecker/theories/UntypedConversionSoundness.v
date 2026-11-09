@@ -20,7 +20,7 @@ From Equations.Prop Require Import DepElim.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 From MetaRocq.PCUIC Require PCUICConversionChain.
 From MetaRocq.PCUIC.Conversion Require PCUICNormalSound PCUICNormalComparisonInduction.
-From MetaRocq.SafeChecker Require TemplateConversionVerdicts.
+From MetaRocq.SafeChecker Require TemplateConversionVerdicts TemplateConversionSplitNeutrals.
 From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 Import TemplateConversionSimulations.TemplateConversionSpine.
 Set Default Goal Selector "!".
@@ -75,10 +75,25 @@ Definition comparison_sound Γ' t' u' (r : option bool) : Prop :=
     [template_heterogeneous_conversion]: a rigid head fixes the type, so no
     assumption on the operands' types is needed. The arguments of an
     application are compared under [comparison_sound]; their types are
-    convertible by injectivity of products once the heads are. *)
+    convertible by injectivity of products once the heads are. The property
+    is stated below the lifts, which [trans] erases: a lifted neutral and its
+    unlifted core have different types. *)
 Definition neutral_sound Γ' t' u' (r : option bool) : Prop :=
  r = Some true -> forall Γ t u, Γ' = trans_local Γ -> t' = trans t -> u' = trans u ->
- template_heterogeneous_conversion Σ Γ t u.
+ template_heterogeneous_conversion Σ Γ (strip_up t) (strip_up u).
+
+(** A heterogeneous conversion below the lifts is a join of the lifted terms. *)
+Lemma heterogeneous_join {Γ t u} :
+ template_heterogeneous_conversion Σ Γ (strip_up t) (strip_up u) ->
+ TemplateConversionSimulations.TemplateConversionJoin.template_erased_join Σ Γ Γ t u.
+Proof.
+ intro h.
+ enough (j : TemplateConversionSimulations.TemplateConversionJoin.template_erased_join Σ Γ Γ t (strip_up u))
+   by exact (TemplateConversionSplitNeutrals.TemplateConversionPartialSoundness.join_strip_up_right wfΣ u j).
+ induction t; cbn [strip_up] in h |- *;
+   try (intros A B left right; destruct (h A B left right) as [c]; exact (conversion_join c A B left right)).
+ exact (TemplateConversionSplitNeutrals.TemplateConversionPartialSoundness.join_up_left wfΣ (IHt h)).
+Qed.
 
 (** Weak head normalisation is only asked of terms whose type's sort is not
     [SProp]: the proof check comes first. *)
