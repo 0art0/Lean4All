@@ -5,10 +5,16 @@
     ([LeanAdmissible.lean_admissible], a property of the input alone),
     the read-back of the environment the checker returns
     ([LeanBack.back_lean]) is the normal form of the input
-    ([LeanNorm.norm_lean]).
+    ([LeanNorm.norm_lean]), up to eta at the bodies of the constants
+    checked by the Cumul fallback (notes 69, 74): the checked environment
+    is related to a [Σv] by [env_body_rel eta_rel], and the read-back of
+    [Σv] is the normal form of the input.
 
-    The proof: the checker returns [kernel_env_view raw]
-    ([run_template_nested_kernel_environment_view], R1).  [raw] is what a run
+    The proof: the checker returns an environment related to
+    [kernel_env_view raw] by [kernel_env_rel]
+    ([run_template_nested_kernel_environment_view], R1), which is that
+    view up to eta at fallback constant bodies
+    ([TemplateKernelEtaView.kernel_env_rel_view]); [Σv] is the view.  [raw] is what a run
     of the translation pushes ([LeanTranslateRun.run_import]: each
     declaration of the input at sort mask 0 and at every mask at which it
     is referred to, once, with its translated terms up to relevances and
@@ -40,7 +46,7 @@ From MetaRocq.SafeChecker Require Import TemplateGuardSpecification TemplateDire
   TemplateKernelView TemplateKernelViewErase TemplateStagedEnvironment TemplateDirectConversionModel
   TemplateDirectCheckHeads TemplateDirectCheckSpines TemplateDirectCheckCasts TemplateConversion
   TemplateIndCheck TemplateDirectBlockConstructors TemplateDirectArityCheck TemplateDirectInductiveCheck
-  TemplateStagedDirectCheck TemplateDirectDeclarationCheck.
+  TemplateStagedDirectCheck TemplateDirectDeclarationCheck TemplateKernelEtaView.
 From MetaRocq.Template Require Ast.
 From MetaRocq.PCUIC Require PCUICPrimitiveFree.
 From MetaRocq.SafeChecker Require TemplateExportSupport.
@@ -570,8 +576,8 @@ Proof.
     unfold LeanReadback.Pres. rewrite HNn. exact hpp.
 Qed.
 
-(** (R2). *)
-Theorem lean_roundtrip_of_view f raw Σt :
+(** The read-back of the view of a Lean import. *)
+Lemma lean_roundtrip_of_view f raw Σt :
   lean_admissible f = true -> import_lean f ↦ ImportOk raw ->
   (Σt = kernel_env_view raw /\ kernel_env_ok raw) ->
   back_lean f Σt = Some (norm_lean f).
@@ -635,12 +641,23 @@ Proof.
     now exists dv.
 Qed.
 
+(** (R2). *)
+Theorem lean_roundtrip_of_rel f raw Σt :
+  lean_admissible f = true -> import_lean f ↦ ImportOk raw ->
+  (kernel_env_rel raw Σt /\ kernel_env_ok raw) ->
+  exists Σv, env_body_rel eta_rel Σv Σt /\ back_lean f Σv = Some (norm_lean f).
+Proof.
+  intros hadm himp [rel ok]. exists (kernel_env_view raw).
+  split; [exact (kernel_env_rel_view raw Σt rel)|].
+  exact (lean_roundtrip_of_view f raw _ hadm himp (conj eq_refl ok)).
+Qed.
+
 Theorem lean_roundtrip_proved {tgc : TemplateGuardChecker} sprop f raw Σt :
   lean_admissible f = true -> import_lean f ↦ ImportOk raw ->
   run_template_nested_kernel_environment sprop raw ↦ Some Σt ->
-  back_lean f Σt = Some (norm_lean f).
+  exists Σv, env_body_rel eta_rel Σv Σt /\ back_lean f Σv = Some (norm_lean f).
 Proof.
-  intros; eapply lean_roundtrip_of_view; eauto using run_template_nested_kernel_environment_view.
+  intros; eapply lean_roundtrip_of_rel; eauto using run_template_nested_kernel_environment_view.
 Qed.
 
 (** The checked environment of a Lean import is exportable: it is the
@@ -651,19 +668,19 @@ Qed.
     [TemplateExportSupport.wf_trans_global_env_supported_noprim]. *)
 Lemma lean_exportable_of_view {gc : GuardChecker} f raw Σt :
   import_lean f ↦ ImportOk raw ->
-  (Σt = kernel_env_view raw /\ kernel_env_ok raw) ->
+  (kernel_env_rel raw Σt /\ kernel_env_ok raw) ->
   ∥ ∑ (cf : checker_flags) (Σ : global_env), wf Σ * (trans_global_env Σ = Some Σt) ∥ ->
   ExportJsonEnv.exportable_env Σt = true.
 Proof.
   intros himp hcheck hsound.
   pose proof (LeanTranslateRun.import_lean_ok_retro f raw himp) as hretro.
-  destruct hcheck as [eΣt _].
+  destruct hcheck as [(_ & eΣt & _) _].
   destruct hsound as [[cf [Σ [wfΣ tr]]]].
   apply (TemplateExportSupport.wf_trans_global_env_supported_noprim Σ Σt wfΣ); [|exact tr].
   apply PCUICPrimitiveFree.no_primitive_types_retro_spec.
   assert (e : Σ.(PCUICEnvironment.retroknowledge) = raw.(Ast.Env.retroknowledge)).
-  { subst Σt. unfold trans_global_env in tr. destruct trans_global_decls; cbn in tr; [|discriminate].
-    injection tr; intros; assumption. }
+  { rewrite <- eΣt. unfold trans_global_env in tr. destruct trans_global_decls; cbn in tr; [|discriminate].
+    injection tr; intros; subst Σt; reflexivity. }
   rewrite e. exact hretro.
 Qed.
 
