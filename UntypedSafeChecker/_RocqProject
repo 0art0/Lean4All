@@ -23,6 +23,7 @@ theories/UntypedHeadCompleteness.v
 theories/UntypedRecordCompleteness.v
 theories/UntypedNeutralCompleteness.v
 theories/UntypedFixCompleteness.v
+theories/UntypedCaseBranchChain.v
 theories/UntypedCaseCompleteness.v
 theories/UntypedGlobalCompleteness.v
 theories/UntypedConversionTests.v

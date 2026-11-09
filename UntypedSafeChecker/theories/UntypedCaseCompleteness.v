@@ -36,11 +36,14 @@ From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConvers
 From MetaRocq.Template Require Ast AstUtils.
 From Partial Require Import Util Partial PFix.
 From Equations.Prop Require Import DepElim.
+From MetaRocq.UntypedSafeChecker Require UntypedCaseBranchChain.
+From MetaRocq.SafeChecker Require PCUICNestedPositivityNormalizationOrder.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 
 Set Default Goal Selector "!".
 
 Module C := TypingCertificates.
+Local Abbreviation nf_core_size := PCUICNestedPositivityNormalizationOrder.nf_core_size.
 
 (** ** Lifted cases *)
 
@@ -173,8 +176,8 @@ Proof.
   - econstructor. eassumption.
   - econstructor; [eassumption| |eassumption].
     exact (untyped_graph_ind declarations universes sound_request
-      (untyped_step_sound (untyped_obligations wfΣ hInj hNorm translated
-        (untyped_local_sound wfΣ hInj hHeads hNorm hComparison translated) (untyped_case_sound wfΣ hInj hHeads translated)))
+      (untyped_step_sound (untyped_obligations wfΣ hInj hHeads hNorm hComparison translated
+        (untyped_local_sound wfΣ hInj hHeads hNorm hComparison translated) (untyped_case_sound wfΣ hInj hHeads hNorm hComparison translated)))
       _ _ ltac:(eassumption)).
 Qed.
 
@@ -246,34 +249,34 @@ Record case_certs (Γ : context) (bound : nat) (ci : case_info) (p : predicate t
   cc_mdecl : mutual_inductive_body;
   cc_idecl : one_inductive_body;
   cc_declared : declared_inductive Σ ci.(ci_ind) cc_mdecl cc_idecl;
-  cc_args : All (fun x => ∑ A nA s m, C.deep_normal Σ Γ x m A nA s × nf_size m < bound)
+  cc_args : All (fun x => ∑ A nA s m, C.deep_normal Σ Γ x m A nA s × nf_core_size m < bound)
     (p.(pparams) ++ p.(pindices));
-  cc_scrutinee : ∑ A nA s m, C.deep_normal Σ Γ c m A nA s × nf_size m < bound;
+  cc_scrutinee : ∑ A nA s m, C.deep_normal Σ Γ c m A nA s × nf_core_size m < bound;
   cc_return : ∑ nret, C.deep_type Σ (Γ ,,, case_predicate_context ci.(ci_ind) cc_mdecl cc_idecl p)
-    p.(preturn) nret p.(psort) × nf_size nret < bound;
+    p.(preturn) nret p.(psort) × nf_core_size nret < bound;
   cc_branches : All2i (fun k cdecl br =>
     let cbty := case_branch_type ci.(ci_ind) cc_mdecl cc_idecl p br (case_predicate_term ci cc_mdecl cc_idecl p) k cdecl in
-    ∑ nb nty s, C.deep_normal Σ (Γ ,,, cbty.1) br.(bbody) nb cbty.2 nty s × nf_size nb < bound)
+    ∑ nb nty s, C.deep_normal Σ (Γ ,,, cbty.1) br.(bbody) nb cbty.2 nty s × nf_core_size nb < bound)
     0 cc_idecl.(ind_ctors) brs }.
 
 Lemma branch_certificates j (cert : C.certified_derivation Σ j) : forall Γ ci mdecl idecl p k ctors brs nbs,
   j = C.nj_branches Γ ci mdecl idecl p k ctors brs nbs ->
   All2i (fun k cdecl br =>
     let cbty := case_branch_type ci.(ci_ind) mdecl idecl p br (case_predicate_term ci mdecl idecl p) k cdecl in
-    ∑ nb nty s, C.deep_normal Σ (Γ ,,, cbty.1) br.(bbody) nb cbty.2 nty s × nf_size nb < nf_size nbs) k ctors brs.
+    ∑ nb nty s, C.deep_normal Σ (Γ ,,, cbty.1) br.(bbody) nb cbty.2 nty s × nf_core_size nb < nf_core_size nbs) k ctors brs.
 Proof.
   induction cert; intros Γ0 ci0 mdecl0 idecl0 p0 k0 ctors0 brs0 nbs0 shape; try discriminate shape.
   - injection shape as <- <- <- <- <- <- <- <- <-. constructor.
   - injection shape as <- <- <- <- <- <- <- <- <-. cbn zeta in *. constructor.
-    + do 3 eexists. split; [eassumption|cbn [nf_size]; lia].
+    + do 3 eexists. split; [eassumption|cbn [nf_core_size]; lia].
     + match goal with ih : forall _ _ _ _ _ _ _ _ _, C.nj_branches _ _ _ _ _ _ _ _ _ = _ -> _ |- _ =>
         pose proof (rest := ih _ _ _ _ _ _ _ _ _ eq_refl) end.
       eapply All2i_impl; [exact rest|]. intros i x y (nb' & nty' & s' & c' & lt).
-      exists nb', nty', s'. split; [exact c'|cbn [nf_size]; lia].
+      exists nb', nty', s'. split; [exact c'|cbn [nf_core_size]; lia].
 Qed.
 
 Lemma case_certificates j (cert : C.certified_derivation Σ j) : forall Γ ci p c brs n T S,
-  j = C.nj_neutral Γ (tCase ci p c brs) n T S -> case_certs Γ (nf_size n) ci p c brs.
+  j = C.nj_neutral Γ (tCase ci p c brs) n T S -> case_certs Γ (nf_core_size n) ci p c brs.
 Proof.
   induction cert; intros Γ0 ci0 p0 cc0 brs0 n0 T0 S0 shape; try discriminate shape.
   - (* relevant *)
@@ -296,14 +299,14 @@ Proof.
       (deep_type_whnf_to_type Σ _ _ _ _ (C.dn_whnf_ind _ _ _ _ _) certI)).
     pose proof (typedI' := type_Ind Σ _ _ _ _ _ _ (typing_wf_local typedC) declared consistent ind_inst).
     assert (relevantI : Sort.is_sprop sI = false).
-    { rewrite (sort_sprop_agree wfΣ hInj _ _ _ _ typedI typedI'). exact (relevant_ind_sort _ declared relevant). }
+    { rewrite (sort_sprop_agree wfΣ hInj hNorm _ _ _ _ typedI typedI'). exact (relevant_ind_sort _ declared relevant). }
     assert (valueC : C.deep_normal Σ Γ c nc (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))) nI sI).
     { unfold C.deep_normal.
       eapply C.dn_normal_red with (t' := c) (A' := tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))).
       - eapply C.dn_red_type; [exact typedI|apply C.dn_red_refl|apply C.dn_whnf_ind|exact (cumul_Refl _ _ _ _ _ _ typedI)].
       - eapply C.dn_red_term; [exact typedI|exact typedC|apply C.dn_red_refl| |exact (cumul_Refl _ _ _ _ _ _ typedC)].
         exact (C.dn_whnf_ne _ _ _ (normal_derivation_neutral_whne wfΣ certC)).
-      - eapply C.dn_normal_neutral; [exact typedC|exact certI|exact I| |exact certC|exact certTc|exact eqbI|exact (normal_sort_eqb_sym _ _ _ sortsI)].
+      - eapply C.dn_normal_neutral; [exact typedC|exact certI|exact I| |exact certC|exact certTc|exact (normal_form_eqb_el _ _ _ _ _ eqbI ltac:(exact (normal_sort_eqb_sym _ _ _ sortsI)))|exact (normal_sort_eqb_relevance _ _ _ ltac:(exact (normal_sort_eqb_sym _ _ _ sortsI)))].
         intros i u args md' id' e decl. injection e as <- <- <-.
         destruct (declared_inductive_inj (declared_inductive_to_gen (wfΣ := wfΣ) decl)
           (declared_inductive_to_gen (wfΣ := wfΣ) declared)) as [<- <-].
@@ -311,11 +314,11 @@ Proof.
       - exact relevantI. }
     refine {| cc_mdecl := mdecl; cc_idecl := idecl; cc_declared := declared |}.
     + eapply All_impl; [exact (args_certificates _ certArgs _ _ _ _ eq_refl)|].
-      intros x (A & nA & s & m & c' & lt). exists A, nA, s, m. split; [exact c'|cbn [nf_size]; lia].
-    + exists (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))), nI, sI, nc. split; [exact valueC|cbn [nf_size]; lia].
-    + exists nret. split; [exact certRet|cbn [nf_size]; lia].
+      intros x (A & nA & s & m & c' & lt). exists A, nA, s, m. split; [exact c'|cbn [nf_core_size]; lia].
+    + exists (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))), nI, sI, nc. split; [exact valueC|cbn [nf_core_size]; lia].
+    + exists nret. split; [exact certRet|cbn [nf_core_size]; lia].
     + eapply All2i_impl; [exact (branch_certificates _ certBrs _ _ _ _ _ _ _ _ _ eq_refl)|].
-      cbn zeta. intros i x0 y0 (nb & nty & s' & c' & lt). exists nb, nty, s'. split; [exact c'|cbn [nf_size]; lia].
+      cbn zeta. intros i x0 y0 (nb & nty & s' & c' & lt). exists nb, nty, s'. split; [exact c'|cbn [nf_core_size]; lia].
   - (* irrelevant, one constructor *)
     injection shape as <- <- <- <- <- <- <- <-.
     match goal with h : case_side_conditions _ _ _ _ _ _ _ _ _ _ _ |- _ => rename h into side end.
@@ -326,12 +329,12 @@ Proof.
     pose proof side as side0. destruct side0 as [_ _ _ _ _ _ _ _ _ _ _ sortEq]. subst ps.
     refine {| cc_mdecl := d.(C.ic_mdecl); cc_idecl := d.(C.ic_idecl); cc_declared := d.(C.ic_declared) |}.
     + eapply All_impl; [exact (args_certificates _ certArgs _ _ _ _ eq_refl)|].
-      intros x (A & nA & s & m & c' & lt). exists A, nA, s, m. split; [exact c'|cbn [nf_size]; lia].
-    + exists (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))), nI, sSProp, nc. split; [exact certC|cbn [nf_size]; lia].
-    + exists nret. split; [exact certRet|cbn [nf_size]; lia].
+      intros x (A & nA & s & m & c' & lt). exists A, nA, s, m. split; [exact c'|cbn [nf_core_size]; lia].
+    + exists (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))), nI, sSProp, nc. split; [exact certC|cbn [nf_core_size]; lia].
+    + exists nret. split; [exact certRet|cbn [nf_core_size]; lia].
     + rewrite d.(C.ic_one_constructor), d.(C.ic_one_branch).
       eapply All2i_impl; [exact (branch_certificates _ certBrs _ _ _ _ _ _ _ _ _ eq_refl)|].
-      cbn zeta. intros i x0 y0 (nb & nty & s' & c' & lt). exists nb, nty, s'. split; [exact c'|cbn [nf_size]; lia].
+      cbn zeta. intros i x0 y0 (nb & nty & s' & c' & lt). exists nb, nty, s'. split; [exact c'|cbn [nf_core_size]; lia].
   - (* irrelevant, no constructor *)
     injection shape as <- <- <- <- <- <- <- <-.
     match goal with h : case_side_conditions _ _ _ _ _ _ _ _ _ _ _ |- _ => rename h into side end.
@@ -343,12 +346,16 @@ Proof.
     pose proof side as side0. destruct side0 as [_ _ _ _ _ _ _ _ _ _ _ sortEq]. subst ps.
     refine {| cc_mdecl := mdecl; cc_idecl := idecl; cc_declared := declared |}.
     + eapply All_impl; [exact (args_certificates _ certArgs _ _ _ _ eq_refl)|].
-      intros x (A & nA & s & m & c' & lt). exists A, nA, s, m. split; [exact c'|cbn [nf_size]; lia].
-    + exists (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))), nI, sSProp, nc. split; [exact certC|cbn [nf_size]; lia].
-    + exists nret. split; [exact certRet|cbn [nf_size]; lia].
+      intros x (A & nA & s & m & c' & lt). exists A, nA, s, m. split; [exact c'|cbn [nf_core_size]; lia].
+    + exists (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))), nI, sSProp, nc. split; [exact certC|cbn [nf_core_size]; lia].
+    + exists nret. split; [exact certRet|cbn [nf_core_size]; lia].
     + rewrite noctors. constructor.
   - (* fixpoint spine *)
     injection shape as _ split _ _ _. refute_fix_spine.
+  - (* lowered type *)
+    injection shape as <- -> <- <- <-.
+    match goal with ih : forall _ _ _ _ _ _ _ _, C.nj_neutral _ _ _ _ _ = _ -> _ |- _ =>
+      exact (ih _ _ _ _ _ _ _ _ eq_refl) end.
   - (* type reduction *)
     injection shape as <- -> <- <- <-.
     match goal with ih : forall _ _ _ _ _ _ _ _, C.nj_neutral _ _ _ _ _ = _ -> _ |- _ =>
@@ -360,7 +367,7 @@ Qed.
 Lemma type_certificate_strengthening_ctx Γ Δ Ξ A s m s' :
   wf_local Σ (Γ ,,, Δ ,,, lift_context #|Δ| 0 Ξ) -> typing Σ (Γ ,,, Ξ) A (tSort s) ->
   C.deep_type Σ (Γ ,,, Δ ,,, lift_context #|Δ| 0 Ξ) (lift #|Δ| #|Ξ| A) m s' ->
-  ∑ m' nA, C.deep_normal Σ (Γ ,,, Ξ) A m' (tSort s) nA (Sort.super s) × nf_size m' = nf_size m.
+  ∑ m' nA, C.deep_normal Σ (Γ ,,, Ξ) A m' (tSort s) nA (Sort.super s) × nf_core_size m' = nf_core_size m.
 Proof.
   intros wfExtended typedA lifted.
   pose proof (sortA := type_Sort _ _ _ (typing_wf_local typedA) (typing_wf_sort wfΣ typedA)).
@@ -377,7 +384,7 @@ Proof.
   pose proof (agree := typesBelow _ (Nat.lt_succ_diag_r _) _ _ _ _ _ _ _ _
     (normal_ctx_bridge_refl wfExtended) ra' lifted (cumul_Refl _ _ _ _ _ _ typedLift)).
   exists n, nA. split; [exact certa|].
-  rewrite <- (nf_size_rename (lift_renaming #|Δ| #|Ξ|) n). exact (normal_form_eqb_size _ _ _ agree).
+  rewrite <- (nf_core_size_rename (lift_renaming #|Δ| #|Ξ|) n). exact (normal_form_eqb_size _ _ _ agree).
 Qed.
 
 (** ** Walking a telescope with a lifted completeness premise
@@ -387,14 +394,14 @@ Qed.
     agreement of two neutral cases provides it; each pair is brought back by
     strengthening. *)
 Lemma telescope_walk bound
- (ih : forall child, task_size child < bound -> @task_progress cf gc Σ declarations child) Γ Δ0
+ (ih : forall child, task_size child < bound -> @task_progress cf gc gcc Σ declarations child) Γ Δ0
  (wfExt : wf_local Σ (Γ ,,, Δ0)) Ξ :
  forall Δ σ σ' xs ys,
  wf_local Σ (Γ ,,, Δ ,,, List.rev Ξ) ->
  conv_subslet2 (Σ := Σ) Γ σ σ' Δ Δ ->
  ctx_inst (typing Σ) Γ xs (subst_telescope σ 0 Ξ) ->
  ctx_inst (typing Σ) Γ ys (subst_telescope σ' 0 Ξ) ->
- All (fun x => ∑ A nA s m, C.deep_normal Σ Γ x m A nA s × nf_size m < bound) xs ->
+ All (fun x => ∑ A nA s m, C.deep_normal Σ Γ x m A nA s × nf_core_size m < bound) xs ->
  exists answer, exec (Untyped.all_conv (trans_local Γ) (map trans xs) (map trans ys)) (Some answer) /\
    (All2 (fun x y => ∑ A, cumulSpec0 typing Σ (Γ ,,, Δ0) Conv (lift0 #|Δ0| x) (lift0 #|Δ0| y) A) xs ys -> answer = true).
 Proof.
@@ -440,14 +447,13 @@ Proof.
    depelim certs. match goal with h : ∑ _ _ _ _, _ |- _ => destruct h as (A & nA & s & m & cert & lt) end.
    pose proof (typedA := C.deep_normal_soundness Σ _ _ _ _ _ _ cert).
    pose proof (sortedA := C.deep_type_has_type Σ _ _ _ _ (C.deep_normal_boundary Σ _ _ _ _ _ _ cert)).
-   pose proof (typesA := ComputationalSoundness.typing_types_comparison wfΣ typedA tx sortedA).
-   pose proof (closed := wf_local_closed_context (wfΣ := wfΣ) (typing_wf_local tx)).
-   pose proof (types' := conversion_retype wfΣ types (cumul_typing wfΣ _ _ _ _ _ typesA).2).
-   pose proof (typesAll := cumul_Trans _ _ _ _ _ _ _ _ closed typesA types').
+   pose proof (chA := PCUICConversionChain.chain_trans (PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _ typedA tx)
+     (PCUICConversionChain.chain_cons (_; types) (PCUICConversionChain.chain_nil _ _ _))).
    destruct (ih (utask_values Γ x y A (subst0 σ' T) s sd m nA cert) lt typedA ty sortedA rightType
-     (inl (s; typesAll))) as [answer [graphC correct]].
+     (inl chA)) as [answer [graphC correct]].
    destruct answer.
-   + destruct (proj1 correct eq_refl) as [convA].
+   + destruct (TemplateConversionVerdicts.TemplateConversionErasureCoherence.template_erased_join_conversion
+       wfΣ hInj hHeads hNorm hComparison (proj1 correct eq_refl) typedA ty chA) as [convA].
      pose proof (convT := conversion_retype wfΣ convA tx).
      assert (extended : conv_subslet2 (Σ := Σ) Γ (x :: σ) (y :: σ') (Δ ,, vass na sd T) (Δ ,, vass na sd T))
        by (econstructor; [exact hsub|exact tx|exact ty|exact convT]).
@@ -462,10 +468,10 @@ Proof.
        eapply graph_bind; [exact (exec_conv _ _ _ _ graphC)|]. constructor. }
      intro walk. depelim walk.
      match goal with h : ∑ _, cumulSpec0 _ _ _ _ _ _ _ |- _ => destruct h as [A1 convLifted] end.
-     pose proof (tyA := type_Conv _ _ _ _ _ _ ty sortedA (cumul_Sym typing Σ _ Conv _ _ _ typesAll)).
+     pose proof (tyA := PCUICChainCollapse.chain_retype wfΣ (PCUICConversionChain.chain_sym chA) ty).
      pose proof (unlifted := conversion_strengthening0 wfΣ hInj hNorm hComparison Γ Δ0 x y A s _ wfExt typedA tyA
        sortedA convLifted).
-     discriminate (proj2 correct (sq unlifted)).
+     discriminate (proj2 correct (inl (conversion_join wfΣ unlifted))).
 Qed.
 
 (** ** Branches *)
@@ -508,12 +514,51 @@ Proof.
   symmetry. exact (lift_case_predicate_context k hd wfp).
 Qed.
 
+
+Lemma branch_types_chain Γ ci md id p p' c c' brs brs' T U k cd br br'
+ (hd : declared_constructor Σ (ci.(ci_ind), k) md id cd)
+ (ht : typing Σ Γ (tCase ci p c brs) T) (hu : typing Σ Γ (tCase ci p' c' brs') U)
+ (cacheP : eq_context_upto_names p.(pcontext) (ind_predicate_context ci.(ci_ind) md id))
+ (cacheP' : eq_context_upto_names p'.(pcontext) (ind_predicate_context ci.(ci_ind) md id))
+ (hret : typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p) p.(preturn) (tSort p.(psort)))
+ (hret' : typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p') p'.(preturn) (tSort p'.(psort)))
+ (instances : cmp_universe_instance (compare_universe Σ Conv) p.(puinst) p'.(puinst))
+ (walk : cumul_ctx_inst (typed_cumul (Σ := Σ)) Γ (p.(pparams) ++ p.(pindices)) (p'.(pparams) ++ p'.(pindices))
+   (List.rev (ind_telescope md id p.(puinst))))
+ (retChain : PCUICConversionChain.Chain Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p) p.(preturn) p'.(preturn))
+ (cache : eq_context_upto_names br.(bcontext) (cstr_branch_context ci.(ci_ind) md cd))
+ (cache' : eq_context_upto_names br'.(bcontext) (cstr_branch_context ci.(ci_ind) md cd))
+ (wL : wf_local Σ (Γ ,,, case_branch_context ci.(ci_ind) md p (forget_types br.(bcontext)) cd))
+ (wR : wf_local Σ (Γ ,,, case_branch_context ci.(ci_ind) md p' (forget_types br'.(bcontext)) cd))
+ (sortL : typing Σ (Γ ,,, case_branch_context ci.(ci_ind) md p (forget_types br.(bcontext)) cd)
+   (case_branch_type ci.(ci_ind) md id p br (case_motive (case_predicate_context ci.(ci_ind) md id p) p) k cd).2
+   (tSort p.(psort)))
+ (sortR : typing Σ (Γ ,,, case_branch_context ci.(ci_ind) md p' (forget_types br'.(bcontext)) cd)
+   (case_branch_type ci.(ci_ind) md id p' br' (case_motive (case_predicate_context ci.(ci_ind) md id p') p') k cd).2
+   (tSort p'.(psort)))
+ (ccb : conv_ctx Σ (Γ ,,, case_branch_context ci.(ci_ind) md p (forget_types br.(bcontext)) cd)
+   (Γ ,,, case_branch_context ci.(ci_ind) md p' (forget_types br'.(bcontext)) cd)) :
+ ∥ PCUICConversionChain.Chain Σ (Γ ,,, case_branch_context ci.(ci_ind) md p (forget_types br.(bcontext)) cd)
+   (case_branch_type ci.(ci_ind) md id p br (case_motive (case_predicate_context ci.(ci_ind) md id p) p) k cd).2
+   (case_branch_type ci.(ci_ind) md id p' br' (case_motive (case_predicate_context ci.(ci_ind) md id p') p') k cd).2 ∥.
+Proof.
+ pose proof (wptelL := weakening_wf_local_eq (wfΣ := wfΣ) (Γ' := case_predicate_context ci.(ci_ind) md id p)
+   (typing_wf_local hret) wL (eq_sym (case_branch_length (p := p) cache))).
+ pose proof (wptelR := weakening_wf_local_eq (wfΣ := wfΣ) (Γ' := case_predicate_context ci.(ci_ind) md id p')
+   (typing_wf_local hret') wR (eq_sym (case_branch_length (p := p') cache'))).
+ destruct (case_branch_spine_params (sq wfΣ) (sq hInj) (sq hHeads) (sq hNorm) wfΣ instances hd (sq ht) (sq hu) (sq walk) (sq cache) (sq cache')
+   (sq wL) (sq wR) (sq wptelL) (sq wptelR) (sq sortL) (sq sortR)) as [[ccp hsub]].
+ destruct (case_predicate_length (sq wfΣ) (proj1 hd) (sq ht)) as [elenL].
+ destruct (case_predicate_length (sq wfΣ) (proj1 hd) (sq hu)) as [elenR].
+ exact (sq (UntypedCaseBranchChain.case_branch_type_params_chain wfΣ (eq_trans elenR (eq_sym elenL)) hd cacheP cacheP' cache wL
+   (conv_ctx_cumul_ctx ccb) ccp hret hret' retChain sortL sortR hsub)).
+Qed.
+
 Lemma branches_walk bound
- (ih : forall child, task_size child < bound -> @task_progress cf gc Σ declarations child)
+ (ih : forall child, task_size child < bound -> @task_progress cf gc gcc Σ declarations child)
  Γ Δ (wfExtended : wf_local Σ (Γ ,,, Δ)) ci md id p p' c c' brsAll brsAll' T U rmd rid
  (declared : declared_inductive Σ ci.(ci_ind) md id)
  (ht : typing Σ Γ (tCase ci p c brsAll) T) (hu : typing Σ Γ (tCase ci p' c' brsAll') U)
- (esort : compare_sort Σ Conv p.(psort) p'.(psort))
  (block : trans_minductive_body ci.(ci_ind).(inductive_mind) md = Some rmd)
  (one : trans_one_ind_body ci.(ci_ind).(inductive_mind) #|md.(ind_bodies)| #|md.(ind_params)|
    (Instance.of_level_instance (abstract_instance md.(ind_universes))) id = Some rid)
@@ -526,8 +571,7 @@ Lemma branches_walk bound
  (instances : cmp_universe_instance (compare_universe Σ Conv) p.(puinst) p'.(puinst))
  (walk : cumul_ctx_inst (typed_cumul (Σ := Σ)) Γ (p.(pparams) ++ p.(pindices)) (p'.(pparams) ++ p'.(pindices))
    (List.rev (ind_telescope md id p.(puinst))))
- (retConv : cumulSpec0 typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p) Conv p.(preturn) p'.(preturn)
-   (tSort p.(psort)))
+ (retChain : PCUICConversionChain.Chain Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p) p.(preturn) p'.(preturn))
  (hwΓ : wf_local Σ Γ) :
  let ptm := case_motive (case_predicate_context ci.(ci_ind) md id p) p in
  let ptm' := case_motive (case_predicate_context ci.(ci_ind) md id p') p' in
@@ -546,7 +590,7 @@ Lemma branches_walk bound
  Forall2 wf_branch ctors brs ->
  All2i (fun i cdecl br =>
    let cbty := case_branch_type ci.(ci_ind) md id pL br ptmL i cdecl in
-   ∑ nb nty s, C.deep_normal Σ (Γ ,,, Δ ,,, cbty.1) br.(bbody) nb cbty.2 nty s × nf_size nb < bound)
+   ∑ nb nty s, C.deep_normal Σ (Γ ,,, Δ ,,, cbty.1) br.(bbody) nb cbty.2 nty s × nf_core_size nb < bound)
    k ctors (map (lift_branch #|Δ|) brs) ->
  exists answer,
    exec (Untyped.case_branches (trans_local Γ) ci rmd rid (template_erased_predicate p) k
@@ -567,7 +611,7 @@ Proof.
      change (∑ nb nty s, C.deep_normal Σ
        (Γ ,,, Δ ,,, (case_branch_type ci.(ci_ind) md id pL (lift_branch #|Δ| br) ptmL k cd).1)
        (lift_branch #|Δ| br).(bbody) nb (case_branch_type ci.(ci_ind) md id pL (lift_branch #|Δ| br) ptmL k cd).2 nty s
-       × nf_size nb < bound) in h;
+       × nf_core_size nb < bound) in h;
      destruct h as (nb & nty & sB & certLifted & lt) end.
    unfold ptmL, pL in certLifted.
    pose proof (nthK := nth 0 cd eq_refl). rewrite Nat.add_0_r in nthK.
@@ -588,8 +632,8 @@ Proof.
    rewrite (case_branch_context_eq cache), (case_branch_context_eq cache') in contexts.
    pose proof (hbodyRL := context_conversion_typing (wfΣ := wfΣ) contexts hwL hbodyR).
    pose proof (sortRL := context_conversion_typing (wfΣ := wfΣ) contexts hwL sortR).
-   destruct (branch_types_conv wfΣ hInj hHeads Γ ci md id p p' c c' brsAll brsAll' T U k cd br y hd ht hu esort cacheP cacheP'
-     hret hret' instances walk retConv cache cache' wL wR ltac:(rewrite (case_branch_context_eq cache); exact sortL)
+   destruct (branch_types_chain Γ ci md id p p' c c' brsAll brsAll' T U k cd br y hd ht hu cacheP cacheP'
+     hret hret' instances walk retChain cache cache' wL wR ltac:(rewrite (case_branch_context_eq cache); exact sortL)
      ltac:(rewrite (case_branch_context_eq cache'); exact sortR) ccb) as [types].
    rewrite (case_branch_context_eq cache) in types.
    (* the certificate of the left body, strengthened under the branch context *)
@@ -616,7 +660,7 @@ Proof.
    { unfold trans_local, app_context. symmetry. apply map_app. }
    rewrite ectx.
    destruct (ih (utask_values (Γ ,,, inst_case_branch_context p br) br.(bbody) y.(bbody) _ _ p.(psort) p'.(psort) m' nA cert)
-     ltac:(cbn [task_size]; lia) hbodyL hbodyRL sortL sortRL (inl (p.(psort); types))) as [b [graphC correct]].
+     ltac:(cbn [task_size]; lia) hbodyL hbodyRL sortL sortRL (inl types)) as [b [graphC correct]].
    destruct b.
    + destruct (ih' _ (fun i cd' e => ltac:(rewrite Nat.add_succ_comm; exact (nth (S i) cd' e))) hR wfbrs certs)
        as [answer [graph complete]].
@@ -632,11 +676,11 @@ Proof.
      cbn [lift_branch map_branch_k bcontext] in names'. unfold Datatypes.id in names'.
      rewrite <- (All2_length names') in convLifted.
      rewrite <- (case_branch_context_length (ind := ci.(ci_ind)) (mdecl := md) (p := p) wfb), (case_branch_context_eq cache) in convLifted.
-     pose proof (hbodyRL' := type_Conv _ _ _ _ _ _ hbodyRL sortL (cumul_Sym typing Σ _ Conv _ _ _ types)).
+     pose proof (hbodyRL' := PCUICChainCollapse.chain_retype wfΣ (PCUICConversionChain.chain_sym types) hbodyRL).
      rewrite (case_branch_context_eq cache) in wfLifted.
      pose proof (unlifted := conversion_strengthening wfΣ hInj hNorm hComparison Γ Δ _ _ _ _ _ _ wfLifted
        hbodyL hbodyRL' sortL convLifted).
-     discriminate (proj2 correct (sq unlifted)).
+     discriminate (proj2 correct (inl (conversion_join wfΣ unlifted))).
 Qed.
 
 (** ** Two case heads *)
@@ -644,8 +688,8 @@ Qed.
 Lemma args_strengthen bound Γ Δ xs :
   wf_local Σ (Γ ,,, Δ) ->
   All (fun x => ∑ A, typing Σ Γ x A) xs ->
-  All (fun x => ∑ A nA s m, C.deep_normal Σ (Γ ,,, Δ) x m A nA s × nf_size m < bound) (map (lift0 #|Δ|) xs) ->
-  All (fun x => ∑ A nA s m, C.deep_normal Σ Γ x m A nA s × nf_size m < bound) xs.
+  All (fun x => ∑ A nA s m, C.deep_normal Σ (Γ ,,, Δ) x m A nA s × nf_core_size m < bound) (map (lift0 #|Δ|) xs) ->
+  All (fun x => ∑ A nA s m, C.deep_normal Σ Γ x m A nA s × nf_core_size m < bound) xs.
 Proof.
   intros wfExtended typed certs. apply All_map_inv in certs.
   induction xs as [|x xs ih]; [constructor|].
@@ -657,18 +701,19 @@ Proof.
   exists A, nA, sA, m'. split; [exact cert'|lia].
 Qed.
 
-Lemma case_heads_complete bound (ih : forall child, task_size child < bound -> @task_progress cf gc Σ declarations child)
+Lemma case_heads_complete_plain bound (ih : forall child, task_size child < bound -> @task_progress cf gc gcc Σ declarations child)
   Γ Δ (wfExtended : wf_local Σ (Γ ,,, Δ)) ci p c brs Y TX TY :
-  typing Σ Γ (tCase ci p c brs) TX -> typing Σ Γ Y TY -> C.whnf Σ Γ Y ->
+  typing Σ Γ (tCase ci p c brs) TX -> typing Σ Γ Y TY -> C.whnf Σ Γ Y -> PCUICErasureNormalDeterminism.not_up Y ->
   case_certs (Γ ,,, Δ) bound ci (lift_predicate #|Δ| p) (lift0 #|Δ| c) (map (lift_branch #|Δ|) brs) ->
   exists answer,
     exec (Untyped.neutral_step declarations universes (trans_local Γ) (trans (tCase ci p c brs)) (trans Y)) (Some answer) /\
     (declarative_neutral_agree Σ (Γ ,,, Δ) (tCase ci (lift_predicate #|Δ| p) (lift0 #|Δ| c) (map (lift_branch #|Δ|) brs))
        (lift0 #|Δ| Y) -> answer = true).
 Proof.
-  intros typedX typedY normalY certs.
+  intros typedX typedY normalY nuY certs.
+  assert (eY0 : strip_up Y = Y) by (clear - nuY; destruct Y; first [contradiction|reflexivity]).
   pose proof (plainY := whnf_trans_plain _ _ _ typedY normalY).
-  unfold Untyped.neutral_step. destruct (template_partial_shortcut _ _); cbv beta iota.
+  unfold Untyped.neutral_step. destruct (template_partial_shortcut _ _ && Untyped.untyped_stuck _ && Untyped.untyped_stuck _); cbv beta iota.
   { exists true. split; [apply returns_ret|reflexivity]. }
   change (trans (tCase ci p c brs)) with (T.tCase ci (template_erased_predicate p) (trans c) (map template_erased_branch brs)).
   destruct (trans Y) eqn:eY; cbv beta iota.
@@ -677,7 +722,8 @@ Proof.
     intro agree; destruct (declarative_neutral_case_left agree) as (pA & cA & brsA & typs & indices & md0 & id0 & e & _);
     destruct (lift_case_inv _ _ _ _ _ _ e) as (pB & cB & brsB & -> & _); cbn in eY; discriminate eY).
   match type of eY with _ = T.tCase ?a ?b ?c ?d => rename a into ci'; rename b into pY; rename c into cY; rename d into brsY end.
-  destruct (trans_case_inv _ _ _ _ _ eY) as (p1 & c1 & brs1 & -> & -> & -> & ->).
+  destruct (trans_case_inv _ _ _ _ _ eY) as (p1 & c1 & brs1 & eS & -> & -> & ->).
+  rewrite eY0 in eS. subst Y.
   destruct (eqb_spec ci ci') as [<-|neq]; cbv beta iota.
   2:{ exists false. split; [unfold Untyped.pure; apply returns_ret|].
       intro agree. destruct (declarative_neutral_case_left agree) as (pA & cA & brsA & typs & indices & md0 & id0 & e & _).
@@ -724,10 +770,10 @@ Proof.
       (p.(pparams) ++ p.(pindices)) (p1.(pparams) ++ p1.(pindices)) ×
     (∑ A, cumulSpec0 typing Σ (Γ ,,, Δ) Conv (lift0 #|Δ| c) (lift0 #|Δ| c1) A) ×
     eq_context_upto_names p.(pcontext) p1.(pcontext) ×
-    compare_sort Σ Conv p.(psort) p1.(psort) ×
-    cumulSpec0 typing Σ (Γ ,,, Δ ,,, lift_context #|Δ| 0 (case_predicate_context ci.(ci_ind) md id p)) Conv
+    relevance_of_sort p.(psort) = relevance_of_sort p1.(psort) ×
+    PCUICConversionChain.Chain Σ (Γ ,,, Δ ,,, lift_context #|Δ| 0 (case_predicate_context ci.(ci_ind) md id p))
       (lift #|Δ| #|case_predicate_context ci.(ci_ind) md id p| p.(preturn))
-      (lift #|Δ| #|case_predicate_context ci.(ci_ind) md id p| p1.(preturn)) (tSort p.(psort)) ×
+      (lift #|Δ| #|case_predicate_context ci.(ci_ind) md id p| p1.(preturn)) ×
     (∑ typs, cumul_branches (fun Γ0 t u A => cumulSpec0 typing Σ Γ0 Conv t u A) (Γ ,,, Δ) (lift_predicate #|Δ| p)
       (map (lift_branch #|Δ|) brs) (map (lift_branch #|Δ|) brs1) typs)).
   { intro agree.
@@ -782,14 +828,14 @@ Proof.
         eapply graph_bind; [exact execI|]. cbv beta iota. unfold Untyped.pure. apply returns_ret. }
       intro agree. destruct (agreeInv agree) as [_ [pairs _]]. discriminate (completeW pairs). }
   pose proof (pairs := all_conv_sound _ _ _ execW).
-  destruct (untyped_telescope_walk wfΣ Γ (List.rev (ind_telescope md id p.(puinst))) [] [] [] _ _ hw'
+  destruct (untyped_telescope_walk wfΣ hInj hHeads hNorm hComparison Γ (List.rev (ind_telescope md id p.(puinst))) [] [] [] _ _ hw'
     (conv_subslet2_nil Γ) ltac:(rewrite subst_telescope_empty; exact ind_inst)
     ltac:(rewrite subst_telescope_empty; exact walkR) pairs) as [walk].
   rewrite subst_telescope_empty in walk.
   (* the scrutinees *)
-  destruct (inductive_nodes_conversion wfΣ Γ _ _ _ _ _ _ _ instance pairs sortedC sortedC') as [types].
+  destruct (inductive_nodes_conversion wfΣ hInj hHeads hNorm hComparison Γ _ _ _ _ _ _ _ instance pairs sortedC sortedC') as [types].
   destruct (ih (utask_values Γ c c1 _ _ sc sc' mc' nAc certC) ltac:(cbn [task_size]; lia) hc hc' sortedC sortedC'
-    (inl (sc; types))) as [b [graphC correctC]].
+    (inl (PCUICConversionChain.chain_cons (_; types) (PCUICConversionChain.chain_nil _ _ _)))) as [b [graphC correctC]].
   destruct b.
   2:{ exists false. split.
       { unfold Untyped.and_then. eapply graph_bind; [exact execP|]. cbv beta iota.
@@ -798,8 +844,7 @@ Proof.
       intro agree. destruct (agreeInv agree) as [_ [_ [[A1 convC] _]]].
       pose proof (hc1 := type_Conv _ _ _ _ _ _ hc' sortedC (cumul_Sym typing Σ _ Conv _ _ _ types)).
       pose proof (unlifted := conversion_strengthening0 wfΣ hInj hNorm hComparison Γ Δ c c1 _ sc _ wfExtended hc hc1 sortedC convC).
-      discriminate (proj2 correctC (sq unlifted)). }
-  destruct (proj1 correctC eq_refl) as [scrutinees].
+      discriminate (proj2 correctC (inl (conversion_join wfΣ unlifted))). }
   (* the predicate contexts *)
   destruct (Untyped.context_relevances (map decl_name p.(pcontext)) (map decl_name p1.(pcontext))) eqn:rel; cbv beta iota.
   2:{ exists false. split.
@@ -827,21 +872,15 @@ Proof.
         eapply graph_bind; [exact execI|]. cbv beta iota.
         eapply graph_bind; [exact (exec_conv _ _ _ _ graphC)|]. cbv beta iota.
         eapply graph_bind; [exact (exec_conv _ _ _ _ graphR)|]. cbv beta iota. unfold Untyped.pure. apply returns_ret. }
-      intro agree. destruct (agreeInv agree) as [_ [_ [_ [_ [esort [ret _]]]]]].
-      pose proof (hretL' := type_Conv _ _ _ _ _ _ hretL sortP
-        (cumul_Sort _ _ _ _ _ _ wfpctx (typing_wf_sort wfΣ hretL) (typing_wf_sort wfΣ hret) (compare_sort_sym' esort))).
-      pose proof (unlifted := conversion_strengthening wfΣ hInj hNorm hComparison Γ Δ _ _ _ _ _ _ wfLift hret hretL' sortP ret).
-      discriminate (proj2 correctR (sq unlifted)). }
-  destruct (proj1 correctR eq_refl) as [retConv].
-  destruct (cumul_typing wfΣ _ _ _ _ _ retConv) as [_ hretL0].
-  destruct (annotated_typing_boundary (wfΣ := wfΣ) hret) as [rs sortedL].
-  destruct (annotated_typing_boundary (wfΣ := wfΣ) hretL) as [rs' sortedR].
-  pose proof (sorts := property1_sort hInj _ Conv _ _ rs rs' rs ltac:(apply C.dn_whnf_sort) ltac:(apply C.dn_whnf_sort)
-    sortedL sortedR (ComputationalSoundness.typing_types_comparison wfΣ hretL0 hretL sortedL)).
+      intro agree. destruct (agreeInv agree) as [_ [_ [_ [_ [_ [ret _]]]]]].
+      pose proof (unlifted := chain_strengthening wfΣ hInj hNorm hComparison Γ Δ _ _ _ _ _ wfLift hret hretL ret).
+      discriminate (proj2 correctR (inr (_; _; (hret, (hretL, sq unlifted))))). }
+  destruct (TemplateConversionSplitTypes.TemplateConversionTwoContextsShortcuts.erased_join_type_chain
+    wfΣ hInj hHeads hNorm hComparison (proj1 correctR eq_refl) hret hretL) as [chRet].
   (* the branches *)
   destruct hbr as [wfbrs brsty]. destruct hbr' as [wfbrs' brsty'].
-  destruct (branches_walk bound ih Γ Δ wfExtended ci md id p p1 c c1 brs brs1 TX TY rmd' rid' declared typedX typedY sorts
-    block one side side' hret hret' instance walk retConv hwΓ 0 id.(ind_ctors) brs brs1 (fun i cd e => e) brsty brsty' wfbrs cbrs)
+  destruct (branches_walk bound ih Γ Δ wfExtended ci md id p p1 c c1 brs brs1 TX TY rmd' rid' declared typedX typedY
+    block one side side' hret hret' instance walk chRet hwΓ 0 id.(ind_ctors) brs brs1 (fun i cd e => e) brsty brsty' wfbrs cbrs)
     as [bAns [execB completeB]].
   exists bAns. split.
   { unfold Untyped.and_then. eapply graph_bind; [exact execP|]. cbv beta iota.
@@ -850,6 +889,30 @@ Proof.
     eapply graph_bind; [exact (exec_conv _ _ _ _ graphR)|]. cbv beta iota. exact execB. }
   intro agree. destruct (agreeInv agree) as [_ [_ [_ [_ [_ [_ [typs cbranches]]]]]]].
   exact (completeB _ cbranches).
+Qed.
+
+Lemma case_heads_complete bound (ih : forall child, task_size child < bound -> @task_progress cf gc gcc Σ declarations child)
+  Γ Δ (wfExtended : wf_local Σ (Γ ,,, Δ)) ci p c brs Y TX TY :
+  typing Σ Γ (tCase ci p c brs) TX -> typing Σ Γ Y TY -> C.whnf Σ Γ Y ->
+  case_certs (Γ ,,, Δ) bound ci (lift_predicate #|Δ| p) (lift0 #|Δ| c) (map (lift_branch #|Δ|) brs) ->
+  exists answer,
+    exec (Untyped.neutral_step declarations universes (trans_local Γ) (trans (tCase ci p c brs)) (trans Y)) (Some answer) /\
+    (declarative_neutral_agree Σ (Γ ,,, Δ) (tCase ci (lift_predicate #|Δ| p) (lift0 #|Δ| c) (map (lift_branch #|Δ|) brs))
+       (lift0 #|Δ| Y) -> answer = true).
+Proof.
+  intros typedX typedY normalY certs.
+  assert (upY : (∑ s0 s0' N, Y = tUp s0 s0' N) + PCUICErasureNormalDeterminism.not_up Y)
+    by (destruct Y; try (right; exact I); left; do 3 eexists; reflexivity).
+  destruct upY as [[s0 [s0' [N ->]]]|nuY].
+  2: exact (case_heads_complete_plain bound ih Γ Δ wfExtended ci p c brs Y TX TY typedX typedY normalY nuY certs).
+  destruct (inversion_tUp typedY) as [typedN _].
+  pose proof (lc := lift_core_whnf Γ _ normalY). cbn in lc. destruct lc as [normalN nuN].
+  destruct (case_heads_complete_plain bound ih Γ Δ wfExtended ci p c brs N TX _ typedX typedN normalN nuN certs)
+    as [answer [run complete]].
+  exists answer. split; [exact run|].
+  intro agree. exfalso.
+  destruct (declarative_neutral_case_left agree) as (pA & cA & brsA & typs & indices & md0 & id0 & e & _).
+  cbn in e. discriminate e.
 Qed.
 
 (** ** The case spine against any whnf *)
@@ -866,16 +929,17 @@ Proof.
 Qed.
 
 (** The [shape_case] obligation. *)
-Lemma case_shape_complete bound (ih : forall child, task_size child < bound -> @task_progress cf gc Σ declarations child)
+Lemma case_shape_complete_plain bound (ih : forall child, task_size child < bound -> @task_progress cf gc gcc Σ declarations child)
   k (IHk : neutral_ih (Σ := Σ) (declarations := declarations) bound k) Γ Δ ci p c brs args Y extra n T S TX TY :
   wf_local Σ (Γ ,,, Δ) ->
   typing Σ Γ (mkApps (tCase ci p c brs) args) TX -> typing Σ Γ Y TY ->
-  C.whne Σ Γ (mkApps (tCase ci p c brs) args) -> C.whnf Σ Γ Y ->
+  C.whne Σ Γ (mkApps (tCase ci p c brs) args) -> C.whnf Σ Γ Y -> PCUICErasureNormalDeterminism.not_up Y ->
   C.deep_neutral Σ (Γ ,,, Δ) (mkApps (lift0 #|Δ| (mkApps (tCase ci p c brs) args)) extra) n T S ->
-  nf_size n <= k -> nf_size n <= bound ->
+  nf_core_size n <= k -> nf_core_size n <= bound ->
   neutral_progress (Σ := Σ) (declarations := declarations) Γ Δ extra (mkApps (tCase ci p c brs) args) Y.
 Proof.
-  intros wfExtended typedX typedY neutralX normalY cert lt small.
+  intros wfExtended typedX typedY neutralX normalY nuY cert lt small.
+  assert (eY0 : strip_up Y = Y) by (clear - nuY; destruct Y; first [contradiction|reflexivity]).
   set (Z := tCase ci p c brs) in *.
   set (X := mkApps Z args) in *.
   pose proof (splitY := spine_mkApps Y). pose proof (nonappW := spine_head Y).
@@ -889,7 +953,7 @@ Proof.
   destruct (head_certificate _ _ _ _ _ _ certSpine eq_refl eq_refl) as (nZ & TZ & SZ & certZ & leZ).
   assert (certsZ : case_certs (Γ ,,, Δ) bound ci (lift_predicate #|Δ| p) (lift0 #|Δ| c) (map (lift_branch #|Δ|) brs)).
   { unfold Z in certZ. rewrite lift_tCase in certZ.
-    refine (case_certs_weaken _ (nf_size nZ) bound _ _ _ _ _ (case_certificates _ certZ _ _ _ _ _ _ _ _ eq_refl)). lia. }
+    refine (case_certs_weaken _ (nf_core_size nZ) bound _ _ _ _ _ (case_certificates _ certZ _ _ _ _ _ _ _ _ eq_refl)). lia. }
   destruct (typing_spine_head _ _ _ _ typedX) as [TZ' typedZ].
   assert (typedY' : typing Σ Γ (mkApps W bargs) TY) by (rewrite splitY; exact typedY).
   destruct (typing_spine_head _ _ _ _ typedY') as [TW typedW].
@@ -924,9 +988,10 @@ Proof.
   assert (caseW : forall pW cW brsW b' bs, trans (mkApps (tCase ci pW cW brsW) (b' :: bs)) =
     T.tApp (trans (tCase ci pW cW brsW)) (map (fun a => trans a.(aa_arg)) (b' :: bs))).
   { intros. rewrite trans_mkApps. reflexivity. }
+  assert (nuZ : PCUICErasureNormalDeterminism.not_up Z) by exact I.
   clearbody X. clearbody Z.
   unfold Untyped.neutral_step.
-  destruct (template_partial_shortcut (trans X) (trans Y)); cbv beta iota.
+  destruct (template_partial_shortcut (trans X) (trans Y) && Untyped.untyped_stuck (trans X) && Untyped.untyped_stuck (trans Y)); cbv beta iota.
   { exists true. split; [constructor|reflexivity]. }
   rewrite erasedX.
   destruct (trans Y) eqn:eY; cbv beta iota.
@@ -947,8 +1012,8 @@ Proof.
     destruct bargs as [|b' bs]; [cbn in len; discriminate len|].
     rewrite <- splitY, caseW in eY.
     injection eY as eHead _. rewrite <- eHead in globalG. discriminate globalG.
-  - destruct (ordinary_application_origin wfΣ hInj typedY eY globalG) as [nonemptyB [headEq argsEq]].
-    rewrite spineY in nonemptyB, headEq, argsEq. cbn in nonemptyB, headEq, argsEq.
+  - destruct (ordinary_application_origin wfΣ hInj hNorm typedY eY globalG) as [nonemptyB [headEq argsEq]].
+    rewrite eY0, spineY in nonemptyB, headEq, argsEq. cbn in nonemptyB, headEq, argsEq.
     subst g ys.
     rewrite (global_heads_none _ _ globalZ globalG).
     destruct (Nat.eqb_spec #|map (fun a => trans a.(aa_arg)) (a :: args)| #|map (fun a => trans a.(aa_arg)) bargs|)
@@ -956,8 +1021,10 @@ Proof.
     + rewrite !length_map in len.
       destruct b.
       * destruct (neutral_answer_sound wfΣ hInj hHeads hNorm hComparison translated Γ Z W
-          (neutral_graph _ _ _ _ execHead) _ _ typedZ typedW) as [headsConv].
-        destruct (spine_walk wfΣ hInj hNorm hComparison bound ih Γ Δ wfExtended (a :: args) bargs Z W _ _ typedX' typedY'
+          (neutral_graph _ _ _ _ execHead) nuZ
+          ltac:(destruct bargs as [|b0 bs0]; [cbn in len; lia|exact (spine_head_not_up wfΣ hInj hNorm _ _ _ _ _ typedY')])
+          _ _ typedZ typedW) as [headsConv].
+        destruct (spine_walk wfΣ hInj hHeads hNorm hComparison bound ih Γ Δ wfExtended (a :: args) bargs Z W _ _ typedX' typedY'
           (All_impl certs (fun x => spine_certificate_weaken _ _ _ x small)) len (_; headsConv))
           as [answer [walk correct]].
         exists answer. split.
@@ -969,6 +1036,21 @@ Proof.
         intro agree. destruct (agreeInv agree) as [_ [heads _]]. discriminate (correctHead heads).
     + exists false. split; [constructor|].
       intro agree. destruct (agreeInv agree) as [len' _]. rewrite !length_map in len. exact (False_ind _ (len len')).
+Qed.
+
+Lemma case_shape_complete bound (ih : forall child, task_size child < bound -> @task_progress cf gc gcc Σ declarations child)
+  k (IHk : neutral_ih (Σ := Σ) (declarations := declarations) bound k) Γ Δ ci p c brs args Y extra n T S TX TY :
+  wf_local Σ (Γ ,,, Δ) ->
+  typing Σ Γ (mkApps (tCase ci p c brs) args) TX -> typing Σ Γ Y TY ->
+  C.whne Σ Γ (mkApps (tCase ci p c brs) args) -> C.whnf Σ Γ Y ->
+  C.deep_neutral Σ (Γ ,,, Δ) (mkApps (lift0 #|Δ| (mkApps (tCase ci p c brs) args)) extra) n T S ->
+  nf_core_size n <= k -> nf_core_size n <= bound ->
+  neutral_progress (Σ := Σ) (declarations := declarations) Γ Δ extra (mkApps (tCase ci p c brs) args) Y.
+Proof.
+  intros wfExtended typedX typedY whneX normalY cert lt small.
+  apply (spine_progress_lift_cases Γ Δ extra (tCase ci p c brs) args Y TY eq_refl typedY normalY).
+  intros Y' TY' typedY' normalY' nuY'.
+  eapply case_shape_complete_plain; eassumption.
 Qed.
 
 (** ** The shape obligations, discharged *)
