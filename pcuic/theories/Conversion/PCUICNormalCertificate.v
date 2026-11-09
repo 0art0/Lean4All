@@ -810,7 +810,7 @@ Inductive certified_derivation : normalization_judgment -> Type :=
     certified_derivation (nj_mfix Γ Ξ (d :: ds)
       (nfCons (nfMfix d.(dname).(binder_relevance) d.(rarg)
         d.(dsort) nty nb) nds))
-(** Explicit universe lifts (see [PCUICLiftDesign]). A lift between equal
+(** Explicit universe lifts (see the design sketch in [pcuic/PCUICLiftDesign.txt]). A lift between equal
     sorts is dropped, two lifts merge, and a lift on a product moves into the
     codomain; otherwise the lift is stuck and its normal form is [nfUp]. A
     lift is never weak-head neutral: it is a type, and its own whnf rules

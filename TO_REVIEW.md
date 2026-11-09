@@ -561,7 +561,7 @@ eliminator spine is stuck only on a stuck argument. Choices to check:
 ### 1.12 Explicit universe lifts (design, 2026-11-02)
 
 Design only, nothing is implemented. Rocq text of every rule:
-`pcuic/theories/PCUICLiftDesign.v` (not in `_RocqProject.in`). Goal: accept
+`pcuic/PCUICLiftDesign.txt` (historical, noncompiling design sketch). Goal: accept
 Rocq's universe cumulativity (`Definition d_simple : Type := nat`) without
 making PCUIC typing implicitly cumulative. Reference: Assaf, "A calculus of
 constructions with explicit subtyping" (TYPES 2014); Tarski universes after
@@ -944,7 +944,7 @@ implementation; please check.
    (`PCUICNormalCertificateRename.v`). `ren_quot_ind` and
    `ren_whne_quot_ind_stuck` take the new premises.
    Open statement gaining a lift case: `deep_type_ctor_agree` (the body of
-   Property1) had no case for two lifts, although `PCUICLiftDesign.v`
+   Property1) had no case for two lifts, although `pcuic/PCUICLiftDesign.txt`
    proposes `dtca_Up`; without it Property1 is refutable on a reflexive
    stuck lift (`tUp s s' A ≡ tUp s s' A` with `A` neutral). Added as the last
    constructor: `dtca_Up s s' t t' A A'`, with `compare_sort Conv s t`,
@@ -3512,7 +3512,9 @@ Chosen: (a). The export and roundtrip files consume `kernel_env_rel`, and
 handle the fallback through the `template_eta_expansion` readback. No other
 statement is weakened.
 
-## 75. The untyped checker's sort branch of `comparable_types` is false at lifts (decided 2026-11-08, port deferred)
+## 75. The untyped checker's sort branch of `comparable_types` is false at lifts (RULED 2026-11-09)
+
+RULED 2026-11-09: go with 75, 76, 77 and 78.
 
 `UntypedConversionSoundness.v` states soundness of an accepted comparison
 under `comparable_types Γ A B`: the types are convertible at a sort, or both
@@ -3537,7 +3539,9 @@ this run only `UntypedRelevance.v` was ported (the section and
 `sort_of_type_compare`, which replaces the removed `typing_types_comparison`);
 the rest of the port is left for a later run.
 
-## 76. The round trips are stated about the view, the checked environment being its eta expansion at fallback constants (decided 2026-11-09)
+## 76. The round trips are stated about the view, the checked environment being its eta expansion at fallback constants (RULED 2026-11-09)
+
+RULED 2026-11-09: go with 75, 76, 77 and 78.
 
 Note 74(a) made the checker return an environment `Σt` related to its input
 `raw` by `kernel_env_rel`: each declaration is the view of the input's
@@ -3581,7 +3585,9 @@ there. A stronger statement directly about `Σt` (read-back of `Σt` equal to
 the normal form) is false in general: the fallback body is an eta expansion,
 and `norm_term` only contracts eta at inductive and constructor heads.
 
-## 77. Induction hypotheses at a recursive argument are annotated by its declared type, lifts included (decided 2026-11-09)
+## 77. Induction hypotheses at a recursive argument are annotated by its declared type, lifts included (RULED 2026-11-09)
+
+RULED 2026-11-09: go with 75, 76, 77 and 78.
 
 The guard checker's `strip_prods` and `def_shape_lk` now read a definition's
 type through the lifts (`strip_up`), so a recursive argument may be declared
@@ -3608,7 +3614,9 @@ with `sf_Tup`, `sf_Xup`, and `sf_stripB` keeps the raw domain `sf_X`;
 gained the `type_Raise` and `type_Lower` cases. The unused
 `strip_prods_decompose` (false at a lift) was removed.
 
-## 78. The untyped checker's neutral shortcut is taken only between stuck terms (decided 2026-11-09)
+## 78. The untyped checker's neutral shortcut is taken only between stuck terms (RULED 2026-11-09)
+
+RULED 2026-11-09: go with 75, 76, 77 and 78.
 
 `Untyped.neutral_step` used to accept any pair that `template_partial_shortcut`
 accepts. With explicit lifts this is unsound as a heterogeneous conversion:
@@ -3624,7 +3632,9 @@ completeness files still have to be re-checked against the new guard.
 `neutral_sound` is stated about `strip_up t` and `strip_up u`, and
 `heterogeneous_join` turns it into the erased join the recursion carries.
 
-## 79. The untyped checker's inference reports a raised elaboration of the term (decided 2026-11-09)
+## 79. The untyped checker's inference reports a raised elaboration of the term (RULED 2026-11-09)
+
+RULED 2026-11-09: go ahead (notes 79, 80 and 81).
 
 The split checker's reader totality now returns an elaborated term `t'` with
 `trans t' = trans t`, typed at some `X` with `Raise Σ Γ X A`, instead of a
@@ -3639,7 +3649,9 @@ type is reached by a chain (`raise_from_ind`). The eta hook therefore
 compares bodies in the checker's context `Γ ,, vass na sa C` and moves the
 comparison to the actual domain with `untyped_convertible_vass_chain`.
 
-## 80. The untyped checker's completeness is stated against erased joins (decided 2026-11-09)
+## 80. The untyped checker's completeness is stated against erased joins (RULED 2026-11-09)
+
+RULED 2026-11-09: go ahead (notes 79, 80 and 81).
 
 The internal invariant of the untyped checker's completeness used to be
 `answer = true <-> ∥conv t u A∥`. With explicit lifts it is false in the
@@ -3659,7 +3671,9 @@ lifted weak head normal form is compared through its core
 (`lift_core`), at its own sort, with a fresh certificate of the same core
 size (`nested_chain_core_size`).
 
-## 81. The neutral shortcut's record exclusion reads the type through its lifts (decided 2026-11-09)
+## 81. The neutral shortcut's record exclusion reads the type through its lifts (RULED 2026-11-09)
+
+RULED 2026-11-09: go ahead (notes 79, 80 and 81).
 
 The neutral case of the untyped checker's completeness (`case_neutral` in
 `UntypedHeadCompleteness.v`, `neutral_case_goal` and `eta_descent` in
