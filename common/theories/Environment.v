@@ -195,13 +195,27 @@ Module Retroknowledge.
        && match x.(retro_quot_mk), y.(retro_quot_mk) with Some x, Some y => x == y | _, _ => true end
        && match x.(retro_eq), y.(retro_eq) with Some x, Some y => x == y | _, _ => true end.
 
+  Local Lemma option_extends_merge {A} `{ReflectEq A} (x y : option A) :
+    (match x, y with Some a, Some b => a == b | _, _ => true end) ->
+    option_extends y (match x with Some a => Some a | None => y end).
+  Proof.
+    destruct x as [a|], y as [b|]; cbn; try (intros _; constructor).
+    intro equal. apply eqb_eq in equal. subst b. constructor.
+  Qed.
+
   Lemma extends_r_merge r1 r2
     : compatible r1 r2 -> extends r2 (merge r1 r2).
   Proof.
-    rw /extends/merge/compatible; destruct r1, r2; cbn; repeat destruct ?; subst.
-    all: repeat case: eqb_spec => //=.
-    all: intros; subst.
-    all: repeat constructor; clear; destruct_head' option; constructor.
+    rw /extends/merge/compatible /is_true !Bool.andb_true_iff.
+    intros [[[[[[h0 h1] h2] h3] h4] h5] h6].
+    repeat split; cbn; first
+      [ exact (option_extends_merge _ _ h0)
+      | exact (option_extends_merge _ _ h1)
+      | exact (option_extends_merge _ _ h2)
+      | exact (option_extends_merge _ _ h3)
+      | exact (option_extends_merge _ _ h4)
+      | exact (option_extends_merge _ _ h5)
+      | exact (option_extends_merge _ _ h6) ].
   Qed.
 
 End Retroknowledge.

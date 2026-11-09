@@ -1259,6 +1259,27 @@ Ltac vm_replace t :=
   let r := eval vm_compute in t in
   let E := fresh "E" in
   assert (E : t = r) by (vm_compute; reflexivity); rw E; clear E.
+(** Keep the lambda-checking continuation abstract when building symbolic
+    runs. Unfolding it inside a large recursive-checker call duplicates that
+    call throughout the bind proof and its subsequent kernel conversions. *)
+Local Lemma direct_lambda_product_exec declarations universes
+    `{backend : template_split_backend declarations universes}
+    Γ na D domain body fallback A nb E B s result :
+  direct_head declarations universes Γ A ↦ Some (Ast.tProd nb E B) ->
+  direct_sort declarations universes Γ domain ↦ Some s ->
+  eqb (relevance_of_sort s) na.(binder_relevance) = true ->
+  infer_template_backend_conversion declarations universes Γ D E ↦ Some true ->
+  body (Ast.Env.vass na D :: Γ) B ↦ result ->
+  direct_check_lambda declarations universes Γ na D domain body fallback A ↦ result.
+Proof.
+  intros head sorted relevant converted checked.
+  unfold direct_check_lambda.
+  eapply direct_bind_some; [exact head|].
+  eapply direct_bind_some; [exact sorted|].
+  rewrite relevant.
+  eapply direct_bind_some; [exact converted|exact checked].
+Qed.
+
 Ltac hs :=
   cbv beta iota zeta delta [Ast.isApp map option_map nth_error List.rev app eqb relevance_of_sort heads_name binder_relevance
     template_direct_infer template_direct_infer_casts template_direct_infer_terms direct_cast_view direct_spine direct_product
@@ -1291,7 +1312,10 @@ Ltac hs :=
   | |- direct_bind _ _ ↦ _ => 
       dbind; [hs|cbv beta iota; hs]
   | |- direct_check_lambda _ _ _ _ _ _ _ _ _ ↦ _ => 
-      unfold direct_check_lambda; dbind; [hs|cbv beta iota; hs]
+      first
+      [ eapply direct_lambda_product_exec;
+        [hs|hs|vm_compute; reflexivity|hs|hs]
+      | unfold direct_check_lambda; dbind; [hs|cbv beta iota; hs] ]
   | |- p_bind _ _ ↦ _ => pbind; [hs|hs]
   | |- infer_template_backend_conversion _ _ _ _ _ ↦ _ => 
       unfold infer_template_backend_conversion, infer_template_conversion_with; hs

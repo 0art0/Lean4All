@@ -8,25 +8,31 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICNormal
 From MetaRocq.SafeChecker Require Import PCUICSafeConversionView PCUICSafeConversionAttemptProperties PCUICConversionCongruence.
 (** Analyze each result through a small opaque lemma. Destructing the
     entire dependent computation repeatedly copies its typing evidence. *)
+Local Definition option_success {A} (x : option A) : Prop :=
+  match x with Some _ => True | None => False end.
+Local Lemma option_success_complete {A} (x : option A) : x <> None -> option_success x.
+Proof. destruct x; cbn [option_success]; [intros _; exact I|intro h; apply h; reflexivity]. Qed.
+Local Lemma option_success_sound {A} (x : option A) : option_success x -> x <> None.
+Proof. destruct x; cbn [option_success]; [intros _; discriminate|contradiction]. Qed.
 Local Lemma option_case_total {A B} (input : option A) (next : A -> option B) :
-  input <> None -> (forall answer, next answer <> None) ->
-  (match input with Some answer => next answer | None => None end) <> None.
-Proof. destruct input; [intros _ total; apply total|intros no; contradiction]. Qed.
+ option_success input -> (forall answer, option_success (next answer)) ->
+ option_success (match input with Some answer => next answer | None => None end).
+Proof. destruct input; cbn [option_success]; auto. Qed.
 Local Lemma option_map_total {A B} (f : A -> B) input :
- input <> None -> option_map f input <> None.
-Proof. destruct input; [discriminate|intros no; contradiction]. Qed.
+ option_success input -> option_success (option_map f input).
+Proof. destruct input; cbn [option_success]; auto. Qed.
 Local Lemma conversion_case_total {P A} (result : conversion_result P)
-    (yes : P -> option A) (no : conversion_error -> (P -> False) -> option A) :
- (forall answer, yes answer <> None) -> (forall error rejected, no error rejected <> None) ->
- (match result with ConvSuccess answer => yes answer | ConvError error rejected => no error rejected end) <> None.
+ (yes : P -> option A) (no : conversion_error -> (P -> False) -> option A) :
+ (forall answer, option_success (yes answer)) -> (forall error rejected, option_success (no error rejected)) ->
+ option_success (match result with ConvSuccess answer => yes answer | ConvError error rejected => no error rejected end).
 Proof. destruct result; auto. Qed.
 (** Name local computations rather than duplicating them by zeta reduction. *)
 Local Ltac retain_case_lets :=
  repeat first
  [ lazymatch goal with
-   | |- (let x := ?v in @?k x) <> None =>
+   | |- option_success (let x := ?v in @?k x) =>
      let name := fresh x in pose (name := v);
-     let target := eval cbv beta in (k name) in change (target <> None);
+     let target := eval cbv beta in (k name) in change (option_success target);
      lazymatch type of name with
      | option _ => unfold name
      | conversion_result _ => unfold name
@@ -63,6 +69,7 @@ Lemma try_compare_origin_cases_total (guards : typed_view_attempt (Σ := Σ)) (p
  try_compare_origin_cases wfΣ hInj hHeads hNorm hComparison guards parent ci p c brs p' c' brs' md id
   shape right_shape declared instances relevances lengths nonproof positive own_positive neutralL neutralOwn supported later <> None.
 Proof.
+ apply option_success_sound.
  cbv delta [try_compare_origin_cases]. retain_case_lets.
 
  lazymatch goal with
@@ -70,25 +77,25 @@ Proof.
      (try_origin_prefix_comparator ?w0 ?p ?ownTel ?ownArgs ?ownWf ?ownTyped ?ownCover ?sup ?next)
      ?tel ?leftArgs ?rightArgs ?local ?hl ?hr ?cover] =>
    eapply option_case_total;
-   [exact (try_origin_telescope_total w0 p ownTel ownArgs ownWf ownTyped ownCover sup next later_total
+   [apply option_success_complete; exact (try_origin_telescope_total w0 p ownTel ownArgs ownWf ownTyped ownCover sup next later_total
       tel leftArgs rightArgs local hl hr cover ltac:(telescope_sorts_aligned instances) eq_refl)
-   |intros [indices|error no]; [|discriminate]]
+   |intros [indices|error no]; [|exact I]]
  end.
  repeat (retain_case_lets; first
- [ solve [discriminate]
+ [ solve [exact I]
  | lazymatch goal with |- context [option_map ?f (later ?child ?lower)] =>
      let result := fresh "result" in
      eapply (option_case_total (option_map f (later child lower)));
-     [apply option_map_total; exact (later_total child lower)
+     [apply option_map_total; apply option_success_complete; exact (later_total child lower)
      |intro result; destruct result] end
  | lazymatch goal with |- context [el_compare ?w ?inj ?quot ?norm ?comp ?g ?par ?sup ?next ?st ?b ?acc] =>
      let result := fresh "result" in
      eapply (option_case_total (el_compare w inj quot norm comp g par sup next st b acc));
-     [exact (el_total_plain st b acc)|intro result; destruct result] end
+     [apply option_success_complete; exact (el_total_plain st b acc)|intro result; destruct result] end
  | lazymatch goal with |- context [later ?child ?lower] =>
      let answer := fresh "answer" in
      eapply option_case_total;
-     [exact (later_total child lower)|intro answer] end
+     [apply option_success_complete; exact (later_total child lower)|intro answer] end
  | lazymatch goal with |- context [finish_origin_retained_result ?w ?inj ?quot ?norm ?comp ?parent ?np ?pos ?op ?sup ?answer] =>
      let yes := fresh "success" in let err := fresh "error" in let no := fresh "rejected" in
      eapply (conversion_case_total (finish_origin_retained_result w inj quot norm comp parent np pos op sup answer));
@@ -101,9 +108,9 @@ Proof.
    | |- context [try_origin_case_branches ?w ?inj ?norm ?parent ?info ?md ?id ?p ?p' ?c ?c' ?src ?src' ?inst ?sorts ?ht ?hu ?indices ?returns ?support ?next ?n ?ctors ?xs ?ys ?len ?hl ?hr ?ho ?cl ?cr] =>
      let answer := fresh "answer" in
      eapply option_case_total;
-     [exact (try_origin_case_branches_total w inj norm parent info md id p p' c c' src src' inst sorts ht hu indices returns support next later_total n ctors xs ys len hl hr ho cl cr)
+     [apply option_success_complete; exact (try_origin_case_branches_total w inj norm parent info md id p p' c c' src src' inst sorts ht hu indices returns support next later_total n ctors xs ys len hl hr ho cl cr)
      |intro answer; destruct answer] end
  | progress cbn [option_map]
- ]); discriminate.
+ ]); exact I.
 Qed.
 End CaseCore.
