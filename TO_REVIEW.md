@@ -3892,7 +3892,9 @@ equal erasures) would fail for `f` against `tUpA T s' f`. Requiring `whnf f`
 makes the lift's erasure as stuck as `f`'s. No rule pushes the lift into a
 lambda: `tUpA T s' (tLambda ..)` is a value whose erasure is a lambda.
 
-## 90. The open assumptions under the arity lift (decided, to review)
+## 90. The open assumptions under the arity lift (RULED 2026-11-09)
+
+RULED 2026-11-09: go with 90 and 91.
 
 `Property1` (`DeepTypeCtorInjStatement`) is unchanged in text. It relates two
 weak head normal types, and an arity lift is never a type: `tUpA T s' f` is
@@ -3907,6 +3909,253 @@ extension of the normal derivation judgment, with no new statement.
 In the erasure determinism proof, `not_up` now excludes `tUpA` as well, since
 every use is about a type or a neutral, and `whnf_upA_peel` reads a relevant
 weak head normal form through its arity lifts before the stuck analysis.
+
+## 91. Downstream views of the arity lift (RULED 2026-11-09)
+
+RULED 2026-11-09: go with 90 and 91.
+
+- SUPERSEDED by note 92 (ruled b, implemented): the skeleton erases the
+  arity lift again and the guard strips it where it compares with
+  variables (`strip_lifts`). The bullet as first ruled, no longer the state
+  of the code: the annotation skeleton keeps an arity lift as a node,
+  `tUpA (tSort Type0) Type0 (skeleton f)`, instead of erasing it as it
+  erases `tUp`. The guard checker compares indices and uniform parameters
+  with variables up to `strip_up`; if the skeleton erased the arity lift,
+  a lifted variable `tUpA T s' (tRel k)` would pass on the skeleton and fail
+  on the annotated term, so the skeleton run would not agree with the
+  annotated one. A lifted variable in such a position is therefore rejected
+  by the guard (a completeness gap only; the template guard sees through it).
+- Positivity reduction never steps an arity lift: `lift_erasure` relates
+  two arity lifts congruently on their bodies (`le_upA`), with the arity a
+  free annotation, and has no rule dropping an arity lift.
+- The occurrence checks (`no_ind_occ`, `all_ind_occ`, `noccur_plain`,
+  `irr_free`) and `pcuic_supported` read the body of an arity lift only:
+  `trans` drops the arity annotation.
+- The typed conversion view recognises `tUpA T s' f` as weak head normal
+  when it recognises `f` (`guarded_whnf_head_using` is now a fixpoint), and
+  a guard position under an arity lift is a guard position of its body
+  (`rgp_upA`).
+
+## 92. The skeleton marker and the Template guard coincidence (RULED 2026-11-09)
+
+RULED 2026-11-09: b.
+
+Ruled design: the annotation skeleton erases the arity lift again, as
+`trans` does, and the guard's comparisons with variables (the index check
+and the uniform prefix of `PCUICFixShape.v`) strip arity lifts as well as
+type lifts through a strip local to the guard; PCUIC's `strip_up` is
+unchanged. The skeleton is then again a function of the erasure.
+
+Implemented. `annotation_skeleton (tUpA T s' f)` is the skeleton of `f`
+(`Syntax/PCUICAnnotationSkeleton.v`). The local strip is `strip_lifts`, next
+to the uniform prefix check in `pcuic/theories/PCUICInductiveRenaming.v`
+(the prefix check `recarg_prefix_ok` lives there, so the strip does too); it
+removes `tUp` and `tUpA` nodes at the head. It is used at exactly two
+places: the uniform prefix (`recarg_prefix_ok`) and the index check of
+`def_shape_lk` in `PCUICFixShape.v`. Everything that reads a TYPE in the
+guard (`strip_prods`, `strip_up_s`, the product walks) still uses `strip_up`:
+a type is never an arity lift (note 90). The other comparisons of the guard
+with a variable (the recursive argument of a call, the scrutinee of a match
+on it) strip nothing, as before. The skeleton run agrees with the annotated
+one by `skel_tRel`, now stated with `strip_lifts`.
+
+One reader of types had to follow (found when the skeleton lemmas were
+rebuilt): `decompose_prods`, the total product walk of the uniform prefix
+check and of the induction hypothesis entries, now walks through an arity
+lift as it walks through a type lift (`tUpA _ _ f => decompose_prods f s`).
+It is the only type reader with a default answer: on a head it does not
+recognise it says "not a recursive argument" and the check passes, where the
+partial readers (`strip_prods`, `strip_up_s`) fail. With the lift erased by
+the skeleton and kept by the walk, the annotated run would pass at an
+(ill typed) arity lift whose skeleton is a recursive argument, and
+`decompose_prods_skel`, the agreement of the two runs, would be false. On a
+typed type the clause never fires. The partial readers need no change: at an
+arity lift the annotated run fails, so it has nothing to agree with.
+The text below is the finding as it was submitted.
+
+Checked on request after the ruling of note 91: the completeness roots
+(`check_template_kernel_environment_complete`, the nested and the untyped
+ones) keep their statements. They take `TemplateGuardCoincide` and
+`TemplateGuardObligations` as class arguments and never mention the
+structural guard, and the only instances in the repository are the ones of
+the unguarded guard (`TemplateDirectUnguardedGuard.v`), which reads no term.
+No root needs a new premise.
+
+Note 91 called the marker "a completeness gap only". That is accurate for
+PCUIC alone and inaccurate for the pairing with a Template guard. The
+structural guard is `skeleton_accepted`, a function of the annotation
+skeleton, and `TemplateGuardCoincide` (F1.9) is stated for every block, typed
+or not, through the erasure `template_erased_definition` (which is `trans`).
+With the marker the skeleton is no longer a function of the erasure, so the
+coincidence is refutable at the structural guard, whatever the Template
+guard. Counterexample (read off `PCUICFixShape.v`, the index check
+`map strip_up (skipn P args) == rev (map tRel ..)`; not run): take a block
+`mfix1` the guard accepts, whose recursive argument has type `I pars (tRel k)`
+with `tRel k` an index variable, and `mfix2` equal to it except that the
+index is `tUpA T s' (tRel k)`. Both have the same erasure, since `trans`
+drops the lift. The guard accepts `mfix1` and rejects `mfix2` (the skeleton
+of the index is the marker node, which `strip_up` does not remove). The two
+equivalences of the class then give `fix_guard mfix1 <-> fix_guard mfix2`,
+which is false. Restricting the class to typed blocks (the open question of
+F1.9) does not repair the pairing with a guard that reads only the erased
+block: `mfix2` can be typed, and its erasure does not show the lift.
+
+Options.
+
+- (a) Keep the marker (the ruling of note 91, the current state of the
+  code). Nothing proved today breaks. A later instance of
+  `TemplateGuardCoincide` for the structural guard is then impossible as the
+  class is stated.
+- (b) Follow the plan's wording, "strip_up through arity lifts": the
+  skeleton erases the arity lift again, as `trans` does, and the comparisons
+  of `PCUICFixShape.v` with variables (the index check and the uniform
+  prefix) strip arity lifts as well as type lifts, through a strip local to
+  the guard (PCUIC's `strip_up` stays as it is). The skeleton is again a
+  function of the erasure. Cost: the lemmas on `strip_up` of the
+  `PCUICFixShape*` files and the uses of the index check in the guard
+  correctness proofs and in `setmodel/theories/ModelFix.v` gain the lifted
+  variable case. Not estimated in detail.
+
+Decision at submission: (a) stays in the code because it is ruled; (b) is
+the candidate if the pairing of the structural guard with a Template guard
+matters. Ruled (b) since, and implemented (see the top of this note).
+
+## 93. Positivity reduction and the arity lift (decided, to review, 2026-11-09)
+
+Question left open by note 87: positivity reduction
+(`pcuic/theories/PCUICPositivityReduction.v`) has the lift dropping steps
+of note 61 for `tUp`, and nothing for `tUpA`. Does it need a step for an
+applied arity lift?
+
+Decision, in two stages.
+
+1. As long as the elaborator never produces an arity lift (the checker
+   before the change of the direct check to inference plus cumulativity),
+   there is NO step. Completeness is unaffected: the spec has no new step
+   for the Template checker to follow. Soundness is unaffected: the
+   annotated environment the checker builds contains no `tUpA`. The lift
+   erasure relation of the nested positivity proofs keeps an arity lift on
+   both sides (`le_upA`, a congruence, stored arities unrelated because the
+   skeleton forgets them). This is the state of the code.
+
+2. Once the elaborator produces arity lifts, ONE step is needed, and it is
+   the positivity twin of the conversion rule `dn_upA_beta`, not a drop:
+
+       tApp na sA sB A B (tUpA (tProd na0 sA0 sB0 A0 B0) s' f) a
+         ~>  up_at (B0{0 := a}) s' (tApp na0 sA0 sB0 A0 B0 f a)
+
+   Why it is needed. Take `F : (nat -> Type@{big}) -> Type := fun g => g 0`,
+   `h : Type -> nat -> Type := fun X _ => X`, and
+   `Inductive I := c : F (h I) -> I`. Rocq accepts it. The argument `h I`
+   has type `nat -> Type@{i}` and is used at `nat -> Type@{big}`, so its
+   elaboration is `F (tUpA _ _ (h I))`, which positivity reduction unfolds
+   to `tApp (tUpA _ _ (h I)) 0`. The Template checker reads the erasure
+   `h I 0` and reduces on to `I`; without the step the annotated side is
+   stuck at a term that mentions `I` and is not a recursive occurrence, so
+   the accepted declaration would have no positive annotated counterpart.
+
+   Why not a drop, as for `tUp` in note 61. Unlike `tApp _ (tUp ..) _`,
+   the redex is typable, and the direct (typed) positivity path inverts the
+   typing of every term it meets. The dropped term
+   `tApp na sA sB A B f a` is ill typed: the stored codomain `B` is the
+   lifted one. The rule above is the conversion rule, so subject reduction
+   is the existing one. The twins of `pos_up_case`, `pos_up_proj` and
+   `pos_up_fix_arg` are not added: an arity lift has a product type, so it
+   is never a scrutinee or a recursive argument of a typed term, and the
+   untyped nested path only meets arity lifts that both sides carry.
+
+   What it costs, so that the next reader does not rediscover it. The step
+   is silent on the Template side (`trans` erases the lift), and it is
+   typable, so `positivity_step_typed_real`
+   (`typing/PCUICNestedPositivitySpec.v`) becomes false and
+   `direct_positivity_step_trans` (`typing/TemplateDirectPositivity.v`)
+   must allow a silent step with a decreasing size, as the nested path
+   already does with `positivity_drop`. For the nested path `le_upA` must
+   then relate the two stored arities, so that both sides step alike.
+
+## 94. The applied arity lift is not an evaluation frame (STOP, needs a ruling, 2026-11-09)
+
+**Finding.** Notes 87 to 89 fixed the certified reduction of the arity
+lift as EAGER: `dn_upA_beta` pushes an applied lift whatever the lifted
+function, `tApp (tUpA (x:A,B) s' f) a ~> up_at B[a] s' (tApp f a)`;
+`dn_step_app` carries the side premise "the head is not an arity lift";
+an unapplied lift steps inside (`dn_step_upA`) and is a value once its
+function is one (`dn_whnf_upA`). With these rules the function position
+of an application is no longer a forced evaluation position:
+`tApp x b` with `x = tUpA T s' f`, `f` not a weak head normal form, steps
+by the push, which is neither a step of `x` under the application nor a
+contraction at a value `x`. The Template head simulation
+(`template/TemplateConversionHeadRanks.v`,
+`template/TemplateConversionPartialProofs.v`, copies in
+`typing/TemplateStaged.v`) is built on exactly that frame property:
+
+- `template_head_step_mkApps` (a step of `f` is a step of `mkApps f args`)
+  is false at an arity lift `f` with `args` nonempty;
+- `template_application_frame_steps` (a step of `tApp x b` is a step of
+  `x`, or `x` is a value) is false at such an `x`;
+- `template_spine_head_bound` (the head of a spine has a reduction task no
+  larger than the spine's) is FALSE, not merely harder to prove.
+
+**Counterexample to the size bound.** Take `f : nat -> Set` with a long
+weak head reduction, and
+`x = tUpA (nat -> Type2) Type3 (tUpA (nat -> Type1) Type2 (tUpA (nat -> Set) Type1 f))`.
+Unapplied, every step of `f` runs under three `dn_step_upA`, so its
+certificate has size `c + 3`. Applied to `b`, the three lifts are pushed
+to the root as type lifts, `dn_up_up` collapses them into ONE `tUp`, and
+every step of `f` then runs under `dn_step_up` and `dn_step_app` only:
+size `c + 2`. After a constant number of steps the task of the head `x`
+is larger than the task of `tApp x b`, so the well-founded induction on
+certificate sizes (`template_head_task_size`, `template_task_lt`) cannot
+call its hypothesis on the head, which is how every "an atom reduces under
+a spine" case concludes (`template_partial_reducing_application_head`).
+
+This is independent of the checker change: completeness quantifies over
+every typed annotated term, and an applied arity lift over a function that
+still reduces arises by substitution (`F (tUpA _ _ (h 0))` with
+`F := fun g => g 0`).
+
+**What still holds, and is done.** The conversion rules (`cumul_UpA`,
+`cumul_upA_beta`), typing, and everything that is not about certified
+steps: the typed group, the guard, the surface step with its beta through
+lifts (`source_beta`), the origin spine through lifts, the erasure
+agreement (all compile, see the handoff).
+
+**Options.**
+
+- (A) LAZY rule, recommended. `dn_upA_beta` gets the premise that the
+  lifted function is a weak head normal form (a certificate in `Type`),
+  and `dn_step_app` loses its side premise. Then `tApp [] b` and
+  `tUpA T s' []` are ordinary evaluation frames, every frame lemma and the
+  size bound hold unchanged, the Template reduction stays in step (it
+  evaluates the erased function in head position too), and the push is a
+  silent step at a value. Erasure determinism is unaffected (the value
+  forms are the same). Cost: the certified rules in pcuic and their
+  users (`PCUICDeepNormal.v`, `PCUICNormalCertificate.v`, determinism in
+  `PCUICNormalComplete.v`, `PCUICNormalCertificateRename.v`,
+  `PCUICErasureNormalDeterminism.v`), and the typed machine
+  (`typed/PCUICSafeConversionView.v`, `upA_beta_head_step` and the
+  application case of `recursive_computational_head_body`), which must
+  produce the weak head normal form certificate of the function when its
+  head has no step. No computable certifier exists in `Type` today
+  (`retained_whnf_head` is squashed and needs typing), so (A) needs one
+  (about 25 value and neutral rules, each a lookup) with its completeness.
+  A premise in `Prop` is not enough: the frame lemma needs a sized
+  certificate.
+- (B) Keep the EAGER rule and rebuild the Template head simulation: a
+  measure in which lift frames weigh nothing, general evaluation contexts
+  in place of `template_wrap w (mkApps t outer)`, and a simulation of the
+  push with the collapse of root type lifts. This touches every size
+  argument of the template group, and the untyped checker and nested
+  positivity probably need the same.
+- (C) A Template side lemma "the weak head normal form of `X args` is that
+  of `(whnf X) args`" for a non atomic `X`, proved on executions. It would
+  remove the need for the head's own task, but the simulation was designed
+  to avoid exactly this lemma, and it has no termination measure at hand.
+
+Not decided here: (A) changes the reduction rule of notes 87 to 89, and
+(B) changes the structure of the Template simulation; both are beyond a
+small spec question. The safechecker port stops at
+`template/TemplateConversionHeadRanks.v:255`.
 
 ---
 

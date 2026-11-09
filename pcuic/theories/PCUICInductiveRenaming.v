@@ -112,8 +112,30 @@ Fixpoint decompose_prods (t : term) (s : sort) : context * term * sort :=
   | tProd na sA sB A B =>
     let '(Δ, T, s') := decompose_prods B sB in (Δ ++ [vass na sA A], T, s')
   | tUp s0 _ A => decompose_prods A s0
+  (* An arity lift is read through too, as the annotation skeleton erases
+     it (TO_REVIEW note 92); a typed type is never an arity lift. *)
+  | tUpA _ _ f => decompose_prods f s
   | _ => ([], t, s)
   end.
+
+(** The lifts at the head of a term, type lifts and arity lifts alike.
+    The guard compares uniform parameters and indices with variables up to
+    this strip, since the erasure of a lifted variable is the variable
+    (TO_REVIEW note 92).  It is local to the guard: [strip_up], which the
+    typing rules use, removes type lifts only. *)
+Fixpoint strip_lifts (t : term) : term :=
+  match t with
+  | tUp _ _ A => strip_lifts A
+  | tUpA _ _ f => strip_lifts f
+  | _ => t
+  end.
+
+Lemma strip_lifts_idem t : strip_lifts (strip_lifts t) = strip_lifts t.
+Proof. induction t; cbn; auto. Qed.
+
+Lemma strip_lifts_strip_up t :
+  strip_lifts (PCUICCumulativitySpec.strip_up t) = strip_lifts t.
+Proof. induction t; cbn; auto. Qed.
 
 (** The recursive arguments of the constructors of the inductive block
     [kn] are at the [P] outermost parameters of the block: an induction
@@ -125,7 +147,7 @@ Definition recarg_prefix_ok (P : nat) (kn : kername) (mdecl : mutual_inductive_b
     match dd.(decl_body), decompose_prods dd.(decl_type) sProp with
     | None, (Δd, tInd ind' _ args', _) =>
       if kn == ind'.(inductive_mind) then
-        map PCUICCumulativitySpec.strip_up (firstn P args') ==
+        map strip_lifts (firstn P args') ==
           firstn P (to_extended_list_k mdecl.(ind_params) (#|Δd| + (#|cdecl.(cstr_args)| - S q)))
       else true
     | _, _ => true
