@@ -90,7 +90,7 @@ Record head_input := {
  hi_red : cumulSpec0 typing Σ hi_Γ Conv hi_t0 hi_t hi_A;
  hi_whnf : C.whnf Σ hi_Γ hi_t;
  hi_whnf' : C.whnf Σ hi_Γ hi_u;
- hi_ih : forall child, task_size child < nf_core_size hi_n -> @task_progress cf gc gcc Σ declarations child;
+ hi_ih : forall child, task_size child < nf_core_size hi_n -> @task_progress cf gc pc pst Σ declarations child;
  hi_left : typing Σ hi_Γ hi_t hi_A; hi_right : typing Σ hi_Γ hi_u hi_A2;
  hi_sorted : typing Σ hi_Γ hi_A (tSort hi_s); hi_sorted' : typing Σ hi_Γ hi_A2 (tSort hi_s');
  hi_comparable : comparable_types (Σ := Σ) hi_Γ hi_A hi_A2;

@@ -393,7 +393,7 @@ Qed.
     agreement of two neutral cases provides it; each pair is brought back by
     strengthening. *)
 Lemma telescope_walk bound
- (ih : forall child, task_size child < bound -> @task_progress cf gc gcc Σ declarations child) Γ Δ0
+ (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations child) Γ Δ0
  (wfExt : wf_local Σ (Γ ,,, Δ0)) Ξ :
  forall Δ σ σ' xs ys,
  wf_local Σ (Γ ,,, Δ ,,, List.rev Ξ) ->
@@ -554,7 +554,7 @@ Proof.
 Qed.
 
 Lemma branches_walk bound
- (ih : forall child, task_size child < bound -> @task_progress cf gc gcc Σ declarations child)
+ (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations child)
  Γ Δ (wfExtended : wf_local Σ (Γ ,,, Δ)) ci md id p p' c c' brsAll brsAll' T U rmd rid
  (declared : declared_inductive Σ ci.(ci_ind) md id)
  (ht : typing Σ Γ (tCase ci p c brsAll) T) (hu : typing Σ Γ (tCase ci p' c' brsAll') U)
@@ -700,7 +700,7 @@ Proof.
   exists A, nA, sA, m'. split; [exact cert'|lia].
 Qed.
 
-Lemma case_heads_complete_plain bound (ih : forall child, task_size child < bound -> @task_progress cf gc gcc Σ declarations child)
+Lemma case_heads_complete_plain bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations child)
   Γ Δ (wfExtended : wf_local Σ (Γ ,,, Δ)) ci p c brs Y TX TY :
   typing Σ Γ (tCase ci p c brs) TX -> typing Σ Γ Y TY -> C.whnf Σ Γ Y -> PCUICErasureNormalDeterminism.not_up Y ->
   case_certs (Γ ,,, Δ) bound ci (lift_predicate #|Δ| p) (lift0 #|Δ| c) (map (lift_branch #|Δ|) brs) ->
@@ -890,7 +890,7 @@ Proof.
   exact (completeB _ cbranches).
 Qed.
 
-Lemma case_heads_complete bound (ih : forall child, task_size child < bound -> @task_progress cf gc gcc Σ declarations child)
+Lemma case_heads_complete bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations child)
   Γ Δ (wfExtended : wf_local Σ (Γ ,,, Δ)) ci p c brs Y TX TY :
   typing Σ Γ (tCase ci p c brs) TX -> typing Σ Γ Y TY -> C.whnf Σ Γ Y ->
   case_certs (Γ ,,, Δ) bound ci (lift_predicate #|Δ| p) (lift0 #|Δ| c) (map (lift_branch #|Δ|) brs) ->
@@ -928,7 +928,7 @@ Proof.
 Qed.
 
 (** The [shape_case] obligation. *)
-Lemma case_shape_complete_plain bound (ih : forall child, task_size child < bound -> @task_progress cf gc gcc Σ declarations child)
+Lemma case_shape_complete_plain bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations child)
   k (IHk : neutral_ih (Σ := Σ) (declarations := declarations) bound k) Γ Δ ci p c brs args Y extra n T S TX TY :
   wf_local Σ (Γ ,,, Δ) ->
   typing Σ Γ (mkApps (tCase ci p c brs) args) TX -> typing Σ Γ Y TY ->
@@ -1037,7 +1037,7 @@ Proof.
       intro agree. destruct (agreeInv agree) as [len' _]. rewrite !length_map in len. exact (False_ind _ (len len')).
 Qed.
 
-Lemma case_shape_complete bound (ih : forall child, task_size child < bound -> @task_progress cf gc gcc Σ declarations child)
+Lemma case_shape_complete bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations child)
   k (IHk : neutral_ih (Σ := Σ) (declarations := declarations) bound k) Γ Δ ci p c brs args Y extra n T S TX TY :
   wf_local Σ (Γ ,,, Δ) ->
   typing Σ Γ (mkApps (tCase ci p c brs) args) TX -> typing Σ Γ Y TY ->

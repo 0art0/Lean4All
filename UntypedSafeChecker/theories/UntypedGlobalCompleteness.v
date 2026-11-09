@@ -105,7 +105,7 @@ Qed.
 
 (** ** Inductive nodes *)
 
-Lemma ind_complete bound (ih : forall child, task_size child < bound -> @task_progress cf gc gcc Σ declarations child)
+Lemma ind_complete bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations child)
   Γ ind ui args Y TX TY mdecl idecl :
   declared_inductive Σ ind mdecl idecl ->
   typing Σ Γ (tInd ind ui args) TX -> typing Σ Γ Y TY -> C.whnf Σ Γ Y ->
@@ -215,7 +215,7 @@ Qed.
 
 (** ** Constructor nodes *)
 
-Lemma construct_complete bound (ih : forall child, task_size child < bound -> @task_progress cf gc gcc Σ declarations child)
+Lemma construct_complete bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations child)
   Γ i k ui args Y TX TY :
   typing Σ Γ (tConstruct i k ui args) TX -> typing Σ Γ Y TY -> C.whnf Σ Γ Y ->
   All (fun x => ∑ A nA s m, C.deep_normal Σ Γ x m A nA s × nf_core_size m < bound) args ->
@@ -694,7 +694,7 @@ Proof.
 Qed.
 
 (** Comparing the elements of two arrays, all at the two (convertible) element types. *)
-Lemma values_walk bound (ih : forall child, task_size child < bound -> @task_progress cf gc gcc Σ declarations child)
+Lemma values_walk bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations child)
   Γ A A' s s' (sortedA : typing Σ Γ A (tSort s)) (sortedA' : typing Σ Γ A' (tSort s'))
   (chT : PCUICConversionChain.Chain Σ Γ A A') :
   forall xs ys, All (fun x => typing Σ Γ x A) xs -> All (fun y => typing Σ Γ y A') ys ->
@@ -723,7 +723,7 @@ Proof.
 Qed.
 
 (** Comparing a literal with a weak head normal form through [neutral_step]. *)
-Lemma prim_complete bound (ih : forall child, task_size child < bound -> @task_progress cf gc gcc Σ declarations child)
+Lemma prim_complete bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations child)
   Γ p Y TX TY :
   typing Σ Γ (tPrim p) TX -> typing Σ Γ Y TY -> C.whnf Σ Γ Y ->
   (forall a, p = (primArray; primArrayModel a) ->

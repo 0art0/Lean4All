@@ -550,7 +550,7 @@ Qed.
 
 (** The arguments are compared left to right once the heads are known to be
     convertible; each positive answer makes the next pair of heads convertible. *)
-Lemma spine_walk bound (ih : forall child, task_size child < bound -> @task_progress cf gc gcc Σ declarations child) Γ Δ
+Lemma spine_walk bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations child) Γ Δ
   (wfExtended : wf_local Σ (Γ ,,, Δ)) :
   forall args bargs Z W TZ TW,
   typing Σ Γ (mkApps Z args) TZ -> typing Σ Γ (mkApps W bargs) TW ->
@@ -822,7 +822,7 @@ Definition neutral_ih bound k : Prop :=
   neutral_progress Γ Δ extra X Y.
 
 (** An ordinary head applied to at least one argument. *)
-Lemma applied_complete_plain bound (ih : forall child, task_size child < bound -> @task_progress cf gc gcc Σ declarations child)
+Lemma applied_complete_plain bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations child)
   k (IHk : neutral_ih bound k) Γ Δ Z a args Y extra n T S TX TY :
   ordinary_head Z -> wf_local Σ (Γ ,,, Δ) ->
   typing Σ Γ (mkApps Z (a :: args)) TX -> typing Σ Γ Y TY ->
@@ -914,7 +914,7 @@ Proof.
       intro agree. destruct (agreeInv agree) as [len' _]. rewrite !length_map in len. exact (False_ind _ (len len')).
 Qed.
 
-Lemma applied_complete bound (ih : forall child, task_size child < bound -> @task_progress cf gc gcc Σ declarations child)
+Lemma applied_complete bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations child)
   k (IHk : neutral_ih bound k) Γ Δ Z a args Y extra n T S TX TY :
   ordinary_head Z -> wf_local Σ (Γ ,,, Δ) ->
   typing Σ Γ (mkApps Z (a :: args)) TX -> typing Σ Γ Y TY ->
@@ -1078,7 +1078,7 @@ Qed.
 (** Head shapes whose completeness is still open: case analyses and fixpoint
     spines. Their statements mirror [applied_complete]. *)
 Record untyped_neutral_shape_obligations := {
-  shape_case : forall bound (ih : forall child, task_size child < bound -> @task_progress cf gc gcc Σ declarations child)
+  shape_case : forall bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations child)
     k (IHk : neutral_ih bound k) Γ Δ ci p c brs args Y extra n T S TX TY,
     wf_local Σ (Γ ,,, Δ) ->
     typing Σ Γ (mkApps (tCase ci p c brs) args) TX -> typing Σ Γ Y TY ->
@@ -1086,7 +1086,7 @@ Record untyped_neutral_shape_obligations := {
     C.deep_neutral Σ (Γ ,,, Δ) (mkApps (lift0 #|Δ| (mkApps (tCase ci p c brs) args)) extra) n T S ->
     nf_core_size n <= k -> nf_core_size n <= bound ->
     neutral_progress Γ Δ extra (mkApps (tCase ci p c brs) args) Y;
-  shape_fix : forall bound (ih : forall child, task_size child < bound -> @task_progress cf gc gcc Σ declarations child)
+  shape_fix : forall bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations child)
     k (IHk : neutral_ih bound k) Γ Δ mfix idx args Y extra n T S TX TY,
     wf_local Σ (Γ ,,, Δ) ->
     typing Σ Γ (mkApps (tFix mfix idx) args) TX -> typing Σ Γ Y TY ->
@@ -1095,7 +1095,7 @@ Record untyped_neutral_shape_obligations := {
     nf_core_size n <= k -> nf_core_size n <= bound ->
     neutral_progress Γ Δ extra (mkApps (tFix mfix idx) args) Y }.
 
-Lemma neutral_complete bound (ih : forall child, task_size child < bound -> @task_progress cf gc gcc Σ declarations child)
+Lemma neutral_complete bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations child)
   (shapes : untyped_neutral_shape_obligations) k : neutral_ih bound k.
 Proof.
   induction k as [|k IHk]; [intros n lt; lia|].

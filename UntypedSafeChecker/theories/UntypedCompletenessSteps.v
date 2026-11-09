@@ -81,8 +81,8 @@ Proof. exact (PCUICNormalComplete.sort_is_prop_unique wfΣ hNorm hInj). Qed.
 Lemma progress_of_answer Γ t u A A' answer
  (left : typing Σ Γ t A) (right : typing Σ Γ u A') (comparable : comparable_types (Σ := Σ) Γ A A') :
  exec (Untyped.conv_step declarations universes (trans_local Γ) (trans t) (trans u)) (Some answer) ->
- (@untyped_related cf gc gcc Σ Γ t u -> answer = true) ->
- @value_progress cf gc gcc Σ declarations Γ t u A.
+ (@untyped_related cf gc pc pst Σ Γ t u -> answer = true) ->
+ @value_progress cf gc pc pst Σ declarations Γ t u A.
 Proof.
  intros execution complete.
  pose proof (derivation := orec_returns_graph body (untyped_conv (trans_local Γ) (trans t) (trans u)) _ _ execution).
@@ -196,7 +196,7 @@ Record untyped_head_obligations := {
    (certT : C.certified_derivation Σ (C.nj_normal_whnf Γ t n A' nA s))
    (certU : C.certified_derivation Σ (C.nj_normal_whnf Γ u n' A'' nA' s')),
    cumulSpec0 typing Σ Γ Conv t0 t A -> C.whnf Σ Γ t -> C.whnf Σ Γ u -> not_up t -> not_up u ->
-   (forall child, task_size child < nf_core_size n -> @task_progress cf gc gcc Σ declarations child) ->
+   (forall child, task_size child < nf_core_size n -> @task_progress cf gc pc pst Σ declarations child) ->
    typing Σ Γ t A -> typing Σ Γ u A2 -> typing Σ Γ A (tSort s) -> typing Σ Γ A2 (tSort s') ->
    comparable_types (Σ := Σ) Γ A A2 -> Sort.is_sprop s = false ->
    exists answer,
@@ -209,13 +209,13 @@ Record untyped_head_obligations := {
 Theorem values_complete (ho : untyped_head_obligations) Γ t u A A' s s' n nA
  (certL : C.deep_normal Σ Γ t n A nA s)
  (earlier : forall child, task_lt child (utask_values Γ t u A A' s s' n nA certL) ->
-   @task_progress cf gc gcc Σ declarations child)
+   @task_progress cf gc pc pst Σ declarations child)
  (left : typing Σ Γ t A) (right : typing Σ Γ u A') (sorted : typing Σ Γ A (tSort s))
  (sorted' : typing Σ Γ A' (tSort s')) (comparable : comparable_types (Σ := Σ) Γ A A') :
- @value_progress cf gc gcc Σ declarations Γ t u A.
+ @value_progress cf gc pc pst Σ declarations Γ t u A.
 Proof.
  assert (leftIH : forall child, task_size child < nf_core_size n ->
-   @task_progress cf gc gcc Σ declarations child).
+   @task_progress cf gc pc pst Σ declarations child).
  { intros child lower. apply earlier. exact lower. }
  clear earlier.
  destruct (@C.deep_type_normalization_in cf gc Σ hNorm Γ u A' s' right sorted') as [nA' [n' certR]].
@@ -256,7 +256,7 @@ Proof.
  destruct (cumul_typing wfΣ _ _ _ _ _ redU') as [_ right'].
  pose proof (closed := wf_local_closed_context (typing_wf_local left)).
  (* Related operands have related weak head normal forms. *)
- assert (related : @untyped_related cf gc gcc Σ Γ t u ->
+ assert (related : @untyped_related cf gc pc pst Σ Γ t u ->
    ∥ cumulSpec0 typing Σ Γ Conv t' t'0 A +
    (∑ k k', typing Σ Γ t' (tSort k) × typing Σ Γ t'0 (tSort k') × PCUICConversionChain.Chain Σ Γ t' t'0) ∥).
  { intro rel.
@@ -293,7 +293,7 @@ Proof.
    eapply graph_bind; [exact (graph_whnf _ _ _ whnfU)|]. rewrite shortcut'. constructor. }
  (* A lifted head is a type, and so is the other: both are compared
     through their cores, afresh at their sorts. *)
- assert (lifted_case : (~ not_up t') + (~ not_up t'0) -> @value_progress cf gc gcc Σ declarations Γ t u A).
+ assert (lifted_case : (~ not_up t') + (~ not_up t'0) -> @value_progress cf gc pc pst Σ declarations Γ t u A).
  { intro lifted.
    destruct (comparable_types_sorted Γ t' t'0 A A' left' right' comparable
      ltac:(destruct lifted as [up|up]; [left; exact (up_sorted _ _ _ left' up)|right; exact (up_sorted _ _ _ right' up)]))
@@ -313,7 +313,7 @@ Proof.
    destruct (PCUICNormalComplete.deep_normal_typed_at_sort wfΣ hNorm hInj cX0 hX) as [R2 dX].
    pose proof (size := PCUICNestedPositivityNormalization.nested_chain_core_size wfΣ hInj hNorm hComparison
      Γ _ _ _ _ _ _ dT dX toCore).
-   assert (ihX : forall child, task_size child < nf_core_size nX -> @task_progress cf gc gcc Σ declarations child).
+   assert (ihX : forall child, task_size child < nf_core_size nX -> @task_progress cf gc pc pst Σ declarations child).
    { intros child lower. apply leftIH. rewrite size. exact lower. }
    pose proof (sortX := sorted_sort _ _ _ hX).
    pose proof (sortY := sorted_sort _ _ _ hY).

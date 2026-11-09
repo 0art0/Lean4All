@@ -69,7 +69,7 @@ Qed.
     the pairs are compared one at a time, each in the telescope instantiated
     by the pairs before it, as long as they agree. *)
 Lemma record_walk_complete bound
- (ih : forall child, task_size child < bound -> @task_progress cf gc gcc Σ declarations child) Γ Ξ :
+ (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations child) Γ Ξ :
  forall Δ σ σ' pre xs ys,
  wf_local Σ (Γ ,,, Δ ,,, List.rev Ξ) ->
  conv_subslet2 (Σ := Σ) Γ σ σ' Δ Δ ->

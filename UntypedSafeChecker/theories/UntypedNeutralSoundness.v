@@ -548,7 +548,7 @@ Proof.
    assert (vals : ∥ All2 (fun x y => cumulSpec0 typing Σ Γ Conv x y a.(array_type))
      a.(array_value) a'.(array_value) ∥).
    { apply Forall2_map_inv in values. apply Forall2_All2 in values.
-     clear -wfΣ hInj hHeads hNorm hComparison values hvalue hvalue0 convT.
+     clear -gcc pc pst wfΣ hInj hHeads hNorm hComparison values hvalue hvalue0 convT.
      induction values as [|x y xs ys sound rest IH] in hvalue, hvalue0 |- *.
      { exact (sq All2_nil). }
      depelim hvalue. depelim hvalue0.
