@@ -19,6 +19,7 @@ From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFoundations.
 From MetaRocq.UntypedSafeChecker Require Import UntypedConversion.
 From Equations.Prop Require Import DepElim.
+From MetaRocq.PCUIC.Conversion Require Import PCUICChainCollapse PCUICNormalComplete.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 Set Default Goal Selector "!".
 Module C := TypingCertificates.
@@ -48,7 +49,7 @@ Proof. destruct xs; [reflexivity|]. destruct f; reflexivity. Qed.
 
 Section Relevance.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
-  {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ)
+  {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   {declarations : Ast.Env.global_declarations}
   (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
 
@@ -57,13 +58,7 @@ Lemma sort_agree Γ A s s' :
   typing Σ Γ A (tSort s) -> typing Σ Γ A (tSort s') -> relevance_of_sort s = relevance_of_sort s'.
 Proof.
   intros left right.
-  pose proof (sorts := ComputationalSoundness.typing_types_comparison wfΣ left right
-    (type_Sort _ _ _ (typing_wf_local left) (typing_wf_sort wfΣ left))).
-  pose proof (same := property1_sort hInj Γ Conv s s' _ _ _ (C.dn_whnf_sort _ _ _) (C.dn_whnf_sort _ _ _)
-    (type_Sort _ _ _ (typing_wf_local left) (typing_wf_sort wfΣ left))
-    (type_Sort _ _ _ (typing_wf_local right) (typing_wf_sort wfΣ right)) sorts).
-  apply relevance_sprop_agree.
-  destruct s, s'; cbn in same |- *; try reflexivity; contradiction.
+  exact (compare_sort_relevance _ _ _ (sort_of_type_compare wfΣ hNorm hInj left right)).
 Qed.
 
 (** The declared relevance of a projection is that of its declared sort. *)
@@ -107,7 +102,7 @@ End Relevance.
 
 (** Outside the section: induction on typing generalises the environment. *)
 Theorem relevance_typed {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
-  {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ)
+  {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   {declarations : Ast.Env.global_declarations}
   (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
   Γ t A (typed : typing Σ Γ t A) :
@@ -115,7 +110,7 @@ Theorem relevance_typed {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGua
   Untyped.template_relevance declarations (trans_local Γ) (trans t) = Some (relevance_of_sort s).
 Proof.
   induction typed;
-    repeat match goal with IH : _ -> _ -> _ -> forall s : sort, _ |- _ => specialize (IH wfΣ hInj translated) end;
+    repeat match goal with IH : _ -> _ -> _ -> _ -> forall s : sort, _ |- _ => specialize (IH wfΣ hInj hNorm translated) end;
     intros s0 sorted0.
   - (* variables *)
     cbn [trans Untyped.template_relevance]. unfold trans_local. rewrite nth_error_map.
@@ -123,14 +118,14 @@ Proof.
     f_equal.
     match goal with w : wf_local _ _, e : nth_error Γ n = Some decl |- _ =>
       destruct (All_local_env_nth_error_weaken wfΣ w e) as [_ (s1 & hs & [[e1 hrel]])] end.
-    cbn in hs, e1, hrel. rewrite (sort_agree wfΣ hInj _ _ _ _ sorted0 hs). cbn; symmetry; exact hrel.
+    cbn in hs, e1, hrel. rewrite (sort_agree wfΣ hInj hNorm _ _ _ _ sorted0 hs). cbn; symmetry; exact hrel.
   - (* sorts *)
     cbn [trans Untyped.template_relevance]. f_equal.
-    rewrite (sort_agree wfΣ hInj _ _ _ _ sorted0 (type_Sort _ _ _ (typing_wf_local sorted0) (typing_sort_wf wfΣ sorted0))).
+    rewrite (sort_agree wfΣ hInj hNorm _ _ _ _ sorted0 (type_Sort _ _ _ (typing_wf_local sorted0) (typing_sort_wf wfΣ sorted0))).
     rewrite relevance_of_sort_eq, is_sprop_super. reflexivity.
   - (* products *)
     cbn [trans Untyped.template_relevance]. f_equal.
-    rewrite (sort_agree wfΣ hInj _ _ _ _ sorted0 (type_Sort _ _ _ (typing_wf_local sorted0) (typing_sort_wf wfΣ sorted0))).
+    rewrite (sort_agree wfΣ hInj hNorm _ _ _ _ sorted0 (type_Sort _ _ _ (typing_wf_local sorted0) (typing_sort_wf wfΣ sorted0))).
     rewrite relevance_of_sort_eq, is_sprop_super. reflexivity.
   - (* lambdas: the body's relevance, at the codomain's sort *)
     cbn [trans Untyped.template_relevance].
@@ -139,7 +134,7 @@ Proof.
       change (Ast.Env.vass na (trans A) :: trans_local Γ) with (trans_local (Γ ,, vass na s1 A));
       rewrite (IH _ hB); f_equal;
       match goal with l : PCUICTyping.lift_typing0 _ (j_vass_s _ _ _) |- _ =>
-        rewrite (sort_agree wfΣ hInj _ _ _ _ sorted0 (type_Prod _ _ _ _ _ _ _ l hB)) end end.
+        rewrite (sort_agree wfΣ hInj hNorm _ _ _ _ sorted0 (type_Prod _ _ _ _ _ _ _ l hB)) end end.
     rewrite !relevance_of_sort_eq, is_sprop_sort_of_product. reflexivity.
   - (* lets: the body's relevance, at its annotated type's sort *)
     cbn [trans Untyped.template_relevance].
@@ -148,7 +143,7 @@ Proof.
       change (Ast.Env.vdef na (trans b) (trans B) :: trans_local Γ) with (trans_local (Γ ,, vdef na s b B));
       rewrite (IH _ hA);
       pose proof (subst := substitution_let (wfΣ := wfΣ) hA) end.
-    cbn in subst. f_equal. symmetry. exact (sort_agree wfΣ hInj _ _ _ _ sorted0 subst).
+    cbn in subst. f_equal. symmetry. exact (sort_agree wfΣ hInj hNorm _ _ _ _ sorted0 subst).
   - (* applications: the head's relevance, at the codomain's sort *)
     cbn [trans]. rewrite template_relevance_mkApps.
     match goal with
@@ -158,7 +153,7 @@ Proof.
       rewrite (IH _ (type_Prod _ _ _ _ _ _ _ l hB));
       pose proof (subst := substitution0 (wfΣ := wfΣ) hB hu) end.
     cbn in subst. f_equal.
-    rewrite (sort_agree wfΣ hInj _ _ _ _ sorted0 subst), !relevance_of_sort_eq, is_sprop_sort_of_product. reflexivity.
+    rewrite (sort_agree wfΣ hInj hNorm _ _ _ _ sorted0 subst), !relevance_of_sort_eq, is_sprop_sort_of_product. reflexivity.
   - (* constants *)
     cbn [trans Untyped.template_relevance].
     match goal with d : declared_constant _ cst decl |- _ =>
@@ -176,10 +171,10 @@ Proof.
     match goal with w : wf_local _ Γ |- _ =>
       pose proof (here := weaken_ctx (wfΣ := wfΣ) Γ w inst) end.
     cbn in here.
-    rewrite (sort_agree wfΣ hInj _ _ _ _ sorted0 here), relevance_subst_eq. cbn; symmetry; exact hrel.
+    rewrite (sort_agree wfΣ hInj hNorm _ _ _ _ sorted0 here), relevance_subst_eq. cbn; symmetry; exact hrel.
   - (* inductive types *)
     cbn [trans]. rewrite template_relevance_mkApps. cbn [Untyped.template_relevance]. f_equal.
-    rewrite (sort_agree wfΣ hInj _ _ _ _ sorted0 (type_Sort _ _ _ (typing_wf_local sorted0) (typing_sort_wf wfΣ sorted0))).
+    rewrite (sort_agree wfΣ hInj hNorm _ _ _ _ sorted0 (type_Sort _ _ _ (typing_wf_local sorted0) (typing_sort_wf wfΣ sorted0))).
     rewrite relevance_of_sort_eq, is_sprop_super. reflexivity.
   - (* constructors: the inductive's declared relevance *)
     cbn [trans]. rewrite template_relevance_mkApps. cbn [Untyped.template_relevance].
@@ -193,10 +188,10 @@ Proof.
       pose proof (node := ComputationalSoundness.annotated_ind_declared_relevance wfΣ (proj1 d) eq_refl sorted0) end.
     rewrite found, (template_translated_relevance _ _ _ _ _ _ one). f_equal.
     destruct node as [s1 [hs [hrel]]].
-    rewrite (sort_agree wfΣ hInj _ _ _ _ sorted0 hs). cbn; symmetry; exact hrel.
+    rewrite (sort_agree wfΣ hInj hNorm _ _ _ _ sorted0 hs). cbn; symmetry; exact hrel.
   - (* cases: the case's own mark *)
     cbn [trans Untyped.template_relevance]. f_equal.
-    rewrite (sort_agree wfΣ hInj _ _ _ _ sorted0 typed3).
+    rewrite (sort_agree wfΣ hInj hNorm _ _ _ _ sorted0 typed3).
     destruct c0 as [e1 e2 e3 e4 e5 e6 hrel e7 e8 e9 e10 e11].
     cbn; symmetry; exact hrel.
   - (* projections: the declared relevance *)
@@ -210,43 +205,60 @@ Proof.
     injection one as <-. cbn [Ast.Env.ind_projs]. rewrite nth_error_map.
     match goal with d : declared_projection _ _ _ _ _ _ |- _ => rewrite (proj1 (proj2 d)) end.
     cbn [option_map trans_projection_body Ast.Env.proj_relevance]. f_equal.
-    rewrite (sort_agree wfΣ hInj _ _ _ _ sorted0 typed2), <- (compare_sort_relevance c2), relevance_subst_eq.
+    rewrite (sort_agree wfΣ hInj hNorm _ _ _ _ sorted0 typed2), <- (compare_sort_relevance _ _ _ c2), relevance_subst_eq.
     symmetry. exact (projection_sort_relevance wfΣ d typed1 e c1).
   - (* fixpoints: the definition's binder *)
     cbn [trans Untyped.template_relevance]. rewrite nth_error_map.
     match goal with e : nth_error mfix n = Some decl, a : All (on_def_type _ _) mfix |- _ =>
       rewrite e; destruct (nth_error_all e a) as [_ (s1 & hs & [[e1 hrel]])] end.
     cbn in hs, e1, hrel. cbn [option_map]. f_equal.
-    rewrite (sort_agree wfΣ hInj _ _ _ _ sorted0 hs). cbn; symmetry; exact hrel.
+    rewrite (sort_agree wfΣ hInj hNorm _ _ _ _ sorted0 hs). cbn; symmetry; exact hrel.
   - (* cofixpoints *)
     cbn [trans Untyped.template_relevance]. rewrite nth_error_map.
     match goal with e : nth_error mfix n = Some decl, a : All (on_def_type _ _) mfix |- _ =>
       rewrite e; destruct (nth_error_all e a) as [_ (s1 & hs & [[e1 hrel]])] end.
     cbn in hs, e1, hrel. cbn [option_map]. f_equal.
-    rewrite (sort_agree wfΣ hInj _ _ _ _ sorted0 hs). cbn; symmetry; exact hrel.
+    rewrite (sort_agree wfΣ hInj hNorm _ _ _ _ sorted0 hs). cbn; symmetry; exact hrel.
   - (* primitive values: their types are positive, hence relevant *)
     match goal with hd : declared_constant _ _ _, hinv : primitive_invariants _ _,
       hyps : primitive_typing_hyps typing _ _ _ |- _ =>
       pose proof (positive := prim_type_positive wfΣ (typing_wf_local sorted0) hd hinv hyps) end.
     destruct (positive_type_relevant wfΣ positive sorted0) as [s' [hs' [rel']]].
-    destruct p as [? []]; cbn; rewrite (sort_agree wfΣ hInj _ _ _ _ sorted0 hs'), rel'; reflexivity.
+    destruct p as [? []]; cbn; rewrite (sort_agree wfΣ hInj hNorm _ _ _ _ sorted0 hs'), rel'; reflexivity.
   - (* conversion of the type *)
     match goal with c : cumulSpec0 _ _ _ Conv A B (tSort s), IH : forall s, typing _ _ A (tSort s) -> _ |- _ =>
       destruct (cumul_typing wfΣ _ _ _ _ _ c) as [sortedA sortedB];
       rewrite (IH s sortedA) end.
-    f_equal. symmetry. exact (sort_agree wfΣ hInj _ _ _ _ sorted0 sortedB).
+    f_equal. symmetry. exact (sort_agree wfΣ hInj hNorm _ _ _ _ sorted0 sortedB).
+  - (* lifts of a type: a type is relevant, at any sort *)
+    cbn [trans].
+    pose proof (hS := type_Sort _ _ _ (typing_wf_local typed) (typing_wf_sort wfΣ typed)).
+    rewrite (IHtyped _ hS). f_equal.
+    rewrite (sort_agree wfΣ hInj hNorm _ _ _ _ sorted0 (type_Sort _ _ _ (typing_wf_local sorted0) w)).
+    rewrite !relevance_of_sort_eq, !is_sprop_super. reflexivity.
+  - (* raising: the relevance of the type's sort, preserved by the lift *)
+    match goal with hA : typing _ _ ?A (tSort ?s1), hw : wf_sort _ ?s2, hl : leq_sort _ ?s1 ?s2,
+      IH : forall s3 : sort, typing _ _ ?A (tSort s3) -> _ |- _ =>
+      rewrite (IH _ hA), (leq_relevance_eq hl);
+      pose proof (hup := type_Up _ _ _ _ _ hA hw hl) end.
+    f_equal. exact (sort_agree wfΣ hInj hNorm _ _ _ _ hup sorted0).
+  - (* lowering: likewise *)
+    match goal with hA : typing _ _ ?A (tSort ?s1), hw : wf_sort _ ?s2, hl : leq_sort _ ?s1 ?s2,
+      IH : forall s3 : sort, typing _ _ (tUp _ _ ?A) (tSort s3) -> _ |- _ =>
+      rewrite (IH _ (type_Up _ _ _ _ _ hA hw hl)), <- (leq_relevance_eq hl);
+      f_equal; exact (sort_agree wfΣ hInj hNorm _ _ _ _ hA sorted0) end.
 Qed.
 
 (** ** The proof check *)
 
 (** The proof check answers with the sort of the operand's type. *)
 Lemma is_proof_typed {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
-  {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ)
+  {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   {declarations : Ast.Env.global_declarations}
   (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
   Γ t A s (typed : typing Σ Γ t A) (sorted : typing Σ Γ A (tSort s)) :
   Untyped.is_proof declarations (trans_local Γ) (trans t) = Untyped.pure (Some (Sort.is_sprop s)).
 Proof.
-  unfold Untyped.is_proof. rewrite (relevance_typed wfΣ hInj translated Γ t A typed s sorted).
+  unfold Untyped.is_proof. rewrite (relevance_typed wfΣ hInj hNorm translated Γ t A typed s sorted).
   rewrite relevance_of_sort_eq. destruct (Sort.is_sprop s); reflexivity.
 Qed.
