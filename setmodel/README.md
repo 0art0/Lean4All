@@ -186,7 +186,20 @@ occurrence and recursive fields mention no earlier field (e.g.
 closed and container/copy fields stay non-dependent; the compiled originals
 are only required to be assumptions with `rec_args_ok`
 (`nested_mvp_orig_bodyb`), and `block_shape` asks non-dependence only of
-the selected bodies.
+the selected bodies. Since G3b, leading recursive fields (before the first
+genuine occurrence) may mention earlier fixed fields, e.g. the `T n` of
+`node (n : nat) (t : T n)`. G4 phase 1: source blocks may be indexed. The
+compiled originals carry the source indices (`mvp_original_indices`),
+`block_shape` asks empty indices only of the selected (copy) bodies, and the
+semantic side (ST, NewInd) is index-generic under `mvp_indices_okb` and the
+extended `mvp_closedb`. The typing side requires `mvp_indexed_okb`
+(`NestedMvpTarget.v`): indices are assumptions, constructor indices are
+closed and free of source/target names, and every body with indices has no
+genuine occurrence in any of its constructors. So
+`T : nat -> Type := leaf : T 0 | node n (u : U) (t : T n) : T (S n) with
+U := mk : list U -> U` is accepted, but an indexed constructor with a
+`list U` field is not. Copy key arguments must name index-free bodies
+(`mvp_arg_okb`).
 
 `ModelRealizedEnvironment.v` proves typing/conversion soundness and conditional
 consistency for an explicit semantic environment satisfying the full model

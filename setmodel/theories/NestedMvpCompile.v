@@ -244,8 +244,15 @@ Definition mvp_original_constructor (c : constructor_body) : ident * nested_cons
 Definition mvp_elimination (b : one_inductive_body) : allowed_eliminations :=
   match b.(ind_kelim) with Some e => e | None => IntoAny end.
 
+(** G4: the compiled originals keep the indices of the source bodies
+    (renamed like the constructor results); the copies stay index-free. *)
+Definition mvp_index_binder (d : context_decl) : nested_binder :=
+  {| nb_name := d.(decl_name); nb_sort := d.(decl_sort); nb_type := nested_map_names mvp_rename d.(decl_type) |}.
+Definition mvp_original_indices (b : one_inductive_body) : list nested_binder :=
+  List.rev (map mvp_index_binder b.(ind_indices)).
+
 Definition mvp_original_body (b : one_inductive_body) : nested_body_view :=
-  {| nbv_name := b.(ind_name); nbv_captures := []; nbv_indices := []; nbv_sort := b.(ind_sort);
+  {| nbv_name := b.(ind_name); nbv_captures := []; nbv_indices := mvp_original_indices b; nbv_sort := b.(ind_sort);
      nbv_elimination := mvp_elimination b; nbv_relevance := b.(ind_relevance);
      nbv_constructors := map mvp_original_constructor b.(ind_ctors) |}.
 

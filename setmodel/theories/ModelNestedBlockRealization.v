@@ -137,7 +137,7 @@ Record block_shape (kn : kername) (md : mutual_inductive_body) (sel : nat -> boo
  bs_bodies : forall b body, nth_error md.(ind_bodies) b = Some body ->
    Sort.is_propositional body.(ind_sort) = false /\
    forall k cd, nth_error body.(ind_ctors) k = Some cd ->
-     cd.(cstr_indices) = [] /\ (sel b = true -> nondep_fields 0 (List.rev cd.(cstr_args)) = true) }.
+     sel b = true -> cd.(cstr_indices) = [] /\ nondep_fields 0 (List.rev cd.(cstr_args)) = true }.
 
 (** Every container accepted by [nested_container] (MVP fragment) is a block
     shape, whatever the selection and the universe declaration. *)
@@ -152,7 +152,7 @@ Proof.
  split; [destruct (Sort.is_propositional body.(ind_sort)); [discriminate|reflexivity]|].
  intros k cd cfound. have cinside := nth_error_In _ _ cfound.
  move: (proj1 (forallb_forall _ _) ctors cd cinside) => /andP [indices fields].
- split; [destruct cd.(cstr_indices); [reflexivity|discriminate]|intros _; exact fields].
+ intros _. split; [destruct cd.(cstr_indices); [reflexivity|discriminate]|exact fields].
 Qed.
 
 Lemma nth_of_error {A} (l : list A) q x d : nth_error l q = Some x -> nth q l d = x.
@@ -401,7 +401,7 @@ Lemma block_lookup b body k cd : sel b = true -> nth_error md.(ind_bodies) b = S
  nondep_fields 0 (List.rev cd.(cstr_args)) = true.
 Proof.
  intros selected bfound cfound. destruct (bs_bodies _ _ _ shape b body bfound) as [informative ctors].
- destruct (ctors k cd cfound) as [indices fields]. have := fields selected. tauto.
+ exact (conj informative (ctors k cd cfound selected)).
 Qed.
 Lemma block_fits As b body k cd values indices : #|As| = n -> sel b = true ->
  nth_error md.(ind_bodies) b = Some body -> nth_error body.(ind_ctors) k = Some cd ->
@@ -760,7 +760,7 @@ Proof.
  destruct (nth_error fam.(ff_constructors) k) as [[name fields]|]; cbn in cfound; [|discriminate].
  inversion cfound; subst cd; clear cfound. cbn.
  rw finite_constructor_fields List.rev_involutive.
- split; [exact (finite_constructor_result fields)|intros _; exact (finite_context_nondep target fields 0)].
+ intros _. split; [exact (finite_constructor_result fields)|exact (finite_context_nondep target fields 0)].
 Qed.
 Lemma finite_target_pars_fit {cf : checker_flags} (Σ : global_env) target families w :
  pars_fit (genv_of Σ.(declarations)) (finite_target target families) w [].

@@ -89,7 +89,8 @@ Qed.
     used by [nested_env_model_cons]:
     - [mvp_nested_block_checksb] (source shape, fields, copies, order, copy
       sorts, copy restriction: [mvp_block_checksb] of [ModelNestedStep.v]
-      without the closedness conjunct of [mvp_source_okb]);
+      without the closedness conjunct of [mvp_source_okb], plus the G4
+      index checks [mvp_indexed_okb] and [mvp_indices_okb]);
     - [mvp_nested_transfer_okb] (monomorphic source; since G2 the key
       instances are arbitrary, their consistency is derived from typing by
       [mvp_key_consistent] and their closedness is checked by [mvp_copy_okb]:
@@ -120,14 +121,14 @@ Definition mvp_nested_block_checksb (rest : global_declarations) kn (md : mutual
   mvp_source_shapeb md && mvp_block_okb md && forallb is_assumption md.(ind_params) &&
   mvp_fields_okb rest kn tg md && mvp_copies_validb rest kn tg md &&
   mvp_order_okb rest kn tg md && mvp_copy_sorts_okb rest kn tg md && mvp_copy_okb rest kn tg md &&
-  mvp_deps_okb rest kn tg md.
+  mvp_deps_okb rest kn tg md && mvp_indexed_okb rest kn tg md && mvp_indices_okb kn tg md.
 
 Lemma mvp_block_checksb_of rest kn md :
   mvp_nested_block_checksb rest kn md -> mvp_source_closedb md -> mvp_block_checksb rest kn md.
 Proof.
   rw /mvp_nested_block_checksb /mvp_block_checksb.
-  move=> /andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [h1 h2] h3] h4] h5] h6] h7] h8] h9] hc.
-  rw (mvp_source_okb_of_shape md h1 hc). now rw h2 h3 h4 h5 h6 h7 h8 h9.
+  move=> /andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [h1 h2] h3] h4] h5] h6] h7] h8] h9] h10] _] hc.
+  rw (mvp_source_okb_of_shape md h1 hc). now rw h2 h3 h4 h5 h6 h7 h8 h9 h10.
 Qed.
 
 (** [mvp_transfer_okb] without the occurrence certificate
@@ -203,7 +204,11 @@ Lemma mvp_closedb_typed {cf : checker_flags} univs retro rest kn md (g : genv) :
   mvp_closedb (declared_name (mk_global_env ContextSet.empty ((kn, InductiveDecl md) :: rest) Retroknowledge.empty)) md.
 Proof.
   intros wfr hfresh IH hud hon. rw /mvp_closedb. apply forallb_forall. intros b hin.
-  destruct (In_nth_error _ _ hin) as [i hi]. apply ind_closedb_complete.
+  destruct (In_nth_error _ _ hin) as [i hi]. apply/andP; split; cycle 1.
+  { destruct (realized_sound_in _ _ (ind_universes md) _ IH wfr eq_refl) as [sndr _].
+    eapply tclosed_impl; [|exact (ind_indices_closed _ _ sndr _ _ _ _ (Alli_nth_error _ _ _ _ _ _ (onInductives hon) hi))].
+    intros c h. exact (declared_name_cons _ _ _ _ _ _ h). }
+  apply ind_closedb_complete.
   eapply ind_closed_impl; [|exact (G.ind_closed_typed (g:=g) univs retro kn md rest wfr hfresh IH hud hon i b hi)].
   intros c h. exact h.
 Qed.
@@ -271,6 +276,7 @@ Theorem nested_cons_checked {cf : checker_flags} univs retro rest kn md (g : gen
 Proof.
   intros wfr hfresh IH hud hon hck.
   destruct (mvp_nested_okb_spec rest kn md hck) as [hb0 [htr0 [cls [clt nop]]]].
+  have hind : mvp_indices_okb kn (mvp_target_name rest kn) md by move: (hb0) => /andP [_ ->].
   have hb := mvp_block_checksb_of rest kn md hb0 (mvp_fields_closed_typed univs retro rest kn md wfr hfresh hud hon).
   have clo := mvp_closedb_typed univs retro rest kn md g wfr hfresh IH hud hon.
   have hpn : mvp_params_noocb kn (mvp_target_name rest kn) md
@@ -278,7 +284,7 @@ Proof.
   have hbd : mvp_bounded_okb kn md := mvp_bounded_okb_typed univs retro rest kn md wfr hfresh hud hon.
   pose proof hb as hb'.
   unfold mvp_block_checksb in hb'.
-  move: hb' => /andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [hsrc hblk] hpa] hfo] _] _] _] hcopy] hdeps].
+  move: hb' => /andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [hsrc hblk] hpa] hfo] _] _] _] hcopy] hdeps] _].
   have htr := mvp_transfer_okb_of rest kn _ md
     (mvp_occurrences_okb_typed univs retro rest kn md g wfr hfresh IH hud hon hfo) htr0.
   have hkc : forall k cmd, In k (mvp_keys rest kn (mvp_target_name rest kn) md) -> mvp_container rest k = Some cmd ->
@@ -292,7 +298,7 @@ Proof.
   exact (nested_env_model_cons univs retro rest kn md g wft modeled (rm_ok _ _ IH) hfresh
     (fun sel hsel => nested_compiled_target_block_shape _ _ _ _ _ sel
                   (mvp_compile_targetb rest kn (mvp_target_name rest kn) md hsrc hdeps hfo) hsel)
-    htr hcopy hkc hsrc hdeps hfo hbd hpn hpa hnp cls clt nop hblk hud clo IH).
+    htr hcopy hkc hsrc hdeps hfo hbd hind hpn hpa hnp cls clt nop hud clo IH).
 Qed.
 
 (** B4: environment induction. *)

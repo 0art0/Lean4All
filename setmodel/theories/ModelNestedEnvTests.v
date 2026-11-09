@@ -38,6 +38,31 @@ Definition dep_bad_view :=
     nbv_constructors := [("node", ncv_argument nm_name Sort.type0 Sort.type0 (nfv_constant (tInd (mkInd nmc_list_name 0) [] [nrs_tree]))
           (ncv_argument nm_name Sort.type0 Sort.type0 (nfv_constant (tInd (mkInd dep_natbox_name 0) [] [tRel 0])) (ncv_result [])))] |}.
 Definition dep_bad_block := nested_declaration_block nm_source Monomorphic_ctx [] [dep_bad_view] [].
+(** G4: an indexed body without genuine occurrence, mutual with a nested one:
+    [T : nat -> Type0 := leaf : T 0 | node (n : nat) (u : U) (t : T n) : T (S n)
+     with U : Type0 := mk : list U -> U]. *)
+Definition idx_zero := tConstruct (mkInd nmc_nat_name 0) 0 [] [].
+Definition idx_succ t := tConstruct (mkInd nmc_nat_name 0) 1 [] [t].
+Definition idx_nat_binder := {| nb_name := nm_name; nb_sort := Sort.type0; nb_type := nmc_nat |}.
+Definition idx_t_view (node_u : nested_field_view) :=
+ {| nbv_name := "T"; nbv_captures := []; nbv_indices := [idx_nat_binder]; nbv_sort := Sort.type0;
+    nbv_elimination := IntoAny; nbv_relevance := Relevant;
+    nbv_constructors := [("leaf", ncv_result [idx_zero]);
+      ("node", ncv_argument nm_name Sort.type0 Sort.type0 (nfv_constant nmc_nat)
+        (ncv_argument nm_name Sort.type0 Sort.type0 node_u
+          (ncv_argument nm_name Sort.type0 Sort.type0 (nfv_recursive 0 [tRel 1])
+            (ncv_result [idx_succ (tRel 2)]))))] |}.
+Definition idx_u_view :=
+ {| nbv_name := "U"; nbv_captures := []; nbv_indices := []; nbv_sort := Sort.type0;
+    nbv_elimination := IntoAny; nbv_relevance := Relevant;
+    nbv_constructors := [("mk", ncv_argument nm_name Sort.type0 Sort.type0
+      (nfv_constant (tInd (mkInd nmc_list_name 0) [] [tInd (mkInd nm_source 1) [] []])) (ncv_result []))] |}.
+Definition idx_block := nested_declaration_block nm_source Monomorphic_ctx []
+  [idx_t_view (nfv_recursive 1 []); idx_u_view] [].
+(** G4 restriction: the indexed constructor itself contains a genuine
+    occurrence, [node (n : nat) (u : list U) (t : T n) : T (S n)]. *)
+Definition idx_bad_block := nested_declaration_block nm_source Monomorphic_ctx []
+  [idx_t_view (nfv_constant (tInd (mkInd nmc_list_name 0) [] [tInd (mkInd nm_source 1) [] []])); idx_u_view] [].
 
 Module ModelNestedEnvTests (Import Z : IZFU) (Import C : ChoiceOp Z).
   Module Import E := ModelNestedEnv.ModelNestedEnv Z C.
@@ -145,5 +170,15 @@ Module ModelNestedEnvTests (Import Z : IZFU) (Import C : ChoiceOp Z).
     mvp_deps_okb dep_env nm_source (mvp_target_name dep_env nm_source) dep_bad_block = false.
   Proof. vm_compute. reflexivity. Qed.
   Example dep_bad_rejected : mvp_nested_okb dep_env nm_source dep_bad_block = false.
+  Proof. vm_compute. reflexivity. Qed.
+  (** G4: indexed source blocks. *)
+  Example idx_nested_ok : mvp_nested_okb nmc_ln_env nm_source idx_block = true.
+  Proof. vm_compute. reflexivity. Qed.
+  Example idx_env_ok : mvp_env_okb ((nm_source, InductiveDecl idx_block) :: nmc_ln_env) = true.
+  Proof. vm_compute. reflexivity. Qed.
+  Example idx_bad_indexed_rejected :
+    mvp_indexed_okb nmc_ln_env nm_source (mvp_target_name nmc_ln_env nm_source) idx_bad_block = false.
+  Proof. vm_compute. reflexivity. Qed.
+  Example idx_bad_rejected : mvp_nested_okb nmc_ln_env nm_source idx_bad_block = false.
   Proof. vm_compute. reflexivity. Qed.
 End ModelNestedEnvTests.

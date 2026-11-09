@@ -476,7 +476,7 @@ Lemma block_lookup b body k cd : sel b = true -> nth_error md.(ind_bodies) b = S
  nondep_fields 0 (List.rev cd.(cstr_args)) = true.
 Proof.
  intros selected bfound cfound. destruct (bs_bodies _ _ _ shape b body bfound) as [informative ctors].
- destruct (ctors k cd cfound) as [indices fields]. have := fields selected. tauto.
+ exact (conj informative (ctors k cd cfound selected)).
 Qed.
 Lemma block_fits As b body k cd values indices : #|As| = n -> sel b = true ->
  nth_error md.(ind_bodies) b = Some body -> nth_error body.(ind_ctors) k = Some cd ->

@@ -31,7 +31,7 @@ Definition mvp_block_checksb (rest : global_declarations) kn (md : mutual_induct
   mvp_source_okb md && mvp_block_okb md && forallb is_assumption md.(ind_params) &&
   mvp_fields_okb rest kn tg md && mvp_copies_validb rest kn tg md &&
   mvp_order_okb rest kn tg md && mvp_copy_sorts_okb rest kn tg md && mvp_copy_okb rest kn tg md &&
-  mvp_deps_okb rest kn tg md.
+  mvp_deps_okb rest kn tg md && mvp_indexed_okb rest kn tg md.
 
 (** B2: the target step. *)
 Theorem nested_target_step {cf : checker_flags} univs retro rest kn md (g : genv) :
@@ -47,11 +47,11 @@ Theorem nested_target_step {cf : checker_flags} univs retro rest kn md (g : genv
 Proof.
   intros Σ0 tg mt wfr IH hud fkn onI hck.
   unfold mvp_block_checksb in hck. fold tg in hck.
-  move: hck => /andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [hsrc hblk] hpa] hfo] hcv] hord] hsorts] hcopy] hdeps].
+  move: hck => /andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [hsrc hblk] hpa] hfo] hcv] hord] hsorts] hcopy] hdeps] hidx].
   have ftg : fresh_global tg rest := mvp_target_name_fresh rest kn.
   have ne : kn <> tg by (intros e; exact (mvp_target_name_neq rest kn (eq_sym e))).
   destruct (mvp_compiled_target_environment (gcc := structural_guard_checker_correct)
-              univs retro rest kn tg md wfr hud fkn ftg ne onI hsrc hblk hpa hfo hcv hord hsorts hcopy hdeps)
+              univs retro rest kn tg md wfr hud fkn ftg ne onI hsrc hblk hpa hidx hfo hcv hord hsorts hcopy hdeps)
     as [wft [onT [[hsup hpl] _]]].
   split; [exact wft|].
   exact (G.realized_cons_block univs retro tg mt rest g wfr ftg IH hud onT hsup hpl).

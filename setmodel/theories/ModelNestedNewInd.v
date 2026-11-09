@@ -98,17 +98,17 @@ Proof.
   apply andb_prop in h as [_ h]. exact (IHt2 _ _ _ _ h e).
 Qed.
 
-Lemma decompose_prods_rec_shape kn u np nb t s Δ T s' :
-  mvp_rec_shapeb kn u np nb t -> FixShape.decompose_prods t s = (Δ, T, s') ->
-  exists ind args, T = tInd ind u args /\ ind.(inductive_mind) = kn /\ ind.(inductive_ind) < nb /\
+Lemma decompose_prods_rec_shape kn u ars t s Δ T s' :
+  mvp_rec_shapeb kn u ars t -> FixShape.decompose_prods t s = (Δ, T, s') ->
+  exists ind args, T = tInd ind u args /\ ind.(inductive_mind) = kn /\ nth_error ars ind.(inductive_ind) = Some #|args| /\
     forallb (no_ind_occ kn) args.
 Proof.
   induction t in s, Δ, T, s' |- *; cbn; intros h hd; try discriminate.
   - destruct (FixShape.decompose_prods t2 _) as [[Δ0 T0] s0] eqn:e. injection hd as _ <- _.
     apply andb_prop in h as [_ h]. exact (IHt2 _ _ _ _ h e).
-  - injection hd as _ <- _. destruct (andb_prop _ _ h) as [h1 ha]. destruct (andb_prop _ _ h1) as [h2 _].
-    destruct (andb_prop _ _ h2) as [h3 hlt]. destruct (andb_prop _ _ h3) as [hm hu].
-    move: hu; case: eqb_spec => // -> _. move: hm; case: eqb_spec => // hm _. move/Nat.ltb_spec0: hlt => hlt.
+  - injection hd as _ <- _. destruct (andb_prop _ _ h) as [h1 ha]. destruct (andb_prop _ _ h1) as [h2 h3].
+    destruct (andb_prop _ _ h2) as [hm hu].
+    move: hu; case: eqb_spec => // -> _. move: hm; case: eqb_spec => // hm _. move: h3; case: eqb_spec => // hlt _.
     now exists ind, args.
 Qed.
 
@@ -139,8 +139,10 @@ Definition ind_closedb (P : kername -> bool) (md : mutual_inductive_body) (b : o
     forallb (wfm P (#|c.(cstr_args)| + #|md.(ind_params)|)) c.(cstr_indices) &&
     (#|c.(cstr_indices)| =? context_assumptions b.(ind_indices))) b.(ind_ctors).
 
+(** G4: the indices of every body are closed under the parameters too
+    (on the plain path, [ind_indices_closed] from the typed arity). *)
 Definition mvp_closedb (P : kername -> bool) (md : mutual_inductive_body) : bool :=
-  forallb (ind_closedb P md) md.(ind_bodies).
+  forallb (fun b => ind_closedb P md b && tclosed P #|md.(ind_params)| (List.rev b.(ind_indices))) md.(ind_bodies).
 
 Lemma ind_closedb_spec P md b : ind_closedb P md b -> ind_closed P md b.
 Proof.
@@ -158,7 +160,14 @@ Qed.
 
 Lemma mvp_closedb_spec P md i b : mvp_closedb P md -> nth_error md.(ind_bodies) i = Some b -> ind_closed P md b.
 Proof.
-  rw /mvp_closedb => /forallb_forall h hb. exact (ind_closedb_spec P md b (h b (nth_error_In _ _ hb))).
+  rw /mvp_closedb => /forallb_forall h hb.
+  exact (ind_closedb_spec P md b (proj1 (andb_prop _ _ (h b (nth_error_In _ _ hb))))).
+Qed.
+
+Lemma mvp_closedb_indices P md i b : mvp_closedb P md -> nth_error md.(ind_bodies) i = Some b ->
+  tclosed P #|md.(ind_params)| (List.rev b.(ind_indices)).
+Proof.
+  rw /mvp_closedb => /forallb_forall h hb. exact (proj2 (andb_prop _ _ (h b (nth_error_In _ _ hb)))).
 Qed.
 
 Import L.
@@ -301,10 +310,10 @@ Section NewInd.
     (keys_consistent : forall k cmd, In k (mvp_keys rest kn tg md) -> mvp_container rest k = Some cmd ->
        consistent_instance_ext (mk_global_env univs rest retro, md.(ind_universes)) cmd.(ind_universes) k.1.2)
     (src : mvp_source_okb md) (deps : mvp_deps_okb rest kn tg md) (fok : mvp_fields_okb rest kn tg md) (bnd : mvp_bounded_okb kn md)
-    (pnoc : mvp_params_noocb kn tg md) (hpa : forallb is_assumption md.(ind_params))
+    (idx : mvp_indices_okb kn tg md) (pnoc : mvp_params_noocb kn tg md) (hpa : forallb is_assumption md.(ind_params))
     (hnp : md.(ind_npars) = #|md.(ind_params)|)
     (cls : closedu_mindb md) (clt : closedu_mindb mt) (nop : no_projsb md)
-    (bok : mvp_block_okb md) (udecl : on_udecl univs md.(ind_universes)).
+    (udecl : on_udecl univs md.(ind_universes)).
 
   Let ne : kn <> tg := fun e => mvp_target_name_neq rest kn (eq_sym e).
   Let hgt : genv_ok gt := block_step_ok g0 tg mt hg0.
@@ -389,7 +398,7 @@ Section NewInd.
     intros hb hf. have hl := pars_fit_len _ _ _ _ hf. rw hnp in hl.
     have hf' := pars_fit_firstn _ _ _ _ hf. rw hnp in hf'.
     exact (ST.ind_sem_transfer univs retro rest kn tg md g0 wft modeled ne sht transfer copy keys_consistent φ v hv
-             pnoc hpa hnp src deps fok bnd i b hb args hl hf').
+             pnoc hpa hnp src deps fok bnd idx i b hb args hl hf').
   Qed.
 
   Lemma ind_sem_at i b u args : nth_error md.(ind_bodies) i = Some b ->
@@ -555,13 +564,12 @@ Section NewInd.
     injection e as <-. exact udecl.
   Qed.
 
-  Lemma ni_idxcl_new : forall ind mdecl idecl, declared_inductive Σc ind mdecl idecl -> ind.(inductive_mind) = kn ->
+  Lemma ni_idxcl_new (clo : mvp_closedb (declared_name Σc) md) : forall ind mdecl idecl, declared_inductive Σc ind mdecl idecl -> ind.(inductive_mind) = kn ->
     tclosed (declared_name Σc) #|mdecl.(ind_params)| (List.rev idecl.(ind_indices)).
   Proof.
     intros [m i] mdecl idecl hd hm.
     destruct (decl_new _ _ _ hd hm) as [-> hb]. cbn in hm, hb. subst m. rename idecl into b.
-    move: bok => /mvp_block_okb_spec [_ [_ [_ hi]]].
-    rw (hi b (nth_error_In _ _ hb)). reflexivity.
+    exact (mvp_closedb_indices _ md i b clo hb).
   Qed.
 
   (** Valuation bridges over universe-closed telescopes. *)
@@ -584,6 +592,25 @@ Section NewInd.
   Lemma penv_vw g v u m pv : genv_ok g -> closedu_ctxb (ptel m) ->
     forall j, penv g v m pv j ≡ penv g (subst_instance_valuation u v) m pv j.
   Proof. intros hg hc. exact (penv_agree _ _ _ _ _ _ (tagree_sym _ _ _ _ _ (closedu_tagree g v u _ hg hc))). Qed.
+
+  Lemma cindices_vw g v u m c pv bs : genv_ok g -> closedu_ctxb (ptel m) -> closedu_ctxb (ctel c) ->
+    forallb (closedu 0) c.(cstr_indices) ->
+    cindices g v m c pv bs ≡ cindices g (subst_instance_valuation u v) m c pv bs.
+  Proof.
+    intros hg hp hc hi. unfold cindices.
+    refine (trans (map_interp_env _ _ _ _ _ (tenv_agree _ _ _ _ _ _ _ bs
+              (tagree_sym _ _ _ _ _ (closedu_tagree g v u _ hg hc)) (penv_vw g v u m pv hg hp))) _).
+    apply ST.map_eqS. intros t ht. symmetry. apply closedu_interp; [exact hg|].
+    exact (proj1 (forallb_forall _ _) hi t ht).
+  Qed.
+
+  (** G4: the indices of a compiled original are the renamed source indices. *)
+  Lemma body'_indices i b : List.rev (body' i b).(ind_indices) =
+    map (fun d => nested_binder_decl (mvp_index_binder kn tg d)) (List.rev b.(ind_indices)).
+  Proof.
+    rw /body' /= /nested_body_indices /nested_binders_context /mvp_original_indices /=.
+    rw !map_rev map_map List.rev_involutive. reflexivity.
+  Qed.
 
   Lemma params_target : mt.(ind_params) = md.(ind_params).
   Proof.
@@ -676,9 +703,49 @@ Section NewInd.
     Box (tsat gs v (List.rev idecl.(ind_indices)) (penv gs v mdecl pv) (cindices gs v mdecl cdecl pv bs)).
   Proof.
     intros [m i] mdecl idecl k cdecl v pv bs hd hm.
-    destruct (decl_new _ _ _ hd hm) as [-> hb]. cbn in hm, hb. subst m.
-    move: bok => /mvp_block_okb_spec [_ [_ [_ hi]]].
-    rw (hi idecl (nth_error_In _ _ hb)). intros. constructor. exact ttS.
+    destruct (decl_new _ _ _ hd hm) as [-> hb]. cbn in hm, hb. subst m. rename idecl into b, cdecl into c.
+    intros hk hv hl hp hbs.
+    have hbi := nth_error_In _ _ hb. have hci := nth_error_In _ _ hk.
+    have hl' : #|pv| = context_assumptions mt.(ind_params) by rw params_target.
+    have hP := ptel_closed_src.
+    have hPt : closedu_ctxb (ptel mt) by rw (ST.ptel_target rest kn tg md hpa).
+    assert (hpt : tsat gt v (ptel mt) junk pv).
+    { rw (ST.ptel_target rest kn tg md hpa).
+      exact (tsat_agree _ _ _ _ _ _ _ _ (params_agree_v v) (fun _ => eqS_refl _) hp). }
+    have hnp' : #|pv| = #|ind_params md| by rw hl (ST.context_assumptions_forallb _ hpa).
+    assert (fit : pars_fit gt mt (subst_instance_valuation [] v) pv).
+    { have e := pars_fit_intro gt mt (subst_instance_valuation [] v) pv [] ltac:(by rw target_npars' hnp)
+        (tsat_vw gt v [] _ _ _ pv hgt hPt (fun _ => eqS_refl _) hpt).
+      rw List.app_nil_r in e. exact e. }
+    have hpe := ST.penv_transfer rest kn tg md g0 v hpa pv.
+    have hbw := tsat_vw gs v [] _ _ _ bs hgs (ctel_closed_src i b k c hb hk) (penv_vw gs v [] md pv hgs hP) hbs.
+    pose proof (fstS (ST.ctor_tsat_transfer univs retro rest kn tg md g0 wft modeled ne sht transfer copy keys_consistent
+                  _ v hv deps fok bnd b hbi c hci pv hnp' fit hpe i (ind_sort b) bs) hbw) as hbtw.
+    have hbt := tsat_wv gt v [] _ _ _ bs hgt (ctel_closed_tgt i b k c hb hk) (fun j => sym (penv_vw gt v [] mt pv hgt hPt j)) hbtw.
+    destruct (rm_cidx _ _ modeled (mkInd tg i) mt (body' i b) k (ctor' i b c) v pv bs (decl_target i b hb)
+                (ctor_target i b k c hk) hv hl' hpt hbt) as [h].
+    constructor.
+    have hbct := closedu_mindb_body mt i _ clt (ST.body_target rest kn tg md i b hb).
+    have hcct := closedu_bodyb_ctor _ k _ hbct (ctor_target i b k c hk).
+    have hbcs := closedu_mindb_body md i b cls hb.
+    have hccs := closedu_bodyb_ctor b k c hbcs hk.
+    have hit : closedu_ctxb (List.rev (body' i b).(ind_indices)).
+    { rw closedu_ctxb_rev. move: hbct => /andP [/andP [_ e] _]. exact e. }
+    have his : closedu_ctxb (List.rev b.(ind_indices)).
+    { rw closedu_ctxb_rev. move: hbcs => /andP [/andP [_ e] _]. exact e. }
+    have hw := tsat_vw gt v [] _ _ _ _ hgt hit (penv_vw gt v [] mt pv hgt hPt) h.
+    assert (hcw : cindices gt v mt (ctor' i b c) pv bs ≡ cindices gs (subst_instance_valuation [] v) md c pv bs).
+    { refine (trans (cindices_vw gt v [] mt _ pv bs hgt hPt (ctel_closed_tgt i b k c hb hk)
+                (proj2 (andb_prop _ _ hcct))) _).
+      symmetry. eapply ST.ctor_cindices_transfer; eassumption. }
+    have hw' := transpS (fun l => tsat _ _ _ _ l) hcw hw.
+    rw body'_indices in hw'.
+    have hs := sndS (ST.tsat_renamed g0 kn tg mt #|md.(ind_bodies)| (subst_instance_valuation [] v) _ _ _ _
+                 (eq_ind_r (fun l => forallb _ l) (eq_trans (forallb_rev _ _) (mvp_indices_okb_body _ _ _ idx b hbi)) eq_refl)
+                 hpe) hw'.
+    have hs' := tsat_wv gs v [] _ _ _ _ hgs his (fun j => sym (penv_vw gs v [] md pv hgs hP j)) hs.
+    refine (transpS (fun l => tsat _ _ _ _ l) _ hs').
+    symmetry. exact (cindices_vw gs v [] md c pv bs hgs hP (ctel_closed_src i b k c hb hk) (proj2 (andb_prop _ _ hccs))).
   Qed.
 
   Lemma ni_branch_new : forall ind k mdecl idecl u v pv cv, declared_inductive Σc ind mdecl idecl ->
@@ -771,7 +838,7 @@ Section NewInd.
       move: hn => /andP [hn _]. by rw hm' eqb_refl in hn.
     - have h := decompose_prods_noocc kn _ _ _ _ _ hn hdec. cbn in h.
       move: h => /andP [h _]. by rw hm' eqb_refl in h.
-    - destruct (decompose_prods_rec_shape _ _ _ _ _ _ _ _ _ hn hdec) as [ind0 [args0 [e _]]].
+    - destruct (decompose_prods_rec_shape _ _ _ _ _ _ _ _ hn hdec) as [ind0 [args0 [e _]]].
       injection e as _ e2 _. rw e2. reflexivity.
   Qed.
 
@@ -811,9 +878,12 @@ Section NewInd.
       move: hn => /andP [hn _]. by rw hm eqb_refl in hn.
     - exfalso. have h := decompose_prods_noocc kn _ _ _ _ _ hn hdec. cbn in h.
       move: h => /andP [h _]. by rw hm eqb_refl in h.
-    - destruct (decompose_prods_rec_shape _ _ _ _ _ _ _ _ _ hn hdec) as [ind0 [args0 [e [_ [hlt hargs]]]]].
+    - destruct (decompose_prods_rec_shape _ _ _ _ _ _ _ _ hn hdec) as [ind0 [args0 [e [_ [hlt hargs]]]]].
       injection e as e1 _ e3. subst ind0 args0.
-      split; [exact hlt|split; [exact hargs|split; [|exact hso]]].
+      have hlt' : inductive_ind ind' < #|md.(ind_bodies)|.
+      { have hs : nth_error (mvp_arities #|md.(ind_params)| md.(ind_bodies)) (inductive_ind ind') <> None by rw hlt.
+        apply nth_error_Some in hs. by rw /mvp_arities length_map in hs. }
+      split; [exact hlt'|split; [exact hargs|split; [|exact hso]]].
       intros g q. rw /mvp_occurrence. destruct (nested_occ rest kn (decl_type dd)) eqn:hno; [|reflexivity].
       destruct (g <=? q); [|reflexivity].
       destruct (decl_type dd) eqn:et; try reflexivity.
@@ -891,7 +961,7 @@ Section NewInd.
       - rw (ST.ptel_target rest kn tg md hpa) in hpt.
         exact (tsat_agree _ _ _ _ _ _ _ _ (tagree_sym _ _ _ _ _ (params_agree_at v [])) (fun _ => eqS_refl _) hpt).
       - exact (sndS (ST.ctor_fits_transfer univs retro rest kn tg md g0 wft modeled ne sht transfer copy keys_consistent φ v hv
-                       hpa src deps fok bnd j' b hb pv iv k bs hnp' fit) hfit).
+                       hpa src deps fok bnd idx j' b hb pv iv k bs hnp' fit) hfit).
       - intros q dd Δd ind' u' args' s' hq hbd hdec hm e he hmem.
         destruct (rec_arg_facts b c dd Δd ind' u' args' s' hbi hci (nth_error_In _ _ hq) hdec hm)
           as [hlt [hargs [_ hso]]].
@@ -946,7 +1016,7 @@ Section NewInd.
        ni_udecl := ni_udecl_new; ni_small := ni_small_new; ni_single_ctors := ni_single_ctors_new;
        ni_single_args := ni_single_args_new; ni_irr := ni_irr_new; ni_proj_rec := ni_proj_rec_new;
        ni_field_prop := ni_field_prop_new; ni_rec := ni_rec_new; ni_recarg := ni_recarg_new;
-       ni_idxcl := ni_idxcl_new; ni_cidx := ni_cidx_new |}.
+       ni_idxcl := ni_idxcl_new clo; ni_cidx := ni_cidx_new |}.
 
   Theorem nested_env_model_cons (clo : mvp_closedb (declared_name Σc) md)
     (IH : realized_env_model (mk_global_env univs rest retro) g0) :

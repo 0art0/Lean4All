@@ -28,7 +28,7 @@ Lemma mvp_arg_ok_compiled Σ kn target md ui a p : kn <> target ->
     nth_error (mvp_compile Σ kn target md).(ind_bodies) j = Some body /\
     subst_instance ui p.(decl_type) = tSort body.(ind_sort) /\ p.(decl_body) = None.
 Proof.
-  intros ne (j & b & -> & hb & ht) hp.
+  intros ne (j & b & -> & hb & ht & _) hp.
   eexists j, _. split; [|split; [exact (mvp_compile_original_body Σ kn target md j b hb)|split; [exact ht|exact hp]]].
   cbn. rw /mvp_params List.length_rev length_map. reflexivity.
 Qed.
