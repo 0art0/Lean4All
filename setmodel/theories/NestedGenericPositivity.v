@@ -69,6 +69,9 @@ Context (abstracts : global_env_ext -> inductive -> inductive -> mutual_inductiv
    generic_positive_container_using Σ kn md ((mkInd selected 0,u)::heads) Γ (mkInd selected 0) u
      (nested_generic_constructor_instance u nrec args container body abstracted)) body.(ind_ctors) ->
  generic_positive_argument_using Σ kn md heads Γ (tInd ind u args)
+    | gpa_up heads Γ s s' A :
+        generic_positive_argument_using Σ kn md heads Γ A ->
+        generic_positive_argument_using Σ kn md heads Γ (tUp s s' A)
     with generic_positive_container_using (Σ : global_env_ext) (kn : kername)
         (md : mutual_inductive_body) :
         list nesting_head -> context -> inductive -> Instance.t -> term -> Type :=
@@ -110,6 +113,7 @@ Context (abstracts : global_env_ext -> inductive -> inductive -> mutual_inductiv
       - now apply gpa_let.
       - eapply gpa_product; [eassumption|apply IHX].
       - eapply gpa_reduction; [eassumption|apply IHX].
+      - apply gpa_up. apply IHX.
     Qed.
 
     Theorem positive_constructor_is_generic_using Σ kn md i Γ t :

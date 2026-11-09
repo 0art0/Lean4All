@@ -51,7 +51,7 @@ Proof.
        (tProd nm_name Sort.type0 Sort.type0 (tRel 1)
          (tInd (mkInd nm_target 0) [] [tRel 2;tRel 1])) ngm_abstracted).
      eapply anc_product; [apply anc_closed; reflexivity|].
-     apply anc_recursive; repeat constructor.
+     apply anc_recursive; repeat constructor; try (eexists; split; [apply up_reduct_red, pos_red_refl|apply up_of_refl]).
    + rewrite (nested_generic_constructor_instance_all [] (nncopy_arguments ngm_copy)
        ngm_block ngm_body ngm_abstracted ltac:(reflexivity)).
      unfold nested_constructor_instance. rewrite (closedu_subst_instance [] ngm_abstracted eq_refl).
@@ -156,7 +156,7 @@ Proof.
        (tProd nm_name Sort.type0 Sort.type0 ngm_beta_type
          (tInd (mkInd nm_target 0) [] [tRel 2;tRel 1])) ngm_beta_abstracted).
      eapply anc_product; [apply anc_closed; reflexivity|].
-     apply anc_recursive; repeat constructor.
+     apply anc_recursive; repeat constructor; try (eexists; split; [apply up_reduct_red, pos_red_refl|apply up_of_refl]).
    + rewrite (nested_generic_constructor_instance_all [] (nncopy_arguments ngm_copy)
        ngm_beta_block ngm_beta_body ngm_beta_abstracted ltac:(reflexivity)).
      unfold nested_constructor_instance. rewrite (closedu_subst_instance [] ngm_beta_abstracted eq_refl).
@@ -289,7 +289,7 @@ Proof.
        (tProd nm_name Sort.type0 Sort.type0 (ngp_code (tRel 0))
          (tInd (mkInd ngp_family 0) [] [tRel 2;tRel 1])) ngp_abstracted).
      eapply anc_product; [apply anc_closed; reflexivity|].
-     apply anc_recursive; repeat constructor.
+     apply anc_recursive; repeat constructor; try (eexists; split; [apply up_reduct_red, pos_red_refl|apply up_of_refl]).
    + rewrite (nested_generic_constructor_instance_all [] (nncopy_arguments ngp_copy)
        ngp_family_block ngp_family_body ngp_abstracted ltac:(reflexivity)).
      unfold nested_constructor_instance. rewrite (closedu_subst_instance [] ngp_abstracted eq_refl).

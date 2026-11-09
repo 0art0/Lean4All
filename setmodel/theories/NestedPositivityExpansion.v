@@ -21,6 +21,7 @@ Inductive nested_expanded_field :=
 | nef_product (na : aname) (sA sB : sort) (A : term) (B : nested_expanded_field)
 | nef_open (ind : inductive) (u : Instance.t) (args : list term)
     (marker : inductive) (constructors : list nested_expanded_constructor)
+| nef_up (s s' : sort) (A : nested_expanded_field)
 with nested_expanded_constructor :=
 | nec_result (args : list term)
 | nec_field (na : aname) (sA sB : sort) (A : nested_expanded_field) (B : nested_expanded_constructor).
@@ -63,6 +64,8 @@ Inductive nested_field_expansion : list nesting_head -> context -> term -> neste
       (nested_constructor_instance u (nested_open_arguments container nrec args) abstracted) child)
     body.(ind_ctors) children ->
  nested_field_expansion heads Γ (tInd ind u args) (nef_open ind u args marker children)
+| nfe_up heads Γ s s' A selected : nested_field_expansion heads Γ A selected ->
+ nested_field_expansion heads Γ (tUp s s' A) (nef_up s s' selected)
 with nested_container_expansion : list nesting_head -> context -> inductive -> Instance.t -> term -> nested_expanded_constructor -> Type :=
 | nce_result heads Γ marker u args : All (no_block_occ owner Γ) args ->
  nested_container_expansion heads Γ marker u (tInd marker u args) (nec_result args)
@@ -87,7 +90,8 @@ Proof.
  - destruct positive as [heads Γ t absent | heads Γ args ind body count absent current |
      heads Γ na sA sB A B absent codomain | heads Γ na s b A B T rest |
      heads Γ t reduct reduced rest | heads Γ ind u args active absent |
-     heads Γ ind u args container body nrec declared single independent zero foreign parameters prefix count absent closed capture_free constructors].
+     heads Γ ind u args container body nrec declared single independent zero foreign parameters prefix count absent closed capture_free constructors |
+     heads Γ s s' A rest].
    + exists (nef_closed t). now constructor.
    + destruct current as [same found]. destruct ind as [name i]; cbn in same,found. subst name.
      exists (nef_recursive i args). eapply nfe_recursive; [eassumption|eassumption|]. exact (All_impl absent (fun _ h => unbox h)).
@@ -121,6 +125,7 @@ Proof.
          exists abstracted. split; assumption. }
      destruct expanded as [children checked]. exists (nef_open ind u args marker children).
      eapply nfe_open; try eassumption; try exact (All_impl absent (fun _ h => unbox h)). constructor; assumption.
+   + destruct (nested_expand_argument _ _ _ rest) as [selected checked]. exists (nef_up s s' selected). now apply nfe_up.
  - destruct positive as [heads Γ marker u args absent |
      heads Γ marker u na sA sB A B domain codomain | heads Γ marker u na s b A B T rest |
      heads Γ marker u t reduct reduced rest].

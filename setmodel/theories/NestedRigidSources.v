@@ -204,6 +204,7 @@ Proof.
    rewrite (IH _ _ _ _ c1 hA) hC /=. exact (IH _ _ _ _ c2 hb).
  - have e := positivity_red_rigid _ _ _ _ p (rigid_source_positivity_rigid _ _ h).
    subst reduct. exact (IH _ _ _ _ c h).
+ - discriminate h.
 Qed.
 
 (** ** The rigid expansion invariant *)
@@ -236,6 +237,7 @@ Proof.
  - intros Γ na s b A B T [_ h]. discriminate h.
  - intros Γ t reduct red [hΓ h].
    rewrite (positivity_red_rigid _ _ _ _ red (rigid_source_positivity_rigid _ _ h)). exact (hΓ, h).
+ - intros Γ s s' A [_ h]. discriminate h.
  - intros heads Γ ind u args container body nrec marker decl _ _ _ fresh [hΓ h].
    cbn in h. move/andP: h=> [hok hargs].
    destruct decl as [hmind hbody].

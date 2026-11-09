@@ -6,7 +6,8 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICPositivityReduction PCUICGuardSpecification PCUICAnnotatedSpine PCUICTelescopeWf.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
-From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity.
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICNormalSound.
+From MetaRocq.PCUIC Require Import PCUICConversionBoundary PCUICWfUniverses PCUICClosedTyp PCUICAnnotatedCumulTyping.
 From MetaRocq.SafeChecker Require Import PCUICNestedPositivityTransport PCUICNestedPositivitySyntax.
 From MetaRocq.SetModel Require Import SetLogic SetTheory NestedGenericExpansion
  NestedGenericMaterialReduction ModelNestedExpandedGuards.
@@ -17,10 +18,37 @@ Set Default Goal Selector "!".
 Section Typed.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect}
  (Σ : global_env_ext) (wfΣ : wf Σ) (hInj : Property1 Σ)
- (hHeads : DeclarativeNeutralInjectivity Σ) (g : genv)
+ (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ} (g : genv)
  (hconv : forall Γ pb t u A, cumulSpec0 typing Σ Γ pb t u A -> Pcm Σ g Γ pb t u A)
  (owner : kername) (md : mutual_inductive_body)
  (abstracts : global_env_ext -> inductive -> inductive -> mutual_inductive_body -> one_inductive_body -> constructor_body -> nat -> term -> Type).
+(** Material reduction is a typed conversion: binder steps by the safechecker
+    theorem, lifts by [cumul_Up]. *)
+Theorem material_reduction_comparison Γ t u (reduced : material_reduction Σ Γ t u) :
+ forall T, typing Σ Γ t T -> cumulSpec0 typing Σ Γ Conv t u T.
+Proof.
+ induction reduced; intros T typed.
+ - exact (nested_binder_reduction_comparison (gcc:=gcc) (pst:=@comparison_positivity_stable _ _ gcc) wfΣ hInj hHeads hNorm _ _ _ n _ typed).
+ - destruct (inversion_tUp typed) as [hA [hs' hl]].
+   pose proof (IHreduced _ hA) as inner.
+   assert (hs : wf_sort Σ s) by exact (typing_wf_sort wfΣ hA).
+   assert (comparison : cumulSpec0 typing Σ Γ Conv (tUp s s' A) (tUp s s' A') (tSort s')).
+   { eapply cumul_Up; [exact hs|exact hs'|exact hs|exact hs'|apply compare_sort_refl|apply compare_sort_refl|exact hl|exact hl|exact inner]. }
+   exact (conversion_retype wfΣ comparison typed).
+ - pose proof (annotated_prod_decl typed) as domain.
+   pose proof (inversion_Prod_codom typed) as body.
+   pose proof (IHreduced1 _ (unlift_TypUniv domain)) as domain_conversion.
+   pose proof (IHreduced2 _ body) as body_conversion.
+   assert (comparison : cumulSpec0 typing Σ Γ Conv (tProd na sa sb A B) (tProd na sa sb A' B')
+      (tSort (Sort.sort_of_product sa sb))).
+   { eapply cumul_Prod; [reflexivity|apply compare_sort_refl| |apply compare_sort_refl| |exact domain|exact domain_conversion|exact body_conversion].
+     - exact (typing_wf_sort wfΣ (unlift_TypUniv domain)).
+     - exact (typing_wf_sort wfΣ body). }
+   exact (conversion_retype wfΣ comparison typed).
+ - pose proof (IHreduced1 _ typed) as first.
+   pose proof ((cumul_typing wfΣ _ _ _ _ _ first).2) as typed_next.
+   eapply cumul_Trans; [exact (typing_closed_context typed)|exact first|now apply IHreduced2].
+Qed.
 Lemma expanded_source_observation heads Γ marker u source expanded
  (checked : generic_container_expansion_using abstracts Σ owner md heads Γ marker u source expanded) :
  nested_constructor_telescope marker source ->
@@ -38,7 +66,7 @@ Proof.
  - pose proof (unlift_TypUniv (annotated_prod_decl typed)) as domain_typed.
    pose proof (inversion_Prod_codom typed) as body_typed.
    assert (body_shape : nested_constructor_telescope marker body) by (inversion shape; assumption).
-   have compared := nested_binder_reduction_comparison (gcc:=gcc) (pst:=@comparison_positivity_stable _ _ gcc) wfΣ hInj hHeads _ _ _
+   have compared := material_reduction_comparison _ _ _
      (material_field_reduction Σ owner md abstracts _ _ _ _ field_checked) _ domain_typed.
    destruct (hconv _ _ _ _ _ compared) as [sound].
    have same := sndS (sound v E hv hE).
@@ -56,12 +84,12 @@ Proof.
  - assert (reduced : positivity_reduction Σ Γ (tLetIn na s b A B T) (subst [b] 0 B)).
    { eapply pos_red_step; [apply pos_zeta|constructor]. }
    have next_shape := nested_constructor_telescope_reduction Σ Γ marker _ _ reduced shape.
-   have next_typed := nested_binder_reduction_typing (gcc:=gcc) (pst:=@comparison_positivity_stable _ _ gcc) wfΣ hInj hHeads _ _ _ _ (nbr_head _ _ _ _ reduced) typed.
+   have next_typed := nested_binder_reduction_typing (gcc:=gcc) (pst:=@comparison_positivity_stable _ _ gcc) wfΣ hInj hHeads hNorm _ _ _ _ (nbr_head _ _ _ _ reduced) typed.
    have first := nested_observation_reduction Σ Γ marker _ _ reduced shape g v E values result.
    have rest := IH next_shape _ next_typed v E values result hv hE.
    split; intro ready; [exact (fstS rest (fstS first ready))|exact (sndS first (sndS rest ready))].
  - have next_shape := nested_constructor_telescope_reduction Σ Γ marker _ _ reduced shape.
-   have next_typed := nested_binder_reduction_typing (gcc:=gcc) (pst:=@comparison_positivity_stable _ _ gcc) wfΣ hInj hHeads _ _ _ _ (nbr_head _ _ _ _ reduced) typed.
+   have next_typed := nested_binder_reduction_typing (gcc:=gcc) (pst:=@comparison_positivity_stable _ _ gcc) wfΣ hInj hHeads hNorm _ _ _ _ (nbr_head _ _ _ _ reduced) typed.
    have first := nested_observation_reduction Σ Γ marker _ _ reduced shape g v E values result.
    have rest := IH next_shape _ next_typed v E values result hv hE.
    split; intro ready; [exact (fstS rest (fstS first ready))|exact (sndS first (sndS rest ready))].

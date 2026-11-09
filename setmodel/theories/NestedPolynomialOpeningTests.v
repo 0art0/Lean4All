@@ -37,13 +37,13 @@ Proof.
  - discriminate.
  - constructor.
    + intros marker actual. exists (tInd marker [] []). split.
-     * apply anc_recursive; repeat constructor.
+     * apply anc_recursive; repeat constructor; try (eexists; split; [apply up_reduct_red, pos_red_refl|apply up_of_refl]).
      * rw (nested_generic_constructor_instance_all [] [actual] npo_block npo_body _ ltac:(reflexivity)).
        unfold nested_constructor_instance. rw (closedu_subst_instance [] (tInd marker [] []) eq_refl). reflexivity.
    + constructor; [|constructor]. intros marker actual.
      exists (tProd nm_name Sort.type0 (Sort.sort_of_product Sort.type0 Sort.type0) (tRel 0)
        (tProd nm_name Sort.type0 Sort.type0 (tInd marker [] []) (tInd marker [] []))). split.
-     * apply anc_product; [apply anc_closed; reflexivity|]. apply anc_product; apply anc_recursive; repeat constructor.
+     * apply anc_product; [apply anc_closed; reflexivity|]. apply anc_product; apply anc_recursive; repeat constructor; try (eexists; split; [apply up_reduct_red, pos_red_refl|apply up_of_refl]).
      * rw (nested_generic_constructor_instance_all [] [actual] npo_block npo_body _ ltac:(reflexivity)).
        unfold nested_constructor_instance.
        rw (closedu_subst_instance [] (tProd nm_name Sort.type0 (Sort.sort_of_product Sort.type0 Sort.type0) (tRel 0)

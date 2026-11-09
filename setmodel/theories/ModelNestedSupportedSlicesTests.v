@@ -59,7 +59,7 @@ Proof.
      constructor; [exists A; apply cumul_Refl; exact argument|constructor].
    + repeat constructor.
 Qed.
-Context (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ).
+Context (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ}.
 Theorem checked_box_specialization w A x
  (valid : slice_lawful nmd_parameter_block (global_ext_constraints Σ) w) :
  block_lfp (block_base (genv_of rest) nm_target nmd_parameter_block) nm_target nmd_parameter_block w 0 [A] x ↔

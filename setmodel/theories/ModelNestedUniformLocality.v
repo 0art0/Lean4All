@@ -24,7 +24,8 @@ Proof.
  parameters Γ ind ui args outputs nonproof foreign children|
  parameters Γ na sa sb A B A' B' nonproof domain body|
  parameters Γ na sa sb A B b A' b' nonproof domain body|
- parameters Γ t r output nonproof reduced rest]; cbn [no_ind_occ].
+ parameters Γ t r output nonproof reduced rest|
+ parameters Γ s s' A A' nonproof rest]; cbn [no_ind_occ].
  - exact absent.
  - apply/andP. split.
    + apply negb_true_iff. destruct (owner.(inductive_mind) == marker.(inductive_mind)) eqn:same; [apply eqb_eq in same; congruence|reflexivity].
@@ -36,6 +37,7 @@ Proof.
      apply/andP. split; [exact (descend _ _ _ _ one)|exact (fields _ _ rest)].
  - apply/andP. split; [exact (descend _ _ _ _ domain)|exact (descend _ _ _ _ body)].
  - apply/andP. split; [exact (descend _ _ _ _ domain)|exact (descend _ _ _ _ body)].
+ - exact (descend _ _ _ _ rest).
  - exact (descend _ _ _ _ rest).
 Qed.
 Module ModelNestedUniformLocality (Import Z : IZFU) (Import C : ChoiceOp Z).
@@ -124,7 +126,7 @@ Proof.
 Qed.
 Section TypedSource.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
- (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
+ (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ}
  (g g' : genv)
  (sound : forall Γ pb t u A, cumulSpec0 typing Σ Γ pb t u A -> Pcm Σ g Γ pb t u A)
  (sound' : forall Γ pb t u A, cumulSpec0 typing Σ Γ pb t u A -> Pcm Σ g' Γ pb t u A)

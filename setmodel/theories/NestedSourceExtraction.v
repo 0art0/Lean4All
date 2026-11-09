@@ -63,7 +63,7 @@ Lemma source_recipe_abstraction recipe self marker depth Γ :
 Proof.
  intro foreign. induction recipe; cbn in *.
  - apply anc_closed. reflexivity.
- - apply anc_recursive; repeat constructor.
+ - apply anc_recursive; repeat constructor; try (eexists; split; [apply up_reduct_red, pos_red_refl|apply up_of_refl]).
  - move/andP: foreign=> [name child]. apply anc_inductive.
    + intro same. rw same eqb_refl in name. discriminate.
    + constructor; [now apply IHrecipe|constructor].
@@ -74,7 +74,7 @@ Lemma source_constructor_abstraction fields self marker : forall depth Γ,
    (source_constructor_original fields self depth) (source_constructor_abstracted fields marker depth).
 Proof.
  induction fields as [|field rest IH]; intros depth Γ foreign; cbn.
- - apply anc_recursive; repeat constructor.
+ - apply anc_recursive; repeat constructor; try (eexists; split; [apply up_reduct_red, pos_red_refl|apply up_of_refl]).
  - move/andP: foreign=> [first tail]. apply anc_product.
    + now apply source_recipe_abstraction.
    + change (abstract_nested_constructor Σ self marker [] 1 [tRel (S depth)]

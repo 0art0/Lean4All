@@ -249,7 +249,7 @@ Proof.
  exact (arities_rec_sound univs retro kn md rest φ R wfbase fresh modeled modeled_stage invariant
    (fix_blocks_of_checks Σ _ (kernel_fix_checks_ok _)) small).
 Qed.
-Context (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ).
+Context (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ}.
 Theorem uniform_checked_source_locality j marker u n variables Γ source target T
  (abstraction : comparison_abstract_nested_constructor (cumulSpec0 typing) Σ (mkInd kn j) marker u n
    (map tRel variables) Γ source target)

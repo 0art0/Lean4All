@@ -35,6 +35,7 @@ From MetaRocq.SetModel Require Import NestedMvpCompile NestedMvpTarget NestedMvp
 Fixpoint ind_occ_ok (p : inductive -> bool) (t : term) : bool :=
   match t with
   | tRel _ | tVar _ | tSort _ | tConst _ _ => true
+  | tUp _ _ A => ind_occ_ok p A
   | tEvar ev args => forallb (ind_occ_ok p) args
   | tProd _ _ _ A B => ind_occ_ok p A && ind_occ_ok p B
   | tLambda _ _ _ A _ t => ind_occ_ok p A && ind_occ_ok p t
@@ -158,6 +159,8 @@ Proof.
     + rewrite map_map. apply map_eqS. eapply All_impl; [exact X|]. intros d [[h] _]. constructor. exact (h γ).
     + rewrite map_map. apply nth_map_fun_ext. eapply All_impl; [exact X|]. intros d [_ [h]]. constructor.
       intros vals. exact (h _).
+ - (* tUp: lifts are semantically the identity *)
+    destruct IHt as [IHt]. exact (IHt γ).
 Qed.
 
 Lemma interp_rename f g g' v γ t : genv_rename f g g' ->
@@ -224,6 +227,8 @@ Proof.
       unfold test_def in hd; rtoProp. exact (h γ ltac:(assumption)).
     + rewrite map_map. apply nth_map_fun_ext. eapply All_impl; [exact (All_mix X ha)|]. intros d [[_ [h]] hd]. constructor.
       intros vals. unfold test_def in hd; rtoProp. exact (h _ ltac:(assumption)).
+ - (* tUp: lifts are semantically the identity *)
+    destruct IHt as [IHt]. exact (IHt γ ltac:(assumption)).
 Qed.
 
 Lemma interp_rename_on p f g g' v γ t : genv_rename_on p f g g' -> ind_occ_ok p t ->

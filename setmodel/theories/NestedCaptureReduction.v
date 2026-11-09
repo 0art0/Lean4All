@@ -54,6 +54,10 @@ Proof.
    |p u pars s args u' arg found
    |mfix idx args narg fn fixrel unfold constructor
    |mfix idx pre a suffix a' narg fn fixrel unfold count step IH
+   |na sA sB A B s s' f a
+   |ci p s s' c brs mdecl idecl lookup relevant
+   |p u pars s0 s s' c
+   |mfix idx pre a suffix s s' x narg fn fixrel unfold count lifted
    |na sA sB A B f f' a notfix step IH
    |ci p c c' brs mdecl idecl lookup relevant step IH
    |p u pars s c c' step IH]; intros P supported.
@@ -78,6 +82,15 @@ Proof.
    unfold on_free_vars_annot in annot. move/and3P: annot=> [dom cod arg].
    rw head forallb_app before /= after andb_true_r.
    unfold on_free_vars_annot. cbn. rw dom cod /=. now apply IH.
+ - cbn in supported |- *. exact supported.
+ - cbn in supported |- *. exact supported.
+ - cbn in supported |- *. exact supported.
+ - rw on_free_vars_mkApps in supported. rw on_free_vars_mkApps. move/andP: supported=> [head arguments].
+   rw forallb_app in arguments. move/andP: arguments=> [before rest].
+   cbn in rest. move/andP: rest=> [annot after].
+   unfold on_free_vars_annot in annot. move/and3P: annot=> [dom cod arg].
+   rw head forallb_app before /= after andb_true_r.
+   unfold on_free_vars_annot. cbn. rw dom cod /=. rw lifted in arg. exact arg.
  - cbn in supported |- *. rtoProp. repeat split; try assumption. now apply IH.
  - cbn in supported |- *. rtoProp. repeat split; try assumption. now apply IH.
  - cbn in supported |- *. move/andP: supported=> [pars_supported scrutinee].

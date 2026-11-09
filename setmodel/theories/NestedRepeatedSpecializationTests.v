@@ -61,15 +61,15 @@ Proof.
  - repeat constructor.
  - constructor.
    + exists (tProd nm_name Sort.type0 Sort.type0 (tRel 0) nrs_head). split.
-     * apply anc_product; [apply anc_closed; reflexivity|]. apply anc_recursive; repeat constructor.
+     * apply anc_product; [apply anc_closed; reflexivity|]. apply anc_recursive; repeat constructor; try (eexists; split; [apply up_reduct_red, pos_red_refl|apply up_of_refl]).
      * rw (nested_generic_constructor_instance_all [] [nrs_tree] nrs_rose_block nrs_rose_body _ ltac:(reflexivity)).
        unfold nested_constructor_instance. rw (closedu_subst_instance [] (tProd nm_name Sort.type0 Sort.type0 (tRel 0) nrs_head) eq_refl).
        apply gce_field; [eapply gfe_recursive; [reflexivity|reflexivity|constructor]|apply gce_result; constructor].
    + constructor; [|constructor].
      exists (tProd nm_name Sort.type0 Sort.type0 (tInd nrs_box [] [nrs_head]) nrs_head). split.
      * apply anc_product.
-       -- apply anc_inductive; [discriminate|]. constructor; [apply anc_recursive; repeat constructor|constructor].
-       -- apply anc_recursive; repeat constructor.
+       -- apply anc_inductive; [discriminate|]. constructor; [apply anc_recursive; repeat constructor; try (eexists; split; [apply up_reduct_red, pos_red_refl|apply up_of_refl])|constructor].
+       -- apply anc_recursive; repeat constructor; try (eexists; split; [apply up_reduct_red, pos_red_refl|apply up_of_refl]).
      * rw (nested_generic_constructor_instance_all [] [nrs_tree] nrs_rose_block nrs_rose_body _ ltac:(reflexivity)).
        unfold nested_constructor_instance. rw (closedu_subst_instance [] (tProd nm_name Sort.type0 Sort.type0 (tInd nrs_box [] [nrs_head]) nrs_head) eq_refl).
        apply gce_field; [apply gfe_closed; reflexivity|apply gce_result; constructor].
@@ -123,7 +123,7 @@ Proof.
  - exact fresh_args.
  - constructor; [|constructor].
    exists (tProd nm_name Sort.type0 Sort.type0 (tRel 0) (tInd marker [] [])). split.
-   + apply anc_product; [apply anc_closed; reflexivity|]. apply anc_recursive; repeat constructor.
+   + apply anc_product; [apply anc_closed; reflexivity|]. apply anc_recursive; repeat constructor; try (eexists; split; [apply up_reduct_red, pos_red_refl|apply up_of_refl]).
    + rw (nested_generic_constructor_instance_all [] [actual] nmd_parameter_block nrs_box_body _ ltac:(reflexivity)).
      unfold nested_constructor_instance. rw (closedu_subst_instance [] (tProd nm_name Sort.type0 Sort.type0 (tRel 0) (tInd marker [] [])) eq_refl).
      change (generic_container_expansion nrs_env nm_source nrs_tree_block ((marker,[])::heads) Γ marker []

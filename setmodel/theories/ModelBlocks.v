@@ -35,17 +35,6 @@ Qed.
     argument's type do not mention the block, and that its conclusion is
     one of the block's types at the block's own instance. *)
 
-Lemma decompose_prods_recursive_shape kn t s Δ ind u args s' :
-  FixShape.decompose_prods t s = (Δ, tInd ind u args, s') ->
-  ind.(inductive_mind) = kn -> prod_ind_shape kn t.
-Proof.
-  induction t in s, Δ, s' |- *; cbn; try (intros h; discriminate h); try reflexivity.
-  - intros h. exact (IHt _ _ _ h).
-  - destruct (FixShape.decompose_prods t2 sB) as [[Δ' T'] s''] eqn:e. intros h.
-    injection h as <- -> _. exact (IHt2 _ _ _ e).
-  - intros h same. injection h as _ <- <- <- _. now rw same eqb_refl.
-Qed.
-
 Lemma pos_shape_dom kn nb u0 t : pos_shape kn nb u0 t -> dom_noocc kn t.
 Proof.
   induction t; cbn; try (intros; reflexivity).
@@ -69,22 +58,28 @@ Qed.
 
 Lemma recarg_pos_shape kn mdecl i cdecl q dd Δd ind' u' args' s' :
   postel kn mdecl i (ptel mdecl ++ ctel cdecl) (cstr_concl kn mdecl i cdecl) ->
+  plain_tel kn (cdecl.(cstr_args) ++ mdecl.(ind_params)) ->
   nth_error cdecl.(cstr_args) q = Some dd -> dd.(decl_body) = None ->
   FixShape.decompose_prods dd.(decl_type) sProp = (Δd, tInd ind' u' args', s') ->
   ind'.(inductive_mind) = kn ->
   pos_shape kn #|mdecl.(ind_bodies)| (abstract_ind_instance mdecl) dd.(decl_type).
 Proof.
-  intros hpos hq hb hd hm.
+  intros hpos hpl hq hb hd hm.
   have hql := nth_error_Some_length hq.
   have hq' : nth_error (ptel mdecl ++ ctel cdecl) (#|ptel mdecl| + (#|cstr_args cdecl| - S q)) = Some dd.
   { rw nth_error_app2; [lia|].
     replace (#|ptel mdecl| + (#|cstr_args cdecl| - S q) - #|ptel mdecl|) with (#|cstr_args cdecl| - S q)
       by lia.
     unfold ctel. rw -nth_error_rev; [exact hql|exact hq]. }
-  have hsh := decompose_prods_recursive_shape _ _ _ _ _ _ _ _ hd hm.
   have hno : no_ind_occ kn dd.(decl_type) = false.
   { destruct (no_ind_occ kn (decl_type dd)) eqn:e; [|reflexivity].
     have hc := decompose_prods_noocc _ _ _ _ _ _ e hd. cbn in hc. rw hm eqb_refl in hc. discriminate. }
+  (* The recursive argument's own type ends in the block: the block's
+     [plain_tel] says so through [prod_ind_shape], which does not read
+     through lifts (see NOTES CLASH on [decompose_prods_recursive_shape]). *)
+  have hsh : prod_ind_shape kn dd.(decl_type).
+  { apply (rec_args_prod_shape _ _ q _ hpl); [|exact hb|exact hno].
+    rewrite (nth_error_app_lt _ _ _ (nth_error_Some_length hq)). exact hq. }
   destruct (postel_args _ _ _ _ _ hpos _ _ hq' hb) as [Γ [ty' [hs hp]]].
   apply (pos_shape_substs _ _ _ _ _ hs (prod_ind_pshape _ _ hsh)).
   apply (pos_shape_of_positive _ _ _ _ hp); [|exact (prod_shape_substs _ _ _ hs hsh)].
@@ -323,7 +318,7 @@ Proof.
                   (fun i => eqS_refl _) hbr) as hba.
     exact (sorts_ctx_props _ _ snda _ _ _ (on_cargs oc) v _ bs hv (hpsat v pv hv hfr) hba hbl j hj hjs).
   - intros i idecl k cdecl q dd Δd ind' u' args' s' hn hk hq hb hd hm.
-    have hps := recarg_pos_shape _ _ _ _ _ _ _ _ _ _ _ (hpos i idecl k cdecl hn hk) hq hb hd hm.
+    have hps := recarg_pos_shape _ _ _ _ _ _ _ _ _ _ _ (hpos i idecl k cdecl hn hk) (plain_tel_ctor _ _ _ _ _ _ hpp hn hk) hq hb hd hm.
     destruct (pos_shape_concl _ _ _ _ _ _ _ _ _ _ hps hd) as [hu ha].
     split; [exact (pos_shape_dom _ _ _ _ hps)|split; [exact hu|exact ha]].
   - intros i idecl hn.

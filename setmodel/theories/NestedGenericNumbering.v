@@ -27,7 +27,8 @@ Proof.
  - destruct checked as [heads Γ t absent |heads Γ i args body found count absent |
     heads Γ ind u args member absent |heads Γ na sA sB A B f absent checked |
     heads Γ na s b A B T f checked |heads Γ t reduct f reduced checked |
-    heads Γ ind u args container body nrec marker children declared single independent zero foreign parameters prefix count absent closed missing different fresh_heads fresh_args children_ok];
+    heads Γ ind u args container body nrec marker children declared single independent zero foreign parameters prefix count absent closed missing different fresh_heads fresh_args children_ok |
+    heads Γ s s' A f checked];
     intros bindings next cover.
    + reflexivity.
    + reflexivity.
@@ -54,6 +55,9 @@ Proof.
        | Some (existT numbered evidence) => Some (existT _ (nfn_open bindings next ind u args marker children numbered evidence))
        | None => None end)).
      destruct (nested_number_constructors children (((marker,u),next)::bindings) (S next)) as [[numbered evidence]|];
+       [reflexivity|discriminate].
+   + pose proof (generic_number_field_total _ _ _ _ checked bindings next cover) as ready.
+     cbn [nested_number_field]. destruct (nested_number_field f bindings next) as [[numbered evidence]|];
        [reflexivity|discriminate].
  - destruct checked as [heads Γ marker u args absent |
     heads Γ marker u na sA sB A B field rest field_ok rest_ok |

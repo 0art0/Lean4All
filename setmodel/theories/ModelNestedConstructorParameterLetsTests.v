@@ -38,10 +38,10 @@ Section Source.
 Context {cf : checker_flags} {gc : GuardChecker}.
 Definition ncp_abstract : abstract_nested_constructor ncp_env (mkInd nm_target 0) ngh_self [] 1
  [tRel 0] [nested_binder_decl nmd_parameter] ncp_source ngh_abstracted.
-Proof. apply anc_product; [apply anc_closed; reflexivity|]. apply anc_recursive; repeat constructor. Defined.
+Proof. apply anc_product; [apply anc_closed; reflexivity|]. apply anc_recursive; repeat constructor; try (eexists; split; [apply up_reduct_red, pos_red_refl|apply up_of_refl]). Defined.
 Definition ncp_abstract_residual : abstract_nested_constructor ncp_env (mkInd nm_target 0) ngh_self [] 0
  [] [nested_binder_decl nmd_parameter] ncp_source ncp_residual.
-Proof. apply anc_product; [apply anc_closed; reflexivity|]. apply anc_recursive; repeat constructor. Defined.
+Proof. apply anc_product; [apply anc_closed; reflexivity|]. apply anc_recursive; repeat constructor; try (eexists; split; [apply up_reduct_red, pos_red_refl|apply up_of_refl]). Defined.
 Lemma ncp_declared : declared_constructor ncp_env.1 (mkInd nm_target 0,0) ncp_block ncp_body ncp_ctor.
 Proof. split; [split; [now left|reflexivity]|reflexivity]. Qed.
 Context {gcc : GuardCheckerCorrect} (wfenv : wf ncp_env.1).
@@ -54,7 +54,8 @@ Include ModelNestedConstructorAbstraction.ModelNestedConstructorAbstraction Z NC
 Import L.
 Section Checked.
 Context {cf : checker_flags} (wfenv : wf ncp_env.1) (modeled : env_model ncp_env.1)
- (injectivity : Property1 ncp_env) (heads : DeclarativeNeutralInjectivity ncp_env).
+ (injectivity : Property1 ncp_env) (heads : DeclarativeNeutralInjectivity ncp_env)
+ {normalization : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn ncp_env}.
 Let g := genv_of ncp_env.1.(declarations).
 Example ncp_checked_fits v E values :
  satisfies v (global_ext_constraints ncp_env) ->

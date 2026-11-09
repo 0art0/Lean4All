@@ -16,7 +16,7 @@ Import L.
 Set Default Goal Selector "!".
 Section Interpretation.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
- (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
+ (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ}
  (g : genv)
  (conversion_sound : forall Γ pb t u A, cumulSpec0 typing Σ Γ pb t u A -> Pcm Σ g Γ pb t u A).
 Theorem nested_declared_abstraction_instantiated name decl owner marker u nrec formal Γ source target T instance actual :

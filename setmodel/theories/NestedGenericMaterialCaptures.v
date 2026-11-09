@@ -34,7 +34,7 @@ Definition generic_material_instance abstracted :=
 Definition generic_material_source cd t := ∑ abstracted,
  (generic_copy_abstraction Σ owner md copy origin cd abstracted *
   closedn (gco_block _ _ _ _ origin).(ind_npars) abstracted *
-  (nested_binder_reduction Σ (gco_context _ _ _ _ origin)
+  (material_reduction Σ (gco_context _ _ _ _ origin)
     (generic_material_instance abstracted) t *
    generic_positive_container Σ owner md
     ((copy.(nncopy_marker),copy.(nncopy_instance)) :: gco_heads _ _ _ _ origin)
@@ -104,7 +104,7 @@ Lemma generic_material_sources_scoped sources :
 Proof.
  apply All_forallb. eapply All2_All_right; [exact (gms_sources sources)|].
  intros cd t [abstracted [[abstraction scoped] [reduced positive]]].
- eapply nested_binder_reduction_closed; [exact reduced|].
+ eapply material_reduction_closed; [exact reduced|].
  apply nested_generic_constructor_scoped.
  - exact (gco_prefix _ _ _ _ origin).
  - exact (gco_enough _ _ _ _ origin).

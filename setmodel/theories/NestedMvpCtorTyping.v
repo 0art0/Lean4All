@@ -1003,7 +1003,7 @@ Qed.
 Lemma prod_dom_rel {Σ' : global_env_ext} {Γ na s1 s2 A B T} :
   Σ' ;;; Γ |- tProd na s1 s2 A B : T -> isSortRel s1 na.(binder_relevance).
 Proof.
-  intros h. remember (tProd na s1 s2 A B) as t eqn:et. induction h; try discriminate; [|eauto].
+  intros h. remember (tProd na s1 s2 A B) as t eqn:et. induction h; try discriminate; [|eauto|eauto|eauto].
   injection et as -> -> -> -> ->.
   clear X. destruct l as [_ [s' [_ [[e r]]]]].
   cbn in e, r. subst s'. exact r.
@@ -1012,7 +1012,7 @@ Qed.
 Lemma copy_classify_pi_shape q t na s1 s2 X b : cls q t = mk_pi na s1 s2 X b -> ∑ B, t = tProd na s1 s2 X B.
 Proof.
   rw /mvp_classify. destruct mvp_uniform_rec; [discriminate|].
-  destruct t as [| | | |na' s1' s2' X' B| | | | | | | | | | |]; try discriminate.
+  destruct t as [| | | | |na' s1' s2' X' B| | | | | | | | | | |]; try discriminate.
   destruct Sort.is_propositional; [discriminate|]. destruct mvp_uniform_rec; [|discriminate].
   intros [= <- <- <- <- _]. now exists B.
 Qed.

@@ -323,6 +323,10 @@ Proof.
     split; [exact hb|]. split; [exact ht|].
     destruct (hcm _ _ _ _ _ c) as [hc]. constructor. intros v γ hv hγ.
     exact (trans (sym (sndS (hc v γ hv hγ))) (hU v γ hv hγ)).
+  - destruct (IHh1 hsnd hcm e) as [hb [ht [hU]]]. split; [exact hb|]. split; [exact ht|].
+    constructor. intros v γ hv hγ. have h' := hU v γ hv hγ. cbn [interp] in h' |- *. exact h'.
+  - destruct (IHh1 hsnd hcm e) as [hb [ht [hU]]]. split; [exact hb|]. split; [exact ht|].
+    constructor. intros v γ hv hγ. have h' := hU v γ hv hγ. cbn [interp] in h' |- *. exact h'.
 Qed.
 
 (** The typing of an inductive type gives its declaration, its instance and

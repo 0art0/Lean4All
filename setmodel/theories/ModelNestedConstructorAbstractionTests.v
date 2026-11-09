@@ -52,7 +52,8 @@ Proof.
 Qed.
 Section Checked.
 Context {cf : checker_flags} (wfenv : wf ngh_env.1) (modeled : env_model ngh_env.1)
- (injectivity : Property1 ngh_env) (heads : DeclarativeNeutralInjectivity ngh_env).
+ (injectivity : Property1 ngh_env) (heads : DeclarativeNeutralInjectivity ngh_env)
+ {normalization : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn ngh_env}.
 Example nca_checked_box v E values result : satisfies v (global_ext_constraints ngh_env) ->
  sat_ctx (genv_of ngh_env.1.(declarations)) v E [nested_binder_decl nmd_parameter] ->
  nested_constructor_observation (genv_of ngh_env.1.(declarations)) v E nab_source values (E 0 :: result) ↔
@@ -117,7 +118,7 @@ Proof.
  - repeat constructor.
  - reflexivity.
  - repeat constructor; discriminate.
- - apply anc_product; [apply anc_closed; reflexivity|]. apply anc_recursive; repeat constructor.
+ - apply anc_product; [apply anc_closed; reflexivity|]. apply anc_recursive; repeat constructor; try (eexists; split; [apply up_reduct_red, pos_red_refl|apply up_of_refl]).
  - exact typed.
  - reflexivity.
 Qed.

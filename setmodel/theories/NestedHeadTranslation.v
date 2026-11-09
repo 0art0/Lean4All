@@ -21,6 +21,7 @@ Fixpoint nested_translate_heads (ρ : nested_head_translation) k (t : term) : te
  | tRel n => tRel n | tVar n => tVar n
  | tEvar n args => tEvar n (map (nested_translate_heads ρ k) args)
  | tSort s => tSort s
+ | tUp s s' A => tUp s s' (nested_translate_heads ρ k A)
  | tProd na sa sb A B => tProd na sa sb (nested_translate_heads ρ k A) (nested_translate_heads ρ (S k) B)
  | tLambda na sa sb A B t => tLambda na sa sb (nested_translate_heads ρ k A)
      (nested_translate_heads ρ (S k) B) (nested_translate_heads ρ (S k) t)

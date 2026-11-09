@@ -21,7 +21,7 @@ Proof.
  change (abstract_nested_constructor ngh_env (mkInd nm_target 0) ngh_self [] 1 [tRel 0]
    [nested_binder_decl nmd_parameter]
    (tProd nm_name Sort.type0 Sort.type0 (tRel 0) (tInd (mkInd nm_target 0) [] [tRel 1])) ngh_abstracted).
- apply anc_product; [apply anc_closed; reflexivity|]. apply anc_recursive; repeat constructor.
+ apply anc_product; [apply anc_closed; reflexivity|]. apply anc_recursive; repeat constructor; try (eexists; split; [apply up_reduct_red, pos_red_refl|apply up_of_refl]).
 Defined.
 Lemma nab_declared : declared_constructor ngh_env.1 (mkInd nm_target 0,0)
  nmd_parameter_block ngh_body nab_constructor.
@@ -39,7 +39,8 @@ Include ModelNestedAbstraction.ModelNestedAbstraction Z NC.
 Import L.
 Section Checked.
 Context {cf : checker_flags} (wfenv : wf ngh_env.1) (modeled : env_model ngh_env.1)
- (injectivity : Property1 ngh_env) (heads : DeclarativeNeutralInjectivity ngh_env).
+ (injectivity : Property1 ngh_env) (heads : DeclarativeNeutralInjectivity ngh_env)
+ {normalization : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn ngh_env}.
 Example nab_checked_box v E : satisfies v (global_ext_constraints ngh_env) ->
  sat_ctx (genv_of ngh_env.1.(declarations)) v E [nested_binder_decl nmd_parameter] ->
  interp (genv_of ngh_env.1.(declarations)) v E nab_source ≡

@@ -27,6 +27,7 @@ Lemma nested_typed_generic_field_reflect signature name container body cd rawmd 
  (models:nested_signature_models Σ signature)
  (block:trans_minductive_body name container=Some rawmd)
  (parameters:container.(ind_npars)=context_assumptions container.(ind_params))
+ {ind other}(declared:declared_inductive Σ.1 ind container other)(named:ind.(inductive_mind)=name)
  (owner_count:signature(mkInd name 0) None=Some(ind_realargs body))
  (marker_missing:signature(mkInd marker 0) None=None)
  (length_actual:#|firstn container.(ind_npars) actual|=#|smash_context [] container.(ind_params)|)
@@ -56,7 +57,7 @@ Proof.
  destruct(nested_translated_block_data _ _ _ block) as [params [universes npars]].
  destruct(nested_original_typed_abstraction_reflect wfΣ kernel declarations translated
    name container body cd rawmd (mkInd marker 0) nrec raw_abstracted T block
-   (eq_sym parameters) typed original) as [[abstracted [abstraction_here erased]]].
+   (eq_sym parameters) declared named typed original) as [[abstracted [abstraction_here erased]]].
  pose(target_signature:=nested_signature_add signature (mkInd marker 0) (ind_realargs body-nrec)).
  have extends : nested_signature_extension signature target_signature
    by (apply nested_signature_add_extends; exact marker_missing).

@@ -50,7 +50,7 @@ Lemma classify_mvp kn uv n d t :
 Proof.
   unfold classify_field, mvp_classify. rewrite !uniform_rec_mvp.
   destruct (mvp_uniform_rec kn uv n d t); [reflexivity|].
-  destruct t as [| | | |na s1 s2 X B| | | | | | | | | | |]; try reflexivity.
+  destruct t as [| | | | |na s1 s2 X B| | | | | | | | | | |]; try reflexivity.
   destruct (Sort.is_propositional s2); [reflexivity|]. rewrite uniform_rec_mvp.
   destruct (mvp_uniform_rec kn uv n (S d) B); reflexivity.
 Qed.
@@ -74,7 +74,7 @@ Lemma mvp_classify_rec kn uv n d t b : mvp_classify kn uv n d t = mk_rec b ->
 Proof.
   unfold mvp_classify. destruct (mvp_uniform_rec kn uv n d t) eqn:e.
   - intros [= <-]. now apply mvp_uniform_rec_spec.
-  - destruct t as [| | | |na s1 s2 X B| | | | | | | | | | |]; try discriminate. destruct (Sort.is_propositional s2); [discriminate|].
+  - destruct t as [| | | | |na s1 s2 X B| | | | | | | | | | |]; try discriminate. destruct (Sort.is_propositional s2); [discriminate|].
     destruct (mvp_uniform_rec kn uv n (S d) B); discriminate.
 Qed.
 
@@ -82,7 +82,7 @@ Lemma mvp_classify_pi kn uv n d t na s1 s2 X b : mvp_classify kn uv n d t = mk_p
   t = tProd na s1 s2 X (tInd (mkInd kn b) uv (mvp_params_at n (S d))) /\ Sort.is_propositional s2 = false.
 Proof.
   unfold mvp_classify. destruct (mvp_uniform_rec kn uv n d t); [discriminate|].
-  destruct t as [| | | |na' s1' s2' X' B| | | | | | | | | | |]; try discriminate.
+  destruct t as [| | | | |na' s1' s2' X' B| | | | | | | | | | |]; try discriminate.
   destruct (Sort.is_propositional s2') eqn:p; [discriminate|].
   destruct (mvp_uniform_rec kn uv n (S d) B) eqn:e; [|discriminate].
   intros [= <- <- <- <- <-]. split; [|exact p]. now rewrite (mvp_uniform_rec_spec _ _ _ _ _ _ e).
@@ -118,7 +118,7 @@ Lemma classify_spine_fixed target o sel uv n d t :
   classify_field target sel uv n d t = fk_fixed.
 Proof.
   intros spine hsel. unfold classify_field. rewrite (spine_rec_none target o) //.
-  destruct t as [| | | |na s1 s2 X B| | | | | | | | | | |]; try reflexivity. destruct (Sort.is_propositional s2); [reflexivity|].
+  destruct t as [| | | | |na s1 s2 X B| | | | | | | | | | |]; try reflexivity. destruct (Sort.is_propositional s2); [reflexivity|].
   rewrite (spine_rec_none target o) //.
 Qed.
 

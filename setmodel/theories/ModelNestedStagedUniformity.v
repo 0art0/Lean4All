@@ -11,7 +11,8 @@ From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification
  PCUICAnnotatedSpine PCUICTelescopeWf PCUICWfUniverses PCUICAnnotatedCumulTyping PCUICComparisonPositivity.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICComputationalNormalSound PCUICUnivSubstitutionConv.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp PCUICConversionBoundary
+  PCUICConversionChain PCUICAnnotatedTypingUnique.
 From MetaRocq.SafeChecker Require Import PCUICNestedPositivityTransport PCUICNestedPositivitySyntax.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedUniformCandidates.
 Set Default Goal Selector "!".
@@ -41,7 +42,9 @@ Inductive staged_uniform_source : list term -> context -> term -> Type :=
     staged_uniform_source (map (lift 1 0) parameters) (vass na sa A :: Γ) b ->
     staged_uniform_source parameters Γ (tLambda na sa sb A B b)
 | sus_reduction parameters Γ t r : nested_comparison_nonproof cmp Σ Γ t ->
-    positivity_red Σ Γ t r -> staged_uniform_source parameters Γ r -> staged_uniform_source parameters Γ t.
+    positivity_red Σ Γ t r -> staged_uniform_source parameters Γ r -> staged_uniform_source parameters Γ t
+| sus_up parameters Γ s s' A : nested_comparison_nonproof cmp Σ Γ (tUp s s' A) ->
+    staged_uniform_source parameters Γ A -> staged_uniform_source parameters Γ (tUp s s' A).
 Lemma staged_abstraction_certificate marker : forall parameters Γ source output,
  comparison_abstract_nested_constructor cmp Σ owner marker u n parameters Γ source output ->
  staged_uniform_source parameters Γ source.
@@ -51,7 +54,8 @@ Proof.
  parameters Γ ind ui args outputs relevant foreign children|
  parameters Γ na sa sb A B A' B' relevant domain body|
  parameters Γ na sa sb A B b A' b' relevant domain body|
- parameters Γ t r output relevant reduced rest].
+ parameters Γ t r output relevant reduced rest|
+ parameters Γ s s' A A' relevant rest].
  - now apply sus_closed.
  - apply sus_recursive; [exact relevant|exact uniform|exact (All_impl free (fun _ h => MRSquash.unbox h))].
  - apply sus_inductive; [exact relevant|exact foreign|].
@@ -60,6 +64,7 @@ Proof.
  - apply sus_product; [exact relevant|eapply forget; exact domain|eapply forget; exact body].
  - apply sus_lambda; [exact relevant|eapply forget; exact domain|eapply forget; exact body].
  - eapply sus_reduction; [exact relevant|exact reduced|eapply forget; exact rest].
+ - apply sus_up; [exact relevant|eapply forget; exact rest].
 Qed.
 End Certificate.
 Module ModelNestedStagedUniformity (Import Z : IZFU) (Import C : ChoiceOp Z).
@@ -68,6 +73,7 @@ Import L.
 Section Semantics.
 Context {cf : checker_flags} {gcc : GuardCheckerCorrect} {Σ : global_env_ext} (valid : wf Σ)
  (injectivity : Property1 Σ) (heads : DeclarativeNeutralInjectivity Σ)
+ {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ}
  (g g' : genv)
  (sound : forall Γ pb t u A, cumulSpec0 typing Σ Γ pb t u A -> Pcm Σ g Γ pb t u A)
  (sound' : forall Γ pb t u A, cumulSpec0 typing Σ Γ pb t u A -> Pcm Σ g' Γ pb t u A)
@@ -98,7 +104,7 @@ Proof.
  parameters Γ args relevant uniform free|parameters Γ ind ui args relevant foreign children|
  parameters Γ na sa sb A B relevant domain body|
  parameters Γ na sa sb A B b relevant domain body|
- parameters Γ t r relevant reduced rest]; intros T typed v E hv hE hE' slice.
+ parameters Γ t r relevant reduced rest|parameters Γ s s' A relevant rest]; intros T typed v E hv hE hE' slice.
  - destruct proof as [A [ht hA]].
    destruct (sound _ _ _ _ _ ht) as [left], (sound _ _ _ _ _ hA) as [left_type].
    destruct (sound' _ _ _ _ _ ht) as [right], (sound' _ _ _ _ _ hA) as [right_type].
@@ -147,15 +153,31 @@ Proof.
    + intros args. have lifted := nested_marker_lifted_prefix g v parameters 1 E (scons x E) (fun _ => eqS_refl _).
      exact (trans (fequal (fun ps => g.(g_ind) owner u v (ps ++ args)) lifted)
        (trans (slice args) (sym (fequal (fun ps => g'.(g_ind) owner u v (ps ++ args)) lifted)))).
- - have compared := nested_head_reduction_comparison (gcc:=gcc) (pst:=@comparison_positivity_stable _ _ gcc) valid injectivity heads Γ t r reduced T typed.
+ - have compared := nested_head_reduction_comparison (gcc:=gcc) (pst:=@comparison_positivity_stable _ _ gcc) valid injectivity heads hNorm Γ t r reduced T typed.
    pose proof (cumul_typing (gcc:=gcc) valid _ _ _ _ _ compared).2 as rtyped.
    destruct (sound _ _ _ _ _ compared) as [left], (sound' _ _ _ _ _ compared) as [right].
    exact (trans (sndS (left v E hv hE))
      (trans (walk _ _ _ rest _ rtyped v E hv hE hE' slice) (sym (sndS (right v E hv hE'))))).
+ - (* lifts are semantically the identity (TO_REVIEW note 77) *)
+   destruct (inversion_tUp typed) as [hA _]. cbn [interp].
+   exact (walk _ _ _ rest _ hA v E hv hE hE' slice).
 Qed.
 (** A constructor telescope is a type, not an opaque proof.  This semantic
     separation uses the already available comparison soundness, rather than
     normalization or evaluation of proof bodies. *)
+(** Two types of one term are joined by a chain of conversions and lifts,
+    and lifts are semantically the identity (TO_REVIEW note 77). *)
+Lemma staged_chain_interpretation Γ X Y (chain : Chain Σ Γ X Y) v E
+ (hv : satisfies v (global_ext_constraints Σ)) (hE : sat_ctx g v E Γ) :
+ interp g v E X ≡ interp g v E Y.
+Proof.
+ induction chain as [X|X Y Z [s0 step] chain IH|X s0 s' Z h w l chain IH|X s0 s' Z h w l chain IH].
+ - exact (eqS_refl _).
+ - destruct (sound _ _ _ _ _ step) as [comparison].
+   exact (trans (sndS (comparison v E hv hE)) IH).
+ - cbn [interp] in IH. exact IH.
+ - cbn [interp]. exact IH.
+Qed.
 Lemma staged_type_proof_conflict Γ t s
  (typed : typing Σ Γ t (tSort s)) (proof : staged_proof (cumulSpec0 typing) Σ Γ t)
  v E (hv : satisfies v (global_ext_constraints Σ)) (hE : sat_ctx g v E Γ) : FalseS.
@@ -163,10 +185,9 @@ Proof.
  destruct proof as [A [term proposition]].
  pose proof (cumul_typing (gcc:=gcc) valid _ _ _ _ _ term).1 as typedA.
  pose proof (type_Sort Σ Γ s (typing_wf_local typed) (typing_wf_sort (gcc:=gcc) valid typed)) as sorted.
- pose proof (ComputationalSoundness.typing_types_comparison (gcc:=gcc) valid typed typedA sorted) as compared.
- destruct (sound _ _ _ _ _ compared) as [comparison].
+ pose proof (typing_unique valid Γ t _ _ typed typedA) as chain.
  destruct (sound _ _ _ _ _ proposition) as [prop_sound].
- have same := sndS (comparison v E hv hE).
+ have same := staged_chain_interpretation Γ _ _ chain v E hv hE.
  have small := fstS (prop_sound v E hv hE).
  apply ZFinpower in small.
  assert (inhabited : oneS ∈ interp_sort v s).
@@ -191,7 +212,7 @@ Proof.
  parameters Γ args relevant uniform free|parameters Γ ind ui args relevant foreign children|
  parameters Γ na sa sb A B relevant domain body|
  parameters Γ na sa sb A B b relevant domain body|
- parameters Γ t r relevant reduced rest]; intros s typed shape v E values result hv hE hE' slice.
+ parameters Γ t r relevant reduced rest|parameters Γ s0 s' A relevant rest]; intros s typed shape v E values result hv hE hE' slice.
  - destruct (staged_type_proof_conflict Γ t s typed proof v E hv hE).
  - exact (uniform_observation_noocc g g' owner.(inductive_mind) constants outside v t E values result free).
  - assert (same : map (interp g v E) args ≡ map (interp g' v E) args).
@@ -220,7 +241,7 @@ Proof.
    + have original := transpS (fun A => x ∈ A) (sym dom) member.
      split; [exact original|exact (sndS (bodies x xs original) tail)].
  - clear walk. inversion shape.
- - have compared := nested_head_reduction_comparison (gcc:=gcc) (pst:=@comparison_positivity_stable _ _ gcc) valid injectivity heads Γ t r reduced (tSort s) typed.
+ - have compared := nested_head_reduction_comparison (gcc:=gcc) (pst:=@comparison_positivity_stable _ _ gcc) valid injectivity heads hNorm Γ t r reduced (tSort s) typed.
    pose proof (cumul_typing (gcc:=gcc) valid _ _ _ _ _ compared).2 as rtyped.
    have rshape := nested_constructor_telescope_reduction Σ Γ owner t r reduced shape.
    have same := walk _ _ _ rest s rtyped rshape v E values result hv hE hE' slice.
@@ -229,6 +250,7 @@ Proof.
    split; intro h.
    + exact (sndS right (fstS same (fstS left h))).
    + exact (sndS left (sndS same (fstS right h))).
+ - clear walk. inversion shape.
 Qed.
 End Semantics.
 Section Checked.
@@ -247,7 +269,7 @@ Context (R : vfam) (invariant : vfam_inv R)
    pars_fit (gAr rest kn md R) md (subst_instance_valuation u v) args ->
    fib (bbnd md (subst_instance_valuation u v)) (R (subst_instance_valuation u v)) j args ∈
      𝕍 (lvl (subst_instance_valuation u v) body.(ind_sort))).
-Context (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ).
+Context (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ}.
 Theorem staged_checked_source_locality j u n variables Γ source T
  (abstraction : staged_uniform_source (cumulSpec0 typing) Σ (mkInd kn j) u n (map tRel variables) Γ source)
  (typed : typing Σ Γ source T) (count : n = #|variables|)

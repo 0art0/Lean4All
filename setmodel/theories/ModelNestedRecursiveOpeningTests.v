@@ -67,7 +67,8 @@ Qed.
 Section Checked.
 Context {cf : checker_flags} (wfbase : wf ncp_env.1) (modeled : env_model ncp_env.1)
  (wfstage : wf nro_stage) (stage_model : env_model nro_stage)
- (injectivity : Property1 nro_env) (heads : DeclarativeNeutralInjectivity nro_env).
+ (injectivity : Property1 nro_env) (heads : DeclarativeNeutralInjectivity nro_env)
+ {normalization : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn nro_env}.
 Lemma nro_small u v j body args :
  consistent_instance_ext nro_env nmd_rose.(ind_universes) u ->
  satisfies v (global_ext_constraints nro_env) -> nth_error nmd_rose.(ind_bodies) j = Some body ->

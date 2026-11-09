@@ -175,6 +175,19 @@ Proof.
   - exact (IHt3 (Γ ,, vdef _ _ _ _)).
 Qed.
 
+Lemma rename_decompose_prod_assum_up Γ t :
+  decompose_prod_assum_up (rnc Γ) (rn t) =
+  (rnc (decompose_prod_assum_up Γ t).1, rn (decompose_prod_assum_up Γ t).2).
+Proof.
+  induction t in Γ |- *; cbn; try reflexivity.
+  - exact (IHt Γ).
+  - exact (IHt2 (Γ ,, vass _ _ _)).
+  - exact (IHt3 (Γ ,, vdef _ _ _ _)).
+Qed.
+
+Lemma rename_strip_up t : strip_up (rn t) = rn (strip_up t).
+Proof. induction t; cbn; try reflexivity. exact IHt. Qed.
+
 Lemma lookup_inductive_rn ind m b :
   lookup_inductive_gen (lookup_env Σ0) ind = Some (m, b) ->
   exists m', lookup_inductive_gen (lookup_env Σ') (rni ind) = Some (m', rename_oib f b) /\
@@ -238,12 +251,12 @@ Lemma rename_check_one_fix d :
   check_one_fix (nested_map_def f d) = option_map f (check_one_fix d).
 Proof.
   destruct d as [na ty b arg ds]. rewrite /check_one_fix /nested_map_def /map_def /=.
-  have := rename_decompose_prod_assum [] ty. cbn [rename_context map_context map].
-  intros ->. destruct decompose_prod_assum as [ctx t]; cbn.
+  have := rename_decompose_prod_assum_up [] ty. cbn [rename_context map_context map].
+  intros ->. destruct decompose_prod_assum_up as [ctx t]; cbn.
   have e : smash_context [] (rnc ctx) = rnc (smash_context [] ctx).
   { now rewrite rename_smash_context. }
   rewrite e /nested_map_context /map_context -map_rev nth_error_map.
-  destruct nth_error as [d|] => //=. rewrite rename_destInd.
+  destruct nth_error as [d|] => //=. rewrite rename_strip_up rename_destInd.
   destruct destInd as [[[mind i] u]|] => //.
 Qed.
 
@@ -251,8 +264,8 @@ Lemma rename_check_one_cofix d :
   check_one_cofix (nested_map_def f d) = option_map f (check_one_cofix d).
 Proof.
   destruct d as [na ty b arg ds]. rewrite /check_one_cofix /nested_map_def /map_def /=.
-  have := rename_decompose_prod_assum [] ty. cbn [rename_context map_context map].
-  intros ->. destruct decompose_prod_assum as [ctx t]; cbn. rewrite rename_destInd.
+  have := rename_decompose_prod_assum_up [] ty. cbn [rename_context map_context map].
+  intros ->. destruct decompose_prod_assum_up as [ctx t]; cbn. rewrite rename_strip_up rename_destInd.
   destruct destInd as [[[mind i] u]|] => //.
 Qed.
 
@@ -547,6 +560,18 @@ Proof.
   rewrite rename_context_length. exact hb.
 Qed.
 
+Lemma cummfix_up_rn Γ mfix mfix' :
+  cumul_mfixpoint_up CPr (leq_sort (global_ext_constraints Σ)) Γ mfix mfix' ->
+  cumul_mfixpoint_up CSx (leq_sort (global_ext_constraints Σx)) (rnc Γ)
+    (map (nested_map_def f) mfix) (map (nested_map_def f) mfix').
+Proof.
+  rewrite /cumul_mfixpoint_up. intros h. apply All2_map.
+  eapply All2_impl; [exact h|].
+  intros d d' [[_ ht] [[hb] [[hr] [[hn] [hs]]]]]. cbn.
+  split; [exact ht|]. split; [constructor; now rewrite hb|]. split; [now constructor|].
+  split; [constructor; cbn; congruence|]. constructor. exact (csort_rn Cumul _ _ hs).
+Qed.
+
 Lemma cumprims_rn Γ p p' :
   cumul_prims CPr (compare_universe Σ Conv) Γ p p' ->
   cumul_prims CSx (compare_universe Σx Conv) (rnc Γ) (map_prim rn p) (map_prim rn p').
@@ -654,7 +679,13 @@ Proof.
     + exact (rename_declared_constant f _ _ _ _ agree hd).
     + rewrite rename_prim_val_tag. exact (rename_primitive_invariants _ _ hinv).
     + exact (prim_rn _ _ hh).
-  - (* Cumul *) intros Γ t A B s _ ht _ hB _ hc. eapply type_Cumul; [exact ht|exact hB|exact hc].
+  - (* Cumul *) intros Γ t A B s _ ht _ hB _ hc. eapply type_Conv; [exact ht|exact hB|exact hc].
+  - (* Up *) intros Γ A s s' _ hA hs hl. rnsimpl.
+    eapply type_Up; [exact hA|now apply wfsort_rn|exact (csort_rn Cumul _ _ hl)].
+  - (* Raise *) intros Γ t A s s' _ ht _ hA hs hl. rnsimpl.
+    eapply type_Raise; [exact ht|exact hA|now apply wfsort_rn|exact (csort_rn Cumul _ _ hl)].
+  - (* Lower *) intros Γ t A s s' _ ht _ hA hs hl. rnsimpl.
+    eapply type_Lower; [exact ht|exact hA|now apply wfsort_rn|exact (csort_rn Cumul _ _ hl)].
   - (* Trans *) intros Γ pb t u v A hfv _ h1 _ h2.
     eapply cumul_Trans; [exact (rename_on_free_vars_ctx0 _ hfv)|exact h1|exact h2].
   - (* Sym *) intros Γ pb t u A _ h. eapply cumul_Sym; exact h.
@@ -746,8 +777,8 @@ Proof.
     + exact (prim_rn _ _ hh).
     + exact (prim_rn _ _ hh').
     + exact (cumprims_rn _ _ _ hcp).
-  - (* beta *) intros Γ pb na A t a B sA sB hA _ hB _ ht _ ha. rnsimpl.
-    eapply cumul_beta; [exact (lt_rn _ _ hA)|exact hB|exact ht|exact ha].
+  - (* beta *) intros Γ pb na A t a B sA sB na' A' B' sA' sB' hA _ hB _ ht _ ha _ hl. rnsimpl.
+    eapply cumul_beta; [exact (lt_rn _ _ hA)|exact hB|exact ht|exact ha|exact hl].
   - (* zeta *) intros Γ pb na A t a B sA sB hA _ ht _ hB. rnsimpl.
     eapply cumul_zeta; [exact (lt_rn _ _ hA)|exact ht|exact hB].
   - (* rel *) intros Γ pb i body decl wf hn hb. rnsimpl.
@@ -839,6 +870,32 @@ Proof.
     destruct (rename_declared_constructor_sig _ _ _ _ _ hd) as [m' [hd' a]]. rnsimpl.
     eapply (cumul_η_record _ _ _ _ _ _ (rni ind) m' (rename_oib f b) (rename_cstr f cd)); [exact hd'|rewrite rename_eta_record //|exact ht|exact hu|].
     rewrite /rename_cu !(rename_record_eta _ _ _ _ _ _ _ _ _ a) in hc. exact hc.
+  - (* Raise *) intros Γ pb t u A s s' _ h _ hA hs hl. rnsimpl.
+    eapply cumul_Raise; [exact h|exact hA|now apply wfsort_rn|exact (csort_rn Cumul _ _ hl)].
+  - (* Lower *) intros Γ pb t u A s s' _ h _ hA hs hl. rnsimpl.
+    eapply cumul_Lower; [exact h|exact hA|now apply wfsort_rn|exact (csort_rn Cumul _ _ hl)].
+  - (* Up *) intros Γ pb A A' s s' t t' w1 w2 w3 w4 c1 c2 l1 l2 _ h. rnsimpl.
+    eapply cumul_Up; [now apply wfsort_rn|now apply wfsort_rn|now apply wfsort_rn|now apply wfsort_rn
+      |exact (csort_rn _ _ _ c1)|exact (csort_rn _ _ _ c2)
+      |exact (csort_rn Cumul _ _ l1)|exact (csort_rn Cumul _ _ l2)|exact h].
+  - (* up_refl *) intros Γ pb A s s' _ hA hs hc. rnsimpl.
+    eapply cumul_up_refl; [exact hA|now apply wfsort_rn|exact (csort_rn _ _ _ hc)].
+  - (* up_up *) intros Γ pb A s s' s'' _ hA w1 w2 l1 l2. rnsimpl.
+    eapply cumul_up_up; [exact hA|now apply wfsort_rn|now apply wfsort_rn
+      |exact (csort_rn Cumul _ _ l1)|exact (csort_rn Cumul _ _ l2)].
+  - (* up_Prod *) intros Γ pb na A B sA sB s' hA _ hB hs hl. rnsimpl.
+    eapply cumul_up_Prod; [exact (lt_rn _ _ hA)|exact hB|now apply wfsort_rn|exact (csort_rn Cumul _ _ hl)].
+  - (* up_dom *) intros Γ pb na A B s1 s1' s2 hA _ hB _ hB' w1 w2 hl. rnsimpl.
+    eapply cumul_up_dom; [exact (lt_rn _ _ hA)|exact hB|exact hB'|now apply wfsort_rn|now apply wfsort_rn
+      |exact (csort_rn Cumul _ _ hl)].
+  - (* case_up *) intros Γ pb ci p c brs s' T hs hl _ h1 _ h2.
+    rewrite /rename_cu !rename_tCase. rewrite /rename_ty !rename_tCase in h1 h2.
+    change (nested_map_predicate f (lift_predicate p s')) with (lift_predicate (nested_map_predicate f p) s') in h1 |- *.
+    eapply cumul_case_up; [now apply wfsort_rn|exact (csort_rn Cumul _ _ hl)|exact h1|exact h2].
+  - (* fix_up *) intros Γ pb mfix mfix' idx T _ h1 _ h2 hm. rnsimpl.
+    eapply cumul_fix_up; [exact h1|exact h2|exact (cummfix_up_rn _ _ _ hm)].
+  - (* cofix_up *) intros Γ pb mfix mfix' idx T _ h1 _ h2 hm. rnsimpl.
+    eapply cumul_cofix_up; [exact h1|exact h2|exact (cummfix_up_rn _ _ _ hm)].
 Qed.
 
 Corollary typing_rename_inductives Γ t T :

@@ -73,7 +73,9 @@ Inductive nested_field_selection : context -> term -> nested_selected_field -> T
 | nfs_reduction Γ t reduct selected : positivity_red Σ Γ t reduct ->
  nested_field_selection Γ reduct selected -> nested_field_selection Γ t selected
 | nfs_nested request : nested_field_selection request.(nor_context)
- (tInd request.(nor_ind) request.(nor_instance) request.(nor_arguments)) (nsf_nested request).
+ (tInd request.(nor_ind) request.(nor_instance) request.(nor_arguments)) (nsf_nested request)
+| nfs_up Γ s s' A selected : nested_field_selection Γ A selected ->
+ nested_field_selection Γ (tUp s s' A) selected.
 
 Theorem nested_select_positive_argument rootΓ root :
  comparison_positive_argument (cumulSpec0 typing) Σ owner md [] rootΓ root ->
@@ -87,7 +89,8 @@ Proof.
     [heads Γ t free | heads Γ args ind body count free current |
      heads Γ na sA sB A B free positive | heads Γ na s b A B T positive |
      heads Γ t reduct reduction positive | heads Γ ind u args member free |
-     heads Γ ind u args container body nrec declared single indices index foreign parameters bounded arity absent scoped captures opened]; subst heads.
+     heads Γ ind u args container body nrec declared single indices index foreign parameters bounded arity absent scoped captures opened |
+     heads Γ s s' A positive]; subst heads.
    - exists (nsf_constant t). now constructor.
    - destruct current as [same found]. destruct ind as [name i]; cbn in same, found. subst name.
      exists (nsf_recursive i args). eapply nfs_recursive; try eassumption. exact (All_impl free (fun _ h => unbox h)).
@@ -107,6 +110,8 @@ Proof.
      { intros marker missing different zero arguments sources.
        exact (opened marker missing different zero All_nil (All_impl arguments (fun _ h => box h)) (All_impl sources (fun _ h => box h))). }
      exists (nsf_nested request). exact (nfs_nested request).
+   - destruct (extract _ _ _ eq_refl positive) as [selected evidence].
+     exists selected. now apply nfs_up.
  }
  exact (extract [] rootΓ root eq_refl).
 Qed.
@@ -124,6 +129,7 @@ Proof.
    all: try exact (All_impl nor_suffix0 (fun _ h => box h)).
    intros marker missing different zero active arguments sources.
    exact (nor_open0 marker missing different zero (All_impl arguments (fun _ h => unbox h)) (All_impl sources (fun _ h => unbox h))).
+ - now apply cpa_up.
 Qed.
 
 Inductive nested_selected_constructor :=

@@ -75,6 +75,7 @@ Fixpoint refine_active_field heads f : nested_expanded_field :=
  | nef_product na sa sb A B => nef_product na sa sb A (refine_active_field heads B)
  | nef_open ind u args marker children => nef_open ind u args marker
      (map (refine_active_constructor ((marker,u)::heads)) children)
+ | nef_up s s' A => nef_up s s' (refine_active_field heads A)
  end
 with refine_active_constructor heads c : nested_expanded_constructor :=
  match c with
@@ -87,6 +88,7 @@ Lemma refine_active_field_material owner ui heads f :
 Proof.
  induction f; cbn; try reflexivity.
  - apply refine_active_closed_material.
+ - now rw IHf.
  - now rw IHf.
 Qed.
 Lemma refine_active_constructor_material owner ui heads marker u c :
@@ -120,6 +122,7 @@ Proof.
      intros kids cds evidence. destruct evidence as [|cd child cds kids [abstracted [abstraction expanded]] tail]; cbn; constructor.
      * exists abstracted. split; [exact abstraction|]. eapply generic_refine_active_constructor; exact expanded.
      * exact (fields _ _ tail).
+   + apply gfe_up. eapply generic_refine_active_field; eassumption.
  - destruct checked; cbn.
    + apply gce_result. assumption.
    + apply gce_field; [eapply generic_refine_active_field|eapply generic_refine_active_constructor]; eassumption.
@@ -148,5 +151,6 @@ Proof.
    + apply refine_active_field_copy_count.
    + f_equal. induction constructors as [|c cs IH]; cbn; [reflexivity|].
      now rw refine_active_constructor_copy_count IH.
+   + apply refine_active_field_copy_count.
  - destruct c; cbn; [reflexivity|]. now rw refine_active_field_copy_count refine_active_constructor_copy_count.
 Qed.

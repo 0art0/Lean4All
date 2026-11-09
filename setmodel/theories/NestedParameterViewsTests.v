@@ -58,7 +58,7 @@ Proof.
  all: try reflexivity.
  - split; [right; now left|reflexivity].
  - discriminate.
- - intros marker. apply anc_product; [apply anc_closed; reflexivity|]. apply anc_recursive; repeat constructor.
+ - intros marker. apply anc_product; [apply anc_closed; reflexivity|]. apply anc_recursive; repeat constructor; try (eexists; split; [apply up_reduct_red, pos_red_refl|apply up_of_refl]).
  - intros marker actual.
    rw (nested_generic_constructor_instance_all [] [actual] nmd_parameter_block nrs_box_body _ ltac:(reflexivity)).
    unfold nested_constructor_instance.

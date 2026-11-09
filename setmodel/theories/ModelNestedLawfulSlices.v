@@ -77,7 +77,7 @@ Context (R : vfam) (invariant : vfam_inv R)
    pars_fit (gAr_source completed rest kn md R) md (subst_instance_valuation u v) args ->
    fib (bbnd md (subst_instance_valuation u v)) (R (subst_instance_valuation u v)) j args ∈
      𝕍 (lvl (subst_instance_valuation u v) body.(ind_sort))).
-Context (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ).
+Context (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ}.
 Theorem slice_constructor_fits (S : vfam) (invS : vfam_inv S) (below : vfam_le S R)  n body k cd
  (at_body : nth_error md.(ind_bodies) 0 = Some body)
  (at_constructor : nth_error body.(ind_ctors) k = Some cd)
@@ -229,7 +229,7 @@ Context (monotone : forall R S, vfam_inv R -> vfam_inv S -> vfam_le R S -> vfam_
    pars_fit (gAr_source true rest kn md Family) md (subst_instance_valuation u v) args ->
    fib (bbnd md (subst_instance_valuation u v)) (Family (subst_instance_valuation u v)) j args ∈
      𝕍 (lvl (subst_instance_valuation u v) body.(ind_sort)))
- (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ).
+ (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ}.
 Context n body (singleton : md.(ind_bodies) = [body])
  (bound : n <= context_assumptions md.(ind_params))
  (certificates : All (fun cd => staged_uniform_source (cumulSpec0 typing) Σ (mkInd kn 0)

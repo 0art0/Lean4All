@@ -91,8 +91,8 @@ Example nested_rose_source_abstraction :
 Proof.
  apply anc_product.
  - apply anc_inductive; [discriminate|].
-   constructor; [apply anc_recursive; repeat constructor|constructor].
- - apply anc_recursive; repeat constructor.
+   constructor; [apply anc_recursive; repeat constructor; try (eexists; split; [apply up_reduct_red, pos_red_refl|apply up_of_refl])|constructor].
+ - apply anc_recursive; repeat constructor; try (eexists; split; [apply up_reduct_red, pos_red_refl|apply up_of_refl]).
 Qed.
 End NestedSourceAbstraction.
 Section NestedSourceExpansion.

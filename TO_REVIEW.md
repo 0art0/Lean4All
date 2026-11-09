@@ -3694,7 +3694,9 @@ as at the top. No root statement changes.
 
 ---
 
-## 82. `irr_free` reads through lifts (merge of `fully-annotated-syntax`, 2026-11-09)
+## 82. `irr_free` reads through lifts (merge of `fully-annotated-syntax`, 2026-11-09) (RULED 2026-11-09)
+
+RULED 2026-11-09: go ahead (notes 82 to 86).
 
 Their side added `irr_free` (`pcuic/theories/PCUICAst.v`) with a catch-all
 `true` and the decision theorem `template_irr_free_trans`
@@ -3707,7 +3709,9 @@ the Template side answers `false`. Decision: `irr_free` gets the case
 ignores the sorts of binder annotations; the Template theorem then holds
 unchanged.
 
-## 83. Lift erasure relates case indices (merge of `fully-annotated-syntax`, 2026-11-09)
+## 83. Lift erasure relates case indices (merge of `fully-annotated-syntax`, 2026-11-09) (RULED 2026-11-09)
+
+RULED 2026-11-09: go ahead (notes 82 to 86).
 
 Their commit d4f140b01 (inductive occurrences in case indices) makes
 `annotation_skeleton` keep `pindices := map annotation_skeleton
@@ -3722,7 +3726,9 @@ exposes it). Every producer of a `lift_erasure` on cases already relates
 the indices pointwise, so no root statement changes.
 
 
-## 84. The declaration uniformity reader contract under lifts (merge of `fully-annotated-syntax`, 2026-11-09)
+## 84. The declaration uniformity reader contract under lifts (merge of `fully-annotated-syntax`, 2026-11-09) (RULED 2026-11-09)
+
+RULED 2026-11-09: go ahead (notes 82 to 86).
 
 Their new `TemplateDeclarationUniformityKernel.v` (commit e795361ee)
 states a reader contract `declaration_uniform_reader_contract` with two
@@ -3750,6 +3756,52 @@ internal contract; the kernel roots in `TemplateNestedUniformPositivity.v`
 keep their statements. A lift case `dus_up` is added to
 `declaration_source` and the reflection peels lifts with
 `declaration_peel_lifts`.
+
+## 85. A recursive-shape lemma of the set model is false under lifts (merge of `fully-annotated-syntax`, 2026-11-09) (RULED 2026-11-09)
+
+RULED 2026-11-09: go ahead (notes 82 to 86).
+
+Their `ModelBlocks.decompose_prods_recursive_shape` derived
+`SupportedSpec.prod_ind_shape` from the conclusion of
+`FixShape.decompose_prods`. On our side `decompose_prods` reads through
+lifts and `prod_ind_shape` does not, so the lemma is false:
+`t = tUp s s' (tInd {kn,0} u [])` decomposes to the `tInd`, yet
+`prod_ind_shape kn t = false`.
+
+Decision: the lemma is deleted. `recarg_pos_shape` takes a `plain_tel`
+premise and obtains the shape from `rec_args_prod_shape`; both callers
+(`ModelBlocks`, `ModelGenericBlocks`) pass `plain_tel_ctor`. The
+supported-fragment specification (`SupportedSpec.v`) is unchanged.
+
+## 86. The set model's nested-positivity port under lifts (merge of `fully-annotated-syntax`, 2026-11-09) (RULED 2026-11-09)
+
+RULED 2026-11-09: go ahead (notes 82 to 86).
+
+Their new setmodel G3/G4 files are ported with lifts read as the identity
+in the model (note 77). Points to review:
+
+- No positivity step strips a lift at the head of a field type (it would
+  change the sort). The expanded field keeps it (`nef_up`), and a
+  setmodel-local `material_reduction` (binder step, under a lift, under a
+  product, transitive) replaces `nested_binder_reduction` in the material
+  reductions; `material_reduction_comparison` closes the lift case with
+  `cumul_Up`.
+- Setmodel statements that call safechecker lemmas now carrying
+  `DeepNormalizationIn Σ` (the normalization assumption of the safechecker,
+  passed as a hypothesis as everywhere else) bind it next to
+  `DeclarativeNeutralInjectivity`. No new open assumption.
+- `typing_types_comparison` is gone on our side (two types of a term need
+  not be convertible under lifts). `staged_type_proof_conflict` uses
+  `typing_unique` (a chain of conversions and lifts) and the new
+  `staged_chain_interpretation` (both ends of a chain have the same
+  interpretation).
+- New lift constructors mirroring `cpa_up`/`canc_up`: `nfs_up`, `nfe_up`,
+  `gfe_up`, `gpa_up`, `sus_up`, `cop_up` and the field `ei_up`.
+  `prod_ind_shape` and `rigid_source` still exclude lifts.
+- `nested_typed_generic_field_reflect` gains `declared`/`named` premises,
+  as in our earlier safechecker port; `anc_recursive` takes its
+  `up_reduct`/`up_of` premise, so eleven test and extraction proofs build
+  it. No expected answer changes.
 
 ---
 

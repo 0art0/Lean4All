@@ -403,7 +403,7 @@ Section Rec.
                       (fun c u v => eqS_refl _) (gV_agree g0 kn m L R) hdom (fun i => sym (hE (S q + i))))
           as hds.
         have hres := uncn_in_p _ _ _ _ _ _ _ hmem (transpS (fun X => e ∈ X) hds he).
-        rw (decompose_prods_concl _ _ _ _ _ hd) in hres.
+        rw (decompose_prods_concl_interp _ _ _ _ _ _ _ _ hd) in hres.
         cbn [interp g_ind gV] in hres. rw hm eqb_refl in hres.
         apply ZFincomp in hres. destruct hres as [_ hres].
         have hR := hRi _ _ (vagree_abstract m u v hu) _ _ _ hres.
@@ -1757,7 +1757,7 @@ Proof.
                   (fun i => eqS_refl _) hbr) as hba.
     exact (sorts_ctx_props _ _ snda _ _ _ (on_cargs oc) v _ bs hv (hpsat v pv hv hfr) hba hbl j hj hjs).
   - intros i idecl k cdecl q dd Δd ind' u' args' s' hn hk hq hb hd hm.
-    have hps := recarg_pos_shape _ _ _ _ _ _ _ _ _ _ _ (hpos i idecl k cdecl hn hk) hq hb hd hm.
+    have hps := recarg_pos_shape _ _ _ _ _ _ _ _ _ _ _ (hpos i idecl k cdecl hn hk) (plain_tel_ctor _ _ _ _ _ _ hpp hn hk) hq hb hd hm.
     destruct (pos_shape_concl _ _ _ _ _ _ _ _ _ _ hps hd) as [hu ha].
     split; [exact (pos_shape_dom _ _ _ _ hps)|split; [exact hu|exact ha]].
   - intros i idecl hn.

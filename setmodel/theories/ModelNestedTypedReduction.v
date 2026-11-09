@@ -6,6 +6,7 @@ From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification PCUICOnFreeVars PCUICSigmaCalculus.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICUnivSubstitutionConv.
+From MetaRocq.PCUIC Require Import PCUICConversionBoundary PCUICAnnotatedCumulTyping.
 From MetaRocq.SafeChecker Require Import PCUICNestedPositivityTransport.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedObservedFamily ModelGlobal ModelRelBlock NestedCapturePruning NestedCaptureZeta NestedGenericMaterialCaptures NestedUnaryObservations NestedGenericHeadCaptures
  NestedExpansionNumbering NestedGenericCopyCaptures NestedHeadTranslation.
@@ -353,6 +354,7 @@ End GenericCapture.
 Section Interpretation.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
+ {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ}
  (g : genv)
  (conversion_sound : forall Γ pb t u A, cumulSpec0 typing Σ Γ pb t u A -> Pcm Σ g Γ pb t u A).
 Lemma nested_head_reduction_interpretation Γ t u A :
@@ -362,7 +364,7 @@ Lemma nested_head_reduction_interpretation Γ t u A :
 Proof.
  intros reduced typed v E hv hE.
  destruct (conversion_sound Γ Conv t u A
-   (nested_head_reduction_comparison wfΣ hInj hHeads Γ t u reduced A typed)) as [sound].
+   (nested_head_reduction_comparison wfΣ hInj hHeads hNorm Γ t u reduced A typed)) as [sound].
  exact (sndS (sound v E hv hE)).
 Qed.
 Lemma nested_binder_reduction_interpretation Γ t u A :
@@ -372,7 +374,7 @@ Lemma nested_binder_reduction_interpretation Γ t u A :
 Proof.
  intros reduced typed v E hv hE.
  destruct (conversion_sound Γ Conv t u A
-   (nested_binder_reduction_comparison wfΣ hInj hHeads Γ t u reduced A typed)) as [sound].
+   (nested_binder_reduction_comparison wfΣ hInj hHeads hNorm Γ t u reduced A typed)) as [sound].
  exact (sndS (sound v E hv hE)).
 Qed.
 (* Reduction certificates permit pruning the reduct while preserving the
@@ -397,23 +399,50 @@ Proof.
    with eq_refl => _ end).
  exact (interp_rename g v (capture_up mask) (capture_term mask reduct) E).
 Qed.
+(* Uniform parameters are read through explicit lifts, which are semantically
+   the identity; see TO_REVIEW note 77. *)
+Lemma nested_up_reduct_typed Γ t r :
+ up_reduct Σ Γ t r -> forall A, typing Σ Γ t A -> ∑ B, typing Σ Γ r B.
+Proof.
+ induction 1 as [a b red|s s' a b rest IH|a b c first IH1 second IH2]; intros T ht.
+ - exists T. exact (cumul_typing wfΣ _ _ _ _ _ (nested_head_reduction_comparison wfΣ hInj hHeads hNorm Γ a b red T ht)).2.
+ - destruct (inversion_tUp ht) as [hA _]. exact (IH _ hA).
+ - destruct (IH1 _ ht) as [B hb]. exact (IH2 _ hb).
+Qed.
+Lemma nested_up_reduct_interpretation Γ t r A :
+ up_reduct Σ Γ t r -> typing Σ Γ t A ->
+ forall v E, satisfies v (global_ext_constraints Σ) -> sat_ctx g v E Γ ->
+ interp g v E t ≡ interp g v E r.
+Proof.
+ intros reduced. revert A.
+ induction reduced as [a b red|s s' a b rest IH|a b c first IH1 second IH2]; intros T ht v E hv hE.
+ - exact (nested_head_reduction_interpretation Γ a b T red ht v E hv hE).
+ - destruct (inversion_tUp ht) as [hA _]. cbn [interp]. exact (IH _ hA v E hv hE).
+ - destruct (nested_up_reduct_typed Γ a b first T ht) as [B hb].
+   exact (trans (IH1 T ht v E hv hE) (IH2 B hb v E hv hE)).
+Qed.
+Lemma nested_up_of_interpretation v E p r :
+ up_of p r -> interp g v E r ≡ interp g v E p.
+Proof. induction 1; cbn [interp]; [reflexivity|assumption]. Qed.
 Lemma nested_uniform_prefix_interpretation Γ actual formal :
- All2 (positivity_red Σ Γ) actual formal ->
+ All2 (fun arg parameter => ∑ r, up_reduct Σ Γ arg r * up_of parameter r) actual formal ->
  All (fun t => ∑ A, typing Σ Γ t A) actual ->
  forall v E, satisfies v (global_ext_constraints Σ) -> sat_ctx g v E Γ ->
  map (interp g v E) actual ≡ map (interp g v E) formal.
 Proof.
- intros reduced. induction reduced as [|t u ts us step steps IH]; intros typed v E hv hE.
+ intros reduced. induction reduced as [|t u ts us [r [step lifted]] steps IH]; intros typed v E hv hE.
  - reflexivity.
  - inversion typed as [|? ? [A ht] rest]; subst. cbn. apply fequal2.
-   + exact (nested_head_reduction_interpretation Γ t u A step ht v E hv hE).
+   + exact (trans (nested_up_reduct_interpretation Γ t r A step ht v E hv hE)
+       (nested_up_of_interpretation v E u r lifted)).
    + exact (IH rest v E hv hE).
 Qed.
 End Interpretation.
 
 Theorem nested_modeled_binder_reduction {cf : checker_flags} (Σ : global_env_ext)
  (wfΣ : wf Σ) (modeled : env_model Σ.1)
- (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) Γ t u A :
+ (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
+ {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ} Γ t u A :
  nested_binder_reduction Σ Γ t u -> typing Σ Γ t A ->
  forall v E, satisfies v (global_ext_constraints Σ) ->
  sat_ctx (genv_of Σ.1.(declarations)) v E Γ ->

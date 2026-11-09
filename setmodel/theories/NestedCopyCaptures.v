@@ -100,6 +100,7 @@ Record expansion_invariant : Type := {
  ei_domain {Γ na sA sB A B} : Inv Γ (tProd na sA sB A B) -> Inv Γ A;
  ei_let {Γ na s b A B T} : Inv Γ (tLetIn na s b A B T) -> Inv Γ (subst [b] 0 B);
  ei_reduction {Γ t reduct} : positivity_red Σ Γ t reduct -> Inv Γ t -> Inv Γ reduct;
+ ei_up {Γ s s' A} : Inv Γ (tUp s s' A) -> Inv Γ A;
  ei_open {heads Γ ind u args container body nrec marker} :
    declared_inductive Σ ind container body ->
    container.(ind_npars) = context_assumptions container.(ind_params) -> nrec <= container.(ind_npars) ->
@@ -135,7 +136,8 @@ Proof.
  - destruct expanded as [heads Γ t absent |heads Γ i args body found count absent |
     heads Γ ind u args member absent |heads Γ na sA sB A B f absent expanded |
     heads Γ na s b A B T f expanded |heads Γ t reduct f reduced expanded |
-    heads Γ ind u args container body nrec marker children declared single independent zero foreign parameters prefix count absent closed capture_free fresh children_ok];
+    heads Γ ind u args container body nrec marker children declared single independent zero foreign parameters prefix count absent closed capture_free fresh children_ok |
+    heads Γ s s' A f expanded];
     intros assumptions context_scope term_scope bindings next numbered numbering inv_t.
    + inversion numbering; subst. constructor.
    + inversion numbering; subst. constructor.
@@ -224,6 +226,9 @@ Proof.
        {| nncopy_ind := ind; nncopy_instance := u; nncopy_arguments := args;
           nncopy_marker := marker; nncopy_constructors := numbered0 |}
        Γ heads assumptions context_scope closed container body nrec declared single independent sources capture_free) inv_t).
+   + inversion numbering; subst. cbn.
+     eapply nested_field_copy_origins_inv; [exact expanded|exact assumptions|exact context_scope| |eassumption|exact (ei_up inv inv_t)].
+     exact term_scope.
  - destruct expanded as [heads Γ marker u args absent |
     heads Γ marker u na sA sB A B field rest field_ok rest_ok |
     heads Γ marker u na s b A B T c expanded |heads Γ marker u t reduct c reduced expanded];

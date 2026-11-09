@@ -49,7 +49,7 @@ Proof.
        [nested_binder_decl nmd_parameter]
        (tProd nm_name Sort.type0 Sort.type0 (tRel 0) (tInd (mkInd nm_target 0) [] [tRel 1])) ngh_abstracted).
      apply anc_product; [apply anc_closed; reflexivity|].
-     apply anc_recursive; repeat constructor.
+     apply anc_recursive; repeat constructor; try (eexists; split; [apply up_reduct_red, pos_red_refl|apply up_of_refl]).
    + rw (nested_generic_constructor_instance_all [] (nncopy_arguments ngh_copy)
        nmd_parameter_block ngh_body ngh_abstracted ltac:(reflexivity)).
      unfold nested_constructor_instance. rw (closedu_subst_instance [] ngh_abstracted eq_refl).
@@ -122,7 +122,7 @@ Proof.
        [nested_binder_decl nmd_parameter]
        (tProd nm_name Sort.type0 Sort.type0 (tRel 0) (tInd (mkInd nm_target 0) [] [tRel 1])) ngh_abstracted).
      apply anc_product; [apply anc_closed; reflexivity|].
-     apply anc_recursive; repeat constructor.
+     apply anc_recursive; repeat constructor; try (eexists; split; [apply up_reduct_red, pos_red_refl|apply up_of_refl]).
    + rw (nested_generic_constructor_instance_all [] (nncopy_arguments ngh_dead_copy)
        nmd_parameter_block ngh_body ngh_abstracted ltac:(reflexivity)).
      unfold nested_constructor_instance. rw (closedu_subst_instance [] ngh_abstracted eq_refl).

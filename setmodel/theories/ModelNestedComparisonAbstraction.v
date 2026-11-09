@@ -10,6 +10,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICNormalSound PCUICComputationalNormalSound PCUICUnivSubstitutionConv.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.PCUIC Require Import PCUICUnivSubstitutionTyp.
+From MetaRocq.PCUIC Require Import PCUICConversionBoundary.
 From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySyntax PCUICNestedPositivityTransport PCUICNestedPositivityComparisonInstance.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedRecursiveOpening.
 Module ModelNestedComparisonAbstraction (Import Z : IZFU) (Import C : ChoiceOp Z).
@@ -18,7 +19,7 @@ Import L.
 Set Default Goal Selector "!".
 Section Interpretation.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
- (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
+ (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ}
  (g : genv)
  (conversion_sound : forall Γ pb t u A, cumulSpec0 typing Σ Γ pb t u A -> Pcm Σ g Γ pb t u A)
  (owner marker : inductive) (u : Instance.t) (nrec : nat)
@@ -44,7 +45,8 @@ Proof.
   parameters Γ ind ui args args' nonproof foreign arguments|
   parameters Γ na sA sB A B A' B' nonproof domain codomain|
   parameters Γ na sA sB A B b A' b' nonproof domain body|
-  parameters Γ t reduct abstracted nonproof reduces abstraction]; intros T typed; constructor; intros v E hv hE.
+  parameters Γ t reduct abstracted nonproof reduces abstraction|
+  parameters Γ s s' A A' nonproof abstraction]; intros T typed; constructor; intros v E hv hE.
  - apply (interp_genv_noocc g _ v t E marker.(inductive_mind));
    [intros; reflexivity|apply nested_marker_env_agrees|].
    exact (typing_subject_fresh_absent _ _ _ _ wfΣ fresh typed).
@@ -82,11 +84,14 @@ Proof.
    refine (trans (same_body v (scons a E) hv _) _).
    + split; [exact hE|split; [exact ha|exact ttS]].
    + apply nested_marker_under_binders_interpretation. intro i. reflexivity.
- - pose proof (nested_head_reduction_comparison wfΣ hInj hHeads Γ t reduct reduces T typed) as comparison.
+ - pose proof (nested_head_reduction_comparison wfΣ hInj hHeads hNorm Γ t reduct reduces T typed) as comparison.
    pose proof (cumul_typing wfΣ _ _ _ _ _ comparison).2 as typed_reduct.
    destruct (nested_comparison_abstraction_interpretation _ _ _ _ abstraction T typed_reduct) as [same].
    exact (trans (nested_head_reduction_interpretation (Σ:=Σ) wfΣ hInj hHeads g conversion_sound
      Γ t reduct T reduces typed v E hv hE) (same v E hv hE)).
+ - destruct (inversion_tUp typed) as [typed_A _].
+   destruct (nested_comparison_abstraction_interpretation _ _ _ _ abstraction _ typed_A) as [same].
+   cbn [interp]. exact (same v E hv hE).
 Defined.
 Theorem nested_comparison_abstraction_instantiated parameters Γ source target
  (abstraction : comparison_abstract_nested_constructor (cumulSpec0 typing) Σ owner marker u nrec parameters Γ source target)
@@ -107,7 +112,7 @@ Qed.
 End Interpretation.
 Theorem nested_modeled_comparison_abstraction {cf : checker_flags} (Σ : global_env_ext)
  (wfΣ : wf Σ) (modeled : env_model Σ.1)
- (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
+ (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ}
  owner marker u nrec parameters Γ source target T :
  fresh_global marker.(inductive_mind) Σ.1.(declarations) ->
  comparison_abstract_nested_constructor (cumulSpec0 typing) Σ owner marker u nrec parameters Γ source target ->
@@ -124,7 +129,7 @@ Proof.
 Qed.
 Section Interpretation.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
- (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (g : genv)
+ (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ} (g : genv)
  (conversion_sound : forall Γ pb t u A, cumulSpec0 typing Σ Γ pb t u A -> Pcm Σ g Γ pb t u A)
  (owner marker : inductive) (u : Instance.t) (nrec : nat)
  (fresh : fresh_global marker.(inductive_mind) Σ.1.(declarations)).
@@ -139,7 +144,8 @@ Proof.
   parameters Γ ind ui args args' nonproof foreign arguments|
   parameters Γ na sA sB A B A' B' nonproof domain codomain|
   parameters Γ na sA sB A B b A' b' nonproof domain body|
-  parameters Γ t reduct abstracted nonproof reduces abstraction]; intros T typed shape.
+  parameters Γ t reduct abstracted nonproof reduces abstraction|
+  parameters Γ s s' A A' nonproof abstraction]; intros T typed shape.
  - rw (nested_constructor_telescope_occurrence owner t shape) in absent. discriminate.
  - constructor. intros v E values result hv hE.
    pose proof (typing_subject_fresh_absent _ _ _ _ wfΣ fresh typed) as marker_absent.
@@ -188,7 +194,7 @@ Proof.
    + assert (hx : x ∈ interp g v E A) by exact (transpS (fun a => x ∈ a) (sym (same_domain v E hv hE)) value).
      split; [exact hx|exact (sndS (bodies x xs hx) rest)].
  - clear nested_comparison_constructor_observation. inversion shape.
- - pose proof (nested_head_reduction_comparison wfΣ hInj hHeads Γ t reduct reduces T typed) as comparison.
+ - pose proof (nested_head_reduction_comparison wfΣ hInj hHeads hNorm Γ t reduct reduces T typed) as comparison.
    pose proof (cumul_typing wfΣ _ _ _ _ _ comparison).2 as typed_reduct.
    pose proof (nested_constructor_telescope_reduction Σ Γ owner t reduct reduces shape) as reduced_shape.
    destruct (nested_comparison_constructor_observation _ _ _ _ abstraction T typed_reduct reduced_shape) as [same].
@@ -198,6 +204,7 @@ Proof.
    split; intro ready.
    + exact (fstS (same v E values result hv hE) (fstS reduction ready)).
    + exact (sndS reduction (sndS (same v E values result hv hE) ready)).
+ - clear nested_comparison_constructor_observation. inversion shape.
 Defined.
 Theorem nested_comparison_constructor_instantiated parameters Γ source target
  (abstraction : comparison_abstract_nested_constructor (cumulSpec0 typing) Σ owner marker u nrec parameters Γ source target)
@@ -229,7 +236,7 @@ Qed.
 End Interpretation.
 Theorem nested_modeled_comparison_constructor_abstraction {cf : checker_flags} (Σ : global_env_ext)
  (wfΣ : wf Σ) (modeled : env_model Σ.1)
- (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
+ (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ}
  owner marker u nrec parameters Γ source target T :
  fresh_global marker.(inductive_mind) Σ.1.(declarations) ->
  comparison_abstract_nested_constructor (cumulSpec0 typing) Σ owner marker u nrec parameters Γ source target ->
@@ -247,7 +254,7 @@ Proof.
    parameters Γ source target abstraction T typed shape) as [same]. exact same.
 Qed.
 Theorem nested_declared_comparison_observation {cf : checker_flags} {Σ : global_env_ext}
- (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (g : genv)
+ (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ} (g : genv)
  (conversion_sound : forall Γ pb t u A, cumulSpec0 typing Σ Γ pb t u A -> Pcm Σ g Γ pb t u A)
  owner marker nrec (fresh : fresh_global marker.(inductive_mind) Σ.1.(declarations)) name decl u0 formal Γ source target T instance actual :
  lookup_env Σ.1 name = Some decl ->
@@ -274,7 +281,7 @@ Proof.
    (List.rev actual) (All_rev _ _ _ absent) v E values result hv hE).
 Qed.
 Theorem nested_instantiated_comparison_fits {cf : checker_flags} {Σ : global_env_ext}
- (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (g : genv)
+ (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ} (g : genv)
  (conversion_sound : forall Γ pb t u A, cumulSpec0 typing Σ Γ pb t u A -> Pcm Σ g Γ pb t u A)
  kn md body k cd marker nrec instance actual target T :
  lookup_env Σ kn = Some (InductiveDecl md) -> nth_error body.(ind_ctors) k = Some cd ->
@@ -325,7 +332,7 @@ Proof.
 Qed.
 Section InstantiatedContainer.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
- (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (g : genv)
+ (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ} (g : genv)
  (conversion_sound : forall Γ pb t u A, cumulSpec0 typing Σ Γ pb t u A -> Pcm Σ g Γ pb t u A)
  (kn : kername) (md : mutual_inductive_body) (body : one_inductive_body) (marker : inductive)
  (nrec : nat) (instance : Instance.t) (actual targets : list term)

@@ -59,7 +59,7 @@ Proof.
  - constructor; [|constructor].
    exists (tProd nm_name Sort.type0 Sort.type0 (tRel 0) (tInd marker [] [])). split.
    + apply anc_product; [apply anc_closed; reflexivity|].
-     apply anc_recursive; repeat constructor.
+     apply anc_recursive; repeat constructor; try (eexists; split; [apply up_reduct_red, pos_red_refl|apply up_of_refl]).
    + exact expanded.
  - exact marker_zero.
 Defined.

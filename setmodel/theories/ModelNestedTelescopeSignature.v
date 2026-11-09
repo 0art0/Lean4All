@@ -88,6 +88,8 @@ Proof.
      exact (back (IH _ _ positive absent' shape')).
  - contradiction.
  - cbn in shape. apply eqb_eq in shape. contradiction.
+ - (* [gpa_up]: [prod_ind_shape] excludes lifts. *)
+   cbn in shape. discriminate shape.
 Qed.
 
 (** The same shape follows directly for a field produced by the certified

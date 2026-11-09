@@ -50,11 +50,11 @@ Proof.
  - apply fequal2; [exact prefix|]. apply nested_marker_arguments, All_skipn, fresh.
 Qed.
 Theorem nested_typed_recursive_abstraction {cf : checker_flags} {Σ : global_env_ext}
- (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) g
+ (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ} g
  (conversion_sound : forall Γ pb t u A, cumulSpec0 typing Σ Γ pb t u A -> Pcm Σ g Γ pb t u A)
  Γ marker owner u formal E v nrec args :
  All (no_ind_occ marker.(inductive_mind)) args ->
- All2 (positivity_red Σ Γ) (firstn nrec args) formal ->
+ All2 (fun arg parameter => ∑ r, up_reduct Σ Γ arg r * up_of parameter r) (firstn nrec args) formal ->
  All (fun t => ∑ A, typing Σ Γ t A) (firstn nrec args) ->
  satisfies v (global_ext_constraints Σ) -> sat_ctx g v E Γ ->
  interp g v E (tInd owner u args) ≡

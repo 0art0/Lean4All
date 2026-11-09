@@ -104,7 +104,7 @@ Proof.
 Qed.
 Section ModeledOpening.
 Context {cf : checker_flags} (base : global_env) (φ : universes_decl) (wfbase : wf base)
- (modeled : env_model base) (hInj : Property1 (base,φ)) (hHeads : DeclarativeNeutralInjectivity (base,φ)).
+ (modeled : env_model base) (hInj : Property1 (base,φ)) (hHeads : DeclarativeNeutralInjectivity (base,φ)) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn (base,φ)}.
 Let Σ := (base,φ).
 Let g := genv_of base.(declarations).
 Theorem nested_modeled_generic_opening kn md body marker nrec instance actual indices targets :

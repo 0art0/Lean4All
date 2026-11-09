@@ -94,6 +94,7 @@ Lemma decompose_prods_noocc kn t s Δ T s' : no_ind_occ kn t ->
   FixShape.decompose_prods t s = (Δ, T, s') -> no_ind_occ kn T.
 Proof.
   induction t in s, Δ, T, s' |- *; cbn; intros h hd; try (injection hd as _ <- _; exact h).
+  { exact (IHt _ _ _ _ h hd). }
   destruct (FixShape.decompose_prods t2 _) as [[Δ0 T0] s0] eqn:e. injection hd as _ <- _.
   apply andb_prop in h as [_ h]. exact (IHt2 _ _ _ _ h e).
 Qed.
@@ -118,6 +119,7 @@ Lemma decompose_prods_rename f t s Δ T s' : FixShape.decompose_prods t s = (Δ,
 Proof.
   induction t in s, Δ, T, s' |- *; cbn; intros hd;
     try (injection hd as <- <- <-; exists []; split; reflexivity).
+  { exact (IHt _ _ _ _ hd). }
   destruct (FixShape.decompose_prods t2 _) as [[Δ0 T0] s0] eqn:e. injection hd as <- <- <-.
   destruct (IHt2 _ _ _ _ e) as [Δ' [e' hl]]. rw e'. eexists; split; [reflexivity|].
   rw !length_app hl //.
@@ -216,14 +218,21 @@ Qed.
 
 (** ** Semantic transport along the renaming [kn ↦ tg] *)
 Lemma uncn_rename f m t F e : uncn m (nested_map_names f t) F e = uncn m t F e.
-Proof. induction m in t, F, e |- *; destruct t; cbn; try reflexivity. apply IHm. Qed.
+Proof.
+  induction m as [|m IHm] in t, F, e |- *; [reflexivity|].
+  induction t in F, e |- *; try reflexivity.
+  - exact (IHt F e).
+  - cbn. apply IHm.
+Qed.
 
 Lemma dsetp_renamed g0 kn tg mt nb v m t γ γ' : src_occb kn tg nb t -> (forall i, γ i ≡ γ' i) ->
   dsetp (nested_step g0 kn tg mt nb) v m t γ ≡
   dsetp (block_step g0 tg mt) v m (nested_map_names (mvp_rename kn tg) t) γ'.
 Proof.
   induction m as [|m IH] in t, γ, γ' |- *; [intros; reflexivity|].
-  destruct t; try (intros; cbn; reflexivity). cbn [nested_map_names dsetp]. intros ht e.
+  induction t in γ, γ' |- *; try (intros; cbn; reflexivity).
+  { intros ht e. exact (IHt γ γ' ht e). }
+  cbn [nested_map_names dsetp]. intros ht e.
   rw /src_occb /= in ht. apply andb_prop in ht as [h1 h2].
   apply andb_prop in h1 as [hA1 hB1]. apply andb_prop in h2 as [hA2 hB2].
   assert (hA : src_occb kn tg nb t1) by (rw /src_occb hA1 hA2; reflexivity).

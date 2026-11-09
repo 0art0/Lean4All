@@ -1471,7 +1471,7 @@ Proof.
     destruct (no_ind_occ C d0.(decl_type)) eqn:hn; [|done]. intros _.
     move: e hn. clear. rewrite /mvp_classify.
     destruct (mvp_uniform_rec _ _ _ _ _) eqn:u; [discriminate|].
-    destruct (decl_type d0) as [| | | |na' s1' s2' X' B| | | | | | | | | | |]; try discriminate.
+    destruct (decl_type d0) as [| | | | |na' s1' s2' X' B| | | | | | | | | | |]; try discriminate.
     destruct Sort.is_propositional; [discriminate|].
     destruct (mvp_uniform_rec C _ _ (S q) B) eqn:u'; [|discriminate]. intros _.
     destruct B; try discriminate. cbn in u'. destruct (inductive_mind ind == C) eqn:ei; [|discriminate].
