@@ -3,7 +3,7 @@
 
     Source typing supplies the typing evidence required by each certified
     constructor. Certification preserves the computational term and type
-    forms. It uses well-formedness and [Property1]. *)
+    forms. It uses well-formedness and [DeepTypeCtorInjStatement]. *)
 From Equations.Prop Require Import DepElim.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
@@ -43,7 +43,7 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Section Certification.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
-  (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ) (hInj : Property1 Σ)
+  (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ)
   (hHeads : DeclarativeNeutralInjectivity Σ).
 Let hQuot : QuotReductRetyping Σ := quot_reduct_retyping wfΣ hNorm hInj hHeads.
 
@@ -665,7 +665,7 @@ Proof.
     (* the head's product and the stored one have convertible components, so
        the argument also has the head's domain as a type, and the result type
        read off the head's product is convertible to the stored codomain's *)
-    destruct (property1_product_injective hInj Γ na na' sA sA' sB sB' A A' B B'
+    destruct (type_ctor_inj_product_injective hInj Γ na na' sA sA' sB sB' A A' B B'
       _ _ _ hProd hTf (cumul_Sym typing Σ Γ Conv _ _ _ compatible))
       as [_ [_ [_ [_ [_ [cA cB]]]]]].
     destruct (inversion_tProd hTf) as [hj' hB'].
@@ -925,7 +925,7 @@ Theorem computational_normal_certification
     {positivity_criterion : PositivityCriterion} {positivity_stable : PositivityStable}
     {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-    (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) :
+    (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) :
   ComputationalNormalCertification Σ.
 Proof.
   intros Γ t A n nA s ht hA hn.

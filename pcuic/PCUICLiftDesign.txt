@@ -294,9 +294,9 @@ Fixpoint normal_type_el_eqb (phi : UnivConstraintSet.t) (x y : normal_form) : bo
     ~ eq_sort Σ s s' ->
     sconv Σ Γ A A' s ->
     deep_type_ctor_agree Σ Γ pb (tUp s s' A) (tUp t t' A')
-(* Property1's statement is unchanged. Its no-confusion consequences
-   (property1_prod_not_ind etc.) gain the lines "a stuck lift is not a
-   sort / product / inductive".  Property1 does NOT relate [A] and
+(* DeepTypeCtorInjStatement's statement is unchanged. Its no-confusion consequences
+   (type_ctor_inj_prod_not_ind etc.) gain the lines "a stuck lift is not a
+   sort / product / inductive".  DeepTypeCtorInjStatement does NOT relate [A] and
    [tUp s s' A]: they live at different sorts and are never compared by
    [cumulSpec0]; that relation is [Chain], decided by [normal_type_el_eqb]. *)
 *)
@@ -316,7 +316,7 @@ Fixpoint normal_type_el_eqb (phi : UnivConstraintSet.t) (x y : normal_form) : bo
 *)
 
 (* ========================================================================= *)
-(** ** 9. Template elaboration: [safechecker/theories/TemplateBidirectional.v] *)
+(** ** 9. Template elaboration: [safechecker/theories/template/TemplateBidirectional.v] *)
 (* ========================================================================= *)
 
 (*

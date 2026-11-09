@@ -63,7 +63,7 @@ Qed.
 
 Section StructuralCompleteness.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
-Context (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ) (hInj : Property1 Σ).
+Context (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ).
 
 (** Context bridges also transport in the opposite direction when the
     target context is well formed. *)

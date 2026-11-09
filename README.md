@@ -18,7 +18,7 @@ are `lean_admissible` (constants, inductive types with their recursors and quoti
 projections in constants only; every Lean export of the test suite except the fixtures
 that witness the exclusions, [export/FORMAT.md](export/FORMAT.md) section 15). The Lean reader and the translation are Rocq code
 (`export/theories/Lean*.v`); the pipeline's theorems are `run_unified_main_sound` and
-`run_unified_roundtrip` in `safechecker/theories/TemplateNestedExportPipeline.v`.
+`run_unified_roundtrip` in `safechecker/theories/pipeline/TemplateNestedExportPipeline.v`.
 A successful execution is sound under the kernel certificate; no universal
 termination theorem is required. Nested Template blocks are checked by default.
 Lean nested eliminators are translated to nested fixpoints and checked, including
@@ -39,6 +39,13 @@ Exit codes: 0 accept, 1 reject, 2 declined or parse error, 3 usage.
 | `export` | The NDJSON export format: verified JSON layer, `rocq4all` dialect, Lean reader and translation; see [FORMAT.md](export/FORMAT.md) |
 | `pipeline` | The extracted import, check, print executable and its tests |
 | `tools` | The Lean importer and build helpers |
+
+Inside `safechecker/theories`, implementations and their proofs are grouped into
+`normal`, `typed`, `template`, `typing`, `nested`, `untyped` and `kernel`, with shared
+`support` and checker-facing `pipeline` proofs. The
+[checker directory guide](safechecker/theories/README.md#checker-directories)
+describes the entry points and dependencies. Existing Rocq module names and
+imports are preserved.
 
 ## Building
 

@@ -15,7 +15,7 @@
 
     Two layers are here, the step and the reduction to a weak head normal
     form.  What remains of the port is the simultaneous uniqueness induction,
-    which is where [DeepNormalizationIn] and [Property1] enter even on the
+    which is where [DeepNormalizationIn] and [DeepTypeCtorInjStatement] enter even on the
     certificate side.
 
     [value_former], [head_cofix], the two tactics, [relevance_absurd] and the
@@ -3066,7 +3066,7 @@ Qed.
 (** * The consequences, with no assumption beyond a well-formed environment
 
     The certificate counterparts of these take [DeepNormalizationIn] and
-    [Property1], because that development reads its sorts off typing premises
+    [DeepTypeCtorInjStatement], because that development reads its sorts off typing premises
     and needs unicity of typing to compare them.  Here every sort is an
     annotation the rules compare for themselves, so nothing is assumed. *)
 Theorem deep_type_unique {Γ A n m s s'} :

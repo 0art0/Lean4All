@@ -3,6 +3,7 @@
 import argparse
 import os
 from pathlib import Path
+from checker_layout import project_flags
 import subprocess
 import tempfile
 
@@ -29,7 +30,7 @@ Separate Extraction inductive_test_run inductive_test_run_environment
     for folder, namespace in [("utils", "Utils"), ("common", "Common"), ("pcuic", "PCUIC"),
                               ("template-rocq", "Template"), ("template-pcuic", "TemplatePCUIC"),
                               ("safechecker", "SafeChecker")]:
-        mappings.extend(["-R", str(root / folder / "theories"), f"MetaRocq.{namespace}"])
+        mappings.extend(project_flags(root, folder, namespace))
     subprocess.run([*prefix, "rocq", "compile", *mappings, str(source)], cwd=work, env=env, check=True)
     (work / "DirectInductiveSmoke.ml").write_text((root / "safechecker/tests/DirectInductiveSmoke.ml").read_text())
     sources = sorted(p.name for p in work.iterdir() if p.suffix in (".ml", ".mli"))

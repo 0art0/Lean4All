@@ -2,7 +2,7 @@
 (** Comparison completeness for certified deep normal forms.
 
     [deep_normal_comparison_complete] assumes [wf Σ], [DeepNormalizationIn],
-    [Property1], and [CertifiedNeutralAppComparison]. Convertible terms normalized at a common
+    [DeepTypeCtorInjStatement], and [CertifiedNeutralAppComparison]. Convertible terms normalized at a common
     type have equal forms under [normal_form_eqb].
 
     The proof compares applications of a fresh neutral function to the two
@@ -389,7 +389,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
 (** Normalization and type-constructor injectivity provide sort coherence
     and distinguish weak-head type shapes in the uniqueness proof. *)
 Context (hNorm : DeepNormalizationIn Σ).
-Context (hInj : Property1 Σ).
+Context (hInj : DeepTypeCtorInjStatement Σ).
 
 (** Convertible terms normalized at the same assigned type have equal
     normal forms. Both normalization derivations are supplied by the caller. *)
@@ -896,7 +896,7 @@ Qed.
 (** * Sort coherence
 
     Typing uniqueness connects the sorts of a type by a conversion chain.
-    Normalization exposes intermediate weak-head forms, and [Property1]
+    Normalization exposes intermediate weak-head forms, and [DeepTypeCtorInjStatement]
     identifies forms convertible to sorts. Typing uniqueness also aligns the
     sort indices used by successive steps of the chain. *)
 Lemma retype_conv_at_sorts {Γ X r s} :
@@ -2654,7 +2654,7 @@ Proof.
   pose proof (conv := chain_core_collapse wfΣ hNorm hInj sorted (dn_whnf_ind _ _ _ _ _)
     whnfP eq_refl eq_refl coreP ch).
   destruct (PCUICAnnotatedTypingBoundary.prim_type_sorting (typing_wf_local h) hd hinv hyps) as [r' sortedP].
-  destruct (property1_ind_left hInj Γ Conv i u args _ r r' r
+  destruct (type_ctor_inj_ind_left hInj Γ Conv i u args _ r r' r
     (dn_whnf_ind _ _ _ _ _) whnfP sorted sortedP conv) as (? & ? & ? & ? & shape & _).
   destruct p as [tag m]; destruct m as [i'|f|st|a]; simp prim_type in shape; discriminate shape.
 Qed.
@@ -3281,7 +3281,7 @@ Ltac relevance_clash_det :=
 
 Section Det.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
-Context (hNorm : DeepNormalizationIn Σ) (hInj : Property1 Σ).
+Context (hNorm : DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ).
 
 (** The eliminator side condition against a declaration, outside the section
     that identifies them. *)
@@ -4404,7 +4404,7 @@ End Det.
 
 Section DeterminismConsequences.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
-Context (hNorm : DeepNormalizationIn Σ) (hInj : Property1 Σ).
+Context (hNorm : DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ).
 
 Theorem deep_type_unique {Γ A n m s s'} :
   deep_type Σ Γ A n s -> deep_type Σ Γ A m s' ->
@@ -4431,7 +4431,7 @@ End DeterminismConsequences.
 
 Section ProofIrrelevanceCase.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
-Context (hNorm : DeepNormalizationIn Σ) (hInj : Property1 Σ).
+Context (hNorm : DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ).
 
 Lemma deep_normal_prop_form {Γ t n A nA s} :
   deep_normal Σ Γ t n A nA s -> Sort.is_sprop s = true -> n = nfProof nA.
@@ -4457,7 +4457,7 @@ End ProofIrrelevanceCase.
 
 Section ComparisonInterfaces.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
-Context (hNorm : DeepNormalizationIn Σ) (hInj : Property1 Σ).
+Context (hNorm : DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ).
 
 Definition ComparisonCompleteAt Γ t u A : Type :=
   forall n m nA mA s s',
@@ -4576,7 +4576,7 @@ End ComparisonInterfaces.
 
 Section WeakHeadExpansion.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
-Context (hNorm : DeepNormalizationIn Σ) (hInj : Property1 Σ).
+Context (hNorm : DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ).
 
 (** The two halves of a reduction to weak-head normal form. *)
 Lemma deep_red_term_parts {Γ t t' A s} :
@@ -4611,7 +4611,7 @@ End WeakHeadExpansion.
 
 Section StructuralTermComparison.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
-Context (hNorm : DeepNormalizationIn Σ) (hInj : Property1 Σ).
+Context (hNorm : DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ).
 
 (** A term normalized at a chain of lifts over a sort is a type: the raises
     peel the lifts, and [type_Lower] moves any typing at the chain down to
@@ -4842,7 +4842,7 @@ End TransportStatements.
 Section NeutralObservationCompleteness.
 
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
-Context (hNorm : DeepNormalizationIn Σ) (hInj : Property1 Σ) (happ : CertifiedNeutralAppComparison Σ).
+Context (hNorm : DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ) (happ : CertifiedNeutralAppComparison Σ).
 
 (** Observe the forms through a fresh variable of type [A -> Type₀], retyped
     to [B -> Type₀] on the right. Weakening supplies both argument derivations.
@@ -5024,7 +5024,7 @@ End NeutralObservationCompleteness.
 
 Section AnnotationInvariance.
 Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ).
-Context (hNorm : DeepNormalizationIn Σ) (hInj : Property1 Σ).
+Context (hNorm : DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ).
 Context (happ : CertifiedNeutralAppComparison Σ).
 
 End AnnotationInvariance.

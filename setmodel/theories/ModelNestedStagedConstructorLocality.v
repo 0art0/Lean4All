@@ -104,7 +104,7 @@ Qed.
 
 Section Constructor.
 Context {cf : checker_flags} {gcc : GuardCheckerCorrect} {Σ : global_env_ext} (valid : wf Σ)
- (injectivity : Property1 Σ) (heads : DeclarativeNeutralInjectivity Σ)
+ (injectivity : DeepTypeCtorInjStatement Σ) (heads : DeclarativeNeutralInjectivity Σ)
  {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ}
  (g g' : genv)
  (sound : forall Γ pb t u A, cumulSpec0 typing Σ Γ pb t u A -> Pcm Σ g Γ pb t u A)
@@ -184,7 +184,7 @@ Context (R : vfam) (invariant : vfam_inv R)
    pars_fit (gAr_source completed rest kn md R) md (subst_instance_valuation u v) args ->
    fib (bbnd md (subst_instance_valuation u v)) (R (subst_instance_valuation u v)) j args ∈
      𝕍 (lvl (subst_instance_valuation u v) body.(ind_sort))).
-Context (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ}.
+Context (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ}.
 Theorem staged_checked_constructor_fits n body k cd
  (at_body : nth_error md.(ind_bodies) 0 = Some body)
  (at_constructor : nth_error body.(ind_ctors) k = Some cd)
@@ -305,7 +305,7 @@ Let Σ := (stage,md.(ind_universes)).
 Context (R : vfam) (invariant : vfam_inv R)
 .
 
-Context (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ}.
+Context (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ}.
 
 Theorem staged_bounded_operator_locality (L : vfam)
  (below : vfam_le R L)

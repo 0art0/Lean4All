@@ -152,3 +152,6 @@ pipeline/extracted/
 pipeline/_build/
 pipeline/tests/
 pipeline/*.exe
+
+# Python build and extraction helpers
+__pycache__/

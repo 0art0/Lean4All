@@ -353,7 +353,7 @@ Proof. apply nested_capture_type_prefix_interpretation. Qed.
 End GenericCapture.
 Section Interpretation.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
- (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
+ (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
  {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ}
  (g : genv)
  (conversion_sound : forall Γ pb t u A, cumulSpec0 typing Σ Γ pb t u A -> Pcm Σ g Γ pb t u A).
@@ -441,7 +441,7 @@ End Interpretation.
 
 Theorem nested_modeled_binder_reduction {cf : checker_flags} (Σ : global_env_ext)
  (wfΣ : wf Σ) (modeled : env_model Σ.1)
- (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
+ (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
  {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ} Γ t u A :
  nested_binder_reduction Σ Γ t u -> typing Σ Γ t A ->
  forall v E, satisfies v (global_ext_constraints Σ) ->

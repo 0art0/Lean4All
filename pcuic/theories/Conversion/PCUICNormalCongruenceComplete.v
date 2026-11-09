@@ -61,7 +61,7 @@ Inductive neutral_reduction_congruence {cf : checker_flags} {gc : GuardChecker}
 
 Section CongruenceComparison.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
-Context (hNorm : DeepNormalizationIn Σ) (hInj : Property1 Σ).
+Context (hNorm : DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ).
 
 Theorem branches_reduction_congruence_comparison
     {Γ ci md id p k ctors brs brs' n m} :

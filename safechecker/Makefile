@@ -10,6 +10,14 @@ Makefile.safechecker: _RocqProject Makefile
 theory: Makefile.safechecker
 	$(MAKE) -f Makefile.safechecker
 
+# Each group contains an algorithm, its proofs and its regression fixtures.
+# rocq makefile follows the ordinary module dependencies between groups.
+CHECKER_GROUPS := support normal typed template typing nested untyped kernel pipeline
+CHECKER_SOURCES = $(filter %.v,$(shell cat _RocqProject))
+.PHONY: $(CHECKER_GROUPS)
+$(CHECKER_GROUPS): Makefile.safechecker
+	$(MAKE) -f Makefile.safechecker $(patsubst %.v,%.vo,$(filter theories/$@/%,$(CHECKER_SOURCES)))
+
 install: theory
 	$(MAKE) -f Makefile.safechecker install
 

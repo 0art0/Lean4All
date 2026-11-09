@@ -7,6 +7,7 @@ merge or assert end-to-end compatibility. Extracted execution is not a Rocq
 termination proof.
 """
 from pathlib import Path
+from checker_layout import project_flags
 import argparse
 import os
 import subprocess
@@ -35,7 +36,7 @@ Separate Extraction PrimitiveCapture.environment uniform_nested_core_run uniform
 '''
 (work/'ProjectionExtraction.v').write_text(source.replace('__CAPTURE_SOURCE__', capture))
 mappings=[]
-for folder,ns in [('utils','Utils'),('common','Common'),('pcuic','PCUIC'),('template-rocq','Template'),('template-pcuic','TemplatePCUIC'),('safechecker','SafeChecker')]: mappings+=['-R',str(root/folder/'theories'),'MetaRocq.'+ns]
+for folder,ns in [('utils','Utils'),('common','Common'),('pcuic','PCUIC'),('template-rocq','Template'),('template-pcuic','TemplatePCUIC'),('safechecker','SafeChecker')]: mappings+=project_flags(root, folder, ns)
 def run(cmd,timeout=60): return subprocess.run(cmd,cwd=work,env=env,check=True,timeout=timeout)
 print(work,flush=True)
 # Compile the adapter against the actual Common certificate in the other

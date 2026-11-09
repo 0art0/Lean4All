@@ -60,7 +60,7 @@ Qed.
 
 Section ValueInjectivity.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
-Context (injective : Property1 Σ) (hNorm : DeepNormalizationIn Σ).
+Context (injective : DeepTypeCtorInjStatement Σ) (hNorm : DeepNormalizationIn Σ).
 
 (** Conversion at any assigned type relates the types of the endpoints by
     a chain.  The conversion derivation is unrestricted, including
@@ -488,7 +488,7 @@ Proof.
   destruct (annotated_typing_boundary typed) as [r sorted'].
   unfold cstr_node_type in sorted, path.
   pose proof (chain_ind_collapse wfΣ hNorm injective sorted path) as converted.
-  destruct (property1_ind_injective injective Γ i u v _ _ s r s
+  destruct (type_ctor_inj_ind_injective injective Γ i u v _ _ s r s
     sorted sorted' converted)
     as (md' & id' & declaration & consistent & consistent' & instances & arguments).
   exact instances.
@@ -570,7 +570,7 @@ Proof.
 Qed.
 
 (** A match returning a sort for one constructor and a product type for
-    another distinguishes those constructors by [Property1]. The branch
+    another distinguishes those constructors by [DeepTypeCtorInjStatement]. The branch
     results are computed here, rather than supplied as reduction witnesses. *)
 Theorem constructor_eliminator_sort_product_no_confusion
     {Γ ci p k k' u u' args args' brs br br' md id R U Q na sa sb A B} :

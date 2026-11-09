@@ -33,7 +33,7 @@ Context {positivity_criterion : PositivityCriterion} {positivity_stable : Positi
 Section QuotReductRetyping.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
   {Σ : global_env_ext} (wfΣ : wf Σ).
-Context (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hInj : Property1 Σ) (opaqueInjective : DeclarativeNeutralInjectivity Σ).
+Context (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ) (opaqueInjective : DeclarativeNeutralInjectivity Σ).
 
 (** The declared type of a quotient constant is its schema; the schema's
     quotient former is the retroknowledge's, declared with kind [QuotType],
@@ -463,7 +463,7 @@ End QuotReductRetyping.
     from the injectivity assumptions alone. *)
 Theorem quot_reduct_retyping {cf : checker_flags} {gc : GuardChecker}
     {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
-    (wfΣ : wf Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hInj : Property1 Σ)
+    (wfΣ : wf Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ)
     (opaqueInjective : DeclarativeNeutralInjectivity Σ) :
   QuotReductRetyping Σ.
 Proof.

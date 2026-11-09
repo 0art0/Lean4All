@@ -19,7 +19,7 @@ Local Open Scope type_scope.
 
 Section ReductionComparison.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
-Context (hNorm : DeepNormalizationIn Σ) (hInj : Property1 Σ).
+Context (hNorm : DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ).
 
 Lemma whnf_whred_identity {Γ t u} :
   whnf Σ Γ t -> whred Σ Γ t u -> u = t.

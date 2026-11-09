@@ -36,7 +36,7 @@ Include ModelNestedModeledOpening.ModelNestedModeledOpening Z NC.
 Import L.
 Section Checked.
 Context {cf : checker_flags} (wfenv : wf ncp_env.1) (modeled : env_model ncp_env.1)
- (injectivity : Property1 ncp_env) (heads : DeclarativeNeutralInjectivity ncp_env)
+ (injectivity : DeepTypeCtorInjStatement ncp_env) (heads : DeclarativeNeutralInjectivity ncp_env)
  {normalization : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn ncp_env}.
 Let g := genv_of ncp_env.1.(declarations).
 Example nmo_nonuniform_alias v E x :

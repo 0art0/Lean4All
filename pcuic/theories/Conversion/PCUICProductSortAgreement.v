@@ -5,8 +5,8 @@
     well typed products may carry syntactically distinct ones.  While
     [dtca_Prod] forced the two sorts to be the same term, no constructor of
     [deep_type_ctor_agree] related such a pair, since [dtca_ne] wants both sides
-    neutral and a product is not, so [Property1] was refutable: the theorem at
-    the end of this file was [Property1 Σ -> False].  Now that [dtca_Prod]
+    neutral and a product is not, so [DeepTypeCtorInjStatement] was refutable: the theorem at
+    the end of this file was [DeepTypeCtorInjStatement Σ -> False].  Now that [dtca_Prod]
     compares the sorts, the same example is an agreement, and this file is the
     regression test for it. *)
 
@@ -92,7 +92,7 @@ Proof using All. apply dn_whnf_prod. Qed.
 Lemma obs_whnf_P2 : whnf Σ obs_Γ obs_P2.
 Proof using All. apply dn_whnf_prod. Qed.
 
-(** The agreement the two products stand in.  This is what [Property1] has to
+(** The agreement the two products stand in.  This is what [DeepTypeCtorInjStatement] has to
     produce for them, and it is now expressible: the two stored sorts are
     related by [compare_sort], not by being the same term. *)
 Theorem obs_products_agree :

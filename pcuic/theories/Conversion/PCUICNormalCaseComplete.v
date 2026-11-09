@@ -53,7 +53,7 @@ Derive Signature for structural_branch_forms.
 
 Section CaseComparison.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
-Context (hNorm : DeepNormalizationIn Σ) (hInj : Property1 Σ).
+Context (hNorm : DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ).
 
 Theorem neutral_case_empty_proof_scrutinees_comparison
     {Γ ci p c c' n m A B s s' md id} :

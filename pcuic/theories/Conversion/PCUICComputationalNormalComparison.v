@@ -2,7 +2,7 @@
 (** * Comparison soundness for computational normalization
 
     Equal computational normal forms of well-typed terms at a common assigned
-    type imply declarative conversion. The results assume [wf Σ], [Property1],
+    type imply declarative conversion. The results assume [wf Σ], [DeepTypeCtorInjStatement],
     typings of the source terms, and sorting of their assigned types.
 
     The proof compares components by recursion on normal forms and transports
@@ -37,7 +37,7 @@ Import ComputationalSoundness.
 
 Section Comparison.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}.
-Context (wfΣ : wf Σ) (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ).
+Context (wfΣ : wf Σ) (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ).
 Let hQuot : QuotReductRetyping Σ := quot_reduct_retyping wfΣ hNorm hInj hHeads.
 (** Neither residual premise of the reduction layer is assumed here.  The
     irrelevant iota guard is discharged by the same induction that proves

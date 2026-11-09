@@ -7,7 +7,7 @@
 
     [normal_derivation_comparison_iff_from_injectivity] states the equivalence
     for computational [normal_derivation], using normalization existence,
-    [Property1], and [DeclarativeComparisonInjectivity], which packages neutral
+    [DeepTypeCtorInjStatement], and [DeclarativeComparisonInjectivity], which packages neutral
     injectivity with nonrecord coinductive constructor injectivity. The joint induction derives the
     certified application comparison contract. Computational certification
     recovers certified derivations with the same forms from source typing.
@@ -57,7 +57,7 @@ Local Open Scope type_scope.
 Theorem certified_application_contract_iff_completeness
     {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-    (hInj : Property1 Σ) :
+    (hInj : DeepTypeCtorInjStatement Σ) :
   CertifiedNeutralAppComparison Σ <~> @DeepNormalComparisonComplete cf gc Σ.
 Proof.
   split.
@@ -69,7 +69,7 @@ Section Equivalence.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}.
 Context (wfΣ : wf Σ).
 Context (hNorm : TypingCertificates.DeepNormalizationIn Σ).
-Context (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hApp : CertifiedNeutralAppComparison Σ).
+Context (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hApp : CertifiedNeutralAppComparison Σ).
 
 (** The certified derivations contain the typing evidence for both terms. *)
 Theorem certified_normal_comparison_iff
@@ -87,7 +87,7 @@ Qed.
 
 (** Equivalence for two well-typed terms and their supplied computational
     normalizations. The stored type sorts are justified by the two sorting
-    premises. Certification is obtained from well-formedness and [Property1]. *)
+    premises. Certification is obtained from well-formedness and [DeepTypeCtorInjStatement]. *)
 Theorem normal_derivation_comparison_iff
     {Γ t u A n m nA mA s s'}
     (ht : typing Σ Γ t A) (hu : typing Σ Γ u A)
@@ -122,7 +122,7 @@ End Equivalence.
 Theorem certified_normal_comparison_iff_from_injectivity
     {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) (normalizes : TypingCertificates.DeepNormalizationIn Σ)
-    (injective : Property1 Σ)
+    (injective : DeepTypeCtorInjStatement Σ)
     (headInjectivity : DeclarativeComparisonInjectivity Σ)
     {Γ t u A n m nA mA s s'}
     (ht : TypingCertificates.deep_normal Σ Γ t n A nA s)
@@ -137,7 +137,7 @@ Qed.
 Theorem normal_derivation_comparison_iff_from_injectivity
     {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) (normalizes : TypingCertificates.DeepNormalizationIn Σ)
-    (injective : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
+    (injective : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
     (headInjectivity : DeclarativeComparisonInjectivity Σ)
     {Γ t u A n m nA mA s s'}
     (ht : typing Σ Γ t A) (hu : typing Σ Γ u A)
@@ -159,7 +159,7 @@ Qed.
 Section ReductionEquivalence.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}.
 Context (wfΣ : wf Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ).
+  (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ).
 
 Definition computational_whred_joinable Γ t u : Type :=
   ∑ v, PCUICDeepNormal.normal_derivation Σ (PCUICDeepNormal.nj_red Γ t v) ×
@@ -226,7 +226,7 @@ End ReductionEquivalence.
 Section NeutralReductionCongruenceEquivalence.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}.
 Context (wfΣ : wf Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
-  (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ).
+  (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ).
 
 Theorem certified_neutral_reduction_congruence_comparison
     {Γ t u A B n m nA mA s s' R R'}
@@ -335,7 +335,7 @@ Qed.
 Section DeclarativeStructuralEquivalence.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}.
 Context (wfΣ : wf Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
-Context (hInj : Property1 Σ) (hNeutral : DeclarativeNeutralInjectivity Σ).
+Context (hInj : DeepTypeCtorInjStatement Σ) (hNeutral : DeclarativeNeutralInjectivity Σ).
 
 (** Unlike the general equivalence above, this theorem uses declarative
     neutral injectivity instead of the certified comparison contract. Only
@@ -448,7 +448,7 @@ End DeclarativeStructuralEquivalence.
     from the source. *)
 Theorem certify_computational_projection_step
     {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
-    (wfΣ : wf Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hInj : Property1 Σ)
+    (wfΣ : wf Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ)
     {Γ p u pars s args u' arg T}
     (ht : typing Σ Γ
       (tProj p u pars s (tConstruct p.(proj_ind) 0 u' args)) T)
@@ -477,7 +477,7 @@ Qed.
 Section EmptyCaseEquivalence.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}.
 Context (wfΣ : wf Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
-Context (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ).
+Context (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ).
 
 Theorem certified_empty_case_comparison_iff
     {Γ ci p c c' n m A nA mA s s' R md id}
@@ -592,7 +592,7 @@ End EmptyCaseEquivalence.
 Section RelevantCaseEquivalence.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}.
 Context (wfΣ : wf Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
-Context (hInj : Property1 Σ) (injective : DeclarativeNeutralInjectivity Σ).
+Context (hInj : DeepTypeCtorInjStatement Σ) (injective : DeclarativeNeutralInjectivity Σ).
 
 Theorem certified_relevant_case_comparison_iff
     {Γ ci p c c' brs np nctx nret nbs nc m A nA mA s s' R md id}

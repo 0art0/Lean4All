@@ -29,7 +29,7 @@ also pass.
 
 The older annotated recovery checker, bounded normalization/positivity
 evaluators, and budget-search wrappers have been retired at the user’s request.
-The direct Template and staged checkers and the separate UntypedSafeChecker
+The direct Template and staged checkers and the one-context UntypedSafeChecker
 remain, with their existing soundness and completeness contracts. Shared
 metadata, typing, and certificate lemmas are retained even where their filenames
 originate in the older development. See [the SafeChecker README](safechecker/theories/README.md)
@@ -138,7 +138,7 @@ declared.
 
 ### 1.5 Property 1 is assumed in its SORTED form (`c3a271b26`, 2026-09-23)
 
-`Property1` (`DeepTypeCtorInjStatement`, `Conversion/PCUICNormalInjectivity.v`)
+`DeepTypeCtorInjStatement` (`DeepTypeCtorInjStatement`, `Conversion/PCUICNormalInjectivity.v`)
 relates two weak head normal types, EACH typed at a sort, that are related by
 `cumulSpec0` at a sort. Its product case returns the domain comparison with
 its endpoints typed at the comparison's sort, the relevance agreement of the
@@ -190,7 +190,7 @@ guard is postulated. Besides the guard, a checker gives the obligations
 `GuardCheckerCorrect` next to the `Fix` and `CoFix` records. Two instances: `accept_all_guard`
 (`PCUICUncheckedGuard`, every block accepted, no obligations, every law
 trivial) and the recursor-shaped guard `structural_guard_checker`
-(`PCUICStructuralGuard`, in `safechecker/theories/GuardChecker/` like every concrete
+(`PCUICStructuralGuard`, in `safechecker/theories/typing/GuardChecker/` like every concrete
 guard: PCUIC depends only on the interface), whose contract is
 `PCUICStructuralGuardCorrect.structural_guard_checker_correct`. It runs its
 check on the nameless annotation skeleton of the block and of the inductive
@@ -243,7 +243,7 @@ block of the right finiteness, no eta record) are not part of the coincidence:
 `TemplateRecursiveWellformed.v` decides them on the Template block
 (`direct_wf_fixpoint`, `direct_wf_cofixpoint`, reading the staged
 environment) and proves them sound (`direct_wf_fixpoint_sound`, under
-`Property1`: `trans` flattens an inductive node's spine, and only typing
+`DeepTypeCtorInjStatement`: `trans` flattens an inductive node's spine, and only typing
 excludes a node applied further) and complete (`direct_wf_fixpoint_complete`,
 syntactic except that the kernel's verdict concerns a declared block, which
 has a body, so its staged entry is completed) for every block whose
@@ -404,7 +404,7 @@ eliminator spine is stuck only on a stuck argument. Choices to check:
   premise. This is a second divergence from Lean, which ignores
   annotations. The set model (`setmodel/`) needs it: it reads the
   annotations of a term directly and cannot recover them without product
-  injectivity (`Property1`), so a `Quot.mk` node annotated with a
+  injectivity (`DeepTypeCtorInjStatement`), so a `Quot.mk` node annotated with a
   propositional codomain would denote the empty set there and the argument
   `a` would be lost. On a well-annotated spine the codomain is the sort of
   `Quot α r`, a `Type` sort, so the premise only excludes spines whose
@@ -445,7 +445,7 @@ eliminator spine is stuck only on a stuck argument. Choices to check:
   needs `α' ≡ α`, which is the injectivity of a neutral spine. The
   statement is `QuotReductRetyping` in `PCUICNormalInjectivity.v`, proved
   (2026-10-23) as `quot_reduct_retyping` in
-  `PCUICQuotReductRetyping.v` from `wf Σ`, `Property1 Σ` and
+  `PCUICQuotReductRetyping.v` from `wf Σ`, `DeepTypeCtorInjStatement Σ` and
   `DeclarativeNeutralInjectivity Σ`: the eliminator spine is walked node by
   node (`spine_step_subst`, Property 1 relates each stored annotation to
   the schema binder), the two `Quot` spines are compared by
@@ -615,11 +615,11 @@ canonical code; it is identified with `tSort k` where it matters, as a type
 **Restated metatheory.**
 - Unicity: two types of a term are related by `Chain` (conversion up to lift
   insertion), as now.
-- Property1 (`DeepTypeCtorInjStatement`): `deep_type_ctor_agree`
+- DeepTypeCtorInjStatement (`DeepTypeCtorInjStatement`): `deep_type_ctor_agree`
   gains `dtca_Up` (two stuck lifts with converted sorts and codes); the
   no-confusion lemmas gain "a stuck lift is not a sort/product/inductive".
   `A` and `tUp s s' A` are never related by cumulSpec0 (different sorts),
-  so Property1 never sees them. Its product case was later restated (note
+  so DeepTypeCtorInjStatement never sees them. Its product case was later restated (note
   23): codomain sorts agree only in relevance and the codomains are related
   by `PbChain pb` under the binder.
 - Normal forms: `normal_form_eqb` gets a strict `nfUp` case. The certificate
@@ -922,11 +922,11 @@ implementation; please check.
      `PCUICQuotReductRetyping.v`); the codomain gains a raise. Lower step
      `tUp s s' Z`: if `s`, `s'` compare, `cumul_up_refl`; otherwise take the
      whnf `W` of `Z` (hNorm); a product `W` gives, via `cumul_up_Prod` and
-     Property1 (`dtca_Prod`), the new product with codomain related by a
+     DeepTypeCtorInjStatement (`dtca_Prod`), the new product with codomain related by a
      conversion and a lower; any other `W` makes `tUp s s' W` (or its merge
-     by `cumul_up_up`) a stuck lift whnf (`dn_whnf_up_*`), which Property1
+     by `cumul_up_up`) a stuck lift whnf (`dn_whnf_up_*`), which DeepTypeCtorInjStatement
      cannot relate to a product (`certified_whne_not_up` rules out
-     `dtca_ne`), a contradiction. Property1 is used only at one conversion
+     `dtca_ne`), a contradiction. DeepTypeCtorInjStatement is used only at one conversion
      at one sort, so no assumption across a raise step is needed.
    Done (2026-11-03, commit "Quot.ind reduces only on a principal Quot.mk
    spine"): the premise as planned. `quot_mk_principal_spineb` matches the
@@ -944,8 +944,8 @@ implementation; please check.
    (`PCUICNormalCertificateRename.v`). `ren_quot_ind` and
    `ren_whne_quot_ind_stuck` take the new premises.
    Open statement gaining a lift case: `deep_type_ctor_agree` (the body of
-   Property1) had no case for two lifts, although `pcuic/PCUICLiftDesign.txt`
-   proposes `dtca_Up`; without it Property1 is refutable on a reflexive
+   DeepTypeCtorInjStatement) had no case for two lifts, although `pcuic/PCUICLiftDesign.txt`
+   proposes `dtca_Up`; without it DeepTypeCtorInjStatement is refutable on a reflexive
    stuck lift (`tUp s s' A ≡ tUp s s' A` with `A` neutral). Added as the last
    constructor: `dtca_Up s s' t t' A A'`, with `compare_sort Conv s t`,
    `wf_sort t`, `compare_sort Conv s' t'`, `wf_sort t'` and
@@ -965,12 +965,12 @@ implementation; please check.
    some sort and `forall x : A_T, Chain B_T{x} B_U{x}`, or both non products
    with `core T ≡ core U` at some sort, `core` stripping one lift.
    (E1) `lagree W0 T`, `T`, `T'` whnf, `T ≡ T'` at a sort gives
-   `lagree W0 T'`: Property1 once, then each constructor (`dtca_Up` gives
+   `lagree W0 T'`: DeepTypeCtorInjStatement once, then each constructor (`dtca_Up` gives
    the cores' conversion; `dtca_ne` against a product or a lift is absurd).
    (M2) lift of a whnf: from M1's `W`, `wf s'`, `leq s1 s'`: some whnf `V`
    with `tUp s1 s' Z ≡ V` at `s'`, `lagree W0 W <-> lagree W0 V`. If
    `normal_sort_eqb s1 s'`, `V = W` (`cumul_up_refl`); else classify `W` by
-   Property1 on `W ≡ W`: sort/ind/ne gives `V = tUp s1 s' W` (stuck); a
+   DeepTypeCtorInjStatement on `W ≡ W`: sort/ind/ne gives `V = tUp s1 s' W` (stuck); a
    product gives `V = tProd na sA s' A (tUp sB s' B)` (`cumul_Up` to the
    product sort, `cumul_up_Prod`; codomain chains gain a raise forward, a
    lower backward); `tUp a b R` gives `cumul_up_up` to `tUp a s' R`, which is
@@ -979,7 +979,7 @@ implementation; please check.
    conversion steps compose; raise: M1 on `X`, E1, M2; lower: M1 on `Z`, M2,
    E1 on `V`, back through M2. Corollaries: `chain_sorts` (cores are sorts,
    then `whnf_conv_sort`), the product case for `spine_step`, the neutral
-   case for `quot_spine_injective` (cores `Q1 ≡ Q2`). Property1 is used only
+   case for `quot_spine_injective` (cores `Q1 ≡ Q2`). DeepTypeCtorInjStatement is used only
    at one conversion at one sort. Planned home: a new file
    `pcuic/theories/Conversion/PCUICChainCollapse.v` before
    `PCUICQuotReductRetyping.v`, section with `hNorm` and `hInj`.
@@ -988,7 +988,7 @@ implementation; please check.
    `Conversion/PCUICChainCollapse.v` (section on `wfΣ hNorm hInj`; M1 as
    `whnf_at_sort`, `lagree`, E1 as `lagree_conv`, M2 as `lift_whnf`,
    `chain_collapse`; corollaries `chain_lagree`, `chain_product_collapse`,
-   `chain_neutral_collapse`, `chain_sorts_collapse`). Property1 is used only
+   `chain_neutral_collapse`, `chain_sorts_collapse`). DeepTypeCtorInjStatement is used only
    at one conversion at one sort. `PCUICQuotReductRetyping.v` restated:
    `types_comparison` removed; `spine_step` via the product collapse and
    typing along the codomain chain; `conv_app_step` now takes the product
@@ -1177,7 +1177,7 @@ implementation; please check.
      before it used `chain_sort_indices`.
    - AppInjectivity: `deep_normal_whnf_not_proof` (new), used by
      `deep_normal_proof_sort`.
-   OPEN (stopped here): `property2app_annotation_agreement` (AppInjectivity
+   OPEN (stopped here): `neutral_app_inj_annotation_agreement` (AppInjectivity
    ~245) and `converted_types_agree` (ValueInjectivity 68) call the deleted
    `chain_comparison_at_sort`. Both conclude a `deep_type_ctor_agree` between
    two whnf types related only by a `Chain`. With lifts this is false for
@@ -1187,7 +1187,7 @@ implementation; please check.
    (ValueInjectivity 103, 123, 196, 237, 310; ComparisonSteps 889, 1179;
    ConstructorObserver 3131). Products then give domain conversion plus
    codomain chains. Call sites that need `sconv` of the codomains (the
-   application injectivity route through `Property2App`) may need an
+   application injectivity route through `NeutralAppInjStatement`) may need an
    open-statement change. Decide before continuing.
 18. (2026-11-03) Restatements after the `lagree` ruling (no open statement
    changed):
@@ -1196,23 +1196,23 @@ implementation; please check.
      chain related). `converted_types_agree` now returns `lagree` through
      `chain_lagree` (and needs only the left sort). New
      `converted_core_types_agree`: if the left type is not a product and
-     neither type is a lift (`lift_core X = X`), Property1 still gives
+     neither type is a lift (`lift_core X = X`), DeepTypeCtorInjStatement still gives
      `deep_type_ctor_agree`, via `chain_core_collapse`. New
      `positive_type_core`. The inductive call sites use the core version;
      `positive_type_not_product` inverts `lagree`.
      `typed_constructor_inductive_instances` uses `chain_ind_collapse`.
      ConstructorObserver threads `hNorm` through every theorem that took
      `injective`.
-   - AppInjectivity: `property2app_annotation_agreement` returns `lagree`.
-     The application route through `Property2App`
+   - AppInjectivity: `neutral_app_inj_annotation_agreement` returns `lagree`.
+     The application route through `NeutralAppInjStatement`
      (`neutral_app_comparison_from_components` and
      `neutral_app_structural_comparison`, which have no callers in any
      package) is false with lifts. Counterexample: `g = f` stored at
      `tProd na sa s'' A (tUp sb s'' B)`. Neither lemma can be proved from
-     `Property2App` plus chains. Instead of changing `Property2App`, both
+     `NeutralAppInjStatement` plus chains. Instead of changing `NeutralAppInjStatement`, both
      lemmas now take the product agreement
      `deep_type_ctor_agree Σ Γ Conv (tProd na sa sb A B) (tProd na' sa' sb' A' B')`
-     as a premise. To prove them unconditionally, `Property2App` would have
+     as a premise. To prove them unconditionally, `NeutralAppInjStatement` would have
      to conclude what `dna_app` concludes: `compare_sort sa sa'`,
      `compare_sort sb sb'`, `A ≡ A'` at `sa` and `B ≡ B'` at `sb`.
      `structural_neutral_type_chain_comparison` and
@@ -1256,7 +1256,7 @@ implementation; please check.
    concludes `compare_sort sb sb'` and `B ≡ B'` at `sb` for these two nodes.
    It would have to conclude relevance agreement of `sb sb'` and a chain
    between `B` and `B'` (both under the left binder) instead, which is a
-   change beyond adding lift cases. `Property2App` is unaffected.
+   change beyond adding lift cases. `NeutralAppInjStatement` is unaffected.
    APPLIED (2026-11-03): (a) is applied (`normal_form_eqb`'s nfApp case,
    `PCUICNormalForms.v`; soundness in `PCUICNormalSound.v` and
    `PCUICComputationalNormalComparison.v` through `DeepTypeBothAt` /
@@ -1419,7 +1419,7 @@ implementation; please check.
    Taking them as the two case returns makes two convertible cases whose
    branch types (and `nfBranch` type fields, and irrelevant right tests) have
    strictly different forms. The same pair refutes the injectivity assumption
-   `Property1` as stated: `dtca_Prod` demands `compare_sort Σ Conv sB sB'`
+   `DeepTypeCtorInjStatement` as stated: `dtca_Prod` demands `compare_sort Σ Conv sB sB'`
    and a codomain conversion at `tSort sB`, which this pair violates, so the
    claim of this file that "`A` and `tUp s s' A` are never related by
    cumulSpec0" does not protect `dtca_Prod` (the relation is between two
@@ -1443,7 +1443,7 @@ implementation; please check.
    the removed `chain_comparison_at_sort` at these two sites and does not
    compile; everything before it in the build order compiles.
    RULED (user, 2026-11-03): the proposed rule, including the restatement
-   of the open statement `Property1` through `dtca_Prod`. Application in
+   of the open statement `DeepTypeCtorInjStatement` through `dtca_Prod`. Application in
    progress: the `nfProd` clause of `normal_form_eqb` is relaxed and
    `PCUICNormalForms.v`, `PCUICNormalFormEquality.v`,
    `PCUICNormalRenaming.v`, `PCUICDeepNormalDeterminism.v` compile.
@@ -1494,8 +1494,8 @@ implementation; please check.
    in `PCUICNormalInjectivity.v`) is `Chain` with its conversion steps at
    `pb` (`pbchain_chain : PbChain Conv -> Chain`, `chain_pbchain`); the
    codomain is at `pb` because `cumul_Prod` compares codomains at `pb`, and
-   every external use of `Property1` is at `Conv`, where the conclusion is
-   the `Chain` of ruling (b). `property1_product_injective` returns the
+   every external use of `DeepTypeCtorInjStatement` is at `Conv`, where the conclusion is
+   the `Chain` of ruling (b). `type_ctor_inj_product_injective` returns the
    relevance agreement and the `Chain`. Consumers: `lagree_conv`
    (`PCUICChainCollapse.v`) substitutes the codomain chain with the new
    `chain_substitution_0`; `obs_products_agree`
@@ -1575,7 +1575,7 @@ implementation; please check.
    `comp_deep_normal_comparison_sound` does;
    `prod_components_conversion_inverse` (`PCUICConversionCongruence.v`)
    returns, for the codomains, the `Chain Σ (Γ,, vass na sA A) B B'` that
-   `property1_product_injective` gives instead of a conversion at
+   `type_ctor_inj_product_injective` gives instead of a conversion at
    `tSort sB` (with lifts the codomains need only agree up to `tUp`); the
    `Congruence` section takes `hNorm` (used by `proj_iota_reduct`, through
    `computation_step_sound`, and by the two case-branch lemmas that now call
@@ -1780,11 +1780,11 @@ Ruling: (d). The view gains a request comparing the two codomains `B` (at `sb`) 
 
 **Note 34 (the guard checker reads types through lifts, RULED (h1')).** Positivity accepts a lifted occurrence of the inductive in a constructor argument (`npa_up`), and the annotation skeleton on which the guard is checked erases `tUp`, but the annotated guard checker (`GuardChecker/PCUICFixShape.v`) did not see through a lift. Counterexample: `I (P : Type1)` with one constructor whose argument has type `tUp Type1 Type1 (I P)`. Positivity accepts it through `npa_up`; the annotated checker reads that argument as non-recursive (its type is not headed by `tInd I`), while the skeleton reads it as recursive, so the two runs disagree on the recursive arguments and the skeleton lemmas fail. Ruling (h1'): the guard checker sees through `tUp` exactly as `annotation_skeleton` does. New `strip_up` and `strip_up_s` (the latter also returns the sort under the innermost lift); `strip_prods`, `strip_prods_s`, `proprods`, `relprods`, `decompose_prods`, `def_shape_lk`, `ih_entries_at` and the uniform-prefix check `recarg_prefix_ok` read through lifts. Restatement (K8): `fix_obligations_recargs` and `fix_obligations_kernel_checks` (`PCUICFixShapeInst.v`) now conclude `map strip_up (firstn P args') = firstn P (to_extended_list_k ...)` instead of the equality without `strip_up`. In `PCUICFixShapeSkeletonCheck.v`, `skel_tRel` concludes `strip_up t = tRel n`, `peel_lambdas_skel` assumes the core is not a lift, and the value map `phi` reads a lift applied to arguments as the application of what is under it; this needs the call abstraction to accept further arguments (`branch_call_app`, `find_ih_app`). `fix_guard_premises` keeps its statement, and no obligation typing proof changed (the obligations are a `type_Fix` premise). Consequence for the set model: `setmodel/theories/ModelGlobal.v` (`kernel_fix_checks_ok`, field `fc_recpars`) is restated the same way, with `strip_up` on the parameters; this is sound there because `tUp` is interpreted as the identity. No typing, `cumulSpec0` or positivity rule and no open statement changed.
 
-**Note 35 (the Template lambda reader is complete as stated; ruling (b) not needed).** The suspected counterexample to `template_lambda_retyping` (`TemplateConversionFoundations.v`) was `A = Type4` (sort `Type5`), `B = nat`, `body = 0`, `C = tUp Type0 Type1 nat`: the claim is that `tLambda na Type5 Type0 A nat 0` has type `tProd na Type5 Type1 A C`, although no lift reaches the codomain sort `Type1` from below `Type5`. It is not a counterexample: raise the lambda's type to `U = sort_of_product Type5 Type1`, push the lift into the codomain (`cumul_up_Prod`), compose `tUp Type1 U (tUp Type0 Type1 nat)` back to `tUp Type0 U nat` (`cumul_up_up`), pull the outer lift out again and drop the identity lift (`cumul_up_refl`), then lower. In general, codomains related by a chain under the binder give products related by a chain whatever the codomain sorts (new `product_codomain_chain`, built from `product_codomain_cstep` and `product_codomain_raise`), and a chain transports typing. So `template_lambda_retyping` keeps its statement and is reproved this way; `template_split_reader_complete` and its consumers are not restated. Finding while compiling: the forward half of `template_products_conversion_iff` was false with lifts. `tProd na Type5 Type0 Type4 nat` and `tProd na Type5 Type1 Type4 (tUp Type0 Type1 nat)` are convertible at `Type5` (identity lift `tUp Type5 Type5`, `cumul_up_Prod`, `cumul_up_up`), while `nat` and `tUp Type0 Type1 nat` are not convertible (their types `Set` and `Type1` differ). The internal theorem is split into `template_products_conversion_parts` (conversion gives the domain conversion and a Chain of codomains, as `property1_product_injective` does) and `template_products_conversion_of_parts` (the unchanged converse). The Template split comparison of products (`template_split_type_products_agreement`, `TemplateConversionSplitNeutrals.v`) compares the erased codomains, which agree in this example; its codomain child must be stated up to lifts, as in ruling 26. Also `trans_telescope_binder`/`trans_fix_relevance` hold only in the direction where the PCUIC `telescope_binder` finds a binder, since `trans` erases a lift that stops the PCUIC reading; for typed fixpoints this is the case (`fix_argument_binder`). No typing, `cumulSpec0` or positivity rule and no open statement changed.
+**Note 35 (the Template lambda reader is complete as stated; ruling (b) not needed).** The suspected counterexample to `template_lambda_retyping` (`TemplateConversionFoundations.v`) was `A = Type4` (sort `Type5`), `B = nat`, `body = 0`, `C = tUp Type0 Type1 nat`: the claim is that `tLambda na Type5 Type0 A nat 0` has type `tProd na Type5 Type1 A C`, although no lift reaches the codomain sort `Type1` from below `Type5`. It is not a counterexample: raise the lambda's type to `U = sort_of_product Type5 Type1`, push the lift into the codomain (`cumul_up_Prod`), compose `tUp Type1 U (tUp Type0 Type1 nat)` back to `tUp Type0 U nat` (`cumul_up_up`), pull the outer lift out again and drop the identity lift (`cumul_up_refl`), then lower. In general, codomains related by a chain under the binder give products related by a chain whatever the codomain sorts (new `product_codomain_chain`, built from `product_codomain_cstep` and `product_codomain_raise`), and a chain transports typing. So `template_lambda_retyping` keeps its statement and is reproved this way; `template_split_reader_complete` and its consumers are not restated. Finding while compiling: the forward half of `template_products_conversion_iff` was false with lifts. `tProd na Type5 Type0 Type4 nat` and `tProd na Type5 Type1 Type4 (tUp Type0 Type1 nat)` are convertible at `Type5` (identity lift `tUp Type5 Type5`, `cumul_up_Prod`, `cumul_up_up`), while `nat` and `tUp Type0 Type1 nat` are not convertible (their types `Set` and `Type1` differ). The internal theorem is split into `template_products_conversion_parts` (conversion gives the domain conversion and a Chain of codomains, as `type_ctor_inj_product_injective` does) and `template_products_conversion_of_parts` (the unchanged converse). The Template split comparison of products (`template_split_type_products_agreement`, `TemplateConversionSplitNeutrals.v`) compares the erased codomains, which agree in this example; its codomain child must be stated up to lifts, as in ruling 26. Also `trans_telescope_binder`/`trans_fix_relevance` hold only in the direction where the PCUIC `telescope_binder` finds a binder, since `trans` erases a lift that stops the PCUIC reading; for typed fixpoints this is the case (`fix_argument_binder`). No typing, `cumulSpec0` or positivity rule and no open statement changed.
 
 **Note 36 (the Template heterogeneous simulation is false with lifts; open).** `template_heterogeneous_conversion Σ Γ t u` (`TemplateConversionSimulations.v`) asks that `t : A` and `u : B` give `t ≡ u : A` for ANY types `A`, `B`. With lifts the base case `template_erasure_structural_coherence` (`trans t = trans u` gives heterogeneous conversion) is false: `t = tUp Set Type1 nat : Type1` and `u = nat : Set` erase to the same term, and `nat` has no type convertible to `Type1` (`type_Raise` lifts the type of a term, never a type to a larger sort), so `t ≡ u : Type1` is not derivable. The roots are not refuted by this: `isconv_template_split_total` compares two terms of the SAME type `A`, and lift towers of one code at one type agree by `cumul_up_up`, `cumul_up_refl` and `cumul_up_Prod` (for example `tUp Type1 Type2 (tUp Set Type1 nat)` and `tUp Set Type2 nat`, or `tUp Set Type1 (tProd Set Set unit nat)` and `tProd Set Type1 unit (tUp Set Type1 nat)`). The repair is internal but large: restate the heterogeneous relation with a hypothesis relating the two types (a `Chain A B`, which excludes the example above), strengthen it for neutral terms to also produce a Chain of their types (needed for application heads, whose node annotations `trans` erases), and prove a lift coherence lemma: well typed terms with equal erasure at Chain-related types are convertible, by pushing lifts outward and merging towers (`cumul_up_Prod`, `cumul_up_up`, `cumul_up_refl`). No typing, `cumulSpec0` or positivity rule and no open statement changes for this. Already done on the way: the lambda congruence (`template_lambda_heterogeneous_conversion`) no longer needs the codomain caches to convert; it compares the left lambda by `cumul_η_fun` (both sides beta reduce) with a lambda carrying the right body and right codomain, which is related to the right lambda by `cumul_Lambda`, and is retyped through `product_codomain_chain`.
 
-**Note 37 (the lift coherence lemma and the Template roots are false: lifts in case motives; ruling (d) refuted; RULED (a) with an audit of the erased annotations, see the end of this note).** Take `Σ` declaring `nat`, `Γ = [x : nat]`, and two matches on `x` that differ only in their predicate: `t = tCase ci p x [0; 0]` with `p.(psort) = Type1` and `p.(preturn) = tUp Set Type1 nat`, and `u = tCase ci p' x [0; 0]` with `p'.(psort) = Set` and `p'.(preturn) = nat` (no parameters, no indices, branch bodies typed by `type_Raise` on the `t` side). Both are typed by `type_Case` (`nat` eliminates into any sort): `t : tUp Set Type1 nat` and `u : nat`, hence also `u : tUp Set Type1 nat` by `type_Raise`. `trans` drops `psort` and the lift, so `trans t = trans u`. (1) The lift coherence lemma of note 36 fails on this pair: `t` and `u` are well typed at the Chain related types `tUp Set Type1 nat` and `nat`, with equal erasure, but they are not convertible. Indeed `t ≡ u : tUp Set Type1 nat` would give `t ≡ u : nat` by `cumul_Lower`; `nat` is a `declarative_positive_type` (`dpt_ind`), both sides are neutral matches, so the open assumption `DeclarativeNeutralInjectivity` yields `dna_case`, whose premise `compare_sort Σ Conv p.(psort) p'.(psort)` is `Type1 = Set`, false in any consistent `Σ`. (2) The root `isconv_template_split_total` is refuted under its own assumptions: the split checker only sees `trans_local Γ`, `trans A`, `s`, `trans t`, `trans u`, so on `(t, u)` at `A = tUp Set Type1 nat` it returns the same answer as on `(t, t)`, which is `true` since `t ≡ t`; the theorem then claims `t ≡ u : A`, contradicting (1). The same applies to `isconv_template_split_total_iff`, `isconv_template_iff` and the kernel environment soundness/completeness that rest on them. The same mechanism is expected for every erased sort annotation compared by a congruence rule, for example a fixpoint's `dsort` with return type `tUp Set Type1 nat` against `nat` (`cumul_Fix` compares `dsort`); this second instance is not checked. Possible rulings: (a) add a `cumulSpec0` rule moving a lift out of a case motive (a match at `psort = s'` with return `tUp s s' R` is convertible, at the lifted type, to the match at `psort = s` with return `R`), and similarly for fixpoint types, mirroring `cumul_up_Prod`; (b) keep lifts visible to the Template checker (do not erase `tUp`, or erase it to a Template term the checker compares), which changes `trans` and the Template side; (c) restrict the roots to inputs without lifts in erased sort positions. Work on note 36 stopped here; no Template file was changed for it beyond the WIP commit `16677daff`. Ruling (c) was proposed (restrict the roots to "lift canonical" inputs: no `tUp` at the top of positions whose sort `trans` erases, that is case `preturn`, fixpoint `dtype`, product, lambda and let type annotations, and application/lambda codomain annotations; lifts allowed at checking positions such as arguments, branch and constant bodies). It does not work, because no predicate on the inputs is closed under beta: `t = (fun A : Type1 => forall x : A, Set) (tUp Set Type1 nat)` and `u = (fun A : Set => forall x : A, Set) nat` are both lift canonical (the only lift is an argument coercion, and every elaboration of the Template term `(fun A : Type1 => forall x : A, Set) nat` needs one there), both have type `Type1`, and they beta reduce to `forall x : tUp Set Type1 nat, Set` and `forall x : nat, Set`, whose erasures are identical but which are not convertible (domain conversion by `Property1` would relate `tUp Set Type1 nat : Type1` to `nat : Set`). A checker that reduces erasures and compares them answers `true` on `(trans t, trans u)`, so the root fails on lift canonical inputs; a predicate rejecting `t` rejects every elaboration of a valid Template definition `d : Type1 := (fun A : Type1 => forall x : A, Set) nat`, so kernel completeness would lose its meaning. RULED (d): the Template checker is sound up to elaboration. Soundness of `isconv_template_split_total` / `_iff`, `isconv_template_iff` and of the kernel conversion contract (`direct_model_conversion_total`) becomes existential: an answer `true` on the erasures gives PCUIC terms `t'`, `u'`, `A'`, well typed in the given context, with `trans t' = trans t`, `trans u' = trans u`, `trans A' = trans A` and `t' ≡ u' : A'`. Completeness keeps its form (`t ≡ u : A` gives the answer `true`), so the answer `false` means that the given `t` and `u` are not convertible. Kernel soundness reads the environment back up to lift erasure and eta, as in ruling 26. Why completeness survives: every lift rule (`cumul_Raise`, `cumul_Lower`, `cumul_Up`, `cumul_up_refl`, `cumul_up_up`, `cumul_up_Prod`) and every erased sort annotation compared by a congruence (`psort`, `dsort`, application and binder sorts) erases to reflexivity; `leq_sort` preserves relevance (`Universes.v`, the lemma after `isSortRel`), so the irrelevance decisions of the Template checker, which only sees `s` and Template inferred sorts, agree with PCUIC; and the refutation side of the simulation only uses injectivity of a given conversion, whose premises are transported along Chains by `cumul_Raise` and `cumul_Lower`. Why soundness must be existential: the case motive example (`t` and `u` above) and the beta example are pairs with Template convertible erasures and no conversion between the given terms. Planned shape of the proof: the soundness side of each simulation lemma is anchored on the left origin and builds the right elaboration, that is, an answer `true` on a subproblem with origins `t : A` and `u : B` gives `u'` with `trans u' = trans u`, `Γ ⊢ u' : A` and `t ≡ u' : A`; congruences rebuild `u'` with the left annotations (application, binder and case annotations are erased, so this keeps the erasure), and the reduction steps of the checker need a lift variant expansion lemma (not yet proved): if `u` reduces to `u1` and `u1'` is well typed at `A` with `trans u1' = trans u1`, then some `u'` well typed at `A` with `trans u' = trans u` is convertible to `u1'` at `A`. For a beta redex `(fun x : T => e) v` this chooses a lift minimal `v'` and puts in `e'` the lifts that each occurrence of `v` carries in `u1'` (for example `e = forall y : x, forall z : x, Set`, `v = nat`, `u1' = forall y : tUp Set Type1 nat, forall z : nat, Set` give `e' = forall y : tUp Set Type1 x, forall z : x, Set`, `v' = nat`); it rests on lift minimal elaborations of arguments and on the agreement of lift towers on one code at one type. Left reductions use the same lemma through symmetry of conversion. The existential root then takes `A' := A`. Ruling (d) fails as well (found while checking the expansion lemma; work stopped, open again): the existential soundness statement itself is false. Take Σ declaring `nat`, the empty context, `A = Type2` (sort `Type3`), `T = tUp Type1 Type2 t` with `t = (fun X : Type1 => forall q : X -> nat, Set) (forall a : nat, Set)`, and `U = (fun B : Type2 => forall q : (forall a : B, Set) -> nat, Set) (tUp Set Type2 nat)`. Both are typed at `Type2`, and both erasures beta reduce to the same Template term `forall q : (forall a : nat, Set) -> nat, Set`, so a checker that reduces and compares answers `true`. Any elaborations `T'`, `U'` (at any `A'` erasing to `Type2`) reduce to products whose `q` domains are, after pushing lifts into codomains with `cumul_up_Prod`, `forall a : D, _` with `D` of sort at most `Type1` (the argument of `X : Type1` is a product of sort `Type1`, and lifts never enter a domain) and `forall a : E, _` with `E` a lift tower over `nat` of sort at least `Type2` (`B : Type2` and occurrences of `B` can only be raised). Product injectivity (`Property1`, whose `cumul_Prod` premise compares the domain sorts with `Conv`) would require these domain sorts to be equal, so no elaborations are convertible. The beta example of ruling (c) is the special case where one side can still be raised; here a binder annotation (`X : Type1`) caps one side and another (`B : Type2`) floors the other. Completeness under (d) is not refuted. What remains: Template conversion of erasures identifies product domains at different sorts, which PCUIC does not; a fix is either (a) a `cumulSpec0` rule letting a lift cross a product domain (incompatible with the `Conv` domain sort comparison that `Property1` returns), or (b) erasing lifts to Template data that the checker compares. Ruling (a) (following Assaf, "A Calculus of Constructions with Explicit Subtyping", TYPES 2014, section on reflecting equality) adds `cumul_up_dom`: `tProd na s1' s2 (tUp s1 s1' A) B` is convertible with `tUp (sort_of_product s1 s2) (sort_of_product s1' s2) (tProd na s1 s2 A B)` at `tSort (sort_of_product s1' s2)`, with premises `A : s1`, `B : s2` under both binders, `wf_sort s1'`, `wf_sort (sort_of_product s1' s2)`, `s1 <= s1'`. The rule is typable (`conv_boundary_up_dom`) and pcuic builds with it (commit `741eb4fc9`). Finding: the rule refutes the open assumption `DeclarativeNeutralInjectivity` through `dna_app`, which is a further open statement change beyond the approved `dtca_Prod` one. Take `Γ = [f : tProd x Set Type1 nat Set]`, `u = tApp x Set Type1 nat Set f 0` and `t = tApp x Type1 Type1 (tUp Set Type1 nat) Set f 0`. `t` is typed because `f` gets the product `tProd x Type1 Type1 (tUp Set Type1 nat) Set` through `cumul_up_dom` and `cumul_up_refl`, and `0 : tUp Set Type1 nat` by `type_Raise`. Then `t` is convertible with `u` at `Set`: eta gives `f` convertible with `g = fun x : nat => tApp x Set Type1 nat Set f x` at the source product, `cumul_Cumul` moves this to the lifted product, `cumul_App` at the node of `t` replaces `f` by `g`, and `cumul_beta` (whose lambda only needs the node's product as a type, the body typed under `x : tUp Set Type1 nat` by `type_Lower`) reduces to `u`. Both are opaque heads at the positive type `Set`, so `DeclarativeNeutralInjectivity` yields `dna_app`, which demands `compare_sort Conv Type1 Set`. A consistent version needs `dna_app` (and the algorithmic application comparators) to compare stored domains up to lifts (relevance plus a `Chain`), as codomains already are; `dtca_Prod` needs the same. RULED: `dna_app` compares the stored domains up to lifts (domain sorts by relevance, a `Chain` between the domains), as it compares codomains; `dtca_Prod` likewise; the algorithmic application and lambda comparators and the normal form comparators relax their domain fields the same way where completeness needs it. No further conversion rule change.
+**Note 37 (the lift coherence lemma and the Template roots are false: lifts in case motives; ruling (d) refuted; RULED (a) with an audit of the erased annotations, see the end of this note).** Take `Σ` declaring `nat`, `Γ = [x : nat]`, and two matches on `x` that differ only in their predicate: `t = tCase ci p x [0; 0]` with `p.(psort) = Type1` and `p.(preturn) = tUp Set Type1 nat`, and `u = tCase ci p' x [0; 0]` with `p'.(psort) = Set` and `p'.(preturn) = nat` (no parameters, no indices, branch bodies typed by `type_Raise` on the `t` side). Both are typed by `type_Case` (`nat` eliminates into any sort): `t : tUp Set Type1 nat` and `u : nat`, hence also `u : tUp Set Type1 nat` by `type_Raise`. `trans` drops `psort` and the lift, so `trans t = trans u`. (1) The lift coherence lemma of note 36 fails on this pair: `t` and `u` are well typed at the Chain related types `tUp Set Type1 nat` and `nat`, with equal erasure, but they are not convertible. Indeed `t ≡ u : tUp Set Type1 nat` would give `t ≡ u : nat` by `cumul_Lower`; `nat` is a `declarative_positive_type` (`dpt_ind`), both sides are neutral matches, so the open assumption `DeclarativeNeutralInjectivity` yields `dna_case`, whose premise `compare_sort Σ Conv p.(psort) p'.(psort)` is `Type1 = Set`, false in any consistent `Σ`. (2) The root `isconv_template_split_total` is refuted under its own assumptions: the split checker only sees `trans_local Γ`, `trans A`, `s`, `trans t`, `trans u`, so on `(t, u)` at `A = tUp Set Type1 nat` it returns the same answer as on `(t, t)`, which is `true` since `t ≡ t`; the theorem then claims `t ≡ u : A`, contradicting (1). The same applies to `isconv_template_split_total_iff`, `isconv_template_iff` and the kernel environment soundness/completeness that rest on them. The same mechanism is expected for every erased sort annotation compared by a congruence rule, for example a fixpoint's `dsort` with return type `tUp Set Type1 nat` against `nat` (`cumul_Fix` compares `dsort`); this second instance is not checked. Possible rulings: (a) add a `cumulSpec0` rule moving a lift out of a case motive (a match at `psort = s'` with return `tUp s s' R` is convertible, at the lifted type, to the match at `psort = s` with return `R`), and similarly for fixpoint types, mirroring `cumul_up_Prod`; (b) keep lifts visible to the Template checker (do not erase `tUp`, or erase it to a Template term the checker compares), which changes `trans` and the Template side; (c) restrict the roots to inputs without lifts in erased sort positions. Work on note 36 stopped here; no Template file was changed for it beyond the WIP commit `16677daff`. Ruling (c) was proposed (restrict the roots to "lift canonical" inputs: no `tUp` at the top of positions whose sort `trans` erases, that is case `preturn`, fixpoint `dtype`, product, lambda and let type annotations, and application/lambda codomain annotations; lifts allowed at checking positions such as arguments, branch and constant bodies). It does not work, because no predicate on the inputs is closed under beta: `t = (fun A : Type1 => forall x : A, Set) (tUp Set Type1 nat)` and `u = (fun A : Set => forall x : A, Set) nat` are both lift canonical (the only lift is an argument coercion, and every elaboration of the Template term `(fun A : Type1 => forall x : A, Set) nat` needs one there), both have type `Type1`, and they beta reduce to `forall x : tUp Set Type1 nat, Set` and `forall x : nat, Set`, whose erasures are identical but which are not convertible (domain conversion by `DeepTypeCtorInjStatement` would relate `tUp Set Type1 nat : Type1` to `nat : Set`). A checker that reduces erasures and compares them answers `true` on `(trans t, trans u)`, so the root fails on lift canonical inputs; a predicate rejecting `t` rejects every elaboration of a valid Template definition `d : Type1 := (fun A : Type1 => forall x : A, Set) nat`, so kernel completeness would lose its meaning. RULED (d): the Template checker is sound up to elaboration. Soundness of `isconv_template_split_total` / `_iff`, `isconv_template_iff` and of the kernel conversion contract (`direct_model_conversion_total`) becomes existential: an answer `true` on the erasures gives PCUIC terms `t'`, `u'`, `A'`, well typed in the given context, with `trans t' = trans t`, `trans u' = trans u`, `trans A' = trans A` and `t' ≡ u' : A'`. Completeness keeps its form (`t ≡ u : A` gives the answer `true`), so the answer `false` means that the given `t` and `u` are not convertible. Kernel soundness reads the environment back up to lift erasure and eta, as in ruling 26. Why completeness survives: every lift rule (`cumul_Raise`, `cumul_Lower`, `cumul_Up`, `cumul_up_refl`, `cumul_up_up`, `cumul_up_Prod`) and every erased sort annotation compared by a congruence (`psort`, `dsort`, application and binder sorts) erases to reflexivity; `leq_sort` preserves relevance (`Universes.v`, the lemma after `isSortRel`), so the irrelevance decisions of the Template checker, which only sees `s` and Template inferred sorts, agree with PCUIC; and the refutation side of the simulation only uses injectivity of a given conversion, whose premises are transported along Chains by `cumul_Raise` and `cumul_Lower`. Why soundness must be existential: the case motive example (`t` and `u` above) and the beta example are pairs with Template convertible erasures and no conversion between the given terms. Planned shape of the proof: the soundness side of each simulation lemma is anchored on the left origin and builds the right elaboration, that is, an answer `true` on a subproblem with origins `t : A` and `u : B` gives `u'` with `trans u' = trans u`, `Γ ⊢ u' : A` and `t ≡ u' : A`; congruences rebuild `u'` with the left annotations (application, binder and case annotations are erased, so this keeps the erasure), and the reduction steps of the checker need a lift variant expansion lemma (not yet proved): if `u` reduces to `u1` and `u1'` is well typed at `A` with `trans u1' = trans u1`, then some `u'` well typed at `A` with `trans u' = trans u` is convertible to `u1'` at `A`. For a beta redex `(fun x : T => e) v` this chooses a lift minimal `v'` and puts in `e'` the lifts that each occurrence of `v` carries in `u1'` (for example `e = forall y : x, forall z : x, Set`, `v = nat`, `u1' = forall y : tUp Set Type1 nat, forall z : nat, Set` give `e' = forall y : tUp Set Type1 x, forall z : x, Set`, `v' = nat`); it rests on lift minimal elaborations of arguments and on the agreement of lift towers on one code at one type. Left reductions use the same lemma through symmetry of conversion. The existential root then takes `A' := A`. Ruling (d) fails as well (found while checking the expansion lemma; work stopped, open again): the existential soundness statement itself is false. Take Σ declaring `nat`, the empty context, `A = Type2` (sort `Type3`), `T = tUp Type1 Type2 t` with `t = (fun X : Type1 => forall q : X -> nat, Set) (forall a : nat, Set)`, and `U = (fun B : Type2 => forall q : (forall a : B, Set) -> nat, Set) (tUp Set Type2 nat)`. Both are typed at `Type2`, and both erasures beta reduce to the same Template term `forall q : (forall a : nat, Set) -> nat, Set`, so a checker that reduces and compares answers `true`. Any elaborations `T'`, `U'` (at any `A'` erasing to `Type2`) reduce to products whose `q` domains are, after pushing lifts into codomains with `cumul_up_Prod`, `forall a : D, _` with `D` of sort at most `Type1` (the argument of `X : Type1` is a product of sort `Type1`, and lifts never enter a domain) and `forall a : E, _` with `E` a lift tower over `nat` of sort at least `Type2` (`B : Type2` and occurrences of `B` can only be raised). Product injectivity (`DeepTypeCtorInjStatement`, whose `cumul_Prod` premise compares the domain sorts with `Conv`) would require these domain sorts to be equal, so no elaborations are convertible. The beta example of ruling (c) is the special case where one side can still be raised; here a binder annotation (`X : Type1`) caps one side and another (`B : Type2`) floors the other. Completeness under (d) is not refuted. What remains: Template conversion of erasures identifies product domains at different sorts, which PCUIC does not; a fix is either (a) a `cumulSpec0` rule letting a lift cross a product domain (incompatible with the `Conv` domain sort comparison that `DeepTypeCtorInjStatement` returns), or (b) erasing lifts to Template data that the checker compares. Ruling (a) (following Assaf, "A Calculus of Constructions with Explicit Subtyping", TYPES 2014, section on reflecting equality) adds `cumul_up_dom`: `tProd na s1' s2 (tUp s1 s1' A) B` is convertible with `tUp (sort_of_product s1 s2) (sort_of_product s1' s2) (tProd na s1 s2 A B)` at `tSort (sort_of_product s1' s2)`, with premises `A : s1`, `B : s2` under both binders, `wf_sort s1'`, `wf_sort (sort_of_product s1' s2)`, `s1 <= s1'`. The rule is typable (`conv_boundary_up_dom`) and pcuic builds with it (commit `741eb4fc9`). Finding: the rule refutes the open assumption `DeclarativeNeutralInjectivity` through `dna_app`, which is a further open statement change beyond the approved `dtca_Prod` one. Take `Γ = [f : tProd x Set Type1 nat Set]`, `u = tApp x Set Type1 nat Set f 0` and `t = tApp x Type1 Type1 (tUp Set Type1 nat) Set f 0`. `t` is typed because `f` gets the product `tProd x Type1 Type1 (tUp Set Type1 nat) Set` through `cumul_up_dom` and `cumul_up_refl`, and `0 : tUp Set Type1 nat` by `type_Raise`. Then `t` is convertible with `u` at `Set`: eta gives `f` convertible with `g = fun x : nat => tApp x Set Type1 nat Set f x` at the source product, `cumul_Cumul` moves this to the lifted product, `cumul_App` at the node of `t` replaces `f` by `g`, and `cumul_beta` (whose lambda only needs the node's product as a type, the body typed under `x : tUp Set Type1 nat` by `type_Lower`) reduces to `u`. Both are opaque heads at the positive type `Set`, so `DeclarativeNeutralInjectivity` yields `dna_app`, which demands `compare_sort Conv Type1 Set`. A consistent version needs `dna_app` (and the algorithmic application comparators) to compare stored domains up to lifts (relevance plus a `Chain`), as codomains already are; `dtca_Prod` needs the same. RULED: `dna_app` compares the stored domains up to lifts (domain sorts by relevance, a `Chain` between the domains), as it compares codomains; `dtca_Prod` likewise; the algorithmic application and lambda comparators and the normal form comparators relax their domain fields the same way where completeness needs it. No further conversion rule change.
 
 RULED (a), with a full audit of the erased annotations (2026-11-05). The case motive counterexample above refutes `isconv_template_split_total` (and with it `isconv_template_split_iff`, `isconv_template_iff` and the kernel environment soundness and completeness) in the tree before this ruling. The fixpoint analogue, now checked, does too: in `Γ = [x : nat]` take the block `F` with one definition of type `tProd n Set Set nat nat` at `dsort = Set` and body `b` (a match on the argument), and the block `F'` that differs only in its type `tProd n Set Type1 nat (tUp Set Type1 nat)` at `dsort = Type1`; the same `b` is a body of both (raise and `cumul_up_Prod` on one side, lowering the recursive variable on the other). `tApp n Set Type1 nat (tUp Set Type1 nat) (tFix F' 0) x` and `tApp n Set Set nat nat (tFix F 0) x` have the same erasure, both have type `tUp Set Type1 nat`, both are opaque heads, and `dna_fix` (through `cumul_mfixpoint`) demands `compare_sort Conv Type1 Set`.
 
@@ -1971,7 +1971,7 @@ Ordered roughly by how much they change the theory.
   this: its neutral case records only that both sides are neutral and
   convertible. It is assumed separately, now as
   `DeclarativeComparisonInjectivity` (neutral heads at positive types, plus
-  coinductive constructor injectivity), and is kept apart from `Property1` so
+  coinductive constructor injectivity), and is kept apart from `DeepTypeCtorInjStatement` so
   that its many consumers need not project.
 - **Redex equations stay** (`02672c34a`, 2026-10-01). `cumul_beta` requires the
   application's and the lambda's annotations to agree. `cumul_iota_rel` and
@@ -1984,7 +1984,7 @@ Ordered roughly by how much they change the theory.
     `beta_step_comparison_injective`).
 
   Relaxing to conversions would put injectivity into the conversion boundary,
-  which is proved upstream of `Property1`.
+  which is proved upstream of `DeepTypeCtorInjStatement`.
 - **The constructor node's instance stays free in iota and projection
   reduction.** Forcing it equal to the consumer's instance would lose redexes
   whose instance is merely convertible.
@@ -2126,7 +2126,7 @@ Removed rules:
 - **`cumul_cofix_case` deleted** (`177644755`). Typing admits no instance:
   `case_side_conditions` forbids a `CoFinite` scrutinee family, while
   `wf_cofixpoint` forces a cofixpoint to conclude in one
-  (`cofix_case_scrutinee_absurd`, by walking the spine under `Property1`).
+  (`cofix_case_scrutinee_absurd`, by walking the spine under `DeepTypeCtorInjStatement`).
   What is lost is a corner of a feature Lean does not have. Read the rule at
   `ab8f7706`.
 
@@ -2257,7 +2257,7 @@ it at `8571bf412`.
   Template guard `direct_unguarded_template_guard`
   (`TemplateDirectUnguardedGuard.v`) decides `wf_fixpoint`/`wf_cofixpoint` on
   Template syntax and meets the direct checker's soundness contract at
-  `accept_all_guard` (`direct_unguarded_guard_spec`, which needs `Property1`: an
+  `accept_all_guard` (`direct_unguarded_guard_spec`, which needs `DeepTypeCtorInjStatement`: an
   application whose head is an inductive node is ill typed, and `trans` would
   confuse it with a longer node), not `TemplateGuardCoincide`. The OCaml
   drivers run it.
@@ -2279,7 +2279,7 @@ it at `8571bf412`.
 - **Comparison soundness**:
   - certified forms: `PCUICNormalSound`, from `wf Σ`;
   - computational forms: `comp_deep_normal_comparison_sound`, from `wf Σ` and
-    `Property1`.
+    `DeepTypeCtorInjStatement`.
 - **Comparison completeness**: convertible terms with certified normalizations
   have equal forms. Also proved: normalization uniqueness, reduction
   invariance, context transport, retyping, substitution, and annotation
@@ -2300,7 +2300,7 @@ it at `8571bf412`.
 | --- | --- |
 | `wf Σ` | The environment is well formed. |
 | `DeepNormalizationIn Σ` | A typed term has a certified normalization at a supplied sort of its type (unary). |
-| `Property1 Σ` | Two sorted weak head normal types related at a sort agree on their head; at products the domains convert at the comparison's sort and the codomains are related by a chain of conversions and lifts under the binder (1.5, 1.12 note 23). |
+| `DeepTypeCtorInjStatement Σ` | Two sorted weak head normal types related at a sort agree on their head; at products the domains convert at the comparison's sort and the codomains are related by a chain of conversions and lifts under the binder (1.5, 1.12 note 23). |
 | `DeclarativeComparisonInjectivity Σ` | Injectivity of opaque neutral heads at positive types, and of coinductive constructors (section 2). |
 
 Normalization is assumed, not proved.
@@ -2329,7 +2329,7 @@ development. None of these names remains in the tree. The inventory is at
 
 ---
 
-## 5. Plan: a one-context, almost untyped checker (`UntypedSafeChecker/`)
+## 5. Plan: a one-context, almost untyped checker (`safechecker/theories/untyped/`)
 
 The split checker (`TemplateConversionTwoContexts.v`) carries two contexts and
 two types, and weak-head normalises a type at every node. Both sides are
@@ -2364,7 +2364,7 @@ every context and expands eta along the type:
 - reducing the right operand moves to a sub-derivation of the right one;
 - reducing or descending on the left moves to a sub-derivation of the left
   one, and the right one is obtained again:
-  - product injectivity (`Property1`) gives `A_left ≡ A_right`;
+  - product injectivity (`DeepTypeCtorInjStatement`) gives `A_left ≡ A_right`;
   - `context_conversion_typing` (`PCUICContextConversionTyp.v`) types the
     right operand in the left context;
   - `deep_type_normalization_in` gives the new right certificate.
@@ -2419,7 +2419,7 @@ may differ from the old one up to universes. The order uses derivations only.
    far: the syntactic shortcut (`shortcut_sound`) and, in
    `UntypedNeutralSoundness.v`, the neutral step (`neutral_step_sound`) for
    variables, constants, projections and ordinary applications (head
-   conversion plus argument conversions assembled by `property1_product_injective`
+   conversion plus argument conversions assembled by `type_ctor_inj_product_injective`
    and `reconstructed_application_conversion`) and for global applications
    (`global_application_sound`: an inductive or constructor head is compared
    by name and instance inline, `global_heads`, with no recursive call, so
@@ -2472,7 +2472,7 @@ may differ from the old one up to universes. The order uses derivations only.
    types from `inductive_nodes_conversion`, the returns are compared at two
    sorts in the left predicate context (`template_predicate_context_source`,
    `predicate_context_conversion_from_spines`, `context_conversion_typing`),
-   the sorts by `property1_sort`, and `case_comparison_assembled` closes.
+   the sorts by `type_ctor_inj_sort`, and `case_comparison_assembled` closes.
    The one remaining obligation is `obligation_branches`
    (`untyped_case_obligations`): from the two `case_branch_typing`s, the
    walk, the instance and return conversions and `branch_facts`, produce
@@ -2513,7 +2513,7 @@ may differ from the old one up to universes. The order uses derivations only.
    `untyped_local_sound`). The whnf request is therefore sound only for
    relevant terms, which is how the step uses it (after the proof check).
    `untyped_checker_sound` is the soundness theorem with no obligation
-   left, under `wf Σ`, `Property1`, `DeepNormalizationIn`,
+   left, under `wf Σ`, `DeepTypeCtorInjStatement`, `DeepNormalizationIn`,
    `DeclarativeComparisonInjectivity` and the translation of the
    environment. The extracted checker keeps the split comparison for the
    singleton-guard path only.
@@ -2537,7 +2537,7 @@ may differ from the old one up to universes. The order uses derivations only.
    so only existence and the completeness direction are proved by induction.
    `UntypedHeadCompleteness.v` dispatches the head step on the shape of the
    two Template heads (`head_step_complete`), proving the sort case
-   (`sorts_complete`, by `property1_sort`). Open, as the fields of
+   (`sorts_complete`, by `type_ctor_inj_sort`). Open, as the fields of
    `untyped_head_case_obligations`: only the neutral branch
    (`case_neutral`, `untyped_neutral_case_obligations`); the eta-record
    branch is proved (`record_complete` in `UntypedRecordCompleteness.v`:
@@ -2545,7 +2545,7 @@ may differ from the old one up to universes. The order uses derivations only.
    node whose argument certificates bound the projections, compared by the
    telescope walk `record_walk_complete`), and the dispatch between them
    (`default_complete`) runs the record probe by totality and uses
-   `Property1` to relate the probe's inductive to the certificate's.
+   `DeepTypeCtorInjStatement` to relate the probe's inductive to the certificate's.
    `untyped_complete_from_neutral` assembles completeness from the neutral
    case alone.
 
@@ -2565,7 +2565,7 @@ may differ from the old one up to universes. The order uses derivations only.
    certificate of the expanded spine) handles variables, constants,
    projections and ordinary application spines (`applied_complete`: head
    compared recursively through `untyped_neutral`, its soundness
-   `neutral_answer_sound` plus `property1_product_injective` typing the next
+   `neutral_answer_sound` plus `type_ctor_inj_product_injective` typing the next
    argument, arguments walked by `spine_walk` as value tasks whose
    certificates are brought back from `Γ,,,Δ` to `Γ` by
    `certificate_strengthening` and whose conversions are transported by
@@ -2588,7 +2588,7 @@ may differ from the old one up to universes. The order uses derivations only.
    `untyped_neutral_top_obligations`. Those are discharged in
    `UntypedGlobalCompleteness.v`: `top_ind`/`top_construct` compare
    saturated inductive and constructor nodes (`ind_complete`,
-   `construct_complete`; completeness through `property1_ind_left` and the
+   `construct_complete`; completeness through `type_ctor_inj_ind_left` and the
    pairwise argument soundness `deep_args_sound_pairwise`), and `top_cofix`
    runs the eta descent with a cofixpoint spine as left operand
    (`descent_head`, bottom `db_cofix`) and closes with the coinductive
@@ -2657,7 +2657,7 @@ may differ from the old one up to universes. The order uses derivations only.
    `is_proof` matches on it instead of inferring and sorting a type.
    `UntypedRelevance.v` proves `relevance_typed` by induction on typing: the
    computed relevance is that of the sort of any type of the term (two sorts
-   of one type agree by `property1_sort`; projections go through
+   of one type agree by `type_ctor_inj_sort`; projections go through
    `on_projection`'s `on_proj_sort`/`on_proj_relevance` on the smashed
    fields), hence `is_proof_typed`, which the soundness (`conv_step_sound`)
    and completeness (`values_complete`) of the value step use in place of
@@ -2754,7 +2754,7 @@ Decision: the checker elaborates. A check at Cumul returns the Template elaborat
 
    Not yet done: the rigid-head property of note 45c (3) is not folded in. Its correct form is weaker than "a rigid head has a chain": a variable or constant whose type is a sort is raised by `tUp` without changing its erasure. The usable form is "at a rigid head, the raise never descends into a product codomain" (only `raise_chain` or `raise_sort` at the top), which is exactly what lets the value phase of ruling (c) build elaborations without eta.
 
-   Consequence for `infer_template_conversion_split_independent_total`: with the current algorithm (Conv comparison of the two inferred types, then a value comparison at the left type) the homogeneous statement is false (note 45a), so the consumer cannot be reproved until ruling (c) is implemented in `infer_template_conversion_with`. Plan: replace the Conv type check by a join of the two inferred types (whnf both; at two sorts of equal relevance take the supremum; at two products Conv-compare domains and join codomains under the left domain; otherwise Conv-compare and keep the left type), take the sort of the join, and run `split_compare Γ J sJ Γ J sJ t u`. Proof obligations: (i) join soundness, a PCUIC `P` with `trans P = J`, `Raise X P`, `Raise Y P`, and `Raise P A` when both `X` and `Y` raise to `A`; (ii) join completeness from `Raise X A`, `Raise Y A`; (iii) eta free elaborations `t'' : P`, `u'' : P` with the erasures of `t`, `u`, from the rigid-head property; (iv) `t ≡ u : A` iff `t'' ≡ u'' : P`, the forward direction by `tUp` congruence and `erasure_coherence`, the backward direction needing injectivity of `tUp` under conversion (`dtca_Up` of Property1 after deep normalization).
+   Consequence for `infer_template_conversion_split_independent_total`: with the current algorithm (Conv comparison of the two inferred types, then a value comparison at the left type) the homogeneous statement is false (note 45a), so the consumer cannot be reproved until ruling (c) is implemented in `infer_template_conversion_with`. Plan: replace the Conv type check by a join of the two inferred types (whnf both; at two sorts of equal relevance take the supremum; at two products Conv-compare domains and join codomains under the left domain; otherwise Conv-compare and keep the left type), take the sort of the join, and run `split_compare Γ J sJ Γ J sJ t u`. Proof obligations: (i) join soundness, a PCUIC `P` with `trans P = J`, `Raise X P`, `Raise Y P`, and `Raise P A` when both `X` and `Y` raise to `A`; (ii) join completeness from `Raise X A`, `Raise Y A`; (iii) eta free elaborations `t'' : P`, `u'' : P` with the erasures of `t`, `u`, from the rigid-head property; (iv) `t ≡ u : A` iff `t'' ≡ u'' : P`, the forward direction by `tUp` congruence and `erasure_coherence`, the backward direction needing injectivity of `tUp` under conversion (`dtca_Up` of DeepTypeCtorInjStatement after deep normalization).
 
 48. **The join of two inferred types (step 1 of note 45b (c), decided).** `infer_template_conversion_with` now infers both types, joins them after whnf, infers the sort of the join and runs one homogeneous `split_compare` at it. Two sorts join by family, not by relevance: `Type u` and `Type v` give `Type (sup u v)`, `Prop` with `Prop` and `SProp` with `SProp` give themselves, any other pair is disjoint (`Some false`). The reason is that `leq_sort` never relates `Prop` to `Type`, so a relevance-based join would produce a type that is not a common upper bound. Products compare their domains by conversion and join their codomains under the left domain; any other pair of heads is compared by conversion and keeps the left head. The PCUIC mirror is `sort_join` with `sort_join_lub` in `PCUICArityRaise.v`.
 
@@ -3852,7 +3852,7 @@ Premise put on the normalization rule (normalization assumption asks more)
 rather than derived through the typing boundary (which would make
 `normal_derivation_typing` depend on `wf Σ`).
 
-**F1.5 `Property1` is assumed in its sorted form** (`c3a271b26`). Both types
+**F1.5 `DeepTypeCtorInjStatement` is assumed in its sorted form** (`c3a271b26`). Both types
 and the returned component comparisons are typed at sorts. A strengthening:
 equivalent to the unsorted form only under the conversion boundary.
 
@@ -3922,7 +3922,7 @@ uniformity comparison.
   criterion; the production criterion is comparison-based. Status unclear
   whether still relevant.
 - **Spec choices** (numbers refer to the long log): no inductive
-  cumulativity (49, 50, 53, your ruling); `Property1` and
+  cumulativity (49, 50, 53, your ruling); `DeepTypeCtorInjStatement` and
   `DeclarativeComparisonInjectivity` are assumptions (`32a978b72`); redex
   equations stay (`02672c34a`); constructor instance free in iota/proj;
   `cumul_LetIn` keeps `vdef` (`977d0bd84`); both iota rules use the declared
@@ -3936,7 +3936,7 @@ uniformity comparison.
 
 ### F3. Open (not rulings)
 
-- Normalization, `Property1`, declarative injectivity remain assumptions.
+- Normalization, `DeepTypeCtorInjStatement`, declarative injectivity remain assumptions.
 - No structural Template guard; consistency corollary for checker runs.
 - `UntypedSafeChecker` is complete but not used by the kernel; lazy delta
   (old plan step 4) not done.

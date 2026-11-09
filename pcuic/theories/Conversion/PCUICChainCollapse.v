@@ -43,7 +43,7 @@ Context {positivity_criterion : PositivityCriterion} {positivity_stable : Positi
 Section ChainCollapse.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
   {Σ : global_env_ext} (wfΣ : wf Σ).
-Context (hNorm : DeepNormalizationIn Σ) (hInj : Property1 Σ).
+Context (hNorm : DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ).
 
 Local Notation conv Γ t u A := (cumulSpec0 typing Σ Γ Conv t u A).
 

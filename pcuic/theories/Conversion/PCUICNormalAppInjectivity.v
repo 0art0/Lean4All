@@ -196,7 +196,7 @@ End DeclarativeAtomicComparison.
 
 Section DeclarativeApplicationInjectivity.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
-Context (hNorm : DeepNormalizationIn Σ) (hInj : Property1 Σ).
+Context (hNorm : DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ).
 
 (** A neutral type remains neutral when its certified type form is exposed. *)
 Lemma deep_type_whne_certificate {Γ t n s} :
@@ -224,8 +224,8 @@ Qed.
     codomains are related by chains).  Constructor agreement of the two
     products is false with lifts, since a head may be stored at a product
     with a lifted codomain (TO_REVIEW 1.12, note 18). *)
-Lemma property2app_annotation_agreement
-    (injective : Property2App Σ)
+Lemma neutral_app_inj_annotation_agreement
+    (injective : NeutralAppInjStatement Σ)
     Γ na na' sa sa' sb sb' A A' B B' f g a b r :
   isFixApp f = false -> isFixApp g = false ->
   whne Σ Γ (tApp na sa sb A B f a) ->
@@ -368,7 +368,7 @@ Proof.
 Qed.
 
 Lemma neutral_app_comparison_from_components
-    (injective : Property2App Σ)
+    (injective : NeutralAppInjStatement Σ)
     Γ na na' sa sa' sb sb' A A' B B' f g a b r n m Tx Ty sx sy :
   isFixApp f = false -> isFixApp g = false ->
   deep_type_ctor_agree Σ Γ Conv
@@ -498,7 +498,7 @@ Qed.
     type-valued argument forms compare using declarative application
     injectivity. The target certificates and annotations may differ. *)
 Lemma neutral_app_structural_comparison
-    (injective : Property2App Σ)
+    (injective : NeutralAppInjStatement Σ)
     Γ na na' sa sa' sb sb' A A' B B' f a b r
     nf nA nB narg m Tx Ty sx sy :
   isFixApp f = false ->

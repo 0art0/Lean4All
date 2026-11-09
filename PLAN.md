@@ -8,7 +8,7 @@ Certified comparison completeness uses:
 | --- | --- |
 | `wf Σ` | The global environment is well formed. |
 | `DeepNormalizationIn Σ` | A typed term has a certified normalization at a supplied sort of its type. |
-| `Property1 Σ` | Related sorted weak-head normal types have constructor agreement. |
+| `DeepTypeCtorInjStatement Σ` | Related sorted weak-head normal types have constructor agreement. |
 | `DeclarativeComparisonInjectivity Σ` | Declarative neutral injectivity and coinductive constructor injectivity. |
 
 The guard checker and positivity criterion are class parameters, not assumptions.
@@ -20,7 +20,7 @@ The guard checker and positivity criterion are class parameters, not assumptions
   completeness under the four assumptions
   ([PCUICNormalComparisonInduction](pcuic/theories/Conversion/PCUICNormalComparisonInduction.v)),
   via a fresh neutral observer `A -> Type₀` and application congruence.
-- **Untyped one-context conversion** (`UntypedSafeChecker/`): soundness
+- **Untyped one-context conversion** (`safechecker/theories/untyped/`): soundness
   (`untyped_checker_sound`) and termination/completeness (`untyped_complete`)
   with no remaining obligations. Not yet used by the kernel.
 - **Executable kernel = nested kernel.** `run_template_nested_kernel_environment`
@@ -46,7 +46,7 @@ The guard checker and positivity criterion are class parameters, not assumptions
   order, and enforces the `rc_notin` capture condition. Only the typed nested
   checker remains. The 15 PCUIC `typing` constructors are accepted by an
   extracted OCaml run (`tools/test-nested-positivity.py`) and have Rocq
-  witnesses in `safechecker/theories/PCUICNativeTyping*PositivityTests.v`.
+  witnesses in `safechecker/theories/nested/PCUICNativeTyping*PositivityTests.v`.
 - **Universes**: persistent prepared models shared per declaration and across
   typed container reads, batched loop-checker enforcement, template
   inductives translated to polymorphic blocks gated by irrelevant variance.
@@ -55,7 +55,7 @@ The guard checker and positivity criterion are class parameters, not assumptions
 
 ## Open
 
-- Normalization existence, `Property1` and declarative injectivity.
+- Normalization existence, `DeepTypeCtorInjStatement` and declarative injectivity.
 - A structural Template guard (consistency corollary for checker runs).
 - Universal termination of the nested run without the fixfree restriction
   is not claimed; refusals of non-fixfree blocks are incompleteness.

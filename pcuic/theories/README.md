@@ -179,7 +179,7 @@ implement `PositivityStable`; see [the interface and its logical boundary](../..
 | [PCUICNormalDerivationTests](Conversion/PCUICNormalDerivationTests.v) | Regression examples for computational normalization
 | [PCUICNormalCertificate](Conversion/PCUICNormalCertificate.v) | Certified deep normalization, with typing evidence (`TypingCertificates`)
 | [PCUICNormalCertificateRename](Conversion/PCUICNormalCertificateRename.v) | Renaming a normalization certificate
-| [PCUICNormalInjectivity](Conversion/PCUICNormalInjectivity.v) | Injectivity interfaces: `Property1`, `Property2App`, `DeclarativeNeutralInjectivity`, `CertifiedNeutralAppComparison`
+| [PCUICNormalInjectivity](Conversion/PCUICNormalInjectivity.v) | Injectivity interfaces: `DeepTypeCtorInjStatement`, `NeutralAppInjStatement`, `DeclarativeNeutralInjectivity`, `CertifiedNeutralAppComparison`
 | [PCUICProductSortAgreement](Conversion/PCUICProductSortAgreement.v) | Regression test: products with compared, not shared, sorts
 | [PCUICNormalValueInjectivity](Conversion/PCUICNormalValueInjectivity.v) | Information about canonical values obtained from declarative conversion
 | [PCUICContextSelfInstantiation](Conversion/PCUICContextSelfInstantiation.v) | Instantiating a telescope by its own variables, unfolding its definitions

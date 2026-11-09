@@ -70,11 +70,11 @@ html: all
 		-R utils/theories MetaRocq.Utils \
 		-R common/theories MetaRocq.Common \
 		-R pcuic/theories MetaRocq.PCUIC \
-		-R safechecker/theories MetaRocq.SafeChecker \
+		$(shell python3 tools/checker_layout.py --prefix safechecker/theories) \
 		-R template-rocq/theories MetaRocq.Template \
 		-R template-pcuic/theories MetaRocq.TemplatePCUIC \
 		-R export/theories MetaRocq.Export \
-		-d html */theories/*.v */theories/*/*.v
+		-d html $(shell find utils common pcuic safechecker template-rocq template-pcuic export setmodel -name '*.v')
 	# Overwritten by rocq doc
 	git checkout -- html/coqdoc.css
 
@@ -87,7 +87,6 @@ clean:
 	$(MAKE) -C template-rocq clean
 	$(MAKE) -C template-pcuic clean
 	$(MAKE) -C export clean
-	$(MAKE) -C UntypedSafeChecker clean
 	$(MAKE) -C pipeline clean
 
 vos:
@@ -117,7 +116,6 @@ mrproper:
 	$(MAKE) -C template-rocq mrproper
 	$(MAKE) -C template-pcuic mrproper
 	$(MAKE) -C export mrproper
-	$(MAKE) -C UntypedSafeChecker mrproper
 
 .merlin:
 	$(MAKE) -C utils .merlin
@@ -152,8 +150,8 @@ safechecker: pcuic template-pcuic export
 setmodel: pcuic safechecker
 	$(MAKE) -C setmodel
 
+# Compatibility alias; the untyped checker is now part of safechecker.
 untyped-safechecker: safechecker
-	$(MAKE) -C UntypedSafeChecker
 
 # The extracted export -> check -> print executable; needs OCaml, not in `all`.
 pipeline: safechecker
@@ -168,6 +166,7 @@ check-build-coverage:
 ci:
 	./configure.sh local
 	python3 -B -m unittest discover -s tools/tests -p test_build_coverage.py
+	python3 -B -m unittest discover -s tools/tests -p test_checker_layout.py
 	$(MAKE) all-local TIMED=pretty-timed
 	python3 tools/check-build-coverage.py --built --local
 

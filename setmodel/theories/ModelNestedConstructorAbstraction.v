@@ -16,7 +16,7 @@ Import L.
 Set Default Goal Selector "!".
 Section Interpretation.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
- (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ} (g : genv)
+ (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ} (g : genv)
  (conversion_sound : forall Γ pb t u A, cumulSpec0 typing Σ Γ pb t u A -> Pcm Σ g Γ pb t u A)
  (owner marker : inductive) (u : Instance.t) (nrec : nat)
  (fresh : fresh_global marker.(inductive_mind) Σ.1.(declarations)).
@@ -123,7 +123,7 @@ Qed.
 End Interpretation.
 Theorem nested_modeled_constructor_abstraction {cf : checker_flags} (Σ : global_env_ext)
  (wfΣ : wf Σ) (modeled : env_model Σ.1)
- (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ}
+ (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ}
  owner marker u nrec parameters Γ source target T :
  fresh_global marker.(inductive_mind) Σ.1.(declarations) ->
  abstract_nested_constructor Σ owner marker u nrec parameters Γ source target ->
@@ -141,7 +141,7 @@ Proof.
    parameters Γ source target abstraction T typed shape) as [same]. exact same.
 Qed.
 Theorem nested_declared_constructor_observation {cf : checker_flags} {Σ : global_env_ext}
- (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ} (g : genv)
+ (wfΣ : wf Σ) (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ} (g : genv)
  (conversion_sound : forall Γ pb t u A, cumulSpec0 typing Σ Γ pb t u A -> Pcm Σ g Γ pb t u A)
  owner marker nrec (fresh : fresh_global marker.(inductive_mind) Σ.1.(declarations)) name decl u0 formal Γ source target T instance actual :
  lookup_env Σ.1 name = Some decl ->
@@ -169,7 +169,7 @@ Proof.
    (List.rev actual) (All_rev _ _ _ absent) v E values result hv hE).
 Qed.
 Theorem nested_constructor_abstraction_fits {cf : checker_flags} {Σ : global_env_ext}
- (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ} (g : genv)
+ (wfΣ : wf Σ) (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ} (g : genv)
  (conversion_sound : forall Γ pb t u A, cumulSpec0 typing Σ Γ pb t u A -> Pcm Σ g Γ pb t u A)
  kn md body k cd marker nrec target T :
  assumption_context md.(ind_params) -> nth_error body.(ind_ctors) k = Some cd ->
@@ -219,7 +219,7 @@ Definition nested_abstracted_constructor_values g v E body targets result x : SP
    end)).
 Section ContainerObservations.
 Context {cf : checker_flags} {Σ : global_env_ext}
- (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ} (g : genv)
+ (wfΣ : wf Σ) (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ} (g : genv)
  (conversion_sound : forall Γ pb t u A, cumulSpec0 typing Σ Γ pb t u A -> Pcm Σ g Γ pb t u A)
  kn md body marker nrec targets
  (assumptions : assumption_context md.(ind_params))
@@ -276,7 +276,7 @@ End ContainerObservations.
     It uses their computed substitution, never treating definitions as supplied
     parameters or encoded constructor fields. *)
 Theorem nested_instantiated_abstraction_fits {cf : checker_flags} {Σ : global_env_ext}
- (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ} (g : genv)
+ (wfΣ : wf Σ) (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ} (g : genv)
  (conversion_sound : forall Γ pb t u A, cumulSpec0 typing Σ Γ pb t u A -> Pcm Σ g Γ pb t u A)
  kn md body k cd marker nrec instance actual target T :
  lookup_env Σ kn = Some (InductiveDecl md) -> nth_error body.(ind_ctors) k = Some cd ->
@@ -327,7 +327,7 @@ Proof.
 Qed.
 Section InstantiatedContainer.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
- (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ} (g : genv)
+ (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ} (g : genv)
  (conversion_sound : forall Γ pb t u A, cumulSpec0 typing Σ Γ pb t u A -> Pcm Σ g Γ pb t u A)
  (kn : kername) (md : mutual_inductive_body) (body : one_inductive_body) (marker : inductive)
  (nrec : nat) (instance : Instance.t) (actual targets : list term)

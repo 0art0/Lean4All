@@ -72,7 +72,7 @@ Include ModelNestedUniformCandidates.ModelNestedUniformCandidates Z C.
 Import L.
 Section Semantics.
 Context {cf : checker_flags} {gcc : GuardCheckerCorrect} {Σ : global_env_ext} (valid : wf Σ)
- (injectivity : Property1 Σ) (heads : DeclarativeNeutralInjectivity Σ)
+ (injectivity : DeepTypeCtorInjStatement Σ) (heads : DeclarativeNeutralInjectivity Σ)
  {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ}
  (g g' : genv)
  (sound : forall Γ pb t u A, cumulSpec0 typing Σ Γ pb t u A -> Pcm Σ g Γ pb t u A)
@@ -269,7 +269,7 @@ Context (R : vfam) (invariant : vfam_inv R)
    pars_fit (gAr rest kn md R) md (subst_instance_valuation u v) args ->
    fib (bbnd md (subst_instance_valuation u v)) (R (subst_instance_valuation u v)) j args ∈
      𝕍 (lvl (subst_instance_valuation u v) body.(ind_sort))).
-Context (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ}.
+Context (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ}.
 Theorem staged_checked_source_locality j u n variables Γ source T
  (abstraction : staged_uniform_source (cumulSpec0 typing) Σ (mkInd kn j) u n (map tRel variables) Γ source)
  (typed : typing Σ Γ source T) (count : n = #|variables|)

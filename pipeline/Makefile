@@ -27,7 +27,7 @@ ifeq '$(METAROCQ_CONFIG)' 'local'
   RFLAGS := -R ../utils/theories MetaRocq.Utils -R ../common/theories MetaRocq.Common \
     -R ../pcuic/theories MetaRocq.PCUIC -R ../template-rocq/theories MetaRocq.Template \
     -R ../template-pcuic/theories MetaRocq.TemplatePCUIC \
-    -R ../safechecker/theories MetaRocq.SafeChecker -R ../export/theories MetaRocq.Export
+    $(shell python3 ../tools/checker_layout.py --prefix ../safechecker/theories) -R ../export/theories MetaRocq.Export
   OCAMLPATH := $(shell pwd)/../template-rocq/:$(OCAMLPATH)
   export OCAMLPATH
 endif
@@ -39,7 +39,7 @@ all: checker.exe export_tests.exe
 
 # The compiled libraries the extraction reads: when one of them is rebuilt,
 # Driver.v and Inputs.v are recompiled and the programs re-extracted.
-DEPS_VO := $(wildcard ../export/theories/*.vo ../safechecker/theories/*.vo)
+DEPS_VO := $(wildcard ../export/theories/*.vo) $(shell find ../safechecker/theories -name "*.vo")
 
 # Inputs.v runs the extraction of both programs into extracted/.
 extracted/.stamp: Driver.v Inputs.v Makefile ../Makefile.conf $(DEPS_VO)

@@ -27,7 +27,8 @@ Usage: tools/consolidate_template_conversion.py [--dry-run]
 import collections, glob, os, re, subprocess, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-THEORIES = os.path.join(ROOT, 'safechecker', 'theories')
+THEORIES_ROOT = os.path.join(ROOT, 'safechecker', 'theories')
+THEORIES = os.path.join(THEORIES_ROOT, 'template')
 PROJECT = os.path.join(ROOT, 'safechecker', '_RocqProject.in')
 P = 'TemplateConversion'
 KEEP = {P, P + 'Partial', P + 'TwoContexts'}
@@ -162,8 +163,8 @@ def partial_loaders(texts):
     """The safechecker files whose original dependency closure loads
     Partial.Util, which makes both arguments of existT implicit."""
     sources = dict(texts)
-    for f in glob.glob('*.v'):
-        sources.setdefault(f[:-2], open(f).read())
+    for f in glob.glob(os.path.join(THEORIES_ROOT, '**', '*.v'), recursive=True):
+        sources.setdefault(os.path.basename(f)[:-2], open(f).read())
     memo = {}
     def loads(n, stack=()):
         if n in memo: return memo[n]
@@ -280,7 +281,7 @@ def main():
     lines = open(PROJECT).read().split('\n')
     placed, outl = set(), []
     for l in lines:
-        m = re.match(r'theories/(\w+)\.v$', l.strip())
+        m = re.match(r'theories/template/(\w+)\.v$', l.strip())
         if m and m.group(1) in merged:
             g = merged[m.group(1)]
             if g not in placed:
@@ -288,9 +289,9 @@ def main():
             continue
         outl.append(l)
     # append groups in dependency order after the TwoContexts algorithm file entry
-    anchor = next(i for i, l in enumerate(outl) if l.strip() == 'theories/%sTwoContexts.v' % P)
+    anchor = next(i for i, l in enumerate(outl) if l.strip() == 'theories/template/%sTwoContexts.v' % P)
     groups = [g for g in gorder if result[g][1] is not None]
-    outl[anchor + 1:anchor + 1] = ['theories/%s.v' % g for g in groups]
+    outl[anchor + 1:anchor + 1] = ['theories/template/%s.v' % g for g in groups]
     open(PROJECT, 'w').write('\n'.join(outl))
 
 if __name__ == '__main__':

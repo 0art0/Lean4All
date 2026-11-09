@@ -2345,7 +2345,7 @@ Proof.
   reflexivity.
 Qed.
 
-Lemma indexed_field_type_observer_reduction (injective : Property1 Σ) (hNorm : DeepNormalizationIn Σ)
+Lemma indexed_field_type_observer_reduction (injective : DeepTypeCtorInjStatement Σ) (hNorm : DeepNormalizationIn Σ)
     {Γ ind ctor md id cd field d u indices args fallback} :
   declared_constructor Σ (ind, ctor) md id cd ->
   nth_error cd.(cstr_args) field = Some d ->
@@ -2398,7 +2398,7 @@ Proof.
     in reduced.
 Qed.
 
-Lemma indexed_field_type_observer_other_reduction (injective : Property1 Σ) (hNorm : DeepNormalizationIn Σ)
+Lemma indexed_field_type_observer_other_reduction (injective : DeepTypeCtorInjStatement Σ) (hNorm : DeepNormalizationIn Σ)
     {Γ ind ctor md id cd field d k branchDecl u indices args fallback} :
   declared_constructor Σ (ind, ctor) md id cd ->
   nth_error cd.(cstr_args) field = Some d ->
@@ -2447,7 +2447,7 @@ Qed.
 (** In its own constructor branch the dependent motive computes to the
     declared local field type. This certifies the selected field as a value
     of the motive, even when its type mentions preceding fields. *)
-Theorem indexed_field_value_selected_branch (injective : Property1 Σ) (hNorm : DeepNormalizationIn Σ)
+Theorem indexed_field_value_selected_branch (injective : DeepTypeCtorInjStatement Σ) (hNorm : DeepNormalizationIn Σ)
     {Γ ind ctor md id cd field d u fallback} :
   declared_constructor Σ (ind, ctor) md id cd ->
   nth_error cd.(cstr_args) field = Some d ->
@@ -2492,7 +2492,7 @@ Proof.
   eapply type_Conv; [exact typedField|exact sortedMotive|now apply cumul_Sym].
 Qed.
 
-Theorem indexed_field_value_other_branch (injective : Property1 Σ) (hNorm : DeepNormalizationIn Σ)
+Theorem indexed_field_value_other_branch (injective : DeepTypeCtorInjStatement Σ) (hNorm : DeepNormalizationIn Σ)
     {Γ ind ctor md id cd field d k branchDecl u fallback value} :
   declared_constructor Σ (ind, ctor) md id cd ->
   nth_error cd.(cstr_args) field = Some d ->
@@ -2531,7 +2531,7 @@ Qed.
 (** The generated dependent match returns the selected field, using a
     supplied value in the other constructors. All case certificates are
     constructed from the declaration. *)
-Theorem indexed_field_value_observer_typing (injective : Property1 Σ) (hNorm : DeepNormalizationIn Σ)
+Theorem indexed_field_value_observer_typing (injective : DeepTypeCtorInjStatement Σ) (hNorm : DeepNormalizationIn Σ)
     {Γ ind ctor md id sourceDecl field d u indices c fallback value} :
   let sf := d.(decl_sort)@[u] in
   let p := indexed_field_value_predicate ind md id ctor field d u indices fallback in
@@ -2760,7 +2760,7 @@ Proof.
   now rw variable in typed.
 Qed.
 
-Theorem indexed_constructor_field_values_convert (injective : Property1 Σ) (hNorm : DeepNormalizationIn Σ)
+Theorem indexed_constructor_field_values_convert (injective : DeepTypeCtorInjStatement Σ) (hNorm : DeepNormalizationIn Σ)
     {Γ ind ctor md id cd field d u u' args args' value value' U} :
   declared_constructor Σ (ind, ctor) md id cd ->
   nth_error cd.(cstr_args) field = Some d ->
@@ -2841,7 +2841,7 @@ Qed.
 
 (** Each corresponding field is convertible at a type supplied by its
     dependent observer. No argument conversion is assumed. *)
-Theorem indexed_constructor_arguments_convert (injective : Property1 Σ) (hNorm : DeepNormalizationIn Σ)
+Theorem indexed_constructor_arguments_convert (injective : DeepTypeCtorInjStatement Σ) (hNorm : DeepNormalizationIn Σ)
     {Γ ind ctor md id cd u u' args args' U} :
   declared_constructor Σ (ind, ctor) md id cd ->
   id.(ind_relevance) = Relevant ->
@@ -2877,7 +2877,7 @@ Proof.
   - apply nth_error_None in atField. lia.
 Qed.
 
-Theorem indexed_constructor_field_types_convert (injective : Property1 Σ) (hNorm : DeepNormalizationIn Σ)
+Theorem indexed_constructor_field_types_convert (injective : DeepTypeCtorInjStatement Σ) (hNorm : DeepNormalizationIn Σ)
     {Γ ind ctor md id cd field d u u' args args' fallback U} :
   declared_constructor Σ (ind, ctor) md id cd ->
   nth_error cd.(cstr_args) field = Some d ->
@@ -2945,7 +2945,7 @@ Qed.
 
 (** The selected branch can return a field even when earlier declarations
     are lets. Typing supplies the argument counts on both sides. *)
-Theorem constructor_case_fields_convert (injective : Property1 Σ) (hNorm : DeepNormalizationIn Σ)
+Theorem constructor_case_fields_convert (injective : DeepTypeCtorInjStatement Σ) (hNorm : DeepNormalizationIn Σ)
     {Γ ci p k u u' args args' brs br oldT md id U m n field field'} :
   declared_inductive Σ ci.(ci_ind) md id -> id.(ind_relevance) = Relevant ->
   typing Σ Γ (tCase ci p (tConstruct ci.(ci_ind) k u args) brs) oldT ->
@@ -2977,7 +2977,7 @@ Proof.
   exact results.
 Qed.
 
-Lemma constructor_observer_reduction (injective : Property1 Σ) (hNorm : DeepNormalizationIn Σ)
+Lemma constructor_observer_reduction (injective : DeepTypeCtorInjStatement Σ) (hNorm : DeepNormalizationIn Σ)
     {Γ ci p k u args brs oldT md id X sx} (values : nat -> term) :
   let predctx := case_predicate_context ci.(ci_ind) md id p in
   let q := constant_observer_predicate predctx p X sx in
@@ -3002,7 +3002,7 @@ Proof.
   now rw (constant_observer_branch_iota _ _ _ _ _ arity) in reduced.
 Qed.
 
-Theorem constructor_observer_values_convert (injective : Property1 Σ) (hNorm : DeepNormalizationIn Σ)
+Theorem constructor_observer_values_convert (injective : DeepTypeCtorInjStatement Σ) (hNorm : DeepNormalizationIn Σ)
     {Γ ci p k k' u u' args args' brs oldT md id X sx U}
     (values : nat -> term) :
   declared_inductive Σ ci.(ci_ind) md id -> id.(ind_relevance) = Relevant ->
@@ -3042,7 +3042,7 @@ Proof.
   exact results.
 Qed.
 
-Theorem constructor_tags_equal_from_case (injective : Property1 Σ) (hNorm : DeepNormalizationIn Σ)
+Theorem constructor_tags_equal_from_case (injective : DeepTypeCtorInjStatement Σ) (hNorm : DeepNormalizationIn Σ)
     {Γ ci p k k' u u' args args' brs oldT md id U} :
   declared_inductive Σ ci.(ci_ind) md id -> id.(ind_relevance) = Relevant ->
   typing Σ Γ (tCase ci p (tConstruct ci.(ci_ind) k u args) brs) oldT ->
@@ -3069,7 +3069,7 @@ Proof.
   dependent destruction agreement. now eapply deep_whne_not_sort.
 Qed.
 
-Theorem constructor_neutral_distinct_from_case (injective : Property1 Σ) (hNorm : DeepNormalizationIn Σ)
+Theorem constructor_neutral_distinct_from_case (injective : DeepTypeCtorInjStatement Σ) (hNorm : DeepNormalizationIn Σ)
     {Γ ci p k u args brs oldT md id U neutral} :
   declared_inductive Σ ci.(ci_ind) md id -> id.(ind_relevance) = Relevant ->
   typing Σ Γ (tCase ci p (tConstruct ci.(ci_ind) k u args) brs) oldT ->
@@ -3113,7 +3113,7 @@ Qed.
 
 (** The declared conclusion exposes constructor parameters through type
     injectivity, independently of field comparison or elimination. *)
-Theorem constructor_parameters_convert (injective : Property1 Σ) (hNorm : DeepNormalizationIn Σ)
+Theorem constructor_parameters_convert (injective : DeepTypeCtorInjStatement Σ) (hNorm : DeepNormalizationIn Σ)
     {Γ ind ctor ctor' md id cd cd' u u' args args' U} :
   declared_constructor Σ (ind, ctor) md id cd ->
   declared_constructor Σ (ind, ctor') md id cd' ->
@@ -3153,7 +3153,7 @@ Proof.
   rw -count firstn_all. reflexivity.
 Qed.
 
-Theorem constructor_parameter_only_arguments_convert (injective : Property1 Σ) (hNorm : DeepNormalizationIn Σ)
+Theorem constructor_parameter_only_arguments_convert (injective : DeepTypeCtorInjStatement Σ) (hNorm : DeepNormalizationIn Σ)
     {Γ ind ctor ctor' md id cd cd' u u' args args' U} :
   declared_constructor Σ (ind, ctor) md id cd -> cd.(cstr_args) = [] ->
   declared_constructor Σ (ind, ctor') md id cd' -> cd'.(cstr_args) = [] ->
@@ -3170,7 +3170,7 @@ Qed.
 
 (** Constructor tags and neutral no-confusion obtained from declaration-only
     observers, including families with nonempty parameter spines. *)
-Theorem parameterized_constructor_tags_equal_with_lets (injective : Property1 Σ) (hNorm : DeepNormalizationIn Σ)
+Theorem parameterized_constructor_tags_equal_with_lets (injective : DeepTypeCtorInjStatement Σ) (hNorm : DeepNormalizationIn Σ)
     {Γ ind k k' md id cd u u' args args' U} :
   declared_constructor Σ (ind, k) md id cd -> id.(ind_relevance) = Relevant ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
@@ -3194,7 +3194,7 @@ Proof.
     (proj1 declared) relevant observer allowed converted).
 Qed.
 
-Theorem parameterized_constructor_tags_equal (injective : Property1 Σ) (hNorm : DeepNormalizationIn Σ)
+Theorem parameterized_constructor_tags_equal (injective : DeepTypeCtorInjStatement Σ) (hNorm : DeepNormalizationIn Σ)
     {Γ ind k k' md id cd u u' args args' U} :
   declared_constructor Σ (ind, k) md id cd -> id.(ind_relevance) = Relevant ->
   assumption_context id.(ind_indices) ->
@@ -3221,7 +3221,7 @@ Proof.
     (proj1 declared) relevant observer allowed converted).
 Qed.
 
-Theorem parameterized_constructor_neutral_distinct_with_lets (injective : Property1 Σ) (hNorm : DeepNormalizationIn Σ)
+Theorem parameterized_constructor_neutral_distinct_with_lets (injective : DeepTypeCtorInjStatement Σ) (hNorm : DeepNormalizationIn Σ)
     {Γ ind k md id cd u args neutral U} :
   declared_constructor Σ (ind, k) md id cd -> id.(ind_relevance) = Relevant ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
@@ -3245,7 +3245,7 @@ Proof.
     (proj1 declared) relevant observer allowed converted stuck).
 Qed.
 
-Theorem parameterized_constructor_neutral_distinct (injective : Property1 Σ) (hNorm : DeepNormalizationIn Σ)
+Theorem parameterized_constructor_neutral_distinct (injective : DeepTypeCtorInjStatement Σ) (hNorm : DeepNormalizationIn Σ)
     {Γ ind k md id cd u args neutral U} :
   declared_constructor Σ (ind, k) md id cd -> id.(ind_relevance) = Relevant ->
   assumption_context id.(ind_indices) ->
@@ -3274,7 +3274,7 @@ Qed.
 
 (** Constructor tag injectivity for indexed families with assumption-only
     fields and indices. The observer metadata is generated from declarations. *)
-Theorem indexed_constructor_tags_equal (injective : Property1 Σ) (hNorm : DeepNormalizationIn Σ)
+Theorem indexed_constructor_tags_equal (injective : DeepTypeCtorInjStatement Σ) (hNorm : DeepNormalizationIn Σ)
     {Γ ind k k' md id cd u u' args args' U} :
   declared_constructor Σ (ind, k) md id cd -> id.(ind_relevance) = Relevant ->
   md.(ind_params) = [] -> assumption_context id.(ind_indices) ->
@@ -3290,7 +3290,7 @@ Proof.
     indices fields finite noEta allowed converted).
 Qed.
 
-Theorem indexed_constructor_neutral_distinct (injective : Property1 Σ) (hNorm : DeepNormalizationIn Σ)
+Theorem indexed_constructor_neutral_distinct (injective : DeepTypeCtorInjStatement Σ) (hNorm : DeepNormalizationIn Σ)
     {Γ ind k md id cd u args neutral U} :
   declared_constructor Σ (ind, k) md id cd -> id.(ind_relevance) = Relevant ->
   md.(ind_params) = [] -> assumption_context id.(ind_indices) ->

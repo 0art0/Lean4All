@@ -403,7 +403,7 @@ Qed.
     unrestricted target form. Constructor agreement recovers the target
     head; the argument comparisons use the smaller-form hypothesis. *)
 Theorem type_ind_declarative_comparison_step
-    (injective : Property1 Σ) {k Γ Δ A B i u nargs m S S' R} :
+    (injective : DeepTypeCtorInjStatement Σ) {k Γ Δ A B i u nargs m S S' R} :
   term_comparison_below Σ k -> normal_ctx_bridge Σ Γ Δ ->
   deep_type Σ Γ A (nfInd i (normal_instance u) nargs) S ->
   deep_type Σ Δ B m S' ->
@@ -446,7 +446,7 @@ Proof.
 Qed.
 
 Theorem type_product_declarative_comparison_step
-    (normalizes : DeepNormalizationIn Σ) (injective : Property1 Σ)
+    (normalizes : DeepNormalizationIn Σ) (injective : DeepTypeCtorInjStatement Σ)
     {k Γ Δ A B r sa sb nA nB m S S' R} :
   type_comparison_below Σ k -> el_comparison_below Σ k ->
   normal_ctx_bridge Σ Γ Δ ->
@@ -523,7 +523,7 @@ Qed.
     inside the proof form and therefore strictly smaller. The target form
     and both assigned types are unrestricted. *)
 Theorem proof_declarative_comparison_step
-    (normalizes : DeepNormalizationIn Σ) (injective : Property1 Σ)
+    (normalizes : DeepNormalizationIn Σ) (injective : DeepTypeCtorInjStatement Σ)
     {k Γ Δ t u A B n m nA mA s s' T} :
   type_comparison_below Σ k -> normal_ctx_bridge Σ Γ Δ ->
   Sort.is_sprop s = true ->
@@ -595,7 +595,7 @@ Qed.
 (** Function forms compare domains, codomains, and eta-expanded bodies.
     Both body certificates remain in their own converted binder contexts. *)
 Theorem lambda_whnf_declarative_comparison_step
-    (normalizes : DeepNormalizationIn Σ) (injective : Property1 Σ)
+    (normalizes : DeepNormalizationIn Σ) (injective : DeepTypeCtorInjStatement Σ)
     {k Γ Δ f g TL TR nTL nTR S S' r r' sa sb sa' sb' nD nC nf mD mC mf T} :
   type_comparison_below Σ k -> term_comparison_below Σ k ->
   el_comparison_below Σ k ->
@@ -734,7 +734,7 @@ Qed.
 (** A function form on the left recovers a function form on the right by
     type injectivity. No shape restriction is imposed on the target. *)
 Theorem lambda_declarative_comparison_step
-    (normalizes : DeepNormalizationIn Σ) (injective : Property1 Σ)
+    (normalizes : DeepNormalizationIn Σ) (injective : DeepTypeCtorInjStatement Σ)
     {k Γ Δ f g A B nA mA S S' r sa sb nD nC nf m T} :
   type_comparison_below Σ k -> term_comparison_below Σ k ->
   el_comparison_below Σ k ->
@@ -858,7 +858,7 @@ Qed.
     and chain related to the right side after lowering, so the lift erasing
     comparison applies and is strict at the agreeing sorts. *)
 Theorem type_up_declarative_comparison_step
-    (normalizes : DeepNormalizationIn Σ) (injective : Property1 Σ)
+    (normalizes : DeepNormalizationIn Σ) (injective : DeepTypeCtorInjStatement Σ)
     {k Γ Δ A B s0 s1 n' m s s' R} :
   el_comparison_below Σ k -> normal_ctx_bridge Σ Γ Δ ->
   deep_type Σ Γ A (nfUp s0 s1 n') s -> deep_type Σ Δ B m s' ->
@@ -891,7 +891,7 @@ Qed.
     The sort, product, saturated inductive, and stuck lift cases then use
     their own steps. *)
 Theorem canonical_type_term_comparison_step
-    (normalizes : DeepNormalizationIn Σ) (injective : Property1 Σ)
+    (normalizes : DeepNormalizationIn Σ) (injective : DeepTypeCtorInjStatement Σ)
     {k Γ Δ t u A B n m nA mA s s' T} :
   type_comparison_below Σ k -> term_comparison_below Σ k ->
   el_comparison_below Σ k ->
@@ -969,7 +969,7 @@ Qed.
     are strict children of the constructor form. No record-value comparison
     is required to compare one of those children. *)
 Theorem record_normal_forms_declarative_comparison_step
-    (normalizes : DeepNormalizationIn Σ) (injective : Property1 Σ)
+    (normalizes : DeepNormalizationIn Σ) (injective : DeepTypeCtorInjStatement Σ)
     {bound Γ Δ t w ind u v nargs margs md id cd A B nA mA s s' T} :
   term_comparison_below Σ bound -> normal_ctx_bridge Σ Γ Δ ->
   declared_constructor Σ (ind, 0) md id cd -> eta_record id = true ->
@@ -1072,7 +1072,7 @@ Qed.
 (** Type injectivity recovers the record eta form on an unrestricted target.
     Field comparison then uses only strict children of the supplied form. *)
 Theorem record_declarative_comparison_step
-    (normalizes : DeepNormalizationIn Σ) (injective : Property1 Σ)
+    (normalizes : DeepNormalizationIn Σ) (injective : DeepTypeCtorInjStatement Σ)
     {bound Γ Δ t w ind u nargs m md id cd A B nA mA S S' T} :
   term_comparison_below Σ bound -> normal_ctx_bridge Σ Γ Δ ->
   declared_constructor Σ (ind, 0) md id cd -> eta_record id = true ->
@@ -1134,7 +1134,7 @@ Qed.
 (** For non-record constructors, the argument certificates use the declared
     telescope. Its two instantiations need not have equal annotations. *)
 Theorem construct_nonrecord_field_comparison_step
-    (normalizes : DeepNormalizationIn Σ) (injective : Property1 Σ)
+    (normalizes : DeepNormalizationIn Σ) (injective : DeepTypeCtorInjStatement Σ)
     {bound Γ Δ i ctor u u' args args' md id cd n m A B nA mA s s' T} :
   term_comparison_below Σ bound -> normal_ctx_bridge Σ Γ Δ ->
   declared_constructor Σ (i, ctor) md id cd -> eta_record id = false ->
@@ -1172,7 +1172,7 @@ Proof.
 Qed.
 
 Theorem construct_nonrecord_declarative_comparison_step
-    (normalizes : DeepNormalizationIn Σ) (injective : Property1 Σ)
+    (normalizes : DeepNormalizationIn Σ) (injective : DeepTypeCtorInjStatement Σ)
     {bound Γ Δ i ctor u u' args args' md id cd n m A B nA mA s s' T} :
   term_comparison_below Σ bound -> normal_ctx_bridge Σ Γ Δ ->
   declared_constructor Σ (i, ctor) md id cd -> eta_record id = false ->
@@ -1197,7 +1197,7 @@ Qed.
     constructor comparison step. Argument conversion along the declared
     telescope remains an explicit premise. *)
 Theorem construct_nonrecord_case_comparison_step
-    (normalizes : DeepNormalizationIn Σ) (injective : Property1 Σ)
+    (normalizes : DeepNormalizationIn Σ) (injective : DeepTypeCtorInjStatement Σ)
     {bound Γ Δ i ctor ctor' u u' args args' md id cd n m A B nA mA s s' T
       ci p brs oldT} :
   term_comparison_below Σ bound -> normal_ctx_bridge Σ Γ Δ ->
@@ -1230,7 +1230,7 @@ Qed.
 (** Both tags and field conversions are recovered by generated observers
     from the declarations and constructor conversion. *)
 Theorem indexed_construct_nonrecord_declarative_comparison_step
-    (normalizes : DeepNormalizationIn Σ) (injective : Property1 Σ)
+    (normalizes : DeepNormalizationIn Σ) (injective : DeepTypeCtorInjStatement Σ)
     {bound Γ Δ i ctor ctor' u u' args args' md id cd n m A B nA mA s s' T} :
   term_comparison_below Σ bound -> normal_ctx_bridge Σ Γ Δ ->
   declared_constructor Σ (i, ctor) md id cd -> eta_record id = false ->
@@ -1327,7 +1327,7 @@ Proof.
 Qed.
 
 Lemma inductive_typed_term_canonical_type_no_confusion
-    (normalizes : DeepNormalizationIn Σ) (typeInjective : Property1 Σ)
+    (normalizes : DeepNormalizationIn Σ) (typeInjective : DeepTypeCtorInjStatement Σ)
     {Γ Δ t u i v args m B mA s' T} :
   normal_ctx_bridge Σ Γ Δ ->
   typing Σ Γ t (tInd i v args) ->
@@ -1357,7 +1357,7 @@ Qed.
     product, or inductive type inhabits a universe. Type injectivity keeps
     these forms separate through arbitrary conversion and context changes. *)
 Theorem cofix_canonical_type_normal_forms_no_confusion
-    (normalizes : DeepNormalizationIn Σ) (typeInjective : Property1 Σ)
+    (normalizes : DeepNormalizationIn Σ) (typeInjective : DeepTypeCtorInjStatement Σ)
     {Γ Δ t u idx nds nargs m A B nA mA s s' T} :
   normal_ctx_bridge Σ Γ Δ ->
   deep_normal Σ Γ t (nfCoFix idx nds nargs) A nA s ->
@@ -1383,7 +1383,7 @@ Qed.
 (** The same exclusion covers constructor forms, including eta-expanded
     records. It does not require constructor-tag or field injectivity. *)
 Theorem constructor_canonical_type_normal_forms_no_confusion
-    (normalizes : DeepNormalizationIn Σ) (typeInjective : Property1 Σ)
+    (normalizes : DeepNormalizationIn Σ) (typeInjective : DeepTypeCtorInjStatement Σ)
     {Γ Δ t u i ctor v args m A B nA mA s s' T} :
   normal_ctx_bridge Σ Γ Δ ->
   deep_normal Σ Γ t (nfConstruct i ctor v args) A nA s ->
@@ -1459,7 +1459,7 @@ Qed.
 
 (** At a positive type, a cofixpoint spine retains its opaque head during
     normalization: function eta, record eta, and proof erasure are excluded. *)
-Lemma positive_cofix_whnf_form (normalizes : DeepNormalizationIn Σ) (injective : Property1 Σ)
+Lemma positive_cofix_whnf_form (normalizes : DeepNormalizationIn Σ) (injective : DeepTypeCtorInjStatement Σ)
     {Γ defs idx args n A nA s T} :
   declarative_positive_type Σ Γ T ->
   typing Σ Γ (mkApps (tCoFix defs idx) args) T ->
@@ -1491,7 +1491,7 @@ Proof.
 Qed.
 
 Lemma positive_cofix_normal_form
-    (normalizes : DeepNormalizationIn Σ) (injective : Property1 Σ)
+    (normalizes : DeepNormalizationIn Σ) (injective : DeepTypeCtorInjStatement Σ)
     {Γ defs idx args n A nA s T} :
   declarative_positive_type Σ Γ T ->
   typing Σ Γ (mkApps (tCoFix defs idx) args) T ->
@@ -1510,7 +1510,7 @@ Qed.
 (** Cofixpoint block types, bodies, and application annotations may all
     differ by conversion. Both walks use only smaller child forms. *)
 Theorem cofix_declarative_comparison_step
-    (normalizes : DeepNormalizationIn Σ) (injective : Property1 Σ)
+    (normalizes : DeepNormalizationIn Σ) (injective : DeepTypeCtorInjStatement Σ)
     {bound Γ Δ defs defs' idx args args' nds mds nargs margs A B nA mA s s'} :
   type_comparison_below Σ bound -> el_comparison_below Σ bound ->
   term_comparison_below Σ bound ->
@@ -1551,7 +1551,7 @@ Qed.
 (** Cofixpoint comparison with an arbitrary target form. Source agreement
     supplies the selected index, recursive block, and application spine. *)
 Theorem cofix_comparison_from_agreement
-    (normalizes : DeepNormalizationIn Σ) (injective : Property1 Σ)
+    (normalizes : DeepNormalizationIn Σ) (injective : DeepTypeCtorInjStatement Σ)
     {bound Γ defs idx args u nds nargs m A B nA mA s s' T} :
   type_comparison_below Σ bound -> el_comparison_below Σ bound ->
   term_comparison_below Σ bound ->
@@ -1579,7 +1579,7 @@ Qed.
 (** The cofixpoint branch of the extended declarative injectivity
     hypothesis closes comparison once the smaller forms are comparable. *)
 Theorem cofix_comparison_from_injectivity
-    (normalizes : DeepNormalizationIn Σ) (typeInjective : Property1 Σ)
+    (normalizes : DeepNormalizationIn Σ) (typeInjective : DeepTypeCtorInjStatement Σ)
     (headInjective : DeclarativeNeutralInjectivity Σ)
     {bound Γ defs idx args u nds nargs m A B nA mA s s' T} :
   type_comparison_below Σ bound -> el_comparison_below Σ bound ->
@@ -1647,7 +1647,7 @@ Qed.
 (** Generated indexed discriminators distinguish constructor tags after
     reduction, including across converted ambient contexts. *)
 Theorem indexed_constructor_normal_form_tags_equal
-    (normalizes : DeepNormalizationIn Σ) (injective : Property1 Σ)
+    (normalizes : DeepNormalizationIn Σ) (injective : DeepTypeCtorInjStatement Σ)
     {Γ Δ t v i k k' u u' nargs margs md id cd cd' A B nA mA s s' T} :
   normal_ctx_bridge Σ Γ Δ ->
   declared_constructor Σ (i, k) md id cd ->
@@ -1679,7 +1679,7 @@ Qed.
     indexed constructor forms. The declaration supplies tags and field
     conversions; the induction hypothesis compares only smaller field forms. *)
 Theorem indexed_constructor_normal_forms_comparison_step
-    (normalizes : DeepNormalizationIn Σ) (injective : Property1 Σ)
+    (normalizes : DeepNormalizationIn Σ) (injective : DeepTypeCtorInjStatement Σ)
     {bound Γ Δ t v i k k' u u' nargs margs md id cd cd' A B nA mA s s' T} :
   term_comparison_below Σ bound -> normal_ctx_bridge Σ Γ Δ ->
   declared_constructor Σ (i, k) md id cd ->
@@ -1726,7 +1726,7 @@ Qed.
 (** The generated case exposes all fields to one neutral handler. Source
     injectivity then compares fields without any normal-form comparison. *)
 Theorem constructor_spine_observer_fields_convert
-    (normalizes : DeepNormalizationIn Σ) (injective : Property1 Σ) (headInjective : DeclarativeNeutralInjectivity Σ)
+    (normalizes : DeepNormalizationIn Σ) (injective : DeepTypeCtorInjStatement Σ) (headInjective : DeclarativeNeutralInjectivity Σ)
     {Γ ind ctor md id cd u u' pars indices args args' handler U} :
   declared_constructor Σ (ind, ctor) md id cd -> id.(ind_relevance) = Relevant ->
   consistent_instance_ext Σ md.(ind_universes) u ->
@@ -1809,7 +1809,7 @@ Qed.
 (** Field injectivity at any positive observer result type, including a
     neutral proposition when only Prop elimination is available. *)
 Theorem constant_spine_observer_fields_convert_with_lets
-    (normalizes : DeepNormalizationIn Σ) (injective : Property1 Σ) (headInjective : DeclarativeNeutralInjectivity Σ)
+    (normalizes : DeepNormalizationIn Σ) (injective : DeepTypeCtorInjStatement Σ) (headInjective : DeclarativeNeutralInjectivity Σ)
     {Γ ind ctor md id cd u u' pars indices args args' X sx handler fallback U} :
   declared_constructor Σ (ind, ctor) md id cd -> id.(ind_relevance) = Relevant ->
   consistent_instance_ext Σ md.(ind_universes) u ->
@@ -1886,7 +1886,7 @@ Proof.
 Qed.
 
 Theorem prop_spine_observer_fields_convert_with_lets
-    (normalizes : DeepNormalizationIn Σ) (injective : Property1 Σ) (headInjective : DeclarativeNeutralInjectivity Σ)
+    (normalizes : DeepNormalizationIn Σ) (injective : DeepTypeCtorInjStatement Σ) (headInjective : DeclarativeNeutralInjectivity Σ)
     {Γ ind ctor md id cd u u' pars indices args args' X handler fallback U} :
   declared_constructor Σ (ind, ctor) md id cd -> id.(ind_relevance) = Relevant ->
   consistent_instance_ext Σ md.(ind_universes) u ->
@@ -1963,7 +1963,7 @@ Qed.
     Substituting that inhabitant removes the auxiliary context from the field
     conversions supplied by declarative neutral injectivity. *)
 Theorem constructor_spine_observer_fields_convert_with_lets
-    (normalizes : DeepNormalizationIn Σ) (injective : Property1 Σ) (headInjective : DeclarativeNeutralInjectivity Σ)
+    (normalizes : DeepNormalizationIn Σ) (injective : DeepTypeCtorInjStatement Σ) (headInjective : DeclarativeNeutralInjectivity Σ)
     {Γ ind ctor md id cd u u' pars indices args args' handler U} :
   declared_constructor Σ (ind, ctor) md id cd -> id.(ind_relevance) = Relevant ->
   consistent_instance_ext Σ md.(ind_universes) u ->
@@ -1994,7 +1994,7 @@ Proof.
 Qed.
 
 Theorem parameterized_constructor_arguments_convert_with_lets
-    (normalizes : DeepNormalizationIn Σ) (injective : Property1 Σ) (headInjective : DeclarativeNeutralInjectivity Σ)
+    (normalizes : DeepNormalizationIn Σ) (injective : DeepTypeCtorInjStatement Σ) (headInjective : DeclarativeNeutralInjectivity Σ)
     {Γ ind ctor md id cd u u' args args' U} :
   declared_constructor Σ (ind, ctor) md id cd -> id.(ind_relevance) = Relevant ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
@@ -2075,7 +2075,7 @@ Proof.
 Qed.
 
 Theorem parameterized_constructor_arguments_convert
-    (normalizes : DeepNormalizationIn Σ) (injective : Property1 Σ) (headInjective : DeclarativeNeutralInjectivity Σ)
+    (normalizes : DeepNormalizationIn Σ) (injective : DeepTypeCtorInjStatement Σ) (headInjective : DeclarativeNeutralInjectivity Σ)
     {Γ ind ctor md id cd u u' args args' U} :
   declared_constructor Σ (ind, ctor) md id cd -> id.(ind_relevance) = Relevant ->
   assumption_context id.(ind_indices) ->
@@ -2094,7 +2094,7 @@ Qed.
 
 
 Theorem parameterized_constructor_arguments_convert_at_prop_variable_with_lets
-    (normalizes : DeepNormalizationIn Σ) (injective : Property1 Σ) (headInjective : DeclarativeNeutralInjectivity Σ)
+    (normalizes : DeepNormalizationIn Σ) (injective : DeepTypeCtorInjStatement Σ) (headInjective : DeclarativeNeutralInjectivity Σ)
     {Γ ind ctor md id cd u u' args args' U proposition fallback} :
   declared_constructor Σ (ind, ctor) md id cd -> id.(ind_relevance) = Relevant ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
@@ -2192,7 +2192,7 @@ Qed.
 (** Restricted elimination observes fields in Prop. Fresh variables keep the
     result proposition neutral; an inhabited proposition removes them again. *)
 Theorem parameterized_constructor_arguments_convert_prop_with_lets
-    (normalizes : DeepNormalizationIn Σ) (injective : Property1 Σ) (headInjective : DeclarativeNeutralInjectivity Σ)
+    (normalizes : DeepNormalizationIn Σ) (injective : DeepTypeCtorInjStatement Σ) (headInjective : DeclarativeNeutralInjectivity Σ)
     {Γ ind ctor md id cd u u' args args' U P p} :
   declared_constructor Σ (ind, ctor) md id cd -> id.(ind_relevance) = Relevant ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
@@ -2228,7 +2228,7 @@ Proof.
 Qed.
 
 Theorem prop_constructor_arguments_convert_with_lets
-    (normalizes : DeepNormalizationIn Σ) (injective : Property1 Σ) (headInjective : DeclarativeNeutralInjectivity Σ)
+    (normalizes : DeepNormalizationIn Σ) (injective : DeepTypeCtorInjStatement Σ) (headInjective : DeclarativeNeutralInjectivity Σ)
     {Γ ind ctor md id cd u u' args args' U} :
   declared_constructor Σ (ind, ctor) md id cd -> id.(ind_relevance) = Relevant ->
   id.(ind_sort) = sProp ->
@@ -2253,7 +2253,7 @@ Proof.
 Qed.
 
 Theorem parameterized_construct_nonrecord_declarative_comparison_step
-    (normalizes : DeepNormalizationIn Σ) (injective : Property1 Σ) (headInjective : DeclarativeNeutralInjectivity Σ)
+    (normalizes : DeepNormalizationIn Σ) (injective : DeepTypeCtorInjStatement Σ) (headInjective : DeclarativeNeutralInjectivity Σ)
     {bound Γ Δ i ctor ctor' u u' args args' md id cd n m A B nA mA s s' T} :
   term_comparison_below Σ bound -> normal_ctx_bridge Σ Γ Δ ->
   declared_constructor Σ (i, ctor) md id cd -> eta_record id = false ->
@@ -2285,7 +2285,7 @@ Proof.
 Qed.
 
 Theorem parameterized_constructor_normal_forms_comparison_step_with_lets
-    (normalizes : DeepNormalizationIn Σ) (injective : Property1 Σ) (headInjective : DeclarativeNeutralInjectivity Σ)
+    (normalizes : DeepNormalizationIn Σ) (injective : DeepTypeCtorInjStatement Σ) (headInjective : DeclarativeNeutralInjectivity Σ)
     {bound Γ Δ t v i k k' u u' nargs margs md id cd cd' A B nA mA s s' T} :
   term_comparison_below Σ bound -> normal_ctx_bridge Σ Γ Δ ->
   declared_constructor Σ (i, k) md id cd ->
@@ -2322,7 +2322,7 @@ Proof.
 Qed.
 
 Theorem parameterized_constructor_normal_forms_comparison_step
-    (normalizes : DeepNormalizationIn Σ) (injective : Property1 Σ) (headInjective : DeclarativeNeutralInjectivity Σ)
+    (normalizes : DeepNormalizationIn Σ) (injective : DeepTypeCtorInjStatement Σ) (headInjective : DeclarativeNeutralInjectivity Σ)
     {bound Γ Δ t v i k k' u u' nargs margs md id cd cd' A B nA mA s s' T} :
   term_comparison_below Σ bound -> normal_ctx_bridge Σ Γ Δ ->
   declared_constructor Σ (i, k) md id cd ->
@@ -2364,7 +2364,7 @@ Qed.
 (** Constructors with parameters but no fields compare by type injectivity
     and the recursive comparison of their parameter forms. *)
 Theorem parameter_only_constructor_normal_forms_comparison_step
-    (normalizes : DeepNormalizationIn Σ) (injective : Property1 Σ)
+    (normalizes : DeepNormalizationIn Σ) (injective : DeepTypeCtorInjStatement Σ)
     {bound Γ Δ t v i k k' u u' nargs margs md id cd cd' A B nA mA s s' T} :
   term_comparison_below Σ bound -> normal_ctx_bridge Σ Γ Δ ->
   declared_constructor Σ (i, k) md id cd -> cd.(cstr_args) = [] ->
@@ -2405,7 +2405,7 @@ Qed.
 (** For nullary indexed families the discriminator completes comparison
     of arbitrary source terms; there are no field comparisons to recurse on. *)
 Theorem indexed_nullary_constructor_normal_forms_comparison
-    (normalizes : DeepNormalizationIn Σ) (injective : Property1 Σ)
+    (normalizes : DeepNormalizationIn Σ) (injective : DeepTypeCtorInjStatement Σ)
     {Γ Δ t v i k k' u u' nargs margs md id cd cd' A B nA mA s s' T} :
   normal_ctx_bridge Σ Γ Δ ->
   declared_constructor Σ (i, k) md id cd ->
@@ -2459,7 +2459,7 @@ Qed.
 (** A constructor form cannot coincide with a neutral form when its indexed
     family admits the generated discriminator. *)
 Theorem parameterized_constructor_neutral_normal_forms_no_confusion
-    (normalizes : DeepNormalizationIn Σ) (injective : Property1 Σ)
+    (normalizes : DeepNormalizationIn Σ) (injective : DeepTypeCtorInjStatement Σ)
     {Γ t v i k u nargs m md id cd A B nA mA s s' T} :
   declared_constructor Σ (i, k) md id cd ->
   id.(ind_relevance) = Relevant ->
@@ -2490,7 +2490,7 @@ Qed.
 (** A constructor form cannot coincide with a neutral form when its indexed
     family admits the generated discriminator. *)
 Theorem indexed_constructor_neutral_normal_forms_no_confusion
-    (normalizes : DeepNormalizationIn Σ) (injective : Property1 Σ)
+    (normalizes : DeepNormalizationIn Σ) (injective : DeepTypeCtorInjStatement Σ)
     {Γ t v i k u nargs m md id cd A B nA mA s s' T} :
   declared_constructor Σ (i, k) md id cd ->
   id.(ind_relevance) = Relevant ->
@@ -2512,7 +2512,7 @@ Qed.
 (** Finite constructor families exclude cofixpoint normal forms, without
     a case observer or an elimination-sort restriction. *)
 Theorem finite_constructor_cofix_normal_forms_no_confusion
-    (normalizes : DeepNormalizationIn Σ) (injective : Property1 Σ)
+    (normalizes : DeepNormalizationIn Σ) (injective : DeepTypeCtorInjStatement Σ)
     {Γ Δ t v i k u nargs idx nds margs md id cd A B nA mA s s' T} :
   normal_ctx_bridge Σ Γ Δ ->
   declared_constructor Σ (i, k) md id cd ->
@@ -2631,7 +2631,7 @@ Proof.
   all: first [exact cert2|exact cert3'|exact (source_typing_of_reduct reduction hT)].
 Qed.
 Theorem cofix_lambda_normal_forms_no_confusion
-    (normalizes : DeepNormalizationIn Σ) (typeInjective : Property1 Σ)
+    (normalizes : DeepNormalizationIn Σ) (typeInjective : DeepTypeCtorInjStatement Σ)
     {Γ Δ t u idx nds nargs r sa sb nD nC nf A B nA mA s s' T} :
   normal_ctx_bridge Σ Γ Δ ->
   deep_normal Σ Γ t (nfCoFix idx nds nargs) A nA s ->
@@ -2674,7 +2674,7 @@ Qed.
     Relevance is recovered from the certificates and transported through
     the ambient context bridge and the root conversion. *)
 Theorem cofix_proof_normal_forms_no_confusion
-    (normalizes : DeepNormalizationIn Σ) (typeInjective : Property1 Σ)
+    (normalizes : DeepNormalizationIn Σ) (typeInjective : DeepTypeCtorInjStatement Σ)
     {Γ Δ t u idx nds nargs p A B nA mA s s' T} :
   normal_ctx_bridge Σ Γ Δ ->
   deep_normal Σ Γ t (nfCoFix idx nds nargs) A nA s ->
@@ -2990,7 +2990,7 @@ Proof.
 Qed.
 
 Theorem branches_declarative_comparison_step
-    (normalizes : DeepNormalizationIn Σ) (injective : Property1 Σ)
+    (normalizes : DeepNormalizationIn Σ) (injective : DeepTypeCtorInjStatement Σ)
     {bound Γ Δ ci md id p p' ctors brs brs' n m k} :
   type_comparison_below Σ bound -> term_comparison_below Σ bound ->
   el_comparison_below Σ bound ->
@@ -3217,7 +3217,7 @@ Proof.
 Qed.
 
 Theorem branches_cumul_comparison_step
-    (normalizes : DeepNormalizationIn Σ) (injective : Property1 Σ)
+    (normalizes : DeepNormalizationIn Σ) (injective : DeepTypeCtorInjStatement Σ)
     {bound Γ Δ ci md id p p' ps ps' brs brs' typs n m} :
   type_comparison_below Σ bound -> term_comparison_below Σ bound ->
   el_comparison_below Σ bound ->
@@ -3426,7 +3426,7 @@ Qed.
 (** Relevant cases compare different predicate instances, parameters,
     returns, and branch bodies. All component forms are unrestricted. *)
 Theorem neutral_case_relevant_declarative_comparison_step
-    (normalizes : DeepNormalizationIn Σ) (injective : Property1 Σ)
+    (normalizes : DeepNormalizationIn Σ) (injective : DeepTypeCtorInjStatement Σ)
     {bound Γ Δ ci p c brs u n m A B s s' md id} :
   type_comparison_below Σ bound -> term_comparison_below Σ bound ->
   el_comparison_below Σ bound ->
@@ -3510,7 +3510,7 @@ Qed.
 (** Empty SProp elimination compares its retained predicate annotations and
     the proposition forms of its erased scrutinees across converted contexts. *)
 Theorem neutral_case_empty_declarative_comparison_step
-    (normalizes : DeepNormalizationIn Σ) (injective : Property1 Σ)
+    (normalizes : DeepNormalizationIn Σ) (injective : DeepTypeCtorInjStatement Σ)
     {bound Γ Δ ci p c u n m A B s s' md id} :
   type_comparison_below Σ bound -> term_comparison_below Σ bound ->
   el_comparison_below Σ bound ->
@@ -3637,7 +3637,7 @@ Qed.
 
 (** The test sort of an irrelevant case agrees with its predicate sort. *)
 Lemma irrelevant_case_sort_eqb
-    (normalizes : DeepNormalizationIn Σ) (injective : Property1 Σ)
+    (normalizes : DeepNormalizationIn Σ) (injective : DeepTypeCtorInjStatement Σ)
     {Γ ci p c brs} (d : irrelevant_case_data Σ Γ ci p c brs) :
   normal_sort_eqb Σ d.(ic_sort) p.(psort) = true.
 Proof.
@@ -3661,7 +3661,7 @@ Qed.
     type forms. Case conversion gives the lifted result-type conversion;
     branch-body conversion gives the branch result-type conversion. *)
 Theorem irrelevant_case_guard_declarative_comparison_step
-    (normalizes : DeepNormalizationIn Σ) (injective : Property1 Σ)
+    (normalizes : DeepNormalizationIn Σ) (injective : DeepTypeCtorInjStatement Σ)
     {bound Γ Δ ci p p' c c' brs brs' nl nr ml mr}
     (d : irrelevant_case_data Σ Γ ci p c brs)
     (d' : irrelevant_case_data Σ Δ ci p' c' brs') :
@@ -3785,7 +3785,7 @@ Qed.
 (** Nonempty SProp cases compare all retained annotations, their erased
     scrutinees, and both guard type forms across convertible contexts. *)
 Theorem neutral_case_irrel_declarative_comparison_step
-    (normalizes : DeepNormalizationIn Σ) (injective : Property1 Σ)
+    (normalizes : DeepNormalizationIn Σ) (injective : DeepTypeCtorInjStatement Σ)
     {bound Γ Δ ci p c brs u n m A B s s' md id} :
   type_comparison_below Σ bound -> term_comparison_below Σ bound ->
   el_comparison_below Σ bound ->
@@ -3930,7 +3930,7 @@ Qed.
 
 (** All case forms share the same smaller-child comparison interface. *)
 Theorem neutral_case_declarative_comparison_step
-    (normalizes : DeepNormalizationIn Σ) (injective : Property1 Σ)
+    (normalizes : DeepNormalizationIn Σ) (injective : DeepTypeCtorInjStatement Σ)
     {bound Γ Δ ci p c brs u n m A B s s' md id} :
   type_comparison_below Σ bound -> term_comparison_below Σ bound ->
   el_comparison_below Σ bound ->

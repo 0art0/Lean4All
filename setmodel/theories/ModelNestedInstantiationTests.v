@@ -14,7 +14,7 @@ Import L.
 Set Default Goal Selector "!".
 Section Checked.
 Context {cf : checker_flags} (wfenv : wf ngh_env.1) (modeled : env_model ngh_env.1)
- (injectivity : Property1 ngh_env) (heads : DeclarativeNeutralInjectivity ngh_env)
+ (injectivity : DeepTypeCtorInjStatement ngh_env) (heads : DeclarativeNeutralInjectivity ngh_env)
  {normalization : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn ngh_env}.
 Example nmi_checked_box v E : satisfies v (global_ext_constraints ngh_env) ->
  sat_ctx (genv_of ngh_env.1.(declarations)) v

@@ -17,7 +17,7 @@ Import L.
 Set Default Goal Selector "!".
 Section Interpretation.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
- (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ}
+ (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ}
  (g : genv)
  (conversion_sound : forall Γ pb t u A, cumulSpec0 typing Σ Γ pb t u A -> Pcm Σ g Γ pb t u A)
  (owner marker : inductive) (u : Instance.t) (nrec : nat)
@@ -112,7 +112,7 @@ Qed.
 End Interpretation.
 Theorem nested_modeled_abstraction {cf : checker_flags} (Σ : global_env_ext)
  (wfΣ : wf Σ) (modeled : env_model Σ.1)
- (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ}
+ (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ}
  owner marker u nrec parameters Γ source target T :
  fresh_global marker.(inductive_mind) Σ.1.(declarations) ->
  abstract_nested_constructor Σ owner marker u nrec parameters Γ source target ->

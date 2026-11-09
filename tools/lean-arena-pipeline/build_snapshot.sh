@@ -9,7 +9,9 @@ ulimit -v 16777216
 ML="${METALEAN_SOURCE:-/home/rocq4lean/MetaLean}"
 export OCAMLPATH="$ML/template-rocq"
 timeout -k 10 14400 make -C "$ML/pcuic" -f Makefile.rocq -j4 || { echo "=== PCUIC FAILED"; exit 1; }
-timeout -k 10 14400 make -C "$ML/safechecker" -f Makefile.safechecker -j4 \
-  theories/TemplateIndCheck.vo theories/GuardChecker/PCUICUncheckedGuard.vo theories/TemplateConversionTwoContexts.vo \
-  theories/TemplateNestedKernel.vo theories/GuardChecker/TemplateDirectUnguardedGuard.vo
+checker_targets=$(python3 "$(dirname "$0")/../checker_layout.py" --root "$ML" --targets \
+  TemplateIndCheck PCUICUncheckedGuard TemplateConversionTwoContexts \
+  TemplateNestedKernel TemplateDirectUnguardedGuard) || exit 1
+mapfile -t checker_target_args <<< "$checker_targets"
+timeout -k 10 14400 make -C "$ML/safechecker" -f Makefile.safechecker -j4 "${checker_target_args[@]}"
 echo "Checker source closure built: $ML"

@@ -56,7 +56,7 @@ Qed.
     one's sort: the chain [typing_unique] gives collapses
     ([chain_ind_collapse]). *)
 Lemma typing_ind_types_comparison {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
-    (wfΣ : wf Σ) (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ) (hInj : Property1 Σ)
+    (wfΣ : wf Σ) (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ)
     {Γ t i u l i' u' l' s} :
   typing Σ Γ t (tInd i u l) -> typing Σ Γ t (tInd i' u' l') ->
   typing Σ Γ (tInd i u l) (tSort s) ->
@@ -188,7 +188,7 @@ Qed.
     instantiated at [tRel 0]. *)
 Lemma beta_step_comparison_injective {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ)
-    (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ) (hInj : Property1 Σ)
+    (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ)
     {Γ na sA sB A B na' sA' sB' A' B' b a T} :
   typing Σ Γ (tApp na sA sB A B (tLambda na' sA' sB' A' B' b) a) T ->
   cumulSpec0 typing Σ Γ Conv
@@ -635,7 +635,7 @@ Qed.
 
     So the equations stay in the specification, where they keep the rules'
     conversion boundary unconditional, and the general case is a THEOREM proved
-    from [Property1], which is where an injectivity argument belongs:
+    from [DeepTypeCtorInjStatement], which is where an injectivity argument belongs:
     [beta_step_comparison_injective] above,
     [proj_step_comparison_injective] and [iota_step_comparison_injective]
     below.  [cumul_zeta] has nothing of the kind to decide: a [tLetIn] node
@@ -777,12 +777,12 @@ Qed.
     node's, which is all a well-typed redex gives: the general case of
     [proj_step_comparison_sound].  The constructor's parameters are aligned with
     the node's by [cumul_Construct], whose premises are the comparisons
-    [Property1] reads off the two types the scrutinee has, and the projected
+    [DeepTypeCtorInjStatement] reads off the two types the scrutinee has, and the projected
     field sits past the parameters, so the reduct is the SAME term on both
     sides.  This is why the equation in [cumul_proj] is a normal form of the
     rule and not a restriction on which terms reduce. *)
 Theorem proj_step_comparison_injective {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
-    {Σ : global_env_ext} (wfΣ : wf Σ) (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ) (hInj : Property1 Σ)
+    {Σ : global_env_ext} (wfΣ : wf Σ) (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ)
     {Γ p u pars s args u' arg T} :
   nth_error args (p.(proj_npars) + p.(proj_arg)) = Some arg ->
   normal_form_eqb Σ (normal_instance u) (normal_instance u') = true ->
@@ -808,8 +808,8 @@ Proof.
   pose proof (annotated_typing_boundary hA) as [rA hAs].
   pose proof (annotated_typing_boundary hc) as [rI hI].
   pose proof (chain_ind_collapse wfΣ hNorm hInj hAs ch) as ccmp.
-  (* [Property1] compares the two argument lists along the declared telescope *)
-  destruct (property1_ind_injective hInj Γ p.(proj_ind) u' u
+  (* [DeepTypeCtorInjStatement] compares the two argument lists along the declared telescope *)
+  destruct (type_ctor_inj_ind_injective hInj Γ p.(proj_ind) u' u
     (List.firstn n args) pars rA rI rA hAs hI ccmp)
     as [md1 [id1 [hd1 [cu1 [cu2 [ce cw]]]]]].
   pose proof (cumul_ctx_inst_All2_retypable wfΣ cw) as ha.
@@ -852,12 +852,12 @@ Qed.
     predicate's by [cumul_Construct], and the PREDICATE's indices are aligned
     with the ones the aligned constructor node computes, by [cumul_Case]:
     [cumul_predicate] compares [pparams ++ pindices] along the declared
-    telescope, which is the walk [Property1] returns, and [iota_red] reads
+    telescope, which is the walk [DeepTypeCtorInjStatement] returns, and [iota_red] reads
     [pparams] and [puinst] but never [pindices].  Changing [pindices] alone also
     leaves the predicate context and the motive alone, so every other premise of
     the case congruence is the one the original node carries. *)
 Theorem iota_step_comparison_injective {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
-    {Σ : global_env_ext} (wfΣ : wf Σ) (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ) (hInj : Property1 Σ)
+    {Σ : global_env_ext} (wfΣ : wf Σ) (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ)
     {Γ ci k u args p brs br mdecl idecl T} :
   declared_inductive Σ ci.(ci_ind) mdecl idecl ->
   idecl.(ind_relevance) = Relevant ->
@@ -895,8 +895,8 @@ Proof.
         ++ cstr_node_indices ci.(ci_ind) mdecl cdecl u args)) by reflexivity.
   rw eC in hAs. rw eC in ch.
   pose proof (chain_ind_collapse wfΣ hNorm hInj hAs ch) as ccmp.
-  (* [Property1] compares the constructor's parameters with the predicate's *)
-  destruct (property1_ind_injective hInj Γ ci.(ci_ind) u p.(puinst)
+  (* [DeepTypeCtorInjStatement] compares the constructor's parameters with the predicate's *)
+  destruct (type_ctor_inj_ind_injective hInj Γ ci.(ci_ind) u p.(puinst)
     (List.firstn n args ++ cstr_node_indices ci.(ci_ind) mdecl cdecl u args)
     (p.(pparams) ++ p.(pindices)) rA rI rA hAs hI ccmp)
     as [md1 [id1 [hd1 [cu1 [cu2 [ce cw]]]]]].
@@ -946,7 +946,7 @@ Proof.
   (* the predicate's indices, aligned with the ones the aligned node computes *)
   set (nidx := cstr_node_indices ci.(ci_ind) mdecl cdecl p.(puinst)
     (p.(pparams) ++ List.skipn n args)).
-  destruct (property1_ind_injective hInj Γ ci.(ci_ind) p.(puinst) p.(puinst)
+  destruct (type_ctor_inj_ind_injective hInj Γ ci.(ci_ind) p.(puinst) p.(puinst)
     (p.(pparams) ++ p.(pindices)) (p.(pparams) ++ nidx) rI rB rI hI hBs ccmp2)
     as [md2 [id2 [hd2 [cu3 [cu4 [ce2 cw2]]]]]].
   assert (md2 = mdecl /\ id2 = idecl) as [-> ->].
@@ -1206,7 +1206,7 @@ Qed.
     depends on the scrutinee nothing converts a cofixpoint application with its
     unfolding, so a rule carrying the reduct's typing would really be carrying
     the statement that its redex does not exist.
-    That statement needs only [Property1]: [case_side_conditions] forbids a
+    That statement needs only [DeepTypeCtorInjStatement]: [case_side_conditions] forbids a
     CoFinite scrutinee family while [wf_cofixpoint] forces a cofixpoint's
     conclusion family to be CoFinite, and the two families are identified by
     walking the application spine with product injectivity.  No normalization is
@@ -1339,7 +1339,7 @@ Qed.
     removed by zeta first, which is why the chain's LENGTH is the measure: the
     zeta step extends the chain and drops one binder. *)
 Lemma arity_concl_prod_peel {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
-    (wfΣ : wf Σ) (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ) (hInj : Property1 Σ) {kn} n :
+    (wfΣ : wf Σ) (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ) {kn} n :
   forall Γ A' na sA sB A B r r',
   arity_concl kn n A' ->
   typing Σ Γ A' (tSort r) ->
@@ -1373,7 +1373,7 @@ Qed.
 (** The end of the walk: an arity a chain reaches from an applied inductive
     is an application of that inductive's own block. *)
 Lemma arity_concl_ind_head {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
-    (wfΣ : wf Σ) (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ) (hInj : Property1 Σ) {kn} n :
+    (wfΣ : wf Σ) (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ) {kn} n :
   forall Γ A' j u l r r',
   arity_concl kn n A' ->
   typing Σ Γ A' (tSort r) ->
@@ -1383,9 +1383,9 @@ Lemma arity_concl_ind_head {cf : checker_flags} {gc : GuardChecker} {gcc : PCUIC
 Proof.
   induction n as [|n ih]; intros Γ A' j u l r r' ha hA hI ch; depelim ha.
   - pose proof (chain_ind_collapse wfΣ hNorm hInj hI ch) as hc.
-    rw (property1_ind_same hInj Γ j _ u _ l _ r' r r' hI hA hc). eassumption.
+    rw (type_ctor_inj_ind_same hInj Γ j _ u _ l _ r' r r' hI hA hc). eassumption.
   - pose proof (chain_ind_collapse wfΣ hNorm hInj hI ch) as hc.
-    rw (property1_ind_same hInj Γ j _ u _ l _ r' r r' hI hA hc). eassumption.
+    rw (type_ctor_inj_ind_same hInj Γ j _ u _ l _ r' r r' hI hA hc). eassumption.
   - exfalso. exact (chain_ind_prod_absurd wfΣ hNorm hInj hI ch).
   - match goal with
     | hd : arity_concl _ _ _, hl : typing _ _ (tLetIn _ _ ?b _ _ _) _ |- _ =>
@@ -1403,7 +1403,7 @@ Qed.
 (** The walk itself: each argument of the spine consumes one binder of the
     arity, and the arity travels under the argument by substitution. *)
 Lemma mkApps_arity_concl {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
-    (wfΣ : wf Σ) (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ) (hInj : Property1 Σ) {kn} args :
+    (wfΣ : wf Σ) (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ) {kn} args :
   forall Γ f T A' n r,
   typing Σ Γ (mkApps f args) T ->
   typing Σ Γ f A' -> typing Σ Γ A' (tSort r) -> arity_concl kn n A' ->
@@ -1440,7 +1440,7 @@ Qed.
     demands a scrutinee family that is not CoFinite, the cofixpoint's declared
     arity concludes in one that is, and the walk above identifies the two. *)
 Theorem cofix_case_scrutinee_absurd {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
-    (wfΣ : wf Σ) (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ) (hInj : Property1 Σ) {Γ ci p mfix idx args brs T} :
+    (wfΣ : wf Σ) (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ) {Γ ci p mfix idx args brs T} :
   typing Σ Γ (tCase ci p (mkApps (tCoFix mfix idx) args) brs) T -> False.
 Proof.
   intro ht.
@@ -1482,7 +1482,7 @@ Fixpoint elementary_reduction {cf : checker_flags} {gc : GuardChecker} {Σ : glo
      their own annotation and typing makes the two products convertible, so the
      binder, the two sorts and the two TYPES are all compared rather than
      forced; [beta_step_comparison_injective] reads the comparisons off the
-     redex's typing through [Property1]. *)
+     redex's typing through [DeepTypeCtorInjStatement]. *)
   | dn_beta _ _ _ _ _ _ _ _ _ _ _ _ _ => unit
   | dn_zeta _ _ _ _ _ _ _ | dn_rel _ _ _ _ | dn_delta _ _ _ _ _ _ _
   | dn_fix _ _ _ _ _ _ _ _ _ _ _ => unit
@@ -1788,7 +1788,7 @@ Proof.
 Qed.
 
 Lemma normal_derivation_elementary_reduction_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
-    {Σ : global_env_ext} (wfΣ : wf Σ) (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ) (hInj : Property1 Σ)
+    {Σ : global_env_ext} (wfΣ : wf Σ) (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ)
     j (h : normal_derivation Σ j) :
   elementary_reduction h -> reduction_comparison_sound Σ j.
 Proof.
@@ -1852,7 +1852,7 @@ Proof.
 Qed.
 
 Theorem elementary_whred_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
-    {Σ : global_env_ext} (wfΣ : wf Σ) (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ) (hInj : Property1 Σ) {Γ t u T}
+    {Σ : global_env_ext} (wfΣ : wf Σ) (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ) {Γ t u T}
     (hr : whred Σ Γ t u) :
   elementary_reduction hr -> typing Σ Γ t T ->
   typing Σ Γ u T × cumulSpec0 typing Σ Γ Conv t u T.
@@ -1901,11 +1901,11 @@ Definition ProjectedFieldRetyping {cf : checker_flags} {gc : GuardChecker}
     whose constructor node carries the projection's own instance and
     parameters.  A general redex is brought to that shape by the alignment
     [proj_step_comparison_injective] uses, whose premises are the comparisons
-    [Property1] reads off the two types the scrutinee has, and the projected
+    [DeepTypeCtorInjStatement] reads off the two types the scrutinee has, and the projected
     field sits past the parameters, so the field is the SAME term on both
     sides. *)
 Theorem projected_field_retyping {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
-    (wfΣ : wf Σ) (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ) (hInj : Property1 Σ) : ProjectedFieldRetyping Σ.
+    (wfΣ : wf Σ) (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ) : ProjectedFieldRetyping Σ.
 Proof.
   intros Γ p u pars s args u' arg e eu T ht.
   destruct (annotated_projection_inversion ht)
@@ -1924,8 +1924,8 @@ Proof.
   pose proof (annotated_typing_boundary hA) as [rA hAs].
   pose proof (annotated_typing_boundary hc) as [rI hI].
   pose proof (chain_ind_collapse wfΣ hNorm hInj hAs ch) as ccmp.
-  (* [Property1] compares the two argument lists along the declared telescope *)
-  destruct (property1_ind_injective hInj Γ p.(proj_ind) u' u
+  (* [DeepTypeCtorInjStatement] compares the two argument lists along the declared telescope *)
+  destruct (type_ctor_inj_ind_injective hInj Γ p.(proj_ind) u' u
     (List.firstn n args) pars rA rI rA hAs hI ccmp)
     as [md1 [id1 [hd1 [cu1 [cu2 [ce cw]]]]]].
   pose proof (cumul_ctx_inst_All2_retypable wfΣ cw) as ha.
@@ -1975,7 +1975,7 @@ Qed.
     retyping is the theorem above and the quotient retyping is
     [quot_reduct_retyping], so no consumer carries either. *)
 Lemma normal_derivation_elementary {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
-    (wfΣ : wf Σ) (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ) (hInj : Property1 Σ)
+    (wfΣ : wf Σ) (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ)
     (hGuard : IrrelevantIotaGuardConversion Σ)
     (hHeads : DeclarativeNeutralInjectivity Σ)
     {j} (h : normal_derivation Σ j) : elementary_reduction h.
@@ -1998,7 +1998,7 @@ Qed.
 
 (** Weak-head reduction is sound for conversion, with no side condition. *)
 Theorem whred_comparison_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
-    (wfΣ : wf Σ) (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ) (hInj : Property1 Σ)
+    (wfΣ : wf Σ) (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ)
     (hGuard : IrrelevantIotaGuardConversion Σ)
     (hHeads : DeclarativeNeutralInjectivity Σ) {Γ t u T}
     (hr : whred Σ Γ t u) :
@@ -2010,7 +2010,7 @@ Proof.
 Qed.
 
 Theorem comp_residuals_whred_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
-    (wfΣ : wf Σ) (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ) (hInj : Property1 Σ) {Γ t u T} (hr : whred Σ Γ t u) :
+    (wfΣ : wf Σ) (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ) {Γ t u T} (hr : whred Σ Γ t u) :
   comp_residuals hr -> typing Σ Γ t T ->
   typing Σ Γ u T × cumulSpec0 typing Σ Γ Conv t u T.
 Proof.
@@ -2041,7 +2041,7 @@ Proof.
 Qed.
 
 Lemma deep_type_atomic_trace_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
-    {Σ : global_env_ext} (wfΣ : wf Σ) (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ) (hInj : Property1 Σ) {Γ t n s T a}
+    {Σ : global_env_ext} (wfΣ : wf Σ) (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ) {Γ t n s T a}
     (hn : deep_type Σ Γ t n s) :
   normal_reduction_check hn -> typing Σ Γ t T -> normal_atom n = Some a ->
   cumulSpec0 typing Σ Γ Conv t a T.
@@ -2063,7 +2063,7 @@ Proof.
 Qed.
 
 Theorem deep_type_atomic_comparison_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
-    {Σ : global_env_ext} (wfΣ : wf Σ) (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ) (hInj : Property1 Σ) {Γ A B n m s s' T a b}
+    {Σ : global_env_ext} (wfΣ : wf Σ) (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ) {Γ A B n m s s' T a b}
     (hn : deep_type Σ Γ A n s) (hm : deep_type Σ Γ B m s') :
   normal_reduction_check hn -> normal_reduction_check hm ->
   typing Σ Γ A T -> typing Σ Γ B T ->
@@ -2082,7 +2082,7 @@ Proof.
 Qed.
 
 Lemma deep_normal_atomic_trace_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
-    {Σ : global_env_ext} (wfΣ : wf Σ) (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ) (hInj : Property1 Σ) {Γ t n A nA s T a}
+    {Σ : global_env_ext} (wfΣ : wf Σ) (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ) {Γ t n A nA s T a}
     (hn : deep_normal Σ Γ t n A nA s) :
   normal_reduction_check hn -> typing Σ Γ t T -> normal_atom n = Some a ->
   cumulSpec0 typing Σ Γ Conv t a T.
@@ -2107,7 +2107,7 @@ Qed.
 (** Atomic comparison, including the checked reductions to the atomic
     endpoints. Typing of the endpoints comes from declarative conversion. *)
 Theorem deep_normal_atomic_comparison_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
-    {Σ : global_env_ext} (wfΣ : wf Σ) (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ) (hInj : Property1 Σ)
+    {Σ : global_env_ext} (wfΣ : wf Σ) (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ)
     {Γ t u A B n m nA nB s s' T a b}
     (hn : deep_normal Σ Γ t n A nA s)
     (hm : deep_normal Σ Γ u m B nB s') :

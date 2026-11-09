@@ -61,7 +61,7 @@ Context {criterion : PositivityCriterion} {stable : PositivityStable}
   {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect}
   {Σ : global_env_ext} (wellformed : wf Σ)
   (normalizes : TypingCertificates.DeepNormalizationIn Σ)
-  (injective : Property1 Σ)
+  (injective : DeepTypeCtorInjStatement Σ)
   (head_injective : DeclarativeComparisonInjectivity Σ).
 
 (** The complete normal-form comparison theorem must retain the selected

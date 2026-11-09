@@ -9,6 +9,9 @@ import argparse
 import json
 import os
 from pathlib import Path
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from checker_layout import project_flags
 import signal
 import subprocess
 import tempfile
@@ -227,7 +230,7 @@ def main():
             ("pcuic", "PCUIC"), ("template-rocq", "Template"),
             ("template-pcuic", "TemplatePCUIC"), ("safechecker", "SafeChecker"),
             ("export", "Export")]:
-        cmd += ["-R", str(root / directory / "theories"), "MetaRocq." + namespace]
+        cmd += project_flags(root, directory, namespace)
     results = []
     print("Results:", output, flush=True)
     for case in args.cases or CASES:

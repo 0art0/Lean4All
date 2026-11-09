@@ -3,7 +3,7 @@
 This subproject proves that the kernel of `pcuic/` is consistent, by
 interpreting well-formed environments and typed terms in every model of an
 intuitionistic set theory with universes. It depends on `pcuic/` and on the
-structural guard in `safechecker/theories/GuardChecker/`, not on the checker. Build it
+structural guard in `safechecker/theories/typing/GuardChecker/`, not on the checker. Build it
 with `make setmodel` from the repository root (which builds `safechecker`
 first); `make` (`make all`) builds it too.
 
@@ -32,7 +32,7 @@ proving them implement those module types for every model of the set theory.
 
 Both are stated for typing at the recursor-shaped guard
 `structural_guard_checker`
-(`safechecker/theories/GuardChecker/PCUICStructuralGuard.v`), whose contract
+(`safechecker/theories/typing/GuardChecker/PCUICStructuralGuard.v`), whose contract
 `GuardCheckerCorrect` is proved
 (`PCUICStructuralGuardCorrect.structural_guard_checker_correct`). The
 statements have no premise about the guard.
@@ -975,7 +975,7 @@ does not assert that every compressed assignment can be extended to the source
 context, nor replace the missing syntactic strengthening theorem.
 
 A prerequisite for the general bridge is now exposed by
-[`TemplateNestedNonuniformCounterexample.v`](../safechecker/theories/TemplateNestedNonuniformCounterexample.v).
+[`TemplateNestedNonuniformCounterexample.v`](../safechecker/theories/kernel/TemplateNestedNonuniformCounterexample.v).
 The current raw positivity search accepts nesting a quoted, kernel-checked
 container `shifting A F` at `F := fun X => X`, although its recursive calls change
 `F` to `fun X => X -> bool`. Checking constructors only at the initial `F` misses
@@ -1006,7 +1006,7 @@ describing them are historical; the typed chain (`TemplateNestedPositivityTypedG
 `NestedTypedGeneric*`) is the maintained one, and `TemplateNestedGenericPositivity.v`
 now only provides the generic source adapter and search wrapper it uses.
 
-[`TemplateNestedGenericPositivity.v`](../safechecker/theories/TemplateNestedGenericPositivity.v)
+[`TemplateNestedGenericPositivity.v`](../safechecker/theories/nested/TemplateNestedGenericPositivity.v)
 implements generic opening with the existing abstraction and recursive inspection
 machinery. Each recursive opening uses the same generic policy. Its kernel-checked
 execution regressions reject the quoted counterexample and contravariance, and
@@ -1175,7 +1175,7 @@ Inductive shifting (A : Set) (F : Set -> Set) : Set :=
 Inductive bad : Set := wrap : shifting bad (fun X => X) -> bad.
 ```
 
-[`TemplateNestedKernelNonuniformTests.v`](../safechecker/theories/TemplateNestedKernelNonuniformTests.v)
+[`TemplateNestedKernelNonuniformTests.v`](../safechecker/theories/kernel/TemplateNestedKernelNonuniformTests.v)
 checks valid prefix acceptance, unsafe extension rejection, and acceptance of
 safe changing data parameters. The axiom-free
 `NonuniformContainer.no_constructor_case_roundtrip` theorem explains the unsafe
@@ -1509,7 +1509,7 @@ recursion of `Acc_rect`; the guard reads non-uniform parameters as indices).
 - The axioms of Rocq's primitive types (`PrimInt63`, `PrimFloat`,
   `PrimString` and their specifications), which the PCUIC syntax mentions.
 - The definition of the guard, `structural_guard_checker` in
-  `safechecker/theories/GuardChecker/PCUICStructuralGuard.v` (review surface), and the
+  `safechecker/theories/typing/GuardChecker/PCUICStructuralGuard.v` (review surface), and the
   definitions the statements use: `wf_ext`/`wf`, `typing`, and the side
   conditions `only_supported` and `plain_decl` of `SupportedSpec.v` and
   `axiom_free` and `safe_axioms` of `ConsistencySpec.v`.

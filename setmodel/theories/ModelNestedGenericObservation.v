@@ -230,7 +230,7 @@ Proof.
 Qed.
 Section GenericContainer.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
- (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ} (g : genv)
+ (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ} (g : genv)
  (conversion_sound : forall Γ pb t u A, cumulSpec0 typing Σ Γ pb t u A -> Pcm Σ g Γ pb t u A)
  (kn : kername) (md : mutual_inductive_body) (body : one_inductive_body) (marker : inductive)
  (nrec : nat) (instance : Instance.t) (actual targets : list term)
@@ -308,7 +308,7 @@ Qed.
 End GenericContainer.
 Section ModeledApplication.
 Context {cf : checker_flags} (base : global_env) (φ : universes_decl) (wfbase : wf base)
- (modeled : env_model base) (hInj : Property1 (base,φ)) (hHeads : DeclarativeNeutralInjectivity (base,φ)) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn (base,φ)}.
+ (modeled : env_model base) (hInj : DeepTypeCtorInjStatement (base,φ)) (hHeads : DeclarativeNeutralInjectivity (base,φ)) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn (base,φ)}.
 Let Σ := (base,φ).
 Let g := genv_of base.(declarations).
 Theorem nested_modeled_generic_application kn md body marker nrec instance actual indices targets :

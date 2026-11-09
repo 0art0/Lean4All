@@ -201,7 +201,7 @@ Context {positivity_criterion : PositivityCriterion} {positivity_stable : Positi
 Section ErasureNormalDeterminism.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
   {Σ : global_env_ext} (wfΣ : wf Σ).
-Context (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hInj : Property1 Σ)
+Context (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ)
   (headInjectivity : DeclarativeComparisonInjectivity Σ).
 Let hHeads : DeclarativeNeutralInjectivity Σ := comparison_neutral_injectivity headInjectivity.
 
@@ -3532,7 +3532,7 @@ Proof.
   destruct (declared_constructor_inj hg hg') as [ee1 [ee2 ee3]]. subst mdecl idecl cdecl.
   pose proof (normal_ctx_move_typing wfΣ mvs tB) as tBΓ.
   pose proof (chain_ind_collapse wfΣ hNorm hInj tA ch) as ccmp.
-  destruct (property1_ind_injective hInj Γ _ _ _ _ _ _ _ _ tA tBΓ ccmp)
+  destruct (type_ctor_inj_ind_injective hInj Γ _ _ _ _ _ _ _ _ tA tBΓ ccmp)
     as [md1 [id1 [hd1 [cu [cu' [hcmp cw]]]]]].
   assert (hg1 : declared_inductive_gen (lookup_env Σ) ind md1 id1)
     by (pose proof hd1 as hg1; unshelve eapply declared_inductive_to_gen in hg1; tea).
@@ -4275,7 +4275,7 @@ Proof.
   pose proof (hc0Γ := normal_ctx_move_typing wfΣ mvs hc0).
   destruct (annotated_typing_boundary hc0Γ) as [sI0 hI0].
   pose proof (ccmp := chain_ind_collapse wfΣ hNorm hInj hI chI).
-  destruct (property1_ind_injective hInj Γ _ _ _ _ _ _ _ _ hI hI0 ccmp)
+  destruct (type_ctor_inj_ind_injective hInj Γ _ _ _ _ _ _ _ _ hI hI0 ccmp)
     as [md1 [id1 [hd1' [cuu [cuu1 [hcmp cw]]]]]].
   assert (hgi : declared_inductive_gen (lookup_env Σ) (proj_ind p) mdecl idecl)
     by (pose proof (proj1 (proj1 hd)) as hgi; unshelve eapply declared_inductive_to_gen in hgi; tea).

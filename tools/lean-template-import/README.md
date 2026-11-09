@@ -232,7 +232,7 @@ these and `proof_irrelevance`. Like it, they take the guard checkers as
 parameters and the checker's certificate as a hypothesis (checker flags
 with the given `sprop`, the correctness of the PCUIC guard, the coincidence
 of the Template guard with it (`TemplateGuardCoincide`, for fixpoints and cofixpoints), its fixpoint
-obligation soundness (`TemplateGuardObligations`), and `direct_kernel_assumptions`: `Property1`,
+obligation soundness (`TemplateGuardObligations`), and `direct_kernel_assumptions`: `DeepTypeCtorInjStatement`,
 `DeepNormalizationIn` and `DeclarativeComparisonInjectivity` of every
 well-formed environment). `export/FORMAT.md` (section 13) lists the format
 theorems in full.
@@ -274,7 +274,7 @@ theorems in full.
   `norm_lean` (below). The laws make these relations
   the place to read what acceptance means; they do not by themselves exclude
   a trivial instance, the stated relations do.
-* The partial pipeline (`safechecker/theories/TemplateNestedExportPipeline.v`):
+* The partial pipeline (`safechecker/theories/pipeline/TemplateNestedExportPipeline.v`):
   `run_unified_main_sound`, under the kernel certificate: if
   `run_unified_main sprop s ↦ CheckAccepted out`, then
   `import_env s ↦ ImportOk raw`, the checker returns an environment `Σt`
@@ -287,7 +287,7 @@ theorems in full.
   reprints to itself. Acceptance depends on the checker alone
   (`run_unified_main_accepted`). The checker's soundness theorem does not
   relate `Σt` to `raw`; `run_template_nested_kernel_environment_view`
-  (`safechecker/theories/TemplateNestedKernel.v`, section `TemplateNestedKernelView`) does, for either dialect:
+  (`safechecker/theories/kernel/TemplateNestedKernel.v`, section `TemplateNestedKernelView`) does, for either dialect:
   `Σt = kernel_env_view raw`, a function of the input computed without
   checking. It keeps the universes, the retroknowledge and the names and
   order of the declarations, copies what the checker does not elaborate
@@ -428,7 +428,7 @@ What the executable trusts beyond these theorems is listed in the header of
 and the executable never builds (checker flags with the given `sprop`, the
 correctness of the PCUIC guard, the coincidence of the Template guard with
 it (`TemplateGuardCoincide`, for fixpoints and cofixpoints), its fixpoint
-obligation soundness (`TemplateGuardObligations`), and `direct_kernel_assumptions`: `Property1`, `DeepNormalizationIn` and
+obligation soundness (`TemplateGuardObligations`), and `direct_kernel_assumptions`: `DeepTypeCtorInjStatement`, `DeepNormalizationIn` and
 `DeclarativeComparisonInjectivity` of every well-formed environment), and
 the runtime guard parameter `direct_unguarded_template_guard`. Its specification
 is relative to `accept_all_guard`; it checks the syntactic recursive-block

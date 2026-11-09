@@ -10,6 +10,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+from checker_layout import project_flags, checker_source
 import shutil
 import statistics
 import subprocess
@@ -44,15 +45,18 @@ def digest_files(source, paths):
     return digest.hexdigest()
 
 def frontend_hashes(source):
-    guard_paths = [Path(p) for p in ["pipeline/Driver.v",
-                   "safechecker/theories/PCUICUncheckedGuard.v",
-                   "safechecker/theories/TemplateDirectUnguardedGuard.v"]]
+    guard_paths = [Path("pipeline/Driver.v")] + [
+        checker_source(source, name).relative_to(source)
+        for name in ("PCUICUncheckedGuard", "TemplateDirectUnguardedGuard")]
     if any(not (source / path).is_file() for path in guard_paths):
         parser.error(f"{source} lacks the unified pipeline guard pair; use two built trees providing it")
     return {
         "importer_sha256": digest_files(source, [p.relative_to(source) for p in
                                                   (source / "export/theories").glob("*.v")]),
-        "guard_sha256": digest_files(source, guard_paths),
+        # Physical relocation must not make identical guard implementations differ.
+        "guard_sha256": hashlib.sha256(b"".join(
+            path.name.encode() + b"\0" + (source / path).read_bytes()
+            for path in sorted(guard_paths, key=lambda p: p.name))).hexdigest(),
     }
 
 frontends = {label: frontend_hashes(source) for label, source in
@@ -84,7 +88,7 @@ Separate Extraction Driver.executable_guard Driver.executable_template_guard
     for folder, namespace in [("utils", "Utils"), ("common", "Common"), ("pcuic", "PCUIC"),
                               ("template-rocq", "Template"), ("template-pcuic", "TemplatePCUIC"),
                               ("safechecker", "SafeChecker"), ("export", "Export")]:
-        mappings.extend(["-R", str(source / folder / "theories"), f"MetaRocq.{namespace}"])
+        mappings.extend(project_flags(source, folder, namespace))
     mappings.extend(["-R", str(work), "MetaRocq.Pipeline"])
     run([*prefix, "rocq", "compile", *mappings, "Driver.v"], work, env, work / "driver.log")
     run([*prefix, "rocq", "compile", *mappings, "Extract.v"], work, env, work / "extract.log")

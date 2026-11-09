@@ -277,7 +277,7 @@ Import TypingCertificates.
 Context {positivity_criterion : PositivityCriterion} {positivity_stable : PositivityStable}.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
   {Σ : global_env_ext} (wfΣ : wf Σ).
-Context (hNorm : DeepNormalizationIn Σ) (hInj : Property1 Σ).
+Context (hNorm : DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ).
 
 Lemma chain_sorts {Γ a b} : wf_local Σ Γ -> wf_sort Σ a ->
   Chain Σ Γ (tSort a) (tSort b) -> compare_sort Σ Conv a b.
@@ -398,7 +398,7 @@ Import TypingCertificates.
 Context {positivity_criterion : PositivityCriterion} {positivity_stable : PositivityStable}.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
   {Σ : global_env_ext} (wfΣ : wf Σ).
-Context (hNorm : DeepNormalizationIn Σ) (hInj : Property1 Σ).
+Context (hNorm : DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ).
 
 (** A weak head normal type raised into a product is a product. *)
 Lemma raise_prod_target {Γ H na sa sb A B s} :

@@ -1,0 +1,132 @@
+(* Distributed under the terms of the MIT license. *)
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormalComparisonInduction.
+(** * Inferred types in certified normalization *)
+From Equations.Prop Require Import DepElim.
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import config BasicAst Universes.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGlobalEnv
+  PCUICSubstitution PCUICAnnotatedSpine PCUICCumulativitySpec PCUICAlphaAdmissible
+  PCUICAnnotatedTypingBoundary PCUICAnnotatedTypingUnique PCUICWfUniverses.
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
+  PCUICNormalInjectivity PCUICNormalStructuralComplete PCUICNormalSound
+  PCUICNormalFormEquality.
+From MetaRocq.PCUIC.Conversion Require PCUICNormalComplete.
+From MetaRocq.SafeChecker Require Import PCUICNormalizationCompleteness.
+Set Default Goal Selector "!".
+Local Open Scope type_scope.
+
+Section CertificateTypes.
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
+
+(** A neutral's recorded sort sorts its inferred type, including the result
+    of an application or case. No separate source typing premise is needed. *)
+Lemma certified_neutral_type_sorting Γ t n A s
+    (cert : TypingCertificates.deep_neutral Σ Γ t n A s) :
+  typing Σ Γ A (tSort s).
+Proof.
+  depelim cert; try assumption;
+    try solve [eapply TypingCertificates.deep_type_has_type; eassumption].
+  - eapply case_type_sorting; try eassumption.
+    eapply TypingCertificates.deep_type_has_type; eassumption.
+  - eapply case_type_sorting.
+    + exact (TypingCertificates.ic_declared d).
+    + eapply TypingCertificates.deep_type_has_type; eassumption.
+    + eassumption.
+    + exact (TypingCertificates.ic_scrutinee d).
+  - eapply case_type_sorting; try eassumption.
+    eapply TypingCertificates.deep_type_has_type; eassumption.
+Qed.
+
+Definition certified_spine_typing_statement (j : TypingCertificates.normalization_judgment) : Type :=
+  match j with
+  | TypingCertificates.nj_spine Γ h T args _ T' =>
+      typing Σ Γ h T -> typing Σ Γ (mkApps h args) T'
+  | _ => unit
+  end.
+
+(** The argument certificates and stored product typings reconstruct typing
+    of the whole application, including its final inferred type. *)
+Lemma certified_derivation_spine_typing j
+    (cert : TypingCertificates.certified_derivation Σ j) :
+  certified_spine_typing_statement j.
+Proof.
+  induction cert; cbn [certified_spine_typing_statement] in *; try exact tt.
+  - exact (fun typed => typed).
+  - intro typed. apply IHcert7. exact t1.
+Qed.
+
+Lemma certified_spine_typing Γ h T args n T'
+    (cert : TypingCertificates.deep_spine Σ Γ h T args n T') :
+  typing Σ Γ h T -> typing Σ Γ (mkApps h args) T'.
+Proof. exact (certified_derivation_spine_typing _ cert). Qed.
+
+Lemma certified_nonempty_spine_typing Γ h T a args n T'
+    (cert : TypingCertificates.deep_spine Σ Γ h T (a :: args) n T') :
+  typing Σ Γ (mkApps h (a :: args)) T'.
+Proof.
+  assert (headTyped : typing Σ Γ h T) by (depelim cert; assumption).
+  exact (certified_spine_typing _ _ _ _ _ _ cert headTyped).
+Qed.
+
+Context (hNorm : TypingCertificates.DeepNormalizationIn Σ).
+
+Context (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ).
+
+(** The incoming type of an application need not be the stored product, and
+    with explicit lifts it need not share the product's sort either (a lift
+    of the product has the lift's target sort).  Typing uniqueness keeps the
+    relevance of its sort. *)
+Lemma inferred_product_type_sorting Γ h T na sa sb A B :
+  typing Σ Γ h T -> typing Σ Γ h (tProd na sa sb A B) ->
+  ∑ r, typing Σ Γ T (tSort r) *
+    (relevance_of_sort r = relevance_of_sort (Sort.sort_of_product sa sb)).
+Proof.
+  intros inferred annotated.
+  destruct (annotated_typing_boundary inferred) as [r sortedT].
+  destruct (annotated_typing_boundary annotated) as [q sortedProduct].
+  destruct (inversion_tProd sortedProduct) as [domain codomain].
+  pose proof (type_Prod Σ Γ na A B sa sb domain codomain) as canonicalProduct.
+  exists r. split; [exact sortedT|].
+  exact (PCUICNormalComplete.chain_sort_indices wfΣ hNorm hInj
+    (typing_unique wfΣ Γ h _ _ inferred annotated) sortedT canonicalProduct).
+Qed.
+
+Context (hComparison : DeclarativeComparisonInjectivity Σ).
+
+(** The cache for the inferred head type passes the comparison with the
+    normalized product stored on an application or spine step. *)
+Lemma certified_inferred_product_cache Γ h T na sa sb A B nA nB
+    (domain : TypingCertificates.deep_type Σ Γ A nA sa)
+    (codomain : TypingCertificates.deep_type Σ (Γ ,, vass na sa A) B nB sb) :
+  typing Σ Γ h T -> typing Σ Γ h (tProd na sa sb A B) ->
+  {sT : sort & {nT : normal_form &
+    TypingCertificates.deep_type Σ Γ T nT sT *
+    (normal_type_el_eqb Σ sT nT (Sort.sort_of_product sa sb)
+      (nfProd na.(binder_relevance) sa sb nA nB) = true)}}.
+Proof.
+  intros inferred annotated.
+  destruct (annotated_typing_boundary annotated) as [r sortedProduct].
+  destruct (inversion_tProd sortedProduct) as [binder body].
+  pose proof (type_Prod Σ Γ na A B sa sb binder body) as canonicalProduct.
+  assert (productCache : TypingCertificates.deep_type Σ Γ (tProd na sa sb A B)
+    (nfProd na.(binder_relevance) sa sb nA nB) (Sort.sort_of_product sa sb)).
+  { eapply TypingCertificates.dn_type_red.
+    - eapply TypingCertificates.dn_red_type.
+      + exact canonicalProduct.
+      + apply TypingCertificates.dn_red_refl.
+      + apply TypingCertificates.dn_whnf_prod.
+      + apply cumul_Refl. exact canonicalProduct.
+    - eapply TypingCertificates.dn_type_prod.
+      + exact canonicalProduct.
+      + apply normal_sort_eqb_refl.
+      + exact domain.
+      + exact codomain. }
+  destruct (inferred_product_type_sorting _ _ _ _ _ _ _ _ inferred annotated)
+    as [sT [sortedT _]].
+  destruct (certified_type_normalization wfΣ hNorm Γ T _ sortedT) as [nT cache].
+  exists sT, nT. split; [exact cache|].
+  exact (certified_type_chain_agreement wfΣ hNorm hInj hComparison Γ T _
+    (typing_unique wfΣ Γ h _ _ inferred annotated) _ _ _ _ cache productCache).
+Defined.
+
+End CertificateTypes.

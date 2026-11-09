@@ -4,6 +4,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+from checker_layout import project_flags
 import subprocess
 import sys
 import tempfile
@@ -65,7 +66,7 @@ Separate Extraction nested_env_run nested_env_positive nested_env_repeated neste
     for folder, namespace in [("utils", "Utils"), ("common", "Common"), ("pcuic", "PCUIC"),
                               ("template-rocq", "Template"), ("template-pcuic", "TemplatePCUIC"),
                               ("safechecker", "SafeChecker")]:
-        mappings.extend(["-R", str(root / folder / "theories"), f"MetaRocq.{namespace}"])
+        mappings.extend(project_flags(root, folder, namespace))
     print("Extracting nested checker and regressions", flush=True)
     if args.model_environments:
         mappings.extend(["-R", str(root / "setmodel/theories"), "MetaRocq.SetModel"])

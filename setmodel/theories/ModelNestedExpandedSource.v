@@ -17,7 +17,7 @@ Import L.
 Set Default Goal Selector "!".
 Section Typed.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect}
- (Σ : global_env_ext) (wfΣ : wf Σ) (hInj : Property1 Σ)
+ (Σ : global_env_ext) (wfΣ : wf Σ) (hInj : DeepTypeCtorInjStatement Σ)
  (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ} (g : genv)
  (hconv : forall Γ pb t u A, cumulSpec0 typing Σ Γ pb t u A -> Pcm Σ g Γ pb t u A)
  (owner : kername) (md : mutual_inductive_body)

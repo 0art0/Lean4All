@@ -9,6 +9,7 @@ import argparse
 import os
 import re
 from pathlib import Path
+from checker_layout import project_flags
 import subprocess
 import tempfile
 
@@ -143,7 +144,7 @@ with tempfile.TemporaryDirectory(prefix='rocq-nested-sharing-') as scratch:
     for folder, ns in [('utils','Utils'), ('common','Common'), ('pcuic','PCUIC'),
                        ('template-rocq','Template'), ('template-pcuic','TemplatePCUIC'),
                        ('safechecker','SafeChecker'), ('export','Export')]:
-        mappings += ['-R', str(root / folder / 'theories'), f'MetaRocq.{ns}']
+        mappings += project_flags(root, folder, ns)
     (work / 'SharingExtraction.v').write_text(source)
     subprocess.run([*prefix, 'rocq', 'compile', *mappings, 'SharingExtraction.v'], cwd=work, env=env, check=True, timeout=120)
     # Count model preparations without changing their arguments or results.

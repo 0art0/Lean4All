@@ -43,7 +43,7 @@ Context {positivity_criterion : PositivityCriterion} {positivity_stable : Positi
 Section ErasureMismatch.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
   {Σ : global_env_ext} (wfΣ : wf Σ).
-Context (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hInj : Property1 Σ).
+Context (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ).
 
 (** An application node whose stored codomain is a sort is typed at it. *)
 Lemma app_node_sort_codomain {Γ na sA sB A s f a U} :

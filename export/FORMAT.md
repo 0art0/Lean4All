@@ -808,7 +808,7 @@ universe sets, and nothing else. Like the checker's soundness theorem (`check_te
 theorems take the guard checkers as parameters, assume the checker's certificate (checker
 flags with the given `sprop`, the correctness of the PCUIC guard, the coincidence of the
 Template guard with it (`TemplateGuardCoincide`, for fixpoints and cofixpoints), its fixpoint
-obligation soundness (`TemplateGuardObligations`), and `direct_kernel_assumptions`: `Property1`,
+obligation soundness (`TemplateGuardObligations`), and `direct_kernel_assumptions`: `DeepTypeCtorInjStatement`,
 `DeepNormalizationIn`, `DeclarativeComparisonInjectivity` of every well-formed
 environment), and rely on its axioms (`proof_irrelevance` and the primitive types); the
 executable uses `accept_all_guard` with `direct_unguarded_template_guard`,

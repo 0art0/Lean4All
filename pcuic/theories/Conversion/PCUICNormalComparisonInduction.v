@@ -56,7 +56,7 @@ Arguments comparison_coinductive_constructor_injectivity {cf gc Σ} _.
 
 Section ComparisonInduction.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
-Context (normalizes : DeepNormalizationIn Σ) (injective : Property1 Σ).
+Context (normalizes : DeepNormalizationIn Σ) (injective : DeepTypeCtorInjStatement Σ).
 
 Lemma declared_constructor_self_elimination {i k md id cd} :
   declared_constructor Σ (i, k) md id cd ->
@@ -1128,7 +1128,7 @@ Proof.
     - exact (quot_ind_spine_domain Γ c u decl n1 n2 n3 n4 _ _ _ _ _ _ _ d hk headCert). }
   destruct domain as [opaque' relevant'].
   destruct (cumul_typing wfΣ _ _ _ _ _ converted) as [sortedLeft sortedRight].
-  destruct (property1_product_injective injective Γ na' na sA' sA sB' sB A' A B' B _ _ _
+  destruct (type_ctor_inj_product_injective injective Γ na' na sA' sA sB' sB A' A B' B _ _ _
     sortedLeft sortedRight converted) as [_ [sorts [_ [_ [_ [domains _]]]]]].
   destruct (deep_type_reduction_certificate Σ Γ A nA sA domainCert) as [A0 [redA headA]].
   pose proof (deep_type_red_whnf redA) as whnfA0.
@@ -1355,7 +1355,7 @@ Proof.
   { destruct A; cbn [lift_core]; try exact head.
     exact (certified_whnf_up_body Σ Γ _ _ _ head).1. }
   destruct (cumul_typing wfΣ _ _ _ _ _ converted) as [sortedInd sortedCore].
-  destruct (property1_ind_left injective Γ Conv i u params (lift_core A) r0 r0 r0
+  destruct (type_ctor_inj_ind_left injective Γ Conv i u params (lift_core A) r0 r0 r0
     (dn_whnf_ind Σ Γ i u params) coreHead sortedInd sortedCore converted)
     as [u' [params' [md [id [same rest]]]]].
   exists u', params'. exact same.

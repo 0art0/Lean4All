@@ -4,6 +4,44 @@ The supported checker operates on raw Template syntax. Structural walks recurse
 on syntax and lists; semantic recursion uses rocq-partial's `computational_pfix`.
 There is no budget parameter or retry loop over bounded evaluators.
 
+## Checker directories
+
+Each checker lives with its implementation-specific proofs and regression tests.
+The directories retain the existing `MetaRocq.SafeChecker` and
+`MetaRocq.UntypedSafeChecker` logical namespaces, so Rocq imports and theorem
+names are unchanged.
+
+| Directory | Implementation and proofs |
+|---|---|
+| [`support`](support/) | Universe adapters, syntax, telescopes and partial-computation support |
+| [`normal`](normal/) | Full-normalization comparison, parameterized by a supplied normalizer |
+| [`typed`](typed/) | Typed weak-head comparison, progress, soundness and completeness |
+| [`template`](template/) | Two-context Template conversion, cumulative elaboration, annotation/readback support and correctness |
+| [`typing`](typing/) | Core/full/staged term and declaration checking, shared positivity specifications and structural guards |
+| [`nested`](nested/) | Nested positivity algorithms and their reflection, soundness, completeness and termination proofs |
+| [`untyped`](untyped/) | One-context, almost-untyped conversion and all its soundness/completeness proofs |
+| [`kernel`](kernel/) | Ordinary/nested environment assembly, uniformity and environment-level correctness/refinement |
+| [`pipeline`](pipeline/) | Checker-facing export, eta-view and round-trip proofs |
+
+The almost-untyped checker's correctness proofs also use the shared
+nested-positivity normalization results. Declarative metatheory stays in
+`pcuic`; set-model semantics stay in `setmodel`.
+
+The dependency direction is `normal → typed → template → typing → nested → kernel
+→ pipeline`, where an arrow points from a dependency to its consumer. The `untyped` checker also consumes `template`, `typing` and `nested`
+results. Shared support can be used throughout. Environment assembly is separate because
+the ordinary checker also uses nested positivity for declaration uniformity.
+These are module dependencies, not a sequence of checker executions.
+Fixtures exercising complete environments live in `kernel`, including the
+inductive/projection and positivity integration tests; local algorithm tests
+stay beside their implementation.
+
+The root build commands are unchanged. After building the common dependencies,
+`make -C safechecker typed` (or another directory name) builds that group and its
+module dependencies. Load paths come from `_RocqProject.in`; extraction and
+benchmark scripts read them through `tools/checker_layout.py`. Completeness,
+normalization, injectivity and guard assumptions are unchanged by this layout.
+
 ## Persistent algebraic universe checking
 
 `Common.UniverseState` separates preparing a certified solver model from querying
@@ -112,7 +150,7 @@ introduce no assumptions beyond the existing audit baseline.
 
 ## Environment checking
 
-[`TemplateDirectKernelEnvironment.v`](TemplateDirectKernelEnvironment.v) exports
+[`TemplateDirectKernelEnvironment.v`](kernel/TemplateDirectKernelEnvironment.v) exports
 `check_template_kernel_environment` and its soundness theorem. It checks complete
 Template environments, including constants, mutual inductive blocks, constructor
 formation, positivity, uniform parameters, universe and elimination
@@ -126,7 +164,7 @@ there is no core/public split and no post-pass over the result. Soundness
 criterion form is `check_template_kernel_environment_criterion_sound`.
 `direct_base_kernel_environment` is the same run without the uniform check;
 it is kept for tests and for the refinement proofs.
-[`TemplateDirectKernelCompleteness.v`](TemplateDirectKernelCompleteness.v)
+[`TemplateDirectKernelCompleteness.v`](kernel/TemplateDirectKernelCompleteness.v)
 proves acceptance of erasures of environments that are well formed under the
 uniform criterion and satisfy `direct_environment_ordinary_positivity`
 (`check_template_kernel_environment_complete`, no validation hypothesis). That
@@ -143,35 +181,35 @@ through `check_template_kernel_environment_criterion_sound`. PCUIC typing also a
 nesting. `TemplateNestedKernel.v` (section `TemplateNestedKernelEnvironment`) provides the environment path for
 that criterion; its API additionally requires definedness of the requested run.
 
-[`TemplateDirectInductive.v`](TemplateDirectInductive.v) checks
+[`TemplateDirectInductive.v`](typing/TemplateDirectInductive.v) checks
 parameters and indices in the completed prefix, checks constructors against
 pending signatures, then attaches the checked constructor and projection data.
-[`TemplateDirectInductiveCorrectness.v`](TemplateDirectInductiveCorrectness.v)
-and [`TemplateDirectInductiveCorrectness.v`](TemplateDirectInductiveCorrectness.v)
+[`TemplateDirectInductiveCorrectness.v`](typing/TemplateDirectInductiveCorrectness.v)
+and [`TemplateDirectInductiveCorrectness.v`](typing/TemplateDirectInductiveCorrectness.v)
 provide termination, soundness, and completeness results.
 
 ## Terms, conversion, and positivity
 
-[`TemplateDirectCheck.v`](TemplateDirectCheck.v) implements direct inference and
+[`TemplateDirectCheck.v`](typing/TemplateDirectCheck.v) implements direct inference and
 checking. Its companion `TemplateDirectCheck*` files cover casts, global heads,
 cases, projections, recursive blocks, and application spines, together with
 soundness and completeness proofs. Runtime results are Template terms; PCUIC
 annotations and typing witnesses occur in the proofs.
 
-[`TemplateConversionTwoContexts.v`](TemplateConversionTwoContexts.v) runs the
+[`TemplateConversionTwoContexts.v`](template/TemplateConversionTwoContexts.v) runs the
 split conversion step with `computational_pfix`. The `TemplateConversionSplit*`
-files establish its contracts. [`TemplateStaged.v`](TemplateStaged.v)
+files establish its contracts. [`TemplateStaged.v`](typing/TemplateStaged.v)
 (conversion and totality) extends those contracts
 to pending inductive signatures. Structural erasure coherence is proved in
-[`TemplateConversionVerdicts.v`](TemplateConversionVerdicts.v).
+[`TemplateConversionVerdicts.v`](template/TemplateConversionVerdicts.v).
 
-[`TemplateDirectPositivity.v`](TemplateDirectPositivity.v) implements partial
+[`TemplateDirectPositivity.v`](typing/TemplateDirectPositivity.v) implements partial
 positivity checking with `computational_pfix`; its correctness, reflection, and
 completeness companions characterize ordinary `positive_cstr`. Its embedding
 into the container-aware typing condition supplies constructor soundness;
 inductive and environment completeness explicitly require ordinary positivity.
 
-The separate [`UntypedSafeChecker`](../../UntypedSafeChecker) development reuses
+The [`untyped`](untyped/) development reuses
 these conversion libraries for its one-context checker.
 
 ## Assumptions and retained support
@@ -211,13 +249,13 @@ structural, PCUIC or Template, lives in [`GuardChecker/`](GuardChecker/)
 SafeChecker to PCUIC, never back. Two instances have proved
 contracts (not axioms):
 
-- `accept_all_guard` ([`GuardChecker/PCUICUncheckedGuard.v`](GuardChecker/PCUICUncheckedGuard.v),
+- `accept_all_guard` ([`GuardChecker/PCUICUncheckedGuard.v`](support/GuardChecker/PCUICUncheckedGuard.v),
   `accept_all_guard_correct`) accepts every block, with no obligations: the
   kernel without a guard condition, i.e. typing modulo termination;
 - the recursor-shaped guard `structural_guard_checker`
-  ([`GuardChecker/PCUICStructuralGuard.v`](GuardChecker/PCUICStructuralGuard.v),
+  ([`GuardChecker/PCUICStructuralGuard.v`](typing/GuardChecker/PCUICStructuralGuard.v),
   `structural_guard_checker_correct` in
-  [`GuardChecker/PCUICStructuralGuardCorrect.v`](GuardChecker/PCUICStructuralGuardCorrect.v)),
+  [`GuardChecker/PCUICStructuralGuardCorrect.v`](typing/GuardChecker/PCUICStructuralGuardCorrect.v)),
   decided by `structural_guard_dec`. It runs its check on the nameless
   annotation skeleton of the block and of the inductive block it looks up, so
   it reads neither annotations nor binder names; the annotation checks are
@@ -225,7 +263,7 @@ contracts (not axioms):
   when they fail, so `type_Fix` accepts the blocks whose annotated check
   succeeds with typed obligations (`fix_obligations_skeleton`,
   `fix_guard_premises`).
-  [`GuardChecker/PCUICStructuralGuardTests.v`](GuardChecker/PCUICStructuralGuardTests.v)
+  [`GuardChecker/PCUICStructuralGuardTests.v`](typing/GuardChecker/PCUICStructuralGuardTests.v)
   runs it on concrete blocks and prints the assumptions of these theorems
   (primitive-type axioms only).
 
@@ -233,15 +271,15 @@ Consistency is proved for `structural_guard_checker`, at the level of PCUIC
 typing ([`setmodel/`](../../setmodel/README.md)).
 
 The direct checker runs the Template guard it is given (`TemplateGuardChecker`,
-[`TemplateGuardSpecification.v`](TemplateGuardSpecification.v)), related to the PCUIC
+[`TemplateGuardSpecification.v`](typing/TemplateGuardSpecification.v)), related to the PCUIC
 guard by `TemplateGuardCoincide` and, for the obligations,
 `TemplateGuardObligations` (`template_guard_obligations_none` for a PCUIC guard
 without obligations). The extracted checker runs at `accept_all_guard` with
 `direct_unguarded_template_guard`
-([`GuardChecker/TemplateDirectUnguardedGuard.v`](GuardChecker/TemplateDirectUnguardedGuard.v)), which
+([`GuardChecker/TemplateDirectUnguardedGuard.v`](kernel/GuardChecker/TemplateDirectUnguardedGuard.v)), which
 decides `wf_fixpoint` and `wf_cofixpoint` on the Template block;
 `direct_unguarded_guard_spec` proves `direct_recursive_guard_spec` for it at
-`accept_all_guard` given `Property1`, and `direct_unguarded_environment_correct`
+`accept_all_guard` given `DeepTypeCtorInjStatement`, and `direct_unguarded_environment_correct`
 states the checker's soundness for this run. There is no structural Template
 guard yet; a consistency corollary for the checker's runs is a follow-up.
 

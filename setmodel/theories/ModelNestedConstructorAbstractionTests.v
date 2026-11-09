@@ -52,7 +52,7 @@ Proof.
 Qed.
 Section Checked.
 Context {cf : checker_flags} (wfenv : wf ngh_env.1) (modeled : env_model ngh_env.1)
- (injectivity : Property1 ngh_env) (heads : DeclarativeNeutralInjectivity ngh_env)
+ (injectivity : DeepTypeCtorInjStatement ngh_env) (heads : DeclarativeNeutralInjectivity ngh_env)
  {normalization : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn ngh_env}.
 Example nca_checked_box v E values result : satisfies v (global_ext_constraints ngh_env) ->
  sat_ctx (genv_of ngh_env.1.(declarations)) v E [nested_binder_decl nmd_parameter] ->

@@ -1,8 +1,8 @@
 (* Distributed under the terms of the MIT license. *)
 (** Injectivity and certified comparison interfaces.
 
-    [Property1] states constructor agreement for weak-head normal types.
-    [Property2App] states declarative injectivity of neutral applications.
+    [DeepTypeCtorInjStatement] states constructor agreement for weak-head normal types.
+    [NeutralAppInjStatement] states declarative injectivity of neutral applications.
     [DeclarativeNeutralInjectivity] also covers the other neutral heads,
     with no-confusion at positive result types.
     [CertifiedNeutralAppComparison] separately states equality of their
@@ -128,9 +128,6 @@ Definition DeepTypeCtorInjStatement {cf : checker_flags} {gc : GuardChecker}
     cumulSpec0 typing Σ Γ pb A B (tSort S) ->
     deep_type_ctor_agree Σ Γ pb A B.
 
-Definition Property1 {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) : Type :=
-  DeepTypeCtorInjStatement Σ.
-
 (** Convertible neutrals have equal certified forms when both inferred
     type sorts are relevant. The derivations may use different types.
     Relevance is read from their stored sorts; proof neutrals are excluded. *)
@@ -143,9 +140,6 @@ Definition DeepNeutralInjStatement {cf : checker_flags} {gc : GuardChecker}
     deep_neutral Σ Γ y m Ty sy ->
     isSortRel sx Relevant -> isSortRel sy Relevant ->
     normal_form_eqb Σ n m = true.
-
-Definition Property2 {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) : Type :=
-  DeepNeutralInjStatement Σ.
 
 (** Predicate and block agreement for neutral matches and fixpoints.  A
     match may store its return at a lifted sort ([cumul_case_up]) and a
@@ -188,18 +182,15 @@ Definition NeutralAppInjStatement {cf : checker_flags} {gc : GuardChecker}
     cumulSpec0 typing Σ Γ Conv f g (tProd na sa sb A B) ×
     cumulSpec0 typing Σ Γ Conv a b A.
 
-Definition Property2App {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) : Type :=
-  NeutralAppInjStatement Σ.
-
 (** Retyping of the quotient reducts.  [cumul_quot_lift] and [cumul_quot_ind]
     carry the reduct's typing as a premise, and the computational relation,
     whose step rules carry no typing, has to recover it from the redex's: the
     matched node is typed at a [Quot] application that the [Quot.mk] node's
     own type is convertible to, and reading the element's type off that
     conversion is the injectivity of the neutral [Quot] spine,
-    [Property2App], instantiated at the schema.  Stated once here in the form
+    [NeutralAppInjStatement], instantiated at the schema.  Stated once here in the form
     the residuals of [PCUICComputationalNormalSound] ask for; its reduction to
-    [Property2App] is open, see [TO_REVIEW.md]. *)
+    [NeutralAppInjStatement] is open, see [TO_REVIEW.md]. *)
 Definition QuotReductRetyping {cf : checker_flags} {gc : GuardChecker}
     (Σ : global_env_ext) : Type :=
   (forall Γ lift u decl mk u' decl' n1 n2 n3 n4 n5 n6 mk1 mk2 mk3 na sA sB A B T,
@@ -471,7 +462,7 @@ Proof.
 Qed.
 
 Lemma declarative_neutral_injectivity_application {cf : checker_flags} {gc : GuardChecker} Σ :
-  DeclarativeNeutralInjectivity Σ -> Property2App Σ.
+  DeclarativeNeutralInjectivity Σ -> NeutralAppInjStatement Σ.
 Proof.
   intros injective Γ na na' sa sa' sb sb' A A' B B' f g a b r
     ordinary ordinary' neutral neutral' converted.
@@ -591,11 +582,11 @@ Proof.
   - exfalso. now eapply deep_whne_not_ind.
 Qed.
 
-Section Property1Consequences.
+Section TypeCtorInjectivityConsequences.
 Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}.
-Context (hInj : Property1 Σ).
+Context (hInj : DeepTypeCtorInjStatement Σ).
 
-Lemma property1_sort Γ pb s s' r r' S :
+Lemma type_ctor_inj_sort Γ pb s s' r r' S :
   whnf Σ Γ (tSort s) -> whnf Σ Γ (tSort s') ->
   typing Σ Γ (tSort s) (tSort r) ->
   typing Σ Γ (tSort s') (tSort r') ->
@@ -606,7 +597,7 @@ Proof.
   exact (deep_sort_agreement (hInj Γ pb _ _ r r' S w w' ht ht' hc)).
 Qed.
 
-Lemma property1_product_left Γ pb na sA sB A B Y r r' S :
+Lemma type_ctor_inj_product_left Γ pb na sA sB A B Y r r' S :
   whnf Σ Γ (tProd na sA sB A B) -> whnf Σ Γ Y ->
   typing Σ Γ (tProd na sA sB A B) (tSort r) ->
   typing Σ Γ Y (tSort r') ->
@@ -623,7 +614,7 @@ Proof.
     (hInj Γ pb _ _ r r' S w w' ht ht' hc)).
 Qed.
 
-Lemma property1_ind_left Γ pb i u args Y r r' S :
+Lemma type_ctor_inj_ind_left Γ pb i u args Y r r' S :
   whnf Σ Γ (tInd i u args) -> whnf Σ Γ Y ->
   typing Σ Γ (tInd i u args) (tSort r) ->
   typing Σ Γ Y (tSort r') ->
@@ -644,7 +635,7 @@ Qed.
     agree in relevance and the domains are chain related ([cumul_up_dom]);
     the codomain sorts agree in relevance and the codomains
     are chain related in the domain context. *)
-Lemma property1_product_injective Γ na na' sA sA' sB sB' A A' B B' r r' S :
+Lemma type_ctor_inj_product_injective Γ na na' sA sA' sB sB' A A' B B' r r' S :
   typing Σ Γ (tProd na sA sB A B) (tSort r) ->
   typing Σ Γ (tProd na' sA' sB' A' B') (tSort r') ->
   cumulSpec0 typing Σ Γ Conv
@@ -656,7 +647,7 @@ Lemma property1_product_injective Γ na na' sA sA' sB sB' A A' B B' r r' S :
     Chain Σ (Γ ,, vass na sA A) B B'.
 Proof.
   intros ht ht' hc.
-  destruct (property1_product_left Γ Conv na sA sB A B
+  destruct (type_ctor_inj_product_left Γ Conv na sA sB A B
     (tProd na' sA' sB' A' B') r r' S
     (dn_whnf_prod _ _ _ _ _ _ _) (dn_whnf_prod _ _ _ _ _ _ _) ht ht' hc)
     as [na0 [sA0 [sB0 [A0 [B0 [e [en [ca [wa [cb [wb [sa sb]]]]]]]]]]]].
@@ -666,7 +657,7 @@ Qed.
 
 (** Inductive injectivity compares universe instances and argument lists
     along the declared telescope. *)
-Lemma property1_ind_injective Γ i u u' args args' r r' S :
+Lemma type_ctor_inj_ind_injective Γ i u u' args args' r r' S :
   typing Σ Γ (tInd i u args) (tSort r) ->
   typing Σ Γ (tInd i u' args') (tSort r') ->
   cumulSpec0 typing Σ Γ Conv (tInd i u args) (tInd i u' args') (tSort S) ->
@@ -679,53 +670,53 @@ Lemma property1_ind_injective Γ i u u' args args' r r' S :
         Γ args args' (List.rev (ind_telescope mdecl idecl u)).
 Proof.
   intros ht ht' hc.
-  destruct (property1_ind_left Γ Conv i u args (tInd i u' args') r r' S
+  destruct (type_ctor_inj_ind_left Γ Conv i u args (tInd i u' args') r r' S
     (dn_whnf_ind _ _ _ _ _) (dn_whnf_ind _ _ _ _ _) ht ht' hc)
     as [u0 [args0 [md [id [e [hd [cu [cu' [ce cw]]]]]]]]].
   injection e as e1 e2. subst u0 args0.
   exists md, id. exact (hd, (cu, (cu', (ce, cw)))).
 Qed.
 
-(** [Property1] separates products from applied inductives in both
+(** [DeepTypeCtorInjStatement] separates products from applied inductives in both
     orientations. *)
-Lemma property1_prod_not_ind Γ na sA sB A B i u l r r' S :
+Lemma type_ctor_inj_prod_not_ind Γ na sA sB A B i u l r r' S :
   typing Σ Γ (tProd na sA sB A B) (tSort r) ->
   typing Σ Γ (tInd i u l) (tSort r') ->
   cumulSpec0 typing Σ Γ Conv (tProd na sA sB A B) (tInd i u l) (tSort S) ->
   False.
 Proof.
   intros ht ht' hc.
-  destruct (property1_product_left Γ Conv na sA sB A B (tInd i u l) r r' S
+  destruct (type_ctor_inj_product_left Γ Conv na sA sB A B (tInd i u l) r r' S
     (dn_whnf_prod _ _ _ _ _ _ _) (dn_whnf_ind _ _ _ _ _) ht ht' hc)
     as [na' [sA' [sB' [A' [B' [e _]]]]]].
   discriminate e.
 Qed.
 
-Lemma property1_ind_not_prod Γ i u l na sA sB A B r r' S :
+Lemma type_ctor_inj_ind_not_prod Γ i u l na sA sB A B r r' S :
   typing Σ Γ (tInd i u l) (tSort r) ->
   typing Σ Γ (tProd na sA sB A B) (tSort r') ->
   cumulSpec0 typing Σ Γ Conv (tInd i u l) (tProd na sA sB A B) (tSort S) ->
   False.
 Proof.
   intros ht ht' hc.
-  destruct (property1_ind_left Γ Conv i u l (tProd na sA sB A B) r r' S
+  destruct (type_ctor_inj_ind_left Γ Conv i u l (tProd na sA sB A B) r r' S
     (dn_whnf_ind _ _ _ _ _) (dn_whnf_prod _ _ _ _ _ _ _) ht ht' hc)
     as [u' [l' [md [id [e _]]]]].
   discriminate e.
 Qed.
 
 (** Convertible applied inductives have the same inductive identifier. *)
-Lemma property1_ind_same Γ i j u u' l l' r r' S :
+Lemma type_ctor_inj_ind_same Γ i j u u' l l' r r' S :
   typing Σ Γ (tInd i u l) (tSort r) ->
   typing Σ Γ (tInd j u' l') (tSort r') ->
   cumulSpec0 typing Σ Γ Conv (tInd i u l) (tInd j u' l') (tSort S) ->
   i = j.
 Proof.
   intros ht ht' hc.
-  destruct (property1_ind_left Γ Conv i u l (tInd j u' l') r r' S
+  destruct (type_ctor_inj_ind_left Γ Conv i u l (tInd j u' l') r r' S
     (dn_whnf_ind _ _ _ _ _) (dn_whnf_ind _ _ _ _ _) ht ht' hc)
     as [u0 [l0 [md [id [e _]]]]].
   now injection e as e1 e2.
 Qed.
 
-End Property1Consequences.
+End TypeCtorInjectivityConsequences.

@@ -43,7 +43,7 @@ Qed.
 
 Section FixCongruenceComparison.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
-Context (hNorm : DeepNormalizationIn Σ) (hInj : Property1 Σ).
+Context (hNorm : DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ).
 
 Theorem spine_reduction_congruence_comparison {Γ args args'}
     (agreement : All2 (spine_entry_reduction_congruence Σ Γ) args args') :

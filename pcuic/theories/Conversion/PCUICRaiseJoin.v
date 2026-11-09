@@ -99,7 +99,7 @@ Definition head_class (t : term) : nat :=
 Section Heads.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
   {Σ : global_env_ext} (wfΣ : wf Σ).
-Context (hNorm : DeepNormalizationIn Σ) (hInj : Property1 Σ).
+Context (hNorm : DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ).
 
 (** Chained product domains carry the same relevance. *)
 Lemma prod_chain_relevance {Γ na sD sB D B na' sD' sB' D' B' T T'} :

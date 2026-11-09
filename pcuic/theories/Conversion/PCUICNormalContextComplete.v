@@ -47,7 +47,7 @@ End AlphaTransport.
 
 Section AlphaComparison.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
-Context (hNorm : DeepNormalizationIn Σ) (hInj : Property1 Σ).
+Context (hNorm : DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ).
 
 Lemma deep_type_alpha_unique {Γ Δ A n m s s'} :
   eq_context_upto_names Γ Δ ->

@@ -17,7 +17,7 @@ Import L.
 Set Default Goal Selector "!".
 Section Realized.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
- (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ}
+ (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ}
  (g : genv) (good : genv_ok g)
  (sound : (forall Γ t T, typing Σ Γ t T -> Pty Σ g Γ t T) ×
    (forall Γ pb t u A, cumulSpec0 typing Σ Γ pb t u A -> Pcm Σ g Γ pb t u A)).
@@ -86,7 +86,7 @@ Let g := gAr rest new_name new_block X.
 
 
 Context (wfstage : wf staged) (modeled_stage : env_model staged)
- (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ}
+ (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ}
  (invariant : vfam_inv X)
  (small : forall u v j body args,
    consistent_instance_ext Σ new_block.(ind_universes) u ->
@@ -169,7 +169,7 @@ Context {cf : checker_flags} univs retro new_name (new_block : mutual_inductive_
  (checked : on_inductive (lift_typing typing)
    (mk_global_env univs rest retro,new_block.(ind_universes)) new_name new_block).
 Let stage := mk_global_env univs ((new_name,InductiveDecl (arities_decl new_block))::rest) retro.
-Context (hInj : Property1 (stage,φ)) (hHeads : DeclarativeNeutralInjectivity (stage,φ)) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn (stage,φ)}.
+Context (hInj : DeepTypeCtorInjStatement (stage,φ)) (hHeads : DeclarativeNeutralInjectivity (stage,φ)) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn (stage,φ)}.
 Let stage_data := nested_checked_arity_stage univs retro new_name new_block rest
  wfbase fresh_new modeled legal checked.
 Definition nested_checked_unit_application_opening :=

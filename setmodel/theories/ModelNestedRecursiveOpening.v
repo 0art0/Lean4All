@@ -17,7 +17,7 @@ Import L.
 Set Default Goal Selector "!".
 Section Realized.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
- (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ}
+ (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ}
  (g : genv) (good : genv_ok g)
  (sound : (forall Γ t T, typing Σ Γ t T -> Pty Σ g Γ t T) ×
    (forall Γ pb t u A, cumulSpec0 typing Σ Γ pb t u A -> Pcm Σ g Γ pb t u A)).
@@ -119,7 +119,7 @@ Proof.
  exact (trans old_meaning (ind_sem_agree _ _ _ _ _ _ _ _ _ agree)).
 Qed.
 Context (wfstage : wf staged) (modeled_stage : env_model staged)
- (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ}
+ (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ}
  (invariant : vfam_inv X)
  (small : forall u v j body args,
    consistent_instance_ext Σ new_block.(ind_universes) u ->

@@ -24,7 +24,7 @@ Local Open Scope type_scope.
 Section ProjectionRetyping.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ)
-  (hInj : Property1 Σ).
+  (hInj : DeepTypeCtorInjStatement Σ).
 
 Lemma projection_inductive_telescope {p md id cd pd}
     (declared : declared_projection Σ p md id cd pd) u :
@@ -80,7 +80,7 @@ Proof.
   destruct (annotated_typing_boundary (wfΣ := wfΣ) exposed) as [snew new_head].
   pose proof (heads := chain_ind_collapse wfΣ hNorm hInj old_head
     (typing_unique wfΣ Γ c _ _ old exposed)).
-  destruct (property1_ind_injective hInj _ _ _ _ _ _ _ _ _ old_head new_head heads)
+  destruct (type_ctor_inj_ind_injective hInj _ _ _ _ _ _ _ _ _ old_head new_head heads)
     as [md0 [id0 [declared0 [old_instance [new_instance [instances arguments]]]]]].
   assert (same : md0 = md' /\ id0 = id').
   { exact (declared_inductive_inj

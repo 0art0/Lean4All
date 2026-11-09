@@ -4,7 +4,7 @@
 
     [type_Prod] pins every product binder's relevance to the sort of its
     domain, and substituting the preceding arguments or local definitions
-    keeps the binder. Product injectivity ([Property1]) transports that
+    keeps the binder. Product injectivity ([DeepTypeCtorInjStatement]) transports that
     binder along the application spine to the annotation of the argument's
     own application node. A checker can therefore decide whether fixpoint
     unfolding may inspect the argument without inferring its type. *)
@@ -103,7 +103,7 @@ Proof.
 Qed.
 
 Section FixArgumentRelevance.
-Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
   (hNorm : TypingCertificates.DeepNormalizationIn Σ).
 
 Lemma annotated_let_inversion {Γ na s b B t A U} :

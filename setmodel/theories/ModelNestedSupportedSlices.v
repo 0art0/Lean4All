@@ -84,7 +84,7 @@ Context n body (single : md.(ind_bodies) = [body]) (bound : n <= context_assumpt
  (certificates : All (fun cd => staged_uniform_source (cumulSpec0 typing) Σ (mkInd kn 0)
    (abstract_ind_instance md) n (firstn n (to_extended_list (smash_context [] md.(ind_params))))
    (smash_context [] md.(ind_params)) (nested_constructor_source kn md body cd)) body.(ind_ctors))
- (hInj : Property1 Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ}.
+ (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ}.
 Theorem supported_uniform_specialization_exact prefix w args x
  (valid : slice_lawful md (global_ext_constraints Σ) w) (chosen : firstn n args ≡ prefix) :
  Family w 0 args x ↔
