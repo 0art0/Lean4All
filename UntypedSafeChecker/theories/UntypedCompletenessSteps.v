@@ -25,6 +25,10 @@ From Equations.Prop Require Import DepElim.
 From Stdlib Require Import Lia.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
+From MetaRocq.PCUIC Require PCUICConversionChain PCUICAnnotatedTypingUnique.
+From MetaRocq.PCUIC.Conversion Require PCUICChainCollapse PCUICRaiseJoin PCUICErasureNormalDeterminism PCUICNormalReductionComplete PCUICNormalComplete.
+From MetaRocq.SafeChecker Require TemplateConversionVerdicts TemplateConversionSplitTypes PCUICNestedPositivityNormalizationOrder.
+Import PCUICAnnotatedTypingUnique.
 Set Default Goal Selector "!".
 Module C := TypingCertificates.
 
@@ -72,28 +76,117 @@ Proof. intro g. econstructor; [exact g|constructor]. Qed.
 (** Two sorts of one type are both propositional or neither. *)
 Lemma sort_sprop_agree Γ A s s' :
  typing Σ Γ A (tSort s) -> typing Σ Γ A (tSort s') -> Sort.is_sprop s = Sort.is_sprop s'.
-Proof.
- intros left right.
- pose proof (sorts := ComputationalSoundness.typing_types_comparison wfΣ left right
-   (type_Sort _ _ _ (typing_wf_local left) (typing_wf_sort wfΣ left))).
- pose proof (same := property1_sort hInj Γ Conv s s' _ _ _ (C.dn_whnf_sort _ _ _) (C.dn_whnf_sort _ _ _)
-   (type_Sort _ _ _ (typing_wf_local left) (typing_wf_sort wfΣ left))
-   (type_Sort _ _ _ (typing_wf_local right) (typing_wf_sort wfΣ right)) sorts).
- destruct s, s'; cbn in same |- *; try reflexivity; contradiction.
-Qed.
+Proof. exact (PCUICNormalComplete.sort_is_prop_unique wfΣ hNorm hInj). Qed.
 
 (** An answer that is complete is correct, by soundness. *)
 Lemma progress_of_answer Γ t u A A' answer
  (left : typing Σ Γ t A) (right : typing Σ Γ u A') (comparable : comparable_types (Σ := Σ) Γ A A') :
  exec (Untyped.conv_step declarations universes (trans_local Γ) (trans t) (trans u)) (Some answer) ->
- (∥ cumulSpec0 typing Σ Γ Conv t u A ∥ -> answer = true) ->
- @value_progress cf gc Σ declarations Γ t u A.
+ (@untyped_related cf gc gcc Σ Γ t u -> answer = true) ->
+ @value_progress cf gc gcc Σ declarations Γ t u A.
 Proof.
  intros execution complete.
  pose proof (derivation := orec_returns_graph body (untyped_conv (trans_local Γ) (trans t) (trans u)) _ _ execution).
  exists answer. split; [exact derivation|]. split; [|exact complete].
  intros ->. exact (untyped_checker_sound wfΣ hInj hHeads hNorm hComparison translated Γ t u
    (untyped_graph_value declarations universes _ _ derivation) A A' left right comparable).
+Qed.
+
+(** ** Lifted heads *)
+
+Local Abbreviation not_up := PCUICErasureNormalDeterminism.not_up.
+Local Abbreviation lift_core := PCUICChainCollapse.lift_core.
+Local Abbreviation is_prod := PCUICChainCollapse.is_prod.
+Local Abbreviation nf_core_size := PCUICNestedPositivityNormalizationOrder.nf_core_size.
+
+Lemma not_up_dec x : not_up x + ~ not_up x.
+Proof. destruct x; cbn; first [left; exact I|right; intro f; exact f]. Qed.
+
+Lemma lift_core_not_up x : not_up x -> lift_core x = x.
+Proof. destruct x; cbn; intro h; first [reflexivity|contradiction]. Qed.
+
+Lemma trans_lift_core x : trans (lift_core x) = trans x.
+Proof. destruct x; reflexivity. Qed.
+
+Lemma mkApps_not_up f l : not_up f -> not_up (mkApps f l).
+Proof. revert f; induction l as [|a l IH]; intros f h; [exact h|apply IH; exact I]. Qed.
+
+Lemma whne_not_up j (cert : C.certified_derivation Σ j) :
+ forall Γ s s' X, j = C.nj_whne Γ (tUp s s' X) -> False.
+Proof.
+ induction cert; intros Γ0 s0 s0' X0 shape; try discriminate shape;
+ injection shape; intros eapp _; match type of eapp with mkApps ?f ?l = _ =>
+   exact (eq_rect _ not_up (mkApps_not_up f l I) _ eapp) end.
+Qed.
+
+(** A weak head normal form under one lift is a sort, an inductive or a
+    neutral, itself in weak head normal form and not lifted. *)
+Lemma lift_core_whnf Γ T : C.whnf Σ Γ T -> C.whnf Σ Γ (lift_core T) * not_up (lift_core T).
+Proof.
+ intro w. destruct T; cbn [lift_core]; try solve [split; [exact w|exact I]].
+ unfold C.whnf in w. depelim w;
+ try match goal with h : tUp _ _ _ = mkApps ?f ?l |- _ =>
+   exfalso; exact (eq_rect _ not_up (mkApps_not_up f l I) _ (eq_sym h)) end;
+ try match goal with h : C.certified_derivation _ (C.nj_whne _ (tUp _ _ _)) |- _ =>
+   exfalso; exact (whne_not_up _ h _ _ _ _ eq_refl) end.
+ all: match goal with
+ | h : C.certified_derivation _ (C.nj_whne _ ?X) |- _ =>
+   split; [apply C.dn_whnf_ne; exact h|];
+   destruct X; cbn; try exact I; exact (whne_not_up _ h _ _ _ _ eq_refl)
+ | |- _ => split; [first [apply C.dn_whnf_ind|apply C.dn_whnf_sort]|exact I]
+ end.
+Qed.
+
+(** A lifted term is a type. *)
+Lemma up_sorted Γ t A : typing Σ Γ t A -> ~ not_up t -> ∑ k, typing Σ Γ t (tSort k).
+Proof.
+ intros h nu. destruct t; try (exfalso; exact (nu I)).
+ destruct (inversion_tUp h) as [inner [w l]]. eexists; exact (type_Up _ _ _ _ _ inner w l).
+Qed.
+
+(** When one operand of a comparable pair is a type, so is the other. *)
+Lemma comparable_types_sorted Γ t u A A' :
+ typing Σ Γ t A -> typing Σ Γ u A' -> comparable_types (Σ := Σ) Γ A A' ->
+ (∑ k, typing Σ Γ t (tSort k)) + (∑ k, typing Σ Γ u (tSort k)) ->
+ ∑ k k', typing Σ Γ t (tSort k) × typing Σ Γ u (tSort k').
+Proof.
+ intros left right comparable [[k tk]|[k uk]].
+ - exists k. destruct comparable as [ch|(s0 & s0' & [-> ->])].
+   + pose proof (toK := typing_unique wfΣ _ _ _ _ left tk).
+     exists k. split; [exact tk|].
+     exact (PCUICChainCollapse.chain_retype wfΣ
+       (PCUICConversionChain.chain_trans (PCUICConversionChain.chain_sym ch) toK) right).
+   + exists s0'. split; [exact tk|exact right].
+ - destruct comparable as [ch|(s0 & s0' & [-> ->])].
+   + pose proof (toK := typing_unique wfΣ _ _ _ _ right uk).
+     exists k, k. split; [|exact uk].
+     exact (PCUICChainCollapse.chain_retype wfΣ (PCUICConversionChain.chain_trans ch toK) left).
+   + exists s0, k. split; [exact left|exact uk].
+Qed.
+
+(** The sort of a type is itself typed at its successor. *)
+Lemma sorted_sort Γ X r : typing Σ Γ X (tSort r) -> typing Σ Γ (tSort r) (tSort (Sort.super r)).
+Proof.
+ intro h. destruct (annotated_typing_boundary (wfΣ := wfΣ) h) as [ss sortS].
+ exact (type_Sort _ _ _ (typing_wf_local h) (typing_sort_wf wfΣ sortS)).
+Qed.
+
+(** A weak head normal form of a sort has a certificate whose weak head
+    reduct is itself. *)
+Lemma fresh_whnf Γ X r : C.whnf Σ Γ X -> typing Σ Γ X (tSort r) ->
+ {n & {nA & {A' & C.deep_normal Σ Γ X n (tSort r) nA (Sort.super r) *
+   C.certified_derivation Σ (C.nj_normal_whnf Γ X n A' nA (Sort.super r))}}}.
+Proof.
+ intros w h.
+ pose proof (sortR := sorted_sort _ _ _ h).
+ destruct (@C.deep_type_normalization_in cf gc Σ hNorm Γ X (tSort r) (Sort.super r) h sortR) as [nA [n cert]].
+ pose proof (cert0 := cert).
+ unfold C.deep_normal in cert. depelim cert.
+ 2:{ exfalso. destruct r; discriminate. }
+ depelim cert2.
+ match goal with red : C.certified_derivation _ (C.nj_red _ _ _) |- _ =>
+   pose proof (same := PCUICNormalReductionComplete.whnf_whred_identity wfΣ hNorm hInj w red) end.
+ subst. exists n, nA, A'. split; [exact cert0|exact cert3].
 Qed.
 
 (** ** The weak head normal forms *)
@@ -103,26 +196,27 @@ Record untyped_head_obligations := {
    (cert0 : C.deep_normal Σ Γ t0 n A nA s)
    (certT : C.certified_derivation Σ (C.nj_normal_whnf Γ t n A' nA s))
    (certU : C.certified_derivation Σ (C.nj_normal_whnf Γ u n' A'' nA' s')),
-   cumulSpec0 typing Σ Γ Conv t0 t A -> C.whnf Σ Γ t -> C.whnf Σ Γ u ->
-   (forall child, task_size child < nf_size n -> @task_progress cf gc Σ declarations child) ->
+   cumulSpec0 typing Σ Γ Conv t0 t A -> C.whnf Σ Γ t -> C.whnf Σ Γ u -> not_up t -> not_up u ->
+   (forall child, task_size child < nf_core_size n -> @task_progress cf gc gcc Σ declarations child) ->
    typing Σ Γ t A -> typing Σ Γ u A2 -> typing Σ Γ A (tSort s) -> typing Σ Γ A2 (tSort s') ->
    comparable_types (Σ := Σ) Γ A A2 -> Sort.is_sprop s = false ->
    exists answer,
      exec (Untyped.head_step declarations universes (trans_local Γ) (trans t) (trans u)) (Some answer) /\
-     (∥ cumulSpec0 typing Σ Γ Conv t u A ∥ -> answer = true) }.
+     ((∥ cumulSpec0 typing Σ Γ Conv t u A ∥ +
+       (is_prod t = true × is_prod u = true × ∥ PCUICConversionChain.Chain Σ Γ t u ∥)) -> answer = true) }.
 
 (** ** The value step *)
 
 Theorem values_complete (ho : untyped_head_obligations) Γ t u A A' s s' n nA
  (certL : C.deep_normal Σ Γ t n A nA s)
  (earlier : forall child, task_lt child (utask_values Γ t u A A' s s' n nA certL) ->
-   @task_progress cf gc Σ declarations child)
+   @task_progress cf gc gcc Σ declarations child)
  (left : typing Σ Γ t A) (right : typing Σ Γ u A') (sorted : typing Σ Γ A (tSort s))
  (sorted' : typing Σ Γ A' (tSort s')) (comparable : comparable_types (Σ := Σ) Γ A A') :
- @value_progress cf gc Σ declarations Γ t u A.
+ @value_progress cf gc gcc Σ declarations Γ t u A.
 Proof.
- assert (leftIH : forall child, task_size child < nf_size n ->
-   @task_progress cf gc Σ declarations child).
+ assert (leftIH : forall child, task_size child < nf_core_size n ->
+   @task_progress cf gc gcc Σ declarations child).
  { intros child lower. apply earlier. exact lower. }
  clear earlier.
  destruct (@C.deep_type_normalization_in cf gc Σ hNorm Γ u A' s' right sorted') as [nA' [n' certR]].
@@ -131,16 +225,18 @@ Proof.
    unfold Untyped.conv_step. rewrite shortcut. constructor. }
  assert (proofG : exec (Untyped.is_proof declarations (trans_local Γ) (trans t))
    (Some (Sort.is_sprop s))).
- { rewrite (is_proof_typed wfΣ hInj translated Γ t A s left sorted). constructor. }
+ { rewrite (is_proof_typed wfΣ hInj hNorm translated Γ t A s left sorted). constructor. }
  destruct (Sort.is_sprop s) eqn:sprop.
  { apply (progress_of_answer Γ t u A A' true left right comparable); [|reflexivity].
    unfold Untyped.conv_step. rewrite shortcut.
    eapply graph_bind; [exact proofG|]. constructor. }
  assert (sprop' : Sort.is_sprop s' = false).
- { destruct comparable as [[sc types]|(s0 & s0' & [-> ->])].
-   - destruct (cumul_typing wfΣ _ _ _ _ _ types) as [sortedAc sortedA'].
-     rewrite <- (sort_sprop_agree Γ A' sc s' sortedA' sorted').
-     rewrite <- (sort_sprop_agree Γ A s sc sorted sortedAc). exact sprop.
+ { destruct comparable as [ch|(s0 & s0' & [-> ->])].
+   - destruct (Sort.is_sprop s') eqn:isS'; [|reflexivity].
+     destruct s'; try discriminate isS'.
+     destruct (PCUICChainCollapse.chain_sprop_conv wfΣ hNorm hInj (PCUICConversionChain.chain_sym ch) sorted')
+       as [_ atSProp].
+     rewrite <- sprop. exact (sort_sprop_agree Γ A sSProp s atSProp sorted).
    - rewrite (sort_sprop_agree Γ (tSort s0') s' (Sort.super s0') sorted'
        (type_Sort _ _ _ (typing_wf_local sorted') (typing_sort_wf wfΣ sorted'))).
      destruct s0'; reflexivity. }
@@ -160,25 +256,105 @@ Proof.
  destruct (cumul_typing wfΣ _ _ _ _ _ redT) as [_ left'].
  destruct (cumul_typing wfΣ _ _ _ _ _ redU') as [_ right'].
  pose proof (closed := wf_local_closed_context (typing_wf_local left)).
- assert (heads : ∥ cumulSpec0 typing Σ Γ Conv t u A ∥ -> ∥ cumulSpec0 typing Σ Γ Conv t' t'0 A ∥).
- { intros [conv]. constructor.
-   destruct (cumul_typing wfΣ _ _ _ _ _ conv) as [_ rightA].
-   exact (cumul_Trans _ _ _ _ _ _ _ _ closed (cumul_Sym _ _ _ _ _ _ _ redT)
-     (cumul_Trans _ _ _ _ _ _ _ _ closed conv (conversion_retype wfΣ c0 rightA))). }
+ (* Related operands have related weak head normal forms. *)
+ assert (related : @untyped_related cf gc gcc Σ Γ t u ->
+   ∥ cumulSpec0 typing Σ Γ Conv t' t'0 A +
+   (∑ k k', typing Σ Γ t' (tSort k) × typing Σ Γ t'0 (tSort k') × PCUICConversionChain.Chain Σ Γ t' t'0) ∥).
+ { intro rel.
+   assert (cases : ∥ cumulSpec0 typing Σ Γ Conv t u A +
+     (∑ k k', typing Σ Γ t (tSort k) × typing Σ Γ u (tSort k') × PCUICConversionChain.Chain Σ Γ t u) ∥).
+   { destruct rel as [join|(k & k' & tk & uk & [ch])].
+     2:{ constructor. right. exact (k; k'; (tk, (uk, ch))). }
+     destruct comparable as [ch|(s0 & s0' & [-> ->])].
+     - destruct (TemplateConversionVerdicts.TemplateConversionErasureCoherence.template_erased_join_conversion
+         wfΣ hInj hHeads hNorm hComparison join left right ch) as [conv].
+       constructor. left. exact conv.
+     - destruct (TemplateConversionSplitTypes.TemplateConversionTwoContextsShortcuts.erased_join_type_chain
+         wfΣ hInj hHeads hNorm hComparison join left right) as [ch].
+       constructor. right. exact (s0; s0'; (left, (right, ch))). }
+   destruct cases as [[conv|(k & k' & tk & uk & ch)]].
+   - constructor. left.
+     destruct (cumul_typing wfΣ _ _ _ _ _ conv) as [_ rightA].
+     exact (cumul_Trans _ _ _ _ _ _ _ _ closed (cumul_Sym _ _ _ _ _ _ _ redT)
+       (cumul_Trans _ _ _ _ _ _ _ _ closed conv (conversion_retype wfΣ c0 rightA))).
+   - constructor. right. pose proof (tconv := conversion_retype wfΣ redT tk).
+     pose proof (uconv := conversion_retype wfΣ redU' uk).
+     destruct (cumul_typing wfΣ _ _ _ _ _ tconv) as [_ tk'].
+     destruct (cumul_typing wfΣ _ _ _ _ _ uconv) as [_ uk'].
+     exists k, k'. split; [exact tk'|split; [exact uk'|]].
+     exact (PCUICConversionChain.chain_trans
+       (PCUICConversionChain.chain_sym (PCUICConversionChain.chain_cons (k; tconv) (PCUICConversionChain.chain_nil _ _ _)))
+       (PCUICConversionChain.chain_trans ch
+         (PCUICConversionChain.chain_cons (k'; uconv) (PCUICConversionChain.chain_nil _ _ _)))). }
  destruct (template_partial_shortcut (trans t') (trans t'0)) eqn:shortcut'.
  { apply (progress_of_answer Γ t u A A' true left right comparable); [|reflexivity].
    unfold Untyped.conv_step. rewrite shortcut.
    eapply graph_bind; [exact proofG|]. cbn [Untyped.pure].
    eapply graph_bind; [exact (graph_whnf _ _ _ whnfT)|].
    eapply graph_bind; [exact (graph_whnf _ _ _ whnfU)|]. rewrite shortcut'. constructor. }
- destruct (ho.(obligation_head) Γ t t' t'0 A A' s s' _ _ _ _ _ _ cert0 certL3 certR3
-   (conversion_retype wfΣ c left) certL2_2 certR2_2 leftIH left' right' sorted sorted' comparable sprop)
-   as [answer [headG complete]].
- apply (progress_of_answer Γ t u A A' answer left right comparable).
- - unfold Untyped.conv_step. rewrite shortcut.
-   eapply graph_bind; [exact proofG|]. cbn [Untyped.pure].
-   eapply graph_bind; [exact (graph_whnf _ _ _ whnfT)|].
-   eapply graph_bind; [exact (graph_whnf _ _ _ whnfU)|]. rewrite shortcut'. exact headG.
- - intro conv. exact (complete (heads conv)).
+ (* A lifted head is a type, and so is the other: both are compared
+    through their cores, afresh at their sorts. *)
+ assert (lifted_case : (~ not_up t') + (~ not_up t'0) -> @value_progress cf gc gcc Σ declarations Γ t u A).
+ { intro lifted.
+   destruct (comparable_types_sorted Γ t' t'0 A A' left' right' comparable
+     ltac:(destruct lifted as [up|up]; [left; exact (up_sorted _ _ _ left' up)|right; exact (up_sorted _ _ _ right' up)]))
+     as (k & k' & tk & uk).
+   destruct (lift_core_whnf Γ t' certL2_2) as [wX nuX].
+   destruct (lift_core_whnf Γ t'0 certR2_2) as [wY nuY].
+   destruct (PCUICRaiseJoin.lift_core_typing tk) as [kX hX].
+   destruct (PCUICRaiseJoin.lift_core_typing uk) as [kY hY].
+   destruct (fresh_whnf Γ _ kX wX hX) as (nX & nSX & AX & cX0 & cXT).
+   destruct (fresh_whnf Γ _ kY wY hY) as (nY & nSY & AY & cYT0 & cYT).
+   (* The fresh certificate has the size of the task's. *)
+   pose proof (tT := PCUICChainCollapse.chain_retype wfΣ
+     (typing_unique wfΣ _ _ _ _ left' tk) left).
+   pose proof (toCore := PCUICConversionChain.chain_cons (k; conversion_retype wfΣ redT tT)
+     (PCUICRaiseJoin.lift_core_chain tk)).
+   destruct (PCUICNormalComplete.deep_normal_typed_at_sort wfΣ hNorm hInj cert0 tT) as [R1 dT].
+   destruct (PCUICNormalComplete.deep_normal_typed_at_sort wfΣ hNorm hInj cX0 hX) as [R2 dX].
+   pose proof (size := PCUICNestedPositivityNormalizationOrder.nested_chain_core_size wfΣ hInj hNorm hComparison
+     Γ _ _ _ _ _ _ dT dX toCore).
+   assert (ihX : forall child, task_size child < nf_core_size nX -> @task_progress cf gc gcc Σ declarations child).
+   { intros child lower. apply leftIH. rewrite size. exact lower. }
+   pose proof (sortX := sorted_sort _ _ _ hX).
+   pose proof (sortY := sorted_sort _ _ _ hY).
+   destruct (ho.(obligation_head) Γ _ _ _ (tSort kX) (tSort kY) (Sort.super kX) (Sort.super kY) _ _ _ _ _ _
+     cX0 cXT cYT (cumul_Refl _ _ _ _ _ _ hX) wX wY nuX nuY ihX hX hY sortX sortY
+     (inr (kX; kY; (eq_refl, eq_refl))) ltac:(destruct kX; reflexivity)) as [answer [headG complete]].
+   apply (progress_of_answer Γ t u A A' answer left right comparable).
+   - unfold Untyped.conv_step. rewrite shortcut.
+     eapply graph_bind; [exact proofG|]. cbn [Untyped.pure].
+     eapply graph_bind; [exact (graph_whnf _ _ _ whnfT)|].
+     eapply graph_bind; [exact (graph_whnf _ _ _ whnfU)|]. rewrite shortcut'.
+     rewrite <- (trans_lift_core t'), <- (trans_lift_core t'0). exact headG.
+   - intro rel. apply complete. left.
+     assert (ch : ∥ PCUICConversionChain.Chain Σ Γ t' t'0 ∥).
+     { destruct (related rel) as [[conv|(k1 & k1' & tk1 & uk1 & ch)]]; constructor; [|exact ch].
+       exact (PCUICConversionChain.chain_cons (k; conversion_retype wfΣ conv tk)
+         (PCUICConversionChain.chain_nil _ _ _)). }
+     destruct ch as [ch].
+     pose proof (la := PCUICChainCollapse.chain_lagree wfΣ hNorm hInj tk certL2_2 certR2_2 ch).
+     depelim la.
+     + exfalso. destruct lifted as [up|up]; exact (up I).
+     + exact (sq (conversion_retype wfΣ c1 hX)). }
+ destruct (not_up_dec t') as [nuT|upT]; [destruct (not_up_dec t'0) as [nuU|upU]|].
+ - (* Neither head is lifted. *)
+   destruct (ho.(obligation_head) Γ t t' t'0 A A' s s' _ _ _ _ _ _ cert0 certL3 certR3
+     (conversion_retype wfΣ c left) certL2_2 certR2_2 nuT nuU leftIH left' right' sorted sorted' comparable sprop)
+     as [answer [headG complete]].
+   apply (progress_of_answer Γ t u A A' answer left right comparable).
+   + unfold Untyped.conv_step. rewrite shortcut.
+     eapply graph_bind; [exact proofG|]. cbn [Untyped.pure].
+     eapply graph_bind; [exact (graph_whnf _ _ _ whnfT)|].
+     eapply graph_bind; [exact (graph_whnf _ _ _ whnfU)|]. rewrite shortcut'. exact headG.
+   + intro rel.
+     destruct (related rel) as [[conv|(k & k' & tk & uk & ch)]]; apply complete; [left; exact (sq conv)|].
+     pose proof (la := PCUICChainCollapse.chain_lagree wfΣ hNorm hInj tk certL2_2 certR2_2 ch).
+     depelim la.
+     * right. split; [reflexivity|split; [reflexivity|exact (sq ch)]].
+     * left. rewrite (lift_core_not_up _ nuT), (lift_core_not_up _ nuU) in c1.
+       exact (sq (conversion_retype wfΣ c1 left')).
+ - exact (lifted_case (inr upU)).
+ - exact (lifted_case (inl upT)).
 Qed.
 End Steps.

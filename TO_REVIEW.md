@@ -3638,3 +3638,23 @@ to the actual product's domain (`raise_prod_split`), and an inductive
 type is reached by a chain (`raise_from_ind`). The eta hook therefore
 compares bodies in the checker's context `Γ ,, vass na sa C` and moves the
 comparison to the actual domain with `untyped_convertible_vass_chain`.
+
+## 80. The untyped checker's completeness is stated against erased joins (decided 2026-11-09)
+
+The internal invariant of the untyped checker's completeness used to be
+`answer = true <-> ∥conv t u A∥`. With explicit lifts it is false in the
+branch where the two operands are compared as types of possibly different
+sorts: for `t := Nat : Set` and `u := tUp Set Type1 Nat : Type1` the
+checker answers true, since the erasures agree, but `u` is not of type
+`Set`, so no conversion at `A` exists. The internal `value_progress` now
+reads: the answer exists, `answer = true` gives `template_erased_join Σ Γ Γ t u`,
+and `untyped_related Γ t u -> answer = true`, where `untyped_related` is an
+erased join or, for two types, a `Chain` between them. The completeness
+measure is `nf_core_size`, which does not count lifts, because
+`normal_form_eqb` compares annotations up to lifts. The root
+`untyped_complete` keeps its statement (conversion at one type `A`), going
+through `chain_nil` and the join/conversion bridge
+(`conversion_join`, `template_erased_join_conversion`). In the step proof a
+lifted weak head normal form is compared through its core
+(`lift_core`), at its own sort, with a fresh certificate of the same core
+size (`nested_chain_core_size`).

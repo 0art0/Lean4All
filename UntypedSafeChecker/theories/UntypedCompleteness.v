@@ -12,6 +12,8 @@ From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICGuardSpecification.
+From MetaRocq.PCUIC.Conversion Require PCUICArityRaise.
+From MetaRocq.SafeChecker Require PCUICNestedPositivityNormalizationOrder TemplateConversionVerdicts TemplateConversionSimulations.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalRenaming
   PCUICNormalComparisonInduction.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
@@ -87,28 +89,35 @@ Proof.
 Qed.
 
 Lemma infer_total Γ t A (typed : typing Σ Γ t A) :
- {X & typing Σ Γ t X * graph body (untyped_local (request_infer (trans_local Γ) (trans t))) (Some (trans X))}.
+ {t' & {X & (trans t' = trans t) * typing Σ Γ t' X * PCUICArityRaise.Raise Σ Γ X A *
+   graph body (untyped_local (request_infer (trans_local Γ) (trans t))) (Some (trans X))}}.
 Proof.
- destruct (template_split_reader_total wfΣ hInj hHeads hNorm hComparison translated t Γ A typed) as [X [typedX derivation]].
- exists X. split; [exact typedX|]. apply transfer_local. exact derivation.
+ destruct (template_split_reader_total wfΣ hInj hHeads hNorm hComparison translated t Γ A typed)
+   as [t' [X [[[same typedX] raised] derivation]]].
+ exists t', X. split; [split; [split; [exact same|exact typedX]|exact raised]|]. apply transfer_local. exact derivation.
 Qed.
 
 Lemma sort_total Γ A s (typed : typing Σ Γ A (tSort s)) :
- {s' & typing Σ Γ A (tSort s') * graph body (untyped_local (request_sort (trans_local Γ) (trans A))) (Some s')}.
+ {A' & {s' & (trans A' = trans A) * typing Σ Γ A' (tSort s') * leq_sort (global_ext_constraints Σ) s' s *
+   graph body (untyped_local (request_sort (trans_local Γ) (trans A))) (Some s')}}.
 Proof.
- destruct (template_split_sort_total wfΣ hInj hHeads hNorm hComparison translated typed) as [s' [sorted derivation]].
- exists s'. split; [exact sorted|]. apply transfer_local. exact derivation.
+ destruct (template_split_sort_total wfΣ hInj hHeads hNorm hComparison translated typed)
+   as [A' [s' [[[same sorted] below] derivation]]].
+ exists A', s'. split; [split; [split; [exact same|exact sorted]|exact below]|]. apply transfer_local. exact derivation.
 Qed.
 
-(** Normal forms that agree have the same size. *)
-Lemma normal_form_eqb_size phi x : forall y, normal_form_eqb phi x y = true -> nf_size x = nf_size y.
+(** The size of a normal form ignoring its lifts. Normal forms that agree
+    compare their annotations up to lifts ([el_gen]), so they have the same
+    lift free size (TO_REVIEW note 80). *)
+Abbreviation nf_core_size := PCUICNestedPositivityNormalizationOrder.nf_core_size.
+
+Lemma nf_core_size_pos n : 0 < nf_core_size n.
 Proof.
- induction x; intros y e; destruct y; cbn [normal_form_eqb] in e; try discriminate e; cbn [nf_size];
-   repeat match goal with h : (_ && _) = true |- _ => apply andb_true_iff in h; destruct h end;
-   repeat match goal with
-     | ih : forall y, normal_form_eqb _ ?x y = true -> _, h : normal_form_eqb _ ?x _ = true |- _ =>
-       apply ih in h end; lia.
+ induction n; cbn [PCUICNestedPositivityNormalizationOrder.nf_core_size]; lia.
 Qed.
+
+Lemma normal_form_eqb_size phi x y : normal_form_eqb phi x y = true -> nf_core_size x = nf_core_size y.
+Proof. exact (PCUICNestedPositivityNormalizationOrder.nested_nf_eqb_core_size phi x y). Qed.
 
 (** ** Tasks and their order *)
 
@@ -126,7 +135,7 @@ Inductive untyped_task : Type :=
 
 Definition task_size (x : untyped_task) : nat :=
  match x with
- | utask_values _ _ _ _ _ _ _ n _ _ => nf_size n
+ | utask_values _ _ _ _ _ _ _ n _ _ => nf_core_size n
  end.
 
 Definition task_lt (child parent : untyped_task) : Prop := task_size child < task_size parent.
@@ -136,9 +145,18 @@ Proof. exact (Wf_nat.well_founded_ltof _ task_size). Qed.
 
 (** ** Progress *)
 
-Definition value_progress Γ t u A : Prop :=
+(** What a completed comparison establishes (TO_REVIEW note 80): an
+    accepted pair is joined up to erasure, and a pair is accepted when it is
+    so joined or when it is a pair of types related by a chain.  Two types at
+    distinct sorts need not be convertible at either type, so the join, not
+    a conversion at the left type, is the internal specification. *)
+Definition untyped_related Γ t u : Type :=
+ TemplateConversionSimulations.TemplateConversionJoin.template_erased_join Σ Γ Γ t u +
+ (∑ s s', typing Σ Γ t (tSort s) × typing Σ Γ u (tSort s') × ∥ PCUICConversionChain.Chain Σ Γ t u ∥).
+
+Definition value_progress Γ t u (A : term) : Prop :=
  exists answer, graph body (untyped_conv (trans_local Γ) (trans t) (trans u)) (Some answer) /\
-   (answer = true <-> ∥ cumulSpec0 typing Σ Γ Conv t u A ∥).
+   (answer = true -> TemplateConversionSimulations.TemplateConversionJoin.template_erased_join Σ Γ Γ t u) /\ (untyped_related Γ t u -> answer = true).
 
 Definition task_progress (x : untyped_task) : Prop :=
  match x with
@@ -169,8 +187,10 @@ Theorem untyped_complete (co : untyped_completeness_obligations) Γ t u A s
 Proof.
  destruct (@C.deep_type_normalization_in cf gc Σ hNorm Γ t A s left sorted) as [nA [n certL]].
  destruct (untyped_progress co (utask_values Γ t u A A s s n nA certL)
-   left right sorted sorted (inl (s; cumul_Refl _ _ _ _ _ _ sorted))) as [answer [derivation correct]].
- exists answer. split; [|exact correct].
- exact (untyped_graph_value declarations universes _ _ derivation).
+   left right sorted sorted (inl (PCUICConversionChain.chain_nil _ _ _))) as [answer [derivation [sound complete]]].
+ exists answer. split; [exact (untyped_graph_value declarations universes _ _ derivation)|split].
+ - intro yes. exact (TemplateConversionVerdicts.TemplateConversionErasureCoherence.template_erased_join_conversion
+     wfΣ hInj hHeads hNorm hComparison (sound yes) left right (PCUICConversionChain.chain_nil _ _ _)).
+ - intros [conv]. apply complete. left. exact (conversion_join wfΣ conv).
 Qed.
 End Completeness.
