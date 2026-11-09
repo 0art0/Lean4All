@@ -3607,3 +3607,19 @@ with `sf_Tup`, `sf_Xup`, and `sf_stripB` keeps the raw domain `sf_X`;
 `pshape` sees through lifts like `decompose_prods`; the typing inversions
 gained the `type_Raise` and `type_Lower` cases. The unused
 `strip_prods_decompose` (false at a lift) was removed.
+
+## 78. The untyped checker's neutral shortcut is taken only between stuck terms (decided 2026-11-09)
+
+`Untyped.neutral_step` used to accept any pair that `template_partial_shortcut`
+accepts. With explicit lifts this is unsound as a heterogeneous conversion:
+`λx:A.x` and `λx:↑A.x` have the same erasure but no common type, so a
+shortcut between application heads that are lambdas gives only an erased
+join. The step now shortcuts only when both terms satisfy
+`untyped_stuck` (a rel, constant, case, fixpoint or cofixpoint head, under
+projections and applications), the same shape the split checker requires
+through `template_stuck_shape`, and soundness goes through
+`template_stuck_shortcut_conversion`. Other pairs fall to the structural
+cases, which cover stuck pairs, so completeness should be unaffected; the
+completeness files still have to be re-checked against the new guard.
+`neutral_sound` is stated about `strip_up t` and `strip_up u`, and
+`heterogeneous_join` turns it into the erased join the recursion carries.
