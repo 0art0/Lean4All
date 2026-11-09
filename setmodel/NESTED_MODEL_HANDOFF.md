@@ -24,7 +24,8 @@ route-(B) fragment `mvp_env_okb`. R2 (`nested_annotations_faithful`), R3
 `mvp_env_okb` and not on its critical path (G0, done).
 G1 (late fields, mk_pi), G2 (polymorphic containers) and G3 phase 1
 (source fields depending on earlier fixed fields, `mvp_deps_okb`) are done;
-next are G3b (field-dependent keys / recursive indices) and G4.
+G4 and G5 (uniform-parameter indexed containers) are done too. G6 is stopped
+for a decision after its probe (see the G6 entry and RESUME HERE).
 
 **Current plan:** see "Finishing plan (2026-11-07)" below (milestones M0-M7).
 M0 and M1 are done: `only_supported_nested` (`SupportedNestedSpec.v`,
@@ -3236,7 +3237,7 @@ Effort is in sessions.
 - G13 probe (Probe10 on PCUIC `typing_block`): output identical to before. The same fields still fail
   (All_local_env, ctx_inst, All, case_side_conditions, case_branch_typing, and `app` heads), so these need more than
   uniform-parameter indexed containers (predicate parameters / higher-order key args, G6; nonuniform parameters).
-| G6 | Higher-order occurrence arguments (lambdas, relation parameters), with β/δ in the compiler. Risks: `pars_fit` for Π-typed parameters, the GuardTree size issue. | 3-4 | G1, G2 |
+| G6 | Higher-order occurrence arguments (lambdas, relation parameters), with β/δ in the compiler. Risks: `pars_fit` for Π-typed parameters, the GuardTree size issue. **Probe and design done 2026-11-09, stopped for a decision** (see the G6 entry): no typing-block field is blocked by G6 alone; options (A) pure-lambda keys, (B) closed keys + parameter-mentioning index types first, (C) open keys + δ for the typing block. | 3-4 | G1, G2 |
 | G7 | Rose chaining via copy-set closure with fuel, and an inner-container `field_corr`. | 3-4 | G5, G6 |
 | G8 | Non-uniform source parameters and let-parameters. | 2-3 | G4 |
 | G9 | Keep `mvp_copies_validb` as a check. Possible later routes: SR for positivity steps, or a syntactic positivity spec. | - | - |
@@ -4156,6 +4157,108 @@ fb9b708cf):
     `mvp_copy_okb_spec`), no longer from `mvp_keys_index_free`. The copy
     `ncc_indices` bullet uses `mvp_copy_ncc_indices`, no longer
     `nested_mvp_empty_indices`.
+
+### G6: field-by-field probe and design (2026-11-09, setmodel-m5; stopped for a decision)
+
+Probe: `Probe11.v` / `Probe12.v` / `Probe13.v` in the session scratchpad
+(`.../scratchpad/g6/`), on `PCUICNativeTypingData.typing_block` like
+`g3/probe/Probe10.v`. For every field rejected by `mvp_field_okb` it prints
+the container, its npars / npars_rec / #params / #indices, the
+`mvp_icontainer` / assumption-params / `mvp_copy_indices_okb` verdicts, a
+shape per key argument, and whether the index arguments are block-free.
+Key-argument shapes: `direct` (`direct_occ`), `closed` / `open` (block-free,
+closed or mentioning constructor fields), `lamN(h)` (N lambdas whose body has
+head `h` and mentions the block), `app(h)` (block-mentioning application with
+head `h`).
+
+| constructor(s) | field | container (np/nprec/#par/#idx) | icontainer, params ass., indices ok | key arguments | other blockers besides G6 |
+|---|---|---|---|---|---|
+| Rel, Sort, Const, Ind, Construct, Fix, CoFix, Prim | `All_local_env (λ Γ0. lift_typing0 (λ _ _. typing Σ.. Γ0 _ _)) Γ` | All_local_env 1/1/1/1 | yes, yes, **no** | `lam1(const lift_typing0)` | δ: the block occurs under the constant `lift_typing0` → `lift_sorting` (a `prod` / `sigT` / `option_default` match over the judgment); Π-typed parameter; index type `context` fails `mvp_ctx_check` |
+| Prod, Lambda, LetIn, App | `lift_typing typing Σ Γ (judgment ..)` | none: the field is a β-redex `((λ Σ Γ. lift_typing0 (λ _ _. typing ..)) Σ Γ) j` | - | - | β+δ+ι in the **field** itself (the recursive occurrence only appears after unfolding `lift_typing0` / `lift_sorting` / `option_default`); not a container occurrence |
+| Ind, Construct, Proj | `ctx_inst (λ Γ _ _. typing Σ.. Γ _ _) Γ args (rev ..)` | ctx_inst 2/2/2/2 | yes, yes, **no** | `lam3(ind typing)` (pure lambda, direct body), `open` (`Γ`, a constructor field) | open key argument (copy would depend on a field variable); index types `context`, `list term` fail `mvp_ctx_check` |
+| Fix, CoFix | `All (on_def_type (λ Γ. lift_typing0 ..) Γ) mfix`, likewise `on_def_body`, `on_obligation` | All 2/2/2/1 | yes, yes, **no** | `closed` (`def term`), `app(const on_def_*)` | closed key argument (semantic side open since G1); δ through `on_def_*` and `lift_typing0`; index type `list A` mentions a parameter |
+| Case | `case_side_conditions ..`, `case_branch_typing ..` | 12/12/12/0 | yes, yes, yes | 10 × `open`, `lam2(ind All_local_env)` (nested twice), `lam4(ind typing)` | open key arguments; a lambda whose body is another container occurrence; plus the `type_Case` let-in (`mvp_deps_okb`) |
+| Prim | `primitive_typing_hyps cf (λ Σ Γ _ _. typing ..) Σ Γ p` | 4/4/4/1 | yes, yes, **no** | `open`, `lam4(ind typing)`, `open`, `open` | open key arguments; index type `prim_val term` (applied constant) |
+| Cumul | `cumulSpec0 ..` | 6/4/6/3 | **no** (nonuniform), yes, no | 3 × `open`, `lam4(ind typing)`, `open`, `closed` | nonuniform parameters (G5 decision (a): stays forbidden) |
+
+Why the index checks fail (`Probe13.v`): `mvp_ctx_check` rejects
+`context` (a constant; it infers a sort but the check still fails),
+`list term` (`mvp_infer` = `None`: `list`'s parameter sort is
+`Type@{list.u}` and `term : Set`; `mvp_infer` compares sorts syntactically,
+without cumulativity), `list A` (mentions a container parameter; the check
+runs in the empty context) and `prim_val term` (applied constant).
+
+Conclusions.
+1. **No typing-block field is blocked by G6 alone.** Every failing field
+   also needs at least one of: open key arguments (field variables in the
+   copy key), δ-unfolding of constants that wrap the recursive occurrence
+   (`lift_typing0`, `lift_sorting`, `on_def_*`), closed key arguments
+   (semantic side), cumulative / constant index types, the `type_Case`
+   let-in, or nonuniform parameters. A G6 restricted to "lambda whose body
+   is a direct occurrence" lifts 0 of the 22 failing probe fields.
+2. The **pure-lambda** G6 case (key argument `λ x̄:Ā. tInd kn pars idx`)
+   occurs in the probe only in `ctx_inst`, `primitive_typing_hyps`,
+   `case_*` and `cumulSpec0`, always next to open key arguments.
+3. The task's example `node (l : list nat) (h : All (fun n => T n) l)` needs,
+   besides the lambda key argument, the closed key argument `nat` (G1 left the
+   semantic side of closed key arguments open: `mvp_arg_okb` admits only
+   direct key arguments) and an index type mentioning a parameter (`All`'s
+   index `list A`, rejected by `mvp_copy_indices_okb`, as `eqbox` in the G5
+   tests).
+4. The Prod/Lambda/LetIn/App fields need positivity through
+   β/δ/ι-reduction of the field type (Rocq's kernel does `whd_all` there).
+   That is a separate, larger feature than higher-order key arguments.
+
+Design of the smallest coherent pure-lambda G6 (not implemented; for the
+decision below).
+- Gate: `mvp_arg_okb` additionally accepts a container parameter of type
+  `Π x̄:Ā. Sort b` (Ā block-free, closed after instantiating earlier
+  parameters) with key argument `λ x̄:Ā. tInd target j inst pars idx`
+  (binder types syntactically equal to Ā; `idx` block-free and in x̄ only).
+  `mvp_rec_fields_okb` accepts container fields `P ā` (parameter applied to
+  block-free arguments) next to `P`.
+- Compiler: `mvp_copy_field` β-reduces the head redex `(λ x̄. B) ā` produced
+  by `subst` at a lambda key argument (`mvp_view_of_term` then sees the
+  direct occurrence `B[ā/x̄]`).
+- Typing: the compiled field is a direct reference, so `mvp_check` /
+  `mvp_infer` need no lambda case; `mvp_infer` would need tLambda / tApp
+  only to type-check the source key argument, which the gate checks
+  syntactically instead.
+- Semantics: pars-fit needs `interp (λ x̄. tInd ..) ∈ interp (Π x̄:Ā. Sort b)`
+  (a closed-lambda interpretation lemma: Π-membership from
+  `block_family_small_any` pointwise); the realization (`ifield_corr`) needs
+  semantic β for `interp (P ā)` at `P ↦ interp λ`.
+- Tests: own container `pbox (P : nat -> Type) := pb : P 0 -> pbox P` with
+  `pbox (fun n => Tree)` (rejected in the G5 tests) accepted; `All` itself
+  only after items 3a/3b below.
+
+**Decision needed** (user). Options:
+- (A) Implement the pure-lambda G6 above as specified. About 3 units
+  (gate + compiler β + `rec_fields` for applied parameters + pars-fit for
+  Π-typed parameters + semantic β in the realization). Lifts 0 probe
+  fields; accepts `pbox (fun n => Tree)`-style containers only.
+- (B) First do the prerequisites shared with the requested example:
+  (B1) closed key arguments, semantic side (pars-fit of a closed block-free
+  key argument: needs the interpretation of a closed checked term, via
+  `mvp_infer_sound` + `model_sound`); (B2) index types checked after
+  instantiating the container parameters with the key arguments, and with
+  cumulativity for sorts in `mvp_infer`. Then (A). Together they accept
+  `All (fun n => T n) l`. Still 0 probe fields.
+- (C) Target the typing block: requires open key arguments (copies
+  abstracted over constructor fields, i.e. copies indexed by field
+  variables: a design change comparable to G5) and δ/β/ι through
+  `lift_typing0` / `lift_sorting` / `on_def_*`, plus the `type_Case` let-in.
+  Many units; it is the only route that moves the probe.
+
+Recommendation: (B) then (A), as G6 (closed + Π-typed key arguments), and
+re-scope the typing block into separate milestones: G6b open key arguments,
+G6c δ/ι-unfolding of field types (whnf-based occurrence view). Pure (A)
+alone is not worth doing first: its tests need (B) to be meaningful.
+
+RESUME HERE (G6 stopped for a decision, 2026-11-09). The G6 probe table and design are in
+"### G6: field-by-field probe and design" just above. No code changed. Waiting for the user's choice
+between options (A), (B) and (C) (recommended: (B) closed key arguments + parameter-mentioning index types,
+then (A) pure-lambda key arguments). The previous RESUME HERE (G5) follows for reference.
 
 RESUME HERE (G5 stage 2 done, 2026-11-09). Uniform-parameter indexed containers are accepted end to end
 (see the "G5 stage 2, step 2/3" notes under the milestone table). Next candidates: nonuniform container

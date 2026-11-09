@@ -231,6 +231,11 @@ parameters are accepted end to end, e.g. `node (n : nat) (v : vec Tree n)`.
 Nonuniform container parameters are deferred (decision (a), see the G5 entry
 of `NESTED_MODEL_HANDOFF.md`); container index types may not mention the
 parameters.
+G6 (higher-order key arguments) is at the design stage: a field-by-field probe
+of the PCUIC typing block shows that no rejected field is blocked by lambda key
+arguments alone (open key arguments, δ-unfolding of `lift_typing`, closed key
+arguments and parameter-mentioning index types are also needed); see the G6
+entry of `NESTED_MODEL_HANDOFF.md`.
 
 `ModelRealizedEnvironment.v` proves typing/conversion soundness and conditional
 consistency for an explicit semantic environment satisfying the full model
