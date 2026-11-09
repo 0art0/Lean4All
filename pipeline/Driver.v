@@ -20,7 +20,8 @@ From MetaRocq.Common Require Import config Kernames.
 From MetaRocq.PCUIC Require Import PCUICGuard.
 From MetaRocq.Template Require Ast.
 From MetaRocq.SafeChecker Require Import TemplateGuardSpecification TemplateDirectKernelEnvironment
-  TemplateExportPipeline TemplateNestedExportPipeline TemplateNestedKernelEnvironment TemplateKernelViewErase TemplateRocqRoundtrip.
+  TemplateExportPipeline TemplateNestedExportPipeline TemplateNestedKernelEnvironment TemplateKernelViewErase TemplateRocqRoundtrip
+  TemplateKernelEtaView.
 From MetaRocq.SafeChecker.GuardChecker Require Import TemplateDirectUnguardedGuard.
 From MetaRocq.Export Require ExportJsonEnv LeanFormat LeanTranslate ImportUnified DialectSpec LeanStream LeanAdmissible.
 Import LeanTranslate(import_result(..)).
@@ -56,7 +57,8 @@ Qed.
 
 Import DialectSpec(F, spec_of, parse_d, back_d, norm_d, back_equiv_d, equiv_d).
 Import ExportJsonEnv(print_env, parse_env, canon_env).
-Import TemplateKernelView(kernel_env_view).
+Import TemplateKernelView(kernel_env_view, kernel_env_rel).
+Import TemplateKernelEtaView(env_body_rel, eta_rel).
 Corollary streamed_roundtrip {gc : GuardChecker} {tgc : TemplateGuardChecker} sprop (certificate : direct_kernel_environment_certificate sprop) s out :
   streamed_main sprop s ↦ CheckAccepted out ->
   exists d (f : F (spec_of d)) raw Σt,
@@ -64,14 +66,15 @@ Corollary streamed_roundtrip {gc : GuardChecker} {tgc : TemplateGuardChecker} sp
     import_env s ↦ ImportOk raw /\
     run_template_nested_kernel_environment sprop raw ↦ Some Σt /\
     kernel_checked Σt /\
-    Σt = kernel_env_view raw /\
+    kernel_env_rel raw Σt /\ env_body_rel eta_rel (kernel_env_view raw) Σt /\
     out = print_env Σt /\ parse_env out = Some (canon_env Σt) /\ reprint out = Some out /\
     (admitted d f = true ->
-      back_d (spec_of d) f Σt = Some (norm_d (spec_of d) f) /\
-      (forall Σ', back_d (spec_of d) f Σ' = Some (norm_d (spec_of d) f) -> back_equiv_d (spec_of d) Σt Σ') /\
+      back_d (spec_of d) f (kernel_env_view raw) = Some (norm_d (spec_of d) f) /\
+      (forall Σ', back_d (spec_of d) f Σ' = Some (norm_d (spec_of d) f) ->
+        back_equiv_d (spec_of d) (kernel_env_view raw) Σ') /\
       equiv_d (spec_of d) f (norm_d (spec_of d) f) /\
-      decls_in_d d f Σt /\
-      decls_cover_d d f Σt).
+      decls_in_d d f (kernel_env_view raw) /\
+      decls_cover_d d f (kernel_env_view raw)).
 Proof.
   rewrite streamed_main_equiv. apply (run_unified_roundtrip sprop certificate).
 Qed.
@@ -155,7 +158,8 @@ Definition back_of (s out : string) : option string :=
     [Some (types_plain f, rocq_admissible f)]: whether the checked
     environment has the declarations of [f] with their types
     ([TemplateRocqRoundtrip.rocq_decls_verbatim]), and whether it is [f]
-    up to the erasure ([rocq_decls_in], [rocq_roundtrip_proved]); both are
+    up to the erasure and eta at the bodies of fallback constants
+    ([rocq_decls_in], [rocq_roundtrip_proved]); both are
     computed from [f] alone. *)
 Definition plain_report (s : string) : option (bool * bool) :=
   match ImportUnified.detect_dialect s, ExportJsonEnv.parse_env s with
