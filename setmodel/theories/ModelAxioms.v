@@ -454,7 +454,7 @@ Lemma typing_Prod_dom φ Γ na sA sB A B T :
   (Σr, φ) ;;; Γ |- tProd na sA sB A B : T -> (Σr, φ) ;;; Γ |- A : tSort sA.
 Proof.
   intros h. remember (tProd na sA sB A B) as t eqn:e.
-  induction h; try discriminate e; [|exact (IHh1 e)].
+  induction h; try discriminate e; [|exact (IHh1 e)|exact (IHh1 e)|exact (IHh1 e)].
   injection e as -> -> -> -> ->. exact (fst (lift_sort l)).
 Qed.
 

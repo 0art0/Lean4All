@@ -614,25 +614,25 @@ Definition nl_ih (e : ih_entry) : ih_entry :=
      ih_body := nl e.(ih_body);
      ih_idx := map nl e.(ih_idx); ih_ysort := e.(ih_ysort) |}.
 
-Lemma ih_entry_for_nl npars nidx nB m q Δ sI i u' args' k' sh :
-  ih_entry_for npars nidx nB m q (nlctx Δ) sI (tInd i u' (map nl args')) (map nl args')
+Lemma ih_entry_for_nl npars nidx nB m q Δ sI iT args' k' sh :
+  ih_entry_for npars nidx nB m q (nlctx Δ) sI (nl iT) (map nl args')
     k' (nl_shape sh) =
-  nl_ih (ih_entry_for npars nidx nB m q Δ sI (tInd i u' args') args' k' sh).
+  nl_ih (ih_entry_for npars nidx nB m q Δ sI iT args' k' sh).
 Proof.
   rw /ih_entry_for /nl_ih /nl_shape /= !nlctx_length. f_equal.
   - rw nlctx_lift_context //.
   - rw nl_subst nl_lift. f_equal. cbn [map]. f_equal.
     + rw nl_mkApps nl_app_spine nlctx_lift_context /= /to_extended_list map_nl_to_extended_list_k.
       rw -(nlctx_lift_context (m + 1 + q)) to_extended_list_k_nlctx.
-      f_equal. f_equal. rw !map_map. f_equal. apply map_ext => x. rw nl_lift //.
+      rw ?nl_lift. f_equal.
     + rw map_rev -map_skipn !map_map. f_equal. apply map_ext => x. rw nl_lift //.
   - rw -map_skipn !map_map. apply map_ext => x. rw nl_lift //.
 Qed.
 
-Lemma ih_entries_for_nl npars nidx nB m ind' Δ sI i u' args' l k' q :
-  ih_entries_for npars nidx nB m ind' (nlctx Δ) sI (tInd i u' (map nl args')) (map nl args')
+Lemma ih_entries_for_nl npars nidx nB m ind' Δ sI iT args' l k' q :
+  ih_entries_for npars nidx nB m ind' (nlctx Δ) sI (nl iT) (map nl args')
     k' (map nl_shape l) q =
-  map nl_ih (ih_entries_for npars nidx nB m ind' Δ sI (tInd i u' args') args' k' l q).
+  map nl_ih (ih_entries_for npars nidx nB m ind' Δ sI iT args' k' l q).
 Proof.
   induction l in k', q |- *; [reflexivity|]. cbn [map ih_entries_for].
   cbn [nl_shape fs_ind]. destruct (fs_ind a == ind'); [|apply IHl].

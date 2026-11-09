@@ -27,8 +27,9 @@ Set Default Goal Selector "!".
 
 Lemma dsetn_env g v m t γ γ' e : (forall i, γ i ≡ γ' i) -> e ∈ dsetn g v m t γ -> e ∈ dsetn g v m t γ'.
 Proof.
-  induction m as [|m IH] in t, γ, γ', e |- *; intros hγ he; [exact he|].
-  destruct t; try (cbn in he; destruct (ZFinempty _ he)).
+  induction m as [|m IH] in t, γ, γ', e |- *; [intros hγ he; exact he|].
+  up_induct t. intros hγ he.
+  destruct t; try (exfalso; exact nu); try (cbn in he; destruct (ZFinempty _ he)).
   destruct (Sort.is_propositional sB) eqn:hs; [cbn in he; rw hs in he; destruct (ZFinempty _ he)|].
   destruct (fstS (in_dsetn_prod _ _ _ _ _ _ _ _ _ _ hs) he) as [a [ha [e' [he' ee]]]].
   refine (transpS (fun x => x ∈ _) (sym ee) _).
@@ -86,7 +87,7 @@ Lemma ih_entries_ok kn npars shapes nidx nB dctx brctx ihs :
 Proof.
   intros h q e hq.
   destruct (ih_entries_spec _ _ _ _ _ _ _ _ h q e hq)
-    as [m dd decl Δd ind0 u0 args0 s0 Δ i' u' args' sI k' sh hdd hdecl hass hdec hkn hstrip hsh hshi hnargs ->].
+    as [m dd decl Δd ind0 u0 args0 s0 Δ T sT i' u' args' sI k' sh hdd hdecl hass hdec hkn hstrip hup hsh hshi hnargs ->].
   cbn. split.
   - apply lift_context_assumptions. exact (strip_prods_ass _ _ _ _ (strip_prods_s_strip _ _ _ _ _ _ hstrip)).
   - exists (skipn npars args'). rw lift_context_length //.

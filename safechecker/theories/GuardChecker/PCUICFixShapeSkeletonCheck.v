@@ -1017,12 +1017,12 @@ Proof.
   - intros [h1 h2] h3. split; [exact h1|]. apply IHl1'; [exact h2|]. cbn in h3. rw Nat.add_succ_r in h3. exact h3.
 Qed.
 
-Lemma ih_entries_for_skel npars nidx nB m ind' Δ sI sI' i u args' k' l q :
+Lemma ih_entries_for_skel npars nidx nB m ind' Δ sI sI' iT iT' args' k' l q :
   context_assumptions Δ = #|Δ| -> (#|Δ| <> 0 -> Sort.is_propositional sI' = false) ->
   ihs_rel q
-    (ih_entries_for npars nidx nB m ind' (rsc Δ) sI' (tInd i u (map sk args')) (map sk args') k'
+    (ih_entries_for npars nidx nB m ind' (rsc Δ) sI' iT' (map sk args') k'
        (map skel_shape l) q)
-    (ih_entries_for npars nidx nB m ind' Δ sI (tInd i u args') args' k' l q).
+    (ih_entries_for npars nidx nB m ind' Δ sI iT args' k' l q).
 Proof.
   intros hca hs. induction l as [|sh l IH] in k', q |- *; cbn; [exact I|].
   destruct (fs_ind sh == ind'); [|apply IH]. cbn. split; [|apply IH].

@@ -3580,3 +3580,30 @@ its declared type without eta) the relation is equality, so nothing is lost
 there. A stronger statement directly about `Σt` (read-back of `Σt` equal to
 the normal form) is false in general: the fallback body is an eta expansion,
 and `norm_term` only contracts eta at inductive and constructor heads.
+
+## 77. Induction hypotheses at a recursive argument are annotated by its declared type, lifts included (decided 2026-11-09)
+
+The guard checker's `strip_prods` and `def_shape_lk` now read a definition's
+type through the lifts (`strip_up`), so a recursive argument may be declared
+at `tUp s s' (tInd ...)`. `ih_entries_at` (`PCUICFixShape.v`) used to pass
+the sort and type after stripping the lifts (`sI`, `tInd i' u' args'`) to
+`ih_entries_for`, which builds the applications of the hypothesis `y` with
+`app_spine` at that sort and type. It now passes the raw pair `(sT, T)`
+returned by `strip_prods_s`, that is the type `y` is actually declared at.
+
+Reasons: `app_spine` annotates heads of type `it_mkProd Δ s T`, so the
+annotation must be the declared one; it agrees with the behaviour before the
+lifts were stripped; and the set model needs it, because `interp` of a
+product picks the propositional or the dependent product from the codomain
+annotation, so with the stripped sort the propositional case (`uncn_prop`)
+is false without typing (a codomain `tUp sProp Type (tInd ...)` annotated at
+`Type`). On typed terms the two choices agree (`leq_sort_propositional`).
+
+Consequences in the set model: `shape_facts` gained `sf_sA0`, `sf_X`, `sf_T`
+with `sf_Tup`, `sf_Xup`, and `sf_stripB` keeps the raw domain `sf_X`;
+`sf_idx`, `fc_recpars` and the `hrecarg` hypotheses compare arguments up to
+`map strip_up`, as `def_shape_lk` and `recarg_prefix_ok` do;
+`decompose_prods_strip(_s)` return the raw conclusion with its stripping;
+`pshape` sees through lifts like `decompose_prods`; the typing inversions
+gained the `type_Raise` and `type_Lower` cases. The unused
+`strip_prods_decompose` (false at a lift) was removed.

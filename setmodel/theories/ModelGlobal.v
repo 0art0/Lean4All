@@ -1389,7 +1389,7 @@ Section Rec.
                       (fun c u v => eqS_refl _) (gV_agree g0 kn m L R) hdom (fun i => sym (hE (S q + i))))
           as hds.
         have hres := uncn_in_p _ _ _ _ _ _ _ hmem (transpS (fun X => e ∈ X) hds he).
-        rw (decompose_prods_concl _ _ _ _ _ hd) in hres.
+        rw (decompose_prods_concl_interp _ _ _ _ _ _ _ _ hd) in hres.
         cbn [interp g_ind gV] in hres. rw hm eqb_refl in hres.
         apply ZFincomp in hres. destruct hres as [_ hres].
         have hR := hRi _ _ (vagree_abstract m u v hu) _ _ _ hres.

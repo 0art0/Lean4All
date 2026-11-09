@@ -338,14 +338,14 @@ Definition inst_ih s (e : ih_entry) : ih_entry :=
      ih_body := inst (up #|e.(ih_tele)| s) e.(ih_body);
      ih_idx := map (inst (up #|e.(ih_tele)| s)) e.(ih_idx); ih_ysort := e.(ih_ysort) |}.
 
-Lemma ih_entry_for_inst npars nidx nB m q Δ sI i u args' k' sh σ T nF n :
+Lemma ih_entry_for_inst npars nidx nB m q Δ sI iT args' k' sh σ T nF n :
   m < nB -> #|sh.(fs_tele)| = 1 + sh.(fs_nidx) + nF -> T = 1 + nidx + nF ->
   sh.(fs_nidx) + npars = #|args'| ->
   let sm := up (nB - S m + T) σ in
   ih_entry_for npars nidx nB m q (inst_context sm Δ) sI
-    (tInd i u (map (inst (up #|Δ| sm)) args')) (map (inst (up #|Δ| sm)) args') k'
+    (inst (up #|Δ| sm) iT) (map (inst (up #|Δ| sm)) args') k'
     (inst_shape σ n sh) =
-  inst_ih (up (T + nB + q) σ) (ih_entry_for npars nidx nB m q Δ sI (tInd i u args') args' k' sh).
+  inst_ih (up (T + nB + q) σ) (ih_entry_for npars nidx nB m q Δ sI iT args' k' sh).
 Proof.
   intros hm htele hT hidx sm.
   rw /ih_entry_for /inst_ih /inst_shape /=. len. f_equal.
@@ -366,8 +366,7 @@ Proof.
         { intros j. rw /f /sm !(up_up _ _ _ j). f_equal. lia. }
         f_equal.
         -- rw (inst_context_ext_pw _ _ _ hf) inst_context_lift (inst_context_ext_pw _ _ _ (up_0 sm)) //.
-        -- cbn [inst]. f_equal. rw !map_map. apply map_ext => x.
-           rw (inst_ext (⇑^#|Δ| f) (up (N + #|Δ|) sm)).
+        -- rw (inst_ext (⇑^#|Δ| f) (up (N + #|Δ|) sm)).
            { intros j. rw -up_Upn /f /sm !(up_up _ _ _ j). f_equal. lia. }
            apply inst_lift_up.
         -- rw (_ : map (inst f) (to_extended_list (lift_context (m + 1 + q) 0 Δ)) =
@@ -395,15 +394,15 @@ Qed.
 Definition inst_ihs σ (base : nat) (ihs : list ih_entry) (q : nat) : list ih_entry :=
   mapi_rec (fun q' e => inst_ih (up (base + q') σ) e) ihs q.
 
-Lemma ih_entries_for_inst npars nidx nB m ind' Δ sI i u args' σ T nF n l k' q :
+Lemma ih_entries_for_inst npars nidx nB m ind' Δ sI iT args' σ T nF n l k' q :
   m < nB -> T = 1 + nidx + nF ->
   All (fun sh => #|sh.(fs_tele)| = 1 + sh.(fs_nidx) + nF /\
                  (sh.(fs_ind) = ind' -> sh.(fs_nidx) + npars = #|args'|)) l ->
   let sm := up (nB - S m + T) σ in
   ih_entries_for npars nidx nB m ind' (inst_context sm Δ) sI
-    (tInd i u (map (inst (up #|Δ| sm)) args')) (map (inst (up #|Δ| sm)) args') k'
+    (inst (up #|Δ| sm) iT) (map (inst (up #|Δ| sm)) args') k'
     (map (inst_shape σ n) l) q =
-  inst_ihs σ (T + nB) (ih_entries_for npars nidx nB m ind' Δ sI (tInd i u args') args' k' l q) q.
+  inst_ihs σ (T + nB) (ih_entries_for npars nidx nB m ind' Δ sI iT args' k' l q) q.
 Proof.
   intros hm hT hall sm.
   induction hall in k', q |- *; [reflexivity|].
@@ -411,7 +410,7 @@ Proof.
   cbn [fs_ind inst_shape].
   destruct (fs_ind x == ind') eqn:e.
   - cbn [mapi_rec inst_ihs]. rw /inst_ihs /= in IHhall. rw IHhall. f_equal.
-    rw (ih_entry_for_inst _ _ _ _ _ _ _ _ _ _ _ _ σ T nF n) //.
+    rw (ih_entry_for_inst _ _ _ _ _ _ _ _ _ _ _ σ T nF n) //.
     apply hidx. now apply/eqb_spec.
   - rw IHhall //.
 Qed.
@@ -444,7 +443,7 @@ Proof.
   destruct forallb eqn:hf; [|discriminate]. intros [= <-].
   rw forallb_map length_map.
   cbn [inst_shape fs_ind fs_nidx]. rw hf.
-  f_equal. rw -hlen. apply (ih_entries_for_inst _ _ _ _ _ _ _ _ _ _ _ _ nF); auto.
+  f_equal. rw -hlen. apply (ih_entries_for_inst _ _ _ _ _ _ _ _ _ _ _ nF); auto.
   eapply forallb_All in hf. eapply All_impl; [eapply All_mix; [exact htele|exact hf]|].
   cbn. intros sh [ht hi]. split; auto. intros he. move: hi. rw he eqb_refl.
   now move/Nat.eqb_eq.

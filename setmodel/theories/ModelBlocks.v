@@ -38,14 +38,15 @@ Qed.
 Lemma decompose_prods_pshape t s Δ ind u args s' :
   FixShape.decompose_prods t s = (Δ, tInd ind u args, s') -> pshape t.
 Proof.
-  induction t in s, Δ, s' |- *; cbn; try (intros h; discriminate h); [|reflexivity].
-  destruct (FixShape.decompose_prods t2 sB) as [[Δ' T'] s''] eqn:e. intros h.
-  injection h as <- -> _. exact (IHt2 _ _ _ e).
+  induction t in s, Δ, s' |- *; cbn; try (intros h; discriminate h); [| |reflexivity].
+  - intros h. exact (IHt _ _ _ h).
+  - destruct (FixShape.decompose_prods t2 sB) as [[Δ' T'] s''] eqn:e. intros h.
+    injection h as <- -> _. exact (IHt2 _ _ _ e).
 Qed.
 
 Lemma pos_shape_dom kn nb u0 t : pos_shape kn nb u0 t -> dom_noocc kn t.
 Proof.
-  induction t; cbn; try (intros; reflexivity).
+  induction t; cbn; try (intros; reflexivity); [discriminate|].
   intros h. apply andb_prop in h as [h1 h2]. now rw h1 (IHt2 h2).
 Qed.
 

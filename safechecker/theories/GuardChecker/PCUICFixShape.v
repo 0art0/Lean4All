@@ -515,10 +515,11 @@ Section IH.
           match strip_up_s T sT with
           | (tInd i' u' args', sI) =>
             (* the recursive argument has the indices the definitions on its
-               inductive take *)
+               inductive take; its applications are annotated by its type as
+               declared, [T] at [sT], lifts included *)
             if forallb (fun sh => if sh.(fs_ind) == ind' then
                                     sh.(fs_nidx) + npars =? #|args'| else true) shapes
-            then Some (ih_entries_for m ind' Δ sI (tInd i' u' args') args' 0 shapes q)
+            then Some (ih_entries_for m ind' Δ sT T args' 0 shapes q)
             else None
           | _ => None
           end

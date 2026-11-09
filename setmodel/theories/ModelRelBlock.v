@@ -119,6 +119,7 @@ Qed.
 Fixpoint pshape (t : term) : bool :=
   match t with
   | tProd _ _ _ _ B => pshape B
+  | tUp _ _ A => pshape A
   | tInd _ _ _ => true
   | _ => false
   end.
@@ -139,7 +140,7 @@ Inductive substs_of : term -> term -> Type :=
 | so_step s k t t' : substs_of (subst s k t) t' -> substs_of t t'.
 
 Lemma pshape_subst s k t : pshape t -> pshape (subst s k t).
-Proof. induction t in k |- *; cbn; try discriminate; [apply IHt2|reflexivity]. Qed.
+Proof. induction t in k |- *; cbn; try discriminate; [apply IHt|apply IHt2|reflexivity]. Qed.
 
 Lemma pos_shape_subst kn nb u0 s k t :
   pshape t -> pos_shape kn nb u0 (subst s k t) -> pos_shape kn nb u0 t.
@@ -272,6 +273,10 @@ Proof.
   - destruct (IHh1 hsnd hcm e) as [hA [hB [hT]]]. split; [exact hA|]. split; [exact hB|].
     destruct (hcm _ _ _ _ _ c) as [hc']. constructor. intros v γ hv hγ.
     exact (trans (sym (sndS (hc' v γ hv hγ))) (hT v γ hv hγ)).
+  - destruct (IHh1 hsnd hcm e) as [hA [hB [hT]]]. split; [exact hA|]. split; [exact hB|].
+    constructor. intros v γ hv hγ. have h' := hT v γ hv hγ. cbn [interp] in h' |- *. exact h'.
+  - destruct (IHh1 hsnd hcm e) as [hA [hB [hT]]]. split; [exact hA|]. split; [exact hB|].
+    constructor. intros v γ hv hγ. have h' := hT v γ hv hγ. cbn [interp] in h' |- *. exact h'.
 Qed.
 
 (** The typing of an inductive type gives its declaration, its instance and
@@ -292,6 +297,12 @@ Proof.
     exists mdecl, idecl. split; [exact hd|]. split; [exact hu|]. split; [exact hc|].
     destruct (hcm _ _ _ _ _ c) as [hc']. constructor. intros v γ hv hγ.
     exact (trans (sym (sndS (hc' v γ hv hγ))) (hT v γ hv hγ)).
+  - destruct (IHh1 hsnd hcm e) as [mdecl [idecl [hd [hu [hc [hT]]]]]].
+    exists mdecl, idecl. split; [exact hd|]. split; [exact hu|]. split; [exact hc|].
+    constructor. intros v γ hv hγ. have h' := hT v γ hv hγ. cbn [interp] in h' |- *. exact h'.
+  - destruct (IHh1 hsnd hcm e) as [mdecl [idecl [hd [hu [hc [hT]]]]]].
+    exists mdecl, idecl. split; [exact hd|]. split; [exact hu|]. split; [exact hc|].
+    constructor. intros v γ hv hγ. have h' := hT v γ hv hγ. cbn [interp] in h' |- *. exact h'.
 Qed.
 
 (** The values of the arguments of an inductive type fit its telescope. *)

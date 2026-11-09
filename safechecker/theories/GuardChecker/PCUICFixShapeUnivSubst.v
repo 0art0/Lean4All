@@ -309,11 +309,11 @@ Section IHSI.
        ih_body := subst_instance u e.(ih_body);
        ih_idx := map (subst_instance u) e.(ih_idx); ih_ysort := subst_instance_sort u e.(ih_ysort) |}.
 
-  Lemma ih_entry_for_si npars nidx nB m q Δ sI i u' args' k' sh :
+  Lemma ih_entry_for_si npars nidx nB m q Δ sI iT args' k' sh :
     ih_entry_for npars nidx nB m q (subst_instance u Δ) (subst_instance_sort u sI)
-      (tInd i (subst_instance u u') (map (subst_instance u) args')) (map (subst_instance u) args')
+      (subst_instance u iT) (map (subst_instance u) args')
       k' (si_shape u sh) =
-    si_ih (ih_entry_for npars nidx nB m q Δ sI (tInd i u' args') args' k' sh).
+    si_ih (ih_entry_for npars nidx nB m q Δ sI iT args' k' sh).
   Proof.
     rw /ih_entry_for /si_ih /si_shape /=. len. f_equal.
     - rw subst_instance_lift_context //.
@@ -325,7 +325,7 @@ Section IHSI.
           (map (subst_instance u) (app_spine a b c d)).
         rw subst_instance_app_spine' subst_instance_lift_context.
         rw subst_instance_to_extended_list subst_instance_lift_context.
-        f_equal. cbn. f_equal. rw !map_map. apply map_ext => x. rw subst_instance_lift //.
+        f_equal. rw subst_instance_lift //.
       + change (subst_instance u (List.rev ?l)) with (map (subst_instance u) (List.rev l)).
         rw map_rev map_map -map_skipn map_map. f_equal. apply map_ext => x.
         rw subst_instance_lift //.
@@ -336,11 +336,11 @@ End IHSI.
 Section IHSI2.
   Context (u : Instance.t).
 
-  Lemma ih_entries_for_si npars nidx nB m ind' Δ sI i u' args' l k' q :
+  Lemma ih_entries_for_si npars nidx nB m ind' Δ sI iT args' l k' q :
     ih_entries_for npars nidx nB m ind' (subst_instance u Δ) (subst_instance_sort u sI)
-      (tInd i (subst_instance u u') (map (subst_instance u) args')) (map (subst_instance u) args')
+      (subst_instance u iT) (map (subst_instance u) args')
       k' (map (si_shape u) l) q =
-    map (si_ih u) (ih_entries_for npars nidx nB m ind' Δ sI (tInd i u' args') args' k' l q).
+    map (si_ih u) (ih_entries_for npars nidx nB m ind' Δ sI iT args' k' l q).
   Proof.
     induction l in k', q |- *; [reflexivity|]. cbn [map ih_entries_for].
     cbn [si_shape fs_ind]. destruct (fs_ind a == ind'); [|apply IHl].
