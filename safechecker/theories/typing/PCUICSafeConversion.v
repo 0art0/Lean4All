@@ -5,7 +5,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalComparisonInduction.
     Template terms carry their typed PCUIC annotation source. Normalization
     computes comparison forms according to [normal_derivation]; these forms
     retain the relevance and type information needed for proof erasure and eta.
-    The verdict decides [cumulSpec0] for the retained sources. It is not a
+    The verdict decides [convSpec0] for the retained sources. It is not a
     decision procedure for arbitrary unannotated Template syntax.
 
     As in MetaRocq's safe conversion interface, success carries conversion
@@ -67,7 +67,7 @@ Definition translate_typed {Γ t A s} (ht : typing Σ Γ t A)
     There is presently no independent Template typing/conversion theory. *)
 Definition translated_conversion {Γ A v w}
     (left : typed_translation Γ A v) (right : typed_translation Γ A w) : Type :=
-  cumulSpec0 typing Σ Γ Conv left.(translation_source) right.(translation_source) A.
+  convSpec0 typing Σ Γ  left.(translation_source) right.(translation_source) A.
 
 (** The normalization result is NOT squashed: the comparison forms are the
     data the verdict is computed from.  The derivation beside them is the
@@ -135,7 +135,7 @@ Theorem compare_normalizations_sound {Γ t u A s s'}
     (left : normalization_result Γ t A s)
     (right : normalization_result Γ u A s') :
   compare_normalizations left right = true ->
-  ∥ cumulSpec0 typing Σ Γ Conv t u A ∥.
+  ∥ convSpec0 typing Σ Γ  t u A ∥.
 Proof.
   intro e. sq.
   eapply (ComputationalComparison.comp_deep_normal_comparison_sound
@@ -153,7 +153,7 @@ Theorem compare_normalizations_complete {Γ t u A s s'}
     (hAs : ∥ typing Σ Γ A (tSort s) ∥) (hAs' : ∥ typing Σ Γ A (tSort s') ∥)
     (left : normalization_result Γ t A s)
     (right : normalization_result Γ u A s') :
-  ∥ cumulSpec0 typing Σ Γ Conv t u A ∥ ->
+  ∥ convSpec0 typing Σ Γ  t u A ∥ ->
   compare_normalizations left right = true.
 Proof.
   intro hc. sq.
@@ -218,7 +218,7 @@ Definition isconv_template (normalize : normalization_function)
 Definition isconv_term (normalize : normalization_function) {Γ t u A s}
     (ht : ∥ typing Σ Γ t A ∥) (hu : ∥ typing Σ Γ u A ∥)
     (hA : ∥ typing Σ Γ A (tSort s) ∥) :
-    conversion_result (∥ cumulSpec0 typing Σ Γ Conv t u A ∥) :=
+    conversion_result (∥ convSpec0 typing Σ Γ  t u A ∥) :=
   isconv_template normalize (translate_typed_sq ht hA) (translate_typed_sq hu hA).
 
 Theorem conversion_result_sound {P} (r : conversion_result P) :
@@ -266,7 +266,7 @@ Theorem isconv_term_iff (normalize : normalization_function) {Γ t u A s}
     (ht : ∥ typing Σ Γ t A ∥) (hu : ∥ typing Σ Γ u A ∥)
     (hA : ∥ typing Σ Γ A (tSort s) ∥) :
   (conversion_answer (isconv_term normalize ht hu hA) = true) <~>
-  ∥ cumulSpec0 typing Σ Γ Conv t u A ∥.
+  ∥ convSpec0 typing Σ Γ  t u A ∥.
 Proof. apply conversion_result_iff. Qed.
 
 (** Neither a different valid normalization nor different typing certificates

@@ -1282,7 +1282,7 @@ Module Clauses (LS : LevelSets).
       exact H1.
   Qed.
 
-  Lemma entails_cumul_one {cls prems prems' concl} :
+  Lemma entails_conv_one {cls prems prems' concl} :
     entails_all cls prems prems' ->
     entails cls (union prems prems', concl) ->
     entails cls (prems, concl).
@@ -1300,14 +1300,14 @@ Module Clauses (LS : LevelSets).
       eapply entails_add; tea.
   Qed.
 
-  Lemma entails_all_cumul {cls prems prems' concl} :
+  Lemma entails_all_conv {cls prems prems' concl} :
     entails_all cls prems prems' ->
     entails_all cls (union prems prems') concl ->
     entails_all cls prems concl.
   Proof.
     intros hp hc.
     intros x hin. apply hc in hin.
-    eapply entails_cumul_one; tea.
+    eapply entails_conv_one; tea.
   Qed.
 
   Lemma entails_all_one {cls prem concl concl'} :
@@ -1316,7 +1316,7 @@ Module Clauses (LS : LevelSets).
     entails cls (prem, concl').
   Proof.
     intros ha he.
-    eapply entails_cumul_one; tea.
+    eapply entails_conv_one; tea.
     now eapply entails_weak_union.
   Qed.
 

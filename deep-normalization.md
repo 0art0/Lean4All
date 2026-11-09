@@ -52,7 +52,7 @@ states both directions together using the type-valued equivalence `<~>`:
 
 ```coq
 (normal_form_eqb Σ n m = true) <~>
-cumulSpec0 typing Σ Γ Conv t u A
+convSpec0 typing Σ Γ t u A
 ```
 
 For certified derivations, this uses the four completeness assumptions.

@@ -363,7 +363,7 @@ Lemma annotated_projection_inversion {Γ p u pars s c T} :
     (#|pars| = md.(ind_npars)) ×
     ctx_inst (typing Σ) Γ pars (List.rev (subst_instance u md.(ind_params))) ×
     (Σ ;;; Γ |- subst0 (c :: List.rev pars) pd.(proj_type)@[u] : tSort s) ×
-    compare_sort Σ Conv (subst_instance_sort u pd.(proj_sort)) s ×
+    eq_sort Σ  (subst_instance_sort u pd.(proj_sort)) s ×
     (forall t, Σ ;;; Γ |- t : subst0 (c :: List.rev pars) pd.(proj_type)@[u] ->
       Σ ;;; Γ |- t : T).
 Proof using Type.
@@ -485,7 +485,7 @@ End DeclaredProjectionTyping.
     left and at [v] on the right, so the two substitutions differ.
     [PCUICUnivInstanceCongr.subst_instance_conv_decl2] is that congruence, and
     the relation between the two substitutions is built here, one field at a
-    time, by the projection node's own congruence [cumul_Proj]. *)
+    time, by the projection node's own congruence [conv_Proj]. *)
 Section ProjectionInstances.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
 Context {Γ : context} {ind : inductive} {md : mutual_inductive_body}
@@ -496,7 +496,7 @@ Context (hps : on_projections md ind.(inductive_mind) ind.(inductive_ind)
   id id.(ind_indices) cd).
 Context (hu : consistent_instance_ext Σ md.(ind_universes) u).
 Context (hv : consistent_instance_ext Σ md.(ind_universes) v).
-Context (hcmp : cmp_universe_instance (compare_universe Σ Conv) u v).
+Context (hcmp : cmp_universe_instance (eq_universe Σ ) u v).
 Context (hc : Σ ;;; Γ |- c : tInd ind u pars).
 Context (hcv : Σ ;;; Γ |- c : tInd ind v pars).
 Context (hlenpars : #|pars| = md.(ind_npars)).
@@ -557,7 +557,7 @@ Proof using All.
   assert (hwp : wf_local (Σ.1, md.(ind_universes)) md.(ind_params))
     by exact (All_local_env_app_inv (conv_boundary_cstr_telescope_decl hd)).1.
   destruct (conv_subslet2_instances_decl (conv_boundary_ind_lookup (proj1 hd)) hu hv hcmp
-              (typing_wf_local hc) hwp (cumul_ctx_inst_refl_typed hip))
+              (typing_wf_local hc) hwp (conv_ctx_inst_refl_typed hip))
     as [_ [sp [sp' [hcs [hcs' hsub2]]]]].
   exact (annotated_conv_subslet2_smash hcs hcs' hsub2).
 Qed.
@@ -593,15 +593,15 @@ Proof using All.
     (* the two nodes' comparison, which is the projection's own congruence *)
     assert (hdp : declared_projection Σ (mkProjection ind md.(ind_npars) k) md id cd pd)
       by exact (conj hd (conj hpd eq_refl)).
-    assert (hcnode : cumulSpec0 typing Σ Γ Conv
+    assert (hcnode : convSpec0 typing Σ Γ
       (tProj (mkProjection ind md.(ind_npars) k) u pars
          (subst_instance_sort u pd.(proj_sort)) c)
       (tProj (mkProjection ind md.(ind_npars) k) v pars
          (subst_instance_sort v pd.(proj_sort)) c)
       (subst0 (rprojs u k ++ List.rev pars) A@[u])).
-    { rw -(hinst u hu). eapply cumul_Proj.
+    { rw -(hinst u hu). eapply conv_Proj.
       - exact hdp.
-      - apply (compare_sort_substu _ Conv). exact hcmp.
+      - apply (eq_sort_SubstUnivPreserving _ ). exact hcmp.
       - exact (typing_wf_sort wfΣ
                  (declared_projection_sorting hdp hcv hlenpars hipv)).
       - exact hcmp.
@@ -609,9 +609,9 @@ Proof using All.
       - exact hv.
       - exact hlenpars.
       - exact (declared_projection_sorting hdp hc hlenpars hip).
-      - exact (cumul_ctx_inst_refl hip).
-      - exact (cumul_Refl typing Σ Γ Conv c _ hc).
-      - apply compare_sort_refl. }
+      - exact (conv_ctx_inst_refl hip).
+      - exact (conv_Refl typing Σ Γ  c _ hc).
+      - apply eq_sort_refl. }
     rw hskip. cbn [subst_instance subst_instance_context map_context_su].
     unfold rprojs at 1 2. cbn [record_projections].
     rw !nth_error_map hpd. cbn [option_map app].
@@ -624,7 +624,7 @@ Qed.
     before it make. *)
 Theorem projection_field_instance_conv {pd k} :
   nth_error id.(ind_projs) k = Some pd -> k < nfields ->
-  cumulSpec0 typing Σ Γ Conv
+  convSpec0 typing Σ Γ
     (subst0 (c :: List.rev pars) pd.(proj_type)@[u])
     (subst0 (c :: List.rev pars) pd.(proj_type)@[v])
     (tSort (subst_instance_sort u pd.(proj_sort))).
@@ -660,13 +660,13 @@ Corollary declared_projection_instance_conv {cf : checker_flags} {gc : GuardChec
   declared_projection Σ p md id cd pd ->
   consistent_instance_ext Σ md.(ind_universes) u ->
   consistent_instance_ext Σ md.(ind_universes) v ->
-  cmp_universe_instance (compare_universe Σ Conv) u v ->
+  cmp_universe_instance (eq_universe Σ ) u v ->
   Σ ;;; Γ |- c : tInd p.(proj_ind) u pars ->
   Σ ;;; Γ |- c : tInd p.(proj_ind) v pars ->
   #|pars| = md.(ind_npars) ->
   ctx_inst (typing Σ) Γ pars (List.rev (subst_instance u md.(ind_params))) ->
   ctx_inst (typing Σ) Γ pars (List.rev (subst_instance v md.(ind_params))) ->
-  cumulSpec0 typing Σ Γ Conv
+  convSpec0 typing Σ Γ
     (subst0 (c :: List.rev pars) pd.(proj_type)@[u])
     (subst0 (c :: List.rev pars) pd.(proj_type)@[v])
     (tSort (subst_instance_sort u pd.(proj_sort))).

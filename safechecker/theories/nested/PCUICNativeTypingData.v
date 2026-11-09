@@ -201,7 +201,7 @@ Definition annotate_global_uncached (d : kername * NT.Env.global_decl) : kername
     all native dependencies would normalize large unrelated declarations. *)
 Definition witness_cached_names :=
  ["prod"; "sigT"; "All"; "All2"; "Alli"; "All2i"; "All_local_env";
-  "ctx_inst"; "cumulSpec0"; "cumul_ctx_inst"; "case_side_conditions";
+  "ctx_inst"; "convSpec0"; "conv_ctx_inst"; "case_side_conditions";
   "case_branch_typing"; "judgment"; "option"; "bool"; "squash";
   "lift_typing0"; "lift_sorting"; "typing_sort"; "wf_local";
   "j_vass"; "j_vass_s"; "j_vdef"; "j_vdef_s"].

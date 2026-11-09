@@ -112,8 +112,8 @@ Local Hint Resolve lookup_agree_primitive_constant : extends.
 
 (* [weakening_env] (the env_prop giving weakening of typing over global env
    extension) is DROPPED: its [type_Conv] case must transport the stored
-   [cumulSpec0] derivation, which in this fork requires the simultaneous
-   induction principle [typing_cumulSpec0_ind].  Nothing in stage 0 needs it.
+   [convSpec0] derivation, which in this fork requires the simultaneous
+   induction principle [typing_convSpec0_ind].  Nothing in stage 0 needs it.
    Consequently [weaken_env_prop_typing] and the [on_declared_*] /
    [weaken_wf_local] family built on it are dropped too. *)
 
@@ -364,7 +364,7 @@ Qed.
 
 (** ** The motive pair.
 
-    [Ptyping] and [Pcumul] say the very same thing about the two judgements:
+    [Ptyping] and [Pconversion] say the very same thing about the two judgements:
     the derivation survives replacing the global environment by any well
     formed extension of it, the universe declaration [Σ.2] staying put. *)
 (** Along LOOKUP AGREEMENT, and with NO well-formedness of the target: that is
@@ -373,20 +373,20 @@ Qed.
 Definition weaken_ty {cf} {gc : GuardChecker} (Σ : global_env_ext) (Γ : context) (t T : term) : Type :=
   forall Σ', lookup_agree Σ.1 Σ' -> (Σ', Σ.2) ;;; Γ |- t : T.
 
-Definition weaken_cu {cf} {gc : GuardChecker} (Σ : global_env_ext) (Γ : context) (pb : conv_pb)
+Definition weaken_cu {cf} {gc : GuardChecker} (Σ : global_env_ext) (Γ : context)
   (t u A : term) : Type :=
-  forall Σ', lookup_agree Σ.1 Σ' -> @cumulSpec0 cf gc typing (Σ', Σ.2) Γ pb t u A.
+  forall Σ', lookup_agree Σ.1 Σ' -> @convSpec0 cf gc typing (Σ', Σ.2) Γ  t u A.
 
-(** The conjoined relations at which [typing_cumulSpec0_ind] hands over the
+(** The conjoined relations at which [typing_convSpec0_ind] hands over the
     nested premises. *)
 Abbreviation TPw Σ :=
   (fun Δ t T => ((Σ ;;; Δ |- t : T) × weaken_ty Σ Δ t T)%type).
 Abbreviation TPwΣ Σ :=
   (fun (_ : global_env_ext) Δ t T =>
      ((Σ ;;; Δ |- t : T) × weaken_ty Σ Δ t T)%type).
-Abbreviation CPw Σ pb :=
-  (fun Δ t u A => ((@cumulSpec0 _ _ typing Σ Δ pb t u A)
-                   × weaken_cu Σ Δ pb t u A)%type).
+Abbreviation CPw Σ  :=
+  (fun Δ t u A => ((@convSpec0 _ _ typing Σ Δ  t u A)
+                   × weaken_cu Σ Δ  t u A)%type).
 
 (** ** Un-conjoining helpers.
 
@@ -479,93 +479,95 @@ Section Helpers.
   Qed.
 
   Lemma all3_wk Γ l1 l2 l3 :
-    All3 (CPw Σ Conv Γ) l1 l2 l3 ->
-    All3 (fun t u A => @cumulSpec0 cf gc typing Σx Γ Conv t u A) l1 l2 l3.
+    All3 (CPw Σ  Γ) l1 l2 l3 ->
+    All3 (fun t u A => @convSpec0 cf gc typing Σx Γ  t u A) l1 l2 l3.
   Proof using cf gc Σ0 φ Σ' ext.
     induction 1; constructor; auto. now destruct r as [_ IH].
   Qed.
 
-  Lemma cumul_ctx_inst_wk Γ inst inst' Δ :
-    cumul_ctx_inst (CPw Σ Conv) Γ inst inst' Δ ->
-    cumul_ctx_inst (fun Γ t u A => @cumulSpec0 cf gc typing Σx Γ Conv t u A)
+  Lemma conv_ctx_inst_wk Γ inst inst' Δ :
+    conv_ctx_inst (CPw Σ ) Γ inst inst' Δ ->
+    conv_ctx_inst (fun Γ t u A => @convSpec0 cf gc typing Σx Γ  t u A)
       Γ inst inst' Δ.
   Proof using cf gc Σ0 φ Σ' ext.
-    intro h. refine (cumul_ctx_inst_impl h _).
+    intro h. refine (conv_ctx_inst_impl h _).
     intros t u A [_ ih]. exact (ih Σ' ext).
   Qed.
 
-  (* The walk that [cumul_predicate] and [cumul_Proj] use is now the same
-     [cumul_ctx_inst_wk] as the one the two saturated congruences use: their
+  (* The walk that [conv_predicate] and [conv_Proj] use is now the same
+     [conv_ctx_inst_wk] as the one the two saturated congruences use: their
      lists are plain terms, since the scrutinee's type is a saturated node, so
      the separate spine version is gone. *)
 
-  Lemma cumpred_wk Γ p p' ptel ps :
-    cumul_predicate (CPw Σ Conv) (compare_universe Σ Conv) Γ p p' ptel ps ->
-    cumul_predicate (fun Γ t u A => @cumulSpec0 cf gc typing Σx Γ Conv t u A)
-      (compare_universe Σx Conv) Γ p p' ptel ps.
+  Lemma conv_predicate_wk Γ p p' ptel ps :
+    conv_predicate (CPw Σ ) (eq_universe Σ ) Γ p p' ptel ps ->
+    conv_predicate (fun Γ t u A => @convSpec0 cf gc typing Σx Γ  t u A)
+      (eq_universe Σx ) Γ p p' ptel ps.
   Proof using cf gc Σ0 φ Σ' ext.
     intros [Hpars [[Huniv] [Hctx [_ Hret]]]].
     refine (_ , (_ , (Hctx , _))).
-    - now apply cumul_ctx_inst_wk.
+    - now apply conv_ctx_inst_wk.
     - constructor. eapply cmp_universe_instance_impl; tea.
-      now eapply subrel_lookup_agree_cmp_universe.
+      now eapply subrel_lookup_agree_eq_universe.
     - now apply Hret.
   Qed.
 
-  Lemma cumbrs_wk Γ p brs brs' typs :
-    cumul_branches (CPw Σ Conv) Γ p brs brs' typs ->
-    cumul_branches (fun Γ t u A => @cumulSpec0 cf gc typing Σx Γ Conv t u A)
+  Lemma conv_branches_wk Γ p brs brs' typs :
+    conv_branches (CPw Σ ) Γ p brs brs' typs ->
+    conv_branches (fun Γ t u A => @convSpec0 cf gc typing Σx Γ  t u A)
       Γ p brs brs' typs.
   Proof using cf gc Σ0 φ Σ' ext.
-    unfold cumul_branches, cumul_branch.
+    unfold conv_branches, conv_branch.
     induction 1; constructor; auto.
     destruct r as [Hctx [_ IH]]. split; auto.
   Qed.
 
-  Lemma csort_wk pb s s' : compare_sort Σ pb s s' -> compare_sort Σx pb s s'.
-  Proof using cf Σ0 φ Σ' ext. apply subrelations_compare_lookup_agree; tea. Qed.
+  Lemma csort_wk  s s' : eq_sort Σ  s s' -> eq_sort Σx  s s'.
+  Proof using cf Σ0 φ Σ' ext. apply subrel_lookup_agree_eq_sort; tea. Qed.
 
   Lemma lsort_wk s s' : leq_sort (global_ext_constraints Σ) s s' ->
     leq_sort (global_ext_constraints Σx) s s'.
-  Proof using cf Σ0 φ Σ' ext. exact (csort_wk Cumul s s'). Qed.
+  Proof using cf Σ0 φ Σ' ext.
+    exact (leq_sort_subset _ _ s s' (lookup_agree_global_ext_constraints φ ext)).
+  Qed.
 
   (** As in [PCUICCumulSize.all2_mfix_conj]: the element predicate mentions
       [fix_context mfix], the very list the [All2] ranges over, so the
       induction has to be run with that context as a separate parameter. *)
   Lemma all2_mfix_wk Γ Δ (mfix mfix' : mfixpoint) :
     All2 (fun d d' =>
-      (CPw Σ Conv Γ d.(dtype) d'.(dtype) (tSort d.(dsort))) ×
-      (CPw Σ Conv (Γ ,,, Δ) d.(dbody) d'.(dbody) (lift0 #|Δ| d.(dtype))) ×
+      (CPw Σ  Γ d.(dtype) d'.(dtype) (tSort d.(dsort))) ×
+      (CPw Σ  (Γ ,,, Δ) d.(dbody) d'.(dbody) (lift0 #|Δ| d.(dtype))) ×
       Box (d.(rarg) = d'.(rarg)) × Box (eq_binder_annot d.(dname) d'.(dname))
-      × Box (compare_sort Σ Conv d.(dsort) d'.(dsort))) mfix mfix' ->
+      × Box (eq_sort Σ  d.(dsort) d'.(dsort))) mfix mfix' ->
     All2 (fun d d' =>
-      (@cumulSpec0 cf gc typing Σx Γ Conv d.(dtype) d'.(dtype) (tSort d.(dsort))) ×
-      (@cumulSpec0 cf gc typing Σx (Γ ,,, Δ) Conv d.(dbody) d'.(dbody) (lift0 #|Δ| d.(dtype))) ×
+      (@convSpec0 cf gc typing Σx Γ  d.(dtype) d'.(dtype) (tSort d.(dsort))) ×
+      (@convSpec0 cf gc typing Σx (Γ ,,, Δ)  d.(dbody) d'.(dbody) (lift0 #|Δ| d.(dtype))) ×
       Box (d.(rarg) = d'.(rarg)) × Box (eq_binder_annot d.(dname) d'.(dname))
-      × Box (compare_sort Σx Conv d.(dsort) d'.(dsort))) mfix mfix'.
+      × Box (eq_sort Σx  d.(dsort) d'.(dsort))) mfix mfix'.
   Proof using cf gc Σ0 φ Σ' ext.
     intro H. induction H as [|x y l l' r rs IH]; constructor.
     - destruct r as [[_ Hty] [[_ Hbod] [Hrarg [Hname Hsort]]]].
-      refine (_ , (_ , (Hrarg , (Hname , box (csort_wk Conv _ _ (unbox Hsort)))))).
+      refine (_ , (_ , (Hrarg , (Hname , box (csort_wk  _ _ (unbox Hsort)))))).
       + now apply Hty.
       + now apply Hbod.
     - exact IH.
   Qed.
 
-  Lemma cummfix_wk Γ (mfix mfix' : mfixpoint) :
-    cumul_mfixpoint (CPw Σ Conv) (compare_sort Σ Conv) Γ mfix mfix' ->
-    cumul_mfixpoint (fun Γ t u A => @cumulSpec0 cf gc typing Σx Γ Conv t u A)
-      (compare_sort Σx Conv) Γ mfix mfix'.
+  Lemma conv_mfixpoint_wk Γ (mfix mfix' : mfixpoint) :
+    conv_mfixpoint (CPw Σ ) (eq_sort Σ ) Γ mfix mfix' ->
+    conv_mfixpoint (fun Γ t u A => @convSpec0 cf gc typing Σx Γ  t u A)
+      (eq_sort Σx ) Γ mfix mfix'.
   Proof using cf gc Σ0 φ Σ' ext.
     exact (all2_mfix_wk Γ (fix_context mfix) mfix mfix').
   Qed.
 
-  Lemma cummfix_up_wk Γ (mfix mfix' : mfixpoint) :
-    cumul_mfixpoint_up (CPw Σ Conv) (leq_sort (global_ext_constraints Σ)) Γ mfix mfix' ->
-    cumul_mfixpoint_up (fun Γ t u A => @cumulSpec0 cf gc typing Σx Γ Conv t u A)
+  Lemma conv_mfixpoint_up_wk Γ (mfix mfix' : mfixpoint) :
+    conv_mfixpoint_up (CPw Σ ) (leq_sort (global_ext_constraints Σ)) Γ mfix mfix' ->
+    conv_mfixpoint_up (fun Γ t u A => @convSpec0 cf gc typing Σx Γ  t u A)
       (leq_sort (global_ext_constraints Σx)) Γ mfix mfix'.
   Proof using cf gc Σ0 φ Σ' ext.
-    unfold cumul_mfixpoint_up.
+    unfold conv_mfixpoint_up.
     intro H. induction H as [|x y l l' r rs IH]; constructor.
     - destruct r as [[_ Hty] [Hbody [Hrarg [Hname Hsort]]]].
       refine (_ , (Hbody , (Hrarg , (Hname , box (lsort_wk _ _ (unbox Hsort)))))).
@@ -573,15 +575,15 @@ Section Helpers.
     - exact IH.
   Qed.
 
-  Lemma cumprims_wk Γ p p' :
-    cumul_prims (CPw Σ Conv) (compare_universe Σ Conv) Γ p p' ->
-    cumul_prims (fun Γ t u A => @cumulSpec0 cf gc typing Σx Γ Conv t u A)
-      (compare_universe Σx Conv) Γ p p'.
+  Lemma conv_prims_wk Γ p p' :
+    conv_prims (CPw Σ ) (eq_universe Σ ) Γ p p' ->
+    conv_prims (fun Γ t u A => @convSpec0 cf gc typing Σx Γ  t u A)
+      (eq_universe Σx ) Γ p p'.
   Proof using cf gc Σ0 φ Σ' ext.
     intros [i|f|st|a a' hu [_ hty] [_ hdef] hvals].
     1-3: constructor.
     constructor.
-    - now eapply subrel_lookup_agree_cmp_universe.
+    - now eapply subrel_lookup_agree_eq_universe.
     - now apply hty.
     - now apply hdef.
     - eapply All2_impl; tea. now intros ? ? [_ IH].
@@ -600,24 +602,24 @@ Section Helpers.
   Proof using cf Σ0 φ Σ' ext. apply (lookup_agree_consistent_instance φ); tea. Qed.
 
   Lemma cui_wk u u' :
-    cmp_universe_instance (compare_universe Σ Conv) u u' ->
-    cmp_universe_instance (compare_universe Σx Conv) u u'.
+    cmp_universe_instance (eq_universe Σ ) u u' ->
+    cmp_universe_instance (eq_universe Σx ) u u'.
   Proof using cf Σ0 φ Σ' ext.
-    apply cmp_universe_instance_impl. now eapply subrel_lookup_agree_cmp_universe.
+    apply cmp_universe_instance_impl. now eapply subrel_lookup_agree_eq_universe.
   Qed.
 
-  Lemma cindu_wk pb i napp u u' :
-    cumul_Ind_univ Σ pb i napp u u' -> cumul_Ind_univ Σx pb i napp u u'.
+  Lemma cindu_wk  i napp u u' :
+    conv_Ind_univ Σ  i napp u u' -> conv_Ind_univ Σx  i napp u u'.
   Proof using cf Σ0 φ Σ' ext.
     apply cmp_global_instance_weaken_env_lookup; tea.
-    all: now eapply subrel_lookup_agree_cmp_universe.
+    all: now eapply subrel_lookup_agree_eq_universe.
   Qed.
 
-  Lemma cctru_wk pb i k napp u u' :
-    cumul_Construct_univ Σ pb i k napp u u' -> cumul_Construct_univ Σx pb i k napp u u'.
+  Lemma cctru_wk  i k napp u u' :
+    conv_Construct_univ Σ  i k napp u u' -> conv_Construct_univ Σx  i k napp u u'.
   Proof using cf Σ0 φ Σ' ext.
     apply cmp_global_instance_weaken_env_lookup; tea.
-    all: now eapply subrel_lookup_agree_cmp_universe.
+    all: now eapply subrel_lookup_agree_eq_universe.
   Qed.
 
   Lemma wffix_wk mfix : wf_fixpoint Σ mfix -> wf_fixpoint Σx mfix.
@@ -664,10 +666,10 @@ End Helpers.
 
 Create HintDb wk.
 #[local] Hint Resolve lt_wk wfl_wk odt_wk odb_wk ctxi_wk csc_wk cbt_wk
-  prim_wk isrel_wk isirrel_wk all3_wk cumul_ctx_inst_wk
-  cumpred_wk cumbrs_wk cummfix_wk cummfix_up_wk cumprims_wk
+  prim_wk isrel_wk isirrel_wk all3_wk conv_ctx_inst_wk
+  conv_predicate_wk conv_branches_wk conv_mfixpoint_wk conv_mfixpoint_up_wk conv_prims_wk
   wfsort_wk wfuniv_wk cie_wk csort_wk lsort_wk cui_wk cindu_wk cctru_wk
-  wffix_wk wfcofix_wk fixg_wk cofixg_wk obs_wk
+ wffix_wk    wfcofix_wk fixg_wk cofixg_wk  obs_wk
   dconst_wk dind_wk dctor_wk dproj_wk primc_wk : wk.
 
 (** Every direct recursive premise arrives as an implication
@@ -681,11 +683,11 @@ Ltac spec_ih :=
 
 Theorem weakening_env_all {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} (Σ0 : global_env) (φ : universes_decl) :
   (forall Γ t T, (Σ0, φ) ;;; Γ |- t : T -> weaken_ty (Σ0, φ) Γ t T)
-  × (forall Γ pb t u A, @cumulSpec0 cf gc typing (Σ0, φ) Γ pb t u A ->
-       weaken_cu (Σ0, φ) Γ pb t u A).
+  × (forall Γ  t u A, @convSpec0 cf gc typing (Σ0, φ) Γ  t u A ->
+       weaken_cu (Σ0, φ) Γ  t u A).
 Proof using Type.
   clear positivity_stable positivity_criterion.
-  apply typing_cumulSpec0_ind; unfold weaken_ty, weaken_cu.
+  apply typing_convSpec0_ind; unfold weaken_ty, weaken_cu.
   all: intros; spec_ih.
   (* --- the 15 typing constructors ------------------------------------ *)
   - eapply type_Rel; eauto with wk.
@@ -706,50 +708,50 @@ Proof using Type.
   - eapply type_Up; eauto with wk.
   - eapply type_Raise; eauto with wk.
   - eapply type_Lower; eauto with wk.
-  (* --- the 29 cumulSpec0 constructors --------------------------------- *)
-  - eapply cumul_Trans; eauto with wk.
-  - eapply cumul_Sym; eauto with wk.
-  - eapply cumul_Refl; eauto with wk.
-  - eapply cumul_Cumul; eauto with wk.
-  - eapply cumul_Ind; eauto with wk.
-  - eapply cumul_Construct; eauto with wk.
-  - eapply cumul_Sort; eauto with wk.
-  - eapply cumul_Const; eauto with wk.
-  - eapply cumul_App; eauto with wk.
-  - eapply cumul_Lambda; eauto with wk.
-  - eapply cumul_Prod; eauto with wk.
-  - eapply cumul_LetIn; eauto with wk.
-  - eapply cumul_Case; eauto with wk.
-  - eapply cumul_Proj; eauto with wk.
-  - eapply cumul_Fix; eauto with wk.
-  - eapply cumul_CoFix; eauto with wk.
-  - eapply cumul_Prim; eauto with wk.
-  - eapply cumul_beta; eauto with wk.
-  - eapply cumul_zeta; eauto with wk.
-  - eapply cumul_rel; eauto with wk.
+  (* --- the 29 convSpec0 constructors --------------------------------- *)
+  - eapply conv_Trans; eauto with wk.
+  - eapply conv_Sym; eauto with wk.
+  - eapply conv_Refl; eauto with wk.
+  - eapply conv_Conv; eauto with wk.
+  - eapply conv_Ind; eauto with wk.
+  - eapply conv_Construct; eauto with wk.
+  - eapply conv_Sort; eauto with wk.
+  - eapply conv_Const; eauto with wk.
+  - eapply conv_App; eauto with wk.
+  - eapply conv_Lambda; eauto with wk.
+  - eapply conv_Prod; eauto with wk.
+  - eapply conv_LetIn; eauto with wk.
+  - eapply conv_Case; eauto with wk.
+  - eapply conv_Proj; eauto with wk.
+  - eapply conv_Fix; eauto with wk.
+  - eapply conv_CoFix; eauto with wk.
+  - eapply conv_Prim; eauto with wk.
+  - eapply conv_beta; eauto with wk.
+  - eapply conv_zeta; eauto with wk.
+  - eapply conv_rel; eauto with wk.
   (* the declared relevance is an equation on [idecl], carried across
      unchanged *)
-  - eapply cumul_iota_rel; eauto with wk.
-  - eapply cumul_iota_irrel; eauto with wk.
-  - eapply cumul_fix; eauto with wk.
-  - eapply cumul_cofix_proj; eauto with wk.
-  - eapply cumul_delta; eauto with wk.
-  - eapply cumul_proj; eauto with wk.
-  - eapply cumul_quot_lift; eauto with wk.
-  - eapply cumul_quot_ind; eauto with wk.
-  - eapply cumul_PI; eauto with wk.
-  - eapply cumul_η_fun; eauto with wk.
-  - eapply cumul_η_record; eauto with wk.
-  - eapply cumul_Raise; eauto with wk.
-  - eapply cumul_Lower; eauto with wk.
-  - eapply cumul_Up; eauto with wk.
-  - eapply cumul_up_refl; eauto with wk.
-  - eapply cumul_up_up; eauto with wk.
-  - eapply cumul_up_Prod; eauto with wk.
-  - eapply cumul_up_dom; eauto with wk.
-  - eapply cumul_case_up; eauto with wk.
-  - eapply cumul_fix_up; eauto with wk.
-  - eapply cumul_cofix_up; eauto with wk.
+  - eapply conv_iota_rel; eauto with wk.
+  - eapply conv_iota_irrel; eauto with wk.
+  - eapply conv_fix; eauto with wk.
+  - eapply conv_cofix_proj; eauto with wk.
+  - eapply conv_delta; eauto with wk.
+  - eapply conv_proj; eauto with wk.
+  - eapply conv_quot_lift; eauto with wk.
+  - eapply conv_quot_ind; eauto with wk.
+  - eapply conv_PI; eauto with wk.
+  - eapply conv_η_fun; eauto with wk.
+  - eapply conv_η_record; eauto with wk.
+  - eapply conv_Raise; eauto with wk.
+  - eapply conv_Lower; eauto with wk.
+  - eapply conv_Up; eauto with wk.
+  - eapply conv_up_refl; eauto with wk.
+  - eapply conv_up_up; eauto with wk.
+  - eapply conv_up_Prod; eauto with wk.
+  - eapply conv_up_dom; eauto with wk.
+  - eapply conv_case_up; eauto with wk.
+  - eapply conv_fix_up; eauto with wk.
+  - eapply conv_cofix_up; eauto with wk.
 Qed.
 
 (** ** The two judgements, packaged for a general [Σ : global_env_ext]. *)
@@ -760,9 +762,9 @@ Lemma weakening_env_typing_lookup {cf : checker_flags} {gc : GuardChecker} {gcc 
   forall Σ', lookup_agree Σ.1 Σ' -> (Σ', Σ.2) ;;; Γ |- t : T.
 Proof. destruct Σ as [Σ1 φ1]. apply weakening_env_all. Qed.
 
-Lemma weakening_env_cumulSpec0_lookup {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} (Σ : global_env_ext) Γ pb t u A :
-  @cumulSpec0 cf gc typing Σ Γ pb t u A ->
-  forall Σ', lookup_agree Σ.1 Σ' -> @cumulSpec0 cf gc typing (Σ', Σ.2) Γ pb t u A.
+Lemma weakening_env_convSpec0_lookup {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} (Σ : global_env_ext) Γ  t u A :
+  @convSpec0 cf gc typing Σ Γ  t u A ->
+  forall Σ', lookup_agree Σ.1 Σ' -> @convSpec0 cf gc typing (Σ', Σ.2) Γ  t u A.
 Proof. destruct Σ as [Σ1 φ1]. apply weakening_env_all. Qed.
 
 (** The [extends] form, which is what the rest of the tree uses: a well formed
@@ -775,18 +777,18 @@ Proof.
   now eapply extends_lookup_agree.
 Qed.
 
-Lemma weakening_env_cumulSpec0 {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} (Σ : global_env_ext) Γ pb t u A :
-  @cumulSpec0 cf gc typing Σ Γ pb t u A ->
-  forall Σ', wf Σ' -> extends Σ.1 Σ' -> @cumulSpec0 cf gc typing (Σ', Σ.2) Γ pb t u A.
+Lemma weakening_env_convSpec0 {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} (Σ : global_env_ext) Γ  t u A :
+  @convSpec0 cf gc typing Σ Γ  t u A ->
+  forall Σ', wf Σ' -> extends Σ.1 Σ' -> @convSpec0 cf gc typing (Σ', Σ.2) Γ  t u A.
 Proof.
-  intros h Σ' wfΣ' ext. eapply weakening_env_cumulSpec0_lookup; tea.
+  intros h Σ' wfΣ' ext. eapply weakening_env_convSpec0_lookup; tea.
   now eapply extends_lookup_agree.
 Qed.
 
-Lemma weakening_env_cumulSpec {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} (Σ : global_env_ext) Γ t u A :
-  Σ ;;; Γ |- t <=s u : A ->
-  forall Σ', wf Σ' -> extends Σ.1 Σ' -> (Σ', Σ.2) ;;; Γ |- t <=s u : A.
-Proof. apply weakening_env_cumulSpec0. Qed.
+Lemma weakening_env_convSpec {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} (Σ : global_env_ext) Γ t u A :
+  Σ ;;; Γ |- t =s u : A ->
+  forall Σ', wf Σ' -> extends Σ.1 Σ' -> (Σ', Σ.2) ;;; Γ |- t =s u : A.
+Proof. apply weakening_env_convSpec0. Qed.
 
 Lemma weakening_env_lift_typing_lookup {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} (Σ : global_env_ext) Γ j :
   lift_typing typing Σ Γ j ->
@@ -991,9 +993,9 @@ Abbreviation TPw Σ :=
 Abbreviation TPwΣ Σ :=
   (fun (_ : global_env_ext) Δ t T =>
      ((Σ ;;; Δ |- t : T) × weaken_ty Σ Δ t T)%type).
-Abbreviation CPw Σ pb :=
-  (fun Δ t u A => ((@cumulSpec0 _ _ typing Σ Δ pb t u A)
-                   × weaken_cu Σ Δ pb t u A)%type).
+Abbreviation CPw Σ  :=
+  (fun Δ t u A => ((@convSpec0 _ _ typing Σ Δ  t u A)
+                   × weaken_cu Σ Δ  t u A)%type).
 Create HintDb wk.
 
 #[global]
@@ -1010,14 +1012,14 @@ Hint Resolve weaken_wf_local | 100 : pcuic.
     production criterion is meant. *)
 #[export] Instance comparison_positivity_stable
     {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} :
-    @PositivityStable (comparison_positivity_criterion (cumulSpec0 typing)).
+    @PositivityStable (comparison_positivity_criterion (convSpec0 typing)).
 Proof.
   constructor.
   - intros Σ Σ' φ kn md i T agreement positive.
     eapply comparison_positive_constructor_impl; [| | | | | |exact positive].
     + intros. now eapply positivity_reduction_lookup.
-    + intros univs Γ pb t u A converted.
-      exact (weakening_env_cumulSpec0_lookup (Σ, univs) Γ pb t u A converted Σ' agreement).
+    + intros univs Γ  t u A converted.
+      exact (weakening_env_convSpec0_lookup (Σ, univs) Γ  t u A converted Σ' agreement).
     + intros. now eapply positivity_reduction_lookup.
     + intros. now eapply lookup_agree_declared_inductive.
     + intros. now eapply positivity_lookup_fresh.

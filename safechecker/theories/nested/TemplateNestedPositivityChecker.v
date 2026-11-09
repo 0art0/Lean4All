@@ -569,7 +569,7 @@ End Fixfree.
 
 Section CFixfree.
 Context {cf : checker_flags}
- (cmp : global_env_ext -> context -> conv_pb -> term -> term -> term -> Type)
+ (cmp : global_env_ext -> context -> term -> term -> term -> Type)
  (Σ : global_env_ext) (kn : kername) (md : mutual_inductive_body)
  (declarations : Ast.Env.global_declarations).
 

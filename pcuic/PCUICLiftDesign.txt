@@ -15,7 +15,7 @@
     [tUp s s' A] without changing it.
 
     Naming.  [lift], [lift0], [lift_typing] (de Bruijn lifting, judgement
-    lifting) and [cumul_quot_lift] (Lean's [Quot.lift]) are all taken, so the
+    lifting) and [conv_quot_lift] (Lean's [Quot.lift]) are all taken, so the
     term former is [tUp], its normal form [nfUp], and the coherence rules are
     [type_Raise] / [type_Lower]. *)
 
@@ -88,46 +88,46 @@
 (* ========================================================================= *)
 
 (*
-(* Mirrors of the two coherence rules, next to [cumul_Cumul] (line 818).
+(* Mirrors of the two coherence rules, next to [conv_Conv] (line 818).
    They are what lets [conversion_retype] follow a uniqueness chain that
-   contains a lift step, exactly as [cumul_Cumul] lets it follow a
+   contains a lift step, exactly as [conv_Conv] lets it follow a
    conversion step. *)
-| cumul_Raise : forall t u A s s',
-    Σ ;;; Γ ⊢ t ≤s[pb] u : A ->
+| conv_Raise : forall t u A s s',
+    Σ ;;; Γ ⊢ t =s u : A ->
     typing Σ Γ A (tSort s) ->
     wf_sort Σ s' -> leq_sort Σ s s' ->
-    Σ ;;; Γ ⊢ t ≤s[pb] u : tUp s s' A
+    Σ ;;; Γ ⊢ t =s u : tUp s s' A
 
-| cumul_Lower : forall t u A s s',
-    Σ ;;; Γ ⊢ t ≤s[pb] u : tUp s s' A ->
+| conv_Lower : forall t u A s s',
+    Σ ;;; Γ ⊢ t =s u : tUp s s' A ->
     typing Σ Γ A (tSort s) ->
-    Σ ;;; Γ ⊢ t ≤s[pb] u : A
+    Σ ;;; Γ ⊢ t =s u : A
 
-(* Congruence, with the sorts compared as duplicated data (as [cumul_Prod]).
+(* Congruence, with the sorts compared as duplicated data (as [conv_Prod]).
    [leq_sort] of the right node is carried rather than derived through a
-   valuation argument, as [cumul_Const] carries [consistent_instance_ext]. *)
-| cumul_Up : forall A A' s s' t t',
+   valuation argument, as [conv_Const] carries [consistent_instance_ext]. *)
+| conv_Up : forall A A' s s' t t',
     wf_sort Σ s -> wf_sort Σ s' -> wf_sort Σ t -> wf_sort Σ t' ->
-    compare_sort Σ Conv s t -> compare_sort Σ Conv s' t' ->
+    eq_sort Σ s t -> eq_sort Σ s' t' ->
     leq_sort Σ s s' -> leq_sort Σ t t' ->
-    Σ ;;; Γ ⊢ A ≤s[Conv] A' : tSort s ->
-    Σ ;;; Γ ⊢ tUp s s' A ≤s[pb] tUp t t' A' : tSort s'
+    Σ ;;; Γ ⊢ A =s A' : tSort s ->
+    Σ ;;; Γ ⊢ tUp s s' A =s tUp t t' A' : tSort s'
 
 (* Computation.  Each rule relates two codes of [tSort s']. *)
 
 (* A lift between equal sorts is the identity.  The right side is typed at
-   [tSort s'] by [type_Conv] along [cumul_Sort]. *)
-| cumul_up_refl : forall A s s',
+   [tSort s'] by [type_Conv] along [conv_Sort]. *)
+| conv_up_refl : forall A s s',
     typing Σ Γ A (tSort s) ->
-    wf_sort Σ s' -> compare_sort Σ Conv s s' ->
-    Σ ;;; Γ ⊢ tUp s s' A ≤s[pb] A : tSort s'
+    wf_sort Σ s' -> eq_sort Σ s s' ->
+    Σ ;;; Γ ⊢ tUp s s' A =s A : tSort s'
 
 (* Lifts compose. *)
-| cumul_up_up : forall A s s' s'',
+| conv_up_up : forall A s s' s'',
     typing Σ Γ A (tSort s) ->
     wf_sort Σ s' -> wf_sort Σ s'' ->
     leq_sort Σ s s' -> leq_sort Σ s' s'' ->
-    Σ ;;; Γ ⊢ tUp s' s'' (tUp s s' A) ≤s[pb] tUp s s'' A : tSort s''
+    Σ ;;; Γ ⊢ tUp s' s'' (tUp s s' A) =s tUp s s'' A : tSort s''
 
 (* A lift goes into the CODOMAIN of a product only; the domain and its sort
    stay (Assaf's rule, and the Template checker's product cumulativity:
@@ -136,15 +136,15 @@
      leq_sort φ (sort_of_product sA sB) s' ->
        leq_sort φ sB s' /\ eq_sort φ (sort_of_product sA s') s'
    types the right side at [tSort s'] (type_Prod, then type_Conv along
-   cumul_Sort).  The Prop/SProp codomain case is covered: [leq_sort] then
+   conv_Sort).  The Prop/SProp codomain case is covered: [leq_sort] then
    forces [s'] propositional, and the inner lift is an identity. *)
-| cumul_up_Prod : forall na A B sA sB s',
+| conv_up_Prod : forall na A B sA sB s',
     lift_typing typing Σ Γ (j_vass_s na A sA) ->
     typing Σ (Γ ,, vass na sA A) B (tSort sB) ->
     wf_sort Σ s' ->
     leq_sort Σ (Sort.sort_of_product sA sB) s' ->
     Σ ;;; Γ ⊢ tUp (Sort.sort_of_product sA sB) s' (tProd na sA sB A B)
-        ≤s[pb] tProd na sA s' A (tUp sB s' B) : tSort s'
+        =s tProd na sA s' A (tUp sB s' B) : tSort s'
 
 (* NO rule for [tUp (Sort.super k) s' (tSort k)].  The ruling's
    [lift (tSort k) ⇝ tSort k] is not statable as typed conversion in
@@ -161,7 +161,7 @@
    instance [u'] that raises the irrelevant levels; deferred (open (b)).
    Lean has neither, and the Rocq quoter can always keep the lift. *)
 
-   [cumulSpec0_ind_all] (and its two siblings at lines ~2074, ~2636) gains
+   [convSpec0_ind_all] (and its two siblings at lines ~2074, ~2636) gains
    six hypotheses.
 *)
 
@@ -186,8 +186,8 @@ Inductive Chain Σ Γ : term -> term -> Type :=
    trailing-rule cases, [typing_unique] (line 117) is unchanged in statement
    and proof: unicity holds up to [Chain], which now means "convertible up to
    lift insertion".  [head_type] gets [head_Up s s' A : head_type Σ Γ
-   (tUp s s' A) (tSort s')].  [conversion_along_cumul_path] uses
-   [cumul_Raise] / [cumul_Lower] at the new steps.
+   (tUp s s' A) (tSort s')].  [conversion_along_conv_path] uses
+   [conv_Raise] / [conv_Lower] at the new steps.
 *)
 
 (* ========================================================================= *)
@@ -205,7 +205,7 @@ In [normal_form_eqb] (line 78), strict structural comparison:
 
 New: comparison of TYPE forms up to lifts, the decision procedure for
 [Chain] on normal types.  It erases lifts in the positive positions that
-[cumul_up_Prod] reaches (top level and product codomains, recursively), and
+[conv_up_Prod] reaches (top level and product codomains, recursively), and
 there it ignores the codomain sort except for its relevance class, which a
 lift cannot change.  Domains, inductive arguments and every term position
 are compared strictly.
@@ -290,26 +290,26 @@ Fixpoint normal_type_el_eqb (phi : UnivConstraintSet.t) (x y : normal_form) : bo
 (* [deep_type_ctor_agree] (line 44) gains the canonical stuck lift; a lift
    of a neutral is covered by [dtca_ne], since it is whne. *)
 | dtca_Up s s' t t' A A' :
-    compare_sort Σ Conv s t -> compare_sort Σ Conv s' t' ->
+    eq_sort Σ s t -> eq_sort Σ s' t' ->
     ~ eq_sort Σ s s' ->
     sconv Σ Γ A A' s ->
-    deep_type_ctor_agree Σ Γ pb (tUp s s' A) (tUp t t' A')
+    deep_type_ctor_agree Σ Γ (tUp s s' A) (tUp t t' A')
 (* DeepTypeCtorInjStatement's statement is unchanged. Its no-confusion consequences
    (type_ctor_inj_prod_not_ind etc.) gain the lines "a stuck lift is not a
    sort / product / inductive".  DeepTypeCtorInjStatement does NOT relate [A] and
    [tUp s s' A]: they live at different sorts and are never compared by
-   [cumulSpec0]; that relation is [Chain], decided by [normal_type_el_eqb]. *)
+   [convSpec0]; that relation is [Chain], decided by [normal_type_el_eqb]. *)
 *)
 
 (* ========================================================================= *)
-(** ** 8. PCUIC to Template: [template-pcuic/theories/PCUICToTemplate.v:32] *)
+(** ** 8. PCUIC to Template: [template/translation/PCUICToTemplate.v:32] *)
 (* ========================================================================= *)
 
 (*
   | P.tUp _ _ A => trans A
 
   Template has no lift.  [trans] of the two sides of every new conversion
-  rule are syntactically equal ([cumul_up_Prod]: the annotations are
+  rule are syntactically equal ([conv_up_Prod]: the annotations are
   dropped), so [trans] still maps conversion to (Template) conversion.  A
   typing [t : tUp s s' A] translates to [trans t : trans A], typed in
   Template at [tSort s'] only by Template's cumulativity.

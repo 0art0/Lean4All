@@ -54,16 +54,16 @@ Definition untyped_convertible Γ t u : Prop :=
 
 (** A conversion at one side's type is a join; a cumulativity at a sort
     relates two types. *)
-Lemma conversion_join {Γ t u A} : cumulSpec0 typing Σ Γ Conv t u A ->
+Lemma conversion_join {Γ t u A} : convSpec0 typing Σ Γ  t u A ->
  TemplateConversionSimulations.TemplateConversionJoin.template_erased_join Σ Γ Γ t u.
 Proof.
  intros c A' B' left right. apply sq. exists u, u. split; [|split].
  - exact (PCUICNormalSound.conversion_retype wfΣ c left).
- - exact (cumul_Refl typing Σ Γ Conv u B' right).
+ - exact (conv_Refl typing Σ Γ  u B' right).
  - reflexivity.
 Qed.
 
-Definition comparable_cumul {Γ A B s} (c : cumulSpec0 typing Σ Γ Conv A B (tSort s)) :
+Definition comparable_conv {Γ A B s} (c : convSpec0 typing Σ Γ  A B (tSort s)) :
  comparable_types Γ A B :=
  inl (PCUICConversionChain.chain_cons (s; c) (PCUICConversionChain.chain_nil _ _ _)).
 
@@ -100,7 +100,7 @@ Qed.
 Definition whnf_sound Γ' t' (r : option Ast.term) : Prop :=
  forall Γ t A s, Γ' = trans_local Γ -> t' = trans t -> typing Σ Γ t A -> typing Σ Γ A (tSort s) ->
  Sort.is_sprop s = false ->
- forall w, r = Some w -> ∥ ∑ t0, (trans t0 = w) × cumulSpec0 typing Σ Γ Conv t t0 A ∥.
+ forall w, r = Some w -> ∥ ∑ t0, (trans t0 = w) × convSpec0 typing Σ Γ  t t0 A ∥.
 
 Definition infer_sound Γ' t' (r : option Ast.term) : Prop :=
  forall Γ t A, Γ' = trans_local Γ -> t' = trans t -> typing Σ Γ t A ->
@@ -189,7 +189,7 @@ Qed.
 Lemma untyped_convertible_conversion
  (hComparison : PCUICNormalComparisonInduction.DeclarativeComparisonInjectivity Σ) {Γ t u A B} :
  untyped_convertible Γ t u -> typing Σ Γ t A -> typing Σ Γ u B -> PCUICConversionChain.Chain Σ Γ A B ->
- ∥ cumulSpec0 typing Σ Γ Conv t u A ∥.
+ ∥ convSpec0 typing Σ Γ  t u A ∥.
 Proof.
  intros h left right ch.
  exact (TemplateConversionVerdicts.TemplateConversionErasureCoherence.template_erased_join_conversion

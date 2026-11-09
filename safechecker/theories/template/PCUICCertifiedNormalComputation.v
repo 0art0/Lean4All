@@ -289,7 +289,7 @@ Proof.
       (nfProd na.(binder_relevance) sA sB nA nB) (Sort.sort_of_product sA sB)).
     { eapply C.dn_type_red.
       - eapply C.dn_red_type; [exact sortedProduct|apply C.dn_red_refl|apply C.dn_whnf_prod|].
-        apply cumul_Refl. exact sortedProduct.
+        apply conv_Refl. exact sortedProduct.
       - eapply C.dn_type_prod; [exact sortedProduct|apply normal_sort_eqb_refl|exact cert3|exact cert4]. }
     pose proof (PCUICNormalComplete.type_comparison_complete_of_conversion wfΣ hNorm hInj
       (joint_steps_certified_neutral_app wfΣ hNorm hInj hComparison) c _ _ _ _ cert6 product) as agrees.
@@ -299,9 +299,9 @@ Proof.
     + exact (typing_wf_sort wfΣ (C.deep_type_has_type Σ _ _ _ _ cert6)).
   - intro outputCache.
     pose proof (C.neutral_proj_scrutinee_typing cert4 cert2 c1) as typedScrutinee.
-    assert (storedToInferred : cumulSpec0 typing Σ Γ Conv
+    assert (storedToInferred : convSpec0 typing Σ Γ
       (tInd p.(proj_ind) u params) (tInd p.(proj_ind) u' args) (tSort sr)).
-    { apply cumul_Sym. exact c1. }
+    { apply conv_Sym. exact c1. }
     pose proof (PCUICNormalComplete.type_comparison_complete_of_conversion wfΣ hNorm hInj
       (joint_steps_certified_neutral_app wfΣ hNorm hInj hComparison) storedToInferred
       _ _ _ _ cert2 cert6) as agrees.
@@ -309,7 +309,7 @@ Proof.
     assert (typedProjection : typing Σ Γ (tProj p u params s c)
       (subst0 (c :: List.rev params) pdecl.(proj_type)@[u])).
     { eapply type_Proj; [exact d|exact c0|exact typedScrutinee|exact e|
-      exact (C.normal_derivation_typing Σ _ cert3)|exact (C.deep_type_has_type Σ _ _ _ _ cert5)|exact c2]. }
+      exact (C.normal_derivation_typing Σ _ cert3)|exact (C.deep_type_has_type Σ _ _ _ _ cert5)|assumption]. }
     eapply dn_neutral_proj; try eassumption.
     + exact (IHcert1 _ typedProjection).
     + apply IHcert3. apply All_rev.
@@ -388,7 +388,7 @@ Proof.
       (Sort.sort_of_product a.(aa_sdom) a.(aa_scod))).
     { eapply C.dn_type_red.
       - eapply C.dn_red_type; [exact canonicalProduct|apply C.dn_red_refl|apply C.dn_whnf_prod|].
-        apply cumul_Refl. exact canonicalProduct.
+        apply conv_Refl. exact canonicalProduct.
       - eapply C.dn_type_prod; [exact canonicalProduct|apply normal_sort_eqb_refl|exact cert1|exact cert2]. }
     pose proof (certified_type_chain_agreement wfΣ hNorm hInj hComparison Γ T _
       (typing_unique wfΣ Γ h _ _ t t0) _ _ _ _ cert8 productCache) as agrees.
@@ -450,7 +450,7 @@ Qed.
 Theorem erasure_coherence {Γ Γ' t u A B} :
   erasure_move (Σ := Σ) Γ Γ' -> ea t = ea u ->
   Σ ;;; Γ |- t : A -> Σ ;;; Γ' |- u : B -> Chain Σ Γ A B ->
-  cumulSpec0 typing Σ Γ Conv t u A.
+  convSpec0 typing Σ Γ  t u A.
 Proof.
   intros em e tt tu ch.
   pose proof (normal_ctx_move_sym (typing_wf_local tt) em.1) as mvs.

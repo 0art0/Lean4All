@@ -7,7 +7,7 @@ merge or assert end-to-end compatibility. Extracted execution is not a Rocq
 termination proof.
 """
 from pathlib import Path
-from checker_layout import project_flags
+from checker_layout import project_flags, template_dir
 import argparse
 import os
 import subprocess
@@ -22,7 +22,7 @@ capture_file = model / "setmodel/theories/NestedSourceCaptureKernelTests.v"
 capture = capture_file.read_text().split("Module PrimitiveCaptureKernelTests.", 1)[1].split("End PrimitiveCaptureKernelTests.", 1)[0]
 scratch = tempfile.TemporaryDirectory(prefix="rocq-staged-projection-")
 work = Path(scratch.name)
-env=os.environ.copy(); env['PATH']='/opt/opam/rocq-dev/bin:'+env['PATH']; env['OCAMLPATH']=str(root/'template-rocq')
+env=os.environ.copy(); env['PATH']='/opt/opam/rocq-dev/bin:'+env['PATH']; env['OCAMLPATH']=str(template_dir(root))
 source='''From Stdlib Require Import Extraction ExtrOCamlInt63 ExtrOCamlFloats ExtrOCamlPString.
 From MetaRocq.Template Require Import Loader Ast.
 From MetaRocq.SafeChecker Require Import TemplateUniformityPublicTests TemplateDeclarationUniformityEnvironment.
@@ -36,7 +36,7 @@ Separate Extraction PrimitiveCapture.environment uniform_nested_core_run uniform
 '''
 (work/'ProjectionExtraction.v').write_text(source.replace('__CAPTURE_SOURCE__', capture))
 mappings=[]
-for folder,ns in [('utils','Utils'),('common','Common'),('pcuic','PCUIC'),('template-rocq','Template'),('template-pcuic','TemplatePCUIC'),('safechecker','SafeChecker')]: mappings+=project_flags(root, folder, ns)
+for folder,ns in [('utils','Utils'),('common','Common'),('pcuic','PCUIC'),('template','Template'),('template','TemplatePCUIC'),('safechecker','SafeChecker')]: mappings+=project_flags(root, folder, ns)
 def run(cmd,timeout=60): return subprocess.run(cmd,cwd=work,env=env,check=True,timeout=timeout)
 print(work,flush=True)
 # Compile the adapter against the actual Common certificate in the other

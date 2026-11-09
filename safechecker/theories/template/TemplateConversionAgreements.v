@@ -83,7 +83,7 @@ From MetaRocq.SafeChecker Require PCUICConversionCongruence.
 Module TemplateConversionCaseTelescope.
 Arguments existT [A]%_type_scope P%_function_scope x _.
 (** The Template walk of an inductive node's arguments along the declared
-    telescope, related to [cumul_ctx_inst] in both directions. *)
+    telescope, related to [conv_ctx_inst] in both directions. *)
 Import utils.
 Import config BasicAst Universes.
 Import PCUICAst PCUICAstUtils PCUICTyping PCUICCumulativitySpec PCUICAnnotatedCumulTyping PCUICAnnotatedTypingBoundary PCUICConversionBoundary PCUICSubstitution PCUICCtxInst PCUICContextSubst PCUICTelescopeWf PCUICGlobalEnv.

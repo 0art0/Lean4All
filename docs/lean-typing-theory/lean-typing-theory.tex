@@ -75,8 +75,8 @@ judgments are
   \cv\Gamma t u A.
 \]
 They denote \code{typing} and
-\code{cumulSpec0 typing}\,$\Sigma$\,$\Gamma$\,\code{Conv}, respectively.
-The source retains the names \code{Cumul} and \code{type_Conv}, but
+\code{convSpec0 typing}\,$\Sigma$\,$\Gamma$, respectively.
+The type-change rule is named \code{type_Conv}, and
 \emph{type change is by conversion, not by universe cumulativity}.
 All universe comparisons in the active conversion rules are equalities.
 
@@ -147,7 +147,7 @@ $\ty\Gamma A{\Sort{s}}$, relevance matching $s$, and, for a definition,
 $\ty\Gamma a A$. Relevance is irrelevant exactly at $\PP$.
 Let $\Gamma\vdash\vec a:\Delta$ abbreviate \code{ctx_inst}: an assumption
 consumes an argument of its instantiated type; a local definition consumes
-none and substitutes its body. The comparison version, \code{cumul_ctx_inst},
+none and substitutes its body. The comparison version, \code{conv_ctx_inst},
 compares successive arguments at the telescope instantiated by the preceding
 \emph{left} arguments. This dependency convention is used throughout.
 
@@ -777,20 +777,20 @@ Typing constructors & Presentation \\
 \toprule
 Conversion constructors & Presentation \\
 \midrule
-\code{cumul_Trans}, \code{cumul_Sym}, \code{cumul_Refl} & Equivalence at an assigned type.\\
-\code{cumul_Cumul} & Conversion of the judgment's type index.\\
-\code{cumul_Ind}, \code{cumul_Construct} & Saturated global-node congruences.\\
-\code{cumul_Sort}, \code{cumul_Const} & Sort and constant-instance equality.\\
-\code{cumul_App}, \code{cumul_Lambda}, \code{cumul_Prod} & Function congruences, including annotations.\\
-\code{cumul_LetIn} & Dependent definition congruence.\\
-\code{cumul_Case}, \code{cumul_Proj} & Eliminator congruences.\\
-\code{cumul_Fix}, \code{cumul_CoFix} & Recursive-block congruences.\\
-\code{cumul_beta}, \code{cumul_zeta}, \code{cumul_rel} & Beta, let and local-definition equations.\\
-\code{cumul_iota_rel}, \code{cumul_iota_irrel} & Relevant iota and guarded singleton elimination.\\
-\code{cumul_fix}, \code{cumul_cofix_proj} & Recursive computation under the stated guards.\\
-\code{cumul_delta}, \code{cumul_proj} & Constant unfolding and field selection.\\
-\code{cumul_quot_lift}, \code{cumul_quot_ind} & Metadata-directed quotient computation.\\
-\code{cumul_PI} & Definitional proof irrelevance.\\
+\code{conv_Trans}, \code{conv_Sym}, \code{conv_Refl} & Equivalence at an assigned type.\\
+\code{conv_Conv} & Conversion of the judgment's type index.\\
+\code{conv_Ind}, \code{conv_Construct} & Saturated global-node congruences.\\
+\code{conv_Sort}, \code{conv_Const} & Sort and constant-instance equality.\\
+\code{conv_App}, \code{conv_Lambda}, \code{conv_Prod} & Function congruences, including annotations.\\
+\code{conv_LetIn} & Dependent definition congruence.\\
+\code{conv_Case}, \code{conv_Proj} & Eliminator congruences.\\
+\code{conv_Fix}, \code{conv_CoFix} & Recursive-block congruences.\\
+\code{conv_beta}, \code{conv_zeta}, \code{conv_rel} & Beta, let and local-definition equations.\\
+\code{conv_iota_rel}, \code{conv_iota_irrel} & Relevant iota and guarded singleton elimination.\\
+\code{conv_fix}, \code{conv_cofix_proj} & Recursive computation under the stated guards.\\
+\code{conv_delta}, \code{conv_proj} & Constant unfolding and field selection.\\
+\code{conv_quot_lift}, \code{conv_quot_ind} & Metadata-directed quotient computation.\\
+\code{conv_PI} & Definitional proof irrelevance.\\
 \texttt{cumul\_}$\eta$\texttt{\_fun}, \texttt{cumul\_}$\eta$\texttt{\_record} & Function and record eta.\\
 \bottomrule
 \end{tabularx}
@@ -825,7 +825,7 @@ assembled theorem bodies take precedence over historical progress notes.
 \item \src{pcuic/theories/Conversion/PCUICNormalComparisonInduction.v}{Joint comparison induction and injectivity bundle};
  \src{pcuic/theories/Conversion/PCUICNormalComplete.v}{comparison completeness};
  \src{pcuic/theories/Conversion/PCUICNormalComparisonEquivalence.v}{normal-comparison equivalence}.
-\item \src{template-pcuic/theories/PCUICToTemplate.v}{Erasure};
+\item \src{template/translation/PCUICToTemplate.v}{Erasure};
  \src{safechecker/theories/template/TemplateConversionTwoContexts.v}{split algorithm};
  \src{safechecker/theories/template/TemplateConversionPartial.v}{local reduction and singleton guard};
  \src{safechecker/theories/template/TemplateConversionHeadRanks.v}{head and reader ranks};

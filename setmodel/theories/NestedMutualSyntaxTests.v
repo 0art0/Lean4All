@@ -52,11 +52,11 @@ Example nm_node_rewrites_nested_list :
  tProd nm_name Sort.type0 Sort.type0 (tInd (mkInd nm_target 1) [] []) (tInd (mkInd nm_target 0) [] []).
 Proof. reflexivity. Qed.
 Theorem nm_rose_mutual_positive {cf : checker_flags} {gc : GuardChecker} Σ :
- (comparison_positive_constructor (cumulSpec0 typing) Σ nm_target (nm_layout 0) 0 []
+ (comparison_positive_constructor (convSpec0 typing) Σ nm_target (nm_layout 0) 0 []
     (nested_constructor_target nm_target [] 1 0 nm_node) *
-  comparison_positive_constructor (cumulSpec0 typing) Σ nm_target (nm_layout 0) 1 []
+  comparison_positive_constructor (convSpec0 typing) Σ nm_target (nm_layout 0) 1 []
     (nested_constructor_target nm_target [] 1 1 nm_nil) *
-  comparison_positive_constructor (cumulSpec0 typing) Σ nm_target (nm_layout 0) 1 []
+  comparison_positive_constructor (convSpec0 typing) Σ nm_target (nm_layout 0) 1 []
     (nested_constructor_target nm_target [] 1 1 nm_cons))%type.
 Proof.
  destruct (nm_rose_views_valid []) as [[node nil] cons]. repeat split;
@@ -94,7 +94,7 @@ Proof.
    + constructor. repeat constructor.
 Qed.
 Theorem nm_all_mutual_positive {cf : checker_flags} {gc : GuardChecker} Σ :
- comparison_positive_constructor (cumulSpec0 typing) Σ nm_target (nm_layout 2) 1 []
+ comparison_positive_constructor (convSpec0 typing) Σ nm_target (nm_layout 2) 1 []
  (nested_constructor_target nm_target [] 1 1 nm_all_cons).
 Proof. eapply nested_constructor_target_production. exact nm_all_cons_valid. Qed.
 Example nm_all_recursive_fields_independent :

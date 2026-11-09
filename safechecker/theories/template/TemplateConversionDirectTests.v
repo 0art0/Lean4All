@@ -199,8 +199,8 @@ Definition typed_test_beta_body :
   type_Rel Σ _ 0 typed_test_decl (typed_test_extend _ typed_test_context_wf) eq_refl.
 
 Definition typed_test_beta_conversion :
-  cumulSpec0 typing Σ typed_test_context Conv typed_test_beta (tRel 0) (tSort Sort.type0) :=
-  cumul_beta typing Σ typed_test_context Conv typed_test_name (tSort Sort.type0) (tRel 0) (tRel 0)
+  convSpec0 typing Σ typed_test_context  typed_test_beta (tRel 0) (tSort Sort.type0) :=
+  conv_beta typing Σ typed_test_context  typed_test_name (tSort Sort.type0) (tRel 0) (tRel 0)
     (tSort Sort.type0) (Sort.super Sort.type0) (Sort.super Sort.type0)
     typed_test_name (tSort Sort.type0) (tSort Sort.type0) (Sort.super Sort.type0) (Sort.super Sort.type0)
     (typed_test_domain _ typed_test_context_wf) typed_test_beta_codomain typed_test_beta_body typed_test_left
@@ -213,7 +213,7 @@ Context (wfΣ : wf Σ) (hInj : DeepTypeCtorInjStatement Σ) (hHeads : Declarativ
   (hComparison : DeclarativeComparisonInjectivity Σ).
 
 Definition typed_test_beta_typed : typing Σ typed_test_context typed_test_beta (tSort Sort.type0) :=
-  (cumul_typing wfΣ _ _ _ _ _ typed_test_beta_conversion).1.
+  (conv_typing wfΣ _  _ _ _ typed_test_beta_conversion).1.
 
 (** Two successive head contractions exercise the general surface trace
     theorem on a source whose typing is constructed from the kernel rules. *)

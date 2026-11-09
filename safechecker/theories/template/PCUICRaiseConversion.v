@@ -4,7 +4,7 @@
     A raise [Raise Γ P A] relates two types of the same arity whose final
     sorts may differ.  Two terms of type [P] are converted at [P] exactly when
     terms of type [A] with the same erasure are converted at [A].  The forward
-    direction lifts by [cumul_Up] and closes with erasure coherence.  The
+    direction lifts by [conv_Up] and closes with erasure coherence.  The
     backward direction needs injectivity of the lift under conversion, which
     a chain through the lift and [chain_conversion_at_sort] provide; it uses
     no assumption beyond those of erasure coherence.  At products both
@@ -30,7 +30,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
   (hNorm : C.DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ).
 
-Local Notation conv Γ t u A := (cumulSpec0 typing Σ Γ Conv t u A).
+Local Notation conv Γ t u A := (convSpec0 typing Σ Γ  t u A).
 
 Lemma raise_coherence {Γ t u T U} : ea t = ea u ->
   typing Σ Γ t T -> typing Σ Γ u U -> Chain Σ Γ T U -> conv Γ t u T.
@@ -42,11 +42,11 @@ Qed.
 
 Lemma raise_trans {Γ t u v A} : typing Σ Γ t A -> conv Γ t u A -> conv Γ u v A -> conv Γ t v A.
 Proof.
-  intros ht h1 h2. eapply cumul_Trans; [exact (typing_closed_context (wfΣ := wfΣ) ht)|exact h1|exact h2].
+  intros ht h1 h2. eapply conv_Trans; [exact (typing_closed_context (wfΣ := wfΣ) ht)|exact h1|exact h2].
 Qed.
 
 Lemma raise_sym {Γ t u A} : conv Γ t u A -> conv Γ u t A.
-Proof. intro h. exact (cumul_Sym _ _ _ _ _ _ _ h). Qed.
+Proof. intro h. exact (conv_Sym _ _ _  _ _ _ h). Qed.
 
 (** The application of a weakened term of product type to the new variable,
     with the product's own annotations. *)
@@ -82,7 +82,7 @@ Proof.
   intros hx cd hD' h.
   pose proof (raise_eta_app hx cd hD') as happ.
   assert (hw : wf_local Σ (Γ ,, vass na' sD' D')) by (constructor; [exact (typing_wf_local hx)|exact hD']).
-  pose proof (weakening_cumulSpec0_0 (wfΣ := wfΣ) (Γ' := [vass na' sD' D']) hw
+  pose proof (weakening_convSpec0_0 (wfΣ := wfΣ) (Γ' := [vass na' sD' D']) hw
     (typing_closed_context (wfΣ := wfΣ) hx) h) as h1. cbn in h1.
   exact (ComputationalSoundness.app_head_comparison_sound wfΣ happ h1).
 Qed.
@@ -117,7 +117,7 @@ Proof.
     pose proof (raise_coherence (t := tUp a b y'') ey uy hyb (chain_nil _ _ _)) as cy.
     split.
     + intro h. pose proof (conversion_retype wfΣ h hx''a) as hs.
-      pose proof (cumul_Up typing Σ Γ Conv _ _ _ _ _ _ wa w wa w (compare_sort_refl _ _ _) (compare_sort_refl _ _ _) l l hs) as hu.
+      pose proof (conv_Up typing Σ Γ  _ _ _ _ _ _ wa w wa w (eq_sort_refl _) (eq_sort_refl _) l l hs) as hu.
       apply (conversion_retype wfΣ (A := tSort b)); [|exact hx].
       eapply raise_trans; [exact hxb|exact (raise_sym cx)|].
       eapply raise_trans; [exact ux|exact hu|exact cy].
@@ -149,13 +149,13 @@ Proof.
     destruct (IH _ _ _ _ ax'' ay'' ax ay eax eay) as [fw bw].
     split.
     + intro h. apply (conversion_retype wfΣ (A := tProd na' sD' sA D' A')); [|exact hx].
-      apply cumul_η_fun; [exact hD'|exact hA'|exact hxA|exact hyA|].
+      apply conv_η_fun; [exact hD'|exact hA'|exact hxA|exact hyA|].
       apply fw. exact (raise_eta_congr hxP cd hD' (conversion_retype wfΣ h hxP)).
     + intro h. apply (conversion_retype wfΣ (A := tProd na sD sX D X')); [|exact hx''].
-      apply cumul_η_fun; [exact hD|exact hX'|exact hxP|exact hyP|].
+      apply conv_η_fun; [exact hD|exact hX'|exact hxP|exact hyP|].
       pose proof (bw (raise_eta_congr hxA (chain_nil _ _ _) hD' (conversion_retype wfΣ h hxA))) as hb.
       pose proof (normal_ctx_move_vass_chain wfΣ (normal_ctx_move_refl (typing_wf_local hx))
         (typing_wf_local hX') (typing_wf_local hA') (chain_sym cd)) as mv.
-      exact (normal_ctx_move_cumul wfΣ mv hb).
+      exact (normal_ctx_move_conv wfΣ mv hb).
 Qed.
 End RaiseConversion.

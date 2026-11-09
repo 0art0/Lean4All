@@ -1,9 +1,9 @@
 # PCUIC to Template Rocq
 
-`theories/PCUICToTemplate.v` translates the fully annotated PCUIC syntax to the
+[`PCUICToTemplate.v`](PCUICToTemplate.v) translates the fully annotated PCUIC syntax to the
 unannotated Template syntax. The term translation is `PCUICToTemplate.trans`.
 It follows the structure of
-[upstream PCUICToTemplate.v](https://github.com/MetaRocq/metarocq/blob/c8cd46054518193103c3bb33aa6e15c7f489e72c/template-pcuic/theories/PCUICToTemplate.v).
+[upstream PCUICToTemplate.v](https://github.com/MetaRocq/metarocq/blob/c8cd46054518193103c3bb33aa6e15c7f489e72c/template-pcuic/translationToTemplate.v).
 
 ## What the translation retains and removes
 
@@ -25,7 +25,7 @@ Binder relevance and both propositional sort nodes are retained. This translatio
 erases typing annotations and preserves proof terms.
 
 The targets retain the fork's algebraic universe representation, as described in
-[`../template-rocq/README.md`](../template-rocq/README.md).
+[`../README.md`](../README.md).
 
 ## Environments and mutual inductives
 
@@ -54,7 +54,7 @@ preservation theorem is provided here.
 From the repository root, after `./configure.sh local`:
 
 ```sh
-make template-pcuic
+make template
 ```
 
 The root `make` also builds the syntax, translation and regression examples.

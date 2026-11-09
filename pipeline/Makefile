@@ -25,10 +25,10 @@
 
 ifeq '$(METAROCQ_CONFIG)' 'local'
   RFLAGS := -R ../utils/theories MetaRocq.Utils -R ../common/theories MetaRocq.Common \
-    -R ../pcuic/theories MetaRocq.PCUIC -R ../template-rocq/theories MetaRocq.Template \
-    -R ../template-pcuic/theories MetaRocq.TemplatePCUIC \
+    -R ../pcuic/theories MetaRocq.PCUIC -R ../template/theories MetaRocq.Template \
+    -R ../template/translation MetaRocq.TemplatePCUIC \
     $(shell python3 ../tools/checker_layout.py --prefix ../safechecker/theories) -R ../export/theories MetaRocq.Export
-  OCAMLPATH := $(shell pwd)/../template-rocq/:$(OCAMLPATH)
+  OCAMLPATH := $(shell pwd)/../template/:$(OCAMLPATH)
   export OCAMLPATH
 endif
 

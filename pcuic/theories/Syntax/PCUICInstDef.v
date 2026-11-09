@@ -53,7 +53,7 @@ Definition usubst (Γ : context) σ (Δ : context) :=
           nth_error Δ x' = Some decl' ×
           (** This is let-preservation *)
           option_map (rename (rshiftk (S x'))) decl'.(decl_body) = Some (b.[↑^(S x) ∘s σ]) ×
-          (** ... and this is type-preservation, which the typed [cumul_rel]
+          (** ... and this is type-preservation, which the typed [conv_rel]
               needs and which the untyped theory could do without *)
           rename (rshiftk (S x')) decl'.(decl_type) = decl.(decl_type).[↑^(S x) ∘s σ]) +
         (* This allows to expand a let-binding everywhere *)

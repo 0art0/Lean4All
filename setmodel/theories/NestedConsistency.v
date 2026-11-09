@@ -29,7 +29,7 @@ From MetaRocq.SetModel Require Import SetLogic SetTheory ConsistencySpec Consist
 
 Definition uniform_positivity {cf : checker_flags} : PositivityCriterion :=
   uniform_comparison_positivity_criterion
-    (@cumulSpec0 cf structural_guard_checker (@typing cf structural_guard_checker)).
+    (@convSpec0 cf structural_guard_checker (@typing cf structural_guard_checker)).
 
 (** The uniform criterion is stronger than the production one. *)
 Lemma uniform_wf_ext_production {cf : checker_flags} (Σ : global_env_ext) :

@@ -23,110 +23,70 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 (** Both endpoints are sorted at the index of the comparison. *)
-Definition sconv_pb {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) Γ pb A B s : Type :=
+Definition sconv {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) Γ  A B s : Type :=
   typing Σ Γ A (tSort s) × typing Σ Γ B (tSort s) ×
-    cumulSpec0 typing Σ Γ pb A B (tSort s).
+    convSpec0 typing Σ Γ  A B (tSort s).
 
-Definition sconv {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) Γ A B s : Type :=
-  sconv_pb Σ Γ Conv A B s.
 
-Definition sconv_left {cf : checker_flags} {gc : GuardChecker} {Σ Γ pb A B s}
-    (h : sconv_pb Σ Γ pb A B s) : typing Σ Γ A (tSort s) := h.1.
-Definition sconv_right {cf : checker_flags} {gc : GuardChecker} {Σ Γ pb A B s}
-    (h : sconv_pb Σ Γ pb A B s) : typing Σ Γ B (tSort s) := h.2.1.
-Definition sconv_conv {cf : checker_flags} {gc : GuardChecker} {Σ Γ pb A B s}
-    (h : sconv_pb Σ Γ pb A B s) :
-    cumulSpec0 typing Σ Γ pb A B (tSort s) := h.2.2.
 
-(** A chain whose conversion steps are at the comparison [pb]; at [Conv] it
-    is a [Chain].  Only the [Conv] instance is used downstream. *)
-Definition pbstep {cf : checker_flags} {gc : GuardChecker} (pb : conv_pb) (Σ : global_env_ext)
-  (Γ : context) (X Y : term) : Type :=
-  ∑ s, @cumulSpec0 _ _ typing Σ Γ pb X Y (tSort s).
-
-Inductive PbChain {cf : checker_flags} {gc : GuardChecker} (pb : conv_pb) (Σ : global_env_ext)
-    (Γ : context) : term -> term -> Type :=
-| pbchain_nil X : PbChain pb Σ Γ X X
-| pbchain_cons X Y Z : pbstep pb Σ Γ X Y -> PbChain pb Σ Γ Y Z -> PbChain pb Σ Γ X Z
-| pbchain_raise X s s' Z :
-    typing Σ Γ X (tSort s) -> wf_sort Σ s' -> leq_sort (global_ext_constraints Σ) s s' ->
-    PbChain pb Σ Γ (tUp s s' X) Z -> PbChain pb Σ Γ X Z
-| pbchain_lower X s s' Z :
-    typing Σ Γ X (tSort s) -> wf_sort Σ s' -> leq_sort (global_ext_constraints Σ) s s' ->
-    PbChain pb Σ Γ X Z -> PbChain pb Σ Γ (tUp s s' X) Z.
-Derive Signature for PbChain.
-
-Lemma pbchain_chain {cf : checker_flags} {gc : GuardChecker} {Σ Γ X Z} :
-  PbChain Conv Σ Γ X Z -> Chain Σ Γ X Z.
-Proof.
-  induction 1 as [X|X Y Z st ch IH|X s s' Z h w l ch IH|X s s' Z h w l ch IH].
-  - apply chain_nil.
-  - exact (chain_cons st IH).
-  - exact (chain_raise h w l IH).
-  - exact (chain_lower h w l IH).
-Qed.
-
-Lemma chain_pbchain {cf : checker_flags} {gc : GuardChecker} pb {Σ Γ X Z} :
-  Chain Σ Γ X Z -> PbChain pb Σ Γ X Z.
-Proof.
-  induction 1 as [X|X Y Z [s st] ch IH|X s s' Z h w l ch IH|X s s' Z h w l ch IH].
-  - apply pbchain_nil.
-  - eapply pbchain_cons; [|exact IH]. exists s.
-    now apply cumul_Sym, cumul_Sym.
-  - exact (pbchain_raise _ _ _ _ _ _ _ h w l IH).
-  - exact (pbchain_lower _ _ _ _ _ _ _ h w l IH).
-Qed.
+Definition sconv_left {cf : checker_flags} {gc : GuardChecker} {Σ Γ  A B s}
+    (h : sconv Σ Γ  A B s) : typing Σ Γ A (tSort s) := h.1.
+Definition sconv_right {cf : checker_flags} {gc : GuardChecker} {Σ Γ  A B s}
+    (h : sconv Σ Γ  A B s) : typing Σ Γ B (tSort s) := h.2.1.
+Definition sconv_conv {cf : checker_flags} {gc : GuardChecker} {Σ Γ  A B s}
+    (h : sconv Σ Γ  A B s) :
+    convSpec0 typing Σ Γ  A B (tSort s) := h.2.2.
 
 (** Constructor agreement for sorts, products, inductives, neutrals and
     stuck lifts.
     Product sorts are compared, and inductive arguments are compared along
     the declared telescope. *)
 Inductive deep_type_ctor_agree {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext)
-    (Γ : context) (pb : conv_pb) : term -> term -> Type :=
+    (Γ : context)  : term -> term -> Type :=
 | dtca_Sort s s' :
-    wf_sort Σ s -> wf_sort Σ s' -> compare_sort Σ pb s s' ->
-    deep_type_ctor_agree Σ Γ pb (tSort s) (tSort s')
+    wf_sort Σ s -> wf_sort Σ s' -> eq_sort Σ  s s' ->
+    deep_type_ctor_agree Σ Γ  (tSort s) (tSort s')
 (* The domain sorts, like the codomain sorts, only agree in relevance
-   and the domains are related by a chain ([cumul_up_dom], TO_REVIEW note
+   and the domains are related by a chain ([conv_up_dom], TO_REVIEW note
    37).  The codomain sorts only agree in relevance and the codomains are related by a chain under
    the left binder: a lift may sit on one codomain and not on the other
-   ([cumul_up_Prod]), as for [dna_app] (TO_REVIEW 1.12, notes 18 and 23). *)
+   ([conv_up_Prod]), as for [dna_app] (TO_REVIEW 1.12, notes 18 and 23). *)
 | dtca_Prod na na' sA sA' sB sB' A A' B B' :
     eq_binder_annot na na' ->
     relevance_of_sort sA = relevance_of_sort sA' -> wf_sort Σ sA' ->
     relevance_of_sort sB = relevance_of_sort sB' -> wf_sort Σ sB' ->
     Chain Σ Γ A A' ->
-    PbChain pb Σ (Γ ,, vass na sA A) B B' ->
-    deep_type_ctor_agree Σ Γ pb
+    Chain  Σ (Γ ,, vass na sA A) B B' ->
+    deep_type_ctor_agree Σ Γ
       (tProd na sA sB A B) (tProd na' sA' sB' A' B')
 | dtca_Ind i u u' args args' mdecl idecl :
     declared_inductive Σ i mdecl idecl ->
     consistent_instance_ext Σ mdecl.(ind_universes) u ->
     consistent_instance_ext Σ mdecl.(ind_universes) u' ->
-    cmp_universe_instance (compare_universe Σ Conv) u u' ->
-    cumul_ctx_inst (fun Δ t v A => cumulSpec0 typing Σ Δ Conv t v A)
+    cmp_universe_instance (eq_universe Σ ) u u' ->
+    conv_ctx_inst (fun Δ t v A => convSpec0 typing Σ Δ  t v A)
       Γ args args' (List.rev (ind_telescope mdecl idecl u)) ->
-    deep_type_ctor_agree Σ Γ pb (tInd i u args) (tInd i u' args')
+    deep_type_ctor_agree Σ Γ  (tInd i u args) (tInd i u' args')
 | dtca_ne A B s :
     whne Σ Γ A -> whne Σ Γ B -> sconv Σ Γ A B s ->
-    deep_type_ctor_agree Σ Γ pb A B
+    deep_type_ctor_agree Σ Γ  A B
 (** Two stuck lifts: the sorts compare and the codes convert at the source
     sort.  A stuck lift is not neutral, so [dtca_ne] does not cover it. *)
 | dtca_Up s s' t t' A A' :
-    compare_sort Σ Conv s t -> wf_sort Σ t ->
-    compare_sort Σ Conv s' t' -> wf_sort Σ t' ->
+    eq_sort Σ  s t -> wf_sort Σ t ->
+    eq_sort Σ  s' t' -> wf_sort Σ t' ->
     sconv Σ Γ A A' s ->
-    deep_type_ctor_agree Σ Γ pb (tUp s s' A) (tUp t t' A').
+    deep_type_ctor_agree Σ Γ  (tUp s s' A) (tUp t t' A').
 Derive Signature for deep_type_ctor_agree.
 
 (** Related sorted weak-head normal types have constructor agreement. *)
 Definition DeepTypeCtorInjStatement {cf : checker_flags} {gc : GuardChecker}
     (Σ : global_env_ext) : Type :=
-  forall Γ pb A B s s' S,
+  forall Γ  A B s s' S,
     whnf Σ Γ A -> whnf Σ Γ B ->
     typing Σ Γ A (tSort s) -> typing Σ Γ B (tSort s') ->
-    cumulSpec0 typing Σ Γ pb A B (tSort S) ->
-    deep_type_ctor_agree Σ Γ pb A B.
+    convSpec0 typing Σ Γ  A B (tSort S) ->
+    deep_type_ctor_agree Σ Γ  A B.
 
 (** Convertible neutrals have equal certified forms when both inferred
     type sorts are relevant. The derivations may use different types.
@@ -135,24 +95,24 @@ Definition DeepNeutralInjStatement {cf : checker_flags} {gc : GuardChecker}
     (Σ : global_env_ext) : Type :=
   forall Γ x y T n m Tx Ty sx sy,
     whne Σ Γ x -> whne Σ Γ y ->
-    cumulSpec0 typing Σ Γ Conv x y T ->
+    convSpec0 typing Σ Γ  x y T ->
     deep_neutral Σ Γ x n Tx sx ->
     deep_neutral Σ Γ y m Ty sy ->
     isSortRel sx Relevant -> isSortRel sy Relevant ->
     normal_form_eqb Σ n m = true.
 
 (** Predicate and block agreement for neutral matches and fixpoints.  A
-    match may store its return at a lifted sort ([cumul_case_up]) and a
-    block its types ([cumul_fix_up], [cumul_cofix_up]), so these compare the
+    match may store its return at a lifted sort ([conv_case_up]) and a
+    block its types ([conv_fix_up], [conv_cofix_up]), so these compare the
     sorts by relevance and the returns and types by a [Chain], as [dna_app]
     compares the stored domains and codomains (TO_REVIEW note 37).  The other
-    components keep the comparisons of [cumul_predicate] and
-    [cumul_mfixpoint]. *)
+    components keep the comparisons of [conv_predicate] and
+    [conv_mfixpoint]. *)
 Definition chain_predicate {cf : checker_flags} {gc : GuardChecker}
     (Σ : global_env_ext) Γ (p p' : predicate term) ptel :=
-  cumul_ctx_inst (fun Δ t u A => cumulSpec0 typing Σ Δ Conv t u A)
+  conv_ctx_inst (fun Δ t u A => convSpec0 typing Σ Δ  t u A)
     Γ (p.(pparams) ++ p.(pindices)) (p'.(pparams) ++ p'.(pindices)) ptel ×
-  Box (cmp_universe_instance (compare_universe Σ Conv) p.(puinst) p'.(puinst)) ×
+  Box (cmp_universe_instance (eq_universe Σ ) p.(puinst) p'.(puinst)) ×
   eq_context_upto_names p.(pcontext) p'.(pcontext) ×
   Chain Σ (Γ ,,, inst_case_predicate_context p) p.(preturn) p'.(preturn).
 
@@ -160,7 +120,7 @@ Definition chain_mfixpoint {cf : checker_flags} {gc : GuardChecker}
     (Σ : global_env_ext) Γ (mfix mfix' : mfixpoint) :=
   All2 (fun d d' =>
     Chain Σ Γ d.(dtype) d'.(dtype) ×
-    cumulSpec0 typing Σ (Γ ,,, fix_context mfix) Conv d.(dbody) d'.(dbody)
+    convSpec0 typing Σ (Γ ,,, fix_context mfix)  d.(dbody) d'.(dbody)
       (lift0 #|fix_context mfix| d.(dtype)) ×
     Box (d.(rarg) = d'.(rarg)) ×
     Box (eq_binder_annot d.(dname) d'.(dname)) ×
@@ -177,12 +137,12 @@ Definition NeutralAppInjStatement {cf : checker_flags} {gc : GuardChecker}
     isFixApp f = false -> isFixApp g = false ->
     whne Σ Γ (tApp na sa sb A B f a) ->
     whne Σ Γ (tApp na' sa' sb' A' B' g b) ->
-    cumulSpec0 typing Σ Γ Conv
+    convSpec0 typing Σ Γ
       (tApp na sa sb A B f a) (tApp na' sa' sb' A' B' g b) (tSort r) ->
-    cumulSpec0 typing Σ Γ Conv f g (tProd na sa sb A B) ×
-    cumulSpec0 typing Σ Γ Conv a b A.
+    convSpec0 typing Σ Γ  f g (tProd na sa sb A B) ×
+    convSpec0 typing Σ Γ  a b A.
 
-(** Retyping of the quotient reducts.  [cumul_quot_lift] and [cumul_quot_ind]
+(** Retyping of the quotient reducts.  [conv_quot_lift] and [conv_quot_ind]
     carry the reduct's typing as a premise, and the computational relation,
     whose step rules carry no typing, has to recover it from the redex's: the
     matched node is typed at a [Quot] application that the [Quot.mk] node's
@@ -234,12 +194,12 @@ Inductive declarative_neutral_agree {cf : checker_flags} {gc : GuardChecker}
     (Σ : global_env_ext) (Γ : context) : term -> term -> Type :=
 | dna_rel i : declarative_neutral_agree Σ Γ (tRel i) (tRel i)
 | dna_const c u u' :
-    cmp_universe_instance (compare_universe Σ Conv) u u' ->
+    cmp_universe_instance (eq_universe Σ ) u u' ->
     declarative_neutral_agree Σ Γ (tConst c u) (tConst c u')
 | dna_app na na' sa sa' sb sb' A A' B B' f g a b :
     eq_binder_annot na na' ->
     (* The domains, like the codomains, are compared up to lifts: a product
-       with a lifted domain converts with one without ([cumul_up_dom]), so a
+       with a lifted domain converts with one without ([conv_up_dom]), so a
        head may be stored at either (TO_REVIEW note 37). *)
     relevance_of_sort sa = relevance_of_sort sa' ->
     (* The codomain sorts agree by relevance only and the codomains are
@@ -248,8 +208,8 @@ Inductive declarative_neutral_agree {cf : checker_flags} {gc : GuardChecker}
     relevance_of_sort sb = relevance_of_sort sb' ->
     Chain Σ Γ A A' ->
     Chain Σ (Γ ,, vass na sa A) B B' ->
-    cumulSpec0 typing Σ Γ Conv f g (tProd na sa sb A B) ->
-    cumulSpec0 typing Σ Γ Conv a b A ->
+    convSpec0 typing Σ Γ  f g (tProd na sa sb A B) ->
+    convSpec0 typing Σ Γ  a b A ->
     declarative_neutral_agree Σ Γ f g ->
     declarative_neutral_agree Σ Γ
       (tApp na sa sb A B f a) (tApp na' sa' sb' A' B' g b)
@@ -257,18 +217,18 @@ Inductive declarative_neutral_agree {cf : checker_flags} {gc : GuardChecker}
     declared_inductive Σ ci.(ci_ind) mdecl idecl ->
     relevance_of_sort p.(psort) = relevance_of_sort p'.(psort) ->
     chain_predicate Σ Γ p p' (List.rev (ind_telescope mdecl idecl p.(puinst))) ->
-    cumulSpec0 typing Σ Γ Conv c c'
+    convSpec0 typing Σ Γ  c c'
       (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices)) ->
-    cumul_branches (fun Δ t u A => cumulSpec0 typing Σ Δ Conv t u A)
+    conv_branches (fun Δ t u A => convSpec0 typing Σ Δ  t u A)
       Γ p brs brs' typs ->
     declarative_neutral_agree Σ Γ (tCase ci p c brs) (tCase ci p' c' brs')
 | dna_proj p u u' args args' s s' c c' mdecl idecl cdecl pdecl :
     declared_projection Σ p mdecl idecl cdecl pdecl ->
-    compare_sort Σ Conv s s' ->
-    cmp_universe_instance (compare_universe Σ Conv) u u' ->
-    cumul_ctx_inst (fun Δ t u A => cumulSpec0 typing Σ Δ Conv t u A)
+    eq_sort Σ  s s' ->
+    cmp_universe_instance (eq_universe Σ ) u u' ->
+    conv_ctx_inst (fun Δ t u A => convSpec0 typing Σ Δ  t u A)
       Γ args args' (List.rev (subst_instance u (ind_params mdecl : context))) ->
-    cumulSpec0 typing Σ Γ Conv c c' (tInd p.(proj_ind) u args) ->
+    convSpec0 typing Σ Γ  c c' (tInd p.(proj_ind) u args) ->
     declarative_neutral_agree Σ Γ c c' ->
     declarative_neutral_agree Σ Γ
       (tProj p u args s c) (tProj p u' args' s' c')
@@ -279,8 +239,8 @@ Inductive declarative_neutral_agree {cf : checker_flags} {gc : GuardChecker}
     chain_mfixpoint Σ Γ mfix mfix' ->
     declarative_neutral_agree Σ Γ (tCoFix mfix idx) (tCoFix mfix' idx)
 | dna_prim p p' :
-    cumul_prims (fun Δ t u A => cumulSpec0 typing Σ Δ Conv t u A)
-      (compare_universe Σ Conv) Γ p p' ->
+    conv_prims (fun Δ t u A => convSpec0 typing Σ Δ  t u A)
+      (eq_universe Σ ) Γ p p' ->
     declarative_neutral_agree Σ Γ (tPrim p) (tPrim p').
 Derive Signature for declarative_neutral_agree.
 
@@ -302,7 +262,7 @@ Definition DeclarativeNeutralInjectivity {cf : checker_flags} {gc : GuardChecker
   forall Γ x y T,
     declarative_positive_type Σ Γ T ->
     declarative_opaque_head Σ Γ x -> declarative_opaque_head Σ Γ y ->
-    cumulSpec0 typing Σ Γ Conv x y T ->
+    convSpec0 typing Σ Γ  x y T ->
     declarative_neutral_agree Σ Γ x y.
 
 (** Restriction of opaque-head injectivity to computational neutrals. *)
@@ -310,7 +270,7 @@ Lemma declarative_neutral_injectivity {cf : checker_flags} {gc : GuardChecker}
     {Σ} (opaqueInjective : DeclarativeNeutralInjectivity Σ) Γ x y T :
   declarative_positive_type Σ Γ T ->
   whne Σ Γ x -> whne Σ Γ y ->
-  cumulSpec0 typing Σ Γ Conv x y T ->
+  convSpec0 typing Σ Γ  x y T ->
   declarative_neutral_agree Σ Γ x y.
 Proof.
   intros positive neutral neutral' converted.
@@ -325,7 +285,7 @@ Proof. intro h. dependent destruction h. reflexivity. Qed.
 Lemma declarative_neutral_const_left {cf : checker_flags} {gc : GuardChecker} {Σ Γ c u y} :
   declarative_neutral_agree Σ Γ (tConst c u) y ->
   ∑ u', (y = tConst c u') ×
-    cmp_universe_instance (compare_universe Σ Conv) u u'.
+    cmp_universe_instance (eq_universe Σ ) u u'.
 Proof. intro h. dependent destruction h. exists u'. split; [reflexivity|assumption]. Qed.
 
 Lemma declarative_neutral_app_left {cf : checker_flags} {gc : GuardChecker}
@@ -338,8 +298,8 @@ Lemma declarative_neutral_app_left {cf : checker_flags} {gc : GuardChecker}
     relevance_of_sort sb = relevance_of_sort sb' ×
     Chain Σ Γ A A' ×
     Chain Σ (Γ ,, vass na sa A) B B' ×
-    cumulSpec0 typing Σ Γ Conv f g (tProd na sa sb A B) ×
-    cumulSpec0 typing Σ Γ Conv a b A ×
+    convSpec0 typing Σ Γ  f g (tProd na sa sb A B) ×
+    convSpec0 typing Σ Γ  a b A ×
     declarative_neutral_agree Σ Γ f g.
 Proof.
   intro h. dependent destruction h.
@@ -381,11 +341,11 @@ Lemma declarative_neutral_proj_left {cf : checker_flags} {gc : GuardChecker}
   ∑ u' args' s' c' mdecl idecl cdecl pdecl,
     (y = tProj p u' args' s' c') ×
     declared_projection Σ p mdecl idecl cdecl pdecl ×
-    compare_sort Σ Conv s s' ×
-    cmp_universe_instance (compare_universe Σ Conv) u u' ×
-    cumul_ctx_inst (fun Δ t v A => cumulSpec0 typing Σ Δ Conv t v A)
+    eq_sort Σ  s s' ×
+    cmp_universe_instance (eq_universe Σ ) u u' ×
+    conv_ctx_inst (fun Δ t v A => convSpec0 typing Σ Δ  t v A)
       Γ args args' (List.rev (subst_instance u (ind_params mdecl : context))) ×
-    cumulSpec0 typing Σ Γ Conv c c' (tInd p.(proj_ind) u args).
+    convSpec0 typing Σ Γ  c c' (tInd p.(proj_ind) u args).
 Proof.
   intro h. dependent destruction h.
   exists u', args', s', c', mdecl, idecl, cdecl, pdecl.
@@ -409,9 +369,9 @@ Lemma declarative_neutral_case_left {cf : checker_flags} {gc : GuardChecker}
     declared_inductive Σ ci.(ci_ind) mdecl idecl ×
     relevance_of_sort p.(psort) = relevance_of_sort p'.(psort) ×
     chain_predicate Σ Γ p p' (List.rev (ind_telescope mdecl idecl p.(puinst))) ×
-    cumulSpec0 typing Σ Γ Conv c c'
+    convSpec0 typing Σ Γ  c c'
       (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices)) ×
-    cumul_branches (fun Δ t v A => cumulSpec0 typing Σ Δ Conv t v A)
+    conv_branches (fun Δ t v A => convSpec0 typing Σ Δ  t v A)
       Γ p brs brs' typs.
 Proof.
   intro h. dependent destruction h.
@@ -442,8 +402,8 @@ Qed.
 Lemma declarative_neutral_prim_left {cf : checker_flags} {gc : GuardChecker} {Σ Γ p y} :
   declarative_neutral_agree Σ Γ (tPrim p) y ->
   ∑ p', (y = tPrim p') ×
-    cumul_prims (fun Δ t v A => cumulSpec0 typing Σ Δ Conv t v A)
-      (compare_universe Σ Conv) Γ p p'.
+    conv_prims (fun Δ t v A => convSpec0 typing Σ Δ  t v A)
+      (eq_universe Σ ) Γ p p'.
 Proof.
   intro h. dependent destruction h.
   exists p'. split; [reflexivity|assumption].
@@ -453,7 +413,7 @@ Lemma declarative_neutral_injectivity_no_confusion {cf : checker_flags} {gc : Gu
     {Σ Γ x y T} (injective : DeclarativeNeutralInjectivity Σ) :
   declarative_positive_type Σ Γ T ->
   whne Σ Γ x -> whne Σ Γ y ->
-  cumulSpec0 typing Σ Γ Conv x y T ->
+  convSpec0 typing Σ Γ  x y T ->
   declarative_neutral_head x = declarative_neutral_head y.
 Proof.
   intros positive neutral neutral' converted.
@@ -480,7 +440,7 @@ Definition CertifiedNeutralAppComparisonStatement {cf : checker_flags} {gc : Gua
   forall Γ x y r n m Tx Ty sx sy,
     isApp x = true -> isApp y = true ->
     whne Σ Γ x -> whne Σ Γ y ->
-    cumulSpec0 typing Σ Γ Conv x y (tSort r) ->
+    convSpec0 typing Σ Γ  x y (tSort r) ->
     deep_neutral Σ Γ x n Tx sx ->
     deep_neutral Σ Γ y m Ty sy ->
     isSortRel sx Relevant -> isSortRel sy Relevant ->
@@ -525,9 +485,9 @@ Proof.
   end.
 Qed.
 
-Lemma deep_sort_agreement {cf : checker_flags} {gc : GuardChecker} {Σ Γ pb s s'} :
-  deep_type_ctor_agree Σ Γ pb (tSort s) (tSort s') ->
-  compare_sort Σ pb s s'.
+Lemma deep_sort_agreement {cf : checker_flags} {gc : GuardChecker} {Σ Γ  s s'} :
+  deep_type_ctor_agree Σ Γ  (tSort s) (tSort s') ->
+  eq_sort Σ  s s'.
 Proof.
   intro h. dependent destruction h.
   - assumption.
@@ -535,45 +495,45 @@ Proof.
 Qed.
 
 Lemma deep_product_agreement {cf : checker_flags} {gc : GuardChecker}
-    {Σ Γ pb na na' sA sA' sB sB' A A' B B'} :
-  deep_type_ctor_agree Σ Γ pb
+    {Σ Γ  na na' sA sA' sB sB' A A' B B'} :
+  deep_type_ctor_agree Σ Γ
     (tProd na sA sB A B) (tProd na' sA' sB' A' B') ->
   eq_binder_annot na na' ×
     relevance_of_sort sA = relevance_of_sort sA' × wf_sort Σ sA' ×
     relevance_of_sort sB = relevance_of_sort sB' × wf_sort Σ sB' ×
     Chain Σ Γ A A' ×
-    PbChain pb Σ (Γ ,, vass na sA A) B B'.
+    Chain  Σ (Γ ,, vass na sA A) B B'.
 Proof.
   intro h. dependent destruction h.
-  - exact (e, (e0, (w, (e1, (w0, (c, p)))))).
+  - repeat first [assumption | split].
   - exfalso. now eapply deep_whne_not_product.
 Qed.
 
 Lemma deep_product_agreement_left {cf : checker_flags} {gc : GuardChecker}
-    {Σ Γ pb na sA sB A B Y} :
-  deep_type_ctor_agree Σ Γ pb (tProd na sA sB A B) Y ->
+    {Σ Γ  na sA sB A B Y} :
+  deep_type_ctor_agree Σ Γ  (tProd na sA sB A B) Y ->
   ∑ na' sA' sB' A' B',
     (Y = tProd na' sA' sB' A' B') × eq_binder_annot na na' ×
       relevance_of_sort sA = relevance_of_sort sA' × wf_sort Σ sA' ×
       relevance_of_sort sB = relevance_of_sort sB' × wf_sort Σ sB' ×
       Chain Σ Γ A A' ×
-      PbChain pb Σ (Γ ,, vass na sA A) B B'.
+      Chain  Σ (Γ ,, vass na sA A) B B'.
 Proof.
   intro h. dependent destruction h.
   - exists na', sA', sB', A', B'.
-    exact (eq_refl, (e, (e0, (w, (e1, (w0, (c, p))))))).
+    repeat first [assumption | split; try reflexivity].
   - exfalso. now eapply deep_whne_not_product.
 Qed.
 
 Lemma deep_ind_agreement_left {cf : checker_flags} {gc : GuardChecker}
-    {Σ Γ pb i u args Y} :
-  deep_type_ctor_agree Σ Γ pb (tInd i u args) Y ->
+    {Σ Γ  i u args Y} :
+  deep_type_ctor_agree Σ Γ  (tInd i u args) Y ->
   ∑ u' args' mdecl idecl,
     (Y = tInd i u' args') × declared_inductive Σ i mdecl idecl ×
       consistent_instance_ext Σ mdecl.(ind_universes) u ×
       consistent_instance_ext Σ mdecl.(ind_universes) u' ×
-      cmp_universe_instance (compare_universe Σ Conv) u u' ×
-      cumul_ctx_inst (fun Δ t v A => cumulSpec0 typing Σ Δ Conv t v A)
+      cmp_universe_instance (eq_universe Σ ) u u' ×
+      conv_ctx_inst (fun Δ t v A => convSpec0 typing Σ Δ  t v A)
         Γ args args' (List.rev (ind_telescope mdecl idecl u)).
 Proof.
   intro h. dependent destruction h.
@@ -586,59 +546,59 @@ Section TypeCtorInjectivityConsequences.
 Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}.
 Context (hInj : DeepTypeCtorInjStatement Σ).
 
-Lemma type_ctor_inj_sort Γ pb s s' r r' S :
+Lemma type_ctor_inj_sort Γ  s s' r r' S :
   whnf Σ Γ (tSort s) -> whnf Σ Γ (tSort s') ->
   typing Σ Γ (tSort s) (tSort r) ->
   typing Σ Γ (tSort s') (tSort r') ->
-  cumulSpec0 typing Σ Γ pb (tSort s) (tSort s') (tSort S) ->
-  compare_sort Σ pb s s'.
+  convSpec0 typing Σ Γ  (tSort s) (tSort s') (tSort S) ->
+  eq_sort Σ  s s'.
 Proof.
   intros w w' ht ht' hc.
-  exact (deep_sort_agreement (hInj Γ pb _ _ r r' S w w' ht ht' hc)).
+  exact (deep_sort_agreement (hInj Γ  _ _ r r' S w w' ht ht' hc)).
 Qed.
 
-Lemma type_ctor_inj_product_left Γ pb na sA sB A B Y r r' S :
+Lemma type_ctor_inj_product_left Γ  na sA sB A B Y r r' S :
   whnf Σ Γ (tProd na sA sB A B) -> whnf Σ Γ Y ->
   typing Σ Γ (tProd na sA sB A B) (tSort r) ->
   typing Σ Γ Y (tSort r') ->
-  cumulSpec0 typing Σ Γ pb (tProd na sA sB A B) Y (tSort S) ->
+  convSpec0 typing Σ Γ  (tProd na sA sB A B) Y (tSort S) ->
   ∑ na' sA' sB' A' B',
     (Y = tProd na' sA' sB' A' B') × eq_binder_annot na na' ×
       relevance_of_sort sA = relevance_of_sort sA' × wf_sort Σ sA' ×
       relevance_of_sort sB = relevance_of_sort sB' × wf_sort Σ sB' ×
       Chain Σ Γ A A' ×
-      PbChain pb Σ (Γ ,, vass na sA A) B B'.
+      Chain  Σ (Γ ,, vass na sA A) B B'.
 Proof.
   intros w w' ht ht' hc.
   exact (deep_product_agreement_left
-    (hInj Γ pb _ _ r r' S w w' ht ht' hc)).
+    (hInj Γ  _ _ r r' S w w' ht ht' hc)).
 Qed.
 
-Lemma type_ctor_inj_ind_left Γ pb i u args Y r r' S :
+Lemma type_ctor_inj_ind_left Γ  i u args Y r r' S :
   whnf Σ Γ (tInd i u args) -> whnf Σ Γ Y ->
   typing Σ Γ (tInd i u args) (tSort r) ->
   typing Σ Γ Y (tSort r') ->
-  cumulSpec0 typing Σ Γ pb (tInd i u args) Y (tSort S) ->
+  convSpec0 typing Σ Γ  (tInd i u args) Y (tSort S) ->
   ∑ u' args' mdecl idecl,
     (Y = tInd i u' args') × declared_inductive Σ i mdecl idecl ×
       consistent_instance_ext Σ mdecl.(ind_universes) u ×
       consistent_instance_ext Σ mdecl.(ind_universes) u' ×
-      cmp_universe_instance (compare_universe Σ Conv) u u' ×
-      cumul_ctx_inst (fun Δ t v A => cumulSpec0 typing Σ Δ Conv t v A)
+      cmp_universe_instance (eq_universe Σ ) u u' ×
+      conv_ctx_inst (fun Δ t v A => convSpec0 typing Σ Δ  t v A)
         Γ args args' (List.rev (ind_telescope mdecl idecl u)).
 Proof.
   intros w w' ht ht' hc.
   exact (deep_ind_agreement_left
-    (hInj Γ pb _ _ r r' S w w' ht ht' hc)).
+    (hInj Γ  _ _ r r' S w w' ht ht' hc)).
 Qed.
 (** Product injectivity compares binder annotations; the domain sorts
-    agree in relevance and the domains are chain related ([cumul_up_dom]);
+    agree in relevance and the domains are chain related ([conv_up_dom]);
     the codomain sorts agree in relevance and the codomains
     are chain related in the domain context. *)
 Lemma type_ctor_inj_product_injective Γ na na' sA sA' sB sB' A A' B B' r r' S :
   typing Σ Γ (tProd na sA sB A B) (tSort r) ->
   typing Σ Γ (tProd na' sA' sB' A' B') (tSort r') ->
-  cumulSpec0 typing Σ Γ Conv
+  convSpec0 typing Σ Γ
     (tProd na sA sB A B) (tProd na' sA' sB' A' B') (tSort S) ->
   eq_binder_annot na na' ×
     relevance_of_sort sA = relevance_of_sort sA' × wf_sort Σ sA' ×
@@ -647,12 +607,12 @@ Lemma type_ctor_inj_product_injective Γ na na' sA sA' sB sB' A A' B B' r r' S :
     Chain Σ (Γ ,, vass na sA A) B B'.
 Proof.
   intros ht ht' hc.
-  destruct (type_ctor_inj_product_left Γ Conv na sA sB A B
+  destruct (type_ctor_inj_product_left Γ na    sA sB A B
     (tProd na' sA' sB' A' B') r r' S
     (dn_whnf_prod _ _ _ _ _ _ _) (dn_whnf_prod _ _ _ _ _ _ _) ht ht' hc)
     as [na0 [sA0 [sB0 [A0 [B0 [e [en [ca [wa [cb [wb [sa sb]]]]]]]]]]]].
   injection e as e1 e2 e3 e4 e5. subst na0 sA0 sB0 A0 B0.
-  exact (en, (ca, (wa, (cb, (wb, (sa, pbchain_chain sb)))))).
+  exact (en, (ca, (wa, (cb, (wb, (sa, id sb)))))).
 Qed.
 
 (** Inductive injectivity compares universe instances and argument lists
@@ -660,17 +620,17 @@ Qed.
 Lemma type_ctor_inj_ind_injective Γ i u u' args args' r r' S :
   typing Σ Γ (tInd i u args) (tSort r) ->
   typing Σ Γ (tInd i u' args') (tSort r') ->
-  cumulSpec0 typing Σ Γ Conv (tInd i u args) (tInd i u' args') (tSort S) ->
+  convSpec0 typing Σ Γ  (tInd i u args) (tInd i u' args') (tSort S) ->
   ∑ mdecl idecl,
     declared_inductive Σ i mdecl idecl ×
       consistent_instance_ext Σ mdecl.(ind_universes) u ×
       consistent_instance_ext Σ mdecl.(ind_universes) u' ×
-      cmp_universe_instance (compare_universe Σ Conv) u u' ×
-      cumul_ctx_inst (fun Δ t v A => cumulSpec0 typing Σ Δ Conv t v A)
+      cmp_universe_instance (eq_universe Σ ) u u' ×
+      conv_ctx_inst (fun Δ t v A => convSpec0 typing Σ Δ  t v A)
         Γ args args' (List.rev (ind_telescope mdecl idecl u)).
 Proof.
   intros ht ht' hc.
-  destruct (type_ctor_inj_ind_left Γ Conv i u args (tInd i u' args') r r' S
+  destruct (type_ctor_inj_ind_left Γ i    u args (tInd i u' args') r r' S
     (dn_whnf_ind _ _ _ _ _) (dn_whnf_ind _ _ _ _ _) ht ht' hc)
     as [u0 [args0 [md [id [e [hd [cu [cu' [ce cw]]]]]]]]].
   injection e as e1 e2. subst u0 args0.
@@ -682,11 +642,11 @@ Qed.
 Lemma type_ctor_inj_prod_not_ind Γ na sA sB A B i u l r r' S :
   typing Σ Γ (tProd na sA sB A B) (tSort r) ->
   typing Σ Γ (tInd i u l) (tSort r') ->
-  cumulSpec0 typing Σ Γ Conv (tProd na sA sB A B) (tInd i u l) (tSort S) ->
+  convSpec0 typing Σ Γ  (tProd na sA sB A B) (tInd i u l) (tSort S) ->
   False.
 Proof.
   intros ht ht' hc.
-  destruct (type_ctor_inj_product_left Γ Conv na sA sB A B (tInd i u l) r r' S
+  destruct (type_ctor_inj_product_left Γ na    sA sB A B (tInd i u l) r r' S
     (dn_whnf_prod _ _ _ _ _ _ _) (dn_whnf_ind _ _ _ _ _) ht ht' hc)
     as [na' [sA' [sB' [A' [B' [e _]]]]]].
   discriminate e.
@@ -695,11 +655,11 @@ Qed.
 Lemma type_ctor_inj_ind_not_prod Γ i u l na sA sB A B r r' S :
   typing Σ Γ (tInd i u l) (tSort r) ->
   typing Σ Γ (tProd na sA sB A B) (tSort r') ->
-  cumulSpec0 typing Σ Γ Conv (tInd i u l) (tProd na sA sB A B) (tSort S) ->
+  convSpec0 typing Σ Γ  (tInd i u l) (tProd na sA sB A B) (tSort S) ->
   False.
 Proof.
   intros ht ht' hc.
-  destruct (type_ctor_inj_ind_left Γ Conv i u l (tProd na sA sB A B) r r' S
+  destruct (type_ctor_inj_ind_left Γ i    u l (tProd na sA sB A B) r r' S
     (dn_whnf_ind _ _ _ _ _) (dn_whnf_prod _ _ _ _ _ _ _) ht ht' hc)
     as [u' [l' [md [id [e _]]]]].
   discriminate e.
@@ -709,11 +669,11 @@ Qed.
 Lemma type_ctor_inj_ind_same Γ i j u u' l l' r r' S :
   typing Σ Γ (tInd i u l) (tSort r) ->
   typing Σ Γ (tInd j u' l') (tSort r') ->
-  cumulSpec0 typing Σ Γ Conv (tInd i u l) (tInd j u' l') (tSort S) ->
+  convSpec0 typing Σ Γ  (tInd i u l) (tInd j u' l') (tSort S) ->
   i = j.
 Proof.
   intros ht ht' hc.
-  destruct (type_ctor_inj_ind_left Γ Conv i u l (tInd j u' l') r r' S
+  destruct (type_ctor_inj_ind_left Γ i    u l (tInd j u' l') r r' S
     (dn_whnf_ind _ _ _ _ _) (dn_whnf_ind _ _ _ _ _) ht ht' hc)
     as [u0 [l0 [md [id [e _]]]]].
   now injection e as e1 e2.

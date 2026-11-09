@@ -28,17 +28,17 @@ Lemma paired_substitution_conversion {Γ Δ Δ' σ σ' t u A}
     (base : wf_local Σ Γ) (target : wf_local Σ (Γ ,,, Δ'))
     (contexts : conv_ctx Σ (Γ ,,, Δ') (Γ ,,, Δ))
     (substitutions : conv_subslet2 (Σ := Σ) Γ σ σ' Δ Δ')
-    (terms : cumulSpec0 typing Σ (Γ ,,, Δ) Conv t u A) :
-  cumulSpec0 typing Σ Γ Conv (subst0 σ t) (subst0 σ' u) (subst0 σ A).
+    (terms : convSpec0 typing Σ (Γ ,,, Δ)  t u A) :
+  convSpec0 typing Σ Γ  (subst0 σ t) (subst0 σ' u) (subst0 σ A).
 Proof.
-  pose proof (left := (cumul_typing w _ _ _ _ _ terms).1).
+  pose proof (left := (conv_typing w _  _ _ _ terms).1).
   pose proof (first := typing_subst_congr_list2 base target
-    (conv_ctx_cumul_ctx contexts) substitutions left).
-  pose proof (moved := context_conversion_cumulSpec0 (wfΣ := w) contexts target terms).
+    (contexts) substitutions left).
+  pose proof (moved := context_conversion_convSpec0 (wfΣ := w) contexts target terms).
   pose proof (second := conv_subslet_subst_conv base target
     (conv_subslet2_right substitutions) moved).
-  eapply cumul_Trans; [exact (wf_local_closed_context base)|exact first|].
-  exact (reconstructed_subject_retype w second (cumul_typing w _ _ _ _ _ first).2).
+  eapply conv_Trans; [exact (wf_local_closed_context base)|exact first|].
+  exact (reconstructed_subject_retype w second (conv_typing w _  _ _ _ first).2).
 Qed.
 
 Lemma conv_ctx_telescope_tip {Γ Δ Δ' d d' Ξ Ξ'}
@@ -46,7 +46,7 @@ Lemma conv_ctx_telescope_tip {Γ Δ Δ' d d' Ξ Ξ'}
     (contexts : conv_ctx Σ (Γ ,,, Δ ,,, List.rev (d :: Ξ))
       (Γ ,,, Δ' ,,, List.rev (d' :: Ξ'))) :
   conv_ctx Σ (Γ ,,, Δ) (Γ ,,, Δ') *
-  All_decls_alpha_pb Conv (compare_sort Σ Conv) (cumul_typed Σ (Γ ,,, Δ)) d d'.
+  All_decls_alpha  (compare_sort Σ Conv) (conv_typed Σ (Γ ,,, Δ)) d d'.
 Proof.
   cbn [List.rev] in contexts. rw /app_context -!app_assoc in contexts.
   pose proof (prefix := (All2_fold_app_inv_l
@@ -88,7 +88,7 @@ Proof.
       depelim typed.
       pose proof (types := paired_substitution_conversion base target_prefix back subs domains).
       cbn in types.
-      pose proof (sorted' := (cumul_typing w _ _ _ _ _ types).2).
+      pose proof (sorted' := (conv_typing w _  _ _ _ types).2).
       assert (argument' : typing Σ Γ i (subst0 σ' T')).
       { eapply type_Conv; [eassumption|exact sorted'|exact types]. }
       constructor; [exact argument'|].
@@ -100,7 +100,7 @@ Proof.
       * exact target.
       * exact contexts.
       * econstructor; [exact subs|eassumption|exact argument'|].
-        apply cumul_Refl. eassumption.
+        apply conv_Refl. eassumption.
       * rw (PCUICCtxInst.subst_app_telescope [i] σ 0 Ξ).
         eassumption.
     + rw PCUICContextSubst.subst_telescope_cons in typed.
@@ -122,14 +122,14 @@ Proof.
         eassumption.
 Qed.
 
-Lemma cumul_ctx_inst_telescope_conversion_aux Γ (base : wf_local Σ Γ) Ξ :
+Lemma conv_ctx_inst_telescope_conversion_aux Γ (base : wf_local Σ Γ) Ξ :
   forall Ξ' Δ Δ' σ σ' args args',
     wf_local Σ (Γ ,,, Δ ,,, List.rev Ξ) ->
     wf_local Σ (Γ ,,, Δ' ,,, List.rev Ξ') ->
     conv_ctx Σ (Γ ,,, Δ ,,, List.rev Ξ) (Γ ,,, Δ' ,,, List.rev Ξ') ->
     conv_subslet2 (Σ := Σ) Γ σ σ' Δ Δ' ->
-    cumul_ctx_inst (fun Γ t u A => cumulSpec0 typing Σ Γ Conv t u A) Γ args args' (subst_telescope σ 0 Ξ) ->
-    cumul_ctx_inst (fun Γ t u A => cumulSpec0 typing Σ Γ Conv t u A) Γ args args' (subst_telescope σ' 0 Ξ').
+    conv_ctx_inst (fun Γ t u A => convSpec0 typing Σ Γ  t u A) Γ args args' (subst_telescope σ 0 Ξ) ->
+    conv_ctx_inst (fun Γ t u A => convSpec0 typing Σ Γ  t u A) Γ args args' (subst_telescope σ' 0 Ξ').
 Proof.
   induction Ξ as [|d Ξ ih]; intros Ξ' Δ Δ' σ σ' args args' source target contexts subs typed;
     pose proof (prefix_lengths := conv_subslet2_ctx_length subs);
@@ -153,16 +153,16 @@ Proof.
       depelim typed.
       pose proof (types := paired_substitution_conversion base target_prefix back subs domains).
       cbn in types.
-      pose proof (sorted' := (cumul_typing w _ _ _ _ _ types).2).
-      match goal with comparison : cumulSpec0 typing Σ Γ Conv ?left ?right ?old_type |- _ =>
-        pose proof (source_argument := (cumul_typing w _ _ _ _ _ comparison).1);
+      pose proof (sorted' := (conv_typing w _  _ _ _ types).2).
+      match goal with comparison : convSpec0 typing Σ Γ  ?left ?right ?old_type |- _ =>
+        pose proof (source_argument := (conv_typing w _  _ _ _ comparison).1);
         assert (argument' : typing Σ Γ left (subst0 σ' T'))
           by (eapply type_Conv; [exact source_argument|exact sorted'|exact types]);
-        assert (compared' : cumulSpec0 typing Σ Γ Conv left right (subst0 σ' T'))
-          by (eapply cumul_Cumul; [exact comparison|exact sorted'|exact types])
+        assert (compared' : convSpec0 typing Σ Γ  left right (subst0 σ' T'))
+          by (eapply conv_Conv; [exact comparison|exact sorted'|exact types])
       end.
       constructor; [exact compared'|].
-      change (cumul_ctx_inst (fun Γ t u A => cumulSpec0 typing Σ Γ Conv t u A)
+      change (conv_ctx_inst (fun Γ t u A => convSpec0 typing Σ Γ  t u A)
         Γ inst inst' (subst_telescope [i] 0 (subst_telescope σ' 1 Ξ'))).
       rw -(PCUICCtxInst.subst_app_telescope [i] σ' 0 Ξ').
       eapply (ih Ξ' (Δ ,, vass na sd T) (Δ' ,, vass na' sd' T')
@@ -171,7 +171,7 @@ Proof.
       * exact target.
       * exact contexts.
       * econstructor; [exact subs|eassumption|exact argument'|].
-        apply cumul_Refl. eassumption.
+        apply conv_Refl. eassumption.
       * rw (PCUICCtxInst.subst_app_telescope [i] σ 0 Ξ).
         eassumption.
     + rw PCUICContextSubst.subst_telescope_cons in typed.
@@ -209,19 +209,19 @@ Proof.
   rw PCUICCtxInst.subst_telescope_empty in transported. exact transported.
 Qed.
 
-Lemma cumul_ctx_inst_telescope_conversion {Γ args args' Ξ Ξ'}
+Lemma conv_ctx_inst_telescope_conversion {Γ args args' Ξ Ξ'}
     (base : wf_local Σ Γ)
     (source : wf_local Σ (Γ ,,, List.rev Ξ))
     (target : wf_local Σ (Γ ,,, List.rev Ξ'))
     (contexts : conv_ctx Σ (Γ ,,, List.rev Ξ') (Γ ,,, List.rev Ξ))
-    (compared : cumul_ctx_inst (fun Γ t u A => cumulSpec0 typing Σ Γ Conv t u A)
+    (compared : conv_ctx_inst (fun Γ t u A => convSpec0 typing Σ Γ  t u A)
       Γ args args' Ξ) :
-  cumul_ctx_inst (fun Γ t u A => cumulSpec0 typing Σ Γ Conv t u A) Γ args args' Ξ'.
+  conv_ctx_inst (fun Γ t u A => convSpec0 typing Σ Γ  t u A) Γ args args' Ξ'.
 Proof.
-  assert (compared' : cumul_ctx_inst (fun Γ t u A => cumulSpec0 typing Σ Γ Conv t u A)
+  assert (compared' : conv_ctx_inst (fun Γ t u A => convSpec0 typing Σ Γ  t u A)
     Γ args args' (subst_telescope [] 0 Ξ)).
   { rw PCUICCtxInst.subst_telescope_empty. exact compared. }
-  pose proof (transported := cumul_ctx_inst_telescope_conversion_aux Γ base Ξ Ξ'
+  pose proof (transported := conv_ctx_inst_telescope_conversion_aux Γ base Ξ Ξ'
     [] [] [] [] args args' source target
     (conv_ctx_sym (wfΣ := w) target source contexts) (conv_subslet2_nil Γ) compared').
   rw PCUICCtxInst.subst_telescope_empty in transported. exact transported.

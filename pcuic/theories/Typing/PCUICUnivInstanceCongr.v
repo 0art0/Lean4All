@@ -4,33 +4,33 @@
     Two instantiations of one typed term at EQUAL universe instances are
     convertible:
 
-      cmp_universe_instance (compare_universe Σ Conv) u u' ->
+      cmp_universe_instance (eq_universe Σ ) u u' ->
       Σ ;;; Γ |- t : A ->
-      Σ ;;; Γ@[u] ⊢ t@[u] ≤s[Conv] t@[u'] : A@[u]
+      Σ ;;; Γ@[u] ⊢ t@[u] =s t@[u'] : A@[u]
 
-    This is the statement the tree used to take from the rule [cumul_Alpha]
+    This is the statement the tree used to take from the rule [conv_Alpha]
     wherever it relates one term at two instances.  The rule's other uses
     related two copies of ONE node differing only in the annotations they
     store, and those are their nodes' own congruences, not instances of this.
     It is proved here INDEPENDENTLY, by induction on the typing derivation with
-    one congruence of [cumulSpec0] per typing rule, which is what let the rule
+    one congruence of [convSpec0] per typing rule, which is what let the rule
     be deleted; see [TO_REVIEW.md].
 
     The induction is the one [Typing/PCUICUnivSubstitutionTyp.v] makes, with the
     same motive on conversions, namely [unit]: the recursion only ever goes
     through [typing], and [type_Conv]'s nested conversion derivation is moved
-    by [cumulSpec0_subst_instance] rather than by an induction hypothesis.
+    by [convSpec0_subst_instance] rather than by an induction hypothesis.
 
     Each case is its node's congruence, so the derivation this file BUILDS
     rests on nothing but those congruences.  One case transports a conversion
     the input derivation already contained, [type_Conv]'s; what the theorem
     says is that the congruence adds no rule of its own, which is what deleting
-    [cumul_Alpha] needed.
+    [conv_Alpha] needed.
 
     Three things recur.  A congruence states the RIGHT node's premises at the
     right node's own annotations, and those are the substituted premises at
     [u'], which [typing_subst_instance] supplies; the two annotations are
-    compared by [compare_sort_substu] on a sort and by [subst_equal_inst_inst]
+    compared by [eq_sort_SubstUnivPreserving] on a sort and by [subst_equal_inst_inst]
     on an instance; and a congruence that concludes at the left node's type is
     already at the type the motive asks for, since a typing rule and its
     congruence record the same one.
@@ -83,10 +83,10 @@ Definition uic_pred (Γ : context) (t A : term) : Type :=
     consistent_instance_ext (Σ.1, univs) Σ.2 u ->
     consistent_instance_ext (Σ.1, univs) Σ.2 u' ->
     cmp_universe_instance
-      (compare_universe (global_ext_constraints (Σ.1, univs)) Conv) u u' ->
-    @cumulSpec0 cf gc typing (Σ.1, univs) Γ@[u] Conv t@[u] t@[u'] A@[u].
+      (eq_universe (global_ext_constraints (Σ.1, univs)) ) u u' ->
+    @convSpec0 cf gc typing (Σ.1, univs) Γ@[u]  t@[u] t@[u'] A@[u].
 
-Definition uic_cumul_pred (Γ : context) (pb : conv_pb) (t v A : term) : Type
+Definition uic_conv_pred (Γ : context)  (t v A : term) : Type
   := unit.
 
 Abbreviation uic_conj :=
@@ -138,10 +138,10 @@ Qed.
     congruence compares, and equal instances make the two copies comparable. *)
 Lemma sort_ui {s u u' univs} :
   cmp_universe_instance
-    (compare_universe (global_ext_constraints (Σ.1, univs)) Conv) u u' ->
-  compare_sort (global_ext_constraints (Σ.1, univs)) Conv s@[u] s@[u'].
+    (eq_universe (global_ext_constraints (Σ.1, univs)) ) u u' ->
+  eq_sort (global_ext_constraints (Σ.1, univs))  s@[u] s@[u'].
 Proof using cf Σ.
-  intro h. now eapply (compare_sort_substu _ Conv).
+  intro h. now eapply (eq_sort_SubstUnivPreserving _ ).
 Qed.
 
 (** A sort that types something is well formed after substitution; the
@@ -165,9 +165,9 @@ Lemma ctx_inst_uic {Γ args Ξ u u' univs} :
   consistent_instance_ext (Σ.1, univs) Σ.2 u ->
   consistent_instance_ext (Σ.1, univs) Σ.2 u' ->
   cmp_universe_instance
-    (compare_universe (global_ext_constraints (Σ.1, univs)) Conv) u u' ->
-  cumul_ctx_inst
-    (fun Δ t v A => @cumulSpec0 cf gc typing (Σ.1, univs) Δ Conv t v A) Γ@[u]
+    (eq_universe (global_ext_constraints (Σ.1, univs)) ) u u' ->
+  conv_ctx_inst
+    (fun Δ t v A => @convSpec0 cf gc typing (Σ.1, univs) Δ  t v A) Γ@[u]
     (List.map (subst_instance u) args) (List.map (subst_instance u') args)
     Ξ@[u].
 Proof using All.
@@ -183,7 +183,7 @@ Qed.
 
 (** Forgetting the induction hypothesis in the two records, which the case
     needs in order to rebuild the node's own typing: the endpoint premise of
-    [cumul_Case] is that typing substituted at [u'] and retyped. *)
+    [conv_Case] is that typing substituted at [u'] and retyped. *)
 Lemma ctx_inst_fst {Γ args Ξ} :
   ctx_inst (Prop_local_conj (typing Σ) uic_pred) Γ args Ξ ->
   ctx_inst (typing Σ) Γ args Ξ.
@@ -329,15 +329,15 @@ Proof using Type.
   destruct d as [na [b|] T sd]; constructor; reflexivity.
 Qed.
 
-(** The branches of a match.  [cumul_branches] compares the two bodies in the
+(** The branches of a match.  [conv_branches] compares the two bodies in the
     LEFT branch's context at the LEFT branch's type, and both are the
     instantiated branch type, which the branch's own cache identifies with the
     declared one up to names. *)
-Lemma cumul_brs_ui {Γ ci p ps mdecl idecl brs ctors n u u' univs} :
+Lemma conv_brs_ui {Γ ci p ps mdecl idecl brs ctors n u u' univs} :
   consistent_instance_ext (Σ.1, univs) Σ.2 u ->
   consistent_instance_ext (Σ.1, univs) Σ.2 u' ->
   cmp_universe_instance
-    (compare_universe (global_ext_constraints (Σ.1, univs)) Conv) u u' ->
+    (eq_universe (global_ext_constraints (Σ.1, univs)) ) u u' ->
   All2i (fun i cdecl br =>
     eq_context_upto_names br.(bcontext)
       (cstr_branch_context ci.(ci_ind) mdecl cdecl) ×
@@ -347,8 +347,8 @@ Lemma cumul_brs_ui {Γ ci p ps mdecl idecl brs ctors n u u' univs} :
      All_local_env (lift_typing1 uic_conj) (Γ ,,, brctxty.1)
      × uic_conj (Γ ,,, brctxty.1) br.(bbody) brctxty.2
      × uic_conj (Γ ,,, brctxty.1) brctxty.2 (tSort ps))) n ctors brs ->
-  ∑ typs, cumul_branches
-    (fun Δ t v A => @cumulSpec0 cf gc typing (Σ.1, univs) Δ Conv t v A)
+  ∑ typs, conv_branches
+    (fun Δ t v A => @convSpec0 cf gc typing (Σ.1, univs) Δ  t v A)
     Γ@[u] p@[u]
     (List.map (map_branch (subst_instance u) id) brs)
     (List.map (map_branch (subst_instance u') id) brs) typs.
@@ -376,15 +376,10 @@ Proof using All.
     split; [apply eq_ctx_names_refl|exact h].
 Qed.
 
-(** [Conv] into any problem, by two appeals to symmetry. *)
-Lemma cumul_conv_pb {Γ pb t v A} {Σ' : global_env_ext} :
-  @cumulSpec0 cf gc typing Σ' Γ Conv t v A ->
-  @cumulSpec0 cf gc typing Σ' Γ pb t v A.
-Proof using Type. intro h. now apply cumul_Sym, cumul_Sym. Qed.
-
+(** [] into any problem, by two appeals to symmetry. *)
 (** ** The ambient context at the two instances
 
-    [cumul_Fix] and [cumul_CoFix] type BOTH blocks in ONE context, so the
+    [conv_Fix] and [conv_CoFix] type BOTH blocks in ONE context, so the
     definitions substituted at [u'] have to be read in [Γ@[u]].
     [typing_subst_instance] gives them in [Γ@[u']], and the two contexts are
     related by the congruence itself: the induction's hypothesis for
@@ -395,11 +390,11 @@ Lemma ctx_conv_ui {Γ u u' univs}
   (cu : consistent_instance_ext (Σ.1, univs) Σ.2 u)
   (cu' : consistent_instance_ext (Σ.1, univs) Σ.2 u')
   (hcmp : cmp_universe_instance
-            (compare_universe (global_ext_constraints (Σ.1, univs)) Conv)
+            (eq_universe (global_ext_constraints (Σ.1, univs)) )
             u u') :
   All_local_env (lift_typing1 uic_conj) Γ ->
   (wf_local (Σ.1, univs) Γ@[u]
-   × cumul_ctx (Σ.1, univs) Γ@[u] Γ@[u'])%type.
+   × conv_ctx (Σ.1, univs) Γ@[u] Γ@[u'])%type.
 Proof using All.
   intro X0.
   induction X0 using All_local_env_ind1; [split; constructor|].
@@ -411,36 +406,36 @@ Proof using All.
   destruct decl as [na [b|] ty sd]; cbn in X |- *; rename X into hj.
   - (* a let-bound declaration *)
     destruct hj as [hb (s & hty & [[es rel]])]. cbn in hb, hty, es. subst s.
-    assert (cty : @cumulSpec0 cf gc typing Σ' Γ@[u] Conv ty@[u] ty@[u']
+    assert (cty : @convSpec0 cf gc typing Σ' Γ@[u]  ty@[u] ty@[u']
                     (tSort sd@[u]))
       by exact (hty.2 _ _ _ cu cu' hcmp).
     assert (htyu' : Σ' ;;; Γ@[u] |- ty@[u'] : tSort sd@[u]).
     { eapply type_Conv with (A := tSort sd@[u']) (s := Sort.super sd@[u]).
-      - eapply context_cumulativity_typing; [exact ih|exact w|].
+      - eapply context_conversion_typing; [exact ih|exact w|].
         exact (typing_subst_instance (wfΣ := wfΣ) cu' hty.1).
       - apply type_Sort; [exact w|]. exact (wfsort_ui cu hty.1).
-      - apply cumul_Sort; [exact w| | |].
+      - apply conv_Sort; [exact w| | |].
         + exact (wfsort_ui cu' hty.1).
         + exact (wfsort_ui cu hty.1).
         + cbn. symmetry. now apply sort_ui. }
     eapply all_decls_alpha_vdef; [reflexivity|exact (sort_ui hcmp)| |].
     + split; [exact (hb.2 _ _ _ cu cu' hcmp)|].
       eapply type_Conv with (A := ty@[u']) (s := sd@[u]).
-      * eapply context_cumulativity_typing; [exact ih|exact w|].
+      * eapply context_conversion_typing; [exact ih|exact w|].
         exact (typing_subst_instance (wfΣ := wfΣ) cu' hb.1).
       * exact (typing_subst_instance (wfΣ := wfΣ) cu hty.1).
-      * eapply cumul_Sym. exact cty.
-    + split; [now apply cumul_conv_pb|exact htyu'].
+      * eapply conv_Sym. exact cty.
+    + split; [now apply id|exact htyu'].
   - (* an assumption *)
     destruct hj as [_ (s & hty & [[es rel]])]. cbn in hty, es. subst s.
     eapply all_decls_alpha_vass; [reflexivity|exact (sort_ui hcmp)|].
     split.
-    + apply (cumul_conv_pb (pb := Cumul)). exact (hty.2 _ _ _ cu cu' hcmp).
+    + apply (id ). exact (hty.2 _ _ _ cu cu' hcmp).
     + eapply type_Conv with (A := tSort sd@[u']) (s := Sort.super sd@[u]).
-      * eapply context_cumulativity_typing; [exact ih|exact w|].
+      * eapply context_conversion_typing; [exact ih|exact w|].
         exact (typing_subst_instance (wfΣ := wfΣ) cu' hty.1).
       * apply type_Sort; [exact w|]. exact (wfsort_ui cu hty.1).
-      * apply cumul_Sort; [exact w| | |].
+      * apply conv_Sort; [exact w| | |].
         { exact (wfsort_ui cu' hty.1). }
         { exact (wfsort_ui cu hty.1). }
         cbn. symmetry. now apply sort_ui.
@@ -458,8 +453,8 @@ Context {Γ : context} {mfix : mfixpoint} {u u' : Instance.t}
         (cu : consistent_instance_ext (Σ.1, univs) Σ.2 u)
         (cu' : consistent_instance_ext (Σ.1, univs) Σ.2 u')
         (hcmp : cmp_universe_instance
-                  (compare_universe (global_ext_constraints (Σ.1, univs))
-                     Conv) u u')
+                  (eq_universe (global_ext_constraints (Σ.1, univs))
+                     ) u u')
         (wfΓ : All_local_env (lift_typing1 uic_conj) Γ).
 
 Lemma on_def_type_ui :
@@ -474,7 +469,7 @@ Proof using All.
                      (lt_conj_fst Hd) cu').
   cbn [j_term j_typ j_univ j_rel option_map] in h.
   eapply lift_typing_impl; [exact h|].
-  intros t T ht. exact (context_cumulativity_typing hctx w ht).
+  intros t T ht. exact (context_conversion_typing hctx w ht).
 Qed.
 
 Lemma on_def_body_ui :
@@ -487,7 +482,7 @@ Proof using All.
   assert (wfl' : wf_local (Σ.1, univs) (Γ@[u'] ,,, fix_context mfix@[u'])).
   { pose proof (h := wfl_ui wfx cu').
     now rw subst_instance_app_ctx fix_context_subst_instance in h. }
-  destruct (context_cumulativity_wf_local (Ξ := fix_context mfix@[u'])
+  destruct (context_conversion_wf_local (Ξ := fix_context mfix@[u'])
               hctx w wfl') as [wx hx].
   apply All_map. eapply All_impl; [exact H|].
   intros d Hd. unfold on_def_body in *.
@@ -497,19 +492,19 @@ Proof using All.
   rw subst_instance_lift fix_context_length in h.
   rw fix_context_length length_map.
   eapply lift_typing_impl; [exact h|].
-  intros t T ht. exact (context_cumulativity_typing hx wx ht).
+  intros t T ht. exact (context_conversion_typing hx wx ht).
 Qed.
 
 Lemma mfix_uic :
   All (on_def_type (lift_typing1 uic_conj) Γ) mfix ->
   All (on_def_body (lift_typing1 uic_conj) (fix_context mfix) Γ) mfix ->
-  cumul_mfixpoint
-    (fun Δ t v A => @cumulSpec0 cf gc typing (Σ.1, univs) Δ Conv t v A)
-    (compare_sort (global_ext_constraints (Σ.1, univs)) Conv) Γ@[u]
+  conv_mfixpoint
+    (fun Δ t v A => @convSpec0 cf gc typing (Σ.1, univs) Δ  t v A)
+    (eq_sort (global_ext_constraints (Σ.1, univs)) ) Γ@[u]
     mfix@[u] mfix@[u'].
 Proof using All.
   intros hty hbod.
-  unfold cumul_mfixpoint. apply All2_map.
+  unfold conv_mfixpoint. apply All2_map.
   eapply All_All2; [exact (All_prod _ _ _ _ hty hbod)|].
   intros d [Hdt Hdb]. unfold on_def_type, on_def_body in Hdt, Hdb.
   cbn. repeat split.
@@ -525,9 +520,9 @@ Qed.
 End FixPremises.
 
 (** [Sort.super] is monotone, which is what moves the type index of
-    [cumul_Sort]: the rule concludes at the RIGHT sort's successor. *)
+    [conv_Sort]: the rule concludes at the RIGHT sort's successor. *)
 Lemma cmp_sort_super {s s' φ} :
-  compare_sort φ Conv s s' -> compare_sort φ Conv (Sort.super s) (Sort.super s').
+  eq_sort φ  s s' -> eq_sort φ  (Sort.super s) (Sort.super s').
 Proof using Type.
   intro h. apply leq_sort_antisym; apply leq_sort_super, eq_leq_sort;
     [exact h|now symmetry].
@@ -550,7 +545,7 @@ Ltac uic_fix rule guard_ui wf_ui :=
   [ rw nth_error_map hdecl //
   | exact w
   | eapply guard_ui; tea
-  | eapply guard_context_cumulativity; [exact (cumul_ctx_pb_undec hctx)|];
+  | eapply guard_context_conversion; [exact (conv_ctx_undec hctx)|];
     eapply guard_ui; tea
   | apply All_map; eapply All_impl; [exact hmfixt|];
     intros d Hd; unfold on_def_type in *;
@@ -571,25 +566,25 @@ Ltac uic_fix rule guard_ui wf_ui :=
 
 Lemma uic_all :
   (forall Γ t A, Σ ;;; Γ |- t : A -> uic_pred Γ t A)
-  × (forall Γ pb t v A,
-       @cumulSpec0 cf gc typing Σ Γ pb t v A -> uic_cumul_pred Γ pb t v A).
+  × (forall Γ  t v A,
+       @convSpec0 cf gc typing Σ Γ  t v A -> uic_conv_pred Γ  t v A).
 Proof using All.
-  apply (typing_cumulSpec0_ind Σ uic_pred uic_cumul_pred).
+  apply (typing_convSpec0_ind Σ uic_pred uic_conv_pred).
 
   (* The thirty cases on CONVERSIONS come first, and all at once: the motive
      there is [unit].  No case on typing is discharged by mistake, since
      [uic_pred] is a conversion and never [unit]. *)
   all: try (intros; exact tt).
 
-  (* T1. type_Rel: both sides are the same [tRel n]; [cumul_Refl]. *)
+  (* T1. type_Rel: both sides are the same [tRel n]; [conv_Refl]. *)
   - intros Γ n decl wfΓ isdecl u u' univs cu cu' hcmp.
-    cbn. apply cumul_Refl.
+    cbn. apply conv_Refl.
     eapply (typing_subst_instance (wfΣ := wfΣ) (Γ := Γ) (t := tRel n) cu).
     now eapply type_Rel; [exact (wfl_conj_fst wfΓ)|].
 
-  (* T2. type_Sort.  [cumul_Sort] concludes at [tSort (Sort.super s@[u'])],
+  (* T2. type_Sort.  [conv_Sort] concludes at [tSort (Sort.super s@[u'])],
      while the goal is at [tSort (Sort.super s@[u])]; the two are equal sorts,
-     so [cumul_Cumul] over a second [cumul_Sort] moves the type index. *)
+     so [conv_Conv] over a second [conv_Sort] moves the type index. *)
   - intros Γ s wfΓ ws u u' univs cu cu' hcmp.
     cbn. rw subst_instance_univ_super.
     pose proof (wfl := wfl_ui wfΓ cu).
@@ -597,19 +592,19 @@ Proof using All.
       by (eapply (wf_sort_subst_instance Σ); tea; exact wfΣ1).
     assert (wsu' : wf_sort (Σ.1, univs) s@[u'])
       by (eapply (wf_sort_subst_instance Σ); tea; exact wfΣ1).
-    eapply cumul_Cumul with (A := tSort (Sort.super s@[u']))
+    eapply conv_Conv with (A := tSort (Sort.super s@[u']))
                             (s := Sort.super (Sort.super s@[u])).
-    + apply cumul_Sort; tas. now apply sort_ui.
+    + apply conv_Sort; tas. now apply sort_ui.
     + apply type_Sort; [exact wfl|now apply wf_sort_super].
-    + apply cumul_Sort;
+    + apply conv_Sort;
         [exact wfl|now apply wf_sort_super|now apply wf_sort_super|].
       apply cmp_sort_super. symmetry. now apply sort_ui.
 
-  (* T3. type_Prod.  [cumul_Prod] at the left node's two sorts; the conclusion
+  (* T3. type_Prod.  [conv_Prod] at the left node's two sorts; the conclusion
      type matches by [product_subst_instance]. *)
   - intros Γ na A B s1 s2 X hB ihB u u' univs cu cu' hcmp.
     cbn. rw product_subst_instance.
-    eapply cumul_Prod.
+    eapply conv_Prod.
     + reflexivity.
     + exact (sort_ui hcmp).
     + exact (wfsort_ui cu' (lt_conj_sort_typing X)).
@@ -623,7 +618,7 @@ Proof using All.
   (* T4. type_Lambda.  The node records the codomain and its sort, so the rule
      sorts the codomain and the congruence reads that sort off the node. *)
   - intros Γ na A t B s1 s2 X hB ihB ht iht u u' univs cu cu' hcmp.
-    cbn. eapply cumul_Lambda.
+    cbn. eapply conv_Lambda.
     + reflexivity.
     + exact (sort_ui hcmp).
     + exact (wfsort_ui cu' (lt_conj_sort_typing X)).
@@ -638,7 +633,7 @@ Proof using All.
 
   (* T5. type_LetIn, whose conclusion is the ZETA REDUCT of the let's type. *)
   - intros Γ na b B t A s sA X hA ihA ht iht u u' univs cu cu' hcmp.
-    cbn. rw subst_instance_subst. cbn. eapply cumul_LetIn.
+    cbn. rw subst_instance_subst. cbn. eapply conv_LetIn.
     + reflexivity.
     + exact (sort_ui hcmp).
     + exact (wfsort_ui cu' (lt_conj_sort_typing X)).
@@ -654,7 +649,7 @@ Proof using All.
   (* T6. type_App, which carries the binder's judgement and the codomain's
      sorting in place of the product's. *)
   - intros Γ t na A B sA sB v X hB ihB ht iht hv ihv u u' univs cu cu' hcmp.
-    cbn. rw subst_instance_subst. cbn. eapply cumul_App.
+    cbn. rw subst_instance_subst. cbn. eapply conv_App.
     + reflexivity.
     + exact (sort_ui hcmp).
     + exact (wfsort_ui cu' (lt_conj_sort_typing X)).
@@ -667,11 +662,11 @@ Proof using All.
     + exact (iht _ _ _ cu cu' hcmp).
     + exact (ihv _ _ _ cu cu' hcmp).
 
-  (* T7. type_Const.  This is [cumul_Const] itself, at the two composed
+  (* T7. type_Const.  This is [conv_Const] itself, at the two composed
      instances; [subst_instance_two] identifies the conclusion types. *)
   - intros Γ cst ui decl wfΓ isdecl hcons u u' univs cu cu' hcmp.
     cbn. rw subst_instance_two.
-    eapply cumul_Const.
+    eapply conv_Const.
     + exact (wfl_ui wfΓ cu).
     + exact isdecl.
     + destruct Σ as [Σ0 φ]; cbn in *.
@@ -694,7 +689,7 @@ Proof using All.
                     ui@[u']).
     { destruct Σ as [Σ0 φ]; cbn in *.
       eapply (consistent_ext_trans Σ0 φ univs); tea. }
-    eapply (cumul_Ind _ _ _ _ ind ui@[u] ui@[u']); tea.
+    eapply (conv_Ind _ _ _  ind ui@[u] ui@[u']); tea.
     + exact (wfl_ui wfΓ cu).
     + now eapply subst_equal_inst_inst; [tc|].
     + pose proof (c := ctx_inst_uic ind_inst cu cu' hcmp).
@@ -714,13 +709,13 @@ Proof using All.
                     ui@[u']).
     { destruct Σ as [Σ0 φ]; cbn in *.
       eapply (consistent_ext_trans Σ0 φ univs); tea. }
-    eapply (cumul_Construct _ _ _ _ ind i ui@[u] ui@[u']); tea.
+    eapply (conv_Construct _ _ _  ind i ui@[u] ui@[u']); tea.
     + exact (wfl_ui wfΓ cu).
     + now eapply subst_equal_inst_inst; [tc|].
     + pose proof (c := ctx_inst_uic ind_inst cu cu' hcmp).
       rw -rev_subst_instance subst_instance_cstr_telescope in c. exact c.
 
-  (* T10. type_Case.  [cumul_Case] states the right node's premises in the
+  (* T10. type_Case.  [conv_Case] states the right node's premises in the
      LEFT context, which [ctx_conv_ui] carries them into, and carries the right
      node RETYPED at the left node's result type: that retyping is the
      induction hypothesis for the rule's own sorting of [case_type], read
@@ -752,21 +747,21 @@ Proof using All.
     { pose proof (h := typing_subst_instance (wfΣ := wfΣ) cu' htc). cbn in h.
       eapply type_Conv
         with (A := (case_type predctx p p.(pindices) c)@[u']) (s := ps@[u]).
-      - exact (context_cumulativity_typing hctx w h).
+      - exact (context_conversion_typing hctx w h).
       - exact (typing_subst_instance (wfΣ := wfΣ) cu Hres).
-      - eapply cumul_Sym. exact (IHres _ _ _ cu cu' hcmp). }
+      - eapply conv_Sym. exact (IHres _ _ _ cu cu' hcmp). }
     (* the right return type, read in the left context *)
     assert (hret' : (Σ.1, univs) ;;; Γ@[u] ,,, predctx@[u'] |- (preturn p)@[u']
                     : tSort ps@[u']).
     { pose proof (h := typing_subst_instance (wfΣ := wfΣ) cu' Hpret).
       rw subst_instance_app_ctx in h.
-      destruct (context_cumulativity_wf_local (Ξ := predctx@[u']) hctx w
+      destruct (context_conversion_wf_local (Ξ := predctx@[u']) hctx w
                   (typing_wf_local h)) as [wx hx].
-      exact (context_cumulativity_typing hx wx h). }
+      exact (context_conversion_typing hx wx h). }
     (* the predicate comparison *)
-    assert (cpred : cumul_predicate
-              (fun Δ t v A => @cumulSpec0 cf gc typing (Σ.1, univs) Δ Conv t v A)
-              (compare_universe (global_ext_constraints (Σ.1, univs)) Conv)
+    assert (cpred : conv_predicate
+              (fun Δ t v A => @convSpec0 cf gc typing (Σ.1, univs) Δ  t v A)
+              (eq_universe (global_ext_constraints (Σ.1, univs)) )
               Γ@[u] p@[u] p@[u']
               (List.rev (ind_telescope mdecl idecl (p@[u]).(puinst))) ps@[u]).
     { refine (_, (_, (_, _))).
@@ -786,13 +781,13 @@ Proof using All.
           by exact (case_predicate_context_eq conv_pctx).
         rw e2 inst_case_predicate_context_subst_instance in h. exact h. }
     (* the branches *)
-    destruct (cumul_brs_ui (Γ := Γ) (ci := ci) (p := p) (ps := ps)
+    destruct (conv_brs_ui (Γ := Γ) (ci := ci) (p := p) (ps := ps)
                 (mdecl := mdecl) (idecl := idecl) (u := u) (u' := u')
                 cu cu' hcmp (let 'case_branch_info _ h := Hbrty in h))
       as [typs cbrs].
     rw subst_instance_case_type (epctx u)
        [(tCase ci p c brs)@[u]]/= [(tCase ci p c brs)@[u']]/=.
-    eapply cumul_Case.
+    eapply conv_Case.
     + exact isdecl.
     + exact (sort_ui (s := ps) hcmp).
     + pose proof (h := typing_subst_instance (wfΣ := wfΣ) cu Hpret).
@@ -802,8 +797,8 @@ Proof using All.
     + pose proof (h := typing_subst_instance (wfΣ := wfΣ) cu Hres).
       rw subst_instance_case_type (epctx u) in h. exact h.
     + rw -(epctx u'). exact hret'.
-    + exact (csc_cumul_ctx (csc_ui isdecl Hside cu') hctx w).
-    + exact (cbt_cumul_ctx (cbt_ui isdecl wfp Hbrty cu') hctx w).
+    + exact (csc_conv_ctx (csc_ui isdecl Hside cu') hctx w).
+    + exact (cbt_conv_ctx (cbt_ui isdecl wfp Hbrty cu') hctx w).
     + exact cpred.
     + specialize (IHc _ _ _ cu cu' hcmp). cbn in IHc.
       rw !map_app in IHc. exact IHc.
@@ -827,7 +822,7 @@ Proof using All.
                      ui@[u']).
     { destruct Σ as [Σ0 φ]; cbn in *.
       eapply (consistent_ext_trans Σ0 φ univs); tea. }
-    eapply cumul_Proj.
+    eapply conv_Proj.
     + exact isdecl.
     + exact (sort_ui hcmp).
     + exact (wfsort_ui cu' hs).
@@ -843,9 +838,9 @@ Proof using All.
       eapply eq_sort_subst_instance; [|exact hcompat].
       exact (consistent_instance_valid_constraints Σ.1 Σ.2 u univs wfΣ cu).
 
-  (* T12. type_Fix.  [cumul_Fix] types both blocks in [Γ@[u]]: the right-hand
+  (* T12. type_Fix.  [conv_Fix] types both blocks in [Γ@[u]]: the right-hand
      premises come from [on_def_type_ui] and [on_def_body_ui], and the guard
-     for the right-hand block from [guard_context_cumulativity] over the same
+     for the right-hand block from [guard_context_conversion] over the same
      context relation.  Neither the guard nor [wf_fixpoint] travels along
      conversion, which is why the rule asks for them twice. *)
   - intros Γ mfix n decl wfΓ guard hdecl hmfixt hmfixb wffixctx wffix hobs
@@ -855,11 +850,11 @@ Proof using All.
     change ((dtype decl)@[u])
       with (dtype (map_def_su (subst_instance_sort u) (subst_instance u)
                      (subst_instance u) decl)).
-    eapply cumul_Fix.
+    eapply conv_Fix.
     + rw nth_error_map hdecl //.
     + exact w.
     + eapply fix_guard_subst_instance; tea.
-    + eapply guard_context_cumulativity; [exact (cumul_ctx_pb_undec hctx)|].
+    + eapply guard_context_conversion; [exact (conv_ctx_undec hctx)|].
       eapply fix_guard_subst_instance; tea.
     + apply All_map. eapply All_impl; [exact hmfixt|].
       intros d Hd. unfold on_def_type in *.
@@ -882,13 +877,13 @@ Proof using All.
       exact (typing_subst_instance (wfΣ := wfΣ) cu ht, typing_subst_instance (wfΣ := wfΣ) cu hs).
     + eapply (fix_obligations_All_si Σ Γ mfix u' univs guard hobs); [|obligations_typed].
       intros ob [[ht _] [hs _]]. cbv beta delta [on_obligation]. rw ob_lambda_si ob_pi_si ob_pi_sort_si.
-      exact (context_cumulativity_typing hctx w (typing_subst_instance (wfΣ := wfΣ) cu' ht),
-             context_cumulativity_typing hctx w (typing_subst_instance (wfΣ := wfΣ) cu' hs)).
+      exact (context_conversion_typing hctx w (typing_subst_instance (wfΣ := wfΣ) cu' ht),
+             context_conversion_typing hctx w (typing_subst_instance (wfΣ := wfΣ) cu' hs)).
 
   (* T13. type_CoFix, the same. *)
-  - uic_fix cumul_CoFix cofix_guard_subst_instance @wf_cofixpoint_ui.
+  - uic_fix conv_CoFix cofix_guard_subst_instance @wf_cofixpoint_ui.
 
-  (* T13b. type_Prim.  [cumul_Prim] at the two instances: the hypotheses at
+  (* T13b. type_Prim.  [conv_Prim] at the two instances: the hypotheses at
      each instance are the premises instantiated, the right ones moved to the
      left context; the pointwise congruence is the induction hypotheses and
      the array universe follows the instance comparison. *)
@@ -911,11 +906,11 @@ Proof using All.
       1-3: constructor.
       constructor.
       + exact wfl.
-      + exact (context_cumulativity_typing hctx w hty).
-      + exact (context_cumulativity_typing hctx w hdef).
+      + exact (context_conversion_typing hctx w hty).
+      + exact (context_conversion_typing hctx w hdef).
       + eapply All_impl; [exact hvals|].
-        intros x hx. exact (context_cumulativity_typing hctx w hx). }
-    cbn. rw subst_instance_prim_type. eapply cumul_Prim.
+        intros x hx. exact (context_conversion_typing hctx w hx). }
+    cbn. rw subst_instance_prim_type. eapply conv_Prim.
     + exact w.
     + now rw prim_val_tag_map.
     + exact hdecl.
@@ -934,39 +929,39 @@ Proof using All.
         exact IH.
 
   (* T14. type_Conv.  The nested conversion derivation is moved by
-     [cumulSpec0_subst_instance], not by an induction hypothesis: the motive on
+     [convSpec0_subst_instance], not by an induction hypothesis: the motive on
      conversions is [unit]. *)
   - intros Γ t A B s ht iht hB ihB cum icum u u' univs cu cu' hcmp.
-    eapply cumul_Cumul with (A := A@[u]) (s := s@[u]).
+    eapply conv_Conv with (A := A@[u]) (s := s@[u]).
     + exact (iht _ _ _ cu cu' hcmp).
     + exact (typing_subst_instance (wfΣ := wfΣ) cu hB).
-    + exact (cumulSpec0_subst_instance (wfΣ := wfΣ) cu cum).
+    + exact (convSpec0_subst_instance (wfΣ := wfΣ) cu cum).
 
-  (* T15-T17. the lift rules: [cumul_Up] at the two instances, and the raise
+  (* T15-T17. the lift rules: [conv_Up] at the two instances, and the raise
      and lower congruences on the left node's sorts. *)
   - intros Γ A s s' hA ihA hws hle u u' univs cu cu' hcmp.
-    cbn. eapply cumul_Up.
+    cbn. eapply conv_Up.
     + exact (wfsort_ui cu hA).
     + eapply (wf_sort_subst_instance Σ); [exact wfΣ1|exact hws|exact cu].
     + exact (wfsort_ui cu' hA).
     + eapply (wf_sort_subst_instance Σ); [exact wfΣ1|exact hws|exact cu'].
     + exact (sort_ui hcmp).
     + exact (sort_ui hcmp).
-    + refine (compare_sort_subst_instance Cumul _ _ u _ _ _ hle); now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2).
-    + refine (compare_sort_subst_instance Cumul _ _ u' _ _ _ hle); now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2).
+    + refine (leq_sort_subst_instance  _ _ u _ _ _ hle); now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2).
+    + refine (leq_sort_subst_instance  _ _ u' _ _ _ hle); now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2).
     + exact (ihA _ _ _ cu cu' hcmp).
   - intros Γ t A s s' ht iht hA ihA hws hle u u' univs cu cu' hcmp.
-    cbn. eapply cumul_Raise.
+    cbn. eapply conv_Raise.
     + exact (iht _ _ _ cu cu' hcmp).
     + exact (typing_subst_instance (wfΣ := wfΣ) cu hA).
     + eapply (wf_sort_subst_instance Σ); [exact wfΣ1|exact hws|exact cu].
-    + refine (compare_sort_subst_instance Cumul _ _ u _ _ _ hle); now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2).
+    + refine (leq_sort_subst_instance  _ _ u _ _ _ hle); now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2).
   - intros Γ t A s s' ht iht hA ihA hws hle u u' univs cu cu' hcmp.
-    eapply cumul_Lower.
+    eapply conv_Lower.
     + exact (iht _ _ _ cu cu' hcmp).
     + exact (typing_subst_instance (wfΣ := wfΣ) cu hA).
     + eapply (wf_sort_subst_instance Σ); [exact wfΣ1|exact hws|exact cu].
-    + refine (compare_sort_subst_instance Cumul _ _ u _ _ _ hle); now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2).
+    + refine (leq_sort_subst_instance  _ _ u _ _ _ hle); now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2).
 Qed.
 
 (** ** The congruence
@@ -978,9 +973,9 @@ Theorem typing_univ_instance_congr {Γ t A u u' univs} :
   consistent_instance_ext (Σ.1, univs) Σ.2 u ->
   consistent_instance_ext (Σ.1, univs) Σ.2 u' ->
   cmp_universe_instance
-    (compare_universe (global_ext_constraints (Σ.1, univs)) Conv) u u' ->
+    (eq_universe (global_ext_constraints (Σ.1, univs)) ) u u' ->
   Σ ;;; Γ |- t : A ->
-  @cumulSpec0 cf gc typing (Σ.1, univs) Γ@[u] Conv t@[u] t@[u'] A@[u].
+  @convSpec0 cf gc typing (Σ.1, univs) Γ@[u]  t@[u] t@[u'] A@[u].
 Proof using All.
   intros cu cu' hcmp h. exact (fst uic_all _ _ _ h _ _ _ cu cu' hcmp).
 Qed.
@@ -999,8 +994,8 @@ Lemma typing_univ_instance_congr_decl {cf : checker_flags} {gc : GuardChecker} {
   (Σ.1, universes_decl_of_decl decl) ;;; Γ |- t : A ->
   consistent_instance_ext Σ (universes_decl_of_decl decl) u ->
   consistent_instance_ext Σ (universes_decl_of_decl decl) u' ->
-  cmp_universe_instance (compare_universe Σ Conv) u u' ->
-  @cumulSpec0 cf gc typing Σ Γ@[u] Conv t@[u] t@[u'] A@[u].
+  cmp_universe_instance (eq_universe Σ ) u u' ->
+  @convSpec0 cf gc typing Σ Γ@[u]  t@[u] t@[u'] A@[u].
 Proof.
   destruct Σ as [Σ0 φ]. intros wfΣ look h cu cu' hcmp.
   unshelve eapply (typing_univ_instance_congr
@@ -1037,10 +1032,10 @@ Theorem subst_instance_conv_decl {Γ Δ ss X A c decl u v} :
   (Σ.1, universes_decl_of_decl decl) ;;; Δ |- X : A ->
   consistent_instance_ext Σ (universes_decl_of_decl decl) u ->
   consistent_instance_ext Σ (universes_decl_of_decl decl) v ->
-  cmp_universe_instance (compare_universe Σ Conv) u v ->
+  cmp_universe_instance (eq_universe Σ ) u v ->
   wf_local Σ Γ ->
   subslet Σ Γ ss Δ@[u] ->
-  @cumulSpec0 cf gc typing Σ Γ Conv
+  @convSpec0 cf gc typing Σ Γ
     (subst0 ss X@[u]) (subst0 ss X@[v]) (subst0 ss A@[u]).
 Proof using wfΣ gc gcc positivity_stable.
   intros look hX cu cv hcmp wfΓ hsub.
@@ -1053,8 +1048,8 @@ Proof using wfΣ gc gcc positivity_stable.
   { rw closedn_subst_instance. len. exact (subject_closed hX). }
   assert (hclA : closedn #|Δ@[u]| A@[u]).
   { rw closedn_subst_instance. len. exact (type_closed hX). }
-  pose proof (hw := cumulSpec0_weaken_ctx wfΓ hwΔ hclX hclX' hclA hc).
-  exact (substitution_cumulSpec0_0 hsub (wf_local_weaken wfΓ hwΔ) hw).
+  pose proof (hw := convSpec0_weaken_ctx wfΓ hwΔ hclX hclX' hclA hc).
+  exact (substitution_convSpec0_0 hsub (wf_local_weaken wfΓ hwΔ) hw).
 Qed.
 
 (** ** Reading a declaration's own judgement in the ambient context *)
@@ -1083,9 +1078,9 @@ Proof using wfΣ gc gcc positivity_stable.
 Qed.
 
 Lemma sort_decl {sd u v} :
-  cmp_universe_instance (compare_universe Σ Conv) u v ->
-  compare_sort Σ Conv sd@[u] sd@[v].
-Proof using cf Σ. intro h. now eapply (compare_sort_substu _ Conv). Qed.
+  cmp_universe_instance (eq_universe Σ ) u v ->
+  eq_sort Σ  sd@[u] sd@[v].
+Proof using cf Σ. intro h. now eapply (eq_sort_SubstUnivPreserving _ ). Qed.
 
 Lemma lt_ui_decl {Γ Δ j c decl u} :
   lookup_env Σ.1 c = Some decl ->
@@ -1116,9 +1111,9 @@ Lemma instance_conv_decl_ctx {Γ Δ X A c decl u v} :
   (Σ.1, universes_decl_of_decl decl) ;;; Δ |- X : A ->
   consistent_instance_ext Σ (universes_decl_of_decl decl) u ->
   consistent_instance_ext Σ (universes_decl_of_decl decl) v ->
-  cmp_universe_instance (compare_universe Σ Conv) u v ->
+  cmp_universe_instance (eq_universe Σ ) u v ->
   wf_local Σ Γ ->
-  @cumulSpec0 cf gc typing Σ (Γ ,,, Δ@[u]) Conv X@[u] X@[v] A@[u].
+  @convSpec0 cf gc typing Σ (Γ ,,, Δ@[u])  X@[u] X@[v] A@[u].
 Proof using wfΣ gc gcc positivity_stable.
   intros look hX cu cv hcmp wfΓ.
   pose proof (hc := typing_univ_instance_congr_decl Σ Δ X A c decl u v
@@ -1130,7 +1125,7 @@ Proof using wfΣ gc gcc positivity_stable.
   { rw closedn_subst_instance. len. exact (subject_closed hX). }
   assert (hclA : closedn #|Δ@[u]| A@[u]).
   { rw closedn_subst_instance. len. exact (type_closed hX). }
-  exact (cumulSpec0_weaken_ctx wfΓ hwΔ hclX hclX' hclA hc).
+  exact (convSpec0_weaken_ctx wfΓ hwΔ hclX hclX' hclA hc).
 Qed.
 
 (** ** The two instantiations of a declared context
@@ -1145,14 +1140,14 @@ Lemma ctx_instances_cc {Γ Δ c decl u v} :
   wf_local (Σ.1, universes_decl_of_decl decl) Δ ->
   consistent_instance_ext Σ (universes_decl_of_decl decl) u ->
   consistent_instance_ext Σ (universes_decl_of_decl decl) v ->
-  cmp_universe_instance (compare_universe Σ Conv) u v ->
+  cmp_universe_instance (eq_universe Σ ) u v ->
   wf_local Σ Γ ->
   (wf_local Σ (Γ ,,, Δ@[u])
-   × cumul_ctx Σ (Γ ,,, Δ@[u]) (Γ ,,, Δ@[v]))%type.
+   × conv_ctx Σ (Γ ,,, Δ@[u]) (Γ ,,, Δ@[v]))%type.
 Proof using wfΣ gc gcc positivity_stable.
   intros look hw cu cv hcmp wfΓ.
   induction hw using All_local_env_ind1;
-    [split; [exact wfΓ|exact (cumul_ctx_pb_refl wfΓ)]|].
+    [split; [exact wfΓ|exact (conv_ctx_refl wfΓ)]|].
   destruct IHhw as [w ih].
   rw !subst_instance_cons. split.
   { apply All_local_env_snoc; [exact w|].
@@ -1165,33 +1160,33 @@ Proof using wfΣ gc gcc positivity_stable.
     cbn in cty.
     assert (htyv : Σ ;;; Γ ,,, Γ0@[u] |- ty@[v] : tSort sd@[u]).
     { eapply type_Conv with (A := tSort sd@[v]) (s := Sort.super sd@[u]).
-      - eapply context_cumulativity_typing; [exact ih|exact w|].
+      - eapply context_conversion_typing; [exact ih|exact w|].
         exact (conv_boundary_decl_typing look hty cv wfΓ).
       - apply type_Sort; [exact w|]. exact (wfsort_decl look hty cu).
-      - apply cumul_Sort; [exact w| | |].
+      - apply conv_Sort; [exact w| | |].
         + exact (wfsort_decl look hty cv).
         + exact (wfsort_decl look hty cu).
         + cbn. symmetry. exact (sort_decl hcmp). }
     eapply all_decls_alpha_vdef; [reflexivity|exact (sort_decl hcmp)| |].
     + split; [exact (instance_conv_decl_ctx look hb cu cv hcmp wfΓ)|].
       eapply type_Conv with (A := ty@[v]) (s := sd@[u]).
-      * eapply context_cumulativity_typing; [exact ih|exact w|].
+      * eapply context_conversion_typing; [exact ih|exact w|].
         exact (conv_boundary_decl_typing look hb cv wfΓ).
       * exact (conv_boundary_decl_typing look hty cu wfΓ).
-      * eapply cumul_Sym. exact cty.
-    + split; [now apply cumul_conv_pb|exact htyv].
+      * eapply conv_Sym. exact cty.
+    + split; [now apply id|exact htyv].
   - (* an assumption *)
     destruct hj as [_ (s0 & hty & [[es rel]])]. cbn in hty, es. subst s0.
     eapply all_decls_alpha_vass; [reflexivity|exact (sort_decl hcmp)|].
     split.
-    + apply (cumul_conv_pb (pb := Cumul)).
+    + apply (id ).
       pose proof (h := instance_conv_decl_ctx look hty cu cv hcmp wfΓ).
       cbn in h. exact h.
     + eapply type_Conv with (A := tSort sd@[v]) (s := Sort.super sd@[u]).
-      * eapply context_cumulativity_typing; [exact ih|exact w|].
+      * eapply context_conversion_typing; [exact ih|exact w|].
         exact (conv_boundary_decl_typing look hty cv wfΓ).
       * apply type_Sort; [exact w|]. exact (wfsort_decl look hty cu).
-      * apply cumul_Sort; [exact w| | |].
+      * apply conv_Sort; [exact w| | |].
         { exact (wfsort_decl look hty cv). }
         { exact (wfsort_decl look hty cu). }
         cbn. symmetry. exact (sort_decl hcmp).
@@ -1205,7 +1200,7 @@ Lemma decl_type_at_left {Γ Δ ty sd c decl u v} :
   (Σ.1, universes_decl_of_decl decl) ;;; Δ |- ty : tSort sd ->
   consistent_instance_ext Σ (universes_decl_of_decl decl) u ->
   consistent_instance_ext Σ (universes_decl_of_decl decl) v ->
-  cmp_universe_instance (compare_universe Σ Conv) u v ->
+  cmp_universe_instance (eq_universe Σ ) u v ->
   wf_local Σ Γ ->
   Σ ;;; Γ ,,, Δ@[u] |- ty@[v] : tSort sd@[u].
 Proof using wfΣ gc gcc positivity_stable.
@@ -1213,10 +1208,10 @@ Proof using wfΣ gc gcc positivity_stable.
   destruct (ctx_instances_cc look (typing_wf_local hty) cu cv hcmp wfΓ)
     as [w ih].
   eapply type_Conv with (A := tSort sd@[v]) (s := Sort.super sd@[u]).
-  - eapply context_cumulativity_typing; [exact ih|exact w|].
+  - eapply context_conversion_typing; [exact ih|exact w|].
     exact (conv_boundary_decl_typing look hty cv wfΓ).
   - apply type_Sort; [exact w|]. exact (wfsort_decl look hty cu).
-  - apply cumul_Sort;
+  - apply conv_Sort;
       [exact w|exact (wfsort_decl look hty cv)|exact (wfsort_decl look hty cu)|].
     symmetry. exact (sort_decl hcmp).
 Qed.
@@ -1227,7 +1222,7 @@ Lemma decl_term_at_left {Γ Δ b ty sd c decl u v} :
   (Σ.1, universes_decl_of_decl decl) ;;; Δ |- ty : tSort sd ->
   consistent_instance_ext Σ (universes_decl_of_decl decl) u ->
   consistent_instance_ext Σ (universes_decl_of_decl decl) v ->
-  cmp_universe_instance (compare_universe Σ Conv) u v ->
+  cmp_universe_instance (eq_universe Σ ) u v ->
   wf_local Σ Γ ->
   Σ ;;; Γ ,,, Δ@[u] |- b@[v] : ty@[u].
 Proof using wfΣ gc gcc positivity_stable.
@@ -1235,10 +1230,10 @@ Proof using wfΣ gc gcc positivity_stable.
   destruct (ctx_instances_cc look (typing_wf_local hty) cu cv hcmp wfΓ)
     as [w ih].
   eapply type_Conv with (A := ty@[v]) (s := sd@[u]).
-  - eapply context_cumulativity_typing; [exact ih|exact w|].
+  - eapply context_conversion_typing; [exact ih|exact w|].
     exact (conv_boundary_decl_typing look hb cv wfΓ).
   - exact (conv_boundary_decl_typing look hty cu wfΓ).
-  - eapply cumul_Sym.
+  - eapply conv_Sym.
     pose proof (h := instance_conv_decl_ctx look hty cu cv hcmp wfΓ).
     cbn in h. exact h.
 Qed.
@@ -1259,17 +1254,17 @@ Theorem subst_instance_conv_decl2 {Γ Δ ss ss' X sd c decl u v} :
   (Σ.1, universes_decl_of_decl decl) ;;; Δ |- X : tSort sd ->
   consistent_instance_ext Σ (universes_decl_of_decl decl) u ->
   consistent_instance_ext Σ (universes_decl_of_decl decl) v ->
-  cmp_universe_instance (compare_universe Σ Conv) u v ->
+  cmp_universe_instance (eq_universe Σ ) u v ->
   wf_local Σ Γ ->
   conv_subslet2 (Σ := Σ) Γ ss ss' Δ@[u] Δ@[v] ->
-  @cumulSpec0 cf gc typing Σ Γ Conv (subst0 ss X@[u]) (subst0 ss' X@[v])
+  @convSpec0 cf gc typing Σ Γ  (subst0 ss X@[u]) (subst0 ss' X@[v])
     (tSort sd@[u]).
 Proof using wfΣ gc gcc positivity_stable.
   intros look hX cu cv hcmp wfΓ hsub.
   pose proof (hcmpS := hcmp). symmetry in hcmpS.
   destruct (ctx_instances_cc look (typing_wf_local hX) cv cu hcmpS wfΓ)
     as [wv ccv].
-  eapply cumul_Trans; [exact (wf_local_closed_context wfΓ)| |].
+  eapply conv_Trans; [exact (wf_local_closed_context wfΓ)| |].
   - exact (subst_instance_conv_decl look hX cu cv hcmp wfΓ
              (conv_subslet2_left hsub)).
   - exact (typing_subst_congr_list2 wfΓ wv ccv hsub
@@ -1282,9 +1277,9 @@ Corollary instance_conv_decl {Γ X A c decl u v} :
   (Σ.1, universes_decl_of_decl decl) ;;; [] |- X : A ->
   consistent_instance_ext Σ (universes_decl_of_decl decl) u ->
   consistent_instance_ext Σ (universes_decl_of_decl decl) v ->
-  cmp_universe_instance (compare_universe Σ Conv) u v ->
+  cmp_universe_instance (eq_universe Σ ) u v ->
   wf_local Σ Γ ->
-  @cumulSpec0 cf gc typing Σ Γ Conv X@[u] X@[v] A@[u].
+  @convSpec0 cf gc typing Σ Γ  X@[u] X@[v] A@[u].
 Proof using wfΣ gc gcc positivity_stable.
   intros look hX cu cv hcmp wfΓ.
   pose proof (h := subst_instance_conv_decl (Γ := Γ) (ss := []) look hX cu cv

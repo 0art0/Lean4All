@@ -25,7 +25,7 @@ Ltac pcuicfo_gen tac :=
 Tactic Notation "pcuicfo" := pcuicfo_gen auto.
 Tactic Notation "pcuicfo" tactic(tac) := pcuicfo_gen tac.
 
-(* This allows not relying on lemma names getting a length ws_cumul_pb out of some type. *)
+(* This allows not relying on lemma names getting a length syntactic equality out of some type. *)
 Class HasLen (A : Type) (x y : nat) := len : A -> x = y.
 
 (** Note the use of a global reference to avoid capture. *)
@@ -282,8 +282,8 @@ Abbreviation test_branches_k p test k brs :=
 (** Fully annotated binders and elimination.  Every variable that occurs in a
     node's TYPE occurs in the node itself, so the type of a term is a function
     of the term and uniqueness of typing is immediate.  The duplicated data is
-    compared up to conversion, and the sorts up to [compare_sort], by the
-    congruence rules of [cumulSpec0]. *)
+    compared up to conversion, and the sorts up to [eq_sort], by the
+    congruence rules of [convSpec0]. *)
 | tProd (na : aname) (sA sB : sort) (A B : term)
 | tLambda (na : aname) (sA sB : sort) (A B t : term)
   (* [tLambda na sA sB A B t] has type [tProd na sA sB A B] *)
@@ -811,7 +811,7 @@ Fixpoint destArity Γ (t : term) :=
     turns the stored type into the type a use of the constructor has.
 
     This lives here rather than in PCUICTyping.v because
-    PCUICCumulativitySpec.v is UPSTREAM of PCUICTyping.v and [cumul_Construct]
+    PCUICCumulativitySpec.v is UPSTREAM of PCUICTyping.v and [conv_Construct]
     states its conclusion type with it.  The block and the constructor's
     position stay in the interface, although the body no longer reads them,
     because every rule and lemma that speaks of a constructor's type has them
@@ -1043,7 +1043,7 @@ Definition eqb_predicate_gen (eqb_univ_instance : Instance.t -> Instance.t -> bo
   forallb2 eqdecl p.(pcontext) p'.(pcontext) &&
   eqterm p.(preturn) p'.(preturn).
 
-(** Syntactic ws_cumul_pb *)
+(** Syntactic syntactic equality *)
 
 Definition eqb_predicate (eqterm : term -> term -> bool) (p p' : predicate term) :=
   eqb_predicate_gen eqb eqb (eqb_context_decl eqb eqterm) eqterm p p'.

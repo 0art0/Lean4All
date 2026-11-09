@@ -1,7 +1,7 @@
 (* Distributed under the terms of the MIT license. *)
 (** Two products whose stored sorts are COMPARED, not shared.
 
-    [cumul_Prod] compares the two products' stored sorts, so two convertible
+    [conv_Prod] compares the two products' stored sorts, so two convertible
     well typed products may carry syntactically distinct ones.  While
     [dtca_Prod] forced the two sorts to be the same term, no constructor of
     [deep_type_ctor_agree] related such a pair, since [dtca_ne] wants both sides
@@ -30,10 +30,10 @@ Section ComparedProductSorts.
 Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 (** The two sorts the two products store.  They are comparable and distinct,
-    which is what [cumul_Prod] allows and [dtca_Prod] cannot say. *)
+    which is what [conv_Prod] allows and [dtca_Prod] cannot say. *)
 Context (s1 s2 : sort).
 Context (hw1 : wf_sort Σ s1) (hw2 : wf_sort Σ s2).
-Context (hcmp : compare_sort Σ Conv s1 s2) (hne : s1 <> s2).
+Context (hcmp : eq_sort Σ  s1 s2) (hne : s1 <> s2).
 Context (hrel1 : isSortRel s1 Relevant) (hrel2 : isSortRel s2 Relevant).
 (* The codomain's sort, assumed well formed exactly as the regression examples
    of [PCUICNormalDerivationTests] assume it. *)
@@ -94,9 +94,9 @@ Proof using All. apply dn_whnf_prod. Qed.
 
 (** The agreement the two products stand in.  This is what [DeepTypeCtorInjStatement] has to
     produce for them, and it is now expressible: the two stored sorts are
-    related by [compare_sort], not by being the same term. *)
+    related by [eq_sort], not by being the same term. *)
 Theorem obs_products_agree :
-  deep_type_ctor_agree Σ obs_Γ Conv obs_P1 obs_P2.
+  deep_type_ctor_agree Σ obs_Γ  obs_P1 obs_P2.
 Proof using All.
   unfold obs_P1, obs_P2. eapply dtca_Prod.
   - reflexivity.
@@ -105,7 +105,7 @@ Proof using All.
   - reflexivity.
   - exact hwsuper.
   - exact (PCUICConversionChain.chain_nil _ _ _).
-  - apply pbchain_nil.
+  - apply PCUICConversionChain.chain_nil.
 Qed.
 
 End ComparedProductSorts.

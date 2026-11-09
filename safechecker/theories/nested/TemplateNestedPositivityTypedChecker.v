@@ -33,7 +33,7 @@ Set Default Goal Selector "!".
 
 Definition nested_uniform_conversion {cf:checker_flags}{gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
  (Σ:global_env_ext) Γ :=
- All2(fun arg expected=>∑ A,typing Σ Γ arg A * cumulSpec0 typing Σ Γ Conv arg expected A).
+ All2(fun arg expected=>∑ A,typing Σ Γ arg A * convSpec0 typing Σ Γ  arg expected A).
 
 (** The typing a uniformity walk needs (note 45c (1)). The i-th comparison is
     run only after the earlier ones answered true, so its two terms need a
@@ -48,7 +48,7 @@ Inductive nested_uniform_typed {cf:checker_flags}{gc:GuardChecker} {pc : Positiv
 | nested_uniform_right expected parameters:nested_uniform_typed Σ Γ[](expected::parameters)
 | nested_uniform_cons arg expected A s args parameters:
    typing Σ Γ arg A->typing Σ Γ expected A->typing Σ Γ A(tSort s)->
-   (cumulSpec0 typing Σ Γ Conv arg expected A->nested_uniform_typed Σ Γ args parameters)->
+   (convSpec0 typing Σ Γ  arg expected A->nested_uniform_typed Σ Γ args parameters)->
    nested_uniform_typed Σ Γ(arg::args)(expected::parameters).
 
 Section Correctness.
@@ -93,11 +93,11 @@ Context {cf:checker_flags}{gc:GuardChecker} {pc : PositivityCriterion} {pst : Po
 
 (** Pairs already known to be convertible are uniformly typed. *)
 Lemma nested_uniform_typed_of_conversions Γ args parameters
- (pairs:All2(fun a b=>∑ A,cumulSpec0 typing Σ Γ Conv a b A)args parameters):
+ (pairs:All2(fun a b=>∑ A,convSpec0 typing Σ Γ  a b A)args parameters):
  nested_uniform_typed Σ Γ args parameters.
 Proof.
  induction pairs as[|a b args parameters[A same]pairs ih];[constructor|].
- pose proof(cumul_typing valid Γ Conv a b A same)as[left right].
+ pose proof(conv_typing valid Γ  a b A same)as[left right].
  destruct(annotated_typing_boundary(wfΣ:=valid)left)as[s sorted].
  eapply nested_uniform_cons;[exact left|exact right|exact sorted|intros _;exact ih].
 Qed.
@@ -118,7 +118,7 @@ Proof.
  - cbn[List.rev]in local. rw /app_context -!app_assoc in local.
    pose proof(head:=(All_local_env_app_inv local).1).
    pose proof(prefix:=(All_local_env_tip head).1).
-   pose proof(prefix_conv:=cumul_ctx_pb_refl(pb:=Conv)prefix).
+   pose proof(prefix_conv:=conv_ctx_refl prefix).
    destruct d as[na[b|]T sd].
    + rewrite PCUICContextSubst.subst_telescope_cons in left. rewrite PCUICContextSubst.subst_telescope_cons in right.
      depelim left. depelim right.
@@ -130,15 +130,15 @@ Proof.
      econstructor;[exact subs| | |].
      * exact(substitution(Δ:=[])(conv_subslet2_left subs)body_typed).
      * exact(substitution(Δ:=[])(conv_subslet2_right subs)body_typed).
-     * exact(paired_substitution_conversion valid base prefix prefix_conv subs(cumul_Refl _ _ _ _ _ _ body_typed)).
+     * exact(paired_substitution_conversion valid base prefix prefix_conv subs(conv_Refl _ _ _  _ _ body_typed)).
    + rewrite PCUICContextSubst.subst_telescope_cons in left. rewrite PCUICContextSubst.subst_telescope_cons in right.
      depelim left. depelim right.
      pose proof(domain:=unlift_TypUniv(All_local_env_tip head).2). cbn in domain.
-     pose proof(types:=paired_substitution_conversion valid base prefix prefix_conv subs(cumul_Refl _ _ _ _ _ _ domain)).
+     pose proof(types:=paired_substitution_conversion valid base prefix prefix_conv subs(conv_Refl _ _ _  _ _ domain)).
      cbn in types.
-     pose proof(sorted:=(cumul_typing valid _ _ _ _ _ types).1).
+     pose proof(sorted:=(conv_typing valid _  _ _ _ types).1).
      assert(moved:typing Σ Γ i0(subst0 σ T)).
-     { eapply type_Conv;[eassumption|exact sorted|]. apply cumul_Sym. exact types. }
+     { eapply type_Conv;[eassumption|exact sorted|]. apply conv_Sym. exact types. }
      eapply nested_uniform_cons;[eassumption|exact moved|exact sorted|]. intro converted.
      pose proof(e_left:=PCUICCtxInst.subst_app_telescope[i]σ 0 Ξ). cbn[length Nat.add]in e_left,left. rewrite <-e_left in left. clear e_left.
      pose proof(e_right:=PCUICCtxInst.subst_app_telescope[i0]σ' 0 Ξ). cbn[length Nat.add]in e_right,right. rewrite <-e_right in right. clear e_right.
@@ -174,7 +174,7 @@ Proof.
  - cbn[List.rev]in local. rw /app_context -!app_assoc in local.
    pose proof(head:=(All_local_env_app_inv local).1).
    pose proof(prefix:=(All_local_env_tip head).1).
-   pose proof(prefix_conv:=cumul_ctx_pb_refl(pb:=Conv)prefix).
+   pose proof(prefix_conv:=conv_ctx_refl prefix).
    rewrite PCUICContextSubst.subst_telescope_cons in left. rewrite PCUICContextSubst.subst_telescope_cons in right.
    cbn [app] in left, right.
    destruct d as[na[b|]T sd].
@@ -188,14 +188,14 @@ Proof.
      econstructor;[exact subs| | |].
      * exact(substitution(Δ:=[])(conv_subslet2_left subs)body_typed).
      * exact(substitution(Δ:=[])(conv_subslet2_right subs)body_typed).
-     * exact(paired_substitution_conversion valid base prefix prefix_conv subs(cumul_Refl _ _ _ _ _ _ body_typed)).
+     * exact(paired_substitution_conversion valid base prefix prefix_conv subs(conv_Refl _ _ _  _ _ body_typed)).
    + depelim left. depelim right.
      pose proof(domain:=unlift_TypUniv(All_local_env_tip head).2). cbn in domain.
-     pose proof(types:=paired_substitution_conversion valid base prefix prefix_conv subs(cumul_Refl _ _ _ _ _ _ domain)).
+     pose proof(types:=paired_substitution_conversion valid base prefix prefix_conv subs(conv_Refl _ _ _  _ _ domain)).
      cbn in types.
-     pose proof(sorted:=(cumul_typing valid _ _ _ _ _ types).1).
+     pose proof(sorted:=(conv_typing valid _  _ _ _ types).1).
      assert(moved:typing Σ Γ p(subst0 σ T)).
-     { eapply type_Conv;[eassumption|exact sorted|]. apply cumul_Sym. exact types. }
+     { eapply type_Conv;[eassumption|exact sorted|]. apply conv_Sym. exact types. }
      eapply nested_uniform_cons;[eassumption|exact moved|exact sorted|]. intro converted.
      rewrite PCUICCtxInst.subst_telescope_app in left.
      pose proof(e_left:=PCUICCtxInst.subst_app_telescope[a]σ 0 Ξ). cbn[length Nat.add]in e_left,left. rewrite <-e_left in left. clear e_left.

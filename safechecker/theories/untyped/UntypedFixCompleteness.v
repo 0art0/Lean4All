@@ -197,7 +197,7 @@ Proof.
     as [_ [terms _]].
   pose proof (agree := terms _ (Nat.lt_succ_diag_r _) _ _ _ _ _ _ _ _ _ _ _ _
     (normal_ctx_bridge_refl wfExtended) ra lifted
-    (cumul_Refl _ _ _ _ _ _ (C.deep_normal_soundness Σ _ _ _ _ _ _ lifted))).
+    (conv_Refl _ _ _  _ _ (C.deep_normal_soundness Σ _ _ _ _ _ _ lifted))).
   exists n, nA. split; [exact certa|].
   rewrite <- (nf_core_size_rename (lift_renaming #|Δ| #|Ξ|) n). exact (normal_form_eqb_size _ _ _ agree).
 Qed.
@@ -220,7 +220,7 @@ Proof.
   destruct (joint_comparison_induction wfΣ hNorm hInj hComparison (S (nf_size (rename_nf (lift_renaming #|Δ| 0) n))))
     as [typesBelow _].
   pose proof (agree := typesBelow _ (Nat.lt_succ_diag_r _) _ _ _ _ _ _ _ _
-    (normal_ctx_bridge_refl wfExtended) ra' lifted (cumul_Refl _ _ _ _ _ _ typedLift)).
+    (normal_ctx_bridge_refl wfExtended) ra' lifted (conv_Refl _ _ _  _ _ typedLift)).
   exists n, nA. split; [exact certa|].
   rewrite <- (nf_core_size_rename (lift_renaming #|Δ| 0) n). exact (normal_form_eqb_size _ _ _ agree).
 Qed.
@@ -388,7 +388,7 @@ Lemma bodies_walk bound (ih : forall child, task_size child < bound -> @task_pro
   exists answer,
     exec (Untyped.all_pairs (body_check (trans_local Γ) (map template_erased_definition ds0))
       (map template_erased_definition ds) (map template_erased_definition es)) (Some answer) /\
-    (All2 (fun d e => ∑ T, cumulSpec0 typing Σ (Γ ,,, Δ ,,, lift_context #|Δ| 0 (fix_context ds0)) Conv
+    (All2 (fun d e => ∑ T, convSpec0 typing Σ (Γ ,,, Δ ,,, lift_context #|Δ| 0 (fix_context ds0))
        (lift #|Δ| #|fix_context ds0| d.(dbody)) (lift #|Δ| #|fix_context ds0| e.(dbody)) T) ds es -> answer = true).
 Proof.
   assert (context : template_fix_context (map template_erased_definition ds0) ++ trans_local Γ
@@ -423,7 +423,7 @@ Proof.
     + exists false. split.
       * unfold Untyped.and_then. exact (graph_bind _ _ _ _ (exec_conv _ _ _ _ graphC) (returns_ret _)).
       * intro agree. depelim agree.
-        match goal with h : ∑ _, cumulSpec0 _ _ _ _ _ _ _ |- _ => destruct h as (T' & convLifted) end.
+        match goal with h : ∑ _, convSpec0 _ _ _  _ _ _ |- _ => destruct h as (T' & convLifted) end.
         pose proof (unlifted := conversion_strengthening wfΣ hInj hNorm hComparison _ _ _ _ _ _ _ _
           wfΞ bodyL moved sorted convLifted).
         exact (proj2 correct (inl (conversion_join wfΣ unlifted))).
@@ -577,7 +577,7 @@ Proof.
   assert (normalW : C.whnf Σ Γ W) by (apply (whnf_spine_head wfΣ _ _ bargs); rewrite splitY; exact normalY).
   assert (agreeInv : declarative_neutral_agree Σ (Γ ,,, Δ) (mkApps (lift0 #|Δ| X) extra) (mkApps (lift0 #|Δ| Y) extra) ->
     (#|args| = #|bargs|) × declarative_neutral_agree Σ (Γ ,,, Δ) (lift0 #|Δ| Z) (lift0 #|Δ| W) ×
-    All2 (fun a b => ∑ A, cumulSpec0 typing Σ (Γ ,,, Δ) Conv (lift0 #|Δ| a.(aa_arg)) (lift0 #|Δ| b.(aa_arg)) A) args bargs).
+    All2 (fun a b => ∑ A, convSpec0 typing Σ (Γ ,,, Δ)  (lift0 #|Δ| a.(aa_arg)) (lift0 #|Δ| b.(aa_arg)) A) args bargs).
   { intro agree. rewrite <- splitY in agree. exact (agree_spine_lifted _ _ _ _ _ _ extra nonappZ nonappW agree). }
   assert (headW : declarative_neutral_agree Σ (Γ ,,, Δ) (lift0 #|Δ| Z) (lift0 #|Δ| W) -> ∑ mfix0, W = tFix mfix0 idx).
   { intro agree. destruct (declarative_neutral_fix_left agree) as (mfix' & e & _).
@@ -776,7 +776,7 @@ Proof.
   assert (normalW : C.whnf Σ Γ W) by (apply (whnf_spine_head wfΣ _ _ bargs); rewrite splitY; exact normalY).
   assert (agreeInv : declarative_neutral_agree Σ (Γ ,,, Δ) (mkApps (lift0 #|Δ| X) extra) (mkApps (lift0 #|Δ| Y) extra) ->
     (#|args| = #|bargs|) × declarative_neutral_agree Σ (Γ ,,, Δ) (lift0 #|Δ| Z) (lift0 #|Δ| W) ×
-    All2 (fun a b => ∑ A, cumulSpec0 typing Σ (Γ ,,, Δ) Conv (lift0 #|Δ| a.(aa_arg)) (lift0 #|Δ| b.(aa_arg)) A) args bargs).
+    All2 (fun a b => ∑ A, convSpec0 typing Σ (Γ ,,, Δ)  (lift0 #|Δ| a.(aa_arg)) (lift0 #|Δ| b.(aa_arg)) A) args bargs).
   { intro agree. rewrite <- splitY in agree. exact (agree_spine_lifted _ _ _ _ _ _ extra nonappZ nonappW agree). }
   assert (headW : declarative_neutral_agree Σ (Γ ,,, Δ) (lift0 #|Δ| Z) (lift0 #|Δ| W) -> ∑ mfix0, W = tCoFix mfix0 idx).
   { intro agree. destruct (declarative_neutral_cofix_left agree) as (mfix' & e & _).

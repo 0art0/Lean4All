@@ -419,19 +419,19 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 Lemma product_codomain_cstep {Γ na sA A B Y sB sY r}
     (judge : lift_typing typing Σ Γ (j_vass_s na A sA))
     (domain : typing Σ Γ A (tSort sA))
-    (c : cumulSpec0 typing Σ (Γ ,, vass na sA A) Conv B Y (tSort r))
+    (c : convSpec0 typing Σ (Γ ,, vass na sA A)  B Y (tSort r))
     (hB : typing Σ (Γ ,, vass na sA A) B (tSort sB))
     (hY : typing Σ (Γ ,, vass na sA A) Y (tSort sY)) :
   cstep Σ Γ (tProd na sA sB A B) (tProd na sA sY A Y).
 Proof.
   pose proof (c' := conversion_retype wfΣ c hB).
   pose proof (sorts := sort_of_type_unique wfΣ hNorm hInj
-    (cumul_typing wfΣ _ Conv _ _ _ c').2 hY).
+    (conv_typing wfΣ _  _ _ _ c').2 hY).
   exists (Sort.sort_of_product sA sB).
-  eapply cumul_Prod; try eassumption; try reflexivity.
+  eapply conv_Prod; try eassumption; try reflexivity.
   - exact (typing_wf_sort wfΣ domain).
   - exact (typing_wf_sort wfΣ hY).
-  - exact (cumul_Refl typing Σ Γ Conv A (tSort sA) domain).
+  - exact (conv_Refl typing Σ Γ  A (tSort sA) domain).
 Qed.
 
 (** Lifting a codomain is a chain between the products: raise the product
@@ -454,15 +454,15 @@ Proof.
   pose proof (hY := type_Up Σ _ X s s' hX w l).
   pose proof (hQ := type_Prod Σ Γ na A (tUp s s' X) sA s' judge hY).
   apply (chain_raise hP wU lPU).
-  apply (chain_cons (existT _ U (cumul_up_Prod typing Σ Γ Conv na A X sA s U judge hX wU lPU))).
+  apply (chain_cons (existT _ U (conv_up_Prod typing Σ Γ  na A X sA s U judge hX wU lPU))).
   unshelve eapply chain_cons; [exact (tProd na sA U A (tUp s' U (tUp s s' X)))| |].
   { exists (Sort.sort_of_product sA U).
-    eapply cumul_Prod; try eassumption; try reflexivity.
-    - exact (cumul_Refl typing Σ Γ Conv A (tSort sA) domain).
-    - apply cumul_Sym. exact (cumul_up_up typing Σ _ Conv X s s' U hX w wU l lU). }
-  apply (chain_cons (existT _ U (cumul_Sym typing Σ Γ Conv _ _ _
-    (cumul_up_Prod typing Σ Γ Conv na A (tUp s s' X) sA s' U judge hY wU ltac:(reflexivity))))).
-  apply (chain_cons (existT _ U (cumul_up_refl typing Σ Γ Conv _ U U hQ wU ltac:(reflexivity)))).
+    eapply conv_Prod; try eassumption; try reflexivity.
+    - exact (conv_Refl typing Σ Γ  A (tSort sA) domain).
+    - apply conv_Sym. exact (conv_up_up typing Σ _  X s s' U hX w wU l lU). }
+  apply (chain_cons (existT _ U (conv_Sym typing Σ Γ  _ _ _
+    (conv_up_Prod typing Σ Γ  na A (tUp s s' X) sA s' U judge hY wU ltac:(reflexivity))))).
+  apply (chain_cons (existT _ U (conv_up_refl typing Σ Γ  _ U U hQ wU ltac:(reflexivity)))).
   apply chain_nil.
 Qed.
 
@@ -479,17 +479,17 @@ Proof.
   induction ch as [X|X Y Z [r c] ch IH|X s s' Z h w l ch IH|X s s' Z h w l ch IH];
     intros sB sC hB hC.
   - pose proof (st := product_codomain_cstep judge domain
-      (cumul_Refl typing Σ _ Conv X (tSort sB) hB) hB hC).
+      (conv_Refl typing Σ _  X (tSort sB) hB) hB hC).
     exact (chain_cons st (chain_nil _ _ _)).
-  - pose proof (hY := (cumul_typing wfΣ _ Conv _ _ _ c).2).
+  - pose proof (hY := (conv_typing wfΣ _  _ _ _ c).2).
     exact (chain_cons (product_codomain_cstep judge domain c hB hY) (IH r sC hY hC)).
   - pose proof (st := product_codomain_cstep judge domain
-      (cumul_Refl typing Σ _ Conv X (tSort sB) hB) hB h).
+      (conv_Refl typing Σ _  X (tSort sB) hB) hB h).
     pose proof (hY := type_Up Σ _ X s s' h w l).
     exact (chain_cons st (chain_trans (product_codomain_raise judge domain h w l) (IH s' sC hY hC))).
   - pose proof (hY := type_Up Σ _ X s s' h w l).
     pose proof (st := product_codomain_cstep judge domain
-      (cumul_Refl typing Σ _ Conv _ (tSort sB) hB) hB hY).
+      (conv_Refl typing Σ _  _ (tSort sB) hB) hB hY).
     exact (chain_cons st (chain_trans (chain_sym (product_codomain_raise judge domain h w l)) (IH s sC h hC))).
 Qed.
 End ProductChains.
@@ -515,7 +515,7 @@ Proof.
   eapply type_Conv.
   - exact (type_Prod Σ Γ na A B sA sB judge codomain).
   - exact (type_Sort Σ Γ _ wfΓ new_wf).
-  - apply cumul_Sort; [exact wfΓ|exact old_wf|exact new_wf|].
+  - apply conv_Sort; [exact wfΓ|exact old_wf|exact new_wf|].
     now apply compare_sort_product'.
 Qed.
 
@@ -548,12 +548,12 @@ Proof.
     (Judge (Some a) A (Some sA) (Some na.(binder_relevance)))).
   { split; [exact value|]. exists sA. split; [exact domain|now split]. }
   pose proof (subjects := reconstructed_let_conversion wfΣ hInj hNorm
-    domain domain relevance (cumul_Refl typing Σ Γ Conv A (tSort sA) domain)
-    (cumul_Refl typing Σ Γ Conv a A value) cached
-    (cumul_Refl typing Σ _ Conv body B typed_body) inferred_body).
-  pose proof (new_at_old := (cumul_typing wfΣ _ Conv _ _ _ subjects).2).
+    domain domain relevance (conv_Refl typing Σ Γ  A (tSort sA) domain)
+    (conv_Refl typing Σ Γ  a A value) cached
+    (conv_Refl typing Σ _  body B typed_body) inferred_body).
+  pose proof (new_at_old := (conv_typing wfΣ _  _ _ _ subjects).2).
   pose proof (new_at_new := type_LetIn Σ Γ na a A body C sA sC judge inferred inferred_body).
-  eapply typing_along_cumul_path.
+  eapply typing_along_conv_path.
   - exact (typing_unique_path wfΣ _ _ _ _ new_at_old new_at_new).
   - exact (type_LetIn Σ Γ na a A body B sA sB judge cached typed_body).
 Qed.
@@ -574,12 +574,12 @@ Lemma template_application_retyping
   typing Σ Γ (tApp na sA sB A B f a) (subst0 [a] B').
 Proof.
   pose proof (agreed := reconstructed_application_conversion wfΣ hInj hNorm
-    (cumul_Refl typing Σ Γ Conv f _ old_head)
-    (cumul_Refl typing Σ Γ Conv a _ argument) new_head).
-  destruct (cumul_typing wfΣ Γ Conv _ _ _ agreed) as [old_at_old new_at_old].
+    (conv_Refl typing Σ Γ  f _ old_head)
+    (conv_Refl typing Σ Γ  a _ argument) new_head).
+  destruct (conv_typing wfΣ Γ  _ _ _ agreed) as [old_at_old new_at_old].
   assert (new_at_new : typing Σ Γ (tApp na' sA' sB' A' B' f a) (subst0 [a] B')).
   { eapply template_source_head_typing; [exact wfΣ|exact new_at_old|constructor]. }
-  eapply typing_along_cumul_path; [|exact old_at_old].
+  eapply typing_along_conv_path; [|exact old_at_old].
   exact (typing_unique_path wfΣ _ _ _ _ new_at_old new_at_new).
 Qed.
 End Applications.
@@ -1519,11 +1519,11 @@ Theorem template_case_motive_sound {Γ ci p c indices ps md id rawmd rawid}
     (Instance.of_level_instance (abstract_instance md.(ind_universes))) id = Some rawid) :
   {C : term &
     (template_motive_application ci rawmd rawid (template_erased_predicate p) (map trans indices) (trans c) = Some (trans C)) *
-    cumulSpec0 typing Σ Γ Conv (case_type (case_predicate_context ci.(ci_ind) md id p) p indices c) C (tSort ps)}.
+    convSpec0 typing Σ Γ  (case_type (case_predicate_context ci.(ci_ind) md id p) p indices c) C (tSort ps)}.
 Proof.
   exists (case_type (case_predicate_context ci.(ci_ind) md id p) p indices c). split.
   - exact (template_case_motive_application declared scrutinee side block body).
-  - apply cumul_Refl. exact (case_type_sorting (wfΣ := wfΣ) declared returned side scrutinee).
+  - apply conv_Refl. exact (case_type_sorting (wfΣ := wfΣ) declared returned side scrutinee).
 Qed.
 End TypedMotives.
 
@@ -1548,7 +1548,7 @@ Proof.
   exists R. split.
   - eapply type_Conv.
     + exact (type_Case Σ Γ ci p c brs p.(pindices) ps md id declared returned scrutinee side branches sorted).
-    + exact (cumul_typing wfΣ _ Conv _ _ _ converted).2.
+    + exact (conv_typing wfΣ _  _ _ _ converted).2.
     + exact converted.
   - rw /template_immediate_type /=.
     try change (Ast.pinvert (template_erased_predicate p)) with (Some (map trans p.(pindices))).
@@ -1718,7 +1718,7 @@ Local Open Scope type_scope.
     about a call returning [None]. *)
 Definition template_verdict {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} (Σ : global_env_ext)
   Γ A t u (answer : bool) : Prop :=
-  answer = true <-> ∥ cumulSpec0 typing Σ Γ Conv t u A ∥.
+  answer = true <-> ∥ convSpec0 typing Σ Γ  t u A ∥.
 
 Lemma template_trans_eta na sa sb A B t :
   trans (tApp na sa sb (lift0 1 A) (lift 1 1 B) (lift0 1 t) (tRel 0)) =
@@ -1740,7 +1740,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 Theorem template_products_conversion_parts {Γ na na' sa sa' sb sb' A A' B B' T U}
   (left : typing Σ Γ (tProd na sa sb A B) T)
   (right : typing Σ Γ (tProd na' sa' sb' A' B') U) :
-  ∥ cumulSpec0 typing Σ Γ Conv (tProd na sa sb A B) (tProd na' sa' sb' A' B') T ∥ ->
+  ∥ convSpec0 typing Σ Γ  (tProd na sa sb A B) (tProd na' sa' sb' A' B') T ∥ ->
   eq_binder_annot na na' /\
     ∥ PCUICConversionChain.Chain Σ Γ A A' ∥ /\
     ∥ PCUICConversionChain.Chain Σ (Γ ,, vass na sa A) B B' ∥.
@@ -1759,9 +1759,9 @@ Theorem template_products_conversion_of_parts {Γ na na' sa sa' sb sb' A A' B B'
   (left : typing Σ Γ (tProd na sa sb A B) T)
   (right : typing Σ Γ (tProd na' sa' sb' A' B') U) :
   eq_binder_annot na na' /\
-    ∥ cumulSpec0 typing Σ Γ Conv A A' (tSort sa) ∥ /\
-    ∥ cumulSpec0 typing Σ (Γ ,, vass na sa A) Conv B B' (tSort sb) ∥ ->
-  ∥ cumulSpec0 typing Σ Γ Conv (tProd na sa sb A B) (tProd na' sa' sb' A' B') T ∥.
+    ∥ convSpec0 typing Σ Γ  A A' (tSort sa) ∥ /\
+    ∥ convSpec0 typing Σ (Γ ,, vass na sa A)  B B' (tSort sb) ∥ ->
+  ∥ convSpec0 typing Σ Γ  (tProd na sa sb A B) (tProd na' sa' sb' A' B') T ∥.
 Proof.
   pose proof (inv_left := inversion_tProd left).
   pose proof (inv_right := inversion_tProd right).
@@ -1769,12 +1769,12 @@ Proof.
   pose proof (domain_right := conv_boundary_vass_typ inv_right.1).
   intros [annots [[domains] [codomains]]].
   pose proof (sortsA := sort_of_type_unique wfΣ hNorm hInj
-    (cumul_typing wfΣ _ Conv _ _ _ domains).2 domain_right).
+    (conv_typing wfΣ _  _ _ _ domains).2 domain_right).
   pose proof (right_codom := carry_binder (sq wfΣ) annots sortsA
     (sq inv_left.1) (sq inv_right.1) (sq domains) (sq inv_right.2)).
   destruct right_codom as [right_codom].
   pose proof (sortsB := sort_of_type_unique wfΣ hNorm hInj
-    (cumul_typing wfΣ _ Conv _ _ _ codomains).2 right_codom).
+    (conv_typing wfΣ _  _ _ _ codomains).2 right_codom).
   exact (prod_conversion (sq wfΣ) (sq left) annots sortsA
     (typing_wf_sort wfΣ domain_right) sortsB (typing_wf_sort wfΣ inv_right.2)
     (sq domains) (sq codomains)).

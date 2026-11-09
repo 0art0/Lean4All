@@ -78,7 +78,7 @@ Proof.
     (deep_normal_boundary Σ _ _ _ _ _ _ right)) as annotations.
   split; [|exact annotations].
   pose proof (normal_sort_eqb_spec Σ s s') as sortSpec.
-  pose proof (compare_sort_is_prop Conv s s'
+  pose proof (compare_sort_is_prop  s s'
     (proj1 sortSpec annotations.2)) as proofSort.
   destruct (Sort.is_sprop s) eqn:proof.
   - rw (deep_normal_prop_form left proof)

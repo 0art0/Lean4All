@@ -85,77 +85,42 @@ Proof.
   apply global_ext_constraints_app, sub.
 Qed.
 
-#[global] Instance subrel_extends_cmp_universe {cf} pb (Σ Σ' : global_env) (ϕ : universes_decl) :
-  extends Σ Σ' ->
-  RelationClasses.subrelation (compare_universe (global_ext_constraints (Σ, ϕ)) pb)
-    (compare_universe (global_ext_constraints (Σ', ϕ)) pb).
-Proof.
-  intros ext u u'.
-  apply cmp_universe_subset.
-  apply weakening_env_global_ext_constraints, ext.
-Qed.
-
-#[global] Instance subrel_extends_cmp {cf} pb (Σ Σ' : global_env) (ϕ : universes_decl) :
-  extends Σ Σ' ->
-  RelationClasses.subrelation (compare_sort (global_ext_constraints (Σ, ϕ)) pb)
-    (compare_sort (global_ext_constraints (Σ', ϕ)) pb).
-Proof.
-  intros ext u u'.
-  apply cmp_sort_subset.
-  apply weakening_env_global_ext_constraints, ext.
-Qed.
-
-#[global] Instance subrel_extends_eq_pb {cf} pb (Σ Σ' : global_env) (ϕ : universes_decl) :
-  extends Σ Σ' ->
-  RelationClasses.subrelation (eq_sort (global_ext_constraints (Σ, ϕ)))
-    (compare_sort (global_ext_constraints (Σ', ϕ)) pb).
-Proof.
-  change (eq_sort ?φ) with (compare_sort φ Conv).
-  intros ext.
-  destruct pb.
-  - tc.
-  - transitivity (compare_sort (global_ext_constraints (Σ', ϕ)) Conv); tc.
-Qed.
-
 #[global] Instance subrel_extends_eq {cf} (Σ Σ' : global_env) (ϕ : universes_decl) :
   extends Σ Σ' ->
   RelationClasses.subrelation (eq_sort (global_ext_constraints (Σ, ϕ)))
     (eq_sort (global_ext_constraints (Σ', ϕ))).
-Proof. change (eq_sort ?φ) with (compare_sort φ Conv). tc. Qed.
+Proof.
+  intros ext u u'. apply eq_sort_subset.
+  now apply weakening_env_global_ext_constraints.
+Qed.
 
 #[global] Instance subrel_extends_le {cf} (Σ Σ' : global_env) (ϕ : universes_decl) :
   extends Σ Σ' ->
   RelationClasses.subrelation (leq_sort (global_ext_constraints (Σ, ϕ)))
     (leq_sort (global_ext_constraints (Σ', ϕ))).
-Proof. change (leq_sort ?φ) with (compare_sort φ Cumul). tc. Qed.
+Proof.
+  intros ext u u'. apply leq_sort_subset.
+  now apply weakening_env_global_ext_constraints.
+Qed.
 
 #[global] Instance subrel_extends_eq_le {cf} (Σ Σ' : global_env) (ϕ : universes_decl) :
   extends Σ Σ' ->
   RelationClasses.subrelation (eq_sort (global_ext_constraints (Σ, ϕ)))
     (leq_sort (global_ext_constraints (Σ', ϕ))).
-Proof. change (leq_sort ?φ) with (compare_sort φ Cumul). tc. Qed.
+Proof.
+  intros ext u u' h. apply eq_leq_sort.
+  exact (subrel_extends_eq Σ Σ' ϕ ext u u' h).
+Qed.
 
-Lemma subrelations_extends {cf} Σ Σ' φ :
+#[global] Instance subrel_extends_eq_universe {cf}  (Σ Σ' : global_env) (ϕ : universes_decl) :
   extends Σ Σ' ->
-  RelationClasses.subrelation (eq_sort (global_ext_constraints (Σ,φ))) (eq_sort (global_ext_constraints (Σ',φ))).
-Proof. typeclasses eauto. Qed.
-
-Lemma subrelations_leq_extends {cf} Σ Σ' φ :
-  extends Σ Σ' ->
-  RelationClasses.subrelation (leq_sort (global_ext_constraints (Σ,φ))) (leq_sort (global_ext_constraints (Σ',φ))).
-Proof. typeclasses eauto. Qed.
-
-Lemma subrelations_compare_extends {cf} Σ Σ' pb φ :
-  extends Σ Σ' ->
-  RelationClasses.subrelation (compare_sort (global_ext_constraints (Σ,φ)) pb)
-    (compare_sort (global_ext_constraints (Σ',φ)) pb).
-Proof. destruct pb; typeclasses eauto. Qed.
-
-Lemma subrelations_eq_compare_extends {cf} Σ Σ' pb φ :
-  extends Σ Σ' ->
-  RelationClasses.subrelation (eq_sort (global_ext_constraints (Σ,φ)))
-    (compare_sort (global_ext_constraints (Σ',φ)) pb).
-Proof. destruct pb; typeclasses eauto. Qed.
+  RelationClasses.subrelation (eq_universe (global_ext_constraints (Σ, ϕ)) )
+    (eq_universe (global_ext_constraints (Σ', ϕ)) ).
+Proof.
+  intros ext u u'.
+  apply eq_universe_subset.
+  apply weakening_env_global_ext_constraints, ext.
+Qed.
 
 Lemma weakening_env_consistent_instance {cf} Σ Σ' φ ctrs u (H : extends Σ Σ')
   : consistent_instance_ext (Σ, φ) ctrs u
@@ -355,31 +320,25 @@ Proof.
 Qed.
 
 
-#[global] Instance subrel_lookup_agree_cmp_universe {cf} pb (Σ Σ' : global_env)
+#[global] Instance subrel_lookup_agree_eq_universe {cf}  (Σ Σ' : global_env)
   (ϕ : universes_decl) :
   lookup_agree Σ Σ' ->
-  RelationClasses.subrelation (compare_universe (global_ext_constraints (Σ, ϕ)) pb)
-    (compare_universe (global_ext_constraints (Σ', ϕ)) pb).
+  RelationClasses.subrelation (eq_universe (global_ext_constraints (Σ, ϕ)) )
+    (eq_universe (global_ext_constraints (Σ', ϕ)) ).
 Proof.
-  intros h u u'. apply cmp_universe_subset.
+  intros h u u'. apply eq_universe_subset.
   now apply (lookup_agree_global_ext_constraints ϕ).
 Qed.
 
-#[global] Instance subrel_lookup_agree_cmp {cf} pb (Σ Σ' : global_env)
+#[global] Instance subrel_lookup_agree_eq_sort {cf}  (Σ Σ' : global_env)
   (ϕ : universes_decl) :
   lookup_agree Σ Σ' ->
-  RelationClasses.subrelation (compare_sort (global_ext_constraints (Σ, ϕ)) pb)
-    (compare_sort (global_ext_constraints (Σ', ϕ)) pb).
+  RelationClasses.subrelation (eq_sort (global_ext_constraints (Σ, ϕ)) )
+    (eq_sort (global_ext_constraints (Σ', ϕ)) ).
 Proof.
-  intros h u u'. apply cmp_sort_subset.
+  intros h u u'. apply eq_sort_subset.
   now apply (lookup_agree_global_ext_constraints ϕ).
 Qed.
-
-Lemma subrelations_compare_lookup_agree {cf} Σ Σ' pb φ :
-  lookup_agree Σ Σ' ->
-  RelationClasses.subrelation (compare_sort (global_ext_constraints (Σ, φ)) pb)
-    (compare_sort (global_ext_constraints (Σ', φ)) pb).
-Proof. destruct pb; typeclasses eauto. Qed.
 
 Section ExtendsWf.
   Context {cf : checker_flags}.

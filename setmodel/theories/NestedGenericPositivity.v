@@ -137,7 +137,7 @@ Definition generic_reduction_abstraction
    (nested_constructor_source ind.(inductive_mind) container body cd) abstracted.
 Definition generic_comparison_abstraction {cf : checker_flags} {gc : GuardChecker}
  (Σ : global_env_ext) ind marker container body cd nrec abstracted :=
- comparison_abstract_nested_constructor (cumulSpec0 typing)
+ comparison_abstract_nested_constructor (convSpec0 typing)
    (Σ.1, container.(ind_universes)) ind marker (abstract_ind_instance container) nrec
    (firstn nrec (to_extended_list (smash_context [] container.(ind_params))))
    (smash_context [] container.(ind_params))

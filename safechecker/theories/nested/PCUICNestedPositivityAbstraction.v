@@ -200,7 +200,7 @@ Set Default Goal Selector "!".
 Section MarkerChoice.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
  {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
- {Σ : global_env_ext} (wfΣ : wf Σ) (cmp:global_env_ext->context->conv_pb->term->term->term->Type) (kn : kername) (md : mutual_inductive_body)
+ {Σ : global_env_ext} (wfΣ : wf Σ) (cmp:global_env_ext->context->term->term->term->Type) (kn : kername) (md : mutual_inductive_body)
  (left right : kername)
  (left_missing : lookup_env Σ left = None) (right_missing : lookup_env Σ right = None)
  (left_current : left <> kn) (right_current : right <> kn).
@@ -301,7 +301,7 @@ Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Section SelectedMarker.
 Context {cf:checker_flags} {gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc:PCUICGuardSpecification.GuardCheckerCorrect}
- {Σ:global_env_ext} (wfΣ:wf Σ) (cmp:global_env_ext->context->conv_pb->term->term->term->Type) (kn:kername) (md:mutual_inductive_body).
+ {Σ:global_env_ext} (wfΣ:wf Σ) (cmp:global_env_ext->context->term->term->term->Type) (kn:kername) (md:mutual_inductive_body).
 Theorem comparison_positive_argument_one_marker heads Γ ind u args container body nrec selected :
  declared_inductive Σ ind container body ->
  container.(ind_bodies) = [body] ->
@@ -444,15 +444,15 @@ Context {cf:checker_flags}{gc:GuardChecker} {pc : PositivityCriterion} {pst : Po
  (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ).
 Lemma nested_inductive_arguments_conversion Γ ind u args args' T
  (typed:typing Σ Γ (tInd ind u args)T)
- (related:All2(fun a b=>forall A,typing Σ Γ a A->cumulSpec0 typing Σ Γ Conv a b A)args args'):
- cumulSpec0 typing Σ Γ Conv(tInd ind u args)(tInd ind u args')T.
+ (related:All2(fun a b=>forall A,typing Σ Γ a A->convSpec0 typing Σ Γ  a b A)args args'):
+ convSpec0 typing Σ Γ (tInd ind u args)(tInd ind u args')T.
 Proof.
  depind typed.
- - eapply cumul_Ind;try eassumption.
+ - eapply conv_Ind;try eassumption.
    + apply cmp_universe_instance_refl. intro level;reflexivity.
    + match goal with inputs:ctx_inst _ _ _ _ |- _ =>
-       pose proof(cumul_ctx_inst_of_conv_pairs wfΣ _ _ _ _ inputs related)as compared end.
-     eapply cumul_ctx_inst_impl;[exact compared|]. intros ? ? ? evidence;exact evidence.1.
+       pose proof(conv_ctx_inst_of_conv_pairs wfΣ _ _ _ _ inputs related)as compared end.
+     eapply conv_ctx_inst_impl;[exact compared|]. intros ? ? ? evidence;exact evidence.1.
  - eapply conversion_retype;[exact wfΣ| |eapply type_Conv;eassumption].
    eapply IHtyped1;try reflexivity;eassumption.
  - eapply conversion_retype;[exact wfΣ| |econstructor;eassumption].
@@ -463,12 +463,12 @@ Qed.
 
 Lemma nested_uniform_arguments_conversion Γ nrec args parameters
  (uniform:All2(positivity_reduction Σ Γ)(firstn nrec args)parameters):
- All2(fun a b=>forall A,typing Σ Γ a A->cumulSpec0 typing Σ Γ Conv a b A)
+ All2(fun a b=>forall A,typing Σ Γ a A->convSpec0 typing Σ Γ  a b A)
    args (parameters++skipn nrec args).
 Proof.
- assert(tail:All2(fun a b=>forall A,typing Σ Γ a A->cumulSpec0 typing Σ Γ Conv a b A)
+ assert(tail:All2(fun a b=>forall A,typing Σ Γ a A->convSpec0 typing Σ Γ  a b A)
    (skipn nrec args)(skipn nrec args)).
- { apply All2_refl. intros a A typed. now apply cumul_Refl. }
+ { apply All2_refl. intros a A typed. now apply conv_Refl. }
  pose proof(All2_app _ _ _ _ _ _ _
    (All2_impl uniform (fun a b reduced=>nested_head_reduction_comparison wfΣ hInj hHeads hNorm Γ a b reduced))
    tail) as compared.
@@ -487,15 +487,15 @@ Proof. intros h ne. destruct h; [congruence|eauto]. Qed.
 (** Note 59: a chain of lifts over [p] collapses to one lift. *)
 Lemma nested_up_of_collapse Γ p w :
  forall s0 s, up_of p w -> typing Σ Γ p (tSort s0) -> typing Σ Γ w (tSort s) ->
- leq_sort Σ s0 s × cumulSpec0 typing Σ Γ Conv w (tUp s0 s p) (tSort s).
+ leq_sort Σ s0 s × convSpec0 typing Σ Γ  w (tUp s0 s p) (tSort s).
 Proof.
  induction w;intros z0 z up tp tw;
- match goal with |- _ × cumulSpec0 _ _ _ _ ?w _ _ => destruct(eqb_specT p w)as[same|other] end;
+ match goal with |- _ × convSpec0 _ _ _  ?w _ _ => destruct(eqb_specT p w)as[same|other] end;
  try(subst p;pose proof(sort_of_type_unique wfΣ hNorm hInj tp tw)as same;split;
    [now apply eq_leq_sort
-   |apply cumul_Sym;apply cumul_up_refl;[exact tp|exact(typing_wf_sort wfΣ tw)|exact same]]);
+   |apply conv_Sym;apply conv_up_refl;[exact tp|exact(typing_wf_sort wfΣ tw)|exact same]]);
  try(exfalso;destruct(nested_up_of_other _ _ up other)as(?&?&?&e);discriminate e).
- match goal with |- leq_sort _ ?x ?y × cumulSpec0 _ _ _ _ (tUp ?a ?b ?c) _ _ =>
+ match goal with |- leq_sort _ ?x ?y × convSpec0 _ _ _  (tUp ?a ?b ?c) _ _ =>
    rename x into u0, y into u; rename a into v1, b into v1', c into r end. pose proof(nested_up_of_peel _ _ _ _ up other) as up'.
  destruct(PCUICConversionBoundary.inversion_tUp tw)as[tr[wv1' le1]].
  pose proof(type_Up _ _ _ _ _ tr wv1' le1)as tw'.
@@ -507,56 +507,56 @@ Proof.
  assert(lezs:leq_sort Σ u0 u) by (etransitivity;[exact le01'|now apply eq_leq_sort]).
  split;[exact lezs|].
  eapply conversion_retype;[exact wfΣ| |exact tw].
- eapply cumul_Trans;[exact(typing_closed_context tw)| |].
- { eapply cumul_Up;[exact wv1|exact wv1'|exact wv1|exact wv1'|apply compare_sort_refl|apply compare_sort_refl
+ eapply conv_Trans;[exact(typing_closed_context tw)| |].
+ { eapply conv_Up;[exact wv1|exact wv1'|exact wv1|exact wv1'|apply eq_sort_refl|apply eq_sort_refl
      |exact le1|exact le1|exact c0]. }
- eapply cumul_Trans;[exact(typing_closed_context tw)| |].
- { eapply cumul_up_up;[exact tp|exact wv1|exact wv1'|exact le0|exact le1]. }
- eapply cumul_Up;[exact wu0|exact wv1'|exact wu0|exact wu|apply compare_sort_refl|exact same
-   |exact le01'|exact lezs|now apply cumul_Refl].
+ eapply conv_Trans;[exact(typing_closed_context tw)| |].
+ { eapply conv_up_up;[exact tp|exact wv1|exact wv1'|exact le0|exact le1]. }
+ eapply conv_Up;[exact wu0|exact wv1'|exact wu0|exact wu|apply eq_sort_refl|exact same
+   |exact le01'|exact lezs|now apply conv_Refl].
 Qed.
 
 (** Note 59 squeeze: a lift chain over [p] sharing a type with [p] converts to [p]. *)
 Lemma nested_up_of_squeeze Γ p w A (up:up_of p w) :
- typing Σ Γ w A -> typing Σ Γ p A -> cumulSpec0 typing Σ Γ Conv w p A.
+ typing Σ Γ w A -> typing Σ Γ p A -> convSpec0 typing Σ Γ  w p A.
 Proof.
- intros tw tp. destruct(eqb_specT p w)as[same|other];[subst p;now apply cumul_Refl|].
+ intros tw tp. destruct(eqb_specT p w)as[same|other];[subst p;now apply conv_Refl|].
  destruct w;try(exfalso;destruct(nested_up_of_other _ _ up other)as(?&?&?&e);discriminate e).
- match goal with |- cumulSpec0 _ _ _ _ (tUp ?a ?b ?c) _ _ => rename a into v1, b into v1', c into r end.
+ match goal with |- convSpec0 _ _ _  (tUp ?a ?b ?c) _ _ => rename a into v1, b into v1', c into r end.
  pose proof(nested_up_of_peel _ _ _ _ up other)as up'.
  destruct(PCUICConversionBoundary.inversion_tUp tw)as[tr[wv1' le1]].
  pose proof(type_Up _ _ _ _ _ tr wv1' le1)as tw'.
  pose proof(chain_retype wfΣ (PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _ tw tw') tp)as tp'.
  destruct(nested_up_of_collapse Γ p _ _ _ up tp' tw')as[_ collapsed].
  eapply conversion_retype;[exact wfΣ| |exact tw].
- eapply cumul_Trans;[exact(typing_closed_context tw)|exact collapsed|].
- apply cumul_up_refl;[exact tp'|exact wv1'|apply compare_sort_refl].
+ eapply conv_Trans;[exact(typing_closed_context tw)|exact collapsed|].
+ apply conv_up_refl;[exact tp'|exact wv1'|apply eq_sort_refl].
 Qed.
 
 (** Lifting a conversion [a ~ r] through the lifts of [up_of a a']. *)
-Lemma nested_up_of_congruence Γ a r (h:forall A,typing Σ Γ a A->cumulSpec0 typing Σ Γ Conv a r A) a' :
+Lemma nested_up_of_congruence Γ a r (h:forall A,typing Σ Γ a A->convSpec0 typing Σ Γ  a r A) a' :
  up_of a a' -> forall A,typing Σ Γ a' A ->
- ∑ w,up_of r w × typing Σ Γ w A × cumulSpec0 typing Σ Γ Conv a' w A.
+ ∑ w,up_of r w × typing Σ Γ w A × convSpec0 typing Σ Γ  a' w A.
 Proof.
  induction a';intros up A ta';
- match goal with |- ∑ _, _ × _ × cumulSpec0 _ _ _ _ ?w _ _ => destruct(eqb_specT a w)as[same|other] end;
- try(subst a;exists r;pose proof(h _ ta')as c;split;[constructor|split;[exact(cumul_typing wfΣ _ _ _ _ _ c).2|exact c]]);
+ match goal with |- ∑ _, _ × _ × convSpec0 _ _ _  ?w _ _ => destruct(eqb_specT a w)as[same|other] end;
+ try(subst a;exists r;pose proof(h _ ta')as c;split;[constructor|split;[exact(conv_typing wfΣ _  _ _ _ c).2|exact c]]);
  try(exfalso;destruct(nested_up_of_other _ _ up other)as(?&?&?&e);discriminate e).
- match goal with |- ∑ _, _ × _ × cumulSpec0 _ _ _ _ (tUp ?x ?y ?z) _ _ => rename x into v, y into v', z into x0 end.
+ match goal with |- ∑ _, _ × _ × convSpec0 _ _ _  (tUp ?x ?y ?z) _ _ => rename x into v, y into v', z into x0 end.
  pose proof(nested_up_of_peel _ _ _ _ up other)as up'.
  destruct(PCUICConversionBoundary.inversion_tUp ta')as[tx[wv' le]].
  match goal with IH:up_of a x0 -> _ |- _ => destruct(IH up' _ tx)as[w0[upw0[tw0 c0]]] end.
  exists(tUp v v' w0).
- assert(c:cumulSpec0 typing Σ Γ Conv(tUp v v' x0)(tUp v v' w0)A).
+ assert(c:convSpec0 typing Σ Γ (tUp v v' x0)(tUp v v' w0)A).
  { eapply conversion_retype;[exact wfΣ| |exact ta'].
-   eapply cumul_Up;[exact(typing_wf_sort wfΣ tx)|exact wv'|exact(typing_wf_sort wfΣ tx)|exact wv'
-     |apply compare_sort_refl|apply compare_sort_refl|exact le|exact le|exact c0]. }
- split;[now constructor|split;[exact(cumul_typing wfΣ _ _ _ _ _ c).2|exact c]].
+   eapply conv_Up;[exact(typing_wf_sort wfΣ tx)|exact wv'|exact(typing_wf_sort wfΣ tx)|exact wv'
+     |apply eq_sort_refl|apply eq_sort_refl|exact le|exact le|exact c0]. }
+ split;[now constructor|split;[exact(conv_typing wfΣ _  _ _ _ c).2|exact c]].
 Qed.
 
 Lemma nested_up_reduct_conversion Γ a r (red:up_reduct Σ Γ a r) :
  forall a',up_of a a' -> forall A,typing Σ Γ a' A ->
- ∑ w,up_of r w × typing Σ Γ w A × cumulSpec0 typing Σ Γ Conv a' w A.
+ ∑ w,up_of r w × typing Σ Γ w A × convSpec0 typing Σ Γ  a' w A.
 Proof.
  induction red as [a b reduced|s s' a b red IH|a b d red1 IH1 red2 IH2];intros a' up A ta'.
  - exact(nested_up_of_congruence Γ a b
@@ -565,19 +565,19 @@ Proof.
  - destruct(IH1 a' up A ta')as[w1[up1[tw1 c1]]].
    destruct(IH2 w1 up1 A tw1)as[w[upw[tw c]]].
    exists w. split;[exact upw|split;[exact tw|]].
-   eapply cumul_Trans;[exact(typing_closed_context ta')|exact c1|exact c].
+   eapply conv_Trans;[exact(typing_closed_context ta')|exact c1|exact c].
 Qed.
 
 (** A uniform argument reaching lifts of its parameter converts to it when both share a type. *)
 Lemma nested_uniform_pair_conversion Γ a p A0
  (pair:∑ r,up_reduct Σ Γ a r * up_of p r)(ta:typing Σ Γ a A0)(tp:typing Σ Γ p A0) :
- forall A,typing Σ Γ a A->cumulSpec0 typing Σ Γ Conv a p A.
+ forall A,typing Σ Γ a A->convSpec0 typing Σ Γ  a p A.
 Proof.
  intros A ta'. destruct pair as [r[red up]].
  destruct(nested_up_reduct_conversion Γ a r red a (up_of_refl a) A ta')as[w[upw[tw c]]].
  pose proof(chain_retype wfΣ(PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _ ta ta')tp)as tpA.
  pose proof(nested_up_of_squeeze Γ p w A(nested_up_of_trans _ _ _ up upw)tw tpA)as squeezed.
- eapply cumul_Trans;[exact(typing_closed_context ta')|exact c|exact squeezed].
+ eapply conv_Trans;[exact(typing_closed_context ta')|exact c|exact squeezed].
 Qed.
 
 (** Note 71: walk the owner's parameter telescope. Arguments and parameters
@@ -589,7 +589,7 @@ Lemma nested_parameter_walk Γ (base:wf_local Σ Γ) Ξ :
  PCUICTyping.ctx_inst (typing Σ) Γ args (subst_telescope σ 0 Ξ) ->
  PCUICTyping.ctx_inst (typing Σ) Γ (parameters ++ extra) (subst_telescope σ 0 Ξ) ->
  All2 (fun a p => ∑ r, up_reduct Σ Γ a r * up_of p r) (firstn #|parameters| args) parameters ->
- All2 (fun a p => forall A, typing Σ Γ a A -> cumulSpec0 typing Σ Γ Conv a p A)
+ All2 (fun a p => forall A, typing Σ Γ a A -> convSpec0 typing Σ Γ  a p A)
    (firstn #|parameters| args) parameters.
 Proof.
  induction Ξ as [|d Ξ ih]; intros Δ σ args parameters extra source subs targs tparams pairs.
@@ -603,7 +603,7 @@ Proof.
      { exact (substitution (Δ := []) (conv_subslet2_left subs) (unlift_TermTyp (All_local_env_tip head).2)). }
      apply (ih (Δ ,, vdef na sd b T) (subst0 σ b :: σ) _ _ extra).
      * exact source'.
-     * econstructor; [exact subs|exact body|exact body|now apply cumul_Refl].
+     * econstructor; [exact subs|exact body|exact body|now apply conv_Refl].
      * rw (PCUICCtxInst.subst_app_telescope [subst0 σ b] σ 0 Ξ). eassumption.
      * rw (PCUICCtxInst.subst_app_telescope [subst0 σ b] σ 0 Ξ). eassumption.
      * exact pairs.
@@ -619,11 +619,11 @@ Proof.
      rw -(PCUICCtxInst.subst_app_telescope [a] σ 0 Ξ) in targs.
      rw -(PCUICCtxInst.subst_app_telescope [p] σ 0 Ξ) in tparams.
      pose proof(ctx_inst_telescope_conversion_aux wfΣ Γ base Ξ Ξ (Δ ,, vass na sd T) (Δ ,, vass na sd T)
-       (p :: σ) (a :: σ) _ source' source' (cumul_ctx_pb_refl source')
-       (conv_subslet2_ass _ _ _ _ _ _ _ _ _ _ _ _ _ subs t2 t0 (cumul_Sym _ _ _ _ _ _ _ (pairc _ t0)))
+       (p :: σ) (a :: σ) _ source' source' (conv_ctx_refl source')
+       (conv_subslet2_ass _ _ _ _ _ _ _ _ _ _ _ _ _ subs t2 t0 (conv_Sym _ _ _  _ _ _ (pairc _ t0)))
        tparams)as moved.
      apply (ih (Δ ,, vass na sd T) (a :: σ) _ _ extra);
-       [exact source'|econstructor;[exact subs|exact t0|exact t0|now apply cumul_Refl]|exact targs|exact moved|exact pairs].
+       [exact source'|econstructor;[exact subs|exact t0|exact t0|now apply conv_Refl]|exact targs|exact moved|exact pairs].
 Qed.
 
 Lemma nested_ind_typing_inversion Γ ind u args T (typed:typing Σ Γ (tInd ind u args) T):
@@ -664,7 +664,7 @@ Lemma nested_parameter_instance_conversion owner u Γ nrec args parameters T
  (instance:nested_parameter_instance owner u Γ parameters)
  (typed:typing Σ Γ (tInd owner u args) T)
  (uniform:All2 (fun a p => ∑ r, up_reduct Σ Γ a r * up_of p r) (firstn nrec args) parameters):
- All2 (fun a b=>forall A,typing Σ Γ a A->cumulSpec0 typing Σ Γ Conv a b A)
+ All2 (fun a b=>forall A,typing Σ Γ a A->convSpec0 typing Σ Γ  a b A)
    args (parameters ++ skipn nrec args).
 Proof.
  destruct instance as (mdecl&idecl&Ξp&Ξr&extra&decl&split&inst).
@@ -690,9 +690,9 @@ Proof.
  rw PCUICCtxInst.subst_telescope_empty in walk.
  rw same in uniform.
  pose proof(walk dom inst uniform)as head. rw -same in head.
- assert(tail:All2(fun a b=>forall A,typing Σ Γ a A->cumulSpec0 typing Σ Γ Conv a b A)
+ assert(tail:All2(fun a b=>forall A,typing Σ Γ a A->convSpec0 typing Σ Γ  a b A)
    (skipn nrec args)(skipn nrec args)).
- { apply All2_refl. intros a A ta. now apply cumul_Refl. }
+ { apply All2_refl. intros a A ta. now apply conv_Refl. }
  pose proof(All2_app _ _ _ _ _ _ _ head tail)as all. now rw firstn_skipn in all.
 Qed.
 
@@ -702,7 +702,7 @@ Theorem nested_abstraction_restoration owner marker u nrec
  abstract_nested_constructor Σ owner marker u nrec parameters Γ source output ->
  nested_parameter_instance owner u Γ parameters ->
  forall T,typing Σ Γ source T -> no_ind_occ marker.(inductive_mind)source ->
- cumulSpec0 typing Σ Γ Conv source(nested_restore_marker marker owner parameters output)T.
+ convSpec0 typing Σ Γ  source(nested_restore_marker marker owner parameters output)T.
 Proof.
  fix restore 5. intros parameters Γ source output abstraction instance T typed missing.
  destruct abstraction as [parameters Γ t absent
@@ -712,7 +712,7 @@ Proof.
  |parameters Γ na sa sb A B b A' b' domain body
  |parameters Γ t next output reduction rest
  |parameters Γ s s' A A' inner].
- - rw (nested_restore_marker_absent marker owner t parameters missing). now apply cumul_Refl.
+ - rw (nested_restore_marker_absent marker owner t parameters missing). now apply conv_Refl.
  - cbn[nested_restore_marker]. rw eqb_refl.
    assert(arguments:All(no_ind_occ marker.(inductive_mind))args).
    { cbn in missing. apply andb_and in missing as [_ free]. now apply forallb_All. }
@@ -739,11 +739,11 @@ Proof.
    pose proof(inversion_Prod_codom typed)as body_typed.
    pose proof(restore _ _ _ _ domain instance _ (unlift_TypUniv dom_typed) freeA)as cA.
    pose proof(restore _ _ _ _ body (nested_parameter_instance_lift _ _ _ _ _ instance) _ body_typed freeB)as cB.
-   assert(compared:cumulSpec0 typing Σ Γ Conv(tProd na sa sb A B)
+   assert(compared:convSpec0 typing Σ Γ (tProd na sa sb A B)
      (tProd na sa sb(nested_restore_marker marker owner parameters A')
        (nested_restore_marker marker owner(map(lift 1 0)parameters)B'))
      (tSort(Sort.sort_of_product sa sb))).
-   { eapply cumul_Prod;[reflexivity|apply compare_sort_refl| |apply compare_sort_refl| |exact dom_typed|exact cA|exact cB].
+   { eapply conv_Prod;[reflexivity|apply eq_sort_refl| |apply eq_sort_refl| |exact dom_typed|exact cA|exact cB].
      - exact(typing_wf_sort wfΣ(unlift_TypUniv dom_typed)).
      - exact(typing_wf_sort wfΣ body_typed). }
    exact(conversion_retype wfΣ compared typed).
@@ -751,26 +751,26 @@ Proof.
    destruct(ComputationalSoundness.annotated_lambda_parts typed)as[dom_typed[cod_typed body_typed]].
    pose proof(restore _ _ _ _ domain instance _ (unlift_TypUniv dom_typed) freeA)as cA.
    pose proof(restore _ _ _ _ body (nested_parameter_instance_lift _ _ _ _ _ instance) _ body_typed freeb)as cb.
-   assert(compared:cumulSpec0 typing Σ Γ Conv(tLambda na sa sb A B b)
+   assert(compared:convSpec0 typing Σ Γ (tLambda na sa sb A B b)
      (tLambda na sa sb(nested_restore_marker marker owner parameters A')B
        (nested_restore_marker marker owner(map(lift 1 0)parameters)b'))(tProd na sa sb A B)).
-   { eapply cumul_Lambda;[reflexivity|apply compare_sort_refl| |apply compare_sort_refl| |exact dom_typed|exact cA| |exact cb].
+   { eapply conv_Lambda;[reflexivity|apply eq_sort_refl| |apply eq_sort_refl| |exact dom_typed|exact cA| |exact cb].
      - exact(typing_wf_sort wfΣ(unlift_TypUniv dom_typed)).
      - exact(typing_wf_sort wfΣ cod_typed).
-     - now apply cumul_Refl. }
+     - now apply conv_Refl. }
    exact(conversion_retype wfΣ compared typed).
  - pose proof(positivity_reduction_typing wfΣ hInj hHeads hNorm _ _ _ reduction _ typed)as next_typed.
    pose proof(nested_no_ind_occ_reduction wfΣ marker.(inductive_mind) fresh _ _ _ reduction missing)as next_missing.
    pose proof(restore _ _ _ _ rest instance _ next_typed next_missing)as compared.
-   eapply cumul_Trans;[exact(typing_closed_context typed)| |exact compared].
+   eapply conv_Trans;[exact(typing_closed_context typed)| |exact compared].
    exact(nested_head_reduction_comparison wfΣ hInj hHeads hNorm _ _ _ reduction _ typed).
  - cbn in missing. cbn[nested_restore_marker].
    destruct(PCUICConversionBoundary.inversion_tUp typed) as [A_typed [wf_target order]].
    pose proof(restore _ _ _ _ inner instance _ A_typed missing) as cA.
-   assert(compared:cumulSpec0 typing Σ Γ Conv(tUp s s' A)
+   assert(compared:convSpec0 typing Σ Γ (tUp s s' A)
      (tUp s s'(nested_restore_marker marker owner parameters A'))(tSort s')).
-   { eapply cumul_Up; first [exact(typing_wf_sort wfΣ A_typed)|exact wf_target
-       |apply compare_sort_refl|exact order|exact cA]. }
+   { eapply conv_Up; first [exact(typing_wf_sort wfΣ A_typed)|exact wf_target
+       |apply eq_sort_refl|exact order|exact cA]. }
    exact(conversion_retype wfΣ compared typed).
 Qed.
 
@@ -779,7 +779,7 @@ Corollary nested_fresh_abstraction_restoration owner marker u nrec parameters Γ
  (abstraction:abstract_nested_constructor Σ owner marker u nrec parameters Γ source output)
  (instance:nested_parameter_instance owner u Γ parameters)
  (typed:typing Σ Γ source T):
- cumulSpec0 typing Σ Γ Conv source(nested_restore_marker marker owner parameters output)T.
+ convSpec0 typing Σ Γ  source(nested_restore_marker marker owner parameters output)T.
 Proof.
  eapply nested_abstraction_restoration;[exact fresh|exact abstraction|exact instance|exact typed|].
  eapply typing_undeclared_inductive_absent;eassumption.
@@ -791,7 +791,7 @@ Corollary nested_fresh_abstraction_restoration_typing owner marker u nrec parame
  (typed:typing Σ Γ source T):
  typing Σ Γ(nested_restore_marker marker owner parameters output)T.
 Proof.
- eapply cumul_typing;[exact wfΣ|].
+ eapply conv_typing;[exact wfΣ|].
  eapply nested_fresh_abstraction_restoration;eassumption.
 Qed.
 End Typed.
@@ -818,7 +818,7 @@ Context {cf:checker_flags}{gc:GuardChecker} {pc : PositivityCriterion} {pst : Po
 Definition nested_typed_nonproof (Σ:global_env_ext) Γ t:=
  ∑ A s,typing Σ Γ t A * typing Σ Γ A(tSort s) * (s<>sSProp).
 Definition nested_typed_uniform_parameters(Σ:global_env_ext) Γ:=
- All2(fun a b=>∑ A,cumulSpec0 typing Σ Γ Conv a b A).
+ All2(fun a b=>∑ A,convSpec0 typing Σ Γ  a b A).
 Inductive typed_abstract_nested_constructor (Σ:global_env_ext)(owner marker:inductive)(u:Instance.t)(nrec:nat):
  list term->context->term->term->Type:=
 | tanc_closed parameters Γ t:
@@ -863,23 +863,23 @@ Context {cf:checker_flags}{gc:GuardChecker} {pc : PositivityCriterion} {pst : Po
     auxiliary typing predicate. Reflexive comparisons encode the same typing
     evidence as the concrete PCUIC nonproof witness. *)
 Lemma nested_typed_nonproof_to_comparison Γ t:
- nested_typed_nonproof Σ Γ t -> nested_comparison_nonproof(cumulSpec0 typing)Σ Γ t.
+ nested_typed_nonproof Σ Γ t -> nested_comparison_nonproof(convSpec0 typing)Σ Γ t.
 Proof.
  intros[A[s[[typed sorted]nonproof]]]. exists A,s.
- split;[split;now apply cumul_Refl|exact (box nonproof)].
+ split;[split;now apply conv_Refl|exact (box nonproof)].
 Qed.
 Lemma nested_comparison_nonproof_to_typed Γ t:
- nested_comparison_nonproof(cumulSpec0 typing)Σ Γ t -> nested_typed_nonproof Σ Γ t.
+ nested_comparison_nonproof(convSpec0 typing)Σ Γ t -> nested_typed_nonproof Σ Γ t.
 Proof.
  intros[A[s[[typed sorted]nonproof]]]. exists A,s.
  split;[split|exact (unbox nonproof)].
- - exact(cumul_typing wfΣ _ _ _ _ _ typed).1.
- - exact(cumul_typing wfΣ _ _ _ _ _ sorted).1.
+ - exact(conv_typing wfΣ _  _ _ _ typed).1.
+ - exact(conv_typing wfΣ _  _ _ _ sorted).1.
 Qed.
 Theorem nested_typed_abstraction_to_common owner marker u nrec:
  forall parameters Γ source output,
  typed_abstract_nested_constructor Σ owner marker u nrec parameters Γ source output ->
- comparison_abstract_nested_constructor(cumulSpec0 typing)Σ owner marker u nrec parameters Γ source output.
+ comparison_abstract_nested_constructor(convSpec0 typing)Σ owner marker u nrec parameters Γ source output.
 Proof.
  fix transport 5. intros parameters Γ source output abstracted.
  destruct abstracted as[parameters Γ t absent|
@@ -901,7 +901,7 @@ Proof.
 Qed.
 Theorem nested_common_abstraction_to_typed owner marker u nrec:
  forall parameters Γ source output,
- comparison_abstract_nested_constructor(cumulSpec0 typing)Σ owner marker u nrec parameters Γ source output ->
+ comparison_abstract_nested_constructor(convSpec0 typing)Σ owner marker u nrec parameters Γ source output ->
  typed_abstract_nested_constructor Σ owner marker u nrec parameters Γ source output.
 Proof.
  fix transport 5. intros parameters Γ source output abstracted.
@@ -924,16 +924,16 @@ Proof.
 Qed.
 Lemma nested_typed_uniform_arguments_conversion Γ nrec args parameters
  (uniform:nested_typed_uniform_parameters Σ Γ(firstn nrec args)parameters):
- All2(fun a b=>forall A,typing Σ Γ a A->cumulSpec0 typing Σ Γ Conv a b A)
+ All2(fun a b=>forall A,typing Σ Γ a A->convSpec0 typing Σ Γ  a b A)
  args(parameters++skipn nrec args).
 Proof.
- assert(prefix:All2(fun a b=>forall A,typing Σ Γ a A->cumulSpec0 typing Σ Γ Conv a b A)
+ assert(prefix:All2(fun a b=>forall A,typing Σ Γ a A->convSpec0 typing Σ Γ  a b A)
    (firstn nrec args)parameters).
  { eapply All2_impl;[exact uniform|]. intros a b[T converted]A typed.
    exact(conversion_retype wfΣ converted typed). }
- assert(tail:All2(fun a b=>forall A,typing Σ Γ a A->cumulSpec0 typing Σ Γ Conv a b A)
+ assert(tail:All2(fun a b=>forall A,typing Σ Γ a A->convSpec0 typing Σ Γ  a b A)
    (skipn nrec args)(skipn nrec args)).
- { apply All2_refl. intros a A typed. now apply cumul_Refl. }
+ { apply All2_refl. intros a A typed. now apply conv_Refl. }
  pose proof(All2_app _ _ _ _ _ _ _ prefix tail)as compared.
  now rw firstn_skipn in compared.
 Qed.
@@ -942,7 +942,7 @@ Theorem nested_typed_abstraction_restoration owner marker u nrec
  forall parameters Γ source output,
  typed_abstract_nested_constructor Σ owner marker u nrec parameters Γ source output ->
  forall T,typing Σ Γ source T -> no_ind_occ marker.(inductive_mind)source ->
- cumulSpec0 typing Σ Γ Conv source(nested_restore_marker marker owner parameters output)T.
+ convSpec0 typing Σ Γ  source(nested_restore_marker marker owner parameters output)T.
 Proof.
  fix restore 5. intros parameters Γ source output abstraction T typed missing.
  destruct abstraction as [parameters Γ t absent
@@ -952,7 +952,7 @@ Proof.
  |parameters Γ na sa sb A B b A' b' nonproof domain body
  |parameters Γ t next output nonproof reduction rest
  |parameters Γ s s' A A' nonproof inner].
- - rw (nested_restore_marker_absent marker owner t parameters missing). now apply cumul_Refl.
+ - rw (nested_restore_marker_absent marker owner t parameters missing). now apply conv_Refl.
  - cbn[nested_restore_marker]. rw eqb_refl.
    assert(arguments:All(no_ind_occ marker.(inductive_mind))args).
    { cbn in missing. apply andb_and in missing as [_ free]. now apply forallb_All. }
@@ -979,11 +979,11 @@ Proof.
    pose proof(inversion_Prod_codom typed)as body_typed.
    pose proof(restore _ _ _ _ domain _ (unlift_TypUniv dom_typed) freeA)as cA.
    pose proof(restore _ _ _ _ body _ body_typed freeB)as cB.
-   assert(compared:cumulSpec0 typing Σ Γ Conv(tProd na sa sb A B)
+   assert(compared:convSpec0 typing Σ Γ (tProd na sa sb A B)
      (tProd na sa sb(nested_restore_marker marker owner parameters A')
        (nested_restore_marker marker owner(map(lift 1 0)parameters)B'))
      (tSort(Sort.sort_of_product sa sb))).
-   { eapply cumul_Prod;[reflexivity|apply compare_sort_refl| |apply compare_sort_refl| |exact dom_typed|exact cA|exact cB].
+   { eapply conv_Prod;[reflexivity|apply eq_sort_refl| |apply eq_sort_refl| |exact dom_typed|exact cA|exact cB].
      - exact(typing_wf_sort wfΣ(unlift_TypUniv dom_typed)).
      - exact(typing_wf_sort wfΣ body_typed). }
    exact(conversion_retype wfΣ compared typed).
@@ -991,26 +991,26 @@ Proof.
    destruct(ComputationalSoundness.annotated_lambda_parts typed)as[dom_typed[cod_typed body_typed]].
    pose proof(restore _ _ _ _ domain _ (unlift_TypUniv dom_typed) freeA)as cA.
    pose proof(restore _ _ _ _ body _ body_typed freeb)as cb.
-   assert(compared:cumulSpec0 typing Σ Γ Conv(tLambda na sa sb A B b)
+   assert(compared:convSpec0 typing Σ Γ (tLambda na sa sb A B b)
      (tLambda na sa sb(nested_restore_marker marker owner parameters A')B
        (nested_restore_marker marker owner(map(lift 1 0)parameters)b'))(tProd na sa sb A B)).
-   { eapply cumul_Lambda;[reflexivity|apply compare_sort_refl| |apply compare_sort_refl| |exact dom_typed|exact cA| |exact cb].
+   { eapply conv_Lambda;[reflexivity|apply eq_sort_refl| |apply eq_sort_refl| |exact dom_typed|exact cA| |exact cb].
      - exact(typing_wf_sort wfΣ(unlift_TypUniv dom_typed)).
      - exact(typing_wf_sort wfΣ cod_typed).
-     - now apply cumul_Refl. }
+     - now apply conv_Refl. }
    exact(conversion_retype wfΣ compared typed).
  - pose proof(positivity_reduction_typing wfΣ hInj hHeads hNorm _ _ _ reduction _ typed)as next_typed.
    pose proof(nested_no_ind_occ_reduction wfΣ marker.(inductive_mind) fresh _ _ _ reduction missing)as next_missing.
    pose proof(restore _ _ _ _ rest _ next_typed next_missing)as compared.
-   eapply cumul_Trans;[exact(typing_closed_context typed)| |exact compared].
+   eapply conv_Trans;[exact(typing_closed_context typed)| |exact compared].
    exact(nested_head_reduction_comparison wfΣ hInj hHeads hNorm _ _ _ reduction _ typed).
  - cbn in missing. cbn[nested_restore_marker].
    destruct(PCUICConversionBoundary.inversion_tUp typed) as [A_typed [wf_target order]].
    pose proof(restore _ _ _ _ inner _ A_typed missing) as cA.
-   assert(compared:cumulSpec0 typing Σ Γ Conv(tUp s s' A)
+   assert(compared:convSpec0 typing Σ Γ (tUp s s' A)
      (tUp s s'(nested_restore_marker marker owner parameters A'))(tSort s')).
-   { eapply cumul_Up; first [exact(typing_wf_sort wfΣ A_typed)|exact wf_target
-       |apply compare_sort_refl|exact order|exact cA]. }
+   { eapply conv_Up; first [exact(typing_wf_sort wfΣ A_typed)|exact wf_target
+       |apply eq_sort_refl|exact order|exact cA]. }
    exact(conversion_retype wfΣ compared typed).
 Qed.
 
@@ -1018,7 +1018,7 @@ Corollary nested_fresh_typed_abstraction_restoration owner marker u nrec paramet
  (fresh:lookup_env Σ marker.(inductive_mind)=None)
  (abstraction:typed_abstract_nested_constructor Σ owner marker u nrec parameters Γ source output)
  (typed:typing Σ Γ source T):
- cumulSpec0 typing Σ Γ Conv source(nested_restore_marker marker owner parameters output)T.
+ convSpec0 typing Σ Γ  source(nested_restore_marker marker owner parameters output)T.
 Proof.
  eapply nested_typed_abstraction_restoration;[exact fresh|exact abstraction|exact typed|].
  eapply typing_undeclared_inductive_absent;eassumption.
@@ -1029,7 +1029,7 @@ Corollary nested_fresh_typed_abstraction_restoration_typing owner marker u nrec 
  (typed:typing Σ Γ source T):
  typing Σ Γ(nested_restore_marker marker owner parameters output)T.
 Proof.
- eapply cumul_typing;[exact wfΣ|].
+ eapply conv_typing;[exact wfΣ|].
  eapply nested_fresh_typed_abstraction_restoration;eassumption.
 Qed.
 End Restoration.
@@ -1056,7 +1056,7 @@ Proof.
  all: exfalso;eapply nested_typed_nonproof_excludes_proof;eassumption.
 Qed.
 Theorem nested_common_proof_abstraction_identity owner marker u nrec parameters Γ t output P
- (abstracted:comparison_abstract_nested_constructor(cumulSpec0 typing)
+ (abstracted:comparison_abstract_nested_constructor(convSpec0 typing)
    Σ owner marker u nrec parameters Γ t output):
  typing Σ Γ t P -> typing Σ Γ P(tSort sSProp) -> output=t.
 Proof.
@@ -1069,7 +1069,7 @@ Lemma nested_uniform_proof_parameter {cf:checker_flags}{gc:GuardChecker} {pc : P
  (sorted:typing Σ Γ P(tSort sSProp)):
  nested_typed_uniform_parameters Σ Γ[p][q].
 Proof.
- constructor;[|constructor]. exists P. apply cumul_PI;[exact typed_p|exact typed_q|].
+ constructor;[|constructor]. exists P. apply conv_PI;[exact typed_p|exact typed_q|].
  exists sSProp. split;[exact sorted|constructor;reflexivity].
 Qed.
 

@@ -18,7 +18,7 @@ Section Interpretation.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ}
  (g : genv)
- (conversion_sound : forall Γ pb t u A, cumulSpec0 typing Σ Γ pb t u A -> Pcm Σ g Γ pb t u A).
+ (conversion_sound : forall Γ  t u A, convSpec0 typing Σ Γ  t u A -> Pcm Σ g Γ  t u A).
 Theorem nested_declared_abstraction_instantiated name decl owner marker u nrec formal Γ source target T instance actual :
  lookup_env Σ.1 name = Some decl ->
  consistent_instance_ext Σ (universes_decl_of_decl decl) instance ->

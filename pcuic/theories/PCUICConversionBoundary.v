@@ -1,5 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
-(** Conversion boundary for the rules of [cumulSpec0].
+(** Conversion boundary for the rules of [convSpec0].
 
     Each lemma reconstructs the conversion boundary from the rule's premises and
     from the boundaries of its recursive comparisons. The proofs use context
@@ -19,7 +19,7 @@
     Remaining cases: case and projection congruence,
     cofixpoint unfolding under a projection, and projection reduction.
     The iota cases are proved in [PCUICBranchInstantiation] and
-    [PCUICIrrelevantIota]. [cumul_typing] is not yet stated: those cases must be discharged
+    [PCUICIrrelevantIota]. [conv_typing] is not yet stated: those cases must be discharged
     before the induction can be closed.
 
     Temporary arities forbid elimination ([PCUICUnfinishedInductives]).
@@ -65,7 +65,7 @@ Proof.
 Qed.
 
 Lemma compare_sort_super' {cf} {Σ : global_env_ext} {s s'} :
-  compare_sort Σ Conv s s' -> compare_sort Σ Conv (Sort.super s) (Sort.super s').
+  eq_sort Σ  s s' -> eq_sort Σ  (Sort.super s) (Sort.super s').
 Proof.
   intro h. apply leq_sort_antisym; apply leq_sort_super, eq_leq_sort;
     [exact h|now symmetry].
@@ -77,19 +77,19 @@ Qed.
     [sort_of_product], it is symmetric, and it leaves a sort's relevance
     alone, which is what [type_Prod] and [type_Lambda] read off the binder. *)
 Lemma compare_sort_product' {cf} {Σ : global_env_ext} {s1 s1' s2 s2'} :
-  compare_sort Σ Conv s1 s1' -> compare_sort Σ Conv s2 s2' ->
-  compare_sort Σ Conv (Sort.sort_of_product s1 s2) (Sort.sort_of_product s1' s2').
+  eq_sort Σ  s1 s1' -> eq_sort Σ  s2 s2' ->
+  eq_sort Σ  (Sort.sort_of_product s1 s2) (Sort.sort_of_product s1' s2').
 Proof.
   intros h1 h2. apply leq_sort_antisym; apply leq_sort_product_mon;
     apply eq_leq_sort; auto; now symmetry.
 Qed.
 
 Lemma compare_sort_sym' {cf} {Σ : global_env_ext} {s s'} :
-  compare_sort Σ Conv s s' -> compare_sort Σ Conv s' s.
+  eq_sort Σ  s s' -> eq_sort Σ  s' s.
 Proof. cbn. intro h. now symmetry. Qed.
 
 Lemma compare_sort_relevance {cf} {Σ : global_env_ext} {s s'} :
-  compare_sort Σ Conv s s' -> relevance_of_sort s = relevance_of_sort s'.
+  eq_sort Σ  s s' -> relevance_of_sort s = relevance_of_sort s'.
 Proof. intro h. eapply leq_relevance_eq. now apply eq_leq_sort. Qed.
 
 Section ConversionBoundary.
@@ -98,7 +98,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
 (** The binder's judgement at a sort equal to the one it records: the domain
     is retyped and the relevance is unchanged. *)
 Lemma conv_boundary_vass_sort {Γ} {na na' : aname} {s s' A A'} :
-  eq_binder_annot na na' -> compare_sort Σ Conv s s' ->
+  eq_binder_annot na na' -> eq_sort Σ  s s' ->
   lift_typing typing Σ Γ (j_vass_s na A s) ->
   Σ ;;; Γ |- A' : tSort s' ->
   lift_typing typing Σ Γ (j_vass_s na' A' s').
@@ -124,10 +124,10 @@ Proof using Type. intros [ht hu]. exact (hu, ht). Qed.
 Lemma conv_boundary_Refl {Γ t A} : Σ ;;; Γ |- t : A -> conv_boundary Γ t t A.
 Proof using Type. intro h. exact (h, h). Qed.
 
-Lemma conv_boundary_Cumul {Γ t u A B s} :
+Lemma conv_boundary_Conv {Γ t u A B s} :
   conv_boundary Γ t u A ->
   Σ ;;; Γ |- B : tSort s ->
-  cumulSpec0 typing Σ Γ Conv A B (tSort s) ->
+  convSpec0 typing Σ Γ  A B (tSort s) ->
   conv_boundary Γ t u B.
 Proof using Type.
   intros [ht hu] hB hAB.
@@ -166,14 +166,14 @@ Proof using Type. intros ht hu. exact (ht, hu). Qed.
 (* ========================================================================= *)
 (** ** Sorts                                                                 *)
 (*                                                                           *)
-(*  [cumul_Sort] concludes at [tSort (Sort.super s')], the RIGHT sort's       *)
+(*  [conv_Sort] concludes at [tSort (Sort.super s')], the RIGHT sort's       *)
 (*  successor, so it is the LEFT endpoint that has to move: [type_Sort]      *)
 (*  gives it at [tSort (Sort.super s)].                                      *)
 (* ========================================================================= *)
 
 Lemma conv_boundary_Sort {Γ s s'} :
   wf_local Σ Γ -> wf_sort Σ s -> wf_sort Σ s' ->
-  compare_sort Σ Conv s s' ->
+  eq_sort Σ  s s' ->
   conv_boundary Γ (tSort s) (tSort s') (tSort (Sort.super s')).
 Proof using Type.
   intros hΓ hs hs' hss'.
@@ -182,7 +182,7 @@ Proof using Type.
                          (s := Sort.super (Sort.super s')).
   - now apply type_Sort.
   - apply type_Sort; [exact hΓ|now apply wf_sort_super'].
-  - apply cumul_Sort; [exact hΓ|now apply wf_sort_super'
+  - apply conv_Sort; [exact hΓ|now apply wf_sort_super'
                       |now apply wf_sort_super'|now apply compare_sort_super'].
 Qed.
 
@@ -337,24 +337,24 @@ Lemma conv_boundary_decl_type_conv {Γ t s c decl u u'} :
   (Σ.1, universes_decl_of_decl decl) ;;; [] |- t : tSort s ->
   consistent_instance_ext Σ (universes_decl_of_decl decl) u ->
   consistent_instance_ext Σ (universes_decl_of_decl decl) u' ->
-  cmp_universe_instance (compare_universe Σ Conv) u u' ->
-  cumulSpec0 typing Σ Γ Conv t@[u'] t@[u] (tSort s@[u]).
+  cmp_universe_instance (eq_universe Σ ) u u' ->
+  convSpec0 typing Σ Γ  t@[u'] t@[u] (tSort s@[u]).
 Proof using wfΣ gc gcc positivity_stable.
   intros hw hd ht hu hu' hc.
   pose proof (hleft := conv_boundary_decl_sorting hw hd ht hu).
   pose proof (hright := conv_boundary_decl_sorting hw hd ht hu').
   pose proof (ws := typing_wf_sort wfΣ hleft).
   pose proof (ws' := typing_wf_sort wfΣ hright).
-  assert (cs : compare_sort Σ Conv s@[u'] s@[u]).
-  { eapply (compare_sort_substu _ Conv). now symmetry. }
+  assert (cs : eq_sort Σ  s@[u'] s@[u]).
+  { eapply (eq_sort_SubstUnivPreserving _ ). now symmetry. }
   (* the universe instance congruence, at the declaration's own universes;
      the term is stored there, so [instance_conv_decl] applies with no
      substitution and the ambient context is only weakened into *)
   pose proof (cg := instance_conv_decl (Γ := Γ) hd ht hu' hu
                       ltac:(now symmetry) hw).
-  eapply cumul_Cumul; [exact cg| |].
+  eapply conv_Conv; [exact cg| |].
   - exact (type_Sort Σ Γ s@[u] hw ws).
-  - now apply cumul_Sort.
+  - now apply conv_Sort.
 Qed.
 
 Lemma conv_boundary_Const {Γ c decl u u'} :
@@ -362,7 +362,7 @@ Lemma conv_boundary_Const {Γ c decl u u'} :
   declared_constant Σ c decl ->
   consistent_instance_ext Σ decl.(cst_universes) u ->
   consistent_instance_ext Σ decl.(cst_universes) u' ->
-  cmp_universe_instance (compare_universe Σ Conv) u u' ->
+  cmp_universe_instance (eq_universe Σ ) u u' ->
   conv_boundary Γ (tConst c u) (tConst c u') decl.(cst_type)@[u].
 Proof using wfΣ gc gcc positivity_stable.
   intros hw hd hu hu' hc. split; [now eapply type_Const|].
@@ -604,16 +604,16 @@ Lemma conv_boundary_Ind {Γ i u u' args args' mdecl idecl} :
   wf_local Σ Γ -> declared_inductive Σ i mdecl idecl ->
   consistent_instance_ext Σ mdecl.(ind_universes) u ->
   consistent_instance_ext Σ mdecl.(ind_universes) u' ->
-  cmp_universe_instance (compare_universe Σ Conv) u u' ->
-  cumul_ctx_inst (typed_cumul (Σ := Σ)) Γ args args'
+  cmp_universe_instance (eq_universe Σ ) u u' ->
+  conv_ctx_inst (typed_conv (Σ := Σ)) Γ args args'
     (List.rev (ind_telescope mdecl idecl u)) ->
   conv_boundary Γ (tInd i u args) (tInd i u' args') (tSort idecl.(ind_sort)@[u]).
 Proof using wfΣ gc gcc positivity_stable.
   intros hw hd hu hu' he hc.
   destruct (conv_boundary_ind_telescope hw hd hu) as [hwu wsu].
   destruct (conv_boundary_ind_telescope hw hd hu') as [hwu' wsu'].
-  pose proof (hargs := cumul_ctx_inst_left hc).
-  pose proof (hargs' := (cumul_ctx_inst_subslet hwu hc).1).
+  pose proof (hargs := conv_ctx_inst_left hc).
+  pose proof (hargs' := (conv_ctx_inst_subslet hwu hc).1).
   assert (hargs'' : ctx_inst (typing Σ) Γ args' (List.rev (ind_telescope mdecl idecl u'))).
   { unfold ind_telescope in hargs' |- *.
     exact (ctx_inst_instances (conv_boundary_ind_lookup hd) hu hu' he hw
@@ -622,31 +622,31 @@ Proof using wfΣ gc gcc positivity_stable.
   eapply type_Conv.
   - now eapply type_Ind.
   - exact (type_Sort Σ Γ _ hw wsu).
-  - apply cumul_Sort; try assumption.
-    apply (compare_sort_substu _ Conv). now symmetry.
+  - apply conv_Sort; try assumption.
+    apply (eq_sort_SubstUnivPreserving _ ). now symmetry.
 Qed.
 
 Lemma conv_boundary_Construct {Γ i k u u' args args' md id cd} :
   wf_local Σ Γ -> declared_constructor Σ (i,k) md id cd ->
   consistent_instance_ext Σ md.(ind_universes) u ->
   consistent_instance_ext Σ md.(ind_universes) u' ->
-  cmp_universe_instance (compare_universe Σ Conv) u u' ->
-  cumul_ctx_inst (typed_cumul (Σ := Σ)) Γ args args'
+  cmp_universe_instance (eq_universe Σ ) u u' ->
+  conv_ctx_inst (typed_conv (Σ := Σ)) Γ args args'
     (List.rev (cstr_telescope i md cd u)) ->
   conv_boundary Γ (tConstruct i k u args) (tConstruct i k u' args')
     (cstr_node_type i md cd u args).
 Proof using wfΣ gc gcc positivity_stable.
   intros hw hd hu hu' he hc.
   pose proof (hwu := conv_boundary_cstr_telescope hw hd hu).
-  pose proof (hl := cumul_ctx_inst_left hc).
-  destruct (cumul_ctx_inst_subslet hwu hc) as [hr [s [s' [hcs [hcs' hss]]]]].
+  pose proof (hl := conv_ctx_inst_left hc).
+  destruct (conv_ctx_inst_subslet hwu hc) as [hr [s [s' [hcs [hcs' hss]]]]].
   (* the LEFT walk carried to the two argument lists at the left instance *)
   pose proof (hbody := conv_boundary_cstr_conclusion hw hd hu).
   pose proof (hT := substitution (Δ := []) (conv_subslet2_left hss) hbody).
-  pose proof (cT := typing_subst_congr_list2 hw hwu (cumul_ctx_pb_refl hwu) hss hbody).
+  pose proof (cT := typing_subst_congr_list2 hw hwu (conv_ctx_refl hwu) hss hbody).
   change (Σ ;;; Γ |- subst0 s (cstr_concl i.(inductive_mind) md i.(inductive_ind) cd)@[u]
     : tSort id.(ind_sort)@[u]) in hT.
-  change (cumulSpec0 typing Σ Γ Conv
+  change (convSpec0 typing Σ Γ
     (subst0 s (cstr_concl i.(inductive_mind) md i.(inductive_ind) cd)@[u])
     (subst0 s' (cstr_concl i.(inductive_mind) md i.(inductive_ind) cd)@[u])
     (tSort id.(ind_sort)@[u])) in cT.
@@ -658,7 +658,7 @@ Proof using wfΣ gc gcc positivity_stable.
     (List.rev (subst_instance u (md.(ind_params) ,,, cd.(cstr_args))))).
   { unfold cstr_telescope in hr. rw -!subst_instance_app_ctx in hr. exact hr. }
   destruct (conv_subslet2_instances_decl (conv_boundary_ind_lookup (proj1 hd)) hu hu' he hw
-              (conv_boundary_cstr_telescope_decl hd) (cumul_ctx_inst_refl_typed hrΘ))
+              (conv_boundary_cstr_telescope_decl hd) (conv_ctx_inst_refl_typed hrΘ))
     as [hr'Θ [ss [ss' [hcss [hcss' hsub2]]]]].
   rw subst_instance_app_ctx in hr'Θ.
   rw subst_instance_app_ctx in hcss.
@@ -679,7 +679,7 @@ Proof using wfΣ gc gcc positivity_stable.
   rw (cstr_concl_subst hu hcss) (cstr_concl_subst hu' hcss') in ce.
   split; [now eapply type_Construct|].
   eapply type_Conv; [now eapply type_Construct|exact hT|].
-  apply cumul_Sym. eapply cumul_Trans; [exact (wf_local_closed_context hw)|exact cT|].
+  apply conv_Sym. eapply conv_Trans; [exact (wf_local_closed_context hw)|exact cT|].
   exact ce.
 Qed.
 
@@ -714,7 +714,7 @@ Qed.
 (*                     (Typing/PCUICContextConversionTyp.v)                   *)
 (*    [substitution0]  substitution for typing, which sorts the conclusion's  *)
 (*                     type (PCUICSubstitution.v)                            *)
-(*    [conv_boundary_subst0_cong] substitution congruence for [cumulSpec0], which       *)
+(*    [conv_boundary_subst0_cong] substitution congruence for [convSpec0], which       *)
 (*                     converts the right endpoint's own type to the          *)
 (*                     conclusion's (Typing/PCUICSubstCongr.v)                *)
 (* ========================================================================= *)
@@ -742,24 +742,24 @@ Proof using Type.
 Qed.
 
 (** The two contexts a binder congruence compares, related and well formed.
-    [cumul_ctx] relates the SMALLER context to the larger one, so the domain's
+    [conv_ctx] relates the SMALLER context to the larger one, so the domain's
     conversion is read right to left. *)
 Lemma conv_boundary_dom_cc {Γ} {na na' : aname} {s A A'} :
   eq_binder_annot na na' ->
   lift_typing typing Σ Γ (j_vass_s na A s) ->
   Σ ;;; Γ |- A' : tSort s ->
-  cumulSpec0 typing Σ Γ Conv A A' (tSort s) ->
-  (cumul_ctx Σ (Γ ,, vass na' s A') (Γ ,, vass na s A)
+  convSpec0 typing Σ Γ  A A' (tSort s) ->
+  (conv_ctx Σ (Γ ,, vass na' s A') (Γ ,, vass na s A)
    × wf_local Σ (Γ ,, vass na' s A'))%type.
 Proof using wfΣ gc.
   intros eqna hj hA' cA.
   pose proof (hA := conv_boundary_vass_typ hj).
   pose proof (wfΓ := typing_wf_local hA).
   split.
-  - constructor; [exact (cumul_ctx_pb_refl wfΓ)|].
-    eapply all_decls_alpha_vass; [now symmetry|apply compare_sort_refl|].
+  - constructor; [exact (conv_ctx_refl wfΓ)|].
+    eapply all_decls_alpha_vass; [now symmetry|apply eq_sort_refl|].
     split; [|exact hA].
-    eapply cumul_Sym. exact cA.
+    eapply conv_Sym. exact cA.
   - apply (All_local_env_snoc wfΓ). exact (conv_boundary_vass_conv eqna hj hA').
 Qed.
 
@@ -767,13 +767,13 @@ Lemma conv_boundary_dom_conv {Γ} {na na' : aname} {s A A' t T} :
   eq_binder_annot na na' ->
   lift_typing typing Σ Γ (j_vass_s na A s) ->
   Σ ;;; Γ |- A' : tSort s ->
-  cumulSpec0 typing Σ Γ Conv A A' (tSort s) ->
+  convSpec0 typing Σ Γ  A A' (tSort s) ->
   Σ ;;; Γ ,, vass na s A |- t : T ->
   Σ ;;; Γ ,, vass na' s A' |- t : T.
 Proof using wfΣ gc gcc positivity_stable.
   intros eqna hj hA' cA ht.
   destruct (conv_boundary_dom_cc eqna hj hA' cA) as [hcc wf'].
-  exact (context_cumulativity_typing hcc wf' ht).
+  exact (context_conversion_typing hcc wf' ht).
 Qed.
 
 
@@ -782,11 +782,11 @@ Qed.
     comparison is stated at the LEFT sort, so the right declaration's type is
     carried to the right sort before the pair is built. *)
 Lemma conv_boundary_dom_cc_sort {Γ} {na na' : aname} {s s' A A'} :
-  eq_binder_annot na na' -> compare_sort Σ Conv s s' -> wf_sort Σ s' ->
+  eq_binder_annot na na' -> eq_sort Σ  s s' -> wf_sort Σ s' ->
   lift_typing typing Σ Γ (j_vass_s na A s) ->
   Σ ;;; Γ |- A' : tSort s ->
-  cumulSpec0 typing Σ Γ Conv A A' (tSort s) ->
-  (cumul_ctx Σ (Γ ,, vass na' s' A') (Γ ,, vass na s A)
+  convSpec0 typing Σ Γ  A A' (tSort s) ->
+  (conv_ctx Σ (Γ ,, vass na' s' A') (Γ ,, vass na s A)
    × wf_local Σ (Γ ,, vass na' s' A'))%type.
 Proof using wfΣ gc gcc positivity_stable.
   intros eqna eqs ws' hj hA' cA.
@@ -794,11 +794,11 @@ Proof using wfΣ gc gcc positivity_stable.
   pose proof (wfΓ := typing_wf_local hA).
   pose proof (ws := typing_wf_sort wfΣ hA).
   split.
-  - constructor; [exact (cumul_ctx_pb_refl wfΓ)|].
+  - constructor; [exact (conv_ctx_refl wfΓ)|].
     eapply all_decls_alpha_vass; [now symmetry|now apply compare_sort_sym'|].
     split.
-    + eapply cumul_sort_move; [exact ws|exact ws'|exact eqs|exact wfΓ|].
-      eapply cumul_Sym. exact cA.
+    + eapply conv_sort_move; [exact ws|exact ws'|exact eqs|exact wfΓ|].
+      eapply conv_Sym. exact cA.
     + exact (typing_sort_move ws ws' eqs wfΓ hA).
   - apply (All_local_env_snoc wfΓ).
     exact (conv_boundary_vass_sort eqna eqs hj (typing_sort_move ws ws' eqs wfΓ hA')).
@@ -809,16 +809,16 @@ Qed.
     the right-hand argument. *)
 Lemma conv_boundary_subst0_cong {Γ} {na : aname} {s A B B' sB a a'} :
   Σ ;;; Γ ,, vass na s A |- B : tSort sB ->
-  cumulSpec0 typing Σ (Γ ,, vass na s A) Conv B B' (tSort sB) ->
+  convSpec0 typing Σ (Γ ,, vass na s A)  B B' (tSort sB) ->
   Σ ;;; Γ |- a : A -> Σ ;;; Γ |- a' : A ->
-  cumulSpec0 typing Σ Γ Conv a a' A ->
-  cumulSpec0 typing Σ Γ Conv (B {0 := a}) (B' {0 := a'}) (tSort sB).
+  convSpec0 typing Σ Γ  a a' A ->
+  convSpec0 typing Σ Γ  (B {0 := a}) (B' {0 := a'}) (tSort sB).
 Proof using wfΣ gc gcc positivity_stable.
   intros hB cB ha ha' ca.
   pose proof (wfext := typing_wf_local hB).
   pose proof (wfΓ := fst (All_local_env_tip wfext)).
   assert (hcl : is_closed_context Γ) by exact (wf_local_closed_context wfΓ).
-  eapply cumul_Trans; [exact hcl| |].
+  eapply conv_Trans; [exact hcl| |].
   - exact (conv_subst0 (wfΣ := wfΣ) hB ha ha' ca).
   - (* the codomain's own conversion, substituted along [a'] *)
     exact (conv_subslet_subst_conv (Ξ := [vass na s A]) (s := [a']) wfΓ wfext
@@ -829,8 +829,8 @@ Qed.
 (** ** The congruences                                                       *)
 (* ========================================================================= *)
 
-  (** [hj] is the binder's judgement, which [cumul_App] carries as its two
-      sibling congruences [cumul_Prod] and [cumul_Lambda] do, and which
+  (** [hj] is the binder's judgement, which [conv_App] carries as its two
+      sibling congruences [conv_Prod] and [conv_Lambda] do, and which
       [type_App] carries for the same reason: sorting the RIGHT node's product
       by [type_Prod] needs the binder's relevance, and [wf_local] stores a
       declaration's sort existentially, so it cannot be read back off the
@@ -838,15 +838,15 @@ Qed.
       the typing boundary and invert it. *)
   Lemma conv_boundary_App {Γ} {na na' : aname} {t t' u u' A A' B B' sA sA' sB sB'} :
     eq_binder_annot na na' ->
-    compare_sort Σ Conv sA sA' -> wf_sort Σ sA' ->
-    compare_sort Σ Conv sB sB' -> wf_sort Σ sB' ->
+    eq_sort Σ  sA sA' -> wf_sort Σ sA' ->
+    eq_sort Σ  sB sB' -> wf_sort Σ sB' ->
     lift_typing typing Σ Γ (j_vass_s na A sA) ->
-    cumulSpec0 typing Σ Γ Conv A A' (tSort sA) ->
+    convSpec0 typing Σ Γ  A A' (tSort sA) ->
     conv_boundary Γ A A' (tSort sA) ->
-    cumulSpec0 typing Σ (Γ ,, vass na sA A) Conv B B' (tSort sB) ->
+    convSpec0 typing Σ (Γ ,, vass na sA A)  B B' (tSort sB) ->
     conv_boundary (Γ ,, vass na sA A) B B' (tSort sB) ->
     conv_boundary Γ t t' (tProd na sA sB A B) ->
-    cumulSpec0 typing Σ Γ Conv u u' A ->
+    convSpec0 typing Σ Γ  u u' A ->
     conv_boundary Γ u u' A ->
     conv_boundary Γ (tApp na sA sB A B t u) (tApp na' sA' sB' A' B' t' u') (B {0 := u}).
   Proof using wfΣ gc gcc positivity_stable.
@@ -863,11 +863,11 @@ Qed.
     destruct (conv_boundary_dom_cc_sort eqna esA wsA' hj hA' cA) as [hcc wfext'].
     assert (hB'' : Σ ;;; Γ ,, vass na' sA' A' |- B' : tSort sB').
     { eapply typing_sort_move; [exact wsB|exact wsB'|exact esB|exact wfext'|].
-      exact (context_cumulativity_typing hcc wfext' hB'). }
+      exact (context_conversion_typing hcc wfext' hB'). }
     assert (hu'' : Σ ;;; Γ |- u' : A')
       by (eapply type_Conv; [exact hu'|exact hA'|exact cA]).
     (* The right head is retyped at the RIGHT node's product, annotations
-       included, and [cumul_Prod] is what carries it there. *)
+       included, and [conv_Prod] is what carries it there. *)
     assert (hprod : Σ ;;; Γ |- tProd na' sA' sB' A' B'
                      : tSort (Sort.sort_of_product sA sB)).
     { eapply typing_sort_move;
@@ -876,22 +876,22 @@ Qed.
       eapply type_Prod; [exact hj'|exact hB'']. }
     assert (ht'' : Σ ;;; Γ |- t' : tProd na' sA' sB' A' B').
     { eapply type_Conv; [exact ht'|exact hprod|].
-      eapply cumul_Prod; [exact eqna|exact esA|exact wsA'|exact esB|exact wsB'
+      eapply conv_Prod; [exact eqna|exact esA|exact wsA'|exact esB|exact wsB'
                          |exact hj|exact cA|exact cB]. }
     eapply type_Conv.
     - eapply type_App; [exact hj'|exact hB''|exact ht''|exact hu''].
     - exact (substitution0 (wfΣ := wfΣ) hB hu).
-    - eapply cumul_Sym. exact (conv_boundary_subst0_cong hB cB hu hu' cu).
+    - eapply conv_Sym. exact (conv_boundary_subst0_cong hB cB hu hu' cu).
   Qed.
 
-(** [cumul_Prod]'s two nodes share their sorts, so the conclusion's type is the
+(** [conv_Prod]'s two nodes share their sorts, so the conclusion's type is the
     same on both sides and nothing has to be moved afterwards. *)
 Lemma conv_boundary_Prod {Γ} {na na' : aname} {A A' B B' sA sA' sB sB'} :
   eq_binder_annot na na' ->
-  compare_sort Σ Conv sA sA' -> wf_sort Σ sA' ->
-  compare_sort Σ Conv sB sB' -> wf_sort Σ sB' ->
+  eq_sort Σ  sA sA' -> wf_sort Σ sA' ->
+  eq_sort Σ  sB sB' -> wf_sort Σ sB' ->
   lift_typing typing Σ Γ (j_vass_s na A sA) ->
-  cumulSpec0 typing Σ Γ Conv A A' (tSort sA) ->
+  convSpec0 typing Σ Γ  A A' (tSort sA) ->
   conv_boundary Γ A A' (tSort sA) ->
   conv_boundary (Γ ,, vass na sA A) B B' (tSort sB) ->
   conv_boundary Γ (tProd na sA sB A B) (tProd na' sA' sB' A' B')
@@ -910,19 +910,19 @@ Proof using wfΣ gc gcc positivity_stable.
   eapply type_Prod.
   - exact (conv_boundary_vass_sort eqna esA hj (typing_sort_move wsA wsA' esA wfΓ hA')).
   - eapply typing_sort_move; [exact wsB|exact wsB'|exact esB|exact wfext'|].
-    exact (context_cumulativity_typing hcc wfext' hB').
+    exact (context_conversion_typing hcc wfext' hB').
 Qed.
 
-(** [cumul_Lambda] concludes at the LEFT node's product, so the right endpoint
-    is typed at its own and moved by [cumul_Prod] on the same premises. *)
+(** [conv_Lambda] concludes at the LEFT node's product, so the right endpoint
+    is typed at its own and moved by [conv_Prod] on the same premises. *)
 Lemma conv_boundary_Lambda {Γ} {na na' : aname} {A A' B B' t t' sA sA' sB sB'} :
   eq_binder_annot na na' ->
-  compare_sort Σ Conv sA sA' -> wf_sort Σ sA' ->
-  compare_sort Σ Conv sB sB' -> wf_sort Σ sB' ->
+  eq_sort Σ  sA sA' -> wf_sort Σ sA' ->
+  eq_sort Σ  sB sB' -> wf_sort Σ sB' ->
   lift_typing typing Σ Γ (j_vass_s na A sA) ->
-  cumulSpec0 typing Σ Γ Conv A A' (tSort sA) ->
+  convSpec0 typing Σ Γ  A A' (tSort sA) ->
   conv_boundary Γ A A' (tSort sA) ->
-  cumulSpec0 typing Σ (Γ ,, vass na sA A) Conv B B' (tSort sB) ->
+  convSpec0 typing Σ (Γ ,, vass na sA A)  B B' (tSort sB) ->
   conv_boundary (Γ ,, vass na sA A) B B' (tSort sB) ->
   conv_boundary (Γ ,, vass na sA A) t t' B ->
   conv_boundary Γ (tLambda na sA sB A B t) (tLambda na' sA' sB' A' B' t')
@@ -938,15 +938,15 @@ Proof using wfΣ gc gcc positivity_stable.
                        (typing_sort_move wsA wsA' esA wfΓ hA')).
   assert (hB'' : Σ ;;; Γ ,, vass na' sA' A' |- B' : tSort sB').
   { eapply typing_sort_move; [exact wsB|exact wsB'|exact esB|exact wfext'|].
-    exact (context_cumulativity_typing hcc wfext' hB'). }
+    exact (context_conversion_typing hcc wfext' hB'). }
   eapply type_Conv with (A := tProd na' sA' sB' A' B')
                          (s := Sort.sort_of_product sA sB).
   - eapply type_Lambda; [exact hj'|exact hB''|].
-    refine (context_cumulativity_typing hcc wfext' _).
+    refine (context_conversion_typing hcc wfext' _).
     eapply type_Conv; [exact ht'|exact hB'|exact cB].
   - eapply type_Prod; [exact hj|exact hB].
-  - eapply cumul_Sym.
-    eapply cumul_Prod; [exact eqna|exact esA|exact wsA'|exact esB|exact wsB'
+  - eapply conv_Sym.
+    eapply conv_Prod; [exact eqna|exact esA|exact wsA'|exact esB|exact wsB'
                        |exact hj|exact cA|exact cB].
 Qed.
 
@@ -967,12 +967,12 @@ Qed.
     conversions are read right to left, and the body's is carried to the LEFT
     declaration's type, which is the converted one. *)
 Lemma conv_boundary_vdef_cc {Γ} {na na' : aname} {s s' t t' A A'} :
-  eq_binder_annot na na' -> compare_sort Σ Conv s s' -> wf_sort Σ s' ->
+  eq_binder_annot na na' -> eq_sort Σ  s s' -> wf_sort Σ s' ->
   lift_typing typing Σ Γ (Judge (Some t) A (Some s) (Some na.(binder_relevance))) ->
   Σ ;;; Γ |- A' : tSort s -> Σ ;;; Γ |- t' : A ->
-  cumulSpec0 typing Σ Γ Conv A A' (tSort s) ->
-  cumulSpec0 typing Σ Γ Conv t t' A ->
-  (cumul_ctx Σ (Γ ,, vdef na' s' t' A') (Γ ,, vdef na s t A)
+  convSpec0 typing Σ Γ  A A' (tSort s) ->
+  convSpec0 typing Σ Γ  t t' A ->
+  (conv_ctx Σ (Γ ,, vdef na' s' t' A') (Γ ,, vdef na s t A)
    × wf_local Σ (Γ ,, vdef na' s' t' A'))%type.
 Proof using wfΣ gc gcc positivity_stable.
   intros eqna eqs ws' hj hA' ht' cA ct.
@@ -981,11 +981,11 @@ Proof using wfΣ gc gcc positivity_stable.
   pose proof (ws := typing_wf_sort wfΣ hA).
   assert (ht'' : Σ ;;; Γ |- t' : A')
     by (eapply type_Conv; [exact ht'|exact hA'|exact cA]).
-  assert (ct' : cumulSpec0 typing Σ Γ Conv t' t A').
-  { eapply cumul_Cumul; [|exact hA'|exact cA].
-    eapply cumul_Sym. exact ct. }
+  assert (ct' : convSpec0 typing Σ Γ  t' t A').
+  { eapply conv_Conv; [|exact hA'|exact cA].
+    eapply conv_Sym. exact ct. }
   split.
-  - constructor; [exact (cumul_ctx_pb_refl wfΓ)|].
+  - constructor; [exact (conv_ctx_refl wfΓ)|].
     eapply all_decls_alpha_vdef.
     + now symmetry.
     + now apply compare_sort_sym'.
@@ -994,8 +994,8 @@ Proof using wfΣ gc gcc positivity_stable.
     + (* the two types, compared at the sort the LEFT pair records, which is
          the RIGHT declaration's [s'] *)
       split.
-      * eapply cumul_sort_move; [exact ws|exact ws'|exact eqs|exact wfΓ|].
-        eapply cumul_Sym. exact cA.
+      * eapply conv_sort_move; [exact ws|exact ws'|exact eqs|exact wfΓ|].
+        eapply conv_Sym. exact cA.
       * exact (typing_sort_move ws ws' eqs wfΓ hA).
   - apply (All_local_env_snoc wfΓ). cbn.
     rw /eq_binder_annot in eqna. rw -eqna.
@@ -1005,13 +1005,13 @@ Qed.
 
 Lemma conv_boundary_LetIn {Γ} {na na' : aname} {s s' s2 t t' A A' u u' B B'} :
   eq_binder_annot na na' ->
-  compare_sort Σ Conv s s' -> wf_sort Σ s' ->
+  eq_sort Σ  s s' -> wf_sort Σ s' ->
   lift_typing typing Σ Γ (Judge (Some t) A (Some s) (Some na.(binder_relevance))) ->
-  cumulSpec0 typing Σ Γ Conv t t' A ->
+  convSpec0 typing Σ Γ  t t' A ->
   conv_boundary Γ t t' A ->
-  cumulSpec0 typing Σ Γ Conv A A' (tSort s) ->
+  convSpec0 typing Σ Γ  A A' (tSort s) ->
   conv_boundary Γ A A' (tSort s) ->
-  cumulSpec0 typing Σ (Γ ,, vdef na s t A) Conv B B' (tSort s2) ->
+  convSpec0 typing Σ (Γ ,, vdef na s t A)  B B' (tSort s2) ->
   conv_boundary (Γ ,, vdef na s t A) B B' (tSort s2) ->
   conv_boundary (Γ ,, vdef na s t A) u u' B ->
   conv_boundary Γ (tLetIn na s t A u B) (tLetIn na' s' t' A' u' B') (B {0 := t}).
@@ -1032,12 +1032,12 @@ Proof using wfΣ gc gcc positivity_stable.
                        (box (conj eq_refl _))))).
       2:{ rw -(compare_sort_relevance eqs). exact hrel. }
       eapply type_Conv; [exact ht'|exact hA'|exact cA].
-    + exact (context_cumulativity_typing hcc wf' hB').
-    + refine (context_cumulativity_typing hcc wf' _).
+    + exact (context_conversion_typing hcc wf' hB').
+    + refine (context_conversion_typing hcc wf' _).
       eapply type_Conv; [exact hu'|exact hB'|exact cB].
   - exact (substitution (Δ := []) hsl hB).
-  - eapply cumul_Sym.
-    eapply cumul_Trans; [exact (wf_local_closed_context wfΓ)| |].
+  - eapply conv_Sym.
+    eapply conv_Trans; [exact (wf_local_closed_context wfΓ)| |].
     + (* the codomain's own conversion, instantiated at [t] *)
       exact (conv_subslet_subst_conv (Ξ := [vdef na s t A]) (s := [t])
                wfΓ wfext hsl cB).
@@ -1059,10 +1059,10 @@ Qed.
 (* ------------------------------------------------------------------------- *)
 (** *** The two fixpoint congruences                                         *)
 (*                                                                           *)
-(*  [cumul_Fix] and [cumul_CoFix] mirror their typing rules on BOTH           *)
+(*  [conv_Fix] and [conv_CoFix] mirror their typing rules on BOTH           *)
 (*  mfixpoints, so each endpoint is its own [type_Fix].  The two conclusion   *)
 (*  types differ, being the two definitions' declared types, and              *)
-(*  [cumul_mfixpoint] compares exactly those, at the sort the definition      *)
+(*  [conv_mfixpoint] compares exactly those, at the sort the definition      *)
 (*  records; [on_def_type] now sorts a definition's type AT that sort, so the *)
 (*  [type_Conv] that brings the right endpoint over has its sort to hand.    *)
 (* ------------------------------------------------------------------------- *)
@@ -1088,8 +1088,8 @@ Lemma conv_boundary_Fix {Γ mfix mfix' idx decl} :
   All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix' ->
   All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix') Γ) mfix' ->
   wf_fixpoint Σ mfix -> wf_fixpoint Σ mfix' ->
-  cumul_mfixpoint (fun Δ t u A => cumulSpec0 typing Σ Δ Conv t u A)
-    (compare_sort Σ Conv) Γ mfix mfix' ->
+  conv_mfixpoint (fun Δ t u A => convSpec0 typing Σ Δ  t u A)
+    (eq_sort Σ ) Γ mfix mfix' ->
   All (fun ob => (Σ ;;; Γ |- ob_lambda ob : ob_pi ob) × (Σ ;;; Γ |- ob_pi ob : tSort (ob_pi_sort ob))) (guard_obligations Σ mfix) ->
   All (fun ob => (Σ ;;; Γ |- ob_lambda ob : ob_pi ob) × (Σ ;;; Γ |- ob_pi ob : tSort (ob_pi_sort ob))) (guard_obligations Σ mfix') ->
   conv_boundary Γ (tFix mfix idx) (tFix mfix' idx) decl.(dtype).
@@ -1100,7 +1100,7 @@ Proof using wfΣ gc.
   eapply type_Conv with (A := decl'.(dtype)) (s := decl.(dsort)).
   - now eapply type_Fix.
   - exact (conv_boundary_dtype_sorting hty1 hnth).
-  - eapply cumul_Sym. exact hd.1.
+  - eapply conv_Sym. exact hd.1.
 Qed.
 
 Lemma conv_boundary_CoFix {Γ mfix mfix' idx decl} :
@@ -1112,8 +1112,8 @@ Lemma conv_boundary_CoFix {Γ mfix mfix' idx decl} :
   All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix' ->
   All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix') Γ) mfix' ->
   wf_cofixpoint Σ mfix -> wf_cofixpoint Σ mfix' ->
-  cumul_mfixpoint (fun Δ t u A => cumulSpec0 typing Σ Δ Conv t u A)
-    (compare_sort Σ Conv) Γ mfix mfix' ->
+  conv_mfixpoint (fun Δ t u A => convSpec0 typing Σ Δ  t u A)
+    (eq_sort Σ ) Γ mfix mfix' ->
   conv_boundary Γ (tCoFix mfix idx) (tCoFix mfix' idx) decl.(dtype).
 Proof using wfΣ gc.
   intros hnth wfΓ g1 g2 hty1 hbod1 hty2 hbod2 hwf1 hwf2 hmf.
@@ -1122,7 +1122,7 @@ Proof using wfΣ gc.
   eapply type_Conv with (A := decl'.(dtype)) (s := decl.(dsort)).
   - now eapply type_CoFix.
   - exact (conv_boundary_dtype_sorting hty1 hnth).
-  - eapply cumul_Sym. exact hd.1.
+  - eapply conv_Sym. exact hd.1.
 Qed.
 
 End ConversionBoundary.

@@ -135,12 +135,12 @@ Qed.
     The returned selection exposes precisely the finite copy requests whose
     assignments must still be constructed and checked. *)
 Theorem nested_positive_constructor_compilation result Γ t
- (positive : comparison_positive_constructor (cumulSpec0 typing) Σ owner md result Γ t) :
+ (positive : comparison_positive_constructor (convSpec0 typing) Σ owner md result Γ t) :
  ∑ selected,
  nested_constructor_selection Σ owner md result Γ t selected *
  (nested_original_layout -> nested_selected_constructor_fresh target selected ->
   All nested_copy_assignment_valid (nested_constructor_requests selected) ->
-  comparison_positive_constructor (cumulSpec0 typing) Σ target output result Γ
+  comparison_positive_constructor (convSpec0 typing) Σ target output result Γ
    (nested_constructor_target target (abstract_ind_instance output) #|md.(ind_bodies)| result
      (nested_materialize_constructor Σ owner md assign selected))).
 Proof.

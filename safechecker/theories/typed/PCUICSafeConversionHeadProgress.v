@@ -44,7 +44,7 @@ Proof.
  destruct (bool_dec (constructor_fields_are_proofs (sc_cdecl ci p brs d)) true) as [fields|data_fields].
  2: { exfalso.
    assert (no : constructor_fields_are_proofs (sc_cdecl ci p brs d) = true ->
-     ∥ cumulSpec0 typing Σ (singleton_guard_context Γ d) Conv
+     ∥ convSpec0 typing Σ (singleton_guard_context Γ d)
        (singleton_guard_left d c) (singleton_guard_right d) (tSort p.(psort)) ∥ -> False).
    { intros impossible _. contradiction. }
    pose proof (singleton_stuck_certificate wfΣ hInj hNorm hComparison d typed no) as [neutral].
@@ -978,7 +978,7 @@ Lemma origin_type_head_agreement (parent : origin_view_problem (Σ := Σ))
  (ownHead : ∥ TypingCertificates.whnf Σ parent.(request_origin).(origin_context) parent.(request_origin).(origin_type) ∥)
  (core : lift_core parent.(origin_request).(problem_type) = parent.(origin_request).(problem_type))
  (ownCore : lift_core parent.(request_origin).(origin_type) = parent.(request_origin).(origin_type)) :
- ∥ deep_type_ctor_agree Σ parent.(origin_request).(problem_context) Conv parent.(origin_request).(problem_type) parent.(request_origin).(origin_type) ∥.
+ ∥ deep_type_ctor_agree Σ parent.(origin_request).(problem_context)  parent.(origin_request).(problem_type) parent.(request_origin).(origin_type) ∥.
 Proof.
  assert (ownSortedSort : ∥ typing Σ parent.(request_origin).(origin_context)
    (tSort parent.(request_origin).(origin_sort)) (tSort (Sort.super parent.(request_origin).(origin_sort))) ∥).
@@ -1020,7 +1020,7 @@ Lemma try_compare_origin_left_step_total (parent : origin_view_problem (Σ := Σ
     (supported : origin_forest_supported parent) u
     (step : ∥ C.whred1 Σ parent.(origin_request).(problem_context) parent.(origin_request).(problem_left) u ∥)
     (judgement : ∥ typing Σ parent.(origin_request).(problem_context) u parent.(origin_request).(problem_type) *
-      cumulSpec0 typing Σ parent.(origin_request).(problem_context) Conv
+      convSpec0 typing Σ parent.(origin_request).(problem_context)
         parent.(origin_request).(problem_left) u parent.(origin_request).(problem_type) ∥)
  (later_total : forall child lower, later child lower <> None) :
  try_compare_origin_left_step wfΣ hInj hNorm parent later value nonproof supported u step judgement <> None.
@@ -1044,7 +1044,7 @@ Lemma try_compare_origin_right_step_total (parent : origin_view_problem (Σ := �
     (supported : origin_forest_supported parent) u
     (step : ∥ C.whred1 Σ parent.(request_origin).(origin_context) parent.(origin_request).(problem_right) u ∥)
     (judgement : ∥ typing Σ parent.(request_origin).(origin_context) u parent.(request_origin).(origin_type) *
-      cumulSpec0 typing Σ parent.(request_origin).(origin_context) Conv
+      convSpec0 typing Σ parent.(request_origin).(origin_context)
         parent.(origin_request).(problem_right) u parent.(request_origin).(origin_type) ∥)
  (later_total : forall child lower, later child lower <> None) :
  try_compare_origin_right_step wfΣ hInj hNorm parent later value nonproof supported u step judgement <> None.

@@ -284,7 +284,7 @@ Proof.
     (tInd ci.(ci_ind) p.(puinst) (map (lift0 nargs) p.(pparams) ++ indices))
     (tSort id.(ind_sort)@[p.(puinst)])).
   { pose proof (canonical := recovered_branch_conclusion wfΣ wfΓ declared instance parameters).
-    eapply context_cumulativity_typing; [|exact wfBranch|exact canonical].
+    eapply context_conversion_typing; [|exact wfBranch|exact canonical].
     apply alpha_names_cc; [|exact wfBranch].
     unfold Δ. rw (case_branch_context_eq cached). now apply inst_case_context_alpha. }
   assert (constructor : typing Σ (Γ ,,, Δ)
@@ -293,7 +293,7 @@ Proof.
     (tInd ci.(ci_ind) p.(puinst) (map (lift0 nargs) p.(pparams) ++ indices))).
   { pose proof (canonical := declared_observer_constructor_with_lets (wfΣ := wfΣ)
       wfΓ declared instance parameters).
-    eapply context_cumulativity_typing; [|exact wfBranch|exact canonical].
+    eapply context_conversion_typing; [|exact wfBranch|exact canonical].
     apply alpha_names_cc; [|exact wfBranch].
     unfold Δ. rw (case_branch_context_eq cached). now apply inst_case_context_alpha. }
   pose proof (spine := reconstructed_branch_spine wfΣ (proj1 declared) shape instance cache
@@ -1413,7 +1413,7 @@ Proof.
       destruct args as [|a args]; [exists None; split; [apply hasdef_ret|exact I]|].
       assert (arguments_correct : All (fun a =>
         direct_check_contract (Σ := Σ) Γ a.1 a.2)
-        (map (fun a => (direct_cast_view declarations valid_instance a, 
+        (map (fun a => (direct_cast_view declarations valid_instance a,
           direct_check_with declarations universes valid_instance
             (template_direct_infer_terms declarations universes valid_sort valid_instance guard) a (trans_local Γ)))
           (a :: args))).

@@ -34,12 +34,12 @@ Proof.
  pose proof (typing_rename (wfΣ := wfΣ) context_ok (capture_embedding_renaming _ _ dependencies) typed) as restored.
  now rw (capture_term_restore _ _ term_ok) (capture_term_restore _ _ type_ok) in restored.
 Qed.
-Theorem capture_conversion_restore mask Γ pb t u A :
+Theorem capture_conversion_restore mask Γ  t u A :
  capture_dependencies mask Γ -> wf_local Σ Γ ->
  on_free_vars (capture_selected mask) t -> on_free_vars (capture_selected mask) u ->
  on_free_vars (capture_selected mask) A ->
- cumulSpec0 typing Σ (capture_context mask Γ) pb (capture_term mask t) (capture_term mask u) (capture_term mask A) ->
- cumulSpec0 typing Σ Γ pb t u A.
+ convSpec0 typing Σ (capture_context mask Γ)  (capture_term mask t) (capture_term mask u) (capture_term mask A) ->
+ convSpec0 typing Σ Γ  t u A.
 Proof.
  intros dependencies context_ok left_ok right_ok type_ok compared.
  assert (renamed : renaming (shiftnP #|capture_context mask Γ| xpred0) Σ
@@ -49,7 +49,7 @@ Proof.
    intro i. rw /shiftnP /closedP /xpred0 /xpredT. destruct (i <? #|capture_context mask Γ|); cbn; auto. }
  assert (scoped : is_closed_context (capture_context mask Γ)).
  { rw -is_closed_ctx_closed. now apply capture_context_scoped. }
- pose proof (cumulSpec0_rename (wfΣ := wfΣ) renamed scoped compared) as restored.
+ pose proof (convSpec0_rename (wfΣ := wfΣ) renamed scoped compared) as restored.
  now rw (capture_term_restore _ _ left_ok) (capture_term_restore _ _ right_ok)
    (capture_term_restore _ _ type_ok) in restored.
 Qed.
@@ -76,17 +76,17 @@ Proof.
  cbn [rename]. eapply type_Rel with (decl := map_decl (capture_term (skipn (S i) mask)) d); [exact context_ok|].
  exact (capture_context_lookup mask Γ i d (capture_dependencies_length _ _ dependencies) selected found).
 Qed.
-Theorem capture_local_unfolding mask Γ i d body pb :
+Theorem capture_local_unfolding mask Γ i d body  :
  capture_dependencies mask Γ -> capture_selected mask i -> nth_error Γ i = Some d -> d.(decl_body) = Some body ->
  wf_local Σ (capture_context mask Γ) ->
- cumulSpec0 typing Σ (capture_context mask Γ) pb
+ convSpec0 typing Σ (capture_context mask Γ)
    (capture_term mask (tRel i)) (capture_term mask (lift0 (S i) body))
    (capture_term mask (lift0 (S i) d.(decl_type))).
 Proof.
  intros dependencies selected found defined context_ok.
  unfold capture_term. rw !(lift0_rename _ _) !(rename_compose _ _ _).
  rw !(capture_lifted_term _ _ _ selected) -!(lift0_rename _ _).
- cbn [rename]. eapply cumul_rel with (decl := map_decl (capture_term (skipn (S i) mask)) d); [exact context_ok| |].
+ cbn [rename]. eapply conv_rel with (decl := map_decl (capture_term (skipn (S i) mask)) d); [exact context_ok| |].
  - exact (capture_context_lookup mask Γ i d (capture_dependencies_length _ _ dependencies) selected found).
  - cbn. now rw defined.
 Qed.

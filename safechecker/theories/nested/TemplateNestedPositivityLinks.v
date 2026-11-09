@@ -177,10 +177,10 @@ End Links.
 
 (** The completeness condition of the production instance. *)
 Definition nested_fixfree_condition {cf:checker_flags} {gc:GuardChecker} : nested_positivity_condition :=
- fun Σ declarations kn md i cd => nested_cfixfree_constructor (cumulSpec0 typing) Σ kn md declarations i [] cd.(cstr_type).
+ fun Σ declarations kn md i cd => nested_cfixfree_constructor (convSpec0 typing) Σ kn md declarations i [] cd.(cstr_type).
 
 Lemma nested_block_fixfree_condition {cf:checker_flags} {gc:GuardChecker} Σ kn md declarations :
- nested_block_fixfree (cumulSpec0 typing) Σ kn md declarations ->
+ nested_block_fixfree (convSpec0 typing) Σ kn md declarations ->
  nested_block_condition nested_fixfree_condition Σ kn md declarations.
 Proof. exact (fun fixfree => fixfree). Qed.
 

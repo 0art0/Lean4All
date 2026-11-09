@@ -77,7 +77,7 @@ Lemma record_walk_complete bound
  ctx_inst (typing Σ) Γ (pre ++ ys) (subst_telescope σ' 0 Ξ) ->
  All (fun x => ∑ A nA s m, C.deep_normal Σ Γ x m A nA s × nf_core_size m < bound) xs ->
  exists answer, exec (Untyped.all_conv (trans_local Γ) (map trans xs) (map trans ys)) (Some answer) /\
-   (∥ cumul_ctx_inst (typed_cumul (Σ := Σ)) Γ (pre ++ xs) (pre ++ ys) (subst_telescope σ 0 Ξ) ∥ -> answer = true).
+   (∥ conv_ctx_inst (typed_conv (Σ := Σ)) Γ (pre ++ xs) (pre ++ ys) (subst_telescope σ 0 Ξ) ∥ -> answer = true).
 Proof.
  induction Ξ as [|[na [b|] T sd] Ξ ihΞ]; intros Δ σ σ' pre xs ys hw hsub typed typed' certs.
  - cbn in typed, typed'. inversion typed; inversion typed'.
@@ -93,11 +93,11 @@ Proof.
    pose proof (hb := unlift_TermTyp (All_local_env_tip hwhead).2).
    pose proof (hT := unlift_TypUniv (All_local_env_tip hwhead).2).
    pose proof (hwbase := (All_local_env_app_inv hwΔ).1).
-   pose proof (bodies := typing_subst_congr_list2 hwbase hwΔ (cumul_ctx_pb_refl hwΔ) hsub hb).
-   pose proof (types := typing_subst_congr_list2 hwbase hwΔ (cumul_ctx_pb_refl hwΔ) hsub hT).
+   pose proof (bodies := typing_subst_congr_list2 hwbase hwΔ (conv_ctx_refl hwΔ) hsub hb).
+   pose proof (types := typing_subst_congr_list2 hwbase hwΔ (conv_ctx_refl hwΔ) hsub hT).
    cbn [subst0 subst] in types.
-   destruct (cumul_typing wfΣ _ _ _ _ _ bodies) as [leftBody rightBody].
-   destruct (cumul_typing wfΣ _ _ _ _ _ types) as [_ rightType].
+   destruct (conv_typing wfΣ _  _ _ _ bodies) as [leftBody rightBody].
+   destruct (conv_typing wfΣ _  _ _ _ types) as [_ rightType].
    assert (extended : conv_subslet2 (Σ := Σ) Γ (subst0 σ b :: σ) (subst0 σ' b :: σ')
      (Δ ,, vdef na sd b T) (Δ ,, vdef na sd b T)).
    { econstructor; [exact hsub|exact leftBody|exact (type_Conv _ _ _ _ _ _ rightBody rightType types)|exact bodies]. }
@@ -114,9 +114,9 @@ Proof.
    pose proof (hwΔ := (All_local_env_tip hwhead).1).
    pose proof (hT := unlift_TypUniv (All_local_env_tip hwhead).2).
    pose proof (hwbase := (All_local_env_app_inv hwΔ).1).
-   pose proof (types := typing_subst_congr_list2 hwbase hwΔ (cumul_ctx_pb_refl hwΔ) hsub hT).
+   pose proof (types := typing_subst_congr_list2 hwbase hwΔ (conv_ctx_refl hwΔ) hsub hT).
    cbn [subst0 subst] in types.
-   destruct (cumul_typing wfΣ _ _ _ _ _ types) as [leftType rightType].
+   destruct (conv_typing wfΣ _  _ _ _ types) as [leftType rightType].
    destruct pre as [|p pre].
    + (* A compared pair. *)
      destruct xs as [|x xs]; [inversion typed|]. destruct ys as [|y ys]; [inversion typed'|].
@@ -136,7 +136,7 @@ Proof.
      * destruct (TemplateConversionVerdicts.TemplateConversionErasureCoherence.template_erased_join_conversion
          wfΣ hInj hHeads hNorm hComparison (sound eq_refl) typedA ty chA) as [convA].
        pose proof (convT := conversion_retype wfΣ convA tx).
-       pose proof (retyped := type_Conv _ _ _ _ _ _ ty leftType (cumul_Sym typing Σ _ Conv _ _ _ types)).
+       pose proof (retyped := type_Conv _ _ _ _ _ _ ty leftType (conv_Sym typing Σ _  _ _ _ types)).
        assert (extended : conv_subslet2 (Σ := Σ) Γ (x :: σ) (y :: σ') (Δ ,, vass na sd T) (Δ ,, vass na sd T))
          by (econstructor; [exact hsub|exact tx|exact ty|exact convT]).
        destruct (ihΞ (Δ ,, vass na sd T) _ _ [] xs ys hw extended ltac:(eassumption) ltac:(eassumption) certs)
@@ -152,8 +152,8 @@ Proof.
        intros [walk]. cbn [map_decl decl_body decl_type decl_name decl_sort] in walk.
        depelim walk.
        match goal with
-         | h : typed_cumul _ _ _ _ |- _ => destruct h as [convT _]
-         | h : (cumulSpec0 _ _ _ _ _ _ _ × _) |- _ => destruct h as [convT _] end.
+         | h : typed_conv _ _ _ _ |- _ => destruct h as [convT _]
+         | h : (convSpec0 _ _ _  _ _ _ × _) |- _ => destruct h as [convT _] end.
        discriminate (complete' (inl (conversion_join wfΣ convT))).
    + (* An identical pair, skipped. *)
      cbn [app] in typed, typed'. inversion typed; subst. inversion typed'; subst.
@@ -162,7 +162,7 @@ Proof.
      repeat match goal with h : ctx_inst _ _ _ (subst_telescope [_] 0 (subst_telescope _ 1 Ξ)) |- _ =>
        rewrite telescope_cons_subst in h end.
      assert (extended : conv_subslet2 (Σ := Σ) Γ (p :: σ) (p :: σ') (Δ ,, vass na sd T) (Δ ,, vass na sd T))
-       by (econstructor; [exact hsub|exact tp|exact tp'|exact (cumul_Refl typing Σ _ Conv _ _ tp)]).
+       by (econstructor; [exact hsub|exact tp|exact tp'|exact (conv_Refl typing Σ _  _ _ tp)]).
      destruct (ihΞ (Δ ,, vass na sd T) _ _ pre xs ys hw extended ltac:(eassumption) ltac:(eassumption) certs)
        as [answer [graph complete]].
      exists answer. split; [exact graph|].
@@ -194,7 +194,7 @@ Ltac refute_non_record declared heta :=
     operand's fresh certificate at the inductive is a record node whose
     argument certificates bound the projections' forms. *)
 Lemma record_complete (i : head_input (Σ := Σ) (declarations := declarations)) ind inst args mdecl idecl rmd rid count npars instance
- (convI : cumulSpec0 typing Σ i.(hi_Γ) Conv i.(hi_A) (tInd ind inst args) (tSort i.(hi_s)))
+ (convI : convSpec0 typing Σ i.(hi_Γ)  i.(hi_A) (tInd ind inst args) (tSort i.(hi_s)))
  (sortedI : typing Σ i.(hi_Γ) (tInd ind inst args) (tSort i.(hi_s)))
  (declared : declared_inductive Σ ind mdecl idecl) (heta : eta_record idecl = true)
  (block : trans_minductive_body ind.(inductive_mind) mdecl = Some rmd)
@@ -212,9 +212,9 @@ Proof.
    - exact (PCUICChainCollapse.chain_retype wfΣ (PCUICConversionChain.chain_trans (PCUICConversionChain.chain_sym ch)
        (PCUICConversionChain.chain_cons (_; convI) (PCUICConversionChain.chain_nil _ _ _))) right).
    - exfalso. subst A A2.
-     destruct (type_ctor_inj_ind_left hInj Γ Conv ind inst args (tSort s0) s s s
+     destruct (type_ctor_inj_ind_left hInj Γ  ind inst args (tSort s0) s s s
        ltac:(apply C.dn_whnf_ind) ltac:(apply C.dn_whnf_sort) sortedI sorted
-       (cumul_Sym _ _ _ _ _ _ _ convI)) as (? & ? & ? & ? & shape & _).
+       (conv_Sym _ _ _  _ _ _ convI)) as (? & ? & ? & ? & shape & _).
      discriminate shape. }
  (* The reduced left operand, normalised at the inductive. *)
  destruct (@C.deep_type_normalization_in cf gc Σ hNorm Γ t _ s leftI sortedI) as [nI [n2 certF]].
@@ -270,7 +270,7 @@ Qed.
 Record untyped_neutral_case_obligations := {
  neutral_case : forall (i : head_input (Σ := Σ) (declarations := declarations)) H,
    head_plain (trans i.(hi_t)) (trans i.(hi_u)) = true ->
-   cumulSpec0 typing Σ i.(hi_Γ) Conv i.(hi_A) H (tSort i.(hi_s)) ->
+   convSpec0 typing Σ i.(hi_Γ)  i.(hi_A) H (tSort i.(hi_s)) ->
    typing Σ i.(hi_Γ) H (tSort i.(hi_s)) -> C.whnf Σ i.(hi_Γ) H ->
    (forall na sA sB A B, H <> tProd na sA sB A B) ->
    (forall ind inst args mdecl idecl, PCUICChainCollapse.lift_core H = tInd ind inst args ->
@@ -294,7 +294,7 @@ Definition completeness_from_neutral (no : untyped_neutral_case_obligations) :
 Theorem untyped_complete_from_neutral (no : untyped_neutral_case_obligations) Γ t u A s
  (left : typing Σ Γ t A) (right : typing Σ Γ u A) (sorted : typing Σ Γ A (tSort s)) :
  exists answer, hasdef (untyped_conversion declarations universes (trans_local Γ) (trans t) (trans u)) (Some answer) /\
-   (answer = true <-> ∥ cumulSpec0 typing Σ Γ Conv t u A ∥).
+   (answer = true <-> ∥ convSpec0 typing Σ Γ  t u A ∥).
 Proof. exact (untyped_complete wfΣ hInj hHeads hNorm hComparison (completeness_from_neutral no) Γ t u A s left right sorted). Qed.
 
 End Record.

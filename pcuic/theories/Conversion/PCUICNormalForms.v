@@ -82,7 +82,7 @@ Proof. now apply prim_string_eqb_spec. Qed.
 
 (** Comparison of two normal types as types of the same elements: explicit
     lifts are erased at the top and in product domains and codomains, where
-    a lift on a product moves to (cumul_up_Prod, cumul_up_dom), and
+    a lift on a product moves to (conv_up_Prod, conv_up_dom), and
     intermediate domain and codomain sorts are compared by relevance only.  Each side carries the sort its current form is typed at: it starts
     at the given sort, becomes the lift's inner sort under [nfUp] and the
     codomain sort under [nfProd], and the two carried sorts are compared when
@@ -118,7 +118,7 @@ Fixpoint el_gen (eqf : normal_form -> normal_form -> bool)
 
 (** The branches and the irrelevant case tests of a match are typed at the
     sort of its predicate, so two matches whose returns differ by a lift
-    ([cumul_case_up]) compare their branch and test types with [el_gen] at
+    ([conv_case_up]) compare their branch and test types with [el_gen] at
     the two predicate sorts (TO_REVIEW note 37).  Contexts and bodies are
     compared with [eqf], and so are forms of any other shape. *)
 Fixpoint branches_el_gen (eqf : normal_form -> normal_form -> bool)
@@ -222,7 +222,7 @@ Fixpoint normal_form_eqb (phi : UnivConstraintSet.t) (x y : normal_form) : bool 
         && el_gen (normal_form_eqb phi) phi sb b sb' b' && normal_form_eqb phi t t'
   | nfCase i n r s u a ctx p bs c ts, nfCase i' n' r' s' u' a' ctx' p' bs' c' ts' =>
       (* The predicate sorts agree by relevance and the return, branch and
-         test types are compared up to lifts ([cumul_case_up], TO_REVIEW
+         test types are compared up to lifts ([conv_case_up], TO_REVIEW
          note 37). *)
       eqb i i' && eqb n n' && eqb r r'
         && eqb (relevance_of_sort s) (relevance_of_sort s')
@@ -238,7 +238,7 @@ Fixpoint normal_form_eqb (phi : UnivConstraintSet.t) (x y : normal_form) : bool 
   | nfCoFix i ds a, nfCoFix i' ds' a' =>
       eqb i i' && normal_form_eqb phi ds ds' && normal_form_eqb phi a a'
   | nfMfix r i s a b, nfMfix r' i' s' a' b' =>
-      (* Block types are compared up to lifts ([cumul_fix_up]). *)
+      (* Block types are compared up to lifts ([conv_fix_up]). *)
       eqb r r' && eqb i i' && eqb (relevance_of_sort s) (relevance_of_sort s')
         && el_gen (normal_form_eqb phi) phi s a s' a' && normal_form_eqb phi b b'
   | nfBranch ctx a t, nfBranch ctx' a' t' =>

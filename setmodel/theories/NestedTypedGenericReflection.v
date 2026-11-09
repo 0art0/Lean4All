@@ -177,7 +177,7 @@ Proof.
      pose proof(template_completed_environment_view wfΣ declarations translated) as view.
      pose proof(nested_template_environment_view_universes Σ container.(ind_universes) declarations view) as source_view.
      assert(interpreted:∥ All (fun cd => ∑ abstracted,
-       comparison_abstract_nested_constructor (cumulSpec0 typing) (Σ.1,container.(ind_universes)) (mkInd name 0) (mkInd marker 0) (abstract_ind_instance container) nrec
+       comparison_abstract_nested_constructor (convSpec0 typing) (Σ.1,container.(ind_universes)) (mkInd name 0) (mkInd marker 0) (abstract_ind_instance container) nrec
          (firstn nrec (to_extended_list (smash_context [] container.(ind_params))))
          (smash_context [] container.(ind_params)) (nested_constructor_source name container body cd) abstracted *
        typed_generic_positive_container Σ kn md ((mkInd marker 0,u)::heads) Γ (mkInd marker 0) u

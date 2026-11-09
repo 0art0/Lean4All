@@ -31,7 +31,7 @@ Proof.
   destruct tr as [_ [ht hc]].
   induction 1 as [X|X Y Z [s st] ch IH|X s s' Z h w l ch IH|X s s' Z h w l ch IH].
   - apply chain_nil.
-  - exact (chain_cons (s; hc _ _ _ _ _ st) IH).
+  - exact (chain_cons (s; hc _ _ _ _ st) IH).
   - exact (chain_raise (ht _ _ _ h) w l IH).
   - exact (chain_lower (ht _ _ _ h) w l IH).
 Qed.
@@ -82,8 +82,8 @@ Proof.
 Qed.
 
 (** The reduction part of a deep type certificate. *)
-Lemma deep_red_type_cumul {Γ A A0 S} : deep_red_type Σ Γ A A0 S ->
-  cumulSpec0 typing Σ Γ Conv A A0 (tSort S) × whnf Σ Γ A0.
+Lemma deep_red_type_conv {Γ A A0 S} : deep_red_type Σ Γ A A0 S ->
+  convSpec0 typing Σ Γ  A A0 (tSort S) × whnf Σ Γ A0.
 Proof.
   intro cert. unfold deep_red_type in cert. depelim cert. split; assumption.
 Qed.
@@ -120,7 +120,7 @@ Proof.
   intros h hw nu ch.
   pose proof (chain_lagree wfΣ hNorm hInj h hw ltac:(apply dn_whnf_sort) ch) as la.
   depelim la. cbn [lift_core] in c. rewrite (not_up_core nu) in c.
-  destruct (whnf_conv_sort wfΣ hInj hw (cumul_Sym _ _ _ _ _ _ _ c)) as [sx [-> _]].
+  destruct (whnf_conv_sort wfΣ hInj hw (conv_Sym _ _ _  _ _ _ c)) as [sx [-> _]].
   reflexivity.
 Qed.
 

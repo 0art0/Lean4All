@@ -128,7 +128,7 @@ Proof.
   destruct (deep_type_whnf_neutral_inv Γ A0 n S
     (structural_neutral_form_neutral n shape) hA0) as [sA [UA neLeft]].
   pose proof (normal_derivation_neutral_whne wfΣ neLeft) as neutralLeft.
-  pose proof (hInj Γ Conv A0 (lift_core B0) S (nf_core_sort S' m) r
+  pose proof (hInj Γ  A0 (lift_core B0) S (nf_core_sort S' m) r
     (dn_whnf_ne Σ Γ A0 neutralLeft) wC tA0 tC' conv) as typeAgreement.
   pose proof (type_agreement_neutral_right typeAgreement neutralLeft)
     as neutralRight.
@@ -256,7 +256,7 @@ Lemma neutral_case_empty_declarative_return_conversion
     (nfCase ci.(ci_ind) ci.(ci_npar) ci.(ci_relevance) p.(psort)
       (normal_instance p.(puinst)) np nctx nret nfNil nc nfNil) A s ->
   deep_neutral Σ Γ (tCase ci (predicate_with_return p r') c' []) m B s' ->
-  cumulSpec0 typing Σ Γ Conv (tCase ci p c [])
+  convSpec0 typing Σ Γ  (tCase ci p c [])
     (tCase ci (predicate_with_return p r') c' []) (tSort R) ->
   Chain Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p) p.(preturn) r'.
 Proof.
@@ -287,7 +287,7 @@ Theorem structural_branches_comparison
     {Γ ci md id p k ctors brs brs' typs n m} :
   All2i (fun i cd br => eq_context_upto_names br.(bcontext)
     (cstr_branch_context ci.(ci_ind) md cd)) k ctors brs ->
-  cumul_branches (fun Δ t v A => cumulSpec0 typing Σ Δ Conv t v A)
+  conv_branches (fun Δ t v A => convSpec0 typing Σ Δ  t v A)
     Γ p brs brs' typs ->
   structural_branch_forms n ->
   deep_branches Σ Γ ci md id p k ctors brs n ->

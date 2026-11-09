@@ -217,9 +217,9 @@ Qed.
 Lemma conversion_strengthening Γ Δ Ξ a b A s T :
   wf_local Σ (Γ ,,, Δ ,,, lift_context #|Δ| 0 Ξ) ->
   typing Σ (Γ ,,, Ξ) a A -> typing Σ (Γ ,,, Ξ) b A -> typing Σ (Γ ,,, Ξ) A (tSort s) ->
-  cumulSpec0 typing Σ (Γ ,,, Δ ,,, lift_context #|Δ| 0 Ξ) Conv
+  convSpec0 typing Σ (Γ ,,, Δ ,,, lift_context #|Δ| 0 Ξ)
     (lift #|Δ| #|Ξ| a) (lift #|Δ| #|Ξ| b) T ->
-  cumulSpec0 typing Σ (Γ ,,, Ξ) Conv a b A.
+  convSpec0 typing Σ (Γ ,,, Ξ)  a b A.
 Proof.
   intros wfExtended typeda typedb sorted lifted.
   destruct (hNorm.(C.deep_type_normalization_in) typeda sorted) as [nA [n certa]].
@@ -479,7 +479,7 @@ Lemma agree_spine_inv Γ : forall args bargs Z W,
   isApp Z = false -> isApp W = false ->
   declarative_neutral_agree Σ Γ (mkApps Z args) (mkApps W bargs) ->
   (#|args| = #|bargs|) × declarative_neutral_agree Σ Γ Z W ×
-  All2 (fun a b => ∑ A, cumulSpec0 typing Σ Γ Conv a.(aa_arg) b.(aa_arg) A) args bargs.
+  All2 (fun a b => ∑ A, convSpec0 typing Σ Γ  a.(aa_arg) b.(aa_arg) A) args bargs.
 Proof.
   intros args. induction args as [|a args IH] using rev_ind; intros bargs Z W nonappZ nonappW agree.
   - destruct bargs as [|b bargs] using rev_ind.
@@ -515,7 +515,7 @@ Proof.
     as [_ [terms _]].
   pose proof (agree := terms _ (Nat.lt_succ_diag_r _) _ _ _ _ _ _ _ _ _ _ _ _
     (normal_ctx_bridge_refl wfExtended) ra lifted
-    (cumul_Refl _ _ _ _ _ _ (C.deep_normal_soundness Σ _ _ _ _ _ _ lifted))).
+    (conv_Refl _ _ _  _ _ (C.deep_normal_soundness Σ _ _ _ _ _ _ lifted))).
   exists n, nA. split; [exact certa|].
   rewrite <- (nf_core_size_rename (lift_renaming #|Δ| 0) n). exact (normal_form_eqb_size _ _ _ agree).
 Qed.
@@ -523,8 +523,8 @@ Qed.
 (** Strengthening at the top of the context. *)
 Lemma conversion_strengthening0 Γ Δ a b A s T :
   wf_local Σ (Γ ,,, Δ) -> typing Σ Γ a A -> typing Σ Γ b A -> typing Σ Γ A (tSort s) ->
-  cumulSpec0 typing Σ (Γ ,,, Δ) Conv (lift0 #|Δ| a) (lift0 #|Δ| b) T ->
-  cumulSpec0 typing Σ Γ Conv a b A.
+  convSpec0 typing Σ (Γ ,,, Δ)  (lift0 #|Δ| a) (lift0 #|Δ| b) T ->
+  convSpec0 typing Σ Γ  a b A.
 Proof.
   intros wfExtended typeda typedb sorted lifted.
   exact (conversion_strengthening Γ Δ [] a b A s T wfExtended typeda typedb sorted lifted).
@@ -556,11 +556,11 @@ Lemma spine_walk bound (ih : forall child, task_size child < bound -> @task_prog
   typing Σ Γ (mkApps Z args) TZ -> typing Σ Γ (mkApps W bargs) TW ->
   All (spine_certificate (Γ ,,, Δ) bound) (map (map_annot_k (lift #|Δ|) 0) args) ->
   #|args| = #|bargs| ->
-  (∑ T, cumulSpec0 typing Σ Γ Conv Z W T) ->
+  (∑ T, convSpec0 typing Σ Γ  Z W T) ->
   exists answer,
     exec (Untyped.all_conv (trans_local Γ) (map (fun a => trans a.(aa_arg)) args)
       (map (fun a => trans a.(aa_arg)) bargs)) (Some answer) /\
-    (All2 (fun a b => ∑ A, cumulSpec0 typing Σ (Γ ,,, Δ) Conv (lift0 #|Δ| a.(aa_arg)) (lift0 #|Δ| b.(aa_arg)) A)
+    (All2 (fun a b => ∑ A, convSpec0 typing Σ (Γ ,,, Δ)  (lift0 #|Δ| a.(aa_arg)) (lift0 #|Δ| b.(aa_arg)) A)
       args bargs -> answer = true).
 Proof.
   intros args. induction args as [|a args IH]; intros bargs Z W TZ TW typedZ typedW certs len heads.
@@ -580,7 +580,7 @@ Proof.
     pose proof (sortedA' := conv_boundary_vass_typ hj').
     destruct heads as [T headsConv].
     pose proof (headsProd := conversion_retype wfΣ headsConv hZ).
-    destruct (cumul_typing wfΣ _ _ _ _ _ headsProd) as [_ hW'].
+    destruct (conv_typing wfΣ _  _ _ _ headsProd) as [_ hW'].
     destruct (annotated_typing_boundary (wfΣ := wfΣ) hZ) as [r sortedProd].
     destruct (annotated_typing_boundary (wfΣ := wfΣ) hW) as [r' sortedProd'].
     pose proof (products := PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _ hW' hW).
@@ -604,7 +604,7 @@ Proof.
       * cbn [map Untyped.all_conv]. unfold Untyped.and_then.
         exact (graph_bind _ _ _ _ (exec_conv _ _ _ _ graphC) (returns_ret _)).
       * intro agree. depelim agree.
-        match goal with h : ∑ _, cumulSpec0 _ _ _ _ _ _ _ |- _ => destruct h as [A1 convLifted] end.
+        match goal with h : ∑ _, convSpec0 _ _ _  _ _ _ |- _ => destruct h as [A1 convLifted] end.
         pose proof (hbA := PCUICChainCollapse.chain_retype wfΣ (PCUICConversionChain.chain_sym domains) hb).
         pose proof (unlifted := conversion_strengthening0 _ _ _ _ _ _ _ wfExtended ha hbA sortedA convLifted).
         exact (completeC (inl (conversion_join wfΣ unlifted))).
@@ -718,7 +718,7 @@ Lemma agree_spine_lifted Γ Δ Z args W bargs extra :
   declarative_neutral_agree Σ (Γ ,,, Δ) (mkApps (lift0 #|Δ| (mkApps Z args)) extra)
     (mkApps (lift0 #|Δ| (mkApps W bargs)) extra) ->
   (#|args| = #|bargs|) × declarative_neutral_agree Σ (Γ ,,, Δ) (lift0 #|Δ| Z) (lift0 #|Δ| W) ×
-  All2 (fun a b => ∑ A, cumulSpec0 typing Σ (Γ ,,, Δ) Conv (lift0 #|Δ| a.(aa_arg)) (lift0 #|Δ| b.(aa_arg)) A) args bargs.
+  All2 (fun a b => ∑ A, convSpec0 typing Σ (Γ ,,, Δ)  (lift0 #|Δ| a.(aa_arg)) (lift0 #|Δ| b.(aa_arg)) A) args bargs.
 Proof.
   intros nonappZ nonappW agree. rewrite !lift_mkApps, <- !mkApps_app in agree.
   destruct (agree_spine_inv _ _ _ _ _ ltac:(rewrite isApp_lift; exact nonappZ)
@@ -853,7 +853,7 @@ Proof.
   assert (normalW : C.whnf Σ Γ W) by (apply (whnf_spine_head _ _ bargs); rewrite splitY; exact normalY).
   assert (agreeInv : declarative_neutral_agree Σ (Γ ,,, Δ) (mkApps (lift0 #|Δ| X) extra) (mkApps (lift0 #|Δ| Y) extra) ->
     (#|a :: args| = #|bargs|) × declarative_neutral_agree Σ (Γ ,,, Δ) (lift0 #|Δ| Z) (lift0 #|Δ| W) ×
-    All2 (fun a b => ∑ A, cumulSpec0 typing Σ (Γ ,,, Δ) Conv (lift0 #|Δ| a.(aa_arg)) (lift0 #|Δ| b.(aa_arg)) A) (a :: args) bargs).
+    All2 (fun a b => ∑ A, convSpec0 typing Σ (Γ ,,, Δ)  (lift0 #|Δ| a.(aa_arg)) (lift0 #|Δ| b.(aa_arg)) A) (a :: args) bargs).
   { intro agree. rewrite <- splitY in agree. exact (agree_spine_lifted _ _ _ _ _ _ extra nonappZ nonappW agree). }
   assert (typedX' : typing Σ Γ (mkApps Z (a :: args)) TX) by exact typedX.
   clearbody X.
@@ -1242,14 +1242,14 @@ Inductive descent_bottom Γ t u A (bound : nat) (viaProduct : Prop) : Type :=
     nf_core_size (nfCoFix idx nds nargs) <= bound ->
     C.whnf Σ (Γ ,,, Δ) (mkApps (lift0 #|Δ| u) extra) ->
     typing Σ (Γ ,,, Δ) (mkApps (lift0 #|Δ| u) extra) T ->
-    (∥ cumulSpec0 typing Σ Γ Conv t u A ∥ ->
-      ∥ cumulSpec0 typing Σ (Γ ,,, Δ) Conv (mkApps (lift0 #|Δ| t) extra) (mkApps (lift0 #|Δ| u) extra) T ∥) ->
+    (∥ convSpec0 typing Σ Γ  t u A ∥ ->
+      ∥ convSpec0 typing Σ (Γ ,,, Δ)  (mkApps (lift0 #|Δ| t) extra) (mkApps (lift0 #|Δ| u) extra) T ∥) ->
     descent_bottom Γ t u A bound viaProduct
 | db_neutral Δ extra n T S :
     wf_local Σ (Γ ,,, Δ) ->
     C.deep_neutral Σ (Γ ,,, Δ) (mkApps (lift0 #|Δ| t) extra) n T S ->
     nf_core_size n <= bound ->
-    (∥ cumulSpec0 typing Σ Γ Conv t u A ∥ ->
+    (∥ convSpec0 typing Σ Γ  t u A ∥ ->
       ∥ declarative_neutral_agree Σ (Γ ,,, Δ) (mkApps (lift0 #|Δ| t) extra) (mkApps (lift0 #|Δ| u) extra) ∥) ->
     descent_bottom Γ t u A bound viaProduct
 | db_record Δ extra ind ui params mdecl idecl cdecl :
@@ -1281,14 +1281,14 @@ Lemma eta_descent bound Γ t u A (viaProduct : Prop) k :
   C.whnf Σ (Γ ,,, Δ) (mkApps (lift0 #|Δ| u) extra) ->
   isLambda (mkApps (lift0 #|Δ| u) extra) = false ->
   typing Σ (Γ ,,, Δ) (mkApps (lift0 #|Δ| u) extra) T +
-    (∑ s0, cumulSpec0 typing Σ (Γ ,,, Δ) Conv T (tSort s0) (tSort s)) ->
+    (∑ s0, convSpec0 typing Σ (Γ ,,, Δ)  T (tSort s0) (tSort s)) ->
   (Δ = [] -> C.whnf Σ (Γ ,,, Δ) T ×
     (forall ind ui params mdecl idecl, PCUICChainCollapse.lift_core T = tInd ind ui params ->
       declared_inductive Σ ind mdecl idecl -> eta_record idecl = false) ×
     (forall na sA sB A0 B, T <> tProd na sA sB A0 B)) ->
   (Δ <> [] -> viaProduct) ->
-  (∥ cumulSpec0 typing Σ Γ Conv t u A ∥ ->
-    ∥ cumulSpec0 typing Σ (Γ ,,, Δ) Conv (mkApps (lift0 #|Δ| t) extra) (mkApps (lift0 #|Δ| u) extra) T ∥) ->
+  (∥ convSpec0 typing Σ Γ  t u A ∥ ->
+    ∥ convSpec0 typing Σ (Γ ,,, Δ)  (mkApps (lift0 #|Δ| t) extra) (mkApps (lift0 #|Δ| u) extra) T ∥) ->
   descent_bottom Γ t u A bound viaProduct.
 Proof.
   induction k as [|k IHk]; intros n lt Δ extra T nT s relevantS wfExtended opaqueX cert small normalY nonlambdaY typedY top viaOK transfer;
@@ -1311,7 +1311,7 @@ Proof.
   match goal with h : Sort.is_sprop _ = false |- _ => rename h into relevant end.
   (* The type reduces to [T']; the operand is already in weak-head normal form. *)
   depelim redT.
-  match goal with h : cumulSpec0 _ _ _ _ T _ _ |- _ => rename h into convT end.
+  match goal with h : convSpec0 _ _ _  T _ _ |- _ => rename h into convT end.
   match goal with h : C.certified_derivation _ (C.nj_whnf _ _) |- _ => rename h into normalT' end.
   depelim redX.
   match goal with h : C.certified_derivation _ (C.nj_red _ _ ?x) |- _ =>
@@ -1319,12 +1319,12 @@ Proof.
   match goal with h : typing _ _ _ (tSort s) |- _ => rename h into sortedT' end.
   match goal with h : typing _ _ X _ |- _ => rename h into typedX end.
   (* Retype the right operand at the reduct. *)
-  match type of convT with cumulSpec0 _ _ _ _ _ ?T' _ =>
-    assert (typedY' : typing Σ (Γ ,,, Δ) Y T' + (∑ s0, cumulSpec0 typing Σ (Γ ,,, Δ) Conv T' (tSort s0) (tSort s))) end.
+  match type of convT with convSpec0 _ _ _  _ ?T' _ =>
+    assert (typedY' : typing Σ (Γ ,,, Δ) Y T' + (∑ s0, convSpec0 typing Σ (Γ ,,, Δ)  T' (tSort s0) (tSort s))) end.
   { destruct typedY as [typedY|[s0 convS]].
     - left. exact (type_Conv _ _ _ _ _ _ typedY sortedT' convT).
-    - right. exists s0. eapply cumul_Trans; [exact (wf_local_closed_context (wfΣ := wfΣ) wfExtended)|
-        exact (cumul_Sym _ _ _ _ _ _ _ convT)|exact convS]. }
+    - right. exists s0. eapply conv_Trans; [exact (wf_local_closed_context (wfΣ := wfΣ) wfExtended)|
+        exact (conv_Sym _ _ _  _ _ _ convT)|exact convS]. }
   pose proof (node' := node).
   depelim node; try subst X; try subst Y.
   (* Shapes a neutral or a cofixpoint spine cannot take. *)
@@ -1338,7 +1338,7 @@ Proof.
     match goal with h : C.certified_derivation _ (C.nj_normal (_ ,, vass _ _ _) _ _ _ _ _) |- _ => rename h into body end.
     match goal with h : normal_sort_eqb _ _ _ = true |- _ => rename h into sorts end.
     destruct typedY' as [typedY'|[s0 convS]].
-    2:{ exfalso. destruct (cumul_typing wfΣ _ _ _ _ _ convS) as [_ sortedS].
+    2:{ exfalso. destruct (conv_typing wfΣ _  _ _ _ convS) as [_ sortedS].
         exact (sorted_not_at_product wfΣ hInj hNorm _ _ s0 na sA sB A0 B _
           (type_Conv _ _ _ _ _ _ typedX sortedS convS) typedX product). }
     assert (nonempty : Δ <> []).
@@ -1367,7 +1367,7 @@ Proof.
       * reflexivity.
     + rewrite <- eta_spine. reflexivity.
     + left. rewrite <- eta_spine.
-      exact (cumul_typing wfΣ _ _ _ _ _ (eta_body_conversion wfΣ hInj hNorm _ na sA sB A0 B _ _ product typedY')).1.
+      exact (conv_typing wfΣ _  _ _ _ (eta_body_conversion wfΣ hInj hNorm _ na sA sB A0 B _ _ product typedY')).1.
     + intro e. discriminate e.
     + intro converted. destruct (transfer converted) as [convX].
       destruct (eta_fun_conversion_inverse (sq wfΣ) (sq product) (sq typedX) (sq typedY')
@@ -1398,7 +1398,7 @@ Proof.
   - (* The cofixpoint bottom. *)
     destruct opaqueX as [neutralX|cof]; [exfalso; exact (whne_not_mkApps_cofix _ _ _ _ neutralX)|].
     destruct typedY' as [typedY'|[s0 convS]].
-    2:{ exfalso. destruct (cumul_typing wfΣ _ _ _ _ _ convS) as [_ sortedS].
+    2:{ exfalso. destruct (conv_typing wfΣ _  _ _ _ convS) as [_ sortedS].
         exact (sorted_not_at_ind wfΣ hInj hNorm _ _ s0 _ _ _ (type_Conv _ _ _ _ _ _ typedX sortedS convS) typedX). }
     rewrite eX in node', typedX.
     refine (db_cofix _ _ _ _ _ _ Δ extra _ _ _ _ _ _ wfExtended relevant cof node' (_; _; _; eq_refl) small normalY typedY' _).
@@ -1415,7 +1415,7 @@ Proof.
     pose proof (shape := normal_derivation_neutral_nf Σ _ neutralCert). cbn in shape.
     pose proof (positive := comparison_neutral_whnf_positive wfΣ shape relevant node').
     (* The right operand's certificate carries the same, neutral, form. *)
-    destruct (cumul_typing wfΣ _ _ _ _ _ convX') as [_ typedY''].
+    destruct (conv_typing wfΣ _  _ _ _ convX') as [_ typedY''].
     destruct (@C.deep_type_normalization_in cf gc Σ hNorm _ _ _ s typedY'' sortedT') as [nY [m certY]].
     pose proof (happ := joint_steps_certified_neutral_app wfΣ hNorm hInj hComparison).
     pose proof (same := comparison_complete_observe wfΣ hNorm hInj happ convT convX whole certY).
@@ -1464,7 +1464,7 @@ Proof.
     + (* The cofixpoint bottom, at the inductive type below the lift. *)
       destruct opaqueX as [neutralX|cof]; [exfalso; exact (whne_not_mkApps_cofix _ _ _ _ neutralX)|].
       destruct typedY' as [typedY'|[s1 convS]].
-      2:{ exfalso. destruct (cumul_typing wfΣ _ _ _ _ _ convS) as [_ sortedS].
+      2:{ exfalso. destruct (conv_typing wfΣ _  _ _ _ convS) as [_ sortedS].
           exact (sorted_not_at_ind wfΣ hInj hNorm _ _ s1 _ _ _ (type_Conv _ _ _ _ _ _ typedX sortedS convS) typedX0). }
       pose proof (typedY0 := type_Lower _ _ _ _ _ _ typedY' sortedA0 wA0 lA0).
       rewrite eX in node2', typedX0.
@@ -1481,7 +1481,7 @@ Proof.
       pose proof (convX' := conversion_retype wfΣ convX typedX).
       pose proof (shape := normal_derivation_neutral_nf Σ _ neutralCert). cbn in shape.
       pose proof (positive := comparison_neutral_whnf_positive wfΣ shape relevant node').
-      destruct (cumul_typing wfΣ _ _ _ _ _ convX') as [_ typedY''].
+      destruct (conv_typing wfΣ _  _ _ _ convX') as [_ typedY''].
       destruct (@C.deep_type_normalization_in cf gc Σ hNorm _ _ _ s typedY'' sortedT') as [nY [m certY]].
       pose proof (happ := joint_steps_certified_neutral_app wfΣ hNorm hInj hComparison).
       pose proof (same := comparison_complete_observe wfΣ hNorm hInj happ convT convX whole certY).
@@ -1516,7 +1516,7 @@ Qed.
     weak-head normal form of the left operand's type. *)
 Definition neutral_case_goal (i : head_input (Σ := Σ) (declarations := declarations)) H : Prop :=
   head_plain (trans i.(hi_t)) (trans i.(hi_u)) = true ->
-  cumulSpec0 typing Σ i.(hi_Γ) Conv i.(hi_A) H (tSort i.(hi_s)) ->
+  convSpec0 typing Σ i.(hi_Γ)  i.(hi_A) H (tSort i.(hi_s)) ->
   typing Σ i.(hi_Γ) H (tSort i.(hi_s)) -> C.whnf Σ i.(hi_Γ) H ->
   (forall na sA sB A B, H <> tProd na sA sB A B) ->
   (forall ind inst args mdecl idecl, PCUICChainCollapse.lift_core H = tInd ind inst args ->
@@ -1558,18 +1558,18 @@ Proof.
     (comparison_complete_observe wfΣ hNorm hInj happ convH red cert0 certF)).
   (* The right operand is typed at [H], unless both operands are types. *)
   assert (typedY : typing Σ (i.(hi_Γ) ,,, []) (mkApps (lift0 #|@nil context_decl| i.(hi_u)) []) H +
-    (∑ s0, cumulSpec0 typing Σ (i.(hi_Γ) ,,, []) Conv H (tSort s0) (tSort i.(hi_s)))).
+    (∑ s0, convSpec0 typing Σ (i.(hi_Γ) ,,, [])  H (tSort s0) (tSort i.(hi_s)))).
   { destruct comparable as [ch|[s0 [s0' [eA eA2]]]].
     - left. apply (cast_top (fun x => typing Σ (i.(hi_Γ) ,,, []) x H)).
       exact (PCUICChainCollapse.chain_retype wfΣ (PCUICConversionChain.chain_trans (PCUICConversionChain.chain_sym ch)
         (PCUICConversionChain.chain_cons (_; convH) (PCUICConversionChain.chain_nil _ _ _))) right).
-    - right. exists s0. rewrite eA in convH. exact (cumul_Sym _ _ _ _ _ _ _ convH). }
-  assert (transfer0 : ∥ cumulSpec0 typing Σ i.(hi_Γ) Conv i.(hi_t) i.(hi_u) i.(hi_A) ∥ ->
-    ∥ cumulSpec0 typing Σ (i.(hi_Γ) ,,, []) Conv (mkApps (lift0 #|@nil context_decl| i.(hi_t)) [])
+    - right. exists s0. rewrite eA in convH. exact (conv_Sym _ _ _  _ _ _ convH). }
+  assert (transfer0 : ∥ convSpec0 typing Σ i.(hi_Γ)  i.(hi_t) i.(hi_u) i.(hi_A) ∥ ->
+    ∥ convSpec0 typing Σ (i.(hi_Γ) ,,, [])  (mkApps (lift0 #|@nil context_decl| i.(hi_t)) [])
         (mkApps (lift0 #|@nil context_decl| i.(hi_u)) []) H ∥).
   { intros [converted]. apply sq.
-    apply (cast_top (fun x => cumulSpec0 typing Σ (i.(hi_Γ) ,,, []) Conv x (mkApps (lift0 #|@nil context_decl| i.(hi_u)) []) H)).
-    apply (cast_top (fun y => cumulSpec0 typing Σ (i.(hi_Γ) ,,, []) Conv i.(hi_t) y H)).
+    apply (cast_top (fun x => convSpec0 typing Σ (i.(hi_Γ) ,,, [])  x (mkApps (lift0 #|@nil context_decl| i.(hi_u)) []) H)).
+    apply (cast_top (fun y => convSpec0 typing Σ (i.(hi_Γ) ,,, [])  i.(hi_t) y H)).
     exact (conversion_retype wfΣ converted leftH). }
   destruct (eta_descent (nf_core_size i.(hi_n)) _ _ _ i.(hi_A) False (S (nf_core_size m)) m (Nat.lt_succ_diag_r _) [] [] H nH _ sprop
     (typing_wf_local left)
@@ -1600,7 +1600,7 @@ Theorem untyped_complete_from_obligations (shapes : untyped_neutral_shape_obliga
   (tops : untyped_neutral_top_obligations) Γ t u A s
   (left : typing Σ Γ t A) (right : typing Σ Γ u A) (sorted : typing Σ Γ A (tSort s)) :
   exists answer, hasdef (untyped_conversion declarations universes (trans_local Γ) (trans t) (trans u)) (Some answer) /\
-    (answer = true <-> ∥ cumulSpec0 typing Σ Γ Conv t u A ∥).
+    (answer = true <-> ∥ convSpec0 typing Σ Γ  t u A ∥).
 Proof.
   exact (untyped_complete_from_neutral wfΣ hInj hHeads hNorm hComparison translated
     (neutral_obligations_from shapes tops) Γ t u A s left right sorted).

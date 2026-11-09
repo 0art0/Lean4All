@@ -37,7 +37,7 @@ Lemma predicate_context_conversion_from_spines {cf : checker_flags} {gc : GuardC
     (cache : eq_context_upto_names p.(pcontext) (ind_predicate_context ci.(ci_ind) md id))
     (cache' : eq_context_upto_names p'.(pcontext) (ind_predicate_context ci.(ci_ind) md id))
     (instances : cmp_universe_instance (compare_universe Σ Conv) p.(puinst) p'.(puinst))
-    (arguments : cumul_ctx_inst (typed_cumul (Σ := Σ)) Γ
+    (arguments : conv_ctx_inst (typed_conv (Σ := Σ)) Γ
       (p.(pparams) ++ p.(pindices)) (p'.(pparams) ++ p'.(pindices))
       (List.rev (ind_telescope md id p.(puinst)))) :
   conv_ctx Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p)
@@ -52,13 +52,13 @@ Proof.
     symmetry. exact (proj1 pred'). }
   destruct (alpha_case_params_conv_subslet (wfΣ := wfΣ) hwΓ declared cu cu' instances
     count count' arguments) as [sp [sp' [sub [sub' compared]]]].
-  pose proof (parts := cumul_ctx_inst_All2 arguments).
+  pose proof (parts := conv_ctx_inst_All2 arguments).
   pose proof (prefix := All2_firstn _ _ _ _ _ #|p.(pparams)| parts).
   rw (firstn_app_left _ _ _ eq_refl) in prefix.
   assert (same_count : #|p.(pparams)| = #|p'.(pparams)|) by lia.
   rw same_count (firstn_app_left _ _ _ eq_refl) in prefix.
   assert (parameters : All2 (fun a a' => ∑ A, typing Σ Γ a A *
-      cumulSpec0 typing Σ Γ Conv a a' A) p.(pparams) p'.(pparams)).
+      convSpec0 typing Σ Γ  a a' A) p.(pparams) p'.(pparams)).
   { eapply All2_impl; [exact prefix|]. intros a a' [A [conv [ha ha']]].
     exists A. exact (ha, conv). }
   rw (case_predicate_context_eq cache) (case_predicate_context_eq cache') in hw, hw' |- *.
@@ -81,7 +81,7 @@ Lemma reconstructed_branch_context_conversion {Γ ind k md id cd p p' br br'}
       (List.rev (subst_instance p.(puinst) md.(ind_params))))
     (parameters' : ctx_inst (typing Σ) Γ p'.(pparams)
       (List.rev (subst_instance p'.(puinst) md.(ind_params))))
-    (arguments : cumul_ctx_inst (typed_cumul (Σ := Σ)) Γ
+    (arguments : conv_ctx_inst (typed_conv (Σ := Σ)) Γ
       (p.(pparams) ++ p.(pindices)) (p'.(pparams) ++ p'.(pindices))
       (List.rev (ind_telescope md id p.(puinst))))
     (cache : eq_context_upto_names br.(bcontext) (cstr_branch_context ind md cd))

@@ -37,8 +37,8 @@ Local Definition wfΣ1 : wf Σ := wf_ext_wk_wf _ wfΣ.
 Local Existing Instance wfΣ1.
 
 (** The two motives.  Unlike renaming and instantiation, the conversion motive
-    needs no [is_closed_context Γ]: the only rule of [cumulSpec0] with an
-    openness premise is [cumul_Trans], which carries [is_closed_context Γ]
+    needs no [is_closed_context Γ]: the only rule of [convSpec0] with an
+    openness premise is [conv_Trans], which carries [is_closed_context Γ]
     itself, and [on_free_vars_ctx_subst_instance] turns it into the
     [is_closed_context Γ@[u]] the conclusion wants.  So openness never has to
     be threaded through this induction at all. *)
@@ -47,9 +47,9 @@ Definition su_typing_pred (Γ : context) (t A : term) : Type :=
   forall u univs, consistent_instance_ext (Σ.1, univs) Σ.2 u ->
     (Σ.1, univs) ;;; Γ@[u] |- t@[u] : A@[u].
 
-Definition su_cumul_pred (Γ : context) pb (t v A : term) : Type :=
+Definition su_conv_pred (Γ : context)  (t v A : term) : Type :=
   forall u univs, consistent_instance_ext (Σ.1, univs) Σ.2 u ->
-    @cumulSpec0 cf gc typing (Σ.1, univs) Γ@[u] pb t@[u] v@[u] A@[u].
+    @convSpec0 cf gc typing (Σ.1, univs) Γ@[u]  t@[u] v@[u] A@[u].
 
 Abbreviation su_conj :=
   (fun Γ' t T => ((Σ ;;; Γ' |- t : T) × su_typing_pred Γ' t T)%type) (only parsing).
@@ -137,13 +137,13 @@ Qed.
 
 (** The same walk, comparing two argument lists: this is what the congruences of
     a saturated node carry. *)
-Lemma cumul_ctx_inst_su {Γ args args' Ξ u univs} :
-  cumul_ctx_inst
-    (fun Δ => Prop_local_conj (conv (cumulSpec0 typing) Σ Δ)
-                (su_cumul_pred Δ Conv)) Γ args args' Ξ ->
+Lemma conv_ctx_inst_su {Γ args args' Ξ u univs} :
+  conv_ctx_inst
+    (fun Δ => Prop_local_conj (convSpec0 typing Σ Δ)
+                (su_conv_pred Δ )) Γ args args' Ξ ->
   consistent_instance_ext (Σ.1, univs) Σ.2 u ->
-  cumul_ctx_inst
-    (fun Δ t v A => @cumulSpec0 cf gc typing (Σ.1, univs) Δ Conv t v A) Γ@[u]
+  conv_ctx_inst
+    (fun Δ t v A => @convSpec0 cf gc typing (Σ.1, univs) Δ  t v A) Γ@[u]
     (List.map (subst_instance u) args) (List.map (subst_instance u) args') Ξ@[u].
 Proof using All.
   intros X cu.
@@ -232,11 +232,11 @@ Proof using All.
 Qed.
 
 (* ------------------------------------------------------------------------ *)
-(** ** The [cumul_iota_irrel] case, split off as its own lemma               *)
+(** ** The [conv_iota_irrel] case, split off as its own lemma               *)
 (* ------------------------------------------------------------------------ *)
 
-Lemma cumul_iota_irrel_subst_instance :
-  forall Γ pb ci mdecl idecl cdecl indices c p ps brs br s,
+Lemma conv_iota_irrel_subst_instance :
+  forall Γ  ci mdecl idecl cdecl indices c p ps brs br s,
     let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
     let ptm := case_motive predctx p in
     declared_inductive Σ ci.(ci_ind) mdecl idecl ->
@@ -261,19 +261,19 @@ Lemma cumul_iota_irrel_subst_instance :
     nth_error (idecl.(ind_ctors)) 0 = Some cdecl ->
     nth_error brs 0 = Some br ->
     let cbty := case_branch_type ci.(ci_ind) mdecl idecl p br ptm 0 cdecl in
-    @cumulSpec0 cf gc typing Σ (Γ ,,, cbty.1) Conv
+    @convSpec0 cf gc typing Σ (Γ ,,, cbty.1)
       (lift0 #|cbty.1| (case_type predctx p indices c)) cbty.2 (tSort s) ->
-    su_cumul_pred (Γ ,,, cbty.1) Conv
+    su_conv_pred (Γ ,,, cbty.1)
       (lift0 #|cbty.1| (case_type predctx p indices c)) cbty.2 (tSort s) ->
     let ci_br := mk_case_info ci.(ci_ind) ci.(ci_npar) Irrelevant in
     let get_proj x := List.rev (make_projections ci_br x p.(pparams) p.(pindices) p.(puinst)
                         p.(pcontext)
                         (cstr_branch_context ci.(ci_ind) mdecl cdecl) cbty.1
                         cbty.1) in
-    su_cumul_pred Γ pb (tCase ci p c brs) (iota_red 0 p (get_proj c) br)
+    su_conv_pred Γ  (tCase ci p c brs) (iota_red 0 p (get_proj c) br)
       (case_type predctx p indices c).
 Proof using All.
-  intros Γ pb ci mdecl idecl cdecl indices c p ps brs br s predctx ptm isdecl hindrel helim hfields
+  intros Γ  ci mdecl idecl cdecl indices c p ps brs br s predctx ptm isdecl hindrel helim hfields
     ht iht hirr hret ihret Hside Hbrty hres ihres hnthc hnthbr cbty hconv ihconv ci_br
     get_proj u univs cu.
   pose proof Hside as Hside0.
@@ -313,7 +313,7 @@ Proof using All.
     rw subst_instance_make_projections_ctx.
     rw ecbty //. }
   rw [(tCase ci p c brs)@[u]]/= egoal2 egoal3.
-  eapply cumul_iota_irrel.
+  eapply conv_iota_irrel.
   + exact isdecl.
   + exact hindrel.
   + exact helim.
@@ -354,7 +354,7 @@ Proof using Type.
   cbn. rw map_map_compose. now rw subst_instance_check_one_cofix.
 Qed.
 
-(** The fixpoint and cofixpoint cases of [typing_cumulSpec0_subst_instance]
+(** The fixpoint and cofixpoint cases of [typing_convSpec0_subst_instance]
     differ only in the rule, the guard lemma and the [wf_*fixpoint_ui] lemma,
     which are the arguments of these scripts. *)
 Ltac su_fix_types cu hty :=
@@ -385,8 +385,8 @@ Ltac su_fix_typing rule guard_su wf_su :=
     | exact (wf_su _ _ _ wffix) ]
   | reflexivity ].
 
-Ltac su_fix_cumul rule guard_su wf_su :=
-  intros Γ pb mfix mfix' idx decl hnth wfΓ g1 g2 hty1 hbod1 hty2 hbod2 wfc1 wfc2
+Ltac su_fix_conv rule guard_su wf_su :=
+  intros Γ  mfix mfix' idx decl hnth wfΓ g1 g2 hty1 hbod1 hty2 hbod2 wfc1 wfc2
     wf1 wf2 hmf u univs cu;
   cbn; change ((dtype decl)@[u])
     with (dtype (map_def_su (subst_instance u) (subst_instance u)
@@ -402,7 +402,7 @@ Ltac su_fix_cumul rule guard_su wf_su :=
   | su_fix_bodies cu hbod2
   | exact (wf_su _ _ _ wf1)
   | exact (wf_su _ _ _ wf2)
-  | unfold cumul_mfixpoint; apply All2_map;
+  | unfold conv_mfixpoint; apply All2_map;
     eapply All2_impl; [exact hmf|];
     (* a definition RECORDS the sort its type is compared at, so nothing is
        existentially quantified here any more *)
@@ -414,7 +414,7 @@ Ltac su_fix_cumul rule guard_su wf_su :=
       rw subst_instance_lift fix_context_length in h;
       rw fix_context_length length_map; exact h
     | exact hrarg | exact hname
-    | cbn; refine (compare_sort_subst_instance Conv _ _ u _ _ _ hsort);
+    | cbn; refine (eq_sort_subst_instance  _ _ u _ _ _ hsort);
       now eapply consistent_instance_valid_constraints
         with (Σ := Σ.1) (φ := Σ.2) ] ].
 
@@ -431,11 +431,11 @@ Proof.
   now rw !subst_instance_univ_super.
 Qed.
 
-Lemma typing_cumulSpec0_subst_instance :
+Lemma typing_convSpec0_subst_instance :
   (forall Γ t A, Σ ;;; Γ |- t : A -> su_typing_pred Γ t A)
-  × (forall Γ pb t u A, @cumulSpec0 cf gc typing Σ Γ pb t u A -> su_cumul_pred Γ pb t u A).
+  × (forall Γ  t u A, @convSpec0 cf gc typing Σ Γ  t u A -> su_conv_pred Γ  t u A).
 Proof using All.
-  apply (typing_cumulSpec0_ind Σ su_typing_pred su_cumul_pred).
+  apply (typing_convSpec0_ind Σ su_typing_pred su_conv_pred).
 
   (* ---------------------------------------------------------------- *)
   (* T1. type_Rel *)
@@ -625,55 +625,55 @@ Proof using All.
     specialize (ihA _ _ cu). cbn in *. eapply type_Up; [exact ihA|..].
     all: repeat first [ exact wfΣ1
           | now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)
-          | refine (compare_sort_subst_instance Conv _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
-          | refine (compare_sort_subst_instance Cumul _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
+          | refine (eq_sort_subst_instance  _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
+          | refine (leq_sort_subst_instance  _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
           | (eapply (wf_sort_subst_instance Σ); tea; exact wfΣ1) ].
   - intros Γ t A s s' ht iht hA ihA hws hle u univs cu.
     specialize (iht _ _ cu). specialize (ihA _ _ cu). cbn in *.
     eapply type_Raise; [exact iht|exact ihA|..].
     all: repeat first [ exact wfΣ1
           | now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)
-          | refine (compare_sort_subst_instance Conv _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
-          | refine (compare_sort_subst_instance Cumul _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
+          | refine (eq_sort_subst_instance  _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
+          | refine (leq_sort_subst_instance  _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
           | (eapply (wf_sort_subst_instance Σ); tea; exact wfΣ1) ].
   - intros Γ t A s s' ht iht hA ihA hws hle u univs cu.
     specialize (iht _ _ cu). specialize (ihA _ _ cu). cbn in *.
     eapply type_Lower; [exact iht|exact ihA|..].
     all: repeat first [ exact wfΣ1
           | now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)
-          | refine (compare_sort_subst_instance Conv _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
-          | refine (compare_sort_subst_instance Cumul _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
+          | refine (eq_sort_subst_instance  _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
+          | refine (leq_sort_subst_instance  _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
           | (eapply (wf_sort_subst_instance Σ); tea; exact wfΣ1) ].
 
   (* ---------------------------------------------------------------- *)
-  (* C1. cumul_Trans *)
-  - intros Γ pb t v w A hclΓ c1 ic1 c2 ic2 u univs cu.
-    eapply cumul_Trans.
+  (* C1. conv_Trans *)
+  - intros Γ  t v w A hclΓ c1 ic1 c2 ic2 u univs cu.
+    eapply conv_Trans.
     + rw on_free_vars_ctx_subst_instance. exact hclΓ.
     + exact (ic1 _ _ cu).
     + exact (ic2 _ _ cu).
 
-  (* C2. cumul_Sym *)
-  - intros Γ pb t v A c ic u univs cu.
-    eapply cumul_Sym. exact (ic _ _ cu).
+  (* C2. conv_Sym *)
+  - intros Γ  t v A c ic u univs cu.
+    eapply conv_Sym. exact (ic _ _ cu).
 
-  (* C3. cumul_Refl *)
-  - intros Γ pb t A ht iht u univs cu.
-    eapply cumul_Refl. exact (iht _ _ cu).
+  (* C3. conv_Refl *)
+  - intros Γ  t A ht iht u univs cu.
+    eapply conv_Refl. exact (iht _ _ cu).
 
-  (* C4. cumul_Cumul *)
-  - intros Γ pb t v A B s c1 ic1 hB ihB c2 ic2 u univs cu.
-    eapply cumul_Cumul.
+  (* C4. conv_Conv *)
+  - intros Γ  t v A B s c1 ic1 hB ihB c2 ic2 u univs cu.
+    eapply conv_Conv.
     + exact (ic1 _ _ cu).
     + exact (ihB _ _ cu).
     + exact (ic2 _ _ cu).
 
-  (* C5. cumul_Ind.  The node is saturated, so the congruence compares the two
+  (* C5. conv_Ind.  The node is saturated, so the congruence compares the two
      argument lists along the declared telescope and concludes at the
      inductive's own sort, which is where the two instances compose. *)
-  - intros Γ pb i ui ui' args args' mdecl idecl wfΓ hdecl cup cup' hcmp hargs
+  - intros Γ  i ui ui' args args' mdecl idecl wfΓ hdecl cup cup' hcmp hargs
       u univs cu.
-    cbn. rw subst_instance_univ_two. eapply cumul_Ind.
+    cbn. rw subst_instance_univ_two. eapply conv_Ind.
     + exact (wfl_su wfΓ cu).
     + exact hdecl.
     + destruct Σ as [Σ0 φ]; cbn in *. eapply (consistent_ext_trans Σ0 φ univs); tea.
@@ -682,17 +682,17 @@ Proof using All.
       eapply cmp_universe_instance_impl; [|exact hcmp].
       apply eq_universe_subst_instance.
       now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2).
-    + pose proof (c := cumul_ctx_inst_su hargs cu).
+    + pose proof (c := conv_ctx_inst_su hargs cu).
       rw -rev_subst_instance subst_instance_ind_telescope in c. exact c.
 
-  (* C6. cumul_Construct.  Same, and the conclusion type is the declared
+  (* C6. conv_Construct.  Same, and the conclusion type is the declared
      conclusion under the LEFT arguments' substitution, which is
      [subst_instance_cstr_node_type]. *)
-  - intros Γ pb i k ui ui' args args' mdecl idecl cdecl wfΓ hdecl cup cup' hcmp
+  - intros Γ  i k ui ui' args args' mdecl idecl cdecl wfΓ hdecl cup cup' hcmp
       hargs u univs cu.
     rw subst_instance_cstr_node_type [(tConstruct i k ui args)@[u]]/=
        [(tConstruct i k ui' args')@[u]]/=.
-    eapply cumul_Construct.
+    eapply conv_Construct.
     + exact (wfl_su wfΓ cu).
     + exact hdecl.
     + destruct Σ as [Σ0 φ]; cbn in *. eapply (consistent_ext_trans Σ0 φ univs); tea.
@@ -701,21 +701,21 @@ Proof using All.
       eapply cmp_universe_instance_impl; [|exact hcmp].
       apply eq_universe_subst_instance.
       now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2).
-    + pose proof (c := cumul_ctx_inst_su hargs cu).
+    + pose proof (c := conv_ctx_inst_su hargs cu).
       rw -rev_subst_instance subst_instance_cstr_telescope in c. exact c.
 
-  (* C7. cumul_Sort *)
-  - intros Γ pb s s' wfΓ hs hs' hcmp u univs cu.
-    cbn. rw subst_instance_univ_super. eapply cumul_Sort.
+  (* C7. conv_Sort *)
+  - intros Γ  s s' wfΓ hs hs' hcmp u univs cu.
+    cbn. rw subst_instance_univ_super. eapply conv_Sort.
     + exact (wfl_su wfΓ cu).
     + eapply (wf_sort_subst_instance Σ); tea. exact wfΣ1.
     + eapply (wf_sort_subst_instance Σ); tea. exact wfΣ1.
-    + refine (compare_sort_subst_instance Conv _ _ u _ _ _ hcmp).
+    + refine (eq_sort_subst_instance  _ _ u _ _ _ hcmp).
       now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2).
 
-  (* C8. cumul_Const *)
-  - intros Γ pb c decl ui ui' wfΓ hdecl cup cup' hcmp u univs cu.
-    cbn. rw subst_instance_two. eapply cumul_Const.
+  (* C8. conv_Const *)
+  - intros Γ  c decl ui ui' wfΓ hdecl cup cup' hcmp u univs cu.
+    cbn. rw subst_instance_two. eapply conv_Const.
     + exact (wfl_su wfΓ cu).
     + exact hdecl.
     + destruct Σ as [Σ0 φ]; cbn in *. eapply (consistent_ext_trans Σ0 φ univs); tea.
@@ -725,16 +725,16 @@ Proof using All.
       apply eq_universe_subst_instance.
       now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2).
 
-  (* C9. cumul_App.  The rule carries the binder's judgement and the two
+  (* C9. conv_App.  The rule carries the binder's judgement and the two
      conversions the product is built from, in place of the product's typing. *)
-  - intros Γ pb na na' t t' v v' A A' B B' sA sA' sB sB' eqna esA wsA esB wsB X
+  - intros Γ  na na' t t' v v' A A' B B' sA sA' sB sB' eqna esA wsA esB wsB X
       cA icA cB icB ct ict cv icv u univs cu.
-    cbn. rw subst_instance_subst. cbn. eapply cumul_App.
+    cbn. rw subst_instance_subst. cbn. eapply conv_App.
     + exact eqna.
-    + refine (compare_sort_subst_instance Conv _ _ u _ _ _ esA).
+    + refine (eq_sort_subst_instance  _ _ u _ _ _ esA).
       now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2).
     + eapply (wf_sort_subst_instance Σ); tea. exact wfΣ1.
-    + refine (compare_sort_subst_instance Conv _ _ u _ _ _ esB).
+    + refine (eq_sort_subst_instance  _ _ u _ _ _ esB).
       now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2).
     + eapply (wf_sort_subst_instance Σ); tea. exact wfΣ1.
     + exact (lt_su (j := j_vass_s na A sA) X cu).
@@ -743,49 +743,49 @@ Proof using All.
     + exact (ict _ _ cu).
     + exact (icv _ _ cu).
 
-  (* C10. cumul_Lambda *)
-  - intros Γ pb na na' ty ty' codom codom' s s' s2 s2' t t' eqna es ws es2 ws2 X
+  (* C10. conv_Lambda *)
+  - intros Γ  na na' ty ty' codom codom' s s' s2 s2' t t' eqna es ws es2 ws2 X
            c1 ic1 hcod ihcod c2 ic2 u univs cu.
-    cbn. eapply cumul_Lambda;
+    cbn. eapply conv_Lambda;
       [exact eqna| | | | | |exact (ic1 _ _ cu)| |].
-    1:{ refine (compare_sort_subst_instance Conv _ _ u _ _ _ es).
+    1:{ refine (eq_sort_subst_instance  _ _ u _ _ _ es).
       now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2). }
     1:{ eapply (wf_sort_subst_instance Σ); tea. exact wfΣ1. }
-    1:{ refine (compare_sort_subst_instance Conv _ _ u _ _ _ es2).
+    1:{ refine (eq_sort_subst_instance  _ _ u _ _ _ es2).
       now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2). }
     1:{ eapply (wf_sort_subst_instance Σ); tea. exact wfΣ1. }
     + exact (lt_su (j := j_vass_s na ty s) X cu).
     + specialize (ihcod _ _ cu). now rw subst_instance_cons in ihcod.
     + specialize (ic2 _ _ cu). now rw subst_instance_cons in ic2.
 
-  (* C11. cumul_Prod *)
-  - intros Γ pb na na' a a' b b' s1 s1' s2 s2' eqna es1 ws1 es2 ws2 X c1 ic1 c2 ic2 u univs cu.
-    cbn. rw product_subst_instance. eapply cumul_Prod;
+  (* C11. conv_Prod *)
+  - intros Γ  na na' a a' b b' s1 s1' s2 s2' eqna es1 ws1 es2 ws2 X c1 ic1 c2 ic2 u univs cu.
+    cbn. rw product_subst_instance. eapply conv_Prod;
       [exact eqna| | | | | |exact (ic1 _ _ cu)|].
-    1:{ refine (compare_sort_subst_instance Conv _ _ u _ _ _ es1).
+    1:{ refine (eq_sort_subst_instance  _ _ u _ _ _ es1).
       now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2). }
     1:{ eapply (wf_sort_subst_instance Σ); tea. exact wfΣ1. }
-    1:{ refine (compare_sort_subst_instance Conv _ _ u _ _ _ es2).
+    1:{ refine (eq_sort_subst_instance  _ _ u _ _ _ es2).
       now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2). }
     1:{ eapply (wf_sort_subst_instance Σ); tea. exact wfΣ1. }
     + exact (lt_su (j := j_vass_s na a s1) X cu).
     + specialize (ic2 _ _ cu). now rw subst_instance_cons in ic2.
 
-  (* C12. cumul_LetIn *)
-  - intros Γ pb na na' t t' ty ty' codom codom' s s' s2 v v' eqna es ws X c1 ic1 c2 ic2
+  (* C12. conv_LetIn *)
+  - intros Γ  na na' t t' ty ty' codom codom' s s' s2 v v' eqna es ws X c1 ic1 c2 ic2
            hcod ihcod c3 ic3 u univs cu.
     (* the conclusion is the let's ZETA REDUCT, as at [type_LetIn] *)
-    rw subst_instance_subst. cbn. eapply cumul_LetIn;
+    rw subst_instance_subst. cbn. eapply conv_LetIn;
       [exact eqna| | | |exact (ic1 _ _ cu)|exact (ic2 _ _ cu)| |].
-    1:{ refine (compare_sort_subst_instance Conv _ _ u _ _ _ es).
+    1:{ refine (eq_sort_subst_instance  _ _ u _ _ _ es).
       now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2). }
     1:{ eapply (wf_sort_subst_instance Σ); tea. exact wfΣ1. }
     + exact (lt_su (j := Judge (Some t) ty (Some s) (Some na.(binder_relevance))) X cu).
     + specialize (ihcod _ _ cu). now rw subst_instance_cons in ihcod.
     + specialize (ic3 _ _ cu). now rw subst_instance_cons in ic3.
 
-  (* C13. cumul_Case *)
-  - intros Γ pb ci p p' ps ps' c c' brs brs' typs indices indices' mdecl idecl
+  (* C13. conv_Case *)
+  - intros Γ  ci p p' ps ps' c c' brs brs' typs indices indices' mdecl idecl
       predctx ptm predctx' ptm' isdecl hsort
       hret ihret Hside Hbrty hres ihres hret' ihret' Hside' Hbrty'
       hp hcc ihcc hbrs hright ihrigh u univs cu.
@@ -807,9 +807,9 @@ Proof using All.
       by exact (subst_instance_case_predicate_context ci.(ci_ind) mdecl idecl p' u).
     rw subst_instance_case_type epctx [(tCase ci p c brs)@[u]]/=
        [(tCase ci p' c' brs')@[u]]/=.
-    eapply cumul_Case.
+    eapply conv_Case.
     + exact isdecl.
-    + refine (compare_sort_subst_instance Conv _ _ u _ _ _ hsort).
+    + refine (eq_sort_subst_instance  _ _ u _ _ _ hsort).
       now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2).
     + rw -epctx -subst_instance_app_ctx. exact (ihret _ _ cu).
     + exact (csc_su isdecl Hside cu).
@@ -819,11 +819,11 @@ Proof using All.
     + rw -epctx2 -subst_instance_app_ctx. exact (ihret' _ _ cu).
     + exact (csc_su isdecl Hside' cu).
     + exact (cbt_su isdecl wfp2 Hbrty' cu).
-    + (* cumul_predicate *)
+    + (* conv_predicate *)
       destruct hp as [hpars3 [[huniv] [hpctxeq hpret]]].
       refine (_, (_, (hpctxeq, _))).
       * cbn. rw -!map_app.
-        pose proof (cpars := cumul_ctx_inst_su hpars3 cu).
+        pose proof (cpars := conv_ctx_inst_su hpars3 cu).
         rw -rev_subst_instance subst_instance_ind_telescope in cpars.
         exact cpars.
       * constructor. apply precompose_subst_instance.
@@ -834,8 +834,8 @@ Proof using All.
         rw subst_instance_app_ctx inst_case_predicate_context_subst_instance in h.
         exact h.
     + specialize (ihcc _ _ cu). cbn in ihcc. rw map_app in ihcc. exact ihcc.
-    + (* cumul_branches *)
-      unfold cumul_branches, cumul_branch in *.
+    + (* conv_branches *)
+      unfold conv_branches, conv_branch in *.
       apply (All3_map_all _ brs brs' typs (map_branch (subst_instance u) id)
                (map_branch (subst_instance u) id) (subst_instance u)).
       eapply All3_impl; [exact hbrs|].
@@ -847,20 +847,20 @@ Proof using All.
     + specialize (ihrigh _ _ cu). cbn in ihrigh.
       rw subst_instance_case_type epctx in ihrigh. exact ihrigh.
 
-  (* C14. cumul_Proj *)
-  - intros Γ pb pr c c' ui ui' mdecl idecl cdecl pdecl args args' sp sp' isdecl
+  (* C14. conv_Proj *)
+  - intros Γ  pr c c' ui ui' mdecl idecl cdecl pdecl args args' sp sp' isdecl
       esp wsp eui hcons hcons' hlen hps ihps hpars cc icc hcompat u univs cu.
     specialize (ihps _ _ cu). cbn in ihps.
     rw subst_instance_subst in ihps. cbn in ihps.
     rw subst_instance_rev subst_instance_two in ihps.
     cbn. rw subst_instance_subst. cbn.
     rw subst_instance_rev subst_instance_two.
-    eapply cumul_Proj; tea.
-    + refine (compare_sort_subst_instance Conv _ _ u _ _ _ esp).
+    eapply conv_Proj; tea.
+    + refine (eq_sort_subst_instance  _ _ u _ _ _ esp).
       now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2).
     + eapply (wf_sort_subst_instance Σ); tea. exact wfΣ1.
     + (* the two instances the two nodes record, compared after the
-         substitution, exactly as [cumul_Ind] compares its own two *)
+         substitution, exactly as [conv_Ind] compares its own two *)
       apply precompose_subst_instance.
       eapply cmp_universe_instance_impl; [|exact eui].
       apply eq_universe_subst_instance.
@@ -871,7 +871,7 @@ Proof using All.
       eapply (consistent_ext_trans Σ0 φ univs); tea.
     + rw length_map. assumption.
     (* the parameters the node records are compared along the declared ones *)
-    + pose proof (cpars := cumul_ctx_inst_su hpars cu).
+    + pose proof (cpars := conv_ctx_inst_su hpars cu).
       rw -rev_subst_instance subst_instance_two_context in cpars. exact cpars.
     + (* the scrutinee's type is a saturated [tInd] node *)
       specialize (icc _ _ cu). now cbn in icc.
@@ -879,13 +879,13 @@ Proof using All.
       eapply eq_sort_subst_instance; [|exact hcompat].
       exact (consistent_instance_valid_constraints Σ.1 Σ.2 u univs wfΣ cu).
 
-  (* C15. cumul_Fix *)
-  - intros Γ pb mfix mfix' idx decl hnth wfΓ g1 g2 hty1 hbod1 hty2 hbod2 wfc1 wfc2
+  (* C15. conv_Fix *)
+  - intros Γ  mfix mfix' idx decl hnth wfΓ g1 g2 hty1 hbod1 hty2 hbod2 wfc1 wfc2
       wf1 wf2 hmf hob1 hob2 u univs cu.
     cbn. change ((dtype decl)@[u])
       with (dtype (map_def_su (subst_instance u) (subst_instance u)
                      (subst_instance u) decl)).
-    eapply cumul_Fix.
+    eapply conv_Fix.
     + rw nth_error_map hnth //.
     + exact (wfl_su wfΓ cu).
     + eapply fix_guard_subst_instance; tea.
@@ -920,7 +920,7 @@ Proof using All.
       f_equal.
       { rw forallb_map. solve_all. cbn. destruct (dbody x) => //. }
       rw map_map_compose. now rw subst_instance_check_one_fix.
-    + unfold cumul_mfixpoint. apply All2_map.
+    + unfold conv_mfixpoint. apply All2_map.
       eapply All2_impl; [exact hmf|].
       (* a definition RECORDS the sort its type is compared at, so nothing is
          existentially quantified here any more *)
@@ -933,7 +933,7 @@ Proof using All.
         rw fix_context_length length_map. exact h.
       * exact hrarg.
       * exact hname.
-      * cbn. refine (compare_sort_subst_instance Conv _ _ u _ _ _ hsort).
+      * cbn. refine (eq_sort_subst_instance  _ _ u _ _ _ hsort).
         now eapply consistent_instance_valid_constraints
           with (Σ := Σ.1) (φ := Σ.2).
     + eapply (fix_obligations_All_si Σ Γ mfix u univs g1 hob1); [|obligations_typed].
@@ -941,11 +941,11 @@ Proof using All.
     + eapply (fix_obligations_All_si Σ Γ mfix' u univs g2 hob2); [|obligations_typed].
       intros ob [[_ ih] [_ ihs]]. cbv beta delta [on_obligation]. rw ob_lambda_si ob_pi_si ob_pi_sort_si. exact (ih _ _ cu, ihs _ _ cu).
 
-  (* C16. cumul_CoFix *)
-  - su_fix_cumul cumul_CoFix cofix_guard_subst_instance @wf_cofixpoint_ui.
+  (* C16. conv_CoFix *)
+  - su_fix_conv conv_CoFix cofix_guard_subst_instance @wf_cofixpoint_ui.
 
-  (* C16b. cumul_Prim *)
-  - intros Γ pb p p' prim_ty cdecl wfΓ hprim hdecl hinv hp hp' hps u univs cu.
+  (* C16b. conv_Prim *)
+  - intros Γ  p p' prim_ty cdecl wfΓ hprim hdecl hinv hp hp' hps u univs cu.
     assert (hyps : forall q, primitive_typing_hyps (fun _ => su_conj) Σ Γ q ->
                              primitive_typing_hyps typing (Σ.1, univs) Γ@[u]
                                (mapu_prim (subst_instance_universe u) (subst_instance u) q)).
@@ -957,7 +957,7 @@ Proof using All.
       + exact (ihdef _ _ cu).
       + cbn. apply All_map. eapply All_impl; [exact hvals|].
         intros x [_ ih]. exact (ih _ _ cu). }
-    cbn. rw subst_instance_prim_type. eapply cumul_Prim.
+    cbn. rw subst_instance_prim_type. eapply conv_Prim.
     + exact (wfl_su wfΓ cu).
     + now rw prim_val_tag_map.
     + exact hdecl.
@@ -974,35 +974,35 @@ Proof using All.
       * cbn. apply All2_map. eapply All2_impl; [exact hvals|].
         intros x y [_ ih]. exact (ih _ _ cu).
 
-  (* C17. cumul_beta *)
-  - intros Γ pb na A t a B sA sB na' A' B' sA' sB' X hB ihB ht iht ha iha hl ihl u univs cu.
-    cbn. rw !subst_instance_subst. cbn. eapply cumul_beta.
+  (* C17. conv_beta *)
+  - intros Γ  na A t a B sA sB na' A' B' sA' sB' X hB ihB ht iht ha iha hl ihl u univs cu.
+    cbn. rw !subst_instance_subst. cbn. eapply conv_beta.
     + exact (lt_su (j := j_vass_s na A sA) X cu).
     + specialize (ihB _ _ cu). now rw subst_instance_cons in ihB.
     + specialize (iht _ _ cu). now rw subst_instance_cons in iht.
     + exact (iha _ _ cu).
     + exact (ihl _ _ cu).
 
-  (* C18. cumul_zeta *)
-  - intros Γ pb na A t a B sA sB X ht iht hB ihB u univs cu.
-    cbn. rw !subst_instance_subst. cbn. eapply cumul_zeta.
+  (* C18. conv_zeta *)
+  - intros Γ  na A t a B sA sB X ht iht hB ihB u univs cu.
+    cbn. rw !subst_instance_subst. cbn. eapply conv_zeta.
     + exact (lt_su (j := Judge (Some a) A (Some sA)
                         (Some na.(binder_relevance))) X cu).
     + specialize (iht _ _ cu). now rw subst_instance_cons in iht.
     + specialize (ihB _ _ cu). now rw subst_instance_cons in ihB.
 
-  (* C19. cumul_rel *)
-  - intros Γ pb i body decl wfΓ hnth hbody u univs cu.
+  (* C19. conv_rel *)
+  - intros Γ  i body decl wfΓ hnth hbody u univs cu.
     cbn. rw !subst_instance_lift.
-    eapply (cumul_rel _ _ _ _ i body@[u]
+    eapply (conv_rel _ _ _  i body@[u]
               (map_decl_su (subst_instance u) (subst_instance u) decl)).
     + exact (wfl_su wfΓ cu).
     + rw /subst_instance /= /subst_instance_context /map_context_su nth_error_map
          hnth //.
     + cbn. rw hbody //.
 
-  (* C20. cumul_iota_rel *)
-  - intros Γ pb ci mdecl idecl cdecl cnum ui args p ps brs br indices predctx ptm
+  (* C20. conv_iota_rel *)
+  - intros Γ  ci mdecl idecl cdecl cnum ui args p ps brs br indices predctx ptm
       isdecl hui hindrel ht iht hrel hnthc args_inst hnodety hret ihret Hside Hbrty
       hres ihres hnth hlen u univs cu.
     pose proof Hside as Hside0.
@@ -1015,7 +1015,7 @@ Proof using All.
     rw subst_instance_case_type epctx
        [(tCase ci p (tConstruct ci cnum ui args) brs)@[u]]/=
        iota_red_subst_instance.
-    eapply cumul_iota_rel.
+    eapply conv_iota_rel.
     + exact isdecl.
     + apply precompose_subst_instance.
       eapply cmp_universe_instance_impl; [|exact hui].
@@ -1043,18 +1043,18 @@ Proof using All.
     + rw nth_error_map hnth //.
     + cbn. now len.
 
-  (* C21. cumul_iota_irrel *)
-  - exact cumul_iota_irrel_subst_instance.
+  (* C21. conv_iota_irrel *)
+  - exact conv_iota_irrel_subst_instance.
 
-  (* C22. cumul_fix *)
-  - intros Γ pb mfix idx args narg fn arg Targ T ht iht hunf hcstr hnth
+  (* C22. conv_fix *)
+  - intros Γ  mfix idx args narg fn arg Targ T ht iht hunf hcstr hnth
       harg iharg hrel u univs cu.
     unfold unfold_fix in hunf.
     destruct (nth_error mfix idx) as [d|] eqn:E; [|discriminate].
     noconf hunf.
     cbn [subst_instance subst_instance_constr].
     rw !subst_instance_mkApps. cbn [subst_instance subst_instance_constr].
-    eapply cumul_fix.
+    eapply conv_fix.
     + specialize (iht _ _ cu). now rw subst_instance_mkApps in iht.
     + unfold unfold_fix. rw nth_error_map E.
       cbn [option_map map_def_su rarg dbody].
@@ -1072,17 +1072,17 @@ Proof using All.
     + cbn. exact (iharg _ _ cu).
     + exact (is_relevant_su hrel cu).
 
-  (* C23. cumul_cofix_proj *)
+  (* C23. conv_cofix_proj *)
   (* the projected node carries its own instance, parameters and sort, so name
      them apart from the instance [u] being substituted *)
-  - intros Γ pb pr pu ppars psp mfix idx args narg fn T ht iht hred ihred hunf
+  - intros Γ  pr pu ppars psp mfix idx args narg fn T ht iht hred ihred hunf
       u univs cu.
     unfold unfold_cofix in hunf.
     destruct (nth_error mfix idx) as [d|] eqn:E; [|discriminate].
     noconf hunf.
     cbn [subst_instance subst_instance_constr].
     rw !subst_instance_mkApps. cbn [subst_instance subst_instance_constr].
-    eapply cumul_cofix_proj.
+    eapply conv_cofix_proj.
     + specialize (iht _ _ cu).
       cbn [subst_instance subst_instance_constr] in iht.
       rw subst_instance_mkApps in iht.
@@ -1095,17 +1095,17 @@ Proof using All.
       cbn [option_map map_def_su rarg dbody].
       now rw subst_instance_subst cofix_subst_instance_subst.
 
-  (* C24. cumul_delta *)
-  - intros Γ pb c decl body isdecl ui ht iht hbody u univs cu.
-    cbn. rw !subst_instance_two. eapply cumul_delta; tea.
+  (* C24. conv_delta *)
+  - intros Γ  c decl body isdecl ui ht iht hbody u univs cu.
+    cbn. rw !subst_instance_two. eapply conv_delta; tea.
     + specialize (iht _ _ cu). cbn in iht. now rw subst_instance_two in iht.
 
-  (* C25. cumul_proj.  The projection node records the instance, the parameters
+  (* C25. conv_proj.  The projection node records the instance, the parameters
      and the field's sort, and the scrutinee is a constructor NODE, so the
      rule's walk and its equation move with the instance. *)
-  - intros Γ pb pr ui pars sp mdecl idecl cdecl pdecl args ui' arg T ht iht harg iharg hnth
+  - intros Γ  pr ui pars sp mdecl idecl cdecl pdecl args ui' arg T ht iht harg iharg hnth
       isdecl args_inst hnodety u univs cu.
-    cbn. eapply cumul_proj.
+    cbn. eapply conv_proj.
     + specialize (iht _ _ cu). now cbn in iht.
     + specialize (iharg _ _ cu). now cbn in iharg.
     + rw nth_error_map hnth //.
@@ -1115,16 +1115,16 @@ Proof using All.
     + rw -subst_instance_cstr_node_type hnodety.
       cbn [subst_instance subst_instance_constr]. rw //.
 
-  (* C26. cumul_quot_lift.  Both sides are typed as wholes; the reduct's head
+  (* C26. conv_quot_lift.  Both sides are typed as wholes; the reduct's head
      is the argument of a node of the redex, which the instance moves with the
      node. *)
-  - intros Γ pb lift ui decl mk ui' decl' n1 n2 n3 n4 n5 n6 m1 m2 m3 fa args Tq T
+  - intros Γ  lift ui decl mk ui' decl' n1 n2 n3 n4 n5 n6 m1 m2 m3 fa args Tq T
       hlift hkind hmk hmkkind hnode hfa hm3 hq ihq hrel ht iht hu ihu u univs cu.
     rw !subst_instance_mkApps. cbn [map subst_instance subst_instance_constr].
     (* the reduct's head is the instance of the node's argument, which is the
        argument of the instance of the node *)
     change (subst_instance u (aa_arg n4)) with (aa_arg (subst_instance u n4)).
-    eapply cumul_quot_lift with (m3 := subst_instance u m3);
+    eapply conv_quot_lift with (m3 := subst_instance u m3);
       [exact hlift|exact hkind|exact hmk|exact hmkkind| | | | | | |].
     + etransitivity; [exact (f_equal (subst_instance u) hnode)|].
       rw subst_instance_mkApps. cbn [map subst_instance subst_instance_constr].
@@ -1136,14 +1136,14 @@ Proof using All.
     + specialize (iht _ _ cu). now rw subst_instance_mkApps in iht.
     + specialize (ihu _ _ cu). now rw subst_instance_mkApps in ihu.
 
-  (* C27. cumul_quot_ind *)
-  - intros Γ pb ind ui decl mk ui' decl' n1 n2 n3 n4 n5 m1 m2 m3 fa args Tq T
+  (* C27. conv_quot_ind *)
+  - intros Γ  ind ui decl mk ui' decl' n1 n2 n3 n4 n5 m1 m2 m3 fa args Tq T
       hind hkind hmk hmkkind hnode hfa hq ihq hrel ht iht hu ihu u univs cu.
     rw !subst_instance_mkApps. cbn [map subst_instance subst_instance_constr].
     (* the reduct's head is the instance of the node's argument, which is the
        argument of the instance of the node *)
     change (subst_instance u (aa_arg n4)) with (aa_arg (subst_instance u n4)).
-    eapply cumul_quot_ind;
+    eapply conv_quot_ind;
       [exact hind|exact hkind|exact hmk|exact hmkkind| | | | | |].
     + etransitivity; [exact (f_equal (subst_instance u) hnode)|].
       rw subst_instance_mkApps. cbn [map subst_instance subst_instance_constr].
@@ -1154,17 +1154,17 @@ Proof using All.
     + specialize (iht _ _ cu). now rw subst_instance_mkApps in iht.
     + specialize (ihu _ _ cu). now rw subst_instance_mkApps in ihu.
 
-  (* C28. cumul_PI *)
-  - intros Γ pb t v A ht iht hu ihu hirr u univs cu.
-    eapply cumul_PI.
+  (* C28. conv_PI *)
+  - intros Γ  t v A ht iht hu ihu hirr u univs cu.
+    eapply conv_PI.
     + exact (iht _ _ cu).
     + exact (ihu _ _ cu).
     + exact (is_irrelevant_su hirr cu).
 
-  (* C29. cumul_η_fun, whose product carries the codomain's sort, so the rule
+  (* C29. conv_η_fun, whose product carries the codomain's sort, so the rule
      sorts the codomain as well *)
-  - intros Γ pb na t v A B sA sB X hB ihB ht iht hu ihu c ic u univs cu.
-    cbn. eapply cumul_η_fun.
+  - intros Γ  na t v A B sA sB X hB ihB ht iht hu ihu c ic u univs cu.
+    cbn. eapply conv_η_fun.
     + exact (lt_su (j := j_vass_s na A sA) X cu).
     + specialize (ihB _ _ cu). now rw subst_instance_cons in ihB.
     + exact (iht _ _ cu).
@@ -1174,110 +1174,110 @@ Proof using All.
       cbn [subst_instance subst_instance_constr] in ic.
       rw !subst_instance_lift in ic. exact ic.
 
-  (* C30. cumul_η_record.  The scrutinee's type is a saturated [tInd] node and
+  (* C30. conv_η_record.  The scrutinee's type is a saturated [tInd] node and
      each expansion is a constructor NODE, which is
      [subst_instance_record_eta]. *)
-  - intros Γ pb t v ind mdecl idecl cdecl univ args isdecl heta ht iht hu ihu
+  - intros Γ  t v ind mdecl idecl cdecl univ args isdecl heta ht iht hu ihu
       c ic u univs cu.
-    cbn. eapply cumul_η_record; tea.
+    cbn. eapply conv_η_record; tea.
     + specialize (iht _ _ cu). now cbn in iht.
     + specialize (ihu _ _ cu). now cbn in ihu.
     + specialize (ic _ _ cu).
       rw !subst_instance_record_eta in ic. now cbn in ic.
 
   (* C31-C36. the lift rules *)
-  - intros Γ pb t v A s s' c ic hA ihA hws hle u univs cu.
+  - intros Γ  t v A s s' c ic hA ihA hws hle u univs cu.
     specialize (ic _ _ cu). specialize (ihA _ _ cu). cbn in *.
-    eapply cumul_Raise; [exact ic|exact ihA|..].
+    eapply conv_Raise; [exact ic|exact ihA|..].
     all: repeat first [ exact wfΣ1
           | now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)
-          | refine (compare_sort_subst_instance Conv _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
-          | refine (compare_sort_subst_instance Cumul _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
+          | refine (eq_sort_subst_instance  _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
+          | refine (leq_sort_subst_instance  _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
           | (eapply (wf_sort_subst_instance Σ); tea; exact wfΣ1) ].
-  - intros Γ pb t v A s s' c ic hA ihA hws hle u univs cu.
+  - intros Γ  t v A s s' c ic hA ihA hws hle u univs cu.
     specialize (ic _ _ cu). specialize (ihA _ _ cu). cbn in *.
-    eapply cumul_Lower; [exact ic|exact ihA|..].
+    eapply conv_Lower; [exact ic|exact ihA|..].
     all: repeat first [ exact wfΣ1
           | now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)
-          | refine (compare_sort_subst_instance Conv _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
-          | refine (compare_sort_subst_instance Cumul _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
+          | refine (eq_sort_subst_instance  _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
+          | refine (leq_sort_subst_instance  _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
           | (eapply (wf_sort_subst_instance Σ); tea; exact wfΣ1) ].
-  - intros Γ pb A A' s s' t t' w1 w2 w3 w4 e1 e2 l1 l2 c ic u univs cu.
+  - intros Γ  A A' s s' t t' w1 w2 w3 w4 e1 e2 l1 l2 c ic u univs cu.
     specialize (ic _ _ cu). cbn in *.
-    eapply cumul_Up; [..|exact ic].
+    eapply conv_Up; [..|exact ic].
     all: repeat first [ exact wfΣ1
           | now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)
-          | refine (compare_sort_subst_instance Conv _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
-          | refine (compare_sort_subst_instance Cumul _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
+          | refine (eq_sort_subst_instance  _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
+          | refine (leq_sort_subst_instance  _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
           | (eapply (wf_sort_subst_instance Σ); tea; exact wfΣ1) ].
-  - intros Γ pb A s s' hA ihA hws hc u univs cu.
+  - intros Γ  A s s' hA ihA hws hc u univs cu.
     specialize (ihA _ _ cu). cbn in *.
-    eapply cumul_up_refl; [exact ihA|..].
+    eapply conv_up_refl; [exact ihA|..].
     all: repeat first [ exact wfΣ1
           | now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)
-          | refine (compare_sort_subst_instance Conv _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
-          | refine (compare_sort_subst_instance Cumul _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
+          | refine (eq_sort_subst_instance  _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
+          | refine (leq_sort_subst_instance  _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
           | (eapply (wf_sort_subst_instance Σ); tea; exact wfΣ1) ].
-  - intros Γ pb A s s' s'' hA ihA w1 w2 l1 l2 u univs cu.
+  - intros Γ  A s s' s'' hA ihA w1 w2 l1 l2 u univs cu.
     specialize (ihA _ _ cu). cbn in *.
-    eapply cumul_up_up; [exact ihA|..].
+    eapply conv_up_up; [exact ihA|..].
     all: repeat first [ exact wfΣ1
           | now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)
-          | refine (compare_sort_subst_instance Conv _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
-          | refine (compare_sort_subst_instance Cumul _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
+          | refine (eq_sort_subst_instance  _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
+          | refine (leq_sort_subst_instance  _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
           | (eapply (wf_sort_subst_instance Σ); tea; exact wfΣ1) ].
-  - intros Γ pb na A B sA sB s' X hB ihB hws hle u univs cu.
+  - intros Γ  na A B sA sB s' X hB ihB hws hle u univs cu.
     specialize (ihB _ _ cu). rw subst_instance_cons in ihB. cbn in *.
-    rw product_subst_instance. eapply cumul_up_Prod.
+    rw product_subst_instance. eapply conv_up_Prod.
     + exact (lt_su (j := j_vass_s na A sA) X cu).
     + exact ihB.
     + first [ exact wfΣ1
           | now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)
-          | refine (compare_sort_subst_instance Conv _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
-          | refine (compare_sort_subst_instance Cumul _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
+          | refine (eq_sort_subst_instance  _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
+          | refine (leq_sort_subst_instance  _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
           | (eapply (wf_sort_subst_instance Σ); tea; exact wfΣ1) ].
     + rw -product_subst_instance. first [ exact wfΣ1
           | now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)
-          | refine (compare_sort_subst_instance Conv _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
-          | refine (compare_sort_subst_instance Cumul _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
+          | refine (eq_sort_subst_instance  _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
+          | refine (leq_sort_subst_instance  _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
           | (eapply (wf_sort_subst_instance Σ); tea; exact wfΣ1) ].
-  - intros Γ pb na A B s1 s1' s2 X hB ihB hB' ihB' w1 w2 l u univs cu.
+  - intros Γ  na A B s1 s1' s2 X hB ihB hB' ihB' w1 w2 l u univs cu.
     specialize (ihB _ _ cu). specialize (ihB' _ _ cu).
     rw subst_instance_cons in ihB. rw subst_instance_cons in ihB'. cbn in *.
-    rw !product_subst_instance. eapply cumul_up_dom.
+    rw !product_subst_instance. eapply conv_up_dom.
     + exact (lt_su (j := j_vass_s na A s1) X cu).
     + exact ihB.
     + exact ihB'.
     + first [ exact wfΣ1
           | now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)
-          | refine (compare_sort_subst_instance Conv _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
-          | refine (compare_sort_subst_instance Cumul _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
+          | refine (eq_sort_subst_instance  _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
+          | refine (leq_sort_subst_instance  _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
           | (eapply (wf_sort_subst_instance Σ); tea; exact wfΣ1) ].
     + rw -product_subst_instance. first [ exact wfΣ1
           | now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)
-          | refine (compare_sort_subst_instance Conv _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
-          | refine (compare_sort_subst_instance Cumul _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
+          | refine (eq_sort_subst_instance  _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
+          | refine (leq_sort_subst_instance  _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
           | (eapply (wf_sort_subst_instance Σ); tea; exact wfΣ1) ].
     + first [ exact wfΣ1
           | now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)
-          | refine (compare_sort_subst_instance Conv _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
-          | refine (compare_sort_subst_instance Cumul _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
+          | refine (eq_sort_subst_instance  _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
+          | refine (leq_sort_subst_instance  _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
           | (eapply (wf_sort_subst_instance Σ); tea; exact wfΣ1) ].
   (* C38-C40. the match return and block type lift rules *)
-  - intros Γ pb ci p c brs s' T hw hl ht iht hu ihu u univs cu.
+  - intros Γ  ci p c brs s' T hw hl ht iht hu ihu u univs cu.
     specialize (iht _ _ cu). specialize (ihu _ _ cu). cbn in iht, ihu |- *.
     change (map_predicate (subst_instance_instance u) (subst_instance_sort u) (subst_instance u) (subst_instance u) id (lift_predicate p s'))
       with (lift_predicate (map_predicate (subst_instance_instance u) (subst_instance_sort u) (subst_instance u) (subst_instance u) id p) (subst_instance_sort u s')) in iht |- *.
-    eapply cumul_case_up; [| |exact iht|exact ihu].
+    eapply conv_case_up; [| |exact iht|exact ihu].
     all: first [ exact wfΣ1
           | now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)
-          | refine (compare_sort_subst_instance Conv _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
-          | refine (compare_sort_subst_instance Cumul _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
+          | refine (eq_sort_subst_instance  _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
+          | refine (leq_sort_subst_instance  _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
           | (eapply (wf_sort_subst_instance Σ); tea; exact wfΣ1) ].
-  - intros Γ pb mfix mfix' idx T ht iht hu ihu hm u univs cu.
+  - intros Γ  mfix mfix' idx T ht iht hu ihu hm u univs cu.
     specialize (iht _ _ cu). specialize (ihu _ _ cu). cbn in iht, ihu |- *.
-    eapply cumul_fix_up; [exact iht|exact ihu|].
-    unfold cumul_mfixpoint_up in *. apply All2_map.
+    eapply conv_fix_up; [exact iht|exact ihu|].
+    unfold conv_mfixpoint_up in *. apply All2_map.
     eapply All2_impl; [exact hm|].
     cbn. intros d d' [[cty icty] [hbod [hrarg [hname hsort]]]].
     repeat split.
@@ -1285,11 +1285,11 @@ Proof using All.
     * rw (unbox hbod). reflexivity.
     * exact (unbox hrarg).
     * exact (unbox hname).
-    * refine (compare_sort_subst_instance Cumul _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|exact (unbox hsort)].
-  - intros Γ pb mfix mfix' idx T ht iht hu ihu hm u univs cu.
+    * refine (leq_sort_subst_instance  _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|exact (unbox hsort)].
+  - intros Γ  mfix mfix' idx T ht iht hu ihu hm u univs cu.
     specialize (iht _ _ cu). specialize (ihu _ _ cu). cbn in iht, ihu |- *.
-    eapply cumul_cofix_up; [exact iht|exact ihu|].
-    unfold cumul_mfixpoint_up in *. apply All2_map.
+    eapply conv_cofix_up; [exact iht|exact ihu|].
+    unfold conv_mfixpoint_up in *. apply All2_map.
     eapply All2_impl; [exact hm|].
     cbn. intros d d' [[cty icty] [hbod [hrarg [hname hsort]]]].
     repeat split.
@@ -1297,7 +1297,7 @@ Proof using All.
     * rw (unbox hbod). reflexivity.
     * exact (unbox hrarg).
     * exact (unbox hname).
-    * refine (compare_sort_subst_instance Cumul _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|exact (unbox hsort)].
+    * refine (leq_sort_subst_instance  _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|exact (unbox hsort)].
 Qed.
 
 (** ** The convenient corollaries *)
@@ -1307,15 +1307,15 @@ Lemma typing_subst_instance {Γ t A u univs} :
   Σ ;;; Γ |- t : A ->
   (Σ.1, univs) ;;; Γ@[u] |- t@[u] : A@[u].
 Proof using All.
-  intros cu h. exact (fst typing_cumulSpec0_subst_instance _ _ _ h _ _ cu).
+  intros cu h. exact (fst typing_convSpec0_subst_instance _ _ _ h _ _ cu).
 Qed.
 
-Lemma cumulSpec0_subst_instance {Γ pb t v A u univs} :
+Lemma convSpec0_subst_instance {Γ  t v A u univs} :
   consistent_instance_ext (Σ.1, univs) Σ.2 u ->
-  @cumulSpec0 cf gc typing Σ Γ pb t v A ->
-  @cumulSpec0 cf gc typing (Σ.1, univs) Γ@[u] pb t@[u] v@[u] A@[u].
+  @convSpec0 cf gc typing Σ Γ  t v A ->
+  @convSpec0 cf gc typing (Σ.1, univs) Γ@[u]  t@[u] v@[u] A@[u].
 Proof using All.
-  intros cu h. exact (snd typing_cumulSpec0_subst_instance _ _ _ _ _ h _ _ cu).
+  intros cu h. exact (snd typing_convSpec0_subst_instance _ _ _ _ h _ _ cu).
 Qed.
 
 Lemma wf_local_subst_instance {Γ u univs} :
@@ -1363,15 +1363,15 @@ Proof using All.
   eapply weaken_lookup_on_global_env'; tea.
 Qed.
 
-Lemma cumulSpec0_subst_instance_decl Σ Γ pb t v A c decl u :
+Lemma convSpec0_subst_instance_decl Σ Γ  t v A c decl u :
   wf Σ.1 ->
   lookup_env Σ.1 c = Some decl ->
-  @cumulSpec0 cf gc typing (Σ.1, universes_decl_of_decl decl) Γ pb t v A ->
+  @convSpec0 cf gc typing (Σ.1, universes_decl_of_decl decl) Γ  t v A ->
   consistent_instance_ext Σ (universes_decl_of_decl decl) u ->
-  @cumulSpec0 cf gc typing Σ Γ@[u] pb t@[u] v@[u] A@[u].
+  @convSpec0 cf gc typing Σ Γ@[u]  t@[u] v@[u] A@[u].
 Proof using All.
   destruct Σ as [Σ φ]. intros wfΣ look h cu.
-  unshelve eapply (cumulSpec0_subst_instance
+  unshelve eapply (convSpec0_subst_instance
                      (Σ := (Σ, universes_decl_of_decl decl)) (univs := φ) cu h).
   split; [exact wfΣ|].
   eapply weaken_lookup_on_global_env'; tea.

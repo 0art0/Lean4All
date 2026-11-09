@@ -1,6 +1,6 @@
 (* Distributed under the terms of the MIT license. *)
 (** From the facts a match comparison established to the specification's
-    [cumul_Case], through [case_comparison_assembled]. The branches, whose
+    [conv_Case], through [case_comparison_assembled]. The branches, whose
     contexts and types must be related across the two predicates, are the
     remaining obligation. *)
 From MetaRocq.Utils Require Import utils.
@@ -87,13 +87,13 @@ Record untyped_case_obligations := {
    typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p) p.(preturn) (tSort p.(psort)) ->
    typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p') p'.(preturn) (tSort p'.(psort)) ->
    cmp_universe_instance (compare_universe Σ Conv) p.(puinst) p'.(puinst) ->
-   cumul_ctx_inst (typed_cumul (Σ := Σ)) Γ (p.(pparams) ++ p.(pindices)) (p'.(pparams) ++ p'.(pindices))
+   conv_ctx_inst (typed_conv (Σ := Σ)) Γ (p.(pparams) ++ p.(pindices)) (p'.(pparams) ++ p'.(pindices))
      (List.rev (ind_telescope md id p.(puinst))) ->
-   cumulSpec0 typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p) Conv p.(preturn) p'.(preturn)
+   convSpec0 typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p)  p.(preturn) p'.(preturn)
      (tSort p.(psort)) ->
    branch_facts (Σ := Σ) (declarations := declarations) (trans_local Γ) ci rmd rid (template_erased_predicate p) 0
      (map template_erased_branch brs) (map template_erased_branch brs') ->
-   ∥ ∑ typs, cumul_branches (fun Γ0 t u A => cumulSpec0 typing Σ Γ0 Conv t u A) Γ p brs brs' typs ∥ }.
+   ∥ ∑ typs, conv_branches (fun Γ0 t u A => convSpec0 typing Σ Γ0  t u A) Γ p brs brs' typs ∥ }.
 
 Theorem case_facts_sound (co : untyped_case_obligations) :
  untyped_case_soundness (Σ := Σ) (declarations := declarations).
@@ -169,19 +169,19 @@ Proof.
  pose proof (assembled := case_comparison_assembled wfΣ (p := lift_predicate p0 U) (p' := lift_predicate p1 U)
    hwΓ declared hretUL sideUL hbrUL hc hretUR sideUR hbrUR hc' eU eU instance walk scrutinees cases cret
    normal_ctx_data_eq_refl wfpctx'
-   (conv_ctx_cumul_ctx (conv_ctx_sym (wfΣ := wfΣ) wfpctx wfpctx' contexts)) (conv_ctx_cumul_ctx contexts)).
+   ((conv_ctx_sym (wfΣ := wfΣ) wfpctx wfpctx' contexts)) (contexts)).
  pose proof (hcaseL := type_Case Σ Γ _ p0 c0 brs0 _ _ md id declared hret hc side hbr
    (PCUICAnnotatedSpine.case_type_sorting (wfΣ := wfΣ) declared hret side hc)).
  pose proof (hcaseR := type_Case Σ Γ _ p1 c1 brs1 _ _ md id declared hret' hc' side' hbr'
    (PCUICAnnotatedSpine.case_type_sorting (wfΣ := wfΣ) declared hret' side' hc')).
- pose proof (up0 := cumul_case_up typing Σ Γ Conv _ p0 c0 brs0 U _ hU hleL hTL hcaseL).
+ pose proof (up0 := conv_case_up typing Σ Γ  _ p0 c0 brs0 U _ hU hleL hTL hcaseL).
  pose proof (mid := conversion_retype wfΣ assembled hTL).
- pose proof (hTR2 := snd (cumul_typing wfΣ _ _ _ _ _ mid)).
- pose proof (up1 := cumul_case_up typing Σ Γ Conv _ p1 c1 brs1 U _ hU hleR hTR hcaseR).
+ pose proof (hTR2 := snd (conv_typing wfΣ _  _ _ _ mid)).
+ pose proof (up1 := conv_case_up typing Σ Γ  _ p1 c1 brs1 U _ hU hleR hTR hcaseR).
  pose proof (up1' := conversion_retype wfΣ up1 hTR2).
  pose proof (hcl := typing_closed_context hcaseL).
- pose proof (all := cumul_Trans typing Σ Γ Conv _ _ _ _ hcl (cumul_Sym typing Σ Γ Conv _ _ _ up0)
-   (cumul_Trans typing Σ Γ Conv _ _ _ _ hcl mid up1')).
+ pose proof (all := conv_Trans typing Σ Γ  _ _ _ _ hcl (conv_Sym typing Σ Γ  _ _ _ up0)
+   (conv_Trans typing Σ Γ  _ _ _ _ hcl mid up1')).
  apply sq. exact (conversion_retype wfΣ all left).
 Qed.
 (** ** Branches
@@ -212,9 +212,9 @@ Lemma branch_types_conv Γ ci md id p p' c c' brs brs' T U k cd br br'
  (hret : typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p) p.(preturn) (tSort p.(psort)))
  (hret' : typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p') p'.(preturn) (tSort p'.(psort)))
  (instances : cmp_universe_instance (compare_universe Σ Conv) p.(puinst) p'.(puinst))
- (walk : cumul_ctx_inst (typed_cumul (Σ := Σ)) Γ (p.(pparams) ++ p.(pindices)) (p'.(pparams) ++ p'.(pindices))
+ (walk : conv_ctx_inst (typed_conv (Σ := Σ)) Γ (p.(pparams) ++ p.(pindices)) (p'.(pparams) ++ p'.(pindices))
    (List.rev (ind_telescope md id p.(puinst))))
- (retConv : cumulSpec0 typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p) Conv p.(preturn) p'.(preturn)
+ (retConv : convSpec0 typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p)  p.(preturn) p'.(preturn)
    (tSort p.(psort)))
  (cache : eq_context_upto_names br.(bcontext) (cstr_branch_context ci.(ci_ind) md cd))
  (cache' : eq_context_upto_names br'.(bcontext) (cstr_branch_context ci.(ci_ind) md cd))
@@ -228,7 +228,7 @@ Lemma branch_types_conv Γ ci md id p p' c c' brs brs' T U k cd br br'
    (tSort p'.(psort)))
  (ccb : conv_ctx Σ (Γ ,,, case_branch_context ci.(ci_ind) md p (forget_types br.(bcontext)) cd)
    (Γ ,,, case_branch_context ci.(ci_ind) md p' (forget_types br'.(bcontext)) cd)) :
- ∥ cumulSpec0 typing Σ (Γ ,,, case_branch_context ci.(ci_ind) md p (forget_types br.(bcontext)) cd) Conv
+ ∥ convSpec0 typing Σ (Γ ,,, case_branch_context ci.(ci_ind) md p (forget_types br.(bcontext)) cd)
    (case_branch_type ci.(ci_ind) md id p br (case_motive (case_predicate_context ci.(ci_ind) md id p) p) k cd).2
    (case_branch_type ci.(ci_ind) md id p' br' (case_motive (case_predicate_context ci.(ci_ind) md id p') p') k cd).2
    (tSort p.(psort)) ∥.
@@ -242,7 +242,7 @@ Proof.
  destruct (case_predicate_length (sq wfΣ) (proj1 hd) (sq ht)) as [elenL].
  destruct (case_predicate_length (sq wfΣ) (proj1 hd) (sq hu)) as [elenR].
  exact (sq (case_branch_type_params_conv wfΣ esort (eq_trans elenR (eq_sym elenL)) hd cacheP cacheP' cache wL
-   (conv_ctx_cumul_ctx ccb) ccp hret hret' retConv sortL sortR hsub)).
+   (ccb) ccp hret hret' retConv sortL sortR hsub)).
 Qed.
 
 Lemma branches_sound Γ ci md id p p' c c' brsAll brsAll' T U rmd rid
@@ -259,9 +259,9 @@ Lemma branches_sound Γ ci md id p p' c c' brsAll brsAll' T U rmd rid
  (hret : typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p) p.(preturn) (tSort p.(psort)))
  (hret' : typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p') p'.(preturn) (tSort p'.(psort)))
  (instances : cmp_universe_instance (compare_universe Σ Conv) p.(puinst) p'.(puinst))
- (walk : cumul_ctx_inst (typed_cumul (Σ := Σ)) Γ (p.(pparams) ++ p.(pindices)) (p'.(pparams) ++ p'.(pindices))
+ (walk : conv_ctx_inst (typed_conv (Σ := Σ)) Γ (p.(pparams) ++ p.(pindices)) (p'.(pparams) ++ p'.(pindices))
    (List.rev (ind_telescope md id p.(puinst))))
- (retConv : cumulSpec0 typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p) Conv p.(preturn) p'.(preturn)
+ (retConv : convSpec0 typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p)  p.(preturn) p'.(preturn)
    (tSort p.(psort)))
  (hwΓ : wf_local Σ Γ) :
  let ptm := case_motive (case_predicate_context ci.(ci_ind) md id p) p in
@@ -278,7 +278,7 @@ Lemma branches_sound Γ ci md id p p' c c' brsAll brsAll' T U rmd rid
     typing Σ (Γ ,,, brctxty.1) brctxty.2 (tSort p'.(psort))))) k ctors brs' ->
  branch_facts (Σ := Σ) (declarations := declarations) (trans_local Γ) ci rmd rid (template_erased_predicate p) k
    (map template_erased_branch brs) (map template_erased_branch brs') ->
- ∥ ∑ typs, cumul_branches (fun Γ0 t u A => cumulSpec0 typing Σ Γ0 Conv t u A) Γ p brs brs' typs ∥.
+ ∥ ∑ typs, conv_branches (fun Γ0 t u A => convSpec0 typing Σ Γ0  t u A) Γ p brs brs' typs ∥.
 Proof.
  intros ptm ptm' k ctors brs brs' nth hL. revert brs' nth.
  pose proof side as side0. destruct side0 as [_ _ consistent _ cacheP _ _ _ _ _ _ _].

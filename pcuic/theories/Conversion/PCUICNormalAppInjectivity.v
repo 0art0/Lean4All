@@ -166,7 +166,7 @@ Qed.
 Lemma neutral_rel_declarative_comparison Γ i y T n m Tx Ty sx sy :
   declarative_positive_type Σ Γ T ->
   whne Σ Γ (tRel i) -> whne Σ Γ y ->
-  cumulSpec0 typing Σ Γ Conv (tRel i) y T ->
+  convSpec0 typing Σ Γ  (tRel i) y T ->
   deep_neutral Σ Γ (tRel i) n Tx sx ->
   deep_neutral Σ Γ y m Ty sy ->
   normal_form_eqb Σ n m = true.
@@ -181,7 +181,7 @@ Qed.
 Lemma neutral_const_declarative_comparison Γ c u y T n m Tx Ty sx sy :
   declarative_positive_type Σ Γ T ->
   whne Σ Γ (tConst c u) -> whne Σ Γ y ->
-  cumulSpec0 typing Σ Γ Conv (tConst c u) y T ->
+  convSpec0 typing Σ Γ  (tConst c u) y T ->
   deep_neutral Σ Γ (tConst c u) n Tx sx ->
   deep_neutral Σ Γ y m Ty sy ->
   normal_form_eqb Σ n m = true.
@@ -230,20 +230,20 @@ Lemma neutral_app_inj_annotation_agreement
   isFixApp f = false -> isFixApp g = false ->
   whne Σ Γ (tApp na sa sb A B f a) ->
   whne Σ Γ (tApp na' sa' sb' A' B' g b) ->
-  cumulSpec0 typing Σ Γ Conv
+  convSpec0 typing Σ Γ
     (tApp na sa sb A B f a) (tApp na' sa' sb' A' B' g b) (tSort r) ->
   @lagree _ _ Σ Γ (tProd na sa sb A B) (tProd na' sa' sb' A' B').
 Proof.
   intros ordinary ordinary' neutral neutral' converted.
   destruct (injective Γ na na' sa sa' sb sb' A A' B B' f g a b r
     ordinary ordinary' neutral neutral' converted) as [heads args].
-  destruct (cumul_typing wfΣ _ _ _ _ _ converted) as [typed typed'].
+  destruct (conv_typing wfΣ _  _ _ _ converted) as [typed typed'].
   destruct (inversion_App_parts typed) as [binder [body [function argument]]].
   destruct (inversion_App_parts typed') as [binder' [body' [function' argument']]].
   pose proof (type_Prod Σ Γ na A B sa sb binder body) as product.
   exact (chain_lagree wfΣ hNorm hInj product (dn_whnf_prod _ _ _ _ _ _ _)
     (dn_whnf_prod _ _ _ _ _ _ _)
-    (typing_unique wfΣ Γ g _ _ (cumul_typing wfΣ _ _ _ _ _ heads).2 function')).
+    (typing_unique wfΣ Γ g _ _ (conv_typing wfΣ _  _ _ _ heads).2 function')).
 Qed.
 
 (** Declarative injectivity supplies the component conversions. Completeness
@@ -262,7 +262,7 @@ Lemma neutral_app_comparison_from_declarative_agreement
   (forall nf mf Tf Tg Sf Sg,
     deep_neutral Σ Γ f nf Tf Sf -> deep_neutral Σ Γ g mf Tg Sg ->
     declarative_neutral_agree Σ Γ f g ->
-    cumulSpec0 typing Σ Γ Conv f g (tProd na sa sb A B) ->
+    convSpec0 typing Σ Γ  f g (tProd na sa sb A B) ->
     normal_form_eqb Σ nf mf = true) ->
   (Chain Σ Γ A A' ->
     forall nA mA,
@@ -274,7 +274,7 @@ Lemma neutral_app_comparison_from_declarative_agreement
       deep_type Σ (Γ ,, vass na sa A) B nB sb ->
       deep_type Σ (Γ ,, vass na' sa' A') B' mB sb' ->
       normal_type_el_eqb Σ sb nB sb' mB = true) ->
-  (cumulSpec0 typing Σ Γ Conv a b A ->
+  (convSpec0 typing Σ Γ  a b A ->
     forall narg marg nA mA,
       deep_normal Σ Γ a narg A nA sa ->
       deep_normal Σ Γ b marg A' mA sa' ->
@@ -324,14 +324,14 @@ Lemma neutral_app_comparison_from_full_injectivity
     Γ na na' sa sa' sb sb' A A' B B' f g a b T n m Tx Ty sx sy :
   isFixApp f = false -> isFixApp g = false ->
   declarative_positive_type Σ Γ T ->
-  cumulSpec0 typing Σ Γ Conv
+  convSpec0 typing Σ Γ
     (tApp na sa sb A B f a) (tApp na' sa' sb' A' B' g b) T ->
   deep_neutral Σ Γ (tApp na sa sb A B f a) n Tx sx ->
   deep_neutral Σ Γ (tApp na' sa' sb' A' B' g b) m Ty sy ->
   (forall nf mf Tf Tg Sf Sg,
     deep_neutral Σ Γ f nf Tf Sf -> deep_neutral Σ Γ g mf Tg Sg ->
     declarative_neutral_agree Σ Γ f g ->
-    cumulSpec0 typing Σ Γ Conv f g (tProd na sa sb A B) ->
+    convSpec0 typing Σ Γ  f g (tProd na sa sb A B) ->
     normal_form_eqb Σ nf mf = true) ->
   (Chain Σ Γ A A' ->
     forall nA mA,
@@ -343,7 +343,7 @@ Lemma neutral_app_comparison_from_full_injectivity
       deep_type Σ (Γ ,, vass na sa A) B nB sb ->
       deep_type Σ (Γ ,, vass na' sa' A') B' mB sb' ->
       normal_type_el_eqb Σ sb nB sb' mB = true) ->
-  (cumulSpec0 typing Σ Γ Conv a b A ->
+  (convSpec0 typing Σ Γ  a b A ->
     forall narg marg nA mA,
       deep_normal Σ Γ a narg A nA sa ->
       deep_normal Σ Γ b marg A' mA sa' ->
@@ -371,15 +371,15 @@ Lemma neutral_app_comparison_from_components
     (injective : NeutralAppInjStatement Σ)
     Γ na na' sa sa' sb sb' A A' B B' f g a b r n m Tx Ty sx sy :
   isFixApp f = false -> isFixApp g = false ->
-  deep_type_ctor_agree Σ Γ Conv
+  deep_type_ctor_agree Σ Γ
     (tProd na sa sb A B) (tProd na' sa' sb' A' B') ->
-  cumulSpec0 typing Σ Γ Conv
+  convSpec0 typing Σ Γ
     (tApp na sa sb A B f a) (tApp na' sa' sb' A' B' g b) (tSort r) ->
   deep_neutral Σ Γ (tApp na sa sb A B f a) n Tx sx ->
   deep_neutral Σ Γ (tApp na' sa' sb' A' B' g b) m Ty sy ->
   (forall nf mf Tf Tg Sf Sg,
     deep_neutral Σ Γ f nf Tf Sf -> deep_neutral Σ Γ g mf Tg Sg ->
-    cumulSpec0 typing Σ Γ Conv f g (tProd na sa sb A B) ->
+    convSpec0 typing Σ Γ  f g (tProd na sa sb A B) ->
     normal_form_eqb Σ nf mf = true) ->
   (Chain Σ Γ A A' ->
     forall nA mA,
@@ -391,7 +391,7 @@ Lemma neutral_app_comparison_from_components
       deep_type Σ (Γ ,, vass na sa A) B nB sb ->
       deep_type Σ (Γ ,, vass na' sa' A') B' mB sb' ->
       normal_type_el_eqb Σ sb nB sb' mB = true) ->
-  (cumulSpec0 typing Σ Γ Conv a b A ->
+  (convSpec0 typing Σ Γ  a b A ->
     forall narg marg nA mA,
       deep_normal Σ Γ a narg A nA sa ->
       deep_normal Σ Γ b marg A' mA sa' ->
@@ -406,7 +406,7 @@ Proof.
     ordinary ordinary' neutral neutral' converted) as [heads args].
   destruct (deep_product_agreement annotationAgreement)
     as [binders [domainSort [domainWf [codomainSort [codomainWf [domains codomains]]]]]].
-  pose proof (pbchain_chain codomains) as codomainChain.
+  pose proof (codomains) as codomainChain.
   assert (equalDomainSort :
     (relevance_of_sort sa == relevance_of_sort sa') = true).
   { now rw domainSort eqb_refl. }
@@ -450,7 +450,7 @@ Lemma neutral_proj_comparison_from_declarative_agreement
   deep_neutral Σ Γ (tProj p u' params' s' c') m Y sy ->
   (forall md id cd pd,
     declared_projection Σ p md id cd pd ->
-    cumul_ctx_inst (fun Δ t v A => cumulSpec0 typing Σ Δ Conv t v A)
+    conv_ctx_inst (fun Δ t v A => convSpec0 typing Σ Δ  t v A)
       Γ params params' (List.rev (subst_instance u (ind_params md : context))) ->
     forall np mp,
       deep_args Σ Γ params
@@ -461,7 +461,7 @@ Lemma neutral_proj_comparison_from_declarative_agreement
   (forall nc mc Tc Tc' sc sc',
     deep_neutral Σ Γ c nc Tc sc ->
     deep_neutral Σ Γ c' mc Tc' sc' ->
-    cumulSpec0 typing Σ Γ Conv c c' (tInd p.(proj_ind) u params) ->
+    convSpec0 typing Σ Γ  c c' (tInd p.(proj_ind) u params) ->
     normal_form_eqb Σ nc mc = true) ->
   normal_form_eqb Σ n m = true.
 Proof.
@@ -502,11 +502,11 @@ Lemma neutral_app_structural_comparison
     Γ na na' sa sa' sb sb' A A' B B' f a b r
     nf nA nB narg m Tx Ty sx sy :
   isFixApp f = false ->
-  deep_type_ctor_agree Σ Γ Conv
+  deep_type_ctor_agree Σ Γ
     (tProd na sa sb A B) (tProd na' sa' sb' A' B') ->
   structural_type_form nA -> structural_type_form nB ->
   structural_type_form narg ->
-  cumulSpec0 typing Σ Γ Conv
+  convSpec0 typing Σ Γ
     (tApp na sa sb A B f a) (tApp na' sa' sb' A' B' f b) (tSort r) ->
   deep_neutral Σ Γ (tApp na sa sb A B f a)
     (nfApp na.(binder_relevance) sa sb nf nA nB narg) Tx sx ->
@@ -615,7 +615,7 @@ Corollary structural_neutral_declarative_comparison
     {Γ x y T n m Tx Ty sx sy} :
   structural_neutral_form n -> declarative_positive_type Σ Γ T ->
   deep_neutral Σ Γ x n Tx sx -> deep_neutral Σ Γ y m Ty sy ->
-  cumulSpec0 typing Σ Γ Conv x y T -> normal_form_eqb Σ n m = true.
+  convSpec0 typing Σ Γ  x y T -> normal_form_eqb Σ n m = true.
 Proof.
   intros shape positive left right converted.
   eapply structural_neutral_agreement_comparison; [exact shape| |exact left|exact right].
@@ -626,8 +626,8 @@ Qed.
 
 (** Weak-head type no-confusion forces the right endpoint to remain
     neutral when the left endpoint is neutral. *)
-Lemma type_agreement_neutral_right {Γ pb A B} :
-  deep_type_ctor_agree Σ Γ pb A B -> whne Σ Γ A -> whne Σ Γ B.
+Lemma type_agreement_neutral_right {Γ  A B} :
+  deep_type_ctor_agree Σ Γ  A B -> whne Σ Γ A -> whne Σ Γ B.
 Proof.
   intros agreement neutral. destruct agreement.
   - exfalso. now eapply deep_whne_not_sort.
@@ -656,7 +656,7 @@ Theorem structural_neutral_type_comparison_complete
     {Γ A B n m S S' R} :
   structural_neutral_form n ->
   deep_type Σ Γ A n S -> deep_type Σ Γ B m S' ->
-  cumulSpec0 typing Σ Γ Conv A B (tSort R) ->
+  convSpec0 typing Σ Γ  A B (tSort R) ->
   normal_form_eqb Σ n m = true.
 Proof.
   intros shape left right converted.
@@ -671,7 +671,7 @@ Proof.
     (structural_neutral_form_neutral n shape) headLeft)
     as [sA [UA neLeft]].
   pose proof (normal_derivation_neutral_whne wfΣ neLeft) as neutralLeft.
-  pose proof (hInj Γ Conv A0 B0 S S' S
+  pose proof (hInj Γ  A0 B0 S S' S
     (dn_whnf_ne Σ Γ A0 neutralLeft) (deep_type_red_whnf redRight)
     (normal_derivation_type_sorting Σ _ headLeft)
     (normal_derivation_type_sorting Σ _ headRight) headConv) as typeAgreement.
@@ -688,7 +688,7 @@ Corollary structural_neutral_type_comparison_iff
   structural_neutral_form n ->
   deep_type Σ Γ A n S -> deep_type Σ Γ B m S' ->
   (normal_form_eqb Σ n m = true <~>
-    cumulSpec0 typing Σ Γ Conv A B (tSort S)).
+    convSpec0 typing Σ Γ  A B (tSort S)).
 Proof.
   intros shape left right. split.
   - intro equal.
@@ -732,14 +732,14 @@ Theorem structural_neutral_type_valued_comparison
     {Γ t u n m A B nA mA s s' R T} :
   structural_neutral_form n -> typing Σ Γ t (tSort R) ->
   deep_normal Σ Γ t n A nA s -> deep_normal Σ Γ u m B mA s' ->
-  cumulSpec0 typing Σ Γ Conv t u T -> normal_form_eqb Σ n m = true.
+  convSpec0 typing Σ Γ  t u T -> normal_form_eqb Σ n m = true.
 Proof.
   intros shape sorted left right converted.
   pose proof (conversion_retype wfΣ converted sorted) as atSort.
   destruct (deep_normal_typed_at_sort wfΣ hNorm hInj left sorted)
     as [S typeLeft].
   destruct (deep_normal_typed_at_sort wfΣ hNorm hInj right
-    (cumul_typing wfΣ _ _ _ _ _ atSort).2) as [S' typeRight].
+    (conv_typing wfΣ _  _ _ _ atSort).2) as [S' typeRight].
   exact (structural_neutral_type_comparison_complete injective shape typeLeft typeRight atSort).
 Qed.
 
@@ -751,7 +751,7 @@ Theorem structural_neutral_proof_comparison
     {Γ t u A B n m nA nB s s' T} :
   structural_neutral_form nA -> Sort.is_sprop s = true ->
   deep_normal Σ Γ t n A nA s -> deep_normal Σ Γ u m B nB s' ->
-  cumulSpec0 typing Σ Γ Conv t u T -> normal_form_eqb Σ n m = true.
+  convSpec0 typing Σ Γ  t u T -> normal_form_eqb Σ n m = true.
 Proof.
   intros shape proofSort left right converted.
   assert (isSProp : s = sSProp) by (destruct s; cbn in proofSort; congruence).
@@ -762,7 +762,7 @@ Proof.
   pose proof (deep_normal_soundness Σ _ _ _ _ _ _ right) as typed'.
   pose proof (conversion_retype wfΣ converted typed) as convertedAtA.
   pose proof (typing_unique wfΣ Γ u A B
-    (cumul_typing wfΣ _ _ _ _ _ convertedAtA).2 typed') as typesChain.
+    (conv_typing wfΣ _  _ _ _ convertedAtA).2 typed') as typesChain.
   pose proof (chain_sort_indices wfΣ hNorm hInj typesChain
     (deep_type_has_type Σ _ _ _ _ leftType)
     (deep_type_has_type Σ _ _ _ _ rightType)) as sorts.
@@ -780,12 +780,12 @@ Theorem certified_neutral_universe_comparison_of_completeness
     (complete : @DeepNormalComparisonComplete cf gc Σ)
     {Γ x y r n m Tx Ty sx sy} :
   whne Σ Γ x -> whne Σ Γ y ->
-  cumulSpec0 typing Σ Γ Conv x y (tSort r) ->
+  convSpec0 typing Σ Γ  x y (tSort r) ->
   deep_neutral Σ Γ x n Tx sx -> deep_neutral Σ Γ y m Ty sy ->
   normal_form_eqb Σ n m = true.
 Proof.
   intros neutral neutral' converted left right.
-  destruct (cumul_typing wfΣ _ _ _ _ _ converted) as [typed typed'].
+  destruct (conv_typing wfΣ _  _ _ _ converted) as [typed typed'].
   pose proof (type_Sort Σ Γ r (typing_wf_local typed)
     (typing_wf_sort wfΣ typed)) as sorted.
   destruct (@deep_type_normalization_in cf gc Σ hNorm Γ x (tSort r) (Sort.super r)

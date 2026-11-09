@@ -137,7 +137,7 @@ End Traversals.
 Section MutualMembers.
   Local Instance identity_reduction_mutual : PositivityReduction :=
     fun _ _ t v => t = v.
-  Definition mock_comparison (_ : global_env_ext) (_ : context) (_ : conv_pb)
+  Definition mock_comparison (_ : global_env_ext) (_ : context)
       (_ _ _ : term) := unit.
   Context (Σ : global_env).
   Definition mutual_name : kername := (MPfile ["UniformParameters"], "mutual").
@@ -154,7 +154,7 @@ Section MutualMembers.
        ind_bodies := [nullary_body; nullary_body];
        ind_universes := Monomorphic_ctx; ind_variance := None |}.
 
-  Lemma mock_nonproof Σ' Γ t : nested_comparison_nonproof mock_comparison Σ' Γ t.
+  Lemma mock_nonproof Σ' Γ t : nested_comparison_nonproof mock_comparison Σ' Γ t  .
   Proof.
     exists (tSort Sort.type0), Sort.type1. split.
     - split; exact tt.
@@ -162,7 +162,7 @@ Section MutualMembers.
   Qed.
 
   Lemma mutual_member_source i : i < 2 ->
-    uniform_block_source mock_comparison Σ mutual_name mutual_block 0
+    uniform_block_source mock_comparison Σ mutual_name mutual_block   0
       (tInd (mkInd mutual_name i) [] []).
   Proof.
     intro bound. apply us_recursive.
@@ -173,7 +173,7 @@ Section MutualMembers.
   Qed.
 
   Example both_members_certified :
-    uniform_block mock_comparison Σ mutual_name mutual_block 0.
+    uniform_block mock_comparison Σ mutual_name mutual_block   0.
   Proof.
     constructor; [constructor; reflexivity | constructor; reflexivity |].
     constructor.

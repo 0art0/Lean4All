@@ -107,8 +107,8 @@ Context {cf : checker_flags} {gcc : GuardCheckerCorrect} {Σ : global_env_ext} (
  (injectivity : DeepTypeCtorInjStatement Σ) (heads : DeclarativeNeutralInjectivity Σ)
  {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ}
  (g g' : genv)
- (sound : forall Γ pb t u A, cumulSpec0 typing Σ Γ pb t u A -> Pcm Σ g Γ pb t u A)
- (sound' : forall Γ pb t u A, cumulSpec0 typing Σ Γ pb t u A -> Pcm Σ g' Γ pb t u A)
+ (sound : forall Γ  t u A, convSpec0 typing Σ Γ  t u A -> Pcm Σ g Γ  t u A)
+ (sound' : forall Γ  t u A, convSpec0 typing Σ Γ  t u A -> Pcm Σ g' Γ  t u A)
  (kn : kername) (md : mutual_inductive_body) (body : one_inductive_body) (k : nat) (cd : constructor_body)
  (found : nth_error body.(ind_ctors) k = Some cd)
  (constants : forall c ui v, g.(g_const) c ui v ≡ g'.(g_const) c ui v)
@@ -119,7 +119,7 @@ Context {cf : checker_flags} {gcc : GuardCheckerCorrect} {Σ : global_env_ext} (
  (parameters_absent : Forall (fun d => no_ind_occ kn d.(decl_type) /\
    option_default (no_ind_occ kn) d.(decl_body) true) (smash_context [] md.(ind_params))).
 Theorem staged_constructor_fits_locality n s
- (certificate : staged_uniform_source (cumulSpec0 typing) Σ (mkInd kn 0) (abstract_ind_instance md) n
+ (certificate : staged_uniform_source (convSpec0 typing) Σ (mkInd kn 0) (abstract_ind_instance md) n
    (firstn n (to_extended_list (smash_context [] md.(ind_params)))) (smash_context [] md.(ind_params))
    (nested_constructor_source kn md body cd))
  (typed : typing Σ (smash_context [] md.(ind_params)) (nested_constructor_source kn md body cd) (tSort s))
@@ -189,7 +189,7 @@ Theorem staged_checked_constructor_fits n body k cd
  (at_body : nth_error md.(ind_bodies) 0 = Some body)
  (at_constructor : nth_error body.(ind_ctors) k = Some cd)
  (bound : n <= context_assumptions md.(ind_params))
- (certificate : staged_uniform_source (cumulSpec0 typing) Σ (mkInd kn 0) (abstract_ind_instance md) n
+ (certificate : staged_uniform_source (convSpec0 typing) Σ (mkInd kn 0) (abstract_ind_instance md) n
    (firstn n (to_extended_list (smash_context [] md.(ind_params)))) (smash_context [] md.(ind_params))
    (nested_constructor_source kn md body cd))
  v pv indices values (count : #|pv| = context_assumptions md.(ind_params))
@@ -228,7 +228,7 @@ Qed.
 Theorem staged_checked_family_values n body
  (at_body : nth_error md.(ind_bodies) 0 = Some body)
  (bound : n <= context_assumptions md.(ind_params))
- (certificates : All (fun cd => staged_uniform_source (cumulSpec0 typing) Σ (mkInd kn 0)
+ (certificates : All (fun cd => staged_uniform_source (convSpec0 typing) Σ (mkInd kn 0)
    (abstract_ind_instance md) n (firstn n (to_extended_list (smash_context [] md.(ind_params))))
    (smash_context [] md.(ind_params)) (nested_constructor_source kn md body cd)) body.(ind_ctors))
  v pv indices x (count : #|pv| = context_assumptions md.(ind_params))
@@ -255,7 +255,7 @@ Qed.
 Theorem staged_checked_operator_locality n body
  (at_body : nth_error md.(ind_bodies) 0 = Some body)
  (bound : n <= context_assumptions md.(ind_params))
- (certificates : All (fun cd => staged_uniform_source (cumulSpec0 typing) Σ (mkInd kn 0)
+ (certificates : All (fun cd => staged_uniform_source (convSpec0 typing) Σ (mkInd kn 0)
    (abstract_ind_instance md) n (firstn n (to_extended_list (smash_context [] md.(ind_params))))
    (smash_context [] md.(ind_params)) (nested_constructor_source kn md body cd)) body.(ind_ctors))
  v args x (hv : satisfies v (global_ext_constraints Σ)) :
@@ -317,7 +317,7 @@ Theorem staged_bounded_operator_locality (L : vfam)
      𝕍 (lvl (subst_instance_valuation u v) body.(ind_sort))) n body
  (at_body : nth_error md.(ind_bodies) 0 = Some body)
  (bound : n <= context_assumptions md.(ind_params))
- (certificates : All (fun cd => staged_uniform_source (cumulSpec0 typing) Σ (mkInd kn 0)
+ (certificates : All (fun cd => staged_uniform_source (convSpec0 typing) Σ (mkInd kn 0)
    (abstract_ind_instance md) n (firstn n (to_extended_list (smash_context [] md.(ind_params))))
    (smash_context [] md.(ind_params)) (nested_constructor_source kn md body cd)) body.(ind_ctors))
  v args x (hv : satisfies v (global_ext_constraints Σ)) :

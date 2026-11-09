@@ -2,7 +2,7 @@
 (** Fixpoints and cofixpoints in the one-context checker: the two blocks are
     compared definition by definition, the types in the ambient context and
     the bodies under the LEFT block's context. The specification's congruence
-    rules ([cumul_Fix], [cumul_CoFix]) take each side's own typing data from
+    rules ([conv_Fix], [conv_CoFix]) take each side's own typing data from
     its inversion; the right bodies are read in the left context by context
     conversion ([def_body_moved]). *)
 From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
@@ -120,7 +120,7 @@ Lemma block_definitions Γ ds0 es0
  All (on_def_body (lift_typing1 (typing Σ)) (fix_context es0) Γ) es ->
  ∥ All2 (fun d d' =>
      PCUICConversionChain.Chain Σ Γ d.(dtype) d'.(dtype)
-     × cumulSpec0 typing Σ (Γ ,,, fix_context ds0) Conv d.(dbody) d'.(dbody) (lift0 #|fix_context ds0| d.(dtype))
+     × convSpec0 typing Σ (Γ ,,, fix_context ds0)  d.(dbody) d'.(dbody) (lift0 #|fix_context ds0| d.(dtype))
      × Box (d.(rarg) = d'.(rarg))
      × Box (eq_binder_annot d.(dname) d'.(dname))
      × Box (relevance_of_sort d.(dsort) = relevance_of_sort d'.(dsort))) ds es ∥.

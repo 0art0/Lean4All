@@ -1,14 +1,18 @@
-# Template Rocq syntax
+# Template syntax, quotation and PCUIC translation
+
+The `translation` directory contains the PCUIC translation, occurrence and
+variance proofs, and their regression tests. Both parts build with `make template`;
+the logical namespaces remain `MetaRocq.Template` and `MetaRocq.TemplatePCUIC`.
 
 The unannotated syntax is recovered from
 [MetaRocq commit c8cd46054518193103c3bb33aa6e15c7f489e72c](https://github.com/MetaRocq/metarocq/tree/c8cd46054518193103c3bb33aa6e15c7f489e72c),
 on its `9.1` branch, under the MIT license:
 
-- `template-rocq/theories/Ast.v`: terms, predicates, branches, `mkApps`,
+- `template/theories/Ast.v`: terms, predicates, branches, `mkApps`,
   lifting, substitution, closedness and universe substitution.
 - `common/theories/BasicAst.v`: unannotated fixpoint and context records.
 - `common/theories/Environment.v`: declaration and environment records.
-- `template-rocq/theories/AstUtils.v`: application helpers.
+- `template/theories/AstUtils.v`: application helpers.
 
 The local files are `theories/TemplateBasicAst.v`, `theories/Ast.v` and
 `theories/AstUtils.v`. Names, relevance, sorts, universe declarations and
@@ -87,11 +91,11 @@ its constraints are a `PConstraints.t` pair, and the opaque accessor comes from
 From the repository root, after `./configure.sh local`:
 
 ```sh
-make template-rocq
+make template
 ```
 
 That builds the syntax library and then the plugin. The plugin is found
-through findlib, so building `template-rocq` or `safechecker` by hand needs
+through findlib, so building `template` or `safechecker` by hand needs
 `OCAMLPATH` to contain this directory, which the root `Makefile` sets.
 
 Import the syntax with:

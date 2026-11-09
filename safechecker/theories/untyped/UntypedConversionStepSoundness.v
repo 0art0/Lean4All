@@ -61,18 +61,18 @@ Qed.
 
 (** A join is closed under conversion of either side. *)
 Lemma join_conversions {Γ t t0 u u0 A B} :
- cumulSpec0 typing Σ Γ Conv t t0 A -> cumulSpec0 typing Σ Γ Conv u u0 B ->
+ convSpec0 typing Σ Γ  t t0 A -> convSpec0 typing Σ Γ  u u0 B ->
  join Γ Γ t0 u0 -> join Γ Γ t u.
 Proof.
  intros ct cu j A' B' left right.
  pose proof (ct' := conversion_retype wfΣ ct left).
  pose proof (cu' := conversion_retype wfΣ cu right).
- destruct (j _ _ (cumul_typing wfΣ _ _ _ _ _ ct').2 (cumul_typing wfΣ _ _ _ _ _ cu').2)
+ destruct (j _ _ (conv_typing wfΣ _  _ _ _ ct').2 (conv_typing wfΣ _  _ _ _ cu').2)
    as [(t1 & u1 & c1 & d1 & e)].
  assert (closed : is_closed_context Γ) by exact (wf_local_closed_context (typing_wf_local left)).
  apply sq. exists t1, u1. split; [|split].
- - eapply cumul_Trans; [exact closed|exact ct'|exact c1].
- - eapply cumul_Trans; [exact closed|exact cu'|exact d1].
+ - eapply conv_Trans; [exact closed|exact ct'|exact c1].
+ - eapply conv_Trans; [exact closed|exact cu'|exact d1].
  - exact e.
 Qed.
 
@@ -87,7 +87,7 @@ Proof.
  destruct (normal_ctx_transport_vass_chain wfΣ (na' := na) (s' := s) hw' (PCUICConversionChain.chain_sym ch))
    as [_ [_ toR]].
  destruct (j _ _ left (toL [] _ _ right)) as [(t1 & u1 & c1 & d1 & e)].
- apply sq. exists t1, u1. split; [|split]; [exact c1|exact (toR [] _ _ _ _ d1)|exact e].
+ apply sq. exists t1, u1. split; [|split]; [exact c1|exact (toR [] _ _ _ d1)|exact e].
 Qed.
 
 (** An untyped comparison under a binder moves along a chain between the
@@ -103,7 +103,7 @@ Proof.
    as [_ [_ toC']].
  destruct (h T T (toC [] _ _ ht) (toC [] _ _ hu) (inl (PCUICConversionChain.chain_nil _ _ _)) _ _
    (toC [] _ _ left) (toC [] _ _ right)) as [(t1 & u1 & c1 & d1 & e)].
- apply sq. exists t1, u1. split; [|split]; [exact (toC' [] _ _ _ _ c1)|exact (toC' [] _ _ _ _ d1)|exact e].
+ apply sq. exists t1, u1. split; [|split]; [exact (toC' [] _ _ _ c1)|exact (toC' [] _ _ _ d1)|exact e].
 Qed.
 
 Lemma sort_head_sound Γ' a b r :
@@ -117,7 +117,7 @@ Proof.
  rewrite surface_core_strip_up in et, eu.
  apply join_strip_up. rewrite et, eu. intros X Y hl hr.
  eapply (conversion_join wfΣ); [|exact hl|exact hr].
- apply cumul_Sort; [exact (typing_wf_local hl)| | |exact equal].
+ apply conv_Sort; [exact (typing_wf_local hl)| | |exact equal].
  - exact (typing_sort_wf wfΣ hl).
  - exact (typing_sort_wf wfΣ hr).
 Qed.
@@ -166,7 +166,7 @@ Qed.
     A lambda on either side is compared by eta: the checker compares the body
     of the lambda with the other side applied to the bound variable, in the
     lambda's own binder context, and a lambda on the other side is replaced by
-    its body (beta). The specification's [cumul_η_fun] then concludes at the
+    its body (beta). The specification's [conv_η_fun] then concludes at the
     lambda's product type, which the other side is typed at by uniqueness of
     types. *)
 
@@ -228,11 +228,11 @@ Qed.
 Lemma eta_body_conversion Γ na sa sb C B s x
  (product : typing Σ Γ (tProd na sa sb C B) (tSort s))
  (typed : typing Σ Γ x (tProd na sa sb C B)) :
- cumulSpec0 typing Σ (Γ ,, vass na sa C) Conv
+ convSpec0 typing Σ (Γ ,, vass na sa C)
    (tApp na sa sb (lift0 1 C) (lift 1 1 B) (lift0 1 x) (tRel 0)) (eta_body na sa sb C B x) B.
 Proof.
  pose proof (expansion := ComputationalComparison.comp_eta_expansion_typing wfΣ product typed).
- destruct x; cbn [eta_body]; try exact (cumul_Refl typing Σ _ Conv _ _ expansion).
+ destruct x; cbn [eta_body]; try exact (conv_Refl typing Σ _  _ _ expansion).
  cbn [lift] in expansion |- *.
  pose proof (beta := ComputationalSoundness.beta_step_comparison_injective wfΣ hNorm hInj expansion).
  rewrite ComputationalComparison.comp_subst_rel0_lift_id in beta. exact beta.
@@ -244,21 +244,21 @@ Lemma eta_sound Γ na sa sb C B s t u
  (product : typing Σ Γ (tProd na sa sb C B) (tSort s))
  (left : typing Σ Γ t (tProd na sa sb C B)) (right : typing Σ Γ u (tProd na sa sb C B))
  (bodies : untyped_convertible (Σ := Σ) (Γ ,, vass na sa C) (eta_body na sa sb C B t) (eta_body na sa sb C B u)) :
- ∥ cumulSpec0 typing Σ Γ Conv t u (tProd na sa sb C B) ∥.
+ ∥ convSpec0 typing Σ Γ  t u (tProd na sa sb C B) ∥.
 Proof.
  pose proof (etaT := eta_body_conversion Γ na sa sb C B s t product left).
  pose proof (etaU := eta_body_conversion Γ na sa sb C B s u product right).
- destruct (cumul_typing wfΣ _ _ _ _ _ etaT) as [_ bodyT].
- destruct (cumul_typing wfΣ _ _ _ _ _ etaU) as [_ bodyU].
+ destruct (conv_typing wfΣ _  _ _ _ etaT) as [_ bodyT].
+ destruct (conv_typing wfΣ _  _ _ _ etaU) as [_ bodyU].
  pose proof (codomain := inversion_Prod_codom product).
  destruct (untyped_convertible_conversion wfΣ hInj hHeads hNorm hComparison bodies bodyT bodyU
    (PCUICConversionChain.chain_nil _ _ _)) as [converted].
  assert (closed : is_closed_context (Γ ,, vass na sa C))
    by exact (wf_local_closed_context (typing_wf_local bodyT)).
  apply (eta_fun_conversion (sq wfΣ) (sq product) (sq left) (sq right)). apply sq.
- eapply cumul_Trans; [exact closed|exact etaT|].
- eapply cumul_Trans; [exact closed|exact converted|].
- exact (cumul_Sym typing Σ _ Conv _ _ _ etaU).
+ eapply conv_Trans; [exact closed|exact etaT|].
+ eapply conv_Trans; [exact closed|exact converted|].
+ exact (conv_Sym typing Σ _  _ _ _ etaU).
 Qed.
 
 (** A term typed at a type comparable with a product's is typed at the product. *)
@@ -353,8 +353,8 @@ Proof.
  (* moved to the product's domain [D'] *)
  pose proof (etaT := eta_body_conversion Γ na' sa' sb' D' B s t product atProduct).
  pose proof (etaU := eta_body_conversion Γ na' sa' sb' D' B s u product rightProduct).
- destruct (cumul_typing wfΣ _ _ _ _ _ etaT) as [_ bodyT].
- destruct (cumul_typing wfΣ _ _ _ _ _ etaU) as [_ bodyU].
+ destruct (conv_typing wfΣ _  _ _ _ etaT) as [_ bodyT].
+ destruct (conv_typing wfΣ _  _ _ _ etaU) as [_ bodyU].
  pose proof (hw' := typing_wf_local bodyT).
  pose proof (bodies := untyped_convertible_vass_chain hw hw' chCD bodyT bodyU bodiesC).
  destruct (eta_sound Γ na' sa' sb' D' B s _ _ product atProduct rightProduct bodies) as [done].
@@ -392,14 +392,14 @@ Lemma irrelevance_sound Γ t u A B X s
  (left : typing Σ Γ t A) (right : typing Σ Γ u B) (comparable : comparable_types (Σ := Σ) Γ A B)
  (typedX : typing Σ Γ t X) (sorted : typing Σ Γ X (tSort s)) (sprop : Sort.is_sprop s = true)
  :
- ∥ cumulSpec0 typing Σ Γ Conv t u A ∥.
+ ∥ convSpec0 typing Σ Γ  t u A ∥.
 Proof.
  destruct comparable as [ch|(sa & sb & -> & ->)].
  - pose proof (right' := PCUICChainCollapse.chain_retype wfΣ (PCUICConversionChain.chain_sym ch) right).
    pose proof (rightX := PCUICChainCollapse.chain_retype wfΣ
      (PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _ left typedX) right').
    apply sq. eapply (conversion_retype wfΣ); [|exact left].
-   apply cumul_PI; [exact typedX|exact rightX|].
+   apply conv_PI; [exact typedX|exact rightX|].
    exists s. split; [exact sorted|exact (box (sprop_irrelevant s sprop))].
  - destruct (irrelevant_sort_absurd Γ t sa X s left typedX sorted sprop).
 Qed.
@@ -442,8 +442,8 @@ Proof.
    destruct sortedB as [sB [sortedB spropB]].
    destruct (headT Γ t A s eq_refl eq_refl left sortedA sprop w eq_refl) as [[t0 [ew redT]]].
    destruct (headU Γ u B sB eq_refl eq_refl right sortedB spropB w' eq_refl) as [[u0 [ew' redU]]].
-   destruct (cumul_typing wfΣ _ _ _ _ _ redT) as [_ leftW].
-   destruct (cumul_typing wfΣ _ _ _ _ _ redU) as [_ rightW].
+   destruct (conv_typing wfΣ _  _ _ _ redT) as [_ leftW].
+   destruct (conv_typing wfΣ _  _ _ _ redU) as [_ rightW].
    assert (closed : is_closed_context Γ) by exact (wf_local_closed_context (typing_wf_local left)).
    assert (heads : join Γ Γ t0 u0).
    { destruct (template_partial_shortcut w w') eqn:shortcut'.

@@ -4,7 +4,7 @@ import argparse
 import json
 import os
 from pathlib import Path
-from checker_layout import project_flags
+from checker_layout import project_flags, template_dir
 import subprocess
 import sys
 import tempfile
@@ -22,7 +22,7 @@ if args.model_environments:
 root = Path(__file__).resolve().parent.parent
 prefix = ["opam", "exec", f"--switch={args.switch}", "--"]
 env = os.environ.copy()
-env["OCAMLPATH"] = str(root / "template-rocq") + (":" + env["OCAMLPATH"] if env.get("OCAMLPATH") else "")
+env["OCAMLPATH"] = str(template_dir(root)) + (":" + env["OCAMLPATH"] if env.get("OCAMLPATH") else "")
 
 # Resolve the switch once rather than starting opam for every extracted file.
 env = json.loads(subprocess.check_output(
@@ -64,7 +64,7 @@ Separate Extraction nested_env_run nested_env_positive nested_env_repeated neste
     source.write_text(extraction)
     mappings = []
     for folder, namespace in [("utils", "Utils"), ("common", "Common"), ("pcuic", "PCUIC"),
-                              ("template-rocq", "Template"), ("template-pcuic", "TemplatePCUIC"),
+                              ("template", "Template"), ("template", "TemplatePCUIC"),
                               ("safechecker", "SafeChecker")]:
         mappings.extend(project_flags(root, folder, namespace))
     print("Extracting nested checker and regressions", flush=True)

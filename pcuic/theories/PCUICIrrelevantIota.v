@@ -28,7 +28,7 @@ Lemma annotated_constant_application {Γ Δ args X s} :
     (it_mkLambda_or_LetIn Δ (tSort s) (Sort.super s) (lift0 #|Δ| X))
     (app_spine Δ (Sort.super s) (tSort s) args) in
   (Σ ;;; Γ |- app : tSort s) ×
-  cumulSpec0 typing Σ Γ Conv app X (tSort s).
+  convSpec0 typing Σ Γ  app X (tSort s).
 Proof using wfΣ gc gcc positivity_stable.
   intros hw hi hX app.
   assert (hm : Σ ;;; Γ ,,, Δ |- lift0 #|Δ| X : tSort s).
@@ -146,7 +146,7 @@ Lemma projection_branch_constant X sx body :
   let bt := (case_branch_type ci.(ci_ind) md id (projection_predicate X sx)
     (mk_branch bctx body) (case_motive predctx (projection_predicate X sx)) 0 cd).2 in
   (Σ ;;; Γ ,,, canonctx |- bt : tSort sx) ×
-  cumulSpec0 typing Σ (Γ ,,, canonctx) Conv bt
+  convSpec0 typing Σ (Γ ,,, canonctx)  bt
     (lift0 #|canonctx| X) (tSort sx).
 Proof using All.
   intros hX bt.
@@ -206,7 +206,7 @@ Proof using All.
       constructor; [|constructor]. split; [reflexivity|].
       cbn zeta. rw projection_branch_context. split; [exact canonical_branch_wf|].
       split; [|exact hbt].
-      eapply type_Conv; [exact hv'|exact hbt|]. apply cumul_Sym. exact hbeta. }
+      eapply type_Conv; [exact hv'|exact hbt|]. apply conv_Sym. exact hbeta. }
   pose proof (hi := case_predicate_ctx_inst (ci := ci_br) (p := projection_predicate X sSProp)
     (typing_wf_local hc) hd hside' hc).
   pose proof (hw := typing_wf_local hm).
@@ -274,7 +274,7 @@ Lemma iota_irrel_conv_boundary {Γ ci md id cd indices c p ps brs br s} :
   Σ ;;; Γ |- case_type predctx p indices c : tSort ps ->
   nth_error id.(ind_ctors) 0 = Some cd -> nth_error brs 0 = Some br ->
   Σ ;;; Γ ,,, cbty.1 |- lift0 #|cbty.1| (case_type predctx p indices c) : tSort s ->
-  cumulSpec0 typing Σ (Γ ,,, cbty.1) Conv
+  convSpec0 typing Σ (Γ ,,, cbty.1)
     (lift0 #|cbty.1| (case_type predctx p indices c)) cbty.2 (tSort s) ->
   let ci_br := mk_case_info ci.(ci_ind) ci.(ci_npar) Irrelevant in
   let projs := make_projections ci_br c p.(pparams) p.(pindices) p.(puinst)
@@ -298,7 +298,7 @@ Proof using wfΣ gc gcc positivity_stable.
     symmetry. exact (context_subst_subst_expand_lets _ _ _ _ 0 hσ). }
   rw hred.
   pose proof (ht := substitution (Δ := []) hsub hbody).
-  pose proof (he := substitution_cumulSpec0_0 hsub hw hguard).
+  pose proof (he := substitution_convSpec0_0 hsub hw hguard).
   rw (simpl_subst_k σ (case_type predctx p indices c) 0 #|cbty.1|
     (eq_sym (subslet_length hsub))) in he.
   pose proof (hres := substitution (Δ := []) hsub hguardsort).
@@ -306,7 +306,7 @@ Proof using wfΣ gc gcc positivity_stable.
   rw (simpl_subst_k σ (case_type predctx p indices c) 0 #|cbty.1|
     (eq_sym (subslet_length hsub))) in hres.
   eapply type_Conv; [exact ht|exact hres|].
-  apply cumul_Sym. exact he.
+  apply conv_Sym. exact he.
 Qed.
 
 End Iota.

@@ -187,12 +187,12 @@ Section Accepted.
   Hypothesis declared_phantom : declared_inductive Σ (obstruction_ind "phantom")
     obstruction_phantom obstruction_phantom_body.
 
-  Context (cmp : global_env_ext -> context -> conv_pb -> term -> term -> term -> Type).
+  Context (cmp : global_env_ext -> context -> term -> term -> term -> Type).
   Hypothesis phantom_nonproof : nested_comparison_nonproof cmp
     (Σ.1, Monomorphic_ctx) [obstruction_parameter]
     (tInd (obstruction_ind "phantom") [] [tRel 0]).
   Hypothesis phantom_parameter_reflexivity :
-    ∑ A, cmp (Σ.1, Monomorphic_ctx) [obstruction_parameter] Conv (tRel 0) (tRel 0) A.
+    ∑ A, cmp (Σ.1, Monomorphic_ctx) [obstruction_parameter]  (tRel 0) (tRel 0) A.
 
   Lemma phantom_declaration_positive :
     comparison_positive_constructor cmp Σ (obstruction_kn "hidden")
@@ -218,7 +218,7 @@ Example phantom_declaration_positive_mock (Σ : global_env_ext)
     (declared : declared_inductive Σ (obstruction_ind "phantom")
       obstruction_phantom obstruction_phantom_body) :
   comparison_positive_constructor mock_comparison Σ (obstruction_kn "hidden")
-    obstruction_block 0 obstruction_parameters obstruction_source.
+ obstruction_block      0 obstruction_parameters obstruction_source.
 Proof.
   apply phantom_declaration_positive.
   - exact declared.

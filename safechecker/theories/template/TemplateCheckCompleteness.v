@@ -36,13 +36,13 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 (** The exposure certificate of a type that is already weak-head normal. *)
 Lemma exposure_refl Γ A :
   forall s, typing Σ Γ A (tSort s) ->
-    typing Σ Γ A (tSort s) * cumulSpec0 typing Σ Γ Conv A A (tSort s).
-Proof. intros s hA. exact (hA, cumul_Refl typing Σ Γ Conv A (tSort s) hA). Qed.
+    typing Σ Γ A (tSort s) * convSpec0 typing Σ Γ  A A (tSort s).
+Proof. intros s hA. exact (hA, conv_Refl typing Σ Γ  A (tSort s) hA). Qed.
 
 (** Retype a term along an exposure of its type. *)
 Lemma exposed_transport_cert {Γ t A X} (ht : typing Σ Γ t A)
     (convs : forall s, typing Σ Γ A (tSort s) ->
-      typing Σ Γ X (tSort s) * cumulSpec0 typing Σ Γ Conv A X (tSort s)) :
+      typing Σ Γ X (tSort s) * convSpec0 typing Σ Γ  A X (tSort s)) :
     typing Σ Γ t X.
 Proof.
   destruct (annotated_typing_boundary (wfΣ := wfΣ) ht) as [s hA].
@@ -63,11 +63,11 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 Lemma inferred_type_head_agreement {Γ t I E X}
     (inferred : typing Σ Γ t I) (assigned : typing Σ Γ t E)
     (convs : forall s, typing Σ Γ I (tSort s) ->
-      typing Σ Γ X (tSort s) * cumulSpec0 typing Σ Γ Conv I X (tSort s))
+      typing Σ Γ X (tSort s) * convSpec0 typing Σ Γ  I X (tSort s))
     (normal : TypingCertificates.whnf Σ Γ X)
     (expected_normal : TypingCertificates.whnf Σ Γ E)
     (core : PCUICChainCollapse.lift_core X = X)
-    (expected_core : PCUICChainCollapse.lift_core E = E) : deep_type_ctor_agree Σ Γ Conv E X.
+    (expected_core : PCUICChainCollapse.lift_core E = E) : deep_type_ctor_agree Σ Γ  E X.
 Proof.
   pose proof (hX := exposed_transport_cert wfΣ inferred convs).
   destruct (annotated_typing_boundary (wfΣ := wfΣ) assigned) as [s hE].
@@ -82,7 +82,7 @@ Lemma inferred_product_head {Γ t I na sA sB A B X}
     (inferred : typing Σ Γ t I)
     (assigned : typing Σ Γ t (tProd na sA sB A B))
     (convs : forall s, typing Σ Γ I (tSort s) ->
-      typing Σ Γ X (tSort s) * cumulSpec0 typing Σ Γ Conv I X (tSort s))
+      typing Σ Γ X (tSort s) * convSpec0 typing Σ Γ  I X (tSort s))
     (normal : TypingCertificates.whnf Σ Γ X)
     (core : PCUICChainCollapse.lift_core X = X) :
     {na' & {sA' & {sB' & {A' & {B' & X = tProd na' sA' sB' A' B'}}}}}.
@@ -261,8 +261,8 @@ Section AssignmentAgreement.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 Lemma reconstructed_subject_retype {Γ t t' A B}
-    (subjects : cumulSpec0 typing Σ Γ Conv t t' A)
-    (assigned : typing Σ Γ t B) : cumulSpec0 typing Σ Γ Conv t t' B.
+    (subjects : convSpec0 typing Σ Γ  t t' A)
+    (assigned : typing Σ Γ t B) : convSpec0 typing Σ Γ  t t' B.
 Proof.
   exact (conversion_retype wfΣ subjects assigned).
 Qed.
@@ -276,11 +276,11 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 (** A reconstruction typed at an inductive type agrees with the reference
     one: chains between inductive types collapse to conversions. *)
 Lemma reconstructed_inductive_conversion {Γ t t' i u l i' u' l'}
-    (subjects : cumulSpec0 typing Σ Γ Conv t t' (tInd i u l))
+    (subjects : convSpec0 typing Σ Γ  t t' (tInd i u l))
     (assigned : typing Σ Γ t' (tInd i' u' l')) :
-  {s & cumulSpec0 typing Σ Γ Conv (tInd i u l) (tInd i' u' l') (tSort s)}.
+  {s & convSpec0 typing Σ Γ  (tInd i u l) (tInd i' u' l') (tSort s)}.
 Proof.
-  pose proof (endpoints := cumul_typing wfΣ Γ Conv t t' _ subjects).
+  pose proof (endpoints := conv_typing wfΣ Γ  t t' _ subjects).
   destruct (annotated_typing_boundary (wfΣ := wfΣ) endpoints.1) as [s sorted].
   exists s. exact (chain_ind_collapse wfΣ hNorm hInj sorted
     (typing_unique wfΣ Γ t' _ _ endpoints.2 assigned)).
@@ -290,16 +290,16 @@ Qed.
     congruence from the two typings of the reconstructed function. *)
 Lemma reconstructed_application_conversion
     {Γ na na' sA sA' sB sB' A A' B B' f f' a a'}
-    (heads : cumulSpec0 typing Σ Γ Conv f f' (tProd na sA sB A B))
-    (arguments : cumulSpec0 typing Σ Γ Conv a a' A)
+    (heads : convSpec0 typing Σ Γ  f f' (tProd na sA sB A B))
+    (arguments : convSpec0 typing Σ Γ  a a' A)
     (new_head : typing Σ Γ f' (tProd na' sA' sB' A' B')) :
-  cumulSpec0 typing Σ Γ Conv
+  convSpec0 typing Σ Γ
     (tApp na sA sB A B f a) (tApp na' sA' sB' A' B' f' a') (subst0 [a] B).
 Proof.
-  pose proof (hf' := (cumul_typing wfΣ _ _ _ _ _ heads).2).
+  pose proof (hf' := (conv_typing wfΣ _  _ _ _ heads).2).
   pose proof (hc := typing_unique wfΣ Γ f' _ _ hf' new_head).
-  destruct (cumul_typing wfΣ _ _ _ _ _ heads) as [hf hf'L].
-  destruct (cumul_typing wfΣ _ _ _ _ _ arguments) as [ha ha'].
+  destruct (conv_typing wfΣ _  _ _ _ heads) as [hf hf'L].
+  destruct (conv_typing wfΣ _  _ _ _ arguments) as [ha ha'].
   destruct (annotated_typing_boundary (wfΣ := wfΣ) hf) as [r hp].
   destruct (annotated_typing_boundary (wfΣ := wfΣ) new_head) as [r' hp'].
   pose proof (annotated_prod_decl hp) as hj.
@@ -312,16 +312,16 @@ Proof.
   pose proof (typing_wf_local ha) as wfΓ.
   pose proof (normal_ctx_bridge_vass_chain wfΣ (normal_ctx_bridge_refl wfΓ)
     (typing_wf_local hB) (typing_wf_local hB') chA) as bridge.
-  pose proof (cumul_App typing Σ Γ Conv na na f f' a a' A A B B sA sA sB sB
-    eq_refl (compare_sort_refl Σ Conv sA)
+  pose proof (conv_App typing Σ Γ  na na f f' a a' A A B B sA sA sB sB
+    eq_refl (eq_sort_refl sA)
     (typing_wf_sort wfΣ hAs)
-    (compare_sort_refl Σ Conv sB) (typing_wf_sort wfΣ hB)
-    hj (cumul_Refl typing Σ Γ Conv A (tSort sA) hAs)
-    (cumul_Refl typing Σ _ Conv B (tSort sB) hB) heads arguments) as c1.
+    (eq_sort_refl sB) (typing_wf_sort wfΣ hB)
+    hj (conv_Refl typing Σ Γ  A (tSort sA) hAs)
+    (conv_Refl typing Σ _  B (tSort sB) hB) heads arguments) as c1.
   pose proof (normal_app_codomain_transport wfΣ Γ Γ na na' sA sA' sB sB' A A' B B' f' a'
     (normal_ctx_bridge_refl wfΓ) bridge hj hB hj' hB' hf'L new_head ha' (chain_sym chB)) as c2.
-  pose proof (conversion_retype wfΣ c2 (cumul_typing wfΣ _ _ _ _ _ c1).2) as c2'.
-  exact (cumul_Trans typing Σ Γ Conv _ _ _ _ (typing_closed_context ha) c1 c2').
+  pose proof (conversion_retype wfΣ c2 (conv_typing wfΣ _  _ _ _ c1).2) as c2'.
+  exact (conv_Trans typing Σ Γ  _ _ _ _ (typing_closed_context ha) c1 c2').
 Qed.
 End ApplicationAgreement.
 
@@ -333,25 +333,25 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 Lemma reconstruction_context_assumption {Γ Γ' na na' s s' A A'}
     (contexts : conv_ctx Σ Γ Γ') (names : eq_binder_annot na na')
     (sorts : compare_sort Σ Conv s s')
-    (domains : cumulSpec0 typing Σ Γ Conv A A' (tSort s)) :
+    (domains : convSpec0 typing Σ Γ  A A' (tSort s)) :
   conv_ctx Σ (Γ ,, vass na s A) (Γ' ,, vass na' s' A').
 Proof.
   constructor; [exact contexts|].
   apply all_decls_alpha_vass; [exact names|exact sorts|].
-  split; [exact domains|exact (cumul_typing wfΣ Γ Conv A A' (tSort s) domains).2].
+  split; [exact domains|exact (conv_typing wfΣ Γ  A A' (tSort s) domains).2].
 Qed.
 
 Lemma reconstruction_context_definition {Γ Γ' na na' s s' b b' A A'}
     (contexts : conv_ctx Σ Γ Γ') (names : eq_binder_annot na na')
     (sorts : compare_sort Σ Conv s s')
-    (values : cumulSpec0 typing Σ Γ Conv b b' A)
-    (domains : cumulSpec0 typing Σ Γ Conv A A' (tSort s)) :
+    (values : convSpec0 typing Σ Γ  b b' A)
+    (domains : convSpec0 typing Σ Γ  A A' (tSort s)) :
   conv_ctx Σ (Γ ,, vdef na s b A) (Γ' ,, vdef na' s' b' A').
 Proof.
   constructor; [exact contexts|].
   apply all_decls_alpha_vdef; [exact names|exact sorts| |].
-  - split; [exact values|exact (cumul_typing wfΣ Γ Conv b b' A values).2].
-  - split; [exact domains|exact (cumul_typing wfΣ Γ Conv A A' (tSort s) domains).2].
+  - split; [exact values|exact (conv_typing wfΣ Γ  b b' A values).2].
+  - split; [exact domains|exact (conv_typing wfΣ Γ  A A' (tSort s) domains).2].
 Qed.
 End ContextAgreement.
 
@@ -362,11 +362,11 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 (** The two reconstructed domains determine convertible binder sorts and
     therefore the same relevance. *)
 Lemma reconstructed_domain_sort {Γ A A' s s'}
-    (domains : cumulSpec0 typing Σ Γ Conv A A' (tSort s))
+    (domains : convSpec0 typing Σ Γ  A A' (tSort s))
     (sorted : typing Σ Γ A' (tSort s')) : compare_sort Σ Conv s s'.
 Proof.
   exact (sort_of_type_unique wfΣ hNorm hInj
-    (cumul_typing wfΣ Γ Conv A A' (tSort s) domains).2 sorted).
+    (conv_typing wfΣ Γ  A A' (tSort s) domains).2 sorted).
 Qed.
 
 Lemma reconstructed_product_conversion
@@ -374,10 +374,10 @@ Lemma reconstructed_product_conversion
     (old_domain : typing Σ Γ A (tSort sA))
     (new_domain : typing Σ Γ A' (tSort sA'))
     (relevance : isSortRel sA na.(binder_relevance))
-    (domains : cumulSpec0 typing Σ Γ Conv A A' (tSort sA))
+    (domains : convSpec0 typing Σ Γ  A A' (tSort sA))
     (new_codom : typing Σ (Γ ,, vass na sA' A') B' (tSort sB'))
-    (codomains : cumulSpec0 typing Σ (Γ ,, vass na sA A) Conv B B' (tSort sB)) :
-  cumulSpec0 typing Σ Γ Conv
+    (codomains : convSpec0 typing Σ (Γ ,, vass na sA A)  B B' (tSort sB)) :
+  convSpec0 typing Σ Γ
     (tProd na sA sB A B) (tProd na sA' sB' A' B') (tSort (Sort.sort_of_product sA sB)).
 Proof.
   pose proof (sorts := reconstructed_domain_sort domains new_domain).
@@ -385,10 +385,10 @@ Proof.
   pose proof (wfΓ := typing_wf_local old_domain).
   pose proof (wf_old := localenv_cons_abs wfΓ old_decl).
   pose proof (contexts := reconstruction_context_assumption wfΣ
-    (cumul_ctx_pb_refl wfΓ) (eq_binder_annot_refl na) sorts domains).
+    (conv_ctx_refl wfΓ) (eq_binder_annot_refl na) sorts domains).
   pose proof (new_codom_old := context_conversion_typing (wfΣ := wfΣ) contexts wf_old new_codom).
   pose proof (codom_sorts := reconstructed_domain_sort codomains new_codom_old).
-  eapply cumul_Prod; try eassumption; try reflexivity.
+  eapply conv_Prod; try eassumption; try reflexivity.
   - exact (typing_wf_sort wfΣ new_domain).
   - exact (typing_wf_sort wfΣ new_codom).
 Qed.
@@ -403,42 +403,42 @@ Lemma reconstructed_let_conversion
     (old_domain : typing Σ Γ A (tSort sA))
     (new_domain : typing Σ Γ A' (tSort sA'))
     (relevance : isSortRel sA na.(binder_relevance))
-    (domains : cumulSpec0 typing Σ Γ Conv A A' (tSort sA))
-    (values : cumulSpec0 typing Σ Γ Conv value value' A)
+    (domains : convSpec0 typing Σ Γ  A A' (tSort sA))
+    (values : convSpec0 typing Σ Γ  value value' A)
     (old_codom : typing Σ (Γ ,, vdef na sA value A) B (tSort sB) )
-    (bodies : cumulSpec0 typing Σ (Γ ,, vdef na sA value A) Conv body body' B)
+    (bodies : convSpec0 typing Σ (Γ ,, vdef na sA value A)  body body' B)
     (new_body : typing Σ (Γ ,, vdef na sA' value' A') body' B') :
-  cumulSpec0 typing Σ Γ Conv
+  convSpec0 typing Σ Γ
     (tLetIn na sA value A body B) (tLetIn na sA' value' A' body' B') (subst0 [value] B).
 Proof.
   pose proof (sorts := reconstructed_domain_sort wfΣ hInj hNorm domains new_domain).
-  pose proof (old_value := (cumul_typing wfΣ Γ Conv value value' A values).1).
+  pose proof (old_value := (conv_typing wfΣ Γ  value value' A values).1).
   pose proof (old_decl := recovered_definition old_domain relevance old_value).
   pose proof (wfΓ := typing_wf_local old_domain).
   pose proof (wf_old := localenv_cons_def wfΓ old_decl).
   pose proof (contexts := reconstruction_context_definition wfΣ
-    (cumul_ctx_pb_refl wfΓ) (eq_binder_annot_refl na) sorts values domains).
+    (conv_ctx_refl wfΓ) (eq_binder_annot_refl na) sorts values domains).
   pose proof (new_body_old := context_conversion_typing (wfΣ := wfΣ) contexts wf_old new_body).
   pose proof (wf_new := typing_wf_local new_body).
   pose proof (new_decl := (All_local_env_tip wf_new).2). cbn in new_decl.
   pose proof (back := conv_ctx_sym (wfΣ := wfΣ) wf_old wf_new contexts).
   pose proof (body_new := context_conversion_typing (wfΣ := wfΣ) back wf_new
-    (cumul_typing wfΣ _ Conv body body' B bodies).2).
+    (conv_typing wfΣ _  body body' B bodies).2).
   pose proof (codom_new := context_conversion_typing (wfΣ := wfΣ) back wf_new old_codom).
-  pose proof (c1 := cumul_LetIn typing Σ Γ Conv na na value value' A A' B B sA sA' sB body body'
+  pose proof (c1 := conv_LetIn typing Σ Γ  na na value value' A A' B B sA sA' sB body body'
     (eq_binder_annot_refl na) sorts (typing_wf_sort wfΣ new_domain) old_decl values domains
-    (cumul_Refl typing Σ _ Conv B (tSort sB) old_codom) bodies).
-  pose proof (c2 := cumul_zeta typing Σ Γ Conv na A' body' value' B sA' sB
+    (conv_Refl typing Σ _  B (tSort sB) old_codom) bodies).
+  pose proof (c2 := conv_zeta typing Σ Γ  na A' body' value' B sA' sB
     new_decl body_new codom_new).
-  pose proof (c2' := conversion_retype wfΣ c2 (cumul_typing wfΣ _ _ _ _ _ c1).2).
+  pose proof (c2' := conversion_retype wfΣ c2 (conv_typing wfΣ _  _ _ _ c1).2).
   destruct (annotated_typing_boundary (wfΣ := wfΣ) new_body) as [sB' hB'].
-  pose proof (c3 := cumul_zeta typing Σ Γ Conv na A' body' value' B' sA' sB'
+  pose proof (c3 := conv_zeta typing Σ Γ  na A' body' value' B' sA' sB'
     new_decl new_body hB').
-  pose proof (c3' := cumul_Sym typing Σ Γ Conv _ _ _ c3).
-  pose proof (c3'' := conversion_retype wfΣ c3' (cumul_typing wfΣ _ _ _ _ _ c2').2).
+  pose proof (c3' := conv_Sym typing Σ Γ  _ _ _ c3).
+  pose proof (c3'' := conversion_retype wfΣ c3' (conv_typing wfΣ _  _ _ _ c2').2).
   pose proof (closed := typing_closed_context old_value).
-  exact (cumul_Trans typing Σ Γ Conv _ _ _ _ closed c1
-    (cumul_Trans typing Σ Γ Conv _ _ _ _ closed c2' c3'')).
+  exact (conv_Trans typing Σ Γ  _ _ _ _ closed c1
+    (conv_Trans typing Σ Γ  _ _ _ _ closed c2' c3'')).
 Qed.
 End DefinitionAgreement.
 

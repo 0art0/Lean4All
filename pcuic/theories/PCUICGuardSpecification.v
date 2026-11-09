@@ -68,9 +68,9 @@ Record GuardFixCofixCorrect {cf : checker_flags} {gc : GuardChecker}
     guard_predicate (arities_env Σ kn md) Γ mfix ->
     guard_predicate Σ Γ mfix ;
 
-  guard_context_cumulativity_condition `{checker_flags} Σ Γ Γ' mfix :
-    All2_fold (cumul_decls (cumulSpec0 typing)
-                (fun Σ => compare_sort Σ Conv) Σ) Γ' Γ ->
+  guard_context_conversion_condition `{checker_flags} Σ Γ Γ' mfix :
+    All2_fold (conv_decls (convSpec0 typing)
+                (fun Σ => eq_sort Σ ) Σ) Γ' Γ ->
     guard_predicate Σ Γ mfix ->
     guard_predicate Σ Γ' mfix ;
 
@@ -144,10 +144,10 @@ Definition guard_complete {cf : checker_flags} {gc : GuardChecker}
   @guard_complete_condition cf gc b (guard b) (guard_correct_kind b).
 Arguments guard_complete {cf gc gcc} b.
 
-Definition guard_context_cumulativity {cf : checker_flags} {gc : GuardChecker}
+Definition guard_context_conversion {cf : checker_flags} {gc : GuardChecker}
     {gcc : GuardCheckerCorrect} {H : checker_flags} (b : FixCoFix) :=
-  @guard_context_cumulativity_condition cf gc b (guard b) (guard_correct_kind b) H.
-Arguments guard_context_cumulativity {cf gc gcc H} b.
+  @guard_context_conversion_condition cf gc b (guard b) (guard_correct_kind b) H.
+Arguments guard_context_conversion {cf gc gcc H} b.
 
 Definition guard_subst_instance {cf : checker_flags} {gc : GuardChecker}
     {gcc : GuardCheckerCorrect} {H : checker_flags} (b : FixCoFix) :=
@@ -173,7 +173,7 @@ Definition fix_guard_eq_term `{checker_flags} {gc : GuardChecker} {gcc : GuardCh
 Definition fix_guard_subst_instance `{checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} := guard_subst_instance Fix.
 Definition fix_guard_complete `{checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} := guard_complete Fix.
 Definition fix_guard_extends `{checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} := guard_extends Fix.
-Definition fix_guard_context_cumulativity `{checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} := guard_context_cumulativity Fix.
+Definition fix_guard_context_conversion `{checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} := guard_context_conversion Fix.
 Definition fix_guard_inst `{checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {pc : PositivityCriterion} := guard_inst Fix.
 Definition fix_guard_rename `{checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {pc : PositivityCriterion} := guard_rename Fix.
 
@@ -181,7 +181,7 @@ Definition cofix_guard_eq_term `{checker_flags} {gc : GuardChecker} {gcc : Guard
 Definition cofix_guard_subst_instance `{checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} := guard_subst_instance CoFix.
 Definition cofix_guard_complete `{checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} := guard_complete CoFix.
 Definition cofix_guard_extends `{checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} := guard_extends CoFix.
-Definition cofix_guard_context_cumulativity `{checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} := guard_context_cumulativity CoFix.
+Definition cofix_guard_context_conversion `{checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} := guard_context_conversion CoFix.
 Definition cofix_guard_inst `{checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {pc : PositivityCriterion} := guard_inst CoFix.
 Definition cofix_guard_rename `{checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {pc : PositivityCriterion} := guard_rename CoFix.
 

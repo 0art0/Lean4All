@@ -29,9 +29,9 @@ Proof. intro formed. exact (on_ctype_positive formed). Qed.
 
 Example comparison_constructor_certificate {cf : checker_flags} {gc : GuardChecker}
     P Σ kn md i body indices cd sorts :
-  @on_constructor (comparison_positivity_criterion (cumulSpec0 typing))
+  @on_constructor (comparison_positivity_criterion (convSpec0 typing))
     P Σ kn md i body indices cd sorts ->
-  comparison_positive_constructor (cumulSpec0 typing) Σ kn md i [] (cstr_type cd).
+  comparison_positive_constructor (convSpec0 typing) Σ kn md i [] (cstr_type cd).
 Proof. intro formed. exact (on_ctype_positive formed). Qed.
 
 Section AbstractBoundary.
@@ -49,7 +49,7 @@ End AbstractBoundary.
 Section ComparisonBoundary.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect}.
 Local Instance selected_positivity : PositivityCriterion :=
-  comparison_positivity_criterion (cumulSpec0 typing).
+  comparison_positivity_criterion (convSpec0 typing).
 
 Example comparison_typing_boundary (Σ : global_env_ext) (wellformed : wf Σ) Γ t A :
   typing Σ Γ t A -> ∑ s, typing Σ Γ A (tSort s).
@@ -69,7 +69,7 @@ Context {criterion : PositivityCriterion} {stable : PositivityStable}
 Example abstract_normal_comparison Γ t u A n m nA mA s s'
     (left : TypingCertificates.deep_normal Σ Γ t n A nA s)
     (right : TypingCertificates.deep_normal Σ Γ u m A mA s') :
-  (normal_form_eqb Σ n m = true) <~> cumulSpec0 typing Σ Γ Conv t u A.
+  (normal_form_eqb Σ n m = true) <~> convSpec0 typing Σ Γ  t u A.
 Proof.
   exact (certified_normal_comparison_iff_from_injectivity
     wellformed normalizes injective head_injective left right).
@@ -80,7 +80,7 @@ End AbstractComparison.
 Example production_constructor_certificate {cf : checker_flags} {gc : GuardChecker}
     P Σ kn md i body indices cd sorts :
   on_constructor P Σ kn md i body indices cd sorts ->
-  comparison_positive_constructor (cumulSpec0 typing) Σ kn md i [] (cstr_type cd).
+  comparison_positive_constructor (convSpec0 typing) Σ kn md i [] (cstr_type cd).
 Proof. intro formed. exact (on_ctype_positive formed). Qed.
 
 Section OrdinaryBoundary.
@@ -96,8 +96,8 @@ End OrdinaryBoundary.
     production stability instance itself uses this theorem. *)
 Example lookup_conversion_without_positivity
     {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect}
-    (Σ : global_env_ext) Γ pb t u A
-    (converted : cumulSpec0 typing Σ Γ pb t u A) Σ'
+    (Σ : global_env_ext) Γ  t u A
+    (converted : convSpec0 typing Σ Γ  t u A) Σ'
     (agreement : PCUICWeakeningEnv.lookup_agree Σ.1 Σ') :
-    cumulSpec0 typing (Σ', Σ.2) Γ pb t u A :=
-  @weakening_env_cumulSpec0_lookup cf gc gcc Σ Γ pb t u A converted Σ' agreement.
+    convSpec0 typing (Σ', Σ.2) Γ  t u A :=
+  @weakening_env_convSpec0_lookup cf gc gcc Σ Γ  t u A converted Σ' agreement.

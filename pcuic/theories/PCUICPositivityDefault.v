@@ -10,7 +10,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICGuard PCUICTyping.
     nested checker; import it only where that specific criterion is meant. *)
 
 #[export] Instance pcuic_positivity_criterion {cf : checker_flags} {gc : GuardChecker} :
-    PositivityCriterion := comparison_positivity_criterion (cumulSpec0 typing).
+    PositivityCriterion := comparison_positivity_criterion (convSpec0 typing).
 
 (** A criterion that accepts every constructor the production criterion
     accepts inherits well-formedness from it. Kernels proved sound for the

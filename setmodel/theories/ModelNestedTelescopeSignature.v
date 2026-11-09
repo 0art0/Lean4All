@@ -145,7 +145,7 @@ Qed.
 Section CheckedFields.
 Context {cf : checker_flags} (Σ : global_env_ext) (g : genv)
  (hsnd : forall Γ t A, typing Σ Γ t A -> Pty Σ g Γ t A)
- (hconv : forall Γ pb t u A, cumulSpec0 typing Σ Γ pb t u A -> Pcm Σ g Γ pb t u A).
+ (hconv : forall Γ  t u A, convSpec0 typing Σ Γ  t u A -> Pcm Σ g Γ  t u A).
 Theorem telescope_checked_local_typing kn nb n u0 (Fit : valuation -> nat -> list ZFSet -> SProp)
  (bottom : forall v E ind instance args, inductive_mind ind = kn -> inductive_ind ind < nb ->
    ∅ ∈ interp g v E (tInd ind instance args))

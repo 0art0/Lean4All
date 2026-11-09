@@ -113,13 +113,13 @@ Lemma recovered_declaration_term_conversion {Γ Ξ Θ s s' t T}
     (hwΓ : wf_local Σ Γ)
     (substitutions : conv_subslet2 (Σ := Σ) Γ s s' Ξ Ξ)
     (typed : typing Σ (Γ ,,, Ξ ,,, Θ) t T) :
-    cumulSpec0 typing Σ (Γ ,,, subst_context s 0 Θ) Conv
+    convSpec0 typing Σ (Γ ,,, subst_context s 0 Θ)
       (subst s #|Θ| t) (subst s' #|Θ| t) (subst s #|Θ| T).
 Proof.
   pose proof (hw := typing_wf_local typed).
   pose proof (hwΞ := (All_local_env_app_inv hw).1).
   pose proof (base := conv_subslet2_conv_subst (wfΣ := wfΣ) hwΓ hwΞ hwΞ
-    (cumul_ctx_pb_refl hwΞ) substitutions).
+    (conv_ctx_refl hwΞ) substitutions).
   assert (contexts : All_local_env (lift_typing1
     (fun Δ a A => typing Σ Δ a A * sc_pred (Σ := Σ) Δ a A)) (Γ ,,, Ξ ,,, Θ)).
   { eapply All_local_env_impl; [exact hw|]. intros Δ j hj.
@@ -160,9 +160,9 @@ Qed.
 Lemma reconstructed_branch_conclusion_conversion {Γ ind k md id cd u params params'}
     (hwΓ : wf_local Σ Γ) (declared : declared_constructor Σ (ind, k) md id cd)
     (instance : consistent_instance_ext Σ md.(ind_universes) u)
-    (parameters : cumul_ctx_inst (typed_cumul (Σ := Σ)) Γ params params'
+    (parameters : conv_ctx_inst (typed_conv (Σ := Σ)) Γ params params'
       (List.rev (subst_instance u md.(ind_params)))) :
-    cumulSpec0 typing Σ (Γ ,,, inst_case_context params u (cstr_branch_context ind md cd)) Conv
+    convSpec0 typing Σ (Γ ,,, inst_case_context params u (cstr_branch_context ind md cd))
       (tInd ind u (map (lift0 #|cd.(cstr_args)|) params ++
         map (subst (List.rev params) #|cd.(cstr_args)|)
           (map (expand_lets_k (subst_instance u md.(ind_params)) #|cd.(cstr_args)|)
@@ -176,7 +176,7 @@ Proof.
   pose proof (conclusion := conv_boundary_cstr_conclusion (wfΣ := wfΣ) hwΓ declared instance).
   unfold cstr_telescope in conclusion. rw app_context_assoc in conclusion.
   pose proof (hwParams := (All_local_env_app_inv (typing_wf_local conclusion)).1).
-  destruct (cumul_ctx_inst_subslet (wfΣ := wfΣ) hwParams parameters)
+  destruct (conv_ctx_inst_subslet (wfΣ := wfΣ) hwParams parameters)
     as [right [s [s' [sub [sub' compared]]]]].
   pose proof (conversion := recovered_declaration_term_conversion hwΓ compared conclusion).
   assert (count : context_assumptions md.(ind_params) = #|params|).
@@ -200,8 +200,8 @@ Lemma reconstructed_branch_conclusion_conversion_sub {Γ ind k md id cd u params
     (sub' : context_subst (subst_instance u md.(ind_params)) params' s')
     (compared : conv_subslet2 (Σ := Σ) Γ s s'
       (subst_instance u md.(ind_params)) (subst_instance u md.(ind_params))) :
-    cumulSpec0 typing Σ
-      (Γ ,,, inst_case_context params u (cstr_branch_context ind md cd)) Conv
+    convSpec0 typing Σ
+      (Γ ,,, inst_case_context params u (cstr_branch_context ind md cd))
       (tInd ind u (map (lift0 #|cd.(cstr_args)|) params ++
         map (subst (List.rev params) #|cd.(cstr_args)|)
           (map (expand_lets_k (subst_instance u md.(ind_params)) #|cd.(cstr_args)|)

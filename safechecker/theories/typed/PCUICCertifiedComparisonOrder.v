@@ -304,7 +304,7 @@ Lemma deep_type_reindex_sort (w : wf Σ) Γ A n source_sort target_sort
 Proof.
   unfold CC.deep_type in normal. depelim normal. depelim normal1.
   pose (converted := conv_retarget (wfΣ := w) c target).
-  pose (endpoint := (cumul_typing w _ _ _ _ _ converted).2).
+  pose (endpoint := (conv_typing w _  _ _ _ converted).2).
   destruct (deep_type_whnf_reindex_sort _ _ _ _ _ normal2 endpoint equal) as [moved same].
   exists (CC.dn_type_red Σ Γ A A' n target_sort
     (CC.dn_red_type Σ Γ A A' target_sort target normal1_1 normal1_2 converted) moved).

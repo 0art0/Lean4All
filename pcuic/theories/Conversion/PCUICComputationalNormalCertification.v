@@ -144,20 +144,20 @@ Definition certification_property (j : normalization_judgment) : Type :=
 
 (** Computational conversion transports source typing along reduction. *)
 Lemma computation_red_sound {Γ t u T} (hr : whred Σ Γ t u) :
-  typing Σ Γ t T -> typing Σ Γ u T × cumulSpec0 typing Σ Γ Conv t u T.
+  typing Σ Γ t T -> typing Σ Γ u T × convSpec0 typing Σ Γ  t u T.
 Proof.
   exact (comp_residuals_whred_sound wfΣ hNorm hInj hr
     (normal_derivation_comp_residuals wfΣ hNorm hInj hHeads hr)).
 Qed.
 
 Lemma computation_step_sound {Γ t u T} (hr : whred1 Σ Γ t u) :
-  typing Σ Γ t T -> typing Σ Γ u T × cumulSpec0 typing Σ Γ Conv t u T.
+  typing Σ Γ t T -> typing Σ Γ u T × convSpec0 typing Σ Γ  t u T.
 Proof. exact (computation_red_sound (dn_red_step Σ Γ t u u hr (dn_red_refl Σ Γ u))). Qed.
 
 Lemma computation_type_red_sound {Γ A B s s0}
     (hr : deep_red_type Σ Γ A B s) :
   typing Σ Γ A (tSort s0) ->
-  typing Σ Γ B (tSort s0) × cumulSpec0 typing Σ Γ Conv A B (tSort s0).
+  typing Σ Γ B (tSort s0) × convSpec0 typing Σ Γ  A B (tSort s0).
 Proof.
   exact (comp_deep_red_type_conv wfΣ hNorm hInj hr
     (normal_derivation_comp_residuals wfΣ hNorm hInj hHeads hr)).
@@ -165,7 +165,7 @@ Qed.
 
 Lemma computation_term_red_sound {Γ t u A s T}
     (hr : deep_red_term Σ Γ t u A s) :
-  typing Σ Γ t T -> typing Σ Γ u T × cumulSpec0 typing Σ Γ Conv t u T.
+  typing Σ Γ t T -> typing Σ Γ u T × convSpec0 typing Σ Γ  t u T.
 Proof.
   exact (comp_deep_red_term_conv wfΣ hNorm hInj hr
     (normal_derivation_comp_residuals wfΣ hNorm hInj hHeads hr)).
@@ -300,7 +300,7 @@ Lemma certification_app_compatible {Γ na sA sB A B na' sA' sB' A' B' S nTf nA n
   normal_form_eqb Σ nTf (nfProd na.(binder_relevance) sA sB nA nB) = true ->
   typing Σ Γ (tProd na' sA' sB' A' B') (tSort S) ->
   typing Σ Γ (tProd na sA sB A B) (tSort (Sort.sort_of_product sA sB)) ->
-  cumulSpec0 typing Σ Γ Conv (tProd na' sA' sB' A' B') (tProd na sA sB A B)
+  convSpec0 typing Σ Γ  (tProd na' sA' sB' A' B') (tProd na sA sB A B)
     (tSort (Sort.sort_of_product sA sB)).
 Proof.
   intros w r e hT hA hB eq t1 t2.
@@ -313,7 +313,7 @@ Proof.
   pose proof (hs Γ Γ _ _ _ S S (normal_ctx_bridge_refl (typing_wf_local t1)) hT hd t1 t2' eq
     (normal_derivation_comp_residuals wfΣ hNorm hInj hHeads hT)
     (normal_derivation_comp_residuals wfΣ hNorm hInj hHeads hd)) as c.
-  apply cumul_Sym. exact (conversion_retype wfΣ (cumul_Sym typing Σ Γ Conv _ _ _ c) t2).
+  apply conv_Sym. exact (conversion_retype wfΣ (conv_Sym typing Σ Γ  _ _ _ c) t2).
 Qed.
 
 (** A term of a certified type whose normal form is a sort up to lifts is a
@@ -350,7 +350,7 @@ Lemma certification_type_sort_el {Γ A n S} :
 Proof.
   unfold C.deep_type. intros h u u0 s0 hu ws hel.
   depelim h. depelim h1.
-  pose proof (cumul_typing wfΣ _ _ _ _ _ c).2 as hA'.
+  pose proof (conv_typing wfΣ _  _ _ _ c).2 as hA'.
   exact (certification_type_whnf_sort_el h2 u u0 s0
     (type_Conv Σ Γ u A A' S hu hA' c) ws hel).
 Qed.
@@ -495,8 +495,8 @@ Proof.
   1:{ intros s0 hA.
     destruct (computation_type_red_sound h1 hA) as [hA'0 hc].
     destruct (IHh2 _ hA'0) as [hA' hcert].
-    pose proof (conversion_retype wfΣ (cumul_Sym typing Σ Γ Conv _ _ _ hc) hA') as hback.
-    pose proof (cumul_typing wfΣ _ _ _ _ _ hback).2 as hAs.
+    pose proof (conversion_retype wfΣ (conv_Sym typing Σ Γ  _ _ _ hc) hA') as hback.
+    pose proof (conv_typing wfΣ _  _ _ _ hback).2 as hAs.
     split; [exact hAs|].
     eapply C.dn_type_red; [exact (IHh1 hAs)|exact hcert]. }
   1:{ intros s0 hsort.
@@ -659,14 +659,14 @@ Proof.
     destruct (inversion_App_parts ht) as [hj [hB [hf ha]]].
     destruct (IHh2 _ hf) as [hfT [hTf hn]].
     pose proof (hProd := type_Prod Σ Γ na A B sA sB hj hB).
-    assert (compatible : cumulSpec0 typing Σ Γ Conv (tProd na' sA' sB' A' B')
+    assert (compatible : convSpec0 typing Σ Γ  (tProd na' sA' sB' A' B')
       (tProd na sA sB A B) (tSort (Sort.sort_of_product sA sB))).
     { eapply certification_app_compatible; eassumption. }
     (* the head's product and the stored one have convertible components, so
        the argument also has the head's domain as a type, and the result type
        read off the head's product is convertible to the stored codomain's *)
     destruct (type_ctor_inj_product_injective hInj Γ na na' sA sA' sB sB' A A' B B'
-      _ _ _ hProd hTf (cumul_Sym typing Σ Γ Conv _ _ _ compatible))
+      _ _ _ hProd hTf (conv_Sym typing Σ Γ  _ _ _ compatible))
       as [_ [_ [_ [_ [_ [cA cB]]]]]].
     destruct (inversion_tProd hTf) as [hj' hB'].
     pose proof (hA' := unlift_TypUniv hj').
@@ -710,7 +710,7 @@ Proof.
     - exact (IHh1 _ ht).
     - exact (IHh2 _ hI).2.
     - exact (IHh3 (certification_args_typing_of_ctx_inst hwP hip)).
-    - apply cumul_Sym. exact (chain_ind_collapse wfΣ hNorm hInj (IHh2 _ hI).1
+    - apply conv_Sym. exact (chain_ind_collapse wfΣ hNorm hInj (IHh2 _ hI).1
         (typing_unique wfΣ Γ c _ _ hc hcTc)).
     - exact hn.
     - exact (IHh6 _ hs).2.

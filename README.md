@@ -31,9 +31,8 @@ Exit codes: 0 accept, 1 reject, 2 declined or parse error, 3 usage.
 | Directory | Content |
 |---|---|
 | `utils`, `common` | Shared libraries, universes and environments |
-| `template-rocq` | Unannotated Template syntax and the quoting plugin; see its [README](template-rocq/README.md) |
+| `template` | Template syntax, quoting plugin, and PCUIC translations; see its [README](template/README.md) |
 | `pcuic` | Annotated syntax, typing, typed conversion and the normal-form developments |
-| `template-pcuic` | Translation between Template and PCUIC |
 | `safechecker` | Executable conversion and type checking with soundness and completeness proofs; see its [README](safechecker/theories/README.md) |
 | `setmodel` | A set model of the kernel: consistency for the structural guard; see its [README](setmodel/README.md) and [NOTICE](setmodel/NOTICE) for the vendored ZF library (CC-BY-4.0) |
 | `export` | The NDJSON export format: verified JSON layer, `rocq4all` dialect, Lean reader and translation; see [FORMAT.md](export/FORMAT.md) |

@@ -335,7 +335,7 @@ Qed.
 Lemma spine_annots_noapp h : isApp h = false -> spine_annots h = [].
 Proof. destruct h; intros hh; cbn in *; try reflexivity. discriminate hh. Qed.
 
-(** Every argument is in the domain its node is annotated with. *)
+(** Every argument is in the domain its node is annotated . *)
 Fixpoint ArgsIn g v (E : nat -> ZFSet) (l : list app_annot) : SProp :=
   match l with
   | [] => TrueS

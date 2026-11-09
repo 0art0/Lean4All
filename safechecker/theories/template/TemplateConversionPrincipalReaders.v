@@ -323,7 +323,9 @@ Proof.
      destruct (IHcert4 _ source) as [W0 [s00 [ex [trace [[sorted smaller] read]]]]].
      assert (eW0 : strip_ind_up W0 = tInd p.(proj_ind) u' args).
      { destruct ex as [[-> ->]|(?&?&?&eA&->)]; [reflexivity|]. cbn. now rw eA. }
-     pose proof (same := principal_strip_agree _ _ _ _ _ _ _ _ _ _ trace w eW0 e2).
+     match goal with stripped : strip_ind_up W = tInd _ _ _ |- _ =>
+       pose proof (same := principal_strip_agree _ _ _ _ _ _ _ _ _ _ trace w eW0 stripped)
+     end.
      injection same as insts parameters. subst v args0.
      destruct (principal_ind_head_task _ _ _ _ _ _ trace eW0) as [query [qend qsize]].
      eexists; eexists; split; [left; split; reflexivity|]. exists (C.dn_red_refl Σ Γ _). split; [split|].
@@ -345,8 +347,7 @@ Proof.
          change (csize trace + 3 < Datatypes.S (csize cert1 + csize cert2 + csize cert3 +
            csize cert4 + csize cert5 + csize cert6 + csize cert7)). lia. }
        pose proof (exposed := earlier Γ T0 query lower _ sorted).
-       exact (reader_projection model _ _ _ _ _ _ _ _ _ _ _ _ _
-         d e1 read_c _ exposed qend).
+       eapply reader_projection; [exact d|eassumption|exact read_c|exact exposed|exact qend].
  - depelim source.
    + match goal with d : template_declared_head_type _ _ _ |- _ => depelim d end.
    + pose proof (same := declared_inductive_inj
@@ -531,7 +532,7 @@ Proof.
  exists nb, sc, sd, D, E. split.
  - rw -shape. exact (template_query_steps query).
  - rw -shape. eapply type_Conv; [exact inferred| |exact converted].
-   exact (cumul_typing wfΣ _ Conv _ _ _ converted).2.
+   exact (conv_typing wfΣ _  _ _ _ converted).2.
 Qed.
 End Exposure.
 

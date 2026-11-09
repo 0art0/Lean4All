@@ -488,7 +488,7 @@ Proof.
  - contradiction.
  - apply sq. eapply dpt_ind; [exact d|eapply nonrecord; reflexivity || exact d|].
    apply relevance_of_nonproof.
-   pose proof (PCUICNormalComplete.compare_sort_is_prop (Σ := Σ) Conv _ _
+   pose proof (PCUICNormalComplete.compare_sort_is_prop (Σ := Σ)  _ _
      (proj1 (normal_sort_eqb_spec Σ _ _) e)) as relevance.
    rewrite <- relevance. exact nonproof.
  - apply sq. eapply dpt_neutral; [eassumption|eassumption|apply relevance_of_nonproof; exact nonproof].
@@ -526,7 +526,7 @@ Proof.
 Qed.
 Lemma origin_positive_own (parent : origin_view_problem (Σ := Σ))
  (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false)
- (agreement : ∥ deep_type_ctor_agree Σ parent.(origin_request).(problem_context) Conv
+ (agreement : ∥ deep_type_ctor_agree Σ parent.(origin_request).(problem_context)
    parent.(origin_request).(problem_type) parent.(request_origin).(origin_type) ∥)
  (positive : ∥ declarative_positive_type Σ parent.(origin_request).(problem_context) parent.(origin_request).(problem_type) ∥) :
  ∥ declarative_positive_type Σ parent.(request_origin).(origin_context) parent.(request_origin).(origin_type) ∥.
@@ -793,7 +793,7 @@ Proof.
  depelim head. cbn [cstr_node_type] in principal, chain.
  destruct (annotated_typing_boundary (wfΣ := w) principal) as [r sorted].
  destruct (annotated_typing_boundary (wfΣ := w) typed) as [r' sortedTarget].
- destruct (type_ctor_inj_ind_left inj Γ Conv ind inst _ (tInd target result_inst params) r r' r
+ destruct (type_ctor_inj_ind_left inj Γ  ind inst _ (tInd target result_inst params) r r' r
    (TypingCertificates.dn_whnf_ind Σ Γ _ _ _) (TypingCertificates.dn_whnf_ind Σ Γ _ _ _)
    sorted sortedTarget
    (snd (PCUICSafeConversionElChains.chain_cores w norm inj sorted
@@ -895,7 +895,7 @@ Proof.
  exfalso. exact (head_shapes_disagreeing_types_total Γ t u S s ht hu hs compared failed).
 Qed.
 Lemma sort_agreement_right Γ S R
- (agreement : ∥ deep_type_ctor_agree Σ Γ Conv (tSort S) R ∥) : exists S', R = tSort S'.
+ (agreement : ∥ deep_type_ctor_agree Σ Γ  (tSort S) R ∥) : exists S', R = tSort S'.
 Proof.
  destruct agreement as [agreement]. depelim agreement; [eexists; reflexivity|].
  exfalso. eapply deep_whne_not_sort; eassumption.

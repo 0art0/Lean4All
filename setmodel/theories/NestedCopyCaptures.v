@@ -70,7 +70,7 @@ Record nested_copy_origin (copy : nested_numbered_copy) := {
    (firstn nco_block.(ind_npars) copy.(nncopy_arguments)) nco_body;
  nco_constructors : All2 (fun cd child => ∑ abstracted,
    (closedn #|firstn nco_block.(ind_npars) copy.(nncopy_arguments)| abstracted = true) *
-   comparison_abstract_nested_constructor (cumulSpec0 typing)
+   comparison_abstract_nested_constructor (convSpec0 typing)
      (Σ.1,nco_block.(ind_universes)) copy.(nncopy_ind) copy.(nncopy_marker)
      (abstract_ind_instance nco_block) nco_uniform
      (firstn nco_uniform (to_extended_list (smash_context [] nco_block.(ind_params))))
@@ -109,7 +109,7 @@ Record expansion_invariant : Type := {
      (map (nested_constructor_source ind.(inductive_mind) container body) body.(ind_ctors)) marker ->
    Inv Γ (tInd ind u args) ->
    All (fun cd => forall abstracted,
-     comparison_abstract_nested_constructor (cumulSpec0 typing) (Σ.1,container.(ind_universes)) ind marker
+     comparison_abstract_nested_constructor (convSpec0 typing) (Σ.1,container.(ind_universes)) ind marker
        (abstract_ind_instance container) nrec
        (firstn nrec (to_extended_list (smash_context [] container.(ind_params))))
        (smash_context [] container.(ind_params))
@@ -174,7 +174,7 @@ Proof.
        All (fun cd => closedn #|firstn container.(ind_npars) args|
          (nested_constructor_source ind.(inductive_mind) container body cd)) cds ->
        All (fun cd => forall abstracted,
-         comparison_abstract_nested_constructor (cumulSpec0 typing) (Σ.1,container.(ind_universes)) ind marker
+         comparison_abstract_nested_constructor (convSpec0 typing) (Σ.1,container.(ind_universes)) ind marker
            (abstract_ind_instance container) nrec
            (firstn nrec (to_extended_list (smash_context [] container.(ind_params))))
            (smash_context [] container.(ind_params))
@@ -182,7 +182,7 @@ Proof.
          Inv (Γ ,,, nested_open_context u container nrec args)
            (nested_constructor_instance u (nested_open_arguments container nrec args) abstracted)) cds ->
        All2 (fun cd child => ∑ abstracted,
-         comparison_abstract_nested_constructor (cumulSpec0 typing) (Σ.1,container.(ind_universes)) ind marker
+         comparison_abstract_nested_constructor (convSpec0 typing) (Σ.1,container.(ind_universes)) ind marker
            (abstract_ind_instance container) nrec
            (firstn nrec (to_extended_list (smash_context [] container.(ind_params))))
            (smash_context [] container.(ind_params))
@@ -192,7 +192,7 @@ Proof.
        forall start numbered, nested_constructors_numbering (((marker,u),next)::bindings) start cs numbered ->
        (All2 (fun cd child => ∑ abstracted,
          (closedn #|firstn container.(ind_npars) args| abstracted = true) *
-         comparison_abstract_nested_constructor (cumulSpec0 typing) (Σ.1,container.(ind_universes)) ind marker
+         comparison_abstract_nested_constructor (convSpec0 typing) (Σ.1,container.(ind_universes)) ind marker
            (abstract_ind_instance container) nrec
            (firstn nrec (to_extended_list (smash_context [] container.(ind_params))))
            (smash_context [] container.(ind_params))
@@ -276,7 +276,7 @@ Definition nested_constructor_copy_origins heads Γ marker u t c
 
 
 Definition nested_copy_abstraction copy (origin : nested_copy_origin copy) cd abstracted :=
- comparison_abstract_nested_constructor (cumulSpec0 typing)
+ comparison_abstract_nested_constructor (convSpec0 typing)
    (Σ.1,(nco_block _ origin).(ind_universes)) copy.(nncopy_ind) copy.(nncopy_marker)
    (abstract_ind_instance (nco_block _ origin)) (nco_uniform _ origin)
    (firstn (nco_uniform _ origin)

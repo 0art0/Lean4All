@@ -29,7 +29,7 @@ Module C := TypingCertificates.
     the type. This is what recovery uses to retype a term along the exposure. *)
 Definition exposed_head {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} (Σ : global_env_ext) Γ A u : Type :=
   (forall s, typing Σ Γ A (tSort s) ->
-    typing Σ Γ u (tSort s) * cumulSpec0 typing Σ Γ Conv A u (tSort s))
+    typing Σ Γ u (tSort s) * convSpec0 typing Σ Γ  A u (tSort s))
   * C.whnf Σ Γ u.
 
 Lemma super_sort_not_sprop s : Sort.is_sprop (Sort.super s) = false.
@@ -73,17 +73,17 @@ Qed.
 
 (** Retype along the conversion accumulated so far, at any sort of [A]. *)
 Lemma exposed_conversion (w : wf Σ) {Γ A t T}
-    (converted : cumulSpec0 typing Σ Γ Conv A t T) s
+    (converted : convSpec0 typing Σ Γ  A t T) s
     (hA : typing Σ Γ A (tSort s)) :
-  typing Σ Γ t (tSort s) * cumulSpec0 typing Σ Γ Conv A t (tSort s).
+  typing Σ Γ t (tSort s) * convSpec0 typing Σ Γ  A t (tSort s).
 Proof.
   pose proof (retargeted := conv_retarget (wfΣ := w) converted hA).
-  exact ((cumul_typing w Γ Conv A t (tSort s) retargeted).2, retargeted).
+  exact ((conv_typing w Γ  A t (tSort s) retargeted).2, retargeted).
 Qed.
 
 Lemma exposed_step_sorted {Γ A t T}
     (sortedA : ∥ ∑ s, typing Σ Γ A (tSort s) ∥)
-    (converted : ∥ cumulSpec0 typing Σ Γ Conv A t T ∥) :
+    (converted : ∥ convSpec0 typing Σ Γ  A t T ∥) :
   ∥ ∑ s, typing Σ Γ t (tSort s) ∥.
 Proof.
   pose proof wfΣ as [w].
@@ -92,14 +92,14 @@ Proof.
 Qed.
 
 Lemma exposed_trans {Γ A t u T}
-    (converted : ∥ cumulSpec0 typing Σ Γ Conv A t T ∥)
+    (converted : ∥ convSpec0 typing Σ Γ  A t T ∥)
     (typed : ∥ typing Σ Γ t T ∥)
-    (stepped : ∥ typing Σ Γ u T * cumulSpec0 typing Σ Γ Conv t u T ∥) :
-  ∥ cumulSpec0 typing Σ Γ Conv A u T ∥.
+    (stepped : ∥ typing Σ Γ u T * convSpec0 typing Σ Γ  t u T ∥) :
+  ∥ convSpec0 typing Σ Γ  A u T ∥.
 Proof.
   pose proof wfΣ as [w].
   destruct converted as [c1]. destruct typed as [ht]. destruct stepped as [[_ c2]].
-  apply sq. eapply cumul_Trans; [exact (typing_closed_context (wfΣ := w) ht)|exact c1|exact c2].
+  apply sq. eapply conv_Trans; [exact (typing_closed_context (wfΣ := w) ht)|exact c1|exact c2].
 Qed.
 
 (** The guarded step stops only at a weak-head normal form: it makes progress
@@ -107,7 +107,7 @@ Qed.
     answered. *)
 Lemma exposure_stop_whnf {Γ A t T}
     (sortedA : ∥ ∑ s, typing Σ Γ A (tSort s) ∥)
-    (typed : ∥ typing Σ Γ t T ∥) (converted : ∥ cumulSpec0 typing Σ Γ Conv A t T ∥)
+    (typed : ∥ typing Σ Γ t T ∥) (converted : ∥ convSpec0 typing Σ Γ  A t T ∥)
     (failed : guarded_head_step_using wfΣ hInj hHeads hNorm hComparison exposure_guards Γ t T typed = None) :
   ∥ exposed_head Σ Γ A t ∥.
 Proof.
@@ -126,7 +126,7 @@ Qed.
 
 Fixpoint exposure_loop Γ A T (sortedA : ∥ ∑ s, typing Σ Γ A (tSort s) ∥) t
     (accessible : Acc (sorted_head_step Γ) t)
-    (typed : ∥ typing Σ Γ t T ∥) (converted : ∥ cumulSpec0 typing Σ Γ Conv A t T ∥)
+    (typed : ∥ typing Σ Γ t T ∥) (converted : ∥ convSpec0 typing Σ Γ  A t T ∥)
     {struct accessible} : { u : term & ∥ exposed_head Σ Γ A u ∥ }.
 Proof.
   destruct (guarded_head_step_using wfΣ hInj hHeads hNorm hComparison exposure_guards Γ t T typed)
@@ -147,6 +147,6 @@ Proof.
   refine (exposure_loop Γ A T sortedA A
     (Acc_intro_generator 1000 (sorted_head_step_well_founded Γ) A) typed _).
   pose proof wfΣ as [w]. destruct typed as [ht].
-  exact (sq (cumul_Refl typing Σ Γ Conv A T ht)).
+  exact (sq (conv_Refl typing Σ Γ  A T ht)).
 Defined.
 End Exposure.

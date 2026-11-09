@@ -163,7 +163,7 @@ direct check (`direct_inductive`) followed by the recorded-prefix uniform check
 there is no core/public split and no post-pass over the result. Soundness
 (`run_template_kernel_environment_uniform_sound`,
 `check_template_kernel_environment_sound`) concludes well-formedness under
-`uniform_comparison_positivity_criterion (cumulSpec0 typing)`; the production
+`uniform_comparison_positivity_criterion (convSpec0 typing)`; the production
 criterion form is `check_template_kernel_environment_criterion_sound`.
 `direct_base_kernel_environment` is the same run without the uniform check;
 it is kept for tests and for the refinement proofs.

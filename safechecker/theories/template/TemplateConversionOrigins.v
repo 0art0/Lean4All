@@ -135,7 +135,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 Local Abbreviation universes := (template_universes Σ).
 
 Definition template_type_origin_conversion (p : template_type_origin (Σ := Σ)) : Prop :=
-  ∥ cumulSpec0 typing Σ p.(types_left).(problem_context) Conv p.(types_left).(problem_left)
+  ∥ convSpec0 typing Σ p.(types_left).(problem_context)  p.(types_left).(problem_left)
     p.(types_right).(problem_left) (tSort p.(types_left_sort)) ∥.
 
 (** This decision is used only in the simulation proof. Sort agreement makes
@@ -154,7 +154,7 @@ Proof.
       (retarget_sort (sq wfΣ) right sorts ws) (sort_of_sort_typing (typing_context left) ws)).
   - refine (ConvError (shape_rejection_error p.(types_left).(problem_left) p.(types_right).(problem_left)) _).
     intros [converted]. destruct right as [right].
-    pose proof (same := sort_of_type_unique wfΣ hNorm hInj (cumul_typing wfΣ _ Conv _ _ _ converted).2 right).
+    pose proof (same := sort_of_type_unique wfΣ hNorm hInj (conv_typing wfΣ _  _ _ _ converted).2 right).
     apply normal_sort_eqb_spec in same. rw sorts in same. discriminate same.
 Defined.
 

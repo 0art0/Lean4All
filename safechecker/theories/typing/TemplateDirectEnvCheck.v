@@ -192,7 +192,7 @@ Lemma direct_constant_relevance {cf : checker_flags} {gc : GuardChecker} {pc : P
   relevance_of_sort s0 = rel_of_Type -> crel = rel_of_Type.
 Proof.
   intros h1 e h2 e0. rw -e -e0.
-  exact (compare_sort_relevance _ _ _ (sort_of_type_unique wfΣ hNorm hInj h1 h2)).
+  exact (compare_sort_relevance  _ _ (sort_of_type_unique wfΣ hNorm hInj h1 h2)).
 Qed.
 
 Lemma direct_primitive_shape_complete {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}

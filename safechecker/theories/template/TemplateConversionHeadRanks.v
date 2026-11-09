@@ -163,7 +163,7 @@ Arguments query_form {Γ A s} _.
 Arguments query_reduction {Γ A s} _.
 Arguments query_normal {Γ A s} _.
 Lemma template_query_conversion {Γ A s} (q : template_type_query Γ A s) :
- cumulSpec0 typing Σ Γ Conv A q.(query_head) (tSort s).
+ convSpec0 typing Σ Γ  A q.(query_head) (tSort s).
 Proof. destruct q as [H n reduction normal]. unfold C.deep_red_type in reduction. depelim reduction. assumption. Qed.
 
 Lemma template_query_steps {Γ A s} (q : template_type_query Γ A s) :

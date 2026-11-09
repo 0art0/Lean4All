@@ -221,7 +221,7 @@ Variable earlier : forall child residual, child.(origin_request).(problem_kind) 
 Definition template_split_chain_bodies Ξ mfix (ds es : mfixpoint) : Type :=
   All2 (fun d d' =>
     PCUICConversionChain.Chain Σ Ξ d.(dtype) d'.(dtype) ×
-    cumulSpec0 typing Σ (Ξ ,,, fix_context mfix) Conv d.(dbody) d'.(dbody)
+    convSpec0 typing Σ (Ξ ,,, fix_context mfix)  d.(dbody) d'.(dbody)
       (lift0 #|fix_context mfix| d.(dtype)) ×
     Box (d.(rarg) = d'.(rarg)) ×
     Box (eq_binder_annot d.(dname) d'.(dname)) ×
@@ -251,7 +251,7 @@ Lemma template_split_recursive_body_entry d e nT nTl nx nU nUl ny
  exists answer, exec (template_split_definition_body_check
    (template_erased_definition d) (template_erased_definition e)) (Some answer) /\
  (answer = true <-> ∥ PCUICConversionChain.Chain Σ Γ d.(dtype) e.(dtype) ×
-   cumulSpec0 typing Σ (Γ ,,, fix_context block) Conv d.(dbody) e.(dbody)
+   convSpec0 typing Σ (Γ ,,, fix_context block)  d.(dbody) e.(dbody)
      (lift0 #|fix_context block| d.(dtype)) ×
    Box (d.(rarg) = e.(rarg)) × Box (eq_binder_annot d.(dname) e.(dname)) ×
    Box (relevance_of_sort d.(dsort) = relevance_of_sort e.(dsort)) ∥).
@@ -457,10 +457,10 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
  (typedR : ∥ typing Σ Γ (tCase ci p' c' source') U ∥)
  (own : ∥ typing Σ Δ (tCase ci p' c' source') U ∥)
  (declared : declared_inductive Σ ci.(ci_ind) md id)
- (indices : ∥ cumul_ctx_inst (typed_cumul (Σ := Σ)) Γ
+ (indices : ∥ conv_ctx_inst (typed_conv (Σ := Σ)) Γ
    (p.(pparams) ++ p.(pindices)) (p'.(pparams) ++ p'.(pindices))
    (List.rev (ind_telescope md id p.(puinst))) ∥)
- (returns : ∥ cumulSpec0 typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p) Conv
+ (returns : ∥ convSpec0 typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p)
    (tUp p.(psort) (Sort.sup p.(psort) p'.(psort)) p.(preturn))
    (tUp p'.(psort) (Sort.sup p.(psort) p'.(psort)) p'.(preturn))
    (tSort (Sort.sup p.(psort) p'.(psort))) ∥)
@@ -493,8 +493,8 @@ Theorem template_split_case_branches_agreement brs : forall brs' k ctors n m
  exists answer, exec (template_split_case_branches (trans_local Γ) (trans_local Δ) ci rawmd rawid
    (template_erased_predicate p) (template_erased_predicate p') k
    (map template_erased_branch brs) (map template_erased_branch brs')) (Some answer) /\
-   (answer = true <-> ∥ ∑ typs, cumul_branches
-     (fun Ξ a b A => cumulSpec0 typing Σ Ξ Conv a b A) Γ p brs brs' typs ∥).
+   (answer = true <-> ∥ ∑ typs, conv_branches
+     (fun Ξ a b A => convSpec0 typing Σ Ξ  a b A) Γ p brs brs' typs ∥).
 Proof.
  induction brs as [|br brs ih]; intros brs' k ctors n m left right judgesL judgesR judgesOwn bounded.
  - depelim left. depelim right. exists true. split; [constructor|].
@@ -631,7 +631,7 @@ Context `{backend : template_split_backend declarations universes}.
 Context {source_reader : template_split_source_reader Σ declarations universes backend}.
 Let body := @template_split_body declarations universes backend.
 Local Abbreviation csize c := (certified_derivation_size _ c).
-Local Abbreviation conversion := (fun Ξ a b A => cumulSpec0 typing Σ Ξ Conv a b A).
+Local Abbreviation conversion := (fun Ξ a b A => convSpec0 typing Σ Ξ  a b A).
 
 Variable earlier : forall child residual,
  child.(origin_request).(problem_kind) = CompareValue ->
@@ -654,7 +654,7 @@ Theorem template_split_inductive_node_agreement ind inst args md id n T
    (trans (tInd ind inst args)) (trans (tInd ind' inst' args'))) (Some answer) /\
    (answer = true <->
      template_global_head_agree Σ (Ast.tInd ind inst) (Ast.tInd ind' inst') /\
-     ∥ cumul_ctx_inst conversion Γ args args' (List.rev (ind_telescope md id inst)) ∥).
+     ∥ conv_ctx_inst conversion Γ args args' (List.rev (ind_telescope md id inst)) ∥).
 Proof.
  apply template_split_global_node_agreement; [reflexivity|reflexivity|].
  intros [family instances]. subst ind'.
@@ -698,7 +698,7 @@ Theorem template_split_constructor_node_agreement ind k inst args md id cd n T
    (trans (tConstruct ind k inst args)) (trans (tConstruct ind' k' inst' args'))) (Some answer) /\
    (answer = true <->
      template_global_head_agree Σ (Ast.tConstruct ind k inst) (Ast.tConstruct ind' k' inst') /\
-     ∥ cumul_ctx_inst conversion Γ args args' (List.rev (cstr_telescope ind md cd inst)) ∥).
+     ∥ conv_ctx_inst conversion Γ args args' (List.rev (cstr_telescope ind md cd inst)) ∥).
 Proof.
  apply template_split_global_node_agreement; [reflexivity|reflexivity|].
  intros [family [index instances]]. subst ind' k'.
@@ -1310,7 +1310,7 @@ Proof.
        destruct (construct_arguments_conversion_inverse (sq wfΣ) (sq hInj) (sq hHeads) (sq hNorm) (sq hComparison)
          eq_refl eq_refl declared nonrecord nonproof (sq left) (sq common)
          parent.(origin_request).(problem_type_sorted) converted) as [walk].
-       apply sq. exact (cumul_ctx_inst_impl walk (fun _ _ _ d => d.1)).
+       apply sq. exact (conv_ctx_inst_impl walk (fun _ _ _ d => d.1)).
 Qed.
 End Constructors.
 
@@ -1452,7 +1452,7 @@ Lemma template_split_case_right_scrutinee {Γ ci p p' c c' brs brs' md id T U}
  (declared : declared_inductive Σ ci.(ci_ind) md id)
  (left : ∥ typing Σ Γ (tCase ci p c brs) T ∥)
  (right : ∥ typing Σ Γ (tCase ci p' c' brs') U ∥)
- (indices : ∥ cumul_ctx_inst (fun Ξ a b A => cumulSpec0 typing Σ Ξ Conv a b A) Γ
+ (indices : ∥ conv_ctx_inst (fun Ξ a b A => convSpec0 typing Σ Ξ  a b A) Γ
    (p.(pparams) ++ p.(pindices)) (p'.(pparams) ++ p'.(pindices))
    (List.rev (ind_telescope md id p.(puinst))) ∥) :
  ∥ typing Σ Γ c' (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))) ∥.
@@ -1463,7 +1463,7 @@ Proof.
  destruct (case_scrutinee (sq wfΣ) declared right) as [typedR].
  destruct (case_scrutinee_sorting (sq wfΣ) declared left) as [sorted].
  destruct indices as [walk]. apply sq. eapply type_Conv; [exact typedR|exact sorted|].
- eapply cumul_Sym. eapply cumul_Ind;
+ eapply conv_Sym. eapply conv_Ind;
    [exact (typing_wf_local typedL)|exact declared|exact cu|exact cu'|exact instances|exact walk].
 Qed.
 
@@ -1546,7 +1546,7 @@ Theorem template_split_case_neutral_scrutinees Γ Δ t u ind inst params inst' p
    (split_compare (trans_local Γ) (trans (tInd ind inst params)) (subst_instance_sort inst id.(ind_sort))
      (trans_local Δ) (trans (tInd ind inst' params')) (subst_instance_sort inst' id.(ind_sort))
      (trans t) (trans u)) (Some answer) /\
-   (answer = true <-> ∥ cumulSpec0 typing Σ Γ Conv t u (tInd ind inst params) ∥).
+   (answer = true <-> ∥ convSpec0 typing Σ Γ  t u (tInd ind inst params) ∥).
 Proof.
  destruct (template_split_retained_neutral_stop _ left) as [stopL sizeL].
  destruct (template_split_retained_neutral_stop _ right) as [stopR sizeR].
@@ -1877,14 +1877,14 @@ Lemma template_split_inductive_conversion_iff Γ ind inst args ind' inst' args' 
  (declared : declared_inductive Σ ind md id)
  (left : typing Σ Γ (tInd ind inst args) (tSort s))
  (right : typing Σ Γ (tInd ind' inst' args') (tSort r)) :
- ∥ cumulSpec0 typing Σ Γ Conv (tInd ind inst args) (tInd ind' inst' args') (tSort s) ∥ <->
+ ∥ convSpec0 typing Σ Γ  (tInd ind inst args) (tInd ind' inst' args') (tSort s) ∥ <->
  template_global_head_agree Σ (Ast.tInd ind inst) (Ast.tInd ind' inst') /\
- ∥ cumul_ctx_inst (fun Ξ a b A => cumulSpec0 typing Σ Ξ Conv a b A)
+ ∥ conv_ctx_inst (fun Ξ a b A => convSpec0 typing Σ Ξ  a b A)
    Γ args args' (List.rev (ind_telescope md id inst)) ∥.
 Proof.
  split.
  - intros [converted].
-   destruct (type_ctor_inj_ind_left hInj Γ Conv ind inst args (tInd ind' inst' args') s r s
+   destruct (type_ctor_inj_ind_left hInj Γ  ind inst args (tInd ind' inst' args') s r s
      (C.dn_whnf_ind Σ Γ ind inst args) (C.dn_whnf_ind Σ Γ ind' inst' args') left right converted)
      as [inst0 [args0 [md0 [id0 [shape [declared0 [consistent [consistent' [instances walk]]]]]]]]].
    injection shape as family same_inst same_args. subst ind' inst0 args0.
@@ -1894,7 +1894,7 @@ Proof.
    destruct (ind_node_data (sq wfΣ) declared (sq left)) as [[consistent _]].
    destruct (ind_node_data (sq wfΣ) declared (sq right)) as [[consistent' _]].
    apply sq. eapply (conversion_retype wfΣ); [|exact left].
-   eapply cumul_Ind; [exact (typing_wf_local left)|exact declared|exact consistent|exact consistent'|exact instances|exact walk].
+   eapply conv_Ind; [exact (typing_wf_local left)|exact declared|exact consistent|exact consistent'|exact instances|exact walk].
 Qed.
 End Conversion.
 
@@ -1986,8 +1986,8 @@ Proof.
  { intros s0 typed chain. destruct other; try discriminate other_shape.
    - pose proof (PCUICChainCollapse.chain_core_collapse wfΣ hNorm hInj typed
        ltac:(apply C.dn_whnf_ind) ltac:(apply C.dn_whnf_sort) eq_refl eq_refl eq_refl chain) as converted.
-     pose proof (sorted := (cumul_typing wfΣ _ Conv _ _ _ converted).2).
-     destruct (type_ctor_inj_ind_left hInj _ Conv ind inst args _ _ _ _
+     pose proof (sorted := (conv_typing wfΣ _  _ _ _ converted).2).
+     destruct (type_ctor_inj_ind_left hInj _  ind inst args _ _ _ _
        (C.dn_whnf_ind Σ _ _ _ _) ltac:(apply C.dn_whnf_sort) typed sorted converted)
        as [inst0 [args0 [md [id [same _]]]]].
      discriminate same.
@@ -2172,7 +2172,7 @@ Proof.
    rw shape in typedL typedR. rw shape.
    change (∥ PCUICConversionChain.Chain Σ parent.(origin_request).(problem_context)
      parent.(origin_request).(problem_left) parent.(origin_request).(problem_right) ∥ <->
-     ∥ cumulSpec0 typing Σ parent.(origin_request).(problem_context) Conv
+     ∥ convSpec0 typing Σ parent.(origin_request).(problem_context)
        parent.(origin_request).(problem_left) parent.(origin_request).(problem_right) (tSort S) ∥).
    split; intros [x]; apply sq.
    + refine (PCUICNormalComparisonInduction.chain_conversion_at_sort wfΣ hNorm hInj hComparison
@@ -2297,7 +2297,7 @@ Proof.
 Qed.
 
 Lemma template_split_type_ctor_canonical_agreement {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext} Γ t u
- (agreement : deep_type_ctor_agree Σ Γ Conv t u) :
+ (agreement : deep_type_ctor_agree Σ Γ  t u) :
  template_split_canonical_type t = template_split_canonical_type u.
 Proof.
  destruct agreement; try reflexivity.
@@ -2334,8 +2334,8 @@ Proof.
  pose proof (PCUICChainCollapse.chain_core_collapse wfΣ hNorm hInj typedY headY headX
    ltac:(eapply PCUICChainCollapse.whne_not_prod; eassumption)
    ltac:(eapply PCUICChainCollapse.whne_core; eassumption) coreX chain) as converted.
- pose proof (typedX := (cumul_typing wfΣ _ Conv _ _ _ converted).2).
- pose proof (hInj _ Conv _ _ _ _ _ headY headX typedY typedX converted) as agrees.
+ pose proof (typedX := (conv_typing wfΣ _  _ _ _ converted).2).
+ pose proof (hInj _ _ _ _ _ _ headY headX typedY typedX converted) as agrees.
  pose proof (template_split_type_ctor_canonical_agreement _ _ _ agrees) as same.
  rw (template_split_neutral_not_canonical _ _ neutral) canonical in same. discriminate same.
 Qed.
@@ -2802,17 +2802,17 @@ Qed.
 Lemma template_split_type_endpoint Γ t u S n (normal : C.deep_type Σ Γ t n S)
  (trace : C.whred Σ Γ t u) (head : C.whnf Σ Γ u) :
  exists residual : C.deep_type Σ Γ u n S,
-   ∥ cumulSpec0 typing Σ Γ Conv t u (tSort S) ∥ /\
+   ∥ convSpec0 typing Σ Γ  t u (tSort S) ∥ /\
    csize residual <= csize normal /\ (t <> u -> csize residual < csize normal).
 Proof.
  unfold C.deep_type in normal. depelim normal. depelim normal1.
  assert (same : A' = u).
  { exact (whnf_reduct_unique wfΣ hNorm hInj normal1_1 normal1_2 trace head). }
  subst A'.
- pose (typed := (cumul_typing wfΣ _ _ _ _ _ c).2).
+ pose (typed := (conv_typing wfΣ _  _ _ _ c).2).
  pose (residual := C.dn_type_red Σ Γ u u n S
    (C.dn_red_type Σ Γ u u S typed (C.dn_red_refl Σ Γ u) normal1_2
-     (cumul_Refl typing Σ Γ Conv u (tSort S) typed)) normal2).
+     (conv_Refl typing Σ Γ  u (tSort S) typed)) normal2).
  exists residual. split; [exact (sq c)|].
  pose proof (positive := certified_derivation_size_positive _ normal1_1).
  split.
@@ -2827,7 +2827,7 @@ Lemma template_split_normal_type_endpoint Γ t u S ns n nS
  (normal : C.deep_normal Σ Γ t n (tSort S) nS ns) (nonproof : Sort.is_sprop ns = false)
  (trace : C.whred Σ Γ t u) (head : C.whnf Σ Γ u) :
  exists residual : C.deep_normal Σ Γ u n (tSort S) nS ns,
-   ∥ cumulSpec0 typing Σ Γ Conv t u (tSort S) ∥ /\
+   ∥ convSpec0 typing Σ Γ  t u (tSort S) ∥ /\
    csize residual <= csize normal /\ (t <> u -> csize residual < csize normal).
 Proof.
  unfold C.deep_normal in normal. depelim normal; [|discriminate nonproof].
@@ -2837,10 +2837,10 @@ Proof.
  assert (same : t' = u).
  { exact (whnf_reduct_unique wfΣ hNorm hInj normal2_1 normal2_2 trace head). }
  subst t'.
- pose (typed := (cumul_typing wfΣ _ _ _ _ _ c).2).
+ pose (typed := (conv_typing wfΣ _  _ _ _ c).2).
  pose (residual := C.dn_normal_red Σ Γ u u (tSort S) (tSort S) n nS ns normal1
    (C.dn_red_term Σ Γ u u (tSort S) ns t0 typed (C.dn_red_refl Σ Γ u) normal2_2
-     (cumul_Refl typing Σ Γ Conv u (tSort S) typed)) normal3 e).
+     (conv_Refl typing Σ Γ  u (tSort S) typed)) normal3 e).
  exists residual. split; [exact (sq c)|].
  pose proof (positive := certified_derivation_size_positive _ normal2_1).
  split.
@@ -2864,7 +2864,7 @@ Lemma template_split_sorted_endpoint_represents (p : view_problem (Σ := Σ)) ce
  (head : C.whnf Σ p.(problem_context) u) :
  exists (typed : ∥ typing Σ p.(problem_context) u p.(problem_type) ∥) residual,
    view_problem_represents (view_problem_after_left_step p u typed) residual /\
-   ∥ cumulSpec0 typing Σ p.(problem_context) Conv p.(problem_left) u p.(problem_type) ∥ /\
+   ∥ convSpec0 typing Σ p.(problem_context)  p.(problem_left) u p.(problem_type) ∥ /\
    comparison_certificate_size residual <= comparison_certificate_size certificate /\
    (p.(problem_left) <> u -> comparison_certificate_size residual < comparison_certificate_size certificate).
 Proof.
@@ -2908,9 +2908,9 @@ Context `{backend : template_split_backend declarations universes}.
 Let body := @template_split_body declarations universes backend.
 
 Lemma template_split_type_endpoints_conversion (p : template_type_origin (Σ := Σ)) t u
- (left : ∥ cumulSpec0 typing Σ p.(types_left).(problem_context) Conv
+ (left : ∥ convSpec0 typing Σ p.(types_left).(problem_context)
    p.(types_left).(problem_left) t p.(types_left).(problem_type) ∥)
- (right : ∥ cumulSpec0 typing Σ p.(types_right).(problem_context) Conv
+ (right : ∥ convSpec0 typing Σ p.(types_right).(problem_context)
    p.(types_right).(problem_left) u p.(types_right).(problem_type) ∥) :
  ∥ PCUICConversionChain.Chain Σ p.(types_left).(problem_context)
    p.(types_left).(problem_left) p.(types_right).(problem_left) ∥ <->
@@ -2919,9 +2919,9 @@ Proof.
  destruct left as [left], right as [right].
  rw p.(types_left_shape) in left. rw p.(types_right_shape) in right.
  destruct p.(types_contexts) as [contexts].
- pose proof (right_common := PCUICSafeConversionElChains.ctx_moves_cumul wfΣ contexts right).
- pose proof (back := cumul_Sym typing Σ _ Conv _ _ _ left).
- pose proof (back_right := cumul_Sym typing Σ _ Conv _ _ _ right_common).
+ pose proof (right_common := PCUICSafeConversionElChains.ctx_moves_conv wfΣ contexts right).
+ pose proof (back := conv_Sym typing Σ _  _ _ _ left).
+ pose proof (back_right := conv_Sym typing Σ _  _ _ _ right_common).
  split; intros [chain]; apply sq.
  - refine (PCUICConversionChain.chain_cons (_; back) _).
    refine (PCUICConversionChain.chain_trans chain _).
@@ -3057,7 +3057,7 @@ Lemma template_split_normal_value_endpoint Γ t u n A nA s
  (normal : C.deep_normal Σ Γ t n A nA s) (nonproof : Sort.is_sprop s = false)
  (trace : C.whred Σ Γ t u) (head : C.whnf Σ Γ u) :
  exists residual : C.deep_normal Σ Γ u n A nA s,
-   ∥ cumulSpec0 typing Σ Γ Conv t u A ∥ /\
+   ∥ convSpec0 typing Σ Γ  t u A ∥ /\
    csize residual <= csize normal /\ (t <> u -> csize residual < csize normal).
 Proof.
  pose proof (source := C.deep_normal_soundness Σ _ _ _ _ _ _ normal).
@@ -3066,10 +3066,10 @@ Proof.
  assert (same : t' = u).
  { exact (whnf_reduct_unique wfΣ hNorm hInj normal2_1 normal2_2 trace head). }
  subst t'.
- pose (typed := (cumul_typing wfΣ _ _ _ _ _ c).2).
+ pose (typed := (conv_typing wfΣ _  _ _ _ c).2).
  pose (residual := C.dn_normal_red Σ Γ u u A A' n nA s normal1
    (C.dn_red_term Σ Γ u u A' s t1 typed (C.dn_red_refl Σ Γ u) normal2_2
-     (cumul_Refl typing Σ Γ Conv u A' typed)) normal3 e).
+     (conv_Refl typing Σ Γ  u A' typed)) normal3 e).
  exists residual. split.
  - apply sq. exact (conversion_retype wfΣ c source).
  - pose proof (positive := certified_derivation_size_positive _ normal2_1). split.
@@ -3088,7 +3088,7 @@ Theorem template_split_value_endpoint_represents (p : view_problem (Σ := Σ)) c
  (head : C.whnf Σ p.(problem_context) u) :
  exists (typed : ∥ typing Σ p.(problem_context) u p.(problem_type) ∥) residual,
    view_problem_represents (view_problem_after_left_step p u typed) residual /\
-   ∥ cumulSpec0 typing Σ p.(problem_context) Conv p.(problem_left) u p.(problem_type) ∥ /\
+   ∥ convSpec0 typing Σ p.(problem_context)  p.(problem_left) u p.(problem_type) ∥ /\
    comparison_certificate_size residual <= comparison_certificate_size certificate /\
    (p.(problem_left) <> u -> comparison_certificate_size residual < comparison_certificate_size certificate).
 Proof.
@@ -3114,7 +3114,7 @@ Definition template_split_value_endpoints {cf : checker_flags} {gc : GuardChecke
  (wfΣ : wf Σ) (parent : origin_view_problem (Σ := Σ)) t u
  (typedL : ∥ typing Σ parent.(origin_request).(problem_context) t parent.(origin_request).(problem_type) ∥)
  (typedR : ∥ typing Σ parent.(request_origin).(origin_context) u parent.(request_origin).(origin_type) ∥)
- (convertedR : ∥ cumulSpec0 typing Σ parent.(request_origin).(origin_context) Conv
+ (convertedR : ∥ convSpec0 typing Σ parent.(request_origin).(origin_context)
    parent.(origin_request).(problem_right) u parent.(request_origin).(origin_type) ∥) : origin_view_problem :=
  origin_after_right_step (sq wfΣ) (origin_after_left_step parent t typedL) u typedR convertedR.
 
@@ -3135,13 +3135,13 @@ Qed.
 
 Lemma template_split_value_endpoints_conversion (parent : origin_view_problem (Σ := Σ))
  t u typedL typedR convertedR
- (convertedL : ∥ cumulSpec0 typing Σ parent.(origin_request).(problem_context) Conv
+ (convertedL : ∥ convSpec0 typing Σ parent.(origin_request).(problem_context)
    parent.(origin_request).(problem_left) t parent.(origin_request).(problem_type) ∥) :
  let child := template_split_value_endpoints wfΣ parent t u typedL typedR convertedR in
- ∥ cumulSpec0 typing Σ parent.(origin_request).(problem_context) Conv
+ ∥ convSpec0 typing Σ parent.(origin_request).(problem_context)
    parent.(origin_request).(problem_left) parent.(origin_request).(problem_right)
    parent.(origin_request).(problem_type) ∥ <->
- ∥ cumulSpec0 typing Σ child.(origin_request).(problem_context) Conv
+ ∥ convSpec0 typing Σ child.(origin_request).(problem_context)
    child.(origin_request).(problem_left) child.(origin_request).(problem_right)
    child.(origin_request).(problem_type) ∥.
 Proof.
@@ -3151,10 +3151,10 @@ Proof.
  destruct parent.(origin_request).(problem_left_typed) as [source].
  pose proof (closed := typing_closed_context (wfΣ := wfΣ) source).
  split; intros [converted]; apply sq.
- - eapply cumul_Trans; [exact closed|now apply cumul_Sym|].
-   eapply cumul_Trans; [exact closed|exact converted|exact right].
- - eapply cumul_Trans; [exact closed|exact left|].
-   eapply cumul_Trans; [exact closed|exact converted|now apply cumul_Sym].
+ - eapply conv_Trans; [exact closed|now apply conv_Sym|].
+   eapply conv_Trans; [exact closed|exact converted|exact right].
+ - eapply conv_Trans; [exact closed|exact left|].
+   eapply conv_Trans; [exact closed|exact converted|now apply conv_Sym].
 Qed.
 End Origins.
 
@@ -3172,7 +3172,7 @@ Theorem template_split_retained_value_endpoints (parent : origin_view_problem (�
    parent.(origin_request).(problem_type) ∥)
  (typedR : ∥ typing Σ parent.(request_origin).(origin_context) queryR.(head_task_end)
    parent.(request_origin).(origin_type) ∥)
- (convertedR : ∥ cumulSpec0 typing Σ parent.(request_origin).(origin_context) Conv
+ (convertedR : ∥ convSpec0 typing Σ parent.(request_origin).(origin_context)
    parent.(origin_request).(problem_right) queryR.(head_task_end) parent.(request_origin).(origin_type) ∥),
  let child := template_split_value_endpoints wfΣ parent queryL.(head_task_end) queryR.(head_task_end) typedL typedR convertedR in
  exists residual,
@@ -3181,9 +3181,9 @@ Theorem template_split_retained_value_endpoints (parent : origin_view_problem (�
    ((parent.(origin_request).(problem_left) <> queryL.(head_task_end) \/
      parent.(origin_request).(problem_right) <> queryR.(head_task_end)) ->
      template_partial_evidence_lt (residual,0) evidence) /\
-   (∥ cumulSpec0 typing Σ parent.(origin_request).(problem_context) Conv
+   (∥ convSpec0 typing Σ parent.(origin_request).(problem_context)
       parent.(origin_request).(problem_left) parent.(origin_request).(problem_right) parent.(origin_request).(problem_type) ∥ <->
-    ∥ cumulSpec0 typing Σ child.(origin_request).(problem_context) Conv
+    ∥ convSpec0 typing Σ child.(origin_request).(problem_context)
       child.(origin_request).(problem_left) child.(origin_request).(problem_right) child.(origin_request).(problem_type) ∥).
 Proof.
  destruct represented as [[left [right [forest [repL repR]]]] syntax].
@@ -3329,7 +3329,7 @@ Theorem template_split_record_walk_agreement (parent : origin_view_problem (Σ :
      (trans_local (List.rev (cstr_telescope ind md cd inst')))
      (map trans (args ++ PCUICCumulativitySpec.record_projections ind md id inst args parent.(origin_request).(problem_left)))
      (map trans (args' ++ PCUICCumulativitySpec.record_projections ind md id inst' args' parent.(origin_request).(problem_right)))) (Some answer) /\
-   (answer = true <-> ∥ cumulSpec0 typing Σ parent.(origin_request).(problem_context) Conv
+   (answer = true <-> ∥ convSpec0 typing Σ parent.(origin_request).(problem_context)
      parent.(origin_request).(problem_left) parent.(origin_request).(problem_right) parent.(origin_request).(problem_type) ∥).
 Proof.
  pose proof parent.(origin_request).(problem_left_typed) as ht. rw shape in ht.
@@ -3347,7 +3347,7 @@ Proof.
  pose (annotations := record_eta_annotations (sq wfΣ) declared record hu commonOwn instances parameters).
  pose (commonWalk := record_eta_walk (sq wfΣ) declared record hu).
  pose (ownCommonWalk := telescope_change_right (sq wfΣ) _ _ _ _ _
-   (map_squash (fun walk => cumul_ctx_inst_refl_typed walk) commonWalk) annotations).
+   (map_squash (fun walk => conv_ctx_inst_refl_typed walk) commonWalk) annotations).
  pose proof (rightTyped := telescope_right_typing (sq wfΣ) _ _ _ _
    (record_eta_telescope_wf (sq wfΣ) declared ht) ownCommonWalk).
  assert (own_nonproof : Sort.is_sprop parent.(request_origin).(origin_sort) = false).
@@ -3388,18 +3388,18 @@ Proof.
  - exact walk.
  - split.
    + intro accepted. pose proof (convertedWalk := proj1 correct accepted).
-     assert (typedWalk : ∥ cumul_ctx_inst (typed_cumul (Σ := Σ)) parent.(origin_request).(problem_context)
+     assert (typedWalk : ∥ conv_ctx_inst (typed_conv (Σ := Σ)) parent.(origin_request).(problem_context)
        (args ++ PCUICCumulativitySpec.record_projections ind md id inst args parent.(origin_request).(problem_left))
        (args' ++ PCUICCumulativitySpec.record_projections ind md id inst' args' parent.(origin_request).(problem_right))
        (List.rev (cstr_telescope ind md cd inst)) ∥).
-     { destruct convertedWalk as [w]. apply sq. eapply cumul_ctx_inst_impl; [exact w|].
-       intros a b T c. exact (c, cumul_typing wfΣ _ Conv a b T c). }
+     { destruct convertedWalk as [w]. apply sq. eapply conv_ctx_inst_impl; [exact w|].
+       intros a b T c. exact (c, conv_typing wfΣ _  a b T c). }
      rw shape. exact (record_eta_conversion_walk (sq wfΣ) declared record ht hu
        (telescope_change_right (sq wfΣ) _ _ _ _ _ typedWalk (conversion_pairs_sym _ _ _ annotations))).
    + intro conversion. rw shape in conversion. apply correct.
      pose (related := telescope_change_right (sq wfΣ) _ _ _ _ _
        (record_eta_conversion_walk_inverse (sq wfΣ) declared record ht hu conversion) annotations).
-     destruct related as [related]. apply sq. eapply cumul_ctx_inst_impl; [exact related|].
+     destruct related as [related]. apply sq. eapply conv_ctx_inst_impl; [exact related|].
      intros a b T c. exact c.1.
 Qed.
 Theorem template_split_record_agreement (parent : origin_view_problem (Σ := Σ))
@@ -3604,8 +3604,8 @@ Lemma erased_join_type_chain {Γ X Y sX sY} :
 Proof.
  intros join tX tY.
  destruct (join _ _ tX tY) as [[X' [Y' [cX [cY e]]]]].
- pose proof (tX' := (PCUICAnnotatedCumulTyping.cumul_typing wfΣ _ Conv _ _ _ cX).2).
- pose proof (tY' := (PCUICAnnotatedCumulTyping.cumul_typing wfΣ _ Conv _ _ _ cY).2).
+ pose proof (tX' := (PCUICAnnotatedCumulTyping.conv_typing wfΣ _  _ _ _ cX).2).
+ pose proof (tY' := (PCUICAnnotatedCumulTyping.conv_typing wfΣ _  _ _ _ cY).2).
  pose proof (mid := erased_type_chain e tX' tY').
  pose proof (back := PCUICConversionChain.chain_sym
    (PCUICConversionChain.chain_cons (sY; cY) (PCUICConversionChain.chain_nil _ _ _))).

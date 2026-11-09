@@ -2246,14 +2246,14 @@ Context {cf:checker_flags}{gc:GuardChecker} {pc : PositivityCriterion} {pst : Po
  {Σ:global_env_ext}(wfΣ:wf Σ)(hInj:DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
  (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ).
 Lemma nested_head_reduction_comparison Γ t u (reduced:positivity_reduction Σ Γ t u) :
- forall T, typing Σ Γ t T -> cumulSpec0 typing Σ Γ Conv t u T.
+ forall T, typing Σ Γ t T -> convSpec0 typing Σ Γ  t u T.
 Proof.
- induction reduced; intros T typed; [now apply cumul_Refl|].
+ induction reduced; intros T typed; [now apply conv_Refl|].
  destruct(positivity_step_typing wfΣ hInj hHeads hNorm _ _ _ p _ typed) as [typed_next comparison].
- eapply cumul_Trans; [exact(typing_closed_context typed)|exact comparison|now apply IHreduced].
+ eapply conv_Trans; [exact(typing_closed_context typed)|exact comparison|now apply IHreduced].
 Qed.
 Theorem nested_binder_reduction_comparison Γ t u (reduced:nested_binder_reduction Σ Γ t u) :
- forall T, typing Σ Γ t T -> cumulSpec0 typing Σ Γ Conv t u T.
+ forall T, typing Σ Γ t T -> convSpec0 typing Σ Γ  t u T.
 Proof.
  induction reduced; intros T typed.
  - eapply nested_head_reduction_comparison; eassumption.
@@ -2261,30 +2261,30 @@ Proof.
    pose proof(inversion_Prod_codom typed) as body.
    pose proof(IHreduced1 _ (unlift_TypUniv domain)) as domain_conversion.
    pose proof(IHreduced2 _ body) as body_conversion.
-   assert(comparison:cumulSpec0 typing Σ Γ Conv(tProd na sa sb A B)(tProd na sa sb A' B')
+   assert(comparison:convSpec0 typing Σ Γ (tProd na sa sb A B)(tProd na sa sb A' B')
       (tSort(Sort.sort_of_product sa sb))).
-   { eapply cumul_Prod; [reflexivity|apply compare_sort_refl| |apply compare_sort_refl| |exact domain|exact domain_conversion|exact body_conversion].
+   { eapply conv_Prod; [reflexivity|apply eq_sort_refl| |apply eq_sort_refl| |exact domain|exact domain_conversion|exact body_conversion].
      - exact(typing_wf_sort wfΣ (unlift_TypUniv domain)).
      - exact(typing_wf_sort wfΣ body). }
    exact(conversion_retype wfΣ comparison typed).
  - destruct(ComputationalSoundness.annotated_lambda_parts typed) as [domain [codomain body]].
    pose proof(IHreduced1 _ (unlift_TypUniv domain)) as domain_conversion.
    pose proof(IHreduced2 _ body) as body_conversion.
-   assert(comparison:cumulSpec0 typing Σ Γ Conv(tLambda na sa sb A B b)(tLambda na sa sb A' B b')
+   assert(comparison:convSpec0 typing Σ Γ (tLambda na sa sb A B b)(tLambda na sa sb A' B b')
       (tProd na sa sb A B)).
-   { eapply cumul_Lambda; [reflexivity|apply compare_sort_refl| |apply compare_sort_refl| |exact domain|exact domain_conversion| |exact body_conversion].
+   { eapply conv_Lambda; [reflexivity|apply eq_sort_refl| |apply eq_sort_refl| |exact domain|exact domain_conversion| |exact body_conversion].
      - exact(typing_wf_sort wfΣ (unlift_TypUniv domain)).
      - exact(typing_wf_sort wfΣ codomain).
-     - now apply cumul_Refl. }
+     - now apply conv_Refl. }
    exact(conversion_retype wfΣ comparison typed).
  - pose proof(IHreduced1 _ typed) as first.
-   pose proof((cumul_typing wfΣ _ _ _ _ _ first).2) as typed_next.
-   eapply cumul_Trans; [exact(typing_closed_context typed)|exact first|now apply IHreduced2].
+   pose proof((conv_typing wfΣ _  _ _ _ first).2) as typed_next.
+   eapply conv_Trans; [exact(typing_closed_context typed)|exact first|now apply IHreduced2].
 Qed.
 Corollary nested_binder_reduction_typing Γ t u T :
  nested_binder_reduction Σ Γ t u -> typing Σ Γ t T -> typing Σ Γ u T.
 Proof.
- intros reduces typed. exact((cumul_typing wfΣ _ _ _ _ _ (nested_binder_reduction_comparison _ _ _ reduces _ typed)).2).
+ intros reduces typed. exact((conv_typing wfΣ _  _ _ _ (nested_binder_reduction_comparison _ _ _ reduces _ typed)).2).
 Qed.
 Lemma nested_binder_reduction_metadata Γ t u (reduced:nested_binder_reduction Σ Γ t u) :
  nested_reduction_metadata Σ.1 t -> nested_reduction_metadata Σ.1 u.
@@ -3275,7 +3275,7 @@ Import ssreflect ssrbool.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Section Invariants.
-Context(cmp:global_env_ext->context->conv_pb->term->term->term->Type).
+Context(cmp:global_env_ext->context->term->term->term->Type).
 Theorem nested_comparison_abstraction_closed Σ owner marker u nrec :
  forall parameters Γ source result,
  comparison_abstract_nested_constructor cmp Σ owner marker u nrec parameters Γ source result ->
@@ -3390,7 +3390,7 @@ End Saturation.
 End Invariants.
 
 Section ComparisonMetadata.
-Context (cmp:global_env_ext -> context -> conv_pb -> term -> term -> term -> Type)
+Context (cmp:global_env_ext -> context -> term -> term -> term -> Type)
  {cf:checker_flags}{gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}{gcc:GuardCheckerCorrect}{Σ:global_env_ext}(wfΣ:wf Σ).
 Fixpoint nested_comparison_abstraction_reduction_metadata owner marker u nrec parameters Γ source output
  (abstracted:comparison_abstract_nested_constructor cmp Σ owner marker u nrec parameters Γ source output){struct abstracted} :
@@ -3448,7 +3448,7 @@ Local Open Scope type_scope.
 Section NestedAnnotations.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
  {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
- {Σ : global_env_ext} {wfΣ : wf Σ} (cmp:global_env_ext->context->conv_pb->term->term->term->Type)
+ {Σ : global_env_ext} {wfΣ : wf Σ} (cmp:global_env_ext->context->term->term->term->Type)
  (kn : kername) (md : mutual_inductive_body).
 
 (** The recursive flags and the capture premise only see the skeleton. *)
@@ -3646,7 +3646,7 @@ Section Markers.
 Context {cf:checker_flags} {gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc:PCUICGuardSpecification.GuardCheckerCorrect}
  {Σ:global_env_ext} (wfΣ:wf Σ) (left right:kername)
  (left_missing:lookup_env Σ left=None)(right_missing:lookup_env Σ right=None)
- (cmp:global_env_ext->context->conv_pb->term->term->term->Type).
+ (cmp:global_env_ext->context->term->term->term->Type).
 Let f:=nested_swap_name left right.
 Lemma comparison_fresh_arguments_skeleton args:
  forallb(no_ind_occ left)args -> forallb(no_ind_occ right)args ->
@@ -3743,7 +3743,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
  {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
  {Σ : global_env_ext} (wfΣ : wf Σ) (left right : kername)
  (left_missing : lookup_env Σ left = None) (right_missing : lookup_env Σ right = None)
- (cmp:global_env_ext->context->conv_pb->term->term->term->Type)
+ (cmp:global_env_ext->context->term->term->term->Type)
  (kn : kername) (md : mutual_inductive_body).
 Let f := nested_swap_name left right.
 Let map_head (h:nesting_head) : nesting_head := (nested_map_inductive f h.1,h.2).

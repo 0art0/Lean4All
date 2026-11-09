@@ -63,7 +63,7 @@ Qed.
 Section Typed.
 Context {cf : checker_flags} (Σ : global_env_ext) (g : genv)
  (hsnd : forall Γ t A, typing Σ Γ t A -> Pty Σ g Γ t A)
- (hconv : forall Γ pb t u A, cumulSpec0 typing Σ Γ pb t u A -> Pcm Σ g Γ pb t u A)
+ (hconv : forall Γ  t u A, convSpec0 typing Σ Γ  t u A -> Pcm Σ g Γ  t u A)
  (owner : kername)
  (informative : forall ind md body, declared_inductive Σ ind md body ->
     ind.(inductive_mind) = owner -> Sort.is_propositional body.(ind_sort) = false).
@@ -178,7 +178,7 @@ Section SelectedStep.
 Context {cf : checker_flags} (Σ : global_env_ext)
  (kn : kername) (md : mutual_inductive_body) (g0 : genv) (R : vfam)
  (hsnd : forall Γ t A, typing Σ Γ t A -> Pty Σ (gV g0 kn md R) Γ t A)
- (hconv : forall Γ pb t u A, cumulSpec0 typing Σ Γ pb t u A -> Pcm Σ (gV g0 kn md R) Γ pb t u A)
+ (hconv : forall Γ  t u A, convSpec0 typing Σ Γ  t u A -> Pcm Σ (gV g0 kn md R) Γ  t u A)
  (informative : forall ind declaration body, declared_inductive Σ ind declaration body ->
    ind.(inductive_mind) = kn -> Sort.is_propositional body.(ind_sort) = false).
 Theorem telescope_checked_selected_source_step kinds T base w env encode Matches ctor_tag result_ok
@@ -277,7 +277,7 @@ Context {cf : checker_flags} (Σ : global_env_ext)
 Let bounded := telescope_bounded_candidate md R.
 Context
  (hsnd : forall Γ t A, typing Σ Γ t A -> Pty Σ (gV g0 kn md bounded) Γ t A)
- (hconv : forall Γ pb t u A, cumulSpec0 typing Σ Γ pb t u A -> Pcm Σ (gV g0 kn md bounded) Γ pb t u A)
+ (hconv : forall Γ  t u A, convSpec0 typing Σ Γ  t u A -> Pcm Σ (gV g0 kn md bounded) Γ  t u A)
  (informative : forall ind declaration body, declared_inductive Σ ind declaration body ->
    ind.(inductive_mind) = kn -> Sort.is_propositional body.(ind_sort) = false).
 

@@ -29,16 +29,16 @@ Qed.
 
 #[export] Instance uniform_comparison_positivity_stable
  {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} :
- @PositivityStable (uniform_comparison_positivity_criterion (cumulSpec0 typing)).
+ @PositivityStable (uniform_comparison_positivity_criterion (convSpec0 typing)).
 Proof.
  constructor.
  - intros Σ Σ' φ kn md i T agreement [positive uniform]. split.
    + exact (@positive_constructor_weaken
-       (comparison_positivity_criterion (cumulSpec0 typing))
+       (comparison_positivity_criterion (convSpec0 typing))
        comparison_positivity_stable Σ Σ' φ kn md i T agreement positive).
    + eapply constructor_uniform_impl; [| |exact uniform].
-     * intros Γ pb t u A compared.
-       eapply (weakening_env_cumulSpec0_lookup _ _ _ _ _ _ compared).
+     * intros Γ  t u A compared.
+       eapply (weakening_env_convSpec0_lookup _ _  _ _ _ compared).
        now apply uniform_lookup_agree_cons.
      * intros Γ t u reduced.
        eapply positivity_reduction_lookup; [|exact reduced].

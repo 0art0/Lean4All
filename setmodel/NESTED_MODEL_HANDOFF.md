@@ -1,5 +1,8 @@
 # Nested inductive set model continuation plan
 
+PCUIC now uses the mode-free conversion relation `convSpec0`. Historical
+discussions of conversion modes below describe the earlier interface.
+
 The general nested-inductive set model is **not finished**. The current
 construction follows PLDI §3.1 and Appendix E: model the ordinary mutual
 target first, then realize original containers at the completed main family.
@@ -903,7 +906,7 @@ explicit universe-bound guard; nonrecursive containers require no such guard.
 `checked_box_global_specialization` now tests actual global membership as well
 as the original block fixed point.
 
-Validation with `OCAMLPATH="$PWD/template-rocq" opam exec --switch=rocq-dev --
+Validation with `OCAMLPATH="$PWD/template" opam exec --switch=rocq-dev --
 make -C setmodel -f Makefile.rocq -j2 all` passes from the repository root.
 The local plugin path is needed when rebuilding Template-dependent tests. All 267 registered SetModel sources have successful
 artifacts matching their current source hashes. Source registration accounts
@@ -1471,7 +1474,7 @@ A decidable `only_supported_nested Σ` (`theories/SupportedNestedSpec.v`):
 every inductive is `supported_decl ∧ plain_decl` as today, or
 `nested_supported` in the declarations before it. Target:
 
-    wf_ext (uniform_comparison_positivity_criterion (cumulSpec0 typing)) Σ ->
+    wf_ext (uniform_comparison_positivity_criterion (convSpec0 typing)) Σ ->
     only_supported_nested Σ.1 -> axiom_free Σ.1 -> retro = empty ->
     no closed proof of False
 
@@ -1886,12 +1889,12 @@ construction. `nested_model_obligations` asks for exactly that.
     (`prefix_agree`), `rename_rec_agree Σ0 Σ'`,
     `NoDup (map fst Σ'.(declarations))` (since Round 5; `guard_rename_stable`
     was dropped, see below):
-    `typing_rename_all` (mutual, by `typing_cumulSpec0_ind`, all 15 typing
-    and all cumulSpec0 cases incl. iota_rel/iota_irrel/fix/cofix_proj/
+    `typing_rename_all` (mutual, by `typing_convSpec0_ind`, all 15 typing
+    and all convSpec0 cases incl. iota_rel/iota_irrel/fix/cofix_proj/
     delta/proj/quot_lift/quot_ind/PI/η_fun/η_record) and its corollaries
     `typing_rename_inductives : Σ ;;; Γ |- t : T ->
     (Σ',φ) ;;; rename_context f Γ |- rn t : rn T`,
-    `cumulSpec0_rename_inductives`, `wf_local_rename_inductives`.
+    `convSpec0_rename_inductives`, `wf_local_rename_inductives`.
     Helpers proved there: `csc_rn`/`cbt_rn` (case side conditions / branch
     typing), `wffix_rn`/`wfcofix_rn` (via `rename_check_one_fix`),
     `cindu_rn`/`cctru_rn` (global variance at renamed refs), `cumpred_rn`,
@@ -2275,7 +2278,7 @@ to be revisited.
 - Dependent container fields: extend `rec_args_ok`/`rel_block` to the
   compiled target, or keep excluding them (current choice).
 - Indexed containers (excluded for now).
-- Universe level and smallness without cumulativity (`cumul_Sort` is
+- Universe level and smallness without cumulativity (`conv_Sort` is
   Conv): a captured type may live above the constructor-value universe.
 - SProp/Prop nested blocks (excluded: `rel_block` requires Type).
 - Template-inductive container instances (the instance `u` of `nested_occ`
@@ -2314,7 +2317,7 @@ to be revisited.
   (b3) typing of the copies' fields: `PCUICSubstitution` instantiation
   of the container's `on_constructor` typing at the (renamed) arguments,
   plus `type_Ind` for the recursive container fields. Sorts:
-  `cumul_Sort` is Conv, so the copy sort must be the source sort, which is
+  `conv_Sort` is Conv, so the copy sort must be the source sort, which is
   enforced by the compiler.
   (b4) `nbc_sorts`/`ncc_indices` (no indices in the MVP: trivial ctx_inst
   over `[]`), then the end-to-end target theorem from
@@ -2612,7 +2615,7 @@ to be revisited.
           (`direct_occ kn`, e.g. `list Tree`, `Box Tree`), typed in
           `params md` by `mvp_type_ind`, plus the decidable check that the
           instantiated container parameter type is literally
-          `tSort (ind_sort body)` (cumul_Sort is Conv-only);
+          `tSort (ind_sort body)` (conv_Sort is Conv-only);
      (iii) like (ii) but also admit closed arguments from a decidable
           self-typing fragment (e.g. `tInd I u []` of a parameterless,
           index-free body, `tSort`), typed by `type_Ind`/`type_Sort` in
@@ -3138,7 +3141,7 @@ to be revisited.
   fields closed and block-free, recursive and container views in range).
   Typing gives no syntactic positivity of a container in its parameters.
   The production criterion (`comparison_positivity_criterion
-  (cumulSpec0 typing)`) works up to conversion, so a container field such
+  (convSpec0 typing)`) works up to conversion, so a container field such
   as `(fun X => X) A` would presumably be accepted, but after substitution
   it is a constant that mentions the target, which is invalid. Deriving
   the check would need a syntactic positivity of containers in their
@@ -3171,7 +3174,7 @@ lift that fragment's restrictions.
 - No typing strengthening exists in the repo. The UntypedSafeChecker
   strengthening lemmas cover conversion and certificates only, and they
   assume `DeepNormalizationIn`, which cannot be used in the model. The
-  obstacle is the middle term of `cumul_Trans`.
+  obstacle is the middle term of `conv_Trans`.
 - The plain model already handles indices, dependent non-recursive fields
   and non-uniform parameters (`rel_block`/`rec_args_ok`,
   `SupportedSpec.v:30-55`). So most of the generalization means compiling
@@ -3283,10 +3286,10 @@ nothing was deleted.
 `nested_positive_constructor typing_sigma native_owner.(inductive_mind)
 typing_block 0 [] (typing_ctype i)` for all 15 constructors
 (`native_typing_all_constructors_positive`). It also proves all 31
-constructors of the nested `cumulSpec0` block, as a nested occurrence via
+constructors of the nested `convSpec0` block, as a nested occurrence via
 `npa_nested` (`native_conversion_all_constructors_positive`). So the
 production check accepts `typing` through All_local_env/lift_typing0,
-ctx_inst, All, All2i, cumulSpec0, case_side_conditions and the other
+ctx_inst, All, All2i, convSpec0, case_side_conditions and the other
 containers.
 
 **`mvp_env_okb` on the quoted typing block: fails, as expected.** The probe
@@ -3338,8 +3341,8 @@ Field classification (fields outermost first; "BAD" means neither
   `pars_fit`) + G3.
 - `primitive_typing_hyps` in Prim (4 params, 1 index, lambda argument):
   G5 + G6.
-- `cumulSpec0` in Cumul (6 params, 3 indices, argument 3 a lambda over the
-  block): G5 + G6. The cumulSpec0 block itself (31 constructors, relation
+- `convSpec0` in Cumul (6 params, 3 indices, argument 3 a lambda over the
+  block): G5 + G6. The convSpec0 block itself (31 constructors, relation
   parameter) is a further G6/G7 instance.
 - one constant-headed field each in Prod, Lambda, LetIn and App (the head
   is not a `tInd`: `lift_typing`-style judgments): needs δ in the
@@ -3791,7 +3794,7 @@ as before. Full `make -k -j16` in setmodel passes.
        `All_local_env` (Rel, Sort, Const, Ind, Construct, Fix, CoFix,
        Prim), `ctx_inst` (Ind, Construct, Proj), `All` (Fix, CoFix),
        `case_side_conditions` / `case_branch_typing` (Case),
-       `primitive_typing_hyps` (Prim), `cumulSpec0` (Cumul), and an
+       `primitive_typing_hyps` (Prim), `convSpec0` (Cumul), and an
        applied head (a `tApp` field, e.g. `lift_typing typing ..`, in Prod,
        Lambda, LetIn, App).
    - So what is left on typing_block is G5 (indexed containers:
@@ -3825,9 +3828,9 @@ Findings (2026-11-09):
   - `All` 2/2/2/[1], [ind; app; rel/app];
   - `case_side_conditions`, `case_branch_typing` 12/12/12/[0], lam args;
   - `primitive_typing_hyps` 4/4/4/[1], lam args;
-  - `cumulSpec0` (type_Cumul) 6/4/6/[3], lam and other args.
+  - `convSpec0` (type_Cumul) 6/4/6/[3], lam and other args.
   Every G5 container of the typing block has uniform parameters
-  (npars_rec = npars) except `cumulSpec0`. All of them also have lambda or
+  (npars_rec = npars) except `convSpec0`. All of them also have lambda or
   applied key arguments (G6). So G5 alone removes no probe failure. It is
   only useful together with G6.
 - **Nonuniform container parameters (decision needed).** Making them copy
@@ -3845,7 +3848,7 @@ Findings (2026-11-09):
   nonuniform fields dropped), proved as a bijection in the realization, and
   ST transfer up to it, which is a redesign of the transfer; (c) a kernel-side
   argument that every nonuniform parameter is determined by the indices.
-  Only `cumulSpec0` needs it in the typing block, and it is also G6.
+  Only `convSpec0` needs it in the typing block, and it is also G6.
   **Decided 2026-11-09 (user): option (a).** Nonuniform container
   parameters stay forbidden (`ind_npars_rec = ind_npars = #params`, checked
   by `mvp_icontainer`). **Deferred item:** lift them later, via (b) or (c).

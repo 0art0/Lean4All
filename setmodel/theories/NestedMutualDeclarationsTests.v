@@ -39,7 +39,7 @@ Example nmd_rose_constructor_metadata :
  [[(1,0)];[(0,0);(2,0)]].
 Proof. reflexivity. Qed.
 Theorem nmd_rose_positive {cf : checker_flags} {gc : GuardChecker} Σ :
- Alli (fun i body => All (fun c => comparison_positive_constructor (cumulSpec0 typing) Σ nm_target nmd_rose i [] c.(cstr_type)) body.(ind_ctors)) 0 nmd_rose.(ind_bodies).
+ Alli (fun i body => All (fun c => comparison_positive_constructor (convSpec0 typing) Σ nm_target nmd_rose i [] c.(cstr_type)) body.(ind_ctors)) 0 nmd_rose.(ind_bodies).
 Proof.
  destruct (nmd_rose_constructor_views []) as [[node nil] cons].
  repeat first [apply Alli_cons | apply Alli_nil | apply All_cons | apply All_nil].
@@ -104,13 +104,13 @@ Proof.
    + constructor. repeat constructor.
 Qed.
 Theorem nmd_all_positive {cf : checker_flags} {gc : GuardChecker} Σ :
- Alli (fun i body => All (fun c => comparison_positive_constructor (cumulSpec0 typing) Σ nm_target nmd_all_block i [] c.(cstr_type)) body.(ind_ctors)) 0 nmd_all_block.(ind_bodies).
+ Alli (fun i body => All (fun c => comparison_positive_constructor (convSpec0 typing) Σ nm_target nmd_all_block i [] c.(cstr_type)) body.(ind_ctors)) 0 nmd_all_block.(ind_bodies).
 Proof.
  repeat first [apply Alli_cons | apply Alli_nil | apply All_cons | apply All_nil].
  eapply nested_declaration_constructor_production; [constructor|exact nmd_all_constructor_view_valid].
 Qed.
 Theorem nmd_parameter_positive {cf : checker_flags} {gc : GuardChecker} Σ :
- comparison_positive_constructor (cumulSpec0 typing) Σ nm_target nmd_parameter_block 0 [] nmd_parameter_ctor.(cstr_type).
+ comparison_positive_constructor (convSpec0 typing) Σ nm_target nmd_parameter_block 0 [] nmd_parameter_ctor.(cstr_type).
 Proof.
  apply (nested_declaration_constructor_production nm_source nm_target nmd_parameter_block 1 Σ [nmd_parameter] 0 Sort.type0 ("box", nmd_parameter_constructor)).
  - repeat constructor.

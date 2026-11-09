@@ -224,7 +224,7 @@ Module NestedUniformParameters
   Section Abstraction.
     Context {positivity_reduction : PositivityReduction}.
     Context (Σ : global_env_ext) (owner : inductive) (u : Instance.t) (nrec : nat).
-    Context (cmp : global_env_ext -> context -> conv_pb -> term -> term -> term -> Type).
+    Context (cmp : global_env_ext -> context -> term -> term -> term -> Type).
 
     Definition reduction_uniform_source :=
       uniform_source Σ owner.(inductive_mind) u (fun ind => Box (ind = owner))
@@ -232,7 +232,7 @@ Module NestedUniformParameters
     Definition comparison_uniform_source :=
       uniform_source Σ owner.(inductive_mind) u (fun ind => Box (ind = owner))
         (nested_comparison_nonproof cmp Σ)
-        (fun Γ arg formal => ∑ A, cmp Σ Γ Conv arg formal A) nrec.
+        (fun Γ arg formal => ∑ A, cmp Σ Γ  arg formal A) nrec.
 
     (** Exact factorization preserves the output consumed by positivity. *)
     Lemma reduction_abstraction_factor marker :
@@ -363,7 +363,7 @@ Module NestedUniformParameters
       forall parameters Γ source output,
       comparison_abstract_nested_constructor cmp Σ owner marker u nrec parameters Γ source output ->
       ∑ checked : comparison_uniform_source parameters Γ source,
-        uniform_render Σ owner.(inductive_mind) u (fun ind => Box (ind = owner)) (nested_comparison_nonproof cmp Σ) (fun Γ arg formal => ∑ A, cmp Σ Γ Conv arg formal A) nrec (fun _ => marker) parameters Γ source checked = output.
+        uniform_render Σ owner.(inductive_mind) u (fun ind => Box (ind = owner)) (nested_comparison_nonproof cmp Σ) (fun Γ arg formal => ∑ A, cmp Σ Γ  arg formal A) nrec (fun _ => marker) parameters Γ source checked = output.
     Proof.
       fix factor 5. intros parameters Γ source output checked.
       destruct checked as [parameters Γ t absent |
@@ -378,7 +378,7 @@ Module NestedUniformParameters
         + apply us_recursive; [now constructor | exact relevant | exact same | exact absent].
         + reflexivity.
       - assert (certificates : ∑ cs : All (comparison_uniform_source parameters Γ) args,
-          uniform_render_list Σ owner.(inductive_mind) u (fun ind => Box (ind = owner)) (nested_comparison_nonproof cmp Σ) (fun Γ arg formal => ∑ A, cmp Σ Γ Conv arg formal A) nrec (fun _ => marker) parameters Γ args cs = outputs).
+          uniform_render_list Σ owner.(inductive_mind) u (fun ind => Box (ind = owner)) (nested_comparison_nonproof cmp Σ) (fun Γ arg formal => ∑ A, cmp Σ Γ  arg formal A) nrec (fun _ => marker) parameters Γ args cs = outputs).
         { try clear relevant; try clear foreign.
         revert args outputs children. fix fields 3. intros args outputs children.
           destruct children as [|arg output args outputs one rest].
@@ -389,7 +389,7 @@ Module NestedUniformParameters
             cbn [uniform_render_list]. now rw eq eqs. }
         destruct certificates as [certificates eq]. unshelve eexists.
         + apply us_inductive; [exact relevant | exact foreign | exact certificates].
-        + change (tInd ind v (uniform_render_list Σ owner.(inductive_mind) u (fun ind => Box (ind = owner)) (nested_comparison_nonproof cmp Σ) (fun Γ arg formal => ∑ A, cmp Σ Γ Conv arg formal A) nrec (fun _ => marker) parameters Γ args certificates) = tInd ind v outputs).
+        + change (tInd ind v (uniform_render_list Σ owner.(inductive_mind) u (fun ind => Box (ind = owner)) (nested_comparison_nonproof cmp Σ) (fun Γ arg formal => ∑ A, cmp Σ Γ  arg formal A) nrec (fun _ => marker) parameters Γ args certificates) = tInd ind v outputs).
           now rw eq.
       - destruct (factor _ _ _ _ domain) as [ca ea].
         destruct (factor _ _ _ _ codomain) as [cb eb]. unshelve eexists.
@@ -420,7 +420,7 @@ Module NestedUniformParameters
     Lemma comparison_uniform_render_sound marker :
       forall parameters Γ source (checked : comparison_uniform_source parameters Γ source),
       comparison_abstract_nested_constructor cmp Σ owner marker u nrec parameters Γ source
-        (uniform_render Σ owner.(inductive_mind) u (fun ind => Box (ind = owner)) (nested_comparison_nonproof cmp Σ) (fun Γ arg formal => ∑ A, cmp Σ Γ Conv arg formal A) nrec (fun _ => marker) parameters Γ source checked).
+        (uniform_render Σ owner.(inductive_mind) u (fun ind => Box (ind = owner)) (nested_comparison_nonproof cmp Σ) (fun Γ arg formal => ∑ A, cmp Σ Γ  arg formal A) nrec (fun _ => marker) parameters Γ source checked).
     Proof.
       fix rebuild 4. intros parameters Γ source checked.
       destruct checked as [parameters Γ t absent |
@@ -433,7 +433,7 @@ Module NestedUniformParameters
       - cbn [uniform_render]. now apply canc_closed.
       - subst ind. cbn [uniform_render]. apply canc_recursive; assumption.
       - change (comparison_abstract_nested_constructor cmp Σ owner marker u nrec parameters Γ (tInd ind v args)
-          (tInd ind v (uniform_render_list Σ owner.(inductive_mind) u (fun ind => Box (ind = owner)) (nested_comparison_nonproof cmp Σ) (fun Γ arg formal => ∑ A, cmp Σ Γ Conv arg formal A) nrec (fun _ => marker) parameters Γ args children))).
+          (tInd ind v (uniform_render_list Σ owner.(inductive_mind) u (fun ind => Box (ind = owner)) (nested_comparison_nonproof cmp Σ) (fun Γ arg formal => ∑ A, cmp Σ Γ  arg formal A) nrec (fun _ => marker) parameters Γ args children))).
         apply canc_inductive; try assumption.
         try clear relevant; try clear foreign.
         revert args children. fix fields 2. intros args children.
@@ -463,7 +463,7 @@ Module NestedUniformParameters
         (payload : term -> Type) :
       ∥ ∑ output, comparison_abstract_nested_constructor cmp Σ owner marker u nrec parameters Γ source output * payload output ∥ <->
       ∥ ∑ checked : comparison_uniform_source parameters Γ source,
-          payload (uniform_render Σ owner.(inductive_mind) u (fun ind => Box (ind = owner)) (nested_comparison_nonproof cmp Σ) (fun Γ arg formal => ∑ A, cmp Σ Γ Conv arg formal A) nrec (fun _ => marker) parameters Γ source checked) ∥.
+          payload (uniform_render Σ owner.(inductive_mind) u (fun ind => Box (ind = owner)) (nested_comparison_nonproof cmp Σ) (fun Γ arg formal => ∑ A, cmp Σ Γ  arg formal A) nrec (fun _ => marker) parameters Γ source checked) ∥.
     Proof.
       split.
       - intros [[output [abstracted positive]]].
@@ -477,7 +477,7 @@ Module NestedUniformParameters
       ∑ checked : comparison_uniform_source parameters Γ source,
         payload (uniform_render Σ owner.(inductive_mind) u
           (fun ind => Box (ind = owner)) (nested_comparison_nonproof cmp Σ)
-          (fun Γ arg formal => ∑ A, cmp Σ Γ Conv arg formal A)
+          (fun Γ arg formal => ∑ A, cmp Σ Γ  arg formal A)
           nrec (fun _ => marker) parameters Γ source checked).
 
     Lemma comparison_payload_factor marker parameters Γ source payload :
@@ -585,7 +585,7 @@ Module NestedUniformParameters
 
   Section Declarations.
     Context {positivity_reduction : PositivityReduction}.
-    Context (cmp : global_env_ext -> context -> conv_pb -> term -> term -> term -> Type).
+    Context (cmp : global_env_ext -> context -> term -> term -> term -> Type).
 
     (** Unlike [nested_constructor_source], this source records the member's
         actual index in a mutual block. Parameter lets are eliminated once. *)
@@ -605,7 +605,7 @@ Module NestedUniformParameters
       uniform_source (Σ, md.(ind_universes)) kn (abstract_ind_instance md)
         (uniform_block_head kn md)
         (nested_comparison_nonproof cmp (Σ, md.(ind_universes)))
-        (fun Γ arg formal => ∑ A, cmp (Σ, md.(ind_universes)) Γ Conv arg formal A)
+        (fun Γ arg formal => ∑ A, cmp (Σ, md.(ind_universes)) Γ  arg formal A)
         nrec (firstn nrec (to_extended_list (smash_context [] md.(ind_params))))
         (smash_context [] md.(ind_params)).
 
@@ -614,7 +614,7 @@ Module NestedUniformParameters
       uniform_render (Σ, md.(ind_universes)) kn (abstract_ind_instance md)
         (uniform_block_head kn md)
         (nested_comparison_nonproof cmp (Σ, md.(ind_universes)))
-        (fun Γ arg formal => ∑ A, cmp (Σ, md.(ind_universes)) Γ Conv arg formal A)
+        (fun Γ arg formal => ∑ A, cmp (Σ, md.(ind_universes)) Γ  arg formal A)
         nrec (fun _ => marker)
         (firstn nrec (to_extended_list (smash_context [] md.(ind_params))))
         (smash_context [] md.(ind_params)) source checked.
@@ -975,17 +975,17 @@ Module NestedUniformParameters
   End DeclarationTransport.
   Section ConstructorUniformity.
     Context {red : PositivityReduction}.
-    Context (cmp : global_env_ext -> context -> conv_pb -> term -> term -> term -> Type).
+    Context (cmp : global_env_ext -> context -> term -> term -> term -> Type).
 
     Definition nested_comparison_proof Σ Γ t :=
-      ∑ A, cmp Σ Γ Conv t t A * cmp Σ Γ Conv A A (tSort sSProp).
+      ∑ A, cmp Σ Γ  t t A * cmp Σ Γ  A A (tSort sSProp).
 
     Definition constructor_uniform_source (Σ : global_env_ext) kn md :=
       declaration_source (arities_env Σ kn md) kn (abstract_ind_instance md)
         (uniform_block_head kn md)
         (nested_comparison_nonproof cmp (arities_env Σ kn md))
         (nested_comparison_proof (arities_env Σ kn md))
-        (fun Γ arg formal => ∑ A, cmp (arities_env Σ kn md) Γ Conv arg formal A)
+        (fun Γ arg formal => ∑ A, cmp (arities_env Σ kn md) Γ  arg formal A)
         md.(ind_npars_rec)
         (firstn md.(ind_npars_rec) (to_extended_list (smash_context [] md.(ind_params))))
         (smash_context [] md.(ind_params)).
@@ -1000,9 +1000,9 @@ Module NestedUniformParameters
           constructor_uniform Σ kn md T |}.
 
     Lemma constructor_uniform_impl Σ Σ' kn md T
-        (comparisons : forall Γ pb t u A,
-          cmp (arities_env Σ kn md) Γ pb t u A ->
-          cmp (arities_env Σ' kn md) Γ pb t u A)
+        (comparisons : forall Γ  t u A,
+          cmp (arities_env Σ kn md) Γ  t u A ->
+          cmp (arities_env Σ' kn md) Γ  t u A)
         (reductions : forall Γ t u,
           positivity_red (arities_env Σ kn md) Γ t u ->
           positivity_red (arities_env Σ' kn md) Γ t u) :
@@ -1047,7 +1047,7 @@ Module NestedUniformParameters
 
   Section CertifiedOpening.
     Context {positivity_reduction : PositivityReduction}.
-    Context (cmp : global_env_ext -> context -> conv_pb -> term -> term -> term -> Type).
+    Context (cmp : global_env_ext -> context -> term -> term -> term -> Type).
 
     (** The existing nested rule can consume source certificates directly.
         All side conditions, including capture avoidance, and the checked

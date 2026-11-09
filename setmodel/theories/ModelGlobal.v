@@ -988,8 +988,8 @@ Lemma sound_in_fix {cf : checker_flags} (Σ : global_env) φ (Σ0 : global_env) 
   env_model Σ -> wf Σ0 -> Σ0.(universes) = Σ.(universes) ->
   fix_blocks (Σ, φ) (genv_of Σ.(declarations)) ->
   (forall Γ t T, (Σ, φ) ;;; Γ |- t : T -> Pty (Σ, φ) (genv_of Σ.(declarations)) Γ t T) ×
-  (forall Γ pb t u A, cumulSpec0 typing (Σ, φ) Γ pb t u A ->
-     Pcm (Σ, φ) (genv_of Σ.(declarations)) Γ pb t u A).
+  (forall Γ  t u A, convSpec0 typing (Σ, φ) Γ  t u A ->
+     Pcm (Σ, φ) (genv_of Σ.(declarations)) Γ  t u A).
 Proof.
   intros hm wf0 e hfb. apply (model_sound_pty).
   - apply genv_of_ok.
@@ -1089,8 +1089,8 @@ Qed.
 Lemma sound_in_checked {cf : checker_flags} (Σ : global_env) φ (Σ0 : global_env) :
   env_model Σ -> wf Σ0 -> Σ0.(universes) = Σ.(universes) -> kernel_fix_checks Σ ->
   (forall Γ t T, (Σ, φ) ;;; Γ |- t : T -> Pty (Σ, φ) (genv_of Σ.(declarations)) Γ t T) ×
-  (forall Γ pb t u A, cumulSpec0 typing (Σ, φ) Γ pb t u A ->
-     Pcm (Σ, φ) (genv_of Σ.(declarations)) Γ pb t u A).
+  (forall Γ  t u A, convSpec0 typing (Σ, φ) Γ  t u A ->
+     Pcm (Σ, φ) (genv_of Σ.(declarations)) Γ  t u A).
 Proof.
   intros hm wf0 e hk.
   exact (sound_in_fix Σ φ Σ0 hm wf0 e (fix_blocks_of_checks (Σ, φ) _ hk)).
@@ -1099,8 +1099,8 @@ Qed.
 Lemma sound_in {cf : checker_flags} (Σ : global_env) φ (Σ0 : global_env) :
   env_model Σ -> wf Σ0 -> Σ0.(universes) = Σ.(universes) ->
   (forall Γ t T, (Σ, φ) ;;; Γ |- t : T -> Pty (Σ, φ) (genv_of Σ.(declarations)) Γ t T) ×
-  (forall Γ pb t u A, cumulSpec0 typing (Σ, φ) Γ pb t u A ->
-     Pcm (Σ, φ) (genv_of Σ.(declarations)) Γ pb t u A).
+  (forall Γ  t u A, convSpec0 typing (Σ, φ) Γ  t u A ->
+     Pcm (Σ, φ) (genv_of Σ.(declarations)) Γ  t u A).
 Proof. intros hm wf0 e. exact (sound_in_checked Σ φ Σ0 hm wf0 e (kernel_fix_checks_ok Σ)). Qed.
 
 Lemma neq_negb (x y : kername) : x <> y -> negb (y == x).
@@ -1942,11 +1942,11 @@ Lemma arities_rec_sound_source {cf : checker_flags} (completed : bool) univs ret
     (mk_global_env univs ((kn, InductiveDecl (arities_decl mdecl)) :: rest) retro, φ) ;;; Γ |- t : T ->
     Pty (mk_global_env univs ((kn, InductiveDecl (arities_decl mdecl)) :: rest) retro, φ)
       (gAr_source completed rest kn mdecl X) Γ t T) ×
-  (forall Γ pb t u A,
-    cumulSpec0 typing (mk_global_env univs ((kn, InductiveDecl (arities_decl mdecl)) :: rest) retro, φ)
-      Γ pb t u A ->
+  (forall Γ  t u A,
+    convSpec0 typing (mk_global_env univs ((kn, InductiveDecl (arities_decl mdecl)) :: rest) retro, φ)
+      Γ  t u A ->
     Pcm (mk_global_env univs ((kn, InductiveDecl (arities_decl mdecl)) :: rest) retro, φ)
-      (gAr_source completed rest kn mdecl X) Γ pb t u A).
+      (gAr_source completed rest kn mdecl X) Γ  t u A).
 Proof.
   intros wfr hfresh IH hma hXi hfb hX.
   set (gA := gAr_source completed rest kn mdecl X).
@@ -2184,11 +2184,11 @@ Lemma arities_rec_sound {cf : checker_flags} univs retro kn mdecl rest φ (X : v
     (mk_global_env univs ((kn, InductiveDecl (arities_decl mdecl)) :: rest) retro, φ) ;;; Γ |- t : T ->
     Pty (mk_global_env univs ((kn, InductiveDecl (arities_decl mdecl)) :: rest) retro, φ)
       (gAr rest kn mdecl X) Γ t T) ×
-  (forall Γ pb t u A,
-    cumulSpec0 typing (mk_global_env univs ((kn, InductiveDecl (arities_decl mdecl)) :: rest) retro, φ)
-      Γ pb t u A ->
+  (forall Γ  t u A,
+    convSpec0 typing (mk_global_env univs ((kn, InductiveDecl (arities_decl mdecl)) :: rest) retro, φ)
+      Γ  t u A ->
     Pcm (mk_global_env univs ((kn, InductiveDecl (arities_decl mdecl)) :: rest) retro, φ)
-      (gAr rest kn mdecl X) Γ pb t u A).
+      (gAr rest kn mdecl X) Γ  t u A).
 Proof.
  exact (arities_rec_sound_source false univs retro kn mdecl rest φ X).
 Qed.

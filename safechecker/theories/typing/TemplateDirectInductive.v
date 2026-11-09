@@ -383,7 +383,7 @@ Lemma direct_evidence_on_constructor {cf : checker_flags} {gc : GuardChecker} {g
     (assumption_sorts (constructor_source _ _ _ _ _ _ _ _ _ _ evidence).(cstr_args)).
 Proof.
   apply (direct_evidence_on_nested_constructor Σ kn md ninds i body raw data wfAr evidence relevant).
-  exact (positive_constructor_is_comparison_nested (cumulSpec0 typing) _ _ _ _ _ _ positive).
+  exact (positive_constructor_is_comparison_nested (convSpec0 typing) _ _ _ _ _ _ positive).
 Qed.
 
 Lemma direct_constructor_evidence_list {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} (Σ : global_env_ext)

@@ -35,7 +35,7 @@ Set Default Goal Selector "!".
 Lemma on_constructor_nested_positivity {cf : checker_flags} {gc : GuardChecker}
     (Σ : global_env_ext) kn md i body indices cd sorts
     (formed : on_constructor (lift_typing typing) Σ kn md i body indices cd sorts) :
-    comparison_positive_constructor (cumulSpec0 typing) Σ kn md i [] cd.(cstr_type).
+    comparison_positive_constructor (convSpec0 typing) Σ kn md i [] cd.(cstr_type).
 Proof. exact (on_ctype_positive formed). Qed.
 
 (** Finishing constructor metadata preserves positivity when the current block's
@@ -113,7 +113,7 @@ Qed.
 End BlockTransport.
 
 Section ComparisonBlockTransport.
-Context (cmp : global_env_ext -> context -> conv_pb -> term -> term -> term -> Type).
+Context (cmp : global_env_ext -> context -> term -> term -> term -> Type).
 Context (Σ : global_env_ext) (kn : kername) (source target : mutual_inductive_body)
   (universes : source.(ind_universes) = target.(ind_universes))
   (arities : All2 (fun body body' => ind_realargs body = ind_realargs body')

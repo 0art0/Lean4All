@@ -57,7 +57,7 @@ Lemma sort_agree Γ A s s' :
   typing Σ Γ A (tSort s) -> typing Σ Γ A (tSort s') -> relevance_of_sort s = relevance_of_sort s'.
 Proof.
   intros left right.
-  exact (compare_sort_relevance _ _ _ (sort_of_type_compare wfΣ hNorm hInj left right)).
+  exact (compare_sort_relevance  _ _ (sort_of_type_compare wfΣ hNorm hInj left right)).
 Qed.
 
 (** The declared relevance of a projection is that of its declared sort. *)
@@ -204,7 +204,10 @@ Proof.
     injection one as <-. cbn [Ast.Env.ind_projs]. rewrite nth_error_map.
     match goal with d : declared_projection _ _ _ _ _ _ |- _ => rewrite (proj1 (proj2 d)) end.
     cbn [option_map trans_projection_body Ast.Env.proj_relevance]. f_equal.
-    rewrite (sort_agree wfΣ hInj hNorm _ _ _ _ sorted0 typed2), <- (compare_sort_relevance _ _ _ c2), relevance_subst_eq.
+    rewrite (sort_agree wfΣ hInj hNorm _ _ _ _ sorted0 typed2).
+    match goal with h : eq_sort _ _ _ |- _ =>
+      rewrite <- (compare_sort_relevance _ _ h), relevance_subst_eq
+    end.
     symmetry. exact (projection_sort_relevance wfΣ d typed1 e c1).
   - (* fixpoints: the definition's binder *)
     cbn [trans Untyped.template_relevance]. rewrite nth_error_map.
@@ -225,8 +228,8 @@ Proof.
     destruct (positive_type_relevant wfΣ positive sorted0) as [s' [hs' [rel']]].
     destruct p as [? []]; cbn; rewrite (sort_agree wfΣ hInj hNorm _ _ _ _ sorted0 hs'), rel'; reflexivity.
   - (* conversion of the type *)
-    match goal with c : cumulSpec0 _ _ _ Conv A B (tSort s), IH : forall s, typing _ _ A (tSort s) -> _ |- _ =>
-      destruct (cumul_typing wfΣ _ _ _ _ _ c) as [sortedA sortedB];
+    match goal with c : convSpec0 _ _ _  A B (tSort s), IH : forall s, typing _ _ A (tSort s) -> _ |- _ =>
+      destruct (conv_typing wfΣ _  _ _ _ c) as [sortedA sortedB];
       rewrite (IH s sortedA) end.
     f_equal. symmetry. exact (sort_agree wfΣ hInj hNorm _ _ _ _ sorted0 sortedB).
   - (* lifts of a type: a type is relevant, at any sort *)

@@ -21,11 +21,18 @@ implement `PositivityStable`; see [the interface and its logical boundary](../..
   annotations (`app_annot`), built with `mkApp`. `tInd` and `tConstruct` are
   fully applied and carry their arguments as plain terms. See
   [PCUICAst](PCUICAst.v).
-- **Typed conversion.** There is no untyped reduction or cumulativity relation.
-  Conversion is `cumulSpec0`, a judgment `Σ ;;; Γ ⊢ t ≤s[pb] u : A` indexed by
-  a type, defined mutually with typing (`type_Conv` stores a conversion
-  derivation). Most stability results are therefore proved simultaneously
-  for typing and conversion.
+- **Typed conversion.** `convSpec0 typing Σ Γ t u A`, written
+  `Σ ;;; Γ ⊢ t =s u : A`, compares terms at a type. It is defined mutually
+  with typing (`type_Conv` stores a conversion derivation); `convSpec`
+  is its retained convenience alias. Constructors and stability lemmas
+  use the `conv_` prefix. Conversion has no comparison-mode parameter.
+  Most stability results are proved simultaneously for typing and conversion.
+- **Syntactic equality.** `eq_term`, `eq_decl`, and `eq_context` provide
+  syntactic comparison up to universe equality and binder names. They also
+  have no comparison-mode parameter.
+- **Universe raising.** Explicit lifts and `Raise` use `leq_sort`; their
+  inequality remains distinct from the equality used by conversion.
+  `PCUICConversionChain.Chain` is the shared chain of conversions and lifts.
 - **Conv/Typ split.** Files named `*Conv.v` (in `Conversion/`) hold the
   syntactic lemmas of an operation (renaming, instantiation, weakening,
   universe substitution, closedness); the matching `*Typ.v` file (in
@@ -47,7 +54,7 @@ implement `PositivityStable`; see [the interface and its logical boundary](../..
    free variables, positions, views).
 2. [PCUICEquality](PCUICEquality.v) and
    [PCUICCumulativitySpec](PCUICCumulativitySpec.v) give syntactic equality up
-   to universes and the declarative typed conversion `cumulSpec0`;
+   to universes and the declarative typed conversion `convSpec0`;
    [PCUICTyping](PCUICTyping.v) defines typing and well-formed environments
    on top of them.
 3. The stability layer (`Conversion/*Conv.v`, `Typing/*Typ.v`,
@@ -103,7 +110,7 @@ implement `PositivityStable`; see [the interface and its logical boundary](../..
 | [PCUICEquality](PCUICEquality.v) | Equality up to universes (`eq_term`), with cumulative inductive variance
 | [PCUICSigmaCalculus](PCUICSigmaCalculus.v) | Theory of the sigma-calculus operations (renamings and instantiations)
 | [PCUICContextSubst](PCUICContextSubst.v) | Linking a context with let-ins, an instance for its assumptions, and a substitution for it
-| [PCUICCumulativitySpec](PCUICCumulativitySpec.v) | Declarative typed conversion `cumulSpec0`, with the two-sided telescope and spine walks
+| [PCUICCumulativitySpec](PCUICCumulativitySpec.v) | Declarative typed conversion `convSpec0`, with the two-sided telescope and spine walks
 | [PCUICPositivityReduction](PCUICPositivityReduction.v) | The deterministic weak-head reduction used by positivity checking, reading no cached annotation
 | [PCUICIndexedSingleton](PCUICIndexedSingleton.v) | Recovery of constructor arguments occurring directly as result indices (singleton elimination)
 | [PCUICIndexedSingletonTests](PCUICIndexedSingletonTests.v) | Tests of index recovery and of the boundary of singleton elimination
@@ -138,7 +145,7 @@ implement `PositivityStable`; see [the interface and its logical boundary](../..
 
 | File | Description
 |------|------------
-| [PCUICConversionBoundary](PCUICConversionBoundary.v) | Conversion boundary for the rules of `cumulSpec0`, without normalization or injectivity
+| [PCUICConversionBoundary](PCUICConversionBoundary.v) | Conversion boundary for the rules of `convSpec0`, without normalization or injectivity
 | [PCUICAnnotatedSpine](PCUICAnnotatedSpine.v) | Typing the annotated abstractions and applications used by eliminators
 | [PCUICAnnotatedBeta](PCUICAnnotatedBeta.v) | Conversion of annotated telescope applications to substitution
 | [PCUICAnnotatedSmash](PCUICAnnotatedSmash.v) | Eliminating local definitions from annotated telescopes
@@ -149,7 +156,7 @@ implement `PositivityStable`; see [the interface and its logical boundary](../..
 | [PCUICAnnotatedTypingBoundary](PCUICAnnotatedTypingBoundary.v) | Typing boundary from the annotations and declaration checking
 | [PCUICAnnotatedCumulTyping](PCUICAnnotatedCumulTyping.v) | Conversion boundary for the fully annotated conversion relation
 | [PCUICAnnotatedTypingUnique](PCUICAnnotatedTypingUnique.v) | Uniqueness of typing
-| [PCUICAlphaAdmissible](PCUICAlphaAdmissible.v) | Alpha equal well-typed terms are convertible (the former rule `cumul_Alpha`), except the match case
+| [PCUICAlphaAdmissible](PCUICAlphaAdmissible.v) | Alpha equal well-typed terms are convertible (the former rule `conv_Alpha`), except the match case
 
 ## `Conversion/`
 
@@ -160,7 +167,7 @@ implement `PositivityStable`; see [the interface and its logical boundary](../..
 | [PCUICWeakeningEnvConv](Conversion/PCUICWeakeningEnvConv.v) | Global environment weakening, for the parts not needing reduction (Stage 0 port)
 | [PCUICClosedConv](Conversion/PCUICClosedConv.v) | Closedness is weakenable in the environment (Stage 0 port)
 | [PCUICOnFreeVarsConv](Conversion/PCUICOnFreeVarsConv.v) | Renamings and free variables (Stage 0 port)
-| [PCUICOnFreeVarsSpec](Conversion/PCUICOnFreeVarsSpec.v) | Free variables of `iota_red`, generated projections and other operations used by `cumulSpec0`
+| [PCUICOnFreeVarsSpec](Conversion/PCUICOnFreeVarsSpec.v) | Free variables of `iota_red`, generated projections and other operations used by `convSpec0`
 | [PCUICRenameConv](Conversion/PCUICRenameConv.v) | Syntactic renaming lemmas for contexts, case data and generated projections
 | [PCUICInstConv](Conversion/PCUICInstConv.v) | Syntactic instantiation lemmas for contexts, telescopes and expanded lets
 | [PCUICWeakeningConv](Conversion/PCUICWeakeningConv.v) | Syntactic context weakening as a renaming
@@ -277,7 +284,7 @@ beyond that index-schema audit: `native_typing_all_constructors_positive`
 collects a `nested_positive_constructor` witness for every constructor in the
 quoted native `typing` declaration. Its individual proofs inspect uniform
 recursive parameters and all instantiated nested constructor fields, including
-`cumulSpec0`. Native kernel readback checks identify all fourteen reified
+`convSpec0`. Native kernel readback checks identify all fourteen reified
 constructor types with the actual types of `PCUICTyping.type_*`, and separately
 check reconstructed container telescopes. The representatives supply synthetic
 typing caches; this is a syntactic positivity certificate, not a certificate

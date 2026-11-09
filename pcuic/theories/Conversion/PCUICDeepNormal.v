@@ -122,7 +122,7 @@ Inductive normal_derivation : normalization_judgment -> Type :=
     declared_constant Σ c decl -> decl.(cst_body) = Some body ->
     normal_derivation (nj_step Γ (tConst c u) body@[u])
 (* The scrutinee's indices are quantified rather than read off the
-   predicate, exactly as [cumul_iota_rel] quantifies them.  Demanding
+   predicate, exactly as [conv_iota_rel] quantifies them.  Demanding
    [p.(pindices)] here made the operational rule ask for more than the
    declarative one, so a conversion that fires iota could not produce the
    step that the normalizer takes. *)
@@ -179,13 +179,13 @@ Inductive normal_derivation : normalization_judgment -> Type :=
       (mkApps (tFix mfix idx)
         (pre ++ mk_app_annot a.(aa_name) a.(aa_sdom) a.(aa_scod)
           a.(aa_dom) a.(aa_cod) a' :: suffix)))
-(** Lean's quotient reductions, as [cumul_quot_lift] and [cumul_quot_ind]
+(** Lean's quotient reductions, as [conv_quot_lift] and [conv_quot_ind]
     with no further nodes: the redex is the eliminator applied to the nodes
     its schema binds, the application congruence below carries further nodes.
     The node of the [Quot.mk] element is relevant, as the fixpoint rules ask
     of the matched node, and the node of the reduct is read off the schema.
     At [Quot.lift] the stored codomain of the node [a] of [Quot.mk r a] is
-    not propositional, as [cumul_quot_lift] asks. *)
+    not propositional, as [conv_quot_lift] asks. *)
 | dn_quot_lift Γ lift u decl mk u' decl' n1 n2 n3 n4 n5 n6 mk1 mk2 mk3 na sA sB A B :
     declared_constant Σ lift decl -> decl.(cst_quot) = Some QuotLift ->
     declared_constant Σ mk decl' -> decl'.(cst_quot) = Some QuotMk ->
@@ -546,7 +546,7 @@ Inductive normal_derivation : normalization_judgment -> Type :=
     normal_form_eqb Σ nI nTc = true ->
     normal_derivation (nj_type Γ
       (subst0 (c :: List.rev params) pdecl.(proj_type)@[u]) nfield s) ->
-    compare_sort Σ Conv (subst_instance_sort u pdecl.(proj_sort)) s ->
+    eq_sort Σ  (subst_instance_sort u pdecl.(proj_sort)) s ->
     (* The result type is read off the scrutinee's type, as an algorithm that
        infers it computes it, and is normalized there as well. The stored
        instance and parameters still determine the recorded normal form. *)

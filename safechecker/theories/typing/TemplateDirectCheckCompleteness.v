@@ -700,7 +700,7 @@ Proof using All.
     rename h into convIC end.
   rewrite (PCUICErasureNormalDeterminism.not_up_core nuC) in convIC.
   cbn [PCUICChainCollapse.lift_core] in convIC.
-  destruct (type_ctor_inj_ind_left hInj Γ Conv p.(proj_ind) u args _ si sc _
+  destruct (type_ctor_inj_ind_left hInj Γ  p.(proj_ind) u args _ si sc _
     (TypingCertificates.dn_whnf_ind Σ Γ p.(proj_ind) u args) whC sortedI typedC convIC)
     as [v [bs [md' [id' [shape [declared' [cons [cons' [instances arguments]]]]]]]]].
   pose proof (exposedc := PCUICChainCollapse.chain_retype wfΣ cIC typedc).
@@ -755,7 +755,7 @@ Proof using All.
     rename h into convIC end.
   rewrite (PCUICErasureNormalDeterminism.not_up_core nuC) in convIC.
   cbn [PCUICChainCollapse.lift_core] in convIC.
-  destruct (type_ctor_inj_ind_left hInj Γ Conv p.(proj_ind) u args _ si sc _
+  destruct (type_ctor_inj_ind_left hInj Γ  p.(proj_ind) u args _ si sc _
     (TypingCertificates.dn_whnf_ind Σ Γ p.(proj_ind) u args) whC sortedI typedC convIC)
     as [v [bs [md' [id' [shape [declared' [cons [cons' [instances arguments]]]]]]]]].
   pose proof (exposedc := PCUICChainCollapse.chain_retype wfΣ cIC typedc).
@@ -1594,11 +1594,11 @@ Proof using All.
     (Γ ,, vdef na s b D) (Γ ,, vdef na s b D)).
   { refine {| cs_wf := hw; cs_wf' := hw; cs_srcwf := hw;
       cs_left := well_subst_identity hw; cs_right := zeta_well_subst hw;
-      cs_cc := cumul_ctx_pb_refl hw; cs_src := cumul_ctx_pb_refl hw |}.
+      cs_cc := conv_ctx_refl hw; cs_src := conv_ctx_refl hw |}.
     intros [|x] decl hn.
     - cbn in hn. injection hn as <-. cbn. rw subst_ids.
-      eapply cumul_rel with (decl := vdef na s b D); [exact hw|reflexivity|reflexivity].
-    - cbn. apply cumul_Refl. rw subst_ids. exact (type_Rel Σ _ (S x) decl hw hn). }
+      eapply conv_rel with (decl := vdef na s b D); [exact hw|reflexivity|reflexivity].
+    - cbn. apply conv_Refl. rw subst_ids. exact (type_Rel Σ _ (S x) decl hw hn). }
   pose proof (c := typing_subst_congr (wfΣ := wfΣ) hT _ _ _ _ _ cs).
   rw !subst_ids in c. cbn in c.
   assert (e : T.[lift0 1 b ⋅ ↑] = lift0 1 (T {0 := b})).

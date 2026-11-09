@@ -82,7 +82,7 @@ Theorem slice_constructor_fits (S : vfam) (invS : vfam_inv S) (below : vfam_le S
  (at_body : nth_error md.(ind_bodies) 0 = Some body)
  (at_constructor : nth_error body.(ind_ctors) k = Some cd)
  (bound : n <= context_assumptions md.(ind_params))
- (certificate : staged_uniform_source (cumulSpec0 typing) Σ (mkInd kn 0) (abstract_ind_instance md) n
+ (certificate : staged_uniform_source (convSpec0 typing) Σ (mkInd kn 0) (abstract_ind_instance md) n
    (firstn n (to_extended_list (smash_context [] md.(ind_params)))) (smash_context [] md.(ind_params))
    (nested_constructor_source kn md body cd))
  v pv indices values (count : #|pv| = context_assumptions md.(ind_params))
@@ -124,7 +124,7 @@ Qed.
 Theorem slice_family_values (S : vfam) (invS : vfam_inv S) (below : vfam_le S R)  n body
  (at_body : nth_error md.(ind_bodies) 0 = Some body)
  (bound : n <= context_assumptions md.(ind_params))
- (certificates : All (fun cd => staged_uniform_source (cumulSpec0 typing) Σ (mkInd kn 0)
+ (certificates : All (fun cd => staged_uniform_source (convSpec0 typing) Σ (mkInd kn 0)
    (abstract_ind_instance md) n (firstn n (to_extended_list (smash_context [] md.(ind_params))))
    (smash_context [] md.(ind_params)) (nested_constructor_source kn md body cd)) body.(ind_ctors))
  v pv indices x (count : #|pv| = context_assumptions md.(ind_params))
@@ -151,7 +151,7 @@ Qed.
 Theorem slice_operator_locality (S : vfam) (invS : vfam_inv S) (below : vfam_le S R)  n body
  (at_body : nth_error md.(ind_bodies) 0 = Some body)
  (bound : n <= context_assumptions md.(ind_params))
- (certificates : All (fun cd => staged_uniform_source (cumulSpec0 typing) Σ (mkInd kn 0)
+ (certificates : All (fun cd => staged_uniform_source (convSpec0 typing) Σ (mkInd kn 0)
    (abstract_ind_instance md) n (firstn n (to_extended_list (smash_context [] md.(ind_params))))
    (smash_context [] md.(ind_params)) (nested_constructor_source kn md body cd)) body.(ind_ctors))
  v args x (hv : satisfies v (global_ext_constraints Σ))
@@ -191,7 +191,7 @@ Qed.
 Theorem lawful_operator_locality n body
  (at_body : nth_error md.(ind_bodies) 0 = Some body)
  (bound : n <= context_assumptions md.(ind_params))
- (certificates : All (fun cd => staged_uniform_source (cumulSpec0 typing) Σ (mkInd kn 0)
+ (certificates : All (fun cd => staged_uniform_source (convSpec0 typing) Σ (mkInd kn 0)
    (abstract_ind_instance md) n (firstn n (to_extended_list (smash_context [] md.(ind_params))))
    (smash_context [] md.(ind_params)) (nested_constructor_source kn md body cd)) body.(ind_ctors))
  prefix w args x :
@@ -232,7 +232,7 @@ Context (monotone : forall R S, vfam_inv R -> vfam_inv S -> vfam_le R S -> vfam_
  (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ}.
 Context n body (singleton : md.(ind_bodies) = [body])
  (bound : n <= context_assumptions md.(ind_params))
- (certificates : All (fun cd => staged_uniform_source (cumulSpec0 typing) Σ (mkInd kn 0)
+ (certificates : All (fun cd => staged_uniform_source (convSpec0 typing) Σ (mkInd kn 0)
    (abstract_ind_instance md) n (firstn n (to_extended_list (smash_context [] md.(ind_params))))
    (smash_context [] md.(ind_params)) (nested_constructor_source kn md body cd)) body.(ind_ctors)).
 Definition completed_uniform_slice prefix : vfam :=

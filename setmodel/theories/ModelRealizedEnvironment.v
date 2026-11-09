@@ -187,8 +187,8 @@ Lemma realized_sound_in_fix {cf : checker_flags} (Σ : global_env) (g : genv) φ
   realized_env_model Σ g -> wf Σ0 -> Σ0.(universes) = Σ.(universes) ->
   fix_blocks (Σ, φ) g ->
   (forall Γ t T, (Σ, φ) ;;; Γ |- t : T -> Pty (Σ, φ) g Γ t T) ×
-  (forall Γ pb t u A, cumulSpec0 typing (Σ, φ) Γ pb t u A ->
-     Pcm (Σ, φ) g Γ pb t u A).
+  (forall Γ  t u A, convSpec0 typing (Σ, φ) Γ  t u A ->
+     Pcm (Σ, φ) g Γ  t u A).
 Proof.
   intros hm wf0 e hfb. apply (model_sound_pty).
   - exact (rm_ok _ _ hm).
@@ -252,7 +252,7 @@ Qed.
 Theorem realized_sound_in {cf : checker_flags} (Σ : global_env) (g : genv) φ (Σ0 : global_env) :
  realized_env_model Σ g -> wf Σ0 -> Σ0.(universes) = Σ.(universes) ->
  (forall Γ t T, (Σ, φ) ;;; Γ |- t : T -> Pty (Σ, φ) g Γ t T) ×
- (forall Γ pb t u A, cumulSpec0 typing (Σ, φ) Γ pb t u A -> Pcm (Σ, φ) g Γ pb t u A).
+ (forall Γ  t u A, convSpec0 typing (Σ, φ) Γ  t u A -> Pcm (Σ, φ) g Γ  t u A).
 Proof.
  intros modeled wellformed universes.
  exact (realized_sound_in_fix Σ g φ Σ0 modeled wellformed universes

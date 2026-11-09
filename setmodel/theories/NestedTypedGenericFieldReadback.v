@@ -40,7 +40,7 @@ Lemma nested_typed_generic_field_reflect signature name container body cd rawmd 
    (nested_template_source (mkInd name 0) rawmd
      (trans_constructor_body name 1 #|container.(ind_params)| (abstract_ind_instance container) cd)) raw_output) :
  ∥ ∑ abstracted,
-   comparison_abstract_nested_constructor (cumulSpec0 typing) (Σ.1,container.(ind_universes)) (mkInd name 0) (mkInd marker 0) (abstract_ind_instance container) nrec
+   comparison_abstract_nested_constructor (convSpec0 typing) (Σ.1,container.(ind_universes)) (mkInd name 0) (mkInd marker 0) (abstract_ind_instance container) nrec
      (firstn nrec (to_extended_list(smash_context [] container.(ind_params))))
      (smash_context [] container.(ind_params)) (nested_constructor_source name container body cd) abstracted *
    let result := it_mkProd_or_LetIn
@@ -67,7 +67,7 @@ Proof.
  have source_sat : nested_head_saturated signature (nested_constructor_source name container body cd).
  { exact(env_prop_typing typing_head_saturation (Σ.1,container.(ind_universes)) wfΣ _ _ _ typed signature source_models). }
  have abstracted_sat : nested_head_saturated target_signature abstracted.
- { exact (nested_comparison_head_saturated (cumulSpec0 typing)
+ { exact (nested_comparison_head_saturated (convSpec0 typing)
      (Σ:=(Σ.1,container.(ind_universes))) wfΣ signature source_models
      (mkInd name 0) (mkInd marker 0) (abstract_ind_instance container) nrec
      (ind_realargs body) owner_count marker_missing _ _ _ _ abstraction_here source_sat). }

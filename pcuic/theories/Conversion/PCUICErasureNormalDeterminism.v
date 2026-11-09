@@ -342,7 +342,7 @@ Inductive tel_rel (Γ Γ' : context) : context -> context -> Type :=
 | tel_rel_ass na s A Δ na' s' A' Δ' :
     Chain Σ Γ A A' ->
     (forall a a', Σ ;;; Γ |- a : A -> Σ ;;; Γ' |- a' : A' ->
-      cumulSpec0 typing Σ Γ Conv a a' A ->
+      convSpec0 typing Σ Γ  a a' A ->
       tel_rel Γ Γ' (subst_telescope [a] 0 Δ) (subst_telescope [a'] 0 Δ')) ->
     tel_rel Γ Γ' (vass na s A :: Δ) (vass na' s' A' :: Δ')
 | tel_rel_def na s b A Δ na' s' b' A' Δ' :
@@ -355,7 +355,7 @@ Derive Signature for tel_rel.
     records are only Chain related through their types, so their erasures
     may differ by lifts. *)
 Definition args_agree (Γ : context) (a a' : term) : Type :=
-  (ea a = ea a') + ∑ T, cumulSpec0 typing Σ Γ Conv a a' T.
+  (ea a = ea a') + ∑ T, convSpec0 typing Σ Γ  a a' T.
 
 Lemma args_agree_of_erase {Γ l l'} : map ea l = map ea l' -> All2 (args_agree Γ) l l'.
 Proof.
@@ -1133,7 +1133,7 @@ Lemma computational_normal_conv {Γ Γ' a a' A A' n m nA nA' s s'} :
   normal_derivation Σ (nj_type Γ A nA s) -> normal_derivation Σ (nj_normal Γ a n A nA s) ->
   normal_derivation Σ (nj_type Γ' A' nA' s') -> normal_derivation Σ (nj_normal Γ' a' m A' nA' s') ->
   normal_form_eqb Σ n m = true ->
-  cumulSpec0 typing Σ Γ Conv a a' A.
+  convSpec0 typing Σ Γ  a a' A.
 Proof.
   intros mv ha ha' dA da dA' da' e.
   destruct (annotated_typing_boundary ha) as [s0 hA].
@@ -1159,7 +1159,7 @@ Lemma computational_neutral_conv {Γ Γ' t u n m A B s s' T U} :
   normal_derivation Σ (nj_neutral Γ t n A s) ->
   normal_derivation Σ (nj_neutral Γ' u m B s') ->
   normal_form_eqb Σ n m = true ->
-  cumulSpec0 typing Σ Γ Conv t u A.
+  convSpec0 typing Σ Γ  t u A.
 Proof.
   intros mv ht hu dt du e.
   pose proof (ComputationalCertification.computational_derivation_certification
@@ -1179,7 +1179,7 @@ Lemma conv_computational_normal_eq {Γ Γ' a a' A A' n m nA nA' s s' T} :
   Σ ;;; Γ |- a : A -> Σ ;;; Γ' |- a' : A' ->
   normal_derivation Σ (nj_type Γ A nA s) -> normal_derivation Σ (nj_normal Γ a n A nA s) ->
   normal_derivation Σ (nj_type Γ' A' nA' s') -> normal_derivation Σ (nj_normal Γ' a' m A' nA' s') ->
-  cumulSpec0 typing Σ Γ Conv a a' T ->
+  convSpec0 typing Σ Γ  a a' T ->
   normal_form_eqb Σ n m = true.
 Proof.
   intros mv ha ha' dA da dA' da' cv.
@@ -1289,7 +1289,7 @@ Lemma tel_rel_instances {c decl u v}
   (look : lookup_env Σ.1 c = Some decl)
   (cu : consistent_instance_ext Σ (universes_decl_of_decl decl) u)
   (cv : consistent_instance_ext Σ (universes_decl_of_decl decl) v)
-  (hcmp : cmp_universe_instance (compare_universe Σ Conv) u v)
+  (hcmp : cmp_universe_instance (eq_universe Σ ) u v)
   {Γ Γ'} (mv : normal_ctx_move Σ Γ' Γ) (wfΓ : wf_local Σ Γ) (tel : context) :
   forall Δ ss ss',
   wf_local (Σ.1, universes_decl_of_decl decl) (Δ ,,, List.rev tel) ->
@@ -1310,9 +1310,9 @@ Proof.
     rw !subst_instance_context_cons !subst_telescope_cons.
     destruct d as [na [b|] ty sd]; cbn in hjd |- *.
     + destruct hjd as [hb (s0 & hty & [[es rel]])]. cbn in hb, hty, es. subst s0.
-      assert (cbd : cumulSpec0 typing Σ Γ Conv (subst0 s b@[u])
+      assert (cbd : convSpec0 typing Σ Γ  (subst0 s b@[u])
                       (subst0 s' b@[v]) (subst0 s ty@[u])).
-      { eapply cumul_Trans; [exact hcl| |].
+      { eapply conv_Trans; [exact hcl| |].
         - exact (subst_instance_conv_decl look hb cu cv hcmp wfΓ hsl).
         - exact (typing_subst_congr_list2 wfΓ wv ccv hsub
                    (decl_term_at_left look hb hty cu cv hcmp wfΓ)). }
@@ -1330,9 +1330,9 @@ Proof.
       rw -(subst_app_telescope [subst0 s' b@[v]] s' 0 tel0@[v]).
       exact (ih (Δ ,, vdef na sd b ty) _ _ hwd' hsub').
     + destruct hjd as [_ (s0 & hty & [[es rel]])]. cbn in hty, es. subst s0.
-      assert (cty : cumulSpec0 typing Σ Γ Conv (subst0 s ty@[u])
+      assert (cty : convSpec0 typing Σ Γ  (subst0 s ty@[u])
                       (subst0 s' ty@[v]) (subst0 s (tSort sd@[u]))).
-      { eapply cumul_Trans; [exact hcl| |].
+      { eapply conv_Trans; [exact hcl| |].
         - exact (subst_instance_conv_decl look hty cu cv hcmp wfΓ hsl).
         - exact (typing_subst_congr_list2 wfΓ wv ccv hsub
                    (decl_type_at_left look hty cu cv hcmp wfΓ)). }
@@ -1343,7 +1343,7 @@ Proof.
                              (conv_boundary_decl_typing look hty cv wfΓ)).
           cbn in h. exact h.
         - apply type_Sort; [exact wfΓ|exact (wfsort_decl look hty cu)].
-        - apply cumul_Sort;
+        - apply conv_Sort;
             [exact wfΓ|exact (wfsort_decl look hty cv)
             |exact (wfsort_decl look hty cu)|].
           symmetry. exact (sort_decl hcmp). }
@@ -1459,14 +1459,14 @@ Proof.
   pose proof (mvs := normal_ctx_move_sym wfΓ em.1).
   assert (hbr : normal_ctx_bridge Σ Γ Γ')
     by (exists Γ'; exact (mvs, (normal_ctx_data_eq_refl, wfΓ'))).
-  pose proof (cumul_ctx_inst_typed_of_sound_arg_pairs wfΣ Γ Γ' _ _ _ hbr indinst hpairs) as hcum.
+  pose proof (conv_ctx_inst_typed_of_sound_arg_pairs wfΣ Γ Γ' _ _ _ hbr indinst hpairs) as hcum.
   assert (hnp : context_assumptions (ind_params md) = #|p.(pparams)|).
   { rw -(declared_minductive_ind_npars (wfΣ := wfΣ) (proj1 hd)).
     symmetry. exact (proj1 wfpred). }
   assert (hnp' : context_assumptions (ind_params md) = #|p'.(pparams)|).
   { rw -(declared_minductive_ind_npars (wfΣ := wfΣ) (proj1 hd)).
     symmetry. exact (proj1 wfpred'). }
-  assert (hi : cmp_universe_instance (compare_universe Σ Conv) p.(puinst) p.(puinst))
+  assert (hi : cmp_universe_instance (eq_universe Σ ) p.(puinst) p.(puinst))
     by (apply cmp_universe_instance_refl; intro x; reflexivity).
   destruct (alpha_case_params_conv_subslet (wfΣ := wfΣ) wfΓ hd cu cu hi hnp hnp' hcum)
     as [sp [sp' [hsp [hsp' hsub]]]].
@@ -1533,7 +1533,7 @@ Proof.
     pose proof (computational_type_el_chain em'.1 tr tr' dr hs2 eqr) as chr.
     destruct (case_guard_conversion wfΣ hNorm hInj headInjectivity d0 h hs1 hs2 e)
       as [hf hc].
-    pose proof (normal_ctx_move_cumul wfΣ (normal_ctx_move_sym hw em'.1) hc) as hc'.
+    pose proof (normal_ctx_move_conv wfΣ (normal_ctx_move_sym hw em'.1) hc) as hc'.
     rw ecd in hf.
     pose proof (case_guard_transport wfΣ hNorm hInj headInjectivity
       (chain_sym chl) (chain_sym chr) tl tr hc' dl dr hf) as hg2.
@@ -1575,7 +1575,7 @@ Lemma context_type_conv {Γ Γ' A A' nA nA' s} :
   Σ ;;; Γ |- A : tSort s -> Σ ;;; Γ' |- A' : tSort s ->
   normal_derivation Σ (nj_type Γ A nA s) -> normal_derivation Σ (nj_type Γ' A' nA' s) ->
   normal_form_eqb Σ nA nA' = true ->
-  cumulSpec0 typing Σ Γ' Conv A' A (tSort s).
+  convSpec0 typing Σ Γ'  A' A (tSort s).
 Proof.
   intros mv w tA tA' d d' e.
   pose proof (ComputationalCertification.computational_derivation_certification
@@ -1593,7 +1593,7 @@ Lemma context_body_conv {Γ Γ' A A' b b' nA nA' nb nb' s} :
   normal_derivation Σ (nj_normal Γ b nb A nA s) ->
   normal_derivation Σ (nj_normal Γ' b' nb' A' nA' s) ->
   normal_form_eqb Σ nb nb' = true ->
-  cumulSpec0 typing Σ Γ' Conv b' b A'.
+  convSpec0 typing Σ Γ'  b' b A'.
 Proof.
   intros mv w tA tA' tb tb' d d' e.
   pose proof (ComputationalCertification.computational_derivation_certification
@@ -1668,7 +1668,7 @@ Proof.
   pose proof (cA := context_type_conv emΔ.1 wΔ tA tA' dA d'2 eqA).
   assert (ch : Chain Σ (Γ ,,, Δ) A A').
   { apply chain_sym. refine (chain_cons (existT _ s _) (chain_nil _ _ _)).
-    exact (normal_ctx_move_cumul wfΣ (normal_ctx_move_sym wΔ emΔ.1) cA). }
+    exact (normal_ctx_move_conv wfΣ (normal_ctx_move_sym wΔ emΔ.1) cA). }
   pose proof (ihb _ _ _ _ _ _ emΔ eb tA tA' tb tb' ch (inl d'3)) as eqb0.
   split.
   - cbn [normal_form_eqb]. rw en normal_sort_eqb_refl eqb_refl eqA eqb0 eqΔ. reflexivity.
@@ -2480,7 +2480,7 @@ Proof.
     pose proof (computational_type_el_chain (normal_ctx_move_sym hw em'.1) tr' tr h2 dr
       (normal_type_el_eqb_sym _ _ _ _ _ eqr)) as chr.
     destruct (case_guard_conversion wfΣ hNorm hInj headInjectivity d ht dl dr hg) as [hf hc].
-    pose proof (normal_ctx_move_cumul wfΣ em'.1 hc) as hc'.
+    pose proof (normal_ctx_move_conv wfΣ em'.1 hc) as hc'.
     rw -ecd in hf.
     pose proof (case_guard_transport wfΣ hNorm hInj headInjectivity
       (chain_sym chl) (chain_sym chr) tl' tr' hc' h1 h2 hf) as hg2.
@@ -2860,7 +2860,7 @@ Proof.
   intros mv ch.
   induction ch as [X|X Y W [r st] ch IH|X s s' W h w l ch IH|X s s' W h w l ch IH].
   - exact (chain_nil _ _ _).
-  - exact (chain_cons (existT _ r (normal_ctx_move_cumul wfΣ mv st)) IH).
+  - exact (chain_cons (existT _ r (normal_ctx_move_conv wfΣ mv st)) IH).
   - exact (chain_raise (normal_ctx_move_typing wfΣ mv h) w l IH).
   - exact (chain_lower (normal_ctx_move_typing wfΣ mv h) w l IH).
 Qed.
@@ -3317,7 +3317,7 @@ Proof.
   - split; [apply TypingCertificates.dn_whnf_sort|exact I].
 Qed.
 
-Lemma dtca_class {Δ X Y} : deep_type_ctor_agree Σ Δ Conv X Y ->
+Lemma dtca_class {Δ X Y} : deep_type_ctor_agree Σ Δ  X Y ->
   not_up X -> not_up Y -> core_class X = core_class Y.
 Proof.
   intros ag nX nY. destruct ag; cbn; try reflexivity; try contradiction.
@@ -3339,8 +3339,8 @@ Proof.
   destruct (chain_lagree wfΣ hNorm hInj h wX wY ch) as [|T U r pT pU c].
   - reflexivity.
   - destruct (whnf_lift_core wX) as [wT nT]. destruct (whnf_lift_core wY) as [wU nU].
-    pose proof (cumul_typing wfΣ _ _ _ _ _ c) as [tT tU].
-    exact (dtca_class (hInj Δ Conv _ _ r r r wT wU tT tU c) nT nU).
+    pose proof (conv_typing wfΣ _  _ _ _ c) as [tT tU].
+    exact (dtca_class (hInj Δ  _ _ r r r wT wU tT tU c) nT nU).
 Qed.
 
 
@@ -3463,8 +3463,8 @@ Proof.
   rw map_app mkApps_app in e. cbn in e. discriminate e.
 Qed.
 
-Lemma args_agree_of_cumul_ctx_inst {Γ l l' Δ} :
-  cumul_ctx_inst (fun Δ t v A => cumulSpec0 typing Σ Δ Conv t v A) Γ l l' Δ ->
+Lemma args_agree_of_conv_ctx_inst {Γ l l' Δ} :
+  conv_ctx_inst (fun Δ t v A => convSpec0 typing Σ Δ  t v A) Γ l l' Δ ->
   All2 (args_agree Γ) l l'.
 Proof.
   induction 1; [constructor| |assumption].
@@ -3541,7 +3541,7 @@ Proof.
             (params ++ PCUICCumulativitySpec.record_projections ind md id u params t)
             (params0 ++ PCUICCumulativitySpec.record_projections ind md id u0 params0 u')).
   { apply All2_app.
-    - exact (args_agree_of_cumul_ctx_inst cw).
+    - exact (args_agree_of_conv_ctx_inst cw).
     - apply args_agree_of_erase. exact (record_projections_erase e). }
   pose proof (hwd := conv_boundary_cstr_telescope_decl hd).
   assert (etel : tel_rel Γ Γ' (List.rev (cstr_telescope ind md cd u))
@@ -4226,7 +4226,7 @@ Lemma neutral_proj_erasure {Γ p u params s c mdecl idecl cdecl pdecl
   normal_derivation Σ (nj_neutral Γ c nc (tInd p.(proj_ind) u' args) src) ->
   erasure_property (nj_neutral Γ c nc (tInd p.(proj_ind) u' args) src) ->
   normal_derivation Σ (nj_type Γ (subst0 (c :: List.rev params) pdecl.(proj_type)@[u]) nfield s) ->
-  compare_sort Σ Conv (subst_instance_sort u pdecl.(proj_sort)) s ->
+  eq_sort Σ  (subst_instance_sort u pdecl.(proj_sort)) s ->
   #|args| = mdecl.(ind_npars) ->
   normal_derivation Σ (nj_type Γ
     (subst0 (c :: List.rev args) pdecl.(proj_type)@[u']) nfield' s) ->
@@ -4288,7 +4288,7 @@ Proof.
   assert (htel : forall v, ind_telescope mdecl idecl v = (ind_params mdecl)@[v])
     by (intro v; now rw /ind_telescope hnoidx /app_context /=).
   rw htel in cw.
-  pose proof (agree := args_agree_of_cumul_ctx_inst cw).
+  pose proof (agree := args_agree_of_conv_ctx_inst cw).
   pose proof (hwd := conv_boundary_ind_telescope_decl (proj1 (proj1 hd))).
   assert (etel : tel_rel Γ Γ' (List.rev (ind_params mdecl)@[u])
                    (List.rev (ind_params mdecl)@[u1])).
@@ -4304,26 +4304,26 @@ Proof.
   pose proof (cti := ComputationalCertification.certification_args_typing_of_ctx_inst wfΣ hwp hi).
   pose proof (cti0 := ComputationalCertification.certification_args_typing_of_ctx_inst wfΣ hwp0 hi0).
   pose proof (enpar := ihpar Γ' params0 _ nparams0 em agree cti cti0 etel d'3).
-  assert (es : compare_sort Σ Conv s s0).
+  assert (es : eq_sort Σ  s s0).
   { pose proof (PCUICUnivSubstitutionConv.compare_sort_instances_agree (proj_sort pdecl) hcmp) as h.
     etransitivity; [exact (compare_sort_sym' csort)|].
-    etransitivity; [exact h|exact c2]. }
+    etransitivity; [exact h|assumption]. }
   assert (esb : normal_sort_eqb Σ s s0 = true) by (apply normal_sort_eqb_spec; exact es).
   split.
   - cbn [normal_form_eqb].
     rw eqb_refl enpar enc esb (proj2 (normal_instance_eqb_spec _ _ _) hcmp). reflexivity.
   - pose proof (cvc := computational_neutral_conv em.1 hc hc0 dc d'4 enc).
     pose proof (cvc' := conversion_retype wfΣ cvc hc).
-    assert (cvp : cumulSpec0 typing Σ Γ Conv (tProj p u params s c)
+    assert (cvp : convSpec0 typing Σ Γ  (tProj p u params s c)
       (tProj p u1 params0 s0 c0) (subst0 (c :: List.rev params) pdecl.(proj_type)@[u])).
-    { eapply cumul_Proj; [exact hd|exact es|exact (typing_wf_sort wfΣ hfield0)|exact hcmp
+    { eapply conv_Proj; [exact hd|exact es|exact (typing_wf_sort wfΣ hfield0)|exact hcmp
         |exact cu|exact c1|exact hlen|exact hfield|exact cw|exact cvc'|exact csort]. }
     pose proof (ComputationalCertification.computational_derivation_certification
       wfΣ hNorm hInj hHeads dfull _ tt) as [tA _].
     pose proof (ComputationalCertification.computational_derivation_certification
       wfΣ hNorm hInj hHeads dfull0 _ tu) as [tA0 _].
-    pose proof (chA := typing_unique wfΣ _ _ _ _ tA (cumul_typing wfΣ _ _ _ _ _ cvp).1).
-    pose proof (chB := typing_unique wfΣ _ _ _ _ (cumul_typing wfΣ _ _ _ _ _ cvp).2
+    pose proof (chA := typing_unique wfΣ _ _ _ _ tA (conv_typing wfΣ _  _ _ _ cvp).1).
+    pose proof (chB := typing_unique wfΣ _ _ _ _ (conv_typing wfΣ _  _ _ _ cvp).2
       (normal_ctx_move_typing wfΣ mvs tA0)).
     exact (chain_trans chA chB).
 Qed.
@@ -4345,8 +4345,8 @@ Proof.
   pose proof (ComputationalCertification.computational_derivation_certification
     wfΣ hNorm hInj hHeads du _ hu) as [tB _].
   pose proof (cv' := conversion_retype wfΣ cv tA).
-  pose proof (chA := typing_unique wfΣ _ _ _ _ tA (cumul_typing wfΣ _ _ _ _ _ cv').1).
-  pose proof (chB := typing_unique wfΣ _ _ _ _ (cumul_typing wfΣ _ _ _ _ _ cv').2
+  pose proof (chA := typing_unique wfΣ _ _ _ _ tA (conv_typing wfΣ _  _ _ _ cv').1).
+  pose proof (chB := typing_unique wfΣ _ _ _ _ (conv_typing wfΣ _  _ _ _ cv').2
     (normal_ctx_move_typing wfΣ mvs tB)).
   exact (chain_trans chA chB).
 Qed.

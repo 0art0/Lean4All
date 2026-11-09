@@ -31,9 +31,9 @@ if [[ "${1:-}" == "--snapshot" ]]; then
   echo "$rev" > "$P/metalean/SNAPSHOT_REVISION"
   (cd "$P/metalean" && ./configure.sh local)
   # A fresh snapshot has no compiled dependencies; build_snapshot.sh only
-  # makes pcuic and safechecker, which load utils, common, template-rocq
-  # and template-pcuic from the snapshot.
-  (exec 9>"$LOCK"; flock -w 7200 9; make -C "$P/metalean" -j4 template-pcuic)
+  # makes pcuic and safechecker, which load utils, common, template
+  # and template from the snapshot.
+  (exec 9>"$LOCK"; flock -w 7200 9; make -C "$P/metalean" -j4 template)
 fi
 
 ML_SOURCE="${METALEAN_SOURCE:-$ML_REPO}"

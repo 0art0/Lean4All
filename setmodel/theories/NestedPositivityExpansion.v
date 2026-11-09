@@ -55,7 +55,7 @@ Inductive nested_field_expansion : list nesting_head -> context -> term -> neste
  specialization_marker_fresh Σ.1 owner heads args
    (map (nested_constructor_source ind.(inductive_mind) container body) body.(ind_ctors)) marker ->
  All2 (fun cd child => ∑ abstracted,
-    comparison_abstract_nested_constructor (cumulSpec0 typing) (Σ.1,container.(ind_universes)) ind marker
+    comparison_abstract_nested_constructor (convSpec0 typing) (Σ.1,container.(ind_universes)) ind marker
       (abstract_ind_instance container) nrec
       (firstn nrec (to_extended_list (smash_context [] container.(ind_params))))
       (smash_context [] container.(ind_params))
@@ -81,10 +81,10 @@ with nested_container_expansion : list nesting_head -> context -> inductive -> I
  nested_container_expansion heads Γ marker u t selected.
 
 Fixpoint nested_expand_argument heads Γ t
- (positive : comparison_positive_argument (cumulSpec0 typing) Σ owner md heads Γ t) {struct positive} :
+ (positive : comparison_positive_argument (convSpec0 typing) Σ owner md heads Γ t) {struct positive} :
  ∑ selected, nested_field_expansion heads Γ t selected
 with nested_expand_container heads Γ marker u t
- (positive : comparison_positive_container (cumulSpec0 typing) Σ owner md heads Γ marker u t) {struct positive} :
+ (positive : comparison_positive_container (convSpec0 typing) Σ owner md heads Γ marker u t) {struct positive} :
  ∑ selected, nested_container_expansion heads Γ marker u t selected.
 Proof.
  - destruct positive as [heads Γ t absent | heads Γ args ind body count absent current |
@@ -109,7 +109,7 @@ Proof.
      specialize (constructors marker missing different index (All_impl head_fresh (fun _ h => box h))
        (All_impl args_fresh (fun _ h => box h)) (All_impl original_sources (fun _ h => box h))).
      assert (expanded : ∑ children, All2 (fun cd child => ∑ abstracted,
-       comparison_abstract_nested_constructor (cumulSpec0 typing) (Σ.1,container.(ind_universes)) ind marker
+       comparison_abstract_nested_constructor (convSpec0 typing) (Σ.1,container.(ind_universes)) ind marker
         (abstract_ind_instance container) nrec
         (firstn nrec (to_extended_list (smash_context [] container.(ind_params))))
         (smash_context [] container.(ind_params))
@@ -138,7 +138,7 @@ Proof.
 Defined.
 
 Theorem nested_expand_constructor result Γ t :
- comparison_positive_constructor (cumulSpec0 typing) Σ owner md result Γ t ->
+ comparison_positive_constructor (convSpec0 typing) Σ owner md result Γ t ->
  ∑ selected, nested_container_expansion [] Γ (mkInd owner result) (abstract_ind_instance md) t selected.
 Proof.
  induction 1.

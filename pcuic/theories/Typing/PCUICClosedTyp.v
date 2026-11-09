@@ -42,7 +42,7 @@ Proof.
   pose proof (unbox (nth_error_alli projection_found projections)) as onp.
   red in onp.
   destruct (nth_error (smash_context [] _) _) eqn:Heq'; try contradiction.
-  destruct onp as [onna onp]. rw {}onp.
+  destruct onp as [onna onp]. rw onp.
   pose proof (onConstructors oib) as onc.
   red in onc. rw Heq in onc. inv onc. clear X1.
   eapply on_cargs in X.
@@ -678,7 +678,7 @@ Proof.
   intros decli.
   eapply closed_cstr_branch_context_gen; tea.
   unshelve eapply declared_minductive_closed; eauto. shelve. eapply decli.
-  unshelve eapply declared_constructor_closed; tea. Unshelve. all: eauto. 
+  unshelve eapply declared_constructor_closed; tea. Unshelve. all: eauto.
 Qed.
 
 Lemma closed_cstr_branch_context_npars {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {wfΣ : wf Σ} {ind i mdecl idecl cdecl} :

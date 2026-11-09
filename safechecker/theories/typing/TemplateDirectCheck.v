@@ -414,20 +414,20 @@ Definition direct_inference_correct Γ raw (inferred : partial (option T.term)) 
     new checker once its preceding inference has succeeded. *)
 Lemma direct_head_total Γ A s (sorted : typing Σ Γ A (tSort s)) :
   exists H, head (trans_local Γ) (trans A) ↦ Some (trans H) /\
-    ∥ typing Σ Γ H (tSort s) * cumulSpec0 typing Σ Γ Conv A H (tSort s) ∥.
+    ∥ typing Σ Γ H (tSort s) * convSpec0 typing Σ Γ  A H (tSort s) ∥.
 Proof using wfΣ hInj hNorm hComparison translated signatures backend conversion gc pc pst.
   exact (@direct_model_head_total cf gc pc pst Σ declarations backend conversion Γ A s sorted).
 Qed.
 
 Lemma direct_product_view_total Γ A s (sorted : typing Σ Γ A (tSort s)) :
   exists H, direct_product_view declarations universes (trans_local Γ) (trans A) ↦ Some (trans H) /\
-    ∥ typing Σ Γ H (tSort s) * cumulSpec0 typing Σ Γ Conv A H (tSort s) ∥.
+    ∥ typing Σ Γ H (tSort s) * convSpec0 typing Σ Γ  A H (tSort s) ∥.
 Proof using wfΣ hInj hNorm hComparison translated signatures backend conversion gc pc pst.
   destruct (direct_head_total _ _ _ sorted) as [H [run rest]].
   unfold direct_product_view. revert run. destruct (trans A) eqn:shape; intros run;
     try solve [exists H; split; [exact run|exact rest]].
   exists A. rw shape. split; [apply hasdef_ret|].
-  apply sq. split; [exact sorted|]. now apply cumul_Refl.
+  apply sq. split; [exact sorted|]. now apply conv_Refl.
 Qed.
 
 Lemma direct_sort_correct Γ raw inferred

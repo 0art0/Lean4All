@@ -1,9 +1,9 @@
 (* Distributed under the terms of the MIT license. *)
 (* Stage 0 port of upstream Conversion/PCUICWeakeningEnvConv.v, restricted to the parts
    that do not depend on reduction / conversion theory.  Dropped: weakening_env_red1,
-   weakening_env_cumul_gen, weakening_env_{conv,cumul}, weakening_env_cumulSpec0,
-   weakening_env_{conv,cumul}Spec, weakening_env_{conv,cumul}_decls,
-   weakening_env_{conv,cumul}_ctx.  *)
+   weakening_env_conv_gen, weakening_env_{conv,conv_relation}, weakening_env_convSpec0,
+   weakening_env_{conv,conv_relation}Spec, weakening_env_{conv,conv_relation}_decls,
+   weakening_env_{conv,conv_relation}_ctx.  *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils
@@ -20,28 +20,20 @@ Context {positivity_criterion : PositivityCriterion} {positivity_stable : Positi
 Set Default Goal Selector "!".
 Implicit Types (cf : checker_flags).
 
-Lemma compare_term_subset {cf} pb Σ φ φ' t t'
+Lemma eq_term_subset {cf}  Σ φ φ' t t'
   : UnivConstraintSet.Subset φ φ'
-    -> compare_term Σ φ pb t t' -> compare_term Σ φ' pb t t'.
+    -> eq_term Σ φ  t t' -> eq_term Σ φ'  t t'.
 Proof.
   intro H. apply eq_term_upto_univ_impl; auto.
-  1,2: intros ??; now eapply cmp_universe_subset.
-  1,2: intros ??; now eapply cmp_sort_subset.
+  1,2: intros ??; now eapply eq_universe_subset.
+  1,2: intros ??; now eapply eq_sort_subset.
 Qed.
 
-Lemma eq_term_subset {cf} Σ φ φ' t t'
-  : UnivConstraintSet.Subset φ φ' -> eq_term Σ φ t t' -> eq_term Σ φ' t t'.
-Proof. apply compare_term_subset with (pb := Conv). Qed.
-
-Lemma leq_term_subset {cf:checker_flags} Σ ctrs ctrs' t u
-  : UnivConstraintSet.Subset ctrs ctrs' -> leq_term Σ ctrs t u -> leq_term Σ ctrs' t u.
-Proof. apply compare_term_subset with (pb := Cumul). Qed.
-
-Lemma compare_decl_subset {cf} pb Σ φ φ' d d'
+Lemma eq_decl_subset {cf}  Σ φ φ' d d'
   : UnivConstraintSet.Subset φ φ'
-    -> compare_decl Σ φ pb d d' -> compare_decl Σ φ' pb d d'.
+    -> eq_decl Σ φ  d d' -> eq_decl Σ φ'  d d'.
 Proof.
-  intros Hφ []; constructor; eauto using compare_term_subset.
+  intros Hφ []; constructor; eauto using eq_term_subset.
 Qed.
 
 Section ExtendsWf.
@@ -103,14 +95,14 @@ Proof.
     destruct Nat.leb => //=.
 Qed.
 
-Lemma cmp_global_instance_weaken_env_lookup Σ Σ' cmp_universe cmp_universe' pb pb' gr napp :
+Lemma cmp_global_instance_weaken_env_lookup Σ Σ' cmp_universe cmp_universe'   gr napp :
   lookup_agree Σ Σ' ->
-  RelationClasses.subrelation (cmp_universe Conv) (cmp_universe' Conv) ->
-  RelationClasses.subrelation (cmp_universe pb) (cmp_universe' pb') ->
-  subrelation (cmp_global_instance Σ cmp_universe pb gr napp)
-    (cmp_global_instance Σ' cmp_universe' pb' gr napp).
+  RelationClasses.subrelation (cmp_universe ) (cmp_universe' ) ->
+  RelationClasses.subrelation (cmp_universe ) (cmp_universe' ) ->
+  subrelation (cmp_global_instance Σ cmp_universe  gr napp)
+    (cmp_global_instance Σ' cmp_universe'  gr napp).
 Proof.
-  intros agr sub_conv sub_pb t t'.
+  intros agr sub_conv subrel_term t t'.
   unfold cmp_global_instance_gen.
   move: (global_variance_sigma_mon_lookup gr napp agr).
   destruct global_variance_gen as [| |v] => //.
@@ -122,13 +114,13 @@ Proof.
     eapply cmp_universe_instance_variance_impl; eassumption.
 Qed.
 
-Lemma cmp_global_instance_weaken_env Σ Σ' cmp_universe cmp_universe' pb pb' gr napp :
+Lemma cmp_global_instance_weaken_env Σ Σ' cmp_universe cmp_universe'   gr napp :
   wf Σ' -> extends Σ Σ' ->
-  RelationClasses.subrelation (cmp_universe Conv) (cmp_universe' Conv) ->
-  RelationClasses.subrelation (cmp_universe pb) (cmp_universe' pb') ->
-  subrelation (cmp_global_instance Σ cmp_universe pb gr napp) (cmp_global_instance Σ' cmp_universe' pb' gr napp).
+  RelationClasses.subrelation (cmp_universe ) (cmp_universe' ) ->
+  RelationClasses.subrelation (cmp_universe ) (cmp_universe' ) ->
+  subrelation (cmp_global_instance Σ cmp_universe  gr napp) (cmp_global_instance Σ' cmp_universe'  gr napp).
 Proof using P cf.
-  intros wfΣ ext sub_conv sub_pb t t'.
+  intros wfΣ ext sub_conv subrel_term t t'.
   unfold cmp_global_instance_gen.
   move: (global_variance_sigma_mon gr napp wfΣ ext).
   destruct global_variance_gen as [| |v] => //.
@@ -141,17 +133,17 @@ Proof using P cf.
 Qed.
 
 #[global]
-Instance eq_term_upto_univ_weaken_env Σ Σ' cmp_universe cmp_universe' cmp_sort cmp_sort' pb pb' napp :
+Instance eq_term_upto_univ_weaken_env Σ Σ' cmp_universe cmp_universe' cmp_sort cmp_sort'   napp :
   wf Σ' -> extends Σ Σ' ->
-  RelationClasses.subrelation (cmp_universe Conv) (cmp_universe' Conv) ->
-  RelationClasses.subrelation (cmp_universe pb) (cmp_universe' pb') ->
-  RelationClasses.subrelation (cmp_sort Conv) (cmp_sort' Conv) ->
-  RelationClasses.subrelation (cmp_sort pb) (cmp_sort' pb') ->
-  CRelationClasses.subrelation (eq_term_upto_univ_napp Σ cmp_universe cmp_sort pb napp)
-    (eq_term_upto_univ_napp Σ' cmp_universe' cmp_sort' pb' napp).
+  RelationClasses.subrelation (cmp_universe ) (cmp_universe' ) ->
+  RelationClasses.subrelation (cmp_universe ) (cmp_universe' ) ->
+  RelationClasses.subrelation (cmp_sort ) (cmp_sort' ) ->
+  RelationClasses.subrelation (cmp_sort ) (cmp_sort' ) ->
+  CRelationClasses.subrelation (eq_term_upto_univ_napp Σ cmp_universe cmp_sort  napp)
+    (eq_term_upto_univ_napp Σ' cmp_universe' cmp_sort'  napp).
 Proof using P cf.
-  intros wfΣ ext univ_sub_conv univ_sub_pb sort_sub_conv sort_sub_pb t t'.
-  induction t in napp, t', pb, pb', univ_sub_pb, sort_sub_pb, t' |- * using PCUICInduction.term_forall_list_ind;
+  intros wfΣ ext univ_sub_conv universe_subrel sort_sub_conv sort_subrel t t'.
+  induction t in napp, t', universe_subrel, sort_subrel, t' |- * using PCUICInduction.term_forall_list_ind;
     try (inversion 1; subst; constructor;
          eauto using cmp_universe_instance_impl'; fail).
   - inversion 1; subst; constructor.

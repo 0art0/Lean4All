@@ -2,10 +2,10 @@
 (** * Alpha equal well typed terms are convertible
 
     Two well typed terms that are [eq_term], that is syntactically equal up to
-    the universe constraints, are related by [cumulSpec0] at the one type the
-    comparison is indexed by.  This used to be a RULE, [cumul_Alpha]; it is a
+    the universe constraints, are related by [convSpec0] at the one type the
+    comparison is indexed by.  This used to be a RULE, [conv_Alpha]; it is a
     theorem, and the rule is deleted.  The proof therefore uses only the other
-    rules of [cumulSpec0], which is what made the deletion possible.
+    rules of [convSpec0], which is what made the deletion possible.
 
     The proof is an induction on the [eq_term] derivation with both endpoints
     typed at one type.  Each case applies the congruence for the node and ends
@@ -17,16 +17,16 @@
     [AlphaCaseStatement] and discharged in
     [Conversion/PCUICAlphaCase.v], which is downstream because the relation
     between the two predicate contexts is built from lemmas that live there;
-    [PCUICAlphaCase.alpha_cumulSpec0_closed] is this file's corollary with no
-    hypothesis left.  The projection closed once [cumul_Proj] stopped sharing
+    [PCUICAlphaCase.alpha_convSpec0_closed] is this file's corollary with no
+    hypothesis left.  The projection closed once [conv_Proj] stopped sharing
     the node's universe instance.
 
-    The induction holds [pb] at [Conv] on the [eq_term] side.  [pb] is a
+    The induction holds [] at [] on the [eq_term] side.  [] is a
     non-uniform parameter of [eq_term_upto_univ_napp], so it is generalized by
-    [induction], and the generalized statement is FALSE at [Cumul]: [eq_term]
-    at [Cumul] admits a strictly larger sort, while [cumulSpec0] compares
-    universes by equality everywhere.  The [pb] of the CONCLUSION is arbitrary,
-    since every rule of [cumulSpec0] concludes at any [pb]. *)
+    [induction], and the generalized statement is FALSE at []: [eq_term]
+    at [] admits a strictly larger sort, while [convSpec0] compares
+    universes by equality everywhere.  The [] of the CONCLUSION is arbitrary,
+    since every rule of [convSpec0] concludes at any []. *)
 
 From Stdlib Require Import ssreflect ssrbool.
 From Equations Require Import Equations.
@@ -55,14 +55,14 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
 (** A conversion may be read at ANY type of its left endpoint: the conversion
     boundary types that endpoint at the conversion's own type, and uniqueness of typing
     connects the two types by a path of cumulativity steps. *)
-Lemma conv_retarget {Γ pb t u A B} :
-  cumulSpec0 typing Σ Γ pb t u A ->
+Lemma conv_retarget {Γ  t u A B} :
+  convSpec0 typing Σ Γ  t u A ->
   Σ ;;; Γ |- t : B ->
-  cumulSpec0 typing Σ Γ pb t u B.
+  convSpec0 typing Σ Γ  t u B.
 Proof using wfΣ gc gcc positivity_stable.
   intros h hB.
-  pose proof (e := cumul_typing wfΣ Γ pb t u A h).
-  exact (conversion_along_cumul_path Γ pb t u A B
+  pose proof (e := conv_typing wfΣ Γ  t u A h).
+  exact (conversion_along_conv_path Γ  t u A B
            (typing_unique_path wfΣ Γ t A B (fst e) hB) h).
 Qed.
 
@@ -74,8 +74,8 @@ Qed.
     right endpoint at the left type is then a CONSEQUENCE, by the conversion boundary,
     rather than a hypothesis the induction has to be handed. *)
 Definition alpha_ih (t u : term) :=
-  forall Γ pb A B, Σ ;;; Γ |- t : A -> Σ ;;; Γ |- u : B ->
-    cumulSpec0 typing Σ Γ pb t u A.
+  forall Γ  A B, Σ ;;; Γ |- t : A -> Σ ;;; Γ |- u : B ->
+    convSpec0 typing Σ Γ  t u A.
 
 (** ** The nodes no typing rule produces *)
 
@@ -201,7 +201,7 @@ Lemma inversion_tProj {Γ pr u pars s c T} :
     × #|pars| = md.(ind_npars)
     × ctx_inst (typing Σ) Γ pars (List.rev (subst_instance u md.(ind_params)))
     × (Σ ;;; Γ |- subst0 (c :: List.rev pars) pd.(proj_type)@[u] : tSort s)
-    × compare_sort Σ Conv (subst_instance_sort u pd.(proj_sort)) s.
+    × eq_sort Σ  (subst_instance_sort u pd.(proj_sort)) s.
 Proof using All.
   intro h. depind h; [|eauto..].
   do 4 eexists.
@@ -231,14 +231,8 @@ Qed.
 
 (** ** Reading a conversion at another problem
 
-    Every rule of [cumulSpec0] concludes at an arbitrary [pb], and a conversion
+    Every rule of [convSpec0] concludes at an arbitrary [], and a conversion
     is turned into one by two appeals to symmetry. *)
-Lemma conv_to_pb {Γ pb t u A} :
-  cumulSpec0 typing Σ Γ Conv t u A -> cumulSpec0 typing Σ Γ pb t u A.
-Proof using Type.
-  intro h. eapply cumul_Sym. eapply cumul_Sym. exact h.
-Qed.
-
 (** ** Moving the right node's subterms to the left node's annotations
 
     A congruence states its premises at the LEFT node's annotations and in the
@@ -249,11 +243,11 @@ Qed.
     is why each of their premises is read symmetrically. *)
 
 Lemma alpha_vass_cc {Γ} {na na' : aname} {sA sA' A A'} :
-  eq_binder_annot na na' -> compare_sort Σ Conv sA sA' ->
+  eq_binder_annot na na' -> eq_sort Σ  sA sA' ->
   lift_typing typing Σ Γ (j_vass_s na A sA) ->
   lift_typing typing Σ Γ (j_vass_s na' A' sA') ->
-  cumulSpec0 typing Σ Γ Conv A A' (tSort sA) ->
-  cumul_ctx Σ (Γ ,, vass na sA A) (Γ ,, vass na' sA' A')
+  convSpec0 typing Σ Γ  A A' (tSort sA) ->
+  conv_ctx Σ (Γ ,, vass na sA A) (Γ ,, vass na' sA' A')
   × wf_local Σ (Γ ,, vass na sA A).
 Proof using wfΣ gc gcc positivity_stable.
   intros eqna es hj hj' cA.
@@ -268,34 +262,34 @@ Proof using wfΣ gc gcc positivity_stable.
   - exact ws.
   - exact hj'.
   - exact (typing_sort_move ws ws' es wfΓ hA).
-  - eapply cumul_sort_move; [exact ws|exact ws'|exact es|exact wfΓ|].
-    eapply cumul_Sym. exact cA.
+  - eapply conv_sort_move; [exact ws|exact ws'|exact es|exact wfΓ|].
+    eapply conv_Sym. exact cA.
 Qed.
 
 Lemma alpha_vass_typ {Γ} {na na' : aname} {sA sA' A A' t T} :
-  eq_binder_annot na na' -> compare_sort Σ Conv sA sA' ->
+  eq_binder_annot na na' -> eq_sort Σ  sA sA' ->
   lift_typing typing Σ Γ (j_vass_s na A sA) ->
   lift_typing typing Σ Γ (j_vass_s na' A' sA') ->
-  cumulSpec0 typing Σ Γ Conv A A' (tSort sA) ->
+  convSpec0 typing Σ Γ  A A' (tSort sA) ->
   Σ ;;; Γ ,, vass na' sA' A' |- t : T ->
   Σ ;;; Γ ,, vass na sA A |- t : T.
 Proof using wfΣ gc gcc positivity_stable.
   intros eqna es hj hj' cA ht.
   destruct (alpha_vass_cc eqna es hj hj' cA) as [hcc wf'].
-  exact (context_cumulativity_typing hcc wf' ht).
+  exact (context_conversion_typing hcc wf' ht).
 Qed.
 
 (** The same for the declaration a let binds: its body is compared too, so the
     swapped appeal carries the left body to the right declaration's type. *)
 Lemma alpha_vdef_cc {Γ} {na na' : aname} {sB sB' b b' B B'} :
-  eq_binder_annot na na' -> compare_sort Σ Conv sB sB' ->
+  eq_binder_annot na na' -> eq_sort Σ  sB sB' ->
   lift_typing typing Σ Γ
     (Judge (Some b) B (Some sB) (Some na.(binder_relevance))) ->
   lift_typing typing Σ Γ
     (Judge (Some b') B' (Some sB') (Some na'.(binder_relevance))) ->
-  cumulSpec0 typing Σ Γ Conv B B' (tSort sB) ->
-  cumulSpec0 typing Σ Γ Conv b b' B ->
-  cumul_ctx Σ (Γ ,, vdef na sB b B) (Γ ,, vdef na' sB' b' B')
+  convSpec0 typing Σ Γ  B B' (tSort sB) ->
+  convSpec0 typing Σ Γ  b b' B ->
+  conv_ctx Σ (Γ ,, vdef na sB b B) (Γ ,, vdef na' sB' b' B')
   × wf_local Σ (Γ ,, vdef na sB b B).
 Proof using wfΣ gc gcc positivity_stable.
   intros eqna es hj hj' cB cb.
@@ -315,25 +309,25 @@ Proof using wfΣ gc gcc positivity_stable.
   - exact hjc.
   - exact (typing_sort_move ws ws' es wfΓ hB).
   - eapply type_Conv; [exact hb|exact hB'l|exact cB].
-  - eapply cumul_sort_move; [exact ws|exact ws'|exact es|exact wfΓ|].
-    eapply cumul_Sym. exact cB.
-  - eapply cumul_Cumul; [|exact hB'l|exact cB]. eapply cumul_Sym. exact cb.
+  - eapply conv_sort_move; [exact ws|exact ws'|exact es|exact wfΓ|].
+    eapply conv_Sym. exact cB.
+  - eapply conv_Conv; [|exact hB'l|exact cB]. eapply conv_Sym. exact cb.
 Qed.
 
 Lemma alpha_vdef_typ {Γ} {na na' : aname} {sB sB' b b' B B' t T} :
-  eq_binder_annot na na' -> compare_sort Σ Conv sB sB' ->
+  eq_binder_annot na na' -> eq_sort Σ  sB sB' ->
   lift_typing typing Σ Γ
     (Judge (Some b) B (Some sB) (Some na.(binder_relevance))) ->
   lift_typing typing Σ Γ
     (Judge (Some b') B' (Some sB') (Some na'.(binder_relevance))) ->
-  cumulSpec0 typing Σ Γ Conv B B' (tSort sB) ->
-  cumulSpec0 typing Σ Γ Conv b b' B ->
+  convSpec0 typing Σ Γ  B B' (tSort sB) ->
+  convSpec0 typing Σ Γ  b b' B ->
   Σ ;;; Γ ,, vdef na' sB' b' B' |- t : T ->
   Σ ;;; Γ ,, vdef na sB b B |- t : T.
 Proof using wfΣ gc gcc positivity_stable.
   intros eqna es hj hj' cB cb ht.
   destruct (alpha_vdef_cc eqna es hj hj' cB cb) as [hcc wf'].
-  exact (context_cumulativity_typing hcc wf' ht).
+  exact (context_conversion_typing hcc wf' ht).
 Qed.
 
 (** The sorting of the type a let's declaration records. *)
@@ -348,7 +342,7 @@ Qed.
 
 (** ** The two blocks
 
-    [cumul_mfixpoint] compares the two bodies in the LEFT block's own context,
+    [conv_mfixpoint] compares the two bodies in the LEFT block's own context,
     while the right block's bodies arrive in the RIGHT one.  The two contexts
     are the [fix_context]s of the two blocks, and they are related declaration
     by declaration by the comparison of the declared types, each lifted past
@@ -378,14 +372,14 @@ Qed.
     type is lifted by. *)
 Lemma alpha_fix_context_cc_gen Γ :
   forall mfix mfix' Θ Θ',
-  cumul_ctx Σ (Γ ,,, Θ) (Γ ,,, Θ') ->
+  conv_ctx Σ (Γ ,,, Θ) (Γ ,,, Θ') ->
   wf_local Σ (Γ ,,, Θ ,,, fix_context_gen #|Θ| mfix) ->
   All2 (fun d d' =>
-    (cumulSpec0 typing Σ Γ Conv d.(dtype) d'.(dtype) (tSort d.(dsort)))
+    (convSpec0 typing Σ Γ  d.(dtype) d'.(dtype) (tSort d.(dsort)))
     × (Σ ;;; Γ |- d'.(dtype) : tSort d.(dsort))
     × eq_binder_annot d.(dname) d'.(dname)
-    × compare_sort Σ Conv d.(dsort) d'.(dsort)) mfix mfix' ->
-  cumul_ctx Σ (Γ ,,, Θ ,,, fix_context_gen #|Θ| mfix)
+    × eq_sort Σ  d.(dsort) d'.(dsort)) mfix mfix' ->
+  conv_ctx Σ (Γ ,,, Θ ,,, fix_context_gen #|Θ| mfix)
               (Γ ,,, Θ' ,,, fix_context_gen #|Θ| mfix').
 Proof using wfΣ gc gcc positivity_stable.
   induction mfix as [|d ds ih]; intros mfix' Θ Θ' hcc hwL hall.
@@ -398,9 +392,9 @@ Proof using wfΣ gc gcc positivity_stable.
     assert (hclΓ : is_closed_context Γ) by exact (wf_local_closed_context hwΓ).
     (* the two declared types are compared in the ambient context, so the
        comparison and the right type's sorting are lifted past [Θ] *)
-    assert (cty' : cumulSpec0 typing Σ (Γ ,,, Θ) Conv
+    assert (cty' : convSpec0 typing Σ (Γ ,,, Θ)
       (lift0 #|Θ| d.(dtype)) (lift0 #|Θ| y.(dtype)) (tSort d.(dsort)))
-      by exact (weakening_cumulSpec0_0 (Γ' := Θ) hwΓΘ hclΓ cty).
+      by exact (weakening_convSpec0_0 (Γ' := Θ) hwΓΘ hclΓ cty).
     assert (hty'' : Σ ;;; Γ ,,, Θ |- lift0 #|Θ| y.(dtype) : tSort d.(dsort))
       by exact (weakening Σ Γ Θ _ _ wfΣ hwΓΘ hty').
     rw !alpha_app_context_fix_context_gen_cons.
@@ -408,36 +402,36 @@ Proof using wfΣ gc gcc positivity_stable.
               (Θ' ,, vass y.(dname) y.(dsort) (lift0 #|Θ| y.(dtype)))
               _ hwL hall).
     constructor; [exact hcc|].
-    (* the context relation is at [Cumul], as [cumul_ctx] is *)
+    (* the context relation is at [], as [conv_ctx] is *)
     eapply all_decls_alpha_vass;
-      [exact ename|exact esort|exact (conv_to_pb cty', hty'')].
+      [exact ename|exact esort|exact (cty', hty'')].
 Qed.
 
 Lemma alpha_fix_context_cc {Γ mfix mfix'} :
   wf_local Σ (Γ ,,, fix_context mfix) ->
   All2 (fun d d' =>
-    (cumulSpec0 typing Σ Γ Conv d.(dtype) d'.(dtype) (tSort d.(dsort)))
+    (convSpec0 typing Σ Γ  d.(dtype) d'.(dtype) (tSort d.(dsort)))
     × (Σ ;;; Γ |- d'.(dtype) : tSort d.(dsort))
     × eq_binder_annot d.(dname) d'.(dname)
-    × compare_sort Σ Conv d.(dsort) d'.(dsort)) mfix mfix' ->
-  cumul_ctx Σ (Γ ,,, fix_context mfix) (Γ ,,, fix_context mfix').
+    × eq_sort Σ  d.(dsort) d'.(dsort)) mfix mfix' ->
+  conv_ctx Σ (Γ ,,, fix_context mfix) (Γ ,,, fix_context mfix').
 Proof using wfΣ gc gcc positivity_stable.
   intros hwL hall.
   pose proof (hwΓ := wf_local_app_l _ _ _ hwL).
   exact (alpha_fix_context_cc_gen Γ mfix mfix' [] []
-           (cumul_ctx_pb_refl hwΓ) hwL hall).
+           (conv_ctx_refl hwΓ) hwL hall).
 Qed.
 
 (** ** Sorts *)
 
-Lemma alpha_Sort {Γ pb s s' A B} :
-  compare_sort Σ Conv s s' ->
+Lemma alpha_Sort {Γ  s s' A B} :
+  eq_sort Σ  s s' ->
   Σ ;;; Γ |- tSort s : A -> Σ ;;; Γ |- tSort s' : B ->
-  cumulSpec0 typing Σ Γ pb (tSort s) (tSort s') A.
+  convSpec0 typing Σ Γ  (tSort s) (tSort s') A.
 Proof using wfΣ gc gcc positivity_stable.
   intros es hl hr.
   eapply conv_retarget; [|exact hl].
-  eapply cumul_Sort.
+  eapply conv_Sort.
   - exact (typing_wf_local hl).
   - exact (conv_boundary_Sort_wf hl).
   - exact (conv_boundary_Sort_wf hr).
@@ -450,10 +444,10 @@ Qed.
     and each side's typing carries the consistency of the instance IT records:
     an instance comparison does not give declaredness of either side. *)
 
-Lemma alpha_Const {Γ pb c ui ui' A B} :
-  cmp_universe_instance (compare_universe Σ Conv) ui ui' ->
+Lemma alpha_Const {Γ  c ui ui' A B} :
+  cmp_universe_instance (eq_universe Σ ) ui ui' ->
   Σ ;;; Γ |- tConst c ui : A -> Σ ;;; Γ |- tConst c ui' : B ->
-  cumulSpec0 typing Σ Γ pb (tConst c ui) (tConst c ui') A.
+  convSpec0 typing Σ Γ  (tConst c ui) (tConst c ui') A.
 Proof using wfΣ gc gcc positivity_stable.
   intros eui hl hr.
   destruct (inversion_tConst hl) as (decl & wfΓ & hdecl & cons).
@@ -463,7 +457,7 @@ Proof using wfΣ gc gcc positivity_stable.
     unshelve eapply declared_constant_to_gen in hdecl'; tea.
     exact (declared_constant_inj _ _ hdecl' hdecl). }
   eapply conv_retarget; [|exact hl].
-  eapply cumul_Const; eassumption.
+  eapply conv_Const; eassumption.
 Qed.
 
 (** ** Products
@@ -473,56 +467,56 @@ Qed.
     carried into that context by [alpha_vass_typ], keeping ITS own sort, which
     is all the induction hypothesis needs. *)
 
-Lemma alpha_Prod {Γ pb na na' sA sA' sB sB' A A' B B' T T'} :
+Lemma alpha_Prod {Γ  na na' sA sA' sB sB' A A' B B' T T'} :
   eq_binder_annot na na' ->
-  compare_sort Σ Conv sA sA' -> compare_sort Σ Conv sB sB' ->
+  eq_sort Σ  sA sA' -> eq_sort Σ  sB sB' ->
   alpha_ih A A' -> alpha_ih B B' ->
   Σ ;;; Γ |- tProd na sA sB A B : T ->
   Σ ;;; Γ |- tProd na' sA' sB' A' B' : T' ->
-  cumulSpec0 typing Σ Γ pb (tProd na sA sB A B) (tProd na' sA' sB' A' B') T.
+  convSpec0 typing Σ Γ  (tProd na sA sB A B) (tProd na' sA' sB' A' B') T.
 Proof using wfΣ gc gcc positivity_stable.
   intros eqna esA esB ihA ihB hl hr.
   destruct (inversion_tProd hl) as [hj hB].
   destruct (inversion_tProd hr) as [hj' hB'].
   pose proof (hA := conv_boundary_vass_typ hj).
   pose proof (hA' := conv_boundary_vass_typ hj').
-  pose proof (cA := ihA Γ Conv (tSort sA) (tSort sA') hA hA').
-  pose proof (cB := ihB (Γ ,, vass na sA A) pb (tSort sB) (tSort sB') hB
+  pose proof (cA := ihA Γ  (tSort sA) (tSort sA') hA hA').
+  pose proof (cB := ihB (Γ ,, vass na sA A)  (tSort sB) (tSort sB') hB
     (alpha_vass_typ eqna esA hj hj' cA hB')).
   eapply conv_retarget; [|exact hl].
-  eapply cumul_Prod; try eassumption.
+  eapply conv_Prod; try eassumption.
   - exact (typing_wf_sort wfΣ hA').
   - exact (typing_wf_sort wfΣ hB').
 Qed.
 
 (** ** Explicit lifts *)
 
-Lemma alpha_Up {Γ pb s s' t t' A A' T T'} :
-  compare_sort Σ Conv s t -> compare_sort Σ Conv s' t' ->
+Lemma alpha_Up {Γ  s s' t t' A A' T T'} :
+  eq_sort Σ  s t -> eq_sort Σ  s' t' ->
   alpha_ih A A' ->
   Σ ;;; Γ |- tUp s s' A : T ->
   Σ ;;; Γ |- tUp t t' A' : T' ->
-  cumulSpec0 typing Σ Γ pb (tUp s s' A) (tUp t t' A') T.
+  convSpec0 typing Σ Γ  (tUp s s' A) (tUp t t' A') T.
 Proof using wfΣ gc gcc positivity_stable.
   intros es es' ihA hl hr.
   destruct (inversion_tUp hl) as (hA & ws' & l).
   destruct (inversion_tUp hr) as (hA' & wt' & l').
   eapply conv_retarget; [|exact hl].
-  eapply cumul_Up; try eassumption.
+  eapply conv_Up; try eassumption.
   - exact (typing_wf_sort wfΣ hA).
   - exact (typing_wf_sort wfΣ hA').
-  - exact (ihA Γ Conv (tSort s) (tSort t) hA hA').
+  - exact (ihA Γ  (tSort s) (tSort t) hA hA').
 Qed.
 
 (** ** Abstractions *)
 
-Lemma alpha_Lambda {Γ pb na na' sA sA' sB sB' A A' B B' t t' T T'} :
+Lemma alpha_Lambda {Γ  na na' sA sA' sB sB' A A' B B' t t' T T'} :
   eq_binder_annot na na' ->
-  compare_sort Σ Conv sA sA' -> compare_sort Σ Conv sB sB' ->
+  eq_sort Σ  sA sA' -> eq_sort Σ  sB sB' ->
   alpha_ih A A' -> alpha_ih B B' -> alpha_ih t t' ->
   Σ ;;; Γ |- tLambda na sA sB A B t : T ->
   Σ ;;; Γ |- tLambda na' sA' sB' A' B' t' : T' ->
-  cumulSpec0 typing Σ Γ pb
+  convSpec0 typing Σ Γ
     (tLambda na sA sB A B t) (tLambda na' sA' sB' A' B' t') T.
 Proof using wfΣ gc gcc positivity_stable.
   intros eqna esA esB ihA ihB iht hl hr.
@@ -530,13 +524,13 @@ Proof using wfΣ gc gcc positivity_stable.
   destruct (inversion_tLambda hr) as (hj' & hB' & ht').
   pose proof (hA := conv_boundary_vass_typ hj).
   pose proof (hA' := conv_boundary_vass_typ hj').
-  pose proof (cA := ihA Γ Conv (tSort sA) (tSort sA') hA hA').
-  pose proof (cB := ihB (Γ ,, vass na sA A) Conv (tSort sB) (tSort sB') hB
+  pose proof (cA := ihA Γ  (tSort sA) (tSort sA') hA hA').
+  pose proof (cB := ihB (Γ ,, vass na sA A)  (tSort sB) (tSort sB') hB
     (alpha_vass_typ eqna esA hj hj' cA hB')).
-  pose proof (ct := iht (Γ ,, vass na sA A) Conv B B' ht
+  pose proof (ct := iht (Γ ,, vass na sA A)  B B' ht
     (alpha_vass_typ eqna esA hj hj' cA ht')).
   eapply conv_retarget; [|exact hl].
-  eapply cumul_Lambda; try eassumption.
+  eapply conv_Lambda; try eassumption.
   - exact (typing_wf_sort wfΣ hA').
   - exact (typing_wf_sort wfΣ hB').
 Qed.
@@ -547,13 +541,13 @@ Qed.
     its own derivation gives it, and the right head at the product the RIGHT
     node stores: the induction hypothesis asks for nothing more. *)
 
-Lemma alpha_App {Γ pb na na' sA sA' sB sB' A A' B B' f f' a a' T T'} :
+Lemma alpha_App {Γ  na na' sA sA' sB sB' A A' B B' f f' a a' T T'} :
   eq_binder_annot na na' ->
-  compare_sort Σ Conv sA sA' -> compare_sort Σ Conv sB sB' ->
+  eq_sort Σ  sA sA' -> eq_sort Σ  sB sB' ->
   alpha_ih A A' -> alpha_ih B B' -> alpha_ih f f' -> alpha_ih a a' ->
   Σ ;;; Γ |- tApp na sA sB A B f a : T ->
   Σ ;;; Γ |- tApp na' sA' sB' A' B' f' a' : T' ->
-  cumulSpec0 typing Σ Γ pb
+  convSpec0 typing Σ Γ
     (tApp na sA sB A B f a) (tApp na' sA' sB' A' B' f' a') T.
 Proof using wfΣ gc gcc positivity_stable.
   intros eqna esA esB ihA ihB ihf iha hl hr.
@@ -561,14 +555,14 @@ Proof using wfΣ gc gcc positivity_stable.
   destruct (inversion_tApp hr) as (hj' & hB' & hf' & ha').
   pose proof (hA := conv_boundary_vass_typ hj).
   pose proof (hA' := conv_boundary_vass_typ hj').
-  pose proof (cA := ihA Γ Conv (tSort sA) (tSort sA') hA hA').
-  pose proof (cB := ihB (Γ ,, vass na sA A) Conv (tSort sB) (tSort sB') hB
+  pose proof (cA := ihA Γ  (tSort sA) (tSort sA') hA hA').
+  pose proof (cB := ihB (Γ ,, vass na sA A)  (tSort sB) (tSort sB') hB
     (alpha_vass_typ eqna esA hj hj' cA hB')).
-  pose proof (cfun := ihf Γ pb (tProd na sA sB A B) (tProd na' sA' sB' A' B')
+  pose proof (cfun := ihf Γ  (tProd na sA sB A B) (tProd na' sA' sB' A' B')
                        hf hf').
-  pose proof (carg := iha Γ Conv A A' ha ha').
+  pose proof (carg := iha Γ  A A' ha ha').
   eapply conv_retarget; [|exact hl].
-  eapply cumul_App; try eassumption.
+  eapply conv_App; try eassumption.
   - exact (typing_wf_sort wfΣ hA').
   - exact (typing_wf_sort wfΣ hB').
 Qed.
@@ -580,12 +574,12 @@ Qed.
     let's body are then compared in the LEFT declaration's context, each at the
     sort its own derivation gives it. *)
 
-Lemma alpha_LetIn {Γ pb na na' sB sB' b b' B B' t t' T T' U U'} :
-  eq_binder_annot na na' -> compare_sort Σ Conv sB sB' ->
+Lemma alpha_LetIn {Γ  na na' sB sB' b b' B B' t t' T T' U U'} :
+  eq_binder_annot na na' -> eq_sort Σ  sB sB' ->
   alpha_ih b b' -> alpha_ih B B' -> alpha_ih t t' -> alpha_ih T T' ->
   Σ ;;; Γ |- tLetIn na sB b B t T : U ->
   Σ ;;; Γ |- tLetIn na' sB' b' B' t' T' : U' ->
-  cumulSpec0 typing Σ Γ pb
+  convSpec0 typing Σ Γ
     (tLetIn na sB b B t T) (tLetIn na' sB' b' B' t' T') U.
 Proof using wfΣ gc gcc positivity_stable.
   intros eqna es ihb ihB iht ihT hl hr.
@@ -595,14 +589,14 @@ Proof using wfΣ gc gcc positivity_stable.
   pose proof (hb' := unlift_TermTyp hj').
   pose proof (hB := judge_type_sorting hj).
   pose proof (hB' := judge_type_sorting hj').
-  pose proof (cB := ihB Γ Conv (tSort sB) (tSort sB') hB hB').
-  pose proof (cb := ihb Γ Conv B B' hb hb').
-  pose proof (cT := ihT (Γ ,, vdef na sB b B) Conv (tSort sT) (tSort sT') hT
+  pose proof (cB := ihB Γ  (tSort sB) (tSort sB') hB hB').
+  pose proof (cb := ihb Γ  B B' hb hb').
+  pose proof (cT := ihT (Γ ,, vdef na sB b B)  (tSort sT) (tSort sT') hT
     (alpha_vdef_typ eqna es hj hj' cB cb hT')).
-  pose proof (ct := iht (Γ ,, vdef na sB b B) Conv T T' ht
+  pose proof (ct := iht (Γ ,, vdef na sB b B)  T T' ht
     (alpha_vdef_typ eqna es hj hj' cB cb ht')).
   eapply conv_retarget; [|exact hl].
-  eapply cumul_LetIn; try eassumption.
+  eapply conv_LetIn; try eassumption.
   exact (typing_wf_sort wfΣ hB').
 Qed.
 
@@ -619,24 +613,24 @@ Lemma alpha_mfixpoint {Γ mfix mfix'} :
   All2 (fun d d' =>
     alpha_ih d.(dtype) d'.(dtype) × alpha_ih d.(dbody) d'.(dbody)
     × d.(rarg) = d'.(rarg) × eq_binder_annot d.(dname) d'.(dname)
-    × compare_sort Σ Conv d.(dsort) d'.(dsort)) mfix mfix' ->
-  cumul_mfixpoint (fun Δ t u A => cumulSpec0 typing Σ Δ Conv t u A)
-    (compare_sort Σ Conv) Γ mfix mfix'.
+    × eq_sort Σ  d.(dsort) d'.(dsort)) mfix mfix' ->
+  conv_mfixpoint (fun Δ t u A => convSpec0 typing Σ Δ  t u A)
+    (eq_sort Σ ) Γ mfix mfix'.
 Proof using wfΣ gc gcc positivity_stable.
   intros wfΓ hty1 hbod1 hty2 hbod2 hall.
   (* the declared types, compared at the sort the left definition records *)
   pose proof (hmix := All2_All_mix_right hty2 (All2_All_mix_left hty1 hall)).
   assert (htypes : All2 (fun d d' =>
-      (cumulSpec0 typing Σ Γ Conv d.(dtype) d'.(dtype) (tSort d.(dsort)))
+      (convSpec0 typing Σ Γ  d.(dtype) d'.(dtype) (tSort d.(dsort)))
       × (Σ ;;; Γ |- d'.(dtype) : tSort d.(dsort))
       × eq_binder_annot d.(dname) d'.(dname)
-      × compare_sort Σ Conv d.(dsort) d'.(dsort)) mfix mfix').
+      × eq_sort Σ  d.(dsort) d'.(dsort)) mfix mfix').
   { eapply All2_impl; [exact hmix|].
     intros d d' ((jty & ihty & _ & _ & ename & esort) & jty').
     destruct jty as [_ (s0 & hdty & [[e _]])]. cbn in hdty, e. subst s0.
     destruct jty' as [_ (s1 & hdty' & [[e' _]])]. cbn in hdty', e'. subst s1.
-    pose proof (c := ihty Γ Conv (tSort d.(dsort)) (tSort d'.(dsort)) hdty hdty').
-    exact (c, (snd (cumul_typing wfΣ Γ Conv _ _ _ c), (ename, esort))). }
+    pose proof (c := ihty Γ  (tSort d.(dsort)) (tSort d'.(dsort)) hdty hdty').
+    exact (c, (snd (conv_typing wfΣ Γ  _ _ _ c), (ename, esort))). }
   (* the two blocks' own contexts, related by those comparisons *)
   pose proof (hwfix := alpha_wf_local_fix_context wfΓ hbod1).
   pose proof (hcc := alpha_fix_context_cc hwfix htypes).
@@ -647,8 +641,8 @@ Proof using wfΣ gc gcc positivity_stable.
   pose proof (hbody := unlift_TermTyp jbod).
   pose proof (hbody' := unlift_TermTyp jbod').
   refine (fst ctypes, (_, (box hrarg, (box ename, box esort)))).
-  exact (ihbod (Γ ,,, fix_context mfix) Conv _ _ hbody
-           (context_cumulativity_typing hcc hwfix hbody')).
+  exact (ihbod (Γ ,,, fix_context mfix)  _ _ hbody
+           (context_conversion_typing hcc hwfix hbody')).
 Qed.
 
 (** ** Fixed and cofixed points
@@ -658,35 +652,35 @@ Qed.
     and [wf_fixpoint] are not transportable along conversion, which is why the
     rules ask for them twice. *)
 
-Lemma alpha_Fix {Γ pb mfix mfix' idx T T'} :
+Lemma alpha_Fix {Γ  mfix mfix' idx T T'} :
   All2 (fun d d' =>
     alpha_ih d.(dtype) d'.(dtype) × alpha_ih d.(dbody) d'.(dbody)
     × d.(rarg) = d'.(rarg) × eq_binder_annot d.(dname) d'.(dname)
-    × compare_sort Σ Conv d.(dsort) d'.(dsort)) mfix mfix' ->
+    × eq_sort Σ  d.(dsort) d'.(dsort)) mfix mfix' ->
   Σ ;;; Γ |- tFix mfix idx : T -> Σ ;;; Γ |- tFix mfix' idx : T' ->
-  cumulSpec0 typing Σ Γ pb (tFix mfix idx) (tFix mfix' idx) T.
+  convSpec0 typing Σ Γ  (tFix mfix idx) (tFix mfix' idx) T.
 Proof using wfΣ gc gcc positivity_stable.
   intros hall hl hr.
   destruct (inversion_tFix hl) as (decl & wfΓ & g1 & hnth & hty1 & hbod1 & hwf1 & hob1).
   destruct (inversion_tFix hr) as (decl' & _ & g2 & _ & hty2 & hbod2 & hwf2 & hob2).
   eapply conv_retarget; [|exact hl].
-  eapply cumul_Fix; try eassumption.
+  eapply conv_Fix; try eassumption.
   exact (alpha_mfixpoint wfΓ hty1 hbod1 hty2 hbod2 hall).
 Qed.
 
-Lemma alpha_CoFix {Γ pb mfix mfix' idx T T'} :
+Lemma alpha_CoFix {Γ  mfix mfix' idx T T'} :
   All2 (fun d d' =>
     alpha_ih d.(dtype) d'.(dtype) × alpha_ih d.(dbody) d'.(dbody)
     × d.(rarg) = d'.(rarg) × eq_binder_annot d.(dname) d'.(dname)
-    × compare_sort Σ Conv d.(dsort) d'.(dsort)) mfix mfix' ->
+    × eq_sort Σ  d.(dsort) d'.(dsort)) mfix mfix' ->
   Σ ;;; Γ |- tCoFix mfix idx : T -> Σ ;;; Γ |- tCoFix mfix' idx : T' ->
-  cumulSpec0 typing Σ Γ pb (tCoFix mfix idx) (tCoFix mfix' idx) T.
+  convSpec0 typing Σ Γ  (tCoFix mfix idx) (tCoFix mfix' idx) T.
 Proof using wfΣ gc gcc positivity_stable.
   intros hall hl hr.
   destruct (inversion_tCoFix hl) as (decl & wfΓ & g1 & hnth & hty1 & hbod1 & hwf1).
   destruct (inversion_tCoFix hr) as (decl' & _ & g2 & _ & hty2 & hbod2 & hwf2).
   eapply conv_retarget; [|exact hl].
-  eapply cumul_CoFix; try eassumption.
+  eapply conv_CoFix; try eassumption.
   exact (alpha_mfixpoint wfΓ hty1 hbod1 hty2 hbod2 hall).
 Qed.
 
@@ -696,27 +690,27 @@ Qed.
     The two nodes carry the same tag; the array components are compared at the
     types the left node's typing hypotheses give, so the induction hypotheses
     only need the right node's typing of each component. *)
-Lemma alpha_Prim {Γ pb p p' T T'} :
-  onPrims (fun t t' => alpha_ih t t') (compare_universe Σ Conv) p p' ->
+Lemma alpha_Prim {Γ  p p' T T'} :
+  onPrims (fun t t' => alpha_ih t t') (eq_universe Σ ) p p' ->
   Σ ;;; Γ |- tPrim p : T -> Σ ;;; Γ |- tPrim p' : T' ->
-  cumulSpec0 typing Σ Γ pb (tPrim p) (tPrim p') T.
+  convSpec0 typing Σ Γ  (tPrim p) (tPrim p') T.
 Proof using wfΣ gc gcc positivity_stable.
   intros hp hl hr.
   destruct (inversion_tPrim hl) as (prim_ty & cdecl & wfΓ & hprim & hdecl & hinv & hyps).
   destruct (inversion_tPrim hr) as (prim_ty' & cdecl' & _ & hprim' & hdecl' & hinv' & hyps').
   eapply conv_retarget; [|exact hl].
-  eapply cumul_Prim; try eassumption.
+  eapply conv_Prim; try eassumption.
   destruct hp as [i|f|st|a a' hu ihdef ihty ihvals].
   1-3: constructor.
   depelim hyps. depelim hyps'.
   constructor.
   - exact hu.
-  - exact (ihty _ _ _ _ hty hty0).
-  - exact (ihdef _ _ _ _ hdef hdef0).
+  - exact (ihty _ _ _ hty hty0).
+  - exact (ihdef _ _ _ hdef hdef0).
   - clear -ihvals hvalue hvalue0.
     induction ihvals as [|x y xs ys ih _ IH]; [constructor|].
     depelim hvalue. depelim hvalue0. constructor.
-    + exact (ih _ _ _ _ t t0).
+    + exact (ih _ _ _ t t0).
     + exact (IH hvalue hvalue0).
 Qed.
 
@@ -730,11 +724,11 @@ Qed.
     asked for the well typedness of each of its arguments. *)
 
 (** [eq_term] reads variance in the EMPTY environment, where no inductive is
-    declared, so its instance comparison is pointwise at [Conv].  Inductive
-    cumulativity is out of scope, which is what [cumulSpec0] also assumes. *)
-Lemma alpha_global_instance {cmp_universe pb gr napp u u'} :
-  cmp_global_instance empty_global_env cmp_universe pb gr napp u u' ->
-  cmp_universe_instance (cmp_universe Conv) u u'.
+    declared, so its instance comparison is pointwise at [].  Inductive
+    cumulativity is out of scope, which is what [convSpec0] also assumes. *)
+Lemma alpha_global_instance {cmp_universe  gr napp u u'} :
+  cmp_global_instance empty_global_env cmp_universe  gr napp u u' ->
+  cmp_universe_instance (cmp_universe ) u u'.
 Proof using Type.
   unfold cmp_global_instance_gen.
   rw (global_variance_empty gr napp empty_global_env eq_refl). exact (fun h => h).
@@ -752,7 +746,7 @@ Lemma alpha_ctx_inst {Γ args args' Δ} :
   ctx_inst (typing Σ) Γ args Δ ->
   All (fun a => ∑ A, Σ ;;; Γ |- a : A) args' ->
   All2 alpha_ih args args' ->
-  cumul_ctx_inst (fun Δ0 t u A => cumulSpec0 typing Σ Δ0 Conv t u A)
+  conv_ctx_inst (fun Δ0 t u A => convSpec0 typing Σ Δ0  t u A)
     Γ args args' Δ.
 Proof using Type.
   intro h. revert args'.
@@ -760,17 +754,17 @@ Proof using Type.
     intros args' hall2 hih.
   - depelim hih. constructor.
   - depelim hih. depelim hall2. destruct s0 as (A & hy).
-    eapply cumul_ctx_inst_ass;
-      [exact (a Γ Conv t A hi hy)|exact (ih _ hall2 hih)].
-  - eapply cumul_ctx_inst_def. exact (ih _ hall2 hih).
+    eapply conv_ctx_inst_ass;
+      [exact (a Γ  t A hi hy)|exact (ih _ hall2 hih)].
+  - eapply conv_ctx_inst_def. exact (ih _ hall2 hih).
 Qed.
 
-Lemma alpha_Ind {Γ pb i u u' args args' T T'} :
-  cmp_global_instance empty_global_env (compare_universe Σ) Conv
+Lemma alpha_Ind {Γ  i u u' args args' T T'} :
+  cmp_global_instance empty_global_env (eq_universe Σ)
     (IndRef i) #|args| u u' ->
   All2 alpha_ih args args' ->
   Σ ;;; Γ |- tInd i u args : T -> Σ ;;; Γ |- tInd i u' args' : T' ->
-  cumulSpec0 typing Σ Γ pb (tInd i u args) (tInd i u' args') T.
+  convSpec0 typing Σ Γ  (tInd i u args) (tInd i u' args') T.
 Proof using wfΣ gc gcc positivity_stable.
   intros eui hih hl hr.
   destruct (inversion_tInd hl) as (md & id & wfΓ & hdecl & cons & hci).
@@ -781,19 +775,19 @@ Proof using wfΣ gc gcc positivity_stable.
     destruct (declared_inductive_inj hdecl' hdecl) as [-> ->]. now split. }
   destruct e as [-> ->].
   eapply conv_retarget; [|exact hl].
-  eapply cumul_Ind;
+  eapply conv_Ind;
     [exact wfΓ|exact hdecl|exact cons|exact cons'
     |exact (alpha_global_instance eui)
     |exact (alpha_ctx_inst hci (ctx_inst_args_typed hci') hih)].
 Qed.
 
-Lemma alpha_Construct {Γ pb i k u u' args args' T T'} :
-  cmp_global_instance empty_global_env (compare_universe Σ) Conv
+Lemma alpha_Construct {Γ  i k u u' args args' T T'} :
+  cmp_global_instance empty_global_env (eq_universe Σ)
     (ConstructRef i k) #|args| u u' ->
   All2 alpha_ih args args' ->
   Σ ;;; Γ |- tConstruct i k u args : T ->
   Σ ;;; Γ |- tConstruct i k u' args' : T' ->
-  cumulSpec0 typing Σ Γ pb (tConstruct i k u args) (tConstruct i k u' args') T.
+  convSpec0 typing Σ Γ  (tConstruct i k u args) (tConstruct i k u' args') T.
 Proof using wfΣ gc gcc positivity_stable.
   intros eui hih hl hr.
   destruct (inversion_tConstruct hl) as (md & id & cd & wfΓ & hdecl & cons & hci).
@@ -805,7 +799,7 @@ Proof using wfΣ gc gcc positivity_stable.
     now repeat split. }
   destruct e as [-> [-> ->]].
   eapply conv_retarget; [|exact hl].
-  eapply cumul_Construct;
+  eapply conv_Construct;
     [exact wfΓ|exact hdecl|exact cons|exact cons'
     |exact (alpha_global_instance eui)
     |exact (alpha_ctx_inst hci (ctx_inst_args_typed hci') hih)].
@@ -815,19 +809,19 @@ Qed.
 (** ** Projections
 
     The node records the scrutinee's instance, its parameters and the sort of
-    the instantiated field type, and [cumul_Proj] compares all three: the two
+    the instantiated field type, and [conv_Proj] compares all three: the two
     instances since 2026-09-30, the parameters along the inductive's declared
     ones at the LEFT instance, and the sorts.  Each side's typing carries the
     consistency of the instance IT records, which is why [type_Proj] asks for
     it. *)
 
-Lemma alpha_Proj {Γ pb pr u u' pars pars' s s' c c' T T'} :
+Lemma alpha_Proj {Γ  pr u u' pars pars' s s' c c' T T'} :
   All2 alpha_ih pars pars' -> alpha_ih c c' ->
-  cmp_universe_instance (compare_universe Σ Conv) u u' ->
-  compare_sort Σ Conv s s' ->
+  cmp_universe_instance (eq_universe Σ ) u u' ->
+  eq_sort Σ  s s' ->
   Σ ;;; Γ |- tProj pr u pars s c : T ->
   Σ ;;; Γ |- tProj pr u' pars' s' c' : T' ->
-  cumulSpec0 typing Σ Γ pb
+  convSpec0 typing Σ Γ
     (tProj pr u pars s c) (tProj pr u' pars' s' c') T.
 Proof using wfΣ gc gcc positivity_stable.
   intros ihpars ihc eui es hl hr.
@@ -842,7 +836,7 @@ Proof using wfΣ gc gcc positivity_stable.
     now repeat split. }
   destruct e as [-> [-> [-> ->]]].
   eapply conv_retarget; [|exact hl].
-  eapply cumul_Proj.
+  eapply conv_Proj.
   - exact hd.
   - exact es.
   - exact (typing_wf_sort wfΣ hfield').
@@ -852,7 +846,7 @@ Proof using wfΣ gc gcc positivity_stable.
   - exact hlen.
   - exact hfield.
   - exact (alpha_ctx_inst hi (ctx_inst_args_typed hi') ihpars).
-  - exact (ihc Γ Conv _ _ hc hc').
+  - exact (ihc Γ  _ _ hc hc').
   - exact hsort.
 Qed.
 
@@ -863,8 +857,8 @@ Qed.
     EMPTY environment, where it is [AllEqual] whatever the count. *)
 Definition alpha_pred (t : term) :=
   forall napp u,
-    eq_term_upto_univ_napp empty_global_env (compare_universe Σ)
-      (compare_sort Σ) Conv napp t u ->
+    eq_term_upto_univ_napp empty_global_env (eq_universe Σ)
+      (eq_sort Σ)  napp t u ->
     alpha_ih t u.
 
 (** ** The one case proved elsewhere
@@ -874,23 +868,23 @@ Definition alpha_pred (t : term) :=
     of that exact shape and consumers lose the hypothesis. *)
 
 (** A match.  What it needs beyond the comparisons below is the RIGHT node
-    retyped at the LEFT node's result type, which [cumul_Case] carries as a
+    retyped at the LEFT node's result type, which [conv_Case] carries as a
     premise: the two result types are the same motive applied to two compared
     spines, and relating them asks for the two predicate CONTEXTS to be
     related by conversion.  That relation is built in
     [Conversion/PCUICAlphaCase.v], from the substitution congruence and the
     universe instance congruence, and this statement is discharged there. *)
 Definition AlphaCaseStatement :=
-  forall Γ pb ci p p' c c' brs brs' T T',
+  forall Γ  ci p p' c c' brs brs' T T',
     tCasePredProp alpha_pred alpha_pred p -> alpha_pred c ->
     tCaseBrsProp alpha_pred brs ->
     eq_predicate (fun x y => eq_term empty_global_env Σ x y)
-      (compare_universe Σ Conv) (compare_sort Σ Conv) p p' ->
+      (eq_universe Σ ) (eq_sort Σ ) p p' ->
     eq_term empty_global_env Σ c c' ->
     eq_branches (fun x y => eq_term empty_global_env Σ x y) brs brs' ->
     Σ ;;; Γ |- tCase ci p c brs : T ->
     Σ ;;; Γ |- tCase ci p' c' brs' : T' ->
-    cumulSpec0 typing Σ Γ pb (tCase ci p c brs) (tCase ci p' c' brs') T.
+    convSpec0 typing Σ Γ  (tCase ci p c brs) (tCase ci p' c' brs') T.
 
 (** Zipping the induction hypotheses of a list with its comparison. *)
 Lemma alpha_All2_ih {args args'} :
@@ -904,11 +898,11 @@ Qed.
 
 Lemma alpha_All2_mfix {mfix mfix'} :
   tFixProp alpha_pred alpha_pred mfix ->
-  eq_mfixpoint (eq_term empty_global_env Σ) (compare_sort Σ Conv) mfix mfix' ->
+  eq_mfixpoint (eq_term empty_global_env Σ) (eq_sort Σ ) mfix mfix' ->
   All2 (fun d d' =>
     alpha_ih d.(dtype) d'.(dtype) × alpha_ih d.(dbody) d'.(dbody)
     × d.(rarg) = d'.(rarg) × eq_binder_annot d.(dname) d'.(dname)
-    × compare_sort Σ Conv d.(dsort) d'.(dsort)) mfix mfix'.
+    × eq_sort Σ  d.(dsort) d'.(dsort)) mfix mfix'.
 Proof using Type.
   intros hp hq. eapply All2_impl; [exact (All2_All_mix_left hp hq)|].
   intros d d' ((ihty & ihbod) & (ety & ebod & erarg & ename & esort)).
@@ -921,11 +915,11 @@ Theorem alpha_admissible_pred (hCase : AlphaCaseStatement) :
   forall t, alpha_pred t.
 Proof using All.
   intro t. induction t using PCUICInduction.term_forall_list_ind;
-    intros napp v he Γ pb A B hl hr.
-  - depelim he. exact (cumul_spec_refl _ _ _ _ _ _ hl).
+    intros napp v he Γ  A B hl hr.
+  - depelim he. exact (conv_spec_refl _ _ _  _ _ hl).
   - exact (False_rect _ (typing_tVar_absurd hl)).
   - exact (False_rect _ (typing_tEvar_absurd hl)).
-  - depelim he. exact (alpha_Sort c hl hr).
+  - depelim he. eapply alpha_Sort; eassumption.
   - depelim he.
     eapply alpha_Prod; [eassumption|eassumption|eassumption| | |exact hl|exact hr].
     + exact (IHt1 _ _ ltac:(eassumption)).
@@ -977,20 +971,20 @@ Proof using All.
     + exact (ihty 0 _ ety).
     + eapply All2_impl; [exact (All2_All_mix_left ihvals evals)|].
       intros x y [ih e]. exact (ih 0 _ e).
-  - depelim he. exact (alpha_Up c c0 (IHt _ _ ltac:(eassumption)) hl hr).
+  - depelim he. eapply alpha_Up; [eassumption|eassumption|exact (IHt _ _ ltac:(eassumption))|exact hl|exact hr].
 Qed.
 
 (** The two endpoints at ONE type, which is the shape the deleted rule had.
     Every use the tree made of that rule is now either this corollary or, more
     often, the node congruence or the universe instance congruence that the use
     actually wanted. *)
-Corollary alpha_cumulSpec0 (hCase : AlphaCaseStatement) {Γ pb t u A} :
+Corollary alpha_convSpec0 (hCase : AlphaCaseStatement) {Γ  t u A} :
   Σ ;;; Γ |- t : A -> Σ ;;; Γ |- u : A ->
   eq_term empty_global_env Σ t u ->
-  cumulSpec0 typing Σ Γ pb t u A.
+  convSpec0 typing Σ Γ  t u A.
 Proof using All.
   intros hl hr he.
-  exact (alpha_admissible_pred hCase t 0 u he Γ pb A A hl hr).
+  exact (alpha_admissible_pred hCase t 0 u he Γ  A A hl hr).
 Qed.
 
 End AlphaAdmissible.

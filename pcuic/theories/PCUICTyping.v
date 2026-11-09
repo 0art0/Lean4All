@@ -37,7 +37,7 @@ Fixpoint isArity T :=
   end.
 
 (* [type_of_constructor] is defined in PCUICAst.v, which is upstream of
-   PCUICCumulativitySpec.v where [cumul_Construct] needs it. *)
+   PCUICCumulativitySpec.v where [conv_Construct] needs it. *)
 
 (** ** Typing relation *)
 
@@ -73,9 +73,9 @@ Reserved Notation " Σ ;;; Γ |- t : T " (at level 50, Γ, t, T at next level).
 
 
 
-Scheme All for sigT. 
-Scheme All for All. 
-Scheme All for All_local_env. 
+Scheme All for sigT.
+Scheme All for All.
+Scheme All for All_local_env.
 
 Inductive typing `{checker_flags} {gc : GuardChecker} : forall (Σ : global_env_ext) (Γ : context), term -> term -> Type :=
 | type_Rel : forall Σ Γ n decl,
@@ -111,10 +111,10 @@ Inductive typing `{checker_flags} {gc : GuardChecker} : forall (Σ : global_env_
    The body's type [A] is an ANNOTATION on the node, so it is sorted here, as
    [type_Lambda] sorts its codomain.  Substituting a let substitutes that
    annotation, so a congruence has to compare the two sides' copies of it, and
-   [cumul_LetIn] duly asks for [codom ≤s[Conv] codom' : tSort s2].  Only a
+   [conv_LetIn] duly asks for [codom =s codom' : tSort s2].  Only a
    typing premise supplies the induction hypothesis that comparison needs;
    the typing boundary gives the sorting but not the comparison.  [sA] stays quantified
-   rather than moving onto the node, as it does at [cumul_zeta]. *)
+   rather than moving onto the node, as it does at [conv_zeta]. *)
 | type_LetIn : forall Σ Γ na b B t A s sA,
     lift_typing typing Σ Γ (Judge (Some b) B (Some s) (Some na.(binder_relevance))) ->
     Σ ;;; Γ ,, vdef na s b B |- A : tSort sA ->
@@ -124,7 +124,7 @@ Inductive typing `{checker_flags} {gc : GuardChecker} : forall (Σ : global_env_
 (* The paranoid premise [Σ ;;; Γ |- tProd na A B : tSort s] is replaced by the
    two premises it is built from.  They are more primitive, and they are what
    supplies [sA] and [sB] to the node.  The domain's premise is the BINDER's
-   judgement, as in [type_Prod] and [type_Lambda] and as [cumul_App] carries it:
+   judgement, as in [type_Prod] and [type_Lambda] and as [conv_App] carries it:
    the codomain is typed in [Γ ,, vass na sA A], so anything that rebuilds that
    context (renaming, substitution, weakening) has to know that [sA] is the
    sort this binder records, and [wf_local] stores a declaration's sort
@@ -182,7 +182,7 @@ Inductive typing `{checker_flags} {gc : GuardChecker} : forall (Σ : global_env_
        [case_side_conditions] provides. *)
     Σ ;;; Γ |- c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
     case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps
-                         mdecl idecl indices predctx  -> 
+                         mdecl idecl indices predctx  ->
     case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps
                         mdecl idecl ptm brs ->
     (* Expose the sorting of the computed result to induction principles. *)
@@ -200,14 +200,14 @@ Inductive typing `{checker_flags} {gc : GuardChecker} : forall (Σ : global_env_
        scrutinee's typing ([annotated_scrutinee_instance]), so the premise is
        redundant; it is carried because the files that build a projection
        congruence by induction on THIS rule, [PCUICSubstCongr.v] among them,
-       are below the typing boundary and [cumul_Proj] compares the two instances. *)
+       are below the typing boundary and [conv_Proj] compares the two instances. *)
     consistent_instance_ext Σ mdecl.(ind_universes) u ->
     Σ ;;; Γ |- c : tInd p.(proj_ind) u args ->
     #|args| = ind_npars mdecl ->
     (* The parameters are ON the node, so they are duplicated data and they get
        a walk of their own, along the inductive's declared parameters at the
        instance the node records, exactly as [type_Ind] and [type_Construct]
-       walk the arguments they carry.  [cumul_Proj] compares the two sides'
+       walk the arguments they carry.  [conv_Proj] compares the two sides'
        copies of this list, and only a walk here supplies the induction
        hypothesis that comparison needs. *)
     ctx_inst (typing Σ) Γ args
@@ -217,7 +217,7 @@ Inductive typing `{checker_flags} {gc : GuardChecker} : forall (Σ : global_env_
        rule. *)
     Σ ;;; Γ |- subst0 (c :: List.rev args) pdecl.(proj_type)@[u] : tSort s ->
     (* The stored sort is coherent with the declared field annotation. *)
-    compare_sort Σ Conv (subst_instance_sort u pdecl.(proj_sort)) s ->
+    eq_sort Σ  (subst_instance_sort u pdecl.(proj_sort)) s ->
     Σ ;;; Γ |- tProj p u args s c
         : subst0 (c :: List.rev args) pdecl.(proj_type)@[u]
 
@@ -257,8 +257,8 @@ Inductive typing `{checker_flags} {gc : GuardChecker} : forall (Σ : global_env_
  | type_Conv : forall Σ Γ t A B s,
     Σ ;;; Γ |- t : A ->
     Σ ;;; Γ |- B : tSort s ->
-   cumulSpec0 typing Σ Γ Conv A B (tSort s) ->
-    Σ ;;; Γ |- t : B 
+   convSpec0 typing Σ Γ  A B (tSort s) ->
+    Σ ;;; Γ |- t : B
 
 (** Explicit universe lifts (TO_REVIEW 1.12).  [tUp s s' A] is the code
     [A : tSort s] read as a code of [tSort s'].  [leq_sort] relates SProp to
@@ -294,7 +294,6 @@ Derive Signature for typing.
 
 (* ** Syntactic cumulativity up-to universes *)
 
-Notation " Σ ;;; Γ |- t <=s u : A " := (@cumulSpec _ _ typing Σ Γ t u A) (at level 50, Γ, t, u, A at next level).
 Notation " Σ ;;; Γ |- t =s u : A " := (@convSpec _ _ typing Σ Γ t u A) (at level 50, Γ, t, u, A at next level).
 
 Lemma meta_conv {cf} {gc : GuardChecker} {Σ Γ t A B} :
@@ -985,7 +984,7 @@ Lemma typing_ind_env_app_size `{cf : checker_flags} {gc : GuardChecker} :
                     (subst_instance u pdecl.(proj_type)) : tSort s ->
        P Σ Γ (subst0 (c :: List.rev args)
                 (subst_instance u pdecl.(proj_type))) (tSort s) ->
-       compare_sort Σ Conv (subst_instance_sort u pdecl.(proj_sort)) s ->
+       eq_sort Σ  (subst_instance_sort u pdecl.(proj_sort)) s ->
        P Σ Γ (tProj p u args s c)
              (subst0 (c :: List.rev args)
                 (subst_instance u pdecl.(proj_type)))) ->
@@ -1032,7 +1031,7 @@ Lemma typing_ind_env_app_size `{cf : checker_flags} {gc : GuardChecker} :
        P Σ Γ t A ->
        Σ ;;; Γ |- B : tSort s ->
        P Σ Γ B (tSort s) ->
-       Σ ;;; Γ |- A <=s B : tSort s ->
+       Σ ;;; Γ |- A =s B : tSort s ->
        P Σ Γ t B) ->
 
    (* type_Up, type_Raise, type_Lower *)
@@ -1595,7 +1594,7 @@ Lemma typing_ind_env `{cf : checker_flags} {gc : GuardChecker} :
                      (subst_instance u pdecl.(proj_type)) : tSort s ->
         P Σ Γ (subst0 (c :: List.rev args)
                  (subst_instance u pdecl.(proj_type))) (tSort s) ->
-        compare_sort Σ Conv (subst_instance_sort u pdecl.(proj_sort)) s ->
+        eq_sort Σ  (subst_instance_sort u pdecl.(proj_sort)) s ->
        P Σ Γ (tProj p u args s c)
               (subst0 (c :: List.rev args)
                  (subst_instance u pdecl.(proj_type)))) ->
@@ -1642,7 +1641,7 @@ Lemma typing_ind_env `{cf : checker_flags} {gc : GuardChecker} :
         P Σ Γ t A ->
         Σ ;;; Γ |- B : tSort s ->
         P Σ Γ B (tSort s) ->
-        Σ ;;; Γ |- A <=s B : tSort s ->
+        Σ ;;; Γ |- A =s B : tSort s ->
         P Σ Γ t B) ->
 
    (* type_Up, type_Raise, type_Lower *)
@@ -1682,7 +1681,7 @@ Proof.
 Qed.
 
 (** A binder at a lifted domain is well sorted at the target sort; used by the
-    transports of [cumul_up_dom]. *)
+    transports of [conv_up_dom]. *)
 Lemma lift_typing_vass_up {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {Γ} {na : aname} {A s1 s1'} :
   lift_typing typing Σ Γ (j_vass_s na A s1) -> wf_sort Σ s1' ->
   leq_sort (global_ext_constraints Σ) s1 s1' ->
@@ -1702,7 +1701,7 @@ Ltac my_rename_hyp h th :=
   | (wf _) => fresh "wf"
   | consistent_instance_ext _ _ ?cu => fresh "cu" cu
   | (typing _ _ ?t _) => fresh "type" t
-  | (@cumulSpec _ _ _ _ ?t _) => fresh "cumul" t
+  | (@convSpec _ _ _ _ ?t _) => fresh "conv_relation" t
   | (@convSpec _ _ _ ?t _) => fresh "conv" t
   | (All_local_env (lift_sorting (@typing _ _) _ _) ?G) => fresh "wf" G
   | (All_local_env (lift_sorting (@typing _ _) _) _) => fresh "wf"

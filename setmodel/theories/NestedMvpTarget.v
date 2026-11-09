@@ -1522,7 +1522,7 @@ Qed.
     - [mvp_args_okb]: every key argument is a direct occurrence, i.e. an
       original target body at the abstract instance and the uniform
       parameters, and the container parameter it instantiates has type
-      literally [tSort] of that body's sort (cumul_Sort is Conv-only);
+      literally [tSort] of that body's sort (conv_Sort is -only);
     - [mvp_monomorphicb]: containers are monomorphic (the compiler does not
       instantiate the container's universes);
     - [mvp_rec_fields_okb]: container fields mentioning the container are

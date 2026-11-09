@@ -80,7 +80,7 @@ Proof. apply transfer_local. exact (template_split_head_task_total wfΣ hInj hHe
 
 (** A type reduces to a weak head normal form convertible to it. *)
 Lemma type_head_total Γ A s (sorted : typing Σ Γ A (tSort s)) :
- {H & cumulSpec0 typing Σ Γ Conv A H (tSort s) * C.whnf Σ Γ H *
+ {H & convSpec0 typing Σ Γ  A H (tSort s) * C.whnf Σ Γ H *
    graph body (untyped_local (request_whnf (trans_local Γ) (trans A))) (Some (trans H))}.
 Proof.
  destruct (template_split_type_head_total wfΣ hInj hHeads hNorm hComparison translated Γ A s sorted) as [H [[conv stop] derivation]].
@@ -182,7 +182,7 @@ Qed.
 Theorem untyped_complete (co : untyped_completeness_obligations) Γ t u A s
  (left : typing Σ Γ t A) (right : typing Σ Γ u A) (sorted : typing Σ Γ A (tSort s)) :
  exists answer, untyped_conversion declarations universes (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
-   (answer = true <-> ∥ cumulSpec0 typing Σ Γ Conv t u A ∥).
+   (answer = true <-> ∥ convSpec0 typing Σ Γ  t u A ∥).
 Proof.
  destruct (@C.deep_type_normalization_in cf gc Σ hNorm Γ t A s left sorted) as [nA [n certL]].
  destruct (untyped_progress co (utask_values Γ t u A A s s n nA certL)

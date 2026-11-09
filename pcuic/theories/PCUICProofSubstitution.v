@@ -127,13 +127,13 @@ Qed.
 Lemma well_subst_def_conv {Γ Δ na sd b A σ} :
   wf_local Σ (Γ ,, vdef na sd b A) -> wf_local Σ Δ ->
   Σ ;;; Δ ⊢ σ : Γ ,, vdef na sd b A ->
-  cumulSpec0 typing Σ Δ Conv (σ 0) b.[↑ ∘s σ] A.[↑ ∘s σ].
+  convSpec0 typing Σ Δ  (σ 0) b.[↑ ∘s σ] A.[↑ ∘s σ].
 Proof using wfΣ gc gcc positivity_stable.
   intros hw hΔ hσ.
-  assert (hc : cumulSpec0 typing Σ (Γ ,, vdef na sd b A) Conv (tRel 0)
+  assert (hc : convSpec0 typing Σ (Γ ,, vdef na sd b A)  (tRel 0)
     (lift0 1 b) (lift0 1 A)).
-  { eapply cumul_rel with (decl := vdef na sd b A); [exact hw|reflexivity|reflexivity]. }
-  pose proof (hh := cumulSpec0_inst hΔ hσ (wf_local_closed_context hw) hc).
+  { eapply conv_rel with (decl := vdef na sd b A); [exact hw|reflexivity|reflexivity]. }
+  pose proof (hh := convSpec0_inst hΔ hσ (wf_local_closed_context hw) hc).
   sigma in hh. exact hh.
 Qed.
 
@@ -147,9 +147,9 @@ Proof using wfΣ gc gcc positivity_stable.
     intros hp hw hΔ hσ hτ heq.
   - refine {| cs_wf := hΔ; cs_wf' := hΔ; cs_srcwf := hw;
               cs_left := hσ; cs_right := hτ;
-              cs_cc := cumul_ctx_pb_refl hΔ; cs_src := cumul_ctx_pb_refl hw |}.
+              cs_cc := conv_ctx_refl hΔ; cs_src := conv_ctx_refl hw |}.
     intros x decl hn. rw -(heq x ltac:(cbn; lia)).
-    apply cumul_Refl. exact (hσ.1 x decl hn).
+    apply conv_Refl. exact (hσ.1 x decl hn).
   - pose proof (hw0 := (All_local_env_tip hw).1).
     pose proof (hj := (All_local_env_tip hw).2).
     pose proof (Forall_inv hp) as hd. pose proof (Forall_inv_tail hp) as hp0.
@@ -167,13 +167,13 @@ Proof using wfΣ gc gcc positivity_stable.
     pose proof (hτb := well_subst_def_conv hw hΔ hτ).
     refine {| cs_wf := hΔ; cs_wf' := hΔ; cs_srcwf := hw;
               cs_left := hσ; cs_right := hτ;
-              cs_cc := cumul_ctx_pb_refl hΔ; cs_src := cumul_ctx_pb_refl hw |}.
+              cs_cc := conv_ctx_refl hΔ; cs_src := conv_ctx_refl hw |}.
     intros [|x] decl hn.
     + cbn in hn. injection hn as <-. cbn. sigma.
-      eapply cumul_Trans; [exact (wf_local_closed_context hΔ)|exact hσb|].
-      eapply cumul_Trans; [exact (wf_local_closed_context hΔ)|exact hbc|].
-      eapply cumul_Cumul; [apply cumul_Sym; exact hτb|exact hAσ|].
-      apply cumul_Sym. exact hAc.
+      eapply conv_Trans; [exact (wf_local_closed_context hΔ)|exact hσb|].
+      eapply conv_Trans; [exact (wf_local_closed_context hΔ)|exact hbc|].
+      eapply conv_Conv; [apply conv_Sym; exact hτb|exact hAσ|].
+      apply conv_Sym. exact hAc.
     + pose proof (hc := cs_conv _ _ _ _ _ _ hconv x decl hn). sigma in hc. sigma. exact hc.
   - pose proof (hw0 := (All_local_env_tip hw).1).
     pose proof (hj := (All_local_env_tip hw).2).
@@ -191,13 +191,13 @@ Proof using wfΣ gc gcc positivity_stable.
     pose proof (ha' := hτ.1 0 _ eq_refl).
     cbn in ha, ha'. sigma in ha. sigma in ha'.
     assert (ha'' : Σ ;;; Δ |- τ 0 : A.[↑ ∘s σ]).
-    { eapply type_Conv; [exact ha'|exact hAσ|]. apply cumul_Sym. exact hAc. }
+    { eapply type_Conv; [exact ha'|exact hAσ|]. apply conv_Sym. exact hAc. }
     refine {| cs_wf := hΔ; cs_wf' := hΔ; cs_srcwf := hw;
               cs_left := hσ; cs_right := hτ;
-              cs_cc := cumul_ctx_pb_refl hΔ; cs_src := cumul_ctx_pb_refl hw |}.
+              cs_cc := conv_ctx_refl hΔ; cs_src := conv_ctx_refl hw |}.
     intros [|x] decl hn.
     + cbn in hn. injection hn as <-. cbn. sigma.
-      eapply cumul_PI; [exact ha|exact ha''|].
+      eapply conv_PI; [exact ha|exact ha''|].
       exists sSProp. split; [exact hAσ|constructor; reflexivity].
     + pose proof (hc := cs_conv _ _ _ _ _ _ hconv x decl hn). sigma in hc. sigma. exact hc.
 Qed.
@@ -205,7 +205,7 @@ Qed.
 Lemma proof_context_constant {Γ Ξ s t T} :
   assumptions_prop Ξ -> subslet Σ Γ s Ξ ->
   Σ ;;; Γ ,,, Ξ |- t : T ->
-  cumulSpec0 typing Σ (Γ ,,, Ξ) Conv
+  convSpec0 typing Σ (Γ ,,, Ξ)
     (lift0 #|Ξ| (subst0 s t)) t (lift0 #|Ξ| (subst0 s T)).
 Proof using wfΣ gc gcc positivity_stable.
   intros hp hs ht.
@@ -229,13 +229,13 @@ Qed.
 Lemma proof_context_constant_weaken {Γ Ξ Δ s t T} :
   assumptions_prop Ξ -> subslet Σ Γ s Ξ ->
   wf_local Σ (Γ ,,, Ξ ,,, Δ) -> Σ ;;; Γ ,,, Ξ |- t : T ->
-  cumulSpec0 typing Σ (Γ ,,, Ξ ,,, Δ) Conv
+  convSpec0 typing Σ (Γ ,,, Ξ ,,, Δ)
     (lift0 (#|Ξ| + #|Δ|) (subst0 s t)) (lift0 #|Δ| t)
     (lift0 (#|Ξ| + #|Δ|) (subst0 s T)).
 Proof using wfΣ gc gcc positivity_stable.
   intros hp hs hw ht.
   pose proof (hc := proof_context_constant hp hs ht).
-  pose proof (hh := cumulSpec0_inst hw (well_subst_shift hw)
+  pose proof (hh := convSpec0_inst hw (well_subst_shift hw)
     (wf_local_closed_context (typing_wf_local ht)) hc).
   rw -!lift0_inst in hh.
   rw !simpl_lift in hh; try lia.
@@ -253,7 +253,7 @@ Proof using wfΣ gc gcc positivity_stable.
   { replace (Γ ,,, rest ,,, (pre ++ [vass na sd A])) with (Γ ,,, Ξ); [exact hw|].
     rw he /app_context -!app_assoc. reflexivity. }
   pose proof (hc := proof_context_constant_weaken hp hs hw' hA).
-  change (cumulSpec0 typing Σ (Γ ,,, rest ,,, (pre ++ [vass na sd A])) Conv
+  change (convSpec0 typing Σ (Γ ,,, rest ,,, (pre ++ [vass na sd A]))
     (lift0 (#|rest| + #|pre ++ [vass na sd A]|) (subst0 s A))
     (lift0 #|pre ++ [vass na sd A]| A) (tSort sd)) in hc.
   replace (Γ ,,, rest ,,, (pre ++ [vass na sd A])) with (Γ ,,, Ξ) in hc
@@ -268,7 +268,7 @@ Proof using wfΣ gc gcc positivity_stable.
       rw /app_context he nth_error_app_lt; [rw length_app /=; lia|];
       rw nth_error_app_ge; [lia|]; now rw Nat.sub_diag)).
   - exact (weakening Σ Γ Ξ _ _ wfΣ hw hX).
-  - replace (S #|pre|) with (#|pre| + 1) by lia. now apply cumul_Sym.
+  - replace (S #|pre|) with (#|pre| + 1) by lia. now apply conv_Sym.
 Qed.
 
 End ProofSubstitution.

@@ -111,7 +111,7 @@ Inductive certified_derivation : normalization_judgment -> Type :=
     declared_constant Σ c decl -> decl.(cst_body) = Some body ->
     certified_derivation (nj_step Γ (tConst c u) body@[u])
 (* The scrutinee's indices are quantified rather than read off the
-   predicate, exactly as [cumul_iota_rel] quantifies them.  Demanding
+   predicate, exactly as [conv_iota_rel] quantifies them.  Demanding
    [p.(pindices)] here made the operational rule ask for more than the
    declarative one, so a conversion that fires iota could not produce the
    step that the normalizer takes. *)
@@ -175,7 +175,7 @@ Inductive certified_derivation : normalization_judgment -> Type :=
       (mkApps (tFix mfix idx)
         (pre ++ mk_app_annot a.(aa_name) a.(aa_sdom) a.(aa_scod)
           a.(aa_dom) a.(aa_cod) a' :: suffix)))
-(** Lean's quotient reductions, as [cumul_quot_lift] and [cumul_quot_ind]
+(** Lean's quotient reductions, as [conv_quot_lift] and [conv_quot_ind]
     with no further nodes: both sides are typed as wholes, and the node the
     reductions match on is typed relevant, as the fixpoint rules ask of the
     matched node.  The node of the reduct is read off the schema. *)
@@ -335,12 +335,12 @@ Inductive certified_derivation : normalization_judgment -> Type :=
 | dn_red_type Γ A A' s :
     typing Σ Γ A (tSort s) -> certified_derivation (nj_red Γ A A') ->
     certified_derivation (nj_whnf Γ A') ->
-    cumulSpec0 typing Σ Γ Conv A A' (tSort s) ->
+    convSpec0 typing Σ Γ  A A' (tSort s) ->
     certified_derivation (nj_red_type Γ A A' s)
 | dn_red_term Γ t t' A s :
     typing Σ Γ A (tSort s) -> typing Σ Γ t A ->
     certified_derivation (nj_red Γ t t') -> certified_derivation (nj_whnf Γ t') ->
-    cumulSpec0 typing Σ Γ Conv t t' A ->
+    convSpec0 typing Σ Γ  t t' A ->
     certified_derivation (nj_red_term Γ t t' A s)
 
 (** Deep type normalization first exposes a weak-head representative and then
@@ -488,7 +488,7 @@ Inductive certified_derivation : normalization_judgment -> Type :=
     declared_inductive Σ i mdecl idecl -> eta_record idecl = false ->
     typing Σ Γ (mkApps (tCoFix mfix idx) args) (tInd i u params) ->
     (* The premises [type_CoFix] carries about the block itself, which
-       [cumul_CoFix] asks for on each side.  As at the fix rule, the typing
+       [conv_CoFix] asks for on each side.  As at the fix rule, the typing
        above is of the APPLICATION, so no inversion of it recovers them, and
        the guard condition and the fixpoint check are transportable along
        nothing. *)
@@ -542,7 +542,7 @@ Inductive certified_derivation : normalization_judgment -> Type :=
     certified_derivation (nj_whne Γ (tApp na sA sB A B f a)) ->
     isFixApp f = false ->
     lift_typing typing Σ Γ (j_vass_s na A sA) ->
-    cumulSpec0 typing Σ Γ Conv (tProd na' sA' sB' A' B') (tProd na sA sB A B)
+    convSpec0 typing Σ Γ  (tProd na' sA' sB' A' B') (tProd na sA sB A B)
       (tSort (Sort.sort_of_product sA sB)) ->
     certified_derivation (nj_neutral Γ f nf (tProd na' sA' sB' A' B') S) ->
     certified_derivation (nj_type Γ A nA sA) ->
@@ -571,11 +571,11 @@ Inductive certified_derivation : normalization_judgment -> Type :=
       (List.rev (subst_instance u (ind_params mdecl : context))) nparams) ->
     (* Connect the scrutinee's inferred type, an applied inductive, to the
        stored inductive type. *)
-    cumulSpec0 typing Σ Γ Conv (tInd p.(proj_ind) u' args) (tInd p.(proj_ind) u params) (tSort sr) ->
+    convSpec0 typing Σ Γ  (tInd p.(proj_ind) u' args) (tInd p.(proj_ind) u params) (tSort sr) ->
     certified_derivation (nj_neutral Γ c nc (tInd p.(proj_ind) u' args) src) ->
     certified_derivation (nj_type Γ
       (subst0 (c :: List.rev params) pdecl.(proj_type)@[u]) nfield s) ->
-    compare_sort Σ Conv (subst_instance_sort u pdecl.(proj_sort)) s ->
+    eq_sort Σ  (subst_instance_sort u pdecl.(proj_sort)) s ->
     normal_sort_eqb Σ src sr = true ->
     certified_derivation (nj_type Γ (tInd p.(proj_ind) u' args) nTc src) ->
     (* The result type is read off the scrutinee's inferred type, as an
@@ -596,7 +596,7 @@ Inductive certified_derivation : normalization_judgment -> Type :=
       (case_result_type ci mdecl idecl p p.(pindices) c) ->
     (* The premises [type_Case] carries beside the walks: the scrutinee at the
        inductive node, and the side conditions and branch typings, which the
-       congruence [cumul_Case] asks for on each side and which no inversion
+       congruence [conv_Case] asks for on each side and which no inversion
        of [type_Case] recovers. *)
     typing Σ Γ c
       (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))) ->
@@ -635,7 +635,7 @@ Inductive certified_derivation : normalization_judgment -> Type :=
     certified_derivation (nj_type (ic_context d) (ic_right d) nr d.(ic_sort)) ->
     normal_case_guard Σ (ic_cdecl d) nl nr = false ->
     (* The same premises [type_Case] carries beside the walks, for the same
-       reason as in the two rules that surround this one: [cumul_Case] asks for
+       reason as in the two rules that surround this one: [conv_Case] asks for
        them on each side, and no inversion of [type_Case] recovers them.  The
        record [irrelevant_case_data] carries the typing of the node and of the
        scrutinee, but not these two. *)
@@ -695,7 +695,7 @@ Inductive certified_derivation : normalization_judgment -> Type :=
     typing Σ Γ (mkApps (tFix mfix idx) args) A ->
     typing Σ Γ A (tSort s) ->
     (* The premises [type_Fix] carries about the block itself, which
-       [cumul_Fix] asks for on each side.  The typing above is of the
+       [conv_Fix] asks for on each side.  The typing above is of the
        APPLICATION, so no inversion of it recovers them, exactly as for a
        case, and the guard condition and the fixpoint check are transportable
        along nothing. *)
@@ -984,7 +984,7 @@ Proof.
   induction h; cbn [normalization_typing] in *; try exact tt; try assumption.
   - inversion h1; subst. inversion h2; subst.
     eapply type_Conv; [eassumption | eassumption |].
-    eapply cumul_Sym. eassumption.
+    eapply conv_Sym. eassumption.
   - eapply type_Rel; [eapply typing_wf_local; eassumption | eassumption].
   - exact (@ic_case_typing cf gc Σ Γ ci p c brs d).
   - eapply type_Lower; eassumption.
@@ -1003,7 +1003,7 @@ Lemma neutral_app_function_typing {cf : checker_flags} {gc : GuardChecker} {Σ �
   lift_typing typing Σ Γ (j_vass_s na A sA) ->
   deep_neutral Σ Γ f nf Tf S ->
   deep_type Σ (Γ ,, vass na sA A) B nB sB ->
-  cumulSpec0 typing Σ Γ Conv Tf (tProd na sA sB A B)
+  convSpec0 typing Σ Γ  Tf (tProd na sA sB A B)
     (tSort (Sort.sort_of_product sA sB)) ->
   typing Σ Γ f (tProd na sA sB A B).
 Proof.
@@ -1019,7 +1019,7 @@ Qed.
 Lemma neutral_proj_scrutinee_typing {cf : checker_flags} {gc : GuardChecker} {Σ Γ p u params c nc Tc src nI sr} :
   deep_neutral Σ Γ c nc Tc src ->
   deep_type Σ Γ (tInd p.(proj_ind) u params) nI sr ->
-  cumulSpec0 typing Σ Γ Conv Tc (tInd p.(proj_ind) u params) (tSort sr) ->
+  convSpec0 typing Σ Γ  Tc (tInd p.(proj_ind) u params) (tSort sr) ->
   typing Σ Γ c (tInd p.(proj_ind) u params).
 Proof.
   intros head target compatible.

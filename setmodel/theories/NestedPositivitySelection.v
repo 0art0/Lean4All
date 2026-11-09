@@ -43,12 +43,12 @@ Record nested_opening_request := {
    All (fun cd => no_ind_occ marker.(inductive_mind)
      (nested_constructor_source nor_ind.(inductive_mind) nor_block nor_body cd)) nor_body.(ind_ctors) ->
    All (fun cd => ∑ abstracted,
-     comparison_abstract_nested_constructor (cumulSpec0 typing)
+     comparison_abstract_nested_constructor (convSpec0 typing)
        (Σ.1, nor_block.(ind_universes)) nor_ind marker (abstract_ind_instance nor_block) nor_uniform
        (firstn nor_uniform (to_extended_list (smash_context [] nor_block.(ind_params))))
        (smash_context [] nor_block.(ind_params))
        (nested_constructor_source nor_ind.(inductive_mind) nor_block nor_body cd) abstracted *
-     comparison_positive_container (cumulSpec0 typing) Σ owner md [(marker,nor_instance)]
+     comparison_positive_container (convSpec0 typing) Σ owner md [(marker,nor_instance)]
        (nor_context ,,, nested_open_context nor_instance nor_block nor_uniform nor_arguments) marker nor_instance
        (nested_constructor_instance nor_instance (nested_open_arguments nor_block nor_uniform nor_arguments) abstracted)) nor_body.(ind_ctors)
 }.
@@ -78,11 +78,11 @@ Inductive nested_field_selection : context -> term -> nested_selected_field -> T
  nested_field_selection Γ (tUp s s' A) selected.
 
 Theorem nested_select_positive_argument rootΓ root :
- comparison_positive_argument (cumulSpec0 typing) Σ owner md [] rootΓ root ->
+ comparison_positive_argument (convSpec0 typing) Σ owner md [] rootΓ root ->
  ∑ selected, nested_field_selection rootΓ root selected.
 Proof.
  assert (extract : forall heads Γ t, heads = [] ->
-   comparison_positive_argument (cumulSpec0 typing) Σ owner md heads Γ t ->
+   comparison_positive_argument (convSpec0 typing) Σ owner md heads Γ t ->
    ∑ selected, nested_field_selection Γ t selected).
  { fix extract 5. intros heads0 Γ0 t0 empty positive.
    destruct positive as
@@ -117,7 +117,7 @@ Proof.
 Qed.
 
 Lemma nested_selected_argument_positive Γ t selected : nested_field_selection Γ t selected ->
- comparison_positive_argument (cumulSpec0 typing) Σ owner md [] Γ t.
+ comparison_positive_argument (convSpec0 typing) Σ owner md [] Γ t.
 Proof.
  induction 1.
  - now constructor.
@@ -144,7 +144,7 @@ Inductive nested_constructor_selection (result : nat) : context -> term -> neste
 | ncs_let Γ na s b A B T selected : nested_constructor_selection result Γ (subst [b] 0 B) selected ->
  nested_constructor_selection result Γ (tLetIn na s b A B T) selected.
 Theorem nested_select_positive_constructor result Γ t :
- comparison_positive_constructor (cumulSpec0 typing) Σ owner md result Γ t ->
+ comparison_positive_constructor (convSpec0 typing) Σ owner md result Γ t ->
  ∑ selected, nested_constructor_selection result Γ t selected.
 Proof.
  induction 1.
@@ -155,7 +155,7 @@ Proof.
 Qed.
 Lemma nested_selected_constructor_positive result Γ t selected :
  nested_constructor_selection result Γ t selected ->
- comparison_positive_constructor (cumulSpec0 typing) Σ owner md result Γ t.
+ comparison_positive_constructor (convSpec0 typing) Σ owner md result Γ t.
 Proof.
  induction 1.
  - constructor. eapply All_impl; [eassumption|intros; constructor; assumption].

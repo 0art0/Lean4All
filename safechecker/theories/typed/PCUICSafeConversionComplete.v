@@ -54,7 +54,7 @@ Theorem isconv_term_view_iff {Γ t u A s}
     (ht : ∥ typing Σ Γ t A ∥) (hu : ∥ typing Σ Γ u A ∥)
     (hAs : ∥ typing Σ Γ A (tSort s) ∥) :
   (conversion_answer (isconv_term_view ht hu hAs) = true) <~>
-  ∥ cumulSpec0 typing Σ Γ Conv t u A ∥.
+  ∥ convSpec0 typing Σ Γ  t u A ∥.
 Proof. apply conversion_result_iff. Qed.
 
 Theorem isconv_term_view_proof {Γ t u A}
@@ -62,7 +62,7 @@ Theorem isconv_term_view_proof {Γ t u A}
     (hAs : ∥ typing Σ Γ A (tSort sSProp) ∥) :
   conversion_answer (isconv_term_view ht hu hAs) = true.
 Proof.
-  apply isconv_term_view_iff. sq. apply cumul_PI; try assumption.
+  apply isconv_term_view_iff. sq. apply conv_PI; try assumption.
   exists sSProp. exact (hAs, box eq_refl).
 Qed.
 
@@ -71,7 +71,7 @@ Theorem isconv_term_view_rejection_iff {Γ t u A s}
     (ht : ∥ typing Σ Γ t A ∥) (hu : ∥ typing Σ Γ u A ∥)
     (hAs : ∥ typing Σ Γ A (tSort s) ∥) :
   (conversion_answer (isconv_term_view ht hu hAs) = false) <~>
-  (∥ cumulSpec0 typing Σ Γ Conv t u A ∥ -> False).
+  (∥ convSpec0 typing Σ Γ  t u A ∥ -> False).
 Proof. apply conversion_result_rejection_iff. Qed.
 
 Theorem isconv_template_view_iff {Γ A v w}
@@ -86,7 +86,7 @@ Theorem isconv_translated_terms_view_iff {Γ t u A s}
     (ht : typing Σ Γ t A) (hu : typing Σ Γ u A) (hAs : typing Σ Γ A (tSort s)) :
   (conversion_answer (isconv_template_view
     (translate_typed ht hAs) (translate_typed hu hAs)) = true) <~>
-  ∥ cumulSpec0 typing Σ Γ Conv t u A ∥.
+  ∥ convSpec0 typing Σ Γ  t u A ∥.
 Proof. apply conversion_result_iff. Qed.
 
 (** The deep comparator [isconv_term] is kept as a reference implementation;

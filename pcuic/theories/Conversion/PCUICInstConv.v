@@ -1203,7 +1203,7 @@ Proof.
     destruct (Nat.leb_spec #|ctx| (#|ctx| - S #|ctx_args|)); [lia|reflexivity].
 Qed.
 
-(** The shape [cumul_iota_irrel] needs, where [ctx_args = ctx]: the projections
+(** The shape [conv_iota_irrel] needs, where [ctx_args = ctx]: the projections
     of the instantiated context are the instantiations of the projections. *)
 Corollary inst_make_projections_ctx f ci c pparams pindices puinst pcontext bctx ctx :
   #|bctx| = #|ctx| ->

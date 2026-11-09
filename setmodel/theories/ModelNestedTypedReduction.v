@@ -197,8 +197,8 @@ Proof.
 Qed.
 Theorem nested_checked_unit_arity_sound φ :
  (forall Γ t T, typing (stage,φ) Γ t T -> Pty (stage,φ) nested_checked_unit_genv Γ t T) ×
- (forall Γ pb t u A, cumulSpec0 typing (stage,φ) Γ pb t u A ->
-   Pcm (stage,φ) nested_checked_unit_genv Γ pb t u A).
+ (forall Γ  t u A, convSpec0 typing (stage,φ) Γ  t u A ->
+   Pcm (stage,φ) nested_checked_unit_genv Γ  t u A).
 Proof.
  apply (arities_rec_sound univs retro kn md rest φ nested_unit_family
    wfbase fresh modeled nested_checked_arity_stage.2 nested_unit_family_invariant
@@ -356,14 +356,14 @@ Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
  {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ}
  (g : genv)
- (conversion_sound : forall Γ pb t u A, cumulSpec0 typing Σ Γ pb t u A -> Pcm Σ g Γ pb t u A).
+ (conversion_sound : forall Γ  t u A, convSpec0 typing Σ Γ  t u A -> Pcm Σ g Γ  t u A).
 Lemma nested_head_reduction_interpretation Γ t u A :
  positivity_reduction Σ Γ t u -> typing Σ Γ t A ->
  forall v E, satisfies v (global_ext_constraints Σ) -> sat_ctx g v E Γ ->
  interp g v E t ≡ interp g v E u.
 Proof.
  intros reduced typed v E hv hE.
- destruct (conversion_sound Γ Conv t u A
+ destruct (conversion_sound Γ  t u A
    (nested_head_reduction_comparison wfΣ hInj hHeads hNorm Γ t u reduced A typed)) as [sound].
  exact (sndS (sound v E hv hE)).
 Qed.
@@ -373,7 +373,7 @@ Lemma nested_binder_reduction_interpretation Γ t u A :
  interp g v E t ≡ interp g v E u.
 Proof.
  intros reduced typed v E hv hE.
- destruct (conversion_sound Γ Conv t u A
+ destruct (conversion_sound Γ  t u A
    (nested_binder_reduction_comparison wfΣ hInj hHeads hNorm Γ t u reduced A typed)) as [sound].
  exact (sndS (sound v E hv hE)).
 Qed.
@@ -405,7 +405,7 @@ Lemma nested_up_reduct_typed Γ t r :
  up_reduct Σ Γ t r -> forall A, typing Σ Γ t A -> ∑ B, typing Σ Γ r B.
 Proof.
  induction 1 as [a b red|s s' a b rest IH|a b c first IH1 second IH2]; intros T ht.
- - exists T. exact (cumul_typing wfΣ _ _ _ _ _ (nested_head_reduction_comparison wfΣ hInj hHeads hNorm Γ a b red T ht)).2.
+ - exists T. exact (conv_typing wfΣ _  _ _ _ (nested_head_reduction_comparison wfΣ hInj hHeads hNorm Γ a b red T ht)).2.
  - destruct (inversion_tUp ht) as [hA _]. exact (IH _ hA).
  - destruct (IH1 _ ht) as [B hb]. exact (IH2 _ hb).
 Qed.

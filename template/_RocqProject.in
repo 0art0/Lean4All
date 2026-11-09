@@ -13,3 +13,14 @@ theories/TemplateMonad/Core.v
 theories/TemplateMonad/Extractable.v
 theories/TemplateMonad.v
 theories/Constants.v
+
+# PCUIC translation and its regression tests.
+-R ../pcuic/theories MetaRocq.PCUIC
+-R translation MetaRocq.TemplatePCUIC
+
+translation/PCUICNestedTypingTests.v
+translation/PCUICToTemplate.v
+translation/PCUICToTemplateOccurrence.v
+translation/PCUICToTemplateTests.v
+translation/PCUICToTemplateVariance.v
+translation/PCUICToTemplateVarianceTests.v

@@ -153,9 +153,9 @@ Proof using wfΣ gc pc pst gcc.
       exists pna, psA, psB, pA, pB, pS. split; [exact product|]. split; [|exact shape].
       exact (chain_lower code target order ch). }
     destruct (annotated_let_inversion typed) as [definition [[sA sorted] body]].
-    pose proof (zeta := cumul_zeta typing Σ Γ Conv _ _ _ _ _ _ _ definition body sorted).
+    pose proof (zeta := conv_zeta typing Σ Γ  _ _ _ _ _ _ _ definition body sorted).
     pose proof (zeta' := conv_retarget (wfΣ := wfΣ) zeta typed).
-    pose proof (reduct := (cumul_typing wfΣ _ Conv _ _ _ zeta').2).
+    pose proof (reduct := (conv_typing wfΣ _  _ _ _ zeta').2).
     destruct (ih Γ (t3 {0 := t1}) S k na) as [pna [psA [psB [pA [pB [pS [product [conv shape]]]]]]]].
     + now rw (leading_lets_subst _ _ _ _ _ binder).
     + exact reduct.
@@ -171,7 +171,7 @@ Proof using wfΣ gc pc pst gcc.
   induction ch as [A|A X B [r st] ch IH|A s0 s1 B h w l ch IH|A s0 s1 B h w l ch IH];
     intros s hA.
   - exists s. exact hA.
-  - exact (IH r (cumul_typing wfΣ _ _ _ _ _ st).2).
+  - exact (IH r (conv_typing wfΣ _  _ _ _ st).2).
   - exact (IH s1 (type_Up _ _ _ _ _ h w l)).
   - exact (IH s0 h).
 Qed.
@@ -298,9 +298,9 @@ Proof using wfΣ hInj hNorm gc pc pst gcc.
       [eapply type_App; [exact domain_sorting|exact codomain|exact function|exact value]
       |exact codQ|exact (codch _ value)].
   - destruct (annotated_let_inversion sorted) as [definition [[sA sortedR] body]].
-    pose proof (zeta := cumul_zeta typing Σ Γ Conv _ _ _ _ _ _ _ definition body sortedR).
+    pose proof (zeta := conv_zeta typing Σ Γ  _ _ _ _ _ _ _ definition body sortedR).
     pose proof (zeta' := conv_retarget (wfΣ := wfΣ) zeta sorted).
-    pose proof (reduct := (cumul_typing wfΣ _ Conv _ _ _ zeta').2).
+    pose proof (reduct := (conv_typing wfΣ _  _ _ _ zeta').2).
     exact (IH Γ f U S T typed head reduct (chain_snoc chUQ (S; zeta'))).
   - destruct (inversion_tUp sorted) as (code & target & order).
     exact (IH Γ f U s0 T typed head code

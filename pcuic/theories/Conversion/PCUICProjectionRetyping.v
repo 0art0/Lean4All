@@ -70,7 +70,7 @@ Lemma projection_retyping_full {Γ p u pars s c T md id cd pd v args}
   (#|args| = md.(ind_npars)) *
   typing Σ Γ (tProj p u pars s c) (subst0 (c :: List.rev args) pd.(proj_type)@[v]) *
   (typing Σ Γ (subst0 (c :: List.rev args) pd.(proj_type)@[v]) (tSort pd.(proj_sort)@[v]) *
-   compare_sort Σ Conv s pd.(proj_sort)@[v]).
+   eq_sort Σ  s pd.(proj_sort)@[v]).
 Proof.
   destruct (annotated_projection_inversion typed)
     as [md' [id' [cd' [pd' [declared' [cu [old [count [walk [sorted [sorts rest]]]]]]]]]]].
@@ -87,25 +87,25 @@ Proof.
       (declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) (proj1 (proj1 declared')))
       (declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) declared0)). }
   destruct same as [-> ->].
-  pose proof (sizes := All2_length (cumul_ctx_inst_All2 arguments)).
+  pose proof (sizes := All2_length (conv_ctx_inst_All2 arguments)).
   assert (count' : #|args| = md'.(ind_npars)) by lia.
   pose proof (new_walk := inductive_node_arguments (proj1 (proj1 declared')) new_head).
   rw (projection_inductive_telescope declared' v) in new_walk.
   rw (projection_inductive_telescope declared' u) in arguments.
   pose proof (new_sorted := declared_projection_sorting (wfΣ := wfΣ) declared' exposed count' new_walk).
-  assert (sorts' : compare_sort Σ Conv s pd'.(proj_sort)@[v]).
-  { eapply compare_sort_trans; [symmetry; exact sorts|].
-    apply (compare_sort_substu _ Conv). exact instances. }
-  assert (compared : cumulSpec0 typing Σ Γ Conv
+  assert (sorts' : eq_sort Σ  s pd'.(proj_sort)@[v]).
+  { eapply eq_sort_trans; [symmetry; exact sorts|].
+    apply (eq_sort_SubstUnivPreserving _ ). exact instances. }
+  assert (compared : convSpec0 typing Σ Γ
     (tProj p u pars s c) (tProj p v args pd'.(proj_sort)@[v] c)
     (subst0 (c :: List.rev pars) pd'.(proj_type)@[u])).
-  { eapply cumul_Proj; try eassumption.
+  { eapply conv_Proj; try eassumption.
     - exact (typing_wf_sort wfΣ new_sorted).
-    - exact (cumul_Refl typing Σ Γ Conv c _ old). }
-  pose proof (right_old := (cumul_typing wfΣ _ Conv _ _ _ compared).2).
+    - exact (conv_Refl typing Σ Γ  c _ old). }
+  pose proof (right_old := (conv_typing wfΣ _  _ _ _ compared).2).
   pose proof (right_new := declared_projection_typing (wfΣ := wfΣ) declared' exposed count' new_walk).
   split; [split; [exact count'|]|exact (new_sorted, sorts')].
-  eapply typing_along_cumul_path.
+  eapply typing_along_conv_path.
   - exact (typing_unique_path wfΣ _ _ _ _ right_old right_new).
   - eapply typing_at_head_type; [exact typed|].
     now econstructor.

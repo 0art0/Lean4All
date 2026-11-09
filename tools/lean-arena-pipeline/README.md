@@ -202,14 +202,14 @@ its `Pos.max_case_strong` wrapper builds an equality in `Type` between `P x`
 and `P y`, even when `P` returns `Prop`. The checked proof reconstruction below
 gets past it. Boxed subset/equality and list-order repairs remove the following
 dependency failures. Those runs next exposed proposition-valued fields in
-`PCUICCumulativitySpec.cumul_predicate` and
+`PCUICCumulativitySpec.conv_predicate` and
 `PCUICGlobalMaps.on_constant_decl`. The universe-instance comparison and
 quotient-declaration conditions now use `Box`, as does the dependent
 universe-instance comparison. The `boxed-cumul-predicate` and
 `boxed-constant-declaration` probes exercise these definitions; both pass
 the separate universe-bypassed diagnostic.
 
-The next boundaries, `cumul_mfixpoint`, `sorts_local_ctx`, and `type_local_ctx`,
+The next boundaries, `conv_mfixpoint`, `sorts_local_ctx`, and `type_local_ctx`,
 also use explicit boxes for recursive-argument, binder, and sort comparisons,
 context sort equalities, and the empty-context sort-validity condition.
 Mismatched context/sort lists use `Empty_set`, preserving rejection while
@@ -221,7 +221,7 @@ validity. The `boxed-relevance`, `boxed-inductive-conditions`, and
 `boxed-environment-conditions` probes expose these additional interfaces.
 Empty projection metadata uses `unit`; invalid metadata shapes use `Empty_set`.
 With these wrappers, the separate universe-bypassed runs accept `typing`
-(2,724 declarations), `cumulSpec0` (2,723), and `wf` (2,793), including their
+(2,724 declarations), `convSpec0` (2,723), and `wf` (2,793), including their
 dependency closures. Checking took approximately 246–265 seconds per run,
 excluding quotation. This is diagnostic acceptance, not acceptance by the
 normal checker with universe validation enabled.

@@ -864,7 +864,7 @@ Proof.
     pose proof ((PCUICConversionBoundary.inversion_tUp typed).1) as typedA.
     left. exists A, nA, s,
       (C.dn_type_red Σ Γ A A nA s
-        (C.dn_red_type Σ Γ A A s typedA (C.dn_red_refl Σ Γ A) w' ltac:(now apply cumul_Refl)) normal).
+        (C.dn_red_type Σ Γ A A s typedA (C.dn_red_refl Σ Γ A) w' ltac:(now apply conv_Refl)) normal).
     split; [reflexivity|].
     cbv beta iota zeta delta [certified_derivation_size C.certified_derivation_rec] in le |- *. lia.
   - pose proof (computed := PCUICCertifiedHeadComputation.certified_head_derivation_computation wfΣ hNorm hInj hHeads
@@ -872,9 +872,9 @@ Proof.
       (PCUICCertifiedNormalComputation.certified_args_computation wfΣ hNorm hInj hHeads hComparison) _ reducing1_1 _ typed).
     destruct (PCUICComputationalNormalCertification.ComputationalCertification.computation_step_sound wfΣ hNorm hInj hHeads computed typed)
       as [typedU converted].
-    assert (conversion : cumulSpec0 typing Σ Γ Conv u A' (tSort S)).
-    { eapply cumul_Trans; [exact (PCUICClosedTyp.typing_closed_context (wfΣ := wfΣ) typed)| |exact c].
-      now apply cumul_Sym. }
+    assert (conversion : convSpec0 typing Σ Γ  u A' (tSort S)).
+    { eapply conv_Trans; [exact (PCUICClosedTyp.typing_closed_context (wfΣ := wfΣ) typed)| |exact c].
+      now apply conv_Sym. }
     set (reduct := C.dn_type_red Σ Γ u A' n S
       (C.dn_red_type Σ Γ u A' S typedU reducing1_2 reducing2 conversion) normal).
     assert (less : certified_derivation_size _ reduct <

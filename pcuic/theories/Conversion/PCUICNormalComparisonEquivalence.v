@@ -2,8 +2,8 @@
 (** * Normal-form comparison and declarative conversion
 
     The comparison is [normal_form_eqb Σ n m = true], and declarative
-    conversion is [cumulSpec0 typing Σ Γ Conv t u A]. Both terms have the
-    same assigned type [A]. The index [Conv] fixes declarative conversion.
+    conversion is [convSpec0 typing Σ Γ  t u A]. Both terms have the
+    same assigned type [A]. The index [] fixes declarative conversion.
 
     [normal_derivation_comparison_iff_from_injectivity] states the equivalence
     for computational [normal_derivation], using normalization existence,
@@ -77,7 +77,7 @@ Theorem certified_normal_comparison_iff
     (ht : TypingCertificates.deep_normal Σ Γ t n A nA s)
     (hu : TypingCertificates.deep_normal Σ Γ u m A mA s') :
   (normal_form_eqb Σ n m = true) <~>
-  cumulSpec0 typing Σ Γ Conv t u A.
+  convSpec0 typing Σ Γ  t u A.
 Proof.
   split.
   - exact (deep_normal_comparison_sound wfΣ Γ t u A n m nA mA s s' ht hu).
@@ -98,7 +98,7 @@ Theorem normal_derivation_comparison_iff
     (hm : PCUICDeepNormal.normal_derivation Σ
       (PCUICDeepNormal.nj_normal Γ u m A mA s')) :
   (normal_form_eqb Σ n m = true) <~>
-  cumulSpec0 typing Σ Γ Conv t u A.
+  convSpec0 typing Σ Γ  t u A.
 Proof.
   split.
   - intro e.
@@ -128,7 +128,7 @@ Theorem certified_normal_comparison_iff_from_injectivity
     (ht : TypingCertificates.deep_normal Σ Γ t n A nA s)
     (hu : TypingCertificates.deep_normal Σ Γ u m A mA s') :
   (normal_form_eqb Σ n m = true) <~>
-  cumulSpec0 typing Σ Γ Conv t u A.
+  convSpec0 typing Σ Γ  t u A.
 Proof.
   exact (certified_normal_comparison_iff wfΣ normalizes injective
     (joint_steps_certified_neutral_app wfΣ normalizes injective headInjectivity) ht hu).
@@ -147,7 +147,7 @@ Theorem normal_derivation_comparison_iff_from_injectivity
     (hm : PCUICDeepNormal.normal_derivation Σ
       (PCUICDeepNormal.nj_normal Γ u m A mA s')) :
   (normal_form_eqb Σ n m = true) <~>
-  cumulSpec0 typing Σ Γ Conv t u A.
+  convSpec0 typing Σ Γ  t u A.
 Proof.
   exact (normal_derivation_comparison_iff wfΣ normalizes injective hHeads
     (joint_steps_certified_neutral_app wfΣ normalizes injective headInjectivity)
@@ -206,7 +206,7 @@ Theorem normal_derivation_joinable_comparison_iff
       (PCUICDeepNormal.nj_normal Γ t n A nA s))
     (hm : PCUICDeepNormal.normal_derivation Σ
       (PCUICDeepNormal.nj_normal Γ u m B mA s')) :
-  (normal_form_eqb Σ n m = true) <~> cumulSpec0 typing Σ Γ Conv t u A.
+  (normal_form_eqb Σ n m = true) <~> convSpec0 typing Σ Γ  t u A.
 Proof.
   split.
   - intro equal.
@@ -262,7 +262,7 @@ Theorem normal_derivation_neutral_reduction_congruence_comparison_iff
       (PCUICDeepNormal.nj_normal Γ t n A nA s))
     (hm : PCUICDeepNormal.normal_derivation Σ
       (PCUICDeepNormal.nj_normal Γ u m B mA s')) :
-  (normal_form_eqb Σ n m = true) <~> cumulSpec0 typing Σ Γ Conv t u A.
+  (normal_form_eqb Σ n m = true) <~> convSpec0 typing Σ Γ  t u A.
 Proof.
   pose proof (computational_normal_certification wfΣ hNorm hInj hHeads
     _ _ _ _ _ _ ht hAs hn) as left.
@@ -295,7 +295,7 @@ Theorem normal_derivation_cofix_reduction_congruence_comparison_iff
       (PCUICDeepNormal.nj_normal Γ (mkApps (tCoFix defs' idx) args')
         (nfCoFix idx mds margs) B mA s')) :
   (normal_form_eqb Σ (nfCoFix idx nds nargs) (nfCoFix idx mds margs) = true) <~>
-  cumulSpec0 typing Σ Γ Conv
+  convSpec0 typing Σ Γ
     (mkApps (tCoFix defs idx) args) (mkApps (tCoFix defs' idx) args') A.
 Proof.
   pose proof (computational_normal_certification wfΣ hNorm hInj hHeads
@@ -347,7 +347,7 @@ Theorem certified_structural_type_valued_comparison_iff
     (left : TypingCertificates.deep_normal Σ Γ t n A nA s)
     (right : TypingCertificates.deep_normal Σ Γ u m A mA s') :
   (normal_form_eqb Σ n m = true) <~>
-  cumulSpec0 typing Σ Γ Conv t u A.
+  convSpec0 typing Σ Γ  t u A.
 Proof.
   split.
   - exact (deep_normal_comparison_sound wfΣ Γ t u A n m nA mA s s' left right).
@@ -370,7 +370,7 @@ Theorem normal_derivation_structural_type_valued_comparison_iff
     (hm : PCUICDeepNormal.normal_derivation Σ
       (PCUICDeepNormal.nj_normal Γ u m A mA s')) :
   (normal_form_eqb Σ n m = true) <~>
-  cumulSpec0 typing Σ Γ Conv t u A.
+  convSpec0 typing Σ Γ  t u A.
 Proof.
   exact (certified_structural_type_valued_comparison_iff shape sorted
     (computational_normal_certification wfΣ hNorm hInj hNeutral Γ t A n nA s ht hAs hn)
@@ -390,7 +390,7 @@ Corollary normal_derivation_type_value_formb_comparison_iff
     (hm : PCUICDeepNormal.normal_derivation Σ
       (PCUICDeepNormal.nj_normal Γ u m A mA s')) :
   (normal_form_eqb Σ n m = true) <~>
-  cumulSpec0 typing Σ Γ Conv t u A.
+  convSpec0 typing Σ Γ  t u A.
 Proof.
   exact (normal_derivation_structural_type_valued_comparison_iff
     (structural_type_value_formb_sound n shape) sorted ht hu hAs hAs' hn hm).
@@ -405,7 +405,7 @@ Theorem certified_structural_proof_comparison_iff
     (left : TypingCertificates.deep_normal Σ Γ t n A nA s)
     (right : TypingCertificates.deep_normal Σ Γ u m B mA s') :
   (normal_form_eqb Σ n m = true) <~>
-  cumulSpec0 typing Σ Γ Conv t u A.
+  convSpec0 typing Σ Γ  t u A.
 Proof.
   split.
   - intro equal.
@@ -433,7 +433,7 @@ Theorem normal_derivation_structural_proof_comparison_iff
     (hm : PCUICDeepNormal.normal_derivation Σ
       (PCUICDeepNormal.nj_normal Γ u m B mA s')) :
   (normal_form_eqb Σ n m = true) <~>
-  cumulSpec0 typing Σ Γ Conv t u A.
+  convSpec0 typing Σ Γ  t u A.
 Proof.
   exact (certified_structural_proof_comparison_iff shape proofSort
     (computational_normal_certification wfΣ hNorm hInj hNeutral Γ t A n nA s ht hAs hn)
@@ -487,7 +487,7 @@ Theorem certified_empty_case_comparison_iff
     (left : TypingCertificates.deep_normal Σ Γ (tCase ci p c []) n A nA s)
     (right : TypingCertificates.deep_normal Σ Γ (tCase ci p c' []) m A mA s') :
   (normal_form_eqb Σ n m = true) <~>
-  cumulSpec0 typing Σ Γ Conv (tCase ci p c []) (tCase ci p c' []) A.
+  convSpec0 typing Σ Γ  (tCase ci p c []) (tCase ci p c' []) A.
 Proof.
   split.
   - exact (deep_normal_comparison_sound wfΣ _ _ _ _ _ _ _ _ _ _ left right).
@@ -495,7 +495,7 @@ Proof.
     pose proof (conversion_retype wfΣ converted sorted) as convertedAtSort.
     exact (deep_normal_empty_case_proof_scrutinees_comparison wfΣ hNorm hInj
       declared empty irrelevant sorted
-      (cumul_typing wfΣ _ _ _ _ _ convertedAtSort).2 left right).
+      (conv_typing wfΣ _  _ _ _ convertedAtSort).2 left right).
 Qed.
 
 Theorem normal_derivation_empty_case_comparison_iff
@@ -511,7 +511,7 @@ Theorem normal_derivation_empty_case_comparison_iff
     (hm : PCUICDeepNormal.normal_derivation Σ
       (PCUICDeepNormal.nj_normal Γ (tCase ci p c' []) m A mA s')) :
   (normal_form_eqb Σ n m = true) <~>
-  cumulSpec0 typing Σ Γ Conv (tCase ci p c []) (tCase ci p c' []) A.
+  convSpec0 typing Σ Γ  (tCase ci p c []) (tCase ci p c' []) A.
 Proof.
   exact (certified_empty_case_comparison_iff declared empty irrelevant sorted
     (computational_normal_certification wfΣ hNorm hInj hHeads _ _ _ _ _ _ ht hAs hn)
@@ -535,7 +535,7 @@ Theorem certified_empty_case_return_comparison_iff
   (normal_form_eqb Σ
     (nfCase ci.(ci_ind) ci.(ci_npar) ci.(ci_relevance) p.(psort)
       (normal_instance p.(puinst)) np nctx nret nfNil nc nfNil) m = true) <~>
-  cumulSpec0 typing Σ Γ Conv (tCase ci p c [])
+  convSpec0 typing Σ Γ  (tCase ci p c [])
     (tCase ci (predicate_with_return p r') c' []) A.
 Proof.
   split.
@@ -546,7 +546,7 @@ Proof.
       declared empty irrelevant sorted left) as [T [S neutralLeft]].
     destruct (deep_normal_empty_case_neutral wfΣ hNorm hInj
       declared empty irrelevant
-      (cumul_typing wfΣ _ _ _ _ _ convertedAtSort).2 right) as [T' [S' neutralRight]].
+      (conv_typing wfΣ _  _ _ _ convertedAtSort).2 right) as [T' [S' neutralRight]].
     pose proof (neutral_case_empty_declarative_return_conversion wfΣ injective
       declared irrelevant neutralLeft neutralRight
       convertedAtSort) as returns.
@@ -577,7 +577,7 @@ Theorem normal_derivation_empty_case_return_comparison_iff
   (normal_form_eqb Σ
     (nfCase ci.(ci_ind) ci.(ci_npar) ci.(ci_relevance) p.(psort)
       (normal_instance p.(puinst)) np nctx nret nfNil nc nfNil) m = true) <~>
-  cumulSpec0 typing Σ Γ Conv (tCase ci p c [])
+  convSpec0 typing Σ Γ  (tCase ci p c [])
     (tCase ci (predicate_with_return p r') c' []) A.
 Proof.
   exact (certified_empty_case_return_comparison_iff injective
@@ -609,7 +609,7 @@ Theorem certified_relevant_case_comparison_iff
   (normal_form_eqb Σ
     (nfCase ci.(ci_ind) ci.(ci_npar) ci.(ci_relevance) p.(psort)
       (normal_instance p.(puinst)) np nctx nret nbs nc nfNil) m = true) <~>
-  cumulSpec0 typing Σ Γ Conv (tCase ci p c brs) (tCase ci p c' brs) A.
+  convSpec0 typing Σ Γ  (tCase ci p c brs) (tCase ci p c' brs) A.
 Proof.
   split.
   - exact (deep_normal_comparison_sound wfΣ _ _ _ _ _ _ _ _ _ _ left right).
@@ -619,7 +619,7 @@ Proof.
       declared relevant neutral sorted left) as [T [S caseLeft]].
     destruct (deep_normal_relevant_case_neutral wfΣ hNorm hInj
       declared relevant neutral'
-      (cumul_typing wfΣ _ _ _ _ _ convertedAtSort).2 right) as [T' [S' caseRight]].
+      (conv_typing wfΣ _  _ _ _ convertedAtSort).2 right) as [T' [S' caseRight]].
     eapply (neutral_case_relevant_shared_predicate_comparison wfΣ hNorm hInj injective);
       [exact declared|exact relevant|exact shape| |exact caseLeft|exact caseRight].
     exact (declarative_neutral_injectivity injective Γ _ _ _ (dpt_sort Σ Γ R)
@@ -647,7 +647,7 @@ Theorem normal_derivation_relevant_case_comparison_iff
   (normal_form_eqb Σ
     (nfCase ci.(ci_ind) ci.(ci_npar) ci.(ci_relevance) p.(psort)
       (normal_instance p.(puinst)) np nctx nret nbs nc nfNil) m = true) <~>
-  cumulSpec0 typing Σ Γ Conv (tCase ci p c brs) (tCase ci p c' brs) A.
+  convSpec0 typing Σ Γ  (tCase ci p c brs) (tCase ci p c' brs) A.
 Proof.
   exact (certified_relevant_case_comparison_iff declared relevant
     (ComputationalCertification.computational_derivation_certification wfΣ hNorm hInj injective neutral
@@ -676,7 +676,7 @@ Theorem certified_relevant_case_branches_comparison_iff
   (normal_form_eqb Σ
     (nfCase ci.(ci_ind) ci.(ci_npar) ci.(ci_relevance) p.(psort)
       (normal_instance p.(puinst)) np nctx nret nbs nc nfNil) m = true) <~>
-  cumulSpec0 typing Σ Γ Conv (tCase ci p c brs) (tCase ci p c' brs') A.
+  convSpec0 typing Σ Γ  (tCase ci p c brs) (tCase ci p c' brs') A.
 Proof.
   split.
   - exact (deep_normal_comparison_sound wfΣ _ _ _ _ _ _ _ _ _ _ left right).
@@ -686,7 +686,7 @@ Proof.
       declared relevant neutral sorted left) as [T [S caseLeft]].
     destruct (deep_normal_relevant_case_neutral wfΣ hNorm hInj
       declared relevant neutral'
-      (cumul_typing wfΣ _ _ _ _ _ convertedAtSort).2 right) as [T' [S' caseRight]].
+      (conv_typing wfΣ _  _ _ _ convertedAtSort).2 right) as [T' [S' caseRight]].
     eapply (neutral_case_relevant_structural_branches_comparison wfΣ hNorm hInj injective);
       [exact declared|exact relevant|exact shape|exact branchShape| |exact caseLeft|exact caseRight].
     exact (declarative_neutral_injectivity injective Γ _ _ _ (dpt_sort Σ Γ R)
@@ -715,7 +715,7 @@ Theorem normal_derivation_relevant_case_branches_comparison_iff
   (normal_form_eqb Σ
     (nfCase ci.(ci_ind) ci.(ci_npar) ci.(ci_relevance) p.(psort)
       (normal_instance p.(puinst)) np nctx nret nbs nc nfNil) m = true) <~>
-  cumulSpec0 typing Σ Γ Conv (tCase ci p c brs) (tCase ci p c' brs') A.
+  convSpec0 typing Σ Γ  (tCase ci p c brs) (tCase ci p c' brs') A.
 Proof.
   exact (certified_relevant_case_branches_comparison_iff declared relevant
     (ComputationalCertification.computational_derivation_certification wfΣ hNorm hInj injective neutral

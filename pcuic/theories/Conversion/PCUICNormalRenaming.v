@@ -23,7 +23,7 @@
 
     The second section is the renaming a derivation may be moved along, [nren].
     It says nothing about derivations either: a derivation's typing premises and
-    conversion decorations travel by [typing_rename_P] and [cumulSpec0_rename],
+    conversion decorations travel by [typing_rename_P] and [convSpec0_rename],
     which is what its first component supplies, and the two further components
     are what the normalization rules read.  The induction over
     [certified_derivation] itself comes later, in a file that may name the
@@ -734,11 +734,11 @@ Lemma nren_typing {Γ Δ f t A} : nren Γ Δ f ->
   typing Σ Γ t A -> typing Σ Δ (rename f t) (rename f A).
 Proof. intros h. exact (typing_rename_P (nren_renaming h)). Qed.
 
-Lemma nren_cumul {Γ Δ f pb t u A B} : nren Γ Δ f -> typing Σ Γ B A ->
-  cumulSpec0 typing Σ Γ pb t u A ->
-  cumulSpec0 typing Σ Δ pb (rename f t) (rename f u) (rename f A).
+Lemma nren_conv {Γ Δ f  t u A B} : nren Γ Δ f -> typing Σ Γ B A ->
+  convSpec0 typing Σ Γ  t u A ->
+  convSpec0 typing Σ Δ  (rename f t) (rename f u) (rename f A).
 Proof.
-  intros h hB. apply (cumulSpec0_rename (nren_renaming h)).
+  intros h hB. apply (convSpec0_rename (nren_renaming h)).
   exact (wf_local_closed_context (typing_wf_local hB)).
 Qed.
 

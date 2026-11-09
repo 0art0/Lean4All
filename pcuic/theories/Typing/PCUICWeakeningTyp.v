@@ -1,6 +1,6 @@
 (* Distributed under the terms of the MIT license. *)
 (** Context weakening for typing and typed conversion, derived from renaming.
-   [cumulSpec0_wf_local] recovers the source context's well-formedness from
+   [convSpec0_wf_local] recovers the source context's well-formedness from
    the conversion derivation. *)
 From Stdlib Require Import Morphisms.
 From MetaRocq.Utils Require Import utils.
@@ -207,15 +207,15 @@ Proof.
   intros (_ & s & Hs & _). now eapply typing_wf_local.
 Qed.
 
-(** Every rule of [cumulSpec0] carries, in the context of its conclusion,
+(** Every rule of [convSpec0] carries, in the context of its conclusion,
     something that already implies the context is well formed: an explicit
     [All_local_env (lift_typing1 (typing Σ)) Γ], or a [typing] premise, or a
-    [lift_typing] premise, or a [cumulSpec0] premise in the same context whose
+    [lift_typing] premise, or a [convSpec0] premise in the same context whose
     induction hypothesis supplies it.  This is what lets
-    [weakening_cumulSpec0] below build the [renaming] (which carries
+    [weakening_convSpec0] below build the [renaming] (which carries
     [wf_local] of its target) without assuming [wf_local Σ (Γ ,,, Γ')]. *)
-Lemma cumulSpec0_wf_local {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {Γ pb t u A} :
-  @cumulSpec0 cf gc typing Σ Γ pb t u A -> wf_local Σ Γ.
+Lemma convSpec0_wf_local {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {Γ  t u A} :
+  @convSpec0 cf gc typing Σ Γ  t u A -> wf_local Σ Γ.
 Proof.
   induction 1.
   all: try assumption.
@@ -225,33 +225,33 @@ Qed.
 
 (** The conversion companion of [weakening_typing].  It has no upstream
     analogue: upstream weakens the untyped cumulativity relation instead. *)
-Lemma weakening_cumulSpec0 {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}
-  {Γ Γ' Γ'' pb M N A} :
+Lemma weakening_convSpec0 {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}
+  {Γ Γ' Γ''  M N A} :
   wf_local Σ (Γ ,,, Γ'') -> is_closed_context (Γ ,,, Γ') ->
-  (* [Σ ;;; Γ ,,, Γ' ⊢ M ≤s[pb] N : A], with the [typing] parameter of
-     [cumulSpec0] spelled out, as the notation leaves it to inference. *)
-  @cumulSpec0 cf gc typing Σ (Γ ,,, Γ') pb M N A ->
-  @cumulSpec0 cf gc typing Σ (Γ ,,, Γ'' ,,, lift_context #|Γ''| 0 Γ') pb
+  (* [Σ ;;; Γ ,,, Γ' ⊢ M =s N : A], with the [typing] parameter of
+     [convSpec0] spelled out, as the notation leaves it to inference. *)
+  @convSpec0 cf gc typing Σ (Γ ,,, Γ')  M N A ->
+  @convSpec0 cf gc typing Σ (Γ ,,, Γ'' ,,, lift_context #|Γ''| 0 Γ')
     (lift #|Γ''| #|Γ'| M) (lift #|Γ''| #|Γ'| N) (lift #|Γ''| #|Γ'| A).
 Proof.
   intros wfext hcl h.
   rw !lift_rename.
-  eapply (cumulSpec0_rename (P := xpredT)); [|exact hcl|exact h].
+  eapply (convSpec0_rename (P := xpredT)); [|exact hcl|exact h].
   split.
   - eapply weakening_wf_local; [|exact wfext].
-    now eapply cumulSpec0_wf_local.
+    now eapply convSpec0_wf_local.
   - apply weakening_renaming_P.
 Qed.
 
-Corollary weakening_cumulSpec0_0 {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}
-  {Γ Γ' pb M N A} :
+Corollary weakening_convSpec0_0 {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}
+  {Γ Γ'  M N A} :
   wf_local Σ (Γ ,,, Γ') -> is_closed_context Γ ->
-  @cumulSpec0 cf gc typing Σ Γ pb M N A ->
-  @cumulSpec0 cf gc typing Σ (Γ ,,, Γ') pb
+  @convSpec0 cf gc typing Σ Γ  M N A ->
+  @convSpec0 cf gc typing Σ (Γ ,,, Γ')
     (lift0 #|Γ'| M) (lift0 #|Γ'| N) (lift0 #|Γ'| A).
 Proof.
   intros wfΓ' hcl h.
-  exact (weakening_cumulSpec0 (Γ' := []) (Γ'' := Γ') wfΓ' hcl h).
+  exact (weakening_convSpec0 (Γ' := []) (Γ'' := Γ') wfΓ' hcl h).
 Qed.
 
 End AbstractPositivity.

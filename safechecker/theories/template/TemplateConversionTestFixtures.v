@@ -181,14 +181,14 @@ Proof.
 Qed.
 
 Lemma transport_dependent_conversion :
- cumulSpec0 typing Σ typed_test_context Conv transport_dependent_type
+ convSpec0 typing Σ typed_test_context  transport_dependent_type
    transport_dependent_product (tSort transport_dependent_product_sort).
 Proof.
  assert (declaration : lift_typing typing Σ typed_test_context
    (Judge (Some (tRel 0)) (tSort Sort.type0) (Some (Sort.super Sort.type0)) (Some Relevant))).
  { split; [exact typed_test_left|]. exists (Sort.super Sort.type0).
    split; [exact typed_test_sorted|]. now split. }
- exact (cumul_zeta typing Σ typed_test_context Conv typed_test_name (tSort Sort.type0)
+ exact (conv_zeta typing Σ typed_test_context  typed_test_name (tSort Sort.type0)
    transport_dependent_product (tRel 0) (tSort transport_dependent_product_sort)
    (Sort.super Sort.type0) (Sort.super transport_dependent_product_sort) declaration transport_dependent_body_sorted
    (type_Sort Σ _ transport_dependent_product_sort transport_dependent_let_wf
@@ -200,7 +200,7 @@ Proof.
  assert (function_context : wf_local Σ (transport_dependent_function_decl :: typed_test_context)).
  { constructor; [exact typed_test_context_wf|]. split; [exact tt|].
    exists transport_dependent_product_sort. split.
-   - exact (cumul_typing wfΣ _ Conv _ _ _ transport_dependent_conversion).1.
+   - exact (conv_typing wfΣ _  _ _ _ transport_dependent_conversion).1.
    - constructor; split; reflexivity. }
  constructor; [exact function_context|]. apply transport_dependent_assumption.
  exact (type_Rel Σ _ 1 typed_test_decl function_context eq_refl).
@@ -213,9 +213,9 @@ Lemma transport_dependent_application_with_argument_typed a
 Proof.
  pose proof (renaming := template_declaration_prefix_renaming transport_dependent_context
    transport_dependent_context_wf 1 transport_dependent_function_decl eq_refl).
- pose proof (converted := nren_cumul renaming
-   (cumul_typing wfΣ _ Conv _ _ _ transport_dependent_conversion).1 transport_dependent_conversion).
- change (cumulSpec0 typing Σ transport_dependent_context Conv
+ pose proof (converted := nren_conv renaming
+   (conv_typing wfΣ _  _ _ _ transport_dependent_conversion).1 transport_dependent_conversion).
+ change (convSpec0 typing Σ transport_dependent_context
    (rename (lift_renaming 2 0) transport_dependent_type)
    (rename (lift_renaming 2 0) transport_dependent_product) (tSort transport_dependent_product_sort)) in converted.
  rw -!lift_rename in converted.
@@ -223,7 +223,7 @@ Proof.
    (tProd typed_test_name Sort.type0 Sort.type0 (tRel 2) (tRel 3))).
  { eapply type_Conv.
    - exact (type_Rel Σ _ 1 transport_dependent_function_decl transport_dependent_context_wf eq_refl).
-   - exact (cumul_typing wfΣ _ Conv _ _ _ converted).2.
+   - exact (conv_typing wfΣ _  _ _ _ converted).2.
    - exact converted. }
  assert (domain : typing Σ transport_dependent_context (tRel 2) (tSort Sort.type0)).
  { exact (type_Rel Σ _ 2 typed_test_decl transport_dependent_context_wf eq_refl). }

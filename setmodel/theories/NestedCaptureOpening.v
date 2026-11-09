@@ -74,7 +74,7 @@ Qed.
 Theorem nested_opening_abstracted_scoped (request : nested_opening_request Σ owner md)
  marker cd abstracted :
  In cd request.(nor_body).(ind_ctors) ->
- comparison_abstract_nested_constructor (cumulSpec0 typing)
+ comparison_abstract_nested_constructor (convSpec0 typing)
    (Σ.1, request.(nor_block).(ind_universes)) request.(nor_ind) marker
    (abstract_ind_instance request.(nor_block)) request.(nor_uniform)
    (firstn request.(nor_uniform) (to_extended_list (smash_context [] request.(nor_block).(ind_params))))
@@ -91,7 +91,7 @@ Corollary nested_checked_opening_capture (request : nested_opening_request Σ ow
  protected mask marker cd abstracted :
  nested_opening_capture Σ owner md request protected = Some mask ->
  In cd request.(nor_body).(ind_ctors) ->
- comparison_abstract_nested_constructor (cumulSpec0 typing)
+ comparison_abstract_nested_constructor (convSpec0 typing)
    (Σ.1, request.(nor_block).(ind_universes)) request.(nor_ind) marker
    (abstract_ind_instance request.(nor_block)) request.(nor_uniform)
    (firstn request.(nor_uniform) (to_extended_list (smash_context [] request.(nor_block).(ind_params))))

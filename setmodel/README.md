@@ -112,7 +112,7 @@ the environment side of the needed renaming transport (`rename_agree`,
 declarations, telescopes, `ctx_inst`, staged `arities_env`).
 `NestedInductiveRenamingCases.v` shows that renaming commutes with the case
 and projection constructions. `NestedInductiveRenamingTyping.v` proves the
-typing transport `typing_rename_inductives` (with the cumulSpec0 and
+typing transport `typing_rename_inductives` (with the convSpec0 and
 `wf_local` companions) under `rename_agree`, `f` injective, preserved uniform
 prefixes, `rename_rec_agree` and fresh target names; the guard side follows from
 the global-renaming laws of `GuardCheckerCorrect`
@@ -1455,7 +1455,7 @@ and `choice_safe_axiomsb` with reflection lemmas.
   `ModelBlocks.v`): the equality `h` proves, read through `eq_elim` (the
   schema's `Eq` has `eq_shape`, `quot_eq_shaped` in `ModelAxioms.v`), makes
   `f` constant on the classes, so the union is `f a` on the class of `a`.
-  The two quotient reductions hold (`cumul_quot_lift`, `cumul_quot_ind` in
+  The two quotient reductions hold (`conv_quot_lift`, `conv_quot_ind` in
   `model_sound`). The lift reduction relies on its premise that the stored
   codomain of the node `a` of `Quot.mk r a` is not propositional: the model
   reads annotations directly and would otherwise lose `a`.
@@ -1561,7 +1561,7 @@ From MetaRocq.SetModel Require Import
   NestedUniformInstantiationInvariants NestedTypedGenericFieldReadback
   NestedGenericPositivity NestedTypedGenericReflection NestedGenericExpansion NestedGenericNumbering.
 Print Assumptions typing_complete.
-Print Assumptions cumul_complete.
+Print Assumptions conv_complete.
 Print Assumptions nested_uniform_callback_invariants.
 Print Assumptions nested_typed_generic_field_reflect.
 Print Assumptions template_nested_typed_generic_argument_reflected.

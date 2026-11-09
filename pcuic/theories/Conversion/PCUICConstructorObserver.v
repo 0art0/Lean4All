@@ -1257,7 +1257,7 @@ Lemma constant_observer_branch_type
   typing Σ (Γ ,,, oldtype.1) oldtype.2 (tSort ps) ->
   typing Σ Γ X (tSort sx) ->
   typing Σ (Γ ,,, newtype.1) newtype.2 (tSort sx) ×
-  cumulSpec0 typing Σ (Γ ,,, newtype.1) Conv newtype.2
+  convSpec0 typing Σ (Γ ,,, newtype.1)  newtype.2
     (lift0 #|br.(bcontext)| X) (tSort sx).
 Proof.
   intros predctx oldtype q newtype declared selected side alpha wfBranch sorted typedX.
@@ -1348,7 +1348,7 @@ Proof.
       destruct (constant_observer_branch_type declared selected side alpha
         wfBranch sortedOld typedX) as [sortedNew convertedType].
       split; [|exact sortedNew].
-      eapply type_Conv; [|exact sortedNew|now apply cumul_Sym].
+      eapply type_Conv; [|exact sortedNew|now apply conv_Sym].
       unfold constant_observer_branch; cbn.
       pose proof (All2_length alpha) as lengths.
       rw cstr_branch_context_length in lengths.
@@ -1575,7 +1575,7 @@ Proof.
             (case_branch_type ind md id p br (case_motive predctx p) k cd).2 (tSort sx)).
         split; [exact wfBranch|]. rw branchResult.
         split; [|exact sorted].
-        eapply type_Conv; [|exact sorted|now apply cumul_Sym].
+        eapply type_Conv; [|exact sorted|now apply conv_Sym].
         exact (typedBodies k cd selected). }
 
     constructor.
@@ -2060,7 +2060,7 @@ Lemma indexed_field_value_motive_application
   is_allowed_ind_elimination id.(ind_kelim) (Sort.super sf) ->
   typing Σ Γ fallback (tSort sf) -> wf_local Σ (Γ ,,, Θ) ->
   ctx_inst (typing Σ) (Γ ,,, Θ) (indices ++ [c]) (List.rev Π) ->
-  cumulSpec0 typing Σ (Γ ,,, Θ) Conv
+  convSpec0 typing Σ (Γ ,,, Θ)
     (mkApps (lift0 #|Θ| (case_motive Π p))
       (app_spine (lift_context #|Θ| 0 Π) (Sort.super sf) (tSort sf) (indices ++ [c])))
     (indexed_field_type_observer ind md id ctor field d u indices c (lift0 #|Θ| fallback))
@@ -2358,7 +2358,7 @@ Lemma indexed_field_type_observer_reduction (injective : DeepTypeCtorInjStatemen
   is_allowed_ind_elimination id.(ind_kelim) (Sort.super d.(decl_sort)@[u]) ->
   typing Σ Γ (tConstruct ind ctor u args) (tInd ind u indices) ->
   typing Σ Γ fallback (tSort d.(decl_sort)@[u]) ->
-  cumulSpec0 typing Σ Γ Conv
+  convSpec0 typing Σ Γ
     (indexed_field_type_observer ind md id ctor field d u indices
       (tConstruct ind ctor u args) fallback)
     (subst0 (List.rev args) (lift0 (S field) (d.(decl_type)@[u])))
@@ -2389,7 +2389,7 @@ Proof.
   assert (noParametersCount : md.(ind_npars) = 0).
   { rw -(onNpars (on_declared_inductive (proj1 declared)).1) noParameters.
     reflexivity. }
-  change (cumulSpec0 typing Σ Γ Conv
+  change (convSpec0 typing Σ Γ
     (indexed_field_type_observer ind md id ctor field d u indices
       (tConstruct ind ctor u args) fallback)
     (iota_red md.(ind_npars) p args br) (tSort sf)) in reduced.
@@ -2412,7 +2412,7 @@ Lemma indexed_field_type_observer_other_reduction (injective : DeepTypeCtorInjSt
   is_allowed_ind_elimination id.(ind_kelim) (Sort.super d.(decl_sort)@[u]) ->
   typing Σ Γ (tConstruct ind k u args) (tInd ind u indices) ->
   typing Σ Γ fallback (tSort d.(decl_sort)@[u]) ->
-  cumulSpec0 typing Σ Γ Conv
+  convSpec0 typing Σ Γ
     (indexed_field_type_observer ind md id ctor field d u indices
       (tConstruct ind k u args) fallback) fallback (tSort d.(decl_sort)@[u]).
 Proof.
@@ -2488,8 +2488,8 @@ Proof.
     exact atFieldGlobal. }
   pose proof (type_Rel Σ (Γ ,,, cd.(cstr_args)@[u]) field (subst_instance u d)
     wfBranch atField) as typedField.
-  destruct (cumul_typing wfΣ _ _ _ _ _ reduced) as [sortedMotive sortedFieldType].
-  eapply type_Conv; [exact typedField|exact sortedMotive|now apply cumul_Sym].
+  destruct (conv_typing wfΣ _  _ _ _ reduced) as [sortedMotive sortedFieldType].
+  eapply type_Conv; [exact typedField|exact sortedMotive|now apply conv_Sym].
 Qed.
 
 Theorem indexed_field_value_other_branch (injective : DeepTypeCtorInjStatement Σ) (hNorm : DeepNormalizationIn Σ)
@@ -2524,8 +2524,8 @@ Proof.
   pose proof (indexed_field_type_observer_other_reduction injective hNorm declared selected
     atConstructor different relevant consistent noParameters indexAssumptions fields finite noEta
     allowed typedConstructor liftedFallback) as reduced.
-  destruct (cumul_typing wfΣ _ _ _ _ _ reduced) as [sortedMotive sortedFallback].
-  eapply type_Conv; [exact liftedValue|exact sortedMotive|now apply cumul_Sym].
+  destruct (conv_typing wfΣ _  _ _ _ reduced) as [sortedMotive sortedFallback].
+  eapply type_Conv; [exact liftedValue|exact sortedMotive|now apply conv_Sym].
 Qed.
 
 (** The generated dependent match returns the selected field, using a
@@ -2640,7 +2640,7 @@ Proof.
           declaredCtor atField consistent noParameters indexAssumptions fieldAssumptions finite noEta
           allowedType typedFallback wfBranch walk) as converted.
         rw subst_instance_length in converted.
-        pose proof (cumul_typing wfΣ _ _ _ _ _ converted).1 as sorted.
+        pose proof (conv_typing wfΣ _  _ _ _ converted).1 as sorted.
         set (n := #|cd.(cstr_args)|).
         assert (branchResult : (case_branch_type ind md id p br (case_motive predctx p) k cd).2 =
           mkApps (lift0 n (case_motive predctx p))
@@ -2661,7 +2661,7 @@ Proof.
             (case_branch_type ind md id p br (case_motive predctx p) k cd).2 (tSort sf)).
         split; [exact wfBranch|]. rw branchResult.
         split; [|exact sorted].
-        eapply type_Conv; [|exact sorted|now apply cumul_Sym].
+        eapply type_Conv; [|exact sorted|now apply conv_Sym].
         unfold br, bodies, unindexed_field_value_body; cbn -[lift].
         destruct (Nat.eqb_spec k ctor) as [same|different].
         + subst k. assert (cd = sourceDecl).
@@ -2683,8 +2683,8 @@ Proof.
     noParameters indexAssumptions fieldAssumptions finite noEta allowedType typedFallback wfΓ walk)
     as converted.
   rw !lift0_id lift0_context in converted.
-  pose proof (cumul_typing wfΣ _ _ _ _ _ converted).1 as sorted.
-  eapply type_Conv; [|exact (cumul_typing wfΣ _ _ _ _ _ converted).2|exact converted].
+  pose proof (conv_typing wfΣ _  _ _ _ converted).1 as sorted.
+  eapply type_Conv; [|exact (conv_typing wfΣ _  _ _ _ converted).2|exact converted].
   exact (type_Case Σ Γ ci p c (unindexed_observer_branches_from_bodies ind md id bodies) indices sf md id
     declared motive typedC side branches sorted).
 Qed.
@@ -2773,13 +2773,13 @@ Theorem indexed_constructor_field_values_convert (injective : DeepTypeCtorInjSta
   is_allowed_ind_elimination id.(ind_kelim) (Sort.super d.(decl_sort)@[u]) ->
   nth_error (List.rev args) field = Some value ->
   nth_error (List.rev args') field = Some value' ->
-  cumulSpec0 typing Σ Γ Conv
+  convSpec0 typing Σ Γ
     (tConstruct ind ctor u args) (tConstruct ind ctor u' args') U ->
-  ∑ T, cumulSpec0 typing Σ Γ Conv value value' T.
+  ∑ T, convSpec0 typing Σ Γ  value value' T.
 Proof.
   intros declared selected relevant noParameters indexAssumptions fields finite noEta
     allowedValue allowedType atValue atValue' converted.
-  pose proof (cumul_typing wfΣ _ _ _ _ _ converted).1 as typedConstructor.
+  pose proof (conv_typing wfΣ _  _ _ _ converted).1 as typedConstructor.
   destruct (constructor_at_indexed_family declared typedConstructor noParameters)
     as [consistent atInductive].
   destruct (constructor_observer_field_typing declared selected consistent noParameters
@@ -2796,7 +2796,7 @@ Proof.
     (unindexed_field_value_body ctor field value ctor cd)).
   assert (atBranch : nth_error brs ctor = Some br).
   { unfold brs, br, unindexed_observer_branches_from_bodies. now rw nth_error_mapi (proj2 declared). }
-  assert (matches : cumulSpec0 typing Σ Γ Conv
+  assert (matches : convSpec0 typing Σ Γ
     (tCase ci p (tConstruct ind ctor u args) brs)
     (tCase ci p (tConstruct ind ctor u' args') brs)
     (indexed_field_type_observer ind md id ctor field d u (cstr_node_indices ind md cd u args)
@@ -2805,7 +2805,7 @@ Proof.
       wfΣ observed).
     intros A atA. exact (PCUICNormalSound.conversion_retype wfΣ converted atA). }
   destruct (constructor_case_branch_data observed) as (br0 & atBranch0 & arity).
-  destruct (constructor_case_branch_data (cumul_typing wfΣ _ _ _ _ _ matches).2)
+  destruct (constructor_case_branch_data (conv_typing wfΣ _  _ _ _ matches).2)
     as (br1 & atBranch1 & arity').
   change (nth_error brs ctor = Some br0) in atBranch0.
   change (nth_error brs ctor = Some br1) in atBranch1.
@@ -2815,7 +2815,7 @@ Proof.
     (proj1 declared) relevant atBranch atBranch arity arity' observed converted) as results.
   assert (noParametersCount : md.(ind_npars) = 0).
   { rw -(onNpars (on_declared_inductive (proj1 declared)).1) noParameters. reflexivity. }
-  change (cumulSpec0 typing Σ Γ Conv (iota_red md.(ind_npars) p args br)
+  change (convSpec0 typing Σ Γ  (iota_red md.(ind_npars) p args br)
     (iota_red md.(ind_npars) p args' br)
     (indexed_field_type_observer ind md id ctor field d u (cstr_node_indices ind md cd u args)
       (tConstruct ind ctor u args) fallback)) in results.
@@ -2852,12 +2852,12 @@ Theorem indexed_constructor_arguments_convert (injective : DeepTypeCtorInjStatem
   (forall field d, nth_error cd.(cstr_args) field = Some d ->
     is_allowed_ind_elimination id.(ind_kelim) d.(decl_sort)@[u] ×
     is_allowed_ind_elimination id.(ind_kelim) (Sort.super d.(decl_sort)@[u])) ->
-  cumulSpec0 typing Σ Γ Conv
+  convSpec0 typing Σ Γ
     (tConstruct ind ctor u args) (tConstruct ind ctor u' args') U ->
-  All2 (fun a b => ∑ T, cumulSpec0 typing Σ Γ Conv a b T) args args'.
+  All2 (fun a b => ∑ T, convSpec0 typing Σ Γ  a b T) args args'.
 Proof.
   intros declared relevant noParameters indexAssumptions fields finite noEta allowed converted.
-  destruct (cumul_typing wfΣ _ _ _ _ _ converted) as [typed typed'].
+  destruct (conv_typing wfΣ _  _ _ _ converted) as [typed typed'].
   pose proof (fields ctor cd (proj2 declared)) as assumptions.
   pose proof (constructor_observer_spine_length declared noParameters assumptions typed) as count.
   pose proof (constructor_observer_spine_length declared noParameters assumptions typed') as count'.
@@ -2888,16 +2888,16 @@ Theorem indexed_constructor_field_types_convert (injective : DeepTypeCtorInjStat
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
   is_allowed_ind_elimination id.(ind_kelim) (Sort.super d.(decl_sort)@[u]) ->
   typing Σ Γ fallback (tSort d.(decl_sort)@[u]) ->
-  cumulSpec0 typing Σ Γ Conv
+  convSpec0 typing Σ Γ
     (tConstruct ind ctor u args) (tConstruct ind ctor u' args') U ->
-  cumulSpec0 typing Σ Γ Conv
+  convSpec0 typing Σ Γ
     (subst0 (List.rev args) (lift0 (S field) (d.(decl_type)@[u])))
     (subst0 (List.rev args') (lift0 (S field) (d.(decl_type)@[u])))
     (tSort d.(decl_sort)@[u]).
 Proof.
   intros declared selected relevant noParameters indicesAssumptions fields finite noEta
     allowed typedFallback converted.
-  pose proof (cumul_typing wfΣ _ _ _ _ _ converted).1 as typedConstructor.
+  pose proof (conv_typing wfΣ _  _ _ _ converted).1 as typedConstructor.
   destruct (constructor_at_indexed_family declared typedConstructor
     noParameters) as [consistent atInductive].
   pose proof (indexed_field_type_observer_typing declared selected consistent
@@ -2916,14 +2916,14 @@ Proof.
       (option_map (fun cd => mk_branch (cstr_branch_context ind md cd)
         (unindexed_field_type_body ctor field d u fallback ctor cd)))
       (proj2 declared)). }
-  assert (matches : cumulSpec0 typing Σ Γ Conv
+  assert (matches : convSpec0 typing Σ Γ
     (tCase ci p (tConstruct ind ctor u args) brs)
     (tCase ci p (tConstruct ind ctor u' args') brs) (tSort sf)).
   { apply (PCUICComputationalNormalSound.ComputationalSoundness.case_scrutinee_comparison_sound
       wfΣ observed).
     intros A atA. exact (PCUICNormalSound.conversion_retype wfΣ converted atA). }
   destruct (constructor_case_branch_data observed) as (br0 & atBranch0 & arity).
-  destruct (constructor_case_branch_data (cumul_typing wfΣ _ _ _ _ _ matches).2)
+  destruct (constructor_case_branch_data (conv_typing wfΣ _  _ _ _ matches).2)
     as (br1 & atBranch1 & arity').
   assert (br0 = br) by congruence. subst br0.
   assert (br1 = br) by congruence. subst br1.
@@ -2933,7 +2933,7 @@ Proof.
   assert (noParametersCount : md.(ind_npars) = 0).
   { rw -(onNpars (on_declared_inductive (proj1 declared)).1) noParameters.
     reflexivity. }
-  change (cumulSpec0 typing Σ Γ Conv
+  change (convSpec0 typing Σ Γ
     (iota_red md.(ind_npars) p args br)
     (iota_red md.(ind_npars) p args' br) (tSort sf)) in results.
   rw noParametersCount in results.
@@ -2949,24 +2949,24 @@ Theorem constructor_case_fields_convert (injective : DeepTypeCtorInjStatement Σ
     {Γ ci p k u u' args args' brs br oldT md id U m n field field'} :
   declared_inductive Σ ci.(ci_ind) md id -> id.(ind_relevance) = Relevant ->
   typing Σ Γ (tCase ci p (tConstruct ci.(ci_ind) k u args) brs) oldT ->
-  cumulSpec0 typing Σ Γ Conv
+  convSpec0 typing Σ Γ
     (tConstruct ci.(ci_ind) k u args) (tConstruct ci.(ci_ind) k u' args') U ->
   nth_error brs k = Some br ->
   nth_error (to_extended_list br.(bcontext)) m = Some (tRel n) ->
   br.(bbody) = tRel n ->
   nth_error (List.skipn ci.(ci_npar) args) m = Some field ->
   nth_error (List.skipn ci.(ci_npar) args') m = Some field' ->
-  cumulSpec0 typing Σ Γ Conv field field' oldT.
+  convSpec0 typing Σ Γ  field field' oldT.
 Proof.
   intros declared relevant typed converted selected variable body fieldAt fieldAt'.
-  assert (matches : cumulSpec0 typing Σ Γ Conv
+  assert (matches : convSpec0 typing Σ Γ
     (tCase ci p (tConstruct ci.(ci_ind) k u args) brs)
     (tCase ci p (tConstruct ci.(ci_ind) k u' args') brs) oldT).
   { apply (PCUICComputationalNormalSound.ComputationalSoundness.case_scrutinee_comparison_sound
       wfΣ typed).
     intros A atA. exact (PCUICNormalSound.conversion_retype wfΣ converted atA). }
   destruct (constructor_case_branch_data typed) as (br0 & selected0 & arity).
-  destruct (constructor_case_branch_data (cumul_typing wfΣ _ _ _ _ _ matches).2)
+  destruct (constructor_case_branch_data (conv_typing wfΣ _  _ _ _ matches).2)
     as (br1 & selected1 & arity').
   assert (br0 = br) by congruence. subst br0.
   assert (br1 = br) by congruence. subst br1.
@@ -2986,7 +2986,7 @@ Lemma constructor_observer_reduction (injective : DeepTypeCtorInjStatement Σ) (
   typing Σ Γ (tCase ci p (tConstruct ci.(ci_ind) k u args) brs) oldT ->
   is_allowed_ind_elimination id.(ind_kelim) sx ->
   typing Σ Γ X (tSort sx) -> (forall i, typing Σ Γ (values i) X) ->
-  cumulSpec0 typing Σ Γ Conv
+  convSpec0 typing Σ Γ
     (tCase ci' q (tConstruct ci.(ci_ind) k u args) (constant_observer_branches brs values))
     (values k) X.
 Proof.
@@ -3009,19 +3009,19 @@ Theorem constructor_observer_values_convert (injective : DeepTypeCtorInjStatemen
   typing Σ Γ (tCase ci p (tConstruct ci.(ci_ind) k u args) brs) oldT ->
   is_allowed_ind_elimination id.(ind_kelim) sx ->
   typing Σ Γ X (tSort sx) -> (forall i, typing Σ Γ (values i) X) ->
-  cumulSpec0 typing Σ Γ Conv
+  convSpec0 typing Σ Γ
     (tConstruct ci.(ci_ind) k u args) (tConstruct ci.(ci_ind) k' u' args') U ->
-  cumulSpec0 typing Σ Γ Conv (values k) (values k') X.
+  convSpec0 typing Σ Γ  (values k) (values k') X.
 Proof.
   intros declared relevant typed allowed typedX typedValues converted.
-  assert (oldMatches : cumulSpec0 typing Σ Γ Conv
+  assert (oldMatches : convSpec0 typing Σ Γ
     (tCase ci p (tConstruct ci.(ci_ind) k u args) brs)
     (tCase ci p (tConstruct ci.(ci_ind) k' u' args') brs) oldT).
   { apply (PCUICComputationalNormalSound.ComputationalSoundness.case_scrutinee_comparison_sound
       wfΣ typed).
     intros A atA. exact (PCUICNormalSound.conversion_retype wfΣ converted atA). }
   destruct (constructor_case_branch_data typed) as (br & selected & arity).
-  destruct (constructor_case_branch_data (cumul_typing wfΣ _ _ _ _ _ oldMatches).2)
+  destruct (constructor_case_branch_data (conv_typing wfΣ _  _ _ _ oldMatches).2)
     as (br' & selected' & arity').
   set (predctx := case_predicate_context ci.(ci_ind) md id p).
   set (q := constant_observer_predicate predctx p X sx).
@@ -3047,7 +3047,7 @@ Theorem constructor_tags_equal_from_case (injective : DeepTypeCtorInjStatement �
   declared_inductive Σ ci.(ci_ind) md id -> id.(ind_relevance) = Relevant ->
   typing Σ Γ (tCase ci p (tConstruct ci.(ci_ind) k u args) brs) oldT ->
   is_allowed_ind_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
-  cumulSpec0 typing Σ Γ Conv
+  convSpec0 typing Σ Γ
     (tConstruct ci.(ci_ind) k u args) (tConstruct ci.(ci_ind) k' u' args') U ->
   k = k'.
 Proof.
@@ -3061,8 +3061,8 @@ Proof.
   assert (differentTag : Nat.eqb k' k = false) by (apply Nat.eqb_neq; lia).
   rw Nat.eqb_refl differentTag in results.
   cbn [observer_tag_payload] in results.
-  destruct (cumul_typing wfΣ _ _ _ _ _ results) as [sorted sorted'].
-  pose proof (injective Γ Conv _ _ observer_tag_sort observer_tag_sort observer_tag_sort
+  destruct (conv_typing wfΣ _  _ _ _ results) as [sorted sorted'].
+  pose proof (injective Γ  _ _ observer_tag_sort observer_tag_sort observer_tag_sort
     (dn_whnf_sort Σ Γ Sort.type0)
     (dn_whnf_prod Σ Γ observer_tag_name observer_tag_sort observer_tag_sort (tSort Sort.type0) (tSort Sort.type0))
     sorted sorted' results) as agreement.
@@ -3074,7 +3074,7 @@ Theorem constructor_neutral_distinct_from_case (injective : DeepTypeCtorInjState
   declared_inductive Σ ci.(ci_ind) md id -> id.(ind_relevance) = Relevant ->
   typing Σ Γ (tCase ci p (tConstruct ci.(ci_ind) k u args) brs) oldT ->
   is_allowed_ind_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
-  cumulSpec0 typing Σ Γ Conv (tConstruct ci.(ci_ind) k u args) neutral U ->
+  convSpec0 typing Σ Γ  (tConstruct ci.(ci_ind) k u args) neutral U ->
   whne Σ Γ neutral -> False.
 Proof.
   intros declared relevant typed allowed converted neutralHead.
@@ -3091,22 +3091,22 @@ Proof.
     typedResult (fun _ => typedValue)) as observed.
   pose proof (constructor_observer_reduction injective hNorm values declared relevant
     typed allowed typedResult (fun _ => typedValue)) as reduced.
-  assert (matches : cumulSpec0 typing Σ Γ Conv
+  assert (matches : convSpec0 typing Σ Γ
     (tCase ci' q (tConstruct ci.(ci_ind) k u args) (constant_observer_branches brs values))
     (tCase ci' q neutral (constant_observer_branches brs values)) (tSort observer_tag_sort)).
   { apply (PCUICComputationalNormalSound.ComputationalSoundness.case_scrutinee_comparison_sound
       wfΣ observed).
     intros A atA. exact (PCUICNormalSound.conversion_retype wfΣ converted atA). }
-  assert (results : cumulSpec0 typing Σ Γ Conv (tSort Sort.type0)
+  assert (results : convSpec0 typing Σ Γ  (tSort Sort.type0)
     (tCase ci' q neutral (constant_observer_branches brs values)) (tSort observer_tag_sort)).
-  { eapply cumul_Trans;
-      [exact (typing_closed_context typed)|now apply cumul_Sym|exact matches]. }
+  { eapply conv_Trans;
+      [exact (typing_closed_context typed)|now apply conv_Sym|exact matches]. }
   assert (stuck : whne Σ Γ (tCase ci' q neutral (constant_observer_branches brs values))).
   { eapply dn_whne_case;
-      [exact declared|exact relevant|exact (cumul_typing wfΣ _ _ _ _ _ converted).2
+      [exact declared|exact relevant|exact (conv_typing wfΣ _  _ _ _ converted).2
       |exact neutralHead]. }
-  destruct (cumul_typing wfΣ _ _ _ _ _ results) as [sorted sorted'].
-  pose proof (injective Γ Conv _ _ observer_tag_sort observer_tag_sort observer_tag_sort
+  destruct (conv_typing wfΣ _  _ _ _ results) as [sorted sorted'].
+  pose proof (injective Γ  _ _ observer_tag_sort observer_tag_sort observer_tag_sort
     (dn_whnf_sort Σ Γ Sort.type0) (dn_whnf_ne Σ Γ _ stuck) sorted sorted' results) as agreement.
   dependent destruction agreement. now eapply deep_whne_not_sort.
 Qed.
@@ -3117,13 +3117,13 @@ Theorem constructor_parameters_convert (injective : DeepTypeCtorInjStatement Σ)
     {Γ ind ctor ctor' md id cd cd' u u' args args' U} :
   declared_constructor Σ (ind, ctor) md id cd ->
   declared_constructor Σ (ind, ctor') md id cd' ->
-  cumulSpec0 typing Σ Γ Conv
+  convSpec0 typing Σ Γ
     (tConstruct ind ctor u args) (tConstruct ind ctor' u' args') U ->
-  All2 (fun a b => ∑ T, cumulSpec0 typing Σ Γ Conv a b T)
+  All2 (fun a b => ∑ T, convSpec0 typing Σ Γ  a b T)
     (firstn md.(ind_npars) args) (firstn md.(ind_npars) args').
 Proof.
   intros declared declared' converted.
-  destruct (cumul_typing wfΣ _ _ _ _ _ converted) as [typed typed'].
+  destruct (conv_typing wfΣ _  _ _ _ converted) as [typed typed'].
   destruct (constructor_at_parameterized_family declared typed) as [consistent [count principal]].
   destruct (constructor_at_parameterized_family declared' typed') as [consistent' [count' principal']].
   destruct (annotated_typing_boundary principal) as [s sorted].
@@ -3131,7 +3131,7 @@ Proof.
   pose proof (converted_core_types_agree wfΣ injective hNorm converted principal principal' sorted sorted'
     (dn_whnf_ind Σ Γ ind u _) (dn_whnf_ind Σ Γ ind u' _) eq_refl eq_refl eq_refl) as agreement.
   dependent destruction agreement.
-  - pose proof (cumul_ctx_inst_All2 c2) as arguments.
+  - pose proof (conv_ctx_inst_All2 c2) as arguments.
     pose proof (All2_firstn _ _ _ _ _ md.(ind_npars) arguments) as parameters.
     now rw (firstn_app_left _ _ _ (eq_sym count))
       (firstn_app_left _ _ _ (eq_sym count')) in parameters.
@@ -3157,12 +3157,12 @@ Theorem constructor_parameter_only_arguments_convert (injective : DeepTypeCtorIn
     {Γ ind ctor ctor' md id cd cd' u u' args args' U} :
   declared_constructor Σ (ind, ctor) md id cd -> cd.(cstr_args) = [] ->
   declared_constructor Σ (ind, ctor') md id cd' -> cd'.(cstr_args) = [] ->
-  cumulSpec0 typing Σ Γ Conv
+  convSpec0 typing Σ Γ
     (tConstruct ind ctor u args) (tConstruct ind ctor' u' args') U ->
-  All2 (fun a b => ∑ T, cumulSpec0 typing Σ Γ Conv a b T) args args'.
+  All2 (fun a b => ∑ T, convSpec0 typing Σ Γ  a b T) args args'.
 Proof.
   intros declared noFields declared' noFields' converted.
-  destruct (cumul_typing wfΣ _ _ _ _ _ converted) as [typed typed'].
+  destruct (conv_typing wfΣ _  _ _ _ converted) as [typed typed'].
   pose proof (constructor_parameters_convert injective hNorm declared declared' converted) as parameters.
   now rw (constructor_parameter_only_spine declared noFields typed)
     (constructor_parameter_only_spine declared' noFields' typed') in parameters.
@@ -3175,11 +3175,11 @@ Theorem parameterized_constructor_tags_equal_with_lets (injective : DeepTypeCtor
   declared_constructor Σ (ind, k) md id cd -> id.(ind_relevance) = Relevant ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
   is_allowed_ind_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
-  cumulSpec0 typing Σ Γ Conv (tConstruct ind k u args) (tConstruct ind k' u' args') U ->
+  convSpec0 typing Σ Γ  (tConstruct ind k u args) (tConstruct ind k' u' args') U ->
   k = k'.
 Proof.
   intros declared relevant finite noEta allowed converted.
-  pose proof (cumul_typing wfΣ _ _ _ _ _ converted).1 as typed.
+  pose proof (conv_typing wfΣ _  _ _ _ converted).1 as typed.
   destruct (constructor_at_parameterized_family declared typed)
     as [consistent [parameterCount typedAtFamily]].
   pose proof (typing_wf_local typed) as wfΓ.
@@ -3202,11 +3202,11 @@ Theorem parameterized_constructor_tags_equal (injective : DeepTypeCtorInjStateme
     assumption_context branchDecl.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
   is_allowed_ind_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
-  cumulSpec0 typing Σ Γ Conv (tConstruct ind k u args) (tConstruct ind k' u' args') U ->
+  convSpec0 typing Σ Γ  (tConstruct ind k u args) (tConstruct ind k' u' args') U ->
   k = k'.
 Proof.
   intros declared relevant indexAssumptions fields finite noEta allowed converted.
-  pose proof (cumul_typing wfΣ _ _ _ _ _ converted).1 as typed.
+  pose proof (conv_typing wfΣ _  _ _ _ converted).1 as typed.
   destruct (constructor_at_parameterized_family declared typed)
     as [consistent [parameterCount typedAtFamily]].
   pose proof (typing_wf_local typed) as wfΓ.
@@ -3226,11 +3226,11 @@ Theorem parameterized_constructor_neutral_distinct_with_lets (injective : DeepTy
   declared_constructor Σ (ind, k) md id cd -> id.(ind_relevance) = Relevant ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
   is_allowed_ind_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
-  cumulSpec0 typing Σ Γ Conv (tConstruct ind k u args) neutral U ->
+  convSpec0 typing Σ Γ  (tConstruct ind k u args) neutral U ->
   whne Σ Γ neutral -> False.
 Proof.
   intros declared relevant finite noEta allowed converted stuck.
-  pose proof (cumul_typing wfΣ _ _ _ _ _ converted).1 as typed.
+  pose proof (conv_typing wfΣ _  _ _ _ converted).1 as typed.
   destruct (constructor_at_parameterized_family declared typed)
     as [consistent [parameterCount typedAtFamily]].
   pose proof (typing_wf_local typed) as wfΓ.
@@ -3253,11 +3253,11 @@ Theorem parameterized_constructor_neutral_distinct (injective : DeepTypeCtorInjS
     assumption_context branchDecl.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
   is_allowed_ind_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
-  cumulSpec0 typing Σ Γ Conv (tConstruct ind k u args) neutral U ->
+  convSpec0 typing Σ Γ  (tConstruct ind k u args) neutral U ->
   whne Σ Γ neutral -> False.
 Proof.
   intros declared relevant indexAssumptions fields finite noEta allowed converted stuck.
-  pose proof (cumul_typing wfΣ _ _ _ _ _ converted).1 as typed.
+  pose proof (conv_typing wfΣ _  _ _ _ converted).1 as typed.
   destruct (constructor_at_parameterized_family declared typed)
     as [consistent [parameterCount typedAtFamily]].
   pose proof (typing_wf_local typed) as wfΓ.
@@ -3282,7 +3282,7 @@ Theorem indexed_constructor_tags_equal (injective : DeepTypeCtorInjStatement Σ)
     assumption_context branchDecl.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
   is_allowed_ind_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
-  cumulSpec0 typing Σ Γ Conv (tConstruct ind k u args) (tConstruct ind k' u' args') U ->
+  convSpec0 typing Σ Γ  (tConstruct ind k u args) (tConstruct ind k' u' args') U ->
   k = k'.
 Proof.
   intros declared relevant noParameters indices fields finite noEta allowed converted.
@@ -3298,7 +3298,7 @@ Theorem indexed_constructor_neutral_distinct (injective : DeepTypeCtorInjStateme
     assumption_context branchDecl.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
   is_allowed_ind_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
-  cumulSpec0 typing Σ Γ Conv (tConstruct ind k u args) neutral U ->
+  convSpec0 typing Σ Γ  (tConstruct ind k u args) neutral U ->
   whne Σ Γ neutral -> False.
 Proof.
   intros declared relevant noParameters indices fields finite noEta allowed converted stuck.

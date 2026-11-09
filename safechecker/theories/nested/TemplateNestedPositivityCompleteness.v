@@ -747,7 +747,7 @@ Lemma nested_typed_declarative_exhaustive_open_post
    All(fun t=>Box(no_ind_occ marker.(inductive_mind) t)) args ->
    All(fun cd=>Box(no_ind_occ marker.(inductive_mind)(nested_constructor_source name container body cd))) body.(ind_ctors) ->
    All(fun cd=>∑ abstracted,
-    comparison_abstract_nested_constructor (cumulSpec0 typing) (Σ.1,container.(ind_universes)) (mkInd name 0) marker (abstract_ind_instance container) nrec
+    comparison_abstract_nested_constructor (convSpec0 typing) (Σ.1,container.(ind_universes)) (mkInd name 0) marker (abstract_ind_instance container) nrec
      (firstn nrec(to_extended_list(smash_context [] container.(ind_params))))
      (smash_context [] container.(ind_params)) (nested_constructor_source name container body cd) abstracted *
     Pc ((marker,u)::heads) (Γ ,,, nested_open_context u container nrec args) marker u
@@ -758,7 +758,7 @@ Lemma nested_typed_declarative_exhaustive_open_post
    nested_template_freshb declarations kn selected heads(map trans args)
     (map(fun cd=>trans(nested_constructor_source name container body cd)) body.(ind_ctors)) ->
    forall cd, In cd body.(ind_ctors) -> forall abstracted,
-    comparison_abstract_nested_constructor (cumulSpec0 typing) (Σ.1,container.(ind_universes)) (mkInd name 0) (mkInd selected 0) (abstract_ind_instance container) nrec
+    comparison_abstract_nested_constructor (convSpec0 typing) (Σ.1,container.(ind_universes)) (mkInd name 0) (mkInd selected 0) (abstract_ind_instance container) nrec
      (firstn nrec(to_extended_list(smash_context [] container.(ind_params))))
      (smash_context [] container.(ind_params)) (nested_constructor_source name container body cd) abstracted ->
     Pc ((mkInd selected 0,u)::heads) (Γ ,,, nested_open_context u container nrec args) (mkInd selected 0) u
@@ -856,16 +856,16 @@ Definition nested_typed_exhaustive_acceptance_post q : nested_template_response 
  match q as q return nested_template_response q->Prop with
  | nt_argument heads bound rec depth raw=>fun result=>forall Γ t,#|Γ|=depth->rec=nested_rec_flags Σ Γ->trans t=raw->
    All(fun h=>lookup_env Σ h.1.(inductive_mind)=None)heads->
-   nested_reduction_metadata Σ.1 t->forall p:comparison_positive_argument (cumulSpec0 typing) Σ kn md heads Γ t,nested_cargument_fixfree (cumulSpec0 typing) Σ kn md declarations bound p->result=true
+   nested_reduction_metadata Σ.1 t->forall p:comparison_positive_argument (convSpec0 typing) Σ kn md heads Γ t,nested_cargument_fixfree (convSpec0 typing) Σ kn md declarations bound p->result=true
  | nt_constructor heads bound rec depth head u true raw=>fun result=>forall Γ t,#|Γ|=depth->rec=nested_rec_flags Σ Γ->trans t=raw->
    All(fun h=>lookup_env Σ h.1.(inductive_mind)=None)heads->
-   nested_reduction_metadata Σ.1 t->forall p:comparison_positive_container (cumulSpec0 typing) Σ kn md heads Γ head u t,nested_ccontainer_fixfree (cumulSpec0 typing) Σ kn md declarations bound p->result=true
+   nested_reduction_metadata Σ.1 t->forall p:comparison_positive_container (convSpec0 typing) Σ kn md heads Γ head u t,nested_ccontainer_fixfree (convSpec0 typing) Σ kn md declarations bound p->result=true
  | nt_fresh candidate heads args sources=>fun selected=>nested_template_freshb declarations kn selected heads args sources=true
  | _=>fun _=>True end.
 Let post:=nested_typed_exhaustive_acceptance_post.
 Lemma nested_typed_executed_argument_call heads bound Γ t
  (missing:All(fun h=>lookup_env Σ h.1.(inductive_mind)=None)heads)
- (valid:nested_reduction_metadata Σ.1 t)(positive:comparison_positive_argument (cumulSpec0 typing) Σ kn md heads Γ t)(free:nested_cargument_fixfree (cumulSpec0 typing) Σ kn md declarations bound positive):
+ (valid:nested_reduction_metadata Σ.1 t)(positive:comparison_positive_argument (convSpec0 typing) Σ kn md heads Γ t)(free:nested_cargument_fixfree (convSpec0 typing) Σ kn md declarations bound positive):
  nested_orec_post post(nested_template_call(nt_argument heads bound (nested_rec_flags Σ Γ) #|Γ|(trans t))o_ret)(fun result=>result=true).
 Proof.
  cbn[nested_template_call nested_orec_post]. split;[exact I|]. intros value checked.
@@ -873,7 +873,7 @@ Proof.
 Qed.
 Lemma nested_typed_executed_container_call heads bound Γ head u t
  (missing:All(fun h=>lookup_env Σ h.1.(inductive_mind)=None)heads)
- (valid:nested_reduction_metadata Σ.1 t)(positive:comparison_positive_container (cumulSpec0 typing) Σ kn md heads Γ head u t)(free:nested_ccontainer_fixfree (cumulSpec0 typing) Σ kn md declarations bound positive):
+ (valid:nested_reduction_metadata Σ.1 t)(positive:comparison_positive_container (convSpec0 typing) Σ kn md heads Γ head u t)(free:nested_ccontainer_fixfree (convSpec0 typing) Σ kn md declarations bound positive):
  nested_orec_post post(nested_template_call(nt_constructor heads bound (nested_rec_flags Σ Γ) #|Γ| head u true(trans t))o_ret)(fun result=>result=true).
 Proof.
  cbn[nested_template_call nested_orec_post]. split;[exact I|]. intros value checked.
@@ -897,7 +897,7 @@ Proof.
  - assert(interpret:forall(incoming_heads:list nesting_head)Γ t,
      incoming_heads=heads->#|Γ|=depth->rec=nested_rec_flags Σ Γ->trans t=raw->
      All(fun h=>lookup_env Σ h.1.(inductive_mind)=None)incoming_heads->
-     nested_reduction_metadata Σ.1 t->forall positive:comparison_positive_argument (cumulSpec0 typing) Σ kn md incoming_heads Γ t,nested_cargument_fixfree (cumulSpec0 typing) Σ kn md declarations bound positive->
+     nested_reduction_metadata Σ.1 t->forall positive:comparison_positive_argument (convSpec0 typing) Σ kn md incoming_heads Γ t,nested_cargument_fixfree (convSpec0 typing) Σ kn md declarations bound positive->
      nested_orec_post post(worker(nt_argument heads bound rec depth raw))(fun result=>result=true)).
    { fix complete 10. intros incoming_heads Γ t heads_equal scoped flags erased missing valid_term positive fixfree. rw flags.
      rw -erased. destruct(nested_template_absent kn depth(trans t))eqn:present.
@@ -948,9 +948,9 @@ Proof.
        pose proof(nested_typed_executed_declared_head_inactive heads(mkInd name 0)u container body missing declared)as inactive.
        pose proof(nested_declared_body_sources_typed(wfΣ:=wfΣ)name container body declared)as source_types.
        rw -scoped in present|-*.
-       eapply(nested_typed_declarative_exhaustive_open_post wfΣ kernel translated kn md post) with (Pc:=nested_cfixfree_container (cumulSpec0 typing) Σ kn md declarations (Some (nested_boundary declarations (mkInd name 0) u (map trans args))))(admits:=proj2(proj1 fixfree))(recorded:=proj1(proj1 fixfree));
+       eapply(nested_typed_declarative_exhaustive_open_post wfΣ kernel translated kn md post) with (Pc:=nested_cfixfree_container (convSpec0 typing) Σ kn md declarations (Some (nested_boundary declarations (mkInd name 0) u (map trans args))))(admits:=proj2(proj1 fixfree))(recorded:=proj1(proj1 fixfree));
          try eassumption.
-       all: try(intros marker h1 h2 h3 h4 h5 h6;exact(nested_cfixfree_opening_pack (cumulSpec0 typing) Σ kn md declarations _ _ _ _ _ _ _ _(positive marker h1 h2 h3 h4 h5 h6)(proj2 fixfree marker h1 h2 h3 h4 h5 h6))).
+       all: try(intros marker h1 h2 h3 h4 h5 h6;exact(nested_cfixfree_opening_pack (convSpec0 typing) Σ kn md declarations _ _ _ _ _ _ _ _(positive marker h1 h2 h3 h4 h5 h6)(proj2 fixfree marker h1 h2 h3 h4 h5 h6))).
        * intros;assumption.
        * intros selected fresh cd member abstracted abstraction field_positive.
          destruct(nested_selected_fresh_readback translated kn selected heads args _ fresh)
@@ -958,7 +958,7 @@ Proof.
          refine(nested_typed_executed_container_call _ _ _ _ _ _ _ _(projT1 field_positive)(projT2 field_positive)).
          -- constructor;assumption.
          -- apply nested_constructor_instance_reduction_metadata.
-            ++ eapply (nested_comparison_abstraction_reduction_metadata (cumulSpec0 typing) (Σ:=(Σ.1,container.(ind_universes))));[exact wfΣ|exact abstraction|].
+            ++ eapply (nested_comparison_abstraction_reduction_metadata (convSpec0 typing) (Σ:=(Σ.1,container.(ind_universes))));[exact wfΣ|exact abstraction|].
                destruct(All_In _ _ _ member source_types)as[[source_sort source_typed]].
                exact(nested_typed_reduction_metadata(Σ:=(Σ.1,container.(ind_universes)))wfΣ source_typed).
             ++ unfold nested_open_arguments. rw forallb_app !forallb_map. apply andb_and. split.
@@ -970,7 +970,7 @@ Proof.
    change(nested_orec_post post(worker(nt_argument heads bound rec depth raw))
      (fun result=>forall Γ t,#|Γ|=depth->rec=nested_rec_flags Σ Γ->trans t=raw->
      All(fun h=>lookup_env Σ h.1.(inductive_mind)=None)heads->
-     nested_reduction_metadata Σ.1 t->forall p:comparison_positive_argument (cumulSpec0 typing) Σ kn md heads Γ t,nested_cargument_fixfree (cumulSpec0 typing) Σ kn md declarations bound p->result=true)).
+     nested_reduction_metadata Σ.1 t->forall p:comparison_positive_argument (convSpec0 typing) Σ kn md heads Γ t,nested_cargument_fixfree (convSpec0 typing) Σ kn md declarations bound p->result=true)).
    apply nested_orec_post_forall;intro Γ. apply nested_orec_post_forall;intro t.
    apply nested_orec_post_forall;intro scoped. apply nested_orec_post_forall;intro flags. apply nested_orec_post_forall;intro erased.
    apply nested_orec_post_forall;intro missing. apply nested_orec_post_forall;intro valid.
@@ -980,7 +980,7 @@ Proof.
    assert(interpret:forall(incoming_heads:list nesting_head)incoming_head incoming_u Γ t,
      incoming_heads=heads->incoming_head=head->incoming_u=u->#|Γ|=depth->rec=nested_rec_flags Σ Γ->trans t=raw->
      All(fun h=>lookup_env Σ h.1.(inductive_mind)=None)incoming_heads->
-     nested_reduction_metadata Σ.1 t->forall positive:comparison_positive_container (cumulSpec0 typing) Σ kn md incoming_heads Γ incoming_head incoming_u t,nested_ccontainer_fixfree (cumulSpec0 typing) Σ kn md declarations bound positive->
+     nested_reduction_metadata Σ.1 t->forall positive:comparison_positive_container (convSpec0 typing) Σ kn md incoming_heads Γ incoming_head incoming_u t,nested_ccontainer_fixfree (convSpec0 typing) Σ kn md declarations bound positive->
      nested_orec_post post(worker(nt_constructor heads bound rec depth head u true raw))(fun result=>result=true)).
    { fix complete 14. intros incoming_heads incoming_head incoming_u Γ t
        heads_equal head_equal instance_equal scoped flags erased missing valid_term positive fixfree. rw flags. rw -erased.
@@ -1020,7 +1020,7 @@ Proof.
    change(nested_orec_post post(worker(nt_constructor heads bound rec depth head u true raw))
      (fun result=>forall Γ t,#|Γ|=depth->rec=nested_rec_flags Σ Γ->trans t=raw->
      All(fun h=>lookup_env Σ h.1.(inductive_mind)=None)heads->
-     nested_reduction_metadata Σ.1 t->forall p:comparison_positive_container (cumulSpec0 typing) Σ kn md heads Γ head u t,nested_ccontainer_fixfree (cumulSpec0 typing) Σ kn md declarations bound p->result=true)).
+     nested_reduction_metadata Σ.1 t->forall p:comparison_positive_container (convSpec0 typing) Σ kn md heads Γ head u t,nested_ccontainer_fixfree (convSpec0 typing) Σ kn md declarations bound p->result=true)).
    apply nested_orec_post_forall;intro Γ. apply nested_orec_post_forall;intro t.
    apply nested_orec_post_forall;intro scoped. apply nested_orec_post_forall;intro flags. apply nested_orec_post_forall;intro erased.
    apply nested_orec_post_forall;intro missing. apply nested_orec_post_forall;intro valid.
@@ -1037,7 +1037,7 @@ Qed.
 Theorem nested_typed_executed_argument_complete heads bound Γ t result
  (missing:All(fun h=>lookup_env Σ h.1.(inductive_mind)=None)heads)
  (valid:nested_reduction_metadata Σ.1 t)
- (positive:comparison_positive_argument (cumulSpec0 typing) Σ kn md heads Γ t)(free:nested_cargument_fixfree (cumulSpec0 typing) Σ kn md declarations bound positive)
+ (positive:comparison_positive_argument (convSpec0 typing) Σ kn md heads Γ t)(free:nested_cargument_fixfree (convSpec0 typing) Σ kn md declarations bound positive)
  (execution:graph worker(nt_argument heads bound (nested_rec_flags Σ Γ) #|Γ|(trans t))result):result=true.
 Proof.
  exact(funind_graph worker(fun _=>True)post _ result nested_typed_exhaustive_execution_complete I execution
@@ -1046,7 +1046,7 @@ Qed.
 Theorem nested_typed_executed_container_complete heads bound Γ head u t result
  (missing:All(fun h=>lookup_env Σ h.1.(inductive_mind)=None)heads)
  (valid:nested_reduction_metadata Σ.1 t)
- (positive:comparison_positive_container (cumulSpec0 typing) Σ kn md heads Γ head u t)(free:nested_ccontainer_fixfree (cumulSpec0 typing) Σ kn md declarations bound positive)
+ (positive:comparison_positive_container (convSpec0 typing) Σ kn md heads Γ head u t)(free:nested_ccontainer_fixfree (convSpec0 typing) Σ kn md declarations bound positive)
  (execution:graph worker(nt_constructor heads bound (nested_rec_flags Σ Γ) #|Γ| head u true(trans t))result):result=true.
 Proof.
  exact(funind_graph worker(fun _=>True)post _ result nested_typed_exhaustive_execution_complete I execution
@@ -1054,7 +1054,7 @@ Proof.
 Qed.
 
 Theorem nested_typed_executed_constructor_complete i Γ t
- (positive:comparison_positive_constructor (cumulSpec0 typing) Σ kn md i Γ t):nested_couter_fixfree (cumulSpec0 typing) Σ kn md declarations positive->forall result,
+ (positive:comparison_positive_constructor (convSpec0 typing) Σ kn md i Γ t):nested_couter_fixfree (convSpec0 typing) Σ kn md declarations positive->forall result,
  nested_reduction_metadata Σ.1 t->
  graph worker(nt_constructor [] None (nested_rec_flags Σ Γ) #|Γ|(mkInd kn i)(abstract_ind_instance md)false(trans t))result->result=true.
 Proof.
@@ -1084,7 +1084,7 @@ Theorem nested_typed_executed_constructors_complete rawmd i rawconstructors cons
  (instance:nested_template_instance rawmd=abstract_ind_instance md)
  (bodycount:#|rawmd.(Ast.Env.ind_bodies)|=#|md.(ind_bodies)|)
  (inputs:All2(nested_typed_constructor_input(Σ:=Σ)kn md i)rawconstructors constructors):
- forall result,All(fun cd=>nested_cfixfree_constructor (cumulSpec0 typing) Σ kn md declarations i [] cd.(cstr_type))constructors->
+ forall result,All(fun cd=>nested_cfixfree_constructor (convSpec0 typing) Σ kn md declarations i [] cd.(cstr_type))constructors->
  nested_typed_exhaustive_check_constructors declarations (nested_positivity_environment_of Σ.1) kn rawmd(map ind_realargs md.(ind_bodies))i rawconstructors ↦ result->result=true.
 Proof.
  induction inputs as[|raw cd raws cds[[typed encoded]shape]inputs ih];intros result positive execution.
@@ -1109,7 +1109,7 @@ Theorem nested_typed_executed_bodies_complete rawmd start rawbodies bodies
  (bodycount:#|rawmd.(Ast.Env.ind_bodies)|=#|md.(ind_bodies)|)
  (inputs:All2i(fun i raw body=>All2(nested_typed_constructor_input(Σ:=Σ)kn md i)
    raw.(Ast.Env.ind_ctors)body.(ind_ctors))start rawbodies bodies):
- forall result,Alli(fun i body=>All(fun cd=>nested_cfixfree_constructor (cumulSpec0 typing) Σ kn md declarations i [] cd.(cstr_type))
+ forall result,Alli(fun i body=>All(fun cd=>nested_cfixfree_constructor (convSpec0 typing) Σ kn md declarations i [] cd.(cstr_type))
    body.(ind_ctors))start bodies->
  nested_typed_exhaustive_check_bodies declarations (nested_positivity_environment_of Σ.1) kn rawmd(map ind_realargs md.(ind_bodies))start rawbodies ↦ result->result=true.
 Proof.
@@ -1127,7 +1127,7 @@ Theorem nested_typed_executed_block_complete rawmd
    rawmd.(Ast.Env.ind_bodies)=map ind_realargs md.(ind_bodies))
  (inputs:All2i(fun i raw body=>All2(nested_typed_constructor_input(Σ:=Σ)kn md i)
    raw.(Ast.Env.ind_ctors)body.(ind_ctors))0 rawmd.(Ast.Env.ind_bodies)md.(ind_bodies))
- result(positive:Alli(fun i body=>All(fun cd=>nested_cfixfree_constructor (cumulSpec0 typing) Σ kn md declarations i [] cd.(cstr_type))
+ result(positive:Alli(fun i body=>All(fun cd=>nested_cfixfree_constructor (convSpec0 typing) Σ kn md declarations i [] cd.(cstr_type))
    body.(ind_ctors))0 md.(ind_bodies))
  (execution:template_nested_typed_positive_block declarations (nested_positivity_environment_of Σ.1) kn rawmd ↦ result):result=true.
 Proof.
@@ -1142,9 +1142,9 @@ Theorem nested_typed_executed_block_iff rawmd
  (inputs:All2i(fun i raw body=>All2(nested_typed_constructor_input(Σ:=Σ)kn md i)
    raw.(Ast.Env.ind_ctors)body.(ind_ctors))0 rawmd.(Ast.Env.ind_bodies)md.(ind_bodies))
  result(execution:template_nested_typed_positive_block declarations (nested_positivity_environment_of Σ.1) kn rawmd ↦ result):
- (result=true -> ∥Alli(fun i body=>All(fun cd=>comparison_positive_constructor (cumulSpec0 typing) Σ kn md i [] cd.(cstr_type))
+ (result=true -> ∥Alli(fun i body=>All(fun cd=>comparison_positive_constructor (convSpec0 typing) Σ kn md i [] cd.(cstr_type))
    body.(ind_ctors))0 md.(ind_bodies)∥) /\
- (∥Alli(fun i body=>All(fun cd=>nested_cfixfree_constructor (cumulSpec0 typing) Σ kn md declarations i [] cd.(cstr_type))
+ (∥Alli(fun i body=>All(fun cd=>nested_cfixfree_constructor (convSpec0 typing) Σ kn md declarations i [] cd.(cstr_type))
    body.(ind_ctors))0 md.(ind_bodies)∥ -> result=true).
 Proof.
  split.

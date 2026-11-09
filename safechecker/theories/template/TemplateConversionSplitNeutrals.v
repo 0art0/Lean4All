@@ -63,17 +63,17 @@ Theorem template_partial_probe_sound Γ Γ' t u
  TemplateConversionSimulations.TemplateConversionJoin.template_erased_join Σ Γ Γ' t u.
 Proof.
  intros A B left right.
- assert (close : forall a b, cumulSpec0 typing Σ Γ Conv t a A -> cumulSpec0 typing Σ Γ' Conv u b B ->
+ assert (close : forall a b, convSpec0 typing Σ Γ  t a A -> convSpec0 typing Σ Γ'  u b B ->
    trans a = trans b ->
-   ∥ ∑ t' u', cumulSpec0 typing Σ Γ Conv t t' A × cumulSpec0 typing Σ Γ' Conv u u' B ×
+   ∥ ∑ t' u', convSpec0 typing Σ Γ  t t' A × convSpec0 typing Σ Γ'  u u' B ×
      (PCUICErasureSimulation.ea t' = PCUICErasureSimulation.ea u') ∥).
  { intros a b ca cb same. apply sq. exists a, b. split; [exact ca|split; [exact cb|]].
    exact (template_erasure_agreement wfΣ hInj hNorm a b Γ Γ' A B same
-     (cumul_typing wfΣ _ Conv _ _ _ ca).2 (cumul_typing wfΣ _ Conv _ _ _ cb).2). }
+     (conv_typing wfΣ _  _ _ _ ca).2 (conv_typing wfΣ _  _ _ _ cb).2). }
  unfold template_partial_probe in accepted.
  destruct (eqb_template_term (trans t) (trans u)) eqn:same.
  - apply (@ReflectEq.eqb_eq Ast.term template_term_reflect) in same.
-   apply (close t u); [apply cumul_Refl; exact left|apply cumul_Refl; exact right|exact same].
+   apply (close t u); [apply conv_Refl; exact left|apply conv_Refl; exact right|exact same].
  - destruct (template_surface_step (trans t)) as [x|] eqn:left_step;
      destruct (template_surface_step (trans u)) as [y|] eqn:right_step; try discriminate accepted.
    + destruct (template_surface_step_sound wfΣ hInj hNorm left left_step) as [a [erasedL stepL]].
@@ -81,17 +81,17 @@ Proof.
      apply orb_true_iff in accepted as [one|both].
      * apply orb_true_iff in one as [onlyL|onlyR].
        -- apply (@ReflectEq.eqb_eq Ast.term template_term_reflect) in onlyL.
-          apply (close a u); [exact stepL|apply cumul_Refl; exact right|]. now rw erasedL.
+          apply (close a u); [exact stepL|apply conv_Refl; exact right|]. now rw erasedL.
        -- apply (@ReflectEq.eqb_eq Ast.term template_term_reflect) in onlyR.
-          apply (close t b); [apply cumul_Refl; exact left|exact stepR|]. now rw erasedR.
+          apply (close t b); [apply conv_Refl; exact left|exact stepR|]. now rw erasedR.
      * apply (@ReflectEq.eqb_eq Ast.term template_term_reflect) in both.
        apply (close a b); [exact stepL|exact stepR|]. now rw erasedL erasedR.
    + destruct (template_surface_step_sound wfΣ hInj hNorm left left_step) as [a [erasedL stepL]].
      apply (@ReflectEq.eqb_eq Ast.term template_term_reflect) in accepted.
-     apply (close a u); [exact stepL|apply cumul_Refl; exact right|]. now rw erasedL.
+     apply (close a u); [exact stepL|apply conv_Refl; exact right|]. now rw erasedL.
    + destruct (template_surface_step_sound wfΣ hInj hNorm right right_step) as [b [erasedR stepR]].
      apply (@ReflectEq.eqb_eq Ast.term template_term_reflect) in accepted.
-     apply (close t b); [apply cumul_Refl; exact left|exact stepR|]. now rw erasedR.
+     apply (close t b); [apply conv_Refl; exact left|exact stepR|]. now rw erasedR.
 Qed.
 End Soundness.
 End TemplateConversionShortcutSoundness.
@@ -542,7 +542,7 @@ Proof.
  - intro equal. apply normal_sort_eqb_spec in equal. apply sq.
    refine (PCUICConversionChain.chain_cons (_; _) (PCUICConversionChain.chain_nil _ _ _)).
    refine (conv_retarget (wfΣ := wfΣ) (A := tSort (Sort.super y)) _ left).
-   apply cumul_Sort; [exact (typing_wf_local left)|exact (typing_sort_wf wfΣ left)|
+   apply conv_Sort; [exact (typing_wf_local left)|exact (typing_sort_wf wfΣ left)|
      exact (typing_sort_wf wfΣ right)|exact equal].
  - intros [chain]. apply normal_sort_eqb_spec.
    exact (PCUICChainCollapse.chain_sorts_collapse wfΣ hNorm hInj (typing_wf_local left)
@@ -886,7 +886,7 @@ Proof.
  - destruct (template_surface_step_sound wfΣ hInj hNorm typed step) as [v [erased converted]].
    rw -erased in exposed.
    rw (template_product_head_not_raw_global wfΣ hInj hNorm
-     (cumul_typing wfΣ _ Conv _ _ _ converted).2) in exposed. discriminate.
+     (conv_typing wfΣ _  _ _ _ converted).2) in exposed. discriminate.
 Qed.
 
 Lemma template_partial_application_global reverse Γ f args T g ys
@@ -937,8 +937,8 @@ Proof.
  destruct (join _ _ left inner) as [[t' [u' [ct [cu e]]]]].
  apply sq. exists t', (tUp s s' u'). split; [exact ct|split; [|exact e]].
  eapply PCUICNormalSound.conversion_retype; [exact wfΣ| |exact right].
- eapply cumul_Up. all: first [exact (PCUICWfUniverses.typing_wf_sort wfΣ inner)|exact ws'|exact l|exact cu
-   |exact (Universes.compare_sort_refl _ _ _)|idtac].
+ eapply conv_Up. all: first [exact (PCUICWfUniverses.typing_wf_sort wfΣ inner)|exact ws'|exact l|exact cu
+   |exact (Universes.eq_sort_refl _)|idtac].
 Qed.
 
 Lemma join_up_left {Γ Γ' t u s s'} :
@@ -949,8 +949,8 @@ Proof.
  destruct (join _ _ inner right) as [[t' [u' [ct [cu e]]]]].
  apply sq. exists (tUp s s' t'), u'. split; [|split; [exact cu|exact e]].
  eapply PCUICNormalSound.conversion_retype; [exact wfΣ| |exact left].
- eapply cumul_Up. all: first [exact (PCUICWfUniverses.typing_wf_sort wfΣ inner)|exact ws'|exact l|exact ct
-   |exact (Universes.compare_sort_refl _ _ _)|idtac].
+ eapply conv_Up. all: first [exact (PCUICWfUniverses.typing_wf_sort wfΣ inner)|exact ws'|exact l|exact ct
+   |exact (Universes.eq_sort_refl _)|idtac].
 Qed.
 
 Lemma trans_strip_up u : trans (strip_up u) = trans u.
@@ -1001,8 +1001,8 @@ Proof.
  pose proof (supportedR := template_source_supported right);
  destruct other; try contradiction.
  all: try solve [exfalso; exact (unlifted_other _ _ _ eq_refl)].
- all: try (match goal with |- ∥ ∑ _ _, cumulSpec0 _ _ _ _ (tPrim ?q) _ _ × _ ∥ => destruct q as [? []] end).
- all: try (match goal with |- ∥ ∑ _ _, _ × cumulSpec0 _ _ _ _ (tPrim ?q) _ _ × _ ∥ => destruct q as [? []] end).
+ all: try (match goal with |- ∥ ∑ _ _, convSpec0 _ _ _  (tPrim ?q) _ _ × _ ∥ => destruct q as [? []] end).
+ all: try (match goal with |- ∥ ∑ _ _, _ × convSpec0 _ _ _  (tPrim ?q) _ _ × _ ∥ => destruct q as [? []] end).
  all: cbn [trans trans_prim] in tags;
  try rw (template_nonempty_mkApps_tag _ [_] ltac:(discriminate)) in tags;
  cbn [template_syntactic_tag] in tags; try discriminate tags.
@@ -1072,7 +1072,7 @@ Proof.
  - cbn in structural. apply ReflectEq.eqb_eq in structural. subst. exact (join_refl _ _ left right).
  - cbn in structural. apply ReflectEq.eqb_eq in structural. subst. exact (join_refl _ _ left right).
  - match goal with ih : tPrimProp _ _ |- _ => cbn in ih; destruct ih as (ihT & ihD & ihV) end.
-   match goal with |- ∥ ∑ _ _, cumulSpec0 _ _ _ _ (tPrim (_; primArrayModel ?x)) _ _ × cumulSpec0 _ _ _ _ (tPrim (_; primArrayModel ?y)) _ _ × _ ∥ =>
+   match goal with |- ∥ ∑ _ _, convSpec0 _ _ _  (tPrim (_; primArrayModel ?x)) _ _ × convSpec0 _ _ _  (tPrim (_; primArrayModel ?y)) _ _ × _ ∥ =>
      change (eqb x.(array_universe) y.(array_universe) &&
        lazy_forallb2 template_partial_shortcut (map trans x.(array_value)) (map trans y.(array_value)) &&
        template_partial_shortcut (trans x.(array_default)) (trans y.(array_default)) &&
@@ -1860,7 +1860,7 @@ Definition template_split_value_agreement {cf : checker_flags} {gc : GuardChecke
      (trans p.(request_origin).(origin_type)) p.(request_origin).(origin_sort)
      (trans p.(origin_request).(problem_left)) (trans p.(origin_request).(problem_right))) (Some answer) /\
    (answer = true <->
-     ∥ cumulSpec0 typing Σ p.(origin_request).(problem_context) Conv
+     ∥ convSpec0 typing Σ p.(origin_request).(problem_context)
        p.(origin_request).(problem_left) p.(origin_request).(problem_right)
        p.(origin_request).(problem_type) ∥).
 
@@ -1903,7 +1903,7 @@ Proof.
    destruct p.(origin_request).(problem_left_typed) as [left].
    destruct p.(origin_request).(problem_right_typed) as [right].
    destruct p.(origin_request).(problem_type_sorted) as [sorted].
-   apply sq. apply cumul_PI; [exact left|exact right|].
+   apply sq. apply conv_PI; [exact left|exact right|].
    exists p.(origin_request).(problem_sort). split; [exact sorted|].
    constructor. destruct p.(origin_request).(problem_sort); try discriminate proof_sort; reflexivity.
 Qed.
@@ -1932,7 +1932,7 @@ Theorem template_split_retained_argument_agreement Γ Δ a b A B s r nA nB na nb
  exists answer, graph body
    (split_compare (trans_local Γ) (trans A) s (trans_local Δ) (trans B) r
      (trans a) (trans b)) (Some answer) /\
-   (answer = true <-> ∥ cumulSpec0 typing Σ Γ Conv a b A ∥).
+   (answer = true <-> ∥ convSpec0 typing Σ Γ  a b A ∥).
 Proof.
  pose (typedL := C.deep_normal_soundness Σ _ _ _ _ _ _ left).
  pose (typedR := C.deep_normal_soundness Σ _ _ _ _ _ _ right).
@@ -1976,7 +1976,7 @@ Theorem template_split_prefix_argument_agreement (wfΣ : wf Σ)
  exists answer, graph body
    (split_compare (trans_local Γ) (trans (subst0 values A)) s
      (trans_local Δ) (trans B) r (trans a) (trans b)) (Some answer) /\
-   (answer = true <-> ∥ cumulSpec0 typing Σ Γ Conv a b (subst0 values A) ∥) /\
+   (answer = true <-> ∥ convSpec0 typing Σ Γ  a b (subst0 values A) ∥) /\
    (answer = true -> ∥ conv_subslet2 (Σ := Σ) Γ (a :: values) (b :: values')
      (Ξ ,, vass binder s A) (Ξ ,, vass binder s A) ∥).
 Proof.
@@ -2032,7 +2032,7 @@ Context `{backend : template_split_backend declarations universes}.
 Let body := @template_split_body declarations universes backend.
 Local Abbreviation csize c := (certified_derivation_size _ c).
 Local Abbreviation exec := (orec_returns body).
-Local Abbreviation conversion := (fun Ξ a b A => cumulSpec0 typing Σ Ξ Conv a b A).
+Local Abbreviation conversion := (fun Ξ a b A => convSpec0 typing Σ Ξ  a b A).
 
 Variable earlier : forall child residual,
  child.(origin_request).(problem_kind) = CompareValue ->
@@ -2055,7 +2055,7 @@ Theorem template_split_declared_prefix_agreement tel :
    (trans (subst0 values (it_mkProd_or_LetIn (List.rev tel) s T)))
    (trans (it_mkProd_or_LetIn (List.rev ownTel) r U))
    (map trans args) (map trans args')) (Some answer) /\
-   (answer = true <-> ∥ cumul_ctx_inst conversion Γ args args' (subst_telescope values 0 tel) ∥) /\
+   (answer = true <-> ∥ conv_ctx_inst conversion Γ args args' (subst_telescope values 0 tel) ∥) /\
    (All2 (fun a b => template_partial_shortcut (trans a) (trans b) = true) args args' -> answer = true).
 Proof.
  induction tel as [|[binder [value|] A sd] tel ih];
@@ -2063,10 +2063,10 @@ Proof.
    destruct args as [|a args], args' as [|b args'].
  all: try solve [exists false; split; [constructor|split;
    [split; [discriminate|intros [walk];
-      pose proof (All2_length (cumul_ctx_inst_All2 walk)) as lengths; discriminate lengths]
+      pose proof (All2_length (conv_ctx_inst_All2 walk)) as lengths; discriminate lengths]
    |intro shortcuts; depelim shortcuts]]].
  all: try solve [exists true; split; [constructor|split;
-   [split; [intro accepted; apply sq; apply cumul_ctx_inst_refl; exact (C.normal_derivation_typing Σ _ left)
+   [split; [intro accepted; apply sq; apply conv_ctx_inst_refl; exact (C.normal_derivation_typing Σ _ left)
      |intro converted; reflexivity]
    |intro shortcuts; reflexivity]]].
  - depelim left.
@@ -2095,11 +2095,11 @@ Proof.
      rw /subst1 -(subst_app_simpl [subst0 values value] values 0).
      exact continued.
    + split; [|exact shortcuts]. split.
-     * intro accepted. apply cumul_ctx_inst_cons_move.
-       destruct (cumul_ctx_inst_prefix_move (proj1 sound accepted)) as [walk].
-       exact (sq (cumul_ctx_inst_def _ _ binder sd (subst0 values value) (subst0 values A) _ _ _ walk)).
+     * intro accepted. apply conv_ctx_inst_cons_move.
+       destruct (conv_ctx_inst_prefix_move (proj1 sound accepted)) as [walk].
+       exact (sq (conv_ctx_inst_def _ _ binder sd (subst0 values value) (subst0 values A) _ _ _ walk)).
      * intro walk. apply (proj2 sound).
-       exact (cumul_ctx_inst_prefix_unmove (cumul_ctx_inst_def_rest (cumul_ctx_inst_cons_unmove walk))).
+       exact (conv_ctx_inst_prefix_unmove (conv_ctx_inst_def_rest (conv_ctx_inst_cons_unmove walk))).
  - destruct (template_split_args_reindex _ _ _ _ _
      (subst_telescope_cons values 0 _ tel) left) as [source sizeL].
    cbn [map_decl] in source. depelim source.
@@ -2163,16 +2163,16 @@ Proof.
      * split.
        2: { intro all_shortcuts. depelim all_shortcuts. apply shortcuts. assumption. }
        split.
-       -- intro accepted. apply cumul_ctx_inst_cons_move.
-          destruct (cumul_ctx_inst_prefix_move (proj1 sound accepted)) as [walk].
+       -- intro accepted. apply conv_ctx_inst_cons_move.
+          destruct (conv_ctx_inst_prefix_move (proj1 sound accepted)) as [walk].
           destruct (proj1 correct eq_refl) as [converted].
-          exact (sq (cumul_ctx_inst_ass _ _ binder sd (subst0 values A) a b _ _ _ converted walk)).
+          exact (sq (conv_ctx_inst_ass _ _ binder sd (subst0 values A) a b _ _ _ converted walk)).
        -- intro walk. apply (proj2 sound).
-          exact (cumul_ctx_inst_prefix_unmove (cumul_ctx_inst_ass_rest (cumul_ctx_inst_cons_unmove walk))).
+          exact (conv_ctx_inst_prefix_unmove (conv_ctx_inst_ass_rest (conv_ctx_inst_cons_unmove walk))).
    + exists false. split.
      2: { split.
        - split; [discriminate|]. intro walk. apply (proj2 correct).
-         exact (cumul_ctx_inst_ass_component (cumul_ctx_inst_cons_unmove walk)).
+         exact (conv_ctx_inst_ass_component (conv_ctx_inst_cons_unmove walk)).
        - intro all_shortcuts. depelim all_shortcuts. apply shortcut_answer. assumption. }
      rw template_telescope_product_cons.
      cbn [mkProd_or_LetIn subst0 subst trans map].
@@ -2191,7 +2191,7 @@ Corollary template_split_declared_arguments_from_shared_order tel ownTel args ar
    (trans (it_mkProd_or_LetIn (List.rev tel) s T))
    (trans (it_mkProd_or_LetIn (List.rev ownTel) r U))
    (map trans args) (map trans args')) (Some answer) /\
-   (answer = true <-> ∥ cumul_ctx_inst conversion Γ args args' tel ∥) /\
+   (answer = true <-> ∥ conv_ctx_inst conversion Γ args args' tel ∥) /\
    (All2 (fun a b => template_partial_shortcut (trans a) (trans b) = true) args args' -> answer = true).
 Proof.
  destruct (template_split_args_reindex _ _ _ _ _ (eq_sym (subst_telescope_empty 0 tel)) left)
@@ -2205,8 +2205,8 @@ Proof.
  exists answer. split.
  - now rw subst_empty in computed.
  - split; [|exact shortcuts]. split.
-   + intro accepted. apply cumul_ctx_inst_empty_move. exact (proj1 sound accepted).
-   + intro walk. apply (proj2 sound). exact (cumul_ctx_inst_empty_unmove walk).
+   + intro accepted. apply conv_ctx_inst_empty_move. exact (proj1 sound accepted).
+   + intro walk. apply (proj2 sound). exact (conv_ctx_inst_empty_unmove walk).
 Qed.
 End PrefixWalk.
 End TemplateConversionTwoContextsArgumentAgreement.
@@ -2290,7 +2290,7 @@ Proof.
    + constructor.
  - split.
    + intro equal. apply Nat.eqb_eq in equal. subst j. intros A B left right.
-     apply sq. apply cumul_Refl. exact left.
+     apply sq. apply conv_Refl. exact left.
    + intros distinct [agrees]. depelim agrees. rw Nat.eqb_refl in distinct. discriminate.
 Qed.
 
@@ -2315,7 +2315,7 @@ Proof.
  - destruct (template_split_constant_shortcut_same _ _ _ _ shortcut) as [-> ->].
    exists true. split; [apply template_split_neutral_shortcut; exact shortcut|].
    split; [intro yes|discriminate]. intros A B left right.
-   apply sq. apply cumul_Refl. exact left.
+   apply sq. apply conv_Refl. exact left.
  - destruct (eqb c d) eqn:names.
    + apply ReflectEq.eqb_eq in names. subst d.
      exists (normal_form_eqb Σ (normal_instance u) (normal_instance v)). split.
@@ -2331,7 +2331,7 @@ Proof.
           destruct (inversion_tConst (wfΣ := wfΣ) left) as [decl [local [declared consistent]]].
           destruct (const_node_data (sq wfΣ) declared (sq right)) as [[_ consistent']].
           apply sq. eapply (conversion_retype wfΣ); [|exact left].
-          eapply cumul_Const; [exact local|exact declared|exact consistent|exact consistent'|exact same].
+          eapply conv_Const; [exact local|exact declared|exact consistent|exact consistent'|exact same].
        -- intros no [agrees]. depelim agrees.
           assert (yes : normal_form_eqb Σ (normal_instance u) (normal_instance v) = true).
           { apply normal_instance_eqb_spec. assumption. }
@@ -2466,11 +2466,11 @@ Proof.
    spine_argument := parent6; spine_rest := parent7 |}.
  - assumption.
  - exact (template_binder_relevance_sort
-     (inversion_tProd (cumul_typing wfΣ _ Conv _ _ _ c).2).1).
+     (inversion_tProd (conv_typing wfΣ _  _ _ _ c).2).1).
  - change (csize parent4_1 + csize parent4_2 + csize parent6 + csize parent7 <
      S (csize parent1 + csize parent2 + csize parent3 +
-       S (csize parent4_1 + csize parent4_2) + csize parent5 + csize parent6 + csize parent7 + csize parent8)). lia. - exact (cumul_typing wfΣ _ Conv _ _ _ c).2.
- - eapply type_Conv; [exact t|exact (cumul_typing wfΣ _ Conv _ _ _ c).2|exact c].
+       S (csize parent4_1 + csize parent4_2) + csize parent5 + csize parent6 + csize parent7 + csize parent8)). lia. - exact (conv_typing wfΣ _  _ _ _ c).2.
+ - eapply type_Conv; [exact t|exact (conv_typing wfΣ _  _ _ _ c).2|exact c].
  - assumption.
 Qed.
 End Views.
@@ -2522,7 +2522,7 @@ Section Typing.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ).
 
 Lemma template_split_conversion_heterogeneous Γ t u A
- (converted : ∥ cumulSpec0 typing Σ Γ Conv t u A ∥) :
+ (converted : ∥ convSpec0 typing Σ Γ  t u A ∥) :
  template_heterogeneous_conversion Σ Γ t u.
 Proof.
  intros B D left right. destruct converted as [converted]. apply sq.
@@ -2544,7 +2544,7 @@ Proof.
  pose proof (sorted_common := EC.ctx_moves_typing wfΣ contexts sorted_right).
  pose proof (argument_common := EC.ctx_moves_typing wfΣ contexts argument).
  destruct (heads _ _ left right_common) as [converted].
- pose proof (ch := PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _ (cumul_typing wfΣ _ Conv _ _ _ converted).2 right_common).
+ pose proof (ch := PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _ (conv_typing wfΣ _  _ _ _ converted).2 right_common).
  destruct (EC.chain_products_domains wfΣ hNorm hInj sorted_left sorted_common ch) as [names [_ domains]].
  split; [exact names|]. apply sq.
  exact (PCUICChainCollapse.chain_retype wfΣ (PCUICConversionChain.chain_sym domains) argument_common).

@@ -618,7 +618,7 @@ Proof.
  induction Γ as [|d Γ IH]; constructor; [|exact IH].
  split.
  - destruct d as [na [body|] T s]; cbn; split; discriminate || reflexivity.
- - cbn. apply (proj2 (normal_sort_eqb_spec _ _ _)). exact (PCUICUnivSubstitutionConv.compare_sort_substu _ Conv _ _ _ instances).
+ - cbn. apply (proj2 (normal_sort_eqb_spec _ _ _)). exact (PCUICUnivSubstitutionConv.eq_sort_SubstUnivPreserving _  _ _ _ instances).
 Qed.
 
 Ltac telescope_sorts_aligned instances :=
@@ -2096,7 +2096,7 @@ Context
   (relevances : relevance_of_sort p.(psort) = relevance_of_sort p'.(psort))
   (ht : ∥ typing Σ Γ (tCase ci p c sourceBranches) parent.(origin_request).(problem_type) ∥)
   (hu : ∥ typing Σ Γ (tCase ci p' c' sourceBranches') parent.(origin_request).(problem_type) ∥)
-  (indices : ∥ cumul_ctx_inst (typed_cumul (Σ := Σ)) Γ
+  (indices : ∥ conv_ctx_inst (typed_conv (Σ := Σ)) Γ
       (p.(pparams) ++ p.(pindices)) (p'.(pparams) ++ p'.(pindices))
       (List.rev (ind_telescope md id p.(puinst))) ∥)
   (moved : forall i cdecl br br',

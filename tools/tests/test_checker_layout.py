@@ -48,6 +48,21 @@ class CheckerLayoutTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             LAYOUT.checker_source(self.root, "Guard")
 
+    def test_combined_template_namespaces(self):
+        self.write("template/translation/Translation.v", "")
+        self.assertEqual(LAYOUT.project_flags(self.root, "template", "Template"), [
+            "-R", str(self.root / "template/theories"), "MetaRocq.Template"])
+        self.assertEqual(LAYOUT.project_flags(self.root, "template", "TemplatePCUIC"), [
+            "-R", str(self.root / "template/translation"), "MetaRocq.TemplatePCUIC"])
+
+    def test_legacy_template_baseline(self):
+        self.write("template-rocq/theories/Ast.v", "")
+        self.write("template-pcuic/theories/Translation.v", "")
+        self.assertEqual(LAYOUT.project_flags(self.root, "template", "Template"), [
+            "-R", str(self.root / "template-rocq/theories"), "MetaRocq.Template"])
+        self.assertEqual(LAYOUT.project_flags(self.root, "template", "TemplatePCUIC"), [
+            "-R", str(self.root / "template-pcuic/theories"), "MetaRocq.TemplatePCUIC"])
+
     @unittest.skipUnless(shutil.which("rocq"), "Rocq is needed for the namespace smoke test")
     def test_split_roots_preserve_qualified_imports(self):
         self.write("safechecker/_RocqProject.in",

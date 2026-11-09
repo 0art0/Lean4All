@@ -10,7 +10,7 @@ From MetaRocq.PCUIC Require Import PCUICInductiveRenaming.
 (** * The laws of the obligations of a guard
 
     A guard checker gives, besides the guard, the obligations [type_Fix]
-    and [cumul_Fix] ask to be typed for a guarded block
+    and [conv_Fix] ask to be typed for a guarded block
     ([PCUICGuard.guard_obligations]).  The metatheory moves
     typing derivations between environments and along substitutions, so it
     needs the obligations of a guarded block to move along: they are the

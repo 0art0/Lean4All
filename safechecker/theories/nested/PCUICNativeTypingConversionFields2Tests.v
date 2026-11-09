@@ -7,37 +7,37 @@ From MetaRocq.Common Require Import BasicAst.
 From MetaRocq.PCUIC Require Import PCUICNestedPositivity.
 From MetaRocq.SafeChecker Require Import PCUICNativeTypingData PCUICNativeTypingTactics.
 
-Lemma native_cumul_Refl_constructor_positive : forall marker,
+Lemma native_conv_Refl_constructor_positive : forall marker,
  marker.(inductive_mind) <> native_owner.(inductive_mind) ->
  native_conversion_constructor_certificate marker (native_conversion_constructor 2).
 Proof. native_conversion_constructor_witness. Qed.
 
-Lemma native_cumul_Sort_constructor_positive : forall marker,
+Lemma native_conv_Sort_constructor_positive : forall marker,
  marker.(inductive_mind) <> native_owner.(inductive_mind) ->
  native_conversion_constructor_certificate marker (native_conversion_constructor 6).
 Proof. native_conversion_constructor_witness. Qed.
 
-Lemma native_cumul_Prod_constructor_positive : forall marker,
+Lemma native_conv_Prod_constructor_positive : forall marker,
  marker.(inductive_mind) <> native_owner.(inductive_mind) ->
  native_conversion_constructor_certificate marker (native_conversion_constructor 10).
 Proof. native_conversion_constructor_witness. Qed.
 
-Lemma native_cumul_Fix_constructor_positive : forall marker,
+Lemma native_conv_Fix_constructor_positive : forall marker,
  marker.(inductive_mind) <> native_owner.(inductive_mind) ->
  native_conversion_constructor_certificate marker (native_conversion_constructor 14).
 Proof. native_conversion_constructor_witness. Qed.
 
-Lemma native_cumul_zeta_constructor_positive : forall marker,
+Lemma native_conv_zeta_constructor_positive : forall marker,
  marker.(inductive_mind) <> native_owner.(inductive_mind) ->
  native_conversion_constructor_certificate marker (native_conversion_constructor 18).
 Proof. native_conversion_constructor_witness. Qed.
 
-Lemma native_cumul_fix_constructor_positive : forall marker,
+Lemma native_conv_fix_constructor_positive : forall marker,
  marker.(inductive_mind) <> native_owner.(inductive_mind) ->
  native_conversion_constructor_certificate marker (native_conversion_constructor 22).
 Proof. native_conversion_constructor_witness. Qed.
 
-Lemma native_cumul_quot_lift_constructor_positive : forall marker,
+Lemma native_conv_quot_lift_constructor_positive : forall marker,
  marker.(inductive_mind) <> native_owner.(inductive_mind) ->
  native_conversion_constructor_certificate marker (native_conversion_constructor 26).
 Proof. native_conversion_constructor_witness. Qed.

@@ -2001,7 +2001,7 @@ Proof.
  unfold nested_exhaustive_open_with.
  destruct(template_inductive declarations ind) as [[md body]|] eqn:declared; [|exists false; constructor].
  change(exists result, orec_returns worker
-   (if nested_raw_open_valid kn depth ind u args md body then if nested_bound_admits bound (nested_boundary declarations ind u args) then if nested_template_capture_free rec 0 (Ast.mkApps (Ast.tInd ind u) args) then 
+   (if nested_raw_open_valid kn depth ind u args md body then if nested_bound_admits bound (nested_boundary declarations ind u args) then if nested_template_capture_free rec 0 (Ast.mkApps (Ast.tInd ind u) args) then
       nested_template_call
         (nt_fresh (kn.1,(kn.2++"_nested")%bs) heads args
           (map(nested_template_source ind md) body.(Ast.Env.ind_ctors)))
@@ -2564,19 +2564,19 @@ Proof.
  { cbn[nested_head_saturated]in saturated. now apply andb_and in saturated as[_ saturated]. }
  assert(field_saturated:nested_head_saturated(nested_signature_add signature(mkInd marker 0)(ind_realargs body-nrec))
   (nested_constructor_instance u(nested_open_arguments container nrec actual)result)).
- { eapply(nested_comparison_instance_saturated(cumulSpec0 typing)
+ { eapply(nested_comparison_instance_saturated(convSpec0 typing)
      (cf:=cf)(gc:=gc)(gcc:=gcc)(Σ:=(Σ.1,container.(ind_universes))));
    [exact wfΣ|exact(nested_symbolic_models valid)| |exact absent_signature|exact abstracted|exact source_saturated|].
    - eapply nested_declared_signature_count;[exact wfΣ|exact(nested_symbolic_models valid)|exact declared].
    - apply nested_open_arguments_saturated. exact actual_saturated. }
  assert(ctor_full:declared_constructor full(mkInd name 0,c)container body cd).
  { eapply weakening_env_declared_constructor;eassumption. }
- assert(extended_abstraction:comparison_abstract_nested_constructor(cumulSpec0 typing)
+ assert(extended_abstraction:comparison_abstract_nested_constructor(convSpec0 typing)
    (full.1,container.(ind_universes))(mkInd name 0)(mkInd marker 0)(abstract_ind_instance container)nrec
    (firstn nrec(to_extended_list(smash_context [] container.(ind_params))))
    (smash_context [] container.(ind_params))(nested_constructor_source name container body cd)result).
  { eapply comparison_abstract_nested_constructor_impl;[| |exact abstracted].
-   - intros Δ problem x y A conversion. exact(weakening_env_cumulSpec0 (Σ.1,container.(ind_universes)) Δ problem x y A conversion full.1 wfFull extension).
+   - intros Δ x y A conversion. exact(weakening_env_convSpec0 (Σ.1,container.(ind_universes)) Δ x y A conversion full.1 wfFull extension).
    - intros Δ x y reduced. eapply weakening_env_positivity_reduction;[exact wfFull|exact extension|exact reduced]. }
  destruct(nested_represented_typed_open wfFull assumptions Γ name c container body cd(mkInd marker 0)nrec u actual result
    bounded npars_ctx ctor_full missing_full actual_fresh

@@ -8,7 +8,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICCumulativitySpec PCUICTyping.
 (** Successive steps may use different sort indices. *)
 Definition cstep {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext)
   (Γ : context) (X Y : term) : Type :=
-  ∑ s, @cumulSpec0 _ _ typing Σ Γ Conv X Y (tSort s).
+  ∑ s, @convSpec0 _ _ typing Σ Γ  X Y (tSort s).
 
 Inductive Chain {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) (Γ : context)
   : term -> term -> Type :=
@@ -48,7 +48,7 @@ Qed.
 Lemma cstep_sym {cf : checker_flags} {gc : GuardChecker} {Σ Γ X Y} :
   cstep Σ Γ X Y -> cstep Σ Γ Y X.
 Proof.
-  intros [s h]. exists s. exact (cumul_Sym typing Σ Γ Conv X Y (tSort s) h).
+  intros [s h]. exists s. exact (conv_Sym typing Σ Γ  X Y (tSort s) h).
 Qed.
 
 Lemma chain_sym {cf : checker_flags} {gc : GuardChecker} {Σ Γ X Y} :
@@ -84,31 +84,31 @@ Proof.
   - intros hch t ht. apply (IH hch t). eapply type_Lower; eassumption.
 Qed.
 
-Lemma cumul_chain_with_sortings {cf : checker_flags} {gc : GuardChecker} {Σ Γ X Y}
+Lemma conv_chain_with_sortings {cf : checker_flags} {gc : GuardChecker} {Σ Γ X Y}
     (ch : Chain Σ Γ X Y) :
   chain_target_sortings ch ->
-  forall pb t u, cumulSpec0 typing Σ Γ pb t u X ->
-    cumulSpec0 typing Σ Γ pb t u Y.
+  forall  t u, convSpec0 typing Σ Γ  t u X ->
+    convSpec0 typing Σ Γ  t u Y.
 Proof.
   induction ch as [X|X Y Z [s st] ch IH|X s s' Z h w l ch IH|X s s' Z h w l ch IH]; cbn.
-  - intros _ pb t u htu. exact htu.
-  - intros [hY hch] pb t u htu. apply (IH hch pb t u).
-    eapply cumul_Cumul; eassumption.
-  - intros hch pb t u htu. apply (IH hch pb t u). eapply cumul_Raise; eassumption.
-  - intros hch pb t u htu. apply (IH hch pb t u). eapply cumul_Lower; eassumption.
+  - intros _  t u htu. exact htu.
+  - intros [hY hch]  t u htu. apply (IH hch  t u).
+    eapply conv_Conv; eassumption.
+  - intros hch  t u htu. apply (IH hch  t u). eapply conv_Raise; eassumption.
+  - intros hch  t u htu. apply (IH hch  t u). eapply conv_Lower; eassumption.
 Qed.
 
-Definition typed_cumul_path {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) (Γ : context)
+Definition typed_conv_path {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) (Γ : context)
     (A B : term) : Type :=
   ∑ ch : Chain Σ Γ A B, chain_target_sortings ch.
 
-Definition tcp_refl {cf : checker_flags} {gc : GuardChecker} {Σ Γ} A : typed_cumul_path Σ Γ A A :=
+Definition tcp_refl {cf : checker_flags} {gc : GuardChecker} {Σ Γ} A : typed_conv_path Σ Γ A A :=
   existT _ (chain_nil Σ Γ A) tt.
 
 Definition tcp_cons {cf : checker_flags} {gc : GuardChecker} {Σ Γ A B C s}
     (hB : typing Σ Γ B (tSort s))
-    (hc : cumulSpec0 typing Σ Γ Conv A B (tSort s))
-    (tail : typed_cumul_path Σ Γ B C) : typed_cumul_path Σ Γ A C :=
+    (hc : convSpec0 typing Σ Γ  A B (tSort s))
+    (tail : typed_conv_path Σ Γ B C) : typed_conv_path Σ Γ A C :=
   existT _ (chain_cons (existT _ s hc) tail.π1) (hB, tail.π2).
 
 Arguments tcp_refl {cf gc Σ Γ} A.
@@ -117,21 +117,21 @@ Arguments tcp_cons {cf gc Σ Γ A B C s} _ _ _.
 Section Paths.
 Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}.
 
-Lemma typing_along_cumul_path Γ t A B :
-  typed_cumul_path Σ Γ A B -> typing Σ Γ t A -> typing Σ Γ t B.
+Lemma typing_along_conv_path Γ t A B :
+  typed_conv_path Σ Γ A B -> typing Σ Γ t A -> typing Σ Γ t B.
 Proof.
   intros [ch hch] ht. exact (type_chain_with_sortings ch hch t ht).
 Qed.
 
-Lemma conversion_along_cumul_path Γ pb t u A B :
-  typed_cumul_path Σ Γ A B ->
-  cumulSpec0 typing Σ Γ pb t u A -> cumulSpec0 typing Σ Γ pb t u B.
+Lemma conversion_along_conv_path Γ  t u A B :
+  typed_conv_path Σ Γ A B ->
+  convSpec0 typing Σ Γ  t u A -> convSpec0 typing Σ Γ  t u B.
 Proof.
-  intros [ch hch] htu. exact (cumul_chain_with_sortings ch hch pb t u htu).
+  intros [ch hch] htu. exact (conv_chain_with_sortings ch hch  t u htu).
 Qed.
 
-Lemma typed_cumul_path_to_chain Γ A B :
-  typed_cumul_path Σ Γ A B -> Chain Σ Γ A B.
+Lemma typed_conv_path_to_chain Γ A B :
+  typed_conv_path Σ Γ A B -> Chain Σ Γ A B.
 Proof. exact (fun hp => hp.π1). Qed.
 
 End Paths.

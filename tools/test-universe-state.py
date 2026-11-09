@@ -3,6 +3,7 @@
 import argparse
 import os
 from pathlib import Path
+from checker_layout import template_dir
 import subprocess
 import tempfile
 
@@ -19,7 +20,7 @@ if args.size < 1 or args.iterations < 1:
 root = Path(__file__).resolve().parent.parent
 prefix = ["opam", "exec", f"--switch={args.switch}", "--"]
 env = os.environ.copy()
-env["OCAMLPATH"] = str(root / "template-rocq") + (":" + env["OCAMLPATH"] if env.get("OCAMLPATH") else "")
+env["OCAMLPATH"] = str(template_dir(root)) + (":" + env["OCAMLPATH"] if env.get("OCAMLPATH") else "")
 
 with tempfile.TemporaryDirectory(prefix="rocq4all-universe-state-") as scratch:
     work = Path(scratch)

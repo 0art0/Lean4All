@@ -141,7 +141,7 @@ Lemma template_split_case_irrelevant_scrutinees declarations
  (declared : declared_inductive Σ ci.(ci_ind) md id)
  (left : ∥ typing Σ Γ (tCase ci p c brs) T ∥)
  (right : ∥ typing Σ Γ (tCase ci p' c' brs') U ∥)
- (indices : ∥ cumul_ctx_inst (fun Ξ a b A => cumulSpec0 typing Σ Ξ Conv a b A) Γ
+ (indices : ∥ conv_ctx_inst (fun Ξ a b A => convSpec0 typing Σ Ξ  a b A) Γ
    (p.(pparams) ++ p.(pindices)) (p'.(pparams) ++ p'.(pindices))
    (List.rev (ind_telescope md id p.(puinst))) ∥)
  (irrelevant : id.(ind_relevance) = Irrelevant) :
@@ -150,7 +150,7 @@ Lemma template_split_case_irrelevant_scrutinees declarations
      (subst_instance_sort p.(puinst) id.(ind_sort))
      (trans_local Δ) (trans (tInd ci.(ci_ind) p'.(puinst) (p'.(pparams) ++ p'.(pindices))))
      (subst_instance_sort p'.(puinst) id.(ind_sort)) (trans c) (trans c')) (Some true) /\
- ∥ cumulSpec0 typing Σ Γ Conv c c'
+ ∥ convSpec0 typing Σ Γ  c c'
    (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))) ∥.
 Proof.
  pose proof (flagL := template_split_inductive_irrelevant_sort _ _ _ p.(puinst) declared irrelevant).
@@ -168,7 +168,7 @@ Proof.
  - destruct (case_scrutinee (sq wfΣ) declared left) as [typedL].
    destruct (template_split_case_right_scrutinee wfΣ instances declared left right indices) as [typedR].
    destruct (case_scrutinee_sorting (sq wfΣ) declared left) as [sorted].
-   apply sq. apply cumul_PI; [exact typedL|exact typedR|].
+   apply sq. apply conv_PI; [exact typedL|exact typedR|].
    exists (subst_instance_sort p.(puinst) id.(ind_sort)). split; [exact sorted|].
    constructor. destruct (subst_instance_sort p.(puinst) id.(ind_sort)); reflexivity || discriminate flagL.
 Qed.
@@ -192,7 +192,7 @@ Theorem template_split_retained_case_scrutinees Γ Δ ci p p' c c' brs brs' T U 
  (typedL : ∥ typing Σ Γ (tCase ci p c brs) T ∥)
  (typedR : ∥ typing Σ Γ (tCase ci p' c' brs') U ∥)
  (own : ∥ typing Σ Δ (tCase ci p' c' brs') U ∥)
- (indices : ∥ cumul_ctx_inst (fun Ξ a b A => cumulSpec0 typing Σ Ξ Conv a b A) Γ
+ (indices : ∥ conv_ctx_inst (fun Ξ a b A => convSpec0 typing Σ Ξ  a b A) Γ
    (p.(pparams) ++ p.(pindices)) (p'.(pparams) ++ p'.(pindices))
    (List.rev (ind_telescope md id p.(puinst))) ∥)
  boundL boundR
@@ -215,7 +215,7 @@ Theorem template_split_retained_case_scrutinees Γ Δ ci p p' c c' brs brs' T U 
      (subst_instance_sort p.(puinst) id.(ind_sort))
      (trans_local Δ) (trans (tInd ci.(ci_ind) p'.(puinst) (p'.(pparams) ++ p'.(pindices))))
      (subst_instance_sort p'.(puinst) id.(ind_sort)) (trans c) (trans c')) (Some answer) /\
-   (answer = true <-> ∥ cumulSpec0 typing Σ Γ Conv c c'
+   (answer = true <-> ∥ convSpec0 typing Σ Γ  c c'
      (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))) ∥).
 Proof.
  destruct id.(ind_relevance) eqn:relevance.
@@ -371,14 +371,14 @@ Proof.
       - split; [discriminate|]. intros no agreement.
         pose proof (case_parameters_of_agreement (sq wfΣ) eq_refl declared agreement) as [walk].
         assert (yes : false = true).
-        { apply argCorrect. apply sq. exact (cumul_ctx_inst_impl walk (fun _ _ _ d => d.1)). }
+        { apply argCorrect. apply sq. exact (conv_ctx_inst_impl walk (fun _ _ _ d => d.1)). }
         discriminate yes. }
  pose proof (indices := proj1 argCorrect eq_refl).
- assert (typedIndices : ∥ cumul_ctx_inst (typed_cumul (Σ := Σ)) Γ
+ assert (typedIndices : ∥ conv_ctx_inst (typed_conv (Σ := Σ)) Γ
    (p.(pparams) ++ p.(pindices)) (p'.(pparams) ++ p'.(pindices))
    (List.rev (ind_telescope md id p.(puinst))) ∥).
- { destruct indices as [walk]. apply sq. exact (cumul_ctx_inst_impl walk
-     (fun a b T converted => (converted,cumul_typing wfΣ Γ Conv a b T converted))). }
+ { destruct indices as [walk]. apply sq. exact (conv_ctx_inst_impl walk
+     (fun a b T converted => (converted,conv_typing wfΣ Γ  a b T converted))). }
  assert (requestsL' : forall q : view_problem (Σ := Σ), case_scrutinee_component Γ ci p c id q ->
    exists certificate, view_problem_represents q certificate /\ comparison_certificate_size certificate < csize left).
  { intros q component. exact (requestsL q component). }
@@ -585,10 +585,10 @@ Proof.
    graph body (split_neutral (trans_local parent.(origin_request).(problem_context))
      (trans_local parent.(request_origin).(origin_context)) (trans (tCoFix ds idx)) (trans (tCoFix es idx')))
      (Some answer) /\
-   (answer = true <-> ∥ cumulSpec0 typing Σ parent.(origin_request).(problem_context) Conv
+   (answer = true <-> ∥ convSpec0 typing Σ parent.(origin_request).(problem_context)
      (tCoFix ds idx) (tCoFix es idx') parent.(origin_request).(problem_type) ∥)).
  { rw shape right_shape in shortcut.
-   assert (agrees : ∥ cumulSpec0 typing Σ parent.(origin_request).(problem_context) Conv
+   assert (agrees : ∥ convSpec0 typing Σ parent.(origin_request).(problem_context)
      (tCoFix ds idx) (tCoFix es idx') parent.(origin_request).(problem_type) ∥ ->
      ∥ declarative_neutral_agree Σ parent.(origin_request).(problem_context) (tCoFix ds idx) (tCoFix es idx') ∥).
    { intros [converted]. destruct positive as [positive]. apply sq.
@@ -1602,7 +1602,7 @@ Lemma template_split_exposed_positive_rejection (parent : origin_view_problem (�
  (computed : graph body (split_neutral (trans_local parent.(origin_request).(problem_context))
    (trans_local parent.(request_origin).(origin_context)) (trans parent.(origin_request).(problem_left))
    (trans parent.(origin_request).(problem_right))) (Some false))
- (rejected : ∥ cumulSpec0 typing Σ parent.(origin_request).(problem_context) Conv
+ (rejected : ∥ convSpec0 typing Σ parent.(origin_request).(problem_context)
    parent.(origin_request).(problem_left) parent.(origin_request).(problem_right) parent.(origin_request).(problem_type) ∥ -> False)
  (earlier_heads : forall Γ t (query : template_head_task (Σ := Σ) Γ t),
    template_partial_evidence_lt
@@ -1773,10 +1773,10 @@ Lemma template_split_function_conversion_iff (parent : origin_view_problem (Σ :
  na sa sb A B nb sa' sb' A' B' shape own_shape annots sortsA wsA wsA' sortsB wsB' :
  let child := origin_function_body (sq wfΣ) (sq hInj) (sq hNorm) parent
    na sa sb A B nb sa' sb' A' B' shape own_shape annots sortsA wsA wsA' sortsB wsB' in
- ∥ cumulSpec0 typing Σ child.(origin_request).(problem_context) Conv
+ ∥ convSpec0 typing Σ child.(origin_request).(problem_context)
      child.(origin_request).(problem_left) child.(origin_request).(problem_right)
      child.(origin_request).(problem_type) ∥ <->
- ∥ cumulSpec0 typing Σ parent.(origin_request).(problem_context) Conv
+ ∥ convSpec0 typing Σ parent.(origin_request).(problem_context)
      parent.(origin_request).(problem_left) parent.(origin_request).(problem_right)
      parent.(origin_request).(problem_type) ∥.
 Proof.
@@ -1790,13 +1790,13 @@ Proof.
  - intro bodies. rw shape. apply (eta_fun_conversion (sq wfΣ) hs ht hu).
    destruct bodies as [bodies], annotation as [annotation].
    pose proof (eta_expansion_typing (Σ := Σ) (sq wfΣ) hs ht) as [bodyTyped]. apply sq.
-   eapply cumul_Trans; [exact (typing_closed_context (wfΣ := wfΣ) bodyTyped)|exact bodies|].
-   now apply cumul_Sym.
+   eapply conv_Trans; [exact (typing_closed_context (wfΣ := wfΣ) bodyTyped)|exact bodies|].
+   now apply conv_Sym.
  - intro converted. rw shape in converted.
    pose proof (eta_fun_conversion_inverse (sq wfΣ) hs ht hu converted) as [bodyConv].
    destruct annotation as [annotation].
    pose proof (eta_expansion_typing (Σ := Σ) (sq wfΣ) hs ht) as [bodyTyped]. apply sq.
-   eapply cumul_Trans; [exact (typing_closed_context (wfΣ := wfΣ) bodyTyped)|exact bodyConv|exact annotation].
+   eapply conv_Trans; [exact (typing_closed_context (wfΣ := wfΣ) bodyTyped)|exact bodyConv|exact annotation].
 Qed.
 End Functions.
 
@@ -2624,7 +2624,7 @@ Local Abbreviation csize c := (certified_derivation_size _ c).
 Lemma template_split_fix_block_conversion Γ ds es idx
  (block : ∥ chain_mfixpoint Σ Γ ds es ∥) :
  forall A B, typing Σ Γ (tFix ds idx) A -> typing Σ Γ (tFix es idx) B ->
- ∥ cumulSpec0 typing Σ Γ Conv (tFix ds idx) (tFix es idx) A ∥.
+ ∥ convSpec0 typing Σ Γ  (tFix ds idx) (tFix es idx) A ∥.
 Proof.
  intros A B left right.
  exact (fix_chain_conversion (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) eq_refl (sq left) (sq right) block).
@@ -3499,12 +3499,12 @@ Local Abbreviation exec := (orec_returns body).
 Lemma template_split_prim_values_agreement Γ Δ A A' au au' vs0 ws0
  (child : forall v w, In v vs0 -> In w ws0 -> exists answer,
    graph body (split_compare (trans_local Γ) (trans A) (sType au) (trans_local Δ) (trans A') (sType au') (trans v) (trans w)) (Some answer) /\
-   (answer = true <-> ∥ cumulSpec0 typing Σ Γ Conv v w A ∥)) :
+   (answer = true <-> ∥ convSpec0 typing Σ Γ  v w A ∥)) :
  forall vs ws, (forall v, In v vs -> In v vs0) -> (forall w, In w ws -> In w ws0) ->
  exists answer, exec (TemplateSplit.compare_list
    (TemplateSplit.compare (trans_local Γ) (trans A) (sType au) (trans_local Δ) (trans A') (sType au'))
    (map trans vs) (map trans ws)) (Some answer) /\
- (answer = true <-> ∥ All2 (fun v w => cumulSpec0 typing Σ Γ Conv v w A) vs ws ∥).
+ (answer = true <-> ∥ All2 (fun v w => convSpec0 typing Σ Γ  v w A) vs ws ∥).
 Proof.
  induction vs as [|v vs IH]; intros [|w ws] inv inw; cbn [map TemplateSplit.compare_list].
  - exists true. split; [unfold TemplateSplit.pure; constructor|]. split; [intros _; exact (sq All2_nil)|reflexivity].
@@ -3519,7 +3519,7 @@ Proof.
      * split.
        -- intro e. destruct (proj1 ca eq_refl) as [hv]. destruct (proj1 cb e) as [hs]. exact (sq (All2_cons hv hs)).
        -- intros [h]. depelim h. apply (proj2 cb). match goal with t : All2 _ vs ws |- _ => exact (sq t) end.
-     * split; [discriminate|]. intros [h]. depelim h. match goal with c : cumulSpec0 _ _ _ _ v w _ |- _ => discriminate (proj2 ca (sq c)) end.
+     * split; [discriminate|]. intros [h]. depelim h. match goal with c : convSpec0 _ _ _  v w _ |- _ => discriminate (proj2 ca (sq c)) end.
 Qed.
 
 Lemma template_split_prim_neutral_agreement (parent : origin_view_problem (Σ := Σ)) p p'
@@ -3548,7 +3548,7 @@ Proof.
    graph body (split_neutral (trans_local Γ) (trans_local Δ) (trans (tPrim p)) (trans (tPrim p'))) (Some answer)).
  { intros answer step. apply (orec_returns_graph body (split_neutral _ _ _ _)). template_split_unfold backend. exact step. }
  assert (agree_inv : forall p'', ∥ declarative_neutral_agree Σ Γ (tPrim p) (tPrim p'') ∥ ->
-   ∥ cumul_prims (fun Δ t u A => cumulSpec0 typing Σ Δ Conv t u A) (compare_universe Σ Conv) Γ p p'' ∥).
+   ∥ conv_prims (fun Δ t u A => convSpec0 typing Σ Δ  t u A) (compare_universe Σ Conv) Γ p p'' ∥).
  { intros p'' [agree]. destruct (declarative_neutral_prim_left agree) as [q [e prims]]. injection e as e. subst q. exact (sq prims). }
  destruct p as [tag m]; destruct m as [i|fl|st|a]; destruct p' as [tag' m']; destruct m' as [i'|fl'|st'|a'].
  all: unfold TemplateSplit.neutral_step in graphN; rw shortcut in graphN.
@@ -3641,13 +3641,13 @@ Proof.
         eapply template_backend_bind; [apply template_backend_compare; exact graphT|]. cbv beta iota.
         unfold TemplateSplit.pure. constructor.
       - split; [discriminate|]. intros _ agree. destruct (agree_inv _ agree) as [prims]. depelim prims.
-        match goal with h : cumulSpec0 _ _ _ _ (array_type a) _ _ |- _ => discriminate (proj2 corrT (sq h)) end. }
+        match goal with h : convSpec0 _ _ _  (array_type a) _ _ |- _ => discriminate (proj2 corrT (sq h)) end. }
  pose proof (proj1 corrT eq_refl) as convT.
  assert (hdefR' : ∥ typing Σ Γ a'.(array_default) a.(array_type) ∥).
- { destruct convT as [cT]. apply sq. exact (type_Conv Σ _ _ _ _ _ hdefR htyL (cumul_Sym _ _ _ _ _ _ _ cT)). }
+ { destruct convT as [cT]. apply sq. exact (type_Conv Σ _ _ _ _ _ hdefR htyL (conv_Sym _ _ _  _ _ _ cT)). }
  assert (hvalR' : forall w, In w a'.(array_value) -> ∥ typing Σ Γ w a.(array_type) ∥).
  { intros w hw. destruct convT as [cT]. destruct (All_In _ _ _ hw hvalR) as [tw]. apply sq.
-   exact (type_Conv Σ _ _ _ _ _ tw htyL (cumul_Sym _ _ _ _ _ _ _ cT)). }
+   exact (type_Conv Σ _ _ _ _ _ tw htyL (conv_Sym _ _ _  _ _ _ cT)). }
  pose (qD := {| problem_context := Γ; problem_left := a.(array_default); problem_right := a'.(array_default);
    problem_type := a.(array_type); problem_sort := sType a.(array_universe); problem_kind := CompareValue;
    problem_left_typed := sq hdefL; problem_right_typed := hdefR'; problem_type_sorted := sq htyL |}).
@@ -3661,12 +3661,12 @@ Proof.
         eapply template_backend_bind; [apply template_backend_compare; exact graphD|]. cbv beta iota.
         unfold TemplateSplit.pure. constructor.
       - split; [discriminate|]. intros _ agree. destruct (agree_inv _ agree) as [prims]. depelim prims.
-        match goal with h : cumulSpec0 _ _ _ _ (array_default a) _ _ |- _ => discriminate (proj2 corrD (sq h)) end. }
+        match goal with h : convSpec0 _ _ _  (array_default a) _ _ |- _ => discriminate (proj2 corrD (sq h)) end. }
  pose proof (proj1 corrD eq_refl) as convD.
  assert (childV : forall v w, In v a.(array_value) -> In w a'.(array_value) -> exists answer,
    graph body (split_compare (trans_local Γ) (trans a.(array_type)) (sType a.(array_universe)) (trans_local Δ)
      (trans a'.(array_type)) (sType a'.(array_universe)) (trans v) (trans w)) (Some answer) /\
-   (answer = true <-> ∥ cumulSpec0 typing Σ Γ Conv v w a.(array_type) ∥)).
+   (answer = true <-> ∥ convSpec0 typing Σ Γ  v w a.(array_type) ∥)).
  { intros v w hv hw. destruct (All_In _ _ _ hv hvalL) as [tv]. destruct (All_In _ _ _ hw hvalO) as [tw].
    pose (qV := {| problem_context := Γ; problem_left := v; problem_right := w; problem_type := a.(array_type);
      problem_sort := sType a.(array_universe); problem_kind := CompareValue; problem_left_typed := sq tv;

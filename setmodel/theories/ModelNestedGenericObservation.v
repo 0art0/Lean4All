@@ -231,7 +231,7 @@ Qed.
 Section GenericContainer.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ} (g : genv)
- (conversion_sound : forall Γ pb t u A, cumulSpec0 typing Σ Γ pb t u A -> Pcm Σ g Γ pb t u A)
+ (conversion_sound : forall Γ  t u A, convSpec0 typing Σ Γ  t u A -> Pcm Σ g Γ  t u A)
  (kn : kername) (md : mutual_inductive_body) (body : one_inductive_body) (marker : inductive)
  (nrec : nat) (instance : Instance.t) (actual targets : list term)
  (declared : lookup_env Σ kn = Some (InductiveDecl md))

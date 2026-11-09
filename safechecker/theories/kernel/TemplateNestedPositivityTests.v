@@ -252,7 +252,7 @@ Proof.
    + exact(loop_P _ localenv_nil).
    + apply C.dn_red_refl.
    + apply C.dn_whnf_ind.
-   + apply cumul_Refl. exact(loop_P _ localenv_nil).
+   + apply conv_Refl. exact(loop_P _ localenv_nil).
  - apply C.dn_type_ind with(mdecl:=cycle_block cycle_P_body)(idecl:=cycle_P_body).
    + split;[left;reflexivity|reflexivity].
    + exact(loop_P _ localenv_nil).
@@ -335,7 +335,7 @@ Proof.
    rw (closedu_subst_instance_univ [] s closed) in typed. exact typed.
  - reflexivity.
  - constructor.
- - change(comparison_positive_constructor (cumulSpec0 typing) Σ kn
+ - change(comparison_positive_constructor (convSpec0 typing) Σ kn
     (cycle_block(cycle_body(mkInd kn 0)s rel)) 0 []
     (tInd(mkInd kn 0)(abstract_ind_instance(cycle_block(cycle_body(mkInd kn 0)s rel)))[])).
    constructor. constructor.

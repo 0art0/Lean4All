@@ -283,7 +283,7 @@ Proof.
  destruct (domains _ _ domainL domainR) as [types].
  destruct (values _ _ (unlift_TermTyp declL) (unlift_TermTyp declR)) as [definitions].
  pose proof (sorts := sort_of_type_unique wfΣ hNorm hInj
-   (cumul_typing wfΣ _ Conv _ _ _ types).2 domainR).
+   (conv_typing wfΣ _  _ _ _ types).2 domainR).
  pose proof (commonBody := alpha_vdef_typ (wfΣ := wfΣ) annots sorts
    declL declR types definitions bodyR).
  destruct (bodies _ _ bodyL commonBody) as [convertedBody].
@@ -294,30 +294,30 @@ Proof.
  pose proof (wfΓ := typing_wf_local domainL).
  pose proof (wfL := typing_wf_local bodyL).
  pose proof (sub := PCUICSubslet.subslet_def_tip (na := na) (sT := s) (unlift_TermTyp declL)).
- pose proof (c1 := cumul_zeta typing Σ Γ Conv na A body value B s sB declL bodyL codL).
+ pose proof (c1 := conv_zeta typing Σ Γ  na A body value B s sB declL bodyL codL).
  pose proof (c2 := PCUICSubstCongr.conv_subslet_subst_conv (wfΣ := wfΣ) (Ξ := [vdef na s value A]) wfΓ wfL sub convertedBody).
- pose proof (c3 := cumul_zeta typing Σ Γ Conv na A body' value B' s sB' declL commonBody codRL).
- assert (c4 : cumulSpec0 typing Σ Γ Conv (tLetIn na' s' value' A' body' B') (tLetIn na s value A body' B')
+ pose proof (c3 := conv_zeta typing Σ Γ  na A body' value B' s sB' declL commonBody codRL).
+ assert (c4 : convSpec0 typing Σ Γ  (tLetIn na' s' value' A' body' B') (tLetIn na s value A body' B')
    (B' {0 := value'})).
- { eapply cumul_LetIn.
+ { eapply conv_LetIn.
    - now symmetry.
    - now apply compare_sort_sym'.
    - exact (typing_wf_sort wfΣ domainL).
    - exact declR.
-   - eapply conversion_retype; [exact wfΣ|eapply cumul_Sym; exact definitions|].
+   - eapply conversion_retype; [exact wfΣ|eapply conv_Sym; exact definitions|].
      exact (unlift_TermTyp declR).
-   - eapply conversion_retype; [exact wfΣ|eapply cumul_Sym; exact types|exact domainR].
-   - exact (cumul_Refl typing Σ _ Conv _ _ codR).
-   - exact (cumul_Refl typing Σ _ Conv _ _ bodyR). }
+   - eapply conversion_retype; [exact wfΣ|eapply conv_Sym; exact types|exact domainR].
+   - exact (conv_Refl typing Σ _  _ _ codR).
+   - exact (conv_Refl typing Σ _  _ _ bodyR). }
  pose proof (hcl := PCUICClosedTyp.typing_closed_context (wfΣ := wfΣ) domainL).
  apply sq.
  pose proof (e1 := conversion_retype wfΣ c1 left).
- pose proof (e2 := conversion_retype wfΣ c2 (cumul_typing wfΣ _ Conv _ _ _ e1).2).
- pose proof (e3 := conversion_retype wfΣ (cumul_Sym typing Σ Γ Conv _ _ _ c3) (cumul_typing wfΣ _ Conv _ _ _ e2).2).
- pose proof (e4 := conversion_retype wfΣ (cumul_Sym typing Σ Γ Conv _ _ _ c4) (cumul_typing wfΣ _ Conv _ _ _ e3).2).
- eapply cumul_Trans; [exact hcl|exact e1|].
- eapply cumul_Trans; [exact hcl|exact e2|].
- eapply cumul_Trans; [exact hcl|exact e3|exact e4].
+ pose proof (e2 := conversion_retype wfΣ c2 (conv_typing wfΣ _  _ _ _ e1).2).
+ pose proof (e3 := conversion_retype wfΣ (conv_Sym typing Σ Γ  _ _ _ c3) (conv_typing wfΣ _  _ _ _ e2).2).
+ pose proof (e4 := conversion_retype wfΣ (conv_Sym typing Σ Γ  _ _ _ c4) (conv_typing wfΣ _  _ _ _ e3).2).
+ eapply conv_Trans; [exact hcl|exact e1|].
+ eapply conv_Trans; [exact hcl|exact e2|].
+ eapply conv_Trans; [exact hcl|exact e3|exact e4].
 Qed.
 Lemma template_erasure_nonapplication_head t (ordinary : isApp t = false) :
  (AstUtils.decompose_app (trans t)).1 = template_origin_head t.
@@ -578,7 +578,7 @@ Qed.
 
 Theorem template_erasure_structural_coherence {Γ t u A B} :
  trans t = trans u -> Σ ;;; Γ |- t : A -> Σ ;;; Γ |- u : B -> PCUICConversionChain.Chain Σ Γ A B ->
- ∥ cumulSpec0 typing Σ Γ Conv t u A ∥.
+ ∥ convSpec0 typing Σ Γ  t u A ∥.
 Proof.
  intros erased left right ch. sq.
  eapply PCUICCertifiedNormalComputation.erasure_coherence; try eassumption.
@@ -592,22 +592,22 @@ Qed.
 Theorem template_erased_join_conversion {Γ t u A B} :
  TemplateConversionSimulations.TemplateConversionJoin.template_erased_join Σ Γ Γ t u ->
  Σ ;;; Γ |- t : A -> Σ ;;; Γ |- u : B -> PCUICConversionChain.Chain Σ Γ A B ->
- ∥ cumulSpec0 typing Σ Γ Conv t u A ∥.
+ ∥ convSpec0 typing Σ Γ  t u A ∥.
 Proof.
  intros join left right ch.
  destruct (join _ _ left right) as [[t' [u' [ct [cu e]]]]].
- pose proof (t'A := (cumul_typing wfΣ _ Conv _ _ _ ct).2).
- pose proof (u'B := (cumul_typing wfΣ _ Conv _ _ _ cu).2).
+ pose proof (t'A := (conv_typing wfΣ _  _ _ _ ct).2).
+ pose proof (u'B := (conv_typing wfΣ _  _ _ _ cu).2).
  pose proof (uA := PCUICChainCollapse.chain_retype wfΣ (PCUICConversionChain.chain_sym ch) right).
  pose proof (cuA := conversion_retype wfΣ cu uA).
- assert (cw : cumulSpec0 typing Σ Γ Conv t' u' A).
+ assert (cw : convSpec0 typing Σ Γ  t' u' A).
  { eapply PCUICCertifiedNormalComputation.erasure_coherence; try eassumption.
    all: try exact (PCUICNormalComparisonInduction.comparison_neutral_injectivity hComparison).
    exact (normal_ctx_move_refl (typing_wf_local left), eq_refl). }
  sq. pose proof (closed := PCUICClosedTyp.typing_closed_context (wfΣ := wfΣ) left).
- eapply cumul_Trans; [exact closed|exact ct|].
- eapply cumul_Trans; [exact closed|exact cw|].
- exact (cumul_Sym _ _ _ _ _ _ _ cuA).
+ eapply conv_Trans; [exact closed|exact ct|].
+ eapply conv_Trans; [exact closed|exact cw|].
+ exact (conv_Sym _ _ _  _ _ _ cuA).
 Qed.
 End Coherence.
 End TemplateConversionErasureCoherence.

@@ -101,8 +101,8 @@ Lemma case_guard_conversion_transport
     (headInjectivity : DeclarativeComparisonInjectivity Σ) {Δ lt rt lu ru s s'} :
   Chain Σ Δ lt lu -> Chain Σ Δ rt ru ->
   Σ ;;; Δ |- lu : tSort s' -> Σ ;;; Δ |- ru : tSort s' ->
-  cumulSpec0 typing Σ Δ Conv lt rt (tSort s) ->
-  cumulSpec0 typing Σ Δ Conv lu ru (tSort s').
+  convSpec0 typing Σ Δ  lt rt (tSort s) ->
+  convSpec0 typing Σ Δ  lu ru (tSort s').
 Proof.
   intros cl cr hl hr c.
   pose proof (chain_trans (chain_sym cl) (chain_trans (chain_of_conv c) cr)) as ch.
@@ -198,7 +198,7 @@ Lemma case_guard_transport_forms
     {Δ cd lt rt lu ru s s' sl sr nl nr} :
   Chain Σ Δ lt lu -> Chain Σ Δ rt ru ->
   Σ ;;; Δ |- lu : tSort s' -> Σ ;;; Δ |- ru : tSort s' ->
-  cumulSpec0 typing Σ Δ Conv lt rt (tSort s) ->
+  convSpec0 typing Σ Δ  lt rt (tSort s) ->
   TypingCertificates.deep_type Σ Δ lu nl sl -> TypingCertificates.deep_type Σ Δ ru nr sr ->
   constructor_fields_are_proofs cd = true ->
   normal_case_guard Σ cd nl nr = true.
@@ -220,7 +220,7 @@ Lemma case_guard_conversion
   normal_derivation Σ (nj_type (ic_context d) (ic_right d) nr p.(psort)) ->
   normal_case_guard Σ (ic_cdecl d) nl nr = true ->
   constructor_fields_are_proofs (ic_cdecl d) = true ×
-  cumulSpec0 typing Σ (ic_context d) Conv (ic_left d) (ic_right d) (tSort p.(psort)).
+  convSpec0 typing Σ (ic_context d)  (ic_left d) (ic_right d) (tSort p.(psort)).
 Proof.
   intros typed dl dr guard.
   destruct (normal_case_guard_true _ _ _ _ guard) as [fields eqb].
@@ -235,7 +235,7 @@ Lemma case_guard_transport
     {Δ cd lt rt lu ru s s' nl nr} :
   Chain Σ Δ lt lu -> Chain Σ Δ rt ru ->
   Σ ;;; Δ |- lu : tSort s' -> Σ ;;; Δ |- ru : tSort s' ->
-  cumulSpec0 typing Σ Δ Conv lt rt (tSort s) ->
+  convSpec0 typing Σ Δ  lt rt (tSort s) ->
   normal_derivation Σ (nj_type Δ lu nl s') -> normal_derivation Σ (nj_type Δ ru nr s') ->
   constructor_fields_are_proofs cd = true ->
   normal_case_guard Σ cd nl nr = true.

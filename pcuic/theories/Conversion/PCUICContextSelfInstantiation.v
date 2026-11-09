@@ -93,9 +93,9 @@ Qed.
 Lemma conv_subst_identity {Γ} : wf_local Σ Γ -> conv_subst (Σ := Σ) Γ Γ ids ids Γ Γ.
 Proof.
  intro w. constructor; try exact w; try exact (well_subst_identity w);
- try exact (cumul_ctx_pb_refl w).
+ try exact (conv_ctx_refl w).
  intros n d lookup. rw subst_ids.
- exact (cumul_Refl typing Σ Γ Conv _ _ (type_Rel Σ Γ n d w lookup)).
+ exact (conv_Refl typing Σ Γ  _ _ (type_Rel Σ Γ n d w lookup)).
 Qed.
 
 Local Arguments cs_left {cf gc Σ Γ Γ' σ σ' Δ Δ'} _.
@@ -104,17 +104,17 @@ Local Arguments cs_wf {cf gc Σ Γ Γ' σ σ' Δ Δ'} _.
 Lemma conv_subst_extend_expanded {Γ σ d t} :
  conv_subst (Σ := Σ) Γ Γ σ ids Γ Γ ->
  wf_local Σ (Γ ,, d) ->
- cumulSpec0 typing Σ (Γ ,, d) Conv t (tRel 0) (lift0 1 (decl_type d).[σ]) ->
+ convSpec0 typing Σ (Γ ,, d)  t (tRel 0) (lift0 1 (decl_type d).[σ]) ->
  (forall b, decl_body d = Some b -> t = lift0 1 b.[σ]) ->
  conv_subst (Σ := Σ) (Γ ,, d) (Γ ,, d) (t ⋅ (σ ∘s ↑)) ids (Γ ,, d) (Γ ,, d).
 Proof.
  intros h w ht hb. constructor; try exact w; try exact (well_subst_identity w);
- try exact (cumul_ctx_pb_refl w).
- - exact (well_subst_extend_expanded w (cs_left h) (cumul_typing wfΣ _ _ _ _ _ ht).1 hb).
+ try exact (conv_ctx_refl w).
+ - exact (well_subst_extend_expanded w (cs_left h) (conv_typing wfΣ _  _ _ _ ht).1 hb).
  - intros [|n] decl e.
    + cbn in e. noconf e. cbn [subst_cons]. rw lift0_inst in ht. sigma in ht. sigma. exact ht.
    + cbn in e. pose proof (cs_conv h _ _ e) as hc.
-     pose proof (weakening_cumulSpec0_0 (Σ := Σ) (Γ' := [d])
+     pose proof (weakening_convSpec0_0 (Σ := Σ) (Γ' := [d])
        w (wf_local_closed_context (Σ := Σ) (cs_wf h)) hc) as hw.
      cbn in hw. sigma in hw. sigma. exact hw.
 Qed.
@@ -145,29 +145,29 @@ Proof.
    cbn in eqs. noconf eqs.
    pose proof (typing_subst_congr hA _ _ _ _ _ ih) as convA.
    rw subst_ids in convA. cbn in convA.
-   pose proof (weakening_cumulSpec0_0 (Σ := Σ) (Γ' := [{|decl_name:=na;decl_body:=body;decl_type:=A;decl_sort:=s|}])
+   pose proof (weakening_convSpec0_0 (Σ := Σ) (Γ' := [{|decl_name:=na;decl_body:=body;decl_type:=A;decl_sort:=s|}])
      w (wf_local_closed_context (Σ := Σ) wt) convA) as liftedA.
    cbn in liftedA.
    assert (typedRel : typing Σ (Γ ,,, Δ ,, {|decl_name:=na;decl_body:=body;decl_type:=A;decl_sort:=s|})
       (tRel 0) (lift0 1 A.[unfold_local_definitions Δ])).
    { eapply type_Conv.
      - exact (type_Rel Σ _ 0 _ w eq_refl).
-     - exact (cumul_typing wfΣ _ _ _ _ _ liftedA).1.
-     - exact (cumul_Sym typing Σ _ _ _ _ _ liftedA). }
+     - exact (conv_typing wfΣ _  _ _ _ liftedA).1.
+     - exact (conv_Sym typing Σ _  _ _ _ liftedA). }
    destruct body as [b|].
    + cbn [unfold_local_definitions]. apply (conv_subst_extend_expanded ih w).
      * pose proof (typing_subst_congr hb _ _ _ _ _ ih) as convb.
        rw subst_ids in convb.
-       pose proof (weakening_cumulSpec0_0 (Σ := Σ) (Γ' := [vdef na s b A])
+       pose proof (weakening_convSpec0_0 (Σ := Σ) (Γ' := [vdef na s b A])
          w (wf_local_closed_context (Σ := Σ) wt) convb) as liftedb.
        cbn in liftedb.
-       eapply cumul_Trans; [exact (wf_local_closed_context (Σ := Σ) w)|exact liftedb|].
-       eapply cumul_Sym.
+       eapply conv_Trans; [exact (wf_local_closed_context (Σ := Σ) w)|exact liftedb|].
+       eapply conv_Sym.
        eapply conversion_retype; [exact wfΣ| |exact typedRel].
-       exact (cumul_rel typing Σ _ Conv 0 b (vdef na s b A) w eq_refl eq_refl).
+       exact (conv_rel typing Σ _  0 b (vdef na s b A) w eq_refl eq_refl).
      * intros b' eq. cbn in eq. noconf eq. reflexivity.
    + cbn [unfold_local_definitions]. apply (conv_subst_extend_expanded ih w).
-     * exact (cumul_Refl typing Σ _ Conv _ _ typedRel).
+     * exact (conv_Refl typing Σ _  _ _ typedRel).
      * intros b eq. discriminate.
 Qed.
 

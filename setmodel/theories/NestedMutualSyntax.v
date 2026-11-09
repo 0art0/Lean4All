@@ -127,7 +127,7 @@ Proof.
 Qed.
 Corollary nested_constructor_target_production {cf : checker_flags} {gc : GuardChecker} source target md originals Σ Γ result view :
  nested_constructor_valid source target md originals Γ view ->
- comparison_positive_constructor (cumulSpec0 typing) Σ target md result Γ
+ comparison_positive_constructor (convSpec0 typing) Σ target md result Γ
    (nested_constructor_target target (abstract_ind_instance md) originals result view).
 Proof. intro valid. apply positive_constructor_is_comparison_nested. eapply nested_constructor_target_positive; eassumption. Qed.
 

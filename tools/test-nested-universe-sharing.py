@@ -9,7 +9,7 @@ import argparse
 import os
 import re
 from pathlib import Path
-from checker_layout import project_flags
+from checker_layout import project_flags, template_dir
 import subprocess
 import tempfile
 
@@ -20,7 +20,7 @@ args = parser.parse_args()
 root = Path(__file__).resolve().parent.parent
 prefix = ['opam', 'exec', f'--switch={args.switch}', '--']
 env = os.environ.copy()
-env['OCAMLPATH'] = str(root / 'template-rocq') + (':' + env['OCAMLPATH'] if env.get('OCAMLPATH') else '')
+env['OCAMLPATH'] = str(template_dir(root)) + (':' + env['OCAMLPATH'] if env.get('OCAMLPATH') else '')
 
 # Modules merged since the baseline, keyed by their current file.
 MERGED_MODULES = {
@@ -142,7 +142,7 @@ with tempfile.TemporaryDirectory(prefix='rocq-nested-sharing-') as scratch:
     work = Path(scratch)
     mappings = []
     for folder, ns in [('utils','Utils'), ('common','Common'), ('pcuic','PCUIC'),
-                       ('template-rocq','Template'), ('template-pcuic','TemplatePCUIC'),
+                       ('template','Template'), ('template','TemplatePCUIC'),
                        ('safechecker','SafeChecker'), ('export','Export')]:
         mappings += project_flags(root, folder, ns)
     (work / 'SharingExtraction.v').write_text(source)

@@ -7,7 +7,9 @@ exec 9>/home/rocq4lean/.claude/jobs/metalean-rocq-build.lock
 flock -w 7200 9 || { echo "LOCK TIMEOUT"; exit 98; }
 ulimit -v 16777216
 ML="${METALEAN_SOURCE:-/home/rocq4lean/MetaLean}"
-export OCAMLPATH="$ML/template-rocq"
+ROCQ4ALL_TEMPLATE_DIR="$ML/template"
+[[ -d "$ROCQ4ALL_TEMPLATE_DIR" ]] || ROCQ4ALL_TEMPLATE_DIR="$ML/template-rocq"
+export OCAMLPATH="$ROCQ4ALL_TEMPLATE_DIR"
 timeout -k 10 14400 make -C "$ML/pcuic" -f Makefile.rocq -j4 || { echo "=== PCUIC FAILED"; exit 1; }
 checker_targets=$(python3 "$(dirname "$0")/../checker_layout.py" --root "$ML" --targets \
   TemplateIndCheck PCUICUncheckedGuard TemplateConversionTwoContexts \

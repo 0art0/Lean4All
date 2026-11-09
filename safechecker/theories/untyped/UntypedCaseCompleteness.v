@@ -126,8 +126,8 @@ Qed.
 
 End Lists.
 
-Lemma cumul_ctx_inst_pairs cumul Γ xs ys Δ :
-  cumul_ctx_inst cumul Γ xs ys Δ -> All2 (fun x y => ∑ A, cumul Γ x y A) xs ys.
+Lemma conv_ctx_inst_pairs cumul Γ xs ys Δ :
+  conv_ctx_inst cumul Γ xs ys Δ -> All2 (fun x y => ∑ A, cumul Γ x y A) xs ys.
 Proof.
   induction 1.
   - constructor.
@@ -302,8 +302,8 @@ Proof.
     assert (valueC : C.deep_normal Σ Γ c nc (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))) nI sI).
     { unfold C.deep_normal.
       eapply C.dn_normal_red with (t' := c) (A' := tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))).
-      - eapply C.dn_red_type; [exact typedI|apply C.dn_red_refl|apply C.dn_whnf_ind|exact (cumul_Refl _ _ _ _ _ _ typedI)].
-      - eapply C.dn_red_term; [exact typedI|exact typedC|apply C.dn_red_refl| |exact (cumul_Refl _ _ _ _ _ _ typedC)].
+      - eapply C.dn_red_type; [exact typedI|apply C.dn_red_refl|apply C.dn_whnf_ind|exact (conv_Refl _ _ _  _ _ typedI)].
+      - eapply C.dn_red_term; [exact typedI|exact typedC|apply C.dn_red_refl| |exact (conv_Refl _ _ _  _ _ typedC)].
         exact (C.dn_whnf_ne _ _ _ (normal_derivation_neutral_whne wfΣ certC)).
       - eapply C.dn_normal_neutral; [exact typedC|exact certI|exact I| |exact certC|exact certTc|exact (normal_form_eqb_el _ _ _ _ _ eqbI ltac:(exact (normal_sort_eqb_sym _ _ _ sortsI)))|exact (normal_sort_eqb_relevance _ _ _ ltac:(exact (normal_sort_eqb_sym _ _ _ sortsI)))].
         intros i u args md' id' e decl. injection e as <- <- <-.
@@ -381,7 +381,7 @@ Proof.
   destruct (joint_comparison_induction wfΣ hNorm hInj hComparison (S (nf_size (rename_nf (lift_renaming #|Δ| #|Ξ|) n))))
     as [typesBelow _].
   pose proof (agree := typesBelow _ (Nat.lt_succ_diag_r _) _ _ _ _ _ _ _ _
-    (normal_ctx_bridge_refl wfExtended) ra' lifted (cumul_Refl _ _ _ _ _ _ typedLift)).
+    (normal_ctx_bridge_refl wfExtended) ra' lifted (conv_Refl _ _ _  _ _ typedLift)).
   exists n, nA. split; [exact certa|].
   rewrite <- (nf_core_size_rename (lift_renaming #|Δ| #|Ξ|) n). exact (normal_form_eqb_size _ _ _ agree).
 Qed.
@@ -402,7 +402,7 @@ Lemma telescope_walk bound
  ctx_inst (typing Σ) Γ ys (subst_telescope σ' 0 Ξ) ->
  All (fun x => ∑ A nA s m, C.deep_normal Σ Γ x m A nA s × nf_core_size m < bound) xs ->
  exists answer, exec (Untyped.all_conv (trans_local Γ) (map trans xs) (map trans ys)) (Some answer) /\
-   (All2 (fun x y => ∑ A, cumulSpec0 typing Σ (Γ ,,, Δ0) Conv (lift0 #|Δ0| x) (lift0 #|Δ0| y) A) xs ys -> answer = true).
+   (All2 (fun x y => ∑ A, convSpec0 typing Σ (Γ ,,, Δ0)  (lift0 #|Δ0| x) (lift0 #|Δ0| y) A) xs ys -> answer = true).
 Proof.
  induction Ξ as [|[na [b|] T sd] Ξ ihΞ]; intros Δ σ σ' xs ys hw hsub typed typed' certs.
  - cbn in typed, typed'. inversion typed; inversion typed'. subst.
@@ -415,11 +415,11 @@ Proof.
    pose proof (hb := unlift_TermTyp (All_local_env_tip hwhead).2).
    pose proof (hT := unlift_TypUniv (All_local_env_tip hwhead).2).
    pose proof (hwbase := (All_local_env_app_inv hwΔ).1).
-   pose proof (bodies := typing_subst_congr_list2 hwbase hwΔ (cumul_ctx_pb_refl hwΔ) hsub hb).
-   pose proof (types := typing_subst_congr_list2 hwbase hwΔ (cumul_ctx_pb_refl hwΔ) hsub hT).
+   pose proof (bodies := typing_subst_congr_list2 hwbase hwΔ (conv_ctx_refl hwΔ) hsub hb).
+   pose proof (types := typing_subst_congr_list2 hwbase hwΔ (conv_ctx_refl hwΔ) hsub hT).
    cbn [subst0 subst] in types.
-   destruct (cumul_typing wfΣ _ _ _ _ _ bodies) as [leftBody rightBody].
-   destruct (cumul_typing wfΣ _ _ _ _ _ types) as [_ rightType].
+   destruct (conv_typing wfΣ _  _ _ _ bodies) as [leftBody rightBody].
+   destruct (conv_typing wfΣ _  _ _ _ types) as [_ rightType].
    assert (extended : conv_subslet2 (Σ := Σ) Γ (subst0 σ b :: σ) (subst0 σ' b :: σ')
      (Δ ,, vdef na sd b T) (Δ ,, vdef na sd b T)).
    { econstructor; [exact hsub|exact leftBody|exact (type_Conv _ _ _ _ _ _ rightBody rightType types)|exact bodies]. }
@@ -434,9 +434,9 @@ Proof.
    pose proof (hwΔ := (All_local_env_tip hwhead).1).
    pose proof (hT := unlift_TypUniv (All_local_env_tip hwhead).2).
    pose proof (hwbase := (All_local_env_app_inv hwΔ).1).
-   pose proof (types := typing_subst_congr_list2 hwbase hwΔ (cumul_ctx_pb_refl hwΔ) hsub hT).
+   pose proof (types := typing_subst_congr_list2 hwbase hwΔ (conv_ctx_refl hwΔ) hsub hT).
    cbn [subst0 subst] in types.
-   destruct (cumul_typing wfΣ _ _ _ _ _ types) as [leftType rightType].
+   destruct (conv_typing wfΣ _  _ _ _ types) as [leftType rightType].
    destruct xs as [|x xs]; [inversion typed|]. destruct ys as [|y ys]; [inversion typed'|].
    inversion typed; subst. inversion typed'; subst.
    match goal with hx : typing Σ Γ x (subst0 σ T), hy : typing Σ Γ y (subst0 σ' T) |- _ =>
@@ -466,7 +466,7 @@ Proof.
      { cbn [map Untyped.all_conv]. unfold Untyped.and_then.
        eapply graph_bind; [exact (exec_conv _ _ _ _ graphC)|]. constructor. }
      intro walk. depelim walk.
-     match goal with h : ∑ _, cumulSpec0 _ _ _ _ _ _ _ |- _ => destruct h as [A1 convLifted] end.
+     match goal with h : ∑ _, convSpec0 _ _ _  _ _ _ |- _ => destruct h as [A1 convLifted] end.
      pose proof (tyA := PCUICChainCollapse.chain_retype wfΣ (PCUICConversionChain.chain_sym chA) ty).
      pose proof (unlifted := conversion_strengthening0 wfΣ hInj hNorm hComparison Γ Δ0 x y A s _ wfExt typedA tyA
        sortedA convLifted).
@@ -522,7 +522,7 @@ Lemma branch_types_chain Γ ci md id p p' c c' brs brs' T U k cd br br'
  (hret : typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p) p.(preturn) (tSort p.(psort)))
  (hret' : typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p') p'.(preturn) (tSort p'.(psort)))
  (instances : cmp_universe_instance (compare_universe Σ Conv) p.(puinst) p'.(puinst))
- (walk : cumul_ctx_inst (typed_cumul (Σ := Σ)) Γ (p.(pparams) ++ p.(pindices)) (p'.(pparams) ++ p'.(pindices))
+ (walk : conv_ctx_inst (typed_conv (Σ := Σ)) Γ (p.(pparams) ++ p.(pindices)) (p'.(pparams) ++ p'.(pindices))
    (List.rev (ind_telescope md id p.(puinst))))
  (retChain : PCUICConversionChain.Chain Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p) p.(preturn) p'.(preturn))
  (cache : eq_context_upto_names br.(bcontext) (cstr_branch_context ci.(ci_ind) md cd))
@@ -550,7 +550,7 @@ Proof.
  destruct (case_predicate_length (sq wfΣ) (proj1 hd) (sq ht)) as [elenL].
  destruct (case_predicate_length (sq wfΣ) (proj1 hd) (sq hu)) as [elenR].
  exact (sq (UntypedCaseBranchChain.case_branch_type_params_chain wfΣ (eq_trans elenR (eq_sym elenL)) hd cacheP cacheP' cache wL
-   (conv_ctx_cumul_ctx ccb) ccp hret hret' retChain sortL sortR hsub)).
+   (ccb) ccp hret hret' retChain sortL sortR hsub)).
 Qed.
 
 Lemma branches_walk bound
@@ -568,7 +568,7 @@ Lemma branches_walk bound
  (hret : typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p) p.(preturn) (tSort p.(psort)))
  (hret' : typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p') p'.(preturn) (tSort p'.(psort)))
  (instances : cmp_universe_instance (compare_universe Σ Conv) p.(puinst) p'.(puinst))
- (walk : cumul_ctx_inst (typed_cumul (Σ := Σ)) Γ (p.(pparams) ++ p.(pindices)) (p'.(pparams) ++ p'.(pindices))
+ (walk : conv_ctx_inst (typed_conv (Σ := Σ)) Γ (p.(pparams) ++ p.(pindices)) (p'.(pparams) ++ p'.(pindices))
    (List.rev (ind_telescope md id p.(puinst))))
  (retChain : PCUICConversionChain.Chain Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p) p.(preturn) p'.(preturn))
  (hwΓ : wf_local Σ Γ) :
@@ -594,7 +594,7 @@ Lemma branches_walk bound
  exists answer,
    exec (Untyped.case_branches (trans_local Γ) ci rmd rid (template_erased_predicate p) k
      (map template_erased_branch brs) (map template_erased_branch brs')) (Some answer) /\
-   (forall typs, cumul_branches (fun Γ0 t u A => cumulSpec0 typing Σ Γ0 Conv t u A) (Γ ,,, Δ) pL
+   (forall typs, conv_branches (fun Γ0 t u A => convSpec0 typing Σ Γ0  t u A) (Γ ,,, Δ) pL
       (map (lift_branch #|Δ|) brs) (map (lift_branch #|Δ|) brs') typs -> answer = true).
 Proof.
  intros ptm ptm' pL ptmL k ctors brs brs' nth hL. revert brs' nth.
@@ -649,7 +649,7 @@ Proof.
    cbn [map Untyped.case_branches]. cbn [template_erased_branch Ast.bcontext Ast.bbody].
    destruct (Untyped.context_relevances (map decl_name br.(bcontext)) (map decl_name y.(bcontext))) eqn:rel; cbv beta iota.
    2:{ exists false. split; [unfold Untyped.pure; apply returns_ret|].
-       intros typs agree. cbn [map] in agree. depelim agree. match goal with h : cumul_branch _ _ _ _ _ _ |- _ => destruct h as [names _] | h : (eq_context_upto_names _ _ × _) |- _ => destruct h as [names _] end. exfalso.
+       intros typs agree. cbn [map] in agree. depelim agree. match goal with h : conv_branch _ _ _ _ _ _ |- _ => destruct h as [names _] | h : (eq_context_upto_names _ _ × _) |- _ => destruct h as [names _] end. exfalso.
        cbn [lift_branch map_branch_k bcontext] in names. unfold Datatypes.id in names.
        rewrite (context_relevances_complete _ _ names) in rel. discriminate rel. }
    rewrite (constructor_translated _ _ _ _ _ _ _ _ one nthK).
@@ -668,7 +668,7 @@ Proof.
      intros typs agree. cbn [map] in agree. depelim agree. exact (complete _ agree).
    + exists false. split.
      { unfold Untyped.and_then. eapply graph_bind; [exact (exec_conv _ _ _ _ graphC)|]. constructor. }
-     intros typs agree. cbn [map] in agree. depelim agree. match goal with h : cumul_branch _ _ _ _ _ _ |- _ => destruct h as [names' convLifted] | h : (eq_context_upto_names _ _ × _) |- _ => destruct h as [names' convLifted] end.
+     intros typs agree. cbn [map] in agree. depelim agree. match goal with h : conv_branch _ _ _ _ _ _ |- _ => destruct h as [names' convLifted] | h : (eq_context_upto_names _ _ × _) |- _ => destruct h as [names' convLifted] end.
      unfold pL in convLifted.
      rewrite (lift_inst_case_branch_context #|Δ| ci k md id p br cd hd wfpred wfb cache) in convLifted.
      cbn [lift_branch map_branch_k bbody] in convLifted. rewrite !Nat.add_0_r in convLifted.
@@ -765,15 +765,15 @@ Proof.
   assert (agreeInv : declarative_neutral_agree Σ (Γ ,,, Δ)
       (tCase ci (lift_predicate #|Δ| p) (lift0 #|Δ| c) (map (lift_branch #|Δ|) brs)) (lift0 #|Δ| (tCase ci p1 c1 brs1)) ->
     cmp_universe_instance (compare_universe Σ Conv) p.(puinst) p1.(puinst) ×
-    All2 (fun x y => ∑ A, cumulSpec0 typing Σ (Γ ,,, Δ) Conv (lift0 #|Δ| x) (lift0 #|Δ| y) A)
+    All2 (fun x y => ∑ A, convSpec0 typing Σ (Γ ,,, Δ)  (lift0 #|Δ| x) (lift0 #|Δ| y) A)
       (p.(pparams) ++ p.(pindices)) (p1.(pparams) ++ p1.(pindices)) ×
-    (∑ A, cumulSpec0 typing Σ (Γ ,,, Δ) Conv (lift0 #|Δ| c) (lift0 #|Δ| c1) A) ×
+    (∑ A, convSpec0 typing Σ (Γ ,,, Δ)  (lift0 #|Δ| c) (lift0 #|Δ| c1) A) ×
     eq_context_upto_names p.(pcontext) p1.(pcontext) ×
     relevance_of_sort p.(psort) = relevance_of_sort p1.(psort) ×
     PCUICConversionChain.Chain Σ (Γ ,,, Δ ,,, lift_context #|Δ| 0 (case_predicate_context ci.(ci_ind) md id p))
       (lift #|Δ| #|case_predicate_context ci.(ci_ind) md id p| p.(preturn))
       (lift #|Δ| #|case_predicate_context ci.(ci_ind) md id p| p1.(preturn)) ×
-    (∑ typs, cumul_branches (fun Γ0 t u A => cumulSpec0 typing Σ Γ0 Conv t u A) (Γ ,,, Δ) (lift_predicate #|Δ| p)
+    (∑ typs, conv_branches (fun Γ0 t u A => convSpec0 typing Σ Γ0  t u A) (Γ ,,, Δ) (lift_predicate #|Δ| p)
       (map (lift_branch #|Δ|) brs) (map (lift_branch #|Δ|) brs1) typs)).
   { intro agree.
     destruct (declarative_neutral_case_left agree) as (pA & cA & brsA & typs & indices & md0 & id0 & e & _ & esort & cpred & convC & cbranches).
@@ -788,7 +788,7 @@ Proof.
     rewrite <- (case_predicate_context_length (ci := ci) wfpred) in ret.
     repeat split.
     - exact inst.
-    - exact (All2_map_inv (cumul_ctx_inst_pairs _ _ _ _ _ walk)).
+    - exact (All2_map_inv (conv_ctx_inst_pairs _ _ _ _ _ walk)).
     - eexists. exact convC.
     - exact names.
     - exact esort.
@@ -841,7 +841,7 @@ Proof.
         eapply graph_bind; [exact execI|]. cbv beta iota.
         eapply graph_bind; [exact (exec_conv _ _ _ _ graphC)|]. cbv beta iota. unfold Untyped.pure. apply returns_ret. }
       intro agree. destruct (agreeInv agree) as [_ [_ [[A1 convC] _]]].
-      pose proof (hc1 := type_Conv _ _ _ _ _ _ hc' sortedC (cumul_Sym typing Σ _ Conv _ _ _ types)).
+      pose proof (hc1 := type_Conv _ _ _ _ _ _ hc' sortedC (conv_Sym typing Σ _  _ _ _ types)).
       pose proof (unlifted := conversion_strengthening0 wfΣ hInj hNorm hComparison Γ Δ c c1 _ sc _ wfExtended hc hc1 sortedC convC).
       discriminate (proj2 correctC (inl (conversion_join wfΣ unlifted))). }
   (* the predicate contexts *)
@@ -959,7 +959,7 @@ Proof.
   assert (normalW : C.whnf Σ Γ W) by (apply (whnf_spine_head wfΣ _ _ bargs); rewrite splitY; exact normalY).
   assert (agreeInv : declarative_neutral_agree Σ (Γ ,,, Δ) (mkApps (lift0 #|Δ| X) extra) (mkApps (lift0 #|Δ| Y) extra) ->
     (#|args| = #|bargs|) × declarative_neutral_agree Σ (Γ ,,, Δ) (lift0 #|Δ| Z) (lift0 #|Δ| W) ×
-    All2 (fun a b => ∑ A, cumulSpec0 typing Σ (Γ ,,, Δ) Conv (lift0 #|Δ| a.(aa_arg)) (lift0 #|Δ| b.(aa_arg)) A) args bargs).
+    All2 (fun a b => ∑ A, convSpec0 typing Σ (Γ ,,, Δ)  (lift0 #|Δ| a.(aa_arg)) (lift0 #|Δ| b.(aa_arg)) A) args bargs).
   { intro agree. rewrite <- splitY in agree. exact (agree_spine_lifted _ _ _ _ _ _ extra nonappZ nonappW agree). }
   assert (headW : declarative_neutral_agree Σ (Γ ,,, Δ) (lift0 #|Δ| Z) (lift0 #|Δ| W) ->
     ∑ pW cW brsW, W = tCase ci pW cW brsW).
@@ -1064,7 +1064,7 @@ Definition neutral_shapes_complete : untyped_neutral_shape_obligations (Σ := Σ
 Theorem untyped_complete_from_tops (tops : untyped_neutral_top_obligations (Σ := Σ) (declarations := declarations))
   Γ t u A s (left : typing Σ Γ t A) (right : typing Σ Γ u A) (sorted : typing Σ Γ A (tSort s)) :
   exists answer, hasdef (untyped_conversion declarations universes (trans_local Γ) (trans t) (trans u)) (Some answer) /\
-    (answer = true <-> ∥ cumulSpec0 typing Σ Γ Conv t u A ∥).
+    (answer = true <-> ∥ convSpec0 typing Σ Γ  t u A ∥).
 Proof.
   exact (untyped_complete_from_obligations wfΣ hInj hHeads hNorm hComparison translated neutral_shapes_complete tops
     Γ t u A s left right sorted).

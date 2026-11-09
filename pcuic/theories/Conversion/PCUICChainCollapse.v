@@ -45,21 +45,21 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
   {Σ : global_env_ext} (wfΣ : wf Σ).
 Context (hNorm : DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ).
 
-Local Notation conv Γ t u A := (cumulSpec0 typing Σ Γ Conv t u A).
+Local Notation conv Γ t u A := (convSpec0 typing Σ Γ  t u A).
 
 (** Two conversions sharing a middle term compose at the type of the second. *)
 Lemma conv_comp {Γ X Y Z A B} :
   conv Γ X Y A -> conv Γ Y Z B -> conv Γ X Z B.
 Proof.
   intros h1 h2.
-  pose proof (cumul_typing wfΣ Γ Conv _ _ _ h2) as [hY _].
-  pose proof (conversion_retype wfΣ (cumul_Sym typing Σ Γ Conv X Y A h1) hY) as h1'.
-  eapply cumul_Trans; [exact (typing_closed_context hY)| |exact h2].
-  exact (cumul_Sym typing Σ Γ Conv Y X B h1').
+  pose proof (conv_typing wfΣ Γ  _ _ _ h2) as [hY _].
+  pose proof (conversion_retype wfΣ (conv_Sym typing Σ Γ  X Y A h1) hY) as h1'.
+  eapply conv_Trans; [exact (typing_closed_context hY)| |exact h2].
+  exact (conv_Sym typing Σ Γ  Y X B h1').
 Qed.
 
 Lemma conv_sym {Γ X Y A} : conv Γ X Y A -> conv Γ Y X A.
-Proof. exact (cumul_Sym typing Σ Γ Conv X Y A). Qed.
+Proof. exact (conv_Sym typing Σ Γ  X Y A). Qed.
 
 Lemma conv_trans {Γ X Y Z A} : conv Γ X Y A -> conv Γ Y Z A -> conv Γ X Z A.
 Proof.
@@ -187,10 +187,10 @@ Lemma lagree_refl {Γ W s} : typing Σ Γ W (tSort s) -> lagree Γ W W.
 Proof.
   intro h. destruct W.
   all: try solve [eapply lagree_core with (r := s); [reflexivity|reflexivity|];
-    cbn; exact (cumul_Refl typing Σ Γ Conv _ _ h)].
+    cbn; exact (conv_Refl typing Σ Γ  _ _ h)].
   all: try solve [destruct (inversion_tUp h) as [hW _];
     eapply lagree_core; [reflexivity|reflexivity|];
-    cbn; exact (cumul_Refl typing Σ Γ Conv _ _ hW)].
+    cbn; exact (conv_Refl typing Σ Γ  _ _ hW)].
   eapply lagree_prod; [reflexivity|..].
   + apply chain_nil.
   + intros. constructor.
@@ -216,8 +216,8 @@ Proof.
   induction ch as [X|X Y Z [s st] ch IH|X s s' Z h w l ch IH|X s s' Z h w l ch IH].
   - apply chain_nil.
   - eapply chain_cons; [|exact IH]. exists s.
-    exact (substitution_cumulSpec0 (Γ' := [vass na sA A]) (Δ := []) (s := [a])
-      (subslet_ass_tip ha) (typing_wf_local (cumul_typing wfΣ _ _ _ _ _ st).1) st).
+    exact (substitution_convSpec0 (Γ' := [vass na sA A]) (Δ := []) (s := [a])
+      (subslet_ass_tip ha) (typing_wf_local (conv_typing wfΣ _  _ _ _ st).1) st).
   - pose proof (substitution0 h ha) as h'. cbn in h'.
     cbn in IH. exact (chain_raise h' w l IH).
   - pose proof (substitution0 h ha) as h'. cbn in h'.
@@ -231,8 +231,8 @@ Lemma lagree_conv {Γ W0 T T' S} :
   lagree Γ W0 T'.
 Proof.
   intros la hT hT' hc.
-  pose proof (cumul_typing wfΣ Γ Conv _ _ _ hc) as [tT tT'].
-  pose proof (hInj Γ Conv T T' S S S hT hT' tT tT' hc) as ag.
+  pose proof (conv_typing wfΣ Γ  _ _ _ hc) as [tT tT'].
+  pose proof (hInj Γ  T T' S S S hT hT' tT tT' hc) as ag.
   Ltac core_close hc :=
     eapply lagree_core; [assumption|reflexivity|];
     match goal with H : conv _ (lift_core _) _ _ |- _ => exact (conv_comp H hc) end.
@@ -240,7 +240,7 @@ Proof.
   - depelim la. core_close hc.
   - depelim la; [|discriminate].
     match goal with
-    | H : PbChain _ _ _ _ _ |- _ => pose proof (pbchain_chain H) as cB
+    | H : Chain  _ _ _ _ |- _ => pose proof (H) as cB
     end.
     match goal with
     | hd : Chain _ _ ?A0 ?A, cA : Chain _ _ ?A ?A2, hcod : forall a, _ -> Chain _ _ _ _ |- _ =>
@@ -268,7 +268,7 @@ Proof.
 Qed.
 
 Lemma conv_refl_sort {Γ W s} : typing Σ Γ W (tSort s) -> conv Γ W W (tSort s).
-Proof. exact (cumul_Refl typing Σ Γ Conv W (tSort s)). Qed.
+Proof. exact (conv_Refl typing Σ Γ  W (tSort s)). Qed.
 
 (** (M2) The lift of a type with a weak-head normal form has one, and it
     agrees with the same types up to a raise on product codomains. *)
@@ -281,17 +281,17 @@ Lemma lift_whnf {Γ Z s1 s' W} :
     (forall W0, lagree Γ W0 V -> lagree Γ W0 W).
 Proof.
   intros hZ ws' l hw hc idx.
-  pose proof (cumul_typing wfΣ Γ Conv _ _ _ hc) as [_ hW].
+  pose proof (conv_typing wfΣ Γ  _ _ _ hc) as [_ hW].
   pose proof (typing_wf_sort wfΣ hZ) as ws1.
   assert (up : conv Γ (tUp s1 s' Z) (tUp s1 s' W) (tSort s')).
-  { exact (cumul_Up typing Σ Γ Conv _ _ _ _ _ _ ws1 ws' ws1 ws'
+  { exact (conv_Up typing Σ Γ  _ _ _ _ _ _ ws1 ws' ws1 ws'
       ltac:(reflexivity) ltac:(reflexivity) l l hc). }
   destruct (normal_sort_eqb Σ s1 s') eqn:e.
   { exists W. refine (hw, (_, (fun _ la => la, fun _ la => la))).
     refine (conv_trans up _).
-    exact (cumul_up_refl typing Σ Γ Conv _ _ _ hW ws'
+    exact (conv_up_refl typing Σ Γ  _ _ _ hW ws'
       (proj1 (normal_sort_eqb_spec _ _ _) e)). }
-  pose proof (hInj Γ Conv W W s1 s1 s1 hw hw hW hW (conv_refl_sort hW)) as ag.
+  pose proof (hInj Γ  W W s1 s1 s1 hw hw hW hW (conv_refl_sort hW)) as ag.
   depelim ag.
   - (* sort *)
     exists (tUp s1 s' (tSort s)).
@@ -311,9 +311,9 @@ Proof.
     exists (tProd na sA s' A (tUp sB s' B)).
     refine (dn_whnf_prod _ _ _ _ _ _ _, (_, (_, _))).
     + refine (conv_trans up (conv_trans _ _)).
-      * exact (cumul_Up typing Σ Γ Conv _ _ _ _ _ _ ws1 ws' wp ws'
+      * exact (conv_Up typing Σ Γ  _ _ _ _ _ _ ws1 ws' wp ws'
           eqp ltac:(reflexivity) l lp (conv_refl_sort hW)).
-      * exact (cumul_up_Prod typing Σ Γ Conv _ _ _ _ _ _ hdA hB ws' lp).
+      * exact (conv_up_Prod typing Σ Γ  _ _ _ _ _ _ hdA hB ws' lp).
     + intros W0 la. depelim la; [|discriminate].
       match goal with
       | hd : Chain _ _ _ _, hcod : forall a, _ -> Chain _ _ _ _ |- _ =>
@@ -353,9 +353,9 @@ Proof.
     { etransitivity; [|exact l]. apply eq_leq_sort. symmetry. exact eq1b. }
     assert (c1 : conv Γ (tUp s1 s' Z) (tUp a s' R) (tSort s')).
     { refine (conv_trans up (conv_trans _ _)).
-      - exact (cumul_Up typing Σ Γ Conv _ _ _ _ _ _ ws1 ws' wb ws'
+      - exact (conv_Up typing Σ Γ  _ _ _ _ _ _ ws1 ws' wb ws'
           eq1b ltac:(reflexivity) l lbs (conv_refl_sort hW)).
-      - exact (cumul_up_up typing Σ Γ Conv _ _ _ _ hR wb ws' lab lbs). }
+      - exact (conv_up_up typing Σ Γ  _ _ _ _ hR wb ws' lab lbs). }
     destruct (certified_whnf_up_body Σ Γ a b R hw) as [hwR _].
     pose proof (whnf_up_not_intro Σ Γ a b R hw) as niR.
     assert (pR : is_prod R = false) by (destruct R; cbn in *; tauto).
@@ -363,7 +363,7 @@ Proof.
     destruct (normal_sort_eqb Σ a s') eqn:e2.
     + exists R. refine (hwR, (_, (_, _))).
       * refine (conv_trans c1 _).
-        exact (cumul_up_refl typing Σ Γ Conv _ _ _ hR ws'
+        exact (conv_up_refl typing Σ Γ  _ _ _ hR ws'
           (proj1 (normal_sort_eqb_spec _ _ _) e2)).
       * intros W0 la. refine (lagree_same_core _ pR _ la); [reflexivity|exact (eq_sym cR)].
       * intros W0 la. refine (lagree_same_core pR _ _ la); [reflexivity|exact cR].
@@ -445,14 +445,14 @@ Qed.
 (** Sorts related by a chain compare. *)
 Corollary chain_sorts_collapse {Γ s0 S} :
   wf_local Σ Γ -> wf_sort Σ s0 ->
-  Chain Σ Γ (tSort s0) (tSort S) -> compare_sort Σ Conv s0 S.
+  Chain Σ Γ (tSort s0) (tSort S) -> eq_sort Σ  s0 S.
 Proof.
   intros wfΓ ws ch.
   pose proof (type_Sort _ _ _ wfΓ ws) as h.
   pose proof (chain_lagree h ltac:(apply dn_whnf_sort) ltac:(apply dn_whnf_sort) ch) as la.
   depelim la. cbn in c.
-  pose proof (cumul_typing wfΣ Γ Conv _ _ _ c) as [t0 t1].
-  pose proof (hInj Γ Conv _ _ r r r ltac:(apply dn_whnf_sort) ltac:(apply dn_whnf_sort) t0 t1 c)
+  pose proof (conv_typing wfΣ Γ  _ _ _ c) as [t0 t1].
+  pose proof (hInj Γ  _ _ r r r ltac:(apply dn_whnf_sort) ltac:(apply dn_whnf_sort) t0 t1 c)
     as ag.
   depelim ag; [assumption|].
   exfalso. exact (certified_whne_not_sort w).
@@ -501,7 +501,7 @@ Qed.
 
 (** Sorts of one type compare. *)
 Lemma sort_of_type_compare {Γ X s s'} :
-  typing Σ Γ X (tSort s) -> typing Σ Γ X (tSort s') -> compare_sort Σ Conv s s'.
+  typing Σ Γ X (tSort s) -> typing Σ Γ X (tSort s') -> eq_sort Σ  s s'.
 Proof.
   intros h h'.
   exact (chain_sorts_collapse (typing_wf_local h) (typing_wf_sort wfΣ h)
@@ -518,16 +518,16 @@ Lemma chain_sort_relevance {Γ A B s s'} :
 Proof.
   intro ch. induction ch as [A|A X B [r st] ch IH|A s0 s1 B h w l ch IH
     |A s0 s1 B h w l ch IH] in s, s' |- *; intros hA hB.
-  - exact (compare_sort_relevance (sort_of_type_compare hA hB)).
-  - destruct (cumul_typing wfΣ Γ Conv _ _ _ st) as [hAr hXr].
-    rw (compare_sort_relevance (sort_of_type_compare hA hAr)).
+  - exact (compare_sort_relevance (sort_of_type_compare hA hB)  ).
+  - destruct (conv_typing wfΣ Γ  _ _ _ st) as [hAr hXr].
+    rw (compare_sort_relevance (sort_of_type_compare hA hAr) ).
     exact (IH _ _ hXr hB).
   - pose proof (type_Up _ _ _ _ _ h w l) as hU.
-    rw (compare_sort_relevance (sort_of_type_compare hA h)).
+    rw (compare_sort_relevance (sort_of_type_compare hA h) ).
     rw (leq_relevance_eq l).
     exact (IH _ _ hU hB).
   - pose proof (type_Up _ _ _ _ _ h w l) as hU.
-    rw (compare_sort_relevance (sort_of_type_compare hA hU)).
+    rw (compare_sort_relevance (sort_of_type_compare hA hU) ).
     rw -(leq_relevance_eq l).
     exact (IH _ _ h hB).
 Qed.
@@ -544,28 +544,28 @@ Lemma chain_sprop_conv {Γ A B} :
 Proof.
   intro ch. induction ch as [A|A X B [r st] ch IH|A s0 s1 B h w l ch IH
     |A s0 s1 B h w l ch IH]; intros hA.
-  - split; [now apply cumul_Refl|exact hA].
+  - split; [now apply conv_Refl|exact hA].
   - pose proof (conversion_retype wfΣ st hA) as c.
-    pose proof ((cumul_typing wfΣ Γ Conv _ _ _ c).2) as hX.
+    pose proof ((conv_typing wfΣ Γ  _ _ _ c).2) as hX.
     destruct (IH hX) as [c' hB].
     split; [|exact hB].
-    eapply cumul_Trans; [exact (typing_closed_context hA)|exact c|exact c'].
+    eapply conv_Trans; [exact (typing_closed_context hA)|exact c|exact c'].
   - pose proof (relevance_irrelevant_sprop s0 (eq_sym
-      (compare_sort_relevance (sort_of_type_compare hA h)))) as ->.
+      (compare_sort_relevance (sort_of_type_compare hA h) ))) as ->.
     pose proof (relevance_irrelevant_sprop s1 (eq_sym (leq_relevance_eq l))) as ->.
     pose proof (type_Up _ _ _ _ _ h w l) as hU.
     destruct (IH hU) as [c' hB]. split; [|exact hB].
     assert (c : conv Γ A (tUp sSProp sSProp A) (tSort sSProp)).
-    { apply cumul_Sym. apply cumul_up_refl; [exact h|exact w|reflexivity]. }
-    eapply cumul_Trans; [exact (typing_closed_context hA)|exact c|exact c'].
+    { apply conv_Sym. apply conv_up_refl; [exact h|exact w|reflexivity]. }
+    eapply conv_Trans; [exact (typing_closed_context hA)|exact c|exact c'].
   - pose proof (type_Up _ _ _ _ _ h w l) as hU.
     pose proof (relevance_irrelevant_sprop s1 (eq_sym
-      (compare_sort_relevance (sort_of_type_compare hA hU)))) as ->.
+      (compare_sort_relevance (sort_of_type_compare hA hU) ))) as ->.
     pose proof (relevance_irrelevant_sprop s0 (leq_relevance_eq l)) as ->.
     destruct (IH h) as [c' hB]. split; [|exact hB].
     assert (c : conv Γ (tUp sSProp sSProp A) A (tSort sSProp)).
-    { apply cumul_up_refl; [exact h|exact w|reflexivity]. }
-    eapply cumul_Trans; [exact (typing_closed_context hA)|exact c|exact c'].
+    { apply conv_up_refl; [exact h|exact w|reflexivity]. }
+    eapply conv_Trans; [exact (typing_closed_context hA)|exact c|exact c'].
 Qed.
 
 (** Two types convertible at some sort have comparable sorts: both are typed
@@ -575,7 +575,7 @@ Lemma conv_sorts_agree {Γ A B sa sb r} :
   conv Γ A B (tSort r) -> normal_sort_eqb Σ sa sb = true.
 Proof.
   intros hA hB c.
-  destruct (cumul_typing wfΣ _ _ _ _ _ c) as [hAr hBr].
+  destruct (conv_typing wfΣ _  _ _ _ c) as [hAr hBr].
   assert (e1 : normal_sort_eqb Σ sa r = true).
   { apply normal_sort_eqb_spec. exact (sort_of_type_compare hA hAr). }
   assert (e2 : normal_sort_eqb Σ r sb = true).
@@ -610,7 +610,7 @@ Qed.
 Corollary chain_ctor_agree {Γ X Y sX sY} :
   typing Σ Γ X (tSort sX) -> typing Σ Γ Y (tSort sY) -> whnf Σ Γ X -> whnf Σ Γ Y ->
   lift_core X = X -> lift_core Y = Y -> Chain Σ Γ X Y ->
-  deep_type_ctor_agree Σ Γ Conv X Y.
+  deep_type_ctor_agree Σ Γ  X Y.
 Proof.
   intros hX hY wX wY cX cY ch.
   pose proof (chain_lagree hX wX wY ch) as la.
@@ -636,10 +636,10 @@ Proof.
       rewrite <- relX, <- relY. exact rel.
     + exact (typing_wf_sort wfΣ hB').
     + exact hd.
-    + exact (chain_pbchain Conv (chain_product_codomains hX ch)).
+    + exact ((chain_product_codomains hX ch)).
   - rewrite cX cY in c.
-    pose proof (cumul_typing wfΣ Γ Conv _ _ _ c) as [tT tU].
-    exact (hInj Γ Conv T U r r r wX wY tT tU c).
+    pose proof (conv_typing wfΣ Γ  _ _ _ c) as [tT tU].
+    exact (hInj Γ  T U r r r wX wY tT tU c).
 Qed.
 
 End ChainCollapse.

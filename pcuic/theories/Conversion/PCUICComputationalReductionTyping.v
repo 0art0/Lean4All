@@ -61,7 +61,7 @@ Proof.
   pose proof (case_type_sorting hdi hp hs hc) as hsort.
   pose proof (iota_rel_conv_boundary hdi hu hc (proj2 hd) hargs enode hp hs hb hsort hbr)
     as [hsource hred].
-  eapply typing_along_cumul_path; [|exact hred].
+  eapply typing_along_conv_path; [|exact hred].
   exact (typing_unique_path wfΣ _ _ _ _ hsource ht).
 Qed.
 
@@ -100,7 +100,7 @@ Lemma case_result_type_independent_scrutinee {cf : checker_flags} {gc : GuardChe
   typing Σ Γ c (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))) ->
   typing Σ Γ c' (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))) ->
   p.(preturn) = lift0 1 R ->
-  cumulSpec0 typing Σ Γ Conv
+  convSpec0 typing Σ Γ
     (case_type (case_predicate_context ci.(ci_ind) md id p) p p.(pindices) c)
     (case_type (case_predicate_context ci.(ci_ind) md id p) p p.(pindices) c') (tSort ps).
 Proof.
@@ -117,8 +117,8 @@ Proof.
   pose proof (case_type_beta hd hp hs hc' hcs') as hb'.
   rw ereturn subst_scrutinee_independent_return in hb.
   rw ereturn subst_scrutinee_independent_return in hb'.
-  eapply cumul_Trans; [exact (wf_local_closed_context (typing_wf_local hc))|exact hb|].
-  apply cumul_Sym. exact hb'.
+  eapply conv_Trans; [exact (wf_local_closed_context (typing_wf_local hc))|exact hb|].
+  apply conv_Sym. exact hb'.
 Qed.
 
 (** The return can mention indices and ambient variables, but does not mention
@@ -138,10 +138,10 @@ Proof.
   assert (hsource : typing Σ Γ (tCase ci p (mkApps (tCoFix mfix idx) args) brs)
     (case_type (case_predicate_context ci.(ci_ind) md id p) p p.(pindices)
       (mkApps (tCoFix mfix idx) args))) by (eapply type_Case; eassumption).
-  eapply typing_along_cumul_path;
+  eapply typing_along_conv_path;
     [exact (typing_unique_path wfΣ _ _ _ _ hsource ht)|].
   eapply type_Conv; [eapply type_Case; eassumption|exact hsort|].
-  now apply cumul_Sym.
+  now apply conv_Sym.
 Qed.
 
 

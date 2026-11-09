@@ -20,7 +20,7 @@ Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ}
  (g : genv) (good : genv_ok g)
  (sound : (forall Γ t T, typing Σ Γ t T -> Pty Σ g Γ t T) ×
-   (forall Γ pb t u A, cumulSpec0 typing Σ Γ pb t u A -> Pcm Σ g Γ pb t u A)).
+   (forall Γ  t u A, convSpec0 typing Σ Γ  t u A -> Pcm Σ g Γ  t u A)).
 Theorem nested_realized_generic_opening Γ P kn md body marker nrec instance actual indices targets :
  declared_inductive Σ (mkInd kn 0) md body -> ind_closed P md body ->
  consistent_instance_ext Σ md.(ind_universes) instance -> fresh_global marker.(inductive_mind) Σ.1.(declarations) ->
@@ -130,7 +130,7 @@ Context (wfstage : wf staged) (modeled_stage : env_model staged)
      𝕍 (lvl (subst_instance_valuation u v) body.(ind_sort))).
 Lemma nested_recursive_arity_sound :
  (forall Γ t T, typing Σ Γ t T -> Pty Σ g Γ t T) ×
- (forall Γ pb t u A, cumulSpec0 typing Σ Γ pb t u A -> Pcm Σ g Γ pb t u A).
+ (forall Γ  t u A, convSpec0 typing Σ Γ  t u A -> Pcm Σ g Γ  t u A).
 Proof. exact (arities_rec_sound univs retro new_name new_block rest φ X
  wfbase fresh_new modeled modeled_stage invariant (fix_blocks_of_checks Σ g (kernel_fix_checks_ok _)) small). Qed.
 Lemma nested_recursive_arity_good : genv_ok g.

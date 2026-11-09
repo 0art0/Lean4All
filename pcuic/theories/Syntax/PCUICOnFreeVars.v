@@ -160,7 +160,7 @@ Proof. intros f g Hfg x. now apply on_free_vars_ext. Qed.
 Lemma shiftnP_xpredT n : shiftnP n xpredT ≐1 xpredT.
 Proof. intros i; rw /shiftnP. nat_compare_specs => //. Qed.
 
-Lemma test_context_k_ctx p k (ctx : context) : test_context_k (fun=> p) k ctx = test_context p ctx.
+Lemma test_context_k_ctx p k (ctx : context) : test_context_k ( fun=> p) k ctx = test_context p ctx.
 Proof.
   induction ctx; simpl; auto.
 Qed.
@@ -188,7 +188,7 @@ Proof.
   intros t; apply on_free_vars_true.
 Qed. *)
 
-Lemma test_context_k_true n ctx : test_context_k (fun=> on_free_vars xpredT) n ctx.
+Lemma test_context_k_true n ctx : test_context_k ( fun=> on_free_vars xpredT) n ctx.
 Proof.
   setoid_rewrite on_free_vars_xpredT.
   induction ctx; simpl; auto.

@@ -177,9 +177,9 @@ Proof.
    + exfalso. exact(PCUICNormalComplete.deep_whnf_nostep wfΣ hNorm hInj reducing2 checked).
    + pose proof(PCUICNormalComplete.weak_head_step_unique wfΣ _ _ _ _ reducing1_1 checked) as same.
      subst u0.
-     assert(conversion:cumulSpec0 typing Σ Γ Conv u t' A').
-     { eapply cumul_Trans; [exact(wf_local_closed_context(typing_wf_local source_typed))| |exact c].
-       now apply cumul_Sym. }
+     assert(conversion:convSpec0 typing Σ Γ  u t' A').
+     { eapply conv_Trans; [exact(wf_local_closed_context(typing_wf_local source_typed))| |exact c].
+       now apply conv_Sym. }
      eapply C.dn_normal_red; [exact cert1| |exact cert3|exact e].
      eapply C.dn_red_term; eassumption.
  - match goal with H:typing _ _ t _ |- _ => pose proof H as source_typed end.
@@ -1236,7 +1236,7 @@ Proof.
    as[_[terms _]].
  symmetry. apply(nested_nf_eqb_core_size Σ).
  exact(terms n ltac:(lia) Γ Γ f f T U m nT nU s su T
-   (normal_ctx_bridge_refl(typing_wf_local typed)) normal retyped ltac:(apply cumul_Refl; exact original)).
+   (normal_ctx_bridge_refl(typing_wf_local typed)) normal retyped ltac:(apply conv_Refl; exact original)).
 Qed.
 
 (** Conversion changes syntax and cached annotations without changing the
@@ -1244,13 +1244,13 @@ Qed.
     the canonical fresh variables used by function certificates. *)
 Lemma nested_normal_rank_conversion Γ f g T n A nA s
  (normal:C.deep_normal Σ Γ f n A nA s)
- (converted:cumulSpec0 typing Σ Γ Conv f g T):
+ (converted:convSpec0 typing Σ Γ  f g T):
  ∑ m nB, C.deep_normal Σ Γ g m A nB s * (nf_core_size m=nf_core_size n).
 Proof.
  pose proof(C.deep_normal_soundness Σ _ _ _ _ _ _ normal)as typed.
  pose proof(C.deep_type_has_type Σ _ _ _ _(C.deep_normal_boundary Σ _ _ _ _ _ _ normal))as sorted.
  pose proof(conversion_retype valid converted typed)as retyped.
- pose proof(cumul_typing valid _ _ _ _ _ retyped).2 as target_typed.
+ pose proof(conv_typing valid _  _ _ _ retyped).2 as target_typed.
  destruct(@C.deep_type_normalization_in _ _ Σ normalization _ _ _ _ target_typed sorted)
    as[nB[m target_normal]].
  exists m,nB. split;[exact target_normal|].
@@ -1261,7 +1261,7 @@ Proof.
 Qed.
 Lemma nested_term_below_conversion Γ f g T bound
  (below:nested_term_below(Σ:=Σ)Γ f bound)
- (converted:cumulSpec0 typing Σ Γ Conv f g T):
+ (converted:convSpec0 typing Σ Γ  f g T):
  nested_term_below(Σ:=Σ)Γ g bound.
 Proof.
  destruct below as[n[A[nA[s[normal smaller]]]]].
@@ -1336,7 +1336,7 @@ Inductive nested_parameter_residual : context -> term -> context -> term -> Type
     nested_parameter_residual Γ f Δ t -> positivity_reduction Σ Δ t result ->
     nested_parameter_residual Γ f Δ result
 | npr_conversion Γ f Δ t result T :
-    nested_parameter_residual Γ f Δ t -> cumulSpec0 typing Σ Δ Conv t result T ->
+    nested_parameter_residual Γ f Δ t -> convSpec0 typing Σ Δ  t result T ->
     nested_parameter_residual Γ f Δ result
 | npr_lift Γ f Δ t Ξ :
     nested_parameter_residual Γ f Δ t -> wf_local Σ(Δ,,,Ξ) ->
@@ -1376,7 +1376,7 @@ Proof.
  - exact residual.
  - destruct(positivity_step_typing valid injectivity (comparison_neutral_injectivity comparison) normalization _ _ _ p _ typed)as[next converted].
    eapply npr_conversion;[exact(IHreduces residual next)|].
-   now apply cumul_Sym.
+   now apply conv_Sym.
 Qed.
 
 Lemma nested_parameter_residual_identity_application Γ f Δ na sa A arg T
@@ -1923,7 +1923,7 @@ Proof.
    exact(ih _ (nsd_product_domain _ _ _ _ _ _ _) _ _ eq_refl _ _ hA).
  - destruct(lift_erasure_prod_inv _ _ _ _ _ _ related)as[sA'[sB'[A'[B'[->[hA hB]]]]]].
    exact(ih _ (nsd_product_body _ _ _ _ _ _ _) _ _ eq_refl _ _ hB).
- - 
+ -
    dependent destruction related. exact(ih _ (nsd_lambda_domain _ _ _ _ _ _ _ _) _ _ eq_refl _ _ related1).
  - destruct(lift_erasure_lambda_inv _ _ _ _ _ _ _ related)as[sA'[sB'[A'[B'[b'[->hb]]]]]].
    exact(ih _ (nsd_lambda_body _ _ _ _ _ _ _ _) _ _ eq_refl _ _ hb).

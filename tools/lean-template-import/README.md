@@ -205,7 +205,7 @@ point it at `run.sh` (same arguments, same exit codes).
   constant (`LeanDirectQuotSignatures`) whose type is the exported type and
   whose body is the primitive; the checker verifies it by conversion. The
   reductions of `Quot.lift` and `Quot.ind` on `Quot.mk` are the kernel's
-  `cumul_quot_lift` and `cumul_quot_ind`.
+  `conv_quot_lift` and `conv_quot_ind`.
 * The specialisations of the primitives at a sort mask with the quotiented
   type in `SProp` (`Quot@1`, `Quot.mk@1`, `Quot.lift@1`, `Quot.lift@3`,
   `Quot.ind@1`) are definitions (`LeanQuotient.quot_sprop_def`): the
@@ -589,7 +589,7 @@ then build `yojson`, pack the extraction as `Metalean_checker` with a stub
 conversion hook, and link the old sources from git:
 
 ```sh
-export OCAMLPATH=$W/template-rocq/:$OCAMLPATH; ulimit -s unlimited
+export OCAMLPATH=$W/template/:$OCAMLPATH; ulimit -s unlimited
 mkdir -p y && cd y
 printf 'module Common = Yojson__Common\nmodule Codec = Yojson__Codec\nmodule Lexer_utils = Yojson__Lexer_utils\nmodule Basic = Yojson__Basic\nmodule Safe = Yojson__Safe\n' > yojson__.ml
 for m in Common Codec Lexer_utils Basic Safe; do

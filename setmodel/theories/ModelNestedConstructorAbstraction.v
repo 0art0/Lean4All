@@ -17,7 +17,7 @@ Set Default Goal Selector "!".
 Section Interpretation.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ} (g : genv)
- (conversion_sound : forall Γ pb t u A, cumulSpec0 typing Σ Γ pb t u A -> Pcm Σ g Γ pb t u A)
+ (conversion_sound : forall Γ  t u A, convSpec0 typing Σ Γ  t u A -> Pcm Σ g Γ  t u A)
  (owner marker : inductive) (u : Instance.t) (nrec : nat)
  (fresh : fresh_global marker.(inductive_mind) Σ.1.(declarations)).
 Fixpoint nested_constructor_abstraction_observation parameters Γ source target
@@ -82,7 +82,7 @@ Proof.
      split; [exact hx|exact (sndS (bodies x xs hx) rest)].
  - clear nested_constructor_abstraction_observation. inversion shape.
  - pose proof (nested_head_reduction_comparison wfΣ hInj hHeads hNorm Γ t reduct reduces T typed) as comparison.
-   pose proof (cumul_typing wfΣ _ _ _ _ _ comparison).2 as typed_reduct.
+   pose proof (conv_typing wfΣ _  _ _ _ comparison).2 as typed_reduct.
    pose proof (nested_constructor_telescope_reduction Σ Γ owner t reduct reduces shape) as reduced_shape.
    destruct (nested_constructor_abstraction_observation _ _ _ _ abstraction T typed_reduct reduced_shape) as [same].
    constructor. intros v E values result hv hE.
@@ -142,7 +142,7 @@ Proof.
 Qed.
 Theorem nested_declared_constructor_observation {cf : checker_flags} {Σ : global_env_ext}
  (wfΣ : wf Σ) (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ} (g : genv)
- (conversion_sound : forall Γ pb t u A, cumulSpec0 typing Σ Γ pb t u A -> Pcm Σ g Γ pb t u A)
+ (conversion_sound : forall Γ  t u A, convSpec0 typing Σ Γ  t u A -> Pcm Σ g Γ  t u A)
  owner marker nrec (fresh : fresh_global marker.(inductive_mind) Σ.1.(declarations)) name decl u0 formal Γ source target T instance actual :
  lookup_env Σ.1 name = Some decl ->
  consistent_instance_ext Σ (universes_decl_of_decl decl) instance ->
@@ -170,7 +170,7 @@ Proof.
 Qed.
 Theorem nested_constructor_abstraction_fits {cf : checker_flags} {Σ : global_env_ext}
  (wfΣ : wf Σ) (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ} (g : genv)
- (conversion_sound : forall Γ pb t u A, cumulSpec0 typing Σ Γ pb t u A -> Pcm Σ g Γ pb t u A)
+ (conversion_sound : forall Γ  t u A, convSpec0 typing Σ Γ  t u A -> Pcm Σ g Γ  t u A)
  kn md body k cd marker nrec target T :
  assumption_context md.(ind_params) -> nth_error body.(ind_ctors) k = Some cd ->
  fresh_global marker.(inductive_mind) Σ.1.(declarations) ->
@@ -220,7 +220,7 @@ Definition nested_abstracted_constructor_values g v E body targets result x : SP
 Section ContainerObservations.
 Context {cf : checker_flags} {Σ : global_env_ext}
  (wfΣ : wf Σ) (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ} (g : genv)
- (conversion_sound : forall Γ pb t u A, cumulSpec0 typing Σ Γ pb t u A -> Pcm Σ g Γ pb t u A)
+ (conversion_sound : forall Γ  t u A, convSpec0 typing Σ Γ  t u A -> Pcm Σ g Γ  t u A)
  kn md body marker nrec targets
  (assumptions : assumption_context md.(ind_params))
  (fresh : fresh_global marker.(inductive_mind) Σ.1.(declarations))
@@ -277,7 +277,7 @@ End ContainerObservations.
     parameters or encoded constructor fields. *)
 Theorem nested_instantiated_abstraction_fits {cf : checker_flags} {Σ : global_env_ext}
  (wfΣ : wf Σ) (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ} (g : genv)
- (conversion_sound : forall Γ pb t u A, cumulSpec0 typing Σ Γ pb t u A -> Pcm Σ g Γ pb t u A)
+ (conversion_sound : forall Γ  t u A, convSpec0 typing Σ Γ  t u A -> Pcm Σ g Γ  t u A)
  kn md body k cd marker nrec instance actual target T :
  lookup_env Σ kn = Some (InductiveDecl md) -> nth_error body.(ind_ctors) k = Some cd ->
  consistent_instance_ext Σ md.(ind_universes) instance ->
@@ -328,7 +328,7 @@ Qed.
 Section InstantiatedContainer.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ} (g : genv)
- (conversion_sound : forall Γ pb t u A, cumulSpec0 typing Σ Γ pb t u A -> Pcm Σ g Γ pb t u A)
+ (conversion_sound : forall Γ  t u A, convSpec0 typing Σ Γ  t u A -> Pcm Σ g Γ  t u A)
  (kn : kername) (md : mutual_inductive_body) (body : one_inductive_body) (marker : inductive)
  (nrec : nat) (instance : Instance.t) (actual targets : list term)
  (declared : lookup_env Σ kn = Some (InductiveDecl md))

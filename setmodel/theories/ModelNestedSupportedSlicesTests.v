@@ -15,10 +15,10 @@ From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedSupportedSli
 Section Certificate.
 Context {cf : checker_flags} {gcc : GuardCheckerCorrect} {Σ : global_env_ext} (valid : wf Σ).
 Lemma box_sorted_nonproof Γ t s (typed : typing Σ Γ t (tSort s)) :
- nested_comparison_nonproof (cumulSpec0 typing) Σ Γ t.
+ nested_comparison_nonproof (convSpec0 typing) Σ Γ t.
 Proof.
  exists (tSort s), (Sort.super s). split.
- - split; apply cumul_Refl; [exact typed|].
+ - split; apply conv_Refl; [exact typed|].
    exact (type_Sort Σ Γ s (typing_wf_local typed) (typing_wf_sort (gcc:=gcc) valid typed)).
  - constructor. destruct s; discriminate.
 Qed.
@@ -35,7 +35,7 @@ Let body := nested_declaration_body nm_target [] 1 [nmd_parameter] 0 nmd_paramet
 Let Σ := arities_env (mk_global_env univs rest retro,Monomorphic_ctx) nm_target nmd_parameter_block.
 Let checked := nmc_parameter_checked (mk_global_env univs rest retro,Monomorphic_ctx).
 Lemma box_source_certificate :
- staged_uniform_source (cumulSpec0 typing) Σ (mkInd nm_target 0) [] 1 [tRel 0]
+ staged_uniform_source (convSpec0 typing) Σ (mkInd nm_target 0) [] 1 [tRel 0]
    nmd_parameter_block.(ind_params) (nested_constructor_source nm_target nmd_parameter_block body nmd_parameter_ctor).
 Proof.
  destruct (nested_recursive_stage_model univs retro nm_target nmd_parameter_block rest
@@ -46,7 +46,7 @@ Proof.
  destruct (staged_checked_constructor_types (mk_global_env univs rest retro,Monomorphic_ctx) nm_target nmd_parameter_block body nmd_parameter_ctor sorts valid ctor) as [s [raw typed]].
  change (typing Σ nmd_parameter_block.(ind_params)
    (tProd nm_name Sort.type0 Sort.type0 (tRel 0) (tInd (mkInd nm_target 0) [] [tRel 1])) (tSort s)) in typed.
- change (staged_uniform_source (cumulSpec0 typing) Σ (mkInd nm_target 0) [] 1 [tRel 0] nmd_parameter_block.(ind_params)
+ change (staged_uniform_source (convSpec0 typing) Σ (mkInd nm_target 0) [] 1 [tRel 0] nmd_parameter_block.(ind_params)
    (tProd nm_name Sort.type0 Sort.type0 (tRel 0) (tInd (mkInd nm_target 0) [] [tRel 1]))).
  apply sus_product.
  - exact (box_sorted_nonproof (Σ:=Σ) valid _ _ _ typed).
@@ -56,7 +56,7 @@ Proof.
    + exact (box_sorted_nonproof (Σ:=Σ) valid _ _ _ result).
    + have arguments := nested_ind_arguments_typed _ _ _ _ _ result.
      inversion arguments as [|? ? [A argument] tail]; subst.
-     constructor; [exists A; apply cumul_Refl; exact argument|constructor].
+     constructor; [exists A; apply conv_Refl; exact argument|constructor].
    + repeat constructor.
 Qed.
 Context (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ}.

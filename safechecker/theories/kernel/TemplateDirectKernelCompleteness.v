@@ -193,7 +193,7 @@ Lemma declaration_checked_block_complete
     (checked : on_inductive (lift_typing typing) (Σ, md.(ind_universes)) kn md)
     (uniform : forall i body, nth_error md.(ind_bodies) i = Some body ->
       forall cd, In cd body.(ind_ctors) ->
-      ∥ constructor_uniform (cumulSpec0 typing) (Σ, md.(ind_universes)) kn md cd.(cstr_type) ∥) :
+      ∥ constructor_uniform (convSpec0 typing) (Σ, md.(ind_universes)) kn md cd.(cstr_type) ∥) :
   declaration_uniform_block prefix_decls (nested_positivity_environment_of Σ) kn raw ↦ true.
 Proof.
   pose proof (onNparsRec checked) as bounded.
@@ -225,7 +225,7 @@ End CheckedComplete.
 
 (** Uniform well-formedness certifies every constructor. *)
 Lemma direct_uniform_wf_certificates {cf : checker_flags} {gc : GuardChecker} univs retro ds
-    (valid : on_global_decls (pc:=uniform_comparison_positivity_criterion (cumulSpec0 typing))
+    (valid : on_global_decls (pc:=uniform_comparison_positivity_criterion (convSpec0 typing))
       (lift_typing typing) univs retro ds) :
   uniform_declaration_certificates univs retro ds.
 Proof.
@@ -360,7 +360,7 @@ Qed.
 (** The uniform criterion supplies its own certificates. *)
 Theorem direct_kernel_environment_complete {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} guard
     (resources : direct_inductive_resources guard) (complete : direct_inductive_guard_complete guard)
-    Σ raw (valid : @wf (uniform_comparison_positivity_criterion (cumulSpec0 typing)) cf gc Σ) (ordinary : direct_environment_ordinary_positivity Σ)
+    Σ raw (valid : @wf (uniform_comparison_positivity_criterion (convSpec0 typing)) cf gc Σ) (ordinary : direct_environment_ordinary_positivity Σ)
     (erased : trans_global_env Σ = Some raw)
     (hretro : retroknowledge_wellformed_env Σ) :
   direct_kernel_environment use_sprop guard raw ↦ Some raw.
@@ -389,7 +389,7 @@ Theorem check_template_kernel_environment_complete {cf : checker_flags} {gc : Gu
     {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {tgc : TemplateGuardChecker} {tgco : TemplateGuardCoincide} {tgob : TemplateGuardObligations}
     (assumptions : direct_kernel_assumptions) Σ raw
-    (valid : @wf (uniform_comparison_positivity_criterion (cumulSpec0 typing)) cf gc Σ)
+    (valid : @wf (uniform_comparison_positivity_criterion (convSpec0 typing)) cf gc Σ)
     (ordinary : direct_environment_ordinary_positivity Σ) (erased : trans_global_env Σ = Some raw)
     (hretro : retroknowledge_wellformed_env Σ) (certificate : direct_kernel_environment_certificate use_sprop) :
   check_template_kernel_environment use_sprop raw certificate = Some raw.

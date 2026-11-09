@@ -108,11 +108,11 @@ Proof using wfΣ gc gcc positivity_stable.
     + eapply type_Prod; [exact (All_local_env_tip (typing_wf_local ht)).2|exact hT].
 Qed.
 
-Lemma cumul_annotated_prod {Γ Δ T T' s} :
+Lemma conv_annotated_prod {Γ Δ T T' s} :
   Σ ;;; Γ ,,, Δ |- T : tSort s ->
   Σ ;;; Γ ,,, Δ |- T' : tSort s ->
-  cumulSpec0 typing Σ (Γ ,,, Δ) Conv T T' (tSort s) ->
-  cumulSpec0 typing Σ Γ Conv (it_mkProd_or_LetIn Δ s T)
+  convSpec0 typing Σ (Γ ,,, Δ)  T T' (tSort s) ->
+  convSpec0 typing Σ Γ  (it_mkProd_or_LetIn Δ s T)
     (it_mkProd_or_LetIn Δ s T') (tSort (it_sort_of_prod Δ s)).
 Proof using wfΣ gc gcc positivity_stable.
   induction Δ as [|[na [b|] A sd] Δ ih] in T, T', s |- *; cbn.
@@ -129,23 +129,23 @@ Proof using wfΣ gc gcc positivity_stable.
     apply ih.
     + eapply type_LetIn; eassumption.
     + eapply type_LetIn; eassumption.
-    + eapply cumul_LetIn;
-        [reflexivity|apply compare_sort_refl
+    + eapply conv_LetIn;
+        [reflexivity|apply eq_sort_refl
         |exact (typing_wf_sort wfΣ (unlift_TypUniv hj))|exact hj| | | |exact hc].
-      * apply cumul_Refl. exact (unlift_TermTyp hj).
-      * apply cumul_Refl. exact (unlift_TypUniv hj).
-      * apply cumul_Refl. exact hss.
+      * apply conv_Refl. exact (unlift_TermTyp hj).
+      * apply conv_Refl. exact (unlift_TypUniv hj).
+      * apply conv_Refl. exact hss.
   - intros hT hT' hc.
     pose proof (hj := (All_local_env_tip (typing_wf_local hT)).2).
     apply ih.
     + now eapply type_Prod.
     + now eapply type_Prod.
-    + eapply cumul_Prod;
-        [reflexivity|apply compare_sort_refl
+    + eapply conv_Prod;
+        [reflexivity|apply eq_sort_refl
         |exact (typing_wf_sort wfΣ (unlift_TypUniv hj))
-        |apply compare_sort_refl|exact (typing_wf_sort wfΣ hT)
+        |apply eq_sort_refl|exact (typing_wf_sort wfΣ hT)
         |exact hj| |exact hc].
-      apply cumul_Refl. exact (unlift_TypUniv hj).
+      apply conv_Refl. exact (unlift_TypUniv hj).
 Qed.
 
 Lemma annotated_lambda_sort Δ T s :
@@ -156,11 +156,11 @@ Qed.
 
 Lemma annotated_lambda_type_prod {Γ Δ T s} :
   Σ ;;; Γ ,,, Δ |- T : tSort s ->
-  cumulSpec0 typing Σ Γ Conv (it_type_of_lambda_or_LetIn Δ (T,s)).1
+  convSpec0 typing Σ Γ  (it_type_of_lambda_or_LetIn Δ (T,s)).1
     (it_mkProd_or_LetIn Δ s T) (tSort (it_sort_of_prod Δ s)).
 Proof using wfΣ gc gcc positivity_stable.
   induction Δ as [|[na [b|] A sd] Δ ih] in T, s |- *; cbn.
-  - intro ht. now apply cumul_Refl.
+  - intro ht. now apply conv_Refl.
   - intro hT.
     pose proof (hw := typing_wf_local hT).
     pose proof (hj := (All_local_env_tip hw).2).
@@ -168,11 +168,11 @@ Proof using wfΣ gc gcc positivity_stable.
     pose proof (hsub := substitution_let hT).
     assert (hraw : Σ ;;; Γ ,,, Δ |- tLetIn na sd b A T (tSort s) : tSort s).
     { eapply type_LetIn; [exact hj| |exact hT]. now apply type_Sort. }
-    eapply cumul_Trans; [exact (wf_local_closed_context (typing_wf_local (type_annotated_prod (Γ := Γ) (Δ := vdef na sd b A :: Δ) hT)))| |].
+    eapply conv_Trans; [exact (wf_local_closed_context (typing_wf_local (type_annotated_prod (Γ := Γ) (Δ := vdef na sd b A :: Δ) hT)))| |].
     + exact (ih _ _ hsub).
-    + apply (cumul_annotated_prod (Δ := Δ) (T := T{0 := b})
+    + apply (conv_annotated_prod (Δ := Δ) (T := T{0 := b})
         (T' := tLetIn na sd b A T (tSort s)) (s := s)); [exact hsub|exact hraw|].
-      apply cumul_Sym. eapply cumul_zeta; [exact hj|exact hT|].
+      apply conv_Sym. eapply conv_zeta; [exact hj|exact hT|].
       now apply type_Sort.
   - intro hT. apply ih.
     eapply type_Prod; [exact (All_local_env_tip (typing_wf_local hT)).2|exact hT].
@@ -269,7 +269,7 @@ Proof using wfΣ gc gcc positivity_stable.
     assert (hfn : Σ ;;; Γ |- f :
       (subst σ 1 (it_mkProd_or_LetIn (List.rev tel) s T)){0 := subst0 σ b}).
     { eapply type_Conv; [exact hf|exact hB'|].
-      eapply cumul_zeta; [exact hj|exact hB|].
+      eapply conv_zeta; [exact hj|exact hB|].
       apply type_Sort; [exact (typing_wf_local hB)|exact (typing_wf_sort wfΣ hB)]. }
     rw /subst1 -(subst_app_simpl [subst0 σ b] σ 0) in hfn.
     change (Σ ;;; Γ |- (subst σ 1 (it_mkProd_or_LetIn (List.rev tel) s T))
@@ -301,16 +301,16 @@ Qed.
 
 (** Congruence for the application built by a telescope walk.  Let entries
     change the residual type without consuming an argument. *)
-Lemma cumul_app_spine_tel Γ tel :
+Lemma conv_app_spine_tel Γ tel :
   forall s T σ args f f' U,
   ctx_inst (typing Σ) Γ args (subst_telescope σ 0 tel) ->
   Σ ;;; Γ |- f : subst0 σ (it_mkProd_or_LetIn (List.rev tel) s T) ->
   Σ ;;; Γ |- f' : subst0 σ (it_mkProd_or_LetIn (List.rev tel) s T) ->
   Σ ;;; Γ |- subst0 σ (it_mkProd_or_LetIn (List.rev tel) s T) : U ->
-  cumulSpec0 typing Σ Γ Conv f f'
+  convSpec0 typing Σ Γ  f f'
     (subst0 σ (it_mkProd_or_LetIn (List.rev tel) s T)) ->
   ∑ τ, make_context_subst tel args σ = Some τ ×
-    cumulSpec0 typing Σ Γ Conv
+    convSpec0 typing Σ Γ
       (mkApps f (app_spine_tel tel s T σ args))
       (mkApps f' (app_spine_tel tel s T σ args)) (subst0 τ T).
 Proof using wfΣ gc gcc positivity_stable.
@@ -321,18 +321,18 @@ Proof using wfΣ gc gcc positivity_stable.
     rw it_mkProd_or_LetIn_app in hf, hf', hP, he. cbn in hf, hf', hP, he.
     destruct (annotated_let_body hP) as [hj hB].
     pose proof (hB' := substitution_let hB).
-    assert (hz : cumulSpec0 typing Σ Γ Conv
+    assert (hz : convSpec0 typing Σ Γ
       (tLetIn na sd (subst0 σ b) (subst0 σ A)
         (subst σ 1 (it_mkProd_or_LetIn (List.rev tel) s T))
         (tSort (it_sort_of_prod (List.rev tel) s)))
       ((subst σ 1 (it_mkProd_or_LetIn (List.rev tel) s T)){0 := subst0 σ b})
       (tSort (it_sort_of_prod (List.rev tel) s))).
-    { eapply cumul_zeta; [exact hj|exact hB|].
+    { eapply conv_zeta; [exact hj|exact hB|].
       apply type_Sort; [exact (typing_wf_local hB)|exact (typing_wf_sort wfΣ hB)]. }
-    destruct (conv_boundary_Cumul (hf, hf') hB' hz) as [hfn hfn'].
-    assert (hen : cumulSpec0 typing Σ Γ Conv f f'
+    destruct (conv_boundary_Conv (hf, hf') hB' hz) as [hfn hfn'].
+    assert (hen : convSpec0 typing Σ Γ  f f'
       ((subst σ 1 (it_mkProd_or_LetIn (List.rev tel) s T)){0 := subst0 σ b}))
-      by (eapply cumul_Cumul; eassumption).
+      by (eapply conv_Conv; eassumption).
     change (Σ ;;; Γ |- (subst σ 1 (it_mkProd_or_LetIn (List.rev tel) s T))
       {0 := subst0 σ b} : tSort (it_sort_of_prod (List.rev tel) s)) in hB'.
     rw /subst1 -(subst_app_simpl [subst0 σ b] σ 0) in hfn, hfn', hen, hB'.
@@ -354,20 +354,20 @@ Proof using wfΣ gc gcc positivity_stable.
         (subst σ 1 (it_mkProd_or_LetIn (List.rev tel) s T)) f' i
       : (subst σ 1 (it_mkProd_or_LetIn (List.rev tel) s T)){0 := i})
       by (eapply type_App; eassumption).
-    assert (hen : cumulSpec0 typing Σ Γ Conv
+    assert (hen : convSpec0 typing Σ Γ
       (tApp na sd (it_sort_of_prod (List.rev tel) s) (subst0 σ A)
         (subst σ 1 (it_mkProd_or_LetIn (List.rev tel) s T)) f i)
       (tApp na sd (it_sort_of_prod (List.rev tel) s) (subst0 σ A)
         (subst σ 1 (it_mkProd_or_LetIn (List.rev tel) s T)) f' i)
       ((subst σ 1 (it_mkProd_or_LetIn (List.rev tel) s T)){0 := i})).
-    { eapply cumul_App;
-        [reflexivity|apply compare_sort_refl
+    { eapply conv_App;
+        [reflexivity|apply eq_sort_refl
         |exact (typing_wf_sort wfΣ (unlift_TypUniv hj))
-        |apply compare_sort_refl|exact (typing_wf_sort wfΣ hB')
+        |apply eq_sort_refl|exact (typing_wf_sort wfΣ hB')
         |exact hj| | |exact he|].
-      - apply cumul_Refl. exact (unlift_TypUniv hj).
-      - now apply cumul_Refl.
-      - now apply cumul_Refl. }
+      - apply conv_Refl. exact (unlift_TypUniv hj).
+      - now apply conv_Refl.
+      - now apply conv_Refl. }
     change (Σ ;;; Γ |- (subst σ 1 (it_mkProd_or_LetIn (List.rev tel) s T))
       {0 := i} : tSort (it_sort_of_prod (List.rev tel) s)) in hB'.
     rw /subst1 -(subst_app_simpl [i] σ 0) in hfn, hfn', hen, hB'.

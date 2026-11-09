@@ -33,10 +33,10 @@ Lemma construct_arguments_conversion_inverse
     (hl : ∥ typing Σ Γ (tConstruct ind k inst args) A ∥)
     (hr : ∥ typing Σ Γ (tConstruct ind' k' inst' args') A ∥)
     (sorted : ∥ typing Σ Γ A (tSort s) ∥)
-    (converted : ∥ cumulSpec0 typing Σ Γ Conv
+    (converted : ∥ convSpec0 typing Σ Γ
       (tConstruct ind k inst args) (tConstruct ind' k' inst' args')
       A ∥) :
-    ∥ cumul_ctx_inst (typed_cumul (Σ := Σ)) Γ args args'
+    ∥ conv_ctx_inst (typed_conv (Σ := Σ)) Γ args args'
       (List.rev (cstr_telescope ind md cd inst)) ∥.
 Proof.
   subst ind' k'.
@@ -56,7 +56,7 @@ Proof.
     exact (term_relevance_unique wellformed normalizes injective hl principal source_relevant
       (ComputationalSoundness.annotated_ind_is_irrelevant wellformed
         (proj1 declared) relevance typed_family)). }
-  assert (pairs : All2 (fun a b => ∑ T, cumulSpec0 typing Σ Γ Conv a b T) args args').
+  assert (pairs : All2 (fun a b => ∑ T, convSpec0 typing Σ Γ  a b T) args args').
   { destruct (isCoFinite md.(ind_finite)) eqn:finite.
     - refine (coinductive_constructor_arguments Σ
         (comparison_coinductive_constructor_injectivity comparison)
@@ -70,7 +70,7 @@ Proof.
       + exact (prop_constructor_arguments_convert_with_lets wellformed normalizes injective
           (comparison_neutral_injectivity comparison) declared relevant prop finite nonrecord
           (declared_prop_constructor_elimination wellformed declared prop) converted). }
-  apply sq. eapply cumul_ctx_inst_of_conv_pairs; [exact wellformed| |].
+  apply sq. eapply conv_ctx_inst_of_conv_pairs; [exact wellformed| |].
   - exact (ComputationalSoundness.constructor_telescope_typing wellformed declared hl).
   - eapply All2_impl; [exact pairs|].
     intros a b [T ab] B typed. exact (conversion_retype wellformed ab typed).

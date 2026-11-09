@@ -35,8 +35,8 @@ Theorem rose_environment_sound {cf : checker_flags} univs retro rest φ :
  wf base -> env_model base -> fresh_global nm_target rest ->
  (forall Γ t T, typing (extended, φ) Γ t T ->
    Pty (extended, φ) (genv_of extended.(declarations)) Γ t T) ×
- (forall Γ pb t u A, cumulSpec0 typing (extended, φ) Γ pb t u A ->
-   Pcm (extended, φ) (genv_of extended.(declarations)) Γ pb t u A).
+ (forall Γ  t u A, convSpec0 typing (extended, φ) Γ  t u A ->
+   Pcm (extended, φ) (genv_of extended.(declarations)) Γ  t u A).
 Proof.
  intros base extended wellformed model fresh.
  destruct (rose_environment_model univs retro rest wellformed model fresh) as [checked interpreted].

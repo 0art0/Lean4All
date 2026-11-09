@@ -26,7 +26,7 @@ certificate APIs without adding runtime recovery of positivity witnesses.
 ## Instances
 
 `pcuic_positivity_criterion` is the production instance. It selects
-`comparison_positivity_criterion (cumulSpec0 typing)`, preserving the typed,
+`comparison_positivity_criterion (convSpec0 typing)`, preserving the typed,
 proof-opaque constructor specification and checker from `nested-inductive-types`.
 Like the guard condition, the criterion has no global instance: the production
 one is `#[export]` in `PCUICPositivityDefault.v`, imported only by files that
@@ -95,7 +95,7 @@ The public nested kernel instantiates the generic kernel with
 per inductive body it runs `template_nested_positivity_check` and then the
 recorded-prefix uniform-parameter check on the kernel's staged signature.
 Its soundness link `template_uniform_positivity_sound` is stated at
-`uniform_comparison_positivity_criterion (cumulSpec0 typing)`, so
+`uniform_comparison_positivity_criterion (convSpec0 typing)`, so
 `run_template_nested_kernel_environment_uniform_sound` follows directly from
 `nested_kernel_environment_sound`; there is no separate post-pass. The link
 receives, besides the typed constructor inputs, the canonical constructor shape

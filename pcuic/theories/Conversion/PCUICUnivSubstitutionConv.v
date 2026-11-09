@@ -144,7 +144,7 @@ Proof.
   rw [_@[i]]Universe.fold_union_add //=.
 Qed.
 
-(* Lemma interp_nes_union (val : valuation): Universe.interp_nes val () *)
+(* Lemma interp_nes_union (val : valuation): Universe.interp_nes val  *)
 
 #[global]
 Instance eq_universe_SubstUnivPreserving {cf:checker_flags} φ :
@@ -200,20 +200,11 @@ Proof.
 Qed.
 
 #[global]
-Instance compare_universe_substu {cf} φ pb : SubstUnivPreserving (eq_universe φ) (compare_universe φ pb).
-Proof.
-  destruct pb; tc.
-  intros u ui ui' H.
-  apply leq_universe_SubstUnivPreserving.
-  eapply cmp_universe_instance_impl'; tea. tc.
-Qed.
-
-#[global]
-Instance compare_sort_substu {cf:checker_flags} φ pb :
-  SubstUnivPreserving (eq_universe φ) (compare_sort φ pb).
+Instance eq_sort_SubstUnivPreserving {cf:checker_flags} φ  :
+  SubstUnivPreserving (eq_universe φ) (eq_sort φ ).
 Proof.
   intros s u1 u2 hu.
-  destruct s as [| | u]; cbnr. rw compare_sort_type.
+  destruct s as [| | u]; cbnr.
   now eapply Build_SubstUnivPreserving.
 Qed.
 
@@ -814,16 +805,6 @@ Proof.
   eapply Build_SubstUnivPreserved; tea.
 Qed.
 
-Global Instance compare_universe_subst_instance {cf : checker_flags} pb : SubstUnivPreserved (fun φ => compare_universe φ pb).
-Proof.
-  destruct pb; tc.
-Qed.
-
-Global Instance compare_sort_subst_instance {cf : checker_flags} pb : SubstUnivPreserved (fun φ => compare_sort φ pb).
-Proof.
-  destruct pb; tc.
-Qed.
-
 Lemma precompose_subst_instance cmp_universe u i i' :
   precompose (cmp_universe_instance cmp_universe) (subst_instance u) i i'
   <~> cmp_universe_instance (precompose cmp_universe (subst_instance_universe u)) i i'.
@@ -838,10 +819,10 @@ Definition precompose_subst_instance__1 Rle u i i'
 Definition precompose_subst_instance__2 Rle u i i'
   := snd (precompose_subst_instance Rle u i i').
 
-Lemma precompose_subst_instance_global Σ cmp_universe pb gr napp u i i' :
-  precompose (cmp_global_instance Σ cmp_universe pb gr napp) (subst_instance u) i i'
-  <~> cmp_global_instance Σ (fun pb => precompose (cmp_universe pb) (subst_instance_universe u))
-    pb gr napp i i'.
+Lemma precompose_subst_instance_global Σ cmp_universe  gr napp u i i' :
+  precompose (cmp_global_instance Σ cmp_universe  gr napp) (subst_instance u) i i'
+  <~> cmp_global_instance Σ ( precompose (cmp_universe ) (subst_instance_universe u))
+     gr napp i i'.
 Proof.
   unfold cmp_global_instance, cmp_global_instance_gen, cmp_opt_variance, subst_instance.
   destruct global_variance_gen as [| |v].
@@ -855,11 +836,11 @@ Proof.
     all: rw !subst_instance_universe_make //.
 Qed.
 
-Definition precompose_subst_instance_global__1 Σ cmp_universe pb gr napp u i i'
-  := fst (precompose_subst_instance_global Σ cmp_universe pb gr napp u i i').
+Definition precompose_subst_instance_global__1 Σ cmp_universe  gr napp u i i'
+  := fst (precompose_subst_instance_global Σ cmp_universe  gr napp u i i').
 
-Definition precompose_subst_instance_global__2 Σ cmp_universe pb gr napp u i i'
-  := snd (precompose_subst_instance_global Σ cmp_universe pb gr napp u i i').
+Definition precompose_subst_instance_global__2 Σ cmp_universe  gr napp u i i'
+  := snd (precompose_subst_instance_global Σ cmp_universe  gr napp u i i').
 
 Lemma subst_instance_univ_super l u
   : subst_instance_sort u (Sort.super l) = Sort.super (subst_instance u l).
@@ -1681,7 +1662,7 @@ End SubstIdentity.
     Three lemmas that upstream's file has no reason to carry: [prim_type] is
     stated in upstream's [Typing/PCUICUnivSubstitutionTyp.v] and is moved here
     with its companion, and [make_projections] is this branch's own, introduced
-    by [cumul_iota_irrel] and [cumul_η_record].                              *)
+    by [conv_iota_irrel] and [conv_η_record].                              *)
 (* ========================================================================= *)
 
 Lemma subst_instance_prim_type p prim_ty u :
@@ -1744,7 +1725,7 @@ Proof.
   rw map_app. f_equal. apply subst_instance_record_projections.
 Qed.
 
-(** The shape [cumul_iota_irrel] and [cumul_η_record] need, where
+(** The shape [conv_iota_irrel] and [conv_η_record] need, where
     [ctx_args = ctx]. *)
 Corollary subst_instance_make_projections_ctx u ci c pparams pindices puinst pcontext bctx ctx :
   List.map (subst_instance u)
@@ -1759,7 +1740,7 @@ Proof.
 Qed.
 
 (** [PCUICUnivSubst.rev_subst_instance] is stated for a [context]; the
-    [tProj] and [cumul_Proj] cases need it for a list of terms. *)
+    [tProj] and [conv_Proj] cases need it for a list of terms. *)
 Lemma subst_instance_rev {A} {ua : UnivSubst A} u (l : list A) :
   subst_instance u (List.rev l) = List.rev (subst_instance u l).
 Proof.
@@ -1773,7 +1754,7 @@ Qed.
 (*  These are facts about valuations and nothing else, and they are here       *)
 (*  rather than beside their first client because a SECOND client needs them   *)
 (*  much lower: Conversion/PCUICChainProdInj.v has to move a typing from one   *)
-(*  instance of a declared sort to the other, which is a [compare_sort]        *)
+(*  instance of a declared sort to the other, which is a [eq_sort]        *)
 (*  between the two instantiations.                                           *)
 (* ========================================================================== *)
 
@@ -1803,7 +1784,7 @@ Proof. intros hu v hv. exact (val_instances_agree l hu hv). Qed.
 
 Lemma compare_sort_instances_agree {u u'} s :
   cmp_universe_instance (eq_universe φ) u u' ->
-  compare_sort φ Conv (subst_instance_sort u s) (subst_instance_sort u' s).
+  eq_sort φ  (subst_instance_sort u s) (subst_instance_sort u' s).
 Proof.
   intro hu. destruct s; cbn; try exact I. exact (eq_universe_instances_agree _ hu).
 Qed.

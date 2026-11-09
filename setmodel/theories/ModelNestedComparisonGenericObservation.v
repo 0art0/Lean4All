@@ -19,7 +19,7 @@ Set Default Goal Selector "!".
 Section GenericContainer.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ} (g : genv)
- (conversion_sound : forall Γ pb t u A, cumulSpec0 typing Σ Γ pb t u A -> Pcm Σ g Γ pb t u A)
+ (conversion_sound : forall Γ  t u A, convSpec0 typing Σ Γ  t u A -> Pcm Σ g Γ  t u A)
  (kn : kername) (md : mutual_inductive_body) (body : one_inductive_body) (marker : inductive)
  (nrec : nat) (instance : Instance.t) (actual targets : list term)
  (declared : lookup_env Σ kn = Some (InductiveDecl md))
@@ -32,7 +32,7 @@ Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
  (absent : All (no_ind_occ marker.(inductive_mind)) actual)
  (count : #|actual| = context_assumptions md.(ind_params))
  (sources : All2 (fun cd target =>
-   comparison_abstract_nested_constructor (cumulSpec0 typing) (Σ.1,md.(ind_universes)) (mkInd kn 0) marker (abstract_ind_instance md) nrec
+   comparison_abstract_nested_constructor (convSpec0 typing) (Σ.1,md.(ind_universes)) (mkInd kn 0) marker (abstract_ind_instance md) nrec
      (firstn nrec (to_extended_list (smash_context [] md.(ind_params)))) (smash_context [] md.(ind_params))
      (nested_constructor_source kn md body cd) target ×
    (∑ T, typing (Σ.1,md.(ind_universes)) (smash_context [] md.(ind_params)) (nested_constructor_source kn md body cd) T))
@@ -54,7 +54,7 @@ Proof.
  intros parameters hv hE.
  assert (shapes : All (nested_constructor_telescope marker) targets).
  { eapply All2_All_right; [exact sources|]. intros cd target [abstraction typed].
-   exact (nested_comparison_abstraction_telescope (cumulSpec0 typing) (Σ.1,md.(ind_universes)) (mkInd kn 0) marker (abstract_ind_instance md) nrec
+   exact (nested_comparison_abstraction_telescope (convSpec0 typing) (Σ.1,md.(ind_universes)) (mkInd kn 0) marker (abstract_ind_instance md) nrec
      (firstn nrec (to_extended_list (smash_context [] md.(ind_params)))) (smash_context [] md.(ind_params))
      (nested_constructor_source kn md body cd) target abstraction (nested_constructor_source_telescope kn md body cd)). }
  pose proof (nested_generic_observed_constructors (alias v E) v instance nrec actual md.(ind_params) body.(ind_sort)
@@ -108,7 +108,7 @@ Theorem nested_modeled_comparison_generic_application kn md body marker nrec ins
  All (no_ind_occ marker.(inductive_mind)) actual ->
  #|actual| = context_assumptions md.(ind_params) -> md.(ind_npars) = context_assumptions md.(ind_params) ->
  All2 (fun cd target =>
-   comparison_abstract_nested_constructor (cumulSpec0 typing) (Σ.1,md.(ind_universes)) (mkInd kn 0) marker (abstract_ind_instance md) nrec
+   comparison_abstract_nested_constructor (convSpec0 typing) (Σ.1,md.(ind_universes)) (mkInd kn 0) marker (abstract_ind_instance md) nrec
      (firstn nrec (to_extended_list (smash_context [] md.(ind_params)))) (smash_context [] md.(ind_params))
      (nested_constructor_source kn md body cd) target ×
    (∑ T, typing (base,md.(ind_universes)) (smash_context [] md.(ind_params)) (nested_constructor_source kn md body cd) T))

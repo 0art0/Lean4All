@@ -232,7 +232,7 @@ Qed.
 
 Theorem positivity_step_typing Γ t u (step : positivity_step Σ Γ t u)
   T (typed : typing Σ Γ t T) :
-  typing Σ Γ u T × cumulSpec0 typing Σ Γ Conv t u T.
+  typing Σ Γ u T × convSpec0 typing Σ Γ  t u T.
 Proof.
   exact (ComputationalCertification.computation_step_sound wfΣ hNorm hInj hHeads
     (positivity_step_computational _ _ _ step T typed) typed).
@@ -257,9 +257,9 @@ Proof.
   - exfalso. exact (PCUICNormalComplete.deep_whnf_nostep wfΣ hNorm hInj reducing2 checked).
   - pose proof (PCUICNormalComplete.weak_head_step_unique wfΣ _ _ _ _ reducing1_1 checked) as same.
     subst u0.
-    assert (conversion : cumulSpec0 typing Σ Γ Conv u A' (tSort s)).
-    { eapply cumul_Trans; [exact (wf_local_closed_context (typing_wf_local t0))| |exact c].
-      now apply cumul_Sym. }
+    assert (conversion : convSpec0 typing Σ Γ  u A' (tSort s)).
+    { eapply conv_Trans; [exact (wf_local_closed_context (typing_wf_local t0))| |exact c].
+      now apply conv_Sym. }
     exists (C.dn_type_red Σ Γ u A' n s
       (C.dn_red_type Σ Γ u A' s typed reducing1_2 reducing2 conversion) normal).
     cbv beta iota zeta delta [certified_derivation_size C.certified_derivation_rec]. lia.

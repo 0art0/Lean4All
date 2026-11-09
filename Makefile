@@ -1,5 +1,5 @@
 
-all: checktoolchain printconf check-build-coverage pcuic export safechecker template-pcuic untyped-safechecker setmodel
+all: checktoolchain printconf check-build-coverage pcuic export safechecker template untyped-safechecker setmodel
 
 # All self-contained sources, including extraction and optional proof timings.
 # The arena adapters under tools/ need their separately installed plugins.
@@ -14,14 +14,14 @@ endif
 
 ifeq '$(METAROCQ_CONFIG)' 'local'
   ifeq ($(shell which cygpath 2>/dev/null),)
-  OCAMLPATH := $(shell pwd)/template-rocq/:$(OCAMLPATH)
+  OCAMLPATH := $(shell pwd)/template/:$(OCAMLPATH)
   else
-  OCAMLPATH := $(shell cygpath -m `pwd`)/template-rocq/;$(OCAMLPATH)
+  OCAMLPATH := $(shell cygpath -m `pwd`)/template/;$(OCAMLPATH)
   endif
   export OCAMLPATH
 endif
 
-.PHONY: checktoolchain printconf all all-local check-build-coverage conversion-benchmarks utils common template-rocq template-pcuic pcuic safechecker untyped-safechecker export pipeline install uninstall html clean mrproper .merlin checktodos checkclosure setmodel
+.PHONY: checktoolchain printconf all all-local check-build-coverage conversion-benchmarks utils common template-plugin template pcuic safechecker untyped-safechecker export pipeline install uninstall html clean mrproper .merlin checktodos checkclosure setmodel
 
 # The generated makefiles need the Rocq this tree targets (rocq-dev, 9.4):
 # fail here with a message rather than deep in a component's plugin build.
@@ -49,8 +49,7 @@ install: all
 	$(MAKE) -C common install
 	$(MAKE) -C pcuic install
 	$(MAKE) -C safechecker install
-	$(MAKE) -C template-rocq install
-	$(MAKE) -C template-pcuic install
+	$(MAKE) -C template install
 	$(MAKE) -C export install
 
 uninstall:
@@ -58,8 +57,7 @@ uninstall:
 	$(MAKE) -C common uninstall
 	$(MAKE) -C pcuic uninstall
 	$(MAKE) -C safechecker uninstall
-	$(MAKE) -C template-rocq uninstall
-	$(MAKE) -C template-pcuic uninstall
+	$(MAKE) -C template uninstall
 	$(MAKE) -C export uninstall
 
 html: all
@@ -71,10 +69,10 @@ html: all
 		-R common/theories MetaRocq.Common \
 		-R pcuic/theories MetaRocq.PCUIC \
 		$(shell python3 tools/checker_layout.py --prefix safechecker/theories) \
-		-R template-rocq/theories MetaRocq.Template \
-		-R template-pcuic/theories MetaRocq.TemplatePCUIC \
+		-R template/theories MetaRocq.Template \
+		-R template/translation MetaRocq.TemplatePCUIC \
 		-R export/theories MetaRocq.Export \
-		-d html $(shell find utils common pcuic safechecker template-rocq template-pcuic export setmodel -name '*.v')
+		-d html $(shell find utils common pcuic safechecker template export setmodel -name '*.v')
 	# Overwritten by rocq doc
 	git checkout -- html/coqdoc.css
 
@@ -84,8 +82,7 @@ clean:
 	$(MAKE) -C pcuic clean
 	$(MAKE) -C safechecker clean
 	$(MAKE) -C setmodel clean
-	$(MAKE) -C template-rocq clean
-	$(MAKE) -C template-pcuic clean
+	$(MAKE) -C template clean
 	$(MAKE) -C export clean
 	$(MAKE) -C pipeline clean
 
@@ -94,8 +91,7 @@ vos:
 	$(MAKE) -C common
 	$(MAKE) -C pcuic vos
 	$(MAKE) -C safechecker vos
-	$(MAKE) -C template-rocq vos
-	$(MAKE) -C template-pcuic vos
+	$(MAKE) -C template vos
 	$(MAKE) -C export vos
 
 quick:
@@ -103,8 +99,7 @@ quick:
 	$(MAKE) -C common
 	$(MAKE) -C pcuic quick
 	$(MAKE) -C safechecker quick
-	$(MAKE) -C template-rocq quick
-	$(MAKE) -C template-pcuic quick
+	$(MAKE) -C template quick
 	$(MAKE) -C export quick
 
 mrproper:
@@ -113,8 +108,7 @@ mrproper:
 	$(MAKE) -C pcuic mrproper
 	$(MAKE) -C safechecker mrproper
 	$(MAKE) -C setmodel mrproper
-	$(MAKE) -C template-rocq mrproper
-	$(MAKE) -C template-pcuic mrproper
+	$(MAKE) -C template mrproper
 	$(MAKE) -C export mrproper
 
 .merlin:
@@ -122,8 +116,7 @@ mrproper:
 	$(MAKE) -C common .merlin
 	$(MAKE) -C pcuic .merlin
 	$(MAKE) -C safechecker .merlin
-	$(MAKE) -C template-rocq .merlin
-	$(MAKE) -C template-pcuic .merlin
+	$(MAKE) -C template .merlin
 	$(MAKE) -C export .merlin
 
 utils:
@@ -135,16 +128,17 @@ common: utils
 pcuic: common
 	$(MAKE) -C pcuic
 
-template-rocq: common
-	$(MAKE) -C template-rocq
+# Syntax and quotation can build alongside PCUIC.
+template-plugin: common
+	$(MAKE) -C template template
 
-template-pcuic: pcuic template-rocq
-	$(MAKE) -C template-pcuic
+template: pcuic template-plugin
+	$(MAKE) -C template
 
-export: template-rocq
+export: template-plugin
 	$(MAKE) -C export
 
-safechecker: pcuic template-pcuic export
+safechecker: pcuic template export
 	$(MAKE) -C safechecker
 
 setmodel: pcuic safechecker

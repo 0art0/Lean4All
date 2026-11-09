@@ -4,7 +4,7 @@ From MetaRocq.PCUIC Require Import PCUICAst.
 
 (** * Typing obligations of recursive blocks
 
-    A guard may ask the typing rules [type_Fix] and [cumul_Fix] to type
+    A guard may ask the typing rules [type_Fix] and [conv_Fix] to type
     extra terms for a guarded block ([PCUICGuard.guard_obligations]):
     the recursor-shaped guard of [safechecker/theories/GuardChecker/PCUICFixShape.v]
     justifies the recursive calls of a block by typing its branches with the

@@ -324,7 +324,7 @@ Proof.
  destruct wfΣ as [w], hInj as [inj], hNorm as [norm], typed as [typed].
  pose proof (parts := PCUICAlphaAdmissible.inversion_tProd typed).
  pose proof (principal := type_Prod Σ Γ na A B sa sb parts.1 parts.2).
- rewrite (compare_sort_relevance _ _ _ (PCUICChainCollapse.sort_of_type_compare w norm inj typed principal)).
+ rewrite (compare_sort_relevance  _ _ (PCUICChainCollapse.sort_of_type_compare w norm inj typed principal)).
  destruct sa, sb; reflexivity.
 Qed.
 
@@ -340,7 +340,7 @@ Lemma positive_dispatch_not_stopped (guards : typed_view_attempt (Σ := Σ)) (pa
  (rightGuards : neutral_guard_queries_total guards parent.(request_origin).(origin_context) parent.(origin_request).(problem_right))
  (typeGuards : neutral_guard_queries_total guards parent.(origin_request).(problem_context) parent.(origin_request).(problem_type))
  (ownTypeGuards : neutral_guard_queries_total guards parent.(request_origin).(origin_context) parent.(request_origin).(origin_type))
- (agreement : ∥ deep_type_ctor_agree Σ parent.(origin_request).(problem_context) Conv parent.(origin_request).(problem_type) parent.(request_origin).(origin_type) ∥)
+ (agreement : ∥ deep_type_ctor_agree Σ parent.(origin_request).(problem_context)  parent.(origin_request).(problem_type) parent.(request_origin).(origin_type) ∥)
  (positive : ∥ declarative_positive_type Σ parent.(origin_request).(problem_context) parent.(origin_request).(problem_type) ∥)
  (ownPositive : ∥ declarative_positive_type Σ parent.(request_origin).(origin_context) parent.(request_origin).(origin_type) ∥)
  (stopped : value_dispatch_stopped wfΣ hInj hHeads hNorm hComparison guards parent value nonproof supported later) : False.
@@ -514,7 +514,7 @@ Proof.
      end.
    + apply positiveDone. apply sq. eapply dpt_ind; [exact d|exact record|].
      apply relevance_of_nonproof.
-     pose proof (PCUICNormalComplete.compare_sort_is_prop (Σ := Σ) Conv _ _
+     pose proof (PCUICNormalComplete.compare_sort_is_prop (Σ := Σ)  _ _
        (proj1 (normal_sort_eqb_spec Σ _ _) e)) as relevance.
      rewrite <- relevance. exact nonproof.
  - apply positiveDone. apply sq. eapply dpt_neutral; [eassumption|eassumption|apply relevance_of_nonproof; exact nonproof].

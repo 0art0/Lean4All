@@ -112,7 +112,7 @@ Proof. intros [_ [s0 [_ [[e er]]]]]. cbn in *. subst. exact er. Qed.
 
 (** A single conversion is a chain. *)
 Lemma chain_of_conv {Γ X Y s} :
-  cumulSpec0 typing Σ Γ Conv X Y (tSort s) -> Chain Σ Γ X Y.
+  convSpec0 typing Σ Γ  X Y (tSort s) -> Chain Σ Γ X Y.
 Proof. intro c. exact (chain_cons (existT _ s c) (chain_nil _ _ _)). Qed.
 
 (** An application step along a chain of products: the two application
@@ -124,13 +124,13 @@ Lemma conv_app_step {Γ na sA sB A B f a U na' na'' sA' sB' A' B' f' a'} :
   Σ ;;; Γ |- tApp na sA sB A B f a : U ->
   Σ ;;; Γ |- f' : tProd na' sA' sB' A' B' ->
   Chain Σ Γ (tProd na sA sB A B) (tProd na'' sA' sB' A' B') ->
-  cumulSpec0 typing Σ Γ Conv f f' (tProd na sA sB A B) ->
-  cumulSpec0 typing Σ Γ Conv a a' A ->
-  cumulSpec0 typing Σ Γ Conv (tApp na sA sB A B f a) (tApp na' sA' sB' A' B' f' a') (B {0 := a}).
+  convSpec0 typing Σ Γ  f f' (tProd na sA sB A B) ->
+  convSpec0 typing Σ Γ  a a' A ->
+  convSpec0 typing Σ Γ  (tApp na sA sB A B f a) (tApp na' sA' sB' A' B' f' a') (B {0 := a}).
 Proof.
   intros h hf' hc hff haa.
-  destruct (cumul_typing wfΣ _ _ _ _ _ hff) as [hf hf'L].
-  destruct (cumul_typing wfΣ _ _ _ _ _ haa) as [ha ha'].
+  destruct (conv_typing wfΣ _  _ _ _ hff) as [hf hf'L].
+  destruct (conv_typing wfΣ _  _ _ _ haa) as [ha ha'].
   destruct (annotated_typing_boundary (wfΣ := wfΣ) hf) as [r hp].
   destruct (annotated_typing_boundary (wfΣ := wfΣ) hf') as [r' hp'].
   pose proof (annotated_prod_decl hp) as hj.
@@ -143,16 +143,16 @@ Proof.
   pose proof (typing_wf_local ha) as wfΓ.
   pose proof (normal_ctx_bridge_vass_chain wfΣ (normal_ctx_bridge_refl wfΓ)
     (typing_wf_local hB) (typing_wf_local hB') chA) as bridge.
-  pose proof (cumul_App typing Σ Γ Conv na na f f' a a' A A B B sA sA sB sB
-    eq_refl (compare_sort_refl Σ Conv sA)
+  pose proof (conv_App typing Σ Γ  na na f f' a a' A A B B sA sA sB sB
+    eq_refl (eq_sort_refl sA)
     (typing_wf_sort wfΣ hAs)
-    (compare_sort_refl Σ Conv sB) (typing_wf_sort wfΣ hB)
-    hj (cumul_Refl typing Σ Γ Conv A (tSort sA) hAs)
-    (cumul_Refl typing Σ _ Conv B (tSort sB) hB) hff haa) as c1.
+    (eq_sort_refl sB) (typing_wf_sort wfΣ hB)
+    hj (conv_Refl typing Σ Γ  A (tSort sA) hAs)
+    (conv_Refl typing Σ _  B (tSort sB) hB) hff haa) as c1.
   pose proof (normal_app_codomain_transport wfΣ Γ Γ na na' sA sA' sB sB' A A' B B' f' a'
     (normal_ctx_bridge_refl wfΓ) bridge hj hB hj' hB' hf'L hf' ha' (chain_sym chB)) as c2.
-  pose proof (conversion_retype wfΣ c2 (cumul_typing wfΣ _ _ _ _ _ c1).2) as c2'.
-  exact (cumul_Trans typing Σ Γ Conv _ _ _ _ (typing_closed_context ha) c1 c2').
+  pose proof (conversion_retype wfΣ c2 (conv_typing wfΣ _  _ _ _ c1).2) as c2'.
+  exact (conv_Trans typing Σ Γ  _ _ _ _ (typing_closed_context ha) c1 c2').
 Qed.
 
 (** Chain related products have chain related codomains at converting
@@ -160,11 +160,11 @@ Qed.
 Lemma prod_cod_chain {Γ na sA sB A B na' sA' sB' A' B' s0 a a'} :
   Σ ;;; Γ |- tProd na sA sB A B : tSort s0 ->
   Chain Σ Γ (tProd na sA sB A B) (tProd na' sA' sB' A' B') ->
-  cumulSpec0 typing Σ Γ Conv a a' A ->
+  convSpec0 typing Σ Γ  a a' A ->
   Chain Σ Γ (B {0 := a}) (B' {0 := a'}).
 Proof.
   intros hp hc haa.
-  destruct (cumul_typing wfΣ _ _ _ _ _ haa) as [ha ha'].
+  destruct (conv_typing wfΣ _  _ _ _ haa) as [ha ha'].
   destruct (chain_product_collapse wfΣ hNorm hInj hp hc) as [_ hcod].
   pose proof (conv_subst0 (wfΣ := wfΣ) (inversion_Prod_codom hp) ha ha' haa) as x1.
   exact (chain_cons (existT _ _ x1) (hcod a' ha')).
@@ -193,9 +193,9 @@ Lemma quot_spine_injective {Γ t quot declq ι ι' na1 sa1 sb1 A1 B1 a1 na2 sa2 
   declared_constant Σ quot declq -> declq.(cst_quot) = Some QuotType ->
   Σ ;;; Γ |- t : tApp na2 sa2 sb2 A2 B2 (tApp na1 sa1 sb1 A1 B1 (tConst quot ι) a1) a2 ->
   Σ ;;; Γ |- t : tApp na2' sa2' sb2' A2' B2' (tApp na1' sa1' sb1' A1' B1' (tConst quot ι') a1') a2' ->
-  [× cmp_universe_instance (compare_universe Σ Conv) ι ι',
-     cumulSpec0 typing Σ Γ Conv a1 a1' A1 &
-     cumulSpec0 typing Σ Γ Conv a2 a2' A2].
+  [× cmp_universe_instance (eq_universe Σ ) ι ι',
+     convSpec0 typing Σ Γ  a1 a1' A1 &
+     convSpec0 typing Σ Γ  a2 a2' A2].
 Proof.
   intros dq hq h h'.
   destruct (annotated_typing_boundary (wfΣ := wfΣ) h) as [s hs].
@@ -286,22 +286,22 @@ Proof.
   simpl in s3, t6'. rewrite !lift0_id in s3, t6'.
   destruct (quot_spine_injective dq hq t6' t6) as [hι c1 c2].
   assert (hmk3 : Σ ;;; Γ |- mk3.(aa_arg) : n1.(aa_arg)).
-  { eapply type_Conv; [exact s3|exact (cumul_typing wfΣ _ _ _ _ _ c1).2|exact c1]. }
+  { eapply type_Conv; [exact s3|exact (conv_typing wfΣ _  _ _ _ c1).2|exact c1]. }
   destruct (annotated_typing_boundary (wfΣ := wfΣ) t4) as [r4 hp4].
   unshelve epose proof (type_App Σ Γ _ _ _ _ _ _ _ (annotated_prod_decl hp4) (inversion_Prod_codom hp4) t4 hmk3) as hred.
   unfold subst1 in hred. rewrite (simpl_subst_k [mk3.(aa_arg)] n3.(aa_arg) 0 1 eq_refl) in hred.
-  exact (typing_along_cumul_path Γ _ _ _ (typing_unique_path wfΣ Γ _ _ _ h6' h) hred).
+  exact (typing_along_conv_path Γ _ _ _ (typing_unique_path wfΣ Γ _ _ _ h6' h) hred).
 Qed.
 
 (** The schema instance of the retroknowledge [Quot.mk], read off a
     one-level instance, compares with that instance. *)
 Lemma retro_instance_cmp (u' : Instance.t) : #|u'| = 1 ->
-  cmp_universe_instance (compare_universe Σ Conv)
+  cmp_universe_instance (eq_universe Σ )
     ([Universe.make (LevelExpr.make (Level.lvar 0))]@[u']) u'.
 Proof.
   destruct u' as [|l [|]]; try discriminate; intros _.
   constructor; [|constructor].
-  unfold compare_universe, eq_universe, eq0_universe. intros v _. cbn.
+  unfold eq_universe, eq_universe, eq0_universe. intros v _. cbn.
   rewrite val_plus. cbn. lia.
 Qed.
 
@@ -399,7 +399,7 @@ Proof.
   (* The two [Quot] spines agree. *)
   destruct (quot_spine_injective dq hq t5 t5') as [hι c1 c2].
   assert (hmk3 : Σ ;;; Γ |- mk3.(aa_arg) : n1.(aa_arg)).
-  { eapply type_Conv; [exact s3|exact (cumul_typing wfΣ _ _ _ _ _ c1).1|exact (cumul_Sym typing Σ Γ Conv _ _ _ c1)]. }
+  { eapply type_Conv; [exact s3|exact (conv_typing wfΣ _  _ _ _ c1).1|exact (conv_Sym typing Σ Γ  _ _ _ c1)]. }
   (* The reduct and its type. *)
   destruct (annotated_typing_boundary (wfΣ := wfΣ) t4) as [r4 hp4].
   unshelve epose proof (type_App Σ Γ _ _ _ _ _ _ _ (annotated_prod_decl hp4) (inversion_Prod_codom hp4) t4 hmk3) as hred.
@@ -414,22 +414,22 @@ Proof.
   destruct (inversion_Const_parts k0) as [declι [dι huι]].
   rw (declared_constant_unique wfΣ d' dι) in huι.
   (* The schema [Quot.mk] spine converts to the matched one. *)
-  assert (hιu : cmp_universe_instance (compare_universe Σ Conv) ([Universe.make (LevelExpr.make (Level.lvar 0))]@[u]) u').
+  assert (hιu : cmp_universe_instance (eq_universe Σ ) ([Universe.make (LevelExpr.make (Level.lvar 0))]@[u]) u').
   { etransitivity; [exact hι|]. apply retro_instance_cmp. exact (quot_instance_length hun' hu'). }
-  assert (cc : cumulSpec0 typing Σ Γ Conv (tConst mk ([Universe.make (LevelExpr.make (Level.lvar 0))]@[u])) (tConst mk u') (decl'.(cst_type)@[[Universe.make (LevelExpr.make (Level.lvar 0))]@[u]])).
-  { eapply cumul_Const; [exact (typing_wf_local h)|exact d'|exact huι|exact hu'|exact hιu]. }
+  assert (cc : convSpec0 typing Σ Γ  (tConst mk ([Universe.make (LevelExpr.make (Level.lvar 0))]@[u])) (tConst mk u') (decl'.(cst_type)@[[Universe.make (LevelExpr.make (Level.lvar 0))]@[u]])).
+  { eapply conv_Const; [exact (typing_wf_local h)|exact d'|exact huι|exact hu'|exact hιu]. }
   pose proof (conversion_retype wfΣ cc k0) as cc0.
   (* The declared type of [Quot.mk] at the two instances, and the matched
      spine's principal products. *)
   assert (hcu : consistent_instance_ext Σ (cst_universes decl') u).
   { exact (quot_consistent_transfer hun hun' eq_refl hu). }
-  assert (huu' : cmp_universe_instance (compare_universe Σ Conv) u u').
+  assert (huu' : cmp_universe_instance (eq_universe Σ ) u u').
   { etransitivity; [|exact hιu]. symmetry. apply retro_instance_cmp.
     exact (quot_instance_length hun hu). }
   destruct (on_declared_constant wfΣ d') as ((_ & sd & hsd & _) & _). cbn in hsd.
   assert (hl : lookup_env Σ.1 mk = Some (ConstantDecl decl')).
   { pose proof d' as d''. unshelve eapply declared_constant_to_gen in d''; tea. }
-  pose proof (cumul_Sym typing Σ Γ Conv _ _ _
+  pose proof (conv_Sym typing Σ Γ  _ _ _
     (conv_boundary_decl_type_conv (wfΣ := wfΣ) (typing_wf_local h) hl hsd hcu hu' huu')) as p1.
   destruct (principal3 hpr) as [pa1 [pa2 [pa3 [ep1 ep2 ep3]]]].
   rewrite ep1 in p1. rewrite hty' in p1.
@@ -443,18 +443,18 @@ Proof.
   pose proof (conversion_retype wfΣ cs2 k2) as cs2'.
   pose proof (prod_cod_chain (annotated_typing_boundary (wfΣ := wfΣ) (annotated_app_head k2)).π2
     p2 c2') as p3. rewrite ep3 in p3. unfold subst1 in p3. simpl in p3. rewrite ?subst_lift_succ ?lift0_id in p3.
-  pose proof (conv_app_step hms m2 p3 cs2' (cumul_Refl typing Σ Γ Conv _ _ (annotated_app_argument hms))) as cs3.
+  pose proof (conv_app_step hms m2 p3 cs2' (conv_Refl typing Σ Γ  _ _ (annotated_app_argument hms))) as cs3.
   pose proof (conversion_retype wfΣ cs3 hms) as cs3'.
   (* The motive applied to the two spines. *)
   destruct (annotated_typing_boundary (wfΣ := wfΣ) t3) as [rm hpm].
   pose proof (conv_app_step hredT t3 (chain_nil _ _ _)
-    (cumul_Refl typing Σ Γ Conv _ _ (annotated_app_head hredT)) cs3') as cm.
+    (conv_Refl typing Σ Γ  _ _ (annotated_app_head hredT)) cs3') as cm.
   pose proof (conversion_retype wfΣ cm hredT) as cm'.
-  pose proof (type_Conv _ _ _ _ _ _ hred (cumul_typing wfΣ _ _ _ _ _ cm').2 cm') as hred'.
+  pose proof (type_Conv _ _ _ _ _ _ hred (conv_typing wfΣ _  _ _ _ cm').2 cm') as hred'.
   pose proof (typing_unique_path wfΣ Γ _ _ _ h5' h) as path.
   rw e5 in path.
   rewrite ?subst_lift_succ in path.
-  exact (typing_along_cumul_path Γ _ _ _ path hred').
+  exact (typing_along_conv_path Γ _ _ _ path hred').
 Qed.
 
 End QuotReductRetyping.

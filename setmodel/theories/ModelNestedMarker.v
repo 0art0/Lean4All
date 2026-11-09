@@ -51,7 +51,7 @@ Proof.
 Qed.
 Theorem nested_typed_recursive_abstraction {cf : checker_flags} {Σ : global_env_ext}
  (wfΣ : wf Σ) (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ} g
- (conversion_sound : forall Γ pb t u A, cumulSpec0 typing Σ Γ pb t u A -> Pcm Σ g Γ pb t u A)
+ (conversion_sound : forall Γ  t u A, convSpec0 typing Σ Γ  t u A -> Pcm Σ g Γ  t u A)
  Γ marker owner u formal E v nrec args :
  All (no_ind_occ marker.(inductive_mind)) args ->
  All2 (fun arg parameter => ∑ r, up_reduct Σ Γ arg r * up_of parameter r) (firstn nrec args) formal ->

@@ -175,7 +175,7 @@ Lemma nested_positive_argument_core kn md heads Γ t :
  nested_positive_argument Σ kn md heads Γ (source_surface_core t) -> nested_positive_argument Σ kn md heads Γ t.
 Proof. induction t; cbn; auto. intro h. apply npa_up. auto. Qed.
 Lemma comparison_positive_argument_core kn md heads Γ t :
- comparison_positive_argument (cumulSpec0 typing) Σ kn md heads Γ (source_surface_core t) -> comparison_positive_argument (cumulSpec0 typing) Σ kn md heads Γ t.
+ comparison_positive_argument (convSpec0 typing) Σ kn md heads Γ (source_surface_core t) -> comparison_positive_argument (convSpec0 typing) Σ kn md heads Γ t.
 Proof. induction t; cbn; auto. intro h. apply cpa_up. auto. Qed.
 End Source.
 
@@ -1012,7 +1012,7 @@ Theorem nested_typed_abstraction_execution_common Γ t T variables output
  (instance:nested_parameter_instance (Σ:=Σ) owner u Γ (map tRel variables))
  (execution:nested_typed_abstraction declarations run owner marker u nrec
    (trans_local Γ)(map Ast.tRel variables)(trans t) ↦ Some output):
- ∥∑ result,comparison_abstract_nested_constructor(cumulSpec0 typing)
+ ∥∑ result,comparison_abstract_nested_constructor(convSpec0 typing)
    Σ owner marker u nrec(map tRel variables)Γ t result * (trans result=output)∥.
 Proof.
  destruct(nested_typed_abstraction_execution_reflect Γ t T variables output typed params instance execution)
@@ -1027,13 +1027,13 @@ Theorem nested_typed_abstraction_execution_restored Γ t T variables output
    (trans_local Γ)(map Ast.tRel variables)(trans t) ↦ Some output):
  ∥∑ result,(trans result=output) *
    typing Σ Γ(nested_restore_marker marker owner(map tRel variables)result)T *
-   cumulSpec0 typing Σ Γ Conv t(nested_restore_marker marker owner(map tRel variables)result)T∥.
+   convSpec0 typing Σ Γ  t(nested_restore_marker marker owner(map tRel variables)result)T∥.
 Proof.
  destruct(nested_typed_abstraction_execution_reflect Γ t T variables output typed params instance execution)
    as[[result[abstracted erased]]].
  pose proof(nested_fresh_typed_abstraction_restoration wfΣ hInj (comparison_neutral_injectivity hComparison) hNorm owner marker u nrec (map tRel variables) Γ t result T fresh abstracted typed)as converted.
  apply sq. exists result. split;[split;[exact erased|]|exact converted].
- exact(cumul_typing wfΣ _ _ _ _ _ converted).2.
+ exact(conv_typing wfΣ _  _ _ _ converted).2.
 Qed.
 Theorem nested_typed_candidate_search_reflect {Q R}(worker:forall q:Q,orec Q R(R q))
  Γ t T variables(check:Ast.term->orec Q R bool)
@@ -1058,7 +1058,7 @@ Theorem nested_typed_formal_abstraction_restored Γ t T output
    (trans_local Γ)(map Ast.tRel(firstn nrec(List.rev(seq 0 #|Γ|))))(trans t) ↦ Some output):
  ∥∑ result,(trans result=output) *
    typing Σ Γ(nested_restore_marker marker owner(map tRel(firstn nrec(List.rev(seq 0 #|Γ|))))result)T *
-   cumulSpec0 typing Σ Γ Conv t(nested_restore_marker marker owner(map tRel(firstn nrec(List.rev(seq 0 #|Γ|))))result)T∥.
+   convSpec0 typing Σ Γ  t(nested_restore_marker marker owner(map tRel(firstn nrec(List.rev(seq 0 #|Γ|))))result)T∥.
 Proof.
  eapply nested_typed_abstraction_execution_restored;[exact typed|exact fresh| |exact instance|exact execution].
  exact(nested_formal_prefix_typed Γ nrec(typing_wf_local typed)).
@@ -1138,7 +1138,7 @@ Lemma nested_typed_uniform_simulate Γ args parameters
 Proof.
  assert(converted:nested_uniform_conversion Σ Γ args parameters).
  { eapply All2_impl;[exact uniform|]. intros a b[A same]. exists A. split;[|exact same].
-   exact(cumul_typing wfΣ Γ Conv a b A same).1. }
+   exact(conv_typing wfΣ Γ  a b A same).1. }
  destruct(nested_typed_uniform_total wfΣ
    (completed_direct_conversion_contract wfΣ hInj (comparison_neutral_injectivity hComparison) hNorm hComparison declarations translated)
    Γ args parameters (nested_uniform_typed_of_conversions wfΣ Γ args parameters uniform))as[answer[computed correct]].
@@ -1483,7 +1483,7 @@ Lemma nested_original_comparison_abstraction_trans name container body rawmd raw
  (metadata:trans_one_ind_body name 1 #|container.(ind_params)| (abstract_ind_instance container) body=Some rawbody)
  (typed:∑ T, typing (Σ.1,container.(ind_universes)) (smash_context [] container.(ind_params))
    (nested_constructor_source name container body cd) T)
- (abstraction:comparison_abstract_nested_constructor (cumulSpec0 typing) (Σ.1,container.(ind_universes)) (mkInd name 0) marker (abstract_ind_instance container) nrec
+ (abstraction:comparison_abstract_nested_constructor (convSpec0 typing) (Σ.1,container.(ind_universes)) (mkInd name 0) marker (abstract_ind_instance container) nrec
    (firstn nrec(to_extended_list(smash_context [] container.(ind_params))))
    (smash_context [] container.(ind_params)) (nested_constructor_source name container body cd) output) :
  ∥ nested_typed_constructor_abstraction declarations (nested_positivity_environment_of Σ.1) (mkInd name 0) marker rawmd nrec
@@ -1518,12 +1518,12 @@ Lemma nested_typed_opening_payload_trans name u ps container body rawmd rawbody 
  (block:trans_minductive_body name container=Some rawmd)
  (metadata:trans_one_ind_body name 1 #|container.(ind_params)| (abstract_ind_instance container) body=Some rawbody)
  (fields:All(fun cd=>∑ abstracted,
-   comparison_abstract_nested_constructor (cumulSpec0 typing) (Σ.1,container.(ind_universes)) (mkInd name 0) marker (abstract_ind_instance container) nrec
+   comparison_abstract_nested_constructor (convSpec0 typing) (Σ.1,container.(ind_universes)) (mkInd name 0) marker (abstract_ind_instance container) nrec
     (firstn nrec(to_extended_list(smash_context [] container.(ind_params))))
     (smash_context [] container.(ind_params)) (nested_constructor_source name container body cd) abstracted *
    P abstracted) body.(ind_ctors))
  (complete:forall cd, In cd body.(ind_ctors) -> forall abstracted,
-   comparison_abstract_nested_constructor (cumulSpec0 typing) (Σ.1,container.(ind_universes)) (mkInd name 0) marker (abstract_ind_instance container) nrec
+   comparison_abstract_nested_constructor (convSpec0 typing) (Σ.1,container.(ind_universes)) (mkInd name 0) marker (abstract_ind_instance container) nrec
     (firstn nrec(to_extended_list(smash_context [] container.(ind_params))))
     (smash_context [] container.(ind_params)) (nested_constructor_source name container body cd) abstracted ->
    P abstracted ->
@@ -1648,7 +1648,7 @@ Lemma nested_original_typed_abstraction_reflect name md body cd raw marker nrec 
    (mkInd name 0) marker raw nrec
    (nested_template_source (mkInd name 0) raw
      (trans_constructor_body name 1 #|md.(ind_params)| (abstract_ind_instance md) cd)) output):
- ∥ ∑ result,comparison_abstract_nested_constructor (cumulSpec0 typing) (Σ.1,md.(ind_universes))
+ ∥ ∑ result,comparison_abstract_nested_constructor (convSpec0 typing) (Σ.1,md.(ind_universes))
    (mkInd name 0) marker (abstract_ind_instance md) nrec
    (firstn nrec(to_extended_list(smash_context [] md.(ind_params))))
    (smash_context [] md.(ind_params))(nested_constructor_source name md body cd)result * (trans result=output) ∥.
@@ -1722,7 +1722,7 @@ Lemma nested_typed_instantiated_field_reflect signature name container body cd r
    (nested_template_source (mkInd name 0) rawmd
      (trans_constructor_body name 1 #|container.(ind_params)| (abstract_ind_instance container) cd)) raw_abstracted) :
  ∥ ∑ abstracted,
-   comparison_abstract_nested_constructor (cumulSpec0 typing) (Σ.1,container.(ind_universes)) (mkInd name 0) (mkInd marker 0) (abstract_ind_instance container) nrec
+   comparison_abstract_nested_constructor (convSpec0 typing) (Σ.1,container.(ind_universes)) (mkInd name 0) (mkInd marker 0) (abstract_ind_instance container) nrec
      (firstn nrec (to_extended_list(smash_context [] container.(ind_params))))
      (smash_context [] container.(ind_params)) (nested_constructor_source name container body cd) abstracted *
    (trans(nested_constructor_instance u ps abstracted)=
@@ -1743,7 +1743,7 @@ Proof.
          { exact(env_prop_typing typing_head_saturation (Σ.1,container.(ind_universes)) wfΣ _ _ _ typed signature source_models). }
          assert(field_sat:nested_head_saturated target_signature
            (nested_constructor_instance u ps abstracted)).
-         { eapply (nested_comparison_instance_saturated (cumulSpec0 typing) (cf:=cf)(gc:=gc)(gcc:=gcc)(Σ:=(Σ.1,container.(ind_universes)))); [exact wfΣ|exact models|exact owner_count|exact marker_missing|exact abstraction|exact source_sat|].
+         { eapply (nested_comparison_instance_saturated (convSpec0 typing) (cf:=cf)(gc:=gc)(gcc:=gcc)(Σ:=(Σ.1,container.(ind_universes)))); [exact wfΣ|exact models|exact owner_count|exact marker_missing|exact abstraction|exact source_sat|].
            exact actual_saturated. }
          assert(field_closed:closedn #|Γ| (nested_constructor_instance u ps abstracted)).
          { eapply nested_comparison_constructor_instance_closed; [exact abstraction| |exact closed_arguments].
@@ -1766,13 +1766,13 @@ Fixpoint nested_typed_raw_argument_reflect heads rec depth raw
  forall (Γ:context) t signature, #|Γ|=depth -> rec=nested_rec_flags Σ Γ -> trans t=raw -> closedn #|Γ| t ->
  nested_head_saturated signature t -> nested_symbolic_signature Σ kn md heads signature ->
  All(fun h:nesting_head=>h.1.(inductive_mind)<>kn) heads ->
- ∥ comparison_positive_argument (cumulSpec0 typing) Σ kn md heads Γ t ∥
+ ∥ comparison_positive_argument (convSpec0 typing) Σ kn md heads Γ t ∥
 with nested_typed_raw_container_reflect heads rec depth head u reduce raw
  (checked:nested_typed_raw_constructor declarations(nested_positivity_environment_of Σ.1)kn instance arities heads rec depth head u reduce raw) {struct checked} :
  forall (Γ:context) t signature, #|Γ|=depth -> rec=nested_rec_flags Σ Γ -> trans t=raw -> closedn #|Γ| t ->
  nested_head_saturated signature t -> nested_symbolic_signature Σ kn md heads signature ->
  All(fun h:nesting_head=>h.1.(inductive_mind)<>kn) heads ->
- nested_constructor_telescope head t -> ∥ comparison_positive_container (cumulSpec0 typing) Σ kn md heads Γ head u t ∥.
+ nested_constructor_telescope head t -> ∥ comparison_positive_container (convSpec0 typing) Σ kn md heads Γ head u t ∥.
 Proof.
  - destruct checked as
    [heads rec depth raw absent|heads rec depth na A B absent body|heads rec depth na b A B body|
@@ -1786,7 +1786,7 @@ Proof.
      pose proof(nested_surface_core_saturated _ _ saturated) as saturated_core.
      rw same in closed_core saturated_core. clear closed saturated.
      rename closed_core into closed, saturated_core into saturated.
-     cut(∥ comparison_positive_argument (cumulSpec0 typing) Σ kn md heads Γ (source_surface_core t) ∥);
+     cut(∥ comparison_positive_argument (convSpec0 typing) Σ kn md heads Γ (source_surface_core t) ∥);
        [intros [core]; exact(sq(comparison_positive_argument_core _ _ _ _ _ core))|rw same].
      cbn[closedn] in closed. apply andb_and in closed as [domain_closed body_closed].
      cbn[nested_head_saturated] in saturated. apply andb_and in saturated as [domain_sat body_sat].
@@ -1798,7 +1798,7 @@ Proof.
      pose proof(nested_surface_core_saturated _ _ saturated) as saturated_core.
      rw same in closed_core saturated_core. clear closed saturated.
      rename closed_core into closed, saturated_core into saturated.
-     cut(∥ comparison_positive_argument (cumulSpec0 typing) Σ kn md heads Γ (source_surface_core t) ∥);
+     cut(∥ comparison_positive_argument (convSpec0 typing) Σ kn md heads Γ (source_surface_core t) ∥);
        [intros [core]; exact(sq(comparison_positive_argument_core _ _ _ _ _ core))|rw same].
      destruct(nested_field_substitution_valid _ _ _ _ _ _ _ _ closed saturated) as [next_closed next_sat].
      assert(next_erased:trans(subst10 value bodyterm)=Ast.subst0 [b] B).
@@ -1814,7 +1814,7 @@ Proof.
      pose proof(nested_surface_core_saturated _ _ saturated) as saturated_core.
      rw same in closed_core saturated_core. clear closed saturated.
      rename closed_core into closed, saturated_core into saturated.
-     cut(∥ comparison_positive_argument (cumulSpec0 typing) Σ kn md heads Γ (source_surface_core t) ∥);
+     cut(∥ comparison_positive_argument (convSpec0 typing) Σ kn md heads Γ (source_surface_core t) ∥);
        [intros [core]; exact(sq(comparison_positive_argument_core _ _ _ _ _ core))|rw same].
      cbn[closedn] in closed. apply sq. eapply cpa_recursive with(body:=body); [| |exact selected].
      * cbn[nested_head_saturated] in saturated. apply andb_and in saturated as [count _].
@@ -1844,7 +1844,7 @@ Proof.
      pose proof(nested_surface_core_saturated _ _ saturated) as saturated_core.
      rw same in closed_core saturated_core. clear closed saturated.
      rename closed_core into closed, saturated_core into saturated.
-     cut(∥ comparison_positive_argument (cumulSpec0 typing) Σ kn md heads Γ (source_surface_core t) ∥);
+     cut(∥ comparison_positive_argument (convSpec0 typing) Σ kn md heads Γ (source_surface_core t) ∥);
        [intros [core]; exact(sq(comparison_positive_argument_core _ _ _ _ _ core))|rw same].
      clear erased shape.
      destruct(nested_translated_block_data _ _ _ block) as [params [abstract_instance npars]].
@@ -1928,10 +1928,10 @@ Proof.
      { rw nested_template_open_arguments_firstn; [rw npars; exact bounded|].
        rw -arguments (nested_template_open_arguments_trans rawmd container nrec actual npars). reflexivity. }
      assert(interpreted:∥ All (fun cd => ∑ abstracted,
-       comparison_abstract_nested_constructor (cumulSpec0 typing) (Σ.1,container.(ind_universes)) (mkInd name 0) (mkInd marker 0) (abstract_ind_instance container) nrec
+       comparison_abstract_nested_constructor (convSpec0 typing) (Σ.1,container.(ind_universes)) (mkInd name 0) (mkInd marker 0) (abstract_ind_instance container) nrec
          (firstn nrec (to_extended_list (smash_context [] container.(ind_params))))
          (smash_context [] container.(ind_params)) (nested_constructor_source name container body cd) abstracted *
-       comparison_positive_container (cumulSpec0 typing) Σ kn md ((mkInd marker 0,u)::heads) (Γ ,,, nested_open_context u container nrec actual) (mkInd marker 0) u
+       comparison_positive_container (convSpec0 typing) Σ kn md ((mkInd marker 0,u)::heads) (Γ ,,, nested_open_context u container nrec actual) (mkInd marker 0) u
          (nested_constructor_instance u (nested_open_arguments container nrec actual) abstracted)) body.(ind_ctors) ∥).
      { revert source_order source_types.
        generalize body.(ind_ctors) as constructors.
@@ -2008,7 +2008,7 @@ Lemma nested_typed_raw_constructor_reflect i heads rec depth head u reduce raw
  heads=[] -> head=mkInd kn i -> u=instance -> reduce=false ->
  forall (Γ:context) t signature, #|Γ|=depth -> rec=nested_rec_flags Σ Γ -> trans t=raw -> closedn #|Γ| t ->
  nested_head_saturated signature t -> nested_symbolic_signature Σ kn md [] signature ->
- nested_constructor_telescope (mkInd kn i) t -> ∥ comparison_positive_constructor (cumulSpec0 typing) Σ kn md i Γ t ∥.
+ nested_constructor_telescope (mkInd kn i) t -> ∥ comparison_positive_constructor (convSpec0 typing) Σ kn md i Γ t ∥.
 Proof.
  revert heads rec depth head u reduce raw checked. fix outer 8.
  intros heads rec depth head u reduce raw checked.
@@ -2080,7 +2080,7 @@ Theorem template_nested_typed_argument_sound Γ t T
  (typed:typing (arities_env Σ kn md) Γ t T)
  (execution:template_nested_typed_exhaustive declarations(nested_positivity_environment_of Σ.1)kn (abstract_ind_instance md)
    (map ind_realargs md.(ind_bodies))(nt_argument [] None (nested_rec_flags Σ Γ) #|Γ| (trans t)) ↦ true) :
- ∥ comparison_positive_argument (cumulSpec0 typing) Σ kn md [] Γ t ∥.
+ ∥ comparison_positive_argument (convSpec0 typing) Σ kn md [] Γ t ∥.
 Proof.
  apply (proj2(computational_pfix_graph_iff _ _ _)) in execution.
  destruct(nested_typed_exhaustive_argument_raw_sound _ _ _ _ _ _ _ _ _ _ execution) as [checked].
@@ -2094,7 +2094,7 @@ Theorem template_nested_typed_constructor_sound i t T
  (shape:nested_constructor_telescope(mkInd kn i) t)
  (execution:template_nested_typed_exhaustive declarations(nested_positivity_environment_of Σ.1)kn (abstract_ind_instance md)
    (map ind_realargs md.(ind_bodies))(nt_constructor [] None [] 0 (mkInd kn i) (abstract_ind_instance md) false (trans t)) ↦ true) :
- ∥ comparison_positive_constructor (cumulSpec0 typing) Σ kn md i [] t ∥.
+ ∥ comparison_positive_constructor (convSpec0 typing) Σ kn md i [] t ∥.
 Proof.
  apply (proj2(computational_pfix_graph_iff _ _ _)) in execution.
  destruct(nested_typed_exhaustive_constructor_raw_sound _ _ _ _ _ _ _ _ _ _ _ _ _ execution) as [checked].
@@ -2114,7 +2114,7 @@ Theorem template_nested_typed_constructors_sound rawmd i rawconstructors constru
  (inputs:All2 (nested_typed_constructor_input i) rawconstructors constructors)
  (execution:nested_typed_exhaustive_check_constructors declarations(nested_positivity_environment_of Σ.1)kn rawmd
    (map ind_realargs md.(ind_bodies)) i rawconstructors ↦ true) :
- ∥ All (fun cd=>comparison_positive_constructor (cumulSpec0 typing) Σ kn md i [] cd.(cstr_type)) constructors ∥.
+ ∥ All (fun cd=>comparison_positive_constructor (convSpec0 typing) Σ kn md i [] cd.(cstr_type)) constructors ∥.
 Proof.
  induction inputs as [|raw cd raws cds [[typed encoded] shape] inputs ih].
  - apply sq. constructor.
@@ -2134,7 +2134,7 @@ Theorem template_nested_typed_bodies_sound rawmd start rawbodies bodies
    raw.(Ast.Env.ind_ctors) body.(ind_ctors)) start rawbodies bodies)
  (execution:nested_typed_exhaustive_check_bodies declarations(nested_positivity_environment_of Σ.1)kn rawmd
    (map ind_realargs md.(ind_bodies)) start rawbodies ↦ true) :
- ∥ Alli (fun i body=>All (fun cd=>comparison_positive_constructor (cumulSpec0 typing) Σ kn md i [] cd.(cstr_type))
+ ∥ Alli (fun i body=>All (fun cd=>comparison_positive_constructor (convSpec0 typing) Σ kn md i [] cd.(cstr_type))
    body.(ind_ctors)) start bodies ∥.
 Proof.
  induction inputs as [|start raw body raws bodies head inputs ih].
@@ -2153,7 +2153,7 @@ Theorem template_nested_typed_block_sound rawmd
  (inputs:All2i (fun i raw body=>All2 (nested_typed_constructor_input i)
    raw.(Ast.Env.ind_ctors) body.(ind_ctors)) 0 rawmd.(Ast.Env.ind_bodies) md.(ind_bodies))
  (execution:template_nested_typed_positive_block declarations(nested_positivity_environment_of Σ.1)kn rawmd ↦ true) :
- ∥ Alli (fun i body=>All (fun cd=>comparison_positive_constructor (cumulSpec0 typing) Σ kn md i [] cd.(cstr_type))
+ ∥ Alli (fun i body=>All (fun cd=>comparison_positive_constructor (convSpec0 typing) Σ kn md i [] cd.(cstr_type))
    body.(ind_ctors)) 0 md.(ind_bodies) ∥.
 Proof.
  unfold template_nested_typed_positive_block in execution. rw arities in execution.
@@ -2167,7 +2167,7 @@ Theorem check_template_nested_typed_positive_block_sound rawmd domain
  (inputs:All2i(fun i raw body=>All2(nested_typed_constructor_input i)
    raw.(Ast.Env.ind_ctors) body.(ind_ctors)) 0 rawmd.(Ast.Env.ind_bodies) md.(ind_bodies)) :
  check_template_nested_typed_positive_block declarations(nested_positivity_environment_of Σ.1)kn rawmd domain=true ->
- ∥ Alli(fun i body=>All(fun cd=>comparison_positive_constructor (cumulSpec0 typing) Σ kn md i [] cd.(cstr_type))
+ ∥ Alli(fun i body=>All(fun cd=>comparison_positive_constructor (convSpec0 typing) Σ kn md i [] cd.(cstr_type))
    body.(ind_ctors)) 0 md.(ind_bodies) ∥.
 Proof.
  intro accepted.

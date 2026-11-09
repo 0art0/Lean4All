@@ -33,7 +33,7 @@ Lemma chain_sort_eq {Γ a b} : wf_local Σ Γ -> wf_sort Σ a -> wf_sort Σ b ->
   compare_sort Σ Conv a b -> Chain Σ Γ (tSort a) (tSort b).
 Proof.
   intros wΓ wa wb e.
-  exact (chain_cons (Sort.super b; cumul_Sort _ _ _ _ _ _ wΓ wa wb e) (chain_nil Σ Γ _)).
+  exact (chain_cons (Sort.super b; conv_Sort _ _ _  _ _ wΓ wa wb e) (chain_nil Σ Γ _)).
 Qed.
 
 (** Every sorted type has a weak head normal form it chains to. *)
@@ -43,9 +43,9 @@ Proof.
   intro h.
   destruct (comparison_type_normalization wfΣ hNorm h) as [n cert].
   destruct (deep_type_reduction_certificate _ _ _ _ _ cert) as [H [red _]].
-  destruct (deep_red_type_cumul red) as [cv wh].
+  destruct (deep_red_type_conv red) as [cv wh].
   exists H. split; [exact (chain_cons (s; cv) (chain_nil Σ Γ H))|split; [exact wh|]].
-  exact (cumul_typing wfΣ _ Conv _ _ _ cv).2.
+  exact (conv_typing wfΣ _  _ _ _ cv).2.
 Qed.
 
 (** Raises are antisymmetric up to chains. *)

@@ -460,7 +460,7 @@ Proof.
     destruct (value _ h3) as [[]|]; cbn; first [exact I|reflexivity].
 Qed.
 
-Lemma backend_cumul_plan_exportable Γ B A p :
+Lemma backend_conv_plan_exportable Γ B A p :
   exportable_ctx Γ -> exportable A ->
   template_backend_cumul Σ universes Γ B A ↦ Some (Some p) ->
   plan_exportable p.
@@ -473,7 +473,7 @@ Proof.
 Qed.
 End CumulBackend.
 
-Lemma exportable_cumul_elaborate p t :
+Lemma exportable_conv_elaborate p t :
   plan_exportable p -> exportable t -> exportable (template_cumul_elaborate p t).
 Proof.
   induction p as [| |na D p ih] in t |- *; cbn [template_cumul_elaborate plan_exportable]; auto.
@@ -494,8 +494,8 @@ Proof.
   cbn in hc |- *. rewrite hb in hc. cbn in hc. move/andP: hc => [hty hbody].
   apply/andP; split.
   - now apply direct_cast_view_exportable.
-  - cbn. apply exportable_cumul_elaborate; [|now apply direct_cast_view_exportable].
-    refine (backend_cumul_plan_exportable decls _ hdecls [] B _ plan eq_refl _ hrun).
+  - cbn. apply exportable_conv_elaborate; [|now apply direct_cast_view_exportable].
+    refine (backend_conv_plan_exportable decls _ hdecls [] B _ plan eq_refl _ hrun).
     now apply direct_cast_view_exportable.
 Qed.
 

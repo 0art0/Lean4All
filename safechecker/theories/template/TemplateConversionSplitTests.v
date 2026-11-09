@@ -90,21 +90,21 @@ Proof.
 Qed.
 
 Lemma transport_reader_type_conversion depth Γ (wfΓ : wf_local Σ Γ) :
- cumulSpec0 typing Σ Γ Conv (transport_reader_type depth) typed_test_arrow
+ convSpec0 typing Σ Γ  (transport_reader_type depth) typed_test_arrow
    (tSort typed_test_arrow_sort).
 Proof.
  induction depth as [|depth ih].
- - apply cumul_Refl. exact (typed_test_arrow_sorted Γ wfΓ).
+ - apply conv_Refl. exact (typed_test_arrow_sorted Γ wfΓ).
  - pose proof (declaration := transport_reader_definition Γ wfΓ _
      (transport_reader_type_sorted depth Γ wfΓ)).
    pose proof (extended := localenv_cons_def (na := typed_test_name) wfΓ declaration).
-   eapply cumul_Trans.
+   eapply conv_Trans.
    + exact (wf_local_closed_context (wfΣ := wfΣ) wfΓ).
-   + exact (cumul_zeta typing Σ Γ Conv typed_test_name (tSort typed_test_arrow_sort)
+   + exact (conv_zeta typing Σ Γ  typed_test_name (tSort typed_test_arrow_sort)
        (tRel 0) (transport_reader_type depth) (tSort typed_test_arrow_sort)
        (Sort.super typed_test_arrow_sort) (Sort.super typed_test_arrow_sort)
        declaration (type_Rel Σ _ 0 _ extended eq_refl) (transport_reader_sort _ extended)).
-   + change (cumulSpec0 typing Σ Γ Conv (PCUICAst.lift 0 0 (transport_reader_type depth))
+   + change (convSpec0 typing Σ Γ  (PCUICAst.lift 0 0 (transport_reader_type depth))
        typed_test_arrow (tSort typed_test_arrow_sort)).
      rw transport_reader_type_lift. exact ih.
 Qed.
@@ -120,9 +120,9 @@ Qed.
 Lemma transport_reader_contexts depth :
  conv_ctx Σ (transport_reader_context 0) (transport_reader_context depth).
 Proof.
- constructor; [apply cumul_ctx_pb_refl; exact typed_test_context_wf|].
+ constructor; [apply conv_ctx_refl; exact typed_test_context_wf|].
  apply all_decls_alpha_vass; [reflexivity|reflexivity|]. split.
- - apply cumul_Sym. exact (transport_reader_type_conversion depth _ typed_test_context_wf).
+ - apply conv_Sym. exact (transport_reader_type_conversion depth _ typed_test_context_wf).
  - exact (transport_reader_type_sorted depth _ typed_test_context_wf).
 Qed.
 

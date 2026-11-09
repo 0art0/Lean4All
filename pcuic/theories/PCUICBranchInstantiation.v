@@ -212,7 +212,7 @@ Lemma iota_rel_conv_boundary {Γ ci md id cd k u args p ps brs br indices} :
   let predctx := case_predicate_context ci.(ci_ind) md id p in
   let ptm := case_motive predctx p in
   declared_inductive Σ ci.(ci_ind) md id ->
-  cmp_universe_instance (compare_universe Σ Conv) u p.(puinst) ->
+  cmp_universe_instance (eq_universe Σ ) u p.(puinst) ->
   Σ ;;; Γ |- tConstruct ci.(ci_ind) k u args :
     tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
   nth_error id.(ind_ctors) k = Some cd ->
@@ -255,16 +255,16 @@ Proof using wfΣ gc gcc positivity_stable.
   assert (hc0 : Σ ;;; Γ |- tConstruct ci.(ci_ind) k p.(puinst) args :
     tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices)).
   { rw -he. eapply type_Construct; [exact hw|exact (conj hd hcd)|exact hcu|exact hi]. }
-  assert (hcconv : cumulSpec0 typing Σ Γ Conv
+  assert (hcconv : convSpec0 typing Σ Γ
     (tConstruct ci.(ci_ind) k p.(puinst) args) (tConstruct ci.(ci_ind) k u args)
     (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices))).
-  { rw -he. eapply cumul_Construct.
+  { rw -he. eapply conv_Construct.
     - exact hw.
     - exact (conj hd hcd).
     - exact hcu.
     - exact (constructor_instance_consistent (conj hd hcd) hc).
     - now symmetry.
-    - exact (cumul_ctx_inst_refl hi). }
+    - exact (conv_ctx_inst_refl hi). }
   eapply type_Conv; [exact hredty| |].
   - exact (case_type_sorting hd hp hs hc).
   - exact (case_type_scrutinee_conv hd hp hs hc0 hc hcconv).

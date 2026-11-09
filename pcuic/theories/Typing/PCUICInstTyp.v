@@ -2,7 +2,7 @@
 (** Simultaneous instantiation of typing and typed conversion. The induction
    uses [well_subst] to type substituted variables and tracks context
    closedness for the syntactic lemmas. The irrelevant-iota case is factored
-   into [cumul_iota_irrel_inst]. *)
+   into [conv_iota_irrel_inst]. *)
 From Stdlib Require Import Morphisms.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
@@ -222,15 +222,15 @@ Section InstTyping.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect}.
 Context {Σ : global_env_ext} {wfΣ : wf Σ}.
 
-(** The two motives.  [inst_cumul_pred] carries [is_closed_context Γ] for the
-    same reason [PCUICRenameTyp]'s [rename_cumul_pred] does. *)
+(** The two motives.  [inst_conv_pred] carries [is_closed_context Γ] for the
+    same reason [PCUICRenameTyp]'s [rename_conv_pred] does. *)
 
 Definition inst_typing_pred (Γ : context) (t A : term) : Type :=
   forall Δ σ, wf_local Σ Δ -> Σ ;;; Δ ⊢ σ : Γ -> Σ ;;; Δ |- t.[σ] : A.[σ].
 
-Definition inst_cumul_pred (Γ : context) pb (t u A : term) : Type :=
+Definition inst_conv_pred (Γ : context)  (t u A : term) : Type :=
   forall Δ σ, wf_local Σ Δ -> Σ ;;; Δ ⊢ σ : Γ -> is_closed_context Γ ->
-    @cumulSpec0 cf gc typing Σ Δ pb t.[σ] u.[σ] A.[σ].
+    @convSpec0 cf gc typing Σ Δ  t.[σ] u.[σ] A.[σ].
 
 Lemma wf_local_app_inst_P Γ Ξ :
   All_local_rel (lift_typing1 inst_typing_pred) Γ Ξ ->
@@ -356,7 +356,7 @@ Qed.
 
 (** ** Instantiating the two [tCase] side-condition records
 
-    [type_Case], [cumul_Case], [cumul_iota_rel] and [cumul_iota_irrel] all
+    [type_Case], [conv_Case], [conv_iota_rel] and [conv_iota_irrel] all
     carry the same two records, so the work is done once here. *)
 
 Abbreviation inst_conj :=
@@ -485,29 +485,29 @@ Proof using Type.
   intros Δ' h. exact (wfl_conj_impl Σ _ h (fun _ _ _ ht _ => ht)).
 Qed.
 
-(** The [cumul_branches] premise of [cumul_Case].  As in [PCUICRenameTyp.v],
+(** The [conv_branches] premise of [conv_Case].  As in [PCUICRenameTyp.v],
     it cannot go through [All3_map_all]: the third list of the [All3] holds the
     *types* of the branch bodies, which live in the branch contexts, so each is
     instantiated by a different [⇑^#|bcontext br| σ].  Hence the explicit
     [map2]. *)
-Lemma cumul_branches_inst {Γ p brs brs' typs Δ σ} :
+Lemma conv_branches_inst {Γ p brs brs' typs Δ σ} :
   All (fun br =>
         ((All_local_env (lift_typing1 inst_conj) (Γ ,,, inst_case_branch_context p br))
          × on_free_vars_ctx (closedP #|p.(pparams)| xpredT) br.(bcontext))%type) brs ->
   All3 (fun br br' ty =>
         (eq_context_upto_names br.(bcontext) br'.(bcontext)
-         × ((cumulSpec0 typing Σ (Γ ,,, inst_case_branch_context p br) Conv
+         × ((convSpec0 typing Σ (Γ ,,, inst_case_branch_context p br)
                br.(bbody) br'.(bbody) ty)
-            × inst_cumul_pred (Γ ,,, inst_case_branch_context p br) Conv
+            × inst_conv_pred (Γ ,,, inst_case_branch_context p br)
                 br.(bbody) br'.(bbody) ty))%type)
        brs brs' typs ->
   wf_local Σ Δ -> Σ ;;; Δ ⊢ σ : Γ ->
-  cumul_branches (fun Γ' t u A => cumulSpec0 typing Σ Γ' Conv t u A) Δ
+  conv_branches (fun Γ' t u A => convSpec0 typing Σ Γ'  t u A) Δ
     (inst_predicate σ p) (map (inst_branch σ) brs) (map (inst_branch σ) brs')
     (map2 (fun br ty => inst (⇑^#|br.(bcontext)| σ) ty) brs typs).
 Proof using wfΣ gc gcc positivity_stable.
   intros hall h hΔ hσ.
-  unfold cumul_branches, cumul_branch.
+  unfold conv_branches, conv_branch.
   induction h as [|br br' ty l l' l'' r rs ih] in hall |- *; [constructor|].
   depelim hall. destruct p0 as [wfbr' hbrof].
   destruct r as [eqb [hbod ihbod]].
@@ -532,8 +532,8 @@ Qed.
 (** Instantiate the case side conditions, then commute instantiation with
    [make_projections] and [iota_red]. The lift in projection motives keeps
    the substitution at the correct binder depth. *)
-Lemma cumul_iota_irrel_inst :
-  forall Γ pb ci mdecl idecl cdecl indices c p ps brs br s,
+Lemma conv_iota_irrel_inst :
+  forall Γ  ci mdecl idecl cdecl indices c p ps brs br s,
     let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
     let ptm := case_motive predctx p in
     declared_inductive Σ ci.(ci_ind) mdecl idecl ->
@@ -559,19 +559,19 @@ Lemma cumul_iota_irrel_inst :
     nth_error (idecl.(ind_ctors)) 0 = Some cdecl ->
     nth_error brs 0 = Some br ->
     let cbty := case_branch_type ci.(ci_ind) mdecl idecl p br ptm 0 cdecl in
-    @cumulSpec0 cf gc typing Σ (Γ ,,, cbty.1) Conv
+    @convSpec0 cf gc typing Σ (Γ ,,, cbty.1)
       (lift0 #|cbty.1| (case_type predctx p indices c)) cbty.2 (tSort s) ->
-    inst_cumul_pred (Γ ,,, cbty.1) Conv
+    inst_conv_pred (Γ ,,, cbty.1)
       (lift0 #|cbty.1| (case_type predctx p indices c)) cbty.2 (tSort s) ->
     let ci_br := mk_case_info ci.(ci_ind) ci.(ci_npar) Irrelevant in
     let get_proj x := List.rev (make_projections ci_br x p.(pparams) p.(pindices) p.(puinst)
                         p.(pcontext)
                         (cstr_branch_context ci.(ci_ind) mdecl cdecl) cbty.1
                         cbty.1) in
-    inst_cumul_pred Γ pb (tCase ci p c brs) (iota_red 0 p (get_proj c) br)
+    inst_conv_pred Γ  (tCase ci p c brs) (iota_red 0 p (get_proj c) br)
       (case_type predctx p indices c).
 Proof.
-  intros Γ pb ci mdecl idecl cdecl indices c p ps brs br s predctx ptm isdecl hindrel helim hfields
+  intros Γ  ci mdecl idecl cdecl indices c p ps brs br s predctx ptm isdecl hindrel helim hfields
     ht iht hirr hret ihret Hside Hbrty hres ihres hnthc hnthbr cbty hconv ihconv ci_br
     get_proj Δ σ hΔ hσ hΓ.
   pose proof Hside as Hside0.
@@ -667,7 +667,7 @@ Proof.
     replace (⇑^#|cbty.1| σ) with (⇑^(#|cbty.1| + 0) σ) by now rw Nat.add_0_r.
     rw inst_lift. now rw (inst_ext _ _ (Upn_0 σ)). }
   rw egoal1 egoal2 egoal3.
-  eapply cumul_iota_irrel.
+  eapply conv_iota_irrel.
   + exact isdecl.
   + exact hindrel.
   + exact helim.
@@ -693,7 +693,7 @@ Proof.
   Unshelve. all: exact wfΣ.
 Qed.
 
-(** The fixpoint and cofixpoint cases of [typing_cumulSpec0_inst] differ
+(** The fixpoint and cofixpoint cases of [typing_convSpec0_inst] differ
     only in the rule, the guard lemma and the [wf_*fixpoint] lemma, which are
     the arguments of these two scripts. *)
 Ltac inst_fix_context_premises Γ Δ σ hΔ hσ wfc mfix wffc hsubf :=
@@ -725,8 +725,8 @@ Ltac inst_fix_typing rule guard_inst wf_inst :=
     | now eapply wf_inst ]
   | reflexivity ].
 
-Ltac inst_fix_cumul rule guard_inst wf_inst :=
-  intros Γ pb mfix mfix' idx decl hnth wfΓ g1 g2 hty1 hbod1 hty2 hbod2 wfc1 wfc2
+Ltac inst_fix_conv rule guard_inst wf_inst :=
+  intros Γ  mfix mfix' idx decl hnth wfΓ g1 g2 hty1 hbod1 hty2 hbod2 wfc1 wfc2
     wf1 wf2 hmf Δ σ hΔ hσ hΓ;
   assert (hlen : #|mfix'| = #|mfix|) by (symmetry; exact (All2_length hmf));
   assert (hdtype : All (fun d => on_free_vars (shiftnP #|Γ| xpred0) d.(dtype)) mfix)
@@ -753,7 +753,7 @@ Ltac inst_fix_cumul rule guard_inst wf_inst :=
   | inst_fix_bodies hbod2 wffc' hsubf'
   | now eapply wf_inst
   | now eapply wf_inst
-  | unfold cumul_mfixpoint; apply All2_map;
+  | unfold conv_mfixpoint; apply All2_map;
     eapply All2_impl; [exact hmf|];
     (* a definition records the sort of its type, so the comparison shares
        that sort instead of quantifying one *)
@@ -775,11 +775,11 @@ Lemma inst_prim_type σ p c :
   (prim_type p c).[σ] = prim_type (map_prim (inst σ) p) c.
 Proof. destruct p as [? []]; reflexivity. Qed.
 
-Lemma typing_cumulSpec0_inst :
+Lemma typing_convSpec0_inst :
   (forall Γ t A, Σ ;;; Γ |- t : A -> inst_typing_pred Γ t A)
-  × (forall Γ pb t u A, @cumulSpec0 cf gc typing Σ Γ pb t u A -> inst_cumul_pred Γ pb t u A).
+  × (forall Γ  t u A, @convSpec0 cf gc typing Σ Γ  t u A -> inst_conv_pred Γ  t u A).
 Proof.
-  apply (typing_cumulSpec0_ind Σ inst_typing_pred inst_cumul_pred).
+  apply (typing_convSpec0_ind Σ inst_typing_pred inst_conv_pred).
 
   (* ---------------------------------------------------------------- *)
   (* T1. type_Rel *)
@@ -1004,53 +1004,53 @@ Proof.
     eapply type_Lower; [exact (iht _ _ hΔ hσ)|exact (ihA _ _ hΔ hσ)|exact hws|exact hle].
 
   (* ---------------------------------------------------------------- *)
-  (* C1. cumul_Trans *)
-  - intros Γ pb t u v A hclΓ c1 ic1 c2 ic2 Δ σ hΔ hσ hΓ.
-    eapply cumul_Trans.
+  (* C1. conv_Trans *)
+  - intros Γ  t u v A hclΓ c1 ic1 c2 ic2 Δ σ hΔ hσ hΓ.
+    eapply conv_Trans.
     + exact (wf_local_closed_context (Σ := Σ) hΔ).
     + exact (ic1 _ _ hΔ hσ hΓ).
     + exact (ic2 _ _ hΔ hσ hΓ).
 
-  (* C2. cumul_Sym *)
-  - intros Γ pb t u A c ic Δ σ hΔ hσ hΓ.
-    eapply cumul_Sym. exact (ic _ _ hΔ hσ hΓ).
+  (* C2. conv_Sym *)
+  - intros Γ  t u A c ic Δ σ hΔ hσ hΓ.
+    eapply conv_Sym. exact (ic _ _ hΔ hσ hΓ).
 
-  (* C3. cumul_Refl *)
-  - intros Γ pb t A ht iht Δ σ hΔ hσ hΓ.
-    eapply cumul_Refl. exact (iht _ _ hΔ hσ).
+  (* C3. conv_Refl *)
+  - intros Γ  t A ht iht Δ σ hΔ hσ hΓ.
+    eapply conv_Refl. exact (iht _ _ hΔ hσ).
 
-  (* C4. cumul_Cumul *)
-  - intros Γ pb t u A B s c1 ic1 hB ihB c2 ic2 Δ σ hΔ hσ hΓ.
-    eapply cumul_Cumul.
+  (* C4. conv_Conv *)
+  - intros Γ  t u A B s c1 ic1 hB ihB c2 ic2 Δ σ hΔ hσ hΓ.
+    eapply conv_Conv.
     + exact (ic1 _ _ hΔ hσ hΓ).
     + exact (ihB _ _ hΔ hσ).
     + exact (ic2 _ _ hΔ hσ hΓ).
 
-  (* C5. cumul_Ind.  A saturated node: its type is the declared SORT, which the
+  (* C5. conv_Ind.  A saturated node: its type is the declared SORT, which the
      substitution leaves alone, and the rule compares the two argument lists
      along the declaration's telescope, which is closed. *)
-  - intros Γ pb i u u' args args' mdecl idecl wfΓ hdecl cu cu' hcmp hargs
+  - intros Γ  i u u' args args' mdecl idecl wfΓ hdecl cu cu' hcmp hargs
       Δ σ hΔ hσ hΓ.
-    cbn. eapply cumul_Ind; tea.
+    cbn. eapply conv_Ind; tea.
     revert hargs. rw /ind_telescope.
     rw -{2}[subst_instance _ _](inst_closedn_ctx σ 0).
     { pose proof (declared_inductive_closed_pars_indices hdecl).
       now rw closedn_subst_instance_context. }
     rw inst_context_telescope inst_telescope_upn0.
-    intro c. exact (cumul_ctx_inst_conj_map Σ _ (Δ := Δ)
-                      (Q := fun Δ' => cumulSpec0 typing Σ Δ' Conv)
+    intro c. exact (conv_ctx_inst_conj_map Σ _ (Δ := Δ)
+                      (Q := fun Δ' => convSpec0 typing Σ Δ' )
                       c (fun t u0 A _ hc => hc _ _ hΔ hσ hΓ)
                       eq_refl (inst_telescope_cons σ)
                       (fun a Ξ => inst_subst_telescope σ [a] Ξ)).
 
-  (* C6. cumul_Construct.  Same, with the node's type a function of the LEFT
+  (* C6. conv_Construct.  Same, with the node's type a function of the LEFT
      argument list. *)
-  - intros Γ pb i k u u' args args' mdecl idecl cdecl wfΓ hdecl cu cu' hcmp hargs
+  - intros Γ  i k u u' args args' mdecl idecl cdecl wfΓ hdecl cu cu' hcmp hargs
       Δ σ hΔ hσ hΓ.
     assert (hlen : #|args| = context_assumptions (cstr_telescope i mdecl cdecl u)).
-    { rw (cumul_ctx_inst_length hargs). now rw context_assumptions_rev. }
+    { rw (conv_ctx_inst_length hargs). now rw context_assumptions_rev. }
     rw (inst_cstr_node_type σ hdecl hlen). cbn.
-    eapply cumul_Construct; tea.
+    eapply conv_Construct; tea.
     revert hargs.
     rw -{2}[cstr_telescope _ _ _ _](inst_closedn_ctx σ 0).
     { rw /cstr_telescope closedn_ctx_app. apply/andP; split.
@@ -1059,72 +1059,72 @@ Proof.
       - rw closedn_subst_instance_context. len.
         exact (declared_constructor_closed_args hdecl). }
     rw inst_context_telescope inst_telescope_upn0.
-    intro c. exact (cumul_ctx_inst_conj_map Σ _ (Δ := Δ)
-                      (Q := fun Δ' => cumulSpec0 typing Σ Δ' Conv)
+    intro c. exact (conv_ctx_inst_conj_map Σ _ (Δ := Δ)
+                      (Q := fun Δ' => convSpec0 typing Σ Δ' )
                       c (fun t u0 A _ hc => hc _ _ hΔ hσ hΓ)
                       eq_refl (inst_telescope_cons σ)
                       (fun a Ξ => inst_subst_telescope σ [a] Ξ)).
 
-  (* C7. cumul_Sort *)
-  - intros Γ pb s s' wfΓ hs hs' hcmp Δ σ hΔ hσ hΓ.
-    cbn. eapply cumul_Sort; tea.
+  (* C7. conv_Sort *)
+  - intros Γ  s s' wfΓ hs hs' hcmp Δ σ hΔ hσ hΓ.
+    cbn. eapply conv_Sort; tea.
 
-  (* C8. cumul_Const *)
-  - intros Γ pb c decl u u' wfΓ hdecl cu cu' hcmp Δ σ hΔ hσ hΓ.
+  (* C8. conv_Const *)
+  - intros Γ  c decl u u' wfΓ hdecl cu cu' hcmp Δ σ hΔ hσ hΓ.
     assert (e : (cst_type decl)@[u].[σ] = (cst_type decl)@[u]).
     { rw inst_closed0 //. rw closedn_subst_instance.
       eapply declared_constant_closed_type; eassumption. }
-    cbn. rw e. eapply cumul_Const; tea.
+    cbn. rw e. eapply conv_Const; tea.
 
-  (* C9. cumul_App.  Each field the node duplicates is compared, and the
+  (* C9. conv_App.  Each field the node duplicates is compared, and the
      binder's judgement is what rebuilds the context the codomains live in. *)
-  - intros Γ pb na na' t t' u u' A A' B B' sA sA' sB sB' eqna esA wsA esB wsB X cA icA cB icB ct ict cu icu
+  - intros Γ  na na' t t' u u' A A' B B' sA sA' sB sB' eqna esA wsA esB wsB X cA icA cB icB ct ict cu icu
       Δ σ hΔ hσ hΓ.
-    destruct (cumulSpec0_is_open hΓ cA) as [hA [hA' _]].
+    destruct (convSpec0_is_open hΓ cA) as [hA [hA' _]].
     assert (hΓ' : is_closed_context (Γ ,, vass na sA A))
       by now apply on_free_vars_ctx_snoc_ass.
     assert (HA : lift_typing0 (typing Σ Δ) (j_vass_s na A.[σ] sA))
       by exact (lt_inst (j := j_vass_s na A sA) X hΔ hσ).
     assert (wfext : wf_local Σ (Δ ,, vass na sA A.[σ]))
       by (constructor; [exact hΔ|exact HA]).
-    cbn. rw subst10_inst !inst_up_Up. eapply cumul_App; tea.
+    cbn. rw subst10_inst !inst_up_Up. eapply conv_App; tea.
     + exact (icA _ _ hΔ hσ hΓ).
     + eapply icB; [exact wfext|now eapply well_subst_Up|exact hΓ'].
     + specialize (ict _ _ hΔ hσ hΓ). cbn in ict. rw inst_up_Up in ict. exact ict.
     + exact (icu _ _ hΔ hσ hΓ).
 
-  (* C10. cumul_Lambda *)
-  - intros Γ pb na na' ty ty' codom codom' s s' s2 s2' t t' eqna es ws es2 ws2 X cty icty ccod iccod
+  (* C10. conv_Lambda *)
+  - intros Γ  na na' ty ty' codom codom' s s' s2 s2' t t' eqna es ws es2 ws2 X cty icty ccod iccod
            ct ict Δ σ hΔ hσ hΓ.
-    destruct (cumulSpec0_is_open hΓ cty) as [hty [hty' _]].
+    destruct (convSpec0_is_open hΓ cty) as [hty [hty' _]].
     assert (hΓ' : is_closed_context (Γ ,, vass na s ty))
       by now apply on_free_vars_ctx_snoc_ass.
     assert (HA : lift_typing0 (typing Σ Δ) (j_vass_s na ty.[σ] s))
       by exact (lt_inst (j := j_vass_s na ty s) X hΔ hσ).
     assert (wfext : wf_local Σ (Δ ,, vass na s ty.[σ]))
       by (constructor; [exact hΔ|exact HA]).
-    cbn. rw !inst_up_Up. eapply cumul_Lambda; tea.
+    cbn. rw !inst_up_Up. eapply conv_Lambda; tea.
     + exact (icty _ _ hΔ hσ hΓ).
     + eapply iccod; [exact wfext|now eapply well_subst_Up|exact hΓ'].
     + eapply ict; [exact wfext|now eapply well_subst_Up|exact hΓ'].
 
-  (* C11. cumul_Prod *)
-  - intros Γ pb na na' a a' b b' s1 s1' s2 s2' eqna es1 ws1 es2 ws2 X c1 ic1 c2 ic2 Δ σ hΔ hσ hΓ.
-    destruct (cumulSpec0_is_open hΓ c1) as [ha [ha' _]].
+  (* C11. conv_Prod *)
+  - intros Γ  na na' a a' b b' s1 s1' s2 s2' eqna es1 ws1 es2 ws2 X c1 ic1 c2 ic2 Δ σ hΔ hσ hΓ.
+    destruct (convSpec0_is_open hΓ c1) as [ha [ha' _]].
     assert (hΓ' : is_closed_context (Γ ,, vass na s1 a))
       by now apply on_free_vars_ctx_snoc_ass.
     assert (HA : lift_typing0 (typing Σ Δ) (j_vass_s na a.[σ] s1))
       by exact (lt_inst (j := j_vass_s na a s1) X hΔ hσ).
     assert (wfext : wf_local Σ (Δ ,, vass na s1 a.[σ]))
       by (constructor; [exact hΔ|exact HA]).
-    cbn. rw !inst_up_Up. eapply cumul_Prod; tea.
+    cbn. rw !inst_up_Up. eapply conv_Prod; tea.
     + exact (ic1 _ _ hΔ hσ hΓ).
     + eapply ic2; [exact wfext|now eapply well_subst_Up|exact hΓ'].
 
-  (* C12. cumul_LetIn *)
-  - intros Γ pb na na' t t' ty ty' codom codom' s s' s2 u u' eqna es ws X c1 ic1 c2 ic2
+  (* C12. conv_LetIn *)
+  - intros Γ  na na' t t' ty ty' codom codom' s s' s2 u u' eqna es ws X c1 ic1 c2 ic2
            hcod ihcod c3 ic3 Δ σ hΔ hσ hΓ.
-    destruct (cumulSpec0_is_open hΓ c1) as [ht [ht' hty]].
+    destruct (convSpec0_is_open hΓ c1) as [ht [ht' hty]].
     assert (hΓ' : is_closed_context (Γ ,, vdef na s t ty))
       by now apply on_free_vars_ctx_snoc_def.
     assert (HA : lift_typing0 (typing Σ Δ)
@@ -1132,15 +1132,15 @@ Proof.
       by exact (lt_inst (j := Judge (Some t) ty (Some s) (Some na.(binder_relevance))) X hΔ hσ).
     assert (wfext : wf_local Σ (Δ ,, vdef na s t.[σ] ty.[σ]))
       by (constructor; [exact hΔ|exact HA]).
-    cbn. rw subst10_inst !inst_up_Up. eapply cumul_LetIn; tea.
+    cbn. rw subst10_inst !inst_up_Up. eapply conv_LetIn; tea.
     + exact (ic1 _ _ hΔ hσ hΓ).
     + exact (ic2 _ _ hΔ hσ hΓ).
     + (* the let's own type is COMPARED as well *)
       eapply ihcod; [exact wfext|now eapply well_subst_Up'|exact hΓ'].
     + eapply ic3; [exact wfext|now eapply well_subst_Up'|exact hΓ'].
 
-  (* C13. cumul_Case *)
-  - intros Γ pb ci p p' ps ps' c c' brs brs' typs indices indices' mdecl idecl
+  (* C13. conv_Case *)
+  - intros Γ  ci p p' ps ps' c c' brs brs' typs indices indices' mdecl idecl
       predctx ptm predctx' ptm' isdecl hsort
       hret ihret Hside Hbrty hres ihres hret' ihret' Hside' Hbrty'
       hp hcc ihcc hbrs hright ihrigh Δ σ hΔ hσ hΓ.
@@ -1162,7 +1162,7 @@ Proof.
     assert (hpeq : case_predicate_context ci.(ci_ind) mdecl idecl p
                  = PCUICCases.inst_case_predicate_context p)
       by exact (case_predicate_context_eq conv_pctx).
-    destruct (cumulSpec0_is_open hΓ hcc) as [hcopen [hc'open hind]].
+    destruct (convSpec0_is_open hΓ hcc) as [hcopen [hc'open hind]].
     assert (hpi : forallb (on_free_vars (shiftnP #|Γ| xpred0)) (p.(pparams) ++ indices)).
     { move: hind. cbn. trivial. }
     rw forallb_app in hpi. move/andP: hpi => [] hpars hindices.
@@ -1200,7 +1200,7 @@ Proof.
     (* the type of a match applies the motive to a COMPUTED spine *)
     rw /predctx (inst_case_type (ci := ci) σ isdecl wfp).
     rw -/predctx.
-    eapply cumul_Case.
+    eapply conv_Case.
     + exact isdecl.
     + exact hsort.
     + rw -epctx.
@@ -1218,7 +1218,7 @@ Proof.
       rw /predctx2 case_predicate_context_length //.
     + exact (csc_inst isdecl Hside' hΔ hσ).
     + exact (cbt_inst isdecl wfp2 Hbrty' hΔ hσ).
-    + (* cumul_predicate *)
+    + (* conv_predicate *)
       destruct hp as [hpars3 [huniv [hpctxeq [hpret ihpret]]]].
       assert (hlenp : #|p.(pcontext)| = #|p'.(pcontext)|) by exact (All2_length hpctxeq).
       refine (_, (huniv, (hpctxeq, _))).
@@ -1229,8 +1229,8 @@ Proof.
           now rw closedn_subst_instance_context. }
         rw inst_context_telescope.
         rw inst_telescope_upn0.
-        exact (cumul_ctx_inst_conj_map Σ _ (Δ := Δ)
-                 (Q := fun Δ' => cumulSpec0 typing Σ Δ' Conv)
+        exact (conv_ctx_inst_conj_map Σ _ (Δ := Δ)
+                 (Q := fun Δ' => convSpec0 typing Σ Δ' )
                  hpars3 (fun t u A _ hc => hc _ _ hΔ hσ hΓ)
                  eq_refl (inst_telescope_cons σ)
                  (fun a Ξ => inst_subst_telescope σ [a] Ξ)).
@@ -1253,14 +1253,14 @@ Proof.
         rw (inst_case_predicate_context_inst σ p hpctxof).
         cbn. rw -hlenp !inst_up_Upn. exact ihpret.
     + specialize (ihcc _ _ hΔ hσ hΓ). rw /= map_app in ihcc. exact ihcc.
-    + (* cumul_branches *)
-      exact (cumul_branches_inst Allbr hbrs hΔ hσ).
+    + (* conv_branches *)
+      exact (conv_branches_inst Allbr hbrs hΔ hσ).
     + specialize (ihrigh _ _ hΔ hσ). cbn in ihrigh.
       rw (inst_case_type (ci := ci) σ isdecl wfp) in ihrigh.
       exact ihrigh.
 
-  (* C14. cumul_Proj *)
-  - intros Γ pb pr c c' u u' mdecl idecl cdecl pdecl args args' sp sp' isdecl
+  (* C14. conv_Proj *)
+  - intros Γ  pr c c' u u' mdecl idecl cdecl pdecl args args' sp sp' isdecl
       esp wsp eui cu cu' hlen hps ihps hargs cc icc hcompat Δ σ hΔ hσ hΓ.
     cbn.
     assert (e : (subst0 (c :: List.rev args) (proj_type pdecl)@[u]).[σ]
@@ -1270,7 +1270,7 @@ Proof.
       rw closedn_subst_instance.
       eapply declared_projection_closed_type in isdecl.
       rw List.length_rev. rw hlen. assumption. }
-    rw e. eapply cumul_Proj; tea.
+    rw e. eapply conv_Proj; tea.
     + rw length_map. assumption.
     + (* the conclusion type's sort, transported exactly as the conclusion
          type itself is *)
@@ -1282,15 +1282,15 @@ Proof.
       { rw closedn_subst_instance_context.
         exact (declared_inductive_closed_params isdecl). }
       rw inst_context_telescope inst_telescope_upn0.
-      intro c0. exact (cumul_ctx_inst_conj_map Σ _ (Δ := Δ)
-                         (Q := fun Δ' => cumulSpec0 typing Σ Δ' Conv)
+      intro c0. exact (conv_ctx_inst_conj_map Σ _ (Δ := Δ)
+                         (Q := fun Δ' => convSpec0 typing Σ Δ' )
                          c0 (fun t u0 A _ hc => hc _ _ hΔ hσ hΓ)
                          eq_refl (inst_telescope_cons σ)
                          (fun a Ξ => inst_subst_telescope σ [a] Ξ)).
     + exact (icc _ _ hΔ hσ hΓ).
 
-  (* C15. cumul_Fix *)
-  - intros Γ pb mfix mfix' idx decl hnth wfΓ g1 g2 hty1 hbod1 hty2 hbod2 wfc1 wfc2
+  (* C15. conv_Fix *)
+  - intros Γ  mfix mfix' idx decl hnth wfΓ g1 g2 hty1 hbod1 hty2 hbod2 wfc1 wfc2
       wf1 wf2 hmf hob1 hob2 Δ σ hΔ hσ hΓ.
     assert (hlen : #|mfix'| = #|mfix|) by (symmetry; exact (All2_length hmf)).
     assert (hdtype : All (fun d => on_free_vars (shiftnP #|Γ| xpred0) d.(dtype)) mfix).
@@ -1312,7 +1312,7 @@ Proof.
       eapply (well_subst_app_up (Δ' := fix_context mfix')); tea. }
     cbn. change ((dtype decl).[σ])
       with (dtype (map_def (inst σ) (inst (up #|mfix| σ)) decl)).
-    eapply cumul_Fix.
+    eapply conv_Fix.
     + rw nth_error_map hnth //.
     + exact hΔ.
     + now eapply (guard_inst Fix _ (wfΣ := wfΣ)).
@@ -1335,7 +1335,7 @@ Proof.
       len. rw lift0_inst. now sigma.
     + now eapply inst_wf_fixpoint.
     + now eapply inst_wf_fixpoint.
-    + unfold cumul_mfixpoint. apply All2_map.
+    + unfold conv_mfixpoint. apply All2_map.
       eapply All2_impl; [exact hmf|].
       (* a definition records the sort of its type, so the comparison shares
          that sort instead of quantifying one *)
@@ -1358,12 +1358,12 @@ Proof.
     + eapply (fix_obligations_All_inst Σ wfΣ Γ mfix' σ g2 hob2); [|obligations_typed].
       intros ob [[_ ih] [_ ihs]]. cbv beta delta [on_obligation]. rw ob_lambda_inst ob_pi_inst ob_pi_sort_inst. exact (ih _ _ hΔ hσ, ihs _ _ hΔ hσ).
 
-  (* C16. cumul_CoFix *)
-  - inst_fix_cumul cumul_CoFix cofix_guard_inst inst_wf_cofixpoint.
+  (* C16. conv_CoFix *)
+  - inst_fix_conv conv_CoFix cofix_guard_inst inst_wf_cofixpoint.
 
-  (* C16b. cumul_Prim *)
-  - intros Γ pb p p' prim_ty cdecl wfΓ hprim hdecl hinv hp hp' hps Δ σ hΔ hσ hΓ.
-    cbn. rw inst_prim_type. eapply cumul_Prim.
+  (* C16b. conv_Prim *)
+  - intros Γ  p p' prim_ty cdecl wfΓ hprim hdecl hinv hp hp' hps Δ σ hΔ hσ hΓ.
+    cbn. rw inst_prim_type. eapply conv_Prim.
     + exact hΔ.
     + now rw prim_val_tag_map.
     + exact hdecl.
@@ -1381,31 +1381,31 @@ Proof.
       * apply All2_map. eapply All2_impl; [exact hvals|].
         intros x y [_ ih]. exact (ih _ _ hΔ hσ hΓ).
 
-  (* C17. cumul_beta *)
-  - intros Γ pb na A t a B sA sB na' A' B' sA' sB' X hB ihB ht iht ha iha hl ihl Δ σ hΔ hσ hΓ.
+  (* C17. conv_beta *)
+  - intros Γ  na A t a B sA sB na' A' B' sA' sB' X hB ihB ht iht ha iha hl ihl Δ σ hΔ hσ hΓ.
     assert (HA : lift_typing0 (typing Σ Δ) (j_vass_s na A.[σ] sA))
       by exact (lt_inst (j := j_vass_s na A sA) X hΔ hσ).
     assert (wfext : wf_local Σ (Δ ,, vass na sA A.[σ]))
       by (constructor; [exact hΔ|exact HA]).
-    cbn. rw !subst10_inst !inst_up_Up. eapply cumul_beta; tea.
+    cbn. rw !subst10_inst !inst_up_Up. eapply conv_beta; tea.
     + eapply ihB; [exact wfext|now eapply well_subst_Up].
     + eapply iht; [exact wfext|now eapply well_subst_Up].
     + exact (iha _ _ hΔ hσ).
     + have h := ihl _ _ hΔ hσ. cbn in h. rw ?inst_up_Up in h. exact h.
 
-  (* C18. cumul_zeta *)
-  - intros Γ pb na A t a B sA sB X ht iht hB ihB Δ σ hΔ hσ hΓ.
+  (* C18. conv_zeta *)
+  - intros Γ  na A t a B sA sB X ht iht hB ihB Δ σ hΔ hσ hΓ.
     assert (HA : lift_typing0 (typing Σ Δ)
                    (Judge (Some a.[σ]) A.[σ] (Some sA) (Some na.(binder_relevance))))
       by exact (lt_inst (j := Judge (Some a) A (Some sA) (Some na.(binder_relevance))) X hΔ hσ).
     assert (wfext : wf_local Σ (Δ ,, vdef na sA a.[σ] A.[σ]))
       by (constructor; [exact hΔ|exact HA]).
-    cbn. rw !subst10_inst !inst_up_Up. eapply cumul_zeta; tea.
+    cbn. rw !subst10_inst !inst_up_Up. eapply conv_zeta; tea.
     + eapply iht; [exact wfext|now eapply well_subst_Up'].
     + eapply ihB; [exact wfext|now eapply well_subst_Up'].
 
-  (* C19. cumul_rel *)
-  - intros Γ pb i body decl wfΓ hnth hbody Δ σ hΔ hσ hΓ.
+  (* C19. conv_rel *)
+  - intros Γ  i body decl wfΓ hnth hbody Δ σ hΔ hσ hΓ.
     destruct hσ as [tyσ usσ].
     specialize (usσ _ _ hnth) as h1.
     specialize (h1 _ hbody) as [[x' [decl' [hrel [hnth' [hbo htyp]]]]]|hexp].
@@ -1417,15 +1417,15 @@ Proof.
       assert (e2 : (lift0 (S i) body).[σ] = lift0 (S x') body').
       { rw lift0_inst inst_assoc -hb. now rw rename_inst lift0_inst. }
       cbn. rw hrel e1 e2.
-      eapply cumul_rel; tea.
+      eapply conv_rel; tea.
     + (* the substitution expands the let-binding *)
       assert (e2 : (lift0 (S i) body).[σ] = (tRel i).[σ]).
       { cbn. rw hexp lift0_inst. now rw inst_assoc. }
-      rw e2. eapply cumul_Refl.
+      rw e2. eapply conv_Refl.
       specialize (tyσ _ _ hnth). cbn in tyσ |- *. exact tyσ.
 
-  (* C20. cumul_iota_rel *)
-  - intros Γ pb ci mdecl idecl cdecl cnum u args p ps brs br indices predctx ptm
+  (* C20. conv_iota_rel *)
+  - intros Γ  ci mdecl idecl cdecl cnum u args p ps brs br indices predctx ptm
       isdecl hui hindrel ht iht hrel hnthc ctxi enode hret ihret Hside Hbrty hres ihres hnth hlen
       Δ σ hΔ hσ hΓ.
     pose proof Hside as Hside0.
@@ -1462,7 +1462,7 @@ Proof.
     assert (hskip : #|skipn ci.(ci_npar) args| = context_assumptions br.(bcontext))
       by (rw length_skipn hlen; lia).
     rw (inst_iota_red σ p ci.(ci_npar) args br hskip hclbctx).
-    eapply cumul_iota_rel.
+    eapply conv_iota_rel.
     + exact isdecl.
     + exact hui.
     + exact hindrel.
@@ -1497,15 +1497,15 @@ Proof.
     + rw nth_error_map hnth //.
     + cbn. len.
 
-  (* C21. cumul_iota_irrel: proved above as [cumul_iota_irrel_inst], kept out
+  (* C21. conv_iota_irrel: proved above as [conv_iota_irrel_inst], kept out
      of line only because of its length. *)
-  - exact cumul_iota_irrel_inst.
+  - exact conv_iota_irrel_inst.
 
-  (* C22. cumul_fix *)
-  - intros Γ pb mfix idx args narg fn arg Targ T ht iht hunf hcstr hnth
+  (* C22. conv_fix *)
+  - intros Γ  mfix idx args narg fn arg Targ T ht iht hunf hcstr hnth
       harg iharg hrel Δ σ hΔ hσ hΓ.
     rw !inst_mkApps /=.
-    eapply cumul_fix.
+    eapply conv_fix.
     + specialize (iht _ _ hΔ hσ). now rw inst_mkApps in iht.
     + now eapply inst_unfold_fix.
     + rw map_aa_arg_inst. now apply is_constructor_inst.
@@ -1514,35 +1514,35 @@ Proof.
     + exact (is_relevant_conj_map Σ _ (Δ := Δ) (Σ' := Σ) (Q := typing) hrel
                (fun t T _ ht => ht _ _ hΔ hσ) (fun _ => eq_refl)).
 
-  (* C23. cumul_cofix_proj *)
-  - intros Γ pb pr u pars sp mfix idx args narg fn T ht iht hred ihred hunf
+  (* C23. conv_cofix_proj *)
+  - intros Γ  pr u pars sp mfix idx args narg fn T ht iht hred ihred hunf
       Δ σ hΔ hσ hΓ.
     rw /= !inst_mkApps /=.
-    eapply cumul_cofix_proj.
+    eapply conv_cofix_proj.
     + specialize (iht _ _ hΔ hσ). cbn in iht. now rw inst_mkApps in iht.
     + specialize (ihred _ _ hΔ hσ). cbn in ihred. now rw inst_mkApps in ihred.
     + now eapply inst_unfold_cofix.
 
-  (* C24. cumul_delta *)
-  - intros Γ pb c decl body isdecl u ht iht hbody Δ σ hΔ hσ hΓ.
+  (* C24. conv_delta *)
+  - intros Γ  c decl body isdecl u ht iht hbody Δ σ hΔ hσ hΓ.
     assert (ety : (cst_type decl)@[u].[σ] = (cst_type decl)@[u]).
     { rw inst_closed0 //. rw closedn_subst_instance.
       eapply declared_constant_closed_type; eassumption. }
     assert (ebo : body@[u].[σ] = body@[u]).
     { rw inst_closed0 //. rw closedn_subst_instance.
       eapply declared_constant_closed_body; eassumption. }
-    cbn. rw ety ebo. eapply cumul_delta; tea.
+    cbn. rw ety ebo. eapply conv_delta; tea.
     specialize (iht _ _ hΔ hσ). cbn in iht. now rw ety in iht.
 
-  (* C25. cumul_proj.  As at [cumul_iota_rel]: the scrutinee is a constructor
+  (* C25. conv_proj.  As at [conv_iota_rel]: the scrutinee is a constructor
      NODE, the walk over its arguments is a premise, and so is the equation that
      the node's declared type is the type the projection reads. *)
-  - intros Γ pb pr u pars sp mdecl idecl cdecl pdecl args u' arg T ht iht harg iharg hnth
+  - intros Γ  pr u pars sp mdecl idecl cdecl pdecl args u' arg T ht iht harg iharg hnth
       declp ctxi enode Δ σ hΔ hσ hΓ.
     assert (hlentel : #|args| = context_assumptions
                                   (cstr_telescope pr.(proj_ind) mdecl cdecl u)).
     { rw (ctx_inst_length ctxi). now rw context_assumptions_rev. }
-    cbn. eapply cumul_proj.
+    cbn. eapply conv_proj.
     + specialize (iht _ _ hΔ hσ). cbn in iht. exact iht.
     + exact (iharg _ _ hΔ hσ).
     + rw nth_error_map hnth //.
@@ -1560,13 +1560,13 @@ Proof.
                          (fun a Ξ => inst_subst_telescope σ [a] Ξ)).
     + rw -(inst_cstr_node_type σ declp hlentel) enode //.
 
-  (* C26. cumul_quot_lift.  Both sides are typed as wholes; the reduct's head
+  (* C26. conv_quot_lift.  Both sides are typed as wholes; the reduct's head
      is the argument of a node of the redex, which the substitution moves with
      the node. *)
-  - intros Γ pb lift u decl mk u' decl' n1 n2 n3 n4 n5 n6 m1 m2 m3 fa args Tq T
+  - intros Γ  lift u decl mk u' decl' n1 n2 n3 n4 n5 n6 m1 m2 m3 fa args Tq T
       hlift hkind hmk hmkkind hnode hfa hm3 hq ihq hrel ht iht hu ihu Δ σ hΔ hσ hΓ.
     rw !inst_mkApps.
-    eapply cumul_quot_lift with (n4 := map_annot_shift inst up σ n4)
+    eapply conv_quot_lift with (n4 := map_annot_shift inst up σ n4)
       (m3 := map_annot_shift inst up σ m3);
       [exact hlift|exact hkind|exact hmk|exact hmkkind| | | | | | |].
     + cbn. rw hnode inst_mkApps //.
@@ -1578,11 +1578,11 @@ Proof.
     + specialize (iht _ _ hΔ hσ). now rw inst_mkApps in iht.
     + specialize (ihu _ _ hΔ hσ). now rw inst_mkApps in ihu.
 
-  (* C27. cumul_quot_ind *)
-  - intros Γ pb ind u decl mk u' decl' n1 n2 n3 n4 n5 m1 m2 m3 fa args Tq T
+  (* C27. conv_quot_ind *)
+  - intros Γ  ind u decl mk u' decl' n1 n2 n3 n4 n5 m1 m2 m3 fa args Tq T
       hind hkind hmk hmkkind hnode hfa hq ihq hrel ht iht hu ihu Δ σ hΔ hσ hΓ.
     rw !inst_mkApps.
-    eapply cumul_quot_ind with (n4 := map_annot_shift inst up σ n4);
+    eapply conv_quot_ind with (n4 := map_annot_shift inst up σ n4);
       [exact hind|exact hkind|exact hmk|exact hmkkind| | | | | |].
     + cbn. rw hnode inst_mkApps //.
     + cbn. rw hfa //.
@@ -1592,17 +1592,17 @@ Proof.
     + specialize (iht _ _ hΔ hσ). now rw inst_mkApps in iht.
     + specialize (ihu _ _ hΔ hσ). now rw inst_mkApps in ihu.
 
-  (* C28. cumul_PI *)
-  - intros Γ pb t u A ht iht hu ihu hirr Δ σ hΔ hσ hΓ.
-    eapply cumul_PI.
+  (* C28. conv_PI *)
+  - intros Γ  t u A ht iht hu ihu hirr Δ σ hΔ hσ hΓ.
+    eapply conv_PI.
     + exact (iht _ _ hΔ hσ).
     + exact (ihu _ _ hΔ hσ).
     + exact (is_irrelevant_conj_map Σ _ (Δ := Δ) (Σ' := Σ) (Q := typing) hirr
                (fun t T _ ht => ht _ _ hΔ hσ) (fun _ => eq_refl)).
 
-  (* C29. cumul_η_fun.  The eta expansion is an application NODE, so the
+  (* C29. conv_η_fun.  The eta expansion is an application NODE, so the
      annotation it carries is lifted along with the two sides. *)
-  - intros Γ pb na t u A B sA sB X hB ihB ht iht hu ihu c ic Δ σ hΔ hσ hΓ.
+  - intros Γ  na t u A B sA sB X hB ihB ht iht hu ihu c ic Δ σ hΔ hσ hΓ.
     assert (HA : lift_typing0 (typing Σ Δ) (j_vass_s na A.[σ] sA))
       by exact (lt_inst (j := j_vass_s na A sA) X hΔ hσ).
     assert (wfext : wf_local Σ (Δ ,, vass na sA A.[σ]))
@@ -1615,42 +1615,42 @@ Proof.
     { intro v. now sigma. }
     assert (ecod : (lift 1 1 B).[⇑ (⇑ σ)] = lift 1 1 B.[⇑ σ]).
     { now sigma. }
-    cbn. rw !inst_up_Up. eapply cumul_η_fun; tea.
+    cbn. rw !inst_up_Up. eapply conv_η_fun; tea.
     + eapply ihB; [exact wfext|now eapply well_subst_Up].
     + specialize (iht _ _ hΔ hσ). cbn in iht. rw inst_up_Up in iht. exact iht.
     + specialize (ihu _ _ hΔ hσ). cbn in ihu. rw inst_up_Up in ihu. exact ihu.
     + specialize (ic _ _ wfext (well_subst_Up wfext hσ) hΓ').
       cbn in ic. rw !inst_up_Up in ic. rw !elift ecod in ic. exact ic.
 
-  (* C30. cumul_η_record.  The expansion is a constructor NODE: the parameters
+  (* C30. conv_η_record.  The expansion is a constructor NODE: the parameters
      and the projections of the two sides are its arguments. *)
-  - intros Γ pb t u ind mdecl idecl cdecl univ args isdecl heta ht iht hu ihu
+  - intros Γ  t u ind mdecl idecl cdecl univ args isdecl heta ht iht hu ihu
       c ic Δ σ hΔ hσ hΓ.
-    cbn. eapply cumul_η_record; tea.
+    cbn. eapply conv_η_record; tea.
     + exact (iht _ _ hΔ hσ).
     + exact (ihu _ _ hΔ hσ).
     + specialize (ic _ _ hΔ hσ hΓ).
       rw !inst_record_eta in ic. exact ic.
 
   (* C31-C36. the lift rules *)
-  - intros Γ pb t u A s s' c ic hA ihA hws hle Δ σ hΔ hσ hΓ.
-    cbn. eapply cumul_Raise; [exact (ic _ _ hΔ hσ hΓ)|exact (ihA _ _ hΔ hσ)|exact hws|exact hle].
-  - intros Γ pb t u A s s' c ic hA ihA hws hle Δ σ hΔ hσ hΓ.
-    eapply cumul_Lower; [exact (ic _ _ hΔ hσ hΓ)|exact (ihA _ _ hΔ hσ)|exact hws|exact hle].
-  - intros Γ pb A A' s s' t t' w1 w2 w3 w4 e1 e2 l1 l2 c ic Δ σ hΔ hσ hΓ.
-    cbn. eapply cumul_Up; tea. exact (ic _ _ hΔ hσ hΓ).
-  - intros Γ pb A s s' hA ihA hws hc Δ σ hΔ hσ hΓ.
-    cbn. eapply cumul_up_refl; tea. exact (ihA _ _ hΔ hσ).
-  - intros Γ pb A s s' s'' hA ihA w1 w2 l1 l2 Δ σ hΔ hσ hΓ.
-    cbn. eapply cumul_up_up; tea. exact (ihA _ _ hΔ hσ).
-  - intros Γ pb na A B sA sB s' X hB ihB hws hle Δ σ hΔ hσ hΓ.
+  - intros Γ  t u A s s' c ic hA ihA hws hle Δ σ hΔ hσ hΓ.
+    cbn. eapply conv_Raise; [exact (ic _ _ hΔ hσ hΓ)|exact (ihA _ _ hΔ hσ)|exact hws|exact hle].
+  - intros Γ  t u A s s' c ic hA ihA hws hle Δ σ hΔ hσ hΓ.
+    eapply conv_Lower; [exact (ic _ _ hΔ hσ hΓ)|exact (ihA _ _ hΔ hσ)|exact hws|exact hle].
+  - intros Γ  A A' s s' t t' w1 w2 w3 w4 e1 e2 l1 l2 c ic Δ σ hΔ hσ hΓ.
+    cbn. eapply conv_Up; tea. exact (ic _ _ hΔ hσ hΓ).
+  - intros Γ  A s s' hA ihA hws hc Δ σ hΔ hσ hΓ.
+    cbn. eapply conv_up_refl; tea. exact (ihA _ _ hΔ hσ).
+  - intros Γ  A s s' s'' hA ihA w1 w2 l1 l2 Δ σ hΔ hσ hΓ.
+    cbn. eapply conv_up_up; tea. exact (ihA _ _ hΔ hσ).
+  - intros Γ  na A B sA sB s' X hB ihB hws hle Δ σ hΔ hσ hΓ.
     assert (HA : lift_typing0 (typing Σ Δ) (j_vass_s na A.[σ] sA))
       by exact (lt_inst (j := j_vass_s na A sA) X hΔ hσ).
     assert (wfext : wf_local Σ (Δ ,, vass na sA A.[σ]))
       by (constructor; [exact hΔ|exact HA]).
-    cbn. rw !inst_up_Up. eapply cumul_up_Prod; tea.
+    cbn. rw !inst_up_Up. eapply conv_up_Prod; tea.
     eapply ihB; [exact wfext|now eapply well_subst_Up].
-  - intros Γ pb na A B s1 s1' s2 X hB ihB hB' ihB' w1 w2 l Δ σ hΔ hσ hΓ.
+  - intros Γ  na A B s1 s1' s2 X hB ihB hB' ihB' w1 w2 l Δ σ hΔ hσ hΓ.
     assert (HA : lift_typing0 (typing Σ Δ) (j_vass_s na A.[σ] s1))
       by exact (lt_inst (j := j_vass_s na A s1) X hΔ hσ).
     pose proof (lift_typing_vass_up (Σ := Σ) HA w1 l) as HA'.
@@ -1658,23 +1658,23 @@ Proof.
       by (constructor; [exact hΔ|exact HA]).
     assert (wfext' : wf_local Σ (Δ ,, vass na s1' (tUp s1 s1' A.[σ])))
       by (constructor; [exact hΔ|exact HA']).
-    cbn. rw !inst_up_Up. eapply cumul_up_dom; [exact HA| | |exact w1|exact w2|exact l].
+    cbn. rw !inst_up_Up. eapply conv_up_dom; [exact HA| | |exact w1|exact w2|exact l].
     + eapply ihB; [exact wfext|now eapply well_subst_Up].
     + eapply ihB'; [exact wfext'|].
       change (tUp s1 s1' A.[σ]) with (tUp s1 s1' A).[σ].
       change (tUp s1 s1' A.[σ]) with (tUp s1 s1' A).[σ] in wfext'.
       now eapply well_subst_Up.
-  (* C38. cumul_case_up: instantiation commutes with [lift_predicate]. *)
-  - intros Γ pb ci p c brs s' T hw hl ht iht hu ihu Δ σ hΔ hσ hΓ.
+  (* C38. conv_case_up: instantiation commutes with [lift_predicate]. *)
+  - intros Γ  ci p c brs s' T hw hl ht iht hu ihu Δ σ hΔ hσ hΓ.
     specialize (iht _ _ hΔ hσ). specialize (ihu _ _ hΔ hσ). cbn in iht, ihu |- *.
     change (inst_predicate σ (lift_predicate p s')) with (lift_predicate (inst_predicate σ p) s') in iht |- *.
-    eapply cumul_case_up; [exact hw|exact hl|exact iht|exact ihu].
+    eapply conv_case_up; [exact hw|exact hl|exact iht|exact ihu].
 
   (* C39-C40. the block type lift rules *)
-  - intros Γ pb mfix mfix' idx T ht iht hu ihu hm Δ σ hΔ hσ hΓ.
+  - intros Γ  mfix mfix' idx T ht iht hu ihu hm Δ σ hΔ hσ hΓ.
     assert (hlen : #|mfix'| = #|mfix|) by (symmetry; exact (All2_length hm)).
-    cbn. eapply cumul_fix_up; [exact (iht _ _ hΔ hσ)|exact (ihu _ _ hΔ hσ)|].
-    unfold cumul_mfixpoint_up in *. apply All2_map.
+    cbn. eapply conv_fix_up; [exact (iht _ _ hΔ hσ)|exact (ihu _ _ hΔ hσ)|].
+    unfold conv_mfixpoint_up in *. apply All2_map.
     eapply All2_impl; [exact hm|].
     cbn. intros d d' [[cty icty] [hbod [hrarg [hname hsort]]]].
     repeat split.
@@ -1683,10 +1683,10 @@ Proof.
     * exact (unbox hrarg).
     * exact (unbox hname).
     * exact (unbox hsort).
-  - intros Γ pb mfix mfix' idx T ht iht hu ihu hm Δ σ hΔ hσ hΓ.
+  - intros Γ  mfix mfix' idx T ht iht hu ihu hm Δ σ hΔ hσ hΓ.
     assert (hlen : #|mfix'| = #|mfix|) by (symmetry; exact (All2_length hm)).
-    cbn. eapply cumul_cofix_up; [exact (iht _ _ hΔ hσ)|exact (ihu _ _ hΔ hσ)|].
-    unfold cumul_mfixpoint_up in *. apply All2_map.
+    cbn. eapply conv_cofix_up; [exact (iht _ _ hΔ hσ)|exact (ihu _ _ hΔ hσ)|].
+    unfold conv_mfixpoint_up in *. apply All2_map.
     eapply All2_impl; [exact hm|].
     cbn. intros d d' [[cty icty] [hbod [hrarg [hname hsort]]]].
     repeat split.
@@ -1706,17 +1706,17 @@ Lemma type_inst {Γ Δ σ t A} :
   Σ ;;; Γ |- t : A ->
   Σ ;;; Δ |- t.[σ] : A.[σ].
 Proof using wfΣ gc gcc positivity_stable.
-  intros hΔ hσ h. exact (fst typing_cumulSpec0_inst _ _ _ h _ _ hΔ hσ).
+  intros hΔ hσ h. exact (fst typing_convSpec0_inst _ _ _ h _ _ hΔ hσ).
 Qed.
 
-Lemma cumulSpec0_inst {Γ Δ σ pb t u A} :
+Lemma convSpec0_inst {Γ Δ σ  t u A} :
   wf_local Σ Δ ->
   Σ ;;; Δ ⊢ σ : Γ ->
   is_closed_context Γ ->
-  @cumulSpec0 cf gc typing Σ Γ pb t u A ->
-  @cumulSpec0 cf gc typing Σ Δ pb t.[σ] u.[σ] A.[σ].
+  @convSpec0 cf gc typing Σ Γ  t u A ->
+  @convSpec0 cf gc typing Σ Δ  t.[σ] u.[σ] A.[σ].
 Proof using wfΣ gc gcc positivity_stable.
-  intros hΔ hσ hΓ h. exact (snd typing_cumulSpec0_inst _ _ _ _ _ h _ _ hΔ hσ hΓ).
+  intros hΔ hσ hΓ h. exact (snd typing_convSpec0_inst _ _ _ _ h _ _ hΔ hσ hΓ).
 Qed.
 
 End InstTyping.

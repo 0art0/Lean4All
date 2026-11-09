@@ -187,8 +187,8 @@ Proof.
  pose proof (la := PCUICChainCollapse.chain_lagree wfΣ hNorm hInj hr
    ltac:(apply TypingCertificates.dn_whnf_ind) ltac:(apply TypingCertificates.dn_whnf_sort) ch).
  depelim la. cbn in c.
- pose proof (PCUICAnnotatedCumulTyping.cumul_typing wfΣ Γ Conv _ _ _ c) as [t0 t1].
- pose proof (hInj Γ Conv _ _ _ _ _ ltac:(apply TypingCertificates.dn_whnf_ind) ltac:(apply TypingCertificates.dn_whnf_sort) t0 t1 c) as ag.
+ pose proof (PCUICAnnotatedCumulTyping.conv_typing wfΣ Γ  _ _ _ c) as [t0 t1].
+ pose proof (hInj Γ _ _ _ _ _ ltac:(apply TypingCertificates.dn_whnf_ind) ltac:(apply TypingCertificates.dn_whnf_sort) t0 t1 c) as ag.
  depelim ag.
  eapply PCUICChainCollapse.certified_whne_not_sort; eassumption.
 Qed.
@@ -279,7 +279,7 @@ Proof.
  pose proof (headL := annotated_app_head left). pose proof (headR := annotated_app_head right).
  destruct (heads _ _ headL headR) as [head_conversion].
  pose proof (products := PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _
-   (PCUICAnnotatedCumulTyping.cumul_typing wfΣ _ Conv _ _ _ head_conversion).2 headR).
+   (PCUICAnnotatedCumulTyping.conv_typing wfΣ _  _ _ _ head_conversion).2 headR).
  destruct (annotated_typing_boundary (wfΣ := wfΣ) headL) as [s old_product].
  destruct (annotated_typing_boundary (wfΣ := wfΣ) headR) as [s' new_product].
  destruct (PCUICSafeConversionElChains.chain_products_domains wfΣ hNorm hInj old_product new_product products)
@@ -302,8 +302,8 @@ Definition global_application (t : Ast.term) : bool :=
 
     An inductive or a constructor applied to arguments is a saturated node of
     the specification: the heads are compared by name and instance, the
-    arguments pairwise, and the telescope walk [cumul_Ind] and
-    [cumul_Construct] ask for is rebuilt from the pairwise conversions. *)
+    arguments pairwise, and the telescope walk [conv_Ind] and
+    [conv_Construct] ask for is rebuilt from the pairwise conversions. *)
 
 Lemma global_heads_none f g : template_global_head f = false -> template_global_head g = false ->
  Untyped.global_heads universes f g = None.
@@ -320,7 +320,7 @@ Lemma inductive_nodes_conversion Γ i v v' args args' A B
  (instances : cmp_universe_instance (compare_universe Σ Conv) v v')
  (pairs : All2 (untyped_convertible (Σ := Σ) Γ) args args')
  (left : typing Σ Γ (tInd i v args) A) (right : typing Σ Γ (tInd i v' args') B) :
- ∥ cumulSpec0 typing Σ Γ Conv (tInd i v args) (tInd i v' args') A ∥.
+ ∥ convSpec0 typing Σ Γ  (tInd i v args) (tInd i v' args') A ∥.
 Proof.
  destruct (inversion_tInd left) as [mdecl [idecl [local [declared [consistent walkL]]]]].
  destruct (inversion_tInd right) as [mdecl' [idecl' [_ [declared' [consistent' walkR]]]]].
@@ -337,15 +337,15 @@ Proof.
    ltac:(rewrite subst_telescope_empty; exact walkR') pairs) as [walk].
  rewrite subst_telescope_empty in walk.
  apply sq. refine (conversion_retype wfΣ _ left).
- eapply cumul_Ind; [exact local|exact declared|exact consistent|exact consistent'|exact instances|].
- exact (cumul_ctx_inst_impl walk (fun _ _ _ c => c.1)).
+ eapply conv_Ind; [exact local|exact declared|exact consistent|exact consistent'|exact instances|].
+ exact (conv_ctx_inst_impl walk (fun _ _ _ c => c.1)).
 Qed.
 
 Lemma constructor_nodes_conversion Γ i k v v' args args' A B
  (instances : cmp_universe_instance (compare_universe Σ Conv) v v')
  (pairs : All2 (untyped_convertible (Σ := Σ) Γ) args args')
  (left : typing Σ Γ (tConstruct i k v args) A) (right : typing Σ Γ (tConstruct i k v' args') B) :
- ∥ cumulSpec0 typing Σ Γ Conv (tConstruct i k v args) (tConstruct i k v' args') A ∥.
+ ∥ convSpec0 typing Σ Γ  (tConstruct i k v args) (tConstruct i k v' args') A ∥.
 Proof.
  destruct (inversion_tConstruct (wfΣ := wfΣ) left) as [mdecl [idecl [cdecl [local [declared [consistent walkL]]]]]].
  destruct (inversion_tConstruct (wfΣ := wfΣ) right) as [mdecl' [idecl' [cdecl' [_ [declared' [consistent' walkR]]]]]].
@@ -364,8 +364,8 @@ Proof.
    ltac:(rewrite subst_telescope_empty; exact walkR') pairs) as [walk].
  rewrite subst_telescope_empty in walk.
  apply sq. refine (conversion_retype wfΣ _ left).
- eapply cumul_Construct; [exact local|exact declared|exact consistent|exact consistent'|exact instances|].
- exact (cumul_ctx_inst_impl walk (fun _ _ _ c => c.1)).
+ eapply conv_Construct; [exact local|exact declared|exact consistent|exact consistent'|exact instances|].
+ exact (conv_ctx_inst_impl walk (fun _ _ _ c => c.1)).
 Qed.
 
 Lemma global_application_sound Γ' t' u' r :
@@ -494,7 +494,7 @@ Proof.
    destruct (inversion_tConst (wfΣ := wfΣ) left) as [decl [local [declared consistent]]].
    destruct (const_node_data (sq wfΣ) declared (sq right)) as [[_ consistent']].
    apply sq. eapply (conversion_retype wfΣ); [|exact left].
-   eapply cumul_Const; [exact local|exact declared|exact consistent|exact consistent'|exact execution].
+   eapply conv_Const; [exact local|exact declared|exact consistent|exact consistent'|exact execution].
  - (* matches *)
    match type of execution with context [eqb ?a ?b] => destruct (eqb a b) eqn:names end;
      [|apply under_ret_inv in execution; discriminate execution].
@@ -542,10 +542,10 @@ Proof.
    assert (cu : compare_sort Σ Conv (sType (array_universe a)) (sType (array_universe a'))).
    { inversion universe; subst. cbn. assumption. }
    destruct (untyped_convertible_conversion wfΣ hInj hHeads hNorm hComparison (types eq_refl Γ _ _ eq_refl eq_refl eq_refl) hty hty0
-     (PCUICConversionChain.chain_cons (_; cumul_Sort typing Σ Γ Conv _ _ (typing_wf_local left)
+     (PCUICConversionChain.chain_cons (_; conv_Sort typing Σ Γ  _ _ (typing_wf_local left)
         (PCUICWfUniverses.typing_wf_sort wfΣ hty) (PCUICWfUniverses.typing_wf_sort wfΣ hty0) cu) (PCUICConversionChain.chain_nil _ _ _))) as [convT].
    destruct (untyped_convertible_conversion wfΣ hInj hHeads hNorm hComparison (defaults eq_refl Γ _ _ eq_refl eq_refl eq_refl) hdef hdef0 (PCUICConversionChain.chain_cons (_; convT) (PCUICConversionChain.chain_nil _ _ _))) as [convD].
-   assert (vals : ∥ All2 (fun x y => cumulSpec0 typing Σ Γ Conv x y a.(array_type))
+   assert (vals : ∥ All2 (fun x y => convSpec0 typing Σ Γ  x y a.(array_type))
      a.(array_value) a'.(array_value) ∥).
    { apply Forall2_map_inv in values. apply Forall2_All2 in values.
      clear -gcc pc pst wfΣ hInj hHeads hNorm hComparison values hvalue hvalue0 convT.
@@ -556,7 +556,7 @@ Proof.
      destruct (IH hvalue hvalue0) as [rest']. exact (sq (All2_cons conv rest')). }
    destruct vals as [vals].
    apply sq. eapply (conversion_retype wfΣ); [|exact left].
-   eapply (cumul_Prim typing Σ Γ Conv _ _ c cd (typing_wf_local left) hc hd hinv hyps hyps').
+   eapply (conv_Prim typing Σ Γ  _ _ c cd (typing_wf_local left) hc hd hinv hyps hyps').
    constructor.
    + inversion universe; subst; assumption.
    + exact convT.

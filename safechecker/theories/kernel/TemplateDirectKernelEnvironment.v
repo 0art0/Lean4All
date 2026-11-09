@@ -51,7 +51,7 @@ Definition direct_uniform_certificate {cf : checker_flags} {gc : GuardChecker} u
   | ConstantDecl _ => True
   | InductiveDecl md => forall i body, nth_error md.(ind_bodies) i = Some body ->
       forall cd, In cd body.(ind_ctors) ->
-      ∥ constructor_uniform (cumulSpec0 typing) (mk_global_env univs ds retro, md.(ind_universes)) kn md cd.(cstr_type) ∥
+      ∥ constructor_uniform (convSpec0 typing) (mk_global_env univs ds retro, md.(ind_universes)) kn md cd.(cstr_type) ∥
   end.
 
 Lemma direct_constant_declaration_shape sprop guard check_ind univs retro decls kn c checked :
@@ -89,7 +89,7 @@ Lemma direct_uniform_inductive_sound ds decls
         inductive_surface m *
         (forall i body, nth_error m.(ind_bodies) i = Some body ->
          forall cd, In cd body.(ind_ctors) ->
-         ∥ constructor_uniform (cumulSpec0 typing) (mk_global_env univs ds retro, m.(ind_universes)) kn m cd.(cstr_type) ∥) ∥
+         ∥ constructor_uniform (convSpec0 typing) (mk_global_env univs ds retro, m.(ind_universes)) kn m cd.(cstr_type) ∥) ∥
     end.
 Proof.
   intro Σ.
@@ -212,7 +212,7 @@ Theorem direct_kernel_environment_uniform_correct {cf : checker_flags} {gc : Gua
   exists result, direct_kernel_environment use_sprop guard raw ↦ result /\
     match result with
     | None => True
-    | Some checked => ∥ ∑ Σ, @wf (uniform_comparison_positivity_criterion (cumulSpec0 typing)) cf gc Σ *
+    | Some checked => ∥ ∑ Σ, @wf (uniform_comparison_positivity_criterion (convSpec0 typing)) cf gc Σ *
         (trans_global_env Σ = Some checked) * retroknowledge_wellformed_env Σ ∥
     end.
 Proof.
@@ -234,7 +234,7 @@ Qed.
 
 (** Uniform well-formedness implies production well-formedness. *)
 Lemma direct_wf_uniform_production {cf : checker_flags} {gc : GuardChecker} (Σ : global_env) :
-  @wf (uniform_comparison_positivity_criterion (cumulSpec0 typing)) cf gc Σ ->
+  @wf (uniform_comparison_positivity_criterion (convSpec0 typing)) cf gc Σ ->
   @wf pcuic_positivity_criterion cf gc Σ.
 Proof. apply on_global_env_criterion_transfer. intros ? ? ? ? ? [positive _]. exact positive. Qed.
 
@@ -274,7 +274,7 @@ Theorem run_template_kernel_environment_uniform_sound {gc : GuardChecker} {tgc :
     sprop raw (certificate : direct_kernel_environment_certificate sprop) checked :
   run_template_kernel_environment sprop raw ↦ Some checked ->
   ∥ ∑ (cf : checker_flags) Σ,
-    @wf (uniform_comparison_positivity_criterion (cumulSpec0 typing)) cf gc Σ *
+    @wf (uniform_comparison_positivity_criterion (convSpec0 typing)) cf gc Σ *
     (trans_global_env Σ = Some checked) ∥.
 Proof.
   intro execution. destruct certificate as [cf gcc tgco tgob -> assumptions].
@@ -287,7 +287,7 @@ Qed.
 Theorem check_template_kernel_environment_sound {gc : GuardChecker} {tgc : TemplateGuardChecker} sprop raw certificate checked :
   check_template_kernel_environment sprop raw certificate = Some checked ->
   ∥ ∑ (cf : checker_flags) Σ,
-    @wf (uniform_comparison_positivity_criterion (cumulSpec0 typing)) cf gc Σ * (trans_global_env Σ = Some checked) ∥.
+    @wf (uniform_comparison_positivity_criterion (convSpec0 typing)) cf gc Σ * (trans_global_env Σ = Some checked) ∥.
 Proof.
   intro accepted.
   exact (run_template_kernel_environment_uniform_sound sprop raw certificate checked

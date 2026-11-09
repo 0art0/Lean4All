@@ -11,7 +11,7 @@ Import BasicAst.
 Import PCUICNestedPositivity.
 Import PCUICNativeTypingData PCUICNativeTypingTactics.
 
-Lemma native_cumul_Case_constructor_positive : forall marker,
+Lemma native_conv_Case_constructor_positive : forall marker,
  marker.(inductive_mind) <> native_owner.(inductive_mind) ->
  native_conversion_constructor_certificate marker (native_conversion_constructor 12).
 Proof.

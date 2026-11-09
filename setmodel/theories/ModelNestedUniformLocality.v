@@ -128,15 +128,15 @@ Section TypedSource.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ}
  (g g' : genv)
- (sound : forall Γ pb t u A, cumulSpec0 typing Σ Γ pb t u A -> Pcm Σ g Γ pb t u A)
- (sound' : forall Γ pb t u A, cumulSpec0 typing Σ Γ pb t u A -> Pcm Σ g' Γ pb t u A)
+ (sound : forall Γ  t u A, convSpec0 typing Σ Γ  t u A -> Pcm Σ g Γ  t u A)
+ (sound' : forall Γ  t u A, convSpec0 typing Σ Γ  t u A -> Pcm Σ g' Γ  t u A)
  (owner marker : inductive) (u : Instance.t) (nrec : nat)
  (fresh : fresh_global marker.(inductive_mind) Σ.1.(declarations))
  (different : owner.(inductive_mind) <> marker.(inductive_mind))
  (constants : forall c ui v, g.(g_const) c ui v ≡ g'.(g_const) c ui v)
  (outside : genv_agree (fun name => negb (owner.(inductive_mind) == name)) g g').
 Theorem uniform_source_interpretation parameters Γ source target T
- (abstraction : comparison_abstract_nested_constructor (cumulSpec0 typing) Σ owner marker u nrec parameters Γ source target)
+ (abstraction : comparison_abstract_nested_constructor (convSpec0 typing) Σ owner marker u nrec parameters Γ source target)
  (typed : typing Σ Γ source T) (formals : All (no_ind_occ owner.(inductive_mind)) parameters)
  v E (hv : satisfies v (global_ext_constraints Σ)) (hE : sat_ctx g v E Γ) (hE' : sat_ctx g' v E Γ)
  (slice : forall w args, g.(g_ind) owner u w (map (interp g w E) parameters ++ args) ≡
@@ -152,7 +152,7 @@ Proof.
    (uniform_abstraction_owner_absent _ _ _ _ _ _ different _ _ _ _ abstraction)).
 Qed.
 Theorem uniform_source_observation parameters Γ source target T
- (abstraction : comparison_abstract_nested_constructor (cumulSpec0 typing) Σ owner marker u nrec parameters Γ source target)
+ (abstraction : comparison_abstract_nested_constructor (convSpec0 typing) Σ owner marker u nrec parameters Γ source target)
  (typed : typing Σ Γ source T) (shape : nested_constructor_telescope owner source)
  (formals : All (no_ind_occ owner.(inductive_mind)) parameters)
  v E values result (hv : satisfies v (global_ext_constraints Σ)) (hE : sat_ctx g v E Γ) (hE' : sat_ctx g' v E Γ)

@@ -995,7 +995,7 @@ Proof using Type.
     destruct (Nat.ltb_spec (#|ctx| - S #|ctx_args|) #|ctx|); [reflexivity|lia].
 Qed.
 
-(** The shape [cumul_iota_irrel] needs, where [ctx_args = ctx]: the projections
+(** The shape [conv_iota_irrel] needs, where [ctx_args = ctx]: the projections
     of the renamed context are the renamings of the projections. *)
 Corollary rename_make_projections_ctx f ci c pparams pindices puinst pcontext bctx ctx :
   #|bctx| = #|ctx| ->

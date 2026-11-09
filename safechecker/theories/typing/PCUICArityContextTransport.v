@@ -77,37 +77,37 @@ Proof.
   destruct declarations as [na na' T T' sd sd' names sorts [domains sorted]
     |na na' b T b' T' sd sd' names sorts [bodies body_typed] [domains sorted]].
   - eapply all_decls_alpha_vass; [exact names| |].
-    + exact (subrel_extends_cmp Conv Σ.1 Σ' Σ.2 extension _ _ sorts).
+    + exact (subrel_extends_eq  Σ.1 Σ' Σ.2 extension _ _ sorts).
     + split.
-      * exact (weakening_env_cumulSpec0 Σ _ _ _ _ _ domains Σ' w extension).
+      * exact (weakening_env_convSpec0 Σ _  _ _ _ domains Σ' w extension).
       * exact (weakening_env_typing Σ _ _ _ sorted Σ' w extension).
   - eapply all_decls_alpha_vdef; [exact names| | |].
-    + exact (subrel_extends_cmp Conv Σ.1 Σ' Σ.2 extension _ _ sorts).
+    + exact (subrel_extends_eq  Σ.1 Σ' Σ.2 extension _ _ sorts).
     + split.
-      * exact (weakening_env_cumulSpec0 Σ _ _ _ _ _ bodies Σ' w extension).
+      * exact (weakening_env_convSpec0 Σ _  _ _ _ bodies Σ' w extension).
       * exact (weakening_env_typing Σ _ _ _ body_typed Σ' w extension).
     + split.
-      * exact (weakening_env_cumulSpec0 Σ _ _ _ _ _ domains Σ' w extension).
+      * exact (weakening_env_convSpec0 Σ _  _ _ _ domains Σ' w extension).
       * exact (weakening_env_typing Σ _ _ _ sorted Σ' w extension).
 Qed.
 
-Lemma cumul_ind_converted_telescope {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
-    (w : wf Σ) {Γ pb ind u u' args args' md body source_telescope}
+Lemma conv_ind_converted_telescope {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
+    (w : wf Σ) {Γ  ind u u' args args' md body source_telescope}
     (base : wf_local Σ Γ)
     (declared : declared_inductive Σ ind md body)
     (consistent : consistent_instance_ext Σ md.(ind_universes) u)
     (consistent' : consistent_instance_ext Σ md.(ind_universes) u')
-    (instances : cmp_universe_instance (compare_universe Σ Conv) u u')
+    (instances : cmp_universe_instance (eq_universe Σ ) u u')
     (source : wf_local Σ (Γ ,,, source_telescope))
     (target : wf_local Σ (Γ ,,, ind_telescope md body u))
     (related : conv_ctx Σ (Γ ,,, ind_telescope md body u) (Γ ,,, source_telescope))
-    (arguments : cumul_ctx_inst (fun Γ t u A => cumulSpec0 typing Σ Γ Conv t u A)
+    (arguments : conv_ctx_inst (fun Γ t u A => convSpec0 typing Σ Γ  t u A)
       Γ args args' (List.rev source_telescope)) :
-  cumulSpec0 typing Σ Γ pb (tInd ind u args) (tInd ind u' args')
+  convSpec0 typing Σ Γ  (tInd ind u args) (tInd ind u' args')
     (tSort body.(ind_sort)@[u]).
 Proof.
-  eapply cumul_Ind; try eassumption.
-  eapply (cumul_ctx_inst_telescope_conversion w base
+  eapply conv_Ind; try eassumption.
+  eapply (conv_ctx_inst_telescope_conversion w base
     (Ξ := List.rev source_telescope) (Ξ' := List.rev (ind_telescope md body u)));
     try eassumption; rw !List.rev_involutive; assumption.
 Qed.
@@ -126,17 +126,17 @@ Proof.
       |na na' b T b' T' sd sd' names sorts [bodies body_typed] [domains sorted]];
       unfold subst_instance, subst_instance_decl, map_decl_su; cbn.
     + eapply all_decls_alpha_vass; [exact names| |].
-      * exact (compare_sort_subst_instance Conv _ _ u constraints _ _ sorts).
+      * exact (eq_sort_subst_instance  _ _ u constraints _ _ sorts).
       * split.
-        -- exact (cumulSpec0_subst_instance (wfΣ := w) consistent domains).
+        -- exact (convSpec0_subst_instance (wfΣ := w) consistent domains).
         -- exact (typing_subst_instance (wfΣ := w) consistent sorted).
     + eapply all_decls_alpha_vdef; [exact names| | |].
-      * exact (compare_sort_subst_instance Conv _ _ u constraints _ _ sorts).
+      * exact (eq_sort_subst_instance  _ _ u constraints _ _ sorts).
       * split.
-        -- exact (cumulSpec0_subst_instance (wfΣ := w) consistent bodies).
+        -- exact (convSpec0_subst_instance (wfΣ := w) consistent bodies).
         -- exact (typing_subst_instance (wfΣ := w) consistent body_typed).
       * split.
-        -- exact (cumulSpec0_subst_instance (wfΣ := w) consistent domains).
+        -- exact (convSpec0_subst_instance (wfΣ := w) consistent domains).
         -- exact (typing_subst_instance (wfΣ := w) consistent sorted).
 Qed.
 
@@ -147,7 +147,7 @@ Lemma conv_ctx_weaken_outer {cf : checker_flags} {gc : GuardChecker} {pc : Posit
   conv_ctx Σ (Γ ,,, lift_context #|Γ| 0 Ξ) (Γ ,,, lift_context #|Γ| 0 Ξ').
 Proof.
   induction related as [|d d' Ξ Ξ' related ih declarations].
-  - exact (cumul_ctx_pb_refl base).
+  - exact (conv_ctx_refl base).
   - pose proof (lengths := All2_fold_length related).
     rw !lift_context_snoc0 !Nat.add_0_r -lengths.
     constructor; [exact ih|].
@@ -155,7 +155,7 @@ Proof.
       |na na' b T b' T' sd sd' names sorts [bodies body_typed] [domains sorted]];
       cbn [lift_decl map_decl].
     + eapply all_decls_alpha_vass; [exact names|exact sorts|]. split.
-      * pose proof (weakening_cumulSpec0 (wfΣ := w) (Γ := []) (Γ' := Ξ) (Γ'' := Γ)
+      * pose proof (weakening_convSpec0 (wfΣ := w) (Γ := []) (Γ' := Ξ) (Γ'' := Γ)
           ltac:(now rw app_context_nil_l)
           ltac:(rw app_context_nil_l; exact (wf_local_closed_context (typing_wf_local sorted)))
           ltac:(rw app_context_nil_l; exact domains)) as moved.
@@ -166,7 +166,7 @@ Proof.
         rw !app_context_nil_l in moved. exact moved.
     + eapply all_decls_alpha_vdef; [exact names|exact sorts| |].
       * split.
-        -- pose proof (weakening_cumulSpec0 (wfΣ := w) (Γ := []) (Γ' := Ξ) (Γ'' := Γ)
+        -- pose proof (weakening_convSpec0 (wfΣ := w) (Γ := []) (Γ' := Ξ) (Γ'' := Γ)
             ltac:(now rw app_context_nil_l)
             ltac:(rw app_context_nil_l; exact (wf_local_closed_context (typing_wf_local sorted)))
             ltac:(rw app_context_nil_l; exact bodies)) as moved.
@@ -176,7 +176,7 @@ Proof.
             ltac:(rw app_context_nil_l; exact body_typed)) as moved.
            rw !app_context_nil_l in moved. exact moved.
       * split.
-        -- pose proof (weakening_cumulSpec0 (wfΣ := w) (Γ := []) (Γ' := Ξ) (Γ'' := Γ)
+        -- pose proof (weakening_convSpec0 (wfΣ := w) (Γ := []) (Γ' := Ξ) (Γ'' := Γ)
             ltac:(now rw app_context_nil_l)
             ltac:(rw app_context_nil_l; exact (wf_local_closed_context (typing_wf_local sorted)))
             ltac:(rw app_context_nil_l; exact domains)) as moved.

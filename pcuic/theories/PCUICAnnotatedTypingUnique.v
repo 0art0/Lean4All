@@ -142,12 +142,12 @@ Lemma chain_target_sortings_of {cf : checker_flags} {gc : GuardChecker} {gcc : P
 Proof.
   induction ch as [A|A B C [s c] ch IH|A s s' C h w l ch IH|A s s' C h w l ch IH];
     cbn; [exact tt| |exact IH|exact IH].
-  exact ((cumul_typing wfΣ Γ Conv A B (tSort s) c).2, IH).
+  exact ((conv_typing wfΣ Γ  A B (tSort s) c).2, IH).
 Qed.
 
 Corollary typing_unique_path {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) Γ t A B :
-  Σ ;;; Γ |- t : A -> Σ ;;; Γ |- t : B -> typed_cumul_path Σ Γ A B.
+  Σ ;;; Γ |- t : A -> Σ ;;; Γ |- t : B -> typed_conv_path Σ Γ A B.
 Proof.
   intros hA hB. pose proof (ch := typing_unique wfΣ Γ t A B hA hB).
   exact (existT _ ch (chain_target_sortings_of wfΣ ch)).

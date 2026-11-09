@@ -591,14 +591,14 @@ From MetaRocq.SafeChecker Require Import TemplateGuardSpecification TemplateDire
 (** The Template guard specifications do not read the positivity criterion. *)
 Definition uniform_guard_coincide {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}{tgc:TemplateGuardChecker}
  (tgco:@TemplateGuardCoincide cf gc pcuic_positivity_criterion _ tgc) :
- @TemplateGuardCoincide cf gc (uniform_comparison_positivity_criterion (cumulSpec0 typing))
+ @TemplateGuardCoincide cf gc (uniform_comparison_positivity_criterion (convSpec0 typing))
    uniform_comparison_positivity_stable tgc.
 Proof.
  destruct tgco as [[fixes] [cofixes]]. constructor; constructor; [exact fixes|exact cofixes].
 Defined.
 Definition uniform_guard_obligations {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}{tgc:TemplateGuardChecker}
  (tgob:@TemplateGuardObligations cf gc pcuic_positivity_criterion _ tgc) :
- @TemplateGuardObligations cf gc (uniform_comparison_positivity_criterion (cumulSpec0 typing))
+ @TemplateGuardObligations cf gc (uniform_comparison_positivity_criterion (convSpec0 typing))
    uniform_comparison_positivity_stable tgc.
 Proof. destruct tgob as [obligations]. constructor. exact obligations. Defined.
 
@@ -610,13 +610,13 @@ Theorem run_template_nested_kernel_environment_uniform_sound {gc:GuardChecker}{t
  sprop raw(certificate:direct_kernel_environment_certificate sprop)checked:
  run_template_nested_kernel_environment sprop raw ↦ Some checked ->
  ∥∑ (cf:checker_flags)Σ,
- @wf (uniform_comparison_positivity_criterion(cumulSpec0 typing)) cf gc Σ *
+ @wf (uniform_comparison_positivity_criterion(convSpec0 typing)) cf gc Σ *
  (trans_global_env Σ=Some checked)∥.
 Proof.
  intro computed. destruct certificate as [cf gcc tgco tgob -> assumptions].
- destruct(nested_kernel_environment_sound (pc:=uniform_comparison_positivity_criterion (cumulSpec0 typing))
+ destruct(nested_kernel_environment_sound (pc:=uniform_comparison_positivity_criterion (convSpec0 typing))
    (pst:=uniform_comparison_positivity_stable) template_recursive_guard
-   (template_guard_resources (pc:=uniform_comparison_positivity_criterion (cumulSpec0 typing)) (pst:=uniform_comparison_positivity_stable) (gcc:=gcc) (tgco:=uniform_guard_coincide tgco) (tgob:=uniform_guard_obligations tgob) (uniform_kernel_assumptions (gcc:=gcc) assumptions))
+   (template_guard_resources (pc:=uniform_comparison_positivity_criterion (convSpec0 typing)) (pst:=uniform_comparison_positivity_stable) (gcc:=gcc) (tgco:=uniform_guard_coincide tgco) (tgob:=uniform_guard_obligations tgob) (uniform_kernel_assumptions (gcc:=gcc) assumptions))
    template_uniform_positivity_check template_uniform_positivity_sound raw checked computed)
    as [[Σ [[wellformed translated] hretro]]].
  apply sq. exists cf,Σ. now split.
@@ -844,7 +844,7 @@ Import TemplateNestedUniformPositivity.
 
 Lemma nested_wf_decls_condition {cf:checker_flags}{gc:GuardChecker} condition
  univs retro ds
- (wfds:on_global_decls (pc:=uniform_comparison_positivity_criterion (cumulSpec0 typing))
+ (wfds:on_global_decls (pc:=uniform_comparison_positivity_criterion (convSpec0 typing))
    (lift_typing typing) univs retro ds)
  (fixfree:nested_decls_condition condition univs retro ds) :
  nested_decls_condition (nested_uniform_condition condition) univs retro ds.
@@ -866,7 +866,7 @@ Proof.
 Qed.
 
 Lemma nested_wf_uniform_condition {cf:checker_flags}{gc:GuardChecker} {condition} (Σ:global_env)
- (valid:wf (positivity_criterion:=uniform_comparison_positivity_criterion (cumulSpec0 typing)) Σ)
+ (valid:wf (positivity_criterion:=uniform_comparison_positivity_criterion (convSpec0 typing)) Σ)
  (fixfree:nested_env_condition condition Σ) :
  nested_env_condition (nested_uniform_condition condition) Σ.
 Proof. exact (nested_wf_decls_condition condition _ _ _ valid.2 fixfree). Qed.
@@ -999,14 +999,14 @@ Qed.
 Theorem check_template_nested_kernel_environment_complete
  {cf:checker_flags}{gc:GuardChecker}{gcc:PCUICGuardSpecification.GuardCheckerCorrect}
  {tgc:TemplateGuardChecker}{tgco:TemplateGuardCoincide}{tgob:TemplateGuardObligations}(assumptions:direct_kernel_assumptions)
- Σ raw(valid:wf (positivity_criterion:=uniform_comparison_positivity_criterion (cumulSpec0 typing)) Σ)(erased:trans_global_env Σ=Some raw)(hretro:retroknowledge_wellformed_env Σ)
+ Σ raw(valid:wf (positivity_criterion:=uniform_comparison_positivity_criterion (convSpec0 typing)) Σ)(erased:trans_global_env Σ=Some raw)(hretro:retroknowledge_wellformed_env Σ)
  (fixfree:nested_env_fixfree Σ)(certificate:direct_kernel_environment_certificate use_sprop)
  (terminates:defined(run_template_nested_kernel_environment use_sprop raw)):
  check_template_nested_kernel_environment use_sprop raw certificate terminates=Some raw.
 Proof.
- eapply(nested_kernel_environment_execution_complete (pc:=uniform_comparison_positivity_criterion (cumulSpec0 typing))
+ eapply(nested_kernel_environment_execution_complete (pc:=uniform_comparison_positivity_criterion (convSpec0 typing))
   (pst:=uniform_comparison_positivity_stable) template_recursive_guard
-  (template_guard_resources (pc:=uniform_comparison_positivity_criterion (cumulSpec0 typing)) (pst:=uniform_comparison_positivity_stable) (gcc:=gcc) (tgco:=uniform_guard_coincide tgco) (tgob:=uniform_guard_obligations tgob) (uniform_kernel_assumptions (gcc:=gcc) assumptions))
+  (template_guard_resources (pc:=uniform_comparison_positivity_criterion (convSpec0 typing)) (pst:=uniform_comparison_positivity_stable) (gcc:=gcc) (tgco:=uniform_guard_coincide tgco) (tgob:=uniform_guard_obligations tgob) (uniform_kernel_assumptions (gcc:=gcc) assumptions))
   (fun Σ ds valid translated=>sq(template_guard_complete (tgco:=uniform_guard_coincide tgco) Σ ds translated valid))
   template_uniform_positivity_check (nested_uniform_condition nested_fixfree_condition)
   (nested_uniform_positivity_complete _ _ template_nested_positivity_complete) Σ raw _ valid erased hretro
@@ -1020,15 +1020,15 @@ Theorem check_template_nested_kernel_environment_correct
  raw(certificate:direct_kernel_environment_certificate use_sprop)
  (terminates:defined(run_template_nested_kernel_environment use_sprop raw)):
  (check_template_nested_kernel_environment use_sprop raw certificate terminates=Some raw ->
-  ∥ ∑ Σ,(wf (positivity_criterion:=uniform_comparison_positivity_criterion (cumulSpec0 typing)) Σ*(trans_global_env Σ=Some raw))*retroknowledge_wellformed_env Σ ∥) /\
- (∥ ∑ Σ,(wf (positivity_criterion:=uniform_comparison_positivity_criterion (cumulSpec0 typing)) Σ*(trans_global_env Σ=Some raw))*retroknowledge_wellformed_env Σ*nested_env_fixfree Σ ∥ ->
+  ∥ ∑ Σ,(wf (positivity_criterion:=uniform_comparison_positivity_criterion (convSpec0 typing)) Σ*(trans_global_env Σ=Some raw))*retroknowledge_wellformed_env Σ ∥) /\
+ (∥ ∑ Σ,(wf (positivity_criterion:=uniform_comparison_positivity_criterion (convSpec0 typing)) Σ*(trans_global_env Σ=Some raw))*retroknowledge_wellformed_env Σ*nested_env_fixfree Σ ∥ ->
   check_template_nested_kernel_environment use_sprop raw certificate terminates=Some raw).
 Proof.
  split.
  - intro accepted. pose proof(proj2(hasdef_equiv _ _ _)accepted)as computed.
-   destruct(nested_kernel_environment_sound (pc:=uniform_comparison_positivity_criterion (cumulSpec0 typing))
+   destruct(nested_kernel_environment_sound (pc:=uniform_comparison_positivity_criterion (convSpec0 typing))
      (pst:=uniform_comparison_positivity_stable) template_recursive_guard
-     (template_guard_resources (pc:=uniform_comparison_positivity_criterion (cumulSpec0 typing)) (pst:=uniform_comparison_positivity_stable) (gcc:=gcc) (tgco:=uniform_guard_coincide tgco) (tgob:=uniform_guard_obligations tgob) (uniform_kernel_assumptions (gcc:=gcc) assumptions))
+     (template_guard_resources (pc:=uniform_comparison_positivity_criterion (convSpec0 typing)) (pst:=uniform_comparison_positivity_stable) (gcc:=gcc) (tgco:=uniform_guard_coincide tgco) (tgob:=uniform_guard_obligations tgob) (uniform_kernel_assumptions (gcc:=gcc) assumptions))
      template_uniform_positivity_check template_uniform_positivity_sound raw raw computed)
      as [[Σ [[wellformed translated] hretro]]].
    apply sq. exists Σ. split; [split; [exact wellformed|exact translated]|exact hretro].
@@ -1042,7 +1042,7 @@ Theorem check_template_nested_kernel_environment_rejects
  raw(certificate:direct_kernel_environment_certificate use_sprop)
  (terminates:defined(run_template_nested_kernel_environment use_sprop raw)):
  check_template_nested_kernel_environment use_sprop raw certificate terminates=None ->
- ~∥ ∑ Σ,(wf (positivity_criterion:=uniform_comparison_positivity_criterion (cumulSpec0 typing)) Σ*(trans_global_env Σ=Some raw))*retroknowledge_wellformed_env Σ*nested_env_fixfree Σ ∥.
+ ~∥ ∑ Σ,(wf (positivity_criterion:=uniform_comparison_positivity_criterion (convSpec0 typing)) Σ*(trans_global_env Σ=Some raw))*retroknowledge_wellformed_env Σ*nested_env_fixfree Σ ∥.
 Proof.
  intros rejected wellformed.
  pose proof(proj2(check_template_nested_kernel_environment_correct assumptions raw certificate terminates)wellformed)as accepted.
@@ -1288,14 +1288,14 @@ Proof.
 Qed.
 Theorem check_template_nested_kernel_environment_ordinary_complete {cf:checker_flags} {gc:GuardChecker}
  {gcc:GuardCheckerCorrect} {tgc:TemplateGuardChecker} {tgco:TemplateGuardCoincide}{tgob:TemplateGuardObligations}
- (assumptions:direct_kernel_assumptions) Σ raw (valid:wf (positivity_criterion:=uniform_comparison_positivity_criterion (cumulSpec0 typing)) Σ)
+ (assumptions:direct_kernel_assumptions) Σ raw (valid:wf (positivity_criterion:=uniform_comparison_positivity_criterion (convSpec0 typing)) Σ)
  (ordinary:direct_environment_ordinary_positivity Σ) (erased:trans_global_env Σ=Some raw) (hretro:retroknowledge_wellformed_env Σ)
  (certificate:direct_kernel_environment_certificate use_sprop) terminates :
  check_template_nested_kernel_environment use_sprop raw certificate terminates=Some raw.
 Proof.
- eapply(nested_kernel_environment_execution_complete (pc:=uniform_comparison_positivity_criterion (cumulSpec0 typing))
+ eapply(nested_kernel_environment_execution_complete (pc:=uniform_comparison_positivity_criterion (convSpec0 typing))
   (pst:=uniform_comparison_positivity_stable) template_recursive_guard
-  (template_guard_resources (pc:=uniform_comparison_positivity_criterion (cumulSpec0 typing)) (pst:=uniform_comparison_positivity_stable) (gcc:=gcc) (tgco:=uniform_guard_coincide tgco) (tgob:=uniform_guard_obligations tgob) (uniform_kernel_assumptions (gcc:=gcc) assumptions))
+  (template_guard_resources (pc:=uniform_comparison_positivity_criterion (convSpec0 typing)) (pst:=uniform_comparison_positivity_stable) (gcc:=gcc) (tgco:=uniform_guard_coincide tgco) (tgob:=uniform_guard_obligations tgob) (uniform_kernel_assumptions (gcc:=gcc) assumptions))
   (fun Σ ds valid translated=>sq(template_guard_complete (tgco:=uniform_guard_coincide tgco) Σ ds translated valid))
   template_uniform_positivity_check (nested_uniform_condition nested_ordinary_condition)
   (nested_uniform_positivity_complete _ _ template_nested_positivity_ordinary_complete) Σ raw _ valid erased hretro

@@ -32,7 +32,7 @@ Lemma annotated_beta_step {Γ Δ na sd A t T s a} :
   Σ ;;; (Γ ,, vass na sd A) ,,, Δ |- t : T ->
   Σ ;;; (Γ ,, vass na sd A) ,,, Δ |- T : tSort s ->
   Σ ;;; Γ |- a : A ->
-  cumulSpec0 typing Σ Γ Conv
+  convSpec0 typing Σ Γ
     (tApp na sd (it_sort_of_prod Δ s) A (it_mkProd_or_LetIn Δ s T)
       (it_mkLambda_or_LetIn (Δ ++ [vass na sd A]) T s t) a)
     ((it_mkLambda_or_LetIn Δ T s t){0 := a})
@@ -47,7 +47,7 @@ Proof using wfΣ gc gcc positivity_stable.
   rw annotated_lambda_sort in hC.
   pose proof (hCP := annotated_lambda_type_prod hT).
   pose proof (hPa := substitution0 hP ha).
-  pose proof (hCPa := substitution_cumulSpec0_0 (subslet_ass_tip ha) hwd hCP).
+  pose proof (hCPa := substitution_convSpec0_0 (subslet_ass_tip ha) hwd hCP).
   assert (hfun : Σ ;;; Γ |- it_mkLambda_or_LetIn (Δ ++ [vass na sd A]) T s t
     : tProd na sd (it_sort_of_prod Δ s) A (it_mkProd_or_LetIn Δ s T)).
   { assert (ht' : Σ ;;; Γ ,,, (Δ ++ [vass na sd A]) |- t : T).
@@ -57,18 +57,18 @@ Proof using wfΣ gc gcc positivity_stable.
     pose proof (hh := type_annotated_lambda_prod ht' hT').
     now rw it_mkProd_or_LetIn_app in hh. }
   rw it_mkLambda_or_LetIn_app /= annotated_lambda_sort in hfun |- *.
-  eapply cumul_Trans; [exact (wf_local_closed_context (typing_wf_local ha))| |].
-  - eapply cumul_App;
-      [reflexivity|apply compare_sort_refl
+  eapply conv_Trans; [exact (wf_local_closed_context (typing_wf_local ha))| |].
+  - eapply conv_App;
+      [reflexivity|apply eq_sort_refl
       |exact (typing_wf_sort wfΣ (unlift_TypUniv hj))
-      |apply compare_sort_refl|exact (typing_wf_sort wfΣ hP)
+      |apply eq_sort_refl|exact (typing_wf_sort wfΣ hP)
       |exact hj| | | |].
-    + apply cumul_Refl. exact (unlift_TypUniv hj).
-    + apply cumul_Sym. exact hCP.
-    + apply cumul_Refl. exact hfun.
-    + now apply cumul_Refl.
-  - eapply cumul_Cumul; [|exact hPa|exact hCPa].
-    eapply cumul_beta; try eassumption. cbn. eapply type_Lambda; eassumption.
+    + apply conv_Refl. exact (unlift_TypUniv hj).
+    + apply conv_Sym. exact hCP.
+    + apply conv_Refl. exact hfun.
+    + now apply conv_Refl.
+  - eapply conv_Conv; [|exact hPa|exact hCPa].
+    eapply conv_beta; try eassumption. cbn. eapply type_Lambda; eassumption.
 Qed.
 
 End BetaStep.
@@ -140,7 +140,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
 Lemma annotated_zeta_step {Γ Δ na sd b A t T s} :
   Σ ;;; (Γ ,, vdef na sd b A) ,,, Δ |- t : T ->
   Σ ;;; (Γ ,, vdef na sd b A) ,,, Δ |- T : tSort s ->
-  cumulSpec0 typing Σ Γ Conv
+  convSpec0 typing Σ Γ
     (it_mkLambda_or_LetIn (Δ ++ [vdef na sd b A]) T s t)
     ((it_mkLambda_or_LetIn Δ T s t){0 := b})
     ((it_mkProd_or_LetIn Δ s T){0 := b}).
@@ -152,10 +152,10 @@ Proof using wfΣ gc gcc positivity_stable.
   pose proof (hP := type_annotated_prod hT).
   pose proof (hCP := annotated_lambda_type_prod hT).
   pose proof (hb := unlift_TermTyp (All_local_env_tip hw).2).
-  pose proof (hCPb := substitution_cumulSpec0_0 (subslet_def_tip hb) hw hCP).
+  pose proof (hCPb := substitution_convSpec0_0 (subslet_def_tip hb) hw hCP).
   rw it_mkLambda_or_LetIn_app /= annotated_lambda_sort.
-  eapply cumul_Cumul; [|exact (substitution_let hP)|exact hCPb].
-  eapply cumul_zeta; [exact (All_local_env_tip hw).2|exact hL|exact hC].
+  eapply conv_Conv; [|exact (substitution_let hP)|exact hCPb].
+  eapply conv_zeta; [exact (All_local_env_tip hw).2|exact hL|exact hC].
 Qed.
 
 Lemma annotated_beta_telescope {Γ Δ args t T s} :
@@ -163,7 +163,7 @@ Lemma annotated_beta_telescope {Γ Δ args t T s} :
   Σ ;;; Γ ,,, Δ |- t : T ->
   Σ ;;; Γ ,,, Δ |- T : tSort s ->
   ∑ τ, make_context_subst (List.rev Δ) args [] = Some τ ×
-    cumulSpec0 typing Σ Γ Conv
+    convSpec0 typing Σ Γ
       (mkApps (it_mkLambda_or_LetIn Δ T s t) (app_spine Δ s T args))
       (subst0 τ t) (subst0 τ T).
 Proof using wfΣ gc gcc positivity_stable.
@@ -172,12 +172,12 @@ Proof using wfΣ gc gcc positivity_stable.
     ctx_inst (typing Σ) Γ args (List.rev Δ) ->
     Σ ;;; Γ ,,, Δ |- t : T -> Σ ;;; Γ ,,, Δ |- T : tSort s ->
     ∑ τ, make_context_subst (List.rev Δ) args [] = Some τ ×
-      cumulSpec0 typing Σ Γ Conv
+      convSpec0 typing Σ Γ
         (mkApps (it_mkLambda_or_LetIn Δ T s t) (app_spine Δ s T args))
         (subst0 τ t) (subst0 τ T)) _ _ Δ).
   all: clear Δ.
   - intros args t T s hc ht hT. cbn in hc. depelim hc. exists []. rw !subst_empty.
-    split; [reflexivity|now apply cumul_Refl].
+    split; [reflexivity|now apply conv_Refl].
   - intros d Δ ih args t T s hc ht hT. destruct d as [na [b|] A sd].
     + rw rev_app_distr /= in hc. depelim hc.
       assert (ht0 : Σ ;;; (Γ ,, vdef na sd b A) ,,, Δ |- t : T).
@@ -194,7 +194,7 @@ Proof using wfΣ gc gcc positivity_stable.
       pose proof (hP1 := substitution_let hP).
       pose proof (hL1 := substitution_let (type_annotated_lambda_prod ht0 hT0)).
       pose proof (hLP := annotated_lambda_type_prod hT0).
-      pose proof (hLP1 := substitution_cumulSpec0_0 hsub hw hLP).
+      pose proof (hLP1 := substitution_convSpec0_0 hsub hw hLP).
       assert (hf : Σ ;;; Γ |- it_mkLambda_or_LetIn (Δ ++ [vdef na sd b A]) T s t
         : (it_mkProd_or_LetIn Δ s T){0 := b}).
       { eapply type_Conv; [|exact hP1|exact hLP1].
@@ -203,7 +203,7 @@ Proof using wfΣ gc gcc positivity_stable.
         - pose proof (hh := (type_annotated_lambda ht0 hT0).2).
           now rw annotated_lambda_sort in hh.
         - exact (type_annotated_lambda ht0 hT0).1. }
-      pose proof (hwalk := cumul_app_spine_tel (Σ := Σ) Γ (List.rev Δ) s T [b] args).
+      pose proof (hwalk := conv_app_spine_tel (Σ := Σ) Γ (List.rev Δ) s T [b] args).
       rw List.rev_involutive in hwalk.
       destruct (hwalk _ _ _ hc hf hL1 hP1 hz) as [τ [hτ hconv]].
       specialize (ih (subst_context [b] 0 Δ) ltac:(now rw subst_context_length)).
@@ -216,7 +216,7 @@ Proof using wfΣ gc gcc positivity_stable.
       exists (τ' ++ [b]). split.
       * rw rev_app_distr /= subst_empty. exact hτ''.
       * rw /app_spine rev_app_distr /= subst_empty.
-        eapply cumul_Trans; [exact (wf_local_closed_context (typing_wf_local hb))|exact hconv|].
+        eapply conv_Trans; [exact (wf_local_closed_context (typing_wf_local hb))|exact hconv|].
         rw app_spine_subst_acc in he.
         rw /subst1 subst_annotated_lambda Nat.add_0_r.
         pose proof (hlen := make_context_subst_length _ _ _ _ hτ').
@@ -246,7 +246,7 @@ Proof using wfΣ gc gcc positivity_stable.
           (it_mkLambda_or_LetIn (Δ ++ [vass na sd A]) T s t) i
         : (it_mkProd_or_LetIn Δ s T){0 := i}).
       { eapply type_App; [exact hj|exact hP|exact hfun|exact t1]. }
-      pose proof (hwalk := cumul_app_spine_tel (Σ := Σ) Γ (List.rev Δ) s T [i] inst).
+      pose proof (hwalk := conv_app_spine_tel (Σ := Σ) Γ (List.rev Δ) s T [i] inst).
       rw List.rev_involutive in hwalk.
       destruct (hwalk _ _ _ hc hf hL1 hP1 hb) as [τ [hτ hconv]].
       specialize (ih (subst_context [i] 0 Δ) ltac:(now rw subst_context_length)).
@@ -259,7 +259,7 @@ Proof using wfΣ gc gcc positivity_stable.
       exists (τ' ++ [i]). split.
       * rw rev_app_distr /=. exact hτ''.
       * rw /app_spine rev_app_distr /= !subst_empty List.rev_involutive.
-        eapply cumul_Trans; [exact (wf_local_closed_context (typing_wf_local t1))|exact hconv|].
+        eapply conv_Trans; [exact (wf_local_closed_context (typing_wf_local t1))|exact hconv|].
         rw app_spine_subst_acc in he.
         rw /subst1 subst_annotated_lambda Nat.add_0_r.
         pose proof (hlen := make_context_subst_length _ _ _ _ hτ').
@@ -282,7 +282,7 @@ Lemma case_type_beta {Γ ci p c indices ps md id τ} :
   case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps md id indices Δ ->
   Σ ;;; Γ |- c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
   context_subst Δ (indices ++ [c]) τ ->
-  cumulSpec0 typing Σ Γ Conv (case_type Δ p indices c)
+  convSpec0 typing Σ Γ  (case_type Δ p indices c)
     (subst0 τ p.(preturn)) (tSort ps).
 Proof using wfΣ gc gcc positivity_stable.
   intros Δ hd hp hs hc hτ.
@@ -304,8 +304,8 @@ Lemma case_type_scrutinee_conv {Γ ci p c c' indices ps md id} :
   case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps md id indices Δ ->
   Σ ;;; Γ |- c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
   Σ ;;; Γ |- c' : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
-  cumulSpec0 typing Σ Γ Conv c c' (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices)) ->
-  cumulSpec0 typing Σ Γ Conv (case_type Δ p indices c)
+  convSpec0 typing Σ Γ  c c' (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices)) ->
+  convSpec0 typing Σ Γ  (case_type Δ p indices c)
     (case_type Δ p indices c') (tSort ps).
 Proof using wfΣ gc gcc positivity_stable.
   intros Δ hd hp hs hc hc' he.
@@ -319,9 +319,9 @@ Proof using wfΣ gc gcc positivity_stable.
     by (unfold Δ; rw hΔ; now constructor).
   assert (hconv : conv_subslet (Σ := Σ) Γ (c :: sind) (c' :: sind) Δ).
   { unfold Δ. rw hΔ. constructor; [exact (conv_subslet_refl hsub)| | |]; now rw hty. }
-  eapply cumul_Trans; [exact hcl|exact (case_type_beta hd hp hs hc hcs0)|].
-  eapply cumul_Trans; [exact hcl|exact (typing_subst_congr_list hw hconv hp)|].
-  apply cumul_Sym. exact (case_type_beta hd hp hs hc' hcs1).
+  eapply conv_Trans; [exact hcl|exact (case_type_beta hd hp hs hc hcs0)|].
+  eapply conv_Trans; [exact hcl|exact (typing_subst_congr_list hw hconv hp)|].
+  apply conv_Sym. exact (case_type_beta hd hp hs hc' hcs1).
 Qed.
 
 (** The result type of a case when every component is compared: the two sides
@@ -345,11 +345,11 @@ Lemma case_result_type_conv {Γ ci p p' c c' indices indices' ps ps' md id
   context_subst predctx' (indices' ++ [c']) (c' :: sind') ->
   conv_subslet2 (Σ := Σ) Γ (c :: sind) (c' :: sind') predctx Ξ ->
   Σ ;;; Γ ,,, Ξ |- p'.(preturn) : tSort ps' ->
-  cumul_ctx Σ (Γ ,,, Ξ) (Γ ,,, predctx) ->
-  cumul_ctx Σ (Γ ,,, predctx) (Γ ,,, Ξ) ->
-  cumulSpec0 typing Σ (Γ ,,, predctx) Conv p.(preturn) p'.(preturn) (tSort ps) ->
-  compare_sort Σ Conv ps' ps ->
-  cumulSpec0 typing Σ Γ Conv
+  conv_ctx Σ (Γ ,,, Ξ) (Γ ,,, predctx) ->
+  conv_ctx Σ (Γ ,,, predctx) (Γ ,,, Ξ) ->
+  convSpec0 typing Σ (Γ ,,, predctx)  p.(preturn) p'.(preturn) (tSort ps) ->
+  eq_sort Σ  ps' ps ->
+  convSpec0 typing Σ Γ
     (case_type predctx p indices c) (case_type predctx' p' indices' c')
     (tSort ps).
 Proof using wfΣ gc gcc positivity_stable.
@@ -365,22 +365,22 @@ Proof using wfΣ gc gcc positivity_stable.
   pose proof (cR := case_type_beta hd hret' hside' hc' hτ').
   assert (hret'L : Σ ;;; Γ ,,, predctx |- p'.(preturn) : tSort ps).
   { eapply type_Conv;
-      [exact (context_cumulativity_typing hcc2 hwΔ hretΞ)|
+      [exact (context_conversion_typing hcc2 hwΔ hretΞ)|
        apply type_Sort; [exact hwΔ|exact ws]|].
-    apply cumul_Sort; [exact hwΔ|exact ws'|exact ws|exact es]. }
+    apply conv_Sort; [exact hwΔ|exact ws'|exact ws|exact es]. }
   pose proof (c3a := conv_subslet_subst_conv hw hwΔ
     (conv_subslet2_left hsub) cret).
   pose proof (c3b := typing_subst_congr_list2 hw hwΔ' hcc hsub hret'L).
   cbn in c3a, c3b.
-  assert (cRps : cumulSpec0 typing Σ Γ Conv
+  assert (cRps : convSpec0 typing Σ Γ
     (case_type predctx' p' indices' c') (subst0 (c' :: sind') (preturn p'))
     (tSort ps)).
-  { eapply cumul_Cumul; [exact cR|apply type_Sort; [exact hw|exact ws]|].
-    apply cumul_Sort; [exact hw|exact ws'|exact ws|exact es]. }
-  eapply cumul_Trans; [exact hcl|exact cL|].
-  eapply cumul_Trans; [exact hcl|exact c3a|].
-  eapply cumul_Trans; [exact hcl|exact c3b|].
-  now apply cumul_Sym.
+  { eapply conv_Conv; [exact cR|apply type_Sort; [exact hw|exact ws]|].
+    apply conv_Sort; [exact hw|exact ws'|exact ws|exact es]. }
+  eapply conv_Trans; [exact hcl|exact cL|].
+  eapply conv_Trans; [exact hcl|exact c3a|].
+  eapply conv_Trans; [exact hcl|exact c3b|].
+  now apply conv_Sym.
 Qed.
 
 (** The right case typed at the LEFT result type: the endpoint premise of the
@@ -405,10 +405,10 @@ Lemma case_conv_boundary {Γ ci p p' c c' brs' indices indices' ps ps' md id
   context_subst predctx' (indices' ++ [c']) (c' :: sind') ->
   conv_subslet2 (Σ := Σ) Γ (c :: sind) (c' :: sind') predctx Ξ ->
   Σ ;;; Γ ,,, Ξ |- p'.(preturn) : tSort ps' ->
-  cumul_ctx Σ (Γ ,,, Ξ) (Γ ,,, predctx) ->
-  cumul_ctx Σ (Γ ,,, predctx) (Γ ,,, Ξ) ->
-  cumulSpec0 typing Σ (Γ ,,, predctx) Conv p.(preturn) p'.(preturn) (tSort ps) ->
-  compare_sort Σ Conv ps' ps ->
+  conv_ctx Σ (Γ ,,, Ξ) (Γ ,,, predctx) ->
+  conv_ctx Σ (Γ ,,, predctx) (Γ ,,, Ξ) ->
+  convSpec0 typing Σ (Γ ,,, predctx)  p.(preturn) p'.(preturn) (tSort ps) ->
+  eq_sort Σ  ps' ps ->
   Σ ;;; Γ |- tCase ci p' c' brs' : case_type predctx p indices c.
 Proof using wfΣ gc gcc positivity_stable.
   intros predctx predctx' hd hret hside hc hret' hside' hbr' hc'
@@ -420,11 +420,11 @@ Proof using wfΣ gc gcc positivity_stable.
     hτ hτ' hsub hretΞ hcc hcc2 cret es).
   eapply type_Conv;
     [exact ht'|exact (case_type_sorting hd hret hside hc)|].
-  now apply cumul_Sym.
+  now apply conv_Sym.
 Qed.
 
 (** The case congruence from the comparisons of its components.  Every premise
-    of [cumul_Case] is either one of those comparisons, data of one of the two
+    of [conv_Case] is either one of those comparisons, data of one of the two
     sides, or the conversion boundary above. *)
 Lemma case_comparison_step {Γ ci p p' c c' brs brs' indices indices'
     ps ps' md id sind sind' typs Ξ} :
@@ -443,28 +443,28 @@ Lemma case_comparison_step {Γ ci p p' c c' brs brs' indices indices'
   case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p' ps' md id
     (case_motive predctx' p') brs' ->
   Σ ;;; Γ |- c' : tInd ci.(ci_ind) p'.(puinst) (p'.(pparams) ++ indices') ->
-  compare_sort Σ Conv ps ps' ->
-  cumul_predicate (fun Γ0 t u A => cumulSpec0 typing Σ Γ0 Conv t u A)
-    (compare_universe Σ Conv) Γ p p'
+  eq_sort Σ  ps ps' ->
+  conv_predicate (fun Γ0 t u A => convSpec0 typing Σ Γ0  t u A)
+    (eq_universe Σ ) Γ p p'
     (List.rev (ind_telescope md id p.(puinst))) ps ->
-  cumulSpec0 typing Σ Γ Conv c c'
+  convSpec0 typing Σ Γ  c c'
     (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices)) ->
-  cumul_branches (fun Γ0 t u A => cumulSpec0 typing Σ Γ0 Conv t u A)
+  conv_branches (fun Γ0 t u A => convSpec0 typing Σ Γ0  t u A)
     Γ p brs brs' typs ->
   context_subst predctx (indices ++ [c]) (c :: sind) ->
   context_subst predctx' (indices' ++ [c']) (c' :: sind') ->
   conv_subslet2 (Σ := Σ) Γ (c :: sind) (c' :: sind') predctx Ξ ->
   Σ ;;; Γ ,,, Ξ |- p'.(preturn) : tSort ps' ->
-  cumul_ctx Σ (Γ ,,, Ξ) (Γ ,,, predctx) ->
-  cumul_ctx Σ (Γ ,,, predctx) (Γ ,,, Ξ) ->
-  cumulSpec0 typing Σ (Γ ,,, predctx) Conv p.(preturn) p'.(preturn) (tSort ps) ->
-  compare_sort Σ Conv ps' ps ->
-  cumulSpec0 typing Σ Γ Conv (tCase ci p c brs) (tCase ci p' c' brs')
+  conv_ctx Σ (Γ ,,, Ξ) (Γ ,,, predctx) ->
+  conv_ctx Σ (Γ ,,, predctx) (Γ ,,, Ξ) ->
+  convSpec0 typing Σ (Γ ,,, predctx)  p.(preturn) p'.(preturn) (tSort ps) ->
+  eq_sort Σ  ps' ps ->
+  convSpec0 typing Σ Γ  (tCase ci p c brs) (tCase ci p' c' brs')
     (case_type predctx p indices c).
 Proof using wfΣ gc gcc positivity_stable.
   intros predctx predctx' hd hret hside hbr hc hret' hside' hbr' hc'
     esort cpred cscrut cbrs hτ hτ' hsub hretΞ hcc hcc2 cret es.
-  eapply cumul_Case;
+  eapply conv_Case;
     [exact hd|exact esort|exact hret|exact hside|exact hbr|
      exact (case_type_sorting hd hret hside hc)|
      exact hret'|exact hside'|exact hbr'|exact cpred|exact cscrut|exact cbrs|].

@@ -111,7 +111,7 @@ Context {cf : checker_flags} univs retro kn (md : mutual_inductive_body) rest
  (supported : supported_decl kn md) (plain : plain_positivity kn md).
 Let Σ := (mk_global_env univs ((kn,InductiveDecl (arities_decl md))::rest) retro,md.(ind_universes)).
 Context n body (single : md.(ind_bodies) = [body]) (bound : n <= context_assumptions md.(ind_params))
- (certificates : All (fun cd => staged_uniform_source (cumulSpec0 typing) Σ (mkInd kn 0)
+ (certificates : All (fun cd => staged_uniform_source (convSpec0 typing) Σ (mkInd kn 0)
    (abstract_ind_instance md) n (firstn n (to_extended_list (smash_context [] md.(ind_params))))
    (smash_context [] md.(ind_params)) (nested_constructor_source kn md body cd)) body.(ind_ctors))
  (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ}.

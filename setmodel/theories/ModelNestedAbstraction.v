@@ -19,7 +19,7 @@ Section Interpretation.
 Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ}
  (g : genv)
- (conversion_sound : forall Γ pb t u A, cumulSpec0 typing Σ Γ pb t u A -> Pcm Σ g Γ pb t u A)
+ (conversion_sound : forall Γ  t u A, convSpec0 typing Σ Γ  t u A -> Pcm Σ g Γ  t u A)
  (owner marker : inductive) (u : Instance.t) (nrec : nat)
  (fresh : fresh_global marker.(inductive_mind) Σ.1.(declarations)).
 Lemma nested_ctx_arguments_typed Γ args Δ : ctx_inst (typing Σ) Γ args Δ ->
@@ -85,7 +85,7 @@ Proof.
    + split; [exact hE|split; [exact ha|exact ttS]].
    + apply nested_marker_under_binders_interpretation. intro i. reflexivity.
  - pose proof (nested_head_reduction_comparison wfΣ hInj hHeads hNorm Γ t reduct reduces T typed) as comparison.
-   pose proof (cumul_typing wfΣ _ _ _ _ _ comparison).2 as typed_reduct.
+   pose proof (conv_typing wfΣ _  _ _ _ comparison).2 as typed_reduct.
    destruct (nested_abstraction_interpretation _ _ _ _ abstraction T typed_reduct) as [same].
    exact (trans (nested_head_reduction_interpretation (Σ:=Σ) wfΣ hInj hHeads g conversion_sound
      Γ t reduct T reduces typed v E hv hE) (same v E hv hE)).

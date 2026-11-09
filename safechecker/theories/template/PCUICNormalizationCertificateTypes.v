@@ -115,7 +115,7 @@ Proof.
       + exact canonicalProduct.
       + apply TypingCertificates.dn_red_refl.
       + apply TypingCertificates.dn_whnf_prod.
-      + apply cumul_Refl. exact canonicalProduct.
+      + apply conv_Refl. exact canonicalProduct.
     - eapply TypingCertificates.dn_type_prod.
       + exact canonicalProduct.
       + apply normal_sort_eqb_refl.

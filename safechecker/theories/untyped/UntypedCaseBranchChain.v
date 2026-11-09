@@ -55,7 +55,7 @@ Lemma case_branch_type_params_chain (w : wf Σ) {Γ} {ci : case_info}
     (hwfbL : wf_local Σ (Γ ,,, case_branch_context ci.(ci_ind) md p
       (forget_types br.(bcontext)) cd))
     (* the right branch's context, so that its type can be read in the left *)
-    (ccb : cumul_ctx Σ
+    (ccb : conv_ctx Σ
       (Γ ,,, case_branch_context ci.(ci_ind) md p
         (forget_types br.(bcontext)) cd)
       (Γ ,,, case_branch_context ci.(ci_ind) md p'
@@ -118,7 +118,7 @@ Proof.
     pose proof (All2_length alphaL) as lengths.
     rw cstr_branch_context_length in lengths. exact lengths. }
   (* the right branch type, read in the LEFT branch's context *)
-  pose proof (hsortedR' := context_cumulativity_typing (wfΣ := w) ccb hwfbL
+  pose proof (hsortedR' := context_conversion_typing (wfΣ := w) ccb hwfbL
     hsortedR).
   (* each side's walk, read back off its sorting *)
   rw case_branch_type_snd in hsortedL, hsortedR'.
@@ -177,14 +177,14 @@ Proof.
   assert (hmid : typing Σ (Γ ,,, brctxL
       ,,, case_branch_spine_tel ci.(ci_ind) md id p cd)
     (lift n #|predctxL| p'.(preturn)) (tSort p'.(psort))).
-  { exact (context_cumulativity_typing (wfΣ := w) (conv_ctx_cumul_ctx ccp)
+  { exact (context_conversion_typing (wfΣ := w) (ccp)
       (typing_wf_local hliftL) hliftR). }
-  assert (csubst2 : cumulSpec0 typing Σ (Γ ,,, brctxL) Conv
+  assert (csubst2 : convSpec0 typing Σ (Γ ,,, brctxL)
     (subst0 τL (lift n #|predctxL| p'.(preturn)))
     (subst0 τR (lift n #|predctxL| p'.(preturn))) (tSort p'.(psort))).
   { exact (typing_subst_congr_list2 (wfΣ := w) hwfbL
       (typing_wf_local hliftR)
-      (conv_ctx_cumul_ctx (conv_ctx_sym (typing_wf_local hliftL)
+      ((conv_ctx_sym (typing_wf_local hliftL)
         (typing_wf_local hliftR) ccp))
       hrel hmid). }
   (* the two heads, in the shape beta reads them *)
@@ -205,7 +205,7 @@ Proof.
   eapply PCUICConversionChain.chain_cons; [exact (_; cbetaL)|].
   eapply PCUICConversionChain.chain_trans; [exact csubst1|].
   eapply PCUICConversionChain.chain_cons; [exact (_; csubst2)|].
-  eapply PCUICConversionChain.chain_cons; [exact (_; cumul_Sym _ _ _ _ _ _ _ cbetaR)|].
+  eapply PCUICConversionChain.chain_cons; [exact (_; conv_Sym _ _ _  _ _ _ cbetaR)|].
   apply PCUICConversionChain.chain_nil.
 Qed.
 

@@ -142,7 +142,7 @@ Proof.
   induction ch as [A|A X B [r st] ch IH|A s0 s1 B h w l ch IH|A s0 s1 B h w l ch IH];
     intros s hA.
   - exists s. exact hA.
-  - exact (IH r (cumul_typing wfΣ _ _ _ _ _ st).2).
+  - exact (IH r (conv_typing wfΣ _  _ _ _ st).2).
   - exact (IH s1 (type_Up _ _ _ _ _ h w l)).
   - exact (IH s0 h).
 Qed.
@@ -202,8 +202,8 @@ Proof.
     subst G.
   - apply chain_nil.
   - eapply chain_cons; [|exact IH]. exists r.
-    exact (substitution_cumulSpec0 (s := s) hs
-      (typing_wf_local (cumul_typing wfΣ _ _ _ _ _ st).1) st).
+    exact (substitution_convSpec0 (s := s) hs
+      (typing_wf_local (conv_typing wfΣ _  _ _ _ st).1) st).
   - pose proof (substitution_prop hs
       (substitution_wf_local hs (typing_wf_local h)) h) as h'. cbn in h'.
     pose proof IH as IH'. cbn in IH'. exact (chain_raise h' w l IH').
@@ -280,7 +280,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
 Context (hNorm : DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ).
 
 Lemma chain_sorts {Γ a b} : wf_local Σ Γ -> wf_sort Σ a ->
-  Chain Σ Γ (tSort a) (tSort b) -> compare_sort Σ Conv a b.
+  Chain Σ Γ (tSort a) (tSort b) -> eq_sort Σ  a b.
 Proof.
   intros wΓ wa ch.
   pose proof (chain_lagree wfΣ hNorm hInj (type_Sort Σ Γ a wΓ wa)

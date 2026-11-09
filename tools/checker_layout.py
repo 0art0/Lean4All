@@ -28,7 +28,19 @@ def checker_flags(root, prefix=None):
 def project_flags(root, project, namespace):
     if project == "safechecker":
         return checker_flags(root)
+    if namespace in ("Template", "TemplatePCUIC"):
+        template = template_dir(root)
+        if namespace == "TemplatePCUIC":
+            physical = template / "translation" if template.name == "template" else Path(root) / "template-pcuic" / "theories"
+        else:
+            physical = template / "theories"
+        return ["-R", str(physical), "MetaRocq." + namespace]
     return ["-R", str(Path(root) / project / "theories"), "MetaRocq." + namespace]
+
+
+def template_dir(root):
+    combined = Path(root) / "template"
+    return combined if combined.is_dir() else Path(root) / "template-rocq"
 
 
 def checker_source(root, module):

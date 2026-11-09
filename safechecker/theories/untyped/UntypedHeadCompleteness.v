@@ -87,7 +87,7 @@ Record head_input := {
     descends with, and relate the forms through this one. *)
  hi_t0 : term;
  hi_cert0 : C.deep_normal Σ hi_Γ hi_t0 hi_n hi_A hi_nA hi_s;
- hi_red : cumulSpec0 typing Σ hi_Γ Conv hi_t0 hi_t hi_A;
+ hi_red : convSpec0 typing Σ hi_Γ  hi_t0 hi_t hi_A;
  hi_whnf : C.whnf Σ hi_Γ hi_t;
  hi_whnf' : C.whnf Σ hi_Γ hi_u;
  hi_ih : forall child, task_size child < nf_core_size hi_n -> @task_progress cf gc pc pst Σ declarations child;
@@ -99,7 +99,7 @@ Record head_input := {
 
 Definition head_answer (i : head_input) (tree : Untyped.action bool) : Prop :=
  exists answer, exec tree (Some answer) /\
-   (∥ cumulSpec0 typing Σ i.(hi_Γ) Conv i.(hi_t) i.(hi_u) i.(hi_A) ∥ -> answer = true).
+   (∥ convSpec0 typing Σ i.(hi_Γ)  i.(hi_t) i.(hi_u) i.(hi_A) ∥ -> answer = true).
 
 (** The head pairs [head_step] answers [false] without comparing. *)
 Definition head_mismatch (x y : Ast.term) : bool :=
@@ -122,7 +122,7 @@ Record untyped_head_case_obligations := {
  (* The left operand's type reduces to an applied eta record: the operands
     are compared through their projections. *)
  case_record : forall i ind inst args mdecl idecl rmd rid count npars instance,
-   cumulSpec0 typing Σ i.(hi_Γ) Conv i.(hi_A) (tInd ind inst args) (tSort i.(hi_s)) ->
+   convSpec0 typing Σ i.(hi_Γ)  i.(hi_A) (tInd ind inst args) (tSort i.(hi_s)) ->
    typing Σ i.(hi_Γ) (tInd ind inst args) (tSort i.(hi_s)) ->
    declared_inductive Σ ind mdecl idecl -> eta_record idecl = true ->
    trans_minductive_body ind.(inductive_mind) mdecl = Some rmd ->
@@ -134,7 +134,7 @@ Record untyped_head_case_obligations := {
     compared as neutrals. *)
  case_neutral : forall i H,
    head_plain (trans i.(hi_t)) (trans i.(hi_u)) = true ->
-   cumulSpec0 typing Σ i.(hi_Γ) Conv i.(hi_A) H (tSort i.(hi_s)) ->
+   convSpec0 typing Σ i.(hi_Γ)  i.(hi_A) H (tSort i.(hi_s)) ->
    typing Σ i.(hi_Γ) H (tSort i.(hi_s)) -> C.whnf Σ i.(hi_Γ) H ->
    (forall na sA sB A B, H <> tProd na sA sB A B) ->
    (forall ind inst args mdecl idecl, PCUICChainCollapse.lift_core H = tInd ind inst args ->
@@ -180,9 +180,9 @@ Proof.
  pose proof (k := PCUICChainCollapse.chain_core_collapse wfΣ hNorm hInj hrI
    ltac:(apply C.dn_whnf_ind) ltac:(apply C.dn_whnf_sort) eq_refl eq_refl eq_refl
    (typing_unique wfΣ _ _ _ _ hI hr)).
- destruct (type_ctor_inj_ind_left hInj Γ Conv _ _ _ _ _ _ _
+ destruct (type_ctor_inj_ind_left hInj Γ  _ _ _ _ _ _ _
    ltac:(apply C.dn_whnf_ind) ltac:(apply C.dn_whnf_sort) hrI
-   (cumul_typing wfΣ _ _ _ _ _ k).2 k) as (? & ? & ? & ? & [absurd _]).
+   (conv_typing wfΣ _  _ _ _ k).2 k) as (? & ? & ? & ? & [absurd _]).
  discriminate absurd.
 Qed.
 
@@ -231,7 +231,7 @@ Qed.
     left type, and for two products related as types by a chain. *)
 Definition head_answer_full (i : head_input) (tree : Untyped.action bool) : Prop :=
  exists answer, exec tree (Some answer) /\
-   ((∥ cumulSpec0 typing Σ i.(hi_Γ) Conv i.(hi_t) i.(hi_u) i.(hi_A) ∥ +
+   ((∥ convSpec0 typing Σ i.(hi_Γ)  i.(hi_t) i.(hi_u) i.(hi_A) ∥ +
      (is_prod i.(hi_t) = true × is_prod i.(hi_u) = true ×
       ∥ PCUICConversionChain.Chain Σ i.(hi_Γ) i.(hi_t) i.(hi_u) ∥)) -> answer = true).
 
@@ -259,7 +259,7 @@ Proof.
  pose proof (prodL := type_Prod _ _ _ _ _ _ _ domain codomain).
  pose proof (prodR := type_Prod _ _ _ _ _ _ _ domain' codomain').
  (* Related products are chained. *)
- assert (chained : (∥ cumulSpec0 typing Σ Γ Conv (tProd na sa sb C D) (tProd nb sa' sb' C' D') A0 ∥ +
+ assert (chained : (∥ convSpec0 typing Σ Γ  (tProd na sa sb C D) (tProd nb sa' sb' C' D') A0 ∥ +
      (is_prod (tProd na sa sb C D) = true × is_prod (tProd nb sa' sb' C' D') = true ×
       ∥ PCUICConversionChain.Chain Σ Γ (tProd na sa sb C D) (tProd nb sa' sb' C' D') ∥)) ->
    ∥ PCUICConversionChain.Chain Σ Γ (tProd na sa sb C D) (tProd nb sa' sb' C' D') ∥).
@@ -284,7 +284,7 @@ Proof.
  match type of certT2 with C.certified_derivation _ (C.nj_type _ _ ?nC _) =>
    destruct (joint_comparison_induction wfΣ hNorm hInj hComparison (S (nf_size nC))) as [typesBelow _];
    pose proof (sizeC := normal_form_eqb_size _ _ _ (typesBelow nC ltac:(lia) _ _ _ _ _ _ _ _
-     (normal_ctx_bridge_refl (typing_wf_local typedC)) certT2 certC' (cumul_Refl _ _ _ _ _ _ typedC))) end.
+     (normal_ctx_bridge_refl (typing_wf_local typedC)) certT2 certC' (conv_Refl _ _ _  _ _ typedC))) end.
  match type of ih with forall child, task_size child < ?bound -> _ =>
    assert (smallerC : task_size (utask_values Γ C C' (tSort sa) (tSort sa') (Sort.super sa) (Sort.super sa') _ _ certC) < bound) end.
  { cbn [task_size PCUICNestedPositivityNormalization.nf_core_size] in *. lia. }
@@ -309,7 +309,7 @@ Proof.
  match type of certT3 with C.certified_derivation _ (C.nj_type _ _ ?nD _) =>
    destruct (joint_comparison_induction wfΣ hNorm hInj hComparison (S (nf_size nD))) as [typesBelowD _];
    pose proof (sizeD := normal_form_eqb_size _ _ _ (typesBelowD nD ltac:(lia) _ _ _ _ _ _ _ _
-     (normal_ctx_bridge_refl (typing_wf_local codomain)) certT3 certD' (cumul_Refl _ _ _ _ _ _ codomain))) end.
+     (normal_ctx_bridge_refl (typing_wf_local codomain)) certT3 certD' (conv_Refl _ _ _  _ _ codomain))) end.
  match type of ih with forall child, task_size child < ?bound -> _ =>
    assert (smallerD : task_size (utask_values (Γ ,, vass na sa C) D D' (tSort sb) (tSort sb') (Sort.super sb) (Sort.super sb') _ _ certD) < bound) end.
  { cbn [task_size PCUICNestedPositivityNormalization.nf_core_size] in *. lia. }
@@ -331,7 +331,7 @@ Proof.
  apply template_trans_sort_inv in et, eu. rewrite (core_not_up _ nu) in et. rewrite (core_not_up _ nu') in eu. subst t u.
  eexists. split; [constructor|]. intros [converted]. cbn. f_equal.
  apply normal_sort_eqb_spec.
- refine (type_ctor_inj_sort hInj Γ Conv a b _ _ _ (C.dn_whnf_sort _ _ _) (C.dn_whnf_sort _ _ _)
+ refine (type_ctor_inj_sort hInj Γ  a b _ _ _ (C.dn_whnf_sort _ _ _) (C.dn_whnf_sort _ _ _)
    (type_Sort _ _ _ (typing_wf_local left) (typing_sort_wf wfΣ left))
    (type_Sort _ _ _ (typing_wf_local right) (typing_sort_wf wfΣ right)) _).
  exact (conversion_retype wfΣ converted (type_Sort _ _ _ (typing_wf_local left) (typing_sort_wf wfΣ left))).
@@ -355,7 +355,7 @@ Lemma eta_complete_at i na sa sb C D sp na0 sa0 C0
  exists answer,
    exec (Untyped.conv (trans_local (i.(hi_Γ) ,, vass na0 sa0 C0))
      (trans (eta_body na sa sb C D i.(hi_t))) (trans (eta_body na sa sb C D i.(hi_u)))) (Some answer) /\
-   (∥ cumulSpec0 typing Σ i.(hi_Γ) Conv i.(hi_t) i.(hi_u) i.(hi_A) ∥ -> answer = true).
+   (∥ convSpec0 typing Σ i.(hi_Γ)  i.(hi_t) i.(hi_u) i.(hi_A) ∥ -> answer = true).
 Proof.
  destruct i as [Γ t u A A2 s s' n n' AT AU nA nA' certT certU t0 cert0 red stop stop' ih left right sorted sorted' comparable sprop nu nu'];
    cbn [hi_Γ hi_t hi_u hi_A] in *.
@@ -363,8 +363,8 @@ Proof.
  (* The children are typed at the codomain. *)
  pose proof (etaL := eta_body_conversion wfΣ hInj hNorm Γ na sa sb C D sp t product leftP).
  pose proof (etaR := eta_body_conversion wfΣ hInj hNorm Γ na sa sb C D sp u product rightP).
- destruct (cumul_typing wfΣ _ _ _ _ _ etaL) as [appL bodyL].
- destruct (cumul_typing wfΣ _ _ _ _ _ etaR) as [appR bodyR].
+ destruct (conv_typing wfΣ _  _ _ _ etaL) as [appL bodyL].
+ destruct (conv_typing wfΣ _  _ _ _ etaR) as [appR bodyR].
  pose proof (wfΔ := typing_wf_local bodyL).
  pose proof (mv0 := normal_ctx_move_vass_chain wfΣ (normal_ctx_move_refl (typing_wf_local left)) wf0 wfΔ
    (PCUICConversionChain.chain_sym ch0)).
@@ -419,8 +419,8 @@ Proof.
  destruct (eta_fun_conversion_inverse (sq wfΣ) (sq product) (sq leftP) (sq rightP)
    (sq (conversion_retype wfΣ converted leftP))) as [apps].
  pose proof (closed := wf_local_closed_context (wfΣ := wfΣ) wfΔ).
- apply (conversion_join wfΣ (A := D)). apply (normal_ctx_move_cumul wfΣ mv0). eapply cumul_Trans; [exact closed|exact (cumul_Sym _ _ _ _ _ _ _ etaL)|].
- eapply cumul_Trans; [exact closed|exact apps|exact etaR].
+ apply (conversion_join wfΣ (A := D)). apply (normal_ctx_move_conv wfΣ mv0). eapply conv_Trans; [exact closed|exact (conv_Sym _ _ _  _ _ _ etaL)|].
+ eapply conv_Trans; [exact closed|exact apps|exact etaR].
 Qed.
 
 Lemma eta_complete i na sa sb C D sp
@@ -430,7 +430,7 @@ Lemma eta_complete i na sa sb C D sp
  exists answer,
    exec (Untyped.conv (trans_local (i.(hi_Γ) ,, vass na sa C))
      (trans (eta_body na sa sb C D i.(hi_t))) (trans (eta_body na sa sb C D i.(hi_u)))) (Some answer) /\
-   (∥ cumulSpec0 typing Σ i.(hi_Γ) Conv i.(hi_t) i.(hi_u) i.(hi_A) ∥ -> answer = true).
+   (∥ convSpec0 typing Σ i.(hi_Γ)  i.(hi_t) i.(hi_u) i.(hi_A) ∥ -> answer = true).
 Proof.
  destruct (inversion_tProd product) as [_ codomain].
  exact (eta_complete_at i na sa sb C D sp na sa C (typing_wf_local codomain)
@@ -615,8 +615,8 @@ Proof.
  assert (eC : PCUICChainCollapse.lift_core Hc = Hc)
    by (destruct Hc; cbn in *; first [reflexivity|contradiction]).
  cbn [PCUICChainCollapse.lift_core] in c. rewrite eC in c.
- destruct (PCUICNormalInjectivity.type_ctor_inj_ind_left hInj _ Conv _ _ _ _ _ _ _ wI w hI h
-   (cumul_Sym _ _ _ _ _ _ _ c)) as (inst' & args' & _ & _ & eInd & _).
+ destruct (PCUICNormalInjectivity.type_ctor_inj_ind_left hInj _  _ _ _ _ _ _ _ wI w hI h
+   (conv_Sym _ _ _  _ _ _ c)) as (inst' & args' & _ & _ & eInd & _).
  exists inst', args'. exact eInd.
 Qed.
 
@@ -633,7 +633,7 @@ Proof.
    as [t1 [X [[[_ typedX] raisedX] inferG]]].
  destruct (annotated_typing_boundary (wfΣ := wfΣ) typedX) as [sX sortedX].
  destruct (type_head_total wfΣ hInj hHeads hNorm hComparison translated Γ X sX sortedX) as [H [[convXH whnfH] whnfG]].
- destruct (cumul_typing wfΣ _ _ _ _ _ convXH) as [_ sortedH].
+ destruct (conv_typing wfΣ _  _ _ _ convXH) as [_ sortedH].
  (* The inferred head, without its lift, raises into the left type. *)
  set (Hc := PCUICChainCollapse.lift_core H).
  destruct (lift_core_whnf Γ H whnfH) as [whnfHc nuHc].
@@ -644,7 +644,7 @@ Proof.
  pose proof (raisedHc := PCUICArityRaise.raise_chain_left Σ
    (PCUICConversionChain.chain_sym (PCUICRaiseJoin.lift_core_chain sortedH))
    (PCUICArityRaise.raise_chain_left Σ
-     (PCUICConversionChain.chain_cons (sX; cumul_Sym _ _ _ _ _ _ _ convXH) (PCUICConversionChain.chain_nil _ _ _))
+     (PCUICConversionChain.chain_cons (sX; conv_Sym _ _ _  _ _ _ convXH) (PCUICConversionChain.chain_nil _ _ _))
      raisedX)).
  fold Hc in raisedHc.
  (* The runtime probe. *)
@@ -701,7 +701,7 @@ Proof.
  clear probe.
  (* The left type's own head, for the neutral comparison. *)
  destruct (type_head_total wfΣ hInj hHeads hNorm hComparison translated Γ A s sorted) as [H' [[convAH' whnfH'] _]].
- destruct (cumul_typing wfΣ _ _ _ _ _ convAH') as [_ sortedH'].
+ destruct (conv_typing wfΣ _  _ _ _ convAH') as [_ sortedH'].
  pose proof (chAH' := PCUICConversionChain.chain_cons (s; convAH') (PCUICConversionChain.chain_nil _ _ _)).
  assert (notProdH' : forall na sA sB A B, H' <> tProd na sA sB A B).
  { intros na0 sA0 sB0 A0 B0 e. subst H'.
@@ -757,13 +757,13 @@ Proof.
    set (i' := {| hi_Γ := Γ; hi_t := t; hi_u := u; hi_A := tInd ind inst args; hi_A2 := i.(hi_A2);
      hi_s := sHc; hi_s' := i.(hi_s'); hi_n := nK; hi_n' := i.(hi_n'); hi_A' := AK; hi_A'' := i.(hi_A'');
      hi_nA := nAK; hi_nA' := i.(hi_nA'); hi_certT := certTK; hi_certU := i.(hi_certU);
-     hi_t0 := t; hi_cert0 := certK; hi_red := cumul_Refl _ _ _ _ _ _ leftK;
+     hi_t0 := t; hi_cert0 := certK; hi_red := conv_Refl _ _ _  _ _ leftK;
      hi_whnf := i.(hi_whnf); hi_whnf' := i.(hi_whnf');
      hi_ih := fun child lt => i.(hi_ih) child ltac:(rewrite sizeK; exact lt);
      hi_left := leftK; hi_right := right; hi_sorted := sortedHc; hi_sorted' := i.(hi_sorted');
      hi_comparable := compK; hi_sprop := spropK; hi_nu := i.(hi_nu); hi_nu' := i.(hi_nu') |}).
    destruct (ho.(case_record) i' ind inst args mdecl idecl rmd rid _ _ _
-     (cumul_Refl _ _ _ _ _ _ sortedHc) sortedHc declared heta block one)
+     (conv_Refl _ _ _  _ _ sortedHc) sortedHc declared heta block one)
      as [answer [projG complete]].
    exists answer. split.
    + eapply probe'; [|exact projG]. unfold Untyped.record_projections_of. rewrite dec, found, eta. reflexivity.
@@ -780,17 +780,17 @@ Qed.
 
 Lemma mismatch_complete i x y (et : trans i.(hi_t) = x) (eu : trans i.(hi_u) = y)
  (mismatch : head_mismatch x y = true) :
- ∥ cumulSpec0 typing Σ i.(hi_Γ) Conv i.(hi_t) i.(hi_u) i.(hi_A) ∥ -> False.
+ ∥ convSpec0 typing Σ i.(hi_Γ)  i.(hi_t) i.(hi_u) i.(hi_A) ∥ -> False.
 Proof.
  destruct i as [Γ t u A A2 s s' n n' AT AU nA nA' certT certU t0 cert0 red stop stop' ih left right sorted sorted' comparable sprop nu nu'];
    cbn [hi_Γ hi_t hi_u hi_A] in *. intros [converted]. subst x y.
  (* The right operand's certificate agrees with the left one's. *)
  pose proof (happ := joint_steps_certified_neutral_app wfΣ hNorm hInj hComparison).
  pose proof (closed := wf_local_closed_context (wfΣ := wfΣ) (typing_wf_local left)).
- destruct (cumul_typing wfΣ _ _ _ _ _ converted) as [_ rightA].
+ destruct (conv_typing wfΣ _  _ _ _ converted) as [_ rightA].
  destruct (fresh_whnf_at Γ u A s stop' rightA sorted sprop) as [n2 [nA2 [A3 [certG certU2]]]].
- pose proof (agree := comparison_complete_observe wfΣ hNorm hInj happ (cumul_Refl _ _ _ _ _ _ sorted)
-   (cumul_Trans _ _ _ _ _ _ _ _ closed red converted) cert0 certG).
+ pose proof (agree := comparison_complete_observe wfΣ hNorm hInj happ (conv_Refl _ _ _  _ _ sorted)
+   (conv_Trans _ _ _  _ _ _ _ closed red converted) cert0 certG).
  destruct (whnf_form_shape _ certT _ _ _ _ _ _ eq_refl) as [sortT prodT].
  destruct (whnf_form_shape _ certU2 _ _ _ _ _ _ eq_refl) as [sortU prodU].
  destruct (forms_agree_shape _ _ agree) as [eqS eqP].

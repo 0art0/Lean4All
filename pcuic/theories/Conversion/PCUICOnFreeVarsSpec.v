@@ -94,7 +94,7 @@ Proof.
     exfalso. lia.
 Qed.
 
-(** ** the projection list of [cumul_η_record] *)
+(** ** the projection list of [conv_η_record] *)
 
 (** ** [it_mkLambda_or_LetIn] *)
 
@@ -134,7 +134,7 @@ Proof.
 Qed.
 
 (** [on_free_vars_fix_context] asks for [test_def], i.e. also for the openness
-    of the bodies -- which, in [cumulSpec0_is_open_gen]'s [cumul_Fix] case, is
+    of the bodies -- which, in [convSpec0_is_open_gen]'s [conv_Fix] case, is
     what one is trying to establish (the bodies are typed in
     [Γ ,,, fix_context mfix]).  Since [fix_context] does not look at [dbody],
     the circularity is broken by replaying the lemma on a mfixpoint whose
@@ -322,10 +322,10 @@ Proof.
 Qed.
 
 (** Prove openness generically in the typing relation, assuming openness of
-   typed terms, contexts, and declaration data. [cumulSpec0_is_open] below
+   typed terms, contexts, and declaration data. [convSpec0_is_open] below
    instantiates these premises with the typing lemmas. *)
 
-Lemma cumulSpec0_is_open_gen {cf : checker_flags} {gc : GuardChecker}
+Lemma convSpec0_is_open_gen {cf : checker_flags} {gc : GuardChecker}
   (typing : forall (Σ : global_env_ext) (Γ : context), term -> term -> Type)
   (Σ : global_env_ext)
   (Hty : forall Δ v B, is_closed_context Δ -> typing Σ Δ v B ->
@@ -353,53 +353,53 @@ Lemma cumulSpec0_is_open_gen {cf : checker_flags} {gc : GuardChecker}
   (Hcstrbctx : forall ind i mdecl idecl cdecl,
                  declared_constructor Σ (ind, i) mdecl idecl cdecl ->
                  closedn_ctx (ind_npars mdecl) (cstr_branch_context ind mdecl cdecl))
-  Γ pb t u A :
-  @cumulSpec0 cf gc typing Σ Γ pb t u A ->
+  Γ  t u A :
+  @convSpec0 cf gc typing Σ Γ  t u A ->
   is_closed_context Γ ->
   is_open_term Γ t × is_open_term Γ u × is_open_term Γ A.
 Proof.
-  revert Γ pb t u A.
-  apply (cumulSpec0_ind_all typing Σ
-    (fun Γ pb t u A => is_closed_context Γ ->
+  revert Γ  t u A.
+  apply (convSpec0_ind_all typing Σ
+    (fun Γ  t u A => is_closed_context Γ ->
        is_open_term Γ t × is_open_term Γ u × is_open_term Γ A)).
 
-  (* --- 1. cumul_Trans ------------------------------------------ proved -- *)
-  - intros Γ pb t u v A _ _ ih1 _ ih2 hΓ.
+  (* --- 1. conv_Trans ------------------------------------------ proved -- *)
+  - intros Γ  t u v A _ _ ih1 _ ih2 hΓ.
     destruct (ih1 hΓ) as [ht [_ hA]]. destruct (ih2 hΓ) as [_ [hv _]].
     repeat split => //.
 
-  (* --- 2. cumul_Sym -------------------------------------------- proved -- *)
-  - intros Γ pb t u A _ ih hΓ.
+  (* --- 2. conv_Sym -------------------------------------------- proved -- *)
+  - intros Γ  t u A _ ih hΓ.
     destruct (ih hΓ) as [ht [hu hA]]. repeat split => //.
 
-  (* --- 3. cumul_Refl ------------------------------------------- proved -- *)
-  - intros Γ pb t A hty hΓ.
+  (* --- 3. conv_Refl ------------------------------------------- proved -- *)
+  - intros Γ  t A hty hΓ.
     destruct (Hty _ _ _ hΓ hty) as [ht hA]. repeat split => //.
 
-  (* --- 4. cumul_Cumul ------------------------------------------ proved -- *)
-  - intros Γ pb t u A B s _ ih1 _ _ ih2 hΓ.
+  (* --- 4. conv_Conv ------------------------------------------ proved -- *)
+  - intros Γ  t u A B s _ ih1 _ _ ih2 hΓ.
     destruct (ih1 hΓ) as [ht [hu _]]. destruct (ih2 hΓ) as [_ [hB _]].
     repeat split => //.
 
-  (* --- 5. cumul_Ind -------------------------------------------- proved -- *)
+  (* --- 5. conv_Ind -------------------------------------------- proved -- *)
   (* Both sides are SATURATED nodes, so what has to be open is their arguments,
-     which the [cumul_ctx_inst] premise relates pairwise; the node's type is a
+     which the [conv_ctx_inst] premise relates pairwise; the node's type is a
      sort, and no declared arity comes into it. *)
-  - intros Γ pb i ui ui' args args' mdecl idecl _ hdecl _ _ _ hargs hΓ.
-    pose proof (hall := cumul_ctx_inst_All2 hargs).
+  - intros Γ  i ui ui' args args' mdecl idecl _ hdecl _ _ _ hargs hΓ.
+    pose proof (hall := conv_ctx_inst_All2 hargs).
     repeat split => //=.
     + apply All_forallb. eapply (All2_All_left hall).
       intros x y [A [_ ih]]. exact (fst (ih hΓ)).
     + apply All_forallb. eapply (All2_All_right hall).
       intros x y [A [_ ih]]. exact (fst (snd (ih hΓ))).
 
-  (* --- 6. cumul_Construct -------------------------------------- proved -- *)
-  (* The arguments as at [cumul_Ind].  The type is the node's own: its
+  (* --- 6. conv_Construct -------------------------------------- proved -- *)
+  (* The arguments as at [conv_Ind].  The type is the node's own: its
      parameters are among those arguments and its indices are the declared ones
      under the substitution the arguments make, which is closed under as many
      variables as the arguments are. *)
-  - intros Γ pb i k ui ui' args args' mdecl idecl cdecl _ hdecl _ _ _ hargs hΓ.
-    pose proof (hall := cumul_ctx_inst_All2 hargs).
+  - intros Γ  i k ui ui' args args' mdecl idecl cdecl _ hdecl _ _ _ hargs hΓ.
+    pose proof (hall := conv_ctx_inst_All2 hargs).
     assert (hargso : forallb (on_free_vars (shiftnP #|Γ| xpred0)) args).
     { apply All_forallb. eapply (All2_All_left hall).
       intros x y [A [_ ih]]. exact (fst (ih hΓ)). }
@@ -407,7 +407,7 @@ Proof.
     { apply All_forallb. eapply (All2_All_right hall).
       intros x y [A [_ ih]]. exact (fst (snd (ih hΓ))). }
     assert (hlen : #|args| = context_assumptions (cstr_telescope i mdecl cdecl ui)).
-    { erewrite cumul_ctx_inst_length; [|exact hargs]. now rw context_assumptions_rev. }
+    { erewrite conv_ctx_inst_length; [|exact hargs]. now rw context_assumptions_rev. }
     destruct hdecl as [hidecl hcdecl].
     assert (hcb : closed_constructor_body mdecl cdecl).
     { pose proof (hmd := Hinddecl _ _ _ hidecl).
@@ -420,19 +420,19 @@ Proof.
       eapply closedn_cstr_node_indices; [exact (Hinddecl _ _ _ hidecl)|exact hcb| |exact hlen].
       now rw forallb_closedn_eq_open.
 
-  (* --- 7. cumul_Sort ------------------------------------------- proved -- *)
-  - intros Γ pb s s' _ _ _ _ hΓ. now repeat split.
+  (* --- 7. conv_Sort ------------------------------------------- proved -- *)
+  - intros Γ  s s' _ _ _ _ hΓ. now repeat split.
 
-  (* --- 8. cumul_Const ------------------------------------------ proved -- *)
-  - intros Γ pb c decl ui ui' _ hdecl _ _ _ hΓ.
+  (* --- 8. conv_Const ------------------------------------------ proved -- *)
+  - intros Γ  c decl ui ui' _ hdecl _ _ _ hΓ.
     repeat split => //=.
     rw on_free_vars_subst_instance.
     apply closed_on_free_vars. exact (Hcstty _ _ hdecl).
 
-  (* --- 9. cumul_App -------------------------------------------- proved -- *)
+  (* --- 9. conv_App -------------------------------------------- proved -- *)
   (* An application records its domain and its codomain, and the codomain sits
      under the binder, which is what the extended context is for. *)
-  - intros Γ pb na na' t t' u u' A A' B B' sA sA' sB sB' _ _ _ _ _ _ _ ihA _ ihB
+  - intros Γ  na na' t t' u u' A A' B B' sA sA' sB sB' _ _ _ _ _ _ _ ihA _ ihB
       _ iht _ ihu hΓ.
     destruct (ihA hΓ) as [hA [hA' _]].
     assert (hΓ' : is_closed_context (Γ ,, vass na sA A))
@@ -446,8 +446,8 @@ Proof.
     + now rw hA' hB' ht' hu'.
     + now apply on_free_vars_subst1.
 
-  (* --- 10. cumul_Lambda ---------------------------------------- proved -- *)
-  - intros Γ pb na na' ty ty' codom codom' s s' s2 s2' t t' _ _ _ _ _ _ _ ihty
+  (* --- 10. conv_Lambda ---------------------------------------- proved -- *)
+  - intros Γ  na na' ty ty' codom codom' s s' s2 s2' t t' _ _ _ _ _ _ _ ihty
       _ ihcod _ iht hΓ.
     destruct (ihty hΓ) as [hty [hty' _]].
     assert (hΓ' : is_closed_context (Γ ,, vass na s ty))
@@ -461,8 +461,8 @@ Proof.
     + now rw hty' hcod' ht'.
     + now rw hty hcod.
 
-  (* --- 11. cumul_Prod ------------------------------------------ proved -- *)
-  - intros Γ pb na na' a a' b b' s1 s1' s2 s2' _ _ _ _ _ _ _ iha _ ihb hΓ.
+  (* --- 11. conv_Prod ------------------------------------------ proved -- *)
+  - intros Γ  na na' a a' b b' s1 s1' s2 s2' _ _ _ _ _ _ _ iha _ ihb hΓ.
     destruct (iha hΓ) as [ha [ha' _]].
     assert (hΓ' : is_closed_context (Γ ,, vass na s1 a))
       by now apply on_free_vars_ctx_snoc_ass.
@@ -472,10 +472,10 @@ Proof.
     + now rw ha hb.
     + now rw ha' hb'.
 
-  (* --- 12. cumul_LetIn ----------------------------------------- proved -- *)
+  (* --- 12. conv_LetIn ----------------------------------------- proved -- *)
   (* A let records the type of its bound term AND the type of its body, and the
      latter sits under the binder. *)
-  - intros Γ pb na na' t t' ty ty' codom codom' s s' s2 u u' _ _ _ _ _ iht _ ihty
+  - intros Γ  na na' t t' ty ty' codom codom' s s' s2 u u' _ _ _ _ _ iht _ ihty
       _ ihcod _ ihu hΓ.
     destruct (iht hΓ) as [ht [ht' _]].
     destruct (ihty hΓ) as [hty [hty' _]].
@@ -490,8 +490,8 @@ Proof.
     + now rw ht' hty' hu' hcod'.
     + now apply on_free_vars_subst1.
 
-  (* --- 13. cumul_Case ------------------------------------------ proved -- *)
-  - intros Γ pb ci p p' ps ps' c c' brs brs' typs indices indices' mdecl idecl
+  (* --- 13. conv_Case ------------------------------------------ proved -- *)
+  - intros Γ  ci p p' ps ps' c c' brs brs' typs indices indices' mdecl idecl
       predctx ptm predctx' ptm'
       hdecl hsort hret hside hbrty _ _ hside' _ hp hcc ihc hbrs _ hΓ.
     destruct (ihc hΓ) as [hco [hco' hind]].
@@ -508,7 +508,7 @@ Proof.
     assert (hparlen : #|p.(pparams)| = #|p'.(pparams)|).
     { destruct hside as [_ [hl _] _ _ _ _ _ _ _ _ _].
       destruct hside' as [_ [hr _] _ _ _ _ _ _ _ _ _]. congruence. }
-    pose proof (hpars2 := cumul_ctx_inst_All2 hpars3).
+    pose proof (hpars2 := conv_ctx_inst_All2 hpars3).
     destruct (All2_app_inv_l _ _ _ _ _ _ hpars2) as (r1 & r2 & er & hpars3' & _).
     assert (er1 : r1 = p'.(pparams)).
     { pose proof (h := All2_length hpars3'). revert er.
@@ -573,16 +573,16 @@ Proof.
     + exact (open_case_type Γ predctx p indices c hpredctx hpreturn hpredlen
                hindices hco).
 
-  (* --- 14. cumul_Proj ------------------------------------------ proved -- *)
+  (* --- 14. conv_Proj ------------------------------------------ proved -- *)
   (* The node records the parameters of the scrutinee's type, which the
-     [cumul_ctx_inst] premise relates pairwise; the scrutinee's type being the
+     [conv_ctx_inst] premise relates pairwise; the scrutinee's type being the
      saturated node is what gives them on the left. *)
-  - intros Γ pb pr c c' ui ui' mdecl idecl cdecl pdecl args args' s s' hdecl _ _
+  - intros Γ  pr c c' ui ui' mdecl idecl cdecl pdecl args args' s s' hdecl _ _
       _ _ _ hlen _ hargs _ ih _ hΓ.
     destruct (ih hΓ) as [hc [hc' hind]].
     assert (hargso : forallb (on_free_vars (shiftnP #|Γ| xpred0)) args) by exact hind.
     assert (hargso' : forallb (on_free_vars (shiftnP #|Γ| xpred0)) args').
-    { pose proof (hall := cumul_ctx_inst_All2 hargs).
+    { pose proof (hall := conv_ctx_inst_All2 hargs).
       apply All_forallb. eapply (All2_All_right hall).
       intros x y [A [_ ihx]]. exact (fst (snd (ihx hΓ))). }
     repeat split => //=.
@@ -593,8 +593,8 @@ Proof.
       * cbn; len. rw hlen on_free_vars_subst_instance.
         apply closedn_on_free_vars. exact (Hprojty _ _ _ _ _ hdecl).
 
-  (* --- 15. cumul_Fix ------------------------------------------ proved -- *)
-  - intros Γ pb mfix mfix' idx decl hnth _ _ _ hty1 hbod1 hty2 hbod2 _ _ _ _ _ hΓ.
+  (* --- 15. conv_Fix ------------------------------------------ proved -- *)
+  - intros Γ  mfix mfix' idx decl hnth _ _ _ hty1 hbod1 hty2 hbod2 _ _ _ _ _ hΓ.
     assert (hdtype : forall m, All (on_def_type (lift_typing1 (typing Σ)) Γ) m ->
               All (fun d => on_free_vars (shiftnP #|Γ| xpred0) d.(dtype)) m).
     { intros m hm. eapply All_impl; tea.
@@ -617,8 +617,8 @@ Proof.
     + exact (hopen _ hty2 hbod2).
     + exact (nth_error_all hnth (hdtype _ hty1)).
 
-  (* --- 16. cumul_CoFix ----------------------------------------- proved -- *)
-  - intros Γ pb mfix mfix' idx decl hnth _ _ _ hty1 hbod1 hty2 hbod2 _ _ _ hΓ.
+  (* --- 16. conv_CoFix ----------------------------------------- proved -- *)
+  - intros Γ  mfix mfix' idx decl hnth _ _ _ hty1 hbod1 hty2 hbod2 _ _ _ hΓ.
     assert (hdtype : forall m, All (on_def_type (lift_typing1 (typing Σ)) Γ) m ->
               All (fun d => on_free_vars (shiftnP #|Γ| xpred0) d.(dtype)) m).
     { intros m hm. eapply All_impl; tea.
@@ -641,10 +641,10 @@ Proof.
     + exact (hopen _ hty2 hbod2).
     + exact (nth_error_all hnth (hdtype _ hty1)).
 
-  (* --- 16b. cumul_Prim ----------------------------------------- proved -- *)
+  (* --- 16b. conv_Prim ----------------------------------------- proved -- *)
   (* A primitive value is open when its array components are, and its type is
      a constant, possibly applied to the (open) element type. *)
-  - intros Γ pb p p' prim_ty cdecl _ _ _ _ hp hp' _ hΓ.
+  - intros Γ  p p' prim_ty cdecl _ _ _ _ hp hp' _ hΓ.
     assert (hopen : forall q, primitive_typing_hyps typing Σ Γ q -> is_open_term Γ (tPrim q)).
     { intros q [i|f|st|a wfl hty hdef hvals]; try reflexivity.
       cbn. apply/andP; split; [apply/andP; split|].
@@ -656,10 +656,10 @@ Proof.
     unfold is_open_term. rw prim_type_equation_4. cbn.
     exact (fst (Hty _ _ _ hΓ hty)).
 
-  (* --- 17. cumul_beta ------------------------------------------ proved -- *)
+  (* --- 17. conv_beta ------------------------------------------ proved -- *)
   (* The redex is an application whose function is a lambda, and the two nodes
      record the same domain and codomain. *)
-  - intros Γ pb na A t a B sA sB na' A' B' sA' sB' hj hBs hty hta hl hΓ.
+  - intros Γ  na A t a B sA sB na' A' B' sA' sB' hj hBs hty hta hl hΓ.
     destruct (Hty _ _ _ hΓ hl) as [hlam _]. cbn in hlam.
     destruct hj as [_ (s & hAs & _)].
     destruct (Hty _ _ _ hΓ hAs) as [hA _].
@@ -673,8 +673,8 @@ Proof.
     + now apply on_free_vars_subst1.
     + now apply on_free_vars_subst1.
 
-  (* --- 18. cumul_zeta ------------------------------------------ proved -- *)
-  - intros Γ pb na A t a B sA sB hj hty hBs hΓ.
+  (* --- 18. conv_zeta ------------------------------------------ proved -- *)
+  - intros Γ  na A t a B sA sB hj hty hBs hΓ.
     destruct hj as [ha (s & hAs & _)]. cbn in ha.
     destruct (Hty _ _ _ hΓ hAs) as [hA _].
     destruct (Hty _ _ _ hΓ ha) as [hao _].
@@ -687,8 +687,8 @@ Proof.
     + now apply on_free_vars_subst1.
     + now apply on_free_vars_subst1.
 
-  (* --- 19. cumul_rel ------------------------------------------- proved -- *)
-  - intros Γ pb i body decl _ hnth hbody hΓ.
+  (* --- 19. conv_rel ------------------------------------------- proved -- *)
+  - intros Γ  i body decl _ hnth hbody hΓ.
     assert (hd : test_decl (on_free_vars (addnP (0 + S i) (shiftnP #|Γ| xpred0))) decl).
     { eapply nth_error_on_free_vars_ctx; tea.
       - rw addnP0. now rw on_free_vars_ctx_on_ctx_free_vars.
@@ -702,10 +702,10 @@ Proof.
     + now apply on_free_vars_lift0.
     + now apply on_free_vars_lift0.
 
-  (* --- 20. cumul_iota_rel -------------------------------------- proved -- *)
+  (* --- 20. conv_iota_rel -------------------------------------- proved -- *)
   (* The rule now names the constructor's declaration, walks its telescope and
      states what the node's type is, since the scrutinee is a saturated node. *)
-  - intros Γ pb ci mdecl idecl cdecl c u args p ps brs br indices predctx ptm
+  - intros Γ  ci mdecl idecl cdecl c u args p ps brs br indices predctx ptm
       hdecl hui hindrel ht hrel hnthc hci hnode hret hside hbrty hres hnth hlen hΓ.
     destruct (Hty _ _ _ hΓ ht) as [hctor hind].
     (* both the scrutinee and its type are saturated NODES *)
@@ -725,14 +725,14 @@ Proof.
     + exact (open_case_type Γ predctx p indices _ hpredctx hpreturn hpredlen
                hindices hctor).
 
-  (* --- 21. cumul_iota_irrel ------------------------------------ proved -- *)
+  (* --- 21. conv_iota_irrel ------------------------------------ proved -- *)
   (* The generated branches store the *uninstantiated*
      [cstr_branch_context ci mdecl cdecl], whose [test_context_k .. #|pparams|]
      closedness is [Hcstrbctx] ([closed_cstr_branch_context_npars]); and the
      projection list has one entry per assumption of [cbty.1], which is exactly
      the number of terms [iota_red 0] consumes
      ([make_projections_case_branch_length]), with no let-free restriction. *)
-  - intros Γ pb ci mdecl idecl cdecl indices c p ps brs br s predctx ptm
+  - intros Γ  ci mdecl idecl cdecl indices c p ps brs br s predctx ptm
       hdecl hindrel helim hfields ht hirr hret hside hbrty hres hnthc hnthbr cbty hconv ihconv ci_br
       get_proj hΓ.
     destruct (Hty _ _ _ hΓ ht) as [hc hind].
@@ -793,8 +793,8 @@ Proof.
     + exact (open_case_type Γ predctx p indices c hpredctx hpreturn hpredlen
                hindices hc).
 
-  (* --- 22. cumul_fix ------------------------------------------- proved -- *)
-  - intros Γ pb mfix idx args narg fn arg Targ T hty hunf _ _ _ _ hΓ.
+  (* --- 22. conv_fix ------------------------------------------- proved -- *)
+  - intros Γ  mfix idx args narg fn arg Targ T hty hunf _ _ _ _ hΓ.
     destruct (Hty _ _ _ hΓ hty) as [hl hT].
     assert (hl' := hl). rw on_free_vars_mkApps in hl'.
     move/andP: hl' => [] hfix hargs.
@@ -802,10 +802,10 @@ Proof.
     rw on_free_vars_mkApps hargs andb_true_r.
     now eapply on_free_vars_unfold_fix.
 
-  (* --- 23. cumul_cofix_proj ------------------------------------ proved -- *)
+  (* --- 23. conv_cofix_proj ------------------------------------ proved -- *)
   (* A projection node carries the parameters of the scrutinee's type, which the
      reduction leaves alone. *)
-  - intros Γ pb pr ui pars sp mfix idx args narg fn T hty _ hunf hΓ.
+  - intros Γ  pr ui pars sp mfix idx args narg fn T hty _ hunf hΓ.
     destruct (Hty _ _ _ hΓ hty) as [hl hT].
     assert (hl' := hl). cbn in hl'.
     move/andP: hl' => [] hpars hl''.
@@ -814,17 +814,17 @@ Proof.
     cbn. rw hpars /= on_free_vars_mkApps hargs andb_true_r.
     now eapply on_free_vars_unfold_cofix.
 
-  (* --- 24. cumul_delta ----------------------------------------- proved -- *)
-  - intros Γ pb c decl body hdecl ui hty hbody hΓ.
+  (* --- 24. conv_delta ----------------------------------------- proved -- *)
+  - intros Γ  c decl body hdecl ui hty hbody hΓ.
     destruct (Hty _ _ _ hΓ hty) as [hl hA].
     repeat split => //.
     rw on_free_vars_subst_instance.
     apply closed_on_free_vars. exact (Hcstbody _ _ _ hdecl hbody).
 
-  (* --- 25. cumul_proj ------------------------------------------ proved -- *)
+  (* --- 25. conv_proj ------------------------------------------ proved -- *)
   (* The scrutinee is a saturated constructor node, so the projected field is
      one of the arguments its openness hands over. *)
-  - intros Γ pb pr ui pars sp mdecl idecl cdecl pdecl args ui' arg T
+  - intros Γ  pr ui pars sp mdecl idecl cdecl pdecl args ui' arg T
       hty _ hnth _ _ _ hΓ.
     destruct (Hty _ _ _ hΓ hty) as [hl hT].
     assert (hl' := hl). cbn in hl'.
@@ -833,60 +833,60 @@ Proof.
     move/forallb_All: hargs => hargs'.
     exact (nth_error_all hnth hargs').
 
-  (* --- 26. cumul_quot_lift ------------------------------------- proved -- *)
+  (* --- 26. conv_quot_lift ------------------------------------- proved -- *)
   (* Both endpoints are typed. *)
-  - intros Γ pb lift u decl mk u' decl' n1 n2 n3 n4 n5 n6 m1 m2 m3 fa args Tq T
+  - intros Γ  lift u decl mk u' decl' n1 n2 n3 n4 n5 n6 m1 m2 m3 fa args Tq T
       _ _ _ _ _ _ _ _ _ ht hu hΓ.
     destruct (Hty _ _ _ hΓ ht) as [ht' hA].
     destruct (Hty _ _ _ hΓ hu) as [hu' _].
     repeat split => //.
 
-  (* --- 27. cumul_quot_ind -------------------------------------- proved -- *)
-  - intros Γ pb ind u decl mk u' decl' n1 n2 n3 n4 n5 m1 m2 m3 fa args Tq T
+  (* --- 27. conv_quot_ind -------------------------------------- proved -- *)
+  - intros Γ  ind u decl mk u' decl' n1 n2 n3 n4 n5 m1 m2 m3 fa args Tq T
       _ _ _ _ _ _ _ _ ht hu hΓ.
     destruct (Hty _ _ _ hΓ ht) as [ht' hA].
     destruct (Hty _ _ _ hΓ hu) as [hu' _].
     repeat split => //.
 
-  (* --- 28. cumul_PI -------------------------------------------- proved -- *)
-  - intros Γ pb t u A ht hu _ hΓ.
+  (* --- 28. conv_PI -------------------------------------------- proved -- *)
+  - intros Γ  t u A ht hu _ hΓ.
     destruct (Hty _ _ _ hΓ ht) as [ht' hA].
     destruct (Hty _ _ _ hΓ hu) as [hu' _].
     repeat split => //.
 
-  (* --- 29. cumul_eta_fun --------------------------------------- proved -- *)
-  - intros Γ pb na t u A B sA sB _ _ ht hu _ _ hΓ.
+  (* --- 29. conv_eta_fun --------------------------------------- proved -- *)
+  - intros Γ  na t u A B sA sB _ _ ht hu _ _ hΓ.
     destruct (Hty _ _ _ hΓ ht) as [ht' hprod].
     destruct (Hty _ _ _ hΓ hu) as [hu' _].
     repeat split => //.
 
-  (* --- 30. cumul_eta_record ------------------------------------ proved -- *)
+  (* --- 30. conv_eta_record ------------------------------------ proved -- *)
   (* The expansion is a constructor node applied to the parameters and the
      projections, and nothing of it is needed here: both endpoints are typed. *)
-  - intros Γ pb t u ind mdecl idecl cdecl ui args _ _ ht hu _ _ hΓ.
+  - intros Γ  t u ind mdecl idecl cdecl ui args _ _ ht hu _ _ hΓ.
     destruct (Hty _ _ _ hΓ ht) as [ht' hind].
     destruct (Hty _ _ _ hΓ hu) as [hu' _].
     repeat split => //.
 
   (* --- 31-36. the lift rules ------------------------------------------- *)
-  - intros Γ pb t u A s s' _ ih _ _ _ hΓ.
+  - intros Γ  t u A s s' _ ih _ _ _ hΓ.
     destruct (ih hΓ) as [ht [hu hA]]. repeat split => //.
-  - intros Γ pb t u A s s' _ ih _ _ _ hΓ.
+  - intros Γ  t u A s s' _ ih _ _ _ hΓ.
     destruct (ih hΓ) as [ht [hu hA]]. repeat split => //.
-  - intros Γ pb A A' s s' t t' _ _ _ _ _ _ _ _ _ ih hΓ.
+  - intros Γ  A A' s s' t t' _ _ _ _ _ _ _ _ _ ih hΓ.
     destruct (ih hΓ) as [ha [ha' _]]. repeat split => //.
-  - intros Γ pb A s s' hA _ _ hΓ.
+  - intros Γ  A s s' hA _ _ hΓ.
     destruct (Hty _ _ _ hΓ hA) as [ha _]. repeat split => //.
-  - intros Γ pb A s s' s'' hA _ _ _ _ hΓ.
+  - intros Γ  A s s' s'' hA _ _ _ _ hΓ.
     destruct (Hty _ _ _ hΓ hA) as [ha _]. repeat split => //.
-  - intros Γ pb na A B sA sB s' [_ (sx & hsA & _)] hB _ _ hΓ.
+  - intros Γ  na A B sA sB s' [_ (sx & hsA & _)] hB _ _ hΓ.
     destruct (Hty _ _ _ hΓ hsA) as [hA _].
     assert (hΓ' : is_closed_context (Γ ,, vass na sA A))
       by now apply on_free_vars_ctx_snoc_ass.
     destruct (Hty _ _ _ hΓ' hB) as [hb _].
     rw open_snoc in hb.
     repeat split => //=; now rw hA hb.
-  - intros Γ pb na A B s1 s1' s2 [_ (sx & hsA & _)] hB _ _ _ _ hΓ.
+  - intros Γ  na A B s1 s1' s2 [_ (sx & hsA & _)] hB _ _ _ _ hΓ.
     destruct (Hty _ _ _ hΓ hsA) as [hA _].
     assert (hΓ' : is_closed_context (Γ ,, vass na s1 A))
       by now apply on_free_vars_ctx_snoc_ass.
@@ -896,33 +896,33 @@ Proof.
 
   (* --- 38-40. lifts out of a match return and a block's types ----------- *)
   (* Both endpoints are typed at the common type. *)
-  - intros Γ pb ci p c brs s' T _ _ ht hu hΓ.
+  - intros Γ  ci p c brs s' T _ _ ht hu hΓ.
     destruct (Hty _ _ _ hΓ ht) as [ht' hT].
     destruct (Hty _ _ _ hΓ hu) as [hu' _].
     repeat split => //.
-  - intros Γ pb mfix mfix' idx T ht hu _ hΓ.
+  - intros Γ  mfix mfix' idx T ht hu _ hΓ.
     destruct (Hty _ _ _ hΓ ht) as [ht' hT].
     destruct (Hty _ _ _ hΓ hu) as [hu' _].
     repeat split => //.
-  - intros Γ pb mfix mfix' idx T ht hu _ hΓ.
+  - intros Γ  mfix mfix' idx T ht hu _ hΓ.
     destruct (Hty _ _ _ hΓ ht) as [ht' hT].
     destruct (Hty _ _ _ hΓ hu) as [hu' _].
     repeat split => //.
 Qed.
 
-(* [cumulSpec0] is parameterised by the [typing] relation and the notation of
+(* [convSpec0] is parameterised by the [typing] relation and the notation of
    PCUICCumulativitySpec.v leaves that parameter open; pin it here. *)
-#[warning="-notation-overridden"] Local Notation " Σ ;;; Γ ⊢ t ≤s[ pb ] u : A " :=
-  (@cumulSpec0 _ _ typing Σ Γ pb t u A) (only parsing) : type_scope.
+#[warning="-notation-overridden"] Local Notation " Σ ;;; Γ ⊢ t =s u : A " :=
+  (@convSpec0 _ _ typing Σ Γ  t u A) (only parsing) : type_scope.
 
-Lemma cumulSpec0_is_open {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {wfΣ : wf Σ}
-  {Γ pb t u A} :
+Lemma convSpec0_is_open {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {wfΣ : wf Σ}
+  {Γ  t u A} :
   is_closed_context Γ ->
-  Σ ;;; Γ ⊢ t ≤s[pb] u : A ->
+  Σ ;;; Γ ⊢ t =s u : A ->
   is_open_term Γ t × is_open_term Γ u × is_open_term Γ A.
 Proof.
   intros hΓ h.
-  unshelve eapply (cumulSpec0_is_open_gen typing Σ _ _ _ _ _ _ _ _ _ _ Γ pb t u A h hΓ).
+  unshelve eapply (convSpec0_is_open_gen typing Σ _ _ _ _ _ _ _ _ _ _ Γ  t u A h hΓ).
   - intros Δ v B _ hv.
     exact (subject_is_open_term hv, type_is_open_term hv).
   - intros c decl hd. exact (declared_constant_closed_type hd).

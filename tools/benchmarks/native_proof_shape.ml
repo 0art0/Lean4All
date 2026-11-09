@@ -55,5 +55,5 @@ let () =
  static_vernac_extend ~plugin:(Some "proofshape.plugin") ~command:"CountProofShape" ~ignore_kw:false
  [TyML(false,TyTerminal("CountProofShape",TyNil),
   (fun ?loc:_ ~atts:_ () -> Vernactypes.vtopaqueaccess (fun ~opaque_access ->
-    List.iter (analyze opaque_access) ["native_cumul_Case_constructor_positive";"typing_type_Case_positive";"typing_type_Proj_positive"])),
+    List.iter (analyze opaque_access) ["native_conv_Case_constructor_positive";"typing_type_Case_positive";"typing_type_Proj_positive"])),
   Some(fun ~atts:_ -> VtQuery))]

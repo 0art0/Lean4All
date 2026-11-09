@@ -64,7 +64,7 @@ Let R := telescope_observed_candidate observe Q.
 Let bounded := telescope_bounded_candidate md R.
 Context
  (hsnd : forall Γ t A, typing Σ Γ t A -> Pty Σ (gV g0 kn md bounded) Γ t A)
- (hconv : forall Γ pb t u A, cumulSpec0 typing Σ Γ pb t u A -> Pcm Σ (gV g0 kn md bounded) Γ pb t u A)
+ (hconv : forall Γ  t u A, convSpec0 typing Σ Γ  t u A -> Pcm Σ (gV g0 kn md bounded) Γ  t u A)
  (informative : forall ind declaration body, declared_inductive Σ ind declaration body ->
    ind.(inductive_mind) = kn -> Sort.is_propositional body.(ind_sort) = false).
 

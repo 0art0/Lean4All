@@ -331,14 +331,14 @@ Module EnvTyping (T : Term) (E : EnvironmentSig T) (TU : TermUtils T E).
 
   (* A declaration RECORDS the sort of its type, so what is well formed has to
      be well formed AT that sort: otherwise nothing determines it, and the
-     sort an [All_decls_alpha_pb] compares two declarations' types at is one
+     sort an [All_decls_alpha] compares two declarations' types at is one
      neither of them is typed at. *)
   Abbreviation on_local_decl P Γ d :=
     (P Γ (j_decl_s d (Some d.(decl_sort)))) (only parsing).
 
   (* A [def] RECORDS the sort of its type, as a declaration does, so what is
      well formed has to be well formed AT that sort: [fix_context] builds a
-     [vass] out of it, and [cumul_mfixpoint] compares two definitions' types AT
+     [vass] out of it, and [conv_mfixpoint] compares two definitions' types AT
      the sort they share.  Without this the recorded sort is constrained by
      nothing.  Same criterion as [on_local_decl] above. *)
   Definition on_def_type (P : context -> judgment -> Type) Γ (d : def Sort.t term) :=
@@ -1213,7 +1213,7 @@ Module Conversion (T : Term) (E : EnvironmentSig T) (TU : TermUtils T E) (ET : E
   Import T E TU ET.
 
   Section Conversion.
-  Context (cumul_gen : global_env_ext -> context -> conv_pb -> term -> term -> term -> Type).
+  Context (conv_gen : global_env_ext -> context -> term -> term -> term -> Type).
   (* A declaration RECORDS the sort of its type, and that sort is DUPLICATED
      data like every other annotation: two related declarations need only
      carry sorts this relation identifies, not identical ones.  Sharing them
@@ -1221,8 +1221,8 @@ Module Conversion (T : Term) (E : EnvironmentSig T) (TU : TermUtils T E) (ET : E
      [t@[u]] and [t@[u']] at equal universes and not at identical ones. *)
   Context (cmp_sort_gen : global_env_ext -> Sort.t -> Sort.t -> Prop).
 
-  Inductive All_decls_alpha_pb {pb} {Ps : Sort.t -> Sort.t -> Prop}
-      {P : conv_pb -> term -> term -> term -> Type} :
+  Inductive All_decls_alpha  {Ps : Sort.t -> Sort.t -> Prop}
+      {P : term -> term -> term -> Type} :
     context_decl -> context_decl -> Type :=
   (* The two types are compared AT the LEFT declaration's sort, and the two
      sorts are compared by [Ps]: an annotated binder node built from the left
@@ -1232,47 +1232,40 @@ Module Conversion (T : Term) (E : EnvironmentSig T) (TU : TermUtils T E) (ET : E
   | all_decls_alpha_vass {na na' : binder_annot name} {t t' : term} {s s'}
     (eqna : eq_binder_annot na na')
     (eqs : Ps s s')
-    (eqt : P pb t t' (tSort s)) :
-    All_decls_alpha_pb (vass na s t) (vass na' s' t')
+    (eqt : P  t t' (tSort s)) :
+    All_decls_alpha (vass na s t) (vass na' s' t')
 
   | all_decls_alpha_vdef {na na' : binder_annot name} {b t b' t' : term} {s s'}
     (eqna : eq_binder_annot na na')
     (eqs : Ps s s')
-    (eqb : P Conv b b' t) (* Note that definitions must be convertible, otherwise this notion
+    (eqb : P  b b' t) (* Note that definitions must be convertible, otherwise this notion
     of cumulativity is useless *)
-    (eqt : P pb t t' (tSort s)) :
-    All_decls_alpha_pb (vdef na s b t) (vdef na' s' b' t').
-  (* Scheme All for All_decls_alpha_pb. *)
-  Derive Signature NoConfusion for All_decls_alpha_pb.
+    (eqt : P  t t' (tSort s)) :
+    All_decls_alpha (vdef na s b t) (vdef na' s' b' t').
+  (* Scheme All for All_decls_alpha. *)
+  Derive Signature NoConfusion for All_decls_alpha.
 
-  Arguments All_decls_alpha_pb pb Ps P : clear implicits.
+  Arguments All_decls_alpha  Ps P : clear implicits.
 
-  Definition cumul_pb_decls pb (Σ : global_env_ext) (Γ Γ' : context) : forall (x y : context_decl), Type :=
-    All_decls_alpha_pb pb (cmp_sort_gen Σ) (cumul_gen Σ Γ).
+  Definition conv_decls  (Σ : global_env_ext) (Γ Γ' : context) : forall (x y : context_decl), Type :=
+    All_decls_alpha  (cmp_sort_gen Σ) (conv_gen Σ Γ).
 
-  Definition cumul_pb_context pb (Σ : global_env_ext) :=
-    All2_fold (cumul_pb_decls pb Σ).
+  Definition conv_context  (Σ : global_env_ext) :=
+    All2_fold (conv_decls  Σ).
 
-  Definition cumul_ctx_rel Σ Γ Δ Δ' :=
-    All2_fold (fun Δ Δ' => cumul_pb_decls Cumul Σ (Γ ,,, Δ) (Γ ,,, Δ')) Δ Δ'.
+
   End Conversion.
 
-  Arguments All_decls_alpha_pb pb Ps P : clear implicits.
-  Abbreviation conv cumul_gen Σ Γ := (cumul_gen Σ Γ Conv).
-  Abbreviation cumul cumul_gen Σ Γ := (cumul_gen Σ Γ Cumul).
+  Arguments All_decls_alpha  Ps P : clear implicits.
 
-  Abbreviation conv_decls cumul_gen cmp_sort_gen :=
-    (cumul_pb_decls cumul_gen cmp_sort_gen Conv).
-  Abbreviation cumul_decls cumul_gen cmp_sort_gen :=
-    (cumul_pb_decls cumul_gen cmp_sort_gen Cumul).
-  Abbreviation conv_context cumul_gen cmp_sort_gen Σ :=
-    (cumul_pb_context cumul_gen cmp_sort_gen Conv Σ).
-  Abbreviation cumul_context cumul_gen cmp_sort_gen Σ :=
-    (cumul_pb_context cumul_gen cmp_sort_gen Cumul Σ).
 
-  Lemma All_decls_alpha_pb_impl {pb} {Ps} {P Q : conv_pb -> term -> term -> term -> Type} {t t'} :
-    (forall pb t t' A, P pb t t' A -> Q pb t t' A) ->
-    All_decls_alpha_pb pb Ps P t t' -> All_decls_alpha_pb pb Ps Q t t'.
+
+
+
+
+  Lemma All_decls_alpha_impl  {Ps} {P Q : term -> term -> term -> Type} {t t'} :
+    (forall  t t' A, P  t t' A -> Q  t t' A) ->
+    All_decls_alpha  Ps P t t' -> All_decls_alpha  Ps Q t t'.
   Proof. induction 2; econstructor; eauto. Qed.
 End Conversion.
 
@@ -1318,7 +1311,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
     Context {cf: checker_flags}.
     Context {pc : PositivityCriterion}.
     Context {positivity_reduction : PositivityReduction}.
-    Context (Pcmp: global_env_ext -> context -> conv_pb -> term -> term -> term -> Type).
+    Context (Pcmp: global_env_ext -> context -> term -> term -> term -> Type).
     Context (P : global_env_ext -> context -> judgment -> Type).
     Definition on_context Σ ctx :=
       All_local_env (P Σ) ctx.
@@ -1618,7 +1611,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
         abstract_nested_constructor Σ owner marker u nrec parameters Γ
           (tProd na sA sB A B) (tProd na sA sB A' B')
     (** Higher-order container parameters can hide the original recursive head
-        under lambdas (e.g. [cumul_ctx_inst (fun Γ t u A => cumulSpec0 ...)]).
+        under lambdas (e.g. [conv_ctx_inst (fun Γ t u A => convSpec0 ...)]).
         This is syntactic head abstraction, not a positivity rule for lambdas.
         The instantiated container fields are still checked separately. *)
     | anc_lambda parameters Γ na sA sB A B b A' b' :
@@ -1642,10 +1635,10 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
         In PCUIC these comparisons are equivalent to typing their sources.
         Every structural/computational rule excludes SProp proof inhabitants. *)
     Definition nested_comparison_nonproof Σ Γ t :=
-      ∑ A s, (Pcmp Σ Γ Conv t t A × Pcmp Σ Γ Conv A A (tSort s)) × Box (s <> sSProp).
+      ∑ A s, (Pcmp Σ Γ  t t A × Pcmp Σ Γ  A A (tSort s)) × Box (s <> sSProp).
 
     Definition nested_comparison_uniform Σ Γ :=
-      All2 (fun arg formal => ∑ A, Pcmp Σ Γ Conv arg formal A).
+      All2 (fun arg formal => ∑ A, Pcmp Σ Γ  arg formal A).
 
     Inductive comparison_abstract_nested_constructor (Σ : global_env_ext)
         (owner marker : inductive) (u : Instance.t) (nrec : nat) :
@@ -2601,9 +2594,9 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
 
   Section ComparisonAbstractionTransport.
     Context {positivity_reduction : PositivityReduction}.
-    Context (cmp cmp' : global_env_ext -> context -> conv_pb -> term -> term -> term -> Type).
+    Context (cmp cmp' : global_env_ext -> context -> term -> term -> term -> Type).
     Context (Σ Σ' : global_env_ext).
-    Context (comparison : forall Γ pb t u A, cmp Σ Γ pb t u A -> cmp' Σ' Γ pb t u A).
+    Context (comparison : forall Γ  t u A, cmp Σ Γ  t u A -> cmp' Σ' Γ  t u A).
     Context (reduction : forall Γ t u, positivity_red Σ Γ t u -> positivity_red Σ' Γ t u).
 
     Lemma nested_comparison_nonproof_impl Γ t :
@@ -2740,11 +2733,11 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
 
   Section ComparisonPositivityTransport.
     Context {positivity_reduction : PositivityReduction}.
-    Context (cmp cmp' : global_env_ext -> context -> conv_pb -> term -> term -> term -> Type).
+    Context (cmp cmp' : global_env_ext -> context -> term -> term -> term -> Type).
     Context (Σ Σ' : global_env_ext).
     Context (hr : forall Γ t u, positivity_red Σ Γ t u -> positivity_red Σ' Γ t u).
-    Context (hc : forall univs Γ pb t u A,
-      cmp (Σ.1, univs) Γ pb t u A -> cmp' (Σ'.1, univs) Γ pb t u A).
+    Context (hc : forall univs Γ  t u A,
+      cmp (Σ.1, univs) Γ  t u A -> cmp' (Σ'.1, univs) Γ  t u A).
     Context (ha : forall univs Γ t u,
       positivity_red (Σ.1, univs) Γ t u -> positivity_red (Σ'.1, univs) Γ t u).
     Context (hd : forall ind container body, declared_inductive Σ ind container body ->
@@ -3063,8 +3056,8 @@ Module Type ConversionParSig (T : Term) (E : EnvironmentSig T) (TU : TermUtils T
   Parameter Inline guard_checker : Type.
   Existing Class guard_checker.
 
-  Parameter Inline cumul_gen : forall {cf : checker_flags} {gc : guard_checker}, (forall (Σ:global_env_ext) (Γ : context), term -> term -> Type) -> 
-    global_env_ext -> context -> conv_pb -> term -> term -> term -> Type.
+  Parameter Inline conv_gen : forall {cf : checker_flags} {gc : guard_checker}, (forall (Σ:global_env_ext) (Γ : context), term -> term -> Type) ->
+    global_env_ext -> context -> term -> term -> term -> Type.
 
 End ConversionParSig.
 

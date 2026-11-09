@@ -2,7 +2,7 @@
 (** Matches in the one-context checker. [case_step_facts] reads off what an
     accepting run of [case_step] established, as properties of the recursive
     calls ([sound_request]); the assembly into the specification's
-    [cumul_Case] builds on these facts (TO_REVIEW.md, section 5.4). *)
+    [conv_Case] builds on these facts (TO_REVIEW.md, section 5.4). *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec.

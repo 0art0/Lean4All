@@ -43,11 +43,11 @@ Proof.
     rw /map_decl_anon /=; now rw (anonymize_eq _ _ e).
 Qed.
 
-Lemma nl_skeleton_upto_names_gen t : forall pb napp t',
-  eq_term_upto_univ_napp empty_global_env (fun _ => eq) (fun _ => eq) pb napp t t' ->
+Lemma nl_skeleton_upto_names_gen t : forall  napp t',
+  eq_term_upto_univ_napp empty_global_env eq eq  napp t t' ->
   nl (annotation_skeleton t) = nl (annotation_skeleton t').
 Proof.
-  induction t using term_forall_list_ind; intros pb napp t' e; depelim e; cbn in *; subst;
+  induction t using term_forall_list_ind; intros  napp t' e; depelim e; cbn in *; subst;
     try reflexivity.
   - (* Evar *)
     f_equal. rw !map_map. eapply map_All2_eq; tea. cbn. eauto.
@@ -94,7 +94,7 @@ Proof.
     destruct X as [Xty [Xdef Xval]].
     rw /mapu_array_model /=. do 2 f_equal. rw /id !map_map.
     destruct a as [u ty def val], a' as [u' ty' def' val']; cbn in *; subst.
-    rw (Xty _ _ _ e1) (Xdef _ _ _ e0)
+    rw (Xty _ _ e1) (Xdef _ _ e0)
       (map_All2_eq _ _ (fun x => nl (annotation_skeleton x)) val val' Xval a0) //.
     cbn. eauto.
   - (* Up: the skeleton erases the lift *)

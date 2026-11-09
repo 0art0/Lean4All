@@ -195,13 +195,13 @@ Record untyped_head_obligations := {
    (cert0 : C.deep_normal Σ Γ t0 n A nA s)
    (certT : C.certified_derivation Σ (C.nj_normal_whnf Γ t n A' nA s))
    (certU : C.certified_derivation Σ (C.nj_normal_whnf Γ u n' A'' nA' s')),
-   cumulSpec0 typing Σ Γ Conv t0 t A -> C.whnf Σ Γ t -> C.whnf Σ Γ u -> not_up t -> not_up u ->
+   convSpec0 typing Σ Γ  t0 t A -> C.whnf Σ Γ t -> C.whnf Σ Γ u -> not_up t -> not_up u ->
    (forall child, task_size child < nf_core_size n -> @task_progress cf gc pc pst Σ declarations child) ->
    typing Σ Γ t A -> typing Σ Γ u A2 -> typing Σ Γ A (tSort s) -> typing Σ Γ A2 (tSort s') ->
    comparable_types (Σ := Σ) Γ A A2 -> Sort.is_sprop s = false ->
    exists answer,
      exec (Untyped.head_step declarations universes (trans_local Γ) (trans t) (trans u)) (Some answer) /\
-     ((∥ cumulSpec0 typing Σ Γ Conv t u A ∥ +
+     ((∥ convSpec0 typing Σ Γ  t u A ∥ +
        (is_prod t = true × is_prod u = true × ∥ PCUICConversionChain.Chain Σ Γ t u ∥)) -> answer = true) }.
 
 (** ** The value step *)
@@ -252,15 +252,15 @@ Proof.
  cbn [head_task_end ht hu] in whnfT, whnfU.
  pose proof (redT := conversion_retype wfΣ c left).
  pose proof (redU' := conversion_retype wfΣ c0 right).
- destruct (cumul_typing wfΣ _ _ _ _ _ redT) as [_ left'].
- destruct (cumul_typing wfΣ _ _ _ _ _ redU') as [_ right'].
+ destruct (conv_typing wfΣ _  _ _ _ redT) as [_ left'].
+ destruct (conv_typing wfΣ _  _ _ _ redU') as [_ right'].
  pose proof (closed := wf_local_closed_context (typing_wf_local left)).
  (* Related operands have related weak head normal forms. *)
  assert (related : @untyped_related cf gc pc pst Σ Γ t u ->
-   ∥ cumulSpec0 typing Σ Γ Conv t' t'0 A +
+   ∥ convSpec0 typing Σ Γ  t' t'0 A +
    (∑ k k', typing Σ Γ t' (tSort k) × typing Σ Γ t'0 (tSort k') × PCUICConversionChain.Chain Σ Γ t' t'0) ∥).
  { intro rel.
-   assert (cases : ∥ cumulSpec0 typing Σ Γ Conv t u A +
+   assert (cases : ∥ convSpec0 typing Σ Γ  t u A +
      (∑ k k', typing Σ Γ t (tSort k) × typing Σ Γ u (tSort k') × PCUICConversionChain.Chain Σ Γ t u) ∥).
    { destruct rel as [join|(k & k' & tk & uk & [ch])].
      2:{ constructor. right. exact (k; k'; (tk, (uk, ch))). }
@@ -273,13 +273,13 @@ Proof.
        constructor. right. exact (s0; s0'; (left, (right, ch))). }
    destruct cases as [[conv|(k & k' & tk & uk & ch)]].
    - constructor. left.
-     destruct (cumul_typing wfΣ _ _ _ _ _ conv) as [_ rightA].
-     exact (cumul_Trans _ _ _ _ _ _ _ _ closed (cumul_Sym _ _ _ _ _ _ _ redT)
-       (cumul_Trans _ _ _ _ _ _ _ _ closed conv (conversion_retype wfΣ c0 rightA))).
+     destruct (conv_typing wfΣ _  _ _ _ conv) as [_ rightA].
+     exact (conv_Trans _ _ _  _ _ _ _ closed (conv_Sym _ _ _  _ _ _ redT)
+       (conv_Trans _ _ _  _ _ _ _ closed conv (conversion_retype wfΣ c0 rightA))).
    - constructor. right. pose proof (tconv := conversion_retype wfΣ redT tk).
      pose proof (uconv := conversion_retype wfΣ redU' uk).
-     destruct (cumul_typing wfΣ _ _ _ _ _ tconv) as [_ tk'].
-     destruct (cumul_typing wfΣ _ _ _ _ _ uconv) as [_ uk'].
+     destruct (conv_typing wfΣ _  _ _ _ tconv) as [_ tk'].
+     destruct (conv_typing wfΣ _  _ _ _ uconv) as [_ uk'].
      exists k, k'. split; [exact tk'|split; [exact uk'|]].
      exact (PCUICConversionChain.chain_trans
        (PCUICConversionChain.chain_sym (PCUICConversionChain.chain_cons (k; tconv) (PCUICConversionChain.chain_nil _ _ _)))
@@ -318,7 +318,7 @@ Proof.
    pose proof (sortX := sorted_sort _ _ _ hX).
    pose proof (sortY := sorted_sort _ _ _ hY).
    destruct (ho.(obligation_head) Γ _ _ _ (tSort kX) (tSort kY) (Sort.super kX) (Sort.super kY) _ _ _ _ _ _
-     cX0 cXT cYT (cumul_Refl _ _ _ _ _ _ hX) wX wY nuX nuY ihX hX hY sortX sortY
+     cX0 cXT cYT (conv_Refl _ _ _  _ _ hX) wX wY nuX nuY ihX hX hY sortX sortY
      (inr (kX; kY; (eq_refl, eq_refl))) ltac:(destruct kX; reflexivity)) as [answer [headG complete]].
    apply (progress_of_answer Γ t u A A' answer left right comparable).
    - unfold Untyped.conv_step. rewrite shortcut.

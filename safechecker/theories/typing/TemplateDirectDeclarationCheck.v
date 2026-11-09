@@ -666,7 +666,7 @@ Proof.
        now apply direct_bind_none. }
   destruct soundB as [[t [T [[typedt erasedt] erasedT]]]].
   destruct (PCUICAnnotatedTypingBoundary.annotated_typing_boundary (wfΣ := wfΣ) typedt) as [sT sortedT].
-  destruct (@direct_model_cumul_total cf gc pc pst Σ declarations backend conversion [] T A sT s sortedT typedA)
+  destruct (@direct_model_conv_total cf gc pc pst Σ declarations backend conversion [] T A sT s sortedT typedA)
     as [r ran].
   pose proof (ran' := ran). cbn [trans_local map] in ran'. rw erasedT erasedA in ran'.
   destruct r as [plan|].
@@ -676,7 +676,7 @@ Proof.
   { eapply direct_bind_some; [exact sorted|]. rw rel.
     eapply direct_bind_some; [exact inferred|]. eapply direct_bind_some; [exact ran'|apply hasdef_ret]. }
   exists rawb, plan. split; [reflexivity|split; [reflexivity|]].
-  destruct (@direct_model_cumul_sound cf gc pc pst Σ declarations backend conversion [] T A sT s plan
+  destruct (@direct_model_conv_sound cf gc pc pst Σ declarations backend conversion [] T A sT s plan
     sortedT typedA ran) as [_ elaborated].
   destruct (elaborated t typedt) as [[t' [typedt' erasedt']]].
   apply sq. exists {| cst_type := A; cst_body := Some t'; cst_universes := raw.(Ast.Env.cst_universes);

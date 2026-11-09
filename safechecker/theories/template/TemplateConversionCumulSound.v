@@ -97,7 +97,7 @@ Context (run : forall q, partial (template_split_response q)).
 (** The weak head normal form of a type is a type convertible with it. *)
 Context (head : forall Γ A s, typing Σ Γ A (tSort s) ->
   exists H, run (split_local (request_whnf (trans_local Γ) (trans A))) ↦ Some (trans H) /\
-    ∥ typing Σ Γ H (tSort s) * cumulSpec0 typing Σ Γ Conv A H (tSort s) ∥).
+    ∥ typing Σ Γ H (tSort s) * convSpec0 typing Σ Γ  A H (tSort s) ∥).
 
 (** An accepted conversion of two types relates them by a chain. *)
 Context (conv : forall Γ B A sB sA, typing Σ Γ B (tSort sB) -> typing Σ Γ A (tSort sA) ->
@@ -154,7 +154,7 @@ Lemma chain_sort_step {Γ b a s} :
   eq_sort (global_ext_constraints Σ) b a -> Chain Σ Γ (tSort b) (tSort a).
 Proof.
   intros hb wa e. refine (chain_cons (Sort.super a; _) (chain_nil _ _ _)).
-  apply cumul_Sort; [exact (typing_wf_local hb)|exact (typing_sort_wf wfΣ hb)|exact wa|exact e].
+  apply conv_Sort; [exact (typing_wf_local hb)|exact (typing_sort_wf wfΣ hb)|exact wa|exact e].
 Qed.
 
 Lemma cumul_plan_prod_cases na D plan :

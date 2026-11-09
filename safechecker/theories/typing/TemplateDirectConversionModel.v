@@ -32,14 +32,14 @@ Class direct_conversion_contract {cf : checker_flags} {gc : GuardChecker} {pc : 
     exists H,
       @template_backend_run declarations (template_universes Σ) backend
         (split_local (request_whnf (trans_local Γ) (trans A))) ↦ Some (trans H) /\
-      ∥ typing Σ Γ H (tSort s) * cumulSpec0 typing Σ Γ Conv A H (tSort s) *
+      ∥ typing Σ Γ H (tSort s) * convSpec0 typing Σ Γ  A H (tSort s) *
         TypingCertificates.whnf Σ Γ H ∥;
   direct_model_conversion_total : forall Γ t u A s,
     ∥ typing Σ Γ t A ∥ -> ∥ typing Σ Γ u A ∥ -> ∥ typing Σ Γ A (tSort s) ∥ ->
     exists answer,
       @infer_template_backend_conversion declarations (template_universes Σ) backend
         (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
-      (answer = true <-> ∥ cumulSpec0 typing Σ Γ Conv t u A ∥);
+      (answer = true <-> ∥ convSpec0 typing Σ Γ  t u A ∥);
   (** Two types of possibly different sorts, compared up to a chain (an inferred type
       against an expected one, until the Cumul check of note 46 replaces it). *)
   direct_model_types_total : forall Γ X Y a b,
@@ -51,15 +51,15 @@ Class direct_conversion_contract {cf : checker_flags} {gc : GuardChecker} {pc : 
   (** The Cumul comparison of a declaration's top level check (note 63):
       it accepts every raise, and an accepted plan elaborates a term of the
       inferred type into one of the expected type, read back up to eta. *)
-  direct_model_cumul_complete : forall Γ X A sX sA,
+  direct_model_conv_complete : forall Γ X A sX sA,
     typing Σ Γ X (tSort sX) -> typing Σ Γ A (tSort sA) -> PCUICArityRaise.Raise Σ Γ X A ->
     exists plan, @template_backend_cumul declarations (template_universes Σ) backend
       (trans_local Γ) (trans X) (trans A) ↦ Some (Some plan);
-  direct_model_cumul_total : forall Γ X A sX sA,
+  direct_model_conv_total : forall Γ X A sX sA,
     typing Σ Γ X (tSort sX) -> typing Σ Γ A (tSort sA) ->
     exists r, @template_backend_cumul declarations (template_universes Σ) backend
       (trans_local Γ) (trans X) (trans A) ↦ Some r;
-  direct_model_cumul_sound : forall Γ B A sB sA plan,
+  direct_model_conv_sound : forall Γ B A sB sA plan,
     typing Σ Γ B (tSort sB) -> typing Σ Γ A (tSort sA) ->
     @template_backend_cumul declarations (template_universes Σ) backend
       (trans_local Γ) (trans B) (trans A) ↦ Some (Some plan) ->
@@ -72,7 +72,7 @@ Lemma direct_model_head_total {cf : checker_flags} {gc : GuardChecker} {pc : Pos
   exists H,
     @template_backend_run declarations (template_universes Σ) backend
       (split_local (request_whnf (trans_local Γ) (trans A))) ↦ Some (trans H) /\
-    ∥ typing Σ Γ H (tSort s) * cumulSpec0 typing Σ Γ Conv A H (tSort s) ∥.
+    ∥ typing Σ Γ H (tSort s) * convSpec0 typing Σ Γ  A H (tSort s) ∥.
 Proof.
   destruct (@direct_model_head_complete cf gc pc pst Σ declarations backend conversion Γ A s sorted)
     as [H [computed [[[typed converted] normal]]]].
@@ -85,7 +85,7 @@ Lemma direct_model_conversion_iff {cf : checker_flags} {gc : GuardChecker} {pc :
     (sorted : ∥ typing Σ Γ A (tSort s) ∥) :
   @infer_template_backend_conversion declarations (template_universes Σ) backend
     (trans_local Γ) (trans t) (trans u) ↦ Some true <->
-  ∥ cumulSpec0 typing Σ Γ Conv t u A ∥.
+  ∥ convSpec0 typing Σ Γ  t u A ∥.
 Proof.
   destruct (@direct_model_conversion_total cf gc pc pst Σ declarations backend conversion _ _ _ _ _
     left right sorted) as [answer [computed correct]].
@@ -110,18 +110,18 @@ Proof.
     exists H. split.
     + exact (template_split_graph_value _ _ _ _ computed).
     + apply sq. split; [split; [|exact converted]|exact normal].
-      exact (cumul_typing wfΣ _ Conv _ _ _ converted).2.
+      exact (conv_typing wfΣ _  _ _ _ converted).2.
   - intros Γ t u A s left right sorted.
     exact (infer_template_conversion_split_total wfΣ hInj hHeads hNorm hComparison translated
       left right sorted).
   - intros Γ X Y a b hX hY.
     exact (infer_template_conversion_split_types wfΣ hInj hHeads hNorm hComparison translated hX hY).
   - intros Γ X A sX sA hX hA r.
-    exact (template_split_cumul_complete wfΣ hInj hHeads hNorm hComparison translated hX hA r).
+    exact (template_split_conv_complete wfΣ hInj hHeads hNorm hComparison translated hX hA r).
   - intros Γ X A sX sA hX hA.
-    exact (template_split_cumul_total wfΣ hInj hHeads hNorm hComparison translated hX hA).
+    exact (template_split_conv_total wfΣ hInj hHeads hNorm hComparison translated hX hA).
   - intros Γ B A sB sA plan hB hA run.
-    exact (template_split_cumul_sound wfΣ hInj hHeads hNorm hComparison translated hB hA run).
+    exact (template_split_conv_sound wfΣ hInj hHeads hNorm hComparison translated hB hA run).
 Qed.
 
 Definition staged_direct_conversion_contract {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {retro : RetroknowledgeWellformed Σ}
@@ -138,18 +138,18 @@ Proof.
     exists H. split.
     + exact (staged_split_graph_value _ _ _ _ computed).
     + apply sq. split; [split; [|exact converted]|exact normal].
-      exact (cumul_typing wfΣ _ Conv _ _ _ converted).2.
+      exact (conv_typing wfΣ _  _ _ _ converted).2.
   - intros Γ t u A s left right sorted.
     exact (infer_template_conversion_staged_total wfΣ hInj hHeads hNorm hComparison ds translated
       left right sorted).
   - intros Γ X Y a b hX hY.
     exact (infer_template_conversion_staged_types wfΣ hInj hHeads hNorm hComparison ds translated hX hY).
   - intros Γ X A sX sA hX hA r.
-    exact (staged_cumul_complete wfΣ hInj hHeads hNorm hComparison ds translated hX hA r).
+    exact (staged_conv_complete wfΣ hInj hHeads hNorm hComparison ds translated hX hA r).
   - intros Γ X A sX sA hX hA.
-    exact (staged_cumul_total wfΣ hInj hHeads hNorm hComparison ds translated hX hA).
+    exact (staged_conv_total wfΣ hInj hHeads hNorm hComparison ds translated hX hA).
   - intros Γ B A sB sA plan hB hA run.
-    exact (staged_cumul_sound wfΣ hInj hHeads hNorm hComparison ds translated hB hA run).
+    exact (staged_conv_sound wfΣ hInj hHeads hNorm hComparison ds translated hB hA run).
 Qed.
 
 (** Reading an inductive signature does not confer constructor or elimination

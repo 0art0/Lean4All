@@ -29,7 +29,7 @@ The guard checker and positivity criterion are class parameters, not assumptions
   executable positivity check (`TemplateNestedPositivityLinks.v`); the
   production link `TemplateNestedUniformPositivity.v` checks nested
   positivity and recorded uniform parameters per body. Soundness: accepted
-  runs give `wf` under `uniform_comparison_positivity_criterion (cumulSpec0
+  runs give `wf` under `uniform_comparison_positivity_criterion (convSpec0
   typing)`. Completeness: environments well formed under that criterion and
   fixpoint-free with decreasing openings (`nested_env_fixfree`) are accepted.
   Termination of nested inspection is formal (LPO opening bound); definedness

@@ -138,29 +138,29 @@ Qed.
 
     The companion of [substitution]; upstream substitutes into the untyped
     cumulativity relation instead, which does not exist on this branch. *)
-Lemma substitution_cumulSpec0 {Γ Γ' Δ s pb M N A} :
+Lemma substitution_convSpec0 {Γ Γ' Δ s  M N A} :
   subslet Σ Γ s Γ' ->
   wf_local Σ (Γ ,,, Γ' ,,, Δ) ->
-  @cumulSpec0 cf gc typing Σ (Γ ,,, Γ' ,,, Δ) pb M N A ->
-  @cumulSpec0 cf gc typing Σ (Γ ,,, subst_context s 0 Δ) pb
+  @convSpec0 cf gc typing Σ (Γ ,,, Γ' ,,, Δ)  M N A ->
+  @convSpec0 cf gc typing Σ (Γ ,,, subst_context s 0 Δ)
     (subst s #|Δ| M) (subst s #|Δ| N) (subst s #|Δ| A).
 Proof using wfΣ gc gcc positivity_stable.
   intros hs wf h.
   rw !subst_inst.
-  eapply cumulSpec0_inst; [| |exact (wf_local_closed_context wf)|exact h].
+  eapply convSpec0_inst; [| |exact (wf_local_closed_context wf)|exact h].
   - eapply substitution_wf_local; [exact hs|exact wf].
   - eapply subslet_well_subst; [exact hs|].
     eapply substitution_wf_local; [exact hs|exact wf].
 Qed.
 
-Corollary substitution_cumulSpec0_0 {Γ Γ' s pb M N A} :
+Corollary substitution_convSpec0_0 {Γ Γ' s  M N A} :
   subslet Σ Γ s Γ' ->
   wf_local Σ (Γ ,,, Γ') ->
-  @cumulSpec0 cf gc typing Σ (Γ ,,, Γ') pb M N A ->
-  @cumulSpec0 cf gc typing Σ Γ pb (subst0 s M) (subst0 s N) (subst0 s A).
+  @convSpec0 cf gc typing Σ (Γ ,,, Γ')  M N A ->
+  @convSpec0 cf gc typing Σ Γ  (subst0 s M) (subst0 s N) (subst0 s A).
 Proof using wfΣ gc gcc positivity_stable.
   intros hs wf h.
-  exact (substitution_cumulSpec0 (Δ := []) hs wf h).
+  exact (substitution_convSpec0 (Δ := []) hs wf h).
 Qed.
 
 End Substitution.

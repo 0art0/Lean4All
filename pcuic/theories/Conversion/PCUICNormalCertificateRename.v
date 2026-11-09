@@ -29,7 +29,7 @@
     [whred Σ Γ t t' -> whred Σ (Γ ,, d) (lift0 1 t) (lift0 1 t')].  The
     relation has seventy-two constructors; twenty-nine of them fall to
     transporting the typing premises by [nren_typing], the conversion
-    decorations by [nren_cumul], and rebuilding the node, and forty-one need
+    decorations by [nren_conv], and rebuilding the node, and forty-one need
     their own argument: the binder extensions through [nren_snoc] and
     [nren_app], the record [irrelevant_case_data] with its two type
     derivations and its normal-form DISEQUALITY, which is where layer one is
@@ -1024,13 +1024,13 @@ Lemma ren_neutral_proj {pr u params s c md id cd pd sr nI nparams nc nfield u' a
   certified_derivation Σ (nj_args Δ (map (rename g) params)
     (rename_telescope g (List.rev (subst_instance u (md.(ind_params) : context))))
     (rename_nf g nparams)) ->
-  cumulSpec0 typing Σ Γ Conv (tInd pr.(proj_ind) u' args) (tInd pr.(proj_ind) u params) (tSort sr) ->
+  convSpec0 typing Σ Γ  (tInd pr.(proj_ind) u' args) (tInd pr.(proj_ind) u params) (tSort sr) ->
   certified_derivation Σ (nj_neutral Δ (rename g c) (rename_nf g nc)
     (rename g (tInd pr.(proj_ind) u' args)) src) ->
   certified_derivation Σ (nj_type Δ
     (rename g (subst0 (c :: List.rev params) pd.(proj_type)@[u]))
     (rename_nf g nfield) s) ->
-  compare_sort Σ Conv (subst_instance_sort u pd.(proj_sort)) s ->
+  eq_sort Σ  (subst_instance_sort u pd.(proj_sort)) s ->
   normal_sort_eqb Σ src sr = true ->
   certified_derivation Σ (nj_type Γ (tInd pr.(proj_ind) u' args) nTc src) ->
   certified_derivation Σ (nj_type Δ (rename g (tInd pr.(proj_ind) u' args)) (rename_nf g nTc) src) ->
@@ -1054,7 +1054,7 @@ Proof.
     [exact hd|exact hcu| |exact hne|exact hI|exact hparams| |exact hc
     |exact hfield|exact hcmp|exact hss|exact hcache| |exact hread|exact typed'].
   - rw length_map //.
-  - exact (cumulSpec0_rename (nren_renaming hr)
+  - exact (convSpec0_rename (nren_renaming hr)
       (wf_local_closed_context (typing_wf_local
         (deep_type_has_type Σ _ _ _ _ sourceCache))) compatible).
   - rw length_map //.
@@ -1666,7 +1666,7 @@ Lemma ren_neutral_app {na sA sB A B f a S nf nA nB narg na' sA' sB' A' B' nTf na
   certified_derivation Σ (nj_whne Δ (rename g (tApp na sA sB A B f a))) ->
   isFixApp f = false ->
   lift_typing typing Σ Γ (j_vass_s na A sA) ->
-  cumulSpec0 typing Σ Γ Conv (tProd na' sA' sB' A' B') (tProd na sA sB A B)
+  convSpec0 typing Σ Γ  (tProd na' sA' sB' A' B') (tProd na sA sB A B)
     (tSort (Sort.sort_of_product sA sB)) ->
   certified_derivation Σ (nj_neutral Δ (rename g f) (rename_nf g nf)
     (rename g (tProd na' sA' sB' A' B')) S) ->
@@ -1692,7 +1692,7 @@ Proof.
     [exact hne| |exact (nren_lt_vass hj)| |exact hhead|exact hA|exact hB
     |exact harg|exact hs|exact hcache|exact harg'|exact ht'|exact hT'].
   - rw isFixApp_rename. exact hfix.
-  - exact (cumulSpec0_rename (nren_renaming hr)
+  - exact (convSpec0_rename (nren_renaming hr)
       (wf_local_closed_context (lift_typing_wf_local hj)) compatible).
 Defined.
 
@@ -2537,8 +2537,8 @@ Create HintDb certnren.
 
 Ltac ren_prelude hr :=
   repeat match goal with
-  | H : cumulSpec0 typing _ _ _ _ _ _, T : typing _ _ _ _ |- _ =>
-      apply (nren_cumul hr T) in H
+  | H : convSpec0 typing _ _  _ _ _, T : typing _ _ _ _ |- _ =>
+      apply (nren_conv hr T) in H
   end;
   repeat match goal with H : typing _ _ _ _ |- _ => apply (nren_typing hr) in H end;
   repeat match goal with

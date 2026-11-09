@@ -792,7 +792,7 @@ Lemma template_generic_typed_telescope {cf : checker_flags} {gc : GuardChecker} 
     (arguments : ctx_inst (typing Σ) Γ args (List.rev tel))
     (sorted : typing Σ Γ (it_mkProd_or_LetIn tel s T) (tSort (it_sort_of_prod tel s))) :
   exists C,
-    ∥ cumulSpec0 typing Σ Γ Conv C (subst0 (ctx_inst_sub arguments) T) (tSort s) ∥ /\
+    ∥ convSpec0 typing Σ Γ  C (subst0 (ctx_inst_sub arguments) T) (tSort s) ∥ /\
     exec (TemplatePartial.p_apply_type TemplatePartial.call_whnf (trans_local Γ)
       (trans (it_mkProd_or_LetIn tel s T)) (map trans args)) (Some (trans C)).
 Proof.
@@ -892,12 +892,12 @@ Proof.
   pose proof (aritySorted := type_annotated_prod (wfΣ := wfΣ) bodySorted).
   destruct (template_generic_typed_telescope declarations universes (model := staged_model)
     wfΣ Γ _ _ _ args instances aritySorted) as [X [[types] applied]].
-  change (cumulSpec0 typing Σ Γ Conv X (tSort (subst_instance inst id.(ind_sort)))
+  change (convSpec0 typing Σ Γ  X (tSort (subst_instance inst id.(ind_sort)))
     (tSort (Sort.super (subst_instance inst id.(ind_sort))))) in types.
   assert (original : typing Σ Γ (tInd ind inst args) (tSort (subst_instance inst id.(ind_sort)))).
   { eapply template_source_head_typing; [exact wfΣ|exact typed|]. now econstructor. }
   exists X. split.
-  - constructor. eapply type_Conv; [exact original|exact (cumul_typing wfΣ _ Conv _ _ _ types).1|now apply cumul_Sym].
+  - constructor. eapply type_Conv; [exact original|exact (conv_typing wfΣ _  _ _ _ types).1|now apply conv_Sym].
   - cbn [trans]. eapply (template_generic_infer_mkApps declarations universes (model := staged_model)).
     + apply staged_split_value_graph.
       exact (staged_split_inductive_reader Σ wfΣ ds translated universes _ _ _ _ _ declared).
@@ -927,7 +927,7 @@ Proof.
   { eapply template_source_head_typing; [exact wfΣ|exact typed|]. now econstructor. }
   exists X. split.
   - constructor. eapply type_Conv;
-      [exact original|exact (cumul_typing wfΣ _ Conv _ _ _ types).1|now apply cumul_Sym].
+      [exact original|exact (conv_typing wfΣ _  _ _ _ types).1|now apply conv_Sym].
   - cbn [trans]. eapply (template_generic_infer_mkApps declarations universes (model := staged_model)).
     + exact (staged_bare_constructor_reader _ _ _ _ _ _ _ declared consistent).
     + rw (template_constructor_arity wfΣ declared). exact applied.
@@ -2381,7 +2381,7 @@ Theorem isconv_template_staged_total {Γ t u A s}
  (sorted : ∥ typing Σ Γ A (tSort s) ∥) :
  exists answer,
  isconv_template_staged ds universes (trans_local Γ) (trans A) s (trans t) (trans u) ↦ Some answer /\
- (answer = true <-> ∥ cumulSpec0 typing Σ Γ Conv t u A ∥).
+ (answer = true <-> ∥ convSpec0 typing Σ Γ  t u A ∥).
 Proof.
  pose (problem := {| problem_context := Γ; problem_left := t; problem_right := u;
    problem_type := A; problem_sort := s; problem_kind := CompareValue;
@@ -2420,7 +2420,7 @@ Corollary isconv_template_staged_iff {Γ t u A s}
  (left : ∥ typing Σ Γ t A ∥) (right : ∥ typing Σ Γ u A ∥)
  (sorted : ∥ typing Σ Γ A (tSort s) ∥) :
  (isconv_template_staged ds universes (trans_local Γ) (trans A) s (trans t) (trans u) ↦ Some true) <->
- ∥ cumulSpec0 typing Σ Γ Conv t u A ∥.
+ ∥ convSpec0 typing Σ Γ  t u A ∥.
 Proof.
  destruct (isconv_template_staged_total left right sorted) as [answer [computed agrees]].
  split.
@@ -2429,7 +2429,7 @@ Proof.
  - intro converted. pose proof (proj2 agrees converted) as same. now rw same in computed.
 Qed.
 Theorem staged_type_head_total Γ A s (sorted : typing Σ Γ A (tSort s)) :
- {H : term & cumulSpec0 typing Σ Γ Conv A H (tSort s) * C.whnf Σ Γ H *
+ {H : term & convSpec0 typing Σ Γ  A H (tSort s) * C.whnf Σ Γ H *
    graph body (split_local (request_whnf (trans_local Γ) (trans A))) (Some (trans H))}.
 Proof. exact (template_backend_type_head_total wfΣ hInj hHeads hNorm hComparison environment head_rule Γ A s sorted). Qed.
 
@@ -2485,12 +2485,12 @@ Proof.
  pose proof (aritySorted := type_annotated_prod (wfΣ := wfΣ) bodySorted).
  destruct (template_source_telescope_typed wfΣ Γ _ _ _ args instances aritySorted)
    as [X [types computed]].
- change (cumulSpec0 typing Σ Γ Conv X (tSort (subst_instance inst id.(ind_sort)))
+ change (convSpec0 typing Σ Γ  X (tSort (subst_instance inst id.(ind_sort)))
    (tSort (Sort.super (subst_instance inst id.(ind_sort))))) in types.
  assert (original : typing Σ Γ (tInd ind inst args) (tSort (subst_instance inst id.(ind_sort)))).
  { eapply template_source_head_typing; [exact wfΣ|exact typed|]. now econstructor. }
  exists X. split.
- - eapply type_Conv; [exact original|exact (cumul_typing wfΣ _ Conv _ _ _ types).1|now apply cumul_Sym].
+ - eapply type_Conv; [exact original|exact (conv_typing wfΣ _  _ _ _ types).1|now apply conv_Sym].
  - cbn [trans]. eapply (TemplateConversionPartialProofs.TemplateConversionPartialInference.template_generic_infer_mkApps declarations universes
      (model := template_backend_local_model declarations universes (backend := staged_backend))).
    + eapply template_view_inductive_reader. exact declared.
@@ -2513,7 +2513,7 @@ Proof.
  assert (original : typing Σ Γ (tConstruct ind k inst args) (cstr_node_type ind md cd inst args)).
  { eapply template_source_head_typing; [exact wfΣ|exact typed|]. now econstructor. }
  exists X. split.
- - eapply type_Conv; [exact original|exact (cumul_typing wfΣ _ Conv _ _ _ types).1|now apply cumul_Sym].
+ - eapply type_Conv; [exact original|exact (conv_typing wfΣ _  _ _ _ types).1|now apply conv_Sym].
  - cbn [trans]. eapply (TemplateConversionPartialProofs.TemplateConversionPartialInference.template_generic_infer_mkApps declarations universes
      (model := template_backend_local_model declarations universes (backend := staged_backend))).
    + exact (template_backend_constructor_reader wfΣ declarations environment universes _ _ _ _ _ _ _ declared consistent).
@@ -2567,7 +2567,7 @@ Theorem infer_template_conversion_staged_total {Γ t u A s}
  (sorted : ∥ typing Σ Γ A (tSort s) ∥) :
  exists answer,
  infer_template_conversion_staged ds universes (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
- (answer = true <-> ∥ cumulSpec0 typing Σ Γ Conv t u A ∥).
+ (answer = true <-> ∥ convSpec0 typing Σ Γ  t u A ∥).
 Proof.
  exact (infer_template_conversion_backend_total wfΣ hInj hHeads hNorm hComparison environment head_rule staged_leaves
    (fun Γ t u A s left right sorted => isconv_template_staged_total left right sorted) left right sorted).
@@ -2609,7 +2609,7 @@ Corollary infer_template_conversion_staged_iff {Γ t u A s}
  (left : ∥ typing Σ Γ t A ∥) (right : ∥ typing Σ Γ u A ∥)
  (sorted : ∥ typing Σ Γ A (tSort s) ∥) :
  (infer_template_conversion_staged ds universes (trans_local Γ) (trans t) (trans u) ↦ Some true) <->
- ∥ cumulSpec0 typing Σ Γ Conv t u A ∥.
+ ∥ convSpec0 typing Σ Γ  t u A ∥.
 Proof.
  destruct (infer_template_conversion_staged_total left right sorted) as [answer [computed agrees]].
  split.
@@ -2617,30 +2617,30 @@ Proof.
    apply agrees. specialize (result terminates). specialize (accepts terminates). congruence.
  - intro converted. pose proof (proj2 agrees converted) as same. now rw same in computed.
 Qed.
-Theorem staged_cumul_complete {Γ X A sX sA}
+Theorem staged_conv_complete {Γ X A sX sA}
  (hX : typing Σ Γ X (tSort sX)) (hA : typing Σ Γ A (tSort sA)) (r : PCUICArityRaise.Raise Σ Γ X A) :
  exists plan, TemplateConversionCumul.template_backend_cumul declarations universes
    (trans_local Γ) (trans X) (trans A) ↦ Some (Some plan).
 Proof.
- exact (template_backend_cumul_complete wfΣ hInj hHeads hNorm hComparison environment head_rule
+ exact (template_backend_conv_complete wfΣ hInj hHeads hNorm hComparison environment head_rule
    Γ X A sX sA hX hA r).
 Qed.
 
-Theorem staged_cumul_total {Γ X A sX sA}
+Theorem staged_conv_total {Γ X A sX sA}
  (hX : typing Σ Γ X (tSort sX)) (hA : typing Σ Γ A (tSort sA)) :
  exists r, TemplateConversionCumul.template_backend_cumul declarations universes
    (trans_local Γ) (trans X) (trans A) ↦ Some r.
 Proof.
- exact (template_backend_cumul_total wfΣ hInj hHeads hNorm hComparison environment head_rule
+ exact (template_backend_conv_total wfΣ hInj hHeads hNorm hComparison environment head_rule
    Γ X A sX sA hX hA).
 Qed.
 
-Theorem staged_cumul_sound {Γ B A sB sA plan}
+Theorem staged_conv_sound {Γ B A sB sA plan}
  (hB : typing Σ Γ B (tSort sB)) (hA : typing Σ Γ A (tSort sA))
  (run : TemplateConversionCumul.template_backend_cumul declarations universes
    (trans_local Γ) (trans B) (trans A) ↦ Some (Some plan)) :
  TemplateConversionCumulSound.cumul_sound (Σ := Σ) Γ B A plan.
 Proof.
- exact (template_backend_cumul_sound wfΣ hInj hHeads hNorm hComparison environment head_rule hB hA run).
+ exact (template_backend_conv_sound wfΣ hInj hHeads hNorm hComparison environment head_rule hB hA run).
 Qed.
 End Totality.

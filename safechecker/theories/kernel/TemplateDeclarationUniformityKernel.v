@@ -36,9 +36,9 @@ Definition declaration_uniform_certificate {cf:checker_flags}{gc:GuardChecker}
  Σ owner u members nrec :=
  declaration_source Σ owner.(inductive_mind) u
    (fun ind => Box (ind.(inductive_mind) = owner.(inductive_mind) /\ ind.(inductive_ind) < members))
-   (nested_comparison_nonproof (cumulSpec0 typing) Σ)
-   (nested_comparison_proof (cumulSpec0 typing) Σ)
-   (fun Γ arg formal => ∑ A, cumulSpec0 typing Σ Γ Conv arg formal A) nrec.
+   (nested_comparison_nonproof (convSpec0 typing) Σ)
+   (nested_comparison_proof (convSpec0 typing) Σ)
+   (fun Γ arg formal => ∑ A, convSpec0 typing Σ Γ  arg formal A) nrec.
 
 (** Reader contracts cover both completed environments and pending mutual
     arities. They describe successful typed reads without reducing proof bodies. *)
@@ -52,7 +52,7 @@ Record declaration_uniform_reader_contract {cf:checker_flags}{gc:GuardChecker}{p
    nested_uniform_typed Σ Γ args parameters ->
    exists answer,
      nested_typed_uniform_with run (trans_local Γ) (map trans args) (map trans parameters) ↦ Some answer /\
-     (answer=true <-> ∥All2(fun arg formal=>∑ A,typing Σ Γ arg A * cumulSpec0 typing Σ Γ Conv arg formal A) args parameters∥)
+     (answer=true <-> ∥All2(fun arg formal=>∑ A,typing Σ Γ arg A * convSpec0 typing Σ Γ  arg formal A) args parameters∥)
 }.
 Arguments declaration_source_classification {_ _ _ _ _ _} _ _ _ _ _.
 Arguments declaration_parameter_comparison {_ _ _ _ _ _} _ _ _ _ _.
@@ -136,7 +136,7 @@ Proof.
    rw erased in computed.
    pose proof(nested_partial_result_unique _ _ _ computed classified)as equal.
    inversion equal;subst r.
-   assert (s = sSProp) as -> by (destruct s; cbn in sprop; congruence). apply sq,dus_proof. exists A. split;apply cumul_Refl;assumption.
+   assert (s = sSProp) as -> by (destruct s; cbn in sprop; congruence). apply sq,dus_proof. exists A. split;apply conv_Refl;assumption.
  - apply sq, dus_closed. rw -no_ind_occ_trans erased. exact absent.
  - rw -erased in decomposed.
    destruct (template_trans_inductive_inv wfΣ hInj hNorm typed decomposed)
@@ -595,7 +595,7 @@ Proof.
  - destruct(declaration_uniform_node _ _ _ _ _ typed execution)as[->|[[nonproof] _]];[discriminate|].
    exfalso. destruct opaque as[P[self prop]].
    exact(nested_typed_nonproof_excludes_proof valid injectivity normalization Γ t P nonproof
-     (cumul_typing valid Γ Conv t t P self).1 (cumul_typing valid Γ Conv P P (tSort sSProp) prop).1).
+     (conv_typing valid Γ  t t P self).1 (conv_typing valid Γ  P P (tSort sSProp) prop).1).
  - destruct(declaration_uniform_node _ _ _ _ _ typed execution)as[->|[_ returned]];[discriminate|].
    unfold declaration_uniform_nonproof in returned. rw no_ind_occ_trans absent in returned.
    apply orec_returns_ret_inv in returned. now subst.
@@ -616,7 +616,7 @@ Proof.
      as [b [computed correct]].
    assert(b=true) as ->.
    { apply correct. apply sq. eapply All2_impl;[exact same|]. intros a f [A c]. exists A.
-     split;[exact(cumul_typing valid Γ Conv a f A c).1|exact c]. }
+     split;[exact(conv_typing valid Γ  a f A c).1|exact c]. }
    pose proof(nested_partial_result_unique _ _ _ compared computed) as ->.
    apply orec_returns_ret_inv in returned. now subst.
  - destruct(declaration_uniform_node _ _ _ _ _ typed execution)as[->|[_ returned]];[discriminate|].
@@ -794,7 +794,7 @@ Lemma declaration_checked_constructor_sound i body cd levels
  (checked:on_constructor (lift_typing typing) (Σ,md.(ind_universes)) kn md i body body.(ind_indices) cd levels)
  (execution:declaration_uniform_constructor declarations (nested_positivity_environment_of Σ) kn raw i
    (trans_constructor_body kn #|md.(ind_bodies)| #|md.(ind_params)| (abstract_ind_instance md) cd) ↦ true):
- ∥constructor_uniform (cumulSpec0 typing) (Σ,md.(ind_universes)) kn md cd.(cstr_type)∥.
+ ∥constructor_uniform (convSpec0 typing) (Σ,md.(ind_universes)) kn md cd.(cstr_type)∥.
 Proof.
  rw (declaration_uniform_checked_setup Σ declarations kn md raw i body cd prefix block) in execution.
  destruct(Nat.leb md.(ind_npars_rec) md.(ind_npars));
@@ -839,7 +839,7 @@ Lemma declaration_checked_block_sound
  (execution:declaration_uniform_block declarations (nested_positivity_environment_of Σ) kn raw ↦ true):
  forall i body,nth_error md.(ind_bodies) i=Some body ->
  forall cd,In cd body.(ind_ctors) ->
- ∥constructor_uniform (cumulSpec0 typing) (Σ,md.(ind_universes)) kn md cd.(cstr_type)∥.
+ ∥constructor_uniform (convSpec0 typing) (Σ,md.(ind_universes)) kn md cd.(cstr_type)∥.
 Proof.
  unfold declaration_uniform_block in execution.
  destruct(Nat.leb _ _);[|apply uniform_return_observation in execution;discriminate].

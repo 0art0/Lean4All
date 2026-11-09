@@ -18,7 +18,7 @@ Qed.
 
 Section Declarations.
 Context {cf:checker_flags}{gc:GuardChecker}.
-Let comparison := cumulSpec0 typing.
+Let comparison := convSpec0 typing.
 Let judgments := lift_typing typing.
 
 Lemma uniform_on_inductive Σ kn md

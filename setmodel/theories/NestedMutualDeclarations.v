@@ -236,7 +236,7 @@ Corollary nested_declaration_constructor_production {cf : checker_flags} {gc : G
  source target md originals Σ params result s ctor :
  nested_binders_valid source target [] params ->
  nested_constructor_valid source target md originals (nested_binders_context params) ctor.2 ->
- comparison_positive_constructor (cumulSpec0 typing) Σ target md result []
+ comparison_positive_constructor (convSpec0 typing) Σ target md result []
  (cstr_type (nested_declaration_constructor target (abstract_ind_instance md) originals params result s ctor)).
 Proof. intros hp hc. apply positive_constructor_is_comparison_nested. eapply nested_declaration_constructor_positive; eassumption. Qed.
 Lemma nested_declaration_block_parameters target universes params originals copies :

@@ -71,7 +71,7 @@ Lemma projection_observations_subslet {Γ ind md id cd u pars pars' c c'} :
   conv_subslet (Σ := Σ) Γ (List.rev pars) (List.rev pars')
     (subst_instance u (smash_context [] md.(ind_params))) ->
   (forall k pd, nth_error id.(ind_projs) k = Some pd ->
-    cumulSpec0 typing Σ Γ Conv
+    convSpec0 typing Σ Γ
       (tProj (mkProjection ind md.(ind_npars) k) u pars (subst_instance_sort u pd.(proj_sort)) c)
       (tProj (mkProjection ind md.(ind_npars) k) u pars' (subst_instance_sort u pd.(proj_sort)) c')
       (subst0 (c :: List.rev pars) pd.(proj_type)@[u])) ->
@@ -127,7 +127,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
 Lemma projection_scrutinee_right {Γ p md id cd pd u args args' c c'} :
   declared_projection Σ p md id cd pd ->
   ctx_inst (typing Σ) Γ args' (List.rev (subst_instance u md.(ind_params))) ->
-  cumul_ctx_inst (fun Δ t t' A => cumulSpec0 typing Σ Δ Conv t t' A)
+  conv_ctx_inst (fun Δ t t' A => convSpec0 typing Σ Δ  t t' A)
     Γ args args' (List.rev (subst_instance u md.(ind_params))) ->
   Σ ;;; Γ |- c : tInd p.(proj_ind) u args ->
   Σ ;;; Γ |- c' : tInd p.(proj_ind) u args ->
@@ -141,10 +141,10 @@ Proof using wfΣ gc gcc positivity_stable.
   pose proof (hw := typing_wf_local hc).
   assert (htel : ind_telescope md id u = subst_instance u md.(ind_params)).
   { unfold ind_telescope. rw hnoidx. reflexivity. }
-  assert (hconv : cumulSpec0 typing Σ Γ Conv
+  assert (hconv : convSpec0 typing Σ Γ
     (tInd p.(proj_ind) u args) (tInd p.(proj_ind) u args')
     (tSort (subst_instance_sort u id.(ind_sort)))).
-  { eapply cumul_Ind; [exact hw|exact (proj1 (proj1 hd))|exact hu|exact hu
+  { eapply conv_Ind; [exact hw|exact (proj1 (proj1 hd))|exact hu|exact hu
       |reflexivity|].
     now rw htel. }
   eapply type_Conv; [exact hc'| |exact hconv].
@@ -159,12 +159,12 @@ Lemma projection_type_conversion {Γ p md id cd pd u args args' c c'} :
   #|args| = md.(ind_npars) -> #|args'| = md.(ind_npars) ->
   ctx_inst (typing Σ) Γ args (List.rev (subst_instance u md.(ind_params))) ->
   ctx_inst (typing Σ) Γ args' (List.rev (subst_instance u md.(ind_params))) ->
-  cumul_ctx_inst (fun Δ t t' A => cumulSpec0 typing Σ Δ Conv t t' A)
+  conv_ctx_inst (fun Δ t t' A => convSpec0 typing Σ Δ  t t' A)
     Γ args args' (List.rev (subst_instance u md.(ind_params))) ->
   conv_subslet (Σ := Σ) Γ (List.rev args) (List.rev args')
     (subst_instance u (smash_context [] md.(ind_params))) ->
-  cumulSpec0 typing Σ Γ Conv c c' (tInd p.(proj_ind) u args) ->
-  cumulSpec0 typing Σ Γ Conv
+  convSpec0 typing Σ Γ  c c' (tInd p.(proj_ind) u args) ->
+  convSpec0 typing Σ Γ
     (subst0 (c :: List.rev args) pd.(proj_type)@[u])
     (subst0 (c' :: List.rev args') pd.(proj_type)@[u])
     (tSort (subst_instance_sort u pd.(proj_sort))).
@@ -187,7 +187,7 @@ Proof using wfΣ gc gcc positivity_stable.
   destruct d as [na [b|] A sd]; [discriminate hb|].
   pose proof (hsort := on_proj_sort _ _ _ _ _ _ _ hp).
   assert (hobs : forall k pd0, nth_error id.(ind_projs) k = Some pd0 ->
-    cumulSpec0 typing Σ Γ Conv
+    convSpec0 typing Σ Γ
       (tProj (mkProjection p.(proj_ind) md.(ind_npars) k) u args
         (subst_instance_sort u pd0.(proj_sort)) c)
       (tProj (mkProjection p.(proj_ind) md.(ind_npars) k) u args'
@@ -197,8 +197,8 @@ Proof using wfΣ gc gcc positivity_stable.
     assert (hd0 : declared_projection Σ
       (mkProjection p.(proj_ind) md.(ind_npars) k) md id cd pd0)
       by exact (conj (proj1 hd) (conj hk eq_refl)).
-    eapply cumul_Proj;
-      [exact hd0|apply compare_sort_refl| | |exact hu|exact hu|exact hlen| |
+    eapply conv_Proj;
+      [exact hd0|apply eq_sort_refl| | |exact hu|exact hu|exact hlen| |
        exact hargs|exact hcc|reflexivity].
     { exact (typing_wf_sort wfΣ (declared_projection_sorting hd0 hc hlen hi)). }
     { (* the two observations record the SAME instance *)
@@ -230,22 +230,22 @@ Proof using wfΣ gc gcc positivity_stable.
     unfold projection_prefix in hsub. exact hsub. }
   cbn in hsort. rw hleft hright hsort. cbn.
   pose proof (hx := typing_subst_congr_list2 (typing_wf_local hc)
-    (typing_wf_local hA) (cumul_ctx_pb_refl (typing_wf_local hA)) hsub2 hA).
+    (typing_wf_local hA) (conv_ctx_refl (typing_wf_local hA)) hsub2 hA).
   cbn in hx. exact hx.
 Qed.
 
-(** The scrutinee at the RIGHT node's instance.  Only [cumul_Ind] reaches that
+(** The scrutinee at the RIGHT node's instance.  Only [conv_Ind] reaches that
     type, and it is what asks the congruence for the two instances'
     consistency; the right arguments are walked at the right instance by
     transporting the walk across the two instantiations of one telescope, as
     [conv_boundary_Ind] does for a saturated node. *)
 Lemma projection_scrutinee_instance {Γ p md id cd pd u u' args args' c'} :
   declared_projection Σ p md id cd pd ->
-  cmp_universe_instance (compare_universe Σ Conv) u u' ->
+  cmp_universe_instance (eq_universe Σ ) u u' ->
   consistent_instance_ext Σ md.(ind_universes) u ->
   consistent_instance_ext Σ md.(ind_universes) u' ->
   wf_local Σ Γ ->
-  cumul_ctx_inst (typed_cumul (Σ := Σ)) Γ args args'
+  conv_ctx_inst (typed_conv (Σ := Σ)) Γ args args'
     (List.rev (subst_instance u md.(ind_params))) ->
   Σ ;;; Γ |- c' : tInd p.(proj_ind) u args ->
   (Σ ;;; Γ |- c' : tInd p.(proj_ind) u' args')
@@ -258,20 +258,20 @@ Proof using wfΣ gc gcc positivity_stable.
   apply length_zero_iff_nil in hnoidx.
   assert (htel : forall v, ind_telescope md id v = subst_instance v md.(ind_params)).
   { intro v. unfold ind_telescope. rw hnoidx. reflexivity. }
-  assert (hargs' : cumul_ctx_inst (typed_cumul (Σ := Σ)) Γ args args'
+  assert (hargs' : conv_ctx_inst (typed_conv (Σ := Σ)) Γ args args'
     (List.rev (ind_telescope md id u))) by (rw htel; exact hargs).
   pose proof (hept := conv_boundary_Ind hw (proj1 (proj1 hd)) hu hu' hui hargs').
-  assert (hconv : cumulSpec0 typing Σ Γ Conv
+  assert (hconv : convSpec0 typing Σ Γ
     (tInd p.(proj_ind) u args) (tInd p.(proj_ind) u' args')
     (tSort (subst_instance_sort u id.(ind_sort)))).
-  { eapply cumul_Ind; [exact hw|exact (proj1 (proj1 hd))|exact hu|exact hu'
-      |exact hui|exact (cumul_ctx_inst_impl hargs' (fun _ _ _ h => h.1))]. }
+  { eapply conv_Ind; [exact hw|exact (proj1 (proj1 hd))|exact hu|exact hu'
+      |exact hui|exact (conv_ctx_inst_impl hargs' (fun _ _ _ h => h.1))]. }
   split.
   - eapply type_Conv; [exact hc'|exact (snd hept)|exact hconv].
   - (* the right arguments, walked at the RIGHT instance *)
     destruct (conv_boundary_ind_telescope hw (proj1 (proj1 hd)) hu) as [hwu _].
     destruct (conv_boundary_ind_telescope hw (proj1 (proj1 hd)) hu') as [hwu' _].
-    pose proof (hi' := (cumul_ctx_inst_subslet hwu hargs').1).
+    pose proof (hi' := (conv_ctx_inst_subslet hwu hargs').1).
     assert (hargs'' : ctx_inst (typing Σ) Γ args'
       (List.rev (ind_telescope md id u'))).
     { unfold ind_telescope in hi' |- *.
@@ -282,24 +282,24 @@ Qed.
 
 Lemma conv_boundary_Proj {Γ p md id cd pd u u' args args' s s' c c'} :
   declared_projection Σ p md id cd pd ->
-  compare_sort Σ Conv s s' -> wf_sort Σ s' ->
-  cmp_universe_instance (compare_universe Σ Conv) u u' ->
+  eq_sort Σ  s s' -> wf_sort Σ s' ->
+  cmp_universe_instance (eq_universe Σ ) u u' ->
   consistent_instance_ext Σ md.(ind_universes) u ->
   consistent_instance_ext Σ md.(ind_universes) u' ->
   #|args| = md.(ind_npars) ->
   Σ ;;; Γ |- subst0 (c :: List.rev args) pd.(proj_type)@[u] : tSort s ->
-  cumul_ctx_inst (fun Δ t t' A =>
-    cumulSpec0 typing Σ Δ Conv t t' A ×
+  conv_ctx_inst (fun Δ t t' A =>
+    convSpec0 typing Σ Δ  t t' A ×
     (Σ ;;; Δ |- t : A) × (Σ ;;; Δ |- t' : A))
     Γ args args' (List.rev (subst_instance u md.(ind_params))) ->
-  cumulSpec0 typing Σ Γ Conv c c' (tInd p.(proj_ind) u args) ->
+  convSpec0 typing Σ Γ  c c' (tInd p.(proj_ind) u args) ->
   conv_boundary (Σ := Σ) Γ c c' (tInd p.(proj_ind) u args) ->
-  compare_sort Σ Conv (subst_instance_sort u pd.(proj_sort)) s ->
+  eq_sort Σ  (subst_instance_sort u pd.(proj_sort)) s ->
   conv_boundary (Σ := Σ) Γ (tProj p u args s c) (tProj p u' args' s' c')
     (subst0 (c :: List.rev args) pd.(proj_type)@[u]).
 Proof using wfΣ gc gcc positivity_stable.
   intros hd eqs ws' hui hu hu' hlen hs hargs hcc [hc hc0'] hsort.
-  pose proof (hi := cumul_ctx_inst_left hargs).
+  pose proof (hi := conv_ctx_inst_left hargs).
   pose proof (hwpars := conv_boundary_cstr_telescope (typing_wf_local hc) (proj1 hd)
     (annotated_scrutinee_instance (proj1 (proj1 hd)) hc)).
   destruct (on_declared_projection hd) as [[_ _] [[[_ hps] _] _]].
@@ -308,7 +308,7 @@ Proof using wfΣ gc gcc positivity_stable.
   assert (hwP : wf_local Σ (Γ ,,, subst_instance u md.(ind_params))).
   { unfold cstr_telescope in hwpars. rw app_context_assoc in hwpars.
     exact (All_local_env_app_inv hwpars).1. }
-  pose proof (hwalk := cumul_ctx_inst_subslet hwP hargs).
+  pose proof (hwalk := conv_ctx_inst_subslet hwP hargs).
   destruct hwalk as [hi' [ss [ss' [hcs [hcs' hsub2]]]]].
   assert (hpars : conv_subslet (Σ := Σ) Γ (List.rev args) (List.rev args')
     (subst_instance u (smash_context [] md.(ind_params)))).
@@ -320,17 +320,17 @@ Proof using wfΣ gc gcc positivity_stable.
       context_assumptions_subst_instance (onNpars (on_declared_inductive (proj1 (proj1 hd))).1) in H.
     exact H. }
   pose proof (hc' := projection_scrutinee_right hd hi'
-    (cumul_ctx_inst_impl hargs (fun _ _ _ h => h.1)) hc hc0').
+    (conv_ctx_inst_impl hargs (fun _ _ _ h => h.1)) hc hc0').
   split.
   - eapply type_Proj;
       [exact hd|exact (annotated_scrutinee_instance (proj1 (proj1 hd)) hc)
       |exact hc|exact hlen|exact hi|exact hs|exact hsort].
   - pose proof (htsort := declared_projection_sorting hd hc hlen hi).
     pose proof (htconv := projection_type_conversion hd hc hc' hlen hlen' hi hi'
-      (cumul_ctx_inst_impl hargs (fun _ _ _ h => h.1)) hpars hcc).
+      (conv_ctx_inst_impl hargs (fun _ _ _ h => h.1)) hpars hcc).
     pose proof (ws := typing_wf_sort wfΣ hs).
     pose proof (wsd := typing_wf_sort wfΣ htsort).
-    pose proof (hss := cumul_Sort typing Σ Γ Conv _ _ (typing_wf_local hc)
+    pose proof (hss := conv_Sort typing Σ Γ  _ _ (typing_wf_local hc)
       wsd ws hsort).
     (* Everything above stands at the LEFT instance.  The right node records
        its OWN, so its scrutinee, its walk and its type move there, and the two
@@ -340,31 +340,31 @@ Proof using wfΣ gc gcc positivity_stable.
                 (typing_wf_local hc) hargs hc0') as [hc'' hi''].
     pose proof (htsortU' := declared_projection_sorting hd hc'' hlen' hi'').
     pose proof (wsdU' := typing_wf_sort wfΣ htsortU').
-    assert (esortU : compare_sort Σ Conv (subst_instance_sort u pd.(proj_sort))
+    assert (esortU : eq_sort Σ  (subst_instance_sort u pd.(proj_sort))
                        (subst_instance_sort u' pd.(proj_sort)))
-      by (apply (compare_sort_substu _ Conv); exact hui).
+      by (apply (eq_sort_SubstUnivPreserving _ ); exact hui).
     (* the declared field type at the two instances: the fields before this one
        record the instance too, so the two substitutions differ and the
        congruence is read under both of them *)
     pose proof (cInst := declared_projection_instance_conv hd hu hu' hui
                            hc' hc'' hlen' hi' hi'').
-    assert (cFull : cumulSpec0 typing Σ Γ Conv
+    assert (cFull : convSpec0 typing Σ Γ
       (subst0 (c :: List.rev args) pd.(proj_type)@[u])
       (subst0 (c' :: List.rev args') pd.(proj_type)@[u'])
       (tSort (subst_instance_sort u pd.(proj_sort)))).
-    { eapply cumul_Trans;
+    { eapply conv_Trans;
         [exact (wf_local_closed_context (typing_wf_local hc))
         |exact htconv|exact cInst]. }
-    assert (htconvs : cumulSpec0 typing Σ Γ Conv
+    assert (htconvs : convSpec0 typing Σ Γ
       (subst0 (c :: List.rev args) pd.(proj_type)@[u])
       (subst0 (c' :: List.rev args') pd.(proj_type)@[u']) (tSort s)).
-    { eapply cumul_Cumul; [exact cFull| |exact hss].
+    { eapply conv_Conv; [exact cFull| |exact hss].
       exact (type_Sort Σ Γ s (typing_wf_local hs) ws). }
     (* the right node's own sort condition and sorting *)
-    assert (hsortU' : compare_sort Σ Conv
+    assert (hsortU' : eq_sort Σ
               (subst_instance_sort u' pd.(proj_sort)) s').
-    { eapply compare_sort_trans; [apply compare_sort_sym'; exact esortU|].
-      eapply compare_sort_trans; [exact hsort|exact eqs]. }
+    { eapply eq_sort_trans; [apply compare_sort_sym'; exact esortU|].
+      eapply eq_sort_trans; [exact hsort|exact eqs]. }
     assert (htsortU's : Σ ;;; Γ |-
       subst0 (c' :: List.rev args') pd.(proj_type)@[u'] : tSort s')
       by exact (typing_sort_move wsdU' ws' hsortU' (typing_wf_local hc)
@@ -374,7 +374,7 @@ Proof using wfΣ gc gcc positivity_stable.
     { eapply type_Proj;
         [exact hd|exact hu'|exact hc''|exact hlen'|exact hi''|exact htsortU's
         |exact hsortU']. }
-    eapply type_Conv; [exact ht'|exact hs|]. now apply cumul_Sym.
+    eapply type_Conv; [exact ht'|exact hs|]. now apply conv_Sym.
 Qed.
 
 End ProjectionConversionBoundary.
@@ -382,7 +382,7 @@ End ProjectionConversionBoundary.
 (** * The fields of a constructor node
 
     A projection of a constructor is the argument that constructor carries at
-    that field's position.  The typed conversion rule [cumul_proj] asks for the
+    that field's position.  The typed conversion rule [conv_proj] asks for the
     argument's typing at the projection's type as a PREMISE, and that premise is
     what this section proves, so that a consumer of the rule does not have to
     assume it.
@@ -393,7 +393,7 @@ End ProjectionConversionBoundary.
     same telescope by the ARGUMENTS, so the two instantiations agree only once
     the earlier projections are known to be the earlier arguments.  The
     induction on the field index therefore carries the whole relation between
-    the two substitutions, and each step closes one field with [cumul_proj] at
+    the two substitutions, and each step closes one field with [conv_proj] at
     the type the steps before it have aligned. *)
 
 Section ProjectedFields.
@@ -476,7 +476,7 @@ Lemma projected_field_step {k pd arg} :
     (List.rev (List.firstn (md.(ind_npars) + k) args))
     (projection_prefix md cd u k) ->
   (Σ ;;; Γ |- arg : subst0 (c :: List.rev pars) pd.(proj_type)@[u])
-  × cumulSpec0 typing Σ Γ Conv
+  × convSpec0 typing Σ Γ
       (tProj (mkProjection ind md.(ind_npars) k) u pars
         (subst_instance_sort u pd.(proj_sort)) c)
       arg (subst0 (c :: List.rev pars) pd.(proj_type)@[u]).
@@ -514,9 +514,9 @@ Proof using All.
   assert (hargL : Σ ;;; Γ |- arg
       : subst0 (c :: List.rev pars) pd.(proj_type)@[u]).
   { eapply type_Conv; [exact hargR|exact hsort|].
-    apply cumul_Sym. exact hAconv. }
+    apply conv_Sym. exact hAconv. }
   split; [exact hargL|].
-  eapply cumul_proj;
+  eapply conv_proj;
     [exact hproj|exact hargL|cbn; exact harg|exact hdp|exact hwalk|exact hnode].
 Qed.
 
@@ -564,13 +564,13 @@ Proof using All.
     exact hargR.
 Qed.
 
-(** What a consumer of [cumul_proj] wants: the projected field is typed at the
+(** What a consumer of [conv_proj] wants: the projected field is typed at the
     projection's own type, and converts to the projection. *)
 Theorem projected_field_typing {k pd arg} :
   nth_error id.(ind_projs) k = Some pd ->
   nth_error args (md.(ind_npars) + k) = Some arg ->
   (Σ ;;; Γ |- arg : subst0 (c :: List.rev pars) pd.(proj_type)@[u])
-  × cumulSpec0 typing Σ Γ Conv
+  × convSpec0 typing Σ Γ
       (tProj (mkProjection ind md.(ind_npars) k) u pars
         (subst_instance_sort u pd.(proj_sort)) c)
       arg (subst0 (c :: List.rev pars) pd.(proj_type)@[u]).

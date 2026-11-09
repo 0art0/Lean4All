@@ -53,25 +53,25 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
 
 (** [conv_ctx_rel] keeps a declaration's sort FIXED, so it is the relation
     between two contexts that record the same sorts; reading it as a context
-    conversion is [PCUICSubstCongr.conv_ctx_rel_to_cumul_ctx], which is stated
-    at [Cumul] although its proof changes the problem by two appeals to
+    conversion is [PCUICSubstCongr.conv_ctx_rel_to_conv_ctx], which is stated
+    at [] although its proof changes the problem by two appeals to
     symmetry. *)
-Lemma ctx_rel_to_ctx_pb {pb Γ Ξ0 Ξ1} :
+Lemma ctx_rel_to_conv_ctx { Γ Ξ0 Ξ1} :
   wf_local Σ Γ -> conv_ctx_rel (Σ := Σ) Γ Ξ0 Ξ1 ->
-  cumul_ctx_pb pb Σ (Γ ,,, Ξ0) (Γ ,,, Ξ1).
+  conv_ctx  Σ (Γ ,,, Ξ0) (Γ ,,, Ξ1).
 Proof using Type.
   intros wfΓ h. induction h as [|d0 d1 Ξ0 Ξ1 h ih hd];
-    [exact (cumul_ctx_pb_refl wfΓ)|].
+    [exact (conv_ctx_refl wfΓ)|].
   constructor; [exact ih|]. depelim hd.
   - eapply all_decls_alpha_vass;
-      [exact eqna|subst; apply compare_sort_refl|].
+      [exact eqna|subst; apply eq_sort_refl|].
     destruct eqt as [[c hl] hr]. split; [|exact hr].
-    eapply cumul_Sym. eapply cumul_Sym. exact c.
+    eapply conv_Sym. eapply conv_Sym. exact c.
   - eapply all_decls_alpha_vdef;
-      [exact eqna|subst; apply compare_sort_refl| |].
+      [exact eqna|subst; apply eq_sort_refl| |].
     + destruct eqb as [[c hl] hr]. split; [exact c|exact hr].
     + destruct eqt as [[c hl] hr]. split; [|exact hr].
-      eapply cumul_Sym. eapply cumul_Sym. exact c.
+      eapply conv_Sym. eapply conv_Sym. exact c.
 Qed.
 
 (** Two contexts whose declarations record the same types, the same bodies and
@@ -80,7 +80,7 @@ Qed.
     which the left context's own well formedness types the declaration at. *)
 Definition ctx_data_cmp (Δ Δ' : context) : Type :=
   All2 (fun d d' => eq_binder_annot d.(decl_name) d'.(decl_name)
-    × compare_sort Σ Conv d.(decl_sort) d'.(decl_sort)
+    × eq_sort Σ  d.(decl_sort) d'.(decl_sort)
     × d.(decl_body) = d'.(decl_body) × d.(decl_type) = d'.(decl_type)) Δ Δ'.
 
 Lemma ctx_data_cmp_refl {Δ} : ctx_data_cmp Δ Δ.
@@ -94,8 +94,8 @@ Lemma ctx_data_cmp_app {Δ Δ' Ξ Ξ'} :
   ctx_data_cmp (Δ ,,, Ξ) (Δ' ,,, Ξ').
 Proof using Type. intros h h'. now apply All2_app. Qed.
 
-Lemma ctx_data_cmp_cc {pb Δ Δ'} :
-  ctx_data_cmp Δ Δ' -> wf_local Σ Δ -> cumul_ctx_pb pb Σ Δ Δ'.
+Lemma ctx_data_cmp_cc { Δ Δ'} :
+  ctx_data_cmp Δ Δ' -> wf_local Σ Δ -> conv_ctx  Σ Δ Δ'.
 Proof using Type.
   intro h. induction h as [|d d' Δ Δ' hd h ih]; intro hw; [constructor|].
   apply All_local_env_tip in hw as [hwΔ hjd].
@@ -106,12 +106,12 @@ Proof using Type.
   - injection ebody as <-. subst T'.
     destruct hjd as [hb (s & hT & [[e _]])]. cbn in hb, hT, e. subst s.
     eapply all_decls_alpha_vdef; [exact ename|exact esort| |].
-    + split; [exact (cumul_spec_refl _ _ _ _ _ _ hb)|exact hb].
-    + split; [exact (cumul_spec_refl _ _ _ _ _ _ hT)|exact hT].
+    + split; [exact (conv_spec_refl _ _ _  _ _ hb)|exact hb].
+    + split; [exact (conv_spec_refl _ _ _  _ _ hT)|exact hT].
   - subst T'.
     destruct hjd as [_ (s & hT & [[e _]])]. cbn in hT, e. subst s.
     eapply all_decls_alpha_vass; [exact ename|exact esort|].
-    split; [exact (cumul_spec_refl _ _ _ _ _ _ hT)|exact hT].
+    split; [exact (conv_spec_refl _ _ _  _ _ hT)|exact hT].
 Qed.
 
 (** Names alone, which is the shape the predicate's cached context arrives in:
@@ -121,14 +121,14 @@ Lemma eq_context_upto_names_data_cmp {Δ Δ'} :
 Proof using Type.
   intro h. eapply All2_impl; [exact h|].
   intros d d' hd. depelim hd; cbn; repeat split;
-    try reflexivity; try assumption; apply compare_sort_refl.
+    try reflexivity; try assumption; apply eq_sort_refl.
 Qed.
 
 (** Sorts alone, which is the shape [subst_instance_at] produces: it records
     the LEFT instance's sorts beside the RIGHT instance's types, so moving
     from it to the right instance is exactly this relation. *)
 Lemma ctx_data_cmp_at {u v} (X : context) :
-  cmp_universe_instance (compare_universe Σ Conv) u v ->
+  cmp_universe_instance (eq_universe Σ ) u v ->
   ctx_data_cmp (subst_instance_at u v X) (subst_instance v X).
 Proof using Type.
   intro hi. induction X as [|d X ih]; [constructor|].
@@ -161,7 +161,7 @@ Qed.
     Each declaration's comparison is [PCUICUnivInstanceCongr.instance_conv_decl_ctx],
     the universe instance congruence read in the declared context.  That
     congruence is proved by induction on typing, one case per typing rule, so
-    nothing here appeals to a rule of [cumulSpec0] that the declaration's own
+    nothing here appeals to a rule of [convSpec0] that the declaration's own
     judgement does not already supply.
 
     The context comes with an outer block [Δ0] that the declaration is well
@@ -172,7 +172,7 @@ Lemma alpha_inst_ctx_rel {Γ Δ0 c decl u v} (Θ : context) :
   wf_local (Σ.1, universes_decl_of_decl decl) (Δ0 ,,, Θ) ->
   consistent_instance_ext Σ (universes_decl_of_decl decl) u ->
   consistent_instance_ext Σ (universes_decl_of_decl decl) v ->
-  cmp_universe_instance (compare_universe Σ Conv) u v ->
+  cmp_universe_instance (eq_universe Σ ) u v ->
   wf_local Σ Γ ->
   conv_ctx_rel (Σ := Σ) (Γ ,,, Δ0@[u]) (Θ@[u]) (subst_instance_at u v Θ).
 Proof using wfΣ gc gcc positivity_stable.
@@ -230,7 +230,7 @@ Theorem alpha_inst_subst_ctx_cc {Γ Δ0 ss ss' c decl u v} (Θ : context) :
   wf_local (Σ.1, universes_decl_of_decl decl) (Δ0 ,,, Θ) ->
   consistent_instance_ext Σ (universes_decl_of_decl decl) u ->
   consistent_instance_ext Σ (universes_decl_of_decl decl) v ->
-  cmp_universe_instance (compare_universe Σ Conv) u v ->
+  cmp_universe_instance (eq_universe Σ ) u v ->
   wf_local Σ Γ ->
   conv_subslet2 (Σ := Σ) Γ ss ss' Δ0@[u] Δ0@[v] ->
   conv_ctx Σ (Γ ,,, subst_context ss 0 (Θ@[u]))
@@ -248,7 +248,7 @@ Proof using wfΣ gc gcc positivity_stable.
   rw subst_instance_app_ctx app_context_assoc in hwuΔ.
   rw subst_instance_app_ctx app_context_assoc in hwvΔ'.
   (* both instantiations of the declared context, over the LEFT parameters *)
-  pose proof (hwvΔ := (context_cumulativity_wf_local hccΔ hwΔ hwvΔ').1).
+  pose proof (hwvΔ := (context_conversion_wf_local hccΔ hwΔ hwvΔ').1).
   pose proof (hwAt := wf_local_subst_instance_at wfΣ (Γ ,,, Δ0@[u]) u v Θ hcmp
                         hwuΔ hwvΔ).
   pose proof (hrel := alpha_inst_ctx_rel (Γ := Γ) (Δ0 := Δ0) Θ
@@ -260,14 +260,14 @@ Proof using wfΣ gc gcc positivity_stable.
                          (Θ@[u]) (subst_instance_at u v Θ)
                          wfΓ hwΔ hwΔ' hwuΔ hwAt hccΔ' hsub hrel).
   (* the three contexts are well formed, which transitivity asks for *)
-  pose proof (hwAt' := (context_cumulativity_wf_local hccΔ' hwΔ' hwAt).1).
+  pose proof (hwAt' := (context_conversion_wf_local hccΔ' hwΔ' hwAt).1).
   pose proof (hwC := @substitution_wf_local _ _ _ _ _ _ wfΣ Γ Δ0@[u] ss (Θ@[u])
                        (conv_subslet2_left hsub) hwuΔ).
   pose proof (hwM := @substitution_wf_local _ _ _ _ _ _ wfΣ Γ Δ0@[v] ss'
                        (subst_instance_at u v Θ)
                        (conv_subslet2_right hsub) hwAt').
   eapply conv_ctx_trans; [exact hwC|exact hwM|
-    exact (ctx_rel_to_ctx_pb (pb := Conv) wfΓ hrels)|].
+    exact (ctx_rel_to_conv_ctx  wfΓ hrels)|].
   exact (ctx_data_cmp_cc
     (ctx_data_cmp_app (ctx_data_cmp_subst (ctx_data_cmp_at Θ hcmp))
        ctx_data_cmp_refl) hwM).
@@ -335,10 +335,10 @@ Lemma alpha_case_params_conv_subslet {Γ ind md id u v pars pars' pidx pidx'} :
   declared_inductive Σ ind md id ->
   consistent_instance_ext Σ (ind_universes md) u ->
   consistent_instance_ext Σ (ind_universes md) v ->
-  cmp_universe_instance (compare_universe Σ Conv) u v ->
+  cmp_universe_instance (eq_universe Σ ) u v ->
   context_assumptions (ind_params md) = #|pars| ->
   context_assumptions (ind_params md) = #|pars'| ->
-  cumul_ctx_inst (typed_cumul (Σ := Σ)) Γ (pars ++ pidx) (pars' ++ pidx')
+  conv_ctx_inst (typed_conv (Σ := Σ)) Γ (pars ++ pidx) (pars' ++ pidx')
     (List.rev (ind_telescope md id u)) ->
   ∑ sp sp',
     context_subst ((ind_params md)@[u]) pars sp ×
@@ -380,7 +380,7 @@ Lemma alpha_case_indices_ctx_cc {Γ ind md id u v pars pars' sp sp'} :
   declared_inductive Σ ind md id ->
   consistent_instance_ext Σ (ind_universes md) u ->
   consistent_instance_ext Σ (ind_universes md) v ->
-  cmp_universe_instance (compare_universe Σ Conv) u v ->
+  cmp_universe_instance (eq_universe Σ ) u v ->
   context_assumptions (ind_params md) = #|pars| ->
   context_assumptions (ind_params md) = #|pars'| ->
   context_subst ((ind_params md)@[u]) pars sp ->
@@ -408,14 +408,14 @@ Qed.
     compared at one context only, so the walk is zipped with this weaker
     relation. *)
 Definition cmp_at (Δ : context) (t t' : term) : Type :=
-  forall pb A B, Σ ;;; Δ |- t : A -> Σ ;;; Δ |- t' : B ->
-    cumulSpec0 typing Σ Δ pb t t' A.
+  forall  A B, Σ ;;; Δ |- t : A -> Σ ;;; Δ |- t' : B ->
+    convSpec0 typing Σ Δ  t t' A.
 
 Lemma ctx_inst_cmp_at {Δ args args' Ξ} :
   ctx_inst (typing Σ) Δ args Ξ ->
   All (fun a => ∑ A, Σ ;;; Δ |- a : A) args' ->
   All2 (cmp_at Δ) args args' ->
-  cumul_ctx_inst (fun Δ0 t t' A => cumulSpec0 typing Σ Δ0 Conv t t' A)
+  conv_ctx_inst (fun Δ0 t t' A => convSpec0 typing Σ Δ0  t t' A)
     Δ args args' Ξ.
 Proof using Type.
   intro h. revert args'.
@@ -423,23 +423,23 @@ Proof using Type.
     intros args' hall2 hih.
   - depelim hih. constructor.
   - depelim hih. depelim hall2. destruct s0 as (A & hy).
-    eapply cumul_ctx_inst_ass;
-      [exact (c Conv t A hi hy)|exact (ih _ hall2 hih)].
-  - eapply cumul_ctx_inst_def. exact (ih _ hall2 hih).
+    eapply conv_ctx_inst_ass;
+      [exact (c  t A hi hy)|exact (ih _ hall2 hih)].
+  - eapply conv_ctx_inst_def. exact (ih _ hall2 hih).
 Qed.
 
 Lemma cmp_at_refl {Δ x} : cmp_at Δ x x.
-Proof using Type. intros pb A B hl _. exact (cumul_spec_refl _ _ _ _ _ _ hl). Qed.
+Proof using Type. intros  A B hl _. exact (conv_spec_refl _ _ _  _ _ hl). Qed.
 
 Lemma cmp_at_lift {Γ Δ a a' A} :
   wf_local Σ (Γ ,,, Δ) ->
-  Σ ;;; Γ |- a : A -> cumulSpec0 typing Σ Γ Conv a a' A ->
+  Σ ;;; Γ |- a : A -> convSpec0 typing Σ Γ  a a' A ->
   cmp_at (Γ ,,, Δ) (lift0 #|Δ| a) (lift0 #|Δ| a').
 Proof using wfΣ gc gcc positivity_stable.
-  intros hw ha c pb A0 B0 hl hr.
+  intros hw ha c  A0 B0 hl hr.
   pose proof (cl := wf_local_closed_context (All_local_env_app_inv hw).1).
   exact (conv_retarget
-    (conv_to_pb (weakening_cumulSpec0_0 (wfΣ := wfΣ) hw cl c)) hl).
+    ((weakening_convSpec0_0 (wfΣ := wfΣ) hw cl c)) hl).
 Qed.
 
 Lemma wf_local_vass_typ {Δ} {na : aname} {s T} :
@@ -451,7 +451,7 @@ Qed.
 (** ** The two predicate contexts
 
     The index block is the general relation; the [as] binder is a SATURATED
-    inductive node, so what relates its two types is [cumul_Ind], and the walk
+    inductive node, so what relates its two types is [conv_Ind], and the walk
     that congruence asks for is the node's own parameter comparisons, lifted
     past the index block, followed by that block's variables, which the two
     sides share. *)
@@ -460,14 +460,14 @@ Lemma alpha_predicate_ctx_cc {Γ ind md id u v pars pars' sp sp'} :
   declared_inductive Σ ind md id ->
   consistent_instance_ext Σ (ind_universes md) u ->
   consistent_instance_ext Σ (ind_universes md) v ->
-  cmp_universe_instance (compare_universe Σ Conv) u v ->
+  cmp_universe_instance (eq_universe Σ ) u v ->
   context_assumptions (ind_params md) = #|pars| ->
   context_assumptions (ind_params md) = #|pars'| ->
   context_subst ((ind_params md)@[u]) pars sp ->
   context_subst ((ind_params md)@[v]) pars' sp' ->
   conv_subslet2 (Σ := Σ) Γ sp sp' ((ind_params md)@[u]) ((ind_params md)@[v]) ->
   All2 (fun a a' => ∑ A, (Σ ;;; Γ |- a : A)
-          × cumulSpec0 typing Σ Γ Conv a a' A) pars pars' ->
+          × convSpec0 typing Σ Γ  a a' A) pars pars' ->
   wf_local Σ (Γ ,,, inst_case_context pars u (ind_predicate_context ind md id)) ->
   wf_local Σ (Γ ,,, inst_case_context pars' v (ind_predicate_context ind md id)) ->
   conv_ctx Σ (Γ ,,, inst_case_context pars u (ind_predicate_context ind md id))
@@ -501,11 +501,11 @@ Proof using wfΣ gc gcc positivity_stable.
     by (apply All_local_env_tip in hwP' as [h _]; exact h).
   pose proof (hTu := wf_local_vass_typ hwP).
   pose proof (hTv := wf_local_vass_typ hwP').
-  pose proof (hTvL := context_cumulativity_typing (conv_ctx_cumul_ctx hidx)
+  pose proof (hTvL := context_conversion_typing (hidx)
                         hwu hTv).
   pose proof (wsu := typing_wf_sort wfΣ hTu).
   pose proof (wsv := typing_wf_sort wfΣ hTvL).
-  assert (ecmp : compare_sort Σ Conv (ind_sort id)@[v] (ind_sort id)@[u])
+  assert (ecmp : eq_sort Σ  (ind_sort id)@[v] (ind_sort id)@[u])
     by (symmetry; exact (compare_sort_instances_agree (ind_sort id) hi)).
   pose proof (hTvL' := typing_sort_move wsv wsu ecmp hwu hTvL).
   destruct (inversion_tInd hTu) as (md0 & id0 & _ & hd0 & _ & hci).
@@ -522,11 +522,11 @@ Proof using wfΣ gc gcc positivity_stable.
     - rw -elu. apply All2_map. eapply All2_impl; [exact hpars|].
       intros a a' (A & ha & c). exact (cmp_at_lift hwu ha c).
     - apply All2_same. intro x. exact cmp_at_refl. }
-  assert (cT : cumulSpec0 typing Σ (Γ ,,, Δu) Conv
+  assert (cT : convSpec0 typing Σ (Γ ,,, Δu)
       (tInd ind u (map (lift0 #|Θidx|) pars ++ to_extended_list Θidx))
       (tInd ind v (map (lift0 #|Θidx|) pars' ++ to_extended_list Θidx))
       (tSort (ind_sort id)@[u])).
-  { eapply cumul_Ind; [exact hwu|exact hd|exact cu|exact cv|exact hi|].
+  { eapply conv_Ind; [exact hwu|exact hd|exact cu|exact cv|exact hi|].
     exact (ctx_inst_cmp_at hci (ctx_inst_args_typed hci') hall). }
   constructor; [exact hidx|].
   eapply all_decls_alpha_vass;
@@ -560,7 +560,7 @@ Lemma alpha_branch_ctx_cc {Γ ind k md id cd u v pars pars' sp sp'} :
   declared_constructor Σ (ind, k) md id cd ->
   consistent_instance_ext Σ (ind_universes md) u ->
   consistent_instance_ext Σ (ind_universes md) v ->
-  cmp_universe_instance (compare_universe Σ Conv) u v ->
+  cmp_universe_instance (eq_universe Σ ) u v ->
   context_assumptions (ind_params md) = #|pars| ->
   context_assumptions (ind_params md) = #|pars'| ->
   context_subst ((ind_params md)@[u]) pars sp ->
@@ -606,9 +606,9 @@ Proof using Type.
   intros x y. exact eq_decl_upto_names_sym.
 Qed.
 
-Lemma alpha_names_cc {pb Γ Δ Δ'} :
+Lemma alpha_names_cc { Γ Δ Δ'} :
   eq_context_upto_names Δ Δ' -> wf_local Σ (Γ ,,, Δ) ->
-  cumul_ctx_pb pb Σ (Γ ,,, Δ) (Γ ,,, Δ').
+  conv_ctx  Σ (Γ ,,, Δ) (Γ ,,, Δ').
 Proof using Type.
   intros h hw.
   exact (ctx_data_cmp_cc (ctx_data_cmp_app (eq_context_upto_names_data_cmp h)
@@ -629,14 +629,14 @@ Lemma alpha_predicate_ctx_cc_names
   declared_inductive Σ ind md id ->
   consistent_instance_ext Σ (ind_universes md) u ->
   consistent_instance_ext Σ (ind_universes md) v ->
-  cmp_universe_instance (compare_universe Σ Conv) u v ->
+  cmp_universe_instance (eq_universe Σ ) u v ->
   context_assumptions (ind_params md) = #|pars| ->
   context_assumptions (ind_params md) = #|pars'| ->
   context_subst ((ind_params md)@[u]) pars sp ->
   context_subst ((ind_params md)@[v]) pars' sp' ->
   conv_subslet2 (Σ := Σ) Γ sp sp' ((ind_params md)@[u]) ((ind_params md)@[v]) ->
   All2 (fun a a' => ∑ A, (Σ ;;; Γ |- a : A)
-          × cumulSpec0 typing Σ Γ Conv a a' A) pars pars' ->
+          × convSpec0 typing Σ Γ  a a' A) pars pars' ->
   eq_context_upto_names pctx (ind_predicate_context ind md id) ->
   eq_context_upto_names pctx' (ind_predicate_context ind md id) ->
   wf_local Σ (Γ ,,, inst_case_context pars u pctx) ->
@@ -662,7 +662,7 @@ Lemma alpha_branch_ctx_cc_names
   declared_constructor Σ (ind, kk) md id cd ->
   consistent_instance_ext Σ (ind_universes md) u ->
   consistent_instance_ext Σ (ind_universes md) v ->
-  cmp_universe_instance (compare_universe Σ Conv) u v ->
+  cmp_universe_instance (eq_universe Σ ) u v ->
   context_assumptions (ind_params md) = #|pars| ->
   context_assumptions (ind_params md) = #|pars'| ->
   context_subst ((ind_params md)@[u]) pars sp ->
@@ -688,7 +688,7 @@ Qed.
 
 (** ** The branches
 
-    [cumul_branches] compares the two bodies in the LEFT branch's context, at
+    [conv_branches] compares the two bodies in the LEFT branch's context, at
     the LEFT branch's type, so each pair is the relation above plus the
     induction hypothesis for the body.  The walk is over the constructors, and
     the congruence for a branch speaks about the constructor's declaration, so
@@ -713,7 +713,7 @@ Lemma alpha_branches {Γ ind md id p p' ps ps' ptm ptm' sp sp' n ctors brs brs'}
   wf_local Σ Γ ->
   consistent_instance_ext Σ (ind_universes md) p.(puinst) ->
   consistent_instance_ext Σ (ind_universes md) p'.(puinst) ->
-  cmp_universe_instance (compare_universe Σ Conv) p.(puinst) p'.(puinst) ->
+  cmp_universe_instance (eq_universe Σ ) p.(puinst) p'.(puinst) ->
   context_assumptions (ind_params md) = #|p.(pparams)| ->
   context_assumptions (ind_params md) = #|p'.(pparams)| ->
   context_subst ((ind_params md)@[p.(puinst)]) p.(pparams) sp ->
@@ -735,8 +735,8 @@ Lemma alpha_branches {Γ ind md id p p' ps ps' ptm ptm' sp sp' n ctors brs brs'}
      × typing Σ (Γ ,,, brctxty.1) brctxty.2 (tSort ps'))) n ctors brs' ->
   tCaseBrsProp (alpha_pred (Σ := Σ)) brs ->
   eq_branches (fun x y => eq_term empty_global_env Σ x y) brs brs' ->
-  ∑ typs, cumul_branches
-    (fun Γ0 t u A => cumulSpec0 typing Σ Γ0 Conv t u A) Γ p brs brs' typs.
+  ∑ typs, conv_branches
+    (fun Γ0 t u A => convSpec0 typing Σ Γ0  t u A) Γ p brs brs' typs.
 Proof using wfΣ gc gcc positivity_stable.
   intros wfΓ cu cv hi hnp hnp' hsp hsp' hsub hdecl hbrs.
   induction hbrs as [|i cdecl br ctors0 brs0 hhead htail ih]
@@ -770,35 +770,35 @@ Proof using wfΣ gc gcc positivity_stable.
       (pars := p.(pparams)) (pars' := p'.(pparams)) (sp := sp) (sp' := sp')
       (bctx := br.(bcontext)) (bctx' := y.(bcontext))
       wfΓ hdc cu cv hi hnp hnp' hsp hsp' hsub hbc hbc' hwb2 hwb2').
-    pose proof (hbodyL := context_cumulativity_typing
-                            (conv_ctx_cumul_ctx ccb) hwb2 hbody2').
+    pose proof (hbodyL := context_conversion_typing
+                            (ccb) hwb2 hbody2').
     exists ((case_branch_type ind md id p br ptm i cdecl).2 :: typs).
     constructor; [|exact ctail].
     refine (ebc, _).
-    exact (ihbody 0 (bbody y) ebody _ Conv _ _ hbody2 hbodyL).
+    exact (ihbody 0 (bbody y) ebody _  _ _ hbody2 hbodyL).
 Qed.
 
 (** ** The walk over the node's explicit arguments, with both endpoints typed
 
-    [cumul_Case] compares the parameters and the indices along the declared
-    telescope with [typed_cumul], which carries the two typings beside the
+    [conv_Case] compares the parameters and the indices along the declared
+    telescope with [typed_conv], which carries the two typings beside the
     comparison; the right one is what the comparison itself presupposes. *)
 Lemma ctx_inst_cmp_at_typed {Δ args args' Ξ} :
   ctx_inst (typing Σ) Δ args Ξ ->
   All (fun a => ∑ A, Σ ;;; Δ |- a : A) args' ->
   All2 (cmp_at Δ) args args' ->
-  cumul_ctx_inst (typed_cumul (Σ := Σ)) Δ args args' Ξ.
+  conv_ctx_inst (typed_conv (Σ := Σ)) Δ args args' Ξ.
 Proof using wfΣ gc gcc positivity_stable.
   intro h. revert args'.
   induction h as [|na s t i inst Δ0 hi hc ih|na s b t inst Δ0 hc ih];
     intros args' hall2 hih.
   - depelim hih. constructor.
   - depelim hih. depelim hall2. destruct s0 as (A & hy).
-    pose proof (cc := c Conv t A hi hy).
-    eapply cumul_ctx_inst_ass;
-      [exact (cc, (hi, (cumul_typing wfΣ _ _ _ _ _ cc).2))
+    pose proof (cc := c  t A hi hy).
+    eapply conv_ctx_inst_ass;
+      [exact (cc, (hi, (conv_typing wfΣ _  _ _ _ cc).2))
       |exact (ih _ hall2 hih)].
-  - eapply cumul_ctx_inst_def. exact (ih _ hall2 hih).
+  - eapply conv_ctx_inst_def. exact (ih _ hall2 hih).
 Qed.
 
 (** Typing is syntax directed, so a match's derivation hands back the node's
@@ -825,16 +825,16 @@ Qed.
 
 (** ** The match case
 
-    Every premise of [cumul_Case] is now either one side's own data, a
+    Every premise of [conv_Case] is now either one side's own data, a
     comparison the induction hands over, or one of the two context relations
     above.  [Ξ], the context the right return type is read in, is taken to be
     the RIGHT predicate context itself: the substitution relation
     [case_predicate_conv_subslet] produces already stands between the two
-    predicate contexts, and the two [cumul_ctx] it has to be flanked by are the
+    predicate contexts, and the two [conv_ctx] it has to be flanked by are the
     predicate relation and its converse. *)
 Theorem alpha_case : AlphaCaseStatement (Σ := Σ).
 Proof using wfΣ gc gcc positivity_stable.
-  intros Γ pb ci p p' c c' brs brs' T T'
+  intros Γ  ci p p' c c' brs brs' T T'
     (ihpars & ihindices & ihpctx & ihret) ihc ihbrs
     (epars & eindices & esort & euinst & epctx & eret) ec ebrs hl hr.
   destruct (inversion_tCase hl)
@@ -868,22 +868,22 @@ Proof using wfΣ gc gcc positivity_stable.
                    (p'.(pparams) ++ p'.(pindices))).
   { apply All2_app;
       [eapply All2_impl; [exact hihpars|]|eapply All2_impl; [exact hihidx|]];
-      intros a a' h pb0 A B ht hu; exact (h Γ pb0 A B ht hu). }
+      intros a a' h  A B ht hu; exact (h Γ  A B ht hu). }
   pose proof (hargs := ctx_inst_cmp_at_typed indinst
                          (ctx_inst_args_typed indinst') hcmp).
-  pose proof (cscrut := ihc 0 c' ec Γ Conv _ _ hc hc').
+  pose proof (cscrut := ihc 0 c' ec Γ  _ _ hc hc').
   destruct (alpha_case_params_conv_subslet wfΓ hd cu cu' euinst hnp hnp'
               hargs) as [sp [sp' [hsp [hsp' hsub]]]].
   destruct (All_app (ctx_inst_args_typed indinst)) as [htypars _].
   destruct (All_app (ctx_inst_args_typed indinst')) as [htypars' _].
   assert (hpars : All2 (fun a a' => ∑ A, (Σ ;;; Γ |- a : A)
-                    × cumulSpec0 typing Σ Γ Conv a a' A)
+                    × convSpec0 typing Σ Γ  a a' A)
                     p.(pparams) p'.(pparams)).
   { eapply All2_impl;
       [exact (All2_All_mix_right htypars'
                 (All2_All_mix_left htypars hihpars))|].
     intros a a' (((A & ha) & h) & (B & ha')).
-    exists A. exact (ha, h Γ Conv A B ha ha'). }
+    exists A. exact (ha, h Γ  A B ha ha'). }
   pose proof (epc := case_predicate_context_eq (ci := ci.(ci_ind))
                        (mdecl := md) (idecl := id) (p := p) convpctx).
   pose proof (epc' := case_predicate_context_eq (ci := ci.(ci_ind))
@@ -904,38 +904,38 @@ Proof using wfΣ gc gcc positivity_stable.
     by (rw epc epc'; exact ccp0).
   pose proof (hwL := typing_wf_local hret).
   pose proof (hwR := typing_wf_local hret').
-  pose proof (hret'L := context_cumulativity_typing
-                          (conv_ctx_cumul_ctx ccp) hwL hret').
-  pose proof (cret := ihret 0 p'.(preturn) eret _ Conv _ _ hret hret'L).
+  pose proof (hret'L := context_conversion_typing
+                          (ccp) hwL hret').
+  pose proof (cret := ihret 0 p'.(preturn) eret _  _ _ hret hret'L).
   pose proof (hbrtc := hbrt). destruct hbrtc as [wfbrs brsty].
   pose proof (hbrtc' := hbrt'). destruct hbrtc' as [wfbrs' brsty'].
   destruct (alpha_branches (Γ := Γ) (ind := ci.(ci_ind)) (md := md) (id := id)
       (p := p) (p' := p') (ps := ps) (ps' := ps') (sp := sp) (sp' := sp')
       wfΓ cu cu' euinst hnp hnp' hsp hsp' hsub (all_declared_ctors hd)
       brsty brsty' ihbrs ebrs) as [typs cbrs].
-  pose proof (cpred := case_cumul_predicate hside hside' hargs euinst cret).
+  pose proof (cpred := case_conv_predicate hside hside' hargs euinst cret).
   destruct (case_predicate_conv_subslet wfΣ wfΓ hd hside hside' hc hc' euinst
               hargs cscrut) as [sind [sind' [hτ [hτ' hsubp]]]].
-  assert (esort' : compare_sort Σ Conv ps' ps) by (symmetry; exact esort).
+  assert (esort' : eq_sort Σ  ps' ps) by (symmetry; exact esort).
   pose proof (cstep := case_comparison_step (wfΣ := wfΣ)
     (Ξ := case_predicate_context ci.(ci_ind) md id p')
     hd hret hside hbrt hc hret' hside' hbrt' hc' esort cpred cscrut cbrs
     hτ hτ' hsubp hret'
-    (conv_ctx_cumul_ctx (conv_ctx_sym hwL hwR ccp))
-    (conv_ctx_cumul_ctx ccp) cret esort').
-  exact (conv_retarget (conv_to_pb cstep) hl).
+    ((conv_ctx_sym hwL hwR ccp))
+    (ccp) cret esort').
+  exact (conv_retarget (cstep) hl).
 Qed.
 
 (** ** Alpha equal well typed terms are convertible, with no hypothesis left
 
     Two well typed endpoints at ONE type that are equal up to the universe
-    constraints are related by [cumulSpec0].  This is what the deleted rule
-    [cumul_Alpha] used to assert. *)
-Corollary alpha_cumulSpec0_closed {Γ pb t u A} :
+    constraints are related by [convSpec0].  This is what the deleted rule
+    [conv_Alpha] used to assert. *)
+Corollary alpha_convSpec0_closed {Γ  t u A} :
   Σ ;;; Γ |- t : A -> Σ ;;; Γ |- u : A ->
   eq_term empty_global_env Σ t u ->
-  cumulSpec0 typing Σ Γ pb t u A.
-Proof using All. exact (alpha_cumulSpec0 alpha_case). Qed.
+  convSpec0 typing Σ Γ  t u A.
+Proof using All. exact (alpha_convSpec0 alpha_case). Qed.
 
 End AlphaCase.
 

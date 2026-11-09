@@ -81,7 +81,7 @@ Proof.
    u v j body args instance valid found informative (supported_container_fit _ _ fitted)).
 Qed.
 Context n body (single : md.(ind_bodies) = [body]) (bound : n <= context_assumptions md.(ind_params))
- (certificates : All (fun cd => staged_uniform_source (cumulSpec0 typing) Σ (mkInd kn 0)
+ (certificates : All (fun cd => staged_uniform_source (convSpec0 typing) Σ (mkInd kn 0)
    (abstract_ind_instance md) n (firstn n (to_extended_list (smash_context [] md.(ind_params))))
    (smash_context [] md.(ind_params)) (nested_constructor_source kn md body cd)) body.(ind_ctors))
  (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ}.

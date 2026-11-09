@@ -11,7 +11,7 @@ import os
 from pathlib import Path
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from checker_layout import project_flags
+from checker_layout import project_flags, template_dir
 import signal
 import subprocess
 import tempfile
@@ -114,8 +114,8 @@ CASES = {
     "pcuic-isarity": (PCUIC_IMPORT, "Definition subject := @PCUICTyping.isArity."),
     "boxed-recursive-comparison": (
         "From MetaRocq.PCUIC Require Import PCUICCumulativitySpec.",
-        "Definition subject := @cumul_mfixpoint.\n"
-        "Definition dependent := @cumul_mfixpoint_dep."),
+        "Definition subject := @conv_mfixpoint.\n"
+        "Definition dependent := @conv_mfixpoint_dep."),
     "boxed-relevance": (
         "From MetaRocq.PCUIC Require Import PCUICCumulativitySpec.",
         "Definition subject := @is_relevant.\n"
@@ -142,13 +142,13 @@ CASES = {
         "Definition single_sort := @PCUICGlobalMaps.type_local_ctx."),
     "boxed-cumul-predicate": (
         "From MetaRocq.PCUIC Require Import PCUICCumulativitySpec.",
-        "Definition subject := @cumul_predicate.\n"
-        "Definition dependent := @cumul_predicate_dep."),
+        "Definition subject := @conv_predicate.\n"
+        "Definition dependent := @conv_predicate_dep."),
     "boxed-constant-declaration": (
         "From MetaRocq.PCUIC Require Import PCUICAst.",
         "Definition subject := @PCUICGlobalMaps.on_constant_decl."),
     "pcuic-typing": (PCUIC_IMPORT, "Definition subject := @PCUICTyping.typing."),
-    "pcuic-conversion": (PCUIC_IMPORT, "Definition subject := @cumulSpec0."),
+    "pcuic-conversion": (PCUIC_IMPORT, "Definition subject := @convSpec0."),
     "pcuic-wf": (PCUIC_IMPORT, "Definition subject := @PCUICTyping.wf."),
     "pcuic-definitions": (
         PCUIC_IMPORT + "\nFrom MetaRocq.PCUIC Require Import PCUICPositivityDefault.",
@@ -219,7 +219,7 @@ def main():
     output.mkdir(parents=True, exist_ok=True)
     env = os.environ.copy()
     env["OCAMLPATH"] = os.pathsep.join(filter(None, [str(args.plugin_lib.resolve()),
-                                str(root / "template-rocq"), env.get("OCAMLPATH")]))
+                                str(template_dir(root)), env.get("OCAMLPATH")]))
     env.update(METALEAN_SORT_MODE="rocq", METALEAN_CHECKER="nested")
     if args.no_bisect:
         env.pop("METALEAN_BISECT", None)
@@ -227,8 +227,8 @@ def main():
         env["METALEAN_BISECT"] = "1"
     cmd = ["opam", "exec", "--switch=" + args.switch, "--", "rocq", "compile"]
     for directory, namespace in [("utils", "Utils"), ("common", "Common"),
-            ("pcuic", "PCUIC"), ("template-rocq", "Template"),
-            ("template-pcuic", "TemplatePCUIC"), ("safechecker", "SafeChecker"),
+            ("pcuic", "PCUIC"), ("template", "Template"),
+            ("template", "TemplatePCUIC"), ("safechecker", "SafeChecker"),
             ("export", "Export")]:
         cmd += project_flags(root, directory, namespace)
     results = []

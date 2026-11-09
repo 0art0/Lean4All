@@ -17,9 +17,9 @@ From MetaRocq.SafeChecker Require Import PCUICNestedPositivityTransport PCUICNes
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedUniformCandidates.
 Set Default Goal Selector "!".
 Section Certificate.
-Context (cmp : global_env_ext -> context -> conv_pb -> term -> term -> term -> Type)
+Context (cmp : global_env_ext -> context -> term -> term -> term -> Type)
  (Σ : global_env_ext) (owner : inductive) (u : Instance.t) (n : nat).
-Definition staged_proof Γ t := ∑ A, cmp Σ Γ Conv t t A * cmp Σ Γ Conv A A (tSort sSProp).
+Definition staged_proof Γ t := ∑ A, cmp Σ Γ  t t A * cmp Σ Γ  A A (tSort sSProp).
 Inductive staged_uniform_source : list term -> context -> term -> Type :=
 | sus_proof parameters Γ t : staged_proof Γ t -> staged_uniform_source parameters Γ t
 | sus_closed parameters Γ t : no_ind_occ owner.(inductive_mind) t -> staged_uniform_source parameters Γ t
@@ -75,24 +75,24 @@ Context {cf : checker_flags} {gcc : GuardCheckerCorrect} {Σ : global_env_ext} (
  (injectivity : DeepTypeCtorInjStatement Σ) (heads : DeclarativeNeutralInjectivity Σ)
  {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ}
  (g g' : genv)
- (sound : forall Γ pb t u A, cumulSpec0 typing Σ Γ pb t u A -> Pcm Σ g Γ pb t u A)
- (sound' : forall Γ pb t u A, cumulSpec0 typing Σ Γ pb t u A -> Pcm Σ g' Γ pb t u A)
+ (sound : forall Γ  t u A, convSpec0 typing Σ Γ  t u A -> Pcm Σ g Γ  t u A)
+ (sound' : forall Γ  t u A, convSpec0 typing Σ Γ  t u A -> Pcm Σ g' Γ  t u A)
  (owner : inductive) (u : Instance.t) (n : nat)
  (constants : forall c ui v, g.(g_const) c ui v ≡ g'.(g_const) c ui v)
  (outside : genv_agree (fun name => negb (owner.(inductive_mind) == name)) g g').
-Lemma staged_proof_value Γ t (proof : staged_proof (cumulSpec0 typing) Σ Γ t) v E
+Lemma staged_proof_value Γ t (proof : staged_proof (convSpec0 typing) Σ Γ t) v E
  (hv : satisfies v (global_ext_constraints Σ)) (hE : sat_ctx g v E Γ) :
  interp g v E t ≡ ∅.
 Proof.
  destruct proof as [A [typed sorted]].
- destruct (sound _ _ _ _ _ typed) as [term_sound].
- destruct (sound _ _ _ _ _ sorted) as [type_sound].
+ destruct (sound _ _ _ _ typed) as [term_sound].
+ destruct (sound _ _ _ _ sorted) as [type_sound].
  have member := fstS (term_sound v E hv hE).
  have prop := fstS (type_sound v E hv hE).
  apply ZFinpower in prop. apply in_oneS. exact (prop _ member).
 Qed.
 Lemma staged_uniform_interpretation : forall parameters Γ source,
- staged_uniform_source (cumulSpec0 typing) Σ owner u n parameters Γ source ->
+ staged_uniform_source (convSpec0 typing) Σ owner u n parameters Γ source ->
  forall T, typing Σ Γ source T -> forall v E,
  satisfies v (global_ext_constraints Σ) -> sat_ctx g v E Γ -> sat_ctx g' v E Γ ->
  (forall args, g.(g_ind) owner u v (map (interp g v E) parameters ++ args) ≡
@@ -106,8 +106,8 @@ Proof.
  parameters Γ na sa sb A B b relevant domain body|
  parameters Γ t r relevant reduced rest|parameters Γ s s' A relevant rest]; intros T typed v E hv hE hE' slice.
  - destruct proof as [A [ht hA]].
-   destruct (sound _ _ _ _ _ ht) as [left], (sound _ _ _ _ _ hA) as [left_type].
-   destruct (sound' _ _ _ _ _ ht) as [right], (sound' _ _ _ _ _ hA) as [right_type].
+   destruct (sound _ _ _ _ ht) as [left], (sound _ _ _ _ hA) as [left_type].
+   destruct (sound' _ _ _ _ ht) as [right], (sound' _ _ _ _ hA) as [right_type].
    have lmem := fstS (left v E hv hE). have lprop := fstS (left_type v E hv hE).
    have rmem := fstS (right v E hv hE'). have rprop := fstS (right_type v E hv hE').
    apply ZFinpower in lprop,rprop. apply lprop,in_oneS in lmem. apply rprop,in_oneS in rmem.
@@ -154,8 +154,8 @@ Proof.
      exact (trans (fequal (fun ps => g.(g_ind) owner u v (ps ++ args)) lifted)
        (trans (slice args) (sym (fequal (fun ps => g'.(g_ind) owner u v (ps ++ args)) lifted)))).
  - have compared := nested_head_reduction_comparison (gcc:=gcc) (pst:=@comparison_positivity_stable _ _ gcc) valid injectivity heads hNorm Γ t r reduced T typed.
-   pose proof (cumul_typing (gcc:=gcc) valid _ _ _ _ _ compared).2 as rtyped.
-   destruct (sound _ _ _ _ _ compared) as [left], (sound' _ _ _ _ _ compared) as [right].
+   pose proof (conv_typing (gcc:=gcc) valid _  _ _ _ compared).2 as rtyped.
+   destruct (sound _ _ _ _ compared) as [left], (sound' _ _ _ _ compared) as [right].
    exact (trans (sndS (left v E hv hE))
      (trans (walk _ _ _ rest _ rtyped v E hv hE hE' slice) (sym (sndS (right v E hv hE'))))).
  - (* lifts are semantically the identity (TO_REVIEW note 77) *)
@@ -173,20 +173,20 @@ Lemma staged_chain_interpretation Γ X Y (chain : Chain Σ Γ X Y) v E
 Proof.
  induction chain as [X|X Y Z [s0 step] chain IH|X s0 s' Z h w l chain IH|X s0 s' Z h w l chain IH].
  - exact (eqS_refl _).
- - destruct (sound _ _ _ _ _ step) as [comparison].
+ - destruct (sound _ _ _ _ step) as [comparison].
    exact (trans (sndS (comparison v E hv hE)) IH).
  - cbn [interp] in IH. exact IH.
  - cbn [interp]. exact IH.
 Qed.
 Lemma staged_type_proof_conflict Γ t s
- (typed : typing Σ Γ t (tSort s)) (proof : staged_proof (cumulSpec0 typing) Σ Γ t)
+ (typed : typing Σ Γ t (tSort s)) (proof : staged_proof (convSpec0 typing) Σ Γ t)
  v E (hv : satisfies v (global_ext_constraints Σ)) (hE : sat_ctx g v E Γ) : FalseS.
 Proof.
  destruct proof as [A [term proposition]].
- pose proof (cumul_typing (gcc:=gcc) valid _ _ _ _ _ term).1 as typedA.
+ pose proof (conv_typing (gcc:=gcc) valid _  _ _ _ term).1 as typedA.
  pose proof (type_Sort Σ Γ s (typing_wf_local typed) (typing_wf_sort (gcc:=gcc) valid typed)) as sorted.
  pose proof (typing_unique valid Γ t _ _ typed typedA) as chain.
- destruct (sound _ _ _ _ _ proposition) as [prop_sound].
+ destruct (sound _ _ _ _ proposition) as [prop_sound].
  have same := staged_chain_interpretation Γ _ _ chain v E hv hE.
  have small := fstS (prop_sound v E hv hE).
  apply ZFinpower in small.
@@ -198,7 +198,7 @@ Proof.
 Qed.
 
 Theorem staged_uniform_observation : forall parameters Γ source,
- staged_uniform_source (cumulSpec0 typing) Σ owner u n parameters Γ source ->
+ staged_uniform_source (convSpec0 typing) Σ owner u n parameters Γ source ->
  forall s, typing Σ Γ source (tSort s) -> nested_constructor_telescope owner source ->
  forall v E values result,
  satisfies v (global_ext_constraints Σ) -> sat_ctx g v E Γ -> sat_ctx g' v E Γ ->
@@ -242,7 +242,7 @@ Proof.
      split; [exact original|exact (sndS (bodies x xs original) tail)].
  - clear walk. inversion shape.
  - have compared := nested_head_reduction_comparison (gcc:=gcc) (pst:=@comparison_positivity_stable _ _ gcc) valid injectivity heads hNorm Γ t r reduced (tSort s) typed.
-   pose proof (cumul_typing (gcc:=gcc) valid _ _ _ _ _ compared).2 as rtyped.
+   pose proof (conv_typing (gcc:=gcc) valid _  _ _ _ compared).2 as rtyped.
    have rshape := nested_constructor_telescope_reduction Σ Γ owner t r reduced shape.
    have same := walk _ _ _ rest s rtyped rshape v E values result hv hE hE' slice.
    have left := nested_observation_reduction Σ Γ owner t r reduced shape g v E values result.
@@ -271,7 +271,7 @@ Context (R : vfam) (invariant : vfam_inv R)
      𝕍 (lvl (subst_instance_valuation u v) body.(ind_sort))).
 Context (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ}.
 Theorem staged_checked_source_locality j u n variables Γ source T
- (abstraction : staged_uniform_source (cumulSpec0 typing) Σ (mkInd kn j) u n (map tRel variables) Γ source)
+ (abstraction : staged_uniform_source (convSpec0 typing) Σ (mkInd kn j) u n (map tRel variables) Γ source)
  (typed : typing Σ Γ source T) (count : n = #|variables|)
  (original_context : Forall (fun d => no_ind_occ kn d.(decl_type) /\ option_default (no_ind_occ kn) d.(decl_body) true) Γ)
  v E (hv : satisfies v (global_ext_constraints Σ)) (hE : sat_ctx (gAr rest kn md R) v E Γ) :
@@ -301,7 +301,7 @@ Proof.
    (map tRel variables) Γ source abstraction T typed v E hv hE context_restricted (slice v)).
 Qed.
 Theorem staged_checked_observation_locality j u n variables Γ source s
- (abstraction : staged_uniform_source (cumulSpec0 typing) Σ (mkInd kn j) u n (map tRel variables) Γ source)
+ (abstraction : staged_uniform_source (convSpec0 typing) Σ (mkInd kn j) u n (map tRel variables) Γ source)
  (typed : typing Σ Γ source (tSort s))
  (shape : nested_constructor_telescope (mkInd kn j) source) (count : n = #|variables|)
  (original_context : Forall (fun d => no_ind_occ kn d.(decl_type) /\ option_default (no_ind_occ kn) d.(decl_body) true) Γ)

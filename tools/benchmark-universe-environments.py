@@ -10,7 +10,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
-from checker_layout import project_flags, checker_source
+from checker_layout import project_flags, checker_source, template_dir
 import shutil
 import statistics
 import subprocess
@@ -83,10 +83,10 @@ Separate Extraction Driver.executable_guard Driver.executable_template_guard
   TemplateNestedKernel.run_template_nested_kernel_environment ImportUnified.import_env.
 ''')
     env = os.environ.copy()
-    env["OCAMLPATH"] = str(source / "template-rocq")
+    env["OCAMLPATH"] = str(template_dir(source))
     mappings = []
     for folder, namespace in [("utils", "Utils"), ("common", "Common"), ("pcuic", "PCUIC"),
-                              ("template-rocq", "Template"), ("template-pcuic", "TemplatePCUIC"),
+                              ("template", "Template"), ("template", "TemplatePCUIC"),
                               ("safechecker", "SafeChecker"), ("export", "Export")]:
         mappings.extend(project_flags(source, folder, namespace))
     mappings.extend(["-R", str(work), "MetaRocq.Pipeline"])

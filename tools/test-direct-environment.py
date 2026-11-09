@@ -3,7 +3,7 @@
 import argparse
 import os
 from pathlib import Path
-from checker_layout import project_flags
+from checker_layout import project_flags, template_dir
 import subprocess
 import tempfile
 
@@ -13,7 +13,7 @@ args = parser.parse_args()
 root = Path(__file__).resolve().parent.parent
 prefix = ["opam", "exec", f"--switch={args.switch}", "--"]
 env = os.environ.copy()
-env["OCAMLPATH"] = str(root / "template-rocq") + (":" + env["OCAMLPATH"] if env.get("OCAMLPATH") else "")
+env["OCAMLPATH"] = str(template_dir(root)) + (":" + env["OCAMLPATH"] if env.get("OCAMLPATH") else "")
 
 with tempfile.TemporaryDirectory(prefix="rocq4all-direct-env-") as scratch:
     work = Path(scratch)
@@ -28,7 +28,7 @@ Separate Extraction inductive_test_run inductive_test_run_environment
 ''')
     mappings = []
     for folder, namespace in [("utils", "Utils"), ("common", "Common"), ("pcuic", "PCUIC"),
-                              ("template-rocq", "Template"), ("template-pcuic", "TemplatePCUIC"),
+                              ("template", "Template"), ("template", "TemplatePCUIC"),
                               ("safechecker", "SafeChecker")]:
         mappings.extend(project_flags(root, folder, namespace))
     subprocess.run([*prefix, "rocq", "compile", *mappings, str(source)], cwd=work, env=env, check=True)

@@ -41,8 +41,8 @@ Theorem shared_parameter_compiler_sound {cf : checker_flags} univs rest retro φ
  env_model (mk_global_env univs rest retro) -> fresh_global nm_target rest ->
  let extended := mk_global_env univs ((nm_target,InductiveDecl generated)::rest) retro in
  (forall Γ t T, typing (extended,φ) Γ t T -> Pty (extended,φ) (genv_of extended.(declarations)) Γ t T) ×
- (forall Γ pb t u A, cumulSpec0 typing (extended,φ) Γ pb t u A ->
-   Pcm (extended,φ) (genv_of extended.(declarations)) Γ pb t u A).
+ (forall Γ  t u A, convSpec0 typing (extended,φ) Γ  t u A ->
+   Pcm (extended,φ) (genv_of extended.(declarations)) Γ  t u A).
 Proof.
  intros compiled modeled fresh extended.
  destruct (shared_parameter_compiler_model _ _ _ wellformed _ compiled modeled fresh) as [checked interpreted].

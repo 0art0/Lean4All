@@ -174,7 +174,7 @@ Proof.
   destruct wfΣ as [w]. destruct ht as [h]. destruct exposed as [[convs _]].
   destruct (annotated_typing_boundary (wfΣ := w) h) as [s hA].
   destruct (convs s hA) as [_ conv].
-  apply sq. eapply type_Conv; [exact h|exact (cumul_typing w Γ Conv A A' (tSort s) conv).2|exact conv].
+  apply sq. eapply type_Conv; [exact h|exact (conv_typing w Γ  A A' (tSort s) conv).2|exact conv].
 Qed.
 
 (** ** Reading sorts from principal types and certified head exposure. *)
@@ -235,7 +235,7 @@ Proof.
   destruct wfΣ as [wfΣ']. destruct hA as [hA'].
   apply sq. eapply type_Conv; [exact hA'| |].
   - apply type_Sort; [exact (typing_wf_local hA')|exact hs'].
-  - apply cumul_Sort;
+  - apply conv_Sort;
       [exact (typing_wf_local hA')|exact (typing_wf_sort wfΣ' hA')|exact hs'|].
     now apply normal_sort_eqb_spec.
 Defined.

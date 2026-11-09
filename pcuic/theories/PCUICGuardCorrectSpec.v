@@ -8,7 +8,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils
 (** * Blocks and obligations under substitution
 
     The operations on recursive blocks and on their obligations that the
-    laws of [PCUICGuardSpecification.GuardCheckerCorrect] are stated with. *)
+    laws of [PCUICGuardSpecification.GuardCheckerCorrect] are stated . *)
 
 (* A definition's recorded sort moves under a universe instance, as it does in
    [subst_instance_constr] at [tFix], so this is [map_def_su]: the laws

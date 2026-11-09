@@ -290,7 +290,7 @@ Lemma declaration_signature_constructor_sound i cd T
  (execution:declaration_uniform_signature_constructor declarations (nested_positivity_environment_of Σ) kn
    (trans_mutual_signature md) i
    (trans_constructor_body kn #|md.(ind_bodies)| #|md.(ind_params)| (abstract_ind_instance md) cd) ↦ true):
- ∥constructor_uniform (cumulSpec0 typing) (Σ,md.(ind_universes)) kn md cd.(cstr_type)∥.
+ ∥constructor_uniform (convSpec0 typing) (Σ,md.(ind_universes)) kn md cd.(cstr_type)∥.
 Proof.
  destruct shape as [s shape].
  rw (declaration_uniform_signature_setup Σ declarations kn md i s cd prefix) in execution.
@@ -346,7 +346,7 @@ Qed.
 Lemma declaration_signature_constructor_complete i cd T result
  (typed:typing stagedΣ [] cd.(cstr_type) T)
  (shape:nested_constructor_shape kn md i cd)
- (uniform:constructor_uniform (cumulSpec0 typing) (Σ,md.(ind_universes)) kn md cd.(cstr_type))
+ (uniform:constructor_uniform (convSpec0 typing) (Σ,md.(ind_universes)) kn md cd.(cstr_type))
  (bounded:md.(ind_npars_rec)<=md.(ind_npars))
  (execution:declaration_uniform_signature_constructor declarations (nested_positivity_environment_of Σ) kn
    (trans_mutual_signature md) i
@@ -378,7 +378,7 @@ End SignatureConstructors.
 (** ** Criterion transfer *)
 
 Lemma wf_uniform_production {cf:checker_flags}{gc:GuardChecker} (Σ:global_env) :
- wf (positivity_criterion:=uniform_comparison_positivity_criterion (cumulSpec0 typing)) Σ ->
+ wf (positivity_criterion:=uniform_comparison_positivity_criterion (convSpec0 typing)) Σ ->
  wf (positivity_criterion:=pcuic_positivity_criterion) Σ.
 Proof. apply on_global_env_criterion_transfer. intros ? ? ? ? ? [positive _]. exact positive. Qed.
 
@@ -386,7 +386,7 @@ Proof. apply on_global_env_criterion_transfer. intros ? ? ? ? ? [positive _]. ex
 Lemma uniform_kernel_assumptions {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
  {pst:PositivityStable (pc:=pcuic_positivity_criterion)}
  (assumptions:direct_kernel_assumptions (pc:=pcuic_positivity_criterion) (pst:=pst)) :
- direct_kernel_assumptions (pc:=uniform_comparison_positivity_criterion (cumulSpec0 typing))
+ direct_kernel_assumptions (pc:=uniform_comparison_positivity_criterion (convSpec0 typing))
    (pst:=uniform_comparison_positivity_stable).
 Proof.
  destruct assumptions as [injectivity normalization comparison].
@@ -397,7 +397,7 @@ Qed.
 (** ** The soundness link *)
 
 Theorem template_uniform_positivity_sound {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect} :
- nested_positivity_sound (pc:=uniform_comparison_positivity_criterion (cumulSpec0 typing))
+ nested_positivity_sound (pc:=uniform_comparison_positivity_criterion (convSpec0 typing))
    (pst:=uniform_comparison_positivity_stable) template_uniform_positivity_check.
 Proof.
  intros Σ wfΣ hretroW kernel kn md wfAr fresh declarations translated rawmd i raws cds
@@ -415,7 +415,7 @@ Proof.
  destruct(kernel_injectivity kernel _ wfAr) as [injective],
    (kernel_normalization kernel _ wfAr) as [normalization],
    (kernel_comparison kernel _ wfAr) as [comparison].
- cut(∥All (fun cd=>constructor_uniform (cumulSpec0 typing) (Σ,md.(ind_universes)) kn md cd.(cstr_type)) cds∥).
+ cut(∥All (fun cd=>constructor_uniform (convSpec0 typing) (Σ,md.(ind_universes)) kn md cd.(cstr_type)) cds∥).
  { intros [uniform]. apply sq. clear -positive uniform.
    induction positive as [|cd cds head tail ih]; [constructor|].
    inversion uniform as [|? ? uhead utail]; subst. constructor; [split; assumption|exact (ih utail)]. }
@@ -442,16 +442,16 @@ Definition nested_uniform_condition {cf:checker_flags}{gc:GuardChecker} (base:ne
  fun Σ declarations kn md i cd =>
   (base Σ declarations kn md i cd * Box (Σ.2 = md.(ind_universes)) *
    nested_constructor_shape kn md i cd *
-   constructor_uniform (cumulSpec0 typing) (Σ.1,md.(ind_universes)) kn md cd.(cstr_type))%type.
+   constructor_uniform (convSpec0 typing) (Σ.1,md.(ind_universes)) kn md cd.(cstr_type))%type.
 
 (** Completeness of the uniform refinement under the uniform criterion: the
     base check's completeness is lifted, and the uniformity check is complete
     for constructors satisfying [constructor_uniform]. *)
 Theorem nested_uniform_positivity_complete {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
  base condition
- (complete:nested_positivity_complete (pc:=uniform_comparison_positivity_criterion (cumulSpec0 typing))
+ (complete:nested_positivity_complete (pc:=uniform_comparison_positivity_criterion (convSpec0 typing))
    (pst:=uniform_comparison_positivity_stable) base condition) :
- nested_positivity_complete (pc:=uniform_comparison_positivity_criterion (cumulSpec0 typing))
+ nested_positivity_complete (pc:=uniform_comparison_positivity_criterion (convSpec0 typing))
    (pst:=uniform_comparison_positivity_stable)
    (nested_uniform_positivity_check base) (nested_uniform_condition condition).
 Proof.
@@ -468,7 +468,7 @@ Proof.
  { cbn in rest. now apply uniform_return_observation in rest. }
  inversion conditions as [|? ? [[[_ [own]] shape] uniform] conditions']; subst.
  cbn in own. subst universes.
- pose proof(TemplateDirectInductive.direct_arities_formation (pc:=uniform_comparison_positivity_criterion (cumulSpec0 typing))
+ pose proof(TemplateDirectInductive.direct_arities_formation (pc:=uniform_comparison_positivity_criterion (convSpec0 typing))
    (pst:=uniform_comparison_positivity_stable) (Σ,md.(ind_universes)) kn md eq_refl wfAr) as formation.
  pose proof(onNpars formation) as count. pose proof(onNparsRec formation) as bounded.
  cbn[arities_decl ind_params ind_npars ind_npars_rec] in count, bounded.
@@ -555,7 +555,7 @@ Definition nested_ordinary_condition {cf:checker_flags} : nested_positivity_cond
  fun Σ _ kn md i cd => positive_cstr Σ kn md i [] cd.(cstr_type).
 
 Theorem template_nested_positivity_ordinary_complete {cf:checker_flags} {gc:GuardChecker} {gcc:GuardCheckerCorrect} :
- nested_positivity_complete (pc:=uniform_comparison_positivity_criterion (cumulSpec0 typing))
+ nested_positivity_complete (pc:=uniform_comparison_positivity_criterion (convSpec0 typing))
    (pst:=uniform_comparison_positivity_stable) template_nested_positivity_check nested_ordinary_condition.
 Proof.
  intros Σ wfΣ hretroW kernel kn md wfAr fresh declarations translated rawmd i raws cds instance bodycount inputs result conditions execution.

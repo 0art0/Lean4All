@@ -286,7 +286,7 @@ Qed.
 Section Inv.
 Context {cf : checker_flags} (Σ : global_env_ext) (g : genv).
 Context (hsnd : forall Γ t T, Σ ;;; Γ |- t : T -> Pty Σ g Γ t T).
-Context (hcm : forall Γ pb t u A, cumulSpec0 typing Σ Γ pb t u A -> Pcm Σ g Γ pb t u A).
+Context (hcm : forall Γ  t u A, convSpec0 typing Σ Γ  t u A -> Pcm Σ g Γ  t u A).
 
 Lemma prod_inv Γ na s1 s2 A B T :
   Σ ;;; Γ |- tProd na s1 s2 A B : T ->
@@ -298,7 +298,7 @@ Proof.
   - injection e as -> -> -> -> ->. destruct (lift_sort l) as [hA _].
     split; [exact hA|]. split; [exact h|]. constructor. intros v γ _ _. reflexivity.
   - destruct (IHh1 hsnd hcm e) as [hA [hB [hT]]]. split; [exact hA|]. split; [exact hB|].
-    destruct (hcm _ _ _ _ _ c) as [hc']. constructor. intros v γ hv hγ.
+    destruct (hcm _ _ _ _ c) as [hc']. constructor. intros v γ hv hγ.
     exact (trans (sym (sndS (hc' v γ hv hγ))) (hT v γ hv hγ)).
   - destruct (IHh1 hsnd hcm e) as [hA [hB [hT]]]. split; [exact hA|]. split; [exact hB|].
     constructor. intros v γ hv hγ. have h' := hT v γ hv hγ. cbn [interp] in h' |- *. exact h'.
@@ -321,7 +321,7 @@ Proof.
     constructor. intros v γ _ _. exact (interp_subst0 _ _ _ _ _).
   - destruct (IHh1 hsnd hcm e) as [hb [ht [hU]]].
     split; [exact hb|]. split; [exact ht|].
-    destruct (hcm _ _ _ _ _ c) as [hc]. constructor. intros v γ hv hγ.
+    destruct (hcm _ _ _ _ c) as [hc]. constructor. intros v γ hv hγ.
     exact (trans (sym (sndS (hc v γ hv hγ))) (hU v γ hv hγ)).
   - destruct (IHh1 hsnd hcm e) as [hb [ht [hU]]]. split; [exact hb|]. split; [exact ht|].
     constructor. intros v γ hv hγ. have h' := hU v γ hv hγ. cbn [interp] in h' |- *. exact h'.
@@ -345,7 +345,7 @@ Proof.
     constructor. intros v γ _ _. reflexivity.
   - destruct (IHh1 hsnd hcm e) as [mdecl [idecl [hd [hu [hc [hT]]]]]].
     exists mdecl, idecl. split; [exact hd|]. split; [exact hu|]. split; [exact hc|].
-    destruct (hcm _ _ _ _ _ c) as [hc']. constructor. intros v γ hv hγ.
+    destruct (hcm _ _ _ _ c) as [hc']. constructor. intros v γ hv hγ.
     exact (trans (sym (sndS (hc' v γ hv hγ))) (hT v γ hv hγ)).
   - destruct (IHh1 hsnd hcm e) as [mdecl [idecl [hd [hu [hc [hT]]]]]].
     exists mdecl, idecl. split; [exact hd|]. split; [exact hu|]. split; [exact hc|].
@@ -2142,8 +2142,8 @@ Qed.
 (** The arities read off the trivial family are sound. *)
 Lemma ro_sndT :
   (forall Γ t T, (Σa, mdecl.(ind_universes)) ;;; Γ |- t : T -> Pty (Σa, mdecl.(ind_universes)) gT Γ t T) ×
-  (forall Γ pb t u A, cumulSpec0 typing (Σa, mdecl.(ind_universes)) Γ pb t u A ->
-     Pcm (Σa, mdecl.(ind_universes)) gT Γ pb t u A).
+  (forall Γ  t u A, convSpec0 typing (Σa, mdecl.(ind_universes)) Γ  t u A ->
+     Pcm (Σa, mdecl.(ind_universes)) gT Γ  t u A).
 Proof.
   apply (arities_rec_sound univs retro kn mdecl rest _ Tfam wfr hfresh IH hma Tfam_inv
     (fix_blocks_of_checks (_, _) _ (kernel_fix_checks_ok _))).
@@ -2340,8 +2340,8 @@ Qed.
 Lemma ro_sndL :
   (forall Γ t T, (Σa, mdecl.(ind_universes)) ;;; Γ |- t : T ->
      Pty (Σa, mdecl.(ind_universes)) (gAr rest kn mdecl L) Γ t T) ×
-  (forall Γ pb t u A, cumulSpec0 typing (Σa, mdecl.(ind_universes)) Γ pb t u A ->
-     Pcm (Σa, mdecl.(ind_universes)) (gAr rest kn mdecl L) Γ pb t u A).
+  (forall Γ  t u A, convSpec0 typing (Σa, mdecl.(ind_universes)) Γ  t u A ->
+     Pcm (Σa, mdecl.(ind_universes)) (gAr rest kn mdecl L) Γ  t u A).
 Proof. exact (arities_rec_sound univs retro kn mdecl rest _ L wfr hfresh IH hma (block_lfp_inv _ kn mdecl)
   (fix_blocks_of_checks (_, _) _ (kernel_fix_checks_ok _)) ro_hX). Qed.
 

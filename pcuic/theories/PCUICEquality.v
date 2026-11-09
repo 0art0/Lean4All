@@ -29,19 +29,19 @@ Definition cmp_universe_instance_dep cmp_univ P' :=
 (** Cumulative inductive types:
 
   To simplify the development, we allow the variance list to not exactly
-  match the instances, so as to keep syntactic ws_cumul_pb an equivalence relation
+  match the instances, so as to keep syntactic syntactic equality an equivalence relation
   even on ill-formed terms. It corresponds to the right notion on well-formed terms.
 *)
 
-Definition cmp_universe_variance (cmp_univ : conv_pb -> Universe.t -> Universe.t -> Prop) pb v u u' :=
+Definition cmp_universe_variance (cmp_univ : Universe.t -> Universe.t -> Prop)  v u u' :=
   match v with
   | Variance.Irrelevant => True
-  | Variance.Covariant => cmp_univ pb u u'
-  | Variance.Invariant => cmp_univ Conv u u'
+  | Variance.Covariant => cmp_univ  u u'
+  | Variance.Invariant => cmp_univ  u u'
   end.
 
-Definition cmp_universe_instance_variance cmp_univ pb v u u' :=
-  Forall3 (cmp_universe_variance cmp_univ pb) v u u'.
+Definition cmp_universe_instance_variance cmp_univ  v u u' :=
+  Forall3 (cmp_universe_variance cmp_univ ) v u u'.
 
 Definition global_variance_gen lookup gr napp :=
   match gr with
@@ -64,7 +64,7 @@ Definition global_variance_gen lookup gr napp :=
     | Some (mdecl, idecl, cdecl) =>
       if (cdecl.(cstr_arity) + mdecl.(ind_npars))%nat <=? napp then
         (** Fully applied constructors are always compared at the same supertype,
-          which implies that no universe ws_cumul_pb needs to be checked here.
+          which implies that no universe syntactic equality needs to be checked here.
           We will still check that the instances have the same length. *)
         AllIrrelevant
       else AllEqual
@@ -75,25 +75,24 @@ Definition global_variance_gen lookup gr napp :=
 
 Abbreviation global_variance Σ := (global_variance_gen (lookup_env Σ)).
 
-Definition cmp_opt_variance cmp_univ pb v :=
+Definition cmp_opt_variance cmp_univ  v :=
   match v with
-  | AllEqual => cmp_universe_instance (cmp_univ Conv)
+  | AllEqual => cmp_universe_instance (cmp_univ )
   | AllIrrelevant => fun l l' => #|l| = #|l'|
-  | Variance v => fun u u' => cmp_universe_instance (cmp_univ Conv) u u' \/ cmp_universe_instance_variance cmp_univ pb v u u'
+  | Variance v => fun u u' => cmp_universe_instance (cmp_univ ) u u' \/ cmp_universe_instance_variance cmp_univ  v u u'
   end.
 
-Lemma cmp_universe_universe_variance (cmp_univ : conv_pb -> Universe.t -> Universe.t -> Prop) pb v u u' :
-  RelationClasses.subrelation (cmp_univ Conv) (cmp_univ pb) ->
-  cmp_univ Conv u u' -> cmp_universe_variance cmp_univ pb v u u'.
+Lemma cmp_universe_universe_variance (cmp_univ : Universe.t -> Universe.t -> Prop)  v u u' :
+  RelationClasses.subrelation (cmp_univ ) (cmp_univ ) ->
+  cmp_univ  u u' -> cmp_universe_variance cmp_univ  v u u'.
 Proof.
   destruct v => //=.
-  intros H H1; apply H, H1.
 Qed.
 
-Lemma cmp_instance_variance cmp_univ pb v u u' :
-  RelationClasses.subrelation (cmp_univ Conv) (cmp_univ pb) ->
+Lemma cmp_instance_variance cmp_univ  v u u' :
+  RelationClasses.subrelation (cmp_univ ) (cmp_univ ) ->
   #|v| = #|u| ->
-  cmp_universe_instance (cmp_univ Conv) u u' -> cmp_universe_instance_variance cmp_univ pb v u u'.
+  cmp_universe_instance (cmp_univ ) u u' -> cmp_universe_instance_variance cmp_univ  v u u'.
 Proof.
   intros Hsub Hlen Hu.
   apply Forall2_triv in Hlen.
@@ -102,8 +101,8 @@ Proof.
   now apply cmp_universe_universe_variance.
 Qed.
 
-Lemma cmp_instance_opt_variance cmp_univ pb v :
-  RelationClasses.subrelation (cmp_opt_variance cmp_univ pb AllEqual) (cmp_opt_variance cmp_univ pb v).
+Lemma cmp_instance_opt_variance cmp_univ  v :
+  RelationClasses.subrelation (cmp_opt_variance cmp_univ  AllEqual) (cmp_opt_variance cmp_univ  v).
 Proof.
   intros u u' H.
   destruct v as [| |v] => //=.
@@ -111,15 +110,15 @@ Proof.
   now left.
 Qed.
 
-Lemma cmp_opt_variance_or_impl cmp_universe1 cmp_universe2 cmp_universe3 pb1 pb2 pb3 v u1 u1' u2 u2' u3 u3' :
-  RelationClasses.subrelation (cmp_universe1 Conv) (cmp_universe1 pb1) ->
-  RelationClasses.subrelation (cmp_universe2 Conv) (cmp_universe2 pb2) ->
-  (cmp_universe_instance (cmp_universe1 Conv) u1 u1' -> cmp_universe_instance (cmp_universe2 Conv) u2 u2' -> cmp_universe_instance (cmp_universe3 Conv) u3 u3') ->
-  (cmp_universe_instance_variance cmp_universe1 pb1 v u1 u1' -> cmp_universe_instance_variance cmp_universe2 pb2 v u2 u2' -> cmp_universe_instance_variance cmp_universe3 pb3 v u3 u3') ->
+Lemma cmp_opt_variance_or_impl cmp_universe1 cmp_universe2 cmp_universe3    v u1 u1' u2 u2' u3 u3' :
+  RelationClasses.subrelation (cmp_universe1 ) (cmp_universe1 ) ->
+  RelationClasses.subrelation (cmp_universe2 ) (cmp_universe2 ) ->
+  (cmp_universe_instance (cmp_universe1 ) u1 u1' -> cmp_universe_instance (cmp_universe2 ) u2 u2' -> cmp_universe_instance (cmp_universe3 ) u3 u3') ->
+  (cmp_universe_instance_variance cmp_universe1  v u1 u1' -> cmp_universe_instance_variance cmp_universe2  v u2 u2' -> cmp_universe_instance_variance cmp_universe3  v u3 u3') ->
   (#|u1| = #|u1'| -> #|u2| = #|u2'| -> #|u1| = #|u2|) ->
-  cmp_universe_instance (cmp_universe1 Conv) u1 u1' \/ cmp_universe_instance_variance cmp_universe1 pb1 v u1 u1' ->
-  cmp_universe_instance (cmp_universe2 Conv) u2 u2' \/ cmp_universe_instance_variance cmp_universe2 pb2 v u2 u2' ->
-  cmp_universe_instance (cmp_universe3 Conv) u3 u3' \/ cmp_universe_instance_variance cmp_universe3 pb3 v u3 u3'.
+  cmp_universe_instance (cmp_universe1 ) u1 u1' \/ cmp_universe_instance_variance cmp_universe1  v u1 u1' ->
+  cmp_universe_instance (cmp_universe2 ) u2 u2' \/ cmp_universe_instance_variance cmp_universe2  v u2 u2' ->
+  cmp_universe_instance (cmp_universe3 ) u3 u3' \/ cmp_universe_instance_variance cmp_universe3  v u3 u3'.
 Proof.
   intros Hsub1 Hsub2 Hl Hr e [H|H] [H'|H']; [left; apply Hl| right; apply Hr ..]; auto.
   all: apply cmp_instance_variance; tas.
@@ -133,13 +132,13 @@ Proof.
     + eapply @Forall3_Forall2_left with (Q := fun _ _ => True); eauto.
 Qed.
 
-Definition cmp_global_instance_gen Σ cmp_universe pb gr napp :=
-  cmp_opt_variance cmp_universe pb (global_variance_gen Σ gr napp).
+Definition cmp_global_instance_gen Σ cmp_universe  gr napp :=
+  cmp_opt_variance cmp_universe  (global_variance_gen Σ gr napp).
 
 Abbreviation cmp_global_instance Σ := (cmp_global_instance_gen (lookup_env Σ)).
 
 Definition cmp_ind_universes {cf:checker_flags} (Σ : global_env_ext) ind n i i' :=
-  cmp_global_instance Σ (compare_universe (global_ext_constraints Σ)) Cumul (IndRef ind) n i i'.
+  cmp_global_instance Σ (eq_universe (global_ext_constraints Σ))  (IndRef ind) n i i'.
 
 Lemma cmp_universe_instance_impl R R' :
   RelationClasses.subrelation R R' ->
@@ -155,22 +154,22 @@ Proof.
   intros H x y xy. eapply Forall2_impl; tea; unfold on_rel; auto.
 Qed.
 
-Lemma cmp_universe_variance_impl R R' pb pb' v :
-  RelationClasses.subrelation (R Conv) (R' Conv) ->
-  RelationClasses.subrelation (R pb) (R' pb') ->
-  RelationClasses.subrelation (cmp_universe_variance R pb v) (cmp_universe_variance R' pb' v).
+Lemma cmp_universe_variance_impl R R'   v :
+  RelationClasses.subrelation (R ) (R' ) ->
+  RelationClasses.subrelation (R ) (R' ) ->
+  RelationClasses.subrelation (cmp_universe_variance R  v) (cmp_universe_variance R'  v).
 Proof.
-  intros HConv Hpb x y.
+  intros HConv Hcmp x y.
   destruct v => //=.
   all: unfold on_rel; now auto.
 Qed.
 
-Lemma cmp_universe_instance_variance_impl R R' pb pb' v :
-  RelationClasses.subrelation (R Conv) (R' Conv) ->
-  RelationClasses.subrelation (R pb) (R' pb') ->
-  RelationClasses.subrelation (cmp_universe_instance_variance R pb v) (cmp_universe_instance_variance R' pb' v).
+Lemma cmp_universe_instance_variance_impl R R'   v :
+  RelationClasses.subrelation (R ) (R' ) ->
+  RelationClasses.subrelation (R ) (R' ) ->
+  RelationClasses.subrelation (cmp_universe_instance_variance R  v) (cmp_universe_instance_variance R'  v).
 Proof.
-  intros HConv Hpb x y xy.
+  intros HConv Hcmp x y xy.
   eapply Forall3_impl; tea.
   intros ???.
   now apply cmp_universe_variance_impl.
@@ -191,39 +190,39 @@ Derive Signature NoConfusion for eq_decl_upto_names.
 (** The SYNTACTIC declaration comparison keeps a declaration's recorded sort
     fixed, as [eq_decl_upto_names] does: it is the relation the nameless and
     lifting lemmas are stated at, where the two declarations come from one
-    term.  The TYPED one, [cumul_pb_decls], compares the two sorts instead,
+    term.  The TYPED one, [conv_decls], compares the two sorts instead,
     because a universe instance moves a recorded sort. *)
-Definition compare_decls cmp_term pb := PCUICConversion.All_decls_alpha_pb pb eq cmp_term.
+Definition compare_decls cmp_term  := PCUICConversion.All_decls_alpha  eq cmp_term.
 
 Abbreviation eq_context_upto_names := (All2 eq_decl_upto_names).
 
-Abbreviation eq_context_gen cmp_term pb :=
-  (All2_fold (fun _ _ => compare_decls (fun pb' t t' _ => cmp_term pb' t t') pb)).
+Abbreviation eq_context_gen cmp_term  :=
+  (All2_fold (fun _ _ => compare_decls (fun  t t' _ => cmp_term  t t') )).
 
 #[global]
-Polymorphic Instance compare_decl_refl cmp_term pb :
-  CRelationClasses.Reflexive (cmp_term Conv) ->
-  CRelationClasses.Reflexive (cmp_term pb) ->
-  CRelationClasses.Reflexive (compare_decls (fun pb x y _ => cmp_term pb x y) pb).
+Polymorphic Instance compare_decl_refl cmp_term  :
+  CRelationClasses.Reflexive (cmp_term ) ->
+  CRelationClasses.Reflexive (cmp_term ) ->
+  CRelationClasses.Reflexive (compare_decls (fun  x y _ => cmp_term  x y) ).
 Proof.
   intros heq hle d.
   destruct d as [na [b|] ty]; constructor; auto; try reflexivity. all:exact sSProp.
 Qed.
 
 #[global]
-Polymorphic Instance compare_decl_sym cmp_term pb :
-  CRelationClasses.Symmetric (cmp_term Conv) ->
-  CRelationClasses.Symmetric (cmp_term pb) ->
-  CRelationClasses.Symmetric (compare_decls (fun pb x y _ => cmp_term pb x y) pb).
+Polymorphic Instance compare_decl_sym cmp_term  :
+  CRelationClasses.Symmetric (cmp_term ) ->
+  CRelationClasses.Symmetric (cmp_term ) ->
+  CRelationClasses.Symmetric (compare_decls (fun  x y _ => cmp_term  x y) ).
 Proof.
   intros heq hle d d' []; constructor; auto; now symmetry.
 Qed.
 
 #[global]
-Polymorphic Instance compare_decl_trans cmp_term pb :
-  CRelationClasses.Transitive (cmp_term Conv) ->
-  CRelationClasses.Transitive (cmp_term pb) ->
-  CRelationClasses.Transitive (compare_decls (fun pb x y _ => cmp_term pb x y) pb).
+Polymorphic Instance compare_decl_trans cmp_term  :
+  CRelationClasses.Transitive (cmp_term ) ->
+  CRelationClasses.Transitive (cmp_term ) ->
+  CRelationClasses.Transitive (compare_decls (fun  x y _ => cmp_term  x y) ).
 Proof.
   intros hle hre x y z h h'; depelim h; depelim h'; constructor; auto;
   etransitivity; eauto.
@@ -271,10 +270,10 @@ Proof.
 Qed.
 
 #[global]
-Polymorphic Instance eq_context_refl cmp_term pb :
-  CRelationClasses.Reflexive (cmp_term Conv) ->
-  CRelationClasses.Reflexive (cmp_term pb) ->
-  CRelationClasses.Reflexive (eq_context_gen cmp_term pb).
+Polymorphic Instance eq_context_refl cmp_term  :
+  CRelationClasses.Reflexive (cmp_term ) ->
+  CRelationClasses.Reflexive (cmp_term ) ->
+  CRelationClasses.Reflexive (eq_context_gen cmp_term ).
 Proof.
   intros heq hle x.
   eapply All2_fold_refl.
@@ -282,10 +281,10 @@ Proof.
 Qed.
 
 #[global]
-Polymorphic Instance eq_context_sym cmp_term pb :
-  CRelationClasses.Symmetric (cmp_term Conv) ->
-  CRelationClasses.Symmetric (cmp_term pb) ->
-  CRelationClasses.Symmetric (eq_context_gen cmp_term pb).
+Polymorphic Instance eq_context_sym cmp_term  :
+  CRelationClasses.Symmetric (cmp_term ) ->
+  CRelationClasses.Symmetric (cmp_term ) ->
+  CRelationClasses.Symmetric (eq_context_gen cmp_term ).
 Proof.
   intros heq hle x.
   eapply All2_fold_sym.
@@ -293,10 +292,10 @@ Proof.
 Qed.
 
 #[global]
-Polymorphic Instance eq_context_trans cmp_term pb :
-  CRelationClasses.Transitive (cmp_term Conv) ->
-  CRelationClasses.Transitive (cmp_term pb) ->
-  CRelationClasses.Transitive (eq_context_gen cmp_term pb).
+Polymorphic Instance eq_context_trans cmp_term  :
+  CRelationClasses.Transitive (cmp_term ) ->
+  CRelationClasses.Transitive (cmp_term ) ->
+  CRelationClasses.Transitive (eq_context_gen cmp_term ).
 Proof.
   intros hr x y z.
   eapply All2_fold_trans; intros.
@@ -343,173 +342,164 @@ Definition eq_mfixpoint (eq_term : term -> term -> Type)
   ) mfix mfix'.
 
 
-(** ** Syntactic ws_cumul_pb up-to universes
+(** ** Syntactic syntactic equality up-to universes
   We don't look at printing annotations *)
 
-(** ws_cumul_pb is indexed by a natural number that counts the number of applications
+(** syntactic equality is indexed by a natural number that counts the number of applications
   that surround the current term, used to implement cumulativity of inductive types
   correctly (only fully applied constructors and inductives benefit from it). *)
 
-Reserved Notation " Σ ⊢ t <==[ Rle , napp ] u" (at level 50, t, u at next level,
-  format "Σ  ⊢  t  <==[ Rle , napp ]  u").
+Reserved Notation " Σ ⊢ t ==[ napp ] u" (at level 50, t, u at next level,
+  format "Σ  ⊢  t  ==[ napp ]  u").
 
 Inductive eq_term_upto_univ_napp Σ
-  (cmp_universe : conv_pb -> Universe.t -> Universe.t -> Prop)
-  (cmp_sort : conv_pb -> sort -> sort -> Prop)
-  (pb : conv_pb) (napp : nat) : term -> term -> Type :=
+  (cmp_universe : Universe.t -> Universe.t -> Prop)
+  (cmp_sort : sort -> sort -> Prop)
+   (napp : nat) : term -> term -> Type :=
 | eq_Rel : forall n,
-    Σ ⊢ tRel n <==[ pb , napp ] tRel n
+    Σ ⊢ tRel n ==[ napp ] tRel n
 
 | eq_Evar : forall e args args',
-    All2 (fun arg arg' => (Σ ⊢ arg <==[ Conv , 0 ] arg')) args args' ->
-    Σ ⊢ tEvar e args <==[ pb , napp ] tEvar e args'
+    All2 (fun arg arg' => (Σ ⊢ arg ==[ 0 ] arg')) args args' ->
+    Σ ⊢ tEvar e args ==[ napp ] tEvar e args'
 
 | eq_Var : forall id,
-    Σ ⊢ tVar id <==[ pb , napp ] tVar id
+    Σ ⊢ tVar id ==[ napp ] tVar id
 
 | eq_Sort : forall s s',
-    cmp_sort pb s s' ->
-    Σ ⊢ tSort s  <==[ pb , napp ] tSort s'
+    cmp_sort  s s' ->
+    Σ ⊢ tSort s  ==[ napp ] tSort s'
 
 (** [tApp] carries the product its head's type presents, and that product is
-    duplicated data: it is compared at [Conv], like the argument, while the
-    head keeps the comparison's own [pb]. *)
+    duplicated data: it is compared at [], like the argument, while the
+    head keeps the comparison's own []. *)
 | eq_App : forall na na' sA sA' sB sB' A A' B B' t t' u u',
     eq_binder_annot na na' ->
-    cmp_sort Conv sA sA' ->
-    cmp_sort Conv sB sB' ->
-    Σ ⊢ A <==[ Conv , 0 ] A' ->
-    Σ ⊢ B <==[ Conv , 0 ] B' ->
-    Σ ⊢ t <==[ pb , S napp ] t' ->
-    Σ ⊢ u <==[ Conv , 0 ] u' ->
-    Σ ⊢ tApp na sA sB A B t u <==[ pb , napp ] tApp na' sA' sB' A' B' t' u'
+    cmp_sort  sA sA' ->
+    cmp_sort  sB sB' ->
+    Σ ⊢ A ==[ 0 ] A' ->
+    Σ ⊢ B ==[ 0 ] B' ->
+    Σ ⊢ t ==[ S napp ] t' ->
+    Σ ⊢ u ==[ 0 ] u' ->
+    Σ ⊢ tApp na sA sB A B t u ==[ napp ] tApp na' sA' sB' A' B' t' u'
 
 | eq_Const : forall c u u',
-    cmp_universe_instance (cmp_universe Conv) u u' ->
-    Σ ⊢ tConst c u <==[ pb , napp ] tConst c u'
+    cmp_universe_instance (cmp_universe ) u u' ->
+    Σ ⊢ tConst c u ==[ napp ] tConst c u'
 
 (** An inductive type and a constructor are FULLY APPLIED, so the number of
     arguments the variance of the block is read at is the node's OWN, and not
     the [napp] of a surrounding spine: nothing applies such a node.  The
-    arguments are compared at [Conv], as the arguments of an application were:
+    arguments are compared at [], as the arguments of an application were:
     the node's type is a sort, or a [tInd] node, and neither grows with an
     argument. *)
 | eq_Ind : forall i u u' args args',
-    cmp_global_instance Σ cmp_universe pb (IndRef i) #|args| u u' ->
-    All2 (fun arg arg' => Σ ⊢ arg <==[ Conv , 0 ] arg') args args' ->
-    Σ ⊢ tInd i u args <==[ pb , napp ] tInd i u' args'
+    cmp_global_instance Σ cmp_universe  (IndRef i) #|args| u u' ->
+    All2 (fun arg arg' => Σ ⊢ arg ==[ 0 ] arg') args args' ->
+    Σ ⊢ tInd i u args ==[ napp ] tInd i u' args'
 
 | eq_Construct : forall i k u u' args args',
-    cmp_global_instance Σ cmp_universe pb (ConstructRef i k) #|args| u u' ->
-    All2 (fun arg arg' => Σ ⊢ arg <==[ Conv , 0 ] arg') args args' ->
-    Σ ⊢ tConstruct i k u args <==[ pb , napp ] tConstruct i k u' args'
+    cmp_global_instance Σ cmp_universe  (ConstructRef i k) #|args| u u' ->
+    All2 (fun arg arg' => Σ ⊢ arg ==[ 0 ] arg') args args' ->
+    Σ ⊢ tConstruct i k u args ==[ napp ] tConstruct i k u' args'
 
 (** A lambda records its codomain and the sorts of its domain and codomain;
-    everything under it is compared at [Conv], as its body already was. *)
+    everything under it is compared at [], as its body already was. *)
 | eq_Lambda : forall na na' sA sA' sB sB' ty ty' cod cod' t t',
     eq_binder_annot na na' ->
-    cmp_sort Conv sA sA' ->
-    cmp_sort Conv sB sB' ->
-    Σ ⊢ ty <==[ Conv , 0 ] ty' ->
-    Σ ⊢ cod <==[ Conv , 0 ] cod' ->
-    Σ ⊢ t <==[ Conv , 0 ] t' ->
-    Σ ⊢ tLambda na sA sB ty cod t <==[ pb , napp ] tLambda na' sA' sB' ty' cod' t'
+    cmp_sort  sA sA' ->
+    cmp_sort  sB sB' ->
+    Σ ⊢ ty ==[ 0 ] ty' ->
+    Σ ⊢ cod ==[ 0 ] cod' ->
+    Σ ⊢ t ==[ 0 ] t' ->
+    Σ ⊢ tLambda na sA sB ty cod t ==[ napp ] tLambda na' sA' sB' ty' cod' t'
 
-(** The codomain's sort follows the codomain, which is where [pb] acts: under
+(** The codomain's sort follows the codomain, which is where [] acts: under
     cumulativity a larger codomain is typed at a larger sort. *)
 | eq_Prod : forall na na' sA sA' sB sB' a a' b b',
     eq_binder_annot na na' ->
-    cmp_sort Conv sA sA' ->
-    cmp_sort pb sB sB' ->
-    Σ ⊢ a <==[ Conv , 0 ] a' ->
-    Σ ⊢ b <==[ pb , 0 ] b' ->
-    Σ ⊢ tProd na sA sB a b <==[ pb , napp ] tProd na' sA' sB' a' b'
+    cmp_sort  sA sA' ->
+    cmp_sort  sB sB' ->
+    Σ ⊢ a ==[ 0 ] a' ->
+    Σ ⊢ b ==[ 0 ] b' ->
+    Σ ⊢ tProd na sA sB a b ==[ napp ] tProd na' sA' sB' a' b'
 
 (** A let records the type of its body, which is duplicated data. *)
 | eq_LetIn : forall na na' sB sB' t t' ty ty' u u' T T',
     eq_binder_annot na na' ->
-    cmp_sort Conv sB sB' ->
-    Σ ⊢ t <==[ Conv , 0 ] t' ->
-    Σ ⊢ ty <==[ Conv , 0 ] ty' ->
-    Σ ⊢ u <==[ Conv , 0 ] u' ->
-    Σ ⊢ T <==[ Conv , 0 ] T' ->
-    Σ ⊢ tLetIn na sB t ty u T <==[ pb , napp ] tLetIn na' sB' t' ty' u' T'
+    cmp_sort  sB sB' ->
+    Σ ⊢ t ==[ 0 ] t' ->
+    Σ ⊢ ty ==[ 0 ] ty' ->
+    Σ ⊢ u ==[ 0 ] u' ->
+    Σ ⊢ T ==[ 0 ] T' ->
+    Σ ⊢ tLetIn na sB t ty u T ==[ napp ] tLetIn na' sB' t' ty' u' T'
 
 | eq_Case : forall indn p p' c c' brs brs',
-    eq_predicate (fun t t' => Σ ⊢ t <==[ Conv , 0 ] t') (cmp_universe Conv)
-      (cmp_sort Conv) p p' ->
-    Σ ⊢ c <==[ Conv , 0 ] c' ->
-    eq_branches (fun t t' => Σ ⊢ t <==[ Conv , 0 ] t') brs brs' ->
-    Σ ⊢ tCase indn p c brs <==[ pb , napp ] tCase indn p' c' brs'
+    eq_predicate (fun t t' => Σ ⊢ t ==[ 0 ] t') (cmp_universe )
+      (cmp_sort ) p p' ->
+    Σ ⊢ c ==[ 0 ] c' ->
+    eq_branches (fun t t' => Σ ⊢ t ==[ 0 ] t') brs brs' ->
+    Σ ⊢ tCase indn p c brs ==[ napp ] tCase indn p' c' brs'
 
 (** A projection records the scrutinee's instance and parameters, and the
     sort of the instantiated projection type. *)
 | eq_Proj : forall p u u' pars pars' s s' c c',
-    cmp_universe_instance (cmp_universe Conv) u u' ->
-    All2 (fun t t' => Σ ⊢ t <==[ Conv , 0 ] t') pars pars' ->
-    cmp_sort Conv s s' ->
-    Σ ⊢ c <==[ Conv , 0 ] c' ->
-    Σ ⊢ tProj p u pars s c <==[ pb , napp ] tProj p u' pars' s' c'
+    cmp_universe_instance (cmp_universe ) u u' ->
+    All2 (fun t t' => Σ ⊢ t ==[ 0 ] t') pars pars' ->
+    cmp_sort  s s' ->
+    Σ ⊢ c ==[ 0 ] c' ->
+    Σ ⊢ tProj p u pars s c ==[ napp ] tProj p u' pars' s' c'
 
 | eq_Fix : forall mfix mfix' idx,
-    eq_mfixpoint (fun t t' => Σ ⊢ t <==[ Conv , 0 ] t') (cmp_sort Conv) mfix mfix' ->
-    Σ ⊢ tFix mfix idx <==[ pb , napp ] tFix mfix' idx
+    eq_mfixpoint (fun t t' => Σ ⊢ t ==[ 0 ] t') (cmp_sort ) mfix mfix' ->
+    Σ ⊢ tFix mfix idx ==[ napp ] tFix mfix' idx
 
 | eq_CoFix : forall mfix mfix' idx,
-    eq_mfixpoint (fun t t' => Σ ⊢ t <==[ Conv , 0 ] t') (cmp_sort Conv) mfix mfix' ->
-    Σ ⊢ tCoFix mfix idx <==[ pb , napp ] tCoFix mfix' idx
+    eq_mfixpoint (fun t t' => Σ ⊢ t ==[ 0 ] t') (cmp_sort ) mfix mfix' ->
+    Σ ⊢ tCoFix mfix idx ==[ napp ] tCoFix mfix' idx
 
 | eq_Prim i i' :
-    onPrims (fun t t' => Σ ⊢ t <==[ Conv , 0 ] t') (cmp_universe Conv) i i' ->
-    Σ ⊢ tPrim i <==[ pb , napp ] tPrim i'
+    onPrims (fun t t' => Σ ⊢ t ==[ 0 ] t') (cmp_universe ) i i' ->
+    Σ ⊢ tPrim i ==[ napp ] tPrim i'
 
 (** Both sorts of a lift are compared for conversion. *)
 | eq_Up s s' t t' A A' :
-    cmp_sort Conv s t ->
-    cmp_sort Conv s' t' ->
-    Σ ⊢ A <==[ Conv , 0 ] A' ->
-    Σ ⊢ tUp s s' A <==[ pb , napp ] tUp t t' A'
-where " Σ ⊢ t <==[ pb , napp ] u " := (eq_term_upto_univ_napp Σ _ _ pb napp t u) : type_scope.
+    cmp_sort  s t ->
+    cmp_sort  s' t' ->
+    Σ ⊢ A ==[ 0 ] A' ->
+    Σ ⊢ tUp s s' A ==[ napp ] tUp t t' A'
+where " Σ ⊢ t ==[ napp ] u " := (eq_term_upto_univ_napp Σ _ _  napp t u) : type_scope.
 
-Abbreviation eq_term_upto_univ Σ cmp_universe cmp_sort pb := (eq_term_upto_univ_napp Σ cmp_universe cmp_sort pb 0) (only parsing).
+Abbreviation eq_term_upto_univ Σ cmp_universe cmp_sort  := (eq_term_upto_univ_napp Σ cmp_universe cmp_sort  0) (only parsing).
 
 (* ** Syntactic conparison up-to universes *)
 
-Definition compare_term_napp `{checker_flags} Σ φ (pb : conv_pb) napp (t u : term) :=
-  eq_term_upto_univ_napp Σ (compare_universe φ) (compare_sort φ) pb napp t u.
+Definition eq_term_napp `{checker_flags} Σ φ  napp (t u : term) :=
+  eq_term_upto_univ_napp Σ (eq_universe φ) (eq_sort φ)  napp t u.
 
-Definition compare_term `{checker_flags} Σ φ (pb : conv_pb) (t u : term) :=
-  eq_term_upto_univ Σ (compare_universe φ) (compare_sort φ) pb t u.
+Definition eq_term `{checker_flags} Σ φ  (t u : term) :=
+  eq_term_upto_univ Σ (eq_universe φ) (eq_sort φ)  t u.
 
 (* ** Syntactic conversion up-to universes *)
 
-Abbreviation eq_term Σ φ := (compare_term Σ φ Conv).
 
 (* ** Syntactic cumulativity up-to universes *)
 
-Abbreviation leq_term Σ φ := (compare_term Σ φ Cumul).
-
-Definition compare_opt_term `{checker_flags} (pb : conv_pb) Σ φ (t u : option term) :=
+Definition eq_opt_term `{checker_flags}  Σ φ (t u : option term) :=
   match t, u with
-  | Some t, Some u => compare_term Σ φ pb t u
+  | Some t, Some u => eq_term Σ φ  t u
   | None, None => True
   | _, _ => False
   end.
 
-Definition compare_decl `{checker_flags} Σ φ pb (d d' : context_decl) :=
-  compare_decls (fun pb x y _ => compare_term Σ φ pb x y) pb d d'.
+Definition eq_decl `{checker_flags} Σ φ  (d d' : context_decl) :=
+  compare_decls (fun  x y _ => eq_term Σ φ  x y)  d d'.
 
-Abbreviation eq_decl Σ φ := (compare_decl Σ φ Conv).
-Abbreviation leq_decl Σ φ := (compare_decl Σ φ Cumul).
+Definition eq_context `{checker_flags} Σ φ  (Γ Δ : context) :=
+  eq_context_gen (eq_term Σ φ)  Γ Δ.
 
-Definition compare_context `{checker_flags} Σ φ pb (Γ Δ : context) :=
-  eq_context_gen (compare_term Σ φ) pb Γ Δ.
-
-Abbreviation eq_context Σ φ := (compare_context Σ φ Conv).
-Abbreviation leq_context Σ φ := (compare_context Σ φ Cumul).
-
-Abbreviation eq_context_upto Σ cmp_universe cmp_sort pb :=
-  (eq_context_gen (fun pb0 => eq_term_upto_univ Σ cmp_universe cmp_sort pb0) pb).
+Abbreviation eq_context_upto Σ cmp_universe cmp_sort  :=
+  (eq_context_gen ( eq_term_upto_univ Σ cmp_universe cmp_sort ) ).
 
 (* TODO MOVE *)
 #[global]
@@ -541,10 +531,10 @@ Instance cmp_universe_instance_trans cmp_universe :
 Proof. intros tRe x y z. eapply Forall2_trans. tc. Qed.
 
 #[global]
-Instance cmp_universe_variance_sym cmp_universe pb v :
-  RelationClasses.Symmetric (cmp_universe Conv) ->
-  RelationClasses.Symmetric (cmp_universe pb) ->
-  RelationClasses.Symmetric (cmp_universe_variance cmp_universe pb v).
+Instance cmp_universe_variance_sym cmp_universe  v :
+  RelationClasses.Symmetric (cmp_universe ) ->
+  RelationClasses.Symmetric (cmp_universe ) ->
+  RelationClasses.Symmetric (cmp_universe_variance cmp_universe  v).
 Proof.
   intros univ_sym univ_sym' u u' u''.
   destruct v as [| |] => //=.
@@ -552,10 +542,10 @@ Proof.
 Qed.
 
 #[global]
-Instance cmp_universe_variance_trans cmp_universe pb v :
-  RelationClasses.Transitive (cmp_universe Conv) ->
-  RelationClasses.Transitive (cmp_universe pb) ->
-  RelationClasses.Transitive (cmp_universe_variance cmp_universe pb v).
+Instance cmp_universe_variance_trans cmp_universe  v :
+  RelationClasses.Transitive (cmp_universe ) ->
+  RelationClasses.Transitive (cmp_universe ) ->
+  RelationClasses.Transitive (cmp_universe_variance cmp_universe  v).
 Proof.
   intros univ_trans univ_trans' u u' u''.
   destruct v as [| |] => //=.
@@ -563,30 +553,30 @@ Proof.
 Qed.
 
 #[global]
-Instance cmp_universe_instance_variance_sym cmp_universe pb v :
-  RelationClasses.Symmetric (cmp_universe Conv) ->
-  RelationClasses.Symmetric (cmp_universe pb) ->
-  RelationClasses.Symmetric (cmp_universe_instance_variance cmp_universe pb v).
+Instance cmp_universe_instance_variance_sym cmp_universe  v :
+  RelationClasses.Symmetric (cmp_universe ) ->
+  RelationClasses.Symmetric (cmp_universe ) ->
+  RelationClasses.Symmetric (cmp_universe_instance_variance cmp_universe  v).
 Proof.
   intros univ_sym univ_sym' u u'.
   apply Forall3_symP. tc.
 Qed.
 
 #[global]
-Instance cmp_universe_instance_variance_trans cmp_universe pb v :
-  RelationClasses.Transitive (cmp_universe Conv) ->
-  RelationClasses.Transitive (cmp_universe pb) ->
-  RelationClasses.Transitive (cmp_universe_instance_variance cmp_universe pb v).
+Instance cmp_universe_instance_variance_trans cmp_universe  v :
+  RelationClasses.Transitive (cmp_universe ) ->
+  RelationClasses.Transitive (cmp_universe ) ->
+  RelationClasses.Transitive (cmp_universe_instance_variance cmp_universe  v).
 Proof.
   intros univ_trans univ_trans' u u' u''.
   apply Forall3_transP. tc.
 Qed.
 
 #[global]
-Instance cmp_global_instance_refl Σ cmp_universe pb gr napp :
-  RelationClasses.Reflexive (cmp_universe Conv) ->
-  RelationClasses.Reflexive (cmp_universe pb) ->
-  RelationClasses.Reflexive (cmp_global_instance Σ cmp_universe pb gr napp).
+Instance cmp_global_instance_refl Σ cmp_universe  gr napp :
+  RelationClasses.Reflexive (cmp_universe ) ->
+  RelationClasses.Reflexive (cmp_universe ) ->
+  RelationClasses.Reflexive (cmp_global_instance Σ cmp_universe  gr napp).
 Proof.
   intros rRE rRle.
   unfold cmp_global_instance_gen.
@@ -596,10 +586,10 @@ Proof.
 Qed.
 
 #[global]
-Instance cmp_global_instance_sym Σ cmp_universe pb gr napp :
-  RelationClasses.Symmetric (cmp_universe Conv) ->
-  RelationClasses.Symmetric (cmp_universe pb) ->
-  RelationClasses.Symmetric (cmp_global_instance Σ cmp_universe pb gr napp).
+Instance cmp_global_instance_sym Σ cmp_universe  gr napp :
+  RelationClasses.Symmetric (cmp_universe ) ->
+  RelationClasses.Symmetric (cmp_universe ) ->
+  RelationClasses.Symmetric (cmp_global_instance Σ cmp_universe  gr napp).
 Proof.
   intros univ_sym univ_sym'.
   unfold cmp_global_instance_gen.
@@ -610,11 +600,11 @@ Proof.
 Qed.
 
 #[global]
-Instance cmp_global_instance_trans Σ cmp_universe pb gr napp :
-  RelationClasses.subrelation (cmp_universe Conv) (cmp_universe pb) ->
-  RelationClasses.Transitive (cmp_universe Conv) ->
-  RelationClasses.Transitive (cmp_universe pb) ->
-  RelationClasses.Transitive (cmp_global_instance Σ cmp_universe pb gr napp).
+Instance cmp_global_instance_trans Σ cmp_universe  gr napp :
+  RelationClasses.subrelation (cmp_universe ) (cmp_universe ) ->
+  RelationClasses.Transitive (cmp_universe ) ->
+  RelationClasses.Transitive (cmp_universe ) ->
+  RelationClasses.Transitive (cmp_global_instance Σ cmp_universe  gr napp).
 Proof.
   intros univ_sub univ_trans univ_trans'.
   unfold cmp_global_instance_gen.
@@ -647,11 +637,11 @@ Proof. now eapply All_All2_refl, All_refl. Qed.
 #[global]
 Hint Resolve eq_binder_relevances_refl : core.
 
-Lemma onctx_eq_ctx P ctx cmp_term pb :
+Lemma onctx_eq_ctx P ctx cmp_term  :
   onctx P ctx ->
-  (forall x, P x -> cmp_term Conv x x) ->
-  (forall x, P x -> cmp_term pb x x) ->
-  eq_context_gen cmp_term pb ctx ctx.
+  (forall x, P x -> cmp_term  x x) ->
+  (forall x, P x -> cmp_term  x x) ->
+  eq_context_gen cmp_term  ctx ctx.
 Proof.
   intros onc HP HP'.
   induction onc.
@@ -718,15 +708,15 @@ Qed.
 
 
 #[global]
-Polymorphic Instance eq_term_upto_univ_refl Σ cmp_universe cmp_sort pb napp :
-  RelationClasses.Reflexive (cmp_universe Conv) ->
-  RelationClasses.Reflexive (cmp_universe pb) ->
-  RelationClasses.Reflexive (cmp_sort Conv) ->
-  RelationClasses.Reflexive (cmp_sort pb) ->
-  Reflexive (eq_term_upto_univ_napp Σ cmp_universe cmp_sort pb napp).
+Polymorphic Instance eq_term_upto_univ_refl Σ cmp_universe cmp_sort  napp :
+  RelationClasses.Reflexive (cmp_universe ) ->
+  RelationClasses.Reflexive (cmp_universe ) ->
+  RelationClasses.Reflexive (cmp_sort ) ->
+  RelationClasses.Reflexive (cmp_sort ) ->
+  Reflexive (eq_term_upto_univ_napp Σ cmp_universe cmp_sort  napp).
 Proof.
   intros refl_univ refl_univ' refl_sort refl_sort' t.
-  induction t in napp, pb, refl_univ', refl_sort' |- * using term_forall_list_ind.
+  induction t in napp, refl_univ', refl_sort' |- * using term_forall_list_ind.
   all: simpl.
   all: try constructor. all: eauto.
   all: try reflexivity.
@@ -742,30 +732,30 @@ Qed.
 
 #[global]
 Polymorphic Instance All2_eq_refl Σ cmp_universe cmp_sort :
-  RelationClasses.Reflexive (cmp_universe Conv) ->
-  RelationClasses.Reflexive (cmp_sort Conv) ->
-  CRelationClasses.Reflexive (All2 (eq_term_upto_univ Σ cmp_universe cmp_sort Conv)).
+  RelationClasses.Reflexive (cmp_universe ) ->
+  RelationClasses.Reflexive (cmp_sort ) ->
+  CRelationClasses.Reflexive (All2 (eq_term_upto_univ Σ cmp_universe cmp_sort )).
 Proof using Type.
   intros h h' x. apply All2_same. reflexivity.
 Qed.
 
 #[global]
-Instance compare_term_refl {cf} pb {Σ : global_env} φ : Reflexive (compare_term Σ φ pb).
+Instance compare_term_refl {cf}  {Σ : global_env} φ : Reflexive (eq_term Σ φ ).
 Proof. eapply eq_term_upto_univ_refl; tc. Qed.
 
 Derive Signature for eq_term_upto_univ_napp.
 
 #[global]
-Polymorphic Instance eq_term_upto_univ_sym Σ cmp_universe cmp_sort pb napp :
-  RelationClasses.Symmetric (cmp_universe Conv) ->
-  RelationClasses.Symmetric (cmp_universe pb) ->
-  RelationClasses.Symmetric (cmp_sort Conv) ->
-  RelationClasses.Symmetric (cmp_sort pb) ->
-  Symmetric (eq_term_upto_univ_napp Σ cmp_universe cmp_sort pb napp).
+Polymorphic Instance eq_term_upto_univ_sym Σ cmp_universe cmp_sort  napp :
+  RelationClasses.Symmetric (cmp_universe ) ->
+  RelationClasses.Symmetric (cmp_universe ) ->
+  RelationClasses.Symmetric (cmp_sort ) ->
+  RelationClasses.Symmetric (cmp_sort ) ->
+  Symmetric (eq_term_upto_univ_napp Σ cmp_universe cmp_sort  napp).
 Proof.
   intros sym_univ sym_univ' sym_sort sym_sort' u v e.
   pose proof (@RelationClasses.symmetry _ (@eq_binder_annot name name) _).
-  induction u in napp, pb, sym_univ', sym_sort', v, e |- * using term_forall_list_ind.
+  induction u in napp, sym_univ', sym_sort', v, e |- * using term_forall_list_ind.
   all: dependent destruction e.
   all: try solve [
     econstructor ; eauto ;
@@ -827,9 +817,9 @@ Proof.
 Qed.
 
 #[global]
-Instance compare_term_sym {cf} Σ φ : Symmetric (compare_term Σ φ Conv).
+Instance compare_term_sym {cf} Σ φ : Symmetric (eq_term Σ φ ).
 Proof.
-  now intros t u; unfold compare_term; cbn; symmetry.
+  now intros t u; unfold eq_term; cbn; symmetry.
 Qed.
 
 #[global]
@@ -864,18 +854,18 @@ Proof.
 Qed.
 
 #[global]
-Polymorphic Instance eq_term_upto_univ_trans Σ cmp_universe cmp_sort pb napp :
-  RelationClasses.subrelation (cmp_universe Conv) (cmp_universe pb) ->
-  RelationClasses.Transitive (cmp_universe Conv) ->
-  RelationClasses.Transitive (cmp_universe pb) ->
-  RelationClasses.Transitive (cmp_sort Conv) ->
-  RelationClasses.Transitive (cmp_sort pb) ->
-  Transitive (eq_term_upto_univ_napp Σ cmp_universe cmp_sort pb napp).
+Polymorphic Instance eq_term_upto_univ_trans Σ cmp_universe cmp_sort  napp :
+  RelationClasses.subrelation (cmp_universe ) (cmp_universe ) ->
+  RelationClasses.Transitive (cmp_universe ) ->
+  RelationClasses.Transitive (cmp_universe ) ->
+  RelationClasses.Transitive (cmp_sort ) ->
+  RelationClasses.Transitive (cmp_sort ) ->
+  Transitive (eq_term_upto_univ_napp Σ cmp_universe cmp_sort  napp).
 Proof.
   intros sub_univ trans_univ trans_univ' trans_sort trans_sort' u v w e1 e2.
   pose proof (@RelationClasses.transitivity _ (@eq_binder_annot name name) _).
-  assert (RelationClasses.subrelation (cmp_universe Conv) (cmp_universe Conv)) by reflexivity.
-  induction u in napp, pb, sub_univ, trans_univ', trans_sort', v, w, e1, e2 |- * using term_forall_list_ind.
+  assert (RelationClasses.subrelation (cmp_universe ) (cmp_universe )) by reflexivity.
+  induction u in napp, sub_univ, trans_univ', trans_sort', v, w, e1, e2 |- * using term_forall_list_ind.
   all: dependent destruction e1.
   all: try solve [ eauto ].
   all: try solve [
@@ -943,36 +933,26 @@ Proof.
 Qed.
 
 #[global]
-Instance compare_term_trans {cf} pb Σ φ : Transitive (compare_term Σ φ pb).
+Instance compare_term_trans {cf}  Σ φ : Transitive (eq_term Σ φ ).
 Proof. apply eq_term_upto_univ_trans; tc. Qed.
 
 #[global]
 Polymorphic Instance eq_term_upto_univ_equiv Σ cmp_universe cmp_sort :
-  RelationClasses.Equivalence (cmp_universe Conv) ->
-  RelationClasses.Equivalence (cmp_sort Conv) ->
-  Equivalence (eq_term_upto_univ Σ cmp_universe cmp_sort Conv).
+  RelationClasses.Equivalence (cmp_universe ) ->
+  RelationClasses.Equivalence (cmp_sort ) ->
+  Equivalence (eq_term_upto_univ Σ cmp_universe cmp_sort ).
 Proof.
   constructor. all: exact _.
 Defined.
 
 #[global]
-Polymorphic Instance eq_context_equiv {cf} Σ φ : Equivalence (eq_context_gen (compare_term Σ φ) Conv).
-Proof.
-  constructor; try exact _.
-Qed.
-
-#[global]
-Polymorphic Instance leq_context_preord {cf} Σ φ : PreOrder (eq_context_gen (compare_term Σ φ) Cumul).
+Polymorphic Instance eq_context_equiv {cf} Σ φ : Equivalence (eq_context_gen (eq_term Σ φ) ).
 Proof.
   constructor; try exact _.
 Qed.
 
 #[global]
 Polymorphic Instance eq_term_equiv {cf:checker_flags} Σ φ : Equivalence (eq_term Σ φ).
-Proof. split; tc. Qed.
-
-#[global]
-Polymorphic Instance leq_term_preorder {cf:checker_flags} Σ φ : PreOrder (leq_term Σ φ).
 Proof. split; tc. Qed.
 
 #[global]
@@ -986,73 +966,13 @@ Proof.
 Qed.
 
 #[global]
-Instance cmp_global_instance_equiv Σ cmp_universe (hE : RelationClasses.Equivalence (cmp_universe Conv)) gr napp
-  : RelationClasses.Equivalence (cmp_global_instance Σ cmp_universe Conv gr napp).
+Instance cmp_global_instance_equiv Σ cmp_universe (hE : RelationClasses.Equivalence (cmp_universe )) gr napp
+  : RelationClasses.Equivalence (cmp_global_instance Σ cmp_universe  gr napp).
 Proof.
   split.
   - intro. apply cmp_global_instance_refl; typeclasses eauto.
   - intros x y xy. eapply cmp_global_instance_sym; auto; typeclasses eauto.
   - intros x y z xy yz. eapply cmp_global_instance_trans; eauto; typeclasses eauto.
-Qed.
-
-Lemma cmp_universe_variance_antisym cmp_universe pb (hRe : RelationClasses.Equivalence (cmp_universe Conv)) v u u' :
-  RelationClasses.Antisymmetric _ (cmp_universe Conv) (cmp_universe pb) ->
-  cmp_universe_variance cmp_universe pb v u u' ->
-  cmp_universe_variance cmp_universe pb v u' u ->
-  cmp_universe_variance cmp_universe Conv v u u'.
-Proof.
-  intro hAntisym.
-  destruct v => //=.
-  apply hAntisym.
-Qed.
-
-Lemma cmp_universe_instance_variance_antisym cmp_universe pb (hRe : RelationClasses.Equivalence (cmp_universe Conv)) l u v :
-  RelationClasses.Antisymmetric _ (cmp_universe Conv) (cmp_universe pb) ->
-  cmp_universe_instance_variance cmp_universe pb l u v ->
-  cmp_universe_instance_variance cmp_universe pb l v u ->
-  cmp_universe_instance_variance cmp_universe Conv l u v.
-Proof.
-  intro hAntisym.
-  apply Forall3_antisymP. intros ???.
-  now eapply cmp_universe_variance_antisym.
-Qed.
-
-#[global]
-Instance cmp_global_instance_antisym Σ cmp_universe pb (hRe : RelationClasses.Equivalence (cmp_universe Conv)) gr napp :
-  RelationClasses.subrelation (cmp_universe Conv) (cmp_universe pb) ->
-  RelationClasses.Antisymmetric _ (cmp_universe Conv) (cmp_universe pb) ->
-  RelationClasses.Antisymmetric _ (cmp_global_instance Σ cmp_universe Conv gr napp) (cmp_global_instance Σ cmp_universe pb gr napp).
-Proof.
-  intros hsub hR u v.
-  unfold cmp_global_instance_gen, cmp_opt_variance.
-  destruct global_variance_gen; auto.
-  apply cmp_opt_variance_or_impl; auto.
-  eapply cmp_universe_instance_variance_antisym; tea.
-Qed.
-
-Lemma eq_term_upto_univ_antisym Σ cmp_universe cmp_sort pb
-  (univ_equi : RelationClasses.Equivalence (cmp_universe Conv))
-  (sort_equi : RelationClasses.Equivalence (cmp_sort Conv)) :
-  RelationClasses.subrelation (cmp_universe Conv) (cmp_universe pb) ->
-  RelationClasses.Antisymmetric _ (cmp_universe Conv) (cmp_universe pb) ->
-  RelationClasses.Antisymmetric _ (cmp_sort Conv) (cmp_sort pb) ->
-  Antisymmetric (eq_term_upto_univ Σ cmp_universe cmp_sort Conv) (eq_term_upto_univ Σ cmp_universe cmp_sort pb).
-Proof.
-  intros univ_sub univ_anisym sort_antisym u v. generalize 0; intros n h h'.
-  induction u in v, n, h, h' |- * using term_forall_list_ind.
-  all: simpl ; inversion h ; subst; inversion h' ;
-       subst ; try constructor ; auto.
-  all: try eapply RelationClasses.antisymmetry; eauto.
-  (* The two fully applied nodes: the reversed comparison is read at the length
-     of the OTHER argument list. *)
-  all: rw -(All2_length X0) in H0; exact H0.
-Qed.
-
-#[global]
-Instance leq_term_antisym {cf:checker_flags} Σ φ
-  : Antisymmetric (eq_term Σ φ) (leq_term Σ φ).
-Proof.
-  eapply eq_term_upto_univ_antisym; exact _.
 Qed.
 
 Lemma global_variance_napp_mon Σ gr {napp napp'} :
@@ -1077,12 +997,12 @@ Proof.
 Qed.
 
 #[global]
-Instance cmp_global_instance_impl_same_napp Σ cmp_universe cmp_universe' pb pb' gr napp :
-  RelationClasses.subrelation (cmp_universe Conv) (cmp_universe' Conv) ->
-  RelationClasses.subrelation (cmp_universe pb) (cmp_universe' pb') ->
-  subrelation (cmp_global_instance Σ cmp_universe pb gr napp) (cmp_global_instance Σ cmp_universe' pb' gr napp).
+Instance cmp_global_instance_impl_same_napp Σ cmp_universe cmp_universe'   gr napp :
+  RelationClasses.subrelation (cmp_universe ) (cmp_universe' ) ->
+  RelationClasses.subrelation (cmp_universe ) (cmp_universe' ) ->
+  subrelation (cmp_global_instance Σ cmp_universe  gr napp) (cmp_global_instance Σ cmp_universe'  gr napp).
 Proof.
-  intros sub_conv sub_pb u u'.
+  intros sub_conv subrel_term u u'.
   unfold cmp_global_instance_gen, cmp_opt_variance.
   destruct global_variance_gen as [| |v] => //.
   1: now apply cmp_universe_instance_impl.
@@ -1093,13 +1013,13 @@ Proof.
 Qed.
 
 #[global]
-Instance cmp_global_instance_impl Σ cmp_universe cmp_universe' pb pb' gr napp napp' :
-  RelationClasses.subrelation (cmp_universe Conv) (cmp_universe' Conv) ->
-  RelationClasses.subrelation (cmp_universe pb) (cmp_universe' pb') ->
+Instance cmp_global_instance_impl Σ cmp_universe cmp_universe'   gr napp napp' :
+  RelationClasses.subrelation (cmp_universe ) (cmp_universe' ) ->
+  RelationClasses.subrelation (cmp_universe ) (cmp_universe' ) ->
   napp <= napp' ->
-  subrelation (cmp_global_instance Σ cmp_universe pb gr napp) (cmp_global_instance Σ cmp_universe' pb' gr napp').
+  subrelation (cmp_global_instance Σ cmp_universe  gr napp) (cmp_global_instance Σ cmp_universe'  gr napp').
 Proof.
-  intros sub_conv sub_pb lenapp u u'.
+  intros sub_conv subrel_term lenapp u u'.
   unfold cmp_global_instance_gen.
   move: (global_variance_napp_mon Σ gr lenapp).
   destruct global_variance_gen as [| |v] => //.
@@ -1119,9 +1039,9 @@ Qed.
 (** Pure syntactic equality, without cumulative inductive types subtyping *)
 
 #[global]
-Instance cmp_global_instance_empty_impl Σ cmp_universe cmp_universe' pb pb' gr napp napp' :
-  RelationClasses.subrelation (cmp_universe Conv) (cmp_universe' Conv) ->
-  subrelation (cmp_global_instance empty_global_env cmp_universe pb gr napp) (cmp_global_instance Σ cmp_universe' pb' gr napp').
+Instance cmp_global_instance_empty_impl Σ cmp_universe cmp_universe'   gr napp napp' :
+  RelationClasses.subrelation (cmp_universe ) (cmp_universe' ) ->
+  subrelation (cmp_global_instance empty_global_env cmp_universe  gr napp) (cmp_global_instance Σ cmp_universe'  gr napp').
 Proof.
   intros he t t'.
   unfold cmp_global_instance_gen.
@@ -1140,31 +1060,31 @@ Local Ltac spine_impl ih h :=
   repeat split; eauto.
 
 #[global]
-Instance eq_term_upto_univ_impl Σ cmp_universe cmp_universe' cmp_sort cmp_sort' pb pb' napp napp' :
-  RelationClasses.subrelation (cmp_universe Conv) (cmp_universe' Conv) ->
-  RelationClasses.subrelation (cmp_universe pb) (cmp_universe' pb') ->
-  RelationClasses.subrelation (cmp_sort Conv) (cmp_sort' Conv) ->
-  RelationClasses.subrelation (cmp_sort pb) (cmp_sort' pb') ->
+Instance eq_term_upto_univ_impl Σ cmp_universe cmp_universe' cmp_sort cmp_sort'   napp napp' :
+  RelationClasses.subrelation (cmp_universe ) (cmp_universe' ) ->
+  RelationClasses.subrelation (cmp_universe ) (cmp_universe' ) ->
+  RelationClasses.subrelation (cmp_sort ) (cmp_sort' ) ->
+  RelationClasses.subrelation (cmp_sort ) (cmp_sort' ) ->
   napp <= napp' ->
-  subrelation (eq_term_upto_univ_napp Σ cmp_universe cmp_sort pb napp) (eq_term_upto_univ_napp Σ cmp_universe' cmp_sort' pb' napp').
+  subrelation (eq_term_upto_univ_napp Σ cmp_universe cmp_sort  napp) (eq_term_upto_univ_napp Σ cmp_universe' cmp_sort'  napp').
 Proof.
-  intros univ_sub_conv univ_sub_pb sort_sub_conv sort_sub_pb hnapp t t'.
-  induction t in napp, napp', hnapp, pb, pb', univ_sub_pb, sort_sub_pb, t' |- * using term_forall_list_ind;
+  intros univ_sub_conv universe_subrel sort_sub_conv sort_subrel hnapp t t'.
+  induction t in napp, napp', hnapp, universe_subrel, sort_subrel, t' |- * using term_forall_list_ind;
     try (inversion 1; subst; constructor;
          eauto using cmp_universe_instance_impl'; fail).
   - inversion 1; subst; constructor.
     eapply All2_impl'; tea.
     eapply All_impl; eauto.
-  (** An application's annotation is compared at [Conv] throughout, so only
-      the head travels at [pb], under one more application. *)
+  (** An application's annotation is compared at [] throughout, so only
+      the head travels at [], under one more application. *)
   - inversion 1; subst; constructor.
     1: assumption.
     1-2: now apply sort_sub_conv.
-    1: eapply (IHt1 Conv Conv 0 0); eauto.
-    1: eapply (IHt2 Conv Conv 0 0); eauto.
-    1: eapply (IHt3 pb pb' (S napp) (S napp'));
+    1: eapply (IHt1   0 0); eauto.
+    1: eapply (IHt2   0 0); eauto.
+    1: eapply (IHt3   (S napp) (S napp'));
          [assumption|assumption|now apply le_n_S|assumption].
-    1: eapply (IHt4 Conv Conv 0 0); eauto.
+    1: eapply (IHt4   0 0); eauto.
   - inversion 1; subst; constructor.
     1: (eapply cmp_global_instance_impl; [..|eassumption]; auto).
     1: (eapply All2_impl'; tea; eapply All_impl; eauto).
@@ -1199,15 +1119,15 @@ Proof.
 Qed.
 
 #[global]
-Instance eq_term_upto_univ_empty_impl Σ cmp_universe cmp_universe' cmp_sort cmp_sort' pb pb' napp napp' :
-  RelationClasses.subrelation (cmp_universe Conv) (cmp_universe' Conv) ->
-  RelationClasses.subrelation (cmp_universe pb) (cmp_universe' pb') ->
-  RelationClasses.subrelation (cmp_sort Conv) (cmp_sort' Conv) ->
-  RelationClasses.subrelation (cmp_sort pb) (cmp_sort' pb') ->
-  subrelation (eq_term_upto_univ_napp empty_global_env cmp_universe cmp_sort pb napp) (eq_term_upto_univ_napp Σ cmp_universe' cmp_sort' pb' napp').
+Instance eq_term_upto_univ_empty_impl Σ cmp_universe cmp_universe' cmp_sort cmp_sort'   napp napp' :
+  RelationClasses.subrelation (cmp_universe ) (cmp_universe' ) ->
+  RelationClasses.subrelation (cmp_universe ) (cmp_universe' ) ->
+  RelationClasses.subrelation (cmp_sort ) (cmp_sort' ) ->
+  RelationClasses.subrelation (cmp_sort ) (cmp_sort' ) ->
+  subrelation (eq_term_upto_univ_napp empty_global_env cmp_universe cmp_sort  napp) (eq_term_upto_univ_napp Σ cmp_universe' cmp_sort'  napp').
 Proof.
-  intros univ_sub_conv univ_sub_pb sort_sub_conv sort_sub_pb t t'.
-  induction t in napp, napp', pb, pb', univ_sub_pb, sort_sub_pb, t' |- * using term_forall_list_ind;
+  intros univ_sub_conv universe_subrel sort_sub_conv sort_subrel t t'.
+  induction t in napp, napp', universe_subrel, sort_subrel, t' |- * using term_forall_list_ind;
     try (inversion 1; subst; constructor;
         eauto using cmp_universe_instance_impl'; fail).
   - inversion 1; subst; constructor.
@@ -1247,37 +1167,21 @@ Proof.
 Qed.
 
 #[global]
-Instance eq_term_upto_univ_leq Σ cmp_universe cmp_sort pb napp napp' :
-  RelationClasses.subrelation (cmp_universe Conv) (cmp_universe pb) ->
-  RelationClasses.subrelation (cmp_sort Conv) (cmp_sort pb) ->
+Instance eq_term_upto_univ_leq Σ cmp_universe cmp_sort  napp napp' :
+  RelationClasses.subrelation (cmp_universe ) (cmp_universe ) ->
+  RelationClasses.subrelation (cmp_sort ) (cmp_sort ) ->
   napp <= napp' ->
-  subrelation (eq_term_upto_univ_napp Σ cmp_universe cmp_sort Conv napp) (eq_term_upto_univ_napp Σ cmp_universe cmp_sort pb napp').
+  subrelation (eq_term_upto_univ_napp Σ cmp_universe cmp_sort  napp) (eq_term_upto_univ_napp Σ cmp_universe cmp_sort  napp').
 Proof.
   intros H. eapply eq_term_upto_univ_impl; exact _.
 Qed.
 
 #[global]
-Instance eq_term_leq_term {cf:checker_flags} Σ φ
-  : subrelation (eq_term Σ φ) (leq_term Σ φ).
-Proof.
-  eapply eq_term_upto_univ_leq; auto; exact _.
-Qed.
-
-#[global]
-Instance leq_term_partial_order {cf:checker_flags} Σ φ
-  : PartialOrder (eq_term Σ φ) (leq_term Σ φ).
-Proof.
-  split. intros eqxy; split; now eapply eq_term_leq_term.
-  intros [xy yx].
-  now eapply leq_term_antisym.
-Qed.
-
-#[global]
-Hint Constructors PCUICConversion.All_decls_alpha_pb : pcuic.
+Hint Constructors PCUICConversion.All_decls_alpha : pcuic.
 
 Local Ltac lih :=
   lazymatch goal with
-  | ih : forall Rle v n k, eq_term_upto_univ_napp _ _ _ _ ?u _ -> _
+  | ih : forall Rle v n k, eq_term_upto_univ_napp _ _ _  ?u _ -> _
     |- eq_term_upto_univ _ _ _ (lift _ _ ?u) _ =>
     eapply ih
   end.
@@ -1293,14 +1197,14 @@ Local Ltac sih :=
 
 (** ** Behavior on mkApps and it_mkLambda_or_LetIn **  *)
 
-(** ** Syntactic ws_cumul_pb up to printing anotations ** *)
+(** ** Syntactic syntactic equality up to printing anotations ** *)
 
-Definition upto_names := eq_term_upto_univ empty_global_env (fun _ => eq) (fun _ => eq) Conv.
+Definition upto_names := eq_term_upto_univ empty_global_env eq eq .
 
 Infix "≡" := upto_names (at level 70).
 
-Infix "≡'" := (eq_term_upto_univ empty_global_env (fun _ => eq) (fun _ => eq) Conv) (at level 70).
-Abbreviation upto_names' := (eq_term_upto_univ empty_global_env (fun _ => eq) (fun _ => eq) Conv).
+Infix "≡'" := (eq_term_upto_univ empty_global_env eq eq ) (at level 70).
+Abbreviation upto_names' := (eq_term_upto_univ empty_global_env eq eq ).
 
 #[global]
 Instance upto_names_ref : Reflexive upto_names.
@@ -1331,7 +1235,7 @@ Qed.
 (*   all: intros u u'; eapply reflect_reflectT, eqb_spec. *)
 (* Qed. *)
 
-(** ** ws_cumul_pb on contexts ** *)
+(** ** syntactic equality on contexts ** *)
 
 Inductive rel_option {A B} (R : A -> B -> Type) : option A -> option B -> Type :=
 | rel_some : forall a b, R a b -> rel_option R (Some a) (Some b)
@@ -1339,19 +1243,19 @@ Inductive rel_option {A B} (R : A -> B -> Type) : option A -> option B -> Type :
 
 Derive Signature NoConfusion for rel_option.
 
-(** A declaration records the SORT of its type, and [All_decls_alpha_pb]
+(** A declaration records the SORT of its type, and [All_decls_alpha]
     compares two declarations at one sort, the one both record.  So the sorts
     have to agree on the nose here, as they do in [eq_decl_upto_names]. *)
-Definition eq_decl_upto_gen Σ cmp_universe cmp_sort pb (d d' : context_decl) : Type :=
+Definition eq_decl_upto_gen Σ cmp_universe cmp_sort  (d d' : context_decl) : Type :=
   eq_binder_annot d.(decl_name) d'.(decl_name) *
   (d.(decl_sort) = d'.(decl_sort)) *
-  rel_option (eq_term_upto_univ Σ cmp_universe cmp_sort Conv) d.(decl_body) d'.(decl_body) *
-  eq_term_upto_univ Σ cmp_universe cmp_sort pb d.(decl_type) d'.(decl_type).
+  rel_option (eq_term_upto_univ Σ cmp_universe cmp_sort ) d.(decl_body) d'.(decl_body) *
+  eq_term_upto_univ Σ cmp_universe cmp_sort  d.(decl_type) d'.(decl_type).
 
 
 (* TODO perhaps should be def *)
-Lemma All2_eq_context_upto Σ cmp_universe cmp_sort pb :
-  subrelation (All2 (eq_decl_upto_gen Σ cmp_universe cmp_sort pb)) (eq_context_upto Σ cmp_universe cmp_sort pb).
+Lemma All2_eq_context_upto Σ cmp_universe cmp_sort  :
+  subrelation (All2 (eq_decl_upto_gen Σ cmp_universe cmp_sort )) (eq_context_upto Σ cmp_universe cmp_sort ).
 Proof.
   intros Γ Δ h.
   induction h.
@@ -1365,31 +1269,31 @@ Proof.
 Qed.
 
 
-Lemma eq_context_upto_refl Σ cmp_universe cmp_sort pb :
-  RelationClasses.Reflexive (cmp_universe Conv) ->
-  RelationClasses.Reflexive (cmp_universe pb) ->
-  RelationClasses.Reflexive (cmp_sort Conv) ->
-  RelationClasses.Reflexive (cmp_sort pb) ->
-  Reflexive (eq_context_upto Σ cmp_universe cmp_sort pb).
+Lemma eq_context_upto_refl Σ cmp_universe cmp_sort  :
+  RelationClasses.Reflexive (cmp_universe ) ->
+  RelationClasses.Reflexive (cmp_universe ) ->
+  RelationClasses.Reflexive (cmp_sort ) ->
+  RelationClasses.Reflexive (cmp_sort ) ->
+  Reflexive (eq_context_upto Σ cmp_universe cmp_sort ).
 Proof. exact _. Qed.
 
-Lemma eq_context_upto_sym Σ cmp_universe cmp_sort pb :
-  RelationClasses.Symmetric (cmp_universe Conv) ->
-  RelationClasses.Symmetric (cmp_universe pb) ->
-  RelationClasses.Symmetric (cmp_sort Conv) ->
-  RelationClasses.Symmetric (cmp_sort pb) ->
-  Symmetric (eq_context_upto Σ cmp_universe cmp_sort pb).
+Lemma eq_context_upto_sym Σ cmp_universe cmp_sort  :
+  RelationClasses.Symmetric (cmp_universe ) ->
+  RelationClasses.Symmetric (cmp_universe ) ->
+  RelationClasses.Symmetric (cmp_sort ) ->
+  RelationClasses.Symmetric (cmp_sort ) ->
+  Symmetric (eq_context_upto Σ cmp_universe cmp_sort ).
 Proof. exact _. Qed.
 
-Lemma eq_context_upto_cat Σ cmp_universe cmp_sort pb Γ Δ Γ' Δ' :
-  eq_context_upto Σ cmp_universe cmp_sort pb Γ Γ' ->
-  eq_context_upto Σ cmp_universe cmp_sort pb Δ Δ' ->
-  eq_context_upto Σ cmp_universe cmp_sort pb (Γ ,,, Δ) (Γ' ,,, Δ').
+Lemma eq_context_upto_cat Σ cmp_universe cmp_sort  Γ Δ Γ' Δ' :
+  eq_context_upto Σ cmp_universe cmp_sort  Γ Γ' ->
+  eq_context_upto Σ cmp_universe cmp_sort  Δ Δ' ->
+  eq_context_upto Σ cmp_universe cmp_sort  (Γ ,,, Δ) (Γ' ,,, Δ').
 Proof. intros. eapply All2_fold_app; eauto. Qed.
 
-Lemma eq_context_upto_rev Σ cmp_universe cmp_sort pb Γ Δ :
-  eq_context_upto Σ cmp_universe cmp_sort pb Γ Δ ->
-  eq_context_upto Σ cmp_universe cmp_sort pb (rev Γ) (rev Δ).
+Lemma eq_context_upto_rev Σ cmp_universe cmp_sort  Γ Δ :
+  eq_context_upto Σ cmp_universe cmp_sort  Γ Δ ->
+  eq_context_upto Σ cmp_universe cmp_sort  (rev Γ) (rev Δ).
 Proof.
   induction 1.
   - constructor.
@@ -1401,7 +1305,7 @@ Qed.
 Hint Resolve All2_fold_nil : pcuic.
 
 
-(** ws_cumul_pb of binder annotations *)
+(** syntactic equality of binder annotations *)
 Abbreviation eq_annots Γ Δ :=
   (Forall2 (fun na decl => eq_binder_annot na (decl_name decl)) Γ Δ).
 

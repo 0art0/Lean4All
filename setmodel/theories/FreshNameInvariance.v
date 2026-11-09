@@ -437,7 +437,7 @@ Proof.
     + cbn. f_equal. destruct a as [au av ad aty]. cbn in *.
       rewrite /map_array_model /=. now rewrite hv (fst (hdef f hf)) (fst (hty f hf)).
     + rewrite prim_type_equation_4. cbn. now rewrite (fst (hty f hf)).
-  - (* Cumul *)
+  - (*  *)
     intros Σ wfΣ Γ wfΓ t A B s hΓ _ ht _ hB _ f hf. split; [exact (fst (ht f hf))|exact (fst (hB f hf))].
   - (* Up *)
     intros Σ wfΣ Γ wfΓ A s s' hΓ _ hA _ _ f hf. split; cbn; [now rewrite (fst (hA f hf))|reflexivity].
