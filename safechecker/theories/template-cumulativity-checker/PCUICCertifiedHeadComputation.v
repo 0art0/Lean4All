@@ -157,7 +157,7 @@ Proof.
     + exact (certified_argument_relevance _ _ _ _ t argument sorted i).
     + exact (IHcert _ argument).
   - destruct (inversion_App_parts source) as [binder [body [function argument]]].
-    apply dn_step_app. exact (IHcert _ function).
+    apply dn_step_app; [exact (IHcert _ function)|assumption].
   - eapply dn_step_case; [exact d|exact e|exact (IHcert _ t)].
   - destruct (annotated_projection_inversion source) as [md [id [cd [pd [hd [cu [scrutinee rest]]]]]]].
     apply dn_step_proj. exact (IHcert _ scrutinee).
@@ -207,6 +207,10 @@ Proof.
     apply dn_step_up; [assumption|assumption|exact (IHcert _ hA)].
   - destruct (PCUICConversionBoundary.inversion_tUp source) as [hA _].
     apply dn_whnf_up_ne; [assumption|exact (IHcert _ hA)].
+  - destruct (inversion_tUpA_parts source) as (? & ? & ? & ? & ? & ? & ? & ? & _ & hf & _).
+    apply dn_step_upA. exact (IHcert _ hf).
+  - destruct (inversion_tUpA_parts source) as (? & ? & ? & ? & ? & ? & ? & ? & _ & hf & _).
+    apply dn_whnf_upA. exact (IHcert _ hf).
 Qed.
 Corollary certified_whred_computation Γ t u T
     (cert : C.whred Σ Γ t u) (typed : typing Σ Γ t T) : whred Σ Γ t u.

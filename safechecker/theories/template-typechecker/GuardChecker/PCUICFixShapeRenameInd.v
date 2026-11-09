@@ -69,11 +69,17 @@ Proof. induction t in s |- *; cbn; auto. Qed.
 Lemma map_strip_up_rn l : map strip_up (map rn l) = map rn (map strip_up l).
 Proof. rw !map_map. apply map_ext => x. apply strip_up_rn. Qed.
 
+Lemma strip_lifts_rn t : strip_lifts (rn t) = rn (strip_lifts t).
+Proof. induction t; cbn; auto. Qed.
+
+Lemma map_strip_lifts_rn l : map strip_lifts (map rn l) = map rn (map strip_lifts l).
+Proof. rw !map_map. apply map_ext => x. apply strip_lifts_rn. Qed.
+
 Lemma strip_prods_rn n t Δ T :
   strip_prods n t = Some (Δ, T) -> strip_prods n (rn t) = Some (rnc Δ, rn T).
 Proof.
   induction n in t, Δ, T |- *; cbn; [now intros [= <- <-]|].
-  rw strip_up_rn. destruct (strip_up t) as [| | | | | na sA sB A B | | | | | | | | | | |] eqn:hs;
+  rw strip_up_rn. destruct (strip_up t) as [| | | | | na sA sB A B | | | | | | | | | | | | ] eqn:hs;
     cbn; try discriminate.
   destruct (strip_prods n B) as [[Δ' T']|] eqn:e; cbn; [|discriminate].
   intros [= <- <-]. rw (IHn _ _ _ e) /= rnc_app //.
@@ -83,7 +89,7 @@ Lemma strip_prods_s_rn n t z Δ T z' :
   strip_prods_s n t z = Some (Δ, T, z') -> strip_prods_s n (rn t) z = Some (rnc Δ, rn T, z').
 Proof.
   induction n in t, z, Δ, T, z' |- *; cbn; [now intros [= <- <- <-]|].
-  rw strip_up_rn. destruct (strip_up t) as [| | | | | na sA sB A B | | | | | | | | | | |] eqn:hs;
+  rw strip_up_rn. destruct (strip_up t) as [| | | | | na sA sB A B | | | | | | | | | | | | ] eqn:hs;
     cbn; try discriminate.
   destruct (strip_prods_s n B sB) as [[[Δ' T'] z'']|] eqn:e; cbn; [|discriminate].
   intros [= <- <- <-]. rw (IHn _ _ _ _ _ e) /= rnc_app //.
@@ -103,7 +109,7 @@ Qed.
 Lemma decompose_prods_rn t s :
   decompose_prods (rn t) s = let '(Δ, T, s') := decompose_prods t s in (rnc Δ, rn T, s').
 Proof.
-  induction t in s |- *; try reflexivity; [cbn; apply IHt|]. cbn. rw IHt2.
+  induction t in s |- *; try reflexivity; [cbn; apply IHt| |cbn; apply IHt2]. cbn. rw IHt2.
   destruct (decompose_prods t2 sB) as [[Δ T] s']. rw rnc_app //.
 Qed.
 
@@ -206,16 +212,16 @@ Lemma def_shape_lk_nup lk d sh :
 Proof.
   rw /def_shape_lk.
   destruct (strip_prods (rarg d) (dtype d)) as [[Δ T]|]; cbn [obind]; [|discriminate].
-  destruct (strip_up T) as [| | | | | na sA0 sB X B| | | | | | | | | | |]; try discriminate.
+  destruct (strip_up T) as [| | | | | na sA0 sB X B| | | | | | | | | | | | ]; try discriminate.
   destruct (strip_up_s X sA0) as [X' sA].
-  destruct X' as [| | | | | | | | | | ind u args| | | | | |]; try discriminate.
+  destruct X' as [| | | | | | | | | | ind u args| | | | | | | ]; try discriminate.
   destruct (lk (inductive_mind ind)) as [mdecl|] eqn:el; cbn [obind]; [|discriminate].
   destruct (_ && _ && _); [|discriminate].
   destruct (strip_lambdas _ _) as [body|]; cbn [obind]; [|discriminate].
   destruct (peel_lambdas body) as [nrest core].
   destruct (strip_prods_s _ _ _) as [[[Δr B'] sB']|]; cbn [obind]; [|discriminate].
-  destruct core as [| | | | | | | | | | | | ci p c brs | | | |]; try discriminate.
-  destruct c as [i| | | | | | | | | | | | | | | |]; try discriminate.
+  destruct core as [| | | | | | | | | | | | ci p c brs | | | | | ]; try discriminate.
+  destruct c as [i| | | | | | | | | | | | | | | | | ]; try discriminate.
   destruct (_ && _); [|discriminate]. destruct (_ && _ && _); [|discriminate].
   intros [= <-]. cbn. now exists mdecl.
 Qed.
@@ -228,18 +234,18 @@ Proof.
   intros hlk. rw /def_shape_lk /nested_map_def /map_def. cbn [dtype dbody rarg].
   destruct (strip_prods (rarg d) (dtype d)) as [[Δ T]|] eqn:e; cbn [obind]; [|discriminate].
   rw (strip_prods_rn _ _ _ _ e). cbn [obind].
-  rw strip_up_rn. destruct (strip_up T) as [| | | | | na sA0 sB X B| | | | | | | | | | |]; try discriminate.
+  rw strip_up_rn. destruct (strip_up T) as [| | | | | na sA0 sB X B| | | | | | | | | | | | ]; try discriminate.
   cbn [nested_map_names]. rw strip_up_s_rn. destruct (strip_up_s X sA0) as [X' sA] eqn:ex.
-  destruct X' as [| | | | | | | | | | ind u args| | | | | |]; try discriminate. cbn [nested_map_names].
+  destruct X' as [| | | | | | | | | | ind u args| | | | | | | ]; try discriminate. cbn [nested_map_names].
   destruct (lk (inductive_mind ind)) as [mdecl|] eqn:el; cbn [obind]; try discriminate.
   destruct (hlk _ _ el) as [m' [el' [ag hP]]].
   rw (_ : inductive_mind (rni ind) = f (inductive_mind ind)) // el'. cbn [obind].
   rw length_map hP (rma_npars _ _ _ ag).
   set (P := uniform_prefix (inductive_mind ind) mdecl).
   destruct ((ind_npars mdecl <=? #|args|) && _ && _) eqn:ec; [|discriminate].
-  have -> : (map strip_up (skipn P (map rn args)) == List.rev (map tRel (seq 0 (#|args| - P)))) = true.
+  have -> : (map strip_lifts (skipn P (map rn args)) == List.rev (map tRel (seq 0 (#|args| - P)))) = true.
   { have ec' := ec. move/andP: ec' => [_ hidx]. have {}hidx := eqb_eq _ _ hidx.
-    rw -map_skipn map_strip_up_rn hidx map_rev map_map. apply eqb_refl. }
+    rw -map_skipn map_strip_lifts_rn hidx map_rev map_map. apply eqb_refl. }
   move/andP: ec => [/andP [-> ->] _]. cbn [andb].
   destruct (strip_lambdas (S (rarg d)) (dbody d)) as [body|] eqn:eb; cbn [obind];
     [|intros; discriminate].
@@ -248,8 +254,8 @@ Proof.
   destruct (peel_lambdas body) as [nrest core] eqn:ep.
   destruct (strip_prods_s nrest B sB) as [[[Δr B'] sB']|] eqn:er; cbn [obind]; [|intros; discriminate].
   rw (strip_prods_s_rn _ _ _ _ _ _ er). cbn [obind].
-  destruct core as [| | | | | | | | | | | | ci p c brs | | | |]; try (intros; discriminate).
-  destruct c as [i| | | | | | | | | | | | | | | |]; try (intros; discriminate).
+  destruct core as [| | | | | | | | | | | | ci p c brs | | | | | ]; try (intros; discriminate).
+  destruct c as [i| | | | | | | | | | | | | | | | | ]; try (intros; discriminate).
   cbn [nested_map_names ci_ind].
   destruct ((i =? nrest) && eq_inductive ci ind) eqn:eci; [|intros; discriminate].
   move/andP: (eci) => [-> hci].
@@ -354,6 +360,8 @@ Section AbstractRN.
       cbn. rw nested_map_names_mkApps //.
     - (* tUp *)
       obind_inv. rw (IHt _ [] _ ha) /= nested_map_names_mkApps //.
+    - (* tUpA *)
+      obind_inv. rw (IHt1 _ [] _ ha) /= (IHt2 _ [] _ ha0) /= nested_map_names_mkApps //.
   Qed.
 End AbstractRN.
 

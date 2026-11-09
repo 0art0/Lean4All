@@ -60,6 +60,25 @@ Proof.
   exact (compare_sort_relevance  _ _ (sort_of_type_compare wfΣ hNorm hInj left right)).
 Qed.
 
+(** The sort of an arity is relevant, so a function into a sort is relevant. *)
+Lemma arity_sort_relevant T : forall Γ s sT, arity_concl T = Some s ->
+  typing Σ Γ T (tSort sT) -> relevance_of_sort sT = Relevant.
+Proof.
+  induction T; intros Γ s0 sT hc hT; try discriminate hc.
+  - rewrite (sort_agree _ _ _ _ hT
+      (type_Sort _ _ _ (typing_wf_local hT) (typing_sort_wf wfΣ hT))).
+    rewrite relevance_of_sort_eq, is_sprop_super. reflexivity.
+  - cbn [arity_concl] in hc.
+    pose proof (hB := PCUICTelescopeWf.inversion_Prod_codom hT).
+    pose proof (hj := ComputationalSoundness.inversion_Prod_dom hT).
+    rewrite (sort_agree _ _ _ _ hT (type_Prod _ _ _ _ _ _ _ hj hB)).
+    rewrite relevance_of_sort_eq, is_sprop_sort_of_product, <- relevance_of_sort_eq.
+    exact (IHT2 _ _ _ hc hB).
+Qed.
+
+Lemma arity_up_concl T s' : arity_concl (arity_up T s') = Some s'.
+Proof. induction T; cbn; auto. Qed.
+
 (** The declared relevance of a projection is that of its declared sort. *)
 Lemma projection_sort_relevance {Γ p md id cd pd u pars c}
   (hd : declared_projection Σ p md id cd pd)
@@ -250,6 +269,14 @@ Proof.
       IH : forall s3 : sort, typing _ _ (tUp _ _ ?A) (tSort s3) -> _ |- _ =>
       rewrite (IH _ (type_Up _ _ _ _ _ hA hw hl)), <- (leq_relevance_eq hl);
       f_equal; exact (sort_agree wfΣ hInj hNorm _ _ _ _ hA sorted0) end.
+  - (* arity lifts: the function below; both arities have a relevant sort *)
+    cbn [trans].
+    match goal with hT : typing _ _ (tProd _ _ _ _ _) (tSort _), hc : arity_concl _ = Some _,
+      IH : forall s3 : sort, typing _ _ (tProd _ _ _ _ _) (tSort s3) ->
+        Untyped.template_relevance _ _ (trans _) = _ |- _ =>
+      rewrite (IH _ hT); f_equal;
+      rewrite (arity_sort_relevant wfΣ hInj hNorm (tProd _ _ _ _ _) _ _ _ hc hT) end.
+    symmetry. exact (arity_sort_relevant wfΣ hInj hNorm _ _ _ _ (arity_up_concl _ _) sorted0).
 Qed.
 
 Theorem relevance_typed {cf : checker_flags} {gc : GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}

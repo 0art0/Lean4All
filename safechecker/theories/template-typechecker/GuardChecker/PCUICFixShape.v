@@ -87,6 +87,12 @@ Proof. induction t in s |- *; cbn; auto. Qed.
 Lemma strip_up_idem t : strip_up (strip_up t) = strip_up t.
 Proof. induction t; cbn; auto. Qed.
 
+(** The comparisons of the check with variables (the indices of the
+    recursive argument, the uniform parameters of a block) read a term
+    through its arity lifts as well: the erasure of a lifted variable is the
+    variable (TO_REVIEW note 92). *)
+Notation strip_lifts := PCUICInductiveRenaming.strip_lifts (only parsing).
+
 (** [strip_prods n t]: the [n] outermost products of [t], innermost first. *)
 Fixpoint strip_prods (n : nat) (t : term) : option (context * term) :=
   match n with
@@ -261,7 +267,7 @@ Definition def_shape_lk (lk : kername -> option mutual_inductive_body) (d : def 
     let P := uniform_prefix ind.(inductive_mind) mdecl in
     let nidx := #|args| - P in
     if (npars <=? #|args|) && (nidx <=? d.(rarg)) &&
-       (map strip_up (skipn P args) == List.rev (map tRel (seq 0 nidx))) then
+       (map strip_lifts (skipn P args) == List.rev (map tRel (seq 0 nidx))) then
       obind (strip_lambdas (S d.(rarg)) d.(dbody)) (fun body =>
       let '(nrest, core) := peel_lambdas body in
       obind (strip_prods_s nrest B sB) (fun '(Δr, B', sB') =>
@@ -340,6 +346,8 @@ Section Abstract.
       else ret (abstract_var k i)
     | tVar _ | tSort _ | tConst _ _ => ret t
     | tUp s s' A => obind (abs k A) (fun A' => ret (tUp s s' A'))
+    | tUpA T s' f =>
+      obind (abs k T) (fun T' => obind (abs k f) (fun f' => ret (tUpA T' s' f')))
     | tEvar ev args => obind (abs_list k args) (fun args' => ret (tEvar ev args'))
     | tPrim pr => obind (prim_mapo (abs k) pr) (fun pr' => ret (tPrim pr'))
     | tProd na sA sB A B =>

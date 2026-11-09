@@ -27,6 +27,7 @@ Fixpoint nested_head_saturated (signature:nested_head_signature) (t:term) : bool
  match t with
  | tRel _ | tVar _ | tSort _ | tConst _ _ => true
  | tUp _ _ A => nested_head_saturated signature A
+ | tUpA _ _ f => nested_head_saturated signature f
  | tEvar _ args => forallb (nested_head_saturated signature) args
  | tProd _ _ _ A B => nested_head_saturated signature A && nested_head_saturated signature B
  | tLambda _ _ _ A _ body => nested_head_saturated signature A && nested_head_saturated signature body
@@ -1115,7 +1116,12 @@ Inductive lift_erasure : term -> term -> Type :=
     lift_erasure (tCoFix mfix idx) (tCoFix mfix' idx)
 | le_prim p p' :
     annotation_skeleton (tPrim p) = annotation_skeleton (tPrim p') ->
-    lift_erasure (tPrim p) (tPrim p').
+    lift_erasure (tPrim p) (tPrim p')
+(* An arity lift is kept on both sides; its stored arity is a cache the
+   skeleton forgets (notes 87, 88). Positivity reduction has no step for
+   an arity lift yet (TO_REVIEW note 93). *)
+| le_upA T T' s' t' f f' : lift_erasure f f' ->
+    lift_erasure (tUpA T s' f) (tUpA T' t' f').
 
 Definition def_erasure_with (R : term -> term -> Type) (d d' : def sort term) :=
   (d.(dname) = d'.(dname)) × (R d.(dtype) d'.(dtype) × (R d.(dbody) d'.(dbody) × (d.(rarg) = d'.(rarg)))).
@@ -1168,6 +1174,8 @@ Hypothesis hcofix : forall mfix mfix' idx,
   P (tCoFix mfix idx) (tCoFix mfix' idx).
 Hypothesis hprim : forall p p', annotation_skeleton (tPrim p) = annotation_skeleton (tPrim p') ->
   P (tPrim p) (tPrim p').
+Hypothesis hupA : forall T T' s' t' f f', lift_erasure f f' -> P f f' ->
+  P (tUpA T s' f) (tUpA T' t' f').
 
 Fixpoint lift_erasure_rect' t t' (e : lift_erasure t t') {struct e} : P t t' :=
   let fix terms l l' (a : All2 lift_erasure l l') {struct a} : All2 P l l' :=
@@ -1221,6 +1229,7 @@ Fixpoint lift_erasure_rect' t t' (e : lift_erasure t t') {struct e} : P t t' :=
   | le_fix mfix mfix' idx h => hfix mfix mfix' idx h (defs _ _ h)
   | le_cofix mfix mfix' idx h => hcofix mfix mfix' idx h (defs _ _ h)
   | le_prim p p' h => hprim p p' h
+  | le_upA T T' s' t' f f' h => hupA T T' s' t' f f' h (lift_erasure_rect' _ _ h)
   end.
 End ErasureInduction.
 
@@ -1307,6 +1316,7 @@ Proof.
     eapply All2_compose; [|exact X0|eassumption].
     intros d d' d'' [n1 [t1 [b1 r1]]] [n2 [t2 [b2 r2]]]. repeat split; try congruence; eauto.
   - inversion ev; subst. constructor. congruence.
+  - inversion ev; subst. apply le_upA; eauto.
 Qed.
 
 Lemma erased_context_length Γ Γ' :
@@ -1402,7 +1412,7 @@ Proof.
     split; [exact hf|]. constructor; [exact hx|exact ha].
 Qed.
 
-Definition is_up (t : term) : bool := match t with tUp _ _ _ => true | _ => false end.
+Definition is_up (t : term) : bool := match t with tUp _ _ _ | tUpA _ _ _ => true | _ => false end.
 
 Lemma lift_erasure_fix_spine t t' :
   lift_erasure t t' -> is_up (fst (decompose_app t)) = false -> fix_spine t' = fix_spine t.
@@ -1618,6 +1628,12 @@ Lemma lift_erasure_up_inv s s' A t' :
   lift_erasure (tUp s s' A) t' ->
   lift_erasure A t' + ∑ r r' A', (t' = tUp r r' A') × lift_erasure A A'.
 Proof. le_inv; [left; assumption|right; eexists _, _, _; split; [reflexivity|assumption]]. Qed.
+
+(** An arity lift is kept. *)
+Lemma lift_erasure_upA_inv T s' f t' :
+  lift_erasure (tUpA T s' f) t' ->
+  ∑ T' r' f', (t' = tUpA T' r' f') × lift_erasure f f'.
+Proof. le_inv. eexists _, _, _; split; [reflexivity|assumption]. Qed.
 
 Lemma lift_erasure_arguments kn Γ Γ' args args'
     (related : All2 lift_erasure args args')

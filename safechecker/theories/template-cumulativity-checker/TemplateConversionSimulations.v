@@ -317,6 +317,7 @@ Proof.
   - apply template_flat_mkApps. exact IHt3.
   - destruct p as [tag value]. destruct value; exact I.
   - assumption.
+  - assumption.
 Qed.
 
 Lemma template_surface_append f a :
@@ -335,29 +336,73 @@ Qed.
 
 (** Erasure drops lifts, so the source step looks through them: a lift
     steps inside, and an application head is a redex when its lift core
-    is a lambda (a case that typing excludes). *)
+    is a lambda. The core of a term is the term below every lift erasure
+    drops: the type lifts and the arity lifts. A type is never an arity
+    lift, so on types the core is [strip_up]; an arity lift, unlike a type
+    lift, may sit on a lambda in a typed term. *)
 Fixpoint source_surface_core (t : term) : term :=
   match t with
   | tUp _ _ A => source_surface_core A
+  | tUpA _ _ f => source_surface_core f
   | _ => t
+  end.
+
+(** The contraction of an application whose head is a lambda below lifts.
+    An arity lift on the head moves to the result, as the conversion rule
+    [cumul_upA_beta] moves it: the reduct has the lifted type. *)
+Fixpoint source_beta (f a : term) : option term :=
+  match f with
+  | tLambda _ _ _ _ _ body => Some (subst0 [a] body)
+  | tUp _ _ g => source_beta g a
+  | tUpA T s' g =>
+    match T with
+    | tProd _ _ _ _ B0 => option_map (up_at (B0 {0 := a}) s') (source_beta g a)
+    | _ => source_beta g a
+    end
+  | _ => None
   end.
 
 Fixpoint template_source_surface_step (t : term) : option term :=
   match t with
   | tLetIn _ _ b _ body _ => Some (subst0 [b] body)
   | tApp na sa sb A B f a =>
-    match source_surface_core f with
-    | tLambda _ _ _ _ _ body => Some (subst0 [a] body)
-    | _ => option_map (fun f' => tApp na sa sb A B f' a) (template_source_surface_step f)
+    match source_beta f a with
+    | Some u => Some u
+    | None => option_map (fun f' => tApp na sa sb A B f' a) (template_source_surface_step f)
     end
   | tUp s s' A => option_map (tUp s s') (template_source_surface_step A)
+  | tUpA T s' f => option_map (tUpA T s') (template_source_surface_step f)
   | _ => None
   end.
+
+Lemma trans_up_at T s' g : trans (up_at T s' g) = trans g.
+Proof. destruct T; reflexivity. Qed.
+
+Lemma source_surface_core_trans t : trans (source_surface_core t) = trans t.
+Proof. induction t; try reflexivity; cbn [source_surface_core trans]; assumption. Qed.
+
+Lemma source_beta_core f a :
+  match source_surface_core f return Type with
+  | tLambda _ _ _ _ _ body =>
+      {u : term & (source_beta f a = Some u) * (trans u = trans (subst0 [a] body))}
+  | _ => source_beta f a = None
+  end.
+Proof.
+  induction f; cbn [source_surface_core source_beta]; try reflexivity.
+  - exact IHf.
+  - eexists. split; reflexivity.
+  - destruct (source_surface_core f2); try (destruct f1; cbn [option_map]; now rw IHf2).
+    destruct IHf2 as [u [e eu]]. rw e.
+    destruct f1; cbn [option_map]; eexists; (split; [reflexivity|]); rw ?trans_up_at; exact eu.
+Qed.
 
 Lemma template_source_surface_step_app na sa sb A B f a : isLambda (source_surface_core f) = false ->
   template_source_surface_step (tApp na sa sb A B f a) =
     option_map (fun f' => tApp na sa sb A B f' a) (template_source_surface_step f).
-Proof. cbn [template_source_surface_step]. destruct (source_surface_core f); try reflexivity. discriminate. Qed.
+Proof.
+  intros head. cbn [template_source_surface_step]. pose proof (source_beta_core f a) as core.
+  destruct (source_surface_core f); try discriminate head; now rw core.
+Qed.
 
 Lemma template_trans_isLambda t : Ast.isLambda (trans t) = isLambda (source_surface_core t).
 Proof.
@@ -375,12 +420,12 @@ Proof.
   induction t using term_forall_list_ind; try reflexivity.
   - cbn [trans template_surface_step template_source_surface_step option_map]. now rw trans_subst.
   - destruct (isLambda (source_surface_core t3)) eqn:head.
-    + assert (raw : trans t3 = trans (source_surface_core t3)).
-      { clear. induction t3; try reflexivity. exact IHt3. }
-      change (template_surface_step (Ast.mkApps (trans t3) [trans t4]) =
+    + change (template_surface_step (Ast.mkApps (trans t3) [trans t4]) =
         option_map trans (template_source_surface_step (tApp n sA sB t1 t2 t3 t4))).
-      cbn [template_source_surface_step]. rw raw.
+      cbn [template_source_surface_step]. rw -(source_surface_core_trans t3).
+      pose proof (source_beta_core t3 t4) as core.
       destruct (source_surface_core t3); try discriminate head.
+      destruct core as [u [e eu]]. rw e. cbn [option_map]. rw eu.
       cbn [trans template_surface_step Ast.mkApps option_map]. now rw trans_subst.
     + change (template_surface_step (Ast.mkApps (trans t3) [trans t4]) =
         option_map trans (template_source_surface_step (tApp n sA sB t1 t2 t3 t4))).
@@ -394,6 +439,8 @@ Proof.
       destruct primitive as [tag value]; destruct value; reflexivity end.
   - cbn [trans template_source_surface_step]. rw IHt.
     destruct (template_source_surface_step t); reflexivity.
+  - cbn [trans template_source_surface_step]. rw IHt2.
+    destruct (template_source_surface_step t2); reflexivity.
 Qed.
 
 Section SurfaceSoundness.
@@ -416,12 +463,93 @@ Proof.
   inversion la; cbn in *; discriminate.
 Qed.
 
+(** An arity lift is a function, never a type. *)
+Lemma arity_lift_not_sorted {Γ T s' f s} : typing Σ Γ (tUpA T s' f) (tSort s) -> False.
+Proof.
+  intros typed.
+  destruct (ComputationalSoundness.inversion_tUpA_parts typed)
+    as (na & sA & sB & A & B & s1 & sT & sU & -> & hf & hT & hc & hws & hle & hU).
+  pose proof (principal := type_UpA _ _ _ _ _ _ _ _ _ _ _ _ hf hT hc hws hle hU).
+  pose proof (chain := PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _ principal typed).
+  cbn [arity_up] in chain, hU.
+  pose proof (PCUICChainCollapse.chain_lagree wfΣ hNorm hInj hU
+    ltac:(apply PCUICNormalCertificate.TypingCertificates.dn_whnf_prod)
+    ltac:(apply PCUICNormalCertificate.TypingCertificates.dn_whnf_sort) chain) as la.
+  inversion la; cbn in *; discriminate.
+Qed.
+
 Lemma surface_core_lambda_not_sorted {Γ f s} :
   typing Σ Γ f (tSort s) -> isLambda (source_surface_core f) = true -> False.
 Proof.
   revert s. induction f; intros s0 typed head; try discriminate head.
   all: try exact (surface_lambda_not_sorted typed).
+  all: try exact (arity_lift_not_sorted typed).
   all: destruct (PCUICConversionBoundary.inversion_tUp typed) as [inner _]; exact (IHf _ inner head).
+Qed.
+
+(** On a type the core removes type lifts only. *)
+Lemma source_surface_core_sorted_strip_up {Γ A s} :
+  typing Σ Γ A (tSort s) -> source_surface_core A = PCUICCumulativitySpec.strip_up A.
+Proof.
+  revert s. induction A; intros s0 typed; try reflexivity.
+  - destruct (PCUICConversionBoundary.inversion_tUp typed) as [inner _]. exact (IHA _ inner).
+  - exfalso. exact (arity_lift_not_sorted typed).
+Qed.
+
+(** A lift of a type is not a function. *)
+Lemma surface_up_not_function {Γ s s' g na sA sB A B sP} :
+  typing Σ Γ (tUp s s' g) (tProd na sA sB A B) ->
+  typing Σ Γ (tProd na sA sB A B) (tSort sP) -> False.
+Proof.
+  intros typed product.
+  destruct (PCUICConversionBoundary.inversion_tUp typed) as [inner [ws' l]].
+  pose proof (principal := type_Up _ _ _ _ _ inner ws' l).
+  pose proof (chain := PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _ typed principal).
+  pose proof (PCUICChainCollapse.chain_lagree wfΣ hNorm hInj product
+    ltac:(apply PCUICNormalCertificate.TypingCertificates.dn_whnf_prod)
+    ltac:(apply PCUICNormalCertificate.TypingCertificates.dn_whnf_sort) chain) as la.
+  inversion la; cbn in *; discriminate.
+Qed.
+
+(** A step below the lift [up_at] places is a step of the lifted term. *)
+Lemma up_at_step_comparison_sound {Γ X s' t t' T} :
+  typing Σ Γ (up_at X s' t) T ->
+  (forall U, typing Σ Γ t U -> cumulSpec0 typing Σ Γ Conv t t' U) ->
+  cumulSpec0 typing Σ Γ Conv (up_at X s' t) (up_at X s' t') T.
+Proof.
+  intros typed ih. destruct X;
+    try exact (ComputationalSoundness.upA_step_comparison_sound wfΣ typed ih).
+  cbn [up_at] in *.
+  destruct (PCUICConversionBoundary.inversion_tUp typed) as [inner [ws' l]].
+  pose proof (ws := PCUICWfUniverses.typing_wf_sort wfΣ inner).
+  exact (PCUICNormalSound.conversion_retype wfΣ (cumul_Up typing Σ Γ Conv t t' _ s' _ s' ws ws' ws ws'
+    (Universes.compare_sort_refl _ _ _) (Universes.compare_sort_refl _ _ _) l l
+    (ih _ inner)) typed).
+Qed.
+
+(** The contraction below lifts is a conversion: [cumul_upA_beta] at each
+    arity lift, then the contraction of the application it leaves. *)
+Lemma source_beta_sound f :
+  forall Γ na sa sb A B a T u,
+  typing Σ Γ (tApp na sa sb A B f a) T -> source_beta f a = Some u ->
+  cumulSpec0 typing Σ Γ Conv (tApp na sa sb A B f a) u T.
+Proof.
+  induction f; intros Γ na0 sa0 sb0 A0 B0 arg T red typed computed;
+    try (cbn [source_beta] in computed; discriminate).
+  - exfalso. destruct (PCUICNormalSound.inversion_App_parts typed) as [hj [hB [hf _]]].
+    exact (surface_up_not_function hf (type_Prod _ _ _ _ _ _ _ hj hB)).
+  - cbn [source_beta] in computed. injection computed as <-.
+    exact (ComputationalSoundness.beta_step_comparison_injective wfΣ hNorm hInj typed).
+  - destruct (PCUICNormalSound.inversion_App_parts typed) as [hj [hB [hf _]]].
+    destruct (ComputationalSoundness.inversion_tUpA_parts hf)
+      as (na1 & sA1 & sB1 & A1 & B1 & s1 & sT & sU & e & hg & hT & hc1 & hws & hle & hU).
+    subst f1. cbn [source_beta] in computed.
+    destruct (source_beta f2 arg) as [u0|] eqn:inner; [|discriminate].
+    cbn [option_map] in computed. injection computed as <-.
+    pose proof (ComputationalSoundness.upA_beta_step_comparison_sound wfΣ hNorm hInj hc1 typed) as first.
+    eapply cumul_Trans; [exact (typing_closed_context (wfΣ := wfΣ) typed)|exact first|].
+    apply (up_at_step_comparison_sound (cumul_typing wfΣ _ _ _ _ _ first).2).
+    intros U typedU. exact (IHf2 _ _ _ _ _ _ _ _ _ typedU inner).
 Qed.
 
 Theorem template_source_surface_step_sound t :
@@ -432,14 +560,10 @@ Proof.
     try (cbn [template_source_surface_step] in computed; discriminate).
   - cbn [template_source_surface_step] in computed. injection computed as <-.
     exact (ComputationalSoundness.let_step_comparison_sound wfΣ typed).
-  - destruct (isLambda (source_surface_core t3)) eqn:head.
-    + destruct t3; try discriminate head.
-      all: try (exfalso; destruct (PCUICConversionBoundary.inversion_tUp (annotated_app_head typed)) as [inner _];
-        exact (surface_core_lambda_not_sorted inner head)).
-      all: cbn [template_source_surface_step source_surface_core] in computed; injection computed as <-;
-        exact (ComputationalSoundness.beta_step_comparison_injective wfΣ hNorm hInj typed).
-    + rw (template_source_surface_step_app _ _ _ _ _ _ _ head) in computed.
-      destruct (template_source_surface_step t3) as [f'|] eqn:stepped; [|discriminate].
+  - cbn [template_source_surface_step] in computed.
+    destruct (source_beta t3 t4) as [u1|] eqn:head.
+    + injection computed as <-. exact (source_beta_sound _ _ _ _ _ _ _ _ _ _ typed head).
+    + destruct (template_source_surface_step t3) as [f'|] eqn:stepped; [|discriminate].
       injection computed as <-.
       apply (ComputationalSoundness.app_head_comparison_sound wfΣ typed).
       exact (IHt3 Γ _ (annotated_app_head typed) f' eq_refl).
@@ -451,6 +575,11 @@ Proof.
     exact (PCUICNormalSound.conversion_retype wfΣ (conv_Up typing Σ Γ  t u s s' s s' ws ws' ws ws'
       (Universes.eq_sort_refl _) (Universes.eq_sort_refl _) l l
       (IHt Γ _ inner u eq_refl)) typed).
+  - cbn [template_source_surface_step] in computed.
+    destruct (template_source_surface_step t2) as [u|] eqn:stepped; [|discriminate].
+    injection computed as <-.
+    exact (ComputationalSoundness.upA_step_comparison_sound wfΣ typed
+      (fun U typedU => IHt2 Γ U typedU u eq_refl)).
 Qed.
 
 (** Every successful raw surface step from an erased typed term has a
@@ -499,6 +628,7 @@ Fixpoint template_origin_parts (t : term) : Ast.term * list term :=
   | tInd ind inst args => (Ast.tInd ind inst, args)
   | tConstruct ind k inst args => (Ast.tConstruct ind k inst, args)
   | tUp _ _ A => template_origin_parts A
+  | tUpA _ _ f => template_origin_parts f
   | tApp _ _ _ _ _ f a =>
     let (h, pre) := template_origin_parts f in (h, pre ++ [a])
   | _ => (trans t, [])
@@ -511,6 +641,7 @@ Proof.
   induction t; cbn [template_origin_parts]; try (split; reflexivity).
   all: try (destruct prim as [tag value]; destruct value; split; reflexivity).
   all: try exact IHt.
+  2: exact IHt2.
   lazymatch goal with |- context [template_origin_parts ?f] =>
     lazymatch goal with IH : context [template_origin_parts f] |- _ =>
       destruct (template_origin_parts f) as [h pre]; destruct IH as [head IH3] end end.
@@ -523,6 +654,7 @@ Definition template_origin_head (h : term) : Ast.term :=
   | tInd ind inst _ => Ast.tInd ind inst
   | tConstruct ind k inst _ => Ast.tConstruct ind k inst
   | tUp _ _ A => fst (template_origin_parts A)
+  | tUpA _ _ f => fst (template_origin_parts f)
   | _ => trans h
   end.
 
@@ -530,6 +662,7 @@ Definition template_origin_prefix (h : term) : list term :=
   match h with
   | tInd _ _ args | tConstruct _ _ _ args => args
   | tUp _ _ A => snd (template_origin_parts A)
+  | tUpA _ _ f => snd (template_origin_parts f)
   | _ => []
   end.
 
@@ -546,7 +679,7 @@ Lemma template_origin_trans h : isApp h = false ->
   trans h = Ast.mkApps (template_origin_head h) (map trans (template_origin_prefix h)).
 Proof.
   destruct h; try reflexivity; try discriminate.
-  intros _. cbn [template_origin_head template_origin_prefix trans]. match goal with |- context [template_origin_parts ?A] =>
+  all: intros _; cbn [template_origin_head template_origin_prefix trans]; match goal with |- context [template_origin_parts ?A] =>
     exact (proj2 (template_origin_parts_spec A)) end.
 Qed.
 
@@ -607,6 +740,8 @@ Proof.
   all: try (destruct (inversion_tConstruct (wfΣ := wfΣ) typed) as [md [id [cd [local [declared [instance walk]]]]]];
     exact (template_context_arguments_typed walk)).
   all: try exact (IHt _ (fst (PCUICConversionBoundary.inversion_tUp typed))).
+  2: { destruct (ComputationalSoundness.inversion_tUpA_parts typed) as (? & ? & ? & ? & ? & ? & ? & ? & _ & hf & _).
+    exact (IHt2 _ hf). }
   lazymatch goal with |- context [template_origin_parts ?f] =>
     lazymatch goal with IH : context [template_origin_parts f] |- _ =>
       pose proof (IH _ (annotated_app_head typed)) as prefix;
@@ -624,6 +759,8 @@ Proof.
     exact (template_context_arguments_typed walk).
   - destruct (inversion_tConstruct (wfΣ := wfΣ) typed) as [md [id [cd [local [declared [instance walk]]]]]].
     exact (template_context_arguments_typed walk).
+  - destruct (ComputationalSoundness.inversion_tUpA_parts typed) as (? & ? & ? & ? & ? & ? & ? & ? & _ & hf & _).
+    exact (template_origin_parts_typed hf).
 Qed.
 
 End TypedOrigins.
@@ -665,8 +802,11 @@ Proof.
      inversion la; cbn in *; discriminate].
 Qed.
 
+(** An arity lift is a function, so, unlike the other erased nodes, it may
+    head an application: the prefix read below it is then not empty. *)
 Lemma template_product_head_no_prefix {Γ f na sA sB A B}
-  (typed : typing Σ Γ f (tProd na sA sB A B)) :
+  (typed : typing Σ Γ f (tProd na sA sB A B))
+  (plain : match f with tUpA _ _ _ => False | _ => True end) :
   template_origin_prefix f = [].
 Proof.
   pose proof (not_saturated := template_product_head_not_saturated typed).
@@ -674,13 +814,14 @@ Proof.
 Qed.
 
 Lemma template_application_spine_no_prefix {Γ f args T}
-  (nonempty : args <> []) (typed : typing Σ Γ (mkApps f args) T) :
+  (nonempty : args <> []) (typed : typing Σ Γ (mkApps f args) T)
+  (plain : match f with tUpA _ _ _ => False | _ => True end) :
   template_origin_prefix f = [].
 Proof.
   destruct args as [|a args]; [contradiction|].
   change (typing Σ Γ (mkApps (mkApp a f) args) T) in typed.
   destruct (template_mkApps_components_typed typed) as [[F head] tail].
-  exact (template_product_head_no_prefix (annotated_app_head head)).
+  exact (template_product_head_no_prefix (annotated_app_head head) plain).
 Qed.
 
 Lemma template_application_heterogeneous_conversion {Γ f g a b}
@@ -1565,38 +1706,51 @@ Lemma template_product_head_not_raw_global {Γ f na sa sb A B}
   (typed : typing Σ Γ f (tProd na sa sb A B)) :
   template_global_head (trans f) = false.
 Proof.
-  pose proof (not_saturated := template_product_head_not_saturated wfΣ hInj hNorm typed).
-  destruct f; try reflexivity; try contradiction.
+  revert na sa sb A B typed. induction f; intros na0 sa0 sb0 A0 B0 typed.
+  all: pose proof (not_saturated := template_product_head_not_saturated wfΣ hInj hNorm typed).
+  all: try reflexivity; try contradiction.
   - cbn [trans Ast.mkApps]. destruct (trans f3); reflexivity.
   - destruct prim as [tag value]. destruct value; reflexivity.
+  - destruct (ComputationalSoundness.inversion_tUpA_parts typed)
+      as (? & ? & ? & ? & ? & ? & ? & ? & -> & hf & _).
+    exact (IHf2 _ _ _ _ _ hf).
+Qed.
+
+(** The raw head read below the lifts of a function is not a saturated
+    global node either. *)
+Lemma template_product_origin_not_global {Γ f na sa sb A B}
+  (typed : typing Σ Γ f (tProd na sa sb A B)) :
+  template_global_head (fst (template_origin_parts f)) = false.
+Proof.
+  revert na sa sb A B typed. induction f; intros na0 sa0 sb0 A0 B0 typed.
+  all: pose proof (not_saturated := template_product_head_not_saturated wfΣ hInj hNorm typed).
+  all: try reflexivity; try contradiction.
+  - cbn [template_origin_parts].
+    pose proof (IHf3 _ _ _ _ _ (annotated_app_head typed)) as head.
+    destruct (template_origin_parts f3). exact head.
+  - destruct prim as [tag value]. destruct value; reflexivity.
+  - destruct (ComputationalSoundness.inversion_tUpA_parts typed)
+      as (? & ? & ? & ? & ? & ? & ? & ? & -> & hf & _).
+    exact (IHf2 _ _ _ _ _ hf).
 Qed.
 
 (** Typing rules out applying a saturated global node. Consequently the
     raw ordinary-application test recovers the source application shape,
     read below the lifts that erasure drops. *)
 Lemma template_source_application_origin_unlifted {Γ t T} (typed : typing Σ Γ t T)
-  (unlifted : match t with tUp _ _ _ => False | _ => True end) :
+  (unlifted : match t with tUp _ _ _ | tUpA _ _ _ => False | _ => True end) :
   template_ordinary_application (trans t) = isApp t.
 Proof.
   destruct t; try reflexivity; try contradiction.
-  - lazymatch type of typed with typing _ _ ?subject _ =>
-      change (template_ordinary_application (trans subject) = true);
-      remember subject as app eqn:source end.
-    destruct (decompose_app app) as [f args] eqn:decomposed.
-    pose proof (head_not_app := decompose_app_notApp _ _ _ decomposed).
-    pose proof (rebuilt := decompose_app_inv decomposed).
-    assert (nonempty : args <> []).
-    { intro empty. subst args. cbn in rebuilt.
-      rw -rebuilt source in head_not_app. discriminate. }
-    rw rebuilt in typed |- *.
-    pose proof (no_prefix := template_application_spine_no_prefix wfΣ hInj hNorm nonempty typed).
-    rw (template_trans_application_spine f args head_not_app no_prefix nonempty).
-    destruct args as [|a args]; [contradiction|].
-    change (typing Σ Γ (mkApps (mkApp a f) args) T) in typed.
-    destruct (template_mkApps_components_typed typed) as [[F head] tail].
-    cbn [template_ordinary_application].
-    rw (template_product_head_not_raw_global (annotated_app_head head)).
-    reflexivity.
+  - pose proof (head := template_product_origin_not_global (annotated_app_head typed)).
+    destruct (template_origin_parts_spec t3) as [atom rebuilt].
+    cbn [trans isApp]. rw rebuilt.
+    rw AstUtils.mkApps_app.
+    destruct (template_origin_parts t3) as [h pre]. cbn [fst snd] in *.
+    destruct (map trans pre ++ [trans t4]) as [|x xs] eqn:arguments.
+    { apply app_eq_nil in arguments as [_ absurd]. discriminate absurd. }
+    destruct h; try discriminate atom; cbn [Ast.mkApps template_ordinary_application];
+      now rw ?head.
   - destruct args; reflexivity.
   - destruct args; reflexivity.
   - destruct prim as [tag value]. destruct value; reflexivity.
@@ -1607,7 +1761,10 @@ Lemma template_source_application_origin {Γ t T} (typed : typing Σ Γ t T) :
 Proof.
   revert T typed. induction t; intros T typed; cbn [source_surface_core trans];
     try exact (template_source_application_origin_unlifted typed I).
-  exact (IHt _ (fst (PCUICConversionBoundary.inversion_tUp typed))).
+  - exact (IHt _ (fst (PCUICConversionBoundary.inversion_tUp typed))).
+  - destruct (ComputationalSoundness.inversion_tUpA_parts typed)
+      as (? & ? & ? & ? & ? & ? & ? & ? & _ & hf & _).
+    exact (IHt2 _ hf).
 Qed.
 End SourceShape.
 
@@ -1673,15 +1830,15 @@ Local Open Scope type_scope.
 (** Erasure drops lifts: the inversions below read the source term below
     its lifts. *)
 Lemma template_trans_source_surface_core t : trans (source_surface_core t) = trans t.
-Proof. induction t; try reflexivity. exact IHt. Qed.
+Proof. induction t; try reflexivity; [exact IHt|exact IHt2]. Qed.
 
 Lemma source_surface_core_not_lift t :
-  match source_surface_core t with tUp _ _ _ => False | _ => True end.
-Proof. induction t; try exact I. exact IHt. Qed.
+  match source_surface_core t with tUp _ _ _ | tUpA _ _ _ => False | _ => True end.
+Proof. induction t; try exact I; [exact IHt|exact IHt2]. Qed.
 
 Lemma template_trans_sort_inv t s : trans t = Ast.tSort s -> source_surface_core t = tSort s.
 Proof.
-  induction t; cbn [trans source_surface_core]; try discriminate; try exact IHt.
+  induction t; cbn [trans source_surface_core]; try discriminate; try exact IHt; try exact IHt2.
   all: try (now intros [= ->]).
   all: try (destruct args; discriminate).
   all: try (match goal with primitive : P.prim_val |- _ =>
@@ -1693,7 +1850,7 @@ Qed.
 Lemma template_trans_product_inv t na A B : trans t = Ast.tProd na A B ->
   ∑ sa sb C D, (source_surface_core t = tProd na sa sb C D) * (trans C = A) * (trans D = B).
 Proof.
-  induction t; cbn [trans source_surface_core]; try discriminate; try exact IHt.
+  induction t; cbn [trans source_surface_core]; try discriminate; try exact IHt; try exact IHt2.
   all: try (intros [= <- <- <-]; eexists _, _, _, _; split; [split|]; reflexivity).
   all: try (destruct args; discriminate).
   all: try (match goal with primitive : P.prim_val |- _ =>
@@ -1722,7 +1879,8 @@ Proof.
   revert s s' T typed. induction A; intros s0 s1 T typed;
     destruct (PCUICConversionBoundary.inversion_tUp typed) as [sorted _];
     try (exists s0; exact sorted).
-  exact (IHA _ _ _ sorted).
+  - exact (IHA _ _ _ sorted).
+  - exfalso. exact (arity_lift_not_sorted wfΣ hInj hNorm sorted).
 Qed.
 
 (** A term of a lifted type has the type below the lifts. *)
@@ -1730,9 +1888,11 @@ Lemma typing_source_surface_core {Γ t X S} :
   typing Σ Γ t X -> typing Σ Γ X S -> typing Σ Γ t (source_surface_core X).
 Proof.
   revert t S. induction X; intros t S typed sorted; try exact typed.
-  destruct (PCUICConversionBoundary.inversion_tUp sorted) as [inner [w l]].
-  match goal with IH : forall _ _, typing _ _ _ _ -> _ |- _ =>
-    exact (IH _ _ (type_Lower _ _ _ _ _ _ typed inner w l) inner) end.
+  - destruct (PCUICConversionBoundary.inversion_tUp sorted) as [inner [w l]].
+    match goal with IH : forall _ _, typing _ _ _ _ -> _ |- _ =>
+      exact (IH _ _ (type_Lower _ _ _ _ _ _ typed inner w l) inner) end.
+  - exfalso. destruct (annotated_typing_boundary (wfΣ := wfΣ) typed) as [s0 hs].
+    exact (arity_lift_not_sorted wfΣ hInj hNorm hs).
 Qed.
 
 (** A sort is related by no chain to an inductive type or a product. *)
@@ -1792,6 +1952,80 @@ Proof.
   exact (typed_lift_not_product (annotated_app_head head)).
 Qed.
 
+(** The term below the lifts of a function is a function. *)
+Lemma product_typed_core {Γ f na sA sB A B} : typing Σ Γ f (tProd na sA sB A B) ->
+  ∑ na' sA' sB' A' B', typing Σ Γ (source_surface_core f) (tProd na' sA' sB' A' B').
+Proof.
+  revert na sA sB A B. induction f; intros na0 sA0 sB0 A0 B0 typed;
+    try (eexists _, _, _, _, _; exact typed).
+  - exfalso. exact (typed_lift_not_product typed).
+  - destruct (ComputationalSoundness.inversion_tUpA_parts typed)
+      as (? & ? & ? & ? & ? & ? & ? & ? & -> & hf & _).
+    exact (IHf2 _ _ _ _ _ hf).
+Qed.
+
+Lemma arity_concl_arity_up T s' : arity_concl (arity_up T s') = Some s'.
+Proof. induction T; cbn; auto. Qed.
+
+(** A spine over a function whose type is an arity has an arity as a type. *)
+Lemma arity_spine_type {Γ} args : forall g X sX s T,
+  typing Σ Γ g X -> typing Σ Γ X (tSort sX) -> arity_concl X = Some s ->
+  typing Σ Γ (mkApps g args) T ->
+  ∑ Y sY s2, typing Σ Γ Y (tSort sY) × (arity_concl Y = Some s2) × Chain Σ Γ Y T.
+Proof.
+  induction args as [|a args ih]; intros g X sX s T hg hX hc typed.
+  - exists X, sX, s. split; [exact hX|split; [exact hc|]].
+    exact (PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _ hg typed).
+  - cbn [mkApps] in typed.
+    destruct (annotated_mkApps_head typed) as [U head].
+    destruct (PCUICNormalSound.inversion_App_parts head) as [hj [hB [hf ha]]].
+    pose proof (PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _ hf hg) as ch.
+    destruct X; try discriminate hc.
+    + exfalso.
+      pose proof (PCUICChainCollapse.chain_lagree wfΣ hNorm hInj hX
+        ltac:(apply TypingCertificates.dn_whnf_sort) ltac:(apply TypingCertificates.dn_whnf_prod)
+        (chain_sym ch)) as la.
+      depelim la. discriminate.
+    + cbn [arity_concl] in hc.
+      destruct (PCUICChainCollapse.chain_product_collapse wfΣ hNorm hInj
+        (type_Prod _ _ _ _ _ _ _ hj hB) ch) as [chA hcod].
+      pose proof (type_chain_with_sortings chA (chain_target_sortings_of wfΣ _) _ ha) as ha'.
+      pose proof (substitution0 (wfΣ := wfΣ) (inversion_Prod_codom hX) ha') as hBa. cbn in hBa.
+      refine (ih _ _ _ _ _ _ hBa (PCUICSigmaCalculus.subst_arity_concl [_] 0 _ _ hc) typed).
+      exact (PCUICChainCollapse.chain_retype wfΣ (hcod _ ha) (type_App _ _ _ _ _ _ _ _ _ hj hB hf ha)).
+Qed.
+
+Lemma arity_not_inductive {Γ Y sY s i u args} :
+  typing Σ Γ Y (tSort sY) -> arity_concl Y = Some s -> Chain Σ Γ Y (tInd i u args) -> False.
+Proof.
+  intros hY hc ch. destruct Y; try discriminate hc.
+  - pose proof (PCUICChainCollapse.chain_lagree wfΣ hNorm hInj hY
+      ltac:(apply TypingCertificates.dn_whnf_sort) ltac:(apply TypingCertificates.dn_whnf_ind) ch) as la.
+    depelim la. cbn in c.
+    pose proof (cumul_typing wfΣ Γ Conv _ _ _ c) as [t0 t1].
+    pose proof (hInj Γ Conv _ _ r r r ltac:(apply TypingCertificates.dn_whnf_sort) ltac:(apply TypingCertificates.dn_whnf_ind) t0 t1 c)
+      as ag.
+    depelim ag.
+    all: exfalso; eapply PCUICChainCollapse.certified_whne_not_sort; eassumption.
+  - pose proof (PCUICChainCollapse.chain_lagree wfΣ hNorm hInj hY
+      ltac:(apply TypingCertificates.dn_whnf_prod) ltac:(apply TypingCertificates.dn_whnf_ind) ch) as la.
+    depelim la. discriminate.
+Qed.
+
+(** A spine over an arity lift never inhabits an inductive type. *)
+Lemma typed_arity_lift_spine_not_inductive {Γ T0 s' f args T i u iargs} :
+  typing Σ Γ (mkApps (tUpA T0 s' f) args) T -> Chain Σ Γ T (tInd i u iargs) -> False.
+Proof.
+  intros typed ch.
+  destruct (annotated_mkApps_head typed) as [U head].
+  destruct (ComputationalSoundness.inversion_tUpA_parts head)
+    as (na & sA & sB & A & B & s1 & sT & sU & -> & hf & hT & hc & hws & hle & hU).
+  pose proof (principal := type_UpA _ _ _ _ _ _ _ _ _ _ _ _ hf hT hc hws hle hU).
+  destruct (arity_spine_type _ _ _ _ _ _ principal hU (arity_concl_arity_up _ _) typed)
+    as (Y & sY & s2 & hY & hcY & chY).
+  exact (arity_not_inductive hY hcY (chain_trans chY ch)).
+Qed.
+
 (** A constructor is not a type. *)
 Lemma typed_constructor_not_sort {Γ ind k u args s} :
   typing Σ Γ (tConstruct ind k u args) (tSort s) -> False.
@@ -1813,6 +2047,8 @@ Proof.
   revert T typed decomposed. induction t; intros T typed decomposed;
     cbn [trans source_surface_core] in decomposed |- *; try discriminate.
   all: try exact (IHt _ (fst (PCUICConversionBoundary.inversion_tUp typed)) decomposed).
+  all: try (destruct (ComputationalSoundness.inversion_tUpA_parts typed)
+    as (? & ? & ? & ? & ? & ? & ? & ? & _ & hf & _); exact (IHt2 _ hf decomposed)).
   - pose proof (ordinary := template_source_application_origin wfΣ hInj hNorm typed).
     pose proof (global := template_decomposed_global_not_ordinary _ _ _ decomposed eq_refl).
     rw global in ordinary. discriminate.
@@ -1824,7 +2060,11 @@ Qed.
 
 Lemma source_surface_core_typing_sort {Γ H s} : typing Σ Γ H (tSort s) ->
   ∑ s', typing Σ Γ (source_surface_core H) (tSort s').
-Proof. destruct H; intros h; try (exists s; exact h). exact (source_surface_core_sorted h). Qed.
+Proof.
+  destruct H; intros h; try (exists s; exact h).
+  - exact (source_surface_core_sorted h).
+  - exfalso. exact (arity_lift_not_sorted wfΣ hInj hNorm h).
+Qed.
 
 (** A term whose sorted type reads back as an inductive has that inductive as
     a type, the lifts of its type being erased. *)
@@ -1843,7 +2083,7 @@ Qed.
 Lemma template_trans_constructor_inv_unlifted {Γ t T ind k inst rawargs}
   (typed : typing Σ Γ t T)
   (decomposed : AstUtils.decompose_app (trans t) = (Ast.tConstruct ind k inst, rawargs))
-  (unlifted : match t with tUp _ _ _ => False | _ => True end) :
+  (unlifted : match t with tUp _ _ _ | tUpA _ _ _ => False | _ => True end) :
   ∑ args, (t = tConstruct ind k inst args) * (map trans args = rawargs).
 Proof.
   destruct t; cbn [trans] in decomposed; try discriminate; try contradiction.
@@ -1863,12 +2103,23 @@ Lemma template_trans_constructor_inv {Γ t T ind k inst rawargs}
   ∑ args, (t = tConstruct ind k inst args) * (map trans args = rawargs).
 Proof.
   destruct t; try exact (template_trans_constructor_inv_unlifted typed decomposed I).
-  exfalso. lazymatch type of typed with typing _ _ (tUp _ _ ?A) _ =>
-    destruct (source_surface_core_sorted typed) as [s0 sorted];
-    cbn [trans] in decomposed; rw -(template_trans_source_surface_core A) in decomposed;
-    destruct (template_trans_constructor_inv_unlifted sorted decomposed
-      (source_surface_core_not_lift A)) as [args [shape _]] end.
-  rw shape in sorted. exact (typed_constructor_not_sort sorted).
+  - exfalso. lazymatch type of typed with typing _ _ (tUp _ _ ?A) _ =>
+      destruct (source_surface_core_sorted typed) as [s0 sorted];
+      cbn [trans] in decomposed; rw -(template_trans_source_surface_core A) in decomposed;
+      destruct (template_trans_constructor_inv_unlifted sorted decomposed
+        (source_surface_core_not_lift A)) as [args [shape _]] end.
+    rw shape in sorted. exact (typed_constructor_not_sort sorted).
+  - (* an arity lift is over a function, and a constructor is not one *)
+    exfalso.
+    destruct (ComputationalSoundness.inversion_tUpA_parts typed)
+      as (? & ? & ? & ? & ? & ? & ? & ? & -> & hf & _).
+    destruct (product_typed_core hf) as (? & ? & ? & ? & ? & core).
+    lazymatch type of hf with typing _ _ ?g _ =>
+      cbn [trans] in decomposed; rw -(template_trans_source_surface_core g) in decomposed;
+      destruct (template_trans_constructor_inv_unlifted core decomposed
+        (source_surface_core_not_lift g)) as [args [shape _]] end.
+    rw shape in core.
+    exact (template_product_head_not_saturated wfΣ hInj hNorm core).
 Qed.
 
 (** A cofixpoint spine inhabiting an inductive type has no lift at its head. *)
@@ -1882,10 +2133,12 @@ Proof.
  destruct (decompose_app t) as [h args] eqn:source.
  pose proof (not_app := decompose_app_notApp _ _ _ source).
  pose proof (rebuilt := decompose_app_inv source).
- assert (unlifted : match h with tUp _ _ _ => False | _ => True end).
- { destruct args as [|a rest].
-   - destruct h; try exact I. subst t. exact (typed_lift_not_inductive typed inductive).
-   - subst t. exact (typed_spine_head_not_lift typed ltac:(discriminate)). }
+ assert (unlifted : match h with tUp _ _ _ | tUpA _ _ _ => False | _ => True end).
+ { destruct h; try exact I.
+   - destruct args as [|a rest].
+     + subst t. exact (typed_lift_not_inductive typed inductive).
+     + subst t. exact (typed_spine_head_not_lift typed ltac:(discriminate)).
+   - subst t. exact (typed_arity_lift_spine_not_inductive typed inductive). }
  rw (template_decompose_trans source) in decomposed.
  injection decomposed as heads arguments.
  destruct h; cbn [template_origin_head] in heads; try discriminate; try discriminate not_app;

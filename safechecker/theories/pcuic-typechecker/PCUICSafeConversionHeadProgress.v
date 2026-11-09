@@ -16,6 +16,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
  (hInj : ∥ DeepTypeCtorInjStatement Σ ∥) (hHeads : ∥ DeclarativeNeutralInjectivity Σ ∥) (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
  (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥).
 Lemma guard_position_under_application Γ na sa sb A B f a q
+ (nu : (match f with tUpA _ _ _ => False | _ => True end : Prop))
  (position : retained_guard_position (Σ := Σ) Γ f q) :
  retained_guard_position (Σ := Σ) Γ (tApp na sa sb A B f a) q.
 Proof.
@@ -351,10 +352,31 @@ Local Ltac ordinary_prefix :=
  match goal with |- context [fix_computational_step ?g ?t ?later] => destruct (fix_computational_step g t later) as [step|]; [discriminate|] end;
  match goal with |- context [quot_computational_step ?g ?t ?later] => destruct (quot_computational_step g t later) as [step|]; [discriminate|] end.
 Lemma ordinary_body_app Γ na sa sb A B f a later
+ (nu : (match f with tUpA _ _ _ => False | _ => True end : Prop))
  (known : forall lower, later f lower <> None) :
  recursive_computational_head_body (Σ := Σ) Γ (tApp na sa sb A B f a) later <> None.
 Proof.
- ordinary_prefix. destruct (later f _) as [[u step]|] eqn:computed; [discriminate|].
+ ordinary_prefix.
+ destruct (not_upA_test f) as [nu'|] eqn:test; [|exfalso; exact (not_upA_test_total _ nu test)].
+ destruct (later f _) as [[u step]|] eqn:computed; [discriminate|].
+ exfalso. eapply known; exact computed.
+Qed.
+(* An applied arity lift always contracts (notes 87 to 89). *)
+Lemma ordinary_body_upA_beta Γ na sA sB A B na' sA' sB' A' B' s s' f a later
+ (hc : arity_concl B' = Some s) :
+ recursive_computational_head_body (Σ := Σ) Γ
+   (tApp na sA sB A B (tUpA (tProd na' sA' sB' A' B') s' f) a) later <> None.
+Proof.
+ ordinary_prefix. cbv beta iota zeta delta [not_upA_test upA_beta_head_step].
+ destruct (arity_concl_view B') as [[s0 hc0]|] eqn:view; [discriminate|].
+ exfalso. exact (arity_concl_view_total _ _ hc view).
+Qed.
+Lemma ordinary_body_step_upA Γ T s' f later
+ (known : forall lower, later f lower <> None) :
+ recursive_computational_head_body (Σ := Σ) Γ (tUpA T s' f) later <> None.
+Proof.
+ ordinary_prefix. cbv beta iota zeta.
+ destruct (later f _) as [[u step]|] eqn:computed; [discriminate|].
  exfalso. eapply known; exact computed.
 Qed.
 Lemma ordinary_body_case Γ ci p c brs md id later
@@ -450,10 +472,22 @@ Local Ltac guarded_prefix :=
  match goal with |- context [guarded_quot_argument_step ?w ?g ?t ?later ?a ?typed] =>
    destruct (guarded_quot_argument_step w g t later a typed) as [step|]; [discriminate|] end.
 Lemma guarded_body_app guards Γ na sa sb A B f a later T typed
+ (nu : (match f with tUpA _ _ _ => False | _ => True end : Prop))
  (known : forall lower U typedU, later f lower U typedU <> None) :
  guarded_head_search_body_using wfΣ hInj hNorm hComparison guards Γ (tApp na sa sb A B f a) later T typed <> None.
 Proof.
  guarded_prefix. cbv beta iota zeta.
+ destruct (later f _ _ _) as [[u [step judgement]]|] eqn:computed.
+ 2: { exfalso. eapply known; exact computed. }
+ cbv beta iota zeta delta [lift_guarded_head_step option_map].
+ destruct (not_upA_test f) as [nu'|] eqn:test; [discriminate|].
+ exfalso. exact (not_upA_test_total _ nu test).
+Qed.
+Lemma guarded_body_upA guards Γ A0 s' f later T typed
+ (known : forall lower U typedU, later f lower U typedU <> None) :
+ guarded_head_search_body_using wfΣ hInj hNorm hComparison guards Γ (tUpA A0 s' f) later T typed <> None.
+Proof.
+ guarded_prefix. cbv beta iota zeta. unfold guarded_upA_search.
  destruct (later f _ _ _) as [[u [step judgement]]|] eqn:computed; [discriminate|].
  exfalso. eapply known; exact computed.
 Qed.
@@ -625,10 +659,10 @@ Proof.
      constructor. split; [|eassumption]. eassumption.
  - assert (smaller : size f < size (tApp na sA sB A B f a)) by (cbn; lia).
    destruct (ordinary f smaller) as [[nextHead reduction]|] eqn:ordinaryHead.
-   + exfalso. eapply ordinary_body_app; [|exact ordinaryNone].
+   + exfalso. eapply ordinary_body_app; [eassumption| |exact ordinaryNone].
      intros lower. rewrite (Peano_dec.le_unique _ _ lower smaller), ordinaryHead. discriminate.
-   + apply guarded_body_app. intros lower U typedU. eapply later_progress; [exact step| |exact ordinaryHead].
-     eapply neutral_guard_queries_lower; [|exact coverage]. intros q position. now apply guard_position_under_application.
+   + apply guarded_body_app; [assumption|]. intros lower U typedU. eapply later_progress; [exact step| |exact ordinaryHead].
+     eapply neutral_guard_queries_lower; [|exact coverage]. intros q position. apply guard_position_under_application; assumption.
  - assert (smaller : size c < size (tCase ci p c brs)) by (cbn; lia).
    destruct (ordinary c smaller) as [[nextHead reduction]|] eqn:ordinaryHead.
    + exfalso. eapply ordinary_body_case; [eassumption|eassumption| |exact ordinaryNone].
@@ -655,6 +689,15 @@ Proof.
      intros lower U typedU. eapply later_progress; [exact step| |exact ordinaryHead].
      eapply neutral_guard_queries_lower; [|exact coverage]. intros q position.
      eapply rgp_up; [eassumption| |exact position]. destruct A; try reflexivity; contradiction.
+ - (* an applied arity lift contracts in the ordinary search *)
+   exfalso. eapply ordinary_body_upA_beta; eassumption.
+ - (* under an arity lift *)
+   assert (smaller : size f < size (tUpA T0 s' f)) by (cbn; lia).
+   destruct (ordinary f smaller) as [[nextHead reduction]|] eqn:ordinaryHead.
+   + exfalso. eapply ordinary_body_step_upA; [|exact ordinaryNone].
+     intros lower. rewrite (Peano_dec.le_unique _ _ lower smaller), ordinaryHead. discriminate.
+   + apply guarded_body_upA. intros lower U typedU. eapply later_progress; [exact step| |exact ordinaryHead].
+     eapply neutral_guard_queries_lower; [|exact coverage]. intros q position. now apply rgp_upA.
 Qed.
 
 Lemma head_step_fix_progress Γ t (accessible : Acc (ltof term size) t) :
@@ -761,6 +804,7 @@ Proof.
  5: { apply dependent_if_none; intros e; [reflexivity|]. cbv beta iota zeta.
       match goal with |- context [tUp _ _ ?X] => destruct X end;
       cbv beta iota zeta; try reflexivity; rewrite later_empty; reflexivity. }
+ 17: { cbv beta iota zeta delta [guarded_upA_search]. rewrite later_empty. reflexivity. }
  all: try reflexivity; cbv beta iota zeta;
  try (destruct (head_frame_allows_step _)); try reflexivity; rewrite later_empty; reflexivity.
 Qed.

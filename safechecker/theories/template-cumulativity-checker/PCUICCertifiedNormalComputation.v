@@ -181,7 +181,7 @@ Proof.
     + exact (certified_argument_relevance wfΣ hNorm hInj _ _ _ _ t argument sorted i).
     + exact (IHcert _ argument).
   - destruct (inversion_App_parts source) as [binder [body [function argument]]].
-    apply dn_step_app. exact (IHcert _ function).
+    apply dn_step_app; [exact (IHcert _ function)|assumption].
   - eapply dn_step_case; [exact d|exact e|exact (IHcert _ t)].
   - destruct (annotated_projection_inversion source) as [md [id [cd [pd [hd [cu [scrutinee rest]]]]]]].
     apply dn_step_proj. exact (IHcert _ scrutinee).
@@ -428,6 +428,10 @@ Proof.
   - match goal with ht : typing _ _ (tUp _ _ _) (tSort _) |- _ =>
       eapply dn_normal_at_up; [exact (typing_wf_sort wfΣ ht)|eassumption|eassumption|eassumption|eassumption
         |exact (IHcert1 _ ht)|exact (IHcert2 normal)] end.
+  - destruct (inversion_tUpA_parts source) as (? & ? & ? & ? & ? & ? & ? & ? & _ & hf & _).
+    apply dn_step_upA. exact (IHcert _ hf).
+  - destruct (inversion_tUpA_parts source) as (? & ? & ? & ? & ? & ? & ? & ? & _ & hf & _).
+    apply dn_whnf_upA. exact (IHcert _ hf).
 Qed.
 
 (** The type-computation contract follows by structural certificate induction. *)

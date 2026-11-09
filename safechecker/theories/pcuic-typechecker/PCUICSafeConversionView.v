@@ -21,7 +21,7 @@ From MetaRocq.PCUIC Require PCUICAnnotatedProjection.
 From MetaRocq.PCUIC.Typing Require Import PCUICSubstCongr
   PCUICContextConversionTyp PCUICWeakeningEnvTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICDeepNormal PCUICNormalCertificate PCUICNormalSound
-  PCUICNormalInjectivity PCUICComputationalNormalSound PCUICComputationalNormalComparison
+  PCUICNormalInjectivity PCUICNormalValueInjectivity PCUICComputationalNormalSound PCUICComputationalNormalComparison
   PCUICDeepNormalDeterminism PCUICNormalComplete PCUICComputationalNormalCertification
   PCUICNormalComparisonEquivalence.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
@@ -151,9 +151,23 @@ Proof.
     apply declared_constant_from_gen. exact lookup.
 Defined.
 
-Definition shallow_app Γ na sA sB A B f f' a (h : shallow_step Γ f f') :
+(** An applied arity lift steps by its beta rule only (note 89), so a step
+    under an application frame needs a head that is not an arity lift. *)
+Definition not_upA_test (t : term) :
+    option (match t with tUpA _ _ _ => False | _ => True end : Prop) :=
+  match t as t return option (match t with tUpA _ _ _ => False | _ => True end : Prop) with
+  | tUpA _ _ _ => None
+  | _ => Some I
+  end.
+
+Lemma not_upA_test_total t :
+ (match t with tUpA _ _ _ => False | _ => True end : Prop) -> not_upA_test t <> None.
+Proof. destruct t; cbn; intros nu; try discriminate; contradiction. Qed.
+
+Definition shallow_app Γ na sA sB A B f f' a (h : shallow_step Γ f f')
+    (nu : match f with tUpA _ _ _ => False | _ => True end) :
     shallow_step Γ (tApp na sA sB A B f a) (tApp na sA sB A B f' a) :=
-  {| shallow_derivation := dn_step_app Σ Γ na sA sB A B f f' a h.(shallow_derivation);
+  {| shallow_derivation := dn_step_app Σ Γ na sA sB A B f f' a h.(shallow_derivation) nu;
      shallow_elementary := h.(shallow_elementary) |}.
 
 Definition shallow_proj Γ p inst pars s c c' (h : shallow_step Γ c c') :
@@ -202,7 +216,7 @@ Definition lift_frame_step Γ (frame : shallow_frame) {t u}
     option (shallow_step Γ (plug_frame frame t) (plug_frame frame u)) :=
   match frame with
   | ShallowApp na sA sB A B a =>
-      Some (shallow_app Γ na sA sB A B t u a h)
+      option_map (shallow_app Γ na sA sB A B t u a h) (not_upA_test t)
   | ShallowProj p inst pars s =>
       Some (shallow_proj Γ p inst pars s t u h)
   | ShallowCase ci p brs => shallow_case_step Γ ci p brs t u h
@@ -2133,7 +2147,7 @@ Definition lift_eliminator_frame_step Γ (frame : shallow_frame) {t u}
     option (normal_derivation Σ (nj_step Γ (plug_frame frame t) (plug_frame frame u))).
 Proof.
   destruct frame as [na sa sb A B a|p inst pars s|ci p brs]; cbn.
-  - exact (Some (dn_step_app Σ Γ na sa sb A B t u a step)).
+  - exact (option_map (dn_step_app Σ Γ na sa sb A B t u a step) (not_upA_test t)).
   - exact (Some (dn_step_proj Σ Γ p inst pars s t u step)).
   - destruct (lookup_inductive Σ ci.(ci_ind)) as [[md id]|] eqn:lookup; [|exact None].
     destruct id.(ind_relevance) eqn:relevance; [|exact None].
@@ -2291,6 +2305,30 @@ Proof.
   rewrite shape. exact (dn_cofix_proj Σ Γ p inst pars s mfix idx args narg fn unfolding).
 Defined.
 
+(** The final sort of an arity, with its equation. *)
+Definition arity_concl_view (B : term) : option (sigT (fun s : sort => arity_concl B = Some s)) :=
+  match arity_concl B as c return option (sigT (fun s : sort => c = Some s)) with
+  | Some s => Some (existT _ s eq_refl)
+  | None => None
+  end.
+
+Lemma arity_concl_view_total B s : arity_concl B = Some s -> arity_concl_view B <> None.
+Proof. unfold arity_concl_view. intros e. destruct (arity_concl B); [discriminate|discriminate e]. Qed.
+
+(** An applied arity lift contracts by its beta rule when its stored arity
+    is a product ending in a sort (notes 87 to 89). *)
+Definition upA_beta_head_step Γ na sA sB A B g a :
+    computational_head_step_result Γ (tApp na sA sB A B g a) :=
+  match g as g0 return computational_head_step_result Γ (tApp na sA sB A B g0 a) with
+  | tUpA (tProd na' sA' sB' A' B') s' f =>
+    match arity_concl_view B' with
+    | Some (existT s hc) =>
+      Some (existT _ _ (dn_upA_beta Σ Γ na sA sB A B na' sA' sB' A' B' s s' f a hc))
+    | None => None
+    end
+  | _ => None
+  end.
+
 Definition recursive_computational_head_body Γ t
     (later : forall u, size u < size t -> computational_head_step_result Γ u) :
     computational_head_step_result Γ t.
@@ -2307,6 +2345,7 @@ Proof.
         | |- computational_head_step_result _ (tApp _ _ _ _ _ _ _) => idtac
         | |- computational_head_step_result _ (tProj _ _ _ _ _) => idtac
         | |- computational_head_step_result _ (tCase _ _ _ _) => idtac
+        | |- computational_head_step_result _ (tUpA _ _ _) => idtac
         | _ => fail end then idtac else exact None.
       * lazymatch goal with |- computational_head_step_result _ (tUp ?c ?c' ?X) =>
           destruct (normal_sort_eqb Σ c c') eqn:stuck;
@@ -2324,8 +2363,10 @@ Proof.
               destruct (later X0 smaller) as [[X' step]|]; [|exact None];
               exact (Some (existT _ _ (dn_step_up Σ Γ c c' X0 X' stuck I step)))
           end.
-      * destruct (later t3 ltac:(cbn; lia)) as [[u step]|]; [|exact None].
-        exact (Some (existT _ _ (dn_step_app Σ Γ na sA sB t1 t2 t3 u t4 step))).
+      * destruct (not_upA_test t3) as [nu|];
+          [|exact (upA_beta_head_step Γ na sA sB t1 t2 t3 t4)].
+        destruct (later t3 ltac:(cbn; lia)) as [[u step]|]; [|exact None].
+        exact (Some (existT _ _ (dn_step_app Σ Γ na sA sB t1 t2 t3 u t4 step nu))).
       * match goal with
         | |- computational_head_step_result _ (tCase ?info ?pred ?scrutinee ?branches) =>
             pose (frame := ShallowCase info pred branches)
@@ -2342,6 +2383,11 @@ Proof.
         destruct (later t ltac:(cbn; lia)) as [[c' step]|]; [|exact None].
         exact (option_map (fun lifted => existT _ _ lifted)
           (lift_eliminator_frame_step Γ frame step)).
+      * (* under an arity lift (note 89) *)
+        lazymatch goal with |- computational_head_step_result _ (tUpA ?T ?s' ?f) =>
+          destruct (later f ltac:(cbn; lia)) as [[f' step]|]; [|exact None];
+          exact (Some (existT _ _ (dn_step_upA Σ Γ T s' f f' step)))
+        end.
 Defined.
 
 Definition recursive_computational_head_step Γ : forall t, computational_head_step_result Γ t :=
@@ -4459,7 +4505,7 @@ Definition decide_positive_type Γ (T : term) :
     option (declarative_positive_type Σ Γ T).
 Proof.
   destruct T as [?|?|? ?|s0|? ? ?|? ? ? ? ?|? ? ? ? ? ?|? ? ? ? ? ?|? ? ? ? ? ? ?|? ?
-    |ind u args|? ? ? ?|? ? ? ?|? ? ? ? ?|? ?|? ?|?].
+    |ind u args|? ? ? ?|? ? ? ?|? ? ? ? ?|? ?|? ?|? | ].
   all: tryif lazymatch goal with
     | |- option (declarative_positive_type _ _ (tSort _)) => idtac
     | |- option (declarative_positive_type _ _ (tInd _ _ _)) => idtac
@@ -4529,19 +4575,19 @@ Definition reject_distinct_constructors {Γ t u A s} (hl : ∥ typing Σ Γ t A 
 Proof.
   destruct (Sort.is_sprop s) eqn:sprop; [exact None|].
   destruct A as [?|?|? ?|?|? ? ?|? ? ? ? ?|? ? ? ? ? ?|? ? ? ? ? ?|? ? ? ? ? ? ?|? ?
-    |ind result_inst params|? ? ? ?|? ? ? ?|? ? ? ? ?|? ?|? ?|?].
+    |ind result_inst params|? ? ? ?|? ? ? ?|? ? ? ? ?|? ?|? ?|? | ].
   all: tryif lazymatch type of hl with
     | ∥ typing _ _ _ (tInd _ _ _) ∥ => idtac
     | _ => fail
     end then idtac else exact None.
   destruct t as [?|?|? ?|?|? ? ?|? ? ? ? ?|? ? ? ? ? ?|? ? ? ? ? ?|? ? ? ? ? ? ?|? ?
-    |? ? ?|left_ind k inst args|? ? ? ?|? ? ? ? ?|? ?|? ?|?].
+    |? ? ?|left_ind k inst args|? ? ? ?|? ? ? ? ?|? ?|? ?|? | ].
   all: tryif lazymatch type of hl with
     | ∥ typing _ _ (tConstruct _ _ _ _) _ ∥ => idtac
     | _ => fail
     end then idtac else exact None.
   destruct u as [?|?|? ?|?|? ? ?|? ? ? ? ?|? ? ? ? ? ?|? ? ? ? ? ?|? ? ? ? ? ? ?|? ?
-    |? ? ?|right_ind k' inst' args'|? ? ? ?|? ? ? ? ?|? ?|? ?|?].
+    |? ? ?|right_ind k' inst' args'|? ? ? ?|? ? ? ? ?|? ?|? ?|? | ].
   all: tryif lazymatch type of hr with
     | ∥ typing _ _ (tConstruct _ _ _ _) _ ∥ => idtac
     | _ => fail
@@ -4734,7 +4780,7 @@ Definition reject_disagreeing_types {Γ t u A} (hl : ∥ typing Σ Γ t A ∥)
     option (conversion_error * (∥ convSpec0 typing Σ Γ  t u A ∥ -> False)).
 Proof.
   destruct A as [?|?|? ?|S|? ? ?|? ? ? ? ?|? ? ? ? ? ?|? ? ? ? ? ?|? ? ? ? ? ? ?|? ?
-    |? ? ?|? ? ? ?|? ? ? ?|? ? ? ? ?|? ?|? ?|?].
+    |? ? ?|? ? ? ?|? ? ? ?|? ? ? ? ?|? ?|? ?|? | ].
   all: tryif lazymatch type of hl with
     | ∥ typing _ _ _ (tSort _) ∥ => idtac
     | _ => fail
@@ -4774,7 +4820,7 @@ Definition reject_mixed_type_heads {Γ t u A} (hl : ∥ typing Σ Γ t A ∥)
 Proof.
   destruct A as [i|v|v xs|S|us us' ut|na sa sb dom cod|na sa sb dom cod body
     |na sb val ty body out|na sa sb dom cod f arg|c inst|ind inst args
-    |ind k inst args|ci pred c brs|pr inst params ps c|ds idx|ds idx|prim].
+    |ind k inst args|ci pred c brs|pr inst params ps c|ds idx|ds idx|prim | ].
   all: tryif lazymatch type of hl with
     | ∥ typing _ _ _ (tSort _) ∥ => idtac
     | _ => fail end then idtac else exact None.
@@ -5690,7 +5736,7 @@ Proof.
     refine (Some _). pose proof (mkApps_decompose_app t) as shape.
     rewrite spine in shape. cbn in shape. rewrite shape. apply sq. apply doh_cofix.
   - destruct (match t with tPrim _ => true | _ => false end) eqn:isprim.
-    { clear spine. destruct t as [| | | | | | | | | | | | | | | |prim]; try discriminate isprim.
+    { clear spine. destruct t as [| | | | | | | | | | | | | | | |prim | ]; try discriminate isprim.
       exact (Some (sq (doh_prim Σ Γ prim))). }
     destruct (retained_fix_head_typed t typed) as [head|].
     + refine (Some _). destruct head as [head]. exact (sq (doh_neutral Σ Γ t head)).
@@ -6809,11 +6855,15 @@ Proof.
       option (∥ C.whred1 Σ Γ (plug_frame f c) (plug_frame f c') ∥ *
         ∥ typing Σ Γ (plug_frame f c') T *
           convSpec0 typing Σ Γ  (plug_frame f c) (plug_frame f c') T ∥) with
-    | ShallowApp na sa sb A B a => fun typed converted => Some (_, head_frame_judgement typed converted)
+    | ShallowApp na sa sb A B a => fun typed converted =>
+        match not_upA_test c with
+        | Some nu => Some (_, head_frame_judgement typed converted)
+        | None => None
+        end
     | ShallowProj pr inst pars s => fun typed converted => Some (_, head_frame_judgement typed converted)
     | ShallowCase ci p brs => fun typed converted => _
     end typed converted).
-  - destruct step as [step]. exact (sq (C.dn_step_app Σ Γ na sa sb A B c c' a step)).
+  - destruct step as [step]. exact (sq (C.dn_step_app Σ Γ na sa sb A B c c' a step nu)).
   - destruct step as [step]. exact (sq (C.dn_step_proj Σ Γ pr inst pars s c c' step)).
   - destruct (lookup_inductive Σ ci.(ci_ind)) as [[md id]|] eqn:lookup; [|exact None].
     destruct id.(ind_relevance) eqn:relevance; [|exact None].
@@ -6823,6 +6873,11 @@ Proof.
     refine (C.dn_step_case Σ Γ ci p c c' brs _ md id _ relevance focus step).
     apply declared_inductive_from_gen. now apply lookup_inductive_declared_gen.
 Defined.
+
+Lemma typing_tUpA_body {Γ T s' f X} : Σ ;;; Γ |- tUpA T s' f : X -> Σ ;;; Γ |- f : T.
+Proof.
+  intro h. destruct (inversion_tUpA h) as (? & ? & ? & ? & ? & ? & ? & ? & _ & g & _). exact g.
+Qed.
 
 Definition guarded_search_result Γ t := forall T, ∥ typing Σ Γ t T ∥ ->
   option ({ u : term & ∥ C.whred1 Σ Γ t u ∥ *
@@ -6946,6 +7001,22 @@ Definition head_frame_allows_step (frame : shallow_frame) : bool :=
   | _ => true
   end.
 
+(** The guard search goes under an arity lift, as ordinary reduction does
+    (note 89). *)
+Definition guarded_upA_search Γ A0 s' f (found : guarded_search_result Γ f) :
+    guarded_search_result Γ (tUpA A0 s' f).
+Proof.
+  intros T typed.
+  destruct (found A0 (map_squash typing_tUpA_body typed)) as [[f' [step judgement]]|]; [|exact None].
+  refine (Some (existT _ (tUpA A0 s' f') (_, _))).
+  - destruct step as [step]. apply sq. exact (C.dn_step_upA Σ Γ A0 s' f f' step).
+  - destruct wfΣ as [w], typed as [typed], judgement as [[hf' converted]]. apply sq.
+    assert (conv : cumulSpec0 typing Σ Γ Conv (tUpA A0 s' f) (tUpA A0 s' f') T).
+    { apply (ComputationalSoundness.upA_step_comparison_sound w typed).
+      intros U hU. exact (conversion_retype w converted hU). }
+    exact ((cumul_typing w _ _ _ _ _ conv).2, conv).
+Defined.
+
 Definition guarded_head_search_body_using (compare_guard : typed_view_attempt) Γ t
     (later : forall u, size u < size t -> guarded_search_result Γ u) : guarded_search_result Γ t.
 Proof.
@@ -6970,6 +7041,11 @@ Proof.
       { pose proof (typing_wf_sort w hX) as wsc. apply conv_Up; first [assumption|reflexivity]. }
       pose proof (conversion_retype w conv typed) as conv'.
       exact ((conv_typing w _  _ _ _ conv').2, conv'). }
+  all: lazymatch type of typed with
+    | ∥ typing _ _ (tUpA ?A0 ?c' ?g) _ ∥ =>
+        exact (guarded_upA_search Γ A0 c' g (later g ltac:(cbn; lia)) T typed)
+    | _ => idtac
+    end.
   all: tryif lazymatch type of typed with
     | ∥ typing _ _ (tApp _ _ _ _ _ _ _) _ ∥ => idtac
     | ∥ typing _ _ (tProj _ _ _ _ _) _ ∥ => idtac
@@ -7249,9 +7325,14 @@ Definition guarded_whnf_head_body (compare_guard : typed_view_attempt)
 (** A stuck lift is weak-head normal when its core is a sort, an inductive
     type or a neutral type; the neutral core is recognized through the guard
     positions under the lift ([rgp_up]). *)
-Definition guarded_whnf_head_using (compare_guard : typed_view_attempt)
-    {T} Γ t (typed : ∥ typing Σ Γ t T ∥) : option (∥ C.whnf Σ Γ t ∥) :=
+
+(** An arity lift is weak-head normal when its body is (TO_REVIEW note 89). *)
+Fixpoint guarded_whnf_head_using (compare_guard : typed_view_attempt)
+    {T} Γ t (typed : ∥ typing Σ Γ t T ∥) {struct t} : option (∥ C.whnf Σ Γ t ∥) :=
   match t return ∥ typing Σ Γ t T ∥ -> option (∥ C.whnf Σ Γ t ∥) with
+  | tUpA A s' f => fun typed =>
+    option_map (map_squash (C.dn_whnf_upA Σ Γ A s' f))
+      (guarded_whnf_head_using compare_guard Γ f (map_squash typing_tUpA_body typed))
   | tUp c c' X0 => fun typed =>
     match normal_sort_eqb Σ c c' as b return normal_sort_eqb Σ c c' = b -> option (∥ C.whnf Σ Γ (tUp c c' X0) ∥) with
     | true => fun _ => None
@@ -7336,7 +7417,9 @@ Definition lift_free_core (A : term) : bool := match A with tUp _ _ _ => false |
 
 Inductive retained_guard_position (Γ : context) : term -> term -> Prop :=
 | rgp_here ci p c brs : retained_guard_position Γ (tCase ci p c brs) (tCase ci p c brs)
-| rgp_app na sa sb A B f a q : PCUICNormalSyntax.isFixApp f = false -> retained_guard_position Γ f q ->
+| rgp_app na sa sb A B f a q : PCUICNormalSyntax.isFixApp f = false ->
+    (* an applied arity lift is a redex (note 89): it retains no position *)
+    (match f with tUpA _ _ _ => False | _ => True end : Prop) -> retained_guard_position Γ f q ->
     retained_guard_position Γ (tApp na sa sb A B f a) q
 | rgp_proj pr inst pars s c q : retained_guard_position Γ c q ->
     retained_guard_position Γ (tProj pr inst pars s c) q
@@ -7352,11 +7435,13 @@ Inductive retained_guard_position (Γ : context) : term -> term -> Prop :=
     ∥ typing Σ Γ a Targ * is_relevant typing Σ Γ Targ ∥ ->
     retained_guard_position Γ a q -> retained_guard_position Γ (tApp na sa sb A B f a) q
 | rgp_up s s' A q : normal_sort_eqb Σ s s' = false -> lift_free_core A = true -> retained_guard_position Γ A q ->
-    retained_guard_position Γ (tUp s s' A) q.
+    retained_guard_position Γ (tUp s s' A) q
+| rgp_upA T s' f q : retained_guard_position Γ f q ->
+    retained_guard_position Γ (tUpA T s' f) q.
 Derive Signature for retained_guard_position.
 
 Lemma retained_guard_position_head Γ t q (located : retained_guard_position Γ t q) :
-  match head t with tCase _ _ _ _ | tProj _ _ _ _ _ | tFix _ _ | tConst _ _ | tUp _ _ _ => True | _ => False end.
+  match head t with tCase _ _ _ _ | tProj _ _ _ _ _ | tFix _ _ | tConst _ _ | tUp _ _ _ | tUpA _ _ _ => True | _ => False end.
 Proof.
   induction located; try exact I.
   - pose proof (head_tapp (mk_app_annot na sa sb A B a) f) as heads.
@@ -7412,6 +7497,7 @@ Fixpoint retained_guard_candidate t : bool :=
   | tApp _ _ _ _ _ f _ => retained_guard_candidate f
   | tProj _ _ _ _ c => retained_guard_candidate c
   | tUp _ _ A => retained_guard_candidate A
+  | tUpA _ _ f => retained_guard_candidate f
   | _ => false
   end.
 Lemma retained_guard_candidate_mkApps f args :
@@ -7559,6 +7645,7 @@ Proof.
     inversion same; subst narg0 fn0; clear same).
   all: try (assert (same : a0 = a) by congruence; subst a0).
   all: try solve [congruence].
+  all: try solve [exfalso; assumption].
   - pose proof e0 as constructor. unfold is_constructor in constructor.
     rewrite nth_error_map, e1 in constructor. cbn in constructor.
     pose proof (retained_guard_position_head _ _ _ located) as impossible.
@@ -7684,6 +7771,10 @@ Proof.
             (later A ltac:(cbn; lia) (tSort s)
               (map_squash (fun h => fst (PCUICConversionBoundary.inversion_tUp h)) typed))
           else fun _ => None) eq_refl) eq_refl
+    | tUpA A s' f => fun later typed =>
+      option_map (lift_retained_guard_query Γ _ f
+        (fun query pos => rgp_upA Γ A s' f query pos))
+        (later f ltac:(cbn; lia) A (map_squash typing_tUpA_body typed))
     | _ => fun _ _ => None
     end later typed).
   - destruct (PCUICNormalSyntax.isFixApp f) eqn:nonfix.
@@ -7699,8 +7790,9 @@ Proof.
         exact (option_map (lift_retained_guard_query Γ _ a
           (fun query pos => rgp_quot Γ na sa sb A B f a A query elim relevant pos))
           (later a smaller A (map_squash fst relevant))).
-      * refine (option_map (lift_retained_guard_query Γ _ f
-          (fun query pos => rgp_app Γ na sa sb A B f a query nonfix pos))
+      * destruct (not_upA_test f) as [nu|]; [|exact None].
+        refine (option_map (lift_retained_guard_query Γ _ f
+          (fun query pos => rgp_app Γ na sa sb A B f a query nonfix nu pos))
           (later f _ (head_frame_type (ShallowApp na sa sb A B a))
             (head_frame_focus_typing (frame := ShallowApp na sa sb A B a) typed))).
         cbn. lia.
@@ -9013,7 +9105,7 @@ Proof.
       later supported nonproof dispatched ht' hu' trace). }
     destruct A as [n|id|n xs|s0|us us' ut|na sa sb dom cod|na sa sb dom cod body
       |na sb val ty body out|na sa sb dom cod fn arg|kn inst|ind inst args
-      |ind k inst args|ci pred scrut brs|pr inst params ps scrut|ds idx|ds idx|prim].
+      |ind k inst args|ci pred scrut brs|pr inst params ps scrut|ds idx|ds idx|prim | ].
     all: try discriminate dispatched.
     + destruct (isconv_retained_recursive_step_using complete
         {| problem_context := Γ; problem_left := t; problem_right := u;
@@ -9172,7 +9264,7 @@ Proof.
           ltac:(intros _; apply whnf_of_value_former; reflexivity) (fun _ => I) (fun _ => nonrecord_type) ht' hu' trace)
           as [answer|]; [exact answer|].
         destruct t' as [n|v|n xs|S|us us' ut|na sa sb D B|na sa sb D B b|na sb b D x T
-          |na sa sb D B f arg|kn vi|i vi xs|i k vi xs|ci p c brs|pj vi pars ps c|ds idx|ds idx|prim].
+          |na sa sb D B f arg|kn vi|i vi xs|i k vi xs|ci p c brs|pj vi pars ps c|ds idx|ds idx|prim | ].
         all: tryif lazymatch type of ht' with
           | ∥ typing _ _ (tApp _ _ _ _ _ _ _) _ ∥ => idtac
           | ∥ typing _ _ (tCase _ _ _ _) _ ∥ => idtac
@@ -14272,6 +14364,14 @@ Proof.
    exact (sq (TypingCertificates.dn_whnf_up_ne Σ Δ _ _ _ e neutral)).
  - exact (sq (TypingCertificates.dn_whnf_up_ind Σ Δ _ _ _ _ _ e)).
  - exact (sq (TypingCertificates.dn_whnf_up_sort Σ Δ _ _ _ e)).
+ - (* an arity lift has a product type, which is not positive *)
+   exfalso. destruct typed as [typed], wfΣ as [w], hInj as [inj], hNorm as [norm],
+     positive as [positive].
+   destruct (inversion_tUpA typed)
+     as (na & sA & sB & A0 & B0 & s0 & sT & sU & -> & g & hT & hc & hws & hle & hU).
+   pose proof (type_UpA _ _ _ _ _ _ _ _ _ _ _ _ g hT hc hws hle hU) as up.
+   cbn [arity_up] in up.
+   exact (positive_type_not_product w inj norm positive typed up).
 Qed.
 
 (** ** Chains between application codomains

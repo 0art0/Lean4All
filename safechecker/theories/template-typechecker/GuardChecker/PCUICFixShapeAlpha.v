@@ -99,6 +99,8 @@ Proof.
     cbn. eauto.
   - (* Up: the skeleton erases the lift *)
     eauto.
+  - (* arity lift: the skeleton erases it too *)
+    eauto.
 Qed.
 
 Lemma nl_skeleton_upto_names t t' :

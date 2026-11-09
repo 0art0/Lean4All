@@ -299,11 +299,17 @@ Proof. induction t in s |- *; cbn; auto. Qed.
 Lemma map_strip_up_nl l : map strip_up (map nl l) = map nl (map strip_up l).
 Proof. rw !map_map. apply map_ext => x. apply strip_up_nl. Qed.
 
+Lemma strip_lifts_nl t : strip_lifts (nl t) = nl (strip_lifts t).
+Proof. induction t; cbn; auto. Qed.
+
+Lemma map_strip_lifts_nl l : map strip_lifts (map nl l) = map nl (map strip_lifts l).
+Proof. rw !map_map. apply map_ext => x. apply strip_lifts_nl. Qed.
+
 Lemma strip_prods_nl n t Δ T :
   strip_prods n t = Some (Δ, T) -> strip_prods n (nl t) = Some (nlctx Δ, nl T).
 Proof.
   induction n in t, Δ, T |- *; cbn; [now intros [= <- <-]|].
-  rw strip_up_nl. destruct (strip_up t) as [| | | | | na sA sB A B| | | | | | | | | | |]; try discriminate. cbn.
+  rw strip_up_nl. destruct (strip_up t) as [| | | | | na sA sB A B| | | | | | | | | | | | ]; try discriminate. cbn.
   destruct (strip_prods n B) as [[Δ' T']|] eqn:e; cbn; [|discriminate].
   intros [= <- <-]. rw (IHn _ _ _ e) /= nlctx_app //.
 Qed.
@@ -312,7 +318,7 @@ Lemma strip_prods_s_nl n t z Δ T z' :
   strip_prods_s n t z = Some (Δ, T, z') -> strip_prods_s n (nl t) z = Some (nlctx Δ, nl T, z').
 Proof.
   induction n in t, z, Δ, T, z' |- *; cbn; [now intros [= <- <- <-]|].
-  rw strip_up_nl. destruct (strip_up t) as [| | | | | na sA sB A B| | | | | | | | | | |]; try discriminate. cbn.
+  rw strip_up_nl. destruct (strip_up t) as [| | | | | na sA sB A B| | | | | | | | | | | | ]; try discriminate. cbn.
   destruct (strip_prods_s n B sB) as [[[Δ' T'] z'']|] eqn:e; cbn; [|discriminate].
   intros [= <- <- <-]. rw (IHn _ _ _ _ _ e) /= nlctx_app //.
 Qed.
@@ -334,6 +340,7 @@ Proof.
   induction t in s |- *; try reflexivity; cbn.
   - apply IHt.
   - rw IHt2. destruct (decompose_prods t2 sB) as [[Δ T] s']. rw nlctx_app //.
+  - apply IHt2.
 Qed.
 
 Lemma proprods_nl m t : proprods m (nl t) = proprods m t.
@@ -404,7 +411,7 @@ Proof.
   destruct (kn == _); [|reflexivity].
   rw firstn_map !length_map. change (map (map_decl_anon nl) (ind_params m)) with (nlctx (ind_params m)).
   rw to_extended_list_k_nlctx map_map
-    (map_ext (fun x => strip_up (nl x)) (fun x => nl (strip_up x)) _ strip_up_nl) -(map_map strip_up nl).
+    (map_ext (fun x => strip_lifts (nl x)) (fun x => nl (strip_lifts x)) _ strip_lifts_nl) -(map_map strip_lifts nl).
   apply eqb_map_nl_rels, Forall_firstn_rels.
 Qed.
 
@@ -473,17 +480,17 @@ Proof.
   rw /def_shape_lk /map_def_anon. cbn [dtype dbody rarg].
   destruct (strip_prods (rarg d) (dtype d)) as [[Δ T]|] eqn:e; cbn [obind]; [|discriminate].
   rw (strip_prods_nl _ _ _ _ e). cbn [obind].
-  rw strip_up_nl. destruct (strip_up T) as [| | | | | na sA0 sB X B| | | | | | | | | | |]; try discriminate.
+  rw strip_up_nl. destruct (strip_up T) as [| | | | | na sA0 sB X B| | | | | | | | | | | | ]; try discriminate.
   cbn [nl]. rw strip_up_s_nl. destruct (strip_up_s X sA0) as [X' sA] eqn:ex.
-  destruct X' as [| | | | | | | | | | ind u args| | | | | |]; try discriminate. cbn [nl].
+  destruct X' as [| | | | | | | | | | ind u args| | | | | | | ]; try discriminate. cbn [nl].
   rw /nl_lookup.
   destruct (lk (inductive_mind ind)) as [mdecl|]; cbn [obind option_map]; try discriminate.
   rw length_map uniform_prefix_nl.
   set (P := uniform_prefix (inductive_mind ind) mdecl).
   destruct ((ind_npars mdecl <=? #|args|) && _ && _) eqn:ec; [|discriminate].
-  have -> : (map strip_up (skipn P (map nl args)) == List.rev (map tRel (seq 0 (#|args| - P)))) = true.
+  have -> : (map strip_lifts (skipn P (map nl args)) == List.rev (map tRel (seq 0 (#|args| - P)))) = true.
   { have ec' := ec. move/andP: ec' => [_ hidx]. have {}hidx := eqb_eq _ _ hidx.
-    rw -map_skipn map_strip_up_nl hidx map_rev map_map. apply eqb_refl. }
+    rw -map_skipn map_strip_lifts_nl hidx map_rev map_map. apply eqb_refl. }
   move/andP: ec => [/andP [-> ->] _]. cbn [andb nl_mutual_inductive_body ind_npars].
   destruct (strip_lambdas (S (rarg d)) (dbody d)) as [body|] eqn:eb; cbn [obind];
     [|intros; discriminate].
@@ -492,8 +499,8 @@ Proof.
   destruct (peel_lambdas body) as [nrest core] eqn:ep.
   destruct (strip_prods_s nrest B sB) as [[[Δr B'] sB']|] eqn:er; cbn [obind]; [|intros; discriminate].
   rw (strip_prods_s_nl _ _ _ _ _ _ er). cbn [obind].
-  destruct core as [| | | | | | | | | | | | ci p c brs | | | |]; try (intros; discriminate).
-  destruct c as [i| | | | | | | | | | | | | | | |]; try (intros; discriminate).
+  destruct core as [| | | | | | | | | | | | ci p c brs | | | | | ]; try (intros; discriminate).
+  destruct c as [i| | | | | | | | | | | | | | | | | ]; try (intros; discriminate).
   cbn [nl].
   destruct ((i =? nrest) && (ci_ind ci == ind)) eqn:eci; [|intros; discriminate].
   destruct (_ && sorted_prods _ _ (dtype d) && indices_ok _ _ _ _ _ _) eqn:ech;
@@ -592,6 +599,8 @@ Section AbstractNL.
       cbn. rw nl_mkApps //.
     - (* tUp *)
       obind_inv. rw (IHt _ [] _ ha) /= nl_mkApps //.
+    - (* tUpA *)
+      obind_inv. rw (IHt1 _ [] _ ha) /= (IHt2 _ [] _ ha0) /= nl_mkApps //.
   Qed.
 End AbstractNL.
 

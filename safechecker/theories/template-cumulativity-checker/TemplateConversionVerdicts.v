@@ -343,10 +343,11 @@ Qed.
     typings. Recursive blocks reuse their existing guards; no reconstruction
     compatibility condition is needed. *)
 (** Only a literal, under a tower of lifts, erases to a literal. *)
-Lemma trans_literal_inv t p : trans t = trans (tPrim p) -> ∑ q, strip_up t = tPrim q.
+Lemma trans_literal_inv t p : trans t = trans (tPrim p) -> ∑ q, source_surface_core t = tPrim q.
 Proof.
- induction t; intro e; try (cbn [strip_up trans] in e |- *; exact (IHt e)).
- all: destruct p as [tag m]; destruct m; cbn [trans trans_prim strip_up] in e |- *; try discriminate e;
+ induction t; intro e; try (cbn [source_surface_core trans] in e |- *; exact (IHt e));
+   try (cbn [source_surface_core trans] in e |- *; exact (IHt2 e)).
+ all: destruct p as [tag m]; destruct m; cbn [trans trans_prim source_surface_core] in e |- *; try discriminate e;
  try solve [eexists; reflexivity].
  all: try (destruct (trans t3); cbn in e; discriminate e).
  all: try (destruct args; cbn in e; discriminate e).
@@ -368,6 +369,23 @@ Qed.
 
 Lemma strip_up_unlifted u : match strip_up u with tUp _ _ _ => False | _ => True end.
 Proof. induction u; cbn [strip_up]; trivial. Qed.
+
+(** The same below both kinds of lift. *)
+Lemma ea_core u : ea (source_surface_core u) = ea u.
+Proof.
+ induction u; cbn [source_surface_core]; try reflexivity; cbn [erase_annotations];
+   [exact IHu|exact IHu2].
+Qed.
+
+Lemma core_typed {Γ u U} : Σ ;;; Γ |- u : U -> ∑ U', Σ ;;; Γ |- source_surface_core u : U'.
+Proof.
+ induction u in U |- *; intro h; try (exists U; exact h).
+ - cbn [source_surface_core]. exact (IHu _ (fst (PCUICConversionBoundary.inversion_tUp h))).
+ - cbn [source_surface_core].
+   destruct (ComputationalSoundness.inversion_tUpA_parts h)
+     as (? & ? & ? & ? & ? & ? & ? & ? & _ & hf & _).
+   exact (IHu2 _ hf).
+Qed.
 
 Lemma upto_names_names_eq Γ Γ' Δ : eq_context_upto_names Γ Δ -> eq_context_upto_names Γ' Δ ->
  map decl_name Γ = map decl_name Γ' -> Γ = Γ'.
@@ -441,10 +459,16 @@ Proof.
  all: try (lazymatch type of left with typing _ _ (tUp _ _ _) _ =>
    cbn [trans] in erased; cbn [erase_annotations];
    exact (IHt _ _ _ _ _ erased (fst (PCUICConversionBoundary.inversion_tUp left)) right) end).
- all: rw -(ea_strip_up other); rw -(trans_strip_up other) in erased;
-   destruct (strip_up_typed right) as [U' right']; clear right;
-   pose proof (unliftedR := strip_up_unlifted other);
-   remember (strip_up other) as o eqn:eo; clear eo other.
+ all: try (lazymatch type of left with typing _ _ (tUpA _ _ _) _ =>
+   cbn [trans] in erased; cbn [erase_annotations];
+   destruct (ComputationalSoundness.inversion_tUpA_parts left)
+     as (? & ? & ? & ? & ? & ? & ? & ? & _ & hf & _);
+   match goal with IH : forall u Γ Γ' T U, trans ?f = _ -> _ |- ea ?f = _ =>
+     exact (IH _ _ _ _ _ erased hf right) end end).
+ all: rw -(ea_core other); rw -(source_surface_core_trans other) in erased;
+   destruct (core_typed right) as [U' right']; clear right;
+   pose proof (unliftedR := TemplateConversionSimulations.TemplateConversionSimulation.source_surface_core_not_lift other);
+   remember (source_surface_core other) as o eqn:eo; clear eo other.
  all: pose proof (supportedL := template_source_supported left);
  pose proof (supportedR := template_source_supported right');
  pose proof (appsL := template_source_application_origin_unlifted wfΣ hInj hNorm left I);

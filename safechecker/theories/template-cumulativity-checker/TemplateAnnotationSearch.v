@@ -91,6 +91,7 @@ Definition principal_type (Σ : global_env_ext) (Γ : context) (t : term) : opti
   | tSort s => Some (tSort (Sort.super s))
   | tProd _ sA sB _ _ => Some (tSort (Sort.sort_of_product sA sB))
   | tUp _ s' _ => Some (tSort s')
+  | tUpA T s' _ => Some (arity_up T s')
   | tLambda na sA sB A B _ => Some (tProd na sA sB A B)
   | tLetIn _ _ b _ _ B => Some (subst0 [b] B)
   | tApp _ _ _ _ B _ a => Some (subst0 [a] B)
@@ -144,6 +145,7 @@ Proof.
   - eexists. split; [reflexivity|]. now apply type_Up.
   - exact (IHht1 wfΣ).
   - exact (IHht1 wfΣ).
+  - eexists. split; [reflexivity|]. eapply type_UpA; eassumption.
 Qed.
 
 Definition principal_type_typing {Γ t A T} (ht : typing Σ Γ t A)

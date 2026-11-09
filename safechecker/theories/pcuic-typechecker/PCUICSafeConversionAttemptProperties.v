@@ -1152,7 +1152,8 @@ Proof.
    destruct (later f _ _ _) eqn:recognized; [discriminate|].
    exfalso. eapply later_total; [|exact normal|exact recognized].
    eapply neutral_guard_queries_lower; [|exact guards_total].
-   intros q position. eapply rgp_app; eassumption.
+   intros q position. eapply rgp_app; try eassumption.
+   destruct f; try exact I. exfalso. eapply PCUICNormalComplete.certified_whne_not_upA; eassumption.
  - unfold guarded_neutral_body_using. rewrite ordinary_missing.
    destruct (retained_fix_head_typed wfΣ hInj hHeads hNorm hComparison _ typed); [discriminate|].
    destruct (guarded_singleton_neutral_using wfΣ hInj hNorm hComparison guards Γ _ T typed); [discriminate|].
@@ -1273,7 +1274,8 @@ Proof.
 Qed.
 Lemma guarded_whnf_head_body_total (guards : typed_view_attempt (Σ := Σ))
  {Γ t T} (guards_total : neutral_guard_queries_total guards Γ t) (typed : ∥ typing Σ Γ t T ∥)
- (normal : TypingCertificates.whnf Σ Γ t) (notup : forall c c' X, t <> tUp c c' X) :
+ (normal : TypingCertificates.whnf Σ Γ t) (notup : forall c c' X, t <> tUp c c' X)
+ (notupA : forall A s' f, t <> tUpA A s' f) :
  guarded_whnf_head_body wfΣ hInj hHeads hNorm hComparison guards Γ t typed <> None.
 Proof.
  unfold guarded_whnf_head_body.
@@ -1281,6 +1283,7 @@ Proof.
  unfold TypingCertificates.whnf in normal. depelim normal.
  all: try solve [exfalso; exact (retained_whnf_value_total typed I raw)].
  all: try solve [exfalso; eapply notup; reflexivity].
+ all: try solve [exfalso; eapply notupA; reflexivity].
  - destruct (guarded_neutral_head_typed_using wfΣ hInj hHeads hNorm hComparison guards t typed) eqn:recognized; [discriminate|].
    exfalso. eapply guarded_neutral_head_total; eassumption.
  - unfold retained_whnf_head in raw.
@@ -1297,10 +1300,25 @@ Theorem guarded_whnf_head_total (guards : typed_view_attempt (Σ := Σ))
  (normal : TypingCertificates.whnf Σ Γ t) :
  guarded_whnf_head_using wfΣ hInj hHeads hNorm hComparison guards Γ t typed <> None.
 Proof.
- destruct t;
-   try solve [unfold guarded_whnf_head_using; cbv beta iota;
+ induction t in T, guards_total, typed, normal |- *.
+ (* an arity lift: its body is weak-head normal (note 89) *)
+ 18: { cbn [guarded_whnf_head_using].
+   unfold TypingCertificates.whnf in normal. depelim normal.
+   all: try solve [exfalso; eapply PCUICNormalComplete.certified_whne_not_upA; eassumption].
+   all: try solve [exfalso; match goal with
+     | h : mkApps _ ?l = _ |- _ =>
+       destruct l using rev_ind; [discriminate|rewrite mkApps_app in h; discriminate]
+     | h : _ = mkApps _ ?l |- _ =>
+       destruct l using rev_ind; [discriminate|rewrite mkApps_app in h; discriminate] end].
+   - intro none. destruct (guarded_whnf_head_using _ _ _ _ _ _ _ _ _) eqn:inner;
+       [discriminate none|].
+     eapply IHt2; [|eassumption|exact inner].
+     eapply neutral_guard_queries_lower; [|exact guards_total].
+     intros q pos; apply rgp_upA; exact pos. }
+ all: repeat match goal with H : forall _ : term, _ |- _ => clear H end.
+ all: try solve [cbv beta iota fix delta [guarded_whnf_head_using];
      eapply guarded_whnf_head_body_total; eauto; intros ? ? ? ?; discriminate].
- unfold guarded_whnf_head_using; cbv beta iota.
+ cbv beta iota fix delta [guarded_whnf_head_using].
  all: unfold TypingCertificates.whnf in normal; depelim normal.
  all: try solve [exfalso; eapply PCUICNormalSound.certified_whne_not_up; eassumption].
  all: try solve [exfalso; match goal with h : tUp _ _ _ = mkApps _ _ |- _ =>
@@ -1485,12 +1503,13 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 Lemma guard_position_app Γ na sa sb A B f a q
  (nonfix : PCUICNormalSyntax.isFixApp f = false)
  (position : retained_guard_position (Σ := Σ) Γ (tApp na sa sb A B f a) q) :
- (quot_eliminator_headb Σ f = false /\ retained_guard_position (Σ := Σ) Γ f q) \/
+ (quot_eliminator_headb Σ f = false /\ (match f with tUpA _ _ _ => False | _ => True end : Prop) /\
+   retained_guard_position (Σ := Σ) Γ f q) \/
  (quot_eliminator_headb Σ f = true /\ (exists Targ, ∥ typing Σ Γ a Targ * is_relevant typing Σ Γ Targ ∥)
    /\ retained_guard_position (Σ := Σ) Γ a q).
 Proof.
  depelim position.
- - destruct (quot_eliminator_headb Σ f) eqn:elim; [|now left].
+ - destruct (quot_eliminator_headb Σ f) eqn:elim; [|left; repeat split; assumption].
    exfalso. exact (no_position_in_eliminator_head Γ f q elim position).
  - exfalso. unfold PCUICNormalSyntax.isFixApp in nonfix.
    pose proof (head_tapp (mk_app_annot na sa sb A B a) f) as heads.
@@ -1522,6 +1541,13 @@ Proof.
  depelim position; [|auto].
  match goal with h : decompose_app _ = _ |- _ => cbn in h; discriminate h end.
 Qed.
+Lemma guard_position_upA Γ T s' f q
+ (position : retained_guard_position (Σ := Σ) Γ (tUpA T s' f) q) :
+ retained_guard_position (Σ := Σ) Γ f q.
+Proof.
+ depelim position; try assumption.
+ match goal with h : decompose_app _ = _ |- _ => cbn in h; discriminate h end.
+Qed.
 Definition singleton_guard_term (q : term) : Prop :=
  exists ci p c brs, q = tCase ci p c brs /\ inhabited (singleton_case_view (Σ := Σ) ci p brs).
 Lemma singleton_guard_position_unique Γ t q1
@@ -1533,7 +1559,7 @@ Proof.
  - destruct (guard_position_case _ _ _ _ _ _ position2) as [same|[md [id [declared [relevant inner]]]]]; [symmetry; exact same|].
    destruct view1 as [ci' [p' [c' [brs' [same [d]]]]]]. injection same as -> -> -> ->.
    pose proof (singleton_case_declared_irrelevant wfΣ d declared). congruence.
- - destruct (guard_position_app _ _ _ _ _ _ _ _ _ H position2) as [[_ inner]|[elim _]].
+ - destruct (guard_position_app _ _ _ _ _ _ _ _ _ H position2) as [[_ [_ inner]]|[elim _]].
    + apply IHposition1; assumption.
    + exfalso. exact (no_position_in_eliminator_head _ _ _ elim position1).
  - apply IHposition1; [eapply guard_position_proj; eassumption|exact view1|exact view2].
@@ -1550,6 +1576,7 @@ Proof.
    + congruence.
    + apply IHposition1; assumption.
  - apply IHposition1; [eapply guard_position_up; eassumption|exact view1|exact view2].
+ - apply IHposition1; [eapply guard_position_upA; eassumption|exact view1|exact view2].
 Qed.
 Definition has_singleton_guard Γ t : Prop :=
  exists q, retained_guard_position (Σ := Σ) Γ t q /\ singleton_guard_term q.
@@ -1625,8 +1652,9 @@ Proof.
        rewrite decompose_app_mkApp. unfold head, arguments. now rewrite prefix. }
      destruct spine as [ds [idx [args spine]]]. eapply find_fix_argument_query_total; [exact spine|exact later_total|exists q; now split].
    + intro fixHead.
-     destruct (guard_position_app _ _ _ _ _ _ _ _ _ fixHead position) as [[plain inner]|[elim [[Targ relevant] inner]]].
+     destruct (guard_position_app _ _ _ _ _ _ _ _ _ fixHead position) as [[plain [nu inner]]|[elim [[Targ relevant] inner]]].
      * eapply boolean_false_check_progress; [exact plain|intro plain'].
+       destruct (not_upA_test t3) as [nu'|] eqn:test; [|exfalso; exact (not_upA_test_total _ nu test)].
        destruct (later t3 _ _ _) eqn:result; [discriminate|].
        exfalso. eapply later_total; [exists q; split; [exact inner|exact singleton]|exact result].
      * eapply boolean_true_check_progress; [exact elim|intro elim'].
@@ -1654,6 +1682,9 @@ Proof.
    destruct (retained_guard_position_fix Γ (tFix mfix idx) q position mfix idx [] ltac:(reflexivity))
      as [narg [fn [a [Targ [unfolded [selected rest]]]]]].
    destruct narg; discriminate selected.
+ - cbn [find_retained_guard_query_body].
+   destruct (later t2 _ _ _) eqn:result; [discriminate|].
+   exfalso. eapply later_total; [exists q; split; [eapply guard_position_upA; eassumption|exact singleton]|exact result].
 Qed.
 Lemma find_retained_guard_query_fix_total Γ t (accessible : Acc (ltof term size) t) :
  forall T (typed : ∥ typing Σ Γ t T ∥), has_singleton_guard Γ t ->
