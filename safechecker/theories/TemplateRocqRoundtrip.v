@@ -17,7 +17,7 @@
       constants ([env_body_rel (norm_rel eta_rel)]);
     - (R3) [rocq_decls_in]: on an admissible input, every declaration of
       the input is in the checked environment up to the erasure and, at a
-      fallback constant, eta ([rocq_decl_in]); [rocq_decls_cover]: every
+      fallback constant, eta ([rocq_decl_in_eta]); [rocq_decls_cover]: every
       declaration of the checked environment is one of the input
       ([rocq_entry]), on every accepted input; [rocq_decls_verbatim]: on
       an input whose types the view leaves unchanged ([types_plain]),
@@ -51,9 +51,13 @@ Set Default Goal Selector "!".
     alone. *)
 Definition rocq_admissible (f : Ast.Env.global_env) : bool := ctors_plain f.
 
+(** [Σt] contains the declaration [kd] up to the erasure. *)
+Definition rocq_decl_in (Σt : Ast.Env.global_env) (kd : kername * Ast.Env.global_decl) : Prop :=
+  exists d', In (kd.1, d') Σt.(Ast.Env.declarations) /\ decl_erased kd.2 d'.
+
 (** [Σt] contains the declaration [kd] up to the erasure and, at a
     constant checked by the Cumul fallback, up to eta at its body. *)
-Definition rocq_decl_in (Σt : Ast.Env.global_env) (kd : kername * Ast.Env.global_decl) : Prop :=
+Definition rocq_decl_in_eta (Σt : Ast.Env.global_env) (kd : kername * Ast.Env.global_decl) : Prop :=
   exists d' d'', In (kd.1, d'') Σt.(Ast.Env.declarations) /\ decl_erased kd.2 d' /\ decl_body_rel eta_rel d' d''.
 
 (** The declaration [(k, d)] of the checked environment is one of the
@@ -139,10 +143,44 @@ Proof.
   - destruct (ih i) as [a [ia ra]]. exists a. split; [now right|exact ra].
 Qed.
 
+(** The round trip of the view of the input, which the checked
+    environment is up to eta at fallback constant bodies. *)
+Theorem rocq_roundtrip_view f :
+  exportable_env f = true -> rocq_admissible f = true -> kernel_env_ok f ->
+  back_rocq f (kernel_env_view f) = Some (norm_template f).
+Proof.
+  intros hf adm ok. unfold back_rocq. rewrite (kernel_env_view_exportable f hf).
+  now rewrite (rocq_view_norm f adm ok).
+Qed.
+
+Theorem rocq_decls_in_view f :
+  exportable_env f = true -> rocq_admissible f = true -> kernel_env_ok f ->
+  forall kd, In kd f.(Ast.Env.declarations) -> rocq_decl_in (kernel_env_view f) kd.
+Proof.
+  intros hf adm ok kd i.
+  assert (h : env_erased f (kernel_env_view f)).
+  { apply norm_template_erased; [exact hf|exact (kernel_env_view_exportable f hf)|].
+    symmetry. exact (rocq_view_norm f adm ok). }
+  destruct h as (_ & _ & hdecls & _).
+  destruct (Forall2_In_left _ _ _ _ hdecls i) as [[kn d'] [i' [e r]]].
+  exists d'. cbn in e. rewrite e. split; [exact i'|exact r].
+Qed.
+
+Lemma kernel_decls_view_names univs retro decls :
+  map fst (kernel_decls_view univs retro decls) = map fst decls.
+Proof. induction decls as [|[kn d] decls ih]; cbn; [reflexivity|]. now rewrite ih. Qed.
+
+Theorem rocq_decls_cover_view f :
+  forall k d, In (k, d) (kernel_env_view f).(Ast.Env.declarations) -> rocq_entry f k d.
+Proof.
+  intros k d' i. cbn in i. apply (in_map fst) in i. rewrite kernel_decls_view_names in i.
+  apply in_map_iff in i as [[kn d] [e i]]. exists d. cbn in e. now subst.
+Qed.
+
 (** (R3) *)
 Theorem rocq_decls_in_of_rel f Σt :
   exportable_env f = true -> rocq_admissible f = true -> checked f Σt ->
-  forall kd, In kd f.(Ast.Env.declarations) -> rocq_decl_in Σt kd.
+  forall kd, In kd f.(Ast.Env.declarations) -> rocq_decl_in_eta Σt kd.
 Proof.
   intros hf adm hcheck kd i.
   destruct (rocq_erased_of_rel f Σt hf adm hcheck) as [(_ & _ & hdecls & _) (_ & _ & hbody)].
@@ -154,7 +192,7 @@ Qed.
 Theorem rocq_decls_in {tgc : TemplateGuardChecker} sprop f Σt :
   exportable_env f = true -> rocq_admissible f = true ->
   run_template_nested_kernel_environment sprop f ↦ Some Σt ->
-  forall kd, In kd f.(Ast.Env.declarations) -> rocq_decl_in Σt kd.
+  forall kd, In kd f.(Ast.Env.declarations) -> rocq_decl_in_eta Σt kd.
 Proof. intros; eapply rocq_decls_in_of_rel; eauto using run_template_nested_kernel_environment_view. Qed.
 
 Lemma kernel_decls_rel_names univs retro raws ds :

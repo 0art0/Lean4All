@@ -3536,3 +3536,47 @@ this run only `UntypedRelevance.v` was ported (the section and
 `relevance_typed`/`is_proof_typed` take `DeepNormalizationIn`, needed by
 `sort_of_type_compare`, which replaces the removed `typing_types_comparison`);
 the rest of the port is left for a later run.
+
+## 76. The round trips are stated about the view, the checked environment being its eta expansion at fallback constants (decided 2026-11-09)
+
+Note 74(a) made the checker return an environment `Σt` related to its input
+`raw` by `kernel_env_rel`: each declaration is the view of the input's
+declaration, or, for a constant checked by the Cumul fallback (note 69), the
+view of its type with a body that is `template_cumul_elaborate` of the viewed
+body. The export and round trip statements, which said `Σt = kernel_env_view raw`,
+are restated as follows.
+
+- Exportability is unchanged: `TemplateKernelEtaExport.kernel_env_rel_exportable`
+  proves that a fallback body is exportable when the input is. The proof is a
+  graph invariant of the backend: its whnf of an exportable term in an
+  exportable context, over exportable declarations, is exportable
+  (`backend_whnf_exportable`); so the domains of a cumulativity plan are
+  (`backend_cumul_plan_exportable`), and so is the elaboration.
+- `TemplateKernelEtaView.kernel_env_rel_view`: `Σt` is `kernel_env_view raw`
+  up to `env_body_rel eta_rel`, the same environment but for fallback
+  constant bodies, each related to the viewed body by
+  `template_eta_expansion`. The view of a declaration depends on the older
+  declarations only through their inductive blocks, which the fallback does
+  not touch (`kernel_decl_view_same`).
+- Rocq (R2) `rocq_roundtrip_proved`: the read-back of `Σt` is the normal
+  form of the input up to `env_body_rel (norm_rel eta_rel)`, the normal
+  forms of a body and its eta expansion. (R3) in: `rocq_decl_in_eta`, the
+  erasure followed by `decl_body_rel eta_rel`. Cover and verbatim keep their
+  statements on `Σt`. The erasure extras relate the input to its view and
+  the view to `Σt`. Exact view-level versions: `rocq_roundtrip_view`,
+  `rocq_decls_in_view`, `rocq_decls_cover_view`.
+- Lean (R2) `lean_roundtrip_proved`: there is `Σv` with
+  `env_body_rel eta_rel Σv Σt` and `back_lean f Σv = Some (norm_lean f)`
+  (`Σv` is the view).
+- The unified theorems (`run_unified_roundtrip` and its Rocq and Lean
+  instances, `Driver.streamed_roundtrip`) replace the clause
+  `Σt = kernel_env_view raw` by `kernel_env_rel raw Σt` and
+  `env_body_rel eta_rel (kernel_env_view raw) Σt`, and state the admitted
+  round trip (R2 read-back and uniqueness, R3) about `kernel_env_view raw`.
+  The Rocq instance adds R3 cover on `Σt` itself.
+
+On an input with no fallback constant (every constant body checks against
+its declared type without eta) the relation is equality, so nothing is lost
+there. A stronger statement directly about `Σt` (read-back of `Σt` equal to
+the normal form) is false in general: the fallback body is an eta expansion,
+and `norm_term` only contracts eta at inductive and constructor heads.
