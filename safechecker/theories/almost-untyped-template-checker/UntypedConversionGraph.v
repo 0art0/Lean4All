@@ -52,6 +52,35 @@ Proof.
 Qed.
 
 (** Entry and observation lemmas for the recursive execution policy. *)
+Lemma untyped_recursive_graph_value_with argument_compare q result :
+ graph (UntypedRecursive.step_with Σ universes argument_compare) q result ->
+ untyped_recursive_run_with Σ universes argument_compare q ↦ result.
+Proof. apply (proj1 (computational_pfix_graph_iff _ _ _)). Qed.
+
+Lemma recursive_enter_with argument_compare Γ t u observed result
+ (probed : UntypedRecursive.probe_with Σ universes argument_compare Γ t u ↦ observed) :
+ (match observed with
+ | Some true => result = Some true
+ | _ => orec_returns (UntypedRecursive.step_with Σ universes argument_compare)
+       (Untyped.step Σ universes (untyped_conv Γ t u)) result
+ end) -> graph (UntypedRecursive.step_with Σ universes argument_compare) (untyped_conv Γ t u) result.
+Proof.
+ intro tail. unfold graph. cbn [UntypedRecursive.step_with].
+ refine (@grd_graph untyped_request untyped_response
+   (UntypedRecursive.step_with Σ universes argument_compare) (untyped_conv Γ t u)
+   (defined (UntypedRecursive.probe_with Σ universes argument_compare Γ t u)) _ result (proj1 probed) _).
+ change (@orec_graph untyped_request untyped_response
+   (UntypedRecursive.step_with Σ universes argument_compare) (untyped_conv Γ t u)
+   (match value (UntypedRecursive.probe_with Σ universes argument_compare Γ t u) (proj1 probed) with
+   | Some true => o_ret (Some true)
+   | _ => Untyped.step Σ universes (untyped_conv Γ t u)
+   end) result).
+ rewrite (proj2 probed (proj1 probed)). destruct observed as [[|]|]; cbn in tail.
+ - subst result. constructor.
+ - now apply orec_returns_graph.
+ - now apply orec_returns_graph.
+Qed.
+
 Lemma untyped_recursive_graph_value q result :
  graph (UntypedRecursive.step Σ universes) q result ->
  untyped_recursive_run Σ universes q ↦ result.
@@ -64,22 +93,7 @@ Lemma recursive_enter Γ t u observed result
  | _ => orec_returns (UntypedRecursive.step Σ universes)
        (Untyped.step Σ universes (untyped_conv Γ t u)) result
  end) -> graph (UntypedRecursive.step Σ universes) (untyped_conv Γ t u) result.
-Proof.
- intro tail. unfold graph. cbn [UntypedRecursive.step].
- refine (@grd_graph untyped_request untyped_response
-   (UntypedRecursive.step Σ universes) (untyped_conv Γ t u)
-   (defined (UntypedRecursive.probe Σ universes Γ t u)) _ result (proj1 probed) _).
- change (@orec_graph untyped_request untyped_response
-   (UntypedRecursive.step Σ universes) (untyped_conv Γ t u)
-   (match value (UntypedRecursive.probe Σ universes Γ t u) (proj1 probed) with
-   | Some true => o_ret (Some true)
-   | _ => Untyped.step Σ universes (untyped_conv Γ t u)
-   end) result).
- rewrite (proj2 probed (proj1 probed)). destruct observed as [[|]|]; cbn in tail.
- - subst result. constructor.
- - now apply orec_returns_graph.
- - now apply orec_returns_graph.
-Qed.
+Proof. exact (recursive_enter_with _ Γ t u observed result probed). Qed.
 
 (** ** Induction over the call graph
 

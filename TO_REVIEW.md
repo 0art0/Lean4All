@@ -2648,10 +2648,14 @@ may differ from the old one up to universes. The order uses derivations only.
    the right operand's is re-obtained in each step.
 4. **Lazy delta.** Lean compares `c a` with `c b` before unfolding `c`. The
    certificate of `c a` need not cover `a`, so speculative comparisons are not
-   bounded by 5.2. Proposal: a speculative mode that does no reduction
-   (syntax and universes only); it terminates on term size and needs only
-   soundness, a failure falling back to unfolding. Full speculation would need
-   strong normalisation, which is not assumed.
+   bounded by 5.2. The structural argument oracle now follows matching lambda
+   bodies and constant application spines to arbitrary syntax depth; this
+   recursion performs no reduction and terminates on the original syntax.
+   Other shapes and failed probes delegate to an independently certified base
+   comparator. The outer head loop separately decreases retained head work
+   when unfolding. Reduction within the base comparator does not restart the
+   structural oracle. Full speculation would need strong normalisation, which
+   is not assumed.
 5. **Cheaper relevance** — done. `Untyped.template_relevance` reads a
    term's relevance off its annotations as Rocq's `relevance_of_term` does
    (binder of a variable, declaration of a constant, inductive of a
@@ -3806,6 +3810,56 @@ in the model (note 77). Points to review:
   `up_reduct`/`up_of` premise, so eleven test and extraction proofs build
   it. No expected answer changes.
 
+## 87. Lifts at arities: codomain cumulativity inside terms (RULED 2026-11-09: go ahead with arity lift for cumulativity)
+
+RULED 2026-11-09, user's wording: "go ahead with arity lift for cumulativity".
+
+Motivation. With `f : (nat -> Type) -> nat` and `h : nat -> nat -> Set`,
+Rocq accepts `f (h 0)` by codomain subtyping. Our lift `tUp s s' A :
+tSort s'` only lifts types, so the only PCUIC elaboration of `f (h 0)` is
+the eta expansion `f (fun x => tUp Set Type (h 0 x))`, whose translation is
+not the input. Note 63 therefore rejects such terms at inner positions
+(checks inside terms never eta expand); only a constant's whole body falls
+back to the Cumul check with eta (note 69), read back up to eta (notes 74
+and 76). The same gap rejects note 46's `Q (h 0) p` for `P : (nat -> Type)
+-> Type`.
+
+Design (ruled):
+- The lift carries a telescope: `tUp Δ s s' f : Π Δ. tSort s'` whenever
+  `f : Π Δ. tSort s` and `leq_sort s s'` (Prop is never below Type). The
+  empty telescope is today's lift. The node carries what its rule needs.
+- Conversion: `tApp (tUp (x:A, Δ) s s' f) a ≡ tUp Δ[a] s s' (f a)`, a
+  reduction-like rule stated and kept typed like the existing lift rules.
+- Erasure: `trans` drops the lift, as today, so the translation of the
+  elaboration of `f (h 0)` is `f (h 0)` itself.
+- The open assumptions `Property1` (its `dtca_Up` part) and
+  `DeepNormalizationIn` are restated for the generalized lift. They stay
+  assumptions; no other assumption is added.
+- Checker: at rigid heads, when the inferred type raises strictly into a
+  product codomain, the checker elaborates with the telescope lift instead
+  of rejecting. The note 63 restriction goes; the constant body eta
+  fallback (note 69) and the eta readback (notes 74, 76) are retired if the
+  checked environment becomes the exact view of the input again.
+
+## 88. Representation of the arity lift (decided, to review)
+
+Decision. The telescope lift of note 87 is a new constructor
+`tUpA (T : term) (s' : sort) (f : term)` next to `tUp`, rather than a
+telescope argument added to `tUp`:
+- `T` is the type of `f`, a syntactic arity `Π Δ. tSort s` whose first
+  binder exists (`T` is a `tProd`); the rule types the node at
+  `arity_up T s'`, the arity with its conclusion replaced by `tSort s'` and
+  the product sorts it stores recomputed. So the node's type is a function
+  of the node (fully annotated syntax), and `s` is read off `T`.
+- The empty telescope is the existing `tUp s s' f`: the lift-beta rule
+  `tApp (tUpA (Π x:A. B) s' f) a ≡ up_at B[a] s' (f a)` builds `tUp` when
+  `B[a]` is a sort and `tUpA` otherwise (`up_at`). Every existing lemma and
+  rule about `tUp` keeps its statement; Raise and Lower stay at `tUp` (El of
+  a lift is only meaningful at a sort).
+- Storing `T` as a term rather than a context `Δ` keeps the syntax free of
+  a new nested list, so renaming, substitution, closedness and the term
+  induction principles get a plain three-field case.
+
 ---
 
 # Block merged from `fully-annotated-syntax` (merge of 2026-11-09)
@@ -3941,6 +3995,7 @@ uniformity comparison.
 
 - Normalization, `DeepTypeCtorInjStatement`, declarative injectivity remain assumptions.
 - No structural Template guard; consistency corollary for checker runs.
-- `UntypedSafeChecker` is complete but not used by the kernel; lazy delta
-  (old plan step 4) not done.
+- Template checker entries use the certified recursive lazy-delta comparator.
+  Unrestricted speculative reduction remains open under the present
+  normalization assumptions (see old plan step 4 above).
 - General nested set-model completion unfinished.

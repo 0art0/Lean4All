@@ -29,9 +29,15 @@ the retained evaluator's delta priority.
 After each exposure, syntactic equality or a successful same-constant
 arguments-only probe accepts. The probe inspects original argument spines,
 including dependent arguments. Its root whole-comparison fallback is disabled;
-child arguments use an independent certified frontend oracle with its own retained
-reference computations. This service is explicit rather than a self-recursive
-oracle call.
+child arguments use the certified structural comparator in
+[TemplateConversionStructuralArguments.v](TemplateConversionStructuralArguments.v).
+It recursively compares matching lambda bodies and shared constant argument
+spines through arbitrary original-syntax nesting. Other shapes and unsuccessful
+probes fall back to an independent recursive base engine, whose oracle is the
+retained frontend. Reductions within that fallback can still reach the frontend;
+they do not restart unrestricted structural speculation. The structural proof
+does not require an original argument to occur in the application's retained
+normalization certificate.
 
 On a false or unknown probe,
 [TemplateConversionDeltaFocusStrict.v](TemplateConversionDeltaFocusStrict.v)
@@ -122,7 +128,9 @@ whole repository has been rebuilt.
 
 Run `python3 tools/benchmark-lazy-delta.py --workdir /tmp/lazy-delta-bench` after
 building. `--template-typechecking --under-binder` measures inference comparisons
-under a lambda; `--height-scheduling` selects different-head fixtures. Results
+under a lambda; `--height-scheduling` selects different-head fixtures.
+`--lambda-argument` puts that lambda inside an argument of an ignoring constant
+and measures the independent oracle route. Results
 record source hashes. The existing JSON files in `tools/benchmarks` describe their
 recorded earlier runtimes, including failed-probe overhead; they are synthetic
 comparison samples rather than whole-checker speedups.
@@ -134,3 +142,22 @@ and 56–60 microseconds in the recursive engine. Ignored-argument fallback
 remained about 21 ms; trivial comparisons have additional probe overhead.
 These are synthetic process-CPU measurements with environment construction
 excluded, collected alongside compilation, rather than whole-checker timings.
+
+The argument-oracle follow-up in `tools/benchmarks/argument-oracle.json` measures
+`h (fun x => f value)` against `h (fun x => f alias)`. On the identical depth-500
+fixture, the previous public checker took 22.47 ms and the additional recursive
+oracle layer took 73.75 microseconds. Completed and pending-staged Template
+samples took about 80 and 84 microseconds. Trivial cases incur additional
+overhead; the case requiring inner delta unfolding still takes about 21 ms.
+Reproduce this historical route with `--lambda-argument`. The additional layer
+did not eliminate every deeper frontend fallback.
+
+`tools/benchmarks/structural-arguments.json` compares the previous recursive
+policy with the structural oracle in the same executable. Four nested
+lambda/application boundaries at body-work depth 500 took 20.67 ms versus
+89.54 microseconds for a successful comparison (about 231 times faster).
+Completed and staged entries took about 89 and 94 microseconds; required
+unfolding remained about 20–21 ms. These are synthetic process-CPU samples
+overlapping proof compilation, not whole-checker timings. Every wrapper in
+the four-boundary fixture carries the requested body work. Reproduce with
+`--lambda-argument --argument-nesting 4 --reference-policy previous-recursive`.

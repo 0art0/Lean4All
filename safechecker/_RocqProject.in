@@ -258,6 +258,7 @@ theories/template-cumulativity-checker/TemplateConversionDeltaHeightSoundness.v
 theories/template-cumulativity-checker/TemplateConversionLazyDelta.v
 theories/template-cumulativity-checker/TemplateConversionLazyDeltaCorrectness.v
 theories/template-cumulativity-checker/TemplateConversionLazyDeltaBackend.v
+theories/template-cumulativity-checker/TemplateConversionStructuralArguments.v
 theories/template-cumulativity-checker/TemplateConversionLazyDeltaSoundness.v
 theories/template-cumulativity-checker/TemplateConversionLazyDeltaCompleteness.v
 theories/template-cumulativity-checker/TemplateConversionLazyDeltaInferred.v
@@ -268,10 +269,14 @@ theories/almost-untyped-template-checker/UntypedLazyDeltaTests.v
 theories/almost-untyped-template-checker/UntypedLazyDeltaCompleteness.v
 
 theories/almost-untyped-template-checker/UntypedRecursiveSoundness.v
+theories/almost-untyped-template-checker/UntypedStructuralArguments.v
 
 theories/almost-untyped-template-checker/UntypedRecursiveCompleteness.v
 
 theories/almost-untyped-template-checker/UntypedRecursiveTests.v
+theories/almost-untyped-template-checker/UntypedNestedArgumentFixtures.v
+theories/almost-untyped-template-checker/UntypedNestedArgumentSourceTests.v
+theories/almost-untyped-template-checker/UntypedNestedArgumentTests.v
 
 
 theories/template-cumulativity-checker/TemplateRecursiveExecutionTests.v

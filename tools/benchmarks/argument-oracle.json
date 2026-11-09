@@ -1,0 +1,306 @@
+{
+  "baseline_commit": "06860b29b89ada7f8cf33e16727b3c6ed76052d3",
+  "problem": "lambda inside an argument reaches eager frontend fallback",
+  "measurement": "mean process CPU seconds; environment construction excluded; synthetic samples overlapping compilation",
+  "exact_fixture_sha256": "f5976d38a1965615832decfb060967f184c8120a93e6f41fca8666352ce08298",
+  "exact_before": {
+    "mode": "same-head-argument-probe",
+    "source_commit": "06860b29b89ada7f8cf33e16727b3c6ed76052d3",
+    "runtime_source_sha256": {
+      "safechecker/theories/template-cumulativity-checker/TemplateConversionDeltaHeights.v": "a76a74e4129cf97f1adb81e63f3632fb146838797505e24e35f1ab8c8245c198",
+      "safechecker/theories/template-cumulativity-checker/TemplateConversionPartial.v": "f64ed78520095986cdc1c1e31a820871eb5195b93af424e36b7b279fc6605de8",
+      "safechecker/theories/template-cumulativity-checker/TemplateConversionTwoContexts.v": "46b47834ee90b8f9493c5eec453aab2df042022bead79eae1647a696af491ed5",
+      "safechecker/theories/template-cumulativity-checker/TemplateConversionBackend.v": "ca0a19e8f3f08e69a0c37eabe9d2c83cc11758079bc3a3e9dbca817fed66d7e6",
+      "safechecker/theories/template-cumulativity-checker/TemplateConversionExecution.v": "5c5a031d14590993ef9526ad43f5c06d1ae45d006dee3dd15d9ae755e5275087",
+      "safechecker/theories/template-cumulativity-checker/TemplateConversionDeltaFree.v": "1afc2793c91d6d7dc0cb9fd1c8c0aa9eaac2bce7347eb72924d83d945a848f7e",
+      "safechecker/theories/template-cumulativity-checker/TemplateConversionDeltaFocus.v": "30bd575e00452a91ee8b4af4a27be39b49d5c3142aefb995dd4e3fb58f9e9b13",
+      "safechecker/theories/template-cumulativity-checker/TemplateConversionDeltaFocusStrict.v": "c4c3ad33f5452a691c8ecfe1c2ae9479409f4914e8fb5a31aaa72cb6d18c287d",
+      "safechecker/theories/template-cumulativity-checker/TemplateConversionDeltaFocusStrictNext.v": "35bdb25078450065d6f06c43b74c36ec74d09631b7cf74ecf440037547ac55ba",
+      "safechecker/theories/template-cumulativity-checker/TemplateConversionLazyHead.v": "106e46e8ab53408b9a0d72388172a587f667350fe58d8e89cff49acab6af8259",
+      "safechecker/theories/template-cumulativity-checker/TemplateConversionLazyDelta.v": "1f9a289d710919d2d08eb0a3981fcd935057d22209aeb432b6464f25af746a17",
+      "safechecker/theories/template-cumulativity-checker/TemplateConversionLazyDeltaBackend.v": "1ae1f1fd0e80dc15ffb836f2f70bba7fc87ca13c68ce1bed4248b1b8a4911e44",
+      "safechecker/theories/almost-untyped-template-checker/UntypedConversion.v": "8f42c0ca852e44817dad6394fe58269e0ba6378a030aaf098f27ef6a7e45fb38"
+    },
+    "source_tree_dirty": false,
+    "measurement": "mean process CPU seconds per comparison; environment construction excluded",
+    "repeat": 20,
+    "rocq_version": "9.4+alpha 4.14.2",
+    "ocaml_version": "4.14.2",
+    "under_binder": false,
+    "template_typechecking": false,
+    "staged": false,
+    "samples": [
+      {
+        "depth": 0,
+        "fallback": false,
+        "reference_seconds": 1.825e-05,
+        "lazy_seconds": 5.05e-05
+      },
+      {
+        "depth": 0,
+        "fallback": true,
+        "reference_seconds": 1.535e-05,
+        "lazy_seconds": 4.205e-05
+      },
+      {
+        "depth": 500,
+        "fallback": false,
+        "reference_seconds": 1.775e-05,
+        "lazy_seconds": 0.0224716
+      },
+      {
+        "depth": 500,
+        "fallback": true,
+        "reference_seconds": 1.665e-05,
+        "lazy_seconds": 0.0215311
+      }
+    ]
+  },
+  "exact_after": {
+    "mode": "same-head-argument-probe",
+    "source_commit": "06860b29b89ada7f8cf33e16727b3c6ed76052d3",
+    "runtime_source_sha256": {
+      "safechecker/theories/template-cumulativity-checker/TemplateConversionDeltaHeights.v": "a76a74e4129cf97f1adb81e63f3632fb146838797505e24e35f1ab8c8245c198",
+      "safechecker/theories/template-cumulativity-checker/TemplateConversionPartial.v": "f64ed78520095986cdc1c1e31a820871eb5195b93af424e36b7b279fc6605de8",
+      "safechecker/theories/template-cumulativity-checker/TemplateConversionTwoContexts.v": "46b47834ee90b8f9493c5eec453aab2df042022bead79eae1647a696af491ed5",
+      "safechecker/theories/template-cumulativity-checker/TemplateConversionBackend.v": "ca0a19e8f3f08e69a0c37eabe9d2c83cc11758079bc3a3e9dbca817fed66d7e6",
+      "safechecker/theories/template-cumulativity-checker/TemplateConversionExecution.v": "5c5a031d14590993ef9526ad43f5c06d1ae45d006dee3dd15d9ae755e5275087",
+      "safechecker/theories/template-cumulativity-checker/TemplateConversionDeltaFree.v": "1afc2793c91d6d7dc0cb9fd1c8c0aa9eaac2bce7347eb72924d83d945a848f7e",
+      "safechecker/theories/template-cumulativity-checker/TemplateConversionDeltaFocus.v": "30bd575e00452a91ee8b4af4a27be39b49d5c3142aefb995dd4e3fb58f9e9b13",
+      "safechecker/theories/template-cumulativity-checker/TemplateConversionDeltaFocusStrict.v": "c4c3ad33f5452a691c8ecfe1c2ae9479409f4914e8fb5a31aaa72cb6d18c287d",
+      "safechecker/theories/template-cumulativity-checker/TemplateConversionDeltaFocusStrictNext.v": "35bdb25078450065d6f06c43b74c36ec74d09631b7cf74ecf440037547ac55ba",
+      "safechecker/theories/template-cumulativity-checker/TemplateConversionLazyHead.v": "106e46e8ab53408b9a0d72388172a587f667350fe58d8e89cff49acab6af8259",
+      "safechecker/theories/template-cumulativity-checker/TemplateConversionLazyDelta.v": "1f9a289d710919d2d08eb0a3981fcd935057d22209aeb432b6464f25af746a17",
+      "safechecker/theories/template-cumulativity-checker/TemplateConversionLazyDeltaBackend.v": "1ae1f1fd0e80dc15ffb836f2f70bba7fc87ca13c68ce1bed4248b1b8a4911e44",
+      "safechecker/theories/almost-untyped-template-checker/UntypedConversion.v": "364ef8b1ea0871cd60cfdfcc886b0a05f675393a937ba2c57dbf5c0d8f5a5a5d"
+    },
+    "source_tree_dirty": true,
+    "measurement": "mean process CPU seconds per comparison; environment construction excluded",
+    "repeat": 20,
+    "rocq_version": "9.4+alpha 4.14.2",
+    "ocaml_version": "4.14.2",
+    "under_binder": false,
+    "lambda_argument": false,
+    "template_typechecking": false,
+    "staged": false,
+    "samples": [
+      {
+        "depth": 0,
+        "fallback": false,
+        "reference_seconds": 1.805e-05,
+        "lazy_seconds": 7.79e-05
+      },
+      {
+        "depth": 0,
+        "fallback": true,
+        "reference_seconds": 1.575e-05,
+        "lazy_seconds": 7.005e-05
+      },
+      {
+        "depth": 500,
+        "fallback": false,
+        "reference_seconds": 1.725e-05,
+        "lazy_seconds": 7.375e-05
+      },
+      {
+        "depth": 500,
+        "fallback": true,
+        "reference_seconds": 1.515e-05,
+        "lazy_seconds": 0.02111615
+      }
+    ]
+  },
+  "reproducible_modes": {
+    "untyped": {
+      "mode": "same-head-argument-probe",
+      "source_commit": "06860b29b89ada7f8cf33e16727b3c6ed76052d3",
+      "runtime_source_sha256": {
+        "safechecker/theories/template-cumulativity-checker/TemplateConversionDeltaHeights.v": "a76a74e4129cf97f1adb81e63f3632fb146838797505e24e35f1ab8c8245c198",
+        "safechecker/theories/template-cumulativity-checker/TemplateConversionPartial.v": "f64ed78520095986cdc1c1e31a820871eb5195b93af424e36b7b279fc6605de8",
+        "safechecker/theories/template-cumulativity-checker/TemplateConversionTwoContexts.v": "46b47834ee90b8f9493c5eec453aab2df042022bead79eae1647a696af491ed5",
+        "safechecker/theories/template-cumulativity-checker/TemplateConversionBackend.v": "ca0a19e8f3f08e69a0c37eabe9d2c83cc11758079bc3a3e9dbca817fed66d7e6",
+        "safechecker/theories/template-cumulativity-checker/TemplateConversionExecution.v": "5c5a031d14590993ef9526ad43f5c06d1ae45d006dee3dd15d9ae755e5275087",
+        "safechecker/theories/template-cumulativity-checker/TemplateConversionDeltaFree.v": "1afc2793c91d6d7dc0cb9fd1c8c0aa9eaac2bce7347eb72924d83d945a848f7e",
+        "safechecker/theories/template-cumulativity-checker/TemplateConversionDeltaFocus.v": "30bd575e00452a91ee8b4af4a27be39b49d5c3142aefb995dd4e3fb58f9e9b13",
+        "safechecker/theories/template-cumulativity-checker/TemplateConversionDeltaFocusStrict.v": "c4c3ad33f5452a691c8ecfe1c2ae9479409f4914e8fb5a31aaa72cb6d18c287d",
+        "safechecker/theories/template-cumulativity-checker/TemplateConversionDeltaFocusStrictNext.v": "35bdb25078450065d6f06c43b74c36ec74d09631b7cf74ecf440037547ac55ba",
+        "safechecker/theories/template-cumulativity-checker/TemplateConversionLazyHead.v": "106e46e8ab53408b9a0d72388172a587f667350fe58d8e89cff49acab6af8259",
+        "safechecker/theories/template-cumulativity-checker/TemplateConversionLazyDelta.v": "1f9a289d710919d2d08eb0a3981fcd935057d22209aeb432b6464f25af746a17",
+        "safechecker/theories/template-cumulativity-checker/TemplateConversionLazyDeltaBackend.v": "1ae1f1fd0e80dc15ffb836f2f70bba7fc87ca13c68ce1bed4248b1b8a4911e44",
+        "safechecker/theories/almost-untyped-template-checker/UntypedConversion.v": "364ef8b1ea0871cd60cfdfcc886b0a05f675393a937ba2c57dbf5c0d8f5a5a5d"
+      },
+      "source_tree_dirty": true,
+      "measurement": "mean process CPU seconds per comparison; environment construction excluded",
+      "repeat": 50,
+      "rocq_version": "9.4+alpha 4.14.2",
+      "ocaml_version": "4.14.2",
+      "under_binder": false,
+      "lambda_argument": true,
+      "template_typechecking": false,
+      "staged": false,
+      "samples": [
+        {
+          "depth": 0,
+          "fallback": false,
+          "reference_seconds": 2.31e-05,
+          "lazy_seconds": 8.39e-05
+        },
+        {
+          "depth": 0,
+          "fallback": true,
+          "reference_seconds": 1.962e-05,
+          "lazy_seconds": 7.634e-05
+        },
+        {
+          "depth": 50,
+          "fallback": false,
+          "reference_seconds": 2.08e-05,
+          "lazy_seconds": 8.068e-05
+        },
+        {
+          "depth": 50,
+          "fallback": true,
+          "reference_seconds": 1.952e-05,
+          "lazy_seconds": 0.00027572
+        },
+        {
+          "depth": 200,
+          "fallback": false,
+          "reference_seconds": 2.094e-05,
+          "lazy_seconds": 7.958e-05
+        },
+        {
+          "depth": 200,
+          "fallback": true,
+          "reference_seconds": 1.928e-05,
+          "lazy_seconds": 0.00275354
+        },
+        {
+          "depth": 500,
+          "fallback": false,
+          "reference_seconds": 2.114e-05,
+          "lazy_seconds": 8.092e-05
+        },
+        {
+          "depth": 500,
+          "fallback": true,
+          "reference_seconds": 1.914e-05,
+          "lazy_seconds": 0.02146664
+        }
+      ]
+    },
+    "completed": {
+      "mode": "same-head-argument-probe",
+      "source_commit": "06860b29b89ada7f8cf33e16727b3c6ed76052d3",
+      "runtime_source_sha256": {
+        "safechecker/theories/template-cumulativity-checker/TemplateConversionDeltaHeights.v": "a76a74e4129cf97f1adb81e63f3632fb146838797505e24e35f1ab8c8245c198",
+        "safechecker/theories/template-cumulativity-checker/TemplateConversionPartial.v": "f64ed78520095986cdc1c1e31a820871eb5195b93af424e36b7b279fc6605de8",
+        "safechecker/theories/template-cumulativity-checker/TemplateConversionTwoContexts.v": "46b47834ee90b8f9493c5eec453aab2df042022bead79eae1647a696af491ed5",
+        "safechecker/theories/template-cumulativity-checker/TemplateConversionBackend.v": "ca0a19e8f3f08e69a0c37eabe9d2c83cc11758079bc3a3e9dbca817fed66d7e6",
+        "safechecker/theories/template-cumulativity-checker/TemplateConversionExecution.v": "5c5a031d14590993ef9526ad43f5c06d1ae45d006dee3dd15d9ae755e5275087",
+        "safechecker/theories/template-cumulativity-checker/TemplateConversionDeltaFree.v": "1afc2793c91d6d7dc0cb9fd1c8c0aa9eaac2bce7347eb72924d83d945a848f7e",
+        "safechecker/theories/template-cumulativity-checker/TemplateConversionDeltaFocus.v": "30bd575e00452a91ee8b4af4a27be39b49d5c3142aefb995dd4e3fb58f9e9b13",
+        "safechecker/theories/template-cumulativity-checker/TemplateConversionDeltaFocusStrict.v": "c4c3ad33f5452a691c8ecfe1c2ae9479409f4914e8fb5a31aaa72cb6d18c287d",
+        "safechecker/theories/template-cumulativity-checker/TemplateConversionDeltaFocusStrictNext.v": "35bdb25078450065d6f06c43b74c36ec74d09631b7cf74ecf440037547ac55ba",
+        "safechecker/theories/template-cumulativity-checker/TemplateConversionLazyHead.v": "106e46e8ab53408b9a0d72388172a587f667350fe58d8e89cff49acab6af8259",
+        "safechecker/theories/template-cumulativity-checker/TemplateConversionLazyDelta.v": "1f9a289d710919d2d08eb0a3981fcd935057d22209aeb432b6464f25af746a17",
+        "safechecker/theories/template-cumulativity-checker/TemplateConversionLazyDeltaBackend.v": "1ae1f1fd0e80dc15ffb836f2f70bba7fc87ca13c68ce1bed4248b1b8a4911e44",
+        "safechecker/theories/almost-untyped-template-checker/UntypedConversion.v": "364ef8b1ea0871cd60cfdfcc886b0a05f675393a937ba2c57dbf5c0d8f5a5a5d",
+        "safechecker/theories/template-typechecker/TemplateDirectConversionModel.v": "6443d1a10b058642c0167513d71372d181982aae3edda6870c7bcce4ab58b938"
+      },
+      "source_tree_dirty": true,
+      "measurement": "mean process CPU seconds per comparison; environment construction excluded",
+      "repeat": 50,
+      "rocq_version": "9.4+alpha 4.14.2",
+      "ocaml_version": "4.14.2",
+      "under_binder": false,
+      "lambda_argument": true,
+      "template_typechecking": true,
+      "staged": false,
+      "samples": [
+        {
+          "depth": 0,
+          "fallback": false,
+          "reference_seconds": 3.942e-05,
+          "lazy_seconds": 8.03e-05
+        },
+        {
+          "depth": 0,
+          "fallback": true,
+          "reference_seconds": 3.274e-05,
+          "lazy_seconds": 7.584e-05
+        },
+        {
+          "depth": 500,
+          "fallback": false,
+          "reference_seconds": 3.42e-05,
+          "lazy_seconds": 7.978e-05
+        },
+        {
+          "depth": 500,
+          "fallback": true,
+          "reference_seconds": 3.254e-05,
+          "lazy_seconds": 0.02056746
+        }
+      ]
+    },
+    "staged": {
+      "mode": "same-head-argument-probe",
+      "source_commit": "06860b29b89ada7f8cf33e16727b3c6ed76052d3",
+      "runtime_source_sha256": {
+        "safechecker/theories/template-cumulativity-checker/TemplateConversionDeltaHeights.v": "a76a74e4129cf97f1adb81e63f3632fb146838797505e24e35f1ab8c8245c198",
+        "safechecker/theories/template-cumulativity-checker/TemplateConversionPartial.v": "f64ed78520095986cdc1c1e31a820871eb5195b93af424e36b7b279fc6605de8",
+        "safechecker/theories/template-cumulativity-checker/TemplateConversionTwoContexts.v": "46b47834ee90b8f9493c5eec453aab2df042022bead79eae1647a696af491ed5",
+        "safechecker/theories/template-cumulativity-checker/TemplateConversionBackend.v": "ca0a19e8f3f08e69a0c37eabe9d2c83cc11758079bc3a3e9dbca817fed66d7e6",
+        "safechecker/theories/template-cumulativity-checker/TemplateConversionExecution.v": "5c5a031d14590993ef9526ad43f5c06d1ae45d006dee3dd15d9ae755e5275087",
+        "safechecker/theories/template-cumulativity-checker/TemplateConversionDeltaFree.v": "1afc2793c91d6d7dc0cb9fd1c8c0aa9eaac2bce7347eb72924d83d945a848f7e",
+        "safechecker/theories/template-cumulativity-checker/TemplateConversionDeltaFocus.v": "30bd575e00452a91ee8b4af4a27be39b49d5c3142aefb995dd4e3fb58f9e9b13",
+        "safechecker/theories/template-cumulativity-checker/TemplateConversionDeltaFocusStrict.v": "c4c3ad33f5452a691c8ecfe1c2ae9479409f4914e8fb5a31aaa72cb6d18c287d",
+        "safechecker/theories/template-cumulativity-checker/TemplateConversionDeltaFocusStrictNext.v": "35bdb25078450065d6f06c43b74c36ec74d09631b7cf74ecf440037547ac55ba",
+        "safechecker/theories/template-cumulativity-checker/TemplateConversionLazyHead.v": "106e46e8ab53408b9a0d72388172a587f667350fe58d8e89cff49acab6af8259",
+        "safechecker/theories/template-cumulativity-checker/TemplateConversionLazyDelta.v": "1f9a289d710919d2d08eb0a3981fcd935057d22209aeb432b6464f25af746a17",
+        "safechecker/theories/template-cumulativity-checker/TemplateConversionLazyDeltaBackend.v": "1ae1f1fd0e80dc15ffb836f2f70bba7fc87ca13c68ce1bed4248b1b8a4911e44",
+        "safechecker/theories/almost-untyped-template-checker/UntypedConversion.v": "364ef8b1ea0871cd60cfdfcc886b0a05f675393a937ba2c57dbf5c0d8f5a5a5d",
+        "safechecker/theories/template-typechecker/TemplateDirectConversionModel.v": "6443d1a10b058642c0167513d71372d181982aae3edda6870c7bcce4ab58b938",
+        "safechecker/theories/template-typechecker/TemplateStaged.v": "28b9e74df685986ec1c918e87df62ba926acbe4e099c36407914f79af5ac6abd"
+      },
+      "source_tree_dirty": true,
+      "measurement": "mean process CPU seconds per comparison; environment construction excluded",
+      "repeat": 50,
+      "rocq_version": "9.4+alpha 4.14.2",
+      "ocaml_version": "4.14.2",
+      "under_binder": false,
+      "lambda_argument": true,
+      "template_typechecking": true,
+      "staged": true,
+      "samples": [
+        {
+          "depth": 0,
+          "fallback": false,
+          "reference_seconds": 4.71e-05,
+          "lazy_seconds": 8.572e-05
+        },
+        {
+          "depth": 0,
+          "fallback": true,
+          "reference_seconds": 3.998e-05,
+          "lazy_seconds": 8.124e-05
+        },
+        {
+          "depth": 500,
+          "fallback": false,
+          "reference_seconds": 4.19e-05,
+          "lazy_seconds": 8.414e-05
+        },
+        {
+          "depth": 500,
+          "fallback": true,
+          "reference_seconds": 4e-05,
+          "lazy_seconds": 0.02114476
+        }
+      ]
+    }
+  },
+  "reproduction": "python3 tools/benchmark-lazy-delta.py --workdir /tmp/argument-bench --lambda-argument --depths 0 50 200 500 --repeat 50",
+  "scope": "One additional independently certified recursive oracle layer; deeper nested oracle fallbacks can still enter the frontend. Fallback comparisons requiring inner function unfolding retain that cost."
+}
