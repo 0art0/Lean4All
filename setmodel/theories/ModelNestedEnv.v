@@ -7,7 +7,7 @@ From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 From MetaRocq.SafeChecker.GuardChecker Require Import PCUICFixShape PCUICStructuralGuard.
 From MetaRocq.SetModel Require Import SetTheory SetLogic ModelSets ModelPCUICLemmas ModelInterp.
 From MetaRocq.SetModel Require Import ModelSound ModelGlobal ModelInductive SupportedDec.
-From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMutualSyntax NestedMutualDeclarations NestedMvpCompile NestedMvpTarget NestedSupportedTarget ModelNestedGenv ModelNestedEnvCons.
+From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMvpIContainer NestedMutualSyntax NestedMutualDeclarations NestedMvpCompile NestedMvpTarget NestedSupportedTarget ModelNestedGenv ModelNestedEnvCons.
 From MetaRocq.SetModel Require Import ModelGenericBlockRealization ModelNestedNewInd ModelTypedOccurrences ConsistencySpec.
 From MetaRocq.SetModel Require NestedMvpCtorTyping.
 
@@ -134,11 +134,11 @@ Qed.
 (** [mvp_transfer_okb] without the occurrence certificate
     [mvp_occurrences_okb] (derived from typing by [mvp_occurrences_okb_typed]). *)
 Definition mvp_nested_transfer_okb (rest : global_declarations) (kn tg : kername) (md : mutual_inductive_body) : bool :=
-  mvp_monomorphicb md.
+  mvp_monomorphicb md && mvp_counts_okb rest kn tg md.
 
 Lemma mvp_transfer_okb_of rest kn tg md :
   mvp_occurrences_okb rest kn tg md -> mvp_nested_transfer_okb rest kn tg md -> mvp_transfer_okb rest kn tg md.
-Proof. rw /mvp_nested_transfer_okb /mvp_transfer_okb. move=> -> ->. reflexivity. Qed.
+Proof. rw /mvp_nested_transfer_okb /mvp_transfer_okb. move=> -> /andP [-> ->]. reflexivity. Qed.
 
 Definition mvp_nested_okb (rest : global_declarations) (kn : kername) (md : mutual_inductive_body) : bool :=
   let tg := mvp_target_name rest kn in
@@ -227,7 +227,7 @@ Theorem mvp_occurrences_okb_typed {cf : checker_flags} univs retro rest kn md (g
 Proof.
   intros wfr hfresh IH hud hon hfo. set (tg := mvp_target_name rest kn) in *.
   have hbd := mvp_bounded_okb_typed univs retro rest kn md wfr hfresh hud hon.
-  rw /mvp_occurrences_okb. apply forallb_forall. intros k hk.
+  rw /mvp_occurrences_okb. apply forallb_forall. intros k hk. have hk0 := hk.
   apply mvp_dedup_incl in hk.
   apply in_concat in hk as [l [hl hk]]. apply in_map_iff in hl as [b [<- hb]].
   apply in_concat in hk as [l [hl hk]]. apply in_map_iff in hl as [c [<- hc]].
@@ -237,18 +237,18 @@ Proof.
   move: hbd => /forallb_forall /(_ b hb) /forallb_forall /(_ c hc) /forallb_forall /(_ d hd) hbd.
   move: hfo => /forallb_forall /(_ b hb) /forallb_forall /(_ c hc) /forallb_forall /(_ d hd) /andP [htg _].
   move: ho. rw /mvp_occurrence.
-  destruct (nested_occ rest kn (decl_type d)) eqn:hn; [|discriminate].
+  destruct (mvp_iocc rest kn (decl_type d)) eqn:hn; [|discriminate].
   destruct (_ <=? q); [|discriminate].
   destruct (decl_type d) eqn:et; try discriminate.
-  rename ind0 into ind'.
-  intros [= <- <-]. move: hn. rw /nested_occ.
-  destruct (lookup_global rest (inductive_mind ind')) as [[|cdecl]|] eqn:hl; cbn; try by rw andb_false_r.
-  destruct (nth_error (ind_bodies cdecl) (inductive_ind ind')); cbn; [|by rw andb_false_r].
-  move=> /andP [_ /andP [hnc _]].
-  move: hnc. rw /nested_container => /andP [/andP [/andP [/andP [/Nat.eqb_eq hnp _] /Nat.eqb_eq hpl] _] _].
+  rename ind0 into ind'. rewrite ?et in hn.
+  destruct (mvp_iocc_split _ _ _ _ _ hn) as (cdecl & body & hl & hbody & hic & hnp' & hlen' & _).
+  intros [= <- e2]. subst k.
+  have hics := proj1 (mvp_icontainer_spec _) hic.
+  rewrite hnp'.
   rw /mvp_key_certb /mvp_container /= hl. apply/andP; split.
   - cbn in hbd, htg. move/andP: hbd => [_ hbd]. move/andP: htg => [_ htg].
     rw forallb_map. apply forallb_forall. intros a ha.
+    have {}ha : In a args by rewrite -(firstn_skipn (ind_npars cdecl) args); apply in_or_app; left.
     move: hbd => /forallb_forall /(_ a ha) hba. move: htg => /forallb_forall /(_ a ha) hta.
     rw /mvp_rename. apply spine_below_map_names.
     + apply spine_below_lower. exact (ind_occ_ok_spine _ _ _ _ (fun i h => h) hba).
@@ -260,7 +260,7 @@ Proof.
     destruct hcl as [_ _ hctors]. move: (proj1 (Forall_forall _ _) hctors ct hct) => [hta _].
     move: hcf => /forallb_forall /(_ bc hbc) /forallb_forall /(_ ct hct) hcf.
     cbn. apply (mvp_container_fields_ok_of (declared_name (mk_global_env univs rest retro))).
-    + rw Nat.add_0_l hnp -hpl. exact hta.
+    + rw Nat.add_0_l -(ics_count _ hics). exact hta.
     + rw forallb_rev. exact hcf.
 Qed.
 
@@ -296,8 +296,8 @@ Proof.
   have hnp : md.(ind_npars) = #|md.(ind_params)|.
   { rewrite -(onNpars hon). exact (assumptions_context_length _ hpa). }
   exact (nested_env_model_cons univs retro rest kn md g wft modeled (rm_ok _ _ IH) hfresh
-    (fun sel hsel => nested_compiled_target_block_shape _ _ _ _ _ sel
-                  (mvp_compile_targetb rest kn (mvp_target_name rest kn) md hsrc hdeps hfo) hsel)
+    (fun sel => nested_compiled_target_iblock_shape _ _ _ _ _ sel
+                  (mvp_compile_itargetb rest kn (mvp_target_name rest kn) md hsrc hdeps hfo hcopy))
     htr hcopy hkc hsrc hdeps hfo hbd hind hpn hpa hnp cls clt nop hud clo IH).
 Qed.
 

@@ -60,6 +60,31 @@ Fixpoint mvp_infer (Γ : context) (t : term) {struct t} : option term :=
       end
     | _ => None
     end
+  | tConstruct ind c u args =>
+    match lk ind.(inductive_mind) with
+    | Some (InductiveDecl mdecl) =>
+      match nth_error mdecl.(ind_bodies) ind.(inductive_ind) with
+      | Some idecl =>
+        match nth_error idecl.(ind_ctors) c with
+        | Some cdecl =>
+          let fix inst (l : list term) (Δ : context) {struct l} : bool :=
+            match l, Δ with
+            | [], [] => true
+            | a :: l', d :: Δ' =>
+              match d.(decl_body), mvp_infer Γ a with
+              | None, Some T => (T == d.(decl_type)) && inst l' (subst_telescope [a] 0 Δ')
+              | _, _ => false
+              end
+            | _, _ => false
+            end in
+          if oki mdecl.(ind_universes) u && inst args (List.rev (cstr_telescope ind mdecl cdecl u))
+          then Some (cstr_node_type ind mdecl cdecl u args) else None
+        | None => None
+        end
+      | None => None
+      end
+    | _ => None
+    end
   | _ => None
   end.
 
@@ -110,6 +135,26 @@ Proof.
     refine (type_Ind _ _ _ _ _ mdecl idecl hw _ (hoki _ _ ho) _).
     + split; [apply lookup_global_Some_if_In; have e := hlk (inductive_mind ind); rw /lookup_env in e; rw -e; exact hl|exact hb].
     + move: hin. generalize (List.rev (ind_telescope mdecl idecl u)) as Δ.
+      clear -X hua hw. induction X as [|a l ha hl IH]; intros Δ hin.
+      * destruct Δ; [constructor|discriminate].
+      * destruct Δ as [|d Δ]; [discriminate|]. cbn in hin.
+        cbn in hua. move/andP: hua => [hua hual].
+        destruct d as [na [b|] ty s]; cbn in hin; [discriminate|].
+        destruct (mvp_infer Γ a) as [Ta|] eqn:ha'; [|discriminate].
+        destruct (Ta == ty) eqn:e; [|discriminate]. apply eqb_eq in e. subst Ta. cbn in hin.
+        constructor; [exact (ha _ _ ha' hw hua)|exact (IH hual _ hin)].
+  - lazymatch goal with |- _ ;;; _ |- tConstruct ?i ?k ?v ?l : _ =>
+      rename i into ind; rename k into c; rename v into u; rename l into args end.
+    cbn in hu. move/andP: hu => [_ hua].
+    destruct (lk (inductive_mind ind)) as [[|mdecl]|] eqn:hl; try discriminate.
+    destruct (nth_error (ind_bodies mdecl) (inductive_ind ind)) as [idecl|] eqn:hb; [|discriminate].
+    destruct (nth_error (ind_ctors idecl) c) as [cdecl|] eqn:hc; [|discriminate].
+    set (inst := fix inst (l : list term) (Δ : context) {struct l} : bool := _) in hi.
+    destruct (oki (ind_universes mdecl) u) eqn:ho; [|discriminate]. cbn in hi.
+    destruct (inst args _) eqn:hin; [|discriminate]. injection hi as <-.
+    refine (type_Construct _ _ _ _ _ _ mdecl idecl cdecl hw _ (hoki _ _ ho) _).
+    + split; [split; [apply lookup_global_Some_if_In; have e := hlk (inductive_mind ind); rw /lookup_env in e; rw -e; exact hl|exact hb]|exact hc].
+    + move: hin. generalize (List.rev (cstr_telescope ind mdecl cdecl u)) as Δ.
       clear -X hua hw. induction X as [|a l ha hl IH]; intros Δ hin.
       * destruct Δ; [constructor|discriminate].
       * destruct Δ as [|d Δ]; [discriminate|]. cbn in hin.

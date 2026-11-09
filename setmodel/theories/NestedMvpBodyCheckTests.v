@@ -37,8 +37,7 @@ Theorem nmbc_guard_tree_target :
   (on_inductive (lift_typing typing) (mk_global_env univs nmc_env retro, guard_tree_block.(ind_universes))
      nmb_target nmc_out ×
    (supported_decl nmb_target nmc_out /\ plain_decl nmb_target nmc_out) ×
-   forall sel, (forall b, sel b = true -> #|mvp_originals nmc_env nm_source nmb_target guard_tree_block| <= b) ->
-     block_shape nmb_target nmc_out sel).
+   forall sel, iblock_shape nmc_out sel).
 Proof.
   exact (mvp_compiled_target_environment univs retro nmc_env nm_source nmb_target guard_tree_block
     wfbase hud nmbc_fresh_source nmbc_fresh_target nmbc_distinct source nmc_source_ok nmc_block_ok

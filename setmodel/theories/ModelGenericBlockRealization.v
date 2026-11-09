@@ -25,7 +25,7 @@ From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp P
 From MetaRocq.SafeChecker.GuardChecker Require PCUICFixShape.
 From MetaRocq.SetModel Require Import SetTheory SetLogic NestedFixedPoint NestedFiniteTarget SupportedNestedSpec.
 From MetaRocq.SetModel Require Import NestedMutualDeclarations ModelNestedContainerRealization ModelNestedBlockRealization.
-From MetaRocq.SetModel Require Import NestedMvpCompile NestedMvpTarget NestedMvpCtorTyping ModelNestedMvpParsFit ModelNestedStep.
+From MetaRocq.SetModel Require Import NestedMvpCompile NestedMvpTarget NestedMvpCtorTyping ModelNestedMvpParsFit ModelNestedStep ModelNestedIndexedRealization.
 
 (** ** Reference-wise renaming (decision (a))
 
@@ -94,7 +94,7 @@ Lemma src_occb_ok kn tg nb t : src_occb kn tg nb t -> ind_occ_ok (src_ind_ok kn 
 Proof. move=> /andP [h1 h2]. exact (ind_occ_ok_and _ _ t (no_ind_occ_ok tg t h1) h2). Qed.
 
 Module ModelGenericBlockRealization (Import Z : IZFU) (Import C : ChoiceOp Z).
-Include ModelNestedStep.ModelNestedStep Z C.
+Include ModelNestedIndexedRealization.ModelNestedIndexedRealization Z C.
 Import L.
 Set Default Goal Selector "!".
 
@@ -960,14 +960,144 @@ Proof.
  rw map_nth. reflexivity.
 Qed.
 
+(** ** Indexed copies (G5): correspondence from [nested_icopy_certb] *)
+
+Section ICorrespondence.
+Context {cf : checker_flags} (Σ : global_env) (g : genv) (modeled : realized_env_model Σ g)
+ kn md selc (shc : iblock_shape md selc) (declared_c : declared_minductive Σ kn md)
+ kt mt selt (sht : iblock_shape mt selt) (declared_t : declared_minductive Σ kt mt)
+ φ v (valid : satisfies v (global_ext_constraints (Σ,φ)))
+ uc (instc : consistent_instance_ext (Σ,φ) md.(ind_universes) uc)
+ ut (instt : consistent_instance_ext (Σ,φ) mt.(ind_universes) ut)
+ (closed_uc : closedu_instance 0 uc)
+ (copies : list nat) (args : list term) (As Bs : list ZFSet).
+Let wc := subst_instance_valuation uc v.
+Let wt := subst_instance_valuation ut v.
+Context (hlen : #|args| = md.(ind_npars)) (hpars : nested_copy_parameters g md mt v uc ut args As Bs).
+
+Lemma icorr_lvl s : lvl wt (subst_instance uc s) = lvl wc s.
+Proof.
+ unfold lvl. rw (subst_instance_sort_val uc s wt (subst_instance_valuation uc wt)) //.
+ now rw (to_csort_agree _ _ s (vagree_closedu_instance uc ut v closed_uc)).
+Qed.
+
+(** The two telescope environments at depth [q]: equal on the fields, the
+    respective parameter environments above. *)
+Definition ienv_rel q (Ec Et : nat -> ZFSet) : SProp :=
+ (forall i, i < q -> Ec i ≡ Et i) ∧ ((forall i, Ec (q + i) ≡ penv g wc md As i) ∧
+ (forall i, Et (q + i) ≡ penv g wt mt Bs i)).
+
+Lemma ienv_rel_init : ienv_rel 0 (penv g wc md As) (penv g wt mt Bs).
+Proof. split; [intros i hi; destruct (Nat.nlt_0_r _ hi)|split; intros i; reflexivity]. Qed.
+
+Lemma ienv_rel_scons q Ec Et a : ienv_rel q Ec Et -> ienv_rel (S q) (scons a Ec) (scons a Et).
+Proof.
+ intros [h0 [h1 h2]]. split; [|split].
+ - intros [|i] hi; cbn; [reflexivity|]. apply h0. lia.
+ - intros i. exact (h1 i).
+ - intros i. exact (h2 i).
+Qed.
+
+Lemma ifixed_corr q Ec Et tc : ienv_rel q Ec Et -> wfm (fun _ => true) (q + md.(ind_npars)) tc ->
+ interp g wc Ec tc ≡ interp g wt Et (nested_spec_term args uc q tc).
+Proof.
+ intros [h0 [h1 h2]] closed. apply sym. unfold nested_spec_term.
+ refine (trans (interp_subst g wt _ _ _ _) _).
+ refine (trans (interp_subst_instance g wt uc tc _ (rm_ok _ _ modeled)) _).
+ refine (trans (interp_agree g _ wc tc _ (rm_ok _ _ modeled) (vagree_closedu_instance uc ut v closed_uc)) _).
+ apply (interp_closed g wc (q + md.(ind_npars)) tc _ _ (fun _ => true) closed).
+ intros n0 hn. unfold subst_env.
+ destruct (Nat.ltb_spec n0 q) as [lt|ge]; [exact (sym (h0 n0 lt))|].
+ destruct (Nat.ltb_spec (n0 - q) #|List.rev args|) as [lt2|ge2];
+   [|rw List.length_rev hlen in ge2; lia].
+ apply sym. have e := h1 (n0 - q). replace (q + (n0 - q)) with n0 in e by lia.
+ refine (trans e _). refine (trans (hpars (n0 - q) ltac:(lia)) _).
+ apply interp_ext. intros m. exact (sym (h2 m)).
+Qed.
+
+Lemma iidx_corr q Ec Et ic it : ienv_rel q Ec Et -> nested_idx_certb md args uc q ic it = true ->
+ map (interp g wc Ec) ic ≡ map (interp g wt Et) it.
+Proof.
+ intros rel. unfold nested_idx_certb. intros h. destruct (andb_prop _ _ h) as [hw he]. apply eqb_eq in he. subst it. clear h. rw map_map.
+ induction ic as [|t ic IH]; cbn; [reflexivity|]. cbn in hw.
+ exact (fequal2 cons (ifixed_corr q Ec Et t rel (proj1 (andb_prop _ _ hw))) (IH (proj2 (andb_prop _ _ hw)))).
+Qed.
+
+Lemma nested_ifield_corr_of_cert q Ec Et tc tt : ienv_rel q Ec Et ->
+ nested_ifield_certb kn md selc kt mt selt copies args uc q tc tt = true ->
+ ifield_corr g kn md selc kt mt selt v uc ut copies q Ec Et tc tt.
+Proof.
+ intros rel. unfold nested_ifield_certb, ifield_corr.
+ destruct (classify_ifield kn selc _ _ q tc) as [b ic|na s1 s2 X b ic|];
+   destruct (classify_ifield kt selt _ _ q tt) as [j it|na' s1' s2' X' j it|]; try discriminate.
+ - intros h. destruct (andb_prop _ _ h) as [e hi]. apply eqb_eq in e. split; [unfold icopy_rel; rw e; now rw Nat.eqb_refl|].
+   exact (iidx_corr q _ _ ic it rel hi).
+ - intros h. destruct (andb_prop _ _ h) as [h' hi]. destruct (andb_prop _ _ h') as [h'' eX]. destruct (andb_prop _ _ h'') as [h3 hX].
+   destruct (andb_prop _ _ h3) as [h4 e2]. destruct (andb_prop _ _ h4) as [e e1].
+   apply eqb_eq in e, e1, e2, eX.
+   subst s1' s2' X'. split; [|split; [|split]].
+   + unfold icopy_rel. rw e. now rw Nat.eqb_refl.
+   + rw -PCUICUnivSubst.product_subst_instance icorr_lvl. reflexivity.
+   + exact (ifixed_corr q Ec Et X rel hX).
+   + intros d. exact (iidx_corr (S q) _ _ ic it (ienv_rel_scons q Ec Et d rel) hi).
+ - intros h. destruct (andb_prop _ _ h) as [hw he]. apply eqb_eq in he. subst tt. exact (ifixed_corr q Ec Et tc rel hw).
+Qed.
+
+Lemma nested_ifields_corr_of_cert Tc Tt ic it : forall q Ec Et, ienv_rel q Ec Et ->
+ nested_ifields_certb kn md selc kt mt selt copies args uc q Tc Tt ic it = true ->
+ ifields_corr g kn md selc kt mt selt v uc ut copies q Tc Tt ic it Ec Et.
+Proof.
+ induction Tc as [|c Tc IH] in Tt |- *; destruct Tt as [|t Tt]; intros q Ec Et rel; cbn; try discriminate.
+ - exact (iidx_corr q Ec Et ic it rel).
+ - intros h. destruct (andb_prop _ _ h) as [hf hr]. split; [exact (nested_ifield_corr_of_cert q Ec Et _ _ rel hf)|].
+   intros a. exact (IH Tt (S q) _ _ (ienv_rel_scons q Ec Et a rel) hr).
+Qed.
+
+Lemma nested_ictors_corr_of_cert Cc Ct :
+ nested_ictors_certb kn md selc kt mt selt copies args uc Cc Ct = true ->
+ ictors_corr g kn md selc kt mt selt v uc ut copies As Bs Cc Ct.
+Proof.
+ induction Cc as [|c Cc IH] in Ct |- *; destruct Ct as [|t Ct]; cbn; try discriminate; [intros; exact ttS|].
+ intros h. destruct (andb_prop _ _ h) as [hf hr]. split; [|exact (IH Ct hr)].
+ exact (nested_ifields_corr_of_cert _ _ _ _ 0 _ _ ienv_rel_init hf).
+Qed.
+
+(** The G5 certificate from the decidable indexed certificate. *)
+Theorem nested_compiled_iblocks_corr :
+ nested_icopy_certb kn md selc kt mt selt copies args uc = true ->
+ iblocks_corr g kn md selc kt mt selt v uc ut copies As Bs.
+Proof.
+ intros cert b j found.
+ have hb := nested_icopies_certb_nth kn md selc kt mt selt copies args uc 0 copies cert b j found.
+ cbn in hb. unfold nested_ibody_certb in hb.
+ destruct (selc b); [|discriminate]. destruct (selt j); [|discriminate]. cbn in hb |- *.
+ destruct (nth_error md.(ind_bodies) b), (nth_error mt.(ind_bodies) j); try discriminate.
+ exact (nested_ictors_corr_of_cert _ _ hb).
+Qed.
+
+(** Each indexed copy denotes the original container family, at every
+    index values. *)
+Theorem nested_compiled_iblock_realization b j Is :
+ nested_icopy_certb kn md selc kt mt selt copies args uc = true ->
+ #|As| = md.(ind_npars) -> pars_fit g md wc As ->
+ #|Bs| = mt.(ind_npars) -> pars_fit g mt wt Bs ->
+ nth_error copies b = Some j ->
+ iblock_original g kt j ut v Bs Is ≡ iblock_original g kn b uc v As Is.
+Proof.
+ intros cert. exact (iblock_realization Σ g modeled kn md selc shc declared_c kt mt selt sht declared_t
+   φ v valid uc instc ut instt copies As Bs b j Is (nested_compiled_iblocks_corr cert)).
+Qed.
+End ICorrespondence.
+
 (** ** Parameter fit of the copy selection over [g] *)
 
 Section ParsFit.
 Context {cf : checker_flags} (Σ : global_env) (wellformed : wf Σ) (g : genv) (modeled : realized_env_model Σ g)
-  kt mt psel (shape : block_shape kt mt psel) (declared : declared_minductive Σ kt mt)
+  kt mt psel (ishape : iblock_shape mt psel) (declared : declared_minductive Σ kt mt)
   φ u (instance : consistent_instance_ext (Σ,φ) mt.(ind_universes) u)
   v (valid : satisfies v (global_ext_constraints (Σ,φ))).
 Let w := subst_instance_valuation u v.
+Let shape := iblock_shape_block_shape_none kt mt psel ishape.
 
 Lemma mvp_target_arg_small Bs j body : #|Bs| = mt.(ind_npars) -> pars_fit g mt w Bs ->
   nth_error mt.(ind_bodies) j = Some body ->
@@ -977,12 +1107,12 @@ Proof.
   intros hl fit found.
   destruct (bs_bodies _ _ _ shape j body found) as [nonprop _].
   rw (interp_sort_relevant_lvl w _ nonprop).
-  have small := block_family_small_selected Σ g modeled kt mt psel shape declared φ u instance v valid
+  have small := block_family_small_selected Σ g modeled kt mt (fun _ => false) shape declared φ u instance v valid
     wellformed Bs j body found fit.
   refine (transpS (fun X => X ∈ _) _ small). cbn. unfold block_original.
   refine (trans (sym (abstract_ind_stable g _ mt.(ind_universes) u v Bs (rm_ok _ _ modeled) (consistent_instance_length instance))) _).
   refine (transpS (fun l => g_ind g _ _ w Bs ≡ g_ind g _ _ w l) (sym _) (eqS_refl _)).
-  apply (block_args_interp g kt mt psel shape u v (penv g w mt Bs) Bs 0 hl). intros i. reflexivity.
+  apply (block_args_interp g kt mt (fun _ => false) shape u v (penv g w mt Bs) Bs 0 hl). intros i. reflexivity.
 Qed.
 
 Lemma mvp_target_args_tsat ui (cu : closedu_instance 0 ui) Bs args ps γ : #|Bs| = mt.(ind_npars) -> pars_fit g mt w Bs ->
@@ -1013,7 +1143,7 @@ End ParsFit.
 Theorem mvp_copy_pars_fit {cf : checker_flags} (Σ : global_env) (wellformed : wf Σ) (g : genv)
   (modeled : realized_env_model Σ g) D
   kn target md (ne : kn <> target)
-  psel (shape : block_shape target (mvp_compile D kn target md) psel)
+  psel (shape : iblock_shape (mvp_compile D kn target md) psel)
   (declared : declared_minductive Σ target (mvp_compile D kn target md))
   φ u (instance : consistent_instance_ext (Σ,φ) md.(ind_universes) u)
   v (valid : satisfies v (global_ext_constraints (Σ,φ)))

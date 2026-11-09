@@ -26,7 +26,7 @@ From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICUnivSubstitutionConv.
 From MetaRocq.PCUIC Require Import PCUICInductiveRenaming PCUICInductiveRenamingFacts PCUICPositivityDefault.
 From MetaRocq.PCUIC Require Import PCUICWeakeningEnv.
-From MetaRocq.SetModel Require Import SetTheory SetLogic SupportedNestedSpec NestedMutualSyntax NestedMutualDeclarations.
+From MetaRocq.SetModel Require Import SetTheory SetLogic SupportedNestedSpec NestedMvpIContainer NestedMutualSyntax NestedMutualDeclarations.
 From MetaRocq.SetModel Require Import ModelNestedContainerRealization ModelNestedBlockRealization.
 From MetaRocq.SetModel Require Import NestedMvpCompile NestedMvpTarget ModelNestedMvpCorr ModelGenericBlockRealization.
 From MetaRocq.SetModel Require Import NestedMvpCtorTyping NestedMvpBodyCheck.
@@ -58,8 +58,25 @@ Definition mvp_params_noocb (kn tg : kername) (md : mutual_inductive_body) : boo
   forallb (fun d => no_ind_occ kn d.(decl_type) && no_ind_occ tg d.(decl_type)) md.(ind_params).
 
 Definition mvp_transfer_okb (rest : global_declarations) kn tg md : bool :=
-  mvp_occurrences_okb rest kn tg md && mvp_monomorphicb md.
+  mvp_occurrences_okb rest kn tg md && mvp_monomorphicb md && mvp_counts_okb rest kn tg md.
 
+(** G5 stage 2: the actual parameters of a container occurrence (its key
+    arguments) do not mention the earlier fields [0, q); its index arguments
+    may. *)
+Definition mvp_key_free (rest : global_declarations) (q : nat) (t : term) : bool :=
+  match t with
+  | tInd ind _ args => forallb (noccur_between 0 q) (firstn (mvp_ind_npars rest ind args) args)
+  | _ => true
+  end.
+
+(** Every [mvp_icontainer] is an [iblock_shape] (for any selection). *)
+Lemma mvp_icontainer_iblock_shape cdecl sel : mvp_icontainer cdecl -> iblock_shape cdecl sel.
+Proof.
+  move/mvp_icontainer_spec => [_ count params bodies]. split; [exact count|exact (bodies_assumption_context _ params)|].
+  intros b body hb. move: (proj1 (Forall_forall _ _) bodies body (nth_error_In _ _ hb)) => [hp hc].
+  split; [exact hp|]. intros k cd hk _. apply Forall_rev.
+  exact (proj1 (Forall_forall _ _) hc cd (nth_error_In _ _ hk)).
+Qed.
 
 (** Decision (a): every reference [tInd kn j] (more generally every
     reference to the block [kn]) in a source constructor argument is in
@@ -237,7 +254,7 @@ Let Σt := mk_global_env univs ((tg, InductiveDecl mt) :: rest) retro.
 Let gt := block_step g0 tg mt.
 Let gs := nested_step g0 kn tg mt #|md.(ind_bodies)|.
 Context (wft : wf Σt) (modeled : realized_env_model Σt gt) (ne : kn <> tg) (ftg : fresh_global tg rest)
-  (sht : forall sel, (forall b, sel b = true -> #|mvp_originals rest kn tg md| <= b) -> block_shape tg mt sel)
+  (sht : forall sel, iblock_shape mt sel)
   (transfer : mvp_transfer_okb rest kn tg md)
   (copy : mvp_copy_okb rest kn tg md)
   (keys_consistent : forall k cmd, In k (mvp_keys rest kn tg md) -> mvp_container rest k = Some cmd ->
@@ -249,7 +266,8 @@ Let np := #|md.(ind_params)|.
 Lemma target_selection_copies b : mvp_target_selection md b = true -> #|mvp_originals rest kn tg md| <= b.
 Proof. rw /mvp_target_selection mvp_originals_length. by move/Nat.leb_le. Qed.
 
-Let shs := sht (mvp_target_selection md) target_selection_copies.
+Let shs := sht (mvp_target_selection md).
+Let shs0 := iblock_shape_block_shape_none tg mt (mvp_target_selection md) shs.
 
 Lemma declared_target : declared_minductive Σt tg mt.
 Proof. rw /declared_minductive /lookup_env /=. now left. Qed.
@@ -264,7 +282,7 @@ Lemma target_npars : mt.(ind_npars) = np.
 Proof. by rw /mt /= /mvp_params List.length_rev length_map. Qed.
 
 Lemma source_mono : md.(ind_universes) = Monomorphic_ctx.
-Proof. move: transfer => /andP [_ /mvp_monomorphicb_spec h]. exact h. Qed.
+Proof. move: transfer => /andP [/andP [_ /mvp_monomorphicb_spec h] _]. exact h. Qed.
 
 Lemma target_instance : consistent_instance_ext (Σt, φ) mt.(ind_universes) [].
 Proof. cbn. rw source_mono. reflexivity. Qed.
@@ -275,7 +293,7 @@ Proof. rw source_mono. reflexivity. Qed.
 (** A container occurrence denotes the copy it is compiled to. *)
 Theorem container_field_transfer g q t ind k Bs γ :
   mvp_occurrence rest kn tg g q t = Some (ind, k) -> In k (mvp_keys rest kn tg md) ->
-  noccur_between 0 q t -> src_occb kn tg #|md.(ind_bodies)| t ->
+  mvp_key_free rest q t -> src_occb kn tg #|md.(ind_bodies)| t ->
   #|Bs| = np -> pars_fit gt mt w Bs -> (forall i, γ (q + i) ≡ penv gt w mt Bs i) ->
   interp gs w γ t ≡
   interp gt w γ (nested_field_target tg (mvp_instance md) #|mvp_originals rest kn tg md|
@@ -283,33 +301,31 @@ Theorem container_field_transfer g q t ind k Bs γ :
 Proof.
   intros hocc hin hno htg hl fit hγ.
   rw /mvp_original_field hocc.
-  move: hocc. rw /mvp_occurrence. destruct (nested_occ rest kn t) eqn:hn; [|discriminate]. destruct (g <=? q); [|discriminate].
+  move: hocc. rw /mvp_occurrence. destruct (mvp_iocc rest kn t) eqn:hn; [|discriminate]. destruct (g <=? q); [|discriminate].
   destruct t; try discriminate.
+  destruct (mvp_iocc_split _ _ _ _ _ hn) as (cdecl & body & hlk & hb & hic & hnp' & hlen' & _ & _ & hneq').
   intros heq; injection heq; clear heq; intros hk hind; subst ind k.
+  cbn [mvp_key_free] in hno. rewrite /mvp_occ_indices. rewrite hnp' in hno hin |- *.
+  set P := firstn (ind_npars cdecl) args in hno hin |- *.
+  set I := skipn (ind_npars cdecl) args.
+  have hsplit : args = P ++ I by rewrite /P /I firstn_skipn.
+  have hPl : #|P| = ind_npars cdecl by rewrite /P length_firstn; lia.
+  have hics := proj1 (mvp_icontainer_spec _) hic.
+  have count := ics_count _ hics. have hpar0 := ics_parameters _ hics.
+  have hass : forallb is_assumption (ind_params cdecl) by apply/forallb_assumption_spec.
+  have ishc : iblock_shape cdecl xpredT := mvp_icontainer_iblock_shape cdecl xpredT hic.
+  clear hnp' hn.
   destruct ind0 as [C b]. cbn [inductive_mind inductive_ind fst snd] in *.
-  set k2 := map (fun a => nested_map_names (mvp_rename kn tg) (mvp_lower q a)) args.
-  assert (hfacts : exists cdecl body, negb (C == kn) /\
-      lookup_global rest C = Some (InductiveDecl cdecl) /\ nth_error (ind_bodies cdecl) b = Some body /\
-      nested_container cdecl #|args|).
-  { move: (hn). rw /nested_occ /=. move=> /andP [hneq].
-    destruct (lookup_global rest C) as [[|cdecl]|] eqn:hlk; try discriminate.
-    destruct (nth_error (ind_bodies cdecl) b) as [body|] eqn:hb; [|discriminate].
-    move=> /andP [hcont _]. now exists cdecl, body. }
-  destruct hfacts as (cdecl & body & hneq & hlk & hb & hcont).
-  assert (hfacts : ind_npars cdecl = #|args| /\ #|ind_params cdecl| = #|args| /\
-      forallb is_assumption (ind_params cdecl)).
-  { move: (hcont) => /andP [/andP [/andP [/andP [/Nat.eqb_eq hnp _] /Nat.eqb_eq hpl] hass] _]. easy. }
-  destruct hfacts as [hnp [hpl hass]].
+  have hneq : negb (C == kn) by destruct (eqb_spec C kn); [contradiction|reflexivity].
+  set k2 := map (fun a => nested_map_names (mvp_rename kn tg) (mvp_lower q a)) P.
   have hcmd : mvp_container rest (C, ui, k2) = Some cdecl by rw /mvp_container /= hlk.
-  have hocc : mvp_occurrences_okb rest kn tg md by move: transfer => /andP [h _].
-  destruct (mvp_compile_copies_certb rest kn tg md hocc _ hin) as (cmd & hc & cert).
+  have hocc : mvp_ioccurrences_okb rest kn tg md.
+  { move: transfer => /andP [/andP [h1 _] h2]. exact (mvp_ioccurrences_okb_of _ _ _ _ h1 h2). }
+  destruct (mvp_compile_icopies_certb rest kn tg md hocc _ hin) as (cmd & hc & cert).
   rw hcmd in hc. injection hc as <-.
-  destruct (proj1 (mvp_copy_okb_spec rest kn tg md) copy _ _ hin hcmd) as (cu & hargs & _ & _).
+  destruct (proj1 (proj1 (mvp_copy_okb_spec rest kn tg md) copy) _ _ hin hcmd) as (cu & hargs & _).
   cbn [fst snd] in cert, hargs.
-  have shc : block_shape C cdecl xpredT.
-  { apply nested_container_block_shape. by rw hnp. }
   have hlen : #|k2| = ind_npars cdecl by rw /k2 length_map.
-  have count : #|ind_params cdecl| = ind_npars cdecl by lia.
   have instc : consistent_instance_ext (Σt, φ) (ind_universes cdecl) ui.
   { have h0 := keys_consistent _ _ hin hcmd. cbn [fst snd] in h0. rw source_mono in h0.
     have h1 : consistent_instance_ext (Σt, Monomorphic_ctx) (ind_universes cdecl) ui.
@@ -318,7 +334,7 @@ Proof.
       exists [(tg, InductiveDecl mt)]. reflexivity. }
     exact (consistent_instance_ext_mono_ext Σt φ _ ui h1). }
   set As := map (interp gt w (penv gt w mt Bs)) k2.
-  have hpars := GR.nested_copy_parameters_of_args gt cdecl mt ui [] v k2 Bs (bs_parameters _ _ _ shc) count hlen.
+  have hpars := GR.nested_copy_parameters_of_args gt cdecl mt ui [] v k2 Bs (ibs_parameters _ _ ishc) count hlen.
   have hAs : #|As| = ind_npars cdecl by rw /As length_map.
   have hok2 : mvp_args_okb tg md (C, ui, k2) cdecl by apply/mvp_args_okb_spec.
   pose proof (GR.mvp_copy_pars_fit Σt wft gt modeled rest kn tg md ne _ shs declared_target φ []
@@ -327,10 +343,11 @@ Proof.
   have hnth : nth_error (mvp_copy_indices rest kn tg md (C, ui, k2) cdecl) b = Some J.
   { rw /mvp_copy_indices nth_error_map nth_error_seq.
     have := nth_error_Some_length hb. destruct (Nat.ltb_spec b #|ind_bodies cdecl|); [|lia]. cbn. intros _. f_equal. rw /J. lia. }
-  have e4 := GR.nested_compiled_block_realization Σt gt modeled C cdecl xpredT shc (declared_rest C cdecl hlk)
+  set Is := map (interp gt w γ) (map (nested_map_names (mvp_rename kn tg)) I).
+  have e4 := GR.nested_compiled_iblock_realization Σt gt modeled C cdecl xpredT ishc (declared_rest C cdecl hlk)
     tg mt (mvp_target_selection md) shs declared_target φ v valid ui instc [] target_instance cu
-    _ k2 As Bs hlen hpars b J cert hAs fitA (eq_trans hl (eq_sym target_npars)) fit hnth.
-  unfold GR.block_original in e4.
+    _ k2 As Bs hlen hpars b J Is cert hAs fitA (eq_trans hl (eq_sym target_npars)) fit hnth.
+  unfold iblock_original in e4. rewrite ?app_nil_r in e4.
   have hok := rm_ok _ _ modeled.
   assert (e3u : forall ind l, g_ind gt ind ui w l ≡ g_ind gt ind ui v l).
   { intros ind l. destruct hok as [_ [hi _]]. apply (hi ind ui ui w v l). split; [reflexivity|]. intros i.
@@ -340,7 +357,7 @@ Proof.
   assert (e3 : forall ind l, g_ind gt ind [] w l ≡ g_ind gt ind [] v l).
   { intros ind l. destruct hok as [_ [hi _]].
     exact (sym (hi ind [] [] v w l (inst_agree_subst_instance [] [] v))). }
-  assert (eA : map (interp gt w γ) (map (nested_map_names (mvp_rename kn tg)) args) ≡ As).
+  assert (eA : map (interp gt w γ) (map (nested_map_names (mvp_rename kn tg)) P) ≡ As).
   { rw /As /k2 !map_map. apply ST.map_eqS. intros a ha.
     have hnoa : noccur_between 0 q (nested_map_names (mvp_rename kn tg) a).
     { rw noccur_between_nested_map_names. move: hno => /= /forallb_forall h. exact (h _ ha). }
@@ -351,7 +368,7 @@ Proof.
     - cbn. exact (ST.wfm_container_args xpredT np).
     - intros n _. exact (hγ n). }
   assert (e6 : map (interp gt w γ) (mvp_params_at np q) ≡ Bs).
-  { have := GR.block_args_interp gt tg mt _ shs [] v γ Bs q (eq_trans hl (eq_sym target_npars)) hγ.
+  { have := GR.block_args_interp gt tg mt _ shs0 [] v γ Bs q (eq_trans hl (eq_sym target_npars)) hγ.
     rw target_npars. exact. }
   refine (trans (GR.nested_step_interp_renamed g0 kn tg mt #|md.(ind_bodies)| w γ _ htg) _).
   have hrn : mvp_rename kn tg C = C.
@@ -359,15 +376,18 @@ Proof.
   have hinst : mvp_instance md = [] by rw /mvp_instance source_mono.
   cbn [nested_map_names nested_field_target nested_map_inductive interp].
   have hmi : nested_map_inductive (mvp_rename kn tg) (mkInd C b) = mkInd C b by rw /nested_map_inductive /= hrn.
-  rw hmi hinst app_nil_r mvp_originals_length.
-  refine (trans (fequal (g_ind gt (mkInd C b) ui w) eA) _).
+  rw hmi hinst mvp_originals_length.
+  have eS : map (interp gt w γ) (map (nested_map_names (mvp_rename kn tg)) args) =
+    map (interp gt w γ) (map (nested_map_names (mvp_rename kn tg)) P) ++ Is by rewrite /Is {1}hsplit !map_app.
+  rw eS map_app -/Is.
+  refine (trans (fequal (fun l => g_ind gt (mkInd C b) ui w (l ++ Is)) eA) _).
   refine (trans (e3u _ _) _). refine (trans (sym e4) _). refine (trans (sym (e3 _ _)) _).
-  exact (fequal (g_ind gt _ [] w) (sym e6)).
+  exact (fequal (fun l => g_ind gt _ [] w (l ++ Is)) (sym e6)).
 Qed.
 
 (** Every source field denotes its compiled target field. *)
 Theorem field_transfer g q t Bs γ :
-  (forall ind k, mvp_occurrence rest kn tg g q t = Some (ind, k) -> noccur_between 0 q t) -> src_occb kn tg #|md.(ind_bodies)| t ->
+  (forall ind k, mvp_occurrence rest kn tg g q t = Some (ind, k) -> mvp_key_free rest q t) -> src_occb kn tg #|md.(ind_bodies)| t ->
   (forall ind k, mvp_occurrence rest kn tg g q t = Some (ind, k) -> In k (mvp_keys rest kn tg md)) ->
   #|Bs| = np -> pars_fit gt mt w Bs -> (forall i, γ (q + i) ≡ penv gt w mt Bs i) ->
   interp gs w γ t ≡
@@ -384,7 +404,7 @@ Qed.
 (** The constructor telescopes agree field by field. *)
 Theorem tset_fields_transfer g q L res Bs γ :
   (forall i d, nth_error L i = Some d ->
-     decl_body d = None /\ (forall ind k, mvp_occurrence rest kn tg g (q + i) (decl_type d) = Some (ind, k) -> noccur_between 0 (q + i) (decl_type d)) /\ src_occb kn tg #|md.(ind_bodies)| (decl_type d) /\
+     decl_body d = None /\ (forall ind k, mvp_occurrence rest kn tg g (q + i) (decl_type d) = Some (ind, k) -> mvp_key_free rest (q + i) (decl_type d)) /\ src_occb kn tg #|md.(ind_bodies)| (decl_type d) /\
      (forall ind k, mvp_occurrence rest kn tg g (q + i) (decl_type d) = Some (ind, k) ->
         In k (mvp_keys rest kn tg md))) ->
   #|Bs| = np -> pars_fit gt mt w Bs -> (forall i, γ (q + i) ≡ penv gt w mt Bs i) ->
@@ -393,7 +413,7 @@ Theorem tset_fields_transfer g q L res Bs γ :
     (mvp_fields (mvp_original_field rest kn tg md g) q L res)) γ.
 Proof.
   induction L as [|d L IH] in q, γ |- *; intros hf hl fit hγ; [reflexivity|].
-  assert (hd : decl_body d = None /\ (forall ind k, mvp_occurrence rest kn tg g q (decl_type d) = Some (ind, k) -> noccur_between 0 q (decl_type d)) /\ src_occb kn tg #|md.(ind_bodies)| (decl_type d) /\
+  assert (hd : decl_body d = None /\ (forall ind k, mvp_occurrence rest kn tg g q (decl_type d) = Some (ind, k) -> mvp_key_free rest q (decl_type d)) /\ src_occb kn tg #|md.(ind_bodies)| (decl_type d) /\
      (forall ind k, mvp_occurrence rest kn tg g q (decl_type d) = Some (ind, k) -> In k (mvp_keys rest kn tg md))).
   { have h := hf 0 d eq_refl. now rw Nat.add_0_r in h. }
   destruct hd as (hb & hno & htg & hkeys).
@@ -407,7 +427,7 @@ Qed.
 
 Theorem tsat_fields_transfer g q L res Bs γ bs :
   (forall i d, nth_error L i = Some d ->
-     decl_body d = None /\ (forall ind k, mvp_occurrence rest kn tg g (q + i) (decl_type d) = Some (ind, k) -> noccur_between 0 (q + i) (decl_type d)) /\ src_occb kn tg #|md.(ind_bodies)| (decl_type d) /\
+     decl_body d = None /\ (forall ind k, mvp_occurrence rest kn tg g (q + i) (decl_type d) = Some (ind, k) -> mvp_key_free rest (q + i) (decl_type d)) /\ src_occb kn tg #|md.(ind_bodies)| (decl_type d) /\
      (forall ind k, mvp_occurrence rest kn tg g (q + i) (decl_type d) = Some (ind, k) ->
         In k (mvp_keys rest kn tg md))) ->
   #|Bs| = np -> pars_fit gt mt w Bs -> (forall i, γ (q + i) ≡ penv gt w mt Bs i) ->
@@ -416,12 +436,12 @@ Theorem tsat_fields_transfer g q L res Bs γ bs :
     (mvp_fields (mvp_original_field rest kn tg md g) q L res)) γ bs.
 Proof.
   induction L as [|d L IH] in q, γ, bs |- *; intros hf hl fit hγ; [split; intros h; exact h|].
-  assert (hd : decl_body d = None /\ (forall ind k, mvp_occurrence rest kn tg g q (decl_type d) = Some (ind, k) -> noccur_between 0 q (decl_type d)) /\ src_occb kn tg #|md.(ind_bodies)| (decl_type d) /\
+  assert (hd : decl_body d = None /\ (forall ind k, mvp_occurrence rest kn tg g q (decl_type d) = Some (ind, k) -> mvp_key_free rest q (decl_type d)) /\ src_occb kn tg #|md.(ind_bodies)| (decl_type d) /\
      (forall ind k, mvp_occurrence rest kn tg g q (decl_type d) = Some (ind, k) -> In k (mvp_keys rest kn tg md))).
   { have h := hf 0 d eq_refl. now rw Nat.add_0_r in h. }
   destruct hd as (hb & hno & htg & hkeys).
   assert (hf' : forall i d', nth_error L i = Some d' ->
-     decl_body d' = None /\ (forall ind k, mvp_occurrence rest kn tg g (S q + i) (decl_type d') = Some (ind, k) -> noccur_between 0 (S q + i) (decl_type d')) /\ src_occb kn tg #|md.(ind_bodies)| (decl_type d') /\
+     decl_body d' = None /\ (forall ind k, mvp_occurrence rest kn tg g (S q + i) (decl_type d') = Some (ind, k) -> mvp_key_free rest (S q + i) (decl_type d')) /\ src_occb kn tg #|md.(ind_bodies)| (decl_type d') /\
      (forall ind k, mvp_occurrence rest kn tg g (S q + i) (decl_type d') = Some (ind, k) ->
         In k (mvp_keys rest kn tg md))).
   { intros i d' hi. have h := hf (S i) d' hi. now rw -plus_n_Sm in h. }
@@ -436,7 +456,7 @@ Qed.
 
 Theorem tsmall_fields_transfer g n q L res Bs γ :
   (forall i d, nth_error L i = Some d ->
-     decl_body d = None /\ (forall ind k, mvp_occurrence rest kn tg g (q + i) (decl_type d) = Some (ind, k) -> noccur_between 0 (q + i) (decl_type d)) /\ src_occb kn tg #|md.(ind_bodies)| (decl_type d) /\
+     decl_body d = None /\ (forall ind k, mvp_occurrence rest kn tg g (q + i) (decl_type d) = Some (ind, k) -> mvp_key_free rest (q + i) (decl_type d)) /\ src_occb kn tg #|md.(ind_bodies)| (decl_type d) /\
      (forall ind k, mvp_occurrence rest kn tg g (q + i) (decl_type d) = Some (ind, k) ->
         In k (mvp_keys rest kn tg md))) ->
   #|Bs| = np -> pars_fit gt mt w Bs -> (forall i, γ (q + i) ≡ penv gt w mt Bs i) ->
@@ -445,12 +465,12 @@ Theorem tsmall_fields_transfer g n q L res Bs γ :
     (mvp_fields (mvp_original_field rest kn tg md g) q L res)) γ.
 Proof.
   induction L as [|d L IH] in q, γ |- *; intros hf hl fit hγ; [split; intros h; exact h|].
-  assert (hd : decl_body d = None /\ (forall ind k, mvp_occurrence rest kn tg g q (decl_type d) = Some (ind, k) -> noccur_between 0 q (decl_type d)) /\ src_occb kn tg #|md.(ind_bodies)| (decl_type d) /\
+  assert (hd : decl_body d = None /\ (forall ind k, mvp_occurrence rest kn tg g q (decl_type d) = Some (ind, k) -> mvp_key_free rest q (decl_type d)) /\ src_occb kn tg #|md.(ind_bodies)| (decl_type d) /\
      (forall ind k, mvp_occurrence rest kn tg g q (decl_type d) = Some (ind, k) -> In k (mvp_keys rest kn tg md))).
   { have h := hf 0 d eq_refl. now rw Nat.add_0_r in h. }
   destruct hd as (hb & hno & htg & hkeys).
   assert (hf' : forall i d', nth_error L i = Some d' ->
-     decl_body d' = None /\ (forall ind k, mvp_occurrence rest kn tg g (S q + i) (decl_type d') = Some (ind, k) -> noccur_between 0 (S q + i) (decl_type d')) /\ src_occb kn tg #|md.(ind_bodies)| (decl_type d') /\
+     decl_body d' = None /\ (forall ind k, mvp_occurrence rest kn tg g (S q + i) (decl_type d') = Some (ind, k) -> mvp_key_free rest (S q + i) (decl_type d')) /\ src_occb kn tg #|md.(ind_bodies)| (decl_type d') /\
      (forall ind k, mvp_occurrence rest kn tg g (S q + i) (decl_type d') = Some (ind, k) ->
         In k (mvp_keys rest kn tg md))).
   { intros i d' hi. have h := hf (S i) d' hi. now rw -plus_n_Sm in h. }
@@ -468,7 +488,7 @@ Qed.
 Lemma source_field_facts b c : mvp_deps_okb rest kn tg md -> mvp_fields_okb rest kn tg md -> mvp_bounded_okb kn md ->
   In b md.(ind_bodies) -> In c b.(ind_ctors) ->
   forall i d, nth_error (List.rev c.(cstr_args)) i = Some d ->
-    decl_body d = None /\ (forall ind k, mvp_occurrence rest kn tg (mvp_first_occ rest kn (List.rev c.(cstr_args))) (0 + i) (decl_type d) = Some (ind, k) -> noccur_between 0 (0 + i) (decl_type d)) /\ src_occb kn tg #|md.(ind_bodies)| (decl_type d) /\
+    decl_body d = None /\ (forall ind k, mvp_occurrence rest kn tg (mvp_first_occ rest kn (List.rev c.(cstr_args))) (0 + i) (decl_type d) = Some (ind, k) -> mvp_key_free rest (0 + i) (decl_type d)) /\ src_occb kn tg #|md.(ind_bodies)| (decl_type d) /\
     (forall ind k, mvp_occurrence rest kn tg (mvp_first_occ rest kn (List.rev c.(cstr_args))) (0 + i) (decl_type d) =
        Some (ind, k) -> In k (mvp_keys rest kn tg md)).
 Proof.
@@ -477,7 +497,10 @@ Proof.
   have hbody : decl_body d = None.
   { move: (proj1 (forallb_forall _ _) (mvp_depsb_assumptions _ _ _ _ _ _ _ hdeps) d (nth_error_In _ _ hi)).
     rewrite /is_assumption. by case: decl_body. }
-  have hno := fun ind k => mvp_depsb_occurrence _ _ _ _ _ _ _ hdeps i d (ind, k) hi.
+  have hno : forall ind k, mvp_occurrence rest kn tg (mvp_first_occ rest kn (List.rev c.(cstr_args))) (0 + i) (decl_type d) =
+      Some (ind, k) -> mvp_key_free rest (0 + i) (decl_type d).
+  { intros ind k ho. destruct (mvp_depsb_occurrence _ _ _ _ _ _ _ hdeps i d (ind, k) hi ho) as (ind' & u' & args' & e & h).
+    by rewrite e. }
   move: fok => /forallb_forall /(_ _ hb) /forallb_forall /(_ _ hc) /forallb_forall hf.
   have hd : In d c.(cstr_args) by apply (proj2 (in_rev _ _)), (nth_error_In _ _ hi).
   move: (hf _ hd) => /andP [htg _].

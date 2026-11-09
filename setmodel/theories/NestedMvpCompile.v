@@ -22,7 +22,7 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICReflect PCUICInductiveRenaming.
-From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMutualSyntax NestedMutualDeclarations.
+From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMvpIContainer NestedMutualSyntax NestedMutualDeclarations.
 From Stdlib Require Import ssreflect ssrbool.
 
 (** The canonical parameter references at depth [depth] (as
@@ -88,26 +88,40 @@ Proof.
     rewrite e eqb_refl in h. discriminate.
 Qed.
 
-(** Classification of a container field (mirrors [classify_field]). *)
-Inductive mvp_field_kind := mk_rec (b : nat) | mk_pi (na : aname) (s1 s2 : sort) (X : term) (b : nat) | mk_fixed.
+(** Classification of a container field (mirrors [classify_field]; G5:
+    mirrors [classify_ifield] of [ModelNestedIndexedRealization.v]).  A
+    recursive reference [tInd (C,b) uv (params ++ idx)] carries its index
+    arguments [idx]; it must have exactly [n + nth b ics 0] arguments, where
+    [ics] lists the number of indices of every container body
+    ([mvp_icounts]).  For an index-free container ([nth b ics 0 = 0]) this is
+    the former classification, with [idx = []]. *)
+Inductive mvp_field_kind :=
+| mk_rec (b : nat) (idx : list term)
+| mk_pi (na : aname) (s1 s2 : sort) (X : term) (b : nat) (idx : list term)
+| mk_fixed.
 
-Definition mvp_uniform_rec (C : kername) (uv : Instance.t) (n depth : nat) (t : term) : option nat :=
+Definition mvp_icounts (cmd : mutual_inductive_body) : list nat := map (fun b => #|b.(ind_indices)|) cmd.(ind_bodies).
+
+Definition mvp_uniform_rec (C : kername) (uv : Instance.t) (n : nat) (ics : list nat) (depth : nat) (t : term)
+  : option (nat * list term) :=
   match t with
   | tInd ind ui args =>
-    if (ind.(inductive_mind) == C) && (ui == uv) && (args == mvp_params_at n depth)
-    then Some ind.(inductive_ind) else None
+    if (ind.(inductive_mind) == C) && (ui == uv) && (firstn n args == mvp_params_at n depth) &&
+       (#|args| == n + nth ind.(inductive_ind) ics 0)
+    then Some (ind.(inductive_ind), skipn n args) else None
   | _ => None
   end.
 
-Definition mvp_classify (C : kername) (uv : Instance.t) (n depth : nat) (t : term) : mvp_field_kind :=
-  match mvp_uniform_rec C uv n depth t with
-  | Some b => mk_rec b
+Definition mvp_classify (C : kername) (uv : Instance.t) (n : nat) (ics : list nat) (depth : nat) (t : term)
+  : mvp_field_kind :=
+  match mvp_uniform_rec C uv n ics depth t with
+  | Some (b, idx) => mk_rec b idx
   | None =>
     match t with
     | tProd na s1 s2 X B =>
       if Sort.is_propositional s2 then mk_fixed else
-      match mvp_uniform_rec C uv n (S depth) B with
-      | Some b => mk_pi na s1 s2 X b
+      match mvp_uniform_rec C uv n ics (S depth) B with
+      | Some (b, idx) => mk_pi na s1 s2 X b idx
       | None => mk_fixed
       end
     | _ => mk_fixed
@@ -132,7 +146,7 @@ Definition mvp_key : Type := kername * Instance.t * list term.
 (** A genuine nested occurrence: a nested occurrence whose arguments
     mention the block (at least one direct argument).  A field whose type
     does not mention the block is a plain (fixed) field. *)
-Definition mvp_genuine (t : term) : bool := nested_occ Σ kn t && negb (no_ind_occ kn t).
+Definition mvp_genuine (t : term) : bool := mvp_iocc Σ kn t && negb (no_ind_occ kn t).
 
 (** The position of the first genuine occurrence among the fields [T]
     (outermost first), [#|T|] if there is none. *)
@@ -140,6 +154,15 @@ Fixpoint mvp_first_occ (T : context) : nat :=
   match T with
   | [] => 0
   | d :: T => if mvp_genuine d.(decl_type) then 0 else S (mvp_first_occ T)
+  end.
+
+(** G5: the number of (uniform) parameters of the container of an
+    occurrence; only these arguments form the key, the remaining ones are the
+    occurrence's indices. *)
+Definition mvp_ind_npars (ind : inductive) (args : list term) : nat :=
+  match lookup_global Σ ind.(inductive_mind) with
+  | Some (InductiveDecl c) => c.(ind_npars)
+  | _ => #|args|
   end.
 
 (** The field at position [q] of a constructor whose first genuine
@@ -150,13 +173,22 @@ Fixpoint mvp_first_occ (T : context) : nat :=
     field would have to be typed in the context of the compiled fields,
     which needs typing strengthening (see [mvp_occ_orderb]). *)
 Definition mvp_occurrence (g q : nat) (t : term) : option (inductive * mvp_key) :=
-  if nested_occ Σ kn t && (g <=? q) then
+  if mvp_iocc Σ kn t && (g <=? q) then
     match t with
     | tInd ind u args =>
-      Some (ind, (ind.(inductive_mind), u, map (fun a => nested_map_names mvp_rename (mvp_lower q a)) args))
+      Some (ind, (ind.(inductive_mind), u,
+        map (fun a => nested_map_names mvp_rename (mvp_lower q a)) (firstn (mvp_ind_npars ind args) args)))
     | _ => None
     end
   else None.
+
+(** G5: the index arguments of an occurrence (renamed, at the field's own
+    depth); empty for an index-free container. *)
+Definition mvp_occ_indices (t : term) : list term :=
+  match t with
+  | tInd ind u args => map (nested_map_names mvp_rename) (skipn (mvp_ind_npars ind args) args)
+  | _ => []
+  end.
 
 Fixpoint mvp_field_keys (g q : nat) (T : context) : list mvp_key :=
   match T with
@@ -200,7 +232,7 @@ Definition mvp_base (k : mvp_key) : nat := mvp_base_in mvp_keys k.
 Definition mvp_original_field (g q : nat) (t : term) : nested_field_view :=
   match mvp_occurrence g q t with
   | Some (ind, k) =>
-    nfv_container ind (k.1.2) k.2 (mvp_params_at mvp_npars q) [] (mvp_base k + ind.(inductive_ind))
+    nfv_container ind (k.1.2) k.2 (mvp_params_at mvp_npars q) (mvp_occ_indices t) (mvp_base k + ind.(inductive_ind))
   | None => mvp_view_of_term target mvp_instance (nested_map_names mvp_rename t)
   end.
 
@@ -208,12 +240,13 @@ Definition mvp_copy_field (C : kername) (cmd : mutual_inductive_body) (k : mvp_k
   : nested_field_view :=
   let n := cmd.(ind_npars) in
   let uv := abstract_instance cmd.(ind_universes) in
-  let ref b d := nfv_container (mkInd C b) k.1.2 k.2 (mvp_params_at mvp_npars d) [] (mvp_base k + b) in
-  match mvp_classify C uv n q tc with
-  | mk_rec b => ref b q
-  | mk_pi na s1 s2 X b =>
+  let ref b d idx := nfv_container (mkInd C b) k.1.2 k.2 (mvp_params_at mvp_npars d)
+    (map (fun t => subst (List.rev k.2) d (subst_instance k.1.2 t)) idx) (mvp_base k + b) in
+  match mvp_classify C uv n (mvp_icounts cmd) q tc with
+  | mk_rec b idx => ref b q idx
+  | mk_pi na s1 s2 X b idx =>
     nfv_product na (subst_instance k.1.2 s1) (subst_instance k.1.2 s2)
-      (subst (List.rev k.2) q (subst_instance k.1.2 X)) (ref b (S q))
+      (subst (List.rev k.2) q (subst_instance k.1.2 X)) (ref b (S q) idx)
   | mk_fixed => mvp_view_of_term target mvp_instance (subst (List.rev k.2) q (subst_instance k.1.2 tc))
   end.
 
@@ -256,12 +289,27 @@ Definition mvp_original_body (b : one_inductive_body) : nested_body_view :=
      nbv_elimination := mvp_elimination b; nbv_relevance := b.(ind_relevance);
      nbv_constructors := map mvp_original_constructor b.(ind_ctors) |}.
 
+(** G5: the copy of a constructor of an indexed container has the container
+    result indices under the key substitution (at the instance of the key). *)
+Definition mvp_copy_cindices (k : mvp_key) (c : constructor_body) (q : nat) : list term :=
+  map (fun t => subst (List.rev k.2) q (subst_instance k.1.2 t)) c.(cstr_indices).
+
 Definition mvp_copy_constructor C cmd k (c : constructor_body) : ident * nested_constructor_view :=
   (c.(cstr_name), mvp_fields (mvp_copy_field C cmd k) 0 (List.rev (mvp_inst_sorts k.1.2 c.(cstr_args)))
-     (mvp_params_at mvp_npars)).
+     (fun q => mvp_params_at mvp_npars q ++ mvp_copy_cindices k c q)).
+
+(** G5: the copy of an indexed container body has the container indices
+    under the key substitution; the [i]-th index (outermost first) lies
+    below [i] earlier indices. *)
+Definition mvp_copy_index_binder (k : mvp_key) (i : nat) (d : context_decl) : nested_binder :=
+  {| nb_name := d.(decl_name); nb_sort := subst_instance k.1.2 d.(decl_sort);
+     nb_type := subst (List.rev k.2) i (subst_instance k.1.2 d.(decl_type)) |}.
+Definition mvp_copy_indices (k : mvp_key) (b : one_inductive_body) : list nested_binder :=
+  mapi (mvp_copy_index_binder k) (List.rev b.(ind_indices)).
 
 Definition mvp_copy_body C cmd k (b : one_inductive_body) : nested_body_view :=
-  {| nbv_name := b.(ind_name); nbv_captures := []; nbv_indices := []; nbv_sort := subst_instance k.1.2 b.(ind_sort);
+  {| nbv_name := b.(ind_name); nbv_captures := []; nbv_indices := mvp_copy_indices k b;
+     nbv_sort := subst_instance k.1.2 b.(ind_sort);
      nbv_elimination := mvp_elimination b; nbv_relevance := b.(ind_relevance);
      nbv_constructors := map (mvp_copy_constructor C cmd k) b.(ind_ctors) |}.
 
@@ -281,3 +329,144 @@ Definition mvp_compile : mutual_inductive_body :=
   nested_declaration_block target md.(ind_universes) mvp_params mvp_originals mvp_copies.
 
 End Compile.
+
+(** ** G5: index-free containers compile as before *)
+
+Lemma mvp_ind_npars_occ Σ kn ind u args : nested_occ Σ kn (tInd ind u args) -> mvp_ind_npars Σ ind args = #|args|.
+Proof.
+  rewrite /mvp_ind_npars /nested_occ. move/andP => [_].
+  destruct lookup_global as [[|c]|]; try reflexivity; try discriminate.
+  destruct nth_error; [|discriminate]. move/andP => [hc _].
+  move: hc. rewrite /nested_container. move/andP => [/andP [/andP [/andP [/Nat.eqb_eq -> _] _] _] _].
+  reflexivity.
+Qed.
+
+Lemma mvp_occ_indices_occ Σ kn target t : nested_occ Σ kn t -> mvp_occ_indices Σ kn target t = [].
+Proof.
+  destruct t; try reflexivity. intros h. rewrite /mvp_occ_indices (mvp_ind_npars_occ _ _ _ _ _ h).
+  now rewrite skipn_all.
+Qed.
+
+Lemma mvp_firstn_occ Σ kn ind u args : nested_occ Σ kn (tInd ind u args) ->
+  firstn (mvp_ind_npars Σ ind args) args = args.
+Proof. intros h. rewrite (mvp_ind_npars_occ _ _ _ _ _ h). apply firstn_all. Qed.
+
+Lemma mvp_uniform_rec_spec C uv n ics d t b idx : mvp_uniform_rec C uv n ics d t = Some (b, idx) ->
+  t = tInd (mkInd C b) uv (mvp_params_at n d ++ idx) /\ #|idx| = nth b ics 0.
+Proof.
+  destruct t; try discriminate. cbn.
+  destruct (eqb_spec (inductive_mind ind) C) as [e1|]; cbn; [|discriminate].
+  destruct (eqb_spec ui uv) as [->|]; cbn; [|discriminate].
+  destruct (eqb_spec (firstn n args) (mvp_params_at n d)) as [e3|]; cbn; [|discriminate].
+  destruct (eqb_spec #|args| (n + nth (inductive_ind ind) ics 0)) as [e4|]; cbn; [|discriminate].
+  intros [= <- <-]. destruct ind; cbn in *; subst. rewrite -e3 firstn_skipn. split; [reflexivity|].
+  rewrite length_skipn e4. have := f_equal (@length _) e3. rewrite length_firstn.
+  unfold mvp_params_at. rewrite length_map length_seq. lia.
+Qed.
+
+Lemma mvp_uniform_rec_canonical C uv n ics d j : nth j ics 0 = 0 ->
+  mvp_uniform_rec C uv n ics d (tInd (mkInd C j) uv (mvp_params_at n d)) = Some (j, []).
+Proof.
+  intros h. cbn. rewrite !eqb_refl h. cbn.
+  have hl : #|mvp_params_at n d| = n by rewrite /mvp_params_at length_map length_seq.
+  rewrite firstn_all2; [lia|]. rewrite eqb_refl hl Nat.add_0_r eqb_refl skipn_all2; [lia|]. reflexivity.
+Qed.
+
+Definition mvp_index_free (cmd : mutual_inductive_body) : Prop := forall b, nth b (mvp_icounts cmd) 0 = 0.
+
+Lemma mvp_index_free_of cmd : forallb (fun b => is_nil b.(ind_indices)) cmd.(ind_bodies) -> mvp_index_free cmd.
+Proof.
+  rewrite /mvp_index_free /mvp_icounts. intros h b.
+  destruct (nth_in_or_default b (map (fun b => #|ind_indices b|) (ind_bodies cmd)) 0) as [hin|e]; [|now rewrite e].
+  apply in_map_iff in hin as [x [<- hx]]. move/forallb_forall: h => /(_ x hx). by destruct (ind_indices x).
+Qed.
+
+Lemma mvp_classify_rec C uv n ics d t b idx : mvp_classify C uv n ics d t = mk_rec b idx ->
+  t = tInd (mkInd C b) uv (mvp_params_at n d ++ idx) /\ #|idx| = nth b ics 0.
+Proof.
+  unfold mvp_classify. destruct (mvp_uniform_rec C uv n ics d t) as [[b' idx']|] eqn:e.
+  - intros [= <- <-]. now apply mvp_uniform_rec_spec.
+  - destruct t; try discriminate. destruct Sort.is_propositional; [discriminate|].
+    destruct (mvp_uniform_rec C uv n ics (S d) t2) as [[]|]; discriminate.
+Qed.
+
+Lemma mvp_classify_pi C uv n ics d t na s1 s2 X b idx : mvp_classify C uv n ics d t = mk_pi na s1 s2 X b idx ->
+  t = tProd na s1 s2 X (tInd (mkInd C b) uv (mvp_params_at n (S d) ++ idx)) /\ Sort.is_propositional s2 = false /\
+  #|idx| = nth b ics 0.
+Proof.
+  unfold mvp_classify. destruct (mvp_uniform_rec C uv n ics d t) as [[]|]; [discriminate|].
+  destruct t; try discriminate. destruct Sort.is_propositional eqn:p; [discriminate|].
+  destruct (mvp_uniform_rec C uv n ics (S d) t2) as [[b' idx']|] eqn:e; [|discriminate].
+  intros [= <- <- <- <- <- <-]. destruct (mvp_uniform_rec_spec _ _ _ _ _ _ _ _ e) as [-> h].
+  now split.
+Qed.
+
+Lemma mvp_classify_rec_free C uv n ics d t b idx : (forall b, nth b ics 0 = 0) -> mvp_classify C uv n ics d t = mk_rec b idx ->
+  t = tInd (mkInd C b) uv (mvp_params_at n d) /\ idx = [].
+Proof.
+  intros hf h. destruct (mvp_classify_rec _ _ _ _ _ _ _ _ h) as [-> hl]. rewrite hf in hl.
+  destruct idx; [|discriminate]. now rewrite app_nil_r.
+Qed.
+
+Lemma mvp_classify_pi_free C uv n ics d t na s1 s2 X b idx : (forall b, nth b ics 0 = 0) ->
+  mvp_classify C uv n ics d t = mk_pi na s1 s2 X b idx ->
+  t = tProd na s1 s2 X (tInd (mkInd C b) uv (mvp_params_at n (S d))) /\ Sort.is_propositional s2 = false /\ idx = [].
+Proof.
+  intros hf h. destruct (mvp_classify_pi _ _ _ _ _ _ _ _ _ _ _ _ h) as [-> [hp hl]]. rewrite hf in hl.
+  destruct idx; [|discriminate]. now rewrite app_nil_r.
+Qed.
+
+Lemma mvp_copy_indices_nil k b : b.(ind_indices) = [] -> mvp_copy_indices k b = [].
+Proof. intros h. now rewrite /mvp_copy_indices h. Qed.
+
+Lemma mvp_copy_cindices_nil k c q : c.(cstr_indices) = [] -> mvp_copy_cindices k c q = [].
+Proof. intros h. now rewrite /mvp_copy_cindices h. Qed.
+
+Lemma nested_container_body_indices cmd n b : nested_container cmd n -> In b cmd.(ind_bodies) ->
+  b.(ind_indices) = [] /\ forall c, In c b.(ind_ctors) -> c.(cstr_indices) = [].
+Proof.
+  move/andP => [_ /forallb_forall h] hb. move: (h b hb) => /andP [/andP [hi _] /forallb_forall hc].
+  split; [by destruct (ind_indices b)|]. intros c hc'. move: (hc c hc') => /andP [hci _].
+  by destruct (cstr_indices c).
+Qed.
+
+Lemma nested_container_index_free cmd n : nested_container cmd n -> mvp_index_free cmd.
+Proof.
+  intros h. apply mvp_index_free_of. apply/forallb_forall => b hb.
+  by rewrite (proj1 (nested_container_body_indices _ _ _ h hb)).
+Qed.
+
+(** G5: an indexed occurrence splits at the container's parameter count. *)
+Lemma mvp_iocc_split Σ kn ind u args : mvp_iocc Σ kn (tInd ind u args) ->
+  exists cdecl idecl, lookup_global Σ ind.(inductive_mind) = Some (InductiveDecl cdecl) /\
+    nth_error cdecl.(ind_bodies) ind.(inductive_ind) = Some idecl /\ mvp_icontainer cdecl /\
+    mvp_ind_npars Σ ind args = cdecl.(ind_npars) /\ #|args| = cdecl.(ind_npars) + #|idecl.(ind_indices)| /\
+    forallb (nested_arg kn) (firstn cdecl.(ind_npars) args) /\ forallb (no_ind_occ kn) (skipn cdecl.(ind_npars) args) /\
+    inductive_mind ind <> kn.
+Proof.
+  intros h. destruct (proj1 (mvp_iocc_spec _ _ _) h) as (ind' & u' & args' & cdecl & idecl & e & hk & hl & hb & hc & hn & ha & hi).
+  injection e as <- <- <-. exists cdecl, idecl. rewrite /mvp_ind_npars hl.
+  repeat split; try assumption. exact (proj2 (mvp_icontainer_spec _) hc).
+Qed.
+
+Lemma mvp_iocc_split_at Σ kn ind u args cdecl idecl : mvp_iocc Σ kn (tInd ind u args) ->
+  lookup_global Σ ind.(inductive_mind) = Some (InductiveDecl cdecl) ->
+  nth_error cdecl.(ind_bodies) ind.(inductive_ind) = Some idecl ->
+  mvp_icontainer cdecl /\
+    mvp_ind_npars Σ ind args = cdecl.(ind_npars) /\ #|args| = cdecl.(ind_npars) + #|idecl.(ind_indices)| /\
+    forallb (nested_arg kn) (firstn cdecl.(ind_npars) args) /\ forallb (no_ind_occ kn) (skipn cdecl.(ind_npars) args) /\
+    inductive_mind ind <> kn.
+Proof.
+  intros h hl hb. destruct (mvp_iocc_split _ _ _ _ _ h) as (c & i & hl' & hb' & r).
+  rewrite hl in hl'. injection hl' as <-. rewrite hb in hb'. injection hb' as <-. exact r.
+Qed.
+
+Lemma mvp_iocc_lookup Σ kn ind u args : mvp_iocc Σ kn (tInd ind u args) ->
+  match lookup_global Σ ind.(inductive_mind) with
+  | Some (InductiveDecl cdecl) => nth_error cdecl.(ind_bodies) ind.(inductive_ind) <> None
+  | _ => False
+  end.
+Proof.
+  intros h. destruct (mvp_iocc_split _ _ _ _ _ h) as (c & i & hl & hb & _). rewrite hl hb. discriminate.
+Qed.
+
