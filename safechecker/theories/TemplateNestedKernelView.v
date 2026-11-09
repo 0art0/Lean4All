@@ -1,5 +1,6 @@
 (* Distributed under the terms of the MIT license. *)
-(** Successful nested checks have the same syntactic view as ordinary checks.
+(** Successful nested checks are related to their input as ordinary checks
+    are ([kernel_env_rel], note 74).
     Only the acceptance predicate for positivity changes. No termination
     hypothesis is needed to invert an accepted partial execution. *)
 From MetaRocq.Utils Require Import utils.
@@ -55,48 +56,53 @@ Qed.
 
 Lemma nested_kernel_global_declaration_inv sprop guard iguard positivity univs retro decls kn raw d :
   direct_global_declaration sprop guard (nested_inductive sprop iguard positivity) univs retro decls kn raw ↦ Some d ->
-  d = kernel_decl_view univs retro decls kn raw /\ kernel_decl_ok raw.
+  kernel_decl_rel univs retro decls kn raw d /\ kernel_decl_ok raw.
 Proof.
   unfold direct_global_declaration. try rw direct_declaration_universes_prepare. fold (on_udecl_dec univs). intros h.
   destruct (direct_freshb _ _); [|kernel_none].
   destruct (on_udecl_dec _ _); [|kernel_none].
   destruct raw as [c|m].
-  - cbn [kernel_decl_view]. destruct (direct_registered_tags retro kn).
-    + apply kernel_direct_bind_inv in h as [? [_ h]].
-      apply kernel_ret_inv in h. injection h as <-. split; [reflexivity|exact I].
+  - unfold kernel_decl_rel. cbn [kernel_decl_view]. destruct (direct_registered_tags retro kn) eqn:tags.
+    + apply kernel_direct_bind_inv in h as [c' [hc h]].
+      apply kernel_ret_inv in h. injection h as <-. split; [|exact I].
+      apply kernel_constant_check_inv in hc as [->|[b [B [plan [quot [body [hplan ->]]]]]]].
+      * left. reflexivity.
+      * right. eexists c, _. split; [reflexivity|]. split; [reflexivity|]. split; [|reflexivity].
+        exists b, B, plan. split; [exact quot|split; [exact body|split; [exact hplan|reflexivity]]].
     + destruct forallb; [|kernel_none].
-      apply kernel_ret_inv in h. injection h as <-. split; [reflexivity|exact I].
+      apply kernel_ret_inv in h. injection h as <-. split; [left; reflexivity|exact I].
   - apply kernel_direct_bind_inv in h as [checked [hchecked h]].
     apply kernel_ret_inv in h. injection h as <-.
-    apply nested_kernel_inductive_inv in hchecked as [-> hok]. split; [reflexivity|exact hok].
+    apply nested_kernel_inductive_inv in hchecked as [-> hok]. split; [left; reflexivity|exact hok].
 Qed.
 
 Lemma nested_kernel_global_declarations_inv sprop guard iguard positivity univs retro raws ds :
   direct_global_declarations sprop guard (nested_inductive sprop iguard positivity) univs retro raws ↦ Some ds ->
-  ds = kernel_decls_view univs retro raws /\ Forall (fun kd => kernel_decl_ok kd.2) raws.
+  kernel_decls_rel univs retro raws ds /\ Forall (fun kd => kernel_decl_ok kd.2) raws.
 Proof.
-  induction raws as [|[kn raw] rest ih] in ds |- *; cbn [direct_global_declarations kernel_decls_view].
-  - intros h. apply kernel_ret_inv in h. injection h as <-. split; [reflexivity|constructor].
+  induction raws as [|[kn raw] rest ih] in ds |- *; cbn [direct_global_declarations].
+  - intros h. apply kernel_ret_inv in h. injection h as <-. split; constructor.
   - intros h. apply kernel_direct_bind_inv in h as [decls [hdecls h]].
-    apply ih in hdecls as [-> hok].
+    apply ih in hdecls as [hrel hok].
     apply kernel_direct_bind_inv in h as [d [hd h]].
     apply kernel_ret_inv in h. injection h as <-.
-    apply nested_kernel_global_declaration_inv in hd as [-> hd]. split; [reflexivity|now constructor].
+    apply nested_kernel_global_declaration_inv in hd as [hd hdok]. split; constructor; assumption.
 Qed.
 
 Lemma nested_kernel_environment_inv sprop guard positivity raw Σt :
-  nested_kernel_environment sprop guard positivity raw ↦ Some Σt -> Σt = kernel_env_view raw /\ kernel_env_ok raw.
+  nested_kernel_environment sprop guard positivity raw ↦ Some Σt -> kernel_env_rel raw Σt /\ kernel_env_ok raw.
 Proof.
   unfold nested_kernel_environment, direct_global_environment. intros h.
   destruct (on_global_univs_dec _); [|kernel_none].
   apply kernel_direct_bind_inv in h as [ds [hds h]].
   apply kernel_ret_inv in h. injection h as <-.
-  apply nested_kernel_global_declarations_inv in hds as [-> hok]. split; [reflexivity|exact hok].
+  apply nested_kernel_global_declarations_inv in hds as [hrel hok].
+  split; [split; [reflexivity|split; [reflexivity|exact hrel]]|exact hok].
 Qed.
 
 
 Theorem run_template_nested_kernel_environment_view {tgc : TemplateGuardChecker}
     sprop raw checked :
   run_template_nested_kernel_environment sprop raw ↦ Some checked ->
-  checked = kernel_env_view raw /\ kernel_env_ok raw.
+  kernel_env_rel raw checked /\ kernel_env_ok raw.
 Proof. apply nested_kernel_environment_inv. Qed.

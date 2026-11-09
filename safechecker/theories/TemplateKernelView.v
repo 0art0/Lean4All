@@ -44,13 +44,14 @@
     partial monad ([kernel_direct_bind_inv]). *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
+From MetaRocq.Common Require UniversesDec.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.
 From MetaRocq.Template Require Ast TemplateBasicAst.
 From MetaRocq.SafeChecker Require Import TemplateGuardSpecification TemplateDirectKernelEnvironment
   TemplateDirectInductiveCheck TemplateDirectEnvCheck TemplateDirectDeclarationCheck TemplateDirectCheck
   TemplateDirectCheckCasts TemplateDirectArityCheck TemplateStagedEnvironment TemplateStagedBlockConstructors
   TemplateStagedDirectCheck TemplateDirectBlockConstructors TemplateDirectConstructorCheck
-  TemplateDirectConversionModel TemplateConstructorReadback TemplateConversion TemplateConversionTwoContexts TemplateEnvUniverses.
+  TemplateDirectConversionModel TemplateConstructorReadback TemplateConversion TemplateConversionTwoContexts TemplateEnvUniverses TemplateConversionCumul.
 From Partial Require Import Util Partial.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
@@ -191,7 +192,64 @@ Definition kernel_decl_ok (d : Ast.Env.global_decl) : Prop :=
 Definition kernel_env_ok (raw : Ast.Env.global_env) : Prop :=
   Forall (fun kd => kernel_decl_ok kd.2) raw.(Ast.Env.declarations).
 
-(** ** The checker returns the view *)
+(** ** What the checker returns, relative to the view
+
+    The view is a function of the input, and the checker returns it except
+    at a constant whose body the term directed check rejects: the Cumul
+    fallback (note 69) compares the inferred type of the body with its
+    declared type and returns the body elaborated by the plan of that
+    comparison ([direct_constant_eta]).  The plan comes from a comparison,
+    so no function of the input computes it without checking (note 74):
+    the checked environment is related to its input declaration by
+    declaration, each one either the view of the input declaration or, at
+    an unregistered constant, its elaboration by a plan the comparison
+    accepts.  The older declarations are the checked ones. *)
+
+(** The universe comparison a constant of the declarations [decls] with
+    universes [udecl] is checked with. *)
+Definition kernel_universes univs retro (decls : Ast.Env.global_declarations) udecl :=
+  template_prepared_universes (UniversesDec.prepare_universes (direct_ext_constraints univs udecl)) retro
+    (template_quot_names_of decls).
+
+Definition kernel_constant_eta univs retro (decls : Ast.Env.global_declarations)
+    (c c' : Ast.Env.constant_body) : Prop :=
+  let valid_instance := kernel_instanceb univs c.(Ast.Env.cst_universes) in
+  exists b B plan,
+    c.(Ast.Env.cst_quot) = None /\ c.(Ast.Env.cst_body) = Some b /\
+    template_backend_cumul decls (kernel_universes univs retro decls c.(Ast.Env.cst_universes)) [] B
+      (direct_cast_view decls valid_instance c.(Ast.Env.cst_type)) ↦ Some (Some plan) /\
+    c' = direct_constant_eta_view decls valid_instance c
+      (template_cumul_elaborate plan (direct_cast_view decls valid_instance b)).
+
+Definition kernel_decl_rel univs retro decls kn (raw d : Ast.Env.global_decl) : Prop :=
+  d = kernel_decl_view univs retro decls kn raw \/
+  exists c c', raw = Ast.Env.ConstantDecl c /\ direct_registered_tags retro kn = [] /\
+    kernel_constant_eta univs retro decls c c' /\ d = Ast.Env.ConstantDecl c'.
+
+Inductive kernel_decls_rel univs retro :
+    Ast.Env.global_declarations -> Ast.Env.global_declarations -> Prop :=
+| kernel_decls_rel_nil : kernel_decls_rel univs retro [] []
+| kernel_decls_rel_cons kn raw d raws ds :
+    kernel_decls_rel univs retro raws ds -> kernel_decl_rel univs retro ds kn raw d ->
+    kernel_decls_rel univs retro ((kn, raw) :: raws) ((kn, d) :: ds).
+
+Definition kernel_env_rel (raw Σt : Ast.Env.global_env) : Prop :=
+  Σt.(Ast.Env.universes) = raw.(Ast.Env.universes) /\
+  Σt.(Ast.Env.retroknowledge) = raw.(Ast.Env.retroknowledge) /\
+  kernel_decls_rel raw.(Ast.Env.universes) raw.(Ast.Env.retroknowledge)
+    raw.(Ast.Env.declarations) Σt.(Ast.Env.declarations).
+
+(** The view is related to its input. *)
+Lemma kernel_decls_view_rel univs retro raws :
+  kernel_decls_rel univs retro raws (kernel_decls_view univs retro raws).
+Proof.
+  induction raws as [|[kn raw] rest ih]; cbn [kernel_decls_view]; constructor; [exact ih|now left].
+Qed.
+
+Lemma kernel_env_view_rel raw : kernel_env_rel raw (kernel_env_view raw).
+Proof. split; [reflexivity|split; [reflexivity|apply kernel_decls_view_rel]]. Qed.
+
+(** ** The checker returns a related declaration *)
 
 (** The constructors of a checked block. *)
 Section Constructors.
@@ -351,54 +409,87 @@ Proof.
   apply (kernel_inductive_bodies_inv _ _ _ _ _ _ _ _ _ _ _ _) in hbodies as ->. split; [reflexivity|exact hok].
 Qed.
 
+(** The checked constant is its view or, by the Cumul fallback, the body
+    elaborated by the plan of an accepted comparison. *)
+Lemma kernel_constant_check_inv decls universes `{backend : template_split_backend decls universes}
+    valid_sort valid_instance guard retro kn raw c :
+  direct_constant_check decls universes valid_sort valid_instance guard retro kn raw ↦ Some c ->
+  c = direct_constant_view decls valid_instance raw \/
+  exists b B plan, raw.(Ast.Env.cst_quot) = None /\ raw.(Ast.Env.cst_body) = Some b /\
+    template_backend_cumul decls universes [] B (direct_cast_view decls valid_instance raw.(Ast.Env.cst_type))
+      ↦ Some (Some plan) /\
+    c = direct_constant_eta_view decls valid_instance raw
+      (template_cumul_elaborate plan (direct_cast_view decls valid_instance b)).
+Proof.
+  unfold direct_constant_check. intros h. apply kernel_bind_inv in h as [[s|] [_ h]].
+  { apply kernel_ret_inv in h. injection h as <-. now left. }
+  apply kernel_direct_bind_inv in h as [b' [hb h]].
+  apply kernel_ret_inv in h. injection h as <-. right.
+  unfold direct_constant_eta in hb.
+  destruct (Ast.Env.cst_quot raw) eqn:quot; [kernel_none|].
+  destruct (Ast.Env.cst_body raw) as [b|] eqn:body; [|kernel_none].
+  apply kernel_direct_bind_inv in hb as [s [_ hb]].
+  destruct eqb; [|kernel_none].
+  apply kernel_direct_bind_inv in hb as [B [_ hb]].
+  apply kernel_direct_bind_inv in hb as [[plan|] [hplan hb]]; [|kernel_none].
+  apply kernel_ret_inv in hb. injection hb as <-.
+  exists b, B, plan. split; [reflexivity|split; [reflexivity|split; [exact hplan|reflexivity]]].
+Qed.
+
 Lemma kernel_global_declaration_inv sprop guard iguard univs retro decls kn raw d :
   direct_global_declaration sprop guard (direct_inductive sprop iguard) univs retro decls kn raw ↦ Some d ->
-  d = kernel_decl_view univs retro decls kn raw /\ kernel_decl_ok raw.
+  kernel_decl_rel univs retro decls kn raw d /\ kernel_decl_ok raw.
 Proof.
   unfold direct_global_declaration. try rw direct_declaration_universes_prepare. fold (on_udecl_dec univs). intros h.
   destruct (direct_freshb _ _); [|kernel_none].
   destruct (on_udecl_dec _ _); [|kernel_none].
   destruct raw as [c|m].
-  - cbn [kernel_decl_view]. destruct (direct_registered_tags retro kn).
-    + apply kernel_direct_bind_inv in h as [? [_ h]].
-      apply kernel_ret_inv in h. injection h as <-. split; [reflexivity|exact I].
+  - unfold kernel_decl_rel. cbn [kernel_decl_view]. destruct (direct_registered_tags retro kn) eqn:tags.
+    + apply kernel_direct_bind_inv in h as [c' [hc h]].
+      apply kernel_ret_inv in h. injection h as <-. split; [|exact I].
+      apply kernel_constant_check_inv in hc as [->|[b [B [plan [quot [body [hplan ->]]]]]]].
+      * left. reflexivity.
+      * right. eexists c, _. split; [reflexivity|]. split; [reflexivity|]. split; [|reflexivity].
+        exists b, B, plan. split; [exact quot|split; [exact body|split; [exact hplan|reflexivity]]].
     + destruct forallb; [|kernel_none].
-      apply kernel_ret_inv in h. injection h as <-. split; [reflexivity|exact I].
+      apply kernel_ret_inv in h. injection h as <-. split; [left; reflexivity|exact I].
   - apply kernel_direct_bind_inv in h as [checked [hchecked h]].
     apply kernel_ret_inv in h. injection h as <-.
-    apply kernel_inductive_inv in hchecked as [-> hok]. split; [reflexivity|exact hok].
+    apply kernel_inductive_inv in hchecked as [-> hok]. split; [left; reflexivity|exact hok].
 Qed.
 
 Lemma kernel_global_declarations_inv sprop guard iguard univs retro raws ds :
   direct_global_declarations sprop guard (direct_inductive sprop iguard) univs retro raws ↦ Some ds ->
-  ds = kernel_decls_view univs retro raws /\ Forall (fun kd => kernel_decl_ok kd.2) raws.
+  kernel_decls_rel univs retro raws ds /\ Forall (fun kd => kernel_decl_ok kd.2) raws.
 Proof.
-  induction raws as [|[kn raw] rest ih] in ds |- *; cbn [direct_global_declarations kernel_decls_view].
-  - intros h. apply kernel_ret_inv in h. injection h as <-. split; [reflexivity|constructor].
+  induction raws as [|[kn raw] rest ih] in ds |- *; cbn [direct_global_declarations].
+  - intros h. apply kernel_ret_inv in h. injection h as <-. split; constructor.
   - intros h. apply kernel_direct_bind_inv in h as [decls [hdecls h]].
-    apply ih in hdecls as [-> hok].
+    apply ih in hdecls as [hrel hok].
     apply kernel_direct_bind_inv in h as [d [hd h]].
     apply kernel_ret_inv in h. injection h as <-.
-    apply kernel_global_declaration_inv in hd as [-> hd]. split; [reflexivity|now constructor].
+    apply kernel_global_declaration_inv in hd as [hd hdok]. split; constructor; assumption.
 Qed.
 
 Lemma kernel_environment_inv sprop guard raw Σt :
-  direct_kernel_environment sprop guard raw ↦ Some Σt -> Σt = kernel_env_view raw /\ kernel_env_ok raw.
+  direct_kernel_environment sprop guard raw ↦ Some Σt -> kernel_env_rel raw Σt /\ kernel_env_ok raw.
 Proof.
   unfold direct_kernel_environment, direct_global_environment. intros h.
   destruct (on_global_univs_dec _); [|kernel_none].
   apply kernel_direct_bind_inv in h as [ds [hds h]].
   apply kernel_ret_inv in h. injection h as <-.
-  apply kernel_global_declarations_inv in hds as [-> hok]. split; [reflexivity|exact hok].
+  apply kernel_global_declarations_inv in hds as [hrel hok].
+  split; [split; [reflexivity|split; [reflexivity|exact hrel]]|exact hok].
 Qed.
 
-(** What the checker returns is the view of its input, and the arities
-    of the input's blocks are the products of their parameters and
-    indices. *)
+(** What the checker returns is related to its input declaration by
+    declaration ([kernel_env_rel]: the view, or at a constant the Cumul
+    elaboration of its body, note 74), and the arities of the input's
+    blocks are the products of their parameters and indices. *)
 Theorem check_template_kernel_environment_view {gc : GuardChecker} {tgc : TemplateGuardChecker}
     sprop raw certificate Σt :
   check_template_kernel_environment sprop raw certificate = Some Σt ->
-  Σt = kernel_env_view raw /\ kernel_env_ok raw.
+  kernel_env_rel raw Σt /\ kernel_env_ok raw.
 Proof.
   intros accepted. apply (kernel_environment_inv sprop template_recursive_guard).
   exact (proj2 (hasdef_equiv _ _ _) accepted).
