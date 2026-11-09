@@ -3658,3 +3658,22 @@ through `chain_nil` and the join/conversion bridge
 lifted weak head normal form is compared through its core
 (`lift_core`), at its own sort, with a fresh certificate of the same core
 size (`nested_chain_core_size`).
+
+## 81. The neutral shortcut's record exclusion reads the type through its lifts (decided 2026-11-09)
+
+The neutral case of the untyped checker's completeness (`case_neutral` in
+`UntypedHeadCompleteness.v`, `neutral_case_goal` and `eta_descent` in
+`UntypedNeutralCompleteness.v`, the record step in
+`UntypedRecordCompleteness.v`) assumes that the common type is not an
+eta record. The premise used to read `H = tInd ind inst args -> eta_record
+idecl = false`. With explicit lifts a neutral may live at
+`tUp s s' (tInd ind ..)`, where record eta still applies (to the inner
+inductive, after `type_Lower`), so the exclusion would miss it and the
+descent through `dn_normal_at_up` could not be closed. The premise now
+reads `lift_core H = tInd ind inst args -> ...`. The caller discharges it as
+before: `lift_core_chain` gives a chain from `H` to its core, and
+`raise_into_ind` identifies the checker's inferred head with the same
+inductive. In the `dn_normal_at_up` case the descent lowers the operands to
+the inner type `A0` (`type_Lower`) and splits on the inner weak head form
+(`whnf_up_inner`): a record, a cofixpoint spine or a neutral, each handled
+as at the top. No root statement changes.

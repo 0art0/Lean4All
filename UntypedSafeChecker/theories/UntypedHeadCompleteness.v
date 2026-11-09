@@ -139,7 +139,7 @@ Record untyped_head_case_obligations := {
    cumulSpec0 typing Σ i.(hi_Γ) Conv i.(hi_A) H (tSort i.(hi_s)) ->
    typing Σ i.(hi_Γ) H (tSort i.(hi_s)) -> C.whnf Σ i.(hi_Γ) H ->
    (forall na sA sB A B, H <> tProd na sA sB A B) ->
-   (forall ind inst args mdecl idecl, H = tInd ind inst args ->
+   (forall ind inst args mdecl idecl, PCUICChainCollapse.lift_core H = tInd ind inst args ->
      declared_inductive Σ ind mdecl idecl -> eta_record idecl = false) ->
    head_answer i (Untyped.neutral (trans_local i.(hi_Γ)) (trans i.(hi_t)) (trans i.(hi_u))) }.
 
@@ -710,12 +710,15 @@ Proof.
    destruct (PCUICArityRaise.raise_prod_target wfΣ hNorm hInj sortedHc whnfHc
      (PCUICArityRaise.raise_chain_right Σ raisedHc chAH')) as (? & ? & ? & ? & ? & e).
    subst Hc. eapply notProd. reflexivity. }
- assert (headInd : forall ind inst args, H' = tInd ind inst args -> ∑ inst' args', Hc = tInd ind inst' args').
- { intros ind0 inst0 args0 e. subst H'.
-   exact (raise_into_ind Γ Hc A sHc s s ind0 inst0 args0 sortedHc whnfHc nuHc raisedHc chAH' sorted sortedH'). }
+ assert (headInd : forall ind inst args, PCUICChainCollapse.lift_core H' = tInd ind inst args -> ∑ inst' args', Hc = tInd ind inst' args').
+ { intros ind0 inst0 args0 e.
+   pose proof (chAI := PCUICConversionChain.chain_trans chAH' (PCUICRaiseJoin.lift_core_chain sortedH')).
+   destruct (PCUICRaiseJoin.lift_core_typing sortedH') as [sI typedI].
+   rewrite e in chAI, typedI.
+   exact (raise_into_ind Γ Hc A sHc s sI ind0 inst0 args0 sortedHc whnfHc nuHc raisedHc chAI sorted typedI). }
  destruct (AstUtils.decompose_app (trans Hc)) as [head rawargs] eqn:dec.
  assert (notIndHead : (forall ind inst, head <> Ast.tInd ind inst) ->
-   forall ind inst args mdecl idecl, H' = tInd ind inst args ->
+   forall ind inst args mdecl idecl, PCUICChainCollapse.lift_core H' = tInd ind inst args ->
      declared_inductive Σ ind mdecl idecl -> eta_record idecl = false).
  { intros notInd ind0 inst0 args0 mdecl0 idecl0 e _. exfalso.
    destruct (headInd _ _ _ e) as (inst' & args' & ->).

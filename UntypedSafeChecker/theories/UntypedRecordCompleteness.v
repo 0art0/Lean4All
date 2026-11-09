@@ -27,7 +27,11 @@ From Partial Require Import Util Partial PFix.
 From Equations.Prop Require Import DepElim.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
+From MetaRocq.PCUIC Require PCUICConversionChain PCUICAnnotatedTypingUnique.
+From MetaRocq.PCUIC.Conversion Require PCUICChainCollapse.
+From MetaRocq.SafeChecker Require TemplateConversionVerdicts PCUICNestedPositivityNormalizationOrder.
 Import TemplateConversionAgreements.TemplateConversionRecordTelescope.
+Import PCUICAnnotatedTypingUnique.
 
 Set Default Goal Selector "!".
 Module C := TypingCertificates.
@@ -42,12 +46,13 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {Σ
 Local Abbreviation universes := (template_universes Σ).
 Local Abbreviation body := (Untyped.step declarations universes).
 Local Abbreviation exec := (orec_returns body).
+Local Abbreviation nf_core_size := PCUICNestedPositivityNormalizationOrder.nf_core_size.
 
 (** Each argument of an arguments certificate has a certificate of its
     own, with a smaller normal form. *)
 Lemma args_certificates j (c : C.certified_derivation Σ j) : forall Γ xs Δ nargs,
  j = C.nj_args Γ xs Δ nargs ->
- All (fun x => ∑ A nA s m, C.deep_normal Σ Γ x m A nA s × nf_size m < nf_size nargs) xs.
+ All (fun x => ∑ A nA s m, C.deep_normal Σ Γ x m A nA s × nf_core_size m < nf_core_size nargs) xs.
 Proof.
  induction c; intros Γ' xs Δ' nargs' shape; try discriminate shape.
  all: repeat match goal with ih : forall _ _ _ _, _ = C.nj_args _ _ _ _ -> _ |- _ =>
@@ -55,9 +60,9 @@ Proof.
  all: injection shape as <- <- <- <-.
  - constructor.
  - constructor.
-   + eexists _, _, _, _. split; [eassumption|cbn [nf_size]; lia].
+   + eexists _, _, _, _. split; [eassumption|cbn [PCUICNestedPositivityNormalizationOrder.nf_core_size]; lia].
    + eapply All_impl; [eassumption|]. intros x (A' & nA' & s' & m & cert & lt).
-     exists A', nA', s', m. split; [exact cert|cbn [nf_size]; lia].
+     exists A', nA', s', m. split; [exact cert|cbn [PCUICNestedPositivityNormalizationOrder.nf_core_size]; lia].
  - assumption.
 Qed.
 
@@ -65,13 +70,13 @@ Qed.
     the pairs are compared one at a time, each in the telescope instantiated
     by the pairs before it, as long as they agree. *)
 Lemma record_walk_complete bound
- (ih : forall child, task_size child < bound -> @task_progress cf gc Σ declarations child) Γ Ξ :
+ (ih : forall child, task_size child < bound -> @task_progress cf gc gcc Σ declarations child) Γ Ξ :
  forall Δ σ σ' pre xs ys,
  wf_local Σ (Γ ,,, Δ ,,, List.rev Ξ) ->
  conv_subslet2 (Σ := Σ) Γ σ σ' Δ Δ ->
  ctx_inst (typing Σ) Γ (pre ++ xs) (subst_telescope σ 0 Ξ) ->
  ctx_inst (typing Σ) Γ (pre ++ ys) (subst_telescope σ' 0 Ξ) ->
- All (fun x => ∑ A nA s m, C.deep_normal Σ Γ x m A nA s × nf_size m < bound) xs ->
+ All (fun x => ∑ A nA s m, C.deep_normal Σ Γ x m A nA s × nf_core_size m < bound) xs ->
  exists answer, exec (Untyped.all_conv (trans_local Γ) (map trans xs) (map trans ys)) (Some answer) /\
    (∥ cumul_ctx_inst (typed_cumul (Σ := Σ)) Γ (pre ++ xs) (pre ++ ys) (subst_telescope σ 0 Ξ) ∥ -> answer = true).
 Proof.
@@ -124,13 +129,13 @@ Proof.
      depelim certs. match goal with h : ∑ _ _ _ _, _ |- _ => destruct h as (A & nA & s & m & cert & lt) end.
      pose proof (typedA := C.deep_normal_soundness Σ _ _ _ _ _ _ cert).
      pose proof (sortedA := C.deep_type_has_type Σ _ _ _ _ (C.deep_normal_boundary Σ _ _ _ _ _ _ cert)).
-     pose proof (typesA := ComputationalSoundness.typing_types_comparison wfΣ typedA tx sortedA).
-     pose proof (closed := wf_local_closed_context (wfΣ := wfΣ) (typing_wf_local tx)).
-     pose proof (types' := conversion_retype wfΣ types (cumul_typing wfΣ _ _ _ _ _ typesA).2).
+     pose proof (chA := PCUICConversionChain.chain_trans (typing_unique wfΣ _ _ _ _ typedA tx)
+       (PCUICConversionChain.chain_cons (_; types) (PCUICConversionChain.chain_nil _ _ _))).
      destruct (ih (utask_values Γ x y A (subst0 σ' T) s sd m nA cert) lt typedA ty sortedA rightType
-       (inl (s; cumul_Trans _ _ _ _ _ _ _ _ closed typesA types'))) as [answer [graphC correct]].
+       (inl chA)) as [answer [graphC [sound complete']]].
      destruct answer.
-     * destruct (proj1 correct eq_refl) as [convA].
+     * destruct (TemplateConversionVerdicts.TemplateConversionErasureCoherence.template_erased_join_conversion
+         wfΣ hInj hHeads hNorm hComparison (sound eq_refl) typedA ty chA) as [convA].
        pose proof (convT := conversion_retype wfΣ convA tx).
        pose proof (retyped := type_Conv _ _ _ _ _ _ ty leftType (cumul_Sym typing Σ _ Conv _ _ _ types)).
        assert (extended : conv_subslet2 (Σ := Σ) Γ (x :: σ) (y :: σ') (Δ ,, vass na sd T) (Δ ,, vass na sd T))
@@ -150,7 +155,7 @@ Proof.
        match goal with
          | h : typed_cumul _ _ _ _ |- _ => destruct h as [convT _]
          | h : (cumulSpec0 _ _ _ _ _ _ _ × _) |- _ => destruct h as [convT _] end.
-       discriminate (proj2 correct (sq (conversion_retype wfΣ convT typedA))).
+       discriminate (complete' (inl (conversion_join wfΣ convT))).
    + (* An identical pair, skipped. *)
      cbn [app] in typed, typed'. inversion typed; subst. inversion typed'; subst.
      match goal with hx : typing Σ Γ p (subst0 σ T), hy : typing Σ Γ p (subst0 σ' T) |- _ =>
@@ -199,14 +204,14 @@ Lemma record_complete (i : head_input (Σ := Σ) (declarations := declarations))
    (template_record_projections ind rmd.(Ast.Env.ind_npars) rid.(Ast.Env.ind_projs) (trans i.(hi_t)))
    (template_record_projections ind rmd.(Ast.Env.ind_npars) rid.(Ast.Env.ind_projs) (trans i.(hi_u)))).
 Proof.
- destruct i as [Γ t u A A2 s s' n n' AT AU nA nA' certT certU t0 cert0 red stop stop' ih left right sorted sorted' comparable sprop];
+ destruct i as [Γ t u A A2 s s' n n' AT AU nA nA' certT certU t0 cert0 red stop stop' ih left right sorted sorted' comparable sprop nu nu'];
    cbn [hi_Γ hi_t hi_u hi_A hi_s] in *.
  (* Both operands at the inductive. *)
  pose proof (leftI := type_Conv _ _ _ _ _ _ left sortedI convI).
  assert (rightI : typing Σ Γ u (tInd ind inst args)).
- { destruct comparable as [[sc types]|(s0 & s0' & [eA eA2])].
-   - destruct (cumul_typing wfΣ _ _ _ _ _ types) as [sortedAc _].
-     exact (type_Conv _ _ _ _ _ _ (type_Conv _ _ _ _ _ _ right sortedAc (cumul_Sym _ _ _ _ _ _ _ types)) sortedI convI).
+ { destruct comparable as [ch|(s0 & s0' & eA & eA2)].
+   - exact (PCUICChainCollapse.chain_retype wfΣ (PCUICConversionChain.chain_trans (PCUICConversionChain.chain_sym ch)
+       (PCUICConversionChain.chain_cons (_; convI) (PCUICConversionChain.chain_nil _ _ _))) right).
    - exfalso. subst A A2.
      destruct (property1_ind_left hInj Γ Conv ind inst args (tSort s0) s s s
        ltac:(apply C.dn_whnf_ind) ltac:(apply C.dn_whnf_sort) sortedI sorted
@@ -219,7 +224,7 @@ Proof.
    (comparison_complete_observe wfΣ hNorm hInj happ convI red cert0 certF)).
  unfold C.deep_normal in certF. depelim certF.
  all: try (exfalso; match goal with h : C.certified_derivation _ (C.nj_type _ _ _ _) |- _ =>
-   rewrite (sort_sprop_agree wfΣ hInj Γ _ s _ sortedI (C.deep_type_has_type Σ _ _ _ _ h)) in sprop;
+   rewrite (sort_sprop_agree wfΣ hInj hNorm Γ _ s _ sortedI (C.deep_type_has_type Σ _ _ _ _ h)) in sprop;
    discriminate sprop end).
  all: try discriminate sprop.
  (* The inductive and the operand are already in weak head normal form. *)
@@ -241,15 +246,15 @@ Proof.
  match goal with h : C.certified_derivation _ (C.nj_args _ _ _ _) |- _ =>
    pose proof (certs := args_certificates _ h _ _ _ _ eq_refl) end.
  apply All_app in certs as [_ certs].
- cbn [nf_size] in sizes.
- assert (bounded : All (fun x => ∑ A0 nA0 s0 m, C.deep_normal Σ Γ x m A0 nA0 s0 × nf_size m < nf_size n)
+ cbn [PCUICNestedPositivityNormalizationOrder.nf_core_size] in sizes.
+ assert (bounded : All (fun x => ∑ A0 nA0 s0 m, C.deep_normal Σ Γ x m A0 nA0 s0 × nf_core_size m < nf_core_size n)
    (PCUICCumulativitySpec.record_projections ind mdecl idecl inst args t)).
  { eapply All_impl; [exact certs|]. intros x (A0 & nA0 & s0 & m & cx & lt).
    exists A0, nA0, s0, m. split; [exact cx|lia]. }
  destruct (record_eta_walk (sq wfΣ) hd heta (sq leftI)) as [walkT].
  destruct (record_eta_walk (sq wfΣ) hd heta (sq rightI)) as [walkU].
  destruct (record_eta_telescope_wf (sq wfΣ) hd (sq leftI)) as [local].
- destruct (record_walk_complete (nf_size n) ih Γ _ [] [] [] args _ _ local (conv_subslet2_nil Γ)
+ destruct (record_walk_complete (nf_core_size n) ih Γ _ [] [] [] args _ _ local (conv_subslet2_nil Γ)
    ltac:(rewrite subst_telescope_empty; exact walkT) ltac:(rewrite subst_telescope_empty; exact walkU) bounded)
    as [answer [graph correct]].
  rewrite subst_telescope_empty in correct.
@@ -269,7 +274,7 @@ Record untyped_neutral_case_obligations := {
    cumulSpec0 typing Σ i.(hi_Γ) Conv i.(hi_A) H (tSort i.(hi_s)) ->
    typing Σ i.(hi_Γ) H (tSort i.(hi_s)) -> C.whnf Σ i.(hi_Γ) H ->
    (forall na sA sB A B, H <> tProd na sA sB A B) ->
-   (forall ind inst args mdecl idecl, H = tInd ind inst args ->
+   (forall ind inst args mdecl idecl, PCUICChainCollapse.lift_core H = tInd ind inst args ->
      declared_inductive Σ ind mdecl idecl -> eta_record idecl = false) ->
    head_answer i (Untyped.neutral (trans_local i.(hi_Γ)) (trans i.(hi_t)) (trans i.(hi_u))) }.
 
@@ -291,6 +296,6 @@ Theorem untyped_complete_from_neutral (no : untyped_neutral_case_obligations) Γ
  (left : typing Σ Γ t A) (right : typing Σ Γ u A) (sorted : typing Σ Γ A (tSort s)) :
  exists answer, hasdef (untyped_conversion declarations universes (trans_local Γ) (trans t) (trans u)) (Some answer) /\
    (answer = true <-> ∥ cumulSpec0 typing Σ Γ Conv t u A ∥).
-Proof. exact (untyped_complete hNorm (completeness_from_neutral no) Γ t u A s left right sorted). Qed.
+Proof. exact (untyped_complete wfΣ hInj hHeads hNorm hComparison (completeness_from_neutral no) Γ t u A s left right sorted). Qed.
 
 End Record.
