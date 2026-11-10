@@ -2556,18 +2556,17 @@ Proof.
     |- certified_derivation _ (nj_step _ (rename _ (tUp _ _ ?A)) (rename _ (tUp _ _ _))) =>
       cbn [rename]; apply dn_step_up;
         [assumption | destruct A; cbn in *; trivial | eauto] end].
-  (* dn_step_app, whose side condition reads the head *)
+  (* dn_step_app *)
   all: try solve [match goal with
     |- certified_derivation _ (nj_step _ (rename _ (tApp _ _ _ _ _ ?g _)) (rename _ (tApp _ _ _ _ _ _ _))) =>
-      cbn [rename]; apply dn_step_app;
-        [eauto | destruct g; cbn in *; trivial] end].
+      cbn [rename]; apply dn_step_app; eauto end].
   all: try solve [ren_prelude hr; econstructor; eauto].
   all: try solve [cbn [rename]; rw rename_subst10; econstructor].
   (* the arity lift beta step *)
   all: try solve [match goal with
     |- certified_derivation _ (nj_step _ (rename _ (tApp _ _ _ _ _ (tUpA _ _ _) _)) _) =>
       rw rename_up_at rename_subst10; cbn [rename]; eapply dn_upA_beta;
-      rw rename_arity_concl; eassumption end].
+      [rw rename_arity_concl; eassumption | eauto] end].
   all: try solve [rw rename_mkApps; cbn [rename]; apply dn_whnf_cofix_app].
   all: try solve [eauto 6 with certrename].
   all: try solve [eapply (ren_normal_neutral hr); eauto 6 with certnren].

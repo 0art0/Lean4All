@@ -45,7 +45,8 @@ Lemma whnf_joinable_reducts {Γ t u t' u'} :
 Proof.
   intros joined left normal right normal'.
   exact (whnf_joinable_identity
-    (whred_joinable_red_r wfΣ right (whred_joinable_red_l wfΣ left joined)) normal normal').
+    (whred_joinable_red_r wfΣ hNorm hInj right
+       (whred_joinable_red_l wfΣ hNorm hInj left joined)) normal normal').
 Qed.
 
 Theorem deep_type_joinable_comparison {Γ A B n m s s'} :

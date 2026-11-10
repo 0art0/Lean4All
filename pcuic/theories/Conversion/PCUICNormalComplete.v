@@ -678,13 +678,6 @@ Ltac quot_stuck_absurd :=
           subst m; cbn in hnth; first [discriminate hnth | congruence]
       end
   end.
-(** * A weak head step is deterministic *)
-Definition step_unique_property (j : normalization_judgment) : Type :=
-  match j with
-  | nj_step Γ t u => forall v, whred1 Σ Γ t v -> u = v
-  | _ => unit
-  end.
-
 (** Nor is it weak head neutral (note 89). *)
 Lemma certified_whne_not_upA {Γ T s' f} :
   certified_derivation Σ (nj_whne Γ (tUpA T s' f)) -> False.
@@ -728,63 +721,20 @@ Proof.
   rw head_tapp in e. discriminate e.
 Qed.
 
-Lemma normal_derivation_step_unique j (h : certified_derivation Σ j) :
-  step_unique_property j.
-Proof.
-  induction h; cbn [step_unique_property] in *; try exact tt.
-  all: intros v hv.
-  (* The fixpoint spine lemmas identify the reduct of the second derivation. *)
-  9:{ symmetry.
-       exact (snd (normal_derivation_step_fix _ hv _ _ _ _ _ eq_refl e) e0). }
-  9:{ symmetry.
-       exact (normal_derivation_step_fix_arg _ hv _ _ _ _ _ _ _ _
-                eq_refl e e0 h (fun w hw => eq_sym (IHh w hw))). }
-  all: depelim hv.
-  all: try reflexivity.
-  (* an applied arity lift steps by its beta rule only *)
-  all: try solve [exfalso; eassumption].
-  all: try head_absurd.
-  all: try step_absurd.
-  all: try relevance_clash.
-  (* one rule against itself: a lookup, or the induction hypothesis, decides
-     the reduct *)
-  all: try (now f_equal; congruence).
-  all: try (now f_equal; eauto).
-  all: try (now apply ic_reduct_unique).
-  all: try (now cofix_spine_inj; f_equal; congruence).
-  all: annot_eta.
-  all: try quot_stuck_absurd.
-  all: try (now quot_mk_spine_inj; quot_decls_unique; f_equal; congruence).
-  all: try (now repeat f_equal; eauto).
-  - (* two unfoldings of one constant *)
-    pose proof d as dg. pose proof d0 as dg0.
-    unshelve eapply declared_constant_to_gen in dg, dg0; tea.
-    rw (declared_constant_inj _ _ dg dg0) in e. rw e in e0. now noconf e0.
-  - (* the application congruence against the fixpoint contraction: put the
-       congruence back together and let the spine lemma read the reduct *)
-    assert (hfull : whred1 Σ Γ (tApp na sA sB A B f a)
-        (tApp na sA sB A B f' a)) by now constructor.
-    exact (snd (normal_derivation_step_fix _ hfull _ _ _ _ _ H e) e0).
-  - (* the application congruence against the argument congruence: either the
-       shorter spine no longer reaches the recursive argument, and then it
-       cannot step, or it does and the induction hypothesis applies to it *)
-    destruct suffix as [|yy suf] using rev_ind; [|clear IHsuf].
-    + exfalso.
-      rw mkApps_app in H. cbn in H. unfold mkApp in H. noconf H.
-      destruct (normal_derivation_step_fix _ h _ _ _ _ _ eq_refl e) as [hlt _].
-      lia.
-    + rw app_comm_cons app_assoc mkApps_app in H. cbn in H.
-      unfold mkApp in H. noconf H.
-      assert (hshort : whred1 Σ Γ (mkApps (tFix mfix idx) (pre ++ a0 :: suf))
-          (mkApps (tFix mfix idx) (pre ++ mk_app_annot a0.(aa_name)
-             a0.(aa_sdom) a0.(aa_scod) a0.(aa_dom) a0.(aa_cod) a' :: suf)))
-        by (eapply dn_fix_arg; eassumption).
-      rw (IHh _ hshort) app_comm_cons app_assoc. symmetry. now rw mkApps_app.
-Qed.
+(** * A weak head step is deterministic
 
-Lemma weak_head_step_unique Γ t u v :
-  whred1 Σ Γ t u -> whred1 Σ Γ t v -> u = v.
-Proof. intro h. exact (normal_derivation_step_unique _ h v). Qed.
+    An applied arity lift pushes only once the lifted function is weak head
+    normal, and steps in that function otherwise (TO_REVIEW note 94).  That
+    the two exclude each other is the statement that a weak head normal form
+    takes no step, so uniqueness of the weak head step is a component of the
+    determinism theorem below, [weak_head_step_unique].  The conditional
+    lemmas of this section that align two reductions take it as a hypothesis,
+    as they take [whnf_no_step]; the determinism theorem uses none of them. *)
+Definition step_unique : Type :=
+  forall Γ t u v, whred1 Σ Γ t u -> whred1 Σ Γ t v -> u = v.
+
+Context (step_is_unique : forall Γ t u v,
+  whred1 Σ Γ t u -> whred1 Σ Γ t v -> u = v).
 
 (** * Determinism of reduction to weak-head normal form
 
@@ -884,7 +834,7 @@ Proof.
   - (* a step: determinism aligns the two, and the tails agree *)
     intros hw x hx hwx. depelim hx.
     + exfalso. exact (hnf _ _ _ hwx h1).
-    + rw (weak_head_step_unique _ _ _ _ h1 hx1) in IHh2.
+    + rw (step_is_unique _ _ _ _ h1 hx1) in IHh2.
       exact (IHh2 hw _ hx2 hwx).
 Qed.
 
@@ -916,7 +866,7 @@ Proof.
     exfalso. exact (hu _ hv1).
   - intros hu x hv hnv. depelim hv.
     + exfalso. exact (hnv _ h1).
-    + rw (weak_head_step_unique _ _ _ _ h1 hv1) in IHh2.
+    + rw (step_is_unique _ _ _ _ h1 hv1) in IHh2.
       exact (IHh2 hu x hv2 hnv).
 Qed.
 
@@ -2683,7 +2633,7 @@ Proof.
   assert (base : forall T, typing Σ Γ (tPrim p) T -> ∑ c cd, primitive_constant Σ (prim_val_tag p) = Some c ×
     declared_constant Σ c cd × primitive_invariants (prim_val_tag p) cd ×
     primitive_typing_hyps typing Σ Γ p × typing Σ Γ (tPrim p) (prim_type p c)).
-  { intros T hT. depind hT; [|eauto..]. do 2 eexists. repeat split; try eassumption.
+  { clear step_is_unique. intros T hT. depind hT; [|eauto..]. do 2 eexists. repeat split; try eassumption.
     eapply type_Prim; eassumption. }
   destruct (base _ h) as (c & cd & hc & hd & hinv & hyps & hbase).
   pose proof (ch := typing_unique wfΣ Γ _ _ _ h hbase).
@@ -2709,7 +2659,7 @@ Proof.
   assert (base : forall T, typing Σ Γ (tPrim p) T -> ∑ c cd, primitive_constant Σ (prim_val_tag p) = Some c ×
     declared_constant Σ c cd × primitive_invariants (prim_val_tag p) cd ×
     primitive_typing_hyps typing Σ Γ p × typing Σ Γ (tPrim p) (prim_type p c)).
-  { intros T hT. depind hT; [|eauto..]. do 2 eexists. repeat split; try eassumption.
+  { clear step_is_unique. intros T hT. depind hT; [|eauto..]. do 2 eexists. repeat split; try eassumption.
     eapply type_Prim; eassumption. }
   destruct (base _ h) as (c & cd & hc & hd & hinv & hyps & hbase).
   pose proof (ch := typing_unique wfΣ Γ _ _ _ h hbase).
@@ -3126,19 +3076,6 @@ Proof.
   - eapply dn_red_step; [exact h1_1|exact (IHh1_2 _ _ eq_refl h2)].
 Qed.
 
-Lemma whred_prefix {Γ t u v} :
-  whred Σ Γ t u -> whred Σ Γ t v ->
-  whred Σ Γ u v + whred Σ Γ v u.
-Proof.
-  unfold whred. intros h1. remember (nj_red Γ t u) as j eqn:ej.
-  revert t u v ej.
-  induction h1; intros tt uu vv ej h2; noconf ej.
-  - left. exact h2.
-  - depelim h2.
-    + right. eapply dn_red_step; [exact h1_1|exact h1_2].
-    + pose proof (weak_head_step_unique _ _ _ _ h1_1 h2_1) as e.
-      subst. exact (IHh1_2 _ _ _ eq_refl h2_2).
-Qed.
 
 Lemma whred_joinable_refl {Γ A} : whred_joinable Γ A A.
 Proof. exists A. split; apply dn_red_refl. Qed.
@@ -3147,23 +3084,7 @@ Lemma whred_joinable_sym {Γ A B} :
   whred_joinable Γ A B -> whred_joinable Γ B A.
 Proof. intros [C [h1 h2]]. exists C. split; assumption. Qed.
 
-Lemma whred_joinable_red_l {Γ A A' B} :
-  whred Σ Γ A A' -> whred_joinable Γ A B ->
-  whred_joinable Γ A' B.
-Proof.
-  intros r [C [h1 h2]]. destruct (whred_prefix r h1) as [h|h].
-  - exists C. split; assumption.
-  - exists A'. split; [apply dn_red_refl|exact (whred_trans h2 h)].
-Qed.
 
-Lemma whred_joinable_red_r {Γ A B B'} :
-  whred Σ Γ B B' -> whred_joinable Γ A B ->
-  whred_joinable Γ A B'.
-Proof.
-  intros r h. apply whred_joinable_sym.
-  apply (whred_joinable_red_l r).
-  now apply whred_joinable_sym.
-Qed.
 
 Lemma whred_joinable_tSort {Γ s s'} :
   whred_joinable Γ (tSort s) (tSort s') -> s = s'.
@@ -3186,19 +3107,21 @@ Definition strip_ind_up (t : term) : term :=
   | _ => t
   end.
 
+(** The relation is DIRECTIONAL: the left type is the one the derivation the
+    induction runs on reads, the right one comes from the other derivation.
+    It says that every weak head reduct of the right type still meets the left
+    type up to the one lift.  Quantifying over the reducts of the right type
+    is what lets the induction follow the reductions of the other derivation
+    without knowing them deterministic: that a weak head step is unique is
+    itself a component of the induction (TO_REVIEW note 94). *)
 Definition neutral_types_related Γ (A B : term) : Type :=
-  ∑ C D, whred Σ Γ A C × whred Σ Γ B D × strip_ind_up C = strip_ind_up D.
-
-Lemma neutral_types_related_of_joinable {Γ A B} :
-  whred_joinable Γ A B -> neutral_types_related Γ A B.
-Proof. intros [C [h1 h2]]. exists C, C. repeat split; assumption. Qed.
+  forall B', whred Σ Γ B B' ->
+  ∑ C D, whred Σ Γ A C × whred Σ Γ B' D × strip_ind_up C = strip_ind_up D.
 
 Lemma neutral_types_related_refl {Γ A} : neutral_types_related Γ A A.
-Proof. apply neutral_types_related_of_joinable, whred_joinable_refl. Qed.
-
-Lemma neutral_types_related_sym {Γ A B} :
-  neutral_types_related Γ A B -> neutral_types_related Γ B A.
-Proof. intros (C & D & h1 & h2 & e). exists D, C. repeat split; auto. Qed.
+Proof.
+  intros B' r. exists B', B'. repeat split; [exact r|apply dn_red_refl].
+Qed.
 
 Lemma red_from_up_ind {Γ s s' i u args X} :
   whred Σ Γ (tUp s s' (tInd i u args)) X ->
@@ -3240,25 +3163,32 @@ Qed.
 Lemma neutral_types_related_red_r {Γ A B B'} :
   whred Σ Γ B B' -> neutral_types_related Γ A B -> neutral_types_related Γ A B'.
 Proof.
-  intros r (C & D & h1 & h2 & e).
-  destruct (whred_prefix h2 r) as [hDB'|hB'D].
-  - destruct (strip_ind_up_red e hDB') as (C' & hC & e').
-    exists C', B'. repeat split; [exact (whred_trans h1 hC)|apply dn_red_refl|exact e'].
-  - exists C, D. repeat split; assumption.
+  intros r h B'' r'. exact (h B'' (whred_trans r r')).
 Qed.
 
+(** A reduction of the LEFT type is followed through its prefix property: the
+    reduction is one of the derivation the induction runs on, so it is
+    comparable with every other reduction from the same type. *)
 Lemma neutral_types_related_red_l {Γ A A' B} :
-  whred Σ Γ A A' -> neutral_types_related Γ A B -> neutral_types_related Γ A' B.
+  (forall v, whred Σ Γ A v -> whred Σ Γ v A' + whred Σ Γ A' v) ->
+  neutral_types_related Γ A B -> neutral_types_related Γ A' B.
 Proof.
-  intros r h. apply neutral_types_related_sym.
-  apply (neutral_types_related_red_r r). now apply neutral_types_related_sym.
+  intros pre h B' r.
+  destruct (h B' r) as (C & D & h1 & h2 & e).
+  destruct (pre C h1) as [hCA|hAC].
+  - symmetry in e.
+    destruct (strip_ind_up_red e hCA) as (D' & hD & e').
+    exists A', D'. repeat split; [apply dn_red_refl|exact (whred_trans h2 hD)|].
+    symmetry. exact e'.
+  - exists C, D. repeat split; assumption.
 Qed.
 
 Lemma neutral_types_related_lower_l {Γ s s' i u args B} :
   neutral_types_related Γ (tUp s s' (tInd i u args)) B ->
   neutral_types_related Γ (tInd i u args) B.
 Proof.
-  intros (C & D & h1 & h2 & e). exists (tInd i u args), D.
+  intros h B' r. destruct (h B' r) as (C & D & h1 & h2 & e).
+  exists (tInd i u args), D.
   repeat split; [apply dn_red_refl|exact h2|].
   rw -e. destruct (red_from_up_ind h1) as [->| ->]; reflexivity.
 Qed.
@@ -3267,8 +3197,12 @@ Lemma neutral_types_related_lower_r {Γ s s' i u args A} :
   neutral_types_related Γ A (tUp s s' (tInd i u args)) ->
   neutral_types_related Γ A (tInd i u args).
 Proof.
-  intros h. apply neutral_types_related_sym, (neutral_types_related_lower_l (s := s) (s' := s')).
-  now apply neutral_types_related_sym.
+  intros h B' r.
+  rw (red_from_value_former _ (tInd i u args) _ eq_refl r).
+  destruct (h _ (dn_red_refl Σ _ _)) as (C & D & h1 & h2 & e).
+  exists C, (tInd i u args).
+  repeat split; [exact h1|apply dn_red_refl|].
+  rw e. destruct (red_from_up_ind h2) as [->| ->]; reflexivity.
 Qed.
 
 (** Two value formers other than an inductive under no lift are related only
@@ -3277,26 +3211,35 @@ Lemma neutral_types_related_value_former {Γ A B} :
   neutral_types_related Γ A B ->
   value_former A = true -> value_former B = true -> A = B.
 Proof.
-  intros (C & D & h1 & h2 & e) hA hB.
+  intros h hA hB.
+  destruct (h _ (dn_red_refl Σ _ _)) as (C & D & h1 & h2 & e).
   rw (red_from_value_former _ _ _ hA h1) (red_from_value_former _ _ _ hB h2) in e.
   destruct A; try discriminate hA; destruct B; try discriminate hB; exact e.
 Qed.
 
 Definition determinism_property (j : normalization_judgment) : Type :=
   match j with
-  | nj_step Γ t _ => whnf Σ Γ t -> False
+  | nj_step Γ t u =>
+      (whnf Σ Γ t -> False) × (forall v, whred1 Σ Γ t v -> u = v)
   | nj_whne Γ t | nj_whnf Γ t =>
       forall u, whred1 Σ Γ t u -> False
   | nj_red Γ t u =>
-      forall v, (forall w, whred1 Σ Γ u w -> False) ->
-        whred Σ Γ t v -> whnf Σ Γ v -> u = v
+      (forall v, (forall w, whred1 Σ Γ u w -> False) ->
+        whred Σ Γ t v -> whnf Σ Γ v -> u = v)
+      × ((forall w, whred1 Σ Γ u w -> False) ->
+         forall v w, whred Σ Γ t v -> whred Σ Γ t w ->
+           whred Σ Γ v w + whred Σ Γ w v)
   | nj_red_type Γ A A' _ =>
-      forall A'' s', deep_red_type Σ Γ A A'' s' -> A' = A''
+      (forall A'' s', deep_red_type Σ Γ A A'' s' -> A' = A'')
+      × (forall v w, whred Σ Γ A v -> whred Σ Γ A w ->
+           whred Σ Γ v w + whred Σ Γ w v)
   | nj_red_term Γ t t' A _ =>
       forall t'' s', deep_red_term Σ Γ t t'' A s' -> t' = t''
   | nj_type Γ A n s =>
-      forall m s', deep_type Σ Γ A m s' -> normal_form_eqb Σ n m = true
-        × normal_sort_eqb Σ s s' = true
+      (forall m s', deep_type Σ Γ A m s' -> normal_form_eqb Σ n m = true
+        × normal_sort_eqb Σ s s' = true)
+      × (forall v w, whred Σ Γ A v -> whred Σ Γ A w ->
+           whred Σ Γ v w + whred Σ Γ w v)
   | nj_type_whnf Γ A n s =>
       forall m s', deep_type_whnf Σ Γ A m s' ->
         normal_form_eqb Σ n m = true × normal_sort_eqb Σ s s' = true
@@ -3317,7 +3260,7 @@ Definition determinism_property (j : normalization_judgment) : Type :=
         normal_form_eqb Σ n m = true × neutral_types_related Γ A B
   | nj_spine Γ h T args n U =>
       forall m V, deep_spine Σ Γ h T args m V ->
-        normal_form_eqb Σ n m = true × whred_joinable Γ U V
+        normal_form_eqb Σ n m = true × U = V
   | nj_args Γ args Δ n =>
       forall m, deep_args Σ Γ args Δ m -> normal_form_eqb Σ n m = true
   | nj_prims Γ A nA s values n =>
@@ -3423,6 +3366,93 @@ Proof.
              | right; eexists; eassumption].
 Qed.
 
+(** An arity lift steps inside its function only. *)
+(** The tactics of the step uniqueness argument, restated here: uniqueness of
+    a weak head step is now a component of the determinism induction below
+    (TO_REVIEW note 94), and the tactics of the section above are local to
+    it. *)
+Ltac quot_decls_unique_det :=
+  repeat match goal with
+  | d : declared_constant _ ?c ?decl, d' : declared_constant _ ?c ?decl' |- _ =>
+      tryif constr_eq decl decl' then fail
+      else (pose proof (declared_constant_unique wfΣ d d'); subst decl')
+  end.
+
+Ltac annot_eta_det :=
+  repeat match goal with
+  | Hn : aa_name ?x = aa_name ?y, Hs : aa_sdom ?x = aa_sdom ?y,
+    Hc : aa_scod ?x = aa_scod ?y, Hd : aa_dom ?x = aa_dom ?y,
+    Hco : aa_cod ?x = aa_cod ?y, Ha : aa_arg ?x = aa_arg ?y |- _ =>
+      tryif constr_eq x y then fail
+      else (assert (y = x) by (destruct x, y; cbn in *; congruence); subst y)
+  end.
+
+Ltac quot_mk_spine_inj_det :=
+  match goal with
+  | E : ?t = mkApps (tConst _ _) _, E' : ?t = mkApps (tConst _ _) _ |- _ =>
+      tryif constr_eq E E' then fail
+      else (rw E in E'; apply mkApps_notApp_inj in E' as [he hl];
+            [| reflexivity | reflexivity]; noconf he; noconf hl)
+  end.
+
+Ltac spine_of_det t :=
+  lazymatch t with
+  | mkApps (tConst ?c ?u) ?l => constr:((c, u, l))
+  | mkApp ?a ?f =>
+      let r := spine_of_det f in
+      lazymatch r with (?c, ?u, ?l) => constr:((c, u, l ++ [a])) end
+  | tApp ?na ?sA ?sB ?A ?B ?f ?a =>
+      let r := spine_of_det f in
+      lazymatch r with
+      | (?c, ?u, ?l) => constr:((c, u, l ++ [mk_app_annot na sA sB A B a]))
+      end
+  | tConst ?c ?u => constr:((c, u, @nil app_annot))
+  end.
+
+Ltac quot_spine_in_det H :=
+  lazymatch type of H with
+  | certified_derivation ?S (nj_step ?G ?t ?v) =>
+      let r := spine_of_det t in
+      lazymatch r with
+      | (?c, ?u, ?l) =>
+          let l' := eval cbv [app] in l in
+          change (certified_derivation S (nj_step G (mkApps (tConst c u) l') v)) in H
+      end
+  end.
+
+Ltac quot_stuck_absurd_det :=
+  exfalso;
+  repeat match goal with
+  | H : certified_derivation _ (nj_step _ ?t _), E : ?t = mkApps (tConst _ _) _ |- _ =>
+      rw E in H
+  end;
+  match goal with
+  | H : certified_derivation _ (nj_step _ _ _),
+    d : declared_constant _ ?c ?decl, e : cst_quot ?decl = Some _ |- _ =>
+      quot_spine_in_det H;
+      lazymatch type of H with
+      | certified_derivation _ (nj_step _ (mkApps (tConst c ?u) ?l) _) =>
+          destruct (normal_derivation_step_quot _ H c u l decl eq_refl d
+                      (fun d' hd' => declared_constant_unique wfΣ d hd')
+                      (quot_constant_body wfΣ d e))
+            as [m [[[hk hm]|[hk hm]] [a [[hnth hrel] hcase]]]];
+          subst m; cbn in hnth; first [discriminate hnth | congruence]
+      end
+  end.
+
+Lemma whred1_upA_inv Γ T s' f u : whred1 Σ Γ (tUpA T s' f) u ->
+  {f' & whred1 Σ Γ f f' × u = tUpA T s' f'}.
+Proof.
+  try unfold whred1. intros h. inversion h; subst.
+  all: try (exfalso; match goal with
+    | H : mkApps _ ?l = _ |- _ =>
+        destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+    | H : _ = mkApps _ ?l |- _ =>
+        destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+    end).
+  eexists; split; [eassumption|reflexivity].
+Qed.
+
 Lemma type_whnf_up_inv {Γ s s' A m S} :
   deep_type_whnf Σ Γ (tUp s s' A) m S ->
   {nA' & ((m = nfUp s s' nA') × (normal_sort_eqb Σ S s' = true))
@@ -3525,6 +3555,30 @@ Theorem normal_derivation_determinism j
     (h : certified_derivation Σ j) : @determinism_property cf gc Σ j.
 Proof.
   induction h; cbn [determinism_property] in *; try exact tt.
+  (* The step, reduction and type judgements carry a second component: a step
+     of the derivation at hand is the only one of its source, and the
+     reductions of the source of a reduction of the derivation at hand are
+     pairwise comparable.  They are set aside here and proved at the end, so
+     that the rest of the proof reads the first components under their usual
+     names. *)
+  all: repeat match goal with
+    | IH : (_ -> False) × (forall v, _ -> _ = v) |- _ =>
+        let u := fresh IH "u" in destruct IH as [IH u]
+    | IH : (forall v, (forall w, _ -> False) -> _ -> _ -> _ = v) × _ |- _ =>
+        let u := fresh IH "p" in destruct IH as [IH u]
+    | IH : (forall A'' s', _ -> _ = A'') × _ |- _ =>
+        let u := fresh IH "p" in destruct IH as [IH u]
+    | IH : (forall m s', _ -> _ × _) × (forall v w, _ -> _ -> _ + _) |- _ =>
+        let u := fresh IH "p" in destruct IH as [IH u]
+    end.
+  all: try match goal with
+    | |- (_ -> False) × (forall v, _ -> _ = v) => split; [|shelve]
+    | |- (forall v, (forall w, _ -> False) -> _ -> _ -> _ = v) × _ =>
+        split; [|shelve]
+    | |- (forall A'' s', _ -> _ = A'') × _ => split; [|shelve]
+    | |- (forall m s', _ -> _ × _) × (forall v w, _ -> _ -> _ + _) =>
+        split; [|shelve]
+    end.
   all: try solve [intro hw; eapply beta_not_whnf; exact hw].
   (* primitive values *)
   all: try solve [intros u hu; pose proof (step_not_value_former _ _ _ hu) as hv; discriminate hv].
@@ -3573,7 +3627,7 @@ Proof.
     [reflexivity|exfalso; eauto]].
   all: try solve [intros v0 hns hr hv; depelim hr;
     [exfalso; exact (IHh1 hv)|];
-    pose proof (weak_head_step_unique wfΣ _ _ _ _ h1 hr1) as ->;
+    pose proof (IHh1u _ hr1) as ->;
     exact (IHh2 _ hns hr2 hv)].
   all: try solve [intros w hu; depelim hu;
     try head_absurd; congruence].
@@ -3747,21 +3801,23 @@ Proof.
       try (pose proof (whne_not_value_former _ _ h1) as hv;
         discriminate hv);
       try (exfalso; exact (whne_not_up _ _ _ _ h1)).
-      destruct (IHh2 _ _ _ hm2) as [en (C & D & hC1 & hC2 & eCD)].
+      destruct (IHh2 _ _ _ hm2) as [en ej].
       split; [exact en|].
       (* both inferred types reduce to whnfs that are chains of lifts over a
          sort; neither takes a step, so they are the same term *)
       depelim h3. depelim h3_1.
       depelim hm3. depelim hm3_1.
-      assert (toC : forall X C W n S u s, whnf Σ Γ W ->
-        deep_type_whnf Σ Γ W n S -> normal_type_el_eqb Σ u (nfSort s) S n = true ->
-        whred Σ Γ X C -> whred Σ Γ X W -> whred Σ Γ C W).
-      { intros X C0 W n0 S1 u1 s1 hw hd he hXC hXW.
-        destruct (whred_prefix wfΣ hXC hXW) as [hCW|hWC]; [exact hCW|].
+      (* the relation is read at the weak head normal form of the other type,
+         which takes no step *)
+      destruct (ej _ hm3_1_1) as (C & D & hC1 & hC2 & eCD).
+      assert (hCW0 : whred Σ Γ D A'2).
+      { unfold whred in hC2. depelim hC2; [apply dn_red_refl|].
+        exfalso. eapply (type_whnf_sort_el_no_step hm3_1_2 hm3_2 e0); eassumption. }
+      (* the reductions of the type at hand are comparable *)
+      assert (hCW : whred Σ Γ C A'0).
+      { destruct (IHh3p _ _ hC1 h3_1_1) as [hCW|hWC]; [exact hCW|].
         unfold whred in hWC. depelim hWC; [apply dn_red_refl|].
-        exfalso. eapply type_whnf_sort_el_no_step; eassumption. }
-      pose proof (toC _ _ _ _ _ _ _ h3_1_2 h3_2 e hC1 h3_1_1) as hCW.
-      pose proof (toC _ _ _ _ _ _ _ hm3_1_2 hm3_2 e0 hC2 hm3_1_1) as hCW0.
+        exfalso. eapply (type_whnf_sort_el_no_step h3_1_2 h3_2 e); eassumption. }
       (* both reducts reach chains of lifts over a sort, so neither is a lift
          of an inductive and the two are equal *)
       assert (C = D) as <-.
@@ -3770,10 +3826,11 @@ Proof.
         rw (strip_ind_up_core_sort hCW er0) (strip_ind_up_core_sort hCW0 er1) in eCD.
         exact eCD. }
       assert (eW : A'0 = A'2).
-      { destruct (whred_prefix wfΣ hCW hCW0) as [h'|h']; unfold whred in h';
-          depelim h'; try reflexivity; exfalso.
-        - eapply (type_whnf_sort_el_no_step h3_1_2 h3_2 e); eassumption.
-        - eapply (type_whnf_sort_el_no_step hm3_1_2 hm3_2 e0); eassumption. }
+      { unfold whred in hC2, hCW.
+        depelim hC2;
+          [|exfalso; eapply (type_whnf_sort_el_no_step hm3_1_2 hm3_2 e0); eassumption].
+        depelim hCW; [reflexivity|].
+        exfalso. eapply (type_whnf_sort_el_no_step hm3_1_2 hm3_2 e0); eassumption. }
       subst A'2.
       destruct (type_whnf_sort_el_core h3_2 e) as [r [er1 er2]].
       destruct (type_whnf_sort_el_core hm3_2 e0) as [r' [er1' er2']].
@@ -4166,7 +4223,7 @@ Proof.
         split; [exact en|]. exact (neutral_types_related_lower_r ej).
       - destruct (IHhm1 _ _ _ eq_refl) as [en ej].
         split; [exact en|].
-        depelim hm2. exact (neutral_types_related_red_r wfΣ hm2_1 ej). }
+        depelim hm2. exact (neutral_types_related_red_r hm2_1 ej). }
   1:{ intros m B s' hm. unfold deep_neutral in hm.
       remember (nj_neutral Γ (tConst c u) m B s') as j' eqn:ej' in hm.
       revert m B s' ej'.
@@ -4180,7 +4237,7 @@ Proof.
         split; [exact en|]. exact (neutral_types_related_lower_r ej).
       - destruct (IHhm1 _ _ _ eq_refl) as [en ej].
         split; [exact en|].
-        depelim hm2. exact (neutral_types_related_red_r wfΣ hm2_1 ej). }
+        depelim hm2. exact (neutral_types_related_red_r hm2_1 ej). }
   1:{ intros m B0 s' hm. unfold deep_neutral in hm.
       remember (nj_neutral Γ (tApp na sA sB A B f a) m B0 s')
         as j' eqn:ej' in hm.
@@ -4206,7 +4263,7 @@ Proof.
         split; [exact en|]. exact (neutral_types_related_lower_r ej).
       - destruct (IHhm1 _ _ _ eq_refl) as [en ej].
         split; [exact en|].
-        depelim hm2. exact (neutral_types_related_red_r wfΣ hm2_1 ej). }
+        depelim hm2. exact (neutral_types_related_red_r hm2_1 ej). }
   1:{ intros m B s' hm. unfold deep_neutral in hm.
       remember (nj_neutral Γ (tProj p u params s c) m B s')
         as j' eqn:ej' in hm.
@@ -4230,7 +4287,7 @@ Proof.
         split; [exact en|]. exact (neutral_types_related_lower_r ej).
       - destruct (IHhm1 _ _ _ eq_refl) as [en ej].
         split; [exact en|].
-        depelim hm2. exact (neutral_types_related_red_r wfΣ hm2_1 ej). }
+        depelim hm2. exact (neutral_types_related_red_r hm2_1 ej). }
   1:{ intros m B s' hm. unfold deep_neutral in hm.
       remember (nj_neutral Γ (tCase ci p c brs) m B s')
         as j' eqn:ej' in hm.
@@ -4264,7 +4321,7 @@ Proof.
         split; [exact en|]. exact (neutral_types_related_lower_r ej).
       - destruct (IHhm1 _ _ _ eq_refl) as [en ej].
         split; [exact en|].
-        depelim hm2. exact (neutral_types_related_red_r wfΣ hm2_1 ej). }
+        depelim hm2. exact (neutral_types_related_red_r hm2_1 ej). }
   1:{ intros m B s' hm. unfold deep_neutral in hm.
       remember (nj_neutral Γ (tCase ci p c brs) m B s')
         as j' eqn:ej' in hm.
@@ -4302,7 +4359,7 @@ Proof.
         split; [exact en|]. exact (neutral_types_related_lower_r ej).
       - destruct (IHhm1 _ _ _ eq_refl) as [en ej].
         split; [exact en|].
-        depelim hm2. exact (neutral_types_related_red_r wfΣ hm2_1 ej). }
+        depelim hm2. exact (neutral_types_related_red_r hm2_1 ej). }
   1:{ intros m B s' hm. unfold deep_neutral in hm.
       remember (nj_neutral Γ (tCase ci p c []) m B s')
         as j' eqn:ej' in hm.
@@ -4330,7 +4387,7 @@ Proof.
         split; [exact en|]. exact (neutral_types_related_lower_r ej).
       - destruct (IHhm1 _ _ _ eq_refl) as [en ej].
         split; [exact en|].
-        depelim hm2. exact (neutral_types_related_red_r wfΣ hm2_1 ej). }
+        depelim hm2. exact (neutral_types_related_red_r hm2_1 ej). }
   1:{ intros m B s' hm. unfold deep_neutral in hm.
       remember (nj_neutral Γ (mkApps (tFix mfix idx) args) m B s')
         as j' eqn:ej' in hm.
@@ -4346,25 +4403,26 @@ Proof.
         noconf he. subst args0. rw e in e0. noconf e0.
         pose proof (IHh2 _ hm2) as eds.
         destruct (IHh3 _ _ hm3) as [ens ej].
-        split; [|exact (neutral_types_related_of_joinable ej)].
+        split; [|rw ej; apply neutral_types_related_refl].
         cbn [normal_form_eqb]. rw !eqb_refl eds ens.
         reflexivity.
       - destruct (IHhm _ _ _ eq_refl) as [en ej].
         split; [exact en|]. exact (neutral_types_related_lower_r ej).
       - destruct (IHhm1 _ _ _ eq_refl) as [en ej].
         split; [exact en|].
-        depelim hm2. exact (neutral_types_related_red_r wfΣ hm2_1 ej). }
+        depelim hm2. exact (neutral_types_related_red_r hm2_1 ej). }
   1:{ intros m B s'' hm.
       destruct (IHh _ _ _ hm) as [en ej].
       split; [exact en|]. exact (neutral_types_related_lower_l ej). }
   1:{ intros m B s' hm.
       destruct (IHh1 _ _ _ hm) as [en ej].
       split; [exact en|].
-      depelim h2. exact (neutral_types_related_red_l wfΣ h2_1 ej). }
+      depelim h2.
+      exact (neutral_types_related_red_l (fun v hv => IHh2p _ _ hv h2_1) ej). }
   (* [dn_spine_nil]: the other walk on an empty list is the same rule, so the
      two results are the incoming type itself. *)
   1:{ intros m V hm. depelim hm.
-      split; [apply normal_form_eqb_refl|apply whred_joinable_refl]. }
+      split; [apply normal_form_eqb_refl|reflexivity]. }
   (* [dn_spine_cons]: the two walks consume the same annotation, since they
      consume the same list, and continue at the same product, the weak-head
      normal form the incoming type reduces to. *)
@@ -4478,6 +4536,82 @@ Proof.
          | H : _ = mkApps _ ?l |- _ =>
              destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
          end].
+  (* The components set aside at the start. *)
+  Unshelve.
+  (* the reductions of the source of a reduction are pairwise comparable *)
+  all: try solve [intros hns v0 w0 hv hw;
+    depelim hv; [|exfalso; eauto]; depelim hw; [|exfalso; eauto];
+    left; apply dn_red_refl].
+  all: try solve [intros hns v0 w0 hv hw; depelim hv; depelim hw;
+    [left; apply dn_red_refl
+    |left; eapply dn_red_step; eassumption
+    |right; eapply dn_red_step; eassumption
+    |pose proof (IHh1u _ hv1) as ->; pose proof (IHh1u _ hw1) as ->;
+     exact (IHh2p hns _ _ hv2 hw2)]].
+  all: try solve [exact (IHh1p IHh2)].
+  all: try solve [exact IHh1p].
+  (* a weak head step is the only one of its source *)
+  all: intros v hv.
+  (* the two fixpoint rules read their reduct off the SECOND derivation and
+     need no inversion at all *)
+  all: try solve [symmetry;
+    exact (snd (normal_derivation_step_fix _ hv _ _ _ _ _ eq_refl e) e0)].
+  all: try solve [symmetry;
+    exact (normal_derivation_step_fix_arg _ hv _ _ _ _ _ _ _ _
+             eq_refl e e0 h (fun w hw => eq_sym (IHhu w hw)))].
+  all: depelim hv.
+  all: try reflexivity.
+  (* an applied arity lift pushes only when its function is weak head normal,
+     and steps in its function otherwise: the two exclude each other by the
+     first components of the induction (TO_REVIEW note 94) *)
+  all: try solve [exfalso; match goal with IH : _ -> False |- _ =>
+    eapply IH; eapply dn_whnf_upA; eassumption end].
+  all: try solve [exfalso;
+    match goal with H : certified_derivation _ (nj_step _ (tUpA _ _ _) _) |- _ =>
+      destruct (whred1_upA_inv _ _ _ _ _ H) as [? [? _]] end;
+    match goal with IH : forall u, _ -> False |- _ =>
+      eapply IH; eassumption end].
+  all: try head_absurd.
+  all: try step_absurd.
+  all: try solve [exfalso; match goal with
+    | Hd : declared_inductive _ _ _ ?id, Hr : ind_relevance ?id = Relevant,
+      D : irrelevant_case_data _ _ _ _ _ _ |- _ =>
+        exact (relevance_absurd wfΣ Hd (ic_declared D) Hr (ic_relevance D))
+    end].
+  (* one rule against itself: a lookup, or the induction hypothesis, decides
+     the reduct *)
+  all: try (now f_equal; congruence).
+  all: try (now f_equal; eauto).
+  all: try (now apply ic_reduct_unique).
+  all: try (now cofix_spine_inj; f_equal; congruence).
+  all: annot_eta_det.
+  all: try quot_stuck_absurd_det.
+  all: try (now quot_mk_spine_inj_det; quot_decls_unique_det; f_equal; congruence).
+  all: try (now repeat f_equal; eauto).
+  - (* two unfoldings of one constant *)
+    pose proof d as dg. pose proof d0 as dg0.
+    unshelve eapply declared_constant_to_gen in dg, dg0; tea.
+    rw (declared_constant_inj _ _ dg dg0) in e. rw e in e0. now noconf e0.
+  - (* the application congruence against the fixpoint contraction: put the
+       congruence back together and let the spine lemma read the reduct *)
+    assert (hfull : whred1 Σ Γ (tApp na sA sB A B f a)
+        (tApp na sA sB A B f' a)) by now constructor.
+    exact (snd (normal_derivation_step_fix _ hfull _ _ _ _ _ H e) e0).
+  - (* the application congruence against the argument congruence: either the
+       shorter spine no longer reaches the recursive argument, and then it
+       cannot step, or it does and the induction hypothesis applies to it *)
+    destruct suffix as [|yy suf] using rev_ind; [|clear IHsuf].
+    + exfalso.
+      rw mkApps_app in H. cbn in H. unfold mkApp in H. noconf H.
+      destruct (normal_derivation_step_fix _ h _ _ _ _ _ eq_refl e) as [hlt _].
+      lia.
+    + rw app_comm_cons app_assoc mkApps_app in H. cbn in H.
+      unfold mkApp in H. noconf H.
+      assert (hshort : whred1 Σ Γ (mkApps (tFix mfix idx) (pre ++ a0 :: suf))
+          (mkApps (tFix mfix idx) (pre ++ mk_app_annot a0.(aa_name)
+             a0.(aa_sdom) a0.(aa_scod) a0.(aa_dom) a0.(aa_cod) a' :: suf)))
+        by (eapply dn_fix_arg; eassumption).
+      rw (IHhu _ hshort) app_comm_cons app_assoc. symmetry. now rw mkApps_app.
 Qed.
 
 End Det.
@@ -4490,7 +4624,7 @@ Theorem deep_type_unique {Γ A n m s s'} :
   deep_type Σ Γ A n s -> deep_type Σ Γ A m s' ->
   normal_form_eqb Σ n m = true × normal_sort_eqb Σ s s' = true.
 Proof.
-  intros h h'. exact (normal_derivation_determinism wfΣ hNorm hInj _ h _ _ h').
+  intros h h'. exact ((normal_derivation_determinism wfΣ hNorm hInj _ h).1 _ _ h').
 Qed.
 
 Theorem deep_normal_unique {Γ t n m A nA mA s s'} :
@@ -4505,6 +4639,47 @@ Theorem deep_whnf_nostep {Γ t u} :
   whnf Σ Γ t -> whred1 Σ Γ t u -> False.
 Proof.
   intros h. exact (normal_derivation_determinism wfΣ hNorm hInj _ h u).
+Qed.
+
+(** A weak head step is deterministic.  The statement is a component of the
+    simultaneous induction: an applied arity lift pushes only once the lifted
+    function is weak head normal (TO_REVIEW note 94), so that the push and the
+    step of the function exclude each other is the statement that a weak head
+    normal form does not step. *)
+Theorem weak_head_step_unique Γ t u v :
+  whred1 Σ Γ t u -> whred1 Σ Γ t v -> u = v.
+Proof.
+  intro h. exact ((normal_derivation_determinism wfΣ hNorm hInj _ h).2 v).
+Qed.
+
+Lemma whred_prefix {Γ t u v} :
+  whred Σ Γ t u -> whred Σ Γ t v -> whred Σ Γ u v + whred Σ Γ v u.
+Proof.
+  unfold whred. intros h1. remember (nj_red Γ t u) as j eqn:ej.
+  revert t u v ej.
+  induction h1; intros tt uu vv ej h2; noconf ej.
+  - left. exact h2.
+  - depelim h2.
+    + right. eapply dn_red_step; [exact h1_1|exact h1_2].
+    + pose proof (weak_head_step_unique _ _ _ _ h1_1 h2_1) as e.
+      subst. exact (IHh1_2 _ _ _ eq_refl h2_2).
+Qed.
+
+Lemma whred_joinable_red_l {Γ A A' B} :
+  whred Σ Γ A A' -> whred_joinable (Σ := Σ) Γ A B ->
+  whred_joinable (Σ := Σ) Γ A' B.
+Proof.
+  intros r [C [h1 h2]]. destruct (whred_prefix r h1) as [h|h].
+  - exists C. split; assumption.
+  - exists A'. split; [apply dn_red_refl|exact (whred_trans h2 h)].
+Qed.
+
+Lemma whred_joinable_red_r {Γ A B B'} :
+  whred Σ Γ B B' -> whred_joinable (Σ := Σ) Γ A B ->
+  whred_joinable (Σ := Σ) Γ A B'.
+Proof.
+  intros r h. apply whred_joinable_sym.
+  apply (whred_joinable_red_l r). now apply whred_joinable_sym.
 Qed.
 
 End DeterminismConsequences.
@@ -4683,7 +4858,7 @@ Lemma whnf_reduct_unique {Γ t u v} :
   whred Σ Γ t v -> whnf Σ Γ v -> u = v.
 Proof.
   intros r hu r' hv.
-  exact (normal_derivation_determinism wfΣ hNorm hInj _ r v
+  exact ((normal_derivation_determinism wfΣ hNorm hInj _ r).1 v
     (fun w hw => deep_whnf_nostep wfΣ hNorm hInj hu hw) r' hv).
 Qed.
 

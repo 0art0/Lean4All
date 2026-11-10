@@ -3869,6 +3869,12 @@ telescope argument added to `tUp`:
 
 RULED 2026-11-09: ok with 89.
 
+Superseded in part by note 94 (A), ruled 2026-11-10: the side condition of
+`dn_step_app` and the eager push "whatever the lifted function" below are
+gone. `dn_step_app` has no side premise, and `dn_upA_beta` fires only when
+the lifted function is a weak head normal form. The rest of this note
+stands.
+
 Decision. In the normalization judgments (`normal_derivation`,
 `certified_derivation`):
 - `tUpA T s' f` is a weak head normal form when `f` is one
@@ -4073,7 +4079,9 @@ Decision, in two stages.
    already does with `positivity_drop`. For the nested path `le_upA` must
    then relate the two stored arities, so that both sides step alike.
 
-## 94. The applied arity lift is not an evaluation frame (STOP, needs a ruling, 2026-11-09)
+## 94. The applied arity lift is not an evaluation frame (RULED 2026-11-10)
+
+RULED 2026-11-10: ok, go for A.
 
 **Finding.** Notes 87 to 89 fixed the certified reduction of the arity
 lift as EAGER: `dn_upA_beta` pushes an applied lift whatever the lifted
@@ -4156,6 +4164,60 @@ Not decided here: (A) changes the reduction rule of notes 87 to 89, and
 (B) changes the structure of the Template simulation; both are beyond a
 small spec question. The safechecker port stops at
 `template/TemplateConversionHeadRanks.v:255`.
+
+## 95. Step uniqueness under the lazy push is part of determinism (decided, to review, 2026-11-10)
+
+**Context.** Note 94 (A) makes `dn_upA_beta` take a weak head normal form
+certificate of the lifted function and removes the side premise of
+`dn_step_app`. The declarative rules are unchanged. Three consequences in
+`pcuic/theories/Conversion` were not foreseen by note 94 and are decided
+here.
+
+**(a) Uniqueness of the weak head step is no longer a syntactic lemma.**
+The two steps of `tApp (tUpA T s' f) a`, inside `f` and the push, are
+exclusive only because a weak head normal form does not step. That fact is
+the determinism theorem itself (a stuck irrelevant case analysis against
+its iota step needs the uniqueness of normal types). So the early lemma
+`normal_derivation_step_unique` is deleted, in `PCUICDeepNormalDeterminism.v`
+and in `PCUICNormalComplete.v`, and step uniqueness is a component of the
+main induction: the clause of `determinism_property` for `nj_step Γ t u` is
+`(whnf t -> False) × (forall v, whred1 t v -> u = v)`.
+`weak_head_step_unique` keeps its text and is stated after the main
+theorem. In `PCUICNormalComplete.v` it now takes `DeepNormalizationIn Σ`
+and `Property1 Σ` (it took nothing): the certified determinism theorem
+depends on both. Every user already had them in scope. `whred_prefix` and
+`whred_joinable_red_l/r` follow it and take the same arguments.
+
+**(b) The relation between the types of two neutrals is directional.**
+The main induction used `whred_prefix` (two reductions from one term are
+comparable) on reductions of the foreign derivation, which needs step
+uniqueness for terms the induction hypothesis does not cover. The relation
+is restated so that only our side needs it:
+`neutral_types_related Γ A B := forall B', whred B B' -> ∑ C D, whred A C ×
+whred B' D × strip_ind_up C = strip_ind_up D`, and the clauses for `nj_red`,
+`nj_red_type` (and `nj_type` in the certified file) carry a second
+component saying that the reductions of our term are comparable with our
+reduction. The spine clause ends with `U = V` in place of
+`whred_joinable Γ U V`. `neutral_types_related_sym` and `_of_joinable` are
+removed (no user). The conditional lemmas of `PCUICNormalComplete.v` that
+used the early step uniqueness (`red_whnf_unique` and its dependents) take
+it as a hypothesis `step_is_unique`, discharged by `weak_head_step_unique`
+at their one external use.
+
+**(c) Stuck erasures are closed under function prefixes.** In
+`PCUICErasureNormalDeterminism.v`, `stuck_at Γ' e` said that a typed term
+of erasure `e` steps only by steps erasure does not see. Under the lazy
+rule `tApp (tUpA T s' g) a` steps inside `g`, whose erasure is the function
+part of `e`. `stuck_at Γ' e` now quantifies over the typed terms whose
+erasure is `e` or a function prefix of the spine `e`
+(`e = mkApps (ea u) l`). Each stuck rule proves the prefix closed form
+(an application by its induction hypothesis, a fixpoint or quotient spine
+because a shorter spine is under-applied, atoms have no proper prefix).
+
+**Unchanged.** `Property1`, `DeepNormalizationIn`, the declarative rules,
+and the statements `normal_derivation_determinism` is used for
+(`deep_whnf_nostep`, `deep_type_unique`, `deep_normal_unique`,
+`weak_head_step_unique`, `whred_prefix`). No new assumption.
 
 ---
 

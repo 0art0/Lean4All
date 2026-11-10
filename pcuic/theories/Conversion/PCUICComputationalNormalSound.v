@@ -1546,7 +1546,7 @@ Fixpoint elementary_reduction {cf : checker_flags} {gc : GuardChecker} {Σ : glo
       forall T, typing Σ Γ (mkApps (tConst ind u) [n1; n2; n3; n4; n5]) T ->
         typing Σ Γ (tApp na sA sB A B n4.(aa_arg) mk3.(aa_arg)) T
   | dn_quot_ind_arg _ _ _ _ _ _ _ _ _ _ _ _ _ hq => elementary_reduction hq
-  | dn_step_app _ _ _ _ _ _ _ _ _ hf _ => elementary_reduction hf
+  | dn_step_app _ _ _ _ _ _ _ _ _ hf => elementary_reduction hf
   | dn_step_proj _ _ _ _ _ _ _ hc => elementary_reduction hc
   | dn_step_case _ _ _ _ _ _ _ _ _ _ hc => elementary_reduction hc
   | dn_red_refl _ _ => unit
@@ -1597,7 +1597,7 @@ Fixpoint comp_residuals {cf : checker_flags} {gc : GuardChecker} {Σ : global_en
       forall T, typing Σ Γ (mkApps (tConst ind u) [n1; n2; n3; n4; n5]) T ->
         typing Σ Γ (tApp na sA sB A B n4.(aa_arg) mk3.(aa_arg)) T
   | dn_quot_ind_arg _ _ _ _ _ _ _ _ _ _ _ _ _ hq => comp_residuals hq
-  | dn_step_app _ _ _ _ _ _ _ _ _ h1 _ => comp_residuals h1
+  | dn_step_app _ _ _ _ _ _ _ _ _ h1 => comp_residuals h1
   | dn_step_case _ _ _ _ _ _ _ _ _ _ h3 => comp_residuals h3
   | dn_step_proj _ _ _ _ _ _ _ h1 => comp_residuals h1
   | dn_red_refl _ _ => unit
@@ -1706,7 +1706,7 @@ Fixpoint comp_residuals {cf : checker_flags} {gc : GuardChecker} {Σ : global_en
     comp_residuals h1 × comp_residuals hw × comp_residuals h5
   | dn_normal_at_up _ _ _ _ _ _ _ _ _ _ _ _ _ h1 h2 => comp_residuals h1 × comp_residuals h2
 
-  | dn_upA_beta _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => unit
+  | dn_upA_beta _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ h1 => comp_residuals h1
   | dn_step_upA _ _ _ _ _ h1 => comp_residuals h1
   | dn_whnf_upA _ _ _ _ h1 => comp_residuals h1
   end.

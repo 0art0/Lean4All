@@ -328,10 +328,15 @@ Definition erasure_move (Γ Γ' : context) : Type :=
       so they are not joinable, only Chain related.
     - Spines start from Chain related types and end at Chain related
       types. *)
-(** Every typed term of erasure [e] in [Γ'] steps only by steps erasure
-    does not see. *)
+(** Every typed term whose erasure is [e], or a function prefix of the
+    application spine [e], steps in [Γ'] only by steps erasure does not see.
+    The prefixes are part of the statement because an applied arity lift is
+    an evaluation frame (note 94): a term of erasure [e] may be
+    [tApp (tUpA T s' g) a], whose steps include those of [g], a term whose
+    erasure is the function part of [e]. *)
 Definition stuck_at (Γ' : context) (e : term) : Type :=
-  forall u U u', e = ea u -> Σ ;;; Γ' |- u : U -> whred1 Σ Γ' u u' -> ea u' = ea u.
+  forall l u U u', e = mkApps (ea u) l -> Σ ;;; Γ' |- u : U -> whred1 Σ Γ' u u' ->
+    ea u' = ea u.
 
 (** Two telescopes related entry by entry: assumption types by a Chain, and
     the rest after substituting any two convertible instances (definitions
@@ -573,14 +578,15 @@ Proof.
 Qed.
 
 (** An application whose spine has a lift in function position (an arity
-    lift, note 89: a type lift is never applied) steps by the lift-beta rule
-    or inside its function, and both keep the erasure. *)
+    lift, note 89: a type lift is never applied) steps by the lift-beta rule,
+    which keeps the erasure, or inside its function (note 94: the applied
+    arity lift is an evaluation frame). *)
 Lemma spine_up_app_step {Γ na sA sB A B f a U v} :
+  (forall T f', Σ ;;; Γ |- f : T -> whred1 Σ Γ f f' -> ea f' = ea f) ->
   spine_up_free f = false -> Σ ;;; Γ |- tApp na sA sB A B f a : U ->
   whred1 Σ Γ (tApp na sA sB A B f a) v -> ea v = ea (tApp na sA sB A B f a).
 Proof.
-  induction f in na, sA, sB, A, B, a, U, v |- *; intros sf h hs; cbn in sf;
-    try discriminate sf.
+  intros Q sf h hs. destruct f; cbn in sf; try discriminate sf.
   - exfalso. exact (app_head_not_up h).
   - depelim hs.
     all: try solve [cbn in sf; discriminate sf].
@@ -593,7 +599,7 @@ Proof.
       | H : _ = tApp _ _ _ _ _ (mkApps _ _) _ |- _ => apply (f_equal spine_up_free) in H end;
       cbn in H; rw ?spine_up_free_mkApps in H; cbn in H; congruence].
     cbn [ea]. f_equal.
-    exact (IHf3 _ _ _ _ _ _ _ _ sf (annotated_app_head h) ltac:(eassumption)).
+    exact (Q _ _ (annotated_app_head h) ltac:(eassumption)).
   - depelim hs.
     all: try solve [cbn in sf; discriminate sf].
     all: try solve [match goal with
@@ -604,36 +610,69 @@ Proof.
       | H : tApp _ _ _ _ _ (mkApps _ _) _ = _ |- _ => apply (f_equal spine_up_free) in H
       | H : _ = tApp _ _ _ _ _ (mkApps _ _) _ |- _ => apply (f_equal spine_up_free) in H end;
       cbn in H; rw ?spine_up_free_mkApps in H; cbn in H; congruence].
-    + exfalso. eassumption.
+    + cbn [ea]. f_equal.
+      exact (Q _ _ (annotated_app_head h) ltac:(eassumption)).
     + match goal with |- context [up_at ?T _ _] => destruct T; reflexivity end.
 Qed.
 
-(** The steps of a lift keep the erasure, except the step of its code, and so
-    do the steps of an application whose spine has an arity lift in function
-    position; so a statement about the steps of typed terms whose spine is
-    free of lifts extends to all typed terms. *)
+(** The steps of a lift keep the erasure, except the step of its code; the
+    steps of an application whose spine has an arity lift in function
+    position keep it, except the steps of the function, whose erasure is a
+    prefix of the spine.  So a statement about the steps of the typed terms
+    with a spine free of lifts whose erasure is a prefix of [e] extends to
+    all typed terms. *)
 Lemma stuck_peel {Γ' e}
-  (P : forall u U u', e = ea u -> Σ ;;; Γ' |- u : U -> is_true (spine_up_free u) ->
-    whred1 Σ Γ' u u' -> ea u' = ea u) :
-  forall u U u', e = ea u -> Σ ;;; Γ' |- u : U ->
-    whred1 Σ Γ' u u' -> ea u' = ea u.
+  (P : forall l u U u', e = mkApps (ea u) l -> Σ ;;; Γ' |- u : U ->
+    is_true (spine_up_free u) -> whred1 Σ Γ' u u' -> ea u' = ea u) :
+  stuck_at Γ' e.
 Proof.
-  intro u. induction u; intros U u' eu h hs;
-    try exact (P _ _ _ eu h eq_refl hs).
+  intros sp u. revert sp. induction u; intros sp U u' eu h hs;
+    try exact (P _ _ _ _ eu h eq_refl hs).
   - depelim hs; cbn [ea]; try reflexivity.
     all: try solve [cbn; reflexivity].
     all: try head_absurd.
-    all: match goal with ih : forall _ _, _ -> _ -> _ -> ea _ = ea _ |- _ =>
-      exact (ih _ _ eu (up_code_typing h) ltac:(eassumption)) end.
+    all: match goal with ih : forall _ _ _, _ -> _ -> _ -> ea _ = ea _ |- _ =>
+      exact (ih _ _ _ eu (up_code_typing h) ltac:(eassumption)) end.
   - destruct (spine_up_free u3) eqn:sf.
-    + exact (P _ _ _ eu h sf hs).
-    + exact (spine_up_app_step sf h hs).
+    + exact (P _ _ _ _ eu h sf hs).
+    + match type of h with _ ;;; _ |- tApp ?na ?sA ?sB ?A ?B _ ?a : _ =>
+        exact (spine_up_app_step (fun T f' hT hf' =>
+          IHu3 (erase_annot (mk_app_annot na sA sB A B a) :: sp) T f' eu hT hf') sf h hs)
+      end.
   - (* a step under an arity lift is a step of the lifted function *)
     depelim hs; try head_absurd.
     destruct (PCUICComputationalNormalSound.ComputationalSoundness.inversion_tUpA_parts h)
       as (? & ? & ? & ? & ? & ? & ? & ? & _ & hg & _).
-    cbn [ea]. exact (IHu2 _ _ eu hg ltac:(eassumption)).
+    cbn [ea]. exact (IHu2 _ _ _ eu hg ltac:(eassumption)).
 Qed.
+
+(** An erasure that is not an application has no proper prefix. *)
+Lemma stuck_atom {Γ' e} :
+  isApp e = false ->
+  (forall u U u', e = ea u -> Σ ;;; Γ' |- u : U -> is_true (spine_up_free u) ->
+    whred1 Σ Γ' u u' -> ea u' = ea u) ->
+  stuck_at Γ' e.
+Proof.
+  intros na P. apply stuck_peel. intros l u U u' eu h nu hs.
+  destruct l as [|x l _] using rev_ind; [exact (P _ _ _ eu h nu hs)|].
+  exfalso. rw mkApps_app in eu. rw eu in na. discriminate na.
+Qed.
+
+(** The prefixes of a spine whose head is not an application. *)
+Lemma mkApps_prefix_inv (hd : term) eargs x l :
+  isApp hd = false -> mkApps hd eargs = mkApps x l ->
+  ∑ pre, (x = mkApps hd pre) * (eargs = pre ++ l).
+Proof.
+  intro na. revert eargs. induction l as [|y l ih] using rev_ind; intros eargs e.
+  - exists eargs. split; [symmetry; exact e|now rw app_nil_r].
+  - destruct eargs as [|z eargs _] using rev_ind.
+    + exfalso. rw mkApps_app in e. cbn in e. rw e in na. discriminate na.
+    + rw !mkApps_app in e. cbn in e. unfold mkApp in e. noconf e.
+      destruct (ih _ ltac:(eassumption)) as [pre [-> ->]].
+      exists pre. split; [reflexivity|]. rw -app_assoc. destruct y, z; cbn in *; subst.
+      reflexivity.
+Qed.
+
 
 (** * The steps of applications *)
 
@@ -716,7 +755,7 @@ Lemma whne_rel_stuck {Γ Γ' i} :
   option_map decl_body (nth_error Γ i) = Some None -> erasure_move Γ Γ' ->
   stuck_at Γ' (ea (tRel i)).
 Proof.
-  intros hb [_ ec]. refine (stuck_peel _). intros u U u' eu h nu hs.
+  intros hb [_ ec]. apply stuck_atom; [reflexivity|]. intros u U u' eu h nu hs.
   destruct u; cbn in eu, nu; try discriminate; try contradiction. noconf eu.
   depelim hs; try head_absurd.
   match goal with e : option_map decl_body (nth_error Γ' _) = _ |- _ =>
@@ -728,7 +767,7 @@ Lemma whne_const_stuck {Γ' c u decl} :
   declared_constant Σ c decl -> decl.(cst_body) = None ->
   stuck_at Γ' (ea (tConst c u)).
 Proof.
-  intros d hb. refine (stuck_peel _). intros v U v' ev h nv hs.
+  intros d hb. apply stuck_atom; [reflexivity|]. intros v U v' ev h nv hs.
   destruct v; cbn in ev, nv; try discriminate; try contradiction. noconf ev.
   depelim hs; try head_absurd.
   pose proof d as dg. pose proof d0 as dg0.
@@ -742,7 +781,13 @@ Lemma whne_app_stuck {Γ Γ' na sA sB A B f a T} :
   Σ ;;; Γ |- tApp na sA sB A B f a : T -> is_relevant typing Σ Γ T ->
   stuck_at Γ' (ea (tApp na sA sB A B f a)).
 Proof.
-  intros wf hfix hq ih ht hr. refine (stuck_peel _). intros v U v' ev h nv hs.
+  intros wf hfix hq ih ht hr. refine (stuck_peel _). intros l v U v' ev h nv hs.
+  destruct l as [|x l _] using rev_ind.
+  2:{ (* a proper prefix: a prefix of the function *)
+    assert (ef : ea f = mkApps (ea v) l).
+    { rw mkApps_app in ev. cbn in ev. unfold mkApp in ev. congruence. }
+    exact (ih _ (annotated_app_head ht) (app_function_relevant ht hr) _ _ _ _ ef h hs). }
+  cbn [mkApps] in ev.
   destruct v; cbn in ev, nv; try discriminate; try contradiction. noconf ev.
   rename v3 into g. assert (ef : ea f = ea g) by congruence.
   pose proof (whne_spine_up_free _ _ wf) as sf.
@@ -754,7 +799,7 @@ Proof.
   - exfalso. rw -(erase_quot_eliminator_headb _ _ sg) -ef (erase_quot_eliminator_headb _ _ sf) hq in hv.
     discriminate hv.
   - cbn [ea]. f_equal.
-    exact (ih _ (annotated_app_head ht) (app_function_relevant ht hr) _ _ _ ef
+    exact (ih _ (annotated_app_head ht) (app_function_relevant ht hr) [] _ _ _ ef
       (annotated_app_head h) hs').
 Qed.
 
@@ -767,7 +812,7 @@ Lemma whne_case_stuck {Γ Γ' ci p c brs mdecl idecl T} :
   Σ ;;; Γ |- tCase ci p c brs : T ->
   stuck_at Γ' (ea (tCase ci p c brs)).
 Proof.
-  intros d hrel wc ih ht. refine (stuck_peel _). intros v U v' ev h nv hs.
+  intros d hrel wc ih ht. apply stuck_atom; [reflexivity|]. intros v U v' ev h nv hs.
   destruct v; cbn in ev, nv; try discriminate; try contradiction.
   noconf ev.
   depelim hs; try head_absurd.
@@ -784,7 +829,7 @@ Proof.
     unshelve eapply declared_inductive_to_gen in dg, dg'; tea.
     destruct (declared_inductive_inj dg dg') as [-> ->].
     destruct (PCUICComputationalNormalSound.ComputationalSoundness.annotated_case_parts h) as [? [? [? [_ [_ [hv _]]]]]].
-    refine (ih _ hc (PCUICComputationalNormalSound.ComputationalSoundness.annotated_ind_is_relevant wfΣ hdi hrel hI) _ _ _ _
+    refine (ih _ hc (PCUICComputationalNormalSound.ComputationalSoundness.annotated_ind_is_relevant wfΣ hdi hrel hI) [] _ _ _ _
       hv ltac:(eassumption)).
     first [assumption | symmetry; assumption | congruence].
 Qed.
@@ -795,7 +840,7 @@ Lemma whne_case_empty_stuck {Γ' ci p c brs mdecl idecl} :
   idecl.(ind_ctors) = [] ->
   stuck_at Γ' (ea (tCase ci p c brs)).
 Proof.
-  intros d hirr hc. refine (stuck_peel _). intros v U v' ev h nv hs.
+  intros d hirr hc. apply stuck_atom; [reflexivity|]. intros v U v' ev h nv hs.
   destruct v; cbn in ev, nv; try discriminate; try contradiction.
   noconf ev.
   exfalso. depelim hs; try head_absurd.
@@ -889,7 +934,7 @@ Lemma whne_proj_stuck {Γ Γ' p u pars s c T} :
   Σ ;;; Γ |- tProj p u pars s c : T -> is_relevant typing Σ Γ T ->
   stuck_at Γ' (ea (tProj p u pars s c)).
 Proof.
-  intros wc ih ht hr. refine (stuck_peel _). intros v U v' ev h nv hs.
+  intros wc ih ht hr. apply stuck_atom; [reflexivity|]. intros v U v' ev h nv hs.
   destruct v; cbn in ev, nv; try discriminate; try contradiction.
   noconf ev.
   depelim hs; try head_absurd.
@@ -901,7 +946,7 @@ Proof.
   - cbn [ea]. f_equal.
     destruct (annotated_projection_inversion ht) as [md [id [cd [pd [_ [_ [hc _]]]]]]].
     destruct (annotated_projection_inversion h) as [md' [id' [cd' [pd' [_ [_ [hv _]]]]]]].
-    refine (ih _ hc (projection_record_relevant ht hr) _ _ _ _ hv ltac:(eassumption)).
+    refine (ih _ hc (projection_record_relevant ht hr) [] _ _ _ _ hv ltac:(eassumption)).
     first [assumption | symmetry; assumption | congruence].
 Qed.
 
@@ -972,7 +1017,7 @@ Proof. intro hs. exact (fix_step_property_holds _ hs _ _ _ eq_refl). Qed.
 Lemma whne_fix_undef_stuck {Γ' mfix idx} :
   unfold_fix mfix idx = None -> stuck_at Γ' (ea (tFix mfix idx)).
 Proof.
-  intros hu. refine (stuck_peel _). intros v U v' ev h nv hs. exfalso.
+  intros hu. apply stuck_atom; [reflexivity|]. intros v U v' ev h nv hs. exfalso.
   destruct (erase_fix_spine_inv v (erase_defs mfix) idx [] nv (eq_sym ev))
     as [mf [args' [[-> em] _]]].
   destruct (fix_step_cases hs) as [narg [fn [a [[[hu' _] _] _]]]].
@@ -983,14 +1028,16 @@ Lemma whne_fix_short_stuck {Γ' mfix idx args narg fn} :
   unfold_fix mfix idx = Some (narg, fn) -> nth_error (map aa_arg args) narg = None ->
   stuck_at Γ' (ea (mkApps (tFix mfix idx) args)).
 Proof.
-  intros hu hn. refine (stuck_peel _). intros v U v' ev h nv hs. exfalso.
+  intros hu hn. refine (stuck_peel _). intros l v U v' ev h nv hs. exfalso.
   rw erase_mkApps in ev.
-  destruct (erase_fix_spine_inv v (erase_defs mfix) idx _ nv (eq_sym ev))
+  destruct (mkApps_prefix_inv (ea (tFix mfix idx)) _ _ _ eq_refl ev) as [pre [ev' epl]].
+  destruct (erase_fix_spine_inv v (erase_defs mfix) idx _ nv ev')
     as [mf [args' [[-> em] el]]].
   destruct (fix_step_cases hs) as [narg' [fn' [a [[[hu' hn'] _] _]]]].
   apply erase_unfold_fix in hu, hu'. rw em hu in hu'. noconf hu'.
   apply nth_error_None in hn. apply nth_error_Some_length in hn'.
-  apply (f_equal (@List.length _)) in el. rw !length_map in el, hn. lia.
+  apply (f_equal (@List.length _)) in el, epl. rw length_app in epl.
+  rw !length_map in el, hn, epl. lia.
 Qed.
 
 Lemma fix_spine_relevance {Γ Γ' mfix mfix' idx args args' T T' narg fn a a'} :
@@ -1012,16 +1059,19 @@ Lemma whne_fix_stuck_stuck {Γ Γ' mfix idx args narg fn a T} :
   Σ ;;; Γ |- mkApps (tFix mfix idx) args : T ->
   stuck_at Γ' (ea (mkApps (tFix mfix idx) args)).
 Proof.
-  intros hu hn wa ih ht. refine (stuck_peel _). intros v U v' ev h nv hs.
+  intros hu hn wa ih ht. refine (stuck_peel _). intros l v U v' ev h nv hs.
   rw erase_mkApps in ev.
-  destruct (erase_fix_spine_inv v (erase_defs mfix) idx _ nv (eq_sym ev))
+  destruct (mkApps_prefix_inv (ea (tFix mfix idx)) _ _ _ eq_refl ev) as [pre [ev' epl]].
+  destruct (erase_fix_spine_inv v (erase_defs mfix) idx _ nv ev')
     as [mf [args' [[-> em] el]]].
   destruct (fix_step_cases hs) as [narg' [fn' [a' [[[hu' hn'] hr] hc]]]].
   pose proof hu as hu0. apply erase_unfold_fix in hu0, hu'. rw em hu0 in hu'. noconf hu'.
   rw nth_error_map in hn. destruct (nth_error args narg) as [a0|] eqn:ha0; noconf hn.
   assert (eaa : ea a'.(aa_arg) = ea a0.(aa_arg)).
-  { apply (f_equal (fun l => nth_error l narg)) in el. rw !nth_error_map hn' ha0 in el.
-    cbn in el. noconf el. assumption. }
+  { subst pre. apply (f_equal (fun l => nth_error l narg)) in epl.
+    rw nth_error_app_lt in epl; [rw length_map; exact (nth_error_Some_length hn')|].
+    rw !nth_error_map hn' ha0 in epl.
+    cbn in epl. noconf epl. symmetry. assumption. }
   destruct hc as [hc|[a'' [ha hev]]].
   - exfalso. unfold is_constructor in hc. rw nth_error_map hn' in hc. cbn in hc.
     apply erase_isConstruct_app in hc. rw eaa (whne_isConstruct_erase _ _ wa) in hc.
@@ -1029,7 +1079,7 @@ Proof.
   - apply hev.
     destruct (spine_argument_typing ht ha0) as [hta hda].
     destruct (spine_argument_typing h hn') as [hta' _].
-    refine (ih _ hta _ _ _ _ (eq_sym eaa) hta' ha).
+    refine (ih _ hta _ [] _ _ _ (eq_sym eaa) hta' ha).
     exists a0.(aa_sdom). split; [exact hda|constructor].
     exact (fix_spine_relevance ht h em hu ha0 hn' hr).
 Qed.
@@ -1040,9 +1090,10 @@ Lemma whne_fix_irrel_stuck {Γ Γ' mfix idx args narg fn a T} :
   Σ ;;; Γ |- mkApps (tFix mfix idx) args : T ->
   stuck_at Γ' (ea (mkApps (tFix mfix idx) args)).
 Proof.
-  intros hu hn hirr ht. refine (stuck_peel _). intros v U v' ev h nv hs. exfalso.
+  intros hu hn hirr ht. refine (stuck_peel _). intros l v U v' ev h nv hs. exfalso.
   rw erase_mkApps in ev.
-  destruct (erase_fix_spine_inv v (erase_defs mfix) idx _ nv (eq_sym ev))
+  destruct (mkApps_prefix_inv (ea (tFix mfix idx)) _ _ _ eq_refl ev) as [pre [ev' epl]].
+  destruct (erase_fix_spine_inv v (erase_defs mfix) idx _ nv ev')
     as [mf [args' [[-> em] el]]].
   destruct (fix_step_cases hs) as [narg' [fn' [a' [[[hu' hn'] hr] _]]]].
   pose proof hu as hu0. apply erase_unfold_fix in hu0, hu'. rw em hu0 in hu'. noconf hu'.
@@ -1116,16 +1167,18 @@ Lemma whne_quot_lift_stuck {Γ Γ' lift u decl n1 n2 n3 n4 n5 n6 T} :
   Σ ;;; Γ |- mkApps (tConst lift u) [n1; n2; n3; n4; n5; n6] : T ->
   stuck_at Γ' (ea (mkApps (tConst lift u) [n1; n2; n3; n4; n5; n6])).
 Proof.
-  intros d hk wn hmk ih ht. refine (stuck_peel _). intros v U v' ev h nv hs.
+  intros d hk wn hmk ih ht. refine (stuck_peel _). intros l v U v' ev h nv hs.
   rw erase_mkApps in ev.
-  destruct (erase_const_spine_inv v lift u _ nv (eq_sym ev))
+  destruct (mkApps_prefix_inv (ea (tConst lift u)) _ _ _ eq_refl ev) as [pre [ev' epl]].
+  destruct (erase_const_spine_inv v lift u _ nv ev')
     as [args [-> el]].
   assert (hl : #|args| <= 6).
-  { apply (f_equal (@List.length _)) in el. rw length_map in el. cbn in el. lia. }
+  { apply (f_equal (@List.length _)) in el, epl. rw length_app in epl.
+    rw length_map in el. cbn in epl. lia. }
   destruct (quot_lift_step_property_holds _ hs _ _ _ _ eq_refl d hk hl)
     as [m1 [m2 [m3 [m4 [m5 [m6 [-> hc]]]]]]].
-  cbn in el. noconf el.
-  assert (e6 : ea m6.(aa_arg) = ea n6.(aa_arg)) by assumption.
+  subst pre. cbn in epl. noconf epl.
+  assert (e6 : ea m6.(aa_arg) = ea n6.(aa_arg)) by (symmetry; assumption).
   destruct hc as [[mk [u' [decl' [k1 [k2 [k3 [[dm hm] heq]]]]]]]|[q' [hq hev]]].
   - exfalso.
     assert (ht' : quot_mk_spineb Σ (ea n6.(aa_arg)) = true).
@@ -1134,7 +1187,7 @@ Proof.
   - apply hev.
     destruct (spine_argument_typing (n := 5) ht eq_refl) as [hta hda].
     destruct (spine_argument_typing (n := 5) h eq_refl) as [hta' _].
-    refine (ih _ hta _ _ _ _ (eq_sym e6) hta' hq).
+    refine (ih _ hta _ [] _ _ _ (eq_sym e6) hta' hq).
     exists n6.(aa_sdom). split; [exact hda|constructor].
     exact (quot_lift_argument_relevant wfΣ hNorm hInj d hk ht).
 Qed.
@@ -1568,7 +1621,7 @@ Lemma whne_case_irrel_stuck {Γ Γ' ci p c brs T} (d : irrelevant_case_data Σ �
     (List.rev (ind_telescope d.(ic_mdecl) d.(ic_idecl) p.(puinst))) np) ->
   stuck_at Γ' (ea (tCase ci p c brs)).
 Proof.
-  intros em ht dl ihl dr ihr hg da iha. refine (stuck_peel _). intros v U v' ev h nv hs.
+  intros em ht dl ihl dr ihr hg da iha. apply stuck_atom; [reflexivity|]. intros v U v' ev h nv hs.
   destruct v; cbn in nv; try (cbn in ev; discriminate); try contradiction.
   pose proof ev as ev0. cbn in ev. noconf ev.
   depelim hs; try head_absurd; exfalso.
@@ -1911,7 +1964,7 @@ Proof.
   - intros U e hu he hs.
     pose proof (fst (ComputationalCertification.computation_step_sound wfΣ hNorm hInj hHeads hr1 hu)) as hv.
     destruct (erased_red_case _ _ _ _ he) as [<-|[y [st r]]].
-    + assert (ev : ea u = ea t) by exact (hs t U u eq_refl hu hr1).
+    + assert (ev : ea u = ea t) by exact (hs [] t U u eq_refl hu hr1).
       apply (IHhr2 U); [exact hv|rw ev; apply er_refl|exact hs].
     + destruct (erase_step Σ (nj_step Γ t u) hr1) as [ev|st'].
       * apply (IHhr2 U); [exact hv| |exact hs].
@@ -2028,7 +2081,7 @@ Proof.
       pose proof (fst (ComputationalCertification.computation_step_sound wfΣ hNorm hInj hHeads h1 hu)) as hv;
       assert (ev : e = ea y) by
         (destruct (erase_step Σ _ h1) as [ev|st]; [congruence|];
-         rw -eu in st; pose proof (hst _ st _ _ _ eu hu h1) as h; congruence);
+         rw -eu in st; pose proof (hst _ st [] _ _ _ eu hu h1) as h; congruence);
       exact (ih _ _ _ eq_refl hv ev hst) end.
 Qed.
 
@@ -2231,7 +2284,7 @@ Qed.
 
 Lemma swap_stuck {Γ t t' T e} :
   whred1 Σ Γ t t' -> Σ ;;; Γ |- t : T -> stuck_at Γ e -> ea t = e -> ea t' = ea t.
-Proof. intros hs ht st et. exact (st t T t' (eq_sym et) ht hs). Qed.
+Proof. intros hs ht st et. exact (st [] t T t' (eq_sym et) ht hs). Qed.
 
 Lemma erasure_move_sym {Γ Γ' T t} :
   Σ ;;; Γ |- t : T -> erasure_move Γ Γ' -> erasure_move Γ' Γ.

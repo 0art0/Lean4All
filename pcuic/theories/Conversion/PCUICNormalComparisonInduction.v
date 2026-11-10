@@ -375,7 +375,7 @@ Proof.
       pose proof (f_equal head shape) as heads; rw head_mkApps in heads; discriminate heads
     end.
   - match goal with step : certified_derivation _ (nj_step _ _ _) |- _ =>
-      pose proof (weak_head_step_unique wfΣ _ _ _ _ step (dn_zeta Σ Γ na sd b X Y R)) as same
+      pose proof (weak_head_step_unique wfΣ normalizes injective _ _ _ _ step (dn_zeta Σ Γ na sd b X Y R)) as same
     end.
     subst.
     rename t into sorted.
@@ -1427,7 +1427,8 @@ Proof.
       assert (reduced : whred Σ Γ A A' × whnf Σ Γ A').
       { unfold deep_red_type in h1. depelim h1. split; assumption. }
       destruct reduced as [redA' whnfA'].
-      pose proof (red_whnf_unique wfΣ (fun Γ t u => deep_whnf_nostep wfΣ normalizes injective)
+      pose proof (red_whnf_unique (weak_head_step_unique wfΣ normalizes injective)
+        (fun Γ t u => deep_whnf_nostep wfΣ normalizes injective)
         Γ A A0 A' redA whnfA0 redA' whnfA') as <-.
       exact ((snd IHh3) bound types Δ bridge wfΔ A0 (dn_red_refl Σ Γ A0) whnfA0 opaqueA sprop opaque smaller).
 
