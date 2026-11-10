@@ -164,7 +164,7 @@ Therefore this dialect adds Rocq-only information in exactly two ways:
 
 1. **Extra inner keys** inside a shared tag's object, which a Lean reader ignores
    (`relevance` in binders, `ind` and `npars` in `proj`).
-2. **New top-level tags** (`prop`, `ind`, `construct`, `cast`, `case`, `fix`, `cofix`,
+2. **New top-level tags** (`prop`, `ind`, `construct`, `natLit`, `cast`, `case`, `fix`, `cofix`,
    `unsupported`, `univs`, `retro`, `rconst`, `rinductive`), on which a Lean reader fails
    cleanly.
 
@@ -317,6 +317,7 @@ by the Rocq parser, Lean files only by the translator.
 {"ie":i,"prop":null}                                              tSort Prop
 {"ie":i,"ind":{"idx":j,"name":n,"us":[l..]}}                      tInd {| inductive_mind := n; inductive_ind := j |} u
 {"construct":{"cidx":c,"idx":j,"name":n,"us":[l..]},"ie":i}       tConstruct (n, j) c u
+{"ie":i,"natLit":{"idx":j,"name":n,"value":v}}                  tNat (n, j) v
 {"cast":{"expr":e,"kind":"cast"|"vmcast"|"nativecast","type":t},"ie":i}   tCast e kind t
 {"case":{"branches":[BR..],"ind":{"idx":j,"name":n},"npar":p,
          "pred":{"invert":null|[e..],"names":[B..],"params":[e..],"return":r,"us":[l..]},
@@ -331,6 +332,12 @@ by the Rocq parser, Lean files only by the translator.
 
 - `case.relevance` is the case's `ci_relevance`. It is **required**, and writers always
   write it.
+- `natLit.value` is an arbitrary nonnegative decimal integer, stored as a binary
+  payload rather than a successor chain. Inference checks the actual completed
+  declaration at `name`, requires member zero and the validated, universe-free
+  Type1 Nat constructor shape, and rejects temporary arity-only signatures. One reduction step exposes
+  zero or successor with a binary predecessor. No native arithmetic operation
+  bodies are trusted by this format.
 - `pred.invert` is `null` or the list of index terms (`pinvert`). `names` lists binders in
   the stored (innermost-first) order of Template.
 - `unsupported` is written by the total printer for `tVar`, `tEvar`, `tInt`, `tFloat`,
@@ -635,7 +642,7 @@ In `export/theories`, closed under the global context (only the primitive types
   a quotient primitive has the same kind. `xequiv H ns ns'` (expressions over the universe
   parameters `ns`, `ns'`) is the least equivalence closed under congruence (binder, constant
   and projection names by `name_equiv`, levels by `lev_equiv`) with two more rules: `xe_nat`,
-  a decimal `natVal` of at most 100000 is its `Nat.succ` chain, and `xe_eta`,
+  a decimal `natVal` has its canonical decimal spelling, and `xe_eta`,
   `fun/let Δ => c ext(Δ)` is `c` for a nonempty telescope `Δ` whose types and values have
   normal forms and a head `c` (an inductive type or constructor of the file, up to
   `canon_name`); `xequiv_iff`: two expressions over parameters that render
@@ -933,8 +940,8 @@ does not refine (`canon_name`, the projection forms, `nNamed ""`), so the inject
 theorem of section 13 does not cover them: a residual.
 
 The Lean normal form (`LeanNorm.canon_x`, on the declarations `resolve` reads): names as
-above; levels normalised by `norm_xlev` (below); `natVal` as chains of `Nat.succ` over
-`Nat.zero` (at most 100000); a chain of `fun`/`let` binders whose body applies an inductive
+above; levels normalised by `norm_xlev` (below); `natVal` retains a canonical decimal
+literal without a numeric cap; a chain of `fun`/`let` binders whose body applies an inductive
 type or a constructor of the file to the `fun`-bound variables, in
 order, is that head (the Lean image of `contract_heads`; this also contracts, inside a
 constructor type, a chain headed by the block itself, which the read-back contracts with
@@ -946,7 +953,7 @@ rules in the order of the constructors; declarations and recursors sorted by
 declarations whose meta object `lfile_of` never writes, so (R2) fails for certain:
 `print_no_normal_form`, `DialectSpec.lean_back_agrees_normal_form`; `--explain`
 names the declaration and the reason, or the clashing names) for a string
-literal, a literal beyond 100000, an unbound level, more than 12 universe parameters, a
+literal, a malformed decimal natural literal, an unbound level, more than 12 universe parameters, a
 recursor whose rules are not one per constructor, two universe parameters of a declaration,
 or two declarations, constructors or recursors of the file, whose names are equal after
 `canon_name`; nor for two inputs whose normal form `resolve` would not read back

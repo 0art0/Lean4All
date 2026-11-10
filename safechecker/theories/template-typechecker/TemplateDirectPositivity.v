@@ -855,7 +855,8 @@ Proof.
         [now exists raw'|discriminate]. }
     destruct t as [n|name|e args|s|su su' U|na sa sb A B|na sa sb A B b|na sb b A body B|
       na sa sb A B f a|kn inst|ind inst args|ind k inst args|ci p c brs|
-      pr inst pars s c|ds idx|ds idx|prim|TT s' g].
+      pr inst pars s c|ds idx|ds idx|prim|TT s' g| native_ind native_value].
+    all: try (cbn [trans direct_positivity_reduct] in reduces; discriminate).
     all: try discriminate fixhead.
     all: try (exfalso; exact root).
     all: try (destruct (plain eq_refl I I) as [raw' reduces'];

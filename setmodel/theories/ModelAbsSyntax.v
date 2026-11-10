@@ -372,7 +372,7 @@ Definition head_tag (t : term) : nat :=
   | tLambda _ _ _ _ _ _ => 5 | tLetIn _ _ _ _ _ _ => 6 | tApp _ _ _ _ _ _ _ => 7
   | tConst _ _ => 8 | tInd _ _ _ => 9 | tConstruct _ _ _ _ => 10 | tCase _ _ _ _ => 11
   | tProj _ _ _ _ _ => 12 | tFix _ _ => 13 | tCoFix _ _ => 14 | tPrim _ => 15
-  | tUp _ _ _ => 16 | tUpA _ _ _ => 17
+  | tUp _ _ _ => 16 | tUpA _ _ _ => 17 | tNat _ _ => 18
   end.
 
 Lemma head_tag_erase t : head_tag (erase t) = head_tag t.

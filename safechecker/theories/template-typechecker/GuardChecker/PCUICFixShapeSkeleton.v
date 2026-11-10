@@ -194,7 +194,7 @@ Lemma strip_prods_skeleton n t Δ T :
 Proof.
   induction n in t, Δ, T |- *; [now intros [= <- <-]|].
   cbn. rw strip_up_skeleton -(skeleton_strip_up t).
-  destruct (strip_up t) as [| | | | | na sA sB X B| | | | | | | | | | | | ]; cbn [annotation_skeleton]; try discriminate.
+  destruct (strip_up t) as [| | | | | na sA sB X B| | | | | | | | | | | | | native_ind native_value ]; cbn [annotation_skeleton]; try discriminate.
   destruct (strip_prods n B) as [[Δ' T']|] eqn:e; cbn; [|discriminate].
   intros [= <- <-]. have h := IHn _ _ _ e.
   destruct (strip_prods n (annotation_skeleton B)) as [[]|]; cbn in h |- *; congruence.
@@ -210,7 +210,7 @@ Proof.
   have h := strip_prods_skeleton _ _ _ _ e.
   destruct (strip_prods (rarg d) (annotation_skeleton (dtype d))) as [[Δ T]|]; cbn in h; [|discriminate].
   injection h as ->. rw strip_up_skeleton -(skeleton_strip_up T').
-  destruct (strip_up T') as [| | | | | na sA sB X B| | | | | | | | | | | | ]; cbn [annotation_skeleton]; try discriminate.
+  destruct (strip_up T') as [| | | | | na sA sB X B| | | | | | | | | | | | | native_ind native_value ]; cbn [annotation_skeleton]; try discriminate.
   rw strip_up_skeleton -(skeleton_strip_up X).
   destruct (strip_up X); cbn [annotation_skeleton]; try discriminate. exact.
 Qed.
@@ -220,7 +220,7 @@ Lemma strip_prods_nl_snd n t :
   option_map snd (strip_prods n (nl t)) = option_map (fun x => nl x.2) (strip_prods n t).
 Proof.
   induction n in t |- *; [reflexivity|].
-  cbn. rw strip_up_nl. destruct (strip_up t) as [| | | | | na sA sB X B| | | | | | | | | | | | ]; try reflexivity. cbn. specialize (IHn B).
+  cbn. rw strip_up_nl. destruct (strip_up t) as [| | | | | na sA sB X B| | | | | | | | | | | | | native_ind native_value ]; try reflexivity. cbn. specialize (IHn B).
   destruct (strip_prods n (nl B)) as [[]|], (strip_prods n B) as [[]|];
     cbn in *; congruence.
 Qed.
@@ -232,7 +232,7 @@ Proof.
   destruct (strip_prods (rarg d) (nl (dtype d))) as [[Δ T]|],
     (strip_prods (rarg d) (dtype d)) as [[Δ' T']|]; cbn in h; try discriminate; [|reflexivity].
   injection h as ->. rw strip_up_nl.
-  destruct (strip_up T') as [| | | | | na sA sB X B| | | | | | | | | | | | ]; try reflexivity. cbn [nl].
+  destruct (strip_up T') as [| | | | | na sA sB X B| | | | | | | | | | | | | native_ind native_value ]; try reflexivity. cbn [nl].
   rw strip_up_nl. destruct (strip_up X); reflexivity.
 Qed.
 

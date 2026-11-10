@@ -1,5 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
-From Stdlib Require Import ssreflect.
+From Stdlib Require Import NArith ssreflect.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICTyping PCUICSigmaCalculus.
@@ -108,6 +108,28 @@ Definition fix_val (n : nat) (tys : list ZFSet) (bods : list (list ZFSet -> ZFSe
   ⋃ (ZFcomp (nth idx tys ∅)
        (fun y => exS (list ZFSet) (fun l => uniqueS (fix_sol n tys bods) l ∧ y ≡ nth idx l ∅))).
 
+Lemma iter_set_ext n (f f' : ZFSet -> ZFSet) z z' :
+ (forall x, f x ≡ f' x) -> z ≡ z' -> Nat.iter n f z ≡ Nat.iter n f' z'.
+Proof.
+ intros step seed;induction n;cbn;[exact seed|].
+ exact (trans (fequal f IHn) (step _)).
+Qed.
+
+(** A proof-only constructor fold gives compact literals their set meaning.
+    The executable checker never evaluates this unary specification. *)
+Definition interp_native (g : genv) (v : valuation) (ind : inductive)
+    (value : NatLit.natlit) : ZFSet :=
+ Nat.iter (N.to_nat (NatLit.to_N value))
+   (fun previous => g_ctor g ind 1 [] v [previous]) (g_ctor g ind 0 [] v []).
+
+Lemma interp_native_ext g v g' v' ind ind' value :
+ (forall k args, g.(g_ctor) ind k [] v args ≡ g'.(g_ctor) ind' k [] v' args) ->
+ interp_native g v ind value ≡ interp_native g' v' ind' value.
+Proof.
+ intros coherent;unfold interp_native;apply iter_set_ext;
+ [intros x;apply coherent|apply coherent].
+Qed.
+
 Fixpoint interp (g : genv) (v : valuation) (γ : nat -> ZFSet) (t : term) {struct t} : ZFSet :=
   match t with
   | tRel n => γ n
@@ -143,10 +165,23 @@ Fixpoint interp (g : genv) (v : valuation) (γ : nat -> ZFSet) (t : term) {struc
   | tFix mfix idx =>
     fix_val #|mfix| (map (fun d => interp g v γ d.(dtype)) mfix)
       (map (fun d vals => interp g v (ctx_env #|mfix| vals γ) d.(dbody)) mfix) idx
+  | tNat ind value => interp_native g v ind value
   | tUp _ _ A => interp g v γ A
   | tUpA _ _ f => interp g v γ f
   | _ => ∅
   end.
+
+Lemma interp_native_view g v γ ind value :
+ interp g v γ (PCUICCumulativitySpec.nat_literal_view ind value) ≡
+ interp_native g v ind value.
+Proof.
+ unfold PCUICCumulativitySpec.nat_literal_view.
+ destruct (NatLit.pred_view value) as [previous|] eqn:previous_view;cbn [interp].
+ - have shape := NatLit.pred_view_spec value. rewrite previous_view in shape. subst value.
+   unfold interp_native. rewrite NatLit.to_N_succ N2Nat.inj_succ. reflexivity.
+ - have shape := NatLit.pred_view_spec value. rewrite previous_view in shape. subst value.
+   unfold interp_native. rewrite NatLit.to_N_of_N. reflexivity.
+Qed.
 
 (** ** Blocks of fixpoints *)
 
@@ -557,6 +592,9 @@ Proof.
     + apply nth_map_fun_ext. eapply All_impl; [exact X|]. intros d [_ [h]]. constructor. intros vals. apply h.
   - destruct IHt as [IHt]. exact (IHt γ).
   - destruct IHt2 as [IHt2]. exact (IHt2 γ).
+  - apply interp_native_ext. intros ctor arguments.
+    apply hk, inst_agree_vagree, hv.
+
 Qed.
 
 Lemma interp_agree g v v' t γ :
@@ -643,6 +681,9 @@ Proof.
     + apply nth_map_fun_ext. eapply All_impl; [exact X|]. intros d [_ [h]]. constructor. intros vals. cbn. apply h.
   - destruct IHt as [IHt]. exact (IHt γ).
   - destruct IHt2 as [IHt2]. exact (IHt2 γ).
+  - apply interp_native_ext. intros ctor arguments.
+    apply hk. exact (inst_agree_subst_instance u [] v).
+
 Qed.
 
 Lemma interp_subst_instance g v u t γ :
@@ -686,6 +727,7 @@ Fixpoint wfm (P : kername -> bool) (k : nat) (t : term) : bool :=
   | tLetIn _ _ b B t T => wfm P k b && wfm P k B && wfm P (S k) t && wfm P (S k) T
   | tApp _ _ _ A B u w => wfm P k A && wfm P (S k) B && wfm P k u && wfm P k w
   | tConst c _ => P c
+  | tNat ind _ => P ind.(inductive_mind)
   | tInd ind _ args => P ind.(inductive_mind) && forallb (wfm P k) args
   | tConstruct ind _ _ args => P ind.(inductive_mind) && forallb (wfm P k) args
   | tCase ci p c brs =>
@@ -825,6 +867,8 @@ Proof.
       intros vals. rtoProp. exact (h (#|m| + k) _ ltac:(assumption)).
   - destruct IHt as [IHt]. exact (IHt k γ ht).
   - destruct IHt2 as [IHt2]. exact (IHt2 k γ ltac:(assumption)).
+  - apply interp_native_ext. intros ctor arguments. now apply hk.
+
 Qed.
 
 Lemma interp_genv g g' v k t γ (P : kername -> bool) :
@@ -883,6 +927,8 @@ Proof.
       intros vals. unfold test_def in hd. rtoProp. now apply h.
   - destruct IHt as [IHt]. exact (IHt γ ht).
   - destruct IHt2 as [IHt2]. exact (IHt2 γ ht).
+  - apply interp_native_ext. intros ctor arguments. now apply hk.
+
 Qed.
 
 Lemma interp_genv_noocc g g' v t γ kn :

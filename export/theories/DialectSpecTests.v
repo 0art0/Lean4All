@@ -163,7 +163,7 @@ Definition line (t : string) : string := t ^ String.String "010"%byte String.Emp
 Example lean_other_body_explain :
   first_mismatch_lean (lean_of LF.natVal_5_lean) (five_body (tConstruct (ind (kn [NStr "Nat"] 0)) 0 [])) =
   Some ("[""five""]",
-        line "def five.{} : Nat.{} := (Nat.succ.{} (Nat.succ.{} (Nat.succ.{} (Nat.succ.{} (Nat.succ.{} Nat.zero.{})))))",
+        line "def five.{} : Nat.{} := 5",
         line "def five.{} : Nat.{} := Nat.zero.{}").
 Proof. vm_compute. reflexivity. Qed.
 

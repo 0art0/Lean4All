@@ -449,6 +449,7 @@ Proof.
   destruct p as [? []]; try reflexivity.
   rw !prim_type_equation_4. cbn [subst_instance subst_instance_constr].
   now rw !subst_instance_univ_super.
+
 Qed.
 
 Lemma typing_convSpec0_subst_instance :
@@ -1409,6 +1410,12 @@ Proof using All.
     + exact ih2.
     + pose proof (c := conv_ctx_inst_su ha cu).
       rw -rev_subst_instance subst_instance_cstr_telescope !map_app in c. exact c.
+  - intros Γ ind value T ht iht hv ihv u univs cu.
+    cbn. rw instance_nat_literal_view.
+    eapply conv_nat_view;[exact (iht _ _ cu)|].
+    pose proof (ihv _ _ cu) as viewed.
+    now rw instance_nat_literal_view in viewed.
+
 Qed.
 
 (** ** The convenient corollaries *)

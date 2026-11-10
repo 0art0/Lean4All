@@ -77,14 +77,13 @@ field_count 1 REJECT
 letE 0 ACCEPT
 mdata 0 ACCEPT
 mutual 2 DECLINED
-# natVal_100000 (0, ACCEPT) is not run: the direct kernel checker takes time
-# and memory quadratic in the length of the successor chain (natVal_3000:
-# about 2 s and 250 MB; 10000: 25 s and 2.4 GB), beyond the timeout here.
-# It is the out-of-stack test of run_tests.sh.
+# Binary literal payloads remain compact; the same 100000 fixture also
+# exercises the complete CLI with a 1 MB stack in run_tests.sh.
+natVal_100000 0 ACCEPT
 natVal_3000 0 ACCEPT
-natVal_100001 2 DECLINED
+natVal_100001 0 ACCEPT
 natVal_5 0 ACCEPT
-natVal_huge 2 DECLINED
+natVal_huge 0 ACCEPT
 natVal_int_7 0 ACCEPT
 # numNested requests a helper recursor missing from this malformed group.
 nested 1 REJECT

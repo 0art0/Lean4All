@@ -559,6 +559,8 @@ Proof.
   - eapply conv_up_Ind; eauto with cp.
     eapply completes_inductive_variance; eassumption.
   - eapply conv_Construct_irr; eauto with cp.
+  - eapply conv_nat_view; eauto with cp.
+
 Qed.
 
 

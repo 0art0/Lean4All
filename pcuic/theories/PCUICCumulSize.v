@@ -281,6 +281,8 @@ Section ConversionSize.
                     (mx (tsize _ _ _ _ ht) (mx (tsize _ _ _ _ ht')
                        (conv_ctx_inst_size
                           (fun _ _ _ _ c => convSpec0_size c) ha))))
+    | conv_nat_view _ _ _ hn hv =>
+        S (mx (tsize _ _ _ _ hn) (tsize _ _ _ _ hv))
     end.
 
 End ConversionSize.
@@ -2021,6 +2023,11 @@ Section CombinedInd.
           (List.rev (cstr_telescope i mdecl cdecl u)) ->
         Pconversion Γ (tConstruct i k u (pars ++ fields))
           (tConstruct i k u' (pars' ++ fields')) T) ->
+    (forall Γ ind value T,
+        Σ ;;; Γ |- tNat ind value : T -> Ptyping Γ (tNat ind value) T ->
+        Σ ;;; Γ |- nat_literal_view ind value : T ->
+        Ptyping Γ (nat_literal_view ind value) T ->
+        Pconversion Γ (tNat ind value) (nat_literal_view ind value) T) ->
 
     (forall Γ t T, Σ ;;; Γ |- t : T -> Ptyping Γ t T)
     × (forall Γ  t u A, conv_relationT Γ  t u A -> Pconversion Γ  t u A).
@@ -2029,7 +2036,7 @@ Section CombinedInd.
            XFix XCoFix XPrim XConv XUp XRaise XLower XUpA XNat.
     intros C1 C2 C3 C4 C5 C6 C7 C8 C9 C10 C11 C12 C13 C14 C15 C16 C16b C17 C18 C19
            C20 C21 C22 C23 C24 C25 C26 C27 C28 C29 C30 C31 C32 C33 C34 C35 C36 C37
-           C38 C39 C40 C41 C42 C43 C44.
+           C38 C39 C40 C41 C42 C43 C44 CNat.
     apply typing_convSpec0_size_ind.
     - intros Γ t T d IHt IHc.
       destruct d;
@@ -2054,7 +2061,7 @@ Section CombinedInd.
         | eapply C27 | eapply C28 | eapply C29 | eapply C30 | eapply C31
         | eapply C32 | eapply C33 | eapply C34 | eapply C35 | eapply C36
         | eapply C37 | eapply C38 | eapply C39 | eapply C40 | eapply C41
-        | eapply C42 | eapply C43 | eapply C44 ];
+        | eapply C42 | eapply C43 | eapply C44 | eapply CNat ];
         try solve [ fin IHt IHc ].
   Qed.
 

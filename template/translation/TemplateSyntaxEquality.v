@@ -38,6 +38,7 @@ Lemma term_forall_list_rect :
     (forall f, P (tFloat f)) ->
     (forall s, P (tString s)) ->
     (forall u arr def ty, All P arr -> P def -> P ty -> P (tArray u arr def ty)) ->
+    (forall ind value, P (tNat ind value)) ->
     forall t : term, P t.
 Proof.
   intros until t. revert t.
@@ -87,6 +88,7 @@ Qed.
 
 Fixpoint eqb_template_term (x y : term) : bool :=
   match x, y with
+  | tNat ind value, tNat ind' value' => eqb ind ind' &&& eqb value value'
   | tRel n, tRel m => eqb n m
   | tVar n, tVar m => eqb n m
   | tEvar n xs, tEvar m ys => eqb n m &&& lazy_forallb2 eqb_template_term xs ys
@@ -223,6 +225,7 @@ Proof.
   - compare_field.
     compare_lists.
     compare_terms. compare_terms.
+  - compare_field. compare_field.
 Qed.
 
 #[global] Instance template_term_reflect : ReflectEq term :=

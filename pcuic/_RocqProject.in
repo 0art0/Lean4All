@@ -48,8 +48,10 @@ theories/PCUICInductiveRenamingFacts.v
 theories/PCUICGuard.v
 theories/PCUICEraseAnnotations.v
 theories/PCUICCumulativitySpec.v
+theories/PCUICNatLiteralConversionSyntax.v
 theories/PCUICPositivityReduction.v
 theories/PCUICTyping.v
+theories/PCUICNatLiteralInversion.v
 theories/PCUICPositivityDefault.v
 theories/PCUICNestedPositivity.v
 theories/PCUICNestedPositivityTests.v

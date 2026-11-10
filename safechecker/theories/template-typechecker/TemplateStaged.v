@@ -3,7 +3,8 @@ From MetaRocq.Utils Require utils.
 From MetaRocq.Common Require config BasicAst Universes.
 From MetaRocq.Template Require Ast TemplateBasicAst AstUtils.
 From MetaRocq.PCUIC Require PCUICAst PCUICTyping PCUICCumulativitySpec PCUICLiftSubst PCUICContextSubst PCUICAnnotatedSpine PCUICConversionBoundary PCUICAnnotatedCumulTyping PCUICUnivSubst PCUICAlphaAdmissible PCUICCtxInst PCUICPrimitiveFree PCUICAstUtils PCUICGlobalEnv PCUICEquality PCUICBranchInstantiation PCUICAnnotatedProjection PCUICAnnotatedTypingBoundary PCUICWfUniverses.
-From MetaRocq.TemplatePCUIC Require PCUICToTemplate.
+From MetaRocq.TemplatePCUIC Require PCUICToTemplate TemplateNatLiteralInference TemplateNatLiteralRule.
+From MetaRocq.PCUIC Require Import PCUICNatLiteralInversion PCUICNatLiteralShape.
 From MetaRocq.SafeChecker Require TemplateConversion TemplateConversionFoundations TemplateConversionPartial TemplateConversionTwoContexts TemplateConversionVerdicts TemplateConversionOrigins TemplateConversionBackend.
 From MetaRocq.Utils Require PartialFixpoint.
 From MetaRocq.SafeChecker Require TemplateConversionSimulations TemplateConversionPartialProofs TemplateConversionHeadRanks TemplateCheckCompleteness TemplateConversionEnvironmentModel PCUICSafeConversionComplete.
@@ -2048,6 +2049,23 @@ Proof.
   - destruct (template_wrap_lift_smaller wfΣ Γ w T s' f outer ready parent) as [inner smaller].
     exact (template_partial_wrap_reducing_lift_head wfΣ hInj hHeads hNorm hComparison Γ w T s' f outer ready parent inner smaller
       (template_head_task_reduces wfΣ hNorm hInj Γ _ _ cert inner) earlier).
+  - destruct outer as [|a outer].
+    + wrap_intro w parent.
+      pose proof (next := template_partial_wrap_continuation wfΣ hInj hHeads hNorm hComparison Γ w _ _
+        source_step ready parent earlier X0 wtyped wrel).
+      rw ?template_wrap_trans in next |- *.
+      rw TemplateNatLiteralInference.template_native_view_erasure in next.
+      assert (stopped : template_local_call
+        (request_whnf (trans_local Γ) (Ast.native_nat_constructor ind value))
+        (Some (Ast.native_nat_constructor ind value))).
+      { unfold Ast.native_nat_constructor. destruct (NatLit.pred_view value).
+        - apply template_generic_whnf_atomic_spine. exact I.
+        - apply template_generic_whnf_leaf. exact I. }
+      pose proof (same := template_local_functional _ _ _ stopped next).
+      rw -same. apply template_generic_whnf_nat.
+    + exact (template_partial_wrap_atom_step_spine wfΣ hInj hHeads hNorm hComparison Γ w _ _ source_step (a :: outer) eq_refl
+        ltac:(discriminate) ready parent earlier).
+
 Qed.
 
 Lemma staged_whnf_endpoint Γ t (normal : C.whnf Σ Γ t)
@@ -2654,7 +2672,7 @@ Lemma staged_leaves Γ t T (typed : typing Σ Γ t T) (leaf : template_split_lea
 Proof.
  destruct t as [i|ident|i es|s|s s' A|na sa sb A B|na sa sb A B b|
    na sa a A b B|na sa sb A B f a|kn inst|ind inst args|
-   ind k inst args|ci p c brs|p inst pars s c|defs k|defs k|prim|T0 s' f]; try contradiction.
+   ind k inst args|ci p c brs|p inst pars s c|defs k|defs k|prim|T0 s' f| native_ind native_value ]; try contradiction.
  - destruct (inversion_tConst typed) as [cb [wfΓ [declared consistent]]].
    exists (subst_instance inst cb.(cst_type)). split.
    + eapply template_source_head_typing; [exact wfΣ|exact typed|]. now econstructor.
@@ -2668,6 +2686,41 @@ Proof.
        (head_Case Σ Γ ci p c brs p.(pindices) md id declared eq_refl)).
    + exact (staged_principal_case_reader wfΣ ds translated universes (local_model := template_split_local_model declarations universes) Γ ci p c brs md id T declared typed).
  - exact (staged_structural_prim_reader_total _ _ _ typed).
+ - destruct (TemplateAnnotationSearch.principal_type_complete wfΣ typed) as [X [principal inferred]].
+   cbn [TemplateAnnotationSearch.principal_type] in principal. injection principal as <-.
+   destruct (literal_typed_metadata _ _ _ _ typed) as [md [[view found] member]].
+   assert (computed : TemplateNatLiteralInference.template_nat_literal_type declarations native_ind =
+     Some (Ast.tInd native_ind [])).
+   { unfold TemplateNatLiteralInference.template_nat_literal_type. rw member. cbn [Nat.eqb].
+     assert (names : forall xs key, TemplateNatRegistration.literal_lookup xs key = template_lookup xs key).
+     { intros xs key;induction xs as [|[name decl] xs ih];cbn [TemplateNatRegistration.literal_lookup template_lookup].
+       - reflexivity.
+       - destruct (eqb_spec key name);destruct (eqb_spec name key);subst;try congruence;exact ih. }
+     rw names. change (match template_lookup (staged_completed_view ds) native_ind.(inductive_mind) with
+       | Some (Ast.Env.InductiveDecl raw) => if TemplateNatLiteralRule.template_nat_rule_shapeb raw
+         then Some (Ast.tInd native_ind []) else None
+       | _ => None end = Some (Ast.tInd native_ind [])).
+     rw staged_completed_view_lookup. unfold staged_completed_lookup.
+     pose proof (related := staged_lookup_translation _ _ native_ind.(inductive_mind) translated).
+     change (lookup_global Σ.1.(PCUICEnvironment.declarations) native_ind.(inductive_mind) =
+       Some (InductiveDecl md)) in found. rw found in related.
+     destruct (staged_lookup ds native_ind.(inductive_mind)) as [[rd|signature]|] eqn:selected;
+       [| |contradiction].
+     - assert (erased : trans_global_decl native_ind.(inductive_mind) (InductiveDecl md) = Some rd)
+         by (inversion related;subst;eassumption).
+       cbn [trans_global_decl] in erased.
+       destruct (trans_minductive_body native_ind.(inductive_mind) md) as [raw|] eqn:block;
+         cbn in erased;try discriminate erased.
+       injection erased as <-. cbn.
+       rw (TemplateNatLiteralRule.literal_rule_view_erases _ _ _ view block). reflexivity.
+     - exfalso. inversion related;subst. exact (literal_rule_arities_rejected _ _ view). }
+   exists (tInd native_ind [] []). split;[exact inferred|].
+   apply (orec_returns_graph body (split_local (request_infer _ _))). template_split_unfold staged_backend.
+   change (exec (TemplatePartial.p_infer_step declarations universes TemplatePartial.call_whnf
+     TemplatePartial.sort_of TemplatePartial.infer (trans_local Γ) (Ast.tNat native_ind native_value))
+     (Some (Ast.tInd native_ind []))).
+   cbn [TemplatePartial.p_infer_step]. rw computed. constructor.
+
 Qed.
 
 (** The structural readers of the staged checker, elaborating at every type

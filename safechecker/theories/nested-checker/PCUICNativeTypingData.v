@@ -89,6 +89,7 @@ Fixpoint plain (t : NT.term) : NP.term :=
  | NT.tProj p c => NP.tProj p [] [] witness_sort (plain c)
  | NT.tFix ds i => NP.tFix (map (fun d => {| BasicAst.dname := d.(TemplateBasicAst.dname); BasicAst.dtype := plain d.(TemplateBasicAst.dtype); BasicAst.dbody := plain d.(TemplateBasicAst.dbody); BasicAst.rarg := d.(TemplateBasicAst.rarg); BasicAst.dsort := witness_sort |}) ds) i
  | NT.tCoFix ds i => NP.tCoFix (map (fun d => {| BasicAst.dname := d.(TemplateBasicAst.dname); BasicAst.dtype := plain d.(TemplateBasicAst.dtype); BasicAst.dbody := plain d.(TemplateBasicAst.dbody); BasicAst.rarg := d.(TemplateBasicAst.rarg); BasicAst.dsort := witness_sort |}) ds) i
+ | NT.tNat ind value => NP.tNat ind value
  | NT.tInt n => NP.tPrim (primInt; primIntModel n)
  | NT.tFloat n => NP.tPrim (primFloat; primFloatModel n)
  | NT.tString n => NP.tPrim (primString; primStringModel n)
@@ -146,6 +147,7 @@ Fixpoint annotate (t : NT.term) : NP.term :=
  | NT.tProj p c => NP.tProj p [] [] witness_sort (annotate c)
  | NT.tFix ds i => NP.tFix (map (fun d => {| BasicAst.dname := d.(TemplateBasicAst.dname); BasicAst.dtype := annotate d.(TemplateBasicAst.dtype); BasicAst.dbody := annotate d.(TemplateBasicAst.dbody); BasicAst.rarg := d.(TemplateBasicAst.rarg); BasicAst.dsort := witness_sort |}) ds) i
  | NT.tCoFix ds i => NP.tCoFix (map (fun d => {| BasicAst.dname := d.(TemplateBasicAst.dname); BasicAst.dtype := annotate d.(TemplateBasicAst.dtype); BasicAst.dbody := annotate d.(TemplateBasicAst.dbody); BasicAst.rarg := d.(TemplateBasicAst.rarg); BasicAst.dsort := witness_sort |}) ds) i
+ | NT.tNat ind value => NP.tNat ind value
  | NT.tInt n => NP.tPrim (primInt; primIntModel n)
  | NT.tFloat n => NP.tPrim (primFloat; primFloatModel n)
  | NT.tString n => NP.tPrim (primString; primStringModel n)

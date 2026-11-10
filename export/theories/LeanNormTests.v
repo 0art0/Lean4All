@@ -151,10 +151,10 @@ Definition ce0 : cenv := {| ce_names := []; ce_mask := 0; ce_canon := [] |}.
 
 Example nat_literal :
   canon_expr ce0 (XNat "2") =
-  Some (XApp (XConst nat_succ_name []) (XApp (XConst nat_succ_name []) (XConst nat_zero_name []))).
+  Some (XNat "2").
 Proof. reflexivity. Qed.
 
-Example nat_literal_limit : (canon_expr ce0 (XNat "100001"), canon_expr ce0 (XNat "")) = (None, None).
+Example nat_literal_no_old_limit : (canon_expr ce0 (XNat "100001"), canon_expr ce0 (XNat "")) = (Some (XNat "100001"), None).
 Proof. vm_compute. reflexivity. Qed.
 
 Example string_literal : canon_expr ce0 (XStr "a") = None.
@@ -199,7 +199,7 @@ Example canon_decls :
                           xrec_rules := [rule I_mk 0; rule [NStr "I"; NStr "mk2"] 1];
                           xrec_nparams := 1; xrec_nindices := 0; xrec_nmotives := 1; xrec_nminors := 2 |}] |};
         XDConst {| xc_name := [NStr "t"]; xc_univs := [u]; xc_type := XSort LvZero;
-                   xc_body := Some (XApp (XConst nat_succ_name []) (XConst nat_zero_name [])); xc_theorem := false |}].
+                   xc_body := Some (XNat "1"); xc_theorem := false |}].
 Proof. vm_compute. reflexivity. Qed.
 
 (** A rule missing, a rule for another constructor, two declarations
@@ -263,10 +263,10 @@ Proof. vm_compute. reflexivity. Qed.
 Example small_norm : norm_lean (lfile_of small) = lfile_of small.
 Proof. vm_compute. reflexivity. Qed.
 
-(** Each name once (11: [t], [u], [I], [α], [x], [Nat] and the last
-    components of [I.mk], [I.mk2], [I.rec], [Nat.zero], [Nat.succ]). *)
+(** Each referenced name once; compact literals introduce no constructor
+    names into the source table. *)
 Example small_names :
-  length (filter (fun l => match l with LName _ _ => true | _ => false end) (lf_lines (lfile_of small))) = 11.
+  length (filter (fun l => match l with LName _ _ => true | _ => false end) (lf_lines (lfile_of small))) = 8.
 Proof. vm_compute. reflexivity. Qed.
 
 Example print_thm :
@@ -284,8 +284,8 @@ Example explain_clash :
 Proof. vm_compute. reflexivity. Qed.
 
 Example explain_literal :
-  canon_x_explain [axiom_named c (XApp (XConst c []) (XNat "100001"))] =
-  "[""c""]: the natural literal 100001, beyond 100000".
+  canon_x_explain [axiom_named c (XApp (XConst c []) (XNat "12x"))] =
+  "[""c""]: the natural literal ""12x"", not decimal".
 Proof. vm_compute. reflexivity. Qed.
 
 Example explain_unbound :

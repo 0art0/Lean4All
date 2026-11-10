@@ -901,7 +901,9 @@ Inductive normal_derivation : normalization_judgment -> Type :=
     normal_derivation (nj_step Γ (tUpA T s' f) (tUpA T s' f'))
 | dn_whnf_upA Γ T s' f :
     normal_derivation (nj_whnf Γ f) ->
-    normal_derivation (nj_whnf Γ (tUpA T s' f)).
+    normal_derivation (nj_whnf Γ (tUpA T s' f))
+| dn_nat_literal Γ ind value :
+    normal_derivation (nj_step Γ (tNat ind value) (nat_literal_view ind value)).
 
 Derive Signature for normal_derivation.
 End Derivations.

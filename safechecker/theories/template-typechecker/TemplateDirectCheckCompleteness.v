@@ -1,10 +1,10 @@
 (* Distributed under the terms of the MIT license. *)
 From MetaRocq.Utils Require utils.
 From MetaRocq.Common Require config BasicAst Universes Reflect.
-From MetaRocq.PCUIC Require PCUICAst PCUICTyping PCUICCtxInst PCUICContextSubst PCUICConversionBoundary PCUICAnnotatedTypingBoundary PCUICAnnotatedCumulTyping PCUICWfUniverses PCUICAlphaAdmissible PCUICCases PCUICEquality PCUICAstUtils PCUICPrimitiveFree.
+From MetaRocq.PCUIC Require PCUICAst PCUICTyping PCUICNatLiteralTyping PCUICCtxInst PCUICContextSubst PCUICConversionBoundary PCUICAnnotatedTypingBoundary PCUICAnnotatedCumulTyping PCUICWfUniverses PCUICAlphaAdmissible PCUICCases PCUICEquality PCUICAstUtils PCUICPrimitiveFree.
 From MetaRocq.PCUIC.Typing Require PCUICClosedTyp PCUICRenameTyp PCUICInstTyp.
 From MetaRocq.PCUIC.Conversion Require PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction PCUICNormalComplete PCUICComputationalNormalSound.
-From MetaRocq.TemplatePCUIC Require PCUICToTemplate.
+From MetaRocq.TemplatePCUIC Require PCUICToTemplate TemplateNatLiteralInference TemplateNatLiteralRule.
 From MetaRocq.SafeChecker Require TemplateConversion TemplateConversionFoundations TemplateConversionTwoContexts TemplateConversionSplitTotality TemplateConversionAgreements TemplateDirectCheck TemplateDirectCheckApplication TemplateAnnotationSearch TemplateDirectConversionModel TemplateStaged TemplateBidirectional TemplateCaseTyping TemplateDirectCheckEliminations TemplateConversionEnvironmentModel TemplateRecursiveTyping TemplateRecovery TemplateCheckCompleteness.
 From Partial Require Util Partial.
 From Equations Require Equations.
@@ -18,7 +18,7 @@ From Stdlib Require ssreflect ssrbool Lia.
     completeness of the structural checker. *)
 Import utils.
 Import config BasicAst Universes.
-Import PCUICAst PCUICTyping PCUICCtxInst PCUICContextSubst PCUICConversionBoundary PCUICAnnotatedTypingBoundary PCUICAnnotatedCumulTyping PCUICWfUniverses PCUICAlphaAdmissible.
+Import PCUICAst PCUICTyping PCUICNatLiteralTyping PCUICCtxInst PCUICContextSubst PCUICConversionBoundary PCUICAnnotatedTypingBoundary PCUICAnnotatedCumulTyping PCUICWfUniverses PCUICAlphaAdmissible.
 Import PCUICClosedTyp.
 Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction PCUICNormalComplete PCUICComputationalNormalSound.
 Import PCUICToTemplate.
@@ -974,7 +974,7 @@ Set Default Goal Selector "1".
 Import PCUICPrimitiveFree.
 Import utils.
 Import config BasicAst Universes.
-Import PCUICAst PCUICTyping PCUICCtxInst PCUICCases PCUICEquality PCUICConversionBoundary PCUICAnnotatedTypingBoundary.
+Import PCUICAst PCUICTyping PCUICNatLiteralTyping PCUICCtxInst PCUICCases PCUICEquality PCUICConversionBoundary PCUICAnnotatedTypingBoundary.
 Import PCUICRenameTyp.
 Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction PCUICComputationalNormalSound.
 Import PCUICToTemplate.
@@ -1665,6 +1665,32 @@ Proof.
   - intros Σ wfΣ Γ hw na sA sB A B s s' sT sU f ready hf readyf hT readyT concl hrel ws' l hU readyU settings.
     exact (direct_ready_upA settings Γ (tProd na sA sB A B) s s' f sT sU
       (type_UpA Σ Γ na sA sB A B s s' sT sU f hf hT concl hrel ws' l hU) hT hU concl ws' l (readyf settings)).
+  - intros Σ wfΣ Γ hw key value md view globals ready found.
+    direct_settings.
+    pose proof (typedN := type_Nat Σ Γ key value md view hw found).
+    apply (direct_ready_typed config Γ _ _ typedN eq_refl eq_refl).
+    exists (tInd (mkInd key 0) [] []). split; [exact (sq typedN)|]. ready_unfold.
+    cbn [config direct_complete_model direct_model_declarations direct_model_signatures
+      direct_model_backend direct_complete_declarations direct_complete_signatures
+      direct_complete_backend direct_complete_sort direct_complete_instance direct_complete_guard
+      trans template_direct_infer_terms template_direct_infer].
+    assert (declared : declared_constructor Σ (mkInd key 0,0) md
+      (PCUICNatLiteralShape.literal_rule_body _ _ view)
+      (PCUICNatLiteralShape.literal_rule_zero _ _ view)).
+    { exact (literal_rule_declared_zero _ _ view found). }
+    destruct (direct_declared_constructor translated _ _ _ _ _ declared) as [raw [block lookup]].
+    assert (global : template_lookup declarations key = Some (Ast.Env.InductiveDecl raw)).
+    { unfold template_constructor,template_inductive in lookup. cbn [inductive_mind inductive_ind] in lookup.
+      destruct (template_lookup declarations key) as [[constant|block']|] eqn:entry;
+        cbn in lookup;try discriminate lookup.
+      destruct block'.(Ast.Env.ind_bodies) as [|one remaining];cbn in lookup;try discriminate lookup.
+      destruct one.(Ast.Env.ind_ctors) as [|ctor constructors];cbn in lookup;try discriminate lookup.
+      inversion lookup;subst;reflexivity. }
+    unfold TemplateNatLiteralInference.template_nat_literal_type. cbn [inductive_ind Nat.eqb].
+    rw direct_literal_lookup global.
+    rw (TemplateNatLiteralRule.literal_rule_view_erases _ _ _ view block).
+    apply hasdef_ret.
+
 Qed.
 
 Theorem template_direct_infer_terms_complete {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ Γ t A}

@@ -1118,6 +1118,24 @@ Derive Signature for up_shape.
     universe bounds are expressed by [leq_sort]. *)
 Local Unset Elimination Schemes.
 
+(** Expose one constructor while retaining a binary predecessor. This only
+    inspects relevant literal data; it never evaluates a proof or a body. *)
+Definition nat_literal_view ind value : term :=
+ match NatLit.pred_view value with
+ | None => tConstruct ind 0 [] []
+ | Some predecessor => tConstruct ind 1 [] [tNat ind predecessor]
+ end.
+
+Lemma lift_nat_literal_view n k ind value :
+ lift n k (nat_literal_view ind value) = nat_literal_view ind value.
+Proof. unfold nat_literal_view;destruct (NatLit.pred_view value);reflexivity. Qed.
+Lemma subst_nat_literal_view args k ind value :
+ subst args k (nat_literal_view ind value) = nat_literal_view ind value.
+Proof. unfold nat_literal_view;destruct (NatLit.pred_view value);reflexivity. Qed.
+Lemma instance_nat_literal_view u ind value :
+ subst_instance u (nat_literal_view ind value) = nat_literal_view ind value.
+Proof. unfold nat_literal_view;destruct (NatLit.pred_view value);reflexivity. Qed.
+
 Inductive convSpec0 {cf : checker_flags} {gc : GuardChecker}
   (typing : forall (Σ:global_env_ext) (Γ : context), term -> term -> Type)
   (Σ : global_env_ext) Γ  : term -> term -> term -> Type :=
@@ -1837,6 +1855,13 @@ Inductive convSpec0 {cf : checker_flags} {gc : GuardChecker}
       (List.rev (cstr_telescope i mdecl cdecl u)) ->
     Σ ;;; Γ ⊢ tConstruct i k u (pars ++ fields) =s tConstruct i k u' (pars' ++ fields')
         : T
+(** The endpoints must both have the same type, just as for the other
+    computational equations. The constructor-view typing proof is derived
+    from the actual completed declaration, not postulated by a guard. *)
+| conv_nat_view : forall ind value T,
+    typing Σ Γ (tNat ind value) T ->
+    typing Σ Γ (nat_literal_view ind value) T ->
+    Σ ;;; Γ ⊢ tNat ind value =s nat_literal_view ind value : T
 
 where " Σ ;;; Γ ⊢ t =s u : A" := (@convSpec0 _ _ _ Σ Γ  t u A) : type_scope.
 Derive Signature for convSpec0.
@@ -2413,6 +2438,10 @@ Section ConvSpec0IndAll.
           (List.rev (cstr_telescope i mdecl cdecl u)) ->
         P Γ (tConstruct i k u (pars ++ fields)) (tConstruct i k u' (pars' ++ fields'))
           T) ->
+    (forall Γ ind value T,
+        typing Σ Γ (tNat ind value) T ->
+        typing Σ Γ (nat_literal_view ind value) T ->
+        P Γ (tNat ind value) (nat_literal_view ind value) T) ->
 
     forall Γ  t u A (Xlast : convS Γ  t u A), P Γ  t u A.
   Proof.
@@ -2420,7 +2449,7 @@ Section ConvSpec0IndAll.
            Xprod Xletin Xcase Xproj Xfix Xcofix Xprim Xbeta Xzeta Xrel Xiotarel
            Xiotairrel Xunfoldfix Xcofixproj Xdelta Xprojc Xquotlift Xquotind XPI
            Xetafun Xetarecord Xraise Xlower Xup Xuprefl Xupup Xupprod Xupdom
-           Xcaseup Xfixup Xcofixup XUpA XupAbeta XupInd XConstructIrr.
+           Xcaseup Xfixup Xcofixup XUpA XupAbeta XupInd XConstructIrr Xnatview.
     (* [fix aux 5] introduces the six leading binders itself, taking their
        names from the goal (cf. PCUICInduction.v:49, PCUICWcbvEval.v:451). *)
     fix aux 5.
@@ -2495,6 +2524,7 @@ Section ConvSpec0IndAll.
       | na sA sB A B na' sA' sB' A' B' s s' f a Hj HB Ha Hc Hh Hr (* 42 upA_beta *)
       | i u u' args args' mdecl idecl v s' Hw Hd Hv Hm Hu Hu' Hc Ha Ha' Hs Hws Hle He (* 43 up_Ind *)
       | i k u u' pars pars' fields fields' mdecl idecl cdecl v T Hw Hd Hv Hu Hu' Hc Hl Hl' Ht Ht' Ha (* 44 Construct_irr *)
+      | ind value T hn hv
       ].
 
     (*  1 *) - exact (Xtrans Γ  t u v A Hctx
@@ -2712,6 +2742,7 @@ Section ConvSpec0IndAll.
                             (r, aux _ _ _ _ r) (aux' _ _ _ cc)). }
                  { exact (conv_ctx_inst_def _ _ na sd b ty inst inst' _
                             (aux' _ _ _ cc)). } }
+    - exact (Xnatview Γ ind value T hn hv).
   Defined.
 
 End ConvSpec0IndAll.
@@ -3304,6 +3335,10 @@ Section ConvSpec0Rect.
         conv_ctx_inst_dep PConv _ _ _ Ha ->
         P _ _ _ _ (@conv_Construct_irr cf gc typing Σ Γ i k u u' pars pars' fields fields' mdecl idecl cdecl v T
                      Hw Hd Hv Hu Hu' Hc Hl Hl' Ht Ht' Ha)) ->
+    (forall Γ ind value T
+        (hn : typing Σ Γ (tNat ind value) T)
+        (hv : typing Σ Γ (nat_literal_view ind value) T),
+        P _ _ _ _ (@conv_nat_view cf gc typing Σ Γ ind value T hn hv)) ->
 
     forall Γ  t u A (Xlast : convS Γ  t u A), P Γ  t u A Xlast.
   Proof.
@@ -3311,7 +3346,7 @@ Section ConvSpec0Rect.
            Xprod Xletin Xcase Xproj Xfix Xcofix Xprim Xbeta Xzeta Xrel Xiotarel
            Xiotairrel Xunfoldfix Xcofixproj Xdelta Xprojc Xquotlift Xquotind XPI
            Xetafun Xetarecord Xraise Xlower Xup Xuprefl Xupup Xupprod Xupdom
-           Xcaseup Xfixup Xcofixup XUpA XupAbeta XupInd XConstructIrr.
+           Xcaseup Xfixup Xcofixup XUpA XupAbeta XupInd XConstructIrr Xnatview.
     fix aux 5.
     intros Γ  t u A Xlast.
     move aux at top.
@@ -3379,6 +3414,7 @@ Section ConvSpec0Rect.
       | na sA sB A B na' sA' sB' A' B' s s' f a Hj HB Ha Hc Hh Hr (* 42 upA_beta *)
       | i u u' args args' mdecl idecl v s' Hw Hd Hv Hm Hu Hu' Hc Ha Ha' Hs Hws Hle He (* 43 up_Ind *)
       | i k u u' pars pars' fields fields' mdecl idecl cdecl v T Hw Hd Hv Hu Hu' Hc Hl Hl' Ht Ht' Ha (* 44 Construct_irr *)
+      | ind value T hn hv
       ].
 
     (*  1 *) - exact (Xtrans Γ  t u v A Hctx Htu Huv
@@ -3589,6 +3625,7 @@ Section ConvSpec0Rect.
                             r cc (aux _ _ _ _ r) (aux' _ _ _ cc)). }
                  { exact (conv_ctx_inst_dep_def _ na sd b ty inst inst' _ cc
                             (aux' _ _ _ cc)). } }
+    - exact (Xnatview Γ ind value T hn hv).
   Defined.
 
 End ConvSpec0Rect.

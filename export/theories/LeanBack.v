@@ -341,6 +341,8 @@ Fixpoint lean_of_term (G : benv) (be : back_env) (t : term) : option xexpr :=
     n <- decl_name_of k ;; r <- reference_of G be true k u ;; Some (XConst n (snd r))
   | tConstruct {| inductive_mind := k; inductive_ind := 0 |} j u =>
     n <- ctor_name G k j ;; r <- reference_of G be true k u ;; Some (XConst n (snd r))
+  | tNat {| inductive_mind := k; inductive_ind := 0 |} value =>
+    if ReflectEq.eqb k (kn [NStr "Nat"] 0) then Some (XNat (string_of_N (NatLit.to_N value))) else None
   | tApp f args =>
     f' <- lean_of_term G be f ;;
     args' <- omap (lean_of_term G be) args ;;
@@ -405,7 +407,7 @@ Fixpoint erase_relevance (t : term) : term :=
                              dbody := erase_relevance d.(dbody); rarg := d.(rarg) |}) mfix) k
   | tArray u l d ty => tArray u (map erase_relevance l) (erase_relevance d) (erase_relevance ty)
   | tRel _ | tVar _ | tSort _ | tConst _ _ | tInd _ _ | tConstruct _ _ _
-  | tInt _ | tFloat _ | tString _ => t
+  | tInt _ | tFloat _ | tString _ | tNat _ _ => t
   end.
 
 (** Equality in normal form ([norm_term]) up to relevance, through the
@@ -522,7 +524,7 @@ Definition same_head (r t : term) : bool :=
 Fixpoint unabstract (r : term) (depth : nat) (t : term) : option term :=
   match t with
   | tRel i => if Nat.eqb i depth then Some r else if Nat.ltb i depth then Some t else None
-  | tSort _ | tConstruct _ _ _ => Some t
+  | tSort _ | tConstruct _ _ _ | tNat _ _ => Some t
   | tConst _ _ | tInd _ _ => if same_head r t then None else Some t
   | tProd na a b =>
     a' <- unabstract r depth a ;; b' <- unabstract r (S depth) b ;; Some (tProd na a' b')

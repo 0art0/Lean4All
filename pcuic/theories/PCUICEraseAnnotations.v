@@ -55,6 +55,7 @@ Fixpoint erase_annotations (t : term) : term :=
   | tCoFix ds i =>
       tCoFix (map (map_def_su (fun _ => er_sort) erase_annotations erase_annotations) ds) i
   | tPrim p => tPrim (map_prim erase_annotations p)
+  | tNat ind value => tNat ind value
   end.
 
 Abbreviation ea := erase_annotations.

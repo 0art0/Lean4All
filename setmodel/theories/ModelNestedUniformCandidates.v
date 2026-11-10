@@ -73,6 +73,14 @@ Proof.
     depelim X0. rw (hty H3) (hdef H3) !andb_true_r.
     apply All_forallb. eapply All_impl; [exact hvalue|].
     intros x absent. exact (absent H3).
+  - apply/negP; intro same.
+    apply eqb_eq in same; subst key.
+    match goal with
+    | h : fresh_global kn _ |- _ =>
+      apply fresh_global_iff_lookup_global_None in h
+    end.
+    unfold lookup_env in *; congruence.
+
 Qed.
 
 

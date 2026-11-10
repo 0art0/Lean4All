@@ -139,10 +139,9 @@ restrictions but not termination or productivity (`pipeline/Driver.v`).
 The checker and the translation have no step budget and run until they
 finish.  A run that does not terminate gives no verdict; the test drivers wrap every run in a timeout
 (`R4A_TIMEOUT` seconds, 300 by default) and count a timeout as a failure.
-The translation recurses deeply (a `natVal` of 100000 is a chain of 100000
-successors): `run.sh` and the test drivers raise the stack limit
-(`ulimit -s unlimited`); at the default 8 MB such an input is `DECLINED`
-("recursion stack exhausted").
+Natural literals retain binary payloads through translation, inference and
+readback. They do not allocate successor chains. `run.sh` and the test drivers
+still raise the stack limit for independently deep source expressions.
 
 The arena runner's `METALEAN_IMPORT=direct` path called the old executable;
 point it at `run.sh` (same arguments, same exit codes).
@@ -352,7 +351,7 @@ theorems in full.
   declarations as `resolve` reads them in a normal form: names compared by
   their dotted rendering (`a.b` as one component equals `a.b` as two, so a file
   with both has no normal form), levels normalised by an independent semantics
-  of Lean levels, `natVal` as successor chains, eta-expanded heads
+  of Lean levels, `natVal` with canonical decimal spelling, eta-expanded heads
   contracted, constructor parameter binder names from the arity, theorems
   as definitions, recursor rules in constructor order, declarations
   sorted. A file without a normal form (names equal after rendering, a
@@ -442,10 +441,10 @@ claimed. The consistency results in `setmodel/` instead concern
 
 This first implementation supports single inductives, ordinary and dependent
 recursors, nested eliminators, recursive data, records, unit eta, SProp elimination, quotients
-with `Quot.sound`, and natural literals up to 100000 (the direct kernel
-checker's time and memory grow quadratically with the successor chain: a
-literal of 10000 takes about 25 s and 2.4 GB, one of 100000 does not finish
-within the tests' timeout). Mutually defined
+with `Quot.sound`, and natural literals with binary payloads and no numeric
+cap. Checking a literal validates its completed Nat declaration without
+expanding its payload. Constructor conversion exposes one predecessor at a
+time; native arithmetic acceleration remains separate. Mutually defined
 inductive blocks and string literals are explicitly
 declined. Legacy text
 exports are not read.

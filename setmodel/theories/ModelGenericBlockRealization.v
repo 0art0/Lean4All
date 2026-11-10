@@ -42,6 +42,7 @@ Fixpoint ind_occ_ok (p : inductive -> bool) (t : term) : bool :=
   | tLambda _ _ _ A _ t => ind_occ_ok p A && ind_occ_ok p t
   | tLetIn _ _ b B t _ => ind_occ_ok p b && ind_occ_ok p B && ind_occ_ok p t
   | tApp _ _ _ _ _ u v => ind_occ_ok p u && ind_occ_ok p v
+  | tNat ind _ => p ind
   | tInd ind _ args => p ind && forallb (ind_occ_ok p) args
   | tConstruct ind _ _ args => p ind && forallb (ind_occ_ok p) args
   | tCase ci pr c brs =>
@@ -164,6 +165,8 @@ Proof.
     destruct IHt as [IHt]. exact (IHt γ).
  - (* tUpA: an arity lift is its body *)
     destruct IHt2 as [IHt2]. exact (IHt2 γ).
+  - apply interp_native_ext; intros; apply hk.
+
 Qed.
 
 Lemma interp_rename f g g' v γ t : genv_rename f g g' ->
@@ -234,6 +237,8 @@ Proof.
     destruct IHt as [IHt]. exact (IHt γ ltac:(assumption)).
  - (* tUpA: an arity lift is its body *)
     destruct IHt2 as [IHt2]. exact (IHt2 γ ltac:(assumption)).
+  - apply interp_native_ext; intros; now apply hk.
+
 Qed.
 
 Lemma interp_rename_on p f g g' v γ t : genv_rename_on p f g g' -> ind_occ_ok p t ->

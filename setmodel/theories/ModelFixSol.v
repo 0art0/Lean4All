@@ -177,7 +177,7 @@ Lemma inst_ty_strip_sort pp pu params n : forall d T s s' Δ T' sI Δc Tc sc,
 Proof.
   induction n as [|n IH]; intros d T s s' Δ T' sI Δc Tc sc h1 h2 hs.
   - cbn in h1, h2. injection h1 as _ _ <-. injection h2 as _ _ <-. exact hs.
-  - clear hs. revert d h1 h2. revert s'. induction T as [ |  |  |  | s0 s0' A IHA | na sA sB T1 IHT1 T2 IHT2 |  |  |  |  |  |  |  |  |  |  |  | T0 IHT0 sU f0 IHf0 ]; intros s' d h1 h2;
+  - clear hs. revert d h1 h2. revert s'. induction T as [ |  |  |  | s0 s0' A IHA | na sA sB T1 IHT1 T2 IHT2 |  |  |  |  |  |  |  |  |  |  |  | T0 IHT0 sU f0 IHf0 | literal_family literal_payload ]; intros s' d h1 h2;
       try (cbn in h2; discriminate).
     { destruct (inst_ty_up pp pu params d s0 s0' A) as [s1 [s1' e]]. rw e in h1. exact (IHA s' d h1 h2). }
     destruct (inst_ty_prod_sort pp pu params d na sA sB T1 T2) as [sA' [sB' [e hsB]]]. rw e in h1.

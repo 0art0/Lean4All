@@ -39,9 +39,9 @@ Lemma def_shape_lk_lookup lk lk' d sh :
   def_shape_lk lk' d = Some sh.
 Proof.
   rw /def_shape_lk. destruct strip_prods as [[Δ T]|]; cbn [obind]; nope.
-  destruct (strip_up T) as [| | | | | na sA0 sB X B| | | | | | | | | | | | ]; nope. destruct (strip_up_s X sA0) as [X' sA] eqn:ex.
+  destruct (strip_up T) as [| | | | | na sA0 sB X B| | | | | | | | | | | | | native_ind native_value ]; nope. destruct (strip_up_s X sA0) as [X' sA] eqn:ex.
   have hx := f_equal fst ex. rw strip_up_s_fst in hx. cbn in hx. try rw hx.
-  destruct X' as [| | | | | | | | | | ind u args| | | | | | | ]; nope. intros h hl.
+  destruct X' as [| | | | | | | | | | ind u args| | | | | | | | native_ind native_value ]; nope. intros h hl.
   have hsh : fs_ind sh = ind.
   { move: h. destruct (lk (inductive_mind ind)) as [m|]; cbn [obind]; nope.
     intros e. rw /obind in e.
@@ -55,9 +55,9 @@ Lemma def_shape_lk_kn lk d sh :
   def_shape_lk lk d = Some sh -> def_kn d = Some sh.(fs_ind).(inductive_mind).
 Proof.
   rw /def_shape_lk /def_kn. destruct strip_prods as [[Δ T]|]; cbn [obind]; nope.
-  destruct (strip_up T) as [| | | | | na sA0 sB X B| | | | | | | | | | | | ]; nope. destruct (strip_up_s X sA0) as [X' sA] eqn:ex.
+  destruct (strip_up T) as [| | | | | na sA0 sB X B| | | | | | | | | | | | | native_ind native_value ]; nope. destruct (strip_up_s X sA0) as [X' sA] eqn:ex.
   have hx := f_equal fst ex. rw strip_up_s_fst in hx. cbn in hx. try rw hx.
-  destruct X' as [| | | | | | | | | | ind u args| | | | | | | ]; nope. intros h.
+  destruct X' as [| | | | | | | | | | ind u args| | | | | | | | native_ind native_value ]; nope. intros h.
   move: h. destruct (lk (inductive_mind ind)) as [m|]; cbn [obind]; nope.
   intros e. rw /obind in e.
   repeat (match type of e with context [match ?x with _ => _ end] => destruct x end;
@@ -69,9 +69,9 @@ Lemma def_shape_lk_at lk lk' d kn :
   def_kn d = Some kn -> lk' kn = lk kn -> def_shape_lk lk' d = def_shape_lk lk d.
 Proof.
   rw /def_kn /def_shape_lk. destruct strip_prods as [[Δ T]|]; cbn [obind]; [|reflexivity].
-  destruct (strip_up T) as [| | | | | na sA0 sB X B| | | | | | | | | | | | ]; nope. destruct (strip_up_s X sA0) as [X' sA] eqn:ex.
+  destruct (strip_up T) as [| | | | | na sA0 sB X B| | | | | | | | | | | | | native_ind native_value ]; nope. destruct (strip_up_s X sA0) as [X' sA] eqn:ex.
   have hx := f_equal fst ex. rw strip_up_s_fst in hx. cbn in hx. try rw hx.
-  destruct X' as [| | | | | | | | | | ind u args| | | | | | | ]; nope. intros [= <-] e. rw e //.
+  destruct X' as [| | | | | | | | | | ind u args| | | | | | | | native_ind native_value ]; nope. intros [= <-] e. rw e //.
 Qed.
 
 Lemma def_shape_lk_none lk d : def_kn d = None -> def_shape_lk lk d = None.

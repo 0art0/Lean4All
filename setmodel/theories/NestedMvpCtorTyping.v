@@ -1327,7 +1327,7 @@ Proof.
   destruct d as [na bd ty sd]; cbn in hty, ho, hs, hinst |- *.
   pose proof ho as ho0.
   rewrite /mvp_occurrence hio (proj2 (Nat.leb_le _ _) hle) in ho. cbn in ho.
-  destruct ty as [| | | | | | | | | | ind' u args| | | | | | | ]; try discriminate.
+  destruct ty as [| | | | | | | | | | ind' u args| | | | | | | | literal_family literal_payload ]; try discriminate.
   injection ho as -> ek.
   have hlk : lookup_global D (inductive_mind ind) = Some (InductiveDecl cmd).
   { move: hcm. rewrite /mvp_container -ek /=. destruct (lookup_global D (inductive_mind ind)) as [[c0|cc]|] => //. now intros [= ->]. }
@@ -1375,7 +1375,7 @@ Qed.
 Lemma copy_classify_pi_shape q t na s1 s2 X b idx : cls q t = mk_pi na s1 s2 X b idx -> ∑ B, t = tProd na s1 s2 X B.
 Proof.
   rw /mvp_classify. destruct mvp_uniform_rec as [[]|]; [discriminate|].
-  destruct t as [| | | | |na' s1' s2' X' B| | | | | | | | | | | | ]; try discriminate.
+  destruct t as [| | | | |na' s1' s2' X' B| | | | | | | | | | | | | literal_family literal_payload ]; try discriminate.
   destruct Sort.is_propositional; [discriminate|]. destruct mvp_uniform_rec as [[]|]; [|discriminate].
   intros [= <- <- <- <- _ _]. now exists B.
 Qed.

@@ -3,7 +3,7 @@
     including its permission to append unrelated mutual members. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import NatRegistration.
-From MetaRocq.PCUIC Require Import PCUICAst PCUICNatRegistration
+From MetaRocq.PCUIC Require Import PCUICCumulativitySpec PCUICAst PCUICNatRegistration
  PCUICNatLiteralShape PCUICInductiveRenaming.
 
 Lemma literal_self_rename f key A (view : literal_self_view key A) :
@@ -53,3 +53,8 @@ Proof.
    now rewrite args,indices.
  - exact (literal_field_rename f _ _ successor).
 Defined.
+
+Lemma nested_rename_nat_literal_view f ind value :
+ nested_map_names f (nat_literal_view ind value) =
+ nat_literal_view (nested_map_inductive f ind) value.
+Proof. unfold nat_literal_view; destruct (NatLit.pred_view value); reflexivity. Qed.

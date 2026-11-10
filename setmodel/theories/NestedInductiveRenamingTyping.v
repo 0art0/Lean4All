@@ -11,7 +11,8 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes Environment EnvironmentTyping.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst PCUICCases PCUICTyping
   PCUICCumulativitySpec PCUICCumulSize PCUICGuardSpecification PCUICWeakeningEnv
-  PCUICWeakeningEnvTyp PCUICEquality PCUICFixObligation PCUICOnFreeVars.
+  PCUICWeakeningEnvTyp PCUICEquality PCUICFixObligation PCUICOnFreeVars
+  PCUICNatLiteralShape PCUICNatLiteralRenaming.
 From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySyntax PCUICNestedPositivityTransport.
 From MetaRocq.SetModel Require Import NestedInductiveRenaming NestedInductiveRenamingCases.
 From Stdlib Require Import ssreflect ssrbool.
@@ -712,6 +713,14 @@ Proof.
     cbn [nested_map_names] in hg, hT, hU |- *.
     eapply type_UpA; [exact hg|exact hT|rewrite (nested_map_names_arity_concl f); exact hc
       |exact (rn_arity_relevant (tProd na sA sB A B) hrel)|now apply wfsort_rn|exact (lsort_rn _ _ hl)|exact hU].
+  - (* Nat *) intros Γ key value md view wf found.
+    have declared : declared_inductive Σ0 (mkInd key 0) md (literal_rule_body _ _ view).
+    { split; [apply declared_minductive_from_gen; exact found|exact (literal_rule_body_lookup _ _ view)]. }
+    destruct (rename_declared_inductive_sig _ _ _ declared) as [md' [target agreement]].
+    rewrite /rename_ty /=.
+    eapply type_Nat with (view := literal_rule_rename f key md md' view agreement).
+    + exact (wfl_rn _ wf).
+    + exact (proj1 (lookup_global_Some_iff_In_NoDup _ _ _ fresh_target) (proj1 target)).
   - (* Trans *) intros Γ  t u v A hfv _ h1 _ h2.
     eapply conv_Trans; [exact (rename_on_free_vars_ctx0 _ hfv)|exact h1|exact h2].
   - (* Sym *) intros Γ  t u A _ h. eapply conv_Sym; exact h.
@@ -963,6 +972,12 @@ Proof.
     + rewrite length_map hl (rma_npars _ _ _ a) //.
     + rewrite length_map hl' (rma_npars _ _ _ a) //.
     + rewrite -!map_app -(rename_cstr_telescope _ _ _ _ _ _ a). exact (cci_rev_rn _ _ _ _ hi).
+  - (* nat_view *) intros Γ ind value T _ first _ second.
+    rewrite /rename_ty /= in first.
+    rewrite /rename_ty nested_rename_nat_literal_view in second.
+    rewrite /rename_cu nested_rename_nat_literal_view /=.
+    eapply conv_nat_view; [exact first|exact second].
+
 Qed.
 
 Corollary typing_rename_inductives Γ t T :

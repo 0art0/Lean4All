@@ -184,6 +184,7 @@ Register MetaRocq.Template.Ast.tInt as metarocq.ast.tInt.
 Register MetaRocq.Template.Ast.tFloat as metarocq.ast.tFloat.
 Register MetaRocq.Template.Ast.tString as metarocq.ast.tString.
 Register MetaRocq.Template.Ast.tArray as metarocq.ast.tArray.
+Register MetaRocq.Template.Ast.tNat as metarocq.ast.tNat.
 
 (* Local and global declarations *)
 Register MetaRocq.Template.Ast.parameter_entry as metarocq.ast.parameter_entry.

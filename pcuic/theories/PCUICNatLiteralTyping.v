@@ -173,6 +173,27 @@ Proof.
    (literal_empty_instance _ free) typed).
 Qed.
 
+Lemma literal_rule_view_typing Γ key md (view : literal_nat_rule_view key md) value :
+ wf_local Σ Γ -> lookup_env Σ.1 key = Some (InductiveDecl md) ->
+ typing Σ Γ (nat_literal_view (mkInd key 0) value) (literal_nat_type key).
+Proof.
+ intros local found. unfold nat_literal_view.
+ destruct (NatLit.pred_view value) as [previous|].
+ - eapply literal_rule_next_typing with (view := view);[exact local|exact found|].
+   eapply type_Nat with (view := view);eassumption.
+ - eapply literal_rule_zero_typing with (view := view); eassumption.
+Qed.
+
+Lemma literal_rule_conversion Γ key md (view : literal_nat_rule_view key md) value :
+ wf_local Σ Γ -> lookup_env Σ.1 key = Some (InductiveDecl md) ->
+ convSpec0 typing Σ Γ (tNat (mkInd key 0) value)
+   (nat_literal_view (mkInd key 0) value) (literal_nat_type key).
+Proof.
+ intros local found. apply conv_nat_view.
+ - eapply type_Nat with (view := view); eassumption.
+ - eapply literal_rule_view_typing with (view := view); eassumption.
+Qed.
+
 Theorem literal_rule_expansion_typing Γ key md (view : literal_nat_rule_view key md) n :
  wf_local Σ Γ -> lookup_env Σ.1 key = Some (InductiveDecl md) ->
  typing Σ Γ (literal_nat_expansion key n) (literal_nat_type key).
@@ -229,3 +250,37 @@ Proof.
  constructor. exact (literal_denotation_typing _ _ _ view value local found).
 Qed.
 End Typing.
+
+
+(** The unchanged value remains typed after exposing one constructor,
+    including when its typing ended in conversion, raising or lowering. *)
+Lemma literal_view_preserves_typing
+ {cf : checker_flags} {gc : GuardChecker}
+ {pc : PositivityCriterion} {pst : PositivityStable}
+ {gcc : PCUICGuardSpecification.GuardCheckerCorrect} :
+ forall Σ Γ t A, typing Σ Γ t A -> wf Σ ->
+ match t return Type with
+ | tNat ind value => typing Σ Γ (nat_literal_view ind value) A
+ | _ => unit
+ end.
+Proof.
+ fix recurse 5. intros Σ Γ t A typed. destruct typed; intros wf_environment;
+ cbn; try exact tt.
+ all: try (destruct t; try exact tt).
+ all: try match goal with
+ | old : typing ?E ?G (tNat ?ind ?value) ?A |- _ =>
+   pose proof (recurse E G (tNat ind value) A old wf_environment) as previous;
+   cbn in previous
+ end.
+ all: try (first [eapply type_Conv; eassumption
+            |eapply type_Raise; eassumption
+            |eapply type_Lower; eassumption]).
+ eapply literal_rule_view_typing with (view := view) (wfΣ := wf_environment);eassumption.
+Qed.
+
+Lemma literal_native_view_typing
+ {cf : checker_flags} {gc : GuardChecker}
+ {pc : PositivityCriterion} {pst : PositivityStable}
+ {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {Γ ind value A} :
+ wf Σ -> typing Σ Γ (tNat ind value) A -> typing Σ Γ (nat_literal_view ind value) A.
+Proof. intros environment typed; exact (literal_view_preserves_typing _ _ _ _ typed environment). Qed.

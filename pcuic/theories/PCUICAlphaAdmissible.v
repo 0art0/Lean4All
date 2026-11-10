@@ -1038,6 +1038,7 @@ Proof using All.
     eapply alpha_UpA; [eassumption|eassumption|eassumption| | |exact hl|exact hr].
     + exact (IHt1 _ _ ltac:(eassumption)).
     + exact (IHt2 _ _ ltac:(eassumption)).
+  - depelim he. apply conv_Refl; exact hl.
 Qed.
 
 (** The two endpoints at ONE type, which is the shape the deleted rule had.

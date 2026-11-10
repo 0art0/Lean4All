@@ -1617,7 +1617,7 @@ Lemma last_not_rel0_of l : l <> [] -> Forall (fun x => x <> tRel 0) l -> last_no
 Proof.
   intros hne h. destruct (exists_last hne) as (l' & x & ->). unfold last_not_rel0. rewrite last_last.
   apply Forall_app in h as [_ h]. inversion h as [|? ? hx _]; subst.
-  destruct x as [[|]| | | | | | | | | | | | | | | | | | |]; try reflexivity. now exfalso.
+  destruct x as [[|]| | | | | | | | | | | | | | | | | | | | ]; try reflexivity. now exfalso.
 Qed.
 
 Lemma vars_not_rel0 c t : c < t -> Forall (fun x => x <> tRel 0) (vars c t).

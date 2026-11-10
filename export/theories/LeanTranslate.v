@@ -702,6 +702,7 @@ Definition step_infer (g : genv) (ctx : Env.context) (t : term) : M term :=
     | _ => mdecline "constant reference names an inductive"
     end
   | tInd i u => mlet (_, d) := mlift (idecl g i) in mret (inst u (Env.ind_type d))
+  | tNat i _ => mret (tInd i [])
   | tConstruct i k u =>
     mlet (_, d) := mlift (idecl g i) in
     mlet c := mlift (nth_i (Env.ind_ctors d) k) in
@@ -951,6 +952,14 @@ Definition symbol_of (n : lean_name) : ires symbol :=
 
 Definition nat_name : lean_name := [NStr "Nat"].
 
+(** The source Nat reference determines the family. The value remains binary. *)
+Definition native_nat_value (ty : term) (value : N) : ires term :=
+ match ty with
+ | tInd ({| inductive_ind := 0 |} as ind) [] => IOk (tNat ind (NatLit.of_N value))
+ | _ => IReject "natural literal does not name a parameter-free Nat family"
+ end.
+
+
 Definition reference (st : istate) (n : lean_name) (us : list Sort.t) : M (term * istate) :=
   mlet s := mlift (symbol_of n) in
   if Nat.ltb 12 (List.length (symbol_univs s)) then mdecline "too many sort-polymorphic universes" else
@@ -999,11 +1008,10 @@ Definition step_translate (st : istate) (env : uenv) (e : xexpr) : M (term * ist
   | XNat s =>
     match parse_decimal s with
     | Some k =>
-      if (100000 <? k)%N then mdecline "natural literal is too large" else
-      mlet (zero, st) := reference st (nat_name ++ [NStr "zero"])%list [] in
-      mlet (succ, st) := reference st (nat_name ++ [NStr "succ"])%list [] in
-      mret (Nat.iter (N.to_nat k) (fun acc => app succ [acc]) zero, st)
-    | None => mdecline "natural literal is too large"
+      mlet (ty, st) := reference st nat_name [] in
+      mlet value := mlift (native_nat_value ty k) in
+      mret (value, st)
+    | None => mdecline "natural literal is not decimal"
     end
   | XStr _ => mdecline "string literals are not implemented by the direct importer"
   end.

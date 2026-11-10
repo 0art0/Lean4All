@@ -153,6 +153,7 @@ Proof.
   destruct (Nat.ltb_spec j k) as [|hjk]; [reflexivity|].
   destruct (Nat.ltb_spec i k) as [hik|hik]; [lia|].
   cbn in hi |- *. eapply hP; [|exact hi]. lia.
+
 Qed.
 
 Lemma on_free_vars_shiftnP_down_closed P k t :
@@ -942,6 +943,11 @@ Proof.
     destruct (Hty _ _ _ hΓ ht) as [hto hA].
     destruct (Hty _ _ _ hΓ ht') as [hto' _].
     repeat split => //=.
+  - intros Γ ind value T ht hu hΓ.
+    destruct (Hty _ _ _ hΓ ht) as [ht' hT].
+    destruct (Hty _ _ _ hΓ hu) as [hu' _].
+    repeat split => //.
+
 Qed.
 
 (* [convSpec0] is parameterised by the [typing] relation and the notation of

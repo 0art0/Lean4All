@@ -6,7 +6,7 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping
   PCUICCumulativitySpec PCUICConversionBoundary PCUICAnnotatedSpine
   PCUICWeakeningTyp PCUICWeakeningEnvTyp PCUICSubstitution PCUICWfUniverses
-  PCUICGlobalEnv PCUICUnivSubstitutionTyp PCUICUnivSubstitutionConv.
+  PCUICGlobalEnv PCUICNatLiteralTyping PCUICUnivSubstitutionTyp PCUICUnivSubstitutionConv.
 From Equations Require Import Equations.
 From Stdlib Require Import ssreflect ssrbool.
 
@@ -147,6 +147,7 @@ Proof.
   - exists s. exact ht2.
   (* a lifted family is typed at its raised arity, the rule's last premise *)
   - eexists. eassumption.
+  - exists Sort.type1. eapply literal_rule_type_typing; eassumption.
 Qed.
 
 End AbstractPositivity.

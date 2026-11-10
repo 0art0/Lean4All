@@ -450,6 +450,13 @@ Proof.
     intros Σ wfΣ Γ wfΓ na sA sB A B s s' sT sU t hΓ _ ht _ hT _ _ _ _ _ hU f hf.
     split; [|exact (fst (hU f hf))].
     have eT := fst (hT f hf). cbn in eT |- *. now rewrite eT (fst (ht f hf)).
+  - (* Nat *)
+    intros Σ wfΣ Γ wfΓ key value md view hglob hΓ found f hf.
+    have declared : In (key, InductiveDecl md) Σ.1.(declarations).
+    { apply declared_minductive_from_gen. exact found. }
+    have fixed := fixes_names_In _ _ _ _ hf declared.
+    split; cbn; unfold nested_map_inductive; cbn; now rewrite fixed.
+
 Qed.
 End Typing.
 

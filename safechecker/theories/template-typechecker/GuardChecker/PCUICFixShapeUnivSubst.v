@@ -48,7 +48,7 @@ Section UnivSubst.
     strip_prods n (subst_instance u t) = Some (subst_instance u Δ, subst_instance u T).
   Proof.
     induction n in t, Δ, T |- *; cbn; [now intros [= <- <-]|].
-    rw strip_up_si. destruct (strip_up t) as [| | | | | na sA sB A B| | | | | | | | | | | | ]; try discriminate. cbn.
+    rw strip_up_si. destruct (strip_up t) as [| | | | | na sA sB A B| | | | | | | | | | | | | nlit_ind nlit_value ]; try discriminate. cbn.
     destruct (strip_prods n B) as [[Δ' T']|] eqn:e; cbn; [|discriminate].
     intros [= <- <-]. rw (IHn _ _ _ e) /= subst_instance_app //.
   Qed.
@@ -59,7 +59,7 @@ Section UnivSubst.
     Some (subst_instance u Δ, subst_instance u T, subst_instance_sort u z').
   Proof.
     induction n in t, z, Δ, T, z' |- *; cbn; [now intros [= <- <- <-]|].
-    rw strip_up_si. destruct (strip_up t) as [| | | | | na sA sB A B| | | | | | | | | | | | ]; try discriminate. cbn.
+    rw strip_up_si. destruct (strip_up t) as [| | | | | na sA sB A B| | | | | | | | | | | | | nlit_ind nlit_value ]; try discriminate. cbn.
     destruct (strip_prods_s n B sB) as [[[Δ' T'] z'']|] eqn:e; cbn; [|discriminate].
     intros [= <- <- <-]. rw (IHn _ _ _ _ _ e) /= subst_instance_app //.
   Qed.
@@ -151,10 +151,10 @@ Section UnivSubst.
     rw /def_shape_lk /map_def_su. cbn [dtype dbody rarg].
     destruct (strip_prods (rarg d) (dtype d)) as [[Δ T]|] eqn:e; cbn [obind]; [|discriminate].
     rw (strip_prods_si _ _ _ _ e). cbn [obind].
-    rw strip_up_si. destruct (strip_up T) as [| | | | | na sA0 sB X B| | | | | | | | | | | | ]; try discriminate.
+    rw strip_up_si. destruct (strip_up T) as [| | | | | na sA0 sB X B| | | | | | | | | | | | | nlit_ind nlit_value ]; try discriminate.
     cbn [subst_instance subst_instance_constr]. rw strip_up_s_si.
     destruct (strip_up_s X sA0) as [X' sA] eqn:ex.
-    destruct X' as [| | | | | | | | | | ind ui args| | | | | | | ]; try discriminate.
+    destruct X' as [| | | | | | | | | | ind ui args| | | | | | | | nlit_ind nlit_value ]; try discriminate.
     cbn [subst_instance subst_instance_constr].
     destruct (lk (inductive_mind ind)) as [mdecl|]; cbn [obind]; try discriminate.
     rw length_map.
@@ -170,8 +170,8 @@ Section UnivSubst.
     rw (strip_lambdas_si _ _ _ eb). cbn [obind].
     destruct (peel_lambdas body) as [nrest core] eqn:ep.
     destruct (strip_prods_s nrest B sB) as [[[Δr B'] sB']|] eqn:er; cbn [obind]; [|intros; discriminate].
-    destruct core as [| | | | | | | | | | | | ci p c brs | | | | | ]; try (intros; discriminate).
-    destruct c as [i| | | | | | | | | | | | | | | | | ]; try (intros; discriminate).
+    destruct core as [| | | | | | | | | | | | ci p c brs | | | | | | nlit_ind nlit_value ]; try (intros; discriminate).
+    destruct c as [i| | | | | | | | | | | | | | | | | | nlit_ind nlit_value ]; try (intros; discriminate).
     destruct ((i =? nrest) && (ci_ind ci == ind)) eqn:eci; [|intros; discriminate].
     rw (peel_lambdas_si _ _ _ _ _ _ ep). cbn [obind].
     rw (strip_prods_s_si _ _ _ _ _ _ er). cbn [obind subst_instance subst_instance_constr].
@@ -290,6 +290,8 @@ Section AbstractSI.
       obind_inv. rw (IHt _ [] _ ha) /= subst_instance_mkApps //.
     - (* tUpA *)
       obind_inv. rw (IHt1 _ [] _ ha) /= (IHt2 _ [] _ ha0) /= subst_instance_mkApps //.
+    - injection h as <-. rw subst_instance_mkApps //.
+
   Qed.
 End AbstractSI.
 

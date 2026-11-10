@@ -1559,7 +1559,7 @@ Definition nested_case_head_metadata (Σ:global_env) ci (p:predicate term) : boo
  | None=>false end.
 Fixpoint nested_reduction_metadata (Σ:global_env) (t:term) : bool :=
  match t with
- | tRel _ | tVar _ | tSort _ | tConst _ _ => true
+ | tRel _ | tVar _ | tSort _ | tConst _ _ | tNat _ _ => true
  | tUp _ _ A => nested_reduction_metadata Σ A
  | tEvar _ args => forallb (nested_reduction_metadata Σ) args
  | tProd _ _ _ A B => nested_reduction_metadata Σ A && nested_reduction_metadata Σ B

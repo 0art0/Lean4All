@@ -5,6 +5,7 @@
    into [conv_iota_irrel_inst]. *)
 From Stdlib Require Import Morphisms.
 From MetaRocq.Utils Require Import utils.
+From MetaRocq.PCUIC Require Import PCUICNatLiteralConversionSyntax.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTactics PCUICCases PCUICInduction
   PCUICLiftSubst PCUICUnivSubst
@@ -1781,6 +1782,11 @@ Proof.
                       c (fun t u0 A _ hc => hc _ _ hΔ hσ hΓ)
                       eq_refl (inst_telescope_cons σ)
                       (fun a Ξ => inst_subst_telescope σ [a] Ξ)).
+  - intros Γ ind value T ht iht hv ihv Δ σ hΔ hσ hΓ.
+    cbn. rw inst_nat_literal_view.
+    eapply conv_nat_view;[exact (iht _ _ hΔ hσ)|].
+    pose proof (ihv _ _ hΔ hσ) as viewed.
+    now rw inst_nat_literal_view in viewed.
   Unshelve. all: exact wfΣ.
 Qed.
 

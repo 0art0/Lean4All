@@ -26,8 +26,8 @@
       [xe_trans]) closed under congruence, where binder names, constant
       names and projection structure names are compared by [name_equiv]
       and levels by [lev_equiv], with two more rules: a [natVal] literal
-      (decimal, at most 100000) is the chain of [Nat.succ] over
-      [Nat.zero] ([xe_nat]), and [fun/let Δ => c ext(Δ)], the
+      has its canonical decimal spelling ([xe_nat]), and
+      [fun/let Δ => c ext(Δ)], the
       eta-expansion of a head [c] (an inductive type or a constructor of
       the file, [Quot] or [Quot.mk]: in [H], up to [canon_name]) over a
       nonempty telescope of [fun] and [let] binders whose types and values
@@ -56,7 +56,7 @@
     [all], ...: [LeanNorm]) is not visible here: [lean_equiv] speaks of
     what [resolve] reads.  Whether a file has a normal form ([canon_x ds
     <> None]) is a side condition: unbound or [Prop] levels, string
-    literals, literals beyond 100000, more than 12 universe parameters,
+    literals, malformed decimal literals, more than 12 universe parameters,
     names that clash after [canon_name], recursors without one rule per
     constructor, and the [lean_readable] checks ([LeanNorm]). *)
 From Stdlib Require Import List NArith Bool Lia Permutation Sorting.
@@ -168,8 +168,10 @@ Inductive xequiv (H : KernameSet.t) : list lean_name -> list lean_name -> xexpr 
     xequiv H ns ns' b b' -> xequiv H ns ns' (XLet n a v b) (XLet n' a' v' b')
 | xe_proj ns ns' tn tn' i s s' : name_equiv tn tn' -> xequiv H ns ns' s s' ->
     xequiv H ns ns' (XProj tn i s) (XProj tn' i s')
-(** A literal is its chain of [Nat.succ]. *)
-| xe_nat ns s k : decimal_value s = Some k -> (k <= 100000)%N -> xequiv H ns ns (XNat s) (nat_chain (N.to_nat k))
+(** Literal notation retains its value and canonical decimal representation.
+    Constructor expansion is a kernel conversion, not source normalization. *)
+| xe_nat ns ns' s k : decimal_value s = Some k ->
+    xequiv H ns ns' (XNat s) (XNat (string_of_N k))
 (** An eta-expanded head is the head. *)
 | xe_eta ns Δ c us : Δ <> [] -> KernameSet.mem (name_key (canon_name c)) H = true -> Forall (binder_ok ns) Δ ->
     Forall (fun l => ce_level (ce0 ns) l <> None) us ->
@@ -221,11 +223,10 @@ Section Eqns.
   Lemma ct_chain k : ct (nat_chain k) = Some (nat_chain k).
   Proof. unfold canon_term. rewrite nat_chain_fixed. cbn. now rewrite contract_chain. Qed.
 
-  Lemma ct_nat s k : decimal_value s = Some k -> (k <= 100000)%N -> ct (XNat s) = Some (nat_chain (N.to_nat k)).
-  Proof.
-    intros hd hk. unfold canon_term. cbn [canon_expr]. rewrite hd.
-    replace (100000 <? k)%N with false by (symmetry; apply N.ltb_ge; lia). cbn. now rewrite contract_chain.
-  Qed.
+  Lemma ct_nat s k : decimal_value s = Some k ->
+    ct (XNat s) = Some (XNat (string_of_N k)).
+  Proof. intros hd;unfold canon_term;cbn [canon_expr];rewrite hd;reflexivity. Qed.
+
 End Eqns.
 
 Lemma omap_lev_equiv ns ns' us us' :
@@ -412,7 +413,7 @@ Proof.
   induction 1 as [ns ns' i|ns ns' l l' [hl hn]|ns ns' n n' us us' hn hus|ns ns' f f' a a' _ [F [hf hf']] _ [A [ha ha']]
     |ns ns' n n' a a' b b' hn _ [A [ha ha']] _ [B [hb hb']]|ns ns' n n' a a' b b' hn _ [A [ha ha']] _ [B [hb hb']]
     |ns ns' n n' a a' v v' b b' hn _ [A [ha ha']] _ [V [hv hv']] _ [B [hb hb']]|ns ns' tn tn' i s s' hn _ [S [hs hs']]
-    |ns s k hd hk|ns Δ c us hne hm hbs hus|ns ns' e e' _ [u [h1 h2]]|ns ns' ns'' e e' e'' _ [u [h1 h2]] _ [u' [h3 h4]]].
+    |ns ns' s k hd|ns Δ c us hne hm hbs hus|ns ns' e e' _ [u [h1 h2]]|ns ns' ns'' e e' e'' _ [u [h1 h2]] _ [u' [h3 h4]]].
   - now exists (XBVar i).
   - rewrite !ct_sort, <- hl. destruct (ce_level _ l) as [x|]; [now exists (XSort x)|contradiction].
   - rewrite !ct_const. destruct (omap_lev_equiv _ _ _ _ hus) as (ls & e1 & e2). rewrite e1, e2.
@@ -422,7 +423,7 @@ Proof.
   - rewrite !ct_pi, ha, ha', hb, hb'. apply canon_name_equiv in hn. rewrite hn. now eexists.
   - rewrite !ct_let, ha, ha', hv, hv', hb, hb'. apply canon_name_equiv in hn. rewrite hn. now eexists.
   - rewrite !ct_proj, hs, hs'. apply canon_name_equiv in hn. rewrite hn. now eexists.
-  - rewrite (ct_nat _ _ _ _ hd hk), ct_chain. now eexists.
+  - rewrite (ct_nat _ _ _ _ hd), (ct_nat _ _ _ _ (decimal_value_of_N k)). now eexists.
   - exact (ct_eta _ _ _ _ _ hne hm hbs hus).
   - now exists u.
   - exists u'. split; [|exact h4]. congruence.
@@ -468,8 +469,8 @@ Section Complete.
     - destruct (canon_expr _ a) eqn:e1; [|discriminate]. destruct (canon_expr _ v) eqn:e2; [|discriminate].
       destruct (canon_expr _ b) eqn:e3; [|discriminate]. intros [= <-]. apply xe_let; [apply name_equiv_canon|auto..].
     - destruct (canon_expr _ x) eqn:e1; [|discriminate]. intros [= <-]. apply xe_proj; [apply name_equiv_canon|auto].
-    - destruct (decimal_value s) as [k|] eqn:hd; [|discriminate]. destruct (100000 <? k)%N eqn:hk; [discriminate|].
-      intros [= <-]. apply N.ltb_ge in hk. eapply xe_trans; [exact (xe_nat _ _ _ _ hd hk)|apply chain_equiv].
+    - destruct (decimal_value s) as [k|] eqn:hd;[|discriminate].
+      intros [= <-];now apply xe_nat.
     - discriminate.
   Qed.
 End Complete.
@@ -528,7 +529,7 @@ Section Contract.
       eapply xe_trans; [exact r|]. apply heta; [|exact (xequiv_refl_r _ _ _ _ _ r)].
       cbn. split; [exact hn|]. split; [|split]; apply contract_cfix; assumption.
     - intros [hn h]. apply xe_proj; [reflexivity|auto].
-    - intros [].
+    - intros [n ->]. apply xe_nat;apply decimal_value_of_N.
     - intros [].
   Qed.
 End Contract.
@@ -764,9 +765,7 @@ Proof.
   - rewrite ct_let. destruct (canon_term H ce a), (canon_term H ce v), (canon_term H ce b); try discriminate.
     intros [= e]. apply ct_not_pi_eta in e. discriminate.
   - rewrite ct_proj. destruct (canon_term H ce s); discriminate.
-  - unfold canon_term. cbn [canon_expr]. destruct (decimal_value s) as [k|]; [|discriminate].
-    destruct (100000 <? k)%N; [discriminate|]. cbn. rewrite contract_chain. intros [= e].
-    exfalso. exact (chain_not_pi _ _ _ _ e).
+  - unfold canon_term;cbn [canon_expr]. destruct (decimal_value s);discriminate.
   - discriminate.
 Qed.
 

@@ -2395,6 +2395,7 @@ Proof.
         | |- computational_head_step_result _ (tProj _ _ _ _ _) => idtac
         | |- computational_head_step_result _ (tCase _ _ _ _) => idtac
         | |- computational_head_step_result _ (tUpA _ _ _) => idtac
+        | |- computational_head_step_result _ (tNat _ _) => idtac
         | _ => fail end then idtac else exact None.
       * lazymatch goal with |- computational_head_step_result _ (tUp ?c ?c' ?X) =>
           destruct (normal_sort_eqb Σ c c') eqn:stuck;
@@ -2438,6 +2439,7 @@ Proof.
           destruct (later f ltac:(cbn; lia)) as [[f' step]|]; [|exact None];
           exact (Some (existT _ _ (dn_step_upA Σ Γ T s' f f' step)))
         end.
+      * exact (Some (existT _ (nat_literal_view ind value) (dn_nat_literal Σ Γ ind value))).
 Defined.
 
 Definition recursive_computational_head_step Γ : forall t, computational_head_step_result Γ t :=
@@ -2965,7 +2967,7 @@ Qed.
 Lemma whnf_of_value_former Γ A :
   PCUICNormalSyntax.value_former A = true -> ∥ C.whnf Σ Γ A ∥.
 Proof.
-  destruct A; intro value; try discriminate value; apply sq.
+  destruct A; intro is_value; try discriminate is_value; apply sq.
   all: try exact (C.dn_whnf_sort Σ Γ _).
   all: try exact (C.dn_whnf_prod Σ Γ _ _ _ _ _).
   all: try exact (C.dn_whnf_lambda Σ Γ _ _ _ _ _ _).

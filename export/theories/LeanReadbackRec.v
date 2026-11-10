@@ -297,7 +297,7 @@ Proof.
     bad_self_reference k u W = false -> er y0 = abstract_self k d W ->
     exists y, unabstract (tConst k u) d y0 = Some y /\ plainb y = true /\ er y = W)).
   - intros n d W hp hc hb e. cbn [erase_relevance] in e.
-    destruct W as [i| | | | | | | |f xs|k' u'| | | | | | | | | |]; cbn [plainb] in hp; try discriminate hp;
+    destruct W as [i| | | | | | | |f xs|k' u'| | | | | | | | | | | ]; cbn [plainb] in hp; try discriminate hp;
       cbn [abstract_self] in e; try discriminate e.
     + injection e as e. subst i. cbn [pclosed] in hc. apply Nat.ltb_lt in hc. cbn [unabstract].
       rewrite (proj2 (Nat.eqb_neq n d) ltac:(lia)), (proj2 (Nat.ltb_lt n d) hc). now exists (tRel n).
@@ -306,31 +306,31 @@ Proof.
       cbn [bad_self_reference] in hb. rewrite ek in hb. cbn [andb negb] in hb. apply negb_false_iff, instance_eqb_eq in hb.
       apply kername_eqb_eq in ek. subst. cbn [unabstract]. rewrite Nat.eqb_refl. now exists (tConst k u).
   - intros s d W hp hc hb e. cbn [erase_relevance] in e.
-    destruct W as [i| | | | | | | |f xs|k' u'| | | | | | | | | |]; cbn [plainb] in hp; try discriminate hp;
+    destruct W as [i| | | | | | | |f xs|k' u'| | | | | | | | | | | ]; cbn [plainb] in hp; try discriminate hp;
       cbn [abstract_self] in e; try discriminate e.
     + injection e as <-. now exists (tSort s).
     + rewrite (app_abs_plain k d f xs) in e; [discriminate e|cbn; exact hp].
     + destruct (Kername.eqb k' k); discriminate e.
   - intros k0 u0 d W hp hc hb e. cbn [erase_relevance] in e.
-    destruct W as [i| | | | | | | |f xs|k' u'| | | | | | | | | |]; cbn [plainb] in hp; try discriminate hp;
+    destruct W as [i| | | | | | | |f xs|k' u'| | | | | | | | | | | ]; cbn [plainb] in hp; try discriminate hp;
       cbn [abstract_self] in e; try discriminate e.
     + rewrite (app_abs_plain k d f xs) in e; [discriminate e|cbn; exact hp].
     + destruct (Kername.eqb k' k) eqn:ek; [discriminate e|]. injection e as <- <-. cbn [unabstract same_head].
       rewrite kername_eqb_sym, ek. now exists (tConst k0 u0).
   - intros i0 u0 d W hp hc hb e. cbn [erase_relevance] in e.
-    destruct W as [i| | | | | | | |f xs|k' u'| | | | | | | | | |]; cbn [plainb] in hp; try discriminate hp;
+    destruct W as [i| | | | | | | |f xs|k' u'| | | | | | | | | | | ]; cbn [plainb] in hp; try discriminate hp;
       cbn [abstract_self] in e; try discriminate e.
     + rewrite (app_abs_plain k d f xs) in e; [discriminate e|cbn; exact hp].
     + destruct (Kername.eqb k' k); discriminate e.
     + injection e as <- <-. now exists (tInd i0 u0).
   - intros i0 j0 u0 d W hp hc hb e. cbn [erase_relevance] in e.
-    destruct W as [i| | | | | | | |f xs|k' u'| | | | | | | | | |]; cbn [plainb] in hp; try discriminate hp;
+    destruct W as [i| | | | | | | |f xs|k' u'| | | | | | | | | | | ]; cbn [plainb] in hp; try discriminate hp;
       cbn [abstract_self] in e; try discriminate e.
     + rewrite (app_abs_plain k d f xs) in e; [discriminate e|cbn; exact hp].
     + destruct (Kername.eqb k' k); discriminate e.
     + injection e as <- <- <-. now exists (tConstruct i0 j0 u0).
   - intros f xs hf hxs hpf hpxs ihf ihxs d W hp hc hb e. cbn [erase_relevance] in e.
-    destruct W as [i| | | | | | | |fw xw|k' u'| | | | | | | | | |]; cbn [plainb] in hp; try discriminate hp;
+    destruct W as [i| | | | | | | |fw xw|k' u'| | | | | | | | | | | ]; cbn [plainb] in hp; try discriminate hp;
       cbn [abstract_self] in e; try discriminate e.
     2: { destruct (Kername.eqb k' k); discriminate e. }
     pose proof hp as hp'. rewrite (app_abs_plain k d fw xw) in e by (cbn; exact hp).
@@ -356,7 +356,7 @@ Proof.
       now apply forallb_Forall_iff.
     + cbn [erase_relevance]. now rewrite heyf, heys.
   - intros na a b hpa hpb iha ihb d W hp hc hb e. cbn [erase_relevance] in e.
-    destruct W as [i| | | | | | | |f xs|k' u'| | | | | | | | | |]; cbn [plainb] in hp; try discriminate hp;
+    destruct W as [i| | | | | | | |f xs|k' u'| | | | | | | | | | | ]; cbn [plainb] in hp; try discriminate hp;
       cbn [abstract_self] in e; try discriminate e.
     + injection e as en ea eb. apply andb_prop in hp as [hp1 hp2]. cbn [pclosed] in hc. cbn [bad_self_reference] in hb.
       apply andb_prop in hc as [hc1 hc2]. apply orb_false_iff in hb as [hb1 hb2].
@@ -366,7 +366,7 @@ Proof.
     + rewrite (app_abs_plain k d f xs) in e; [discriminate e|cbn; exact hp].
     + destruct (Kername.eqb k' k); discriminate e.
   - intros na a b hpa hpb iha ihb d W hp hc hb e. cbn [erase_relevance] in e.
-    destruct W as [i| | | | | | | |f xs|k' u'| | | | | | | | | |]; cbn [plainb] in hp; try discriminate hp;
+    destruct W as [i| | | | | | | |f xs|k' u'| | | | | | | | | | | ]; cbn [plainb] in hp; try discriminate hp;
       cbn [abstract_self] in e; try discriminate e.
     + injection e as en ea eb. apply andb_prop in hp as [hp1 hp2]. cbn [pclosed] in hc. cbn [bad_self_reference] in hb.
       apply andb_prop in hc as [hc1 hc2]. apply orb_false_iff in hb as [hb1 hb2].
@@ -376,7 +376,7 @@ Proof.
     + rewrite (app_abs_plain k d f xs) in e; [discriminate e|cbn; exact hp].
     + destruct (Kername.eqb k' k); discriminate e.
   - intros na v a b hpv hpa hpb ihv iha ihb d W hp hc hb e. cbn [erase_relevance] in e.
-    destruct W as [i| | | | | | | |f xs|k' u'| | | | | | | | | |]; cbn [plainb] in hp; try discriminate hp;
+    destruct W as [i| | | | | | | |f xs|k' u'| | | | | | | | | | | ]; cbn [plainb] in hp; try discriminate hp;
       cbn [abstract_self] in e; try discriminate e.
     + injection e as en ev ea eb. rewrite !andb_true_iff in hp. destruct hp as [[hp0 hp1] hp2].
       cbn [pclosed] in hc. cbn [bad_self_reference] in hb. rewrite !andb_true_iff in hc. destruct hc as [[hc0 hc1] hc2].
@@ -387,6 +387,12 @@ Proof.
       split; [reflexivity|]. now rewrite h0'', h3, h6, en.
     + rewrite (app_abs_plain k d f xs) in e; [discriminate e|cbn; exact hp].
     + destruct (Kername.eqb k' k); discriminate e.
+  - intros ind value d W hp hc hb e. cbn [erase_relevance] in e.
+    destruct W as [i| | | | | | | |f xs|k' u'| | | | | | | | | | |other number];
+      cbn [plainb] in hp;try discriminate hp;cbn [abstract_self] in e;try discriminate e.
+    + rewrite (app_abs_plain k d f xs) in e;[discriminate e|cbn;exact hp].
+    + destruct (Kername.eqb k' k);discriminate e.
+    + injection e as <- <-. exists (tNat ind value);repeat split;reflexivity.
 Qed.
 
 (** ** Pieces of a recursor's body *)
@@ -432,10 +438,10 @@ Definition tatom (t : term) : bool :=
 
 Lemma erd_atom x a : tatom a = true -> erd x = erd a -> x = a.
 Proof.
-  intros ha e. destruct a as [n| | | | | | | | | | | | |pr c| | | | | |]; try discriminate ha.
+  intros ha e. destruct a as [n| | | | | | | | | | | | |pr c| | | | | | | ]; try discriminate ha.
   - destruct x; cbn in e; try discriminate e. now injection e as ->.
-  - destruct c as [[|n]| | | | | | | | | | | | | | | | | | |]; try discriminate ha.
-    destruct x as [| | | | | | | | | | | | |pr' c'| | | | | |]; cbn in e; try discriminate e.
+  - destruct c as [[|n]| | | | | | | | | | | | | | | | | | | | ]; try discriminate ha.
+    destruct x as [| | | | | | | | | | | | |pr' c'| | | | | | | ]; cbn in e; try discriminate e.
     injection e as -> e'. destruct c'; cbn in e'; try discriminate e'. now injection e' as ->.
 Qed.
 
@@ -460,9 +466,9 @@ Lemma erd_mkApps_inv X h args : rshb X = true -> erd X = erd (mkApps h args) -> 
 Proof.
   intros hr e hne ha hp. destruct args as [|a0 args0]; [congruence|]. set (args := a0 :: args0) in *.
   destruct (isApp h) eqn:hh.
-  - destruct h as [| | | | | | | |h0 ys| | | | | | | | | | |]; try discriminate hh.
+  - destruct h as [| | | | | | | |h0 ys| | | | | | | | | | | | ]; try discriminate hh.
     change (mkApps (tApp h0 ys) args) with (tApp h0 (ys ++ args)%list) in e. cbn [erd] in e.
-    destruct X as [| | | | | | | |hx zs| | | | | | | | | | |]; cbn [erd] in e; try discriminate e.
+    destruct X as [| | | | | | | |hx zs| | | | | | | | | | | | ]; cbn [erd] in e; try discriminate e.
     cbn [rshb] in hr. rewrite !andb_true_iff in hr. destruct hr as [[[hr1 hr2] hr3] hr4].
     injection e as e1 e2. rewrite map_app in e2. destruct (map_eq_app' _ _ _ _ e2) as (k1 & k2 & -> & h1 & h2).
     rewrite (erd_atoms k2 args ha h2).
@@ -473,7 +479,7 @@ Proof.
       destruct k1; [congruence|]. cbn. exact (proj2 (forallb_Forall_iff rshb (_ :: k1)) h3).
     + cbn [erd]. now rewrite e1, h1.
   - rewrite (mkApps_tApp h args hh eq_refl) in e. cbn [erd] in e.
-    destruct X as [| | | | | | | |hx zs| | | | | | | | | | |]; cbn [erd] in e; try discriminate e.
+    destruct X as [| | | | | | | |hx zs| | | | | | | | | | | | ]; cbn [erd] in e; try discriminate e.
     cbn [rshb] in hr. rewrite !andb_true_iff in hr. destruct hr as [[[hr1 hr2] hr3] hr4].
     injection e as e1 e2.
     rewrite (erd_atoms zs args ha e2). exists hx. split; [|split; [exact hr3|exact e1]].
@@ -489,7 +495,7 @@ Proof.
   induction Q as [|q Q ih] in X |- *; intros hr e.
   - exists [], X. split; [reflexivity|]. split; [constructor|]. split; [exact e|exact hr].
   - cbn [lambdas fold_right] in e. fold (lambdas Q Z) in e.
-    destruct X as [| | | | | |na A B| | | | | | | | | | | | |]; cbn [rshb erd] in hr, e; try discriminate e.
+    destruct X as [| | | | | |na A B| | | | | | | | | | | | | | ]; cbn [rshb erd] in hr, e; try discriminate e.
     injection e as en eA eB. apply andb_prop in hr as [hA hB].
     destruct (ih B hB eB) as (QX & ZX & -> & h1 & h2 & h3). exists (vass na A :: QX), ZX. split; [reflexivity|].
     split; [constructor; [exact (conj en (conj eA hA))|exact h1]|]. split; [exact h2|exact h3].
@@ -501,7 +507,7 @@ Lemma erd_tCase_inv X ci p c brs : rshb X = true -> erd X = erd (tCase ci p c br
     Forall2 (fun b' b => List.length (bcontext b') = List.length (bcontext b) /\ erd (bbody b') = erd (bbody b) /\
       rshb (bbody b') = true) brs' brs.
 Proof.
-  intros hr e. destruct X as [| | | | | | | | | | | |ci' p' c' brs'| | | | | | |]; cbn [rshb erd] in hr, e;
+  intros hr e. destruct X as [| | | | | | | | | | | |ci' p' c' brs'| | | | | | | | ]; cbn [rshb erd] in hr, e;
     try discriminate e.
   injection e as eci enp ec ebrs. apply andb_prop in hr as [hr2 hr3].
   exists ci', p', c', brs'. split; [reflexivity|]. split; [exact eci|]. split; [exact enp|].
@@ -516,7 +522,7 @@ Lemma erd_tFix_inv X d : rshb X = true -> erd X = erd (tFix [d] 0) ->
   exists d', X = tFix [d'] 0 /\ binder_name (dname d') = binder_name (dname d) /\ erd (dtype d') = erd (dtype d) /\
     erd (dbody d') = erd (dbody d) /\ rarg d' = rarg d /\ rshb (dtype d') = true /\ rshb (dbody d') = true.
 Proof.
-  intros hr e. destruct X as [| | | | | | | | | | | | | |mfix i| | | | |]; cbn [rshb erd] in hr, e; try discriminate e.
+  intros hr e. destruct X as [| | | | | | | | | | | | | |mfix i| | | | | | ]; cbn [rshb erd] in hr, e; try discriminate e.
   injection e as em ei. subst i. destruct mfix as [|d' [|]]; cbn [map] in em; try discriminate em.
   injection em as en et eb ea. cbn in hr. rewrite andb_true_r in hr. apply andb_prop in hr as [h1 h2].
   exists d'. split; [reflexivity|]. split; [exact en|]. now repeat split.
@@ -540,8 +546,8 @@ Qed.
 
 Lemma norm_atom a : tatom a = true -> norm_term a = a.
 Proof.
-  destruct a as [| | | | | | | | | | | | |p c| | | | | |]; try discriminate; [reflexivity|].
-  destruct c as [[|]| | | | | | | | | | | | | | | | | | |]; try discriminate. reflexivity.
+  destruct a as [| | | | | | | | | | | | |p c| | | | | | | ]; try discriminate; [reflexivity|].
+  destruct c as [[|]| | | | | | | | | | | | | | | | | | | | ]; try discriminate. reflexivity.
 Qed.
 
 Lemma norm_atoms l : forallb tatom l = true -> map norm_term l = l.
@@ -573,7 +579,7 @@ Proof.
   intros hr hf hl. destruct l as [|x l]; [cbn in hl; injection hl as <-; exact hf|].
   destruct l' as [|x' l']; [apply omap_nil_inv in hl; discriminate hl|].
   destruct (isApp f) eqn:ha.
-  - destruct f as [| | | | | | | |g ys| | | | | | | | | | |]; try discriminate ha. cbn [unabstract] in hf.
+  - destruct f as [| | | | | | | |g ys| | | | | | | | | | | | ]; try discriminate ha. cbn [unabstract] in hf.
     destruct (unabstract r d g) as [g'|] eqn:hg; [|discriminate].
     destruct (omap (unabstract r d) ys) as [ys'|] eqn:hys; [|discriminate]. injection hf as <-.
     change (mkApps (tApp g ys) (x :: l)) with (tApp g (ys ++ x :: l)%list). cbn [unabstract]. rewrite hg.
@@ -587,14 +593,14 @@ Definition tatom_lt (D : nat) (t : term) : bool :=
   match t with tRel j => Nat.ltb j D | tProj _ (tRel 0) => Nat.ltb 0 D | _ => false end.
 
 Lemma atom_lt_atom D a : tatom_lt D a = true -> tatom a = true.
-Proof. destruct a as [| | | | | | | | | | | | |p c| | | | | |]; try discriminate; [reflexivity|].
-  now destruct c as [[|]| | | | | | | | | | | | | | | | | | |]. Qed.
+Proof. destruct a as [| | | | | | | | | | | | |p c| | | | | | | ]; try discriminate; [reflexivity|].
+  now destruct c as [[|]| | | | | | | | | | | | | | | | | | | | ]. Qed.
 
 Lemma unabs_atom r D a : tatom_lt D a = true -> unabstract r D a = Some a.
 Proof.
-  destruct a as [j| | | | | | | | | | | | |p c| | | | | |]; try discriminate; cbn [tatom_lt unabstract].
+  destruct a as [j| | | | | | | | | | | | |p c| | | | | | | ]; try discriminate; cbn [tatom_lt unabstract].
   - intros h. apply Nat.ltb_lt in h. rewrite (proj2 (Nat.eqb_neq j D) ltac:(lia)), (proj2 (Nat.ltb_lt j D) h). reflexivity.
-  - destruct c as [[|]| | | | | | | | | | | | | | | | | | |]; try discriminate. intros h. apply Nat.ltb_lt in h.
+  - destruct c as [[|]| | | | | | | | | | | | | | | | | | | | ]; try discriminate. intros h. apply Nat.ltb_lt in h.
     cbn [unabstract].
     rewrite (proj2 (Nat.eqb_neq 0 D) ltac:(lia)), (proj2 (Nat.ltb_lt 0 D) h). reflexivity.
 Qed.
@@ -607,8 +613,8 @@ Qed.
 
 Lemma abstract_atom k d a : tatom a = true -> abstract_self k d a = a.
 Proof.
-  destruct a as [| | | | | | | | | | | | |p c| | | | | |]; try discriminate; [reflexivity|].
-  destruct c as [[|]| | | | | | | | | | | | | | | | | | |]; try discriminate. reflexivity.
+  destruct a as [| | | | | | | | | | | | |p c| | | | | | | ]; try discriminate; [reflexivity|].
+  destruct c as [[|]| | | | | | | | | | | | | | | | | | | | ]; try discriminate. reflexivity.
 Qed.
 
 Lemma abstract_atoms k d l : forallb tatom l = true -> map (abstract_self k d) l = l.
@@ -732,7 +738,7 @@ Proof.
     exists [], X, [], W. split; [reflexivity|]. split; [reflexivity|]. split; [exact hs|].
     split; [exact hW|]. split; [constructor|exact hP].
   - cbn [abctx lambdas fold_right] in e. fold (lambdas (abctx o (S D) ds) Zr) in e.
-    destruct X as [| | | | | |na A B| | | | | | | | | | | | |]; cbn [rshb erd] in hr, e; try discriminate e.
+    destruct X as [| | | | | |na A B| | | | | | | | | | | | | | ]; cbn [rshb erd] in hr, e; try discriminate e.
     injection e as en eA eB. apply andb_prop in hr as [hrA hrB].
     destruct hc as (hp & hcl & hb & hc).
     destruct (ih (S D) B Zr P hrB eB hc) as (QN & ZX & Q & W & hN & hl & hs & hW & hQ & hP).
@@ -856,9 +862,9 @@ Qed.
 
 Lemma lift_atom n D a : tatom_lt D a = true -> lift n D a = a.
 Proof.
-  destruct a as [j| | | | | | | | | | | | |p c| | | | | |]; try discriminate; cbn [tatom_lt lift].
+  destruct a as [j| | | | | | | | | | | | |p c| | | | | | | ]; try discriminate; cbn [tatom_lt lift].
   - intros h. apply Nat.ltb_lt in h. now rewrite (proj2 (Nat.leb_gt D j) h).
-  - destruct c as [[|]| | | | | | | | | | | | | | | | | | |]; try discriminate. intros h. apply Nat.ltb_lt in h.
+  - destruct c as [[|]| | | | | | | | | | | | | | | | | | | | ]; try discriminate. intros h. apply Nat.ltb_lt in h.
     cbn [lift]. now rewrite (proj2 (Nat.leb_gt D 0) h).
 Qed.
 
@@ -889,7 +895,7 @@ Definition last_not_rel0 (args : list term) : bool :=
 Lemma safe_mkApps y args : args <> [] -> last_not_rel0 args = true -> safe_body (mkApps y args) = true.
 Proof.
   intros hne hl. unfold last_not_rel0 in hl. destruct (isApp y) eqn:ha.
-  - destruct y as [| | | | | | | |h ys| | | | | | | | | | |]; try discriminate ha. destruct args as [|a args]; [congruence|].
+  - destruct y as [| | | | | | | |h ys| | | | | | | | | | | | ]; try discriminate ha. destruct args as [|a args]; [congruence|].
     cbn [mkApps safe_body]. rewrite last_app by discriminate. exact hl.
   - rewrite mkApps_tApp; [exact hl|exact ha|now destruct args].
 Qed.
@@ -1038,8 +1044,8 @@ Proof. reflexivity. Qed.
 
 Lemma tatom_exportable a : tatom a = true -> exportable a = true.
 Proof.
-  destruct a as [| | | | | | | | | | | | |p c| | | | | |]; try discriminate; [reflexivity|].
-  destruct c as [[|]| | | | | | | | | | | | | | | | | | |]; try discriminate. reflexivity.
+  destruct a as [| | | | | | | | | | | | |p c| | | | | | | ]; try discriminate; [reflexivity|].
+  destruct c as [[|]| | | | | | | | | | | | | | | | | | | | ]; try discriminate. reflexivity.
 Qed.
 
 Lemma ugen_instance ns m pos idx :
@@ -1117,8 +1123,8 @@ Qed.
 Lemma lift0_fields fs : Forall (fun x => tatom x = true) fs -> map (lift0 0) fs = fs.
 Proof.
   induction 1 as [|x l hx _ ih]; [reflexivity|]. cbn [map]. rewrite ih. f_equal.
-  destruct x as [| | | | | | | | | | | | |p c| | | | | |]; try discriminate hx; [reflexivity|].
-  destruct c as [[|]| | | | | | | | | | | | | | | | | | |]; try discriminate hx. reflexivity.
+  destruct x as [| | | | | | | | | | | | |p c| | | | | | | ]; try discriminate hx; [reflexivity|].
+  destruct c as [[|]| | | | | | | | | | | | | | | | | | | | ]; try discriminate hx. reflexivity.
 Qed.
 
 Lemma subst_vars_rev fs : Forall (fun x => tatom x = true) fs ->
@@ -1131,8 +1137,8 @@ Proof.
     2:{ rewrite nth_error_rev by exact hj. f_equal. lia. }
     destruct (nth_error fs j) as [x|] eqn:hx; [|apply nth_error_None in hx; lia].
     f_equal. apply nth_error_In in hx. pose proof (proj1 (Forall_forall _ _) ha x hx) as hx'.
-    destruct x as [| | | | | | | | | | | | |p c| | | | | |]; try discriminate hx'; [reflexivity|].
-    destruct c as [[|]| | | | | | | | | | | | | | | | | | |]; try discriminate hx'. reflexivity.
+    destruct x as [| | | | | | | | | | | | |p c| | | | | | | ]; try discriminate hx'; [reflexivity|].
+    destruct c as [[|]| | | | | | | | | | | | | | | | | | | | ]; try discriminate hx'. reflexivity.
   - symmetry. apply nth_error_None. exact hj.
 Qed.
 

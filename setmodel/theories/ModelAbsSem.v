@@ -253,6 +253,8 @@ Section AbsSem.
     - (* tUpA *)
       destruct (obind_inv _ _ _ e) as [T' [_ e1]]. destruct (obind_inv _ _ _ e1) as [f' [ef e2]].
       injection e2 as <-. apply mkApps_rel; [|exact hs]. cbn. exact (abs_nil IHt2 ef ha).
+    - injection e as <-. apply mkApps_rel; [reflexivity|exact hs].
+
   Qed.
 End AbsSem.
 

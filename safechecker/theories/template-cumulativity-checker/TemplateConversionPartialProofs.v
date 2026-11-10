@@ -1006,6 +1006,7 @@ End TemplateConversionPartialInference.
 
 (** * [TemplateConversionPartialReduction] *)
 From MetaRocq.TemplatePCUIC Require TemplateSyntaxEquality.
+From MetaRocq.TemplatePCUIC Require Import TemplateNatLiteralInference.
 Module TemplateConversionPartialReduction.
 Arguments existT {A P}.
 (** Operational graph rules for weak-head reduction. A rule carries only
@@ -1033,13 +1034,18 @@ Local Abbreviation exec := (template_local_exec).
 Lemma template_generic_whnf_leaf Γ t :
  (match t with
   | T.tRel _ | T.tConst _ _ | T.tApp _ _ | T.tCase _ _ _ _ | T.tProj _ _
-  | T.tLetIn _ _ _ _ | T.tCast _ _ _ => False
+  | T.tLetIn _ _ _ _ | T.tCast _ _ _ | T.tNat _ _ => False
   | _ => True end) ->
  template_local_call (request_whnf Γ t) (Some t).
 Proof.
  intro leaf. partial_execution.
  destruct t; try contradiction; template_local_constructor.
 Qed.
+
+Lemma template_generic_whnf_nat Γ ind value :
+ template_local_call (request_whnf Γ (T.tNat ind value))
+   (Some (T.native_nat_constructor ind value)).
+Proof. partial_execution; template_local_constructor. Qed.
 
 Lemma template_generic_whnf_atomic_spine Γ head args :
  (match head with T.tInd _ _ | T.tConstruct _ _ _ | T.tCoFix _ _ => True | _ => False end) ->
@@ -3887,6 +3893,24 @@ Proof.
   - destruct (template_wrap_lift_smaller wfΣ Γ w T s' f outer ready parent) as [inner smaller].
     exact (template_partial_wrap_reducing_lift_head Γ w T s' f outer ready parent inner smaller
       (template_head_task_reduces wfΣ hNorm hInj Γ _ _ cert inner) earlier).
+  - destruct outer as [|a outer].
+    + wrap_intro w parent.
+      pose proof (next := template_partial_wrap_continuation Γ w _ _
+        source_step ready parent earlier X0 wtyped wrel).
+      rw ?template_wrap_trans in next |- *.
+      rw template_native_view_erasure in next.
+      assert (stopped : template_local_call
+        (request_whnf (trans_local Γ) (Ast.native_nat_constructor ind value))
+        (Some (Ast.native_nat_constructor ind value))).
+      { unfold Ast.native_nat_constructor.
+        destruct (NatLit.pred_view value).
+        - apply template_generic_whnf_atomic_spine. exact I.
+        - apply template_generic_whnf_leaf. exact I. }
+      pose proof (same := template_local_functional _ _ _ stopped next).
+      rw -same. apply template_generic_whnf_nat.
+    + exact (template_partial_wrap_atom_step_spine Γ w _ _ source_step (a :: outer) eq_refl
+        ltac:(discriminate) ready parent earlier).
+
 Qed.
 
 Lemma template_partial_whnf_endpoint Γ t (normal : C.whnf Σ Γ t)

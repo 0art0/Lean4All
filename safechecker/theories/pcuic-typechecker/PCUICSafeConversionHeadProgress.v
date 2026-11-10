@@ -570,6 +570,10 @@ Local Ltac matched_argument_relevant :=
      exact (nonsprop_relevant s (relevant_argument_nonproof wfΣ hInj hNorm G a A s Tq argument sorted hq hrel))
  end.
 
+Lemma ordinary_body_nat Γ ind value later :
+ recursive_computational_head_body (Σ := Σ) Γ (tNat ind value) later <> None.
+Proof. ordinary_prefix. discriminate. Qed.
+
 Lemma head_step_body_progress (guards : typed_view_attempt (Σ := Σ)) Γ t
  (ordinary : forall u, size u < size t -> computational_head_step_result (Σ := Σ) Γ u)
  (guarded : forall u, size u < size t -> guarded_search_result (Σ := Σ) Γ u)
@@ -704,6 +708,7 @@ Proof.
      intros lower. rewrite (Peano_dec.le_unique _ _ lower smaller), ordinaryHead. discriminate.
    + apply guarded_body_upA. intros lower U typedU. eapply later_progress; [exact step| |exact ordinaryHead].
      eapply neutral_guard_queries_lower; [|exact coverage]. intros q position. now apply rgp_upA.
+ - exfalso. eapply ordinary_body_nat;exact ordinaryNone.
 Qed.
 
 Lemma head_step_fix_progress Γ t (accessible : Acc (ltof term size) t) :

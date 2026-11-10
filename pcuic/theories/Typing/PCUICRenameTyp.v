@@ -5,6 +5,7 @@
    into [conv_iota_irrel_rename]. *)
 From Stdlib Require Import Morphisms.
 From MetaRocq.Utils Require Import utils.
+From MetaRocq.PCUIC Require Import PCUICNatLiteralConversionSyntax.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTactics PCUICCases PCUICInduction
   PCUICLiftSubst PCUICUnivSubst
@@ -2152,6 +2153,12 @@ Proof.
                       c (fun t u0 A _ hc => hc _ _ _ hf hΓ)
                       eq_refl (rename_telescope_cons f)
                       (fun a Ξ => rename_subst_telescope f [a] Ξ)).
+
+  - intros Γ ind value T ht iht hv ihv P Δ f hf hΓ.
+    cbn. rw rename_nat_literal_view.
+    eapply conv_nat_view;[exact (iht _ _ _ hf)|].
+    pose proof (ihv _ _ _ hf) as viewed.
+    now rw rename_nat_literal_view in viewed.
   Unshelve. all: exact wfΣ.
 Qed.
 

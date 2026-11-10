@@ -1627,6 +1627,7 @@ Definition template_syntactic_tag (t : Ast.term) : nat :=
   | Ast.tInd _ _ => 10 | Ast.tConstruct _ _ _ => 11 | Ast.tCase _ _ _ _ => 12
   | Ast.tProj _ _ => 13 | Ast.tFix _ _ => 14 | Ast.tCoFix _ _ => 15
   | Ast.tInt _ => 16 | Ast.tFloat _ => 17 | Ast.tString _ => 18 | Ast.tArray _ _ _ _ => 19
+  | Ast.tNat _ _ => 20
   end.
 
 Definition template_ordinary_application (t : Ast.term) : bool :=

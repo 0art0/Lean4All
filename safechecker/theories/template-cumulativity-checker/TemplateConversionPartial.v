@@ -1,3 +1,4 @@
+From MetaRocq.TemplatePCUIC Require Import TemplateNatLiteralInference.
 (* Distributed under the terms of the MIT license. *)
 (** Direct Template conversion with recursive calls recorded by rocq-partial.
     No fuel, annotated syntax, or computational deep normalization is used.
@@ -126,6 +127,7 @@ Definition p_infer_step
  (infer : E.context -> T.term -> action T.term)
  (Γ : E.context) (t : T.term) : action T.term :=
  match t with
+ | T.tNat ind _ => template_nat_literal_type Σ ind
  | T.tRel k => option_map (fun d => T.lift (S k) 0 d.(B.decl_type)) (nth_error Γ k)
  | T.tSort s => Some (T.tSort (Sort.super s))
  | T.tCast _ _ A => Some A
@@ -341,6 +343,7 @@ Definition p_projection_step Γ pr c' : action T.term :=
 
 Definition whnf_step Γ t : action T.term :=
  match t with
+ | T.tNat ind value => Some (T.native_nat_constructor ind value)
  | T.tCast t _ _ => call_whnf Γ t
  | T.tLetIn _ b _ body => call_whnf Γ (T.subst0 [b] body)
  | T.tRel k =>

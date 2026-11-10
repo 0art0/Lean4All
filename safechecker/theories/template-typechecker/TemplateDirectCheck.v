@@ -10,6 +10,9 @@ From Partial Require Util Partial.
 From Equations Require Equations.
 From Stdlib Require ssreflect ssrbool.
 
+From MetaRocq.TemplatePCUIC Require Import TemplateNatLiteralInference TemplateNatLiteralRule PCUICNatLiteralViewBridge.
+From MetaRocq.Template Require Import TemplateNatRegistration.
+From MetaRocq.PCUIC Require Import PCUICNatLiteralShape.
 (** * TemplateDirectCheck *)
 (** * Structural checking of Template syntax
 
@@ -363,6 +366,7 @@ Fixpoint template_direct_infer (raw : T.term) (Γ : E.context) : partial (option
       direct_array_literal u A (direct_check declarations universes Γ (template_direct_infer A Γ))
         (direct_check declarations universes Γ (template_direct_infer d Γ))
         (map (fun x => direct_check declarations universes Γ (template_direct_infer x Γ)) xs)
+  | T.tNat ind value => p_ret (template_nat_literal_type declarations ind)
   | _ => p_ret None
   end.
 End Algorithm.
@@ -379,6 +383,13 @@ Proof. intros hp hk. exact (hasdef_bind _ _ _ _ _ _ hp hk). Qed.
 Lemma direct_bind_none {X Y} (p : partial (option X)) (k : X -> partial (option Y)) :
   p ↦ None -> direct_bind p k ↦ None.
 Proof. intro hp. unfold direct_bind. eapply hasdef_bind; [exact hp|apply hasdef_ret]. Qed.
+
+Lemma direct_literal_lookup declarations key :
+ literal_lookup declarations key = template_lookup declarations key.
+Proof.
+ induction declarations as [|[name d] rest ih];cbn;[reflexivity|].
+ destruct (eqb_spec key name), (eqb_spec name key);congruence.
+Qed.
 
 Section Correctness.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) {retro : RetroknowledgeWellformed Σ}
@@ -1146,6 +1157,29 @@ Proof. destruct f; cbn; intros; congruence. Qed.
 
 (** One induction proves both definedness on arbitrary raw input and
     soundness of success. The context is certified, but the input term is not. *)
+Lemma direct_nat_literal_correct Γ ind value (wfΓ : wf_local Σ Γ) :
+ direct_inference_correct Γ (T.tNat ind value)
+   (p_ret (template_nat_literal_type declarations ind)).
+Proof.
+ destruct ind as [key member]. unfold template_nat_literal_type;cbn [inductive_ind inductive_mind].
+ destruct (Nat.eqb member 0) eqn:index;
+   [apply Nat.eqb_eq in index;subst member|exists None;split;[apply hasdef_ret|exact I]].
+ rewrite direct_literal_lookup.
+ destruct (template_lookup declarations key) as [[cb|raw]|] eqn:found;
+   try solve [exists None;split;[apply hasdef_ret|exact I]].
+ destruct (template_nat_rule_shapeb raw) eqn:valid;
+   [|exists None;split;[apply hasdef_ret|exact I]].
+ destruct (direct_global_lookup translated key (E.InductiveDecl raw) found)
+   as [[cb|md] [declared erased]];cbn [trans_global_decl] in erased;[discriminate|].
+ assert (block : trans_minductive_body key md = Some raw).
+ { destruct (trans_minductive_body key md);cbn in erased;[|discriminate].
+   now injection erased as <-. }
+ exists (Some (T.tInd (mkInd key 0) [])). split;[apply hasdef_ret|].
+ apply sq. exists (tNat (mkInd key 0) value),(tInd (mkInd key 0) [] []).
+ split;[split;[|reflexivity]|reflexivity].
+ eapply type_Nat with (view := literal_rule_view_recover key md raw block valid);eassumption.
+Qed.
+
 Theorem template_direct_infer_correct raw : forall Γ,
     wf_local Σ Γ ->
     direct_inference_correct Γ raw
@@ -1204,6 +1238,8 @@ Proof.
   - exact (direct_String_literal_correct Γ wfΓ _).
   - apply direct_array_literal_correct; [exact wfΓ|apply direct_check_contract_of; now apply ih|apply direct_check_contract_of; now apply ih|].
     match goal with |- All2 _ ?l _ => induction l as [|x xs xsIH] end; cbn [map]; constructor; [apply direct_check_contract_of; now apply ih|exact xsIH].
+  - now apply direct_nat_literal_correct.
+
 Qed.
 
 Corollary template_direct_infer_total raw Γ (wfΓ : wf_local Σ Γ) :

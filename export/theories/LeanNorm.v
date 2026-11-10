@@ -34,8 +34,7 @@
       form [canon_name] (constants, constructors, recursors, binders,
       universe parameters, projections); the masked universe parameters
       leave the parameter list; levels are normalised as above; [natVal]
-      literals are chains of [Nat.succ] over [Nat.zero] (at most 100000,
-      as the translation); a binder chain [fun x1 .. xn => c x1 .. xn]
+      literals keep their canonical decimal representation; a binder chain [fun x1 .. xn => c x1 .. xn]
       (lets skipped, as [TemplateContract.contract_heads]) whose head [c]
       is in [heads] (the inductive types and constructors of the file,
       [Quot] and [Quot.mk]) is [c] ([contract_x]; also inside constructor
@@ -45,7 +44,7 @@
       theorems are definitions; the rules of a recursor are in the order
       of the constructors; recursors are sorted by the rendering
       ([render_name]) of their names.  A declaration with an unbound or a
-      [Prop] level, a string literal, a natural literal beyond 100000,
+      [Prop] level, a string literal, a malformed decimal natural literal,
       more than 12 universe parameters, a mask with a bit beyond them,
       universe parameter names that are equal after [canon_name], a
       constructor type with fewer products than parameters, or a recursor
@@ -361,7 +360,7 @@ Fixpoint canon_expr (ce : cenv) (e : xexpr) : option xexpr :=
   | XProj tn i s => s' <- canon_expr ce s ;; Some (XProj (canon_name tn) i s')
   | XNat s =>
     match decimal_value s with
-    | Some k => if (100000 <? k)%N then None else Some (nat_chain (N.to_nat k))
+    | Some k => Some (XNat (string_of_N k))
     | None => None
     end
   | XStr _ => None
@@ -1526,7 +1525,7 @@ Fixpoint bad_literal (e : xexpr) : option string :=
   | XStr s => Some ("the string literal """ ^ s ^ """")
   | XNat s =>
     match decimal_value s with
-    | Some k => if (100000 <? k)%N then Some ("the natural literal " ^ s ^ ", beyond 100000") else None
+    | Some _ => None
     | None => Some ("the natural literal """ ^ s ^ """, not decimal")
     end
   | XApp f a => or_else (bad_literal f) (fun _ => bad_literal a)

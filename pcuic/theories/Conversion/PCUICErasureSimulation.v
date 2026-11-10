@@ -29,6 +29,10 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 From MetaRocq.PCUIC Require Export PCUICEraseAnnotations.
+Lemma erase_nat_literal_view ind value :
+ ea (nat_literal_view ind value) = nat_literal_view ind value.
+Proof. unfold nat_literal_view;destruct NatLit.pred_view;reflexivity. Qed.
+
 
 Lemma erase_context_with_idem Γ :
   onctx (fun t => ea (ea t) = ea t) Γ ->
@@ -359,7 +363,9 @@ Inductive erased_step (Γ : context) : term -> term -> Type :=
     erased_step Γ (tCase ci p c brs) (tCase ci p c' brs)
 | es_proj_cong p u pars s c c' :
     erased_step Γ c c' ->
-    erased_step Γ (tProj p u pars s c) (tProj p u pars s c').
+    erased_step Γ (tProj p u pars s c) (tProj p u pars s c')
+| es_nat_literal ind value :
+    erased_step Γ (tNat ind value) (nat_literal_view ind value).
 
 End ErasedStep.
 Derive Signature for erased_step.
@@ -431,6 +437,7 @@ Proof.
   - (* under a lift *) exact IHh.
   - (* arity lift beta: erasure drops the lift *) left. cbn [ea]. rw erase_up_at. reflexivity.
   - (* under an arity lift *) exact IHh.
+  - right. cbn [ea]. rw erase_nat_literal_view;apply es_nat_literal.
 Qed.
 
 End Simulation.

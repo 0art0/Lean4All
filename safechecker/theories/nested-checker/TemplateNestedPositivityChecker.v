@@ -777,7 +777,7 @@ Fixpoint nested_term_bound t := S (
    nested_term_bound t + nested_term_bound A
  | Ast.tLetIn _ b A t => nested_term_bound b + nested_term_bound A + nested_term_bound t
  | Ast.tApp f args => nested_term_bound f + nested_list_bound nested_term_bound args
- | Ast.tInd i _ | Ast.tConstruct i _ _ => nested_name_depth i.(inductive_mind)
+ | Ast.tInd i _ | Ast.tConstruct i _ _ | Ast.tNat i _ => nested_name_depth i.(inductive_mind)
  | Ast.tCase ci p c brs => nested_name_depth ci.(ci_ind).(inductive_mind) +
    nested_list_bound nested_term_bound p.(Ast.pparams) +
    (match p.(Ast.pinvert) with Some indices => nested_list_bound nested_term_bound indices | None => 0 end) +

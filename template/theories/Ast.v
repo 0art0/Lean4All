@@ -5,6 +5,7 @@ From Equations Require Import Equations.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Export Universes Primitive.
 From MetaRocq.Common Require Import Environment.
+From MetaRocq.Common Require NatLit.
 From MetaRocq.Template Require Export TemplateBasicAst.
 From Stdlib Require Uint63 Floats.PrimFloat Floats.SpecFloat PArray PrimString.
 From Stdlib Require Import ssreflect Morphisms.
@@ -315,7 +316,8 @@ Abbreviation test_branches_k test k brs :=
 | tInt (i : PrimInt63.int)
 | tFloat (f : PrimFloat.float)
 | tString (s : PrimString.string)
-| tArray (u : Universe.t) (arr : list term) (default : term) (type : term).
+| tArray (u : Universe.t) (arr : list term) (default : term) (type : term)
+| tNat (ind : inductive) (value : NatLit.natlit).
 
 (** This can be used to represent holes, that, when unquoted, turn into fresh existential variables.
     The fresh evar will depend on the whole context at this point in the term, despite the empty instance.
@@ -331,6 +333,13 @@ Definition mkApps t us :=
         | _ => tApp t us
         end
   end.
+
+(** Expose exactly one constructor; the predecessor remains binary. *)
+Definition native_nat_constructor (ind : inductive) (value : NatLit.natlit) : term :=
+ match NatLit.pred_view value with
+ | None => tConstruct ind 0 []
+ | Some previous => mkApps (tConstruct ind 1 []) [tNat ind previous]
+ end.
 
 (** Term lifting / weakening *)
 
@@ -465,7 +474,7 @@ Fixpoint noccur_between k n (t : term) : bool :=
   fix subst_instance_constr u c {struct c} : term :=
   match c with
   | tRel _ | tVar _ => c
-  | tInt _ | tFloat _ | tString _ => c
+  | tInt _ | tFloat _ | tString _ | tNat _ _ => c
   | tArray u' arr def ty => tArray (subst_instance_universe u u') (List.map (subst_instance_constr u) arr)
     (subst_instance_constr u def) (subst_instance_constr u ty)
   | tEvar ev args => tEvar ev (List.map (subst_instance_constr u) args)

@@ -25,7 +25,7 @@ Definition nested_head_count (signature:nested_head_signature) ind constructor n
  match signature ind constructor with Some expected => Nat.eqb nargs expected | None => false end.
 Fixpoint nested_head_saturated (signature:nested_head_signature) (t:term) : bool :=
  match t with
- | tRel _ | tVar _ | tSort _ | tConst _ _ => true
+ | tRel _ | tVar _ | tSort _ | tConst _ _ | tNat _ _ => true
  | tUp _ _ A => nested_head_saturated signature A
  | tUpA _ _ f => nested_head_saturated signature f
  | tEvar _ args => forallb (nested_head_saturated signature) args
@@ -1575,7 +1575,8 @@ Inductive lift_erasure : term -> term -> Type :=
    ([pos_upA_beta], TO_REVIEW note 98) reads the shape only, so the two
    stored arities are related by [arity_shape] (TO_REVIEW note 100). *)
 | le_upA T T' s' t' f f' : arity_shape T T' -> lift_erasure f f' ->
-    lift_erasure (tUpA T s' f) (tUpA T' t' f').
+    lift_erasure (tUpA T s' f) (tUpA T' t' f')
+| le_nat ind value : lift_erasure (tNat ind value) (tNat ind value).
 
 Definition def_erasure_with (R : term -> term -> Type) (d d' : def sort term) :=
   (d.(dname) = d'.(dname)) × (R d.(dtype) d'.(dtype) × (R d.(dbody) d'.(dbody) × (d.(rarg) = d'.(rarg)))).
@@ -1630,6 +1631,7 @@ Hypothesis hprim : forall p p', annotation_skeleton (tPrim p) = annotation_skele
   P (tPrim p) (tPrim p').
 Hypothesis hupA : forall T T' s' t' f f', arity_shape T T' -> lift_erasure f f' -> P f f' ->
   P (tUpA T s' f) (tUpA T' t' f').
+Hypothesis hnat : forall ind value, P (tNat ind value) (tNat ind value).
 
 Fixpoint lift_erasure_rect' t t' (e : lift_erasure t t') {struct e} : P t t' :=
   let fix terms l l' (a : All2 lift_erasure l l') {struct a} : All2 P l l' :=
@@ -1684,6 +1686,7 @@ Fixpoint lift_erasure_rect' t t' (e : lift_erasure t t') {struct e} : P t t' :=
   | le_cofix mfix mfix' idx h => hcofix mfix mfix' idx h (defs _ _ h)
   | le_prim p p' h => hprim p p' h
   | le_upA T T' s' t' f f' hT h => hupA T T' s' t' f f' hT h (lift_erasure_rect' _ _ h)
+  | le_nat ind value => hnat ind value
   end.
 End ErasureInduction.
 
@@ -1771,6 +1774,7 @@ Proof.
     intros d d' d'' [n1 [t1 [b1 r1]]] [n2 [t2 [b2 r2]]]. repeat split; try congruence; eauto.
   - inversion ev; subst. constructor. congruence.
   - inversion ev; subst. apply le_upA; eauto.
+  - exact ev.
 Qed.
 
 Lemma erased_context_length Γ Γ' :
@@ -3129,6 +3133,8 @@ Proof.
    unfold test_def in *; repeat match goal with h : is_true (_ && _) |- _ => apply andb_and in h as [? ?] end;
    cbn; auto.
  - apply le_prim. exact (nested_swap_fresh_skeleton left right (tPrim p) first second).
+ - unfold nested_map_inductive. destruct ind as [mind member]; cbn in *.
+   rewrite nested_swap_name_fresh by assumption. constructor.
 Qed.
 
 
@@ -3377,6 +3383,9 @@ Proof.
     depelim X0. rw (hty H3) (hdef H3) !andb_true_r.
     apply All_forallb. eapply All_impl; [exact hvalue|].
     intros x absent. exact (absent H3).
+  - apply/negP; intro same. apply eqb_eq in same; subst key.
+    match goal with h : fresh_global kn _ |- _ => apply fresh_global_iff_lookup_global_None in h end.
+    unfold lookup_env in *. congruence.
 Qed.
 
 Theorem typing_subject_fresh_absent {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext}

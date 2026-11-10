@@ -252,7 +252,7 @@ Fixpoint erd (t : term) : term :=
                              dbody := erd d.(dbody); rarg := d.(rarg) |}) mfix) k
   | tArray u l d ty => tArray u (map erd l) (erd d) (erd ty)
   | tRel _ | tVar _ | tSort _ | tConst _ _ | tInd _ _ | tConstruct _ _ _
-  | tInt _ | tFloat _ | tString _ => t
+  | tInt _ | tFloat _ | tString _ | tNat _ _ => t
   end.
 
 (** Equality in normal form up to relevances and predicates. *)
@@ -262,7 +262,7 @@ Fixpoint erd (t : term) : term :=
 
 Fixpoint plainb (t : term) : bool :=
   match t with
-  | tRel _ | tSort _ | tConst _ _ | tInd _ _ | tConstruct _ _ _ => true
+  | tRel _ | tSort _ | tConst _ _ | tInd _ _ | tConstruct _ _ _ | tNat _ _ => true
   | tApp f xs => negb (isApp f) && negb (is_nil xs) && plainb f && forallb plainb xs
   | tProd _ a b | tLambda _ a b => plainb a && plainb b
   | tLetIn _ v a b => plainb v && plainb a && plainb b
@@ -305,10 +305,7 @@ Fixpoint tr (env : uenv) (e : xexpr) : ires term :=
   | XNat s =>
     match parse_decimal s with
     | Some k =>
-      if (100000 <? k)%N then IDecline "" else
-      ilet zero := tref (nat_name ++ [NStr "zero"])%list [] in
-      ilet succ := tref (nat_name ++ [NStr "succ"])%list [] in
-      IOk (Nat.iter (N.to_nat k) (fun acc => app succ [acc]) zero)
+      ilet ty := tref nat_name [] in native_nat_value ty k
     | None => IDecline ""
     end
   | XStr _ => IDecline ""
@@ -334,7 +331,7 @@ Fixpoint core_e (e : xexpr) : Prop :=
 Fixpoint term_refs (t : term) : list kername :=
   match t with
   | tConst k _ => [k]
-  | tInd i _ => [inductive_mind i]
+  | tInd i _ | tNat i _ => [inductive_mind i]
   | tConstruct i _ _ => [inductive_mind i]
   | tApp f xs => term_refs f ++ flat_map term_refs xs
   | tProd _ a b | tLambda _ a b | tCast a _ b => term_refs a ++ term_refs b
@@ -431,7 +428,7 @@ Proof. now destruct t. Qed.
     application headed by a non-application). *)
 Fixpoint rshb (t : term) : bool :=
   match t with
-  | tRel _ | tSort _ | tConst _ _ | tInd _ _ | tConstruct _ _ _ => true
+  | tRel _ | tSort _ | tConst _ _ | tInd _ _ | tConstruct _ _ _ | tNat _ _ => true
   | tApp f xs => negb (isApp f) && negb (is_nil xs) && rshb f && forallb rshb xs
   | tProd _ a b | tLambda _ a b => rshb a && rshb b
   | tLetIn _ v a b => rshb v && rshb a && rshb b
@@ -713,30 +710,13 @@ Proof.
     unfold digit_value, is_digit; destruct (_ && _); try reflexivity; apply ih.
 Qed.
 
-Ltac byte_lia := match goal with |- context [Byte.to_N ?b] =>
-  let v := eval vm_compute in (Byte.to_N b) in change (Byte.to_N b) with v end; lia.
-
+(** Compatibility names for the binary decimal facts shared with canonicalization. *)
+Ltac byte_lia := LeanNormProps.byte_lia.
 Lemma decimal_digits_pos u p :
-  decimal_digits (print_uint u "") (N.pos p) = Some (N.pos (Pos.of_uint_acc u p)).
-Proof.
-  induction u in p |- *; cbn [print_uint decimal_digits Pos.of_uint_acc]; [reflexivity| ..];
-    match goal with |- (if is_digit ?b then decimal_digits _ ?acc else None) = Some (N.pos (Pos.of_uint_acc
-      _ ?q)) =>
-      change (is_digit b) with true; cbv iota; replace acc with (N.pos q); [apply IHu|byte_lia] end.
-Qed.
-
+ decimal_digits (print_uint u "") (N.pos p) = Some (N.pos (Pos.of_uint_acc u p)).
+Proof. apply LeanNormProps.decimal_digits_pos. Qed.
 Lemma decimal_value_of_N k : decimal_value (string_of_N k) = Some k.
-Proof.
-  unfold string_of_N, print_N, decimal_value. rewrite <- (DecimalN.Unsigned.of_to k) at 2.
-  destruct (print_N_head k "") as (b & s & _ & e & _). unfold print_N in e. rewrite e. rewrite <- e.
-  generalize (N.to_uint k) as u. intros u. unfold N.of_uint.
-  induction u; cbn [print_uint decimal_digits Pos.of_uint]; [reflexivity| ..];
-    match goal with |- (if is_digit ?b then decimal_digits _ ?acc else None) = _ =>
-      change (is_digit b) with true; cbv iota end;
-    [replace (0 * 10 + (Byte.to_N "0" - 48))%N with 0%N by byte_lia; exact IHu|..];
-    match goal with |- decimal_digits _ ?acc = Some (N.pos (Pos.of_uint_acc _ ?q)) =>
-      replace acc with (N.pos q); [apply decimal_digits_pos|byte_lia] end.
-Qed.
+Proof. apply LeanNormProps.decimal_value_of_N. Qed.
 
 Lemma projection_var_spec n k :
   projection_var (projection_prefix ^ render_name n ^ ":" ^ string_of_N k) = Some (render_name n, k).
@@ -775,7 +755,7 @@ Qed.
     a structure and further arguments. *)
 Fixpoint pplain (t : term) : Prop :=
   match t with
-  | tRel _ | tSort _ | tConst _ _ | tInd _ _ | tConstruct _ _ _ => True
+  | tRel _ | tSort _ | tConst _ _ | tInd _ _ | tConstruct _ _ _ | tNat _ _ => True
   | tApp f xs =>
     match f, xs with
     | tVar s, c :: rest => (exists n k, projection_var s = Some (render_name n, k)) /\ pplain c /\
@@ -791,7 +771,7 @@ Lemma pplain_tApp f xs : (forall s, f <> tVar s) ->
   pplain (tApp f xs) <-> isApp f = false /\ xs <> [] /\ pplain f /\ Forall pplain xs.
 Proof.
   intros hf. rewrite <- all_prop_Forall.
-  destruct f as [|id| | | | | | | | | | | | | | | | | |]; try reflexivity.
+  destruct f as [ | id |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | ]; try reflexivity.
   now destruct (hf id).
 Qed.
 
@@ -815,7 +795,7 @@ Proof. destruct g; try (left; eexists; reflexivity); right; intros ? e; discrimi
 Lemma pplain_app f x : pplain f -> pplain x -> pplain (app f [x]).
 Proof.
   intros hf hx. destruct (isApp f) eqn:ha.
-  - destruct f as [| | | | | | | | g ys | | | | | | | | | | |]; try discriminate. cbn [app mkApps].
+  - destruct f as [| | | | | | | | g ys | | | | | | | | | | | | ]; try discriminate. cbn [app mkApps].
     destruct (var_or_not g) as [[s ->]|hg].
     + destruct ys as [|c rest]; [destruct hf as (_ & h & _); congruence|].
       rewrite <- app_comm_cons, pplain_var. rewrite pplain_var in hf. destruct hf as (h1 & h2 & h3).
@@ -839,7 +819,7 @@ Inductive proj_form (n : lean_name) (k : nat) : term -> term -> Prop :=
     proj_form n k c (tCase ci p c [{| bcontext := bctx; bbody := tRel (List.length bctx - 1 - k) |}]).
 
 Definition is_atom (t : term) : Prop :=
-  match t with tRel _ | tSort _ | tConst _ _ | tInd _ _ | tConstruct _ _ _ => True | _ => False end.
+  match t with tRel _ | tSort _ | tConst _ _ | tInd _ _ | tConstruct _ _ _ | tNat _ _ => True | _ => False end.
 
 (** [ann t T]: [T] is an annotation of what [tr] writes [t]: the same up
     to relevances, the projections replaced by their forms. *)
@@ -1095,7 +1075,7 @@ Lemma ann_app1_inv tf ta T : pplain tf -> ann (app tf [ta]) T ->
   exists Tf Ta, ann tf Tf /\ ann ta Ta /\ T = mkApps Tf [Ta].
 Proof.
   intros hq h. destruct (isApp tf) eqn:ha.
-  - destruct tf as [| | | | | | | | g ys | | | | | | | | | | |]; try discriminate. cbn [app mkApps] in h.
+  - destruct tf as [| | | | | | | | g ys | | | | | | | | | | | | ]; try discriminate. cbn [app mkApps] in h.
     apply ann_tApp_inv in h as [(f' & xs' & -> & hf & hxs & hnf & hne)|
       (s & n & k & c & rest & c' & P & rest' & -> & e & hs & hc & hP & hr & ->)].
     + destruct (var_or_not g) as [[s ->]|hg]; [exfalso; exact (ann_var_inv _ _ hf)|].
@@ -2299,6 +2279,28 @@ Qed.
 
 Ltac pair_red := cbv beta iota zeta.
 
+Lemma native_nat_value_shape ty n t :
+ native_nat_value ty n = IOk t ->
+ exists i, ty = tInd i [] /\ t = tNat i (NatLit.of_N n).
+Proof.
+ unfold native_nat_value;destruct ty;try discriminate.
+ match goal with i : inductive |- _ => destruct i as [key [|member]] end;
+ destruct u;try discriminate;intros [= <-];eexists;split;reflexivity.
+Qed.
+
+Lemma native_nat_tref value ty t :
+ tref syms nat_name [] = IOk ty -> native_nat_value ty value = IOk t ->
+ t = tNat (ind (kn nat_name 0)) (NatLit.of_N value).
+Proof.
+ unfold tref;destruct (symbol_of syms nat_name) as [symbol|err|err];cbn [ibind];try discriminate.
+ destruct Nat.ltb;[discriminate|]. destruct negb;[discriminate|].
+ change (IOk (ref_term symbol nat_name 0 []) = IOk ty ->
+   native_nat_value ty value = IOk t ->
+   t = tNat (ind (kn nat_name 0)) (NatLit.of_N value)).
+ intros [= <-];destruct symbol;cbn [ref_term native_nat_value ind];try discriminate.
+ now intros [= <-].
+Qed.
+
 Lemma step_translate_ok st env e : Inv st ->
   rwp (step_translate syms st env e) (run_post (CTranslate st env e)).
 Proof.
@@ -2348,17 +2350,15 @@ Proof.
     split; [cbn; now rewrite htc|]. split; [|split; [intros []|]].
     + apply pplain_var. split; [exists tn, k; apply projection_var_spec|]. now split.
     + cbn [term_refs flat_map]. now rewrite app_nil_r.
-  - destruct (parse_decimal s) as [k|] eqn:hk; [|exact I].
-    destruct (100000 <? k)%N eqn:hbig; [exact I|].
-    apply owp_mbind. apply rwp_reference; [exact hi|]. intros _ tz st1 _ htz hi1 hx1 hf1 hrz. pair_red.
-    apply owp_mbind. apply rwp_reference; [exact hi1|]. intros _ ts st2 _ hts hi2 hx2 hf2 hrs. pair_red.
-    apply owp_mret. split; [exact hi2|]. split; [exact (ext_trans _ _ _ hx1 hx2)|].
-    split; [exact (cfresh_trans _ _ _ hx1 hf1 hf2)|].
-    split; [cbn [tr]; rewrite hk, hbig, htz, hts; reflexivity|].
-    assert (hp : plainb (Nat.iter (N.to_nat k) (fun acc => app ts [acc]) tz) = true)
-      by (apply plainb_nat_iter; eapply tref_plain; eassumption).
-    split; [exact (plain_pplain _ hp)|]. split; [exact (fun _ => hp)|].
-    apply term_refs_nat_iter; [exact hrs|exact (refs_ext _ _ _ hx2 hrz)].
+  - destruct (parse_decimal s) as [k|] eqn:hk;[|exact I].
+    apply owp_mbind. apply rwp_reference;[exact hi|].
+    intros symbol ty st1 hs ht hi1 hx1 hf1 hr. pair_red.
+    apply owp_mbind. unfold mlift;cbn [owp].
+    destruct (native_nat_value ty k) as [t|err|err] eqn:native;cbn [okQ];try exact I.
+    destruct (native_nat_value_shape _ _ _ native) as [i [-> ->]].
+    apply owp_mret. split;[exact hi1| ]. split;[exact hx1| ]. split;[exact hf1|].
+    split;[cbn [tr];rewrite hk,ht;exact native|].
+    split;[exact I| ]. split;[intros _;reflexivity|exact hr].
   - exact I.
 Qed.
 
@@ -2381,10 +2381,9 @@ Proof.
     destruct (tr _ _ v) as [tv| |]; cbn [ibind]; try discriminate. intros [= <-]. now repeat split.
   - destruct (tr _ _ c) as [tc| |]; cbn [ibind]; try discriminate. intros [= <-].
     apply pplain_var. split; [exists tn, j; apply projection_var_spec|]. split; [now apply ihc|constructor].
-  - destruct parse_decimal; [|discriminate]. destruct (_ <? _)%N; [discriminate|].
-    destruct (tref _ _ []) as [tz| |] eqn:hz; cbn [ibind]; try discriminate.
-    destruct (tref _ (nat_name ++ [NStr "succ"])%list []) as [tsu| |] eqn:hsu; cbn [ibind]; try discriminate.
-    intros [= <-]. apply plain_pplain, plainb_nat_iter; eapply tref_plain; eassumption.
+  - destruct parse_decimal as [n|];[|discriminate].
+    destruct (tref _ _ []) as [ty| |];cbn [ibind];try discriminate.
+    intros h;destruct (native_nat_value_shape _ _ _ h) as [i [_ ->]];exact I.
   - discriminate.
 Qed.
 
@@ -2974,7 +2973,7 @@ Proof.
   destruct (products ty') as [pds result] eqn:hprod. cbv beta iota zeta.
   destruct (Nat.eqb (List.length pds) (xi_nparams i + xi_nindices i)) eqn:hlen; cbn [negb]; [|exact I].
   apply Nat.eqb_eq in hlen.
-  apply owp_mbind. destruct result as [n0|id0|ev0 args0|srt | | | | | | | | | | | | | | | |]; try exact I.
+  apply owp_mbind. destruct result as [n0|id0|ev0 args0|srt | | | | | | | | | | | | | | | | | ]; try exact I.
   cbn [owp okQ mret].
   apply owp_mbind. unfold mlift. cbn [owp].
   destruct (take (xi_nparams i) pds) as [params| |] eqn:htake; cbn [okQ]; [|exact I|exact I].
@@ -3633,7 +3632,7 @@ Qed.
 Lemma step_annotate_app g ctx f xs : (forall s, f <> tVar s) ->
   step_annotate g ctx (tApp f xs) =
   mbind (mmap (annotate g ctx) xs) (fun xs => mbind (annotate g ctx f) (fun f => mret (app f xs))).
-Proof. intros h. destruct f as [| | id | | | | | | | | | | | | | | | | | ]; try reflexivity.
+Proof. intros h. destruct f as [| | id | | | | | | | | | | | | | | | | |  | ]; try reflexivity.
   now destruct (h id). Qed.
 
 Lemma rwp_mmap2_rel {A C} (f : A -> branch term -> M C) (R : branch term -> C -> Prop) l1 l2 :
@@ -3685,7 +3684,7 @@ Proof. cbn. now rewrite andb_false_r. Qed.
 Lemma step_annotate_ok g ctx t : rwp (step_annotate g ctx t) (run_post (CAnnotate g ctx t)).
 Proof.
   cbn [run_post].
-  destruct t as [| | | | | | | | f args | | | | ci p c brs | pr c | mfix idx | | | | |];
+  destruct t as [| | | | | | | | f args | | | | ci p c brs | pr c | mfix idx | | | | | | ];
     try (unfold step_annotate; apply owp_mret; split; [intros h; split; [exact h|reflexivity]|];
          intros _ hq; cbn [pplain] in hq; first [apply ann_atom; exact I|destruct hq]).
   - (* tProd *)
@@ -3869,7 +3868,7 @@ Proof.
   apply owp_mbind. cbn [infer owp]. split; [exact I|]. intros [ty| |] hty; cbn [okQ owp]; [|exact I|exact I].
   apply owp_mbind. cbn [whnf owp]. split; [exact I|]. intros [ty'| |] hty'; cbn [okQ owp]; [|exact I|exact I].
   cbn [run_post] in hty, hty'.
-  destruct (deapp ty') as [h args] eqn:hd. destruct h as [| | | | | | | | | k0 u0 | i u | | | | | | | | |];
+  destruct (deapp ty') as [h args] eqn:hd. destruct h as [| | | | | | | | | k0 u0 | i u | | | | | | | | | | ];
     try exact I; [now destruct (is_quot_kn k0)|].
   destruct (negb (Nat.eqb (inductive_ind i) 0)) eqn:h0; [exact I|].
   apply negb_false_iff, Nat.eqb_eq in h0.

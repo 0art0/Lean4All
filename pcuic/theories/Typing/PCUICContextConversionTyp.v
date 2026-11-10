@@ -949,6 +949,9 @@ Proof using wfΣ gc gcc positivity_stable.
                                |exact hcmp|exact hl|exact hl'|exact (iht _ h w)
                                |exact (iht' _ h w)
                                |exact (conv_ctx_inst_cc ha h w)].
+  - intros Γ ind value T ht iht hv ihv Γ' h w.
+    eapply conv_nat_view;[exact (iht _ h w)|exact (ihv _ h w)].
+
 Qed.
 
 (** ** The convenient corollaries *)

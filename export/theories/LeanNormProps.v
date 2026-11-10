@@ -1621,6 +1621,31 @@ Qed.
 
 (** *** Expressions *)
 
+Ltac byte_lia := match goal with |- context [Byte.to_N ?b] =>
+  let v := eval vm_compute in (Byte.to_N b) in change (Byte.to_N b) with v end; lia.
+
+Lemma decimal_digits_pos u p :
+  decimal_digits (print_uint u "") (N.pos p) = Some (N.pos (Pos.of_uint_acc u p)).
+Proof.
+  induction u in p |- *; cbn [print_uint decimal_digits Pos.of_uint_acc]; [reflexivity| ..];
+    match goal with |- (if is_digit ?b then decimal_digits _ ?acc else None) = Some (N.pos (Pos.of_uint_acc
+      _ ?q)) =>
+      change (is_digit b) with true; cbv iota; replace acc with (N.pos q); [apply IHu|byte_lia] end.
+Qed.
+
+Lemma decimal_value_of_N k : decimal_value (string_of_N k) = Some k.
+Proof.
+  unfold string_of_N, print_N, decimal_value. rewrite <- (DecimalN.Unsigned.of_to k) at 2.
+  destruct (print_N_head k "") as (b & s & _ & e & _). unfold print_N in e. rewrite e. rewrite <- e.
+  generalize (N.to_uint k) as u. intros u. unfold N.of_uint.
+  induction u; cbn [print_uint decimal_digits Pos.of_uint]; [reflexivity| ..];
+    match goal with |- (if is_digit ?b then decimal_digits _ ?acc else None) = _ =>
+      change (is_digit b) with true; cbv iota end;
+    [replace (0 * 10 + (Byte.to_N "0" - 48))%N with 0%N by byte_lia; exact IHu|..];
+    match goal with |- decimal_digits _ ?acc = Some (N.pos (Pos.of_uint_acc _ ?q)) =>
+      replace acc with (N.pos q); [apply decimal_digits_pos|byte_lia] end.
+Qed.
+
 (** The fixpoints of [canon_expr ce]. *)
 Fixpoint cfix (ce : cenv) (e : xexpr) : Prop :=
   match e with
@@ -1631,7 +1656,8 @@ Fixpoint cfix (ce : cenv) (e : xexpr) : Prop :=
   | XLam n a b | XPi n a b => canon_name n = n /\ cfix ce a /\ cfix ce b
   | XLet n a v b => canon_name n = n /\ cfix ce a /\ cfix ce v /\ cfix ce b
   | XProj tn _ s => canon_name tn = tn /\ cfix ce s
-  | XNat _ | XStr _ => False
+  | XNat value => exists n, value = string_of_N n
+  | XStr _ => False
   end.
 
 Lemma omap_fix {A} (f : A -> option A) l : Forall (fun x => f x = Some x) l -> omap f l = Some l.
@@ -1655,6 +1681,7 @@ Proof.
   - intros (hn & ha & hb). now rewrite iha, ihb, hn.
   - intros (hn & ha & hv & hb). now rewrite iha, ihv, ihb, hn.
   - intros (hn & hx). now rewrite ih, hn.
+  - intros [n ->]. now rewrite decimal_value_of_N.
 Qed.
 
 Lemma cfix_nat_chain ce k : cfix ce (nat_chain k).
@@ -1686,8 +1713,8 @@ Proof.
     intros [= <-]. split; [apply canon_name_idem|]. split; [now apply iha|]. split; [now apply ihv|now apply ihb].
   - destruct (canon_expr ce x) eqn:e1; [|discriminate]. intros [= <-].
     split; [apply canon_name_idem|now apply ih].
-  - destruct (decimal_value k) as [n|]; [|discriminate]. destruct (100000 <? n)%N; [discriminate|].
-    intros [= <-]. apply cfix_nat_chain.
+  - destruct (decimal_value k) as [n|]; [|discriminate].
+    intros [= <-]. exists n; reflexivity.
   - discriminate.
 Qed.
 
@@ -2100,8 +2127,22 @@ Proof. apply cfix_canon, cfix_nat_chain. Qed.
 
 (** ** The normal form is read back *)
 
+Lemma decimal_digits_valid s acc n : decimal_digits s acc = Some n -> all_digits s = true.
+Proof.
+ induction s as [|byte rest ih] in acc,n |- *;cbn [decimal_digits all_digits];intros accepted;[reflexivity|].
+ destruct (is_digit byte) eqn:digit;[|discriminate]. cbn.
+ exact (ih _ _ accepted).
+Qed.
+Lemma decimal_value_valid s n : decimal_value s = Some n -> is_decimal s = true.
+Proof.
+ destruct s;cbn [decimal_value is_decimal];[discriminate|].
+ apply decimal_digits_valid.
+Qed.
 Lemma cfix_lits ce e : cfix ce e -> lits_ok e.
-Proof. induction e; cbn [cfix lits_ok]; intuition. Qed.
+Proof.
+ induction e; cbn [cfix lits_ok]; try solve [intuition].
+ intros [n ->]. eapply decimal_value_valid;apply decimal_value_of_N.
+Qed.
 
 Lemma has_dup_NoDup ns : NoDup ns -> has_dup ns = false.
 Proof.

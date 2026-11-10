@@ -91,8 +91,10 @@ The operation's branches and the case-progress theorem are unchanged.
 `PCUICSafeConversionCaseProgress.v` rechecked in 5.32 seconds with about
 1.14 GB peak RSS, compared with the earlier multi-minute run above 10 GB.
 
-Requests are an explicit API parameter, separate from the existing
-`Retroknowledge` record. The default executable entry points are unchanged.
+Requests remain an explicit API parameter, separate from the existing
+`Retroknowledge` record. Executable entry-point arguments do not change; a
+compact literal names its family and validates that family in the actual
+completed prefix.
 
 ## Compact PCUIC node and typing
 
@@ -128,20 +130,50 @@ proofs have been ported. Completion uses `completes_literal_lookup`: a
 literal's source declaration cannot be the temporary arity being removed.
 No theorem needs an extra registration or normalization assumption.
 
-Current validation covers the focused PCUIC node and constructor-semantics
-builds, fifteen node controls (including `2^4096`, both derivation measures,
-trailing mutual members, renamed families and temporary-arity rejection),
-and the twelve existing interpretation controls. Independent kernel checking
-passed for 23 relevant modules against compiled dependencies. All 74 current
-assumption audits passed against the existing reflection baselines without
-additional assumptions. Source coverage accounts for all 831 Rocq sources.
+The compact node is now integrated through Template syntax and erasure,
+validated inference, the ordinary and staged checker completeness proofs,
+and the environment import/check/export pipeline. Inference inspects the
+actual completed declaration and is independent of the payload. Pending
+arity signatures cannot activate literals. The node carries its family,
+so literal inference needs no new global Retroknowledge field; the explicit
+request-validation entry points remain available for configuration.
 
-This is a PCUIC-core milestone, not a completed branch or checker build.
-Further PCUIC and Template consumers, including erasure, need compact-node
-cases. Literal/constructor conversion, executable inference, case/fixpoint
-behavior and compact importer/readback/reporting are still unimplemented.
-The accepted-Template adapter milestones below were checked before the
-compact syntax change; their dependencies must now be ported as well.
+Literal/constructor conversion exposes exactly one zero/successor view,
+retaining a binary predecessor. Both certified and computational reduction,
+WHNF simulation, case reduction and fixpoint execution use that view.
+Exact literal equality uses the binary carrier; conversion of unequal huge
+literals may still require repeated constructor exposure. No accelerated
+arithmetic hooks or trusted operation bodies are installed.
+
+Lean import, canonicalization, reporting and readback preserve canonical
+decimal literals without the former 100000 bound. The `natLit` JSON node
+round-trips its binary payload. Full PCUIC, Template, Export and SetModel project builds pass. All 173
+typed SafeChecker modules build, including the positivity certificates for
+the new typing and conversion constructors; the separate almost-untyped
+checker is excluded. The import/check/export pipeline and kernel regression
+module also pass. The extracted full pipeline suite reports zero failures, including
+mixed literal/constructor equality and rejection, cases, fixpoints, a
+`2^4096` value, output fixpoints, large source literal readback, and the
+one-megabyte-stack CLI test. The importer suite also passes. The embedded
+checked fixtures were regenerated from the executable and their formal
+round-trip/mutation tests pass.
+
+The existing set-model typing/conversion soundness theorem now also covers
+literals. Its mathematical interpretation is the ordinary constructor fold;
+its membership proof uses existing constructor semantics and the recovered
+lift-aware field metadata. This proof-only fold is never evaluated by the
+checker. No new model assumption or proof-body reduction is introduced.
+The 27 model/compatibility audit targets add no assumptions beyond the
+existing constructor/abstraction and IZFU model baselines. Independent
+kernel checking of 25 model, guard-shape and compatibility modules also
+passes.
+
+Current checker assumption audits cover 131 results without additions to
+the existing reflection/checker assumptions; focused independent kernel
+checking covers the integration and public checker modules. The fifteen
+compact-node, twelve constructor-interpretation, eight Template inference/
+view controls, and actual large-payload JSON controls pass. The earlier
+74-result core audit also remains a checked milestone.
 
 Earlier registration milestones passed focused Common, PCUIC, Template
 and SafeChecker builds, including
@@ -160,16 +192,10 @@ The 35 new interpretation/recognition/acceptance results also pass assumption
 audits against the same three baselines without additions. Independent
 per-module kernel checks passed for all four new modules.
 
-The remaining integration order is:
-
-1. Complete literal/constructor conversion and remaining PCUIC consumers,
-   then port the compact node through Template syntax and erasure.
-2. Implement literal inference and case/fixpoint behavior with correctness
-   proofs, carrying explicit requests through the importer/CLI and using only
-   completed registrations.
-3. Complete literal readback/canonicalization while retaining compact
-   literals during ordinary checking and reporting.
-4. Add accelerated operations with verified bodies or registration proofs.
+Accelerated arithmetic remains a separate extension and must verify operation
+bodies or registration proofs. Compact unquotation into Rocq's kernel is
+also outside this checker/importer representation; this change does not add
+a kernel primitive for natural literals.
 
 # Carrier integration on fully-annotated-syntax
 

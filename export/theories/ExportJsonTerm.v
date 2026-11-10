@@ -110,7 +110,7 @@ Definition is_nil {A} (l : list A) : bool := match l with [] => true | _ => fals
 Fixpoint exportable (t : term) : bool :=
   match t with
   | tVar _ | tEvar _ _ | tInt _ | tFloat _ | tString _ | tArray _ _ _ _ => false
-  | tRel _ | tSort _ | tConst _ _ | tInd _ _ | tConstruct _ _ _ => true
+  | tRel _ | tSort _ | tConst _ _ | tInd _ _ | tConstruct _ _ _ | tNat _ _ => true
   | tCast a _ b | tProd _ a b | tLambda _ a b => exportable a && exportable b
   | tLetIn _ a b c => exportable a && exportable b && exportable c
   | tApp f args => negb (isApp f) && negb (is_nil args) && exportable f && forallb exportable args
@@ -151,7 +151,8 @@ Section TermInd.
     (hInt : forall i, P (tInt i))
     (hFloat : forall f, P (tFloat f))
     (hString : forall s, P (tString s))
-    (hArray : forall u l d ty, Forall P l -> P d -> P ty -> P (tArray u l d ty)).
+    (hArray : forall u l d ty, Forall P l -> P d -> P ty -> P (tArray u l d ty))
+    (hNat : forall ind value, P (tNat ind value)).
 
   Fixpoint term_export_ind (t : term) : P t :=
     let fix list_ind (l : list term) : Forall P l :=
@@ -203,6 +204,7 @@ Section TermInd.
     | tFloat f => hFloat f
     | tString s => hString s
     | tArray u l d ty => hArray u l d ty (list_ind l) (term_export_ind d) (term_export_ind ty)
+    | tNat ind value => hNat ind value
     end.
 End TermInd.
 
@@ -235,7 +237,7 @@ Proof. reflexivity. Qed.
 Lemma exportable_mkApp f a : exportable f = true -> exportable a = true -> exportable (mkApp f a) = true.
 Proof.
   intros hf ha. destruct (isApp f) eqn:e.
-  - destruct f as [| | | | | | | | |g args| | | | | | | | | |]; try discriminate.
+  - destruct f as [| | | | | | | | |g args| | | | | | | | | | |]; try discriminate.
     rewrite mkApp_app, exportable_tApp. rewrite exportable_tApp in hf.
     apply andb_prop in hf as [hf hargs]. apply andb_prop in hf as [hf hg].
     apply andb_prop in hf as [hg' _]. rewrite hg', hg.
@@ -276,6 +278,7 @@ Inductive enode : Set :=
 | ECase (n idx npar : N) (r : relevance) (p : epred) (c : N) (brs : list ebranch)
 | EFix (defs : list edef) (idx : N)
 | ECoFix (defs : list edef) (idx : N)
+| ENat (n idx value : N)
 | EUnsupported.
 
 (** *** Payload codecs: the inner objects, lenient *)
@@ -380,6 +383,10 @@ Definition l_cast := ie_line "cast" c_cast_p eq_refl.
 Definition l_case := ie_line "case" c_case_p eq_refl.
 Definition l_fix := ie_line "fix" c_fix_p eq_refl.
 Definition l_cofix := ie_line "cofix" c_fix_p eq_refl.
+Definition c_nat_p : ljcodec (N * (N * N)) :=
+  c_object (c_lfpair (c_field "idx" c_N)
+    (c_lfpair (c_field "name" c_N) (c_field "value" c_N) eq_refl) eq_refl).
+Definition l_nat := ie_line "natLit" c_nat_p eq_refl.
 Definition l_unsupported := ie_line "unsupported" c_unit eq_refl.
 
 Definition jenc_expr_line (l : N * enode) : json :=
@@ -400,19 +407,20 @@ Definition jenc_expr_line (l : N * enode) : json :=
   | ECase n idx npar r p c brs => jenc l_case (i, (brs, ((idx, n), (npar, (p, (r, c))))))
   | EFix defs k => jenc l_fix (i, (defs, k))
   | ECoFix defs k => jenc l_cofix (i, (defs, k))
+  | ENat n idx value => jenc l_nat (i, (idx, (n, value)))
   | EUnsupported => jenc l_unsupported (i, tt)
   end.
 
 (** The kind of an expression record. *)
 Inductive etag : Set :=
   TgBVar | TgSort | TgProp | TgConst | TgApp | TgForall | TgLam | TgLet | TgProj | TgInd
-| TgConstruct | TgCast | TgCase | TgFix | TgCoFix | TgUnsupported.
+| TgConstruct | TgCast | TgCase | TgFix | TgCoFix | TgNat | TgUnsupported.
 
 Definition etags : list (string * etag) :=
   [("bvar", TgBVar); ("sort", TgSort); ("prop", TgProp); ("const", TgConst); ("app", TgApp);
    ("forallE", TgForall); ("lam", TgLam); ("letE", TgLet); ("proj", TgProj); ("ind", TgInd);
    ("construct", TgConstruct); ("cast", TgCast); ("case", TgCase); ("fix", TgFix); ("cofix", TgCoFix);
-   ("unsupported", TgUnsupported)].
+   ("natLit", TgNat); ("unsupported", TgUnsupported)].
 
 (** The key other than ["ie"] of a two-key object. *)
 Definition expr_tag (kvs : list (string * json)) : option etag :=
@@ -451,6 +459,7 @@ Definition dispatch (t : etag) (j : json) : option (N * enode) :=
                         (snd (snd (snd (snd (snd x))))) (fst x)) (jdec l_case j)
   | TgFix => with_id (fun x => EFix (fst x) (snd x)) (jdec l_fix j)
   | TgCoFix => with_id (fun x => ECoFix (fst x) (snd x)) (jdec l_cofix j)
+  | TgNat => with_id (fun x => ENat (fst (snd x)) (fst x) (snd (snd x))) (jdec l_nat j)
   | TgUnsupported => with_id (fun _ => EUnsupported) (jdec l_unsupported j)
   end.
 
@@ -469,7 +478,7 @@ Definition etag_of (e : enode) : etag :=
   | EBVar _ => TgBVar | ESort _ => TgSort | EProp => TgProp | EConst _ _ => TgConst | EApp _ _ => TgApp
   | EForall _ _ _ => TgForall | ELam _ _ _ => TgLam | ELet _ _ _ _ => TgLet | EProj _ _ _ _ _ => TgProj
   | EInd _ _ _ => TgInd | EConstruct _ _ _ _ => TgConstruct | ECast _ _ _ => TgCast
-  | ECase _ _ _ _ _ _ _ => TgCase | EFix _ _ => TgFix | ECoFix _ _ => TgCoFix | EUnsupported => TgUnsupported
+  | ECase _ _ _ _ _ _ _ => TgCase | EFix _ _ => TgFix | ECoFix _ _ => TgCoFix | ENat _ _ _ => TgNat | EUnsupported => TgUnsupported
   end.
 
 Lemma jdec_expr_line_dispatch l : jdec_expr_line (jenc_expr_line l) = dispatch (etag_of (snd l)) (jenc_expr_line l).
@@ -750,6 +759,7 @@ Definition expr_step (tb : table) (e : enode) : option term :=
         (traverse (branch_of tb) brs))))
   | EFix defs k => option_map (fun ds => tFix ds (N.to_nat k)) (traverse (def_of tb) defs)
   | ECoFix defs k => option_map (fun ds => tCoFix ds (N.to_nat k)) (traverse (def_of tb) defs)
+  | ENat n idx value => option_map (fun ind => tNat ind (NatLit.of_N value)) (ind_of tb n idx)
   | EUnsupported => None
   end.
 
@@ -1037,6 +1047,7 @@ Fixpoint print_term (t : term) : W N :=
              (pairW (knW (inductive_mind (proj_ind p))) (print_term c)))
   | tFix mfix k => emitE (mapW (fun ds => EFix ds (N.of_nat k)) (listW (defW print_term) mfix))
   | tCoFix mfix k => emitE (mapW (fun ds => ECoFix ds (N.of_nat k)) (listW (defW print_term) mfix))
+  | tNat ind value => emitE (mapW (fun n => ENat n (N.of_nat ind.(inductive_ind)) (NatLit.to_N value)) (knW ind.(inductive_mind)))
   | tVar _ | tEvar _ _ | tInt _ | tFloat _ | tString _ | tArray _ _ _ _ => emitE (retW EUnsupported)
   end.
 
@@ -1665,6 +1676,10 @@ Section Prints.
         intros d hdex [h1 h2]. apply andb_prop in hdex as [hd1 hd2]. apply prints_def; auto.
       + intros tb ds hds. unfold enode_rel. cbn [expr_step]. rewrite (traverse_Forall2 _ _ _ hds). cbn.
         now rewrite Nat2N.id.
+    - emit_node. destruct ind as [kn idx].
+      eapply (prints_map _ _ _ _ kn);[apply prints_kn|].
+      intros tb n hn. unfold enode_rel,kn_rel in *. cbn [fst snd expr_step].
+      unfold ind_of. rewrite hn. cbn. now rewrite Nat2N.id, NatLit.of_N_to_N.
   Qed.
 End Prints.
 
@@ -1961,3 +1976,16 @@ Module Examples.
     [None; None; None; None; None; None; None].
   Proof. vm_compute. reflexivity. Qed.
 End Examples.
+
+(** The binary payload survives the actual byte parser; its magnitude does
+    not add any expression-table nodes. *)
+Definition codec_large_nat : term :=
+ tNat (mkInd (MPfile [],"LiteralCodecProbe") 0)
+   (NatLit.of_N (N.shiftl 1 4096)).
+Example binary_nat_byte_roundtrip :
+ parse_term_file (print_term_file codec_large_nat) = Some codec_large_nat.
+Proof. vm_compute. reflexivity. Qed.
+Example binary_nat_constant_table_size :
+ length (print_term_lines codec_large_nat) =
+ length (print_term_lines (tNat (mkInd (MPfile [],"LiteralCodecProbe") 0) (NatLit.of_N 0))).
+Proof. vm_compute. reflexivity. Qed.

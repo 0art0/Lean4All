@@ -688,10 +688,34 @@ Proof.
 Qed.
 
 Lemma read_not_lit G be t x :
-  not_app t = true -> lean_of_term G be t = Some x -> match x with XNat _ | XStr _ | XApp _ _ => False | _ => True end.
+  not_app t = true -> lean_of_term G be t = Some x -> match x with XStr _ | XApp _ _ => False | _ => True end.
 Proof.
   intros hna h. destruct x; trivial; destruct t; try discriminate hna; cbn [lean_of_term] in h; unfold option_map in h;
     destruct_matches_eqn h; discriminate h.
+Qed.
+
+Lemma native_decimal_injective n m : string_of_N n = string_of_N m -> n = m.
+Proof.
+ intro same.
+ pose proof (parse_print_json (JNum n) String.EmptyString (or_introl eq_refl)) as hn.
+ pose proof (parse_print_json (JNum m) String.EmptyString (or_introl eq_refl)) as hm.
+ rewrite print_json_eq in hn, hm.
+ change (parse_json (string_of_N n) = Some (JNum n, String.EmptyString)) in hn.
+ change (parse_json (string_of_N m) = Some (JNum m, String.EmptyString)) in hm.
+ rewrite same, hm in hn. congruence.
+Qed.
+
+Lemma read_nat G be t s :
+ not_app t = true -> lean_of_term G be t = Some (XNat s) ->
+ exists value, t = tNat (mkInd (kn [NStr "Nat"] 0) 0) value /\
+   string_of_N (NatLit.to_N value) = s.
+Proof.
+ intros nonapp read. destruct t; try discriminate nonapp;
+   cbn [lean_of_term] in read; unfold option_map in read;
+   destruct_matches_eqn read; try discriminate read.
+ match goal with hkey : ReflectEq.eqb ?key (kn [NStr "Nat"] 0) = true |- _ =>
+   apply eqb_eq in hkey; subst key end.
+ injection read as <-. eexists;split;reflexivity.
 Qed.
 
 Section Inj.
@@ -740,6 +764,11 @@ Section Inj.
     - destruct (read_proj _ _ _ _ _ _ hna hx) as (c0 & arg & -> & ea & hc).
       destruct (read_proj _ _ _ _ _ _ hna' hx') as (c1 & arg' & -> & ea' & hc').
       rewrite (ih c ltac:(cbn; lia) c0 c1 hc hc'). do 3 f_equal. lia.
+    - destruct (read_nat _ _ _ _ hna hx) as (value & -> & ev).
+      destruct (read_nat _ _ _ _ hna' hx') as (value' & -> & ev').
+      assert (value = value').
+      { apply NatLit.to_N_inj. apply native_decimal_injective. congruence. }
+      now subst value'.
   Qed.
 
   Lemma args_inj l l' xs n :
@@ -1092,7 +1121,7 @@ Qed.
 Lemma case_heads_length ki npars prefix total ctors t hs :
   case_heads ki npars prefix total ctors t = Some hs -> List.length hs = List.length ctors.
 Proof.
-  unfold case_heads. destruct t; try discriminate. destruct t as [[|]| | | | | | | | | | | | | | | | | | |]; try discriminate.
+  unfold case_heads. destruct t; try discriminate. destruct t as [[|]| | | | | | | | | | | | | | | | | | | |]; try discriminate.
   match goal with |- (if ?c then _ else _) = _ -> _ => destruct c eqn:hc; [|discriminate] end.
   intros h. apply omap_length in h. rewrite h, length_combine.
   apply andb_prop in hc as [_ hl]. apply Nat.eqb_eq in hl. lia.

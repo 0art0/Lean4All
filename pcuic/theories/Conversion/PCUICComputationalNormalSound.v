@@ -5,6 +5,7 @@
 From Equations.Prop Require Import DepElim.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
+From MetaRocq.PCUIC Require Import PCUICNatLiteralTyping.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICEquality PCUICAstUtils PCUICCases PCUICFixTyping
   PCUICWfUniverses PCUICClosedTyp PCUICLiftSubst PCUICUnivSubst PCUICTyping PCUICGlobalEnv
   PCUICCumulativitySpec PCUICAnnotatedCumulTyping PCUICAnnotatedTypingUnique
@@ -1792,6 +1793,7 @@ Fixpoint comp_residuals {cf : checker_flags} {gc : GuardChecker} {Σ : global_en
   | dn_upA_beta _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ h1 => comp_residuals h1
   | dn_step_upA _ _ _ _ _ h1 => comp_residuals h1
   | dn_whnf_upA _ _ _ _ h1 => comp_residuals h1
+  | dn_nat_literal _ _ _ => unit
   end.
 
 (** What the reduction layer consumes, read off the walk. *)
@@ -2036,6 +2038,8 @@ Proof.
   - intros he Ty ht. exact (up_step_comparison_sound wfΣ ht (IHh he)).
   - intros _ Ty ht. eapply upA_beta_step_comparison_sound; eassumption.
   - intros he Ty ht. exact (upA_step_comparison_sound wfΣ ht (IHh he)).
+  - intros _ Ty ht. eapply conv_nat_view;[exact ht|].
+    exact (literal_native_view_typing wfΣ ht).
 Qed.
 
 Theorem elementary_whred_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}

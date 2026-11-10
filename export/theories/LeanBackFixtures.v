@@ -214,11 +214,9 @@ Definition universes12_out : list string := [
   "{""in"":3,""num"":{""i"":0,""pre"":2}}";
   "{""in"":4,""str"":{""pre"":3,""str"":""[\""Nat\""]@0""}}";
   "{""rinductive"":{""bodies"":[{""ctors"":[{""args"":[],""arity"":0,""indices"":[],""name"":""Nat.zero"",""type"":0},{""args"":[{""body"":null,""name"":1,""type"":1}],""arity"":1,""indices"":[],""name"":""Nat.succ"",""type"":4}],""indices"":[],""kelim"":""any"",""name"":""Nat"",""projs"":[],""sort"":5,""type"":6}],""finite"":""finite"",""name"":4,""npars"":0,""npars_rec"":0,""params"":[],""univs"":{""poly"":{""cstrs"":[],""names"":[]}},""variance"":null}}";
-  "{""construct"":{""cidx"":1,""idx"":0,""name"":4,""us"":[]},""ie"":7}";
-  "{""construct"":{""cidx"":0,""idx"":0,""name"":4,""us"":[]},""ie"":8}";
-  "{""app"":{""arg"":8,""fn"":7},""ie"":9}";
+  "{""ie"":7,""natLit"":{""idx"":0,""name"":4,""value"":1}}";
   "{""in"":5,""str"":{""pre"":3,""str"":""[\""five\""]@0""}}";
-  "{""ie"":10,""ind"":{""idx"":0,""name"":4,""us"":[]}}";
+  "{""ie"":8,""ind"":{""idx"":0,""name"":4,""us"":[]}}";
   "{""in"":6,""str"":{""pre"":0,""str"":""w0""}}";
   "{""in"":7,""str"":{""pre"":0,""str"":""w1""}}";
   "{""in"":8,""str"":{""pre"":0,""str"":""w2""}}";
@@ -255,7 +253,7 @@ Definition universes12_out : list string := [
   "{""il"":13,""param"":28}";
   "{""in"":29,""num"":{""i"":11,""pre"":0}}";
   "{""il"":14,""param"":29}";
-  "{""rconst"":{""body"":9,""name"":5,""type"":10,""univs"":{""poly"":{""cstrs"":[{""l"":1,""r"":3,""type"":""le""},{""l"":1,""r"":4,""type"":""le""},{""l"":1,""r"":5,""type"":""le""},{""l"":1,""r"":6,""type"":""le""},{""l"":1,""r"":7,""type"":""le""},{""l"":1,""r"":8,""type"":""le""},{""l"":1,""r"":9,""type"":""le""},{""l"":1,""r"":10,""type"":""le""},{""l"":1,""r"":11,""type"":""le""},{""l"":1,""r"":12,""type"":""le""},{""l"":1,""r"":13,""type"":""le""},{""l"":1,""r"":14,""type"":""le""}],""names"":[6,7,8,9,10,11,12,13,14,15,16,17]}}}}"
+  "{""rconst"":{""body"":7,""name"":5,""type"":8,""univs"":{""poly"":{""cstrs"":[{""l"":1,""r"":3,""type"":""le""},{""l"":1,""r"":4,""type"":""le""},{""l"":1,""r"":5,""type"":""le""},{""l"":1,""r"":6,""type"":""le""},{""l"":1,""r"":7,""type"":""le""},{""l"":1,""r"":8,""type"":""le""},{""l"":1,""r"":9,""type"":""le""},{""l"":1,""r"":10,""type"":""le""},{""l"":1,""r"":11,""type"":""le""},{""l"":1,""r"":12,""type"":""le""},{""l"":1,""r"":13,""type"":""le""},{""l"":1,""r"":14,""type"":""le""}],""names"":[6,7,8,9,10,11,12,13,14,15,16,17]}}}}"
 ].
 
 (** [axiom] *)
@@ -301,15 +299,13 @@ Definition letE_out : list string := [
   "{""in"":3,""num"":{""i"":0,""pre"":2}}";
   "{""in"":4,""str"":{""pre"":3,""str"":""[\""Nat\""]@0""}}";
   "{""rinductive"":{""bodies"":[{""ctors"":[{""args"":[],""arity"":0,""indices"":[],""name"":""Nat.zero"",""type"":0},{""args"":[{""body"":null,""name"":1,""type"":1}],""arity"":1,""indices"":[],""name"":""Nat.succ"",""type"":4}],""indices"":[],""kelim"":""any"",""name"":""Nat"",""projs"":[],""sort"":5,""type"":6}],""finite"":""finite"",""name"":4,""npars"":0,""npars_rec"":0,""params"":[],""univs"":{""poly"":{""cstrs"":[],""names"":[]}},""variance"":null}}";
-  "{""construct"":{""cidx"":1,""idx"":0,""name"":4,""us"":[]},""ie"":7}";
-  "{""construct"":{""cidx"":0,""idx"":0,""name"":4,""us"":[]},""ie"":8}";
-  "{""app"":{""arg"":8,""fn"":7},""ie"":9}";
-  "{""ie"":10,""ind"":{""idx"":0,""name"":4,""us"":[]}}";
-  "{""bvar"":0,""ie"":11}";
-  "{""ie"":12,""letE"":{""body"":11,""name"":1,""nondep"":false,""type"":10,""value"":9}}";
+  "{""ie"":7,""natLit"":{""idx"":0,""name"":4,""value"":1}}";
+  "{""ie"":8,""ind"":{""idx"":0,""name"":4,""us"":[]}}";
+  "{""bvar"":0,""ie"":9}";
+  "{""ie"":10,""letE"":{""body"":9,""name"":1,""nondep"":false,""type"":8,""value"":7}}";
   "{""in"":5,""str"":{""pre"":3,""str"":""[\""five\""]@0""}}";
-  "{""ie"":13,""ind"":{""idx"":0,""name"":4,""us"":[]}}";
-  "{""rconst"":{""body"":12,""name"":5,""type"":13,""univs"":{""poly"":{""cstrs"":[],""names"":[]}}}}"
+  "{""ie"":11,""ind"":{""idx"":0,""name"":4,""us"":[]}}";
+  "{""rconst"":{""body"":10,""name"":5,""type"":11,""univs"":{""poly"":{""cstrs"":[],""names"":[]}}}}"
 ].
 
 (** [mdata] *)
@@ -331,14 +327,10 @@ Definition mdata_out : list string := [
   "{""in"":3,""num"":{""i"":0,""pre"":2}}";
   "{""in"":4,""str"":{""pre"":3,""str"":""[\""Nat\""]@0""}}";
   "{""rinductive"":{""bodies"":[{""ctors"":[{""args"":[],""arity"":0,""indices"":[],""name"":""Nat.zero"",""type"":0},{""args"":[{""body"":null,""name"":1,""type"":1}],""arity"":1,""indices"":[],""name"":""Nat.succ"",""type"":4}],""indices"":[],""kelim"":""any"",""name"":""Nat"",""projs"":[],""sort"":5,""type"":6}],""finite"":""finite"",""name"":4,""npars"":0,""npars_rec"":0,""params"":[],""univs"":{""poly"":{""cstrs"":[],""names"":[]}},""variance"":null}}";
-  "{""construct"":{""cidx"":1,""idx"":0,""name"":4,""us"":[]},""ie"":7}";
-  "{""construct"":{""cidx"":1,""idx"":0,""name"":4,""us"":[]},""ie"":8}";
-  "{""construct"":{""cidx"":0,""idx"":0,""name"":4,""us"":[]},""ie"":9}";
-  "{""app"":{""arg"":9,""fn"":8},""ie"":10}";
-  "{""app"":{""arg"":10,""fn"":7},""ie"":11}";
+  "{""ie"":7,""natLit"":{""idx"":0,""name"":4,""value"":2}}";
   "{""in"":5,""str"":{""pre"":3,""str"":""[\""five\""]@0""}}";
-  "{""ie"":12,""ind"":{""idx"":0,""name"":4,""us"":[]}}";
-  "{""rconst"":{""body"":11,""name"":5,""type"":12,""univs"":{""poly"":{""cstrs"":[],""names"":[]}}}}"
+  "{""ie"":8,""ind"":{""idx"":0,""name"":4,""us"":[]}}";
+  "{""rconst"":{""body"":7,""name"":5,""type"":8,""univs"":{""poly"":{""cstrs"":[],""names"":[]}}}}"
 ].
 
 (** [natVal_5] *)
@@ -360,20 +352,10 @@ Definition natVal_5_out : list string := [
   "{""in"":3,""num"":{""i"":0,""pre"":2}}";
   "{""in"":4,""str"":{""pre"":3,""str"":""[\""Nat\""]@0""}}";
   "{""rinductive"":{""bodies"":[{""ctors"":[{""args"":[],""arity"":0,""indices"":[],""name"":""Nat.zero"",""type"":0},{""args"":[{""body"":null,""name"":1,""type"":1}],""arity"":1,""indices"":[],""name"":""Nat.succ"",""type"":4}],""indices"":[],""kelim"":""any"",""name"":""Nat"",""projs"":[],""sort"":5,""type"":6}],""finite"":""finite"",""name"":4,""npars"":0,""npars_rec"":0,""params"":[],""univs"":{""poly"":{""cstrs"":[],""names"":[]}},""variance"":null}}";
-  "{""construct"":{""cidx"":1,""idx"":0,""name"":4,""us"":[]},""ie"":7}";
-  "{""construct"":{""cidx"":1,""idx"":0,""name"":4,""us"":[]},""ie"":8}";
-  "{""construct"":{""cidx"":1,""idx"":0,""name"":4,""us"":[]},""ie"":9}";
-  "{""construct"":{""cidx"":1,""idx"":0,""name"":4,""us"":[]},""ie"":10}";
-  "{""construct"":{""cidx"":1,""idx"":0,""name"":4,""us"":[]},""ie"":11}";
-  "{""construct"":{""cidx"":0,""idx"":0,""name"":4,""us"":[]},""ie"":12}";
-  "{""app"":{""arg"":12,""fn"":11},""ie"":13}";
-  "{""app"":{""arg"":13,""fn"":10},""ie"":14}";
-  "{""app"":{""arg"":14,""fn"":9},""ie"":15}";
-  "{""app"":{""arg"":15,""fn"":8},""ie"":16}";
-  "{""app"":{""arg"":16,""fn"":7},""ie"":17}";
+  "{""ie"":7,""natLit"":{""idx"":0,""name"":4,""value"":5}}";
   "{""in"":5,""str"":{""pre"":3,""str"":""[\""five\""]@0""}}";
-  "{""ie"":18,""ind"":{""idx"":0,""name"":4,""us"":[]}}";
-  "{""rconst"":{""body"":17,""name"":5,""type"":18,""univs"":{""poly"":{""cstrs"":[],""names"":[]}}}}"
+  "{""ie"":8,""ind"":{""idx"":0,""name"":4,""us"":[]}}";
+  "{""rconst"":{""body"":7,""name"":5,""type"":8,""univs"":{""poly"":{""cstrs"":[],""names"":[]}}}}"
 ].
 
 (** [natVal_int_7] *)
@@ -395,24 +377,10 @@ Definition natVal_int_7_out : list string := [
   "{""in"":3,""num"":{""i"":0,""pre"":2}}";
   "{""in"":4,""str"":{""pre"":3,""str"":""[\""Nat\""]@0""}}";
   "{""rinductive"":{""bodies"":[{""ctors"":[{""args"":[],""arity"":0,""indices"":[],""name"":""Nat.zero"",""type"":0},{""args"":[{""body"":null,""name"":1,""type"":1}],""arity"":1,""indices"":[],""name"":""Nat.succ"",""type"":4}],""indices"":[],""kelim"":""any"",""name"":""Nat"",""projs"":[],""sort"":5,""type"":6}],""finite"":""finite"",""name"":4,""npars"":0,""npars_rec"":0,""params"":[],""univs"":{""poly"":{""cstrs"":[],""names"":[]}},""variance"":null}}";
-  "{""construct"":{""cidx"":1,""idx"":0,""name"":4,""us"":[]},""ie"":7}";
-  "{""construct"":{""cidx"":1,""idx"":0,""name"":4,""us"":[]},""ie"":8}";
-  "{""construct"":{""cidx"":1,""idx"":0,""name"":4,""us"":[]},""ie"":9}";
-  "{""construct"":{""cidx"":1,""idx"":0,""name"":4,""us"":[]},""ie"":10}";
-  "{""construct"":{""cidx"":1,""idx"":0,""name"":4,""us"":[]},""ie"":11}";
-  "{""construct"":{""cidx"":1,""idx"":0,""name"":4,""us"":[]},""ie"":12}";
-  "{""construct"":{""cidx"":1,""idx"":0,""name"":4,""us"":[]},""ie"":13}";
-  "{""construct"":{""cidx"":0,""idx"":0,""name"":4,""us"":[]},""ie"":14}";
-  "{""app"":{""arg"":14,""fn"":13},""ie"":15}";
-  "{""app"":{""arg"":15,""fn"":12},""ie"":16}";
-  "{""app"":{""arg"":16,""fn"":11},""ie"":17}";
-  "{""app"":{""arg"":17,""fn"":10},""ie"":18}";
-  "{""app"":{""arg"":18,""fn"":9},""ie"":19}";
-  "{""app"":{""arg"":19,""fn"":8},""ie"":20}";
-  "{""app"":{""arg"":20,""fn"":7},""ie"":21}";
+  "{""ie"":7,""natLit"":{""idx"":0,""name"":4,""value"":7}}";
   "{""in"":5,""str"":{""pre"":3,""str"":""[\""five\""]@0""}}";
-  "{""ie"":22,""ind"":{""idx"":0,""name"":4,""us"":[]}}";
-  "{""rconst"":{""body"":21,""name"":5,""type"":22,""univs"":{""poly"":{""cstrs"":[],""names"":[]}}}}"
+  "{""ie"":8,""ind"":{""idx"":0,""name"":4,""us"":[]}}";
+  "{""rconst"":{""body"":7,""name"":5,""type"":8,""univs"":{""poly"":{""cstrs"":[],""names"":[]}}}}"
 ].
 
 (** [no_recs_nonrec] *)
@@ -455,12 +423,10 @@ Definition opaque_out : list string := [
   "{""in"":3,""num"":{""i"":0,""pre"":2}}";
   "{""in"":4,""str"":{""pre"":3,""str"":""[\""Nat\""]@0""}}";
   "{""rinductive"":{""bodies"":[{""ctors"":[{""args"":[],""arity"":0,""indices"":[],""name"":""Nat.zero"",""type"":0},{""args"":[{""body"":null,""name"":1,""type"":1}],""arity"":1,""indices"":[],""name"":""Nat.succ"",""type"":4}],""indices"":[],""kelim"":""any"",""name"":""Nat"",""projs"":[],""sort"":5,""type"":6}],""finite"":""finite"",""name"":4,""npars"":0,""npars_rec"":0,""params"":[],""univs"":{""poly"":{""cstrs"":[],""names"":[]}},""variance"":null}}";
-  "{""construct"":{""cidx"":1,""idx"":0,""name"":4,""us"":[]},""ie"":7}";
-  "{""construct"":{""cidx"":0,""idx"":0,""name"":4,""us"":[]},""ie"":8}";
-  "{""app"":{""arg"":8,""fn"":7},""ie"":9}";
+  "{""ie"":7,""natLit"":{""idx"":0,""name"":4,""value"":1}}";
   "{""in"":5,""str"":{""pre"":3,""str"":""[\""five\""]@0""}}";
-  "{""ie"":10,""ind"":{""idx"":0,""name"":4,""us"":[]}}";
-  "{""rconst"":{""body"":9,""name"":5,""type"":10,""univs"":{""poly"":{""cstrs"":[],""names"":[]}}}}"
+  "{""ie"":8,""ind"":{""idx"":0,""name"":4,""us"":[]}}";
+  "{""rconst"":{""body"":7,""name"":5,""type"":8,""univs"":{""poly"":{""cstrs"":[],""names"":[]}}}}"
 ].
 
 (** [sort_imax_max_poly] *)
@@ -524,12 +490,10 @@ Definition weird_name_out : list string := [
   "{""in"":3,""num"":{""i"":0,""pre"":2}}";
   "{""in"":4,""str"":{""pre"":3,""str"":""[\""Nat\""]@0""}}";
   "{""rinductive"":{""bodies"":[{""ctors"":[{""args"":[],""arity"":0,""indices"":[],""name"":""Nat.zero"",""type"":0},{""args"":[{""body"":null,""name"":1,""type"":1}],""arity"":1,""indices"":[],""name"":""Nat.succ"",""type"":4}],""indices"":[],""kelim"":""any"",""name"":""Nat"",""projs"":[],""sort"":5,""type"":6}],""finite"":""finite"",""name"":4,""npars"":0,""npars_rec"":0,""params"":[],""univs"":{""poly"":{""cstrs"":[],""names"":[]}},""variance"":null}}";
-  "{""construct"":{""cidx"":1,""idx"":0,""name"":4,""us"":[]},""ie"":7}";
-  "{""construct"":{""cidx"":0,""idx"":0,""name"":4,""us"":[]},""ie"":8}";
-  "{""app"":{""arg"":8,""fn"":7},""ie"":9}";
+  "{""ie"":7,""natLit"":{""idx"":0,""name"":4,""value"":1}}";
   "{""in"":5,""str"":{""pre"":3,""str"":""[\""weird \\\""q\\\"" \\\\ \\u0001 \\u007f λ\"",3]@0""}}";
-  "{""ie"":10,""ind"":{""idx"":0,""name"":4,""us"":[]}}";
-  "{""rconst"":{""body"":9,""name"":5,""type"":10,""univs"":{""poly"":{""cstrs"":[],""names"":[]}}}}"
+  "{""ie"":8,""ind"":{""idx"":0,""name"":4,""us"":[]}}";
+  "{""rconst"":{""body"":7,""name"":5,""type"":8,""univs"":{""poly"":{""cstrs"":[],""names"":[]}}}}"
 ].
 
 (** The Lean export [pipeline/fixtures/lean/crafted/ctor_param_conv.ndjson]. *)

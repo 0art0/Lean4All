@@ -4,7 +4,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICPrimitiveFree PCUICAst PCUICAstUtils PCUICEquality PCUICTyping PCUICCumulSize PCUICGuardSpecification PCUICGlobalEnv
   PCUICContextSubst PCUICCtxInst PCUICCases PCUICLiftSubst PCUICUnivSubst PCUICSigmaCalculus
-  PCUICInduction PCUICClosed PCUICCaseInstantiation.
+  PCUICInduction PCUICClosed PCUICCaseInstantiation PCUICNatLiteralTyping PCUICNatLiteralShape PCUICNatLiteralSyntax.
 From MetaRocq.SafeChecker.GuardChecker Require Import PCUICStructuralGuard.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelPCUICLemmas ModelInterp ModelTelescope
@@ -29,6 +29,13 @@ Include ModelAbsSem.ModelAbsSem Z.
 Import L.
 
 Set Default Goal Selector "!".
+Local Arguments literal_rule_body {key md} _.
+Local Arguments literal_rule_zero {key md} _.
+Local Arguments literal_rule_next {key md} _.
+Local Arguments literal_rule_header {key md} _.
+Local Arguments literal_rule_zero_empty {key md} _.
+Local Arguments literal_rule_next_view {key md} _.
+
 
 (** ** Contexts *)
 
@@ -1198,6 +1205,88 @@ Section Sound.
     exact (box2_of (ctor_mem Γ ind i u args mdecl idecl cdecl hdc hu (ctx_inst_length hinst) hs) (fun _ _ _ _ => ttS)).
   Qed.
 
+  Lemma literal_self_interp key A (view : literal_self_view key A) v γ :
+    interp g v γ A ≡ interp g v γ (literal_nat_type key).
+  Proof. induction view; cbn [interp literal_nat_type]; [reflexivity|exact IHview]. Qed.
+
+  Lemma literal_expansion_interp key n v γ :
+    interp g v γ (literal_nat_expansion key n) =
+    Nat.iter n (fun x => g.(g_ctor) (mkInd key 0) 1 [] v [x])
+               (g.(g_ctor) (mkInd key 0) 0 [] v []).
+  Proof.
+    induction n; [reflexivity|].
+    change (g.(g_ctor) (mkInd key 0) 1 [] v [interp g v γ (literal_nat_expansion key n)] =
+      g.(g_ctor) (mkInd key 0) 1 [] v [Nat.iter n
+        (fun x => g.(g_ctor) (mkInd key 0) 1 [] v [x]) (g.(g_ctor) (mkInd key 0) 0 [] v [])]).
+    now rw IHn.
+  Qed.
+
+  Lemma literal_constructor_result key md cd args :
+    md.(ind_params) = [] -> cd.(cstr_indices) = [] ->
+    cstr_node_type (mkInd key 0) md cd [] args = literal_nat_type key.
+  Proof.
+    intros params indices. unfold cstr_node_type,cstr_node_indices.
+    rw params indices. reflexivity.
+  Qed.
+
+  Lemma literal_expansion_mem Γ key md (view : literal_nat_rule_view key md) :
+    lookup_env Σ.1 key = Some (InductiveDecl md) -> forall n,
+    Box (forall v γ, satisfies v (global_ext_constraints Σ) -> sat_ctx g v γ Γ ->
+      interp g v γ (literal_nat_expansion key n) ∈ interp g v γ (literal_nat_type key)).
+  Proof.
+    intros found.
+    destruct view.(literal_rule_header) as [finite [npars [params [free rest]]]].
+    destruct view.(literal_rule_zero_empty) as [zargs zindices].
+    have zero_decl := literal_rule_declared_zero _ _ view found.
+    have next_decl := literal_rule_declared_next _ _ view found.
+    have instance := literal_empty_instance (cf := cf) (Σ := Σ) _ free.
+    have ztele : cstr_telescope (mkInd key 0) md view.(literal_rule_zero) [] = [].
+    { unfold cstr_telescope. rw params zargs. reflexivity. }
+    have ztype := literal_constructor_result key md view.(literal_rule_zero) [] params zindices.
+    destruct view.(literal_rule_next_view) as [d sargs sbody sindices self].
+    destruct d as [na [b|] A sd]; cbn in sbody; [discriminate|].
+    cbn in sargs,self.
+    have stele : cstr_telescope (mkInd key 0) md view.(literal_rule_next) [] =
+      [vass na sd@[[]] A@[[]]].
+    { unfold cstr_telescope. rw params sargs. reflexivity. }
+    induction n as [|n [previous]].
+    - have hlen : #|([] : list term)| = context_assumptions (List.rev
+        (cstr_telescope (mkInd key 0) md view.(literal_rule_zero) [])).
+      { rw ztele. reflexivity. }
+      have hsat : Box (forall v γ, satisfies v (global_ext_constraints Σ) -> sat_ctx g v γ Γ ->
+        tsat g v (List.rev (cstr_telescope (mkInd key 0) md view.(literal_rule_zero) [])) γ []).
+      { constructor. intros; rw ztele; exact ttS. }
+      have result := ctor_mem Γ (mkInd key 0) 0 [] [] md view.(literal_rule_body)
+        view.(literal_rule_zero) zero_decl instance hlen hsat.
+      rw ztype in result. exact result.
+    - have hlen : #|[literal_nat_expansion key n]| = context_assumptions (List.rev
+        (cstr_telescope (mkInd key 0) md view.(literal_rule_next) [])).
+      { rw stele. reflexivity. }
+      have hsat : Box (forall v γ, satisfies v (global_ext_constraints Σ) -> sat_ctx g v γ Γ ->
+        tsat g v (List.rev (cstr_telescope (mkInd key 0) md view.(literal_rule_next) [])) γ
+          [interp g v γ (literal_nat_expansion key n)]).
+      { constructor. intros v γ hv hγ. rw stele. cbn [List.rev tsat]. split; [|exact ttS].
+        exact (transpS (fun X => interp g v γ (literal_nat_expansion key n) ∈ X)
+          (sym (literal_self_interp key _ (literal_self_instance _ _ self []) v γ))
+          (previous v γ hv hγ)). }
+      have result := ctor_mem Γ (mkInd key 0) 1 [] [literal_nat_expansion key n] md
+        view.(literal_rule_body) view.(literal_rule_next) next_decl instance hlen hsat.
+      rw (literal_constructor_result key md view.(literal_rule_next) _ params sindices) in result.
+      exact result.
+  Qed.
+
+  Lemma sound_native Γ key value md (view : literal_nat_rule_view key md) :
+    lookup_env Σ.1 key = Some (InductiveDecl md) ->
+    Pty Γ (tNat (mkInd key 0) value) (literal_nat_type key).
+  Proof.
+    intros found. have declared := literal_rule_declared_zero _ _ view found.
+    split; [cbn; exact (declared_name_In _ _ _ (proj1 (proj1 declared)))|].
+    destruct (literal_expansion_mem Γ key md view found (N.to_nat (NatLit.to_N value))) as [semantics].
+    refine (box2 _ (fun _ _ _ _ => ttS)). intros v γ hv hγ.
+    have member := semantics v γ hv hγ. rw literal_expansion_interp in member.
+    exact member.
+  Qed.
+
   (** ** Matches *)
 
   Context (hsingle_ctors : forall ind mdecl idecl (s : sort) k cdecl,
@@ -2224,6 +2313,9 @@ Section Sound.
   Proof. pabs_intro. pabs_atom. reflexivity. Qed.
 
   Lemma pabs_const Γ c u : PabsT0 Γ (tConst c u).
+  Proof. pabs_intro. pabs_atom. reflexivity. Qed.
+
+  Lemma pabs_native Γ ind value : PabsT0 Γ (tNat ind value).
   Proof. pabs_intro. pabs_atom. reflexivity. Qed.
 
   Lemma pabs_prim Γ p : PabsT0 Γ (tPrim p).
@@ -3314,6 +3406,9 @@ Section Sound.
       refine (box2 _ _); intros v γ hv hγ; [|exact (hfk v γ hv hγ)].
       exact (arity_up_incl v s s' hv hle (tProd na sA sB A B) γ hrel hc (hTk v γ hv hγ) (hUk v γ hv hγ)
                _ (hf v γ hv hγ)).
+    - (* type_Nat *)
+      intros Γ key value md view _ found.
+      ptyx_atom_tac; [exact (sound_native Γ key value md view found)|apply pabs_native].
     - (* conv_Trans *)
       intros Γ  t u w A _ _ [h1] _ [h2]. constructor. intros v γ hv hγ.
       destruct (h1 v γ hv hγ) as [m1 e1].
@@ -3786,6 +3881,11 @@ Section Sound.
       unfold ctor_sem. rw !map_app.
       rw skipn_all_app_eq; [now len|]. rw skipn_all_app_eq; [now len|].
       exact (fequal (ctor_val idecl k) e).
+    - (* conv_nat_view *)
+      intros Γ ind value T _ [[_ [member]] _] _ _.
+      constructor. intros v γ hv hγ. split; [exact (member v γ hv hγ)|].
+      exact (sym (interp_native_view g v γ ind value)).
+
   Qed.
 
   Corollary model_sound_pty :
