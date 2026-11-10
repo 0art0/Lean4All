@@ -408,7 +408,8 @@ Proof.
     destruct (nth_error b.(ind_ctors) j) as [c'|] eqn:hc; [|discriminate]. injection hj as <-.
     have hpl : #|mvp_params md| = #|md.(ind_params)| by rewrite /mvp_params List.length_rev length_map.
     rewrite (mvp_original_indices_eq i b hb) mvp_params_context // hpl.
-    exact (mvp_original_ncc_indices Σ0 kn target md wfΣ0 hud fkn ftg ne onI hsrc hblk hpa hidx i b j c' hb hc).
+    exact (mvp_original_ncc_indices Σ0 kn target md wfΣ0 hud fkn ftg ne onI hsrc hblk hpa hidx mvp_target_arities_wf hord hsorts
+      hcopy (proj1 (andb_prop _ _ hcv)) hdeps i b j c' hb hc).
 Qed.
 Lemma mvp_copy_body_check k cmd b0 bc : In k (mvp_keys D kn target md) -> mvp_container D k = Some cmd ->
   nth_error cmd.(ind_bodies) b0 = Some bc ->

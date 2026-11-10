@@ -200,8 +200,13 @@ Definition tau_lam_arg (ui : Instance.t) (a : term) (p : context_decl) : Prop :=
   tau_free tg 0 A = true.
 Definition tau_cap_arg (ui : Instance.t) (a : term) (p : context_decl) : Prop :=
  exists j B, a = tRel j /\ j < m /\ nth_error capTs (m - S j) = Some B /\ subst_instance ui p.(decl_type) = B.
+(** G7b-1: a direct argument at index arguments (a fiber of the family). *)
+Definition tau_idirect_arg (ui : Instance.t) (a : term) (p : context_decl) : Prop :=
+ exists j body idx, a = tInd (mkInd tg j) (abstract_instance mt.(ind_universes)) (container_args mt.(ind_npars) m ++ idx) /\
+  nth_error mt.(ind_bodies) j = Some body /\ subst_instance ui p.(decl_type) = tSort body.(ind_sort).
 Definition tau_arg_g (ui : Instance.t) (a : term) (p : context_decl) : Prop :=
- p.(decl_body) = None /\ (tau_direct_arg ui a p \/ tau_closed_arg ui a p \/ tau_lam_arg ui a p \/ tau_cap_arg ui a p).
+ p.(decl_body) = None /\ (tau_direct_arg ui a p \/ tau_closed_arg ui a p \/ tau_lam_arg ui a p \/ tau_cap_arg ui a p \/
+   tau_idirect_arg ui a p).
 
 Lemma tau_cap_env_pars i : Ecap (m + i) ≡ penv gt wt mt Bs i.
 Proof.
@@ -223,10 +228,25 @@ Proof.
           Bs [] j body Bs_length eq_refl found Bs_fit).
 Qed.
 
+(** G7b-1: the same at arbitrary index arguments: the copy reads the fiber
+    of the image family at the interpreted indices, which is small. *)
+Lemma tau_idirect_small E q j body idx : (forall i, E (q + i) ≡ penv gt wt mt Bs i) ->
+ nth_error mt.(ind_bodies) j = Some body ->
+ interp g' wt E (tInd (mkInd tg j) (abstract_instance mt.(ind_universes)) (container_args mt.(ind_npars) q ++ idx))
+  ∈ interp_sort wt body.(ind_sort).
+Proof.
+ intros hE found.
+ rw (interp_sort_relevant_lvl wt _ (proj1 (ibs_bodies _ _ sht j body found))).
+ have e := tau_rec_interp g0 hg0 tg mt caps nopi count pars ut v ut_length Bs Bs_length q E j idx hE.
+ refine (transpS (fun X => X ∈ _) (sym e) _).
+ exact (tau_img_small Σ gt modeled tg mt xpredT sht declared φ ut instance v valid caps nopi wellformed
+          Bs (map (interp g' wt E) idx) j body Bs_length eq_refl found Bs_fit).
+Qed.
+
 Lemma tau_arg_mem ui (cu : closedu_instance 0 ui) a p γ : tau_arg_g ui a p ->
  interp g' wt Ecap a ∈ interp gt (subst_instance_valuation ui v) γ p.(decl_type).
 Proof.
- intros [_ [h|[h|[h|h]]]].
+ intros [_ [h|[h|[h|[h|h]]]]].
  - destruct h as (j & body & -> & found & hty).
    refine (transpS (fun X => _ ∈ X) (interp_closedu_instance gt ui ut v γ _ (rm_ok _ _ modeled) cu) _).
    rw hty. exact (tau_direct_small Ecap m j body tau_cap_env_pars found).
@@ -255,6 +275,9 @@ Proof.
    refine (transpS (fun X => _ ∈ X) (interp_closed gt wt 0 B junk γ _ hfree (fun n hn => match Nat.nlt_0_r n hn with end)) _).
    cbn [interp]. unfold Ecap, tau_cap_env. destruct (Nat.ltb_spec j m) as [_|]; [|lia].
    rewrite rev_nth; [lia|]. rewrite cs_length. exact (cs_fit _ _ hB).
+ - destruct h as (j & body & idx & -> & found & hty).
+   refine (transpS (fun X => _ ∈ X) (interp_closedu_instance gt ui ut v γ _ (rm_ok _ _ modeled) cu) _).
+   rw hty. exact (tau_idirect_small Ecap m j body idx tau_cap_env_pars found).
 Qed.
 
 Lemma tau_args_tsat ui (cu : closedu_instance 0 ui) args ps γ :
@@ -435,11 +458,17 @@ Proof.
      refine (ex_intro _ na (ex_intro _ na' (ex_intro _ sA (ex_intro _ j (ex_intro _ _ (ex_intro _ A (conj _ (conj hc (conj ep _))))))))).
      - rw tau_target_npars. reflexivity.
      - exact (tau_free_of_check _ _ hck hfree). }
-   right; right; right. cbn in h.
-   destruct (mvp_cap_arg_okb_inv _ _ _ _ h) as (j & nb & -> & hj & hty & _).
-   destruct (nth_error_rev_some _ _ _ hj) as [hlt hj'].
-   exists j, (nb_type nb). split; [reflexivity|split; [exact hlt|split; [|exact (eq_sym hty)]]].
-   rw nth_error_map hj'. reflexivity.
+   cbn [orb] in h. destruct (orb_prop _ _ h) as [hc|hid].
+   { right; right; right; left.
+     destruct (mvp_cap_arg_okb_inv _ _ _ _ hc) as (j & nb & -> & hj & hty & _).
+     destruct (nth_error_rev_some _ _ _ hj) as [hlt hj'].
+     exists j, (nb_type nb). split; [reflexivity|split; [exact hlt|split; [|exact (eq_sym hty)]]].
+     rw nth_error_map hj'. reflexivity. }
+   (* G7b-1: a direct argument at closed index arguments *)
+   right; right; right; right.
+   destruct (mvp_idirect_arg_mb_inv _ _ _ _ _ _ _ hid) as (j & b & idx & -> & hb & ht & _).
+   eexists j, _, idx. split; [|split; [exact (mvp_compile_original_body rest kn tg md j b hb)|exact ht]].
+   rw tau_target_npars. reflexivity.
  - apply IH. intros d hd. exact (hpa' d (or_intror hd)).
 Qed.
 

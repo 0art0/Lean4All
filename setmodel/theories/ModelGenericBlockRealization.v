@@ -1200,6 +1200,35 @@ Proof.
   apply (block_args_interp g kt mt (fun _ => false) shape u v (penv g w mt Bs) Bs 0 hl). intros i. reflexivity.
 Qed.
 
+(** G7b-1: the target family [j] at arbitrary index arguments is a fiber of
+    the same family, hence small at the body's sort as well. *)
+Lemma mvp_itarget_arg_small Bs j body idx : #|Bs| = mt.(ind_npars) -> pars_fit g mt w Bs ->
+  nth_error mt.(ind_bodies) j = Some body ->
+  interp g w (penv g w mt Bs) (tInd (mkInd kt j) (abstract_instance mt.(ind_universes)) (container_args mt.(ind_npars) 0 ++ idx))
+    ∈ interp_sort w body.(ind_sort).
+Proof.
+  intros hl fit found.
+  destruct (bs_bodies _ _ _ shape j body found) as [nonprop _].
+  rw (interp_sort_relevant_lvl w _ nonprop).
+  set Is := map (interp g w (penv g w mt Bs)) idx.
+  assert (fit' : pars_fit g mt w (Bs ++ Is)).
+  { apply (pars_fit_intro g mt w Bs Is hl). destruct fit as [_ fit].
+    rewrite firstn_all2 in fit; [lia|]. exact fit. }
+  have small := block_family_small_selected Σ g modeled kt mt (fun _ => false) shape declared φ u instance v valid
+    wellformed (Bs ++ Is) j body found fit'.
+  refine (transpS (fun X => X ∈ _) _ small). cbn. unfold block_original.
+  refine (trans (sym (abstract_ind_stable g _ mt.(ind_universes) u v (Bs ++ Is) (rm_ok _ _ modeled) (consistent_instance_length instance))) _).
+  rw map_app.
+  refine (transpS (fun l => g_ind g _ _ w (Bs ++ Is) ≡ g_ind g _ _ w (l ++ Is)) (sym _) (eqS_refl _)).
+  apply (block_args_interp g kt mt (fun _ => false) shape u v (penv g w mt Bs) Bs 0 hl). intros i. reflexivity.
+Qed.
+
+Definition mvp_itarget_arg (ui : Instance.t) (a : term) (p : context_decl) : Prop :=
+  exists j body idx,
+    a = tInd (mkInd kt j) (abstract_instance mt.(ind_universes)) (container_args mt.(ind_npars) 0 ++ idx) /\
+    nth_error mt.(ind_bodies) j = Some body /\
+    subst_instance ui p.(decl_type) = tSort body.(ind_sort) /\ p.(decl_body) = None.
+
 (** G6 (B1): a closed key argument, checked by [mvp_check] in [Σ], is typed
     there ([mvp_check_sound]); by soundness it denotes an element of the
     parameter type, independently of the environment and, being
@@ -1215,7 +1244,7 @@ Definition mvp_lam_target_arg (ui : Instance.t) (a : term) (p : context_decl) : 
 
 Definition mvp_target_arg_g (ui : Instance.t) (a : term) (p : context_decl) : Prop :=
   mvp_target_arg kt mt ui a p \/ (p.(decl_body) = None /\ mvp_closed_arg_okb Σ.(declarations) ui a p = true) \/
-  mvp_lam_target_arg ui a p.
+  mvp_lam_target_arg ui a p \/ mvp_itarget_arg ui a p.
 
 Lemma mvp_closed_arg_mem ui a p γ γ' : mvp_closed_arg_okb Σ.(declarations) ui a p = true ->
   interp g w γ a ∈ interp g (subst_instance_valuation ui v) γ' p.(decl_type).
@@ -1264,13 +1293,16 @@ Qed.
 Lemma mvp_target_args_tsat ui (cu : closedu_instance 0 ui) Bs args ps γ : #|Bs| = mt.(ind_npars) -> pars_fit g mt w Bs ->
   Forall2 (mvp_target_arg_g ui) args ps -> tsat g (subst_instance_valuation ui v) ps γ (map (interp g w (penv g w mt Bs)) args).
 Proof.
-  intros hl fit h. induction h as [|a p args ps [(j & body & -> & found & hty & hb)|[[hb hc]|hlam]] _ IH] in γ |- *; [exact ttS| | |].
+  intros hl fit h. induction h as [|a p args ps [(j & body & -> & found & hty & hb)|[[hb hc]|[hlam|(j & body & idx & -> & found & hty & hb)]]] _ IH] in γ |- *; [exact ttS| | | |].
   - cbn. rw hb. split; [|exact (IH _)].
     refine (transpS (fun X => _ ∈ X) (interp_closedu_instance g ui u v γ _ (rm_ok _ _ modeled) cu) _).
     rw hty. exact (mvp_target_arg_small Bs j body hl fit found).
   - cbn. rw hb. split; [|exact (IH _)]. exact (mvp_closed_arg_mem ui a p _ γ hc).
   - have hb : p.(decl_body) = None by destruct hlam as (? & ? & ? & ? & ? & ? & _ & _ & _ & hb & _).
     cbn. rw hb. split; [|exact (IH _)]. exact (mvp_lam_arg_mem ui cu Bs a p γ hl fit hlam).
+  - cbn. rw hb. split; [|exact (IH _)].
+    refine (transpS (fun X => _ ∈ X) (interp_closedu_instance g ui u v γ _ (rm_ok _ _ modeled) cu) _).
+    rw hty. exact (mvp_itarget_arg_small Bs j body idx hl fit found).
 Qed.
 
 Theorem mvp_container_pars_fit ui (cu : closedu_instance 0 ui) cmd args Bs :
@@ -1312,7 +1344,7 @@ Proof.
   have hpa' : forall d, In d (List.rev cmd.(ind_params)) -> d.(decl_body) = None.
   { intros d hd. apply In_rev in hd. have := proj1 (forallb_forall _ _) hpa d hd. rw /is_assumption. by destruct (decl_body d). }
   induction hargs as [|a p args ps h _ IH]; constructor.
-  - destruct h as [h|[h|h]]; [left|right; left|right; right].
+  - destruct h as [h|[h|[h|h]]]; [left|right; left|right; right; left|right; right; right].
     + exact (mvp_direct_arg_ok_compiled D kn target md k.1.2 a p ne h (hpa' p (or_introl eq_refl))).
     + split; [exact (hpa' p (or_introl eq_refl))|]. move: h. rw /mvp_closed_arg_okb.
       move=> /andP [h1 h2]. rw h1 /=. exact (mvp_check_mono _ _ _ hD _ _ _ h2).
@@ -1322,6 +1354,7 @@ Proof.
       { cbn. rw /mvp_params List.length_rev length_map. reflexivity. }
       split; [exact ep|split; [exact (hpa' p (or_introl eq_refl))|]].
       split; [exact hcu|split; [exact hfree|exact (mvp_check_mono _ _ _ hD _ _ _ hck)]].
+    + exact (mvp_idirect_arg_compiled D kn target md k.1.2 a p ne h (hpa' p (or_introl eq_refl))).
   - apply IH. intros d hd. exact (hpa' d (or_intror hd)).
 Qed.
 

@@ -28,7 +28,7 @@ From MetaRocq.PCUIC Require Import PCUICInductiveRenaming PCUICInductiveRenaming
 From MetaRocq.PCUIC Require Import PCUICWeakeningEnv.
 From MetaRocq.SetModel Require Import SetTheory SetLogic SupportedNestedSpec NestedMvpIContainer NestedMutualSyntax NestedMutualDeclarations.
 From MetaRocq.SetModel Require Import ModelNestedContainerRealization ModelNestedBlockRealization.
-From MetaRocq.SetModel Require Import NestedMvpCompile NestedMvpInfer NestedMvpTarget ModelNestedMvpCorr ModelGenericBlockRealization.
+From MetaRocq.SetModel Require Import NestedMvpCompile NestedMvpInfer NestedMvpILead NestedMvpTarget ModelNestedMvpCorr ModelGenericBlockRealization.
 From MetaRocq.SetModel Require Import NestedMvpCtorTyping NestedMvpBodyCheck.
 
 Module ModelNestedSourceTransfer (Import Z : IZFU) (Import C : ChoiceOp Z).
@@ -378,8 +378,28 @@ Proof.
     - rw hxe. apply (interp_closed _ _ np _ _ _ xpredT).
       + cbn. exact (ST.wfm_container_args xpredT np).
       + intros n _. exact (hγ n).
-    - destruct hcl as [hcl|hlam]; last first.
-      { (* G6 (A): a lambda key argument reads only the parameters. *)
+    - destruct hcl as [hcl|[hlam|hid]]; last first.
+      { (* G7b-1: a direct argument at closed index arguments reads only the
+           parameters. *)
+        set x := nested_map_names (mvp_rename kn tg) (mvp_lower q a) in hid |- *.
+        destruct (mvp_idirect_arg_mb_inv _ _ _ _ _ _ _ hid) as (j & bd & idx & hxe & _ & _ & _ & hix & hck).
+        rw hxe. cbn [interp].
+        have hwf : Forall (fun t => mvp_univ_free t -> wfm xpredT 0 t) idx.
+        { refine (mvp_inst_check_forall _ _ _ _ _ _ _ hck). intros t T hc hfree.
+          have ht : (Σt, φ) ;;; [] |- t : T.
+          { exact (mvp_check_sound _ _ (Σt, φ) (fun _ => eq_refl) (mvp_mono_inst_sound _) [] t _
+              (mvp_check_mono _ _ _ hD _ _ _ hc) localenv_nil (mvp_univ_free_wf _ t hfree)). }
+          exact (wfm_impl _ xpredT 0 t (fun _ _ => eq_refl) ((realized_sound_in Σt gt φ Σt modeled wft eq_refl).1 [] t _ ht).1). }
+        match goal with |- g_ind _ ?i ?u0 ?w0 ?l1 ≡ g_ind _ _ _ _ ?l2 =>
+          refine (transpS (fun l => g_ind gt i u0 w0 l1 ≡ g_ind gt i u0 w0 l) (_ : l1 ≡ l2) (eqS_refl _)) end.
+        apply ST.map_eqS. intros t ht. apply in_app_or in ht as [ht|ht].
+        - apply (interp_closed _ _ np _ _ _ xpredT); [|intros n _; exact (hγ n)].
+          exact (proj1 (forallb_forall _ _) (ST.wfm_container_args xpredT np) t ht).
+        - apply (interp_closed _ _ 0 _ _ _ xpredT); [|intros n hn; lia].
+          apply (proj1 (Forall_forall _ _) hwf t ht).
+          destruct (andb_prop _ _ (proj1 (forallb_forall _ _) hix t ht)) as [h1 _].
+          exact (proj2 (andb_prop _ _ h1)). }
+      1:{ (* G6 (A): a lambda key argument reads only the parameters. *)
         set x := nested_map_names (mvp_rename kn tg) (mvp_lower q a) in hlam |- *.
         destruct (mvp_lam_arg_okb_inv _ _ _ _ _ _ hlam) as (na & na' & sA & sb & j & bd & A & hxe & _ & _ & _ & hfree & _ & hck & _).
         rw hxe. cbn [interp]. destruct (Sort.is_propositional (Sort.super sb)); [reflexivity|].

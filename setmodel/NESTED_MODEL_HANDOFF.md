@@ -3780,7 +3780,8 @@ as before. Full `make -k -j16` in setmodel passes.
    (t : T n) : T (S n) with U := mk : list U -> U` over `nmc_ln_env`
    (`idx_nested_ok`, `idx_env_ok`). Rejected: `idx_bad_block` (node takes
    `list U`), by `mvp_indexed_okb` (`idx_bad_indexed_rejected`,
-   `idx_bad_rejected`). All earlier verdicts are unchanged (full build):
+   `idx_bad_rejected`; since G7a the block is accepted and is called
+   `idx_mixed_block`, see "G7a DONE"). All earlier verdicts are unchanged (full build):
    GuardTree, UWTree, ulist, natbox and dep_tree accepted; Rose, ptree,
    uopen and dep_bad rejected. NestedMvpBodyCheckTests needed one extra
    `vm_compute` argument.
@@ -5200,7 +5201,315 @@ fiber `iblock_original g kt j ut v Bs (map interp idx)` (`iblock_rec_interp`, `t
 copy's recursive field is `ik_rec j idx`, which `tfield_corr` (`ik_fixed` vs `ik_rec j it`) and `tau_field_okb`
 already allow.
 
-RESUME HERE (G7 design pass done, STOPPED FOR A DECISION, 2026-11-10). Branch `setmodel-m5`, base
+#### G7a DONE (2026-11-10, commit 2f74c06e4)
+
+Implemented as designed above; the differences from the design text are listed here.
+
+**Checks** (`NestedMvpTarget.v`), each `old || new`, with the pre-G7a definition kept and a widening lemma:
+
+| check | pre-G7a definition kept as | widening lemma | new disjunct |
+|---|---|---|---|
+| `mvp_late_fieldb Σ kn md Γg g q d` (now takes the prefix context and `g`) | `mvp_late_field0b`, `mvp_late_fields0b`, `mvp_late_old_okb` | `mvp_late_fieldsb_of_old`, `mvp_late_okb_of_old` | `mvp_late_field1b`: lower by `q - g`, `mvp_check` in `params ,,, rev (firstn g T)` |
+| `mvp_indexed_okb`, third conjunct | `mvp_indexed_old_okb` | `mvp_indexed_okb_of_old` | `mvp_res_instb Σ kn md b c` per constructor |
+| `mvp_depsb`, last clause | `mvp_deps_oldb`, `mvp_deps_old_okb` | `mvp_depsb_of_old`, `mvp_deps_okb_of_old` | `forallb (fun i => noccur_between i 1 ty) nf` |
+
+Spec lemmas: `mvp_late_fieldsb_spec`, `mvp_late_okb_spec` (conclude the disjunction `mvp_late_fieldb` at the
+prefix context), `mvp_indexed_okb_spec` (third conjunct: `ind_indices = [] \/ forall c, In c ctors ->
+#|cstr_args| <= first_occ \/ mvp_res_instb ..`), `mvp_depsb_direct` (a direct recursive field mentions no earlier
+non-fixed field, wherever it is). `mvp_depsb_nonfixed` (unused) is deleted; `mvp_original_fields_rec_args` uses
+the `nf` form in its last branch. `mvp_src_oki` moved up (before `mvp_res_instb`).
+
+**Typing** (`NestedMvpCtorTyping.v`; `NestedMvpBodyCheck.v` only at the call site of
+`mvp_original_ncc_indices`):
+
+- `mvp_fields_typed`: `hlate` concludes the new `mvp_late_fieldb`; second late case (prefix `mvp_check_sound`,
+  swap, weakening by `Ξr`); `hres` gets the prefix invariant `∑ Ξr, Ξ = Ξr ++ swapped prefix` as a last premise.
+- `orig_res_inst` (after `End Copy`): `mvp_inst_check_sound` at `params ,,, Γ0`, `rename_ctx_inst`,
+  `ctx_inst_weaken_ctx` by `Ξr`, relift by `mvp_lower_okb`, telescope `rev (lift_context (n + g) 0 indices)`.
+- `mvp_original_ncc_typed`: new case of the `hres` bullet through `mvp_type_iind`, `params_tele_lift`,
+  `mvp_indices_inst`, `orig_res_inst`.
+- `mvp_original_ncc_indices` now comes AFTER `mvp_original_ncc_typed` and takes `wfΣt hord hsorts hcopy hcaps
+  hdeps` (the new case needs `wf_local` of the whole compiled field context, obtained from
+  `mvp_original_ncc_typed` + `copy_nct_wf`; all six are available at its only call site).
+- New helpers: `closedn_ctx_rev_nth_k`, `params_tele_lift`, `mvp_indices_inst`, `mvp_indices_closed`,
+  `mvp_leading_fields_app`, `mvp_fields_fields_length`, `mvp_original_fields_length`,
+  `mvp_original_fields_prefix`, `mvp_lead_wf_src`. `ctx_inst_weaken_ctx` and `copy_nct_wf` moved before
+  `Section Copy` (inside the section they were generalised over the key and the container).
+
+**Compiler, semantic layer: no change.** Source transfer, realization, the new-inductive model, the closed mode
+and the τ capture mode all compile unchanged, and the computed gates accept the mixed block in both modes
+(`idx_mixed_nested_ok`, `idx_mixed_nested_cap_ok`, `idx_mixed_env_ok`).
+
+**Tests** (`ModelNestedEnvTests.v`). `idx_bad_block` is renamed `idx_mixed_block`. Flips (the only ones):
+
+| before | after |
+|---|---|
+| `idx_bad_indexed_rejected` (`mvp_indexed_okb .. = false`) | `idx_mixed_indexed_ok` (`= true`) |
+| `idx_bad_rejected` (`mvp_nested_okb .. = false`) | `idx_mixed_nested_ok` (`= true`) |
+| `idx_bad_rejected_cap` (`mvp_nested_cap_okb .. = false`) | `idx_mixed_nested_cap_ok` (`= true`) |
+
+New accepted: `idx_mixed_env_ok` (`mvp_env_okb`), `idx_res_lead_nested_ok`, `idx_res_lead_nested_cap_ok`
+(`node (n : nat) (u : list U) (m : nat) (t : T n) : T (S n)`). New rejected (first-version restrictions, each
+pinned on the failing check and on both gates):
+
+| block | shape of `node` | refused by |
+|---|---|---|
+| `idx_late_dep_block` | `(u : list U) (n : nat) (t : T n) : T (S n)` | `mvp_late_okb`, `mvp_deps_okb`, `mvp_indexed_okb` (`idx_late_dep_late_rejected`, `idx_late_dep_rejected`, `_cap`) |
+| `idx_late_app_block` | `(n : nat) (u : list U) (t : T ((fun x => x) n)) : T (S n)` | `mvp_late_okb` only (`idx_late_app_late_rejected`, `idx_late_app_rejected`, `_cap`) |
+| `idx_res_block 1` | `(n : nat) (u : list U) (m : nat) (t : T n) : T (S m)` | `mvp_indexed_okb` only (`idx_res_late_indexed_rejected`, `idx_res_late_rejected`, `_cap`) |
+| `idx_res_app_block` | `(n : nat) (u : list U) (t : T n) : T ((fun x => x) n)` | `mvp_indexed_okb` only (`idx_res_app_indexed_rejected`, `idx_res_app_rejected`, `_cap`) |
+
+Observation made while pinning (not a change): a field `n : nat` placed AFTER the first genuine occurrence is
+itself a container occurrence for `mvp_occurrence` (key `nat`, copied), hence non-fixed; this is why
+`idx_late_dep_block` is refused by `mvp_deps_okb` too, and why "a late fixed field" only arises for
+non-inductive types. The third rejection planned in the design (a late premise mentioning an earlier recursive
+field) is not pinned: it needs a family indexed by the block, which no test environment has; it is refused by
+the unchanged fixed/occurrence clauses of `mvp_depsb`.
+
+**First-version restrictions** (decidable, documented in "G7a design", none rejects a block accepted before:
+the three widening lemmas above): later fields and result indices see the leading prefix only; they must be in
+the `mvp_infer` fragment; keys still name index-free bodies at bare parameters (B9).
+
+**Probe10** (`g3/probe/Probe10.v`, output `g7a/p10.out`): identical to the design-pass output, no typing field
+unlocked, as predicted (every refused field of the typing block also needs B9).
+`Print Assumptions checked_sprop_consistency` (`g7a/pa.out`): identical to before, 27 IZFU `Z.*` parameters and
+the primitive Int63/Float/String axioms.
+
+#### G7b design (B9, direct keys at indices; written 2026-11-10 after G7a)
+
+Probe first (scratchpad `g7b/Probe17.v`, `g7b/ProbeT.v`; blocks `T : nat -> Type0` with `leaf : T 0`):
+
+| block | today |
+|---|---|
+| `kb0`: `node (l : list (T 0)) : T (S 0)` (closed index argument) | every conjunct of both gates is already `true` (`mvp_copies_validb`, `mvp_order_okb`, `mvp_deps_okb`, `mvp_indexed_okb`, `mvp_indices_okb`, `mvp_counts_okb`, `mvp_occurrences_okb`, `mvp_caps_okb`, `tau_block_okb`) except the key-argument check: `mvp_copy_okb` and `mvp_copy_capb` are `false`. The key is `(list, [], [tInd target 0 [] [0]])` and the compiled target is already the expected one (`node (_ : target#1) : T 1`, copy `cons (x : target#0 0) (xs : target#1)`). |
+| `kb1`: `node (n : nat) (l : list (T n)) : T (S n)` (index argument is an earlier field) | additionally `mvp_copies_validb`, `mvp_deps_okb`, `tau_block_okb` are `false`: the key is `[tInd target 0 [] [tRel 0]]`, the field variable inside the direct key argument is NOT captured (`mvp_occ_captures` only collects key arguments that are bare variables) and is lowered to a garbage `tRel 0`. |
+
+So G7b is staged (choice made under the stop rule: it only concerns blocks rejected today and is cheap to widen):
+
+- **G7b-1, closed index arguments** (`kb0`): no compiler change; only the key-argument check, its typing and its
+  two semantic readings.
+- **G7b-2, captured index arguments** (`kb1`, the sketch's target): additionally a compiler change
+  (`mvp_occ_captures` must also collect the field variables that occur as bare index arguments of a direct key
+  argument, and `mvp_abstract` then abstracts them like the G6b captures), and the checks that read captures
+  (`mvp_copies_validb` through `nested_constructor_validb`, `mvp_occ_depsb`/`mvp_cap_depb`, `mvp_caps_okb`,
+  `tau_block_okb`). Its design is written after G7b-1 is green, from a probe of what the widened compiler yields.
+
+##### G7b-1 design
+
+Layer 1, checks (`NestedMvpTarget.v`, Section CopyChecks). The existing disjuncts are untouched; a new disjunct is
+appended, so both changed checks are literally `old || new`:
+
+```
+Definition mvp_idirect_arg_mb (m : nat) (ui : Instance.t) (a : term) (p : context_decl) : bool :=
+  match a with
+  | tInd ind u pars =>
+    (ind.(inductive_mind) == target) && (u == mvp_instance md) &&
+    match nth_error md.(ind_bodies) ind.(inductive_ind) with
+    | Some b =>
+      let np := #|md.(ind_params)| in let idx := skipn np pars in
+      (pars == mvp_params_at np m ++ idx) &&
+      (subst_instance ui p.(decl_type) == tSort b.(ind_sort)) &&
+      closedn_ctx 0 b.(ind_indices) &&
+      forallb (fun t => closedu 0 t && mvp_univ_free t && closedn 0 t) idx &&
+      mvp_inst_check (lookup_global D) mvp_mono_inst [] idx (List.rev b.(ind_indices))
+    | None => false
+    end
+  | _ => false
+  end.
+mvp_arg_okb  ui a p      := mvp_direct_arg_okb ui a p || mvp_closed_arg_okb ui a p || mvp_lam_arg_okb ui a p
+                            || mvp_idirect_arg_mb 0 ui a p
+mvp_arg_capb caps ui a p := (the four G6b disjuncts) || mvp_idirect_arg_mb #|caps| ui a p
+```
+
+with `mvp_idirect_arg_mb_inv` (the shape `a = tInd (mkInd target j) (mvp_instance md) (mvp_params_at np m ++
+idx)`, the body, the sort equation, and the four facts on `idx`), `mvp_arg_ok` (the `Prop` reading used by
+`mvp_args_okb_spec`) gaining the fourth disjunct, and `mvp_arg_okb_capb`/`mvp_args_okb_capb` extended. The
+index arguments are checked in the EMPTY context of the earlier declarations `D`, exactly like a closed key
+argument (`mvp_closed_arg_okb`), so that the existing soundness chain (`mvp_inst_check_sound` in `Σ`, then
+`realized_sound_in` for `wfm`/`tau_free`) applies without new infrastructure.
+
+First-version restrictions of G7b-1 (all decidable, all on blocks rejected today):
+
+- the index arguments of a direct key argument are closed, universe-free terms of the `mvp_infer` fragment
+  (no parameter of the block, no field: fields are G7b-2);
+- the index telescope of the named body is closed (`closedn_ctx 0 ind_indices`: it does not mention the block
+  parameters), e.g. `T : nat -> Type`;
+- the container parameter's type is still exactly `tSort ind_sort` (the argument is a fully applied fiber);
+- lambda key arguments still name index-free bodies only (`mvp_lam_arg_okb`, `mvp_lam_arg_mb` unchanged).
+
+Layer 2, typing (`NestedMvpCtorTyping.v`): `mvp_type_iind_src Ξ j b idx` (the source analogue of
+`mvp_type_iind`: `tInd (mkInd kn j) uabs (mvp_params_at np #|Ξ| ++ idx) : tSort ind_sort` from a `ctx_inst` of
+`idx` against `rev (lift_context #|Ξ| 0 ind_indices)`, by `mvp_indices_inst` and `params_tele_lift` of G7a); in
+`copy_arg_src` a new branch: `mvp_inst_check_sound` in `Σ` at `[]`, `weakening_env` to `Σs`, weakening of the
+`ctx_inst` from `[]` to `params ,,, Γc` (`ctx_inst_weaken_ctx`, generalized over the environment; closed terms
+and a closed telescope are fixed by the lifts), then `mvp_type_iind_src`; `rn (rn a) = a` by
+`typing_fixed`-fixedness of the index arguments under the swap.
+
+Layer 3, semantics, closed mode: `GR.mvp_target_arg_g` gains the disjunct "`a = tInd (mkInd kt j) uabs
+(container_args npars 0 ++ idx)`, body `j` found, the parameter type is `tSort ind_sort`, no body, `idx` closed
+and checked"; `mvp_itarget_arg_small` (the fiber `g_ind (kt, j) (Bs ++ map interp idx)` is small at the body
+level: empty without constructors by `rm_noctors`, else `realized_completed_family_small` at `Bs ++ Is`, which
+needs `pars_fit` on the parameters only; this is the argument already used in `tau_img_small`);
+`mvp_target_args_tsat`, `mvp_copy_pars_fit` and the key-argument case analysis of
+`ModelNestedSourceTransfer.v` (`eA`: the argument reads only the parameters, by `interp_closed` at `wfm`
+obtained from the check through `realized_sound_in`) each get the new branch.
+
+Layer 4, semantics, capture mode: `tau_direct_arg` is stated at `container_args npars m ++ idx` with
+`forallb (tau_free tg 0) idx` (from the check, as `tau_free_of_check`); `tau_direct_small E q j body idx` uses
+`tau_rec_interp q E j idx` and `tau_img_small .. Bs (map interp idx)` instead of their `[]` instances;
+`tau_arg_mem`, `tau_args_of_capb` and the other case analyses on `tau_arg_g` follow.
+
+Tests (`ModelNestedEnvTests.v`): `kb0` accepted by `mvp_nested_okb`, `mvp_nested_cap_okb` and `mvp_env_okb`
+(no existing test flips: no existing test block has a direct key argument at indices). New rejected tests:
+`kb1` (index argument is an earlier field, G7b-2), an index argument outside the `mvp_infer` fragment
+(`list (T ((fun x => x) 0))`), an ill-typed index argument, and a lambda key over an indexed body
+(`fun _ : nat => T 0`).
+
+#### G7b-1 DONE (2026-11-10, commit afd26b3e0)
+
+Implemented as designed above; `kb0`/`kb1` of the probe are the test blocks `kidx_closed_block` /
+`kidx_cap_block`. All four layers and the tests are one commit: the new disjunct of `mvp_arg_okb` /
+`mvp_arg_capb` breaks the case analyses of every layer at once.
+
+| Layer | File | What |
+|---|---|---|
+| 1 checks | `NestedMvpTarget.v` (Section CopyChecks) | `mvp_idx_arg_okb t := closedu 0 t && mvp_univ_free t && closedn 0 t`; `mvp_idirect_arg_mb m ui a p` (for `a = tInd ind u pars`: block name, `u == mvp_instance md`, body `b` found, `pars == mvp_params_at np m ++ skipn np pars`, parameter type `== tSort ind_sort`, `closedn_ctx 0 ind_indices`, `forallb mvp_idx_arg_okb idx`, `mvp_inst_check (lookup_global D) mvp_mono_inst [] idx (rev ind_indices)`); inversion `mvp_idirect_arg_mb_inv`; `mvp_arg_okb := (direct \|\| closed \|\| lam) \|\| mvp_idirect_arg_mb 0`, `mvp_arg_capb caps := (direct \|\| closed \|\| lam \|\| cap) \|\| mvp_idirect_arg_mb #\|caps\|`; the pre-G7b definitions are kept as `mvp_arg_old_okb` / `mvp_arg_old_capb` with `mvp_arg_okb_of_old` / `mvp_arg_capb_of_old`; the Prop `mvp_arg_ok` has a fourth disjunct |
+| 2 typing | `NestedMvpCtorTyping.v` | `mvp_type_iind_src Ξ j b idx` (source analogue of `mvp_type_iind`); `ctx_inst_weaken_typing` (plain-typing weakening of a `ctx_inst` over an assumption telescope, in any environment; a new lemma rather than a generalization of `ctx_inst_weaken_ctx`); `rev_lift_context_mapi`; `wf_local_decl_universes` moved before Section Copy; new first branch of `copy_arg_src` |
+| 3 closed mode | `NestedMvpILead.v`, `ModelNestedMvpParsFit.v`, `ModelGenericBlockRealization.v`, `ModelNestedSourceTransfer.v` | `mvp_inst_check_forall` (every term of a checked instance is checked against some type); `mvp_idirect_arg_compiled`; `GR.mvp_itarget_arg` (fourth disjunct of `mvp_target_arg_g`) and `GR.mvp_itarget_arg_small` (the fiber at `Bs ++ map interp idx` is small by `block_family_small_selected`, which needs `pars_fit` only, built by `pars_fit_intro`; no typing of the index values is used); new branches in `mvp_target_args_tsat`, `mvp_copy_pars_fit` and the `eA` case analysis of the source transfer (`interp_closed` at `wfm xpredT 0`, from the check through `mvp_check_sound` and `realized_sound_in`) |
+| 4 capture mode | `ModelNestedTauSource.v` | `tau_idirect_arg` as a separate FIFTH disjunct of `tau_arg_g` (`tau_direct_arg` is unchanged); `tau_idirect_small E q j body idx` by `tau_rec_interp q E j idx` and `tau_img_small .. Bs (map interp idx)`; no `tau_free` condition on the index arguments turned out to be needed; new cases in `tau_arg_mem` and `tau_args_of_capb` |
+
+Compiler: no change. `tau_block_okb`, `mvp_copies_validb`, `mvp_deps_okb`, `mvp_occurrences_okb`,
+`mvp_indices_okb`, `mvp_counts_okb`: no change (already true on `kidx_closed_block`).
+
+Restrictions of this first stage (decidable, all on blocks rejected before G7b-1): the index arguments of a
+direct key argument are closed, universe-free and in the `mvp_infer` fragment (so no block parameter and no
+field); the index telescope of the named body is closed (`closedn_ctx 0 ind_indices`); the container parameter
+type is exactly `tSort ind_sort`; lambda key arguments still name index-free bodies only (`mvp_lam_arg_okb` /
+`mvp_lam_arg_mb` unchanged).
+
+Tests (`ModelNestedEnvTests.v`; no existing verdict changes, no flip):
+
+| Block | Shape | Verdicts |
+|---|---|---|
+| `kidx_closed_block` | `node (l : list (T 0)) : T 1` | accepted: `kidx_closed_copy_ok`, `kidx_closed_copy_cap_ok`, `kidx_closed_nested_ok`, `kidx_closed_nested_cap_ok`, `kidx_closed_env_ok` |
+| `kidx_mixed_block` | `node (n : nat) (l : list (T 1)) (t : T n) : T (S n)` (G7a + G7b-1) | accepted: `kidx_mixed_nested_ok`, `kidx_mixed_nested_cap_ok`, `kidx_mixed_env_ok` |
+| `kidx_cap_block` | `node (n : nat) (l : list (T n)) : T (S n)` (the G7b-2 target) | rejected: `kidx_cap_copy_rejected`, `kidx_cap_copy_cap_rejected`, `kidx_cap_rejected`, `kidx_cap_rejected_cap` |
+| `kidx_app_block` | `node (l : list (T ((fun x => x) 0))) : T 1` | rejected (same four test names with `app`) |
+| `kidx_illtyped_block` | `node (l : list (T nat)) : T 1` | rejected (same four, `illtyped`) |
+| `kidx_lam_block` | `node (b : pfbox (fun _ : nat => T 0)) : T 1` in `pfbox_env` | rejected (same four, `lam`) |
+
+Probe10 after G7b-1: identical to the output before G7a (no field of the typing block unlocked, as planned in
+the ordering table). `Print Assumptions checked_sprop_consistency`: identical (27 IZFU `Z.*` parameters and the
+primitive Int63/Float/String axioms).
+
+#### G7b-2 design notes (2026-11-10; from reading the code, NOT yet validated by a build; nothing implemented)
+
+Target: `kidx_cap_block` = `node (n : nat) (l : list (T n)) : T (S n)`, capture mode only (captures do not
+exist in the closed mode: `mvp_copy_okb` runs the argument checks at `m = 0`). Expected copy:
+`list_T (n : nat) := nil | cons (x : T n) (xs : list_T n)`, key `(list, [], [tInd target 0 [] [tRel 0]])` with
+`tRel 0` the capture binder.
+
+Layer 0, compiler (`NestedMvpCompile.v`). Only the capture COLLECTION changes. `mvp_abstract cs q` already
+rewrites an arbitrary term, `mvp_copy_field_m` already substitutes the key at depth `q` under `m` captures, and
+`mvp_original_field` already passes `map tRel (rev captures)`. Today
+`mvp_occ_captures q t = mvp_dedup_nat (flat_map (bare tRel i with i < q) keyargs)`. Two candidate definitions
+(both change the compiled target only for blocks rejected today, see the invariance lemma below):
+
+- (a) the sketch: additionally collect the bare variables among the arguments of a `tInd`-headed key argument
+  (`mvp_arg_caps q a := match a with tRel i => [i] | tInd _ _ pars => flat_map (mvp_rel_var q) pars | _ => []`).
+  Membership lemma: `In i caps -> i < q /\ (In (tRel i) keyargs \/ exists ind u pars, In (tInd ind u pars)
+  keyargs /\ In (tRel i) pars)`. G7c (lambda keys whose bodies mention captures) then needs a second change of
+  the same function and of every lemma about it.
+- (c') general: `old captures ++ filter (fun i => not captured yet && negb (forallb (noccur_between i 1)
+  keyargs)) (seq 0 q)`, i.e. every earlier field that occurs free in some key argument. Membership lemma:
+  `In i caps <-> i < q /\ exists a, In a keyargs /\ noccur_between i 1 a = false`, which is exactly the
+  premise `hno` of `interp_abstract` (`ModelNestedTauSource.v`) and needs no further compiler change for G7c or
+  for compound index arguments. The old captures stay first and in first-use order, so the capture telescope
+  of every block accepted today is unchanged.
+
+  Recommendation: (c'). This is a choice between designs with different reach (stop rule (b)); it only affects
+  blocks rejected today, so either can be taken, but it has not been confirmed by the user.
+
+Invariance lemma to prove first (hard rule: nothing accepted today may change): if every key argument is
+`noccur_between 0 q` or a bare `tRel i` (the pre-G7b-2 clause of `mvp_occ_depsb`, kept as the old check), the
+new capture list equals the old one; hence `mvp_compile` is unchanged on every block accepted today.
+`NestedMvpCompileTests.v` must stay green without edits.
+
+Lemmas of `NestedMvpCompile.v` to restate: `mvp_occ_captures_rel`, `_mem`, `_complete`, `_in`, `_nil`,
+`mvp_occurrence_rel_free` (its premise `forall j, ~ In (tRel j) k.2` must become "no key argument mentions a
+field"), `mvp_occurrence_capfree` (unchanged statement).
+
+Layer 1, checks (`NestedMvpTarget.v`), each `old || new`:
+- `mvp_occ_depsb` / `mvp_key_dep_okb`, key-argument clause: old `noccur_between 0 q a || mvp_cap_depb nf q a`,
+  new disjunct `forallb (fun i => noccur_between i 1 a) nf` (the key argument mentions no earlier NON-FIXED
+  field; the old clause implies it). Consumers: `mvp_depsb_occurrence_capfree`, `mvp_depsb_capture` (a captured
+  field is an earlier fixed field; same conclusion from the new membership lemma),
+  `mvp_original_fields_rec_args` (uses `mvp_occ_captures_mem`), the lemmas near L1091, L2468, L2530-2565.
+- `mvp_arg_capb caps`: new last disjunct `mvp_cdirect_arg_mb caps ui a p`: as `mvp_idirect_arg_mb #|caps|` but
+  the index arguments are checked in the capture context:
+  `mvp_inst_check (lookup_global D) mvp_mono_inst (md.(ind_params) ,,, nested_binders_context caps) idx
+  (rev (lift_context #|caps| 0 b.(ind_indices)))`, with `mvp_univ_free`/`closedu 0` on `idx` and no closedness
+  requirement on the terms or on the index telescope (so block parameters become allowed in index arguments
+  too). `mvp_copies_validb`, `mvp_caps_okb`: no change expected (they failed on the garbage key only); to be
+  confirmed by evaluation once layer 0 compiles.
+Layer 2, typing (`NestedMvpCtorTyping.v`, Section Copy): new branch of `copy_arg_src`:
+`mvp_inst_check_sound` in `Σ` at `params ,,, Γc` (`wf_local` from `mvp_params_wf` and the capture-telescope
+lemma at L1281, which holds over any context), `weakening_env` to `Σs`, then `mvp_type_iind_src Γc j b idx`
+directly (its telescope is `rev (lift_context #|Γc| 0 ind_indices)` by `params_tele_lift`); `rn idx = idx`
+because the terms are typed in `Σ`, where neither block name is declared. `orig_occ_typed` and the `hcap`
+premise built at L2662 only use `mvp_depsb_capture`.
+Layer 3, closed mode: none.
+Layer 4, capture mode (`ModelNestedTauSource.v`): `tau_args_of_capb` maps the new disjunct to the existing
+`tau_idirect_arg` (which has no condition on `idx`, so `tau_arg_mem` is unchanged); the source reading
+(the lemma around L484-620, which unfolds `mvp_occ_captures` and derives `hno` from `mvp_occ_captures_complete`
+and `mvp_key_dep_okb`) must be redone against the new membership lemma; `tau_block_okb` (false on
+`kidx_cap_block` today) is expected to become true once the key is no longer garbage, to be confirmed.
+Tests: `kidx_cap_copy_cap_rejected` and `kidx_cap_rejected_cap` flip to accepted (rename);
+`kidx_cap_copy_rejected` and `kidx_cap_rejected` (closed mode) stay rejected; new rejected tests: an index
+argument that is a non-fixed earlier field (`node (t : T 0) (l : list (T' t))`-like), an index argument
+outside the `mvp_infer` fragment mentioning a field (`list (T (S n))`, B4').
+
+RESUME HERE (G7b-1 DONE, 2026-11-10). Branch `setmodel-m5`, base `origin/fully-annotated-syntax` 74c0c6d30
+(0 behind at the start of G7a). Commits since the design pass a0b6204f9: 2f74c06e4 (G7a), 33bfacc24 (G7a
+docs), 688840e13 (G7b design), afd26b3e0 (G7b-1), then the docs commit carrying this paragraph.
+
+Decisions recorded (they answer the three questions of the previous RESUME HERE below):
+
+1. Order: (A) G7a (B8) -> G7b (B9) -> G7c (B1 + B10) -> G7d -> G7e -> G7f.
+2. B7: nonuniform container parameters stay forbidden for now; the user's decision on the "data parameters only"
+   variant is pending. Do not work on B7/B12.
+3. P0: the faithfully annotated `typing_block` is pending; it is not needed before G7d.
+
+Next action: G7b-2 (captured index arguments, target `kidx_cap_block` =
+`node (n : nat) (l : list (T n)) : T (S n)`). Read "G7b-2 design notes" above. Step 1: get the choice of the
+capture-collection definition confirmed ((a) bare index arguments of `tInd`-headed key arguments, or (c') every
+earlier field occurring free in a key argument, recommended), or take (c') under the stop-rule exemption (it
+only affects blocks rejected today). Step 2: layer 0 in `NestedMvpCompile.v` with the invariance lemma, then
+evaluate `mvp_copies_validb`, `mvp_caps_okb` and (inside `ModelNestedEnvTests.v`) `TauCorr.tau_block_okb` on
+`kidx_cap_block` before going on; turn the notes into a validated design in this file and commit it. Step 3:
+layers 1, 2, 4 as in the notes (the compiler change breaks the capture lemmas of every layer at once, so they
+probably land in one commit). G7b-2 starts with a COMPILER change, unlike G7a and G7b-1: the compiled target of
+every block accepted today must stay unchanged.
+
+Full chain on the G7a commit 2f74c06e4: `make -k -j16` in `utils`, `common`, `pcuic`, `template`, `export`,
+`safechecker`, `setmodel`, `pipeline`, all status 0 (nothing left to rebuild after the subset chain: all 342
+setmodel `.vo` files were up to date); `tools/test-universe-state.py` and `tools/test-nested-universe-sharing.py`
+pass; `tools/test-nested-positivity.py` passes its 52 checks and fails only at the known last one
+(`NestedPositivitySmoke.ml` expects 15 typing constructors, finds 18; not ours). `Print Assumptions
+checked_sprop_consistency`: 27 IZFU `Z.*` parameters and the primitive Int63/Float/String axioms only, identical
+to the output before G7a.
+
+Full chain on the G7b-1 commit afd26b3e0: `make -k -j16` status 0 in all eight directories (nothing left to
+rebuild after the subset chain); `tools/test-universe-state.py` and `tools/test-nested-universe-sharing.py` pass;
+`tools/test-nested-positivity.py` passes its 52 checks and fails only at the known last one (15 vs 18 typing
+constructors). `Print Assumptions checked_sprop_consistency` identical to the output before G7a.
+
+Build notes: `scratchpad/fastchain2.sh ROOTS` (subset chain, about 3 minutes after a change to
+`NestedMvpTarget.v`), `scratchpad/rcchain.sh File ..` (single files; its `OCAMLPATH` is fixed), and
+`g7/runprobe.sh FILE OUT` (shows `Eval` output; the gates live in the functor `ModelNestedEnv`, so verdict probes
+must be written inside `ModelNestedEnvTests.v` or a functor over `IZFU`).
+
+Previous RESUME HERE (G7 design pass done, STOPPED FOR A DECISION, 2026-11-10). Branch `setmodel-m5`, base
 `origin/fully-annotated-syntax` 74c0c6d30 (0 behind). No `.v` file changed since the G6b commits.
 
 Full chain on this base (first run since the rebase): `make -k -j16` in `utils`, `common`, `pcuic`, `template`,

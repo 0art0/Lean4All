@@ -305,9 +305,10 @@ output of `mvp_compile` satisfies the certificate
 typing of the block (`nested_tau_cons_checked`; in particular the index types
 of the source do not mention the block, `mvp_indices_nooc_typed`).
 
-Status toward the native PCUIC `typing` block (design pass of 2026-11-10, no
-code change; details, per-field table and the design of the next milestone
-are in the "G7 design pass" entry of `NESTED_MODEL_HANDOFF.md`). The block has
+Status toward the native PCUIC `typing` block (design pass of 2026-11-10;
+details, per-field table and the design of each milestone are in the "G7
+design pass" entry of `NESTED_MODEL_HANDOFF.md`; milestone G7a is done, see
+below). The block has
 2 parameters, 4 indices and 18 constructors; 15 constructors have a refused
 field, 24 refused fields in 10 classes. Every refused field names the block
 *at indices* inside a key (`typing cf gc Σ Γ0 t T` under a lambda), in a
@@ -316,9 +317,9 @@ one of them needs the open second phase of indexed sources: (B8) an indexed
 source body with a genuine occurrence, with later fields and result indices
 that mention the leading fields, and (B9) key arguments naming the block at
 indices. Lambda keys with captures under binders (B1) unlock no field alone
-and cannot be exercised on a typing-like shape before B9. The proposed order
+and cannot be exercised on a typing-like shape before B9. The chosen order
 is G7a (B8; target `node (n : nat) (u : list U) (t : T n) : T (S n)`, refused
-today by `mvp_late_okb`, `mvp_deps_okb` and `mvp_indexed_okb`), G7b (B9,
+until then by `mvp_late_okb`, `mvp_deps_okb` and `mvp_indexed_okb`), G7b (B9,
 `list (T n)`), G7c (multi-binder lambda keys with the block at indices,
 β-fields applied to container fields or parameters), G7d (richer index
 telescopes and `tApp` in `mvp_infer`: first 3 fields, `ctx_inst`), G7e (βδι
@@ -329,8 +330,38 @@ nonuniform container parameters, which stay forbidden: under that rule
 `type_Case` and `type_Conv` are not reachable (ceiling 22 of 24 fields, 16 of
 18 constructors). The quoted `typing_block` carries placeholder annotations on
 applications, so a faithfully annotated block is also needed before the typing
-layer can run on it. The work is stopped here for a decision on the order and
-on the nonuniform-parameter rule.
+layer can run on it (not before G7d).
+
+G7a is done (2026-11-10): an indexed source body may contain a genuine nested
+occurrence, and the fields after it and the result indices may mention the
+leading fields (those before the first occurrence). The mixed block above
+(`idx_mixed_block`, formerly the rejected `idx_bad_block`) is accepted by the
+closed gate, the capture gate and `mvp_env_okb`. Only three checks changed,
+each as `old || new` with a lemma that the old check implies the new one
+(`mvp_late_okb_of_old`, `mvp_indexed_okb_of_old`, `mvp_deps_okb_of_old`); the
+compiler and the semantic layer are unchanged, the typing layer changed in
+`NestedMvpCtorTyping.v` only. First-version restrictions: the later fields and
+result indices see the leading fields only (not fields declared after the
+first occurrence), and must be in the `mvp_infer` fragment (no application);
+both are pinned by rejected tests (`idx_late_dep_*`, `idx_late_app_*`,
+`idx_res_late_*`, `idx_res_app_*`). No field of the `typing` block is unlocked
+yet (each also needs B9). Next is G7b.
+
+G7b-1, the first stage of G7b (B9), is done (2026-11-10): a key argument of a
+container occurrence may name the block at an indexed body, at the bare
+parameters followed by closed index arguments
+(`node (l : list (T 0)) : T 1`, `kidx_closed_block`), in the closed mode and
+in the capture mode, also together with the G7a shape (`kidx_mixed_block`).
+No compiler change: the checks `mvp_arg_okb` and `mvp_arg_capb` gain the
+disjunct `mvp_idirect_arg_mb` (the old checks imply the new ones:
+`mvp_arg_okb_of_old`, `mvp_arg_capb_of_old`), and the typing layer and both
+semantic modes gain the matching case. First-version restrictions, pinned by
+rejected tests (`kidx_cap_*`, `kidx_app_*`, `kidx_illtyped_*`, `kidx_lam_*`):
+the index arguments are closed, universe-free and in the `mvp_infer` fragment,
+the index telescope of the named body is closed, and lambda key arguments
+still name index-free bodies only. Next is G7b-2: index arguments that are
+earlier fields (`node (n : nat) (l : list (T n)) : T (S n)`), which needs the
+compiler to capture them.
 
 `ModelRealizedEnvironment.v` proves typing/conversion soundness and conditional
 consistency for an explicit semantic environment satisfying the full model

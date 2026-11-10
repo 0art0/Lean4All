@@ -53,6 +53,15 @@ Proof.
   move/andP=> [_ h]. rewrite (IH _ h) /subst_telescope mapi_length //.
 Qed.
 
+(** Every term of a checked instance is checked against some type. *)
+Lemma mvp_inst_check_forall (P : term -> Prop) Γ ts Δ :
+  (forall t T, mvp_check lk oki Γ t T -> P t) -> mvp_inst_check Γ ts Δ -> Forall P ts.
+Proof.
+  intros hP. induction ts as [|t ts IH] in Δ |- *; destruct Δ as [|d Δ]; cbn; try easy.
+  destruct decl_body; [discriminate|]. destruct mvp_infer as [[]|]; try discriminate.
+  move/andP=> [h1 h2]. constructor; [exact (hP _ _ h1)|exact (IH _ h2)].
+Qed.
+
 Context {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext)
   (hlk : forall k, lk k = lookup_env Σ.1 k)
   (hoki : forall ud u, oki ud u -> consistent_instance_ext Σ ud u).
