@@ -527,6 +527,10 @@ Proof using wfΣ gc gcc positivity_stable.
     eapply type_UpA; [exact (ihg _ h w)|exact (ihT _ h w)|exact hc|exact hrel|exact hws|exact hle|exact (ihU _ h w)].
 
   (* ---------------------------------------------------------------- *)
+  (* T18. type_Nat: its declaration is independent of the local context. *)
+  - intros Γ key value md view wfΓ found Γ' h w.
+    eapply type_Nat with (view := view);[exact w|exact found].
+
   (* C1. conv_Trans *)
   - intros Γ  t u v A hclΓ c1 ic1 c2 ic2 Γ' h w.
     eapply conv_Trans.

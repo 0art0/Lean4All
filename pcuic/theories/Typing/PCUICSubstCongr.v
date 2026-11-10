@@ -981,7 +981,12 @@ Proof using All.
     cbn [inst] in dL, dR', ihT', ihg' |- *.
     eapply conv_UpA; [exact dL|exact dR'|exact ihT'|apply eq_sort_refl|exact ihg'].
 
-  (* the 29 conversion cases: the motive is [unit] *)
+  (* T18. type_Nat: both substitutions produce the same closed literal. *)
+  - intros Γ key value md view wfΓ found Γ' Δ Δ' σ σ' h.
+    cbn. eapply conv_Refl.
+    eapply type_Nat with (view := view);[exact (cs_wf h)|exact found].
+
+  (* the conversion cases: the motive is [unit] *)
   - intros; exact tt.
   - intros; exact tt.
   - intros; exact tt.

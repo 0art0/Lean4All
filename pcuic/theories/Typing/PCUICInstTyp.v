@@ -1013,6 +1013,10 @@ Proof.
       |exact (inst_arity_relevant σ (tProd na sA sB A B) hrel)|exact hws|exact hle|exact ihU'].
 
   (* ---------------------------------------------------------------- *)
+  (* T18. type_Nat: term substitution leaves its closed payload unchanged. *)
+  - intros Γ key value md view wfΓ found Δ σ hΔ hσ.
+    cbn. eapply type_Nat with (view := view);[exact hΔ|exact found].
+
   (* C1. conv_Trans *)
   - intros Γ  t u v A hclΓ c1 ic1 c2 ic2 Δ σ hΔ hσ hΓ.
     eapply conv_Trans.

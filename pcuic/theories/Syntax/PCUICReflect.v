@@ -31,6 +31,7 @@ Local Ltac term_dec_tac term_dec :=
          | x : Instance.t, y : Instance.t |- _ =>
            fcase (eq_dec x y)
          | x : list aname, y : list aname |- _ => fcase (eq_dec x y)
+         | v : NatLit.natlit, w : NatLit.natlit |- _ => fcase (eq_dec v w)
          | n : nat, m : nat |- _ => fcase (Nat.eq_dec n m)
          | i : ident, i' : ident |- _ => fcase (eq_dec i i')
          | i : kername, i' : kername |- _ => fcase (eq_dec i i')
@@ -139,6 +140,7 @@ Fixpoint eqb_term (u v : term) : bool :=
       eqb x.(dsort) y.(dsort)) mfix mfix'
 
   | tPrim p, tPrim p' => @eqb_prim_val _ eqb eqb_term p p'
+  | tNat ind value,tNat ind' value' => eqb ind ind' &&& eqb value value'
   | _, _ => false
   end.
 
@@ -254,6 +256,9 @@ Proof.
       destruct (r dtype0); t'; destruct (r0 dbody0); t';
       destruct (eqb_spec rarg rarg0); t'; destruct (eqb_spec dname dname0); t';
       destruct (eqb_spec dsort dsort0); t').
+  (* Literal fields are independent of all recursive term hypotheses. *)
+  3: (match goal with |- reflectProp (tNat ?i ?v = tNat ?j ?w) _ =>
+        destruct (eqb_spec i j); t'; destruct (eqb_spec v w); t' end).
   (* [tUp], the last case of the induction principle. *)
   2: (match goal with |- reflectProp (tUp ?a ?b ?A = tUp ?c ?d ?B) _ =>
         destruct (eqb_spec a c); t'; destruct (eqb_spec b d); t'; destruct (IHx B); t' end).

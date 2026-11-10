@@ -24,6 +24,15 @@ Local Arguments literal_field_body {key c} _.
 Local Arguments literal_field_indices {key c} _.
 Local Arguments literal_field_self {key c} _.
 
+Local Arguments literal_rule_body {key md} _.
+Local Arguments literal_rule_zero {key md} _.
+Local Arguments literal_rule_next {key md} _.
+Local Arguments literal_rule_header {key md} _.
+Local Arguments literal_rule_constructors {key md} _.
+Local Arguments literal_rule_zero_empty {key md} _.
+Local Arguments literal_rule_next_view {key md} _.
+Local Arguments literal_rule_body_lookup {key md} _.
+
 Lemma literal_self_instance key A (view : literal_self_view key A) u :
  literal_self_view key (subst_instance u A).
 Proof. induction view;cbn;constructor;assumption. Qed.
@@ -43,6 +52,31 @@ Proof.
  split;[reflexivity|]. split;[now rw names|].
  intros v hv c hc. apply In_subst_instance_cstrs in hc as [c' [_ old]].
  exfalso;exact (empty _ old).
+Qed.
+
+Lemma literal_rule_declared_body key md (view : literal_nat_rule_view key md) :
+ lookup_env Σ.1 key = Some (InductiveDecl md) ->
+ declared_inductive Σ (mkInd key 0) md view.(literal_rule_body).
+Proof.
+ intros found. split.
+ - apply declared_minductive_from_gen. exact found.
+ - cbn [inductive_ind]. exact view.(literal_rule_body_lookup).
+Qed.
+
+Lemma literal_rule_declared_zero key md (view : literal_nat_rule_view key md) :
+ lookup_env Σ.1 key = Some (InductiveDecl md) ->
+ declared_constructor Σ (mkInd key 0,0) md view.(literal_rule_body) view.(literal_rule_zero).
+Proof.
+ intros found. split;[exact (literal_rule_declared_body _ _ view found)|].
+ cbn [snd]. rw view.(literal_rule_constructors). reflexivity.
+Qed.
+
+Lemma literal_rule_declared_next key md (view : literal_nat_rule_view key md) :
+ lookup_env Σ.1 key = Some (InductiveDecl md) ->
+ declared_constructor Σ (mkInd key 0,1) md view.(literal_rule_body) view.(literal_rule_next).
+Proof.
+ intros found. split;[exact (literal_rule_declared_body _ _ view found)|].
+ cbn [snd]. rw view.(literal_rule_constructors). reflexivity.
 Qed.
 
 Lemma literal_declared_body kind key md (view : literal_block_view kind key md) :
@@ -90,48 +124,48 @@ Proof.
  exact (literal_self_argument Γ key _ (literal_self_instance key A self []) _ t sorted typed).
 Qed.
 
-Lemma literal_nat_type_typing Γ key md (view : literal_block_view LiteralNat key md) :
+Lemma literal_rule_type_typing Γ key md (view : literal_nat_rule_view key md) :
  wf_local Σ Γ -> lookup_env Σ.1 key = Some (InductiveDecl md) ->
  typing Σ Γ (literal_nat_type key) (tSort Sort.type1).
 Proof.
- intros local found. pose proof view.(literal_header) as header.
+ intros local found. pose proof view.(literal_rule_header) as header.
  destruct header as [_ [_ [params [free [_ [indices [sort rest]]]]]]].
- pose proof (literal_declared_body _ _ _ view found) as declared.
+ pose proof (literal_rule_declared_body _ _ view found) as declared.
  change (typing Σ Γ (tInd (mkInd key 0) [] []) (tSort Sort.type1)).
- replace Sort.type1 with (subst_instance [] view.(literal_body).(ind_sort)) by (rw sort;apply closedu_subst_instance_univ;reflexivity).
+ replace Sort.type1 with (subst_instance [] view.(literal_rule_body).(ind_sort)) by (rw sort;apply closedu_subst_instance_univ;reflexivity).
  eapply type_Ind;[exact local|exact declared|now apply literal_empty_instance|].
  unfold ind_telescope. rw params indices. constructor.
 Qed.
 
-Lemma literal_nat_zero_typing Γ key md (view : literal_block_view LiteralNat key md) :
+Lemma literal_rule_zero_typing Γ key md (view : literal_nat_rule_view key md) :
  wf_local Σ Γ -> lookup_env Σ.1 key = Some (InductiveDecl md) ->
  typing Σ Γ (literal_nat_zero key) (literal_nat_type key).
 Proof.
- intros local found. pose proof view.(literal_header) as header.
+ intros local found. pose proof view.(literal_rule_header) as header.
  destruct header as [_ [_ [params [free rest]]]].
- destruct view.(literal_zero_empty) as [args indices].
- pose proof (literal_declared_zero _ _ _ view found) as declared.
+ destruct view.(literal_rule_zero_empty) as [args indices].
+ pose proof (literal_rule_declared_zero _ _ view found) as declared.
  change (typing Σ Γ (tConstruct (mkInd key 0) 0 [] []) (literal_nat_type key)).
  replace (literal_nat_type key) with
-   (cstr_node_type (mkInd key 0) md view.(literal_zero) [] []) by
+   (cstr_node_type (mkInd key 0) md view.(literal_rule_zero) [] []) by
    (unfold cstr_node_type,cstr_node_indices,literal_nat_type;rw params indices;reflexivity).
  eapply type_Construct;[exact local|exact declared|now apply literal_empty_instance|].
  unfold cstr_telescope. rw params args. constructor.
 Qed.
 
-Lemma literal_nat_next_typing Γ key md (view : literal_block_view LiteralNat key md) t :
+Lemma literal_rule_next_typing Γ key md (view : literal_nat_rule_view key md) t :
  wf_local Σ Γ -> lookup_env Σ.1 key = Some (InductiveDecl md) ->
  typing Σ Γ t (literal_nat_type key) ->
  typing Σ Γ (literal_nat_next key t) (literal_nat_type key).
 Proof.
- intros local found typed. pose proof view.(literal_header) as header.
+ intros local found typed. pose proof view.(literal_rule_header) as header.
  destruct header as [_ [_ [params [free rest]]]].
- pose proof (literal_declared_next _ _ _ view found) as declared.
- pose proof view.(literal_next_view) as field.
- change (literal_constructor_view key view.(literal_next)) in field.
+ pose proof (literal_rule_declared_next _ _ view found) as declared.
+ pose proof view.(literal_rule_next_view) as field.
+ change (literal_constructor_view key view.(literal_rule_next)) in field.
  change (typing Σ Γ (tConstruct (mkInd key 0) 1 [] [t]) (literal_nat_type key)).
  replace (literal_nat_type key) with
-   (cstr_node_type (mkInd key 0) md view.(literal_next) [] [t]) by
+   (cstr_node_type (mkInd key 0) md view.(literal_rule_next) [] [t]) by
    (unfold cstr_node_type,cstr_node_indices,literal_nat_type;
     rw params field.(literal_field_indices);reflexivity).
  eapply type_Construct;[exact local|exact declared|now apply literal_empty_instance|].
@@ -139,19 +173,52 @@ Proof.
    (literal_empty_instance _ free) typed).
 Qed.
 
-Theorem literal_nat_expansion_typing Γ key md (view : literal_block_view LiteralNat key md) n :
+Theorem literal_rule_expansion_typing Γ key md (view : literal_nat_rule_view key md) n :
  wf_local Σ Γ -> lookup_env Σ.1 key = Some (InductiveDecl md) ->
  typing Σ Γ (literal_nat_expansion key n) (literal_nat_type key).
 Proof.
  intros local found. induction n;cbn [literal_nat_expansion].
- - exact (literal_nat_zero_typing _ _ _ view local found).
- - exact (literal_nat_next_typing _ _ _ view _ local found IHn).
+ - exact (literal_rule_zero_typing _ _ _ view local found).
+ - exact (literal_rule_next_typing _ _ _ view _ local found IHn).
 Qed.
+
+Theorem literal_rule_denotation_typing Γ key md (view : literal_nat_rule_view key md) value :
+ wf_local Σ Γ -> lookup_env Σ.1 key = Some (InductiveDecl md) ->
+ typing Σ Γ (literal_denotation key value) (literal_nat_type key).
+Proof. apply literal_rule_expansion_typing;exact view. Qed.
+
+
+(** Compatibility with the stricter completed registration format. *)
+Lemma literal_nat_type_typing Γ key md (view : literal_block_view LiteralNat key md) :
+ wf_local Σ Γ -> lookup_env Σ.1 key = Some (InductiveDecl md) ->
+ typing Σ Γ (literal_nat_type key) (tSort Sort.type1).
+Proof. intros; eapply literal_rule_type_typing with
+ (view := literal_nat_rule_view_of_block _ _ view); eauto. Qed.
+
+Lemma literal_nat_zero_typing Γ key md (view : literal_block_view LiteralNat key md) :
+ wf_local Σ Γ -> lookup_env Σ.1 key = Some (InductiveDecl md) ->
+ typing Σ Γ (literal_nat_zero key) (literal_nat_type key).
+Proof. intros; eapply literal_rule_zero_typing with
+ (view := literal_nat_rule_view_of_block _ _ view); eauto. Qed.
+
+Lemma literal_nat_next_typing Γ key md (view : literal_block_view LiteralNat key md) t :
+ wf_local Σ Γ -> lookup_env Σ.1 key = Some (InductiveDecl md) ->
+ typing Σ Γ t (literal_nat_type key) ->
+ typing Σ Γ (literal_nat_next key t) (literal_nat_type key).
+Proof. intros; eapply literal_rule_next_typing with
+ (view := literal_nat_rule_view_of_block _ _ view); eauto. Qed.
+
+Theorem literal_nat_expansion_typing Γ key md (view : literal_block_view LiteralNat key md) n :
+ wf_local Σ Γ -> lookup_env Σ.1 key = Some (InductiveDecl md) ->
+ typing Σ Γ (literal_nat_expansion key n) (literal_nat_type key).
+Proof. intros; eapply literal_rule_expansion_typing with
+ (view := literal_nat_rule_view_of_block _ _ view); eauto. Qed.
 
 Theorem literal_denotation_typing Γ key md (view : literal_block_view LiteralNat key md) value :
  wf_local Σ Γ -> lookup_env Σ.1 key = Some (InductiveDecl md) ->
  typing Σ Γ (literal_denotation key value) (literal_nat_type key).
-Proof. apply literal_nat_expansion_typing;exact view. Qed.
+Proof. intros; eapply literal_rule_denotation_typing with
+ (view := literal_nat_rule_view_of_block _ _ view); eauto. Qed.
 
 Theorem registered_literal_denotation_typing Γ requests key value :
  literal_registry_view Σ.1 requests -> requested requests LiteralNat = Some key ->

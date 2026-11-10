@@ -8,7 +8,7 @@ From MetaRocq.PCUIC Require PCUICCumulativitySpec.
 
     A renaming [f : kername -> kername] of global inductives acts on terms by
     [nested_map_names f]: it renames the inductive of [tInd], [tConstruct],
-    [tCase] and [tProj], and leaves block indices, constants, universes and
+    [tCase], [tProj] and [tNat], and leaves block indices, constants, universes and
     variables alone.  [rename_agree f Σ Σ'] says that [Σ'] declares at [f kn]
     the renaming of every block [Σ] declares at [kn], possibly followed by
     more bodies, every constant of [Σ] renamed, and at least the universes
@@ -26,6 +26,7 @@ Fixpoint nested_map_names (f : kername -> kername) (t : term) : term :=
  match t with
  | tRel n => tRel n | tVar n => tVar n
  | tEvar n args => tEvar n (map (nested_map_names f) args)
+ | tNat ind value => tNat (nested_map_inductive f ind) value
  | tSort s => tSort s
  | tProd na sa sb A B => tProd na sa sb (nested_map_names f A) (nested_map_names f B)
  | tLambda na sa sb A B t => tLambda na sa sb (nested_map_names f A) (nested_map_names f B) (nested_map_names f t)

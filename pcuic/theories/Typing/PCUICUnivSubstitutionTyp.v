@@ -680,6 +680,10 @@ Proof using All.
           | (eapply (wf_sort_subst_instance Σ); tea; exact wfΣ1) ].
 
   (* ---------------------------------------------------------------- *)
+  (* T18. type_Nat: only the local context is universe-instantiated. *)
+  - intros Γ key value md view wfΓ found u univs cu.
+    cbn. eapply type_Nat with (view := view);[exact (wfl_su wfΓ cu)|exact found].
+
   (* C1. conv_Trans *)
   - intros Γ  t v w A hclΓ c1 ic1 c2 ic2 u univs cu.
     eapply conv_Trans.

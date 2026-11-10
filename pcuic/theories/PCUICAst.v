@@ -2,6 +2,7 @@
 From Stdlib Require Import ssreflect ssrbool Morphisms.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Export Primitive Universes BasicAst Environment Reflect.
+From MetaRocq.Common Require NatLit.
 From MetaRocq.Common Require EnvironmentTyping.
 From MetaRocq.PCUIC Require Export PCUICPrimitive.
 From Equations Require Import Equations.
@@ -315,8 +316,9 @@ Abbreviation test_branches_k p test k brs :=
   (* [tUpA T s' f] is the arity lift (TO_REVIEW notes 87 and 88): for [f : T]
      with [T = Π Δ. tSort s] a syntactic arity with at least one binder and
      [leq_sort s s'], it has type [arity_up T s' = Π Δ. tSort s'].  Its empty
-     telescope instance is [tUp s s' f].  It binds nothing.  It is the last
-     constructor so that positional patterns on [term] keep their meaning. *).
+     telescope instance is [tUp s s' f].  It binds nothing.  Its position after the primitive constructor is kept so that
+     positional patterns on earlier constructors keep their meaning. *)
+| tNat (ind : inductive) (value : NatLit.natlit).
 
 Derive NoConfusion for term.
 
@@ -603,7 +605,7 @@ Fixpoint noccur_between k n (t : term) : bool :=
 Instance subst_instance_constr : UnivSubst term :=
   fix subst_instance_constr u c {struct c} : term :=
   match c with
-  | tRel _ | tVar _ => c
+  | tRel _ | tVar _ | tNat _ _ => c
   | tEvar ev args => tEvar ev (List.map (subst_instance_constr u) args)
   | tUp s s' A => tUp (subst_instance_sort u s) (subst_instance_sort u s') (subst_instance_constr u A)
   | tUpA T s' f => tUpA (subst_instance_constr u T) (subst_instance_sort u s') (subst_instance_constr u f)
@@ -735,6 +737,7 @@ Fixpoint closedu (k : nat) (t : term) : bool :=
 Fixpoint no_ind_occ (kn : kername) (t : term) : bool :=
   match t with
   | tRel _ | tVar _ | tSort _ | tConst _ _ => true
+  | tNat ind _ => negb (kn == ind.(inductive_mind))
   | tEvar ev args => forallb (no_ind_occ kn) args
   | tUp _ _ A => no_ind_occ kn A
   | tUpA _ _ f => no_ind_occ kn f (* the arity is an annotation, as at [tApp] *)
@@ -762,6 +765,7 @@ Fixpoint no_ind_occ (kn : kername) (t : term) : bool :=
 Fixpoint all_ind_occ (P : kername -> bool) (t : term) : bool :=
   match t with
   | tRel _ | tVar _ | tSort _ | tConst _ _ => true
+  | tNat ind _ => P ind.(inductive_mind)
   | tEvar ev args => forallb (all_ind_occ P) args
   | tProd _ _ _ A B => all_ind_occ P A && all_ind_occ P B
   | tLambda _ _ _ A _ t => all_ind_occ P A && all_ind_occ P t
@@ -789,7 +793,7 @@ Fixpoint all_ind_occ (P : kername -> bool) (t : term) : bool :=
 Fixpoint noccur_plain (k n : nat) (t : term) : bool :=
   match t with
   | tRel i => Nat.ltb i k || Nat.leb (k + n) i
-  | tVar _ | tSort _ | tConst _ _ => true
+  | tVar _ | tSort _ | tConst _ _ | tNat _ _ => true
   | tEvar ev args => forallb (noccur_plain k n) args
   | tProd _ _ _ A B => noccur_plain k n A && noccur_plain (S k) n B
   | tLambda _ _ _ A _ t => noccur_plain k n A && noccur_plain (S k) n t

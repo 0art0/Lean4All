@@ -4,7 +4,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICEquality
   PCUICTyping PCUICCumulativitySpec PCUICCumulSize PCUICGuardSpecification
-  PCUICReflect PCUICWeakeningEnv PCUICWeakeningEnvTyp PCUICUnfinishedInductives.
+  PCUICNatLiteralShape PCUICReflect PCUICWeakeningEnv PCUICWeakeningEnvTyp PCUICUnfinishedInductives.
 From Equations Require Import Equations.
 From Stdlib Require Import ssreflect ssrbool.
 
@@ -105,6 +105,21 @@ Lemma completes_projection Σ Σ' ref md id cd pd : completes Σ Σ' ->
   declared_projection Σ ref md id cd pd -> declared_projection Σ' ref md id cd pd.
 Proof.
   intros h [hc hp]. split; [eapply completes_constructor; eassumption|exact hp].
+Qed.
+
+(** A temporary arity cannot be the completed family of a literal. *)
+Lemma completes_literal_lookup Σ Σ' key md
+ (view : literal_nat_rule_view key md) :
+ completes Σ Σ' -> lookup_env Σ key = Some (InductiveDecl md) ->
+ lookup_env Σ' key = Some (InductiveDecl md).
+Proof.
+ intros [original name block present found nonempty unique] lookup.
+ unfold lookup_env,add_global_decl in lookup.
+ cbn [declarations lookup_global fst snd] in lookup.
+ destruct (eqb_spec key name) as [same|different].
+ - subst name. injection lookup as <-.
+   exfalso. exact (literal_rule_arities_rejected _ _ view).
+ - exact lookup.
 Qed.
 
 Lemma completes_constant Σ Σ' c d : completes Σ Σ' ->
@@ -483,6 +498,8 @@ Proof.
   - eapply type_Raise; eauto with cp.
   - eapply type_Lower; eauto with cp.
   - eapply type_UpA; eauto with cp.
+  - eapply type_Nat with (view := view);[eauto with cp|].
+    eapply completes_literal_lookup;[exact view|eassumption|exact H].
   (* --- the 30 convSpec0 constructors --------------------------------- *)
   - eapply conv_Trans; eauto with cp.
   - eapply conv_Sym; eauto with cp.

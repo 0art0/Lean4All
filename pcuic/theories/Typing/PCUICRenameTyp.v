@@ -1341,6 +1341,10 @@ Proof.
       |change (is_true (arity_relevant (rename f (tProd na sA sB A B)))); now rw rename_arity_relevant|exact hws|exact hle|exact ihU'].
 
   (* ---------------------------------------------------------------- *)
+  (* T18. type_Nat: local renaming leaves its named global family unchanged. *)
+  - intros Γ key value md view wfΓ found P Δ f hf.
+    cbn. eapply type_Nat with (view := view);[exact hf.1|exact found].
+
   (* C1. conv_Trans *)
   - intros Γ  t u v A hclΓ c1 ic1 c2 ic2 P Δ f hf hΓ.
     eapply conv_Trans.

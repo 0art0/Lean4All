@@ -5,9 +5,9 @@
 From Stdlib Require Import ssreflect ssrbool.
 From Stdlib Require Import Lia.
 From MetaRocq.Utils Require Import utils.
-From MetaRocq.Common Require Import config BasicAst.
+From MetaRocq.Common Require Import config BasicAst NatRegistration.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst PCUICOnFreeVars PCUICEquality
-     PCUICCases PCUICTyping PCUICCumulativitySpec.
+     PCUICCases PCUICTyping PCUICCumulativitySpec PCUICNatLiteralShape.
 
 Set Default Goal Selector "!".
 
@@ -292,6 +292,7 @@ Fixpoint typing_size' {cf : checker_flags} {gc : GuardChecker}
   (Σ : global_env_ext) (Γ : context) (t T : term) (d : Σ ;;; Γ |- t : T)
   {struct d} : size :=
   match d with
+  | type_Nat Σ Γ _ _ _ _ w _ => S (S (All_local_env_size (@typing_size' cf gc Σ) _ w))
   | type_Rel Σ Γ _ _ w _ => S (All_local_env_size (@typing_size' cf gc Σ) _ w)
   | type_Sort Σ Γ _ w _ => S (All_local_env_size (@typing_size' cf gc Σ) _ w)
   | type_Prod Σ Γ _ _ _ _ _ lt h =>
@@ -1270,7 +1271,7 @@ Section CombinedInd.
   Lemma typing_convSpec0_ind :
 
   (* ---------------------------------------------------------------- *)
-  (* ---  the 15 [typing] constructors  ------------------------------ *)
+  (* ---  the [typing] constructors  ------------------------------ *)
   (* ---------------------------------------------------------------- *)
 
     (* T1. type_Rel *)
@@ -1444,9 +1445,13 @@ Section CombinedInd.
         Σ ;;; Γ |- arity_up (tProd na sA sB A B) s' : tSort sU ->
         Ptyping Γ (arity_up (tProd na sA sB A B) s') (tSort sU) ->
         Ptyping Γ (tUpA (tProd na sA sB A B) s' f) (arity_up (tProd na sA sB A B) s')) ->
+    (* T18. type_Nat: the payload is an atomic binary value. *)
+    (forall Γ key value md (view : literal_nat_rule_view key md),
+        wflP Γ -> lookup_env Σ.1 key = Some (InductiveDecl md) ->
+        Ptyping Γ (tNat (mkInd key 0) value) (tInd (mkInd key 0) [] [])) ->
 
   (* ---------------------------------------------------------------- *)
-  (* ---  the 29 [convSpec0] constructors  -------------------------- *)
+  (* ---  the [convSpec0] constructors  -------------------------- *)
   (* ---------------------------------------------------------------- *)
 
     (* C1. conv_Trans *)
@@ -2021,7 +2026,7 @@ Section CombinedInd.
     × (forall Γ  t u A, conv_relationT Γ  t u A -> Pconversion Γ  t u A).
   Proof.
     intros XRel XSort XProd XLam XLet XApp XConst XInd XConstruct XCase XProj
-           XFix XCoFix XPrim XConv XUp XRaise XLower XUpA.
+           XFix XCoFix XPrim XConv XUp XRaise XLower XUpA XNat.
     intros C1 C2 C3 C4 C5 C6 C7 C8 C9 C10 C11 C12 C13 C14 C15 C16 C16b C17 C18 C19
            C20 C21 C22 C23 C24 C25 C26 C27 C28 C29 C30 C31 C32 C33 C34 C35 C36 C37
            C38 C39 C40 C41 C42 C43 C44.
@@ -2032,7 +2037,7 @@ Section CombinedInd.
         | eapply XApp | eapply XConst | eapply XInd | eapply XConstruct
         | eapply XCase | eapply XProj | eapply XFix | eapply XCoFix
         | eapply XPrim | eapply XConv | eapply XUp | eapply XRaise
-        | eapply XLower | eapply XUpA ];
+        | eapply XLower | eapply XUpA | eapply XNat ];
         try solve [ fin IHt IHc ].
       (* [type_UpA] has no context premise: its context is the one of the
          lifted function's typing. *)

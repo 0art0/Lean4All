@@ -749,6 +749,7 @@ Lemma term_closedn_list_ind :
     (forall k p, tPrimProp (P k) p -> P k (tPrim p)) ->
     (forall k s s' (A : term), P k A -> P k (tUp s s' A)) ->
     (forall k T s' (f : term), P k T -> P k f -> P k (tUpA T s' f)) ->
+    (forall k ind value, P k (tNat ind value)) ->
     forall k (t : term), closedn k t -> P k t.
 Proof.
   intros until t. revert k t.

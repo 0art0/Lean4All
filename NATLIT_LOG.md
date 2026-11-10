@@ -81,9 +81,8 @@ well-typed PCUIC source environment, exact erasure and typing of every
 literal denotation internally from the accepted walk. Callers provide the
 existing checker resources, not an output registry certificate.
 `literal_environment_readback_typing` also types constructor chains recognized
-in that environment. These theorems do not add a `tNat` AST constructor or
-extend PCUIC's typing judgment; the intended interpretation is derived using
-its existing constructor rules.
+in that environment. The interpretation proofs use ordinary constructor
+rules; compact-node typing is now added separately as described below.
 
 The former build bottleneck was in the existing case-comparison operation's
 inline transported typing/support evidence. Those propositional witnesses
@@ -92,12 +91,60 @@ The operation's branches and the case-progress theorem are unchanged.
 `PCUICSafeConversionCaseProgress.v` rechecked in 5.32 seconds with about
 1.14 GB peak RSS, compared with the earlier multi-minute run above 10 GB.
 
-Requests are an explicit API parameter; they are not new fields of the
-existing `Retroknowledge` record. The existing default entry points remain
-unchanged. A compact literal AST node, its typing/conversion rules, JSON
-transport of requests, and literal inference are not yet implemented.
+Requests are an explicit API parameter, separate from the existing
+`Retroknowledge` record. The default executable entry points are unchanged.
 
-Focused Common, PCUIC, Template and SafeChecker builds pass, including
+## Compact PCUIC node and typing
+
+PCUIC now has `tNat ind value`, containing a named family and binary payload,
+and a declarative `type_Nat` rule. The rule requires an actual completed Nat
+member at index zero, local wellformedness and actual declaration lookup.
+It does not activate a requested name or accept an arity-only declaration.
+The pure structural views now live in `PCUICNatLiteralShape.v`, avoiding a
+cycle between registration evidence and typing.
+
+The typing witness `literal_nat_rule_view` is deliberately more general than
+the singleton registration format. Existing inductive renaming may append
+unrelated mutual members. Typing therefore identifies the Nat member and its
+two constructors rather than requiring the entire block to stay singleton.
+`literal_rule_rename` derives preservation from the existing
+`rename_mib_agree`, without another guard/renaming premise. Strict completed
+registrations supply this witness internally. The generalized
+`literal_rule_denotation_typing` proves ordinary constructor semantics for
+every rule witness, including blocks with trailing members; the previous
+strict interpretation APIs remain available as wrappers.
+
+The compact node has exact syntactic equality, binary decimal diagnostics,
+and constant term-tree size. Lifting, local substitution, universe
+substitution, annotation skeletons and local-variable renaming retain the
+payload; global inductive renaming updates its family. Inductive occurrence
+tests retain that named dependency. Both typing-derivation measures are
+independent of the numeral's magnitude.
+
+The typing and typing/conversion induction principles, environment weakening,
+closed-term induction, local renaming, instantiation, context conversion,
+substitution congruence, universe substitution/congruence, and completion
+proofs have been ported. Completion uses `completes_literal_lookup`: a
+literal's source declaration cannot be the temporary arity being removed.
+No theorem needs an extra registration or normalization assumption.
+
+Current validation covers the focused PCUIC node and constructor-semantics
+builds, fifteen node controls (including `2^4096`, both derivation measures,
+trailing mutual members, renamed families and temporary-arity rejection),
+and the twelve existing interpretation controls. Independent kernel checking
+passed for 23 relevant modules against compiled dependencies. All 74 current
+assumption audits passed against the existing reflection baselines without
+additional assumptions. Source coverage accounts for all 831 Rocq sources.
+
+This is a PCUIC-core milestone, not a completed branch or checker build.
+Further PCUIC and Template consumers, including erasure, need compact-node
+cases. Literal/constructor conversion, executable inference, case/fixpoint
+behavior and compact importer/readback/reporting are still unimplemented.
+The accepted-Template adapter milestones below were checked before the
+compact syntax change; their dependencies must now be ported as well.
+
+Earlier registration milestones passed focused Common, PCUIC, Template
+and SafeChecker builds, including
 17 PCUIC controls, 23 Template registration controls, and 16 lift/erasure
 controls. The latter cover nested lifts, recovery of complete Nat/Bool
 constructor views, wrong recursive families, and attempts to fake the field
@@ -105,7 +152,7 @@ with a source variable or an applied/instantiated family. Independent kernel
 checking passed for the new view/adapter modules and case-progress proof
 against their compiled dependencies, with separate `-norec` arguments.
 The earlier recursive Common check also passed. Source build coverage
-accounts for all 828 current Rocq sources.
+accounted for all 828 Rocq sources at that milestone.
 Assumption audits of 138 results add no assumptions beyond the existing
 reflection and environment-checker baselines. Twelve further controls cover
 exact recognition and declarative typing of constructor interpretations.
@@ -115,8 +162,8 @@ per-module kernel checks passed for all four new modules.
 
 The remaining integration order is:
 
-1. Add the compact literal AST node and its PCUIC typing/conversion rules,
-   using the proved constructor interpretation and lift-aware registry.
+1. Complete literal/constructor conversion and remaining PCUIC consumers,
+   then port the compact node through Template syntax and erasure.
 2. Implement literal inference and case/fixpoint behavior with correctness
    proofs, carrying explicit requests through the importer/CLI and using only
    completed registrations.

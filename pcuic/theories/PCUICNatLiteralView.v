@@ -6,40 +6,8 @@
     existential proposition into Type. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes NatRegistration.
+From MetaRocq.PCUIC Require Export PCUICNatLiteralShape.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICConversionBoundary PCUICNatRegistration.
-
-Inductive literal_self_view (key : kername) : term -> Type :=
-| literal_self_head : literal_self_view key (tInd (mkInd key 0) [] [])
-| literal_self_up s s' A : literal_self_view key A ->
-    literal_self_view key (tUp s s' A).
-Arguments literal_self_head key : assert.
-Arguments literal_self_up {key} s s' {A} _.
-
-Record literal_constructor_view key (c : constructor_body) : Type := {
- literal_field : context_decl;
- literal_field_arguments : c.(cstr_args) = [literal_field];
- literal_field_body : literal_field.(decl_body) = None;
- literal_field_indices : c.(cstr_indices) = [];
- literal_field_self : literal_self_view key literal_field.(decl_type) }.
-
-Record literal_block_view kind key (md : mutual_inductive_body) : Type := {
- literal_body : one_inductive_body;
- literal_zero : constructor_body;
- literal_next : constructor_body;
- literal_bodies : md.(ind_bodies) = [literal_body];
- literal_header : PCUICLiteralRegistration.header md literal_body;
- literal_constructors : literal_body.(ind_ctors) = [literal_zero;literal_next];
- literal_zero_empty : PCUICLiteralRegistration.nullary literal_zero;
- literal_next_view : match kind with
-   | LiteralNat => literal_constructor_view key literal_next
-   | LiteralBool => PCUICLiteralRegistration.nullary literal_next end }.
-
-(** This structural registry is used alongside the environment's typing
-    witness, not as a replacement for it. *)
-Definition literal_registry_view (Σ : global_env) requests : Prop :=
- forall kind key, requested requests kind = Some key ->
- ∥ ∑ md, (lookup_env Σ key = Some (InductiveDecl md)) *
-     literal_block_view kind key md ∥.
 
 Section Typing.
 Context {cf : checker_flags} {gc : GuardChecker}

@@ -980,6 +980,12 @@ Proof using All.
     rw subst_instance_arity_up.
     cbn [subst_instance subst_instance_constr] in dL, dR', ihT', ihg' |- *.
     eapply conv_UpA; [exact dL|exact dR'|exact ihT'|exact (sort_ui hcmp)|exact ihg'].
+  (* T18. type_Nat: both instances leave the same closed literal. *)
+  - intros Γ key value md view wfΓ found u u' univs cu cu' hcmp.
+    destruct (ctx_conv_ui cu cu' hcmp wfΓ) as [w hctx].
+    cbn. eapply conv_Refl.
+    eapply type_Nat with (view := view);[exact w|exact found].
+
 Qed.
 
 (** ** The congruence
