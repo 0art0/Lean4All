@@ -88,7 +88,7 @@ Proof.
  intros execution complete.
  pose proof (derivation := orec_returns_graph body (untyped_conv (trans_local Γ) (trans t) (trans u)) _ _ execution).
  exists answer. split; [exact derivation|]. split; [|exact complete].
- intros ->. exact (untyped_checker_sound wfΣ hInj hHeads hNorm hComparison translated Γ t u
+ intros ->. exact (untyped_reference_checker_sound wfΣ hInj hHeads hNorm hComparison translated Γ t u
    (untyped_graph_value declarations universes _ _ derivation) A A' left right comparable).
 Qed.
 

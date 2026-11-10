@@ -1,0 +1,74 @@
+{
+  "base_commit": "0d29082fd7fa9552df6c603603311afee99972c2",
+  "measurement": "mean process CPU seconds per comparison; environment construction excluded",
+  "repeat": 200,
+  "rocq_version": "9.4+alpha 4.14.2",
+  "ocaml_version": "4.14.2",
+  "runtime_source_sha256": {
+    "safechecker/theories/template-cumulativity-checker/TemplateConversionLazyDelta.v": "1f9a289d710919d2d08eb0a3981fcd935057d22209aeb432b6464f25af746a17",
+    "safechecker/theories/template-cumulativity-checker/TemplateConversionLazyDeltaBackend.v": "1ae1f1fd0e80dc15ffb836f2f70bba7fc87ca13c68ce1bed4248b1b8a4911e44",
+    "safechecker/theories/almost-untyped-template-checker/UntypedConversion.v": "0cc2800721d7037461eb17b79ce0c89ac50d9e78587473d25e57ab989ba3b7d9"
+  },
+  "command": "python3 tools/benchmark-lazy-delta.py --workdir /tmp/lazy-delta-bench --repeat 200",
+  "notes": [
+    "Synthetic extracted bytecode benchmark, not whole-checker or compilation performance.",
+    "The transparent outer function ignores its argument; its body contains depth nested lets.",
+    "The positive case compares a type-code constant against a delta alias, so argument conversion is required.",
+    "The fallback case passes different type codes that become equal only after the outer function unfolds.",
+    "Every reference and optimized execution was checked to return Some true.",
+    "Measurements use process CPU time, exclude environment construction, and average 200 calls; jobs overlapped a build.",
+    "The depth-zero fallback measures speculative overhead when unfolding the function would have been cheap."
+  ],
+  "samples": [
+    {
+      "depth": 0,
+      "fallback": false,
+      "reference_seconds": 1.3845e-05,
+      "lazy_seconds": 1.8845e-05
+    },
+    {
+      "depth": 0,
+      "fallback": true,
+      "reference_seconds": 1.0225e-05,
+      "lazy_seconds": 2.5265e-05
+    },
+    {
+      "depth": 50,
+      "fallback": false,
+      "reference_seconds": 0.000212205,
+      "lazy_seconds": 1.873e-05
+    },
+    {
+      "depth": 50,
+      "fallback": true,
+      "reference_seconds": 0.000210045,
+      "lazy_seconds": 0.000224315
+    },
+    {
+      "depth": 200,
+      "fallback": false,
+      "reference_seconds": 0.002602015,
+      "lazy_seconds": 1.861e-05
+    },
+    {
+      "depth": 200,
+      "fallback": true,
+      "reference_seconds": 0.00258233,
+      "lazy_seconds": 0.00265401
+    },
+    {
+      "depth": 500,
+      "fallback": false,
+      "reference_seconds": 0.022262665,
+      "lazy_seconds": 1.8865e-05
+    },
+    {
+      "depth": 500,
+      "fallback": true,
+      "reference_seconds": 0.022466355,
+      "lazy_seconds": 0.02219363
+    }
+  ],
+  "entry_point": "UntypedConversion.untyped_conversion",
+  "reference_entry_point": "UntypedConversion.untyped_reference_conversion"
+}

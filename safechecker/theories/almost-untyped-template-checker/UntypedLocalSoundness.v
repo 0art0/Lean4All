@@ -50,8 +50,8 @@ Proof.
 Qed.
 
 (** The soundness theorem of the one-context checker, with no obligation left. *)
-Theorem untyped_checker_sound Γ t u :
- untyped_conversion declarations universes (trans_local Γ) (trans t) (trans u) ↦ Some true ->
+Theorem untyped_reference_checker_sound Γ t u :
+ untyped_reference_conversion declarations universes (trans_local Γ) (trans t) (trans u) ↦ Some true ->
  untyped_convertible (Σ := Σ) Γ t u.
 Proof.
  exact (untyped_sound_from_steps wfΣ hInj hHeads hNorm hComparison translated untyped_local_sound

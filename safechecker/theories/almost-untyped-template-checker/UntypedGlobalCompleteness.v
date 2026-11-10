@@ -945,9 +945,9 @@ Definition tops_complete : untyped_neutral_top_obligations (Σ := Σ) (declarati
      top_prim := top_prim_complete |}.
 
 (** Completeness of the untyped checker. *)
-Theorem untyped_complete Γ t u A s (left : typing Σ Γ t A) (right : typing Σ Γ u A) (sorted : typing Σ Γ A (tSort s)) :
+Theorem untyped_reference_complete Γ t u A s (left : typing Σ Γ t A) (right : typing Σ Γ u A) (sorted : typing Σ Γ A (tSort s)) :
   exists answer,
-    hasdef (untyped_conversion declarations universes (trans_local Γ) (trans t) (trans u)) (Some answer) /\
+    hasdef (untyped_reference_conversion declarations universes (trans_local Γ) (trans t) (trans u)) (Some answer) /\
     (answer = true <-> ∥ convSpec0 typing Σ Γ  t u A ∥).
 Proof.
   exact (untyped_complete_from_tops wfΣ hInj hHeads hNorm hComparison translated tops_complete Γ t u A s left right sorted).

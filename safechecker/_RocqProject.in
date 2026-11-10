@@ -218,3 +218,15 @@ theories/almost-untyped-template-checker/UntypedNeutralSoundness.v
 theories/almost-untyped-template-checker/UntypedRecordCompleteness.v
 theories/almost-untyped-template-checker/UntypedRecordSoundness.v
 theories/almost-untyped-template-checker/UntypedRelevance.v
+
+# Structural lazy-delta comparison and its refinement proofs.
+theories/template-cumulativity-checker/TemplateConversionLazyDelta.v
+theories/template-cumulativity-checker/TemplateConversionLazyDeltaCorrectness.v
+theories/template-cumulativity-checker/TemplateConversionLazyDeltaBackend.v
+theories/template-cumulativity-checker/TemplateConversionLazyDeltaSoundness.v
+theories/template-cumulativity-checker/TemplateConversionLazyDeltaCompleteness.v
+theories/template-cumulativity-checker/TemplateConversionLazyDeltaInferred.v
+theories/almost-untyped-template-checker/UntypedLazyDeltaSoundness.v
+theories/almost-untyped-template-checker/UntypedLazyDeltaTests.v
+
+theories/almost-untyped-template-checker/UntypedLazyDeltaCompleteness.v

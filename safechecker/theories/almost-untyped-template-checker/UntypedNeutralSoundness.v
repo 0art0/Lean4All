@@ -267,9 +267,13 @@ Qed.
 
 (** Congruence for a spine whose heads are related heterogeneously and whose
     arguments are related at convertible types. *)
-Lemma application_spine_conversion Γ h k args args'
+Lemma application_spine_conversion_with Γ h k args args'
+ (related : term -> term -> Prop)
+ (convert_related : forall a b, related a b -> forall A B,
+   typing Σ Γ a A -> typing Σ Γ b B -> PCUICConversionChain.Chain Σ Γ A B ->
+   ∥ convSpec0 typing Σ Γ a b A ∥)
  (heads : template_heterogeneous_conversion Σ Γ h k)
- (arguments : All2 (fun a b => untyped_convertible (Σ := Σ) Γ a.(aa_arg) b.(aa_arg)) args args') :
+ (arguments : All2 (fun a b => related a.(aa_arg) b.(aa_arg)) args args') :
  template_heterogeneous_conversion Σ Γ (mkApps h args) (mkApps k args').
 Proof.
  induction arguments as [|a b args args' pair _ ih] in h, k, heads |- *; [exact heads|].
@@ -282,11 +286,21 @@ Proof.
  destruct (annotated_typing_boundary (wfΣ := wfΣ) headR) as [s' new_product].
  destruct (PCUICSafeConversionElChains.chain_products_domains wfΣ hNorm hInj old_product new_product products)
    as [_ [_ domains]].
- destruct (untyped_convertible_conversion wfΣ hInj hHeads hNorm hComparison pair
+ destruct (convert_related _ _ pair _ _
    (annotated_app_argument left) (annotated_app_argument right) domains) as [argument_conversion].
  apply sq. exact (conversion_retype wfΣ
    (TemplateCheckCompleteness.reconstructed_application_conversion wfΣ hInj hNorm
      head_conversion argument_conversion headR) left).
+Qed.
+
+Lemma application_spine_conversion Γ h k args args'
+ (heads : template_heterogeneous_conversion Σ Γ h k)
+ (arguments : All2 (fun a b => untyped_convertible (Σ := Σ) Γ a.(aa_arg) b.(aa_arg)) args args') :
+ template_heterogeneous_conversion Σ Γ (mkApps h args) (mkApps k args').
+Proof.
+ eapply application_spine_conversion_with; [|exact heads|exact arguments].
+ intros a b related A B left right domains.
+ exact (untyped_convertible_conversion wfΣ hInj hHeads hNorm hComparison related left right domains).
 Qed.
 
 Definition global_application (t : Ast.term) : bool :=

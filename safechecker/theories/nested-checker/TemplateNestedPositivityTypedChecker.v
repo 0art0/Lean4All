@@ -68,7 +68,7 @@ Proof.
  - exists true. split;[apply hasdef_ret|]. split;intro;[apply sq;constructor|reflexivity].
  - exists false. split;[apply hasdef_ret|]. split;[discriminate|]. intros[impossible]. depelim impossible.
  - exists false. split;[apply hasdef_ret|]. split;[discriminate|]. intros[impossible]. depelim impossible.
- - destruct(@direct_model_conversion_total cf gc pc pst Σ declarations backend conversion
+ - destruct(@direct_model_reference_conversion_total cf gc pc pst Σ declarations backend conversion
      Γ arg expected A s(sq typed)(sq expected_typed)(sq sorted))as[head[computed correct]].
    destruct head.
    + destruct(proj1 correct eq_refl)as[converted].

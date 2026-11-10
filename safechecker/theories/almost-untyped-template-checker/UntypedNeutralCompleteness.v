@@ -1599,7 +1599,7 @@ Definition neutral_obligations_from (shapes : untyped_neutral_shape_obligations)
 Theorem untyped_complete_from_obligations (shapes : untyped_neutral_shape_obligations)
   (tops : untyped_neutral_top_obligations) Γ t u A s
   (left : typing Σ Γ t A) (right : typing Σ Γ u A) (sorted : typing Σ Γ A (tSort s)) :
-  exists answer, hasdef (untyped_conversion declarations universes (trans_local Γ) (trans t) (trans u)) (Some answer) /\
+  exists answer, hasdef (untyped_reference_conversion declarations universes (trans_local Γ) (trans t) (trans u)) (Some answer) /\
     (answer = true <-> ∥ convSpec0 typing Σ Γ  t u A ∥).
 Proof.
   exact (untyped_complete_from_neutral wfΣ hInj hHeads hNorm hComparison translated

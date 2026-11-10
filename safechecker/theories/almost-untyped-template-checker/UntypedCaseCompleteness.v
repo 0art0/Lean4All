@@ -1063,7 +1063,7 @@ Definition neutral_shapes_complete : untyped_neutral_shape_obligations (Σ := Σ
 (** Completeness of the checker, up to the global-head obligations. *)
 Theorem untyped_complete_from_tops (tops : untyped_neutral_top_obligations (Σ := Σ) (declarations := declarations))
   Γ t u A s (left : typing Σ Γ t A) (right : typing Σ Γ u A) (sorted : typing Σ Γ A (tSort s)) :
-  exists answer, hasdef (untyped_conversion declarations universes (trans_local Γ) (trans t) (trans u)) (Some answer) /\
+  exists answer, hasdef (untyped_reference_conversion declarations universes (trans_local Γ) (trans t) (trans u)) (Some answer) /\
     (answer = true <-> ∥ convSpec0 typing Σ Γ  t u A ∥).
 Proof.
   exact (untyped_complete_from_obligations wfΣ hInj hHeads hNorm hComparison translated neutral_shapes_complete tops

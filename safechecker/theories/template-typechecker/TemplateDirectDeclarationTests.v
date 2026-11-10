@@ -3,6 +3,7 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes UnivConstraintType.
 From MetaRocq.Template Require Ast.
+From MetaRocq.SafeChecker Require Import TemplateConversionLazyDelta TemplateConversionLazyDeltaBackend.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial.
 From MetaRocq.Utils Require Import PartialFixpoint.
 From MetaRocq.SafeChecker Require Import TemplateConversionTwoContexts TemplateConversionTestFixtures TemplateConversionOrigins TemplateDirectCheck TemplateDirectCheckEliminations TemplateDirectDeclarationCheck TemplateDirectEnvCheck TemplateConversionCumul.
@@ -61,6 +62,7 @@ Ltac declaration_graph :=
     template_direct_infer template_direct_infer_casts template_direct_infer_terms direct_cast_view direct_spine direct_product
     direct_constant direct_lambda direct_let direct_apply direct_application direct_cast direct_sort direct_check direct_head
     direct_check_with direct_redex_head direct_product_view template_cumul_conv];
+  first [test_lazy_delta_step declaration_graph |
   lazymatch goal with
   | |- p_ret ?v ↦ ?w =>
       let v' := eval compute in v in
@@ -76,7 +78,9 @@ Ltac declaration_graph :=
       unfold direct_bind; eapply hasdef_bind; [declaration_graph|cbv beta iota; declaration_reduce_ifs; declaration_graph]
   | |- p_bind _ _ ↦ _ => eapply hasdef_bind; [declaration_graph|cbv beta iota; declaration_reduce_ifs; declaration_graph]
   | |- infer_template_backend_conversion _ _ _ _ _ ↦ _ =>
-      unfold infer_template_backend_conversion, infer_template_conversion_with; declaration_graph
+      unfold infer_template_backend_conversion; declaration_graph
+  | |- infer_template_backend_conversion_reference _ _ _ _ _ ↦ _ =>
+      unfold infer_template_backend_conversion_reference, infer_template_conversion_with; declaration_graph
   | |- infer_template_conversion_split _ _ _ _ _ ↦ _ =>
       unfold infer_template_conversion_split, infer_template_conversion_with; declaration_graph
   | |- template_backend_cumul _ _ _ _ _ ↦ _ =>
@@ -111,7 +115,7 @@ Ltac declaration_graph :=
       let reduced := eval compute in (direct_prepared_instanceb l p d u) in
       change (direct_prepared_instanceb l p d u) with reduced; cbv beta iota; declaration_graph
   | |- _ => fail 1 "Unsupported declaration execution goal"
-  end.
+  end].
 
 Ltac declaration_test_exec :=
   cbv beta iota zeta delta [declaration_test_check declaration_test_check_context direct_context direct_context_view

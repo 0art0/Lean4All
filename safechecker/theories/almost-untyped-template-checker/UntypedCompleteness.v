@@ -179,9 +179,9 @@ Qed.
 
 (** Completeness: on two typed operands the checker is defined and agrees
     with the specification. *)
-Theorem untyped_complete (co : untyped_completeness_obligations) Γ t u A s
+Theorem untyped_reference_complete (co : untyped_completeness_obligations) Γ t u A s
  (left : typing Σ Γ t A) (right : typing Σ Γ u A) (sorted : typing Σ Γ A (tSort s)) :
- exists answer, untyped_conversion declarations universes (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
+ exists answer, untyped_reference_conversion declarations universes (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
    (answer = true <-> ∥ convSpec0 typing Σ Γ  t u A ∥).
 Proof.
  destruct (@C.deep_type_normalization_in cf gc Σ hNorm Γ t A s left sorted) as [nA [n certL]].

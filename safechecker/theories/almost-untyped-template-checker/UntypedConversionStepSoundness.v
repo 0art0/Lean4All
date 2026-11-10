@@ -476,7 +476,7 @@ Definition untyped_obligations (lo : untyped_local_obligations)
 
 Theorem untyped_sound_from_steps (lo : untyped_local_obligations)
  (cases : untyped_case_soundness (Σ := Σ) (declarations := declarations)) Γ t u :
- untyped_conversion declarations universes (trans_local Γ) (trans t) (trans u) ↦ Some true ->
+ untyped_reference_conversion declarations universes (trans_local Γ) (trans t) (trans u) ↦ Some true ->
  untyped_convertible (Σ := Σ) Γ t u.
 Proof. exact (untyped_sound (untyped_obligations lo cases) Γ t u). Qed.
 End Step.

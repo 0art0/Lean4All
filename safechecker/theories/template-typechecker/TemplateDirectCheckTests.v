@@ -28,6 +28,7 @@ Import Util Partial PFix.
 Import ssreflect ssrbool.
 Import PCUICPositivityDefault.
 Import PCUICWeakeningEnvTyp.
+From MetaRocq.SafeChecker Require Import TemplateConversionLazyDelta TemplateConversionLazyDeltaBackend.
 From MetaRocq.SafeChecker Require Import TemplateConversionCumul.
 From MetaRocq.Utils Require PartialFixpoint.
 Local Open Scope type_scope.
@@ -76,7 +77,11 @@ Ltac direct_test_exec :=
     direct_lambda direct_let direct_apply direct_application direct_cast direct_sort direct_check direct_head
     direct_check_with direct_redex_head direct_product_view template_cumul_conv];
   try match goal with H : valid_sort _ = true |- _ => rw H end;
+  first [test_lazy_delta_step direct_test_exec |
   lazymatch goal with
+  | |- context [direct_constructor_result ?ind ?inst ?md ?cd ?Δ ?args] =>
+      let result := eval vm_compute in (direct_constructor_result ind inst md cd Δ args) in
+      progress change (direct_constructor_result ind inst md cd Δ args) with result; direct_test_exec
   | |- p_ret _ ↦ _ => apply hasdef_ret
   | |- template_backend_run _ _ _ ↦ _ =>
       apply template_backend_graph_value;
@@ -89,7 +94,9 @@ Ltac direct_test_exec :=
             |apply direct_bind_none; direct_test_exec]
   | |- p_bind _ _ ↦ _ => eapply hasdef_bind; [direct_test_exec|direct_test_exec]
   | |- infer_template_backend_conversion _ _ _ _ _ ↦ _ =>
-      unfold infer_template_backend_conversion, infer_template_conversion_with; direct_test_exec
+      unfold infer_template_backend_conversion; direct_test_exec
+  | |- infer_template_backend_conversion_reference _ _ _ _ _ ↦ _ =>
+      unfold infer_template_backend_conversion_reference, infer_template_conversion_with; direct_test_exec
   | |- infer_template_conversion_split _ _ _ _ _ ↦ _ =>
       unfold infer_template_conversion_split, infer_template_conversion_with; direct_test_exec
   | |- template_join_with _ _ _ _ ↦ _ =>
@@ -106,7 +113,7 @@ Ltac direct_test_exec :=
       let r := eval compute in (TemplateDirectCheck.T.subst n k t) in
       change (TemplateDirectCheck.T.subst n k t) with r; cbv beta iota; direct_test_exec
   | |- ?G => fail 1 "Unsupported execution goal:" G
-  end.
+  end].
 
 Example direct_accepts_dependent_spine :
   direct_test_run (Ast.tApp (Ast.tRel 2) [Ast.tRel 1; Ast.tRel 0])
@@ -637,7 +644,11 @@ Ltac heads_step :=
     template_direct_infer template_direct_infer_casts template_direct_infer_terms direct_cast_view direct_spine direct_product
     direct_lambda direct_let direct_apply direct_application direct_global_infer direct_global_checked_view direct_cast direct_sort direct_check direct_head
     direct_check_with direct_redex_head direct_product_view template_cumul_conv];
+  first [test_lazy_delta_step heads_step |
   lazymatch goal with
+  | |- context [direct_constructor_result ?ind ?inst ?md ?cd ?Δ ?args] =>
+      let result := eval vm_compute in (direct_constructor_result ind inst md cd Δ args) in
+      progress change (direct_constructor_result ind inst md cd Δ args) with result; heads_step
   | |- direct_global_application _ _ _ _ _ _ ↦ _ =>
       cbn [direct_global_application]; heads_step
   | |- context [@direct_signature_lookup ?ds ?sig ?ind] =>
@@ -669,7 +680,9 @@ Ltac heads_step :=
             |apply direct_bind_none; heads_step]
   | |- p_bind _ _ ↦ _ => eapply hasdef_bind; [heads_step|heads_step]
   | |- infer_template_backend_conversion _ _ _ _ _ ↦ _ =>
-      unfold infer_template_backend_conversion, infer_template_conversion_with; heads_step
+      unfold infer_template_backend_conversion; heads_step
+  | |- infer_template_backend_conversion_reference _ _ _ _ _ ↦ _ =>
+      unfold infer_template_backend_conversion_reference, infer_template_conversion_with; heads_step
   | |- infer_template_conversion_split _ _ _ _ _ ↦ _ =>
       unfold infer_template_conversion_split, infer_template_conversion_with; heads_step
   | |- template_join_with _ _ _ _ ↦ _ =>
@@ -692,7 +705,7 @@ Ltac heads_step :=
       let r := eval vm_compute in (direct_constructor_head a b c d e) in
       change (direct_constructor_head a b c d e) with r; cbv beta iota delta [fst snd]; heads_step
   | |- ?G => fail 1 "Unsupported execution goal:" G
-  end.
+  end].
 
 Ltac heads_exec :=
   unfold heads_run;
@@ -908,7 +921,11 @@ Ltac cases_step :=
   cbv beta iota zeta delta [Ast.isApp Ast.mkApps Ast.map_predicate Ast.map_branch Ast.pparams Ast.preturn Ast.puinst Ast.pcontext Ast.pinvert Ast.bcontext Ast.bbody Ast.Env.ind_ctors app map fst snd nth_error option_map eqb relevance_of_sort heads_name binder_relevance
     template_direct_infer template_direct_infer_casts template_direct_infer_terms direct_cast_view direct_spine direct_product
     direct_lambda direct_let direct_apply direct_application direct_global_infer direct_global_checked_view direct_cast direct_sort direct_check direct_head direct_case direct_case_branches direct_check_with direct_redex_head direct_product_view template_cumul_conv];
+  first [test_lazy_delta_step cases_step |
   lazymatch goal with
+  | |- context [direct_constructor_result ?ind ?inst ?md ?cd ?Δ ?args] =>
+      let result := eval vm_compute in (direct_constructor_result ind inst md cd Δ args) in
+      progress change (direct_constructor_result ind inst md cd Δ args) with result; cases_step
   | |- context [@direct_global_head ?ds ?sig ?vi ?raw] =>
       let result := eval vm_compute in (@direct_global_head ds sig vi raw) in
       let same := fresh "head" in
@@ -952,7 +969,9 @@ Ltac cases_step :=
       unfold direct_bind; eapply hasdef_bind; [cases_step|cbv beta iota; cases_step]
   | |- p_bind _ _ ↦ _ => eapply hasdef_bind; [cases_step|cases_step]
   | |- infer_template_backend_conversion _ _ _ _ _ ↦ _ =>
-      unfold infer_template_backend_conversion, infer_template_conversion_with; cases_step
+      unfold infer_template_backend_conversion; cases_step
+  | |- infer_template_backend_conversion_reference _ _ _ _ _ ↦ _ =>
+      unfold infer_template_backend_conversion_reference, infer_template_conversion_with; cases_step
   | |- infer_template_conversion_split _ _ _ _ _ ↦ _ =>
       unfold infer_template_conversion_split, infer_template_conversion_with; cases_step
   | |- template_join_with _ _ _ _ ↦ _ =>
@@ -978,7 +997,7 @@ Ltac cases_step :=
       let r := eval vm_compute in b in
       progress change b with r; cbv beta iota; cases_step
   | |- ?G => fail 1 "Unsupported execution goal:" G
-  end.
+  end].
 
 Ltac cases_exec := cbv beta iota zeta delta [cases_run cases_predicate cases_info cases_branches cases_branch cases_context cases_tt]; cases_step.
 
@@ -1292,7 +1311,11 @@ Ltac hs :=
     template_direct_infer template_direct_infer_casts template_direct_infer_terms direct_cast_view direct_spine direct_product
     direct_lambda direct_let direct_apply direct_application direct_global_infer direct_global_checked_view direct_cast direct_sort direct_check direct_head
     direct_check_with direct_redex_head direct_product_view template_cumul_conv]; 
+  first [test_lazy_delta_step hs |
   lazymatch goal with
+  | |- context [direct_constructor_result ?ind ?inst ?md ?cd ?Δ ?args] =>
+      let result := eval vm_compute in (direct_constructor_result ind inst md cd Δ args) in
+      progress change (direct_constructor_result ind inst md cd Δ args) with result; hs
   | |- direct_global_application _ _ _ _ _ _ ↦ _ => 
       cbn [direct_global_application]; hs
   | |- context [@direct_signature_lookup ?ds ?sig ?ind] => 
@@ -1324,8 +1347,10 @@ Ltac hs :=
         [hs|hs|vm_compute; reflexivity|hs|hs]
       | unfold direct_check_lambda; dbind; [hs|cbv beta iota; hs] ]
   | |- p_bind _ _ ↦ _ => pbind; [hs|hs]
-  | |- infer_template_backend_conversion _ _ _ _ _ ↦ _ => 
-      unfold infer_template_backend_conversion, infer_template_conversion_with; hs
+  | |- infer_template_backend_conversion _ _ _ _ _ ↦ _ =>
+      unfold infer_template_backend_conversion; hs
+  | |- infer_template_backend_conversion_reference _ _ _ _ _ ↦ _ =>
+      unfold infer_template_backend_conversion_reference, infer_template_conversion_with; hs
   | |- infer_template_conversion_split _ _ _ _ _ ↦ _ => 
       unfold infer_template_conversion_split, infer_template_conversion_with; hs
   | |- template_join_with _ _ _ _ ↦ _ => 
@@ -1349,7 +1374,7 @@ Ltac hs :=
   | |- context [template_sort_leq ?u ?a ?b] => 
       vm_replace (template_sort_leq u a b); cbv beta iota; hs
   | |- ?G =>  fail 1 "Unsupported execution goal:" G
-  end.
+  end].
 
 Ltac recursive_exec :=
   unfold recursive_run;

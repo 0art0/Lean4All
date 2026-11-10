@@ -175,10 +175,10 @@ Proof.
 Qed.
 
 Theorem untyped_sound (ob : untyped_soundness_obligations) Γ t u :
- untyped_conversion declarations universes (trans_local Γ) (trans t) (trans u) ↦ Some true ->
+ untyped_reference_conversion declarations universes (trans_local Γ) (trans t) (trans u) ↦ Some true ->
  untyped_convertible Γ t u.
 Proof.
- unfold untyped_conversion, untyped_run. intros [defined computed].
+ unfold untyped_reference_conversion, untyped_run. intros [defined computed].
  pose proof (execution := computational_pfix_graph (Untyped.step declarations universes) _ defined).
  rewrite (computed defined) in execution.
  exact (untyped_graph_ind declarations universes sound_request (untyped_step_sound ob) _ _ execution

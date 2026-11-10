@@ -1,4 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
+
 (** One-context, almost untyped Template conversion (TO_REVIEW.md, section 5).
     Both operands live in the left context and carry no types. A type is
     consulted only where the certificate of [DeepNormalizationIn] has no
@@ -7,7 +8,7 @@
     projections, which covers records without fields. Every recursive call is
     recorded by rocq-partial; nothing here is fuelled. *)
 From MetaRocq.TemplatePCUIC Require Import TemplateSyntaxEquality.
-From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts.
+From MetaRocq.SafeChecker Require Import TemplateConversionLazyDeltaBackend TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts.
 From MetaRocq.Utils Require Import PartialFixpoint.
 From Partial Require Import Util Partial PFix.
 From MetaRocq.Utils Require Import utils.
@@ -343,5 +344,11 @@ End Untyped.
 Definition untyped_run Σ universes (q : untyped_request) : partial (untyped_response q) :=
  computational_pfix (Untyped.step Σ universes) q.
 
-Definition untyped_conversion Σ universes Γ t u : partial (option bool) :=
+Definition untyped_reference_conversion Σ universes Γ t u : partial (option bool) :=
  untyped_run Σ universes (untyped_conv Γ t u).
+
+(** Positive application congruence precedes reference delta reduction.
+    The request language and [untyped_run] above remain the reference worker;
+    only this public entry point adds the structurally recursive probe. *)
+Definition untyped_conversion declarations universes :=
+  TemplateLazyDeltaBackend.compare (untyped_reference_conversion declarations universes) declarations universes.
