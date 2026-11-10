@@ -1152,8 +1152,7 @@ Proof.
    destruct (later f _ _ _) eqn:recognized; [discriminate|].
    exfalso. eapply later_total; [|exact normal|exact recognized].
    eapply neutral_guard_queries_lower; [|exact guards_total].
-   intros q position. eapply rgp_app; try eassumption.
-   destruct f; try exact I. exfalso. eapply PCUICNormalComplete.certified_whne_not_upA; eassumption.
+   intros q position. eapply rgp_app; eassumption.
  - unfold guarded_neutral_body_using. rewrite ordinary_missing.
    destruct (retained_fix_head_typed wfΣ hInj hHeads hNorm hComparison _ typed); [discriminate|].
    destruct (guarded_singleton_neutral_using wfΣ hInj hNorm hComparison guards Γ _ T typed); [discriminate|].
@@ -1453,7 +1452,7 @@ Lemma try_inspect_origin_left_guard_total (otherwise : typed_view_attempt (Σ :=
  (found : find_retained_guard_query wfΣ
    parent.(origin_request).(problem_context) parent.(origin_request).(problem_left)
    parent.(origin_request).(problem_type) parent.(origin_request).(problem_left_typed) <> None) :
- try_inspect_origin_left_guard wfΣ hInj hNorm hComparison otherwise parent later supported nonproof <> None.
+ try_inspect_origin_left_guard wfΣ hInj hHeads hNorm hComparison otherwise parent later supported nonproof <> None.
 Proof.
  unfold try_inspect_origin_left_guard.
  destruct (find_retained_guard_query wfΣ _ _ _ _) as [query|] eqn:located; [|contradiction].
@@ -1478,7 +1477,7 @@ Lemma try_inspect_origin_right_guard_total (otherwise : typed_view_attempt (Σ :
  (found : find_retained_guard_query wfΣ
    parent.(request_origin).(origin_context) parent.(origin_request).(problem_right)
    parent.(request_origin).(origin_type) parent.(request_origin).(origin_right_typed) <> None) :
- try_inspect_origin_right_guard wfΣ hInj hNorm hComparison otherwise parent later supported nonproof <> None.
+ try_inspect_origin_right_guard wfΣ hInj hHeads hNorm hComparison otherwise parent later supported nonproof <> None.
 Proof.
  unfold try_inspect_origin_right_guard.
  destruct (find_retained_guard_query wfΣ _ _ _ _) as [query|] eqn:located; [|contradiction].
@@ -1503,13 +1502,12 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 Lemma guard_position_app Γ na sa sb A B f a q
  (nonfix : PCUICNormalSyntax.isFixApp f = false)
  (position : retained_guard_position (Σ := Σ) Γ (tApp na sa sb A B f a) q) :
- (quot_eliminator_headb Σ f = false /\ (match f with tUpA _ _ _ => False | _ => True end : Prop) /\
-   retained_guard_position (Σ := Σ) Γ f q) \/
+ (quot_eliminator_headb Σ f = false /\ retained_guard_position (Σ := Σ) Γ f q) \/
  (quot_eliminator_headb Σ f = true /\ (exists Targ, ∥ typing Σ Γ a Targ * is_relevant typing Σ Γ Targ ∥)
    /\ retained_guard_position (Σ := Σ) Γ a q).
 Proof.
  depelim position.
- - destruct (quot_eliminator_headb Σ f) eqn:elim; [|left; repeat split; assumption].
+ - destruct (quot_eliminator_headb Σ f) eqn:elim; [|now left].
    exfalso. exact (no_position_in_eliminator_head Γ f q elim position).
  - exfalso. unfold PCUICNormalSyntax.isFixApp in nonfix.
    pose proof (head_tapp (mk_app_annot na sa sb A B a) f) as heads.
@@ -1559,7 +1557,7 @@ Proof.
  - destruct (guard_position_case _ _ _ _ _ _ position2) as [same|[md [id [declared [relevant inner]]]]]; [symmetry; exact same|].
    destruct view1 as [ci' [p' [c' [brs' [same [d]]]]]]. injection same as -> -> -> ->.
    pose proof (singleton_case_declared_irrelevant wfΣ d declared). congruence.
- - destruct (guard_position_app _ _ _ _ _ _ _ _ _ H position2) as [[_ [_ inner]]|[elim _]].
+ - destruct (guard_position_app _ _ _ _ _ _ _ _ _ H position2) as [[_ inner]|[elim _]].
    + apply IHposition1; assumption.
    + exfalso. exact (no_position_in_eliminator_head _ _ _ elim position1).
  - apply IHposition1; [eapply guard_position_proj; eassumption|exact view1|exact view2].
@@ -1652,9 +1650,8 @@ Proof.
        rewrite decompose_app_mkApp. unfold head, arguments. now rewrite prefix. }
      destruct spine as [ds [idx [args spine]]]. eapply find_fix_argument_query_total; [exact spine|exact later_total|exists q; now split].
    + intro fixHead.
-     destruct (guard_position_app _ _ _ _ _ _ _ _ _ fixHead position) as [[plain [nu inner]]|[elim [[Targ relevant] inner]]].
+     destruct (guard_position_app _ _ _ _ _ _ _ _ _ fixHead position) as [[plain inner]|[elim [[Targ relevant] inner]]].
      * eapply boolean_false_check_progress; [exact plain|intro plain'].
-       destruct (not_upA_test t3) as [nu'|] eqn:test; [|exfalso; exact (not_upA_test_total _ nu test)].
        destruct (later t3 _ _ _) eqn:result; [discriminate|].
        exfalso. eapply later_total; [exists q; split; [exact inner|exact singleton]|exact result].
      * eapply boolean_true_check_progress; [exact elim|intro elim'].
@@ -1757,7 +1754,7 @@ Theorem inspect_origin_left_guard_coverage (otherwise : typed_view_attempt (Σ :
  (supported : origin_forest_supported parent)
  (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false)
  (later_total : forall child lower, later child lower <> None) :
- match try_inspect_origin_left_guard wfΣ hInj hNorm hComparison otherwise parent later supported nonproof with
+ match try_inspect_origin_left_guard wfΣ hInj hHeads hNorm hComparison otherwise parent later supported nonproof with
  | Some (inl _) => True
  | Some (inr guards) => neutral_guard_queries_total guards parent.(origin_request).(problem_context) parent.(origin_request).(problem_left)
  | None => neutral_guard_queries_total otherwise parent.(origin_request).(problem_context) parent.(origin_request).(problem_left)
@@ -1774,9 +1771,9 @@ Proof.
      let result := fresh "result" in let computed := fresh "computed" in
      destruct (later child lower) as [result|] eqn:computed;
      [|exfalso; exact (later_total child lower computed)] end
- | lazymatch goal with |- context [guarded_head_search_using ?w ?inj ?norm ?comp ?guards ?g ?t ?a ?typed] =>
+ | lazymatch goal with |- context [guarded_head_search_using ?w ?inj ?heads ?norm ?comp ?guards ?g ?t ?a ?typed] =>
      let step := fresh "step" in
-     destruct (guarded_head_search_using w inj norm comp guards g t a typed) as [step|] end
+     destruct (guarded_head_search_using w inj heads norm comp guards g t a typed) as [step|] end
  | progress cbn [option_map]
  ]); try exact I; apply cached_discovered_guard_complete.
 Qed.
@@ -1786,7 +1783,7 @@ Theorem inspect_origin_right_guard_coverage (otherwise : typed_view_attempt (Σ 
  (supported : origin_forest_supported parent)
  (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false)
  (later_total : forall child lower, later child lower <> None) :
- match try_inspect_origin_right_guard wfΣ hInj hNorm hComparison otherwise parent later supported nonproof with
+ match try_inspect_origin_right_guard wfΣ hInj hHeads hNorm hComparison otherwise parent later supported nonproof with
  | Some (inl _) => True
  | Some (inr guards) => neutral_guard_queries_total guards parent.(request_origin).(origin_context) parent.(origin_request).(problem_right)
  | None => neutral_guard_queries_total otherwise parent.(request_origin).(origin_context) parent.(origin_request).(problem_right)
@@ -1803,9 +1800,9 @@ Proof.
      let result := fresh "result" in let computed := fresh "computed" in
      destruct (later child lower) as [result|] eqn:computed;
      [|exfalso; exact (later_total child lower computed)] end
- | lazymatch goal with |- context [guarded_head_search_using ?w ?inj ?norm ?comp ?guards ?g ?t ?a ?typed] =>
+ | lazymatch goal with |- context [guarded_head_search_using ?w ?inj ?heads ?norm ?comp ?guards ?g ?t ?a ?typed] =>
      let step := fresh "step" in
-     destruct (guarded_head_search_using w inj norm comp guards g t a typed) as [step|] end
+     destruct (guarded_head_search_using w inj heads norm comp guards g t a typed) as [step|] end
  | progress cbn [option_map]
  ]); try exact I; apply cached_discovered_guard_complete.
 Qed.
@@ -1907,7 +1904,7 @@ Lemma inspect_origin_left_guard_preserves (otherwise : typed_view_attempt (Σ :=
  (supported : origin_forest_supported parent)
  (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false)
  Γ t (complete : neutral_guard_queries_total otherwise Γ t) :
- match try_inspect_origin_left_guard wfΣ hInj hNorm hComparison otherwise parent later supported nonproof with
+ match try_inspect_origin_left_guard wfΣ hInj hHeads hNorm hComparison otherwise parent later supported nonproof with
  | Some (inr guards) => neutral_guard_queries_total guards Γ t
  | _ => True
  end.
@@ -1920,9 +1917,9 @@ Proof.
      let result := fresh "result" in destruct (otherwise g l r a s hl hr ha) as [result|] end
  | lazymatch goal with |- context [later ?child ?lower] =>
      let result := fresh "result" in destruct (later child lower) as [result|] end
- | lazymatch goal with |- context [guarded_head_search_using ?w ?inj ?norm ?comp ?guards ?g ?t ?a ?typed] =>
+ | lazymatch goal with |- context [guarded_head_search_using ?w ?inj ?heads ?norm ?comp ?guards ?g ?t ?a ?typed] =>
      let step := fresh "step" in
-     destruct (guarded_head_search_using w inj norm comp guards g t a typed) as [step|] end
+     destruct (guarded_head_search_using w inj heads norm comp guards g t a typed) as [step|] end
  | progress cbn [option_map]
  ]); try exact I; apply cached_guard_queries_preserved; exact complete.
 Qed.
@@ -1932,7 +1929,7 @@ Lemma inspect_origin_right_guard_preserves (otherwise : typed_view_attempt (Σ :
  (supported : origin_forest_supported parent)
  (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false)
  Γ t (complete : neutral_guard_queries_total otherwise Γ t) :
- match try_inspect_origin_right_guard wfΣ hInj hNorm hComparison otherwise parent later supported nonproof with
+ match try_inspect_origin_right_guard wfΣ hInj hHeads hNorm hComparison otherwise parent later supported nonproof with
  | Some (inr guards) => neutral_guard_queries_total guards Γ t
  | _ => True
  end.
@@ -1945,9 +1942,9 @@ Proof.
      let result := fresh "result" in destruct (otherwise g l r a s hl hr ha) as [result|] end
  | lazymatch goal with |- context [later ?child ?lower] =>
      let result := fresh "result" in destruct (later child lower) as [result|] end
- | lazymatch goal with |- context [guarded_head_search_using ?w ?inj ?norm ?comp ?guards ?g ?t ?a ?typed] =>
+ | lazymatch goal with |- context [guarded_head_search_using ?w ?inj ?heads ?norm ?comp ?guards ?g ?t ?a ?typed] =>
      let step := fresh "step" in
-     destruct (guarded_head_search_using w inj norm comp guards g t a typed) as [step|] end
+     destruct (guarded_head_search_using w inj heads norm comp guards g t a typed) as [step|] end
  | progress cbn [option_map]
  ]); try exact I; apply cached_guard_queries_preserved; exact complete.
 Qed.

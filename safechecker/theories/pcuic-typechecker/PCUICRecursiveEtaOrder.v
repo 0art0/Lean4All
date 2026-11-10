@@ -39,7 +39,7 @@ Lemma eta_type_step_accessible Γ A B :
 Proof.
   intros step accessible. constructor. intros q child. depelim child.
   - match goal with h : ∥ EC.whred1 _ _ _ _ ∥ |- _ => destruct h as [other] end.
-    pose proof (PCUICNormalComplete.weak_head_step_unique w _ _ _ _ step other) as same.
+    pose proof (PCUICNormalComplete.weak_head_step_unique w normalizes injective _ _ _ _ step other) as same.
     subst. exact accessible.
   - exfalso. pose proof (PCUICNormalComplete.step_not_value_former _ _ _ step) as impossible.
     discriminate impossible.

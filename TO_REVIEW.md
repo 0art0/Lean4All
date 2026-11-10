@@ -4165,7 +4165,9 @@ Not decided here: (A) changes the reduction rule of notes 87 to 89, and
 small spec question. The safechecker port stops at
 `template/TemplateConversionHeadRanks.v:255`.
 
-## 95. Step uniqueness under the lazy push is part of determinism (decided, to review, 2026-11-10)
+## 95. Step uniqueness under the lazy push is part of determinism (RULED 2026-11-10)
+
+RULED 2026-11-10: go with 95.
 
 **Context.** Note 94 (A) makes `dn_upA_beta` take a weak head normal form
 certificate of the lifted function and removes the side premise of
@@ -4218,6 +4220,57 @@ because a shorter spine is under-applied, atoms have no proper prefix).
 and the statements `normal_derivation_determinism` is used for
 (`deep_whnf_nostep`, `deep_type_unique`, `deep_normal_unique`,
 `weak_head_step_unique`, `whred_prefix`). No new assumption.
+
+## 96. The typed machine pushes an applied arity lift in the guarded search (decided, to review, 2026-11-10)
+
+**Context.** Under note 94 (A) the push
+`tApp (tUpA (x:A', B') s' f) a ~> up_at B'[a] s' (f a)` needs a weak head
+normal form certificate of `f`. The typed machine of
+`typed/PCUICSafeConversionView.v` has two searches. The ordinary search
+(`recursive_computational_head_step`) is untyped and returns computational
+derivations in `Type`. The guarded search (`guarded_head_search_using`) is
+typed, returns squashed certified steps, and may ask guard answers. A
+lifted function can be a weak head normal form only thanks to typing or to
+a guard answer: a stuck case on an irrelevant scrutinee, or a case on a
+singleton whose fields are not all proofs, which
+`guarded_singleton_neutral_using` certifies without asking any guard. So
+no untyped certifier can agree with the typed one, and an ordinary push
+would be incomplete.
+
+**Decision.**
+
+- The ordinary search does not push. Its application case is the plain
+  frame again (step the function, `dn_step_app`), and every piece of the
+  eager rule is gone (`not_upA_test`, the side premise of `shallow_app`,
+  the not-a-lift premise of `rgp_app`).
+- The guarded search pushes: `guarded_upA_push` fires when the function of
+  an application is `tUpA (tProd ..) s' f`, `f` has no guarded step, and
+  `guarded_whnf_head_using compare_guard Γ f` certifies `f`. The guarded
+  search block moved after `guarded_whnf_head_using`, and now depends on
+  `hHeads` like that certifier.
+- Where the machine used the ordinary step alone and concluded "no step,
+  no guard query, hence weak head normal", it now falls back to the
+  guarded search at `empty_guards`: `bilateral_ordinary_head_step`, and the
+  right step of a pair of projections of constructors.
+- Properties (`PCUICSafeConversionHeadProgress.v`): `guarded_search_empty`
+  ("the guarded search finds nothing at empty guards") is false now and is
+  deleted with its helpers. `guard_free_head_failure_whnf` takes the
+  hypothesis that the guarded step at empty guards is `None`;
+  `bilateral_ordinary_failure` and the two `inspect_origin_*_stopped`
+  lemmas carry that fact in place of "the ordinary step is `None`"
+  (`guard_free_step_ordinary` recovers the latter). Progress of the push
+  case is `guarded_body_upA_push`, by `guarded_whnf_head_total` with the
+  guard coverage lowered through `rgp_app` and `rgp_upA`.
+
+**Unchanged.** The view results, the statements of the totality and
+soundness theorems of the typed checker, and the early users of
+`view_head_step` (heuristic attempts and the eta type step), which stay
+ordinary. No new assumption.
+
+**Alternative rejected.** An untyped `Type` level weak head normal form
+certifier for the ordinary search, with an agreement lemma against the
+guarded certifier at empty guards: the agreement is false on a singleton
+case with non-proof fields.
 
 ---
 

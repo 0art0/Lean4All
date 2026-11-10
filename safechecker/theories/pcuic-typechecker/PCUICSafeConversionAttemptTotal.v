@@ -557,7 +557,7 @@ Local Opaque Acc_intro_generator.
 Lemma projection_pair_steps Δ t u A s (typed : ∥ typing Σ Δ u A ∥)
  (sorted : ∥ typing Σ Δ A (tSort s) ∥) (nonproof : Sort.is_sprop s = false)
  (pair : match t,u with tProj _ _ _ _ (tConstruct _ _ _ _), tProj _ _ _ _ (tConstruct _ _ _ _) => true | _,_ => false end = true) :
- view_head_step wfΣ hInj hHeads hNorm hComparison u typed <> None.
+ guarded_head_step_using wfΣ hInj hHeads hNorm hComparison empty_guards Δ u A typed <> None.
 Proof.
  destruct t; try discriminate pair.
  lazymatch type of pair with context [match ?left with tConstruct _ _ _ _ => _ | _ => _ end] => destruct left; try discriminate pair end.
@@ -584,7 +584,7 @@ Proof.
      { rewrite (origin_relevance wfΣ hInj hNorm parent.(request_origin)). exact nonproof. }
      pose proof (projection_pair_steps _ _ _ _ _ parent.(request_origin).(origin_right_typed)
        parent.(request_origin).(origin_type_sorted) ownNonproof projectionPair) as present.
-     destruct (view_head_step wfΣ hInj hHeads hNorm hComparison _ parent.(request_origin).(origin_right_typed)) as [[u [step judgement]]|] eqn:stepped.
+     destruct (guarded_head_step_using wfΣ hInj hHeads hNorm hComparison empty_guards _ _ _ parent.(request_origin).(origin_right_typed)) as [[u [step judgement]]|] eqn:stepped.
      * apply option_map_progress.
        lazymatch goal with |- try_compare_origin_right_step ?w ?inj ?norm ?p ?next ?mode ?np ?sup ?u ?step ?judgement <> None =>
          exact (try_compare_origin_right_step_total w inj norm p next mode np sup u step judgement
@@ -603,25 +603,25 @@ Proof.
            (fun child lower => recurse_total child lower _ guards)) end. }
      pose proof (bilateral_ordinary_failure wfΣ hInj hHeads hNorm hComparison _ _ _ _ leftStep) as leftStopped.
      pose proof (bilateral_ordinary_failure wfΣ hInj hHeads hNorm hComparison _ _ _ _ rightStep) as rightStopped.
-     lazymatch goal with |- context [try_inspect_origin_left_guard ?w ?inj ?norm ?comp ?g ?p ?next ?sup ?np] =>
+     lazymatch goal with |- context [try_inspect_origin_left_guard ?w ?inj ?heads ?norm ?comp ?g ?p ?next ?sup ?np] =>
        pose proof (inspect_origin_left_stopped w inj hHeads norm comp g p next sup np
          (fun child lower => recurse_total child lower _ g) leftStopped) as leftHead;
-       pose proof (inspect_origin_left_guard_coverage w inj norm comp g p next sup np
+       pose proof (inspect_origin_left_guard_coverage w inj heads norm comp g p next sup np
          (fun child lower => recurse_total child lower _ g)) as leftCoverage;
-       destruct (try_inspect_origin_left_guard w inj norm comp g p next sup np)
+       destruct (try_inspect_origin_left_guard w inj heads norm comp g p next sup np)
          as [[[u [step judgement]]|cache]|] eqn:leftInspected
      end.
      all: try solve [apply option_map_progress;
        lazymatch goal with |- try_compare_origin_left_step ?w ?inj ?norm ?p ?next ?mode ?np ?sup ?u ?step ?judgement <> None =>
          exact (try_compare_origin_left_step_total w inj norm p next mode np sup u step judgement
            (fun child lower => recurse_total child lower _ guards)) end].
-     all: lazymatch goal with |- context [try_inspect_origin_right_guard ?w ?inj ?norm ?comp ?g ?p ?next ?sup ?np] =>
+     all: lazymatch goal with |- context [try_inspect_origin_right_guard ?w ?inj ?heads ?norm ?comp ?g ?p ?next ?sup ?np] =>
        pose proof (inspect_origin_right_stopped w inj hHeads norm comp g p next sup np
          (fun child lower => recurse_total child lower _ g) rightStopped) as rightHead;
-       pose proof (inspect_origin_right_guard_coverage w inj norm comp g p next sup np
+       pose proof (inspect_origin_right_guard_coverage w inj heads norm comp g p next sup np
          (fun child lower => recurse_total child lower _ g)) as rightCoverage;
-       pose proof (inspect_origin_right_guard_preserves w inj norm comp g p next sup np _ _ leftCoverage) as carried;
-       destruct (try_inspect_origin_right_guard w inj norm comp g p next sup np)
+       pose proof (inspect_origin_right_guard_preserves w inj heads norm comp g p next sup np _ _ leftCoverage) as carried;
+       destruct (try_inspect_origin_right_guard w inj heads norm comp g p next sup np)
          as [[[u [step judgement]]|both]|] eqn:rightInspected
      end.
      all: try solve [apply option_map_progress;
