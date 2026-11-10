@@ -257,6 +257,7 @@ Context (wft : wf Σt) (modeled : realized_env_model Σt gt) (ne : kn <> tg) (ft
   (sht : forall sel, iblock_shape mt sel)
   (transfer : mvp_transfer_okb rest kn tg md)
   (copy : mvp_copy_okb rest kn tg md)
+  (deps : mvp_deps_okb rest kn tg md)
   (keys_consistent : forall k cmd, In k (mvp_keys rest kn tg md) -> mvp_container rest k = Some cmd ->
      consistent_instance_ext (mk_global_env univs rest retro, md.(ind_universes)) cmd.(ind_universes) k.1.2)
   φ v (valid : satisfies v (global_ext_constraints (Σt, φ))).
@@ -304,11 +305,12 @@ Proof.
   move: hocc. rw /mvp_occurrence. destruct (mvp_iocc rest kn t) eqn:hn; [|discriminate]. destruct (g <=? q); [|discriminate].
   destruct t; try discriminate.
   destruct (mvp_iocc_split _ _ _ _ _ hn) as (cdecl & body & hlk & hb & hic & hnp' & hlen' & _ & _ & hneq').
-  intros heq; injection heq; clear heq; intros hk hind; subst ind k.
   cbn [mvp_key_free] in hno.
   (* G6b: a key-free occurrence has no captures, so its abstracted key is the lowered key. *)
   have hcaps := mvp_occ_captures_nil rest q ind0 ui args hno.
-  rewrite hcaps. unfold mvp_occ_captures in hcaps. rewrite !hcaps in hin |- *. cbn [List.rev map app].
+  rewrite !hcaps.
+  intros heq; injection heq; clear heq; intros hk hind; subst ind k.
+  cbn [List.rev map app].
   have ek : forall l, map (fun a => nested_map_names (mvp_rename kn tg) (mvp_abstract [] q a)) l
     = map (fun a => nested_map_names (mvp_rename kn tg) (mvp_lower q a)) l.
   { intros l. apply map_ext. intros a. now rewrite mvp_abstract_nil. }
@@ -329,7 +331,7 @@ Proof.
   have hcmd : mvp_container rest (C, ui, k2) = Some cdecl by rw /mvp_container /= hlk.
   have hocc : mvp_ioccurrences_okb rest kn tg md.
   { move: transfer => /andP [/andP [h1 _] h2]. exact (mvp_ioccurrences_okb_of _ _ _ _ h1 h2). }
-  destruct (mvp_compile_icopies_certb rest kn tg md hocc copy _ hin) as (cmd & hc & cert).
+  destruct (mvp_compile_icopies_certb rest kn tg md hocc copy deps _ hin) as (cmd & hc & cert).
   rw hcmd in hc. injection hc as <-.
   destruct (proj1 (proj1 (mvp_copy_okb_spec rest kn tg md) copy) _ _ hin hcmd) as (cu & hargs & _).
   cbn [fst snd] in cert, hargs.
@@ -540,15 +542,15 @@ Proof.
     exact (h2 a (transpS (fun X => a ∈ X) hft ha)).
 Qed.
 
-Lemma source_field_facts b c : mvp_deps_okb rest kn tg md -> mvp_fields_okb rest kn tg md -> mvp_bounded_okb kn md ->
+Lemma source_field_facts b c : mvp_fields_okb rest kn tg md -> mvp_bounded_okb kn md ->
   In b md.(ind_bodies) -> In c b.(ind_ctors) ->
   forall i d, nth_error (List.rev c.(cstr_args)) i = Some d ->
     decl_body d = None /\ (forall ind k, mvp_occurrence rest kn tg (mvp_first_occ rest kn (List.rev c.(cstr_args))) (0 + i) (decl_type d) = Some (ind, k) -> mvp_key_free rest (0 + i) (decl_type d)) /\ src_occb kn tg #|md.(ind_bodies)| (decl_type d) /\
     (forall ind k, mvp_occurrence rest kn tg (mvp_first_occ rest kn (List.rev c.(cstr_args))) (0 + i) (decl_type d) =
        Some (ind, k) -> In k (mvp_keys rest kn tg md)).
 Proof.
-  intros deps fok bnd hb hc i d hi.
-  move: deps => /forallb_forall /(_ _ hb) /forallb_forall /(_ _ hc) hdeps.
+  intros fok bnd hb hc i d hi.
+  move: (deps) => /forallb_forall /(_ _ hb) /forallb_forall /(_ _ hc) hdeps.
   have hbody : decl_body d = None.
   { move: (proj1 (forallb_forall _ _) (mvp_depsb_assumptions _ _ _ _ _ _ _ hdeps) d (nth_error_In _ _ hi)).
     rewrite /is_assumption. by case: decl_body. }
@@ -556,7 +558,8 @@ Proof.
       Some (ind, k) -> mvp_key_free rest (0 + i) (decl_type d).
   { intros ind k ho.
     have hk := mvp_keys_complete rest kn tg md b c i d ind k hb hc hi ho.
-    have [hcf _] := mvp_copy_okb_capfree rest kn tg md _ _ _ _ _ copy hk ho.
+    have hsimp := mvp_fields_simpleb_nth _ _ _ _ 0 _ i d (ind, k) (mvp_depsb_simple _ _ _ _ _ _ _ hdeps) hi ho.
+    have [hcf _] := mvp_copy_okb_capfree rest kn tg md _ _ _ _ _ copy deps hk ho hsimp.
     destruct (mvp_depsb_occurrence_capfree _ _ _ _ _ _ _ hdeps i d (ind, k) hi ho hcf) as (ind' & u' & args' & e & h).
     by rewrite e. }
   move: fok => /forallb_forall /(_ _ hb) /forallb_forall /(_ _ hc) /forallb_forall hf.
@@ -568,7 +571,7 @@ Proof.
 Qed.
 
 Section Ctor.
-Context (src : mvp_source_okb md) (deps : mvp_deps_okb rest kn tg md) (fok : mvp_fields_okb rest kn tg md) (bnd : mvp_bounded_okb kn md)
+Context (src : mvp_source_okb md) (fok : mvp_fields_okb rest kn tg md) (bnd : mvp_bounded_okb kn md)
   (b : one_inductive_body) (hb : In b md.(ind_bodies)) (c : constructor_body) (hc : In c b.(ind_ctors))
   (pv : list ZFSet) (hl : #|pv| = np) (fit : pars_fit gt mt w pv)
   (hpenv : forall j, penv gs w md pv j ≡ penv gt w mt pv j)
@@ -620,7 +623,7 @@ Proof.
   rw ctor_fields.
   pose proof (tsat_fields_transfer (mvp_first_occ rest kn (List.rev c.(cstr_args))) 0 (List.rev c.(cstr_args))
     (fun q => mvp_params_at (mvp_npars md) q ++ map (nested_map_names (mvp_rename kn tg)) c.(cstr_indices))
-    pv (penv gs w md pv) bs (source_field_facts b c deps fok bnd hb hc) hl fit hpenv) as h.
+    pv (penv gs w md pv) bs (source_field_facts b c fok bnd hb hc) hl fit hpenv) as h.
   pose proof (tagree_vagree gt w w (nested_constructor_fields tg (mvp_instance md) #|mvp_originals rest kn tg md|
     (mvp_fields (mvp_original_field rest kn tg md (mvp_first_occ rest kn (List.rev c.(cstr_args)))) 0 (List.rev c.(cstr_args))
       (fun q => mvp_params_at (mvp_npars md) q ++ map (nested_map_names (mvp_rename kn tg)) c.(cstr_indices))))
@@ -635,7 +638,7 @@ Theorem ctor_tset_transfer :
 Proof.
   rw ctor_fields.
   refine (trans (tset_fields_transfer (mvp_first_occ rest kn (List.rev c.(cstr_args))) 0 (List.rev c.(cstr_args)) _ pv (penv gs w md pv)
-    (source_field_facts b c deps fok bnd hb hc) hl fit hpenv) _).
+    (source_field_facts b c fok bnd hb hc) hl fit hpenv) _).
   apply tset_agree; [|exact hpenv].
   exact (tagree_vagree _ _ _ _ (rm_ok _ _ modeled) (conj (fun _ => eq_refl) (fun _ => eq_refl))).
 Qed.
@@ -645,7 +648,7 @@ Proof.
   rw ctor_fields.
   pose proof (tsmall_fields_transfer (mvp_first_occ rest kn (List.rev c.(cstr_args))) n 0 (List.rev c.(cstr_args))
     (fun q => mvp_params_at (mvp_npars md) q ++ map (nested_map_names (mvp_rename kn tg)) c.(cstr_indices))
-    pv (penv gs w md pv) (source_field_facts b c deps fok bnd hb hc) hl fit hpenv) as h.
+    pv (penv gs w md pv) (source_field_facts b c fok bnd hb hc) hl fit hpenv) as h.
   pose proof (tagree_vagree gt w w (nested_constructor_fields tg (mvp_instance md) #|mvp_originals rest kn tg md|
     (mvp_fields (mvp_original_field rest kn tg md (mvp_first_occ rest kn (List.rev c.(cstr_args)))) 0 (List.rev c.(cstr_args))
       (fun q => mvp_params_at (mvp_npars md) q ++ map (nested_map_names (mvp_rename kn tg)) c.(cstr_indices))))
@@ -708,7 +711,7 @@ Proof.
 Qed.
 
 Section Body.
-Context (src : mvp_source_okb md) (deps : mvp_deps_okb rest kn tg md) (fok : mvp_fields_okb rest kn tg md) (bnd : mvp_bounded_okb kn md)
+Context (src : mvp_source_okb md) (fok : mvp_fields_okb rest kn tg md) (bnd : mvp_bounded_okb kn md)
   (idx : mvp_indices_okb kn tg md)
   (i : nat) (b : one_inductive_body) (hb : nth_error md.(ind_bodies) i = Some b).
 Let b' := nested_declaration_body tg (mvp_instance md) #|mvp_originals rest kn tg md| (mvp_params md) i
@@ -722,7 +725,7 @@ Lemma carrier_transfer pv : #|pv| = np -> pars_fit gt mt w pv ->
 Proof.
   intros hl fit. unfold ind_carrier. rw /b' /=. destruct Sort.is_propositional; [reflexivity|].
   apply fequal. rw !map_map mapi_map. unfold mapi. apply mapi_rec_eqS_nth. intros k c hk.
-  exact (fequal (fun X => repl X _) (ctor_tset_transfer deps fok bnd b (nth_error_In _ _ hb) c (nth_error_In _ _ hk)
+  exact (fequal (fun X => repl X _) (ctor_tset_transfer fok bnd b (nth_error_In _ _ hb) c (nth_error_In _ _ hk)
     pv hl fit (penv_transfer pv) i (ind_sort b))).
 Qed.
 
@@ -735,10 +738,10 @@ Proof.
   have hci := nth_error_In _ _ hk. have hpenv' := penv_transfer pv.
   split; intros [h1 [h2 h3]].
   - split; [rw (ctor_assumptions src b hbi c hci i (ind_sort b)); exact h1|split].
-    + exact (fstS (ctor_tsat_transfer deps fok bnd b hbi c hci pv hl fit (penv_transfer pv) i (ind_sort b) bs) h2).
+    + exact (fstS (ctor_tsat_transfer fok bnd b hbi c hci pv hl fit (penv_transfer pv) i (ind_sort b) bs) h2).
     + exact (trans (sym (ctor_cindices_transfer src b hbi c hci pv hpenv' i (ind_sort b) idx bs)) h3).
   - split; [rw -(ctor_assumptions src b hbi c hci i (ind_sort b)); exact h1|split].
-    + exact (sndS (ctor_tsat_transfer deps fok bnd b hbi c hci pv hl fit (penv_transfer pv) i (ind_sort b) bs) h2).
+    + exact (sndS (ctor_tsat_transfer fok bnd b hbi c hci pv hl fit (penv_transfer pv) i (ind_sort b) bs) h2).
     + exact (trans (ctor_cindices_transfer src b hbi c hci pv hpenv' i (ind_sort b) idx bs) h3).
 Qed.
 
@@ -751,10 +754,10 @@ Proof.
     cbn in hf |- *; have hci := nth_error_In _ _ hk; destruct hf as [h1 [h2 h3]];
     have hpenv' := penv_transfer pv.
   - split; [rw (ctor_assumptions src b hbi c hci i (ind_sort b)); exact h1|split].
-    + exact (fstS (ctor_tsat_transfer deps fok bnd b hbi c hci pv hl fit (penv_transfer pv) i (ind_sort b) bs) h2).
+    + exact (fstS (ctor_tsat_transfer fok bnd b hbi c hci pv hl fit (penv_transfer pv) i (ind_sort b) bs) h2).
     + exact (trans (sym (ctor_cindices_transfer src b hbi c hci pv hpenv' i (ind_sort b) idx bs)) h3).
   - split; [rw -(ctor_assumptions src b hbi c hci i (ind_sort b)); exact h1|split].
-    + exact (sndS (ctor_tsat_transfer deps fok bnd b hbi c hci pv hl fit (penv_transfer pv) i (ind_sort b) bs) h2).
+    + exact (sndS (ctor_tsat_transfer fok bnd b hbi c hci pv hl fit (penv_transfer pv) i (ind_sort b) bs) h2).
     + exact (trans (ctor_cindices_transfer src b hbi c hci pv hpenv' i (ind_sort b) idx bs) h3).
 Qed.
 

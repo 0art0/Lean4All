@@ -290,7 +290,7 @@ Context (wfΣ0 : wf Σ0) (hud : on_udecl Σ0.(universes) md.(ind_universes))
   (hidx : mvp_indexed_okb D kn target md)
   (hfo : mvp_fields_okb D kn target md) (hcv : mvp_copies_validb D kn target md)
   (hord : mvp_order_okb D kn target md) (hsorts : mvp_copy_sorts_okb D kn target md)
-  (hcopy : mvp_copy_capb D kn target md) (hdeps : mvp_deps_okb D kn target md).
+  (hcopy : mvp_copy_capb D kn target md) {wd : bool} (hdeps : mvp_deps_gokb wd D kn target md).
 
 
 (** G4: the compiled originals carry the source indices (fixed by the renaming). *)
@@ -509,7 +509,7 @@ End Env.
     a plain supported declaration. No typing premise on the compiled
     target is left to the caller. *)
 
-Theorem mvp_compiled_target_environment {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect}
+Theorem mvp_compiled_target_environment {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {wd : bool}
   univs retro rest kn target md :
   let Σ0 := mk_global_env univs rest retro in
   let mt := mvp_compile rest kn target md in
@@ -520,7 +520,7 @@ Theorem mvp_compiled_target_environment {cf : checker_flags} {gc : GuardChecker}
   mvp_indexed_okb rest kn target md ->
   mvp_fields_okb rest kn target md -> mvp_copies_validb rest kn target md ->
   mvp_order_okb rest kn target md -> mvp_copy_sorts_okb rest kn target md -> mvp_copy_capb rest kn target md ->
-  mvp_deps_okb rest kn target md ->
+  mvp_deps_gokb wd rest kn target md ->
   wf (mk_global_env univs ((target, InductiveDecl mt) :: rest) retro) ×
   (on_inductive (lift_typing typing) (Σ0, md.(ind_universes)) target mt ×
    (supported_decl target mt /\ plain_decl target mt) ×
@@ -540,7 +540,7 @@ Qed.
 Module MvpCompiledTargetModel (Import Z : IZFU) (Import C : ChoiceOp Z).
 Module Import T := NestedSupportedTarget.NestedSupportedTargetModel Z C.
 
-Theorem mvp_compiled_target_model {cf : checker_flags} univs retro rest kn target md :
+Theorem mvp_compiled_target_model {cf : checker_flags} {wd : bool} univs retro rest kn target md :
   let Σ0 := mk_global_env univs rest retro in
   let mt := mvp_compile rest kn target md in
   wf Σ0 -> env_model Σ0 -> on_udecl univs md.(ind_universes) ->
@@ -550,7 +550,7 @@ Theorem mvp_compiled_target_model {cf : checker_flags} univs retro rest kn targe
   mvp_indexed_okb rest kn target md ->
   mvp_fields_okb rest kn target md -> mvp_copies_validb rest kn target md ->
   mvp_order_okb rest kn target md -> mvp_copy_sorts_okb rest kn target md -> mvp_copy_capb rest kn target md ->
-  mvp_deps_okb rest kn target md ->
+  mvp_deps_gokb wd rest kn target md ->
   wf (mk_global_env univs ((target, InductiveDecl mt) :: rest) retro) ×
   env_model (mk_global_env univs ((target, InductiveDecl mt) :: rest) retro).
 Proof.

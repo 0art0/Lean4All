@@ -128,7 +128,7 @@ Context (wft : wf Σt) (modeled : realized_env_model Σt gt) (hg0 : genv_ok g0)
   (caps_copies : forall k cmd b j, In k (mvp_keys rest kn tg md) -> mvp_container rest k = Some cmd ->
     nth_error (mvp_copy_indices rest kn tg md k cmd) b = Some j -> caps j = #|mvp_key_caps rest kn tg md k|)
   (caps0 : forall i, i < #|md.(ind_bodies)| -> caps i = 0)
-  (src : mvp_source_okb md) (deps : mvp_deps_okb rest kn tg md) (fok : mvp_fields_okb rest kn tg md)
+  (src : mvp_source_okb md) (deps : mvp_deps_capb rest kn tg md) (fok : mvp_fields_okb rest kn tg md)
   (bnd : mvp_bounded_okb kn md) (capsok : mvp_caps_okb rest kn tg md) (idx : mvp_indices_okb kn tg md)
   (pnoc : mvp_params_noocb kn tg md) (hpa : forallb is_assumption md.(ind_params))
   (hnp : md.(ind_npars) = #|md.(ind_params)|)

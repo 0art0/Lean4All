@@ -21,7 +21,7 @@
     [nested_mvp_targetb] is proved in [NestedMvpCompileCorrect.v]. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
-From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICReflect PCUICLiftSubst PCUICClosed PCUICInductiveRenaming.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICReflect PCUICLiftSubst PCUICClosed PCUICInductiveRenaming.
 From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMvpIContainer NestedMutualSyntax NestedMutualDeclarations.
 From Stdlib Require Import ssreflect ssrbool.
 
@@ -239,11 +239,37 @@ Fixpoint mvp_dedup_nat (l : list nat) : list nat :=
   | i :: l => i :: filter (fun j => negb (j =? i)) (mvp_dedup_nat l)
   end.
 
-Definition mvp_occ_captures (q : nat) (t : term) : list nat :=
+(** The pre-G7b-2 capture collection: the bare earlier fields among the
+    key arguments, in order of first use. *)
+Definition mvp_occ_captures_old (q : nat) (t : term) : list nat :=
   match t with
   | tInd ind u args =>
     mvp_dedup_nat (flat_map (fun a => match mvp_rel_var q a with Some i => [i] | None => [] end)
       (firstn (mvp_ind_npars ind args) args))
+  | _ => []
+  end.
+
+(** The key-argument shape of the pre-G7b-2 dependency check: no earlier
+    field at all, or a bare earlier field. *)
+Definition mvp_key_dep_okb (q : nat) (a : term) : bool :=
+  noccur_between 0 q a || match a with tRel j => j <? q | _ => false end.
+
+(** G7b-2 (B9), design (c'): the captures of an occurrence are the old
+    captures first (bare earlier fields, in order of first use), then every
+    other earlier field that occurs free in some key argument (by
+    increasing de Bruijn index).  So [i] is captured iff [i < q] and [i]
+    occurs in some key argument ([mvp_occ_captures_spec]); on an occurrence
+    whose key arguments all have the old shape [mvp_key_dep_okb] the list is
+    the old one ([mvp_occ_captures_simple], the invariance lemma). *)
+Definition mvp_key_freeb (keyargs : list term) (i : nat) : bool :=
+  negb (forallb (noccur_between i 1) keyargs).
+
+Definition mvp_occ_captures (q : nat) (t : term) : list nat :=
+  match t with
+  | tInd ind u args =>
+    mvp_occ_captures_old q (tInd ind u args) ++
+    filter (fun i => negb (existsb (Nat.eqb i) (mvp_occ_captures_old q (tInd ind u args))) &&
+                     mvp_key_freeb (firstn (mvp_ind_npars ind args) args) i) (seq 0 q)
   | _ => []
   end.
 
@@ -268,24 +294,48 @@ Proof.
   by rewrite hx (IH _ hl).
 Qed.
 
+Lemma mvp_noccur_between_sub t : forall k n k' n', noccur_between k n t ->
+  k <= k' -> k' + n' <= k + n -> noccur_between k' n' t.
+Proof.
+  induction t using term_forall_list_ind; simpl; intros k0 n0 k' n' h l1 l2;
+    unfold test_predicate_k, test_branch_k, test_def in *; rtoProp; try solve_all.
+  all: try (apply/negP; move/andP => [/Nat.leb_le a /Nat.ltb_lt b];
+    move/negP: h; apply; apply/andP; split; [apply/Nat.leb_le|apply/Nat.ltb_lt]; lia).
+  all: try (repeat split; solve_all; eauto with arith).
+  all: move/orP: h => [/Nat.ltb_lt a|/Nat.leb_le a]; apply/orP; [left; apply/Nat.ltb_lt|right; apply/Nat.leb_le]; lia.
+Qed.
+
+Lemma mvp_filter_nil {A} (p : A -> bool) (l : list A) : (forall x, In x l -> p x = false) -> filter p l = [].
+Proof.
+  induction l as [|x l IH]; cbn; [reflexivity|]. intros h. rewrite (h x (or_introl eq_refl)). apply IH.
+  intros y hy. apply h. now right.
+Qed.
+
+Lemma mvp_forallb_false {A} (p : A -> bool) (l : list A) : forallb p l = false -> exists x, In x l /\ p x = false.
+Proof.
+  induction l as [|x l IH]; cbn; [discriminate|]. destruct (p x) eqn:hx; cbn.
+  - intros h. destruct (IH h) as [y [hy hp]]. exists y. split; [now right|exact hp].
+  - intros _. exists x. split; [now left|exact hx].
+Qed.
+
 (** Capture-free occurrences (every key argument avoids the fields): no
     captures, abstraction is lowering. *)
-Lemma mvp_occ_captures_nil q ind u args :
-  forallb (noccur_between 0 q) (firstn (mvp_ind_npars ind args) args) -> mvp_occ_captures q (tInd ind u args) = [].
+Lemma mvp_occ_captures_old_nil q ind u args :
+  forallb (noccur_between 0 q) (firstn (mvp_ind_npars ind args) args) -> mvp_occ_captures_old q (tInd ind u args) = [].
 Proof.
-  rewrite /mvp_occ_captures. generalize (firstn (mvp_ind_npars ind args) args) => l.
+  rewrite /mvp_occ_captures_old. generalize (firstn (mvp_ind_npars ind args) args) => l.
   intros h. suff e : flat_map (fun a => match mvp_rel_var q a with Some i => [i] | None => [] end) l = [] by rewrite e.
   move: h. induction l as [|a l IH]; cbn; [reflexivity|]. move/andP => [ha hl]. rewrite (IH hl) app_nil_r.
   destruct a; try reflexivity. rewrite /mvp_rel_var. destruct (Nat.ltb_spec n q) as [hn|hn]; [|reflexivity].
   exfalso. cbn in ha. apply Nat.leb_le in ha. lia.
 Qed.
 
-(** A capturing occurrence has a bare field variable among its key
-    arguments; the first captured field is one. *)
-Lemma mvp_occ_captures_rel q ind u args cs i : mvp_occ_captures q (tInd ind u args) = i :: cs ->
+(** A capturing occurrence (old collection) has a bare field variable among
+    its key arguments; the first captured field is one. *)
+Lemma mvp_occ_captures_old_rel q ind u args cs i : mvp_occ_captures_old q (tInd ind u args) = i :: cs ->
   In (tRel i) (firstn (mvp_ind_npars ind args) args) /\ i < q.
 Proof.
-  rewrite /mvp_occ_captures. generalize (firstn (mvp_ind_npars ind args) args) => l.
+  rewrite /mvp_occ_captures_old. generalize (firstn (mvp_ind_npars ind args) args) => l.
   intros h.
   have hd : forall l' i cs, mvp_dedup_nat l' = i :: cs -> In i l'.
   { intros [|a l'] i' cs'; cbn; [discriminate|]. intros [= <- _]. now left. }
@@ -308,22 +358,89 @@ Proof.
 Qed.
 
 (** Every bare earlier field among the key arguments is captured. *)
-Lemma mvp_occ_captures_complete q ind u args i : In (tRel i) (firstn (mvp_ind_npars ind args) args) -> i < q ->
-  In i (mvp_occ_captures q (tInd ind u args)).
+Lemma mvp_occ_captures_old_complete q ind u args i : In (tRel i) (firstn (mvp_ind_npars ind args) args) -> i < q ->
+  In i (mvp_occ_captures_old q (tInd ind u args)).
 Proof.
-  intros hin hlt. rewrite /mvp_occ_captures. apply mvp_dedup_nat_complete. apply in_flat_map. exists (tRel i).
+  intros hin hlt. rewrite /mvp_occ_captures_old. apply mvp_dedup_nat_complete. apply in_flat_map. exists (tRel i).
   split; [exact hin|]. have hl : (i <? q) = true by apply Nat.ltb_lt.
   cbn in hl |- *. rewrite hl. now left.
 Qed.
 
-Lemma mvp_occ_captures_mem q ind u args i : In i (mvp_occ_captures q (tInd ind u args)) ->
+Lemma mvp_occ_captures_old_mem q ind u args i : In i (mvp_occ_captures_old q (tInd ind u args)) ->
   In (tRel i) (firstn (mvp_ind_npars ind args) args) /\ i < q.
 Proof.
-  rewrite /mvp_occ_captures. generalize (firstn (mvp_ind_npars ind args) args) => l.
+  rewrite /mvp_occ_captures_old. generalize (firstn (mvp_ind_npars ind args) args) => l.
   intros h. apply mvp_dedup_nat_in in h. apply in_flat_map in h as (a & ha & hi).
   destruct a; try (cbn in hi; easy). unfold mvp_rel_var in hi.
   destruct (Nat.ltb_spec n q) as [hn|hn]; cbn in hi; [|easy]. destruct hi as [<-|[]]. auto.
 Qed.
+
+Lemma mvp_occ_captures_eq q ind u args : mvp_occ_captures q (tInd ind u args) =
+  mvp_occ_captures_old q (tInd ind u args) ++
+  filter (fun i => negb (existsb (Nat.eqb i) (mvp_occ_captures_old q (tInd ind u args))) &&
+                   mvp_key_freeb (firstn (mvp_ind_npars ind args) args) i) (seq 0 q).
+Proof. reflexivity. Qed.
+
+(** G7b-2: membership.  A field is captured iff it is an earlier field that
+    occurs free in some key argument. *)
+Lemma mvp_occ_captures_spec q ind u args i : In i (mvp_occ_captures q (tInd ind u args)) <->
+  i < q /\ exists a, In a (firstn (mvp_ind_npars ind args) args) /\ noccur_between i 1 a = false.
+Proof.
+  rewrite mvp_occ_captures_eq in_app_iff filter_In in_seq. split.
+  - intros [h|[hq h]].
+    + destruct (mvp_occ_captures_old_mem _ _ _ _ _ h) as [hin hlt]. split; [exact hlt|].
+      exists (tRel i). split; [exact hin|]. cbn [noccur_between].
+      apply orb_false_iff. split; [apply Nat.ltb_ge; lia|apply Nat.leb_gt; lia].
+    + split; [lia|]. move/andP: h => [_ h]. rewrite /mvp_key_freeb in h. apply negb_true_iff in h.
+      exact (mvp_forallb_false _ _ h).
+  - intros [hq [a [ha hn]]].
+    destruct (existsb (Nat.eqb i) (mvp_occ_captures_old q (tInd ind u args))) eqn:he.
+    + left. apply existsb_exists in he as [j [hj e]]. apply Nat.eqb_eq in e. now subst j.
+    + right. split; [lia|]. cbn. rewrite /mvp_key_freeb. apply negb_true_iff.
+      destruct (forallb (noccur_between i 1) (firstn (mvp_ind_npars ind args) args)) eqn:hf; [|reflexivity].
+      rewrite (proj1 (forallb_forall _ _) hf a ha) in hn. discriminate.
+Qed.
+
+Lemma mvp_occ_captures_old_incl q t i : In i (mvp_occ_captures_old q t) -> In i (mvp_occ_captures q t).
+Proof.
+  destruct t; try (cbn; easy). rewrite mvp_occ_captures_eq in_app_iff. now left.
+Qed.
+
+(** G7b-2, invariance: on an occurrence whose key arguments all have the
+    pre-G7b-2 shape (no earlier field, or a bare earlier field: what the
+    dependency check [mvp_deps_okb] of every block accepted before G7b-2
+    imposes) the capture list is the old one.  So the compiled target of
+    every such block is unchanged. *)
+Lemma mvp_occ_captures_simple q ind u args :
+  forallb (mvp_key_dep_okb q) (firstn (mvp_ind_npars ind args) args) ->
+  mvp_occ_captures q (tInd ind u args) = mvp_occ_captures_old q (tInd ind u args).
+Proof.
+  intros h. rewrite mvp_occ_captures_eq. rewrite mvp_filter_nil; [|by rewrite app_nil_r].
+  intros i hi. apply in_seq in hi.
+  destruct (existsb (Nat.eqb i) (mvp_occ_captures_old q (tInd ind u args))) eqn:he; [reflexivity|]. cbn.
+  rewrite /mvp_key_freeb. apply negb_false_iff. apply forallb_forall. intros a ha.
+  move: (proj1 (forallb_forall _ _) h a ha). rewrite /mvp_key_dep_okb. move/orP => [h0|h0].
+  - apply (mvp_noccur_between_sub a 0 q i 1 h0); lia.
+  - destruct a; try discriminate. apply Nat.ltb_lt in h0.
+    destruct (Nat.eq_dec n i) as [->|ne].
+    + exfalso. have hin := mvp_occ_captures_old_complete q ind u args i ha h0.
+      have : existsb (Nat.eqb i) (mvp_occ_captures_old q (tInd ind u args)) = true.
+      { apply existsb_exists. exists i. split; [exact hin|apply Nat.eqb_refl]. }
+      by rewrite he.
+    + cbn [noccur_between]. apply orb_true_iff. destruct (Nat.ltb_spec n i); [now left|right]. apply Nat.leb_le. lia.
+Qed.
+
+Lemma mvp_occ_captures_nil q ind u args :
+  forallb (noccur_between 0 q) (firstn (mvp_ind_npars ind args) args) -> mvp_occ_captures q (tInd ind u args) = [].
+Proof.
+  intros h. rewrite mvp_occ_captures_simple; [|exact (mvp_occ_captures_old_nil _ _ _ _ h)].
+  refine (forallb_impl _ _ _ _ h). intros a _ ha. by rewrite /mvp_key_dep_okb ha.
+Qed.
+
+(** Every bare earlier field among the key arguments is captured. *)
+Lemma mvp_occ_captures_complete q ind u args i : In (tRel i) (firstn (mvp_ind_npars ind args) args) -> i < q ->
+  In i (mvp_occ_captures q (tInd ind u args)).
+Proof. intros hin hlt. apply mvp_occ_captures_old_incl. exact (mvp_occ_captures_old_complete _ _ _ _ _ hin hlt). Qed.
 
 Lemma mvp_abstract_rel cs q i : In i cs -> i < q -> mvp_abstract cs q (tRel i) = tRel (mvp_cap_index cs i).
 Proof.
@@ -348,14 +465,7 @@ Qed.
 
 Lemma mvp_occ_captures_in q ind u args : forall cs, mvp_occ_captures q (tInd ind u args) = cs ->
   forall i, In i cs -> i < q.
-Proof.
-  rewrite /mvp_occ_captures. generalize (firstn (mvp_ind_npars ind args) args) => l.
-  have hd : forall l' i, In i (mvp_dedup_nat l') -> In i l'.
-  { induction l' as [|a l' IH]; cbn; [easy|]. intros i [->|h]; [now left|]. right. apply IH. apply filter_In in h. exact (proj1 h). }
-  intros cs <- i hi. apply hd in hi. apply in_flat_map in hi as (a & _ & ha).
-  destruct a; try (cbn in ha; easy). unfold mvp_rel_var in ha.
-  destruct (Nat.ltb_spec n q) as [hn|hn]; cbn in ha; [|easy]. destruct ha as [<-|[]]. lia.
-Qed.
+Proof. intros cs <- i hi. exact (proj1 (proj1 (mvp_occ_captures_spec _ _ _ _ _) hi)). Qed.
 
 (** The capture arguments passed to a copy at depth [d] (outermost first:
     the capture [tRel j] of the key is the field [tRel (d + j)]). *)
@@ -401,19 +511,36 @@ Definition mvp_occ_indices (t : term) : list term :=
   | _ => []
   end.
 
-(** Bridging lemmas: an occurrence whose key mentions no bare variable has
-    no captures, and its key is the lowered key prefix (the pre-G6b key). *)
-Lemma mvp_occurrence_rel_free g q t ind k : mvp_occurrence g q t = Some (ind, k) ->
+(** The pre-G7b-2 shape of an occurrence: every key argument mentions no
+    earlier field or is a bare earlier field ([mvp_key_dep_okb]).  The
+    closed-mode dependency check [mvp_deps_okb] imposes it on every
+    occurrence ([mvp_deps_okb_simple] in NestedMvpTarget.v). *)
+Definition mvp_occ_simpleb (q : nat) (t : term) : bool :=
+  match t with
+  | tInd ind u args => forallb (mvp_key_dep_okb q) (firstn (mvp_ind_npars ind args) args)
+  | _ => true
+  end.
+
+Lemma mvp_occ_captures_simpleb q t : mvp_occ_simpleb q t -> mvp_occ_captures q t = mvp_occ_captures_old q t.
+Proof. destruct t; try reflexivity. exact (mvp_occ_captures_simple _ _ _ _). Qed.
+
+(** Bridging lemmas: a simple occurrence whose key mentions no bare variable
+    has no captures, and its key is the lowered key prefix (the pre-G6b
+    key).  (Since G7b-2 simplicity is needed: [list (T n)] has the capture
+    [n] and no bare variable in its key.) *)
+Lemma mvp_occurrence_rel_free g q t ind k : mvp_occurrence g q t = Some (ind, k) -> mvp_occ_simpleb q t ->
   (forall j, ~ In (tRel j) k.2) -> mvp_occ_captures q t = [].
 Proof.
   rewrite /mvp_occurrence. destruct (mvp_iocc Σ kn t && (g <=? q)); [|discriminate].
-  destruct t as [| | | | | | | | | | ind' u args| | | | | |]; try discriminate. intros [= <- <-] hno.
-  destruct (mvp_occ_captures q (tInd ind' u args)) as [|i cs] eqn:ec; [reflexivity|].
-  exfalso. destruct (mvp_occ_captures_rel _ _ _ _ _ _ ec) as [hin hlt].
+  destruct t as [| | | | | | | | | | ind' u args| | | | | |]; try discriminate.
+  remember (mvp_occ_captures q (tInd ind' u args)) as caps eqn:ec. intros [= <- <-] hs hno.
+  have es : caps = mvp_occ_captures_old q (tInd ind' u args).
+  { rewrite ec. exact (mvp_occ_captures_simple _ _ _ _ hs). }
+  clear ec. destruct caps as [|i cs]; [reflexivity|].
+  exfalso. destruct (mvp_occ_captures_old_rel _ _ _ _ _ _ (eq_sym es)) as [hin hlt].
   apply (hno (mvp_cap_index (i :: cs) i)). cbv beta iota zeta.
   apply in_map_iff. exists (tRel i). split; [|exact hin].
-  cbv beta. change (mvp_dedup_nat _) with (mvp_occ_captures q (tInd ind' u args)).
-  rewrite ec (mvp_abstract_rel (i :: cs) q i); [now left|exact hlt|reflexivity].
+  cbv beta. rewrite (mvp_abstract_rel (i :: cs) q i); [now left|exact hlt|reflexivity].
 Qed.
 
 Lemma mvp_occurrence_capfree g q t ind k : mvp_occurrence g q t = Some (ind, k) -> mvp_occ_captures q t = [] ->
@@ -422,8 +549,9 @@ Lemma mvp_occurrence_capfree g q t ind k : mvp_occurrence g q t = Some (ind, k) 
     mvp_iocc Σ kn t /\ g <= q.
 Proof.
   rewrite /mvp_occurrence. destruct (mvp_iocc Σ kn t && (g <=? q)) eqn:hc; [|discriminate].
-  destruct t as [| | | | | | | | | | ind' u args| | | | | |]; try discriminate. intros [= <- <-] ec. exists u, args.
-  change (mvp_dedup_nat _) with (mvp_occ_captures q (tInd ind' u args)). rewrite ec.
+  destruct t as [| | | | | | | | | | ind' u args| | | | | |]; try discriminate.
+  remember (mvp_occ_captures q (tInd ind' u args)) as caps eqn:ec0. intros [= <- <-] ec. exists u, args.
+  rewrite ec.
   move/andP: hc => [hio /Nat.leb_le hg]. split; [reflexivity|]. split; [|split; [exact hio|exact hg]].
   f_equal. apply map_ext => a. by rewrite mvp_abstract_nil.
 Qed.
@@ -491,25 +619,59 @@ Definition mvp_key_caps (k : mvp_key) : list nested_binder :=
   | None => []
   end.
 
-(** The capture telescope of a key without bare variables is empty. *)
-Lemma mvp_fields_caps_nil Tc g q T k caps : (forall j, ~ In (tRel j) k.2) ->
+(** Every occurrence of the block is simple ([mvp_occ_simpleb]). *)
+Fixpoint mvp_fields_simpleb (g q : nat) (T : context) : bool :=
+  match T with
+  | [] => true
+  | d :: T =>
+    (if isSome (mvp_occurrence g q d.(decl_type)) then mvp_occ_simpleb q d.(decl_type) else true) &&
+    mvp_fields_simpleb g (S q) T
+  end.
+
+Definition mvp_keys_simpleb : bool :=
+  forallb (fun b => forallb (fun c => let Tc := List.rev c.(cstr_args) in
+    mvp_fields_simpleb (mvp_first_occ Tc) 0 Tc) b.(ind_ctors)) md.(ind_bodies).
+
+Lemma mvp_fields_simpleb_nth g q T i d ik : mvp_fields_simpleb g q T -> nth_error T i = Some d ->
+  mvp_occurrence g (q + i) d.(decl_type) = Some ik -> mvp_occ_simpleb (q + i) d.(decl_type).
+Proof.
+  induction T as [|d' T IH] in q, i |- *; intros h hi ho; destruct i; cbn in hi; try discriminate.
+  - injection hi as <-. cbn in h. move/andP: h => [h _]. rewrite Nat.add_0_r in ho |- *. by rewrite ho in h.
+  - cbn in h. move/andP: h => [_ h]. rewrite -Nat.add_succ_comm in ho |- *. exact (IH (S q) i h hi ho).
+Qed.
+
+Lemma mvp_keys_simpleb_spec b c i d ik : mvp_keys_simpleb -> In b md.(ind_bodies) -> In c b.(ind_ctors) ->
+  nth_error (List.rev c.(cstr_args)) i = Some d ->
+  mvp_occurrence (mvp_first_occ (List.rev c.(cstr_args))) i d.(decl_type) = Some ik ->
+  mvp_occ_simpleb i d.(decl_type).
+Proof.
+  move=> /forallb_forall h hb hc hi ho. move: (h b hb) => /forallb_forall /(_ c hc) hcc.
+  exact (mvp_fields_simpleb_nth _ 0 _ i d ik hcc hi ho).
+Qed.
+
+(** The capture telescope of a key without bare variables is empty, in a
+    block whose occurrences are simple. *)
+Lemma mvp_fields_caps_nil Tc g q T k caps : mvp_fields_simpleb g q T -> (forall j, ~ In (tRel j) k.2) ->
   mvp_fields_caps Tc g q T k = Some caps -> caps = [].
 Proof.
-  intros hno. induction T as [|d T IH] in q |- *; cbn; [discriminate|].
-  destruct (mvp_occurrence g q (decl_type d)) as [[ind k']|] eqn:ho; [|exact (IH _)].
-  match goal with |- context [if ?b then _ else _] => destruct b eqn:hk end; [|exact (IH _)].
+  intros hs hno. induction T as [|d T IH] in q, hs |- *; cbn; [discriminate|].
+  cbn in hs. move/andP: hs => [hd hs].
+  destruct (mvp_occurrence g q (decl_type d)) as [[ind k']|] eqn:ho; [|exact (IH _ hs)].
+  match goal with |- context [if ?b then _ else _] => destruct b eqn:hk end; [|exact (IH _ hs)].
   apply eqb_eq in hk. subst k'.
-  intros [= <-]. by rewrite (mvp_occurrence_rel_free _ _ _ _ _ ho hno).
+  intros [= <-]. by rewrite (mvp_occurrence_rel_free _ _ _ _ _ ho hd hno).
 Qed.
 
 Lemma mvp_first_some_in {A} (l : list (option A)) a : mvp_first_some l = Some a -> In (Some a) l.
 Proof. induction l as [|[x|] l IH]; cbn; [discriminate|intros [= <-]; now left|intros h; right; exact (IH h)]. Qed.
 
-Lemma mvp_key_caps_nil k : (forall j, ~ In (tRel j) k.2) -> mvp_key_caps k = [].
+Lemma mvp_key_caps_nil k : mvp_keys_simpleb -> (forall j, ~ In (tRel j) k.2) -> mvp_key_caps k = [].
 Proof.
-  intros hno. rewrite /mvp_key_caps. destruct mvp_first_some as [caps|] eqn:hf; [|reflexivity].
-  apply mvp_first_some_in in hf. apply in_concat in hf as [l [hl hf]]. apply in_map_iff in hl as [b [<- _]].
-  apply in_map_iff in hf as [c [hc _]]. exact (mvp_fields_caps_nil _ _ _ _ _ _ hno hc).
+  intros hs hno. rewrite /mvp_key_caps. destruct mvp_first_some as [caps|] eqn:hf; [|reflexivity].
+  apply mvp_first_some_in in hf. apply in_concat in hf as [l [hl hf]]. apply in_map_iff in hl as [b [<- hb]].
+  apply in_map_iff in hf as [c [hc hcin]].
+  move: hs => /forallb_forall /(_ b hb) /forallb_forall /(_ c hcin) hsc.
+  exact (mvp_fields_caps_nil _ _ _ _ _ _ hsc hno hc).
 Qed.
 
 (** G6b: capture consistency. Every occurrence of key [k] in the source

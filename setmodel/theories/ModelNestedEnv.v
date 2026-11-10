@@ -213,7 +213,7 @@ Definition mvp_nested_cap_checksb (rest : global_declarations) kn (md : mutual_i
   mvp_source_shapeb md && mvp_block_okb md && forallb is_assumption md.(ind_params) &&
   mvp_fields_okb rest kn tg md && mvp_copies_validb rest kn tg md &&
   mvp_order_okb rest kn tg md && mvp_copy_sorts_okb rest kn tg md && mvp_copy_capb rest kn tg md &&
-  mvp_deps_okb rest kn tg md && mvp_indexed_okb rest kn tg md && mvp_indices_okb kn tg md.
+  mvp_deps_capb rest kn tg md && mvp_indexed_okb rest kn tg md && mvp_indices_okb kn tg md.
 
 Definition mvp_nested_cap_okb (rest : global_declarations) (kn : kername) (md : mutual_inductive_body) : bool :=
   let tg := mvp_target_name rest kn in
@@ -231,12 +231,26 @@ Qed.
 (** Capture mode only extends the closed mode: a block passing the capture
     checks whose copy restriction holds in its closed form already passes
     [mvp_nested_okb]. *)
+Lemma mvp_nested_okb_deps rest kn md :
+  mvp_nested_okb rest kn md -> mvp_deps_okb rest kn (mvp_target_name rest kn) md.
+Proof.
+  rw /mvp_nested_okb /mvp_nested_block_checksb.
+  move=> /andP [/andP [/andP [/andP [/andP [/andP [/andP [_ h] _] _] _] _] _] _]. exact h.
+Qed.
+
+(** G7b-2: the capture gate uses the weak dependency check
+    [mvp_deps_capb]; the closed gate keeps the strict one, from which the
+    absence of captures is derived ([mvp_deps_okb_simple]).  So the closed
+    form of the copy restriction alone no longer brings a capture-mode
+    block back to the closed gate: the strict dependency check is needed
+    too. *)
 Lemma mvp_nested_okb_of_cap rest kn md :
-  mvp_nested_cap_okb rest kn md -> mvp_copy_okb rest kn (mvp_target_name rest kn) md -> mvp_nested_okb rest kn md.
+  mvp_nested_cap_okb rest kn md -> mvp_copy_okb rest kn (mvp_target_name rest kn) md ->
+  mvp_deps_okb rest kn (mvp_target_name rest kn) md -> mvp_nested_okb rest kn md.
 Proof.
   rw /mvp_nested_cap_okb /mvp_nested_okb /mvp_nested_cap_checksb /mvp_nested_block_checksb.
-  move=> /andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [h1 h2] h3] h4] h5] h6] h7] _] h9] h10] h11] h12] h13] h14] h15] _] hc.
-  now rw h1 h2 h3 h4 h5 h6 h7 hc h9 h10 h11 h12 h13 h14 h15.
+  move=> /andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [h1 h2] h3] h4] h5] h6] h7] _] _] h10] h11] h12] h13] h14] h15] _] hc hd.
+  now rw h1 h2 h3 h4 h5 h6 h7 hc hd h10 h11 h12 h13 h14 h15.
 Qed.
 
 Fixpoint mvp_env_okb (decls : global_declarations) : bool :=
@@ -248,8 +262,11 @@ Fixpoint mvp_env_okb (decls : global_declarations) : bool :=
   end.
 
 (** The nested interpretation of a checked environment: plain blocks by
-    [block_step], closed-mode nested blocks ([mvp_copy_okb]) by
-    [nested_step], capture-mode nested blocks by [nested_tau_step]. *)
+    [block_step], closed-mode nested blocks ([mvp_copy_okb] and the strict
+    dependency check [mvp_deps_okb]) by [nested_step], capture-mode nested
+    blocks by [nested_tau_step].  (Before G7b-2 the discriminator was
+    [mvp_copy_okb] alone; both gates then contained [mvp_deps_okb], so the
+    branch taken on a block accepted then is unchanged.) *)
 Fixpoint genv_checked (decls : global_declarations) : genv :=
   match decls with
   | [] => genv_of []
@@ -262,7 +279,7 @@ Fixpoint genv_checked (decls : global_declarations) : genv :=
       else
         let tg := mvp_target_name rest kn in
         let mt := mvp_compile rest kn tg mdecl in
-        if mvp_copy_okb rest kn tg mdecl then nested_step g kn tg mt #|mdecl.(ind_bodies)|
+        if mvp_copy_okb rest kn tg mdecl && mvp_deps_okb rest kn tg mdecl then nested_step g kn tg mt #|mdecl.(ind_bodies)|
         else nested_tau_step g kn tg mt (mvp_caps_fn rest kn tg mdecl) #|mdecl.(ind_bodies)|
     end
   end.
@@ -414,7 +431,7 @@ Proof.
   { rewrite -(onNpars hon). exact (assumptions_context_length _ hpa). }
   exact (nested_env_model_cons univs retro rest kn md g wft modeled (rm_ok _ _ IH) hfresh
     (fun sel => nested_compiled_target_iblock_shape _ _ _ _ _ sel
-                  (mvp_compile_itargetb rest kn (mvp_target_name rest kn) md hsrc hdeps hfo (mvp_copy_okb_capb _ _ _ _ hcopy)))
+                  (mvp_compile_itargetb rest kn (mvp_target_name rest kn) md hsrc hdeps hfo (mvp_copy_okb_capb _ _ _ _ hcopy hdeps)))
     htr hcopy hkc hsrc hdeps hfo hbd hind hpn hpa hnp cls clt nop hud clo IH).
 Qed.
 
@@ -433,7 +450,7 @@ Lemma nested_target_step_cap {cf : checker_flags} univs retro rest kn md (g : ge
   mvp_indexed_okb rest kn tg md ->
   mvp_fields_okb rest kn tg md -> mvp_copies_validb rest kn tg md ->
   mvp_order_okb rest kn tg md -> mvp_copy_sorts_okb rest kn tg md -> mvp_copy_capb rest kn tg md ->
-  mvp_deps_okb rest kn tg md ->
+  mvp_deps_capb rest kn tg md ->
   wf (mk_global_env univs ((tg, InductiveDecl mt) :: rest) retro) ×
   realized_env_model (mk_global_env univs ((tg, InductiveDecl mt) :: rest) retro) (block_step g tg mt) ×
   (forall sel, ModelNestedBlockRealization.iblock_shape mt sel).
@@ -586,12 +603,14 @@ Proof.
     destruct (plain_blockb kn md) eqn:hp.
     + destruct (proj1 (plain_blockb_spec kn md) hp) as [hsup hpl].
       exact (G.realized_cons_block univs Retroknowledge.empty kn md rest _ wfr hfresh IH hud hon hsup hpl).
-    + cbn in hblk. destruct (mvp_copy_okb rest kn (mvp_target_name rest kn) md) eqn:hco.
+    + cbn in hblk.
+      destruct (mvp_copy_okb rest kn (mvp_target_name rest kn) md && mvp_deps_okb rest kn (mvp_target_name rest kn) md) eqn:hco.
       * apply (nested_cons_checked univs Retroknowledge.empty rest kn md _ wfr hfresh IH hud hon).
         destruct (mvp_nested_okb rest kn md) eqn:hn; [reflexivity|].
-        rw -hn. exact (mvp_nested_okb_of_cap rest kn md hblk hco).
+        rw -hn. move/andP: hco => [hco hde]. exact (mvp_nested_okb_of_cap rest kn md hblk hco hde).
       * destruct (mvp_nested_okb rest kn md) eqn:hn.
-        { exfalso. have h' := mvp_nested_okb_copy rest kn md hn. rw hco in h'. discriminate. }
+        { exfalso. have h' := mvp_nested_okb_copy rest kn md hn. have h'' := mvp_nested_okb_deps rest kn md hn.
+          rw h' h'' in hco. discriminate. }
         exact (nested_tau_cons_checked univs Retroknowledge.empty rest kn md _ wfr hfresh IH hud hon hblk).
 Qed.
 End ModelNestedEnv.

@@ -24,6 +24,9 @@ Proof. discriminate. Qed.
 Lemma nmbc_params : forallb is_assumption guard_tree_block.(ind_params) = true.
 Proof. reflexivity. Qed.
 
+Lemma nmbc_deps : mvp_deps_okb nmc_env nm_source nmb_target guard_tree_block = true.
+Proof. vm_compute; reflexivity. Qed.
+
 Section GuardTree.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect}
   (univs : ContextSet.t) (retro : Retroknowledge.t)
@@ -41,7 +44,7 @@ Theorem nmbc_guard_tree_target :
 Proof.
   exact (mvp_compiled_target_environment univs retro nmc_env nm_source nmb_target guard_tree_block
     wfbase hud nmbc_fresh_source nmbc_fresh_target nmbc_distinct source nmc_source_ok nmc_block_ok
-    nmbc_params ltac:(vm_compute; reflexivity) nmc_fields_ok nmc_copies_valid nmc_order_ok nmc_copy_sorts (mvp_copy_okb_capb _ _ _ _ nmc_copy_ok) ltac:(vm_compute; reflexivity)).
+    nmbc_params ltac:(vm_compute; reflexivity) nmc_fields_ok nmc_copies_valid nmc_order_ok nmc_copy_sorts (mvp_copy_okb_capb _ _ _ _ nmc_copy_ok nmbc_deps) nmbc_deps).
 Qed.
 End GuardTree.
 
@@ -60,6 +63,6 @@ Proof.
   intros wfbase model hud source.
   exact (mvp_compiled_target_model univs retro nmc_env nm_source nmb_target guard_tree_block
     wfbase model hud nmbc_fresh_source nmbc_fresh_target nmbc_distinct source nmc_source_ok nmc_block_ok
-    nmbc_params ltac:(vm_compute; reflexivity) nmc_fields_ok nmc_copies_valid nmc_order_ok nmc_copy_sorts (mvp_copy_okb_capb _ _ _ _ nmc_copy_ok) ltac:(vm_compute; reflexivity)).
+    nmbc_params ltac:(vm_compute; reflexivity) nmc_fields_ok nmc_copies_valid nmc_order_ok nmc_copy_sorts (mvp_copy_okb_capb _ _ _ _ nmc_copy_ok nmbc_deps) nmbc_deps).
 Qed.
 End NmbcModel.

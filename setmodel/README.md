@@ -359,9 +359,21 @@ semantic modes gain the matching case. First-version restrictions, pinned by
 rejected tests (`kidx_cap_*`, `kidx_app_*`, `kidx_illtyped_*`, `kidx_lam_*`):
 the index arguments are closed, universe-free and in the `mvp_infer` fragment,
 the index telescope of the named body is closed, and lambda key arguments
-still name index-free bodies only. Next is G7b-2: index arguments that are
-earlier fields (`node (n : nat) (l : list (T n)) : T (S n)`), which needs the
-compiler to capture them.
+still name index-free bodies only. G7b-2, the second stage, is done too (2026-11-10): in
+the capture mode the index arguments of a direct key argument may mention
+earlier fixed fields (`node (n : nat) (l : list (T n)) : T (S n)`,
+`kidx_cap_block`, compiled to the copy `list_T : nat -> Type` with `n` as a
+capture). The compiler now captures every earlier field that occurs free in a
+key argument (`mvp_occ_captures`; `mvp_deps_okb_captures_old` shows the capture
+lists, hence the compiled targets, of blocks accepted before are unchanged).
+The dependency check has two strengths: the closed gate keeps the strict
+`mvp_deps_okb`, the capture gate uses the weaker `mvp_deps_capb`. Restrictions
+pinned by rejected tests (`kidx_cap_nonfixed_*`, `kidx_cap_app_*`,
+`kidx_cap_illtyped_*`, `kidx_cap_lam_*`): the mentioned fields are fixed
+fields, the key argument is a direct one whose index arguments are
+universe-free and in the `mvp_infer` fragment, and lambda key arguments over
+captures are not supported yet. Next is G7c (lambda keys at indices whose
+bodies mention captures, β-fields on container fields).
 
 `ModelRealizedEnvironment.v` proves typing/conversion soundness and conditional
 consistency for an explicit semantic environment satisfying the full model

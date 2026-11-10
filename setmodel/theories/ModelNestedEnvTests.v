@@ -115,7 +115,8 @@ Definition kidx_mixed_block := kidx_block
   (idx_arg (nfv_constant nmc_nat) (idx_arg (kidx_list (kidx_at (idx_succ idx_zero)))
     (idx_arg (nfv_recursive 0 [tRel 1]) (ncv_result [idx_succ (tRel 2)])))).
 (** The index argument is an earlier field (G7b-2, captured index
-    arguments): [node (n : nat) (l : list (T n)) : T (S n)]. *)
+    arguments, accepted in the capture mode):
+    [node (n : nat) (l : list (T n)) : T (S n)]. *)
 Definition kidx_cap_block := kidx_block
   (idx_arg (nfv_constant nmc_nat) (idx_arg (kidx_list (kidx_at (tRel 0))) (ncv_result [idx_succ (tRel 1)]))).
 (** An index argument outside the [mvp_infer] fragment:
@@ -131,6 +132,39 @@ Definition kidx_lam_block := kidx_block
   (idx_arg (nfv_constant (tInd (mkInd (MPfile [], "pfbox") 0) []
      [tLambda nm_name Sort.type0 Sort.type1 nmc_nat (tSort Sort.type0) (kidx_at idx_zero)]))
     (ncv_result [idx_succ idx_zero])).
+
+(** G7b-2 (B9, second stage): index arguments over captured fields.
+    [node (n : nat) (l : list (T (S n))) : T (S (S n))]. *)
+Definition kidx_cap_succ_block := kidx_block
+  (idx_arg (nfv_constant nmc_nat) (idx_arg (kidx_list (kidx_at (idx_succ (tRel 0))))
+    (ncv_result [idx_succ (idx_succ (tRel 1))]))).
+(** Two occurrences of the same copy at different captures, with G7a:
+    [node (n m : nat) (l : list (T n)) (l' : list (T m)) (t : T n) : T (S m)]. *)
+Definition kidx_cap_two_block := kidx_block
+  (idx_arg (nfv_constant nmc_nat) (idx_arg (nfv_constant nmc_nat)
+    (idx_arg (kidx_list (kidx_at (tRel 1))) (idx_arg (kidx_list (kidx_at (tRel 1)))
+      (idx_arg (nfv_recursive 0 [tRel 3]) (ncv_result [idx_succ (tRel 3)])))))).
+(** The field in the index argument is not a fixed field:
+    [node (l0 : list (T 0)) (l : list (T l0)) : T 1]. *)
+Definition kidx_cap_nonfixed_block := kidx_block
+  (idx_arg (kidx_list (kidx_at idx_zero)) (idx_arg (kidx_list (kidx_at (tRel 0)))
+    (ncv_result [idx_succ idx_zero]))).
+(** An index argument over a field, outside the [mvp_infer] fragment:
+    [node (n : nat) (l : list (T ((fun x => x) n))) : T (S n)]. *)
+Definition kidx_cap_app_block := kidx_block
+  (idx_arg (nfv_constant nmc_nat) (idx_arg (kidx_list (kidx_at (idx_id_app (tRel 0))))
+    (ncv_result [idx_succ (tRel 1)]))).
+(** An ill-typed index argument over a field:
+    [node (m : list nat) (l : list (T m)) : T 1]. *)
+Definition kidx_cap_illtyped_block := kidx_block
+  (idx_arg (nfv_constant (tInd (mkInd nmc_list_name 0) [] [nmc_nat])) (idx_arg (kidx_list (kidx_at (tRel 0)))
+    (ncv_result [idx_succ idx_zero]))).
+(** A lambda key argument whose body mentions a field (G7c):
+    [node (n : nat) (b : pfbox (fun _ : nat => T n)) : T (S n)]. *)
+Definition kidx_cap_lam_block := kidx_block
+  (idx_arg (nfv_constant nmc_nat) (idx_arg (nfv_constant (tInd (mkInd (MPfile [], "pfbox") 0) []
+     [tLambda nm_name Sort.type0 Sort.type1 nmc_nat (tSort Sort.type0) (kidx_at (tRel 1))]))
+    (ncv_result [idx_succ (tRel 1)]))).
 
 (** G5 stage 2: indexed containers.
     [vec (A : Type0) : nat -> Type0 := vnil : vec A 0
@@ -497,17 +531,84 @@ Module ModelNestedEnvTests (Import Z : IZFU) (Import C : ChoiceOp Z).
   Example kidx_mixed_env_ok : mvp_env_okb ((nm_source, InductiveDecl kidx_mixed_block) :: nmc_ln_env) = true.
   Proof. vm_compute. reflexivity. Qed.
 
-  (** First-version restrictions of G7b-1, all still REJECTED: an index
-      argument that is a field variable ([list (T n)], the G7b-2 target), an
-      index argument outside the [mvp_infer] fragment, an ill-typed index
-      argument, and a lambda key argument over an indexed body. *)
+  (** First-version restrictions of G7b-1, still REJECTED: an index argument
+      outside the [mvp_infer] fragment, an ill-typed index argument, and a
+      lambda key argument over an indexed body.  An index argument that is a
+      field variable ([list (T n)]) stays rejected in the CLOSED mode; the
+      capture mode accepts it since G7b-2 (below). *)
   Example kidx_cap_copy_rejected : mvp_copy_okb nmc_ln_env nm_source (mvp_target_name nmc_ln_env nm_source) kidx_cap_block = false.
-  Proof. vm_compute. reflexivity. Qed.
-  Example kidx_cap_copy_cap_rejected : mvp_copy_capb nmc_ln_env nm_source (mvp_target_name nmc_ln_env nm_source) kidx_cap_block = false.
   Proof. vm_compute. reflexivity. Qed.
   Example kidx_cap_rejected : mvp_nested_okb nmc_ln_env nm_source kidx_cap_block = false.
   Proof. vm_compute. reflexivity. Qed.
-  Example kidx_cap_rejected_cap : mvp_nested_cap_okb nmc_ln_env nm_source kidx_cap_block = false.
+  (** G7b-2 (B9, second stage): an index argument of a direct key argument may
+      mention CAPTURED fields, in the capture mode only.
+      [node (n : nat) (l : list (T n)) : T (S n)] compiles to the copy
+      [list_T : nat -> Type := nil (n : nat) : list_T n
+         | cons (n : nat) (x : T n) (xs : list_T n) : list_T n]
+      and is accepted by the capture gate (the two closed-mode verdicts above
+      stay rejected: the strict dependency check [mvp_deps_okb] of the closed
+      gate does not know captures inside a key argument). *)
+  Example kidx_cap_copy_cap_ok : mvp_copy_capb nmc_ln_env nm_source (mvp_target_name nmc_ln_env nm_source) kidx_cap_block = true.
+  Proof. vm_compute. reflexivity. Qed.
+  Example kidx_cap_deps_strict_rejected : mvp_deps_okb nmc_ln_env nm_source (mvp_target_name nmc_ln_env nm_source) kidx_cap_block = false.
+  Proof. vm_compute. reflexivity. Qed.
+  Example kidx_cap_deps_cap_ok : mvp_deps_capb nmc_ln_env nm_source (mvp_target_name nmc_ln_env nm_source) kidx_cap_block = true.
+  Proof. vm_compute. reflexivity. Qed.
+  Example kidx_cap_nested_cap_ok : mvp_nested_cap_okb nmc_ln_env nm_source kidx_cap_block = true.
+  Proof. vm_compute. reflexivity. Qed.
+  Example kidx_cap_env_ok : mvp_env_okb ((nm_source, InductiveDecl kidx_cap_block) :: nmc_ln_env) = true.
+  Proof. vm_compute. reflexivity. Qed.
+  Example kidx_cap_succ_rejected : mvp_nested_okb nmc_ln_env nm_source kidx_cap_succ_block = false.
+  Proof. vm_compute. reflexivity. Qed.
+  Example kidx_cap_succ_nested_cap_ok : mvp_nested_cap_okb nmc_ln_env nm_source kidx_cap_succ_block = true.
+  Proof. vm_compute. reflexivity. Qed.
+  Example kidx_cap_succ_env_ok : mvp_env_okb ((nm_source, InductiveDecl kidx_cap_succ_block) :: nmc_ln_env) = true.
+  Proof. vm_compute. reflexivity. Qed.
+  Example kidx_cap_two_rejected : mvp_nested_okb nmc_ln_env nm_source kidx_cap_two_block = false.
+  Proof. vm_compute. reflexivity. Qed.
+  Example kidx_cap_two_nested_cap_ok : mvp_nested_cap_okb nmc_ln_env nm_source kidx_cap_two_block = true.
+  Proof. vm_compute. reflexivity. Qed.
+  Example kidx_cap_two_env_ok : mvp_env_okb ((nm_source, InductiveDecl kidx_cap_two_block) :: nmc_ln_env) = true.
+  Proof. vm_compute. reflexivity. Qed.
+  (** First-version restrictions of G7b-2, all REJECTED: a field in an index
+      argument that is not a fixed field (weak dependency check), an index
+      argument over a field outside the [mvp_infer] fragment, an ill-typed
+      one, and a lambda key argument whose body mentions a field (G7c). *)
+  Example kidx_cap_nonfixed_deps_cap_rejected : mvp_deps_capb nmc_ln_env nm_source (mvp_target_name nmc_ln_env nm_source) kidx_cap_nonfixed_block = false.
+  Proof. vm_compute. reflexivity. Qed.
+  Example kidx_cap_nonfixed_rejected : mvp_nested_okb nmc_ln_env nm_source kidx_cap_nonfixed_block = false.
+  Proof. vm_compute. reflexivity. Qed.
+  Example kidx_cap_nonfixed_rejected_cap : mvp_nested_cap_okb nmc_ln_env nm_source kidx_cap_nonfixed_block = false.
+  Proof. vm_compute. reflexivity. Qed.
+  Example kidx_cap_app_deps_cap_ok : mvp_deps_capb nmc_ln_env nm_source (mvp_target_name nmc_ln_env nm_source) kidx_cap_app_block = true.
+  Proof. vm_compute. reflexivity. Qed.
+  Example kidx_cap_app_copy_cap_rejected : mvp_copy_capb nmc_ln_env nm_source (mvp_target_name nmc_ln_env nm_source) kidx_cap_app_block = false.
+  Proof. vm_compute. reflexivity. Qed.
+  Example kidx_cap_app_rejected : mvp_nested_okb nmc_ln_env nm_source kidx_cap_app_block = false.
+  Proof. vm_compute. reflexivity. Qed.
+  Example kidx_cap_app_rejected_cap : mvp_nested_cap_okb nmc_ln_env nm_source kidx_cap_app_block = false.
+  Proof. vm_compute. reflexivity. Qed.
+  Example kidx_cap_app_env_rejected : mvp_env_okb ((nm_source, InductiveDecl kidx_cap_app_block) :: nmc_ln_env) = false.
+  Proof. vm_compute. reflexivity. Qed.
+  Example kidx_cap_illtyped_deps_cap_ok : mvp_deps_capb nmc_ln_env nm_source (mvp_target_name nmc_ln_env nm_source) kidx_cap_illtyped_block = true.
+  Proof. vm_compute. reflexivity. Qed.
+  Example kidx_cap_illtyped_copy_cap_rejected : mvp_copy_capb nmc_ln_env nm_source (mvp_target_name nmc_ln_env nm_source) kidx_cap_illtyped_block = false.
+  Proof. vm_compute. reflexivity. Qed.
+  Example kidx_cap_illtyped_rejected : mvp_nested_okb nmc_ln_env nm_source kidx_cap_illtyped_block = false.
+  Proof. vm_compute. reflexivity. Qed.
+  Example kidx_cap_illtyped_rejected_cap : mvp_nested_cap_okb nmc_ln_env nm_source kidx_cap_illtyped_block = false.
+  Proof. vm_compute. reflexivity. Qed.
+  Example kidx_cap_illtyped_env_rejected : mvp_env_okb ((nm_source, InductiveDecl kidx_cap_illtyped_block) :: nmc_ln_env) = false.
+  Proof. vm_compute. reflexivity. Qed.
+  Example kidx_cap_lam_deps_cap_ok : mvp_deps_capb pfbox_env nm_source (mvp_target_name pfbox_env nm_source) kidx_cap_lam_block = true.
+  Proof. vm_compute. reflexivity. Qed.
+  Example kidx_cap_lam_copy_cap_rejected : mvp_copy_capb pfbox_env nm_source (mvp_target_name pfbox_env nm_source) kidx_cap_lam_block = false.
+  Proof. vm_compute. reflexivity. Qed.
+  Example kidx_cap_lam_rejected : mvp_nested_okb pfbox_env nm_source kidx_cap_lam_block = false.
+  Proof. vm_compute. reflexivity. Qed.
+  Example kidx_cap_lam_rejected_cap : mvp_nested_cap_okb pfbox_env nm_source kidx_cap_lam_block = false.
+  Proof. vm_compute. reflexivity. Qed.
+  Example kidx_cap_lam_env_rejected : mvp_env_okb ((nm_source, InductiveDecl kidx_cap_lam_block) :: pfbox_env) = false.
   Proof. vm_compute. reflexivity. Qed.
   Example kidx_app_copy_rejected : mvp_copy_okb nmc_ln_env nm_source (mvp_target_name nmc_ln_env nm_source) kidx_app_block = false.
   Proof. vm_compute. reflexivity. Qed.
