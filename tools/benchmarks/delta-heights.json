@@ -1,0 +1,73 @@
+{
+  "mode": "different-head-height-scheduling",
+  "source_commit": "72afc669c5232a781197fdfe00b328f029ae52b2",
+  "runtime_source_sha256": {
+    "safechecker/theories/template-cumulativity-checker/TemplateConversionDeltaHeights.v": "dc930a752cc500b4d0e0e73463dba7d456f9b027fc00c8203359debe98c8308c",
+    "safechecker/theories/template-cumulativity-checker/TemplateConversionLazyDelta.v": "1f9a289d710919d2d08eb0a3981fcd935057d22209aeb432b6464f25af746a17",
+    "safechecker/theories/template-cumulativity-checker/TemplateConversionLazyDeltaBackend.v": "1ae1f1fd0e80dc15ffb836f2f70bba7fc87ca13c68ce1bed4248b1b8a4911e44",
+    "safechecker/theories/almost-untyped-template-checker/UntypedConversion.v": "4a3b2812499e8f5f8ee410b9fa0324162bcef68a194253f5e41505a68f0657f9"
+  },
+  "source_tree_dirty": true,
+  "measurement": "mean process CPU seconds per comparison; environment construction excluded",
+  "repeat": 100,
+  "rocq_version": "9.4+alpha 4.14.2",
+  "ocaml_version": "4.14.2",
+  "samples": [
+    {
+      "depth": 0,
+      "fallback": false,
+      "reference_seconds": 1.689e-05,
+      "lazy_seconds": 3.042e-05
+    },
+    {
+      "depth": 0,
+      "fallback": true,
+      "reference_seconds": 1.452e-05,
+      "lazy_seconds": 3.791e-05
+    },
+    {
+      "depth": 50,
+      "fallback": false,
+      "reference_seconds": 0.00021914,
+      "lazy_seconds": 3.012e-05
+    },
+    {
+      "depth": 50,
+      "fallback": true,
+      "reference_seconds": 0.00021496,
+      "lazy_seconds": 0.00023559
+    },
+    {
+      "depth": 200,
+      "fallback": false,
+      "reference_seconds": 0.00279506,
+      "lazy_seconds": 3.052e-05
+    },
+    {
+      "depth": 200,
+      "fallback": true,
+      "reference_seconds": 0.00258072,
+      "lazy_seconds": 0.00266212
+    },
+    {
+      "depth": 500,
+      "fallback": false,
+      "reference_seconds": 0.02168292,
+      "lazy_seconds": 3.03e-05
+    },
+    {
+      "depth": 500,
+      "fallback": true,
+      "reference_seconds": 0.02165222,
+      "lazy_seconds": 0.02203678
+    }
+  ],
+  "reference": "UntypedConversion.untyped_argument_conversion",
+  "candidate": "UntypedConversion.untyped_conversion",
+  "reproduce": "opam exec --switch=rocq-dev -- python3 tools/benchmark-lazy-delta.py --height-scheduling --workdir /tmp/rocq4all-height-bench --repeat 100",
+  "limitations": [
+    "Synthetic single-machine CPU samples with concurrent compilation; not a whole-checker speedup.",
+    "Environment construction and quotation are excluded.",
+    "Every observed result was Some true."
+  ]
+}

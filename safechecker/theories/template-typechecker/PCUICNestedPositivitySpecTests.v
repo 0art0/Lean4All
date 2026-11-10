@@ -63,7 +63,7 @@ Definition test_type_function (body : term) : constant_body :=
        (tSort Sort.type0) (tSort Sort.type0) body);
      cst_universes := Monomorphic_ctx;
      cst_relevance := Relevant;
-     cst_quot := None |}.
+     cst_quot := None ; cst_height := 0 |}.
 
 (** [c ty], for one of the two constants. *)
 Definition test_apply (c : kername) (ty : term) : term :=

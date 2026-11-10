@@ -605,7 +605,10 @@ Module Env.
     (** Proof relevance of this constant. *)
     cst_relevance : relevance ;
     (** Which of Lean's four quotient constants this is, if any. *)
-    cst_quot : option quot_kind }.
+    cst_quot : option quot_kind;
+    (** Definition dependency height, used only to choose delta-unfolding order.
+        Opaque constants have height zero. The hint never changes conversion. *)
+    cst_height : nat }.
 
   Inductive global_decl :=
   | ConstantDecl : constant_body -> global_decl

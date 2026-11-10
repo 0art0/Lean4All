@@ -189,7 +189,7 @@ Qed.
 Definition cst_with_body (c : Env.constant_body) b : Env.constant_body :=
   {| Env.cst_type := c.(Env.cst_type); Env.cst_body := Some b;
      Env.cst_universes := c.(Env.cst_universes); Env.cst_relevance := c.(Env.cst_relevance);
-     Env.cst_quot := c.(Env.cst_quot) |}.
+     Env.cst_quot := c.(Env.cst_quot) ; Env.cst_height := c.(Env.cst_height) |}.
 
 Definition decl_body_rel (R : term -> term -> Prop) (d d' : Env.global_decl) : Prop :=
   d = d' \/ exists c b b', d = Env.ConstantDecl c /\ c.(Env.cst_body) = Some b /\ R b b' /\

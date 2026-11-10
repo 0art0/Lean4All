@@ -52,7 +52,7 @@ From Stdlib Require Import List NArith Bool Init.Wf MSetPositive FMapPositive.
 From Partial Require Import Util Partial PFix.
 From MetaRocq.Utils Require Import utils bytestring.
 From MetaRocq.Common Require Import BasicAst Kernames Universes UnivConstraintType Environment.
-From MetaRocq.Template Require Import Ast.
+From MetaRocq.Template Require Import Ast DefinitionHeights.
 From MetaRocq.Export Require Import ExportJson ExportJsonTerm LeanAst LeanQuotient.
 Import ListNotations.
 Local Open Scope bs_scope.
@@ -431,6 +431,13 @@ Definition add_global (st : istate) (k : kername) (d : Env.global_decl) : istate
      st_decls := st_decls st |}.
 
 (** [push]: a declaration of the result. *)
+Definition definition_height (st : istate) (body : option Ast.term) : nat :=
+  constant_definition_height (fun kn =>
+    match KernameMap.find kn (st_globals st) with
+    | Some (Env.ConstantDecl cb) => cb.(Env.cst_height)
+    | _ => 0
+    end) body.
+
 Definition push (st : istate) (k : kername) (d : Env.global_decl) : istate :=
   {| st_globals := KernameMap.add k d (st_globals st); st_busy := st_busy st; st_done := st_done st;
      st_decls := (k, d) :: st_decls st |}.
@@ -1020,7 +1027,7 @@ Definition build_constant (st : istate) (env : uenv) (uctx : universes_decl) (ma
     end) in
   mlet s := sort_of (st_globals st) [] ty in
   mret (push st (kn n mask) (Env.ConstantDecl {| Env.cst_type := ty; Env.cst_body := body;
-    Env.cst_universes := uctx; Env.cst_relevance := relevance_of_sort s; Env.cst_quot := None |})).
+    Env.cst_universes := uctx; Env.cst_relevance := relevance_of_sort s; Env.cst_quot := None ; Env.cst_height := definition_height st (body) |})).
 
 (** Lean may give a constructor's parameters different binder names, and
     types only definitionally equal to the inductive arity's (an [id Type]
@@ -1067,7 +1074,7 @@ Definition build_ctor (env : uenv) (uctx : universes_decl) (mask : N) (k : kerna
         (lambdas (map (fun '(p, c) => Env.vass (decl_name p) (decl_type c)) (combine params cparams)) (rel 0)) in
       mlet s := sort_of (st_globals st) [] claimed in
       mret (push st (ctor_params_name (xk_name c) mask) (Env.ConstantDecl {| Env.cst_type := claimed;
-        Env.cst_body := Some body; Env.cst_universes := uctx; Env.cst_relevance := relevance_of_sort s; Env.cst_quot := None |}))
+        Env.cst_body := Some body; Env.cst_universes := uctx; Env.cst_relevance := relevance_of_sort s; Env.cst_quot := None ; Env.cst_height := definition_height st (Some body) |}))
     else mret st) in
   mlet cty := mlift (rename params cty) in
   let '(cds, result) := products cty in
@@ -1252,7 +1259,7 @@ Definition build_recursor (st : istate) (env : uenv) (uctx : universes_decl) (ma
   let k := kn_rec (xrec_name r) mask in
   mlet s := sort_of (st_globals st) [] ty in
   let st := add_global st k (Env.ConstantDecl {| Env.cst_type := ty; Env.cst_body := None;
-    Env.cst_universes := uctx; Env.cst_relevance := relevance_of_sort s; Env.cst_quot := None |}) in
+    Env.cst_universes := uctx; Env.cst_relevance := relevance_of_sort s; Env.cst_quot := None ; Env.cst_height := 0 |}) in
   let pars := vars (xrec_nparams r) total in
   let motive := rel (total - 1 - xrec_nparams r) in
   let ni := xrec_nindices r in
@@ -1275,7 +1282,7 @@ Definition build_recursor (st : istate) (env : uenv) (uctx : universes_decl) (ma
   mlet body := annotate (st_globals st) [] body in
   mlet s := sort_of (st_globals st) [] ty in
   mret (push st k (Env.ConstantDecl {| Env.cst_type := ty; Env.cst_body := Some body;
-    Env.cst_universes := uctx; Env.cst_relevance := relevance_of_sort s; Env.cst_quot := None |})).
+    Env.cst_universes := uctx; Env.cst_relevance := relevance_of_sort s; Env.cst_quot := None ; Env.cst_height := definition_height st (Some body) |})).
 
 (** The relevance of a primitive: the result of [Quot.ind] is a proposition. *)
 Definition quot_prim_relevance (k : quot_kind) : relevance :=
@@ -1326,7 +1333,7 @@ Definition build_quotient (st : istate) (env : uenv) (uctx : universes_decl) (ma
     let uctx := plain_universes uctx in
     mret (uctx, push st k (Env.ConstantDecl {| Env.cst_type := quot_prim_type kind; Env.cst_body := None;
       Env.cst_universes := uctx; Env.cst_relevance := quot_prim_relevance kind;
-      Env.cst_quot := Some (env_quot_kind kind) |}))
+      Env.cst_quot := Some (env_quot_kind kind) ; Env.cst_height := 0 |}))
   else
     mlet (ty, body) := mlift (match quot_sprop_def kind mask with
       | Some d => IOk d | None => IDecline "quotient at an unexpected mask" end) in
@@ -1334,7 +1341,7 @@ Definition build_quotient (st : istate) (env : uenv) (uctx : universes_decl) (ma
     mlet body := annotate (st_globals st) [] body in
     mlet s := sort_of (st_globals st) [] ty in
     mret (uctx, push st k (Env.ConstantDecl {| Env.cst_type := ty; Env.cst_body := Some body;
-      Env.cst_universes := uctx; Env.cst_relevance := relevance_of_sort s; Env.cst_quot := None |}))) in
+      Env.cst_universes := uctx; Env.cst_relevance := relevance_of_sort s; Env.cst_quot := None ; Env.cst_height := definition_height st (Some body) |}))) in
   (* The input cannot replace a fixed primitive's signature by an arbitrary
      well-formed type. The checker checks the canonical primitive at the
      exported type, in a namespace inaccessible to source constants. *)
@@ -1342,7 +1349,7 @@ Definition build_quotient (st : istate) (env : uenv) (uctx : universes_decl) (ma
   let certificate := (MPfile ["LeanDirectQuotSignatures"], snd k) in
   mlet s := sort_of (st_globals st) [] claimed in
   mret (push st certificate (Env.ConstantDecl {| Env.cst_type := claimed; Env.cst_body := Some canonical;
-    Env.cst_universes := uctx; Env.cst_relevance := relevance_of_sort s; Env.cst_quot := None |})).
+    Env.cst_universes := uctx; Env.cst_relevance := relevance_of_sort s; Env.cst_quot := None ; Env.cst_height := definition_height st (Some canonical) |})).
 
 Definition step_ensure (st : istate) (n : lean_name) (mask : N) : M istate :=
   let key := kn n mask in
@@ -1412,7 +1419,7 @@ Definition nested_rec_signature (env : uenv) (uctx : universes_decl) (mask : N)
   mlet s := sort_of (st_globals st) [] ty in
   mret (ty, add_global st (kn_rec (xrec_name r) mask)
     (Env.ConstantDecl {| Env.cst_type := ty; Env.cst_body := None;
-      Env.cst_universes := uctx; Env.cst_relevance := relevance_of_sort s; Env.cst_quot := None |})).
+      Env.cst_universes := uctx; Env.cst_relevance := relevance_of_sort s; Env.cst_quot := None ; Env.cst_height := 0 |})).
 
 (** Capture-avoiding replacement also traverses nested fixpoint bodies. *)
 Fixpoint nested_replace (k : kername) (v : term) (depth : nat) (t : term) : term :=
@@ -1537,7 +1544,7 @@ Definition build_nested_recursors (st : istate) (env : uenv) (uctx : universes_d
     mlet body := annotate (st_globals st) [] body in
     mlet s := sort_of (st_globals st) [] (dtype d) in
     mret (tt, push st k (Env.ConstantDecl {| Env.cst_type := dtype d; Env.cst_body := Some body;
-      Env.cst_universes := uctx; Env.cst_relevance := relevance_of_sort s; Env.cst_quot := None |}))) st group in
+      Env.cst_universes := uctx; Env.cst_relevance := relevance_of_sort s; Env.cst_quot := None ; Env.cst_height := definition_height st (Some body) |}))) st group in
   let st := set_busy st (fold_left (fun b k => KernameSet.remove k b) keys (st_busy st)) in
   mret (set_done st (fold_left (fun b k => KernameSet.add k b) keys (st_done st))).
 

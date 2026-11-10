@@ -35,6 +35,7 @@ Local Open Scope type_scope.
 From MetaRocq.UntypedSafeChecker Require Import UntypedLazyDeltaSoundness UntypedGlobalCompleteness
   UntypedCompleteness UntypedRecordCompleteness UntypedNeutralCompleteness UntypedCaseCompleteness.
 From MetaRocq.SafeChecker Require Import TemplateConversionLazyDeltaCompleteness.
+From MetaRocq.SafeChecker Require Import TemplateConversionDeltaHeightCorrectness.
 Section Completeness.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
   {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
@@ -66,16 +67,59 @@ Proof.
   exact (untyped_graph_value _ _ _ _ computed).
 Qed.
 
-Theorem untyped_complete Γ t u A s
+Theorem untyped_argument_complete Γ t u A s
     (left : typing Σ Γ t A) (right : typing Σ Γ u A) (sorted : typing Σ Γ A (tSort s)) :
   exists answer,
-    untyped_conversion declarations universes (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
+    untyped_argument_conversion declarations universes (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
     (answer = true <-> ∥ convSpec0 typing Σ Γ t u A ∥).
 Proof.
   eapply lazy_delta_complete; [exact wfΣ|exact hInj|exact hHeads|exact hNorm|exact hComparison| | | |exact left|exact right|exact sorted].
   - exact (untyped_lazy_delta_reference_sound wfΣ hInj hHeads hNorm hComparison translated).
   - exact untyped_lazy_delta_reference_defined.
   - exact (UntypedGlobalCompleteness.untyped_reference_complete wfΣ hInj hHeads hNorm hComparison translated).
+Qed.
+Lemma untyped_argument_defined Γ t u A B s r
+    (left : typing Σ Γ t A) (right : typing Σ Γ u B)
+    (sortedL : typing Σ Γ A (tSort s)) (sortedR : typing Σ Γ B (tSort r))
+    (related : comparable_types (Σ := Σ) Γ A B) :
+  exists answer : bool, untyped_argument_conversion declarations universes (trans_local Γ) (trans t) (trans u) ↦ Some answer.
+Proof.
+  eapply lazy_delta_defined; [exact wfΣ|exact hInj|exact hHeads|exact hNorm|exact hComparison| | |
+    exact left|exact right|exact sortedL|exact sortedR|exact related].
+  - exact (untyped_lazy_delta_reference_sound wfΣ hInj hHeads hNorm hComparison translated).
+  - exact untyped_lazy_delta_reference_defined.
+Qed.
+Theorem untyped_height_complete Γ t u A s
+    (left : typing Σ Γ t A) (right : typing Σ Γ u A) (sorted : typing Σ Γ A (tSort s)) :
+  exists answer,
+    untyped_height_conversion declarations universes (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
+    (answer = true <-> ∥ convSpec0 typing Σ Γ t u A ∥).
+Proof.
+  exact (delta_height_common wfΣ hInj hHeads hNorm
+    (TemplateConversionFoundations.TemplateConversionEnvironment.template_constants_of_translation wfΣ translated)
+    _ untyped_argument_defined untyped_argument_complete Γ t u A s left right sorted).
+Qed.
+Lemma untyped_height_defined Γ t u A B s r
+    (left : typing Σ Γ t A) (right : typing Σ Γ u B)
+    (sortedL : typing Σ Γ A (tSort s)) (sortedR : typing Σ Γ B (tSort r))
+    (related : comparable_types (Σ := Σ) Γ A B) :
+  exists answer : bool, untyped_height_conversion declarations universes (trans_local Γ) (trans t) (trans u) ↦ Some answer.
+Proof.
+  exact (delta_height_progress wfΣ hInj hHeads hNorm
+    (TemplateConversionFoundations.TemplateConversionEnvironment.template_constants_of_translation wfΣ translated)
+    _ untyped_argument_defined Γ t u A B s r left right sortedL sortedR related).
+Qed.
+Theorem untyped_complete Γ t u A s
+    (left : typing Σ Γ t A) (right : typing Σ Γ u A) (sorted : typing Σ Γ A (tSort s)) :
+  exists answer,
+    untyped_conversion declarations universes (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
+    (answer = true <-> ∥ convSpec0 typing Σ Γ t u A ∥).
+Proof.
+  eapply lazy_delta_complete; [exact wfΣ|exact hInj|exact hHeads|exact hNorm|exact hComparison| | | |
+    exact left|exact right|exact sorted].
+  - exact (untyped_height_reference_sound wfΣ hInj hHeads hNorm hComparison translated).
+  - exact untyped_height_defined.
+  - exact untyped_height_complete.
 Qed.
 (** On well-typed comparisons the optimization preserves both verdicts, not
     just successful reference executions. *)

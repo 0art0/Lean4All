@@ -283,7 +283,7 @@ Export TemplateConversionObservation TemplateConversionTransportFixtures.
 
 (** Expand the speculative phase only when it is the computation being proved.
     Keeping it folded inside recursive checker callbacks preserves proof sharing. *)
-From MetaRocq.SafeChecker Require Import TemplateConversionLazyDelta TemplateConversionLazyDeltaBackend.
+From MetaRocq.SafeChecker Require Import TemplateConversionLazyDelta TemplateConversionLazyDeltaBackend TemplateConversionDeltaHeights.
 Ltac test_lazy_delta_head application :=
   lazymatch application with
   | ?function ?argument => test_lazy_delta_head function
@@ -291,9 +291,19 @@ Ltac test_lazy_delta_head application :=
   end.
 Ltac test_lazy_delta_step finish :=
   lazymatch goal with
-  | |- ?computation ↦ _ =>
+  | |- ?computation ↦ ?answer =>
     let function := test_lazy_delta_head computation in
     lazymatch function with
+    | @TemplateDeltaHeights.compare =>
+        lazymatch computation with
+        | TemplateDeltaHeights.compare ?reference ?declarations ?Γ ?t ?u =>
+          let prefix := eval vm_compute in (TemplateDeltaHeights.schedule declarations (t,u)) in
+          let next := constr:(match prefix with
+            | None => reference Γ t u
+            | Some q => TemplateLazyDelta.positive_or_else (reference Γ (fst q) (snd q))
+                (fun _ => reference Γ t u) end) in
+          progress change (next ↦ answer); finish
+        end
     | @TemplateLazyDeltaBackend.compare =>
         progress unfold TemplateLazyDeltaBackend.compare; finish
     | @TemplateLazyDelta.compare =>

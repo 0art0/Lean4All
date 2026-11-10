@@ -24,7 +24,7 @@ Definition declaration_test_kn name : kername := (MPfile [], name).
 Definition declaration_test_constant ty body : Ast.Env.constant_body :=
   {| Ast.Env.cst_type := ty; Ast.Env.cst_body := body;
      Ast.Env.cst_universes := Monomorphic_ctx; Ast.Env.cst_relevance := Relevant;
-     Ast.Env.cst_quot := None |}.
+     Ast.Env.cst_quot := None ; Ast.Env.cst_height := 0 |}.
 Definition declaration_test_context : Ast.Env.context :=
   [Ast.Env.vass declaration_test_name (Ast.tRel 0);
    Ast.Env.vass declaration_test_name declaration_test_type].
@@ -78,7 +78,7 @@ Ltac declaration_graph :=
       unfold direct_bind; eapply hasdef_bind; [declaration_graph|cbv beta iota; declaration_reduce_ifs; declaration_graph]
   | |- p_bind _ _ ↦ _ => eapply hasdef_bind; [declaration_graph|cbv beta iota; declaration_reduce_ifs; declaration_graph]
   | |- infer_template_backend_conversion _ _ _ _ _ ↦ _ =>
-      unfold infer_template_backend_conversion; declaration_graph
+      unfold infer_template_backend_conversion, infer_template_backend_argument_conversion; declaration_graph
   | |- infer_template_backend_conversion_reference _ _ _ _ _ ↦ _ =>
       unfold infer_template_backend_conversion_reference, infer_template_conversion_with; declaration_graph
   | |- infer_template_conversion_split _ _ _ _ _ ↦ _ =>

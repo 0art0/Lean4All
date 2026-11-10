@@ -251,27 +251,29 @@ Definition c_rind (tb : table) :=
                      ind_variance := fst (snd (snd (snd (snd (snd (snd x)))))) |}))
        (fun km => match km with (_, Build_mutual_inductive_body _ _ _ _ _ _ _) => eq_refl end)).
 
-(** [(body, (name, (quot, (relevance, (type, univs)))))]. *)
+(** [(height, (body, (name, (quot, (relevance, (type, univs))))))]. *)
 Definition rconst_tuple (kc : kername * constant_body) :=
-  let c := snd kc in (cst_body c, (fst kc, (cst_quot c, (cst_relevance c, (cst_type c, cst_universes c))))).
+  let c := snd kc in (cst_height c, (cst_body c, (fst kc, (cst_quot c, (cst_relevance c, (cst_type c, cst_universes c)))))).
 
 Definition rconst_rel (tb : table) b (kc : kername * constant_body) : Prop :=
-  prod_rel (option_rel (expr_rel tb)) (prod_rel (kn_rel tb) (prod_rel eq (prod_rel eq (prod_rel (expr_rel tb) (udecl_rel_tb tb)))))
+  prod_rel eq (prod_rel (option_rel (expr_rel tb)) (prod_rel (kn_rel tb) (prod_rel eq (prod_rel eq (prod_rel (expr_rel tb) (udecl_rel_tb tb))))))
     b (rconst_tuple kc).
 
 Definition c_rconst (tb : table) :=
   c_object
-    (c_fiso (c_fpair (c_field "body" (c_option (c_ref (expr_of tb)) (fun _ => eq_refl)))
+    (c_fiso (c_fpair (c_lofield "height" c_nat (Nat.eqb 0) 0 (fun a h => eq_sym (proj1 (Nat.eqb_eq 0 a) h)))
+      (c_fpair (c_field "body" (c_option (c_ref (expr_of tb)) (fun _ => eq_refl)))
                (c_fpair (c_field "name" (c_ref (kn_of tb)))
                   (c_fpair f_quot
                      (c_fpair f_relevance (c_fpair (c_field "type" (c_ref (expr_of tb))) (c_field "univs" (c_udecl tb))
                                              eq_refl) eq_refl) eq_refl) eq_refl) eq_refl)
+       eq_refl)
        (fun b => b) rconst_tuple
-       (fun x => (fst (snd x),
+       (fun hx => let '(height, x) := hx in (fst (snd x),
                   {| cst_type := fst (snd (snd (snd (snd x)))); cst_body := fst x;
                      cst_universes := snd (snd (snd (snd (snd x)))); cst_relevance := fst (snd (snd (snd x)));
-                     cst_quot := fst (snd (snd x)) |}))
-       (fun kc => match kc with (_, Build_constant_body _ _ _ _ _) => eq_refl end)).
+                     cst_quot := fst (snd (snd x)) ; cst_height := height |}))
+       (fun kc => match kc with (_, Build_constant_body _ _ _ _ _ _) => eq_refl end)).
 
 Definition c_rconst_line (tb : table) := c_tagged "rconst" (c_rconst tb).
 Definition c_rind_line (tb : table) := c_tagged "rinductive" (c_rind tb).
@@ -487,8 +489,8 @@ Definition rindW (kn : kername) (m : mutual_inductive_body) :=
       (pairW (udeclW (ind_universes m)) (pairW (retW (ind_variance m)) (retW (ind_npars_rec m)))))))).
 
 Definition rconstW (kn : kername) (c : constant_body) :=
-  pairW (optW print_term (cst_body c)) (pairW (knW kn) (pairW (retW (cst_quot c)) (pairW (retW (cst_relevance c))
-    (pairW (print_term (cst_type c)) (udeclW (cst_universes c)))))).
+  pairW (retW (cst_height c)) (pairW (optW print_term (cst_body c)) (pairW (knW kn) (pairW (retW (cst_quot c)) (pairW (retW (cst_relevance c))
+    (pairW (print_term (cst_type c)) (udeclW (cst_universes c))))))).
 
 Definition print_decl (kd : kername * global_decl) (ws : wstate) : wstate :=
   match snd kd with
@@ -517,7 +519,7 @@ Definition print_env_checked (Σ : global_env) : option string :=
 Definition canon_cst (c : constant_body) : constant_body :=
   {| cst_type := cst_type c; cst_body := cst_body c;
      cst_universes := canon_univdecl (cst_universes c); cst_relevance := cst_relevance c;
-     cst_quot := cst_quot c |}.
+     cst_quot := cst_quot c ; cst_height := cst_height c |}.
 
 Definition canon_mib (m : mutual_inductive_body) : mutual_inductive_body :=
   {| ind_finite := ind_finite m; ind_npars := ind_npars m; ind_npars_rec := ind_npars_rec m; ind_params := ind_params m;
@@ -699,7 +701,8 @@ Section EnvPrints.
   Proof.
     intros h. apply andb_prop in h as [h1 h2].
     eapply (prints_weaken _ _ _ (rconst_tuple (kn, canon_cst c))).
-    unfold rconst_tuple. cbn [fst snd canon_cst cst_body cst_quot cst_relevance cst_type cst_universes].
+    unfold rconst_tuple. cbn [fst snd canon_cst cst_height cst_body cst_quot cst_relevance cst_type cst_universes].
+    apply prints_pair; [apply prints_eq|].
     apply prints_pair; [now apply prints_oterm|].
     apply prints_pair; [apply prints_kn|].
     apply prints_pair; [apply prints_eq|].
@@ -906,7 +909,7 @@ Definition univdecl_equiv (u v : universes_decl) : Prop :=
 Definition constant_equiv (c c' : constant_body) : Prop :=
   cst_type c = cst_type c' /\ cst_body c = cst_body c' /\
   univdecl_equiv (cst_universes c) (cst_universes c') /\ cst_relevance c = cst_relevance c' /\
-  cst_quot c = cst_quot c'.
+  cst_quot c = cst_quot c' /\ cst_height c = cst_height c'.
 
 Definition mib_equiv (m m' : mutual_inductive_body) : Prop :=
   ind_finite m = ind_finite m' /\ ind_npars m = ind_npars m' /\
@@ -1034,13 +1037,14 @@ Lemma print_decl_ext kd kd' ws : kdecl_equiv kd kd' -> print_decl kd ws = print_
 Proof.
   destruct kd as [kn d], kd' as [kn' d']. intros [e h]; cbn in e, h; subst kn'.
   destruct d as [c|m], d' as [c'|m']; cbn in h; try contradiction; cbn [print_decl snd fst]; unfold lineW.
-  - destruct c as [ty b u r q], c' as [ty' b' u' r' q'].
-    destruct h as (e1 & e2 & h & e4 & e5); cbn in e1, e2, h, e4, e5; subst.
-    unfold rconstW; cbn [cst_type cst_body cst_universes cst_relevance cst_quot].
+  - destruct c as [ty b u r q height], c' as [ty' b' u' r' q' height'].
+    destruct h as (e1 & e2 & h & e4 & e5 & eheight); cbn in e1, e2, h, e4, e5, eheight; subst.
+    unfold rconstW; cbn [cst_height cst_type cst_body cst_universes cst_relevance cst_quot].
     rewrite (pairW_ext _ _ _ _ (fun _ => eq_refl)
+      (pairW_ext _ _ _ _ (fun _ => eq_refl)
                (pairW_ext _ _ _ _ (fun _ => eq_refl) (pairW_ext _ _ _ _ (fun _ => eq_refl)
                   (pairW_ext _ _ _ _ (fun _ => eq_refl)
-                     (pairW_ext _ _ _ _ (fun _ => eq_refl) (udeclW_ext u u' h))))) ws).
+                     (pairW_ext _ _ _ _ (fun _ => eq_refl) (udeclW_ext u u' h)))))) ws).
     reflexivity.
   - destruct m as [fin np nr ps bs u var], m' as [fin' np' nr' ps' bs' u' var'].
     destruct h as (e1 & e2 & e3 & e4 & h & e6 & e7); cbn in e1, e2, e3, e4, h, e6, e7; subst.
@@ -1251,11 +1255,12 @@ Section DeclInv.
   Lemma dinv_rconst : dinv (fun kc => exportable_decl (ConstantDecl (snd kc)) = true) (jdec (c_rconst_line tb)).
   Proof.
     unfold c_rconst_line, c_rconst. apply dinv_tagged, dinv_object. eapply dinv_fiso.
-    - apply dinv_fpair; [apply dinv_field, dinv_option, dinv_expr|].
+    - apply dinv_fpair; [apply dinv_true|].
+      apply dinv_fpair; [apply dinv_field, dinv_option, dinv_expr|].
       apply dinv_fpair; [apply dinv_true|]. apply dinv_fpair; [apply dinv_true|].
       apply dinv_fpair; [apply dinv_true|].
       apply dinv_fpair; [apply dinv_field, dinv_expr|apply dinv_true].
-    - intros [[t|] [kn [q [r [ty u]]]]] [h1 [_ [_ [_ [h5 _]]]]]; cbn in *; now rewrite ?h1, h5.
+    - intros [height [[t|] [kn [q [r [ty u]]]]]] [_ [h1 [_ [_ [_ [h5 _]]]]]]; cbn in *; now rewrite ?h1, h5.
   Qed.
 
   Lemma dinv_rind : dinv (fun km => exportable_decl (InductiveDecl (snd km)) = true) (jdec (c_rind_line tb)).
@@ -1333,7 +1338,7 @@ Module Examples.
                                  cst_body := Some (tLambda (named "x") (tInd {| inductive_mind := kn_unit; inductive_ind := 0 |} [])
                                                      (tRel 0));
                                  cst_universes := Polymorphic_ctx ([nNamed "v"], UnivConstraintSet.empty);
-                                 cst_relevance := Irrelevant; cst_quot := None |});
+                                 cst_relevance := Irrelevant; cst_quot := None ; cst_height := 0 |});
           (kn_unit, InductiveDecl {| ind_finite := Finite; ind_npars := 0; ind_npars_rec := 0; ind_params := []; ind_bodies := [unit_body];
                                      ind_universes := Monomorphic_ctx; ind_variance := None |})];
        retroknowledge := {| Retroknowledge.retro_int63 := Some kn_c; Retroknowledge.retro_float64 := None;

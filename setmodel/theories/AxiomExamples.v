@@ -76,7 +76,7 @@ Definition iff_decl :=
   {| cst_type := prod s1 s1 (tSort sProp) (prod s1 s1 (tSort sProp) (tSort sProp));
      cst_body := Some (lam s1 s1 (tSort sProp) (lam s1 s1 (tSort sProp)
        (tInd (mkInd and_kn 0) [] [prod sProp sProp (tRel 1) (tRel 1); prod sProp sProp (tRel 0) (tRel 2)])));
-     cst_universes := Monomorphic_ctx; cst_relevance := Relevant; cst_quot := None |}.
+     cst_universes := Monomorphic_ctx; cst_relevance := Relevant; cst_quot := None ; cst_height := 0 |}.
 
 (** The declarations, the last one first, as in [global_declarations]. *)
 Definition rocq_decls : global_declarations :=
@@ -161,7 +161,7 @@ Definition QuotMk_kn := kn "Quot.mk".
 Definition SEq_kn := kn "Eq_sprop".
 Definition quot_mk_decl :=
   {| cst_type := g_dummy; cst_body := None; cst_universes := Monomorphic_ctx;
-     cst_relevance := Relevant; cst_quot := Some QuotMk |}.
+     cst_relevance := Relevant; cst_quot := Some QuotMk ; cst_height := 0 |}.
 Definition lean_quot_decls : global_declarations :=
   (SEq_kn, InductiveDecl (eq_block_at sSProp sSProp)) :: (QuotMk_kn, ConstantDecl quot_mk_decl) :: lean_decls.
 
@@ -310,7 +310,7 @@ Definition FalseT := tInd (mkInd False_kn 0) [] [].
 Definition not_decl :=
   {| cst_type := prod s1 s1 (tSort sProp) (tSort sProp);
      cst_body := Some (lam s1 s1 (tSort sProp) (prod sProp sProp (tRel 0) FalseT));
-     cst_universes := Monomorphic_ctx; cst_relevance := Relevant; cst_quot := None |}.
+     cst_universes := Monomorphic_ctx; cst_relevance := Relevant; cst_quot := None ; cst_height := 0 |}.
 
 Definition classical_decls : global_declarations :=
   [(not_kn, ConstantDecl not_decl); (False_kn, InductiveDecl False_block); (or_kn, InductiveDecl or_block)]
@@ -524,7 +524,7 @@ Proof. reflexivity. Qed.
 (** ** Whole environments *)
 
 Definition ax (T : term) : constant_body :=
-  {| cst_type := T; cst_body := None; cst_universes := Monomorphic_ctx; cst_relevance := Relevant; cst_quot := None |}.
+  {| cst_type := T; cst_body := None; cst_universes := Monomorphic_ctx; cst_relevance := Relevant; cst_quot := None ; cst_height := 0 |}.
 
 Definition axioms_env : global_env :=
   {| universes := ContextSet.empty; retroknowledge := Retroknowledge.empty;

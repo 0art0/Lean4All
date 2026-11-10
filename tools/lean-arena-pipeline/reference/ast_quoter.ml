@@ -311,8 +311,8 @@ struct
      ind_npars = npars; ind_npars_rec = npars_rec; ind_params = params; ind_bodies = inds;
      ind_universes = uctx; ind_variance = variance}
 
-  let mk_constant_body ty tm uctx rel =
-    {cst_type = ty; cst_body = tm; cst_universes = uctx; cst_relevance = rel; cst_quot = None}
+  let mk_constant_body ty tm uctx rel height =
+    {cst_type = ty; cst_body = tm; cst_universes = uctx; cst_relevance = rel; cst_quot = None; cst_height = height}
 
   let mk_inductive_decl bdy = InductiveDecl bdy
 

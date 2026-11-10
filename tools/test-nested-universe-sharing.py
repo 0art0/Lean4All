@@ -107,7 +107,7 @@ Definition sharing_constant name udecl :=
  (declaration_test_kn name, Ast.Env.ConstantDecl
    {| Ast.Env.cst_type := declaration_test_type; Ast.Env.cst_body := None;
       Ast.Env.cst_universes := udecl; Ast.Env.cst_relevance := Relevant;
-      Ast.Env.cst_quot := None |}).
+      Ast.Env.cst_quot := None ; Ast.Env.cst_height := 0 |}).
 Definition sharing_monomorphic := direct_prefix declaration_test_univs Retroknowledge.empty
  [sharing_constant "A" Monomorphic_ctx; sharing_constant "B" Monomorphic_ctx;
   sharing_constant "C" Monomorphic_ctx; sharing_constant "D" Monomorphic_ctx].

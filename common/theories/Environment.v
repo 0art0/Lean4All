@@ -546,14 +546,17 @@ Derive NoConfusion EqDec for quot_kind.
     cst_relevance : relevance;
     (** Which of Lean's quotient constants this is, if any.  Such a constant
         has no body and the type [quot_type] prescribes for its kind. *)
-    cst_quot : option quot_kind }.
+    cst_quot : option quot_kind;
+    (** Definition dependency height, used only to choose delta-unfolding order.
+        Opaque constants have height zero. The hint never changes conversion. *)
+    cst_height : nat }.
 
   Definition map_constant_body f decl :=
     {| cst_type := f decl.(cst_type);
        cst_body := option_map f decl.(cst_body);
        cst_universes := decl.(cst_universes);
        cst_relevance := decl.(cst_relevance);
-       cst_quot := decl.(cst_quot) |}.
+       cst_quot := decl.(cst_quot) ; cst_height := decl.(cst_height) |}.
 
   Lemma map_cst_type f decl :
     f (cst_type decl) = cst_type (map_constant_body f decl).

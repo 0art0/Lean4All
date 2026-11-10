@@ -33,7 +33,7 @@ Definition nat_with (name : ident) (ty : Ast.term) (body : option Ast.term) :
      Ast.Env.declarations := ((MPfile ["Driver"], name),
        Ast.Env.ConstantDecl {| Ast.Env.cst_type := ty; Ast.Env.cst_body := body;
          Ast.Env.cst_universes := Monomorphic_ctx; Ast.Env.cst_relevance := Relevant;
-         Ast.Env.cst_quot := None |})
+         Ast.Env.cst_quot := None ; Ast.Env.cst_height := 0 |})
        :: Σ.(Ast.Env.declarations);
      Ast.Env.retroknowledge := Σ.(Ast.Env.retroknowledge) |}.
 
@@ -229,7 +229,7 @@ Definition synthetic_env (width n : nat) : Ast.Env.global_env :=
     {| Ast.Env.cst_type := Ast.tProd (rel_name "x") tnat tnat;
        Ast.Env.cst_body := Some (synth_body width i);
        Ast.Env.cst_universes := Monomorphic_ctx; Ast.Env.cst_relevance := Relevant;
-         Ast.Env.cst_quot := None |}) in
+         Ast.Env.cst_quot := None ; Ast.Env.cst_height := 0 |}) in
   {| Ast.Env.universes := Σ.(Ast.Env.universes);
      Ast.Env.declarations := List.app (rev_map decl (seq 0 n)) Σ.(Ast.Env.declarations);
      Ast.Env.retroknowledge := Σ.(Ast.Env.retroknowledge) |}.

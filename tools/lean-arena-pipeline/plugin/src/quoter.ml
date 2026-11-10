@@ -364,7 +364,7 @@ sig
     -> quoted_variance list option
     -> quoted_mutual_inductive_body
 
-  val mk_constant_body : t (* type *) -> t option (* body *) -> quoted_universes_decl -> quoted_relevance -> quoted_constant_body
+  val mk_constant_body : t (* type *) -> t option (* body *) -> quoted_universes_decl -> quoted_relevance -> quoted_int -> quoted_constant_body
 
   val mk_inductive_decl : quoted_mutual_inductive_body -> quoted_global_decl
 
@@ -1155,6 +1155,25 @@ struct
       | NotRecord | FakeRecord -> univs)
       univs mib.mind_packets
 
+  let rec term_dependency_height lookup t =
+    match Constr.kind t with
+    | Constr.Const (c, _) -> lookup (Names.Constant.canonical c)
+    | _ -> Constr.fold (fun h child -> max h (term_dependency_height lookup child)) 0 t
+
+  let definition_heights env =
+  let cache = Hashtbl.create 127 in
+    let rec height kn =
+      match Hashtbl.find_opt cache kn with
+      | Some h -> h
+      | None ->
+        Hashtbl.add cache kn 0;
+        let decl = Environ.lookup_constant (Names.Constant.make kn kn) env in
+        let h = match decl.const_body with
+          | Def t -> 1 + term_dependency_height height t
+          | _ -> 0 in
+        Hashtbl.replace cache kn h; h in
+    height
+
   let quote_term_rec ~bypass ~opaque_access ?(with_universes=true) ?(with_restriction=true) env sigma trm =
     with_fresh_sharing (fun () ->
     let specialized_name = Sort_specialization.allocator env in
@@ -1162,6 +1181,7 @@ struct
     let visited_types = ref Mindset.empty in
     let universes = ref Univ.Level.Set.empty in
     let constants = ref [] in
+    let dependency_height = definition_heights env in
     let add quote_term quote_type trm acc =
       match trm with
       | Ind ((mi,idx), u, mib) ->
@@ -1245,7 +1265,8 @@ struct
                   raise e)
             in
             let rel = Q.quote_relevance (UVars.subst_instance_relevance subst cd.const_relevance) in
-            let cst_bdy = Q.mk_constant_body ty tm uctx rel in
+            let height = match body with None -> 0 | Some b -> 1 + term_dependency_height dependency_height b in
+            let cst_bdy = Q.mk_constant_body ty tm uctx rel (Q.quote_int height) in
             let decl = Q.mk_constant_decl cst_bdy in
             constants := (Q.quote_kn kn, decl) :: !constants)
           end
@@ -1348,8 +1369,11 @@ struct
 
   let quote_constant_body bypass opaque_access env evm cd =
     let ty, body = quote_constant_body_aux bypass opaque_access env evm cd in
+    let height = match cd.const_body with
+      | Def t -> 1 + term_dependency_height (definition_heights env) t
+      | _ -> 0 in
     Q.mk_constant_body ty body (quote_universes_decl cd.const_universes None)
-      (Q.quote_relevance cd.const_relevance)
+      (Q.quote_relevance cd.const_relevance) (Q.quote_int height)
 
   let quote_constant_entry bypass opaque_access env evm cd =
     let (ty, body) = quote_constant_body_aux bypass opaque_access env evm cd in

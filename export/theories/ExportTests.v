@@ -611,3 +611,14 @@ Proof. vm_compute. reflexivity. Qed.
 
 (** What a file looks like. *)
 Definition example_file := Eval vm_compute in print_env (fst quoted_nat).
+
+(** Scheduling hints survive the optional wire field. Older files omit it and
+    decode to zero; nonzero hints must round-trip unchanged. *)
+Definition height_example : Env.global_env :=
+  {| Env.universes := ContextSet.empty; Env.retroknowledge := Env.retroknowledge Env.empty_global_env;
+     Env.declarations := [((MPfile [], "height_example"), Env.ConstantDecl
+       {| Env.cst_type := tSort Sort.type1; Env.cst_body := Some (tSort Sort.type0);
+          Env.cst_universes := Monomorphic_ctx; Env.cst_relevance := Relevant;
+          Env.cst_quot := None; Env.cst_height := 7 |})] |}.
+Example nonzero_height_roundtrip : env_roundtrip height_example = true.
+Proof. vm_compute. reflexivity. Qed.

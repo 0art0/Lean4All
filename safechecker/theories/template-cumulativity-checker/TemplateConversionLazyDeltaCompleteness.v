@@ -219,6 +219,31 @@ Proof.
   - exact ready.
 Qed.
 
+Theorem lazy_delta_defined Γ t u A B s r
+    (left : typing Σ Γ t A) (right : typing Σ Γ u B)
+    (sortedL : typing Σ Γ A (tSort s)) (sortedR : typing Σ Γ B (tSort r))
+    (related : comparable_types (Σ := Σ) Γ A B) :
+  exists answer : bool,
+    TemplateLazyDeltaBackend.compare reference declarations universes (trans_local Γ) (trans t) (trans u) ↦ Some answer.
+Proof.
+  destruct (reference_defined Γ t u A B s r left right sortedL sortedR related) as [original original_run].
+  unfold TemplateLazyDeltaBackend.compare.
+  destruct (template_partial_shortcut (trans t) (trans u)); [now exists original|].
+  assert (ready : lazy_delta_domain (trans_local Γ) (trans t) (trans u)).
+  { apply sq. refine {| pair_context := Γ; pair_left := t; pair_right := u;
+      pair_left_type := A; pair_right_type := B; pair_left_sort := s; pair_right_sort := r;
+      pair_context_eq := eq_refl; pair_left_eq := eq_refl; pair_right_eq := eq_refl;
+      pair_left_typed := left; pair_right_typed := right;
+      pair_left_sorted := sortedL; pair_right_sorted := sortedR;
+      pair_types := related |}. }
+  destruct (lazy_delta_probe_progress _ _ _ ready) as [result [computed _]].
+  assert (nonempty : exists answer : bool, result = Some answer).
+  { destruct (compare_result_inv _ _ _ _ _ _ _ _ computed) as [yes|fallback].
+    - now exists true.
+    - exists original. exact (hasdef_unique _ _ _ fallback original_run). }
+  destruct nonempty as [answer ->]. now exists answer.
+Qed.
+
 Theorem lazy_delta_complete Γ t u A s
     (left : typing Σ Γ t A) (right : typing Σ Γ u A) (sorted : typing Σ Γ A (tSort s)) :
   exists answer,

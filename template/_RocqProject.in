@@ -4,6 +4,7 @@
 
 theories/TemplateBasicAst.v
 theories/Ast.v
+theories/DefinitionHeights.v
 theories/AstUtils.v
 
 # the quoting plugin's theory side: the monad the plugin interprets and the
@@ -28,3 +29,5 @@ translation/PCUICToTemplateVarianceTests.v
 # Template syntax and PCUIC environment adapters.
 translation/TemplateSyntaxEquality.v
 translation/TemplateEnvWalk.v
+
+translation/DefinitionHeightsTests.v

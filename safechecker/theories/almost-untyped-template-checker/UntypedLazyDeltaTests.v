@@ -21,7 +21,7 @@ Definition ld_body := T.tLambda ld_name (T.tSort Sort.type1) ld_type.
 Definition ld_declaration : E.constant_body :=
   {| E.cst_type := T.tProd ld_name (T.tSort Sort.type1) (T.tSort Sort.type1);
      E.cst_body := Some ld_body; E.cst_universes := Monomorphic_ctx;
-     E.cst_relevance := Relevant; E.cst_quot := None |}.
+     E.cst_relevance := Relevant; E.cst_quot := None ; E.cst_height := 0 |}.
 Definition ld_declarations := [(ld_kn, E.ConstantDecl ld_declaration)].
 
 (** A reference oracle that deliberately refuses the outer application.
@@ -41,7 +41,10 @@ Definition ld_probe t u :=
     (TemplateLazyDeltaBackend.head_state ld_declarations) TemplateLazyDeltaBackend.argument_state t [] u.
 
 Ltac ld_exec :=
-  first [apply hasdef_ret
+  first [test_lazy_delta_step ld_exec
+  | progress unfold untyped_height_conversion; ld_exec
+  | progress unfold untyped_argument_conversion; ld_exec
+  | apply hasdef_ret
   | apply untyped_graph_value; solve_partial_graph
   | progress cbn [ld_probe TemplateLazyDelta.compare TemplateLazyDelta.arguments
       TemplateLazyDelta.positive_or_else TemplateLazyDeltaBackend.head_relevance TemplateLazyDeltaBackend.head_state
@@ -78,10 +81,10 @@ Definition ld_dep_declaration : E.constant_body :=
        (T.tProd ld_name (T.tRel 0) (T.tSort Sort.type1));
      E.cst_body := Some (T.tLambda ld_name (T.tSort Sort.type1)
        (T.tLambda ld_name (T.tRel 0) ld_type));
-     E.cst_universes := Monomorphic_ctx; E.cst_relevance := Relevant; E.cst_quot := None |}.
+     E.cst_universes := Monomorphic_ctx; E.cst_relevance := Relevant; E.cst_quot := None ; E.cst_height := 0 |}.
 Definition ld_type_alias_declaration : E.constant_body :=
   {| E.cst_type := T.tSort Sort.type1; E.cst_body := Some ld_type;
-     E.cst_universes := Monomorphic_ctx; E.cst_relevance := Relevant; E.cst_quot := None |}.
+     E.cst_universes := Monomorphic_ctx; E.cst_relevance := Relevant; E.cst_quot := None ; E.cst_height := 0 |}.
 Definition ld_dependent_declarations :=
   [(ld_dep_kn, E.ConstantDecl ld_dep_declaration);
    (ld_alias_kn, E.ConstantDecl ld_type_alias_declaration)].
@@ -101,7 +104,7 @@ Qed.
 
 Definition ld_opaque_declaration : E.constant_body :=
   {| E.cst_type := ld_declaration.(E.cst_type); E.cst_body := None;
-     E.cst_universes := Monomorphic_ctx; E.cst_relevance := Relevant; E.cst_quot := None |}.
+     E.cst_universes := Monomorphic_ctx; E.cst_relevance := Relevant; E.cst_quot := None ; E.cst_height := 0 |}.
 Definition ld_opaque_declarations := [(ld_kn, E.ConstantDecl ld_opaque_declaration)].
 
 Example opaque_arguments_reject :

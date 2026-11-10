@@ -32,6 +32,7 @@ From MetaRocq.UntypedSafeChecker Require Import UntypedNeutralSoundness UntypedL
 Import TemplateLazyDeltaCorrectness.
 Local Open Scope type_scope.
 
+From MetaRocq.SafeChecker Require Import TemplateConversionDeltaHeightCorrectness.
 Section Soundness.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
   {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
@@ -51,8 +52,8 @@ Proof.
     (untyped_reference_checker_sound wfΣ hInj hHeads hNorm hComparison translated Γ t u computed) left right chain).
 Qed.
 
-Theorem untyped_checker_sound Γ t u :
-  untyped_conversion declarations universes (trans_local Γ) (trans t) (trans u) ↦ Some true ->
+Theorem untyped_argument_checker_sound Γ t u :
+  untyped_argument_conversion declarations universes (trans_local Γ) (trans t) (trans u) ↦ Some true ->
   untyped_convertible (Σ := Σ) Γ t u.
 Proof.
   intro computed.
@@ -60,6 +61,34 @@ Proof.
     (untyped_reference_conversion declarations universes) untyped_lazy_delta_reference_sound
     _ _ _ computed) as [fallback|neutral].
   - exact (untyped_reference_checker_sound wfΣ hInj hHeads hNorm hComparison translated Γ t u fallback).
+  - intros A B left right related. exact (heterogeneous_join wfΣ
+      (neutral eq_refl Γ t u eq_refl eq_refl eq_refl)).
+Qed.
+Theorem untyped_height_checker_sound Γ t u :
+  untyped_height_conversion declarations universes (trans_local Γ) (trans t) (trans u) ↦ Some true ->
+  untyped_convertible (Σ := Σ) Γ t u.
+Proof.
+  exact (delta_height_sound wfΣ hInj hHeads hNorm
+    (TemplateConversionFoundations.TemplateConversionEnvironment.template_constants_of_translation wfΣ translated)
+    _ untyped_argument_checker_sound Γ t u).
+Qed.
+Lemma untyped_height_reference_sound Γ' t' u' :
+  untyped_height_conversion declarations universes Γ' t' u' ↦ Some true ->
+  lazy_delta_comparison_sound (Σ := Σ) Γ' t' u'.
+Proof.
+  intros computed Γ t u -> -> -> A B left right chain.
+  exact (untyped_convertible_conversion wfΣ hInj hHeads hNorm hComparison
+    (untyped_height_checker_sound Γ t u computed) left right chain).
+Qed.
+Theorem untyped_checker_sound Γ t u :
+  untyped_conversion declarations universes (trans_local Γ) (trans t) (trans u) ↦ Some true ->
+  untyped_convertible (Σ := Σ) Γ t u.
+Proof.
+  intro computed.
+  destruct (lazy_delta_acceptance_origin wfΣ hInj hHeads hNorm hComparison
+    (untyped_height_conversion declarations universes) untyped_height_reference_sound
+    _ _ _ computed) as [fallback|neutral].
+  - exact (untyped_height_checker_sound Γ t u fallback).
   - intros A B left right related. exact (heterogeneous_join wfΣ
       (neutral eq_refl Γ t u eq_refl eq_refl eq_refl)).
 Qed.

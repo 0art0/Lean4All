@@ -29,10 +29,18 @@ Definition infer_template_backend_conversion_reference declarations universes
 
 (** Try matching constant applications before the reference comparison exposes
     their bodies. A failed argument probe resumes the original backend. *)
-Definition infer_template_backend_conversion declarations universes
+Definition infer_template_backend_argument_conversion declarations universes
     `{backend : template_split_backend declarations universes} Γ t u : partial (option bool) :=
   TemplateLazyDeltaBackend.compare
     (@infer_template_backend_conversion_reference declarations universes backend)
+    declarations universes Γ t u.
+
+From MetaRocq.SafeChecker Require Import TemplateConversionDeltaHeights TemplateConversionDeltaHeightCorrectness.
+Definition infer_template_backend_conversion declarations universes
+    `{backend : template_split_backend declarations universes} Γ t u : partial (option bool) :=
+  TemplateLazyDeltaBackend.compare
+    (TemplateDeltaHeights.compare
+      (@infer_template_backend_argument_conversion declarations universes backend) declarations)
     declarations universes Γ t u.
 
 Class direct_conversion_contract {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} (Σ : global_env_ext)
@@ -129,16 +137,16 @@ Proof.
     + apply sq. split; [split; [|exact converted]|exact normal].
       exact (conv_typing wfΣ _  _ _ _ converted).2.
   - intros Γ t u A s [left] [right] [sorted].
-    unfold infer_template_backend_conversion.
-    exact (lazy_delta_inferred_common wfΣ hInj hHeads hNorm hComparison _
+    unfold infer_template_backend_conversion, infer_template_backend_argument_conversion.
+    exact (height_lazy_inferred_common wfΣ hInj hHeads hNorm hComparison (TemplateConversionFoundations.TemplateConversionEnvironment.template_constants_of_translation wfΣ translated) _
       (fun Γ t u A s left right sorted =>
         infer_template_conversion_split_total wfΣ hInj hHeads hNorm hComparison translated (sq left) (sq right) (sq sorted))
       (fun Γ X Y a b left right =>
         infer_template_conversion_split_types wfΣ hInj hHeads hNorm hComparison translated left right)
       Γ t u A s left right sorted).
   - intros Γ X Y a b hX hY.
-    unfold infer_template_backend_conversion.
-    exact (lazy_delta_inferred_types wfΣ hInj hHeads hNorm hComparison _
+    unfold infer_template_backend_conversion, infer_template_backend_argument_conversion.
+    exact (height_lazy_inferred_types wfΣ hInj hHeads hNorm hComparison (TemplateConversionFoundations.TemplateConversionEnvironment.template_constants_of_translation wfΣ translated) _
       (fun Γ t u A s left right sorted =>
         infer_template_conversion_split_total wfΣ hInj hHeads hNorm hComparison translated (sq left) (sq right) (sq sorted))
       (fun Γ X Y a b left right =>
@@ -171,16 +179,16 @@ Proof.
     + apply sq. split; [split; [|exact converted]|exact normal].
       exact (conv_typing wfΣ _  _ _ _ converted).2.
   - intros Γ t u A s [left] [right] [sorted].
-    unfold infer_template_backend_conversion.
-    exact (lazy_delta_inferred_common wfΣ hInj hHeads hNorm hComparison _
+    unfold infer_template_backend_conversion, infer_template_backend_argument_conversion.
+    exact (height_lazy_inferred_common wfΣ hInj hHeads hNorm hComparison (staged_constants_translated wfΣ ds translated) _
       (fun Γ t u A s left right sorted =>
         infer_template_conversion_staged_total wfΣ hInj hHeads hNorm hComparison ds translated (sq left) (sq right) (sq sorted))
       (fun Γ X Y a b left right =>
         infer_template_conversion_staged_types wfΣ hInj hHeads hNorm hComparison ds translated left right)
       Γ t u A s left right sorted).
   - intros Γ X Y a b hX hY.
-    unfold infer_template_backend_conversion.
-    exact (lazy_delta_inferred_types wfΣ hInj hHeads hNorm hComparison _
+    unfold infer_template_backend_conversion, infer_template_backend_argument_conversion.
+    exact (height_lazy_inferred_types wfΣ hInj hHeads hNorm hComparison (staged_constants_translated wfΣ ds translated) _
       (fun Γ t u A s left right sorted =>
         infer_template_conversion_staged_total wfΣ hInj hHeads hNorm hComparison ds translated (sq left) (sq right) (sq sorted))
       (fun Γ X Y a b left right =>

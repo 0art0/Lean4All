@@ -48,7 +48,7 @@ Definition set_body (b : term) (kd : kername * global_decl) : kername * global_d
   | ConstantDecl c =>
     (fst kd, ConstantDecl {| cst_type := c.(cst_type); cst_body := Some b;
                               cst_universes := c.(cst_universes); cst_relevance := c.(cst_relevance);
-                              cst_quot := c.(cst_quot) |})
+                              cst_quot := c.(cst_quot) ; cst_height := c.(cst_height) |})
   | InductiveDecl _ => kd
   end.
 

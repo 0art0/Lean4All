@@ -158,7 +158,7 @@ Definition trans_constant_body (d : PE.constant_body) : TE.constant_body :=
      TE.cst_body := option_map trans d.(PE.cst_body);
      TE.cst_universes := d.(PE.cst_universes);
      TE.cst_relevance := d.(PE.cst_relevance);
-     TE.cst_quot := d.(PE.cst_quot) |}.
+     TE.cst_quot := d.(PE.cst_quot) ; TE.cst_height := d.(PE.cst_height) |}.
 
 Definition trans_minductive_body kn (d : PE.mutual_inductive_body) :
     option TE.mutual_inductive_body :=

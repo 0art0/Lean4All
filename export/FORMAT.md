@@ -373,7 +373,7 @@ Example: `fun (x : nat) => x` is
 ## 11. Declaration lines
 
 ```
-{"rconst":{"body":e|null,"name":n,"quot":"type"|"mk"|"lift"|"ind","relevance":..,"type":e,"univs":U}}
+{"rconst":{"body":e|null,"height":h,"name":n,"quot":"type"|"mk"|"lift"|"ind","relevance":..,"type":e,"univs":U}}
 {"rinductive":{"bodies":[IB..],"finite":"finite"|"cofinite"|"bifinite","name":n,"npars":p,"npars_rec":r,
                "params":CTX,"univs":U,"variance":null|["irrelevant"|"covariant"|"invariant"..]}}
 U   = "mono" | {"poly":{"cstrs":[C..],"names":[n..]}}
@@ -384,6 +384,12 @@ PB  = {"name":s,"relevance":..,"type":e}
 CTX = [{"body":e|null,"name":n,"relevance":..,"type":e}..]
 ```
 
+- **`height` is optional for constants** and defaults to zero. It is a natural-number
+  delta-unfolding hint, preserved by this format. Writers omit zero. Quotation and
+  Lean import assign a transparent definition one plus the largest referenced
+  definition height in its body; declarations without a body use zero. Hints
+  affect scheduling only: readers do not rely on their correctness for typing
+  or conversion.
 - `npars_rec` records the recursively uniform parameter prefix; it is a required
   natural number no greater than `npars`. Quotation uses Rocq’s `mind_nparams_rec`.
 - `name` of a declaration is a kername name id. The names of bodies, constructors and

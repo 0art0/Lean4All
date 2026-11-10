@@ -94,7 +94,7 @@ Ltac direct_test_exec :=
             |apply direct_bind_none; direct_test_exec]
   | |- p_bind _ _ ↦ _ => eapply hasdef_bind; [direct_test_exec|direct_test_exec]
   | |- infer_template_backend_conversion _ _ _ _ _ ↦ _ =>
-      unfold infer_template_backend_conversion; direct_test_exec
+      unfold infer_template_backend_conversion, infer_template_backend_argument_conversion; direct_test_exec
   | |- infer_template_backend_conversion_reference _ _ _ _ _ ↦ _ =>
       unfold infer_template_backend_conversion_reference, infer_template_conversion_with; direct_test_exec
   | |- infer_template_conversion_split _ _ _ _ _ ↦ _ =>
@@ -499,7 +499,7 @@ Definition direct_universe_decl univs : Ast.Env.global_declarations :=
   [(direct_universe_kn, Ast.Env.ConstantDecl
     {| Ast.Env.cst_type := Ast.tSort (Sort.sType direct_universe_var);
        Ast.Env.cst_body := None; Ast.Env.cst_universes := univs;
-       Ast.Env.cst_relevance := Relevant; Ast.Env.cst_quot := None |})].
+       Ast.Env.cst_relevance := Relevant; Ast.Env.cst_quot := None ; Ast.Env.cst_height := 0 |})].
 Definition direct_universe_run univs inst :=
   direct_constant (direct_universe_decl univs)
     (direct_instanceb direct_universe_levels UnivConstraintSet.empty) direct_universe_kn inst.
@@ -680,7 +680,7 @@ Ltac heads_step :=
             |apply direct_bind_none; heads_step]
   | |- p_bind _ _ ↦ _ => eapply hasdef_bind; [heads_step|heads_step]
   | |- infer_template_backend_conversion _ _ _ _ _ ↦ _ =>
-      unfold infer_template_backend_conversion; heads_step
+      unfold infer_template_backend_conversion, infer_template_backend_argument_conversion; heads_step
   | |- infer_template_backend_conversion_reference _ _ _ _ _ ↦ _ =>
       unfold infer_template_backend_conversion_reference, infer_template_conversion_with; heads_step
   | |- infer_template_conversion_split _ _ _ _ _ ↦ _ =>
@@ -969,7 +969,7 @@ Ltac cases_step :=
       unfold direct_bind; eapply hasdef_bind; [cases_step|cbv beta iota; cases_step]
   | |- p_bind _ _ ↦ _ => eapply hasdef_bind; [cases_step|cases_step]
   | |- infer_template_backend_conversion _ _ _ _ _ ↦ _ =>
-      unfold infer_template_backend_conversion; cases_step
+      unfold infer_template_backend_conversion, infer_template_backend_argument_conversion; cases_step
   | |- infer_template_backend_conversion_reference _ _ _ _ _ ↦ _ =>
       unfold infer_template_backend_conversion_reference, infer_template_conversion_with; cases_step
   | |- infer_template_conversion_split _ _ _ _ _ ↦ _ =>
@@ -1348,7 +1348,7 @@ Ltac hs :=
       | unfold direct_check_lambda; dbind; [hs|cbv beta iota; hs] ]
   | |- p_bind _ _ ↦ _ => pbind; [hs|hs]
   | |- infer_template_backend_conversion _ _ _ _ _ ↦ _ =>
-      unfold infer_template_backend_conversion; hs
+      unfold infer_template_backend_conversion, infer_template_backend_argument_conversion; hs
   | |- infer_template_backend_conversion_reference _ _ _ _ _ ↦ _ =>
       unfold infer_template_backend_conversion_reference, infer_template_conversion_with; hs
   | |- infer_template_conversion_split _ _ _ _ _ ↦ _ => 

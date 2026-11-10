@@ -375,9 +375,9 @@ struct
     { MC.Ast.Env.ind_finite = finite; MC.Ast.Env.ind_npars = npars; ind_npars_rec = npars_rec; MC.Ast.Env.ind_params = params;
       MC.Ast.Env.ind_bodies = inds; MC.Ast.Env.ind_universes = uctx; MC.Ast.Env.ind_variance = var }
 
-  let mk_constant_body ty body uctx rel =
+  let mk_constant_body ty body uctx rel height =
     { MC.Ast.Env.cst_type = ty; MC.Ast.Env.cst_body = body; MC.Ast.Env.cst_universes = uctx;
-      MC.Ast.Env.cst_relevance = rel; MC.Ast.Env.cst_quot = None }
+      MC.Ast.Env.cst_relevance = rel; MC.Ast.Env.cst_quot = None; MC.Ast.Env.cst_height = height }
 
   let mk_inductive_decl m = MC.Ast.Env.InductiveDecl m
   let mk_constant_decl c = MC.Ast.Env.ConstantDecl c

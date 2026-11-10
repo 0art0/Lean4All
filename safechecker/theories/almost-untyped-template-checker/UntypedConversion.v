@@ -350,5 +350,15 @@ Definition untyped_reference_conversion Σ universes Γ t u : partial (option bo
 (** Positive application congruence precedes reference delta reduction.
     The request language and [untyped_run] above remain the reference worker;
     only this public entry point adds the structurally recursive probe. *)
-Definition untyped_conversion declarations universes :=
+Definition untyped_argument_conversion declarations universes :=
   TemplateLazyDeltaBackend.compare (untyped_reference_conversion declarations universes) declarations universes.
+
+(** Larger-height heads unfold first; equal heights unfold together. *)
+From MetaRocq.SafeChecker Require Import TemplateConversionDeltaHeights.
+Definition untyped_height_conversion declarations universes :=
+  TemplateDeltaHeights.compare (untyped_argument_conversion declarations universes) declarations.
+
+(** The outer structural probe also uses height scheduling for its original
+    argument subterms. The inner probe recognizes shared heads exposed by it. *)
+Definition untyped_conversion declarations universes :=
+  TemplateLazyDeltaBackend.compare (untyped_height_conversion declarations universes) declarations universes.
