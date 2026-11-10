@@ -1,4 +1,4 @@
-# Two-context Template conversion
+# Two-context Template conversion and cumulative elaboration
 
 Implementation, associated proofs and regression fixtures are kept together here.
 See the [checker layout](../README.md#checker-directories) for dependencies and

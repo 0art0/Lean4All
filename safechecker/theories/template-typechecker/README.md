@@ -1,4 +1,4 @@
-# Term and declaration checking
+# Template term and declaration checking
 
 Implementation, associated proofs and regression fixtures are kept together here.
 See the [checker layout](../README.md#checker-directories) for dependencies and

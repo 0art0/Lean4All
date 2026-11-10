@@ -40,7 +40,7 @@ Exit codes: 0 accept, 1 reject, 2 declined or parse error, 3 usage.
 | `tools` | The Lean importer and build helpers |
 
 Inside `safechecker/theories`, implementations and their proofs are grouped into
-`pcuic-typechecker`, `template-checker`, `term-typechecker`, `nested-checker`,
+`pcuic-typechecker`, `template-cumulativity-checker`, `template-typechecker`, `nested-checker`,
 `almost-untyped-template-checker` and `environment-checker`, with shared `support` and checker-facing
 `pipeline` proofs. The
 [checker directory guide](safechecker/theories/README.md#checker-directories)

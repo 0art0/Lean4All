@@ -32,19 +32,19 @@ class CheckerLayoutTests(unittest.TestCase):
 
     def test_manifest_is_the_source_of_load_paths(self):
         self.write("safechecker/_RocqProject.in",
-                   "# -R bogus Ignored\n-R theories/term-typechecker MetaRocq.SafeChecker\n"
+                   "# -R bogus Ignored\n-R theories/template-typechecker MetaRocq.SafeChecker\n"
                    "-R ../utils/theories MetaRocq.Utils\n"
                    "-R theories/pcuic-typechecker MetaRocq.SafeChecker\n"
                    "-R theories/almost-untyped-template-checker MetaRocq.UntypedSafeChecker\n")
         self.assertEqual(LAYOUT.checker_flags(self.root, "../safechecker/theories"), [
-            "-R", "../safechecker/theories/term-typechecker", "MetaRocq.SafeChecker",
+            "-R", "../safechecker/theories/template-typechecker", "MetaRocq.SafeChecker",
             "-R", "../safechecker/theories/pcuic-typechecker", "MetaRocq.SafeChecker",
             "-R", "../safechecker/theories/almost-untyped-template-checker", "MetaRocq.UntypedSafeChecker"])
 
     def test_source_lookup_requires_unique_module(self):
-        expected = self.write("safechecker/theories/term-typechecker/GuardChecker/Guard.v", "")
+        expected = self.write("safechecker/theories/template-typechecker/GuardChecker/Guard.v", "")
         self.assertEqual(LAYOUT.checker_source(self.root, "Guard"), expected)
-        self.write("safechecker/theories/template-checker/Guard.v", "")
+        self.write("safechecker/theories/template-cumulativity-checker/Guard.v", "")
         with self.assertRaises(ValueError):
             LAYOUT.checker_source(self.root, "Guard")
 
@@ -66,13 +66,13 @@ class CheckerLayoutTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which("rocq"), "Rocq is needed for the namespace smoke test")
     def test_split_roots_preserve_qualified_imports(self):
         self.write("safechecker/_RocqProject.in",
-                   "-R theories/term-typechecker MetaRocq.SafeChecker\n"
+                   "-R theories/template-typechecker MetaRocq.SafeChecker\n"
                    "-R theories/pcuic-typechecker MetaRocq.SafeChecker\n"
                    "-R theories/almost-untyped-template-checker MetaRocq.UntypedSafeChecker\n")
         # The GuardChecker namespace occurs under more than one physical root.
         sources = [
-            ("term-typechecker/Value.v", "Definition value : nat := 1.\n"),
-            ("term-typechecker/GuardChecker/One.v", "Definition first : nat := 1.\n"),
+            ("template-typechecker/Value.v", "Definition value : nat := 1.\n"),
+            ("template-typechecker/GuardChecker/One.v", "Definition first : nat := 1.\n"),
             ("pcuic-typechecker/GuardChecker/Two.v",
              "From MetaRocq.SafeChecker.GuardChecker Require Import One.\n"
              "Definition second := first.\n"),

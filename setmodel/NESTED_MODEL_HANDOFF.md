@@ -1920,14 +1920,14 @@ construction. `nested_model_obligations` asks for exactly that.
     reads `uniform_prefix` over all bodies of the block (so appended
     bodies can lower the prefix and make the guard reject); counterexamples
     for both were built. The law is proved for `structural_guard_checker`
-    (`safechecker/theories/term-typechecker/GuardChecker/PCUICFixShapeRenameInd.v`) and the
+    (`safechecker/theories/template-typechecker/GuardChecker/PCUICFixShapeRenameInd.v`) and the
     trivial guards. `rename_agree`/`rename_mib_agree`/`rename_cstr`/... and
     `nested_map_names`/`nested_map_def`/`nested_map_context` now live in
     pcuic (`PCUICInductiveRenaming`, `PCUICInductiveRenamingFacts`);
     `NestedInductiveRenaming.v` reuses them (`rename_context` is an
     abbreviation for `nested_map_context`) and
     `NestedInductiveRenamingCases.v` re-exports
-    `safechecker/theories/term-typechecker/PCUICNestedRenamingCases.v`.
+    `safechecker/theories/template-typechecker/PCUICNestedRenamingCases.v`.
     `prefix_agree` (Round 6, `theories/NestedInductiveRenamingPrefix.v`):
     on the staged environments of `ncc_typed` it is automatic. A staged
     block `arities_decl m` has no constructors, so `uniform_prefix kn
@@ -2246,7 +2246,7 @@ fields, captures mentioning variables.
 ### Guard check (2026-11-07): no recursion through containers
 
 The structural guard used by `ConsistencySpec.v`
-(`structural_guard_checker`, `safechecker/theories/term-typechecker/GuardChecker/PCUICStructuralGuard.v:103`;
+(`structural_guard_checker`, `safechecker/theories/template-typechecker/GuardChecker/PCUICStructuralGuard.v:103`;
 `GuardDef.structural_guard Fix = FixShape.skeleton_accepted`, l.55-58,
 CoFix rejected) **cannot** recurse through a nested container:
 

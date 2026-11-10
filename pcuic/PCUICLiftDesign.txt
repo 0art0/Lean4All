@@ -316,7 +316,7 @@ Fixpoint normal_type_el_eqb (phi : UnivConstraintSet.t) (x y : normal_form) : bo
 *)
 
 (* ========================================================================= *)
-(** ** 9. Template elaboration: [safechecker/theories/template-checker/TemplateBidirectional.v] *)
+(** ** 9. Template elaboration: [safechecker/theories/template-cumulativity-checker/TemplateBidirectional.v] *)
 (* ========================================================================= *)
 
 (*

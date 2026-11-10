@@ -3,7 +3,7 @@
 This subproject proves that the kernel of `pcuic/` is consistent, by
 interpreting well-formed environments and typed terms in every model of an
 intuitionistic set theory with universes. It depends on `pcuic/` and on the
-structural guard in `safechecker/theories/term-typechecker/GuardChecker/`, not on the checker. Build it
+structural guard in `safechecker/theories/template-typechecker/GuardChecker/`, not on the checker. Build it
 with `make setmodel` from the repository root (which builds `safechecker`
 first); `make` (`make all`) builds it too.
 
@@ -32,7 +32,7 @@ proving them implement those module types for every model of the set theory.
 
 Both are stated for typing at the recursor-shaped guard
 `structural_guard_checker`
-(`safechecker/theories/term-typechecker/GuardChecker/PCUICStructuralGuard.v`), whose contract
+(`safechecker/theories/template-typechecker/GuardChecker/PCUICStructuralGuard.v`), whose contract
 `GuardCheckerCorrect` is proved
 (`PCUICStructuralGuardCorrect.structural_guard_checker_correct`). The
 statements have no premise about the guard.
@@ -1509,7 +1509,7 @@ recursion of `Acc_rect`; the guard reads non-uniform parameters as indices).
 - The axioms of Rocq's primitive types (`PrimInt63`, `PrimFloat`,
   `PrimString` and their specifications), which the PCUIC syntax mentions.
 - The definition of the guard, `structural_guard_checker` in
-  `safechecker/theories/term-typechecker/GuardChecker/PCUICStructuralGuard.v` (review surface), and the
+  `safechecker/theories/template-typechecker/GuardChecker/PCUICStructuralGuard.v` (review surface), and the
   definitions the statements use: `wf_ext`/`wf`, `typing`, and the side
   conditions `only_supported` and `plain_decl` of `SupportedSpec.v` and
   `axiom_free` and `safe_axioms` of `ConsistencySpec.v`.

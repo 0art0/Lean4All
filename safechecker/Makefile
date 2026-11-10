@@ -12,7 +12,7 @@ theory: Makefile.safechecker
 
 # Group targets build each directory and its module dependencies.
 # rocq makefile follows the ordinary module dependencies between groups.
-CHECKER_GROUPS := support pcuic-typechecker template-checker term-typechecker nested-checker almost-untyped-template-checker environment-checker pipeline
+CHECKER_GROUPS := support pcuic-typechecker template-cumulativity-checker template-typechecker nested-checker almost-untyped-template-checker environment-checker pipeline
 CHECKER_SOURCES = $(filter %.v,$(shell cat _RocqProject))
 .PHONY: $(CHECKER_GROUPS)
 $(CHECKER_GROUPS): Makefile.safechecker

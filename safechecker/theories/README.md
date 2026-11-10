@@ -17,8 +17,8 @@ names are unchanged.
 |---|---|
 | [`support`](support/) | Universe adapters, syntax, telescopes and partial-computation support |
 | [`pcuic-typechecker`](pcuic-typechecker/) | Typed PCUIC weak-head comparison, progress, soundness and completeness |
-| [`template-checker`](template-checker/) | Two-context Template conversion, cumulative elaboration, annotation/readback support and correctness |
-| [`term-typechecker`](term-typechecker/) | Core/full/staged term and declaration checking, supplied-normalizer comparison, shared positivity specifications and structural guards |
+| [`template-cumulativity-checker`](template-cumulativity-checker/) | Two-context Template conversion, cumulative elaboration, annotation/readback support and correctness |
+| [`template-typechecker`](template-typechecker/) | Core/full/staged term and declaration checking, supplied-normalizer comparison, shared positivity specifications and structural guards |
 | [`nested-checker`](nested-checker/) | Nested positivity algorithms and their reflection, soundness, completeness and termination proofs |
 | [`almost-untyped-template-checker`](almost-untyped-template-checker/) | One-context, almost-untyped conversion and all its soundness/completeness proofs |
 | [`environment-checker`](environment-checker/) | Ordinary/nested environment assembly, uniformity and environment-level correctness/refinement |
@@ -30,10 +30,10 @@ nested-positivity normalization results. Declarative metatheory stays in
 
 The main checking layers run from typed comparison through Template conversion,
 term checking, nested positivity and environment assembly to the pipeline.
-The supplied-normalizer comparison interface, `term-typechecker/PCUICSafeConversion.v`,
+The supplied-normalizer comparison interface, `template-typechecker/PCUICSafeConversion.v`,
 is also used by comparison modules in other directories, so directory grouping
 does not impose a strict dependency order. The `almost-untyped-template-checker` implementation
-consumes `template-checker`, `term-typechecker` and `nested-checker` results.
+consumes `template-cumulativity-checker`, `template-typechecker` and `nested-checker` results.
 Shared support can be used throughout.
 Environment assembly is separate because the ordinary checker also uses nested
 positivity for declaration uniformity. These dependencies do not prescribe a
@@ -187,29 +187,29 @@ through `check_template_kernel_environment_criterion_sound`. PCUIC typing also a
 nesting. `TemplateNestedKernel.v` (section `TemplateNestedKernelEnvironment`) provides the environment path for
 that criterion; its API additionally requires definedness of the requested run.
 
-[`TemplateDirectInductive.v`](term-typechecker/TemplateDirectInductive.v) checks
+[`TemplateDirectInductive.v`](template-typechecker/TemplateDirectInductive.v) checks
 parameters and indices in the completed prefix, checks constructors against
 pending signatures, then attaches the checked constructor and projection data.
-[`TemplateDirectInductiveCorrectness.v`](term-typechecker/TemplateDirectInductiveCorrectness.v)
-and [`TemplateDirectInductiveCorrectness.v`](term-typechecker/TemplateDirectInductiveCorrectness.v)
+[`TemplateDirectInductiveCorrectness.v`](template-typechecker/TemplateDirectInductiveCorrectness.v)
+and [`TemplateDirectInductiveCorrectness.v`](template-typechecker/TemplateDirectInductiveCorrectness.v)
 provide termination, soundness, and completeness results.
 
 ## Terms, conversion, and positivity
 
-[`TemplateDirectCheck.v`](term-typechecker/TemplateDirectCheck.v) implements direct inference and
+[`TemplateDirectCheck.v`](template-typechecker/TemplateDirectCheck.v) implements direct inference and
 checking. Its companion `TemplateDirectCheck*` files cover casts, global heads,
 cases, projections, recursive blocks, and application spines, together with
 soundness and completeness proofs. Runtime results are Template terms; PCUIC
 annotations and typing witnesses occur in the proofs.
 
-[`TemplateConversionTwoContexts.v`](template-checker/TemplateConversionTwoContexts.v) runs the
+[`TemplateConversionTwoContexts.v`](template-cumulativity-checker/TemplateConversionTwoContexts.v) runs the
 split conversion step with `computational_pfix`. The `TemplateConversionSplit*`
-files establish its contracts. [`TemplateStaged.v`](term-typechecker/TemplateStaged.v)
+files establish its contracts. [`TemplateStaged.v`](template-typechecker/TemplateStaged.v)
 (conversion and totality) extends those contracts
 to pending inductive signatures. Structural erasure coherence is proved in
-[`TemplateConversionVerdicts.v`](template-checker/TemplateConversionVerdicts.v).
+[`TemplateConversionVerdicts.v`](template-cumulativity-checker/TemplateConversionVerdicts.v).
 
-[`TemplateDirectPositivity.v`](term-typechecker/TemplateDirectPositivity.v) implements partial
+[`TemplateDirectPositivity.v`](template-typechecker/TemplateDirectPositivity.v) implements partial
 positivity checking with `computational_pfix`; its correctness, reflection, and
 completeness companions characterize ordinary `positive_cstr`. Its embedding
 into the container-aware typing condition supplies constructor soundness;
@@ -259,9 +259,9 @@ contracts (not axioms):
   `accept_all_guard_correct`) accepts every block, with no obligations: the
   kernel without a guard condition, i.e. typing modulo termination;
 - the recursor-shaped guard `structural_guard_checker`
-  ([`GuardChecker/PCUICStructuralGuard.v`](term-typechecker/GuardChecker/PCUICStructuralGuard.v),
+  ([`GuardChecker/PCUICStructuralGuard.v`](template-typechecker/GuardChecker/PCUICStructuralGuard.v),
   `structural_guard_checker_correct` in
-  [`GuardChecker/PCUICStructuralGuardCorrect.v`](term-typechecker/GuardChecker/PCUICStructuralGuardCorrect.v)),
+  [`GuardChecker/PCUICStructuralGuardCorrect.v`](template-typechecker/GuardChecker/PCUICStructuralGuardCorrect.v)),
   decided by `structural_guard_dec`. It runs its check on the nameless
   annotation skeleton of the block and of the inductive block it looks up, so
   it reads neither annotations nor binder names; the annotation checks are
@@ -269,7 +269,7 @@ contracts (not axioms):
   when they fail, so `type_Fix` accepts the blocks whose annotated check
   succeeds with typed obligations (`fix_obligations_skeleton`,
   `fix_guard_premises`).
-  [`GuardChecker/PCUICStructuralGuardTests.v`](term-typechecker/GuardChecker/PCUICStructuralGuardTests.v)
+  [`GuardChecker/PCUICStructuralGuardTests.v`](template-typechecker/GuardChecker/PCUICStructuralGuardTests.v)
   runs it on concrete blocks and prints the assumptions of these theorems
   (primitive-type axioms only).
 
@@ -277,7 +277,7 @@ Consistency is proved for `structural_guard_checker`, at the level of PCUIC
 typing ([`setmodel/`](../../setmodel/README.md)).
 
 The direct checker runs the Template guard it is given (`TemplateGuardChecker`,
-[`TemplateGuardSpecification.v`](term-typechecker/TemplateGuardSpecification.v)), related to the PCUIC
+[`TemplateGuardSpecification.v`](template-typechecker/TemplateGuardSpecification.v)), related to the PCUIC
 guard by `TemplateGuardCoincide` and, for the obligations,
 `TemplateGuardObligations` (`template_guard_obligations_none` for a PCUIC guard
 without obligations). The extracted checker runs at `accept_all_guard` with
@@ -335,7 +335,7 @@ lift-enabled revision `ce26e6343`:
 | Module | Before | After |
 | --- | ---: | ---: |
 | `common/theories/Environment.v` | 358.846 s | 88.554 s |
-| `term-typechecker/TemplateDirectCheckTests.v` | 656.492 s | 135.038 s |
+| `template-typechecker/TemplateDirectCheckTests.v` | 656.492 s | 135.038 s |
 | `pcuic-typechecker/PCUICSafeConversionCaseProgress.v` | 781.687 s | 705.323 s |
 
 Retroknowledge compatibility is proved one optional field at a time, avoiding
@@ -359,7 +359,7 @@ environment checks and the 17/343 universe regression/differential checks pass.
 Eight assumption audits, including public environment soundness and completeness,
 add no assumption names to the existing baseline.
 The `PCUICNativeTyping*` regression modules quote the actual native PCUIC
-`term-typechecker` declaration, verify constructor-type readback in the Rocq kernel, and
+`template-typechecker` declaration, verify constructor-type readback in the Rocq kernel, and
 build nested-positivity witnesses for every constructor. The aggregate theorem
 `native_typing_all_constructors_positive` ranges over the actual quoted
 constructor list, so coverage cannot silently omit an added constructor.
@@ -488,7 +488,7 @@ actual quoted PCUIC typing constructors (`nte_native_run`, using the native
 environment's constraints and retroknowledge). This native acceptance check is
 an extracted run, not a Rocq proof: the typed worker's proof guards carry typed
 conversion obligations that a finite call trace cannot discharge. The
-Rocq-level evidence that `term-typechecker` satisfies the comparison specification comes
+Rocq-level evidence that `template-typechecker` satisfies the comparison specification comes
 from the `PCUICNativeTyping*PositivityTests.v` witness files.
 The extraction harness resolves the opam environment once for
 all OCaml files.

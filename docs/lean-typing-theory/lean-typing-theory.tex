@@ -826,26 +826,26 @@ assembled theorem bodies take precedence over historical progress notes.
  \src{pcuic/theories/Conversion/PCUICNormalComplete.v}{comparison completeness};
  \src{pcuic/theories/Conversion/PCUICNormalComparisonEquivalence.v}{normal-comparison equivalence}.
 \item \src{template/translation/PCUICToTemplate.v}{Erasure};
- \src{safechecker/theories/template-checker/TemplateConversionTwoContexts.v}{split algorithm};
- \src{safechecker/theories/template-checker/TemplateConversionPartial.v}{local reduction and singleton guard};
- \src{safechecker/theories/template-checker/TemplateConversionHeadRanks.v}{head and reader ranks};
- \src{safechecker/theories/template-checker/TemplateConversionSplitTotality.v}{split totality and reader theorems}.
+ \src{safechecker/theories/template-cumulativity-checker/TemplateConversionTwoContexts.v}{split algorithm};
+ \src{safechecker/theories/template-cumulativity-checker/TemplateConversionPartial.v}{local reduction and singleton guard};
+ \src{safechecker/theories/template-cumulativity-checker/TemplateConversionHeadRanks.v}{head and reader ranks};
+ \src{safechecker/theories/template-cumulativity-checker/TemplateConversionSplitTotality.v}{split totality and reader theorems}.
 \item \src{safechecker/theories/almost-untyped-template-checker/UntypedConversion.v}{Almost untyped algorithm};
  \src{safechecker/theories/almost-untyped-template-checker/UntypedRelevance.v}{relevance correctness};
  \src{safechecker/theories/almost-untyped-template-checker/UntypedConversionSoundness.v}{soundness invariants};
  \src{safechecker/theories/almost-untyped-template-checker/UntypedLocalSoundness.v}{assembled soundness};
  \src{safechecker/theories/almost-untyped-template-checker/UntypedCompleteness.v}{normal-form-size induction};
  \src{safechecker/theories/almost-untyped-template-checker/UntypedGlobalCompleteness.v}{assembled termination and completeness}.
-\item \src{safechecker/theories/term-typechecker/TemplateDirectCheck.v}{Direct term inference};
+\item \src{safechecker/theories/template-typechecker/TemplateDirectCheck.v}{Direct term inference};
  \src{safechecker/theories/environment-checker/TemplateNestedKernel.v}{executable nested environment checker};
  \src{safechecker/theories/environment-checker/TemplateNestedUniformPositivity.v}{nested positivity and uniform parameters};
  \src{safechecker/theories/environment-checker/TemplateDirectKernelEnvironment.v}{direct reference checker};
  \src{safechecker/theories/environment-checker/TemplateDirectKernelCompleteness.v}{direct environment completeness};
- \src{safechecker/theories/term-typechecker/TemplateDirectInductive.v}{staged inductive checking};
- \src{safechecker/theories/term-typechecker/TemplateDirectPositivity.v}{positivity checking}.
+ \src{safechecker/theories/template-typechecker/TemplateDirectInductive.v}{staged inductive checking};
+ \src{safechecker/theories/template-typechecker/TemplateDirectPositivity.v}{positivity checking}.
 \item \src{pcuic/theories/PCUICGuardSpecification.v}{Guard contract};
  \src{safechecker/theories/support/GuardChecker/PCUICUncheckedGuard.v}{accept-all instance};
- \src{safechecker/theories/term-typechecker/GuardChecker/PCUICStructuralGuardCorrect.v}{structural guard contract proof};
+ \src{safechecker/theories/template-typechecker/GuardChecker/PCUICStructuralGuardCorrect.v}{structural guard contract proof};
  \src{safechecker/theories/environment-checker/GuardChecker/TemplateDirectUnguardedGuard.v}{executable Template guard};
  \src{setmodel/README.md}{scope of the set-model result}.
 \item \src{export/theories/LeanTranslate.v}{Importer};
