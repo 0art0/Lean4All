@@ -72,7 +72,10 @@ Proof using All.
   pose proof (chc := PCUICConversionChain.chain_trans
     (PCUICConversionChain.chain_sym (PCUICRaiseJoin.lift_core_chain typedH)) ch).
   destruct (PCUICRaiseJoin.lift_core_typing typedH) as [s1 h1].
-  destruct (PCUICErasureNormalDeterminism.whnf_lift_core normal) as [wh1 nu1].
+  destruct (PCUICErasureNormalDeterminism.whnf_lift_core normal) as [wh1 nu1'].
+  assert (nu1 : PCUICErasureNormalDeterminism.not_up (PCUICChainCollapse.lift_core H)).
+  { destruct (PCUICChainCollapse.lift_core H); try exact I; [exact nu1'|].
+    exact (arity_lift_not_sorted wfΣ hInj hNorm h1). }
   pose proof (cls := PCUICRaiseJoin.chain_to_sort_head wfΣ hNorm hInj h1 wh1 nu1 chc).
   destruct (PCUICChainCollapse.lift_core H) eqn:core; try discriminate cls.
   match type of core with _ = tSort ?x => rename x into s0 end.
@@ -85,58 +88,18 @@ Proof using All.
   split; [exact e|exact (typing_sort_wf wfΣ h1)].
 Qed.
 
-(** The fallback check accepts an inferred type chaining to the expected
-    one, or raising to an expected type that chains to a sort. *)
+(** The check accepts an inferred type raising to the expected one: the
+    comparison at Cumul is complete for raises. *)
 Lemma direct_check_raise_accepts Γ B A sB s inferred
     (sortedB : typing Σ Γ B (tSort sB)) (sorted : typing Σ Γ A (tSort s))
     (raised : PCUICArityRaise.Raise Σ Γ B A)
-    (shape : ∥ Chain Σ Γ B A ∥ \/ exists a, ∥ Chain Σ Γ A (tSort a) ∥)
     (executed : inferred ↦ Some (trans B)) :
   direct_check declarations universes (trans_local Γ) inferred (trans A) ↦ Some tt.
 Proof using All.
-  destruct shape as [[chBA]|[a [cA]]].
-  - destruct (direct_head_total wfΣ hInj hNorm hComparison translated conversion _ _ _ sortedB)
-      as [HB [exposedB [[typedHB convB]]]].
-    destruct (direct_head_total wfΣ hInj hNorm hComparison translated conversion _ _ _ sorted)
-      as [HA [exposedA [[typedHA convA]]]].
-    unfold direct_check. eapply direct_bind_some; [exact executed|].
-    eapply direct_bind_some; [exact exposedB|].
-    eapply direct_bind_some; [exact exposedA|].
-    assert (generic : direct_bind (infer_template_backend_conversion declarations universes
-        (trans_local Γ) (trans B) (trans A)) (fun answer => p_ret (if answer then Some tt else None)) ↦ Some tt).
-    { destruct (@direct_model_types_total cf gc pc pst Σ declarations backend conversion _ _ _ _ _
-        sortedB sorted) as [answer [compared agrees]].
-      rewrite (proj2 agrees (sq chBA)) in compared.
-      eapply direct_bind_some; [exact compared|apply hasdef_ret]. }
-    destruct (trans HB) eqn:eb; try exact generic.
-    destruct (trans HA) eqn:ea; try exact generic.
-    apply template_trans_sort_inv in eb, ea.
-    pose proof (cB := chain_trans (chain_cons (sB; convB) (chain_nil Σ Γ HB))
-      (direct_chain_surface_core Γ HB sB typedHB)).
-    pose proof (cA := chain_trans (chain_cons (s; convA) (chain_nil Σ Γ HA))
-      (direct_chain_surface_core Γ HA s typedHA)).
-    rewrite eb in cB. rewrite ea in cA.
-    pose proof (cs := chain_trans (chain_trans (chain_sym cB) chBA) cA).
-    destruct (source_surface_core_typing_sort typedHB) as [sb hb]. rewrite eb in hb.
-    pose proof (e := PCUICArityRaise.chain_sorts wfΣ hNorm hInj (typing_wf_local hb)
-      (typing_sort_wf wfΣ hb) cs).
-    rewrite (TemplateConversionSplitInferred.TemplateConversionTwoContextsInferredTotal.template_sort_leq_complete _ _ (eq_leq_sort _ _ e)).
-    apply hasdef_ret.
-  - pose proof (wΓ := typing_wf_local sorted).
-    destruct (direct_head_sort_accepts Γ A s a sorted cA) as [a' [exposedA [ea _]]].
-    destruct (PCUICArityRaise.chain_target_sorted_any wfΣ cA s sorted) as [sa ha].
-    pose proof (wa := typing_sort_wf wfΣ ha).
-    destruct (PCUICArityRaise.raise_to_sort wfΣ hNorm hInj wΓ wa
-      (PCUICArityRaise.raise_chain_right Σ raised cA)) as [b [cB lb]].
-    destruct (direct_head_sort_accepts Γ B sB b sortedB cB) as [b' [exposedB [eb _]]].
-    assert (l : leq_sort (global_ext_constraints Σ) b' a').
-    { transitivity b; [now apply eq_leq_sort|]. transitivity a; [exact lb|].
-      apply eq_leq_sort. now symmetry. }
-    unfold direct_check. eapply direct_bind_some; [exact executed|].
-    eapply direct_bind_some; [exact exposedB|].
-    eapply direct_bind_some; [exact exposedA|].
-    cbv beta iota. rewrite (TemplateConversionSplitInferred.TemplateConversionTwoContextsInferredTotal.template_sort_leq_complete _ _ l).
-    apply hasdef_ret.
+  destruct (@direct_model_cumul_complete cf gc pc pst Σ declarations backend conversion _ _ _ _ _
+    sortedB sorted raised) as [plan compared].
+  unfold direct_check. eapply direct_bind_some; [exact executed|].
+  eapply direct_bind_some; [exact compared|apply hasdef_ret].
 Qed.
 
 Lemma direct_sort_accepts Γ t s inferred
@@ -428,8 +391,7 @@ Proof.
         pose proof (raisedI := PCUICArityRaise.raise_chain_right Σ raisedc
           (PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _ typedAc typedc)).
         pose proof (checked := direct_check_raise_accepts wfΣ hInj hHeads hNorm hComparison translated conversion
-          Γ Bc _ sBc _ scrutinee sortedBc sortedI raisedI
-          (or_introl (sq (PCUICArityRaise.raise_ind_chain wfΣ hNorm hInj sortedI raisedI))) executedc).
+          Γ Bc _ sBc _ scrutinee sortedBc sortedI raisedI executedc).
         cbn [trans] in checked. now rw map_app in checked.
       * eapply direct_bind_some.
         -- rw (template_translated_inductive_constructors _ _ _ _ _ _ body).
@@ -636,8 +598,8 @@ Proof using All.
       as (na' & sa' & sb' & A' & B' & ->);
     exists na', sa', sb', A', B', sX; split; [exact exposed|apply sq; split; [exact typedH|exact raisedH]]).
   destruct (template_trans_product_inv _ _ _ _ shape) as [sa' [sb' [A' [B' [[core eA] eB]]]]].
-  destruct (source_surface_core_typing_sort sortedX) as [sc hcore]. rewrite core in hcore.
-  pose proof (chc := direct_chain_surface_core Γ X sX sortedX).
+  destruct (source_surface_core_typing_sort wfΣ hInj hNorm sortedX) as [sc hcore]. rewrite core in hcore.
+  pose proof (chc := direct_chain_surface_core wfΣ hInj hNorm Γ X sX sortedX).
   rewrite core in chc.
   exists na0, sa', sb', A', B', sc. split; [cbn; now rewrite eA eB|]. apply sq. split; [exact hcore|].
   exact (PCUICArityRaise.raise_chain_left Σ (chain_sym chc) raised).
@@ -698,7 +660,8 @@ Proof using All.
   depelim la.
   lazymatch goal with h : context [PCUICChainCollapse.lift_core (PCUICChainCollapse.lift_core H)] |- _ =>
     rename h into convIC end.
-  rewrite (PCUICErasureNormalDeterminism.not_up_core nuC) in convIC.
+  rewrite (PCUICErasureNormalDeterminism.not_up_core
+    ltac:(eapply PCUICErasureNormalDeterminism.not_up_of_type; eassumption)) in convIC.
   cbn [PCUICChainCollapse.lift_core] in convIC.
   destruct (type_ctor_inj_ind_left hInj Γ  p.(proj_ind) u args _ si sc _
     (TypingCertificates.dn_whnf_ind Σ Γ p.(proj_ind) u args) whC sortedI typedC convIC)
@@ -753,7 +716,8 @@ Proof using All.
   depelim la.
   lazymatch goal with h : context [PCUICChainCollapse.lift_core (PCUICChainCollapse.lift_core H)] |- _ =>
     rename h into convIC end.
-  rewrite (PCUICErasureNormalDeterminism.not_up_core nuC) in convIC.
+  rewrite (PCUICErasureNormalDeterminism.not_up_core
+    ltac:(eapply PCUICErasureNormalDeterminism.not_up_of_type; eassumption)) in convIC.
   cbn [PCUICChainCollapse.lift_core] in convIC.
   destruct (type_ctor_inj_ind_left hInj Γ  p.(proj_ind) u args _ si sc _
     (TypingCertificates.dn_whnf_ind Σ Γ p.(proj_ind) u args) whC sortedI typedC convIC)
@@ -967,646 +931,10 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Import TypingCertificates.
 
-Lemma p_bind_inv {A B} (a : partial A) (f : A -> partial B) v :
-  p_bind a f ↦ v -> exists w, a ↦ w /\ f w ↦ v.
-Proof.
-  intros [d hv]. pose proof d as d'. destruct d' as [p q].
-  exists (value a p). split.
-  - split; [exact p|]. intro p'. f_equal. apply Util.isprop.
-  - split; [exact q|]. intro q'. rewrite <- (hv (ex_intro _ p q')). cbn. reflexivity.
-Qed.
-
-Lemma p_ret_inv {A} (x y : A) : p_ret x ↦ y -> x = y.
-Proof. intros [d hv]. exact (hv d). Qed.
-
-Lemma direct_bind_inv {X Y} (p : partial (option X)) (k : X -> partial (option Y)) y :
-  direct_bind p k ↦ Some y -> exists x, p ↦ Some x /\ k x ↦ Some y.
-Proof.
-  unfold direct_bind. intro h. destruct (p_bind_inv _ _ _ h) as [[x|] [hp hk]].
-  - exists x. split; assumption.
-  - apply p_ret_inv in hk. discriminate.
-Qed.
-
-Lemma direct_bind_exists {X Y Z} (p : partial (option X)) (k : X -> partial (option Y)) x
-    (f : Z -> Y) (R : Z -> Prop) :
-  p ↦ Some x -> (exists z, k x ↦ Some (f z) /\ R z) -> exists z, direct_bind p k ↦ Some (f z) /\ R z.
-Proof. intros hp [z [hk hz]]. exists z. split; [exact (direct_bind_some _ _ _ _ hp hk)|exact hz]. Qed.
-
-Section SpineAlgebra.
-Context {declarations universes} `{backend : template_split_backend declarations universes}
-  (Γ : list Ast.Env.context_decl).
-
-(** The types a spine walks through: each argument consumes the product
-    exposed by the view of the current type. *)
-Inductive direct_reaches : Ast.term -> list (Ast.term * (Ast.term -> partial (option unit))) ->
-    Ast.term -> Prop :=
-| direct_reaches_nil X : direct_reaches X [] X
-| direct_reaches_cons X a c rest na E C Y :
-    direct_product_view declarations universes Γ X ↦ Some (Ast.tProd na E C) ->
-    direct_reaches (Ast.subst0 [a] C) rest Y -> direct_reaches X ((a, c) :: rest) Y.
-
-Lemma direct_reaches_unique X args Y Y' :
-  direct_reaches X args Y -> direct_reaches X args Y' -> Y = Y'.
-Proof.
-  intros h; induction h; intro h'; inversion h'; subst; [reflexivity|].
-  match goal with v : direct_product_view _ _ _ X ↦ _, v' : direct_product_view _ _ _ X ↦ _ |- _ =>
-    pose proof (direct_hasdef_unique _ _ _ v v') as e; injection e as -> -> -> end.
-  auto.
-Qed.
-
-Lemma direct_spine_reaches args : forall G Z,
-  direct_spine declarations universes Γ args G ↦ Some Z ->
-  exists X, G ↦ Some X /\ direct_reaches X args Z.
-Proof.
-  induction args as [|[a c] rest ih]; intros G Z run; cbn [direct_spine] in run.
-  - exists Z. split; [exact run|constructor].
-  - destruct (ih _ _ run) as [X1 [app reach]].
-    unfold direct_apply, direct_application in app.
-    destruct (direct_bind_inv _ _ _ app) as [B [app' ret]]. apply p_ret_inv in ret. injection ret as <-.
-    destruct (direct_bind_inv _ _ _ app') as [F [hG view]].
-    destruct (direct_bind_inv _ _ _ view) as [H [hv rest']].
-    destruct H; try (apply p_ret_inv in rest'; discriminate).
-    destruct (direct_bind_inv _ _ _ rest') as [u [_ ret]]. apply p_ret_inv in ret. injection ret as ->.
-    exists F. split; [exact hG|]. econstructor; [exact hv|exact reach].
-Qed.
-
-(** Appending an argument to a spine: if the last argument's step at the
-    reached type yields [S], and the base at that type keeps [S], the
-    longer spine's interpolant against [A] is the shorter one's against
-    [S]. *)
-Lemma direct_spine_interpolant_snoc args a c A S : forall X R,
-  (forall Y, direct_reaches X args Y ->
-    direct_spine_interpolant declarations universes Γ Y [(a, c)] A ↦ Some S /\
-    direct_spine_interpolant declarations universes Γ Y [] S ↦ Some S) ->
-  direct_spine_interpolant declarations universes Γ X args S ↦ Some R ->
-  direct_spine_interpolant declarations universes Γ X (args ++ [(a, c)]) A ↦ Some R.
-Proof.
-  induction args as [|[a1 c1] rest ih]; intros X R hyp run.
-  - destruct (hyp X (direct_reaches_nil X)) as [step base].
-    rewrite (direct_hasdef_unique _ _ _ run base). exact step.
-  - cbn [List.app]. cbn [direct_spine_interpolant] in run |- *.
-    destruct (direct_bind_inv _ _ _ run) as [H [hv run1]].
-    eapply direct_bind_some; [exact hv|].
-    destruct H; try (apply p_ret_inv in run1; discriminate).
-    destruct (direct_bind_inv _ _ _ run1) as [u [hc run2]].
-    eapply direct_bind_some; [exact hc|].
-    destruct (direct_bind_inv _ _ _ run2) as [Q [hQ run3]].
-    eapply direct_bind_some; [|exact run3].
-    apply ih; [|exact hQ].
-    intros Y reach. apply hyp. econstructor; [exact hv|exact reach].
-Qed.
-End SpineAlgebra.
-
-Section Spines.
-Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
-  (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : DeepNormalizationIn Σ)
-  (hComparison : DeclarativeComparisonInjectivity Σ) {declarations}
-  `{signature_backend : direct_signature_backend declarations}
-  `{backend : template_split_backend declarations (template_universes Σ)}
-  (translated : direct_environment_contract Σ declarations signature_backend)
-  (conversion : direct_conversion_contract Σ declarations backend).
-Local Abbreviation universes := (template_universes Σ).
-Local Notation "'let*' x ':=' p 'in' q" :=
-  (direct_bind p (fun x => q)) (at level 10, x pattern, p at level 100, q at level 200).
-Local Notation head G X := (direct_head declarations universes (trans_local G) X).
-
-(** The head of a sorted type, with its chain and normality. *)
-Lemma direct_head_whnf G X sX (sortedX : typing Σ G X (tSort sX)) :
-  exists H, head G (trans X) ↦ Some (trans H) /\
-    ∥ typing Σ G H (tSort sX) × Chain Σ G X H × whnf Σ G H ∥.
-Proof using All.
-  destruct (@direct_model_head_complete cf gc pc pst Σ declarations backend conversion G X sX sortedX)
-    as [H [exposed [[[typedH converted] normal]]]].
-  exists H. split; [exact exposed|]. constructor.
-  exact (typedH, (chain_cons (sX; converted) (chain_nil Σ G H), normal)).
-Qed.
-
-(** A head that is a sort is a sort the type chains to. *)
-Lemma direct_head_sort_chain G X sX c (sortedX : typing Σ G X (tSort sX))
-    (run : head G (trans X) ↦ Some (Ast.tSort c)) :
-  ∥ Chain Σ G X (tSort c) ∥ /\ wf_sort Σ c.
-Proof using All.
-  destruct (direct_head_whnf G X sX sortedX) as [H [run' [[typedH [ch _]]]]].
-  pose proof (e := direct_hasdef_unique _ _ _ run' run). injection e as e.
-  apply template_trans_sort_inv in e.
-  destruct (source_surface_core_typing_sort typedH) as [s' hs]. rewrite e in hs.
-  pose proof (c' := direct_chain_surface_core G H sX typedH). rewrite e in c'.
-  exact (conj (sq (chain_trans ch c')) (typing_sort_wf wfΣ hs)).
-Qed.
-
-(** A head that is a product is a product the type chains to. *)
-Lemma direct_head_product_chain G X sX na E0 Q0 (sortedX : typing Σ G X (tSort sX))
-    (run : head G (trans X) ↦ Some (Ast.tProd na E0 Q0)) :
-  exists sE sQ E Q, trans E = E0 /\ trans Q = Q0 /\
-    ∥ ∑ sH, typing Σ G (tProd na sE sQ E Q) (tSort sH) × Chain Σ G X (tProd na sE sQ E Q) ∥.
-Proof using All.
-  destruct (direct_head_whnf G X sX sortedX) as [H [run' [[typedH [ch _]]]]].
-  pose proof (e := direct_hasdef_unique _ _ _ run' run). injection e as e.
-  destruct (template_trans_product_inv _ _ _ _ e) as [sE [sQ [E [Q [[core eE] eQ]]]]].
-  exists sE, sQ, E, Q. split; [exact eE|split; [exact eQ|]].
-  destruct (source_surface_core_typing_sort typedH) as [s' hs]. rewrite core in hs.
-  pose proof (c' := direct_chain_surface_core G H sX typedH). rewrite core in c'.
-  exact (sq (s'; (hs, chain_trans ch c'))).
-Qed.
-
-Local Notation Gσ Γ s Δ := (Γ ,,, subst_context s 0 Δ).
-
-Lemma transport_typing {Δ G} (tr : normal_ctx_transport Σ Δ G) {t T} :
-  typing Σ G t T -> typing Σ Δ t T.
-Proof. exact (tr.2.1 [] t T). Qed.
-
-Lemma transport_chain {Δ G} (tr : normal_ctx_transport Σ Δ G) {X Y} :
-  Chain Σ G X Y -> Chain Σ Δ X Y.
-Proof. exact (chain_transport tr [] (X := X) (Y := Y)). Qed.
-
-Lemma transport_raise {Δ G} (tr : normal_ctx_transport Σ Δ G) {X Y} :
-  Raise Σ G X Y -> Raise Σ Δ X Y.
-Proof. exact (raise_transport tr [] (X := X) (A := Y)). Qed.
-
-Lemma subst_context_vass s Δ na sa D :
-  subst_context s 0 (Δ ,, vass na sa D) = subst_context s 0 Δ ,, vass na sa (subst s #|Δ| D).
-Proof. rewrite subst_context_snoc. cbn. now rewrite Nat.add_0_r. Qed.
-
-(** The binder step of both interpolation lemmas: transports between the
-    query context and the substituted context extend under the binders. *)
-Lemma transport_vass_pair {Gq Gs na na' sa sE D E}
-    (tr : normal_ctx_transport Σ Gq Gs) (tr' : normal_ctx_transport Σ Gs Gq)
-    (wq : wf_local Σ (Gq ,, vass na' sE E)) (ws : wf_local Σ (Gs ,, vass na sa D))
-    (cD : Chain Σ Gs D E) :
-  normal_ctx_transport Σ (Gq ,, vass na' sE E) (Gs ,, vass na sa D) *
-  normal_ctx_transport Σ (Gs ,, vass na sa D) (Gq ,, vass na' sE E).
-Proof using All.
-  split.
-  - refine (normal_ctx_transport_trans _ (normal_ctx_transport_snoc tr)).
-    exact (normal_ctx_transport_vass_chain wfΣ wq (chain_sym (transport_chain tr cD))).
-  - refine (normal_ctx_transport_trans _ (normal_ctx_transport_snoc tr')).
-    exact (normal_ctx_transport_vass_chain wfΣ ws cD).
-Qed.
-
-Lemma interpolate_leaf_chain Γ Γ' s (hs : subslet Σ Γ s Γ') Δ Gq Cp sC Qp sQ
-    (hC : typing Σ (Γ ,,, Γ' ,,, Δ) Cp (tSort sC)) (hQ : typing Σ Gq Qp (tSort sQ))
-    (tr' : normal_ctx_transport Σ (Gσ Γ s Δ) Gq)
-    (ch : Chain Σ (Gσ Γ s Δ) (subst s #|Δ| Cp) Qp) :
-  exists Pb,
-    (let* HC := head (Γ ,,, Γ' ,,, Δ) (trans Cp) in
-     let* HQ := head Gq (trans Qp) in
-     match HC, HQ with
-     | Ast.tSort _, Ast.tSort b => p_ret (Some (Ast.tSort b))
-     | _, _ => p_ret (Some (trans Cp))
-     end) ↦ Some (trans Pb) /\
-    ∥ ∑ sPb, typing Σ (Γ ,,, Γ' ,,, Δ) Pb (tSort sPb) × Chain Σ (Γ ,,, Γ' ,,, Δ) Cp Pb ×
-      Chain Σ (Gσ Γ s Δ) (subst s #|Δ| Pb) Qp ∥.
-Proof using All.
-  destruct (direct_head_whnf _ _ _ hC) as [HC [runC _]].
-  destruct (direct_head_whnf _ _ _ hQ) as [HQ [runQ _]].
-  pose proof (fallback := sq (sC; (hC, (chain_nil Σ _ Cp, ch))) :
-    ∥ ∑ sPb, typing Σ (Γ ,,, Γ' ,,, Δ) Cp (tSort sPb) × Chain Σ (Γ ,,, Γ' ,,, Δ) Cp Cp ×
-      Chain Σ (Gσ Γ s Δ) (subst s #|Δ| Cp) Qp ∥).
-  destruct (trans HC) eqn:shapeC;
-    try solve [exists Cp; split; [|exact fallback];
-      eapply direct_bind_some; [exact runC|]; eapply direct_bind_some; [exact runQ|];
-      apply hasdef_ret].
-  destruct (trans HQ) eqn:shapeQ;
-    try solve [exists Cp; split; [|exact fallback];
-      eapply direct_bind_some; [exact runC|]; eapply direct_bind_some; [exact runQ|];
-      apply hasdef_ret].
-  rename s0 into c, s1 into b.
-  destruct (direct_head_sort_chain _ _ _ c hC runC) as [[cC] wc].
-  destruct (direct_head_sort_chain _ _ _ b hQ runQ) as [[cQ] wb].
-  pose proof (wG := typing_wf_local hC).
-  pose proof (cσ := chain_substitution wfΣ hs cC). cbn in cσ.
-  pose proof (cq := transport_chain tr' cQ).
-  pose proof (wGσ := typing_wf_local (subst_sorted wfΣ hs hC)).
-  pose proof (e := chain_sorts wfΣ hNorm hInj wGσ wc (chain_trans (chain_sym cσ) (chain_trans ch cq))).
-  exists (tSort b). split.
-  - eapply direct_bind_some; [exact runC|]. eapply direct_bind_some; [exact runQ|]. apply hasdef_ret.
-  - apply sq. exists (Sort.super b). split; [exact (type_Sort Σ _ b wG wb)|split].
-    + exact (chain_trans cC (chain_sort_eq wG wc wb e)).
-    + cbn. exact (chain_sym cq).
-Qed.
-
-(** Interpolation against a type chaining to an instance returns a type
-    chaining to the source. *)
-Lemma direct_interpolate_chain Γ Γ' s (hs : subslet Σ Γ s Γ') C :
-  forall Δ Gq Cp sC Qp sQ,
-  typing Σ (Γ ,,, Γ' ,,, Δ) Cp (tSort sC) -> typing Σ Gq Qp (tSort sQ) -> trans Cp = C ->
-  normal_ctx_transport Σ Gq (Gσ Γ s Δ) -> normal_ctx_transport Σ (Gσ Γ s Δ) Gq ->
-  Chain Σ (Gσ Γ s Δ) (subst s #|Δ| Cp) Qp ->
-  exists Pb, direct_interpolate declarations universes (trans_local (Γ ,,, Γ' ,,, Δ)) (trans_local Gq) C
-      (trans Qp) ↦ Some (trans Pb) /\
-    ∥ ∑ sPb, typing Σ (Γ ,,, Γ' ,,, Δ) Pb (tSort sPb) × Chain Σ (Γ ,,, Γ' ,,, Δ) Cp Pb ×
-      Chain Σ (Gσ Γ s Δ) (subst s #|Δ| Pb) Qp ∥.
-Proof using All.
-  induction C; intros Δ Gq Cp sC Qp sQ hC hQ eC tr tr' ch;
-    try solve [cbn [direct_interpolate]; rewrite -eC;
-      exact (interpolate_leaf_chain Γ Γ' s hs Δ Gq Cp sC Qp sQ hC hQ tr' ch)].
-  cbn [direct_interpolate].
-  destruct (template_trans_product_inv _ _ _ _ eC) as [sa [sb [D [C' [[coreC eD] eC']]]]].
-  destruct (source_surface_core_typing_sort hC) as [sc hcC]. rewrite coreC in hcC.
-  pose proof (cCc := direct_chain_surface_core _ Cp sC hC). rewrite coreC in cCc.
-  destruct (inversion_tProd hcC) as [domC sortedC'].
-  destruct (direct_head_whnf _ _ _ hQ) as [HQ [runQ _]].
-  destruct (trans HQ) eqn:shapeQ;
-    try solve [exists Cp; rewrite eC; split; [eapply direct_bind_some; [exact runQ|]; apply hasdef_ret|
-      exact (sq (sC; (hC, (chain_nil Σ _ Cp, ch))))]].
-  rename na0 into na', t1 into E0, t2 into Q0.
-  assert (runQ' : head Gq (trans Qp) ↦ Some (Ast.tProd na' E0 Q0)) by now rewrite -shapeQ.
-  destruct (direct_head_product_chain _ _ _ _ _ _ hQ runQ')
-    as [sE [sQ' [E [Q' [eE [eQ' [[sH [hH cQH]]]]]]]]].
-  pose proof (cσ := chain_substitution wfΣ hs cCc). cbn in cσ.
-  pose proof (hσ := subst_sorted wfΣ hs hcC). cbn in hσ.
-  pose proof (chP := chain_trans (transport_chain tr (chain_trans (chain_sym cσ) ch)) cQH).
-  pose proof (hσq := transport_typing tr hσ).
-  destruct (chain_products_domains wfΣ hNorm hInj hσq hH chP) as [annot [_ cD]].
-  pose proof (cod := chain_products_codomains wfΣ hNorm hInj hσq chP).
-  destruct (inversion_tProd hH) as [domE sortedQ'].
-  pose proof (wq := typing_wf_local sortedQ').
-  pose proof (hC'σ := subst_sorted wfΣ hs (Δ := Δ ,, vass na sa D) sortedC').
-  rewrite subst_context_vass in hC'σ.
-  pose proof (ws := typing_wf_local hC'σ).
-  pose proof (cDs := transport_chain tr' cD).
-  destruct (transport_vass_pair tr tr' wq ws cDs) as [trv trv'].
-  pose proof (IH := IHC2 (Δ ,, vass na sa D) (Gq ,, vass na' sE E) C' sb Q' sQ' sortedC' sortedQ' eC').
-  rewrite subst_context_vass in IH.
-  destruct (IH trv trv' (transport_chain (normal_ctx_transport_snoc tr') cod))
-    as [Pb' [run' [[sPb' [hPb' [cC'P cPQ]]]]]].
-  exists (tProd na sa sPb' D Pb'). split.
-  - eapply direct_bind_some; [exact runQ'|]. cbv beta iota.
-    subst C1 E0 Q0. eapply direct_bind_some; [exact run'|]. apply hasdef_ret.
-  - pose proof (hPb := ltac:(now apply type_Prod) :
-      typing Σ (Γ ,,, Γ' ,,, Δ) (tProd na sa sPb' D Pb') (tSort (Sort.sort_of_product sa sPb'))).
-    apply sq. exists (Sort.sort_of_product sa sPb'). split; [exact hPb|split].
-    + exact (chain_trans cCc (product_codomain_chain wfΣ hInj hNorm domC (conv_boundary_vass_typ domC)
-        cC'P sb sPb' sortedC' hPb')).
-    + pose proof (hPσ := subst_sorted wfΣ hs hPb). cbn in hPσ |- *.
-      exact (chain_trans (product_chain_lifted wfΣ hNorm hInj hComparison hPσ (transport_typing tr' hH)
-        annot cDs (transport_typing trv' sortedQ') cPQ) (chain_sym (transport_chain tr' cQH))).
-Qed.
-
-(** The leaf of interpolation when the source chains to a sort below the
-    target's sort. *)
-Lemma interpolate_leaf_sort Γ Γ' s (hs : subslet Σ Γ s Γ') Δ Gq Cp sC Bp Qp sQ a b
-    (hC : typing Σ (Γ ,,, Γ' ,,, Δ) Cp (tSort sC)) (hQ : typing Σ Gq Qp (tSort sQ))
-    (tr : normal_ctx_transport Σ Gq (Gσ Γ s Δ)) (tr' : normal_ctx_transport Σ (Gσ Γ s Δ) Gq)
-    (c : Chain Σ (Γ ,,, Γ' ,,, Δ) Cp (tSort a)) (c' : Chain Σ (Γ ,,, Γ' ,,, Δ) (tSort b) Bp)
-    (wb : wf_sort Σ b) (lab : leq_sort (global_ext_constraints Σ) a b)
-    (r1 : Raise Σ (Gσ Γ s Δ) (subst s #|Δ| Cp) Qp) (r2 : Raise Σ (Gσ Γ s Δ) Qp (subst s #|Δ| Bp)) :
-  exists Pb,
-    (let* HC := head (Γ ,,, Γ' ,,, Δ) (trans Cp) in
-     let* HQ := head Gq (trans Qp) in
-     match HC, HQ with
-     | Ast.tSort _, Ast.tSort b => p_ret (Some (Ast.tSort b))
-     | _, _ => p_ret (Some (trans Cp))
-     end) ↦ Some (trans Pb) /\
-    ∥ ∑ sPb, typing Σ (Γ ,,, Γ' ,,, Δ) Pb (tSort sPb) × Raise Σ (Γ ,,, Γ' ,,, Δ) Cp Pb ×
-      Raise Σ (Γ ,,, Γ' ,,, Δ) Pb Bp × Chain Σ (Gσ Γ s Δ) (subst s #|Δ| Pb) Qp ∥.
-Proof using All.
-  pose proof (wG := typing_wf_local hC).
-  pose proof (hQσ := transport_typing tr' hQ).
-  pose proof (wGσ := typing_wf_local hQσ).
-  destruct (chain_target_sorted_any wfΣ c _ hC) as [sa ha].
-  pose proof (wa := conv_boundary_Sort_wf ha).
-  pose proof (cσ := chain_substitution wfΣ hs c). cbn in cσ.
-  destruct (raise_from_sort wfΣ hNorm hInj wGσ wa (raise_chain_left Σ (chain_sym cσ) r1))
-    as [p [cp [wp lap]]].
-  pose proof (c'σ := chain_substitution wfΣ hs c'). cbn in c'σ.
-  destruct (raise_to_sort wfΣ hNorm hInj wGσ wb (raise_chain_right Σ r2 (chain_sym c'σ)))
-    as [q [cq lqb]].
-  pose proof (epq := chain_sorts wfΣ hNorm hInj wGσ wp (chain_trans cp cq)).
-  destruct (direct_head_sort_accepts wfΣ hInj hHeads hNorm hComparison translated conversion
-    _ Cp sC a hC c) as [a' [runC _]].
-  destruct (direct_head_sort_accepts wfΣ hInj hHeads hNorm hComparison translated conversion
-    _ Qp sQ p hQ (transport_chain tr (chain_sym cp))) as [p' [runQ [ep wp']]].
-  exists (tSort p'). split.
-  - eapply direct_bind_some; [exact runC|]. eapply direct_bind_some; [exact runQ|]. apply hasdef_ret.
-  - apply sq. exists (Sort.super p').
-    split; [exact (type_Sort Σ _ p' wG wp')|split; [|split]].
-    + refine (raise_sort _ _ _ _ a p' c (chain_nil _ _ _) wp' _).
-      etransitivity; [exact lap|]. apply eq_leq_sort. symmetry. exact ep.
-    + refine (raise_sort _ _ _ _ p' b (chain_nil _ _ _) c' wb _).
-      etransitivity; [|exact lqb]. apply eq_leq_sort. etransitivity; [exact ep|exact epq].
-    + cbn. exact (chain_trans (chain_sort_eq wGσ wp' wp ep) cp).
-Qed.
-
-Section RaiseCases.
-Context Γ Γ' s (hs : subslet Σ Γ s Γ') Δ Gq Cp sC Bp sB Qp sQ
-    (hC : typing Σ (Γ ,,, Γ' ,,, Δ) Cp (tSort sC)) (hB : typing Σ (Γ ,,, Γ' ,,, Δ) Bp (tSort sB))
-    (hQ : typing Σ Gq Qp (tSort sQ))
-    (tr : normal_ctx_transport Σ Gq (Gσ Γ s Δ)) (tr' : normal_ctx_transport Σ (Gσ Γ s Δ) Gq)
-    (r1 : Raise Σ (Gσ Γ s Δ) (subst s #|Δ| Cp) Qp) (r2 : Raise Σ (Gσ Γ s Δ) Qp (subst s #|Δ| Bp)).
-
-Definition interpolate_raise_result C :=
-  exists Pb, direct_interpolate declarations universes (trans_local (Γ ,,, Γ' ,,, Δ)) (trans_local Gq) C
-      (trans Qp) ↦ Some (trans Pb) /\
-    ∥ ∑ sPb, typing Σ (Γ ,,, Γ' ,,, Δ) Pb (tSort sPb) × Raise Σ (Γ ,,, Γ' ,,, Δ) Cp Pb ×
-      Raise Σ (Γ ,,, Γ' ,,, Δ) Pb Bp × Chain Σ (Gσ Γ s Δ) (subst s #|Δ| Pb) Qp ∥.
-
-Lemma interpolate_raise_chain_any C (eC : trans Cp = C) (c : Chain Σ (Γ ,,, Γ' ,,, Δ) Cp Bp) :
-  interpolate_raise_result C.
-Proof using All.
-  pose proof (hQσ := transport_typing tr' hQ).
-  pose proof (cσ := chain_substitution wfΣ hs c).
-  pose proof (ch := interpolate_chain wfΣ hNorm hInj hComparison (subst_sorted wfΣ hs hC) hQσ r1 r2 cσ).
-  destruct (direct_interpolate_chain Γ Γ' s hs C Δ Gq Cp sC Qp sQ hC hQ eC tr tr' ch)
-    as [Pb [run [[sPb [hPb [cCP cPQ]]]]]].
-  exists Pb. split; [exact run|]. apply sq. exists sPb.
-  exact (hPb, (raise_chain _ _ _ _ cCP, (raise_chain _ _ _ _ (chain_trans (chain_sym cCP) c), cPQ))).
-Qed.
-
-Lemma interpolate_raise_sort_any C (eC : trans Cp = C) a b
-    (c : Chain Σ (Γ ,,, Γ' ,,, Δ) Cp (tSort a)) (c' : Chain Σ (Γ ,,, Γ' ,,, Δ) (tSort b) Bp)
-    (wb : wf_sort Σ b) (lab : leq_sort (global_ext_constraints Σ) a b) :
-  interpolate_raise_result C.
-Proof using All.
-  unfold interpolate_raise_result.
-  destruct C; try solve [cbn [direct_interpolate]; rewrite -eC;
-    exact (interpolate_leaf_sort Γ Γ' s hs Δ Gq Cp sC Bp Qp sQ a b hC hQ tr tr' c c' wb lab r1 r2)].
-  exfalso.
-  destruct (template_trans_product_inv _ _ _ _ eC) as [sa [sb [D [C' [[core _] _]]]]].
-  pose proof (cCc := direct_chain_surface_core _ Cp sC hC). rewrite core in cCc.
-  destruct (chain_target_sorted_any wfΣ c _ hC) as [sa' ha].
-  exact (chain_prod_sort_absurd wfΣ hNorm hInj (typing_wf_local hC) (conv_boundary_Sort_wf ha)
-    (chain_trans (chain_sym cCc) c)).
-Qed.
-End RaiseCases.
-
-(** Interpolation completeness: against a type between an instance of a
-    syntactic raise and the instance of its target, interpolation returns a
-    type between the raise's two sides whose instance chains to that type. *)
-Lemma direct_interpolate_raise Γ Γ' s (hs : subslet Σ Γ s Γ') C :
-  forall Δ Gq Cp sC Bp sB Qp sQ,
-  typing Σ (Γ ,,, Γ' ,,, Δ) Cp (tSort sC) -> typing Σ (Γ ,,, Γ' ,,, Δ) Bp (tSort sB) ->
-  typing Σ Gq Qp (tSort sQ) ->
-  normal_ctx_transport Σ Gq (Gσ Γ s Δ) -> normal_ctx_transport Σ (Gσ Γ s Δ) Gq ->
-  Raise Σ (Gσ Γ s Δ) (subst s #|Δ| Cp) Qp -> Raise Σ (Gσ Γ s Δ) Qp (subst s #|Δ| Bp) ->
-  SynRaise Σ (Γ ,,, Γ' ,,, Δ) Cp Bp -> trans Cp = C ->
-  interpolate_raise_result Γ Γ' s Δ Gq Cp Bp Qp C.
-Proof using All.
-  induction C; intros Δ Gq Cp sC Bp sB Qp sQ hC hB hQ tr tr' r1 r2 syn eC;
-    destruct syn as [X A cc|X A sa0 sb0 cs cs' w l|A nP sD sX D X' na' sD' sA D' A' cd cP r];
-    try solve [exact (interpolate_raise_chain_any _ _ _ hs _ _ _ _ _ _ _ _ hC hB hQ tr tr' r1 r2 _ eC cc)
-      |exact (interpolate_raise_sort_any _ _ _ hs _ _ _ _ _ _ _ _ hC hB hQ tr tr' r1 r2 _ eC sa0 sb0 cs cs' w l)
-      |cbn in eC; discriminate].
-  cbn [trans] in eC. injection eC as <- eD eX'. subst C1 C2. rename nP into na.
-  unfold interpolate_raise_result. cbn [direct_interpolate].
-  pose proof (hσ := subst_sorted wfΣ hs hC). cbn in hσ.
-  destruct (direct_head_whnf _ _ _ hQ) as [H [runQ [[hH [cQH whH]]]]].
-  pose proof (rq := raise_chain_right Σ (transport_raise tr r1) cQH). cbn in rq.
-  destruct (raise_prod_source wfΣ hNorm hInj (transport_typing tr hσ) hH whH rq)
-    as (nE & sE & sQ' & E & Q' & ->).
-  destruct (inversion_tProd hσ) as [domσ hX'σ].
-  pose proof (wsD := typing_wf_local hX'σ).
-  destruct (inversion_tProd hH) as [domE hQ'].
-  pose proof (wq := typing_wf_local hQ').
-  pose proof (hHσ := transport_typing tr' hH).
-  destruct (raise_prod_codomain wfΣ hNorm hInj hσ hHσ wsD (transport_raise tr' rq)) as [cED rXQ].
-  pose proof (cBσ := chain_substitution wfΣ hs cP). cbn in cBσ.
-  destruct (chain_target_sorted_any wfΣ (chain_sym cP) _ hB) as [s2 h2].
-  pose proof (h2σ := subst_sorted wfΣ hs h2). cbn in h2σ.
-  pose proof (r2' := raise_chain_right Σ (raise_chain_left Σ (chain_sym (transport_chain tr' cQH)) r2)
-    (chain_sym cBσ)).
-  pose proof (wPσ := typing_wf_local (snd (inversion_tProd hHσ))).
-  destruct (raise_prod_codomain wfΣ hNorm hInj hHσ h2σ wPσ r2') as [cD'E rQA].
-  pose proof (rQA' := raise_move_vass wfΣ wsD (chain_sym cED) rQA).
-  destruct (transport_vass_pair tr tr' wq wsD (chain_sym cED)) as [trv trv'].
-  destruct (inversion_tProd hC) as [ltD hX'].
-  pose proof (wD := typing_wf_local hX').
-  destruct (inversion_tProd h2) as [ltD' hA'].
-  pose proof (hA'D := transport_typing
-    (normal_ctx_transport_vass_chain (na' := na') (s' := sD') wfΣ wD (chain_sym cd)) hA').
-  pose proof (syn' := syn_move_vass wfΣ wD (chain_sym cd) r).
-  pose proof (IH := IHC2 (Δ ,, vass na sD D) (Gq ,, vass nE sE E) X' sX A' sA Q' sQ' hX' hA'D hQ').
-  rewrite subst_context_vass in IH.
-  destruct (IH trv trv' rXQ rQA' syn' eq_refl) as [Pb' [run' [[sPb' [hPb' [rXP [rPA cPQ]]]]]]].
-  exists (tProd na sD sPb' D Pb'). split.
-  - eapply direct_bind_some; [exact runQ|]. cbn [trans]. cbv beta iota.
-    eapply direct_bind_some; [exact run'|]. apply hasdef_ret.
-  - pose proof (hPb := type_Prod Σ _ na D Pb' sD sPb' ltD hPb').
-    apply sq. exists (Sort.sort_of_product sD sPb'). split; [exact hPb|split; [|split]].
-    + exact (raise_prod _ _ _ _ na sD sX D X' na sD sPb' D Pb'
-        (chain_nil _ _ _) (chain_nil _ _ _) (chain_nil _ _ _) rXP).
-    + exact (raise_prod _ _ _ _ na sD sPb' D Pb' na' sD' sA D' A'
-        (chain_nil _ _ _) cd cP (raise_move_vass wfΣ (typing_wf_local hA') cd rPA)).
-    + pose proof (hPσ := subst_sorted wfΣ hs hPb). cbn in hPσ |- *.
-      unfold Gσ in cPQ. rewrite subst_context_vass in cPQ. cbn [length] in cPQ.
-      exact (chain_trans (product_chain_lifted wfΣ hNorm hInj hComparison hPσ hHσ
-        (prod_chain_relevance wfΣ hNorm hInj hPσ hHσ (chain_sym cED)) (chain_sym cED)
-        (transport_typing trv' hQ') cPQ) (chain_sym (transport_chain tr' cQH))).
-Qed.
-
-(** The base of the interpolant against a target between [X] and [B]. *)
-Lemma direct_base_raise G X P B sX sP (hX : typing Σ G X (tSort sX)) (hP : typing Σ G P (tSort sP))
-    (r : Raise Σ G X P) (r' : Raise Σ G X B)
-    (shape : Raise Σ G P B + {p & Chain Σ G P (tSort p)}) :
-  exists Q, direct_spine_interpolant declarations universes (trans_local G) (trans X) [] (trans P)
-      ↦ Some (trans Q) /\
-    ∥ ∑ sQ, typing Σ G Q (tSort sQ) × Raise Σ G X Q × Raise Σ G Q B ∥.
-Proof using All.
-  cbn [direct_spine_interpolant].
-  pose proof (wΓ := typing_wf_local hX).
-  destruct shape as [rPB|[p cP]].
-  - destruct (direct_head_whnf _ _ _ hX) as [HX [runX _]].
-    destruct (direct_head_whnf _ _ _ hP) as [HP [runP _]].
-    eapply (direct_bind_exists _ _ _ trans); [exact runX|].
-    eapply (direct_bind_exists _ _ _ trans); [exact runP|].
-    destruct (trans HX); try solve [exists P; split; [apply hasdef_ret|exact (sq (sP; (hP, (r, rPB))))]].
-    destruct (trans HP); try solve [exists P; split; [apply hasdef_ret|exact (sq (sP; (hP, (r, rPB))))]].
-    destruct (template_sort_leq universes _ _) as [[|]|];
-      try solve [exists P; split; [apply hasdef_ret|exact (sq (sP; (hP, (r, rPB))))]].
-    exists X. split; [apply hasdef_ret|exact (sq (sX; (hX, (raise_refl Σ G X, r'))))].
-  - destruct (PCUICArityRaise.chain_target_sorted_any wfΣ cP sP hP) as [sp hp].
-    pose proof (wp := typing_sort_wf wfΣ hp).
-    destruct (PCUICArityRaise.raise_to_sort wfΣ hNorm hInj wΓ wp (raise_chain_right Σ r cP))
-      as [x [cX lx]].
-    destruct (direct_head_sort_accepts wfΣ hInj hHeads hNorm hComparison translated conversion
-      G X sX x hX cX) as [x' [runX [ex _]]].
-    destruct (direct_head_sort_accepts wfΣ hInj hHeads hNorm hComparison translated conversion
-      G P sP p hP cP) as [p' [runP [ep _]]].
-    assert (l : leq_sort (global_ext_constraints Σ) x' p').
-    { transitivity x; [now apply eq_leq_sort|]. transitivity p; [exact lx|].
-      apply eq_leq_sort. now symmetry. }
-    eapply (direct_bind_exists _ _ _ trans); [exact runX|].
-    eapply (direct_bind_exists _ _ _ trans); [exact runP|].
-    cbv beta iota.
-    rewrite (TemplateConversionSplitInferred.TemplateConversionTwoContextsInferredTotal.template_sort_leq_complete _ _ l).
-    exists X. split; [apply hasdef_ret|exact (sq (sX; (hX, (raise_refl Σ G X, r'))))].
-Qed.
-
-(** The base keeps a product target. *)
-Lemma direct_base_product G X sX na sa sb A B sP (hX : typing Σ G X (tSort sX))
-    (hP : typing Σ G (tProd na sa sb A B) (tSort sP)) :
-  direct_spine_interpolant declarations universes (trans_local G) (trans X) []
-    (trans (tProd na sa sb A B)) ↦ Some (trans (tProd na sa sb A B)).
-Proof using All.
-  cbn [direct_spine_interpolant].
-  destruct (direct_head_whnf _ _ _ hX) as [HX [runX _]].
-  destruct (direct_head_whnf _ _ _ hP) as [HP [runP _]].
-  eapply direct_bind_some; [exact runX|]. eapply direct_bind_some; [exact runP|].
-  destruct (trans HP) eqn:eP; try (destruct (trans HX); apply hasdef_ret).
-  exfalso. rewrite -eP in runP. rewrite eP in runP.
-  destruct (direct_head_sort_chain _ _ _ _ hP runP) as [[c] wc].
-  exact (PCUICArityRaise.chain_prod_sort_absurd wfΣ hNorm hInj (typing_wf_local hP) wc c).
-Qed.
-
-(** The product view of a type raised into a product. *)
-Lemma direct_view_raise G X sX na sa sb A B sP (hX : typing Σ G X (tSort sX))
-    (hP : typing Σ G (tProd na sa sb A B) (tSort sP)) (r : Raise Σ G X (tProd na sa sb A B)) :
-  exists nE sE sC E C,
-    direct_product_view declarations universes (trans_local G) (trans X)
-      ↦ Some (Ast.tProd nE (trans E) (trans C)) /\
-    ∥ ∑ sH, typing Σ G (tProd nE sE sC E C) (tSort sH) × Chain Σ G X (tProd nE sE sC E C) ∥.
-Proof using All.
-  destruct (direct_head_whnf _ _ _ hX) as [H [runH [[hH [cXH wH]]]]].
-  destruct (raise_prod_target wfΣ hNorm hInj hH wH (raise_chain_left Σ (chain_sym cXH) r))
-    as (nE & sE & sC & E & C & ->).
-  unfold direct_product_view.
-  destruct (trans X) eqn:eX;
-    try solve [exists nE, sE, sC, E, C; split; [exact runH|exact (sq (sX; (hH, cXH)))]].
-  destruct (template_trans_product_inv _ _ _ _ eX) as [sa' [sb' [D [C' [[core eD] eC]]]]].
-  destruct (source_surface_core_typing_sort hX) as [sc hc]. rewrite core in hc.
-  pose proof (cc := direct_chain_surface_core _ X sX hX). rewrite core in cc.
-  exists na0, sa', sb', D, C'. split; [rewrite eD eC; apply hasdef_ret|exact (sq (sc; (hc, cc)))].
-Qed.
-
-(** The product view of a type syntactically raised into a product. *)
-Lemma direct_view_syn G X sX na sa sb A B sP (hX : typing Σ G X (tSort sX))
-    (hP : typing Σ G (tProd na sa sb A B) (tSort sP)) (syn : SynRaise Σ G X (tProd na sa sb A B)) :
-  exists nE sE sC E C,
-    direct_product_view declarations universes (trans_local G) (trans X)
-      ↦ Some (Ast.tProd nE (trans E) (trans C)) /\
-    ∥ ∑ sH, typing Σ G (tProd nE sE sC E C) (tSort sH) × Chain Σ G X (tProd nE sE sC E C) ×
-      Chain Σ G A E × SynRaise Σ (G ,, vass nE sE E) C B ∥.
-Proof using All.
-  pose proof (wΓ := typing_wf_local hX).
-  remember (tProd na sa sb A B) as T eqn:eT.
-  destruct syn as [X0 A0 c|X0 A0 a b c c' w l|A0 nP sD sX0 D X' na' sD' sA D' A' cd c' r]; subst A0.
-  - destruct (direct_view_raise G X0 sX na sa sb A B sP hX hP (raise_chain _ _ _ _ c))
-      as (nE & sE & sC & E & C & run & [[sH [hH cXH]]]).
-    pose proof (ch := chain_trans (chain_sym cXH) c).
-    destruct (chain_products_domains wfΣ hNorm hInj hH hP ch) as [_ [_ cE]].
-    pose proof (cod := chain_products_codomains wfΣ hNorm hInj hH ch).
-    exists nE, sE, sC, E, C. split; [exact run|].
-    exact (sq (sH; (hH, (cXH, (chain_sym cE, syn_chain _ _ _ _ cod))))).
-  - exfalso. exact (PCUICArityRaise.chain_prod_sort_absurd wfΣ hNorm hInj wΓ w (chain_sym c')).
-  - destruct (chain_target_sorted_any wfΣ (chain_sym c') _ hP) as [s' h'].
-    destruct (chain_products_domains wfΣ hNorm hInj h' hP c') as [_ [_ cD'A]].
-    pose proof (cod := chain_products_codomains wfΣ hNorm hInj h' c').
-    destruct (inversion_tProd hX) as [ltD hX'].
-    pose proof (wD := typing_wf_local hX').
-    pose proof (tr := normal_ctx_transport_vass_chain (na' := na') (s' := sD') wfΣ wD (chain_sym cd)).
-    exists nP, sD, sX0, D, X'. split; [apply hasdef_ret|].
-    exact (sq (sX; (hX, (chain_nil _ _ _, (chain_trans (chain_sym cD'A) cd,
-      syn_chain_right (syn_move_vass wfΣ wD (chain_sym cd) r) (transport_chain tr cod)))))).
-Qed.
-
-(** One argument of a spine: against a target between the instance of the
-    exposed codomain and the instance of the required codomain, the
-    interpolant is a product between the head's type and the required
-    product. *)
-Lemma direct_spine_step G Bg sg na sA sB A B sP u c Pt sPt nE sE sC E C sH
-    (hBg : typing Σ G Bg (tSort sg)) (hP : typing Σ G (tProd na sA sB A B) (tSort sP))
-    (hu : typing Σ G u A) (hPt : typing Σ G Pt (tSort sPt))
-    (view : direct_product_view declarations universes (trans_local G) (trans Bg)
-      ↦ Some (Ast.tProd nE (trans E) (trans C)))
-    (hH : typing Σ G (tProd nE sE sC E C) (tSort sH)) (cBg : Chain Σ G Bg (tProd nE sE sC E C))
-    (cAE : Chain Σ G A E) (syn : SynRaise Σ (G ,, vass nE sE E) C B)
-    (hc : c (trans E) ↦ Some tt)
-    (r : Raise Σ G (C {0 := u}) Pt) (shape : Raise Σ G Pt (B {0 := u}) + {p & Chain Σ G Pt (tSort p)}) :
-  exists sPb Pb, direct_spine_interpolant declarations universes (trans_local G) (trans Bg)
-      [(trans u, c)] (trans Pt) ↦ Some (trans (tProd nE sE sPb E Pb)) /\
-    ∥ ∑ sR, typing Σ G (tProd nE sE sPb E Pb) (tSort sR) ×
-      Raise Σ G Bg (tProd nE sE sPb E Pb) × Raise Σ G (tProd nE sE sPb E Pb) (tProd na sA sB A B) ∥.
-Proof using All.
-  pose proof (hu' := chain_retype wfΣ cAE hu).
-  destruct (inversion_tProd hH) as [ltE hC].
-  destruct (inversion_tProd hP) as [ltA hB].
-  pose proof (hs := subslet_ass_tip (na := nE) (sT := sE) hu').
-  pose proof (hsA := subslet_ass_tip (na := na) (sT := sA) hu).
-  pose proof (hCu := subst_sorted wfΣ (Δ := []) hs hC). cbn in hCu.
-  pose proof (hBu := subst_sorted wfΣ (Δ := []) hsA hB). cbn in hBu.
-  pose proof (synu := syn_substitution0 wfΣ hu' syn).
-  destruct (direct_base_raise G _ Pt _ sC sPt hCu hPt r (syn_raise_raise synu) shape)
-    as [Q0 [runQ [[sQ [hQ [rQ1 rQ2]]]]]].
-  rewrite trans_subst in runQ; cbn [map] in runQ.
-  pose proof (hB' := transport_typing
-    (normal_ctx_transport_vass_chain (na' := na) (s' := sA) wfΣ (typing_wf_local hC) (chain_sym cAE)) hB).
-  destruct (direct_interpolate_raise G [vass nE sE E] [u] hs (trans C) [] G C sC B sB Q0 sQ
-      hC hB' hQ normal_ctx_transport_refl normal_ctx_transport_refl rQ1 rQ2 syn eq_refl)
-    as [Pb [run' [[sPb [hPb [rCP [rPB cPQ]]]]]]].
-  pose proof (hPu := subst_sorted wfΣ (Δ := []) hs hPb). cbn in hPu.
-  destruct (@direct_model_types_total cf gc pc pst Σ declarations backend conversion _ _ _ _ _
-      hPu hQ) as [answer [compared agrees]].
-  rewrite (proj2 agrees (sq cPQ)) in compared.
-  rewrite trans_subst in compared. cbn [map] in compared.
-  exists sPb, Pb. split.
-  - cbn [direct_spine_interpolant].
-    eapply direct_bind_some; [exact view|]. cbv beta iota.
-    eapply direct_bind_some; [exact hc|].
-    eapply direct_bind_some; [exact runQ|].
-    eapply direct_bind_some; [exact run'|].
-    eapply direct_bind_some; [exact compared|]. apply hasdef_ret.
-  - pose proof (hR := type_Prod Σ _ nE E Pb sE sPb ltE hPb).
-    apply sq. eexists. split; [exact hR|split].
-    + exact (raise_prod _ _ _ _ nE sE sC E C nE sE sPb E Pb cBg (chain_nil _ _ _) (chain_nil _ _ _) rCP).
-    + exact (raise_prod _ _ _ _ nE sE sPb E Pb na sA sB A B (chain_nil _ _ _) cAE (chain_nil _ _ _)
-        (raise_move_vass wfΣ (typing_wf_local hB) cAE rPB)).
-Qed.
-End Spines.
-
-(** The zeta conversion behind the let check: under a definition, a type is
-    convertible to its lift after substituting the definition's body. *)
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst PCUICSigmaCalculus PCUICInstDef PCUICTyping PCUICCumulativitySpec PCUICSubstCongr PCUICProofSubstitution PCUICConversionChain PCUICWeakeningTyp PCUICContextConversionTyp.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 
-Section Zeta.
-Context {positivity_criterion : PositivityCriterion} {positivity_stable : PositivityStable}.
-Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
-
-Lemma zeta_well_subst {Γ na s b D} :
-  wf_local Σ (Γ ,, vdef na s b D) ->
-  Σ ;;; Γ ,, vdef na s b D ⊢ ((lift0 1 b) ⋅ ↑) : Γ ,, vdef na s b D.
-Proof using All.
-  intro hw.
-  pose proof (hb := unlift_TermTyp (All_local_env_tip hw).2).
-  split.
-  - intros [|x] decl hn.
-    + cbn in hn. injection hn as <-. cbn.
-      pose proof (h := weakening Σ Γ [vdef na s b D] b D wfΣ hw hb). cbn in h.
-      eapply meta_conv; [exact h|]. sigma. reflexivity.
-    + cbn. eapply meta_conv; [exact (type_Rel Σ _ (S x) decl hw hn)|].
-      sigma. apply inst_ext. intro k. reflexivity.
-  - intros [|x] decl hn c hc.
-    + right. cbn in hn. injection hn as <-. cbn in hc. injection hc as <-.
-      cbn. sigma. reflexivity.
-    + left. exists (S x), decl. split; [reflexivity|]. split; [exact hn|]. rw hc. cbn. split.
-      * f_equal. sigma. apply inst_ext. intro k. reflexivity.
-      * sigma. apply inst_ext. intro k. reflexivity.
-Qed.
-
-Lemma zeta_chain {Γ na s b D T sT} :
-  Σ ;;; Γ ,, vdef na s b D |- T : tSort sT ->
-  Chain Σ (Γ ,, vdef na s b D) T (lift0 1 (T {0 := b})).
-Proof using All.
-  intro hT.
-  pose proof (hw := typing_wf_local hT).
-  assert (cs : conv_subst (Σ := Σ) (Γ ,, vdef na s b D) (Γ ,, vdef na s b D) ids ((lift0 1 b) ⋅ ↑)
-    (Γ ,, vdef na s b D) (Γ ,, vdef na s b D)).
-  { refine {| cs_wf := hw; cs_wf' := hw; cs_srcwf := hw;
-      cs_left := well_subst_identity hw; cs_right := zeta_well_subst hw;
-      cs_cc := conv_ctx_refl hw; cs_src := conv_ctx_refl hw |}.
-    intros [|x] decl hn.
-    - cbn in hn. injection hn as <-. cbn. rw subst_ids.
-      eapply conv_rel with (decl := vdef na s b D); [exact hw|reflexivity|reflexivity].
-    - cbn. apply conv_Refl. rw subst_ids. exact (type_Rel Σ _ (S x) decl hw hn). }
-  pose proof (c := typing_subst_congr (wfΣ := wfΣ) hT _ _ _ _ _ cs).
-  rw !subst_ids in c. cbn in c.
-  assert (e : T.[lift0 1 b ⋅ ↑] = lift0 1 (T {0 := b})).
-  { rw /subst1 subst0_inst. sigma. apply inst_ext. intros [|k]; reflexivity. }
-  rw e in c.
-  eapply chain_cons; [exists sT; exact c|apply chain_nil].
-Qed.
-End Zeta.
 
 (** * TemplateDirectCheckCompleteness *)
 Set Default Goal Selector "1".
@@ -1676,24 +1004,6 @@ Definition direct_ready {cf : checker_flags} {gc : GuardChecker} {pc : Positivit
       (trans t) (trans_local Γ)).
 
 
-Definition direct_rigid (raw : Ast.term) : bool :=
-  match raw with
-  | Ast.tLambda _ _ _ | Ast.tLetIn _ _ _ _ => false
-  | Ast.tApp f (_ :: _) => negb (direct_redex_head f)
-  | _ => true
-  end.
-
-Lemma direct_check_with_rigid declarations universes
-    `{signature_backend : direct_signature_backend declarations}
-    `{backend : template_split_backend declarations universes} valid_instance infer raw Γ A :
-  direct_rigid raw = true ->
-  direct_check_with declarations universes valid_instance infer raw Γ A =
-  direct_check declarations universes Γ (infer raw Γ) A.
-Proof.
-  destruct raw; cbn; try discriminate; try reflexivity.
-  destruct (direct_redex_head raw), args; cbn; first [reflexivity|discriminate].
-Qed.
-
 Section Ready.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
   {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}.
@@ -1708,18 +1018,12 @@ Definition direct_check_term (settings : direct_complete_settings Σ) :=
     settings.(direct_complete_signatures) settings.(direct_complete_backend)
     settings.(direct_complete_instance) (direct_infer_with settings).
 
-(** The readiness of a typed term at its type [A] (note 67): inference returns
-    a sorted [B] raising syntactically to [A], chained to [A] when the term is
-    rigid unless [A] is a sort, and checking accepts every sorted [P] between
-    [B] and [A], or raised from [B] into a sort. *)
+(** The readiness of a typed term at its type [A] (note 105): inference
+    returns a sorted [B] raising to [A]. *)
 Definition direct_ready_spec (settings : direct_complete_settings Σ) Γ t A : Prop :=
   exists B sB,
-    ∥ typing Σ Γ B (tSort sB) * (SynRaise Σ Γ B A *
-      (direct_rigid (trans t) = true -> Chain Σ Γ B A + {a & Chain Σ Γ A (tSort a)})) ∥ /\
-    direct_infer_with settings (trans t) (trans_local Γ) ↦ Some (trans B) /\
-    forall P sP, typing Σ Γ P (tSort sP) -> Raise Σ Γ B P ->
-      Raise Σ Γ P A + {p & Chain Σ Γ P (tSort p)} ->
-      direct_check_term settings (trans t) (trans_local Γ) (trans P) ↦ Some tt.
+    ∥ typing Σ Γ B (tSort sB) * Raise Σ Γ B A ∥ /\
+    direct_infer_with settings (trans t) (trans_local Γ) ↦ Some (trans B).
 
 Definition direct_ready_at (settings : direct_complete_settings Σ) Γ t A : Type :=
   typing Σ Γ t A *
@@ -1731,27 +1035,15 @@ Lemma direct_ready_at_ready settings Γ t A :
   direct_ready_at settings Γ t A -> direct_ready settings Γ t.
 Proof.
   intros [[typed view] spec].
-  split; [exact view|]. destruct spec as [B [sB [[[hB [syn _]]] [run _]]]]. exists A, B, sB. split; [|exact run].
-  constructor. split; [split; [exact typed|exact hB]|]. exact (syn_raise_raise syn).
+  split; [exact view|]. destruct spec as [B [sB [[[hB raised]] run]]]. exists A, B, sB. split; [|exact run].
+  constructor. split; [split; [exact typed|exact hB]|exact raised].
 Qed.
 
+(** A ready term is accepted against each of its sorted types: the inferred
+    type raises to it, and the comparison at Cumul is complete for raises. *)
 Lemma direct_ready_at_accepted settings Γ t A :
   direct_ready_at settings Γ t A ->
   direct_check_accepted Σ Γ t (direct_check_term settings (trans t) (trans_local Γ)).
-Proof.
-  pose proof (wfΣ := settings.(direct_complete_environment)).
-  intros [[typed _] [B [sB [[[hB [syn _]]] [_ check]]]]] A' s typed' sorted.
-  pose proof (c := typing_unique wfΣ _ _ _ _ typed typed').
-  apply (check A' s sorted).
-  - exact (raise_chain_right Σ (syn_raise_raise syn) c).
-  - left. exact (raise_chain _ _ _ _ (chain_sym c)).
-Qed.
-
-Lemma direct_ready_rigid settings Γ t A B sB (typed : typing Σ Γ t A)
-    (rigid : direct_rigid (trans t) = true) (hB : typing Σ Γ B (tSort sB))
-    (run : direct_infer_with settings (trans t) (trans_local Γ) ↦ Some (trans B))
-    (raised : Raise Σ Γ B A) (shape : Chain Σ Γ B A + {a & Chain Σ Γ A (tSort a)}) :
-  direct_ready_spec settings Γ t A.
 Proof.
   pose proof (wfΣ := settings.(direct_complete_environment)).
   pose proof (hInj := settings.(direct_complete_injectivity)).
@@ -1760,46 +1052,28 @@ Proof.
   pose proof (hHeads := comparison_neutral_injectivity hComparison).
   pose proof (translated := settings.(direct_complete_translation)).
   pose proof (conversion := settings.(direct_complete_conversion)).
-  pose proof (wΓ := typing_wf_local typed).
-  destruct (annotated_typing_boundary (wfΣ := wfΣ) typed) as [sA hA].
-  assert (sortwf : forall a, Chain Σ Γ A (tSort a) -> wf_sort Σ a).
-  { intros a cA. destruct (chain_target_sorted_any wfΣ cA sA hA) as [sa ha].
-    exact (typing_sort_wf wfΣ ha). }
-  exists B, sB. split; [|split; [exact run|]].
-  - constructor. split; [exact hB|]. split; [|intros _; exact shape].
-    destruct shape as [c|[a cA]]; [exact (syn_chain _ _ _ _ c)|].
-    destruct (raise_to_sort wfΣ hNorm hInj wΓ (sortwf a cA) (raise_chain_right Σ raised cA)) as [b [cB lb]].
-    exact (syn_sort _ _ _ _ _ _ cB (chain_sym cA) (sortwf a cA) lb).
-  - intros P sP hP rBP shapeP.
-    unfold direct_check_term. rw direct_check_with_rigid; [exact rigid|].
-    eapply (direct_check_raise_accepts wfΣ hInj hHeads hNorm hComparison translated conversion
-      Γ B P sB sP _ hB hP rBP); [|exact run].
-    destruct shapeP as [rPA|[p cP]]; [|right; exists p; exact (sq cP)].
-    destruct shape as [cBA|[a cA]].
-    + left. constructor. exact (interpolate_chain wfΣ hNorm hInj hComparison hB hP rBP rPA cBA).
-    + right. destruct (raise_to_sort wfΣ hNorm hInj wΓ (sortwf a cA) (raise_chain_right Σ rPA cA)) as [p [cP _]].
-      exists p. exact (sq cP).
+  intros [[typed _] [B [sB [[[hB raised]] run]]]] A' s typed' sorted.
+  pose proof (c := typing_unique wfΣ _ _ _ _ typed typed').
+  unfold direct_check_term, direct_check_with.
+  exact (direct_check_raise_accepts wfΣ hInj hHeads hNorm hComparison translated conversion
+    Γ B A' sB s _ hB sorted (raise_chain_right Σ raised c) run).
 Qed.
 
-Lemma direct_ready_exact settings Γ t A (typed : typing Σ Γ t A)
-    (rigid : direct_rigid (trans t) = true)
-    (run : direct_infer_with settings (trans t) (trans_local Γ) ↦ Some (trans A)) :
+Lemma direct_ready_raised settings Γ t A B sB (typed : typing Σ Γ t A)
+    (hB : typing Σ Γ B (tSort sB))
+    (run : direct_infer_with settings (trans t) (trans_local Γ) ↦ Some (trans B))
+    (raised : Raise Σ Γ B A) :
   direct_ready_spec settings Γ t A.
-Proof.
-  pose proof (wfΣ := settings.(direct_complete_environment)).
-  destruct (annotated_typing_boundary (wfΣ := wfΣ) typed) as [sA hA].
-  exact (direct_ready_rigid settings Γ t A A sA typed rigid hA run (raise_refl _ _ _) (inl (chain_nil _ _ _))).
-Qed.
+Proof. exists B, sB. split; [exact (sq (hB, raised))|exact run]. Qed.
 
-Lemma direct_ready_sorted settings Γ t A a (typed : typing Σ Γ t A)
-    (rigid : direct_rigid (trans t) = true) (cA : Chain Σ Γ A (tSort a))
+Lemma direct_ready_accepted settings Γ t A (typed : typing Σ Γ t A)
     (accepted : direct_inference_accepts Σ Γ t (direct_infer_with settings (trans t) (trans_local Γ))) :
   direct_ready_spec settings Γ t A.
 Proof.
   pose proof (wfΣ := settings.(direct_complete_environment)).
   destruct accepted as [A' [B [sB [[[[typed' hB] r]] run]]]].
-  exact (direct_ready_rigid settings Γ t A B sB typed rigid hB run
-    (raise_chain_right Σ r (typing_unique wfΣ _ _ _ _ typed' typed)) (inr (a; cA))).
+  exact (direct_ready_raised settings Γ t A B sB typed hB run
+    (raise_chain_right Σ r (typing_unique wfΣ _ _ _ _ typed' typed))).
 Qed.
 
 End Ready.
@@ -1856,66 +1130,6 @@ Qed.
 End Helpers.
 
 
-(** A redex application checked against [P]: the head is checked against the
-    product [S] the last argument's interpolation produces. *)
-Lemma direct_redex_check_snoc declarations universes
-    `{signature_backend : direct_signature_backend declarations}
-    `{backend : template_split_backend declarations universes} valid_sort valid_instance guard raw a Γ P S X
-    (shape : application_shape raw) (redex : direct_redex_head (application_head raw) = true)
-    (infer_raw : template_direct_infer_terms declarations universes valid_sort valid_instance guard raw Γ ↦ Some X)
-    (step : direct_spine_interpolant declarations universes Γ X
-      [(direct_cast_view declarations valid_instance a,
-        direct_check_with declarations universes valid_instance
-          (template_direct_infer_terms declarations universes valid_sort valid_instance guard) a Γ)] P ↦ Some S)
-    (base : direct_spine_interpolant declarations universes Γ X [] S ↦ Some S)
-    (checked : direct_check_with declarations universes valid_instance
-      (template_direct_infer_terms declarations universes valid_sort valid_instance guard) raw Γ S ↦ Some tt) :
-  direct_check_with declarations universes valid_instance
-    (template_direct_infer_terms declarations universes valid_sort valid_instance guard) (Ast.mkApps raw [a]) Γ P ↦ Some tt.
-Proof.
-  destruct raw; cbn [application_head direct_redex_head] in redex; try discriminate redex.
-  - cbn [Ast.mkApps direct_check_with direct_redex_head]. unfold direct_check_spine.
-    eapply direct_bind_some; [exact infer_raw|]. eapply direct_bind_some; [exact step|exact checked].
-  - cbn [Ast.mkApps direct_check_with direct_redex_head]. unfold direct_check_spine.
-    eapply direct_bind_some; [exact infer_raw|]. eapply direct_bind_some; [exact step|exact checked].
-  - destruct shape as [notapp nonempty].
-    destruct args as [|a0 args]; [cbn in nonempty; lia|].
-    assert (redex' : direct_redex_head raw = true)
-      by (destruct raw; cbn in notapp, redex |- *; first [discriminate|exact redex]).
-    clear redex. rename redex' into redex.
-    cbn [Ast.mkApps direct_check_with] in checked |- *. rw redex in checked |- *.
-    destruct (direct_bind_inv _ _ _ checked) as [X0 [inferX0 rest]].
-    destruct (direct_bind_inv _ _ _ rest) as [R [interp checkR]].
-    assert (headless : direct_saturated declarations raw #|a0 :: args| = false).
-    { destruct raw; cbn in redex; try discriminate; reflexivity. }
-    cbn [template_direct_infer_terms] in infer_raw. rw notapp headless in infer_raw.
-    destruct (direct_spine_reaches _ _ _ _ infer_raw) as [X1 [inferX1 reach]].
-    pose proof (direct_hasdef_unique _ _ _ inferX0 inferX1) as e. injection e as <-.
-    unfold direct_check_spine.
-    eapply direct_bind_some; [exact inferX0|].
-    eapply direct_bind_some; [|exact checkR].
-    rw map_app.
-    refine (direct_spine_interpolant_snoc _ _ _ _ _ _ _ _ _ interp).
-    intros Y reachY. rw (direct_reaches_unique _ _ _ _ _ reachY reach). split; [exact step|exact base].
-Qed.
-
-
-Lemma direct_rigid_application raw x (shape : application_shape raw) :
-  direct_rigid (Ast.mkApps raw [x]) = negb (direct_redex_head (application_head raw)).
-Proof.
-  destruct raw; try reflexivity.
-  destruct shape as [notapp nonempty]. destruct args as [|y args]; [cbn in nonempty; lia|].
-  destruct raw; cbn in notapp |- *; first [discriminate|reflexivity].
-Qed.
-
-Lemma direct_rigid_head raw (shape : application_shape raw) :
-  direct_redex_head (application_head raw) = false -> direct_rigid raw = true.
-Proof.
-  intros h. destruct raw; cbn in h |- *; try discriminate; try reflexivity.
-  destruct shape as [notapp nonempty]. destruct args as [|y args]; [cbn in nonempty; lia|].
-  destruct raw; cbn in notapp, h |- *; first [discriminate|reflexivity].
-Qed.
-
 Section ReadyCases.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
   {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}.
@@ -1933,14 +1147,9 @@ Lemma direct_ready_chain (settings : direct_complete_settings Σ) Γ t A B (type
   direct_ready_at settings Γ t A -> direct_ready_at settings Γ t B.
 Proof.
   intros [[_ view] spec]. split; [split; [exact typed|exact view]|].
-  destruct spec as [X [sX [[[hX [syn rig]]] [run check]]]].
-  exists X, sX. split; [|split; [exact run|]].
-  - constructor. split; [exact hX|]. split; [exact (syn_chain_right syn c)|].
-    intros rigid. destruct (rig rigid) as [cXA|[a cA]].
-    + left. exact (chain_trans cXA c).
-    + right. exists a. exact (chain_trans (chain_sym c) cA).
-  - intros P sP hP rXP shape. apply (check P sP hP rXP).
-    destruct shape as [rPB|sorted]; [left; exact (raise_chain_right Σ rPB (chain_sym c))|right; exact sorted].
+  destruct spec as [X [sX [[[hX raised]] run]]].
+  exists X, sX. split; [|exact run].
+  constructor. split; [exact hX|exact (raise_chain_right Σ raised c)].
 Qed.
 
 Lemma direct_ready_up (settings : direct_complete_settings Σ) Γ A s s' (ws' : wf_sort Σ s') (l : leq_sort (global_ext_constraints Σ) s s')
@@ -1953,16 +1162,31 @@ Proof.
   destruct (annotated_typing_boundary (wfΣ := wfΣ) typed) as [ss hs].
   pose proof (ws := typing_sort_wf wfΣ hs).
   split; [split; [exact typedUp|exact view]|].
-  destruct spec as [X [sX [[[hX [syn rig]]] [run check]]]].
-  exists X, sX. split; [|split; [exact run|]].
-  - constructor. split; [exact hX|]. split; [exact (syn_up wfΣ hNorm hInj wΓ ws ws' l syn)|].
-    intros _. right. exists s'. exact (chain_nil _ _ _).
-  - intros P sP hP rXP shape. apply (check P sP hP rXP). right.
-    destruct shape as [rP|sorted]; [|exact sorted].
-    destruct (raise_to_sort wfΣ hNorm hInj wΓ ws' rP) as [p [cP _]]. exists p. exact cP.
+  destruct spec as [X [sX [[[hX raised]] run]]].
+  exists X, sX. split; [|exact run].
+  constructor. split; [exact hX|].
+  exact (raise_up wfΣ hNorm hInj wΓ ws ws' l (chain_nil _ _ _) raised).
 Qed.
 
-Lemma direct_ready_typed (settings : direct_complete_settings Σ) Γ t A (typed : typing Σ Γ t A) (rigid : direct_rigid (trans t) = true)
+(** An arity lift is invisible in Template: the type inferred for the lifted
+    term raises to the lifted arity. *)
+Lemma direct_ready_upA (settings : direct_complete_settings Σ) Γ T s s' f sT sU
+    (typedUp : typing Σ Γ (tUpA T s' f) (arity_up T s'))
+    (hT : typing Σ Γ T (tSort sT)) (hU : typing Σ Γ (arity_up T s') (tSort sU))
+    (concl : arity_concl T = Some s) (ws' : wf_sort Σ s')
+    (l : leq_sort (global_ext_constraints Σ) s s') :
+  direct_ready_at settings Γ f T -> direct_ready_at settings Γ (tUpA T s' f) (arity_up T s').
+Proof.
+  ready_fields settings.
+  intros [[typed view] spec].
+  split; [split; [exact typedUp|exact view]|].
+  destruct spec as [X [sX [[[hX raised]] run]]].
+  exists X, sX. split; [|exact run].
+  constructor. split; [exact hX|].
+  exact (PCUICRaiseLift.raise_arity_up wfΣ hNorm hInj T Γ X s s' sX sT hX hT concl ws' l raised).
+Qed.
+
+Lemma direct_ready_typed (settings : direct_complete_settings Σ) Γ t A (typed : typing Σ Γ t A)
     (view : direct_view_with settings (trans t) = trans t)
     (inferred : exists B, ∥ typing Σ Γ t B ∥ /\
       direct_infer_with settings (trans t) (trans_local Γ) ↦ Some (trans B)) :
@@ -1973,17 +1197,16 @@ Proof.
   destruct inferred as [B [[typedB] run]].
   destruct (annotated_typing_boundary (wfΣ := wfΣ) typedB) as [sB hB].
   pose proof (c := typing_unique wfΣ _ _ _ _ typedB typed).
-  exact (direct_ready_rigid settings Γ t A B sB typed rigid hB run (raise_chain _ _ _ _ c) (inl c)).
+  exact (direct_ready_raised settings Γ t A B sB typed hB run (raise_chain _ _ _ _ c)).
 Qed.
 
-Lemma direct_ready_sorted_at (settings : direct_complete_settings Σ) Γ t A a (typed : typing Σ Γ t A)
-    (rigid : direct_rigid (trans t) = true)
-    (view : direct_view_with settings (trans t) = trans t) (cA : Chain Σ Γ A (tSort a))
+Lemma direct_ready_sorted_at (settings : direct_complete_settings Σ) Γ t A (typed : typing Σ Γ t A)
+    (view : direct_view_with settings (trans t) = trans t)
     (accepted : direct_inference_accepts Σ Γ t (direct_infer_with settings (trans t) (trans_local Γ))) :
   direct_ready_at settings Γ t A.
 Proof.
   split; [split; [exact typed|exact view]|].
-  exact (direct_ready_sorted settings Γ t A a typed rigid cA accepted).
+  exact (direct_ready_accepted settings Γ t A typed accepted).
 Qed.
 
 Lemma direct_ready_lambda (settings : direct_complete_settings Σ) Γ na A b B sa sb
@@ -2009,45 +1232,16 @@ Proof.
     as [sa' [readA [la wa]]].
   assert (relevance : eqb (relevance_of_sort sa') na.(binder_relevance) = true).
   { now rw (leq_relevance_eq la) rel eqb_refl. }
-  destruct specb as [Bb [sBb [[[hBb [synb _]]] [runb checkb]]]].
+  destruct specb as [Bb [sBb [[[hBb raisedb]] runb]]].
   exists (tProd na sa sBb A Bb), (Sort.sort_of_product sa sBb).
-  split; [|split].
-  - constructor. split; [apply type_Prod; [exact lt|exact hBb]|]. split.
-    + exact (syn_prod _ _ _ na sa sBb A Bb na sa sb A B (chain_nil _ _ _) (chain_nil _ _ _) synb).
-    + cbn. discriminate.
+  split.
+  - constructor. split; [apply type_Prod; [exact lt|exact hBb]|].
+    exact (raise_prod _ _ _ _ na sa sBb A Bb na sa sb A B (chain_nil _ _ _) (chain_nil _ _ _) (chain_nil _ _ _) raisedb).
   - unfold direct_infer_with in *. cbn [trans template_direct_infer_terms]. unfold direct_view_with in viewA. rw viewA.
     unfold direct_lambda. eapply direct_bind_some; [exact readA|]. rw relevance.
     eapply direct_bind_some; [exact runb|apply hasdef_ret].
-  - intros P sP hP rIP shape.
-    assert (hI : typing Σ Γ (tProd na sa sBb A Bb) (tSort (Sort.sort_of_product sa sBb)))
-      by (apply type_Prod; [exact lt|exact hBb]).
-    destruct shape as [rPA|[p cP]]; cycle 1.
-    { exfalso.
-      destruct (chain_target_sorted_any wfΣ cP sP hP) as [sp hp].
-      pose proof (wp := typing_sort_wf wfΣ hp).
-      destruct (raise_to_sort wfΣ hNorm hInj wΓ wp (raise_chain_right Σ rIP cP)) as [a [cIa _]].
-      destruct (chain_target_sorted_any wfΣ cIa _ hI) as [sa0 ha0].
-      exact (chain_prod_sort_absurd wfΣ hNorm hInj wΓ (typing_sort_wf wfΣ ha0) cIa). }
-    destruct (direct_head_whnf wfΣ hInj hHeads hNorm hComparison translated conversion Γ P sP hP)
-      as [H [runH [[hH [cPH whH]]]]].
-    pose proof (rHA := raise_chain_left Σ (chain_sym cPH) rPA).
-    destruct (raise_prod_target wfΣ hNorm hInj hH whH rHA) as [na' [sa1 [sb1 [A' [B' ->]]]]].
-    pose proof (rIH := raise_chain_right Σ rIP cPH).
-    destruct (inversion_tProd hH) as [ltA' hB'].
-    destruct (raise_prod_codomain wfΣ hNorm hInj hH (type_Prod _ _ _ _ _ _ _ lt sortedB) ltac:(constructor; [exact wΓ|exact ltA']) rHA) as [cAA' rB'B].
-    destruct (raise_prod_codomain wfΣ hNorm hInj hI hH wΓA rIH) as [_ rBbB'].
-    pose proof (tr := normal_ctx_transport_vass_chain wfΣ (na' := na') (s' := sa1) wΓA cAA').
-    pose proof (hB'A := transport_typing tr hB').
-    pose proof (rB'B' := raise_move_vass wfΣ wΓA cAA' rB'B).
-    destruct ltA' as [_ [sA' [hA' _]]].
-    destruct (@direct_model_types_total cf gc pc pst Σ _ _ conversion Γ A A' _ _ typedA hA') as [answer [runC iff]].
-    pose proof (same := proj2 iff (sq cAA')). subst answer.
-    unfold direct_check_term. cbn [trans direct_check_with]. unfold direct_view_with in viewA. rw viewA.
-    unfold direct_check_lambda. eapply direct_bind_some; [exact runH|]. cbn [trans].
-    eapply direct_bind_some; [exact readA|]. rw relevance.
-    eapply direct_bind_some; [exact runC|].
-    exact (checkb B' _ hB'A rBbB' (inl rB'B')).
 Qed.
+
 Lemma direct_ready_let (settings : direct_complete_settings Σ) Γ na b A t B sa sb
     (typed : typing Σ Γ (tLetIn na sa b A t B) (B {0 := b}))
     (typedA : typing Σ Γ A (tSort sa)) (sortedB : typing Σ (Γ ,, vdef na sa b A) B (tSort sb))
@@ -2074,34 +1268,18 @@ Proof.
     as [sa' [readA [la wa]]].
   assert (relevance : eqb (relevance_of_sort sa') na.(binder_relevance) = true).
   { now rw (leq_relevance_eq la) rel eqb_refl. }
-  destruct spect as [Bt [sBt [[[hBt [synt _]]] [runt checkt]]]].
+  destruct spect as [Bt [sBt [[[hBt raisedt]] runt]]].
   exists (Bt {0 := b}), sBt.
-  split; [|split].
-  - constructor. split; [exact (PCUICSubstitution.substitution_let hBt)|]. split.
-    + exact (syn_substitution wfΣ (Γ' := [vdef na sa b A]) (Δ := []) (PCUICSubslet.subslet_def_tip typedb) synt).
-    + cbn. discriminate.
+  split.
+  - constructor. split; [exact (PCUICSubstitution.substitution_let hBt)|].
+    exact (raise_substitution wfΣ (Γ' := [vdef na sa b A]) (Δ := []) (PCUICSubslet.subslet_def_tip typedb) raisedt).
   - unfold direct_infer_with in *. cbn [trans template_direct_infer_terms]. unfold direct_view_with in viewA, viewb.
     rw viewA viewb.
     unfold direct_let. eapply direct_bind_some; [exact readA|]. rw relevance.
     eapply direct_bind_some; [exact (acceptedb _ _ typedb typedA)|].
     eapply direct_bind_some; [exact runt|]. cbn [trans]. rw trans_subst. apply hasdef_ret.
-  - intros P sP hP rIP shape.
-    pose proof (hP' := PCUICWeakeningTyp.weakening _ Γ [vdef na sa b A] P (tSort sP) wfΣ wΓd hP).
-    pose proof (cBt := zeta_chain wfΣ hBt).
-    pose proof (cB := zeta_chain wfΣ sortedB).
-    pose proof (rW := raise_weakening wfΣ (Γ' := []) (Γ'' := [vdef na sa b A]) wΓd rIP).
-    pose proof (rBtP := raise_chain_left Σ cBt rW).
-    unfold direct_check_term. cbn [trans direct_check_with]. unfold direct_view_with in viewA, viewb.
-    rw viewA viewb.
-    unfold direct_check_let. eapply direct_bind_some; [exact readA|]. rw relevance.
-    eapply direct_bind_some; [exact (acceptedb _ _ typedb typedA)|].
-    rw -trans_lift.
-    apply (checkt (lift0 1 P) sP hP' rBtP).
-    destruct shape as [rPB|[p cP]].
-    + left. pose proof (rPBW := raise_weakening wfΣ (Γ' := []) (Γ'' := [vdef na sa b A]) wΓd rPB).
-      exact (raise_chain_right Σ rPBW (chain_sym cB)).
-    + right. exists p. exact (chain_weakening_0 wfΣ (Γ' := [vdef na sa b A]) wΓd cP).
 Qed.
+
 Lemma direct_ready_app (settings : direct_complete_settings Σ) Γ f na A B sA sB a
     (typed : typing Σ Γ (tApp na sA sB A B f a) (B {0 := a}))
     (hf : typing Σ Γ f (tProd na sA sB A B)) (ha : typing Σ Γ a A)
@@ -2120,49 +1298,25 @@ Proof.
   split; [split; [exact typed|]|].
   { rw eapp. unfold direct_view_with in *.
     rw (direct_view_application _ _ _ _ shape ordinary) viewf viewa. reflexivity. }
-  destruct specf as [Bf [sBf [[[hBf [synf rigf]]] [runf checkf]]]].
+  destruct specf as [Bf [sBf [[[hBf raisedf]] runf]]].
   destruct (annotated_typing_boundary (wfΣ := wfΣ) hf) as [sP hP].
-  destruct (direct_view_syn wfΣ hInj hHeads hNorm hComparison translated conversion Γ Bf sBf na sA sB A B sP hBf hP synf)
-    as [nE [sE [sC [E [C [view [[sH [hH [cBf [cAE synC]]]]]]]]]]].
-  destruct (inversion_tProd hH) as [ltE hC].
-  destruct ltE as [_ [sE' [hE _]]].
+  destruct (direct_product_view_accepts wfΣ hInj hHeads hNorm hComparison translated conversion
+    Γ Bf sBf na sA sB A B sP hBf hP raisedf)
+    as (nE & sE & sC & E & C & sH & view & [[hH raisedH]]).
+  destruct (raise_prod_inv wfΣ hNorm hInj hH hP raisedH) as [cAE codomains].
   pose proof (haE := chain_retype wfΣ cAE ha).
+  destruct (annotated_typing_boundary (wfΣ := wfΣ) haE) as [sE' hE].
+  destruct (inversion_tProd hH) as [ltE hC].
   pose proof (hc := accepteda E _ haE hE).
-  pose proof (hBres := subst_sorted wfΣ (Γ' := [vass nE sE E]) (Δ := []) (PCUICSubslet.subslet_ass_tip haE) hC).
-  pose proof (synres := syn_substitution0 wfΣ haE synC).
-  assert (runres : direct_infer_with settings (trans (tApp na sA sB A B f a)) (trans_local Γ) ↦ Some (trans (C {0 := a}))).
-  { rw eapp. unfold direct_infer_with in *. unfold direct_view_with in viewa.
+  exists (C {0 := a}), sC. split.
+  - constructor. split; [exact (PCUICSubstitution.substitution0 hC haE)|exact (codomains a ha)].
+  - rw eapp. unfold direct_infer_with in *. unfold direct_view_with in viewa.
     rw (direct_infer_application _ _ _ _ _ _ _ _ shape ordinary) viewa.
     unfold direct_apply, direct_application.
     eapply direct_bind_some; [|rw trans_subst; apply hasdef_ret].
     eapply direct_bind_some; [exact runf|].
     eapply direct_bind_some; [exact view|].
-    eapply direct_bind_some; [exact hc|apply hasdef_ret]. }
-  destruct (direct_redex_head (application_head (trans f))) eqn:redex.
-  - exists (C {0 := a}), sC.
-    split; [|split; [exact runres|]].
-    + constructor. split; [exact hBres|]. split; [exact synres|].
-      rw eapp (direct_rigid_application _ _ shape) redex. discriminate.
-    + intros Pt sPt hPt rIP shapeP.
-      destruct (direct_spine_step wfΣ hInj hHeads hNorm hComparison translated conversion Γ Bf sBf na sA sB A B sP a
-        (direct_check_term settings (trans a) (trans_local Γ)) Pt sPt nE sE sC E C sH hBf hP ha hPt view hH cBf cAE synC hc
-        rIP shapeP) as [sPb [Pb [step [[sR [hS [rBfS rSP]]]]]]].
-      pose proof (base := direct_base_product wfΣ hInj hHeads hNorm hComparison translated conversion Γ Bf sBf nE sE sPb E Pb sR hBf hS).
-      pose proof (checked := checkf _ sR hS rBfS (inl rSP)).
-      set ca := direct_check_term settings (trans a) (trans_local Γ) in step.
-      rw eapp. unfold direct_check_term, direct_infer_with in *. unfold direct_view_with in viewa.
-      rw -viewa in step.
-      exact (direct_redex_check_snoc _ _ _ _ _ _ _ _ _ _ _ shape redex runf step base checked).
-  - pose proof (rigidf := direct_rigid_head _ shape redex).
-    assert (rigid : direct_rigid (trans (tApp na sA sB A B f a)) = true).
-    { rw eapp (direct_rigid_application _ _ shape) redex. reflexivity. }
-    destruct (rigf rigidf) as [cfP|[s0 cs]].
-    + pose proof (cod := PCUICSafeConversionElChains.chain_products_codomains wfΣ hNorm hInj hH (chain_trans (chain_sym cBf) cfP)).
-      pose proof (ch := chain_substitution wfΣ (Γ' := [vass nE sE E]) (Δ := []) (PCUICSubslet.subslet_ass_tip haE) cod).
-      exact (direct_ready_rigid settings Γ _ _ _ _ typed rigid hBres runres (raise_chain _ _ _ _ ch) (inl ch)).
-    + exfalso.
-      destruct (chain_target_sorted_any wfΣ cs _ hP) as [s1 hs1].
-      exact (chain_prod_sort_absurd wfΣ hNorm hInj wΓ (typing_sort_wf wfΣ hs1) cs).
+    eapply direct_bind_some; [exact hc|apply hasdef_ret].
 Qed.
 End ReadyCases.
 
@@ -2261,7 +1415,7 @@ Proof.
   - intros Σ wfΣ Γ hw n decl lookup ready.
     assert (typed : typing Σ Γ (tRel n) (lift0 (S n) decl.(decl_type))) by now apply type_Rel.
     direct_settings.
-    apply (direct_ready_typed config Γ _ _ typed eq_refl eq_refl).
+    apply (direct_ready_typed config Γ _ _ typed eq_refl).
     exists (lift0 (S n) decl.(decl_type)). split; [exact (sq typed)|]. ready_unfold.
     cbn [config direct_complete_model direct_model_declarations direct_model_signatures direct_model_backend direct_complete_declarations direct_complete_signatures direct_complete_backend direct_complete_sort direct_complete_instance direct_complete_guard trans template_direct_infer_terms template_direct_infer].
     rw nth_error_map lookup. cbn [option_map trans_decl TemplateBasicAst.decl_type].
@@ -2269,7 +1423,7 @@ Proof.
   - intros Σ wfΣ Γ hw s ready valid.
     assert (typed : typing Σ Γ (tSort s) (tSort (Sort.super s))) by now apply type_Sort.
     direct_settings.
-    apply (direct_ready_typed config Γ _ _ typed eq_refl eq_refl).
+    apply (direct_ready_typed config Γ _ _ typed eq_refl).
     exists (tSort (Sort.super s)). split; [exact (sq typed)|]. ready_unfold.
     cbn [config direct_complete_model direct_model_declarations direct_model_signatures direct_model_backend direct_complete_declarations direct_complete_signatures direct_complete_backend direct_complete_sort direct_complete_instance direct_complete_guard trans template_direct_infer_terms template_direct_infer]. cbn [direct_complete_sort]. rw (proj2 (sorts s) valid). apply hasdef_ret.
   - intros Σ wfΣ Γ hw na A B sa sb ready hdecl [[u [hu domain]] unused] hB codomain.
@@ -2278,7 +1432,7 @@ Proof.
     direct_settings.
     destruct (direct_ready_at_ready config _ _ _ (domain config)) as [viewA acceptA].
     destruct (direct_ready_at_ready config _ _ _ (codomain config)) as [viewB acceptB].
-    refine (direct_ready_sorted_at config Γ _ _ _ typed eq_refl _ (chain_nil _ _ _) _).
+    refine (direct_ready_sorted_at config Γ _ _ typed _ _).
     + ready_unfold. cbn [config direct_complete_model direct_model_declarations direct_model_signatures direct_model_backend direct_complete_declarations direct_complete_signatures direct_complete_backend direct_complete_sort direct_complete_instance direct_complete_guard trans direct_cast_view]. now rw viewA viewB.
     + ready_unfold. cbn [config direct_complete_model direct_model_declarations direct_model_signatures direct_model_backend direct_complete_declarations direct_complete_signatures direct_complete_backend direct_complete_sort direct_complete_instance direct_complete_guard trans template_direct_infer_terms]. rw viewA.
       eapply (direct_product_accepts wfΣ' hInj hHeads hNorm hComparison translated conversion Γ na A B sa sb _ _); eassumption.
@@ -2296,7 +1450,7 @@ Proof.
   - intros Σ wfΣ Γ hw kn u decl global ready declared instance.
     assert (typed : typing Σ Γ (tConst kn u) (decl.(cst_type)@[u])) by (eapply type_Const; eassumption).
     direct_settings.
-    apply (direct_ready_typed config Γ _ _ typed eq_refl eq_refl).
+    apply (direct_ready_typed config Γ _ _ typed eq_refl).
     exists (decl.(cst_type)@[u]). split; [exact (sq typed)|]. ready_unfold.
     cbn [config direct_complete_model direct_model_declarations direct_model_signatures direct_model_backend direct_complete_declarations direct_complete_signatures direct_complete_backend direct_complete_sort direct_complete_instance direct_complete_guard trans template_direct_infer_terms template_direct_infer].
     exact (direct_constant_complete translated valid_instance instances kn u decl declared instance).
@@ -2309,7 +1463,7 @@ Proof.
     pose proof (accepted := direct_inductive_application_accepts wfΣ' hInj hHeads hNorm hComparison translated conversion
       valid_instance instances _ _ _ _ _ _ _ hw declared instance typedargs (direct_ready_arguments config readyargs)).
     pose proof (typedI := type_Ind Σ Γ ind u args md id hw declared instance typedargs).
-    apply (direct_ready_typed config Γ _ _ typedI ltac:(destruct args; reflexivity)).
+    apply (direct_ready_typed config Γ _ _ typedI).
     + ready_unfold. destruct args; cbn [config direct_complete_model direct_model_declarations direct_model_signatures direct_model_backend direct_complete_declarations direct_complete_signatures direct_complete_backend direct_complete_sort direct_complete_instance direct_complete_guard trans map length Ast.mkApps direct_cast_view Ast.isApp direct_global_checked_view];
         cbn [map length] in saturated; unfold direct_global_checked_view; rw saturated; [reflexivity|].
       f_equal. exact views.
@@ -2325,7 +1479,7 @@ Proof.
     pose proof (accepted := direct_constructor_application_accepts wfΣ' hInj hHeads hNorm hComparison translated conversion
       valid_instance instances _ _ _ _ _ _ _ _ _ hw declared instance typedargs (direct_ready_arguments config readyargs)).
     pose proof (typedC := type_Construct Σ Γ ind k u args md id cd hw declared instance typedargs).
-    apply (direct_ready_typed config Γ _ _ typedC ltac:(destruct args; reflexivity)).
+    apply (direct_ready_typed config Γ _ _ typedC).
     + ready_unfold. destruct args; cbn [config direct_complete_model direct_model_declarations direct_model_signatures direct_model_backend direct_complete_declarations direct_complete_signatures direct_complete_backend direct_complete_sort direct_complete_instance direct_complete_guard trans map length Ast.mkApps direct_cast_view Ast.isApp direct_global_checked_view];
         cbn [map length] in saturated; unfold direct_global_checked_view; rw saturated; [reflexivity|].
       f_equal. exact views.
@@ -2361,7 +1515,7 @@ Proof.
     assert (source : typing Σ Γ (tCase ci p c brs)
       (case_type (case_predicate_context ci.(ci_ind) md id p) p p.(pindices) c)).
     { eapply type_Case; eassumption. }
-    apply (direct_ready_typed config Γ _ _ source eq_refl).
+    apply (direct_ready_typed config Γ _ _ source).
     + ready_unfold. cbn [config direct_complete_model direct_model_declarations direct_model_signatures direct_model_backend direct_complete_declarations direct_complete_instance trans direct_cast_view
         Ast.map_predicate Ast.pparams Ast.pinvert Ast.pcontext Ast.preturn Ast.puinst].
       unfold Ast.map_predicate. cbn [Ast.pparams Ast.pinvert Ast.pcontext Ast.preturn Ast.puinst option_map].
@@ -2378,7 +1532,7 @@ Proof.
         Γ ci p c brs md id); try eassumption.
       * pose proof (arguments := direct_ready_arguments config allargs).
         unfold direct_check_inputs, direct_view_with, direct_check_term in arguments. try rw !map_app. try rw !map_app in arguments. exact arguments.
-      * clear -readyBranches. induction readyBranches; [constructor|]. cbn [map]. constructor; [|exact IHreadyBranches].
+      * clear -readyBranches gcc. induction readyBranches; [constructor|]. cbn [map]. constructor; [|exact IHreadyBranches].
         split; [|exact (direct_ready_at_accepted _ _ _ _ (projT2 p0))]. cbn [fst]. unfold Ast.map_branch, template_erased_branch. cbn [Ast.bbody Ast.bcontext].
         pose proof (projT2 p0).1.2 as viewx. unfold direct_view_with in viewx. now rw viewx.
   - intros Σ wfΣ Γ hw p c u md id cd pd declared args s global ready instance hc scrutinees
@@ -2386,7 +1540,7 @@ Proof.
     destruct (direct_ready_at_ready config _ _ _ (scrutinees config)) as [viewc acceptc].
     pose proof (typedP := type_Proj Σ Γ p c u md id cd pd args s declared instance hc count
       ltac:(eapply ctx_inst_impl; [exact typed_args|]; intros t A pair; exact pair.1) hT sorts_equal).
-    apply (direct_ready_typed config Γ _ _ typedP eq_refl).
+    apply (direct_ready_typed config Γ _ _ typedP).
     + ready_unfold. cbn [config direct_complete_model direct_model_declarations direct_model_signatures direct_model_backend direct_complete_declarations direct_complete_instance trans direct_cast_view]. now rw viewc.
     + ready_unfold. cbn [config direct_complete_model direct_model_declarations direct_model_signatures direct_model_backend direct_complete_declarations direct_complete_signatures direct_complete_backend direct_complete_sort direct_complete_instance direct_complete_guard
         trans template_direct_infer_terms]. rw viewc.
@@ -2397,7 +1551,7 @@ Proof.
     destruct (direct_recursive_ready type_ready body_ready config) as [readyTypes readyBodies].
     destruct (direct_recursive_inputs_ready config readyTypes readyBodies) as [erased [acceptedTypes acceptedBodies]].
     pose proof (typedF := type_Fix Σ Γ ds n decl hw guarded lookup types bodies checked obligations).
-    apply (direct_ready_typed config Γ _ _ typedF eq_refl).
+    apply (direct_ready_typed config Γ _ _ typedF).
     + ready_unfold. cbn [config direct_complete_model direct_model_declarations direct_model_signatures direct_model_backend direct_complete_declarations direct_complete_instance trans direct_cast_view].
       f_equal. unfold direct_recursive_definitions, direct_complete_recursive_inputs, direct_view_with in erased.
       rw map_map in erased. exact erased.
@@ -2412,7 +1566,7 @@ Proof.
     destruct (direct_recursive_ready type_ready body_ready config) as [readyTypes readyBodies].
     destruct (direct_recursive_inputs_ready config readyTypes readyBodies) as [erased [acceptedTypes acceptedBodies]].
     pose proof (typedF := type_CoFix Σ Γ ds n decl hw guarded lookup types bodies checked).
-    apply (direct_ready_typed config Γ _ _ typedF eq_refl).
+    apply (direct_ready_typed config Γ _ _ typedF).
     + ready_unfold. cbn [config direct_complete_model direct_model_declarations direct_model_signatures direct_model_backend direct_complete_declarations direct_complete_instance trans direct_cast_view].
       f_equal. unfold direct_recursive_definitions, direct_complete_recursive_inputs, direct_view_with in erased.
       rw map_map in erased. exact erased.
@@ -2426,19 +1580,19 @@ Proof.
     pose proof (hc' := hc). unfold primitive_constant in hc'.
     pose proof (typedP := type_Prim Σ Γ p c cd wfΓ hc hd hinv hyps).
     destruct p as [tag m]; destruct m as [i|fl|st|a]; cbn in hc'.
-    1: { apply (direct_ready_typed config Γ _ _ typedP eq_refl eq_refl).
+    1: { apply (direct_ready_typed config Γ _ _ typedP eq_refl).
       exists (prim_type (primInt; primIntModel i) c). split; [exact (sq typedP)|]. ready_unfold.
       cbn [config direct_complete_model direct_model_declarations direct_model_signatures direct_model_backend direct_complete_declarations direct_complete_signatures direct_complete_backend direct_complete_sort direct_complete_instance direct_complete_guard trans template_direct_infer_terms template_direct_infer].
       try change (trans (tPrim (primInt; primIntModel i))) with (Ast.tInt i). try change (trans_prim trans (primInt; primIntModel i)) with (Ast.tInt i).
       cbn [template_direct_infer_terms template_direct_infer]. unfold direct_scalar_literal.
       try rw template_universes_retroknowledge. rw hc'. rw (template_view_constant _ _ (@direct_environment_view cf Σ declarations _ translated) _ _ hd). rw prim_type_equation_1. apply hasdef_ret. }
-    1: { apply (direct_ready_typed config Γ _ _ typedP eq_refl eq_refl).
+    1: { apply (direct_ready_typed config Γ _ _ typedP eq_refl).
       exists (prim_type (primFloat; primFloatModel fl) c). split; [exact (sq typedP)|]. ready_unfold.
       cbn [config direct_complete_model direct_model_declarations direct_model_signatures direct_model_backend direct_complete_declarations direct_complete_signatures direct_complete_backend direct_complete_sort direct_complete_instance direct_complete_guard trans template_direct_infer_terms template_direct_infer].
       try change (trans (tPrim (primFloat; primFloatModel fl))) with (Ast.tFloat fl). try change (trans_prim trans (primFloat; primFloatModel fl)) with (Ast.tFloat fl).
       cbn [template_direct_infer_terms template_direct_infer]. unfold direct_scalar_literal.
       try rw template_universes_retroknowledge. rw hc'. rw (template_view_constant _ _ (@direct_environment_view cf Σ declarations _ translated) _ _ hd). rw prim_type_equation_2. apply hasdef_ret. }
-    1: { apply (direct_ready_typed config Γ _ _ typedP eq_refl eq_refl).
+    1: { apply (direct_ready_typed config Γ _ _ typedP eq_refl).
       exists (prim_type (primString; primStringModel st) c). split; [exact (sq typedP)|]. ready_unfold.
       cbn [config direct_complete_model direct_model_declarations direct_model_signatures direct_model_backend direct_complete_declarations direct_complete_signatures direct_complete_backend direct_complete_sort direct_complete_instance direct_complete_guard trans template_direct_infer_terms template_direct_infer].
       try change (trans (tPrim (primString; primStringModel st))) with (Ast.tString st). try change (trans_prim trans (primString; primStringModel st)) with (Ast.tString st).
@@ -2454,7 +1608,7 @@ Proof.
     match type of viewA with ?view _ = _ => assert (viewxs : map view (map trans a.(array_value)) = map trans a.(array_value)) end.
     { induction hvalue as [|x xs px pxs IH]; cbn [map]; [reflexivity|].
       pose proof (e := (px config).1.2). unfold direct_view_with in e. cbn [config direct_complete_model direct_model_declarations direct_complete_declarations direct_complete_instance] in e. rw e IH. reflexivity. }
-    apply (direct_ready_typed config Γ _ _ typedP eq_refl).
+    apply (direct_ready_typed config Γ _ _ typedP).
     + ready_unfold. cbn [config direct_complete_model direct_model_declarations direct_model_signatures direct_model_backend direct_complete_declarations direct_complete_signatures direct_complete_backend direct_complete_sort direct_complete_instance direct_complete_guard trans].
       change (trans_prim trans (primArray; primArrayModel a)) with (Ast.tArray a.(array_universe) (List.map trans a.(array_value)) (trans a.(array_default)) (trans a.(array_type))).
       cbn [direct_cast_view]. rw viewA viewd viewxs. reflexivity.
@@ -2476,6 +1630,9 @@ Proof.
   - intros Σ wfΣ Γ hw t A s s' ready ht readyt hA readyA ws' l settings.
     exact (direct_ready_chain settings Γ t (tUp s s' A) A (type_Lower Σ Γ t A s s' ht hA ws' l)
       (chain_lower hA ws' l (chain_nil _ _ _)) (readyt settings)).
+  - intros Σ wfΣ Γ hw na sA sB A B s s' sT sU f ready hf readyf hT readyT concl ws' l hU readyU settings.
+    exact (direct_ready_upA settings Γ (tProd na sA sB A B) s s' f sT sU
+      (type_UpA Σ Γ na sA sB A B s s' sT sU f hf hT concl ws' l hU) hT hU concl ws' l (readyf settings)).
 Qed.
 
 Theorem template_direct_infer_terms_complete {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ Γ t A}
@@ -2486,8 +1643,7 @@ Proof.
     settings.(direct_complete_environment) Γ t A typed settings)).
 Qed.
 
-(** The full readiness: inference returns a sorted type syntactically raising
-    to [A], and checking accepts every sorted type between them. *)
+(** The full readiness: inference returns a sorted type raising to [A]. *)
 Theorem template_direct_terms_ready {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ Γ t A}
     (settings : direct_complete_settings Σ) (typed : typing Σ Γ t A) :
   direct_ready_at settings Γ t A.
@@ -2513,9 +1669,8 @@ Corollary template_direct_infer_terms_complete_conversion {cf : checker_flags} {
       (trans t) (trans_local Γ) ↦ Some (trans T) /\
     ∥ typing Σ Γ T (tSort s) ∥ /\ ∥ Raise Σ Γ T A ∥.
 Proof.
-  destruct (template_direct_terms_ready settings typed) as [_ [T [s [[[sorted [syn _]]] [computed _]]]]].
-  exists T, s. split; [exact computed|]. split; [exact (sq sorted)|].
-  exact (sq (syn_raise_raise syn)).
+  destruct (template_direct_terms_ready settings typed) as [_ [T [s [[[sorted raised]] computed]]]].
+  exists T, s. split; [exact computed|]. split; [exact (sq sorted)|exact (sq raised)].
 Qed.
 
 Section PublicCompleteness.

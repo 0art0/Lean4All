@@ -298,6 +298,14 @@ Proof.
   - exact (IHX P).
   - (* pos_upA_beta: the pushed lift is invisible to [plain_view] *)
     rw plain_view_up_at. exact id.
+  - (* the drops of an arity lift, invisible as well (TO_REVIEW note 101) *) exact id.
+  - exact id.
+  - exact id.
+  - move/andP => [hf ha]. rw hf /=. rw !map_app !forallb_app /= in ha |- *.
+    move/andP: ha => [hpre /andP [ha hsuf]]. rw hpre hsuf /= andb_true_r.
+    move: ha. rw /plain_annot e2 /=. exact id.
+  - exact id.
+  - rw plain_view_up_at. exact id.
 Qed.
 
 (** Positivity steps never create plain occurrences of a variable range. *)

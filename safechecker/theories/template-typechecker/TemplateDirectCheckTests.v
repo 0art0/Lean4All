@@ -104,6 +104,27 @@ Ltac direct_test_exec :=
       unfold infer_template_backend_conversion_reference, infer_template_conversion_with; direct_test_exec
   | |- infer_template_conversion_split _ _ _ _ _ ↦ _ =>
       unfold infer_template_conversion_split, infer_template_conversion_with; direct_test_exec
+  | |- template_backend_cumul _ _ _ _ _ ↦ _ =>
+      unfold template_backend_cumul, template_cumul_with; refine (proj1 (PartialFixpoint.computational_pfix_graph_iff _ _ _) _);
+      unfold graph; apply orec_returns_graph; direct_test_exec
+  | |- orec_returns _ (o_ret _) _ => apply returns_ret
+  | |- orec_returns _ (orec_bind (o_lift _) _) _ =>
+      eapply orec_returns_bind; [refine (test_o_lift_returns _ _ _ _); direct_test_exec|cbv beta iota; direct_test_exec]
+  | |- orec_returns _ (o_rec _ _) _ =>
+      eapply returns_call; [unfold graph; apply orec_returns_graph; direct_test_exec|cbv beta iota; direct_test_exec]
+  | |- orec_returns _ _ _ =>
+      first
+        [ progress cbn [template_cumul_step template_cumul_heads cumul_accept cumul_prod_plan]
+        | match goal with
+          | |- context [if ?b then _ else _] =>
+              let reduced := eval compute in b in change b with reduced; cbv beta iota
+          | |- context [match template_sort_compare ?u ?x ?y with _ => _ end] =>
+              let reduced := eval compute in (template_sort_compare u x y) in
+              change (template_sort_compare u x y) with reduced; cbv beta iota
+          | |- context [match template_sort_leq ?u ?x ?y with _ => _ end] =>
+              let reduced := eval compute in (template_sort_leq u x y) in
+              change (template_sort_leq u x y) with reduced; cbv beta iota
+          end ]; direct_test_exec
   | |- template_join_with _ _ _ _ ↦ _ =>
       unfold template_join_with; refine (proj1 (PartialFixpoint.computational_pfix_graph_iff _ _ _) _);
       unfold graph; apply orec_returns_graph; cbn [template_join_step];
@@ -117,6 +138,8 @@ Ltac direct_test_exec :=
   | |- context [TemplateDirectCheck.T.subst ?n ?k ?t] =>
       let r := eval compute in (TemplateDirectCheck.T.subst n k t) in
       change (TemplateDirectCheck.T.subst n k t) with r; cbv beta iota; direct_test_exec
+  | |- match ?x with Some _ => _ | None => _ end ↦ _ =>
+      let reduced := eval compute in x in change x with reduced; cbv beta iota; direct_test_exec
   | |- ?G => fail 1 "Unsupported execution goal:" G
   end].
 
@@ -694,6 +717,27 @@ Ltac heads_step :=
       unfold infer_template_backend_conversion_reference, infer_template_conversion_with; heads_step
   | |- infer_template_conversion_split _ _ _ _ _ ↦ _ =>
       unfold infer_template_conversion_split, infer_template_conversion_with; heads_step
+  | |- template_backend_cumul _ _ _ _ _ ↦ _ =>
+      unfold template_backend_cumul, template_cumul_with; refine (proj1 (PartialFixpoint.computational_pfix_graph_iff _ _ _) _);
+      unfold graph; apply orec_returns_graph; heads_step
+  | |- orec_returns _ (o_ret _) _ => apply returns_ret
+  | |- orec_returns _ (orec_bind (o_lift _) _) _ =>
+      eapply orec_returns_bind; [refine (test_o_lift_returns _ _ _ _); heads_step|cbv beta iota; heads_step]
+  | |- orec_returns _ (o_rec _ _) _ =>
+      eapply returns_call; [unfold graph; apply orec_returns_graph; heads_step|cbv beta iota; heads_step]
+  | |- orec_returns _ _ _ =>
+      first
+        [ progress cbn [template_cumul_step template_cumul_heads cumul_accept cumul_prod_plan]
+        | match goal with
+          | |- context [if ?b then _ else _] =>
+              let reduced := eval compute in b in change b with reduced; cbv beta iota
+          | |- context [match template_sort_compare ?u ?x ?y with _ => _ end] =>
+              let reduced := eval compute in (template_sort_compare u x y) in
+              change (template_sort_compare u x y) with reduced; cbv beta iota
+          | |- context [match template_sort_leq ?u ?x ?y with _ => _ end] =>
+              let reduced := eval compute in (template_sort_leq u x y) in
+              change (template_sort_leq u x y) with reduced; cbv beta iota
+          end ]; heads_step
   | |- template_join_with _ _ _ _ ↦ _ =>
       unfold template_join_with; refine (proj1 (PartialFixpoint.computational_pfix_graph_iff _ _ _) _);
       unfold graph; apply orec_returns_graph; cbn [template_join_step];
@@ -713,6 +757,8 @@ Ltac heads_step :=
   | |- context [direct_constructor_head ?a ?b ?c ?d ?e] =>
       let r := eval vm_compute in (direct_constructor_head a b c d e) in
       change (direct_constructor_head a b c d e) with r; cbv beta iota delta [fst snd]; heads_step
+  | |- match ?x with Some _ => _ | None => _ end ↦ _ =>
+      let reduced := eval compute in x in change x with reduced; cbv beta iota; heads_step
   | |- ?G => fail 1 "Unsupported execution goal:" G
   end].
 
@@ -987,6 +1033,27 @@ Ltac cases_step :=
       unfold infer_template_backend_conversion_reference, infer_template_conversion_with; cases_step
   | |- infer_template_conversion_split _ _ _ _ _ ↦ _ =>
       unfold infer_template_conversion_split, infer_template_conversion_with; cases_step
+  | |- template_backend_cumul _ _ _ _ _ ↦ _ =>
+      unfold template_backend_cumul, template_cumul_with; refine (proj1 (PartialFixpoint.computational_pfix_graph_iff _ _ _) _);
+      unfold graph; apply orec_returns_graph; cases_step
+  | |- orec_returns _ (o_ret _) _ => apply returns_ret
+  | |- orec_returns _ (orec_bind (o_lift _) _) _ =>
+      eapply orec_returns_bind; [refine (test_o_lift_returns _ _ _ _); cases_step|cbv beta iota; cases_step]
+  | |- orec_returns _ (o_rec _ _) _ =>
+      eapply returns_call; [unfold graph; apply orec_returns_graph; cases_step|cbv beta iota; cases_step]
+  | |- orec_returns _ _ _ =>
+      first
+        [ progress cbn [template_cumul_step template_cumul_heads cumul_accept cumul_prod_plan]
+        | match goal with
+          | |- context [if ?b then _ else _] =>
+              let reduced := eval compute in b in change b with reduced; cbv beta iota
+          | |- context [match template_sort_compare ?u ?x ?y with _ => _ end] =>
+              let reduced := eval compute in (template_sort_compare u x y) in
+              change (template_sort_compare u x y) with reduced; cbv beta iota
+          | |- context [match template_sort_leq ?u ?x ?y with _ => _ end] =>
+              let reduced := eval compute in (template_sort_leq u x y) in
+              change (template_sort_leq u x y) with reduced; cbv beta iota
+          end ]; cases_step
   | |- template_join_with _ _ _ _ ↦ _ =>
       unfold template_join_with; refine (proj1 (PartialFixpoint.computational_pfix_graph_iff _ _ _) _);
       unfold graph; apply orec_returns_graph; cbn [template_join_step];
@@ -1009,6 +1076,8 @@ Ltac cases_step :=
   | |- context [if ?b then _ else _] =>
       let r := eval vm_compute in b in
       progress change b with r; cbv beta iota; cases_step
+  | |- match ?x with Some _ => _ | None => _ end ↦ _ =>
+      let reduced := eval compute in x in change x with reduced; cbv beta iota; cases_step
   | |- ?G => fail 1 "Unsupported execution goal:" G
   end].
 
@@ -1370,6 +1439,27 @@ Ltac hs :=
       unfold infer_template_backend_conversion_reference, infer_template_conversion_with; hs
   | |- infer_template_conversion_split _ _ _ _ _ ↦ _ => 
       unfold infer_template_conversion_split, infer_template_conversion_with; hs
+  | |- template_backend_cumul _ _ _ _ _ ↦ _ =>
+      unfold template_backend_cumul, template_cumul_with; refine (proj1 (PartialFixpoint.computational_pfix_graph_iff _ _ _) _);
+      unfold graph; apply orec_returns_graph; hs
+  | |- orec_returns _ (o_ret _) _ => apply returns_ret
+  | |- orec_returns _ (orec_bind (o_lift _) _) _ =>
+      eapply orec_returns_bind; [refine (test_o_lift_returns _ _ _ _); hs|cbv beta iota; hs]
+  | |- orec_returns _ (o_rec _ _) _ =>
+      eapply returns_call; [unfold graph; apply orec_returns_graph; hs|cbv beta iota; hs]
+  | |- orec_returns _ _ _ =>
+      first
+        [ progress cbn [template_cumul_step template_cumul_heads cumul_accept cumul_prod_plan]
+        | match goal with
+          | |- context [if ?b then _ else _] =>
+              let reduced := eval compute in b in change b with reduced; cbv beta iota
+          | |- context [match template_sort_compare ?u ?x ?y with _ => _ end] =>
+              let reduced := eval compute in (template_sort_compare u x y) in
+              change (template_sort_compare u x y) with reduced; cbv beta iota
+          | |- context [match template_sort_leq ?u ?x ?y with _ => _ end] =>
+              let reduced := eval compute in (template_sort_leq u x y) in
+              change (template_sort_leq u x y) with reduced; cbv beta iota
+          end ]; hs
   | |- template_join_with _ _ _ _ ↦ _ => 
       unfold template_join_with; refine (proj1 (PartialFixpoint.computational_pfix_graph_iff _ _ _) _);
       unfold graph; apply orec_returns_graph; cbn [template_join_step];
@@ -1390,6 +1480,8 @@ Ltac hs :=
       vm_replace (direct_constructor_head a b c d e); cbv beta iota delta [fst snd]; hs
   | |- context [template_sort_leq ?u ?a ?b] => 
       vm_replace (template_sort_leq u a b); cbv beta iota; hs
+  | |- match ?x with Some _ => _ | None => _ end ↦ _ =>
+      let reduced := eval compute in x in change x with reduced; cbv beta iota; hs
   | |- ?G =>  fail 1 "Unsupported execution goal:" G
   end].
 

@@ -1175,32 +1175,16 @@ Lemma direct_redex_head_view declarations `{signature_backend : direct_signature
     (map (direct_cast_view declarations valid_instance) (a :: rest)).
 Proof. destruct f; cbn; congruence. Qed.
 
-Fixpoint direct_check_with declarations universes
+(** A term is checked by inferring its type and comparing it with the
+    expected one at Cumul (note 105). No expected type is pushed into a
+    lambda, a let or a redex spine: the arity lift covers what the pushes
+    covered. *)
+Definition direct_check_with declarations universes
     `{signature_backend : direct_signature_backend declarations}
-    `{backend : template_split_backend declarations universes} valid_instance
+    `{backend : template_split_backend declarations universes} (valid_instance : universes_decl -> Instance.t -> bool)
     (infer : Ast.term -> Ast.Env.context -> partial (option Ast.term))
-    (raw : Ast.term) (Γ : Ast.Env.context) (A : Ast.term) {struct raw} : partial (option unit) :=
-  match raw with
-  | Ast.tLambda na D b =>
-      direct_check_lambda declarations universes Γ na (direct_cast_view declarations valid_instance D)
-        (infer D Γ) (fun Γ' B => direct_check_with declarations universes valid_instance infer b Γ' B)
-        (fun A => direct_check declarations universes Γ (infer raw Γ) A) A
-  | Ast.tLetIn na b D t =>
-      direct_check_let declarations universes Γ na (direct_cast_view declarations valid_instance b)
-        (direct_cast_view declarations valid_instance D) (infer D Γ)
-        (direct_check_with declarations universes valid_instance infer b Γ)
-        (fun Γ' A => direct_check_with declarations universes valid_instance infer t Γ' A) A
-  | Ast.tApp f args =>
-      match direct_redex_head f, args with
-      | true, _ :: _ =>
-          direct_check_spine declarations universes Γ (infer f Γ)
-            (map (fun a => (direct_cast_view declarations valid_instance a,
-              direct_check_with declarations universes valid_instance infer a Γ)) args)
-            (direct_check_with declarations universes valid_instance infer f Γ) A
-      | _, _ => direct_check declarations universes Γ (infer raw Γ) A
-      end
-  | _ => direct_check declarations universes Γ (infer raw Γ) A
-  end.
+    (raw : Ast.term) (Γ : Ast.Env.context) (A : Ast.term) : partial (option unit) :=
+  direct_check declarations universes Γ (infer raw Γ) A.
 
 Fixpoint template_direct_infer_terms declarations universes
     `{signature_backend : direct_signature_backend declarations}
@@ -1478,39 +1462,7 @@ Proof.
       match goal with |- All2 _ (map _ ?xs) _ => induction xs as [|x rest tail] end; cbn [map]; constructor; [now chk ih|exact tail].
   }
   split; [exact inferred|].
-  destruct raw; try exact (direct_check_contract_of wfΣ hInj hNorm hComparison translated conversion _ _ _ inferred).
-  - cbn [direct_check_with direct_cast_view].
-    apply (direct_check_lambda_correct wfΣ hInj hNorm hComparison translated conversion _ wfΓ).
-    + now inf ih.
-    + intros s D typedD erasedD rel.
-      chk ih. apply All_local_env_snoc; [exact wfΓ|].
-      split; [exact tt|]. exists s. split; [exact typedD|].
-      constructor; split; [reflexivity|exact rel].
-    + exact (direct_check_contract_of wfΣ hInj hNorm hComparison translated conversion _ _ _ inferred).
-  - cbn [direct_check_with direct_cast_view].
-    apply (direct_check_let_correct wfΣ hInj hNorm hComparison translated conversion _ wfΓ).
-    + now inf ih.
-    + now chk ih.
-    + intros s b D typedD typedb erasedD erasedb rel.
-      chk ih. apply All_local_env_snoc; [exact wfΓ|].
-      split; [exact typedb|]. exists s. split; [exact typedD|].
-      constructor; split; [reflexivity|exact rel].
-  - cbn [direct_check_with].
-    match goal with |- context [direct_redex_head ?f] => rename f into head end.
-    match goal with |- context [Ast.tApp head ?l] => rename l into args' end.
-    destruct (direct_redex_head head) eqn:redex;
-      [|exact (direct_check_contract_of wfΣ hInj hNorm hComparison translated conversion _ _ _ inferred)].
-    destruct args' as [|a rest];
-      [exact (direct_check_contract_of wfΣ hInj hNorm hComparison translated conversion _ _ _ inferred)|].
-    rewrite (direct_redex_head_view declarations valid_instance head a rest redex).
-    match goal with |- context [direct_check_spine _ _ _ _ ?inputs] =>
-      replace (map (direct_cast_view declarations valid_instance) (a :: rest)) with (map fst inputs) by (now rw map_map)
-    end.
-    apply (direct_check_spine_correct wfΣ hInj hNorm hComparison translated conversion).
-    + exact (proj1 (ih head Γ wfΓ)).
-    + apply All_map; constructor; [now chk ih|]; clear inferred.
-      induction rest as [|x xs tail]; [constructor|constructor; [now chk ih|exact tail]].
-    + exact (proj2 (ih head Γ wfΓ)).
+  exact (direct_check_contract_of wfΣ hInj hNorm hComparison translated conversion _ _ _ inferred).
 Qed.
 
 Theorem template_direct_infer_terms_view_correct raw Γ (wfΓ : wf_local Σ Γ) :

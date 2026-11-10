@@ -604,6 +604,12 @@ Proof.
     exact (IHstep _ hg).
   - (* the push is silent: both lifts are erased *)
     generalize (B' {0 := a}). intro X. destruct X; reflexivity.
+  - (* so are the drops of an arity lift (TO_REVIEW note 101) *) reflexivity.
+  - reflexivity.
+  - reflexivity.
+  - rw !trans_mkApps !map_app. cbn [map aa_arg]. rw e2. reflexivity.
+  - reflexivity.
+  - generalize (B' {0 := a}). intro X. destruct X; reflexivity.
 Qed.
 End StepErasure.
 
@@ -869,7 +875,7 @@ Proof.
         -- apply sq. left. eexists. apply pos_beta.
         -- destruct (ComputationalSoundness.inversion_tUpA_parts (annotated_app_head typed))
              as (na' & sA' & sB' & A' & B' & s0 & sT & sU & eP & hg & hP & hc & rest).
-           subst. apply sq. left. eexists. eapply pos_upA_beta; [exact hc|exact value].
+           subst. apply sq. left. eexists. eapply pos_upA_beta_arity; [exact hc|exact value].
     + destruct (plain eq_refl I I) as [raw' reduces'].
       destruct (inversion_tConst typed) as [cb [local [declared consistent]]].
       pose proof (template_positivity_constant Σ declarations view kn cb declared) as lookup.

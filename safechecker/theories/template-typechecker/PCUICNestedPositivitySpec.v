@@ -126,6 +126,32 @@ Proof.
   intro typed. eapply TemplateConversionSimulations.TemplateConversionSimulation.typed_lift_not_product;
     [eassumption..|exact typed].
 Qed.
+(** A typed arity lift is not at an inductive type, and when it is applied
+    its stored arity is a product ending at a sort, which the reduction reads
+    as it stands (TO_REVIEW notes 101, 103). *)
+Lemma typed_upA_inductive {Γ T s' f i u args} : typing Σ Γ (tUpA T s' f) (tInd i u args) -> False.
+Proof.
+  intro typed. change (tUpA T s' f) with (mkApps (tUpA T s' f) []) in typed.
+  eapply TemplateConversionSimulations.TemplateConversionSimulation.typed_arity_lift_spine_not_inductive;
+    [eassumption..|exact typed|apply PCUICConversionChain.chain_nil].
+Qed.
+Lemma typed_upA_arity {Γ T s' f X} :
+  typing Σ Γ (tUpA T s' f) X ->
+  ∑ na0 sA0 sB0 A0 B0 s0,
+    (T = tProd na0 sA0 sB0 A0 B0) × ((arity_concl B0 = Some s0) ×
+    ((arity_core T = T) × ((arity_pushable T = true) × typing Σ Γ f T))).
+Proof.
+  intro typed.
+  destruct (ComputationalSoundness.inversion_tUpA_parts typed)
+    as (na0 & sA0 & sB0 & A0 & B0 & s0 & sT & sU & eP & hg & hT & concl0 & rest).
+  exists na0, sA0, sB0, A0, B0, s0. split; [exact eP|]. split; [exact concl0|].
+  assert (core0 : arity_core T = T).
+  { rw eP. exact (arity_core_arity (tProd na0 sA0 sB0 A0 B0) s0 concl0). }
+  split; [exact core0|]. split; [|exact hg].
+  unfold arity_pushable. rw core0. rw eP.
+  change (match arity_concl B0 with Some _ => true | None => false end = true).
+  now rw concl0.
+Qed.
 (** The values an arity lift waits for are computational weak head normal
     forms (TO_REVIEW note 98). *)
 Lemma pos_lift_value_whnf Γ f : pos_lift_value f = true -> D.whnf Σ Γ f.
@@ -137,6 +163,16 @@ Proof.
     apply (proj2 (nth_error_None _ _)); rw length_map; exact short).
   - apply D.dn_whnf_lambda.
   - apply D.dn_whnf_upA. cbn [pos_lift_value] in v. exact (IHf2 v).
+Qed.
+
+Lemma pos_cofix_value_whnf Γ f : pos_cofix_value f = true -> D.whnf Σ Γ f.
+Proof.
+  induction f; intro v.
+  all: try (destruct (pos_cofix_value_cases _ v) as [hc|[T0 [r0 [g0 [shape _]]]]];
+    [|discriminate shape];
+    destruct (head_cofix_inv _ hc) as [mfix0 [idx0 [args0 shape]]];
+    rw shape; apply D.dn_whnf_cofix_app).
+  apply D.dn_whnf_upA. cbn [pos_cofix_value] in v. exact (IHf2 v).
 Qed.
 
 Lemma positivity_step_computational Γ t u (step : positivity_step Σ Γ t u) :
@@ -201,7 +237,39 @@ Proof.
     destruct (ComputationalSoundness.inversion_tUpA_parts typed)
       as (na' & sA' & sB' & A' & B' & s & sT & sU & eP & hg & rest).
     exact (IHstep _ hg).
-  - eapply D.dn_upA_beta; [eassumption|]. now apply pos_lift_value_whnf.
+  - destruct (typed_upA_arity (annotated_app_head typed))
+      as [na0 [sA0 [sB0 [A0 [B0 [s0 [eP [concl0 [core0 [pushable hg]]]]]]]]]].
+    match goal with core : arity_core _ = tProd _ _ _ _ _ |- _ =>
+      rw core0 in core; rw eP in core; injection core as -> -> -> -> -> end.
+    subst T. eapply D.dn_upA_beta; [eassumption|]. now apply pos_lift_value_whnf.
+  - exfalso. destruct (typed_upA_arity (annotated_app_head typed))
+      as [na0 [sA0 [sB0 [A0 [B0 [s0 [eP [concl0 [core0 [pushable hg]]]]]]]]]].
+    congruence.
+  - exfalso. destruct (ComputationalSoundness.annotated_case_parts typed)
+      as [ps [md [id [d [hp [hc rest]]]]]].
+    exact (typed_upA_inductive hc).
+  - exfalso. destruct (annotated_projection_inversion typed)
+      as [md [id [cd [pd [declared [consistent [scrutinee rest]]]]]]].
+    exact (typed_upA_inductive scrutinee).
+  - exfalso.
+    assert (selected : nth_error (pre ++ a :: suffix) narg = Some a).
+    { rw -e1 (nth_error_app_ge pre (a :: suffix) #|pre| ltac:(lia)) Nat.sub_diag. reflexivity. }
+    destruct (annotated_mkApps_head typed) as [V fixTyped].
+    destruct (PCUICFixArgumentRelevance.annotated_fix_inversion fixTyped)
+      as [d [s0 [declared [_ [_ guarded]]]]].
+    assert (narg = d.(rarg)) as ->.
+    { unfold unfold_fix in e0. rw declared in e0. congruence. }
+    destruct (PCUICFixArgumentRelevance.fix_argument_inductive wfΣ hInj hNorm typed declared selected)
+      as [ind' [u' [pars' typedArg]]].
+    rw e2 in typedArg. exact (typed_upA_inductive typedArg).
+  - exfalso. destruct (typed_upA_arity typed)
+      as [na0 [sA0 [sB0 [A0 [B0 [s0 [eP [concl0 [core0 [pushable hg]]]]]]]]]].
+    rw eP in hg. exact (typed_up_product hg).
+  - destruct (typed_upA_arity (annotated_app_head typed))
+      as [na0 [sA0 [sB0 [A0 [B0 [s0 [eP [concl0 [core0 [pushable hg]]]]]]]]]].
+    match goal with core : arity_core _ = tProd _ _ _ _ _ |- _ =>
+      rw core0 in core; rw eP in core; injection core as -> -> -> -> -> end.
+    subst T. eapply D.dn_upA_beta; [eassumption|]. now apply pos_cofix_value_whnf.
 Qed.
 
 (** A typed term takes no lift-dropping step (TO_REVIEW note 61): elimination
@@ -243,6 +311,29 @@ Proof.
   - destruct (ComputationalSoundness.inversion_tUpA_parts typed)
       as (na' & sA' & sB' & A' & B' & s & sT & sU & eP & hg & rest).
     exact (IHstep _ hg).
+  - exfalso. destruct (typed_upA_arity (annotated_app_head typed))
+      as [na0 [sA0 [sB0 [A0 [B0 [s0 [eP [concl0 [core0 [pushable hg]]]]]]]]]].
+    congruence.
+  - exfalso. destruct (ComputationalSoundness.annotated_case_parts typed)
+      as [ps [md [id [d [hp [hc rest]]]]]].
+    exact (typed_upA_inductive hc).
+  - exfalso. destruct (annotated_projection_inversion typed)
+      as [md [id [cd [pd [declared [consistent [scrutinee rest]]]]]]].
+    exact (typed_upA_inductive scrutinee).
+  - exfalso.
+    assert (selected : nth_error (pre ++ a :: suffix) narg = Some a).
+    { rw -e1 (nth_error_app_ge pre (a :: suffix) #|pre| ltac:(lia)) Nat.sub_diag. reflexivity. }
+    destruct (annotated_mkApps_head typed) as [V fixTyped].
+    destruct (PCUICFixArgumentRelevance.annotated_fix_inversion fixTyped)
+      as [d [s0 [declared [_ [_ guarded]]]]].
+    assert (narg = d.(rarg)) as ->.
+    { unfold unfold_fix in e0. rw declared in e0. congruence. }
+    destruct (PCUICFixArgumentRelevance.fix_argument_inductive wfΣ hInj hNorm typed declared selected)
+      as [ind' [u' [pars' typedArg]]].
+    rw e2 in typedArg. exact (typed_upA_inductive typedArg).
+  - exfalso. destruct (typed_upA_arity typed)
+      as [na0 [sA0 [sB0 [A0 [B0 [s0 [eP [concl0 [core0 [pushable hg]]]]]]]]]].
+    rw eP in hg. exact (typed_up_product hg).
 Qed.
 
 Theorem positivity_step_certified Γ t u (step : positivity_step Σ Γ t u)
@@ -378,6 +469,15 @@ Proof.
       as (na' & sA' & sB' & A' & B' & s & sT & sU & eP & hg & rest).
     exact (IHstep _ hg).
   - eapply pos_upA_beta; eassumption.
+  - eapply pos_upA_app; eassumption.
+  - eapply pos_upA_case; [|eassumption|eassumption].
+    eapply positivity_prefix_eliminable; [exact prefix|exact e|].
+    eapply (template_typed_case_eliminable wfΣ'); [exact typed|].
+    apply declared_inductive_from_gen. exact (lookup_inductive_declared _ _ _ _ e).
+  - apply pos_upA_proj. assumption.
+  - eapply pos_upA_fix_arg; eassumption.
+  - apply pos_upA_up.
+  - eapply pos_upA_cofix; eassumption.
 Qed.
 
 Lemma positivity_reduction_prefix (hInj : DeepTypeCtorInjStatement Σ') (hHeads : DeclarativeNeutralInjectivity Σ')

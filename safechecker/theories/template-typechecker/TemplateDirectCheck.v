@@ -32,7 +32,7 @@ Import TemplateConversion TemplateConversionPartial TemplateConversionTwoContext
 Import Util Partial.
 Import Equations.
 Import ssreflect ssrbool.
-From MetaRocq.SafeChecker Require TemplateConversionCumulSound.
+From MetaRocq.SafeChecker Require TemplateConversionCumul TemplateConversionCumulSound PCUICRaiseLift.
 From MetaRocq.PCUIC Require Import PCUICConversionChain.
 From MetaRocq.PCUIC.Conversion Require PCUICChainCollapse PCUICRaiseJoin.
 From MetaRocq.PCUIC.Syntax Require PCUICLiftSubst.
@@ -103,20 +103,15 @@ Definition direct_sort declarations universes
   let* H := direct_head declarations universes Γ A in
   p_ret (match H with T.tSort s => Some s | _ => None end).
 
+(** A check is an inference followed by the comparison of the inferred type
+    with the expected one at Cumul (note 105): the checked term is lifted, by
+    a sort lift or by an arity lift, and Template shows neither. *)
 Definition direct_check declarations universes
     `{backend : template_split_backend declarations universes} Γ
     (inferred : partial (option T.term)) A : partial (option unit) :=
   let* B := inferred in
-  let* HB := direct_head declarations universes Γ B in
-  let* HA := direct_head declarations universes Γ A in
-  match HB, HA with
-  | T.tSort b, T.tSort a =>
-      (** Two sorts compare at Cumul: the checked term is lifted (note 26). *)
-      p_ret (match universes.(template_sort_leq) b a with Some true => Some tt | _ => None end)
-  | _, _ =>
-      let* answer := infer_template_backend_conversion declarations universes Γ B A in
-      p_ret (if answer then Some tt else None)
-  end.
+  let* plan := TemplateConversionCumul.template_backend_cumul declarations universes Γ B A in
+  p_ret (match plan with Some _ => Some tt | None => None end).
 
 Definition direct_product declarations universes
     `{backend : template_split_backend declarations universes} Γ na A
@@ -464,6 +459,9 @@ Proof.
   - exfalso. exact (arity_lift_not_sorted wfΣ hInj hNorm h).
 Qed.
 
+Lemma trans_up_at P b t : trans (up_at P b t) = trans t.
+Proof. destruct P; reflexivity. Qed.
+
 Lemma direct_check_correct Γ raw inferred A s
     (sorted : typing Σ Γ A (tSort s))
     (correct : direct_inference_correct Γ raw inferred) :
@@ -476,56 +474,20 @@ Proof using wfΣ hInj hNorm hComparison translated signatures backend conversion
   destruct correct as [[B|] [computed sound]].
   - destruct sound as [[t [X [[typed erased] type_erased]]]]. subst B raw.
     destruct (annotated_typing_boundary (wfΣ := wfΣ) typed) as [sx sortedX].
-    destruct (direct_head_total _ _ _ sortedX) as [HX [exposedX [[typedHX convX]]]].
-    destruct (direct_head_total _ _ _ sorted) as [HA [exposedA [[typedHA convA]]]].
-    assert (sorts : forall b a, trans HX = T.tSort b -> trans HA = T.tSort a ->
-      exists result, check (trans_local Γ) inferred (trans A) ↦ result /\
-        match result with None => True | Some _ => ∥ ∑ u, typing Σ Γ u A * (trans u = trans t) ∥ end).
-    { intros b a eb ea.
-      exists (match universes.(template_sort_leq) b a with Some true => Some tt | _ => None end). split.
-      - eapply direct_bind_some; [exact computed|].
-        eapply direct_bind_some; [exact exposedX|].
-        eapply direct_bind_some; [exact exposedA|]. rewrite eb ea. apply hasdef_ret.
-      - destruct (template_sort_leq _ b a) as [[]|] eqn:leq; try exact I.
-        apply TemplateConversionCumulSound.template_sort_leq_sound in leq.
-        apply template_trans_sort_inv in eb, ea.
-        pose proof (typing_source_surface_core wfΣ hInj hNorm (PCUICChainCollapse.chain_retype wfΣ (chain_cons (sx; convX) (chain_nil Σ Γ HX)) typed) typedHX) as tb.
-        rewrite eb in tb.
-        destruct (source_surface_core_typing_sort wfΣ hInj hNorm typedHA) as [sa' ha]. rewrite ea in ha.
-        pose proof (type_Up Σ Γ t b a tb (typing_sort_wf wfΣ ha) leq) as lifted.
-        pose proof (chain_trans (chain_cons (s; convA) (chain_nil Σ Γ HA))
-          (direct_chain_surface_core Γ HA s typedHA)) as cA.
-        rewrite ea in cA.
-        apply sq. exists (tUp b a t). split; [|reflexivity].
-        exact (PCUICChainCollapse.chain_retype wfΣ (chain_sym cA) lifted). }
-    destruct (@direct_model_types_total cf gc pc pst Σ declarations backend conversion _ _ _ _ _
-      sortedX sorted) as [answer [compared agrees]].
-    assert (other : forall HB HA', head (trans_local Γ) (trans X) ↦ Some HB ->
-      head (trans_local Γ) (trans A) ↦ Some HA' ->
-      (exists result, (let* answer := infer_template_backend_conversion declarations universes
-          (trans_local Γ) (trans X) (trans A) in p_ret (if answer then Some tt else None)) ↦ result /\
-        match result with None => True | Some _ => ∥ ∑ u, typing Σ Γ u A * (trans u = trans t) ∥ end)).
-    { intros HB HA' _ _. destruct answer.
-      + exists (Some tt). split.
-        * eapply direct_bind_some; [exact compared|apply hasdef_ret].
-        * destruct (proj1 agrees eq_refl) as [converted].
-          apply sq. exists t. split; [|reflexivity].
-          exact (PCUICChainCollapse.chain_retype wfΣ converted typed).
-      + exists None. split; [eapply direct_bind_some; [exact compared|apply hasdef_ret]|exact I]. }
-    destruct (other _ _ exposedX exposedA) as [result [run spec]].
-    assert (generic : (forall b a, trans HX = T.tSort b -> trans HA = T.tSort a -> False) ->
-      exists result, check (trans_local Γ) inferred (trans A) ↦ result /\
-        match result with None => True | Some _ => ∥ ∑ u, typing Σ Γ u A * (trans u = trans t) ∥ end).
-    { intros notsorts. exists result. split; [|exact spec].
+    destruct (@direct_model_cumul_total cf gc pc pst Σ declarations backend conversion _ _ _ _ _
+      sortedX sorted) as [[plan|] compared].
+    + exists (Some tt). split.
+      * eapply direct_bind_some; [exact computed|].
+        eapply direct_bind_some; [exact compared|apply hasdef_ret].
+      * destruct (@direct_model_cumul_sound cf gc pc pst Σ declarations backend conversion _ _ _ _ _ _
+          sortedX sorted compared) as [_ [_ [raised]]].
+        destruct (PCUICRaiseLift.raise_lift wfΣ hNorm hInj hComparison typed sorted raised)
+          as [t' [typed' shape]].
+        apply sq. exists t'. split; [exact typed'|].
+        destruct shape as [->|[P [b ->]]]; [reflexivity|apply trans_up_at].
+    + exists None. split; [|exact I].
       eapply direct_bind_some; [exact computed|].
-      eapply direct_bind_some; [exact exposedX|].
-      eapply direct_bind_some; [exact exposedA|].
-      destruct (trans HX) eqn:eb; try exact run.
-      destruct (trans HA) eqn:ea; try exact run.
-      exfalso. exact (notsorts _ _ eq_refl eq_refl). }
-    destruct (trans HX) eqn:eb; try (apply generic; intros ? ? e; discriminate e).
-    destruct (trans HA) eqn:ea; try (apply generic; intros ? ? ? e; discriminate e).
-    exact (sorts _ _ eq_refl eq_refl).
+      eapply direct_bind_some; [exact compared|apply hasdef_ret].
   - exists None. split; [now apply direct_bind_none|exact I].
 Qed.
 

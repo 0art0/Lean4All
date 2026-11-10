@@ -124,7 +124,9 @@ Ltac declaration_graph :=
   | |- context [direct_prepared_instanceb ?l ?p ?d ?u] =>
       let reduced := eval compute in (direct_prepared_instanceb l p d u) in
       change (direct_prepared_instanceb l p d u) with reduced; cbv beta iota; declaration_graph
-  | |- _ => fail 1 "Unsupported declaration execution goal"
+  | |- match ?x with Some _ => _ | None => _ end ↦ _ =>
+      let reduced := eval compute in x in change x with reduced; cbv beta iota; declaration_graph
+  | |- ?g => fail 1 "Unsupported declaration execution goal" g
   end].
 
 Ltac declaration_test_exec :=
@@ -197,7 +199,7 @@ Definition declaration_test_prefix : Ast.Env.global_declarations :=
    (declaration_test_kn "A", Ast.Env.ConstantDecl
       (declaration_test_constant declaration_test_type None))].
 
-(** The tests of note 26: a sort raise and a top level eta expansion. *)
+(** The tests of note 26: a sort raise and a top level raise of an arity. *)
 Definition eta_test_nat := Ast.tConst (declaration_test_kn "nat") [].
 Definition eta_test_zero := Ast.tConst (declaration_test_kn "zero") [].
 Definition eta_test_h := Ast.tConst (declaration_test_kn "h") [].
@@ -284,16 +286,57 @@ Example environment_accepts_sort_raise :
        (declaration_test_constant (Ast.tSort Sort.type1) (Some eta_test_nat))) :: eta_test_prefix).
 Proof. environment_test_exec. Qed.
 
-(** [d : nat -> Type := h 0] needs an eta expansion at the top level: the
-    term directed check rejects it, and the Cumul check accepts it with
-    the body elaborated to [fun x : nat => h 0 x]. *)
-Example environment_accepts_top_level_eta :
+(** [d : nat -> Type := h 0], with [h 0 : nat -> Type@{0}] and
+    [d : nat -> Type@{1}], is a raise of the codomain of an arity. The check
+    is inference followed by the Cumul comparison (TO_REVIEW.md 105), which
+    accepts it by one arity lift on the body; the lift is erased, so the
+    declaration is accepted unchanged, with no eta expansion. *)
+Example environment_accepts_top_level_arity_lift :
   direct_global_declarations false declaration_test_guard direct_reject_inductive
     declaration_test_univs MetaRocq.Common.Environment.Retroknowledge.empty
     ((declaration_test_kn "d", Ast.Env.ConstantDecl
        (declaration_test_constant eta_test_d_type (Some (Ast.tApp eta_test_h [eta_test_zero])))) :: eta_test_prefix) ↦
   Some ((declaration_test_kn "d", Ast.Env.ConstantDecl
-       (declaration_test_constant eta_test_d_type
-         (Some (Ast.tLambda declaration_test_name eta_test_nat
-           (Ast.tApp eta_test_h [eta_test_zero; Ast.tRel 0]))))) :: eta_test_prefix).
+       (declaration_test_constant eta_test_d_type (Some (Ast.tApp eta_test_h [eta_test_zero])))) :: eta_test_prefix).
 Proof. environment_test_exec. Qed.
+
+(** Inner cumulativity (TO_REVIEW.md 105): with [f : (nat -> Type@{1}) -> nat],
+    the argument of [f (h 0)] has the type [nat -> Type@{0}]. It is accepted
+    by an arity lift on the argument, erased from the result: no eta
+    expansion appears anywhere in the accepted declaration. *)
+Definition lift_test_f : Ast.term := Ast.tConst (declaration_test_kn "f") [].
+Definition lift_test_prefix : Ast.Env.global_declarations :=
+  (declaration_test_kn "f", Ast.Env.ConstantDecl (declaration_test_constant
+     (Ast.tProd declaration_test_name eta_test_d_type eta_test_nat) None)) :: eta_test_prefix.
+
+Ltac lift_test_exec :=
+  cbv beta iota zeta delta [lift_test_prefix lift_test_f]; environment_test_exec.
+
+Example environment_accepts_inner_arity_lift :
+  direct_global_declarations false declaration_test_guard direct_reject_inductive
+    declaration_test_univs MetaRocq.Common.Environment.Retroknowledge.empty
+    ((declaration_test_kn "e", Ast.Env.ConstantDecl
+       (declaration_test_constant eta_test_nat
+         (Some (Ast.tApp lift_test_f [Ast.tApp eta_test_h [eta_test_zero]])))) :: lift_test_prefix) ↦
+  Some ((declaration_test_kn "e", Ast.Env.ConstantDecl
+       (declaration_test_constant eta_test_nat
+         (Some (Ast.tApp lift_test_f [Ast.tApp eta_test_h [eta_test_zero]])))) :: lift_test_prefix).
+Proof. lift_test_exec. Qed.
+
+(** The lift only goes up: [g : (nat -> Type@{0}) -> nat] rejects an argument
+    of type [nat -> Type@{1}]. *)
+Example environment_rejects_inner_arity_lowering :
+  direct_global_declarations false declaration_test_guard direct_reject_inductive
+    declaration_test_univs MetaRocq.Common.Environment.Retroknowledge.empty
+    [(declaration_test_kn "e", Ast.Env.ConstantDecl
+       (declaration_test_constant eta_test_nat
+         (Some (Ast.tApp (Ast.tConst (declaration_test_kn "g") [])
+           [Ast.tApp (Ast.tConst (declaration_test_kn "k") []) [eta_test_zero]]))));
+     (declaration_test_kn "g", Ast.Env.ConstantDecl (declaration_test_constant
+       (Ast.tProd declaration_test_name
+         (Ast.tProd declaration_test_name eta_test_nat declaration_test_type) eta_test_nat) None));
+     (declaration_test_kn "k", Ast.Env.ConstantDecl (declaration_test_constant
+       (Ast.tProd declaration_test_name eta_test_nat eta_test_d_type) None));
+     (declaration_test_kn "zero", Ast.Env.ConstantDecl (declaration_test_constant eta_test_nat None));
+     (declaration_test_kn "nat", Ast.Env.ConstantDecl (declaration_test_constant declaration_test_type None))] ↦ None.
+Proof. lift_test_exec. Qed.

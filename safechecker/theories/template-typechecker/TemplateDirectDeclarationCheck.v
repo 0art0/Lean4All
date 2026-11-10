@@ -367,6 +367,7 @@ Lemma surface_sorted {Γ A s} : typing Σ Γ A (tSort s) ->
   ∑ s0, typing Σ Γ (source_surface_core A) (tSort s0) * (relevance_of_sort s0 = relevance_of_sort s).
 Proof.
   revert s. induction A; intros s0 h; try (exists s0; split; [exact h|reflexivity]).
+  2: { exfalso. exact (arity_lift_not_sorted wfΣ hInj hNorm h). }
   cbn [source_surface_core]. destruct (inversion_tUp h) as [inner [w l]].
   destruct (IHA _ inner) as [s1 [h1 r1]]. exists s1. split; [exact h1|].
   rewrite r1 (leq_relevance_eq l).
@@ -381,7 +382,7 @@ Proof.
   destruct (surface_sorted typeA) as [s0 [typed0 rel0]].
   exists s0. split.
   - destruct b as [b|]; cbn in value |- *; [|exact tt].
-    exact (typing_source_surface_core value typeA).
+    exact (typing_source_surface_core wfΣ hInj hNorm value typeA).
   - exists s0. split; [exact typed0|]. constructor; split; [reflexivity|].
     cbn in rel |- *. now rewrite rel0.
 Qed.
@@ -678,7 +679,7 @@ Proof.
     eapply direct_bind_some; [exact inferred|]. eapply direct_bind_some; [exact ran'|apply hasdef_ret]. }
   exists rawb, plan. split; [reflexivity|split; [reflexivity|]].
   destruct (@direct_model_conv_sound cf gc pc pst Σ declarations backend conversion [] T A sT s plan
-    sortedT typedA ran) as [_ elaborated].
+    sortedT typedA ran) as [_ [elaborated _]].
   destruct (elaborated t typedt) as [[t' [typedt' erasedt']]].
   apply sq. exists {| cst_type := A; cst_body := Some t'; cst_universes := raw.(Ast.Env.cst_universes);
     cst_relevance := raw.(Ast.Env.cst_relevance); cst_quot := None ; cst_height := raw.(Ast.Env.cst_height) |}. split.
@@ -721,6 +722,14 @@ Lemma surface_parameter_index {cf : checker_flags} {gc : GuardChecker} {pc : Pos
   option_map decl_body (nth_error Γ 1) = Some None -> typing Σ Γ t (tRel 1) -> not_up t.
 Proof.
   intros assumption typed. destruct t; cbn; try exact I.
+  2: { pose proof (whnfRel := TypingCertificates.dn_whnf_ne Σ Γ (tRel 1) (TypingCertificates.dn_whne_rel Σ Γ 1 assumption)).
+       destruct (PCUICComputationalNormalSound.ComputationalSoundness.inversion_tUpA_parts typed)
+         as (na & sA & sB & A & B & s1 & sT & sU & -> & hf & hT & hc & hws & hle & hU).
+       pose proof (principal := type_UpA _ _ _ _ _ _ _ _ _ _ _ _ hf hT hc hws hle hU).
+       pose proof (ch := PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _ principal typed).
+       match type of principal with typing _ _ _ ?X => assert (cls : type_class X = type_class (tRel 1)) end.
+       { eapply chain_type_class; try eassumption. cbn [arity_up]. apply TypingCertificates.dn_whnf_prod. }
+       discriminate cls. }
   pose proof (ch := PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _ typed (up_typing_sort (Σ := Σ) typed)).
   destruct (PCUICAnnotatedTypingBoundary.annotated_typing_boundary (wfΣ := wfΣ) typed) as [sT sorted].
   pose proof (whnfRel := TypingCertificates.dn_whnf_ne Σ Γ (tRel 1) (TypingCertificates.dn_whne_rel Σ Γ 1 assumption)).

@@ -4715,6 +4715,125 @@ determinism excludes.
 
 ---
 
+## 104. The positivity step substitution theorem takes a pushable-arity hypothesis (decided, to review)
+
+**Problem.** With the rules of ruling 101 (A) and note 103, the statement
+
+    nested_positivity_step_substitution Γ t result :
+      positivity_step Σ Γ t result ->
+      positivity_step Σ Γ (subst values offset t) (subst values offset result)
+
+(`safechecker/theories/nested/PCUICNestedPositivityTransport.v`) is false on
+untyped terms. Counterexample: `t = tApp .. (tUpA (tRel 0) s' (tLambda ..)) a`.
+The stored arity `tRel 0` is not pushable, so the only step is `pos_upA_app`,
+which drops the lift: `t` steps to `tApp .. (tLambda ..) a`. Substitute
+`tRel 0` by a product ending in a sort, `Π x : A. tSort k`. The stored arity
+is now pushable, `pos_upA_app` no longer applies, and by determinism the only
+step of the substituted term is `pos_upA_beta`, whose reduct is
+`tUp k s' (tApp .. (tLambda ..) a)`: not the substituted reduct. The other
+six arity lift rules, and all the older rules, are stable under
+substitution; the failure is exactly a stored arity whose tail is a free
+variable. No typed term has one (`type_UpA` stores a product with a
+conclusion).
+
+**Decision.** The step theorem gets one more hypothesis, the reduction
+metadata of the source, in which an arity lift now records that its stored
+arity is pushable:
+
+    nested_reduction_metadata Σ (tUpA T _ f) =
+      arity_pushable T && nested_reduction_metadata Σ f
+
+The hypothesis is `nested_reduction_metadata Σ0 t` for any environment `Σ0`
+(only the pushable conjuncts are read); the reduction version takes the
+metadata in `Σ.1` and uses that a step preserves it
+(`nested_reduction_metadata_step`). Under the hypothesis the `pos_upA_app`
+case is vacuous. Every typed term has the metadata
+(`typing_reduction_metadata`, through the premises of `type_UpA`), so every
+caller that reduces a typed term, or a term already known to carry the
+metadata, keeps its statement. Hypothesis free corollaries without callers
+get the same hypothesis or are removed.
+
+**Consequences.** No root statement changes. `positivity_step_typed_silent`,
+`positivity_step_computational` and determinism keep their statements (ruling
+101 (A)).
+
+**Alternatives rejected.** (h) Making an arity lift over a stored arity with
+a free variable tail stuck: the untyped reflection
+`nested_positivity_reduct_reflect_plus` holds of all terms, with no closedness
+hypothesis, so a stuck term would be a new failure of ruling 101 (A)'s
+totality. Restricting the theorem to closed stored arities: closedness is not
+preserved under binders, the metadata is.
+
+**State.** DECIDED, NOT YET IMPLEMENTED: the Transport file is not yet
+repaired for the arity lift; the design is in the handoff notes.
+
+---
+
+## 105. The check is inference followed by the Cumul comparison; the pushes into lambdas, lets and redex spines are retired (decided, to review)
+
+**Problem.** Step 5 of the arity lift plan: the checker should accept inner
+cumulativity (`f (h 0)` where `h 0 : nat -> Type@{0}` is used at
+`nat -> Type@{1}`) by elaborating one arity lift, not by eta. The check
+`direct_check_with` pushed the expected type into lambdas, lets and beta
+redex spines, and compared rigid terms by a head reading followed by
+conversion. Its completeness invariant (`direct_ready_spec`) said that the
+type `P` a term is checked against is bounded above by the annotated type
+`A` (`Raise P A`, or `P` is a sort), and that a rigid term's inferred type
+is chained to `A`. Both are false under `type_UpA`: for a rigid `f : T`, the
+term `tUpA T s' f` erases to `f`, its annotated type `arity_up T s'` is a
+product at a higher sort, not chained to `T`, and the rigid comparison (by
+conversion) rejects it. The syntactic raise used by the redex spine
+interpolation (`SynRaise`) is not closed under arity lifts either. So the
+`type_UpA` case of the completeness induction
+(`direct_erasure_complete_env`) cannot be proved for the pushing check.
+
+**Decision.**
+
+1. `direct_check declarations universes Γ inferred A` runs the inference,
+   then `template_backend_cumul` on the inferred and the expected type, and
+   accepts exactly when a plan comes back. `direct_check_with` is that check
+   on the inferred type of the term: no recursion on the term, no push.
+2. Soundness (`direct_check_correct`, statement unchanged): `cumul_sound`
+   gets a third conjunct, `∥ Raise Σ Γ B A ∥`, proved along the existing
+   induction; the elaborated term is given by `PCUICRaiseLift.raise_lift`,
+   which is the term itself or one lift node `up_at P b t` on it, and both
+   erase to the raw term (`trans_up_at`).
+3. Completeness: the invariant is the inferred type alone,
+   `exists B sB, ∥ B : tSort sB × Raise Σ Γ B A ∥ /\ infer ↦ Some (trans B)`.
+   A check is accepted from the raise by the contract field
+   `direct_model_cumul_complete`. The cases: a lambda by `raise_prod`, a let
+   and an application by `raise_substitution`, a sort lift by `raise_up`, an
+   arity lift by `raise_arity_up` (new case), `type_Conv`, `type_Raise` and
+   `type_Lower` by `raise_chain_right`. The interpolation machinery, the
+   rigidity predicate and the zeta lemmas of
+   `typing/TemplateDirectCheckCompleteness.v` are deleted (about 850 lines).
+4. The declaration checker's eta elaboration (`template_cumul_elaborate`,
+   `template_eta_expansion`, `direct_constant_eta_*`) is kept: the roots
+   mention it, and removing it would change their statements. With the new
+   check the fallback is taken only when the first check fails, on the same
+   comparison; whether to retire it is left to the user.
+
+**Consequences.** The checker accepts strictly more (every raise the Cumul
+comparison accepts, at every position, including under a lambda whose
+expected codomain is a wider arity) and the completeness theorems hold of
+terms that use `tUpA`. No root statement changes. The checker side push
+functions (`direct_check_lambda`, `direct_check_let`, `direct_interpolate`,
+`direct_spine_interpolant`, `direct_check_spine`, `direct_redex_head`) and
+their soundness lemmas are no longer called by the checker; they still
+compile and can be deleted in a cleanup.
+
+**Alternatives rejected.** Keeping the pushes and adding the Cumul comparison
+at the rigid leaves only: completeness of the pushes needs the upper bound
+that `type_UpA` breaks, so the invariant would have to be weakened to the one
+above anyway, and then the pushes prove nothing more.
+
+**State.** DONE in `typing/TemplateDirectCheck.v`,
+`typing/TemplateDirectCheckEliminations.v`,
+`typing/TemplateDirectCheckCompleteness.v`,
+`template/TemplateConversionCumulSound.v`; tests in progress.
+
+---
+
 # Block merged from `fully-annotated-syntax` (merge of 2026-11-09)
 
 On `fully-annotated-syntax` the file above was shortened (`bf14eba40`) to the
