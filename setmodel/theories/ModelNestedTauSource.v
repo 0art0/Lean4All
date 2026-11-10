@@ -204,9 +204,29 @@ Definition tau_cap_arg (ui : Instance.t) (a : term) (p : context_decl) : Prop :=
 Definition tau_idirect_arg (ui : Instance.t) (a : term) (p : context_decl) : Prop :=
  exists j body idx, a = tInd (mkInd tg j) (abstract_instance mt.(ind_universes)) (container_args mt.(ind_npars) m ++ idx) /\
   nth_error mt.(ind_bodies) j = Some body /\ subst_instance ui p.(decl_type) = tSort body.(ind_sort).
+(** G7c-3: a lambda telescope [fun (x1 : A1) .. (xn : An) => I_j params idx]
+    at the parameter type [A1 -> .. -> An -> Type_b].  The remaining
+    telescope of the parameter type is either the final sort or a closed,
+    universe-free, checked product at a universe-closed sort. *)
+Definition tau_tele_ok (T : term) (s : sort) : Prop :=
+ (exists b, T = tSort b /\ s = Sort.super b) \/
+ (closedu 0 T = true /\ closedu_sort 0 s = true /\ mvp_univ_free T = true /\
+  mvp_check (lookup_global Σ.(declarations)) mvp_mono_inst [] T (tSort s) = true).
+
+Inductive tau_lamn : nat -> term -> term -> Prop :=
+| tau_lamn_leaf q j body idx : nth_error mt.(ind_bodies) j = Some body ->
+   tau_lamn q (tInd (mkInd tg j) (abstract_instance mt.(ind_universes)) (container_args mt.(ind_npars) q ++ idx))
+     (tSort body.(ind_sort))
+| tau_lamn_lam q na na' sA sS A B t T' : tau_free tg 0 A = true -> Sort.is_propositional sS = false ->
+   tau_tele_ok T' sS -> tau_lamn (S q) t T' ->
+   tau_lamn q (tLambda na sA sS A B t) (tProd na' sA sS A T').
+
+Definition tau_lamn_arg (ui : Instance.t) (a : term) (p : context_decl) : Prop :=
+ tau_lamn m a (subst_instance ui p.(decl_type)).
+
 Definition tau_arg_g (ui : Instance.t) (a : term) (p : context_decl) : Prop :=
  p.(decl_body) = None /\ (tau_direct_arg ui a p \/ tau_closed_arg ui a p \/ tau_lam_arg ui a p \/ tau_cap_arg ui a p \/
-   tau_idirect_arg ui a p).
+   tau_idirect_arg ui a p \/ tau_lamn_arg ui a p).
 
 Lemma tau_cap_env_pars i : Ecap (m + i) ≡ penv gt wt mt Bs i.
 Proof.
@@ -243,10 +263,45 @@ Proof.
           Bs (map (interp g' wt E) idx) j body Bs_length eq_refl found Bs_fit).
 Qed.
 
+(** G7c-3: the remaining telescope of a parameter type is small at its sort. *)
+Lemma tau_tele_sorted T s γ : tau_tele_ok T s -> interp gt wt γ T ∈ interp_sort wt s.
+Proof.
+ intros [(b & -> & ->)|(hcu & hcs & hfree & hck)].
+ - cbn [interp]. unfold interp_sort. rw to_csort_super.
+   destruct (Sort.to_csort _ b); [apply prop_in_univ|apply prop_in_univ|apply ZFuniv_hierarchy].
+ - have ht : (Σ, φ) ;;; [] |- T : tSort s.
+   { exact (mvp_check_sound _ _ (Σ, φ) (fun _ => eq_refl) (mvp_mono_inst_sound _) [] T _ hck localenv_nil (mvp_univ_free_wf _ T hfree)). }
+   destruct ((realized_sound_in Σ gt φ Σ modeled wellformed eq_refl).1 [] T _ ht) as [hw hb].
+   destruct hb as [hm _].
+   have mm := hm v γ valid ttS.
+   have e1 := interp_subst_instance gt v ut T γ (rm_ok _ _ modeled).
+   rewrite (PCUICUnivSubst.closedu_subst_instance ut T hcu) in e1.
+   have e2 := interp_subst_instance gt v ut (tSort s) γ (rm_ok _ _ modeled).
+   rewrite (PCUICUnivSubst.closedu_subst_instance ut (tSort s) hcs) in e2.
+   exact (transp2S (fun X Y => X ∈ Y) e1 e2 mm).
+Qed.
+
+Lemma tau_lamn_mem q a T : tau_lamn q a T -> forall E γ, (forall i, E (q + i) ≡ penv gt wt mt Bs i) ->
+ interp g' wt E a ∈ interp gt wt γ T.
+Proof.
+ induction 1 as [q j body idx found|q na na' sA sS A B t T' hfree hsp htele _ IH]; intros E γ hE.
+ - exact (tau_idirect_small E q j body idx hE found).
+ - cbn [interp]. rw hsp.
+   assert (eA : interp g' wt E A ≡ interp gt wt γ A).
+   { refine (trans (tau_free_interp g0 tg mt caps ut v 0 A E hfree) _).
+     exact (interp_closed gt wt 0 A E γ _ hfree (fun n hn => match Nat.nlt_0_r n hn with end)). }
+   refine (transpS (fun X => lam X _ ∈ setPi _ (interp gt wt γ A) _) (sym eA) _).
+   apply lam_in_pi.
+   + intros x _. apply lvl_product_cod; [exact hsp|]. exact (tau_tele_sorted T' sS _ htele).
+   + intros x _. apply IH. intros i. exact (hE i).
+Qed.
+
 Lemma tau_arg_mem ui (cu : closedu_instance 0 ui) a p γ : tau_arg_g ui a p ->
  interp g' wt Ecap a ∈ interp gt (subst_instance_valuation ui v) γ p.(decl_type).
 Proof.
- intros [_ [h|[h|[h|[h|h]]]]].
+ intros [_ [h|[h|[h|[h|[h|h]]]]]].
+ 6:{ refine (transpS (fun X => _ ∈ X) (interp_closedu_instance gt ui ut v γ _ (rm_ok _ _ modeled) cu) _).
+     exact (tau_lamn_mem m a _ h Ecap γ tau_cap_env_pars). }
  - destruct h as (j & body & -> & found & hty).
    refine (transpS (fun X => _ ∈ X) (interp_closedu_instance gt ui ut v γ _ (rm_ok _ _ modeled) cu) _).
    rw hty. exact (tau_direct_small Ecap m j body tau_cap_env_pars found).
@@ -415,6 +470,26 @@ Proof.
  exact (tau_free_of_check _ _ hck hfree).
 Qed.
 
+(** G7c-3: the n-ary lambda key check gives the semantic telescope form. *)
+Lemma tau_tele_ok_of T s : mvp_tele_okb rest T s = true -> tau_tele_ok Σt T s.
+Proof.
+ intros h. destruct T; try discriminate.
+ - left. cbn [mvp_tele_okb] in h. apply eqb_eq in h. by eexists.
+ - right. move: h. rw /mvp_tele_okb. move=> /andP [/andP [/andP [/andP [hcu hfree] _] hck] hcs].
+   split; [exact hcu|split; [exact hcs|split; [exact hfree|]]].
+   exact (mvp_check_mono _ _ _ tau_lookup_rest _ _ _ hck).
+Qed.
+
+Lemma tau_lamn_of_spec capsk Δ a T : mvp_clamn_spec rest tg md capsk Δ a T ->
+  tau_lamn Σt tg mt (#|Δ| + #|capsk|) a T.
+Proof.
+ induction 1 as [Δ j bd idx hne hb hidx hinst|Δ na na' sA sS A B t T' hrel hcu hfree hcl hck hr hsp heq hB hT' _ IH].
+ - have hc := mvp_compile_original_body rest kn tg md j bd hb.
+   have h := tau_lamn_leaf Σt tg mt (#|Δ| + #|capsk|) j _ idx hc.
+   rw tau_target_npars in h. exact h.
+ - apply tau_lamn_lam; [exact (tau_free_of_check _ _ hck hfree)|exact hsp|exact (tau_tele_ok_of _ _ hT')|exact IH].
+Qed.
+
 (** The key arguments accepted by the capture check have one of the four
     semantic forms. *)
 Lemma tau_args_of_capb capsk k cmd : forallb is_assumption cmd.(ind_params) ->
@@ -454,9 +529,13 @@ Proof.
      refine (ex_intro _ na (ex_intro _ na' (ex_intro _ sA (ex_intro _ j (ex_intro _ _ (ex_intro _ A (ex_intro _ idx (conj _ (conj hc (conj ep _)))))))))).
      - rw tau_target_npars. reflexivity.
      - exact (tau_free_of_check _ _ hck hfree). }
-   rewrite orb_false_r in h. destruct (orb_prop _ _ h) as [h'|hcd]; [destruct (orb_prop _ _ h') as [hc|hid]; clear h'|].
+   destruct (mvp_clamn_arg_mb rest tg md capsk k.1.2 a p) eqn:e5.
+   { (* G7c-3: a lambda telescope whose body is the block *)
+     right; right; right; right; right.
+     exact (tau_lamn_of_spec capsk [] a _ (mvp_clamn_mbP _ _ _ _ _ _ _ e5)). }
+   rewrite !orb_false_r in h. destruct (orb_prop _ _ h) as [h'|hcd]; [destruct (orb_prop _ _ h') as [hc|hid]; clear h'|].
    3:{ (* G7b-2: a direct argument at index arguments over the captures *)
-     right; right; right; right.
+     right; right; right; right; left.
      destruct (mvp_cdirect_arg_mb_inv _ _ _ _ _ _ _ hcd) as (j & b & idx & -> & hb & ht & _).
      eexists j, _, idx. split; [|split; [exact (mvp_compile_original_body rest kn tg md j b hb)|exact ht]].
      rw tau_target_npars. reflexivity. }
@@ -466,7 +545,7 @@ Proof.
      exists j, (nb_type nb). split; [reflexivity|split; [exact hlt|split; [|exact (eq_sym hty)]]].
      rw nth_error_map hj'. reflexivity. }
    (* G7b-1: a direct argument at closed index arguments *)
-   right; right; right; right.
+   right; right; right; right; left.
    destruct (mvp_idirect_arg_mb_inv _ _ _ _ _ _ _ hid) as (j & b & idx & -> & hb & ht & _).
    eexists j, _, idx. split; [|split; [exact (mvp_compile_original_body rest kn tg md j b hb)|exact ht]].
    rw tau_target_npars. reflexivity.

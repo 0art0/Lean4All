@@ -314,6 +314,7 @@ theories/FreshNameInvariance.v
 theories/NestedMvpTarget.v
 theories/NestedMvpTyping.v
 theories/NestedMvpInfer.v
+theories/NestedMvpReannot.v
 theories/NestedMvpCtorTyping.v
 theories/NestedMvpBodyCheck.v
 theories/NestedMvpBodyCheckTests.v
@@ -344,6 +345,7 @@ theories/ModelNestedTauCert.v
 theories/ModelTypedOccurrences.v
 theories/ModelNestedEnv.v
 theories/ModelNestedEnvTests.v
+theories/NestedMvpReannotTests.v
 theories/NestedConsistency.v
 theories/NestedEnvConsistency.v
 theories/SupportedNestedTests.v

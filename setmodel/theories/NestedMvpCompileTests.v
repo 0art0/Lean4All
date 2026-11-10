@@ -37,7 +37,7 @@ Example nmc_copy_sorts : mvp_copy_sorts_okb nmc_env nm_source nmb_target guard_t
 Proof. reflexivity. Qed.
 
 (** The ordering and block restrictions ([mvp_order_okb], [mvp_block_okb]). *)
-Example nmc_order_ok : mvp_order_okb nmc_env nm_source nmb_target guard_tree_block = true.
+Example nmc_order_ok : mvp_order_okb false nmc_env nm_source nmb_target guard_tree_block = true.
 Proof. reflexivity. Qed.
 Example nmc_block_ok : mvp_block_okb guard_tree_block = true.
 Proof. reflexivity. Qed.
@@ -45,7 +45,7 @@ Proof. reflexivity. Qed.
 (** Tree over Rose over Box: Rose's recursive field [Box (Rose A)] is its
     only field, so the container order holds too. *)
 Example nmc_rose_order_ok :
-  mvp_order_okb nrs_env.1.(declarations) nm_source nmb_target nrs_tree_block = true.
+  mvp_order_okb false nrs_env.1.(declarations) nm_source nmb_target nrs_tree_block = true.
 Proof. reflexivity. Qed.
 Example nmc_rose_block_ok : mvp_block_okb nrs_tree_block = true.
 Proof. reflexivity. Qed.
@@ -61,7 +61,7 @@ Definition nmc_misordered_view :=
       (nfv_constant (tInd nrs_box [] [nrs_tree]))
       (ncv_argument nm_name Sort.type1 Sort.type0 (nfv_constant (tSort Sort.type0)) (ncv_result [])))] |}.
 Definition nmc_misordered := nested_declaration_block nm_source Monomorphic_ctx [] [nmc_misordered_view] [].
-Example nmc_misordered_accepted : mvp_order_okb nmc_env nm_source nmb_target nmc_misordered = true.
+Example nmc_misordered_accepted : mvp_order_okb false nmc_env nm_source nmb_target nmc_misordered = true.
 Proof. reflexivity. Qed.
 Example nmc_misordered_old_rejected : mvp_occ_orderb nmc_env nm_source nmc_misordered = false.
 Proof. reflexivity. Qed.
@@ -100,7 +100,7 @@ Example nmc_listtree_copy_ok : mvp_copy_okb nmc_list_env nm_source nmb_target nm
 Proof. reflexivity. Qed.
 Example nmc_listtree_others_ok :
   mvp_source_okb nmc_listtree_block && mvp_block_okb nmc_listtree_block &&
-  mvp_order_okb nmc_list_env nm_source nmb_target nmc_listtree_block &&
+  mvp_order_okb false nmc_list_env nm_source nmb_target nmc_listtree_block &&
   mvp_fields_okb nmc_list_env nm_source nmb_target nmc_listtree_block &&
   mvp_copy_sorts_okb nmc_list_env nm_source nmb_target nmc_listtree_block = true.
 Proof. reflexivity. Qed.
@@ -147,7 +147,7 @@ Example nmc_ulisttree_copy_ok : mvp_copy_okb nmc_ulist_env nm_source nmb_target 
 Proof. vm_compute. reflexivity. Qed.
 Example nmc_ulisttree_others_ok :
   mvp_source_okb nmc_ulisttree_block && mvp_block_okb nmc_ulisttree_block &&
-  mvp_order_okb nmc_ulist_env nm_source nmb_target nmc_ulisttree_block &&
+  mvp_order_okb false nmc_ulist_env nm_source nmb_target nmc_ulisttree_block &&
   mvp_fields_okb nmc_ulist_env nm_source nmb_target nmc_ulisttree_block &&
   mvp_copies_validb nmc_ulist_env nm_source nmb_target nmc_ulisttree_block &&
   mvp_copy_sorts_okb nmc_ulist_env nm_source nmb_target nmc_ulisttree_block = true.
@@ -224,7 +224,7 @@ Example nmc_plain_first_occ :
 Proof. reflexivity. Qed.
 Example nmc_plain_checks :
   mvp_source_okb nmc_plain_block && mvp_block_okb nmc_plain_block &&
-  mvp_order_okb nmc_mix_env nm_source nmb_target nmc_plain_block &&
+  mvp_order_okb false nmc_mix_env nm_source nmb_target nmc_plain_block &&
   mvp_fields_okb nmc_mix_env nm_source nmb_target nmc_plain_block &&
   mvp_copy_okb nmc_mix_env nm_source nmb_target nmc_plain_block &&
   mvp_copy_sorts_okb nmc_mix_env nm_source nmb_target nmc_plain_block &&
@@ -333,7 +333,7 @@ Example nmc_uwtree_copy_ok : mvp_copy_okb nmc_uwt_env nm_source nmb_target nmc_u
 Proof. vm_compute. reflexivity. Qed.
 Example nmc_uwtree_others_ok :
   mvp_source_okb nmc_uwtree_block && mvp_block_okb nmc_uwtree_block &&
-  mvp_order_okb nmc_uwt_env nm_source nmb_target nmc_uwtree_block &&
+  mvp_order_okb false nmc_uwt_env nm_source nmb_target nmc_uwtree_block &&
   mvp_fields_okb nmc_uwt_env nm_source nmb_target nmc_uwtree_block &&
   mvp_copies_validb nmc_uwt_env nm_source nmb_target nmc_uwtree_block &&
   mvp_copy_sorts_okb nmc_uwt_env nm_source nmb_target nmc_uwtree_block = true.

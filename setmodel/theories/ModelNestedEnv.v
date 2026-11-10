@@ -173,7 +173,7 @@ Definition mvp_nested_block_checksb (rest : global_declarations) kn (md : mutual
   let tg := mvp_target_name rest kn in
   mvp_source_shapeb md && mvp_block_okb md && forallb is_assumption md.(ind_params) &&
   mvp_fields_okb rest kn tg md && mvp_copies_validb rest kn tg md &&
-  mvp_order_okb rest kn tg md && mvp_copy_sorts_okb rest kn tg md && mvp_copy_okb rest kn tg md &&
+  mvp_order_okb false rest kn tg md && mvp_copy_sorts_okb rest kn tg md && mvp_copy_okb rest kn tg md &&
   mvp_deps_okb rest kn tg md && mvp_indexed_okb rest kn tg md && mvp_indices_okb kn tg md.
 
 Lemma mvp_block_checksb_of rest kn md :
@@ -212,8 +212,8 @@ Definition mvp_nested_cap_checksb (rest : global_declarations) kn (md : mutual_i
   let tg := mvp_target_name rest kn in
   mvp_source_shapeb md && mvp_block_okb md && forallb is_assumption md.(ind_params) &&
   mvp_fields_okb rest kn tg md && mvp_copies_validb rest kn tg md &&
-  mvp_order_okb rest kn tg md && mvp_copy_sorts_okb rest kn tg md && mvp_copy_capb rest kn tg md &&
-  mvp_deps_capb rest kn tg md && mvp_indexed_okb rest kn tg md && mvp_indices_okb kn tg md.
+  mvp_order_okb true rest kn tg md && mvp_copy_sorts_okb rest kn tg md && mvp_copy_capb rest kn tg md &&
+  mvp_deps_capb rest kn tg md && mvp_indexed_capb rest kn tg md && mvp_indices_okb kn tg md.
 
 Definition mvp_nested_cap_okb (rest : global_declarations) (kn : kername) (md : mutual_inductive_body) : bool :=
   let tg := mvp_target_name rest kn in
@@ -244,13 +244,35 @@ Qed.
     form of the copy restriction alone no longer brings a capture-mode
     block back to the closed gate: the strict dependency check is needed
     too. *)
+Lemma mvp_nested_okb_indexed rest kn md :
+  mvp_nested_okb rest kn md -> mvp_indexed_okb rest kn (mvp_target_name rest kn) md.
+Proof.
+  rw /mvp_nested_okb /mvp_nested_block_checksb.
+  move=> /andP [/andP [/andP [/andP [/andP [/andP [_ h] _] _] _] _] _]. exact h.
+Qed.
+
+Lemma mvp_nested_okb_order rest kn md :
+  mvp_nested_okb rest kn md -> mvp_order_okb false rest kn (mvp_target_name rest kn) md.
+Proof.
+  rw /mvp_nested_okb /mvp_nested_block_checksb.
+  move=> /andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [_ h] _] _] _] _] _] _] _] _] _]. exact h.
+Qed.
+
+(** G7d: the capture gate reads the result indices with the
+    application-aware check [mvp_indexed_capb]; the closed gate keeps
+    [mvp_indexed_okb].  So coming back to the closed gate also needs the
+    closed form of that check.  G7d-2: likewise for the order checks
+    ([mvp_order_okb true] in the capture gate, [mvp_order_okb false] in the
+    closed gate). *)
 Lemma mvp_nested_okb_of_cap rest kn md :
   mvp_nested_cap_okb rest kn md -> mvp_copy_okb rest kn (mvp_target_name rest kn) md ->
-  mvp_deps_okb rest kn (mvp_target_name rest kn) md -> mvp_nested_okb rest kn md.
+  mvp_deps_okb rest kn (mvp_target_name rest kn) md ->
+  mvp_indexed_okb rest kn (mvp_target_name rest kn) md ->
+  mvp_order_okb false rest kn (mvp_target_name rest kn) md -> mvp_nested_okb rest kn md.
 Proof.
   rw /mvp_nested_cap_okb /mvp_nested_okb /mvp_nested_cap_checksb /mvp_nested_block_checksb.
-  move=> /andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [h1 h2] h3] h4] h5] h6] h7] _] _] h10] h11] h12] h13] h14] h15] _] hc hd.
-  now rw h1 h2 h3 h4 h5 h6 h7 hc hd h10 h11 h12 h13 h14 h15.
+  move=> /andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [h1 h2] h3] h4] h5] _] h7] _] _] _] h11] h12] h13] h14] h15] _] hc hd hi h6.
+  now rw h1 h2 h3 h4 h5 h6 h7 hc hd hi h11 h12 h13 h14 h15.
 Qed.
 
 Fixpoint mvp_env_okb (decls : global_declarations) : bool :=
@@ -266,7 +288,13 @@ Fixpoint mvp_env_okb (decls : global_declarations) : bool :=
     dependency check [mvp_deps_okb]) by [nested_step], capture-mode nested
     blocks by [nested_tau_step].  (Before G7b-2 the discriminator was
     [mvp_copy_okb] alone; both gates then contained [mvp_deps_okb], so the
-    branch taken on a block accepted then is unchanged.) *)
+    branch taken on a block accepted then is unchanged.  G7d adds
+    [mvp_indexed_okb] to the discriminator: both gates contained it before
+    G7d, so the branch taken on a block accepted then is again unchanged;
+    a block whose result indices pass only the application-aware check
+    [mvp_indexed_capb] is a capture-mode block.  G7d-2 adds
+    [mvp_order_okb false] in the same way: both gates contained the order
+    check in that (then only) form.) *)
 Fixpoint genv_checked (decls : global_declarations) : genv :=
   match decls with
   | [] => genv_of []
@@ -279,7 +307,9 @@ Fixpoint genv_checked (decls : global_declarations) : genv :=
       else
         let tg := mvp_target_name rest kn in
         let mt := mvp_compile rest kn tg mdecl in
-        if mvp_copy_okb rest kn tg mdecl && mvp_deps_okb rest kn tg mdecl then nested_step g kn tg mt #|mdecl.(ind_bodies)|
+        if mvp_copy_okb rest kn tg mdecl && mvp_deps_okb rest kn tg mdecl && mvp_indexed_okb rest kn tg mdecl &&
+           mvp_order_okb false rest kn tg mdecl
+        then nested_step g kn tg mt #|mdecl.(ind_bodies)|
         else nested_tau_step g kn tg mt (mvp_caps_fn rest kn tg mdecl) #|mdecl.(ind_bodies)|
     end
   end.
@@ -447,9 +477,9 @@ Lemma nested_target_step_cap {cf : checker_flags} univs retro rest kn md (g : ge
   fresh_global kn rest ->
   on_inductive (lift_typing typing) (Σ0, md.(ind_universes)) kn md ->
   mvp_source_okb md -> mvp_block_okb md -> forallb is_assumption md.(ind_params) ->
-  mvp_indexed_okb rest kn tg md ->
+  mvp_indexed_capb rest kn tg md ->
   mvp_fields_okb rest kn tg md -> mvp_copies_validb rest kn tg md ->
-  mvp_order_okb rest kn tg md -> mvp_copy_sorts_okb rest kn tg md -> mvp_copy_capb rest kn tg md ->
+  mvp_order_okb true rest kn tg md -> mvp_copy_sorts_okb rest kn tg md -> mvp_copy_capb rest kn tg md ->
   mvp_deps_capb rest kn tg md ->
   wf (mk_global_env univs ((tg, InductiveDecl mt) :: rest) retro) ×
   realized_env_model (mk_global_env univs ((tg, InductiveDecl mt) :: rest) retro) (block_step g tg mt) ×
@@ -604,13 +634,16 @@ Proof.
     + destruct (proj1 (plain_blockb_spec kn md) hp) as [hsup hpl].
       exact (G.realized_cons_block univs Retroknowledge.empty kn md rest _ wfr hfresh IH hud hon hsup hpl).
     + cbn in hblk.
-      destruct (mvp_copy_okb rest kn (mvp_target_name rest kn) md && mvp_deps_okb rest kn (mvp_target_name rest kn) md) eqn:hco.
+      destruct (mvp_copy_okb rest kn (mvp_target_name rest kn) md && mvp_deps_okb rest kn (mvp_target_name rest kn) md &&
+                mvp_indexed_okb rest kn (mvp_target_name rest kn) md &&
+                mvp_order_okb false rest kn (mvp_target_name rest kn) md) eqn:hco.
       * apply (nested_cons_checked univs Retroknowledge.empty rest kn md _ wfr hfresh IH hud hon).
         destruct (mvp_nested_okb rest kn md) eqn:hn; [reflexivity|].
-        rw -hn. move/andP: hco => [hco hde]. exact (mvp_nested_okb_of_cap rest kn md hblk hco hde).
+        rw -hn. move/andP: hco => [/andP [/andP [hco hde] hix] hor]. exact (mvp_nested_okb_of_cap rest kn md hblk hco hde hix hor).
       * destruct (mvp_nested_okb rest kn md) eqn:hn.
         { exfalso. have h' := mvp_nested_okb_copy rest kn md hn. have h'' := mvp_nested_okb_deps rest kn md hn.
-          rw h' h'' in hco. discriminate. }
+          have h3 := mvp_nested_okb_indexed rest kn md hn. have h4 := mvp_nested_okb_order rest kn md hn.
+          rw h' h'' h3 h4 in hco. discriminate. }
         exact (nested_tau_cons_checked univs Retroknowledge.empty rest kn md _ wfr hfresh IH hud hon hblk).
 Qed.
 End ModelNestedEnv.

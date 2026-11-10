@@ -89,11 +89,31 @@ Qed.
     mention earlier fields). *)
 (** G6 (A): a lambda key argument [fun _ : A => t], [A] closed and
     block-free, [t] a direct block reference. *)
-Definition lam_occ_arg (kn : kername) (a : term) : bool :=
+Definition lam_occ_arg1 (kn : kername) (a : term) : bool :=
   match a with
   | tLambda _ _ _ A _ t => no_ind_occ kn A && closedn 0 A && direct_occ kn t
   | _ => false
   end.
+
+(** G7c-3: a lambda telescope [fun (x1 : A1) .. (xn : An) => t], every
+    [Ai] closed and block-free, [t] a direct block reference.  The
+    single-binder shape [lam_occ_arg1] is the case [n = 1]
+    ([lam_occ_arg_of1], [lam_occ_arg_single]). *)
+Fixpoint lam_occ_arg (kn : kername) (a : term) : bool :=
+  match a with
+  | tLambda _ _ _ A _ t => no_ind_occ kn A && closedn 0 A && (direct_occ kn t || lam_occ_arg kn t)
+  | _ => false
+  end.
+
+Lemma lam_occ_arg_of1 kn a : lam_occ_arg1 kn a -> lam_occ_arg kn a.
+Proof. destruct a; try discriminate. cbn. move=> /andP [-> ->]. reflexivity. Qed.
+
+(** A lambda whose body is not a lambda is a telescope key argument iff it
+    is a single-binder one. *)
+Lemma lam_occ_arg_single kn na sA sS A B t :
+  match t with tLambda _ _ _ _ _ _ => false | _ => true end ->
+  lam_occ_arg kn (tLambda na sA sS A B t) = lam_occ_arg1 kn (tLambda na sA sS A B t).
+Proof. destruct t; try discriminate; intros _; cbn; rewrite ?orb_false_r; reflexivity. Qed.
 
 (** G6b: an open key argument: a bare variable, i.e. an earlier field of the
     constructor, captured by the copy (which field, and whether it is a fixed
@@ -120,6 +140,118 @@ Definition mvp_iocc (Σ : global_declarations) (kn : kername) (t : term) : bool 
     end
   | _ => false
   end.
+
+(** ** G7c-3 invariance of the recogniser
+
+    [mvp_iocc1] is the recogniser before G7c-3 (single-binder lambda keys).
+    [mvp_iocc] only widens it ([mvp_iocc_of1]), and a type recognised by
+    [mvp_iocc] alone mentions the block ([mvp_iocc_not1]): its head is another
+    inductive, so it failed the old field check (see [mvp_field_okb1] in
+    NestedMvpTarget.v). *)
+Definition mvp_key_arg1 (kn : kername) (a : term) : bool := nested_arg kn a || lam_occ_arg1 kn a || rel_occ_arg a.
+
+Definition mvp_iocc1 (Σ : global_declarations) (kn : kername) (t : term) : bool :=
+  match t with
+  | tInd ind _ args =>
+    negb (ind.(inductive_mind) == kn) &&
+    match lookup_global Σ ind.(inductive_mind) with
+    | Some (InductiveDecl cdecl) =>
+      match nth_error cdecl.(ind_bodies) ind.(inductive_ind) with
+      | Some idecl =>
+        mvp_icontainer cdecl &&
+        (#|args| =? cdecl.(ind_npars) + #|idecl.(ind_indices)|) &&
+        forallb (mvp_key_arg1 kn) (firstn cdecl.(ind_npars) args) &&
+        forallb (no_ind_occ kn) (skipn cdecl.(ind_npars) args)
+      | None => false
+      end
+    | _ => false
+    end
+  | _ => false
+  end.
+
+Lemma mvp_key_arg_of1 kn a : mvp_key_arg1 kn a -> mvp_key_arg kn a.
+Proof.
+  rewrite /mvp_key_arg1 /mvp_key_arg. destruct (nested_arg kn a); [reflexivity|]. cbn [orb].
+  destruct (lam_occ_arg1 kn a) eqn:e; [by rewrite (lam_occ_arg_of1 kn a e)|]. cbn [orb].
+  move=> ->. by rewrite orb_true_r.
+Qed.
+
+Lemma lam_occ_arg_occ kn a : lam_occ_arg kn a = true -> no_ind_occ kn a = false.
+Proof.
+  induction a; try discriminate. cbn [lam_occ_arg].
+  match goal with |- context [lam_occ_arg kn ?b] => set (body := b) in * end.
+  move=> /andP [_ /orP [hd|hl]]; cbn; fold body.
+  - have -> : no_ind_occ kn body = false; [|by rewrite andb_false_r].
+    clear -hd. destruct body; try discriminate. cbn in hd. move/andP: hd => [e _]. apply eqb_eq in e. cbn.
+    by rewrite e eqb_refl.
+  - match goal with IH : lam_occ_arg kn body = true -> _ |- _ => rewrite (IH hl) end. by rewrite andb_false_r.
+Qed.
+
+Lemma mvp_key_args_not1 kn l : forallb (mvp_key_arg kn) l = true -> forallb (mvp_key_arg1 kn) l = false ->
+  forallb (no_ind_occ kn) l = false.
+Proof.
+  induction l as [|a l IH]; cbn; [discriminate|]. move=> /andP [ha hl].
+  destruct (mvp_key_arg1 kn a) eqn:e1; cbn.
+  - intros h. by rewrite (IH hl h) andb_false_r.
+  - intros _. move: ha e1. rewrite /mvp_key_arg /mvp_key_arg1.
+    destruct (nested_arg kn a); [cbn; intros _ h; discriminate h|]. cbn [orb].
+    destruct (rel_occ_arg a); [rewrite !orb_true_r; intros _ h; discriminate h|].
+    rewrite !orb_false_r. intros h _. by rewrite (lam_occ_arg_occ kn a h).
+Qed.
+
+(** The two recognisers agree on a type none of whose arguments is a lambda
+    telescope of two binders or more over the block. *)
+Lemma mvp_key_arg_eq1 kn a : (lam_occ_arg kn a = true -> lam_occ_arg1 kn a = true) ->
+  mvp_key_arg kn a = mvp_key_arg1 kn a.
+Proof.
+  intros h. rewrite /mvp_key_arg /mvp_key_arg1. destruct (lam_occ_arg kn a) eqn:e.
+  - by rewrite (h eq_refl).
+  - destruct (lam_occ_arg1 kn a) eqn:e1; [|reflexivity]. rewrite (lam_occ_arg_of1 kn a e1) in e. discriminate.
+Qed.
+
+Lemma mvp_key_args_eq1 kn l : (forall a, In a l -> lam_occ_arg kn a = true -> lam_occ_arg1 kn a = true) ->
+  forallb (mvp_key_arg kn) l = forallb (mvp_key_arg1 kn) l.
+Proof.
+  induction l as [|a l IH]; cbn [forallb]; [reflexivity|]. intros h.
+  rewrite (mvp_key_arg_eq1 kn a (h a (or_introl eq_refl))) IH; [|reflexivity].
+  intros b hb. exact (h b (or_intror hb)).
+Qed.
+
+Lemma mvp_iocc_eq1 Σ kn t :
+  (forall ind u args a, t = tInd ind u args -> In a args -> lam_occ_arg kn a = true -> lam_occ_arg1 kn a = true) ->
+  mvp_iocc Σ kn t = mvp_iocc1 Σ kn t.
+Proof.
+  intros h. rewrite /mvp_iocc1 /mvp_iocc. destruct t; try reflexivity.
+  destruct (negb _); [|reflexivity]. cbn [andb].
+  destruct (lookup_global _ _) as [[|cdecl]|]; try reflexivity.
+  destruct (nth_error _ _) as [idecl|]; try reflexivity.
+  rewrite (mvp_key_args_eq1 kn (firstn (ind_npars cdecl) args)); [|reflexivity].
+  intros a ha. apply (h ind ui args a eq_refl).
+  rewrite -(firstn_skipn (ind_npars cdecl) args). apply in_or_app. by left.
+Qed.
+
+Lemma mvp_iocc_of1 Σ kn t : mvp_iocc1 Σ kn t = true -> mvp_iocc Σ kn t = true.
+Proof.
+  rewrite /mvp_iocc1 /mvp_iocc. destruct t; try discriminate.
+  destruct (negb _); [|discriminate]. cbn [andb].
+  destruct (lookup_global _ _) as [[|cdecl]|]; try discriminate.
+  destruct (nth_error _ _) as [idecl|]; try discriminate.
+  move=> /andP [/andP [-> hk] ->]. rewrite andb_true_r /=.
+  apply forallb_forall. intros a ha. exact (mvp_key_arg_of1 kn a (proj1 (forallb_forall _ _) hk a ha)).
+Qed.
+
+Lemma mvp_iocc_not1 Σ kn t : mvp_iocc Σ kn t = true -> mvp_iocc1 Σ kn t = false ->
+  no_ind_occ kn t = false /\ exists ind u args, t = tInd ind u args /\ (ind.(inductive_mind) == kn) = false.
+Proof.
+  rewrite /mvp_iocc1 /mvp_iocc. destruct t; try discriminate.
+  destruct (inductive_mind ind == kn) eqn:ek; [discriminate|]. cbn [negb andb].
+  destruct (lookup_global _ _) as [[|cdecl]|]; try discriminate.
+  destruct (nth_error _ _) as [idecl|]; try discriminate.
+  move=> /andP [/andP [h12 hk] hidx] h1. rewrite h12 hidx andb_true_r /= in h1.
+  split; [|by eexists _, _, _].
+  cbn. have h := mvp_key_args_not1 kn _ hk h1.
+  rewrite -(firstn_skipn (ind_npars cdecl) args) forallb_app h /=. by rewrite andb_false_r.
+Qed.
 
 Lemma mvp_iocc_spec Σ kn t :
   mvp_iocc Σ kn t <->

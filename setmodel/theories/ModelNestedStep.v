@@ -30,7 +30,7 @@ Definition mvp_block_checksb (rest : global_declarations) kn (md : mutual_induct
   let tg := mvp_target_name rest kn in
   mvp_source_okb md && mvp_block_okb md && forallb is_assumption md.(ind_params) &&
   mvp_fields_okb rest kn tg md && mvp_copies_validb rest kn tg md &&
-  mvp_order_okb rest kn tg md && mvp_copy_sorts_okb rest kn tg md && mvp_copy_okb rest kn tg md &&
+  mvp_order_okb false rest kn tg md && mvp_copy_sorts_okb rest kn tg md && mvp_copy_okb rest kn tg md &&
   mvp_deps_okb rest kn tg md && mvp_indexed_okb rest kn tg md.
 
 (** B2: the target step. *)
@@ -51,7 +51,7 @@ Proof.
   have ftg : fresh_global tg rest := mvp_target_name_fresh rest kn.
   have ne : kn <> tg by (intros e; exact (mvp_target_name_neq rest kn (eq_sym e))).
   destruct (mvp_compiled_target_environment (gcc := structural_guard_checker_correct)
-              univs retro rest kn tg md wfr hud fkn ftg ne onI hsrc hblk hpa hidx hfo hcv hord hsorts (mvp_copy_okb_capb _ _ _ _ hcopy hdeps) hdeps)
+              univs retro rest kn tg md wfr hud fkn ftg ne onI hsrc hblk hpa (mvp_indexed_capb_of_okb _ _ _ _ hidx) hfo hcv (mvp_order_okb_app _ _ _ _ hord) hsorts (mvp_copy_okb_capb _ _ _ _ hcopy hdeps) hdeps)
     as [wft [onT [[hsup hpl] _]]].
   split; [exact wft|].
   exact (G.realized_cons_block univs retro tg mt rest g wfr ftg IH hud onT hsup hpl).

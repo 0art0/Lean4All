@@ -47,13 +47,61 @@ Fixpoint mvp_wf (k : nat) (t : term) : bool :=
     whose lambda body is a [target] reference; [mvp_beta] returns its
     β-reduct [Π ȳ. tInd (target, j) ...].  Nothing else is reduced: keys
     without lambda arguments never mention [target] under a lambda. *)
-Fixpoint mvp_beta (target : kername) (t : term) : option term :=
+Fixpoint mvp_beta1 (target : kername) (t : term) : option term :=
   match t with
-  | tProd na s1 s2 B T => option_map (tProd na s1 s2 B) (mvp_beta target T)
+  | tProd na s1 s2 B T => option_map (tProd na s1 s2 B) (mvp_beta1 target T)
   | tApp _ _ _ _ _ (tLambda _ _ _ _ _ (tInd ind u pars)) x =>
     if ind.(inductive_mind) == target then Some (subst1 x 0 (tInd ind u pars)) else None
   | _ => None
   end.
+
+(** G7c-3: multi-argument β-fields.  After substitution of a lambda
+    telescope key argument [fun x1 .. xn => tInd (target, j) ...] a field
+    [Π ȳ. P a1 .. an] ends in an application spine of [n] arguments whose
+    head is a telescope of exactly [n] lambdas over a [target] reference;
+    [mvp_beta] returns [Π ȳ. (tInd (target, j) ...){an .. a1}].
+    [mvp_app_spine t acc] is the head of [t] and its applications
+    (codomain sort, domain, argument), innermost first, before [acc];
+    [mvp_lam_body n t] is the body of [t] under [n] lambdas.  The
+    single-argument [mvp_beta1] (the pre-G7c-3 [mvp_beta]) is the case
+    [n = 1] ([mvp_beta_of1]). *)
+Fixpoint mvp_app_spine (t : term) (acc : list ((sort × term) × term)) : term × list ((sort × term) × term) :=
+  match t with
+  | tApp _ _ sB A _ f x => mvp_app_spine f ((sB, A, x) :: acc)
+  | _ => (t, acc)
+  end.
+
+Fixpoint mvp_lam_body (n : nat) (t : term) : option term :=
+  match n with
+  | 0 => Some t
+  | S n => match t with tLambda _ _ _ _ _ b => mvp_lam_body n b | _ => None end
+  end.
+
+Definition mvp_head (t : term) : term := (mvp_app_spine t []).1.
+Definition mvp_args (t : term) : list ((sort × term) × term) := (mvp_app_spine t []).2.
+(** The simultaneous substitution of the arguments of a spine. *)
+Definition mvp_args_subst (args : list ((sort × term) × term)) : list term := List.rev (map snd args).
+
+Definition mvp_beta_leaf (target : kername) (t : term) : option term :=
+  match mvp_lam_body #|mvp_args t| (mvp_head t) with
+  | Some (tInd ind u pars) =>
+    if ind.(inductive_mind) == target then Some (subst (mvp_args_subst (mvp_args t)) 0 (tInd ind u pars)) else None
+  | _ => None
+  end.
+
+Fixpoint mvp_beta (target : kername) (t : term) : option term :=
+  match t with
+  | tProd na s1 s2 B T => option_map (tProd na s1 s2 B) (mvp_beta target T)
+  | tApp _ _ _ _ _ _ _ => mvp_beta_leaf target t
+  | _ => None
+  end.
+
+Lemma mvp_beta_of1 target t t' : mvp_beta1 target t = Some t' -> mvp_beta target t = Some t'.
+Proof.
+  induction t in t' |- *; try discriminate.
+  - cbn. destruct (mvp_beta1 target t2) as [b|]; [|discriminate]. intros e. rewrite (IHt2 b eq_refl). exact e.
+  - cbn [mvp_beta1]. destruct t3; try discriminate. destruct t3_3; try discriminate. intros e. exact e.
+Qed.
 
 Definition mvp_beta_or (target : kername) (t : term) : term :=
   match mvp_beta target t with Some t' => t' | None => t end.
@@ -63,10 +111,11 @@ Definition mvp_beta_or (target : kername) (t : term) : term :=
     application domain, and the argument [x] is either a variable bound by
     one of the spine's own products whose domain is syntactically [A]
     ([doms] lists the domains, innermost first), or accepted by the oracle
-    [xok x A] (closed and checked against [A], see [mvp_xokb]). *)
-Fixpoint mvp_beta_okb (aok : term -> bool) (xok : term -> term -> bool) (doms : list term) (t : term) : bool :=
+    [xok x A] (closed and checked against [A], see [mvp_xokb]).
+    [mvp_beta_okb1] is the pre-G7c-3 single-argument check. *)
+Fixpoint mvp_beta_okb1 (aok : term -> bool) (xok : term -> term -> bool) (doms : list term) (t : term) : bool :=
   match t with
-  | tProd _ _ _ B T => mvp_beta_okb aok xok (B :: doms) T
+  | tProd _ _ _ B T => mvp_beta_okb1 aok xok (B :: doms) T
   | tApp _ _ sB A _ (tLambda _ _ sB' A' _ (tInd _ _ _)) x =>
     negb (Sort.is_propositional sB) && negb (Sort.is_propositional sB') && (A == A') && aok A &&
     match x with
@@ -75,6 +124,92 @@ Fixpoint mvp_beta_okb (aok : term -> bool) (xok : term -> term -> bool) (doms : 
     end
   | _ => true
   end.
+
+(** G7c-3: the same condition for every argument of the spine (the
+    domains are closed, so the same [doms] serves every argument). *)
+Definition mvp_beta_argb (aok : term -> bool) (xok : term -> term -> bool) (doms : list term)
+  (sB sB' : sort) (A A' x : term) : bool :=
+  negb (Sort.is_propositional sB) && negb (Sort.is_propositional sB') && (A == A') && aok A &&
+  match x with
+  | tRel i => (nth_error doms i == Some A) || xok x A
+  | _ => xok x A
+  end.
+
+Fixpoint mvp_beta_argsb (aok : term -> bool) (xok : term -> term -> bool) (doms : list term)
+  (l : term) (args : list ((sort × term) × term)) {struct args} : bool :=
+  match args with
+  | [] => true
+  | (sB, A, x) :: args =>
+    match l with
+    | tLambda _ _ sB' A' _ body => mvp_beta_argb aok xok doms sB sB' A A' x && mvp_beta_argsb aok xok doms body args
+    | _ => false
+    end
+  end.
+
+Definition mvp_beta_leaf_okb (aok : term -> bool) (xok : term -> term -> bool) (doms : list term) (t : term) : bool :=
+  match mvp_lam_body #|mvp_args t| (mvp_head t) with
+  | Some (tInd _ _ _) => mvp_beta_argsb aok xok doms (mvp_head t) (mvp_args t)
+  | _ => true
+  end.
+
+Fixpoint mvp_beta_okb (aok : term -> bool) (xok : term -> term -> bool) (doms : list term) (t : term) : bool :=
+  match t with
+  | tProd _ _ _ B T => mvp_beta_okb aok xok (B :: doms) T
+  | tApp _ _ _ _ _ _ _ => mvp_beta_leaf_okb aok xok doms t
+  | _ => true
+  end.
+
+(** On a single-argument β-field the two conditions agree. *)
+Lemma mvp_beta_okb_of1 target aok xok t : forall doms t', mvp_beta1 target t = Some t' ->
+  mvp_beta_okb aok xok doms t = mvp_beta_okb1 aok xok doms t.
+Proof.
+  induction t; intros doms t'; try discriminate.
+  - cbn. destruct (mvp_beta1 target t2) as [b|] eqn:e; [|discriminate]. intros _. exact (IHt2 _ b eq_refl).
+  - cbn [mvp_beta1]. destruct t3; try discriminate. destruct t3_3; try discriminate. intros _.
+    cbn. rewrite /mvp_beta_argb andb_true_r. reflexivity.
+Qed.
+
+(** Spine lemmas. *)
+Lemma mvp_app_spine_acc t : forall acc,
+  mvp_app_spine t acc = ((mvp_app_spine t []).1, (mvp_app_spine t []).2 ++ acc).
+Proof.
+  induction t; intros acc; try reflexivity. cbn [mvp_app_spine]. rewrite IHt3 (IHt3 [_]). cbn [fst snd].
+  by rewrite -app_assoc.
+Qed.
+
+Lemma mvp_head_tApp na sA sB A B f x : mvp_head (tApp na sA sB A B f x) = mvp_head f.
+Proof. rewrite /mvp_head. cbn [mvp_app_spine]. by rewrite mvp_app_spine_acc. Qed.
+
+Lemma mvp_args_tApp na sA sB A B f x : mvp_args (tApp na sA sB A B f x) = mvp_args f ++ [(sB, A, x)].
+Proof. rewrite /mvp_args. cbn [mvp_app_spine]. by rewrite mvp_app_spine_acc. Qed.
+
+(** A predicate inherited by the function and the argument of an
+    application holds of the head and of every argument of a spine. *)
+Lemma mvp_app_spine_all (P : term -> bool) t :
+  (forall na sA sB A B f x, P (tApp na sA sB A B f x) -> P f /\ P x) ->
+  P t -> P (mvp_head t) /\ forallb (fun a => P a.2) (mvp_args t).
+Proof.
+  intros hP. induction t; intros h; try (split; [exact h|reflexivity]).
+  rewrite mvp_head_tApp mvp_args_tApp forallb_app. destruct (hP _ _ _ _ _ _ _ h) as [hf hx].
+  destruct (IHt3 hf) as [h1 h2]. split; [exact h1|]. rewrite h2. cbn. by rewrite hx.
+Qed.
+
+Lemma mvp_args_subst_length args : #|mvp_args_subst args| = #|args|.
+Proof. by rewrite /mvp_args_subst List.length_rev length_map. Qed.
+
+Lemma mvp_beta_leaf_inv target t t' : mvp_beta_leaf target t = Some t' ->
+  ∑ ind u pars, (mvp_lam_body #|mvp_args t| (mvp_head t) = Some (tInd ind u pars)) ×
+    (ind.(inductive_mind) = target) × (t' = subst (mvp_args_subst (mvp_args t)) 0 (tInd ind u pars)).
+Proof.
+  rewrite /mvp_beta_leaf. destruct (mvp_lam_body _ _) as [[]|] eqn:e; try discriminate.
+  destruct (inductive_mind ind == target) eqn:hk; [|discriminate]. intros [= <-].
+  exists ind, ui, args. repeat split. exact (eqb_eq _ _ hk).
+Qed.
+
+Lemma mvp_beta_leaf_okb_inv aok xok doms t ind u pars :
+  mvp_lam_body #|mvp_args t| (mvp_head t) = Some (tInd ind u pars) ->
+  mvp_beta_leaf_okb aok xok doms t = mvp_beta_argsb aok xok doms (mvp_head t) (mvp_args t).
+Proof. intros e. by rewrite /mvp_beta_leaf_okb e. Qed.
 
 (** Terms as field views: references to the original bodies of [target]
     become [nfv_recursive], products ending in such a reference become
@@ -93,6 +228,56 @@ Fixpoint mvp_view_of_term (target : kername) (u : Instance.t) (t : term) : neste
     else nfv_constant t
   | _ => nfv_constant t
   end.
+
+(** ** G7c-3 invariance of the compiler
+
+    The spine [mvp_beta] extends the single-redex [mvp_beta1]
+    ([mvp_beta_of1]).  A term reduced by [mvp_beta] mentions the target
+    ([mvp_beta_occ]) and is read as a constant view ([mvp_beta_view]); hence a
+    copy field reduced by [mvp_beta] and not by [mvp_beta1] had an invalid view
+    before G7c-3 ([mvp_beta_new_invalid] in NestedMvpTarget.v), and on valid
+    old views the reduction used by the compiler is the old one
+    ([mvp_beta_or_of1], [mvp_beta_or_valid1]). *)
+Definition mvp_beta_or1 (target : kername) (t : term) : term :=
+  match mvp_beta1 target t with Some t' => t' | None => t end.
+
+Lemma mvp_lam_body_occ target m : forall l ind u pars, mvp_lam_body m l = Some (tInd ind u pars) ->
+  ind.(inductive_mind) = target -> no_ind_occ target l = false.
+Proof.
+  induction m as [|m IH]; intros l ind u pars h e; cbn in h.
+  - injection h as ->. cbn. by rewrite e eqb_refl.
+  - destruct l; try discriminate. cbn. by rewrite (IH _ _ _ _ h e) andb_false_r.
+Qed.
+
+Lemma mvp_head_occ target t : no_ind_occ target (mvp_head t) = false -> no_ind_occ target t = false.
+Proof.
+  induction t; try (intros h; exact h). rewrite mvp_head_tApp. intros h. cbn. by rewrite (IHt3 h).
+Qed.
+
+Lemma mvp_beta_occ target t : forall t', mvp_beta target t = Some t' -> no_ind_occ target t = false.
+Proof.
+  induction t; intros t' h; cbn [mvp_beta] in h; try discriminate.
+  - destruct (mvp_beta target t2) eqn:e; [|discriminate]. cbn. by rewrite (IHt2 _ eq_refl) andb_false_r.
+  - destruct (mvp_beta_leaf_inv _ _ _ h) as (ind & u & pars & hl & hk & _).
+    apply mvp_head_occ. exact (mvp_lam_body_occ target _ _ _ _ _ hl hk).
+Qed.
+
+Lemma mvp_beta_view target u t : forall t', mvp_beta target t = Some t' ->
+  mvp_view_of_term target u t = nfv_constant t.
+Proof.
+  induction t; intros t' h; cbn [mvp_beta] in h; try discriminate.
+  - destruct (mvp_beta target t2) eqn:e; [|discriminate]. cbn [mvp_view_of_term].
+    rewrite (IHt2 _ eq_refl). by destruct (no_ind_occ target t1).
+  - reflexivity.
+Qed.
+
+Lemma mvp_beta_or_of1 target t : (mvp_beta1 target t = None -> mvp_beta target t = None) ->
+  mvp_beta_or target t = mvp_beta_or1 target t.
+Proof.
+  intros h. rewrite /mvp_beta_or /mvp_beta_or1. destruct (mvp_beta1 target t) eqn:e1.
+  - by rewrite (mvp_beta_of1 _ _ _ e1).
+  - by rewrite (h eq_refl).
+Qed.
 
 (** The view denotes the term back. *)
 Lemma mvp_view_of_term_target target u originals t :
