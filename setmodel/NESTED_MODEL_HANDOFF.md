@@ -8966,7 +8966,259 @@ lemma that relates source fields to target fields syntactically (`NestedMvpCtorT
 the Tau files) to be redone up to conversion.
 
 
-RESUME HERE (item 3: decision N-B taken, step 0 DONE, design note written, 2026-11-10).
+### Item 3, N-B part (i) FIRST STAGE DONE (2026-11-10): certified reduction steps, typed conversion, model reading
+
+**What exists now (three new files, NOT wired to the gate: no verdict of any gate changes).**
+- `theories/NestedMvpNorm.v`. A reduction CERTIFICATE `mvp_nc` and its replay
+  `mvp_nred lk c t : option term`, structural on the certificate (no fuel; the certificate is produced by an
+  untrusted strategy, as the conversion traces of `NestedMvpConv.v`). Constructors: `nc_id`; head steps
+  `nc_beta`, `nc_delta`, `nc_iota`, `nc_zeta`; `nc_seq c1 c2`; congruences `nc_fun`, `nc_arg` (application),
+  `nc_up` (under a lift), `nc_lam` (lambda body), `nc_cod` (product codomain), `nc_ind n c` (the `n`-th
+  argument of an inductive node), `nc_scrut` (scrutinee of a match). Decidable checks of the head steps:
+  - β (`mvp_nbeta`): `tApp na sA sB A B (tLambda na' sA' _ A' B' b) a` with EQUAL relevance of `na`, `na'`
+    (names free: they differ at almost every redex of the real block), `sA == sA'`, `A == A'`, `B == B'`.
+    The upstream rule `conv_beta` lets the lambda's own annotations differ, but then needs the lambda body
+    typed at the node's codomain, which inversion gives only when the annotations agree.
+  - δ (`mvp_ndelta`): `tConst k u` whose declaration in `lk` has a body; reduct `subst_instance u body`.
+  - ι (`mvp_niota`): `tCase ci p (tConstruct i k u args) brs` with `i == ci_ind`, the inductive RELEVANT,
+    `u == puinst p`, `#|args| == ci_npar + context_assumptions (bcontext br)`, and
+    `cstr_node_type ci_ind mdecl cdecl (puinst p) args == tInd ci_ind (puinst p) (pparams p ++ pindices p)`
+    (so the constructor's parameters are syntactically the predicate's); reduct `iota_red ci_npar p args br`.
+  - ζ: `tLetIn na sB b B t T` gives `t {0 := b}`.
+  Soundness, generic in the positivity criterion (`{pc} {pst} {gcc}`, `wf Σ`, `lk` = `lookup_env Σ`):
+  `mvp_nred_sound : Σ ;;; Γ |- t : Ty -> mvp_nred lk c t = Some t' -> convSpec0 typing Σ Γ t t' Ty` and
+  `mvp_nred_typed` (the reduct is typed at `Ty`, by upstream `conv_typing`). Every premise comes from the
+  TYPING of the redex by the upstream inversion lemmas (`PCUICAlphaAdmissible.inversion_t*`,
+  `inversion_tUp`), the conclusion is moved to `Ty` by `conv_retarget`; ι is upstream
+  `PCUICComputationalNormalSound.ComputationalSoundness.iota_step_comparison_sound`, the scrutinee congruence
+  is `case_scrutinee_comparison_sound` (same module). No hypothesis beyond `wf Σ` and the typing of `t`.
+- `theories/ModelNestedNorm.v` (functor over `IZFU` / `ChoiceOp`, includes `ModelRealizedEnvironment`):
+  `mvp_nred_model : realized_env_model Σ g -> wf Σ -> (Σ, φ) ;;; Γ |- t : Ty ->
+  mvp_nred (lookup_env Σ) c t = Some t' -> Pcm (Σ, φ) g Γ t t' Ty` and `mvp_nred_interp`
+  (`interp g v γ t ≡ interp g v γ t'` under `satisfies` and `sat_ctx`). This is the "semantic layer" of the
+  brief: membership of open block-free redex arguments and equality of the readings both come from
+  `realized_sound_in` applied to the typed conversion. NO hypothesis the public theorems lack was needed.
+  Caveat for the successor: as stated it takes `wf Σ` of the environment the term is typed in; for the block
+  under construction the term is typed in the arities environment and must first be moved to the completed
+  environment (`PCUICCompletion.typing_complete` / `completion_all`), or the lemma restated with
+  `realized_sound_in Σ g φ Σ0` (which needs `wf` only of a prefix `Σ0` with the same universes) once the
+  conversion is available in `(kn : md :: rest)`.
+- `theories/NestedMvpNormTests.v`: verdict tests of the replay (β accepted with different binder names; β
+  refused on another domain, on another relevance; a certificate that does not match the term refused;
+  congruences; ζ; δ accepted on a constant with a body, refused on an unknown constant and on an axiom).
+
+**Measured on the real block with the COMMITTED checker** (scratch probes `k1/b/N4.v`, `N4b.v`, `N4c.v`:
+an untrusted generator of head certificates, replayed by `mvp_nred`, walking under lifts, container
+arguments, lambda bodies and products; "steps" = certified head steps):
+
+| fields | certified steps | first refused step |
+|---|---|---|
+| the 8 `All_local_env` fields (`type_Rel` 4, `type_Sort` 3, `type_Const` 5, `type_Ind` 7, `type_Construct` 9, `type_Fix` 5, `type_CoFix` 5, `type_Prim` 5) | 19 each | none (the key body ends stuck on its bound `j`, piece (G)) |
+| `type_Case` 15, 16 | 19 each | none (same key under `case_side_conditions` / `case_branch_typing`) |
+| `type_Fix` 11 | 9 | none |
+| `type_Prod` 7, `type_Lambda` 8, `type_LetIn` 9, `type_App` 9 | 23 each | ι on `Some term x` (resp. `None`): constructor instance differs from `puinst`, constructor parameter `term` against predicate parameter `tUp term` |
+| `type_Fix` 8, 9, `type_CoFix` 8, 9 | 9, 10, 9, 10 | β: node codomain `Type@{EnvironmentTyping.470}` (resp. `476`), lambda codomain `Type@{EnvironmentTyping.501}`, domain `judgment` |
+| `type_Conv` 8 | 0 | nothing to reduce (blocked by `convSpec0` itself) |
+
+So 11 of the 20 refused fields normalize completely with certified steps; the other two groups stop on
+ELABORATION defects of the quoted data, not on the checker:
+- (E-ι) `Judge None A (Some s1) ..` is built with `Some term x : option term`, while `lift_sorting` reads it
+  through `option_default (tUp term) ..` whose match has parameter `tUp term`: the constructor node carries
+  the container parameter WITHOUT the lift (and another instance). A typed elaboration must produce
+  `Some (tUp term) x'`; this is the constructor-side face of class (c) (container instance / lifted
+  parameter), so it is NOT attempted here (decision needed: is rebuilding a constructor node at the lifted
+  parameter "inserting lifts" in the sense of the rule, or class (c)?).
+- (E-β) the key `fun Γ => lift_typing0 ..` is passed to `on_def_type` / `on_def_body` at
+  `context -> judgment -> Type@{470}` while its lambda is annotated at `Type@{501}`: codomain cumulativity
+  of a function-typed argument, which needs an explicit η-expanded lift from the elaborator (new elaborator
+  restriction, call it R-El5); the β check is right to refuse.
+- (R-El4, found on the way) `mvp_elab_tm` does not descend into `tCase` (nor `tProj`, `tFix`, `tCoFix`): the
+  application nodes inside match branches of constant bodies keep the placeholder annotations of the native
+  translation (`option_default`: `f x` annotated `Sort => Sort`). Hidden today behind (E-ι); it will refuse
+  the β step inside the `Some` branch. R-El3 ("constant bodies are not elaborated") is stale for
+  `mvp_elab_env_b`: bodies are elaborated, except under these four nodes.
+
+**Still to do for (N) (unchanged plan, parts (ii)-(v) of the design note above).** (i) is not finished
+either: the PASS (the function producing `md'` from per-field certificates and the lemma
+`on_inductive md -> on_inductive md'`) is not written. Nothing here flips a line of the classified table:
+the ten conjuncts on the real block are `[F;T;T;F;F;F;T;F;F;F]`, 28 false field-level lines.
+Verification of this stage: per-file builds of the three new files, whole-directory `make -k -j16` exit 0
+(it only confirmed up-to-date files: no existing file depends on the new ones), `Print Assumptions`
+(`mvp_nred_sound`, `mvp_nred_typed`: 33 primitive Int63 / Float / String axioms only; `mvp_nred_model`,
+`mvp_nred_interp`: the same plus 26 `Z.*`; the ten public theorems: unchanged, 27 `Z.*` + 33 primitive),
+no forbidden construct in the three files, no existing `.v` file modified (`_RocqProject.in` +3 lines).
+After the commit, `fullchain_g7.sh nb1` (utils, common, pcuic, template, export, safechecker, setmodel,
+pipeline): all eight exit 0, every one only confirming up-to-date files (nothing outside `setmodel` was
+touched); `tools/test-universe-state.py` PASS, `tools/test-nested-universe-sharing.py` PASS,
+`tools/test-nested-positivity.py` fails only at its last check ("expected 15 PCUIC typing constructors,
+found 18", upstream-stale; the 18 constructor checks before it pass).
+
+
+### Item 3, run 6 stage A (2026-11-10): rulings recorded, probe on the real `All_local_env` copy fields, (G) design, pipeline design
+
+**Rulings of the coordinator (in force).** (1) The refused ι on `Some term x` against `option (tUp term)` with
+an instance different from `puinst` is class (c) seen from the constructor side: OUT OF SCOPE (separate
+upstream work on cumulative inductive types); no workaround in the gate or in the elaborator. (2) The refused
+β on a key lambda passed at another universe (η-expanded lift of a function-typed argument), (E-β): NOT
+decided, the user is asked; implement nothing on either side, measurements only. (3) The elaborator may
+descend into `tCase`, `tProj`, `tFix`, `tCoFix` (lift insertion only; extend `mvp_elab_tm_pin` and the block /
+environment pins; `mvp_elab_env` untouched, extend the `_b` line). (4) Design (G) before writing the pass.
+(5) Positivity of the normalized block at a trivial criterion through `wf_production_transfer`, after making
+the source side of `NestedMvpBodyCheck.v` / `ModelNestedEnv.v` generic in the criterion, provided no public
+statement changes and every restated internal lemma is listed here. The measure of progress is now a
+SYNTHETIC environment (`mini_typing`, milestones M1 β-redex field of the `type_Prod` shape, M2
+`All_local_env (fun Γ j => lift_typing mini_typing .. Γ j) Γ`, M3 `All (on_def_type ..) l`), because rulings
+1 and 2 keep real fields blocked whatever the gate does.
+
+**Probe on the REAL block: the copy fields of `All_local_env` at the real key (checked, scratch
+`k1/b/N5.v` .. `N5e.v`, committed checker `mvp_nred`).** The occurrence is
+`All_local_env (fun Γ0 : context => lift_typing0 (fun t T => tUp (typing Σ Γ0 t T))) Γ`; the container has one
+parameter `P : context -> judgment -> Type@{EnvironmentTyping.1242}`. Instantiating its constructor fields
+at the key:
+
+| copy field | shape | certified steps | first refusal |
+|---|---|---|---|
+| `localenv_cons_abs` 4, `localenv_cons_def` 5 | the recursive occurrence `All_local_env key Γ` | 19 (as the source field) | none (stuck on the bound `j` of the key body) |
+| `localenv_cons_abs` 5 | `key Γ (Judge None t (Some s) ..)` | 6 | β refused: application node codomain `Type@{EnvironmentTyping.1242}` (the parameter universe of the container), lambda `fun j : judgment => ..` codomain `Type@{EnvironmentTyping.501}` (the universe of `lift_sorting`), binder names `_` / `j` = (E-β), ruling 2 |
+| `localenv_cons_def` 6 | `key Γ (Judge (Some b) t ..)` | 6 | the same β = (E-β), ruling 2 |
+
+With a SCRATCH forced β (unsound, measurement only, to see what is behind): 21 certified steps, then ι
+refused on `None term` (`cons_abs`) and on `Some term b` (`cons_def`): instance different from `puinst`,
+constructor parameter `term` against `pparams` `tUp term` = class (c), ruling 1. The other copy fields are
+block-free. CONCLUSION (checked): the 8 `All_local_env` fields of the real block (and `type_Case` 15, 16
+through the same key) are behind BOTH ruling 2 (first) and ruling 1 (second), whatever the gate does; (G)
+alone cannot flip them. Classified table: unchanged (28 false field-level lines), with this column added:
+
+| real fields | pieces of the gate | blocked by a ruling |
+|---|---|---|
+| 8 `All_local_env` fields, `type_Case` 15 / 16 | (N) + (G) + (U) + (K) + (L) | copy fields: (E-β) ruling 2, then class (c) ruling 1 |
+| `type_Prod` 7, `type_Lambda` 8, `type_LetIn` 9, `type_App` 9 | (N) + (U) + (K) + (L) | class (c) ruling 1 (ι on `Some term x`, after 23 steps) |
+| `type_Fix` / `type_CoFix` 8, 9 | (N) + (U) + (K) + (L) | (E-β) ruling 2 |
+| `type_Fix` 11 | (N) + (K) + (L) (9 steps, none refused) | none known |
+| `type_Case` 10, 11 | let-in fields (gate side, not measured in this run) | not measured |
+| `type_Conv` 8 | `convSpec0` container (let-in constructor fields, nonuniform DATA parameters) | none known |
+
+Ten conjuncts on the real block: unchanged `[F;T;T;F;F;F;T;F;F;F]` (no gate change in this stage).
+
+**Facts read in the sources (checked by reading, not re-derive).**
+- Constructor arguments, indices and types are typed in `arities_env Σ kn md` (`common/theories/Environment.v`,
+  `arities_decl` keeps the parameters, the universes and `map arities_body` of the bodies), in a context that
+  holds the parameters alone; a reference to the block is a `tInd` node. So a block `md'` that differs from
+  `md` only in the types of constructor arguments has the SAME `arities_env`: the fields of `md` and `md'`
+  are typed in one environment. `wf (arities_env ..)` is `PCUICTyping.wf_arities_env`;
+  `NestedStagedTyping.nested_arities_extends` gives `extends`.
+- `typing` and `convSpec0` do not depend on the positivity criterion; `wf` / `on_global_env` do
+  (`PositivityCriterion` is the class `{ positive_constructor : .. -> Type }`, `PositivityStable` its laws;
+  `PCUICPositivityDefault.wf_production_transfer` moves `wf` from the production criterion to any criterion
+  accepting what it accepts; `PCUICAbstractPositivityTests.rejecting_positivity` is the model for writing a
+  constant criterion).
+- `realized_sound_in Σ g φ Σ0` asks `wf Σ0` of ANY environment with the universes of `Σ` (not of `Σ`): the
+  soundness of a typed conversion derived in `rest + md'` needs the model of `rest + md'` and `wf rest` only.
+- Context conversion is `pcuic/theories/Typing/PCUICContextConversionTyp.v` (`conv_ctx Σ Γ' Γ`, `cc_snoc_all`,
+  `wfl_cc`, `ctx_inst_cc`; context declarations carry their sort).
+- The semantics of a block reads the constructor arguments only through `interp g v γ d.(decl_type)` along the
+  telescope (`tsat`, `tenv`, `tset`, `tsmall`, `ctor_fits`, `ind_carrier`, `ind_sem`, `cindices`,
+  `branch_sem`), EXCEPT: `rec_ih` / `rec_step` and `ni_recarg` recognise recursive arguments syntactically
+  (`FixShape.decompose_prods dd.(decl_type) sProp = (Δd, tInd ind' u' args', s')`, `ind'` in the block), and
+  `ind_closed` (`ni_closed`, decidable `ModelNestedNewInd.ind_closedb`), `ni_idxcl`, `ni_proj_rec`.
+- `genv_checked` (`ModelNestedEnv.v`) does not read the oracle; `checked_model` and `checked_model_x`
+  (`NestedEnvConsistency.v`) state the model as `genv_checked Σ.1.(declarations)`.
+
+**Design of the (N) pipeline (decisions D1 .. D6; to implement in this order).**
+- D1, certificates: a new field `mvp_ncs : list (term × mvp_nc)` of the class `mvp_orc`, a table keyed by the
+  field type (first entry whose key is the type, `nc_id` when none): no positional bookkeeping, and the same
+  table serves the fields of compiled copies. `mvp_orc_none` and `mvp_orc_memo` carry `[]` (so the `_u`
+  gate and its public theorems are untouched); a `_n` instance, gate `mvp_env_okb_n` and `_n` corollaries of
+  the `_x` theorems carry a table for the full chain.
+- D2, the pass `md ↦ md'`: only `decl_type` of the ASSUMPTION constructor arguments is replaced by the replayed
+  reduct (`mvp_nred` at the lookup of `rest`); names, relevances, sorts, bodies, indices, parameters, arities
+  untouched; `cstr_type` rebuilt by the `cstr_eq` formula. Total function returning `option`.
+- D3, the gate arm: in the per-block disjunction of `mvp_env_okb_x`,
+  `old md || (mvp_extb && mvp_norm_okb rest kn md && mvp_nested_cap_okb rest kn md')`; the interpretation uses
+  `md1 := if old md then md else md'`, so every block accepted before keeps its compiled target and its
+  model. CONSEQUENCE TO REPORT: the interpretation then reads the table, so `genv_checked` gets an implicit
+  `{orc}`; the TEXT of every public statement is unchanged, but the elaborated statement of
+  `checked_model_x` mentions the oracle (at `mvp_orc_none` it is the previous `genv_checked`, by
+  computation). Not a narrowing and not a change of trust; the coordinator must know.
+- D4, `mvp_norm_okb` (decidable, each a documented restriction): the replay succeeds on every field; every
+  CHANGED field has a `decompose_prods` head that is not the block in `md` (then `rec_ih md ⊆ rec_ih md'`
+  and `ni_recarg` is inherited; an unchanged field is syntactically the same); no projections; `ind_closedb`
+  of `md` unless derived from typing.
+- D5, typing (parts (ii), (iii)): `on_inductive md` (production criterion) gives `on_inductive md'` at the
+  TRIVIAL criterion (`positive_constructor := unit`, stable trivially) by `mvp_nred_sound` on each field in
+  `arities_env` and context conversion along the telescope; `wf rest` at the trivial criterion by
+  `wf_production_transfer`; `nested_tau_cons_checked` and the source side of `NestedMvpBodyCheck.v`
+  (`mvp_pst`, line 412) made generic in `{pc} {pst}`.
+- D6, semantic transport (part (iv)), GENERIC IN THE BLOCK so that it also serves compiled targets: from
+  `realized_env_model (rest + (kn, md')) g'`, the certificates and the typing of the fields of `md`, the 18
+  fields of `new_ind_model (rest + (kn, md)) g' kn`, by equality of the telescopes
+  (`mvp_nred_sound` in `arities_env`, weakened to `rest + md'`, read in `g'` by `realized_sound_in` with
+  `Σ0 := rest`); then `env_model_cons_ind`.
+
+**(G) design note (ruling 4): the opaque key.** A key is OPAQUE when it is a lambda telescope whose body does
+not end in an occurrence of the block but is stuck on its bound variables (the real one:
+`fun Γ0 j => tUp (prod (option_default .. (j_term j) ..) (sigT ..))`, stuck on the match on `j`). Nothing can
+be normalized further in the SOURCE field `All_local_env key Γ`: the positive shapes only appear in the
+fields of the COPY, after instantiation at the key (`key Γ (Judge ..)` reduces to
+`tUp (prod unit (sigT t (fun s => prod (tUp (typing ..)) ..)))`). So the answer to the question of the
+previous handoff is: normalization acts on BOTH sides, the source fields first, then the fields of each
+copy after instantiation; and a normalized copy field contains NEW container occurrences (`prod`, `sigT`
+at keys that mention the block), which need copies of their own. (G) and (K) (a key argument that is
+itself a container occurrence, i.e. copies of copies) are therefore the same construction: ITERATE
+"normalize, then compile ONE level". Design:
+1. One level: `mvp_compile` accepts an opaque key (telescope of closed block-free domains, any body typed
+   in the block); the copy fields `P x̄` become β-redexes `key x̄`, left as they are (no `mvp_beta` on them).
+2. The compiled target `mt` is NOT required to be a plain block: it is normalized (`mt ↦ mt'`, transport
+   D6 at the name `tg`) and `mt'` is itself gated as a SOURCE block with several bodies (originals and
+   copies), whose normalized fields may be nested again (level 2), and so on.
+3. Termination without fuel: the untrusted generator supplies a certificate TREE
+   (`plan := plain | nested (table) (plan of the target)`), the gate recurses structurally on it.
+4. Semantics: `nested_tau_cons_checked` is generalized over how the model of the target is obtained (today
+   `G.realized_cons_block`, the plain block step): from ANY `realized_env_model ((tg, mt) :: rest) gt` it
+   yields the model of the source by the existing τ transfer. The model of `mt` comes from the model of
+   `mt'` by D6, the model of `mt'` from the next level.
+5. (U) and (L) are widenings of the one-level recognisers (`mvp_iocc` through a lift; a 1-binder key lambda
+   whose body is a lifted container occurrence is an opaque key of the next level).
+Since the real copy fields are blocked by rulings 2 and 1 (probe above), (G) is validated on the synthetic
+environment only (M2).
+
+**Staging.** M0 (not in the coordinator's list, added as the first observable step) = the (N) pipeline D1 ..
+D6 end to end on a synthetic field whose normal form is accepted by today's gate. M1 needs (U) + (K) + (L)
+on top of M0; M2 needs (G) (the iteration); M3 needs (K) + (L) with `All`.
+
+RESUME HERE (item 3, run 6 stage A: rulings recorded, real copy-field probe, (G) and pipeline designs, 2026-11-10).
+Branch `setmodel-m5`; the commit carrying this paragraph changes documentation only. Do NOT rebase, never
+push. Decisions in force: as before, plus the five rulings listed in the section just above (class (c) and
+its constructor side (E-ι) OUT OF SCOPE; (E-β) undecided, nothing implemented; elaborator under `tCase` etc.
+approved; (G) designed; trivial-criterion positivity approved). The ten conjuncts on the real block are
+unchanged `[F;T;T;F;F;F;T;F;F;F]`; the classified table has a new column (which ruling blocks which real
+field). Progress is now measured on a SYNTHETIC environment (M0, then M1, M2, M3). Next, in this order:
+(1) D6, the block-level semantic transport (new leaf file after `ModelNestedEnvCons` in the build order);
+(2) D5, the trivial criterion, `on_inductive md'` by context conversion, `nested_tau_cons_checked` generic
+in the criterion; (3) D1, D2, D4, D3 the table, the pass, the gate arm, `genv_checked` reading the oracle;
+(4) the synthetic environment and M0 verdict tests; (5) (U), (K), (L), then the iteration of the (G) note.
+Scratch tools as before, plus `k1/b/N5.v` .. `N5e.v` (real copy fields) and `notes/run6-design.txt`.
+
+Previous RESUME HERE (item 3: N-B part (i) first stage DONE: certified steps + typed conversion + model reading, 2026-11-10).
+Branch `setmodel-m5`; the commit carrying this paragraph adds `NestedMvpNorm.v`, `ModelNestedNorm.v`,
+`NestedMvpNormTests.v` (leaf files, not wired to the gate) and the section just above. Do NOT rebase, never
+push. Decisions in force: as before, plus N-B and its rule (the elaborator only inserts lifts; any change of
+the declared block up to conversion is done in the gate and justified semantically). Class (c) stays OUT OF
+SCOPE. The ten conjuncts on the real block are unchanged `[F;T;T;F;F;F;T;F;F;F]`; the classified table is
+unchanged (28 false field-level lines). Decisions asked from the coordinator (see the section above):
+(E-ι) constructor nodes built at the unlifted container parameter, (E-β) / R-El5 the η-expanded lift of a
+function-typed argument, R-El4 the elaborator under `tCase`. Next, in this order: (1) the pass of part (i)
+(`md'` from per-field certificates; `on_inductive md'` from `on_inductive md` is part (ii)); (2) part (iii)
+(source side of `NestedMvpBodyCheck.v` and `nested_tau_cons_checked` generic in the positivity criterion);
+(3) part (iv) transport of `new_ind_model`; (4) part (v) the gate arm. Since (N) alone flips no line and 11
+of the 20 fields then stop on (G) (opaque key) and (U) / (K) / (L), a successor may prefer to design (G)
+first: it decides whether the normalization has to act on the FIELDS OF THE COPIES (after instantiation at
+the key) rather than on the fields of the block, which changes where `md'` is taken (the compiled target
+rather than the source). Scratch tools as before, plus `k1/b/N4.v`, `N4b.v`, `N4c.v` (certificate generator
+replayed by the committed `mvp_nred`), `k1/pa/PA8.v` (assumptions of the new theorems), and the notes
+`notes/nb-design-notes.txt`.
+
+Previous RESUME HERE (item 3: decision N-B taken, step 0 DONE, design note written, 2026-11-10).
 Branch `setmodel-m5`; the commit carrying this paragraph only adds the section just above (step 0 result and
 the N-B design note, no code). Do NOT rebase, never push. Decisions in force: as before, plus N-B and its rule
 (the elaborator only inserts lifts; any change of the declared block up to conversion is done in the gate and
