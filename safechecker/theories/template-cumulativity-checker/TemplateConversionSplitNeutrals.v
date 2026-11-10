@@ -892,27 +892,61 @@ Proof.
      (conv_typing wfΣ _  _ _ _ converted).2) in exposed. discriminate.
 Qed.
 
+(** A function applied to a nonempty Template spine never matches a
+    saturated global node. The function may be an application or an arity
+    lift, both of which [trans] flattens into the spine. *)
+Lemma template_partial_function_global reverse f : forall Γ na sa sb A B g ys l
+ (typed : typing Σ Γ f (tProd na sa sb A B)) (nonempty : l <> [])
+ (global : template_global_head g = true)
+ (accepted : (if reverse then template_partial_structure (Ast.mkApps g ys) (Ast.mkApps (trans f) l)
+   else template_partial_structure (Ast.mkApps (trans f) l) (Ast.mkApps g ys)) = true), False.
+Proof.
+ assert (atom : forall f, isApp f = false ->
+   match f with tUpA _ _ _ => False | _ => True end ->
+   forall Γ na sa sb A B g ys l
+   (typed : typing Σ Γ f (tProd na sa sb A B)) (nonempty : l <> [])
+   (global : template_global_head g = true)
+   (accepted : (if reverse then template_partial_structure (Ast.mkApps g ys) (Ast.mkApps (trans f) l)
+     else template_partial_structure (Ast.mkApps (trans f) l) (Ast.mkApps g ys)) = true), False).
+ { clear f. intros f not_app plain Γ na sa sb A B g ys l typed nonempty global accepted.
+   pose proof (no_prefix := template_product_head_no_prefix wfΣ hInj hNorm typed plain).
+   assert (raw_not_app : Ast.isApp (trans f) = false).
+   { rw (template_origin_trans f not_app) no_prefix /=.
+     exact (template_origin_head_not_app f not_app). }
+   rw (template_nonempty_mkApps (trans f) l raw_not_app nonempty) in accepted.
+   assert (global_not_app : Ast.isApp g = false).
+   { destruct g; try discriminate global; reflexivity. }
+   destruct ys as [|y ys].
+   { destruct reverse; destruct g; try discriminate global; discriminate accepted. }
+   rw (template_nonempty_mkApps g (y :: ys) global_not_app ltac:(discriminate)) in accepted.
+   assert (heads : (if reverse then template_partial_shortcut g (trans f)
+     else template_partial_shortcut (trans f) g) = true).
+   { destruct reverse; exact (template_partial_structure_application _ _ _ _ accepted).1. }
+   exact (template_partial_product_global reverse Γ f _ _ _ _ _ g typed global heads). }
+ induction f; intros Γ na0 sa0 sb0 A0 B0 g ys spine typed nonempty global accepted.
+ all: try solve [refine (atom _ _ _ _ _ _ _ _ _ _ _ _ typed nonempty global accepted);
+   [reflexivity|exact I]].
+ - cbn [trans] in accepted. rw AstUtils.mkApps_app in accepted.
+   refine (IHf3 _ _ _ _ _ _ g ys _ (annotated_app_head typed) _ global accepted).
+   cbn [app]. discriminate.
+ - destruct (PCUICComputationalNormalSound.ComputationalSoundness.inversion_tUpA_parts typed)
+     as (? & ? & ? & ? & ? & ? & ? & ? & -> & hf & _).
+   exact (IHf2 _ _ _ _ _ _ g ys spine hf nonempty global accepted).
+Qed.
+
 Lemma template_partial_application_global reverse Γ f args T g ys
  (not_app : isApp f = false) (nonempty : args <> [])
  (typed : typing Σ Γ (mkApps f args) T) (global : template_global_head g = true)
  (accepted : (if reverse then template_partial_structure (Ast.mkApps g ys) (trans (mkApps f args))
    else template_partial_structure (trans (mkApps f args)) (Ast.mkApps g ys)) = true) : False.
 Proof.
- pose proof (no_prefix := template_application_spine_no_prefix wfΣ hInj hNorm nonempty typed).
- rw (template_trans_application_spine f args not_app no_prefix nonempty) in accepted.
- assert (raw_not_app : Ast.isApp g = false).
- { destruct g; try discriminate global; reflexivity. }
- destruct ys as [|y ys].
- { destruct reverse; destruct g; try discriminate global; discriminate accepted. }
- rw (template_nonempty_mkApps g (y :: ys) raw_not_app ltac:(discriminate)) in accepted.
- assert (heads : (if reverse then template_partial_shortcut g (trans f)
-   else template_partial_shortcut (trans f) g) = true).
- { destruct reverse; exact (template_partial_structure_application _ _ _ _ accepted).1. }
+ rw trans_mkApps in accepted.
  destruct args as [|a args]; [contradiction|].
  change (typing Σ Γ (mkApps (mkApp a f) args) T) in typed.
  destruct (template_mkApps_components_typed typed) as [[F head] tail].
- exact (template_partial_product_global reverse Γ f _ _ _ _ _ g
-   (annotated_app_head head) global heads).
+ refine (template_partial_function_global reverse f _ _ _ _ _ _ g ys _
+   (annotated_app_head head) _ global accepted).
+ cbn [map]. discriminate.
 Qed.
 
 Lemma template_partial_source_application_global reverse Γ t T g ys
@@ -956,6 +990,54 @@ Proof.
    |exact (Universes.eq_sort_refl _)|idtac].
 Qed.
 
+(** An arity lift is erased like a lift: a join carries over to a lifted
+    function by the congruence of arity lifts, at the stored arity. *)
+Lemma join_upA_congruence {Γ T s' f f' A}
+ (typed : typing Σ Γ (tUpA T s' f) A)
+ (conv : forall X, typing Σ Γ f X -> cumulSpec0 typing Σ Γ Conv f f' X) :
+ cumulSpec0 typing Σ Γ Conv (tUpA T s' f) (tUpA T s' f') A.
+Proof.
+ destruct (PCUICComputationalNormalSound.ComputationalSoundness.inversion_tUpA_parts typed)
+   as (na & sA & sB & D & B & s & sT & sU & -> & hf & hT & hc & ws' & l & hU).
+ pose proof (cf' := conv _ hf).
+ pose proof (hf' := (PCUICAnnotatedCumulTyping.cumul_typing wfΣ _ _ _ _ _ cf').2).
+ eapply PCUICNormalSound.conversion_retype; [exact wfΣ| |exact typed].
+ eapply (cumul_UpA typing Σ Γ Conv _ _ s' s' f f' sT).
+ - exact (type_UpA _ _ _ _ _ _ _ _ _ _ _ _ hf hT hc ws' l hU).
+ - exact (type_UpA _ _ _ _ _ _ _ _ _ _ _ _ hf' hT hc ws' l hU).
+ - exact (cumul_Refl typing Σ Γ Conv _ _ hT).
+ - exact (Universes.compare_sort_refl _ _ _).
+ - exact cf'.
+Qed.
+
+Lemma join_upA_right {Γ Γ' t u T s'} :
+ template_erased_join Σ Γ Γ' t u -> template_erased_join Σ Γ Γ' t (tUpA T s' u).
+Proof.
+ intros join A B left right.
+ destruct (PCUICComputationalNormalSound.ComputationalSoundness.inversion_tUpA_parts right)
+   as (? & ? & ? & ? & ? & ? & ? & ? & -> & inner & _).
+ destruct (join _ _ left inner) as [[t' [u' [ct [cu e]]]]].
+ apply sq.
+ match type of right with typing _ _ (tUpA ?P _ _) _ => exists t', (tUpA P s' u') end.
+ split; [exact ct|split; [|exact e]].
+ apply (join_upA_congruence right). intros X h.
+ exact (PCUICNormalSound.conversion_retype wfΣ cu h).
+Qed.
+
+Lemma join_upA_left {Γ Γ' t u T s'} :
+ template_erased_join Σ Γ Γ' t u -> template_erased_join Σ Γ Γ' (tUpA T s' t) u.
+Proof.
+ intros join A B left right.
+ destruct (PCUICComputationalNormalSound.ComputationalSoundness.inversion_tUpA_parts left)
+   as (? & ? & ? & ? & ? & ? & ? & ? & -> & inner & _).
+ destruct (join _ _ inner right) as [[t' [u' [ct [cu e]]]]].
+ apply sq.
+ match type of left with typing _ _ (tUpA ?P _ _) _ => exists (tUpA P s' t'), u' end.
+ split; [|split; [exact cu|exact e]].
+ apply (join_upA_congruence left). intros X h.
+ exact (PCUICNormalSound.conversion_retype wfΣ ct h).
+Qed.
+
 Lemma trans_strip_up u : trans (strip_up u) = trans u.
 Proof. induction u; try reflexivity. exact IHu. Qed.
 
@@ -965,6 +1047,30 @@ Proof. induction u; try discriminate. exact IHu. Qed.
 Lemma join_strip_up_right {Γ Γ' t} u :
  template_erased_join Σ Γ Γ' t (strip_up u) -> template_erased_join Σ Γ Γ' t u.
 Proof. induction u; try exact id. intro j. exact (join_up_right (IHu j)). Qed.
+
+(** Both kinds of lift are erased by [trans]; a shortcut reads the right
+    side through all of them. *)
+Fixpoint strip_lifts (t : term) : term :=
+  match t with
+  | tUp _ _ A => strip_lifts A
+  | tUpA _ _ f => strip_lifts f
+  | _ => t
+  end.
+
+Lemma trans_strip_lifts u : trans (strip_lifts u) = trans u.
+Proof. induction u; try reflexivity; assumption. Qed.
+
+Lemma strip_lifts_unlifted u :
+ match strip_lifts u with tUp _ _ _ | tUpA _ _ _ => False | _ => True end.
+Proof. induction u; try exact I; assumption. Qed.
+
+Lemma join_strip_lifts_right {Γ Γ' t} u :
+ template_erased_join Σ Γ Γ' t (strip_lifts u) -> template_erased_join Σ Γ Γ' t u.
+Proof.
+ induction u; try exact id; intro j.
+ - exact (join_up_right (IHu j)).
+ - exact (join_upA_right (IHu2 j)).
+Qed.
 
 Lemma template_partial_list_sound xs ys Γ Γ'
  (ih : All (fun t => forall u Γ Γ', template_partial_shortcut (trans t) (trans u) = true ->
@@ -990,9 +1096,13 @@ Proof.
    | IH : forall u Γ Γ', _ -> template_erased_join _ _ _ ?x u
      |- template_erased_join _ _ _ (tUp _ _ ?x) _ =>
        apply join_up_left; exact (IH _ _ _ accepted) end).
- all: apply join_strip_up_right; rw -(trans_strip_up other) in accepted;
- pose proof (unlifted_other := strip_up_unlifted other);
- revert accepted unlifted_other; generalize (strip_up other); clear other;
+ all: try (match goal with
+   | IH : forall u Γ Γ', _ -> template_erased_join _ _ _ ?x u
+     |- template_erased_join _ _ _ (tUpA _ _ ?x) _ =>
+       apply join_upA_left; exact (IH _ _ _ accepted) end).
+ all: apply join_strip_lifts_right; rw -(trans_strip_lifts other) in accepted;
+ pose proof (unlifted_other := strip_lifts_unlifted other);
+ revert accepted unlifted_other; generalize (strip_lifts other); clear other;
  intros other accepted unlifted_other.
  all: lazymatch type of accepted with template_partial_shortcut ?x ?y = true =>
  destruct (template_partial_probe x y) eqn:probe end.
@@ -1003,7 +1113,7 @@ Proof.
  pose proof (supportedL := template_source_supported left);
  pose proof (supportedR := template_source_supported right);
  destruct other; try contradiction.
- all: try solve [exfalso; exact (unlifted_other _ _ _ eq_refl)].
+ all: try solve [exfalso; exact unlifted_other].
  all: try (match goal with |- ∥ ∑ _ _, convSpec0 _ _ _  (tPrim ?q) _ _ × _ ∥ => destruct q as [? []] end).
  all: try (match goal with |- ∥ ∑ _ _, _ × convSpec0 _ _ _  (tPrim ?q) _ _ × _ ∥ => destruct q as [? []] end).
  all: cbn [trans trans_prim] in tags;

@@ -1192,7 +1192,7 @@ End TemplateConversionTwoContextsTotal.
 From MetaRocq.PCUIC Require PCUICAnnotatedTypingBoundary PCUICAnnotatedTypingUnique PCUICWfUniverses PCUICAlphaAdmissible PCUICAnnotatedSpine PCUICContextSubst PCUICClosedTyp PCUICLiftSubst PCUICSubstitution PCUICCtxInst PCUICTelescopeWf.
 From MetaRocq.PCUIC.Conversion Require PCUICComputationalNormalSound.
 From MetaRocq.Template Require AstUtils.
-From MetaRocq.SafeChecker Require TemplateConversionFoundations TemplateConversionSimulations PCUICRaiseInterpolation.
+From MetaRocq.SafeChecker Require TemplateConversionFoundations TemplateConversionSimulations PCUICRaiseInterpolation PCUICRaiseLift.
 From Stdlib Require ssrbool.
 Module TemplateConversionTwoContextsReaderTotal.
 Arguments existT {A P}.
@@ -1609,7 +1609,7 @@ Proof.
  intros t ih Γ T typed. pose proof (supported := template_source_supported typed).
  destruct t as [i|ident|i es|s|s s' A|na sa sb A B|na sa sb A B b|
    na sa a A b B|na sa sb A B f a|kn inst|ind inst args|
-   ind k inst args|ci p c brs|p inst pars s c|ds k|ds k|prim]; try contradiction.
+   ind k inst args|ci p c brs|p inst pars s c|ds k|ds k|prim|P0 sl f]; try contradiction.
  - exact (template_backend_reader_immediate _ _ _ typed I eq_refl (template_rel_immediate_complete wfΣ declarations typed)).
  - exact (template_backend_reader_immediate _ _ _ typed I eq_refl (template_sort_immediate_complete wfΣ declarations typed)).
  - destruct (PCUICConversionBoundary.inversion_tUp typed) as [lifted [wide below]].
@@ -1780,6 +1780,21 @@ Proof.
  - exact (template_backend_reader_immediate _ _ _ typed I eq_refl (template_fix_immediate_complete wfΣ declarations typed)).
  - exact (template_backend_reader_immediate _ _ _ typed I eq_refl (template_cofix_immediate_complete wfΣ declarations typed)).
  - exact (template_backend_reader_leaf _ _ _ typed I).
+ - destruct (PCUICComputationalNormalSound.ComputationalSoundness.inversion_tUpA_parts typed)
+     as (na & sA & sB & A & B & s & sT & sU & -> & hf & hT & hc & wide & below & hU).
+   destruct (ih f ltac:(unfold ltof; cbn; lia) Γ _ hf) as [f' [X [[[[same inferred] raised] read] _]]].
+   pose proof (lift := PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _
+     (type_UpA Σ Γ na sA sB A B s sl sT sU f hf hT hc wide below hU) typed).
+   destruct (annotated_typing_boundary (wfΣ := wfΣ) inferred) as [sX hX].
+   exists f', X. split; [split; [split; [split; [exact same|exact inferred]|]|exact read]|].
+   2:{ intros P sP hP r _.
+       destruct (PCUICRaiseLift.raise_lift wfΣ hNorm hInj hComparison inferred hP r)
+         as [t'' [h [->|[Q [b ->]]]]].
+       - exists f'. split; [exact same|exact h].
+       - exists (up_at Q b f'). split; [|exact h].
+         rewrite TemplateConversionSimulations.TemplateConversionReduction.trans_up_at. exact same. }
+   exact (raise_chain_right Σ
+     (PCUICRaiseLift.raise_arity_up wfΣ hNorm hInj _ _ _ _ _ _ _ hX hT hc wide below raised) lift).
 Qed.
 
 Theorem template_backend_reader_total t Γ T (typed : typing Σ Γ t T) : template_backend_reader_complete Γ t T.

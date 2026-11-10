@@ -150,6 +150,20 @@ Definition template_local_request (q : template_request) : bool :=
  | _ => true
  end.
 
+(** An execution of a step tree whose recursive calls all satisfy a
+    predicate. It is the premise of the induction principle on calls: a
+    call of a local request is justified by an execution of its step, so a
+    property of calls is proved from the property of the calls below. *)
+Inductive template_exec_with (call : forall q, template_response q -> Prop)
+  (P : forall q, template_response q -> Prop) {X : Type} :
+  orec template_request template_response X -> X -> Prop :=
+| template_exec_with_ret x : template_exec_with call P (o_ret x) x
+| template_exec_with_grd (G : hProp) (k : G -> orec template_request template_response X) h y :
+    template_exec_with call P (k h) y -> template_exec_with call P (o_grd G k) y
+| template_exec_with_rec q (k : template_response q -> orec template_request template_response X) x y :
+    call q x -> P q x -> template_exec_with call P (k x) y ->
+    template_exec_with call P (o_rec q k) y.
+
 Class template_local_model (declarations : Ast.Env.global_declarations)
  (universes : template_universe_comparison) := {
  template_local_call : forall q, template_response q -> Prop;
@@ -173,6 +187,16 @@ Class template_local_model (declarations : Ast.Env.global_declarations)
    exists x, template_local_exec tree x /\ template_local_exec (k x) y;
  template_local_step : forall q result, template_local_request q = true ->
    (template_local_call q result <-> template_local_exec (TemplatePartial.step declarations universes q) result);
+ template_local_grd : forall X (G : hProp) (k : G -> orec template_request template_response X) h y,
+   template_local_exec (k h) y -> template_local_exec (o_grd G k) y;
+ template_local_grd_inv : forall X (G : hProp) (k : G -> orec template_request template_response X) y,
+   template_local_exec (o_grd G k) y -> exists h, template_local_exec (k h) y;
+ template_local_call_ind : forall (P : forall q, template_response q -> Prop),
+   (forall q result, template_local_request q = true -> template_local_call q result ->
+     template_exec_with template_local_call P (TemplatePartial.step declarations universes q) result ->
+     P q result) ->
+   (forall q result, template_local_request q = false -> template_local_call q result -> P q result) ->
+   forall q result, template_local_call q result -> P q result;
  template_local_run : forall q, partial (template_response q);
  template_local_run_graph : forall q (h : defined (template_local_run q)),
    template_local_call q (value (template_local_run q) h);
@@ -190,6 +214,9 @@ Arguments template_local_rec_inv {declarations universes template_local_model X}
 Arguments template_local_bind {declarations universes template_local_model X Y} tree k x y _ _.
 Arguments template_local_bind_inv {declarations universes template_local_model X Y} tree k y _.
 Arguments template_local_step {declarations universes template_local_model} q result _.
+Arguments template_local_grd {declarations universes template_local_model X} G k h y _.
+Arguments template_local_grd_inv {declarations universes template_local_model X} G k y _.
+Arguments template_local_call_ind {declarations universes template_local_model} P _ _ q result _.
 Arguments template_local_run {declarations universes template_local_model} q.
 Arguments template_local_run_graph {declarations universes template_local_model} q h.
 Arguments template_local_graph_value {declarations universes template_local_model} q result _.

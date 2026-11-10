@@ -17,6 +17,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICNormalSound
   PCUICChainCollapse PCUICArityRaise PCUICFixArgumentRelevance PCUICNormalCertificate
   PCUICNormalComparisonInduction.
+From MetaRocq.PCUIC.Conversion Require PCUICErasureNormalDeterminism.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts TemplateConversionFoundations TemplateConversionCumul.
 From MetaRocq.Utils Require Import PartialFixpoint.
@@ -37,11 +38,21 @@ Proof.
 Qed.
 
 (** Only a lift or a sort translates to a sort, only a lift or a product to
-    a product. *)
+    a product.  An arity lift is erased too, but it is never a type, so the
+    two readers below exclude it under the lifts ([arity_unlifted]). *)
+Definition arity_unlifted (t : term) : Prop :=
+  match strip_up t with tUpA _ _ _ => False | _ => True end.
+
+Lemma not_up_arity_unlifted t :
+  PCUICErasureNormalDeterminism.not_up t -> arity_unlifted t.
+Proof. destruct t; cbn; auto. Qed.
+
 Lemma trans_strip_up_sort t b :
-  trans t = T.tSort b -> strip_up t = tSort b.
+  arity_unlifted t -> trans t = T.tSort b -> strip_up t = tSort b.
 Proof.
-  induction t; cbn [trans strip_up]; intros e; try discriminate; auto.
+  unfold arity_unlifted.
+  induction t; cbn [trans strip_up]; intros plain e; try discriminate; auto.
+  all: try contradiction.
   all: try (injection e as <-; reflexivity).
   all: match type of e with T.mkApps _ _ = _ =>
     destruct (template_mkApps_head e Logic.I) as [? ?]; discriminate | _ => idtac end.
@@ -50,10 +61,12 @@ Proof.
 Qed.
 
 Lemma trans_strip_up_prod t na D B :
-  trans t = T.tProd na D B ->
+  arity_unlifted t -> trans t = T.tProd na D B ->
   ∑ sD sB D0 B0, (strip_up t = tProd na sD sB D0 B0) × (trans D0 = D) × (trans B0 = B).
 Proof.
-  induction t; cbn [trans strip_up]; intros e; try discriminate; auto.
+  unfold arity_unlifted.
+  induction t; cbn [trans strip_up]; intros plain e; try discriminate; auto.
+  all: try contradiction.
   all: try (injection e as <- <- <-; eexists _, _, _, _; now split; [split|]).
   all: match type of e with T.mkApps _ _ = _ =>
     destruct (template_mkApps_head e Logic.I) as [? ?]; discriminate | _ => idtac end.
@@ -123,19 +136,24 @@ Proof. intros [_ e]. apply e. Qed.
 Lemma cumul_head_view {Γ B sB h HB} :
   typing Σ Γ B (tSort sB) ->
   value (run (split_local (request_whnf (trans_local Γ) (trans B)))) h = Some HB ->
-  ∥ ∑ H s, (trans H = HB) × typing Σ Γ H (tSort s) × Chain Σ Γ B H × (strip_up H = H) ∥.
+  ∥ ∑ H s, (trans H = HB) × typing Σ Γ H (tSort s) × Chain Σ Γ B H × (strip_up H = H)
+    × arity_unlifted H ∥.
 Proof.
   intros typed computed.
   destruct (head _ _ _ typed) as [H [ev [[hH st]]]].
   rewrite (value_of _ h _ ev) in computed. injection computed as <-.
   destruct (strip_up_chain typed) as [s1 [_ _]]. clear s1.
   destruct (strip_up_chain hH) as [s' [hS ch]].
+  assert (idem : strip_up (strip_up H) = strip_up H) by (clear; induction H; cbn; auto).
   constructor. exists (strip_up H), s'.
-  split; [|split; [|split]].
+  split; [|split; [|split; [|split]]].
   - apply trans_strip_up.
   - exact hS.
   - exact (chain_cons (sB; st) ch).
-  - clear. induction H; cbn; auto.
+  - exact idem.
+  - unfold arity_unlifted. rewrite idem.
+    destruct (strip_up H) eqn:shape; try exact Logic.I.
+    exact (PCUICErasureNormalDeterminism.upA_not_type wfΣ norm inj hS).
 Qed.
 
 Lemma chain_sorted_target {Γ B A} (ch : Chain Σ Γ B A) s :
@@ -178,10 +196,10 @@ Proof.
       [|destruct (template_sort_leq _ b a) as [[]|] eqn:leq; cbn [orec_ind_step]|];
       intros Γ B A sB sA plan e hB hA hr; try discriminate.
     all: injection e as -> -> ->; injection hr as <-.
-    all: destruct (cumul_head_view hB EB) as [(HB & s & tB & hHB & chB & sHB)].
-    all: destruct (cumul_head_view hA EA) as [(HA & r & tA & hHA & chA & sHA)].
-    all: pose proof (trans_strip_up_sort _ _ tB) as eB; rewrite sHB in eB; subst HB.
-    all: pose proof (trans_strip_up_sort _ _ tA) as eA; rewrite sHA in eA; subst HA.
+    all: destruct (cumul_head_view hB EB) as [(HB & s & tB & hHB & chB & sHB & pB)].
+    all: destruct (cumul_head_view hA EA) as [(HA & r & tA & hHA & chA & sHA & pA)].
+    all: pose proof (trans_strip_up_sort _ _ pB tB) as eB; rewrite sHB in eB; subst HB.
+    all: pose proof (trans_strip_up_sort _ _ pA tA) as eA; rewrite sHA in eA; subst HA.
     all: pose proof (typing_sort_wf wfΣ hHA) as wa.
     + apply cumul_conv_leaf. constructor.
       exact (chain_trans chB (chain_trans
@@ -200,11 +218,11 @@ Proof.
     destruct v as [[plan'|]|]; cbn [orec_ind_step];
       intros Γ B A sB sA plan e hB hA hr; try discriminate.
     injection e as -> -> ->; injection hr as <-.
-    destruct (cumul_head_view hB EB) as [(HB & s & tB & hHB & chB & sHB)].
-    destruct (cumul_head_view hA EA) as [(HA & r & tA & hHA & chA & sHA)].
-    destruct (trans_strip_up_prod _ _ _ _ tB) as (sD & sX & D0 & X0 & eB & <- & <-).
+    destruct (cumul_head_view hB EB) as [(HB & s & tB & hHB & chB & sHB & pB)].
+    destruct (cumul_head_view hA EA) as [(HA & r & tA & hHA & chA & sHA & pA)].
+    destruct (trans_strip_up_prod _ _ _ _ pB tB) as (sD & sX & D0 & X0 & eB & <- & <-).
     rewrite sHB in eB; subst HB.
-    destruct (trans_strip_up_prod _ _ _ _ tA) as (sD' & sA' & D0' & A0' & eA & <- & <-).
+    destruct (trans_strip_up_prod _ _ _ _ pA tA) as (sD' & sA' & D0' & A0' & eA & <- & <-).
     rewrite sHA in eA; subst HA.
     destruct (inversion_tProd hHB) as [hD0 hX0].
     destruct (inversion_tProd hHA) as [hD0' hA0'].

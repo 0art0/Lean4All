@@ -691,6 +691,32 @@ Proof.
   cbn. lia.
 Qed.
 
+(** *** The function under an arity lift *)
+
+(** The only step of an arity lift is a step of the lifted function, and the
+    lift is a weak head normal form exactly when that function is one. *)
+Lemma template_lift_frame_steps Γ T s' :
+  template_frame_steps Γ (fun f => tUpA T s' f) (fun _ => True).
+Proof.
+  intros x y _ step. depelim step.
+  all: try solve [exfalso; spine_absurd].
+  left. match goal with inner : C.certified_derivation Σ (C.nj_step _ _ ?x') |- _ =>
+    exists x', inner end.
+  split; [split; [reflexivity|exact I]|].
+  match goal with |- (csize ?inner <= _)%nat => change (csize inner <= S (csize inner))%nat end. lia.
+Qed.
+
+Lemma template_lift_frame_stops Γ T s' :
+  template_frame_stops Γ (fun f => tUpA T s' f) (fun _ => True).
+Proof.
+  intros x _ stop. depelim stop.
+  all: try solve [exfalso; spine_absurd].
+  all: try solve [match goal with ne : C.certified_derivation _ (C.nj_whne _ _) |- _ =>
+    exfalso; depelim ne; spine_absurd end].
+  match goal with inner : C.certified_derivation Σ (C.nj_whnf _ x) |- _ => exists inner;
+    match goal with |- (csize inner <= _)%nat => change (csize inner <= S (csize inner))%nat end end. lia.
+Qed.
+
 Lemma spine_snoc_inv h args na sA sB A B x a (napp : isApp h = false)
   (same : mkApps h args = tApp na sA sB A B x a) :
   ∑ args', (args = args' ++ [mk_app_annot na sA sB A B a]) × (x = mkApps h args').
@@ -1501,6 +1527,29 @@ Proof.
     pose proof (template_wrap_size w (mkApps h (args ++ [b]))).
     pose proof (template_spine_syntax h args b).
     pose proof (size_mkApps h args). lia.
+Qed.
+
+(** The function under an arity lift, at the head of a lifted spine. *)
+Corollary template_wrap_lift_smaller (wfΣ : wf Σ) Γ w T s' f args
+  (ready : template_wrap_ready w (mkApps (tUpA T s' f) args))
+  (parent : template_head_task (Σ := Σ) Γ (template_wrap w (mkApps (tUpA T s' f) args))) :
+  ∑ inner : template_head_task (Σ := Σ) Γ f,
+    template_task_lt (Σ := Σ) (task_head Γ f inner) (task_head Γ _ parent).
+Proof.
+  destruct args as [|b args].
+  - apply (template_forced_subterm_smaller Γ (fun x => template_wrap w (tUpA T s' x)) (fun _ => True) f
+      (template_wrap_frame_steps Γ w _ _ (template_lift_frame_steps Γ T s')
+        (fun x _ => conj (template_wrap_ready_other w _ (tUpA T s' x) I ready) I))
+      (template_wrap_frame_stops Γ w _ _ (template_lift_frame_stops Γ T s') (fun _ _ => I)) I).
+    pose proof (template_wrap_size w (tUpA T s' f)). cbn [size] in *. lia.
+  - destruct (template_wrap_spine_head_smaller wfΣ Γ w (tUpA T s' f) (b :: args) ltac:(discriminate)
+      ready parent) as [mid lower].
+    assert (syntax : size f < size (tUpA T s' f)) by (cbn [size]; lia).
+    destruct (template_forced_subterm_smaller Γ (fun x => tUpA T s' x) (fun _ => True) f
+      (template_lift_frame_steps Γ T s') (template_lift_frame_stops Γ T s') I syntax mid)
+      as [inner lower'].
+    exists inner. unfold template_task_lt in *.
+    cbn [template_task_certificate template_task_syntax] in *. lia.
 Qed.
 End Wrapped.
 

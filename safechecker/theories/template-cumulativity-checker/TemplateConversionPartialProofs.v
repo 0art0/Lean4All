@@ -399,6 +399,491 @@ Proof.
  rw decompose_app_mkApps //= same field.
  apply template_generic_head. exact child.
 Qed.
+
+(** * Lifts inside spines: an answer of the head is stable under a longer spine.
+    The proof is by induction on calls, through the induction principle of the
+    model contract. *)
+
+(** ** Head reduction commutes with a trailing spine
+
+    A call that exposes a head keeps its answer when both sides receive
+    further arguments. The proof is by induction on calls, through the
+    induction principle of the local model. *)
+Local Abbreviation exec_with P := (template_exec_with template_local_call P).
+
+Lemma template_exec_with_inv P X (tree : orec template_request template_response X) y :
+ exec_with P tree y ->
+ match tree with
+ | o_ret x => x = y
+ | o_grd G k => exists h, exec_with P (k h) y
+ | o_rec q k => exists x, template_local_call q x /\ P q x /\ exec_with P (k x) y
+ end.
+Proof. intro execution. destruct execution; eauto. Qed.
+
+Lemma template_exec_with_exec P X (tree : orec template_request template_response X) y :
+ exec_with P tree y -> exec tree y.
+Proof.
+ intro execution. induction execution.
+ - apply template_local_ret.
+ - eapply template_local_grd. exact IHexecution.
+ - eapply template_local_rec; eassumption.
+Qed.
+
+Lemma template_exec_with_bind_inv P X Y (tree : orec template_request template_response X)
+ (k : X -> orec template_request template_response Y) y :
+ exec_with P (orec_bind tree k) y ->
+ exists x, exec_with P tree x /\ exec_with P (k x) y.
+Proof.
+ induction tree as [x | G next ih | q next ih]; cbn; intro execution.
+ - exists x. split; [constructor|exact execution].
+ - destruct (template_exec_with_inv P _ _ _ execution) as [h rest].
+   destruct (ih h rest) as [x [first last]]. exists x. split; [|exact last].
+   econstructor. exact first.
+ - destruct (template_exec_with_inv P _ _ _ execution) as [v [called [holds rest]]].
+   destruct (ih v rest) as [x [first last]]. exists x. split; [|exact last].
+   econstructor; eassumption.
+Qed.
+
+Lemma template_exec_with_action_inv P X Y (tree : TemplatePartial.action X)
+ (k : X -> TemplatePartial.action Y) y :
+ exec_with P (TemplatePartial.action_bind tree k) y ->
+ (exec_with P tree None /\ y = None) \/
+ exists x, exec_with P tree (Some x) /\ exec_with P (k x) y.
+Proof.
+ intro execution.
+ destruct (template_exec_with_bind_inv P _ _ tree _ y execution) as [[x|] [first last]].
+ - right. exists x. exact (conj first last).
+ - left. split; [exact first|]. symmetry. exact (template_exec_with_inv P _ _ _ last).
+Qed.
+
+Lemma template_exec_with_head_inv P Γ t y :
+ exec_with P (TemplatePartial.call_whnf Γ t) y ->
+ template_local_call (request_whnf Γ t) y /\ P (request_whnf Γ t) y.
+Proof.
+ intro execution.
+ destruct (template_exec_with_inv P _ _ _ execution) as [v [called [holds rest]]].
+ pose proof (same := template_exec_with_inv P _ _ _ rest). cbn in same. subst y.
+ exact (conj called holds).
+Qed.
+
+Definition template_whnf_property (P : Ast.Env.context -> term -> term -> Prop) :
+ forall q, template_response q -> Prop :=
+ fun q => match q return template_response q -> Prop with
+ | request_whnf Γ t => fun result => match result with Some u => P Γ t u | None => True end
+ | _ => fun _ => True
+ end.
+
+(** A head value is a spine over a head that is not an application, and
+    both the head and the value answer themselves. *)
+Definition template_head_value Γ R :=
+ exists H P, R = mkApps H P /\ isApp H = false /\
+  template_local_call (request_whnf Γ H) (Some H) /\
+  template_local_call (request_whnf Γ R) (Some R).
+
+Definition template_spine_stable Γ X R :=
+ forall l r, l <> [] ->
+  template_local_call (request_whnf Γ (mkApps R l)) r ->
+  template_local_call (request_whnf Γ (mkApps X l)) r.
+
+Definition template_whnf_invariant Γ X R :=
+ template_head_value Γ R /\ template_spine_stable Γ X R.
+
+Lemma template_mkApps_atom H L : isApp H = false -> L <> [] -> mkApps H L = tApp H L.
+Proof. intros atom nonempty. destruct L; [contradiction|]. destruct H; try reflexivity. discriminate atom. Qed.
+
+Lemma template_decompose_atom H : isApp H = false -> decompose_app H = (H, []).
+Proof. destruct H; try reflexivity. discriminate. Qed.
+
+Lemma template_decompose_spine H L : isApp H = false -> decompose_app (mkApps H L) = (H, L).
+Proof. intro atom. apply decompose_app_mkApps. now rw atom. Qed.
+
+Lemma template_generic_value_application Γ H L r :
+ isApp H = false -> template_local_call (request_whnf Γ H) (Some H) -> L <> [] ->
+ (template_local_call (request_whnf Γ (mkApps H L)) r <->
+  exec (TemplatePartial.p_application_step Σ universes Γ H L) r).
+Proof.
+ intros atom self nonempty. rw (template_mkApps_atom H L atom nonempty). split.
+ - intro ready. template_local_unfold ready.
+   change (exec (TemplatePartial.whnf_step Σ universes Γ (tApp H L)) r) in ready.
+   cbn [TemplatePartial.whnf_step] in ready.
+   destruct (template_generic_bind_inv _ _ _ ready) as [[failed _]|[x [first rest]]].
+   + apply template_generic_head_inv in failed.
+     discriminate (template_local_functional _ _ _ self failed).
+   + apply template_generic_head_inv in first.
+     pose proof (same := template_local_functional _ _ _ self first).
+     injection same as <-. rw (template_decompose_atom H atom) in rest. exact rest.
+ - intro continued.
+   exact (template_generic_whnf_application Γ H L H [] H r self (template_decompose_atom H atom) continued).
+Qed.
+
+Lemma template_head_value_atom Γ X :
+ isApp X = false -> template_local_call (request_whnf Γ X) (Some X) -> template_head_value Γ X.
+Proof. intros atom self. exists X, []. repeat split; assumption. Qed.
+
+Lemma template_spine_stable_atom Γ X R :
+ isApp X = false -> template_local_call (request_whnf Γ X) (Some R) ->
+ template_head_value Γ R -> template_spine_stable Γ X R.
+Proof.
+ intros atom called [H [P [-> [head [self _]]]]] l r nonempty ready.
+ rw mkApps_app in ready.
+ assert (longer : P ++ l <> []) by (destruct P; [exact nonempty|discriminate]).
+ apply (template_generic_value_application Γ H (P ++ l) r head self longer) in ready.
+ rw (template_mkApps_atom X l atom nonempty).
+ exact (template_generic_whnf_application Γ X l H P _ r called (template_decompose_spine H P head) ready).
+Qed.
+
+Lemma template_application_unchanged Γ H L :
+ isApp H = false -> template_local_call (request_whnf Γ H) (Some H) ->
+ exec (TemplatePartial.p_application_step Σ universes Γ H L) (Some (mkApps H L)) ->
+ template_head_value Γ (mkApps H L) /\
+ forall l r, l <> [] -> template_local_call (request_whnf Γ (mkApps (mkApps H L) l)) r ->
+  exec (TemplatePartial.p_application_step Σ universes Γ H (L ++ l)) r.
+Proof.
+ intros atom self same. split.
+ - exists H, L. repeat split; try assumption.
+   destruct L as [|a L]; [exact self|].
+   apply (template_generic_value_application Γ H (a :: L) _ atom self); [discriminate|exact same].
+ - intros l r nonempty ready. rw mkApps_app in ready.
+   apply (template_generic_value_application Γ H (L ++ l) r atom self); [|exact ready].
+   destruct L; [exact nonempty|discriminate].
+Qed.
+
+Lemma template_replace_append {X} n (L l : list X) a' :
+ n < List.length L ->
+ firstn n (L ++ l) ++ a' :: skipn (S n) (L ++ l) = (firstn n L ++ a' :: skipn (S n) L) ++ l.
+Proof.
+ intro bound. rw firstn_app skipn_app.
+ replace (n - List.length L) with 0 by Lia.lia.
+ replace (S n - List.length L) with 0 by Lia.lia.
+ cbn [firstn skipn]. rw app_nil_r -app_assoc. reflexivity.
+Qed.
+
+Lemma template_replace_nth {X} n (L : list X) a' :
+ n < List.length L -> nth_error (firstn n L ++ a' :: skipn (S n) L) n = Some a'.
+Proof.
+ intro bound. rw nth_error_app2; rw firstn_length_le; try Lia.lia.
+ now rw Nat.sub_diag.
+Qed.
+
+Lemma template_replace_length {X} n (L : list X) a' :
+ n < List.length L -> List.length (firstn n L ++ a' :: skipn (S n) L) = List.length L.
+Proof.
+ intro bound. rw length_app firstn_length_le; [Lia.lia|]. cbn [List.length].
+ rw length_skipn. Lia.lia.
+Qed.
+
+Lemma template_replace_idem {X} n (L : list X) a' :
+ n < List.length L ->
+ let L' := firstn n L ++ a' :: skipn (S n) L in
+ firstn n L' ++ a' :: skipn (S n) L' = L'.
+Proof.
+ intro bound. cbn zeta.
+ rw firstn_app firstn_length_le; [Lia.lia|]. rw Nat.sub_diag. cbn [firstn].
+ rw app_nil_r firstn_firstn Nat.min_id.
+ rw skipn_app firstn_length_le; [Lia.lia|].
+ replace (S n - n) with 1 by Lia.lia. cbn [skipn].
+ rw (skipn_all2 (n := S n)); [rw firstn_length_le; Lia.lia|]. reflexivity.
+Qed.
+
+(** A step that stops after reducing one argument stops in the same way
+    on a longer spine. *)
+Lemma template_application_blocked Γ H L n arg arg'
+ (block : forall M a, nth_error M n = Some a ->
+   template_local_call (request_whnf Γ a) (Some arg') ->
+   exec (TemplatePartial.p_application_step Σ universes Γ H M)
+     (Some (mkApps H (firstn n M ++ arg' :: skipn (S n) M)))) :
+ isApp H = false -> template_local_call (request_whnf Γ H) (Some H) ->
+ nth_error L n = Some arg ->
+ template_local_call (request_whnf Γ arg) (Some arg') ->
+ template_local_call (request_whnf Γ arg') (Some arg') ->
+ template_head_value Γ (mkApps H (firstn n L ++ arg' :: skipn (S n) L)) /\
+ forall l r, l <> [] ->
+  template_local_call (request_whnf Γ (mkApps (mkApps H (firstn n L ++ arg' :: skipn (S n) L)) l)) r ->
+  exec (TemplatePartial.p_application_step Σ universes Γ H (L ++ l)) r.
+Proof.
+ intros atom self nth called value.
+ assert (bound : n < List.length L) by (apply nth_error_Some; rw nth; discriminate).
+ set (L' := firstn n L ++ arg' :: skipn (S n) L).
+ assert (nth' : nth_error L' n = Some arg') by exact (template_replace_nth n L arg' bound).
+ assert (nonempty : forall l, L' ++ l <> []).
+ { intros l empty. apply (f_equal (@List.length _)) in empty.
+   rw length_app (template_replace_length n L arg' bound) in empty. cbn in empty. Lia.lia. }
+ split.
+ - exists H, L'. repeat split; try assumption.
+   apply (template_generic_value_application Γ H L' _ atom self).
+   { rw -(app_nil_r L'). apply nonempty. }
+   pose proof (again := block L' arg' nth' value).
+   rw (template_replace_idem n L arg' bound) in again. exact again.
+ - intros l r _ ready. rw mkApps_app in ready.
+   assert (nthl : nth_error (L' ++ l) n = Some arg').
+   { rw nth_error_app1; [rw (template_replace_length n L arg' bound); exact bound|exact nth']. }
+   pose proof (again := block (L' ++ l) arg' nthl value).
+   rw (template_replace_append n L' l arg') in again.
+   { rw (template_replace_length n L arg' bound). exact bound. }
+   rw (template_replace_idem n L arg' bound) in again.
+   apply (template_generic_value_application Γ H (L' ++ l) _ atom self (nonempty l)) in again.
+   rw -(template_local_functional _ _ _ again ready).
+   assert (nthL : nth_error (L ++ l) n = Some arg) by (rw nth_error_app1; assumption).
+   pose proof (first := block (L ++ l) arg nthL called).
+   rw (template_replace_append n L l arg' bound) in first. exact first.
+Qed.
+
+Local Abbreviation whnf_inv := (template_whnf_property template_whnf_invariant).
+
+Lemma template_exec_with_ret_inv P X (x y : X) : exec_with P (o_ret x) y -> x = y.
+Proof. exact (template_exec_with_inv P X (o_ret x) y). Qed.
+
+Lemma template_exec_with_option_inv P X Y (o : option X) (k : X -> TemplatePartial.action Y) y :
+ exec_with P (TemplatePartial.action_bind (TemplatePartial.lift_option o) k) y ->
+ match o with Some x => exec_with P (k x) y | None => y = None end.
+Proof.
+ destruct o; intro e; [exact e|]. symmetry. exact (template_exec_with_ret_inv P _ _ _ e).
+Qed.
+
+Lemma template_generic_bind_option {X Y} (k : X -> TemplatePartial.action Y) x result :
+ exec (k x) result ->
+ exec (TemplatePartial.action_bind (TemplatePartial.lift_option (Some x)) k) result.
+Proof. intro e. exact e. Qed.
+
+Ltac template_stable_leaf e :=
+ apply template_exec_with_ret_inv in e;
+ first [discriminate e |
+  lazymatch goal with
+  | ex : template_local_exec (TemplatePartial.p_application_step _ _ _ ?H ?L) (Some ?R) |- _ =>
+    let same := fresh "same" in
+    assert (same : R = mkApps H L) by (injection e as e; symmetry; exact e);
+    subst R; apply (template_application_unchanged _ H L); assumption
+  end].
+
+Lemma template_quot_step_stable Γ f cb inst m L R
+ (step_eq : forall M, TemplatePartial.p_application_step Σ universes Γ f M =
+   TemplatePartial.p_quot_step Σ Γ f cb inst M m) :
+ 3 < m -> isApp f = false -> template_local_call (request_whnf Γ f) (Some f) ->
+ exec_with whnf_inv (TemplatePartial.p_quot_step Σ Γ f cb inst L m) (Some R) ->
+ template_head_value Γ R /\
+ forall l r, l <> [] -> template_local_call (request_whnf Γ (mkApps R l)) r ->
+  exec (TemplatePartial.p_application_step Σ universes Γ f (L ++ l)) r.
+Proof.
+ intros big atom self e.
+ pose proof (ex := template_exec_with_exec _ _ _ _ e). rw -step_eq in ex.
+ unfold TemplatePartial.p_quot_step in e.
+ destruct (nth_error L m) as [arg|] eqn:nth; [|template_stable_leaf e].
+ assert (bound : m < List.length L) by (apply nth_error_Some; rw nth; discriminate).
+ apply template_exec_with_option_inv in e.
+ destruct (TemplatePartial.template_quot_relevance cb inst m) as [[]|] eqn:rel;
+   [|template_stable_leaf e|discriminate e].
+ destruct (template_exec_with_action_inv _ _ _ _ _ _ e) as [[_ bad]|[arg' [first rest]]];
+   [discriminate bad|].
+ destruct (template_exec_with_head_inv _ _ _ _ first) as [called [[H' [P' [eq' [atom' [self' value]]]]] _]].
+ assert (block : forall M a, nth_error M m = Some a ->
+   template_local_call (request_whnf Γ a) (Some arg') ->
+   TemplatePartial.p_quot_mk_spine Σ arg' = None ->
+   exec (TemplatePartial.p_application_step Σ universes Γ f M)
+     (Some (mkApps f (firstn m M ++ arg' :: skipn (S m) M)))).
+ { intros M a nthM calla none. rw step_eq. unfold TemplatePartial.p_quot_step.
+   rw nthM rel. apply template_generic_bind_option.
+   eapply template_generic_bind; [apply template_generic_head; exact calla|].
+   rw none. template_local_constructor. }
+ destruct (TemplatePartial.p_quot_mk_spine Σ arg') as [m3|] eqn:spine.
+ - destruct (nth_error L 3) as [fn|] eqn:third.
+   + destruct (template_exec_with_head_inv _ _ _ _ rest) as [tail [value' stable]].
+     split; [exact value'|]. intros l r nonempty ready.
+     rw step_eq. unfold TemplatePartial.p_quot_step.
+     rw (nth_error_app1 L l bound) nth rel. apply template_generic_bind_option.
+     eapply template_generic_bind; [apply template_generic_head; exact called|].
+     rw spine. rw nth_error_app1; [Lia.lia|]. rw third.
+     apply template_generic_head.
+     rw skipn_app. replace (S m - List.length L) with 0 by Lia.lia. cbn [skipn].
+     rw app_comm_cons -mkApps_app. apply stable; assumption.
+   + exfalso. apply nth_error_None in third. Lia.lia.
+ - apply template_exec_with_ret_inv in rest. injection rest as <-.
+   apply (template_application_blocked Γ f L m arg arg'); try assumption.
+   intros M a nthM calla. exact (block M a nthM calla eq_refl).
+Qed.
+
+Lemma template_application_step_stable Γ H L R :
+ isApp H = false -> template_local_call (request_whnf Γ H) (Some H) ->
+ exec_with whnf_inv (TemplatePartial.p_application_step Σ universes Γ H L) (Some R) ->
+ template_head_value Γ R /\
+ forall l r, l <> [] -> template_local_call (request_whnf Γ (mkApps R l)) r ->
+  exec (TemplatePartial.p_application_step Σ universes Γ H (L ++ l)) r.
+Proof.
+ intros atom self e.
+ pose proof (ex := template_exec_with_exec _ _ _ _ e).
+ destruct H; try discriminate atom; try (template_stable_leaf e).
+ - (* lambda *)
+   destruct L as [|a rest]; [template_stable_leaf e|].
+   destruct (template_exec_with_head_inv _ _ _ _ e) as [tail [value stable]].
+   split; [exact value|]. intros l r nonempty ready.
+   lazymatch goal with |- context [tLambda _ _ ?body] =>
+     change (exec (TemplatePartial.call_whnf Γ (mkApps (subst0 [a] body) (rest ++ l))) r) end.
+   apply template_generic_head. rw -mkApps_app. apply stable; assumption.
+ - (* constant *)
+   lazymatch type of self with context [tConst ?c ?i] => rename c into k, i into ui end.
+   unfold TemplatePartial.p_application_step in e.
+   destruct (template_quot_registered universes k) eqn:reg; [|template_stable_leaf e].
+   destruct (template_lookup Σ k) as [[cb|?]|] eqn:look;
+     [|template_stable_leaf e|template_stable_leaf e].
+   destruct (Ast.Env.cst_quot cb) as [[]|] eqn:quot; try (template_stable_leaf e).
+   + apply (template_quot_step_stable Γ _ cb ui 5 L R); try assumption; [|Lia.lia].
+     intro M. unfold TemplatePartial.p_application_step. rw reg look quot. reflexivity.
+   + apply (template_quot_step_stable Γ _ cb ui 4 L R); try assumption; [|Lia.lia].
+     intro M. unfold TemplatePartial.p_application_step. rw reg look quot. reflexivity.
+ - (* fixpoint *)
+   lazymatch type of self with context [tFix ?m ?i] => rename m into mfix, i into idx end.
+   unfold TemplatePartial.p_application_step in e.
+   apply template_exec_with_option_inv in e.
+   destruct (template_unfold false mfix idx) as [[rarg body]|] eqn:unf; [|discriminate e].
+   cbn beta iota in e.
+   destruct (nth_error L rarg) as [arg|] eqn:nth; [|template_stable_leaf e].
+   assert (bound : rarg < List.length L) by (apply nth_error_Some; rw nth; discriminate).
+   apply template_exec_with_option_inv in e.
+   destruct (template_fix_relevance mfix idx) as [[]|] eqn:rel;
+     [|template_stable_leaf e|discriminate e].
+   destruct (template_exec_with_action_inv _ _ _ _ _ _ e) as [[_ bad]|[arg' [first rest]]];
+     [discriminate bad|].
+   destruct (template_exec_with_head_inv _ _ _ _ first) as [called [[H' [P' [eq' [atom' [self' value]]]]] _]].
+   destruct (decompose_app arg') as [head sp] eqn:dec. cbn beta iota in rest.
+   destruct head.
+   all: try (apply template_exec_with_ret_inv in rest; injection rest as <-;
+     apply (template_application_blocked Γ (tFix mfix idx) L rarg arg arg'); try assumption;
+     intros M a nthM calla; unfold TemplatePartial.p_application_step; rw unf;
+     apply template_generic_bind_option; cbn beta iota; rw nthM rel;
+     apply template_generic_bind_option;
+     (eapply template_generic_bind; [apply template_generic_head; exact calla|]);
+     cbn beta iota; rw dec; template_local_constructor).
+   destruct (template_exec_with_head_inv _ _ _ _ rest) as [tail [value' stable]].
+   split; [exact value'|]. intros l r nonempty ready.
+   unfold TemplatePartial.p_application_step. rw unf.
+   apply template_generic_bind_option. cbn beta iota.
+   rw (nth_error_app1 L l bound) nth rel. apply template_generic_bind_option.
+   eapply template_generic_bind; [apply template_generic_head; exact called|].
+   cbn beta iota. rw dec. apply template_generic_head.
+   rw (template_replace_append rarg L l arg' bound) -mkApps_app. apply stable; assumption.
+Qed.
+
+(** Reads a tree whose answers are either the term itself or the answer
+    of a head call in tail position. *)
+Ltac template_tail_value e called :=
+ repeat first
+ [ lazymatch type of e with
+   | template_exec_with _ _ (TemplatePartial.call_whnf _ _) (Some _) =>
+     let tail := fresh "tail" in let value := fresh "value" in
+     destruct (template_exec_with_head_inv _ _ _ _ e) as [tail [value _]]; exact value
+   | template_exec_with _ _ (TemplatePartial.action_bind (TemplatePartial.lift_option _) _) _ =>
+     apply template_exec_with_option_inv in e
+   | template_exec_with _ _ (TemplatePartial.action_bind _ _) _ =>
+     let bad := fresh "bad" in let e' := fresh "e" in
+     destruct (template_exec_with_action_inv _ _ _ _ _ _ e) as [[_ bad]|[? [_ e']]];
+       [discriminate bad|]; clear e; rename e' into e
+   | template_exec_with _ _ (TemplatePartial.p_singleton_finish _ _ _ _ _ _ _ _ _) _ =>
+     unfold TemplatePartial.p_singleton_finish in e
+   | template_exec_with _ _ (TemplatePartial.lift_option None) (Some _) =>
+     apply template_exec_with_ret_inv in e; discriminate e
+   | template_exec_with _ _ (o_ret None) (Some _) =>
+     apply template_exec_with_ret_inv in e; discriminate e
+   | template_exec_with _ _ (TemplatePartial.lift_option (Some _)) (Some _) =>
+     apply template_exec_with_ret_inv in e; injection e as <-;
+     apply template_head_value_atom; [reflexivity|exact called]
+   | template_exec_with _ _ (o_ret (Some _)) (Some _) =>
+     apply template_exec_with_ret_inv in e; injection e as <-;
+     apply template_head_value_atom; [reflexivity|exact called]
+   | None = Some _ => discriminate e
+   | Some _ = None => discriminate e
+   | template_exec_with _ _ (match ?x with _ => _ end) _ => destruct x eqn:?
+   | match ?x with _ => _ end => destruct x eqn:?
+   end
+ | progress cbn beta iota zeta in e ].
+
+Theorem template_whnf_invariant_holds Γ X R :
+ template_local_call (request_whnf Γ X) (Some R) -> template_whnf_invariant Γ X R.
+Proof.
+ intro ready.
+ refine (template_local_call_ind whnf_inv _ _ (request_whnf Γ X) (Some R) ready); clear Γ X R ready.
+ - intros q result local called e. destruct q as [Γ X| | | |]; try exact I.
+   destruct result as [R|]; [|exact I].
+   change (template_whnf_invariant Γ X R).
+   change (exec_with whnf_inv (TemplatePartial.whnf_step Σ universes Γ X) (Some R)) in e.
+   destruct (isApp X) eqn:atom.
+   + destruct X; try discriminate atom. cbn [TemplatePartial.whnf_step] in e.
+     destruct (template_exec_with_action_inv _ _ _ _ _ _ e) as [[_ bad]|[f' [first rest]]];
+       [discriminate bad|].
+     destruct (template_exec_with_head_inv _ _ _ _ first)
+       as [exposed [[H [P [-> [head [self _]]]]] _]].
+     rw (template_decompose_spine H P head) in rest.
+     destruct (template_application_step_stable Γ H _ R head self rest) as [value longer].
+     split; [exact value|]. intros l r nonempty continued.
+     lazymatch goal with |- template_local_call (request_whnf _ (mkApps (tApp ?f ?args) l)) _ =>
+       replace (mkApps (tApp f args) l) with (tApp f (args ++ l))
+         by (destruct l; [contradiction|reflexivity]);
+       apply (template_generic_whnf_application Γ f (args ++ l) H P _ r exposed
+         (template_decompose_spine H P head)) end.
+     rw app_assoc. apply longer; assumption.
+   + assert (value : template_head_value Γ R); [|split; [exact value|];
+       exact (template_spine_stable_atom Γ X R atom called value)].
+     clear local. destruct X; try discriminate atom; cbn [TemplatePartial.whnf_step] in e.
+     all: try solve [template_tail_value e called].
+     * (* case *)
+       lazymatch type of called with context [tCase ?a ?b ?c ?d] =>
+         rename a into ci0, b into p0, c into c0, d into brs0 end.
+       unfold TemplatePartial.p_case_step in e.
+       apply template_exec_with_option_inv in e.
+       destruct (template_inductive Σ (ci_ind ci0)) as [[md id]|] eqn:ind; [|discriminate e].
+       cbn beta iota in e.
+       destruct (Ast.Env.ind_relevance id) eqn:rel; [|solve [template_tail_value e called]].
+       destruct (template_exec_with_action_inv _ _ _ _ _ _ e) as [[_ bad]|[c' [first rest]]];
+         [discriminate bad|].
+       destruct (template_exec_with_head_inv _ _ _ _ first)
+         as [exposed [[H [P [eq [head [self value]]]]] _]].
+       destruct (decompose_app c') as [h sp] eqn:dec. cbn beta iota in rest.
+       destruct h; try solve [template_tail_value rest called].
+       all: apply template_exec_with_ret_inv in rest; injection rest as <-.
+       all: apply template_head_value_atom; [reflexivity|].
+       all: template_local_execution.
+       all: change (exec (TemplatePartial.whnf_step Σ universes Γ (tCase ci0 p0 c' brs0))
+         (Some (tCase ci0 p0 c' brs0))).
+       all: cbn [TemplatePartial.whnf_step]; unfold TemplatePartial.p_case_step; rw ind.
+       all: apply template_generic_bind_option; cbn beta iota; rw rel.
+       all: (eapply template_generic_bind; [apply template_generic_head; exact value|]).
+       all: cbn beta iota; rw dec; template_local_constructor.
+     * (* projection *)
+       lazymatch type of called with context [tProj ?a ?b] => rename a into pr0, b into c0 end.
+       destruct (template_exec_with_action_inv _ _ _ _ _ _ e) as [[_ bad]|[c' [first rest]]];
+         [discriminate bad|].
+       destruct (template_exec_with_head_inv _ _ _ _ first)
+         as [exposed [[H [P [eq [head [self value]]]]] _]].
+       unfold TemplatePartial.p_projection_step in rest.
+       destruct (decompose_app c') as [h sp] eqn:dec. cbn beta iota in rest.
+       destruct h; try solve [template_tail_value rest called].
+       all: apply template_exec_with_ret_inv in rest; injection rest as <-.
+       all: apply template_head_value_atom; [reflexivity|].
+       all: apply (template_generic_whnf_projection Γ pr0 c' c' _ value).
+       all: unfold TemplatePartial.p_projection_step; rw dec; template_local_constructor.
+ - intros q result foreign called. destruct q; try exact I. discriminate foreign.
+Qed.
+
+(** The exported forms. *)
+Lemma template_generic_whnf_value Γ X R :
+ template_local_call (request_whnf Γ X) (Some R) ->
+ template_local_call (request_whnf Γ R) (Some R).
+Proof.
+ intro ready. destruct (template_whnf_invariant_holds Γ X R ready) as [[H [P [_ [_ [_ value]]]]] _].
+ exact value.
+Qed.
+
+Lemma template_generic_whnf_spine Γ X R l r :
+ template_local_call (request_whnf Γ X) (Some R) ->
+ template_local_call (request_whnf Γ (mkApps R l)) r ->
+ template_local_call (request_whnf Γ (mkApps X l)) r.
+Proof.
+ intros ready continued.
+ destruct (template_whnf_invariant_holds Γ X R ready) as [[H [P [_ [_ [_ value]]]]] stable].
+ destruct l as [|a l]; [|apply stable; [discriminate|exact continued]].
+ change (template_local_call (request_whnf Γ R) r) in continued.
+ change (template_local_call (request_whnf Γ X) r).
+ rw -(template_local_functional _ _ _ value continued). exact ready.
+Qed.
+
 End Graph.
 
 (** The original checker instantiates the same local execution rules. *)
@@ -1739,7 +2224,7 @@ Proof.
  all: cbn [TemplateConversionSimulations.TemplateConversionSpine.template_origin_head TemplateConversionSimulations.TemplateConversionSpine.template_origin_prefix map app trans].
  all: try (lazymatch goal with |- context [?l1 ++ ?l2] => destruct (l1 ++ l2) as [|? [|? [|? [|? ?]]]]; reflexivity end).
  all: try solve [match goal with |- context [trans_prim _ ?p] => destruct p as [? []]; reflexivity end].
- 1: { rw (decompose_app_inv dec) PCUICErasureDeterminism.spine_up_free_mkApps in free; discriminate free. }
+ all: try solve [rw (decompose_app_inv dec) PCUICErasureDeterminism.spine_up_free_mkApps in free; discriminate free].
  destruct args as [|a1 [|a2 [|a3 [|a4 args]]]]; try reflexivity.
  destruct (template_lookup declarations k) as [[cb|m]|] eqn:found; try reflexivity.
  destruct (constants.2 _ _ found) as [decl [declared ->]].
@@ -2183,11 +2668,41 @@ Proof.
  - intros ready T typed hr. quot_irrelevant_endpoint (template_partial_endpoint_quot_irrelevant (template_constants_of_translation wfΣ translated)) typed.
 Qed.
 
+(** A typed arity is a relevant type (the sorted twin of
+    [PCUICErasureNormalDeterminism.arity_relevant], which needs no head
+    injectivity). *)
+Lemma template_arity_relevant B : forall Γ s sT, arity_concl B = Some s ->
+ typing Σ Γ B (tSort sT) -> is_relevant typing Σ Γ B.
+Proof.
+ induction B; intros Γ s0 sT hc hT; try discriminate hc.
+ - match goal with |- is_relevant _ _ _ (tSort ?u) =>
+     exists (Sort.super u); split;
+     [exact (type_Sort _ _ _ (typing_wf_local hT) (PCUICWfUniverses.typing_sort_wf wfΣ hT))
+     |constructor; destruct u; reflexivity] end.
+ - cbn [arity_concl] in hc.
+   pose proof (hB := PCUICTelescopeWf.inversion_Prod_codom hT).
+   pose proof (hj := ComputationalSoundness.inversion_Prod_dom hT).
+   destruct (IHB2 _ _ _ hc hB) as [S [hS [rS]]].
+   match goal with |- is_relevant _ _ _ (tProd _ ?u ?v _ _) =>
+     exists (Sort.sort_of_product u v) end. split.
+   + eapply type_Prod; eassumption.
+   + constructor. cbn in rS |- *.
+     rw PCUICErasureNormalDeterminism.relevance_sort_of_product. rw -rS. symmetry.
+     exact (PCUICChainCollapse.chain_sort_relevance wfΣ hNorm hInj
+       (PCUICConversionChain.chain_nil _ _ _) hS hB).
+Qed.
+
 Theorem template_partial_certified_whnf_endpoint Γ t (normal : C.whnf Σ Γ t)
  (ready : template_partial_endpoint_guards (S (csize normal))) T
  (typed : typing Σ Γ t T) (relevant : is_relevant typing Σ Γ T) :
  template_local_call (request_whnf (trans_local Γ) (trans t)) (Some (trans t)).
 Proof.
+ (* An arity lift erases to its function, whose certificate is the premise
+    of the lift's (TO_REVIEW notes 89 and 94): induction on the size. *)
+ pose proof (le_n (csize normal)) as bound. revert bound.
+ generalize (csize normal) at 2. intros n bound.
+ revert Γ t normal bound ready T typed relevant.
+ induction n as [n later] using lt_wf_ind. intros Γ t normal bound ready T typed relevant.
  depelim normal.
  all: try solve [apply template_generic_whnf_leaf; exact I].
  all: try solve [match goal with |- context [trans (tPrim ?q)] => destruct q as [? []] end; apply template_generic_whnf_leaf; exact I].
@@ -2208,6 +2723,14 @@ Proof.
      (PCUICErasureNormalDeterminism.sort_relevant wfΣ code))).
  - change (trans (tUp s s' (tInd i u args))) with (trans (tInd i u args)).
    cbn [trans]. rw ?trans_mkApps. apply template_generic_whnf_atomic_spine. exact I.
+ - change (trans (tUpA T s' f)) with (trans f).
+   destruct (ComputationalSoundness.inversion_tUpA_parts typed)
+     as (na & sA & sB & A & B & s & sT & sU & -> & hf & hT & hc & _).
+   refine (later (csize normal) _ Γ f normal (le_n _) _ _ hf
+     (template_arity_relevant (tProd na sA sB A B) _ _ _ hc hT)).
+   + change (S (csize normal) <= n) in bound. lia.
+   + eapply template_partial_endpoint_guards_weaken; [|exact ready].
+     change (S (csize normal) <= S (S (csize normal))). lia.
 Qed.
 
 End Endpoints.
@@ -2451,49 +2974,11 @@ Proof.
     (task_head Γ _ residual) (task_head Γ (mkApps h args) parent)) by (now left).
   pose proof (continued := earlier _ residual_lower A residual_typed relevant).
   rw endpoint in continued.
-  destruct (decompose_app inner.(head_task_end)) as [g pre] eqn:decomposed.
-  pose proof (rebuilt := decompose_app_inv decomposed).
-  pose proof (g_atom := decompose_app_notApp _ _ _ decomposed).
-  assert (flattened : mkApps inner.(head_task_end) args = mkApps g (pre ++ args)).
-  { rw rebuilt -mkApps_app. reflexivity. }
-  pose (flat_task := template_head_task_transport flattened residual).
-  destruct (template_spine_head_bound wfΣ Γ g (pre ++ args) flat_task) as [atom_task atom_bounded].
-  pose proof (same_size := template_head_task_transport_size (Γ := Γ) flattened residual).
-  fold flat_task in same_size.
-  assert (atom_smaller : template_task_lt
-    (task_head Γ g atom_task) (task_head Γ (mkApps h args) parent)).
-  { left. change (template_head_task_size atom_task < template_head_task_size parent). lia. }
-  assert (flat_typed : typing Σ Γ (mkApps g (pre ++ args)) A) by (now rw -flattened).
-  destruct (template_mkApps_components_typed flat_typed) as [[G atom_typed] _].
-  assert (atom_normal : C.whnf Σ Γ g).
-  { apply (template_certified_spine_head_whnf wfΣ Γ g pre).
-    rw -rebuilt. exact inner.(head_task_stop). }
-  pose proof (atom_endpoint := PCUICNormalComplete.whnf_reduct_unique wfΣ hNorm hInj
-    atom_task.(head_task_red) atom_task.(head_task_stop) (C.dn_red_refl Σ Γ g) atom_normal).
-  pose proof (atom_ready := earlier _ atom_smaller G atom_typed
-    (template_mkApps_head_relevant wfΣ hInj hNorm flat_typed relevant atom_typed)).
-  rw atom_endpoint in atom_ready.
-  assert (source_atom : Ast.isApp (trans h) = false).
-  { rw (template_origin_trans h not_app)
-      (template_application_spine_no_prefix wfΣ hInj hNorm nonempty typed).
-    cbn [map Ast.mkApps]. exact (template_origin_head_not_app h not_app). }
-  assert (full_nonempty : pre ++ args <> []).
-  { intro empty. apply app_eq_nil in empty as [_ empty]. contradiction. }
-  assert (target_atom : Ast.isApp (trans g) = false).
-  { rw (template_origin_trans g g_atom)
-      (template_application_spine_no_prefix wfΣ hInj hNorm full_nonempty flat_typed).
-    cbn [map Ast.mkApps]. exact (template_origin_head_not_app g g_atom). }
-  assert (raw_nonempty : map (fun a => trans a.(aa_arg)) args <> []).
-  { destruct args; [contradiction|discriminate]. }
-  rw rebuilt trans_mkApps in head_ready.
-  rw flattened trans_mkApps map_app in continued.
   change (template_local_call (request_whnf (trans_local Γ) (trans (mkApps h args)))
     (Some (trans parent.(head_task_end)))).
-  rw trans_mkApps.
-  exact (template_generic_flat_application declarations universes (trans_local Γ)
-    (trans h) (trans g) (map (fun a => trans a.(aa_arg)) pre)
-    (map (fun a => trans a.(aa_arg)) args) (Some (trans parent.(head_task_end)))
-    source_atom target_atom raw_nonempty head_ready atom_ready continued).
+  rw trans_mkApps. rw trans_mkApps in continued.
+  exact (template_generic_whnf_spine declarations universes (trans_local Γ)
+    (trans h) (trans inner.(head_task_end)) _ _ head_ready continued).
 Qed.
 
 Theorem template_partial_reducing_projection Γ p u pars s c T
@@ -2832,52 +3317,53 @@ Proof.
     (task_head Γ _ residual) (task_head Γ _ parent)) by (now left).
   pose proof (continued := earlier _ residual_lower A0 residual_typed wrel).
   rewrite endpoint template_wrap_trans in continued.
-  destruct (decompose_app inner.(head_task_end)) as [g pre] eqn:decomposed.
-  pose proof (rebuilt := decompose_app_inv decomposed).
-  pose proof (g_atom := decompose_app_notApp _ _ _ decomposed).
-  assert (flattened : mkApps inner.(head_task_end) args = mkApps g (pre ++ args)).
-  { rw rebuilt -mkApps_app. reflexivity. }
-  assert (full_nonempty : pre ++ args <> []).
-  { intro empty. apply app_eq_nil in empty as [_ empty]. contradiction. }
-  pose (wflattened := f_equal (template_wrap w) flattened).
-  pose (flat_task := template_head_task_transport wflattened residual).
-  assert (flat_ready : template_wrap_ready (Σ := Σ) w (mkApps g (pre ++ args))).
-  { exact (template_wrap_ready_other w _ _ (template_not_up_mkApps g _ full_nonempty) ready). }
-  destruct (template_wrap_spine_head_bound wfΣ Γ w g (pre ++ args) full_nonempty flat_ready flat_task)
-    as [atom_task atom_bounded].
-  pose proof (same_size := template_head_task_transport_size (Γ := Γ) wflattened residual).
-  fold flat_task in same_size.
-  assert (atom_smaller : template_task_lt
-    (task_head Γ g atom_task) (task_head Γ _ parent)).
-  { left. change (template_head_task_size atom_task < template_head_task_size parent). lia. }
-  destruct (template_wrap_typed Γ w _ A0 residual_typed wrel) as [B [flat_typed flat_relevant]].
-  rewrite flattened in flat_typed.
-  destruct (template_mkApps_components_typed flat_typed) as [[G atom_typed] _].
-  assert (atom_normal : C.whnf Σ Γ g).
-  { apply (template_certified_spine_head_whnf wfΣ Γ g pre).
-    rw -rebuilt. exact inner.(head_task_stop). }
-  pose proof (atom_endpoint := PCUICNormalComplete.whnf_reduct_unique wfΣ hNorm hInj
-    atom_task.(head_task_red) atom_task.(head_task_stop) (C.dn_red_refl Σ Γ g) atom_normal).
-  pose proof (atom_ready := earlier _ atom_smaller G atom_typed
-    (template_mkApps_head_relevant wfΣ hInj hNorm flat_typed flat_relevant atom_typed)).
-  rw atom_endpoint in atom_ready.
-  assert (source_atom : Ast.isApp (trans h) = false).
-  { rw (template_origin_trans h not_app)
-      (template_application_spine_no_prefix wfΣ hInj hNorm nonempty typed).
-    cbn [map Ast.mkApps]. exact (template_origin_head_not_app h not_app). }
-  assert (target_atom : Ast.isApp (trans g) = false).
-  { rw (template_origin_trans g g_atom)
-      (template_application_spine_no_prefix wfΣ hInj hNorm full_nonempty flat_typed).
-    cbn [map Ast.mkApps]. exact (template_origin_head_not_app g g_atom). }
-  assert (raw_nonempty : map (fun a => trans a.(aa_arg)) args <> []).
-  { destruct args; [contradiction|discriminate]. }
-  rw rebuilt trans_mkApps in head_ready.
-  rw flattened trans_mkApps map_app in continued.
-  rw trans_mkApps.
-  exact (template_generic_flat_application declarations universes (trans_local Γ)
-    (trans h) (trans g) (map (fun a => trans a.(aa_arg)) pre)
-    (map (fun a => trans a.(aa_arg)) args) (Some (trans parent.(head_task_end)))
-    source_atom target_atom raw_nonempty head_ready atom_ready continued).
+  rw trans_mkApps. rw trans_mkApps in continued.
+  exact (template_generic_whnf_spine declarations universes (trans_local Γ)
+    (trans h) (trans inner.(head_task_end)) _ _ head_ready continued).
+Qed.
+
+(** When the function under an arity lift at the head of a spine reduces,
+    evaluate it and continue with the caller's retained spine. The lift is
+    erased, so Template sees a spine whose head reduces. *)
+Theorem template_partial_wrap_reducing_lift_head Γ w T s' h args
+  (ready : template_wrap_ready (Σ := Σ) w (mkApps (tUpA T s' h) args))
+  (parent : template_head_task (Σ := Σ) Γ (template_wrap w (mkApps (tUpA T s' h) args)))
+  (inner : template_head_task (Σ := Σ) Γ h)
+  (inner_smaller : template_task_lt (task_head Γ h inner) (task_head Γ _ parent))
+  (reduces : 0 < template_red_length inner.(head_task_red))
+  (earlier : forall child, template_task_lt child (task_head Γ _ parent) ->
+    template_partial_head_call_progress child) :
+  template_partial_head_call_progress (task_head Γ _ parent).
+Proof.
+  apply template_partial_wrap_progress. intros A0 wtyped wrel.
+  destruct (template_wrap_typed Γ w _ A0 wtyped wrel) as [A [typed relevant]].
+  destruct (template_mkApps_components_typed typed) as [[F head_typed] arguments_typed].
+  destruct (ComputationalSoundness.inversion_tUpA_parts head_typed)
+    as (na & sA & sB & A1 & B1 & s & sT & sU & -> & hf & hT & hc & _).
+  pose proof (head_ready := earlier _ inner_smaller _ hf
+    ltac:(eapply (template_arity_relevant wfΣ); eassumption)).
+  assert (lift_ready : forall f,
+    template_wrap_ready (Σ := Σ) w (mkApps (tUpA (tProd na sA sB A1 B1) s' f) args)).
+  { intro f. refine (template_wrap_ready_other w _ _ _ ready).
+    destruct args as [|b args]; [exact I|apply template_not_up_mkApps; discriminate]. }
+  destruct (template_map_head_reduction _ inner.(head_task_red)
+    (fun f => template_wrap w (mkApps (tUpA (tProd na sA sB A1 B1) s' f) args))
+    (fun f g step => template_wrap_step Γ w _ _ (lift_ready f)
+      (template_head_step_mkApps Γ _ _ args
+        (C.dn_step_upA Σ Γ (tProd na sA sB A1 B1) s' f g step))))
+    as [prefix same_length].
+  destruct (template_head_after_prefix wfΣ hNorm hInj _ prefix parent)
+    as [residual [[endpoint bounded] strict]].
+  assert (smaller : template_head_task_size residual < template_head_task_size parent).
+  { apply strict. now rw same_length. }
+  pose proof (residual_typed := template_retained_red_typing wfΣ hInj hHeads hNorm hComparison _ prefix A0 wtyped).
+  assert (residual_lower : template_task_lt
+    (task_head Γ _ residual) (task_head Γ _ parent)) by (now left).
+  pose proof (continued := earlier _ residual_lower A0 residual_typed wrel).
+  rewrite endpoint template_wrap_trans in continued.
+  rw trans_mkApps. rw trans_mkApps in continued.
+  exact (template_generic_whnf_spine declarations universes (trans_local Γ)
+    (trans h) (trans inner.(head_task_end)) _ _ head_ready continued).
 Qed.
 
 Theorem template_partial_wrap_reducing_projection Γ w p u pars s c T
@@ -3390,6 +3876,17 @@ Proof.
         change (csize cert < template_head_task_size parent). lia.
     + exact (template_partial_wrap_atom_step_spine Γ w _ _ source_step (a :: outer) eq_refl
         ltac:(discriminate) ready parent earlier).
+  (* The lazy push of an arity lift is invisible to [trans], which erases
+     the lift: Template continues with the same term. *)
+  - wrap_intro w parent.
+    pose proof (next := template_partial_wrap_continuation Γ w _ _
+      (template_head_step_mkApps Γ _ _ outer source_step) ready parent earlier X0 wtyped wrel).
+    rw trans_mkApps. rw trans_mkApps TemplateConversionSimulations.TemplateConversionReduction.trans_up_at in next. exact next.
+  (* A step under an arity lift steps the lifted function, which Template
+     sees as the head of the spine. *)
+  - destruct (template_wrap_lift_smaller wfΣ Γ w T s' f outer ready parent) as [inner smaller].
+    exact (template_partial_wrap_reducing_lift_head Γ w T s' f outer ready parent inner smaller
+      (template_head_task_reduces wfΣ hNorm hInj Γ _ _ cert inner) earlier).
 Qed.
 
 Lemma template_partial_whnf_endpoint Γ t (normal : C.whnf Σ Γ t)

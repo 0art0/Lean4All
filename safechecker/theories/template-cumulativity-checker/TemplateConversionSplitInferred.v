@@ -124,7 +124,11 @@ Proof.
  destruct (chain_target_sorted_any wfΣ ch0 s typed) as [s0 h0].
  destruct (lift_core_typing h0) as [s1 h1].
  destruct (whnf_lift_core wh0) as [wh1 nu1].
- exists (lift_core H0), s1. split; [|split; [exact h1|split; [exact wh1|split; [exact nu1|]]]].
+ assert (nu : not_up (lift_core H0)).
+ { unfold not_up. revert h1 nu1.
+   destruct (lift_core H0); intros h1 nu1; try exact I; [exact nu1|].
+   exact (PCUICErasureNormalDeterminism.upA_not_type wfΣ hNorm hInj h1). }
+ exists (lift_core H0), s1. split; [|split; [exact h1|split; [exact wh1|split; [exact nu|]]]].
  - rewrite trans_lift_core. now apply template_backend_graph_value.
  - exact (chain_trans ch0 (lift_core_chain h0)).
 Qed.
@@ -156,8 +160,10 @@ Lemma template_join_heads_other HX HY : head_class HX = 2 -> not_up HX ->
 Proof.
  intros k nu. rewrite <- (strip_up_not_up nu) in k.
  destruct (trans HX) eqn:e; try reflexivity.
- - rewrite (TemplateConversionCumulSound.trans_strip_up_sort _ _ e) in k. discriminate.
- - destruct (TemplateConversionCumulSound.trans_strip_up_prod _ _ _ _ e) as (? & ? & ? & ? & [e' _]).
+ - rewrite (TemplateConversionCumulSound.trans_strip_up_sort _ _
+     (TemplateConversionCumulSound.not_up_arity_unlifted _ nu) e) in k. discriminate.
+ - destruct (TemplateConversionCumulSound.trans_strip_up_prod _ _ _ _
+     (TemplateConversionCumulSound.not_up_arity_unlifted _ nu) e) as (? & ? & ? & ? & [e' _]).
    rewrite e' in k. discriminate.
 Qed.
 
@@ -302,8 +308,10 @@ Lemma template_cumul_heads_other HX HY : head_class HX = 2 -> not_up HX ->
 Proof.
  intros k nu. rewrite <- (strip_up_not_up nu) in k.
  destruct (trans HX) eqn:e; try reflexivity.
- - rewrite (TemplateConversionCumulSound.trans_strip_up_sort _ _ e) in k. discriminate.
- - destruct (TemplateConversionCumulSound.trans_strip_up_prod _ _ _ _ e) as (? & ? & ? & ? & [e' _]).
+ - rewrite (TemplateConversionCumulSound.trans_strip_up_sort _ _
+     (TemplateConversionCumulSound.not_up_arity_unlifted _ nu) e) in k. discriminate.
+ - destruct (TemplateConversionCumulSound.trans_strip_up_prod _ _ _ _
+     (TemplateConversionCumulSound.not_up_arity_unlifted _ nu) e) as (? & ? & ? & ? & [e' _]).
    rewrite e' in k. discriminate.
 Qed.
 
@@ -452,8 +460,10 @@ Lemma template_cumul_heads_other_r HX HY : head_class HY = 2 -> not_up HY ->
 Proof.
  intros k nu. rewrite <- (strip_up_not_up nu) in k.
  destruct (trans HY) eqn:e; try (destruct (trans HX); reflexivity).
- - rewrite (TemplateConversionCumulSound.trans_strip_up_sort _ _ e) in k. discriminate.
- - destruct (TemplateConversionCumulSound.trans_strip_up_prod _ _ _ _ e) as (? & ? & ? & ? & [e' _]).
+ - rewrite (TemplateConversionCumulSound.trans_strip_up_sort _ _
+     (TemplateConversionCumulSound.not_up_arity_unlifted _ nu) e) in k. discriminate.
+ - destruct (TemplateConversionCumulSound.trans_strip_up_prod _ _ _ _
+     (TemplateConversionCumulSound.not_up_arity_unlifted _ nu) e) as (? & ? & ? & ? & [e' _]).
    rewrite e' in k. discriminate.
 Qed.
 

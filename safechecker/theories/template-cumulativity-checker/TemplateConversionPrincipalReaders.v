@@ -214,7 +214,7 @@ Lemma principal_strip_agree Γ T W W' i u args i' u' args' :
   strip_ind_up W = tInd i u args -> strip_ind_up W' = tInd i' u' args' ->
   tInd i u args = tInd i' u' args'.
 Proof.
-  intros h h' e e'. destruct (whred_prefix wfΣ h h') as [r|r].
+  intros h h' e e'. destruct (whred_prefix wfΣ hNorm hInj h h') as [r|r].
   - rw (principal_strip_red _ _ _ _ _ _ r e) in e'. congruence.
   - rw (principal_strip_red _ _ _ _ _ _ r e') in e. congruence.
 Qed.

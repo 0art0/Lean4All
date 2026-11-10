@@ -21,6 +21,7 @@ theories/pcuic-typechecker/PCUICComponentRefutationTests.v
 theories/pcuic-typechecker/PCUICConstructorComparison.v
 theories/pcuic-typechecker/PCUICConversionCongruence.v
 theories/pcuic-typechecker/PCUICRaiseInterpolation.v
+theories/pcuic-typechecker/PCUICRaiseLift.v
 theories/pcuic-typechecker/PCUICRecursiveEtaOrder.v
 theories/pcuic-typechecker/PCUICSafeConversionAttemptProperties.v
 theories/pcuic-typechecker/PCUICSafeConversionAttemptTests.v
