@@ -58,3 +58,7 @@ Proof. typing_constructor_witness. Qed.
 Lemma typing_type_Lower_positive : nested_positive_constructor
  typing_sigma native_owner.(inductive_mind) typing_block 0 [] (typing_ctype 17).
 Proof. typing_constructor_witness. Qed.
+
+Lemma typing_type_UpA_positive : nested_positive_constructor
+ typing_sigma native_owner.(inductive_mind) typing_block 0 [] (typing_ctype 18).
+Proof. typing_constructor_witness. Qed.

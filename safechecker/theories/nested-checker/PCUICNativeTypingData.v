@@ -322,6 +322,11 @@ MetaRocq Run (t <- tmEval lazy (PCUICToTemplate.trans (typing_ctype 17)) ;; ty <
 Definition actual_native_type_Lower := ltac:(let T := type of (@PCUICTyping.type_Lower) in exact T).
 Example actual_type_Lower_preserved : actual_native_type_Lower = annotated_Lower := eq_refl.
 Example quoted_type_Lower_preserved : original_Lower = annotated_Lower := eq_refl.
+MetaRocq Run (t <- tmEval lazy (source_constructor_type 18) ;; ty <- tmUnquoteTyped Type t ;; tmDefinition "original_UpA" ty).
+MetaRocq Run (t <- tmEval lazy (PCUICToTemplate.trans (typing_ctype 18)) ;; ty <- tmUnquoteTyped Type t ;; tmDefinition "annotated_UpA" ty).
+Definition actual_native_type_UpA := ltac:(let T := type of (@PCUICTyping.type_UpA) in exact T).
+Example actual_type_UpA_preserved : actual_native_type_UpA = annotated_UpA := eq_refl.
+Example quoted_type_UpA_preserved : original_UpA = annotated_UpA := eq_refl.
 
 (** * PCUICNativeTypingAbstraction *)
 

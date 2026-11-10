@@ -177,6 +177,7 @@ theories/nested-checker/PCUICNativeTypingData.v
 theories/nested-checker/PCUICNativeTypingPositivityTests.v
 theories/nested-checker/PCUICNativeTypingTactics.v
 theories/nested-checker/PCUICNestedPositivityAbstraction.v
+theories/nested-checker/PCUICNormalCoreSize.v
 theories/nested-checker/PCUICNestedPositivityComparisonInstance.v
 theories/nested-checker/PCUICNestedPositivityNormalization.v
 theories/nested-checker/PCUICNestedPositivityTransport.v

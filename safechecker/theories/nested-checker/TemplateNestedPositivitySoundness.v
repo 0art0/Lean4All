@@ -123,7 +123,7 @@ Import ssreflect ssrbool Lia.
 Import TemplateConversionTranslation TemplateConversionEnvironment TemplateConversionSimulation.
 Local Open Scope type_scope.
 Lemma nested_trans_let_inv t na b A B :
- match t with tUp _ _ _ => False | _ => True end -> trans t=Ast.tLetIn na b A B ->
+ match t with tUp _ _ _ | tUpA _ _ _ => False | _ => True end -> trans t=Ast.tLetIn na b A B ->
  ∑ sa value domain body cache, (t=tLetIn na sa value domain body cache) *
    (trans value=b) * (trans domain=A) * (trans body=B).
 Proof.
@@ -169,16 +169,46 @@ Proof.
  rw Nat.add_comm. exact count.
 Qed.
 Lemma nested_surface_core_closed k t : closedn k t -> closedn k (source_surface_core t).
-Proof. induction t; cbn; auto. Qed.
+Proof. induction t; cbn; auto. intro h. apply andb_and in h as [_ h]. auto. Qed.
 Lemma nested_surface_core_saturated signature t :
  nested_head_saturated signature t -> nested_head_saturated signature (source_surface_core t).
 Proof. induction t; cbn; auto. Qed.
 Lemma nested_positive_argument_core kn md heads Γ t :
  nested_positive_argument Σ kn md heads Γ (source_surface_core t) -> nested_positive_argument Σ kn md heads Γ t.
-Proof. induction t; cbn; auto. intro h. apply npa_up. auto. Qed.
+Proof. induction t; cbn; auto; intro h; first [apply npa_up|apply npa_upA]; auto. Qed.
 Lemma comparison_positive_argument_core kn md heads Γ t :
  comparison_positive_argument (convSpec0 typing) Σ kn md heads Γ (source_surface_core t) -> comparison_positive_argument (convSpec0 typing) Σ kn md heads Γ t.
-Proof. induction t; cbn; auto. intro h. apply cpa_up. auto. Qed.
+Proof. induction t; cbn; auto; intro h; first [apply cpa_up|apply cpa_upA]; auto. Qed.
+(** A positive end of a chain of root peels and steps makes its source
+    positive: a peel is read through by [cpa_up], a step by [cpa_reduction]. *)
+Lemma positivity_peel_comparison_argument kn md heads Γ t u :
+ positivity_peel_reduction Σ Γ t u ->
+ comparison_positive_argument (convSpec0 typing) Σ kn md heads Γ u ->
+ comparison_positive_argument (convSpec0 typing) Σ kn md heads Γ t.
+Proof.
+ induction 1 as [x|s0 s1 A v chain ih|x y v first chain ih]; intro positive.
+ - exact positive.
+ - apply cpa_up. exact(ih positive).
+ - eapply cpa_reduction; [exact(pos_red_step _ _ _ _ _ first (pos_red_refl _ _ _))|exact(ih positive)].
+Qed.
+Lemma positivity_peel_telescope head Γ t u :
+ positivity_peel_reduction Σ Γ t u -> nested_constructor_telescope head t ->
+ positivity_reduction Σ Γ t u.
+Proof.
+ induction 1 as [x|s0 s1 A v chain ih|x y v first chain ih]; intro shape.
+ - constructor.
+ - inversion shape.
+ - eapply pos_red_step; [exact first|]. apply ih.
+   exact(nested_constructor_telescope_reduction _ _ _ _ _
+     (pos_red_step _ _ _ _ _ first (pos_red_refl _ _ _)) shape).
+Qed.
+Lemma positivity_reduction_snoc Γ t u v :
+ positivity_reduction Σ Γ t u -> positivity_step Σ Γ u v -> positivity_reduction Σ Γ t v.
+Proof.
+ induction 1 as [x|x y z first rest ih]; intro last.
+ - exact(pos_red_step _ _ _ _ _ last (pos_red_refl _ _ _)).
+ - exact(pos_red_step _ _ _ _ _ first (ih last)).
+Qed.
 End Source.
 
 Lemma nested_raw_inductive_absence kn raw ind u args :
@@ -855,17 +885,27 @@ Lemma nested_typed_peel_lifts owner marker u nrec parameters Γ R : forall t T,
    (trans result = R) ∥.
 Proof.
  intro t. induction t; intros T typed nonproof core; try exact (core T typed nonproof).
- match goal with |- ∥ ∑ _, typed_abstract_nested_constructor _ _ _ _ _ _ _ (tUp ?a ?b ?c) _ * _ ∥ =>
-   rename a into u0, b into u1, c into t end.
- match goal with IH: forall T, typing _ _ t T -> _ |- _ => rename IH into IHt end.
- cbn [source_surface_core] in core.
- destruct (PCUICConversionBoundary.inversion_tUp typed) as [typedA _].
- assert (nonproofA : nested_typed_nonproof Σ Γ t).
- { exists (tSort u0), (Sort.super u0). split; [split; [exact typedA|]|].
-   - apply type_Sort; [exact (typing_wf_local typedA)|exact (typing_wf_sort wfΣ typedA)].
-   - destruct u0; cbn; discriminate. }
- destruct (IHt _ typedA nonproofA core) as [[result [abstracted erased]]].
- apply sq. exists (tUp u0 u1 result). split; [now apply tanc_up|exact erased].
+ - match goal with |- ∥ ∑ _, typed_abstract_nested_constructor _ _ _ _ _ _ _ (tUp ?a ?b ?c) _ * _ ∥ =>
+     rename a into u0, b into u1, c into t end.
+   match goal with IH: forall T, typing _ _ t T -> _ |- _ => rename IH into IHt end.
+   cbn [source_surface_core] in core.
+   destruct (PCUICConversionBoundary.inversion_tUp typed) as [typedA _].
+   assert (nonproofA : nested_typed_nonproof Σ Γ t).
+   { exists (tSort u0), (Sort.super u0). split; [split; [exact typedA|]|].
+     - apply type_Sort; [exact (typing_wf_local typedA)|exact (typing_wf_sort wfΣ typedA)].
+     - destruct u0; cbn; discriminate. }
+   destruct (IHt _ typedA nonproofA core) as [[result [abstracted erased]]].
+   apply sq. exists (tUp u0 u1 result). split; [now apply tanc_up|exact erased].
+ - (* An arity lift is peeled the same way, by [tanc_upA]
+      (TO_REVIEW note 108). *)
+   match goal with |- ∥ ∑ _, typed_abstract_nested_constructor _ _ _ _ _ _ _ (tUpA ?a ?b ?c) _ * _ ∥ =>
+     rename a into upT, b into ups, c into upf end.
+   match goal with IH: forall T, typing _ _ upf T -> _ |- _ => rename IH into IHf end.
+   cbn [source_surface_core] in core.
+   destruct (upA_body_typed_nonproof wfΣ hInj (comparison_neutral_injectivity hComparison) hNorm _ _ _ _ _ typed) as [sT body_nonproof].
+   assert (nonproof_f : nested_typed_nonproof Σ Γ upf) by (exists upT, sT; exact body_nonproof).
+   destruct (IHf _ (nested_typed_upA_body typed) nonproof_f core) as [[result [abstracted erased]]].
+   apply sq. exists (tUpA upT ups result). split; [now apply tanc_upA|exact erased].
 Qed.
 
 Let view:=template_environment_positivity_view(template_completed_environment_view wfΣ declarations translated).
@@ -984,16 +1024,25 @@ Proof.
    + cbn [trans]. rw erasedA. now rw erasedB.
  - destruct(nested_source_nonproof_reflect Γ original T _ typed
      ltac:(now rw erased) nonproof)as[notproof].
-   apply (nested_typed_peel_lifts _ _ _ _ _ Γ _ original T typed notproof).
-   intros U typed_core notproof_core.
-   destruct (direct_positivity_reduct_sound wfΣ hInj hNorm view _ _ _ _ typed_core
-     (typed_root_unlifted wfΣ hInj hNorm typed_core (source_surface_core_not_lift original))
-     ltac:(now rw template_trans_source_surface_core erased)) as [[next_term [reduced next_erased]]].
-   destruct (reflect _ _ _ _ rest variables formal Γ next_term U
-     (positivity_step_typing wfΣ hInj (comparison_neutral_injectivity hComparison) hNorm _ _ _ reduced _ typed_core).1 next_erased eq_refl params instance)
-     as [[result [abstract_result result_erased]]].
-   apply sq. exists result. split; [|exact result_erased].
-   eapply tanc_reduction; [exact notproof_core|eapply pos_red_step; [exact reduced|apply pos_red_refl]|exact abstract_result].
+   refine (direct_positivity_reduct_real_ind wfΣ hInj (comparison_neutral_injectivity hComparison) hNorm view Γ
+     (fun x => nested_typed_nonproof Σ Γ x ->
+        ∥∑ result, typed_abstract_nested_constructor Σ owner marker u nrec (map tRel variables) Γ x result *
+           (trans result = output)∥)
+     _ _ step _ _ _ original T erased typed notproof).
+   + intros s0 s1 A0 X typed_up inner notproof_up.
+     destruct (inner (nested_up_body_nonproof wfΣ _ _ _ _ _ typed_up)) as [[result [abstracted result_erased]]].
+     apply sq. exists (tUp s0 s1 result). split; [now apply tanc_up|exact result_erased].
+   + intros x y X typed_x silent inner notproof_x.
+     destruct (inner (nested_step_nonproof wfΣ hInj (comparison_neutral_injectivity hComparison) hNorm _ _ _ silent notproof_x))
+       as [[result [abstracted result_erased]]].
+     apply sq. exists result. split; [|exact result_erased].
+     eapply tanc_reduction; [exact notproof_x|eapply pos_red_step; [exact silent|apply pos_red_refl]|exact abstracted].
+   + intros x y X typed_x real erased_y notproof_x.
+     destruct (reflect _ _ _ _ rest variables formal Γ y X
+       (positivity_step_typing wfΣ hInj (comparison_neutral_injectivity hComparison) hNorm _ _ _ real _ typed_x).1
+       erased_y eq_refl params instance) as [[result [abstract_result result_erased]]].
+     apply sq. exists result. split; [|exact result_erased].
+     eapply tanc_reduction; [exact notproof_x|eapply pos_red_step; [exact real|apply pos_red_refl]|exact abstract_result].
 Qed.
 
 Theorem nested_typed_abstraction_execution_reflect Γ t T variables output
@@ -1033,7 +1082,7 @@ Theorem nested_typed_abstraction_execution_restored Γ t T variables output
 Proof.
  destruct(nested_typed_abstraction_execution_reflect Γ t T variables output typed params instance execution)
    as[[result[abstracted erased]]].
- pose proof(nested_fresh_typed_abstraction_restoration wfΣ hInj (comparison_neutral_injectivity hComparison) hNorm owner marker u nrec (map tRel variables) Γ t result T fresh abstracted typed)as converted.
+ pose proof(nested_fresh_typed_abstraction_restoration wfΣ hInj (comparison_neutral_injectivity hComparison) hNorm hComparison owner marker u nrec (map tRel variables) Γ t result T fresh abstracted typed)as converted.
  apply sq. exists result. split;[split;[exact erased|]|exact converted].
  exact(conv_typing wfΣ _  _ _ _ converted).2.
 Qed.
@@ -1163,9 +1212,11 @@ Proof.
  induction reduced in nonproof,rest|-*;[exact(sq rest)|].
  destruct(IHreduced(nested_typed_nonproof_step _ _ _ nonproof p) rest)as[following].
  destruct(nested_source_nonproof_classified _ _ nonproof)as[[s[classified relevant]]].
- destruct nonproof as[A[r[[typed sorted]irr]]]. apply sq.
- eapply ntra_reduction;[exact classified|exact relevant| |exact following].
- exact(direct_positivity_step_trans wfΣ hInj hNorm view _ _ _ p _ typed).
+ destruct nonproof as[A[r[[typed sorted]irr]]].
+ pose proof(direct_positivity_step_trans wfΣ hInj hNorm view _ _ _ p _ typed)as stepped.
+ destruct(positivity_drop p).
+ - apply sq. rewrite -stepped. exact following.
+ - apply sq. eapply ntra_reduction;[exact classified|exact relevant|exact stepped|exact following].
 Qed.
 Theorem nested_typed_abstraction_trans:forall parameters Γ source output,
  typed_abstract_nested_constructor Σ owner marker u nrec parameters Γ source output ->
@@ -1180,7 +1231,8 @@ Proof.
    parameters Γ na sA sB A B A' B' nonproof domain body|
    parameters Γ na sA sB A B b A' b' nonproof domain body|
    parameters Γ t next output nonproof reduction rest|
-   parameters Γ s s' A A' nonproof inner].
+   parameters Γ s s' A A' nonproof inner |
+   parameters Γ upT ups upf upf' nonproof inner].
  - destruct(nested_source_sort_total wfΣ hInj hNorm hComparison translated Γ t T typed)
      as[[A[s0[s[[[typedA sorted]classified]agree]]]]]. apply sq. eapply ntra_closed;[exact classified|].
    now rw no_ind_occ_trans.
@@ -1225,6 +1277,7 @@ Proof.
    exact(nested_typed_raw_reduction _ _ _ _ _ nonproof reduction following).
  - destruct(PCUICConversionBoundary.inversion_tUp typed)as[typedA _].
    cbn[trans]. exact(reflect _ _ _ _ inner _ typedA).
+ - cbn[trans]. exact(reflect _ _ _ _ inner _ (nested_typed_upA_body typed)).
 Qed.
 End Simulation.
 
@@ -1827,17 +1880,14 @@ Proof.
      * apply nested_field_arguments_absent; [exact closed|now rw arguments].
    + rw -erased in step.
      destruct(nested_positivity_reduct_reflect wfΣ translated signature (nested_symbolic_models valid) t Γ next saturated step)
-       as [[result [reduces result_erased]]].
-     apply pos_at_reduction in reduces.
-     pose proof(nested_surface_core_closed _ _ closed) as closed_core.
-     pose proof(nested_surface_core_saturated _ _ saturated) as saturated_core.
-     assert(result_closed:closedn #|Γ| result).
-     { clear -reduces closed_core. induction reduces; [exact closed_core|].
-       apply IHreduces. eapply positivity_step_closed; eassumption. }
-     assert(result_sat:nested_head_saturated signature result)
-       by exact(nested_head_saturated_reduction wfΣ signature (nested_symbolic_models valid) _ _ _ reduces saturated_core).
+       as [[middle [result [[[chain _] last] result_erased]]]].
+     pose proof(positivity_peel_closed Σ _ _ _ chain _ closed) as middle_closed.
+     pose proof(positivity_peel_saturated wfΣ signature (nested_symbolic_models valid) _ _ _ chain saturated) as middle_sat.
+     pose proof(positivity_step_closed _ _ _ _ last _ middle_closed) as result_closed.
+     pose proof(nested_head_saturated_step wfΣ signature (nested_symbolic_models valid) _ _ _ last middle_sat) as result_sat.
      destruct(nested_typed_raw_argument_reflect _ _ _ _ rest Γ result signature eq_refl eq_refl result_erased result_closed result_sat valid active) as [positive].
-     apply sq. apply comparison_positive_argument_core. eapply cpa_reduction; [exact reduces|exact positive].
+     apply sq. apply(positivity_peel_comparison_argument _ _ _ _ _ _ chain).
+     eapply cpa_reduction; [exact(pos_red_step _ _ _ _ _ last (pos_red_refl _ _ _))|exact positive].
    + rw -erased in shape.
      destruct(nested_foreign_field_readback wfΣ translated signature (nested_symbolic_models valid)
        kn #|Γ| t ind u args rawmd rawbody saturated shape lookup opening)
@@ -1991,16 +2041,12 @@ Proof.
      apply sq. now apply cpc_let.
    + rw -erased in step.
      destruct(nested_positivity_reduct_reflect wfΣ translated signature (nested_symbolic_models valid) t Γ next saturated step)
-       as [[result [reduces result_erased]]].
-     apply pos_at_reduction in reduces.
-     pose proof(nested_surface_core_closed _ _ closed) as closed_core.
-     pose proof(nested_surface_core_saturated _ _ saturated) as saturated_core.
-     assert(result_closed:closedn #|Γ| result).
-     { clear -reduces closed_core. induction reduces; [exact closed_core|].
-       apply IHreduces. eapply positivity_step_closed; eassumption. }
-     assert(result_sat:nested_head_saturated signature result)
-       by exact(nested_head_saturated_reduction wfΣ signature (nested_symbolic_models valid) _ _ _ reduces saturated_core).
-     assert(plain:source_surface_core t=t) by (destruct telescope; reflexivity). rw plain in reduces.
+       as [[middle [result [[[chain _] last] result_erased]]]].
+     pose proof(positivity_peel_closed Σ _ _ _ chain _ closed) as middle_closed.
+     pose proof(positivity_peel_saturated wfΣ signature (nested_symbolic_models valid) _ _ _ chain saturated) as middle_sat.
+     pose proof(positivity_step_closed _ _ _ _ last _ middle_closed) as result_closed.
+     pose proof(nested_head_saturated_step wfΣ signature (nested_symbolic_models valid) _ _ _ last middle_sat) as result_sat.
+     pose proof(positivity_reduction_snoc _ _ _ _ (positivity_peel_telescope _ _ _ _ chain telescope) last) as reduces.
      assert(result_shape:nested_constructor_telescope head result) by (eapply nested_constructor_telescope_reduction; eassumption).
      destruct(nested_typed_raw_container_reflect _ _ _ _ _ _ _ rest Γ result signature eq_refl eq_refl result_erased result_closed result_sat valid active result_shape) as [positive].
      apply sq. eapply cpc_reduction; [exact reduces|exact positive].

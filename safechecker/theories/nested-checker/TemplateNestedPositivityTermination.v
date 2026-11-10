@@ -115,7 +115,8 @@ Proof.
  |parameters Ξ na sA sB A B A' B' domain body
  |parameters Ξ na sA sB A B b A' b' domain body
  |parameters Ξ t next output reduction rest
- |parameters Ξ s s' A A' inner].
+ |parameters Ξ s s' A A' inner |
+ parameters Ξ upT ups upf upf' inner].
  - subst Ξ. exact(nested_typed_substitution_accessible _ _ _ _ _ _ valid typed).
  - cbn[subst trans]. apply nested_accessible_inductive.
    apply All_map,All_map,All_skipn.
@@ -145,6 +146,8 @@ Proof.
      (positivity_reduction_typing wfΣ hInj hHeads hNorm _ _ _ reduction _ typed)).
  - cbn[subst trans].
    exact(reflect _ _ _ _ inner Γ Γ' Δ σ _ context_eq valid (PCUICConversionBoundary.inversion_tUp typed).1).
+ - cbn[subst trans].
+   exact(reflect _ _ _ _ inner Γ Γ' Δ σ _ context_eq valid (nested_typed_upA_body typed)).
 Qed.
 End Normalization.
 
@@ -193,7 +196,8 @@ Proof.
  |parameters Ξ na sA sB A B A' B' domain body
  |parameters Ξ na sA sB A B b A' b' domain body
  |parameters Ξ t next output reduction rest
- |parameters Ξ s s' A A' inner].
+ |parameters Ξ s s' A A' inner |
+ parameters Ξ upT ups upf upf' inner].
  - subst Ξ. exact(nested_typed_instance_substitution_accessible _ _ _ _ _ _ local valid typed).
  - cbn[subst trans subst_instance subst_instance_constr]. apply nested_accessible_inductive.
    apply All_map,All_map,All_map,All_skipn.
@@ -223,6 +227,8 @@ Proof.
      (positivity_reduction_typing wfΣ hInj hHeads source_normalization _ _ _ reduction _ typed)).
  - cbn[subst trans subst_instance subst_instance_constr].
    exact(reflect _ _ _ _ inner Γ Γ' Δ σ _ context_eq local valid (PCUICConversionBoundary.inversion_tUp typed).1).
+ - cbn[subst trans subst_instance subst_instance_constr].
+   exact(reflect _ _ _ _ inner Γ Γ' Δ σ _ context_eq local valid (nested_typed_upA_body typed)).
 Qed.
 End Instantiation.
 
@@ -404,12 +410,13 @@ Proof. induction 1;cbn;constructor;assumption. Qed.
 
 Section Opening.
 Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}{gcc:GuardCheckerCorrect}
- {Σ:global_env_ext}(source_wf:wf_ext_wk Σ)(injectivity:DeepTypeCtorInjStatement Σ)(neutral_heads:DeclarativeNeutralInjectivity Σ)
+ {Σ:global_env_ext}(source_wf:wf_ext_wk Σ)(injectivity:DeepTypeCtorInjStatement Σ)(source_comparison:DeclarativeComparisonInjectivity Σ)
  (source_norm:TypingCertificates.DeepNormalizationIn Σ)
  (universes:universes_decl)(instance:Instance.t)
  (consistent:consistent_instance_ext (Σ.1,universes)Σ.2 instance).
 Let target := (Σ.1,universes).
 Let wfΣ : wf Σ := wf_ext_wk_wf _ source_wf.
+Let neutral_heads : DeclarativeNeutralInjectivity Σ := comparison_neutral_injectivity source_comparison.
 Lemma nested_restoration_instantiated_typing Γ parameters actual t T
  (local:wf_local target Γ)
  (valid:subslet target Γ(List.rev actual)(subst_instance instance parameters))
@@ -470,7 +477,7 @@ Theorem nested_opening_restored_representative_at entries owner marker owner_ins
   representative.
 Proof.
  eapply nested_opening_restored_representative_from_typing;try eassumption.
- eapply nested_fresh_abstraction_restoration_typing;[exact wfΣ|exact injectivity|exact neutral_heads|exact source_norm|exact fresh|exact abstraction|exact param_instance|exact typed].
+ eapply nested_fresh_abstraction_restoration_typing;[exact wfΣ|exact injectivity|exact neutral_heads|exact source_norm|exact source_comparison|exact fresh|exact abstraction|exact param_instance|exact typed].
 Qed.
 Theorem nested_typed_opening_restored_representative_at entries owner marker owner_instance nrec parameters Γ actual restored_actual source output T
  (older:All(fun entry=>lookup_env Σ entry.(restoration_marker_head).(inductive_mind)=None)entries)
@@ -491,7 +498,7 @@ Theorem nested_typed_opening_restored_representative_at entries owner marker own
   representative.
 Proof.
  eapply nested_opening_restored_representative_from_typing;try eassumption.
- eapply nested_fresh_typed_abstraction_restoration_typing;[exact wfΣ|exact injectivity|exact neutral_heads|exact source_norm|exact fresh|exact abstraction|exact typed].
+ eapply nested_fresh_typed_abstraction_restoration_typing;[exact wfΣ|exact injectivity|exact neutral_heads|exact source_norm|exact source_comparison|exact fresh|exact abstraction|exact typed].
 Qed.
 Theorem nested_opening_restored_representative entries owner marker owner_instance nrec parameters Γ actual restored_actual source output T
  (older:All(fun entry=>lookup_env Σ entry.(restoration_marker_head).(inductive_mind)=None)entries)
@@ -574,7 +581,7 @@ Theorem nested_typed_open_restored_representative_at entries owner marker owner_
   representative.
 Proof.
  assert(restored:typing Σ(smash_context [] md.(ind_params))(nested_restore_marker marker owner(firstn nrec(to_extended_list(smash_context [] md.(ind_params))))output)T).
- { eapply nested_fresh_typed_abstraction_restoration_typing;[exact wfΣ|exact injectivity|exact neutral_heads|exact source_norm|exact fresh|exact abstraction|exact typed]. }
+ { eapply nested_fresh_typed_abstraction_restoration_typing;[exact wfΣ|exact injectivity|exact neutral_heads|exact source_norm|exact source_comparison|exact fresh|exact abstraction|exact typed]. }
  have open_count:#|nested_open_arguments md nrec actual|=context_assumptions md.(ind_params).
  { rw nested_open_arguments_length; lia. }
  have open_free:All(no_ind_occ marker.(inductive_mind))(nested_open_arguments md nrec actual).
@@ -689,7 +696,7 @@ Proof.
  { rw(nested_constructor_formal_parameters _ _ nrec npars_count).
    exact(nested_formal_parameter_instance (Σ:=(global,universes)) wfΣ name md (mkInd name 0) body nrec
      (proj1 declared) eq_refl npars_count (typing_wf_local source_typed)). }
- destruct(nested_opening_restored_representative_at source_wf source_injectivity (comparison_neutral_injectivity source_comparison) source_norm universes u consistent
+ destruct(nested_opening_restored_representative_at source_wf source_injectivity source_comparison source_norm universes u consistent
      entries (mkInd name 0)marker(abstract_ind_instance md)nrec md.(ind_params)Γ
      (firstn md.(ind_npars)args)(firstn md.(ind_npars)represented)
      (nested_constructor_source name md body cd)output (tSort S) older fresh count
@@ -733,7 +740,7 @@ Proof.
  destruct(nested_declared_constructor_source_sorted (Σ:=(global,universes))(wfΣ:=wfΣ)name md body cd c declared)
    as[S source_typed].
  destruct(kernel_normalization assumptions (global,md.(ind_universes))wfΣ)as[source_norm].
- destruct(nested_typed_opening_restored_representative_at source_wf source_injectivity (comparison_neutral_injectivity source_comparison) source_norm universes u consistent
+ destruct(nested_typed_opening_restored_representative_at source_wf source_injectivity source_comparison source_norm universes u consistent
      entries (mkInd name 0)marker(abstract_ind_instance md)nrec md.(ind_params)Γ
      (firstn md.(ind_npars)args)(firstn md.(ind_npars)represented)
      (nested_constructor_source name md body cd)output (tSort S) older fresh count
@@ -850,7 +857,7 @@ Proof.
  destruct(nested_declared_constructor_source_sorted (Σ:=(global,universes))(wfΣ:=wfΣ)name md body cd c declared)
    as[S source_typed].
  destruct(kernel_normalization assumptions (global,md.(ind_universes))wfΣ)as[source_norm].
- destruct(nested_typed_open_restored_representative_at source_wf source_injectivity (comparison_neutral_injectivity source_comparison) source_norm universes u consistent
+ destruct(nested_typed_open_restored_representative_at source_wf source_injectivity source_comparison source_norm universes u consistent
      entries (mkInd name 0)marker(abstract_ind_instance md)nrec md Γ
      (firstn md.(ind_npars)args)(firstn md.(ind_npars)represented)
      (nested_constructor_source name md body cd)output (tSort S) older fresh bounded npars count
@@ -1076,14 +1083,15 @@ Qed.
 Lemma nested_type_core_rt Γ t :
  clos_refl_trans _ (nested_type_descent Σ)(Γ,source_surface_core t)(Γ,t).
 Proof.
- induction t; cbn [source_surface_core]; try apply rt_refl.
- eapply rt_trans; [exact IHt|apply rt_step; apply ntd_up].
+ induction t; cbn [source_surface_core]; try apply rt_refl;
+ (eapply rt_trans; [|apply rt_step; first [apply ntd_up|apply ntd_upA]]; eassumption).
 Qed.
-Lemma nested_type_reduction_rt Γ x t u :
- positivity_reduction_at Σ Γ x t u -> clos_refl_trans _ (nested_type_descent Σ)(Γ,u)(Γ,t).
+Lemma nested_type_peel_rt Γ t u :
+ positivity_peel_reduction Σ Γ t u -> clos_refl_trans _ (nested_type_descent Σ)(Γ,u)(Γ,t).
 Proof.
- induction 1; [apply rt_refl|].
- eapply rt_trans; [exact IHX|apply rt_step; apply ntd_reduction; assumption].
+ induction 1 as [x|s0 s1 A v chain ih|x y v first chain ih]; [apply rt_refl| |].
+ - eapply rt_trans; [exact ih|apply rt_step; apply ntd_up].
+ - eapply rt_trans; [exact ih|apply rt_step; apply ntd_reduction; exact first].
 Qed.
 Lemma nested_type_core_edge Γ t Δ child :
  nested_type_descent Σ(Δ,child)(Γ,source_surface_core t) ->
@@ -1095,16 +1103,13 @@ Lemma nested_symbolic_raw_type_reduct Γ t raw
  ∥∑ child,clos_trans _ (nested_type_descent Σ)(Γ,child)(Γ,t) *
   (nested_head_saturated signature child * (trans child=raw))∥.
 Proof.
- destruct(nested_positivity_reduct_reflect_plus wfΣ translated signature models t Γ raw saturated step)
-   as[[child[plus erased]]].
- pose proof plus as [u[red[_ last]]].
+ destruct(nested_positivity_reduct_reflect wfΣ translated signature models t Γ raw saturated step)
+   as[[middle[child[[[chain _] last] erased]]]].
  apply sq. exists child. split.
- - eapply nested_type_step_rt; [apply ntd_reduction; exact last|].
-   eapply rt_trans; [exact(nested_type_reduction_rt _ _ _ _ red)|exact(nested_type_core_rt Γ t)].
+ - eapply nested_type_step_rt; [apply ntd_reduction; exact last|exact(nested_type_peel_rt _ _ _ chain)].
  - split;[|exact erased].
-   eapply (nested_head_saturated_reduction wfΣ signature models);
-     [exact(pos_at_reduction Σ _ _ _ _(pos_at_plus_reduction Σ _ _ _ _ plus))|].
-   rw saturated_core. exact saturated.
+   exact(nested_head_saturated_step wfΣ signature models _ _ _ last
+     (positivity_peel_saturated wfΣ signature models _ _ _ chain saturated)).
 Qed.
 Lemma nested_computation_type_reflect kn child parent
  (edge:nested_computation_descent declarations kn child parent):
@@ -1324,15 +1329,16 @@ Lemma nested_surface_core_represented {cf:checker_flags}{gc:GuardChecker}{pc:Pos
  nested_represented_source Σ(Γ,t) -> nested_represented_source Σ(Γ,TemplateConversionSimulations.TemplateConversionReduction.source_surface_core t).
 Proof.
  induction t using PCUICInduction.term_forall_list_ind;intros represented;cbn;try exact represented.
- match goal with IH:nested_represented_source _ _ -> _ |- _ => apply IH end.
- eapply nested_represented_source_transition;[exact wfΣ|exact assumptions| |exact represented].
- apply nrt_computation. apply TemplateNestedPositivityReflection.nsd_up.
+ all: match goal with IH:nested_represented_source _ _ -> _ |- _ => apply IH end.
+ all: eapply nested_represented_source_transition;[exact wfΣ|exact assumptions| |exact represented].
+ all: apply nrt_computation.
+ all: first[apply TemplateNestedPositivityReflection.nsd_up|apply TemplateNestedPositivityReflection.nsd_upA].
 Qed.
 Lemma nested_surface_core_saturated signature t :
  nested_head_saturated signature t -> nested_head_saturated signature(TemplateConversionSimulations.TemplateConversionReduction.source_surface_core t).
 Proof.
  induction t using PCUICInduction.term_forall_list_ind;intros saturated;cbn in *;try exact saturated.
- match goal with IH:is_true(nested_head_saturated _ _) -> _ |- _ => apply IH end. exact saturated.
+ all: match goal with IH:is_true(nested_head_saturated _ _) -> _ |- _ => apply IH end; exact saturated.
 Qed.
 Section Opening.
 Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}{gcc:GuardCheckerCorrect}
@@ -1621,50 +1627,80 @@ Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:Positivi
 Let view:=template_completed_environment_view valid declarations translated.
 Let run:=@nested_backend_reader declarations(template_universes Σ) (template_completed_backend declarations (template_universes Σ)).
 Lemma nested_typed_call_reflect_core q parent(step:nested_typed_call_descent declarations q parent):
- forall Γ ps source T,typing Σ Γ source T->match source with tUp _ _ _=>False|_=>True end->All(fun p=>∑ U,typing Σ Γ p U)ps->
+ forall Γ ps source T,typing Σ Γ source T->nested_typed_nonproof Σ Γ source->
+ match source with tUp _ _ _|tUpA _ _ _=>False|_=>True end->All(fun p=>∑ U,typing Σ Γ p U)ps->
  parent=(trans_local Γ,(map trans ps,trans source))->
- ∥∑ Δ child U formals,nested_source_descent Σ(Δ,child)(Γ,source)*
+ ∥∑ Δ child U formals,Relation_Operators.clos_trans _ (nested_typed_source_descent Σ)(Δ,child)(Γ,source)*
    (typing Σ Δ child U*(All(fun p=>∑ V,typing Σ Δ p V)formals*
      ((forall owner u,PCUICNestedPositivityAbstraction.nested_parameter_instance (Σ:=Σ) owner u Γ ps->PCUICNestedPositivityAbstraction.nested_parameter_instance (Σ:=Σ) owner u Δ formals)*
      (q=(trans_local Δ,(map trans formals,trans child))))))∥.
 Proof.
  destruct step as[rawΓ rawps na A B|rawΓ rawps na A B|
    rawΓ rawps na A B|rawΓ rawps na A B|rawΓ rawps t ind u args a shape member|
-   rawΓ rawps t next step];intros Γ ps source T typed root parameters erased;
+   rawΓ rawps t next step];intros Γ ps source T typed nonproof root parameters erased;
    assert(plain:source_surface_core source=source) by (destruct source; first[reflexivity|contradiction]);
    injection erased as ctx params source_eq;subst rawΓ rawps.
  - destruct(template_trans_product_inv _ _ _ _ (eq_sym source_eq))as[sa[sb[domain[body[[shape left]right]]]]]. rw plain in shape. subst source.
-   apply sq. exists Γ,domain,(tSort sa),ps. split;[constructor|]. split.
+   apply sq. exists Γ,domain,(tSort sa),ps. split;[apply Relation_Operators.t_step; split;[constructor|exact(sq nonproof)]|]. split.
    + exact(unlift_TypUniv(annotated_prod_decl typed)).
    + split;[exact parameters|]. split;[exact(fun _ _ i=>i)|]. now rw left.
  - destruct(template_trans_product_inv _ _ _ _ (eq_sym source_eq))as[sa[sb[domain[body[[shape left]right]]]]]. rw plain in shape. subst source.
    pose proof(inversion_Prod_codom typed)as body_typed.
-   apply sq. exists(vass na sa domain::Γ),body,(tSort sb),(map(lift 1 0)ps). split;[constructor|]. split;[exact body_typed|]. split.
+   apply sq. exists(vass na sa domain::Γ),body,(tSort sb),(map(lift 1 0)ps). split;[apply Relation_Operators.t_step; split;[constructor|exact(sq nonproof)]|]. split;[exact body_typed|]. split.
    + apply(nested_typed_parameters_weaken valid);[exact(typing_wf_local body_typed)|exact parameters].
    + split;[exact(fun o v i=>PCUICNestedPositivityAbstraction.nested_parameter_instance_lift o v Γ ps _ i)|].
      rw nested_trans_lifted_parameters. rw -left -right. reflexivity.
  - destruct(nested_trans_lambda_inv source _ _ _ root (eq_sym source_eq))as[sa[sb[domain[cache[body[[shape left]right]]]]]]. subst source.
    destruct(nested_lambda_inputs typed)as[domain_typed body_typed].
-   apply sq. exists Γ,domain,(tSort sa),ps. split;[constructor|]. split.
+   apply sq. exists Γ,domain,(tSort sa),ps. split;[apply Relation_Operators.t_step; split;[constructor|exact(sq nonproof)]|]. split.
    + exact(unlift_TypUniv domain_typed).
    + split;[exact parameters|]. split;[exact(fun _ _ i=>i)|]. now rw left.
  - destruct(nested_trans_lambda_inv source _ _ _ root (eq_sym source_eq))as[sa[sb[domain[cache[body[[shape left]right]]]]]]. subst source.
    destruct(nested_lambda_inputs typed)as[domain_typed body_typed].
-   apply sq. exists(vass na sa domain::Γ),body,cache,(map(lift 1 0)ps). split;[constructor|]. split;[exact body_typed|]. split.
+   apply sq. exists(vass na sa domain::Γ),body,cache,(map(lift 1 0)ps). split;[apply Relation_Operators.t_step; split;[constructor|exact(sq nonproof)]|]. split;[exact body_typed|]. split.
    + apply(nested_typed_parameters_weaken valid);[exact(typing_wf_local body_typed)|exact parameters].
    + split;[exact(fun o v i=>PCUICNestedPositivityAbstraction.nested_parameter_instance_lift o v Γ ps _ i)|].
      rw nested_trans_lifted_parameters. rw -left -right. reflexivity.
  - subst t. destruct(template_trans_inductive_inv valid injectivity normalization typed shape)as[actual[core arguments]]. rw plain in core. subst source.
    rw -arguments in member. apply in_map_iff in member. destruct member as[child[same member]].
    destruct(All_In _ _ _ member(nested_inductive_arguments typed))as[[U checked]].
-   apply sq. exists Γ,child,U,ps. split;[now constructor|]. split;[exact checked|]. split;[exact parameters|]. split;[exact(fun _ _ i=>i)|]. now rw same.
- - subst t. destruct(direct_positivity_reduct_sound valid injectivity normalization view _ _ _ _ typed (typed_root_unlifted valid injectivity normalization typed root) step)as[[child[reduced erased]]].
-   apply sq. exists Γ,child,T,ps. split;[now constructor|]. split.
-   + exact(positivity_step_typing valid injectivity (comparison_neutral_injectivity comparison) normalization _ _ _ reduced _ typed).1.
-   + split;[exact parameters|]. split;[exact(fun _ _ i=>i)|]. now rw erased.
+   apply sq. exists Γ,child,U,ps. split;[apply Relation_Operators.t_step; split;[now constructor|exact(sq nonproof)]|]. split;[exact checked|]. split;[exact parameters|]. split;[exact(fun _ _ i=>i)|]. now rw same.
+ - subst t.
+   assert (chain : nested_typed_nonproof Σ Γ source ->
+     ∥∑ child U, Relation_Operators.clos_trans _ (nested_typed_source_descent Σ)(Γ,child)(Γ,source) *
+        typing Σ Γ child U * (trans child = next)∥).
+   { refine (direct_positivity_reduct_real_ind valid injectivity (comparison_neutral_injectivity comparison) normalization view Γ
+       (fun x => nested_typed_nonproof Σ Γ x ->
+          ∥∑ child U, Relation_Operators.clos_trans _ (nested_typed_source_descent Σ)(Γ,child)(Γ,x) *
+             typing Σ Γ child U * (trans child = next)∥)
+       _ _ step _ _ _ source T eq_refl typed).
+     - intros s0 s1 A0 X typed_up inner notproof.
+       destruct (inner (nested_up_body_nonproof valid _ _ _ _ _ typed_up)) as [[child [U [[edge typed_child] erased_child]]]].
+       apply sq. exists child, U. split; [split; [|exact typed_child]|exact erased_child].
+       eapply Relation_Operators.t_trans; [exact edge|].
+       apply Relation_Operators.t_step. split; [apply nsd_up|exact (sq notproof)].
+     - intros x y X typed_x silent inner notproof.
+       destruct (inner (nested_step_nonproof valid injectivity (comparison_neutral_injectivity comparison) normalization _ _ _ silent notproof))
+         as [[child [U [[edge typed_child] erased_child]]]].
+       apply sq. exists child, U. split; [split; [|exact typed_child]|exact erased_child].
+       eapply Relation_Operators.t_trans; [exact edge|].
+       apply Relation_Operators.t_step. split; [apply nsd_reduction; exact silent|exact (sq notproof)].
+     - intros x y X typed_x real erased_y notproof.
+       apply sq. exists y, X. split; [split|exact erased_y].
+       + apply Relation_Operators.t_step. split; [apply nsd_reduction; exact real|exact (sq notproof)].
+       + exact (positivity_step_typing valid injectivity (comparison_neutral_injectivity comparison) normalization _ _ _ real _ typed_x).1. }
+   destruct (chain nonproof) as [[child [U [[edge typed_child] erased_child]]]].
+   apply sq. exists Γ,child,U,ps. split;[exact edge|]. split;[exact typed_child|].
+   split;[exact parameters|]. split;[exact(fun _ _ i=>i)|]. now rw erased_child.
 Qed.
 Lemma nested_core_typed Γ t T (typed:typing Σ Γ t T) : ∑ U,typing Σ Γ (source_surface_core t) U.
-Proof. destruct t; try (exists T; exact typed). destruct(source_surface_core_sorted typed) as [s0 h]. exact (tSort s0; h). Qed.
+Proof.
+ revert T typed. induction t; intros T typed; try (exists T; exact typed); cbn [source_surface_core].
+ - match goal with IH : forall T, typing _ _ ?a T -> _ |- ∑ U, typing _ _ (source_surface_core ?a) U =>
+     exact (IH _ (PCUICConversionBoundary.inversion_tUp typed).1) end.
+ - match goal with IH : forall T, typing _ _ ?a T -> _ |- ∑ U, typing _ _ (source_surface_core ?a) U =>
+     exact (IH _ (nested_typed_upA_body typed)) end.
+Qed.
 Lemma nested_type_nonproof Γ A s (typed:typing Σ Γ A (tSort s)) : nested_typed_nonproof Σ Γ A.
 Proof.
  exists (tSort s),(Sort.super s). split;[split;[exact typed|]|].
@@ -1672,14 +1708,20 @@ Proof.
  - destruct s; cbn; discriminate.
 Qed.
 Lemma nested_typed_core_descent Γ t : forall T (typed:typing Σ Γ t T) (nonproof:nested_typed_nonproof Σ Γ t) child,
- nested_source_descent Σ child (Γ,source_surface_core t) ->
+ Relation_Operators.clos_trans _ (nested_typed_source_descent Σ) child (Γ,source_surface_core t) ->
  Relation_Operators.clos_trans _ (nested_typed_source_descent Σ) child (Γ,t).
 Proof.
- induction t; intros T typed nonproof child edge; try (apply Relation_Operators.t_step; split;[exact edge|exact(sq nonproof)]).
- destruct(PCUICConversionBoundary.inversion_tUp typed) as [typedA _].
- eapply Relation_Operators.t_trans.
- - eapply IHt;[exact typedA|exact(nested_type_nonproof _ _ _ typedA)|exact edge].
- - apply Relation_Operators.t_step. split;[apply nsd_up|exact(sq nonproof)].
+ induction t; intros T typed nonproof child edge; try exact edge; cbn [source_surface_core] in edge.
+ - destruct(PCUICConversionBoundary.inversion_tUp typed) as [typedA _].
+   eapply Relation_Operators.t_trans.
+   + match goal with IH : forall T, typing _ _ ?a T -> _, e : Relation_Operators.clos_trans _ _ _ (_,source_surface_core ?a) |- _ =>
+       eapply IH;[exact typedA|exact(nested_type_nonproof _ _ _ typedA)|exact e] end.
+   + apply Relation_Operators.t_step. split;[apply nsd_up|exact(sq nonproof)].
+ - eapply Relation_Operators.t_trans.
+   + match goal with IH : forall T, typing _ _ ?a T -> _, e : Relation_Operators.clos_trans _ _ _ (_,source_surface_core ?a) |- _ =>
+       eapply IH;[exact(nested_typed_upA_body typed)
+         |exact(nested_upA_body_nonproof valid injectivity (comparison_neutral_injectivity comparison) normalization _ _ _ _ _ typed)|exact e] end.
+   + apply Relation_Operators.t_step. split;[apply nsd_upA|exact(sq nonproof)].
 Qed.
 Lemma nested_typed_call_reflect q parent(step:nested_typed_call_descent declarations q parent):
  forall Γ ps source T,typing Σ Γ source T->nested_typed_nonproof Σ Γ source->All(fun p=>∑ U,typing Σ Γ p U)ps->
@@ -1692,7 +1734,9 @@ Proof.
  intros Γ ps source T typed nonproof parameters erased.
  destruct(nested_core_typed _ _ _ typed) as [Uc typedc].
  rw -(template_trans_source_surface_core source) in erased.
- destruct(nested_typed_call_reflect_core q parent step Γ ps _ Uc typedc (source_surface_core_not_lift source) parameters erased)
+ destruct(nested_typed_call_reflect_core q parent step Γ ps _ Uc typedc
+   (nested_core_nonproof valid injectivity (comparison_neutral_injectivity comparison) normalization _ _ _ typed nonproof)
+   (source_surface_core_not_lift source) parameters erased)
    as [[Δ[child[U[formals[edge rest]]]]]].
  apply sq. exists Δ,child,U,formals. split;[|exact rest].
  exact(nested_typed_core_descent Γ source T typed nonproof _ edge).

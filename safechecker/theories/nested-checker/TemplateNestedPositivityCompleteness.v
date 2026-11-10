@@ -79,7 +79,9 @@ Proof.
  |defs idx pre a suffix s s' x narg fn fixrel unfolds count harg
  |na sA sB A B head head' a notfix step ih
  |ci p c c' brs md idecl lookup relevant step ih
- |p u pars s c c' step ih]; cbn[positivity_drop]; intros real metadata; try discriminate real; try reflexivity.
+ |p u pars s c c' step ih
+ |arity s' f f' step ih
+ | | | | | | | ]; cbn[positivity_drop]; intros real metadata; try discriminate real; try reflexivity.
  - cbn[nested_reduction_metadata] in metadata. apply andb_and in metadata as [head_valid children].
    apply andb_and in children as [main branches]. apply andb_and in main as [predicate scrutinee].
    pose proof(nested_metadata_constructor_count _ _ Instance.empty _ scrutinee) as actual_count.
@@ -118,10 +120,10 @@ Proof.
    destruct(AstUtils.decompose_app(trans a.(aa_arg))) as [head actual].
    cbn[fst] in nonvalue. destruct head; try contradiction; exact(ih real child).
  - cbn[nested_reduction_metadata] in metadata. apply andb_and in metadata as [head_metadata arg_metadata].
-   cbn[trans]. rw nested_reduction_guard_app.
-   + rw (direct_positivity_fix_head_trans head (positivity_step_unlifted step real)). exact notfix.
-   + exact(nested_step_erased_app_shape _ _ _ _ step).
-   + exact(ih real head_metadata).
+   pose proof(nested_structural_step_trans wfΣ translated _ _ _ step real (ih real head_metadata)) as reduced.
+   cbn[trans].
+   rw (nested_reduction_guard_snoc declarations _ (trans a) _ (direct_positivity_trans_nonempty head) reduced).
+   exact(ih real head_metadata).
  - cbn[nested_reduction_metadata] in metadata. apply andb_and in metadata as [head_valid children].
    apply andb_and in children as [main branches_valid]. apply andb_and in main as [predicate_valid child].
    pose proof(nested_step_erased_nonvalue _ _ _ _ step real) as nonvalue.
@@ -134,6 +136,7 @@ Proof.
    cbn[trans nested_template_reduction_guard].
    destruct(AstUtils.decompose_app(trans c)) as [head args].
    cbn[fst] in nonvalue. destruct head; try contradiction; exact(ih real metadata).
+ - cbn[nested_reduction_metadata] in metadata. apply andb_and in metadata as [_ metadata]. exact(ih real metadata).
 Qed.
 End Guard.
 Section Simulation.
@@ -188,7 +191,7 @@ Lemma nested_metadata_substitution_step_trans Γ t result values offset
  Some(trans(subst values offset result))).
 Proof.
  eapply nested_metadata_step_trans.
- - exact(nested_positivity_step_substitution Σ values offset Γ t result step).
+ - exact(nested_positivity_step_substitution Σ values offset Σ.1 Γ t result step metadata).
  - now apply nested_reduction_metadata_subst.
 Qed.
 Theorem nested_metadata_substitution_reduction_trans Γ t result values offset
@@ -198,7 +201,7 @@ Theorem nested_metadata_substitution_reduction_trans Γ t result values offset
    (trans(subst values offset result)).
 Proof.
  eapply nested_metadata_reduction_trans.
- - exact(nested_positivity_reduction_substitution Σ values offset Γ t result steps).
+ - exact(nested_positivity_reduction_substitution wfΣ values offset Γ t result steps metadata).
  - now apply nested_reduction_metadata_subst.
 Qed.
 Theorem nested_metadata_constructor_instance_reduction_trans Γ t result instance actual
@@ -208,7 +211,7 @@ Theorem nested_metadata_constructor_instance_reduction_trans Γ t result instanc
    (trans(nested_constructor_instance instance actual result)).
 Proof.
  eapply nested_metadata_reduction_trans.
- - exact(nested_positivity_reduction_constructor_instance Σ Γ t result instance actual steps).
+ - exact(nested_positivity_reduction_constructor_instance wfΣ Γ t result instance actual steps metadata).
  - now apply nested_constructor_instance_reduction_metadata.
 Qed.
 End Simulation.
@@ -290,9 +293,13 @@ Lemma nested_typed_exhaustive_ordinary_reduction_complete heads bound rec (close
  graph worker (nt_argument heads bound rec #|Γ| (trans t)) true.
 Proof.
  induction red as [t|t u v reduction red ih]; intros T typed accepted; [exact accepted|].
- eapply nested_typed_argument_step_complete.
- - rw (nested_inspection_reduct_unopened _ _ _ _ closed). exact(nested_positivity_step_trans wfΣ hInj hNorm view _ _ _ reduction _ typed).
- - exact(ih _ (positivity_step_typing wfΣ hInj hHeads hNorm _ _ _ reduction _ typed).1 accepted).
+ pose proof(nested_positivity_step_trans wfΣ hInj hNorm view _ _ _ reduction _ typed) as simulated.
+ pose proof(ih _ (positivity_step_typing wfΣ hInj hHeads hNorm _ _ _ reduction _ typed).1 accepted) as rest.
+ destruct(positivity_drop reduction).
+ - (* A silent push leaves the erasure unchanged (TO_REVIEW note 98). *)
+   rw -simulated. exact rest.
+ - eapply nested_typed_argument_step_complete; [|exact rest].
+   rw (nested_inspection_reduct_unopened _ _ _ _ closed). exact simulated.
 Qed.
 
 Theorem nested_typed_exhaustive_ordinary_argument_complete heads bound (closed:nested_opened kn heads=false) Γ t (positive:positive_cstr_arg Σ kn md Γ t) :
@@ -913,7 +920,8 @@ Proof.
       |heads0 Γ0 t0 reduct reduction positive
       |heads0 Γ0 ind u args member free
       |heads0 Γ0 ind u args container body nrec declared single indices index foreign parameters bounded arity absent closed captures positive
-      |heads0 Γ0 s s' A positive].
+      |heads0 Γ0 s s' A positive
+      |heads0 Γ0 upT ups upf positive].
      all:subst heads0. all:cbn[nested_cargument_fixfree]in fixfree.
      + rw -scoped(nested_absent_trans kn Γ0 t0 free)in present;discriminate.
      + cbn[trans]. apply nested_typed_exhaustive_argument_occurrence_post.
@@ -969,6 +977,8 @@ Proof.
                   intros t0 t0_ready. cbv beta. rewrite nested_reduction_metadata_lift. exact t0_ready.
                ** apply forallb_forall. intros t0 _. reflexivity.
      + rw erased -flags. exact(complete heads Γ0 A eq_refl scoped flags erased missing valid_term positive fixfree).
+     + cbn[nested_reduction_metadata] in valid_term. move/andP: valid_term => [_ valid_term].
+       rw erased -flags. exact(complete heads Γ0 upf eq_refl scoped flags erased missing valid_term positive fixfree).
    }
    change(nested_orec_post post(worker(nt_argument heads bound rec depth raw))
      (fun result=>forall Γ t,#|Γ|=depth->rec=nested_rec_flags Σ Γ->trans t=raw->

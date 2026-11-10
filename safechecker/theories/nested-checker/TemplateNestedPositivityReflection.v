@@ -29,7 +29,7 @@ Local Open Scope type_scope.
 
 (** Erasure forgets root lifts (TO_REVIEW.md, 56). *)
 Lemma nested_up_of_trans p r : up_of p r -> trans r = trans p.
-Proof. induction 1; [reflexivity|exact IHup_of]. Qed.
+Proof. induction 1; [reflexivity|exact IHup_of|exact IHup_of]. Qed.
 Section TypedUniformReduction.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
  {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
@@ -59,19 +59,24 @@ Theorem nested_uniform_reduction_simulate Γ t result
 Proof.
  induction reduces as [t|t next result step rest ih]; intros T typed.
  - constructor.
- - eapply nur_step.
-   + exact (direct_positivity_step_trans wfΣ hInj hNorm view _ _ _ step _ typed).
-   + apply (ih T). exact (positivity_step_typing wfΣ hInj hHeads hNorm _ _ _ step _ typed).1.
+ - pose proof (direct_positivity_step_trans wfΣ hInj hNorm view _ _ _ step _ typed) as simulated.
+   pose proof (ih T (positivity_step_typing wfΣ hInj hHeads hNorm _ _ _ step _ typed).1) as tail.
+   revert simulated. destruct (positivity_drop step); intro simulated.
+   + rewrite <- simulated. exact tail.
+   + eapply nur_step; [exact simulated|exact tail].
 Qed.
 
 Theorem nested_up_reduct_simulate Γ t result (reduces : up_reduct Σ Γ t result) :
  forall T, typing Σ Γ t T ->
  nested_uniform_reduction declarations (trans t) (trans result) * ∑ U, typing Σ Γ result U.
 Proof.
- induction reduces as [a b red|s s' a b red ih|a b c ab ihab bc ihbc]; intros T typed.
+ induction reduces as [a b red|s s' a b red ih|upT s' a b red ih|a b c ab ihab bc ihbc]; intros T typed.
  - split; [exact (nested_uniform_reduction_simulate _ _ _ red _ typed)|].
    exists T. exact (nested_positivity_reduction_typing _ _ _ red _ typed).
  - exact (ih _ (PCUICConversionBoundary.inversion_tUp typed).1).
+ - destruct (PCUICComputationalNormalSound.ComputationalSoundness.inversion_tUpA_parts typed)
+     as (na0&sA0&sB0&A0&B0&s0&sT0&sU0&_&body&_).
+   exact (ih _ body).
  - destruct (ihab T typed) as [first [U typedb]]. destruct (ihbc U typedb) as [second last].
    split; [exact (nested_uniform_reduction_trans _ _ _ first second)|exact last].
 Qed.
@@ -125,6 +130,7 @@ Proof.
   cbn [template_origin_parts nested_head_saturated source_surface_core trans] in *;
   try discriminate.
  all: try exact (IHt pre saturated signature_count parts).
+ all: try exact (IHt2 pre saturated signature_count parts).
  all: try (destruct (template_origin_parts t3) as [h pre'] eqn:inner;
    injection parts as -> <-; apply andb_true_iff in saturated as [saturated _];
    destruct (IHt3 pre' saturated signature_count eq_refl) as [bound _];
@@ -144,6 +150,7 @@ Proof.
   cbn [template_origin_parts nested_head_saturated source_surface_core trans] in *;
   try discriminate.
  all: try exact (IHt pre saturated signature_count parts).
+ all: try exact (IHt2 pre saturated signature_count parts).
  all: try (destruct (template_origin_parts t3) as [h pre'] eqn:inner;
    injection parts as -> <-; apply andb_true_iff in saturated as [saturated _];
    destruct (IHt3 pre' saturated signature_count eq_refl) as [bound _];
@@ -208,8 +215,13 @@ Import ssreflect ssrbool.
 Local Open Scope type_scope.
 Import TemplateConversionTranslation TemplateConversionSimulation TemplateConversionEnvironment.
 
+Lemma nested_root_not_up t :
+ match t with tUp _ _ _ | tUpA _ _ _ => False | _ => True end ->
+ match t with tUp _ _ _ => False | _ => True end.
+Proof. destruct t; intro root; first [exact I|contradiction]. Qed.
+
 Lemma nested_trans_lambda_inv t na A body :
- match t with tUp _ _ _ => False | _ => True end -> trans t = Ast.tLambda na A body ->
+ match t with tUp _ _ _ | tUpA _ _ _ => False | _ => True end -> trans t = Ast.tLambda na A body ->
  ∑ sa sb C D b, (t = tLambda na sa sb C D b) * (trans C = A) * (trans b = body).
 Proof.
  intros root. destruct t; cbn [trans]; try discriminate; try contradiction.
@@ -281,6 +293,15 @@ Lemma nested_trans_lifted_parameters parameters :
  map trans (map(lift 1 0) parameters)=map(Ast.lift 1 0)(map trans parameters).
 Proof. rw !map_map. apply map_ext. intro t. apply trans_lift. Qed.
 
+(* The body of a typed arity lift is typed at its stored arity. *)
+Lemma nested_typed_upA_body {cf:checker_flags}{gc:GuardChecker}{Σ:global_env_ext}{Γ T s' f X} :
+ typing Σ Γ (tUpA T s' f) X -> typing Σ Γ f T.
+Proof.
+ intro typed.
+ destruct(PCUICComputationalNormalSound.ComputationalSoundness.inversion_tUpA_parts typed)
+   as (?&?&?&?&?&?&?&?&_&hf&_). exact hf.
+Qed.
+
 Section Typed.
 Context {cf:checker_flags} {gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc:PCUICGuardSpecification.GuardCheckerCorrect}
  {Σ:global_env_ext} (wfΣ:wf Σ) (hInj:DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
@@ -300,7 +321,8 @@ Proof.
  |parameters Γ na sA sB A B A' B' domain body
  |parameters Γ na sA sB A B b A' b' domain body
  |parameters Γ t next output reduction rest
- |parameters Γ s s' A A' rest].
+ |parameters Γ s s' A A' rest |
+ parameters Γ upT ups upf upf' rest].
  - apply nra_closed. now rw no_ind_occ_trans.
  - cbn[trans]. rw -skipn_map. eapply nra_recursive.
    + apply AstUtils.decompose_app_mkApps. reflexivity.
@@ -333,6 +355,7 @@ Proof.
    + exact(nested_uniform_reduction_simulate wfΣ hInj hHeads hNorm view _ _ _ reduction _ typed).
    + exact(reflect _ _ _ _ rest _ (positivity_reduction_typing wfΣ hInj hHeads hNorm _ _ _ reduction _ typed)).
  - cbn[trans]. exact(reflect _ _ _ _ rest _ (PCUICConversionBoundary.inversion_tUp typed).1).
+ - cbn[trans]. exact(reflect _ _ _ _ rest _ (nested_typed_upA_body typed)).
 Defined.
 
 End Typed.
@@ -472,7 +495,8 @@ Proof.
    |parameters Γ na sa sb A B A' B' domain codomain
    |parameters Γ na sa sb A B b A' b' domain body
    |parameters Γ t reduct result reduces rest
-   |parameters Γ s s' A A' rest]; cbn [closedn] in *.
+   |parameters Γ s s' A A' rest
+   |parameters Γ upT ups upf upf' rest]; cbn [closedn] in *.
  - exact ready.
  - now apply forallb_skipn.
  - revert args args' children ready. fix fields 3.
@@ -492,6 +516,8 @@ Proof.
  - apply (preserve _ _ _ _ rest k).
    exact (positivity_reduction_closed Σ Γ t reduct reduces k ready).
  - exact (preserve _ _ _ _ rest k ready).
+ - move/andP: ready => [arity_closed body_closed]. apply/andP. split; [exact arity_closed|].
+   exact (preserve _ _ _ _ rest k body_closed).
 Qed.
 
 Theorem nested_constructor_instance_closed Σ owner marker v nrec parameters Γ source abstracted
@@ -618,7 +644,9 @@ Inductive nested_source_descent {cf:checker_flags} (Σ:global_env_ext) :
 | nsd_reduction Γ t next : positivity_step Σ Γ t next ->
  nested_source_descent Σ (Γ,next) (Γ,t)
 | nsd_up Γ s s' A :
- nested_source_descent Σ (Γ,A) (Γ,tUp s s' A).
+ nested_source_descent Σ (Γ,A) (Γ,tUp s s' A)
+| nsd_upA Γ T s' f :
+ nested_source_descent Σ (Γ,f) (Γ,tUpA T s' f).
 
 (** Head reduction reads a term below its root lifts, as [trans] does. *)
 Definition nested_head_descent {cf:checker_flags} (Σ:global_env_ext) Γ (next source : term) : Prop :=
@@ -633,46 +661,52 @@ Context {cf:checker_flags} {gc:GuardChecker}{pc:PositivityCriterion}{pst:Positiv
  (view:template_environment_view Σ declarations).
 
 Lemma nested_normalization_surface_unlifted t :
- match t with tUp _ _ _ => False | _ => True end -> source_surface_core t = t.
+ match t with tUp _ _ _ | tUpA _ _ _ => False | _ => True end -> source_surface_core t = t.
 Proof. destruct t; cbn; tauto. Qed.
 
-(** A raw step from an erased lifted term is matched by peeling the root
-    lifts ([nsd_up]) and then a source step, hence the transitive closure. *)
+(** A raw step from the erasure of a term with no lift at its root is
+    matched by a source descent, except that a silent source step (a lift
+    dropped or pushed, erasure unchanged) hands the raw step over to its
+    reduct, which has a smaller lift debt. *)
 Lemma nested_abstraction_descent_reflect_unlifted source raw
  (step:nested_abstraction_descent declarations raw source) :
  forall Γ original T, typing Σ Γ original T -> trans original=source ->
- match original with tUp _ _ _ => False | _ => True end ->
- ∥ ∑ Δ child U, nested_source_descent Σ (Δ,child) (Γ,original) *
+ match original with tUp _ _ _ | tUpA _ _ _ => False | _ => True end ->
+ (forall result U, (lift_debt result < lift_debt original)%nat ->
+   typing Σ Γ result U -> trans result = source ->
+   ∥ ∑ Δ child V, clos_trans _ (nested_source_descent Σ) (Δ,child) (Γ,result) *
+     typing Σ Δ child V * (trans child=raw) ∥) ->
+ ∥ ∑ Δ child U, clos_trans _ (nested_source_descent Σ) (Δ,child) (Γ,original) *
    typing Σ Δ child U * (trans child=raw) ∥.
 Proof.
- destruct step; intros Γ original T typed erased root.
+ destruct step; intros Γ original T typed erased root silent.
  all: pose proof (nested_normalization_surface_unlifted original root) as core.
  - destruct(template_trans_product_inv _ _ _ _ erased)
      as [sa [sb [domain [body [[shape left] right]]]]].
    rw core in shape. subst original.
    apply sq. exists Γ,domain,(tSort sa). split; [split|].
-   + constructor.
+   + apply t_step. constructor.
    + exact(unlift_TypUniv(annotated_prod_decl typed)).
    + exact left.
  - destruct(template_trans_product_inv _ _ _ _ erased)
      as [sa [sb [domain [body [[shape left] right]]]]].
    rw core in shape. subst original.
    apply sq. exists (vass na sa domain::Γ),body,(tSort sb). split; [split|].
-   + constructor.
+   + apply t_step. constructor.
    + exact(inversion_Prod_codom typed).
    + exact right.
  - destruct(nested_trans_lambda_inv _ _ _ _ root erased)
      as [sa [sb [domain [cache [body [[-> left] right]]]]]].
    destruct(nested_lambda_inputs typed) as [domain_typed body_typed].
    apply sq. exists Γ,domain,(tSort sa). split; [split|].
-   + constructor.
+   + apply t_step. constructor.
    + exact(unlift_TypUniv domain_typed).
    + exact left.
  - destruct(nested_trans_lambda_inv _ _ _ _ root erased)
      as [sa [sb [domain [cache [body [[-> left] right]]]]]].
    destruct(nested_lambda_inputs typed) as [domain_typed body_typed].
    apply sq. exists (vass na sa domain::Γ),body,cache. split; [split|].
-   + constructor.
+   + apply t_step. constructor.
    + exact body_typed.
    + exact right.
  - rw -erased in H.
@@ -682,33 +716,55 @@ Proof.
    destruct H0 as [child_arg [same member]].
    destruct(All_In _ _ _ member (nested_inductive_arguments typed)) as [[U arg_typed]].
    apply sq. exists Γ,child_arg,U. split; [split|].
-   + now constructor.
+   + apply t_step. now constructor.
    + exact arg_typed.
    + exact same.
  - rw -erased in H.
-   destruct(direct_positivity_reduct_sound wfΣ hInj hNorm view _ _ _ _ typed (typed_root_unlifted wfΣ hInj hNorm typed root) H)
+   destruct(direct_positivity_reduct_sound wfΣ hInj hNorm view _ _ _ _ typed (nested_root_not_up _ root) H)
      as [[next_term [reduced next_erased]]].
-   apply sq. exists Γ,next_term,T. split; [split|].
-   + now constructor.
-   + exact(positivity_step_typing wfΣ hInj hHeads hNorm _ _ _ reduced _ typed).1.
-   + exact next_erased.
+   pose proof (positivity_step_typing wfΣ hInj hHeads hNorm _ _ _ reduced _ typed).1 as next_typed.
+   pose proof (positivity_silent_debt reduced) as debt.
+   revert next_erased debt. destruct (positivity_drop reduced); intros next_erased debt.
+   + destruct (silent next_term T (proj1 (debt eq_refl)) next_typed (eq_trans next_erased erased))
+       as [[Δ [child [U [[smaller child_typed] same]]]]].
+     apply sq. exists Δ, child, U. split; [split|].
+     * eapply t_trans; [exact smaller|]. apply t_step. now constructor.
+     * exact child_typed.
+     * exact same.
+   + apply sq. exists Γ,next_term,T. split; [split|].
+     * apply t_step. now constructor.
+     * exact next_typed.
+     * exact next_erased.
 Qed.
 
+(** The root lifts are peeled ([nsd_up], [nsd_upA]); the induction is on
+    the lift debt, which a silent step decreases. *)
 Lemma nested_abstraction_descent_reflect source raw
  (step:nested_abstraction_descent declarations raw source) :
  forall Γ t T, typing Σ Γ t T -> trans t=source ->
  ∥ ∑ Δ child U, clos_trans _ (nested_source_descent Σ) (Δ,child) (Γ,t) *
    typing Σ Δ child U * (trans child=raw) ∥.
 Proof.
- intros Γ t. induction t; intros T typed erased.
- all: try (destruct (nested_abstraction_descent_reflect_unlifted _ _ step Γ _ T typed erased I)
-   as [[Δ [child [U [[smaller child_typed] same]]]]];
-   apply sq; exists Δ, child, U; split; [split; [now apply t_step|exact child_typed]|exact same]).
- match goal with ih : forall T : term, _ |- _ =>
-   destruct (ih _ (PCUICConversionBoundary.inversion_tUp typed).1 erased)
-     as [[Δ [child [U [[smaller child_typed] same]]]]] end.
- apply sq. exists Δ, child, U. split; [split; [|exact child_typed]|exact same].
- eapply t_trans; [exact smaller|apply t_step; apply nsd_up].
+ intros Γ t T typed erased.
+ pose (n := S (lift_debt t)).
+ assert (bound : (lift_debt t < n)%nat) by (subst n; lia). clearbody n.
+ revert t T typed erased bound.
+ induction n as [|n outer]; intros t; [intros; lia|].
+ induction t; intros T typed erased bound.
+ all: try (apply (nested_abstraction_descent_reflect_unlifted _ _ step Γ _ T typed erased I);
+   intros result U smaller result_typed result_erased;
+   apply (outer result U result_typed result_erased); lia).
+ - assert (inner : (lift_debt t < S n)%nat) by (cbn [lift_debt] in bound; lia).
+   destruct (IHt _ (PCUICConversionBoundary.inversion_tUp typed).1 erased inner)
+     as [[Δ [child [U [[smaller child_typed] same]]]]].
+   apply sq. exists Δ, child, U. split; [split; [|exact child_typed]|exact same].
+   eapply t_trans; [exact smaller|apply t_step; apply nsd_up].
+ - destruct (PCUICComputationalNormalSound.ComputationalSoundness.inversion_tUpA_parts typed)
+     as (? & ? & ? & ? & ? & ? & ? & ? & -> & hf & _).
+   assert (inner : (lift_debt t2 < S n)%nat) by (cbn [lift_debt] in bound; lia).
+   destruct (IHt2 _ hf erased inner) as [[Δ [child [U [[smaller child_typed] same]]]]].
+   apply sq. exists Δ, child, U. split; [split; [|exact child_typed]|exact same].
+   eapply t_trans; [exact smaller|apply t_step; apply nsd_upA].
 Qed.
 
 Theorem nested_source_accessibility_trans Γ t
@@ -730,8 +786,11 @@ Qed.
 Lemma nested_surface_core_typed Γ t T : typing Σ Γ t T ->
  ∑ U, typing Σ Γ (source_surface_core t) U.
 Proof.
- destruct t; intros typed; try (exists T; exact typed).
- destruct (source_surface_core_sorted typed) as [s0 sorted]. exists (tSort s0). exact sorted.
+ revert T. induction t; intros T typed; try (exists T; exact typed).
+ - destruct (source_surface_core_sorted wfΣ hInj hNorm typed) as [s0 sorted]. exists (tSort s0). exact sorted.
+ - destruct (PCUICComputationalNormalSound.ComputationalSoundness.inversion_tUpA_parts typed)
+     as (? & ? & ? & ? & ? & ? & ? & ? & -> & hf & _).
+   exact (IHt2 _ hf).
 Qed.
 
 Lemma nested_reduction_accessibility_trans Γ t
@@ -744,10 +803,13 @@ Proof.
  constructor. intros raw step.
  rw -(template_trans_source_surface_core t) in step.
  destruct(direct_positivity_reduct_sound wfΣ hInj hNorm view _ _ _ _ core_typed
-   (typed_root_unlifted wfΣ hInj hNorm core_typed (source_surface_core_not_lift t)) step)
+   (nested_root_not_up _ (source_surface_core_not_lift t)) step)
    as [[next [reduced erased]]].
- rw -erased. apply (ih next (sq reduced) U).
- exact(positivity_step_typing wfΣ hInj hHeads hNorm _ _ _ reduced _ core_typed).1.
+ pose proof (ih next (sq reduced) U
+   (positivity_step_typing wfΣ hInj hHeads hNorm _ _ _ reduced _ core_typed).1) as next_acc.
+ revert erased. destruct (positivity_drop reduced); intro erased.
+ - rw erased in next_acc. exact (Acc_inv next_acc step).
+ - rw -erased. exact next_acc.
 Qed.
 
 End Reflection.
@@ -785,7 +847,7 @@ Proof.
    exact(PCUICNormalComplete.deep_whnf_nostep wfΣ hNorm hInj head
      (positivity_step_certified wfΣ hInj hHeads hNorm _ _ _ step _ typed)).
  - constructor. intros next [step].
-   pose proof(PCUICNormalComplete.weak_head_step_unique wfΣ _ _ _ _ steps1
+   pose proof(PCUICNormalComplete.weak_head_step_unique wfΣ hNorm hInj _ _ _ _ steps1
      (positivity_step_certified wfΣ hInj hHeads hNorm _ _ _ step _ typed)) as same.
    subst next. eapply build; [exact steps2|exact head|].
    exact(positivity_step_typing wfΣ hInj hHeads hNorm _ _ _ step _ typed).1.
@@ -822,9 +884,14 @@ Qed.
     accessibility is measured by the weak-head reduction to a weak-head
     normal form, counting only the steps that the surface core takes:
     dropping, merging and pushing a lift are not counted. *)
-Definition up_step_weight (t u : term) : nat :=
+Fixpoint up_step_weight (t u : term) : nat :=
  match t with
- | tUp _ _ A => match A with tUp _ _ _ => 0 | _ => match u with tUp _ _ _ => 1 | _ => 0 end end
+ | tUp _ _ A =>
+   match A with
+   | tUp _ _ _ => 0
+   | _ => match u with tUp _ _ A' => up_step_weight A A' | _ => 0 end
+   end
+ | tUpA _ _ f => match u with tUpA _ _ f' => up_step_weight f f' | _ => 0 end
  | _ => 1
  end.
 
@@ -859,6 +926,47 @@ Proof.
    end.
 Qed.
 
+Lemma mkApps_upA_nil f l a b c : mkApps f l = tUpA a b c -> l = [].
+Proof.
+ destruct l using rev_ind; [reflexivity|]. rewrite PCUICAstUtils.mkApps_app. cbn. discriminate.
+Qed.
+
+Lemma mkApps_upA_head f l a b c : mkApps f l = tUpA a b c -> f = tUpA a b c.
+Proof. intros e. pose proof(mkApps_upA_nil _ _ _ _ _ e). subst l. exact e. Qed.
+
+Lemma whne_not_upA Γ a b t : C.certified_derivation Σ (C.nj_whne Γ (tUpA a b t)) -> False.
+Proof.
+ intros h. inversion h; subst.
+ all: match goal with
+   | H : mkApps _ _ = tUpA _ _ _ |- _ => discriminate(mkApps_upA_head _ _ _ _ _ H)
+   | H : tUpA _ _ _ = mkApps _ _ |- _ => discriminate(mkApps_upA_head _ _ _ _ _ (eq_sym H))
+   end.
+Qed.
+
+(** An arity lift steps only below it, and is a weak head normal form
+    exactly when the lifted function is one. *)
+Lemma upA_step_cases Γ T s' f u : C.whred1 Σ Γ (tUpA T s' f) u ->
+ ∑ f', (u = tUpA T s' f') * C.whred1 Σ Γ f f'.
+Proof.
+ intros h. unfold C.whred1 in h. inversion h; subst.
+ all: try (exfalso; match goal with
+   | H : mkApps _ _ = tUpA _ _ _ |- _ => discriminate(mkApps_upA_head _ _ _ _ _ H)
+   | H : tUpA _ _ _ = mkApps _ _ |- _ => discriminate(mkApps_upA_head _ _ _ _ _ (eq_sym H))
+   end).
+ eexists. split; [reflexivity|eassumption].
+Qed.
+
+Lemma whnf_upA_inv Γ T s' f : C.whnf Σ Γ (tUpA T s' f) -> C.whnf Σ Γ f.
+Proof.
+ intros head. unfold C.whnf in head. inversion head; subst.
+ all: try (exfalso; match goal with
+   | H : C.certified_derivation _ (C.nj_whne _ (tUpA _ _ _)) |- _ => exact(whne_not_upA _ _ _ _ H)
+   | H : mkApps _ _ = tUpA _ _ _ |- _ => discriminate(mkApps_upA_head _ _ _ _ _ H)
+   | H : tUpA _ _ _ = mkApps _ _ |- _ => discriminate(mkApps_upA_head _ _ _ _ _ (eq_sym H))
+   end).
+ assumption.
+Qed.
+
 Lemma up_step_cases Γ s s' A u : C.whred1 Σ Γ (tUp s s' A) u ->
  (u = A) +
  (∑ s0 A0, (A = tUp s0 s A0) * (u = tUp s0 s' A0)) +
@@ -878,12 +986,13 @@ Proof.
 Qed.
 
 Lemma surface_core_idem t : source_surface_core (source_surface_core t) = source_surface_core t.
-Proof. induction t; try reflexivity. exact IHt. Qed.
+Proof. induction t; try reflexivity; [exact IHt|exact IHt2]. Qed.
 
 Lemma whnf_surface_core_nostep Γ t : C.whnf Σ Γ t -> forall v, C.whred1 Σ Γ (source_surface_core t) v -> False.
 Proof.
- intros head v step. destruct t; try (exact(PCUICNormalComplete.deep_whnf_nostep wfΣ hNorm hInj head step)).
- unfold C.whnf in head. depelim head.
+ induction t; intros head v step; try (exact(PCUICNormalComplete.deep_whnf_nostep wfΣ hNorm hInj head step)).
+ 2:{ exact (IHt2 (whnf_upA_inv _ _ _ _ head) v step). }
+ clear IHt. unfold C.whnf in head. depelim head.
  all: try (exfalso; match goal with H:C.certified_derivation _ (C.nj_whne _ (tUp _ _ _)) |- _ => exact(whne_not_up _ _ _ _ H) end).
  all: try (exfalso; match goal with H : tUp _ _ _ = mkApps _ _ |- _ => discriminate(mkApps_up_head _ _ _ _ _ (eq_sym H)) end).
  all: cbn in step.
@@ -891,8 +1000,8 @@ Proof.
    first [apply C.dn_whnf_ind|apply C.dn_whnf_sort]).
  assert(inner:C.whnf Σ Γ t) by (apply C.dn_whnf_ne; exact head).
  assert(core:source_surface_core t = t).
- { destruct t; try reflexivity. exfalso.
-   exact(whne_not_up _ _ _ _ head). }
+ { destruct t; try reflexivity; exfalso;
+     [exact(whne_not_up _ _ _ _ head)|exact(whne_not_upA _ _ _ _ head)]. }
  rewrite core in step.
  exact(PCUICNormalComplete.deep_whnf_nostep wfΣ hNorm hInj inner step).
 Qed.
@@ -900,32 +1009,53 @@ Qed.
 Lemma term_up_shape t : (∑ a b t0, t = tUp a b t0) + (term_unlifted t).
 Proof. destruct t; try (right; exact I). left. do 3 eexists. reflexivity. Qed.
 
-Lemma surface_core_unlifted t : term_unlifted t -> source_surface_core t = t.
-Proof. destruct t; try reflexivity. contradiction. Qed.
+Lemma surface_core_unlifted t :
+ match t with tUp _ _ _ | tUpA _ _ _ => False | _ => True end -> source_surface_core t = t.
+Proof. destruct t; try reflexivity; contradiction. Qed.
 
-Lemma up_step_weight_unlifted t u : term_unlifted t -> up_step_weight t u = 1.
-Proof. destruct t; try reflexivity. contradiction. Qed.
+Lemma up_step_weight_unlifted t u :
+ match t with tUp _ _ _ | tUpA _ _ _ => False | _ => True end -> up_step_weight t u = 1.
+Proof. destruct t; try reflexivity; contradiction. Qed.
 
 Lemma up_step_weight_drop a b t : up_step_weight (tUp a b t) t = 0.
 Proof. destruct t; reflexivity. Qed.
 
-Lemma up_step_weight_inner a b t t' : term_unlifted t -> up_step_weight (tUp a b t) (tUp a b t') = 1.
+Lemma up_step_weight_inner a b t t' : term_unlifted t ->
+ up_step_weight (tUp a b t) (tUp a b t') = up_step_weight t t'.
 Proof. destruct t; try reflexivity. contradiction. Qed.
 
 Lemma prod_nostep Γ na sA sB A B v : C.whred1 Σ Γ (tProd na sA sB A B) v -> False.
 Proof. exact(PCUICNormalComplete.deep_whnf_nostep wfΣ hNorm hInj (C.dn_whnf_prod _ _ _ _ _ _ _)). Qed.
 
+(** A step of a term under its root lifts either leaves the surface core
+    alone (a lift dropped or merged), or pushes a lift into a product, or is
+    a step of the surface core. Only the last is counted. *)
+Lemma up_step_shape Γ W : forall W', C.whred1 Σ Γ W W' ->
+ ((source_surface_core W' = source_surface_core W) * (up_step_weight W W' = 0)) +
+ ((forall v, C.whred1 Σ Γ (source_surface_core W') v -> False) *
+  (forall v, C.whred1 Σ Γ (source_surface_core W) v -> False) * (up_step_weight W W' = 0)) +
+ (∑ X', C.whred1 Σ Γ (source_surface_core W) X' *
+   (source_surface_core W' = source_surface_core X') * (up_step_weight W W' = 1)).
+Proof.
+ induction W; intros W' step.
+ all: try (right; exists W'; split; [split; [exact step|reflexivity]|reflexivity]).
+ - destruct(up_step_cases _ _ _ _ _ step) as [[[same'|[s0 [A0 [-> ->]]]]|[na [sA [sB [A0 [B [-> ->]]]]]]]|[notup [A' [-> inner]]]].
+   + subst W'. left. left. split; [reflexivity|apply up_step_weight_drop].
+   + left. left. split; reflexivity.
+   + left. right. split; [split|reflexivity]; cbn; apply prod_nostep.
+   + rewrite up_step_weight_inner; [exact notup|]. exact (IHW _ inner).
+ - destruct (upA_step_cases _ _ _ _ _ step) as [f' [-> inner]].
+   exact (IHW2 _ inner).
+Qed.
+
 Lemma counted_red_core_stuck Γ W m : counted_red Γ W m ->
  (forall v, C.whred1 Σ Γ (source_surface_core W) v -> False) -> m = 0.
 Proof.
  intros cr. induction cr as [W head|W W' m step rest IH]; intros stuck; [reflexivity|].
- destruct(term_up_shape W) as [[a [b [W0 ->]]]|unlifted].
- - destruct(up_step_cases _ _ _ _ _ step) as [[[same|[s0 [A0 [-> ->]]]]|[na [sA [sB [A0 [B [-> ->]]]]]]]|[notup [A' [-> inner]]]].
-   + subst W'. rewrite up_step_weight_drop IH; [exact stuck|reflexivity].
-   + cbn. apply IH. exact stuck.
-   + cbn. apply IH. cbn. apply prod_nostep.
-   + exfalso. apply(stuck A'). cbn. rewrite surface_core_unlifted; [exact notup|exact inner].
- - exfalso. apply(stuck W'). rewrite surface_core_unlifted; [exact unlifted|exact step].
+ destruct (up_step_shape _ _ _ step) as [[[core weight]|[[stuck' _] weight]]|[X' [[stepX _] _]]].
+ - rewrite weight. apply IH. rewrite core. exact stuck.
+ - rewrite weight. apply IH. exact stuck'.
+ - exfalso. exact (stuck _ stepX).
 Qed.
 
 Lemma counted_red_core_unique Γ U n : counted_red Γ U n ->
@@ -933,38 +1063,37 @@ Lemma counted_red_core_unique Γ U n : counted_red Γ U n ->
 Proof.
  intros cr. induction cr as [U head|U U' n step rest IH]; intros W m crW same.
  - symmetry. apply(counted_red_core_stuck _ _ _ crW). rewrite -same. exact(whnf_surface_core_nostep _ _ head).
- - assert(shape:((source_surface_core U' = source_surface_core U) * (up_step_weight U U' = 0)) +
-     ((forall v, C.whred1 Σ Γ (source_surface_core U') v -> False) *
-      (forall v, C.whred1 Σ Γ (source_surface_core U) v -> False) * (up_step_weight U U' = 0)) +
-     (∑ X', C.whred1 Σ Γ (source_surface_core U) X' * (source_surface_core U' = source_surface_core X') * (up_step_weight U U' = 1))).
-   { destruct(term_up_shape U) as [[a [b [U0 ->]]]|unlifted].
-     - destruct(up_step_cases _ _ _ _ _ step) as [[[same'|[s0 [A0 [-> ->]]]]|[na [sA [sB [A0 [B [-> ->]]]]]]]|[notup [A' [-> inner]]]].
-       + subst U'. left. left. split; [reflexivity|apply up_step_weight_drop].
-       + left. left. split; reflexivity.
-       + left. right. split; [split|reflexivity]; cbn; apply prod_nostep.
-       + right. exists A'. cbn. rewrite surface_core_unlifted; [exact notup|].
-         split; [split; [exact inner|reflexivity]|].
-         destruct U0; cbn in *; first [reflexivity|contradiction].
-     - right. exists U'. rewrite surface_core_unlifted; [exact unlifted|].
-       split; [split; [exact step|reflexivity]|]. exact(up_step_weight_unlifted _ _ unlifted). }
-   destruct shape as [[[core weight]|[[stuck stuckU] weight]]|[X' [[stepX coreU'] weight]]].
+ - destruct (up_step_shape _ _ _ step) as [[[core weight]|[[stuck stuckU] weight]]|[X' [[stepX coreU'] weight]]].
    + rewrite weight. cbn. eapply IH; [exact crW|]. rewrite core. exact same.
    + rewrite weight. cbn. rewrite(counted_red_core_stuck _ _ _ rest stuck).
      symmetry. apply(counted_red_core_stuck _ _ _ crW). rewrite -same. exact stuckU.
    + rewrite weight. clear weight. rewrite same in stepX. clear same step.
      induction crW as [W headW|W W' m stepW restW IHW].
      * exfalso. exact(whnf_surface_core_nostep _ _ headW _ stepX).
-     * destruct(term_up_shape W) as [[a [b [W0 ->]]]|unlifted].
-       -- destruct(up_step_cases _ _ _ _ _ stepW) as [[[same'|[s0 [A0 [-> ->]]]]|[na [sA [sB [A0 [B [-> ->]]]]]]]|[notup [A' [-> inner]]]].
-          ++ subst W'. rewrite up_step_weight_drop. apply IHW. exact stepX.
-          ++ cbn. apply IHW. exact stepX.
-          ++ exfalso. exact(prod_nostep _ _ _ _ _ _ _ stepX).
-          ++ cbn in stepX. rewrite surface_core_unlifted in stepX; [exact notup|].
-             pose proof(PCUICNormalComplete.weak_head_step_unique wfΣ _ _ _ _ stepX inner) as e. subst A'.
-             rewrite up_step_weight_inner; [exact notup|]. f_equal. eapply IH; [exact restW|]. rewrite coreU'. reflexivity.
-       -- rewrite surface_core_unlifted in stepX; [exact unlifted|].
-          pose proof(PCUICNormalComplete.weak_head_step_unique wfΣ _ _ _ _ stepX stepW) as e. subst W'.
-          rewrite up_step_weight_unlifted; [exact unlifted|]. f_equal. eapply IH; [exact restW|exact coreU'].
+     * destruct (up_step_shape _ _ _ stepW) as [[[coreW weightW]|[[_ stuckW] _]]|[X'' [[stepX'' coreW'] weightW]]].
+       -- rewrite weightW. apply IHW. rewrite coreW. exact stepX.
+       -- exfalso. exact (stuckW _ stepX).
+       -- pose proof(PCUICNormalComplete.weak_head_step_unique wfΣ hNorm hInj _ _ _ _ stepX stepX'') as e. subst X''.
+          rewrite weightW. f_equal. eapply IH; [exact restW|]. rewrite coreU' coreW'. reflexivity.
+Qed.
+
+(** The sort of an arity is never [sSProp]. *)
+Lemma nested_sort_wf Γ s T : typing Σ Γ (tSort s) T -> wf_sort Σ s.
+Proof. intro h. depind h; eauto. Qed.
+
+Lemma arity_sorted_nonproof T : forall Γ s sT, arity_concl T = Some s ->
+ typing Σ Γ T (tSort sT) -> Sort.is_sprop sT = false.
+Proof.
+ induction T; intros Γ s0 sT concl typed; cbn [arity_concl] in concl; try discriminate concl.
+ - rewrite (PCUICNormalComplete.sort_is_prop_unique wfΣ hNorm hInj typed
+     (type_Sort Σ Γ _ (typing_wf_local typed) (nested_sort_wf _ _ _ typed))).
+   match goal with |- Sort.is_sprop (Sort.super ?k) = false => destruct k; reflexivity end.
+ - pose proof (PCUICTelescopeWf.inversion_Prod_codom typed) as cod.
+   rewrite (PCUICNormalComplete.sort_is_prop_unique wfΣ hNorm hInj typed
+     (type_Prod _ _ _ _ _ _ _ (PCUICAnnotatedSpine.annotated_prod_decl typed) cod)).
+   match goal with |- Sort.is_sprop (Sort.sort_of_product ?a ?b) = false =>
+     transitivity (Sort.is_sprop b); [destruct a, b; reflexivity|] end.
+   exact (IHT2 _ _ _ concl cod).
 Qed.
 
 Definition head_typed_nonproof Γ t :=
@@ -981,13 +1110,31 @@ Qed.
 
 Lemma surface_core_typed_nonproof Γ t : head_typed_nonproof Γ t -> head_typed_nonproof Γ (source_surface_core t).
 Proof.
- intros typed. destruct t; try exact typed.
- destruct typed as [A [s0 [[typed _] _]]].
- destruct(source_surface_core_sorted typed) as [k core_sorted].
- exists (tSort k), (Sort.super k). split; [split|].
- - exact core_sorted.
- - exact(type_Sort Σ Γ k (typing_wf_local core_sorted) (typing_wf_sort wfΣ core_sorted)).
- - destruct k; reflexivity.
+ induction t; intros typed; try exact typed.
+ - destruct typed as [A [s0 [[typed _] _]]].
+   destruct(source_surface_core_sorted wfΣ hInj hNorm typed) as [k core_sorted].
+   exists (tSort k), (Sort.super k). split; [split|].
+   + exact core_sorted.
+   + exact(type_Sort Σ Γ k (typing_wf_local core_sorted) (typing_wf_sort wfΣ core_sorted)).
+   + destruct k; reflexivity.
+ - destruct typed as [A [s0 [[typed _] _]]].
+   destruct (PCUICComputationalNormalSound.ComputationalSoundness.inversion_tUpA_parts typed)
+     as (na' & sA' & sB' & A' & B' & s1 & sT & sU & -> & hf & hP & hc & _).
+   apply IHt2. exists (tProd na' sA' sB' A' B'), sT. split; [split|]; [exact hf|exact hP|].
+   exact (arity_sorted_nonproof (tProd na' sA' sB' A' B') _ _ _ hc hP).
+Qed.
+
+(** The body of a typed arity lift is a typed non-proof: its type is the
+    stored arity, whose sort is never [sSProp] (TO_REVIEW note 108). *)
+Lemma upA_body_typed_nonproof Γ T s' f X : typing Σ Γ (tUpA T s' f) X ->
+ ∑ sT, typing Σ Γ f T * typing Σ Γ T (tSort sT) * (sT <> sSProp).
+Proof.
+ intro typed.
+ destruct (PCUICComputationalNormalSound.ComputationalSoundness.inversion_tUpA_parts typed)
+   as (na' & sA' & sB' & A' & B' & s1 & sT & sU & -> & hf & hP & hc & _).
+ exists sT. split; [split|]; [exact hf|exact hP|].
+ pose proof (arity_sorted_nonproof (tProd na' sA' sB' A' B') _ _ _ hc hP) as nonproof.
+ intros ->. discriminate nonproof.
 Qed.
 
 Theorem nested_head_typed_accessible Γ t : head_typed_nonproof Γ t -> Acc (nested_head_descent Σ Γ) t.
@@ -1002,7 +1149,7 @@ Proof.
  destruct(counted_red_of_typed _ _ next_typed) as [m next_counted].
  pose proof(cr_step _ _ _ _ (positivity_step_certified wfΣ hInj hHeads hNorm _ _ _ step _ core_t) next_counted) as core_counted.
  rewrite up_step_weight_unlifted in core_counted.
- { pose proof(source_surface_core_not_lift t) as h. unfold term_unlifted. exact h. }
+ { exact (source_surface_core_not_lift t). }
  pose proof(counted_red_core_unique _ _ _ counted _ _ core_counted (eq_sym (surface_core_idem t))) as weight.
  apply(IH m); [lia|exact next_typed|exact next_counted].
 Qed.
@@ -1052,6 +1199,183 @@ Lemma nested_reduct_unfold declarations t result :
 Proof.
  unfold nested_template_reduct. destruct nested_template_reduction_guard; intro result_eq;
  [now split|discriminate].
+Qed.
+Lemma nested_reduction_guard_fix declarations ds idx args narg body
+ (relevant:template_fix_relevance ds idx=Some Relevant)
+ (unfolded:template_unfold false ds idx=Some(narg,body)) :
+ nested_template_reduction_guard declarations (Ast.mkApps (Ast.tFix ds idx) args)=
+ match nth_error args narg with
+ | Some arg => match AstUtils.decompose_app arg with
+   | (Ast.tConstruct ind k _,arguments) => nested_template_constructor_count declarations ind k arguments
+   | _ => match direct_positivity_select (nested_template_reduction_guard declarations) args narg with
+     | Some valid => valid | None => true end end
+ | None => true end.
+Proof.
+ destruct args as [|a args].
+ - destruct narg; reflexivity.
+ - cbn[Ast.mkApps nested_template_reduction_guard]. now rw relevant unfolded.
+Qed.
+(** The erasures that an applied function is waiting at: a lambda, and a
+    fixpoint spine that does not have its recursive argument yet. The
+    Template reduct of an application of anything else reduces the function. *)
+Definition rigid_erasure (x:Ast.term) : bool :=
+ match AstUtils.decompose_app x with
+ | (Ast.tLambda _ _ _,[]) => true
+ | (Ast.tFix ds idx,args) =>
+   match template_unfold false ds idx with Some(narg,_) => #|args| <=? narg | None => false end
+ | _ => false
+ end.
+Lemma nested_fix_head_shape x ds idx args
+ (nonempty:match x with Ast.tApp _ [] => False | _ => True end) :
+ AstUtils.decompose_app x=(Ast.tFix ds idx,args) -> x=Ast.mkApps (Ast.tFix ds idx) args.
+Proof.
+ destruct x; cbn; intro dec; inversion dec; subst; try reflexivity.
+ destruct args; [exact(False_rect _ nonempty)|reflexivity].
+Qed.
+Lemma nested_reduct_extra_fix declarations ds idx args a raw
+ (reduces:nested_template_reduct declarations (Ast.mkApps (Ast.mkApps (Ast.tFix ds idx) args) [a])=Some raw) :
+ (rigid_erasure (Ast.mkApps (Ast.tFix ds idx) args)=true) +
+ (∑ raw', (nested_template_reduct declarations (Ast.mkApps (Ast.tFix ds idx) args)=Some raw') *
+   (raw=Ast.mkApps raw' [a])).
+Proof.
+ destruct(nested_reduct_unfold _ _ _ reduces) as [guard selected].
+ rewrite AstUtils.mkApps_app in selected. rewrite AstUtils.mkApps_app in guard.
+ rewrite direct_positivity_reduct_fix in selected. unfold direct_positivity_fix in selected.
+ destruct(template_fix_relevance ds idx) as [[|]|] eqn:relevance; try discriminate selected.
+ destruct(template_unfold false ds idx) as [[narg body]|] eqn:unfolding; try discriminate selected.
+ destruct(#|args| <=? narg) eqn:compared;
+  [apply Nat.leb_le in compared; rename compared into short
+  |apply Nat.leb_gt in compared; rename compared into long].
+ - left. unfold rigid_erasure. rewrite (AstUtils.decompose_app_mkApps (Ast.tFix ds idx) args eq_refl).
+   cbn beta iota. rewrite unfolding. cbn beta iota. now apply Nat.leb_le.
+ - right.
+   assert(guard':nested_template_reduction_guard declarations (Ast.mkApps (Ast.tFix ds idx) args)=true).
+   { rewrite (nested_reduction_guard_fix _ _ _ _ _ _ relevance unfolding).
+     rewrite (nested_reduction_guard_fix _ _ _ _ _ _ relevance unfolding) in guard.
+     rewrite !direct_positivity_select_nth. rewrite !direct_positivity_select_nth in guard.
+     rewrite (nth_error_app1 args [a] long) in guard. exact guard. }
+   unfold nested_template_reduct. rewrite guard'.
+   rewrite direct_positivity_reduct_fix. unfold direct_positivity_fix. rewrite relevance unfolding.
+   rewrite direct_positivity_select_nth. rewrite direct_positivity_select_nth in selected.
+   rewrite (nth_error_app1 args [a] long) in selected.
+   destruct(nth_error args narg) as [arg|] eqn:chosen; [|discriminate selected].
+   cbn [option_map] in selected |- *.
+   rewrite firstn_app skipn_app in selected.
+   replace (narg - #|args|) with 0 in selected by lia.
+   replace (S narg - #|args|) with 0 in selected by lia.
+   change (firstn 0 [a]) with (@nil Ast.term) in selected.
+   change (skipn 0 [a]) with [a] in selected.
+   rewrite app_nil_r in selected.
+   destruct(AstUtils.decompose_app arg) as [head arguments].
+   destruct head; cbn [fst] in selected |- *.
+   all: try (destruct(direct_positivity_reduct declarations arg) as [next|]; [|discriminate selected]).
+   all: injection selected as <-; eexists; split; [reflexivity|].
+   all: rewrite AstUtils.mkApps_app -?app_assoc; reflexivity.
+Qed.
+Definition template_is_lambda (x:Ast.term) : bool :=
+ match x with Ast.tLambda _ _ _ => true | _ => false end.
+Lemma nested_reduct_extra declarations x a raw
+ (nonempty:match x with Ast.tApp _ [] => False | _ => True end)
+ (reduces:nested_template_reduct declarations (Ast.mkApps x [a])=Some raw) :
+ (rigid_erasure x=true) +
+ (∑ raw', (nested_template_reduct declarations x=Some raw') * (raw=Ast.mkApps raw' [a])).
+Proof.
+ destruct(direct_positivity_fix_head x) eqn:fixhead.
+ - unfold direct_positivity_fix_head in fixhead.
+   destruct(AstUtils.decompose_app x) as [h args] eqn:dec. cbn [fst] in fixhead.
+   destruct h; try discriminate fixhead.
+   lazymatch type of dec with _=(Ast.tFix ?ds ?idx,_) =>
+     rewrite (nested_fix_head_shape x ds idx args nonempty dec) in reduces |- *;
+     exact(nested_reduct_extra_fix declarations ds idx args a raw reduces)
+   end.
+ - destruct(template_is_lambda x) eqn:lambda.
+   + left. destruct x; try discriminate lambda. reflexivity.
+   + right.
+     assert(shape:match x with Ast.tLambda _ _ _ | Ast.tApp _ [] => False | _=>True end).
+     { destruct x; first [exact I|discriminate lambda|exact nonempty]. }
+     rewrite (nested_reduct_app declarations x [a] fixhead shape) in reduces.
+     destruct(nested_template_reduct declarations x) as [raw'|]; [|discriminate reduces].
+     injection reduces as <-. exists raw'. split; reflexivity.
+Qed.
+Lemma template_decompose_app_snoc x a :
+ AstUtils.decompose_app (Ast.mkApps x [a])=
+ (fst (AstUtils.decompose_app x), snd (AstUtils.decompose_app x) ++ [a]).
+Proof. destruct x; reflexivity. Qed.
+Lemma rigid_erasure_app x a : rigid_erasure (Ast.mkApps x [a])=true -> rigid_erasure x=true.
+Proof.
+ unfold rigid_erasure. rewrite template_decompose_app_snoc.
+ destruct(AstUtils.decompose_app x) as [h l]. cbn [fst snd].
+ destruct h; try discriminate.
+ all: try (destruct l; discriminate).
+ destruct(template_unfold false _ _) as [[narg body]|]; [|discriminate].
+ rewrite length_app. cbn [length]. intro short. apply Nat.leb_le in short. apply Nat.leb_le. lia.
+Qed.
+Definition template_cofix_head (x:Ast.term) : bool :=
+ match fst (AstUtils.decompose_app x) with Ast.tCoFix _ _ => true | _ => false end.
+Lemma template_cofix_head_app x a : template_cofix_head (Ast.mkApps x [a])=template_cofix_head x.
+Proof. unfold template_cofix_head. now rewrite template_decompose_app_snoc. Qed.
+(** The guard of an application and the guard of its function. A real step
+    may sit under an arity lift, whose erasure is the erasure of its body, so
+    the erased function of an application that steps can be a fixpoint
+    spine: the two lemmas below cover every head. *)
+Lemma nested_fix_head_view x
+ (nonempty:match x with Ast.tApp _ [] => False | _ => True end) :
+ direct_positivity_fix_head x=true -> ∑ ds idx args, x=Ast.mkApps (Ast.tFix ds idx) args.
+Proof.
+ unfold direct_positivity_fix_head.
+ destruct(AstUtils.decompose_app x) as [head args] eqn:parts. cbn[fst].
+ destruct head; intro fixhead; try discriminate fixhead.
+ do 3 eexists. exact(nested_fix_head_shape _ _ _ _ nonempty parts).
+Qed.
+Lemma nested_reduction_guard_fix_snoc declarations ds idx args a :
+ nested_template_reduction_guard declarations (Ast.mkApps (Ast.tFix ds idx) (args++[a]))=true ->
+ nested_template_reduction_guard declarations (Ast.mkApps (Ast.tFix ds idx) args)=true.
+Proof.
+ destruct(template_fix_relevance ds idx) as [[|]|] eqn:relevance;
+ destruct(template_unfold false ds idx) as [[narg body]|] eqn:unfolding.
+ all: try (intros _; destruct args as [|b args]; [reflexivity|];
+   cbn[Ast.mkApps nested_template_reduction_guard]; rewrite relevance ?unfolding; reflexivity).
+ rewrite !(nested_reduction_guard_fix _ _ _ _ _ _ relevance unfolding).
+ rewrite !direct_positivity_select_nth.
+ destruct(nth_error args narg) as [arg|] eqn:chosen; [|intros _; reflexivity].
+ pose proof(long:=nth_error_Some_length chosen).
+ rewrite (nth_error_app1 args [a] long) chosen. exact id.
+Qed.
+Lemma nested_reduction_guard_unapp declarations x a
+ (nonempty:match x with Ast.tApp _ [] => False | _ => True end) :
+ nested_template_reduction_guard declarations (Ast.mkApps x [a])=true ->
+ nested_template_reduction_guard declarations x=true.
+Proof.
+ destruct(direct_positivity_fix_head x) eqn:fixhead.
+ - destruct(nested_fix_head_view x nonempty fixhead) as [ds [idx [args ->]]].
+   rewrite AstUtils.mkApps_app. apply nested_reduction_guard_fix_snoc.
+ - destruct(template_is_lambda x) eqn:lambda.
+   + intros _. destruct x; cbn in lambda; try discriminate lambda. reflexivity.
+   + assert(shape:match x with Ast.tLambda _ _ _ | Ast.tApp _ [] => False | _ => True end).
+     { destruct x; cbn in lambda; try discriminate lambda; try exact I; exact nonempty. }
+     pose proof(nested_reduction_guard_app declarations x [a] fixhead shape) as same.
+     rewrite same. exact id.
+Qed.
+Lemma nested_reduction_guard_snoc declarations x a raw
+ (nonempty:match x with Ast.tApp _ [] => False | _ => True end)
+ (reduced:direct_positivity_reduct declarations x=Some raw) :
+ nested_template_reduction_guard declarations (Ast.mkApps x [a])=
+ nested_template_reduction_guard declarations x.
+Proof.
+ destruct(direct_positivity_fix_head x) eqn:fixhead.
+ - destruct(nested_fix_head_view x nonempty fixhead) as [ds [idx [args ->]]].
+   rewrite direct_positivity_reduct_fix in reduced. unfold direct_positivity_fix in reduced.
+   destruct(template_fix_relevance ds idx) as [[|]|] eqn:relevance; try discriminate reduced.
+   destruct(template_unfold false ds idx) as [[narg body]|] eqn:unfolding; try discriminate reduced.
+   rewrite AstUtils.mkApps_app.
+   rewrite !(nested_reduction_guard_fix _ _ _ _ _ _ relevance unfolding).
+   rewrite !direct_positivity_select_nth.
+   destruct(nth_error args narg) as [arg|] eqn:chosen; [|discriminate reduced].
+   pose proof(long:=nth_error_Some_length chosen).
+   rewrite (nth_error_app1 args [a] long) chosen. reflexivity.
+ - assert(shape:match x with Ast.tLambda _ _ _ | Ast.tApp _ [] => False | _ => True end).
+   { destruct x; try exact I; try discriminate reduced. exact nonempty. }
+   exact(nested_reduction_guard_app declarations x [a] fixhead shape).
 Qed.
 Lemma nested_raw_subst_context_length values k ctx :
  #|template_subst_context values k ctx|= #|ctx|.
@@ -1146,64 +1470,12 @@ Proof.
  unfold template_fix_relevance, fix_recursive_relevance. rw nth_error_map.
  destruct(nth_error ds idx) as [d|]; [|reflexivity]. cbn. now rw trans_telescope_binder_eq.
 Qed.
-(** Positivity reductions whose every source erases to one raw term: the
-    lift drops at elimination positions (TO_REVIEW note 61), followed by the
-    single step that the Template reduct performs. Erasure forgets lifts, so
-    one Template step reflects to such a reduction rather than to one step. *)
+(** One Template reduct step, read back on the annotated term. Erasure
+    forgets lifts, so the annotated term may first have to move a lift out of
+    the way: a silent step keeps the erasure and lowers [lift_debt]. A lift
+    at the root of the term has no step and is peeled by the caller. *)
 Section LiftDrops.
 Context (Σ:global_env_ext).
-Inductive positivity_reduction_at (Γ:context) (x:Ast.term) : term -> term -> Type :=
-| pos_at_refl t : positivity_reduction_at Γ x t t
-| pos_at_step t u v : trans t=x -> positivity_step Σ Γ t u ->
-   positivity_reduction_at Γ x u v -> positivity_reduction_at Γ x t v.
-Lemma pos_at_reduction Γ x t u :
- positivity_reduction_at Γ x t u -> positivity_reduction Σ Γ t u.
-Proof. induction 1; [apply pos_red_refl|eapply pos_red_step; eassumption]. Qed.
-Lemma pos_at_trans Γ x t u v : positivity_reduction_at Γ x t u ->
- positivity_reduction_at Γ x u v -> positivity_reduction_at Γ x t v.
-Proof. induction 1; [easy|intro rest; econstructor; eauto]. Qed.
-Lemma pos_at_index Γ x y t u : x=y -> positivity_reduction_at Γ x t u -> positivity_reduction_at Γ y t u.
-Proof. now intros <-. Qed.
-Lemma pos_at_single Γ t u : positivity_step Σ Γ t u -> positivity_reduction_at Γ (trans t) t u.
-Proof. intro step. econstructor; [reflexivity|exact step|apply pos_at_refl]. Qed.
-Lemma pos_at_context Γ (F:term->term) x y t u
- (erasure:forall s, trans s=x -> trans(F s)=y)
- (stepF:forall s s', trans s=x -> positivity_step Σ Γ s s' -> positivity_step Σ Γ (F s) (F s')) :
- positivity_reduction_at Γ x t u -> positivity_reduction_at Γ y (F t) (F u).
-Proof. induction 1; [apply pos_at_refl|econstructor; eauto]. Qed.
-Lemma pos_at_core_drop Γ (F:term->term) A
- (erasure:forall s s' B, trans(F(tUp s s' B))=trans(F B))
- (dropF:forall s s' B, positivity_step Σ Γ (F(tUp s s' B)) (F B)) :
- positivity_reduction_at Γ (trans(F A)) (F A) (F(source_surface_core A)).
-Proof.
- induction A; cbn [source_surface_core]; try apply pos_at_refl.
- econstructor; [reflexivity|apply dropF|]. rw erasure. assumption.
-Qed.
-(** A reduction of that shape that performs at least one step: its last
-    step is the one the Template reduct performs. *)
-Definition pos_at_plus Γ x t v :=
- ∑ u, positivity_reduction_at Γ x t u * ((trans u=x) * positivity_step Σ Γ u v).
-Lemma pos_at_plus_reduction Γ x t v : pos_at_plus Γ x t v -> positivity_reduction_at Γ x t v.
-Proof.
- intros [u [r [e st]]]. eapply pos_at_trans; [exact r|].
- econstructor; [exact e|exact st|apply pos_at_refl].
-Qed.
-Lemma plus_single Γ t u : positivity_step Σ Γ t u -> pos_at_plus Γ (trans t) t u.
-Proof. intro st. exists t. split; [apply pos_at_refl|split; [reflexivity|exact st]]. Qed.
-Lemma plus_context Γ (F:term->term) x y t u
- (erasure:forall s, trans s=x -> trans(F s)=y)
- (stepF:forall s s', trans s=x -> positivity_step Σ Γ s s' -> positivity_step Σ Γ (F s) (F s')) :
- pos_at_plus Γ x t u -> pos_at_plus Γ y (F t) (F u).
-Proof.
- intros [m [r [e st]]]. exists (F m).
- split; [exact(pos_at_context Γ F x y t m erasure stepF r)|split; [exact(erasure m e)|exact(stepF m u e st)]].
-Qed.
-Lemma plus_trans Γ x t u v : positivity_reduction_at Γ x t u -> pos_at_plus Γ x u v -> pos_at_plus Γ x t v.
-Proof. intros r [m [r' rest]]. exists m. split; [exact(pos_at_trans Γ x t u m r r')|exact rest]. Qed.
-Lemma plus_index Γ x y t u : x=y -> pos_at_plus Γ x t u -> pos_at_plus Γ y t u.
-Proof. now intros <-. Qed.
-Lemma plus_cons Γ x t u v : trans t=x -> positivity_step Σ Γ t u -> pos_at_plus Γ x u v -> pos_at_plus Γ x t v.
-Proof. intros e st. apply plus_trans. econstructor; [exact e|exact st|apply pos_at_refl]. Qed.
 Lemma spine_unlifted_fix t : fix_spine t=true -> spine_unlifted t.
 Proof. unfold fix_spine,spine_unlifted. destruct(fst(decompose_app t)); try discriminate; intros _; exact I. Qed.
 Lemma fix_spine_erasure s : fix_spine s=true -> direct_positivity_fix_head(trans s)=true.
@@ -1218,49 +1490,16 @@ Proof.
  unfold spine_unlifted. destruct(fst(decompose_app t)); (left; exact I) || (right; intro absurd; exact absurd).
 Qed.
 Lemma core_unlifted t : spine_unlifted t -> source_surface_core t=t.
-Proof. destruct t; intro unlifted; try reflexivity. unfold spine_unlifted in unlifted. cbn in unlifted. contradiction. Qed.
+Proof. destruct t; intro unlifted; try reflexivity; unfold spine_unlifted in unlifted; cbn in unlifted; contradiction. Qed.
 Lemma size_core t : size(source_surface_core t)<=size t.
 Proof. induction t; cbn [source_surface_core size]; lia. Qed.
 Lemma saturated_core signature t :
  nested_head_saturated signature (source_surface_core t)=nested_head_saturated signature t.
-Proof. induction t; try reflexivity. exact IHt. Qed.
-Lemma core_mkApps h l : match h with tUp _ _ _ => False | _ => True end ->
+Proof. induction t; try reflexivity; assumption. Qed.
+(** A lift in an application spine drops by one step below the root. *)
+Lemma core_mkApps h l : match h with tUp _ _ _ | tUpA _ _ _ => False | _ => True end ->
  source_surface_core(mkApps h l)=mkApps h l.
 Proof. induction l in h|-*; intro root; [now destruct h|cbn [mkApps]; apply IHl; exact I]. Qed.
-(** A lift in an application spine drops by one step below the root. *)
-Lemma app_spine_up_step Γ f : ~spine_unlifted f -> forall na sA sB A B a,
- ∑ f', positivity_step Σ Γ (tApp na sA sB A B f a) (tApp na sA sB A B f' a) *
-  (trans f'=trans f) * (size f'<size f) *
-  (forall signature, nested_head_saturated signature f'=nested_head_saturated signature f).
-Proof.
- induction f; intros lifted na0 sA0 sB0 A0 B0 a0;
-  try (exfalso; apply lifted; unfold spine_unlifted; cbn; exact I).
- all: lazymatch goal with
- | |- context [tApp _ _ _ _ _ (tUp ?s ?s' ?g) _] =>
-   exists g; refine(((_,_),_),_); [apply pos_up_app|reflexivity|cbn; lia|reflexivity]
- | |- context [tApp _ _ _ _ _ (tApp ?na ?sA ?sB ?A ?B ?g ?b) _] =>
-   pose proof(spine_lifted_nofix _ lifted) as nofix;
-   rw spine_unlifted_app in lifted;
-   lazymatch goal with IH : ~spine_unlifted g -> _ |- _ =>
-     destruct(IH lifted na sA sB A B b) as [g' [[[step erased] smaller] same]] end;
-   exists(tApp na sA sB A B g' b); refine(((_,_),_),_);
-   [apply pos_step_app; [exact nofix|exact step]|cbn [trans]; now rw erased|cbn; lia|
-    intro signature; cbn [nested_head_saturated]; now rw same]
- end.
-Qed.
-Lemma spine_up_step Γ t : ~spine_unlifted t -> match t with tUp _ _ _ => False | _ => True end ->
- ∑ t', positivity_step Σ Γ t t' * (trans t'=trans t) * (size t'<size t) *
-  (forall signature, nested_head_saturated signature t'=nested_head_saturated signature t).
-Proof.
- destruct t; intros lifted root; try contradiction;
-  try (exfalso; apply lifted; unfold spine_unlifted; cbn; exact I).
- rw spine_unlifted_app in lifted.
- lazymatch goal with |- context [positivity_step _ _ (tApp ?na ?sA ?sB ?A ?B ?f ?a)] =>
-   destruct(app_spine_up_step Γ f lifted na sA sB A B a) as [f' [[[step erased] smaller] same]];
-   exists(tApp na sA sB A B f' a); refine(((_,_),_),_);
-   [exact step|cbn [trans]; now rw erased|cbn; lia|intro signature; cbn [nested_head_saturated]; now rw same]
- end.
-Qed.
 (** A spine whose erasure has a cofixpoint head and no lift at its head is
     a cofixpoint spine. *)
 Lemma nested_cofix_spine_readback t rawds idx rawargs (unlifted:spine_unlifted t)
@@ -1271,7 +1510,7 @@ Proof.
  destruct (decompose_app t) as [h args] eqn:source.
  pose proof (not_app := decompose_app_notApp _ _ _ source).
  pose proof (rebuilt := decompose_app_inv source).
- assert (root : match h with tUp _ _ _ => False | _ => True end).
+ assert (root : match h with tUp _ _ _ | tUpA _ _ _ => False | _ => True end).
  { unfold spine_unlifted in unlifted. rewrite source in unlifted. exact unlifted. }
  rw (template_decompose_trans source) in decomposed.
  injection decomposed as heads arguments.
@@ -1284,8 +1523,206 @@ Proof.
    + exact arguments.
  - destruct prim as [tag value]. destruct value; discriminate heads.
 Qed.
+Definition root_up (c:term) : Type := ∑ s s' A, c=tUp s s' A.
+Definition silent_step (Γ:context) (c:term) : Type :=
+ ∑ c' (step:positivity_step Σ Γ c c'), (trans c'=trans c) * (positivity_drop step=true).
+Inductive nested_progress (Γ:context) (t:term) (raw:Ast.term) : Type :=
+| np_silent u (step:positivity_step Σ Γ t u) :
+   trans u=trans t -> positivity_drop step=true -> nested_progress Γ t raw
+| np_real u : positivity_step Σ Γ t u -> trans u=raw -> nested_progress Γ t raw.
+Lemma np_of_silent Γ t raw : silent_step Γ t -> nested_progress Γ t raw.
+Proof. intros [u [step [same drop]]]. exact(np_silent Γ t raw u step same drop). Qed.
+Lemma silent_upA Γ T s' g : root_up g + silent_step Γ g -> silent_step Γ (tUpA T s' g).
+Proof.
+ intros [[s1 [s2 [A ->]]]|[g' [step [same drop]]]].
+ - exists (tUpA T s' A), (pos_upA_up Σ Γ T s' s1 s2 A). split; reflexivity.
+ - exists (tUpA T s' g'), (pos_step_upA Σ Γ T s' g g' step). split; [exact same|exact drop].
+Qed.
+Lemma silent_app Γ na sA sB A B f a : fix_spine f=false ->
+ root_up f + silent_step Γ f -> silent_step Γ (tApp na sA sB A B f a).
+Proof.
+ intros nofix [[s1 [s2 [A0 ->]]]|[f' [step [same drop]]]].
+ - exists (tApp na sA sB A B A0 a), (pos_up_app Σ Γ na sA sB A B s1 s2 A0 a). split; reflexivity.
+ - exists (tApp na sA sB A B f' a), (pos_step_app Σ Γ na sA sB A B f f' a nofix step).
+   split; [cbn [trans]; now rewrite same|exact drop].
+Qed.
+Lemma silent_app_upA Γ na sA sB A B T s' g a :
+ pos_lift_value g || pos_cofix_value g=true -> silent_step Γ (tApp na sA sB A B (tUpA T s' g) a).
+Proof.
+ intro value. destruct(arity_pushable T) eqn:pushable.
+ - unfold arity_pushable in pushable.
+   destruct(arity_core T) eqn:core; try discriminate pushable.
+   destruct(arity_concl _) eqn:concl; try discriminate pushable.
+   destruct(pos_lift_value g) eqn:lifted.
+   + eexists _, (pos_upA_beta Σ Γ na sA sB A B T _ _ _ _ _ _ s' g a core concl lifted).
+     split; [now rewrite trans_up_at|reflexivity].
+   + eexists _, (pos_upA_cofix Σ Γ na sA sB A B T _ _ _ _ _ _ s' g a core concl value).
+     split; [now rewrite trans_up_at|reflexivity].
+ - eexists _, (pos_upA_app Σ Γ na sA sB A B T s' g a pushable value). split; reflexivity.
+Qed.
+Lemma lift_value_cases f : pos_lift_value f=true ->
+ (∑ na sA sB A B b, f=tLambda na sA sB A B b) +
+ (∑ T s' g, (f=tUpA T s' g) * (pos_lift_value g=true)) + (fix_spine f=true).
+Proof.
+ intro value. destruct f.
+ all: try (left; left; do 6 eexists; reflexivity).
+ all: try (left; right; do 3 eexists; split; [reflexivity|exact value]).
+ all: right; destruct(pos_lift_value_fix_inv _ value I) as [mfix' [idx' [args' [d' [[shape _] _]]]]];
+   rewrite shape; apply fix_spine_fix.
+Qed.
+Lemma head_cofix_app na sA sB A B f a :
+ PCUICNormalSyntax.head_cofix (tApp na sA sB A B f a)=PCUICNormalSyntax.head_cofix f.
+Proof.
+ unfold PCUICNormalSyntax.head_cofix, head. cbn [decompose_app decompose_app_rec].
+ now rewrite fst_decompose_app_rec.
+Qed.
+Lemma rigid_fix_spine t : fix_spine t=true -> rigid_erasure (trans t)=true -> pos_lift_value t=true.
+Proof.
+ intros fixed rigid. unfold fix_spine in fixed.
+ destruct(decompose_app t) as [h args] eqn:dec. cbn [fst] in fixed.
+ destruct h; try discriminate fixed.
+ pose proof(decompose_app_inv dec) as shape.
+ unfold rigid_erasure in rigid. rewrite (template_decompose_trans dec) in rigid.
+ cbn [template_origin_head template_origin_prefix map app] in rigid.
+ change (trans (tFix mfix idx)) with (Ast.tFix (map template_erased_definition mfix) idx) in rigid.
+ cbn beta iota in rigid. rewrite trans_unfold_fix in rigid.
+ rewrite shape pos_lift_value_fix. unfold unfold_fix in rigid.
+ destruct(nth_error mfix idx) as [d|]; [|discriminate rigid].
+ cbn [option_map fst snd] in rigid. rewrite length_map in rigid. exact rigid.
+Qed.
+(** A term that erases to a waiting function is a lift value, or moves. *)
+Lemma rigid_value_app Γ na sA sB A B f a
+ (IH:rigid_erasure (trans f)=true -> (pos_lift_value f=true) + root_up f + silent_step Γ f)
+ (rigid:rigid_erasure (trans (tApp na sA sB A B f a))=true) :
+ (pos_lift_value (tApp na sA sB A B f a)=true) + root_up (tApp na sA sB A B f a) +
+ silent_step Γ (tApp na sA sB A B f a).
+Proof.
+ destruct(fix_spine f) eqn:fixed.
+ - left; left. apply rigid_fix_spine; [now rewrite fix_spine_app|exact rigid].
+ - right. pose proof rigid as rigid'. cbn [trans] in rigid'. apply rigid_erasure_app in rigid'.
+   destruct(IH rigid') as [[value|up]|silent].
+   + destruct(lift_value_cases _ value) as [[lambda|[T0 [s0 [g0 [shape lifted]]]]]|absurd].
+     * exfalso. destruct lambda as [na' [sA' [sB' [A' [B' [b' shape]]]]]]. subst f.
+       unfold rigid_erasure in rigid. cbn [trans Ast.mkApps AstUtils.decompose_app] in rigid.
+       discriminate rigid.
+     * subst f. apply silent_app_upA. now rewrite lifted.
+     * congruence.
+   + apply silent_app; [exact fixed|left; exact up].
+   + apply silent_app; [exact fixed|right; exact silent].
+Qed.
+Lemma rigid_value Γ f : rigid_erasure (trans f)=true ->
+ (pos_lift_value f=true) + root_up f + silent_step Γ f.
+Proof.
+ induction f; intro rigid.
+ all: try (left; left; reflexivity).
+ all: try (left; right; do 3 eexists; reflexivity).
+ all: try (left; left; apply rigid_fix_spine; [reflexivity|exact rigid]).
+ all: try match goal with
+ | IH : _ -> _ + silent_step _ ?g |- _ + silent_step _ (tUpA _ _ ?g) =>
+   destruct(IH rigid) as [[value|up]|silent];
+   [left; left; exact value|right; apply silent_upA; left; exact up
+   |right; apply silent_upA; right; exact silent]
+ end.
+ all: try match goal with
+ | IH : _ -> _ + silent_step ?G ?g |- _ + silent_step _ (tApp ?na ?sA ?sB ?A ?B ?g ?a) =>
+   exact(rigid_value_app G na sA sB A B g a IH rigid)
+ end.
+ all: exfalso; revert rigid; unfold rigid_erasure;
+   match goal with |- context [AstUtils.decompose_app (trans ?c)] =>
+     rewrite (template_decompose_trans (t:=c) (h:=c) (args:=[]) eq_refl) end;
+   cbn [template_origin_head trans fst snd]; intro absurd; try discriminate absurd;
+   destruct prim as [tag value]; destruct value; discriminate absurd.
+Qed.
+(** A term that erases to a cofixpoint spine is a cofixpoint value, or moves. *)
+Lemma cofix_head_nofix f : template_cofix_head (trans f)=true -> fix_spine f=false.
+Proof.
+ intro cohead. destruct(fix_spine f) eqn:fixed; [|reflexivity].
+ pose proof(fix_spine_erasure f fixed) as head.
+ unfold direct_positivity_fix_head in head. unfold template_cofix_head in cohead.
+ destruct(fst(AstUtils.decompose_app(trans f))); discriminate.
+Qed.
+Lemma cofix_value_app Γ na sA sB A B f a
+ (IH:template_cofix_head (trans f)=true -> (pos_cofix_value f=true) + root_up f + silent_step Γ f)
+ (cohead:template_cofix_head (trans (tApp na sA sB A B f a))=true) :
+ (pos_cofix_value (tApp na sA sB A B f a)=true) + root_up (tApp na sA sB A B f a) +
+ silent_step Γ (tApp na sA sB A B f a).
+Proof.
+ cbn [trans] in cohead. rewrite template_cofix_head_app in cohead.
+ pose proof(cofix_head_nofix f cohead) as nofix.
+ destruct(IH cohead) as [[value|up]|silent].
+ - destruct(pos_cofix_value_cases _ value) as [head|[T0 [s0 [g0 [shape lifted]]]]].
+   + left; left. apply pos_cofix_value_head. now rewrite head_cofix_app.
+   + right. subst f. apply silent_app_upA. rewrite lifted. apply orb_true_r.
+ - right. apply silent_app; [exact nofix|left; exact up].
+ - right. apply silent_app; [exact nofix|right; exact silent].
+Qed.
+Lemma cofix_value_progress Γ c : template_cofix_head (trans c)=true ->
+ (pos_cofix_value c=true) + root_up c + silent_step Γ c.
+Proof.
+ induction c; intro cohead.
+ all: try (left; left; reflexivity).
+ all: try (left; right; do 3 eexists; reflexivity).
+ all: try match goal with
+ | IH : _ -> _ + silent_step _ ?g |- _ + silent_step _ (tUpA _ _ ?g) =>
+   destruct(IH cohead) as [[value|up]|silent];
+   [left; left; exact value|right; apply silent_upA; left; exact up
+   |right; apply silent_upA; right; exact silent]
+ end.
+ all: try match goal with
+ | IH : _ -> _ + silent_step ?G ?g |- _ + silent_step _ (tApp ?na ?sA ?sB ?A ?B ?g ?a) =>
+   exact(cofix_value_app G na sA sB A B g a IH cohead)
+ end.
+ all: exfalso; revert cohead; unfold template_cofix_head;
+   match goal with |- context [AstUtils.decompose_app (trans ?c)] =>
+     rewrite (template_decompose_trans (t:=c) (h:=c) (args:=[]) eq_refl) end;
+   cbn [template_origin_head trans fst snd]; intro absurd; try discriminate absurd;
+   destruct prim as [tag value]; destruct value; discriminate absurd.
+Qed.
+(** A term whose core is a constructor is that constructor under arity
+    lifts only, or moves. *)
+Inductive construct_view (Γ:context) (c:term) : Type :=
+| cv_construct ind k u args : c=tConstruct ind k u args -> construct_view Γ c
+| cv_upA T s' g : c=tUpA T s' g -> pos_elim_value g=true -> construct_view Γ c
+| cv_up : root_up c -> construct_view Γ c
+| cv_silent : silent_step Γ c -> construct_view Γ c.
+Lemma construct_progress Γ c ind k u args :
+ source_surface_core c=tConstruct ind k u args -> construct_view Γ c.
+Proof.
+ induction c; intro core; try discriminate core.
+ all: try (apply cv_up; do 3 eexists; reflexivity).
+ all: try (eapply cv_construct; reflexivity).
+ match goal with
+ | IH : _ -> construct_view Γ ?g |- construct_view Γ (tUpA ?T ?s' ?g) =>
+   destruct(IH core) as [i0 k0 u0 a0 shape|T0 s0 g0 shape value|up|silent];
+   [eapply cv_upA; [reflexivity|now rewrite shape]
+   |eapply cv_upA; [reflexivity|now rewrite shape]
+   |apply cv_silent, silent_upA; left; exact up
+   |apply cv_silent, silent_upA; right; exact silent]
+ end.
+Qed.
+(** The same view for a scrutinee that erases to a cofixpoint spine. *)
+Inductive cofix_view (Γ:context) (c:term) : Type :=
+| cfv_spine mfix idx args : c=mkApps (tCoFix mfix idx) args -> cofix_view Γ c
+| cfv_upA T s' g : c=tUpA T s' g -> pos_elim_value g=true -> cofix_view Γ c
+| cfv_up : root_up c -> cofix_view Γ c
+| cfv_silent : silent_step Γ c -> cofix_view Γ c.
+Lemma cofix_progress Γ c : template_cofix_head (trans c)=true -> cofix_view Γ c.
+Proof.
+ intro cohead. destruct(cofix_value_progress Γ c cohead) as [[value|up]|silent].
+ - destruct(pos_cofix_value_cases _ value) as [head|[T0 [s0 [g0 [shape lifted]]]]].
+   + destruct(head_cofix_inv _ head) as [mfix [idx [args shape]]].
+     exact(cfv_spine Γ c mfix idx args shape).
+   + exact(cfv_upA Γ c T0 s0 g0 shape (pos_cofix_elim_value _ lifted)).
+ - exact(cfv_up Γ c up).
+ - exact(cfv_silent Γ c silent).
+Qed.
+(** A reduction that may also peel a universe lift at the root. *)
+Inductive positivity_peel_reduction (Γ:context) : term -> term -> Type :=
+| ppr_refl t : positivity_peel_reduction Γ t t
+| ppr_peel s s' A v : positivity_peel_reduction Γ A v -> positivity_peel_reduction Γ (tUp s s' A) v
+| ppr_step t u v : positivity_step Σ Γ t u -> positivity_peel_reduction Γ u v ->
+   positivity_peel_reduction Γ t v.
 End LiftDrops.
-
 Section StructuralReflection.
 Context {cf:checker_flags} {gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ:global_env_ext} (wfΣ:wf Σ)
  {declarations:Ast.Env.global_declarations}
@@ -1361,12 +1798,12 @@ Proof.
  |exact relevant|exact found|exact branch|exact arity|exact parameter_count|
  exact(closed_cstr_branch_context_npars (wfΣ:=wfΣ) (conj declared found))|exact names].
 Qed.
-Lemma nested_case_reflect Γ ci p c brs raw
+Lemma nested_case_progress Γ ci p c brs raw
  (saturated:nested_head_saturated signature c)
  (recursive:forall rawc, nested_template_reduct declarations (trans c)=Some rawc ->
-    ∥ ∑ result, pos_at_plus Σ Γ (trans c) (source_surface_core c) result * (trans result=rawc) ∥)
+    ∥ root_up c + nested_progress Σ Γ c rawc ∥)
  (reduces:nested_template_reduct declarations (trans(tCase ci p c brs))=Some raw) :
- ∥ ∑ result, pos_at_plus Σ Γ (trans(tCase ci p c brs)) (tCase ci p c brs) result * (trans result=raw) ∥.
+ ∥ nested_progress Σ Γ (tCase ci p c brs) raw ∥.
 Proof.
  destruct(nested_reduct_unfold _ _ _ reduces) as [guard selected].
  cbn [trans direct_positivity_reduct] in selected.
@@ -1374,55 +1811,57 @@ Proof.
  destruct rawbody.(Ast.Env.ind_relevance) eqn:relevant; [|discriminate].
  destruct(nested_inductive_lookup_reflect translated _ _ _ lookup) as [md [body [[declared block] erased_body]]].
  pose proof(declared_inductive_lookup_gen(declared_inductive_to_gen (wfΣ:=wfΣ) declared)) as found.
- pose proof(pos_at_core_drop Σ Γ (fun x=>tCase ci p x brs) c (fun _ _ _=>eq_refl)
-   (fun s s' B=>ltac:(eapply pos_up_case; [exact found|
-     now rw (template_translated_relevance _ _ _ _ _ _ erased_body) in relevant]))) as drops.
- cbn beta in drops.
+ rw (template_translated_relevance _ _ _ _ _ _ erased_body) in relevant.
+ assert(up_case:root_up c -> ∥ nested_progress Σ Γ (tCase ci p c brs) raw ∥).
+ { intros [s1 [s2 [A0 ->]]]. apply sq.
+   exact(np_silent Σ Γ _ raw _ (pos_up_case Σ Γ ci p s1 s2 A0 brs md body found relevant) eq_refl eq_refl). }
+ assert(silent_case:silent_step Σ Γ c -> ∥ nested_progress Σ Γ (tCase ci p c brs) raw ∥).
+ { intros [c' [step [same drop]]]. apply sq.
+   refine(np_silent Σ Γ _ raw (tCase ci p c' brs)
+     (pos_step_case Σ Γ ci p c c' brs md body found relevant step) _ drop).
+   cbn [trans]. now rewrite same. }
  destruct(AstUtils.decompose_app (trans c)) as [head args] eqn:shape.
  assert (fallback: nested_template_reduction_guard declarations (trans c) ->
   option_map (fun t => Ast.tCase ci (template_erased_predicate p) t (map template_erased_branch brs))
    (direct_positivity_reduct declarations (trans c))=Some raw ->
-  ∥ ∑ result, pos_at_plus Σ Γ (trans(tCase ci p c brs)) (tCase ci p c brs) result * (trans result=raw) ∥).
+  ∥ nested_progress Σ Γ (tCase ci p c brs) raw ∥).
  { intros accepted ready. destruct(direct_positivity_reduct declarations (trans c)) as [next|] eqn:step; [|discriminate].
    assert(run:nested_template_reduct declarations (trans c)=Some next) by now unfold nested_template_reduct; rw accepted.
-   destruct(recursive _ run) as [[result [stepped erased]]]. injection ready as <-.
-   apply sq. exists(tCase ci p result brs). split.
-   - eapply plus_trans; [exact drops|].
-     refine(plus_context Σ Γ (fun x=>tCase ci p x brs) (trans c) _ _ _ _ _ stepped).
-     + intros x e. cbn [trans]. now rw e.
-     + intros x x' _ st. eapply pos_step_case; [exact found| |exact st].
-       now rw (template_translated_relevance _ _ _ _ _ _ erased_body) in relevant.
-   - cbn[trans]; now rw erased. }
+   destruct(recursive _ run) as [[up|[x step' same drop|x step' erased]]];
+     [exact(up_case up)|exact(silent_case (x;(step';(same,drop))))|].
+   injection ready as <-. apply sq.
+   refine(np_real Σ Γ _ _ (tCase ci p x brs)
+     (pos_step_case Σ Γ ci p c x brs md body found relevant step') _).
+   cbn[trans]; now rw erased. }
  cbn [trans nested_template_reduction_guard] in guard. rw shape in guard.
  destruct head; try solve [eapply fallback; eassumption].
  destruct(eqb_spec ind ci.(ci_ind)); [subst ind|discriminate].
  cbn in guard. rw lookup in guard. apply andb_and in guard as [_ full].
  destruct(nested_guarded_constructor_readback _ _ _ _ _ saturated shape full) as [source [core erased]].
- assert(reduces':nested_template_reduct declarations (trans(tCase ci p (source_surface_core c) brs))=Some raw)
-   by (cbn [trans] in reduces |- *; now rw template_trans_source_surface_core).
- rw core in reduces'.
- destruct(nested_case_constructor_reflect Γ ci p _ _ _ brs raw reduces') as [[result [step erased']]].
- apply sq. exists result. split; [|exact erased'].
- eapply plus_trans; [exact drops|]. rw core.
- eapply plus_index; cycle 1; [apply plus_single; exact step|].
- rw -core. cbn [trans]. now rw template_trans_source_surface_core.
+ destruct(construct_progress Σ Γ c _ _ _ _ core) as [i0 k0 u0 a0 cshape|T0 s0 g0 cshape value|up|silent].
+ - subst c. cbn [source_surface_core] in core. injection core as ei ek eu ea. subst i0 k0 u0 a0.
+   destruct(nested_case_constructor_reflect Γ ci p _ _ _ brs raw reduces) as [[result [step erased']]].
+   apply sq. exact(np_real Σ Γ _ _ result step erased').
+ - subst c. apply sq.
+   exact(np_silent Σ Γ _ raw _ (pos_upA_case Σ Γ ci p T0 s0 g0 brs md body found relevant value) eq_refl eq_refl).
+ - exact(up_case up).
+ - exact(silent_case silent).
 Qed.
-Lemma nested_projection_reflect Γ pr u params sort c raw
+Lemma nested_projection_progress Γ pr u params sort c raw
  (saturated:nested_head_saturated signature c)
- (unlifted:spine_unlifted (source_surface_core c))
  (recurse:forall answer, nested_template_reduct declarations (trans c)=Some answer ->
-   ∥ ∑ result, pos_at_plus Σ Γ (trans c) (source_surface_core c) result * (trans result=answer) ∥)
+   ∥ root_up c + nested_progress Σ Γ c answer ∥)
  (reduces:nested_template_reduct declarations (trans(tProj pr u params sort c))=Some raw) :
- ∥ ∑ result, pos_at_plus Σ Γ (trans(tProj pr u params sort c)) (tProj pr u params sort c) result * (trans result=raw) ∥.
+ ∥ nested_progress Σ Γ (tProj pr u params sort c) raw ∥.
 Proof.
- pose proof(pos_at_core_drop Σ Γ (fun x=>tProj pr u params sort x) c (fun _ _ _=>eq_refl)
-   (fun s s' B=>ltac:(apply pos_up_proj))) as drops.
- cbn beta in drops.
- assert(finish:forall result,
-   pos_at_plus Σ Γ (trans(tProj pr u params sort c)) (tProj pr u params sort (source_surface_core c)) result ->
-   trans result=raw ->
-   ∥ ∑ result, pos_at_plus Σ Γ (trans(tProj pr u params sort c)) (tProj pr u params sort c) result * (trans result=raw) ∥).
- { intros result red erased. apply sq. exists result. split; [exact(plus_trans _ _ _ _ _ _ drops red)|exact erased]. }
+ assert(up_proj:root_up c -> ∥ nested_progress Σ Γ (tProj pr u params sort c) raw ∥).
+ { intros [s1 [s2 [A0 ->]]]. apply sq.
+   exact(np_silent Σ Γ _ raw _ (pos_up_proj Σ Γ pr u params sort s1 s2 A0) eq_refl eq_refl). }
+ assert(silent_proj:silent_step Σ Γ c -> ∥ nested_progress Σ Γ (tProj pr u params sort c) raw ∥).
+ { intros [c' [step [same drop]]]. apply sq.
+   refine(np_silent Σ Γ _ raw (tProj pr u params sort c')
+     (pos_step_proj Σ Γ pr u params sort c c' step) _ drop).
+   cbn [trans]. now rewrite same. }
  destruct(nested_reduct_unfold _ _ _ reduces) as [guard selected].
  cbn [trans nested_template_reduction_guard] in guard.
  cbn [trans direct_positivity_reduct] in selected.
@@ -1430,37 +1869,49 @@ Proof.
  all: try (destruct(direct_positivity_reduct declarations (trans c)) as [next|] eqn:step; [|discriminate];
    assert (substep:nested_template_reduct declarations (trans c)=Some next) by
     (unfold nested_template_reduct; now rw guard step);
-   destruct(recurse _ substep) as [[result [source_red erased]]];
-   apply (finish (tProj pr u params sort result));
-   [refine(plus_context Σ Γ (fun x=>tProj pr u params sort x) (trans c) _ _ _ _ _ source_red);
-    [intros x e; cbn [trans]; now rw e|intros x x' _ st; now apply pos_step_proj]
-   |injection selected as <-; cbn [trans]; now rw erased]).
+   destruct(recurse _ substep) as [[up|[x step' same drop|x step' erased]]];
+   [exact(up_proj up)|exact(silent_proj (x;(step';(same,drop))))|];
+   injection selected as <-; apply sq;
+   refine(np_real Σ Γ _ _ (tProj pr u params sort x) (pos_step_proj Σ Γ pr u params sort c x step') _);
+   cbn [trans]; now rw erased).
  - destruct(eqb_spec ind pr.(proj_ind)); [subst ind|discriminate].
    destruct idx; [|discriminate].
    destruct(nested_guarded_constructor_readback _ _ _ _ _ saturated spine guard)
      as [source [core erased]].
    cbn in selected. rw -erased nth_error_map in selected.
    destruct(nth_error source (pr.(proj_npars)+pr.(proj_arg))) as [argument|] eqn:found; [|discriminate].
-   injection selected as <-. apply (finish argument); [|reflexivity].
-   rw core. eapply plus_index; cycle 1; [apply plus_single; now apply pos_proj|].
-   rw -core. cbn [trans]. now rw template_trans_source_surface_core.
- - pose proof spine as spine'. rw -(template_trans_source_surface_core c) in spine'.
-   destruct(nested_cofix_spine_readback _ _ _ _ unlifted spine')
-     as [source [arguments [[shape definitions] erased]]].
-   rw -definitions trans_unfold_cofix in selected.
-   destruct(unfold_cofix source idx) as [[narg body]|] eqn:unfolding; [|discriminate].
-   injection selected as <-. apply (finish (tProj pr u params sort (mkApps body arguments))).
-   + rw shape. eapply plus_index; cycle 1; [apply plus_single; now apply pos_cofix_proj with (narg:=narg)|].
-     rw -shape. cbn [trans]. now rw template_trans_source_surface_core.
-   + cbn [trans]. now rw trans_mkApps erased.
+   injection selected as <-.
+   destruct(construct_progress Σ Γ c _ _ _ _ core) as [i0 k0 u1 a0 cshape|T0 s0 g0 cshape value|up|silent].
+   + subst c. cbn [source_surface_core] in core. injection core as ei ek eu ea. subst i0 k0 u1 a0.
+     apply sq. eapply np_real; [eapply pos_proj; exact found|reflexivity].
+   + subst c. apply sq.
+     exact(np_silent Σ Γ _ _ _ (pos_upA_proj Σ Γ pr u params sort T0 s0 g0 value) eq_refl eq_refl).
+   + exact(up_proj up).
+   + exact(silent_proj silent).
+ - assert(cohead:template_cofix_head (trans c)=true) by (unfold template_cofix_head; now rewrite spine).
+   destruct(cofix_progress Σ Γ c cohead) as [mfix0 idx0 args0 cshape|T0 s0 g0 cshape value|up|silent].
+   + subst c. rewrite trans_mkApps in spine.
+     change (trans (tCoFix mfix0 idx0)) with (Ast.tCoFix (map template_erased_definition mfix0) idx0) in spine.
+     rewrite (AstUtils.decompose_app_mkApps (Ast.tCoFix (map template_erased_definition mfix0) idx0) _ eq_refl) in spine.
+     injection spine as definitions index arguments. subst mfix idx args.
+     rw trans_unfold_cofix in selected.
+     destruct(unfold_cofix mfix0 idx0) as [[narg body]|] eqn:unfolding; [|discriminate].
+     injection selected as <-. apply sq.
+     refine(np_real Σ Γ _ _ (tProj pr u params sort (mkApps body args0))
+       (pos_cofix_proj Σ Γ pr u params sort mfix0 idx0 args0 narg body unfolding) _).
+     cbn [trans]. now rw trans_mkApps.
+   + subst c. apply sq.
+     exact(np_silent Σ Γ _ _ _ (pos_upA_proj Σ Γ pr u params sort T0 s0 g0 value) eq_refl eq_refl).
+   + exact(up_proj up).
+   + exact(silent_proj silent).
 Qed.
-Lemma nested_fix_reflect Γ ds idx args raw
+Lemma nested_fix_progress Γ ds idx args raw
  (saturated:forallb (fun a=>nested_head_saturated signature a.(aa_arg)) args)
  (recurse:forall n a rawarg, nth_error args n=Some a ->
    nested_template_reduct declarations (trans a.(aa_arg))=Some rawarg ->
-   ∥ ∑ result, pos_at_plus Σ Γ (trans a.(aa_arg)) (source_surface_core a.(aa_arg)) result * (trans result=rawarg) ∥)
+   ∥ root_up a.(aa_arg) + nested_progress Σ Γ a.(aa_arg) rawarg ∥)
  (reduces:nested_template_reduct declarations (trans(mkApps (tFix ds idx) args))=Some raw) :
- ∥ ∑ result, pos_at_plus Σ Γ (trans(mkApps (tFix ds idx) args)) (mkApps(tFix ds idx) args) result * (trans result=raw) ∥.
+ ∥ nested_progress Σ Γ (mkApps (tFix ds idx) args) raw ∥.
 Proof.
  destruct(nested_reduct_unfold _ _ _ reduces) as [guard selected].
  rw trans_mkApps direct_positivity_reduct_fix /direct_positivity_fix trans_fix_relevance_eq trans_unfold_fix in selected.
@@ -1489,19 +1940,26 @@ Proof.
  set(Fargs:=fun x=>firstn narg args ++ mk_app_annot a.(aa_name) a.(aa_sdom) a.(aa_scod) a.(aa_dom) a.(aa_cod) x :: skipn (S narg) args).
  assert(wholeArgs:Fargs a.(aa_arg)=args).
  { unfold Fargs. clear -split_args. destruct a. symmetry. exact split_args. }
- assert(FargsErase:forall x, trans x=trans a.(aa_arg) ->
-   map (fun b=>trans b.(aa_arg)) (Fargs x)=map (fun b=>trans b.(aa_arg)) args).
- { intros x e. transitivity (map (fun b=>trans b.(aa_arg)) (Fargs a.(aa_arg))); [|now rw wholeArgs].
-   unfold Fargs. rw !map_app /= e. reflexivity. }
  assert(Ferase:forall x, trans x=trans a.(aa_arg) ->
-   trans(mkApps (tFix ds idx) (Fargs x))=trans(mkApps (tFix ds idx) args)).
- { intros x e. rw !trans_mkApps. now rw (FargsErase x e). }
- pose proof(pos_at_core_drop Σ Γ (fun x=>mkApps (tFix ds idx) (Fargs x)) a.(aa_arg)
-   (fun s s' B=>ltac:(cbn beta; unfold Fargs; rw !trans_mkApps !map_app; reflexivity))
-   (fun s s' B=>pos_up_fix_arg Σ Γ ds idx (firstn narg args)
-      (mk_app_annot a.(aa_name) a.(aa_sdom) a.(aa_scod) a.(aa_dom) a.(aa_cod) (tUp s s' B))
-      (skipn (S narg) args) s s' B narg body relevance unfolding prefix eq_refl)) as drops.
- cbn beta in drops. rw wholeArgs in drops.
+   trans(mkApps (tFix ds idx) (Fargs x))=trans(mkApps (tFix ds idx) (Fargs a.(aa_arg)))).
+ { intros x e. unfold Fargs. rw !trans_mkApps !map_app /= e. reflexivity. }
+ assert(finish:forall result, nested_progress Σ Γ (mkApps (tFix ds idx) (Fargs a.(aa_arg))) result ->
+   ∥ nested_progress Σ Γ (mkApps (tFix ds idx) args) result ∥).
+ { rewrite wholeArgs. intros result progress. exact(sq progress). }
+ set(a0:=mk_app_annot a.(aa_name) a.(aa_sdom) a.(aa_scod) a.(aa_dom) a.(aa_cod) a.(aa_arg)).
+ assert(up_arg:forall result, root_up a.(aa_arg) ->
+   ∥ nested_progress Σ Γ (mkApps (tFix ds idx) args) result ∥).
+ { intros result [s1 [s2 [B0 shape]]]. apply finish.
+   refine(np_silent Σ Γ _ result (mkApps (tFix ds idx) (Fargs B0))
+     (pos_up_fix_arg Σ Γ ds idx (firstn narg args) a0 (skipn (S narg) args) s1 s2 B0 narg body
+        relevance unfolding prefix shape) (Ferase B0 _) eq_refl).
+   now rewrite shape. }
+ assert(silent_arg:forall result, silent_step Σ Γ a.(aa_arg) ->
+   ∥ nested_progress Σ Γ (mkApps (tFix ds idx) args) result ∥).
+ { intros result [x [step [same drop]]]. apply finish.
+   exact(np_silent Σ Γ _ result (mkApps (tFix ds idx) (Fargs x))
+     (pos_fix_arg Σ Γ ds idx (firstn narg args) a0 (skipn (S narg) args) x narg body
+        relevance unfolding prefix step) (Ferase x same) drop). }
  destruct(AstUtils.decompose_app (trans a.(aa_arg))) as [head arguments] eqn:decomposed.
  destruct head; try (cbn [fst] in selected).
  all: lazymatch type of selected with
@@ -1511,37 +1969,38 @@ Proof.
    [|discriminate];
    assert(run:nested_template_reduct declarations (trans a.(aa_arg))=Some next) by
      (unfold nested_template_reduct; now rw guarded step);
-   destruct(recurse _ _ _ chosen run) as [[result [source_red erased]]];
-   injection selected as <-; apply sq;
-   exists(mkApps(tFix ds idx) (Fargs result));
-   split; [eapply plus_trans; [exact drops|];
-     refine(plus_context Σ Γ (fun x=>mkApps (tFix ds idx) (Fargs x)) (trans a.(aa_arg)) _ _ _ _ _ source_red);
-     [intros x e; exact(Ferase x e)
-     |intros x x' _ st; exact(pos_fix_arg Σ Γ ds idx (firstn narg args)
-        (mk_app_annot a.(aa_name) a.(aa_sdom) a.(aa_scod) a.(aa_dom) a.(aa_cod) x) (skipn (S narg) args)
-        x' narg body relevance unfolding prefix st)]
-   |unfold Fargs; cbn [trans]; rw trans_mkApps map_app firstn_map /= skipn_map erased; reflexivity]
+   destruct(recurse _ _ _ chosen run) as [[up|[x step' same drop|x step' erased]]];
+   [exact(up_arg _ up)|exact(silent_arg _ (x;(step';(same,drop))))|];
+   injection selected as <-; apply finish;
+   refine(np_real Σ Γ _ _ (mkApps(tFix ds idx) (Fargs x))
+     (pos_fix_arg Σ Γ ds idx (firstn narg args) a0 (skipn (S narg) args) x narg body
+        relevance unfolding prefix step') _);
+   unfold Fargs; cbn [trans]; rw trans_mkApps map_app firstn_map /= skipn_map erased; reflexivity
  | _ => idtac
  end.
  assert(argument:nested_head_saturated signature a.(aa_arg)).
  { pose proof(forallb_nth_error _ _ narg saturated) as valid. now rw chosen in valid. }
  destruct(nested_guarded_constructor_readback _ _ _ _ _ argument decomposed guarded)
-   as [source [shape erased]].
- injection selected as <-. apply sq. exists(mkApps body (Fargs (source_surface_core a.(aa_arg)))). split.
- - eapply plus_trans; [exact drops|].
-   eapply plus_index; cycle 1.
-   + apply plus_single. eapply pos_fix; [exact relevance|exact unfolding|].
-     unfold is_constructor, Fargs. cbn beta.
-     rw nth_error_map (nth_error_app_ge (firstn narg args) _ narg ltac:(rewrite prefix; lia)) prefix Nat.sub_diag /=.
-     rw shape. reflexivity.
-   + apply Ferase. exact(template_trans_source_surface_core _).
- - rw trans_mkApps (FargsErase _ (template_trans_source_surface_core _)). try rw trans_mkApps; reflexivity.
+   as [source [core erased]].
+ injection selected as <-.
+ destruct(construct_progress Σ Γ a.(aa_arg) _ _ _ _ core) as [i0 k0 u0 c0 cshape|T0 s0 g0 cshape value|up|silent].
+ - apply sq. eapply np_real.
+   + eapply pos_fix; [exact relevance|exact unfolding|].
+     unfold is_constructor. rw nth_error_map chosen /=. exact (eq_ind_r (fun x => isConstruct_app x = true) (eq_refl : isConstruct_app (tConstruct i0 k0 u0 c0) = true) cshape).
+   + rw trans_mkApps. reflexivity.
+ - apply finish.
+   refine(np_silent Σ Γ _ _ (mkApps (tFix ds idx) (Fargs g0))
+     (pos_upA_fix_arg Σ Γ ds idx (firstn narg args) a0 (skipn (S narg) args) T0 s0 g0 narg body
+        relevance unfolding prefix cshape value) (Ferase g0 _) eq_refl).
+   now rewrite cshape.
+ - exact(up_arg _ up).
+ - exact(silent_arg _ silent).
 Qed.
 
-Theorem nested_positivity_reduct_reflect_plus t : forall Γ raw,
+Theorem nested_positivity_reduct_progress t : forall Γ raw,
  nested_head_saturated signature t ->
  nested_template_reduct declarations (trans t)=Some raw ->
- ∥ ∑ result, pos_at_plus Σ Γ (trans t) (source_surface_core t) result * (trans result=raw) ∥.
+ ∥ root_up t + nested_progress Σ Γ t raw ∥.
 Proof.
  induction t as [t ih] using(well_founded_induction(well_founded_ltof term size)).
  intros Γ raw saturated reduces.
@@ -1549,53 +2008,45 @@ Proof.
  - unfold fix_spine in fixhead. destruct(decompose_app t) as [head args] eqn:spine.
    destruct head; try discriminate fixhead.
    pose proof(decompose_app_inv spine) as shape. subst t.
-   rw (core_mkApps (tFix mfix idx) args I).
    rw nested_head_saturated_spine in saturated. apply andb_and in saturated as [_ arguments].
-   eapply nested_fix_reflect; [exact arguments| |exact reduces].
-   intros n a answer chosen step. eapply ih; [| |exact step].
-   + unfold ltof. rw size_mkApps. pose proof(nth_error_size (annot_size size) chosen).
-     unfold annot_size in *. lia.
-   + pose proof(forallb_nth_error _ _ n arguments) as valid. now rw chosen in valid.
+   assert(progress:∥ nested_progress Σ Γ (mkApps (tFix mfix idx) args) raw ∥).
+   { eapply nested_fix_progress; [exact arguments| |exact reduces].
+     intros n a answer chosen step. eapply ih; [| |exact step].
+     + unfold ltof. rw size_mkApps. pose proof(nth_error_size (annot_size size) chosen).
+       unfold annot_size in *. lia.
+     + pose proof(forallb_nth_error _ _ n arguments) as valid. now rw chosen in valid. }
+   destruct progress as [progress]. apply sq. right. exact progress.
  - destruct t as [n|name|e args|s|s s' A|na sa sb A B|na sa sb A B b|na sb b A body B|
       na sa sb A B f a|kn inst|ind inst args|ind k inst args|ci p c brs|
-      pr inst pars s c|ds idx|ds idx|prim].
+      pr inst pars s c|ds idx|ds idx|prim|T s' g].
    all: try (cbn [trans nested_template_reduct nested_template_reduction_guard direct_positivity_reduct] in reduces; discriminate).
-   all: cbn [source_surface_core].
-   + cbn [nested_head_saturated] in saturated. cbn [trans] in reduces.
-     destruct(ih A ltac:(unfold ltof; cbn; lia) Γ raw saturated reduces) as [[result [red erased]]].
-     apply sq. exists result. split; [exact red|exact erased].
+   + apply sq. left. do 3 eexists. reflexivity.
    + cbn [trans nested_template_reduct nested_template_reduction_guard direct_positivity_reduct] in reduces.
-     injection reduces as <-. apply sq. exists(subst10 b body). split; [apply plus_single; apply pos_zeta|now rw trans_subst].
+     injection reduces as <-. apply sq. right. eapply np_real; [apply pos_zeta|now rw trans_subst].
    + rw fix_spine_app in fixhead. cbn [nested_head_saturated] in saturated.
-     apply andb_and in saturated as [sf sa0].
-     destruct(spine_unlifted_dec f) as [unlifted|lifted].
-     2:{ destruct(app_spine_up_step Σ Γ f lifted na sa sb A B a) as [f' [[[step same] smaller] sat_same]].
-         assert(reduces':nested_template_reduct declarations (trans(tApp na sa sb A B f' a))=Some raw)
-           by (cbn [trans] in reduces |- *; now rw same).
-         destruct(ih (tApp na sa sb A B f' a) ltac:(unfold ltof; cbn; lia) Γ raw
-           ltac:(cbn [nested_head_saturated]; now rw sat_same sf sa0) reduces') as [[result [red erased]]].
-         apply sq. exists result. split; [|exact erased].
-         eapply plus_cons; [reflexivity|exact step|].
-         eapply plus_index; [|exact red]. cbn [trans]. now rw same. }
-     destruct(isLambda f) eqn:lambda.
-     * destruct f; try discriminate lambda.
-       cbn [trans nested_template_reduct nested_template_reduction_guard direct_positivity_reduct Ast.mkApps] in reduces.
-       injection reduces as <-. apply sq. eexists; split; [apply plus_single; apply pos_beta|now rw trans_subst].
-     * cbn [trans] in reduces.
-       rw (nested_reduct_app declarations (trans f) [trans a]
-         ltac:(now rw (direct_positivity_fix_head_trans f unlifted))
-         (direct_positive_ordinary_head f lambda (spine_unlifted_head f unlifted))) in reduces.
-       destruct(nested_template_reduct declarations (trans f)) as [next|] eqn:step; [|discriminate].
-       destruct(ih f ltac:(unfold ltof; cbn; lia) Γ _ sf step) as [[result [source_red erased]]].
-       rw (core_unlifted f unlifted) in source_red.
-       injection reduces as <-. apply sq. exists(tApp na sa sb A B result a). split.
-       ** refine(plus_context Σ Γ (fun x=>tApp na sa sb A B x a) (trans f) _ _ _ _ _ source_red).
-          -- intros x e. cbn [trans]. now rw e.
-          -- intros x x' e st. apply pos_step_app; [|exact st].
-             destruct(fix_spine x) eqn:fs; [|reflexivity]. exfalso.
-             pose proof(fix_spine_erasure x fs) as h.
-             rw e (direct_positivity_fix_head_trans f unlifted) fixhead in h. discriminate h.
-       ** cbn[trans]; now rw erased.
+     apply andb_and in saturated as [sf sa0]. cbn [trans] in reduces.
+     assert(moves:root_up f + silent_step Σ Γ f ->
+       ∥ root_up (tApp na sa sb A B f a) + nested_progress Σ Γ (tApp na sa sb A B f a) raw ∥).
+     { intro moving. apply sq. right. apply np_of_silent.
+       exact(silent_app Σ Γ na sa sb A B f a fixhead moving). }
+     destruct(nested_reduct_extra declarations (trans f) (trans a) raw
+       (direct_positivity_trans_nonempty f) reduces) as [rigid|[next [step produced]]].
+     * destruct(rigid_value Σ Γ f rigid) as [[value|up]|silent];
+         [|exact(moves (inl up))|exact(moves (inr silent))].
+       destruct(lift_value_cases f value)
+         as [[[na' [sA' [sB' [A' [B' [b' shape]]]]]]|[T0 [s0 [g0 [shape lifted]]]]]|absurd].
+       -- subst f.
+          cbn [trans nested_template_reduct nested_template_reduction_guard direct_positivity_reduct Ast.mkApps] in reduces.
+          injection reduces as <-. apply sq. right. eapply np_real; [apply pos_beta|now rw trans_subst].
+       -- subst f. apply sq. right. apply np_of_silent. apply silent_app_upA. now rewrite lifted.
+       -- congruence.
+     * subst raw.
+       destruct(ih f ltac:(unfold ltof; cbn; lia) Γ _ sf step) as [[up|[x step' same drop|x step' erased]]].
+       -- exact(moves (inl up)).
+       -- exact(moves (inr (x;(step';(same,drop))))).
+       -- apply sq. right.
+          refine(np_real Σ Γ _ _ (tApp na sa sb A B x a) (pos_step_app Σ Γ na sa sb A B f x a fixhead step') _).
+          cbn[trans]; now rw erased.
    + cbn [trans nested_template_reduct nested_template_reduction_guard direct_positivity_reduct] in reduces.
      destruct(template_lookup declarations kn) as [[rawcb|rawmd]|] eqn:lookup; try discriminate.
      destruct(nested_lookup_reflect translated _ _ lookup) as [[cb|md] [found translated_decl]];
@@ -1604,43 +2055,93 @@ Proof.
      change (option_map (subst_instance inst) (option_map trans cb.(cst_body))=Some raw) in reduces.
      destruct cb.(cst_body) as [body|] eqn:defined; [|discriminate]. injection reduces as <-.
      assert(declared:declared_constant Σ kn cb) by now apply declared_constant_from_gen.
-     apply sq. exists(subst_instance inst body). split.
-     * apply plus_single.
-       eapply pos_delta; [exact found|exact defined|exact(declared_constant_closed_body _ _ _ _ wfΣ declared defined)].
+     apply sq. right. eapply np_real.
+     * eapply pos_delta; [exact found|exact defined|exact(declared_constant_closed_body _ _ _ _ wfΣ declared defined)].
      * now rw trans_subst_instance.
    + destruct args; discriminate reduces.
    + destruct args; discriminate reduces.
    + cbn [nested_head_saturated] in saturated. apply andb_and in saturated as [front _].
-     apply andb_and in front as [_ scrutinee]. eapply nested_case_reflect; [exact scrutinee| |exact reduces].
-     intros answer step. eapply ih; [unfold ltof; cbn; lia|exact scrutinee|exact step].
-   + destruct(spine_unlifted_dec (source_surface_core c)) as [unlifted|lifted].
-     * eapply nested_projection_reflect; [exact saturated|exact unlifted| |exact reduces].
-       intros answer step. eapply ih; [unfold ltof; cbn; lia|exact saturated|exact step].
-     * pose proof(pos_at_core_drop Σ Γ (fun x=>tProj pr inst pars s x) c (fun _ _ _=>eq_refl)
-         (fun s0 s' B=>ltac:(apply pos_up_proj))) as drops. cbn beta in drops.
-       destruct(spine_up_step Σ Γ (source_surface_core c) lifted (source_surface_core_not_lift c))
-         as [c' [[[step same] smaller] sat_same]].
-       assert(reduces':nested_template_reduct declarations (trans(tProj pr inst pars s c'))=Some raw)
-         by (cbn [trans] in reduces |- *; now rw same template_trans_source_surface_core).
-       destruct(ih (tProj pr inst pars s c') ltac:(unfold ltof; cbn; pose proof(size_core c); lia) Γ raw
-         ltac:(cbn [nested_head_saturated] in saturated |- *; now rw sat_same saturated_core) reduces')
-         as [[result [red erased]]].
-       apply sq. exists result. split; [|exact erased].
-       eapply plus_trans; [exact drops|].
-       eapply plus_cons; [cbn [trans]; now rw template_trans_source_surface_core|apply pos_step_proj; exact step|].
-       eapply plus_index; [|exact red]. cbn [trans]. now rw same template_trans_source_surface_core.
+     apply andb_and in front as [_ scrutinee].
+     assert(progress:∥ nested_progress Σ Γ (tCase ci p c brs) raw ∥).
+     { eapply nested_case_progress; [exact scrutinee| |exact reduces].
+       intros answer step. eapply ih; [unfold ltof; cbn; lia|exact scrutinee|exact step]. }
+     destruct progress as [progress]. apply sq. right. exact progress.
+   + assert(progress:∥ nested_progress Σ Γ (tProj pr inst pars s c) raw ∥).
+     { eapply nested_projection_progress; [exact saturated| |exact reduces].
+       intros answer step. eapply ih; [unfold ltof; cbn; lia|exact saturated|exact step]. }
+     destruct progress as [progress]. apply sq. right. exact progress.
    + destruct prim as [tag value]. destruct value; discriminate reduces.
-Qed.
-Corollary nested_positivity_reduct_reflect t Γ raw :
- nested_head_saturated signature t ->
- nested_template_reduct declarations (trans t)=Some raw ->
- ∥ ∑ result, positivity_reduction_at Σ Γ (trans t) (source_surface_core t) result * (trans result=raw) ∥.
-Proof.
- intros saturated reduces.
- destruct(nested_positivity_reduct_reflect_plus t Γ raw saturated reduces) as [[result [red erased]]].
- apply sq. exists result. split; [exact(pos_at_plus_reduction Σ _ _ _ _ red)|exact erased].
+   + cbn [nested_head_saturated] in saturated. cbn [trans] in reduces.
+     destruct(ih g ltac:(unfold ltof; cbn; lia) Γ raw saturated reduces) as [[up|[x step same drop|x step erased]]].
+     * apply sq. right. apply np_of_silent, silent_upA. left. exact up.
+     * apply sq. right. apply np_of_silent, silent_upA. right. exact(x;(step;(same,drop))).
+     * apply sq. right. exact(np_real Σ Γ _ _ (tUpA T s' x) (pos_step_upA Σ Γ T s' g x step) erased).
 Qed.
 End StructuralReflection.
+
+(** Iterating the progress step: the silent steps and the root peels lower
+    [lift_debt], so they end at the one step that the Template reduct
+    performs. *)
+Section IteratedReflection.
+Context {cf:checker_flags} {gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
+ {gcc:PCUICGuardSpecification.GuardCheckerCorrect} {Σ:global_env_ext} (wfΣ:wf Σ)
+ {declarations:Ast.Env.global_declarations}
+ (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some declarations)
+ (signature:nested_head_signature) (models:nested_signature_models Σ signature).
+Theorem nested_positivity_reduct_reflect t : forall Γ raw,
+ nested_head_saturated signature t ->
+ nested_template_reduct declarations (trans t)=Some raw ->
+ ∥ ∑ u result, positivity_peel_reduction Σ Γ t u * (trans u=trans t) *
+     positivity_step Σ Γ u result * (trans result=raw) ∥.
+Proof.
+ induction t as [t ih] using(well_founded_induction(well_founded_ltof term lift_debt)).
+ intros Γ raw saturated reduces.
+ destruct(nested_positivity_reduct_progress wfΣ translated signature models t Γ raw saturated reduces)
+   as [[[s1 [s2 [A0 shape]]]|[u step same drop|u step erased]]].
+ - subst t. cbn [nested_head_saturated] in saturated. cbn [trans] in reduces.
+   destruct(ih A0 ltac:(unfold ltof; cbn [lift_debt]; lia) Γ raw saturated reduces)
+     as [[u [result [[[chain same] step] erased]]]].
+   apply sq. exists u, result. split; [split; [split|]|].
+   + apply ppr_peel. exact chain.
+   + exact same.
+   + exact step.
+   + exact erased.
+ - destruct(positivity_silent_debt step drop) as [smaller _].
+   assert(reduces':nested_template_reduct declarations (trans u)=Some raw) by now rewrite same.
+   assert(saturated':nested_head_saturated signature u)
+     by (eapply nested_head_saturated_step; eassumption).
+   destruct(ih u smaller Γ raw saturated' reduces') as [[v [result [[[chain same'] step'] erased]]]].
+   apply sq. exists v, result. split; [split; [split|]|].
+   + exact(ppr_step Σ Γ t u v step chain).
+   + now rewrite same'.
+   + exact step'.
+   + exact erased.
+ - apply sq. exists t, u. split; [split; [split|]|].
+   + apply ppr_refl.
+   + reflexivity.
+   + exact step.
+   + exact erased.
+Qed.
+End IteratedReflection.
+(** A chain of root peels and steps keeps closedness and saturation. *)
+Lemma positivity_peel_closed {cf:checker_flags} (Σ:global_env_ext) Γ t u :
+ positivity_peel_reduction Σ Γ t u -> forall k, closedn k t -> closedn k u.
+Proof.
+ induction 1 as [x|s0 s1 A v chain ih|x y v first chain ih]; intros k closed.
+ - exact closed.
+ - apply ih. exact closed.
+ - apply ih. exact(positivity_step_closed _ _ _ _ first k closed).
+Qed.
+Lemma positivity_peel_saturated {cf:checker_flags} {gc:GuardChecker} {pc:PositivityCriterion} {pst:PositivityStable}
+ {gcc:PCUICGuardSpecification.GuardCheckerCorrect} {Σ:global_env_ext} (wfΣ:wf Σ)
+ (signature:nested_head_signature) (models:nested_signature_models Σ signature) Γ t u :
+ positivity_peel_reduction Σ Γ t u -> nested_head_saturated signature t -> nested_head_saturated signature u.
+Proof.
+ induction 1 as [x|s0 s1 A v chain ih|x y v first chain ih]; intro saturated.
+ - exact saturated.
+ - apply ih. exact saturated.
+ - apply ih. exact(nested_head_saturated_step wfΣ signature models _ _ _ first saturated).
+Qed.
 
 (** * TemplateNestedPositivityReductionSimulation *)
 
@@ -1656,22 +2157,6 @@ Import ssreflect ssrbool Lia.
 Import TemplateConversionTranslation TemplateConversionEnvironment
  TemplateConversionHeadReduction TemplateConversionCase TemplateConversionSimulation.
 Local Open Scope type_scope.
-Lemma nested_reduction_guard_fix declarations ds idx args narg body
- (relevant:template_fix_relevance ds idx=Some Relevant)
- (unfolded:template_unfold false ds idx=Some(narg,body)) :
- nested_template_reduction_guard declarations (Ast.mkApps (Ast.tFix ds idx) args)=
- match nth_error args narg with
- | Some arg => match AstUtils.decompose_app arg with
-   | (Ast.tConstruct ind k _,arguments) => nested_template_constructor_count declarations ind k arguments
-   | _ => match direct_positivity_select (nested_template_reduction_guard declarations) args narg with
-     | Some valid => valid | None => true end end
- | None => true end.
-Proof.
- destruct args as [|a args].
- - destruct narg; reflexivity.
- - cbn[Ast.mkApps nested_template_reduction_guard]. now rw relevant unfolded.
-Qed.
-
 Lemma nested_reduction_guard_fix_trans declarations mfix idx args narg fn
  (relevant:fix_recursive_relevance mfix idx=Some Relevant)
  (unfolded:unfold_fix mfix idx=Some(narg,fn)) :
@@ -1751,10 +2236,22 @@ Proof.
  cbn[template_erased_predicate Ast.puinst Ast.pparams].
  rw npars instance length_map parameter_count !Nat.eqb_refl eqb_refl. reflexivity.
 Qed.
-Theorem nested_typed_reduction_guard Γ t u (step:positivity_step Σ Γ t u) :
- forall T, typing Σ Γ t T -> nested_template_reduction_guard declarations (trans t)=true.
+(** A typed step that is not silent is simulated by the ordinary reducer. *)
+Lemma nested_real_step_trans Γ t u (step:positivity_step Σ Γ t u) T (typed:typing Σ Γ t T)
+ (real:positivity_drop step=false) :
+ direct_positivity_reduct declarations (trans t)=Some(trans u).
 Proof.
- induction step; intros result_type typed.
+ pose proof(direct_positivity_step_trans wfΣ hInj hNorm view _ _ _ step _ typed) as simulated.
+ rw real in simulated. exact simulated.
+Qed.
+(** The guard passes at the source of every typed step that is not silent.
+    A silent step (the drop or the push of an arity lift, TO_REVIEW notes 98
+    and 101) leaves the erasure alone and says nothing about its guard. *)
+Theorem nested_typed_reduction_guard Γ t u (step:positivity_step Σ Γ t u) :
+ forall T, typing Σ Γ t T -> positivity_drop step=false ->
+ nested_template_reduction_guard declarations (trans t)=true.
+Proof.
+ induction step; intros result_type typed real; cbn[positivity_drop] in real; try discriminate real.
  - reflexivity.
  - reflexivity.
  - reflexivity.
@@ -1777,78 +2274,45 @@ Proof.
  - assert(selected:nth_error (pre++a::suffix) narg=Some a).
    { rw -e1 (nth_error_app_ge pre (a::suffix) #|pre| ltac:(lia)) Nat.sub_diag. reflexivity. }
    destruct(positivity_spine_argument _ _ _ _ _ _ typed selected) as [argument sorted].
-   pose proof(direct_positivity_step_trans wfΣ hInj hNorm view _ _ _ step _ argument) as reduced.
+   pose proof(nested_real_step_trans _ _ _ step _ argument real) as reduced.
    pose proof(direct_positivity_reduct_nonvalue _ _ _ reduced) as nonvalue.
    rw (nested_reduction_guard_fix_trans _ _ _ _ _ _ e e0) selected.
    destruct(AstUtils.decompose_app(trans a.(aa_arg))) as [head actual] eqn:parts.
-   cbn[fst] in nonvalue. destruct head; try contradiction; exact(IHstep _ argument).
- - exfalso. exact (typed_up_product wfΣ hInj hNorm (annotated_app_head typed)).
- - exfalso. destruct (ComputationalSoundness.annotated_case_parts typed)
-     as [ps [md [id [d [hp [hc rest]]]]]].
-   exact (typed_up_inductive wfΣ hInj hNorm hc).
- - exfalso. destruct (annotated_projection_inversion typed)
-     as [md [id [cd [pd [declared [consistent [scrutinee rest]]]]]]].
-   exact (typed_up_inductive wfΣ hInj hNorm scrutinee).
- - exfalso. pose proof (positivity_step_typed_real wfΣ hInj hNorm _ _ _
-     (pos_up_fix_arg Σ Γ mfix idx pre a suffix s s' x narg fn e e0 e1 e2) _ typed) as real.
-   discriminate real.
- - cbn[trans]. rw nested_reduction_guard_app.
-   + rw (direct_positivity_fix_head_trans f).
-     all: first [assumption
-       |apply (positivity_step_unlifted step);
-        exact (positivity_step_typed_real wfΣ hInj hNorm _ _ _ step _ (annotated_app_head typed))
-].
-   + pose proof(direct_positivity_trans_nonempty f) as nonempty.
-     destruct f; cbn[trans] in *; try exact I;
-       try (exfalso; eapply lambda_no_step; exact step);
-       try (exfalso; exact (@step_shape Σ Γ _ _ step)).
-     all: first [destruct prim as [tag value]; destruct value; exact I
-       |destruct args; exact I
-       |match goal with |- context [match trans ?g with _ => _ end] =>
-          destruct (trans g); cbn in *; try exact I; destruct args; exact I end
-       |match goal with |- context [PCUICToTemplate.T.mkApps (trans ?g) _] =>
-          destruct (trans g); cbn; try exact I; destruct args; exact I end].
-   + exact(IHstep _ (annotated_app_head typed)).
+   cbn[fst] in nonvalue. destruct head; try contradiction; exact(IHstep _ argument real).
+ - pose proof(nested_real_step_trans _ _ _ step _ (annotated_app_head typed) real) as reduced.
+   cbn[trans].
+   rw (nested_reduction_guard_snoc declarations _ (trans a) _ (direct_positivity_trans_nonempty f) reduced).
+   exact(IHstep _ (annotated_app_head typed) real).
  - destruct(ComputationalSoundness.annotated_case_parts typed)
      as [ps [md [body [declared [returned [scrutinee [side branches]]]]]]].
-   pose proof(direct_positivity_step_trans wfΣ hInj hNorm view _ _ _ step _ scrutinee) as reduced.
+   pose proof(nested_real_step_trans _ _ _ step _ scrutinee real) as reduced.
    pose proof(direct_positivity_reduct_nonvalue _ _ _ reduced) as nonvalue.
    cbn[trans nested_template_reduction_guard].
    destruct(AstUtils.decompose_app(trans c)) as [head args] eqn:parts.
-   cbn[fst] in nonvalue. destruct head; try contradiction; exact(IHstep _ scrutinee).
+   cbn[fst] in nonvalue. destruct head; try contradiction; exact(IHstep _ scrutinee real).
  - destruct(annotated_projection_inversion typed)
      as [md [body [cd [pd [declared [consistent [scrutinee rest]]]]]]].
-   pose proof(direct_positivity_step_trans wfΣ hInj hNorm view _ _ _ step _ scrutinee) as reduced.
+   pose proof(nested_real_step_trans _ _ _ step _ scrutinee real) as reduced.
    pose proof(direct_positivity_reduct_nonvalue _ _ _ reduced) as nonvalue.
    cbn[trans nested_template_reduction_guard].
    destruct(AstUtils.decompose_app(trans c)) as [head args] eqn:parts.
-   cbn[fst] in nonvalue. destruct head; try contradiction; exact(IHstep _ scrutinee).
+   cbn[fst] in nonvalue. destruct head; try contradiction; exact(IHstep _ scrutinee real).
+ - destruct(ComputationalSoundness.inversion_tUpA_parts typed)
+     as (na' & sA' & sB' & A' & B' & s & sT & sU & eP & hg & rest).
+   exact(IHstep _ hg real).
 Qed.
 
+(** A silent step keeps the erasure; every other typed step is a step of the
+    guarded reducer. *)
 Theorem nested_positivity_step_trans Γ t u (step:positivity_step Σ Γ t u)
  T (typed:typing Σ Γ t T) :
- nested_template_reduct declarations (trans t)=Some(trans u).
+ if positivity_drop step then trans u=trans t
+ else nested_template_reduct declarations (trans t)=Some(trans u).
 Proof.
- unfold nested_template_reduct. rw (nested_typed_reduction_guard _ _ _ step _ typed).
- exact(direct_positivity_step_trans wfΣ hInj hNorm view _ _ _ step _ typed).
-Qed.
-(** On typed input, the guarded and ordinary reducers agree even when no
-    step is available. Symbolic fields use the separate reflection theorem. *)
-Theorem nested_typed_reduct_agrees Γ t T (typed:typing Σ Γ t T) :
- nested_template_reduct declarations (trans t)=direct_positivity_reduct declarations (trans t).
-Proof.
- assert(core_typed:∑ U, typing Σ Γ (source_surface_core t) U).
- { destruct t; try (exists T; exact typed).
-   destruct (source_surface_core_sorted typed) as [s0 sorted]. exists (tSort s0). exact sorted. }
- destruct core_typed as [U core_typed].
- rw -(template_trans_source_surface_core t).
- destruct(direct_positivity_reduct declarations (trans (source_surface_core t))) as [raw|] eqn:selected.
- - destruct(direct_positivity_reduct_sound wfΣ hInj hNorm view _ _ _ _ core_typed
-     (typed_root_unlifted wfΣ hInj hNorm core_typed (source_surface_core_not_lift t)) selected)
-     as [[next [step erased]]].
-   rw (nested_positivity_step_trans _ _ _ step _ core_typed) erased. reflexivity.
- - unfold nested_template_reduct. rw selected.
-   now destruct nested_template_reduction_guard.
+ pose proof(direct_positivity_step_trans wfΣ hInj hNorm view _ _ _ step _ typed) as simulated.
+ pose proof(nested_typed_reduction_guard _ _ _ step _ typed) as guarded.
+ destruct(positivity_drop step); [exact simulated|].
+ unfold nested_template_reduct. rw (guarded eq_refl). exact simulated.
 Qed.
 End Simulation.
 
@@ -1879,33 +2343,22 @@ Proof.
  - rw trans_mkApps. cbn[trans]. rw nested_erased_nonvalue_apps. exact I.
  - rw trans_mkApps. cbn[trans]. rw nested_erased_nonvalue_apps. exact I.
  - rw nested_erased_nonvalue_apps. exact(IHstep real).
+ - exact(IHstep real).
 Qed.
 Lemma positivity_drop_erasure Σ Γ t u (step:positivity_step Σ Γ t u) :
  positivity_drop step=true -> trans u=trans t.
 Proof.
  induction step; cbn[positivity_drop]; intro drop; try discriminate drop.
- - rw !trans_mkApps !map_app. cbn. rw (IHstep drop). destruct a; reflexivity.
- - reflexivity.
- - reflexivity.
- - reflexivity.
- - rw !trans_mkApps !map_app. cbn. destruct a; cbn in e2 |- *. rw e2. reflexivity.
- - cbn[trans]. rw (IHstep drop). reflexivity.
- - cbn[trans]. rw (IHstep drop). reflexivity.
- - cbn[trans]. rw (IHstep drop). reflexivity.
-Qed.
-Lemma nested_step_erased_app_shape Σ Γ f f' (step:positivity_step Σ Γ f f') :
- match trans f with Ast.tLambda _ _ _ | Ast.tApp _ [] => False | _=>True end.
-Proof.
- pose proof(direct_positivity_trans_nonempty f) as nonempty.
- destruct f; cbn[trans] in *; try exact I;
-   try(exfalso;eapply lambda_no_step;exact step).
- - exfalso. exact (@step_shape _ _ _ _ step).
- - match goal with |- context [PCUICToTemplate.T.mkApps (trans ?g) _] => destruct (trans g) end;
-   cbn in *; try exact I.
-   all: match goal with |- context [(?l ++ _)%list] => destruct l; exact I end.
- - destruct args; exact I.
- - destruct args; exact I.
- - destruct prim as [tag value]; destruct value; exact I.
+ all: try specialize (IHstep drop).
+ all: first
+  [reflexivity
+  |cbn[trans]; rw IHstep; reflexivity
+  |rw !trans_mkApps !map_app; cbn[map aa_arg]; rw IHstep; reflexivity
+  |rw !trans_mkApps !map_app; cbn[map aa_arg];
+   match goal with e : aa_arg _ = _ |- _ => rw e end; reflexivity
+  |rw trans_up_at; reflexivity
+  |match goal with |- context [up_at ?X _ _] => generalize X end;
+   let arity := fresh "arity" in intro arity; destruct arity; reflexivity].
 Qed.
 
 Section Simulation.
@@ -1954,11 +2407,12 @@ Proof.
    unfold nested_erased_nonvalue in nonvalue.
    destruct(AstUtils.decompose_app(trans a.(aa_arg))) as [head args] eqn:parts.
    cbn[fst] in nonvalue. destruct head; try contradiction; exact guard.
- - eapply (direct_positivity_step_app _ _ _ _ _ _ _ _ _ _ _ e step real). apply (IHstep real).
-   cbn[trans] in guard. rw nested_reduction_guard_app in guard.
-   + rw (direct_positivity_fix_head_trans f (positivity_step_unlifted step real)). exact e.
-   + exact(nested_step_erased_app_shape _ _ _ _ step).
-   + exact guard.
+ - assert(child:nested_template_reduction_guard declarations(trans f)=true).
+   { cbn[trans] in guard.
+     exact(nested_reduction_guard_unapp declarations _ _ (direct_positivity_trans_nonempty f) guard). }
+   cbn[trans].
+   exact(direct_positivity_reduct_apps declarations _ _ [trans a] (IHstep real child)
+     (direct_positivity_trans_nonempty f)).
  - assert(declared:declared_inductive Σ ci.(ci_ind) mdecl idecl).
    { apply declared_inductive_from_gen. exact(lookup_inductive_declared _ _ _ _ e). }
    destruct(template_declared_inductive wfΣ translated declared) as [rawmd [rawbody [[block body] lookup]]].
@@ -1982,6 +2436,7 @@ Proof.
    cbn[trans direct_positivity_reduct].
    destruct(AstUtils.decompose_app(trans c)) as [head args] eqn:parts.
    cbn[fst] in nonvalue. destruct head; try contradiction; now rw IHstep.
+ - exact(IHstep real guard).
 Qed.
 Corollary nested_guarded_structural_step_trans Γ t u (step:positivity_step Σ Γ t u)
  (real:positivity_drop step=false) (guard:nested_template_reduction_guard declarations(trans t)=true) :

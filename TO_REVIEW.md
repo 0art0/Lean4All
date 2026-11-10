@@ -4409,9 +4409,9 @@ the change rebuilds all of pcuic, the safechecker and the set model.
 lift debt measure are in pcuic, and the typed direct path builds
 (`PCUICNestedPositivitySyntax.v`, `PCUICNestedPositivitySpec.v`,
 `PCUICNestedPositivityPlainOccurrence.v`, `TemplateDirectPositivity.v`). The
-nested group is NOT DONE: its untyped reflection is false at arity lifts and
-waits for the ruling of note 101; the kernel, pipeline and set-model files
-that depend on the nested group do not build until then.
+nested group is repaired after the ruling of note 101 and builds (its
+erasure lemma `nested_typed_raw_reduction` treats the silent drop as no raw
+step). The kernel, pipeline and set-model sites follow with their groups.
 
 **Alternative rejected.** Keeping the unconditional rule and weakening
 `positivity_step_computational` to "some number of head steps reach a
@@ -4603,8 +4603,8 @@ case with the typing inversion).
 (`npa_upA`, `cpa_upA`, `telescope_binder` through `tUpA`, the six rules of
 `positivity_step`, with the refinements of notes 102 and 103); `common`,
 `pcuic`, `template-rocq` and `template-pcuic` build. The safechecker's
-inductions on `positivity_step` (typing, nested, kernel, pipeline groups) and
-the set-model sites are being repaired.
+inductions on `positivity_step` are repaired in the typing and nested groups,
+which build; the kernel and pipeline groups and the set-model sites follow.
 
 ---
 
@@ -4770,8 +4770,11 @@ hypothesis, so a stuck term would be a new failure of ruling 101 (A)'s
 totality. Restricting the theorem to closed stored arities: closedness is not
 preserved under binders, the metadata is.
 
-**State.** DECIDED, NOT YET IMPLEMENTED: the Transport file is not yet
-repaired for the arity lift; the design is in the handoff notes.
+**State.** DONE: `nested/PCUICNestedPositivityTransport.v` is repaired and
+builds; `nested_reduction_metadata` at an arity lift is
+`arity_pushable T && nested_reduction_metadata f`, and the users in the
+nested group (`nested_metadata_step_prefix`, `nested_metadata_reduction_guard`)
+split it.
 
 ---
 
@@ -4911,9 +4914,21 @@ interpretation of an arity lift to be that of its body (plan step 4).
   always be removed.
 
 **State.** The three relations, the two map lemmas and
-`PCUICIndexedSingleton.v` are edited. The users in the safechecker and in
-the set model follow as their groups are rebuilt; the conversion of a
-trivial arity lift to its body is not proved yet.
+`PCUICIndexedSingleton.v` are edited, and the nested group of the
+safechecker builds with them. `nested_up_of_squeeze` is proved by lift
+coherence (`erasure_coherence`), so `Section Typed` and `Section Restoration`
+of `nested/PCUICNestedPositivityAbstraction.v` take
+`hComparison : DeclarativeComparisonInjectivity Σ`. Their users followed:
+in `nested/TemplateNestedPositivityTermination.v`, `Section Opening` now
+takes `source_comparison : DeclarativeComparisonInjectivity Σ` in place of
+`neutral_heads : DeclarativeNeutralInjectivity Σ` (which it derives by
+`comparison_neutral_injectivity`), so
+`nested_opening_restored_representative_at`,
+`nested_typed_opening_restored_representative_at` and
+`nested_typed_open_restored_representative_at` take the comparison
+hypothesis where they took the neutral one. Their three callers already
+held the comparison hypothesis, and no root statement changed. The kernel
+group and the set model follow as their groups are rebuilt.
 
 ---
 
@@ -5107,8 +5122,8 @@ line was written with note 101 and had never been compiled.
   is the elaborated term.
 
 **State.** The common rules and their transports are compiled with the
-`common` package. The safechecker sites follow with the nested and kernel
-groups, the set model sites with plan step 4.
+`common` package, and the nested group of the safechecker builds with them.
+The kernel group sites follow, the set model sites with plan step 4.
 
 Two proof-internal relations follow the same reading and are listed here
 for review: `nested_type_descent` gains `ntd_upA` (child `f` of
@@ -5118,6 +5133,71 @@ for review: `nested_type_descent` gains `ntd_upA` (child `f` of
 a sort lift under the arity lift (`pos_upA_up`); the second case is closed
 by the inversions `nested_abstraction_up_inv` and
 `nested_positive_argument_up_inv`.
+
+---
+
+## 109. The nested rank ignores arity lifts too (decided, to review)
+
+**Problem.** Note 70 made the rank of the nested positivity termination
+arguments transparent to sort lifts: the descent edge `nsd_up` from
+`tUp s s' A` to `A` keeps `nf_core_size`, and the accessibility proofs
+(`nested_source_normal_accessible`, `nested_typed_source_normal_accessible`)
+recurse on the number of root lifts at that edge. Note 101 (A) added the
+edge `nsd_upA` from `tUpA T s' f` to `f`. An arity lift is a weak head value
+whose normal form is the eta expansion of its pushes, so no existing lemma
+bounded the rank of `f` by the rank of `tUpA T s' f`: `Chain T (arity_up T s')`
+is false in general, and `nested_chain_core_size` does not apply.
+
+**Decision.** The rank is transparent to arity lifts as well, and this is
+proved, not assumed.
+
+- `nested_upA_child` (`nested/PCUICNestedPositivityNormalization.v`): a
+  certificate of `tUpA T s' f` and a certificate of `f` have the same
+  `nf_core_size`. The proof is by induction on the product depth of `T`. Both
+  certificates are opened at their product types
+  (`nested_function_core_parts`); the domains agree by `deep_type_unique`; the
+  codomains `B` and `arity_up B s'` have equal core sizes
+  (`nested_arity_up_type_core`, since an arity differs from its raise only at
+  the final sort); the bodies are the applications to the fresh variable, and
+  the application of the lift converts to the pushed term by the typed push
+  rule (`upA_beta_step_comparison_sound`), so the comparison theorem
+  (`joint_comparison_induction`, through `nested_normal_core_conv`) gives equal
+  core sizes; the pushed term is a sort lift (note 70, `nested_up_child`) or a
+  smaller arity lift (induction).
+- `nested_root_lifts` counts `tUpA` as well as `tUp`.
+- The third alternative of `nested_source_descent_rank` and of
+  `nested_source_exact_context_rank` was
+  `(Δ = Γ) * (∑ s s', t = tUp s s' child) * ∑ m U nU su, cert * (nf_core_size m = nf_core_size n)`
+  and is now
+  `(Δ = Γ) * (source_surface_core child = source_surface_core t) * (nested_root_lifts child < nested_root_lifts t) * ∑ m U nU su, cert * (nf_core_size m = nf_core_size n)`.
+- A positivity step of a term under root arity lifts is either a step of its
+  surface core or the drop of a sort lift under an arity lift, which keeps
+  the surface core and removes a root lift (`nested_step_core_cases`); the
+  accessibility proofs use the head induction in the first case and the lift
+  induction in the second.
+
+The statements of the accessibility theorems are unchanged.
+
+**Also in this step.**
+
+- `nested_trans_let_inv` (`nested/TemplateNestedPositivitySoundness.v`)
+  excludes a root `tUpA` as well as a root `tUp` in its hypothesis; its
+  callers pass `source_surface_core_not_lift` and are unchanged.
+- `direct_positivity_reduct_real_ind` (`typing/TemplateDirectPositivity.v`)
+  is stated in `Section Reflection`, over a `template_positivity_view`, which
+  is what its callers hold; the statement is otherwise unchanged.
+- The native typing tests list the quoted constructors of `typing` and of
+  the conversion relation, so they gained the cases of the new rules:
+  `typing_type_UpA_positive`, `native_cumul_UpA_constructor_positive`,
+  `native_cumul_upA_beta_constructor_positive`, and the round trip examples
+  `actual_type_UpA_preserved`, `quoted_type_UpA_preserved`.
+
+**Alternative rejected.** Wrapping the head induction so that the head
+relation reads a term under any stack of lifts would avoid the size lemma,
+but the edge `nsd_upA` itself still needs a rank for the body, so the size
+equality cannot be avoided.
+
+**State.** DONE; the nested group builds.
 
 ---
 

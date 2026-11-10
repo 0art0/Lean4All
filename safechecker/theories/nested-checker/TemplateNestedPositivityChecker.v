@@ -501,6 +501,7 @@ Fixpoint nested_argument_fixfree (bound : nested_bound) {heads Γ t} (d : nested
   | npa_product _ _ _ _ _ _ _ _ body => nested_argument_fixfree bound body
   | npa_let _ _ _ _ _ _ _ _ body => nested_argument_fixfree bound body
   | npa_up _ _ _ _ _ body => nested_argument_fixfree bound body
+  | npa_upA _ _ _ _ _ body => nested_argument_fixfree bound body
   | npa_reduction heads _ _ _ r body =>
     @nested_reduction_fixfree heads _ _ _ r /\ nested_argument_fixfree bound body
   | npa_nested _ _ ind u args container _ nrec _ _ _ _ _ _ _ _ _ _ _ opened =>
@@ -582,6 +583,7 @@ Fixpoint nested_cargument_fixfree (bound : nested_bound) {heads Γ t} (d : compa
   | cpa_product _ _ _ _ _ _ _ _ body => nested_cargument_fixfree bound body
   | cpa_let _ _ _ _ _ _ _ _ body => nested_cargument_fixfree bound body
   | cpa_up _ _ _ _ _ body => nested_cargument_fixfree bound body
+  | cpa_upA _ _ _ _ _ body => nested_cargument_fixfree bound body
   | cpa_reduction heads _ _ _ r body =>
     @nested_reduction_fixfree Σ kn heads _ _ _ r /\ nested_cargument_fixfree bound body
   | cpa_nested _ _ ind u args container _ nrec _ _ _ _ _ _ _ _ _ _ _ opened =>

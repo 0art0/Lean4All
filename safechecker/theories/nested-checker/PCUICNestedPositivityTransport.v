@@ -253,6 +253,8 @@ Proof.
    apply nested_absent_subst_context; [now rewrite forallb_rev|].
    apply nested_instance_context_absent. now apply nested_expand_context_absent.
 Qed.
+Lemma nested_no_ind_occ_up_at kn X s' g : no_ind_occ kn (up_at X s' g) = no_ind_occ kn g.
+Proof. destruct X; reflexivity. Qed.
 Theorem nested_no_ind_occ_step Γ t result :
  positivity_step Σ Γ t result -> no_ind_occ name t -> no_ind_occ name result.
 Proof.
@@ -270,7 +272,15 @@ Proof.
  |defs idx pre a suffix s s' x narg fn fixrel unfolds count harg
  |na sA sB A B head head' a notfix step ih
  |ci p c c' brs md idecl lookup relevant step ih
- |p u pars s c c' step ih]; intro valid.
+ |p u pars s c c' step ih
+ |T s' g0 g' step ih
+ |na sA sB A B T na' sA' sB' A' B' s s' g0 a core concl value
+ |na sA sB A B T s' g0 a unpush value
+ |ci p T s' c brs md idecl lookup relevant value
+ |p u pars s0 T s' c value
+ |defs idx pre a suffix T s' x narg fn fixrel unfolds count harg value
+ |T s' s1 s2 g
+ |na sA sB A B T na' sA' sB' A' B' s s' f a core concl value]; intro valid.
  - cbn in valid |- *. apply andb_and in valid as [lambda argument]. apply andb_and in lambda as [domain body].
    apply no_ind_occ_subst; [cbn; now rewrite argument|exact body].
  - cbn in valid |- *. apply andb_and in valid as [definition body]. apply andb_and in definition as [value typ].
@@ -307,6 +317,19 @@ Proof.
  - cbn in valid |- *. apply andb_and in valid as [head_valid arg_valid]. apply andb_and; split; auto.
  - cbn in valid |- *. repeat (rtoProp; cbn in *; solve_all); intuition auto.
  - cbn in valid |- *. apply andb_and in valid as [foreign valid]. rewrite foreign. cbn. now apply ih.
+ - cbn in valid |- *. now apply ih.
+ - rewrite nested_no_ind_occ_up_at. cbn in valid |- *. exact valid.
+ - cbn in valid |- *. exact valid.
+ - cbn in valid |- *. exact valid.
+ - cbn in valid |- *. exact valid.
+ - rewrite nested_absent_spine in valid |- *. apply andb_and in valid as [definitions arguments].
+   apply andb_and; split; [exact definitions|].
+   rewrite forallb_app in arguments |- *. cbn in arguments |- *.
+   apply andb_and in arguments as [prefix rest]. apply andb_and in rest as [argument suffix_valid].
+   apply andb_and; split; [exact prefix|]. apply andb_and; split; [|exact suffix_valid].
+   rewrite harg in argument. exact argument.
+ - cbn in valid |- *. exact valid.
+ - rewrite nested_no_ind_occ_up_at. cbn in valid |- *. exact valid.
 Qed.
 Lemma nested_no_ind_occ_reduction Γ t result :
  positivity_reduction Σ Γ t result -> no_ind_occ name t -> no_ind_occ name result.
@@ -366,7 +389,7 @@ Qed.
 Lemma nested_map_names_telescope_binder f t k :
  telescope_binder k (nested_map_names f t) = telescope_binder k t.
 Proof. induction t in k |- *; cbn; try reflexivity.
- all: first [ apply IHt | destruct k; cbn; [reflexivity|apply IHt2] | apply IHt3 ].
+ all: first [ apply IHt | destruct k; cbn; [reflexivity|apply IHt2] | apply IHt3 | apply IHt2 ].
 Qed.
 Lemma nested_map_names_fix_relevance f defs idx :
  fix_recursive_relevance (map (nested_map_def f) defs) idx = fix_recursive_relevance defs idx.
@@ -390,6 +413,131 @@ Qed.
 Lemma nested_map_names_fix_spine f t : fix_spine (nested_map_names f t) = fix_spine t.
 Proof. unfold fix_spine. rewrite nested_map_names_decompose; cbn.
  destruct (fst (decompose_app t)); reflexivity. Qed.
+
+(** The value predicates of the arity lift rules under a map of terms that
+    keeps the head shapes they read. *)
+Section ValueMap.
+Context (g : term -> term).
+Hypothesis g_upA : forall T s' f, ∑ T' r', g (tUpA T s' f) = tUpA T' r' (g f).
+Hypothesis g_lambda : forall na sA sB A B b,
+ ∑ na' sA' sB' A' B' b', g (tLambda na sA sB A B b) = tLambda na' sA' sB' A' B' b'.
+Hypothesis g_fix : forall mfix idx args d, nth_error mfix idx = Some d ->
+ ∑ mfix' args' d', (g (mkApps (tFix mfix idx) args) = mkApps (tFix mfix' idx) args') *
+   ((nth_error mfix' idx = Some d') * ((d'.(rarg) = d.(rarg)) * (#|args'| = #|args|))).
+Hypothesis g_cofix : forall mfix idx args,
+ ∑ mfix' args', g (mkApps (tCoFix mfix idx) args) = mkApps (tCoFix mfix' idx) args'.
+Hypothesis g_construct : forall ind k u args,
+ ∑ ind' u' args', g (tConstruct ind k u args) = tConstruct ind' k u' args'.
+
+Lemma value_map_lift t : pos_lift_value t = true -> pos_lift_value (g t) = true.
+Proof using g_upA g_lambda g_fix g_cofix g_construct.
+ induction t; intro v;
+ first
+ [ destruct (pos_lift_value_fix_inv _ v I) as [mfix0 [idx0 [args0 [d0 [[shape nth] short]]]]];
+   rewrite shape; destruct (g_fix mfix0 idx0 args0 d0 nth) as [mfix1 [args1 [d1 [image [nth1 [same len]]]]]];
+   rewrite image, pos_lift_value_fix, nth1; apply Nat.leb_le; rewrite len, same; exact short
+ | match goal with |- pos_lift_value (g (tLambda ?na ?sA ?sB ?A ?B ?b)) = true =>
+     destruct (g_lambda na sA sB A B b) as [na1 [sA1 [sB1 [A1 [B1 [b1 image]]]]]];
+     rewrite image; reflexivity end
+ | match goal with |- pos_lift_value (g (tUpA ?T ?s ?x)) = true =>
+     destruct (g_upA T s x) as [T1 [r1 image]]; rewrite image;
+     cbn [pos_lift_value] in v |- *; auto end ].
+Qed.
+
+Lemma value_map_cofix t : pos_cofix_value t = true -> pos_cofix_value (g t) = true.
+Proof using g_upA g_lambda g_fix g_cofix g_construct.
+ induction t; intro v;
+ first
+ [ destruct (pos_cofix_value_cases _ v) as [hc|[T0 [r0 [f0 [shape v0]]]]]; [|discriminate shape];
+   destruct (head_cofix_inv _ hc) as [mfix0 [idx0 [args0 shape]]];
+   rewrite shape; destruct (g_cofix mfix0 idx0 args0) as [mfix1 [args1 image]];
+   rewrite image; apply pos_cofix_value_head; unfold PCUICNormalSyntax.head_cofix; rewrite head_mkApps; reflexivity
+ | match goal with |- pos_cofix_value (g (tUpA ?T ?s ?x)) = true =>
+     destruct (g_upA T s x) as [T1 [r1 image]]; rewrite image;
+     cbn [pos_cofix_value] in v |- *; auto end ].
+Qed.
+
+Lemma value_map_elim t : pos_elim_value t = true -> pos_elim_value (g t) = true.
+Proof using g_upA g_lambda g_fix g_cofix g_construct.
+ induction t; intro v;
+ first
+ [ apply pos_cofix_elim_value; refine (value_map_cofix _ _); exact v
+ | match goal with |- pos_elim_value (g (tConstruct ?i ?k ?u ?args)) = true =>
+     destruct (g_construct i k u args) as [i1 [u1 [args1 image]]]; rewrite image; reflexivity end
+ | match goal with |- pos_elim_value (g (tUpA ?T ?s ?x)) = true =>
+     destruct (g_upA T s x) as [T1 [r1 image]]; rewrite image;
+     cbn [pos_elim_value] in v |- *; auto end ].
+Qed.
+
+Lemma value_map_drop t :
+ pos_lift_value t || pos_cofix_value t = true -> pos_lift_value (g t) || pos_cofix_value (g t) = true.
+Proof using g_upA g_lambda g_fix g_cofix g_construct.
+ intro v. apply Bool.orb_true_intro.
+ destruct (Bool.orb_prop _ _ v) as [h|h]; [left; now apply value_map_lift|right; now apply value_map_cofix].
+Qed.
+End ValueMap.
+
+Section NamesValues.
+Context (f : kername -> kername).
+Lemma nested_map_names_upA_shape T s' x :
+ ∑ T' r', nested_map_names f (tUpA T s' x) = tUpA T' r' (nested_map_names f x).
+Proof. do 2 eexists. reflexivity. Qed.
+Lemma nested_map_names_lambda_shape na sA sB A B b :
+ ∑ na' sA' sB' A' B' b', nested_map_names f (tLambda na sA sB A B b) = tLambda na' sA' sB' A' B' b'.
+Proof. do 6 eexists. reflexivity. Qed.
+Lemma nested_map_names_fix_shape mfix idx args d : nth_error mfix idx = Some d ->
+ ∑ mfix' args' d', (nested_map_names f (mkApps (tFix mfix idx) args) = mkApps (tFix mfix' idx) args') *
+   ((nth_error mfix' idx = Some d') * ((d'.(rarg) = d.(rarg)) * (#|args'| = #|args|))).
+Proof.
+ intro nth. rewrite nested_map_names_mkApps. cbn.
+ eexists _, _, _. split; [reflexivity|]. split; [rewrite nth_error_map, nth; reflexivity|].
+ split; [reflexivity|now rewrite length_map].
+Qed.
+Lemma nested_map_names_cofix_shape mfix idx args :
+ ∑ mfix' args', nested_map_names f (mkApps (tCoFix mfix idx) args) = mkApps (tCoFix mfix' idx) args'.
+Proof. rewrite nested_map_names_mkApps. cbn. do 2 eexists. reflexivity. Qed.
+Lemma nested_map_names_construct_shape ind k u args :
+ ∑ ind' u' args', nested_map_names f (tConstruct ind k u args) = tConstruct ind' k u' args'.
+Proof. do 3 eexists. reflexivity. Qed.
+
+Lemma nested_map_names_pos_lift_value t :
+ pos_lift_value t = true -> pos_lift_value (nested_map_names f t) = true.
+Proof.
+ exact (value_map_lift _ nested_map_names_upA_shape nested_map_names_lambda_shape
+   nested_map_names_fix_shape nested_map_names_cofix_shape nested_map_names_construct_shape t).
+Qed.
+Lemma nested_map_names_pos_cofix_value t :
+ pos_cofix_value t = true -> pos_cofix_value (nested_map_names f t) = true.
+Proof.
+ exact (value_map_cofix _ nested_map_names_upA_shape nested_map_names_lambda_shape
+   nested_map_names_fix_shape nested_map_names_cofix_shape nested_map_names_construct_shape t).
+Qed.
+Lemma nested_map_names_pos_elim_value t :
+ pos_elim_value t = true -> pos_elim_value (nested_map_names f t) = true.
+Proof.
+ exact (value_map_elim _ nested_map_names_upA_shape nested_map_names_lambda_shape
+   nested_map_names_fix_shape nested_map_names_cofix_shape nested_map_names_construct_shape t).
+Qed.
+Lemma nested_map_names_pos_drop_value t :
+ pos_lift_value t || pos_cofix_value t = true ->
+ pos_lift_value (nested_map_names f t) || pos_cofix_value (nested_map_names f t) = true.
+Proof.
+ exact (value_map_drop _ nested_map_names_upA_shape nested_map_names_lambda_shape
+   nested_map_names_fix_shape nested_map_names_cofix_shape nested_map_names_construct_shape t).
+Qed.
+Lemma nested_map_names_arity_core T :
+ arity_core (nested_map_names f T) = nested_map_names f (arity_core T).
+Proof.
+ induction T; cbn [nested_map_names arity_core]; first [reflexivity | assumption | f_equal; assumption].
+Qed.
+Lemma nested_map_names_arity_concl T : arity_concl (nested_map_names f T) = arity_concl T.
+Proof. induction T; cbn [nested_map_names arity_concl]; first [reflexivity | assumption]. Qed.
+Lemma nested_map_names_up_at X s' x :
+ nested_map_names f (up_at X s' x) = up_at (nested_map_names f X) s' (nested_map_names f x).
+Proof. destruct X; reflexivity. Qed.
+Lemma nested_map_names_arity_pushable T : arity_pushable (nested_map_names f T) = arity_pushable T.
+Proof. exact (arity_shape_pushable _ _ (arity_shape_map_names f T)). Qed.
+End NamesValues.
 
 Section FreshPrefix.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext} (wfΣ : wf Σ).
@@ -491,13 +639,21 @@ Proof.
     |p u pars s args u' arg found
     |defs idx args narg fn fixrel unfolds constructor
     |defs idx pre a suffix a' narg fn fixrel unfolds count step ih
-    |na sA sB A B s s' f' a
+    |na sA sB A B s s' g' a
     |ci p s s' c brs md body lookup relevant
     |p u pars s0 s s' c
     |defs idx pre a suffix s s' x narg fn fixrel unfolds count harg
     |na sA sB A B head head' a notfix step ih
     |ci p c c' brs md body lookup relevant step ih
-    |p u pars s c c' step ih].
+    |p u pars s c c' step ih
+    |T s' g0 g' step ih
+    |na sA sB A B T na' sA' sB' A' B' s s' g0 a core concl value
+    |na sA sB A B T s' g0 a unpush value
+    |ci p T s' c brs md idecl lookup relevant value
+    |p u pars s0 T s' c value
+    |defs idx pre a suffix T s' x narg fn fixrel unfolds count harg value
+    |T s' s1 s2 g
+    |na sA sB A B T na' sA' sB' A' B' s s' g0 a core concl value].
  - cbn. eexists. split; [apply pos_beta|]. unfold subst1.
    rewrite nested_map_names_subst. apply lift_erasure_refl.
  - cbn. eexists. split; [apply pos_zeta|]. unfold subst1.
@@ -549,6 +705,35 @@ Proof.
      all: apply All2_refl; intros; first [apply lift_erasure_refl|split; [reflexivity|apply lift_erasure_refl]].
  - destruct ih as [next [reduces same]]. cbn. eexists. split; [now apply pos_step_proj|].
    cbn. constructor. exact same.
+ - destruct ih as [next [reduces same]]. cbn. eexists. split; [apply pos_step_upA; exact reduces|].
+   apply le_upA; [apply arity_shape_refl|exact same].
+ - cbn. eexists. split.
+   + eapply pos_upA_beta.
+     * exact (eq_trans (nested_map_names_arity_core f T) (f_equal (nested_map_names f) core)).
+     * exact (eq_trans (nested_map_names_arity_concl f B') concl).
+     * exact (nested_map_names_pos_lift_value f _ value).
+   + rewrite nested_map_names_up_at. unfold subst1. rewrite nested_map_names_subst. apply lift_erasure_refl.
+ - cbn. eexists. split; [|apply lift_erasure_refl]. apply pos_upA_app.
+   + exact (eq_trans (nested_map_names_arity_pushable f T) unpush).
+   + exact (nested_map_names_pos_drop_value f _ value).
+ - cbn. eexists. split; [|apply lift_erasure_refl].
+   eapply pos_upA_case; [now rewrite (inductives_fixed _ _ _ lookup)|exact relevant|].
+   exact (nested_map_names_pos_elim_value f _ value).
+ - cbn. eexists. split; [|apply lift_erasure_refl].
+   apply pos_upA_proj. exact (nested_map_names_pos_elim_value f _ value).
+ - destruct a as [an asd asc ad ac aarg]; cbn in harg; subst aarg.
+   rewrite !nested_map_names_mkApps. cbn.
+   rewrite map_app; cbn. eexists. split.
+   + eapply pos_upA_fix_arg; [exact (eq_trans (nested_map_names_fix_relevance f defs idx) fixrel)|now apply nested_map_names_unfold_fix|now rewrite length_map|reflexivity|].
+     exact (nested_map_names_pos_elim_value f _ value).
+   + rewrite map_app. cbn. apply lift_erasure_refl.
+ - cbn. eexists. split; [apply pos_upA_up|apply lift_erasure_refl].
+ - cbn. eexists. split.
+   + eapply pos_upA_cofix.
+     * exact (eq_trans (nested_map_names_arity_core f T) (f_equal (nested_map_names f) core)).
+     * exact (eq_trans (nested_map_names_arity_concl f B') concl).
+     * exact (nested_map_names_pos_cofix_value f _ value).
+   + rewrite nested_map_names_up_at. unfold subst1. rewrite nested_map_names_subst. apply lift_erasure_refl.
 Qed.
 Theorem nested_map_names_reduction Γ t result :
  positivity_reduction Σ Γ t result ->
@@ -676,7 +861,8 @@ Proof.
  |parameters Γ na sA sB A A' B B' domain body
  |parameters Γ na sA sB A A' B b b' domain body
  |parameters Γ t t' result reduces rest
- |parameters Γ s s' A A' rest].
+ |parameters Γ s s' A A' rest |
+ parameters Γ upT ups upf upf' rest].
  - eapply nested_head_saturated_extension; [apply nested_signature_add_extends; exact fresh|exact saturated].
  - cbn in saturated |- *. apply andb_and in saturated as [count arguments]. apply andb_and; split.
    + unfold nested_head_count,target. rewrite nested_signature_added. unfold nested_head_count in count. rewrite original in count.
@@ -693,6 +879,7 @@ Proof.
  - cbn in saturated |- *. apply andb_and in saturated as [domain_valid body_valid]. apply andb_and; split; eapply transport; eassumption.
  - cbn in saturated |- *. apply andb_and in saturated as [domain_valid body_valid]. apply andb_and; split; eapply transport; eassumption.
  - eapply transport; [exact rest|]. eapply nested_head_saturated_reduction; [exact wfΣ|exact models|exact reduces|exact saturated].
+ - cbn in saturated |- *. eapply transport; eassumption.
  - cbn in saturated |- *. eapply transport; eassumption.
 Qed.
 Lemma nested_abstraction_instance_saturated parameters Γ source result inst actual :
@@ -848,7 +1035,7 @@ Proof.
    heads Γ na sA sB A B absent positive|heads Γ na s b A B T positive|
    heads Γ t reduct reduced positive|heads Γ ind u args active absent|
    heads Γ ind u args container body nrec declared singleton independent zero foreign parameters bound count absent closed captures fields|
-   heads Γ s s' A positive];
+   heads Γ s s' A positive|heads Γ upT ups upf positive];
    intros Δ size occ.
    + apply npa_closed. exact(nested_no_block_occ_context _ _ _ size absent).
    + eapply npa_recursive; [exact count| |exact current]. eapply nested_absent_arguments_context; eassumption.
@@ -875,6 +1062,7 @@ Proof.
           ++ rw !length_app size. reflexivity.
           ++ apply All2_app; [apply nested_occurrence_context_refl|exact occ].
    + apply npa_up. eapply nested_positive_argument_context; eassumption.
+   + apply npa_upA. eapply nested_positive_argument_context; eassumption.
  - destruct positive as [heads Γ marker u args absent|
    heads Γ marker u na sA sB A B argument positive|
    heads Γ marker u na s b A B T positive|
@@ -917,11 +1105,13 @@ Proof.
  |parameters Γ na sA sB A B A' B' domain body
  |parameters Γ na sA sB A B b A' b' domain body
  |parameters Γ source middle output reduction rest
- |parameters Γ s s' A A' body].
+ |parameters Γ s s' A A' body |
+ parameters Γ upT ups upf upf' body].
  - now apply anc_closed.
  - apply anc_recursive; [|exact absent]. eapply All2_impl; [exact uniform|].
    intros a b [r [steps up]]. exists r. split; [|exact up].
    exact (up_reduct_map _ _ _ _ (fun t => t) ltac:(intros; do 2 eexists; reflexivity)
+     ltac:(intros; do 2 eexists; reflexivity)
      (fun x y step => up_reduct_red _ _ _ _ (positivity_reduction_context Σ Γ Δ _ _ step)) _ _ steps).
  - apply anc_inductive; [exact foreign|].
    revert args outputs fields. fix traverse 3. intros args outputs fields.
@@ -933,6 +1123,7 @@ Proof.
  - eapply anc_reduction; [exact(positivity_reduction_context Σ Γ Δ _ _ reduction)|].
    exact(transport _ _ _ _ rest Δ).
  - apply anc_up. exact(transport _ _ _ _ body Δ).
+ - apply anc_upA. exact(transport _ _ _ _ body Δ).
 Qed.
 End AbstractionContext.
 End PCUICNestedPositivityContextTransport.
@@ -956,6 +1147,24 @@ Section Checked.
 Context {cf:checker_flags} {gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc:GuardCheckerCorrect}
  {Σ:global_env_ext} (wfΣ:wf Σ) (kn:kername) (md:mutual_inductive_body)
  (missing:lookup_env Σ kn=None).
+(** A positive sort lift has a positive body. *)
+Lemma nested_positive_argument_up_inv heads Γ t
+ (positive:nested_positive_argument Σ kn md heads Γ t) :
+ forall s1 s2 g, t = tUp s1 s2 g -> nested_positive_argument Σ kn md heads Γ g.
+Proof.
+ revert heads Γ t positive. fix ih 4. intros heads Γ t positive s1 s2 g e.
+ destruct positive as [heads Γ t absent|heads Γ args ind body count absent declared|
+ heads Γ na sA sB A B absent positive|heads Γ na s b A B T positive|
+ heads Γ t reduct reduced positive|heads Γ ind u args active absent|
+ heads Γ ind u args container body nrec declared singleton zero foreign parameters bound count indices absent closed fields|
+ heads Γ s s' A positive|heads Γ upT ups upf positive]; try discriminate e.
+ - subst t. apply npa_closed. exact absent.
+ - change (positivity_reduction Σ Γ t reduct) in reduced.
+   destruct reduced as [t|t middle reduct first rest].
+   + exact(ih _ _ _ positive _ _ _ e).
+   + exfalso. subst t. exact(@step_shape Σ Γ _ _ first).
+ - injection e; intros; subst. exact positive.
+Qed.
 Theorem nested_positive_argument_step heads Γ t
  (positive:nested_positive_argument Σ kn md heads Γ t) :
  forall result, positivity_step Σ Γ t result ->
@@ -966,7 +1175,7 @@ Proof.
  heads Γ na sA sB A B absent positive|heads Γ na s b A B T positive|
  heads Γ t reduct reduced positive|heads Γ ind u args active absent|
  heads Γ ind u args container body nrec declared singleton zero foreign parameters bound count indices absent closed fields|
- heads Γ s s' A positive].
+ heads Γ s s' A positive|heads Γ upT ups upf positive].
  - apply npa_closed. eapply nested_no_block_occ_step; eassumption.
  - exfalso. exact(@step_shape Σ Γ _ _ step).
  - exfalso. exact(@step_shape Σ Γ _ _ step).
@@ -979,6 +1188,9 @@ Proof.
  - exfalso. exact(@step_shape Σ Γ _ _ step).
  - exfalso. exact(@step_shape Σ Γ _ _ step).
  - exfalso. exact(@step_shape Σ Γ _ _ step).
+ - destruct(positivity_step_upA_inv _ _ _ _ _ _ step) as [[g [-> inner_step]]|[s1 [s2 [g [eg ->]]]]].
+   + apply npa_upA. exact(ih _ _ _ positive _ inner_step).
+   + apply npa_upA. exact(nested_positive_argument_up_inv _ _ _ positive _ _ _ eg).
 Qed.
 Theorem nested_positive_container_step heads Γ marker u t
  (positive:nested_positive_container Σ kn md heads Γ marker u t) :
@@ -1065,7 +1277,7 @@ Qed.
 Lemma nested_instance_telescope_binder u t k :
  telescope_binder k (subst_instance u t)=telescope_binder k t.
 Proof. induction t in k |- *; cbn; try reflexivity.
- all: first [ apply IHt | destruct k; cbn; [reflexivity|apply IHt2] | apply IHt3 ].
+ all: first [ apply IHt | destruct k; cbn; [reflexivity|apply IHt2] | apply IHt3 | apply IHt2 ].
 Qed.
 Lemma nested_instance_fix_relevance u defs idx :
  fix_recursive_relevance (subst_instance u defs) idx=fix_recursive_relevance defs idx.
@@ -1110,6 +1322,68 @@ Lemma nested_instance_annot_update u (a:app_annot) t :
    (subst_instance u a).(aa_scod) (subst_instance u a).(aa_dom)
    (subst_instance u a).(aa_cod) (subst_instance u t).
 Proof. destruct a. reflexivity. Qed.
+Section InstanceValues.
+Context (u : Instance.t).
+Lemma nested_instance_upA_shape T s' x :
+ ∑ T' r', subst_instance u (tUpA T s' x) = tUpA T' r' (subst_instance u x).
+Proof. do 2 eexists. reflexivity. Qed.
+Lemma nested_instance_lambda_shape na sA sB A B b :
+ ∑ na' sA' sB' A' B' b', subst_instance u (tLambda na sA sB A B b) = tLambda na' sA' sB' A' B' b'.
+Proof. do 6 eexists. reflexivity. Qed.
+Lemma nested_instance_fix_shape mfix idx args d : nth_error mfix idx = Some d ->
+ ∑ mfix' args' d', (subst_instance u (mkApps (tFix mfix idx) args) = mkApps (tFix mfix' idx) args') *
+   ((nth_error mfix' idx = Some d') * ((d'.(rarg) = d.(rarg)) * (#|args'| = #|args|))).
+Proof.
+ intro nth. rw subst_instance_mkApps.
+ exists (map (map_def_su (subst_instance_sort u) (subst_instance u) (subst_instance u)) mfix), (map (subst_instance u) args),
+   (map_def_su (subst_instance_sort u) (subst_instance u) (subst_instance u) d).
+ split; [reflexivity|]. split; [rw nth_error_map nth; reflexivity|].
+ split; [reflexivity|now rw length_map].
+Qed.
+Lemma nested_instance_cofix_shape mfix idx args :
+ ∑ mfix' args', subst_instance u (mkApps (tCoFix mfix idx) args) = mkApps (tCoFix mfix' idx) args'.
+Proof. rw subst_instance_mkApps. do 2 eexists. reflexivity. Qed.
+Lemma nested_instance_construct_shape ind k v args :
+ ∑ ind' u' args', subst_instance u (tConstruct ind k v args) = tConstruct ind' k u' args'.
+Proof. do 3 eexists. reflexivity. Qed.
+Lemma nested_instance_pos_lift_value t :
+ pos_lift_value t = true -> pos_lift_value (subst_instance u t) = true.
+Proof.
+ exact (value_map_lift _ nested_instance_upA_shape nested_instance_lambda_shape
+   nested_instance_fix_shape nested_instance_cofix_shape nested_instance_construct_shape t).
+Qed.
+Lemma nested_instance_pos_cofix_value t :
+ pos_cofix_value t = true -> pos_cofix_value (subst_instance u t) = true.
+Proof.
+ exact (value_map_cofix _ nested_instance_upA_shape nested_instance_lambda_shape
+   nested_instance_fix_shape nested_instance_cofix_shape nested_instance_construct_shape t).
+Qed.
+Lemma nested_instance_pos_elim_value t :
+ pos_elim_value t = true -> pos_elim_value (subst_instance u t) = true.
+Proof.
+ exact (value_map_elim _ nested_instance_upA_shape nested_instance_lambda_shape
+   nested_instance_fix_shape nested_instance_cofix_shape nested_instance_construct_shape t).
+Qed.
+Lemma nested_instance_pos_drop_value t :
+ pos_lift_value t || pos_cofix_value t = true ->
+ pos_lift_value (subst_instance u t) || pos_cofix_value (subst_instance u t) = true.
+Proof.
+ exact (value_map_drop _ nested_instance_upA_shape nested_instance_lambda_shape
+   nested_instance_fix_shape nested_instance_cofix_shape nested_instance_construct_shape t).
+Qed.
+Lemma nested_instance_arity_core T : arity_core (subst_instance u T) = subst_instance u (arity_core T).
+Proof.
+ induction T; try reflexivity;
+ first [ exact IHT | exact (f_equal (tProd _ _ _ _) IHT2) ].
+Qed.
+Lemma arity_shape_instance T : arity_shape (subst_instance u T) T.
+Proof.
+ unfold arity_shape. induction T; try reflexivity;
+ first [ exact IHT | exact (f_equal sg_prod IHT2) ].
+Qed.
+Lemma nested_instance_arity_pushable T : arity_pushable (subst_instance u T) = arity_pushable T.
+Proof. exact (arity_shape_pushable _ _ (arity_shape_instance T)). Qed.
+End InstanceValues.
 Section Reduction.
 Context (Σ:global_env_ext) (instance:Instance.t).
 Theorem nested_positivity_step_instance Γ t result :
@@ -1130,7 +1404,15 @@ Proof.
  |defs idx pre a suffix s s' x narg fn fixrel unfolds count harg
  |na sA sB A B head head' a notfix step ih
  |ci p c c' brs md body lookup relevant step ih
- |p u pars s c c' step ih].
+ |p u pars s c c' step ih
+ |T s' g0 g' step ih
+ |na sA sB A B T na' sA' sB' A' B' s s' g0 a core concl value
+ |na sA sB A B T s' g0 a unpush value
+ |ci p T s' c brs md idecl lookup relevant value
+ |p u pars s0 T s' c value
+ |defs idx pre a suffix T s' x narg fn fixrel unfolds count harg value
+ |T s' s1 s2 g
+ |na sA sB A B T na' sA' sB' A' B' s s' g0 a core concl value].
  - cbn. rw subst_instance_subst. apply pos_beta.
  - cbn. rw subst_instance_subst. apply pos_zeta.
  - change(positivity_step Σ Γ (tConst c(subst_instance instance u)) (subst_instance instance(body@[u]))).
@@ -1167,6 +1449,31 @@ Proof.
  - cbn. apply pos_step_app; [now rw nested_instance_fix_spine|exact ih].
  - cbn. eapply pos_step_case; eassumption.
  - cbn. apply pos_step_proj. exact ih.
+ - cbn. apply pos_step_upA. exact ih.
+ - rw (PCUICUnivSubstitutionConv.subst_instance_up_at instance). unfold subst1. rw subst_instance_subst.
+   eapply pos_upA_beta.
+   + exact (eq_trans (nested_instance_arity_core instance T) (f_equal (subst_instance instance) core)).
+   + exact (PCUICUnivSubstitutionConv.subst_instance_arity_concl instance _ _ concl).
+   + exact (nested_instance_pos_lift_value instance _ value).
+ - cbn. apply pos_upA_app.
+   + exact (eq_trans (nested_instance_arity_pushable instance T) unpush).
+   + exact (nested_instance_pos_drop_value instance _ value).
+ - cbn. eapply pos_upA_case; [eassumption|eassumption|].
+   exact (nested_instance_pos_elim_value instance _ value).
+ - cbn. apply pos_upA_proj. exact (nested_instance_pos_elim_value instance _ value).
+ - rw !subst_instance_mkApps. cbn -[mkApps]. rw !map_app. cbn -[mkApps].
+   rw (nested_instance_annot_update instance a x). eapply pos_upA_fix_arg with (pre:=map(subst_instance instance)pre) (a:=subst_instance instance a) (suffix:=map(subst_instance instance)suffix).
+   + rw nested_instance_fix_relevance. exact fixrel.
+   + now apply nested_instance_unfold_fix.
+   + now rw length_map.
+   + destruct a; cbn in harg |- *. now rw harg.
+   + exact (nested_instance_pos_elim_value instance _ value).
+ - cbn. apply pos_upA_up.
+ - rw (PCUICUnivSubstitutionConv.subst_instance_up_at instance). unfold subst1. rw subst_instance_subst.
+   eapply pos_upA_cofix.
+   + exact (eq_trans (nested_instance_arity_core instance T) (f_equal (subst_instance instance) core)).
+   + exact (PCUICUnivSubstitutionConv.subst_instance_arity_concl instance _ _ concl).
+   + exact (nested_instance_pos_cofix_value instance _ value).
 Qed.
 Theorem nested_positivity_reduction_instance Γ t result :
  positivity_reduction Σ Γ t result ->
@@ -1192,15 +1499,17 @@ Proof.
  |parameters Γ na sA sB A B A' B' domain body
  |parameters Γ na sA sB A B b A' b' domain body
  |parameters Γ source middle output reduction rest
- |parameters Γ s s' A A' body].
+ |parameters Γ s s' A A' body |
+ parameters Γ upT ups upf upf' body].
  - apply anc_closed. now rw no_ind_occ_subst_instance.
  - cbn. rw -skipn_map. apply anc_recursive.
    + rw firstn_map. apply All2_map. eapply All2_impl; [exact uniform|].
      intros a b [r [reduced up]]. exists r@[instance]. split.
-     * eapply (up_reduct_map _ _ _ _ (fun t => t@[instance])); [intros; do 2 eexists; reflexivity| |exact reduced].
+     * eapply (up_reduct_map _ _ _ _ (fun t => t@[instance])); [intros; do 2 eexists; reflexivity|intros; do 2 eexists; reflexivity| |exact reduced].
        intros x y step. apply up_reduct_red. eapply positivity_reduction_context.
        exact(nested_positivity_reduction_instance Σ instance Γ x y step).
-     * exact (up_of_map (fun t => t@[instance]) ltac:(intros; do 2 eexists; reflexivity) _ _ up).
+     * exact (up_of_map (fun t => t@[instance]) ltac:(intros; do 2 eexists; reflexivity)
+         ltac:(intros; do 2 eexists; reflexivity) _ _ up).
    + apply All_map. eapply All_impl; [exact absent|]. intros a free.
      now rw no_ind_occ_subst_instance.
  - cbn. apply anc_inductive; [exact foreign|]. apply All2_map.
@@ -1219,10 +1528,111 @@ Proof.
      exact(nested_positivity_reduction_instance Σ instance Γ source middle reduction).
    + exact(transform _ _ _ _ rest Δ).
  - cbn. apply anc_up. exact(transform _ _ _ _ body Δ).
+ - cbn. apply anc_upA. exact(transform _ _ _ _ body Δ).
 Qed.
 End Abstraction.
 End PCUICNestedPositivityUniverseReduction.
 Export PCUICNestedPositivityUniverseReduction.
+
+(** * PCUICNestedPositivityReductionMetadataDef *)
+
+(** The computational metadata of a term, stated before the substitution of
+    reduction steps, whose theorem reads it: at an arity lift the metadata
+    records that the stored arity is pushable (TO_REVIEW note 104). The
+    theorems that establish and preserve the metadata come later, in
+    [PCUICNestedPositivityReductionMetadata]. *)
+Module PCUICNestedPositivityReductionMetadataDef.
+Import utils.
+Import config BasicAst Universes.
+Import PCUICAst PCUICAstUtils PCUICTyping PCUICGlobalEnv PCUICLiftSubst PCUICCases PCUICPositivityReduction.
+Import PCUICNestedPositivitySpec.
+Import ssreflect ssrbool.
+Local Open Scope type_scope.
+Set Default Goal Selector "!".
+#[local] Arguments arity_pushable : simpl never.
+Definition nested_case_head_metadata (Σ:global_env) ci (p:predicate term) : bool :=
+ match lookup_inductive Σ ci.(ci_ind) with
+ | Some(md,body) => match body.(ind_kelim) with None=>false | Some _=>
+   Nat.eqb ci.(ci_npar) md.(ind_npars) &&
+   eqb(subst_instance p.(puinst)(abstract_ind_instance md)) p.(puinst) &&
+   Nat.eqb #|p.(pparams)| md.(ind_npars) end
+ | None=>false end.
+Fixpoint nested_reduction_metadata (Σ:global_env) (t:term) : bool :=
+ match t with
+ | tRel _ | tVar _ | tSort _ | tConst _ _ => true
+ | tUp _ _ A => nested_reduction_metadata Σ A
+ | tEvar _ args => forallb (nested_reduction_metadata Σ) args
+ | tProd _ _ _ A B => nested_reduction_metadata Σ A && nested_reduction_metadata Σ B
+ | tLambda _ _ _ A _ body => nested_reduction_metadata Σ A && nested_reduction_metadata Σ body
+ | tLetIn _ _ value A body _ => nested_reduction_metadata Σ value && nested_reduction_metadata Σ A && nested_reduction_metadata Σ body
+ | tApp _ _ _ _ _ f a => nested_reduction_metadata Σ f && nested_reduction_metadata Σ a
+ | tInd ind _ args => forallb (nested_reduction_metadata Σ) args
+ | tConstruct ind c _ args => nested_head_count(nested_declared_signature Σ) ind (Some c) #|args| && forallb (nested_reduction_metadata Σ) args
+ | tCase ci p c branches => nested_case_head_metadata Σ ci p && ( forallb (nested_reduction_metadata Σ) p.(pparams) && nested_reduction_metadata Σ p.(preturn) && nested_reduction_metadata Σ c && forallb (fun b=>nested_reduction_metadata Σ b.(bbody)) branches)
+ | tProj _ _ _ _ c => nested_reduction_metadata Σ c
+ | tFix defs _ | tCoFix defs _ => forallb (test_def (nested_reduction_metadata Σ) (nested_reduction_metadata Σ)) defs
+ | tPrim p => test_prim (nested_reduction_metadata Σ) p
+ | tUpA T _ f => arity_pushable T && nested_reduction_metadata Σ f
+ end.
+Lemma nested_reduction_metadata_spine Σ head args :
+ nested_reduction_metadata Σ(mkApps head args)=nested_reduction_metadata Σ head &&
+ forallb(fun a=>nested_reduction_metadata Σ a.(aa_arg)) args.
+Proof.
+ induction args in head |- *; cbn; [now rw andb_true_r|]. rw IHargs. cbn. now rw andb_assoc.
+Qed.
+
+Lemma arity_product_pushable na sA sB A B s :
+ arity_concl B = Some s -> arity_pushable (tProd na sA sB A B) = true.
+Proof.
+ intro h. unfold arity_pushable. cbn [arity_core].
+ rewrite (arity_core_arity _ _ h) h. reflexivity.
+Qed.
+Lemma arity_sig_lift_arity n k T : sig_arity (arity_sig (lift n k T)) = sig_arity (arity_sig T).
+Proof.
+ induction T in k |- *; cbn [lift arity_sig sig_arity];
+ first [reflexivity | now apply IHT | now apply IHT2].
+Qed.
+Lemma arity_pushable_lift n k T : arity_pushable (lift n k T) = arity_pushable T.
+Proof.
+ rewrite !arity_pushable_sig.
+ induction T in k |- *; cbn [lift arity_sig sig_pushable];
+ first [reflexivity | now apply IHT | apply arity_sig_lift_arity].
+Qed.
+Lemma arity_sig_subst_arity l k T :
+ sig_arity (arity_sig T) = true -> arity_sig (subst l k T) = arity_sig T.
+Proof.
+ induction T in k |- *; cbn [subst arity_sig sig_arity]; intro h;
+ first [discriminate h | reflexivity | now apply IHT | (f_equal; now apply IHT2)].
+Qed.
+Lemma arity_pushable_subst l k T : arity_pushable T -> arity_pushable (subst l k T).
+Proof.
+ unfold is_true. rewrite !arity_pushable_sig.
+ induction T in k |- *; cbn [subst arity_sig sig_pushable]; intro h;
+ first [discriminate h | now apply IHT
+       | (rewrite (arity_sig_subst_arity l (S k) _ h); exact h)].
+Qed.
+Lemma arity_core_subst l k T s :
+ arity_concl (arity_core T) = Some s -> arity_core (subst l k T) = subst l k (arity_core T).
+Proof.
+ induction T in k |- *; cbn [subst arity_core arity_concl]; intro h;
+ first [discriminate h | reflexivity | now apply IHT | (f_equal; now apply IHT2)].
+Qed.
+Lemma nested_reduction_metadata_up_at Σ X s s' g :
+ arity_concl X = Some s ->
+ nested_reduction_metadata Σ (up_at X s' g) = nested_reduction_metadata Σ g.
+Proof.
+ destruct X; cbn [arity_concl]; intro h; try discriminate h; [reflexivity|].
+ cbn [up_at nested_reduction_metadata]. now rewrite (arity_product_pushable _ _ _ _ _ _ h).
+Qed.
+Lemma nested_reduction_metadata_upA Σ na sA sB A B s s' f :
+ arity_concl B = Some s -> nested_reduction_metadata Σ f ->
+ nested_reduction_metadata Σ (tUpA (tProd na sA sB A B) s' f).
+Proof.
+ intros h valid. cbn [nested_reduction_metadata].
+ now rewrite (arity_product_pushable _ _ _ _ _ _ h).
+Qed.
+End PCUICNestedPositivityReductionMetadataDef.
+Export PCUICNestedPositivityReductionMetadataDef.
 
 (** * PCUICNestedPositivitySubstitutionReduction *)
 
@@ -1353,7 +1763,7 @@ Lemma nested_substitution_telescope values offset t n na :
  telescope_binder n t=Some na ->
  telescope_binder n(subst values offset t)=Some na.
 Proof. induction t in offset,n |- *; cbn; try discriminate.
- all: first [ apply IHt | destruct n; cbn; [trivial|apply IHt2] | apply IHt3 ].
+ all: first [ apply IHt | solve [destruct n; cbn; [trivial|apply IHt2]] | apply IHt3 | apply IHt2 ].
 Qed.
 Lemma nested_substitution_fix_relevance values offset defs idx rel :
  fix_recursive_relevance defs idx=Some rel ->
@@ -1385,10 +1795,56 @@ Lemma nested_substitution_annot_update values offset (a:app_annot) t :
   (subst values offset t).
 Proof. destruct a. reflexivity. Qed.
 
+Section SubstitutionValues.
+Context (values:list term) (offset:nat).
+Lemma nested_substitution_upA_shape T s' x :
+ ∑ T' r', subst values offset (tUpA T s' x) = tUpA T' r' (subst values offset x).
+Proof. do 2 eexists. reflexivity. Qed.
+Lemma nested_substitution_lambda_shape na sA sB A B b :
+ ∑ na' sA' sB' A' B' b', subst values offset (tLambda na sA sB A B b) = tLambda na' sA' sB' A' B' b'.
+Proof. do 6 eexists. reflexivity. Qed.
+Lemma nested_substitution_fix_shape mfix idx args d : nth_error mfix idx = Some d ->
+ ∑ mfix' args' d', (subst values offset (mkApps (tFix mfix idx) args) = mkApps (tFix mfix' idx) args') *
+   ((nth_error mfix' idx = Some d') * ((d'.(rarg) = d.(rarg)) * (#|args'| = #|args|))).
+Proof.
+ intro nth. rw subst_mkApps. cbn -[mkApps].
+ eexists _, _, _. split; [reflexivity|]. split; [rw nth_error_map nth; reflexivity|].
+ split; [reflexivity|now rw length_map].
+Qed.
+Lemma nested_substitution_cofix_shape mfix idx args :
+ ∑ mfix' args', subst values offset (mkApps (tCoFix mfix idx) args) = mkApps (tCoFix mfix' idx) args'.
+Proof. rw subst_mkApps. cbn -[mkApps]. do 2 eexists. reflexivity. Qed.
+Lemma nested_substitution_construct_shape ind k u args :
+ ∑ ind' u' args', subst values offset (tConstruct ind k u args) = tConstruct ind' k u' args'.
+Proof. do 3 eexists. reflexivity. Qed.
+Lemma nested_substitution_pos_lift_value t :
+ pos_lift_value t = true -> pos_lift_value (subst values offset t) = true.
+Proof.
+ exact (value_map_lift _ nested_substitution_upA_shape nested_substitution_lambda_shape
+   nested_substitution_fix_shape nested_substitution_cofix_shape nested_substitution_construct_shape t).
+Qed.
+Lemma nested_substitution_pos_cofix_value t :
+ pos_cofix_value t = true -> pos_cofix_value (subst values offset t) = true.
+Proof.
+ exact (value_map_cofix _ nested_substitution_upA_shape nested_substitution_lambda_shape
+   nested_substitution_fix_shape nested_substitution_cofix_shape nested_substitution_construct_shape t).
+Qed.
+Lemma nested_substitution_pos_elim_value t :
+ pos_elim_value t = true -> pos_elim_value (subst values offset t) = true.
+Proof.
+ exact (value_map_elim _ nested_substitution_upA_shape nested_substitution_lambda_shape
+   nested_substitution_fix_shape nested_substitution_cofix_shape nested_substitution_construct_shape t).
+Qed.
+End SubstitutionValues.
+
 Section Reduction.
 Context (Σ:global_env_ext) (values:list term) (offset:nat).
-Theorem nested_positivity_step_substitution Γ t result :
- positivity_step Σ Γ t result ->
+(** The source carries the reduction metadata, in any environment: what is
+    read is that every arity lift stores a pushable arity, without which a
+    substitution could turn a dropped lift into a pushed one (TO_REVIEW note
+    104). *)
+Theorem nested_positivity_step_substitution (Σ0:global_env) Γ t result :
+ positivity_step Σ Γ t result -> nested_reduction_metadata Σ0 t ->
  positivity_step Σ Γ (subst values offset t) (subst values offset result).
 Proof.
  induction 1 as [na sA sB A B na' sA' sB' A' B' b a
@@ -1405,7 +1861,15 @@ Proof.
  |defs idx pre a suffix s s' x narg fn fixrel unfolds count harg
  |na sA sB A B head head' a notfix step ih
  |ci p c c' brs md body lookup relevant step ih
- |p u pars s c c' step ih].
+ |p u pars s c c' step ih
+ |T s' g0 g' step ih
+ |na sA sB A B T na' sA' sB' A' B' s s' g0 a core concl value
+ |na sA sB A B T s' g0 a unpush value
+ |ci p T s' c brs md idecl lookup relevant value
+ |p u pars s0 T s' c value
+ |defs idx pre a suffix T s' x narg fn fixrel unfolds count harg value
+ |T s' s1 s2 g
+ |na sA sB A B T na' sA' sB' A' B' s s' f a core concl value]; intro valid.
  - cbn. rw distr_subst. cbn. apply pos_beta.
  - cbn. rw distr_subst. cbn. apply pos_zeta.
  - cbn -[subst_instance]. rw subst_closedn.
@@ -1432,7 +1896,9 @@ Proof.
    + now apply nested_substitution_fix_relevance.
    + now apply nested_substitution_unfold_fix.
    + now rw length_map.
-   + exact ih.
+   + apply ih. rw nested_reduction_metadata_spine in valid. apply andb_and in valid as [_ arguments].
+     rw forallb_app in arguments. cbn in arguments. apply andb_and in arguments as [_ rest].
+     now apply andb_and in rest as [argument _].
  - cbn. apply pos_up_app.
  - cbn. eapply pos_up_case; eassumption.
  - cbn. apply pos_up_proj.
@@ -1444,54 +1910,49 @@ Proof.
    + now apply nested_substitution_unfold_fix.
    + now rw length_map.
    + destruct a; cbn in harg |- *. rw harg. reflexivity.
- - cbn. apply pos_step_app; [|exact ih].
-   rw (nested_substitution_fix_spine_step _ _ _ _ values offset step). exact notfix.
- - cbn. eapply pos_step_case; eassumption.
- - cbn. apply pos_step_proj. exact ih.
+ - cbn. apply pos_step_app.
+   + rw (nested_substitution_fix_spine_step _ _ _ _ values offset step). exact notfix.
+   + apply ih. cbn [nested_reduction_metadata] in valid. now apply andb_and in valid as [head_valid _].
+ - cbn. eapply pos_step_case; [eassumption|eassumption|]. apply ih.
+   cbn [nested_reduction_metadata] in valid. apply andb_and in valid as [_ rest].
+   apply andb_and in rest as [main _]. now apply andb_and in main as [_ child].
+ - cbn. apply pos_step_proj. apply ih. exact valid.
+ - cbn. apply pos_step_upA. apply ih.
+   cbn [nested_reduction_metadata] in valid. now apply andb_and in valid as [_ body].
+ - assert (shape : arity_concl (arity_core T) = Some s) by (rw core; exact concl).
+   unfold subst1.
+   rw (PCUICSigmaCalculus.subst_up_at values offset _ s s' _
+        (PCUICSigmaCalculus.subst_arity_concl [a] 0 _ _ concl)).
+   rw distr_subst. cbn -[up_at]. eapply pos_upA_beta.
+   + rw (arity_core_subst values offset T s shape) core. reflexivity.
+   + exact (PCUICSigmaCalculus.subst_arity_concl values (S offset) _ _ concl).
+   + exact (nested_substitution_pos_lift_value values offset _ value).
+ - exfalso. cbn [nested_reduction_metadata] in valid. apply andb_and in valid as [lifted _].
+   apply andb_and in lifted as [push _]. rw unpush in push. discriminate push.
+ - cbn. eapply pos_upA_case; [eassumption|eassumption|].
+   exact (nested_substitution_pos_elim_value values offset _ value).
+ - cbn. apply pos_upA_proj. exact (nested_substitution_pos_elim_value values offset _ value).
+ - rw !subst_mkApps. cbn -[mkApps]. rw !map_app. cbn -[mkApps].
+   rw (nested_substitution_annot_update values offset a x).
+   eapply pos_upA_fix_arg with (pre:=map(map_annot_k(subst values)offset)pre)
+    (a:=map_annot_k(subst values)offset a) (suffix:=map(map_annot_k(subst values)offset)suffix).
+   + now apply nested_substitution_fix_relevance.
+   + now apply nested_substitution_unfold_fix.
+   + now rw length_map.
+   + destruct a; cbn in harg |- *. rw harg. reflexivity.
+   + exact (nested_substitution_pos_elim_value values offset _ value).
+ - cbn. apply pos_upA_up.
+ - assert (shape : arity_concl (arity_core T) = Some s) by (rw core; exact concl).
+   unfold subst1.
+   rw (PCUICSigmaCalculus.subst_up_at values offset _ s s' _
+        (PCUICSigmaCalculus.subst_arity_concl [a] 0 _ _ concl)).
+   rw distr_subst. cbn -[up_at]. eapply pos_upA_cofix.
+   + rw (arity_core_subst values offset T s shape) core. reflexivity.
+   + exact (PCUICSigmaCalculus.subst_arity_concl values (S offset) _ _ concl).
+   + exact (nested_substitution_pos_cofix_value values offset _ value).
 Qed.
-Theorem nested_positivity_reduction_substitution Γ t result :
- positivity_reduction Σ Γ t result ->
- positivity_reduction Σ Γ (subst values offset t) (subst values offset result).
-Proof. induction 1; [constructor|]. eapply pos_red_step;
- [now apply nested_positivity_step_substitution|exact IHX]. Qed.
 End Reduction.
 
-Theorem nested_positivity_step_constructor_instance Σ Γ t result instance actual :
- positivity_step Σ Γ t result ->
- positivity_step Σ Γ (nested_constructor_instance instance actual t)
-  (nested_constructor_instance instance actual result).
-Proof.
- intro step. unfold nested_constructor_instance.
- apply nested_positivity_step_substitution. now apply nested_positivity_step_instance.
-Qed.
-Theorem nested_positivity_reduction_constructor_instance Σ Γ t result instance actual :
- positivity_reduction Σ Γ t result ->
- positivity_reduction Σ Γ (nested_constructor_instance instance actual t)
-  (nested_constructor_instance instance actual result).
-Proof.
- intro steps. unfold nested_constructor_instance.
- apply nested_positivity_reduction_substitution. now apply nested_positivity_reduction_instance.
-Qed.
-Section PositiveInstantiation.
-Context {cf:checker_flags}{gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}{gcc:GuardCheckerCorrect}
- {Σ:global_env_ext}(wfΣ:wf Σ) kn (md:mutual_inductive_body) (fresh:lookup_env Σ kn=None).
-Lemma nested_positive_instantiated_argument_reduction Δ Γ heads t result instance actual
- (steps:positivity_reduction Σ Δ t result)
- (positive:nested_positive_argument Σ kn md heads Γ(nested_constructor_instance instance actual t)) :
- nested_positive_argument Σ kn md heads Γ(nested_constructor_instance instance actual result).
-Proof.
- eapply(nested_positive_argument_reduction wfΣ kn md fresh); [|exact positive].
- eapply positivity_reduction_context. exact(nested_positivity_reduction_constructor_instance Σ Δ t result instance actual steps).
-Qed.
-Lemma nested_positive_instantiated_container_reduction Δ Γ heads marker u t result instance actual
- (steps:positivity_reduction Σ Δ t result)
- (positive:nested_positive_container Σ kn md heads Γ marker u(nested_constructor_instance instance actual t)) :
- nested_positive_container Σ kn md heads Γ marker u(nested_constructor_instance instance actual result).
-Proof.
- eapply(nested_positive_container_reduction kn md); [|exact positive].
- eapply positivity_reduction_context. exact(nested_positivity_reduction_constructor_instance Σ Δ t result instance actual steps).
-Qed.
-End PositiveInstantiation.
 End PCUICNestedPositivitySubstitutionReduction.
 Export PCUICNestedPositivitySubstitutionReduction.
 
@@ -1529,7 +1990,7 @@ Proof.
  heads Γ na0 sa0 sb0 A0 B0 absent positive|heads Γ na0 s b A0 B0 T positive|
  heads Γ t reduct reduced positive|heads Γ ind u args active absent|
  heads Γ ind u args container body nrec declared singleton independent zero foreign parameters bound count absent closed fields|
- heads Γ s s' A0 positive];
+ heads Γ s s' A0 positive|heads Γ upT ups upf positive];
  try discriminate same.
  - subst t. destruct(nested_absent_product_parts _ _ _ _ _ _ _ absent) as [domain body].
    split; [exact domain|now apply npa_closed].
@@ -1570,7 +2031,7 @@ Proof.
  heads Γ na0 sa0 sb0 A0 B0 absent positive|heads Γ na0 s value A0 B0 T positive|
  heads Γ t reduct reduced positive|heads Γ ind u args active absent|
  heads Γ ind u args container body nrec declared singleton independent zero foreign parameters bound count absent closed fields|
- heads Γ s s' A0 positive];
+ heads Γ s s' A0 positive|heads Γ upT ups upf positive];
  try discriminate same.
  - exact absent.
  - change(positivity_reduction Σ Γ t reduct) in reduced. destruct reduced as [t|t middle reduct step rest].
@@ -1731,30 +2192,7 @@ Module PCUICNestedPositivityReductionMetadata.
 Import ssreflect ssrbool.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
-Definition nested_case_head_metadata (Σ:global_env) ci (p:predicate term) : bool :=
- match lookup_inductive Σ ci.(ci_ind) with
- | Some(md,body) => match body.(ind_kelim) with None=>false | Some _=>
-   Nat.eqb ci.(ci_npar) md.(ind_npars) &&
-   eqb(subst_instance p.(puinst)(abstract_ind_instance md)) p.(puinst) &&
-   Nat.eqb #|p.(pparams)| md.(ind_npars) end
- | None=>false end.
-Fixpoint nested_reduction_metadata (Σ:global_env) (t:term) : bool :=
- match t with
- | tRel _ | tVar _ | tSort _ | tConst _ _ => true
- | tUp _ _ A => nested_reduction_metadata Σ A
- | tEvar _ args => forallb (nested_reduction_metadata Σ) args
- | tProd _ _ _ A B => nested_reduction_metadata Σ A && nested_reduction_metadata Σ B
- | tLambda _ _ _ A _ body => nested_reduction_metadata Σ A && nested_reduction_metadata Σ body
- | tLetIn _ _ value A body _ => nested_reduction_metadata Σ value && nested_reduction_metadata Σ A && nested_reduction_metadata Σ body
- | tApp _ _ _ _ _ f a => nested_reduction_metadata Σ f && nested_reduction_metadata Σ a
- | tInd ind _ args => forallb (nested_reduction_metadata Σ) args
- | tConstruct ind c _ args => nested_head_count(nested_declared_signature Σ) ind (Some c) #|args| && forallb (nested_reduction_metadata Σ) args
- | tCase ci p c branches => nested_case_head_metadata Σ ci p && ( forallb (nested_reduction_metadata Σ) p.(pparams) && nested_reduction_metadata Σ p.(preturn) && nested_reduction_metadata Σ c && forallb (fun b=>nested_reduction_metadata Σ b.(bbody)) branches)
- | tProj _ _ _ _ c => nested_reduction_metadata Σ c
- | tFix defs _ | tCoFix defs _ => forallb (test_def (nested_reduction_metadata Σ) (nested_reduction_metadata Σ)) defs
- | tPrim p => test_prim (nested_reduction_metadata Σ) p
- end.
-
+#[local] Arguments arity_pushable : simpl never.
 Definition nested_constructor_signature (Σ:global_env) (signature:nested_head_signature) :=
  forall ind c, signature ind(Some c)=nested_declared_signature Σ ind(Some c).
 Lemma nested_constructor_signature_add Σ signature marker arity
@@ -1767,7 +2205,8 @@ Lemma nested_reduction_metadata_lift Σ t n k :
 Proof.
  revert k; induction t using term_forall_list_ind; intro k; cbn in *;
  autorewrite with map; try rw ?length_map; unfold shiftf,map_def,test_def in *; cbn in *;
- try solve [solve_all; try easy; repeat progress(f_equal; solve_all)].
+ try solve [solve_all; try easy; repeat progress(f_equal; solve_all)];
+ try solve [rw arity_pushable_lift; f_equal; auto].
  unfold nested_case_head_metadata. cbn. rw length_map.
  repeat progress(f_equal; solve_all).
 Qed.
@@ -1778,18 +2217,13 @@ Proof.
  intros original replacements. induction t in k,original |- * using term_forall_list_ind;
  cbn in *; autorewrite with map; try rw ?length_map;
  unfold shiftf,map_def,test_def in *;
- repeat(rtoProp; cbn in *; solve_all); try easy.
+ repeat(rtoProp; cbn in *; solve_all); try easy;
+ try solve [now apply arity_pushable_subst].
  - destruct(Nat.leb k n); [|reflexivity]. destruct(nth_error values(n-k)) eqn:selected; [|reflexivity].
    rw nested_reduction_metadata_lift. exact(nth_error_all selected replacements).
  - unfold nested_case_head_metadata in *. cbn. rw length_map. assumption.
 Qed.
 
-Lemma nested_reduction_metadata_spine Σ head args :
- nested_reduction_metadata Σ(mkApps head args)=nested_reduction_metadata Σ head &&
- forallb(fun a=>nested_reduction_metadata Σ a.(aa_arg)) args.
-Proof.
- induction args in head |- *; cbn; [now rw andb_true_r|]. rw IHargs. cbn. now rw andb_assoc.
-Qed.
 
 
 
@@ -1811,7 +2245,8 @@ Lemma nested_reduction_metadata_instance Σ t u :
 Proof.
  induction t using term_forall_list_ind; intro valid; cbn in *;
  autorewrite with map; try rw ?length_map; unfold map_def,test_def in *;
- try solve[repeat(rtoProp; cbn in *; solve_all); try easy].
+ try solve[repeat(rtoProp; cbn in *; solve_all); try easy];
+ try solve[apply andb_and in valid as [push body]; rw nested_instance_arity_pushable push; cbn; auto].
  apply andb_and in valid as [head_valid children]. apply andb_and; split.
  - unfold nested_case_head_metadata in *. cbn.
    match goal with |- context[lookup_inductive Σ ?ind] =>
@@ -1860,6 +2295,7 @@ Lemma typing_reduction_metadata {cf:checker_flags}{gc:GuardChecker} {pc : Positi
   (fun Σ Γ=>test_context(nested_reduction_metadata Σ.1) Γ).
 Proof.
  apply typing_ind_env; intros * wfΣ Γ wfΓ *; intros;
+ try solve[eapply nested_reduction_metadata_upA; eassumption];
  unfold lift_wfb_term in *; cbn in *;
  try solve[repeat(rtoProp; cbn in *; solve_all); intuition auto].
  - destruct X as (term_conj & s & [typed_ty valid_ty] & conditions).
@@ -2059,7 +2495,15 @@ Proof.
  |defs idx pre a suffix s s' x narg fn fixrel unfolds count harg
  |na sA sB A B head head' a notfix step ih
  |ci p c c' brs md idecl lookup relevant step ih
- |p u pars s c c' step ih]; intro valid.
+ |p u pars s c c' step ih
+ |T s' g0 g' step ih
+ |na sA sB A B T na' sA' sB' A' B' s s' g0 a core concl value
+ |na sA sB A B T s' g0 a unpush value
+ |ci p T s' c brs md idecl lookup relevant value
+ |p u pars s0 T s' c value
+ |defs idx pre a suffix T s' x narg fn fixrel unfolds count harg value
+ |T s' s1 s2 g
+ |na sA sB A B T na' sA' sB' A' B' s s' f a core concl value]; intro valid.
  - cbn in valid |- *. apply andb_and in valid as [lambda argument]. apply andb_and in lambda as [domain body].
    apply nested_reduction_metadata_subst; [exact body|]. cbn. now rw argument.
  - cbn in valid |- *. apply andb_and in valid as [definition body]. apply andb_and in definition as [value typ].
@@ -2094,10 +2538,74 @@ Proof.
  - cbn in valid |- *. apply andb_and in valid as [head_valid arg_valid]. apply andb_and; split; auto.
  - cbn in valid |- *. repeat (rtoProp; cbn in *; solve_all); intuition auto.
  - cbn in valid |- *. now apply ih.
+ - cbn [nested_reduction_metadata] in valid |- *. apply andb_and in valid as [push body].
+   apply andb_and; split; [exact push|now apply ih].
+ - cbn [nested_reduction_metadata] in valid. apply andb_and in valid as [lifted argument].
+   apply andb_and in lifted as [push body]. unfold subst1.
+   rw (nested_reduction_metadata_up_at Σ.1 _ s s' _ (PCUICSigmaCalculus.subst_arity_concl [a] 0 _ _ concl)).
+   cbn [nested_reduction_metadata]. now rw body argument.
+ - cbn [nested_reduction_metadata] in valid |- *. apply andb_and in valid as [lifted argument].
+   apply andb_and in lifted as [push body]. now rw body argument.
+ - cbn [nested_reduction_metadata] in valid |- *.
+   apply andb_and in valid as [head_valid rest]. apply andb_and in rest as [main branches].
+   apply andb_and in main as [predicate scrutinee]. apply andb_and in scrutinee as [push body].
+   now rw head_valid predicate body branches.
+ - cbn [nested_reduction_metadata] in valid |- *. now apply andb_and in valid as [push body].
+ - rw nested_reduction_metadata_spine in valid. rw nested_reduction_metadata_spine. apply andb_and in valid as [definitions arguments].
+   apply andb_and; split; [exact definitions|].
+   rw forallb_app in arguments. rw forallb_app. cbn in arguments |- *.
+   apply andb_and in arguments as [prefix rest]. apply andb_and in rest as [argument suffix_valid].
+   apply andb_and; split; [exact prefix|]. apply andb_and; split; [|exact suffix_valid].
+   rw harg in argument. cbn [nested_reduction_metadata] in argument. now apply andb_and in argument as [push body].
+ - cbn [nested_reduction_metadata] in valid |- *. exact valid.
+ - cbn [nested_reduction_metadata] in valid. apply andb_and in valid as [lifted argument].
+   apply andb_and in lifted as [push body]. unfold subst1.
+   rw (nested_reduction_metadata_up_at Σ.1 _ s s' _ (PCUICSigmaCalculus.subst_arity_concl [a] 0 _ _ concl)).
+   cbn [nested_reduction_metadata]. now rw body argument.
 Qed.
 Lemma nested_reduction_metadata_reduction Γ t result :
  positivity_reduction Σ Γ t result -> nested_reduction_metadata Σ.1 t -> nested_reduction_metadata Σ.1 result.
 Proof. induction 1; intro valid; [exact valid|]. apply IHX. eapply nested_reduction_metadata_step; eassumption. Qed.
+
+(** Substitution of a reduction chain: each step is substituted under the
+    metadata of its source, which the chain preserves (TO_REVIEW note 104). *)
+Theorem nested_positivity_reduction_substitution values offset Γ t result :
+ positivity_reduction Σ Γ t result -> nested_reduction_metadata Σ.1 t ->
+ positivity_reduction Σ Γ (subst values offset t) (subst values offset result).
+Proof.
+ induction 1; intro valid; [constructor|]. eapply pos_red_step.
+ - eapply nested_positivity_step_substitution; eassumption.
+ - apply IHX. eapply nested_reduction_metadata_step; eassumption.
+Qed.
+Theorem nested_positivity_reduction_constructor_instance Γ t result instance actual :
+ positivity_reduction Σ Γ t result -> nested_reduction_metadata Σ.1 t ->
+ positivity_reduction Σ Γ (nested_constructor_instance instance actual t)
+  (nested_constructor_instance instance actual result).
+Proof.
+ intros steps valid. unfold nested_constructor_instance.
+ apply nested_positivity_reduction_substitution; [now apply nested_positivity_reduction_instance|].
+ now apply nested_reduction_metadata_instance.
+Qed.
+Lemma nested_positive_instantiated_argument_reduction kn (md:mutual_inductive_body)
+ (fresh:lookup_env Σ kn=None) Δ Γ heads t result instance actual
+ (steps:positivity_reduction Σ Δ t result) (valid:nested_reduction_metadata Σ.1 t)
+ (positive:nested_positive_argument Σ kn md heads Γ(nested_constructor_instance instance actual t)) :
+ nested_positive_argument Σ kn md heads Γ(nested_constructor_instance instance actual result).
+Proof.
+ eapply(nested_positive_argument_reduction wfΣ kn md fresh); [|exact positive].
+ eapply positivity_reduction_context.
+ exact(nested_positivity_reduction_constructor_instance Δ t result instance actual steps valid).
+Qed.
+Lemma nested_positive_instantiated_container_reduction kn (md:mutual_inductive_body)
+ Δ Γ heads marker u t result instance actual
+ (steps:positivity_reduction Σ Δ t result) (valid:nested_reduction_metadata Σ.1 t)
+ (positive:nested_positive_container Σ kn md heads Γ marker u(nested_constructor_instance instance actual t)) :
+ nested_positive_container Σ kn md heads Γ marker u(nested_constructor_instance instance actual result).
+Proof.
+ eapply(nested_positive_container_reduction kn md); [|exact positive].
+ eapply positivity_reduction_context.
+ exact(nested_positivity_reduction_constructor_instance Δ t result instance actual steps valid).
+Qed.
 End Checked.
 
 Lemma nested_case_head_metadata_arities (Σ:global_env_ext) kn md ci p
@@ -2145,7 +2653,8 @@ Proof.
  |parameters0 Γ0 na sa sb A B A' B' domain body
  |parameters0 Γ0 na sa sb A B b A' b' domain body
  |parameters0 Γ0 source next output reduces field
- |parameters0 Γ0 s s' A A' field]; intro valid.
+ |parameters0 Γ0 s s' A A' field
+ |parameters0 Γ0 upT ups upf upf' field]; intro valid.
  - exact valid.
  - cbn in valid |- *. now apply forallb_skipn.
  - cbn in valid |- *. apply All_forallb. apply forallb_All in valid.
@@ -2164,6 +2673,8 @@ Proof.
  - apply(nested_abstraction_reduction_metadata _ _ _ _ _ _ _ _ field).
    eapply nested_reduction_metadata_reduction; eassumption.
  - cbn in valid |- *. exact(nested_abstraction_reduction_metadata _ _ _ _ _ _ _ _ field valid).
+ - cbn in valid |- *. apply andb_and in valid as [pushable valid_f]. apply andb_and; split; [exact pushable|].
+   exact(nested_abstraction_reduction_metadata _ _ _ _ _ _ _ _ field valid_f).
 Defined.
 Lemma nested_constructor_instance_reduction_metadata u actual abstracted :
  nested_reduction_metadata Σ.1 abstracted -> forallb(nested_reduction_metadata Σ.1) actual ->
@@ -2214,15 +2725,6 @@ Proof.
  - apply nbr_lambda; [apply IHreduced1|apply IHreduced2].
  - eapply nbr_trans; [apply IHreduced1|apply IHreduced2].
 Qed.
-Lemma nested_binder_reduction_substitution Γ t u (reduced:nested_binder_reduction Σ Γ t u) :
- forall Δ values k, nested_binder_reduction Σ Δ(subst values k t)(subst values k u).
-Proof.
- induction reduced; intros Δ values k.
- - apply nbr_head. eapply positivity_reduction_context. now apply nested_positivity_reduction_substitution.
- - cbn. apply nbr_product; [apply IHreduced1|apply IHreduced2].
- - cbn. apply nbr_lambda; [apply IHreduced1|apply IHreduced2].
- - eapply nbr_trans; [apply IHreduced1|apply IHreduced2].
-Qed.
 Lemma nested_binder_reduction_instance Γ t u (reduced:nested_binder_reduction Σ Γ t u) :
  forall Δ instance, nested_binder_reduction Σ Δ(subst_instance instance t)(subst_instance instance u).
 Proof.
@@ -2231,14 +2733,6 @@ Proof.
  - cbn. apply nbr_product; [apply IHreduced1|apply IHreduced2].
  - cbn. apply nbr_lambda; [apply IHreduced1|apply IHreduced2].
  - eapply nbr_trans; [apply IHreduced1|apply IHreduced2].
-Qed.
-Lemma nested_binder_reduction_constructor_instance Γ t u (reduced:nested_binder_reduction Σ Γ t u)
- Δ instance actual :
- nested_binder_reduction Σ Δ(nested_constructor_instance instance actual t)
-  (nested_constructor_instance instance actual u).
-Proof.
- unfold nested_constructor_instance. apply nested_binder_reduction_substitution with(Γ:=Γ).
- eapply nested_binder_reduction_instance; exact reduced.
 Qed.
 End Syntax.
 Section Typed.
@@ -2394,7 +2888,8 @@ Proof.
     |heads Γ ind u args member absent
     |heads Γ ind u args container body nrec declared single independent index foreign
       npars bounded arity absent original_closed captures constructors
-    |heads Γ s s' A positive].
+    |heads Γ s s' A positive
+    |heads Γ upT ups upf positive].
    + apply npa_closed.
      exact (same_annotations_block_absence _ _ _ _ _ (lift_erasure_skeleton _ _ same) closed absent).
    + destruct (lift_erasure_ind_inv _ _ _ _ same) as [args' [-> erased]].
@@ -2479,6 +2974,9 @@ Proof.
    + destruct (lift_erasure_up_inv _ _ _ _ same) as [dropped|[r [r' [A1 [-> kept]]]]].
      * exact (nested_positive_argument_annotation_transport _ _ _ positive _ _ dropped closed flags).
      * apply npa_up. exact (nested_positive_argument_annotation_transport _ _ _ positive _ _ kept closed flags).
+   + destruct (lift_erasure_upA_inv _ _ _ _ same) as [T1 [r' [g1 [-> [_ kept]]]]].
+     cbn in closed. move/andP: closed => [_ closed]. apply npa_upA.
+     exact (nested_positive_argument_annotation_transport _ _ _ positive _ _ kept closed flags).
  - intros Γ' t' same closed flags. destruct positive as
     [heads Γ marker u args absent
     |heads Γ marker u na sA sB A B argument body
@@ -2550,6 +3048,7 @@ Proof.
  induction t; cbn; try discriminate.
  - intros [= ->]. constructor.
  - intros same. constructor. eauto.
+ - intros same. constructor. eauto.
 Qed.
 
 Lemma nested_up_of_skeleton p r : up_of p r -> annotation_skeleton r = annotation_skeleton p.
@@ -2572,6 +3071,8 @@ Proof.
  - apply lift_erasure_up_inv in e as [e|[x [x' [A' [-> e]]]]].
    + now apply IHup.
    + constructor. now apply IHup.
+ - apply lift_erasure_upA_inv in e as [T1 [r1 [g1 [-> [_ e]]]]].
+   constructor. now apply IHup.
 Qed.
 
 (** Reduction up to root lifts ([up_reduct], TO_REVIEW.md, 58) is simulated
@@ -2580,12 +3081,14 @@ Lemma nested_up_reduct_erasure Σ Γ Γ' a r :
  up_reduct Σ Γ a r -> forall a', lift_erasure a a' ->
  ∑ r', up_reduct Σ Γ' a' r' * lift_erasure r r'.
 Proof.
- induction 1 as [a b red|s s' a b _ ih|a b c _ ih1 _ ih2]; intros a' e.
+ induction 1 as [a b red|s s' a b _ ih|upT s' a b _ ih|a b c _ ih1 _ ih2]; intros a' e.
  - destruct (lift_erasure_reduction_simulation Σ Γ Γ' a b a' red e) as [b' [red' e']].
    exists b'. split; [now apply up_reduct_red|exact e'].
  - apply lift_erasure_up_inv in e as [e|[x [x' [A' [-> e]]]]].
    + now apply ih.
    + destruct (ih _ e) as [b' [red' e']]. exists b'. split; [now apply up_reduct_peel|exact e'].
+ - apply lift_erasure_upA_inv in e as [T1 [r1 [g1 [-> [_ e]]]]].
+   destruct (ih _ e) as [b' [red' e']]. exists b'. split; [now apply up_reduct_peelA|exact e'].
  - destruct (ih1 _ e) as [b' [red1 e1]]. destruct (ih2 _ e1) as [c' [red2 e2]].
    exists c'. split; [eapply up_reduct_trans; eassumption|exact e2].
 Qed.
@@ -2622,7 +3125,8 @@ Proof.
  |parameters Γ na sa sb A B A' B' domain body
  |parameters Γ na sa sb A B b A' b' domain body
  |parameters Γ t next result reduced rest
- |parameters Γ s s' A A' rest];
+ |parameters Γ s s' A A' rest |
+ parameters Γ upT ups upf upf' rest];
  intros variables formal Γ' source' same.
  - exists source'. split; [apply anc_closed|exact same].
    rewrite <- (same_annotations_occurrence owner.(inductive_mind) _ _ (lift_erasure_skeleton _ _ same)).
@@ -2684,6 +3188,9 @@ Proof.
      exists out. split; [exact abstracted|]. apply le_drop. exact annotations.
    + destruct (transport _ _ _ _ rest variables formal Γ' A0 same) as [out [abstracted annotations]].
      exists (tUp r r' out). split; [now apply anc_up|]. apply le_up. exact annotations.
+ - apply lift_erasure_upA_inv in same as [T0 [r' [f0 [-> [shape same]]]]].
+   destruct (transport _ _ _ _ rest variables formal Γ' f0 same) as [out [abstracted annotations]].
+   exists (tUpA T0 r' out). split; [now apply anc_upA|]. apply le_upA; [exact shape|exact annotations].
 Qed.
 End AbstractionAnnotations.
 
@@ -2708,11 +3215,12 @@ Lemma nested_fresh_swap_up_reduct Γ Γ' a r :
  up_reduct Σ Γ a r ->
  ∑ r', up_reduct Σ Γ' (nested_map_names f a) r' * lift_erasure (nested_map_names f r) r'.
 Proof.
- induction 1 as [a b red|s s' a b _ ih|a b c _ ih1 _ ih2].
+ induction 1 as [a b red|s s' a b _ ih|upT s' a b _ ih|a b c _ ih1 _ ih2].
  - destruct (nested_fresh_swap_reduction wfΣ left right left_missing right_missing Γ a b red)
      as [b' [reduces e]].
    exists b'. split; [apply up_reduct_red; eapply positivity_reduction_context; exact reduces|exact e].
  - destruct ih as [b' [red e]]. exists b'. split; [cbn; now apply up_reduct_peel|exact e].
+ - destruct ih as [b' [red e]]. exists b'. split; [cbn; now apply up_reduct_peelA|exact e].
  - destruct ih1 as [b1 [red1 e1]]. destruct ih2 as [c1 [red2 e2]].
    destruct (nested_up_reduct_erasure Σ Γ' Γ' _ _ red2 b1 e1) as [c2 [red3 e3]].
    exists c2. split; [eapply up_reduct_trans; eassumption|eapply lift_erasure_trans; eassumption].
@@ -2760,7 +3268,8 @@ Proof.
  |parameters Γ na sa sb A B A' B' domain body
  |parameters Γ na sa sb A B b A' b' domain body
  |parameters Γ t next result reduced rest
- |parameters Γ s s' A A' inner]; intros variables formal Γ'.
+ |parameters Γ s s' A A' inner |
+ parameters Γ upT ups upf upf' inner]; intros variables formal Γ'.
  - exists (nested_map_names f t). split; [apply anc_closed; now rewrite nested_swap_owner_absence|apply lift_erasure_refl].
  - cbn. rewrite nested_swap_owner_inductive.
    exists (tInd (nested_map_inductive f marker) u (skipn nrec (map (nested_map_names f) args))). split.
@@ -2812,6 +3321,10 @@ Proof.
    exists (tUp s s' A1). split.
    + cbn. apply anc_up. exact abstractA.
    + cbn. apply le_up. exact sameA.
+ - destruct (transport _ _ _ _ inner variables formal Γ') as [A1 [abstractA sameA]].
+   exists (tUpA (nested_map_names f upT) ups A1). split.
+   + cbn. apply anc_upA. exact abstractA.
+   + cbn. apply le_upA; [apply arity_shape_refl|exact sameA].
 Qed.
 End FreshAbstraction.
 
@@ -2924,6 +3437,7 @@ Lemma lift_erasure_subst_instance u t t' :
 Proof.
  intros e. induction e using lift_erasure_rect'; cbn.
  all: try solve [constructor; auto].
+ all: try solve [apply le_upA; [eapply arity_shape_trans; [apply arity_shape_instance|]; eapply arity_shape_trans; [eassumption|]; apply arity_shape_sym, arity_shape_instance|auto]].
  - constructor. apply All2_map. eapply All2_impl; [exact X0|]. auto.
  - constructor. apply All2_map. eapply All2_impl; [exact X0|]. auto.
  - constructor. apply All2_map. eapply All2_impl; [exact X0|]. auto.
@@ -3073,7 +3587,8 @@ Proof.
     |heads Γ ind u args member absent
     |heads Γ ind u args container body nrec declared single independent index foreign
       npars bounded arity absent original_closed captures constructors
-    |heads Γ s s' A positive].
+    |heads Γ s s' A positive
+    |heads Γ upT ups upf positive].
    + apply npa_closed. now rewrite (nested_swap_block_occurrence Γ Γ' _ lengths).
    + cbn. rewrite nested_swap_current_head by exact (proj1 selected).
      eapply npa_recursive; [now rewrite length_map|eapply nested_swap_block_arguments; eassumption|exact selected].
@@ -3211,6 +3726,8 @@ Proof.
                 intros term _ present. now rewrite nested_map_names_closed, lengths.
    + cbn in closed |- *. apply npa_up.
      eapply nested_positive_argument_swap; [exact positive|exact closed|exact lengths|exact flags].
+   + cbn in closed |- *. apply andb_and in closed as [_ closed]. apply npa_upA.
+     eapply nested_positive_argument_swap; [exact positive|exact closed|exact lengths|exact flags].
  - intros closed Γ' lengths flags. destruct positive as
     [heads Γ marker u args absent
     |heads Γ marker u na sa sb A B argument body
@@ -3289,7 +3806,8 @@ Proof.
    |parameters Γ na sa sb A B A' B' nonproof domain codomain
    |parameters Γ na sa sb A B b A' b' nonproof domain body
    |parameters Γ t reduct result nonproof reduces rest
-   |parameters Γ s s' A A' nonproof inner]; cbn [closedn] in *.
+   |parameters Γ s s' A A' nonproof inner
+   |parameters Γ upT ups upf upf' nonproof inner]; cbn [closedn] in *.
  - exact ready.
  - now apply forallb_skipn.
  - clear nonproof. revert args args' children ready. fix fields 3.
@@ -3309,6 +3827,7 @@ Proof.
  - apply (preserve _ _ _ _ rest k).
    exact (positivity_reduction_closed Σ Γ t reduct reduces k ready).
  - exact (preserve _ _ _ _ inner k ready).
+ - move/andP: ready => [arity_closed body_closed]. apply/andP. split; [exact arity_closed|]. exact (preserve _ _ _ _ inner k body_closed).
 Qed.
 
 Theorem nested_comparison_constructor_instance_closed Σ owner marker v nrec parameters Γ source abstracted
@@ -3338,6 +3857,7 @@ Proof.
  - inversion shape.
  - apply IHchecked. eapply nested_constructor_telescope_reduction; eassumption.
  - inversion shape.
+ - inversion shape.
 Qed.
 Section Saturation.
 Context {cf:checker_flags} {gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc:PCUICGuardSpecification.GuardCheckerCorrect}
@@ -3356,7 +3876,8 @@ Proof.
  |parameters Γ na sA sB A A' B B' nonproof domain body
  |parameters Γ na sA sB A A' B b b' nonproof domain body
  |parameters Γ t t' result nonproof reduces rest
- |parameters Γ s s' A A' nonproof inner].
+ |parameters Γ s s' A A' nonproof inner |
+ parameters Γ upT ups upf upf' nonproof inner].
  - eapply nested_head_saturated_extension; [apply nested_signature_add_extends; exact fresh|exact saturated].
  - cbn in saturated |- *. apply andb_and in saturated as [count arguments]. apply andb_and; split.
    + unfold nested_head_count,target. rw nested_signature_added. unfold nested_head_count in count. rw original in count.
@@ -3373,6 +3894,7 @@ Proof.
  - cbn in saturated |- *. apply andb_and in saturated as [domain_valid body_valid]. apply andb_and; split; eapply transport; eassumption.
  - cbn in saturated |- *. apply andb_and in saturated as [domain_valid body_valid]. apply andb_and; split; eapply transport; eassumption.
  - eapply transport; [exact rest|]. eapply nested_head_saturated_reduction; [exact wfΣ|exact models|exact reduces|exact saturated].
+ - cbn in saturated |- *. eapply transport; eassumption.
  - cbn in saturated |- *. eapply transport; eassumption.
 Qed.
 Lemma nested_comparison_instance_saturated parameters Γ source result inst actual :
@@ -3403,7 +3925,8 @@ Proof.
  |parameters0 Γ0 na sa sb A B A' B' nonproof domain body
  |parameters0 Γ0 na sa sb A B b A' b' nonproof domain body
  |parameters0 Γ0 source next output nonproof reduces field
- |parameters0 Γ0 s s' A A' nonproof inner]; intro valid.
+ |parameters0 Γ0 s s' A A' nonproof inner
+ |parameters0 Γ0 upT ups upf upf' nonproof inner]; intro valid.
  - exact valid.
  - cbn in valid |- *. now apply forallb_skipn.
  - cbn in valid |- *. apply All_forallb. apply forallb_All in valid.
@@ -3423,6 +3946,8 @@ Proof.
    eapply nested_reduction_metadata_reduction; eassumption.
  - cbn in valid |- *.
    exact(nested_comparison_abstraction_reduction_metadata _ _ _ _ _ _ _ _ inner valid).
+ - cbn in valid |- *. apply andb_and in valid as [pushable valid_f]. apply andb_and; split; [exact pushable|].
+   exact(nested_comparison_abstraction_reduction_metadata _ _ _ _ _ _ _ _ inner valid_f).
 Defined.
 End ComparisonMetadata.
 End PCUICNestedPositivityComparisonInvariants.
@@ -3493,7 +4018,8 @@ Proof.
     |heads Γ ind u args member absent
     |heads Γ ind u args container body nrec declared single independent index foreign
       npars bounded arity absent original_closed captures constructors
-    |heads Γ s s' A positive].
+    |heads Γ s s' A positive
+    |heads Γ upT ups upf positive].
    + apply cpa_closed.
      exact (same_annotations_block_absence _ _ _ _ _ (lift_erasure_skeleton _ _ same) closed absent).
    + destruct (lift_erasure_ind_inv _ _ _ _ same) as [args' [-> erased]].
@@ -3578,6 +4104,9 @@ Proof.
    + destruct (lift_erasure_up_inv _ _ _ _ same) as [dropped|[r [r' [A1 [-> kept]]]]].
      * exact (comparison_positive_argument_annotation_transport _ _ _ positive _ _ dropped closed flags).
      * apply cpa_up. exact (comparison_positive_argument_annotation_transport _ _ _ positive _ _ kept closed flags).
+   + destruct (lift_erasure_upA_inv _ _ _ _ same) as [T1 [r' [g1 [-> [_ kept]]]]].
+     cbn in closed. move/andP: closed => [_ closed]. apply cpa_upA.
+     exact (comparison_positive_argument_annotation_transport _ _ _ positive _ _ kept closed flags).
  - intros Γ' t' same closed flags. destruct positive as
     [heads Γ marker u args absent
     |heads Γ marker u na sA sB A B argument body
@@ -3679,7 +4208,8 @@ Proof.
   parameters Γ na sa sb A B A' B' nonproof domain body|
   parameters Γ na sa sb A B b A' b' nonproof domain body|
   parameters Γ t next output nonproof reduced rest|
-  parameters Γ s s' A A' nonproof rest].
+  parameters Γ s s' A A' nonproof rest |
+  parameters Γ upT ups upf upf' nonproof rest].
  - exists t. split; [now apply canc_closed|exact(nested_swap_fresh_erasure left right t al bl)].
  - cbn in al,bl. move/andP:al=>[head_left args_left]. move/andP:bl=>[head_right args_right].
    exists(tInd(nested_map_inductive f marker)u(skipn nrec args)). split.
@@ -3720,6 +4250,9 @@ Proof.
    exists out. split;[eapply canc_reduction; eassumption|exact same].
  - cbn in al,bl. destruct(transport _ _ _ _ rest al bl)as [A1 [rest' same]].
    exists(tUp s s' A1). split;[now apply canc_up|cbn; now constructor].
+ - cbn in al,bl. destruct(transport _ _ _ _ rest al bl)as [A1 [rest' same]].
+   exists(tUpA upT ups A1). split;[now apply canc_upA|].
+   cbn. apply le_upA; [apply arity_shape_map_names|exact same].
 Qed.
 End Markers.
 End PCUICNestedPositivityComparisonAbstractionMarkers.
@@ -3835,7 +4368,8 @@ Proof.
     |heads Γ ind u args member absent
     |heads Γ ind u args container body nrec declared single independent index foreign
       npars bounded arity absent original_closed captures constructors
-    |heads Γ s s' A positive].
+    |heads Γ s s' A positive
+    |heads Γ upT ups upf positive].
    + apply cpa_closed. now rewrite (comparison_swap_block_occurrence Γ Γ' _ lengths).
    + cbn. rewrite comparison_swap_current_head by exact (proj1 selected).
      eapply cpa_recursive; [now rewrite length_map|eapply comparison_swap_block_arguments; eassumption|exact selected].
@@ -3972,6 +4506,8 @@ Proof.
                 eapply forallb_impl; [|exact (nested_open_arguments_closed container nrec args _ original_closed)].
                 intros term _ present. now rewrite nested_map_names_closed, lengths.
    + cbn in closed |- *. apply cpa_up.
+     eapply comparison_positive_argument_swap; [exact positive|exact closed|exact lengths|exact flags].
+   + cbn in closed |- *. apply andb_and in closed as [_ closed]. apply cpa_upA.
      eapply comparison_positive_argument_swap; [exact positive|exact closed|exact lengths|exact flags].
  - intros closed Γ' lengths flags. destruct positive as
     [heads Γ marker u args absent

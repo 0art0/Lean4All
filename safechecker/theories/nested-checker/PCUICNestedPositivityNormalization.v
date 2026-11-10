@@ -12,6 +12,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification 
 From MetaRocq.PCUIC.Typing Require Import PCUICClosedTyp.
 From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySpec PCUICCertifiedComparisonOrder
   TemplateNestedPositivityReflection.
+From MetaRocq.SafeChecker Require Export PCUICNormalCoreSize.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalForms PCUICNormalRenaming PCUICNormalCertificate PCUICNormalComplete PCUICNormalInjectivity PCUICNormalSound.
 From MetaRocq.PCUIC Require Import PCUICConversionChain.
@@ -40,7 +41,7 @@ Proof.
    destruct(positivity_step_typing wfΣ hInj hHeads hNorm _ _ _ step _ source_typed) as [typed converted].
    unfold C.whred in reducing1. depelim reducing1.
    + exfalso. exact(PCUICNormalComplete.deep_whnf_nostep wfΣ hNorm hInj reducing2 checked).
-   + pose proof(PCUICNormalComplete.weak_head_step_unique wfΣ _ _ _ _ reducing1_1 checked) as same.
+   + pose proof(PCUICNormalComplete.weak_head_step_unique wfΣ hNorm hInj _ _ _ _ reducing1_1 checked) as same.
      subst u0.
      assert(conversion:convSpec0 typing Σ Γ  u t' A').
      { eapply conv_Trans; [exact(wf_local_closed_context(typing_wf_local source_typed))| |exact c].
@@ -77,21 +78,44 @@ Proof.
  exact(PCUICNormalComplete.deep_type_unique wfΣ hNorm hInj
    (PCUICNormalComplete.deep_normal_sort_type wfΣ normal) cert).1.
 Qed.
-Lemma nested_product_normal_children Γ na sa sb A B n s
+Lemma nested_product_normal_parts Γ na sa sb A B n s
  (cert:C.deep_type Σ Γ (tProd na sa sb A B) n s) :
  ∑ nA nB (dom:C.deep_type Σ Γ A nA sa)
  (cod:C.deep_type Σ (vass na sa A::Γ) B nB sb),
- (nf_core_size nA<nf_core_size n) * (nf_core_size nB<nf_core_size n).
+ nf_core_size n=S(nf_core_size nA+nf_core_size nB).
 Proof.
  unfold C.deep_type in cert. depelim cert.
  rename cert1 into reducing. rename cert2 into normal.
  unfold C.deep_red_type in reducing. depelim reducing.
  unfold C.whred in reducing1. depelim reducing1.
  - unfold C.deep_type_whnf in normal. depelim normal.
-   + exists nA,nB,normal1,normal2. cbn[nf_core_size];split;lia.
+   + exists nA,nB,normal1,normal2. reflexivity.
    + exfalso. now eapply deep_whne_not_product.
  - exfalso. eapply(PCUICNormalComplete.deep_whnf_nostep wfΣ hNorm hInj).
    + apply C.dn_whnf_prod.
+   + exact reducing1_1.
+Qed.
+Lemma nested_product_normal_children Γ na sa sb A B n s
+ (cert:C.deep_type Σ Γ (tProd na sa sb A B) n s) :
+ ∑ nA nB (dom:C.deep_type Σ Γ A nA sa)
+ (cod:C.deep_type Σ (vass na sa A::Γ) B nB sb),
+ (nf_core_size nA<nf_core_size n) * (nf_core_size nB<nf_core_size n).
+Proof.
+ destruct(nested_product_normal_parts _ _ _ _ _ _ _ _ cert) as [nA[nB[dom[cod size]]]].
+ exists nA,nB,dom,cod. split;lia.
+Qed.
+Lemma nested_sort_normal_core Γ s0 n s
+ (cert:C.deep_type Σ Γ (tSort s0) n s) : nf_core_size n=1.
+Proof.
+ unfold C.deep_type in cert. depelim cert.
+ rename cert1 into reducing. rename cert2 into normal.
+ unfold C.deep_red_type in reducing. depelim reducing.
+ unfold C.whred in reducing1. depelim reducing1.
+ - unfold C.deep_type_whnf in normal. depelim normal.
+   + reflexivity.
+   + exfalso. now eapply deep_whne_not_sort.
+ - exfalso. eapply(PCUICNormalComplete.deep_whnf_nostep wfΣ hNorm hInj).
+   + apply C.dn_whnf_sort.
    + exact reducing1_1.
 Qed.
 Lemma nested_inductive_normal_children Γ ind u args n s
@@ -148,6 +172,7 @@ Import PCUICAnnotatedTypingUnique PCUICConversionChain.
 Import PCUICChainCollapse.
 Import PCUICSafeConversionElChains.
 From MetaRocq.SafeChecker Require Import TemplateConversionSimulations PCUICNestedPositivitySyntax.
+From MetaRocq.PCUIC.Conversion Require PCUICArityRaise.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Section Normalization.
@@ -343,6 +368,149 @@ Proof.
    (chain_raise A_typed wf_target order (chain_nil _ _ _))).
 Qed.
 
+(** Certificates of convertible terms have forms of one lift free size. *)
+Lemma nested_normal_core_conv Γ t u n A nA s m B mB s' T0
+ (one:C.deep_normal Σ Γ t n A nA s)(two:C.deep_normal Σ Γ u m B mB s')
+ (conv:cumulSpec0 typing Σ Γ Conv t u T0) : nf_core_size n=nf_core_size m.
+Proof.
+ destruct(joint_comparison_induction wfΣ hNorm hInj hCompare(S(nf_size n))) as [_ [terms _]].
+ apply(nested_nf_eqb_core_size Σ).
+ exact(terms n ltac:(lia) Γ Γ t u A B m nA mB s s' T0
+   (normal_ctx_bridge_refl(typing_wf_local(C.deep_normal_soundness Σ _ _ _ _ _ _ one))) one two conv).
+Qed.
+Lemma nested_normal_core_retype Γ f n T nT s U su
+ (normal:C.deep_normal Σ Γ f n T nT s)(typed:typing Σ Γ f U)(sorted:typing Σ Γ U (tSort su)) :
+ ∑ m nU, C.deep_normal Σ Γ f m U nU su * (nf_core_size m=nf_core_size n).
+Proof.
+ destruct(@C.deep_type_normalization_in _ _ Σ hNorm _ _ _ _ typed sorted) as [nU [m retyped]].
+ exists m,nU. split;[exact retyped|].
+ symmetry. eapply nested_normal_core_conv;[exact normal|exact retyped|].
+ apply cumul_Refl. exact(C.deep_normal_soundness Σ _ _ _ _ _ _ normal).
+Qed.
+(** A function certified at a relevant product type is read by eta: its form
+    is the lambda of the forms of the domain, the codomain and the fresh
+    application. *)
+Lemma nested_function_core_parts Γ f na sa sb A B n nT s
+ (normal:C.deep_normal Σ Γ f n(tProd na sa sb A B)nT s)(relevant:Sort.is_sprop sb=false) :
+ ∑ nA nB m mB, C.deep_type Σ Γ A nA sa * C.deep_type Σ (Γ,,vass na sa A) B nB sb *
+   C.deep_normal Σ (Γ,,vass na sa A)(tApp na sa sb(lift0 1 A)(lift 1 1 B)(lift0 1 f)(tRel 0)) m B mB sb *
+   (nf_core_size n=S(nf_core_size nA+nf_core_size nB+nf_core_size m)).
+Proof.
+ pose proof(C.deep_normal_soundness Σ _ _ _ _ _ _ normal)as typed.
+ pose proof(C.deep_type_has_type Σ _ _ _ _(C.deep_normal_boundary Σ _ _ _ _ _ _ normal))as sorted.
+ pose proof(PCUICComputationalNormalComparison.ComputationalComparison.comp_eta_expansion_typing wfΣ sorted typed)as applied.
+ pose proof(PCUICTelescopeWf.inversion_Prod_codom sorted)as codomain.
+ destruct(@C.deep_type_normalization_in _ _ Σ hNorm _ _ _ _ applied codomain) as[mB[m application]].
+ unfold C.deep_normal in normal. depelim normal.
+ 2:{ exfalso. unfold C.deep_type in normal. depelim normal.
+     rename normal1 into reducing. rename normal2 into head.
+     unfold C.deep_red_type in reducing. depelim reducing.
+     unfold C.whred in reducing1. depelim reducing1.
+     - unfold C.deep_type_whnf in head. depelim head.
+       + apply PCUICNormalComplete.normal_sort_eqb_prop_l in e.
+         assert(proof_sort:sb=sSProp)by(destruct sa,sb;cbn in e;congruence).
+         subst sb. discriminate relevant.
+       + now eapply deep_whne_not_product.
+     - eapply(PCUICNormalComplete.deep_whnf_nostep wfΣ hNorm hInj).
+       + apply C.dn_whnf_prod.
+       + exact reducing1_1. }
+ rename normal1 into type_reduces. rename normal2 into term_reduces. rename normal3 into head.
+ unfold C.deep_red_type in type_reduces. depelim type_reduces.
+ unfold C.whred in type_reduces1. depelim type_reduces1.
+ - unfold C.deep_normal_whnf in head. depelim head;try contradiction;try discriminate.
+   unfold C.deep_red_term in term_reduces. depelim term_reduces.
+   pose proof(eta_application_head_conversion wfΣ codomain c0)as converted.
+   pose proof(PCUICNormalComplete.deep_normal_comparison_complete wfΣ hNorm hInj
+     (joint_steps_certified_neutral_app wfΣ hNorm hInj hCompare)
+     _ _ _ _ _ _ _ _ _ _ application head3 converted)as equal.
+   pose proof(nested_nf_eqb_core_size Σ _ _ equal)as size.
+   do 2 eexists. exists m,mB. repeat split;[exact head1|exact head2|exact application|].
+   cbn[nf_core_size];lia.
+ - exfalso. eapply(PCUICNormalComplete.deep_whnf_nostep wfΣ hNorm hInj).
+   + apply C.dn_whnf_prod.
+   + exact type_reduces1_1.
+Qed.
+Fixpoint nested_arity_depth(T:term):nat:=
+ match T with tProd _ _ _ _ B => S(nested_arity_depth B) | _ => 0 end.
+(** An arity and its lifted arity have type forms of one lift free size. *)
+Lemma nested_arity_up_type_core k : forall B Γ s s' nB nB' sb sb',
+ nested_arity_depth B<k -> arity_concl B=Some s ->
+ C.deep_type Σ Γ B nB sb -> C.deep_type Σ Γ (arity_up B s') nB' sb' ->
+ nf_core_size nB=nf_core_size nB'.
+Proof.
+ induction k as [|k ih];intros B Γ s s' nB nB' sb sb' depth concl cert cert';[lia|].
+ destruct B;cbn[arity_concl] in concl;try discriminate concl;cbn[arity_up] in cert'.
+ - rewrite (nested_sort_normal_core wfΣ hInj hNorm _ _ _ _ cert)
+     (nested_sort_normal_core wfΣ hInj hNorm _ _ _ _ cert'). reflexivity.
+ - destruct(nested_product_normal_parts wfΣ hInj hNorm _ _ _ _ _ _ _ _ cert) as [nA1[nB1[dom1[cod1 size1]]]].
+   destruct(nested_product_normal_parts wfΣ hInj hNorm _ _ _ _ _ _ _ _ cert') as [nA2[nB2[dom2[cod2 size2]]]].
+   pose proof(nested_nf_eqb_core_size Σ _ _
+     (PCUICNormalComplete.deep_type_unique wfΣ hNorm hInj dom1 dom2).1) as domains.
+   match type of cod1 with C.deep_type _ _ ?X _ _ =>
+     assert(smaller:nested_arity_depth X<k) by(cbn[nested_arity_depth] in depth;lia) end.
+   pose proof(ih _ _ _ _ _ _ _ _ smaller concl cod1 cod2) as codomains.
+   lia.
+Qed.
+(** An arity lift and its body have forms of one lift free size: the lift is
+    read by eta, its fresh application pushes the lift to the codomain
+    ([cumul_upA_beta]), and a sort lift is not counted. *)
+Lemma nested_upA_core_size k : forall T Γ s' f n X nX s0 m U nU su,
+ nested_arity_depth T<k ->
+ C.deep_normal Σ Γ (tUpA T s' f) n X nX s0 -> C.deep_normal Σ Γ f m U nU su ->
+ nf_core_size n=nf_core_size m.
+Proof.
+ induction k as [|k ih];intros T Γ s' f n X nX s0 m U nU su depth lifted body;[lia|].
+ pose proof(C.deep_normal_soundness Σ _ _ _ _ _ _ lifted) as typed.
+ destruct(PCUICComputationalNormalSound.ComputationalSoundness.inversion_tUpA_parts typed)
+   as (na & sA & sB & A & B & s & sT & sU & -> & tf & tT & concl & wfs & order & tU).
+ pose proof(type_UpA _ _ _ _ _ _ _ _ _ _ _ _ tf tT concl wfs order tU) as lifted_typed.
+ destruct(nested_normal_core_retype _ _ _ _ _ _ _ _ lifted lifted_typed tU) as [n1[nU1[lifted1 size_n]]].
+ destruct(nested_normal_core_retype _ _ _ _ _ _ _ _ body tf tT) as [m1[nT1[body1 size_m]]].
+ cbn[arity_up] in lifted1, tU.
+ pose proof(PCUICTelescopeWf.inversion_Prod_codom tT) as B_sorted.
+ pose proof(PCUICTelescopeWf.inversion_Prod_codom tU) as B_up_sorted.
+ pose proof(arity_sorted_nonproof wfΣ hInj hHeads hNorm B _ _ _ concl B_sorted) as B_relevant.
+ pose proof(arity_sorted_nonproof wfΣ hInj hHeads hNorm (arity_up B s') _ _ _
+   (TemplateConversionSimulation.arity_concl_arity_up B s') B_up_sorted) as B_up_relevant.
+ destruct(nested_function_core_parts _ _ _ _ _ _ _ _ _ _ lifted1 B_up_relevant)
+   as [nA1[nB1[p1[pB1[[[dom1 cod1] app1] size1]]]]].
+ destruct(nested_function_core_parts _ _ _ _ _ _ _ _ _ _ body1 B_relevant)
+   as [nA2[nB2[p2[pB2[[[dom2 cod2] app2] size2]]]]].
+ pose proof(nested_nf_eqb_core_size Σ _ _
+   (PCUICNormalComplete.deep_type_unique wfΣ hNorm hInj dom1 dom2).1) as domains.
+ pose proof(nested_arity_up_type_core(S(nested_arity_depth B)) B _ _ s' _ _ _ _
+   (Nat.lt_succ_diag_r _) concl cod2 cod1) as codomains.
+ pose proof(C.deep_normal_soundness Σ _ _ _ _ _ _ app1) as app1_typed.
+ change(lift0 1(tUpA(tProd na sA sB A B)s' f))
+   with(tUpA(tProd na sA sB(lift0 1 A)(lift 1 1 B))s'(lift0 1 f)) in app1_typed, app1.
+ pose proof(ComputationalSoundness.upA_beta_step_comparison_sound wfΣ hNorm hInj
+   (eq_trans(PCUICSigmaCalculus.lift_arity_concl 1 1 B)concl) app1_typed) as converted.
+ rewrite (PCUICArityRaise.rel0_lift_subst B) in converted.
+ pose proof(cumul_typing wfΣ _ _ _ _ _ converted).2 as pushed_typed.
+ destruct(@C.deep_type_normalization_in _ _ Σ hNorm _ _ _ _ pushed_typed B_up_sorted) as [qT[q pushed]].
+ pose proof(nested_normal_core_conv _ _ _ _ _ _ _ _ _ _ _ _ app1 pushed converted) as push_size.
+ assert(inner:nf_core_size q=nf_core_size p2).
+ { destruct B;cbn[arity_concl] in concl;try discriminate concl;cbn[up_at] in pushed.
+   - destruct(nested_up_child _ _ _ _ _ _ _ _ pushed) as [r[rS[r_normal size_r]]].
+     rewrite -size_r. eapply nested_normal_core_conv;[exact r_normal|exact app2|].
+     apply cumul_Refl. exact(C.deep_normal_soundness Σ _ _ _ _ _ _ app2).
+   - match type of pushed with C.deep_normal _ _ (tUpA ?X _ _) _ _ _ _ =>
+       assert(smaller:nested_arity_depth X<k) by(cbn[nested_arity_depth] in depth|-*;lia) end.
+     exact(ih _ _ _ _ _ _ _ _ _ _ _ _ smaller pushed app2). }
+ lia.
+Qed.
+Lemma nested_upA_child Γ T s' f n X nX s0
+ (cert:C.deep_normal Σ Γ (tUpA T s' f) n X nX s0) :
+ ∑ m U nU su, C.deep_normal Σ Γ f m U nU su * (nf_core_size m=nf_core_size n).
+Proof.
+ pose proof(C.deep_normal_soundness Σ _ _ _ _ _ _ cert) as typed.
+ destruct(PCUICComputationalNormalSound.ComputationalSoundness.inversion_tUpA_parts typed)
+   as (na & sA & sB & A & B & s & sT & sU & e & tf & tT & rest).
+ destruct(@C.deep_type_normalization_in _ _ Σ hNorm _ _ _ _ tf tT) as [nT[m normal]].
+ do 4 eexists. split;[exact normal|].
+ symmetry. exact(nested_upA_core_size _ _ _ _ _ _ _ _ _ _ _ _ _ (Nat.lt_succ_diag_r _) cert normal).
+Qed.
+
 Lemma positivity_step_not_up Γ a b t u : positivity_step Σ Γ (tUp a b t) u -> False.
 Proof.
  intros step. inversion step; subst.
@@ -353,13 +521,36 @@ Proof.
 Qed.
 
 Fixpoint nested_root_lifts (t : term) : nat :=
- match t with tUp _ _ A => S (nested_root_lifts A) | _ => 0 end.
+ match t with
+ | tUp _ _ A => S (nested_root_lifts A)
+ | tUpA _ _ g => S (nested_root_lifts g)
+ | _ => 0
+ end.
+
+(* A step from a term under root lifts either is a step of its surface core,
+   or only removes a root lift. *)
+Lemma nested_step_core_cases Γ t next (step:positivity_step Σ Γ t next) :
+ (∑ y, positivity_step Σ Γ (source_surface_core t) y * (source_surface_core next = source_surface_core y))
+ + ((source_surface_core next = source_surface_core t) * (nested_root_lifts next < nested_root_lifts t)).
+Proof.
+ revert next step. induction t; intros next step.
+ all: try solve [left; exists next; split; [exact step|reflexivity]].
+ - exfalso. exact(positivity_step_not_up _ _ _ _ _ step).
+ - destruct(positivity_step_upA_inv _ _ _ _ _ _ step) as [[body' [-> inner]]|[s1 [s2 [g [-> ->]]]]].
+   + match type of inner with positivity_step _ _ ?b _ =>
+       match goal with IH : forall x, positivity_step _ _ b x -> _ |- _ =>
+         destruct(IH _ inner) as [[y [core_step core_eq]]|[core_eq fewer]] end end.
+     * left. exists y. split; [exact core_step|exact core_eq].
+     * right. split; [exact core_eq|cbn[nested_root_lifts]; lia].
+   + right. split; [reflexivity|cbn[nested_root_lifts]; lia].
+Qed.
 
 Lemma nested_source_descent_rank Γ t Δ child n T nT s
  (cert:C.deep_normal Σ Γ t n T nT s)
  (edge:nested_source_descent Σ (Δ,child)(Γ,t)) :
  ∥ positivity_step Σ Γ t child + (∑ Ξ, nested_term_below Ξ child(nf_core_size n))
-   + ((Δ = Γ) * (∑ s s', t = tUp s s' child) * ∑ m U nU su, C.deep_normal Σ Γ child m U nU su * (nf_core_size m = nf_core_size n)) ∥.
+   + ((Δ = Γ) * (source_surface_core child = source_surface_core t) * (nested_root_lifts child < nested_root_lifts t)
+      * ∑ m U nU su, C.deep_normal Σ Γ child m U nU su * (nf_core_size m = nf_core_size n)) ∥.
 Proof.
  depelim edge.
  - apply sq;left;right. eexists. exact(nested_product_term_children _ _ _ _ _ _ _ _ _ _ cert).1.
@@ -370,9 +561,11 @@ Proof.
      destruct(All_In _ _ _ member (nested_inductive_term_children _ _ _ _ _ _ _ _ cert)) as [below] end.
    apply sq;left;right. eexists. exact below.
  - apply sq;left;left;assumption.
- - apply sq;right. split; [split; [reflexivity|do 2 eexists; reflexivity]|].
+ - apply sq;right. split; [split; [split; reflexivity|cbn[nested_root_lifts];lia]|].
    destruct(nested_up_child _ _ _ _ _ _ _ _ cert) as [m [nS [normal size]]].
    do 4 eexists. split; [exact normal|exact size].
+ - apply sq;right. split; [split; [split; reflexivity|cbn[nested_root_lifts];lia]|].
+   exact(nested_upA_child _ _ _ _ _ _ _ _ cert).
 Qed.
 
 Theorem nested_source_normal_accessible (prop_mode:use_sprop=false) Γ t n T nT s
@@ -402,18 +595,20 @@ Proof.
  constructor. intros [Δ child] edge.
  destruct(nested_source_descent_rank _ _ _ _ _ _ _ _ cert edge)
    as [choice].
- destruct choice as [[step | [Ξ [m [U [nU [su [next smaller]]]]]]]|[[same [s0 [s1 shape]]] [m [U [nU [su [next size]]]]]]].
- - destruct(term_up_shape t) as [[a [b [t0 ->]]]|unlifted].
-   + exfalso. exact(positivity_step_not_up _ _ _ _ _ step).
-   + rewrite(surface_core_unlifted t unlifted) in core_same.
-     eapply nested_source_accessibility_context.
-     refine(head_ih child _ child n T nT s
-       (nested_normal_reduct wfΣ hInj hHeads hNorm _ _ _ _ _ _ _ cert step) rank eq_refl).
-     unfold nested_head_descent. rewrite -core_same. exact(sq step).
+ destruct choice as [[step | [Ξ [m [U [nU [su [next smaller]]]]]]]|[[[same core_child] fewer] [m [U [nU [su [next size]]]]]]].
+ - pose proof(nested_normal_reduct wfΣ hInj hHeads hNorm _ _ _ _ _ _ _ cert step) as reduct.
+   destruct(nested_step_core_cases _ _ _ step) as [[y [core_step core_eq]]|[core_eq fewer]].
+   + eapply nested_source_accessibility_context.
+     refine(head_ih y _ child n T nT s reduct rank core_eq).
+     unfold nested_head_descent. rewrite -core_same. exact(sq core_step).
+   + eapply nested_source_accessibility_context.
+     exact(lifts_ih (nested_root_lifts child) ltac:(lia) child n T nT s reduct rank
+       (eq_trans core_eq core_same) eq_refl).
  - eapply nested_source_accessibility_context.
    exact(H (nf_core_size m) (ltac:(lia)) Ξ child m U nU su next eq_refl).
- - subst Δ t. cbn in depth, core_same.
-   exact(lifts_ih (nested_root_lifts child) ltac:(lia) child m U nU su next ltac:(lia) core_same eq_refl).
+ - subst Δ.
+   exact(lifts_ih (nested_root_lifts child) ltac:(lia) child m U nU su next ltac:(lia)
+     (eq_trans core_child core_same) eq_refl).
 Qed.
 Theorem nested_typed_prop_source_accessible (prop_mode:use_sprop=false) Γ t T
  (typed:typing Σ Γ t T) : Acc(nested_source_descent Σ)(Γ,t).
@@ -548,6 +743,29 @@ Context {cf:checker_flags} {gc:GuardChecker}{pc:PositivityCriterion}{pst:Positiv
  {Σ:global_env_ext} (valid:wf Σ) name md
  (fresh:lookup_env Σ name=None) (staged:wf(arities_env Σ name md))
  (marker:inductive) (u:Instance.t) (nrec:nat).
+(** The abstraction of a sort lift is the lift of an abstraction of its body. *)
+Lemma nested_abstraction_up_inv : forall parameters Γ source output,
+ abstract_nested_constructor (arities_env Σ name md) (mkInd name 0) marker u nrec parameters Γ source output ->
+ forall s1 s2 g, source = tUp s1 s2 g ->
+ ∑ out, (output = tUp s1 s2 out) *
+ abstract_nested_constructor (arities_env Σ name md) (mkInd name 0) marker u nrec parameters Γ g out.
+Proof.
+ fix inv 5. intros parameters Γ source output abstraction s1 s2 g e.
+ destruct abstraction as [parameters Γ source absent
+ |parameters Γ args uniform absent
+ |parameters Γ ind inst args outputs foreign fields
+ |parameters Γ na sA sB A B A' B' domain body
+ |parameters Γ na sA sB A B b A' b' domain body
+ |parameters Γ source middle output reduction rest
+ |parameters Γ s s' A A' inner |
+ parameters Γ upT ups upf upf' inner]; try discriminate e.
+ - subst source. exists g. split; [reflexivity|]. apply anc_closed. exact absent.
+ - change(positivity_reduction (arities_env Σ name md) Γ source middle) in reduction.
+   destruct reduction as [source|source middle terminal first rest_steps].
+   + exact(inv _ _ _ _ rest _ _ _ e).
+   + exfalso. subst source. exact(@step_shape _ Γ _ _ first).
+ - injection e; intros; subst. exists A'. split; [reflexivity|exact inner].
+Qed.
 Theorem nested_original_abstraction_step : forall parameters Γ source output,
  abstract_nested_constructor (arities_env Σ name md) (mkInd name 0) marker u nrec parameters Γ source output ->
  forall T, typing (arities_env Σ name md) Γ source T ->
@@ -563,7 +781,8 @@ Proof.
  |parameters Γ na sA sB A B A' B' domain body
  |parameters Γ na sA sB A B b A' b' domain body
  |parameters Γ source middle output reduction rest
- |parameters Γ s s' A A' inner].
+ |parameters Γ s s' A A' inner |
+ parameters Γ upT ups upf upf' inner].
  - exists target. split.
    + eapply pos_red_step; [exact step|apply pos_red_refl].
    + apply anc_closed. exact(nested_original_owner_absent_step valid name md fresh staged Γ source target T typed step absent).
@@ -578,6 +797,16 @@ Proof.
      subst target. exists output. split; [apply pos_red_refl|].
      eapply anc_reduction; [exact rest_steps|exact rest].
  - exfalso. exact(@step_shape _ Γ _ _ step).
+ - destruct(positivity_step_upA_inv _ _ _ _ _ _ step) as [[g [-> inner_step]]|[s1 [s2 [g [eg ->]]]]].
+   + destruct(preserve _ _ _ _ inner _ (TemplateNestedPositivityReflection.nested_typed_upA_body typed) _ inner_step)
+       as [result [reduces abstracted]].
+     exists(tUpA upT ups result). split.
+     * exact(positivity_reduction_upA _ _ _ _ _ _ reduces).
+     * now apply anc_upA.
+   + destruct(nested_abstraction_up_inv _ _ _ _ inner _ _ _ eg) as [out [-> abstracted]].
+     exists(tUpA upT ups out). split.
+     * eapply pos_red_step; [apply pos_upA_up|apply pos_red_refl].
+     * now apply anc_upA.
 Qed.
 
 Theorem nested_original_abstraction_reduction (injectivity:DeepTypeCtorInjStatement(arities_env Σ name md))
@@ -651,7 +880,15 @@ Proof.
  |defs idx pre a suffix s s' x narg fn fixrel unfolds count lifted
  |na sA sB A B head head' a notfix step ih
  |ci p c c' brs md body lookup relevant step ih
- |p u pars s c c' step ih]; intro metadata.
+ |p u pars s c c' step ih
+ |T s' f f' step ih
+ |na sA sB A B T na' sA' sB' A' B' s s' f a core concl value
+ |na sA sB A B T s' f a unpush value
+ |ci p T s' c brs md body lookup relevant value
+ |p u pars s0 T s' c value
+ |defs idx pre a suffix T s' x narg fn fixrel unfolds count lifted value
+ |T s' s1 s2 g
+ |na sA sB A B T na' sA' sB' A' B' s s' f a core concl value]; intro metadata.
  - apply pos_beta.
  - apply pos_zeta.
  - eapply pos_delta; [eapply positivity_prefix_constant; eassumption|exact has_body|exact bodyclosed].
@@ -681,6 +918,18 @@ Proof.
    eapply positivity_prefix_eliminable; [exact prefix|exact lookup|].
    exact(nested_metadata_case_eliminable _ _ _ _ _ lookup head_metadata).
  - apply pos_step_proj. now apply ih.
+ - cbn[nested_reduction_metadata] in metadata. apply andb_and in metadata as [pushable body_metadata].
+   apply pos_step_upA. now apply ih.
+ - eapply pos_upA_beta; eassumption.
+ - eapply pos_upA_app; eassumption.
+ - cbn[nested_reduction_metadata] in metadata. apply andb_and in metadata as [head_metadata children].
+   eapply pos_upA_case; [|exact relevant|exact value].
+   eapply positivity_prefix_eliminable; [exact prefix|exact lookup|].
+   exact(nested_metadata_case_eliminable _ _ _ _ _ lookup head_metadata).
+ - apply pos_upA_proj. exact value.
+ - eapply pos_upA_fix_arg; eassumption.
+ - apply pos_upA_up.
+ - eapply pos_upA_cofix; eassumption.
 Qed.
 Theorem nested_metadata_reduction_prefix (wfΣ':wf Σ') Γ t result :
  positivity_reduction Σ' Γ t result -> nested_reduction_metadata Σ'.1 t ->
@@ -709,6 +958,35 @@ Proof.
    wfCompleted extension reduced) as weakened.
  exact(nested_positivity_reduction_universes global universes target_universes Γ t result weakened).
 Qed.
+(** One staged step in the completed environment. *)
+Theorem nested_metadata_arities_step_completed Γ t result
+ (step:positivity_step(arities_env Σ name md) Γ t result)
+ (metadata:nested_reduction_metadata(arities_env Σ name md).1 t) :
+ positivity_step completed Γ t result.
+Proof.
+ pose proof(nested_metadata_step_prefix Σ (arities_env Σ name md)
+   (arities_positivity_prefix Σ name md) Γ t result step metadata) as reduced.
+ destruct Σ as [prefix universes], completed as [global target_universes].
+ exact(nested_positivity_step_universes global universes target_universes Γ t result
+   (weakening_env_positivity_step prefix global universes Γ t result wfCompleted extension reduced)).
+Qed.
+(** A staged reduction, instantiated and substituted in the completed
+    environment: each step is substituted under the metadata of its source,
+    which is known in the staged environment (TO_REVIEW.md, 104). *)
+Theorem nested_metadata_arities_substitution_completed Γ t result instance values offset
+ (steps:positivity_reduction(arities_env Σ name md) Γ t result)
+ (metadata:nested_reduction_metadata(arities_env Σ name md).1 t) :
+ positivity_reduction completed Γ (subst values offset (subst_instance instance t))
+   (subst values offset (subst_instance instance result)).
+Proof.
+ revert metadata. induction steps as [t|t middle result step steps ih]; intro metadata; [constructor|].
+ eapply pos_red_step.
+ - eapply nested_positivity_step_substitution.
+   + apply nested_positivity_step_instance.
+     exact(nested_metadata_arities_step_completed _ _ _ step metadata).
+   + apply nested_reduction_metadata_instance. exact metadata.
+ - apply ih. exact(nested_reduction_metadata_step staged _ _ _ step metadata).
+Qed.
 End Completion.
 
 Section ResidualInstantiation.
@@ -731,8 +1009,8 @@ Proof.
  destruct(nested_original_abstraction_reduction valid name md fresh staged marker u nrec
    injectivity neutral_heads staged_normalization Γ source target steps parameters output abstraction T typed) as [result [reduces residual]].
  exists result. split; [exact residual|].
- eapply positivity_reduction_context. apply nested_positivity_reduction_constructor_instance.
- eapply nested_metadata_arities_reduction_completed; [exact staged|exact wfCompleted|exact extension|exact reduces|].
+ eapply positivity_reduction_context. unfold nested_constructor_instance.
+ eapply nested_metadata_arities_substitution_completed; [exact staged|exact wfCompleted|exact extension|exact reduces|].
  eapply nested_abstraction_reduction_metadata; [exact staged|exact abstraction|].
  exact(nested_typed_reduction_metadata staged typed).
 Qed.
@@ -937,7 +1215,8 @@ Proof.
  |parameters Γ na sa sb A B Aout Bout domain body
  |parameters Γ na sa sb A B b Aout bout domain body
  |parameters Γ t middle output reduction rest
- |parameters Γ s s' A A' inner];try discriminate same.
+ |parameters Γ s s' A A' inner |
+ parameters Γ upT ups upf upf' inner];try discriminate same.
  - exact same.
  - change(positivity_reduction Σ Γ t middle)in reduction.
    destruct reduction as[t|t next middle step steps].
@@ -971,10 +1250,8 @@ Proof.
  pose proof(nested_typed_reduction_metadata staged typed)as metadata.
  assert(output_metadata:nested_reduction_metadata(arities_env Σ name md).1 output).
  { eapply nested_abstraction_reduction_metadata;[exact staged|exact abstraction|exact metadata]. }
- pose proof(nested_metadata_arities_reduction_completed _ _ _ _ staged wfCompleted extension
-   _ _ _ reduces output_metadata)as completed_steps.
- pose proof(nested_positivity_reduction_instance completed instance _ _ _ completed_steps)as instantiated.
- pose proof(nested_positivity_reduction_substitution completed(List.rev actual)offset _ _ _ instantiated)as substituted.
+ pose proof(nested_metadata_arities_substitution_completed _ _ _ _ staged wfCompleted extension
+   _ _ _ instance(List.rev actual)offset reduces output_metadata)as substituted.
  cbn[subst_instance subst_instance_constr]in substituted.
  rw (nested_substitution_parameter _ _ _ _ selected)in substituted.
  eapply positivity_reduction_context;exact substituted.
@@ -1406,7 +1683,8 @@ Lemma nested_source_exact_context_rank Γ t Δ child n T nT s
  (normal:C.deep_normal Σ Γ t n T nT s)
  (edge:nested_source_descent Σ (Δ,child)(Γ,t)):
  ∥ ((Δ=Γ)*positivity_step Σ Γ t child) + nested_term_below(Σ:=Σ)Δ child(nf_core_size n)
-   + ((Δ = Γ) * (∑ s s', t = tUp s s' child) * ∑ m U nU su, C.deep_normal Σ Γ child m U nU su * (nf_core_size m = nf_core_size n)) ∥.
+   + ((Δ = Γ) * (source_surface_core child = source_surface_core t) * (nested_root_lifts child < nested_root_lifts t)
+      * ∑ m U nU su, C.deep_normal Σ Γ child m U nU su * (nf_core_size m = nf_core_size n)) ∥.
 Proof.
  depelim edge.
  - apply sq;left;right. exact(nested_product_term_children valid injectivity (comparison_neutral_injectivity comparison) normalization comparison _ _ _ _ _ _ _ _ _ _ normal).1.
@@ -1417,9 +1695,11 @@ Proof.
      destruct(All_In _ _ _ member(nested_inductive_term_children valid injectivity (comparison_neutral_injectivity comparison) normalization comparison _ _ _ _ _ _ _ _ normal))as[below]end.
    apply sq;left;right;exact below.
  - apply sq;left;left;split;[reflexivity|assumption].
- - apply sq;right. split; [split; [reflexivity|do 2 eexists; reflexivity]|].
+ - apply sq;right. split; [split; [split; reflexivity|cbn[nested_root_lifts];lia]|].
    destruct(nested_up_child valid injectivity normalization comparison _ _ _ _ _ _ _ _ normal) as [m [nS [cert size]]].
    do 4 eexists. split; [exact cert|exact size].
+ - apply sq;right. split; [split; [split; reflexivity|cbn[nested_root_lifts];lia]|].
+   exact(nested_upA_child valid injectivity (comparison_neutral_injectivity comparison) normalization comparison _ _ _ _ _ _ _ _ normal).
 Qed.
 Lemma nested_nonproof_normal_sort Γ t n T nT s
  (normal:C.deep_normal Σ Γ t n T nT s)(nonproof:nested_typed_nonproof Σ Γ t):
@@ -1456,19 +1736,21 @@ Proof.
  induction lifts as [lifts lifts_ih] using lt_wf_ind. intros t n T nT s normal proof_sort rank core_same depth.
  constructor. intros [Δ child] [edge _].
  destruct(nested_source_exact_context_rank _ _ _ _ _ _ _ _ normal edge) as [choice].
- destruct choice as [[[same step] | [m [U [nU [su [next smaller]]]]]]|[[same [s0 [s1 shape]]] [m [U [nU [su [next size]]]]]]].
- - subst Δ. destruct(term_up_shape t) as [[a [b [t0 ->]]]|unlifted].
-   + exfalso. exact(positivity_step_not_up _ _ _ _ _ step).
-   + rewrite(surface_core_unlifted t unlifted) in core_same.
-     refine(head_ih child _ child n T nT s
-       (nested_normal_reduct valid injectivity (comparison_neutral_injectivity comparison) normalization _ _ _ _ _ _ _ normal step) proof_sort rank eq_refl).
-     unfold nested_head_descent. rewrite -core_same. exact(sq step).
+ destruct choice as [[[same step] | [m [U [nU [su [next smaller]]]]]]|[[[same core_child] fewer] [m [U [nU [su [next size]]]]]]].
+ - subst Δ.
+   pose proof(nested_normal_reduct valid injectivity (comparison_neutral_injectivity comparison) normalization _ _ _ _ _ _ _ normal step) as reduct.
+   destruct(nested_step_core_cases _ _ _ step) as [[y [core_step core_eq]]|[core_eq fewer]].
+   + refine(head_ih y _ child n T nT s reduct proof_sort rank core_eq).
+     unfold nested_head_descent. rewrite -core_same. exact(sq core_step).
+   + exact(lifts_ih (nested_root_lifts child) ltac:(lia) child n T nT s reduct proof_sort rank
+       (eq_trans core_eq core_same) eq_refl).
  - exact(H (nf_core_size m) (ltac:(lia)) Δ child m U nU su next eq_refl).
- - subst Δ t. cbn in depth, core_same.
+ - subst Δ.
    destruct(Sort.is_sprop su) eqn:child_sort.
    + constructor. intros grand [_ [nonproof]].
      pose proof(nested_nonproof_normal_sort _ _ _ _ _ _ next nonproof). congruence.
-   + exact(lifts_ih (nested_root_lifts child) ltac:(lia) child m U nU su next child_sort ltac:(lia) core_same eq_refl).
+   + exact(lifts_ih (nested_root_lifts child) ltac:(lia) child m U nU su next child_sort ltac:(lia)
+       (eq_trans core_child core_same) eq_refl).
 Qed.
 Theorem nested_typed_source_accessible Γ t T(typed:typing Σ Γ t T):
  Acc(nested_typed_source_descent Σ)(Γ,t).
@@ -1506,11 +1788,13 @@ Inductive nested_type_descent (Σ:global_env_ext) : (context*term)->(context*ter
 | ntd_reduction Γ t u: positivity_step Σ Γ t u ->
  nested_type_descent Σ(Γ,u)(Γ,t)
 | ntd_up Γ s s' A:
- nested_type_descent Σ(Γ,A)(Γ,tUp s s' A).
+ nested_type_descent Σ(Γ,A)(Γ,tUp s s' A)
+| ntd_upA Γ T s' f:
+ nested_type_descent Σ(Γ,f)(Γ,tUpA T s' f).
 Derive Signature for nested_type_descent.
 Lemma nested_type_descent_source Σ child parent:
  nested_type_descent Σ child parent -> nested_source_descent Σ child parent.
-Proof. destruct 1;[apply nsd_product_domain|apply nsd_product_body|apply nsd_reduction;assumption|apply nsd_up]. Qed.
+Proof. destruct 1;[apply nsd_product_domain|apply nsd_product_body|apply nsd_reduction;assumption|apply nsd_up|apply nsd_upA]. Qed.
 End TypeDescent.
 Section Normalization.
 Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}{gcc:GuardCheckerCorrect}
@@ -1543,6 +1827,7 @@ Proof.
  - apply sq. eexists. exact(PCUICTelescopeWf.inversion_Prod_codom typed).
  - apply sq. eexists. exact(PCUICPositivityTypedReduction.positivity_step_typing valid injectivity neutral_heads normalization _ _ _ ltac:(eassumption) _ typed).1.
  - apply sq. eexists. exact(PCUICConversionBoundary.inversion_tUp typed).1.
+ - exfalso. exact(PCUICErasureNormalDeterminism.upA_not_type valid normalization injectivity typed).
 Qed.
 Theorem nested_sorted_type_accessible(comparison:PCUICNormalComparisonInduction.DeclarativeComparisonInjectivity Σ) Γ t s
  (typed:typing Σ Γ t(tSort s)):
@@ -1651,10 +1936,12 @@ Context {cf:checker_flags}(Σ:global_env_ext).
 Local Ltac spine' := first [reflexivity|apply lift_erasure_fix_spine; [eassumption|]];
   first [reflexivity|unfold decompose_app; rw decompose_app_rec_mkApps; reflexivity].
 (** The simulation [lift_erasure_step_simulation], also recording that a
-    step matched by no step (a lift drop) shrinks the side with more lifts. *)
-Theorem nested_erasure_step_simulation_size Γ Γ' t u t' (st:positivity_step Σ Γ t u) :
+    step matched by no step is silent (a lift drop), so that it lowers the
+    lift debt of the side with more lifts ([positivity_silent_debt]). A push
+    of an arity lift is always matched: lift erasure keeps arity lifts. *)
+Theorem nested_erasure_step_simulation_silent Γ Γ' t u t' (st:positivity_step Σ Γ t u) :
   lift_erasure t t' ->
-  (positivity_drop st = true × (lift_erasure u t' × size u < size t)) +
+  (positivity_drop st = true × lift_erasure u t') +
   ∑ u', (positivity_step Σ Γ' t' u' × lift_erasure u u') × (fix_spine t' = fix_spine t).
 Proof.
   induction st in t' |- *; intros hle.
@@ -1697,11 +1984,10 @@ Proof.
     destruct (lift_erasure_fix_inv _ _ _ hf) as [mfix1 [-> hmfix]].
     destruct (lift_erasure_unfold_fix _ _ _ _ _ hmfix ltac:(eassumption)) as [fn1 [hfn1 hfn]].
     destruct (All2_split_cons _ _ _ _ _ hargs) as [pre1 [a1 [suffix1 [-> [hpre [ha hsuffix]]]]]].
-    destruct (IHst _ ha) as [[dropped [ha2 sz]]|[a2 [[sta ha2] _]]].
-    + left. split;[first[reflexivity|exact dropped]|]. split.
-      * apply lift_erasure_mkApps; [now constructor|].
-        apply All2_app; [exact hpre|]. constructor; [exact ha2|exact hsuffix].
-      * rw !size_mkApps !list_size_app. cbn. unfold annot_size in *. cbn. lia.
+    destruct (IHst _ ha) as [[dropped ha2]|[a2 [[sta ha2] _]]].
+    + left. split;[first[reflexivity|exact dropped]|].
+      apply lift_erasure_mkApps; [now constructor|].
+      apply All2_app; [exact hpre|]. constructor; [exact ha2|exact hsuffix].
     + right. eexists. split; [|spine']. split.
       * eapply pos_fix_arg.
         -- exact (lift_erasure_fix_relevance _ _ _ _ hmfix ltac:(eassumption)).
@@ -1712,15 +1998,15 @@ Proof.
         apply All2_app; [exact hpre|]. constructor; [exact ha2|exact hsuffix].
   - destruct (lift_erasure_app_inv _ _ _ _ _ _ _ _ hle) as [na1 [sA1 [sB1 [A1 [B1 [f1 [a1 [-> [hf ha]]]]]]]]].
     destruct (lift_erasure_up_inv _ _ _ _ hf) as [hf'|[r [r' [f2 [-> hf']]]]].
-    + left. split;[first[reflexivity|exact dropped]|]. split; [now constructor|cbn; lia].
+    + left. split;[first[reflexivity|exact dropped]|]. now constructor.
     + right. eexists. split; [split; [apply pos_up_app|now constructor]|reflexivity].
   - destruct (lift_erasure_case_inv _ _ _ _ _ hle) as [p1 [c1 [brs1 [-> [hu [hpars [hctx [hret [hc hbrs]]]]]]]]]. pose proof (lift_erasure_case_inv_indices _ _ _ _ _ _ _ _ hle) as hinds_le.
     destruct (lift_erasure_up_inv _ _ _ _ hc) as [hc'|[r [r' [c2 [-> hc']]]]].
-    + left. split;[first[reflexivity|exact dropped]|]. split; [now constructor|cbn; lia].
+    + left. split;[first[reflexivity|exact dropped]|]. now constructor.
     + right. eexists. split; [split; [eapply pos_up_case; eassumption|now constructor]|reflexivity].
   - destruct (lift_erasure_proj_inv _ _ _ _ _ _ hle) as [u1 [pars1 [s1 [c1 [-> hc]]]]].
     destruct (lift_erasure_up_inv _ _ _ _ hc) as [hc'|[r [r' [c2 [-> hc']]]]].
-    + left. split;[first[reflexivity|exact dropped]|]. split; [now constructor|cbn; lia].
+    + left. split;[first[reflexivity|exact dropped]|]. now constructor.
     + right. eexists. split; [split; [apply pos_up_proj|now constructor]|reflexivity].
   - destruct (lift_erasure_mkApps_inv _ _ _ hle) as [f1 [args1 [-> [hf hargs]]]].
     destruct (lift_erasure_fix_inv _ _ _ hf) as [mfix1 [-> hmfix]].
@@ -1729,11 +2015,9 @@ Proof.
     unfold annot_erasure in ha.
     match goal with H : aa_arg a = tUp _ _ _ |- _ => rw H in ha end.
     destruct (lift_erasure_up_inv _ _ _ _ ha) as [ha'|[r [r' [x1 [harg1 hx]]]]].
-    + left. split;[first[reflexivity|exact dropped]|]. split.
-      * apply lift_erasure_mkApps; [now constructor|].
-        apply All2_app; [exact hpre|]. constructor; [exact ha'|exact hsuffix].
-      * match goal with H : aa_arg a = tUp _ _ _ |- _ => rename H into lifted end.
-        rw !size_mkApps !list_size_app. cbn. unfold annot_size. cbn. rw lifted. cbn. lia.
+    + left. split;[first[reflexivity|exact dropped]|].
+      apply lift_erasure_mkApps; [now constructor|].
+      apply All2_app; [exact hpre|]. constructor; [exact ha'|exact hsuffix].
     + right. eexists. split; [|spine']. split.
       * eapply pos_up_fix_arg.
         -- exact (lift_erasure_fix_relevance _ _ _ _ hmfix ltac:(eassumption)).
@@ -1743,30 +2027,100 @@ Proof.
       * apply lift_erasure_mkApps; [now constructor|].
         apply All2_app; [exact hpre|]. constructor; [exact hx|exact hsuffix].
   - destruct (lift_erasure_app_inv _ _ _ _ _ _ _ _ hle) as [na1 [sA1 [sB1 [A1 [B1 [f1 [a1 [-> [hf ha]]]]]]]]].
-    destruct (IHst _ hf) as [[dropped [hf2 sz]]|[f2 [[stf hf2] spine_eq]]].
-    + left. split;[first[reflexivity|exact dropped]|]. split; [now constructor|cbn; lia].
+    destruct (IHst _ hf) as [[dropped hf2]|[f2 [[stf hf2] spine_eq]]].
+    + left. split;[first[reflexivity|exact dropped]|]. now constructor.
     + right. eexists. split; [split|].
       * apply pos_step_app; [|exact stf]. rw spine_eq. assumption.
       * now constructor.
       * rw !fix_spine_app. exact spine_eq.
   - destruct (lift_erasure_case_inv _ _ _ _ _ hle) as [p1 [c1 [brs1 [-> [hu [hpars [hctx [hret [hc hbrs]]]]]]]]]. pose proof (lift_erasure_case_inv_indices _ _ _ _ _ _ _ _ hle) as hinds_le.
-    destruct (IHst _ hc) as [[dropped [hc2 sz]]|[c2 [[stc hc2] _]]].
-    + left. split;[first[reflexivity|exact dropped]|]. split; [now constructor|cbn; lia].
+    destruct (IHst _ hc) as [[dropped hc2]|[c2 [[stc hc2] _]]].
+    + left. split;[first[reflexivity|exact dropped]|]. now constructor.
     + right. eexists. split; [split; [eapply pos_step_case; eassumption|now constructor]|reflexivity].
   - destruct (lift_erasure_proj_inv _ _ _ _ _ _ hle) as [u1 [pars1 [s1 [c1 [-> hc]]]]].
-    destruct (IHst _ hc) as [[dropped [hc2 sz]]|[c2 [[stc hc2] _]]].
-    + left. split;[first[reflexivity|exact dropped]|]. split; [now constructor|cbn; lia].
+    destruct (IHst _ hc) as [[dropped hc2]|[c2 [[stc hc2] _]]].
+    + left. split;[first[reflexivity|exact dropped]|]. now constructor.
     + right. eexists. split; [split; [apply pos_step_proj; exact stc|now constructor]|reflexivity].
+  - destruct (lift_erasure_upA_inv _ _ _ _ hle) as [T1 [r1 [f1 [-> [hT hf]]]]].
+    destruct (IHst _ hf) as [[dropped hf2]|[f2 [[stf hf2] _]]].
+    + left. split;[exact dropped|]. now apply le_upA.
+    + right. eexists. split; [split; [apply pos_step_upA; exact stf|now apply le_upA]|reflexivity].
+  - destruct (lift_erasure_app_inv _ _ _ _ _ _ _ _ hle) as [na1 [sA1 [sB1 [A1 [B1 [f1 [a1 [-> [hf ha]]]]]]]]].
+    destruct (lift_erasure_upA_inv _ _ _ _ hf) as [T1 [r1 [g1 [-> [hT hg]]]]].
+    match goal with core : arity_core _ = tProd _ _ _ _ _, concl : arity_concl _ = Some _ |- _ =>
+      destruct (arity_shape_prod _ _ _ _ _ _ _ _ hT core concl)
+        as [na2 [sA2 [sB2 [A2 [B2 [s2 [core1 [concl1 hB]]]]]]]];
+      pose proof concl as conclB end.
+    right. eexists. split; [split|reflexivity].
+    + eapply pos_upA_beta; [exact core1|exact concl1|eapply lift_erasure_pos_lift_value; eassumption].
+    + eapply lift_erasure_up_at.
+      * eapply arity_concl_subst_any; exact conclB.
+      * eapply arity_concl_subst_any; exact concl1.
+      * apply arity_shape_subst; [|exact hB]. now repeat constructor.
+      * now apply le_app.
+  - (* pos_upA_app *)
+    destruct (lift_erasure_app_inv _ _ _ _ _ _ _ _ hle) as [na1 [sA1 [sB1 [A1 [B1 [f1 [a1 [-> [hf ha]]]]]]]]].
+    destruct (lift_erasure_upA_inv _ _ _ _ hf) as [T1 [r1 [g1 [-> [hT hg]]]]].
+    right. eexists. split; [split|reflexivity].
+    + eapply pos_upA_app.
+      * rw -(arity_shape_pushable _ _ hT). eassumption.
+      * eapply lift_erasure_pos_drop_value; eassumption.
+    + now apply le_app.
+  - (* pos_upA_case *)
+    destruct (lift_erasure_case_inv _ _ _ _ _ hle) as [p1 [c1 [brs1 [-> [hu [hpars [hctx [hret [hc hbrs]]]]]]]]]. pose proof (lift_erasure_case_inv_indices _ _ _ _ _ _ _ _ hle) as hinds_le.
+    destruct (lift_erasure_upA_inv _ _ _ _ hc) as [T1 [r1 [g1 [-> [hT hg]]]]].
+    right. eexists. split; [split|reflexivity].
+    + eapply pos_upA_case; [eassumption|eassumption|eapply lift_erasure_pos_elim_value; eassumption].
+    + now constructor.
+  - (* pos_upA_proj *)
+    destruct (lift_erasure_proj_inv _ _ _ _ _ _ hle) as [u1 [pars1 [s1 [c1 [-> hc]]]]].
+    destruct (lift_erasure_upA_inv _ _ _ _ hc) as [T1 [r1 [g1 [-> [hT hg]]]]].
+    right. eexists. split; [split|reflexivity].
+    + apply pos_upA_proj. eapply lift_erasure_pos_elim_value; eassumption.
+    + now constructor.
+  - (* pos_upA_fix_arg *)
+    destruct (lift_erasure_mkApps_inv _ _ _ hle) as [f1 [args1 [-> [hf hargs]]]].
+    destruct (lift_erasure_fix_inv _ _ _ hf) as [mfix1 [-> hmfix]].
+    destruct (lift_erasure_unfold_fix _ _ _ _ _ hmfix ltac:(eassumption)) as [fn1 [hfn1 hfn]].
+    destruct (All2_split_cons _ _ _ _ _ hargs) as [pre1 [a1 [suffix1 [-> [hpre [ha hsuffix]]]]]].
+    unfold annot_erasure in ha.
+    match goal with H : aa_arg a = tUpA _ _ _ |- _ => rw H in ha end.
+    destruct (lift_erasure_upA_inv _ _ _ _ ha) as [T1 [r1 [x1 [harg1 [hT hx]]]]].
+    right. eexists. split; [|spine']. split.
+    + eapply pos_upA_fix_arg.
+      * exact (lift_erasure_fix_relevance _ _ _ _ hmfix ltac:(eassumption)).
+      * exact hfn1.
+      * rw -(All2_length hpre). assumption.
+      * exact harg1.
+      * eapply lift_erasure_pos_elim_value; eassumption.
+    + apply lift_erasure_mkApps; [now constructor|].
+      apply All2_app; [exact hpre|]. constructor; [exact hx|exact hsuffix].
+  - (* pos_upA_up *)
+    destruct (lift_erasure_upA_inv _ _ _ _ hle) as [T1 [r1 [g1 [-> [hT hg]]]]].
+    destruct (lift_erasure_up_inv _ _ _ _ hg) as [hg'|[r [r' [g2 [-> hg']]]]].
+    + left. split; [reflexivity|]. now apply le_upA.
+    + right. eexists. split; [split; [apply pos_upA_up|now apply le_upA]|reflexivity].
+  - (* pos_upA_cofix *)
+    destruct (lift_erasure_app_inv _ _ _ _ _ _ _ _ hle) as [na1 [sA1 [sB1 [A1 [B1 [f1 [a1 [-> [hf ha]]]]]]]]].
+    destruct (lift_erasure_upA_inv _ _ _ _ hf) as [T1 [r1 [g1 [-> [hT hg]]]]].
+    match goal with core : arity_core _ = tProd _ _ _ _ _, concl : arity_concl _ = Some _ |- _ =>
+      destruct (arity_shape_prod _ _ _ _ _ _ _ _ hT core concl)
+        as [na2 [sA2 [sB2 [A2 [B2 [s2 [core1 [concl1 hB]]]]]]]];
+      pose proof concl as conclB end.
+    right. eexists. split; [split|reflexivity].
+    + eapply pos_upA_cofix; [exact core1|exact concl1|eapply lift_erasure_pos_cofix_value; eassumption].
+    + eapply lift_erasure_up_at.
+      * eapply arity_concl_subst_any; exact conclB.
+      * eapply arity_concl_subst_any; exact concl1.
+      * apply arity_shape_subst; [|exact hB]. now repeat constructor.
+      * now apply le_app.
 Qed.
 
-Lemma nested_drop_step_size Γ t u (st:positivity_step Σ Γ t u):
- positivity_drop st = true -> size u < size t.
-Proof.
- induction st;cbn[positivity_drop];intros dropped;try discriminate;
- try (specialize(IHst dropped));
- try (rw ?size_mkApps ?list_size_app;cbn;unfold annot_size;cbn;
-  try match goal with h:aa_arg _=tUp _ _ _ |- _=>rw h;cbn end;lia).
-Qed.
+(** A silent step lowers the lift debt, the measure of the side with more
+    lifts (TO_REVIEW note 98: a push does not lower the size). *)
+Lemma nested_drop_step_debt Γ t u (st:positivity_step Σ Γ t u):
+ positivity_drop st = true -> lift_debt u < lift_debt t.
+Proof. intro dropped. exact (proj1 (positivity_silent_debt st dropped)). Qed.
 Lemma nested_All2_In_member {A B} (P:A->B->Type) l l' x:In x l->All2 P l l'->∥∑ x',In x' l' × P x x'∥.
 Proof. intros member related. induction related;cbn in member;[contradiction|].
  destruct member as[->|member];[exact(sq(_;(or_introl eq_refl,r)))|].
@@ -1781,7 +2135,7 @@ Theorem nested_source_accessibility_erasure Γ' t'
 Proof.
  remember(Γ',t')as state eqn:erased in accessible. revert Γ' t' erased.
  induction accessible as[state _ ih]. intros Γ' t' erased. subst state.
- intros Γ t. remember(size t)as n eqn:sized. revert Γ t sized.
+ intros Γ t. remember(lift_debt t)as n eqn:sized. revert Γ t sized.
  induction n as[n inner]using Wf_nat.lt_wf_ind. intros Γ t sized related. subst n.
  constructor. intros[Δ child]edge. dependent destruction edge.
  - destruct(lift_erasure_prod_inv _ _ _ _ _ _ related)as[sA'[sB'[A'[B'[->[hA hB]]]]]].
@@ -1795,12 +2149,14 @@ Proof.
  - destruct(lift_erasure_ind_inv _ _ _ _ related)as[args'[->hargs]].
    destruct(nested_All2_In_member _ _ _ _ H hargs)as[[a' [member ha]]].
    exact(ih _ (nsd_argument _ _ _ _ _ _ member) _ _ eq_refl _ _ ha).
- - destruct(nested_erasure_step_simulation_size Γ Γ' _ _ _ ltac:(eassumption) related)as[[_ [same smaller]]|[next[[step ha] _]]].
-   + exact(inner _ smaller _ _ eq_refl same).
+ - destruct(nested_erasure_step_simulation_silent Γ Γ' _ _ _ ltac:(eassumption) related)as[[dropped same]|[next[[step ha] _]]].
+   + exact(inner _ (nested_drop_step_debt _ _ _ _ dropped) _ _ eq_refl same).
    + exact(ih _ (nsd_reduction _ _ _ _ step) _ _ eq_refl _ _ ha).
  - destruct(lift_erasure_up_inv _ _ _ _ related)as[same|[r[r'[A'[->hA]]]]].
-   + exact(inner (size child) ltac:(cbn;lia) _ _ eq_refl same).
+   + exact(inner (lift_debt child) ltac:(cbn;lia) _ _ eq_refl same).
    + exact(ih _ (nsd_up _ _ _ _ _) _ _ eq_refl _ _ hA).
+ - destruct(lift_erasure_upA_inv _ _ _ _ related)as[T1[r1[g1[->[hT hg]]]]].
+   exact(ih _ (nsd_upA _ _ _ _ _) _ _ eq_refl _ _ hg).
 Qed.
 Lemma nested_source_accessibility_reduction Γ t u
  (normal:Acc(nested_source_descent Σ)(Γ,t))(reduced:positivity_reduction Σ Γ t u):
@@ -1858,7 +2214,7 @@ Theorem nested_restoration_accessibility_erasure Γ' original
 Proof.
  remember(Γ',original)as state eqn:erased in accessible. revert Γ' original erased.
  induction accessible as[state _ ih]. intros Γ' original erased. subst state.
- intros parameters Γ source. remember(size source)as n eqn:sized.
+ intros parameters Γ source. remember(lift_debt source)as n eqn:sized.
  revert parameters Γ source sized.
  induction n as[n inner]using Wf_nat.lt_wf_ind. intros parameters Γ source sized related. subst n.
  constructor. intros[Δ child]edge. dependent destruction edge;cbn[nested_restore_marker]in related.
@@ -1881,16 +2237,18 @@ Proof.
  - match goal with st:positivity_step _ _ _ _ |- _=>rename st into reduced end.
    destruct(nested_restoration_step_drop wfΣ marker owner parameters fresh _ _ _ reduced)
      as[actual[restored[dropped same]]].
-   destruct(nested_erasure_step_simulation_size Σ Γ Γ' _ _ _ restored related)
-     as[[drop_restored[aligned smaller]]|[next[[step ha] _]]].
-   + apply(inner(size child))with(parameters:=parameters).
-     * apply nested_drop_step_size with(st:=reduced). congruence.
+   destruct(nested_erasure_step_simulation_silent Σ Γ Γ' _ _ _ restored related)
+     as[[drop_restored aligned]|[next[[step ha] _]]].
+   + apply(inner(lift_debt child))with(parameters:=parameters).
+     * apply nested_drop_step_debt with(st:=reduced). congruence.
      * reflexivity.
      * exact(lift_erasure_trans _ _ _ same aligned).
    + exact(ih _ (nsd_reduction _ _ _ _ step) _ _ eq_refl _ _ _ (lift_erasure_trans _ _ _ same ha)).
  - destruct(lift_erasure_up_inv _ _ _ _ related)as[aligned|[r[r'[A'[->hA]]]]].
-   + exact(inner(size child) ltac:(cbn;lia) _ _ _ eq_refl aligned).
+   + exact(inner(lift_debt child) ltac:(cbn;lia) _ _ _ eq_refl aligned).
    + exact(ih _ (nsd_up _ _ _ _ _) _ _ eq_refl _ _ _ hA).
+ - destruct(lift_erasure_upA_inv _ _ _ _ related)as[T1[r1[g1[->[hT hg]]]]].
+   exact(ih _ (nsd_upA _ _ _ _ _) _ _ eq_refl _ _ _ hg).
 Qed.
 Theorem nested_restoration_accessibility Γ source parameters
  (normal:Acc(nested_source_descent Σ)(Γ,nested_restore_marker marker owner parameters source)):
@@ -2101,19 +2459,21 @@ Theorem nested_type_accessibility_erasure Γ' t'
 Proof.
  remember(Γ',t')as state eqn:erased in accessible. revert Γ' t' erased.
  induction accessible as[state _ ih]. intros Γ' t' erased. subst state.
- intros Γ t. remember(size t)as n eqn:sized. revert Γ t sized.
+ intros Γ t. remember(lift_debt t)as n eqn:sized. revert Γ t sized.
  induction n as[n inner]using Wf_nat.lt_wf_ind. intros Γ t sized related. subst n.
  constructor. intros[Δ child]edge. dependent destruction edge.
  - destruct(lift_erasure_prod_inv _ _ _ _ _ _ related)as[sA'[sB'[A'[B'[->[hA hB]]]]]].
    exact(ih _ (ntd_product_domain _ _ _ _ _ _ _) _ _ eq_refl _ _ hA).
  - destruct(lift_erasure_prod_inv _ _ _ _ _ _ related)as[sA'[sB'[A'[B'[->[hA hB]]]]]].
    exact(ih _ (ntd_product_body _ _ _ _ _ _ _) _ _ eq_refl _ _ hB).
- - destruct(nested_erasure_step_simulation_size Σ Γ Γ' _ _ _ ltac:(eassumption) related)as[[_ [same smaller]]|[next[[step ha] _]]].
-   + exact(inner _ smaller _ _ eq_refl same).
+ - destruct(nested_erasure_step_simulation_silent Σ Γ Γ' _ _ _ ltac:(eassumption) related)as[[dropped same]|[next[[step ha] _]]].
+   + exact(inner _ (nested_drop_step_debt Σ _ _ _ _ dropped) _ _ eq_refl same).
    + exact(ih _ (ntd_reduction _ _ _ _ step) _ _ eq_refl _ _ ha).
  - destruct(lift_erasure_up_inv _ _ _ _ related)as[same|[r[r'[A'[->hA]]]]].
-   + exact(inner (size child) ltac:(cbn;lia) _ _ eq_refl same).
+   + exact(inner (lift_debt child) ltac:(cbn;lia) _ _ eq_refl same).
    + exact(ih _ (ntd_up _ _ _ _ _) _ _ eq_refl _ _ hA).
+ - destruct(lift_erasure_upA_inv _ _ _ _ related)as[T'[r'[f'[->[_ hf]]]]].
+   exact(ih _ (ntd_upA _ _ _ _ _) _ _ eq_refl _ _ hf).
 Qed.
 End Transport.
 Section Reflection.
@@ -2128,7 +2488,7 @@ Theorem nested_restoration_type_accessibility_erasure Γ' original
 Proof.
  remember(Γ',original)as state eqn:erased in accessible. revert Γ' original erased.
  induction accessible as[state _ ih]. intros Γ' original erased. subst state.
- intros parameters Γ source. remember(size source)as n eqn:sized.
+ intros parameters Γ source. remember(lift_debt source)as n eqn:sized.
  revert parameters Γ source sized.
  induction n as[n inner]using Wf_nat.lt_wf_ind. intros parameters Γ source sized related. subst n.
  constructor. intros[Δ child]edge. dependent destruction edge;cbn[nested_restore_marker]in related.
@@ -2139,16 +2499,18 @@ Proof.
  - match goal with st:positivity_step _ _ _ _ |- _=>rename st into reduced end.
    destruct(nested_restoration_step_drop wfΣ marker owner parameters fresh _ _ _ reduced)
      as[actual[restored[dropped same]]].
-   destruct(nested_erasure_step_simulation_size Σ Γ Γ' _ _ _ restored related)
-     as[[drop_restored[aligned smaller]]|[next[[step ha] _]]].
-   + apply(inner(size child))with(parameters:=parameters).
-     * apply nested_drop_step_size with(st:=reduced). congruence.
+   destruct(nested_erasure_step_simulation_silent Σ Γ Γ' _ _ _ restored related)
+     as[[drop_restored aligned]|[next[[step ha] _]]].
+   + apply(inner(lift_debt child))with(parameters:=parameters).
+     * apply nested_drop_step_debt with(st:=reduced). congruence.
      * reflexivity.
      * exact(lift_erasure_trans _ _ _ same aligned).
    + exact(ih _ (ntd_reduction _ _ _ _ step) _ _ eq_refl _ _ _ (lift_erasure_trans _ _ _ same ha)).
  - destruct(lift_erasure_up_inv _ _ _ _ related)as[aligned|[r[r'[A'[->hA]]]]].
-   + exact(inner(size child) ltac:(cbn;lia) _ _ _ eq_refl aligned).
+   + exact(inner(lift_debt child) ltac:(cbn;lia) _ _ _ eq_refl aligned).
    + exact(ih _ (ntd_up _ _ _ _ _) _ _ eq_refl _ _ _ hA).
+ - destruct(lift_erasure_upA_inv _ _ _ _ related)as[T1[r1[g1[->[hT hg]]]]].
+   exact(ih _ (ntd_upA _ _ _ _ _) _ _ eq_refl _ _ _ hg).
 Qed.
 Theorem nested_restoration_type_accessibility Γ source parameters
  (normal:Acc(nested_type_descent Σ)(Γ,nested_restore_marker marker owner parameters source)):
@@ -2214,6 +2576,7 @@ Proof.
      (positivity_step_context Σ _ Γ' _ _ reduced))as[actual[restored[_ same]]].
    exists parameters,Γ',actual. split;[exact(nsd_reduction _ _ _ _ restored)|split;[exact same|lia]].
  - exists parameters,Γ',(nested_restore_marker marker owner parameters u). split;[apply nsd_up|split;[apply lift_erasure_refl|lia]].
+ - exists parameters,Γ',(nested_restore_marker marker owner parameters u). split;[apply nsd_upA|split;[apply lift_erasure_refl|lia]].
 Qed.
 Theorem nested_restorations_source_descent entries Γ source Δ child
  (edge:nested_source_descent Σ(Δ,child)(Γ,source))
@@ -2256,13 +2619,15 @@ Proof.
    destruct(nested_All2_In_member _ _ _ _ H hargs)as[[a'[member' ha]]].
    apply sq. right. exists Γ',a'. split;[exact(nsd_argument _ _ _ _ _ _ member')|split;[exact ha|lia]].
  - match goal with st:positivity_step _ _ _ _ |- _=>rename st into reduced end.
-   destruct(nested_erasure_step_simulation_size Σ Γ Γ' _ _ _ reduced related)
-     as[[_[same _]]|[next[[step ha] _]]].
+   destruct(nested_erasure_step_simulation_silent Σ Γ Γ' _ _ _ reduced related)
+     as[[_ same]|[next[[step ha] _]]].
    + apply sq. left. split;[exact same|reflexivity].
    + apply sq. right. exists Γ',next. split;[exact(nsd_reduction _ _ _ _ step)|split;[exact ha|lia]].
  - destruct(lift_erasure_up_inv _ _ _ _ related)as[aligned|[r[r'[A'[->hA]]]]].
    + apply sq. left. split;[exact aligned|reflexivity].
    + apply sq. right. exists Γ',A'. split;[apply nsd_up|split;[exact hA|lia]].
+ - destruct(lift_erasure_upA_inv _ _ _ _ related)as[T1[r1[g1[->[hT hg]]]]].
+   apply sq. right. exists Γ',g1. split;[apply nsd_upA|split;[exact hg|lia]].
 Qed.
 Context(injectivity:DeepTypeCtorInjStatement Σ)(heads:DeclarativeNeutralInjectivity Σ)
  (hNorm:PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ).
@@ -2279,6 +2644,9 @@ Proof.
  - apply sq. exists T. match goal with step:positivity_step _ _ _ _ |- _ =>
     exact(positivity_step_typing wfΣ injectivity heads hNorm _ _ _ step _ typed).1 end.
  - apply sq. eexists. exact(PCUICConversionBoundary.inversion_tUp typed).1.
+ - destruct(PCUICComputationalNormalSound.ComputationalSoundness.inversion_tUpA_parts typed)
+     as[xna[xsA[xsB[xA[xB[xs[xsT[xsU[_[body_typed _]]]]]]]]]].
+   apply sq. eexists. exact body_typed.
 Qed.
 (** The representative is a typed term to which the restored source erases;
     a lift drop of the restored source keeps the representative. *)

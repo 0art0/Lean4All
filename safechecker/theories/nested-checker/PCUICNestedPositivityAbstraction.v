@@ -13,7 +13,9 @@ From MetaRocq.SafeChecker Require PCUICNestedPositivitySyntax TemplateTelescopeC
 From MetaRocq.PCUIC Require PCUICConversionBoundary PCUICReflect PCUICConversionChain PCUICSubslet PCUICGlobalEnv PCUICAnnotatedTypingUnique PCUICCaseInstantiation PCUICAstUtils PCUICInduction PCUICLiftSubst PCUICClosedTyp PCUICAnnotatedSpine PCUICTelescopeWf PCUICAnnotatedCumulTyping PCUICCumulativitySpec PCUICEquality PCUICWfUniverses PCUICUnivSubst PCUICSigmaCalculus PCUICContextSubst PCUICCtxInst PCUICSubstitution PCUICPositivityReduction PCUICPositivityDefault PCUICWeakeningEnvTyp PCUICCases.
 From MetaRocq.PCUIC.Typing Require PCUICClosedTyp PCUICContextConversionTyp PCUICSubstCongr.
 From Stdlib Require Lia ssreflect ssrbool.
-From MetaRocq.PCUIC.Conversion Require PCUICNormalInjectivity PCUICNormalSound PCUICComputationalNormalSound PCUICNormalCertificate PCUICNormalComplete PCUICChainCollapse.
+From MetaRocq.PCUIC.Conversion Require PCUICNormalInjectivity PCUICNormalSound PCUICComputationalNormalSound PCUICNormalCertificate PCUICNormalComplete PCUICChainCollapse
+  PCUICErasureSimulation PCUICErasureNormalDeterminism PCUICNormalComparisonInduction.
+From MetaRocq.SafeChecker Require PCUICCertifiedNormalComputation TemplateConversionSimulations.
 From Equations Require Equations.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
@@ -392,8 +394,7 @@ Fixpoint nested_restore_marker (marker owner:inductive)(parameters:list term)(t:
  match t with
  | tRel _ | tVar _ | tSort _ | tConst _ _ => t
  | tUp s s' A => tUp s s' (nested_restore_marker marker owner parameters A)
- | tUpA T s' f => tUpA (nested_restore_marker marker owner parameters T) s'
-     (nested_restore_marker marker owner parameters f)
+ | tUpA T s' f => tUpA T s' (nested_restore_marker marker owner parameters f)
  | tEvar ev args => tEvar ev(map(nested_restore_marker marker owner parameters)args)
  | tProd na sa sb A B => tProd na sa sb
      (nested_restore_marker marker owner parameters A)
@@ -443,7 +444,8 @@ Qed.
 Section Typed.
 Context {cf:checker_flags}{gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(wfΣ:wf Σ)(hInj:DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
- (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ).
+ (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ)
+ (hComparison : PCUICNormalComparisonInduction.DeclarativeComparisonInjectivity Σ).
 Lemma nested_inductive_arguments_conversion Γ ind u args args' T
  (typed:typing Σ Γ (tInd ind u args)T)
  (related:All2(fun a b=>forall A,typing Σ Γ a A->convSpec0 typing Σ Γ  a b A)args args'):
@@ -479,12 +481,19 @@ Qed.
 
 
 Lemma nested_up_of_trans p q r : up_of p q -> up_of q r -> up_of p r.
-Proof. intros pq qr. induction qr;[exact pq|now constructor]. Qed.
+Proof. intros pq qr. induction qr;[exact pq|apply up_of_up; exact IHqr|apply up_of_upA; exact IHqr]. Qed.
 
 Lemma nested_up_of_peel p s s' r : up_of p (tUp s s' r) -> p <> tUp s s' r -> up_of p r.
 Proof. intros h ne. inversion h; subst; [congruence|assumption]. Qed.
-Lemma nested_up_of_other p w : up_of p w -> p <> w -> exists s s' r, w = tUp s s' r.
-Proof. intros h ne. destruct h; [congruence|eauto]. Qed.
+Lemma nested_up_of_peelA p T s' r : up_of p (tUpA T s' r) -> p <> tUpA T s' r -> up_of p r.
+Proof. intros h ne. inversion h; subst; [congruence|assumption]. Qed.
+Lemma nested_up_of_other p w : up_of p w -> p <> w ->
+ (exists s s' r, w = tUp s s' r) \/ (exists T s' r, w = tUpA T s' r).
+Proof. intros h ne. destruct h; [congruence|left; eauto|right; eauto]. Qed.
+(** Root lifts, of sorts and of arities, are erased (TO_REVIEW.md, 106). *)
+Lemma nested_up_of_erased p w :
+ up_of p w -> PCUICErasureSimulation.erase_annotations w = PCUICErasureSimulation.erase_annotations p.
+Proof. induction 1; cbn; congruence. Qed.
 
 (** Note 59: a chain of lifts over [p] collapses to one lift. *)
 Lemma nested_up_of_collapse Γ p w :
@@ -496,7 +505,8 @@ Proof.
  try(subst p;pose proof(sort_of_type_unique wfΣ hNorm hInj tp tw)as same;split;
    [now apply eq_leq_sort
    |apply conv_Sym;apply conv_up_refl;[exact tp|exact(typing_wf_sort wfΣ tw)|exact same]]);
- try(exfalso;destruct(nested_up_of_other _ _ up other)as(?&?&?&e);discriminate e).
+ try(exfalso;destruct(nested_up_of_other _ _ up other)as[(?&?&?&e)|(?&?&?&e)];discriminate e).
+ 2:{ exfalso. exact(PCUICErasureNormalDeterminism.upA_not_type wfΣ hNorm hInj tw). }
  match goal with |- leq_sort _ ?x ?y × convSpec0 _ _ _  (tUp ?a ?b ?c) _ _ =>
    rename x into u0, y into u; rename a into v1, b into v1', c into r end. pose proof(nested_up_of_peel _ _ _ _ up other) as up'.
  destruct(PCUICConversionBoundary.inversion_tUp tw)as[tr[wv1' le1]].
@@ -518,21 +528,19 @@ Proof.
    |exact le01'|exact lezs|now apply conv_Refl].
 Qed.
 
-(** Note 59 squeeze: a lift chain over [p] sharing a type with [p] converts to [p]. *)
+(** Note 59 squeeze: a lift chain over [p] sharing a type with [p] converts
+    to [p].  With arity lifts in the chain (TO_REVIEW.md, 106) this is lift
+    coherence: both terms have one erasure. *)
 Lemma nested_up_of_squeeze Γ p w A (up:up_of p w) :
  typing Σ Γ w A -> typing Σ Γ p A -> convSpec0 typing Σ Γ  w p A.
 Proof.
- intros tw tp. destruct(eqb_specT p w)as[same|other];[subst p;now apply conv_Refl|].
- destruct w;try(exfalso;destruct(nested_up_of_other _ _ up other)as(?&?&?&e);discriminate e).
- match goal with |- convSpec0 _ _ _  (tUp ?a ?b ?c) _ _ => rename a into v1, b into v1', c into r end.
- pose proof(nested_up_of_peel _ _ _ _ up other)as up'.
- destruct(PCUICConversionBoundary.inversion_tUp tw)as[tr[wv1' le1]].
- pose proof(type_Up _ _ _ _ _ tr wv1' le1)as tw'.
- pose proof(chain_retype wfΣ (PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _ tw tw') tp)as tp'.
- destruct(nested_up_of_collapse Γ p _ _ _ up tp' tw')as[_ collapsed].
- eapply conversion_retype;[exact wfΣ| |exact tw].
- eapply conv_Trans;[exact(typing_closed_context tw)|exact collapsed|].
- apply conv_up_refl;[exact tp'|exact wv1'|apply eq_sort_refl].
+ intros tw tp.
+ eapply(PCUICCertifiedNormalComputation.erasure_coherence wfΣ hNorm hInj hHeads hComparison).
+ - exact(PCUICNormalSound.normal_ctx_move_refl(typing_wf_local tw),eq_refl).
+ - exact(nested_up_of_erased _ _ up).
+ - exact tw.
+ - exact tp.
+ - apply PCUICConversionChain.chain_nil.
 Qed.
 
 (** Lifting a conversion [a ~ r] through the lifts of [up_of a a']. *)
@@ -543,7 +551,8 @@ Proof.
  induction a';intros up A ta';
  match goal with |- ∑ _, _ × _ × convSpec0 _ _ _  ?w _ _ => destruct(eqb_specT a w)as[same|other] end;
  try(subst a;exists r;pose proof(h _ ta')as c;split;[constructor|split;[exact(conv_typing wfΣ _  _ _ _ c).2|exact c]]);
- try(exfalso;destruct(nested_up_of_other _ _ up other)as(?&?&?&e);discriminate e).
+ try(exfalso;destruct(nested_up_of_other _ _ up other)as[(?&?&?&e)|(?&?&?&e)];discriminate e).
+ 1:{
  match goal with |- ∑ _, _ × _ × convSpec0 _ _ _  (tUp ?x ?y ?z) _ _ => rename x into v, y into v', z into x0 end.
  pose proof(nested_up_of_peel _ _ _ _ up other)as up'.
  destruct(PCUICConversionBoundary.inversion_tUp ta')as[tx[wv' le]].
@@ -553,16 +562,32 @@ Proof.
  { eapply conversion_retype;[exact wfΣ| |exact ta'].
    eapply conv_Up;[exact(typing_wf_sort wfΣ tx)|exact wv'|exact(typing_wf_sort wfΣ tx)|exact wv'
      |apply eq_sort_refl|apply eq_sort_refl|exact le|exact le|exact c0]. }
- split;[now constructor|split;[exact(conv_typing wfΣ _  _ _ _ c).2|exact c]].
+ split;[now constructor|split;[exact(conv_typing wfΣ _  _ _ _ c).2|exact c]]. }
+ { match goal with |- ∑ _, _ × _ × convSpec0 _ _ _ (tUpA ?x ?y ?z) _ _ => rename x into upT, y into ups, z into x0 end.
+   pose proof(nested_up_of_peelA _ _ _ _ up other)as up'.
+   destruct(PCUICComputationalNormalSound.ComputationalSoundness.inversion_tUpA_parts ta')
+     as (na0&sA0&sB0&A0&B0&s0&sT0&sU0&eT&tx&T_typed&concl&wf_target&order&up_typed).
+   match goal with IH:up_of a x0 -> _ |- _ => destruct(IH up' _ tx)as[w0[upw0[tw0 c0]]] end.
+   exists(tUpA upT ups w0).
+   assert(c:convSpec0 typing Σ Γ (tUpA upT ups x0)(tUpA upT ups w0)A).
+   { eapply conversion_retype;[exact wfΣ| |exact ta'].
+     subst upT. eapply conv_UpA.
+     - eapply type_UpA; eassumption.
+     - eapply type_UpA; eassumption.
+     - apply conv_Refl. exact T_typed.
+     - apply eq_sort_refl.
+     - exact c0. }
+   split;[now constructor|split;[exact(conv_typing wfΣ _  _ _ _ c).2|exact c]]. }
 Qed.
 
 Lemma nested_up_reduct_conversion Γ a r (red:up_reduct Σ Γ a r) :
  forall a',up_of a a' -> forall A,typing Σ Γ a' A ->
  ∑ w,up_of r w × typing Σ Γ w A × convSpec0 typing Σ Γ  a' w A.
 Proof.
- induction red as [a b reduced|s s' a b red IH|a b d red1 IH1 red2 IH2];intros a' up A ta'.
+ induction red as [a b reduced|s s' a b red IH|upT s' a b red IH|a b d red1 IH1 red2 IH2];intros a' up A ta'.
  - exact(nested_up_of_congruence Γ a b
      (nested_head_reduction_comparison wfΣ hInj hHeads hNorm Γ a b reduced) a' up A ta').
+ - apply IH;[|exact ta']. eapply nested_up_of_trans;[|exact up]. constructor. constructor.
  - apply IH;[|exact ta']. eapply nested_up_of_trans;[|exact up]. constructor. constructor.
  - destruct(IH1 a' up A ta')as[w1[up1[tw1 c1]]].
    destruct(IH2 w1 up1 A tw1)as[w[upw[tw c]]].
@@ -633,7 +658,7 @@ Lemma nested_ind_typing_inversion Γ ind u args T (typed:typing Σ Γ (tInd ind 
    consistent_instance_ext Σ mdecl.(ind_universes) u ×
    PCUICTyping.ctx_inst (typing Σ) Γ args (List.rev (ind_telescope mdecl idecl u)).
 Proof using pc.
- clear wfΣ hInj hHeads hNorm. depind typed;[do 2 eexists;split;[eassumption|split;eassumption]|..];
+ clear wfΣ hInj hHeads hNorm hComparison. depind typed;[do 2 eexists;split;[eassumption|split;eassumption]|..];
  first[eapply IHtyped1|eapply IHtyped2|eapply IHtyped3];try reflexivity;eassumption.
 Qed.
 
@@ -713,7 +738,8 @@ Proof.
  |parameters Γ na sa sb A B A' B' domain body
  |parameters Γ na sa sb A B b A' b' domain body
  |parameters Γ t next output reduction rest
- |parameters Γ s s' A A' inner].
+ |parameters Γ s s' A A' inner |
+ parameters Γ upT ups upf upf' inner].
  - rw (nested_restore_marker_absent marker owner t parameters missing). now apply conv_Refl.
  - cbn[nested_restore_marker]. rw eqb_refl.
    assert(arguments:All(no_ind_occ marker.(inductive_mind))args).
@@ -773,6 +799,21 @@ Proof.
      (tUp s s'(nested_restore_marker marker owner parameters A'))(tSort s')).
    { eapply conv_Up; first [exact(typing_wf_sort wfΣ A_typed)|exact wf_target
        |apply eq_sort_refl|exact order|exact cA]. }
+   exact(conversion_retype wfΣ compared typed).
+ - cbn in missing. cbn[nested_restore_marker].
+   destruct(PCUICComputationalNormalSound.ComputationalSoundness.inversion_tUpA_parts typed)
+     as (na0&sA0&sB0&A0&B0&s0&sT0&sU0&eT&f_typed&T_typed&concl&wf_target&order&up_typed).
+   subst upT.
+   pose proof(restore _ _ _ _ inner instance _ f_typed missing) as conv_f.
+   assert(compared:cumulSpec0 typing Σ Γ Conv(tUpA (tProd na0 sA0 sB0 A0 B0) ups upf)
+     (tUpA (tProd na0 sA0 sB0 A0 B0) ups(nested_restore_marker marker owner parameters upf'))
+     (arity_up (tProd na0 sA0 sB0 A0 B0) ups)).
+   { eapply cumul_UpA.
+     - eapply type_UpA; eassumption.
+     - eapply type_UpA; try eassumption. exact (cumul_typing wfΣ _ _ _ _ _ conv_f).2.
+     - apply cumul_Refl. exact T_typed.
+     - apply compare_sort_refl.
+     - exact conv_f. }
    exact(conversion_retype wfΣ compared typed).
 Qed.
 
@@ -855,12 +896,55 @@ Inductive typed_abstract_nested_constructor (Σ:global_env_ext)(owner marker:ind
 | tanc_up parameters Γ s s' A A':
  nested_typed_nonproof Σ Γ(tUp s s' A) ->
  typed_abstract_nested_constructor Σ owner marker u nrec parameters Γ A A' ->
- typed_abstract_nested_constructor Σ owner marker u nrec parameters Γ(tUp s s' A)(tUp s s' A').
+ typed_abstract_nested_constructor Σ owner marker u nrec parameters Γ(tUp s s' A)(tUp s s' A')
+(* The arity lift twin of [tanc_up] (TO_REVIEW note 108). *)
+| tanc_upA parameters Γ T s' f f':
+ nested_typed_nonproof Σ Γ(tUpA T s' f) ->
+ typed_abstract_nested_constructor Σ owner marker u nrec parameters Γ f f' ->
+ typed_abstract_nested_constructor Σ owner marker u nrec parameters Γ(tUpA T s' f)(tUpA T s' f').
 End Specification.
+(** Non-proofness along the chain that reflects a Template reduct: below a
+    root lift, across a positivity step and at the surface core. *)
+Section NonproofChain.
+Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}{gcc:GuardCheckerCorrect}
+ {Σ:global_env_ext}(wfΣ:wf Σ)(hInj:Property1 Σ)(hHeads:DeclarativeNeutralInjectivity Σ)
+ (hNorm:PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ).
+Lemma nested_up_body_nonproof Γ s s' A T : typing Σ Γ (tUp s s' A) T -> nested_typed_nonproof Σ Γ A.
+Proof.
+ intro typed. destruct (PCUICConversionBoundary.inversion_tUp typed) as [typedA _].
+ exists (tSort s), (Sort.super s). split; [split; [exact typedA|]|].
+ - apply type_Sort; [exact (typing_wf_local typedA)|exact (PCUICWfUniverses.typing_wf_sort wfΣ typedA)].
+ - destruct s; cbn; discriminate.
+Qed.
+Lemma nested_upA_body_nonproof Γ T s' f X : typing Σ Γ (tUpA T s' f) X -> nested_typed_nonproof Σ Γ f.
+Proof.
+ intro typed. destruct (upA_body_typed_nonproof wfΣ hInj hHeads hNorm _ _ _ _ _ typed) as [sT body].
+ exists T, sT. exact body.
+Qed.
+Lemma nested_step_nonproof Γ t u : positivity_step Σ Γ t u ->
+ nested_typed_nonproof Σ Γ t -> nested_typed_nonproof Σ Γ u.
+Proof.
+ intros step [A [s [[typed sorted] nonproof]]]. exists A, s.
+ split; [split; [|exact sorted]|exact nonproof].
+ exact (positivity_step_typing wfΣ hInj hHeads hNorm _ _ _ step _ typed).1.
+Qed.
+Lemma nested_core_nonproof Γ t : forall T, typing Σ Γ t T ->
+ nested_typed_nonproof Σ Γ t -> nested_typed_nonproof Σ Γ (TemplateConversionSimulations.TemplateConversionReduction.source_surface_core t).
+Proof.
+ induction t; intros X typed nonproof; try exact nonproof; cbn [TemplateConversionSimulations.TemplateConversionReduction.source_surface_core].
+ - match goal with IH : forall T, typing _ _ ?a T -> _ |- nested_typed_nonproof _ _ (TemplateConversionSimulations.TemplateConversionReduction.source_surface_core ?a) =>
+     eapply IH end;
+   [exact (PCUICConversionBoundary.inversion_tUp typed).1|exact (nested_up_body_nonproof _ _ _ _ _ typed)].
+ - match goal with IH : forall T, typing _ _ ?a T -> _ |- nested_typed_nonproof _ _ (TemplateConversionSimulations.TemplateConversionReduction.source_surface_core ?a) =>
+     eapply IH end;
+   [exact (nested_typed_upA_body typed)|exact (nested_upA_body_nonproof _ _ _ _ _ typed)].
+Qed.
+End NonproofChain.
 Section Restoration.
 Context {cf:checker_flags}{gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(wfΣ:wf Σ)(hInj:DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
- (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ).
+ (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ)
+ (hComparison : PCUICNormalComparisonInduction.DeclarativeComparisonInjectivity Σ).
 (** The shared specification is independent of the environment induction's
     auxiliary typing predicate. Reflexive comparisons encode the same typing
     evidence as the concrete PCUIC nonproof witness. *)
@@ -890,7 +974,8 @@ Proof.
    parameters Γ na sa sb A B A' B' nonproof domain codomain|
    parameters Γ na sa sb A B b A' b' nonproof domain body|
    parameters Γ t next output nonproof reduced rest|
-   parameters Γ s s' A A' nonproof inner].
+   parameters Γ s s' A A' nonproof inner |
+   parameters Γ upT ups upf upf' nonproof inner].
  - now apply canc_closed.
  - apply canc_recursive;[now apply nested_typed_nonproof_to_comparison|exact uniform|exact absent].
  - apply canc_inductive;[now apply nested_typed_nonproof_to_comparison|exact foreign|].
@@ -900,6 +985,7 @@ Proof.
  - apply canc_lambda;[now apply nested_typed_nonproof_to_comparison|eapply transport|eapply transport];eassumption.
  - eapply canc_reduction;[now apply nested_typed_nonproof_to_comparison|exact reduced|eapply transport;exact rest].
  - apply canc_up;[now apply nested_typed_nonproof_to_comparison|eapply transport;exact inner].
+ - apply canc_upA;[now apply nested_typed_nonproof_to_comparison|eapply transport;exact inner].
 Qed.
 Theorem nested_common_abstraction_to_typed owner marker u nrec:
  forall parameters Γ source output,
@@ -913,7 +999,8 @@ Proof.
    parameters Γ na sa sb A B A' B' nonproof domain codomain|
    parameters Γ na sa sb A B b A' b' nonproof domain body|
    parameters Γ t next output nonproof reduced rest|
-   parameters Γ s s' A A' nonproof inner].
+   parameters Γ s s' A A' nonproof inner |
+   parameters Γ upT ups upf upf' nonproof inner].
  - now apply tanc_closed.
  - apply tanc_recursive;[now apply nested_comparison_nonproof_to_typed|exact uniform|exact absent].
  - apply tanc_inductive;[now apply nested_comparison_nonproof_to_typed|exact foreign|].
@@ -923,6 +1010,7 @@ Proof.
  - apply tanc_lambda;[now apply nested_comparison_nonproof_to_typed|eapply transport|eapply transport];eassumption.
  - eapply tanc_reduction;[now apply nested_comparison_nonproof_to_typed|exact reduced|eapply transport;exact rest].
  - apply tanc_up;[now apply nested_comparison_nonproof_to_typed|eapply transport;exact inner].
+ - apply tanc_upA;[now apply nested_comparison_nonproof_to_typed|eapply transport;exact inner].
 Qed.
 Lemma nested_typed_uniform_arguments_conversion Γ nrec args parameters
  (uniform:nested_typed_uniform_parameters Σ Γ(firstn nrec args)parameters):
@@ -953,7 +1041,8 @@ Proof.
  |parameters Γ na sa sb A B A' B' nonproof domain body
  |parameters Γ na sa sb A B b A' b' nonproof domain body
  |parameters Γ t next output nonproof reduction rest
- |parameters Γ s s' A A' nonproof inner].
+ |parameters Γ s s' A A' nonproof inner |
+ parameters Γ upT ups upf upf' nonproof inner].
  - rw (nested_restore_marker_absent marker owner t parameters missing). now apply conv_Refl.
  - cbn[nested_restore_marker]. rw eqb_refl.
    assert(arguments:All(no_ind_occ marker.(inductive_mind))args).
@@ -963,13 +1052,13 @@ Proof.
      apply map_ext_in. intros arg member.
      destruct(All_In _ _ _ member (All_skipn (n:=nrec) arguments))as[free].
      now apply nested_restore_marker_absent. }
-   rw unchanged. eapply(nested_inductive_arguments_conversion wfΣ hInj hHeads hNorm);[exact typed|].
+   rw unchanged. eapply(nested_inductive_arguments_conversion wfΣ hInj hHeads hNorm hComparison);[exact typed|].
    now apply nested_typed_uniform_arguments_conversion.
  - cbn[nested_restore_marker].
    assert(different:ind<>marker).
    { intro same;subst ind. cbn in missing. rw eqb_refl in missing. discriminate. }
    destruct(eqb_specT ind marker);[contradiction|].
-   eapply(nested_inductive_arguments_conversion wfΣ hInj hHeads hNorm);[exact typed|].
+   eapply(nested_inductive_arguments_conversion wfΣ hInj hHeads hNorm hComparison);[exact typed|].
    cbn in missing. apply andb_and in missing as [_ free]. apply forallb_All in free.
    clear typed nonproof foreign different n. revert free.
    induction fields as[|arg out args outputs child children ih];intro free;cbn;[constructor|].
@@ -1013,6 +1102,21 @@ Proof.
      (tUp s s'(nested_restore_marker marker owner parameters A'))(tSort s')).
    { eapply conv_Up; first [exact(typing_wf_sort wfΣ A_typed)|exact wf_target
        |apply eq_sort_refl|exact order|exact cA]. }
+   exact(conversion_retype wfΣ compared typed).
+ - cbn in missing. cbn[nested_restore_marker].
+   destruct(PCUICComputationalNormalSound.ComputationalSoundness.inversion_tUpA_parts typed)
+     as (na0&sA0&sB0&A0&B0&s0&sT0&sU0&eT&f_typed&T_typed&concl&wf_target&order&up_typed).
+   subst upT.
+   pose proof(restore _ _ _ _ inner _ f_typed missing) as conv_f.
+   assert(compared:cumulSpec0 typing Σ Γ Conv(tUpA (tProd na0 sA0 sB0 A0 B0) ups upf)
+     (tUpA (tProd na0 sA0 sB0 A0 B0) ups(nested_restore_marker marker owner parameters upf'))
+     (arity_up (tProd na0 sA0 sB0 A0 B0) ups)).
+   { eapply cumul_UpA.
+     - eapply type_UpA; eassumption.
+     - eapply type_UpA; try eassumption. exact (cumul_typing wfΣ _ _ _ _ _ conv_f).2.
+     - apply cumul_Refl. exact T_typed.
+     - apply compare_sort_refl.
+     - exact conv_f. }
    exact(conversion_retype wfΣ compared typed).
 Qed.
 
@@ -1357,6 +1461,34 @@ Lemma nested_restore_skeleton_substitution marker owner t values k parameters:
  annotation_skeleton(subst(map(nested_restore_marker marker owner parameters)values)k
   (nested_restore_marker marker owner(map(lift0(k+#|values|))parameters)t)).
 Proof. rw annotation_skeleton_subst nested_restore_marker_computational_substitution map_map. reflexivity. Qed.
+(** Restoration keeps the arity signature, so substituting restored values
+    keeps the shape of a stored arity (the arity of an arity lift is kept
+    as an annotation, TO_REVIEW.md, 108). *)
+Lemma nested_restore_marker_arity_sig marker owner t : forall parameters,
+ arity_sig(nested_restore_marker marker owner parameters t)=arity_sig t.
+Proof.
+ induction t;intro parameters;cbn[nested_restore_marker arity_sig];try reflexivity.
+ all: first[apply IHt|apply(f_equal sg_prod);apply IHt2
+   |match goal with |- context[eq_inductive ?a ?b] => destruct(eq_inductive a b) end;reflexivity].
+Qed.
+Lemma nested_restore_values_shape marker owner parameters values :
+ All2 arity_shape values(map(nested_restore_marker marker owner parameters)values).
+Proof.
+ induction values;cbn;constructor;[|assumption].
+ exact(eq_sym(nested_restore_marker_arity_sig _ _ _ _)).
+Qed.
+Lemma arity_shape_subst_pointwise σ σ' m T T' :
+ All2 arity_shape σ σ' -> arity_shape T T' -> arity_shape(subst σ m T)(subst σ' m T').
+Proof.
+ intros hσ h. unfold arity_shape in h |- *.
+ rw (arity_sig_subst σ m T). rw (arity_sig_subst σ' m T'). rw h.
+ apply sig_inst_ext. intros m0 k. unfold subst_sig. cbn.
+ destruct(Nat.leb m0 k);[|reflexivity].
+ destruct(nth_error σ(k-m0))eqn:hn.
+ + destruct(All2_nth_error_Some _ _ hσ hn)as[t'[hn' ht]]. rw hn'.
+   exact(arity_shape_lift _ _ _ _ ht).
+ + rw (All2_nth_error_None _ hσ hn). rw (All2_length hσ). reflexivity.
+Qed.
 Lemma nested_restore_marker_substitution_erasure marker owner t:
  forall values k parameters,
  lift_erasure(nested_restore_marker marker owner(map(lift k 0)parameters)(subst values k t))
@@ -1372,7 +1504,9 @@ Proof.
    cbn;rw ?map_app ?map_map;constructor;try apply All2_app;try (apply nested_prefix_subst_erasure;now rw length_map);re_list).
  all: try (apply le_prim;apply(nested_restore_skeleton_substitution _ _(tPrim _))).
  all: try match goal with h:tCasePredProp _ _ _ |- _ => destruct h as [? [? [_ ?]]] end.
- all: try (apply le_up;re_child). all: try solve[constructor].
+ all: try (apply le_up;re_child).
+ all: try (apply le_upA;[apply arity_shape_subst_pointwise;[apply nested_restore_values_shape|apply arity_shape_refl]|re_child]).
+ all: try solve[constructor].
  all: try (constructor;cbn;
    repeat first[reflexivity|re_child|re_list|br_list|def_list|apply All2_app|progress rw map_map|progress rw !Nat.add_assoc]).
 Qed.
@@ -1531,7 +1665,7 @@ Lemma nested_restored_telescope marker owner parameters t n na:
  telescope_binder n(nested_restore_marker marker owner parameters t)=Some na.
 Proof.
  induction t in parameters,n|-*;cbn;try discriminate.
- all: first [ apply IHt | destruct n; cbn; [trivial|apply IHt2] | apply IHt3 ].
+ all: first [ apply IHt | solve [destruct n; cbn; [trivial|apply IHt2]] | apply IHt3 | apply IHt2 ].
 Qed.
 Lemma nested_restored_fix_relevance marker owner parameters defs idx rel:
  fix_recursive_relevance defs idx=Some rel ->
@@ -1585,6 +1719,60 @@ Proof.
    apply lift_erasure_mkApps;[exact same|apply All2_refl;intro;apply lift_erasure_refl].
 Qed.
 End RecursiveSimulation.
+
+Section RestoredValues.
+Context (marker owner:inductive)(parameters:list term).
+Lemma nested_restore_upA_shape T s' x:
+ ∑ T' r', nested_restore_marker marker owner parameters(tUpA T s' x)=tUpA T' r'(nested_restore_marker marker owner parameters x).
+Proof. do 2 eexists. reflexivity. Qed.
+Lemma nested_restore_lambda_shape na sA sB A B b:
+ ∑ na' sA' sB' A' B' b', nested_restore_marker marker owner parameters(tLambda na sA sB A B b)=tLambda na' sA' sB' A' B' b'.
+Proof. do 6 eexists. reflexivity. Qed.
+Lemma nested_restore_fix_shape mfix idx args d: nth_error mfix idx=Some d ->
+ ∑ mfix' args' d',(nested_restore_marker marker owner parameters(mkApps(tFix mfix idx)args)=mkApps(tFix mfix' idx)args') *
+   ((nth_error mfix' idx=Some d') * ((d'.(rarg)=d.(rarg)) * (#|args'|=#|args|))).
+Proof.
+ intro nth. rw nested_restore_marker_mkApps. cbn[nested_restore_marker].
+ eexists _,_,_. split;[reflexivity|]. split;[rw nth_error_map nth;reflexivity|].
+ split;[reflexivity|now rw length_map].
+Qed.
+Lemma nested_restore_cofix_shape mfix idx args:
+ ∑ mfix' args', nested_restore_marker marker owner parameters(mkApps(tCoFix mfix idx)args)=mkApps(tCoFix mfix' idx)args'.
+Proof. rw nested_restore_marker_mkApps. cbn[nested_restore_marker]. do 2 eexists. reflexivity. Qed.
+Lemma nested_restore_construct_shape ind k u args:
+ ∑ ind' u' args', nested_restore_marker marker owner parameters(tConstruct ind k u args)=tConstruct ind' k u' args'.
+Proof. do 3 eexists. reflexivity. Qed.
+Lemma nested_restore_pos_lift_value t:
+ pos_lift_value t=true -> pos_lift_value(nested_restore_marker marker owner parameters t)=true.
+Proof.
+ exact(value_map_lift _ nested_restore_upA_shape nested_restore_lambda_shape
+   nested_restore_fix_shape nested_restore_cofix_shape nested_restore_construct_shape t).
+Qed.
+Lemma nested_restore_pos_cofix_value t:
+ pos_cofix_value t=true -> pos_cofix_value(nested_restore_marker marker owner parameters t)=true.
+Proof.
+ exact(value_map_cofix _ nested_restore_upA_shape nested_restore_lambda_shape
+   nested_restore_fix_shape nested_restore_cofix_shape nested_restore_construct_shape t).
+Qed.
+Lemma nested_restore_pos_elim_value t:
+ pos_elim_value t=true -> pos_elim_value(nested_restore_marker marker owner parameters t)=true.
+Proof.
+ exact(value_map_elim _ nested_restore_upA_shape nested_restore_lambda_shape
+   nested_restore_fix_shape nested_restore_cofix_shape nested_restore_construct_shape t).
+Qed.
+Lemma nested_restore_pos_drop_value t:
+ pos_lift_value t || pos_cofix_value t=true ->
+ pos_lift_value(nested_restore_marker marker owner parameters t) ||
+ pos_cofix_value(nested_restore_marker marker owner parameters t)=true.
+Proof.
+ exact(value_map_drop _ nested_restore_upA_shape nested_restore_lambda_shape
+   nested_restore_fix_shape nested_restore_cofix_shape nested_restore_construct_shape t).
+Qed.
+Lemma nested_restore_marker_up_at X s' x:
+ nested_restore_marker marker owner parameters(up_at X s' x)=
+ up_at X s'(nested_restore_marker marker owner parameters x).
+Proof. destruct X;reflexivity. Qed.
+End RestoredValues.
 
 Section FixArgument.
 Context {cf:checker_flags}(Σ:global_env_ext)(marker owner:inductive)(parameters:list term).
@@ -1673,6 +1861,45 @@ Proof.
    eapply nested_restored_case_step;eassumption.
  - destruct(IHreduced compatible)as[actual[step[dropped same]]]. cbn[positivity_drop]. rw -dropped.
    eapply nested_restored_projection_congruence;eassumption.
+ - destruct(IHreduced compatible)as[actual[step[dropped same]]]. eexists. simple refine(_;(_,_)).
+   + cbn[nested_restore_marker]. apply pos_step_upA. exact step.
+   + cbn[positivity_drop]. exact dropped.
+   + cbn[nested_restore_marker]. apply le_upA;[apply arity_shape_refl|exact same].
+ - cbn[nested_restore_marker]. eexists. simple refine(_;(_,_)).
+   + eapply pos_upA_beta;[eassumption|eassumption|apply nested_restore_pos_lift_value;eassumption].
+   + reflexivity.
+   + rw nested_restore_marker_up_at. cbn[nested_restore_marker]. unfold subst1. eapply lift_erasure_up_at.
+     * apply subst_arity_concl;eassumption.
+     * apply subst_arity_concl;eassumption.
+     * apply arity_shape_subst_pointwise;[exact(nested_restore_values_shape marker owner parameters [_])|apply arity_shape_refl].
+     * apply lift_erasure_refl.
+ - cbn[nested_restore_marker]. eexists. simple refine(_;(_,_));
+   [apply pos_upA_app;[eassumption|apply nested_restore_pos_drop_value;eassumption]|reflexivity|apply lift_erasure_refl].
+ - eexists. simple refine(_;(_,_));
+   [cbn[nested_restore_marker];eapply pos_upA_case;[eassumption|eassumption|apply nested_restore_pos_elim_value;eassumption]
+   |reflexivity|apply lift_erasure_refl].
+ - eexists. simple refine(_;(_,_));
+   [cbn[nested_restore_marker];apply pos_upA_proj;apply nested_restore_pos_elim_value;eassumption
+   |reflexivity|apply lift_erasure_refl].
+ - match goal with unfolds:unfold_fix _ _=Some(?n,_), lifted:aa_arg _=tUpA _ _ _ |- _ =>
+     rename unfolds into unfolds0; rename lifted into lifted0 end.
+   destruct(nested_restored_unfold_fix marker owner parameters _ _ _ _ unfolds0)as[restored[unfolded matches]].
+   rw !nested_restore_marker_mkApps !map_app. cbn[map].
+   eexists. simple refine(_;(_,_)).
+   + eapply pos_upA_fix_arg;[now apply nested_restored_fix_relevance|exact unfolded|now rw length_map| |].
+     * unfold nested_restored_annot;cbn. rw lifted0. reflexivity.
+     * apply nested_restore_pos_elim_value;eassumption.
+   + reflexivity.
+   + unfold nested_restored_annot;cbn. apply lift_erasure_refl.
+ - cbn[nested_restore_marker]. eexists. simple refine(_;(_,_));[apply pos_upA_up|reflexivity|apply lift_erasure_refl].
+ - cbn[nested_restore_marker]. eexists. simple refine(_;(_,_)).
+   + eapply pos_upA_cofix;[eassumption|eassumption|apply nested_restore_pos_cofix_value;eassumption].
+   + reflexivity.
+   + rw nested_restore_marker_up_at. cbn[nested_restore_marker]. unfold subst1. eapply lift_erasure_up_at.
+     * apply subst_arity_concl;eassumption.
+     * apply subst_arity_concl;eassumption.
+     * apply arity_shape_subst_pointwise;[exact(nested_restore_values_shape marker owner parameters [_])|apply arity_shape_refl].
+     * apply lift_erasure_refl.
 Qed.
 Theorem nested_restoration_non_iota_reduction_erasure Γ source target
  (reduced:positivity_reduction Σ Γ source target):
@@ -1947,6 +2174,45 @@ Proof.
  - destruct IHreduced as[actual[step[dropped same]]]. cbn[positivity_drop]. rw -dropped. eapply nested_restored_application_step;eassumption.
  - destruct IHreduced as[actual[step[dropped same]]]. cbn[positivity_drop]. rw -dropped. eapply nested_restored_case_step;eassumption.
  - destruct IHreduced as[actual[step[dropped same]]]. cbn[positivity_drop]. rw -dropped. eapply nested_restored_projection_congruence;eassumption.
+ - destruct IHreduced as[actual[step[dropped same]]]. eexists. simple refine(_;(_,_)).
+   + cbn[nested_restore_marker]. apply pos_step_upA. exact step.
+   + cbn[positivity_drop]. exact dropped.
+   + cbn[nested_restore_marker]. apply le_upA;[apply arity_shape_refl|exact same].
+ - cbn[nested_restore_marker]. eexists. simple refine(_;(_,_)).
+   + eapply pos_upA_beta;[eassumption|eassumption|apply nested_restore_pos_lift_value;eassumption].
+   + reflexivity.
+   + rw nested_restore_marker_up_at. cbn[nested_restore_marker]. unfold subst1. eapply lift_erasure_up_at.
+     * apply subst_arity_concl;eassumption.
+     * apply subst_arity_concl;eassumption.
+     * apply arity_shape_subst_pointwise;[exact(nested_restore_values_shape marker owner parameters [_])|apply arity_shape_refl].
+     * apply lift_erasure_refl.
+ - cbn[nested_restore_marker]. eexists. simple refine(_;(_,_));
+   [apply pos_upA_app;[eassumption|apply nested_restore_pos_drop_value;eassumption]|reflexivity|apply lift_erasure_refl].
+ - eexists. simple refine(_;(_,_));
+   [cbn[nested_restore_marker];eapply pos_upA_case;[eassumption|eassumption|apply nested_restore_pos_elim_value;eassumption]
+   |reflexivity|apply lift_erasure_refl].
+ - eexists. simple refine(_;(_,_));
+   [cbn[nested_restore_marker];apply pos_upA_proj;apply nested_restore_pos_elim_value;eassumption
+   |reflexivity|apply lift_erasure_refl].
+ - match goal with unfolds:unfold_fix _ _=Some(?n,_), lifted:aa_arg _=tUpA _ _ _ |- _ =>
+     rename unfolds into unfolds0; rename lifted into lifted0 end.
+   destruct(nested_restored_unfold_fix marker owner parameters _ _ _ _ unfolds0)as[restored[unfolded matches]].
+   rw !nested_restore_marker_mkApps !map_app. cbn[map].
+   eexists. simple refine(_;(_,_)).
+   + eapply pos_upA_fix_arg;[now apply nested_restored_fix_relevance|exact unfolded|now rw length_map| |].
+     * unfold nested_restored_annot;cbn. rw lifted0. reflexivity.
+     * apply nested_restore_pos_elim_value;eassumption.
+   + reflexivity.
+   + unfold nested_restored_annot;cbn. apply lift_erasure_refl.
+ - cbn[nested_restore_marker]. eexists. simple refine(_;(_,_));[apply pos_upA_up|reflexivity|apply lift_erasure_refl].
+ - cbn[nested_restore_marker]. eexists. simple refine(_;(_,_)).
+   + eapply pos_upA_cofix;[eassumption|eassumption|apply nested_restore_pos_cofix_value;eassumption].
+   + reflexivity.
+   + rw nested_restore_marker_up_at. cbn[nested_restore_marker]. unfold subst1. eapply lift_erasure_up_at.
+     * apply subst_arity_concl;eassumption.
+     * apply subst_arity_concl;eassumption.
+     * apply arity_shape_subst_pointwise;[exact(nested_restore_values_shape marker owner parameters [_])|apply arity_shape_refl].
+     * apply lift_erasure_refl.
 Qed.
 Theorem nested_restoration_step_erasure Γ source target
  (reduced:positivity_step Σ Γ source target):

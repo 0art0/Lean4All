@@ -957,6 +957,38 @@ Proof.
     rw reduces in simulated. now injection simulated.
   - rw (pos_lift_value_reduct declarations _ value) in reduces. discriminate reduces.
 Qed.
+
+(** Reflecting one Template reduct on a typed term, in induction form: the
+    term reaches a real step through root lift peels and silent pushes,
+    bounded by the lift debt (TO_REVIEW note 98). [up] peels a root
+    universe lift, [expand] absorbs one silent step and [child] receives
+    the real step, whose result erases to the Template reduct. *)
+Lemma direct_positivity_reduct_real_ind Γ (P : term -> Prop) raw next
+  (reduces : direct_positivity_reduct declarations raw = Some next)
+  (up : forall s s' A T, typing Σ Γ (tUp s s' A) T -> P A -> P (tUp s s' A))
+  (expand : forall t u T, typing Σ Γ t T -> positivity_step Σ Γ t u -> P u -> P t)
+  (child : forall t u T, typing Σ Γ t T -> positivity_step Σ Γ t u -> trans u = next -> P t) :
+  forall t T, trans t = raw -> typing Σ Γ t T -> P t.
+Proof.
+  intros t. remember (lift_debt t) as n eqn:debt. revert t debt.
+  induction n as [n ih] using (well_founded_induction Wf_nat.lt_wf).
+  intros t debt T erased typed.
+  assert (unlifted : match t with tUp _ _ _ => False | _ => True end -> P t).
+  { intro root.
+    destruct (direct_positivity_reduct_sound _ _ _ _ typed root ltac:(now rw erased))
+      as [[result [step reflected]]].
+    pose proof (positivity_step_typing wfΣ hInj hHeads hNorm _ _ _ step _ typed).1 as typed'.
+    revert reflected. destruct (positivity_drop step) eqn:silent; intro reflected.
+    - destruct (positivity_silent_debt step silent) as [smaller _].
+      assert (erased' : trans result = raw) by now rw reflected.
+      exact (expand _ _ _ typed step
+        (ih (lift_debt result) ltac:(lia) result eq_refl T erased' typed')).
+    - exact (child _ _ _ typed step reflected). }
+  destruct t as [ | | | |su su' U| | | | | | | | | | | | | ]; try exact (unlifted I).
+  apply (up _ _ _ _ typed).
+  exact (ih (lift_debt U) ltac:(subst n; cbn [lift_debt]; lia) U eq_refl _ erased
+    (PCUICConversionBoundary.inversion_tUp typed).1).
+Qed.
 End Reflection.
 
 (** * TemplateDirectPositivityTotal *)
@@ -1384,38 +1416,6 @@ Proof.
   match goal with ih : forall T : term, _ |- _ =>
     destruct (ih _ erased (PCUICConversionBoundary.inversion_tUp typed).1 accepted) as [positive] end.
   apply sq. now apply pos_arg_up.
-Qed.
-
-(** Reflecting one Template reduct on a typed term, in induction form: the
-    term reaches a real step through root lift peels and silent pushes,
-    bounded by the lift debt (TO_REVIEW note 98). [up] peels a root
-    universe lift, [expand] absorbs one silent step and [child] receives
-    the real step, whose result erases to the Template reduct. *)
-Lemma direct_positivity_reduct_real_ind Γ (P : term -> Prop) raw next
-  (reduces : direct_positivity_reduct declarations raw = Some next)
-  (up : forall s s' A T, typing Σ Γ (tUp s s' A) T -> P A -> P (tUp s s' A))
-  (expand : forall t u T, typing Σ Γ t T -> positivity_step Σ Γ t u -> P u -> P t)
-  (child : forall t u T, typing Σ Γ t T -> positivity_step Σ Γ t u -> trans u = next -> P t) :
-  forall t T, trans t = raw -> typing Σ Γ t T -> P t.
-Proof.
-  intros t. remember (lift_debt t) as n eqn:debt. revert t debt.
-  induction n as [n ih] using (well_founded_induction Wf_nat.lt_wf).
-  intros t debt T erased typed.
-  assert (unlifted : match t with tUp _ _ _ => False | _ => True end -> P t).
-  { intro root.
-    destruct (direct_positivity_reduct_sound wfΣ hInj hNorm view _ _ _ _ typed root ltac:(now rw erased))
-      as [[result [step reflected]]].
-    pose proof (positivity_step_typing wfΣ hInj hHeads hNorm _ _ _ step _ typed).1 as typed'.
-    revert reflected. destruct (positivity_drop step) eqn:silent; intro reflected.
-    - destruct (positivity_silent_debt step silent) as [smaller _].
-      assert (erased' : trans result = raw) by now rw reflected.
-      exact (expand _ _ _ typed step
-        (ih (lift_debt result) ltac:(lia) result eq_refl T erased' typed')).
-    - exact (child _ _ _ typed step reflected). }
-  destruct t as [ | | | |su su' U| | | | | | | | | | | | | ]; try exact (unlifted I).
-  apply (up _ _ _ _ typed).
-  exact (ih (lift_debt U) ltac:(subst n; cbn [lift_debt]; lia) U eq_refl _ erased
-    (PCUICConversionBoundary.inversion_tUp typed).1).
 Qed.
 
 (** A readback step is reflected after the silent steps of the source, which

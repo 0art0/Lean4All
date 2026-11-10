@@ -44,7 +44,8 @@ Proof.
  |parameters Γ na sA sB A B A' B' nonproof domain body
  |parameters Γ na sA sB A B b A' b' nonproof domain body
  |parameters Γ source middle output nonproof reduction rest
- |parameters Γ s s' A A' nonproof inner].
+ |parameters Γ s s' A A' nonproof inner |
+ parameters Γ upT ups upf upf' nonproof inner].
  - apply canc_closed. now rw no_ind_occ_subst_instance.
  - cbn. rw -skipn_map. apply canc_recursive.
    + exact (nested_comparison_nonproof_instance _ _ nonproof).
@@ -74,6 +75,9 @@ Proof.
        (nested_positivity_reduction_instance source_environment instance Γ source middle reduction)).
    + exact (transform _ _ _ _ rest).
  - cbn. apply canc_up.
+   + exact (nested_comparison_nonproof_instance _ _ nonproof).
+   + exact (transform _ _ _ _ inner).
+ - cbn. apply canc_upA.
    + exact (nested_comparison_nonproof_instance _ _ nonproof).
    + exact (transform _ _ _ _ inner).
 Qed.
