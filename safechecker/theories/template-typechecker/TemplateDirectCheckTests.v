@@ -1565,3 +1565,27 @@ Proof. recursive_exec. Qed.
 Example direct_recursive_checks_other_bodies guard :
   recursive_run guard (Ast.tFix [recursive_reference; recursive_bad_body] 0) ↦ None.
 Proof. recursive_exec. Qed.
+
+(** A body checked against a type whose conclusion is a larger sort
+    (TO_REVIEW.md 107): in [fix F (x : A) : Type@{1} := A] the body
+    [fun x => A] infers [A -> Type@{0}] and is accepted at [A -> Type@{1}].
+    Its certificate is an arity lift of a lambda, so the lambda test of the
+    typed block has to read through the lift. *)
+Definition recursive_raised_type := Ast.tProd heads_name (Ast.tRel 0) (Ast.tSort Sort.type1).
+Definition recursive_raised :=
+  {| TemplateBasicAst.dname := heads_name; TemplateBasicAst.dtype := recursive_raised_type;
+     TemplateBasicAst.dbody := Ast.tLambda heads_name (Ast.tRel 1) (Ast.tRel 2);
+     TemplateBasicAst.rarg := 0 |}.
+Example direct_recursive_accepts_raised_body :
+  recursive_run (fun _ _ _ => true) (Ast.tFix [recursive_raised] 0) ↦ Some recursive_raised_type.
+Proof. cbv beta iota zeta delta [recursive_raised recursive_raised_type]; recursive_exec. Qed.
+(** The raise is an inclusion of sorts, not an equality: the same body is
+    rejected at the smaller conclusion [SProp]. *)
+Definition recursive_lowered :=
+  {| TemplateBasicAst.dname := heads_name;
+     TemplateBasicAst.dtype := Ast.tProd heads_name (Ast.tRel 0) (Ast.tSort Sort.sProp);
+     TemplateBasicAst.dbody := Ast.tLambda heads_name (Ast.tRel 1) (Ast.tRel 2);
+     TemplateBasicAst.rarg := 0 |}.
+Example direct_recursive_rejects_lowered_body guard :
+  recursive_run guard (Ast.tFix [recursive_lowered] 0) ↦ None.
+Proof. cbv beta iota zeta delta [recursive_lowered]; recursive_exec. Qed.

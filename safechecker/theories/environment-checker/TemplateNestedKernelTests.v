@@ -378,8 +378,43 @@ Definition nested_capture_unused := inductive_test_environment
       (Ast.tProd declaration_test_name nested_nonuniform_bool (Ast.tInd (mkInd nested_capture_unused_kn 0) []))))
   :: nested_capture_prefix).
 
+(** * Arity lift at a nested argument (TO_REVIEW.md 108)
+    [family (F : bool -> Type@{1}) := leaf] and
+    [tree := mk : family (fun _ : bool => tree) -> tree]. The argument has
+    type [bool -> Type@{0}] and is checked at [bool -> Type@{1}], so its
+    certificate is an arity lift of a lambda that mentions the owner. The
+    parameter of [family] is phantom: a container with a field at
+    [Type@{1}] has no instance that is a field of [tree : Type@{0}]. The
+    host kernel accepts the block, and also its variant with a parameter,
+    [tree P := mk : family (fun _ : bool => tree P) -> tree P]. *)
+Definition nested_lift_family_kn := declaration_test_kn "nested_lift_family".
+Definition nested_lift_family F := Ast.mkApps (Ast.tInd (mkInd nested_lift_family_kn 0) []) [F].
+Definition nested_lift_family_params :=
+ [Ast.Env.vass declaration_test_name
+   (Ast.tProd declaration_test_name nested_nonuniform_bool (Ast.tSort Sort.type1))].
+Definition nested_lift_family_block := arity_test_block nested_lift_family_params 1
+ [nested_env_body nested_lift_family_params
+  [nested_env_ctor nested_lift_family_kn 1 0 nested_lift_family_params []]].
+Definition nested_lift_prefix :=
+ [(nested_lift_family_kn, Ast.Env.InductiveDecl nested_lift_family_block);
+  (nested_nonuniform_bool_kn, Ast.Env.InductiveDecl nested_nonuniform_bool_block)].
+Definition nested_lift_argument := inductive_test_environment
+ ((nested_env_tree_kn, Ast.Env.InductiveDecl (arity_test_block [] 0
+    [nested_env_tree_body 1 0 (nested_lift_family
+      (Ast.tLambda declaration_test_name nested_nonuniform_bool (nested_env_self 0)))]))
+  :: nested_lift_prefix).
+Definition nested_lift_parameter_argument := inductive_test_environment
+ ((nested_env_tree_kn, Ast.Env.InductiveDecl (arity_test_block arity_test_param 1
+    [nested_env_body arity_test_param
+      [nested_env_ctor nested_env_tree_kn 1 0 arity_test_param
+        [Ast.Env.vass declaration_test_name (nested_lift_family
+          (Ast.tLambda declaration_test_name nested_nonuniform_bool
+            (Ast.mkApps (nested_env_self 0) [Ast.tRel 1])))]]]))
+  :: nested_lift_prefix).
+
 Definition nte_block_cases:=[(nested_env_positive,true);(nested_env_repeated,true);
  (nested_env_negative,false);(nested_env_mutual,true);
  (nested_nonuniform_bad,false);(nested_nonuniform_safe_environment,true);
  (nested_capture_dependent,false);(nested_capture_control,true);
- (nested_capture_unused,true)].
+ (nested_capture_unused,true);
+ (nested_lift_argument,true);(nested_lift_parameter_argument,true)].

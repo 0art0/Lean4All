@@ -30,6 +30,11 @@ let run () =
   check "nonuniform nesting: container prefix accepted" true (nested_env_run nested_nonuniform_good);
   check "nonuniform nesting: unsafe function change rejected" false (nested_env_run nested_nonuniform_bad);
   check "nonuniform nesting: safe data change accepted" true (nested_env_run nested_nonuniform_safe_environment);
+  (* The argument of the container is an arity lift of a lambda that mentions
+     the owner (TO_REVIEW.md 108). *)
+  check "nested environment: arity lift at a container argument" true (nested_env_run nested_lift_argument);
+  check "nested environment: arity lift at a container argument, with a parameter" true
+    (nested_env_run nested_lift_parameter_argument);
   let open TemplateNestedKernelNonuniformTests in
   (* The dependent request response erases to Obj.t; this request's Rocq
      response type is bool. This cast is runtime extraction plumbing only. *)
