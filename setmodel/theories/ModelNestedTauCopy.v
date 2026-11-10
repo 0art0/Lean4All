@@ -21,6 +21,7 @@ From Stdlib Require Import ssreflect ssrbool Lia.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICUnivSubstitutionConv.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 From MetaRocq.SetModel Require Import SetTheory SetLogic NestedFixedPoint ModelSets ModelPCUICLemmas ModelInterp.
 From MetaRocq.SetModel Require Import ModelSound ModelGlobal ModelInductive.
 From MetaRocq.SetModel Require Import ModelNestedBlockRealization ModelNestedIndexedRealization ModelNestedNewInd
@@ -76,7 +77,7 @@ Proof.
 Qed.
 
 Section TCopy.
-Context {cf : checker_flags} (Σ : global_env) (g : genv) (modeled : realized_env_model Σ g)
+Context {cf : checker_flags} (Σ : global_env) (g : genv) (modeled : realized_env_model Σ g) (wellformed : wf Σ)
  kc cmd selc (shc : iblock_shape cmd selc) (declared_c : declared_minductive Σ kc cmd)
  kt mt selt (sht : iblock_shape mt selt) (declared_t : declared_minductive Σ kt mt)
  φ v (valid : satisfies v (global_ext_constraints (Σ,φ)))
@@ -97,7 +98,7 @@ Let clfp := nested_lfp (iblock_operator g kc cmd selc uc v Ks).
 Lemma tau_img_intro j Is x y : selt j = true -> trel (j,(Is,(x,y))) -> y ∈ timg j Is.
 Proof.
  intros sj r.
- apply (sndS (tau_img_spec Σ g modeled kt mt selt sht declared_t φ ut instt v valid caps nopi Bs Is j y Bs_length sj)).
+ apply (sndS (tau_img_spec Σ g modeled kt mt selt sht declared_t φ ut instt v valid caps nopi wellformed Bs Is j y Bs_length sj)).
  exists x. split; [|exact r].
  apply (sndS (iblock_fixed_point Σ g modeled kt mt selt sht declared_t φ ut instt v valid Bs Is j x Bs_length Bs_fit sj)).
  exact (tau_domain g kt mt selt caps ut v Bs _ r).
@@ -105,7 +106,7 @@ Qed.
 Lemma tau_img_elim j Is y : selt j = true -> y ∈ timg j Is -> exS ZFSet (fun x => trel (j,(Is,(x,y)))).
 Proof.
  intros sj h.
- destruct (fstS (tau_img_spec Σ g modeled kt mt selt sht declared_t φ ut instt v valid caps nopi Bs Is j y Bs_length sj) h)
+ destruct (fstS (tau_img_spec Σ g modeled kt mt selt sht declared_t φ ut instt v valid caps nopi wellformed Bs Is j y Bs_length sj) h)
    as [x [_ r]].
  exists x. exact r.
 Qed.
@@ -371,7 +372,7 @@ End TCopy.
     denotation in [gs] is the τ-image family; a fixed field has the same
     denotation on both sides. *)
 Section TSource.
-Context {cf : checker_flags} (Σ : global_env) (g : genv) (modeled : realized_env_model Σ g)
+Context {cf : checker_flags} (Σ : global_env) (g : genv) (modeled : realized_env_model Σ g) (wellformed : wf Σ)
  kt mt selt (sht : iblock_shape mt selt) (declared_t : declared_minductive Σ kt mt)
  φ v (valid : satisfies v (global_ext_constraints (Σ,φ)))
  ut (instt : consistent_instance_ext (Σ,φ) mt.(ind_universes) ut)
@@ -389,22 +390,38 @@ Let wt := subst_instance_valuation ut v.
 Let trel := tau_rel g kt mt selt caps ut v Bs.
 Let timg := tau_img g kt mt selt caps ut v Bs.
 
-Definition sfield_corr q (Es Et : nat -> ZFSet) (ts tt : term) : SProp :=
+Definition sfield_sem q (Es Et : nat -> ZFSet) (ts tt : term) : SProp :=
  match classify_ifield kt selt (abstract_instance mt.(ind_universes)) mt.(ind_npars) q tt with
  | ik_rec j it => interp gs ws Es ts ≡ timg j (map (interp g wt Et) it)
  | ik_pi _ _ _ _ _ _ => FalseS
  | ik_fixed => interp gs ws Es ts ≡ interp g wt Et tt
  end.
-Definition sfield_link q (tt : term) (a a' : ZFSet) : SProp :=
+(** A source field into the source block [ks] itself is a plain recursive
+    field of the compiled constructor, with the same arguments (needed for
+    the recursor of the source block). *)
+Context (ks : kername).
+Definition sfield_rec q (Es Et : nat -> ZFSet) (ts tt : term) : SProp :=
+ forall Δ ind' u' args' s',
+ PCUICInductiveRenaming.decompose_prods ts Sort.sProp = (Δ, tInd ind' u' args', s') ->
+ ind'.(inductive_mind) = ks ->
  match classify_ifield kt selt (abstract_instance mt.(ind_universes)) mt.(ind_npars) q tt with
- | ik_fixed => a' ≡ a
+ | ik_rec j it => #|Δ| ≡ 0 ∧ (ind'.(inductive_ind) ≡ j ∧ map (interp gs ws Es) args' ≡ Bs ++ map (interp g wt Et) it)
+ | _ => FalseS
+ end.
+Definition sfield_corr q (Es Et : nat -> ZFSet) (ts tt : term) : SProp :=
+ sfield_sem q Es Et ts tt ∧ sfield_rec q Es Et ts tt.
+(** A fixed field carries the same value on both sides, and this value is
+    typed by the target field (needed to type captured values). *)
+Definition sfield_link q (Et : nat -> ZFSet) (tt : term) (a a' : ZFSet) : SProp :=
+ match classify_ifield kt selt (abstract_instance mt.(ind_universes)) mt.(ind_npars) q tt with
+ | ik_fixed => a' ≡ a ∧ a ∈ interp g wt Et tt
  | _ => TrueS
  end.
 Fixpoint sfields_corr q (Ts Tt : context) (ixs ixt : list term) (Es Et : nat -> ZFSet) : SProp :=
  match Ts, Tt with
  | [], [] => map (interp gs ws Es) ixs ≡ map (interp g wt Et) ixt
  | s :: Ts, t :: Tt => sfield_corr q Es Et s.(decl_type) t.(decl_type) ∧
-    forall a a', sfield_link q t.(decl_type) a a' -> sfields_corr (S q) Ts Tt ixs ixt (scons a' Es) (scons a Et)
+    forall a a', sfield_link q Et t.(decl_type) a a' -> sfields_corr (S q) Ts Tt ixs ixt (scons a' Es) (scons a Et)
  | _, _ => FalseS
  end.
 Fixpoint sctors_corr (Cs Ct : list constructor_body) : SProp :=
@@ -451,16 +468,17 @@ Proof.
  - destruct values as [|a values]; destruct values' as [|a' values']; cbn in fields; try (destruct fields; fail).
    inversion ns as [|? ? bd ns']; subst. inversion nt as [|? ? be nt']; subst.
    cbn. rewrite bd be. cbn.
-   destruct corr as [fc rest]. destruct fields as [ff fr].
-   assert (lk : sfield_link q e.(decl_type) a a').
-   { unfold sfield_link, tau_field in *. destruct (classify_ifield kt selt _ _ q _); try constructor. exact (sndS ff). }
+   destruct corr as [[fc _] rest]. destruct fields as [ff fr].
+   assert (lk : sfield_link q Et e.(decl_type) a a').
+   { unfold sfield_link, tau_field in *. fold wt in ff |- *.
+     destruct (classify_ifield kt selt _ _ q _); try constructor; [exact (sndS ff)|exact (fstS ff)]. }
    destruct (IH Tt ixs ixt (S q) _ _ values values' ns' nt' (rest a a' lk) fr) as [[len' fr'] hi'].
    split; [split; [exact (fequal S len')|split; [|exact fr']]|exact hi'].
-   unfold sfield_corr, tau_field in *. fold ws wt in ff |- *.
+   unfold sfield_sem, tau_field in *. fold ws wt in ff |- *.
    destruct (classify_ifield kt selt _ _ q _) as [j it'|na' s1' s2' X' j it'|] eqn:etl; try solve [destruct fc].
    + have sj := proj2 (classify_irec_spec _ _ _ _ _ _ _ _ etl).
      apply (transpS (fun X => a' ∈ X) (sym fc)).
-     exact (tau_img_intro Σ g modeled kt mt selt sht declared_t φ v valid ut instt caps nopi Bs Bs_length Bs_fit
+     exact (tau_img_intro Σ g modeled wellformed kt mt selt sht declared_t φ v valid ut instt caps nopi Bs Bs_length Bs_fit
               j _ a a' sj ff).
    + destruct ff as [ha ea]. apply (transpS (fun x => x ∈ _) (sym ea)). exact (transpS (fun X => a ∈ X) (sym fc) ha).
 Qed.
@@ -478,16 +496,16 @@ Proof.
  - destruct corr.
  - destruct values' as [|a' values']; [discriminate (eqS_nat _ _ len)|].
    inversion ns as [|? ? bd ns']; subst. inversion nt as [|? ? be nt']; subst.
-   destruct corr as [fc rest]. cbn in sat. rewrite bd in sat. cbn in sat. destruct sat as [ff fr].
+   destruct corr as [[fc _] rest]. cbn in sat. rewrite bd in sat. cbn in sat. destruct sat as [ff fr].
    assert (ex : exS ZFSet (fun a => tau_field g kt mt selt ut v trel q Et e.(decl_type) a a' ∧
-                                   sfield_link q e.(decl_type) a a')).
-   { unfold sfield_corr, sfield_link, tau_field in *. fold ws wt in ff |- *.
+                                   sfield_link q Et e.(decl_type) a a')).
+   { unfold sfield_sem, sfield_link, tau_field in *. fold ws wt in ff |- *.
      destruct (classify_ifield kt selt _ _ q _) as [j it'|na' s1' s2' X' j it'|] eqn:etl; try solve [destruct fc].
      + have sj := proj2 (classify_irec_spec _ _ _ _ _ _ _ _ etl).
-       destruct (tau_img_elim Σ g modeled kt mt selt sht declared_t φ v valid ut instt caps nopi Bs Bs_length
+       destruct (tau_img_elim Σ g modeled wellformed kt mt selt sht declared_t φ v valid ut instt caps nopi Bs Bs_length
                    j _ a' sj (transpS (fun X => a' ∈ X) fc ff)) as [a ha].
        exists a. split; [exact ha|constructor].
-     + exists a'. split; [split; [exact (transpS (fun X => a' ∈ X) fc ff)|reflexivity]|reflexivity]. }
+     + exists a'. split; [split; [exact (transpS (fun X => a' ∈ X) fc ff)|reflexivity]|split; [reflexivity|exact (transpS (fun X => a' ∈ X) fc ff)]]. }
    destruct ex as [a [fa lk]].
    assert (len' : #|values'| ≡ #|Ts|) by exact (fequal Nat.pred len).
    destruct (IH Tt ixs ixt (S q) _ _ values' ns' nt' (rest a a' lk) len' fr) as [values [fr' hi']].
@@ -498,7 +516,7 @@ Theorem tau_source_realization Is : sctors_corr b.(ind_ctors) bt.(ind_ctors) ->
  timg i Is ≡ ind_sem gs md b us v (As ++ Is).
 Proof.
  intros corr. apply ZFext; intros y member.
- - destruct (tau_img_elim Σ g modeled kt mt selt sht declared_t φ v valid ut instt caps nopi Bs Bs_length
+ - destruct (tau_img_elim Σ g modeled wellformed kt mt selt sht declared_t φ v valid ut instt caps nopi Bs Bs_length
                i _ y si member) as [x r].
    have step := nested_lfp_unfold _ (tau_operator_mono g kt mt selt caps ut v Bs) _ r.
    unfold tau_operator in step; cbn in step. rewrite si hbt in step.
@@ -525,7 +543,7 @@ Proof.
    have nt := proj2 (ibs_bodies _ _ sht i bt hbt) k ct tk si.
    rewrite ass -(List.length_rev c.(cstr_args)) in len.
    destruct (sfields_bwd _ _ _ _ 0 _ _ bs ns nt c' len sat) as [values [fields hi2]].
-   apply (tau_img_intro Σ g modeled kt mt selt sht declared_t φ v valid ut instt caps nopi Bs Bs_length Bs_fit
+   apply (tau_img_intro Σ g modeled wellformed kt mt selt sht declared_t φ v valid ut instt caps nopi Bs Bs_length Bs_fit
             i _ ⟨tag k;enc values⟩ y si).
    apply (nested_lfp_closed _ (tau_operator_mono g kt mt selt caps ut v Bs)).
    unfold tau_operator; cbn. rewrite si hbt. exists k. rewrite tk. exists values, bs.

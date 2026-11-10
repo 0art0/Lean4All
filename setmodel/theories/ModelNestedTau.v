@@ -40,6 +40,7 @@ From Stdlib Require Import ssreflect ssrbool Lia.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICUnivSubstitutionConv.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 From MetaRocq.SetModel Require Import SetTheory SetLogic NestedFixedPoint ModelSets ModelPCUICLemmas ModelInterp.
 From MetaRocq.SetModel Require Import ModelSound ModelGlobal ModelInductive.
 From MetaRocq.SetModel Require Import ModelNestedBlockRealization ModelNestedIndexedRealization ModelNestedNewInd.
@@ -70,7 +71,7 @@ Module Tau.
 (** (body, (index values, (compiled value, translated value))) *)
 Definition tau_point : Set := (nat * (list ZFSet * (ZFSet * ZFSet)))%type.
 
-Definition tau_field {cf : checker_flags} (g : genv) kn md sel u v
+Definition tau_field (g : genv) kn md sel u v
  (P : nested_pred tau_point) (q : nat) (E : nat -> ZFSet) (t : term) (a a' : ZFSet) : SProp :=
  match classify_ifield kn sel (abstract_instance md.(ind_universes)) md.(ind_npars) q t with
  | ik_rec b idx => P (b, (map (interp g (subst_instance_valuation u v) E) idx, (a, a')))
@@ -87,7 +88,7 @@ Definition tau_field {cf : checker_flags} (g : genv) kn md sel u v
           (𝕍 (lvl (subst_instance_valuation u v) (Sort.sort_of_product s1 s2))) a' d)))
  | ik_fixed => a ∈ interp g (subst_instance_valuation u v) E t ∧ a' ≡ a
  end.
-Fixpoint tau_fields {cf : checker_flags} (g : genv) kn md sel u v (P : nested_pred tau_point) q (E : nat -> ZFSet)
+Fixpoint tau_fields (g : genv) kn md sel u v (P : nested_pred tau_point) q (E : nat -> ZFSet)
  (T : context) (values values' : list ZFSet) : SProp :=
  match T, values, values' with
  | [], [], [] => TrueS
@@ -96,7 +97,7 @@ Fixpoint tau_fields {cf : checker_flags} (g : genv) kn md sel u v (P : nested_pr
    tau_fields g kn md sel u v P (S q) (scons a E) T values values'
  | _, _, _ => FalseS
  end.
-Definition tau_operator {cf : checker_flags} (g : genv) kn md sel (caps : nat -> nat) u v As
+Definition tau_operator (g : genv) kn md sel (caps : nat -> nat) u v As
  (P : nested_pred tau_point) (p : tau_point) : SProp :=
  if sel p.1 then
    match nth_error md.(ind_bodies) p.1 with
@@ -111,15 +112,24 @@ Definition tau_operator {cf : checker_flags} (g : genv) kn md sel (caps : nat ->
      end)
    end
  else FalseS.
-Definition tau_rel {cf : checker_flags} (g : genv) kn md sel caps u v As : nested_pred tau_point :=
+Definition tau_rel (g : genv) kn md sel caps u v As : nested_pred tau_point :=
  nested_lfp (tau_operator g kn md sel caps u v As).
 
 (** The image family: the translated values of a body at given index
-    values. *)
-Definition tau_img {cf : checker_flags} (g : genv) kn md sel caps u v As (b : nat) (Is : list ZFSet) : ZFSet :=
- ZFreplacement (iblock_original g kn b u v As Is) (fun x y => tau_rel g kn md sel caps u v As (b, (Is, (x, y)))).
+    values.  It is cut out of the universe of the body's sort by separation
+    (τ preserves the rank, [tau_rank]) rather than built by replacement:
+    separation is extensional in its predicate without any hypothesis, which
+    the instance invariance of the interpretation ([genv_ok]) needs at
+    arbitrary instances and valuations. *)
+Definition tau_img (g : genv) kn md sel caps u v As (b : nat) (Is : list ZFSet) : ZFSet :=
+ match nth_error md.(ind_bodies) b with
+ | Some body =>
+   { y ϵ 𝕍 (lvl (subst_instance_valuation u v) body.(ind_sort)) ∣
+     ∃ x ∈ g.(g_ind) (mkInd kn b) u v (As ++ Is), tau_rel g kn md sel caps u v As (b, (Is, (x, y))) }
+ | None => ∅
+ end.
 
-Lemma tau_fields_mono {cf : checker_flags} g kn md sel u v (P Q : nested_pred tau_point) : nested_le P Q ->
+Lemma tau_fields_mono g kn md sel u v (P Q : nested_pred tau_point) : nested_le P Q ->
  forall T q E values values', tau_fields g kn md sel u v P q E T values values' ->
  tau_fields g kn md sel u v Q q E T values values'.
 Proof.
@@ -130,7 +140,7 @@ Proof.
  - destruct h as [harr hall]. split; [exact harr|]. intros e he. exact (grow _ (hall e he)).
  - exact h.
 Qed.
-Lemma tau_operator_mono {cf : checker_flags} g kn md sel caps u v As : nested_mono (tau_operator g kn md sel caps u v As).
+Lemma tau_operator_mono g kn md sel caps u v As : nested_mono (tau_operator g kn md sel caps u v As).
 Proof.
  intros P Q grow [b [I [x y]]] step. unfold tau_operator in *; cbn in *.
  destruct (sel b); [|exact step]. destruct (nth_error md.(ind_bodies) b) as [body|]; [|exact step].
@@ -138,7 +148,7 @@ Proof.
  destruct step as [values [values' [fit rest]]]. exists values, values'. split; [|exact rest].
  exact (tau_fields_mono g kn md sel u v P Q grow _ _ _ _ _ fit).
 Qed.
-Lemma tau_fields_length {cf : checker_flags} g kn md sel u v P T : forall q E values values',
+Lemma tau_fields_length g kn md sel u v P T : forall q E values values',
  tau_fields g kn md sel u v P q E T values values' -> #|values| ≡ #|T| ∧ #|values'| ≡ #|T|.
 Proof.
  induction T as [|d T IH]; intros q E [|a values] [|a' values']; cbn; intro h; try (destruct h; fail).
@@ -331,6 +341,56 @@ Proof.
  split; [exact hvs|split; [exact idx|split; [exact ex|reflexivity]]].
 Qed.
 
+(** *** τ preserves the rank (first version: no function field) *)
+
+Lemma tau_pair_univ_inv n a b : ⟨a;b⟩ ∈ 𝕍 n -> a ∈ 𝕍 n ∧ b ∈ 𝕍 n.
+Proof.
+ intro h.
+ assert (hp : {a ; b} ∈ 𝕍 n).
+ { refine (ZFuniv_trans n _ _ _ h). apply ZFinpairing. right. reflexivity. }
+ split; refine (ZFuniv_trans n _ _ _ hp); apply ZFinpairing; [left|right]; reflexivity.
+Qed.
+Lemma tau_enc_univ_inv n l : enc l ∈ 𝕍 n -> all_in (fun a => a ∈ 𝕍 n) l.
+Proof.
+ induction l as [|a l IH]; cbn; intro h; [exact ttS|].
+ destruct (tau_pair_univ_inv _ _ _ h) as [ha hl]. split; [exact ha|exact (IH hl)].
+Qed.
+Lemma tau_all_in_skipn (P : ZFSet -> SProp) c l : all_in P l -> all_in P (skipn c l).
+Proof.
+ induction c as [|c IH] in l |- *; [intro h; exact h|].
+ destruct l as [|a l]; cbn; [intro h; exact h|]. intros [_ h]. exact (IH _ h).
+Qed.
+Lemma tau_fields_rank n T : forall q E values values',
+ tau_nopi_fieldsb kn sel (abstract_instance md.(ind_universes)) md.(ind_npars) q T = true ->
+ tau_fields g kn md sel u v (fun p : tau_point => p.2.2.1 ∈ 𝕍 n -> p.2.2.2 ∈ 𝕍 n) q E T values values' ->
+ all_in (fun a => a ∈ 𝕍 n) values -> all_in (fun a => a ∈ 𝕍 n) values'.
+Proof.
+ induction T as [|d T IH]; intros q E [|a values] [|a' values'] nopi h; cbn in h |- *; try (destruct h; fail).
+ - intros _. exact ttS.
+ - cbn in nopi. apply andb_prop in nopi as [np nrest]. destruct h as [f rest]. intros [ha hvs].
+   split; [|exact (IH _ _ _ _ nrest rest hvs)].
+   unfold tau_field in f.
+   destruct (classify_ifield kn sel (abstract_instance md.(ind_universes)) md.(ind_npars) q d.(decl_type)).
+   + exact (f ha).
+   + discriminate np.
+   + destruct f as [_ e]. exact (transpS (fun z => z ∈ 𝕍 n) (sym e) ha).
+Qed.
+Theorem tau_rank n : tau_nopib kn md sel = true -> forall p, rel p -> p.2.2.1 ∈ 𝕍 n -> p.2.2.2 ∈ 𝕍 n.
+Proof.
+ intros nopi. refine (nested_lfp_least _ (fun p : tau_point => p.2.2.1 ∈ 𝕍 n -> p.2.2.2 ∈ 𝕍 n) _).
+ intros [b [I [x y]]] step. unfold tau_operator in step. cbn in step |- *.
+ destruct (sel b); [|destruct step]. destruct (nth_error md.(ind_bodies) b) as [body|] eqn:eb; [|destruct step].
+ destruct step as [k step]. destruct (nth_error body.(ind_ctors) k) as [cd|] eqn:ck; [|destruct step].
+ destruct step as [values [values' [fit [_ [ex ey]]]]]. intro hx.
+ have h1 := proj1 (forallb_forall _ _) nopi body (nth_error_In _ _ eb). cbn beta in h1.
+ have np := proj1 (forallb_forall _ _) h1 cd (nth_error_In _ _ ck). cbn beta in np.
+ apply (transpS (fun z => z ∈ 𝕍 n) (sym ey)).
+ have hx' := transpS (fun z => z ∈ 𝕍 n) ex hx.
+ destruct (tau_pair_univ_inv _ _ _ hx') as [_ henc].
+ apply setMkPair_sorting; [apply tag_in_univ|]. apply enc_in_univ. apply tau_all_in_skipn.
+ exact (tau_fields_rank n _ _ _ _ _ np fit (tau_enc_univ_inv _ _ henc)).
+Qed.
+
 (** *** Without captures τ is the identity *)
 
 Lemma tau_fields_refl T : forall q E values,
@@ -371,17 +431,31 @@ Context {cf : checker_flags} (Σ : global_env) (g : genv) (modeled : realized_en
  (declared : declared_minductive Σ kn md)
  φ u (instance : consistent_instance_ext (Σ,φ) md.(ind_universes) u)
  v (valid : satisfies v (global_ext_constraints (Σ,φ)))
- (caps : nat -> nat) (nopi : tau_nopib kn md sel = true).
+ (caps : nat -> nat) (nopi : tau_nopib kn md sel = true) (wellformed : wf Σ).
 
 Theorem tau_img_spec As Is b y : #|As| = md.(ind_npars) -> sel b = true ->
  y ∈ tau_img g kn md sel caps u v As b Is ↔
  ∃ x ∈ iblock_original g kn b u v As Is, tau_rel g kn md sel caps u v As (b, (Is, (x, y))).
 Proof.
- intros length selected. unfold tau_img. apply ZFinreplacement. intros x hx.
- have least := iblock_least Σ g modeled kn md sel shape declared φ u instance v valid As Is b x length selected hx.
- destruct (tau_total g kn md sel caps u v As nopi _ least) as [y0 hy0]. cbn in hy0.
- exists y0. split; [exact hy0|]. intros y' hy'.
- exact (tau_functional g kn md sel caps u v As _ hy0 y' hy').
+ intros length selected. unfold tau_img. split.
+ - destruct (nth_error md.(ind_bodies) b) as [body|]; intro hy.
+   + apply ZFincomp in hy. exact (sndS hy).
+   + destruct (ZFinempty _ hy).
+ - intros [x [hx r]].
+   have step := nested_lfp_unfold _ (tau_operator_mono g kn md sel caps u v As) _ r.
+   unfold tau_operator in step. cbn in step.
+   destruct (sel b); [|destruct step].
+   destruct (nth_error md.(ind_bodies) b) as [body|] eqn:eb; [|destruct step].
+   destruct step as [k step]. destruct (nth_error body.(ind_ctors) k) as [cd|] eqn:ck; [|destruct step].
+   assert (di : declared_inductive Σ (mkInd kn b) md body) by (split; [exact declared|exact eb]).
+   assert (inf : ind_informative body) by (left; intro e; rewrite e in ck; destruct k; discriminate ck).
+   destruct (rm_sub _ _ modeled φ (mkInd kn b) md body u v (As ++ Is) x di inf valid hx) as [[fit _]].
+   have small := GR.realized_completed_family_small Σ g modeled φ (mkInd kn b) md body u v (As ++ Is) di inf
+     (proj1 (ibs_bodies _ _ shape b body eb)) instance valid
+     (instance_valuation_satisfies Σ Σ φ md.(ind_universes) u v wellformed eq_refl
+        (rm_udecl _ _ modeled kn md declared) instance valid) fit.
+   apply ZFincomp. split; [|exists x; split; [exact hx|exact r]].
+   exact (tau_rank g kn md sel caps u v As _ nopi _ r (ZFuniv_trans _ _ _ hx small)).
 Qed.
 
 (** Without captures the image family is the family itself. *)
@@ -390,7 +464,7 @@ Theorem tau_img_identity As Is b : #|As| = md.(ind_npars) -> sel b = true -> (fo
 Proof.
  intros length selected nocaps. apply ZFext; intros y hy.
  - destruct (fstS (tau_img_spec As Is b y length selected) hy) as [x [hx r]].
-   have e := tau_identity g kn md sel caps u v As nocaps _ r. cbn in e.
+   have e := tau_identity (cf:=cf) g kn md sel caps u v As nocaps _ r. cbn in e.
    exact (transpS (fun z => z ∈ iblock_original g kn b u v As Is) e hx).
  - apply (sndS (tau_img_spec As Is b y length selected)). exists y. split; [exact hy|].
    have least := iblock_least Σ g modeled kn md sel shape declared φ u instance v valid As Is b y length selected hy.

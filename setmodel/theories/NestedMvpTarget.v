@@ -2099,12 +2099,21 @@ Definition mvp_beta_spec (k : mvp_key) (q : nat) (t : term) : term :=
 
 (** G6b: [m] is the number of captures of the key; the copy fields live
     after the capture telescope, so a reduct at field [q] is read at depth
-    [m + q].  Capture-free keys have [m = 0]. *)
-Definition mvp_beta_fieldb (m : nat) (k : mvp_key) (q : nat) (dc : context_decl) : bool :=
+    [m + q].  Capture-free keys have [m = 0].  [cd] lists the capture types,
+    innermost first: the argument of a β-redex may be a capture variable
+    ([P n] at the key [(fun k => T, n)]), whose value lies in its (closed)
+    capture type.  The [q] earlier container fields get a dummy domain
+    ([tRel 0] is never [mvp_wf 0]), so a redex argument bound by an earlier
+    container field is still refused; with [cd = []] this is the check
+    without captures. *)
+Definition mvp_beta_doms (cd : list term) (q : nat) : list term :=
+  match cd with [] => [] | _ => repeat (tRel 0) q ++ cd end.
+Definition mvp_cap_doms (caps : list nested_binder) : list term := List.rev (map nb_type caps).
+Definition mvp_beta_fieldb (m : nat) (cd : list term) (k : mvp_key) (q : nat) (dc : context_decl) : bool :=
   let X := mvp_beta_spec k q dc.(decl_type) in
   match mvp_beta target X with
   | None => true
-  | Some t' => mvp_beta_okb (mvp_wf 0) (fun _ _ => false) [] X && mvp_beta_redb (m + q) t' (subst_instance k.1.2 dc.(decl_sort))
+  | Some t' => mvp_beta_okb (mvp_wf 0) (fun _ _ => false) (mvp_beta_doms cd q) X && mvp_beta_redb (m + q) t' (subst_instance k.1.2 dc.(decl_sort))
   end.
 
 Definition mvp_is_betab (k : mvp_key) (q : nat) (dc : context_decl) : bool :=
@@ -2117,13 +2126,13 @@ Fixpoint mvp_no_betab (k : mvp_key) (q : nat) (T : context) : bool :=
   | dc :: T => negb (mvp_is_betab k q dc) && mvp_no_betab k (S q) T
   end.
 
-Fixpoint mvp_beta_fieldsb (m : nat) (k : mvp_key) (cmd : mutual_inductive_body) (seen : bool) (q : nat) (T : context) : bool :=
+Fixpoint mvp_beta_fieldsb (m : nat) (cd : list term) (k : mvp_key) (cmd : mutual_inductive_body) (seen : bool) (q : nat) (T : context) : bool :=
   match T with
   | [] => true
   | dc :: T =>
-    mvp_beta_fieldb m k q dc &&
+    mvp_beta_fieldb m cd k q dc &&
     (negb (no_ind_occ k.1.1 dc.(decl_type)) || mvp_is_betab k q dc || negb seen || mvp_copy_late_fieldb Σ cmd q dc) &&
-    mvp_beta_fieldsb m k cmd (seen || mvp_is_betab k q dc) (S q) T
+    mvp_beta_fieldsb m cd k cmd (seen || mvp_is_betab k q dc) (S q) T
   end.
 
 (** The leading fields up to the first non-fixed or β-field. *)
@@ -2136,15 +2145,15 @@ Fixpoint mvp_blead (k : mvp_key) (q : nat) (A : context) : nat :=
 Definition mvp_cmd_index_freeb (cmd : mutual_inductive_body) : bool :=
   forallb (fun cb => is_nil cb.(ind_indices) && forallb (fun c => is_nil c.(cstr_indices)) cb.(ind_ctors)) cmd.(ind_bodies).
 
-Definition mvp_beta_key_okb (m : nat) (k : mvp_key) (cmd : mutual_inductive_body) : bool :=
-  mvp_ctors_allb cmd (mvp_beta_fieldsb m k cmd false 0) &&
+Definition mvp_beta_key_okb (m : nat) (cd : list term) (k : mvp_key) (cmd : mutual_inductive_body) : bool :=
+  mvp_ctors_allb cmd (mvp_beta_fieldsb m cd k cmd false 0) &&
   (mvp_cmd_index_freeb cmd || mvp_ctors_allb cmd (mvp_no_betab k 0)).
 
 (** *** Spec *)
 
-Lemma mvp_beta_fieldsb_spec m k cmd T : forall seen q, mvp_beta_fieldsb m k cmd seen q T ->
+Lemma mvp_beta_fieldsb_spec m cd k cmd T : forall seen q, mvp_beta_fieldsb m cd k cmd seen q T ->
   forall Ξ1 dc Ξ2, T = Ξ1 ++ dc :: Ξ2 ->
-  mvp_beta_fieldb m k (q + #|Ξ1|) dc /\
+  mvp_beta_fieldb m cd k (q + #|Ξ1|) dc /\
   (no_ind_occ k.1.1 dc.(decl_type) -> mvp_is_betab k (q + #|Ξ1|) dc = false ->
    seen || negb (mvp_no_betab k q Ξ1) -> mvp_copy_late_fieldb Σ cmd (q + #|Ξ1|) dc).
 Proof.
@@ -2204,9 +2213,9 @@ Proof.
     destruct nth_error eqn:e; [|discriminate]. apply/Nat.ltb_lt. eapply nth_error_Some_length; exact e.
 Qed.
 
-Lemma mvp_beta_fieldb_some m k q dc t' : mvp_beta_fieldb m k q dc ->
+Lemma mvp_beta_fieldb_some m cd k q dc t' : mvp_beta_fieldb m cd k q dc ->
   mvp_beta target (mvp_beta_spec k q dc.(decl_type)) = Some t' ->
-  mvp_beta_okb (mvp_wf 0) (fun _ _ => false) [] (mvp_beta_spec k q dc.(decl_type)) = true /\
+  mvp_beta_okb (mvp_wf 0) (fun _ _ => false) (mvp_beta_doms cd q) (mvp_beta_spec k q dc.(decl_type)) = true /\
   mvp_beta_redb (m + q) t' (subst_instance k.1.2 dc.(decl_sort)).
 Proof. rewrite /mvp_beta_fieldb => h e. rewrite e in h. now move/andP: h. Qed.
 
@@ -2223,7 +2232,7 @@ Definition mvp_container_okb (Σ : global_declarations) (k : mvp_key) (cmd : mut
   mvp_ctors_allb cmd (mvp_rec_fields_okb k.1.1 cmd 0) &&
   mvp_ctors_allb cmd (mvp_rec_sorts_okb k.1.1 cmd 0) &&
   mvp_copy_lead_okb Σ k.1.1 cmd && mvp_copy_indices_okb Σ cmd &&
-  mvp_beta_key_okb Σ target md 0 k cmd.
+  mvp_beta_key_okb Σ target md 0 [] k cmd.
 
 (** G5: the compiled copies satisfy the target restriction of the originals
     (assumption fields, [rec_args_ok], informative sort). This is a
@@ -2247,7 +2256,7 @@ Lemma mvp_copy_okb_spec Σ kn target md : mvp_copy_okb Σ kn target md = true <-
     mvp_ctors_allb cmd (mvp_rec_fields_okb k.1.1 cmd 0) = true /\
     mvp_ctors_allb cmd (mvp_rec_sorts_okb k.1.1 cmd 0) = true /\
     mvp_copy_lead_okb Σ k.1.1 cmd = true /\ mvp_copy_indices_okb Σ cmd = true /\
-    mvp_beta_key_okb Σ target md 0 k cmd = true) /\
+    mvp_beta_key_okb Σ target md 0 [] k cmd = true) /\
   mvp_copies_recb Σ kn target md = true.
 Proof.
   rw /mvp_copy_okb /mvp_container_okb. split.
@@ -2324,7 +2333,7 @@ Definition mvp_container_capb (Σ : global_declarations) kn (k : mvp_key) (cmd :
   mvp_ctors_allb cmd (mvp_rec_fields_okb k.1.1 cmd 0) &&
   mvp_ctors_allb cmd (mvp_rec_sorts_okb k.1.1 cmd 0) &&
   mvp_copy_lead_okb Σ k.1.1 cmd && mvp_copy_indices_okb Σ cmd &&
-  mvp_beta_key_okb Σ target md #|mvp_key_caps Σ kn target md k| k cmd &&
+  mvp_beta_key_okb Σ target md #|mvp_key_caps Σ kn target md k| (mvp_cap_doms (mvp_key_caps Σ kn target md k)) k cmd &&
   mvp_cap_sorts_okb (mvp_key_caps Σ kn target md k) k.1.2 cmd.
 
 Fixpoint mvp_fields_caps_closedb Σ kn target (Tc : context) (g q : nat) (T : context) : bool :=
@@ -2388,7 +2397,7 @@ Lemma mvp_copy_capb_spec Σ kn target md : mvp_copy_capb Σ kn target md = true 
     mvp_ctors_allb cmd (mvp_rec_fields_okb k.1.1 cmd 0) = true /\
     mvp_ctors_allb cmd (mvp_rec_sorts_okb k.1.1 cmd 0) = true /\
     mvp_copy_lead_okb Σ k.1.1 cmd = true /\ mvp_copy_indices_okb Σ cmd = true /\
-    mvp_beta_key_okb Σ target md #|mvp_key_caps Σ kn target md k| k cmd = true) /\
+    mvp_beta_key_okb Σ target md #|mvp_key_caps Σ kn target md k| (mvp_cap_doms (mvp_key_caps Σ kn target md k)) k cmd = true) /\
   mvp_copies_recb Σ kn target md = true /\ mvp_caps_closedb Σ kn target md = true.
 Proof.
   rewrite /mvp_copy_capb /mvp_container_capb.
@@ -2452,7 +2461,7 @@ Lemma mvp_copy_okb_of_direct Σ kn target md (cmd_ok : forall k cmd, In k (mvp_k
     closedu_instance 0 k.1.2 && mvp_args_okb Σ target md k cmd &&
     mvp_ctors_allb cmd (mvp_rec_fields_direct_okb k.1.1 cmd 0) &&
     mvp_ctors_allb cmd (mvp_rec_sorts_okb k.1.1 cmd 0) &&
-    mvp_copy_lead_okb Σ k.1.1 cmd && mvp_copy_indices_okb Σ cmd && mvp_beta_key_okb Σ target md 0 k cmd)
+    mvp_copy_lead_okb Σ k.1.1 cmd && mvp_copy_indices_okb Σ cmd && mvp_beta_key_okb Σ target md 0 [] k cmd)
   (hr : mvp_copies_recb Σ kn target md) :
   mvp_copy_okb Σ kn target md.
 Proof.

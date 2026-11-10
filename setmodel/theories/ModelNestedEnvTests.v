@@ -217,6 +217,30 @@ Definition pairtree_view :=
           (ncv_result []))] |}.
 Definition pairtree_block := nested_declaration_block nm_source Monomorphic_ctx [] [pairtree_view] [].
 
+(** G6b: a key argument that is an earlier field ([n] is captured).
+    [ctxbox (P : nat -> Type0) (n : nat) := mk : P n -> ctxbox P n] and
+    [node (n : nat) (h : ctxbox (fun k => Tree) n)]. *)
+Definition ctxbox_name : kername := (MPfile [], "ctxbox").
+Definition ctxbox_n := {| nb_name := nm_name; nb_sort := Sort.type0; nb_type := nmc_nat |}.
+Definition ctxbox_view :=
+ {| nbv_name := "ctxbox"; nbv_captures := []; nbv_indices := []; nbv_sort := Sort.type0;
+    nbv_elimination := IntoAny; nbv_relevance := Relevant;
+    nbv_constructors := [("mk", ncv_argument nm_name Sort.type0 Sort.type0
+        (nfv_constant (tApp nm_name Sort.type0 Sort.type1 nmc_nat (tSort Sort.type0) (tRel 1) (tRel 0)))
+        (ncv_result [tRel 2; tRel 1]))] |}.
+Definition ctxbox_block := nested_declaration_block ctxbox_name Monomorphic_ctx [pbox_param; ctxbox_n] [ctxbox_view] [].
+Definition ctxbox_env := (ctxbox_name, InductiveDecl ctxbox_block) :: nmc_mix_env.
+Definition ctxtree_view :=
+ {| nbv_name := "Tree"; nbv_captures := []; nbv_indices := []; nbv_sort := Sort.type0;
+    nbv_elimination := IntoAny; nbv_relevance := Relevant;
+    nbv_constructors := [("leaf", ncv_result []);
+      ("node", ncv_argument nm_name Sort.type0 Sort.type0 (nfv_constant nmc_nat)
+       (ncv_argument nm_name Sort.type0 Sort.type0
+        (nfv_constant (tInd (mkInd ctxbox_name 0) []
+          [tLambda nm_name Sort.type0 Sort.type1 nmc_nat (tSort Sort.type0) nrs_tree; tRel 0]))
+        (ncv_result [])))] |}.
+Definition ctxtree_block := nested_declaration_block nm_source Monomorphic_ctx [] [ctxtree_view] [].
+
 Module ModelNestedEnvTests (Import Z : IZFU) (Import C : ChoiceOp Z).
   Module Import E := ModelNestedEnv.ModelNestedEnv Z C.
 
@@ -236,6 +260,8 @@ Module ModelNestedEnvTests (Import Z : IZFU) (Import C : ChoiceOp Z).
   Proof. vm_compute. reflexivity. Qed.
   (** The failing block is the new Tree block (its copy check rejects Rose). *)
   Example rose_tree_rejected : mvp_nested_okb nrs_env.1.(declarations) nm_source nrs_tree_block = false.
+  Proof. vm_compute. reflexivity. Qed.
+  Example rose_tree_rejected_cap : mvp_nested_cap_okb nrs_env.1.(declarations) nm_source nrs_tree_block = false.
   Proof. vm_compute. reflexivity. Qed.
   (** Block-free fields before the first genuine occurrence are plain fixed
       fields (G13 fix): [node : list nat -> nat -> Box Tree -> Tree] is accepted
@@ -302,12 +328,16 @@ Module ModelNestedEnvTests (Import Z : IZFU) (Import C : ChoiceOp Z).
   (** A key instance mentioning a bound universe variable is rejected. *)
   Example uopen_tree_rejected : mvp_nested_okb nmc_ulist_env nm_source nmc_uopen_block = false.
   Proof. vm_compute. reflexivity. Qed.
+  Example uopen_tree_rejected_cap : mvp_nested_cap_okb nmc_ulist_env nm_source nmc_uopen_block = false.
+  Proof. vm_compute. reflexivity. Qed.
   (** G2b restriction: a universe-polymorphic source is still rejected
       ([mvp_monomorphicb md] in [mvp_nested_transfer_okb]). *)
   Definition ptree_block :=
     nested_declaration_block nm_source (Polymorphic_ctx ([nAnon], UnivConstraintSet.empty)) []
       [nmc_ulisttree_view] [].
   Example ptree_rejected : mvp_nested_okb nmc_ulist_env nm_source ptree_block = false.
+  Proof. vm_compute. reflexivity. Qed.
+  Example ptree_rejected_cap : mvp_nested_cap_okb nmc_ulist_env nm_source ptree_block = false.
   Proof. vm_compute. reflexivity. Qed.
   (** G3: dependent fields. *)
   Example dep_container_env_ok : mvp_env_okb dep_env = true.
@@ -324,6 +354,8 @@ Module ModelNestedEnvTests (Import Z : IZFU) (Import C : ChoiceOp Z).
   Proof. vm_compute. reflexivity. Qed.
   Example dep_bad_rejected : mvp_nested_okb dep_env nm_source dep_bad_block = false.
   Proof. vm_compute. reflexivity. Qed.
+  Example dep_bad_rejected_cap : mvp_nested_cap_okb dep_env nm_source dep_bad_block = false.
+  Proof. vm_compute. reflexivity. Qed.
   (** G4: indexed source blocks. *)
   Example idx_nested_ok : mvp_nested_okb nmc_ln_env nm_source idx_block = true.
   Proof. vm_compute. reflexivity. Qed.
@@ -333,6 +365,8 @@ Module ModelNestedEnvTests (Import Z : IZFU) (Import C : ChoiceOp Z).
     mvp_indexed_okb nmc_ln_env nm_source (mvp_target_name nmc_ln_env nm_source) idx_bad_block = false.
   Proof. vm_compute. reflexivity. Qed.
   Example idx_bad_rejected : mvp_nested_okb nmc_ln_env nm_source idx_bad_block = false.
+  Proof. vm_compute. reflexivity. Qed.
+  Example idx_bad_rejected_cap : mvp_nested_cap_okb nmc_ln_env nm_source idx_bad_block = false.
   Proof. vm_compute. reflexivity. Qed.
   (** G5 stage 2: indexed containers. *)
   Example vec_container_env_ok : mvp_env_okb vec_env = true.
@@ -355,6 +389,8 @@ Module ModelNestedEnvTests (Import Z : IZFU) (Import C : ChoiceOp Z).
   Proof. vm_compute. reflexivity. Qed.
   Example nuvec_rejected : mvp_nested_okb nuvec_env nm_source vtree_block = false.
   Proof. vm_compute. reflexivity. Qed.
+  Example nuvec_rejected_cap : mvp_nested_cap_okb nuvec_env nm_source vtree_block = false.
+  Proof. vm_compute. reflexivity. Qed.
   (** Lambda key argument: recognised as an occurrence since G6 (A)
       ([lam_occ_arg]), so [mvp_fields_okb] passes; refused by the copy
       check ([mvp_args_okb]: not a direct, closed or (A) lambda argument,
@@ -364,6 +400,8 @@ Module ModelNestedEnvTests (Import Z : IZFU) (Import C : ChoiceOp Z).
   Example pbox_copy_rejected : mvp_copy_okb pbox_env nm_source (mvp_target_name pbox_env nm_source) ptree_lam_block = false.
   Proof. vm_compute. reflexivity. Qed.
   Example pbox_lam_rejected : mvp_nested_okb pbox_env nm_source ptree_lam_block = false.
+  Proof. vm_compute. reflexivity. Qed.
+  Example pbox_lam_rejected_cap : mvp_nested_cap_okb pbox_env nm_source ptree_lam_block = false.
   Proof. vm_compute. reflexivity. Qed.
   (** G6 (A): lambda key argument [fun _ => Tree] in [pfbox]; the field
       [forall n, P n] is copied as [nat -> Tree] (β-field). *)
@@ -380,10 +418,14 @@ Module ModelNestedEnvTests (Import Z : IZFU) (Import C : ChoiceOp Z).
   Proof. vm_compute. reflexivity. Qed.
   Example eqbox_rejected : mvp_nested_okb eqbox_env nm_source eqtree_block = false.
   Proof. vm_compute. reflexivity. Qed.
+  Example eqbox_rejected_cap : mvp_nested_cap_okb eqbox_env nm_source eqtree_block = false.
+  Proof. vm_compute. reflexivity. Qed.
   (** Original index argument mentioning an earlier occurrence: refused by [mvp_deps_okb]. *)
   Example vbad_deps_rejected : mvp_deps_okb vec_env nm_source (mvp_target_name vec_env nm_source) vbad_block = false.
   Proof. vm_compute. reflexivity. Qed.
   Example vbad_rejected : mvp_nested_okb vec_env nm_source vbad_block = false.
+  Proof. vm_compute. reflexivity. Qed.
+  Example vbad_rejected_cap : mvp_nested_cap_okb vec_env nm_source vbad_block = false.
   Proof. vm_compute. reflexivity. Qed.
   (** G6 (B1): closed key argument [nat] in [pair nat Tree]. *)
   Example pair_container_env_ok : mvp_env_okb pair_env = true.
@@ -393,5 +435,33 @@ Module ModelNestedEnvTests (Import Z : IZFU) (Import C : ChoiceOp Z).
   Example pair_nested_ok : mvp_nested_okb pair_env nm_source pairtree_block = true.
   Proof. vm_compute. reflexivity. Qed.
   Example pair_tree_env_ok : mvp_env_okb ((nm_source, InductiveDecl pairtree_block) :: pair_env) = true.
+  Proof. vm_compute. reflexivity. Qed.
+  (** G6b: the key argument [n] of [ctxbox (fun k => Tree) n] is an earlier
+      field, captured by the copy as a leading parameter (one key, one
+      capture).  The closed copy restriction [mvp_copy_okb] refuses the
+      block, so does the closed mode [mvp_nested_okb]; the capture mode
+      [mvp_nested_cap_okb] accepts it and [mvp_env_okb] with it (the block
+      is interpreted by [nested_tau_step], see [genv_checked]). *)
+  Example ctxbox_container_env_ok : mvp_env_okb ctxbox_env = true.
+  Proof. vm_compute. reflexivity. Qed.
+  Example ctxtree_key_caps : map (fun k => #|mvp_key_caps ctxbox_env nm_source (mvp_target_name ctxbox_env nm_source) ctxtree_block k|)
+    (mvp_keys ctxbox_env nm_source (mvp_target_name ctxbox_env nm_source) ctxtree_block) = [1].
+  Proof. vm_compute. reflexivity. Qed.
+  Example ctxtree_copy_capb : mvp_copy_capb ctxbox_env nm_source (mvp_target_name ctxbox_env nm_source) ctxtree_block = true.
+  Proof. vm_compute. reflexivity. Qed.
+  Example ctxtree_copy_closed_rejected : mvp_copy_okb ctxbox_env nm_source (mvp_target_name ctxbox_env nm_source) ctxtree_block = false.
+  Proof. vm_compute. reflexivity. Qed.
+  Example ctxtree_closed_rejected : mvp_nested_okb ctxbox_env nm_source ctxtree_block = false.
+  Proof. vm_compute. reflexivity. Qed.
+  Example ctxtree_tau_block_ok :
+    TauCorr.tau_block_okb (mvp_target_name ctxbox_env nm_source)
+      (mvp_compile ctxbox_env nm_source (mvp_target_name ctxbox_env nm_source) ctxtree_block) = true.
+  Proof. vm_compute. reflexivity. Qed.
+  Example ctxtree_nested_cap_ok : mvp_nested_cap_okb ctxbox_env nm_source ctxtree_block = true.
+  Proof. vm_compute. reflexivity. Qed.
+  Example ctxtree_env_ok : mvp_env_okb ((nm_source, InductiveDecl ctxtree_block) :: ctxbox_env) = true.
+  Proof. vm_compute. reflexivity. Qed.
+  Example ctxtree_caps_fn :
+    map (mvp_caps_fn ctxbox_env nm_source (mvp_target_name ctxbox_env nm_source) ctxtree_block) [0; 1; 2] = [0; 1; 0].
   Proof. vm_compute. reflexivity. Qed.
 End ModelNestedEnvTests.

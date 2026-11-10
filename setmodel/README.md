@@ -244,48 +244,66 @@ of the PCUIC typing block shows that no rejected field is blocked by lambda key
 arguments alone (open key arguments, δ-unfolding of `lift_typing`, closed key
 arguments and parameter-mentioning index types are also needed); see the G6
 entry of `NESTED_MODEL_HANDOFF.md`. G6b (open key arguments, i.e. keys that
-mention earlier fields such as `ctx_inst .. Γ args`) is in progress under the
-S1 "value translation" design (handoff, G6b entry): the compiler now abstracts
-a key over the bare earlier fields it mentions (`mvp_occ_captures`,
-`mvp_abstract`, `mvp_key_caps`), the copies get the captured fields as leading
-fixed fields (`nbv_captures`) and the originals pass them as index arguments;
-`mvp_caps_okb` (in `mvp_copies_validb`) checks that every occurrence of a key
-agrees on the capture telescope, and `mvp_occ_depsb` lets key arguments
-mention earlier fixed fields. The gate is still closed: `mvp_arg_okb` rejects
-the abstracted capture variables until the typing (layer c) and the τ model
-(layer d: source `mkInd kn i` denotes the image of the compiled family under a
-capture-stripping translation) are proved, so every verdict is unchanged.
-Layer (c) is proved for the constructors: `NestedMvpCtorTyping.v` types the
-copy constructors under the capture telescope and the original occurrences
-with captured variables, from the capture-aware checks `mvp_copy_capb`
-(`mvp_args_capb`, `mvp_caps_closedb`; implied by `mvp_copy_okb`, not yet part
-of the accepted fragment), and at the body level: `NestedMvpBodyCheck.v`
-proves that the compiled target of a block with captures is a well-typed,
-supported block with a model (`mvp_compiled_target_environment` on
-`mvp_copy_capb`). A captured field becomes a field of every constructor of the
-copy, so its sort must fit the copy's sort: the decidable check
-`mvp_cap_sorts_okb` asks each capture sort to be propositional, `Set`, or the
-(instantiated) sort of the container body. Still open: the τ model of a
-capturing block (the source read through the translation).
-The generic core of the translation is in `ModelNestedTau.v`: `tau_rel` (least
-relation on body, index values, compiled value, translated value),
-`tau_functional`, `tau_injective` (on each fibre, when the index values
-determine the capture fields), `tau_total` (first version: for blocks without
-function fields into the block, `tau_nopib`), `tau_identity` /
-`tau_img_identity` (without captures the translation is the identity) and the
-image family `tau_img` with `tau_img_spec`. `ModelNestedTauCopy.v` adds the two
-generic readings through the translation: `tau_copy_realization` (the image of
-a copy with leading capture fields, at the capture values, is the container
-family at the key-argument values, from a field-wise correspondence
-`tblocks_corr`) and `tau_source_realization` (the image of a compiled original
-is `ind_sem` of the source body in the source interpretation, from
-`sctors_corr`). They are not yet connected to the compiler nor to the
-environment model. Known gaps before the gate can open (handoff, RESUME HERE):
-`mvp_copy_capb` is still false on every capturing block (`mvp_copies_recb`
-demands capture-free copies, and the β-field check refuses a redex argument
-that is a capture, as in `ctxbox (P : nat -> Type) (n : nat) := mk : P n ->
-ctxbox P n`), so the layer (c) statements are vacuous for captures until both
-checks are widened.
+mention earlier fields such as `ctx_inst .. Γ args`) is done under the S1
+"value translation" design (handoff, G6b entry). The test target `ctxbox (P :
+nat -> Type) (n : nat) := mk : P n -> ctxbox P n` with `node (n : nat) (h :
+ctxbox (fun k => Tree) n)` is accepted end to end (`ctxtree_env_ok` in
+`ModelNestedEnvTests.v`).
+The compiler abstracts a key over the bare earlier fields it mentions
+(`mvp_occ_captures`, `mvp_abstract`, `mvp_key_caps`), the copies get the
+captured fields as leading fixed fields (`nbv_captures`) and the originals pass
+them as index arguments; `mvp_caps_okb` (in `mvp_copies_validb`) checks that
+every occurrence of a key agrees on the capture telescope, and `mvp_occ_depsb`
+lets key arguments mention earlier fixed fields.
+The gate has two modes for a nested block (`mvp_env_okb` in
+`ModelNestedEnv.v`: `plain_blockb || mvp_nested_okb || mvp_nested_cap_okb`):
+- closed mode `mvp_nested_okb`, unchanged (copy check `mvp_copy_okb`, which
+  rejects captured variables); the block is interpreted by `nested_step` as
+  before;
+- capture mode `mvp_nested_cap_okb`: the same checks with `mvp_copy_okb`
+  replaced by the capture-aware `mvp_copy_capb`, plus `tau_block_okb` on the
+  compiled target. The block is interpreted by `nested_tau_step`: the source
+  inductive `mkInd kn i` denotes the image of the compiled family under the
+  capture-stripping translation τ. `genv_checked` selects the interpretation
+  (by `mvp_copy_okb`), and `nested_env_model` / `checked_model` and the final
+  theorems of `NestedEnvConsistency.v` are stated for it, with unchanged
+  statements.
+Capture mode only adds blocks (`mvp_nested_okb_of_cap`); its restrictions are
+decidable and apply to capturing blocks only:
+- `mvp_copy_capb` (`NestedMvpTarget.v`): the key argument forms of
+  `mvp_args_capb` (now including a captured earlier fixed field), captured
+  field types are closed (`mvp_caps_closedb`), the capture sort is
+  propositional, `Set` or the sort of the container body
+  (`mvp_cap_sorts_okb`: a captured field becomes a field of every constructor
+  of the copy, so its sort must fit the copy's sort);
+- `tau_block_okb` (`ModelNestedTauCorr.v`): no function field into the block
+  in the compiled target (`tau_nopib`, the first version of the totality of
+  τ), and no field type or constructor index of the compiled target mentions
+  an earlier recursive field or the target name outside a canonical recursive
+  head (`tau_fields_okb`).
+The proof: `NestedMvpCtorTyping.v` and `NestedMvpBodyCheck.v` type the compiled
+target of a block with captures (`mvp_compiled_target_environment` on
+`mvp_copy_capb`). `ModelNestedTau.v` is the generic core of the translation:
+`tau_rel` (least relation on body, index values, compiled value, translated
+value), `tau_functional`, `tau_injective` (on each fibre, when the index
+values determine the capture fields), `tau_total` (under `tau_nopib`),
+`tau_identity` / `tau_img_identity` (without captures the translation is the
+identity) and the image family `tau_img` with `tau_img_spec`.
+`ModelNestedTauCopy.v` gives the two generic readings through the translation:
+`tau_copy_realization` (the image of a copy with leading capture fields, at
+the capture values, is the container family at the key-argument values, from
+a field-wise correspondence `tblocks_corr`) and `tau_source_realization` (the
+image of a compiled original is `ind_sem` of the source body in the source
+interpretation, from `sctors_corr`). `ModelNestedTauGenv.v` defines
+`nested_tau_step`, `ModelNestedTauCorr.v` the decidable copy certificate
+`tau_icopies_certb` and its soundness, `ModelNestedTauSource.v` the original
+side, `ModelNestedTauNewInd.v` the full `new_ind_model` of the source block
+(`tau_new_ind_model`, `tau_env_model_cons`), `ModelNestedTauCert.v` that the
+output of `mvp_compile` satisfies the certificate
+(`tau_compile_icopies_certb`; no translation validation at the gate), and
+`ModelNestedEnv.v` discharges every remaining hypothesis from the gate and the
+typing of the block (`nested_tau_cons_checked`; in particular the index types
+of the source do not mention the block, `mvp_indices_nooc_typed`).
 
 `ModelRealizedEnvironment.v` proves typing/conversion soundness and conditional
 consistency for an explicit semantic environment satisfying the full model

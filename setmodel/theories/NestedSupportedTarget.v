@@ -55,7 +55,7 @@ Definition nested_mvp_body_withb (cb : nested_constructor_view -> bool) (view : 
 Definition nested_mvp_bodyb target u originals params (view : nested_body_view) : bool :=
  nested_mvp_body_withb (nested_mvp_constructorb target u originals params) view.
 Definition nested_mvp_orig_bodyb target u originals params (view : nested_body_view) : bool :=
- is_nil view.(nbv_captures) && negb (Sort.is_propositional view.(nbv_sort)) &&
+ negb (Sort.is_propositional view.(nbv_sort)) &&
  forallb (fun c => nested_mvp_orig_constructorb target u originals params c.2) view.(nbv_constructors).
 Definition nested_mvp_targetb target universes params originals copies : bool :=
  forallb (nested_mvp_orig_bodyb target (Instance.of_level_instance (abstract_instance universes)) #|originals| params)
@@ -63,8 +63,9 @@ Definition nested_mvp_targetb target universes params originals copies : bool :=
  forallb (nested_mvp_bodyb target (Instance.of_level_instance (abstract_instance universes)) #|originals| params)
    copies.
 (** G5: the indexed MVP target. The copies are checked like the originals
-    (assumption fields, [rec_args_ok], no captures, informative sort); they
-    may carry indices and dependent fields. [nested_mvp_targetb] implies it
+    (assumption fields, [rec_args_ok], informative sort); they may carry
+    indices, dependent fields and (G6b) captures: the capture fields are
+    ordinary leading fields of the compiled constructors. [nested_mvp_targetb] implies it
     ([nested_mvp_targetb_itargetb]). *)
 Definition nested_mvp_itargetb target universes params originals copies : bool :=
  forallb (nested_mvp_orig_bodyb target (Instance.of_level_instance (abstract_instance universes)) #|originals| params)
@@ -151,15 +152,15 @@ Lemma nested_mvp_ibody_weak target universes params originals copies b view :
  nested_mvp_itargetb target universes params originals copies = true ->
  nth_error (originals ++ copies) b = Some view ->
  let u := Instance.of_level_instance (abstract_instance universes) in
- view.(nbv_captures) = [] /\
+ True /\
  Sort.is_propositional view.(nbv_sort) = false /\
  forall c, In c view.(nbv_constructors) ->
    forallb is_assumption (nested_constructor_fields target u #|originals| c.2) = true /\
    rec_args_ok target [] (nested_constructor_fields target u #|originals| c.2) = true.
 Proof.
  move=> ho found u. apply nth_error_In in found.
- move: (proj1 (forallb_forall _ _) ho view found) => /andP [/andP [caps sort] ctors].
- split; [destruct (nbv_captures view); [reflexivity|discriminate]|].
+ move: (proj1 (forallb_forall _ _) ho view found) => /andP [sort ctors].
+ split; [exact I|].
  split; [destruct (Sort.is_propositional (nbv_sort view)); [discriminate|reflexivity]|].
  intros c hcin. move: (proj1 (forallb_forall _ _) ctors c hcin) => /andP [ha hr].
  split; [exact ha|exact hr].
@@ -172,7 +173,7 @@ Proof.
  move=> /andP [ho hc]. rewrite /nested_mvp_itargetb forallb_app ho /=.
  apply forallb_forall. intros view fc.
  destruct (nested_mvp_body_with_spec _ _ (proj1 (forallb_forall _ _) hc view fc)) as (hcap & _ & hsort & ctors).
- rewrite /nested_mvp_orig_bodyb hcap hsort /=. apply forallb_forall. intros c hcin.
+ rewrite /nested_mvp_orig_bodyb hsort /=. apply forallb_forall. intros c hcin.
  move: (ctors c hcin) => /andP [nd _]. apply/andP; split.
  - exact (nondep_forallb_assumption _ _ nd).
  - exact (nondep_rec_args_ok _ _ 0 [] nd eq_refl).
@@ -183,7 +184,7 @@ Lemma nested_mvp_body_weak target universes params originals copies b view :
  nested_mvp_targetb target universes params originals copies = true ->
  nth_error (originals ++ copies) b = Some view ->
  let u := Instance.of_level_instance (abstract_instance universes) in
- view.(nbv_captures) = [] /\
+ True /\
  Sort.is_propositional view.(nbv_sort) = false /\
  forall c, In c view.(nbv_constructors) ->
    forallb is_assumption (nested_constructor_fields target u #|originals| c.2) = true /\

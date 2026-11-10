@@ -38,7 +38,7 @@ Theorem checked_model {cf : checker_flags} (Σ : global_env_ext) :
   Σ.1.(retroknowledge) = Retroknowledge.empty ->
   @wf_ext (@pcuic_positivity_criterion cf structural_guard_checker) cf structural_guard_checker Σ ->
   axiom_free Σ.1 -> mvp_env_okb Σ.1.(declarations) ->
-  realized_env_model Σ.1 (genv_nested Σ.1.(declarations)).
+  realized_env_model Σ.1 (genv_checked Σ.1.(declarations)).
 Proof.
   destruct Σ as [[univs decls retro] φ]; cbn. intros hretro [[[hu] hdecls] _] haf hok.
   exact (nested_env_model univs retro decls hretro hu hdecls haf hok).

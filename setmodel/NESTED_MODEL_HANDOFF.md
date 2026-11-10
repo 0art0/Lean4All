@@ -3239,7 +3239,7 @@ Effort is in sessions.
 - G13 probe (Probe10 on PCUIC `typing_block`): output identical to before. The same fields still fail
   (All_local_env, ctx_inst, All, case_side_conditions, case_branch_typing, and `app` heads), so these need more than
   uniform-parameter indexed containers (predicate parameters / higher-order key args, G6; nonuniform parameters).
-| G6 | Higher-order occurrence arguments (lambdas, relation parameters), with β/δ in the compiler. Risks: `pars_fit` for Π-typed parameters, the GuardTree size issue. **Probe and design done 2026-11-09** (see the G6 entry): no typing-block field is blocked by G6 alone. User chose (B) then (A). **B1 (closed, block-free key arguments) done 2026-11-09**; B2 skipped (B2b): a block-referencing key argument in an index type cannot be compiled (the copy arity would mention the block); closed-key index substitution needs a rework of G5's copy-index proofs, deferred. **(A) done 2026-11-09** (layers 1-3: lambda key occurrences, `mvp_beta`, semantic β, cert; compiler β-reduces fixed fields, β gate `mvp_beta_key_okb`, β-aware copy typing; `mvp_lam_arg_okb`, lambda typing, pars-fit, transfer). `pfbox (fun _ => Tree)` accepted. Deferred: closed redex arguments (`P 0`), multi-binder lambdas, lambda keys with indexed containers. **G6b design pass 2026-11-09:** open key arguments (captures) are necessary for 4/7 probe rows but sufficient for none; captures-as-copy-indices breaks copy/container set identity (same obstruction as G5 (b)); stopped for the user's choice S1/S2/S3, see the G6b entry. | 3-4 | G1, G2 |
+| G6 | Higher-order occurrence arguments (lambdas, relation parameters), with β/δ in the compiler. Risks: `pars_fit` for Π-typed parameters, the GuardTree size issue. **Probe and design done 2026-11-09** (see the G6 entry): no typing-block field is blocked by G6 alone. User chose (B) then (A). **B1 (closed, block-free key arguments) done 2026-11-09**; B2 skipped (B2b): a block-referencing key argument in an index type cannot be compiled (the copy arity would mention the block); closed-key index substitution needs a rework of G5's copy-index proofs, deferred. **(A) done 2026-11-09** (layers 1-3: lambda key occurrences, `mvp_beta`, semantic β, cert; compiler β-reduces fixed fields, β gate `mvp_beta_key_okb`, β-aware copy typing; `mvp_lam_arg_okb`, lambda typing, pars-fit, transfer). `pfbox (fun _ => Tree)` accepted. Deferred: closed redex arguments (`P 0`), multi-binder lambdas, lambda keys with indexed containers. **G6b design pass 2026-11-09:** open key arguments (captures) are necessary for 4/7 probe rows but sufficient for none; captures-as-copy-indices breaks copy/container set identity (same obstruction as G5 (b)); stopped for the user's choice S1/S2/S3, see the G6b entry. **G6b done 2026-11-10 (S1, value translation τ):** capture-mode gate `mvp_nested_cap_okb` (`mvp_copy_capb` + `tau_block_okb`), interpretation `nested_tau_step`, `ctxbox`/`node` accepted; restrictions for capturing blocks only: closed captured field types, capture sort, no function field into the block, τ dependency discipline. | 3-4 | G1, G2 |
 | G7 | Rose chaining via copy-set closure with fuel, and an inner-container `field_corr`. | 3-4 | G5, G6 |
 | G8 | Non-uniform source parameters and let-parameters. | 2-3 | G4 |
 | G9 | Keep `mvp_copies_validb` as a check. Possible later routes: SR for positivity steps, or a syntactic positivity spec. | - | - |
@@ -4391,7 +4391,7 @@ refuses lambda key arguments, so the accepted set is unchanged.
 - Probe10 rerun: verdicts unchanged (the typing block's rejected fields are
   applications such as `lift_typing ...`, not lambda keys).
 
-### G6b: open key arguments, design pass (2026-11-09, setmodel-m5; stopped for a decision)
+### G6b: open key arguments (design pass 2026-11-09; option S1 chosen; DONE 2026-11-10, see "RESUME HERE (G6b DONE" below)
 
 Scope. An _open_ key argument is a key (parameter) argument of a container
 occurrence that mentions an earlier constructor field, e.g. `Γ` in
@@ -4967,10 +4967,144 @@ graph-based `check_leqb_sort nb_sort bc.ind_sort@[ui]` (complete, needs the
 universe graph of the environment), stays a recorded possible widening; not
 implemented.
 
-RESUME HERE (G6b NOT finished: (a)+(b) done, (c) done EXCEPT the two gaps
-G-A/G-B below, (d) τ core + generic copy/source readings done, 2026-11-09
-fourth session; HEAD = "handoff: G6b fourth session"). Base
-origin/fully-annotated-syntax unchanged. Rebuild with
+RESUME HERE (G6b DONE, 2026-11-10; gate open for capture-mode blocks).
+Open key arguments (a key argument that is an earlier fixed field of the
+constructor) are accepted end to end under design S1 (value translation τ):
+`ctxbox (P : nat -> Type0) (n : nat) := mk : P n -> ctxbox P n` with
+`node (n : nat) (h : ctxbox (fun k => Tree) n)` passes `mvp_env_okb` and is
+interpreted by `nested_tau_step`. Commits of the last session (after
+017d2ce3e): 1c95e0101 (i), 4e0b196ef (j), 052c4850b (k), 447020bd8 (l),
+4e0bd66d3 (m), 0d23afd52 (n), then the documentation commit.
+
+The gate (`ModelNestedEnv.v`). `mvp_env_okb` accepts an inductive block when
+`plain_blockb kn md || mvp_nested_okb rest kn md || mvp_nested_cap_okb rest
+kn md`:
+- closed mode `mvp_nested_okb`: unchanged (copy restriction `mvp_copy_okb`);
+- capture mode `mvp_nested_cap_okb := mvp_nested_cap_checksb &&
+  mvp_nested_transfer_okb && closedu_mindb md && closedu_mindb mt &&
+  no_projsb md && tau_block_okb tg mt`, where `mvp_nested_cap_checksb` is
+  `mvp_nested_block_checksb` with `mvp_copy_okb` replaced by `mvp_copy_capb`.
+  `mvp_nested_okb_of_cap : mvp_nested_cap_okb -> mvp_copy_okb ->
+  mvp_nested_okb` (capture mode only adds blocks whose closed copy check
+  fails); `mvp_env_ok` (the `Prop` reading, `mvp_env_okbP`) has the third
+  disjunct.
+The interpretation is `genv_checked decls` (replaces `genv_nested` in
+`nested_env_model` and in `NestedEnvConsistency.checked_model`;
+`ModelNestedGenv.v` is untouched): plain blocks by `block_step`, nested
+blocks with `mvp_copy_okb` by `nested_step`, the others by `nested_tau_step
+g kn tg mt (mvp_caps_fn rest kn tg md) #|bodies|`. `mvp_caps_fn Σ kn tg md j`
+is `0` on the originals and `#|mvp_key_caps k|` on the copies of the key `k`
+(`mvp_caps_in`, `mvp_caps_in_base`, `mvp_caps_fn_original`).
+The final theorems of `NestedEnvConsistency.v` keep their statements (premise
+`mvp_env_okb`, now weaker, so they are stronger).
+
+Restrictions of capture mode (all decidable, all recorded in S1.5/"G6b
+progress" above; none applies to a block accepted in closed mode, so nothing
+accepted before is rejected):
+- `mvp_copy_capb` (`NestedMvpTarget.v`): `mvp_args_capb` (a key argument is a
+  direct occurrence, closed, an (A) lambda, or a captured earlier fixed
+  field), `mvp_caps_closedb` (captured field types are closed),
+  `mvp_cap_sorts_okb` (capture sort propositional, `Set` or the container
+  body sort), `mvp_beta_key_okb` at the capture count;
+- `tau_block_okb tg mt` (`ModelNestedTauCorr.v`): `tau_nopib` (no function
+  field into the block anywhere in the compiled target: v1 restriction of
+  `tau_total`) and `tau_fields_okb` (the τ dependency discipline: no field
+  type or constructor index of the compiled target mentions an earlier
+  recursive field, and none mentions the target name outside the canonical
+  recursive head).
+NOT restrictions (derived from typing, no gate conjunct): `inoc` (index
+types of the source do not mention the block:
+`ModelTypedOccurrences.mvp_indices_nooc_typed`, through
+`no_ind_occ_it_mkProd` on the typed arity), target freeness of the container
+fields and indices (`tau_container_free_typed`, from `rm_closed` and the
+freshness of the target name), `mvp_caps_okb` (already the first conjunct of
+`mvp_copies_validb`), `caps_copies`/`caps0` (by the definition of
+`mvp_caps_fn`), the copy certificate (below).
+
+Proof layers of the last session.
+- (i)-(l) `ModelNestedTauNewInd.v` (module `TauNewInd`): every field of
+  `new_ind_model` over `nested_tau_step`: membership fields (i),
+  branch/small/cidx (j), the induction principle `ni_rec` (k; needs the new
+  conjunct `sfield_rec` of `sfield_corr := sfield_sem ∧ sfield_rec` in
+  `ModelNestedTauCopy.v`, proved in `tau_sfields_corr` of
+  `ModelNestedTauSource.v` with `tau_img_small_at`,
+  `decompose_prods_wfm_head`, `tau_rec_arg_facts`), the remaining fields,
+  `tau_new_ind_model` and
+  `tau_env_model_cons : ... -> realized_env_model Σc (nested_tau_step g0 kn
+  TG mt caps #|bodies|)` (l). Its hypotheses: the target step (`wf`,
+  realized model of `block_step g0 TG mt`, `iblock_shape mt xpredT`), source
+  monomorphic, `mvp_copy_capb`, key instance consistency, `tau_block_okb`,
+  `certs` (every key's copies satisfy `tau_icopies_certb`), `caps_copies`,
+  `caps0`, the gate checks, `inoc`, `mvp_closedb`.
+- (m) `ModelNestedTauCert.v` (module `TauCert`): step 4, choice (i) (no
+  translation validation at the gate):
+  `tau_compile_icopies_certb : In k keys -> mvp_container Σ k = Some cmd ->
+  mvp_icontainer_ok target k cmd -> tau_container_freeb target cmd ->
+  mvp_beta_key_okb .. -> tau_nopib target mt xpredT -> tau_icopies_certb ..
+  = true` (the output of `mvp_compile` satisfies the copy certificate), with
+  `tau_copy_ifield_certb`/`tau_copy_ifields_certb`/`tau_compile_ictor_certb`
+  and the syntactic `tau_cfields_freeb`/`tau_container_freeb`.
+- (n) `ModelNestedEnv.v`: `nested_target_step_cap` (the target step from
+  `mvp_copy_capb`, with the indexed shape), `tau_cfields_free_of`,
+  `tau_container_free_typed`, `nested_tau_cons_checked` (every hypothesis of
+  `tau_env_model_cons` from `mvp_nested_cap_okb` and the typing of the
+  block), the two-mode `nested_env_model`.
+
+Tests (`ModelNestedEnvTests.v`): `ctxtree_nested_cap_ok`, `ctxtree_env_ok`
+(accepted), `ctxtree_tau_block_ok`, `ctxtree_caps_fn` (`[0; 1; 0]`),
+`ctxtree_closed_rejected`/`ctxtree_copy_closed_rejected` (the closed mode
+still refuses it); `*_cap` twins pin every rejection in capture mode as well:
+Rose, uopen, ptree, dep_bad, idx_bad, nuvec, pbox (lambda key argument, no
+captured field; NOT flipped), eqbox, vbad. Every other verdict is
+unchanged.
+
+Verification at 0d23afd52: `scratchpad/fastchain.sh` green with roots
+`theories/NestedEnvConsistency.vo theories/ModelNestedEnvTests.vo
+theories/NestedMvpCompileTests.vo theories/ModelNestedTau.vo
+theories/NestedMvpBodyCheckTests.vo theories/ModelNestedTauCopy.vo
+theories/ModelNestedTauGenv.vo theories/ModelNestedTauCorr.vo
+theories/ModelNestedTauSource.vo theories/ModelNestedTauNewInd.vo
+theories/ModelNestedTauCert.vo`; `Print Assumptions` of
+`checked_sprop_consistency`, `checked_prop_consistency`,
+`checked_empty_inductive`: only the IZFU `Z.*` parameters and the primitive
+Int63/Float/String axioms (same list as before G6b).
+Full chain, run once at 0d23afd52 (2026-11-10): `make -k -j16` exits 0 in
+utils, common, template-rocq, pcuic, export, template-pcuic, safechecker,
+setmodel and pipeline; `tools/test-universe-state.py` and
+`tools/test-nested-universe-sharing.py` pass;
+`tools/test-nested-positivity.py` exits 1 at its last check: every fixture and
+the 18 typing constructors print PASS, then
+`safechecker/tests/NestedPositivitySmoke.ml:11` fails with "expected 15 PCUIC
+typing constructors, found 18". This is a stale constant of the base
+(`typing` has 18 constructors, `type_Up`/`type_Raise`/`type_Lower` included;
+this branch changes nothing outside `setmodel/`, and the line is the same on
+origin/fully-annotated-syntax 74c0c6d30). Not touched here.
+
+Base: origin/fully-annotated-syntax moved during the session to 74c0c6d30
+("Consolidate Template and remove PCUIC conversion modes": `template-rocq`
+=> `template`, `template-pcuic` => `template/translation`, `cumulSpec0` =>
+mode-free `convSpec0`, `cumul_*` => `conv_*`; 52 setmodel files ported
+upstream). This branch is still on c01895cfe (1 behind). Assessment (`git
+merge-tree`): one textual conflict (a comment in `NestedMvpTarget.v`); the
+lines added by this branch that may need porting are few
+(`PCUICAlphaCase.alpha_cumulSpec0_closed`, `leq_sort_subst_instance`,
+`type_Conv` uses in `NestedMvpCtorTyping.v`/`NestedMvpBodyCheck.v`); the cost
+is the from-scratch rebuild, and the scratch scripts
+(`fastchain.sh`, `Rflags.txt`, `OCAMLPATH`) must follow the renamed
+directories.
+
+Possible follow-ups (none started): lift `tau_nopib` (function fields into a
+capturing block: choice of `τ (a d)` plus rank preservation, see `tau_total`
+above); captured field types depending on parameters or on earlier captures
+(`mvp_caps_closedb` asks them closed); the native `typing` block
+(Probe10, rerun after the full chain: output unchanged) is still refused by
+`mvp_source_shapeb`, `mvp_fields_okb` and `mvp_deps_okb`; `mvp_copy_okb` and
+`mvp_copy_capb` both hold on it, so the copy check is not what blocks it.
+
+Previous RESUME HERE (G6b in progress: (a)+(b)+(c) done (gaps G-A/G-B below closed), (d) τ core + generic copy/source readings done, 2026-11-09
+fourth session; last commit "setmodel G6b: capture checks accept
+ctxbox/node"). Base origin/fully-annotated-syntax unchanged (0 behind, fetched
+in the fourth session). Rebuild with
 `scratchpad/fastchain.sh` (subset chain; extra roots replace the defaults:
 list `theories/NestedEnvConsistency.vo theories/ModelNestedEnvTests.vo
 theories/NestedMvpCompileTests.vo theories/ModelNestedTau.vo
@@ -4995,34 +5129,37 @@ New in the fourth session (`ModelNestedTauCopy.v`, registered after
   Is)` (the τ version of `ind_sem_at`, i.e. `ni_ind`).
   Both are generic: nothing connects them to `mvp_compile` yet.
 
-TWO GAPS FOUND in layers (b)/(c) (probe `ctxbox`/`node`, 2026-11-09: keys =
-1, captures = 1, `mvp_fields_okb = true`, `mvp_copy_capb = false`; conjuncts
-of `mvp_container_capb`: all true except `mvp_beta_key_okb`;
-`mvp_copies_recb = false`, `mvp_caps_closedb = mvp_caps_okb = true`). So
-`mvp_copy_capb` is currently FALSE on every capturing block and the layer
-(c) theorems on `mvp_copy_capb` are vacuous for captures until both are
-fixed (both fixes only widen `mvp_copy_capb`; `mvp_copy_okb` and the gate
-are untouched, so no verdict moves):
-- G-A `mvp_copies_recb` = `forallb (nested_mvp_orig_bodyb ..) mvp_copies`,
-  and `nested_mvp_orig_bodyb` (NestedSupportedTarget.v:57) demands `is_nil
-  view.(nbv_captures)`, false for every copy with captures. Needed: a
-  capture-tolerant body check for the copies inside `mvp_copy_capb`
-  (assumption fields, `rec_args_ok`, informative sort, without the `is_nil`
-  conjunct), and the users of `nested_mvp_itargetb` /
-  `mvp_compile_itargetb` (NestedMvpTarget.v:2542, NestedMvpBodyCheck.v,
-  `nested_mvp_*_spec` in NestedSupportedTarget.v:126-186, which extract
-  `nbv_captures = []`) re-proved without it for capturing copies.
-- G-B `mvp_beta_fieldb m k q dc` checks `mvp_beta_okb (mvp_wf 0) (fun _ _ =>
-  false) [] X`: the redex argument must be Π-bound inside the field. In the
-  test target the field `P n` at key `(fun k => Tree, n)` specialises to
-  `(fun k => Tree) (tRel (q + j))` with the argument a CAPTURE field, so the
-  check fails. Needed: seed `doms` with the (closed, v1) capture types at
-  the capture positions `q .. q+m-1` and a non-`aok` dummy (`tRel 0`) at the
-  `q` earlier container fields; semantically `interp_mvp_beta`'s domain
-  hypothesis holds there by `capfit` (the capture values lie in the capture
-  types). With `caps = []` this is the old check, and `pbox` stays rejected
-  (its redex argument is an earlier CONTAINER field, not a capture: do not
-  seed those positions). `mvp_beta_redb (m + q)` (typing) is unaffected.
+TWO GAPS in layers (b)/(c), FOUND AND CLOSED in the fourth session (probe
+`ctxbox`/`node`: before, `mvp_copy_capb = false` on every capturing block,
+so the layer (c) theorems were vacuous for captures; now `mvp_copy_capb =
+true`, all eight conjuncts of `mvp_container_capb` true, `mvp_copy_okb =
+false` since the gate is closed). Both changes only widen `mvp_copy_capb`
+and `nested_mvp_itargetb`; `mvp_copy_okb`, `nested_mvp_targetb` and the gate
+are untouched, every verdict test still compiles unchanged.
+- G-A (closed) `nested_mvp_orig_bodyb` (NestedSupportedTarget.v) no longer
+  demands `is_nil view.(nbv_captures)`: nothing downstream used it
+  (`nested_mvp_ibody_weak` / `nested_mvp_body_weak` now state `True` in that
+  slot, every user discarded it). The capture fields of a copy are ordinary
+  leading fields of its compiled constructors, checked by `is_assumption` /
+  `rec_args_ok` like the others. `nested_mvp_bodyb` (the non-indexed
+  `nested_mvp_targetb`) keeps its `is_nil` conjuncts. No verdict moves:
+  `mvp_copy_okb` forces capture-free keys (`mvp_copy_okb_key_caps_nil`).
+- G-B (closed) `mvp_beta_fieldb m cd k q dc`, `mvp_beta_fieldsb m cd`,
+  `mvp_beta_key_okb m cd` take the capture types `cd` (innermost first,
+  `mvp_cap_doms caps := rev (map nb_type caps)`) and check `mvp_beta_okb
+  (mvp_wf 0) (fun _ _ => false) (mvp_beta_doms cd q) X` with `mvp_beta_doms
+  cd q := match cd with [] => [] | _ => repeat (tRel 0) q ++ cd end`: the
+  argument of a β-redex may be a capture variable whose (closed) capture
+  type is the lambda domain. The `q` earlier container fields get the dummy
+  `tRel 0` (never `mvp_wf 0`), so `pbox` (redex argument bound by an earlier
+  CONTAINER field) stays refused. At `cd = []` the check is definitionally
+  the old one (capture-free callers pass `0 []`). Semantically
+  `GR.interp_mvp_beta`'s domain hypothesis holds at the capture positions by
+  `capfit`. `mvp_beta_redb (m + q)` (typing) is unaffected.
+- Regression tests in `ModelNestedEnvTests.v`: `ctxbox_container_env_ok`,
+  `ctxtree_key_caps` (one key, one capture), `ctxtree_copy_capb` (= true),
+  `ctxtree_copy_rejected` and `ctxtree_rejected` (= false; these two must
+  flip when the gate opens).
 
 Design fixed for the rest of (d) (not yet implemented; notes also in
 `scratchpad/g6d/PLAN2.txt`):
@@ -5093,17 +5230,98 @@ gate carries no unproved-complete check; fall back to (ii) only on the
 user's decision.
 
 Next, in order:
-1. Close G-A and G-B (NestedSupportedTarget / NestedMvpTarget /
-   NestedMvpCtorTyping / NestedMvpBodyCheck); re-run the `ctxbox`/`node`
-   probe until `mvp_copy_capb = true`.
-2. `tau_block_okb`, the τ-image genv, the copy certificate and its soundness
-   (`tblocks_corr`), the original side (`sctors_corr`).
-3. `ModelNestedTauNewInd.v` (two modes by `mvp_has_capturesb`).
+1. (done) G-A and G-B closed, `mvp_copy_capb = true` on `ctxbox`/`node`.
+2. (partly done, see "Session state" below) `tau_block_okb`, the τ-image
+   genv, the copy certificate and its soundness (`tblocks_corr`), the
+   original side (`sctors_corr`).
+3. `ModelNestedTauNewInd.v` (two modes selected by `mvp_copy_okb` itself:
+   true -> the unchanged `nested_step` path; false with `mvp_copy_capb` and
+   the τ checks -> `nested_tau_step`).
 4. Compiler output satisfies the certificate (OPEN CHOICE), open the gate,
    tests `ctxbox`/`node`, Probe10, README, Print Assumptions, full chain.
+
+Session state (commits d49c9e0e9, 75063a562, 4c2155eff, fbe988987,
+d8449002c; gate still closed, no verdict changed, all files below compile,
+nothing else depends on them yet):
+- `ModelNestedTau.v`: `tau_img` is now defined by separation
+  (`{ y ϵ 𝕍 (lvl (siv u v) sort) ∣ ∃ x ∈ g_ind .., tau_rel .. (b,(Is,(x,y))) }`)
+  so that it is a total function of the instance (needed for `genv_ok`);
+  the τ definitions no longer take checker flags; `tau_rank` (τ preserves
+  rank: `rel p -> p.2.2.1 ∈ 𝕍 n -> p.2.2.2 ∈ 𝕍 n`).
+- `ModelNestedTauCopy.v`: the fixed case of `sfield_link` now also carries
+  `a ∈ interp g wt Et tt` (captured values are typed).
+- `ModelNestedTauGenv.v` (new): `tau_img_agree`, `tau_ind`,
+  `tau_target_genv g tg mt caps` (the target block read by τ-images, `g'`),
+  `nested_tau_step g kn tg mt caps nb` (the source genv of τ mode),
+  `tau_target_genv_ok`, `nested_tau_step_ok`, `nested_tau_step_rename_on`,
+  `tau_target_genv_agree`.
+- `ModelNestedTauCorr.v` (new): the decidable check `tau_block_okb tg mt`
+  (`tau_nopib`; per constructor, with the mask `R` of recursive fields,
+  fixed field types / recursive indices / result indices are `tau_free`
+  (= `wfm (fun c => negb (c == tg))`) and avoid `R`); `tau_field_interp`
+  (reading of a compiled field type under `g'`); Section CopyCert: the
+  boolean copy certificate with `m` captures (`tau_ifield_certb`,
+  `tau_ifields_certb`, `tau_ictor_certb`, `tau_icopies_certb`; rec/rec:
+  `it = mvp_cap_args m q ++ map (spec q) ic`; fixed: `tt` is `spec q tc` or
+  its `mvp_beta` reduct under `mvp_beta_doms (rev capTs) q`) and its
+  soundness `tau_icopies_corr : tau_block_okb tg mt -> tau_icopies_certb ->
+  tblocks_corr ..` under `capTs_free`, `cs_fit`, `Ks_key`.
+- `ModelNestedTauSource.v` (new): `tau_img_small` (the τ-image family is in
+  `𝕍 (lvl sort)`: union of a replacement of singletons, by `tau_total`,
+  `tau_functional`, `tau_rank`); Section KeyFit: `tau_arg_g` (the four key
+  argument forms at capture depth `m`: direct, closed, lambda, captured
+  variable) and `tau_key_pars_fit : Forall2 (tau_arg_g ui) args (rev
+  cmd.params) -> pars_fit gt cmd (siv ui v) (map (interp g' wt Ecap) args)`,
+  `Ecap := tau_cap_env .. m Bs cs`.
+- Design notes of the session (reference facts, lemma signatures, the plan
+  for the remaining steps) are in the scratchpad file
+  `scratchpad/g6g/PLAN3.txt`; copy them here if the scratchpad is lost.
+Remaining for step 2 (original side), in a concrete section over
+`mt := mvp_compile rest kn tg md`, `gs := nested_tau_step g0 kn tg mt caps
+#|bodies|`: (a) `Forall2 (tau_arg_g ..)` from `mvp_args_capb` (`tg`-freeness
+of closed arguments and lambda domains by typing in `rest`:
+`mvp_check_sound` + `realized_sound_in` + freshness of `tg`); (b) per field,
+`interp gs w Es ts ≡ interp g' w Es tt` (non-occurrence:
+`GR.interp_rename_on` + `nested_tau_step_rename_on`; occurrence:
+`tau_copy_realization` + `tau_icopies_corr` with `Ks := map (interp g' wt
+Ecap) key`, `cs` := the captured field values, the source key arguments
+related to the abstracted key by `mvp_abstract_rel`/`interp_subst`/
+`interp_lift`), then `tau_field_interp`; `mvp_depsb`'s mask `nf` is the mask
+`R`; (c) induction over the fields to `sctors_corr`; (d)
+`tau_source_realization`. `tau_block_okb` is intended as a gate check for
+capturing blocks only; `tau_icopies_certb` must be proved for compiler
+output (choice (i)).
 Test target: `ctxbox (P : nat -> Type0) (n : nat) := mk : P n -> ctxbox P
 n`, `node (n : nat) (h : ctxbox (fun k => Tree) n)` (probe source:
 `scratchpad/g6e/Cx.v`).
+
+Session state 2 (commits 19060ae06, 6b5f133d3, 883dab6ed; step 2 DONE; gate
+still closed, no verdict changed): `ModelNestedTauSource.v` Section
+TContainer (over `mt := mvp_compile rest kn tg md`, `gt := block_step g0 tg
+mt`, `g' := tau_target_genv g0 tg mt caps`, `gs := nested_tau_step g0 kn tg
+mt caps #|bodies|`, hypotheses `mvp_copy_capb`, `tau_block_okb tg mt`, source
+monomorphic) now proves:
+- `tau_args_of_capb` (the gate's `mvp_args_capb` gives the four semantic key
+  argument forms), `interp_abstract`, `mvp_abstract_rename`;
+- `tau_container_field_transfer`: a capturing occurrence field read in `gs`
+  is the τ-image of its value-indexed copy read in `g'`;
+- Section TCtor/TBody: `tau_field_corr`, `tau_sfields_corr` (fields
+  induction with the capture invariant: a captured field is fixed, closed
+  and its value is typed by the renamed type), `tau_sctors_corr`,
+  `tau_ptel_target`, `tau_penv_transfer` and
+  `tau_ind_sem_transfer : caps i = 0 -> tau_img gt tg mt xpredT caps [] v Bs
+  i Is ≡ ind_sem gs md b [] v (Bs ++ Is)`.
+  These are stated under two SEMANTIC hypotheses still to be discharged:
+  `certs` (every key's copies satisfy `tau_icopies_certb`; step 4, choice
+  (i)) and `caps_copies` (`caps j = #|mvp_key_caps k|` on the copies of `k`;
+  by the definition of `caps` chosen in step 3), plus the gate checks
+  `mvp_deps_okb`, `mvp_fields_okb`, `mvp_bounded_okb`, `mvp_caps_okb`,
+  `mvp_indices_okb`.
+Remaining: step 3 (`ModelNestedTauNewInd.v`: every `ni_*` over
+`nested_tau_step`; reuse `sfields_fwd`/`sfields_bwd` of
+`ModelNestedTauCopy.v` to move telescopes between `gs` and `gt`; `ni_rec` by
+`nested_lfp_ind` on `tau_rel`), step 4 (certificate for compiler output,
+two-mode gate, tests, Probe10, README, Print Assumptions, full chain).
 
 Previous RESUME HERE (G6 (A) done, 2026-11-09). Lambda key arguments with Π-bound
 β-fields are accepted end to end (`pfbox (fun _ => Tree)`). Deferred G6 (A)

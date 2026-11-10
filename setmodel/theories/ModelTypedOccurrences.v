@@ -213,4 +213,30 @@ Proof.
     destruct (inductive_mind ind == c); cbn; [now rw length_map|auto].
 Qed.
 
+(** ** G6b: the index telescopes of a typed block do not mention the block *)
+Lemma no_ind_occ_it_mkProd x (Δ : context) : forall s T,
+  no_ind_occ x (it_mkProd_or_LetIn Δ s T) -> forallb (fun d => no_ind_occ x d.(decl_type)) Δ && no_ind_occ x T.
+Proof.
+  induction Δ as [|d Δ IH]; intros s T; [cbn; by move=> ->|].
+  change (it_mkProd_or_LetIn (d :: Δ) s T) with
+    (it_mkProd_or_LetIn Δ (sort_of_prod_or_LetIn d s) (mkProd_or_LetIn d s T)).
+  move=> /IH /andP [h1 h]. cbn. rw h1 andb_true_r.
+  destruct d as [na [b|] ty sd]; cbn in h |- *; move: h; rtoProp; intuition auto.
+Qed.
+
+Theorem mvp_indices_nooc_typed {cf : checker_flags} {gc : GuardChecker} univs retro rest kn md :
+  wf (mk_global_env univs rest retro) -> fresh_global kn rest ->
+  on_inductive (lift_typing typing) (mk_global_env univs rest retro, md.(ind_universes)) kn md ->
+  forallb (fun b => forallb (fun d => no_ind_occ kn d.(decl_type)) b.(ind_indices)) md.(ind_bodies).
+Proof.
+  intros wfr hfresh hon.
+  apply All_forallb. eapply Alli_All; [exact (onInductives hon)|]. intros i b ob. cbn.
+  destruct (onArity ob) as [_ [s' [ht _]]]. rw (ind_arity_eq ob) in ht.
+  have h := typed_ind_occ_ok (mk_global_env univs rest retro, md.(ind_universes)) _ _ _ wfr ht.
+  have h' := ind_occ_ok_no_ind_occ _ kn _ (fun j hj => decl_indb_fresh (mk_global_env univs rest retro) kn j
+    (proj1 (fresh_global_iff_lookup_global_None _ _) hfresh) hj) h.
+  move: (no_ind_occ_it_mkProd _ _ _ _ h') => /andP [_ h2].
+  by move: (no_ind_occ_it_mkProd _ _ _ _ h2) => /andP [-> _].
+Qed.
+
 End Typed.
