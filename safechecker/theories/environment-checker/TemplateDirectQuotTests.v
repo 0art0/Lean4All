@@ -17,7 +17,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICQuotSchemaTyping.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateGuardSpecification TemplateDirectInductive TemplateDirectKernelEnvironment TemplateDirectEnvCheck TemplateDirectDeclarationCheck TemplateDirectConstructorCheck TemplateConstructorReadback TemplateStaged TemplateConversion TemplateConversionTwoContexts TemplateConversionBackend TemplateDirectPositivity TemplateDirectCheck TemplateDirectDeclarationTests TemplateDirectInductiveTests TemplateConversionTestFixtures.
 From MetaRocq.Utils Require Import PartialFixpoint.
-From MetaRocq.SafeChecker Require Import TemplateDirectConversionModel.
+From MetaRocq.SafeChecker Require Import TemplateDirectConversionModel TemplateConversionCumul.
 From MetaRocq.Utils Require PartialFixpoint.
 From MetaRocq.Utils Require Import PartialFixpoint.
 From MetaRocq.SafeChecker Require Import TemplateConversionTwoContexts TemplateConversionTestFixtures.
@@ -162,6 +162,27 @@ Ltac quot_step :=
   | |- template_split_run _ _ _ ↦ _ => apply template_split_graph_value; solve_partial_graph
   | |- template_backend_run _ _ _ ↦ _ => apply template_backend_graph_value; solve_partial_graph
   | |- direct_positivity _ _ _ _ _ ↦ _ => apply direct_positivity_graph_value; solve_partial_graph
+  | |- template_backend_cumul _ _ _ _ _ ↦ _ =>
+      unfold template_backend_cumul, template_cumul_with; refine (proj1 (PartialFixpoint.computational_pfix_graph_iff _ _ _) _);
+      unfold graph; apply orec_returns_graph; quot_step
+  | |- orec_returns _ (o_ret _) _ => apply returns_ret
+  | |- orec_returns _ (orec_bind (o_lift _) _) _ =>
+      eapply orec_returns_bind; [refine (test_o_lift_returns _ _ _ _); quot_step|cbv beta iota; quot_step]
+  | |- orec_returns _ (o_rec _ _) _ =>
+      eapply returns_call; [unfold graph; apply orec_returns_graph; quot_step|cbv beta iota; quot_step]
+  | |- orec_returns _ _ _ =>
+      first
+        [ progress cbn [template_cumul_step template_cumul_heads cumul_accept cumul_prod_plan]
+        | match goal with
+          | |- context [if ?b then _ else _] =>
+              let reduced := eval vm_compute in b in change b with reduced; cbv beta iota
+          | |- context [match template_sort_compare ?u ?x ?y with _ => _ end] =>
+              let reduced := eval vm_compute in (template_sort_compare u x y) in
+              change (template_sort_compare u x y) with reduced; cbv beta iota
+          | |- context [match template_sort_leq ?u ?x ?y with _ => _ end] =>
+              let reduced := eval vm_compute in (template_sort_leq u x y) in
+              change (template_sort_leq u x y) with reduced; cbv beta iota
+          end ]; quot_step
   | |- template_join_with _ _ _ _ ↦ _ =>
       unfold template_join_with; refine (proj1 (PartialFixpoint.computational_pfix_graph_iff _ _ _) _);
       unfold graph; apply orec_returns_graph; cbn [template_join_step];

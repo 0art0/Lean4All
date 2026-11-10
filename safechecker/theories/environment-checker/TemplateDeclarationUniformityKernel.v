@@ -97,17 +97,27 @@ Lemma declaration_peel_lifts parameters Γ : forall t T,
  ∥ declaration_uniform_certificate Σ owner u members nrec parameters Γ t ∥.
 Proof.
  intro t. induction t; intros T typed nonproof core; try exact (core T typed nonproof).
- match goal with |- ∥ declaration_uniform_certificate _ _ _ _ _ _ _ (tUp ?a ?b ?c) ∥ =>
-   rename a into u0, b into u1, c into t end.
- match goal with IH: forall T, typing _ _ t T -> _ |- _ => rename IH into IHt end.
- cbn [source_surface_core] in core.
- destruct (PCUICConversionBoundary.inversion_tUp typed) as [typedA _].
- assert (nonproofA : nested_typed_nonproof Σ Γ t).
- { exists (tSort u0), (Sort.super u0). split; [split; [exact typedA|]|].
-   - apply type_Sort; [exact (typing_wf_local typedA)|exact (PCUICWfUniverses.typing_wf_sort wfΣ typedA)].
-   - destruct u0; cbn; discriminate. }
- destruct (IHt _ typedA nonproofA core) as [certificate].
- apply sq, dus_up; [now apply nested_typed_nonproof_to_comparison|exact certificate].
+ - match goal with |- ∥ declaration_uniform_certificate _ _ _ _ _ _ _ (tUp ?a ?b ?c) ∥ =>
+     rename a into u0, b into u1, c into t end.
+   match goal with IH: forall T, typing _ _ t T -> _ |- _ => rename IH into IHt end.
+   cbn [source_surface_core] in core.
+   destruct (PCUICConversionBoundary.inversion_tUp typed) as [typedA _].
+   assert (nonproofA : nested_typed_nonproof Σ Γ t).
+   { exists (tSort u0), (Sort.super u0). split; [split; [exact typedA|]|].
+     - apply type_Sort; [exact (typing_wf_local typedA)|exact (PCUICWfUniverses.typing_wf_sort wfΣ typedA)].
+     - destruct u0; cbn; discriminate. }
+   destruct (IHt _ typedA nonproofA core) as [certificate].
+   apply sq, dus_up; [now apply nested_typed_nonproof_to_comparison|exact certificate].
+ - (* An arity lift is peeled the same way, by [dus_upA]
+      (TO_REVIEW note 108). *)
+   match goal with |- ∥ declaration_uniform_certificate _ _ _ _ _ _ _ (tUpA ?a ?b ?c) ∥ =>
+     rename a into upT, b into ups, c into upf end.
+   match goal with IH: forall T, typing _ _ upf T -> _ |- _ => rename IH into IHf end.
+   cbn [source_surface_core] in core.
+   destruct (upA_body_typed_nonproof wfΣ hInj (comparison_neutral_injectivity hComparison) hNorm _ _ _ _ _ typed) as [sT body_nonproof].
+   assert (nonproof_f : nested_typed_nonproof Σ Γ upf) by (exists upT, sT; exact body_nonproof).
+   destruct (IHf _ (nested_typed_upA_body typed) nonproof_f core) as [certificate].
+   apply sq, dus_upA; [now apply nested_typed_nonproof_to_comparison|exact certificate].
 Qed.
 
 Theorem declaration_uniform_reflect : forall rawΓ parameters source output,
@@ -218,18 +228,28 @@ Proof.
    + now apply nested_typed_nonproof_to_comparison.
    + exact abstractA.
    + now rw nested_lift_variables.
- - apply (declaration_peel_lifts _ Γ original T typed notproof).
-   intros U typed_core notproof_core.
-   destruct (direct_positivity_reduct_sound wfΣ hInj hNorm view _ _ _ _ typed_core
-     (typed_root_unlifted wfΣ hInj hNorm typed_core (source_surface_core_not_lift original))
-     ltac:(now rw template_trans_source_surface_core erased)) as [[next_term [reduced next_erased]]].
-   destruct (reflect _ _ _ _ rest variables formal Γ next_term U
-     (positivity_step_typing wfΣ hInj (comparison_neutral_injectivity hComparison) hNorm _ _ _ reduced _ typed_core).1
-     next_erased eq_refl params) as [certificate].
-   apply sq. eapply dus_reduction.
-   + now apply nested_typed_nonproof_to_comparison.
-   + eapply pos_red_step; [exact reduced|apply pos_red_refl].
-   + exact certificate.
+ - refine (direct_positivity_reduct_real_ind wfΣ hInj (comparison_neutral_injectivity hComparison) hNorm view Γ
+     (fun x => nested_typed_nonproof Σ Γ x ->
+        ∥ declaration_uniform_certificate Σ owner u members nrec (map tRel variables) Γ x ∥)
+     _ _ step _ _ _ original T erased typed notproof).
+   + intros s0 s1 A0 X typed_up inner notproof_up.
+     destruct (inner (nested_up_body_nonproof wfΣ _ _ _ _ _ typed_up)) as [certificate].
+     apply sq, dus_up; [now apply nested_typed_nonproof_to_comparison|exact certificate].
+   + intros x y X typed_x silent inner notproof_x.
+     destruct (inner (nested_step_nonproof wfΣ hInj (comparison_neutral_injectivity hComparison) hNorm _ _ _ silent notproof_x))
+       as [certificate].
+     apply sq. eapply dus_reduction.
+     * now apply nested_typed_nonproof_to_comparison.
+     * eapply pos_red_step; [exact silent|apply pos_red_refl].
+     * exact certificate.
+   + intros x y X typed_x real erased_y notproof_x.
+     destruct (reflect _ _ _ _ rest variables formal Γ y X
+       (positivity_step_typing wfΣ hInj (comparison_neutral_injectivity hComparison) hNorm _ _ _ real _ typed_x).1
+       erased_y eq_refl params) as [certificate].
+     apply sq. eapply dus_reduction.
+     * now apply nested_typed_nonproof_to_comparison.
+     * eapply pos_red_step; [exact real|apply pos_red_refl].
+     * exact certificate.
 Qed.
 
 Corollary declaration_uniform_execution_reflect Γ variables t T output
@@ -409,47 +429,71 @@ Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:Positivi
  (run:nested_typed_reader)
  (reader:declaration_uniform_reader_contract Σ run).
 Lemma declaration_uniform_call_reflect_core q parent(step:nested_typed_call_descent declarations q parent):
- forall Γ ps source T,typing Σ Γ source T->match source with tUp _ _ _=>False|_=>True end->All(fun p=>∑ U,typing Σ Γ p U)ps->
+ forall Γ ps source T,typing Σ Γ source T->nested_typed_nonproof Σ Γ source->
+ match source with tUp _ _ _|tUpA _ _ _=>False|_=>True end->All(fun p=>∑ U,typing Σ Γ p U)ps->
  parent=(trans_local Γ,(map trans ps,trans source))->
- ∥∑ Δ child U formals,nested_source_descent Σ(Δ,child)(Γ,source)*
+ ∥∑ Δ child U formals,Relation_Operators.clos_trans _ (nested_typed_source_descent Σ)(Δ,child)(Γ,source)*
    (typing Σ Δ child U*(All(fun p=>∑ V,typing Σ Δ p V)formals*
      ((forall owner u,nested_parameter_instance (Σ:=Σ) owner u Γ ps->nested_parameter_instance (Σ:=Σ) owner u Δ formals)*
      (q=(trans_local Δ,(map trans formals,trans child))))))∥.
 Proof.
  destruct step as[rawΓ rawps na A B|rawΓ rawps na A B|
    rawΓ rawps na A B|rawΓ rawps na A B|rawΓ rawps t ind u args a shape member|
-   rawΓ rawps t next step];intros Γ ps source T typed root parameters erased;
+   rawΓ rawps t next step];intros Γ ps source T typed nonproof root parameters erased;
    assert(plain:source_surface_core source=source) by (destruct source; first[reflexivity|contradiction]);
    injection erased as ctx params source_eq;subst rawΓ rawps.
  - destruct(template_trans_product_inv _ _ _ _ (eq_sym source_eq))as[sa[sb[domain[body[[shape left]right]]]]]. rw plain in shape. subst source.
-   apply sq. exists Γ,domain,(tSort sa),ps. split;[constructor|]. split.
+   apply sq. exists Γ,domain,(tSort sa),ps. split;[apply Relation_Operators.t_step; split;[constructor|exact(sq nonproof)]|]. split.
    + exact(unlift_TypUniv(annotated_prod_decl typed)).
    + split;[exact parameters|]. split;[exact(fun _ _ i=>i)|]. now rw left.
  - destruct(template_trans_product_inv _ _ _ _ (eq_sym source_eq))as[sa[sb[domain[body[[shape left]right]]]]]. rw plain in shape. subst source.
    pose proof(inversion_Prod_codom typed)as body_typed.
-   apply sq. exists(vass na sa domain::Γ),body,(tSort sb),(map(lift 1 0)ps). split;[constructor|]. split;[exact body_typed|]. split.
+   apply sq. exists(vass na sa domain::Γ),body,(tSort sb),(map(lift 1 0)ps). split;[apply Relation_Operators.t_step; split;[constructor|exact(sq nonproof)]|]. split;[exact body_typed|]. split.
    + apply(nested_typed_parameters_weaken valid);[exact(typing_wf_local body_typed)|exact parameters].
    + split;[exact(fun o v i=>nested_parameter_instance_lift o v Γ ps _ i)|].
      rw nested_trans_lifted_parameters. rw -left -right. reflexivity.
  - destruct(nested_trans_lambda_inv source _ _ _ root (eq_sym source_eq))as[sa[sb[domain[cache[body[[shape left]right]]]]]]. subst source.
    destruct(nested_lambda_inputs typed)as[domain_typed body_typed].
-   apply sq. exists Γ,domain,(tSort sa),ps. split;[constructor|]. split.
+   apply sq. exists Γ,domain,(tSort sa),ps. split;[apply Relation_Operators.t_step; split;[constructor|exact(sq nonproof)]|]. split.
    + exact(unlift_TypUniv domain_typed).
    + split;[exact parameters|]. split;[exact(fun _ _ i=>i)|]. now rw left.
  - destruct(nested_trans_lambda_inv source _ _ _ root (eq_sym source_eq))as[sa[sb[domain[cache[body[[shape left]right]]]]]]. subst source.
    destruct(nested_lambda_inputs typed)as[domain_typed body_typed].
-   apply sq. exists(vass na sa domain::Γ),body,cache,(map(lift 1 0)ps). split;[constructor|]. split;[exact body_typed|]. split.
+   apply sq. exists(vass na sa domain::Γ),body,cache,(map(lift 1 0)ps). split;[apply Relation_Operators.t_step; split;[constructor|exact(sq nonproof)]|]. split;[exact body_typed|]. split.
    + apply(nested_typed_parameters_weaken valid);[exact(typing_wf_local body_typed)|exact parameters].
    + split;[exact(fun o v i=>nested_parameter_instance_lift o v Γ ps _ i)|].
      rw nested_trans_lifted_parameters. rw -left -right. reflexivity.
  - subst t. destruct(template_trans_inductive_inv valid injectivity normalization typed shape)as[actual[core arguments]]. rw plain in core. subst source.
    rw -arguments in member. apply in_map_iff in member. destruct member as[child[same member]].
    destruct(All_In _ _ _ member(nested_inductive_arguments typed))as[[U checked]].
-   apply sq. exists Γ,child,U,ps. split;[now constructor|]. split;[exact checked|]. split;[exact parameters|]. split;[exact(fun _ _ i=>i)|]. now rw same.
- - subst t. destruct(direct_positivity_reduct_sound valid injectivity normalization view _ _ _ _ typed (typed_root_unlifted valid injectivity normalization typed root) step)as[[child[reduced erased]]].
-   apply sq. exists Γ,child,T,ps. split;[now constructor|]. split.
-   + exact(positivity_step_typing valid injectivity (comparison_neutral_injectivity comparison) normalization _ _ _ reduced _ typed).1.
-   + split;[exact parameters|]. split;[exact(fun _ _ i=>i)|]. now rw erased.
+   apply sq. exists Γ,child,U,ps. split;[apply Relation_Operators.t_step; split;[now constructor|exact(sq nonproof)]|]. split;[exact checked|]. split;[exact parameters|]. split;[exact(fun _ _ i=>i)|]. now rw same.
+ - subst t.
+   assert (chain : nested_typed_nonproof Σ Γ source ->
+     ∥∑ child U, Relation_Operators.clos_trans _ (nested_typed_source_descent Σ)(Γ,child)(Γ,source) *
+        typing Σ Γ child U * (trans child = next)∥).
+   { refine (direct_positivity_reduct_real_ind valid injectivity (comparison_neutral_injectivity comparison) normalization view Γ
+       (fun x => nested_typed_nonproof Σ Γ x ->
+          ∥∑ child U, Relation_Operators.clos_trans _ (nested_typed_source_descent Σ)(Γ,child)(Γ,x) *
+             typing Σ Γ child U * (trans child = next)∥)
+       _ _ step _ _ _ source T eq_refl typed).
+     - intros s0 s1 A0 X typed_up inner notproof.
+       destruct (inner (nested_up_body_nonproof valid _ _ _ _ _ typed_up)) as [[child [U [[edge typed_child] erased_child]]]].
+       apply sq. exists child, U. split; [split; [|exact typed_child]|exact erased_child].
+       eapply Relation_Operators.t_trans; [exact edge|].
+       apply Relation_Operators.t_step. split; [apply nsd_up|exact (sq notproof)].
+     - intros x y X typed_x silent inner notproof.
+       destruct (inner (nested_step_nonproof valid injectivity (comparison_neutral_injectivity comparison) normalization _ _ _ silent notproof))
+         as [[child [U [[edge typed_child] erased_child]]]].
+       apply sq. exists child, U. split; [split; [|exact typed_child]|exact erased_child].
+       eapply Relation_Operators.t_trans; [exact edge|].
+       apply Relation_Operators.t_step. split; [apply nsd_reduction; exact silent|exact (sq notproof)].
+     - intros x y X typed_x real erased_y notproof.
+       apply sq. exists y, X. split; [split|exact erased_y].
+       + apply Relation_Operators.t_step. split; [apply nsd_reduction; exact real|exact (sq notproof)].
+       + exact (positivity_step_typing valid injectivity (comparison_neutral_injectivity comparison) normalization _ _ _ real _ typed_x).1. }
+   destruct (chain nonproof) as [[child [U [[edge typed_child] erased_child]]]].
+   apply sq. exists Γ,child,U,ps. split;[exact edge|]. split;[exact typed_child|].
+   split;[exact parameters|]. split;[exact(fun _ _ i=>i)|]. now rw erased_child.
 Qed.
 Lemma declaration_uniform_call_reflect q parent(step:nested_typed_call_descent declarations q parent):
  forall Γ ps source T,typing Σ Γ source T->nested_typed_nonproof Σ Γ source->All(fun p=>∑ U,typing Σ Γ p U)ps->
@@ -462,10 +506,12 @@ Proof.
  intros Γ ps source T typed nonproof parameters erased.
  destruct(nested_core_typed _ _ _ typed) as [Uc typedc].
  rw -(template_trans_source_surface_core source) in erased.
- destruct(declaration_uniform_call_reflect_core q parent step Γ ps _ Uc typedc (source_surface_core_not_lift source) parameters erased)
+ destruct(declaration_uniform_call_reflect_core q parent step Γ ps _ Uc typedc
+   (nested_core_nonproof valid injectivity (comparison_neutral_injectivity comparison) normalization _ _ _ typed nonproof)
+   (source_surface_core_not_lift source) parameters erased)
    as [[Δ[child[U[formals[edge rest]]]]]].
  apply sq. exists Δ,child,U,formals. split;[|exact rest].
- exact(nested_typed_core_descent valid Γ source T typed nonproof _ edge).
+ exact(nested_typed_core_descent valid injectivity normalization comparison Γ source T typed nonproof _ edge).
 Qed.
 
 Context(owner marker:inductive)(u:Instance.t)(members nrec:nat).
@@ -590,7 +636,7 @@ Proof.
  fix complete 4. intros ps Γ t certificate T typed parameters instances result execution.
  destruct certificate as [ps Γ t opaque|ps Γ t absent|ps Γ ind args head relevant same absent|
    ps Γ ind v args relevant foreign children|ps Γ na sA sB A B relevant domain codomain|
-   ps Γ na sA sB A B b relevant domain body|ps Γ t reduct relevant reduced rest|ps Γ s s' A nonproofA inner].
+   ps Γ na sA sB A B b relevant domain body|ps Γ t reduct relevant reduced rest|ps Γ s s' A nonproofA inner|ps Γ upT ups upf nonproofA inner].
  - destruct(declaration_uniform_node _ _ _ _ _ typed execution)as[->|[[nonproof] _]];[discriminate|].
    exfalso. destruct opaque as[P[self prop]].
    exact(nested_typed_nonproof_excludes_proof valid injectivity normalization Γ t P nonproof
@@ -672,15 +718,20 @@ Proof.
    revert following T typed result execution.
    induction reduced as [t|t t1 t2 step reduced ih]; intros following T typed result execution.
    + exact(following _ typed parameters instances _ execution).
-   + destruct(declaration_uniform_node _ _ _ _ _ typed execution)as[->|[_ returned]];[discriminate|].
-     pose proof(direct_positivity_step_trans valid injectivity normalization view _ _ _ step _ typed) as reduct.
+   + pose proof(direct_positivity_step_trans valid injectivity normalization view _ _ _ step _ typed) as reduct.
+     pose proof(positivity_step_typing valid injectivity (comparison_neutral_injectivity comparison) normalization _ _ _ step _ typed).1 as typed_next.
+     destruct(positivity_drop step).
+     { revert result execution. rewrite <- reduct. intros result execution.
+       exact(ih following _ typed_next _ execution). }
+     destruct(declaration_uniform_node _ _ _ _ _ typed execution)as[->|[_ returned]];[discriminate|].
      rw(declaration_uniform_nonproof_reduct _ _ _ _ reduct)in returned.
      destruct(template_no_ind_occ _ _);[apply orec_returns_ret_inv in returned;now subst|].
      apply orec_returns_call_inv in returned as [next [next_exec returned]].
      apply orec_returns_ret_inv in returned. subst next.
-     exact(ih following _ (positivity_step_typing valid injectivity (comparison_neutral_injectivity comparison) normalization _ _ _ step _ typed).1 _ next_exec).
+     exact(ih following _ typed_next _ next_exec).
  - cbn[trans] in execution. destruct (PCUICConversionBoundary.inversion_tUp typed) as [typedA _].
-   exact (complete _ _ _ inner _ typedA parameters instances _ execution).
+   exact (complete _ _ _ inner _ typedA parameters instances _ execution). - cbn[trans] in execution.
+   exact (complete _ _ _ inner _ (nested_typed_upA_body typed) parameters instances _ execution).
 Qed.
 
 Corollary declaration_uniform_abstraction_complete Γ ps t T result
