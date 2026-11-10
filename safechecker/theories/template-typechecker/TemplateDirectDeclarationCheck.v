@@ -18,7 +18,6 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFo
 From MetaRocq.TemplatePCUIC Require Import TemplateSyntaxEquality.
 From MetaRocq.SafeChecker Require Import TemplateDirectCheck TemplateDirectCheckEliminations TemplateDirectCheckCompleteness.
 From MetaRocq.TemplatePCUIC Require Import TemplateEnvWalk.
-From MetaRocq.SafeChecker Require Import TemplateConversionCumul TemplateConversionCumulSound.
 From MetaRocq.SafeChecker Require Import TemplateDirectConversionModel TemplateConversionTwoContexts.
 From MetaRocq.PCUIC.Conversion Require Import PCUICFixArgumentRelevance.
 From MetaRocq.SafeChecker Require Import TemplateConversionSimulations.
@@ -184,39 +183,6 @@ Definition direct_constant_declaration (retro : Retroknowledge.t) (kn : kername)
   | Some k => p_ret (direct_quot_declaration declarations valid_sort valid_instance retro kn k raw)
   | None => direct_declaration [] raw.(Ast.Env.cst_relevance) raw.(Ast.Env.cst_type) raw.(Ast.Env.cst_body)
   end.
-(** The top level Cumul check of a constant body (note 63).  When the term
-    directed check rejects a body, its inferred type is compared with the
-    declared type by Cumul, and the body is elaborated by the plan; the
-    checked constant is then read back up to eta expansion (note 46). *)
-Definition direct_constant_eta (raw : Ast.Env.constant_body) : partial (option Ast.term) :=
-  match raw.(Ast.Env.cst_quot), raw.(Ast.Env.cst_body) with
-  | None, Some b =>
-    direct_bind (direct_sort declarations universes [] (infer raw.(Ast.Env.cst_type) [])) (fun s =>
-      if eqb (relevance_of_sort s) raw.(Ast.Env.cst_relevance) then
-        direct_bind (infer b []) (fun B =>
-          direct_bind (direct_backend_cumul declarations universes [] B (view raw.(Ast.Env.cst_type)))
-            (fun plan => match plan with
-              | Some plan => p_ret (Some (template_cumul_elaborate plan (view b)))
-              | None => p_ret None
-              end))
-      else p_ret None)
-  | _, _ => p_ret None
-  end.
-
-Definition direct_constant_eta_view (raw : Ast.Env.constant_body) b : Ast.Env.constant_body :=
-  {| Ast.Env.cst_type := view raw.(Ast.Env.cst_type); Ast.Env.cst_body := Some b;
-     Ast.Env.cst_universes := raw.(Ast.Env.cst_universes);
-     Ast.Env.cst_relevance := raw.(Ast.Env.cst_relevance);
-     Ast.Env.cst_quot := raw.(Ast.Env.cst_quot) ; Ast.Env.cst_height := raw.(Ast.Env.cst_height) |}.
-
-(** The checked constant: the term directed check first, the Cumul check as
-    a fallback. *)
-Definition direct_constant_check (retro : Retroknowledge.t) (kn : kername)
-    (raw : Ast.Env.constant_body) : partial (option Ast.Env.constant_body) :=
-  p_bind (direct_constant_declaration retro kn raw) (fun o => match o with
-  | Some _ => p_ret (Some (direct_constant_view declarations valid_instance raw))
-  | None => direct_bind (direct_constant_eta raw) (fun b => p_ret (Some (direct_constant_eta_view raw b)))
-  end).
 End Algorithm.
 
 (** Translation is injective at variables and sorts: an application node
@@ -639,78 +605,6 @@ Proof.
     destruct typed as [value [r [typeA [[equal rel]]]]]. cbn in equal, rel. subst r.
     split; [exact value|]. exists s. split; [exact typeA|]. constructor; split; [exact I|exact rel].
   - unfold trans_constant_body, direct_constant_view. rw erasedA erasedb. cbn. now rw plain.
-Qed.
-Lemma direct_constant_eta_correct kn raw :
-  exists result, direct_constant_eta declarations universes valid_sort valid_instance guard raw ↦ result /\
-    match result with
-    | None => True
-    | Some b' => exists b plan, raw.(Ast.Env.cst_body) = Some b /\
-        b' = template_cumul_elaborate plan (view b) /\
-        ∥ ∑ d, on_constant_decl (lift_typing typing) Σ kn d *
-          (trans_constant_body d = direct_constant_eta_view declarations valid_instance raw b') ∥
-    end.
-Proof.
-  unfold direct_constant_eta.
-  destruct raw.(Ast.Env.cst_quot) as [k|] eqn:plain.
-  { exists None. split; [apply hasdef_ret|exact I]. }
-  destruct raw.(Ast.Env.cst_body) as [rawb|] eqn:hasbody.
-  2: { exists None. split; [apply hasdef_ret|exact I]. }
-  pose proof (correct := template_direct_infer_terms_view_correct wfΣ hInj hNorm hComparison translated conversion
-    valid_sort valid_instance sorts instances guard guard_sound).
-  destruct (direct_sort_correct wfΣ hInj hNorm hComparison translated conversion _ _ _
-    (correct raw.(Ast.Env.cst_type) [] localenv_nil)) as [[s|] [sorted soundA]].
-  2: { exists None. split; [now apply direct_bind_none|exact I]. }
-  destruct (eqb (relevance_of_sort s) raw.(Ast.Env.cst_relevance)) eqn:rel.
-  2: { exists None. split; [|exact I]. eapply direct_bind_some; [exact sorted|]. rw rel. apply hasdef_ret. }
-  destruct soundA as [[A [typedA erasedA]]].
-  destruct (correct rawb [] localenv_nil) as [[B|] [inferred soundB]].
-  2: { exists None. split; [|exact I]. eapply direct_bind_some; [exact sorted|]. rw rel.
-       now apply direct_bind_none. }
-  destruct soundB as [[t [T [[typedt erasedt] erasedT]]]].
-  destruct (PCUICAnnotatedTypingBoundary.annotated_typing_boundary (wfΣ := wfΣ) typedt) as [sT sortedT].
-  destruct (@direct_model_conv_total cf gc pc pst Σ declarations backend conversion [] T A sT s sortedT typedA)
-    as [r ran].
-  pose proof (ran' := ran). cbn [trans_local map] in ran'. rw erasedT erasedA in ran'.
-  destruct r as [plan|].
-  2: { exists None. split; [|exact I]. eapply direct_bind_some; [exact sorted|]. rw rel.
-       eapply direct_bind_some; [exact inferred|]. eapply direct_bind_some; [exact ran'|apply hasdef_ret]. }
-  exists (Some (template_cumul_elaborate plan (view rawb))). split.
-  { eapply direct_bind_some; [exact sorted|]. rw rel.
-    eapply direct_bind_some; [exact inferred|]. eapply direct_bind_some; [exact ran'|apply hasdef_ret]. }
-  exists rawb, plan. split; [reflexivity|split; [reflexivity|]].
-  destruct (@direct_model_conv_sound cf gc pc pst Σ declarations backend conversion [] T A sT s plan
-    sortedT typedA ran) as [_ [elaborated _]].
-  destruct (elaborated t typedt) as [[t' [typedt' erasedt']]].
-  apply sq. exists {| cst_type := A; cst_body := Some t'; cst_universes := raw.(Ast.Env.cst_universes);
-    cst_relevance := raw.(Ast.Env.cst_relevance); cst_quot := None ; cst_height := raw.(Ast.Env.cst_height) |}. split.
-  - split; [|exact (box I)].
-    split; [exact typedt'|]. exists s. split; [exact typedA|].
-    constructor; split; [exact I|now apply eqb_eq in rel].
-  - unfold trans_constant_body, direct_constant_eta_view. cbn. rw erasedA erasedt' erasedt. now rw plain.
-Qed.
-
-Lemma direct_constant_check_correct (eq_surface : quot_eq_surface Σ.1 Σ.1.(retroknowledge).(Retroknowledge.retro_eq)) kn raw :
-  exists result, direct_constant_check declarations universes valid_sort valid_instance guard
-      Σ.1.(retroknowledge) kn raw ↦ result /\
-    match result with
-    | None => True
-    | Some c => ∥ ∑ d, on_constant_decl (lift_typing typing) Σ kn d * (trans_constant_body d = c) ∥ /\
-        (c = direct_constant_view declarations valid_instance raw \/
-         exists b plan, raw.(Ast.Env.cst_body) = Some b /\
-           c = direct_constant_eta_view declarations valid_instance raw (template_cumul_elaborate plan (view b)))
-    end.
-Proof.
-  destruct (direct_constant_declaration_correct eq_surface kn raw) as [[s|] [computed sound]].
-  { exists (Some (direct_constant_view declarations valid_instance raw)). split.
-    - unfold direct_constant_check. eapply hasdef_bind; [exact computed|apply hasdef_ret].
-    - split; [exact sound|now left]. }
-  destruct (direct_constant_eta_correct kn raw) as [[b'|] [ran spec]].
-  - exists (Some (direct_constant_eta_view declarations valid_instance raw b')). split.
-    + unfold direct_constant_check. eapply hasdef_bind; [exact computed|].
-      eapply direct_bind_some; [exact ran|apply hasdef_ret].
-    + destruct spec as [b [plan [eb [-> d]]]]. split; [exact d|]. right. now exists b, plan.
-  - exists None. split; [|exact I]. unfold direct_constant_check. eapply hasdef_bind; [exact computed|].
-    now apply direct_bind_none.
 Qed.
 End Correctness.
 

@@ -213,7 +213,6 @@ Definition eta_test_prefix : Ast.Env.global_declarations :=
 
 Ltac environment_test_exec :=
   cbv beta iota zeta delta [direct_global_declarations direct_global_declaration
-    direct_constant_check direct_constant_eta direct_constant_eta_view template_cumul_elaborate
     eta_test_prefix eta_test_nat eta_test_h eta_test_zero eta_test_d_type
     direct_constant_declaration direct_constant_view direct_declaration
     direct_freshb direct_registered_tags direct_registered direct_primitive_constant List.filter
@@ -322,6 +321,70 @@ Example environment_accepts_inner_arity_lift :
        (declaration_test_constant eta_test_nat
          (Some (Ast.tApp lift_test_f [Ast.tApp eta_test_h [eta_test_zero]])))) :: lift_test_prefix).
 Proof. lift_test_exec. Qed.
+
+(** Dependent use of an inner lift (TO_REVIEW.md 46): with
+    [P : (nat -> Type@{1}) -> Type@{1}],
+    [Q : forall F : nat -> Type@{1}, P F -> Type@{1}] and [p : P (h 0)], the
+    term [Q (h 0) p] is accepted unchanged. The expected type of [p] is
+    computed from the lifted argument, and its erasure is [P (h 0)]; the
+    declared type of [p] already needs the lift. *)
+Definition lift_test_P : Ast.term := Ast.tConst (declaration_test_kn "P") [].
+Definition lift_test_Q : Ast.term := Ast.tConst (declaration_test_kn "Q") [].
+Definition lift_test_p : Ast.term := Ast.tConst (declaration_test_kn "p") [].
+Definition lift_test_h0 : Ast.term := Ast.tApp eta_test_h [eta_test_zero].
+Definition lift_test_dependent_prefix : Ast.Env.global_declarations :=
+  (declaration_test_kn "p", Ast.Env.ConstantDecl (declaration_test_constant
+     (Ast.tApp lift_test_P [lift_test_h0]) None)) ::
+  (declaration_test_kn "Q", Ast.Env.ConstantDecl (declaration_test_constant
+     (Ast.tProd declaration_test_name eta_test_d_type
+       (Ast.tProd declaration_test_name (Ast.tApp lift_test_P [Ast.tRel 0]) (Ast.tSort Sort.type1))) None)) ::
+  (declaration_test_kn "P", Ast.Env.ConstantDecl (declaration_test_constant
+     (Ast.tProd declaration_test_name eta_test_d_type (Ast.tSort Sort.type1)) None)) :: eta_test_prefix.
+
+Ltac lift_dependent_test_exec :=
+  cbv beta iota zeta delta [lift_test_dependent_prefix lift_test_P lift_test_Q lift_test_p lift_test_h0];
+  environment_test_exec.
+
+Example environment_accepts_dependent_arity_lift :
+  direct_global_declarations false declaration_test_guard direct_reject_inductive
+    declaration_test_univs MetaRocq.Common.Environment.Retroknowledge.empty
+    ((declaration_test_kn "e", Ast.Env.ConstantDecl
+       (declaration_test_constant (Ast.tSort Sort.type1)
+         (Some (Ast.tApp lift_test_Q [lift_test_h0; lift_test_p])))) :: lift_test_dependent_prefix) ↦
+  Some ((declaration_test_kn "e", Ast.Env.ConstantDecl
+       (declaration_test_constant (Ast.tSort Sort.type1)
+         (Some (Ast.tApp lift_test_Q [lift_test_h0; lift_test_p])))) :: lift_test_dependent_prefix).
+Proof. lift_dependent_test_exec. Qed.
+
+(** Codomain subtyping under two binders: [h : nat -> nat -> Type@{0}] is
+    accepted at [nat -> nat -> Type@{1}], at top level and as an argument of
+    [f2 : (nat -> nat -> Type@{1}) -> nat], unchanged in both cases. *)
+Definition lift_test_binary_type : Ast.term :=
+  Ast.tProd declaration_test_name eta_test_nat eta_test_d_type.
+
+Example environment_accepts_binary_arity_lift :
+  direct_global_declarations false declaration_test_guard direct_reject_inductive
+    declaration_test_univs MetaRocq.Common.Environment.Retroknowledge.empty
+    ((declaration_test_kn "d2", Ast.Env.ConstantDecl
+       (declaration_test_constant lift_test_binary_type (Some eta_test_h))) :: eta_test_prefix) ↦
+  Some ((declaration_test_kn "d2", Ast.Env.ConstantDecl
+       (declaration_test_constant lift_test_binary_type (Some eta_test_h))) :: eta_test_prefix).
+Proof. cbv beta iota zeta delta [lift_test_binary_type]; environment_test_exec. Qed.
+
+Example environment_accepts_inner_binary_arity_lift :
+  direct_global_declarations false declaration_test_guard direct_reject_inductive
+    declaration_test_univs MetaRocq.Common.Environment.Retroknowledge.empty
+    ((declaration_test_kn "e2", Ast.Env.ConstantDecl
+       (declaration_test_constant eta_test_nat
+         (Some (Ast.tApp (Ast.tConst (declaration_test_kn "f2") []) [eta_test_h])))) ::
+     (declaration_test_kn "f2", Ast.Env.ConstantDecl (declaration_test_constant
+       (Ast.tProd declaration_test_name lift_test_binary_type eta_test_nat) None)) :: eta_test_prefix) ↦
+  Some ((declaration_test_kn "e2", Ast.Env.ConstantDecl
+       (declaration_test_constant eta_test_nat
+         (Some (Ast.tApp (Ast.tConst (declaration_test_kn "f2") []) [eta_test_h])))) ::
+     (declaration_test_kn "f2", Ast.Env.ConstantDecl (declaration_test_constant
+       (Ast.tProd declaration_test_name lift_test_binary_type eta_test_nat) None)) :: eta_test_prefix).
+Proof. cbv beta iota zeta delta [lift_test_binary_type]; environment_test_exec. Qed.
 
 (** The lift only goes up: [g : (nat -> Type@{0}) -> nat] rejects an argument
     of type [nat -> Type@{1}]. *)

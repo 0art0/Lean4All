@@ -216,20 +216,18 @@ Proof.
            apply (proj2 (direct_registered_tags_spec _ _ _)) in hc. rw registered in hc.
            exact (invs _ (shape _ hc)). }
     pose proof (retroI := retroknowledge_wellformed_of_env Σ hretro).
-    destruct (direct_constant_check_correct wfΣ hInj hNorm hComparison
+    destruct (direct_constant_declaration_correct wfΣ hInj hNorm hComparison
       (completed_direct_environment_contract wfΣ decls translated)
       (completed_direct_conversion_contract wfΣ hInj hHeads hNorm hComparison decls translated)
       (direct_sortb use_sprop (global_ext_levels Σ)) (direct_instanceb (global_ext_levels Σ) Σ)
       (direct_sortb_spec Σ) (direct_instanceb_spec _ _) _ guarded
       (surface_inductives_quot_eq _ (Retroknowledge.retro_eq retro) surface) kn rawc)
-      as [[c|] [computed spec]].
-    + destruct spec as [sound shape]. eexists. split.
+      as [[s|] [computed sound]].
+    + eexists. split.
       * try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated). eapply direct_bind_some; [exact computed|apply hasdef_ret].
-      * assert (same : c.(Ast.Env.cst_universes) = rawc.(Ast.Env.cst_universes)).
-        { now destruct shape as [->|[b [plan [_ ->]]]]. }
-        destruct sound as [[d [typed erased]]]. apply sq. exists (ConstantDecl d).
+      * destruct sound as [[d [typed erased]]]. apply sq. exists (ConstantDecl d).
         assert (equal : d.(cst_universes) = rawc.(Ast.Env.cst_universes)).
-        { etransitivity; [exact (f_equal Ast.Env.cst_universes erased)|exact same]. }
+        { exact (f_equal Ast.Env.cst_universes erased). }
         split; [split; [split|]|]; cycle 3.
         { apply surface_inductives_cons; [exact surface|discriminate]. }
         -- refine {| kn_fresh := fresh; on_udecl_udecl := _; on_global_decl_d := _ |}.

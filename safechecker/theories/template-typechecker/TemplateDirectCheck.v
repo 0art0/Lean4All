@@ -477,7 +477,7 @@ Proof using wfΣ hInj hNorm hComparison translated signatures backend conversion
       * eapply direct_bind_some; [exact computed|].
         eapply direct_bind_some; [exact compared|apply hasdef_ret].
       * destruct (@direct_model_cumul_sound cf gc pc pst Σ declarations backend conversion _ _ _ _ _ _
-          sortedX sorted compared) as [_ [_ [raised]]].
+          sortedX sorted compared) as [_ [raised]].
         destruct (PCUICRaiseLift.raise_lift wfΣ hNorm hInj hComparison typed sorted raised)
           as [t' [typed' shape]].
         apply sq. exists t'. split; [exact typed'|].

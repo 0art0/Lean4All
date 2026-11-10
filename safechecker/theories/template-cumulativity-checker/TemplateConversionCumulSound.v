@@ -3,9 +3,9 @@
 
     An accepted comparison of an inferred type [B] with an expected type [A]
     is sound in two ways.  The plan [cumul_conv] means the two types are
-    related by a chain.  Any plan elaborates every term of type [B] into a
-    term of type [A] whose Template image is the elaboration the checker
-    computes.  The proof only uses two properties of the split backend: the
+    related by a chain.  Any plan means [B] is raised into [A]
+    ([PCUICArityRaise.Raise]), which is what the check of a term against an
+    expected type uses.  The proof only uses two properties of the split backend: the
     weak head normal forms it returns, and the soundness of its conversion
     of types. *)
 From MetaRocq.Utils Require Import utils.
@@ -119,8 +119,6 @@ Context (conv : forall Γ B A sB sA, typing Σ Γ B (tSort sB) -> typing Σ Γ A
 
 Definition cumul_sound Γ B A plan : Prop :=
   (plan = cumul_conv -> ∥ Chain Σ Γ B A ∥) /\
-  (forall t0, typing Σ Γ t0 B ->
-    ∥ ∑ t', typing Σ Γ t' A × (trans t' = template_cumul_elaborate plan (trans t0)) ∥) /\
   ∥ PCUICArityRaise.Raise Σ Γ B A ∥.
 
 Definition cumul_post (q : template_cumul_request) (r : template_cumul_response q) : Prop :=
@@ -164,8 +162,7 @@ Proof. exact (chain_target_sorted_any wfΣ ch s). Qed.
 (** Two types related by a chain: the plan [cumul_conv]. *)
 Lemma cumul_conv_leaf {Γ B A} : ∥ Chain Σ Γ B A ∥ -> cumul_sound Γ B A cumul_conv.
 Proof.
-  intros [ch]. split; [now constructor|split; [|constructor; exact (PCUICArityRaise.raise_chain _ _ _ _ ch)]].
-  intros t0 ht. constructor. exists t0. split; [exact (chain_retype wfΣ ch ht)|reflexivity].
+  intros [ch]. split; [now constructor|constructor; exact (PCUICArityRaise.raise_chain _ _ _ _ ch)].
 Qed.
 
 Lemma chain_sort_step {Γ b a s} :
@@ -205,13 +202,9 @@ Proof.
     + apply cumul_conv_leaf. constructor.
       exact (chain_trans chB (chain_trans
         (chain_sort_step hHB wa (template_sort_compare_sound _ _ _ cmp)) (chain_sym chA))).
-    + split; [discriminate|split].
-      * intros t0 ht. constructor. exists (tUp b a t0).
-        split; [|reflexivity].
-        exact (chain_retype wfΣ (chain_sym chA) (type_Up _ _ _ _ _
-          (chain_retype wfΣ chB ht) wa (template_sort_leq_sound _ _ _ leq))).
-      * constructor. exact (PCUICArityRaise.raise_sort _ _ _ _ b a chB (chain_sym chA) wa
-          (template_sort_leq_sound _ _ _ leq)).
+    + split; [discriminate|].
+      constructor. exact (PCUICArityRaise.raise_sort _ _ _ _ b a chB (chain_sym chA) wa
+        (template_sort_leq_sound _ _ _ leq)).
   - cbn [template_cumul_heads].
     destruct (eqb (binder_relevance na) (binder_relevance na')) eqn:rel; cbn [orec_ind_step];
       [|intros ?????? ??? [=]].
@@ -236,24 +229,16 @@ Proof.
     pose proof (normal_ctx_transport_vass_chain (na := na') (na' := na) (s' := sD) wfΣ hw' (chain_sym cd)) as tr.
     pose proof (tr.2.1 [] _ _ hX0) as hX0'. cbn in hX0'.
     destruct (IH (Γ ,, vass na' sD' D0') X0 A0' sX sA' plan' eq_refl hX0' hA0' eq_refl)
-      as [ihc [ihe [ihr]]].
+      as [ihc [ihr]].
     destruct (cumul_plan_prod_cases na' (trans D0') plan') as [->|eplan].
     + cbn [cumul_prod_plan]. apply cumul_conv_leaf. destruct (ihc eq_refl) as [cc].
       pose proof (eqb_eq _ _ rel) as annots.
       pose proof (product_chain_lifted wfΣ norm inj hComp hHA hHB (eq_sym annots)
         (chain_sym cd) hX0' (chain_sym cc)) as pp.
       constructor. exact (chain_trans chB (chain_trans (chain_sym pp) (chain_sym chA))).
-    + rewrite eplan. split; [discriminate|split].
-      2:{ constructor. exact (PCUICArityRaise.raise_prod _ _ _ _ na sD sX D0 X0 na' sD' sA' D0' A0'
-            chB (chain_sym cd) (chain_sym chA) ihr). }
-      intros t0 ht.
-      destruct (eta_body_typing wfΣ (chain_retype wfΣ chB ht) (chain_sym cd) hD0')
-        as (sA0 & sB0 & A0 & B0 & happ).
-      destruct (ihe _ happ) as [(t'' & ht'' & et'')].
-      constructor. exists (tLambda na' sD' sA' D0' A0' t''). split.
-      * exact (chain_retype wfΣ (chain_sym chA) (type_Lambda _ _ _ _ _ _ _ _ hD0' hA0' ht'')).
-      * cbn [trans template_cumul_elaborate]. rewrite et''. cbn [trans].
-        rewrite trans_lift. reflexivity.
+    + rewrite eplan. split; [discriminate|].
+      constructor. exact (PCUICArityRaise.raise_prod _ _ _ _ na sD sX D0 X0 na' sD' sA' D0' A0'
+        chB (chain_sym cd) (chain_sym chA) ihr).
   - rewrite other. cbn [orec_bind o_lift orec_ind_step]. intros hc.
     destruct (value _ hc) as [[]|] eqn:EC; cbn [orec_ind_step cumul_accept];
       intros Γ B A sB sA plan e hB hA hr; try discriminate.

@@ -218,8 +218,6 @@ theories/environment-checker/TemplateUniformityPublicTests.v
 theories/pipeline/TemplateExportPipeline.v
 theories/pipeline/TemplateExportPipelineTests.v
 theories/pipeline/TemplateExportSupport.v
-theories/pipeline/TemplateKernelEtaExport.v
-theories/pipeline/TemplateKernelEtaView.v
 theories/pipeline/TemplateKernelViewErase.v
 theories/pipeline/TemplateKernelViewExport.v
 theories/pipeline/TemplateKernelViewTests.v

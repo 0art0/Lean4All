@@ -171,8 +171,8 @@ Class direct_conversion_contract {cf : checker_flags} {gc : GuardChecker} {pc : 
         (trans_local Γ) (trans X) (trans Y) ↦ Some answer /\
       (answer = true <-> ∥ PCUICConversionChain.Chain Σ Γ X Y ∥);
   (** The Cumul comparison of a declaration's top level check (note 63):
-      it accepts every raise, and an accepted plan elaborates a term of the
-      inferred type into one of the expected type, read back up to eta. *)
+      it accepts every raise, and an accepted plan means the inferred type
+      is raised into the expected one. *)
   direct_model_conv_complete : forall Γ X A sX sA,
     typing Σ Γ X (tSort sX) -> typing Σ Γ A (tSort sA) -> PCUICArityRaise.Raise Σ Γ X A ->
     exists plan, @direct_backend_cumul declarations (template_universes Σ) backend

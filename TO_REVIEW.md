@@ -3210,6 +3210,8 @@ redex body is checked against the interpolant as written above.
 
 ## 63. Staging of the Cumul check: elaboration only at declaration checks (RULED 2026-11-08)
 
+(The elaboration at declaration checks is retired by note 111.)
+
 RULED 2026-11-08, user's wording: "go with 63 and 67".
 
 Ruling 60 (a) together with note 46 (1) makes every check elaborate and
@@ -3379,6 +3381,8 @@ being that statement.
 
 ## 69. Constants fall back to the Cumul check; constants are read back up to eta (RULED 2026-11-08)
 
+(Superseded by note 111: the fallback is retired and constants are read back unchanged.)
+
 RULED 2026-11-08, user's wording: "go with 68 and 69".
 
 Working decision implementing note 63.  `direct_constant_check`
@@ -3493,6 +3497,8 @@ restoration (`nested_restore_marker_substitution_erasure`,
 
 ## 74. The kernel view is a relation at constants elaborated by Cumul (RULED 2026-11-08)
 
+(Superseded by note 111: the kernel view is an equality again.)
+
 RULED 2026-11-08: go with (a).
 
 Since the constant Cumul fallback of note 69, `direct_constant_check` may
@@ -3547,6 +3553,8 @@ this run only `UntypedRelevance.v` was ported (the section and
 the rest of the port is left for a later run.
 
 ## 76. The round trips are stated about the view, the checked environment being its eta expansion at fallback constants (RULED 2026-11-09)
+
+(Superseded by note 111: the round trips are stated about the checked environment, which is the view.)
 
 RULED 2026-11-09: go with 75, 76, 77 and 78.
 
@@ -4828,6 +4836,7 @@ interpolation (`SynRaise`) is not closed under arity lifts either. So the
    comparison; whether to retire it is left to the user. Ruled: retired
    after the port (its own final step, once the groups, the set model, the
    tests and the gate are green).
+   Done in note 111.
 
 **Consequences.** The checker accepts strictly more (every raise the Cumul
 comparison accepts, at every position, including under a lambda whose
@@ -4846,7 +4855,15 @@ above anyway, and then the pushes prove nothing more.
 **State.** DONE in `typing/TemplateDirectCheck.v`,
 `typing/TemplateDirectCheckEliminations.v`,
 `typing/TemplateDirectCheckCompleteness.v`,
-`template/TemplateConversionCumulSound.v`; tests in progress.
+`template/TemplateConversionCumulSound.v`. Tests in
+`typing/TemplateDirectDeclarationTests.v`:
+`environment_accepts_top_level_arity_lift`,
+`environment_accepts_inner_arity_lift` (`f (h 0)`),
+`environment_accepts_dependent_arity_lift` (`Q (h 0) p`, the term of note
+46), `environment_accepts_binary_arity_lift`,
+`environment_accepts_inner_binary_arity_lift` (two binders),
+`environment_rejects_inner_arity_lowering`; each accepted declaration is
+returned unchanged.
 
 ---
 
@@ -5021,8 +5038,9 @@ root of a body nothing changes. The statements of the roots are unchanged.
 **State.** `PCUICCumulativitySpec.v` and the four transport lemmas of pcuic
 (`isLambda_up_subst_instance`, `isLambda_up_rename`, `isLambda_up_inst`,
 `wf_fixpoint_raised`) are edited; `TemplateRecursiveWellformed.v` uses
-`direct_isLambda_up`. The set model's renaming lemma `wffix_rn`
-(`NestedInductiveRenamingTyping.v`) follows with plan step 4.
+`direct_isLambda_up`; pcuic and the safechecker build with it. The set
+model's renaming lemma `wffix_rn` (`NestedInductiveRenamingTyping.v`) is
+NOT DONE: the set model has no arity lift yet (plan step 4).
 
 ---
 
@@ -5269,6 +5287,147 @@ at a product through its erasure.
 **State.** DONE; the untyped group builds. `untyped_complete`,
 `untyped_complete_from_tops` and `untyped_complete_from_obligations` keep
 their statements.
+
+## 111. The eta fallback of the declaration checker is retired; the checked constant is read back unchanged (decided, to review)
+
+Final step of the ruling "go with 102 to 106 and retire the eta fallback
+after". It supersedes notes 63 (the elaboration at declaration checks),
+69, 74 and 76, and item 4 of note 105.
+
+**Why it is safe.** Since note 105 the term directed check of a constant is
+inference followed by the Cumul comparison (`template_backend_cumul`) of the
+inferred type with the declared one. The fallback of note 69
+(`direct_constant_eta`) ran the same sort check, the same relevance test,
+the same inference and the same comparison, and then elaborated the body by
+the plan. So it could only be reached when it was going to fail. This was
+proved against the tree before the removal (scratch lemma, not kept in the
+tree):
+
+```
+Lemma direct_constant_eta_dead decls universes
+    `{backend : template_split_backend decls universes}
+    valid_sort valid_instance guard retro kn raw b' :
+  direct_constant_declaration decls universes valid_sort valid_instance
+    guard retro kn raw ↦ None ->
+  direct_constant_eta decls universes valid_sort valid_instance guard raw
+    ↦ Some b' -> False.
+```
+
+Its `Print Assumptions` shows the primitive integer, float and string
+axioms only.
+
+**Removed.**
+- `typing/TemplateDirectDeclarationCheck.v`: `direct_constant_eta`,
+  `direct_constant_eta_view`, `direct_constant_check` and their soundness
+  lemmas `direct_constant_eta_correct`, `direct_constant_check_correct`;
+  `typing/TemplateDirectDeclarationCheckCompleteness.v`:
+  `direct_constant_check_complete`. The callers use
+  `direct_constant_declaration_correct` and
+  `direct_constant_declaration_complete`, which are unchanged.
+  `typing/TemplateDirectEnvCheck.v` calls
+  `direct_constant_declaration` again and returns
+  `ConstantDecl (direct_constant_view decls valid_instance c)`.
+- `template/TemplateConversionCumul.v`: `template_cumul_elaborate`,
+  `template_eta_expansion`, `template_cumul_elaborate_expansion`. The plan of
+  `template_backend_cumul` is kept; only whether there is one is read.
+- `typing/TemplateDirectEnvCheck.v`: `template_eta_adaptation`,
+  `direct_decl_adaptation`, `constant_adaptation_eta`,
+  `direct_constant_check_adaptation`.
+- `kernel/TemplateKernelView.v`: `kernel_constant_eta`, `kernel_universes`
+  (used by it only), `kernel_decl_rel`, `kernel_decls_rel`, `kernel_env_rel`,
+  `kernel_decls_view_rel`, `kernel_env_view_rel`,
+  `kernel_constant_check_inv`.
+- The files `pipeline/TemplateKernelEtaView.v` and
+  `pipeline/TemplateKernelEtaExport.v` whole (`eta_rel`, `norm_rel`,
+  `decl_body_rel`, `env_body_rel`, `kernel_env_rel_view`,
+  `kernel_env_rel_exportable`, `exportable_cumul_elaborate` and the helper
+  lemmas that served them only), and their two lines of
+  `safechecker/_RocqProject.in`.
+- `pipeline/TemplateRocqRoundtrip.v`: `rocq_decl_in_eta`,
+  `kernel_same_types_body`, `kernel_decls_rel_names` (replaced by
+  `kernel_decls_view_names`), and the view only forms `rocq_roundtrip_view`,
+  `rocq_decls_in_view`, `rocq_decls_cover_view`, which the `_of_view`
+  theorems below now subsume.
+- `pipeline/TemplateLeanRoundtrip.v`: `lean_roundtrip_of_rel`.
+
+**Statements, old and new.** Every change replaces a statement up to eta by
+the same statement with equality; none is weaker.
+
+1. `check_template_kernel_environment_view` and
+   `run_template_nested_kernel_environment_view`
+   (`kernel/TemplateKernelView.v`, `kernel/TemplateNestedKernel.v`).
+   Old conclusion: `kernel_env_rel raw Σt /\ kernel_env_ok raw`.
+   New conclusion: `Σt = kernel_env_view raw /\ kernel_env_ok raw`.
+2. `direct_declarations_adaptation` and `direct_global_declaration_correct`
+   (`typing/TemplateDirectEnvCheck.v`).
+   Old: `direct_decl_adaptation raw checked`.
+   New: `global_decl_adaptation template_adaptation raw checked`.
+3. `Driver.streamed_roundtrip` and
+   `TemplateNestedExportPipeline.run_unified_roundtrip`.
+   Old: `kernel_env_rel raw Σt /\
+   env_body_rel eta_rel (kernel_env_view raw) Σt /\ ...`, the round trip
+   conjuncts being stated about `kernel_env_view raw`.
+   New: `Σt = kernel_env_view raw /\ ...`, the round trip conjuncts being
+   stated about `Σt`: `back_d (spec_of d) f Σt = Some (norm_d (spec_of d) f)`,
+   `forall Σ', back_d (spec_of d) f Σ' = Some (norm_d (spec_of d) f) ->
+   back_equiv_d (spec_of d) Σt Σ'`, `decls_in_d d f Σt` and
+   `decls_cover_d d f Σt`.
+4. `TemplateNestedExportPipeline.run_unified_roundtrip_rocq`.
+   Old: `kernel_env_rel f Σt /\ env_body_rel eta_rel (kernel_env_view f) Σt`
+   followed by conjuncts about `kernel_env_view f`.
+   New: `Σt = kernel_env_view f` followed by `back_rocq f Σt = Some
+   (norm_template f)`, `env_erased f Σt` and the declaration conjuncts about
+   `Σt`.
+5. `pipeline/TemplateLeanRoundtrip.v`. The hypothesis
+   `kernel_env_rel raw Σt /\ kernel_env_ok raw` becomes
+   `Σt = kernel_env_view raw /\ kernel_env_ok raw`. The root
+   `lean_roundtrip_proved` (hypotheses unchanged: `lean_admissible f = true`,
+   `import_lean f ↦ ImportOk raw`,
+   `run_template_nested_kernel_environment sprop raw ↦ Some Σt`) concluded
+   `exists Σv, env_body_rel eta_rel Σv Σt /\ back_lean f Σv = Some (norm_lean
+   f)`; it concludes `back_lean f Σt = Some (norm_lean f)`.
+   `lean_roundtrip_of_rel`, which had the old conclusion from the relation,
+   is removed; `lean_roundtrip_of_view` (a `Lemma` before) is the `Theorem`
+   the root is proved from.
+6. `pipeline/TemplateRocqRoundtrip.v`. The `rocq_*_of_rel` theorems are
+   named `rocq_*_of_view` again, with hypothesis
+   `Σt = kernel_env_view f /\ kernel_env_ok f`
+   (`rocq_checked_exportable_of_view`, `rocq_view_norm_of_view`,
+   `rocq_roundtrip_proved_of_view`, `rocq_erased_of_view`,
+   `rocq_decls_in_of_view`, `rocq_decls_cover_of_view`,
+   `rocq_decls_verbatim_of_view`, `rocq_named_erased_of_view`).
+   The root `rocq_roundtrip_proved` (hypotheses unchanged) and
+   `rocq_roundtrip_proved_of_rel` concluded `exists g, back_rocq f Σt = Some g
+   /\ env_body_rel (norm_rel eta_rel) (norm_template f) g`;
+   `rocq_roundtrip_proved` and `rocq_roundtrip_proved_of_view` conclude
+   `back_rocq f Σt = Some (norm_template f)`. `rocq_erased_of_rel` concluded
+   `env_erased f (kernel_env_view f) /\
+   env_body_rel eta_rel (kernel_env_view f) Σt`; `rocq_erased_of_view`
+   concludes `env_erased f Σt`.
+7. `cumul_sound` (`template/TemplateConversionCumulSound.v`), the soundness
+   invariant of `template_backend_cumul`.
+   Old: `(plan = cumul_conv -> ∥ Chain Σ Γ B A ∥) /\
+   (forall t0, typing Σ Γ t0 B -> ∥ ∑ t', typing Σ Γ t' A ×
+   (trans t' = template_cumul_elaborate plan (trans t0)) ∥) /\
+   ∥ PCUICArityRaise.Raise Σ Γ B A ∥`.
+   New: `(plan = cumul_conv -> ∥ Chain Σ Γ B A ∥) /\
+   ∥ PCUICArityRaise.Raise Σ Γ B A ∥`.
+   The middle conjunct had no user once the fallback was gone: the check
+   reads the raise only (`typing/TemplateDirectCheck.v`,
+   `direct_check_sound`). This is the one place where a conjunct is dropped
+   and not strengthened; it is an internal invariant, not a root.
+
+**Roots.** `check_template_kernel_environment_sound`,
+`check_template_kernel_environment_complete`, `isconv_template_split_total`,
+`isconv_template_iff`, and the nested and untyped soundness and completeness
+roots keep their statements. The round trip roots change as in 3 to 6 above
+and only by becoming equalities.
+
+**Tests.** No test statement and no expected answer changes. In
+`typing/TemplateDirectDeclarationTests.v` only the unfolding list of
+`environment_test_exec` loses the removed names.
+
+**State.** DONE.
 
 # Block merged from `fully-annotated-syntax` (merge of 2026-11-09)
 
