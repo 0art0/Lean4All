@@ -333,6 +333,12 @@ Definition test_environments : list (string * string * string * Ast.Env.global_e
    ("native_large", sprop, ACCEPT, native_with "native_large" (Ast.tInd native_ind [])
       (Some (native_nat (N.shiftl 1 4096))));
    ("native_mixed", sprop, ACCEPT, native_conversion_env (native_nat 5) (native_chain 5));
+   ("native_large_equal", sprop, ACCEPT, native_conversion_env
+      (native_nat (N.shiftl 1 4096)) (native_nat (N.shiftl 1 4096)));
+   ("native_large_unequal", sprop, REJECT, native_conversion_env
+      (native_nat (N.shiftl 1 4096)) (native_nat (N.succ (N.shiftl 1 4096))));
+   ("native_million_unequal", sprop, REJECT, native_conversion_env
+      (native_nat 1000000) (native_nat 1000001));
    ("native_wrong_value", sprop, REJECT, native_conversion_env (native_nat 4) (native_chain 5));
    ("native_case_zero", sprop, ACCEPT, native_conversion_env (native_case 0) (native_nat 0));
    ("native_case_succ", sprop, ACCEPT, native_conversion_env (native_case 1) (native_nat 0));

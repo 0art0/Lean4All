@@ -1,3 +1,12 @@
+From MetaRocq.TemplatePCUIC Require Import TemplateNatLiteralComparison.
+Lemma template_native_disjoint_inductive ind inst args right :
+ template_native_disjoint (Ast.mkApps (Ast.tInd ind inst) args) right = false.
+Proof. destruct args; reflexivity. Qed.
+
+Lemma template_native_disjoint_inductive_right left ind inst args :
+ template_native_disjoint left (Ast.mkApps (Ast.tInd ind inst) args) = false.
+Proof. destruct args; destruct left; reflexivity. Qed.
+
 (* Distributed under the terms of the MIT license. *)
 From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 From MetaRocq.SafeChecker Require Import TemplateConversionEnvironmentModel TemplateConversionBackend.
@@ -814,7 +823,7 @@ Proof.
    injection same as ->. apply template_backend_compare_shortcut. exact shortcut.
  - apply (orec_returns_graph body (split_compare _ _ _ _ _ _ _ _)); try template_split_unfold backend.
    change (orec_returns body (TemplateSplit.compare_step declarations universes Γ A s Δ B r t u) (Some answer)).
-   unfold TemplateSplit.compare_step. rw shortcut nonproof.
+   unfold TemplateSplit.compare_step. rw shortcut nonproof (template_native_disjoint_stopped declarations universes Γ t u term_left).
    eapply template_backend_bind; [apply template_backend_head; exact type_left|].
    eapply template_backend_bind; [apply template_backend_head; exact type_right|].
    rw (template_split_nonproduct_match A B _ _ _ left_nonproduct right_nonproduct).
@@ -1909,6 +1918,7 @@ Proof.
      (trans_local Δ) (Ast.tSort Sort.type0) (Sort.super Sort.type0)
      (trans (tInd ind inst args)) (trans (tInd ind' inst' args'))) (Some answer)).
    unfold TemplateSplit.compare_step. rw shortcut. cbn [Sort.is_sprop Sort.super].
+   cbn [trans]. rw template_native_disjoint_inductive.
    eapply template_backend_bind; [apply template_backend_head, template_backend_whnf_sort|].
    eapply template_backend_bind; [apply template_backend_head, template_backend_whnf_sort|].
    eapply template_backend_bind.
@@ -2200,6 +2210,7 @@ Proof.
  unfold TemplateSplit.compare_step in computed |- *.
  destruct (template_partial_shortcut t u); [exact computed|].
  destruct (Sort.is_sprop s && Sort.is_sprop r); [exact computed|].
+ destruct (template_native_disjoint t u) in computed |- *; [exact computed|].
  destruct (template_split_bind_inv declarations universes _ _ _ computed)
    as [[failed _]|[left [left_run rest]]].
  - discriminate (template_split_head_sort_result Γ S None failed).
@@ -2386,7 +2397,8 @@ Proof.
  change (orec_returns body (TemplateSplit.compare_step declarations universes Γ
    (Ast.tSort Sort.type0) (Sort.super Sort.type0) Δ
    (Ast.tSort Sort.type0) (Sort.super Sort.type0) t u) (Some false)).
- unfold TemplateSplit.compare_step. rw shortcut. cbn [Sort.is_sprop Sort.super].
+ unfold TemplateSplit.compare_step. rw shortcut (template_native_disjoint_stopped declarations universes Γ t u runL).
+ cbn [Sort.is_sprop Sort.super].
  eapply template_backend_bind; [apply template_backend_head, template_backend_whnf_sort|].
  eapply template_backend_bind; [apply template_backend_head, template_backend_whnf_sort|].
  eapply template_backend_bind; [apply template_backend_head; exact runL|].
@@ -2903,6 +2915,7 @@ Proof.
  - pose proof (orec_returns_ret_inv body _ _ compared) as same. subst result.
    now apply template_split_type_worker_shortcut.
  - cbn [Sort.is_sprop Sort.super] in compared.
+   rw (template_native_disjoint_stopped declarations universes Γ t u left) in compared.
    destruct (template_split_bind_inv declarations universes _ _ _ compared)
      as [[failed _]|[A [runA rest]]].
    { discriminate (template_split_head_sort_result declarations universes Γ Sort.type0 None failed). }
@@ -2926,6 +2939,7 @@ Qed.
 
 Lemma template_split_type_comparison_prefix Γ Δ t u t' u' result
  (shortcut : template_partial_shortcut t u = false)
+ (binary : template_native_disjoint t u = false)
  (left : graph body (split_local (request_whnf Γ t)) (Some t'))
  (right : graph body (split_local (request_whnf Δ u)) (Some u'))
  (stoppedL : graph body (split_local (request_whnf Γ t')) (Some t'))
@@ -2938,7 +2952,7 @@ Proof.
  apply (orec_returns_graph body (split_compare _ _ _ _ _ _ _ _)); try template_split_unfold backend.
  change (exec (TemplateSplit.compare_step declarations universes Γ (Ast.tSort Sort.type0)
    (Sort.super Sort.type0) Δ (Ast.tSort Sort.type0) (Sort.super Sort.type0) t u) result).
- unfold TemplateSplit.compare_step. rw shortcut. cbn [Sort.is_sprop Sort.super].
+ unfold TemplateSplit.compare_step. rw shortcut binary. cbn [Sort.is_sprop Sort.super].
  eapply template_backend_bind; [apply template_backend_head, template_backend_whnf_sort|].
  eapply template_backend_bind; [apply template_backend_head, template_backend_whnf_sort|].
  eapply template_backend_bind; [apply template_backend_head; exact left|].
@@ -3187,6 +3201,8 @@ Proof.
  destruct computed as [answer [graph_computed verdict]].
  unfold template_split_type_agreement. exists answer. split.
  - exact (template_split_type_comparison_prefix declarations _ _ _ _ _ _ _ shortcut
+     ltac:(destruct (template_type_origin_left p) as [code];
+       eapply (template_native_disjoint_code_false wfΣ hNorm hInj); exact code)
      runL runR stoppedL stoppedR graph_computed).
  - split; intro yes; [apply same_conversion, verdict, yes|apply verdict, same_conversion, yes].
 Qed.
@@ -3426,6 +3442,7 @@ Lemma template_split_record_graph Γ Δ ind inst args inst' args' t u f g s r md
  (instances : cmp_universe_instance (compare_universe Σ Conv) inst inst')
  (nonproof : Sort.is_sprop s = false)
  (shortcut : template_partial_shortcut (trans t) (trans u) = false)
+ (binary : template_native_disjoint (trans t) (trans u) = false)
  (left_head : graph body (split_local (request_whnf (trans_local Γ) (trans t))) (Some (trans f)))
  (right_head : graph body (split_local (request_whnf (trans_local Δ) (trans u))) (Some (trans g)))
  (walk : exec (TemplateSplit.telescope (trans_local Γ) (trans_local Δ) [] []
@@ -3441,7 +3458,7 @@ Proof.
  apply (orec_returns_graph body (split_compare _ _ _ _ _ _ _ _)); try template_split_unfold backend.
  change (exec (TemplateSplit.compare_step declarations universes (trans_local Γ)
    (trans (tInd ind inst args)) s (trans_local Δ) (trans (tInd ind inst' args')) r (trans t) (trans u)) (Some answer)).
- unfold TemplateSplit.compare_step. rw shortcut nonproof. cbn [andb].
+ unfold TemplateSplit.compare_step. rw shortcut nonproof binary. cbn [andb].
  eapply template_backend_bind.
  { apply template_backend_head. apply (template_partial_simulate_ind declarations universes
      (model := template_split_local_model declarations universes)). }
@@ -3600,6 +3617,10 @@ Theorem template_split_record_agreement (parent : origin_view_problem (Σ := Σ)
    template_partial_evidence_lt residual evidence -> template_split_value_agreement declarations child) :
  template_split_value_agreement declarations parent.
 Proof.
+ destruct (template_native_disjoint (trans parent.(origin_request).(problem_left))
+   (trans parent.(origin_request).(problem_right))) eqn:binary.
+ { exact (template_split_native_value_agreement wfΣ hInj hHeads hNorm declarations parent nonproof binary). }
+
  pose proof represented as retained.
  destruct represented as [[left [right [forest [repL repR]]]] syntax].
  assert (own_nonproof : Sort.is_sprop parent.(request_origin).(origin_sort) = false).
@@ -3655,7 +3676,7 @@ Proof.
      parent.(origin_request).(problem_sort) parent.(request_origin).(origin_sort) md id cd answer declared record
      (annotated_scrutinee_instance (wfΣ := wfΣ) (proj1 declared) sourceL)
      (annotated_scrutinee_instance (wfΣ := wfΣ) (proj1 declared) sourceR)
-     instances nonproof shortcut runL runR walk).
+     instances nonproof shortcut binary runL runR walk).
  - exact (iff_trans correct (iff_sym conversion)).
 Qed.
 

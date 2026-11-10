@@ -1,3 +1,4 @@
+From MetaRocq.TemplatePCUIC Require Import TemplateNatLiteralComparison.
 (* Distributed under the terms of the MIT license. *)
 (** Direct Template comparison with separate contexts and assigned types.
     Reduction, inference and binder descent preserve each operand's context.
@@ -228,6 +229,7 @@ Definition record_step declarations universes Γ Δ ind inst args inst' args' t 
 Definition compare_step declarations universes Γ A s Δ B r t u : action bool :=
  if template_partial_shortcut t u then pure (Some true) else
  if Sort.is_sprop s && Sort.is_sprop r then pure (Some true) else
+ if template_native_disjoint t u then pure (Some false) else
  let* A' := head Γ A in let* B' := head Δ B in
  match A',B' with
  | T.tProd na dom cod,T.tProd nb dom' cod' =>

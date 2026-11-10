@@ -1,3 +1,4 @@
+From MetaRocq.TemplatePCUIC Require Import TemplateNatLiteralComparison.
 (* Distributed under the terms of the MIT license. *)
 From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 From MetaRocq.SafeChecker Require Import TemplateConversionEnvironmentModel TemplateConversionBackend TemplateConversionTwoContexts.
@@ -44,12 +45,12 @@ Local Open Scope type_scope.
 
 (** The nonrecursive prefix of [template_partial_shortcut]. *)
 Definition template_partial_probe (x y : Ast.term) : bool :=
- if eqb_template_term x y then true else
+ if TemplateSyntaxEquality.eqb_template_term x y then true else
  match template_surface_step x, template_surface_step y with
  | Some x', Some y' =>
-     eqb_template_term x' y || eqb_template_term x y' || eqb_template_term x' y'
- | Some x', None => eqb_template_term x' y
- | None, Some y' => eqb_template_term x y'
+     TemplateSyntaxEquality.eqb_template_term x' y || TemplateSyntaxEquality.eqb_template_term x y' || TemplateSyntaxEquality.eqb_template_term x' y'
+ | Some x', None => TemplateSyntaxEquality.eqb_template_term x' y
+ | None, Some y' => TemplateSyntaxEquality.eqb_template_term x y'
  | None, None => false
  end.
 
@@ -73,7 +74,7 @@ Proof.
    exact (template_erasure_agreement wfΣ hInj hNorm a b Γ Γ' A B same
      (conv_typing wfΣ _  _ _ _ ca).2 (conv_typing wfΣ _  _ _ _ cb).2). }
  unfold template_partial_probe in accepted.
- destruct (eqb_template_term (trans t) (trans u)) eqn:same.
+ destruct (TemplateSyntaxEquality.eqb_template_term (trans t) (trans u)) eqn:same.
  - apply (@ReflectEq.eqb_eq Ast.term template_term_reflect) in same.
    apply (close t u); [apply conv_Refl; exact left|apply conv_Refl; exact right|exact same].
  - destruct (template_surface_step (trans t)) as [x|] eqn:left_step;
@@ -148,7 +149,7 @@ Lemma template_partial_shortcut_structure x y :
  if template_partial_probe x y then true else template_partial_structure x y.
 Proof.
  unfold template_partial_probe. destruct x; cbn [template_partial_shortcut template_partial_structure];
- fold template_partial_shortcut; destruct (eqb_template_term _ _); reflexivity.
+ fold template_partial_shortcut; destruct (TemplateSyntaxEquality.eqb_template_term _ _); reflexivity.
 Qed.
 
 Lemma template_partial_structure_accepts x y
@@ -220,7 +221,7 @@ Proof.
  destruct reverse; rw template_partial_shortcut_structure in accepted;
  destruct (template_partial_probe _ _) eqn:probe.
  - unfold template_partial_probe in probe. rw stopped in probe.
-   destruct (eqb_template_term g x) eqn:same.
+   destruct (TemplateSyntaxEquality.eqb_template_term g x) eqn:same.
    + apply (@ReflectEq.eqb_eq Ast.term template_term_reflect) in same. subst x. now left.
    + destruct (template_surface_step x) as [reduced|] eqn:reduction; [|discriminate probe].
      apply (@ReflectEq.eqb_eq Ast.term template_term_reflect) in probe. subst reduced.
@@ -229,7 +230,7 @@ Proof.
      cbn [template_partial_structure] in accepted; try discriminate accepted;
      left; reflexivity.
  - unfold template_partial_probe in probe. rw stopped in probe.
-   destruct (eqb_template_term x g) eqn:same.
+   destruct (TemplateSyntaxEquality.eqb_template_term x g) eqn:same.
    + apply (@ReflectEq.eqb_eq Ast.term template_term_reflect) in same. subst x. now left.
    + destruct (template_surface_step x) as [reduced|] eqn:reduction; [|discriminate probe].
      apply (@ReflectEq.eqb_eq Ast.term template_term_reflect) in probe. subst reduced.
@@ -313,7 +314,7 @@ Module C := TypingCertificates.
 
 Lemma template_partial_shortcut_reflexive t : template_partial_shortcut t t = true.
 Proof.
- assert (same : eqb_template_term t t = true) by
+ assert (same : TemplateSyntaxEquality.eqb_template_term t t = true) by
    exact (@ReflectEq.eqb_refl Ast.term template_term_reflect t).
  destruct t; unfold template_partial_shortcut; fold template_partial_shortcut;
    rw same; reflexivity.
@@ -324,10 +325,10 @@ Lemma template_partial_shortcut_product_components na A B nb D E
  eq_binder_annot na nb /\ template_partial_shortcut A D = true /\
    template_partial_shortcut B E = true.
 Proof.
- change ((if eqb_template_term (Ast.tProd na A B) (Ast.tProd nb D E) then true else
+ change ((if TemplateSyntaxEquality.eqb_template_term (Ast.tProd na A B) (Ast.tProd nb D E) then true else
    if (if eqb na.(binder_relevance) nb.(binder_relevance) then template_partial_shortcut A D else false)
    then template_partial_shortcut B E else false) = true) in accepted.
- destruct (eqb_template_term (Ast.tProd na A B) (Ast.tProd nb D E)) eqn:same.
+ destruct (TemplateSyntaxEquality.eqb_template_term (Ast.tProd na A B) (Ast.tProd nb D E)) eqn:same.
  - apply (@ReflectEq.eqb_eq Ast.term template_term_reflect) in same.
    injection same as -> -> ->. split; [reflexivity|].
    split; apply template_partial_shortcut_reflexive.
@@ -522,7 +523,7 @@ Lemma template_split_sorts_compute Γ Δ x y :
    (Some (normal_sort_eqb Σ x y)).
 Proof.
  assert (shortcut : template_partial_shortcut (Ast.tSort x) (Ast.tSort y) = eqb x y).
- { cbn [template_partial_shortcut eqb_template_term template_surface_step].
+ { cbn [template_partial_shortcut TemplateSyntaxEquality.eqb_template_term template_surface_step].
    destruct (eqb x y); reflexivity. }
  destruct (eqb x y) eqn:same.
  - apply ReflectEq.eqb_eq in same. subst y. rw normal_sort_eqb_refl.
@@ -643,8 +644,8 @@ Lemma template_split_global_shortcut_same h g
 Proof.
  destruct h; try discriminate left; destruct g; try discriminate right.
  all: unfold template_partial_shortcut in accepted.
- all: match type of accepted with context [eqb_template_term ?x ?y] =>
-   destruct (eqb_template_term x y) eqn:same end.
+ all: match type of accepted with context [TemplateSyntaxEquality.eqb_template_term ?x ?y] =>
+   destruct (TemplateSyntaxEquality.eqb_template_term x y) eqn:same end.
  all: try solve [exact (@ReflectEq.eqb_eq Ast.term template_term_reflect _ _ same)].
  all: cbn [template_surface_step] in accepted; try discriminate.
  all: repeat match type of accepted with
@@ -677,7 +678,7 @@ Proof.
  { destruct g; try discriminate right; reflexivity. }
  unfold template_partial_shortcut at 1 in accepted. fold template_partial_shortcut in accepted.
  rw surfaceL surfaceR in accepted.
- destruct (eqb_template_term (Ast.tApp h xs) (Ast.tApp g ys)) eqn:identical.
+ destruct (TemplateSyntaxEquality.eqb_template_term (Ast.tApp h xs) (Ast.tApp g ys)) eqn:identical.
  - apply (@ReflectEq.eqb_eq Ast.term template_term_reflect) in identical.
    injection identical as -> ->. split; [reflexivity|].
    clear surfaceL surfaceR accepted. induction ys as [|y ys ih]; [constructor|].
@@ -1536,6 +1537,7 @@ Proof.
  destruct (template_partial_shortcut t u) eqn:shortcut; [exact execution|].
  rw -left_flag -right_flag.
  destruct (Sort.is_sprop s && Sort.is_sprop r) eqn:irrelevant; [exact execution|].
+ destruct (template_native_disjoint t u) eqn:binary in execution |- *; [exact execution|].
  eapply template_split_bind_transport; [|exact execution].
  intros left_type exposed_left rest.
  eapply template_split_bind_transport; [|exact rest].
@@ -1559,7 +1561,7 @@ Proof.
      (split_compare Γ A s Δ B r t u) eq_refl).
    change (@orec_lt _ _ body (split_compare Γ A s Δ B r t u) child
      (TemplateSplit.compare_step declarations universes Γ A s Δ B r t u)).
-   unfold TemplateSplit.compare_step. rw shortcut irrelevant.
+   unfold TemplateSplit.compare_step. rw shortcut irrelevant binary.
    eapply template_split_bind_edge; [exact exposed_left|].
    eapply template_split_bind_edge; [exact exposed_right|].
    cbn [binder_relevance]. rw names.
@@ -1977,6 +1979,54 @@ Definition template_split_value_agreement {cf : checker_flags} {gc : GuardChecke
        p.(origin_request).(problem_left) p.(origin_request).(problem_right)
        p.(origin_request).(problem_type) ∥).
 
+Lemma template_native_disjoint_shortcut_false left right :
+ template_native_disjoint left right = true -> template_partial_shortcut left right = false.
+Proof.
+ intro binary. destruct (template_native_disjoint_spec _ _ binary)
+   as [ind [a [b [-> [-> different]]]]].
+ assert (same : TemplateSyntaxEquality.eqb_template_term (Ast.tNat ind a) (Ast.tNat ind b) = false).
+ { destruct (TemplateSyntaxEquality.eqb_template_term_spec (Ast.tNat ind a) (Ast.tNat ind b)) as [equal|unequal];
+     [exfalso; apply different; now injection equal|reflexivity]. }
+ change ((if TemplateSyntaxEquality.eqb_template_term (Ast.tNat ind a) (Ast.tNat ind b) then true else false) = false).
+ now rw same.
+Qed.
+
+Lemma template_backend_compare_native declarations universes
+ `{backend : template_split_backend declarations universes} Γ A s Δ B r left right
+ (nonproof : Sort.is_sprop s && Sort.is_sprop r = false)
+ (binary : template_native_disjoint left right = true) :
+ graph (@template_split_body declarations universes backend)
+   (split_compare Γ A s Δ B r left right) (Some false).
+Proof.
+ apply (orec_returns_graph _ (split_compare Γ A s Δ B r left right)).
+ template_split_unfold backend.
+ change (orec_returns (@template_split_body declarations universes backend)
+   (TemplateSplit.compare_step declarations universes Γ A s Δ B r left right) (Some false)).
+ unfold TemplateSplit.compare_step.
+ rw (template_native_disjoint_shortcut_false _ _ binary) nonproof binary. constructor.
+Qed.
+
+Lemma template_split_native_value_agreement {cf : checker_flags} {gc : GuardChecker}
+ {pc : PositivityCriterion} {pst : PositivityStable}
+ {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
+ (wfΣ : wf Σ) (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
+ (hNorm : C.DeepNormalizationIn Σ) declarations
+ `{backend : template_split_backend declarations (template_universes Σ)}
+ (parent : origin_view_problem (Σ := Σ))
+ (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false)
+ (binary : template_native_disjoint (trans parent.(origin_request).(problem_left))
+   (trans parent.(origin_request).(problem_right)) = true) :
+ template_split_value_agreement declarations parent.
+Proof.
+ exists false. split.
+ - apply template_backend_compare_native; [now rw nonproof|exact binary].
+ - split; [discriminate|]. intros [converted]. exfalso.
+   destruct parent.(origin_request).(problem_left_typed) as [left].
+   destruct parent.(origin_request).(problem_right_typed) as [right].
+   exact (template_native_disjoint_not_convertible wfΣ hNorm hInj hHeads
+     _ _ _ _ left right binary converted).
+Qed.
+
 Lemma template_split_shortcut_answer declarations universes
  `{backend : template_split_backend declarations universes} Γ A s Δ B r a b answer
  (computed : graph (@template_split_body declarations universes backend)
@@ -2356,9 +2406,9 @@ Lemma template_split_projection_shortcut_components p q c d
  (accepted : template_partial_shortcut (Ast.tProj p c) (Ast.tProj q d) = true) :
  p = q /\ template_partial_shortcut c d = true.
 Proof.
- change ((if eqb_template_term (Ast.tProj p c) (Ast.tProj q d) then true else
+ change ((if TemplateSyntaxEquality.eqb_template_term (Ast.tProj p c) (Ast.tProj q d) then true else
    if eqb p q then template_partial_shortcut c d else false) = true) in accepted.
- destruct (eqb_template_term (Ast.tProj p c) (Ast.tProj q d)) eqn:same.
+ destruct (TemplateSyntaxEquality.eqb_template_term (Ast.tProj p c) (Ast.tProj q d)) eqn:same.
  - apply (@ReflectEq.eqb_eq Ast.term template_term_reflect) in same.
    injection same as -> ->. split; [reflexivity|apply template_partial_shortcut_reflexive].
  - destruct (eqb p q) eqn:projections; [|discriminate accepted].
@@ -2397,7 +2447,7 @@ Proof.
  change (orec_returns body (TemplateSplit.neutral_step declarations universes
      (trans_local Γ) (trans_local Δ) (Ast.tRel i) (Ast.tRel j)) (Some (Nat.eqb i j))).
    unfold TemplateSplit.neutral_step.
-   cbn [template_partial_shortcut eqb_template_term template_surface_step].
+   cbn [template_partial_shortcut TemplateSyntaxEquality.eqb_template_term template_surface_step].
    destruct (eqb i j) eqn:same.
    + apply ReflectEq.eqb_eq in same. subst j. rw Nat.eqb_refl. constructor.
    + constructor.
@@ -2412,7 +2462,7 @@ Lemma template_split_constant_shortcut_same c u d v
  c = d /\ u = v.
 Proof.
  unfold template_partial_shortcut in accepted.
- destruct (eqb_template_term (Ast.tConst c u) (Ast.tConst d v)) eqn:same.
+ destruct (TemplateSyntaxEquality.eqb_template_term (Ast.tConst c u) (Ast.tConst d v)) eqn:same.
  - apply (@ReflectEq.eqb_eq Ast.term template_term_reflect) in same.
    injection same as -> ->. split; reflexivity.
  - cbn [template_surface_step] in accepted.
@@ -2782,7 +2832,7 @@ Lemma template_split_stopped_application_shortcut h g xs ys
 Proof.
  unfold template_partial_shortcut at 1 in accepted. fold template_partial_shortcut in accepted.
  rw left right in accepted.
- destruct (eqb_template_term (Ast.tApp h xs) (Ast.tApp g ys)) eqn:identical.
+ destruct (TemplateSyntaxEquality.eqb_template_term (Ast.tApp h xs) (Ast.tApp g ys)) eqn:identical.
  - apply (@ReflectEq.eqb_eq Ast.term template_term_reflect) in identical.
    injection identical as -> ->. split; [apply template_partial_shortcut_reflexive|].
    clear left right accepted. induction ys as [|y ys ih]; [constructor|].

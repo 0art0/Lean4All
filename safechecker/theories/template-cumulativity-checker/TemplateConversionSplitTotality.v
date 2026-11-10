@@ -944,7 +944,7 @@ Proof.
              destruct own_or as [[ls [ls' [lY lifted]]]|ownCore].
              { eapply (template_split_value_own_lift_agreement) with (parent := p) (s := ls) (s' := ls');
                  first [exact lifted|exact (sq assigned_right_head)|exact value|exact proof_sort|exact lift_supported|exact lift_earlier|exact wfΣ|exact hInj|exact hNorm|exact hHeads|exact hComparison|exact translated|eassumption]. }
-             apply (template_split_value_subjects_agreement wfΣ hInj hNorm declarations p evidence
+             apply (template_split_value_subjects_agreement wfΣ hInj hHeads hNorm declarations p evidence
                represented value proof_sort probe assigned_left_head assigned_right_head).
              { intros Γ t query smaller T typed.
                exact (earlier (principal_core (partial_evaluation (task_head Γ t query)))

@@ -100,6 +100,7 @@ theories/template-cumulativity-checker/TemplateConversionSplitTypes.v
 theories/template-cumulativity-checker/TemplateConversionSplitValues.v
 theories/template-cumulativity-checker/TemplateConversionTestFixtures.v
 theories/template-cumulativity-checker/TemplateConversionTwoContexts.v
+theories/template-cumulativity-checker/TemplateNatLiteralPerformanceTests.v
 theories/template-cumulativity-checker/TemplateConversionVerdicts.v
 theories/template-cumulativity-checker/TemplateIndCheck.v
 theories/template-cumulativity-checker/TemplateRecursiveTyping.v

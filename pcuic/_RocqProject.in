@@ -178,3 +178,4 @@ theories/PCUICIndProjCheck.v
 theories/PCUICEnvUniverses.v
 
 theories/Conversion/PCUICNormalCoreSize.v
+theories/PCUICNatLiteralInjectivity.v

@@ -1,3 +1,4 @@
+From MetaRocq.TemplatePCUIC Require Import TemplateNatLiteralComparison.
 (* Distributed under the terms of the MIT license. *)
 (** Type origins and the two-context order and graph.
 
@@ -387,6 +388,24 @@ Lemma template_backend_whnf_product Γ na A B :
  graph body (split_local (request_whnf Γ (Ast.tProd na A B))) (Some (Ast.tProd na A B)).
 Proof. apply (orec_returns_graph body (split_local (request_whnf Γ (Ast.tProd na A B)))). template_split_unfold backend. constructor. Qed.
 
+Lemma template_backend_whnf_nat Γ ind value :
+ graph body (split_local (request_whnf Γ (Ast.tNat ind value))) (Some (Ast.native_nat_constructor ind value)).
+Proof.
+ apply (orec_returns_graph body (split_local (request_whnf Γ (Ast.tNat ind value)))).
+ template_split_unfold backend. constructor.
+Qed.
+
+Lemma template_native_disjoint_stopped Γ left right
+ (stopped : graph body (split_local (request_whnf Γ left)) (Some left)) :
+ template_native_disjoint left right = false.
+Proof.
+ destruct left; cbn [template_native_disjoint]; try reflexivity.
+ exfalso. pose proof (graph_functional body _ _ _ stopped
+   (template_backend_whnf_nat Γ ind value)) as impossible.
+ unfold Ast.native_nat_constructor in impossible.
+ destruct (NatLit.pred_view value); discriminate impossible.
+Qed.
+
 Lemma template_backend_telescope_assum Γ Δ values values' d e tel tel' x xs y ys answer result
  (relevance : eqb d.(TemplateBasicAst.decl_name).(binder_relevance)
    e.(TemplateBasicAst.decl_name).(binder_relevance) = true)
@@ -418,6 +437,7 @@ Proof. cbn [TemplateSplit.telescope]. rw relevance left right. exact rest. Qed.
 Lemma template_backend_function_eta Γ Δ A B s r t u f g na dom cod nb dom' cod' result
  (shortcut : template_partial_shortcut t u = false)
  (nonproof : Sort.is_sprop s && Sort.is_sprop r = false)
+ (binary : template_native_disjoint t u = false)
  (left : graph body (split_local (request_whnf Γ A)) (Some (Ast.tProd na dom cod)))
  (right : graph body (split_local (request_whnf Δ B)) (Some (Ast.tProd nb dom' cod')))
  (names : eqb na.(binder_relevance) nb.(binder_relevance) = true)
@@ -432,7 +452,7 @@ Proof.
  apply (orec_returns_graph body (split_compare Γ A s Δ B r t u)).
  template_split_unfold backend.
  change (exec (TemplateSplit.compare_step declarations universes Γ A s Δ B r t u) result).
- unfold TemplateSplit.compare_step. rw shortcut nonproof.
+ unfold TemplateSplit.compare_step. rw shortcut nonproof binary.
  eapply template_backend_bind; [apply template_backend_head; exact left|].
  eapply template_backend_bind; [apply template_backend_head; exact right|]. cbn [binder_relevance]. rw names.
  eapply template_backend_bind; [apply template_backend_head; exact left_term|].
@@ -467,7 +487,7 @@ Proof.
    (Sort.super Sort.type0) Δ (Ast.tSort Sort.type0) (Sort.super Sort.type0)
    (Ast.tProd na A B) (Ast.tProd nb D E)) result).
  unfold TemplateSplit.compare_step. rw shortcut.
- cbn [Sort.is_sprop Sort.super].
+ cbn [Sort.is_sprop Sort.super template_native_disjoint].
  eapply template_backend_bind; [apply template_backend_head, template_backend_whnf_sort|].
  eapply template_backend_bind; [apply template_backend_head, template_backend_whnf_sort|].
  eapply template_backend_bind; [apply template_backend_head, template_backend_whnf_product|].
@@ -487,7 +507,7 @@ Proof.
  change (exec (TemplateSplit.compare_step declarations universes Γ (Ast.tSort Sort.type0)
    (Sort.super Sort.type0) Δ (Ast.tSort Sort.type0) (Sort.super Sort.type0)
    (Ast.tSort x) (Ast.tSort y)) (universes.(template_sort_compare) x y)).
- unfold TemplateSplit.compare_step. rw shortcut. cbn [Sort.is_sprop Sort.super].
+ unfold TemplateSplit.compare_step. rw shortcut. cbn [Sort.is_sprop Sort.super template_native_disjoint].
  eapply template_backend_bind; [apply template_backend_head, template_backend_whnf_sort|].
  eapply template_backend_bind; [apply template_backend_head, template_backend_whnf_sort|].
  eapply template_backend_bind; [apply template_backend_head, template_backend_whnf_sort|].

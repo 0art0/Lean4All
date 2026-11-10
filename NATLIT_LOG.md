@@ -141,14 +141,41 @@ request-validation entry points remain available for configuration.
 Literal/constructor conversion exposes exactly one zero/successor view,
 retaining a binary predecessor. Both certified and computational reduction,
 WHNF simulation, case reduction and fixpoint execution use that view.
-Exact literal equality uses the binary carrier; conversion of unequal huge
-literals may still require repeated constructor exposure. No accelerated
-arithmetic hooks or trusted operation bodies are installed.
+Exact literal equality and rejection of unequal literals in the same family
+use the binary carrier. Rejection runs in recursive conversion after the
+existing positive shortcut and SProp proof irrelevance, before requesting
+type or value normalization. Its correctness follows from finite constructor
+observers: the new proof derives literal injectivity, accounts for erased
+universe lifts, and preserves the existing public soundness/completeness
+assumptions. No accelerated arithmetic hooks or trusted operation bodies are
+installed.
+
+Performance regression measurements (median of three complete CLI runs on
+identical dependent-comparison inputs, comparing the preceding executable
+with this change):
+
+| Values compared | Before | After |
+| --- | --- | --- |
+| 10000 and 10000 | ACCEPT, 4.6 ms | ACCEPT, 4.6 ms |
+| 10000 and 10001 | REJECT, 112 ms | REJECT, 4.1 ms |
+| 100000 and 100001 | recursion-stack exhaustion | REJECT, 3.9 ms |
+| `2^4096` and its successor | recursion-stack exhaustion | REJECT, 116 ms |
+
+The 10000/10001 case is about 27 times faster. Measurements include parsing
+and checking the input, not just the binary comparison. Three operational
+regressions prove that unequal/equal 4097-bit values require no recursive
+requests and that SProp irrelevance keeps priority. Extracted regressions
+also check equal and unequal 4097-bit values and unequal million-sized
+values. Both full runtime and importer suites pass. A combined assumption
+audit of 33 referenced new/affected results adds no assumptions to existing
+baselines; independent kernel checking passes for 14 proof/checker modules,
+including public soundness/completeness and the import pipeline.
 
 Lean import, canonicalization, reporting and readback preserve canonical
 decimal literals without the former 100000 bound. The `natLit` JSON node
-round-trips its binary payload. Full PCUIC, Template, Export and SetModel project builds pass. All 173
-typed SafeChecker modules build, including the positivity certificates for
+round-trips its binary payload. The initial integration passed full PCUIC,
+Template, Export and SetModel project builds. All 174 typed SafeChecker
+modules also build with the binary-comparison change, including the positivity certificates for
 the new typing and conversion constructors; the separate almost-untyped
 checker is excluded. The import/check/export pipeline and kernel regression
 module also pass. The extracted full pipeline suite reports zero failures, including
@@ -168,7 +195,7 @@ existing constructor/abstraction and IZFU model baselines. Independent
 kernel checking of 25 model, guard-shape and compatibility modules also
 passes.
 
-Current checker assumption audits cover 131 results without additions to
+The original checker integration audits covered 131 results without additions to
 the existing reflection/checker assumptions; focused independent kernel
 checking covers the integration and public checker modules. The fifteen
 compact-node, twelve constructor-interpretation, eight Template inference/

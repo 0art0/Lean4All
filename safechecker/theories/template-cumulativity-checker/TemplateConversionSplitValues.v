@@ -1,3 +1,4 @@
+From MetaRocq.TemplatePCUIC Require Import TemplateNatLiteralComparison.
 (* Distributed under the terms of the MIT license. *)
 From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 From MetaRocq.SafeChecker Require Import TemplateConversionEnvironmentModel TemplateConversionBackend.
@@ -1929,6 +1930,7 @@ Proof.
  apply (orec_returns_graph body (split_compare _ _ _ _ _ _ _ _)); try template_split_unfold backend.
  change (exec (TemplateSplit.compare_step declarations universes Γ A s Δ B r t u) (Some answer)).
  unfold TemplateSplit.compare_step in compared |- *. rw shortcut nonproof in compared |- *.
+ destruct (template_native_disjoint t u) in compared |- *; [exact compared|].
  destruct (template_split_bind_inv declarations universes _ _ _ compared)
    as [[failed impossible]|[exposed [read tail]]]; [discriminate impossible|].
  pose proof (same := graph_functional body (split_local (request_whnf Γ C)) _ _
@@ -1949,6 +1951,7 @@ Proof.
  apply (orec_returns_graph body (split_compare _ _ _ _ _ _ _ _)); try template_split_unfold backend.
  change (exec (TemplateSplit.compare_step declarations universes Γ A s Δ B r t u) (Some answer)).
  unfold TemplateSplit.compare_step in compared |- *. rw shortcut nonproof in compared |- *.
+ destruct (template_native_disjoint t u) in compared |- *; [exact compared|].
  destruct (template_split_bind_inv declarations universes _ _ _ compared)
    as [[failed impossible]|[exposed [read tail]]]; [discriminate impossible|].
  eapply template_backend_bind; [exact read|].
@@ -2158,7 +2161,7 @@ Proof.
  destruct (template_partial_shortcut t u) eqn:shortcut.
  - pose proof (same := orec_returns_ret_inv body _ _ compared). injection same as <-.
    apply template_split_type_worker_shortcut. exact shortcut.
- - rw nonproof in compared.
+ - rw nonproof (template_native_disjoint_stopped declarations universes Γ t u termL) in compared.
    pose proof (first := template_split_known_head_inv declarations universes Γ A A _ _ typeL compared).
    pose proof (second := template_split_known_head_inv declarations universes Δ B B _ _ typeR first).
    rw (template_split_nonproduct_match A B _ _ _ left_nonproduct right_nonproduct) in second.
@@ -2173,6 +2176,7 @@ Qed.
 
 Lemma template_split_noneta_comparison_prefix Γ Δ A B s r t u t' u' answer
  (shortcut : template_partial_shortcut t u = false)
+ (binary : template_native_disjoint t u = false)
  (nonproof : Sort.is_sprop s && Sort.is_sprop r = false)
  (left_nonproduct : template_split_not_product A) (right_nonproduct : template_split_not_product B)
  (left_nonrecord : template_split_nonrecord declarations A) (right_nonrecord : template_split_nonrecord declarations B)
@@ -2187,7 +2191,7 @@ Lemma template_split_noneta_comparison_prefix Γ Δ A B s r t u t' u' answer
 Proof.
  apply (orec_returns_graph body (split_compare _ _ _ _ _ _ _ _)); try template_split_unfold backend.
  change (exec (TemplateSplit.compare_step declarations universes Γ A s Δ B r t u) (Some answer)).
- unfold TemplateSplit.compare_step. rw shortcut nonproof.
+ unfold TemplateSplit.compare_step. rw shortcut nonproof binary.
  eapply template_backend_bind; [apply template_backend_head; exact typeL|].
  eapply template_backend_bind; [apply template_backend_head; exact typeR|].
  rw (template_split_nonproduct_match A B _ _ _ left_nonproduct right_nonproduct).
@@ -2262,6 +2266,10 @@ Theorem template_split_reducing_noneta_values_agreement
    C.whnf Σ parent.(request_origin).(origin_context) parent.(origin_request).(problem_right) -> False) :
  TemplateConversionSplitNeutrals.TemplateConversionTwoContextsArgumentAgreement.template_split_value_agreement declarations parent.
 Proof.
+ destruct (template_native_disjoint (trans parent.(origin_request).(problem_left))
+   (trans parent.(origin_request).(problem_right))) eqn:binary.
+ { exact (template_split_native_value_agreement wfΣ hInj hHeads hNorm declarations parent nonproof binary). }
+
  pose proof represented as retained.
  destruct represented as [[left [right [forest [repL repR]]]] syntax].
  assert (own_nonproof : Sort.is_sprop parent.(request_origin).(origin_sort) = false).
@@ -2322,7 +2330,7 @@ Proof.
      parent.(origin_request).(problem_sort) parent.(request_origin).(origin_sort)
      (trans parent.(origin_request).(problem_left)) (trans parent.(origin_request).(problem_right))
      (trans queryL.(head_task_end)) (trans queryR.(head_task_end)) answer
-     shortcut flags left_nonproduct right_nonproduct left_nonrecord right_nonrecord runTypeL runTypeR runL runR stoppedL stoppedR computed).
+     shortcut binary flags left_nonproduct right_nonproduct left_nonrecord right_nonrecord runTypeL runTypeR runL runR stoppedL stoppedR computed).
  - rw correct. symmetry. exact conversion.
 Qed.
 End Agreement.
@@ -2351,7 +2359,7 @@ Definition template_split_subjects_ready {cf : checker_flags} {gc : GuardChecker
   ∥ C.whnf Σ parent.(request_origin).(origin_context) parent.(origin_request).(problem_right) ∥).
 
 Theorem template_split_value_subjects_agreement {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
- (wfΣ : wf Σ) (hInj : DeepTypeCtorInjStatement Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (wfΣ : wf Σ) (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  declarations
  `{backend : template_split_backend declarations (template_universes Σ)} (parent : origin_view_problem (Σ := Σ)) evidence
  (represented : template_partial_represents (partial_comparison (simulation_value parent)) evidence)
@@ -2383,7 +2391,7 @@ Proof.
  assert (reduction : (C.whnf Σ parent.(origin_request).(problem_context) parent.(origin_request).(problem_left) ->
    C.whnf Σ parent.(request_origin).(origin_context) parent.(origin_request).(problem_right) -> False) ->
    template_split_value_agreement declarations parent).
- { intro reduces. exact (template_split_reducing_noneta_values_agreement wfΣ hInj hNorm declarations
+ { intro reduces. exact (template_split_reducing_noneta_values_agreement wfΣ hInj hHeads hNorm declarations
      parent evidence represented value nonproof shortcut earlier_heads earlier_values
      typeL typeR leftNonproduct rightNonproduct leftNonrecord rightNonrecord reduces). }
  destruct represented as [[left [right [forest [repL repR]]]] syntax].
@@ -2831,6 +2839,8 @@ Proof.
    eapply template_backend_function_eta.
    + exact shortcut.
    + now rw nonproof.
+   + eapply (template_native_disjoint_function_false wfΣ hNorm hInj).
+     now rw shape in sourceL.
    + apply template_backend_whnf_product.
    + apply template_backend_whnf_product.
    + change (na.(binder_relevance) = nb.(binder_relevance)) in annots. now rw annots ReflectEq.eqb_refl.
