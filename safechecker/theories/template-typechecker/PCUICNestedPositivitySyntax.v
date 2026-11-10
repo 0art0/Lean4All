@@ -270,6 +270,27 @@ Proof. unfold fix_spine. now rw decompose_app_mkApps. Qed.
 Section Determinism.
 Context (Σ : global_env_ext) (Γ : context).
 
+(** A step at an arity lift is a step of its body or the drop of a sort
+    lift under it, and the reduction is a congruence there (TO_REVIEW note
+    108). *)
+Lemma positivity_step_upA_inv T s' f u : positivity_step Σ Γ (tUpA T s' f) u ->
+  (∑ f', (u = tUpA T s' f') × positivity_step Σ Γ f f') +
+  (∑ s1 s2 g, (f = tUp s1 s2 g) × (u = tUpA T s' g)).
+Proof.
+  intro step. remember (tUpA T s' f) as t eqn:e.
+  destruct step; try discriminate e;
+    try (exfalso; destruct (mkApps_nonapp _ _ _ e eq_refl) as [_ head]; discriminate head).
+  all: injection e; intros; subst;
+    first [left; eexists; split; [reflexivity|eassumption]
+          |right; do 3 eexists; split; reflexivity].
+Qed.
+Lemma positivity_reduction_upA T s' f f' : positivity_reduction Σ Γ f f' ->
+  positivity_reduction Σ Γ (tUpA T s' f) (tUpA T s' f').
+Proof.
+  induction 1 as [t|t u v step rest IH]; [apply pos_red_refl|].
+  eapply pos_red_step; [apply pos_step_upA; exact step|exact IH].
+Qed.
+
 Lemma step_shape t u : positivity_step Σ Γ t u ->
   match t with
   | tLetIn _ _ _ _ _ _ | tConst _ _ | tApp _ _ _ _ _ _ _ | tCase _ _ _ _
@@ -589,7 +610,7 @@ Proof.
  - inversion shape; subst. constructor. now apply IHchecked2.
  - inversion shape.
  - apply IHchecked. eapply nested_constructor_telescope_reduction; eassumption.
-
+ - inversion shape.
  - inversion shape.
 Qed.
 Lemma nested_constructor_instance_telescope ind u args source :

@@ -459,9 +459,6 @@ Proof.
   - exfalso. exact (arity_lift_not_sorted wfΣ hInj hNorm h).
 Qed.
 
-Lemma trans_up_at P b t : trans (up_at P b t) = trans t.
-Proof. destruct P; reflexivity. Qed.
-
 Lemma direct_check_correct Γ raw inferred A s
     (sorted : typing Σ Γ A (tSort s))
     (correct : direct_inference_correct Γ raw inferred) :
@@ -484,7 +481,7 @@ Proof using wfΣ hInj hNorm hComparison translated signatures backend conversion
         destruct (PCUICRaiseLift.raise_lift wfΣ hNorm hInj hComparison typed sorted raised)
           as [t' [typed' shape]].
         apply sq. exists t'. split; [exact typed'|].
-        destruct shape as [->|[P [b ->]]]; [reflexivity|apply trans_up_at].
+        destruct shape as [->|[P [b ->]]]; [reflexivity|apply TemplateConversionSimulations.TemplateConversionReduction.trans_up_at].
     + exists None. split; [|exact I].
       eapply direct_bind_some; [exact computed|].
       eapply direct_bind_some; [exact compared|apply hasdef_ret].
