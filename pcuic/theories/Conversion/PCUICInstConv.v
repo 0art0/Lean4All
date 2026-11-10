@@ -1110,6 +1110,11 @@ Proof.
   now rw strip_up_idem hi.
 Qed.
 
+Lemma isLambda_up_inst σ t : isLambda_up t -> isLambda_up (inst σ t).
+Proof.
+  induction t; cbn; intro h; try discriminate h; auto.
+Qed.
+
 Lemma inst_wf_fixpoint Σ f mfix :
   wf_fixpoint Σ mfix ->
   wf_fixpoint Σ (map (map_def (inst f) (inst (up #|mfix| f))) mfix).
@@ -1118,7 +1123,7 @@ Proof.
   move/andb_and => [] hmfix ho.
   apply/andP; split.
   { rw forallb_map; eapply forallb_impl; tea; cbn => x hx hl.
-    destruct (dbody x) => /= //. }
+    exact (isLambda_up_inst _ _ hl). }
   rw map_map_compose.
   destruct (map_option_out (map check_one_fix mfix)) as [[]|] eqn:hmap => //.
   eapply map_option_out_impl in hmap.

@@ -595,6 +595,18 @@ Fixpoint strip_up (t : term) : term :=
   | _ => t
   end.
 
+(** The lambda test of a recursive body, read through the lifts at its root
+    (TO_REVIEW note 107): a lifted function is erased like the function
+    itself, and a body checked against a type whose conclusion is a larger
+    sort is elaborated to an arity lift of a lambda. *)
+Fixpoint isLambda_up (t : term) : bool :=
+  match t with
+  | tLambda _ _ _ _ _ _ => true
+  | tUp _ _ A => isLambda_up A
+  | tUpA _ _ f => isLambda_up f
+  | _ => false
+  end.
+
 (** The telescope of a type read through the lifts at every position, as its
     erasure shows it (TO_REVIEW note 57): a lift inside the telescope, like
     one at the root, only records that a code is used at a larger sort. *)
@@ -696,7 +708,7 @@ Definition check_one_fix (d : def sort term) :=
 
 Definition wf_fixpoint_gen
   (lookup: kername -> option global_decl) mfix :=
-  forallb (isLambda ∘ dbody) mfix &&
+  forallb (isLambda_up ∘ dbody) mfix &&
   let checks := map check_one_fix mfix in
   match map_option_out checks with
   | Some (ind :: inds) =>

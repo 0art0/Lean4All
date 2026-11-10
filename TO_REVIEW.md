@@ -4609,7 +4609,9 @@ the set-model sites are being repaired.
 ---
 
 
-## 102. The untyped arity lift drops wait for a value, and a cofixpoint under an arity lift is pushed (decided, to review)
+## 102. The untyped arity lift drops wait for a value, and a cofixpoint under an arity lift is pushed (RULED 2026-11-10)
+
+Ruling (user, 2026-11-10): "go with 102 to 106 and retire the eta fallback after".
 
 **Context.** Ruling 101 (A) makes the positivity reduction total on untyped
 arity lifts by dropping an arity lift at an elimination position. Written
@@ -4659,7 +4661,9 @@ current statement.
 
 ---
 
-## 103. The positivity reduction reads a stored arity up to sort lifts; `arity_shape` becomes equality of signatures (decided, to review; revises the relation of note 100)
+## 103. The positivity reduction reads a stored arity up to sort lifts; `arity_shape` becomes equality of signatures (RULED 2026-11-10; revises the relation of note 100)
+
+Ruling (user, 2026-11-10): "go with 102 to 106 and retire the eta fallback after".
 
 **Problem.** With the rules of ruling 101 (A), whether an applied arity lift
 is pushed or dropped is read from its stored arity `T`. The stored arity is
@@ -4715,7 +4719,9 @@ determinism excludes.
 
 ---
 
-## 104. The positivity step substitution theorem takes a pushable-arity hypothesis (decided, to review)
+## 104. The positivity step substitution theorem takes a pushable-arity hypothesis (RULED 2026-11-10)
+
+Ruling (user, 2026-11-10): "go with 102 to 106 and retire the eta fallback after".
 
 **Problem.** With the rules of ruling 101 (A) and note 103, the statement
 
@@ -4769,7 +4775,9 @@ repaired for the arity lift; the design is in the handoff notes.
 
 ---
 
-## 105. The check is inference followed by the Cumul comparison; the pushes into lambdas, lets and redex spines are retired (decided, to review)
+## 105. The check is inference followed by the Cumul comparison; the pushes into lambdas, lets and redex spines are retired (RULED 2026-11-10)
+
+Ruling (user, 2026-11-10): "go with 102 to 106 and retire the eta fallback after".
 
 **Problem.** Step 5 of the arity lift plan: the checker should accept inner
 cumulativity (`f (h 0)` where `h 0 : nat -> Type@{0}` is used at
@@ -4811,7 +4819,9 @@ interpolation (`SynRaise`) is not closed under arity lifts either. So the
    `template_eta_expansion`, `direct_constant_eta_*`) is kept: the roots
    mention it, and removing it would change their statements. With the new
    check the fallback is taken only when the first check fails, on the same
-   comparison; whether to retire it is left to the user.
+   comparison; whether to retire it is left to the user. Ruled: retired
+   after the port (its own final step, once the groups, the set model, the
+   tests and the gate are green).
 
 **Consequences.** The checker accepts strictly more (every raise the Cumul
 comparison accepts, at every position, including under a lambda whose
@@ -4831,6 +4841,283 @@ above anyway, and then the pushes prove nothing more.
 `typing/TemplateDirectCheckEliminations.v`,
 `typing/TemplateDirectCheckCompleteness.v`,
 `template/TemplateConversionCumulSound.v`; tests in progress.
+
+---
+
+## 106. The spec relations that read a term through root lifts read through arity lifts too (RULED 2026-11-10)
+
+Ruling (user, 2026-11-10): "go with 102 to 106 and retire the eta fallback after".
+
+**Problem.** Three relations of `common/theories/EnvironmentTyping.v` read a
+TERM through its root lifts, because the kernel has no lifts and reads the
+erasure: `up_rel` (an index that is a variable, note 55), `up_of` (a uniform
+argument that is its parameter, note 56) and `up_reduct` (reduction of a
+uniform argument, note 58). All three read through `tUp` only. With the
+arity lift this is no longer enough, on both sides.
+
+- The elaboration produces such terms. In
+  `Inductive I : (nat -> Type@{1}) -> SProp := c (x : nat -> Type@{0}) : I x`
+  the index `x` is raised, so the elaborated index is
+  `tUpA (nat -> Type@{0}) Type@{1} (tRel 0)`. The Template test of the
+  singleton elimination sees `tRel 0`; the specification saw no variable.
+  The lemma relating the two tests (`direct_rel_test_trans`,
+  `safechecker/theories/typing/TemplateDirectInductive.v`) is false at
+  that term.
+- The proofs read arbitrary typed terms. `nested_skeleton_variable`
+  (`safechecker/theories/nested/PCUICNestedPositivityTransport.v`) says that
+  a term whose annotation skeleton is `tRel n` is `tRel n` under root lifts;
+  the skeleton erases the arity lift since note 92 (b), so the statement is
+  false for `up_of` as it was.
+
+**Decision.**
+
+1. `up_rel` gains `up_rel_upA T s' t : up_rel k t -> up_rel k (tUpA T s' t)`,
+   `up_of` gains `up_of_upA T s' r : up_of p r -> up_of p (tUpA T s' r)`, and
+   `up_reduct` gains
+   `up_reduct_peelA T s' a b : up_reduct Σ Γ a b -> up_reduct Σ Γ (tUpA T s' a) b`.
+2. `up_of_map` and `up_reduct_map` take a second hypothesis for the arity
+   lift, next to the one for `tUp`.
+3. In `pcuic/theories/PCUICIndexedSingleton.v`, `up_rel_index`,
+   `up_rel_depth` and `peel_ups` gain the `tUpA` arm.
+
+**Why it is harmless.**
+
+- `up_rel` is used only by `constructor_indices_cover`, whose two consumers
+  are the lemma "covered and no indices, hence all fields are proofs"
+  (`PCUICIrrelevantFields.v`) and the Template test. No reduction rule reads
+  the recovered argument (`recover_constructor_index_argument` has no user
+  in a reduction proof).
+- At a uniform position a typed arity lift is trivial: the argument and the
+  parameter are typed at the parameter's type, so the lifted arity and the
+  source arity are chained and their sorts agree. A trivial arity lift is
+  convertible to its body in `cumulSpec0` (function eta `cumul_η_fun`, then
+  `cumul_upA_beta`, by induction on the arity, ending with `cumul_up_refl`).
+  So the typed consequences of `up_of` (`nested_up_of_squeeze` and the
+  parameter walk of `PCUICNestedPositivityAbstraction.v`) keep their
+  statements. No conversion rule is added.
+
+**Consequences.** A declaration whose uniform argument or covered index sits
+under an arity lift is now accepted by the specification, as its erasure is
+by the kernel. On declarations without arity lifts nothing changes. The set
+model's reading of `up_of` (`ModelNestedTypedReduction.v`) needs the
+interpretation of an arity lift to be that of its body (plan step 4).
+
+**Alternatives rejected.**
+
+- Keep the relations and have the checker reject an index or a uniform
+  argument under an arity lift: the Template checker cannot see lifts.
+- Normalize the elaboration so that no arity lift sits at these positions:
+  an index can need a genuine raise (the example above), so the lift cannot
+  always be removed.
+
+**State.** The three relations, the two map lemmas and
+`PCUICIndexedSingleton.v` are edited. The users in the safechecker and in
+the set model follow as their groups are rebuilt; the conversion of a
+trivial arity lift to its body is not proved yet.
+
+---
+
+## 107. The lambda test of a fixpoint body reads through root lifts (decided, to review)
+
+**Problem.** `wf_fixpoint_gen` (`pcuic/theories/PCUICCumulativitySpec.v`)
+required `isLambda` of every body, a test on the root constructor. Since
+note 105 the check is inference followed by the Cumul comparison, and the
+comparison raises a function at an arity by ONE arity lift at the root. So a
+body checked against a type whose conclusion is a larger sort is elaborated
+to an arity lift of a lambda. Example: in
+
+    fix F (n : nat) : Type@{1} := nat
+
+the body `fun n => nat` infers `nat -> Type@{0}` and is checked against
+`nat -> Type@{1}`; the elaborated body is
+`tUpA (nat -> Type@{0}) Type@{1} (fun n => nat)`. It is well typed, it erases
+to a lambda, and `isLambda` is false on it. Hence:
+
+- `direct_isLambda_typed : Σ ;;; Γ |- t : T -> Ast.isLambda (trans t) = isLambda t`
+  (`safechecker/theories/typing/TemplateRecursiveWellformed.v`) is FALSE at
+  that body;
+- `direct_wf_fixpoint_sound`, and with it `template_guard_sound`, are false
+  as stated: `direct_recursive_guard_spec` quantifies over every typed block
+  whose erasure the Template guard accepts, and must conclude
+  `wf_fixpoint`.
+
+The kernel accepts the erased fixpoint, and a typed elaboration with a
+lambda at the root exists (`fun n => tUp nat`), so the roots stay true; only
+the certificate the checker builds was refused by the specification.
+
+**Decision.** The lambda test of a recursive body reads through the lifts at
+its root, like the other checks of a recursive definition already read a
+type through lifts (`strip_up`, `decompose_prod_assum_up`, notes 37 and 57).
+
+Old text:
+
+    forallb (isLambda ∘ dbody) mfix && ...
+
+New text:
+
+    Fixpoint isLambda_up (t : term) : bool :=
+      match t with
+      | tLambda _ _ _ _ _ _ => true
+      | tUp _ _ A => isLambda_up A
+      | tUpA _ _ f => isLambda_up f
+      | _ => false
+      end.
+
+    forallb (isLambda_up ∘ dbody) mfix && ...
+
+Nothing else changes in `wf_fixpoint_gen`. `wf_cofixpoint_gen` has no lambda
+test and is unchanged.
+
+**Why it is harmless.**
+
+- No proof of the development consumes the lambda shape of a fixpoint body:
+  every user of the first conjunct either transports it (renaming,
+  instantiation, universe instances, raised blocks, environment extension)
+  or drops it. The reduction of a fixpoint (`unfold_fix`, `is_constructor`)
+  does not look at the body, and an unfolded body under an arity lift is
+  pushed by the arity lift rules that exist for every function.
+- `tUp` is read through as well, so that the test equals the Template one
+  on EVERY term: `direct_isLambda_up t : Ast.isLambda (trans t) = isLambda_up t`.
+  No typed term has a `tUp` over a lambda (a sort lift is typed at a sort),
+  so this adds no typed fixpoint.
+- Soundness and completeness of the Template test are now the same untyped
+  equation; `direct_isLambda_typed` and `direct_isLambda_complete` are
+  removed.
+
+**Consequences.** A fixpoint whose body is a lambda under arity lifts is well
+formed, as its erasure is for the kernel. On blocks without a lift at the
+root of a body nothing changes. The statements of the roots are unchanged.
+
+**Alternatives rejected.**
+
+- Keep `isLambda` and restrict `direct_recursive_guard_spec` to blocks whose
+  bodies have no root arity lift, the checker replacing its certificate by
+  the pushed one (`tUpA T s' (fun x => t)` becomes `fun x => up_at B s' t`).
+  The replacement needs the chain between two products rebuilt from the
+  chains of their parts, which the development has only under
+  `DeclarativeComparisonInjectivity` (`product_chain_lifted`), an assumption
+  the checker does not have.
+- Have the check push into the lambda of a fixpoint body: this brings back
+  the pushing check that note 105 retired, with its completeness proof.
+
+**State.** `PCUICCumulativitySpec.v` and the four transport lemmas of pcuic
+(`isLambda_up_subst_instance`, `isLambda_up_rename`, `isLambda_up_inst`,
+`wf_fixpoint_raised`) are edited; `TemplateRecursiveWellformed.v` uses
+`direct_isLambda_up`. The set model's renaming lemma `wffix_rn`
+(`NestedInductiveRenamingTyping.v`) follows with plan step 4.
+
+---
+
+## 108. The abstraction and uniform-source relations follow an arity lift (decided, to review)
+
+**Problem.** Notes 101 (A) and 106 gave the positivity relations
+(`npa_upA`, `cpa_upA`) and the lift relations (`up_rel`, `up_of`,
+`up_reduct`) a rule at an arity lift. Five relations of the nested and
+uniform-parameter specification were left with a rule for the sort lift
+`tUp` only:
+
+- `abstract_nested_constructor` and `comparison_abstract_nested_constructor`
+  (`common/theories/EnvironmentTyping.v`),
+- `uniform_source` and `declaration_source`
+  (`common/theories/NestedUniformParameters.v`),
+- `typed_abstract_nested_constructor`
+  (`safechecker/theories/nested/PCUICNestedPositivityAbstraction.v`).
+
+Since note 105 the checker elaborates an argument checked against an arity
+with a larger conclusion to one arity lift at the root. So a constructor
+field such as
+
+    c : D (fun n => C P)        with D : (nat -> Type@{1}) -> Type
+
+is elaborated with the argument
+`tUpA (nat -> Type@{0}) Type@{1} (fun n => C P)`, a typed non-proof term
+that mentions the owner. The Template check erases the lift and abstracts
+the lambda. On the annotated side no rule applied: the closed rule does not
+(the owner occurs), no positivity step fires on an unapplied arity lift
+whose body is a lambda (the only root step there, `pos_upA_up`, drops a sort
+lift under it), and the relation had no rule for `tUpA`. Hence `nested_typed_peel_lifts` and
+with it `nested_typed_raw_abstraction_reflect`
+(`safechecker/theories/nested/TemplateNestedPositivitySoundness.v`) were
+FALSE at that source, and the same for `declaration_peel_lifts` and
+`declaration_uniform_reflect`
+(`safechecker/theories/kernel/TemplateDeclarationUniformityKernel.v`).
+
+**Decision.** Each of the five relations gains the arity-lift twin of its
+`tUp` rule. The rule keeps the stored arity `T` and the target sort `s'`
+unchanged and works on the body, as `tanc_lambda` keeps the stored codomain
+annotation.
+
+New rules (the `tUp` rules are unchanged):
+
+    anc_upA parameters Γ T s' f f' :
+      abstract_nested_constructor .. parameters Γ f f' ->
+      abstract_nested_constructor .. parameters Γ (tUpA T s' f) (tUpA T s' f')
+
+    canc_upA parameters Γ T s' f f' :
+      nested_comparison_nonproof Σ Γ (tUpA T s' f) ->
+      comparison_abstract_nested_constructor .. parameters Γ f f' ->
+      comparison_abstract_nested_constructor .. parameters Γ (tUpA T s' f) (tUpA T s' f')
+
+    us_upA parameters Γ T s' f :
+      nonproof Γ (tUpA T s' f) ->
+      uniform_source nrec parameters Γ f ->
+      uniform_source nrec parameters Γ (tUpA T s' f)
+
+    dus_upA parameters Γ T s' f :          (same shape, for declaration_source)
+
+    tanc_upA parameters Γ T s' f f' :
+      nested_typed_nonproof Σ Γ (tUpA T s' f) ->
+      typed_abstract_nested_constructor .. parameters Γ f f' ->
+      typed_abstract_nested_constructor .. parameters Γ (tUpA T s' f) (tUpA T s' f')
+
+`uniform_render` renders `us_upA` as `tUpA T s' (render inner)`.
+
+Together with this, `nested_restore_marker` at an arity lift restores the
+body only:
+
+    old:  | tUpA T s' f => tUpA (restore T) s' (restore f)
+    new:  | tUpA T s' f => tUpA T s' (restore f)
+
+The stored arity is an annotation: `no_ind_occ kn (tUpA _ _ f)` is
+`no_ind_occ kn f` (as at `tApp`), so the marker never has to be restored in
+it, and the old line contradicted `nested_restore_marker_absent`. The old
+line was written with note 101 and had never been compiled.
+
+**Consequences.**
+
+- The reflection theorems above are true again with their statements
+  unchanged; the peel lemmas get the `tUpA` case.
+- The restoration theorems (`nested_abstraction_restoration`,
+  `nested_typed_abstraction_restoration`) conclude at an arity lift by
+  `cumul_UpA` with the stored arity compared by reflexivity.
+- The annotation transports (`nested_constructor_abstraction_annotations`,
+  the swap lemmas of `PCUICNestedPositivityTransport.v`) use `le_upA` with
+  `arity_shape` reflexivity or `arity_shape_map_names`.
+- The set model must interpret an arity lift in these relations as its body
+  (plan step 4).
+- No root statement changes. No new assumption.
+
+**Alternatives rejected.**
+
+- Reject, or normalize away, arity lifts under inductive arguments in the
+  checker: the Template checker cannot see lifts, and a raise at an
+  argument is genuine (the argument is typed at the smaller arity only).
+- Restrict the reflection theorems to sources without arity lifts: a false
+  fragment hypothesis, and it breaks the soundness root, whose certificate
+  is the elaborated term.
+
+**State.** The common rules and their transports are compiled with the
+`common` package. The safechecker sites follow with the nested and kernel
+groups, the set model sites with plan step 4.
+
+Two proof-internal relations follow the same reading and are listed here
+for review: `nested_type_descent` gains `ntd_upA` (child `f` of
+`tUpA T s' f`, mapped to `nsd_upA`; refuted on a sorted term by
+`upA_not_type`), and the step inversion at an arity lift,
+`positivity_step_upA_inv`, has two cases, a step of the body or the drop of
+a sort lift under the arity lift (`pos_upA_up`); the second case is closed
+by the inversions `nested_abstraction_up_inv` and
+`nested_positive_argument_up_inv`.
 
 ---
 

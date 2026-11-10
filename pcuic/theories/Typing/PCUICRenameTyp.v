@@ -322,6 +322,11 @@ Proof.
   induction t => /= //.
 Qed.
 
+Lemma isLambda_up_rename f t : isLambda_up t -> isLambda_up (rename f t).
+Proof.
+  induction t; cbn; auto.
+Qed.
+
 Lemma rename_wf_fixpoint (Σ : global_env) f mfix :
   wf_fixpoint Σ mfix ->
   wf_fixpoint Σ (map (map_def (rename f) (rename (shiftn #|mfix| f))) mfix).
@@ -331,7 +336,7 @@ Proof.
   move/andP => [] hmfix ho.
   apply/andP; split.
   { eapply forallb_impl; tea. intros. cbn in H0.
-    now eapply isLambda_rename. }
+    now eapply isLambda_up_rename. }
   move: ho.
   rw map_map_compose.
   destruct (map_option_out (map check_one_fix mfix)) as [[]|] eqn:hmap => //.

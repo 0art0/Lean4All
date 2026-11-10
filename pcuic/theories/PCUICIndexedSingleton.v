@@ -17,18 +17,21 @@ Fixpoint up_rel_index (t : term) : option nat :=
   match t with
   | tRel n => Some n
   | tUp _ _ t => up_rel_index t
+  | tUpA _ _ t => up_rel_index t
   | _ => None
   end.
 
 Fixpoint up_rel_depth (t : term) : nat :=
   match t with
   | tUp _ _ t => S (up_rel_depth t)
+  | tUpA _ _ t => S (up_rel_depth t)
   | _ => 0
   end.
 
 Fixpoint peel_ups (m : nat) (t : term) : term :=
   match m, t with
   | S m, tUp _ _ t => peel_ups m t
+  | S m, tUpA _ _ t => peel_ups m t
   | _, _ => t
   end.
 
@@ -38,7 +41,8 @@ Proof.
   - induction t; cbn; try discriminate.
     + intros [= ->]. constructor.
     + intros h. constructor. auto.
-  - induction 1; cbn; [reflexivity|assumption].
+    + intros h. apply up_rel_upA. auto.
+  - induction 1; cbn; [reflexivity|assumption|assumption].
 Qed.
 
 Fixpoint constructor_index_position (k : nat) (indices : list term) : option nat :=
@@ -88,8 +92,9 @@ Lemma peel_up_rel_subst k t values arg :
   nth_error values k = Some arg -> up_rel k t ->
   peel_ups (up_rel_depth t) (subst0 values t) = arg.
 Proof.
-  intros selected. induction 1 as [|s s' t _ ih]; cbn [up_rel_depth peel_ups].
+  intros selected. induction 1 as [|s s' t _ ih|T s' t _ ih]; cbn [up_rel_depth peel_ups].
   - erewrite subst_rel_eq; [|exact selected|reflexivity]. now rw lift0_id.
+  - cbn. exact ih.
   - cbn. exact ih.
 Qed.
 

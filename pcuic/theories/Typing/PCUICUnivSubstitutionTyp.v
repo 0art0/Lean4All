@@ -336,6 +336,12 @@ Proof using All.
     exact (ihconv _ _ cu).
 Qed.
 
+Lemma isLambda_up_subst_instance u (t : term) :
+  isLambda_up t@[u] = isLambda_up t.
+Proof using Type.
+  induction t; cbn; auto.
+Qed.
+
 (** The decidable checks of a fixed point travel with the instance. *)
 Lemma wf_fixpoint_ui {Σ0 : global_env} {mfix u} :
   wf_fixpoint Σ0 mfix -> wf_fixpoint Σ0 mfix@[u].
@@ -343,7 +349,7 @@ Proof using Type.
   intro h. red. rw -h. unfold wf_fixpoint, wf_fixpoint_gen.
   cbn. f_equal.
   { rw forallb_map. apply forallb_ext.
-    intro d. cbn. destruct (dbody d) => //. }
+    intro d. cbn. apply isLambda_up_subst_instance. }
   rw map_map_compose. now rw subst_instance_check_one_fix.
 Qed.
 
@@ -588,7 +594,7 @@ Proof using All.
         rw fix_context_length length_map. exact h.
       * red. rw -wffix. unfold wf_fixpoint, wf_fixpoint_gen.
         f_equal.
-        { rw forallb_map. solve_all. cbn. destruct (dbody x) => //. }
+        { rw forallb_map. solve_all. cbn. apply isLambda_up_subst_instance. }
         rw map_map_compose. now rw subst_instance_check_one_fix.
       * eapply (fix_obligations_All_si Σ Γ mfix u univs guard hobs); [|obligations_typed].
         intros ob [[_ ih] [_ ihs]]. cbv beta delta [on_obligation]. rw ob_lambda_si ob_pi_si ob_pi_sort_si. exact (ih _ _ cu, ihs _ _ cu).
@@ -926,11 +932,11 @@ Proof using All.
       rw fix_context_length length_map. exact h.
     + red. rw -wf1. unfold wf_fixpoint, wf_fixpoint_gen.
       f_equal.
-      { rw forallb_map. solve_all. cbn. destruct (dbody x) => //. }
+      { rw forallb_map. solve_all. cbn. apply isLambda_up_subst_instance. }
       rw map_map_compose. now rw subst_instance_check_one_fix.
     + red. rw -wf2. unfold wf_fixpoint, wf_fixpoint_gen.
       f_equal.
-      { rw forallb_map. solve_all. cbn. destruct (dbody x) => //. }
+      { rw forallb_map. solve_all. cbn. apply isLambda_up_subst_instance. }
       rw map_map_compose. now rw subst_instance_check_one_fix.
     + unfold conv_mfixpoint. apply All2_map.
       eapply All2_impl; [exact hmf|].

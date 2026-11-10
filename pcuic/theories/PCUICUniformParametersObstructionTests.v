@@ -90,7 +90,8 @@ Proof.
     parameters Γ na sA sB A B relevant domain codomain |
     parameters Γ na sA sB A B b relevant domain body |
     parameters Γ t reduct relevant reduced rest |
-    parameters Γ s s' A relevant inner].
+    parameters Γ s s' A relevant inner |
+    parameters Γ upT ups upf relevant inner].
   - pose proof (uniform_obstruction_absent _ _ blocked) as eq.
     rw eq in absent. discriminate.
   - inversion blocked; subst. match goal with h : _ <> kn |- _ =>
@@ -109,6 +110,7 @@ Proof.
   - inversion blocked.
   - pose proof (uniform_obstruction_rigid _ _ _ _ _ blocked reduced) as eq.
     subst reduct. exact (exclude _ _ _ rest blocked).
+  - inversion blocked.
   - inversion blocked.
 Qed.
 

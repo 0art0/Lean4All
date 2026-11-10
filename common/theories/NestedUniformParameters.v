@@ -88,7 +88,12 @@ Module NestedUniformParameters
     | us_up parameters Γ s s' A :
         nonproof Γ (tUp s s' A) ->
         uniform_source nrec parameters Γ A ->
-        uniform_source nrec parameters Γ (tUp s s' A).
+        uniform_source nrec parameters Γ (tUp s s' A)
+    (** An arity lift is read through like a sort lift (TO_REVIEW note 108). *)
+    | us_upA parameters Γ T s' f :
+        nonproof Γ (tUpA T s' f) ->
+        uniform_source nrec parameters Γ f ->
+        uniform_source nrec parameters Γ (tUpA T s' f).
 
     (** Reification follows the certified traversal. Keeping the traversal
         matters: an arbitrary different reduction witness need not produce
@@ -103,7 +108,8 @@ Module NestedUniformParameters
         parameters Γ na sA sB A B relevant domain codomain |
         parameters Γ na sA sB A B b relevant domain body |
         parameters Γ t reduct relevant reduced rest |
-        parameters Γ s s' A relevant inner].
+        parameters Γ s s' A relevant inner |
+        parameters Γ upT ups upf relevant inner].
       - exact t.
       - exact (tInd (marker ind) u (skipn nrec args)).
       - refine (tInd ind v _). try clear relevant; try clear foreign.
@@ -116,6 +122,7 @@ Module NestedUniformParameters
       - exact (tLambda na sA sB (render _ _ _ domain) B (render _ _ _ body)).
       - exact (render _ _ _ rest).
       - exact (tUp s s' (render _ _ _ inner)).
+      - exact (tUpA upT ups (render _ _ _ inner)).
     Defined.
 
     Definition uniform_render_list nrec (marker : inductive -> inductive) parameters Γ :
@@ -140,7 +147,8 @@ Module NestedUniformParameters
         parameters Γ na sA sB A B relevant domain codomain |
         parameters Γ na sA sB A B b relevant domain body |
         parameters Γ t reduct relevant reduced rest |
-        parameters Γ s s' A relevant inner].
+        parameters Γ s s' A relevant inner |
+        parameters Γ upT ups upf relevant inner].
       - now apply us_closed.
       - apply us_recursive; try assumption.
         pose proof (All2_firstn _ _ _ _ _ m same) as shorter.
@@ -155,6 +163,7 @@ Module NestedUniformParameters
         rw -firstn_map. now apply descend.
       - eapply us_reduction; [exact relevant | exact reduced | now apply descend].
       - apply us_up; [exact relevant | now apply descend].
+      - apply us_upA; [exact relevant | now apply descend].
     Qed.
   End Certificates.
 
@@ -180,7 +189,8 @@ Module NestedUniformParameters
         parameters Γ na sA sB A B relevant domain codomain |
         parameters Γ na sA sB A B b relevant domain body |
         parameters Γ t reduct relevant reduced rest |
-        parameters Γ s s' A relevant inner].
+        parameters Γ s s' A relevant inner |
+        parameters Γ upT ups upf relevant inner].
       - now apply us_closed.
       - apply us_recursive; [now apply heads | now apply nodes | | exact absent].
         eapply All2_impl; [exact same |]. intros a b eq. now apply comparisons.
@@ -192,6 +202,7 @@ Module NestedUniformParameters
       - apply us_lambda; [now apply nodes | now apply transport | now apply transport].
       - eapply us_reduction; [now apply nodes | now apply reductions | now apply transport].
       - apply us_up; [now apply nodes | now apply transport].
+      - apply us_upA; [now apply nodes | now apply transport].
     Defined.
     Lemma uniform_render_impl n marker : forall parameters Γ t
         (checked : uniform_source Σ kn u head nonproof compare n parameters Γ t),
@@ -206,7 +217,8 @@ Module NestedUniformParameters
         parameters Γ na sA sB A B relevant domain codomain |
         parameters Γ na sA sB A B b relevant domain body |
         parameters Γ t reduct relevant reduced rest |
-        parameters Γ s s' A relevant inner].
+        parameters Γ s s' A relevant inner |
+        parameters Γ upT ups upf relevant inner].
       - reflexivity.
       - reflexivity.
       - cbn [uniform_source_impl uniform_render]. f_equal.
@@ -217,6 +229,7 @@ Module NestedUniformParameters
       - cbn [uniform_source_impl uniform_render]. f_equal; apply transport.
       - cbn [uniform_source_impl uniform_render]. f_equal; apply transport.
       - cbn [uniform_source_impl uniform_render]. apply transport.
+      - cbn [uniform_source_impl uniform_render]. f_equal; apply transport.
       - cbn [uniform_source_impl uniform_render]. f_equal; apply transport.
     Qed.
   End Transport.
@@ -248,7 +261,8 @@ Module NestedUniformParameters
         parameters Γ na sA sB A B A' B' domain codomain |
         parameters Γ na sA sB A B b A' b' domain body |
         parameters Γ t reduct output reduced rest |
-        parameters Γ s s' A A' inner].
+        parameters Γ s s' A A' inner |
+        parameters Γ upT ups upf upf' inner].
       - unshelve eexists; [now apply us_closed | reflexivity].
       - unshelve eexists.
         + apply us_recursive; [now constructor | exact tt | exact same | exact absent].
@@ -282,6 +296,9 @@ Module NestedUniformParameters
       - destruct (factor _ _ _ _ inner) as [certificate eq]. unshelve eexists.
         + apply us_up; [exact tt | exact certificate].
         + cbn [uniform_render]. now rw eq.
+      - destruct (factor _ _ _ _ inner) as [certificate eq]. unshelve eexists.
+        + apply us_upA; [exact tt | exact certificate].
+        + cbn [uniform_render]. now rw eq.
     Qed.
 
     Lemma reduction_abstraction_uniform marker :
@@ -306,7 +323,8 @@ Module NestedUniformParameters
         parameters Γ na sA sB A B relevant domain codomain |
         parameters Γ na sA sB A B b relevant domain body |
         parameters Γ t reduct relevant reduced rest |
-        parameters Γ s s' A relevant inner].
+        parameters Γ s s' A relevant inner |
+        parameters Γ upT ups upf relevant inner].
       - cbn [uniform_render]. now apply anc_closed.
       - subst ind. cbn [uniform_render]. apply anc_recursive; assumption.
       - change (abstract_nested_constructor Σ owner marker u nrec parameters Γ (tInd ind v args)
@@ -321,6 +339,7 @@ Module NestedUniformParameters
       - cbn [uniform_render]. eapply anc_reduction; try eassumption; apply rebuild.
 
       - cbn [uniform_render]. apply anc_up; apply rebuild.
+      - cbn [uniform_render]. apply anc_upA; apply rebuild.
     Qed.
 
     (** Rebuild for ANY marker: uniformity itself needs no freshness premise.
@@ -372,7 +391,8 @@ Module NestedUniformParameters
         parameters Γ na sA sB A B A' B' relevant domain codomain |
         parameters Γ na sA sB A B b A' b' relevant domain body |
         parameters Γ t reduct output relevant reduced rest |
-        parameters Γ s s' A A' relevant inner].
+        parameters Γ s s' A A' relevant inner |
+        parameters Γ upT ups upf upf' relevant inner].
       - unshelve eexists; [now apply us_closed | reflexivity].
       - unshelve eexists.
         + apply us_recursive; [now constructor | exact relevant | exact same | exact absent].
@@ -405,6 +425,9 @@ Module NestedUniformParameters
       - destruct (factor _ _ _ _ inner) as [certificate eq]. unshelve eexists.
         + apply us_up; [exact relevant | exact certificate].
         + cbn [uniform_render]. now rw eq.
+      - destruct (factor _ _ _ _ inner) as [certificate eq]. unshelve eexists.
+        + apply us_upA; [exact relevant | exact certificate].
+        + cbn [uniform_render]. now rw eq.
     Qed.
 
     Lemma comparison_abstraction_uniform marker :
@@ -429,7 +452,8 @@ Module NestedUniformParameters
         parameters Γ na sA sB A B relevant domain codomain |
         parameters Γ na sA sB A B b relevant domain body |
         parameters Γ t reduct relevant reduced rest |
-        parameters Γ s s' A relevant inner].
+        parameters Γ s s' A relevant inner |
+        parameters Γ upT ups upf relevant inner].
       - cbn [uniform_render]. now apply canc_closed.
       - subst ind. cbn [uniform_render]. apply canc_recursive; assumption.
       - change (comparison_abstract_nested_constructor cmp Σ owner marker u nrec parameters Γ (tInd ind v args)
@@ -444,6 +468,7 @@ Module NestedUniformParameters
       - cbn [uniform_render]. eapply canc_reduction; try eassumption; apply rebuild.
 
       - cbn [uniform_render]. apply canc_up; [exact relevant | apply rebuild].
+      - cbn [uniform_render]. apply canc_upA; [exact relevant | apply rebuild].
     Qed.
 
     (** Rebuild for ANY marker: uniformity itself needs no freshness premise.
@@ -930,7 +955,12 @@ Module NestedUniformParameters
     | dus_up parameters Γ s s' A :
         nonproof Γ (tUp s s' A) ->
         declaration_source nrec parameters Γ A ->
-        declaration_source nrec parameters Γ (tUp s s' A).
+        declaration_source nrec parameters Γ (tUp s s' A)
+    (** The arity lift twin of [dus_up] (TO_REVIEW note 108). *)
+    | dus_upA parameters Γ T s' f :
+        nonproof Γ (tUpA T s' f) ->
+        declaration_source nrec parameters Γ f ->
+        declaration_source nrec parameters Γ (tUpA T s' f).
 
   End DeclarationSources.
   Section DeclarationTransport.
@@ -957,7 +987,8 @@ Module NestedUniformParameters
         parameters Γ na sA sB A B relevant domain codomain |
         parameters Γ na sA sB A B b relevant domain body |
         parameters Γ t reduct relevant reduced rest |
-        parameters Γ s s' A relevant inner].
+        parameters Γ s s' A relevant inner |
+        parameters Γ upT ups upf relevant inner].
       - apply dus_proof. now apply proofs.
       - now apply dus_closed.
       - apply dus_recursive; [now apply heads | now apply nodes | | exact absent].
@@ -971,6 +1002,7 @@ Module NestedUniformParameters
       - eapply dus_reduction; [now apply nodes | now apply reductions | now apply transport].
 
       - apply dus_up; [now apply nodes | now apply transport].
+      - apply dus_upA; [now apply nodes | now apply transport].
     Defined.
   End DeclarationTransport.
   Section ConstructorUniformity.

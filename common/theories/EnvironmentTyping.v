@@ -1551,10 +1551,12 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
     (** [r] is [p] under any number of root lifts.  A uniform argument may
         reduce to its parameter coerced to a larger sort; the lift does not
         change the value, and the kernel, which has no lifts, reads it as the
-        parameter (TO_REVIEW.md, 56). *)
+        parameter (TO_REVIEW.md, 56).  An arity lift is read through as well
+        (TO_REVIEW.md, 106): at a uniform position a typed one is trivial. *)
     Inductive up_of (p : term) : term -> Prop :=
     | up_of_refl : up_of p p
-    | up_of_up s s' r : up_of p r -> up_of p (tUp s s' r).
+    | up_of_up s s' r : up_of p r -> up_of p (tUp s s' r)
+    | up_of_upA T s' r : up_of p r -> up_of p (tUpA T s' r).
 
     (** Reduction of a uniform argument may also peel root lifts, before or
         between reduction steps: the kernel, which has no lifts, reduces the
@@ -1562,24 +1564,29 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
     Inductive up_reduct Σ Γ : term -> term -> Type :=
     | up_reduct_red a b : positivity_red Σ Γ a b -> up_reduct Σ Γ a b
     | up_reduct_peel s s' a b : up_reduct Σ Γ a b -> up_reduct Σ Γ (tUp s s' a) b
+    | up_reduct_peelA T s' a b : up_reduct Σ Γ a b -> up_reduct Σ Γ (tUpA T s' a) b
     | up_reduct_trans a b c : up_reduct Σ Γ a b -> up_reduct Σ Γ b c -> up_reduct Σ Γ a c.
 
     Lemma up_of_map (f : term -> term)
-      (hf : forall s s' a, ∑ r r', f (tUp s s' a) = tUp r r' (f a)) p r :
+      (hf : forall s s' a, ∑ r r', f (tUp s s' a) = tUp r r' (f a))
+      (hfA : forall T s' a, ∑ T' r', f (tUpA T s' a) = tUpA T' r' (f a)) p r :
       up_of p r -> up_of (f p) (f r).
     Proof.
-      induction 1 as [|s s' r up ih]; [constructor|].
-      destruct (hf s s' r) as [q [q' ->]]. now constructor.
+      induction 1 as [|s s' r up ih|T s' r up ih]; [constructor| |].
+      - destruct (hf s s' r) as [q [q' ->]]. now constructor.
+      - destruct (hfA T s' r) as [q [q' ->]]. now constructor.
     Qed.
 
     Lemma up_reduct_map Σ Γ Σ' Γ' (f : term -> term)
       (hf : forall s s' a, ∑ r r', f (tUp s s' a) = tUp r r' (f a))
+      (hfA : forall T s' a, ∑ T' r', f (tUpA T s' a) = tUpA T' r' (f a))
       (hr : forall a b, positivity_red Σ Γ a b -> up_reduct Σ' Γ' (f a) (f b)) a b :
       up_reduct Σ Γ a b -> up_reduct Σ' Γ' (f a) (f b).
     Proof.
-      induction 1 as [a b red|s s' a b red ih|a b c ab ihab bc ihbc].
+      induction 1 as [a b red|s s' a b red ih|T s' a b red ih|a b c ab ihab bc ihbc].
       - now apply hr.
       - destruct (hf s s' a) as [q [q' ->]]. now apply up_reduct_peel.
+      - destruct (hfA T s' a) as [q [q' ->]]. now apply up_reduct_peelA.
       - eapply up_reduct_trans; eassumption.
     Qed.
 
@@ -1626,7 +1633,14 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
     | anc_up parameters Γ s s' A A' :
         abstract_nested_constructor Σ owner marker u nrec parameters Γ A A' ->
         abstract_nested_constructor Σ owner marker u nrec parameters Γ
-          (tUp s s' A) (tUp s s' A').
+          (tUp s s' A) (tUp s s' A')
+    (** An arity lift is read through like a sort lift: its stored arity
+        and sort are kept and its body is abstracted (TO_REVIEW note 108,
+        after note 106). *)
+    | anc_upA parameters Γ T s' f f' :
+        abstract_nested_constructor Σ owner marker u nrec parameters Γ f f' ->
+        abstract_nested_constructor Σ owner marker u nrec parameters Γ
+          (tUpA T s' f) (tUpA T s' f').
 
     (** Proof-aware abstraction uses typed conversion for uniform parameters.
         Reflexive comparisons retain typing evidence without tying positivity
@@ -1680,7 +1694,13 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
         nested_comparison_nonproof Σ Γ (tUp s s' A) ->
         comparison_abstract_nested_constructor Σ owner marker u nrec parameters Γ A A' ->
         comparison_abstract_nested_constructor Σ owner marker u nrec parameters Γ
-          (tUp s s' A) (tUp s s' A').
+          (tUp s s' A) (tUp s s' A')
+    (** The arity lift twin of [canc_up] (TO_REVIEW note 108). *)
+    | canc_upA parameters Γ T s' f f' :
+        nested_comparison_nonproof Σ Γ (tUpA T s' f) ->
+        comparison_abstract_nested_constructor Σ owner marker u nrec parameters Γ f f' ->
+        comparison_abstract_nested_constructor Σ owner marker u nrec parameters Γ
+          (tUpA T s' f) (tUpA T s' f').
 
     (** Eliminate parameter lets once, retaining only parameter assumptions. *)
     Definition nested_constructor_source kn md body cd :=
@@ -2163,10 +2183,13 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
     (** [tRel k] under any number of root lifts.  An index is elaborated
         against its type, so an index that is a type may be coerced to a
         larger sort; the lift does not change the value it carries, and the
-        kernel, which has no lifts, reads it as [tRel k] (TO_REVIEW.md, 55). *)
+        kernel, which has no lifts, reads it as [tRel k] (TO_REVIEW.md, 55).
+        An index that is a function into types may be coerced by an arity
+        lift, which is read through in the same way (TO_REVIEW.md, 106). *)
     Inductive up_rel (k : nat) : term -> Prop :=
     | up_rel_rel : up_rel k (tRel k)
-    | up_rel_up s s' t : up_rel k t -> up_rel k (tUp s s' t).
+    | up_rel_up s s' t : up_rel k t -> up_rel k (tUp s s' t)
+    | up_rel_upA T s' t : up_rel k t -> up_rel k (tUpA T s' t).
 
     (** A data argument may be eliminated when the result indices already
         supply its value. Positions include let declarations. *)
@@ -2629,7 +2652,8 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
         parameters Γ na sA sB A B A' B' nonproof domain codomain |
         parameters Γ na sA sB A B b A' b' nonproof domain body |
         parameters Γ t reduct output nonproof reduced rest |
-        parameters Γ s s' A A' nonproof inner].
+        parameters Γ s s' A A' nonproof inner |
+        parameters Γ upT ups upf upf' nonproof inner].
       - now apply canc_closed.
       - apply canc_recursive; [now apply nested_comparison_nonproof_impl | | exact absent].
         eapply All2_impl; [exact uniform |]. intros a b [A compared]. exists A. now apply comparison.
@@ -2640,6 +2664,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
       - apply canc_lambda; [now apply nested_comparison_nonproof_impl | eapply transport | eapply transport]; eassumption.
       - eapply canc_reduction; [now apply nested_comparison_nonproof_impl | now apply reduction | eapply transport; exact rest].
       - apply canc_up; [now apply nested_comparison_nonproof_impl | eapply transport; exact inner].
+      - apply canc_upA; [now apply nested_comparison_nonproof_impl | eapply transport; exact inner].
     Qed.
   End ComparisonAbstractionTransport.
 
@@ -2660,11 +2685,12 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
         parameters Γ na sA sB A B A' B' domain codomain |
         parameters Γ na sA sB A B b A' b' domain body |
         parameters Γ t reduct abstracted reduced rest |
-        parameters Γ s s' A A' inner].
+        parameters Γ s s' A A' inner |
+        parameters Γ upT ups upf upf' inner].
       - now apply anc_closed.
       - apply anc_recursive; [|exact absent].
         eapply All2_impl; [exact uniform|]. intros x y [r [red up]]. exists r. split; [|exact up].
-        clear -hr red. induction red; [apply up_reduct_red; now apply hr|now apply up_reduct_peel|eapply up_reduct_trans; eassumption].
+        clear -hr red. induction red; [apply up_reduct_red; now apply hr|now apply up_reduct_peel|now apply up_reduct_peelA|eapply up_reduct_trans; eassumption].
       - apply anc_inductive; [exact different|].
         revert args args' children. fix pairs 3. intros xs ys children. destruct children.
         + constructor.
@@ -2673,6 +2699,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
       - apply anc_lambda; [eapply transport; exact domain|eapply transport; exact body].
       - eapply anc_reduction; [apply hr; exact reduced|eapply transport; exact rest].
       - apply anc_up. eapply transport; exact inner.
+      - apply anc_upA. eapply transport; exact inner.
     Qed.
 
     Context (hd : forall ind container body, declared_inductive Σ ind container body ->

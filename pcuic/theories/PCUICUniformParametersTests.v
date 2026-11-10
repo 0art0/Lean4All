@@ -43,7 +43,8 @@ Section Prefixes.
       parameters Γ na sA sB A B relevant domain codomain |
       parameters Γ na sA sB A B b relevant domain body |
       parameters Γ t reduct relevant reduced rest |
-      parameters Γ s s' A relevant inner]; intros args eq.
+      parameters Γ s s' A relevant inner |
+      parameters Γ upT ups upf relevant inner]; intros args eq.
     - subst t. discriminate.
     - inversion eq; subst. exact same.
     - inversion eq; subst. contradiction.
@@ -51,14 +52,16 @@ Section Prefixes.
     - discriminate.
     - apply (descend _ _ _ rest args). cbn in reduced. congruence.
     - discriminate.
+    - discriminate.
   Qed.
 
   (** Identity reduction only peels lifts, and a sort carries none. *)
   Lemma up_reduct_sort Γ s r : up_reduct Σ Γ (tSort s) r -> r = tSort s.
   Proof.
     intro red. remember (tSort s) as t eqn:e. revert e.
-    induction red as [a b red|s0 s0' a b red ih|a b c ab ihab bc ihbc]; intros e.
+    induction red as [a b red|s0 s0' a b red ih|T0 s0' a b red ih|a b c ab ihab bc ihbc]; intros e.
     - cbn in red. congruence.
+    - discriminate.
     - discriminate.
     - specialize (ihab e). subst b. now apply ihbc.
   Qed.

@@ -71,7 +71,7 @@ Lemma wf_fixpoint_raised Σ mfix mfix' :
   wf_fixpoint Σ mfix -> raised_mfix mfix mfix' -> wf_fixpoint Σ mfix'.
 Proof.
   intros wf r. unfold wf_fixpoint, wf_fixpoint_gen in *.
-  rewrite (raised_mfix_forallb (isLambda ∘ dbody) mfix mfix'); [reflexivity|exact r|].
+  rewrite (raised_mfix_forallb (isLambda_up ∘ dbody) mfix mfix'); [reflexivity|exact r|].
   now rewrite (raised_mfix_map _ _ _ check_one_fix_up r).
 Qed.
 
