@@ -1815,11 +1815,12 @@ Proof. intro h. depind h; eauto. Qed.
 Lemma type_up_at {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     {Γ X s s' sX sU g} :
   typing Σ Γ g X -> typing Σ Γ X (tSort sX) -> PCUICAst.arity_concl X = Some s ->
+  PCUICAst.arity_relevant X ->
   wf_sort Σ s' -> leq_sort (global_ext_constraints Σ) s s' ->
   typing Σ Γ (PCUICAst.arity_up X s') (tSort sU) ->
   typing Σ Γ (up_at X s' g) (PCUICAst.arity_up X s').
 Proof.
-  intros hg hX hc hw hl hU. destruct X; cbn in hc; try discriminate.
+  intros hg hX hc hrel hw hl hU. destruct X; cbn in hc; try discriminate.
   - injection hc as ->. cbn. eapply type_Up; eassumption.
   - cbn [up_at]. eapply type_UpA; eassumption.
 Qed.
@@ -1838,8 +1839,8 @@ Proof.
   pose proof (cumul_typing wfΣ _ _ _ _ _ hc').2 as hg'.
   eapply conversion_retype; [exact wfΣ| |exact ht].
   eapply cumul_UpA;
-    [exact (type_UpA _ _ _ _ _ _ _ _ _ _ _ _ hg hT hc hws hle hU)
-    |exact (type_UpA _ _ _ _ _ _ _ _ _ _ _ _ hg' hT hc hws hle hU)
+    [exact (type_UpA _ _ _ _ _ _ _ _ _ _ _ _ hg hT hc (PCUICTyping.typing_tUpA_relevant ht) hws hle hU)
+    |exact (type_UpA _ _ _ _ _ _ _ _ _ _ _ _ hg' hT hc (PCUICTyping.typing_tUpA_relevant ht) hws hle hU)
     |now apply cumul_Refl
     |reflexivity
     |exact hc'].
@@ -1863,7 +1864,7 @@ Proof.
   destruct (inversion_tUpA_parts hf)
     as (na1 & sA1 & sB1 & A1 & B1 & s1 & sT & sU & e & hg & hT & hc1 & hws & hle & hU).
   injection e as <- <- <- <- <-.
-  pose proof (type_UpA _ _ _ _ _ _ _ _ _ _ _ _ hg hT hc1 hws hle hU) as hf2.
+  pose proof (type_UpA _ _ _ _ _ _ _ _ _ _ _ _ hg hT hc1 (PCUICTyping.typing_tUpA_relevant hf) hws hle hU) as hf2.
   pose proof (typing_unique wfΣ _ _ _ _ hf hf2) as ch. cbn [PCUICAst.arity_up] in ch.
   destruct (chain_product_collapse wfΣ hNorm hInj (type_Prod _ _ _ _ _ _ _ hj hB) ch)
     as [chA hcod].
@@ -1876,7 +1877,10 @@ Proof.
   { unfold subst1. rw -(subst_arity_up [a] 0 B' s1 s' hc1).
     exact (substitution0 (wfΣ := wfΣ) hUB ha'). }
   pose proof (type_App _ _ _ _ _ _ _ _ _ hj' hB' hg ha') as happ.
-  pose proof (type_up_at happ hBa (subst_arity_concl [a] 0 B' s1 hc1) hws hle hUa) as hr.
+  pose proof (PCUICTyping.typing_tUpA_relevant hf) as hrel. cbn [PCUICAst.arity_relevant] in hrel.
+  move/andP: hrel=> [_ hrel].
+  pose proof (type_up_at happ hBa (subst_arity_concl [a] 0 B' s1 hc1)
+    (subst_arity_relevant [a] 0 B' hrel) hws hle hUa) as hr.
   pose proof (hcod a ha) as chB.
   rw -(subst_arity_up [a] 0 B' s1 s' hc1) in hr.
   pose proof (type_chain_with_sortings (chain_sym chB) (chain_target_sortings_of wfΣ _) _ hr)

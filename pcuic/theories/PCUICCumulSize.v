@@ -342,7 +342,7 @@ Fixpoint typing_size' {cf : checker_flags} {gc : GuardChecker}
   | type_Raise _ _ _ _ _ _ h1 h2 _ _
   | type_Lower _ _ _ _ _ _ h1 h2 _ _ =>
       S (mx (typing_size' _ _ _ _ h1) (typing_size' _ _ _ _ h2))
-  | type_UpA _ _ _ _ _ _ _ _ _ _ _ _ h1 h3 _ _ _ h2 =>
+  | type_UpA _ _ _ _ _ _ _ _ _ _ _ _ h1 h3 _ _ _ _ h2 =>
       S (mx (typing_size' _ _ _ _ h1) (mx (typing_size' _ _ _ _ h3) (typing_size' _ _ _ _ h2)))
   end.
 
@@ -1431,6 +1431,7 @@ Section CombinedInd.
         Σ ;;; Γ |- f : tProd na sA sB A B -> Ptyping Γ f (tProd na sA sB A B) ->
         Σ ;;; Γ |- tProd na sA sB A B : tSort sT -> Ptyping Γ (tProd na sA sB A B) (tSort sT) ->
         arity_concl B = Some s ->
+        arity_relevant (tProd na sA sB A B) ->
         wf_sort Σ s' -> leq_sort (global_ext_constraints Σ) s s' ->
         Σ ;;; Γ |- arity_up (tProd na sA sB A B) s' : tSort sU ->
         Ptyping Γ (arity_up (tProd na sA sB A B) s') (tSort sU) ->

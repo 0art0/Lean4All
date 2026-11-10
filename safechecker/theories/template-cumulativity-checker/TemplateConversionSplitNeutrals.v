@@ -1003,8 +1003,8 @@ Proof.
  pose proof (hf' := (PCUICAnnotatedCumulTyping.cumul_typing wfΣ _ _ _ _ _ cf').2).
  eapply PCUICNormalSound.conversion_retype; [exact wfΣ| |exact typed].
  eapply (cumul_UpA typing Σ Γ Conv _ _ s' s' f f' sT).
- - exact (type_UpA _ _ _ _ _ _ _ _ _ _ _ _ hf hT hc ws' l hU).
- - exact (type_UpA _ _ _ _ _ _ _ _ _ _ _ _ hf' hT hc ws' l hU).
+ - exact (type_UpA _ _ _ _ _ _ _ _ _ _ _ _ hf hT hc (PCUICTyping.typing_tUpA_relevant typed) ws' l hU).
+ - exact (type_UpA _ _ _ _ _ _ _ _ _ _ _ _ hf' hT hc (PCUICTyping.typing_tUpA_relevant typed) ws' l hU).
  - exact (cumul_Refl typing Σ Γ Conv _ _ hT).
  - exact (Universes.compare_sort_refl _ _ _).
  - exact cf'.

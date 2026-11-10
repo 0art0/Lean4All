@@ -469,7 +469,7 @@ Proof.
   intros typed.
   destruct (ComputationalSoundness.inversion_tUpA_parts typed)
     as (na & sA & sB & A & B & s1 & sT & sU & -> & hf & hT & hc & hws & hle & hU).
-  pose proof (principal := type_UpA _ _ _ _ _ _ _ _ _ _ _ _ hf hT hc hws hle hU).
+  pose proof (principal := type_UpA _ _ _ _ _ _ _ _ _ _ _ _ hf hT hc (PCUICTyping.typing_tUpA_relevant typed) hws hle hU).
   pose proof (chain := PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _ principal typed).
   cbn [arity_up] in chain, hU.
   pose proof (PCUICChainCollapse.chain_lagree wfΣ hNorm hInj hU
@@ -2020,7 +2020,7 @@ Proof.
   destruct (annotated_mkApps_head typed) as [U head].
   destruct (ComputationalSoundness.inversion_tUpA_parts head)
     as (na & sA & sB & A & B & s1 & sT & sU & -> & hf & hT & hc & hws & hle & hU).
-  pose proof (principal := type_UpA _ _ _ _ _ _ _ _ _ _ _ _ hf hT hc hws hle hU).
+  pose proof (principal := type_UpA _ _ _ _ _ _ _ _ _ _ _ _ hf hT hc (PCUICTyping.typing_tUpA_relevant head) hws hle hU).
   destruct (arity_spine_type _ _ _ _ _ _ principal hU (arity_concl_arity_up _ _) typed)
     as (Y & sY & s2 & hY & hcY & chY).
   exact (arity_not_inductive hY hcY (chain_trans chY ch)).

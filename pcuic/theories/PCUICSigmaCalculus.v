@@ -2068,6 +2068,9 @@ Proof.
   now rw IHT2 rename_arity_up_sort.
 Qed.
 
+Lemma rename_arity_relevant f T : arity_relevant (rename f T) = arity_relevant T.
+Proof. induction T in f |- *; cbn; auto. now rw IHT2. Qed.
+
 Lemma rename_up_at f T s' g : rename f (up_at T s' g) = up_at (rename f T) s' (rename f g).
 Proof. destruct T; reflexivity. Qed.
 
@@ -2083,6 +2086,14 @@ Lemma inst_arity_up σ T s s' :
 Proof.
   induction T in σ |- *; cbn; try congruence; auto.
   intros h. now rw (IHT2 _ h) (inst_arity_up_sort _ _ _ _ h).
+Qed.
+
+(** A relevant arity is made of products and a sort, which an instantiation
+    keeps, with their stored sorts. *)
+Lemma inst_arity_relevant σ T : arity_relevant T -> arity_relevant (inst σ T).
+Proof.
+  induction T in σ |- *; cbn; try discriminate; auto.
+  move/andP=> [hs hB]. now rw hs (IHT2 _ hB).
 Qed.
 
 Lemma inst_up_at σ T s s' g :
@@ -2101,6 +2112,9 @@ Proof.
   now rw IHT2 lift_arity_up_sort.
 Qed.
 
+Lemma lift_arity_relevant n k T : arity_relevant (lift n k T) = arity_relevant T.
+Proof. induction T in k |- *; cbn; auto. now rw IHT2. Qed.
+
 Lemma lift_up_at n k T s' g : lift n k (up_at T s' g) = up_at (lift n k T) s' (lift n k g).
 Proof. destruct T; reflexivity. Qed.
 
@@ -2116,6 +2130,18 @@ Lemma subst_arity_up l k T s s' :
 Proof.
   induction T in k |- *; cbn; try congruence; auto.
   intros h. now rw (IHT2 _ h) (subst_arity_up_sort _ _ _ _ _ h).
+Qed.
+
+Lemma subst_arity_relevant l k T : arity_relevant T -> arity_relevant (subst l k T).
+Proof.
+  induction T in k |- *; cbn; try discriminate; auto.
+  move/andP=> [hs hB]. now rw hs (IHT2 _ hB).
+Qed.
+
+Lemma arity_relevant_concl T : arity_relevant T -> ∑ s, arity_concl T = Some s.
+Proof.
+  induction T; cbn; try discriminate; [eexists; reflexivity|].
+  move/andP=> [_ hB]. exact (IHT2 hB).
 Qed.
 
 Lemma subst_up_at l k T s s' g :

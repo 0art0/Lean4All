@@ -566,8 +566,8 @@ Proof using wfΣ gc gcc positivity_stable.
     as (na & sA & sB & A & B & s & sT & sU & -> & hf & hT & hc & ws & le & hU).
   destruct (inversion_tUpA hr)
     as (na' & sA' & sB' & A' & B' & s2 & sT' & sU' & -> & hf' & hT' & hc' & ws' & le' & hU').
-  pose proof (dL := type_UpA _ _ _ _ _ _ _ _ _ _ _ _ hf hT hc ws le hU).
-  pose proof (dR := type_UpA _ _ _ _ _ _ _ _ _ _ _ _ hf' hT' hc' ws' le' hU').
+  pose proof (dL := type_UpA _ _ _ _ _ _ _ _ _ _ _ _ hf hT hc (PCUICTyping.typing_tUpA_relevant hl) ws le hU).
+  pose proof (dR := type_UpA _ _ _ _ _ _ _ _ _ _ _ _ hf' hT' hc' (PCUICTyping.typing_tUpA_relevant hr) ws' le' hU').
   pose proof (cU := alpha_arity_up eT hd es Γ Conv _ _ hU hU').
   pose proof (dR' := type_Conv _ _ _ _ _ _ dR hU (cumul_Sym typing Σ Γ Conv _ _ _ cU)).
   eapply conv_retarget; [|exact hl].

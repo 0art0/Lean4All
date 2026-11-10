@@ -283,6 +283,19 @@ Proof.
     intros a ha. exact (transpS (fun X => X ∈ B a) (sym (setAppArr_cod_mono hV hf' ha)) (hb a ha)).
 Qed.
 
+(** Products are monotone in their codomains, at any two levels the
+    codomains fit in: the two levels need not be ordered. *)
+Lemma setPi_incl n m A B B' :
+  (∀ a ∈ A, B a ⊂ B' a) -> (∀ a ∈ A, B a ⊂ 𝕍 n) -> (∀ a ∈ A, B' a ⊂ 𝕍 m) ->
+  setPi n A B ⊂ setPi m A B'.
+Proof.
+  intros hBB hB hB' f hf.
+  pose proof (transpS (fun X => f ∈ X) (setPi_level n (Nat.max n m) A B (Nat.le_max_l n m) hB) hf) as hf1.
+  refine (transpS (fun X => f ∈ X) (sym (setPi_level m (Nat.max n m) A B' (Nat.le_max_r n m) hB')) _).
+  apply ZFincomp in hf1. destruct hf1 as [hf1 hb]. apply ZFincomp. split; [exact hf1|].
+  intros a ha. exact (hBB a ha _ (hb a ha)).
+Qed.
+
 (** *** Impredicative products *)
 
 Definition propPi (A : ZFSet) (B : ZFSet -> ZFSet) : ZFSet :=

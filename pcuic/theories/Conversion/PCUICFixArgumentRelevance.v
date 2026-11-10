@@ -149,7 +149,7 @@ Proof using wfΣ hInj hNorm gc pc pst gcc.
       destruct (PCUICComputationalNormalSound.ComputationalSoundness.inversion_tUpA_parts typed)
         as (pna & psA & psB & pA & pB & s1 & sT & sU & e & hg & hT & hc & hws & hle & hU).
       subst.
-      pose proof (type_UpA _ _ _ _ _ _ _ _ _ _ _ _ hg hT hc hws hle hU) as lifted.
+      pose proof (type_UpA _ _ _ _ _ _ _ _ _ _ _ _ hg hT hc (PCUICTyping.typing_tUpA_relevant typed) hws hle hU) as lifted.
       pose proof (typing_unique wfΣ _ _ _ _ lifted typed) as ch. cbn [PCUICAst.arity_up] in ch, hU.
       exact (chain_prod_sort_absurd wfΣ hNorm hInj hU ch). }
     do 6 eexists. split; [exact typed|]. split; [apply chain_nil|].

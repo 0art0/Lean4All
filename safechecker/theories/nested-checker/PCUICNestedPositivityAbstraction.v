@@ -572,8 +572,8 @@ Proof.
    assert(c:convSpec0 typing Σ Γ (tUpA upT ups x0)(tUpA upT ups w0)A).
    { eapply conversion_retype;[exact wfΣ| |exact ta'].
      subst upT. eapply conv_UpA.
-     - eapply type_UpA; eassumption.
-     - eapply type_UpA; eassumption.
+     - eapply type_UpA; try eassumption; exact (PCUICTyping.typing_tUpA_relevant ta').
+     - eapply type_UpA; try eassumption; exact (PCUICTyping.typing_tUpA_relevant ta').
      - apply conv_Refl. exact T_typed.
      - apply eq_sort_refl.
      - exact c0. }
@@ -809,8 +809,8 @@ Proof.
      (tUpA (tProd na0 sA0 sB0 A0 B0) ups(nested_restore_marker marker owner parameters upf'))
      (arity_up (tProd na0 sA0 sB0 A0 B0) ups)).
    { eapply cumul_UpA.
-     - eapply type_UpA; eassumption.
-     - eapply type_UpA; try eassumption. exact (cumul_typing wfΣ _ _ _ _ _ conv_f).2.
+     - eapply type_UpA; try eassumption; exact (PCUICTyping.typing_tUpA_relevant typed).
+     - eapply type_UpA; try eassumption; try exact (PCUICTyping.typing_tUpA_relevant typed). exact (cumul_typing wfΣ _ _ _ _ _ conv_f).2.
      - apply cumul_Refl. exact T_typed.
      - apply compare_sort_refl.
      - exact conv_f. }
@@ -1112,8 +1112,8 @@ Proof.
      (tUpA (tProd na0 sA0 sB0 A0 B0) ups(nested_restore_marker marker owner parameters upf'))
      (arity_up (tProd na0 sA0 sB0 A0 B0) ups)).
    { eapply cumul_UpA.
-     - eapply type_UpA; eassumption.
-     - eapply type_UpA; try eassumption. exact (cumul_typing wfΣ _ _ _ _ _ conv_f).2.
+     - eapply type_UpA; try eassumption; exact (PCUICTyping.typing_tUpA_relevant typed).
+     - eapply type_UpA; try eassumption; try exact (PCUICTyping.typing_tUpA_relevant typed). exact (cumul_typing wfΣ _ _ _ _ _ conv_f).2.
      - apply cumul_Refl. exact T_typed.
      - apply compare_sort_refl.
      - exact conv_f. }

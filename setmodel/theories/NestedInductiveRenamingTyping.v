@@ -608,6 +608,12 @@ Proof.
   rewrite rn_arity_up_sort. f_equal. assumption.
 Qed.
 
+Lemma rn_arity_relevant T : arity_relevant T -> arity_relevant (rn T).
+Proof.
+  induction T; cbn [nested_map_names arity_relevant]; try discriminate; [easy|].
+  move/andP=> [hs hB]. now rewrite hs (IHT2 hB).
+Qed.
+
 Ltac rnsimpl := rewrite /rename_ty /rename_cu /=;
   rewrite ?(nested_map_names_lift f) ?(nested_map_names_subst f) ?(nested_map_names_instance f) ?map_app /=.
 
@@ -701,11 +707,11 @@ Proof.
     eapply type_Raise; [exact ht|exact hA|now apply wfsort_rn|exact (lsort_rn _ _ hl)].
   - (* Lower *) intros Γ t A s s' _ ht _ hA hs hl. rnsimpl.
     eapply type_Lower; [exact ht|exact hA|now apply wfsort_rn|exact (lsort_rn _ _ hl)].
-  - (* UpA *) intros Γ na sA sB A B s s' sT sU g wf _ hg _ hT hc hs hl _ hU.
+  - (* UpA *) intros Γ na sA sB A B s s' sT sU g wf _ hg _ hT hc hrel hs hl _ hU.
     rewrite /rename_ty in hg hT hU |- *. rewrite rn_arity_up in hU |- *.
     cbn [nested_map_names] in hg, hT, hU |- *.
     eapply type_UpA; [exact hg|exact hT|rewrite (nested_map_names_arity_concl f); exact hc
-      |now apply wfsort_rn|exact (csort_rn Cumul _ _ hl)|exact hU].
+      |exact (rn_arity_relevant (tProd na sA sB A B) hrel)|now apply wfsort_rn|exact (csort_rn Cumul _ _ hl)|exact hU].
   - (* Trans *) intros Γ  t u v A hfv _ h1 _ h2.
     eapply conv_Trans; [exact (rename_on_free_vars_ctx0 _ hfv)|exact h1|exact h2].
   - (* Sym *) intros Γ  t u A _ h. eapply conv_Sym; exact h.

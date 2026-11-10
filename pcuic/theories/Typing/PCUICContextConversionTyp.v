@@ -523,8 +523,8 @@ Proof using wfΣ gc gcc positivity_stable.
     eapply type_Raise; [exact (iht _ h w)|exact (ihA _ h w)|exact hws|exact hle].
   - intros Γ t A s s' ht iht hA ihA hws hle Γ' h w.
     eapply type_Lower; [exact (iht _ h w)|exact (ihA _ h w)|exact hws|exact hle].
-  - intros Γ na sA sB A B s s' sT sU g wfΓ hg ihg hT ihT hc hws hle hU ihU Γ' h w.
-    eapply type_UpA; [exact (ihg _ h w)|exact (ihT _ h w)|exact hc|exact hws|exact hle|exact (ihU _ h w)].
+  - intros Γ na sA sB A B s s' sT sU g wfΓ hg ihg hT ihT hc hrel hws hle hU ihU Γ' h w.
+    eapply type_UpA; [exact (ihg _ h w)|exact (ihT _ h w)|exact hc|exact hrel|exact hws|exact hle|exact (ihU _ h w)].
 
   (* ---------------------------------------------------------------- *)
   (* C1. conv_Trans *)

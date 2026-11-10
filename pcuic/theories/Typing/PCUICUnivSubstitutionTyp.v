@@ -650,13 +650,15 @@ Proof using All.
           | refine (eq_sort_subst_instance  _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
           | refine (leq_sort_subst_instance  _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
           | (eapply (wf_sort_subst_instance Σ); tea; exact wfΣ1) ].
-  - intros Γ na sA sB A B s s' sT sU g wfΓ hg ihg hT ihT hc hws hle hU ihU u univs cu.
+  - intros Γ na sA sB A B s s' sT sU g wfΓ hg ihg hT ihT hc hrel hws hle hU ihU u univs cu.
     specialize (ihg _ _ cu). specialize (ihT _ _ cu). specialize (ihU _ _ cu).
     rw subst_instance_arity_up in ihU. rw subst_instance_arity_up.
     refine (type_UpA _ _ na (subst_instance_sort u sA) (subst_instance_sort u sB)
               (subst_instance u A) (subst_instance u B) (subst_instance_sort u s)
-              (subst_instance_sort u s') _ _ (subst_instance u g) ihg ihT _ _ _ ihU).
+              (subst_instance_sort u s') _ _ (subst_instance u g) ihg ihT _ _ _ _ ihU).
     1: exact (subst_instance_arity_concl u B s hc).
+    1: { change (is_true (arity_relevant (subst_instance u (tProd na sA sB A B)))).
+         now rw subst_instance_arity_relevant. }
     all: repeat first [ exact wfΣ1
           | now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)
           | refine (compare_sort_subst_instance Conv _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]

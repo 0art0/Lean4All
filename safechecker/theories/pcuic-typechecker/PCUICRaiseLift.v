@@ -86,6 +86,33 @@ Proof.
           eq_refl (chain_nil Σ Γ _) hA' c2) c').
 Qed.
 
+(** The sort of a typed syntactic arity is not propositional, and so is
+    every codomain sort stored in it: each is compared, by uniqueness of the
+    sort of a type, with the successor of a sort or with the sort of a
+    product whose codomain is such an arity.  This is the side condition of
+    [type_UpA] (TO_REVIEW note 112). *)
+Lemma arity_sort_nonpropositional P : forall Γ a sP, arity_concl P = Some a ->
+  typing Σ Γ P (tSort sP) -> Sort.is_propositional sP = false.
+Proof.
+  induction P; intros Γ a sP hc hP; cbn [arity_concl] in hc; try discriminate hc.
+  - pose proof (sort_of_type_compare wfΣ hNorm hInj hP
+      (type_Sort Σ Γ _ (typing_wf_local hP) (typing_sort_wf wfΣ hP))) as c.
+    match type of c with compare_sort _ _ _ (Sort.super ?k) => destruct sP, k; cbn in c |- *; easy end.
+  - destruct (inversion_tProd hP) as [ltD cod].
+    pose proof (IHP2 _ _ _ hc cod) as hcod.
+    pose proof (sort_of_type_compare wfΣ hNorm hInj hP (type_Prod Σ _ _ _ _ _ _ ltD cod)) as c.
+    match type of c with compare_sort _ _ _ (Sort.sort_of_product ?k1 ?k2) =>
+      destruct sP, k1, k2; cbn in c, hcod |- *; easy end.
+Qed.
+
+Lemma typed_arity_relevant P : forall Γ a sP, arity_concl P = Some a ->
+  typing Σ Γ P (tSort sP) -> arity_relevant P.
+Proof.
+  induction P; intros Γ a sP hc hP; cbn [arity_concl] in hc; try discriminate hc; [reflexivity|].
+  destruct (inversion_tProd hP) as [ltD cod]. cbn [arity_relevant].
+  rw (arity_sort_nonpropositional _ _ _ _ hc cod). exact (IHP2 _ _ _ hc cod).
+Qed.
+
 (** A term reaches every type raised from its type under at most one lift
     node, which the translation to Template erases. *)
 Theorem raise_lift {Γ t X A sA} :
@@ -97,7 +124,8 @@ Proof.
   destruct (raise_lift_form r _ _ hX hA) as [c|(P & a & b & sP & hc & wb & l & hP & hU & c1 & c2)].
   - exists t. split; [exact (chain_retype wfΣ c ht)|left; reflexivity].
   - exists (up_at P b t). split; [|right; exists P, b; reflexivity].
-    exact (chain_retype wfΣ c2 (ComputationalSoundness.type_up_at (chain_retype wfΣ c1 ht) hP hc wb l hU)).
+    exact (chain_retype wfΣ c2 (ComputationalSoundness.type_up_at (chain_retype wfΣ c1 ht) hP hc
+      (typed_arity_relevant _ _ _ _ hc hP) wb l hU)).
 Qed.
 
 (** Raises are closed under the lift of their target. *)

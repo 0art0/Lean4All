@@ -2117,6 +2117,9 @@ Section Sound.
   Lemma pabs_up Γ s s' A : PabsT0 Γ A -> PabsT0 Γ (tUp s s' A).
   Proof. intros [hA]. pabs_intro. pabs_atom. cbn [interp]. eapply hA; eassumption. Qed.
 
+  Lemma pabs_upA Γ T s' f : PabsT0 Γ f -> PabsT0 Γ (tUpA T s' f).
+  Proof. intros [hf]. pabs_intro. pabs_atom. cbn [interp]. eapply hf; eassumption. Qed.
+
   Lemma sat_ctx_vass v γ Γ na s A a : sat_ctx g v γ Γ -> a ∈ interp g v γ A ->
     sat_ctx g v (scons a γ) (Γ ,, vass na s A).
   Proof. intros h ha. split; [exact h|split; [exact ha|exact ttS]]. Qed.
@@ -2909,6 +2912,41 @@ Section Sound.
 
   Ltac ptyx_atom_tac := apply ptyx_atom; [reflexivity|intros ? ? ? ? ? ? ?; discriminate|reflexivity| |].
 
+  (** ** The arity lift *)
+
+  (** The lift along an arity denotes its body (TO_REVIEW note 112).  The
+      raised arity recomputes its codomain sorts, never to a propositional
+      one, so the arity is included in the raised one as soon as none of its
+      stored codomain sorts is propositional, which is the side condition
+      [arity_relevant] of [type_UpA].  The codomains fit the levels of both
+      products by [headok], whatever the order of the two levels. *)
+  Lemma arity_up_sort_nonprop B s' : Sort.is_propositional (arity_up_sort B s') = false.
+  Proof.
+    induction B; cbn [arity_up_sort]; try (destruct s'; reflexivity).
+    rw sort_of_product_propositional. exact IHB2.
+  Qed.
+
+  Lemma interp_up_at v γ X s' t : interp g v γ (up_at X s' t) = interp g v γ t.
+  Proof. destruct X; reflexivity. Qed.
+
+  Lemma arity_up_incl v s s' : satisfies v (global_ext_constraints Σ) ->
+    leq_sort (global_ext_constraints Σ) s s' ->
+    forall B γ, arity_relevant B -> arity_concl B = Some s ->
+      headok g v γ B -> headok g v γ (arity_up B s') ->
+      interp g v γ B ⊂ interp g v γ (arity_up B s').
+  Proof.
+    intros hv hle. induction B; intros γ hrel hc hB hU; cbn [arity_relevant] in hrel; try discriminate hrel.
+    - cbn [arity_concl] in hc. injection hc as ->. cbn [arity_up interp].
+      intros X hX. exact (interp_sort_leq _ v _ _ X hv hle hX).
+    - cbn [arity_concl] in hc. apply andb_prop in hrel as [hs hrel]. apply negb_true_iff in hs.
+      cbn [arity_up] in hU |- *. cbn [headok] in hB, hU. cbn [interp].
+      rw hs (arity_up_sort_nonprop B2 s').
+      apply setPi_incl.
+      + intros a ha. exact (IHB2 _ hrel hc (sndS (sndS hB a ha)) (sndS (sndS hU a ha))).
+      + intros a ha. exact (product_cod_incl v _ _ _ hs (fstS (sndS hB a ha))).
+      + intros a ha. exact (product_cod_incl v _ _ _ (arity_up_sort_nonprop B2 s') (fstS (sndS hU a ha))).
+  Qed.
+
   (** ** Soundness *)
 
   Theorem model_sound :
@@ -3058,6 +3096,14 @@ Section Sound.
       intros Γ t A s s' _ Xt _ _ _ _. exact Xt.
     - (* type_Lower *)
       intros Γ t A s s' _ Xt _ _ _ _. exact Xt.
+    - (* type_UpA *)
+      intros Γ na sA sB A B s s' sT sU f _ _ Xf _ XT hc hrel _ hle _ XU.
+      ptyx_atom_tac; [|exact (pabs_upA _ _ _ _ (ptyx_pabs0 Xf))].
+      destruct Xf as [[hwf [hf hfk]] _]. destruct XT as [[hwT [_ hTk]] _]. destruct XU as [[_ [_ hUk]] _].
+      split; [exact (proj2 (andb_true_iff _ _) (conj hwT hwf))|].
+      refine (box2 _ _); intros v γ hv hγ; [|exact (hfk v γ hv hγ)].
+      exact (arity_up_incl v s s' hv hle (tProd na sA sB A B) γ hrel hc (hTk v γ hv hγ) (hUk v γ hv hγ)
+               _ (hf v γ hv hγ)).
     - (* conv_Trans *)
       intros Γ  t u w A _ _ [h1] _ [h2]. constructor. intros v γ hv hγ.
       destruct (h1 v γ hv hγ) as [m1 e1].
@@ -3484,6 +3530,32 @@ Section Sound.
     - (* conv_cofix_up *)
       intros Γ  mfix mfix' idx T _ X1 _ _ _. destruct X1 as [[_ [h1 _]] _].
       constructor. intros v γ hv hγ. split; [exact (h1 v γ hv hγ)|reflexivity].
+    - (* cumul_UpA *)
+      intros Γ pb T T' s' t' f f' sU _ X1 _ _ _ _ _ _ [hf]. destruct X1 as [[_ [h1 _]] _].
+      constructor. intros v γ hv hγ. split; [exact (h1 v γ hv hγ)|exact (sndS (hf v γ hv hγ))].
+    - (* cumul_upA_beta: the lift node stores a codomain sort that is not
+         propositional ([arity_relevant], by inversion of its typing), so the
+         right endpoint is the application of the body.  When the stored sort
+         of the left node is propositional, the type is a proposition and both
+         endpoints are its one proof. *)
+      intros Γ pb na sA sB A B na' sA' sB' A' B' s s' f a _ _ XB _ Xa _ hty Xl _ Xr.
+      pose proof (typing_tUpA_relevant hty) as hrel. cbn [arity_relevant] in hrel.
+      apply andb_prop in hrel as [hs' _]. apply negb_true_iff in hs'.
+      destruct XB as [[_ [hB _]] _]. destruct Xa as [[_ [ha _]] _]. destruct Xr as [[_ [hr _]] _].
+      constructor. intros v γ hv hγ.
+      pose proof (hr v γ hv hγ) as hrv. rw interp_up_at in hrv. cbn [interp] in hrv. rw hs' in hrv.
+      assert (e : interp g v γ (tApp na sA sB A B (tUpA (tProd na' sA' sB' A' B') s' f) a) ≡
+                  app (interp g v γ f) (interp g v γ a)).
+      { cbn [interp]. destruct (Sort.is_propositional sB) eqn:hs; [|reflexivity].
+        assert (hsat : sat_ctx g v (scons (interp g v γ a) γ) (Γ ,, vass na sA A)).
+        { cbn. split; [exact hγ|split; [exact (ha v γ hv hγ)|exact ttS]]. }
+        pose proof (hB v _ hv hsat) as hBv. cbn [interp] in hBv. rw (interp_sort_prop v _ hs) in hBv.
+        apply ZFinpower in hBv.
+        pose proof (transpS (fun X => _ ∈ X) (interp_subst0 _ _ _ _ _) hrv) as hin.
+        apply hBv, in_oneS in hin. exact (sym hin). }
+      split.
+      + exact (transpS (fun X => X ∈ _) (sym e) hrv).
+      + refine (trans e _). rw interp_up_at. cbn [interp]. rw hs'. reflexivity.
   Qed.
 
   Corollary model_sound_pty :

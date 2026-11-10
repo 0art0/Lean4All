@@ -742,7 +742,7 @@ Proof.
   destruct (PCUICComputationalNormalSound.ComputationalSoundness.inversion_tUpA_parts typed)
     as (na0 & sA0 & sB0 & A0 & B0 & s0 & sT & sU & eP & hg & hP & hc & ws' & ls & hU).
   match type of eP with ?T = _ => subst T end.
-  pose proof (hup := type_UpA _ _ _ _ _ _ _ _ _ _ _ _ hg hP hc ws' ls hU). cbn [arity_up] in hup.
+  pose proof (hup := type_UpA _ _ _ _ _ _ _ _ _ _ _ _ hg hP hc (PCUICTyping.typing_tUpA_relevant typed) ws' ls hU). cbn [arity_up] in hup.
   destruct (cumul_typing wfΣ _ _ _ _ _ conv) as [_ sortedH].
   pose proof (ch := PCUICConversionChain.chain_trans
     (PCUICConversionChain.chain_sym (PCUICConversionChain.chain_cons (s; conv) (PCUICConversionChain.chain_nil _ _ _)))

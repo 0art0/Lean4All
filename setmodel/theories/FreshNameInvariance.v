@@ -447,7 +447,7 @@ Proof.
   - (* Lower *)
     intros Σ wfΣ Γ wfΓ t A s s' hΓ _ ht _ hA _ _ f hf. split; [exact (fst (ht f hf))|exact (fst (hA f hf))].
   - (* UpA *)
-    intros Σ wfΣ Γ wfΓ na sA sB A B s s' sT sU t hΓ _ ht _ hT _ _ _ _ hU f hf.
+    intros Σ wfΣ Γ wfΓ na sA sB A B s s' sT sU t hΓ _ ht _ hT _ _ _ _ _ hU f hf.
     split; [|exact (fst (hU f hf))].
     have eT := fst (hT f hf). cbn in eT |- *. now rewrite eT (fst (ht f hf)).
 Qed.

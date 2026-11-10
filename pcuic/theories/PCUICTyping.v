@@ -294,11 +294,14 @@ Inductive typing `{checker_flags} {gc : GuardChecker} : forall (Σ : global_env_
     conclusion; [tUp] is the case of an empty telescope.  The second premise
     sorts the stored arity, so that congruences under a substitution have an
     induction hypothesis for the annotation; the last one types the raised
-    arity, so that validity needs no induction on [T]. *)
+    arity, so that validity needs no induction on [T].  The side condition
+    [arity_relevant] compares the stored codomain sorts of the arity with the
+    ones [arity_up] recomputes: none is propositional (TO_REVIEW note 112). *)
 | type_UpA : forall Σ Γ na sA sB A B s s' sT sU f,
     Σ ;;; Γ |- f : tProd na sA sB A B ->
     Σ ;;; Γ |- tProd na sA sB A B : tSort sT ->
     arity_concl B = Some s ->
+    arity_relevant (tProd na sA sB A B) ->
     wf_sort Σ s' ->
     leq_sort (global_ext_constraints Σ) s s' ->
     Σ ;;; Γ |- arity_up (tProd na sA sB A B) s' : tSort sU ->
@@ -523,6 +526,15 @@ Defined.
 Lemma typing_size_pos `{checker_flags} {gc : GuardChecker} {Σ Γ t T} (d : Σ ;;; Γ |- t : T) : typing_size d > 0.
 Proof.
   induction d; try destruct c0, c1; simpl; try lia.
+Qed.
+
+(** The arity an arity lift is typed along is relevant (TO_REVIEW note 112). *)
+Lemma typing_tUpA_relevant `{checker_flags} {gc : GuardChecker} {Σ Γ T s' f X} :
+  Σ ;;; Γ |- tUpA T s' f : X -> arity_relevant T.
+Proof.
+  intro h. remember (tUpA T s' f) as t eqn:e.
+  induction h; try discriminate; try exact (IHh1 e).
+  injection e; intros; subst. assumption.
 Qed.
 
 (** ** The size of a global environment
@@ -1091,6 +1103,7 @@ Lemma typing_ind_env_app_size `{cf : checker_flags} {gc : GuardChecker} :
        Σ ;;; Γ |- tProd na sA sB A B : tSort sT ->
        P Σ Γ (tProd na sA sB A B) (tSort sT) ->
        arity_concl B = Some s ->
+       arity_relevant (tProd na sA sB A B) ->
        wf_sort Σ s' ->
        leq_sort (global_ext_constraints Σ) s s' ->
        Σ ;;; Γ |- arity_up (tProd na sA sB A B) s' : tSort sU ->
@@ -1716,6 +1729,7 @@ Lemma typing_ind_env `{cf : checker_flags} {gc : GuardChecker} :
        Σ ;;; Γ |- tProd na sA sB A B : tSort sT ->
        P Σ Γ (tProd na sA sB A B) (tSort sT) ->
        arity_concl B = Some s ->
+       arity_relevant (tProd na sA sB A B) ->
        wf_sort Σ s' ->
        leq_sort (global_ext_constraints Σ) s s' ->
        Σ ;;; Γ |- arity_up (tProd na sA sB A B) s' : tSort sU ->

@@ -366,6 +366,18 @@ Fixpoint arity_up (T : term) (s' : sort) : term :=
   | _ => tSort s'
   end.
 
+(** [arity_relevant T]: [T] is a syntactic arity none of whose stored
+    codomain sorts is propositional (TO_REVIEW note 112).  The typing rule of
+    the arity lift compares the stored sorts with this test: [arity_up]
+    recomputes them, never to a propositional sort, so a lift along an arity
+    with a propositional stored sort would change the kind of a product. *)
+Fixpoint arity_relevant (T : term) : bool :=
+  match T with
+  | tSort _ => true
+  | tProd _ _ sB _ B => negb (Sort.is_propositional sB) && arity_relevant B
+  | _ => false
+  end.
+
 Definition up_at (T : term) (s' : sort) (f : term) : term :=
   match T with
   | tSort s => tUp s s' f

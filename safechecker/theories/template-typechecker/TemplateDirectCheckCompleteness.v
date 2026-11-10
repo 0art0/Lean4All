@@ -1630,9 +1630,9 @@ Proof.
   - intros Σ wfΣ Γ hw t A s s' ready ht readyt hA readyA ws' l settings.
     exact (direct_ready_chain settings Γ t (tUp s s' A) A (type_Lower Σ Γ t A s s' ht hA ws' l)
       (chain_lower hA ws' l (chain_nil _ _ _)) (readyt settings)).
-  - intros Σ wfΣ Γ hw na sA sB A B s s' sT sU f ready hf readyf hT readyT concl ws' l hU readyU settings.
+  - intros Σ wfΣ Γ hw na sA sB A B s s' sT sU f ready hf readyf hT readyT concl hrel ws' l hU readyU settings.
     exact (direct_ready_upA settings Γ (tProd na sA sB A B) s s' f sT sU
-      (type_UpA Σ Γ na sA sB A B s s' sT sU f hf hT concl ws' l hU) hT hU concl ws' l (readyf settings)).
+      (type_UpA Σ Γ na sA sB A B s s' sT sU f hf hT concl hrel ws' l hU) hT hU concl ws' l (readyf settings)).
 Qed.
 
 Theorem template_direct_infer_terms_complete {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ Γ t A}

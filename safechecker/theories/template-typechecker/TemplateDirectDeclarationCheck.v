@@ -619,7 +619,7 @@ Proof.
   2: { pose proof (whnfRel := TypingCertificates.dn_whnf_ne Σ Γ (tRel 1) (TypingCertificates.dn_whne_rel Σ Γ 1 assumption)).
        destruct (PCUICComputationalNormalSound.ComputationalSoundness.inversion_tUpA_parts typed)
          as (na & sA & sB & A & B & s1 & sT & sU & -> & hf & hT & hc & hws & hle & hU).
-       pose proof (principal := type_UpA _ _ _ _ _ _ _ _ _ _ _ _ hf hT hc hws hle hU).
+       pose proof (principal := type_UpA _ _ _ _ _ _ _ _ _ _ _ _ hf hT hc (PCUICTyping.typing_tUpA_relevant typed) hws hle hU).
        pose proof (ch := PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _ principal typed).
        match type of principal with typing _ _ _ ?X => assert (cls : type_class X = type_class (tRel 1)) end.
        { eapply chain_type_class; try eassumption. cbn [arity_up]. apply TypingCertificates.dn_whnf_prod. }

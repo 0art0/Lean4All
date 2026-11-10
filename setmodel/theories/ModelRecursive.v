@@ -157,6 +157,8 @@ Proof.
  - cbn in hpre. apply eqb_eq in hpre. contradiction.
  - (* A lift is not of the shape [forall Δ, I ...]. *)
    discriminate hpre.
+ - (* Neither is an arity lift. *)
+   discriminate hpre.
 Qed.
 
 (** ** Positive occurrences are monotone

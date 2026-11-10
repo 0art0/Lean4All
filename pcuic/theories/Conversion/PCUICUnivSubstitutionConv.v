@@ -870,6 +870,14 @@ Proof.
   now rw -IHT2 subst_instance_arity_up_sort.
 Qed.
 
+Lemma subst_instance_arity_relevant u T :
+  arity_relevant (subst_instance u T) = arity_relevant T.
+Proof.
+  induction T; cbn; auto.
+  rw IHT2. f_equal. f_equal.
+  match goal with |- Sort.is_propositional (subst_instance_sort u ?k) = _ => now destruct k end.
+Qed.
+
 Lemma subst_instance_up_at u T s' g :
   subst_instance u (up_at T s' g) = up_at (subst_instance u T) (subst_instance_sort u s') (subst_instance u g).
 Proof. destruct T; reflexivity. Qed.

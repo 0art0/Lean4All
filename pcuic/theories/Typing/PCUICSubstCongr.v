@@ -966,9 +966,9 @@ Proof using All.
     exact (type_inst (wfΣ := wfΣ) (cs_wf h) (cs_left h) hA).
   (* T18. type_UpA: the congruence, with the right side moved to the left
      side's type by the hypothesis on the raised arity. *)
-  - intros Γ na sA sB A B s s' sT sU g wfΓ hg ihg hT ihT hc hws hle hU ihU Γ' Δ Δ' σ σ' h.
+  - intros Γ na sA sB A B s s' sT sU g wfΓ hg ihg hT ihT hc hrel hws hle hU ihU Γ' Δ Δ' σ σ' h.
     have hc' : arity_concl (tProd na sA sB A B) = Some s := hc.
-    have d := type_UpA Σ Γ na sA sB A B s s' sT sU g hg hT hc hws hle hU.
+    have d := type_UpA Σ Γ na sA sB A B s s' sT sU g hg hT hc hrel hws hle hU.
     pose proof (dL := type_inst (wfΣ := wfΣ) (cs_wf h) (cs_left h) d).
     have dR := cs_prime h d.
     pose proof (hUL := type_inst (wfΣ := wfΣ) (cs_wf h) (cs_left h) hU).

@@ -5439,12 +5439,16 @@ and only by becoming equalities.
 
 **State.** DONE.
 
-## 112. The set model cannot interpret `type_UpA`: nothing fixes the stored codomain sorts of the arity (OPEN, blocks the set model port, 2026-11-10)
+## 112. The set model cannot interpret `type_UpA`: nothing fixes the stored codomain sorts of the arity (decided, to review, 2026-11-10: option A)
+
+Decision (coordinator, 2026-11-10, awaiting the user's ruling): option A.
 
 Found while porting `setmodel` to the arity lift (the port is the semantic
-check of the lift rules). This is a stop, not a decision: the port of
-`ModelSound.v` cannot go on without a ruling, and every file after it
-depends on it.
+check of the lift rules). It was first written as a stop: the port of
+`ModelSound.v` could not go on, and every file after it depends on it. The
+coordinator then decided option A so that the port could resume; what was
+changed for it is in "What was changed" at the end of this note, and the
+text in between is the finding as it was written before the decision.
 
 **The statement that fails.** The model reads a lift as its body
 (`interp g v γ (tUpA T s' f) = interp g v γ f`, as for `tUp`). The case of
@@ -5595,12 +5599,154 @@ D. Give the model the fact as a hypothesis (`arity_sorted_nonproof` as a
    section variable of `ModelSound`). Forbidden: it is a new hypothesis on
    the roots, and it is one that the roots are meant to stand without.
 
-**State.** Nothing in pcuic was changed. The set model port is committed as
-work in progress: the syntactic part of the nested development and the
-interpretation are ported, 181 of the 335 files of `setmodel/theories`
-build, and the 154 others are `ModelSound.v`, which stops at the `type_UpA`
-case, and the files that depend on it, which no build has reached. See the commit message and
-`/tmp/claude-1004/r75/NOTES.txt` ("[r75 PROGRESS 13]").
+**What was changed (option A, 2026-11-10).**
+
+The test, in `pcuic/theories/PCUICAst.v`. It differs from the text of
+option A above in one place: the default arm is `false`, not `true`, so
+that the test implies that the term is a syntactic arity.
+
+    Fixpoint arity_relevant (T : term) : bool :=
+      match T with
+      | tSort _ => true
+      | tProd _ _ sB _ B => negb (Sort.is_propositional sB) && arity_relevant B
+      | _ => false
+      end.
+
+Why `false`: with `| _ => true` the test is not stable under substitution
+(a variable at the end of the telescope is relevant, the product it is
+replaced by need not be), so every transport would need the side fact
+`arity_concl T = Some s`. With `false` the transports are unconditional:
+`rename_arity_relevant` and `lift_arity_relevant` (equalities),
+`inst_arity_relevant` and `subst_arity_relevant` (implications) in
+`PCUICSigmaCalculus.v`, `subst_instance_arity_relevant` (equality) in
+`PCUICUnivSubstitutionConv.v`, `rn_arity_relevant` in
+`setmodel/theories/NestedInductiveRenamingTyping.v`. On `type_UpA` the two
+variants say the same thing, because the rule already has
+`arity_concl B = Some s`.
+
+The typing rule, `pcuic/theories/PCUICTyping.v`. Old:
+
+    | type_UpA : forall na sA sB A B s s' sT sU f,
+        Σ ;;; Γ |- f : tProd na sA sB A B ->
+        Σ ;;; Γ |- tProd na sA sB A B : tSort sT ->
+        arity_concl B = Some s ->
+        wf_sort Σ s' -> leq_sort (global_ext_constraints Σ) s s' ->
+        Σ ;;; Γ |- arity_up (tProd na sA sB A B) s' : tSort sU ->
+        Σ ;;; Γ |- tUpA (tProd na sA sB A B) s' f : arity_up (tProd na sA sB A B) s'
+
+New (one premise more, after `arity_concl`):
+
+    | type_UpA : forall na sA sB A B s s' sT sU f,
+        Σ ;;; Γ |- f : tProd na sA sB A B ->
+        Σ ;;; Γ |- tProd na sA sB A B : tSort sT ->
+        arity_concl B = Some s ->
+        arity_relevant (tProd na sA sB A B) ->
+        wf_sort Σ s' -> leq_sort (global_ext_constraints Σ) s s' ->
+        Σ ;;; Γ |- arity_up (tProd na sA sB A B) s' : tSort sU ->
+        Σ ;;; Γ |- tUpA (tProd na sA sB A B) s' f : arity_up (tProd na sA sB A B) s'
+
+The same premise is in the `type_UpA` case of the induction principles
+(`typing_ind_env` and its companion in `PCUICTyping.v`, case T18 of
+`typing_cumulSpec0_ind` in `PCUICCumulSize.v`).
+
+The conversion rules are NOT changed. `cumul_UpA` and `cumul_upA_beta`
+both carry the typing of their lift nodes, and the premise is read from it
+by a new inversion lemma, which needs nothing but the derivation:
+
+    Lemma typing_tUpA_relevant {Σ Γ T s' f X} :
+      Σ ;;; Γ |- tUpA T s' f : X -> arity_relevant T.
+
+For `cumul_upA_beta` the right endpoint is a lift at `B' {0 := a}`: its
+relevance is `subst_arity_relevant [a] 0 B'` applied to the second half of
+the relevance of the stored arity `tProd na' sA' sB' A' B'`, itself
+`typing_tUpA_relevant` of the fifth premise.
+
+One derived lemma changed with the rule,
+`ComputationalSoundness.type_up_at`
+(`pcuic/theories/Conversion/PCUICComputationalNormalSound.v`). Old:
+
+    Lemma type_up_at {Γ X sX s s' sU g} :
+      typing Σ Γ g X -> typing Σ Γ X (tSort sX) -> PCUICAst.arity_concl X = Some s ->
+      wf_sort Σ s' -> leq_sort (global_ext_constraints Σ) s s' ->
+      typing Σ Γ (PCUICAst.arity_up X s') (tSort sU) ->
+      typing Σ Γ (PCUICAst.up_at X s' g) (PCUICAst.arity_up X s').
+
+New: the premise `PCUICAst.arity_relevant X ->` after the `arity_concl`
+one. The inversion lemmas `inversion_tUpA` and `inversion_tUpA_parts` keep
+their statements (about a hundred sites destruct them);
+`typing_tUpA_relevant` supplies the new fact next to them.
+
+Builder sites, and how each discharges the premise.
+
+- By `typing_tUpA_relevant` of a lift typing that the proof already has
+  (rebuilding a lift at the same stored arity): `PCUICAlphaAdmissible.v`
+  (two), `PCUICComputationalNormalSound.v` (three, and the caller of
+  `type_up_at` in `upA_beta_step_comparison_sound`),
+  `PCUICFixArgumentRelevance.v`, `PCUICErasureNormalDeterminism.v`,
+  `UntypedConversionStepSoundness.v`, `UntypedNeutralCompleteness.v`,
+  `PCUICSafeConversionView.v`, `TemplateDirectDeclarationCheck.v`,
+  `TemplateConversionSplitTotality.v`, `TemplateConversionSplitNeutrals.v`
+  (two), `TemplateConversionSimulations.v` (two),
+  `PCUICNestedPositivityNormalization.v`,
+  `PCUICNestedPositivityAbstraction.v` (six),
+  `setmodel/theories/ModelNestedExpandedSource.v` (two).
+- By the premise of the case, in a proof by induction on typing:
+  `PCUICContextConversionTyp.v`, `PCUICUnivInstanceCongr.v`,
+  `PCUICSubstCongr.v`, `TemplateDirectCheckCompleteness.v`, and, through a
+  transport lemma, `PCUICRenameTyp.v`, `PCUICInstTyp.v`,
+  `PCUICUnivSubstitutionTyp.v`,
+  `setmodel/theories/NestedInductiveRenamingTyping.v`; by `eassumption` in
+  `PCUICWeakeningEnvTyp.v`, `PCUICCompletion.v` and
+  `TemplateAnnotationSearch.v`. `setmodel/theories/FreshNameInvariance.v`
+  has an induction case that ignores the premise (one more `_`).
+- The one site that builds a lift at an arity that was not under a lift
+  before is `raise_lift` in `safechecker/theories/typed/PCUICRaiseLift.v`
+  (Section `RaiseLift`, which has `wfΣ`, `hNorm`, `hInj`). Two new lemmas
+  there, proved from `sort_of_type_compare wfΣ hNorm hInj`:
+
+      Lemma arity_sort_nonpropositional P : forall Γ a sP,
+        arity_concl P = Some a -> typing Σ Γ P (tSort sP) ->
+        Sort.is_propositional sP = false.
+      Lemma typed_arity_relevant P : forall Γ a sP,
+        arity_concl P = Some a -> typing Σ Γ P (tSort sP) -> arity_relevant P.
+
+  The three older lemmas (`arity_sorted_nonproof`, `staged_arity_nonproof`,
+  `arity_sort_relevant`) could not be reused as they are: they conclude
+  `Sort.is_sprop sT = false` or `relevance_of_sort sT = Relevant`, which
+  leaves `Prop` possible, while the model branches on
+  `Sort.is_propositional`. No root gains a hypothesis: `raise_lift` already
+  had `hNorm` and `hInj`.
+
+The model. `interp`, `headok` and `wfm` are as in the port (the lift is its
+body; `wfm` was NOT extended with `arity_relevant T`, because the two cases
+that need the fact have the typing derivation of the lift node at hand and
+read it by `typing_tUpA_relevant`). New in `setmodel/theories`:
+
+    Lemma setPi_incl n m A B B' :                              (* ModelSets.v *)
+      (∀ a ∈ A, B a ⊂ B' a) -> (∀ a ∈ A, B a ⊂ 𝕍 n) -> (∀ a ∈ A, B' a ⊂ 𝕍 m) ->
+      setPi n A B ⊂ setPi m A B'.
+    Lemma arity_up_incl v s s' :                               (* ModelSound.v *)
+      satisfies v (global_ext_constraints Σ) ->
+      leq_sort (global_ext_constraints Σ) s s' ->
+      forall B γ, arity_relevant B -> arity_concl B = Some s ->
+        headok g v γ B -> headok g v γ (arity_up B s') ->
+        interp g v γ B ⊂ interp g v γ (arity_up B s').
+
+`setPi_incl` needs no order between the two levels (both products are
+compared at the maximum), so the level bound asked about in the decision
+comes from `headok` of the arity and of the raised arity alone, through
+`product_cod_incl`. `type_UpA` is `arity_up_incl` at the stored arity,
+with `headok` from the inductive hypotheses of the second and last
+premises. `cumul_UpA` is the equation of the bodies. `cumul_upA_beta`: the
+right endpoint denotes `app ⟦f⟧ ⟦a⟧` because the stored `sB'` is not
+propositional; if the sort `sB` of the left node is propositional, the
+type `B {0 := a}` denotes a subset of the one point set and both endpoints
+are its point.
+
+**State.** With this change `utils`, `common`, `pcuic`, `template-rocq`,
+`template-pcuic` and `safechecker` build, and so does
+`setmodel/theories/ModelSound.v` with its three new cases. The files that
+depend on `ModelSound.v` are ported in the commits that follow this one.
 
 # Block merged from `fully-annotated-syntax` (merge of 2026-11-09)
 

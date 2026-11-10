@@ -463,7 +463,7 @@ Proof.
  pose proof(C.deep_normal_soundness Σ _ _ _ _ _ _ lifted) as typed.
  destruct(PCUICComputationalNormalSound.ComputationalSoundness.inversion_tUpA_parts typed)
    as (na & sA & sB & A & B & s & sT & sU & -> & tf & tT & concl & wfs & order & tU).
- pose proof(type_UpA _ _ _ _ _ _ _ _ _ _ _ _ tf tT concl wfs order tU) as lifted_typed.
+ pose proof(type_UpA _ _ _ _ _ _ _ _ _ _ _ _ tf tT concl (PCUICTyping.typing_tUpA_relevant typed) wfs order tU) as lifted_typed.
  destruct(nested_normal_core_retype _ _ _ _ _ _ _ _ lifted lifted_typed tU) as [n1[nU1[lifted1 size_n]]].
  destruct(nested_normal_core_retype _ _ _ _ _ _ _ _ body tf tT) as [m1[nT1[body1 size_m]]].
  cbn[arity_up] in lifted1, tU.

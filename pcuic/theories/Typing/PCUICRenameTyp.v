@@ -1332,12 +1332,13 @@ Proof.
   - intros Γ t A s s' ht iht hA ihA hws hle P Δ f hf.
     eapply type_Lower; [exact (iht _ _ _ hf)|exact (ihA _ _ _ hf)|exact hws|exact hle].
   (* T18. type_UpA *)
-  - intros Γ na sA sB A B s s' sT sU g wfΓ hg ihg hT ihT hc hws hle hU ihU P Δ f hf.
+  - intros Γ na sA sB A B s s' sT sU g wfΓ hg ihg hT ihT hc hrel hws hle hU ihU P Δ f hf.
     have ihU' := ihU _ _ _ hf. rw rename_arity_up in ihU'.
     have ihg' := ihg _ _ _ hf. cbn in ihg'.
     have ihT' := ihT _ _ _ hf. cbn in ihT'.
     rw rename_arity_up. cbn. cbn in ihU'.
-    eapply type_UpA; [exact ihg'|exact ihT'|now rw rename_arity_concl|exact hws|exact hle|exact ihU'].
+    eapply type_UpA; [exact ihg'|exact ihT'|now rw rename_arity_concl
+      |change (is_true (arity_relevant (rename f (tProd na sA sB A B)))); now rw rename_arity_relevant|exact hws|exact hle|exact ihU'].
 
   (* ---------------------------------------------------------------- *)
   (* C1. conv_Trans *)

@@ -232,7 +232,7 @@ Proof.
      as (na0 & sA0 & sB0 & A0 & B0 & s & sT & sU & eP & hg & hP & hc & ws' & ls & hU).
    destruct (IHt2 _ hg e) as (sa & C & na1 & s1 & s2 & C1 & B1 & eC & hw & ch & hf).
    match type of eP with ?T = _ => subst T end.
-   pose proof (hup := type_UpA _ _ _ _ _ _ _ _ _ _ _ _ hg hP hc ws' ls hU). cbn [arity_up] in hup.
+   pose proof (hup := type_UpA _ _ _ _ _ _ _ _ _ _ _ _ hg hP hc (PCUICTyping.typing_tUpA_relevant typed) ws' ls hU). cbn [arity_up] in hup.
    destruct (annotated_typing_boundary (wfΣ := wfΣ) hf) as [sp hprod].
    destruct (PCUICChainCollapse.chain_product_collapse wfΣ hNorm hInj hprod
      (PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _ hf hg)) as [chd _].

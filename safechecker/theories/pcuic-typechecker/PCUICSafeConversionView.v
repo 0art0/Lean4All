@@ -14380,7 +14380,7 @@ Proof.
      positive as [positive].
    destruct (inversion_tUpA typed)
      as (na & sA & sB & A0 & B0 & s0 & sT & sU & -> & g & hT & hc & hws & hle & hU).
-   pose proof (type_UpA _ _ _ _ _ _ _ _ _ _ _ _ g hT hc hws hle hU) as up.
+   pose proof (type_UpA _ _ _ _ _ _ _ _ _ _ _ _ g hT hc (PCUICTyping.typing_tUpA_relevant typed) hws hle hU) as up.
    cbn [arity_up] in up.
    exact (positive_type_not_product w inj norm positive typed up).
 Qed.

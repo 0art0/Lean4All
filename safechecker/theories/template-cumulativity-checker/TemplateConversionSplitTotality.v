@@ -1784,7 +1784,7 @@ Proof.
      as (na & sA & sB & A & B & s & sT & sU & -> & hf & hT & hc & wide & below & hU).
    destruct (ih f ltac:(unfold ltof; cbn; lia) Γ _ hf) as [f' [X [[[[same inferred] raised] read] _]]].
    pose proof (lift := PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _
-     (type_UpA Σ Γ na sA sB A B s sl sT sU f hf hT hc wide below hU) typed).
+     (type_UpA Σ Γ na sA sB A B s sl sT sU f hf hT hc (PCUICTyping.typing_tUpA_relevant typed) wide below hU) typed).
    destruct (annotated_typing_boundary (wfΣ := wfΣ) inferred) as [sX hX].
    exists f', X. split; [split; [split; [split; [exact same|exact inferred]|]|exact read]|].
    2:{ intros P sP hP r _.

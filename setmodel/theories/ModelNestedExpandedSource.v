@@ -43,8 +43,8 @@ Proof.
    assert (comparison : cumulSpec0 typing Σ Γ Conv (tUpA (tProd na0 sA0 sB0 A0 B0) s' f)
       (tUpA (tProd na0 sA0 sB0 A0 B0) s' f') (arity_up (tProd na0 sA0 sB0 A0 B0) s')).
    { eapply cumul_UpA.
-     - eapply type_UpA; eassumption.
-     - eapply type_UpA; try eassumption. exact (cumul_typing wfΣ _ _ _ _ _ inner).2.
+     - eapply type_UpA; try eassumption; exact (PCUICTyping.typing_tUpA_relevant typed).
+     - eapply type_UpA; try eassumption; try exact (PCUICTyping.typing_tUpA_relevant typed). exact (cumul_typing wfΣ _ _ _ _ _ inner).2.
      - apply cumul_Refl. exact T_typed.
      - apply compare_sort_refl.
      - exact inner. }
