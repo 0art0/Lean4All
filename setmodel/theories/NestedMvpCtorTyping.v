@@ -1229,7 +1229,7 @@ Proof.
       rw ep. eapply type_Conv.
       - eapply type_Lambda; [exact (hlA na eq_refl)|exact (hsb na eq_refl)|exact hI].
       - exact (hP na' hrel).
-      - apply (PCUICAlphaCase.alpha_cumulSpec0_closed (wfΣ := mvp_wf_source)); [exact (hP na eq_refl)|exact (hP na' hrel)|].
+      - apply (PCUICAlphaCase.alpha_convSpec0_closed (wfΣ := mvp_wf_source)); [exact (hP na eq_refl)|exact (hP na' hrel)|].
         constructor; first [reflexivity | exact (eq_sym hrel) | idtac]. }
     move: hcl. rw /mvp_closed_arg_okb => /andP [/andP [/andP [/andP [hcu hfree] hca] hcT] hck].
     have ht : Σ ;;; [] |- a : p.(decl_type)@[ui].

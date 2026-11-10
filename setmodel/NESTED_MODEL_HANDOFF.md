@@ -3195,7 +3195,7 @@ Effort is in sessions.
 | G1a | (optional, high risk) Real typing strengthening. | 6-10+ | - |
 | G2 | (Containers done 2026-11-08, sources remain as G2b; see the G2 entry.) Universe-polymorphic containers and sources. Lifts `mvp_monomorphicb`, the empty key instances and `closedu_mindb`. Needs `subst_instance` in `mvp_copy_field`, and ST at an abstract instance. Risks: key dedup up to instance equality, source variance (G2b), template containers. | 2-3 | independent |
 | G3 | Dependent fields that depend only on non-recursive fields, via a telescopic `field_corr`. **Phase 1 done 2026-11-08** (source fixed fields depending on earlier fixed fields; see "G3: dependent fields"). Open: occurrence arguments and recursive fields mentioning fixed fields (G3b, mostly needed with G4), dependent container fields. | 3 | G1 |
-| G4 | Indexed source blocks. Phase 1 done (indexed bodies without genuine occurrence, setmodel-m5); phase 2 (indexed constructors with occurrences) open, see G4 entry. | 3-4 | G3 |
+| G4 | Indexed source blocks. Phase 1 done (indexed bodies without genuine occurrence, setmodel-m5); phase 2 (indexed constructors with occurrences) open, see G4 entry. Phase 2 is needed by EVERY failing field of the typing block; designed as G7a (2a) and G7b (2b) in "G7 design pass" (2026-11-10). | 3-4 | G3 |
 | G5 | Indexed containers. Non-uniform container parameters become copy indices. Gives All, All2i, All_local_env, ctx_inst. **Uniform-parameter indexed containers done 2026-11-09** (stage 2 steps 1-3, see the notes below): `vec T n` / `vlist T l` containers are accepted end to end. Open: nonuniform container parameters (decision (a)), containers whose index types mention their parameters (rejected by `mvp_copy_indices_okb`), higher-order key arguments (G6). | 3-4 | G4 |
 
 **G5 stage 2, step 1 (committed, green).** The syntactic and typing side of indexed containers is done.
@@ -3240,7 +3240,7 @@ Effort is in sessions.
   (All_local_env, ctx_inst, All, case_side_conditions, case_branch_typing, and `app` heads), so these need more than
   uniform-parameter indexed containers (predicate parameters / higher-order key args, G6; nonuniform parameters).
 | G6 | Higher-order occurrence arguments (lambdas, relation parameters), with β/δ in the compiler. Risks: `pars_fit` for Π-typed parameters, the GuardTree size issue. **Probe and design done 2026-11-09** (see the G6 entry): no typing-block field is blocked by G6 alone. User chose (B) then (A). **B1 (closed, block-free key arguments) done 2026-11-09**; B2 skipped (B2b): a block-referencing key argument in an index type cannot be compiled (the copy arity would mention the block); closed-key index substitution needs a rework of G5's copy-index proofs, deferred. **(A) done 2026-11-09** (layers 1-3: lambda key occurrences, `mvp_beta`, semantic β, cert; compiler β-reduces fixed fields, β gate `mvp_beta_key_okb`, β-aware copy typing; `mvp_lam_arg_okb`, lambda typing, pars-fit, transfer). `pfbox (fun _ => Tree)` accepted. Deferred: closed redex arguments (`P 0`), multi-binder lambdas, lambda keys with indexed containers. **G6b design pass 2026-11-09:** open key arguments (captures) are necessary for 4/7 probe rows but sufficient for none; captures-as-copy-indices breaks copy/container set identity (same obstruction as G5 (b)); stopped for the user's choice S1/S2/S3, see the G6b entry. **G6b done 2026-11-10 (S1, value translation τ):** capture-mode gate `mvp_nested_cap_okb` (`mvp_copy_capb` + `tau_block_okb`), interpretation `nested_tau_step`, `ctxbox`/`node` accepted; restrictions for capturing blocks only: closed captured field types, capture sort, no function field into the block, τ dependency discipline. | 3-4 | G1, G2 |
-| G7 | Rose chaining via copy-set closure with fuel, and an inner-container `field_corr`. | 3-4 | G5, G6 |
+| G7 | Rose chaining via copy-set closure with fuel, and an inner-container `field_corr`. (Renumbered by the 2026-11-10 design pass: G7a-G7f, see "G7 design pass"; this row is G7e's chain part.) | 3-4 | G5, G6 |
 | G8 | Non-uniform source parameters and let-parameters. | 2-3 | G4 |
 | G9 | Keep `mvp_copies_validb` as a check. Possible later routes: SR for positivity steps, or a syntactic positivity spec. | - | - |
 | G10 | Prop/SProp nested blocks (low priority). | 2 | - |
@@ -4967,14 +4967,283 @@ graph-based `check_leqb_sort nb_sort bc.ind_sort@[ui]` (complete, needs the
 universe graph of the environment), stays a recorded possible widening; not
 implemented.
 
-RESUME HERE (G6b DONE, 2026-11-10; gate open for capture-mode blocks).
+### G7 design pass: what the `typing` block needs (2026-11-10, base 74c0c6d30)
+
+Status: DESIGN ONLY. No `.v` file changed. Probes: scratchpad `g3/probe/Probe10.v`, `g6/Probe12.v`,
+`g7/Probe14.v`, `g7/Probe15.v`, `g7/Probe16.v` (outputs `g7/p10.out`, `g7/p12.out`, `g7/p14.out`, `g7/p15.out`,
+`g7/p16.out`).
+
+#### The block
+
+`typing {cf} {gc} : global_env_ext -> context -> term -> term -> Type`: 2 parameters (`cf`, `gc`), 4 INDICES
+(`Σ Γ t T`), 18 constructors (`type_Up`, `type_Raise`, `type_Lower` are new on this base). Every nested
+occurrence of the block inside a key is `typing cf gc Σ' Γ' t' T'`, i.e. the block AT INDICES, the indices being
+lambda-bound variables and earlier fields.
+
+Caveat on the data: `PCUICNativeTypingData.typing_block` is built with WITNESS annotations
+(`witness_app f a := tApp witness_name witness_sort witness_sort witness_type witness_type f a`), so it is a shape
+oracle only. Anything that runs `mvp_infer`/`mvp_check` on applied terms cannot be measured on it.
+
+#### Blockers
+
+From the G6b analysis: B1 lambda keys whose bodies mention captures, multi-binder lambda keys; B2 captured field
+types that depend on earlier fields; B3 δ/ι (in fact full βδι normalisation: of the key, of the specialised copy
+field, or of the source field itself); B4 index types beyond `mvp_ctx_check`; B5 let-in fields; B6 inner-container
+chains (the G7 row of the plan); B7 nonuniform container parameters (FORBIDDEN, user decision).
+
+Found by this pass (not in the G6b list):
+
+- **B8 = G4 phase 2a.** An indexed source body may not have a genuine occurrence: the third conjunct of
+  `mvp_indexed_okb` is `is_nil ind_indices || forall c, #|cstr_args| <= mvp_first_occ ..`. It holds on the typing
+  block today only because no field is recognised as an occurrence. The first recognised occurrence falsifies it
+  for every constructor that has one. B8 also covers what such constructors contain after their first
+  occurrence `g`: fixed fields and direct recursive premises that mention the leading fields (`mvp_depsb` asks
+  `noccur_between 0 q` of a non-fixed, non-occurrence field at `q >= g`), and result indices typed in the
+  compiled context.
+- **B9 = G4 phase 2b.** A key argument may name the block only at an INDEX-FREE body and at the bare parameters:
+  `mvp_direct_arg_okb`, `mvp_lam_arg_okb`, `mvp_direct_arg_mb`, `mvp_lam_arg_mb` all ask
+  `pars == mvp_params_at np d` and `is_nil bd.(ind_indices)`.
+- **B10.** β-fields whose redex arguments are not Π-bound in the field itself (an earlier field of the container
+  constructor, or a container parameter): `P Γ (j_vass_s na t s)`, `typing Γ i t`, `P x`. Deferred from G6 (A),
+  together with lambda keys of INDEXED containers (`mvp_cmd_index_freeb`).
+- **B11.** A key argument that is a bare block parameter (`primitive_typing_hyps typing Σ Γ p` passes `cf`).
+- **B12.** A container that is itself a nested inductive (`convSpec0`).
+- **B4'.** Checking index ARGUMENTS and late fields that are applied terms: `mvp_infer` covers `tRel`, `tSort`,
+  `tProd`, `tConst`, `tInd`, `tConstruct`, no `tApp`.
+
+Probe facts behind B4, B7 and B12 (`g7/Probe15.v`): `list` is universe polymorphic in the typing environment, so
+`mvp_infer` at `mvp_mono_inst` refuses `list term` (indices of `ctx_inst`, `conv_ctx_inst`); `All` and `All2i` have
+index types `list A`, `list B` that mention container parameters (`mvp_ctx_check` runs in the empty context);
+`primitive_typing_hyps` has the index type `prim_val term` (an applied constant); `context` infers to a sort that
+differs from the recorded `decl_sort` (witness data, not measurable). `All2i` has `ind_npars = 4`,
+`ind_npars_rec = 3` (the counter `n : nat` is NONUNIFORM) and `convSpec0` has 5 and 4: both are refused by
+`mvp_icontainer`, i.e. they are B7.
+
+#### Per-field table
+
+Probe10 on this base: output identical to the G6b run up to the upstream renaming `cumulSpec0` -> `convSpec0`
+(`source_shapeb` false, `fields_okb` false, `deps_okb` false; `copies_validb`, `order_okb`, `copy_sorts_okb`,
+`copy_okb`, `copy_capb`, `indexed_okb` true, vacuously, because no field is recognised as an occurrence).
+15 of the 18 constructors have a failing field, 24 failing fields in total (`type_Up`, `type_Raise`, `type_Lower`
+pass field-wise). The fields fall into 10 classes. `Σ`, `Γ`, `mfix`.. below are earlier FIELDS of the typing
+constructor (captures), `cf`, `gc` its parameters.
+
+| Class | # | Constructors | Field | Container (npars, #indices) | Blockers |
+|-------|---|--------------|-------|-----------------------------|----------|
+| W  | 8 | Rel Sort Const Ind Construct Fix CoFix Prim | `All_local_env (λ Γ0. lift_typing0 (λ t T. typing cf gc Σ Γ0 t T)) Γ` | All_local_env (1, 1) | B1 B3 B4 B6 B8 B9 B10 |
+| L  | 4 | Prod Lambda LetIn App | `(λ Σ Γ. lift_typing0 (λ t T. typing cf gc Σ Γ t T)) Σ Γ j` (β-redex head, `j` a `Judge ..` constructor) | prod, sigT, Box after βδι (2,0) (2,0) (1,0) | B1 B3 B6 B8 B9 |
+| CI | 3 | Ind Construct Proj | `ctx_inst (λ Γ t T. typing cf gc Σ Γ t T) Γ args (rev (.. telescope ..))` | ctx_inst (2, 2) | B1 B4 B4' B8 B9 B10 |
+| A1 | 2 | Fix CoFix | `All (def term) (on_def_type (λ Γ. lift_typing0 (..)) Γ) mfix` | All (2, 1) | B1 B3 B4 B6 B8 B9 B10 |
+| A2 | 2 | Fix CoFix | `All (def term) (on_def_body (λ Γ. lift_typing0 (..)) (fix_context mfix) Γ) mfix` | All (2, 1) | B1 B3 B4 B4' B6 B8 B9 B10 |
+| A3 | 1 | Fix | `All fix_obligation (on_obligation (λ Γ t T. typing ..) Γ) (guard_obligations ..)` | All (2, 1), prod | B1 B3 B4 B4' B6 B8 B9 B10 |
+| PH | 1 | Prim | `primitive_typing_hyps cf (λ Σ Γ t T. typing ..) Σ Γ p` | primitive_typing_hyps (4, 1), inner All | B1 B4 B4' B6 B8 B9 B10 B11 |
+| CS | 1 | Case | `case_side_conditions cf (λ Σ Γ. All_local_env (..) Γ) (λ Σ Γ t T. typing ..) Σ ci p ..` | case_side_conditions (12, 0), inner All_local_env, ctx_inst | B1 B3 B4 B4' B5 B6 B8 B9 B10 B11 |
+| CB | 1 | Case | `case_branch_typing cf (..) (..) Σ Γ ci p ..` | case_branch_typing (12, 0), inner All2i | all of CS + **B7** (All2i) |
+| CV | 1 | Conv | `convSpec0 cf gc (λ Σ Γ t T. typing ..) Σ Γ A B (tSort s)` | convSpec0 (5, 3), 41 constructors | **B7** B12 + all of CS |
+
+Constructor-level blockers, on top of their fields: `type_Case` has two let-in fields (`predctx`, `ptm`: B5, this
+is the `source_shapeb` and `deps_okb` failure). Every constructor with a failing field also has, AFTER its first
+occurrence, fixed fields or direct premises that mention the leading fields (Probe14 "late" table: e.g.
+`nth_error Γ n = Some decl` in `type_Rel`, `typing Σ (Γ ,, vass na A) B (tSort s2)` in `type_Prod`), and all of
+those are applied terms: B8 and B4' at the constructor level, for all 15.
+
+Reading of the table:
+
+- **B8 and B9 are needed by all 24 fields.** No single blocker of the G6b list unlocks a field.
+- **B1 alone (the milestone expected first) unlocks nothing, and cannot even be exercised on a typing-like
+  shape**: on an index-free block the body of a lambda key is `tInd target j u params`, which has no room for a
+  capture; a capture can only sit in the lambda DOMAIN. `fun k => T n k` needs B9.
+- The cheapest class is CI (no δ, no chain). It needs B8 B9 B1 B10 B4 B4'.
+- CB and CV need B7. Under the standing rule (nonuniform container parameters forbidden) `type_Case` and
+  `type_Conv` are never accepted: the ceiling is 22 of 24 fields, 16 of 18 constructors. CB's nonuniform
+  parameter is a DATA parameter (`n : nat` of `All2i`), a milder case than `convSpec0`'s; it is still B7.
+- A faithfully annotated `typing_block` (real `tApp` annotations instead of `witness_*`) is a prerequisite for
+  the typing layer of every one of the 15 constructors. This is safechecker-side data, not a setmodel blocker;
+  listed as P0 below.
+
+#### Ordering
+
+Cumulative count of accepted typing FIELDS (of 24) and fully accepted constructors (of 18; 3 today):
+
+| Milestone | Lifts | Smallest example | Fields | Ctors |
+|-----------|-------|------------------|--------|-------|
+| G7a | B8: indexed source body with a genuine occurrence (G4 phase 2a) | `node (n : nat) (u : list U) (t : T n) : T (S n)` (`idx_bad_block`, rejected today) | 0 | 3 |
+| G7b | B9 for direct keys: the block at closed or captured indices (G4 phase 2b) | `node (n : nat) (l : list (T n)) : T (S n)` | 0 | 3 |
+| G7c | B1 + B10: multi-binder lambda keys with the block at indices built from lambda variables and captures; β-fields with field-bound or parameter redex arguments; lambda keys of indexed containers | `cbox (P : nat -> Type) := mk (i : nat) : P i -> cbox P`, `node (n : nat) (h : cbox (fun k => T n k)) : T (S n) 0` | 0 | 3 |
+| G7d | B4 + B4': index telescopes with polymorphic instances, applied types and container parameters; `tApp` in `mvp_infer` | `ctx_inst`-like container over `list term` | 3 (CI) | 4 (+Proj) |
+| G7e | B3 + B6: βδι normalisation of keys and specialised fields; inner-container chains | `lift_typing0` unfolded to prod ∘ sigT ∘ prod ∘ Box | 20 (+L 4, W 8, A 5) | 15 (+Prod Lambda LetIn App Rel Sort Const Ind Construct Fix CoFix) |
+| G7f | B5 + B11: let-in fields; bare block parameters as key arguments | `primitive_typing_hyps cf ..` | 22 (+PH, CS) | 16 (+Prim) |
+| - | B7 (+ B12) | `All2i`, `convSpec0` | 24 | 18 |
+
+P0 (faithful annotations on `typing_block`) is needed before the Fields/Ctors columns can be OBSERVED on the real
+block from G7d on. B2 is not needed by any typing field (the captured `Σ`, `Γ`, `mfix`, `args` have closed
+types).
+
+Why this order: G7a and G7b are needed by every field and are the only items with no other prerequisite (G7c's
+test shape needs G7b, which needs G7a for any indexed block with an occurrence). G7c-G7d give the first real
+fields. G7e is the largest single step (16 fields) but its fields also need everything before it.
+
+Alternatives (the stop-rule decision, see RESUME HERE):
+
+- (A) the order above, G7a first. Recommended.
+- (B) B1 first, as expected before this pass, on index-free blocks only: captures in the DOMAIN of a lambda key
+  (`fun _ : vec nat n => Tree`). About the size of G6b's check and typing layers; reach toward typing: none, and
+  the τ layer of the lambda value has to be redone in G7c when the body gets indices.
+- (C) B3 (normalisation) first: independent of the index work, testable on index-free blocks
+  (`pbox (lift (fun _ => Tree))` with a δ-step), reaches the largest class last-mile but unlocks nothing alone.
+
+#### G7a design: indexed source bodies with genuine occurrences
+
+Target: `idx_bad_block` of `ModelNestedEnvTests.v`,
+
+```
+U := mk : list U -> U                      (index-free body, index 1)
+T : nat -> Type0 := leaf : T 0 | node (n : nat) (u : list U) (t : T n) : T (S n)     (body 0)
+```
+
+rejected today by exactly three checks (scratchpad `g7/Probe16.v`): `mvp_late_okb` (the late premise `t : T n`
+mentions `n`), `mvp_deps_okb` (same field, late clause) and the third conjunct of `mvp_indexed_okb`
+(`idx_bad_indexed_rejected`); `mvp_fields_okb`, `mvp_copies_validb`, `mvp_containers_orderb`,
+`mvp_orig_lead_okb`, `mvp_copy_sorts_okb`, `mvp_copy_okb` hold. The same probe evaluates the new disjuncts of
+checks 1 and 2 below on it: both hold. The key is `list U`, closed mode, no capture. Phase 1 (done) types an indexed constructor by transporting the SOURCE
+derivation along the name swap `sw`, which needs the compiled field context to be literally the swapped source
+context; that fails at the first occurrence field (its compiled type is a copy). PCUIC has no strengthening, so
+everything after the first occurrence `g` is re-checked by `mvp_check` in the leading prefix
+`params ,,, rev (firstn g T)`, exactly as G5 already does for the index arguments of an occurrence
+(`mvp_orig_instb`, `orig_index_inst`).
+
+**Compiler.** No change. `mvp_original_constructor` already keeps `cstr_indices` (result
+`mvp_params_at np q ++ renamed indices`), originals keep their field positions, and
+`mvp_cindices_retainedb` (second conjunct of `mvp_indexed_okb`) already asks the indices to be closed in
+`np + #|args|` and free of `kn` and `target`.
+
+**Decidable checks** (all in `NestedMvpTarget.v`; `T := rev cstr_args`, `g := mvp_first_occ Σ kn T`,
+`Γg := md.(ind_params) ,,, rev (firstn g T)`, `lk := mvp_ext_lookup Σ kn md`, `oki := mvp_src_oki md`):
+
+1. Late fields. `mvp_late_fieldb` gains a disjunct:
+   `old || (let T' := mvp_lower (q - g) ty in (lift0 (q - g) T' == ty) && mvp_check lk oki Γg T' (tSort decl_sort))`.
+   So a fixed field or a direct recursive field at `q >= g` may mention the leading fields and nothing else.
+   `mvp_late_fieldsb`/`mvp_late_okb` pass `g` and `T` down; spec lemmas restated with the disjunction.
+2. Result indices. New `mvp_res_instb Σ kn md b c :=
+   forallb (mvp_lower_okb (#|T| - g)) c.(cstr_indices) &&
+   mvp_inst_check lk oki Γg (map (mvp_lower (#|T| - g)) c.(cstr_indices)) (rev (lift_context g 0 b.(ind_indices)))`.
+   The third conjunct of `mvp_indexed_okb` becomes
+   `is_nil ind_indices || forallb (fun c => (#|cstr_args| <=? g) || mvp_res_instb ..) ind_ctors`, with
+   `mvp_indexed_okb_spec` returning the disjunction per constructor. (`mvp_indexed_okb` takes `Σ` already.)
+3. Dependencies. In `mvp_depsb` the clause for a non-fixed, non-occurrence field at `q >= g` becomes
+   `noccur_between 0 q ty || forallb (fun i => noccur_between i 1 ty) nf` (the form already used below `g`): it
+   may mention earlier FIXED fields, not earlier recursive or occurrence fields. `mvp_depsb_nonfixed` (unused) is
+   deleted; `mvp_original_fields_rec_args` (the only consumer, for `mvp_compile_itargetb`) takes the `nf` form
+   directly instead of going through `mvp_original_field_nondep`.
+4. Unchanged: `mvp_orig_lead_okb` (index arguments of occurrences), `mvp_cindices_retainedb`,
+   `mvp_fields_okb`, `mvp_copy_okb`/`mvp_copy_capb`, `mvp_copies_validb`.
+
+**Typing layer** (`NestedMvpCtorTyping.v`; the survey found exactly four consumers of the lifted restrictions).
+
+- `mvp_fields_typed`, late branch: second case of `hlate`. `mvp_check_sound` in `Σs` at `Γg` (wf from `on_cargs`
+  by `wf_local_app_l`, as in `orig_occ_typed`), `mvp_typing_swap`, weakening by `Ξr` using the invariant the lemma
+  already carries (`Ξc = Ξr ++ nested_map_context sw (rev (firstn g A))`, `#|Ξr| = q - g`), rewrite by the `lift0`
+  equation.
+- `mvp_fields_typed`, `hres`: the premise additionally receives the prefix invariant at `#|A|`
+  (`∑ Ξr, Ξ = Ξr ++ nested_map_context sw (rev (firstn g A))`); the induction has it in hand at `T = []`.
+- New `orig_res_inst`, the analogue of `orig_index_inst` for a telescope that lives in the parameters instead of
+  being closed: `mvp_inst_check_sound` in `Σs` at `Γg` against `rev (lift_context g 0 ind_indices)`,
+  `rename_ctx_inst sw` (the telescope is transported as in phase 1, `mvp_original_body_indices`),
+  `ctx_inst_weaken_ctx` by `Ξr`, relift of the arguments by `mvp_lower_okb`, and `lift_context` composition
+  (`g` then `#|Ξr|` gives `#|A|`) instead of `lift_closed`.
+- `mvp_original_ncc_indices`: case split on the disjunction; new case is `orig_res_inst`.
+- `mvp_original_ncc_typed`: new case types the conclusion `tInd target i (params ++ rn indices)` with
+  `mvp_type_iind` (the indexed target-body lemma `orig_occ_typed` uses for copies) from `orig_res_inst`.
+- `NestedMvpBodyCheck.v`, `ModelNestedStep.v`, `ModelNestedEnv.v`: pass-through of `hidx`/`hord`/`hdeps`, no
+  proof change expected.
+
+**Semantic layer.** No change expected. No semantic file uses the third conjunct of `mvp_indexed_okb` or the late
+clause of `mvp_depsb`: indexed originals are read by `iblock_operator` at their own interpreted index terms
+(`ik_rec b idx` asks `P (b, (map (interp E) idx, a))`), result indices by `ctor_cindices_transfer` under
+`mvp_indices_okb` (indices may mention any field), `ni_cidx_new`/`cindices_vw` carry no occurrence restriction.
+In capture mode `tau_block_okb` is a runtime check on the compiled block (`tau_noR`: indices and fields avoid
+recursive fields), which prefix-only mentions satisfy. If the acceptance test shows a computed certificate
+(`nested_icopy_certb`, `mvp_compile_itargetb`) failing on the mixed block, that is a finding to report, not to
+patch around.
+
+**Invariant keeping existing modes untouched.** Every changed check has the form `old || new`, so each of
+`mvp_late_okb`, `mvp_indexed_okb`, `mvp_deps_okb` is implied by its old version (`_of_old` lemmas in the style of
+`mvp_order_okb_of_old`), no other conjunct of `mvp_nested_okb`/`mvp_nested_cap_okb` changes, and the compiler is
+untouched: a block accepted today is accepted with the same compiled target and the same interpretation. The
+three final theorems keep their statements (they quantify over `mvp_env_okb`, which only grows).
+
+**Acceptance test and flips.** `idx_bad_block`: `mvp_indexed_okb .. = true`, `mvp_nested_okb .. = true`,
+`mvp_env_okb ((nm_source, InductiveDecl idx_bad_block) :: nmc_ln_env) = true`. The three examples
+`idx_bad_indexed_rejected`, `idx_bad_rejected` (and `idx_bad_rejected_cap` if capture mode accepts it too) flip;
+these are the only flips. New rejections to pin: a late field mentioning a LATE fixed field
+(`node (u : list U) (n : nat) (t : T n) : T (S n)`), a result index mentioning a late field, a late premise
+mentioning an earlier recursive field.
+
+**Restrictions of the first version** (all decidable, all on blocks rejected today):
+
+- late fields and result indices see the leading prefix only (fields before the first occurrence), not fixed
+  fields declared after it. Widening needs typing in the sub-telescope of all earlier fixed fields.
+- they must be in the `mvp_infer` fragment (`tRel`, `tSort`, `tProd`, `tConst`, `tInd`, `tConstruct`, no `tApp`,
+  monomorphic instances): `T (S n)` yes, `T (n + m)` no. Lifted by B4' (G7d).
+- keys still name index-free bodies at bare parameters (B9, G7b): G7a alone only reaches mutual blocks that mix
+  an indexed body with an index-free one.
+
+#### G7b sketch (B9, direct keys)
+
+`node (n : nat) (l : list (T n)) : T (S n)`. Compiler: `mvp_key_arg` accepts `tInd kn j u (params ++ idx)` with
+`idx` closed or bare earlier fields (captured as in G6b, the key is abstracted over them). Checks:
+`mvp_direct_arg_mb` drops `is_nil ind_indices`, asks `pars = mvp_params_at np m ++ idx` and types `idx` by
+`mvp_inst_check` against the body's index telescope; the parameter type is still `tSort ind_sort`. Typing:
+`mvp_type_ind_src` at indices (`ctx_inst` over params ++ indices). Semantics: the value of the argument is the
+fiber `iblock_original g kt j ut v Bs (map interp idx)` (`iblock_rec_interp`, `tau_rec_interp` and
+`tau_img_small` already hold at arbitrary index lists; `tau_direct_small` instantiates them at `[]`), and the
+copy's recursive field is `ik_rec j idx`, which `tfield_corr` (`ik_fixed` vs `ik_rec j it`) and `tau_field_okb`
+already allow.
+
+RESUME HERE (G7 design pass done, STOPPED FOR A DECISION, 2026-11-10). Branch `setmodel-m5`, base
+`origin/fully-annotated-syntax` 74c0c6d30 (0 behind). No `.v` file changed since the G6b commits.
+
+Full chain on this base (first run since the rebase): `make -k -j16` in `utils`, `common`, `pcuic`, `template`,
+`export`, `safechecker`, `setmodel`, `pipeline`, all status 0; `tools/test-universe-state.py` and
+`tools/test-nested-universe-sharing.py` pass; `tools/test-nested-positivity.py` passes its 52 checks and fails
+only at the last one (`safechecker/tests/NestedPositivitySmoke.ml` expects 15 typing constructors, finds 18:
+upstream-stale, not ours, left alone). Probe10 output unchanged up to `cumulSpec0` -> `convSpec0`.
+`Print Assumptions checked_sprop_consistency`, rerun on the fully built tree (scratchpad `PA.v`): 27 IZFU `Z.*`
+parameters and the primitive Int63/Float/String axioms only, as before.
+
+Why stopped (stop rule (b) and (c)): the milestone expected first, lambda keys with captures under binders (B1),
+unlocks no typing field and cannot be exercised on a typing-like shape before G4 phase 2 (B8, B9), which was not
+on the blocker list; whichever milestone goes first unlocks no typing field by itself (first fields at G7d); and
+`type_Case`, `type_Conv` need the forbidden B7. Decisions wanted:
+
+1. Order. (A) G7a (B8) -> G7b (B9) -> G7c (B1 + B10) -> G7d -> G7e -> G7f, recommended; (B) B1 on index-free
+   blocks first; (C) normalisation (B3) first. See "Ordering" above.
+2. B7. Keep it forbidden (ceiling 22/24 fields, 16/18 constructors), or allow nonuniform DATA parameters
+   (`All2i`'s `n : nat`, read as a copy index: +1 field, `type_Case` complete), or all of it (`convSpec0`, with B12).
+3. P0. Who produces a faithfully annotated `typing_block` (today's has `witness_*` annotations on every `tApp`);
+   without it nothing from G7d on can be observed on the real block.
+
+Next action if (A): implement G7a layer by layer per "G7a design" above: (1) checks in `NestedMvpTarget.v`
+(`mvp_late_fieldb` disjunct, `mvp_res_instb`, third conjunct of `mvp_indexed_okb`, late clause of `mvp_depsb`,
+`_of_old` lemmas, `mvp_original_fields_rec_args`); (2) typing in `NestedMvpCtorTyping.v` (`orig_res_inst`, late
+branch and `hres` of `mvp_fields_typed`, `mvp_original_ncc_indices`, `mvp_original_ncc_typed`); (3) tests
+(`idx_bad_block` flips to accepted; pin the three new rejections); (4) Probe10 rerun, handoff, README. Scratchpad
+`g7/Probe16.v` already evaluates the new disjuncts on `idx_bad_block`: both hold.
+
+Build notes: use `scratchpad/fastchain2.sh` (subset chain) and `g7/runprobe.sh FILE OUT` for probes (it sets
+`OCAMLPATH=<worktree>/template`; `rcchain.sh` still has the stale `template-rocq` path and must be fixed before
+use).
+
+Previous RESUME HERE (G6b DONE, 2026-11-10; gate open for capture-mode blocks).
 Open key arguments (a key argument that is an earlier fixed field of the
 constructor) are accepted end to end under design S1 (value translation τ):
 `ctxbox (P : nat -> Type0) (n : nat) := mk : P n -> ctxbox P n` with
 `node (n : nat) (h : ctxbox (fun k => Tree) n)` passes `mvp_env_okb` and is
-interpreted by `nested_tau_step`. Commits of the last session (after
-017d2ce3e): 1c95e0101 (i), 4e0b196ef (j), 052c4850b (k), 447020bd8 (l),
-4e0bd66d3 (m), 0d23afd52 (n), then the documentation commit.
+interpreted by `nested_tau_step`. Commits of the last session, named by
+subject since the branch was rebased afterwards (`git log --oneline`):
+"setmodel G6b layer (i)" .. "layer (n)" (a79212211, f519878b8, ea6645634,
+b675b17cc, d1324b14b, 30b584c9f), the documentation commit 9de803e94 and the
+port commit 80eba3060 (see "Base" below).
 
 The gate (`ModelNestedEnv.v`). `mvp_env_okb` accepts an inductive block when
 `plain_blockb kn md || mvp_nested_okb rest kn md || mvp_nested_cap_okb rest
@@ -5058,7 +5327,7 @@ Rose, uopen, ptree, dep_bad, idx_bad, nuvec, pbox (lambda key argument, no
 captured field; NOT flipped), eqbox, vbad. Every other verdict is
 unchanged.
 
-Verification at 0d23afd52: `scratchpad/fastchain.sh` green with roots
+Verification at layer (n), before the rebase: `scratchpad/fastchain.sh` green with roots
 `theories/NestedEnvConsistency.vo theories/ModelNestedEnvTests.vo
 theories/NestedMvpCompileTests.vo theories/ModelNestedTau.vo
 theories/NestedMvpBodyCheckTests.vo theories/ModelNestedTauCopy.vo
@@ -5068,7 +5337,7 @@ theories/ModelNestedTauCert.vo`; `Print Assumptions` of
 `checked_sprop_consistency`, `checked_prop_consistency`,
 `checked_empty_inductive`: only the IZFU `Z.*` parameters and the primitive
 Int63/Float/String axioms (same list as before G6b).
-Full chain, run once at 0d23afd52 (2026-11-10): `make -k -j16` exits 0 in
+Full chain, run once at layer (n) ON THE OLD BASE c01895cfe (2026-11-10): `make -k -j16` exits 0 in
 utils, common, template-rocq, pcuic, export, template-pcuic, safechecker,
 setmodel and pipeline; `tools/test-universe-state.py` and
 `tools/test-nested-universe-sharing.py` pass;
@@ -5083,15 +5352,19 @@ origin/fully-annotated-syntax 74c0c6d30). Not touched here.
 Base: origin/fully-annotated-syntax moved during the session to 74c0c6d30
 ("Consolidate Template and remove PCUIC conversion modes": `template-rocq`
 => `template`, `template-pcuic` => `template/translation`, `cumulSpec0` =>
-mode-free `convSpec0`, `cumul_*` => `conv_*`; 52 setmodel files ported
-upstream). This branch is still on c01895cfe (1 behind). Assessment (`git
-merge-tree`): one textual conflict (a comment in `NestedMvpTarget.v`); the
-lines added by this branch that may need porting are few
-(`PCUICAlphaCase.alpha_cumulSpec0_closed`, `leq_sort_subst_instance`,
-`type_Conv` uses in `NestedMvpCtorTyping.v`/`NestedMvpBodyCheck.v`); the cost
-is the from-scratch rebuild, and the scratch scripts
-(`fastchain.sh`, `Rflags.txt`, `OCAMLPATH`) must follow the renamed
-directories.
+mode-free `convSpec0`, `cumul_*` => `conv_*`). The branch was rebased on it
+after the documentation commit (0 behind). One textual conflict (a comment in
+`NestedMvpTarget.v`) and one port: `PCUICAlphaCase.alpha_cumulSpec0_closed`
+=> `alpha_convSpec0_closed` in `NestedMvpCtorTyping.v` (commit 80eba3060;
+the rebased commits before it do not build that file on the new base).
+After the rebase: `./configure.sh local`, from-scratch subset chain green
+(`scratchpad/fastchain2.sh`, same roots as above; it builds utils, common,
+pcuic, template, export fully, then the safechecker and setmodel closures of
+the roots), and `Print Assumptions` of the three final theorems gives the
+same assumption names as before. NOT rerun on the new base: the full chain
+(full safechecker and setmodel, pipeline, the three `tools/test-*.py`) and
+Probe10. The untracked directories `template-rocq/` and `template-pcuic/`
+are build leftovers of the old layout and can be deleted.
 
 Possible follow-ups (none started): lift `tau_nopib` (function fields into a
 capturing block: choice of `τ (a d)` plus rank preservation, see `tau_total`

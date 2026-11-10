@@ -305,6 +305,33 @@ output of `mvp_compile` satisfies the certificate
 typing of the block (`nested_tau_cons_checked`; in particular the index types
 of the source do not mention the block, `mvp_indices_nooc_typed`).
 
+Status toward the native PCUIC `typing` block (design pass of 2026-11-10, no
+code change; details, per-field table and the design of the next milestone
+are in the "G7 design pass" entry of `NESTED_MODEL_HANDOFF.md`). The block has
+2 parameters, 4 indices and 18 constructors; 15 constructors have a refused
+field, 24 refused fields in 10 classes. Every refused field names the block
+*at indices* inside a key (`typing cf gc Σ Γ0 t T` under a lambda), in a
+constructor of an *indexed* body that goes on after the occurrence. So every
+one of them needs the open second phase of indexed sources: (B8) an indexed
+source body with a genuine occurrence, with later fields and result indices
+that mention the leading fields, and (B9) key arguments naming the block at
+indices. Lambda keys with captures under binders (B1) unlock no field alone
+and cannot be exercised on a typing-like shape before B9. The proposed order
+is G7a (B8; target `node (n : nat) (u : list U) (t : T n) : T (S n)`, refused
+today by `mvp_late_okb`, `mvp_deps_okb` and `mvp_indexed_okb`), G7b (B9,
+`list (T n)`), G7c (multi-binder lambda keys with the block at indices,
+β-fields applied to container fields or parameters), G7d (richer index
+telescopes and `tApp` in `mvp_infer`: first 3 fields, `ctx_inst`), G7e (βδι
+normalisation and inner-container chains: 20 fields), G7f (let-in fields, bare
+block parameters as key arguments: 22 fields). `case_branch_typing` (through
+`All2i`, whose counter is a nonuniform parameter) and `convSpec0` need
+nonuniform container parameters, which stay forbidden: under that rule
+`type_Case` and `type_Conv` are not reachable (ceiling 22 of 24 fields, 16 of
+18 constructors). The quoted `typing_block` carries placeholder annotations on
+applications, so a faithfully annotated block is also needed before the typing
+layer can run on it. The work is stopped here for a decision on the order and
+on the nonuniform-parameter rule.
+
 `ModelRealizedEnvironment.v` proves typing/conversion soundness and conditional
 consistency for an explicit semantic environment satisfying the full model
 contract. Successful emission reading constructs that contract for the ordinary
