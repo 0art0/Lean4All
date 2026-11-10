@@ -20,7 +20,7 @@ From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial TemplateConversionFoundations TemplateConversionSimulations TemplateConversionAgreements PCUICConversionCongruence.
 From MetaRocq.Utils Require Import PartialFixpoint.
 From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConversionGraph
-  UntypedConversionSoundness.
+  UntypedConversionSoundness UntypedSpineNormal.
 From MetaRocq.Template Require Ast AstUtils.
 From Partial Require Import Util Partial PFix.
 From Equations.Prop Require Import DepElim.
@@ -120,16 +120,17 @@ Qed.
     checker compares the projections, which this lemma turns into the
     specification's [conv_η_record] through the telescope walk; otherwise it
     compares the two neutrals. *)
-Lemma trans_prod_inv t na A B : trans t = Ast.tProd na A B ->
+Lemma trans_prod_inv {Γ s} t na A B : typing Σ Γ t (tSort s) -> trans t = Ast.tProd na A B ->
  ∑ sa sb C D, (strip_up t = tProd na sa sb C D) × (trans C = A) × (trans D = B).
 Proof.
- induction t; cbn; try discriminate.
- - exact IHt.
+ induction t in s |- *; intros ht; cbn; try discriminate.
+ - exact (IHt _ (fst (PCUICConversionBoundary.inversion_tUp ht))).
  - intros [= -> <- <-]. do 4 eexists. exact (eq_refl, (eq_refl, eq_refl)).
  - destruct (trans t3); discriminate.
  - destruct args; discriminate.
  - destruct args; discriminate.
  - destruct prim as [tag value]. destruct value; discriminate.
+ - exfalso. exact (PCUICErasureNormalDeterminism.upA_not_type wfΣ hNorm hInj ht).
 Qed.
 
 (** The product case of the default head is proved later, once the eta
@@ -193,8 +194,19 @@ Lemma match_not_product {R : Type} (A' : Ast.term) (P : aname -> Ast.term -> Ast
  (match A' with Ast.tProd na A0 B => P na A0 B | _ => Q end) = Q.
 Proof. intro h. destruct A'; try reflexivity. exfalso. eapply h. reflexivity. Qed.
 
-Lemma surface_core_strip_up t : source_surface_core t = strip_up t.
-Proof. induction t; cbn; try reflexivity; exact IHt. Qed.
+(** The core below both lifts is the core below the sort lifts, for a source
+    with a plain spine and for a type: neither has an arity lift at its root. *)
+Lemma surface_core_strip_up t : spine_plain t -> source_surface_core t = strip_up t.
+Proof.
+ unfold spine_plain. induction t; cbn; intro pl; try reflexivity; [exact (IHt pl)|contradiction].
+Qed.
+
+Lemma surface_core_strip_up_sorted {Γ s} t : typing Σ Γ t (tSort s) -> source_surface_core t = strip_up t.
+Proof.
+ induction t in s |- *; cbn; intro ht; try reflexivity.
+ - exact (IHt _ (fst (PCUICConversionBoundary.inversion_tUp ht))).
+ - exfalso. exact (PCUICErasureNormalDeterminism.upA_not_type wfΣ hNorm hInj ht).
+Qed.
 
 (** A type and the type it lifts, read through its lifts, are chain related. *)
 Lemma chain_strip_up Γ A s0 : typing Σ Γ A (tSort s0) ->
@@ -216,7 +228,7 @@ Proof.
  assert (viaNeutral : under (Untyped.neutral (trans_local Γ) (trans t) (trans u)) (Some true) ->
    TemplateConversionSimulations.TemplateConversionJoin.template_erased_join Σ Γ Γ t u).
  { intro ex. apply under_neutral_true in ex. cbn [sound_request] in ex.
-   exact (heterogeneous_join wfΣ (ex eq_refl Γ t u eq_refl eq_refl eq_refl)). }
+   exact (neutral_join wfΣ hInj hNorm ex eq_refl Γ t u eq_refl eq_refl eq_refl). }
  unfold Untyped.head_default in execution.
  apply under_bind_inv in execution as [[_ absurd]|[A [inferred rest]]]; [discriminate absurd|].
  apply under_infer in inferred. cbn [sound_request] in inferred. destruct inferred as [_ inferred].
@@ -231,8 +243,8 @@ Proof.
  destruct (template_product_cases (trans A0)) as [(na & A0' & B' & eProd)|notProd].
  { (* a product: both sides are eta expanded *)
    rewrite eProd in continued'. cbv beta iota in continued'.
-   destruct (trans_prod_inv _ _ _ _ eProd) as (sa & sb & C & D & eS & <- & _).
    destruct (conv_typing wfΣ _  _ _ _ convX0) as [_ sortedA0].
+   destruct (trans_prod_inv _ _ _ _ sortedA0 eProd) as (sa & sb & C & D & eS & <- & _).
    destruct (chain_strip_up _ _ _ sortedA0) as [sP [sortedP chP]]. rewrite eS in sortedP, chP.
    pose proof (chXP := PCUICConversionChain.chain_cons (s; convX0) chP).
    pose proof (raisedP := PCUICArityRaise.raise_chain_left Σ (PCUICConversionChain.chain_sym chXP) raised).
@@ -253,7 +265,7 @@ Proof.
  (* the left side's type is the inductive [ind] *)
  destruct (conv_typing wfΣ _  _ _ _ convX0) as [_ sortedA0].
  destruct (template_trans_inductive_inv wfΣ hInj hNorm sortedA0 dec) as [args [ecore eargs]].
- rewrite surface_core_strip_up in ecore.
+ rewrite (surface_core_strip_up_sorted _ sortedA0) in ecore.
  destruct (chain_strip_up _ _ _ sortedA0) as [sI [sortedI chI]]. rewrite ecore in sortedI, chI.
  pose proof (chX0 := PCUICConversionChain.chain_cons (s; convX0) chI).
  pose proof (raisedI := PCUICArityRaise.raise_chain_left Σ (PCUICConversionChain.chain_sym chX0) raised).

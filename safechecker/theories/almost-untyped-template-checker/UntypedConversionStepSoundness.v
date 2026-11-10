@@ -19,7 +19,8 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPa
 From MetaRocq.Utils Require Import PartialFixpoint.
 From MetaRocq.SafeChecker Require Import PCUICConversionCongruence TemplateConversionFoundations.
 From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConversionGraph UntypedRelevance
-  UntypedConversionSoundness UntypedRecordSoundness UntypedNeutralSoundness UntypedCaseSoundness.
+  UntypedConversionSoundness UntypedRecordSoundness UntypedNeutralSoundness UntypedCaseSoundness
+  UntypedSpineNormal.
 From Partial Require Import Util Partial PFix.
 From MetaRocq.SafeChecker Require TemplateConversionSplitTypes TemplateConversionVerdicts.
 From MetaRocq.PCUIC Require PCUICConversionChain PCUICChainCollapse PCUICAnnotatedTypingUnique.
@@ -62,6 +63,24 @@ Proof.
  intro j. apply join_strip_up_left.
  exact (TemplateConversionSplitNeutrals.TemplateConversionPartialSoundness.join_strip_up_right wfΣ u j).
 Qed.
+
+(** The same below both kinds of lift, the sort lift and the arity lift. *)
+Lemma join_core_left {Γ Γ' u} t : join Γ Γ' (source_surface_core t) u -> join Γ Γ' t u.
+Proof.
+ induction t; try exact id; intro j.
+ - exact (TemplateConversionSplitNeutrals.TemplateConversionPartialSoundness.join_up_left wfΣ (IHt j)).
+ - exact (TemplateConversionSplitNeutrals.TemplateConversionPartialSoundness.join_upA_left wfΣ (IHt2 j)).
+Qed.
+
+Lemma join_core_right {Γ Γ' t} u : join Γ Γ' t (source_surface_core u) -> join Γ Γ' t u.
+Proof.
+ induction u; try exact id; intro j.
+ - exact (TemplateConversionSplitNeutrals.TemplateConversionPartialSoundness.join_up_right wfΣ (IHu j)).
+ - exact (TemplateConversionSplitNeutrals.TemplateConversionPartialSoundness.join_upA_right wfΣ (IHu2 j)).
+Qed.
+
+Lemma join_core {Γ t u} : join Γ Γ (source_surface_core t) (source_surface_core u) -> join Γ Γ t u.
+Proof. intro j. apply join_core_left. exact (join_core_right u j). Qed.
 
 (** A join is closed under conversion of either side. *)
 Lemma join_conversions {Γ t t0 u u0 A B} :
@@ -118,8 +137,7 @@ Proof.
  cbn in execution. apply under_ret_inv in execution. injection execution as equal.
  apply normal_sort_eqb_spec in equal.
  symmetry in et, eu. apply template_trans_sort_inv in et, eu.
- rewrite surface_core_strip_up in et, eu.
- apply join_strip_up. rewrite et, eu. intros X Y hl hr.
+ apply join_core. rewrite et, eu. intros X Y hl hr.
  eapply (conversion_join wfΣ); [|exact hl|exact hr].
  apply conv_Sort; [exact (typing_wf_local hl)| | |exact equal].
  - exact (typing_sort_wf wfΣ hl).
@@ -142,10 +160,10 @@ Proof.
  symmetry in et, eu.
  destruct (template_trans_product_inv _ _ _ _ et) as (sa & sb & C & D & [[eT eC] eD]).
  destruct (template_trans_product_inv _ _ _ _ eu) as (sa' & sb' & C' & D' & [[eU eC'] eD']).
- rewrite surface_core_strip_up in eT, eU. subst A B A' B'.
- destruct (TemplateConversionVerdicts.TemplateConversionErasureCoherence.strip_up_typed left) as [P typedP]. rewrite eT in typedP.
- destruct (TemplateConversionVerdicts.TemplateConversionErasureCoherence.strip_up_typed right) as [P' typedP']. rewrite eU in typedP'.
- apply join_strip_up. rewrite eT, eU.
+ subst A B A' B'.
+ destruct (TemplateConversionVerdicts.TemplateConversionErasureCoherence.core_typed left) as [P typedP]. rewrite eT in typedP.
+ destruct (TemplateConversionVerdicts.TemplateConversionErasureCoherence.core_typed right) as [P' typedP']. rewrite eU in typedP'.
+ apply join_core. rewrite eT, eU.
  destruct (inversion_tProd typedP) as [domain codomain].
  destruct (inversion_tProd typedP') as [domain' codomain'].
  pose proof (typedC := conv_boundary_vass_typ domain).
@@ -174,26 +192,17 @@ Qed.
     lambda's product type, which the other side is typed at by uniqueness of
     types. *)
 
-Lemma trans_lambda_inv Γ X t na A b : typing Σ Γ t X -> trans t = Ast.tLambda na A b ->
- ∑ sa sb C B body, (t = tLambda na sa sb C B body) × (trans C = A) × (trans body = b).
-Proof.
- intro typed. destruct t; cbn; try discriminate.
- all: try (intros [= -> <- <-]; do 5 eexists; exact (eq_refl, (eq_refl, eq_refl))).
- all: try (destruct args; discriminate).
- all: try (match goal with prim : P.prim_val |- _ => destruct prim as [tag value]; destruct value; discriminate end).
- all: try (match goal with |- context [trans ?f] => destruct (trans f); discriminate end).
- intro e. exfalso. destruct (PCUICConversionBoundary.inversion_tUp typed) as [inner _].
- apply (TemplateConversionSimulations.TemplateConversionReduction.surface_core_lambda_not_sorted wfΣ hInj hNorm inner). rewrite <- TemplateConversionSimulations.TemplateConversionReduction.template_trans_isLambda, e. reflexivity.
-Qed.
-
 Lemma ast_lambda_inv t : Ast.isLambda t = true -> ∑ na A b, t = Ast.tLambda na A b.
 Proof. destruct t; try discriminate; intros _. do 3 eexists. reflexivity. Qed.
 
-(** A typed term has no lift around a lambda, since a lift applies to a
-    type: its translation is a lambda only if it is one. *)
-Lemma not_lambda_trans Γ X x : typing Σ Γ x X -> PCUICAst.isLambda x = false -> Ast.isLambda (trans x) = false.
+(** A typed term has no sort lift around a lambda, since a sort lift applies
+    to a type: outside of a lambda and of an arity lift, which is erased
+    around a function, a translation is not a lambda. *)
+Lemma not_lambda_trans Γ X x : typing Σ Γ x X ->
+ match x with tLambda _ _ _ _ _ _ | tUpA _ _ _ => False | _ => True end ->
+ Ast.isLambda (trans x) = false.
 Proof.
- intro typed. destruct x; cbn [trans PCUICAst.isLambda Ast.isLambda]; try reflexivity; try discriminate; intros _.
+ intro typed. destruct x; cbn [trans Ast.isLambda]; try reflexivity; try contradiction; intros _.
  all: try (destruct args; reflexivity).
  all: try (match goal with prim : P.prim_val |- _ => destruct prim as [tag value]; destruct value; reflexivity end).
  all: try (match goal with |- Ast.isLambda (Ast.mkApps (trans ?f) _) = _ => destruct (trans f); reflexivity end).
@@ -203,16 +212,55 @@ Proof.
  exact (TemplateConversionSimulations.TemplateConversionReduction.surface_core_lambda_not_sorted wfΣ hInj hNorm inner e).
 Qed.
 
-(** The term the checker compares under the binder for the side [x]. *)
-Definition eta_body na sa sb C B (x : term) : term :=
+(** A typed term whose translation is a lambda is a lambda below arity
+    lifts. It has a product type, and the domain of that product is chained
+    to a source domain whose translation is the lambda's domain: the domain
+    of the lambda itself. *)
+Lemma lambda_source Γ X t nb A' b' : typing Σ Γ t X -> trans t = Ast.tLambda nb A' b' ->
+ ∑ sa C na1 s1 s2 C1 B1, (trans C = A') × wf_local Σ (Γ ,, vass nb sa C) ×
+   PCUICConversionChain.Chain Σ Γ C C1 × typing Σ Γ t (tProd na1 s1 s2 C1 B1).
+Proof.
+ revert X. induction t; intros X typed.
+ all: try (intro e; exfalso; pose proof (none := not_lambda_trans _ _ _ typed I); rewrite e in none; discriminate none).
+ - cbn [trans]. intros [= -> <- <-].
+   destruct (inversion_tLambda (wfΣ := wfΣ) typed) as [domain [codomain body]].
+   pose proof (atProduct := type_Lambda Σ Γ _ _ _ _ _ _ domain codomain body).
+   do 7 eexists. split; [reflexivity|split; [exact (typing_wf_local codomain)|split;
+     [exact (PCUICConversionChain.chain_nil _ _ _)|exact atProduct]]].
+ - cbn [trans]. intro e.
+   destruct (ComputationalSoundness.inversion_tUpA_parts typed)
+     as (na0 & sA0 & sB0 & A0 & B0 & s & sT & sU & eP & hg & hP & hc & ws' & ls & hU).
+   destruct (IHt2 _ hg e) as (sa & C & na1 & s1 & s2 & C1 & B1 & eC & hw & ch & hf).
+   match type of eP with ?T = _ => subst T end.
+   pose proof (hup := type_UpA _ _ _ _ _ _ _ _ _ _ _ _ hg hP hc ws' ls hU). cbn [arity_up] in hup.
+   destruct (annotated_typing_boundary (wfΣ := wfΣ) hf) as [sp hprod].
+   destruct (PCUICChainCollapse.chain_product_collapse wfΣ hNorm hInj hprod
+     (PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _ hf hg)) as [chd _].
+   do 7 eexists. split; [exact eC|split; [exact hw|split;
+     [exact (PCUICConversionChain.chain_trans ch chd)|exact hup]]].
+Qed.
+
+(** The term the checker compares under the binder for the side [x]: the
+    body of a lambda, the lifted body of a lambda below arity lifts, whose
+    lifts the application to the bound variable pushes to its root, and the
+    application to the bound variable otherwise. *)
+Fixpoint eta_body na sa sb C B (x : term) : term :=
  match x with
  | tLambda _ _ _ _ _ body => body
+ | tUpA (tProd na' sa' sb' C' B') s' f => up_at B' s' (eta_body na' sa' sb' C' B' f)
  | _ => tApp na sa sb (lift0 1 C) (lift 1 1 B) (lift0 1 x) (tRel 0)
  end.
 
-Lemma eta_body_default na sa sb C B x : PCUICAst.isLambda x = false ->
- eta_body na sa sb C B x = tApp na sa sb (lift0 1 C) (lift 1 1 B) (lift0 1 x) (tRel 0).
-Proof. destruct x; try discriminate; reflexivity. Qed.
+Lemma eta_default_trans na sa sb C B x : Ast.isLambda (trans x) = false ->
+ trans (tApp na sa sb (lift0 1 C) (lift 1 1 B) (lift0 1 x) (tRel 0)) =
+ match trans x with
+ | Ast.tLambda _ _ body => body
+ | _ => Ast.mkApps (Ast.lift 1 0 (trans x)) [Ast.tRel 0]
+ end.
+Proof.
+ intro none. cbn [trans]. rewrite TemplateConversionTranslation.trans_lift.
+ destruct (trans x); try reflexivity. discriminate none.
+Qed.
 
 Lemma eta_body_trans Γ X na sa sb C B x : typing Σ Γ x X ->
  trans (eta_body na sa sb C B x) =
@@ -221,11 +269,39 @@ Lemma eta_body_trans Γ X na sa sb C B x : typing Σ Γ x X ->
  | _ => Ast.mkApps (Ast.lift 1 0 (trans x)) [Ast.tRel 0]
  end.
 Proof.
- intro typed. destruct (PCUICAst.isLambda x) eqn:shape.
- - destruct x; try discriminate shape. reflexivity.
- - pose proof (none := not_lambda_trans Γ X x typed shape).
-   rewrite (eta_body_default na sa sb C B x shape). cbn [trans]. rewrite TemplateConversionTranslation.trans_lift.
-   destruct (trans x); try reflexivity. discriminate none.
+ revert X na sa sb C B. induction x; intros X na0 sa0 sb0 C0 B0 typed.
+ all: try (cbn [eta_body]; apply eta_default_trans; exact (not_lambda_trans _ _ _ typed I)).
+ - reflexivity.
+ - destruct (ComputationalSoundness.inversion_tUpA_parts typed)
+     as (na1 & sA1 & sB1 & A1 & B1 & s1 & sT & sU & eP & hg & _).
+   match type of eP with ?T = _ => subst T end.
+   cbn [eta_body trans]. rewrite TemplateConversionSimulations.TemplateConversionReduction.trans_up_at.
+   exact (IHx2 _ _ _ _ _ _ hg).
+Qed.
+
+(** The side applied to a variable converts to its body: by beta for a
+    lambda, and by the push of the arity lift for a lifted function. *)
+Lemma eta_body_conversion_app x : forall Γ na sa sb C B T,
+ typing Σ Γ (tApp na sa sb (lift0 1 C) (lift 1 1 B) (lift0 1 x) (tRel 0)) T ->
+ cumulSpec0 typing Σ Γ Conv
+   (tApp na sa sb (lift0 1 C) (lift 1 1 B) (lift0 1 x) (tRel 0)) (eta_body na sa sb C B x) T.
+Proof.
+ induction x; intros Γ na0 sa0 sb0 C0 B0 T0 ht; cbn [eta_body].
+ all: try exact (cumul_Refl typing Σ _ Conv _ _ ht).
+ - cbn [lift] in ht |- *.
+   pose proof (beta := ComputationalSoundness.beta_step_comparison_injective wfΣ hNorm hInj ht).
+   rewrite ComputationalComparison.comp_subst_rel0_lift_id in beta. exact beta.
+ - clear IHx1. destruct (inversion_tApp ht) as (_ & _ & hf & _). cbn [lift] in hf.
+   destruct (ComputationalSoundness.inversion_tUpA_parts hf)
+     as (na1 & sA1 & sB1 & A1 & B1 & s1 & sT & sU & eP & hg & hP & hc & _).
+   destruct x1; try discriminate eP.
+   cbn [lift] in eP. injection eP as <- <- <- <- <-.
+   cbn [lift] in ht |- *.
+   pose proof (push := ComputationalSoundness.upA_beta_step_comparison_sound wfΣ hNorm hInj hc ht).
+   rewrite ComputationalComparison.comp_subst_rel0_lift_id in push.
+   pose proof (hr := (cumul_typing wfΣ _ _ _ _ _ push).2).
+   eapply cumul_Trans; [exact (typing_closed_context ht)|exact push|].
+   apply (up_at_comparison_sound wfΣ hr). intros U' hU'. exact (IHx2 _ _ _ _ _ _ _ hU').
 Qed.
 
 (** Under the binder, the side applied to the variable converts to its body. *)
@@ -235,11 +311,7 @@ Lemma eta_body_conversion Γ na sa sb C B s x
  convSpec0 typing Σ (Γ ,, vass na sa C)
    (tApp na sa sb (lift0 1 C) (lift 1 1 B) (lift0 1 x) (tRel 0)) (eta_body na sa sb C B x) B.
 Proof.
- pose proof (expansion := ComputationalComparison.comp_eta_expansion_typing wfΣ product typed).
- destruct x; cbn [eta_body]; try exact (conv_Refl typing Σ _  _ _ expansion).
- cbn [lift] in expansion |- *.
- pose proof (beta := ComputationalSoundness.beta_step_comparison_injective wfΣ hNorm hInj expansion).
- rewrite ComputationalComparison.comp_subst_rel0_lift_id in beta. exact beta.
+ exact (eta_body_conversion_app x _ _ _ _ _ _ _ (ComputationalComparison.comp_eta_expansion_typing wfΣ product typed)).
 Qed.
 
 (** Both sides typed at the product of the binder: the checker's comparison
@@ -292,44 +364,55 @@ Proof.
  destruct (Ast.isLambda t') eqn:leftLambda.
  - (* the binder is the left lambda's *)
    destruct (ast_lambda_inv t' leftLambda) as (nb & A' & b' & ->).
-   symmetry in et. destruct (trans_lambda_inv _ _ _ _ _ _ left et) as (sa & sb & C & B & b & [-> [eC eb]]).
-   subst A' b'. clear leftLambda lambda.
-   destruct (inversion_tLambda (wfΣ := wfΣ) left) as [domain [codomain body]].
-   pose proof (atProduct := type_Lambda Σ Γ nb C b B sa sb domain codomain body).
+   symmetry in et.
+   destruct (lambda_source _ _ _ _ _ _ left et) as (sa & C & na1 & s1 & s2 & C1 & B1 & eC & hw & ch & atProduct).
+   subst A'. clear leftLambda lambda.
    destruct (annotated_typing_boundary (wfΣ := wfΣ) atProduct) as [s product].
-   pose proof (rightProduct := comparable_product Γ nb sa sb C B X Y s _ _ product atProduct left right comparable).
-   assert (bodies : untyped_convertible (Σ := Σ) (Γ ,, vass nb sa C) (eta_body nb sa sb C B (tLambda nb sa sb C B b))
-     (eta_body nb sa sb C B u)).
-   { cbn [eta_body]. unfold Untyped.head_step in execution.
-     destruct u' eqn:shape; cbn [eta_body] in execution; apply under_conv_true in execution;
+   pose proof (rightProduct := comparable_product Γ na1 s1 s2 C1 B1 X Y s _ _ product atProduct left right comparable).
+   pose proof (etaT := eta_body_conversion Γ na1 s1 s2 C1 B1 s t product atProduct).
+   pose proof (etaU := eta_body_conversion Γ na1 s1 s2 C1 B1 s u product rightProduct).
+   destruct (cumul_typing wfΣ _ _ _ _ _ etaT) as [_ bodyT].
+   destruct (cumul_typing wfΣ _ _ _ _ _ etaU) as [_ bodyU].
+   assert (bodiesC : untyped_convertible (Σ := Σ) (Γ ,, vass nb sa C) (eta_body na1 s1 s2 C1 B1 t)
+     (eta_body na1 s1 s2 C1 B1 u)).
+   { unfold Untyped.head_step in execution.
+     destruct u' eqn:shape; apply under_conv_true in execution;
        cbn [sound_request] in execution; unfold comparison_sound in execution;
-       specialize (execution eq_refl).
-     all: refine (execution (Γ ,, vass nb sa C) _ _ eq_refl eq_refl _).
-     all: rewrite (eta_body_trans _ _ _ _ _ _ _ _ right); rewrite <- eu; reflexivity. }
-   destruct (eta_sound Γ nb sa sb C B s _ _ product atProduct rightProduct bodies) as [done].
+       specialize (execution eq_refl);
+       (refine (execution (Γ ,, vass nb sa C) _ _ eq_refl _ _);
+        [rewrite (eta_body_trans _ _ _ _ _ _ _ _ left), et; reflexivity
+        |rewrite (eta_body_trans _ _ _ _ _ _ _ _ right), <- eu; reflexivity]). }
+   pose proof (hw' := typing_wf_local bodyT).
+   pose proof (bodies := untyped_convertible_vass_chain hw hw' ch bodyT bodyU bodiesC).
+   destruct (eta_sound Γ na1 s1 s2 C1 B1 s _ _ product atProduct rightProduct bodies) as [done].
    exact (conversion_join wfΣ done).
  - (* the binder is the right lambda's *)
    cbn [orb] in lambda. destruct (ast_lambda_inv u' lambda) as (nb & A' & b' & ->).
-   symmetry in eu. destruct (trans_lambda_inv _ _ _ _ _ _ right eu) as (sa & sb & C & B & b & [-> [eC eb]]).
-   subst A' b'. clear lambda.
-   destruct (inversion_tLambda (wfΣ := wfΣ) right) as [domain [codomain body]].
-   pose proof (atProduct := type_Lambda Σ Γ nb C b B sa sb domain codomain body).
+   symmetry in eu.
+   destruct (lambda_source _ _ _ _ _ _ right eu) as (sa & C & na1 & s1 & s2 & C1 & B1 & eC & hw & ch & atProduct).
+   subst A'. clear lambda.
    destruct (annotated_typing_boundary (wfΣ := wfΣ) atProduct) as [s product].
    assert (comparable' : comparable_types (Σ := Σ) Γ Y X).
-   { destruct comparable as [ch|(s0 & s0' & [-> ->])].
-     - left. exact (PCUICConversionChain.chain_sym ch).
+   { destruct comparable as [ch'|(s0 & s0' & [-> ->])].
+     - left. exact (PCUICConversionChain.chain_sym ch').
      - right. exists s0', s0. split; reflexivity. }
-   pose proof (leftProduct := comparable_product Γ nb sa sb C B Y X s _ _ product atProduct right left comparable').
-   assert (bodies : untyped_convertible (Σ := Σ) (Γ ,, vass nb sa C) (eta_body nb sa sb C B t)
-     (eta_body nb sa sb C B (tLambda nb sa sb C B b))).
+   pose proof (leftProduct := comparable_product Γ na1 s1 s2 C1 B1 Y X s _ _ product atProduct right left comparable').
+   pose proof (etaT := eta_body_conversion Γ na1 s1 s2 C1 B1 s t product leftProduct).
+   pose proof (etaU := eta_body_conversion Γ na1 s1 s2 C1 B1 s u product atProduct).
+   destruct (cumul_typing wfΣ _ _ _ _ _ etaT) as [_ bodyT].
+   destruct (cumul_typing wfΣ _ _ _ _ _ etaU) as [_ bodyU].
+   assert (bodiesC : untyped_convertible (Σ := Σ) (Γ ,, vass nb sa C) (eta_body na1 s1 s2 C1 B1 t)
+     (eta_body na1 s1 s2 C1 B1 u)).
    { unfold Untyped.head_step in execution.
-     destruct t' eqn:shape; try discriminate leftLambda; cbn [eta_body] in execution;
-       apply under_conv_true in execution;
+     destruct t' eqn:shape; try discriminate leftLambda; apply under_conv_true in execution;
        cbn [sound_request] in execution; unfold comparison_sound in execution;
-       specialize (execution eq_refl).
-     all: refine (execution (Γ ,, vass nb sa C) _ _ eq_refl _ eq_refl).
-     all: rewrite (eta_body_trans _ _ _ _ _ _ _ _ left); rewrite <- et; reflexivity. }
-   destruct (eta_sound Γ nb sa sb C B s _ _ product leftProduct atProduct bodies) as [done].
+       specialize (execution eq_refl);
+       (refine (execution (Γ ,, vass nb sa C) _ _ eq_refl _ _);
+        [rewrite (eta_body_trans _ _ _ _ _ _ _ _ left), <- et; reflexivity
+        |rewrite (eta_body_trans _ _ _ _ _ _ _ _ right), eu; reflexivity]). }
+   pose proof (hw' := typing_wf_local bodyT).
+   pose proof (bodies := untyped_convertible_vass_chain hw hw' ch bodyT bodyU bodiesC).
+   destruct (eta_sound Γ na1 s1 s2 C1 B1 s _ _ product leftProduct atProduct bodies) as [done].
    exact (conversion_join wfΣ done).
 Qed.
 
@@ -339,21 +422,17 @@ Lemma product_default_sound Γ' t' u' : product_default_hook (Σ := Σ) (declara
 Proof.
  intros Γ t u X Y s na sa C na' sa' sb' D' B -> -> -> lambda left right comparable hw chCD atProduct product execution.
  pose proof (rightProduct := comparable_product Γ na' sa' sb' D' B X Y s _ _ product atProduct left right comparable).
- assert (lambdaT : PCUICAst.isLambda t = false).
- { destruct (PCUICAst.isLambda t) eqn:e; [|reflexivity]. destruct t; try discriminate e. discriminate lambda. }
- assert (lambdaU : PCUICAst.isLambda u = false).
- { destruct (PCUICAst.isLambda u) eqn:e; [|reflexivity]. destruct u; try discriminate e.
-   rewrite orb_true_r in lambda. discriminate lambda. }
+ apply orb_false_iff in lambda as [lambdaT lambdaU].
  (* the checker compares the bodies under its own domain [C] *)
  assert (bodiesC : untyped_convertible (Σ := Σ) (Γ ,, vass na sa C)
    (eta_body na' sa' sb' D' B t) (eta_body na' sa' sb' D' B u)).
  { apply under_conv_true in execution. cbn [sound_request] in execution. unfold comparison_sound in execution.
    specialize (execution eq_refl).
    refine (execution (Γ ,, vass na sa C) _ _ eq_refl _ _).
-   - rewrite (eta_body_trans _ _ _ _ _ _ _ _ left). pose proof (none := not_lambda_trans _ _ t left lambdaT). destruct (trans t); try reflexivity.
-     discriminate none.
-   - rewrite (eta_body_trans _ _ _ _ _ _ _ _ right). pose proof (none := not_lambda_trans _ _ u right lambdaU). destruct (trans u); try reflexivity.
-     discriminate none. }
+   - rewrite (eta_body_trans _ _ _ _ _ _ _ _ left). destruct (trans t); try reflexivity.
+     discriminate lambdaT.
+   - rewrite (eta_body_trans _ _ _ _ _ _ _ _ right). destruct (trans u); try reflexivity.
+     discriminate lambdaU. }
  (* moved to the product's domain [D'] *)
  pose proof (etaT := eta_body_conversion Γ na' sa' sb' D' B s t product atProduct).
  pose proof (etaU := eta_body_conversion Γ na' sa' sb' D' B s u product rightProduct).

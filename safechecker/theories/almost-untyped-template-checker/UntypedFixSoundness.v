@@ -20,7 +20,7 @@ From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial TemplateConversionFoundations TemplateConversionSimulations TemplateConversionSplitNeutrals PCUICConversionCongruence.
 From MetaRocq.Utils Require Import PartialFixpoint.
 From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConversionGraph
-  UntypedConversionSoundness.
+  UntypedConversionSoundness UntypedSpineNormal.
 From Partial Require Import Util Partial PFix.
 From Equations.Prop Require Import DepElim.
 From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
@@ -31,28 +31,32 @@ Import TemplateConversionSimulations.TemplateConversionSpine
   TemplateConversionFoundations.TemplateConversionContexts.
 Set Default Goal Selector "!".
 
-Lemma trans_fix_inv t ds k : trans t = Ast.tFix ds k ->
+Lemma trans_fix_inv t ds k : spine_plain t -> trans t = Ast.tFix ds k ->
  ∑ ds0, (strip_up t = tFix ds0 k) × (ds = map template_erased_definition ds0).
 Proof.
- induction t; cbn; try discriminate.
- - exact IHt.
+ unfold spine_plain, plain.
+ induction t; cbn; intro pl; try discriminate.
+ - exact (IHt pl).
  - destruct (trans t3); discriminate.
  - destruct args; discriminate.
  - destruct args; discriminate.
  - intros [= <- <-]. exists mfix. split; reflexivity.
  - destruct prim as [tag value]. destruct value; discriminate.
+ - contradiction.
 Qed.
 
-Lemma trans_cofix_inv t ds k : trans t = Ast.tCoFix ds k ->
+Lemma trans_cofix_inv t ds k : spine_plain t -> trans t = Ast.tCoFix ds k ->
  ∑ ds0, (strip_up t = tCoFix ds0 k) × (ds = map template_erased_definition ds0).
 Proof.
- induction t; cbn; try discriminate.
- - exact IHt.
+ unfold spine_plain, plain.
+ induction t; cbn; intro pl; try discriminate.
+ - exact (IHt pl).
  - destruct (trans t3); discriminate.
  - destruct args; discriminate.
  - destruct args; discriminate.
  - intros [= <- <-]. exists mfix. split; reflexivity.
  - destruct prim as [tag value]. destruct value; discriminate.
+ - contradiction.
 Qed.
 
 Section Fix.
@@ -183,9 +187,9 @@ Lemma fix_sound Γ' ds k es l r :
  under (Untyped.neutral_step declarations universes Γ' (Ast.tFix ds k) (Ast.tFix es l)) r ->
  neutral_sound (Σ := Σ) Γ' (Ast.tFix ds k) (Ast.tFix es l) r.
 Proof.
- intros execution same Γ t u -> et eu. subst r.
+ intros execution same Γ t u -> et eu plT plU. subst r.
  symmetry in et, eu.
- destruct (trans_fix_inv _ _ _ et) as [ds0 [-> ->]]. destruct (trans_fix_inv _ _ _ eu) as [es0 [-> ->]].
+ destruct (trans_fix_inv _ _ _ plT et) as [ds0 [-> ->]]. destruct (trans_fix_inv _ _ _ plU eu) as [es0 [-> ->]].
  intros A B left right.
  unfold Untyped.neutral_step in execution.
  match type of execution with context [template_partial_shortcut ?a ?b] =>
@@ -206,9 +210,9 @@ Lemma cofix_sound Γ' ds k es l r :
  under (Untyped.neutral_step declarations universes Γ' (Ast.tCoFix ds k) (Ast.tCoFix es l)) r ->
  neutral_sound (Σ := Σ) Γ' (Ast.tCoFix ds k) (Ast.tCoFix es l) r.
 Proof.
- intros execution same Γ t u -> et eu. subst r.
+ intros execution same Γ t u -> et eu plT plU. subst r.
  symmetry in et, eu.
- destruct (trans_cofix_inv _ _ _ et) as [ds0 [-> ->]]. destruct (trans_cofix_inv _ _ _ eu) as [es0 [-> ->]].
+ destruct (trans_cofix_inv _ _ _ plT et) as [ds0 [-> ->]]. destruct (trans_cofix_inv _ _ _ plU eu) as [es0 [-> ->]].
  intros A B left right.
  unfold Untyped.neutral_step in execution.
  match type of execution with context [template_partial_shortcut ?a ?b] =>

@@ -17,10 +17,11 @@ From MetaRocq.PCUIC.Conversion Require PCUICArityRaise.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts TemplateConversionSimulations TemplateConversionSplitNeutrals.
 From MetaRocq.Utils Require Import PartialFixpoint.
-From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConversionGraph.
+From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConversionGraph UntypedSpineNormal.
 From Partial Require Import Util Partial PFix.
 From Equations.Prop Require Import DepElim.
-From MetaRocq.PCUIC Require PCUICConversionChain.
+From MetaRocq.PCUIC Require PCUICConversionChain PCUICAnnotatedCumulTyping.
+From MetaRocq.PCUIC.Typing Require PCUICClosedTyp.
 From MetaRocq.PCUIC.Conversion Require PCUICNormalSound PCUICNormalComparisonInduction.
 From MetaRocq.SafeChecker Require TemplateConversionVerdicts TemplateConversionSplitNeutrals.
 From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
@@ -80,23 +81,65 @@ Definition comparison_sound Γ' t' u' (r : option bool) : Prop :=
     assumption on the operands' types is needed. The arguments of an
     application are compared under [comparison_sound]; their types are
     convertible by injectivity of products once the heads are. The property
-    is stated below the lifts, which [trans] erases: a lifted neutral and its
-    unlifted core have different types. *)
+    is stated below the sort lifts, which [trans] erases: a lifted neutral and
+    its unlifted core have different types. It is stated for sources with a
+    plain spine (TO_REVIEW note 99): an arity lift inside a spine changes the
+    type of the application, so the conversion at the left type holds only
+    once the lifts are pushed to the root, which [spine_normal] does. *)
 Definition neutral_sound Γ' t' u' (r : option bool) : Prop :=
  r = Some true -> forall Γ t u, Γ' = trans_local Γ -> t' = trans t -> u' = trans u ->
+ spine_plain t -> spine_plain u ->
  template_heterogeneous_conversion Σ Γ (strip_up t) (strip_up u).
+
+Local Abbreviation join := (TemplateConversionSimulations.TemplateConversionJoin.template_erased_join Σ).
 
 (** A heterogeneous conversion below the lifts is a join of the lifted terms. *)
 Lemma heterogeneous_join {Γ t u} :
- template_heterogeneous_conversion Σ Γ (strip_up t) (strip_up u) ->
- TemplateConversionSimulations.TemplateConversionJoin.template_erased_join Σ Γ Γ t u.
+ template_heterogeneous_conversion Σ Γ
+   (TemplateConversionSplitNeutrals.TemplateConversionPartialSoundness.strip_lifts t)
+   (TemplateConversionSplitNeutrals.TemplateConversionPartialSoundness.strip_lifts u) ->
+ join Γ Γ t u.
 Proof.
  intro h.
- enough (j : TemplateConversionSimulations.TemplateConversionJoin.template_erased_join Σ Γ Γ t (strip_up u))
-   by exact (TemplateConversionSplitNeutrals.TemplateConversionPartialSoundness.join_strip_up_right wfΣ u j).
- induction t; cbn [strip_up] in h |- *;
+ enough (j : join Γ Γ t (TemplateConversionSplitNeutrals.TemplateConversionPartialSoundness.strip_lifts u))
+   by exact (TemplateConversionSplitNeutrals.TemplateConversionPartialSoundness.join_strip_lifts_right wfΣ u j).
+ induction t; cbn [TemplateConversionSplitNeutrals.TemplateConversionPartialSoundness.strip_lifts] in h |- *;
    try (intros A B left right; destruct (h A B left right) as [c]; exact (conversion_join c A B left right)).
- exact (TemplateConversionSplitNeutrals.TemplateConversionPartialSoundness.join_up_left wfΣ (IHt h)).
+ - exact (TemplateConversionSplitNeutrals.TemplateConversionPartialSoundness.join_up_left wfΣ (IHt h)).
+ - exact (TemplateConversionSplitNeutrals.TemplateConversionPartialSoundness.join_upA_left wfΣ (IHt2 h)).
+Qed.
+
+(** A join is stable under conversion of either side at its own type. *)
+Lemma join_conversion {Γ t t0 u u0} :
+ (forall A, typing Σ Γ t A -> cumulSpec0 typing Σ Γ Conv t t0 A) ->
+ (forall B, typing Σ Γ u B -> cumulSpec0 typing Σ Γ Conv u u0 B) ->
+ join Γ Γ t0 u0 -> join Γ Γ t u.
+Proof.
+ intros ct cu j A B left right.
+ pose proof (cl := ct _ left). pose proof (cr := cu _ right).
+ destruct (j A B (PCUICAnnotatedCumulTyping.cumul_typing wfΣ _ _ _ _ _ cl).2
+   (PCUICAnnotatedCumulTyping.cumul_typing wfΣ _ _ _ _ _ cr).2) as [(t1 & u1 & c1 & c2 & e)].
+ apply sq. exists t1, u1. split; [|split; [|exact e]].
+ - exact (cumul_Trans _ _ _ _ _ _ _ _ (PCUICClosedTyp.typing_closed_context left) cl c1).
+ - exact (cumul_Trans _ _ _ _ _ _ _ _ (PCUICClosedTyp.typing_closed_context right) cr c2).
+Qed.
+
+(** An accepted neutral comparison is a join of any two sources: both are
+    normalised to plain spines first. *)
+Lemma neutral_join {Γ' t' u' r} : neutral_sound Γ' t' u' r -> r = Some true ->
+ forall Γ t u, Γ' = trans_local Γ -> t' = trans t -> u' = trans u -> join Γ Γ t u.
+Proof.
+ intros ns er Γ t u eΓ et eu A B left right.
+ destruct (spine_normal wfΣ hNorm hInj t _ _ left) as (t0 & et0 & ct & pt).
+ destruct (spine_normal wfΣ hNorm hInj u _ _ right) as (u0 & eu0 & cu & pu).
+ refine (join_conversion (t0 := t0) (u0 := u0) _ _ _ A B left right).
+ - intros X hX. exact (PCUICNormalSound.conversion_retype wfΣ ct hX).
+ - intros X hX. exact (PCUICNormalSound.conversion_retype wfΣ cu hX).
+ - apply heterogeneous_join.
+   pose proof (h := ns er Γ _ _ eΓ
+     (eq_trans et (eq_sym (eq_trans (TemplateConversionSplitNeutrals.TemplateConversionPartialSoundness.trans_strip_lifts t0) et0)))
+     (eq_trans eu (eq_sym (eq_trans (TemplateConversionSplitNeutrals.TemplateConversionPartialSoundness.trans_strip_lifts u0) eu0)))).
+   unfold spine_plain in h. rewrite !strip_up_strip_lifts in h. exact (h pt pu).
 Qed.
 
 (** Weak head normalisation is only asked of terms whose type's sort is not

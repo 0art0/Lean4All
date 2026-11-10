@@ -21,7 +21,7 @@ From MetaRocq.SafeChecker Require Import TemplateCaseContextTransport.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial TemplateConversionFoundations TemplateConversionSimulations TemplateConversionAgreements TemplateCheckCompleteness PCUICConversionCongruence.
 From MetaRocq.Utils Require Import PartialFixpoint.
 From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConversionGraph
-  UntypedConversionSoundness UntypedRecordSoundness UntypedCaseSoundness UntypedNeutralSoundness.
+  UntypedConversionSoundness UntypedSpineNormal UntypedRecordSoundness UntypedCaseSoundness UntypedNeutralSoundness.
 From MetaRocq.Template Require Ast.
 From Partial Require Import Util Partial PFix.
 From Equations.Prop Require Import DepElim.
@@ -44,17 +44,19 @@ Local Abbreviation universes := (template_universes Σ).
 Context `{backend : template_split_backend declarations universes}.
 Context (translated : untyped_source_contract Σ declarations backend).
 
-Lemma trans_case_inv t ci p c brs : trans t = Ast.tCase ci p c brs ->
+Lemma trans_case_inv t ci p c brs : spine_plain t -> trans t = Ast.tCase ci p c brs ->
  ∑ p0 c0 brs0, (strip_up t = tCase ci p0 c0 brs0) × (p = template_erased_predicate p0) × (c = trans c0)
    × (brs = map template_erased_branch brs0).
 Proof.
- induction t; cbn; try discriminate.
- - exact IHt.
+ unfold spine_plain, plain.
+ induction t; cbn; intro pl; try discriminate.
+ - exact (IHt pl).
  - match goal with |- context [trans ?f] => destruct (trans f) end; discriminate.
  - destruct args; discriminate.
  - destruct args; discriminate.
  - intros [= -> <- <- <-]. do 3 eexists. exact (eq_refl, (eq_refl, (eq_refl, eq_refl))).
  - destruct prim as [tag value]. destruct value; discriminate.
+ - contradiction.
 Qed.
 
 Lemma accepted_convertible Γ t u :
@@ -102,9 +104,9 @@ Record untyped_case_obligations := {
 Theorem case_facts_sound (co : untyped_case_obligations) :
  untyped_case_soundness (Σ := Σ) (declarations := declarations).
 Proof.
- intros Γ' ci p p' c c' brs brs' rmd rid facts _ Γ t u -> et eu A B left right.
- destruct (trans_case_inv _ _ _ _ _ (eq_sym et)) as (p0 & c0 & brs0 & e0 & -> & -> & ->).
- destruct (trans_case_inv _ _ _ _ _ (eq_sym eu)) as (p1 & c1 & brs1 & e1 & -> & -> & ->).
+ intros Γ' ci p p' c c' brs brs' rmd rid facts _ Γ t u -> et eu plT plU A B left right.
+ destruct (trans_case_inv _ _ _ _ _ plT (eq_sym et)) as (p0 & c0 & brs0 & e0 & -> & -> & ->).
+ destruct (trans_case_inv _ _ _ _ _ plU (eq_sym eu)) as (p1 & c1 & brs1 & e1 & -> & -> & ->).
  rewrite e0 in left |- *. rewrite e1 in right |- *. clear e0 e1 et eu.
  destruct facts as [found instance params indices scrutinee relevances [predctx [predicate returns]] branches].
  cbn [Ast.pparams Ast.pinvert Ast.puinst Ast.pcontext Ast.preturn template_erased_predicate] in *.

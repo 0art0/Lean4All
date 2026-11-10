@@ -4276,7 +4276,9 @@ certifier for the ordinary search, with an agreement lemma against the
 guarded certifier at empty guards: the agreement is false on a singleton
 case with non-proof fields.
 
-## 97. The Template model contract gains an induction principle on calls (decided, to review, 2026-11-10)
+## 97. The Template model contract gains an induction principle on calls (RULED 2026-11-10)
+
+Ruling (user, 2026-11-10): "go with 97, 98 and 99".
 
 **Question.** `trans` erases an arity lift, so the source spine
 `mkApps (tUpA T s' f) args` is the Template spine `mkApps (trans f) args'`.
@@ -4328,7 +4330,9 @@ lifted function can itself be an application, which needs the same spine
 lemma. (B) A source side lemma flattening lifts in spines before the
 simulation: it changes the ranked tasks, hence the order.
 
-## 98. The positivity twin of the lazy push (decided, to review, 2026-11-10)
+## 98. The positivity twin of the lazy push (RULED 2026-11-10)
+
+Ruling (user, 2026-11-10): "go with 97, 98 and 99".
 
 **Question.** Note 93 (ruled) says that once the elaborator produces arity
 lifts, positivity reduction gets one step, "the positivity twin of the
@@ -4409,7 +4413,9 @@ pipeline 11) do not build until it is.
 common reduct" would lose the termination bridge as it is used
 (`positivity_type_reduct_smaller` relies on step uniqueness).
 
-## 99. The untyped checker's neutral soundness reads plain spines (decided, to review, 2026-11-10)
+## 99. The untyped checker's neutral soundness reads plain spines (RULED 2026-11-10)
+
+Ruling (user, 2026-11-10): "go with 97, 98 and 99".
 
 **Question.** The untyped checker's neutral soundness
 (`neutral_sound`, `untyped/UntypedConversionSoundness.v`) is stated for

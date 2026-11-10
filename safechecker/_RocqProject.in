@@ -251,6 +251,7 @@ theories/almost-untyped-template-checker/UntypedRecordCompleteness.v
 theories/almost-untyped-template-checker/UntypedRecordSoundness.v
 theories/almost-untyped-template-checker/UntypedRelevance.v
 theories/almost-untyped-template-checker/UntypedSource.v
+theories/almost-untyped-template-checker/UntypedSpineNormal.v
 
 # Structural lazy-delta comparison and its refinement proofs.
 theories/template-cumulativity-checker/TemplateConversionDeltaHeights.v
