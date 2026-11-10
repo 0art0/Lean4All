@@ -19,6 +19,8 @@ theories/Syntax/PCUICCases.v
 theories/Syntax/PCUICInduction.v
 theories/Syntax/PCUICPosition.v
 theories/Syntax/PCUICReflect.v
+theories/PCUICNatRegistration.v
+theories/PCUICNatRegistrationTests.v
 theories/Syntax/PCUICNamelessDef.v
 theories/Syntax/PCUICOnFreeVars.v
 theories/Syntax/PCUICRenameDef.v

@@ -1,3 +1,53 @@
+# Staged registration on nat-literal
+
+The registration foundation is in `common/theories/NatRegistration.v`,
+instantiated for PCUIC by `PCUICNatRegistration.v`. A `literal_requests`
+value is input configuration, not evidence that the requested declarations
+are available. `resolve` consults the actual prefix and checks a completed
+Nat/Bool shape. `active_completed` proves that every name it exposes has an
+actual declaration lookup and the checked shape. Well-typedness of the
+prefix remains a separate obligation of the environment checker.
+
+The validator requires a relevant, finite/bifinite, universe-free single
+family with no parameters or indices and completed elimination metadata.
+Nat has a nullary constructor and a successor with one assumption of itself;
+Bool has two nullary constructors. Reflection lemmas relate the executable
+tests to these structural properties. The two shapes are disjoint.
+
+`completed_arities_env` replaces unconditional preservation with an explicit
+name-separation condition. `completed_arities_env_fresh` derives that
+condition from availability and a fresh lookup. `active_arities_fresh` shows
+that staging a fresh block's arities preserves previously usable names,
+while `resolve_arities_self` shows that a block's own temporary arity copy
+cannot activate it. `resolve_install` establishes activation after a
+shape-complete declaration is installed. Completed registries are precisely
+the fixed points of `active`.
+
+The PCUIC tests cover pending, arity-only and completed Nat/Bool prefixes,
+preservation during later constructor checking, rejection of malformed
+shapes, and the counterexample to unconditional preservation under an
+arity copy that shadows registered Nat.
+
+This change does not yet add registration fields to `Retroknowledge`, alter
+checker acceptance, introduce literal syntax, or provide a literal typing
+rule.
+
+Focused Common/PCUIC builds and 17 regression controls pass. All 47 new
+lemma/example assumption audits add nothing to the existing term-equality
+and constraint-set baselines. Independent `rocq check` passed for the Common
+module and `rocq check -norec` passed for the new PCUIC modules using their
+compiled dependencies.
+
+The remaining integration order is:
+
+1. Wire requested names and Template-side validation to the staged API,
+   proving the Template/PCUIC shape correspondence.
+2. Add the literal syntax, constructor interpretation, and PCUIC typing and
+   conversion rules; then prove checker correctness.
+3. Complete literal readback/canonicalization while retaining compact
+   literals during ordinary checking and reporting.
+4. Add accelerated operations with verified bodies or registration proofs.
+
 # Carrier integration on fully-annotated-syntax
 
 This integration selects Yannick Forster's standalone WP1 commit
