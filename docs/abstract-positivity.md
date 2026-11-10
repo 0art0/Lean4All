@@ -59,7 +59,7 @@ dependency cone of the nested kernel binds `{pc : PositivityCriterion}
 Completeness-side files of the direct kernel are generic too
 (`TemplateDeclarationUniformityKernel.v`, `TemplateDirectKernelCompleteness.v`
 sections `CheckedComplete`/`Complete`, the nested-positivity normalization and
-termination files), and so is all of `safechecker/theories/untyped-checker/`. The files that
+termination files), and so is all of `safechecker/theories/almost-untyped-template-checker/`. The files that
 still import the default are those whose proofs use production positivity of
 the checker's output: `TemplateDirectInductive.v` (block positivity,
 assembly, typing) and its users (`TemplateDirectInductiveCorrectness.v`,

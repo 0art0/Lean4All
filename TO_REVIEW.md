@@ -2332,7 +2332,7 @@ development. None of these names remains in the tree. The inventory is at
 
 ---
 
-## 5. Plan: a one-context, almost untyped checker (`safechecker/theories/untyped-checker/`)
+## 5. Plan: a one-context, almost untyped checker (`safechecker/theories/almost-untyped-template-checker/`)
 
 The split checker (`TemplateConversionTwoContexts.v`) carries two contexts and
 two types, and weak-head normalises a type at every node. Both sides are

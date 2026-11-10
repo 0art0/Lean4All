@@ -11,4 +11,4 @@ together here. The logical namespace remains `MetaRocq.UntypedSafeChecker`.
 This checker reuses two-context Template comparison and shared typing/positivity
 results. See the [checker layout](../README.md#checker-directories) for the
 dependency structure. Build it and its module dependencies with
-`make -C safechecker untyped-checker` after building the common dependencies.
+`make -C safechecker almost-untyped-template-checker` after building the common dependencies.

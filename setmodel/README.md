@@ -975,7 +975,7 @@ does not assert that every compressed assignment can be extended to the source
 context, nor replace the missing syntactic strengthening theorem.
 
 A prerequisite for the general bridge is now exposed by
-[`TemplateNestedNonuniformCounterexample.v`](../safechecker/theories/kernel-typechecker/TemplateNestedNonuniformCounterexample.v).
+[`TemplateNestedNonuniformCounterexample.v`](../safechecker/theories/environment-checker/TemplateNestedNonuniformCounterexample.v).
 The current raw positivity search accepts nesting a quoted, kernel-checked
 container `shifting A F` at `F := fun X => X`, although its recursive calls change
 `F` to `fun X => X -> bool`. Checking constructors only at the initial `F` misses
@@ -1175,7 +1175,7 @@ Inductive shifting (A : Set) (F : Set -> Set) : Set :=
 Inductive bad : Set := wrap : shifting bad (fun X => X) -> bad.
 ```
 
-[`TemplateNestedKernelNonuniformTests.v`](../safechecker/theories/kernel-typechecker/TemplateNestedKernelNonuniformTests.v)
+[`TemplateNestedKernelNonuniformTests.v`](../safechecker/theories/environment-checker/TemplateNestedKernelNonuniformTests.v)
 checks valid prefix acceptance, unsafe extension rejection, and acceptance of
 safe changing data parameters. The axiom-free
 `NonuniformContainer.no_constructor_case_roundtrip` theorem explains the unsafe

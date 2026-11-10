@@ -34,12 +34,12 @@ class CheckerLayoutTests(unittest.TestCase):
         self.write("safechecker/_RocqProject.in",
                    "# -R bogus Ignored\n-R theories/term-typechecker MetaRocq.SafeChecker\n"
                    "-R ../utils/theories MetaRocq.Utils\n"
-                   "-R theories/typed-checker MetaRocq.SafeChecker\n"
-                   "-R theories/untyped-checker MetaRocq.UntypedSafeChecker\n")
+                   "-R theories/pcuic-typechecker MetaRocq.SafeChecker\n"
+                   "-R theories/almost-untyped-template-checker MetaRocq.UntypedSafeChecker\n")
         self.assertEqual(LAYOUT.checker_flags(self.root, "../safechecker/theories"), [
             "-R", "../safechecker/theories/term-typechecker", "MetaRocq.SafeChecker",
-            "-R", "../safechecker/theories/typed-checker", "MetaRocq.SafeChecker",
-            "-R", "../safechecker/theories/untyped-checker", "MetaRocq.UntypedSafeChecker"])
+            "-R", "../safechecker/theories/pcuic-typechecker", "MetaRocq.SafeChecker",
+            "-R", "../safechecker/theories/almost-untyped-template-checker", "MetaRocq.UntypedSafeChecker"])
 
     def test_source_lookup_requires_unique_module(self):
         expected = self.write("safechecker/theories/term-typechecker/GuardChecker/Guard.v", "")
@@ -67,24 +67,24 @@ class CheckerLayoutTests(unittest.TestCase):
     def test_split_roots_preserve_qualified_imports(self):
         self.write("safechecker/_RocqProject.in",
                    "-R theories/term-typechecker MetaRocq.SafeChecker\n"
-                   "-R theories/typed-checker MetaRocq.SafeChecker\n"
-                   "-R theories/untyped-checker MetaRocq.UntypedSafeChecker\n")
+                   "-R theories/pcuic-typechecker MetaRocq.SafeChecker\n"
+                   "-R theories/almost-untyped-template-checker MetaRocq.UntypedSafeChecker\n")
         # The GuardChecker namespace occurs under more than one physical root.
         sources = [
             ("term-typechecker/Value.v", "Definition value : nat := 1.\n"),
             ("term-typechecker/GuardChecker/One.v", "Definition first : nat := 1.\n"),
-            ("typed-checker/GuardChecker/Two.v",
+            ("pcuic-typechecker/GuardChecker/Two.v",
              "From MetaRocq.SafeChecker.GuardChecker Require Import One.\n"
              "Definition second := first.\n"),
-            ("typed-checker/Use.v",
+            ("pcuic-typechecker/Use.v",
              "From MetaRocq.SafeChecker Require Import Value.\n"
              "From MetaRocq.SafeChecker.GuardChecker Require Import One Two.\n"
              "Example same : MetaRocq.SafeChecker.Value.value = second.\n"
              "Proof. reflexivity. Qed.\n"),
-            ("untyped-checker/Neutral.v",
+            ("almost-untyped-template-checker/Neutral.v",
              "From MetaRocq.SafeChecker Require Import Value.\n"
              "Definition neutral := value.\n"),
-            ("untyped-checker/Check.v",
+            ("almost-untyped-template-checker/Check.v",
              "From MetaRocq.UntypedSafeChecker Require Import Neutral.\n"
              "Example retained : MetaRocq.UntypedSafeChecker.Neutral.neutral = 1.\n"
              "Proof. reflexivity. Qed.\n"),

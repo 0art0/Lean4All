@@ -20,7 +20,7 @@ The guard checker and positivity criterion are class parameters, not assumptions
   completeness under the four assumptions
   ([PCUICNormalComparisonInduction](pcuic/theories/Conversion/PCUICNormalComparisonInduction.v)),
   via a fresh neutral observer `A -> Type₀` and application congruence.
-- **Untyped one-context conversion** (`safechecker/theories/untyped-checker/`): soundness
+- **Untyped one-context conversion** (`safechecker/theories/almost-untyped-template-checker/`): soundness
   (`untyped_checker_sound`) and termination/completeness (`untyped_complete`)
   with no remaining obligations. Not yet used by the kernel.
 - **Executable kernel = nested kernel.** `run_template_nested_kernel_environment`

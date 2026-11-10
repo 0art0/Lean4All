@@ -98,7 +98,7 @@ template/utils.mli
 
 /pcuic/Makefile.conf
 /template/theories/*.vio
-/template/theories/kernel-typechecker/*.vio
+/template/theories/environment-checker/*.vio
 /template/theories/TemplateMonad/*.vio
 /template/metarocq-config
 /common/metarocq-config

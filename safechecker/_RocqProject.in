@@ -1,10 +1,10 @@
--R theories/untyped-checker MetaRocq.UntypedSafeChecker
+-R theories/almost-untyped-template-checker MetaRocq.UntypedSafeChecker
 -R theories/support MetaRocq.SafeChecker
--R theories/typed-checker MetaRocq.SafeChecker
+-R theories/pcuic-typechecker MetaRocq.SafeChecker
 -R theories/template-checker MetaRocq.SafeChecker
 -R theories/term-typechecker MetaRocq.SafeChecker
 -R theories/nested-checker MetaRocq.SafeChecker
--R theories/kernel-typechecker MetaRocq.SafeChecker
+-R theories/environment-checker MetaRocq.SafeChecker
 -R theories/pipeline MetaRocq.SafeChecker
 -R ../utils/theories MetaRocq.Utils
 -R ../common/theories MetaRocq.Common
@@ -24,26 +24,26 @@ theories/support/TemplateEnvUniverses.v
 theories/support/TemplateEnvWalk.v
 theories/support/TemplateSyntaxEquality.v
 
-# typed-checker
-theories/typed-checker/PCUICCaseParameters.v
-theories/typed-checker/PCUICCertifiedComparisonOrder.v
-theories/typed-checker/PCUICCertifiedHeadExposure.v
-theories/typed-checker/PCUICComponentRefutationTests.v
-theories/typed-checker/PCUICConstructorComparison.v
-theories/typed-checker/PCUICConversionCongruence.v
-theories/typed-checker/PCUICRaiseInterpolation.v
-theories/typed-checker/PCUICRecursiveEtaOrder.v
-theories/typed-checker/PCUICSafeConversionAttemptProperties.v
-theories/typed-checker/PCUICSafeConversionAttemptTests.v
-theories/typed-checker/PCUICSafeConversionAttemptTotal.v
-theories/typed-checker/PCUICSafeConversionCaseProgress.v
-theories/typed-checker/PCUICSafeConversionComplete.v
-theories/typed-checker/PCUICSafeConversionElChains.v
-theories/typed-checker/PCUICSafeConversionHeadComparison.v
-theories/typed-checker/PCUICSafeConversionHeadProgress.v
-theories/typed-checker/PCUICSafeConversionView.v
-theories/typed-checker/PCUICSafeConversionViewTests.v
-theories/typed-checker/PCUICSyntacticRaise.v
+# pcuic-typechecker
+theories/pcuic-typechecker/PCUICCaseParameters.v
+theories/pcuic-typechecker/PCUICCertifiedComparisonOrder.v
+theories/pcuic-typechecker/PCUICCertifiedHeadExposure.v
+theories/pcuic-typechecker/PCUICComponentRefutationTests.v
+theories/pcuic-typechecker/PCUICConstructorComparison.v
+theories/pcuic-typechecker/PCUICConversionCongruence.v
+theories/pcuic-typechecker/PCUICRaiseInterpolation.v
+theories/pcuic-typechecker/PCUICRecursiveEtaOrder.v
+theories/pcuic-typechecker/PCUICSafeConversionAttemptProperties.v
+theories/pcuic-typechecker/PCUICSafeConversionAttemptTests.v
+theories/pcuic-typechecker/PCUICSafeConversionAttemptTotal.v
+theories/pcuic-typechecker/PCUICSafeConversionCaseProgress.v
+theories/pcuic-typechecker/PCUICSafeConversionComplete.v
+theories/pcuic-typechecker/PCUICSafeConversionElChains.v
+theories/pcuic-typechecker/PCUICSafeConversionHeadComparison.v
+theories/pcuic-typechecker/PCUICSafeConversionHeadProgress.v
+theories/pcuic-typechecker/PCUICSafeConversionView.v
+theories/pcuic-typechecker/PCUICSafeConversionViewTests.v
+theories/pcuic-typechecker/PCUICSyntacticRaise.v
 
 # template-checker
 theories/template-checker/PCUICCertifiedHeadComputation.v
@@ -170,26 +170,26 @@ theories/nested-checker/TemplateNestedPositivityTypedGeneric.v
 theories/nested-checker/TemplateNestedPositivityTypedGenericSoundness.v
 theories/nested-checker/TemplateUniformityPrimitives.v
 
-# kernel-typechecker
-theories/kernel-typechecker/GuardChecker/TemplateDirectUnguardedGuard.v
-theories/kernel-typechecker/PCUICConstantTrueGuardRefutationTests.v
-theories/kernel-typechecker/PCUICIrrelevantGuardBoundaryTests.v
-theories/kernel-typechecker/TemplateDeclarationUniformity.v
-theories/kernel-typechecker/TemplateDeclarationUniformityKernel.v
-theories/kernel-typechecker/TemplateDirectInductiveTests.v
-theories/kernel-typechecker/TemplateDirectKernelCompleteness.v
-theories/kernel-typechecker/TemplateDirectKernelEnvironment.v
-theories/kernel-typechecker/TemplateDirectProjectionFieldTests.v
-theories/kernel-typechecker/TemplateDirectQuotTests.v
-theories/kernel-typechecker/TemplateKernelView.v
-theories/kernel-typechecker/TemplateNestedInductive.v
-theories/kernel-typechecker/TemplateNestedKernel.v
-theories/kernel-typechecker/TemplateNestedKernelNonuniformTests.v
-theories/kernel-typechecker/TemplateNestedKernelTests.v
-theories/kernel-typechecker/TemplateNestedNonuniformCounterexample.v
-theories/kernel-typechecker/TemplateNestedPositivityTests.v
-theories/kernel-typechecker/TemplateNestedUniformPositivity.v
-theories/kernel-typechecker/TemplateUniformityPublicTests.v
+# environment-checker
+theories/environment-checker/GuardChecker/TemplateDirectUnguardedGuard.v
+theories/environment-checker/PCUICConstantTrueGuardRefutationTests.v
+theories/environment-checker/PCUICIrrelevantGuardBoundaryTests.v
+theories/environment-checker/TemplateDeclarationUniformity.v
+theories/environment-checker/TemplateDeclarationUniformityKernel.v
+theories/environment-checker/TemplateDirectInductiveTests.v
+theories/environment-checker/TemplateDirectKernelCompleteness.v
+theories/environment-checker/TemplateDirectKernelEnvironment.v
+theories/environment-checker/TemplateDirectProjectionFieldTests.v
+theories/environment-checker/TemplateDirectQuotTests.v
+theories/environment-checker/TemplateKernelView.v
+theories/environment-checker/TemplateNestedInductive.v
+theories/environment-checker/TemplateNestedKernel.v
+theories/environment-checker/TemplateNestedKernelNonuniformTests.v
+theories/environment-checker/TemplateNestedKernelTests.v
+theories/environment-checker/TemplateNestedNonuniformCounterexample.v
+theories/environment-checker/TemplateNestedPositivityTests.v
+theories/environment-checker/TemplateNestedUniformPositivity.v
+theories/environment-checker/TemplateUniformityPublicTests.v
 
 # pipeline
 theories/pipeline/TemplateExportPipeline.v
@@ -206,25 +206,25 @@ theories/pipeline/TemplateQuoteTemplatePropTests.v
 theories/pipeline/TemplateQuoteTemplateTests.v
 theories/pipeline/TemplateRocqRoundtrip.v
 
-# untyped-checker
-theories/untyped-checker/UntypedCaseAssembly.v
-theories/untyped-checker/UntypedCaseBranchChain.v
-theories/untyped-checker/UntypedCaseCompleteness.v
-theories/untyped-checker/UntypedCaseSoundness.v
-theories/untyped-checker/UntypedCompleteness.v
-theories/untyped-checker/UntypedCompletenessSteps.v
-theories/untyped-checker/UntypedConversion.v
-theories/untyped-checker/UntypedConversionGraph.v
-theories/untyped-checker/UntypedConversionSoundness.v
-theories/untyped-checker/UntypedConversionStepSoundness.v
-theories/untyped-checker/UntypedConversionTests.v
-theories/untyped-checker/UntypedFixCompleteness.v
-theories/untyped-checker/UntypedFixSoundness.v
-theories/untyped-checker/UntypedGlobalCompleteness.v
-theories/untyped-checker/UntypedHeadCompleteness.v
-theories/untyped-checker/UntypedLocalSoundness.v
-theories/untyped-checker/UntypedNeutralCompleteness.v
-theories/untyped-checker/UntypedNeutralSoundness.v
-theories/untyped-checker/UntypedRecordCompleteness.v
-theories/untyped-checker/UntypedRecordSoundness.v
-theories/untyped-checker/UntypedRelevance.v
+# almost-untyped-template-checker
+theories/almost-untyped-template-checker/UntypedCaseAssembly.v
+theories/almost-untyped-template-checker/UntypedCaseBranchChain.v
+theories/almost-untyped-template-checker/UntypedCaseCompleteness.v
+theories/almost-untyped-template-checker/UntypedCaseSoundness.v
+theories/almost-untyped-template-checker/UntypedCompleteness.v
+theories/almost-untyped-template-checker/UntypedCompletenessSteps.v
+theories/almost-untyped-template-checker/UntypedConversion.v
+theories/almost-untyped-template-checker/UntypedConversionGraph.v
+theories/almost-untyped-template-checker/UntypedConversionSoundness.v
+theories/almost-untyped-template-checker/UntypedConversionStepSoundness.v
+theories/almost-untyped-template-checker/UntypedConversionTests.v
+theories/almost-untyped-template-checker/UntypedFixCompleteness.v
+theories/almost-untyped-template-checker/UntypedFixSoundness.v
+theories/almost-untyped-template-checker/UntypedGlobalCompleteness.v
+theories/almost-untyped-template-checker/UntypedHeadCompleteness.v
+theories/almost-untyped-template-checker/UntypedLocalSoundness.v
+theories/almost-untyped-template-checker/UntypedNeutralCompleteness.v
+theories/almost-untyped-template-checker/UntypedNeutralSoundness.v
+theories/almost-untyped-template-checker/UntypedRecordCompleteness.v
+theories/almost-untyped-template-checker/UntypedRecordSoundness.v
+theories/almost-untyped-template-checker/UntypedRelevance.v

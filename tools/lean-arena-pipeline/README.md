@@ -31,7 +31,7 @@ current library declared, quotes them and everything they depend on with
 MetaRocq's recursive quoter instantiated at the extracted syntax
 (`plugin/src/ast_quoter.ml`), and forces the partial `run_template_nested_kernel_environment`
 with the Template guard `direct_unguarded_template_guard`
-(`safechecker/theories/kernel-typechecker/GuardChecker/TemplateDirectUnguardedGuard.v`), which checks only the
+(`safechecker/theories/environment-checker/GuardChecker/TemplateDirectUnguardedGuard.v`), which checks only the
 syntactic restrictions `wf_fixpoint`/`wf_cofixpoint`; providing a verified
 structural Template guard remains a separate obligation. The bounded
 annotated checker and `METALEAN_CHECKER=bounded` have been retired. The current
