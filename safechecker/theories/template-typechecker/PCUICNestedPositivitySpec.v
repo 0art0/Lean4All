@@ -255,7 +255,7 @@ Proof.
   destruct (positivity_step_typing wfΣ hInj hHeads hNorm _ _ _ step _ t0) as [typed converted].
   unfold C.whred in reducing1. depelim reducing1.
   - exfalso. exact (PCUICNormalComplete.deep_whnf_nostep wfΣ hNorm hInj reducing2 checked).
-  - pose proof (PCUICNormalComplete.weak_head_step_unique wfΣ _ _ _ _ reducing1_1 checked) as same.
+  - pose proof (PCUICNormalComplete.weak_head_step_unique wfΣ hNorm hInj _ _ _ _ reducing1_1 checked) as same.
     subst u0.
     assert (conversion : convSpec0 typing Σ Γ  u A' (tSort s)).
     { eapply conv_Trans; [exact (wf_local_closed_context (typing_wf_local t0))| |exact c].

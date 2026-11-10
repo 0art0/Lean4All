@@ -294,7 +294,7 @@ Proof.
    + exfalso. exact (PCUICNormalComplete.deep_whnf_nostep wfΣ hNorm hInj stopped red1).
  - intros stopped w red. depelim red.
    + change (0 <= S (template_red_length cert2)). lia.
-   + pose proof (PCUICNormalComplete.weak_head_step_unique wfΣ _ _ _ _ cert1 red1) as same.
+   + pose proof (PCUICNormalComplete.weak_head_step_unique wfΣ hNorm hInj _ _ _ _ cert1 red1) as same.
      subst u0.
      pose proof (IHcert2 stopped _ red2) as smaller.
      change (S (template_red_length red2) <= S (template_red_length cert2)). lia.
@@ -796,6 +796,10 @@ Proof.
       ltac:(eassumption) ltac:(eassumption) (le_n 4)) as [stop small].
     exists stop. change (csize stop <= S (S (6 + csize cert)))%nat. cbn in small. refine (Nat.le_trans _ _ _ small _). lia.
   - noconf same. left. exists f', cert. split; [reflexivity|]. change (csize cert <= S (csize cert))%nat. lia.
+  - (* The lazy push of an applied arity lift (TO_REVIEW note 94): its
+       premise certifies the lifted function, hence the lift. *)
+    noconf same. right. exists (C.dn_whnf_upA Σ Γ _ s' f cert).
+    change (S (csize cert) <= S (S (csize cert)))%nat. lia.
 Qed.
 
 Lemma template_application_frame_steps (wfΣ : wf Σ) Γ na sA sB A B a :
@@ -999,6 +1003,7 @@ Proof.
     apply app_inj_tail in shape as [-> ->].
     left. exists a', cert. split; [now rw mkApps_app|]. change (csize cert <= S (csize cert))%nat. lia.
   - noconf same. exfalso. exact (PCUICNormalComplete.deep_whnf_nostep wfΣ hNorm hInj template_short_spine_whnf cert).
+  - noconf same. exfalso. symmetry in H. spine_absurd.
 Qed.
 Definition template_fix_argument_stuck_statement j (cert : C.certified_derivation Σ j) : Type :=
   match j as j0 return C.certified_derivation Σ j0 -> Type with
@@ -1170,6 +1175,7 @@ Proof.
     left. exists q', cert. split; [rw -prefix; reflexivity|].
     first [change (csize cert <= S (7 + csize cert))%nat | change (csize cert <= S (6 + csize cert))%nat]. lia.
   - noconf same. exfalso. exact (PCUICNormalComplete.deep_whnf_nostep wfΣ hNorm hInj template_quot_short_spine_whnf cert).
+  - noconf same. exfalso. symmetry in H. spine_absurd.
 Qed.
 
 Definition template_quot_argument_stuck_statement j (cert : C.certified_derivation Σ j) : Type :=
@@ -1642,7 +1648,7 @@ Proof.
     intro positive. change (0 < 0) in positive. lia.
   - intros [w red stopped]. unfold C.whred in red. depelim red.
     + exfalso. exact (PCUICNormalComplete.deep_whnf_nostep wfΣ hNorm hInj stopped prefix1).
-    + pose proof (same := PCUICNormalComplete.weak_head_step_unique wfΣ _ _ _ _ prefix1 red1).
+    + pose proof (same := PCUICNormalComplete.weak_head_step_unique wfΣ hNorm hInj _ _ _ _ prefix1 red1).
       subst u0.
       destruct (IHprefix2 {| head_task_end := w; head_task_red := red2;
         head_task_stop := stopped |}) as [residual [[endpoint bounded] strict]].

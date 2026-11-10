@@ -81,6 +81,7 @@ Proof.
     eapply type_Up; eassumption.
   - intros. eapply IHtyped1; eauto.
   - intros. eapply IHtyped1; eauto.
+  - intros. eapply IHtyped1; eauto.
 Qed.
 
 Section Subjects.
