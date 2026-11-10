@@ -28,20 +28,40 @@ preservation during later constructor checking, rejection of malformed
 shapes, and the counterexample to unconditional preservation under an
 arity copy that shadows registered Nat.
 
-This change does not yet add registration fields to `Retroknowledge`, alter
-checker acceptance, introduce literal syntax, or provide a literal typing
-rule.
+The Template layer is in `TemplateNatRegistration.v`. Its successor check
+recognizes the open block variable `tRel 0`, rather than a named global
+reference. `PCUICNatRegistrationBridge.v` proves forward preservation of
+completed shapes and registries under actual PCUIC-to-Template erasure,
+including abstraction of Nat's recursive field. This is deliberately not an
+arbitrary inverse of erasure, which can remove explicit typing lifts.
 
-Focused Common/PCUIC builds and 17 regression controls pass. All 47 new
+`TemplateLiteralValidation.v` validates completed inductive-worker results
+for matching requests and checks that every requested name is available at
+the end of an environment walk. Forward requests remain pending during the
+walk. Its acceptance/refinement and no-request equivalence theorems do not
+assume output certificates. The concrete direct-checker adapter is not yet
+integrated: its proof build encountered excessive reduction in the existing
+`PCUICSafeConversionCaseProgress` dependency. No modifications to that
+existing conversion proof are included here.
+
+Requests are an explicit API parameter; they are not new fields of the
+existing `Retroknowledge` record. The existing default entry points remain
+unchanged. Literal syntax, literal typing/conversion rules, JSON transport of
+requests, and literal inference are not yet implemented.
+
+Focused Common, PCUIC and Template builds pass, including 17 PCUIC and
+23 Template regression controls. All 99 registration/bridge/adapter
 lemma/example assumption audits add nothing to the existing term-equality
-and constraint-set baselines. Independent `rocq check` passed for the Common
-module and `rocq check -norec` passed for the new PCUIC modules using their
-compiled dependencies.
+and constraint-set baselines. Independent kernel checking passed for all
+seven registration/test modules with their compiled dependencies (separate
+`-norec` arguments for each module). The earlier recursive Common check also
+passed. Source build coverage accounts for all 820 current Rocq sources.
 
 The remaining integration order is:
 
-1. Wire requested names and Template-side validation to the staged API,
-   proving the Template/PCUIC shape correspondence.
+1. Carry explicit requested names through the importer/CLI and connect runtime
+   literal lookup to completed prefixes. The forward Template erasure bridge
+   and generic completed-worker/walk validation APIs are implemented.
 2. Add the literal syntax, constructor interpretation, and PCUIC typing and
    conversion rules; then prove checker correctness.
 3. Complete literal readback/canonicalization while retaining compact

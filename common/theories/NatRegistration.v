@@ -15,12 +15,8 @@ Definition no_literal_requests := {| requested_nat := None; requested_bool := No
 Definition requested (r : literal_requests) (k : literal_kind) :=
   match k with LiteralNat => requested_nat r | LiteralBool => requested_bool r end.
 
-Module LiteralRegistration (T : Term) (TD : TermDecide T) (E : EnvironmentSig T).
-Import T E.
-Module TermReflection := TermDecideReflectInstances T TD.
-Import TermReflection.
-
-Local Lemma equality_test_spec {A} `{ReflectEq A} (x y : A) :
+Module LiteralMetadata.
+Lemma equality_test_spec {A} `{ReflectEq A} (x y : A) :
  eqb x y = true <-> x = y.
 Proof. destruct (eqb_spec x y);cbn;intuition congruence. Qed.
 
@@ -39,6 +35,15 @@ Proof.
  destruct u as [|[ns cs]];cbn;[tauto|].
  rw Bool.andb_true_iff nilb_spec UnivConstraintSet.is_empty_spec. reflexivity.
 Qed.
+
+End LiteralMetadata.
+
+Module LiteralRegistration (T : Term) (TD : TermDecide T) (E : EnvironmentSig T).
+Import T E.
+Module TermReflection := TermDecideReflectInstances T TD.
+Import TermReflection.
+
+Include LiteralMetadata.
 
 Definition completedb (b : one_inductive_body) :=
  match b.(ind_kelim) with Some _ => true | None => false end.
