@@ -26,6 +26,9 @@ From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst PCUICTyping PCUICWfUniverses.
 From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMvpCompile NestedMvpInfer.
 Set Default Goal Selector "!".
+Section WithOrc1.
+Context {orc : mvp_orc}.
+
 
 (** ** Checking an instance of a telescope *)
 
@@ -169,7 +172,8 @@ Qed.
 
 Context {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext)
   (hlk : forall k, lk k = lookup_env Σ.1 k)
-  (hoki : forall ud u, oki ud u -> forallb (wf_universeb Σ) u -> consistent_instance_ext Σ ud u).
+  (hoki : forall ud u, oki ud u -> forallb (wf_universeb Σ) u -> consistent_instance_ext Σ ud u)
+  {hup : mvp_up_sound (global_constraints Σ.1)}.
 
 Theorem mvp_inst_check_app_sound Γ ts Δ : mvp_inst_check_app Γ ts Δ -> wf_local Σ Γ ->
   forallb (wf_universes Σ) ts -> forallb (fun d => wf_universes Σ d.(decl_type)) Δ ->
@@ -525,3 +529,5 @@ Proof. rewrite /mvp_copy_indices_capb /mvp_copy_indices_keyb. apply forallb_impl
 Definition mvp_occ_index_tele (Σ : global_declarations) (k : mvp_key) (u : Instance.t) (bc : one_inductive_body) : context :=
   List.rev (if mvp_ctx_check_app (lookup_global Σ) mvp_poly_inst [] bc.(ind_indices)
             then subst_instance u bc.(ind_indices) else mvp_key_indices k bc).
+
+End WithOrc1.

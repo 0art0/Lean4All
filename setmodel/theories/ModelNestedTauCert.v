@@ -86,6 +86,7 @@ Proof.
 Qed.
 
 Section Cert.
+Context {orc : NestedMvpInfer.mvp_orc}.
 Context (Σ : global_declarations) (kn target : kername) (md : mutual_inductive_body)
   (k : mvp_key) (cmd : mutual_inductive_body).
 Let o := #|md.(ind_bodies)|.
@@ -112,7 +113,7 @@ Qed.
 
 Lemma tau_copy_ifield_certb fd q tc :
   (forall t', mvp_beta target (subst (List.rev k.2) q tc@[k.1.2]) = Some t' ->
-     mvp_beta_okb (mvp_wf 0) (fun _ _ => false) (fd ++ List.rev capTs)
+     mvp_beta_okb (mvp_wfc 0) (fun _ _ => false) (fd ++ List.rev capTs)
        (subst (List.rev k.2) q tc@[k.1.2]) = true) ->
   tau_free target (q + cmd.(ind_npars)) tc ->
   mvp_spine_below Cn w tc -> mvp_countb Cn uv cmd.(ind_npars) ics q tc ->
@@ -163,7 +164,8 @@ Proof.
     change (map _ T) with (mvp_inst_sorts k.1.2 T).
     move=> /andP [hnp hnT] hidx.
     rw tau_copy_ifield_certb //.
-    { intros t' eb. exact (proj1 (mvp_beta_fieldb_some ue Σ target md alt (Some fd) m (mvp_cap_doms caps) k q d t' hbf eb)). }
+    { intros t' eb. exact (mvp_beta_okb_aok_mono _ _ _ _ (mvp_beta_aok_wfc (Some fd)) _
+        (proj1 (mvp_beta_fieldb_some ue Σ target md alt (Some fd) m (mvp_cap_doms caps) k q d t' hbf eb))). }
     apply (IH (mvp_beta_fdom target k q d :: fd) _ _ hbT); [exact hT|exact hfT|exact hnT|]. move: hidx. have -> : q + S #|T| = S q + #|T| by lia. exact.
 Qed.
 

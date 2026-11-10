@@ -524,6 +524,182 @@ type must be literally the comparison sort, no β/ι. The real typing block
 does not move (its result-index failures are inference failures of the
 index term, not abbreviation mismatches).
 
+E1 step 1: the conversion oracle is also consulted at the comparison sites
+inside the inference (`mvp_infer_cv`: argument and function type of an
+application, arguments of inductive and constructor nodes, each at the sort
+recorded in the syntax), so `T (S n)` with `n : natalias` is accepted. The
+old inference result is preserved (`mvp_infer_cv_of_app`), the previous gate
+is `mvp_nested_cap_e1a_okb` with a lemma into the present one, and the
+oracle of the gate is the single definition `mvp_gate_cv` (every check is
+stated over an arbitrary oracle and is monotone in it).
+
+E1 step 2: traces have congruence steps under inductive and application
+nodes (`cs_ind`, `cs_app`), checked by `mvp_conv_trb` and sound by
+`conv_Ind` / `conv_App`; the gate oracle is `mvp_cv_cong` (head unfolding or
+a generated congruence trace). `list natalias` is accepted where `list nat`
+is expected, and an abbreviation of `list nat` where `list natalias` is.
+The previous gate is `mvp_nested_cap_e1b_okb`.
+
+E1 step 3: the remaining telescope checks of capture mode are up to
+conversion as well (`NestedMvpCvLead.v`): the index arguments inside a
+container (`mvp_copy_lead_cvb`), the index context of a container
+(`mvp_copy_indices_cvb`, old check or the conversion-aware
+`mvp_ctx_check_cv`) and the index arguments of an occurrence of an indexed
+container in the block (`mvp_orig_inst_cvb` in `mvp_order_capb`). The copy
+side uses the oracle `mvp_copy_cv` (same trace checker over the earlier
+declarations). `node (n : natalias) (v : vec Tree n)` is accepted, as is a
+container whose own indices are stated with an abbreviation. The previous
+gate is `mvp_nested_cap_e1c_okb`; the closed gate is unchanged. On the real
+typing block these checks still fail first on a missing universe lift
+(`tUp`), which is E2.
+
+E2 stage 1 (design: `design/E2_TUP_DESIGN.md`): universe lifts are explicit
+terms `tUp s s' A`, and the capture gate now has a case for them. The gate
+takes two untrusted inputs, grouped in the class `mvp_orc`
+(`NestedMvpInfer.v`): a lift oracle `mvp_upb : sort -> sort -> bool` and an
+external table of conversion traces `mvp_tbl`. The inference
+(`mvp_infer_app`, `mvp_infer_cv`) types `tUp s s' A` at `tSort s'` when `A`
+is inferred at `tSort s` and the oracle accepts the pair; soundness asks
+only that the oracle implies `leq_sort` on the global constraints
+(`mvp_up_sound`). The existing gate `mvp_env_okb` and the existing final
+theorems are unchanged: they are the gate at the inputs that refuse every
+lift (`mvp_orc_none`). Beside them, `mvp_env_okb_x` (any inputs) and
+`mvp_env_okb_u Σ pairs tbl` (lifts decided by `leq0_universe_check` on the
+constraints of `Σ`, once per candidate pair) accept everything the old gate
+accepts, and `checked_*_x` / `checked_*_u` in `NestedEnvConsistency.v` are
+the corresponding final theorems. Accepted so far with a lift: a lifted
+type as index argument of a constructor result, and (stage 1b) a closed key
+argument containing lifts, as in `pair (tUp Set Type1 nat) Tree`, checked by
+the closed inference extended with the lift case (`mvp_check_up`); and
+(stage 2) an argument whose type equals the expected type once the outer
+lifts of both are stripped (`mvp_cv_lift`, by `type_Raise` / `type_Lower`),
+at the positions the gate compares up to conversion; and (stage 3) a lambda
+key whose body is the block under outer lifts, as in
+`box (fun n => tUp Set Type1 U)`: the copy of the container at that key is
+taken at the bare occurrence, the lifted field of the container becomes a
+field of the copy at the sort of the block member, and the oracle must
+accept each lift (`mvp_clamn_mb`, `mvp_beta_src`, `mvp_up_chain`). The
+previous recogniser and compiler are kept (`mvp_iocc_s2`,
+`mvp_compile_s2`) and `mvp_k1_invariance` proves that a block accepted
+before has the same keys and the same compiled target.
+
+E2 stage 4 is done (2026-11-10): `NestedMvpElab.v` is the untrusted
+elaborator that inserts these lifts in a block translated from Rocq
+(`mvp_elab_tm`, `mvp_elab_block`, `mvp_elab_env`). It is the re-annotation
+pass with a coercion step at the positions where an expected type is known
+(application arguments, arguments of `tInd`/`tConstruct` nodes, constructor
+result indices): `tUp b a t` when a `tSort b` is used at `tSort a`, never
+from a sort to itself. It is total, structural, outside the gate and outside
+every final statement. `mvp_pin_erase` forgets the annotation slots and the
+lifts, and `mvp_elab_block_pin`/`mvp_elab_env_pin` prove that the pass
+changes nothing else (`mvp_pin_blockb` is the boolean form used by the
+tests); `mvp_block_ups` collects the lifts of a block, the candidate pairs
+of `mvp_env_okb_u`. `NestedMvpElabTests.v`: the hand-built blocks of the
+previous stages written without their lifts are refused, and their
+elaborations are accepted; on the PCUIC typing block the pass inserts 517
+lifts (36 distinct pairs) and 2515 in its environment, is idempotent and
+pinned. The typing block itself is still rejected. The classified table of
+every false gate line on the elaborated block is in "E2 measurement on the
+real block elaborated by `NestedMvpElab.v`" of `NESTED_MODEL_HANDOFF.md`:
+of 28 false field-level lines, 20 are field shapes unsupported before E2
+(`All_local_env`/`All` with an applied key, beta-redex fields, the fields
+of `type_Case`, `convSpec0`), and the others need conversion steps the gate
+does not have (delta of a constant declared at another sort, lifts at the
+argument positions of an inductive), a lambda case in the conversion-aware
+inference, a head normalisation in the elaborator, or cumulativity for
+inductive types. Lifts under a binder (function-typed arguments) are not
+supported and turned out not to be needed by any of these lines. Container
+universe instances that differ (`list@{s} X` against `list@{u} (tUp ..)`)
+need cumulativity for inductive types, which is separate work and is not
+part of this development.
+
+Gate gaps after E2, step 1a (2026-11-10): the conversion-aware inference
+`mvp_infer_cv` has a lambda case (domain and codomain at their annotated
+sorts, body at the codomain, sound by `type_Lambda`), and the conversion
+oracle has a comparison insensitive to binder names (`mvp_alpha_eqb`,
+`mvp_cv_alpha`: products and lambdas with equal sorts and relevance, sound
+by `alpha_convSpec0_closed`). Both are guarded by a mode flag `mvp_extb` of
+the external inputs, off in `mvp_orc_none`, so `mvp_env_okb` is unchanged
+and only `mvp_env_okb_x` / `mvp_env_okb_u` accept more. On the PCUIC typing
+block the ten gate conjuncts are unchanged; the copy leads of
+`prim_int_hyps`, `prim_float_hyps`, `prim_string_hyps` now fail one step
+later, on a beta-redex in a telescope entry (see RESUME HERE in
+`NESTED_MODEL_HANDOFF.md`).
+
+Gate gaps after E2, step 1a2 (2026-11-10): the conversion oracle has one
+beta step (`mvp_cv_beta`: the expected type is a beta-redex whose reduct is
+the inferred type; sound by `conv_beta`), guarded by the same mode flag.
+On the PCUIC typing block the ten gate conjuncts are unchanged. The
+measurement found that the elaborator leaves the bodies of constants
+unelaborated, which is what now blocks the copy leads that need an
+unfolding (`context`, `prim_val`); see RESUME HERE in
+`NESTED_MODEL_HANDOFF.md`.
+
+Gate gaps after E2, step 1b (2026-11-10): a block parameter variable is
+accepted as key argument (`mvp_par_arg_okb`: the variable is a block
+parameter whose declared type is syntactically the closed type of the
+container parameter), guarded by the same mode flag. On the PCUIC typing
+block the key arguments of both keys now pass (`primitive_typing_hyps`
+passes the block parameter `H`); the ten gate conjuncts are unchanged. See
+RESUME HERE in `NESTED_MODEL_HANDOFF.md`.
+
+Gate gaps after E2, step 2a (2026-11-10): the untrusted elaborator has a
+variant `mvp_elab_env_b` that also elaborates the bodies of constants
+(`mvp_elab_env` is kept), with the same pin facts. Over that environment
+the copy leads of `ctx_inst_nil`, `ctx_inst_ass`, `ctx_inst_def` of the
+PCUIC typing block pass; the ten gate conjuncts are unchanged. The copy
+leads of `prim_*_hyps` need three more conversion steps (see RESUME HERE
+in `NESTED_MODEL_HANDOFF.md`).
+
+Gate gaps after E2, step 1c, index side (2026-11-10): the lead check of an
+indexed β key (`mvp_beta_idx_okb`) accepts, in capture mode and with the
+flag `mvp_extb` on, a lead that agrees only up to the trace-checked
+conversion (`mvp_blead_cvb`); the previous text is `mvp_beta_idx_okb_e2`.
+On the real block the index side of the key `ctx_inst` is now true; its β
+key still fails on a closed constant used as domain annotation (next
+step). Ten conjuncts unchanged.
+
+Gate gaps after E2, step 1c (c1) (2026-11-10): the domain annotation of a
+β-field redex may be a closed constant (`mvp_wfc`, capture mode, flag
+`mvp_extb` on; previous text `mvp_beta_fieldb_e2`). On the real block the
+key `ctx_inst` now passes its whole container check
+(`mvp_container_capb_at`); the key `primitive_typing_hyps` does not (copy
+leads of the scalar primitives, stacked lifts and open redex arguments of
+`prim_array_hyps`). Ten conjuncts unchanged.
+
+Gate gaps after E2, step 2b (2026-11-10): the conversion oracle has a sixth
+disjunct `mvp_cv_xcv`, read only with the flag `mvp_extb` on: a trace-free
+structural comparison `mvp_xcv` (one δβ step at the head of the expected
+type, congruence under an inductive at the same universe instance and under
+a lambda, the stacked lift `tUp s s'' A` against `tUp s' s'' (tUp s s' A)`),
+sound by `mvp_xcv_sound`; previous oracle `mvp_cv_ext_s4`. On the real block
+the copy leads of `prim_int/float/string/array_hyps` are now true, so all
+seven copy leads are; the key `primitive_typing_hyps` fails only at the β
+key of `prim_array_hyps` fields 2, 3 (open redex arguments, not started).
+Ten conjuncts unchanged.
+
+Gate gaps after E2, item 3 (2026-11-10): the first shape gap (the
+`lift_typing` premises: 8 `All_local_env` fields, 4 β-redex fields) is
+measured and designed in the handoff, NOT coded: the block is reached only
+through constants (`lift_typing0`, `lift_sorting`, `option_default`), so a
+δβι normalization of fields is needed, and where it lives is a decision
+(untrusted elaborator, the modelled block then has unfolded premises; or
+the gate, with membership of open block-free terms on the semantic side).
+
+Gate gaps after E2, item 3, decision and step 0 (2026-11-10): the decision
+is the gate (N-B): the untrusted elaborator only inserts lifts, any change
+of the declared block up to conversion is done in the gate and justified
+semantically. A scratch measurement shows that normalization alone accepts
+none of the 20 refused fields of the PCUIC typing block: behind it sit a
+lift around a container occurrence, key arguments and key lambda bodies
+that are container occurrences (copies of copies), and, for the 8
+`All_local_env` fields and 2 `type_Case` fields, an opaque key whose body
+is stuck on a bound variable. All 20 fields are positive for the upstream
+lazy closure up to let-ins. The design of the normalizing gate arm (typed
+conversion with boundary per certified step, a normalized block run through
+the existing capture step, transport of the model to the declared block) is
+in the handoff; no code yet. Ten conjuncts unchanged.
+
 `ModelRealizedEnvironment.v` proves typing/conversion soundness and conditional
 consistency for an explicit semantic environment satisfying the full model
 contract. Successful emission reading constructs that contract for the ordinary

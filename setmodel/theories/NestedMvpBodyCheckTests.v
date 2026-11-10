@@ -11,6 +11,10 @@ From MetaRocq.SetModel Require Import SupportedSpec SupportedNestedSpec NestedMu
   NestedMutualDeclarations NestedMutualDeclarationsTests NestedMutualBoxTests ModelNestedUniverseGuardTests
   NestedMvpCompile NestedMvpCompileTests ModelNestedBlockRealization SetTheory NestedMvpTarget NestedMvpBodyCheck.
 From Stdlib Require Import ssreflect ssrbool.
+(* E2: the checks of this file are stated at the external inputs that refuse
+   every lift ([mvp_orc_none]), i.e. at the gate as it was before E2. *)
+#[local] Existing Instance NestedMvpInfer.mvp_orc_none.
+#[local] Existing Instance NestedMvpInfer.mvp_up_none_sound.
 
 Lemma nmbc_fresh_source : fresh_global nm_source nmc_env.
 Proof. repeat constructor; cbn; discriminate. Qed.

@@ -1080,6 +1080,10 @@ Proof.
       * unfold beta_push. replace (i - #|args|) with (S (i - S #|args|)) by lia. reflexivity.
 Qed.
 
+(** E2 stage 3 (K1): outer lifts are transparent to the interpretation. *)
+Lemma interp_strip_up E b : interp g v E (NestedMvpIContainer.mvp_strip_up b) = interp g v E b.
+Proof. induction b; try reflexivity. exact IHb. Qed.
+
 Lemma interp_mvp_beta t : forall t' doms γ, mvp_beta target t = Some t' ->
   mvp_beta_okb aok xok doms t = true ->
   (forall i B, nth_error doms i = Some B -> aok B = true -> γ i ∈ interp g v γ B) ->
@@ -1094,10 +1098,11 @@ Proof.
       - exact (interp_closed0_mem _ _ _ _ (haok _ hB') (hdom i B hB hB')). }
     destruct (Sort.is_propositional _); [apply propPi_ext|apply setPi_ext]; try reflexivity; exact key.
   - clear IHt1 IHt2 IHt3 IHt4.
-    apply mvp_beta_leaf_inv in hb as (ind & u & pars & hl & _ & ->).
-    cbn [mvp_beta_okb] in hok. rewrite (mvp_beta_leaf_okb_inv _ _ _ _ _ _ _ hl) in hok.
+    apply mvp_beta_leaf_inv in hb as (b0 & ind & u & pars & hl & hsb & _ & ->).
+    cbn [mvp_beta_okb] in hok. rewrite (mvp_beta_leaf_okb_inv _ _ _ _ _ _ _ _ hl hsb) in hok.
     refine (trans (interp_app_spine _ γ (beta_argsb_nonprop _ _ _ hok)) _).
     refine (trans (beta_fold_app doms γ _ _ γ _ hdom hl hok) _).
+    rewrite -(interp_strip_up _ b0) hsb.
     apply sym. refine (trans (interp_subst g v _ 0 _ γ) _).
     apply interp_ext. intros i. apply sym. refine (trans (beta_push_env γ _ γ i) _).
     unfold subst_env, mvp_args_subst. cbn [Nat.ltb Nat.leb]. rw Nat.sub_0_r.
@@ -1318,6 +1323,24 @@ Proof.
   destruct (andb_prop _ _ hok2) as [hok3 _]. destruct (andb_prop _ _ hok3) as [hcu hfree].
   have ht : (Σ, φ) ;;; [] |- a : subst_instance ui p.(decl_type).
   { exact (mvp_check_sound _ _ (Σ, φ) (fun _ => eq_refl) (mvp_mono_inst_sound _) [] a _ hck localenv_nil (mvp_ufreeb_wf _ ue a hue hfree)). }
+  destruct ((realized_sound_in Σ g φ Σ modeled wellformed eq_refl).1 [] a _ ht) as [hw hb].
+  destruct hb as [hm _].
+  have m := hm v γ' valid ttS.
+  have m' := transpS (fun X => _ ∈ X) (interp_subst_instance g v ui _ γ' (rm_ok _ _ modeled)) m.
+  refine (transpS (fun X => X ∈ _) _ m').
+  refine (trans (interp_closed g v 0 a γ' γ _ hw (fun n hn => match Nat.nlt_0_r n hn with end)) _).
+  have e := interp_subst_instance g v u a γ (rm_ok _ _ modeled).
+  rewrite (PCUICUnivSubst.closedu_subst_instance u a hcu) in e. exact e.
+Qed.
+
+(** E2 stage 1b: the same membership from a typing derivation of the closed
+    argument, whatever check produced it (used for closed key arguments with
+    lifts, whose check is not [mvp_check]). *)
+Lemma mvp_typed_arg_mem ui a (p : context_decl) γ γ' : closedu 0 a ->
+  (Σ, φ) ;;; [] |- a : subst_instance ui p.(decl_type) ->
+  interp g w γ a ∈ interp g (subst_instance_valuation ui v) γ' p.(decl_type).
+Proof.
+  intros hcu ht.
   destruct ((realized_sound_in Σ g φ Σ modeled wellformed eq_refl).1 [] a _ ht) as [hw hb].
   destruct hb as [hm _].
   have m := hm v γ' valid ttS.

@@ -23,6 +23,8 @@ Set Default Goal Selector "!".
 Module ModelNestedStep (Import Z : IZFU) (Import C : ChoiceOp Z).
 Include ModelGenericBlocks.ModelGenericBlocks Z C.
 Import L.
+Section WithOrc1.
+Context {orc : NestedMvpInfer.mvp_orc}.
 
 (** The decidable MVP checks of one nested block [kn] over [rest], with the
     canonical target name. *)
@@ -34,7 +36,8 @@ Definition mvp_block_checksb (rest : global_declarations) kn (md : mutual_induct
   mvp_deps_okb rest kn tg md && mvp_indexed_okb rest kn tg md.
 
 (** B2: the target step. *)
-Theorem nested_target_step {cf : checker_flags} univs retro rest kn md (g : genv) :
+Theorem nested_target_step {cf : checker_flags} univs retro rest kn md (g : genv)
+  {hup : NestedMvpInfer.mvp_up_sound univs.2} :
   let Σ0 := mk_global_env univs rest retro in
   let tg := mvp_target_name rest kn in
   let mt := mvp_compile rest kn tg md in
@@ -57,4 +60,5 @@ Proof.
   exact (G.realized_cons_block univs retro tg mt rest g wfr ftg IH hud onT hsup hpl).
 Qed.
 
+End WithOrc1.
 End ModelNestedStep.

@@ -6,6 +6,10 @@ From MetaRocq.PCUIC Require Import PCUICAst.
 From MetaRocq.SetModel Require Import NestedMutualSyntax NestedMutualSyntaxTests NestedMutualDeclarations
  NestedMutualDeclarationsTests NestedMutualBoxTests ModelNestedUniverseGuardTests
  NestedSupportedTarget NestedMvpCompile NestedMvpTarget NestedRepeatedSpecializationTests.
+(* E2: the checks of this file are stated at the external inputs that refuse
+   every lift ([mvp_orc_none]), i.e. at the gate as it was before E2. *)
+#[local] Existing Instance NestedMvpInfer.mvp_orc_none.
+#[local] Existing Instance NestedMvpInfer.mvp_up_none_sound.
 Definition nmc_env := [(nm_target, InductiveDecl nmd_parameter_block)].
 Definition nmc_out := mvp_compile nmc_env nm_source nmb_target guard_tree_block.
 (** Since G2 the copy fields are read at the key instance ([subst_instance

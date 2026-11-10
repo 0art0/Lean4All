@@ -140,6 +140,9 @@ Proof.
 Qed.
 
 Module ST.
+Section WithOrc1.
+Context {orc : NestedMvpInfer.mvp_orc}.
+
 
 Lemma map_eqS {A} (f h : A -> ZFSet) (l : list A) :
   (forall a, In a l -> f a ≡ h a) -> map f l ≡ map h l.
@@ -371,14 +374,14 @@ Proof.
   { intros ind l. destruct hok as [_ [hi _]].
     exact (sym (hi ind [] [] v w l (inst_agree_subst_instance [] [] v))). }
   assert (eA : map (interp gt w γ) (map (nested_map_names (mvp_rename kn tg)) P) ≡ As).
-  { rw /As /k2 !map_map. apply ST.map_eqS. intros a ha.
+  { rw /As /k2 !map_map. apply map_eqS. intros a ha.
     have hnoa : noccur_between 0 q (nested_map_names (mvp_rename kn tg) a).
     { rw noccur_between_nested_map_names. move: hno => /= /forallb_forall h. exact (h _ ha). }
-    refine (trans (ST.interp_lower gt w γ q _ hnoa) _). rw ST.mvp_lower_rename.
+    refine (trans (interp_lower gt w γ q _ hnoa) _). rw mvp_lower_rename.
     have hx : In (nested_map_names (mvp_rename kn tg) (mvp_lower q a)) k2 by (apply in_map_iff; eexists; split; [reflexivity|exact ha]).
-    destruct (ST.Forall2_in_left _ _ _ _ hargs hx) as [p [(j & body' & hxe & _ & _)|hcl]].
+    destruct (Forall2_in_left _ _ _ _ hargs hx) as [p [(j & body' & hxe & _ & _)|hcl]].
     - rw hxe. apply (interp_closed _ _ np _ _ _ xpredT).
-      + cbn. exact (ST.wfm_container_args xpredT np).
+      + cbn. exact (wfm_container_args xpredT np).
       + intros n _. exact (hγ n).
     - destruct hcl as [hcl|[hlam|hid]]; last first.
       { (* G7b-1: a direct argument at closed index arguments reads only the
@@ -394,9 +397,9 @@ Proof.
           exact (wfm_impl _ xpredT 0 t (fun _ _ => eq_refl) ((realized_sound_in Σt gt φ Σt modeled wft eq_refl).1 [] t _ ht).1). }
         match goal with |- g_ind _ ?i ?u0 ?w0 ?l1 ≡ g_ind _ _ _ _ ?l2 =>
           refine (transpS (fun l => g_ind gt i u0 w0 l1 ≡ g_ind gt i u0 w0 l) (_ : l1 ≡ l2) (eqS_refl _)) end.
-        apply ST.map_eqS. intros t ht. apply in_app_or in ht as [ht|ht].
+        apply map_eqS. intros t ht. apply in_app_or in ht as [ht|ht].
         - apply (interp_closed _ _ np _ _ _ xpredT); [|intros n _; exact (hγ n)].
-          exact (proj1 (forallb_forall _ _) (ST.wfm_container_args xpredT np) t ht).
+          exact (proj1 (forallb_forall _ _) (wfm_container_args xpredT np) t ht).
         - apply (interp_closed _ _ 0 _ _ _ xpredT); [|intros n hn; lia].
           apply (proj1 (Forall_forall _ _) hwf t ht).
           destruct (andb_prop _ _ (proj1 (forallb_forall _ _) hix t ht)) as [h1 _].
@@ -793,5 +796,7 @@ Proof.
 Qed.
 End Body.
 End Container.
+
+End WithOrc1.
 End ST.
 End ModelNestedSourceTransfer.

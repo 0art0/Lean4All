@@ -8,7 +8,11 @@ From MetaRocq.PCUIC Require Import PCUICAst.
 From MetaRocq.SetModel Require Import SetTheory NestedMutualSyntax NestedMutualSyntaxTests
   NestedMutualDeclarations NestedMutualDeclarationsTests NestedMutualBoxTests ModelNestedUniverseGuardTests
   NestedSupportedTarget NestedMvpCompile NestedMvpTarget NestedRepeatedSpecializationTests
-  NestedMvpCompileTests ModelNestedGenv ModelNestedEnv.
+  NestedMvpCompileTests NestedMvpInfer ModelNestedGenv ModelNestedEnv.
+(* E2: the checks of this file are stated at the external inputs that refuse
+   every lift ([mvp_orc_none]), i.e. at the gate as it was before E2. *)
+#[local] Existing Instance NestedMvpInfer.mvp_orc_none.
+#[local] Existing Instance NestedMvpInfer.mvp_up_none_sound.
 
 (** [natbox (n : nat) : Type0 := nb], a container with a term parameter. *)
 Definition dep_natbox_name : kername := (MPfile [], "dep_natbox").
@@ -290,6 +294,104 @@ Definition cva_right_block :=
         nbv_sort := Sort.type0; nbv_elimination := IntoAny; nbv_relevance := Relevant;
         nbv_constructors := [("leaf", ncv_result [idx_zero]);
           ("node", idx_arg (nfv_constant nmc_nat) (idx_arg idx_list_u (ncv_result [tRel 1])))] |}; idx_u_view] [].
+
+(** E1 step 1: conversion at the comparison sites inside the inference.
+    [cvi_succ_block A] is [node (n : A) (u : list U) : T (S n)]: the
+    comparison is at the argument of the constructor [S] (the telescope
+    loop).  [cvi_fn_block A] is [node (n : A) (u : list U) : T (idx_fn n)]:
+    the comparison is at the argument of an application.
+    [cvi_arrow : Type0 := nat -> nat] and [cvi_f : cvi_arrow] (no body);
+    [cvi_farrow_block] is [node (n : nat) (u : list U) : T (cvi_f n)]: the
+    comparison is at the type of the function of an application.
+    [cvi_g : cva_listalias] makes the same shape ill-typed. *)
+Definition cvi_arrow_name : kername := (MPfile [], "cvi_arrow").
+Definition cvi_f_name : kername := (MPfile [], "cvi_f").
+Definition cvi_g_name : kername := (MPfile [], "cvi_g").
+Definition cvi_env :=
+  (cvi_g_name, ConstantDecl (cva_const (tConst cva_listalias_name []) None)) ::
+  (cvi_f_name, ConstantDecl (cva_const (tConst cvi_arrow_name []) None)) ::
+  (cvi_arrow_name, ConstantDecl (cva_const (tSort Sort.type0)
+     (Some (tProd nm_name Sort.type0 Sort.type0 nmc_nat nmc_nat)))) ::
+  (idx_fn_name, ConstantDecl idx_fn_decl) :: cva_env.
+Definition cvi_succ_block (s : Sort.t) (A : term) := idx_node_block
+  (ncv_argument nm_name s Sort.type0 (nfv_constant A) (idx_arg idx_list_u (ncv_result [idx_succ (tRel 1)]))).
+Definition cvi_fn_block (s : Sort.t) (A : term) := idx_node_block
+  (ncv_argument nm_name s Sort.type0 (nfv_constant A) (idx_arg idx_list_u (ncv_result [idx_fn_app (tRel 1)]))).
+Definition cvi_farrow_block (f : kername) := idx_node_block
+  (idx_arg (nfv_constant nmc_nat) (idx_arg idx_list_u
+    (ncv_result [tApp nm_name Sort.type0 Sort.type0 nmc_nat nmc_nat (tConst f []) (tRel 1)]))).
+
+(** E1 step 2: congruence steps.  [cvc_ix_block I A] is
+    [T : I -> Type0 := node (x : A) (u : list U) : T x]: the result index
+    [x : A] is compared with [I].  [cvc_listalias2 : Type0 := list cva_natalias];
+    [cvc_P], [cvc_Q : Type0 -> Type0] have no body. *)
+Definition cvc_s1 := Sort.super Sort.type0.
+Definition cvc_listalias2_name : kername := (MPfile [], "cvc_listalias2").
+Definition cvc_P_name : kername := (MPfile [], "cvc_P").
+Definition cvc_Q_name : kername := (MPfile [], "cvc_Q").
+Definition cvc_list t := tInd (mkInd nmc_list_name 0) [] [t].
+Definition cvc_arrow := tProd nm_name cvc_s1 cvc_s1 (tSort Sort.type0) (tSort Sort.type0).
+Definition cvc_app (F : kername) t := tApp nm_name cvc_s1 cvc_s1 (tSort Sort.type0) (tSort Sort.type0) (tConst F []) t.
+Definition cvc_env :=
+  (cvc_Q_name, ConstantDecl (cva_const cvc_arrow None)) ::
+  (cvc_P_name, ConstantDecl (cva_const cvc_arrow None)) ::
+  (cvc_listalias2_name, ConstantDecl (cva_const (tSort Sort.type0) (Some (cvc_list cva_natalias)))) :: cva_env.
+Definition cvc_ix_block (I A : term) :=
+  nested_declaration_block nm_source Monomorphic_ctx []
+    [{| nbv_name := "T"; nbv_captures := [];
+        nbv_indices := [{| nb_name := nm_name; nb_sort := Sort.type0; nb_type := I |}];
+        nbv_sort := Sort.type0; nbv_elimination := IntoAny; nbv_relevance := Relevant;
+        nbv_constructors := [("node", idx_arg (nfv_constant A) (idx_arg idx_list_u (ncv_result [tRel 1])))] |};
+     idx_u_view] [].
+
+(** E1 step 3: the copy-side and occurrence telescopes up to conversion.
+    Over [cva_env] with [vec]:
+    - occurrence index, [cvl_occ_block s A] is
+      [Tree := leaf | node (n : A) (v : vec Tree n)]: the index argument
+      [n : A] is compared with the index type [nat] of [vec];
+    - copy lead, [cvl_lvec_block X] is the container
+      [cvl_lvec (A : Type0) : nat -> Type0 := lnil : cvl_lvec A 0
+         | lcons (n : X) (a : A) (v : cvl_lvec A n) : cvl_lvec A (S n)]
+      (the index arguments [n] and [S n] inside the container), used by
+      [cvl_lead_tree], [Tree := leaf | node (n : nat) (v : cvl_lvec Tree n)];
+    - container index context, [cvl_ivec_block X] is
+      [cvl_ivec (A : Type0) : forall m : X, vec nat m -> Type0
+         := inil : cvl_ivec A 0 (vnil nat)]
+      (the type [vec nat m] of the second index, with [m : X]), used by
+      [cvl_ix_tree], [Tree := leaf | node (v : cvl_ivec Tree 0 (vnil nat))]. *)
+Definition cvl_vec := (MPfile [], "vec").
+Definition cvl_env := (cvl_vec, InductiveDecl
+  (nested_declaration_block cvl_vec Monomorphic_ctx [nmd_parameter]
+    [{| nbv_name := "vec"; nbv_captures := []; nbv_indices := [idx_nat_binder]; nbv_sort := Sort.type0;
+        nbv_elimination := IntoAny; nbv_relevance := Relevant;
+        nbv_constructors := [("vnil", ncv_result [tRel 0; idx_zero]);
+          ("vcons", idx_arg (nfv_constant nmc_nat) (idx_arg (nfv_constant (tRel 1))
+            (idx_arg (nfv_recursive 0 [tRel 2; tRel 1]) (ncv_result [tRel 3; idx_succ (tRel 2)]))))] |}] [])) :: cva_env.
+Definition cvl_occ_block (s : Sort.t) (A : term) := allv_tree
+  (ncv_argument nm_name s Sort.type0 (nfv_constant A)
+    (idx_arg (nfv_constant (tInd (mkInd cvl_vec 0) [] [nrs_tree; tRel 0])) (ncv_result []))).
+Definition cvl_lvec_name : kername := (MPfile [], "cvl_lvec").
+Definition cvl_lvec_block (X : term) := nested_declaration_block cvl_lvec_name Monomorphic_ctx [nmd_parameter]
+ [{| nbv_name := "cvl_lvec"; nbv_captures := []; nbv_indices := [idx_nat_binder]; nbv_sort := Sort.type0;
+     nbv_elimination := IntoAny; nbv_relevance := Relevant;
+     nbv_constructors := [("lnil", ncv_result [tRel 0; idx_zero]);
+       ("lcons", idx_arg (nfv_constant X) (idx_arg (nfv_constant (tRel 1))
+         (idx_arg (nfv_recursive 0 [tRel 2; tRel 1]) (ncv_result [tRel 3; idx_succ (tRel 2)]))))] |}] [].
+Definition cvl_lead_env (X : term) := (cvl_lvec_name, InductiveDecl (cvl_lvec_block X)) :: cva_env.
+Definition cvl_lead_tree := allv_tree
+  (idx_arg (nfv_constant nmc_nat)
+    (idx_arg (nfv_constant (tInd (mkInd cvl_lvec_name 0) [] [nrs_tree; tRel 0])) (ncv_result []))).
+Definition cvl_ivec_name : kername := (MPfile [], "cvl_ivec").
+Definition cvl_vnil := tConstruct (mkInd cvl_vec 0) 0 [] [nmc_nat].
+Definition cvl_ivec_block (X : term) := nested_declaration_block cvl_ivec_name Monomorphic_ctx [nmd_parameter]
+ [{| nbv_name := "cvl_ivec"; nbv_captures := [];
+     nbv_indices := [{| nb_name := nm_name; nb_sort := Sort.type0; nb_type := X |};
+                     {| nb_name := nm_name; nb_sort := Sort.type0; nb_type := tInd (mkInd cvl_vec 0) [] [nmc_nat; tRel 0] |}];
+     nbv_sort := Sort.type0; nbv_elimination := IntoAny; nbv_relevance := Relevant;
+     nbv_constructors := [("inil", ncv_result [tRel 0; idx_zero; cvl_vnil])] |}] [].
+Definition cvl_ix_env (X : term) := (cvl_ivec_name, InductiveDecl (cvl_ivec_block X)) :: cvl_env.
+Definition cvl_ix_tree := allv_tree
+  (idx_arg (nfv_constant (tInd (mkInd cvl_ivec_name 0) [] [nrs_tree; idx_zero; cvl_vnil])) (ncv_result [])).
 
 (** G7b-1 (B9): a key argument naming the block at closed index arguments.
     [T : nat -> Type0 := leaf : T 0 | node (l : list (T 0)) : T 1]. *)
@@ -934,6 +1036,104 @@ Definition e4_verdicts (gates : global_declarations -> mutual_inductive_body -> 
   (mvp_copy_g7e1_capb env nm_source tg md, mvp_copy_capb env nm_source tg md, gates env md,
    forallb2 (fun b s' => b.(ind_sort) == s') (ind_bodies (mvp_compile env nm_source tg md)) sorts).
 
+(** E2 stage 1: explicit lifts [tUp s s' A].  The external inputs of the
+    tests are [up_orc]: the universe checker on the empty constraint set and
+    an empty trace table.
+    [up_pair (A B : Type1) : Type1 := mkp (a : A) (b : B)] is a container
+    with parameters at [Type1]; [up_nat] is [tUp Set Type1 nat : Type1].
+    [up_tree_block X Y] is
+    [Tree : Type1 := leaf | node (c : up_pair X X) (p : up_pair Y Tree)]:
+    [X] occurs in a block-free field, [Y] is a closed key argument.
+    [up_idx_block i j] is
+    [T : Type1 -> Type0 := leaf : T i | node (u : list U) : T j
+     with U : Type0 := mk : list U -> U]: [i] and [j] are result indices. *)
+Definition up_orc : mvp_orc := mvp_orc_check UnivConstraintSet.empty [].
+Definition up_param := {| nb_name := nm_name; nb_sort := e4_type2; nb_type := tSort Sort.type1 |}.
+Definition up_pair_name : kername := (MPfile [], "up_pair").
+Definition up_pair_view :=
+ {| nbv_name := "up_pair"; nbv_captures := []; nbv_indices := []; nbv_sort := Sort.type1;
+    nbv_elimination := IntoAny; nbv_relevance := Relevant;
+    nbv_constructors := [("mkp", ncv_argument nm_name Sort.type1 Sort.type1 (nfv_constant (tRel 1))
+        (ncv_argument nm_name Sort.type1 Sort.type1 (nfv_constant (tRel 1)) (ncv_result [tRel 3; tRel 2])))] |}.
+Definition up_pair_block := nested_declaration_block up_pair_name Monomorphic_ctx [up_param; up_param] [up_pair_view] [].
+Definition up_env := (up_pair_name, InductiveDecl up_pair_block) :: nmc_ln_env.
+Definition up_nat := tUp Sort.type0 Sort.type1 nmc_nat.
+Definition up_set := tSort Sort.type0.
+Definition up_pair a b := tInd (mkInd up_pair_name 0) [] [a; b].
+Definition up_tree_block (X Y : term) := nested_declaration_block nm_source Monomorphic_ctx []
+ [{| nbv_name := "Tree"; nbv_captures := []; nbv_indices := []; nbv_sort := Sort.type1;
+    nbv_elimination := IntoAny; nbv_relevance := Relevant;
+    nbv_constructors := [("leaf", ncv_result []);
+      ("node", ncv_argument nm_name Sort.type1 Sort.type1 (nfv_constant (up_pair X X))
+         (ncv_argument nm_name Sort.type1 Sort.type1 (nfv_constant (up_pair Y nrs_tree))
+          (ncv_result [])))] |}] [].
+Definition up_idx_block (i j : term) :=
+  nested_declaration_block nm_source Monomorphic_ctx []
+    [{| nbv_name := "T"; nbv_captures := [];
+        nbv_indices := [{| nb_name := nm_name; nb_sort := e4_type2; nb_type := tSort Sort.type1 |}];
+        nbv_sort := Sort.type0;
+        nbv_elimination := IntoAny; nbv_relevance := Relevant;
+        nbv_constructors := [("leaf", ncv_result [i]); ("node", idx_arg idx_list_u (ncv_result [j]))] |}; idx_u_view] [].
+Definition up_genv decls : global_env :=
+  {| universes := ContextSet.empty; declarations := decls; retroknowledge := Retroknowledge.empty |}.
+
+(** E2 stage 3 (K1): a lambda key whose body is the block under a lift.
+    [k1box s (P : nat -> Type@{s}) : Type@{s} := pb (n : nat) (p : P n)] and
+    [k1box2 s (P : nat -> nat -> Type@{s}) := pb2 (n m : nat) (p : P n m)]
+    are containers whose parameter is a family at the sort [s];
+    [k1pfbox s (P : nat -> Type@{s}) := mk (f : forall n, P n)] uses it under
+    a product.  [k1_block c s key] is
+    [Tree : Type@{s} := leaf | node (b : c key) with U : Set := mku | su (u : U)]:
+    the key mentions the member [U] of the block, whose sort is [Set]
+    ([k1_block_f] takes the sort of the field apart).  [k1_lying_orc]
+    answers [true] to every lift query: it is not sound, and is used only to
+    show that a rejection is the oracle's. *)
+Definition k1_fam (s : Sort.t) := tProd nm_name Sort.type0 (Sort.super s) nmc_nat (tSort s).
+Definition k1_fam_sort (s : Sort.t) := Sort.sort_of_product Sort.type0 (Sort.super s).
+Definition k1_fam2 (s : Sort.t) := tProd nm_name Sort.type0 (k1_fam_sort s) nmc_nat (k1_fam s).
+Definition k1_fam2_sort (s : Sort.t) := Sort.sort_of_product Sort.type0 (k1_fam_sort s).
+Definition k1_param (s : Sort.t) := {| nb_name := nm_name; nb_sort := k1_fam_sort s; nb_type := k1_fam s |}.
+Definition k1_param2 (s : Sort.t) := {| nb_name := nm_name; nb_sort := k1_fam2_sort s; nb_type := k1_fam2 s |}.
+Definition k1_app (s : Sort.t) h x := tApp nm_name Sort.type0 (Sort.super s) nmc_nat (tSort s) h x.
+Definition k1_app2 (s : Sort.t) h x y := k1_app s (tApp nm_name Sort.type0 (k1_fam_sort s) nmc_nat (k1_fam s) h x) y.
+Definition k1_lam (s : Sort.t) body := tLambda nm_name Sort.type0 (Sort.super s) nmc_nat (tSort s) body.
+Definition k1_lam2 (s : Sort.t) body := tLambda nm_name Sort.type0 (k1_fam_sort s) nmc_nat (k1_fam s) (k1_lam s body).
+Definition k1box_name : kername := (MPfile [], "k1box").
+Definition k1box2_name : kername := (MPfile [], "k1box2").
+Definition k1pfbox_name : kername := (MPfile [], "k1pfbox").
+Definition k1box_block (s : Sort.t) := nested_declaration_block k1box_name Monomorphic_ctx [k1_param s]
+ [{| nbv_name := "k1box"; nbv_captures := []; nbv_indices := []; nbv_sort := s;
+     nbv_elimination := IntoAny; nbv_relevance := Relevant;
+     nbv_constructors := [("pb", idx_arg (nfv_constant nmc_nat)
+       (ncv_argument nm_name s s (nfv_constant (k1_app s (tRel 1) (tRel 0))) (ncv_result [tRel 2])))] |}] [].
+Definition k1box2_block (s : Sort.t) := nested_declaration_block k1box2_name Monomorphic_ctx [k1_param2 s]
+ [{| nbv_name := "k1box2"; nbv_captures := []; nbv_indices := []; nbv_sort := s;
+     nbv_elimination := IntoAny; nbv_relevance := Relevant;
+     nbv_constructors := [("pb2", idx_arg (nfv_constant nmc_nat) (idx_arg (nfv_constant nmc_nat)
+       (ncv_argument nm_name s s (nfv_constant (k1_app2 s (tRel 2) (tRel 1) (tRel 0))) (ncv_result [tRel 3]))))] |}] [].
+Definition k1pfbox_block (s : Sort.t) := nested_declaration_block k1pfbox_name Monomorphic_ctx [k1_param s]
+ [{| nbv_name := "k1pfbox"; nbv_captures := []; nbv_indices := []; nbv_sort := s;
+     nbv_elimination := IntoAny; nbv_relevance := Relevant;
+     nbv_constructors := [("mk", ncv_argument nm_name s s
+       (nfv_constant (tProd nm_name Sort.type0 s nmc_nat (k1_app s (tRel 1) (tRel 0)))) (ncv_result [tRel 1]))] |}] [].
+Definition k1_env (s : Sort.t) :=
+  (k1pfbox_name, InductiveDecl (k1pfbox_block s)) :: (k1box2_name, InductiveDecl (k1box2_block s)) ::
+  (k1box_name, InductiveDecl (k1box_block s)) :: nmc_ln_env.
+Definition k1_u := tInd (mkInd nm_source 1) [] [].
+Definition k1_u_view :=
+ {| nbv_name := "U"; nbv_captures := []; nbv_indices := []; nbv_sort := Sort.type0;
+    nbv_elimination := IntoAny; nbv_relevance := Relevant;
+    nbv_constructors := [("mku", ncv_result []); ("su", idx_arg (nfv_recursive 1 []) (ncv_result []))] |}.
+Definition k1_block_f (c : kername) (s sf : Sort.t) (key : term) := nested_declaration_block nm_source Monomorphic_ctx []
+ [{| nbv_name := "Tree"; nbv_captures := []; nbv_indices := []; nbv_sort := s;
+     nbv_elimination := IntoAny; nbv_relevance := Relevant;
+     nbv_constructors := [("leaf", ncv_result []);
+       ("node", ncv_argument nm_name sf sf (nfv_constant (tInd (mkInd c 0) [] [key])) (ncv_result []))] |}; k1_u_view] [].
+Definition k1_block (c : kername) (s : Sort.t) (key : term) := k1_block_f c s s key.
+Definition k1_lying_orc : mvp_orc := {| mvp_upb := fun _ _ => true; mvp_tbl := []; mvp_extb := false |}.
+Definition k1_up := tUp Sort.type0 Sort.type1.
+Definition k1_list t := tInd (mkInd nmc_list_name 0) [] [t].
+
 Module ModelNestedEnvTests (Import Z : IZFU) (Import C : ChoiceOp Z).
   Module Import E := ModelNestedEnv.ModelNestedEnv Z C.
 
@@ -1269,23 +1469,24 @@ Module ModelNestedEnvTests (Import Z : IZFU) (Import C : ChoiceOp Z).
   (** The trace checker alone: the empty trace is syntactic equality; a step
       on the wrong side, a step too many, a step at the wrong sort, a
       constant without body and a wrong target are refused. *)
-  Definition e1_tr tr s T B := NestedMvpConv.mvp_conv_trb (lookup_global cva_env) NestedMvpInfer.mvp_poly_inst tr s T B.
+  Definition e1_tr tr s T B :=
+    NestedMvpConv.mvp_conv_trb (lookup_global cva_env) NestedMvpInfer.mvp_poly_inst [] tr (tSort s) T B.
   Example cva_traces_ok :
-    (e1_tr [NestedMvpConv.cs_delta_l] Sort.type0 cva_natalias nmc_nat,
-     e1_tr [NestedMvpConv.cs_delta_r] Sort.type0 nmc_nat cva_natalias,
-     e1_tr [NestedMvpConv.cs_delta_l; NestedMvpConv.cs_delta_l] Sort.type0 (tConst cva_natalias2_name []) nmc_nat,
-     e1_tr [NestedMvpConv.cs_delta_l] Sort.type0 (tConst cva_natalias2_name []) cva_natalias,
-     e1_tr [NestedMvpConv.cs_delta_l] Sort.type1 (tConst cva_natalias1_name []) nmc_nat)
+    (e1_tr [NestedMvpInfer.cs_delta_l] Sort.type0 cva_natalias nmc_nat,
+     e1_tr [NestedMvpInfer.cs_delta_r] Sort.type0 nmc_nat cva_natalias,
+     e1_tr [NestedMvpInfer.cs_delta_l; NestedMvpInfer.cs_delta_l] Sort.type0 (tConst cva_natalias2_name []) nmc_nat,
+     e1_tr [NestedMvpInfer.cs_delta_l] Sort.type0 (tConst cva_natalias2_name []) cva_natalias,
+     e1_tr [NestedMvpInfer.cs_delta_l] Sort.type1 (tConst cva_natalias1_name []) nmc_nat)
     = (true, true, true, true, true).
   Proof. vm_compute. reflexivity. Qed.
   Example cva_traces_refused :
     (e1_tr [] Sort.type0 cva_natalias nmc_nat,
-     e1_tr [NestedMvpConv.cs_delta_r] Sort.type0 cva_natalias nmc_nat,
-     e1_tr [NestedMvpConv.cs_delta_l; NestedMvpConv.cs_delta_l] Sort.type0 cva_natalias nmc_nat,
-     e1_tr [NestedMvpConv.cs_delta_l] Sort.type0 (tConst cva_natalias1_name []) nmc_nat,
-     e1_tr [NestedMvpConv.cs_delta_l] Sort.type1 cva_natalias nmc_nat,
-     e1_tr [NestedMvpConv.cs_delta_l] Sort.type0 (tConst cva_natax_name []) nmc_nat,
-     e1_tr [NestedMvpConv.cs_delta_l] Sort.type0 (tConst cva_listalias_name []) nmc_nat)
+     e1_tr [NestedMvpInfer.cs_delta_r] Sort.type0 cva_natalias nmc_nat,
+     e1_tr [NestedMvpInfer.cs_delta_l; NestedMvpInfer.cs_delta_l] Sort.type0 cva_natalias nmc_nat,
+     e1_tr [NestedMvpInfer.cs_delta_l] Sort.type0 (tConst cva_natalias1_name []) nmc_nat,
+     e1_tr [NestedMvpInfer.cs_delta_l] Sort.type1 cva_natalias nmc_nat,
+     e1_tr [NestedMvpInfer.cs_delta_l] Sort.type0 (tConst cva_natax_name []) nmc_nat,
+     e1_tr [NestedMvpInfer.cs_delta_l] Sort.type0 (tConst cva_listalias_name []) nmc_nat)
     = (false, false, false, false, false, false, false).
   Proof. vm_compute. reflexivity. Qed.
   (** The untrusted generator, and the table oracle (the entry point for
@@ -1294,17 +1495,336 @@ Module ModelNestedEnvTests (Import Z : IZFU) (Import C : ChoiceOp Z).
     (NestedMvpConv.mvp_delta_gen cva_env (tConst cva_natalias2_name []) nmc_nat,
      NestedMvpConv.mvp_delta_gen cva_env nmc_nat cva_natalias,
      NestedMvpConv.mvp_delta_gen cva_env (tConst cva_natax_name []) nmc_nat)
-    = ([NestedMvpConv.cs_delta_l; NestedMvpConv.cs_delta_l], [NestedMvpConv.cs_delta_r], []).
+    = ([NestedMvpInfer.cs_delta_l; NestedMvpInfer.cs_delta_l], [NestedMvpInfer.cs_delta_r], []).
   Proof. vm_compute. reflexivity. Qed.
   Example cva_table :
     (NestedMvpConv.mvp_cv_table (lookup_global cva_env) NestedMvpInfer.mvp_poly_inst
-       [(cva_natalias, (nmc_nat, [NestedMvpConv.cs_delta_l]))] Sort.type0 cva_natalias nmc_nat,
+       [(cva_natalias, (nmc_nat, [NestedMvpInfer.cs_delta_l]))] [] Sort.type0 cva_natalias nmc_nat,
      NestedMvpConv.mvp_cv_table (lookup_global cva_env) NestedMvpInfer.mvp_poly_inst
-       [(cva_natalias, (nmc_nat, []))] Sort.type0 cva_natalias nmc_nat,
-     NestedMvpConv.mvp_cv_table (lookup_global cva_env) NestedMvpInfer.mvp_poly_inst [] Sort.type0 cva_natalias nmc_nat)
+       [(cva_natalias, (nmc_nat, []))] [] Sort.type0 cva_natalias nmc_nat,
+     NestedMvpConv.mvp_cv_table (lookup_global cva_env) NestedMvpInfer.mvp_poly_inst [] [] Sort.type0 cva_natalias nmc_nat)
     = (true, false, false).
   Proof. vm_compute. reflexivity. Qed.
 
+  (** E1 step 1 (conversion inside the inference, [mvp_infer_cv]).
+      [e1b_verdicts]: the result-index check and the capture gate, after
+      the smallest instance of E1 and now, the closed gate, the environment
+      gate. *)
+  Definition e1b_verdicts env md :=
+    (mvp_indexed_e1a_capb env nm_source (mvp_target_name env nm_source) md,
+     mvp_indexed_capb env nm_source (mvp_target_name env nm_source) md,
+     mvp_nested_cap_e1a_okb env nm_source md, mvp_nested_cap_okb env nm_source md,
+     mvp_nested_okb env nm_source md, mvp_env_okb ((nm_source, InductiveDecl md) :: env)).
+  Example cvi_env_ok : mvp_env_okb cvi_env = true.
+  Proof. vm_compute. reflexivity. Qed.
+  (** Accepted now: the abbreviation is met at the argument of a
+      constructor ([T (S n)], [n : cva_natalias] or [cva_natalias2]), at the
+      argument of an application ([T (idx_fn n)]), or at the type of the
+      function of an application ([T (cvi_f n)], [cvi_f : cvi_arrow]). *)
+  Example cvi_succ_accepted_cap :
+    (e1b_verdicts cvi_env (cvi_succ_block Sort.type0 cva_natalias),
+     e1b_verdicts cvi_env (cvi_succ_block Sort.type0 (tConst cva_natalias2_name [])))
+    = ((false, true, false, true, false, true), (false, true, false, true, false, true)).
+  Proof. vm_compute. reflexivity. Qed.
+  Example cvi_fn_accepted_cap :
+    e1b_verdicts cvi_env (cvi_fn_block Sort.type0 cva_natalias) = (false, true, false, true, false, true).
+  Proof. vm_compute. reflexivity. Qed.
+  Example cvi_farrow_accepted_cap :
+    e1b_verdicts cvi_env (cvi_farrow_block cvi_f_name) = (false, true, false, true, false, true).
+  Proof. vm_compute. reflexivity. Qed.
+  (** Unchanged: the syntactic cases and the smallest instance. *)
+  Example cvi_plain_unchanged :
+    (e1b_verdicts cvi_env (cvi_succ_block Sort.type0 nmc_nat),
+     e1b_verdicts cvi_env (cvi_fn_block Sort.type0 nmc_nat),
+     e1b_verdicts cvi_env (cva_block Sort.type0 cva_natalias))
+    = ((true, true, true, true, true, true), (true, true, true, true, false, true),
+       (true, true, true, true, false, true)).
+  Proof. vm_compute. reflexivity. Qed.
+  (** Rejected: an abbreviation of another type, a constant without body
+      and an abbreviation at another sort, at each of the three sites. *)
+  Example cvi_succ_rejected :
+    (e1b_verdicts cvi_env (cvi_succ_block Sort.type0 (tConst cva_listalias_name [])),
+     e1b_verdicts cvi_env (cvi_succ_block Sort.type0 (tConst cva_natax_name [])),
+     e1b_verdicts cvi_env (cvi_succ_block Sort.type1 (tConst cva_natalias1_name [])))
+    = ((false, false, false, false, false, false), (false, false, false, false, false, false),
+       (false, false, false, false, false, false)).
+  Proof. vm_compute. reflexivity. Qed.
+  Example cvi_fn_rejected :
+    (e1b_verdicts cvi_env (cvi_fn_block Sort.type0 (tConst cva_listalias_name [])),
+     e1b_verdicts cvi_env (cvi_fn_block Sort.type0 (tConst cva_natax_name [])),
+     e1b_verdicts cvi_env (cvi_fn_block Sort.type1 (tConst cva_natalias1_name [])))
+    = ((false, false, false, false, false, false), (false, false, false, false, false, false),
+       (false, false, false, false, false, false)).
+  Proof. vm_compute. reflexivity. Qed.
+  Example cvi_farrow_rejected :
+    e1b_verdicts cvi_env (cvi_farrow_block cvi_g_name) = (false, false, false, false, false, false).
+  Proof. vm_compute. reflexivity. Qed.
+  (** The oracle is an argument of the check: the table-driven oracle
+      [mvp_cv_table] in the place of the generator, with the right trace,
+      a wrong trace and no entry. *)
+  Definition cvi_tbl_check tbl md :=
+    mvp_indexed_cvb (NestedMvpConv.mvp_cv_table
+        (NestedMvpInfer.mvp_ext_lookup cvi_env nm_source md) NestedMvpInfer.mvp_poly_inst tbl)
+      cvi_env nm_source (mvp_target_name cvi_env nm_source) md.
+  Example cvi_table :
+    (cvi_tbl_check [(cva_natalias, (nmc_nat, [NestedMvpInfer.cs_delta_l]))] (cvi_succ_block Sort.type0 cva_natalias),
+     cvi_tbl_check [(cva_natalias, (nmc_nat, []))] (cvi_succ_block Sort.type0 cva_natalias),
+     cvi_tbl_check [] (cvi_succ_block Sort.type0 cva_natalias),
+     cvi_tbl_check [] (cvi_succ_block Sort.type0 nmc_nat))
+    = (true, false, false, true).
+  Proof. vm_compute. reflexivity. Qed.
+
+  (** E1 step 2: congruence steps ([cs_ind], [cs_app]).  The components of
+      [e1c_verdicts] are: the result-index check with the head-δ oracle and
+      now, the capture gate with the head-δ oracle and now, the closed
+      gate, the environment gate. *)
+  Definition e1c_verdicts env md :=
+    (mvp_indexed_e1b_capb env nm_source (mvp_target_name env nm_source) md,
+     mvp_indexed_capb env nm_source (mvp_target_name env nm_source) md,
+     mvp_nested_cap_e1b_okb env nm_source md, mvp_nested_cap_okb env nm_source md,
+     mvp_nested_okb env nm_source md, mvp_env_okb ((nm_source, InductiveDecl md) :: env)).
+  Example cvc_env_ok : mvp_env_okb cvc_env = true.
+  Proof. vm_compute. reflexivity. Qed.
+  (** Accepted now, under an inductive node: [list cva_natalias] and
+      [list cva_natalias2] where [list nat] is expected (the shape of
+      [list aname] against [list (binder_annot name)]), two nodes deep, the
+      abbreviation on the expected side, and a head unfolding followed by a
+      congruence ([cva_listalias := list nat] against [list cva_natalias],
+      [cvc_listalias2 := list cva_natalias] against [list nat]: the shape of
+      [context] against [list context_decl]). *)
+  Example cvc_ind_accepted_cap :
+    (e1c_verdicts cvc_env (cvc_ix_block (cvc_list nmc_nat) (cvc_list cva_natalias)),
+     e1c_verdicts cvc_env (cvc_ix_block (cvc_list nmc_nat) (cvc_list (tConst cva_natalias2_name []))),
+     e1c_verdicts cvc_env (cvc_ix_block (cvc_list (cvc_list nmc_nat)) (cvc_list (cvc_list cva_natalias))),
+     e1c_verdicts cvc_env (cvc_ix_block (cvc_list cva_natalias) (cvc_list nmc_nat)),
+     e1c_verdicts cvc_env (cvc_ix_block (cvc_list cva_natalias) (tConst cva_listalias_name [])),
+     e1c_verdicts cvc_env (cvc_ix_block (cvc_list nmc_nat) (tConst cvc_listalias2_name [])))
+    = ((false, true, false, true, false, true), (false, true, false, true, false, true),
+       (false, true, false, true, false, true), (false, true, false, true, false, true),
+       (false, true, false, true, false, true), (false, true, false, true, false, true)).
+  Proof. vm_compute. reflexivity. Qed.
+  (** Accepted now, under an application node: [cvc_P cva_natalias] where
+      [cvc_P nat] is expected, both sides abbreviated, and an application
+      under an inductive node. *)
+  Example cvc_app_accepted_cap :
+    (e1c_verdicts cvc_env (cvc_ix_block (cvc_app cvc_P_name nmc_nat) (cvc_app cvc_P_name cva_natalias)),
+     e1c_verdicts cvc_env (cvc_ix_block (cvc_app cvc_P_name cva_natalias)
+        (cvc_app cvc_P_name (tConst cva_natalias2_name []))),
+     e1c_verdicts cvc_env (cvc_ix_block (cvc_list (cvc_app cvc_P_name nmc_nat))
+        (cvc_list (cvc_app cvc_P_name cva_natalias))))
+    = ((false, true, false, true, false, true), (false, true, false, true, false, true),
+       (false, true, false, true, false, true)).
+  Proof. vm_compute. reflexivity. Qed.
+  (** Unchanged: the syntactic cases and a head unfolding alone. *)
+  Example cvc_plain_unchanged :
+    (e1c_verdicts cvc_env (cvc_ix_block (cvc_list nmc_nat) (cvc_list nmc_nat)),
+     e1c_verdicts cvc_env (cvc_ix_block (cvc_list nmc_nat) (tConst cva_listalias_name [])),
+     e1c_verdicts cvc_env (cvc_ix_block (cvc_app cvc_P_name nmc_nat) (cvc_app cvc_P_name nmc_nat)))
+    = ((true, true, true, true, true, true), (true, true, true, true, false, true),
+       (true, true, true, true, false, true)).
+  Proof. vm_compute. reflexivity. Qed.
+  (** Rejected: under [list], a constant without body, an abbreviation of
+      another type and an abbreviation at another sort; two different
+      nodes; under an application, another function ([cvc_Q], no body) and a
+      constant without body. *)
+  Example cvc_rejected :
+    (e1c_verdicts cvc_env (cvc_ix_block (cvc_list nmc_nat) (cvc_list (tConst cva_natax_name []))),
+     e1c_verdicts cvc_env (cvc_ix_block (cvc_list nmc_nat) (cvc_list (tConst cva_listalias_name []))),
+     e1c_verdicts cvc_env (cvc_ix_block (cvc_list nmc_nat) (cvc_list (tConst cva_natalias1_name []))),
+     e1c_verdicts cvc_env (cvc_ix_block (cvc_list nmc_nat) nmc_nat),
+     e1c_verdicts cvc_env (cvc_ix_block (cvc_app cvc_P_name nmc_nat) (cvc_app cvc_Q_name cva_natalias)),
+     e1c_verdicts cvc_env (cvc_ix_block (cvc_app cvc_P_name nmc_nat) (cvc_app cvc_P_name (tConst cva_natax_name []))))
+    = ((false, false, false, false, false, false), (false, false, false, false, false, false),
+       (false, false, false, false, false, false), (false, false, false, false, false, false),
+       (false, false, false, false, false, false), (false, false, false, false, false, false)).
+  Proof. vm_compute. reflexivity. Qed.
+  (** The congruence generator and the trace checker on their own. *)
+  Definition e1c_tr tr s T B :=
+    NestedMvpConv.mvp_conv_trb (lookup_global cvc_env) NestedMvpInfer.mvp_poly_inst [] tr (tSort s) T B.
+  Definition e1c_gen T B := NestedMvpConv.mvp_cong_gen cvc_env cvc_env T B.
+  Example cvc_cong_gen :
+    (e1c_gen (cvc_list cva_natalias) (cvc_list nmc_nat),
+     e1c_gen (tConst cva_listalias_name []) (cvc_list cva_natalias),
+     e1c_gen (cvc_list (cvc_list (tConst cva_natalias2_name []))) (cvc_list (cvc_list nmc_nat)),
+     e1c_gen (cvc_app cvc_P_name cva_natalias) (cvc_app cvc_P_name nmc_nat),
+     e1c_gen (cvc_list nmc_nat) nmc_nat)
+    = ([NestedMvpInfer.cs_ind [[NestedMvpInfer.cs_delta_l]]],
+       [NestedMvpInfer.cs_delta_l; NestedMvpInfer.cs_ind [[NestedMvpInfer.cs_delta_r]]],
+       [NestedMvpInfer.cs_ind [[NestedMvpInfer.cs_ind [[NestedMvpInfer.cs_delta_l; NestedMvpInfer.cs_delta_l]]]]],
+       [NestedMvpInfer.cs_app [] [] [] [NestedMvpInfer.cs_delta_l]],
+       [NestedMvpInfer.cs_ind []]).
+  Proof. vm_compute. reflexivity. Qed.
+  Example cvc_traces_ok :
+    (e1c_tr [NestedMvpInfer.cs_ind [[NestedMvpInfer.cs_delta_l]]] Sort.type0 (cvc_list cva_natalias) (cvc_list nmc_nat),
+     e1c_tr [NestedMvpInfer.cs_delta_l; NestedMvpInfer.cs_ind [[NestedMvpInfer.cs_delta_r]]] Sort.type0
+       (tConst cva_listalias_name []) (cvc_list cva_natalias),
+     e1c_tr [NestedMvpInfer.cs_ind [[NestedMvpInfer.cs_ind [[NestedMvpInfer.cs_delta_l; NestedMvpInfer.cs_delta_l]]]]] Sort.type0
+       (cvc_list (cvc_list (tConst cva_natalias2_name []))) (cvc_list (cvc_list nmc_nat)),
+     e1c_tr [NestedMvpInfer.cs_app [] [] [] [NestedMvpInfer.cs_delta_l]] Sort.type0
+       (cvc_app cvc_P_name cva_natalias) (cvc_app cvc_P_name nmc_nat),
+     e1c_tr [NestedMvpInfer.cs_ind [[]]] Sort.type0 (cvc_list nmc_nat) (cvc_list nmc_nat))
+    = (true, true, true, true, true).
+  Proof. vm_compute. reflexivity. Qed.
+  (** Refused traces: a step after a congruence step; an empty sub-trace
+      for two different arguments; a missing sub-trace; the type of the
+      node is not the type of the comparison; an argument without body; an
+      argument whose declared type is not the type of the telescope entry;
+      two different nodes; two different functions; different annotations
+      on the two application nodes; the type of the application is not the
+      type of the comparison; an empty sub-trace for two different
+      arguments of an application. *)
+  Example cvc_traces_refused :
+    (e1c_tr [NestedMvpInfer.cs_ind [[NestedMvpInfer.cs_delta_l]]; NestedMvpInfer.cs_ind [[]]] Sort.type0
+       (cvc_list cva_natalias) (cvc_list nmc_nat),
+     e1c_tr [NestedMvpInfer.cs_ind [[]]] Sort.type0 (cvc_list cva_natalias) (cvc_list nmc_nat),
+     e1c_tr [NestedMvpInfer.cs_ind []] Sort.type0 (cvc_list cva_natalias) (cvc_list nmc_nat),
+     e1c_tr [NestedMvpInfer.cs_ind [[NestedMvpInfer.cs_delta_l]]] Sort.type1 (cvc_list cva_natalias) (cvc_list nmc_nat),
+     e1c_tr [NestedMvpInfer.cs_ind [[NestedMvpInfer.cs_delta_l]]] Sort.type0
+       (cvc_list (tConst cva_natax_name [])) (cvc_list nmc_nat),
+     e1c_tr [NestedMvpInfer.cs_ind [[NestedMvpInfer.cs_delta_l]]] Sort.type0
+       (cvc_list (tConst cva_natalias1_name [])) (cvc_list nmc_nat),
+     e1c_tr [NestedMvpInfer.cs_ind []] Sort.type0 (cvc_list nmc_nat) nmc_nat,
+     e1c_tr [NestedMvpInfer.cs_app [] [] [] [NestedMvpInfer.cs_delta_l]] Sort.type0
+       (cvc_app cvc_P_name cva_natalias) (cvc_app cvc_Q_name nmc_nat),
+     e1c_tr [NestedMvpInfer.cs_app [] [] [] [NestedMvpInfer.cs_delta_l]] Sort.type0
+       (cvc_app cvc_P_name cva_natalias)
+       (tApp nm_name cvc_s1 Sort.type0 (tSort Sort.type0) (tSort Sort.type0) (tConst cvc_P_name []) nmc_nat),
+     e1c_tr [NestedMvpInfer.cs_app [] [] [] [NestedMvpInfer.cs_delta_l]] Sort.type1
+       (cvc_app cvc_P_name cva_natalias) (cvc_app cvc_P_name nmc_nat),
+     e1c_tr [NestedMvpInfer.cs_app [] [] [] []] Sort.type0
+       (cvc_app cvc_P_name cva_natalias) (cvc_app cvc_P_name nmc_nat))
+    = (false, false, false, false, false, false, false, false, false, false, false).
+  Proof. vm_compute. reflexivity. Qed.
+  (** The table-driven oracle with a congruence trace. *)
+  Definition cvc_tbl_check tbl md :=
+    mvp_indexed_cvb (NestedMvpConv.mvp_cv_table
+        (NestedMvpInfer.mvp_ext_lookup cvc_env nm_source md) NestedMvpInfer.mvp_poly_inst tbl)
+      cvc_env nm_source (mvp_target_name cvc_env nm_source) md.
+  Example cvc_table :
+    (cvc_tbl_check [(cvc_list cva_natalias, (cvc_list nmc_nat, [NestedMvpInfer.cs_ind [[NestedMvpInfer.cs_delta_l]]]))]
+       (cvc_ix_block (cvc_list nmc_nat) (cvc_list cva_natalias)),
+     cvc_tbl_check [(cvc_list cva_natalias, (cvc_list nmc_nat, [NestedMvpInfer.cs_ind [[]]]))]
+       (cvc_ix_block (cvc_list nmc_nat) (cvc_list cva_natalias)),
+     cvc_tbl_check [] (cvc_ix_block (cvc_list nmc_nat) (cvc_list cva_natalias)))
+    = (true, false, false).
+  Proof. vm_compute. reflexivity. Qed.
+
+
+
+  (** E1 step 3: the copy-side and occurrence telescopes are checked up to
+      conversion.  Verdicts: (order check before step 3, order check, copy
+      check before step 3, copy check, capture gate before step 3, capture
+      gate, closed gate, environment); per key: (copy lead check before
+      step 3, now, container index context check before step 3, now). *)
+  Definition e1d_verdicts env md :=
+    let tg := mvp_target_name env nm_source in
+    (mvp_order_e1c_capb env nm_source tg md, mvp_order_capb env nm_source tg md,
+     mvp_copy_e1c_capb env nm_source tg md, mvp_copy_capb env nm_source tg md,
+     mvp_nested_cap_e1c_okb env nm_source md, mvp_nested_cap_okb env nm_source md,
+     mvp_nested_okb env nm_source md, mvp_env_okb ((nm_source, InductiveDecl md) :: env)).
+  Definition e1d_key env md cmd k :=
+    let tg := mvp_target_name env nm_source in
+    let ue := mvp_key_ue env nm_source k cmd tg md in
+    (NestedMvpILead.mvp_copy_lead_okb true env k.1.1 cmd,
+     NestedMvpCvLead.mvp_copy_lead_cvb (NestedMvpCvLead.mvp_copy_cv env) env k.1.1 cmd,
+     NestedMvpILead.mvp_copy_indices_keyb ue env k cmd,
+     NestedMvpCvLead.mvp_copy_indices_cvb (NestedMvpCvLead.mvp_copy_cv env) ue env k cmd).
+  Definition e1d_keys env md cmd :=
+    map (e1d_key env md cmd) (mvp_keys env nm_source (mvp_target_name env nm_source) md).
+  Definition cvl_natax := tConst cva_natax_name [].
+  Definition cvl_listalias := tConst cva_listalias_name [].
+  Example cvl_envs_ok :
+    (mvp_env_okb cvl_env, mvp_env_okb (cvl_lead_env nmc_nat), mvp_env_okb (cvl_lead_env cva_natalias),
+     mvp_env_okb (cvl_ix_env nmc_nat), mvp_env_okb (cvl_ix_env cva_natalias))
+    = (true, true, true, true, true).
+  Proof. vm_compute. reflexivity. Qed.
+  (** Occurrence index ([mvp_orig_inst_cvb]): [node (n : A) (v : vec Tree n)]
+      with [A] an abbreviation of [nat] is accepted in capture mode, by the
+      order check alone. *)
+  Example cvl_occ_accepted_cap :
+    (e1d_verdicts cvl_env (cvl_occ_block Sort.type0 cva_natalias),
+     e1d_verdicts cvl_env (cvl_occ_block Sort.type0 (tConst cva_natalias2_name [])))
+    = ((false, true, true, true, false, true, false, true),
+       (false, true, true, true, false, true, false, true)).
+  Proof. vm_compute. reflexivity. Qed.
+  Example cvl_occ_plain_unchanged :
+    e1d_verdicts cvl_env (cvl_occ_block Sort.type0 nmc_nat) = (true, true, true, true, true, true, true, true).
+  Proof. vm_compute. reflexivity. Qed.
+  (** Rejected: a constant without body, an abbreviation declared at another
+      sort, an abbreviation of another type. *)
+  Example cvl_occ_rejected :
+    (e1d_verdicts cvl_env (cvl_occ_block Sort.type0 cvl_natax),
+     e1d_verdicts cvl_env (cvl_occ_block Sort.type1 (tConst cva_natalias1_name [])),
+     e1d_verdicts cvl_env (cvl_occ_block Sort.type0 cvl_listalias))
+    = ((false, false, true, true, false, false, false, false),
+       (false, false, true, true, false, false, false, false),
+       (false, false, true, true, false, false, false, false)).
+  Proof. vm_compute. reflexivity. Qed.
+  (** Copy lead ([mvp_copy_lead_cvb]): the index arguments inside the
+      container, [lcons (n : X) (a : A) (v : cvl_lvec A n) : cvl_lvec A (S n)]
+      with [X] an abbreviation of [nat], accepted by the copy check alone. *)
+  Example cvl_lead_accepted_cap :
+    (e1d_verdicts (cvl_lead_env cva_natalias) cvl_lead_tree,
+     e1d_keys (cvl_lead_env cva_natalias) cvl_lead_tree (cvl_lvec_block cva_natalias))
+    = ((true, true, false, true, false, true, false, true), [(false, true, true, true)]).
+  Proof. vm_compute. reflexivity. Qed.
+  Example cvl_lead_plain_unchanged :
+    (e1d_verdicts (cvl_lead_env nmc_nat) cvl_lead_tree,
+     e1d_keys (cvl_lead_env nmc_nat) cvl_lead_tree (cvl_lvec_block nmc_nat))
+    = ((true, true, true, true, true, true, true, true), [(true, true, true, true)]).
+  Proof. vm_compute. reflexivity. Qed.
+  Example cvl_lead_rejected :
+    ((e1d_verdicts (cvl_lead_env cvl_natax) cvl_lead_tree,
+      e1d_keys (cvl_lead_env cvl_natax) cvl_lead_tree (cvl_lvec_block cvl_natax)),
+     (e1d_verdicts (cvl_lead_env cvl_listalias) cvl_lead_tree,
+      e1d_keys (cvl_lead_env cvl_listalias) cvl_lead_tree (cvl_lvec_block cvl_listalias)))
+    = (((true, true, false, false, false, false, false, false), [(false, false, true, true)]),
+       ((true, true, false, false, false, false, false, false), [(false, false, true, true)])).
+  Proof. vm_compute. reflexivity. Qed.
+  (** Container index context ([mvp_copy_indices_cvb], over
+      [mvp_ctx_check_cv]): [cvl_ivec (A : Type0) : forall m : X, vec nat m -> Type0]
+      with [X] an abbreviation of [nat]; the type of the second index is
+      typed up to conversion, and so are the index arguments [0] against [X]
+      in the container and at the occurrence. *)
+  Example cvl_ix_accepted_cap :
+    (e1d_verdicts (cvl_ix_env cva_natalias) cvl_ix_tree,
+     e1d_keys (cvl_ix_env cva_natalias) cvl_ix_tree (cvl_ivec_block cva_natalias))
+    = ((false, true, false, true, false, true, false, true), [(false, true, false, true)]).
+  Proof. vm_compute. reflexivity. Qed.
+  Example cvl_ix_plain_unchanged :
+    (e1d_verdicts (cvl_ix_env nmc_nat) cvl_ix_tree,
+     e1d_keys (cvl_ix_env nmc_nat) cvl_ix_tree (cvl_ivec_block nmc_nat))
+    = ((true, true, true, true, true, true, true, true), [(true, true, true, true)]).
+  Proof. vm_compute. reflexivity. Qed.
+  Example cvl_ix_rejected :
+    ((e1d_verdicts (cvl_ix_env cvl_natax) cvl_ix_tree,
+      e1d_keys (cvl_ix_env cvl_natax) cvl_ix_tree (cvl_ivec_block cvl_natax)),
+     (e1d_verdicts (cvl_ix_env cvl_listalias) cvl_ix_tree,
+      e1d_keys (cvl_ix_env cvl_listalias) cvl_ix_tree (cvl_ivec_block cvl_listalias)))
+    = (((false, false, false, false, false, false, false, false), [(false, false, false, false)]),
+       ((false, false, false, false, false, false, false, false), [(false, false, false, false)])).
+  Proof. vm_compute. reflexivity. Qed.
+  (** The oracle is an argument of these checks too: the table-driven oracle
+      in the place of the generator (right trace, wrong trace, no entry,
+      and a block that needs no conversion). *)
+  Definition cvl_tbl_order tbl md :=
+    mvp_order_cvb (NestedMvpConv.mvp_cv_table
+        (NestedMvpInfer.mvp_ext_lookup cvl_env nm_source md) NestedMvpInfer.mvp_poly_inst tbl)
+      cvl_env nm_source (mvp_target_name cvl_env nm_source) md.
+  Definition cvl_tbl_lead tbl :=
+    NestedMvpCvLead.mvp_copy_lead_cvb (NestedMvpConv.mvp_cv_table
+        (lookup_global (cvl_lead_env cva_natalias)) NestedMvpInfer.mvp_poly_inst tbl)
+      (cvl_lead_env cva_natalias) cvl_lvec_name (cvl_lvec_block cva_natalias).
+  Example cvl_table :
+    (cvl_tbl_order [(cva_natalias, (nmc_nat, [NestedMvpInfer.cs_delta_l]))] (cvl_occ_block Sort.type0 cva_natalias),
+     cvl_tbl_order [(cva_natalias, (nmc_nat, []))] (cvl_occ_block Sort.type0 cva_natalias),
+     cvl_tbl_order [] (cvl_occ_block Sort.type0 cva_natalias),
+     cvl_tbl_order [] (cvl_occ_block Sort.type0 nmc_nat),
+     cvl_tbl_lead [(cva_natalias, (nmc_nat, [NestedMvpInfer.cs_delta_l]))],
+     cvl_tbl_lead [(cva_natalias, (nmc_nat, [NestedMvpInfer.cs_delta_r]))],
+     cvl_tbl_lead [])
+    = (true, false, false, true, true, false, false).
+  Proof. vm_compute. reflexivity. Qed.
 
   (** G7b-1 (B9, first stage): a key argument may name the block at CLOSED
       index arguments.  [node (l : list (T 0)) : T 1] is accepted in the
@@ -1895,4 +2415,674 @@ Module ModelNestedEnvTests (Import Z : IZFU) (Import C : ChoiceOp Z).
   Proof. vm_compute. reflexivity. Qed.
   Example e4_pbox_cap_old_check : mvp_copy_g7e1_capb pbox_env nm_source (mvp_target_name pbox_env nm_source) kidx_pbox_cap_block = true.
   Proof. vm_compute. reflexivity. Qed.
+
+  (** E2 stage 1: explicit lifts.  [up_verdicts env md] is (closed gate,
+      capture gate without inputs, capture gate at [up_orc], environment
+      gate [mvp_env_okb], extended environment gate [mvp_env_okb_x] at
+      [up_orc]). *)
+  Definition up_verdicts env md :=
+    (mvp_nested_okb (orc := mvp_orc_none) env nm_source md,
+     mvp_nested_cap_okb (orc := mvp_orc_none) env nm_source md,
+     mvp_nested_cap_okb (orc := up_orc) env nm_source md,
+     mvp_env_okb ((nm_source, InductiveDecl md) :: env),
+     mvp_env_okb_x (orc := up_orc) ((nm_source, InductiveDecl md) :: env)).
+  Example up_env_ok : mvp_env_okb up_env = true.
+  Proof. vm_compute. reflexivity. Qed.
+  (** The lift oracle of the tests: [Set <= Type1] and [Type1 <= Type1]
+      hold, [Type1 <= Set] does not, and no lift leaves [SProp]. *)
+  Example up_orc_pairs :
+    (mvp_upb (mvp_orc := up_orc) Sort.type0 Sort.type1, mvp_upb (mvp_orc := up_orc) Sort.type1 Sort.type1,
+     mvp_upb (mvp_orc := up_orc) Sort.type1 Sort.type0, mvp_upb (mvp_orc := up_orc) sSProp Sort.type1)
+    = (true, true, false, false).
+  Proof. vm_compute. reflexivity. Qed.
+  (** Control shapes without lift: accepted by every gate. *)
+  Example up_tree_ctrl : up_verdicts up_env (up_tree_block up_set up_set) = (true, true, true, true, true).
+  Proof. vm_compute. reflexivity. Qed.
+  Example up_idx_ctrl : up_verdicts up_env (up_idx_block up_set up_set) = (true, true, true, true, true).
+  Proof. vm_compute. reflexivity. Qed.
+  (** Accepted since E2 stage 1, at the inputs [up_orc] only: a lifted
+      result index, [leaf : T (tUp Set Type1 nat)] (the inference of
+      [mvp_indexed_capb] reads the lift; rule [type_Up]). *)
+  Example up_idx_accepted :
+    (up_verdicts up_env (up_idx_block up_nat up_nat), up_verdicts up_env (up_idx_block up_set up_nat))
+    = ((false, false, true, false, true), (false, false, true, false, true)).
+  Proof. vm_compute. reflexivity. Qed.
+  (** Rejected: a lift whose inequality is false ([tUp Type1 Set Set]), a
+      lift at the wrong source sort ([tUp Type1 Type2 nat], [nat : Set]),
+      and a valid lift whose target is not the expected sort
+      ([tUp Set Type2 nat] where [Type1] is expected: comparing types
+      modulo lifts is stage 2). *)
+  Example up_idx_rejected :
+    (up_verdicts up_env (up_idx_block up_set (tUp Sort.type1 Sort.type0 up_set)),
+     up_verdicts up_env (up_idx_block up_set (tUp Sort.type1 e4_type2 nmc_nat)),
+     up_verdicts up_env (up_idx_block up_set (tUp Sort.type0 e4_type2 nmc_nat)))
+    = ((false, false, false, false, false), (false, false, false, false, false), (false, false, false, false, false)).
+  Proof. vm_compute. reflexivity. Qed.
+  (** The decidable instance [mvp_env_okb_u]: the lift oracle is the
+      universe checker on the constraints of the environment, run on the
+      candidate pairs.  Accepted with the pair of the lift among the
+      candidates; rejected without candidates (this is the gate before E2),
+      and rejected for a false inequality even when it is proposed as a
+      candidate (the checker drops it). *)
+  Definition up_pairs : list (Sort.t × Sort.t) := [(Sort.type1, Sort.type0); (Sort.type0, Sort.type1)].
+  Example up_idx_u_gate :
+    (mvp_env_okb_u (up_genv ((nm_source, InductiveDecl (up_idx_block up_nat up_nat)) :: up_env)) up_pairs [],
+     mvp_env_okb_u (up_genv ((nm_source, InductiveDecl (up_idx_block up_nat up_nat)) :: up_env)) [] [],
+     mvp_env_okb_u (up_genv ((nm_source, InductiveDecl (up_idx_block up_nat (tUp Sort.type1 Sort.type0 up_set))) :: up_env)) up_pairs [])
+    = (true, false, false).
+  Proof. vm_compute. reflexivity. Qed.
+  (** A lift inside a block-free field, [c : up_pair (tUp Set Type1 nat) (tUp ..)]:
+      accepted by every gate, before E2 as well.  The gates do not type
+      block-free fields (the field is copied unchanged into the compiled
+      target; its typing comes from the well-formedness hypothesis of the
+      theorems), so an ill-typed lift there ([tUp Type1 Set Set]) is not
+      refused by the gate either. *)
+  Example up_field_accepted :
+    (up_verdicts up_env (up_tree_block up_nat up_set),
+     up_verdicts up_env (up_tree_block (tUp Sort.type1 Sort.type0 up_set) up_set))
+    = ((true, true, true, true, true), (true, true, true, true, true)).
+  Proof. vm_compute. reflexivity. Qed.
+
+  (** E2 stage 1 (E5 option T1): the oracle of the gate reads the table of
+      the external inputs.  With a generator that is given no declaration
+      (so that it finds no trace), the pair is accepted exactly when the
+      table holds a correct trace; the last component is the generator on
+      the real declarations, without table.  No fixture is known on which
+      the table accepts more than the generator at the level of the gate:
+      the table is the entry point for traces produced outside. *)
+  Definition up_tbl_orc (tr : NestedMvpInfer.mvp_ctrace) : NestedMvpInfer.mvp_orc :=
+    {| NestedMvpInfer.mvp_upb := fun _ _ => false;
+       NestedMvpInfer.mvp_tbl := [(cva_natalias, (nmc_nat, tr))];
+       NestedMvpInfer.mvp_extb := false |}.
+  Example up_table :
+    (NestedMvpConv.mvp_cv_ext (lookup_global cva_env) NestedMvpInfer.mvp_poly_inst
+       (orc := up_tbl_orc [NestedMvpInfer.cs_delta_l]) [] [] Sort.type0 cva_natalias nmc_nat,
+     NestedMvpConv.mvp_cv_ext (lookup_global cva_env) NestedMvpInfer.mvp_poly_inst
+       (orc := up_tbl_orc []) [] [] Sort.type0 cva_natalias nmc_nat,
+     NestedMvpConv.mvp_cv_ext (lookup_global cva_env) NestedMvpInfer.mvp_poly_inst
+       (orc := NestedMvpInfer.mvp_orc_none) [] [] Sort.type0 cva_natalias nmc_nat,
+     NestedMvpConv.mvp_cv_ext (lookup_global cva_env) NestedMvpInfer.mvp_poly_inst
+       (orc := NestedMvpInfer.mvp_orc_none) cva_env [] Sort.type0 cva_natalias nmc_nat)
+    = (true, false, false, true).
+  Proof. vm_compute. reflexivity. Qed.
+  (** E2 stage 1b: a closed key argument with a lift,
+      [p : up_pair (tUp Set Type1 nat) Tree].  Accepted at the inputs
+      [up_orc] only ([mvp_up_arg_okb], the closed inference with the lift
+      case); before stage 1b the copy check refused it at every input. *)
+  Example up_key_accepted :
+    (up_verdicts up_env (up_tree_block up_set up_nat), up_verdicts up_env (up_tree_block up_nat up_nat))
+    = ((false, false, true, false, true), (false, false, true, false, true)).
+  Proof. vm_compute. reflexivity. Qed.
+
+  (** Rejected at every input: a key argument whose lift has a false
+      inequality ([tUp Type1 Set Set]), a wrong source sort
+      ([tUp Type1 Type2 nat]), or the wrong target sort for the parameter
+      ([tUp Set Type2 nat] where [Type1] is expected). *)
+  Example up_key_rejected :
+    (up_verdicts up_env (up_tree_block up_set (tUp Sort.type1 Sort.type0 up_set)),
+     up_verdicts up_env (up_tree_block up_set (tUp Sort.type1 e4_type2 nmc_nat)),
+     up_verdicts up_env (up_tree_block up_set (tUp Sort.type0 e4_type2 nmc_nat)))
+    = ((false, false, false, false, false), (false, false, false, false, false),
+       (false, false, false, false, false)).
+  Proof. vm_compute. reflexivity. Qed.
+
+  (** The same through the decidable top-level gate: accepted with the
+      candidate pairs, rejected without them. *)
+  Example up_key_u_gate :
+    (mvp_env_okb_u (up_genv ((nm_source, InductiveDecl (up_tree_block up_set up_nat)) :: up_env)) up_pairs [],
+     mvp_env_okb_u (up_genv ((nm_source, InductiveDecl (up_tree_block up_set up_nat)) :: up_env)) [] [])
+    = (true, false).
+  Proof. vm_compute. reflexivity. Qed.
+
+  (** E2 stage 2: types equal up to outer lifts ([mvp_cv_lift], third
+      oracle of [mvp_cv_ext]).  [up_raise_block ity i] is
+      [T : ity -> Type0 := leaf : T i | node (u : list U) : T i];
+      [up_lower_block fty s] is
+      [T : nat -> s := leaf : T 0 | node (n : fty) (u : list U) : T n]. *)
+  Definition up_lidx_block (ity : term) (isort tsort : Sort.t) (i : term) (node : nested_constructor_view) :=
+    nested_declaration_block nm_source Monomorphic_ctx []
+      [{| nbv_name := "T"; nbv_captures := [];
+          nbv_indices := [{| nb_name := nm_name; nb_sort := isort; nb_type := ity |}];
+          nbv_sort := tsort;
+          nbv_elimination := IntoAny; nbv_relevance := Relevant;
+          nbv_constructors := [("leaf", ncv_result [i]); ("node", node)] |}; idx_u_view] [].
+  Definition up_lidx_node (fty : term) (fsort tsort : Sort.t) :=
+    ncv_argument nm_name fsort tsort (nfv_constant fty) (ncv_argument nm_name Sort.type0 tsort idx_list_u (ncv_result [tRel 1])).
+  Definition up_raise_block (ity : term) (i : term) :=
+    up_lidx_block ity Sort.type1 Sort.type0 i (idx_arg idx_list_u (ncv_result [i])).
+  Definition up_lower_block (fty : term) (tsort : Sort.t) :=
+    up_lidx_block nmc_nat Sort.type0 tsort idx_zero (up_lidx_node fty Sort.type1 tsort).
+
+  Example up_lift_ctrl :
+    (up_verdicts up_env (up_raise_block nmc_nat idx_zero), up_verdicts up_env (up_lower_block nmc_nat Sort.type1))
+    = ((true, true, true, true, true), (true, true, true, true, true)).
+  Proof. vm_compute. reflexivity. Qed.
+
+  (** Accepted since stage 2, at the inputs [up_orc] only.  Raise: the
+      index type is [tUp Set Type1 nat] (also under a second lift) and the
+      index argument [0 : nat].  Lower: the field is
+      [n : tUp Set Type1 nat] and the index, of type [nat], is [n]. *)
+  Example up_raise_accepted :
+    (up_verdicts up_env (up_raise_block up_nat idx_zero),
+     up_verdicts up_env (up_raise_block (tUp Sort.type1 Sort.type1 up_nat) idx_zero))
+    = ((false, false, true, false, true), (false, false, true, false, true)).
+  Proof. vm_compute. reflexivity. Qed.
+  Example up_lower_accepted :
+    up_verdicts up_env (up_lower_block up_nat Sort.type1) = (false, false, true, false, true).
+  Proof. vm_compute. reflexivity. Qed.
+
+  (** Rejected at every input: the types differ under the lifts
+      ([Set : Type1] where [tUp Set Type1 nat] is expected); a layer of the
+      expected type is refused by the oracle ([tUp Type1 Set nat]); the
+      inferred type has a layer the inference does not type
+      ([n : tUp Type1 Type2 nat], wrong source sort) or the oracle refuses
+      ([n : tUp Type1 Set nat]). *)
+  Example up_lift_rejected :
+    (up_verdicts up_env (up_raise_block up_nat up_set),
+     up_verdicts up_env (up_raise_block (tUp Sort.type1 Sort.type0 nmc_nat) idx_zero),
+     up_verdicts up_env (up_lower_block (tUp Sort.type1 e4_type2 nmc_nat) Sort.type1),
+     up_verdicts up_env (up_lower_block (tUp Sort.type1 Sort.type0 nmc_nat) Sort.type1))
+    = ((false, false, false, false, false), (false, false, false, false, false),
+       (false, false, false, false, false), (false, false, false, false, false)).
+  Proof. vm_compute. reflexivity. Qed.
+
+  (** The oracle itself: at the inputs that refuse every lift it accepts
+      nothing ([mvp_cv_lift_none]); lifts under a binder are not crossed. *)
+  Example up_cv_lift :
+    (NestedMvpConv.mvp_cv_lift (lookup_global up_env) NestedMvpInfer.mvp_poly_inst (orc := up_orc) [] Sort.type1 nmc_nat up_nat,
+     NestedMvpConv.mvp_cv_lift (lookup_global up_env) NestedMvpInfer.mvp_poly_inst (orc := up_orc) [] Sort.type0 up_nat nmc_nat,
+     NestedMvpConv.mvp_cv_lift (lookup_global up_env) NestedMvpInfer.mvp_poly_inst (orc := mvp_orc_none) [] Sort.type1 nmc_nat up_nat,
+     NestedMvpConv.mvp_cv_lift (lookup_global up_env) NestedMvpInfer.mvp_poly_inst (orc := up_orc) [] e4_type2
+       (tProd nm_name Sort.type0 Sort.type1 nmc_nat up_nat) (tProd nm_name Sort.type0 Sort.type0 nmc_nat nmc_nat))
+    = (true, true, false, false).
+  Proof. vm_compute. reflexivity. Qed.
+
+
+  (** E2 stage 3 (K1): a lambda key whose body is a member of the block
+      under lifts.  The key of [k1_block c s key] is the family
+      [fun _ : nat => tUp Set Type1 U]; the copy of the container is taken
+      at the bare occurrence [U], and its field is typed at the source sort
+      [Set] of the lift.  Accepted at the inputs [up_orc] only: one binder,
+      two binders, and two consecutive lifts ([Set <= Type1 <= Type2]). *)
+  Definition k1e := k1_env Sort.type1.
+  Definition k1_single := k1_block k1box_name Sort.type1 (k1_lam Sort.type1 (k1_up k1_u)).
+  Example k1_env_ok :
+    (mvp_env_okb (k1_env Sort.type0), mvp_env_okb k1e, mvp_env_okb (k1_env e4_type2)) = (true, true, true).
+  Proof. vm_compute. reflexivity. Qed.
+  Example k1_lift_key_accepted :
+    (up_verdicts k1e k1_single,
+     up_verdicts k1e (k1_block k1box2_name Sort.type1 (k1_lam2 Sort.type1 (k1_up k1_u))),
+     up_verdicts (k1_env e4_type2)
+       (k1_block k1box_name e4_type2 (k1_lam e4_type2 (tUp Sort.type1 e4_type2 (k1_up k1_u)))))
+    = ((false, false, true, false, true), (false, false, true, false, true), (false, false, true, false, true)).
+  Proof. vm_compute. reflexivity. Qed.
+
+  (** The copy of the container: sort [Type1], and its field [p] is the
+      bare member of the target, at the sort [Set]. *)
+  Example k1_lift_key_copy :
+    map (fun b => (b.(ind_name), b.(ind_sort) == Sort.type1,
+           map (fun c => map (fun d => (d.(decl_type) == tInd (mkInd (mvp_target_name k1e nm_source) 1) [] [],
+                                        d.(decl_sort) == Sort.type0)) c.(cstr_args)) b.(ind_ctors)))
+      (skipn 2 (mvp_compile k1e nm_source (mvp_target_name k1e nm_source) k1_single).(ind_bodies))
+    = [("k1box", true, [[(true, true); (false, true)]])].
+  Proof. vm_compute. reflexivity. Qed.
+
+  (** Rejected at every input: a lift at the wrong source sort
+      ([tUp Type1 Type1 U] where [U : Set]), a lift to another sort than the
+      one of the family ([tUp Set Type2 U] where [Type1] is expected), a
+      lifted body that is not a member of the block ([tUp Set Type1 (list U)]),
+      and a lifted key body used under a product in the container
+      ([k1pfbox], whose field is [forall n, P n]). *)
+  Example k1_lift_key_rejected :
+    (up_verdicts k1e (k1_block k1box_name Sort.type1 (k1_lam Sort.type1 (tUp Sort.type1 Sort.type1 k1_u))),
+     up_verdicts k1e (k1_block k1box_name Sort.type1 (k1_lam Sort.type1 (tUp Sort.type0 e4_type2 k1_u))),
+     up_verdicts k1e (k1_block k1box_name Sort.type1 (k1_lam Sort.type1 (k1_up (k1_list k1_u)))),
+     up_verdicts k1e (k1_block k1pfbox_name Sort.type1 (k1_lam Sort.type1 (k1_up k1_u))))
+    = ((false, false, false, false, false), (false, false, false, false, false),
+       (false, false, false, false, false), (false, false, false, false, false)).
+  Proof. vm_compute. reflexivity. Qed.
+
+  (** A lift refused by the oracle: [tUp Type1 Set Tree] for [Tree : Type1]
+      in a family at [Set].  Rejected at [up_orc]; the capture gate would
+      accept the block at inputs answering [true] to every query, so the
+      rejection is the oracle's. *)
+  Definition k1_bad :=
+    k1_block_f k1box_name Sort.type1 Sort.type0 (k1_lam Sort.type0 (tUp Sort.type1 Sort.type0 nrs_tree)).
+  Example k1_lift_key_oracle_refuses :
+    (up_verdicts (k1_env Sort.type0) k1_bad,
+     mvp_nested_cap_okb (orc := k1_lying_orc) (k1_env Sort.type0) nm_source k1_bad)
+    = ((false, false, false, false, false), true).
+  Proof. vm_compute. reflexivity. Qed.
+
+  (** The sorts of a key lift are universe-closed and declared: the check
+      [mvp_ue_sortb] fails without a level set, on a universe variable, and
+      holds on the sorts over a declared level. *)
+  Example k1_lift_sorts_pin :
+    (mvp_ue_sortb None Sort.type0,
+     mvp_ue_sortb (Some (LevelSet.singleton Level.lzero)) (sType (Universe.make' (Level.lvar 0))),
+     mvp_ue_sortb (Some (LevelSet.singleton Level.lzero)) Sort.type0,
+     mvp_ue_sortb (Some (LevelSet.singleton Level.lzero)) Sort.type1)
+    = (false, false, true, true).
+  Proof. vm_compute. reflexivity. Qed.
+
+  (** Invariance (instances of [mvp_k1_invariance]): the block above was
+      refused by the previous field check; blocks accepted before stage 3
+      pass the previous field check and the validity of the previous
+      copies, and keep their compiled target. *)
+  Example k1_new_block_previously_refused :
+    (mvp_fields_okb_s2 k1e nm_source (mvp_target_name k1e nm_source) k1_single,
+     mvp_fields_okb k1e nm_source (mvp_target_name k1e nm_source) k1_single) = (false, true).
+  Proof. vm_compute. reflexivity. Qed.
+  Example k1_previous_targets_unchanged :
+    (mvp_fields_okb_s2 p2fbox_env nm_source (mvp_target_name p2fbox_env nm_source) p2ftree_lam_block,
+     mvp_copies_validb_s2 p2fbox_env nm_source (mvp_target_name p2fbox_env nm_source) p2ftree_lam_block,
+     mvp_compile p2fbox_env nm_source (mvp_target_name p2fbox_env nm_source) p2ftree_lam_block
+     == mvp_compile_s2 p2fbox_env nm_source (mvp_target_name p2fbox_env nm_source) p2ftree_lam_block,
+     mvp_fields_okb_s2 pbox_env nm_source (mvp_target_name pbox_env nm_source) kidx_pbox_cap_block,
+     mvp_copies_validb_s2 pbox_env nm_source (mvp_target_name pbox_env nm_source) kidx_pbox_cap_block,
+     mvp_compile pbox_env nm_source (mvp_target_name pbox_env nm_source) kidx_pbox_cap_block
+     == mvp_compile_s2 pbox_env nm_source (mvp_target_name pbox_env nm_source) kidx_pbox_cap_block)
+    = (true, true, true, true, true, true).
+  Proof. vm_compute. reflexivity. Qed.
+
+  (** Option (d) of the real-block plan, step a: a function at a result
+      index ([tLambda] case of [mvp_infer_cv]) and the comparison that
+      ignores binder names ([mvp_cv_alpha], fourth oracle of [mvp_cv_ext]).
+      Both are guarded by the mode flag [mvp_extb], off at [mvp_orc_none]
+      and at [mvp_orc_base _], on at [mvp_orc_check _ _] ([up_orc]).
+      [lam_idx_block i] is
+      [T : (nat -> nat) -> Type0 := leaf : T idx_fn | node (u : list U) : T i].
+      Verdicts: (closed gate, capture gate at [mvp_orc_none], capture gate
+      at the inputs of [up_orc] with the flag off, capture gate at [up_orc],
+      [mvp_env_okb], [mvp_env_okb_x] at [up_orc]). *)
+  Definition lam_verdicts env md :=
+    (mvp_nested_okb (orc := mvp_orc_none) env nm_source md,
+     mvp_nested_cap_okb (orc := mvp_orc_none) env nm_source md,
+     mvp_nested_cap_okb (orc := mvp_orc_base up_orc) env nm_source md,
+     mvp_nested_cap_okb (orc := up_orc) env nm_source md,
+     mvp_env_okb ((nm_source, InductiveDecl md) :: env),
+     mvp_env_okb_x (orc := up_orc) ((nm_source, InductiveDecl md) :: env)).
+  Definition lam_arrow := tProd nm_name Sort.type0 Sort.type0 nmc_nat nmc_nat.
+  Definition lam_x := mkBindAnn (nNamed "x") Relevant.
+  Definition lam_irr := mkBindAnn nAnon Irrelevant.
+  Definition lam_idx_block (i : term) :=
+    nested_declaration_block nm_source Monomorphic_ctx []
+      [{| nbv_name := "T"; nbv_captures := [];
+          nbv_indices := [{| nb_name := nm_name; nb_sort := Sort.sort_of_product Sort.type0 Sort.type0;
+                             nb_type := lam_arrow |}];
+          nbv_sort := Sort.type0;
+          nbv_elimination := IntoAny; nbv_relevance := Relevant;
+          nbv_constructors := [("leaf", ncv_result [tConst idx_fn_name []]);
+             ("node", idx_arg idx_list_u (ncv_result [i]))] |}; idx_u_view] [].
+  Definition lam_tm (na : aname) (body : term) := tLambda na Sort.type0 Sort.type0 nmc_nat nmc_nat body.
+  (** Unchanged: the same block with a constant at the index. *)
+  Example lam_ctrl_unchanged :
+    lam_verdicts idx_fn_env (lam_idx_block (tConst idx_fn_name [])) = (true, true, true, true, true, true).
+  Proof. vm_compute. reflexivity. Qed.
+  (** Accepted with the flag on only: [fun _ : nat => 0-th variable] with
+      the binder of the declared index type (the lambda case alone), the
+      same with a named binder [x] (the inferred product differs from the
+      declared one in the binder name: [mvp_cv_alpha]), and
+      [fun x : nat => S x]. *)
+  Example lam_accepted :
+    (lam_verdicts idx_fn_env (lam_idx_block (lam_tm nm_name (tRel 0))),
+     lam_verdicts idx_fn_env (lam_idx_block (lam_tm lam_x (tRel 0))),
+     lam_verdicts idx_fn_env (lam_idx_block (lam_tm lam_x (idx_succ (tRel 0)))))
+    = ((false, false, false, true, false, true), (false, false, false, true, false, true),
+       (false, false, false, true, false, true)).
+  Proof. vm_compute. reflexivity. Qed.
+  (** Rejected at every input: a body of another type
+      ([fun x : nat => idx_fn]), a binder whose relevance is not the one of
+      its sort, a wrong codomain sort annotation, and a function of another
+      type ([fun x : Type0 => 0]). *)
+  Example lam_rejected :
+    (lam_verdicts idx_fn_env (lam_idx_block (lam_tm lam_x (tConst idx_fn_name []))),
+     lam_verdicts idx_fn_env (lam_idx_block (lam_tm lam_irr (tRel 0))),
+     lam_verdicts idx_fn_env (lam_idx_block (tLambda lam_x Sort.type0 Sort.type1 nmc_nat nmc_nat (tRel 0))),
+     lam_verdicts idx_fn_env (lam_idx_block (tLambda lam_x Sort.type1 Sort.type0 (tSort Sort.type0) nmc_nat idx_zero)))
+    = ((false, false, false, false, false, false), (false, false, false, false, false, false),
+       (false, false, false, false, false, false), (false, false, false, false, false, false)).
+  Proof. vm_compute. reflexivity. Qed.
+  (** The oracle alone, [nat -> nat] with a named binder against the
+      anonymous one: accepted with the flag on, refused with the flag off;
+      refused for binders of different relevance and for another codomain;
+      accepted under a binder ([nat -> nat -> nat]). *)
+  Definition lam_cv (o : mvp_orc) (T B : term) :=
+    NestedMvpConv.mvp_cv_ext (lookup_global idx_fn_env) NestedMvpInfer.mvp_poly_inst (orc := o)
+      idx_fn_env [] (Sort.sort_of_product Sort.type0 Sort.type0) T B.
+  Definition lam_prod na B := tProd na Sort.type0 Sort.type0 nmc_nat B.
+  Example lam_alpha_oracle :
+    (lam_cv up_orc (lam_prod lam_x nmc_nat) (lam_prod nm_name nmc_nat),
+     lam_cv (mvp_orc_base up_orc) (lam_prod lam_x nmc_nat) (lam_prod nm_name nmc_nat),
+     lam_cv up_orc (lam_prod lam_irr nmc_nat) (lam_prod nm_name nmc_nat),
+     lam_cv up_orc (lam_prod lam_x nmc_nat) (lam_prod nm_name (tInd (mkInd nmc_list_name 0) [] [nmc_nat])),
+     lam_cv up_orc (lam_prod lam_x (lam_prod lam_x nmc_nat)) (lam_prod nm_name (lam_prod nm_name nmc_nat)))
+    = (true, false, false, false, true).
+  Proof. vm_compute. reflexivity. Qed.
+  (** Previous targets: [mvp_compile] has no external-input argument (it
+      does not typecheck with one), so the compiled target of a block does
+      not depend on the flag and no target changed with this step. *)
+
+  (** *** Gate gap (d1b): one β step at the head of the expected type
+
+      [mvp_cv_beta]: the expected type is a β-redex [(fun x => body) a] and
+      the inferred type is its reduct.  Here the type of the index of [T]
+      is the redex [(fun _ : nat => nat) 0]; the indices [0] and [1] of the
+      constructors infer [nat].  Verdicts as in [lam_verdicts]. *)
+  Definition beta_redex (na : aname) (body a : term) :=
+    tApp nm_name Sort.type0 Sort.type1 nmc_nat (tSort Sort.type0)
+      (tLambda na Sort.type0 Sort.type1 nmc_nat (tSort Sort.type0) body) a.
+  Definition beta_idx_block (ity : term) (i : term) :=
+    nested_declaration_block nm_source Monomorphic_ctx []
+      [{| nbv_name := "T"; nbv_captures := [];
+          nbv_indices := [{| nb_name := nm_name; nb_sort := Sort.type0; nb_type := ity |}];
+          nbv_sort := Sort.type0;
+          nbv_elimination := IntoAny; nbv_relevance := Relevant;
+          nbv_constructors := [("leaf", ncv_result [idx_zero]);
+             ("node", idx_arg idx_list_u (ncv_result [i]))] |}; idx_u_view] [].
+  (** Unchanged: the same block with the reduct as index type. *)
+  Example beta_ctrl_unchanged :
+    lam_verdicts idx_fn_env (beta_idx_block nmc_nat (idx_succ idx_zero)) = (true, true, true, true, true, true).
+  Proof. vm_compute. reflexivity. Qed.
+  (** Accepted with the flag on only; the binder name of the lambda need
+      not be the one of the application node. *)
+  Example beta_accepted :
+    (lam_verdicts idx_fn_env (beta_idx_block (beta_redex lam_x nmc_nat idx_zero) (idx_succ idx_zero)),
+     lam_verdicts idx_fn_env (beta_idx_block (beta_redex nm_name nmc_nat idx_zero) (idx_succ idx_zero)))
+    = ((false, false, false, true, false, true), (false, false, false, true, false, true)).
+  Proof. vm_compute. reflexivity. Qed.
+  (** Refused neighbour: an index that is not of the reduct type. *)
+  Example beta_rejected :
+    lam_verdicts idx_fn_env (beta_idx_block (beta_redex lam_x nmc_nat idx_zero) (tConst idx_fn_name []))
+    = (false, false, false, false, false, false).
+  Proof. vm_compute. reflexivity. Qed.
+  (** The oracle alone: accepted; flag off; inferred type not the reduct;
+      body not typed at the codomain annotation; another comparison sort. *)
+  Definition beta_cv (o : mvp_orc) (s : Sort.t) (T B : term) :=
+    NestedMvpConv.mvp_cv_ext (lookup_global idx_fn_env) NestedMvpInfer.mvp_poly_inst (orc := o) idx_fn_env [] s T B.
+  Example beta_oracle :
+    (beta_cv up_orc Sort.type0 nmc_nat (beta_redex lam_x nmc_nat idx_zero),
+     beta_cv (mvp_orc_base up_orc) Sort.type0 nmc_nat (beta_redex lam_x nmc_nat idx_zero),
+     beta_cv up_orc Sort.type0 (tInd (mkInd nmc_list_name 0) [] [nmc_nat]) (beta_redex lam_x nmc_nat idx_zero),
+     beta_cv up_orc Sort.type0 idx_zero (beta_redex lam_x idx_zero idx_zero),
+     beta_cv up_orc Sort.type1 nmc_nat (beta_redex lam_x nmc_nat idx_zero))
+    = (true, false, false, false, false).
+  Proof. vm_compute. reflexivity. Qed.
+  (** Gate gap (d2): a block parameter variable as key argument.  The
+      container [nbox (n : nat) (A : Type0) := mk : A -> nbox n A] has a
+      value parameter; the block [Tree (n : nat) := leaf | node (h : nbox n
+      (Tree n))] passes its own parameter there.  [mvp_par_arg_okb] accepts
+      it (the variable is a block parameter whose declared type is,
+      syntactically, the closed type of the container parameter), under the
+      mode flag only: the six verdicts are those of [lam_verdicts]. *)
+  Definition nbox_name : kername := (MPfile [], "nbox").
+  Definition nbox_view :=
+   {| nbv_name := "nbox"; nbv_captures := []; nbv_indices := []; nbv_sort := Sort.type0;
+      nbv_elimination := IntoAny; nbv_relevance := Relevant;
+      nbv_constructors := [("mk", ncv_argument nm_name Sort.type0 Sort.type0 (nfv_constant (tRel 0))
+          (ncv_result [tRel 2; tRel 1]))] |}.
+  Definition nbox_block :=
+    nested_declaration_block nbox_name Monomorphic_ctx [ctxbox_n; nmd_parameter] [nbox_view] [].
+  Definition nbox_env := (nbox_name, InductiveDecl nbox_block) :: nmc_mix_env.
+  Definition par_tree (ps : list term) := tInd (mkInd nm_source 0) [] ps.
+  Definition par_block (pars : list nested_binder) (leafres key res : list term) :=
+    nested_declaration_block nm_source Monomorphic_ctx pars
+     [{| nbv_name := "Tree"; nbv_captures := []; nbv_indices := []; nbv_sort := Sort.type0;
+         nbv_elimination := IntoAny; nbv_relevance := Relevant;
+         nbv_constructors := [("leaf", ncv_result leafres);
+           ("node", ncv_argument nm_name Sort.type0 Sort.type0
+              (nfv_constant (tInd (mkInd nbox_name 0) [] key)) (ncv_result res))] |}] [].
+  (** [Tree (n : nat) := leaf | node (h : nbox n (Tree n))] *)
+  Definition par_var_block := par_block [ctxbox_n] [tRel 0] [tRel 0; par_tree [tRel 0]] [tRel 1].
+  (** [Tree (n : nat) := leaf | node (h : nbox 0 (Tree n))]: a closed key
+      argument, accepted before this step. *)
+  Definition par_closed_block := par_block [ctxbox_n] [tRel 0] [idx_zero; par_tree [tRel 0]] [tRel 1].
+  (** [Tree (A : Type0) := leaf | node (h : nbox A (Tree A))]: the parameter
+      has another type than the container parameter. *)
+  Definition par_bad_block := par_block [nmd_parameter] [tRel 0] [tRel 0; par_tree [tRel 0]] [tRel 1].
+  (** [Tree (n m : nat) := leaf | node (h : nbox #j (Tree n m))] *)
+  Definition par_two_block (j : nat) :=
+    par_block [ctxbox_n; ctxbox_n] [tRel 1; tRel 0] [tRel j; par_tree [tRel 1; tRel 0]] [tRel 2; tRel 1].
+  (** A variable beyond the block parameters. *)
+  Definition par_oob_block := par_block [ctxbox_n] [tRel 0] [tRel 1; par_tree [tRel 0]] [tRel 1].
+
+  Example par_env_ok : mvp_env_okb nbox_env = true.
+  Proof. vm_compute. reflexivity. Qed.
+  Example par_ctrl_unchanged :
+    lam_verdicts nbox_env par_closed_block = (true, true, true, true, true, true).
+  Proof. vm_compute. reflexivity. Qed.
+  Example par_accepted :
+    (lam_verdicts nbox_env par_var_block,
+     lam_verdicts nbox_env (par_two_block 1),
+     lam_verdicts nbox_env (par_two_block 0))
+    = ((false, false, false, true, false, true),
+       (false, false, false, true, false, true),
+       (false, false, false, true, false, true)).
+  Proof. vm_compute. reflexivity. Qed.
+  Example par_rejected :
+    (lam_verdicts nbox_env par_bad_block, lam_verdicts nbox_env par_oob_block)
+    = ((false, false, false, false, false, false), (false, false, false, false, false, false)).
+  Proof. vm_compute. reflexivity. Qed.
+  (** The key-argument check alone, at the three inputs (no inputs, the
+      inputs of [up_orc] with the flag off, [up_orc]). *)
+  Definition par_args (o : mvp_orc) (md : mutual_inductive_body) :=
+    let tg := mvp_target_name nbox_env nm_source in
+    map (fun k => match mvp_container nbox_env k with
+      | Some cmd =>
+        mvp_args_capb (orc := o) (Some (NestedMvpInfer.mvp_levels md cmd)) nbox_env tg md
+          (mvp_key_caps nbox_env nm_source tg md k) k cmd
+      | None => false end) (mvp_keys nbox_env nm_source tg md).
+  Example par_args_flag :
+    (par_args mvp_orc_none par_var_block, par_args (mvp_orc_base up_orc) par_var_block,
+     par_args up_orc par_var_block, par_args mvp_orc_none par_closed_block)
+    = ([false], [false], [true], [true]).
+  Proof. vm_compute. reflexivity. Qed.
+
+  (** Gate gaps after E2, step 1c (index side of the β keys).  The
+      container [pallc ix] is [pall] with the index binder [ix]; the block
+      [ptree_idx_in pallc_name] nests it with a β-redex field, so the index
+      side of the key ([mvp_beta_idx_okb]) is exercised.  With the index
+      binder [cva_natalias] (a constant unfolding to [nat]) the lead of the
+      specialised constructors agrees with the copy only up to δ: the
+      syntactic check [mvp_blead_okb] refuses it, the trace-checked
+      [mvp_blead_cvb] (flag on) accepts it. *)
+  Definition pallc_name : kername := (MPfile [], "pallc").
+  Definition idxc_alias_binder :=
+    {| nb_name := nm_name; nb_sort := Sort.type0; nb_type := cva_natalias |}.
+  Definition idxc_list_binder :=
+    {| nb_name := nm_name; nb_sort := Sort.type0; nb_type := tInd (mkInd nmc_list_name 0) [] [nmc_nat] |}.
+  Definition pallc_view (ix : nested_binder) :=
+    {| nbv_name := "pallc"; nbv_captures := []; nbv_indices := [ix]; nbv_sort := Sort.type0;
+       nbv_elimination := IntoAny; nbv_relevance := Relevant;
+       nbv_constructors := [("pall0", ncv_result [tRel 0; idx_zero]);
+         ("pallS", idx_arg (nfv_constant nmc_nat) (idx_arg (nfv_constant (pbox_app 1))
+            (idx_arg (nfv_recursive 0 [tRel 2; tRel 1]) (ncv_result [tRel 3; idx_succ (tRel 2)]))))] |}.
+  Definition pallc_block ix :=
+    nested_declaration_block pallc_name Monomorphic_ctx [pbox_param] [pallc_view ix] [].
+  Definition pallc_env ix := (pallc_name, InductiveDecl (pallc_block ix)) ::
+    (cva_natalias_name, ConstantDecl (cva_const (tSort Sort.type0) (Some nmc_nat))) :: nmc_mix_env.
+  Definition pallc_lam_block := ptree_idx_in pallc_name.
+  Example bidx_env_ok :
+    (mvp_env_okb (pallc_env idx_nat_binder), mvp_env_okb (pallc_env idxc_alias_binder)) = (true, true).
+  Proof. vm_compute. reflexivity. Qed.
+  (** Previously accepted blocks keep their verdicts ([pall] itself, and
+      [pallc] with the syntactic index binder). *)
+  Example bidx_ctrl_unchanged :
+    (lam_verdicts pall_env pall_lam_block, lam_verdicts (pallc_env idx_nat_binder) pallc_lam_block)
+    = ((false, true, true, true, true, true), (false, true, true, true, true, true)).
+  Proof. vm_compute. reflexivity. Qed.
+  Example bidx_accepted :
+    lam_verdicts (pallc_env idxc_alias_binder) pallc_lam_block = (false, false, false, true, false, true).
+  Proof. vm_compute. reflexivity. Qed.
+  (** Refused neighbour: an index binder that is not convertible to the
+      one of the block. *)
+  Example bidx_rejected :
+    lam_verdicts (pallc_env idxc_list_binder) pallc_lam_block = (false, false, false, false, false, false).
+  Proof. vm_compute. reflexivity. Qed.
+  (** The index side alone: no inputs, the inputs of [up_orc] with the
+      flag off, [up_orc], and [up_orc] in closed mode ([None]). *)
+  Definition bidx_parts env md :=
+    let tg := mvp_target_name env nm_source in
+    map (fun k => match mvp_container env k with
+      | Some cmd =>
+        [mvp_beta_idx_okb (orc := mvp_orc_none) env tg (Some []) k cmd;
+         mvp_beta_idx_okb (orc := mvp_orc_base up_orc) env tg (Some []) k cmd;
+         mvp_beta_idx_okb (orc := up_orc) env tg (Some []) k cmd;
+         mvp_beta_idx_okb (orc := up_orc) env tg None k cmd]
+      | None => [] end) (mvp_keys env nm_source tg md).
+  Example bidx_parts_flag :
+    (bidx_parts pall_env pall_lam_block,
+     bidx_parts (pallc_env idxc_alias_binder) pallc_lam_block,
+     bidx_parts (pallc_env idxc_list_binder) pallc_lam_block)
+    = ([[true; true; true; false]], [[false; false; true; false]], [[false; false; false; false]]).
+  Proof. vm_compute. reflexivity. Qed.
+
+  (** Gate gaps after E2, step 1c (c1): a closed constant as domain
+      annotation of a β-field redex.  [pboxc D (P : D -> Type0) : Type0 :=
+      pb (n : D) (p : P n)] and [Tree := leaf | node (b : pboxc D (fun _ : D
+      => Tree))]: the copy of [pb] has the β-field [(fun _ : D => Tree) n],
+      whose domain annotation is [D].  With [D := nat] nothing changes; with
+      [D] a declared constant (with or without body) the field is accepted
+      in capture mode when the flag is on; an undeclared constant and a
+      domain which is itself a redex stay refused. *)
+  Definition pboxc_name : kername := (MPfile [], "pboxc").
+  Definition pboxc_param (D : term) := {| nb_name := nm_name; nb_sort := Sort.type1;
+    nb_type := tProd nm_name Sort.type0 Sort.type1 D (tSort Sort.type0) |}.
+  Definition pboxc_view (D : term) :=
+   {| nbv_name := "pboxc"; nbv_captures := []; nbv_indices := []; nbv_sort := Sort.type0;
+      nbv_elimination := IntoAny; nbv_relevance := Relevant;
+      nbv_constructors := [("pb", idx_arg (nfv_constant D)
+        (idx_arg (nfv_constant (tApp nm_name Sort.type0 Sort.type1 D (tSort Sort.type0) (tRel 1) (tRel 0)))
+          (ncv_result [tRel 2])))] |}.
+  Definition pboxc_block D := nested_declaration_block pboxc_name Monomorphic_ctx [pboxc_param D] [pboxc_view D] [].
+  Definition pboxc_env D := (pboxc_name, InductiveDecl (pboxc_block D)) ::
+    (cva_natax_name, ConstantDecl (cva_const (tSort Sort.type0) None)) ::
+    (cva_natalias_name, ConstantDecl (cva_const (tSort Sort.type0) (Some nmc_nat))) :: nmc_mix_env.
+  Definition ptreec_block (D : term) := nested_declaration_block nm_source Monomorphic_ctx []
+   [{| nbv_name := "Tree"; nbv_captures := []; nbv_indices := []; nbv_sort := Sort.type0;
+      nbv_elimination := IntoAny; nbv_relevance := Relevant;
+      nbv_constructors := [("leaf", ncv_result []);
+        ("node", idx_arg (nfv_constant (tInd (mkInd pboxc_name 0) []
+            [tLambda nm_name Sort.type0 Sort.type1 D (tSort Sort.type0) nrs_tree])) (ncv_result []))] |}] [].
+  Definition bdom_natax := tConst cva_natax_name [].
+  Definition bdom_unknown := tConst (MPfile [], "no_such_constant") [].
+  Definition bdom_redex := tApp nm_name Sort.type1 Sort.type1 (tSort Sort.type0) (tSort Sort.type0)
+    (tLambda nm_name Sort.type1 Sort.type1 (tSort Sort.type0) (tSort Sort.type0) (tRel 0)) nmc_nat.
+  Definition bdom_verdicts D := lam_verdicts (pboxc_env D) (ptreec_block D).
+  (** The container check of each key: no inputs, the inputs of [up_orc]
+      with the flag off, [up_orc]. *)
+  Definition bdom_parts D :=
+    let env := pboxc_env D in let md := ptreec_block D in
+    let tg := mvp_target_name env nm_source in
+    map (fun k => match mvp_container env k with
+      | Some cmd =>
+        [mvp_container_capb_at (orc := mvp_orc_none) None env nm_source k cmd tg md;
+         mvp_container_capb_at (orc := mvp_orc_base up_orc) None env nm_source k cmd tg md;
+         mvp_container_capb_at (orc := up_orc) None env nm_source k cmd tg md]
+      | None => [] end) (mvp_keys env nm_source tg md).
+  Example bdom_ctrl_unchanged :
+    (lam_verdicts pbox_env ptree_lam_block, bdom_verdicts nmc_nat, bdom_parts nmc_nat)
+    = ((false, true, true, true, true, true), (false, true, true, true, true, true), [[true; true; true]]).
+  Proof. vm_compute. reflexivity. Qed.
+  Example bdom_accepted :
+    (bdom_verdicts cva_natalias, bdom_parts cva_natalias, bdom_verdicts bdom_natax, bdom_parts bdom_natax)
+    = ((false, false, false, true, false, true), [[false; false; true]],
+       (false, false, false, true, false, true), [[false; false; true]]).
+  Proof. vm_compute. reflexivity. Qed.
+  Example bdom_rejected :
+    (bdom_verdicts bdom_unknown, bdom_parts bdom_unknown, bdom_verdicts bdom_redex, bdom_parts bdom_redex)
+    = ((false, false, false, false, false, false), [[false; false; false]],
+       (false, false, false, false, false, false), [[false; false; false]]).
+  Proof. vm_compute. reflexivity. Qed.
+
+  (** *** Gate gaps after E2, step 2b: the structural comparison [mvp_xcv]
+
+      Sixth oracle of [mvp_cv_ext], read only when the mode flag is on: one
+      δβ step at the head of the expected type ([c a] with [c] a constant
+      whose body is a lambda), then congruence under an inductive at the
+      SAME universe instance, under a lambda, and the stacked lift.
+      [xfam : nat -> Type0 := fun _ : nat => list nat]; the index of [T] has
+      type [xfam 0] and the indices of the constructors infer [list nat].
+      Verdicts as in [lam_verdicts]. *)
+  Definition xfam_name : kername := (MPfile [], "xfam").
+  Definition xfam_ty := tProd nm_name Sort.type0 Sort.type1 nmc_nat (tSort Sort.type0).
+  Definition xfam_lam (na : aname) (D body : term) := tLambda na Sort.type0 Sort.type1 D (tSort Sort.type0) body.
+  Definition xlist_nat := tInd (mkInd nmc_list_name 0) [] [nmc_nat].
+  Definition xnil := tConstruct (mkInd nmc_list_name 0) 0 [] [nmc_nat].
+  Definition xfam_env (body : option term) := (xfam_name, ConstantDecl (cva_const xfam_ty body)) :: pbox_env.
+  Definition xfam_app (a : term) :=
+    tApp nm_name Sort.type0 Sort.type1 nmc_nat (tSort Sort.type0) (tConst xfam_name []) a.
+  Definition xfam_idx_block (ity i : term) := nested_declaration_block nm_source Monomorphic_ctx []
+      [{| nbv_name := "T"; nbv_captures := [];
+          nbv_indices := [{| nb_name := nm_name; nb_sort := Sort.type0; nb_type := ity |}];
+          nbv_sort := Sort.type0; nbv_elimination := IntoAny; nbv_relevance := Relevant;
+          nbv_constructors := [("leaf", ncv_result [xnil]); ("node", idx_arg idx_list_u (ncv_result [i]))] |};
+       idx_u_view] [].
+  Definition xbody := Some (xfam_lam nm_name nmc_nat xlist_nat).
+  Example xcv_env_ok : (mvp_env_okb (xfam_env xbody), mvp_env_okb (xfam_env None)) = (true, true).
+  Proof. vm_compute. reflexivity. Qed.
+  (** Unchanged: the same block with the unfolded index type. *)
+  Example xcv_ctrl_unchanged :
+    lam_verdicts (xfam_env xbody) (xfam_idx_block xlist_nat xnil) = (true, true, true, true, true, true).
+  Proof. vm_compute. reflexivity. Qed.
+  (** Accepted with the flag on only. *)
+  Example xcv_accepted :
+    lam_verdicts (xfam_env xbody) (xfam_idx_block (xfam_app idx_zero) xnil)
+    = (false, false, false, true, false, true).
+  Proof. vm_compute. reflexivity. Qed.
+  (** Refused neighbours: an index that is not of the unfolded type; a
+      constant without body; a body whose lambda carries another binder name
+      than the application node (the δβ step asks the same binder); an
+      argument that is not typed at the domain. *)
+  Example xcv_rejected :
+    (lam_verdicts (xfam_env xbody) (xfam_idx_block (xfam_app idx_zero) idx_zero),
+     lam_verdicts (xfam_env None) (xfam_idx_block (xfam_app idx_zero) xnil),
+     lam_verdicts (xfam_env (Some (xfam_lam lam_x nmc_nat xlist_nat))) (xfam_idx_block (xfam_app idx_zero) xnil),
+     lam_verdicts (xfam_env xbody) (xfam_idx_block (xfam_app xnil) xnil))
+    = ((false, false, false, false, false, false), (false, false, false, false, false, false),
+       (false, false, false, false, false, false), (false, false, false, false, false, false)).
+  Proof. vm_compute. reflexivity. Qed.
+  (** The oracle alone, under an inductive and a lambda:
+      [pbox (fun x => list nat)] against [pbox (fun x => xfam x)].  Accepted;
+      flag off; another binder name on the left (same relevance: accepted);
+      an irrelevant binder; another domain; equal bodies under binders of
+      different names (refused: the bodies must differ); a closed argument
+      of the constant (accepted). *)
+  Definition xcv_cv (o : mvp_orc) (T B : term) :=
+    NestedMvpConv.mvp_cv_ext (lookup_global (xfam_env xbody)) NestedMvpInfer.mvp_poly_inst (orc := o)
+      (xfam_env xbody) [] Sort.type0 T B.
+  Definition xpbox (P : term) := tInd (mkInd pbox_name 0) [] [P].
+  Example xcv_oracle :
+    (xcv_cv up_orc (xpbox (xfam_lam lam_x nmc_nat xlist_nat)) (xpbox (xfam_lam lam_x nmc_nat (xfam_app (tRel 0)))),
+     xcv_cv (mvp_orc_base up_orc) (xpbox (xfam_lam lam_x nmc_nat xlist_nat))
+       (xpbox (xfam_lam lam_x nmc_nat (xfam_app (tRel 0)))),
+     xcv_cv up_orc (xpbox (xfam_lam nm_name nmc_nat xlist_nat)) (xpbox (xfam_lam lam_x nmc_nat (xfam_app (tRel 0)))),
+     xcv_cv up_orc (xpbox (xfam_lam lam_irr nmc_nat xlist_nat)) (xpbox (xfam_lam lam_x nmc_nat (xfam_app (tRel 0)))),
+     xcv_cv up_orc (xpbox (xfam_lam lam_x nmc_nat xlist_nat)) (xpbox (xfam_lam lam_x xlist_nat (xfam_app (tRel 0)))),
+     xcv_cv up_orc (xpbox (xfam_lam lam_x nmc_nat xlist_nat)) (xpbox (xfam_lam nm_name nmc_nat xlist_nat)),
+     xcv_cv up_orc (xpbox (xfam_lam lam_x nmc_nat xlist_nat)) (xpbox (xfam_lam lam_x nmc_nat (xfam_app idx_zero))))
+    = (true, false, true, false, false, false, true).
+  Proof. vm_compute. reflexivity. Qed.
+  (** The stacked lift, [tUp s s'' A] against [tUp s' s'' (tUp s s' A)]:
+      accepted; refused without lift oracle, for another base, for a wrong
+      middle sort, and at another comparison type. *)
+  Definition xcv_t2 := Sort.super Sort.type1.
+  Definition xcv_up (o : mvp_orc) (Ty T B : term) :=
+    NestedMvpConv.mvp_xcv (lookup_global (xfam_env xbody)) NestedMvpInfer.mvp_poly_inst (orc := o) T [] Ty B.
+  Example xcv_stacked_lift :
+    (xcv_up up_orc (tSort xcv_t2) (tUp Sort.type0 xcv_t2 nmc_nat)
+       (tUp Sort.type1 xcv_t2 (tUp Sort.type0 Sort.type1 nmc_nat)),
+     xcv_up mvp_orc_none (tSort xcv_t2) (tUp Sort.type0 xcv_t2 nmc_nat)
+       (tUp Sort.type1 xcv_t2 (tUp Sort.type0 Sort.type1 nmc_nat)),
+     xcv_up up_orc (tSort xcv_t2) (tUp Sort.type0 xcv_t2 nmc_nat)
+       (tUp Sort.type1 xcv_t2 (tUp Sort.type0 Sort.type1 xlist_nat)),
+     xcv_up up_orc (tSort xcv_t2) (tUp Sort.type0 xcv_t2 nmc_nat)
+       (tUp Sort.type1 xcv_t2 (tUp Sort.type0 Sort.type0 nmc_nat)),
+     xcv_up up_orc (tSort Sort.type1) (tUp Sort.type0 xcv_t2 nmc_nat)
+       (tUp Sort.type1 xcv_t2 (tUp Sort.type0 Sort.type1 nmc_nat)))
+    = (true, false, false, false, false).
+  Proof. vm_compute. reflexivity. Qed.
+  (** Previous targets: as for the other oracle steps, [mvp_compile] has no
+      external-input argument, so no compiled target depends on this step. *)
+
 End ModelNestedEnvTests.

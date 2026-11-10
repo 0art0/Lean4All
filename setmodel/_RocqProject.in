@@ -315,6 +315,7 @@ theories/NestedMvpTarget.v
 theories/NestedMvpTyping.v
 theories/NestedMvpInfer.v
 theories/NestedMvpReannot.v
+theories/NestedMvpElab.v
 theories/NestedMvpCtorTyping.v
 theories/NestedMvpBodyCheck.v
 theories/NestedMvpBodyCheckTests.v
@@ -326,6 +327,7 @@ theories/SupportedNestedSpec.v
 theories/NestedMvpIContainer.v
 theories/NestedMvpILead.v
 theories/NestedMvpConv.v
+theories/NestedMvpCvLead.v
 theories/NestedMvpCtxInst.v
 theories/SupportedNestedDec.v
 theories/ModelNestedGenv.v
@@ -347,6 +349,7 @@ theories/ModelTypedOccurrences.v
 theories/ModelNestedEnv.v
 theories/ModelNestedEnvTests.v
 theories/NestedMvpReannotTests.v
+theories/NestedMvpElabTests.v
 theories/NestedConsistency.v
 theories/NestedEnvConsistency.v
 theories/SupportedNestedTests.v

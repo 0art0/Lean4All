@@ -13,7 +13,7 @@
     strengthening in G1: a field that does not mention the preceding fields
     is inferred in the parameter context alone and weakened afterwards. *)
 From MetaRocq.Utils Require Import utils.
-From MetaRocq.Common Require Import config BasicAst Universes Environment EnvironmentTyping Reflect.
+From MetaRocq.Common Require Import config BasicAst Universes UniversesDec Environment EnvironmentTyping Reflect.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICLiftSubst
   PCUICTyping PCUICCumulativitySpec PCUICWfUniverses PCUICWeakeningTyp.
 From Stdlib Require Import ssreflect ssrbool.
@@ -446,6 +446,135 @@ Proof.
   now rewrite (mvp_infer_mono lk lk' oki hlk t Γ _ e).
 Qed.
 
+(** * E2 stage 1: the external inputs of the capture gate
+
+    The fully annotated system has no cumulativity: a type is moved to a
+    larger sort by an explicit lift [tUp s s' A] (rule [type_Up], side
+    condition [leq_sort (global_ext_constraints Σ) s s']).  The capture
+    gate does not see the universe constraints, so the application-aware
+    inference takes the decision of the side condition as a boolean ORACLE
+    [mvp_upb : sort -> sort -> bool].  The oracle is a field of the class
+    [mvp_orc] of EXTERNAL INPUTS of the capture gate, an implicit argument
+    of every check that uses one of them; the other field, [mvp_tbl], is
+    the external table of conversion traces of E5 option T1 (read by
+    [NestedMvpConv.mvp_gate_cv]; every trace is checked, so the table needs
+    no hypothesis).  The third field, [mvp_extb], is a MODE flag and no
+    oracle: it switches on the checks added after E2 stage 4 that do not
+    depend on a lift (the lambda case of [NestedMvpConv.mvp_infer_cv] and
+    the comparison of types up to binder names
+    [NestedMvpConv.mvp_cv_alpha]).  Each of them is sound for both values
+    of the flag; the flag only keeps the gate at [mvp_orc_none] literally
+    the function it was, so that [mvp_env_okb] is unchanged and the
+    extended gate stays of the [old || new] form.
+
+    Soundness asks that the lift oracle be sound for [leq_sort] over the
+    GLOBAL constraints of the environment (class [mvp_up_sound], found by
+    instance resolution), which are contained in the constraints of every
+    extension of it by a universe context ([mvp_up_sound_ext]).
+
+    - [mvp_orc_none] refuses every lift, has the empty table and the flag
+      off.  With it
+      the inference is the function it was before E2
+      ([mvp_infer_app_none], [NestedMvpConv.mvp_infer_cv_none]), and it is
+      sound over every constraint set ([mvp_up_none_sound]).
+    - [mvp_orc_check ϕ tbl] decides [leq_sort ϕ] by [leq0_universe_check]
+      ([mvp_up_check_sound], no hypothesis on [ϕ]); the flag is on.
+    - [mvp_orc_memo ϕ pairs tbl] decides the candidate [pairs] once, with
+      the same checker, and afterwards only looks a lift up among the
+      candidates that passed ([mvp_up_memo_sound], no hypothesis on [ϕ] nor
+      on [pairs]); the flag is on.  This is the instance of the top-level gate: on the
+      constraints of the quoted typing environment one query of the checker
+      costs seconds (see the handoff), and the inference meets the same
+      lift many times.
+    The closed gate ([mvp_infer]) has no lift case and no oracle. *)
+
+(** The conversion traces (see [NestedMvpConv]).  A trace is a list of
+    steps.  [cs_delta_l] / [cs_delta_r] unfold the head constant of the left
+    / right side.  [cs_ind] and [cs_app] are the congruence steps: they end
+    the trace (nothing may follow them) and carry one sub-trace per compared
+    component. *)
+Inductive mvp_cstep : Set :=
+| cs_delta_l | cs_delta_r
+| cs_ind (trs : list (list mvp_cstep))
+| cs_app (trA trB trf tra : list mvp_cstep).
+Definition mvp_ctrace := list mvp_cstep.
+
+Class mvp_orc := { mvp_upb : sort -> sort -> bool; mvp_tbl : list (term × term × mvp_ctrace); mvp_extb : bool }.
+
+Definition mvp_orc_none : mvp_orc := {| mvp_upb := fun _ _ => false; mvp_tbl := []; mvp_extb := false |}.
+
+(** The same inputs with the mode flag off: the inputs as they were at E2
+    stage 4. *)
+Definition mvp_orc_base (orc : mvp_orc) : mvp_orc :=
+  {| mvp_upb := @mvp_upb orc; mvp_tbl := @mvp_tbl orc; mvp_extb := false |}.
+
+Definition mvp_sort_leqb (chk : Universe.t -> Universe.t -> bool) (s s' : sort) : bool :=
+  match s, s' with
+  | sType u, sType u' => chk u u'
+  | sProp, sProp => true
+  | sSProp, sSProp => true
+  | _, _ => false
+  end.
+
+(** The universe state is prepared once, by the [let]. *)
+Definition mvp_orc_check (ϕ : UnivConstraintSet.t) (tbl : list (term × term × mvp_ctrace)) : mvp_orc :=
+  let chk := leq0_universe_check ϕ in
+  {| mvp_upb := mvp_sort_leqb chk; mvp_tbl := tbl; mvp_extb := true |}.
+
+(** The candidate pairs are decided once, by the [let]; a lift is then
+    accepted when it is one of the candidates that passed.  [pairs] is
+    untrusted. *)
+Definition mvp_orc_memo (ϕ : UnivConstraintSet.t) (pairs : list (Sort.t × Sort.t))
+  (tbl : list (term × term × mvp_ctrace)) : mvp_orc :=
+  let chk := leq0_universe_check ϕ in
+  let ok := filter (fun p => mvp_sort_leqb chk p.1 p.2) pairs in
+  {| mvp_upb := fun s s' => existsb (fun p => (p.1 == s) && (p.2 == s')) ok; mvp_tbl := tbl; mvp_extb := true |}.
+
+Class mvp_up_sound {orc : mvp_orc} (ϕ : UnivConstraintSet.t) : Prop :=
+  mvp_up_sound_prf : forall s s', mvp_upb s s' -> leq_sort ϕ s s'.
+
+(** One oracle accepts at least the lifts another does, and has the mode
+    flag on when the other has. *)
+Definition mvp_up_le (o1 o2 : mvp_orc) : Prop :=
+  (forall s s', @mvp_upb o1 s s' -> @mvp_upb o2 s s') /\ (@mvp_extb o1 -> @mvp_extb o2).
+
+Lemma mvp_up_none_le orc : mvp_up_le mvp_orc_none orc.
+Proof. split; [intros s s'|]; cbn; discriminate. Qed.
+
+Lemma mvp_up_base_le orc : mvp_up_le (mvp_orc_base orc) orc.
+Proof. split; [intros s s' h; exact h|cbn; discriminate]. Qed.
+
+Lemma mvp_up_base_sound {orc : mvp_orc} ϕ : mvp_up_sound ϕ -> @mvp_up_sound (mvp_orc_base orc) ϕ.
+Proof. intros h s s'. exact (h s s'). Qed.
+
+Lemma mvp_up_none_sound ϕ : @mvp_up_sound mvp_orc_none ϕ.
+Proof. intros s s'; cbn; discriminate. Qed.
+
+Lemma mvp_up_check_sound ϕ tbl : @mvp_up_sound (mvp_orc_check ϕ tbl) ϕ.
+Proof.
+  intros [| |u] [| |u']; cbn; try discriminate; try exact (fun _ => I).
+  intros h. exact (proj1 (leq0_universe_check_spec ϕ u u') h).
+Qed.
+
+Lemma mvp_up_memo_sound ϕ pairs tbl : @mvp_up_sound (mvp_orc_memo ϕ pairs tbl) ϕ.
+Proof.
+  intros s s'. cbn. move=> /existsb_exists [[a b] [hin heq]].
+  apply filter_In in hin as [_ hok]. cbn in heq, hok.
+  destruct (eqb_spec a s) as [e1|]; [|discriminate]. destruct (eqb_spec b s') as [e2|]; [|discriminate]. subst a b.
+  exact (mvp_up_check_sound ϕ tbl s s' hok).
+Qed.
+
+Lemma mvp_up_sound_sub {orc : mvp_orc} ϕ ϕ' :
+  UnivConstraintSet.Subset ϕ ϕ' -> mvp_up_sound ϕ -> mvp_up_sound ϕ'.
+Proof. intros hs h s s' hb. exact (leq_sort_subset _ _ _ _ hs (h s s' hb)). Qed.
+
+Lemma mvp_up_sound_ext {orc : mvp_orc} (Σ : global_env_ext) :
+  mvp_up_sound (global_constraints Σ.1) -> mvp_up_sound (global_ext_constraints Σ).
+Proof.
+  apply mvp_up_sound_sub. intros c hc. rewrite /global_ext_constraints.
+  apply UnivConstraintSet.union_spec. now right.
+Qed.
+
 (** * G7d: inference with applications and polymorphic instances
 
     [mvp_infer_app] is [mvp_infer] with one more case, the annotated
@@ -459,8 +588,91 @@ Qed.
     The instance oracle of the soundness theorem may use that the instance is
     universe-well-formed, which the theorem already assumes of the term: this
     is what [mvp_poly_inst] needs. *)
-Section InferApp.
+(** The application-aware inference as it was before E2 (no lift case), kept
+    as a reference: [mvp_infer_app] with the oracle [mvp_up_none] is this
+    function ([mvp_infer_app_none]). *)
+Section InferAppE1.
 Context (lk : kername -> option global_decl) (oki : universes_decl -> Instance.t -> bool).
+
+Fixpoint mvp_infer_app_e1 (Γ : context) (t : term) {struct t} : option term :=
+  match t with
+  | tRel n => option_map (fun d => lift0 (S n) d.(decl_type)) (nth_error Γ n)
+  | tSort s => Some (tSort (Sort.super s))
+  | tProd na s1 s2 A B =>
+    if relevance_of_sort s1 == binder_relevance na then
+      match mvp_infer_app_e1 Γ A, mvp_infer_app_e1 (Γ ,, vass na s1 A) B with
+      | Some (tSort s1'), Some (tSort s2') =>
+        if (s1' == s1) && (s2' == s2) then Some (tSort (Sort.sort_of_product s1 s2)) else None
+      | _, _ => None
+      end
+    else None
+  | tApp na sA sB A B f a =>
+    if relevance_of_sort sA == binder_relevance na then
+      match mvp_infer_app_e1 Γ A, mvp_infer_app_e1 (Γ ,, vass na sA A) B, mvp_infer_app_e1 Γ f, mvp_infer_app_e1 Γ a with
+      | Some TA, Some TB, Some Tf, Some Ta =>
+        if (TA == tSort sA) && (TB == tSort sB) && (Tf == tProd na sA sB A B) && (Ta == A)
+        then Some (B {0 := a}) else None
+      | _, _, _, _ => None
+      end
+    else None
+  | tConst c u =>
+    match lk c with
+    | Some (ConstantDecl cb) => if oki cb.(cst_universes) u then Some (subst_instance u cb.(cst_type)) else None
+    | _ => None
+    end
+  | tInd ind u args =>
+    match lk ind.(inductive_mind) with
+    | Some (InductiveDecl mdecl) =>
+      match nth_error mdecl.(ind_bodies) ind.(inductive_ind) with
+      | Some idecl =>
+        let fix inst (l : list term) (Δ : context) {struct l} : bool :=
+          match l, Δ with
+          | [], [] => true
+          | a :: l', d :: Δ' =>
+            match d.(decl_body), mvp_infer_app_e1 Γ a with
+            | None, Some T => (T == d.(decl_type)) && inst l' (subst_telescope [a] 0 Δ')
+            | _, _ => false
+            end
+          | _, _ => false
+          end in
+        if oki mdecl.(ind_universes) u && inst args (List.rev (ind_telescope mdecl idecl u))
+        then Some (tSort (subst_instance_sort u idecl.(ind_sort))) else None
+      | None => None
+      end
+    | _ => None
+    end
+  | tConstruct ind c u args =>
+    match lk ind.(inductive_mind) with
+    | Some (InductiveDecl mdecl) =>
+      match nth_error mdecl.(ind_bodies) ind.(inductive_ind) with
+      | Some idecl =>
+        match nth_error idecl.(ind_ctors) c with
+        | Some cdecl =>
+          let fix inst (l : list term) (Δ : context) {struct l} : bool :=
+            match l, Δ with
+            | [], [] => true
+            | a :: l', d :: Δ' =>
+              match d.(decl_body), mvp_infer_app_e1 Γ a with
+              | None, Some T => (T == d.(decl_type)) && inst l' (subst_telescope [a] 0 Δ')
+              | _, _ => false
+              end
+            | _, _ => false
+            end in
+          if oki mdecl.(ind_universes) u && inst args (List.rev (cstr_telescope ind mdecl cdecl u))
+          then Some (cstr_node_type ind mdecl cdecl u args) else None
+        | None => None
+        end
+      | None => None
+      end
+    | _ => None
+    end
+  | _ => None
+  end.
+
+End InferAppE1.
+
+Section InferApp.
+Context (lk : kername -> option global_decl) (oki : universes_decl -> Instance.t -> bool) {orc : mvp_orc}.
 
 Fixpoint mvp_infer_app (Γ : context) (t : term) {struct t} : option term :=
   match t with
@@ -534,6 +746,11 @@ Fixpoint mvp_infer_app (Γ : context) (t : term) {struct t} : option term :=
       end
     | _ => None
     end
+  | tUp s s' A =>
+    match mvp_infer_app Γ A with
+    | Some TA => if (TA == tSort s) && mvp_upb s s' then Some (tSort s') else None
+    | None => None
+    end
   | _ => None
   end.
 
@@ -584,7 +801,8 @@ Qed.
 Section Sound.
 Context {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext)
   (hlk : forall k, lk k = lookup_env Σ.1 k)
-  (hoki : forall ud u, oki ud u -> forallb (wf_universeb Σ) u -> consistent_instance_ext Σ ud u).
+  (hoki : forall ud u, oki ud u -> forallb (wf_universeb Σ) u -> consistent_instance_ext Σ ud u)
+  {hup : mvp_up_sound (global_constraints Σ.1)}.
 
 Theorem mvp_infer_app_sound t : forall Γ T, mvp_infer_app Γ t = Some T -> wf_local Σ Γ ->
   wf_universes Σ t -> Σ ;;; Γ |- t : T.
@@ -669,6 +887,13 @@ Proof.
         destruct (mvp_infer_app Γ a) as [Ta|] eqn:ha'; [|discriminate].
         destruct (Ta == ty) eqn:e; [|discriminate]. apply eqb_eq in e. subst Ta. cbn in hin.
         constructor; [exact (ha _ _ ha' hw hua)|exact (IH hual _ hin)].
+  - (* E2: the lift, by [type_Up] *)
+    cbn in hu. move/andP: hu => [/andP [_ hs'] huA].
+    destruct (mvp_infer_app Γ t) as [TA|] eqn:hA; [|discriminate].
+    destruct (TA == tSort s) eqn:e1; [|discriminate]. apply eqb_eq in e1. subst TA.
+    destruct (mvp_upb s s') eqn:e2; [|discriminate]. cbn in hi. injection hi as <-.
+    apply type_Up; [exact (IHt _ _ hA hw huA)|now apply/wf_sort_reflect|].
+    exact (mvp_up_sound_ext Σ hup _ _ e2).
 Qed.
 
 Corollary mvp_check_app_sound Γ t T : mvp_check_app Γ t T -> wf_local Σ Γ -> wf_universes Σ t -> Σ ;;; Γ |- t : T.
@@ -678,6 +903,79 @@ Proof.
 Qed.
 End Sound.
 End InferApp.
+
+(** E2 stage 1.  With the oracle that refuses every lift, the inference is
+    the function it was before E2. *)
+Lemma mvp_infer_app_none lk oki t :
+  forall Γ, mvp_infer_app lk oki (orc := mvp_orc_none) Γ t = mvp_infer_app_e1 lk oki Γ t.
+Proof.
+  induction t using term_forall_list_ind; intros Γ; cbn; try reflexivity.
+  - rewrite IHt1 IHt2. reflexivity.
+  - rewrite IHt1 IHt2 IHt3 IHt4. reflexivity.
+  - destruct (lk _) as [d|]; [|reflexivity].
+    destruct d as [|mdecl]; [reflexivity|]. destruct nth_error as [idecl|]; [|reflexivity].
+    match goal with |- (if _ && ?b then _ else _) = (if _ && ?b' then _ else _) =>
+      enough (hb : b = b') by (rewrite hb; reflexivity) end.
+    match goal with |- context [List.rev (ind_telescope ?m ?i ?u)] => generalize (List.rev (ind_telescope m i u)) as Δ end.
+    induction X as [|a l Pa X IHX]; intros Δ; destruct Δ as [|d Δ]; cbn; try reflexivity.
+    rewrite Pa. destruct (decl_body d); [reflexivity|]. destruct (mvp_infer_app_e1 lk oki Γ a); [|reflexivity].
+    rewrite IHX. reflexivity.
+  - destruct (lk _) as [d|]; [|reflexivity].
+    destruct d as [|mdecl]; [reflexivity|]. destruct nth_error as [idecl|]; [|reflexivity].
+    destruct nth_error as [cdecl|]; [|reflexivity].
+    match goal with |- (if _ && ?b then _ else _) = (if _ && ?b' then _ else _) =>
+      enough (hb : b = b') by (rewrite hb; reflexivity) end.
+    match goal with |- context [List.rev (cstr_telescope ?a ?m ?i ?u)] => generalize (List.rev (cstr_telescope a m i u)) as Δ end.
+    induction X as [|a l Pa X IHX]; intros Δ; destruct Δ as [|d Δ]; cbn; try reflexivity.
+    rewrite Pa. destruct (decl_body d); [reflexivity|]. destruct (mvp_infer_app_e1 lk oki Γ a); [|reflexivity].
+    rewrite IHX. reflexivity.
+  - destruct (mvp_infer_app lk oki Γ t); [|reflexivity]. rewrite andb_false_r. reflexivity.
+Qed.
+
+(** The inference grows with the oracle. *)
+Lemma mvp_infer_app_up_mono lk oki (up1 up2 : mvp_orc) (hle : mvp_up_le up1 up2) t :
+  forall Γ T, mvp_infer_app lk oki (orc := up1) Γ t = Some T -> mvp_infer_app lk oki (orc := up2) Γ t = Some T.
+Proof.
+  induction t using term_forall_list_ind; intros Γ T; cbn; try discriminate; auto.
+  - destruct (_ == _); [|discriminate].
+    destruct (mvp_infer_app lk oki (orc := up1) Γ t1) eqn:e1; [|discriminate]. rewrite (IHt1 _ _ e1).
+    destruct (mvp_infer_app lk oki (orc := up1) _ t2) eqn:e2; [|destruct t; try discriminate; destruct s3; discriminate].
+    rewrite (IHt2 _ _ e2). exact.
+  - destruct (_ == _); [|discriminate].
+    destruct (mvp_infer_app lk oki (orc := up1) Γ t1) eqn:e1; [|discriminate]. rewrite (IHt1 _ _ e1).
+    destruct (mvp_infer_app lk oki (orc := up1) _ t2) eqn:e2; [|discriminate]. rewrite (IHt2 _ _ e2).
+    destruct (mvp_infer_app lk oki (orc := up1) Γ t3) eqn:e3; [|discriminate]. rewrite (IHt3 _ _ e3).
+    destruct (mvp_infer_app lk oki (orc := up1) Γ t4) eqn:e4; [|discriminate]. rewrite (IHt4 _ _ e4). exact.
+  - destruct (lk _) as [d|]; [|discriminate].
+    destruct d as [|mdecl]; [discriminate|]. destruct nth_error as [idecl|]; [|discriminate].
+    destruct (oki _ _); cbn; [|discriminate].
+    match goal with |- (if ?b then _ else _) = _ -> (if ?b' then _ else _) = _ =>
+      enough (hb : b = true -> b' = true) by (destruct b; [intros h; now rewrite (hb eq_refl)|discriminate]) end.
+    match goal with |- context [List.rev (ind_telescope ?m ?i ?u)] => generalize (List.rev (ind_telescope m i u)) as Δ end.
+    induction X as [|a l Pa X IHX]; intros Δ; destruct Δ as [|d Δ]; cbn; try easy.
+    destruct (decl_body d); [discriminate|]. destruct (mvp_infer_app lk oki (orc := up1) Γ a) eqn:ea; [|discriminate].
+    rewrite (Pa _ _ ea). move/andP => [h1 h2]. rewrite h1. exact (IHX _ h2).
+  - destruct (lk _) as [d|]; [|discriminate].
+    destruct d as [|mdecl]; [discriminate|]. destruct nth_error as [idecl|]; [|discriminate].
+    destruct nth_error as [cdecl|]; [|discriminate].
+    destruct (oki _ _); cbn; [|discriminate].
+    match goal with |- (if ?b then _ else _) = _ -> (if ?b' then _ else _) = _ =>
+      enough (hb : b = true -> b' = true) by (destruct b; [intros h; now rewrite (hb eq_refl)|discriminate]) end.
+    match goal with |- context [List.rev (cstr_telescope ?a ?m ?i ?u)] => generalize (List.rev (cstr_telescope a m i u)) as Δ end.
+    induction X as [|a l Pa X IHX]; intros Δ; destruct Δ as [|d Δ]; cbn; try easy.
+    destruct (decl_body d); [discriminate|]. destruct (mvp_infer_app lk oki (orc := up1) Γ a) eqn:ea; [|discriminate].
+    rewrite (Pa _ _ ea). move/andP => [h1 h2]. rewrite h1. exact (IHX _ h2).
+  - destruct (mvp_infer_app lk oki (orc := up1) Γ t) eqn:e1; [|discriminate]. rewrite (IHt _ _ e1).
+    destruct (_ == _); [|discriminate]. cbn. destruct (@mvp_upb up1 s s') eqn:e2; [|discriminate].
+    now rewrite (proj1 hle _ _ e2).
+Qed.
+
+Lemma mvp_check_app_up_mono lk oki (up1 up2 : mvp_orc) (hle : mvp_up_le up1 up2) Γ t T :
+  mvp_check_app lk oki (orc := up1) Γ t T -> mvp_check_app lk oki (orc := up2) Γ t T.
+Proof.
+  rewrite /mvp_check_app. destruct (mvp_infer_app lk oki (orc := up1) Γ t) eqn:e; [|discriminate].
+  now rewrite (mvp_infer_app_up_mono lk oki up1 up2 hle t Γ _ e).
+Qed.
 
 (** The instance oracle of G7d: the empty instance of a monomorphic
     declaration, or any instance of the right length of a polymorphic
@@ -708,4 +1006,280 @@ Proof.
       rewrite /subst_instance /subst_instance_cstrs in hx.
       rewrite (UnivConstraintSetProp.fold_1b _ _ he) in hx.
       now apply UnivConstraintSetFact.empty_iff in hx.
+Qed.
+
+(** * E2 stage 1b: the closed inference with lifts
+
+    Closed key arguments are not checked by [mvp_infer_app] but by the closed
+    inference [mvp_infer] (no application, no conversion), which the closed
+    gate shares.  [mvp_infer_up] is [mvp_infer] with the lift case of
+    [mvp_infer_app]: with the inputs that refuse every lift it IS [mvp_infer]
+    ([mvp_infer_up_none]); every result is a result of [mvp_infer_app]
+    ([mvp_infer_up_app]), which gives its soundness.  [mvp_levels_upb] is the
+    level test [mvp_levels_okb] with a lift case, asking the oracle again so
+    that it is the old test at the trivial inputs. *)
+Section InferUp.
+Context (lk : kername -> option global_decl) (oki : universes_decl -> Instance.t -> bool) {orc : mvp_orc}.
+
+Fixpoint mvp_infer_up (Γ : context) (t : term) {struct t} : option term :=
+  match t with
+  | tRel n => option_map (fun d => lift0 (S n) d.(decl_type)) (nth_error Γ n)
+  | tSort s => Some (tSort (Sort.super s))
+  | tProd na s1 s2 A B =>
+    if relevance_of_sort s1 == binder_relevance na then
+      match mvp_infer_up Γ A, mvp_infer_up (Γ ,, vass na s1 A) B with
+      | Some (tSort s1'), Some (tSort s2') =>
+        if (s1' == s1) && (s2' == s2) then Some (tSort (Sort.sort_of_product s1 s2)) else None
+      | _, _ => None
+      end
+    else None
+  | tConst c u =>
+    match lk c with
+    | Some (ConstantDecl cb) => if oki cb.(cst_universes) u then Some (subst_instance u cb.(cst_type)) else None
+    | _ => None
+    end
+  | tInd ind u args =>
+    match lk ind.(inductive_mind) with
+    | Some (InductiveDecl mdecl) =>
+      match nth_error mdecl.(ind_bodies) ind.(inductive_ind) with
+      | Some idecl =>
+        let fix inst (l : list term) (Δ : context) {struct l} : bool :=
+          match l, Δ with
+          | [], [] => true
+          | a :: l', d :: Δ' =>
+            match d.(decl_body), mvp_infer_up Γ a with
+            | None, Some T => (T == d.(decl_type)) && inst l' (subst_telescope [a] 0 Δ')
+            | _, _ => false
+            end
+          | _, _ => false
+          end in
+        if oki mdecl.(ind_universes) u && inst args (List.rev (ind_telescope mdecl idecl u))
+        then Some (tSort (subst_instance_sort u idecl.(ind_sort))) else None
+      | None => None
+      end
+    | _ => None
+    end
+  | tConstruct ind c u args =>
+    match lk ind.(inductive_mind) with
+    | Some (InductiveDecl mdecl) =>
+      match nth_error mdecl.(ind_bodies) ind.(inductive_ind) with
+      | Some idecl =>
+        match nth_error idecl.(ind_ctors) c with
+        | Some cdecl =>
+          let fix inst (l : list term) (Δ : context) {struct l} : bool :=
+            match l, Δ with
+            | [], [] => true
+            | a :: l', d :: Δ' =>
+              match d.(decl_body), mvp_infer_up Γ a with
+              | None, Some T => (T == d.(decl_type)) && inst l' (subst_telescope [a] 0 Δ')
+              | _, _ => false
+              end
+            | _, _ => false
+            end in
+          if oki mdecl.(ind_universes) u && inst args (List.rev (cstr_telescope ind mdecl cdecl u))
+          then Some (cstr_node_type ind mdecl cdecl u args) else None
+        | None => None
+        end
+      | None => None
+      end
+    | _ => None
+    end
+  | tUp s s' A =>
+    match mvp_infer_up Γ A with
+    | Some TA => if (TA == tSort s) && mvp_upb s s' then Some (tSort s') else None
+    | None => None
+    end
+  | _ => None
+  end.
+
+Definition mvp_check_up Γ t T : bool :=
+  match mvp_infer_up Γ t with Some T' => T' == T | None => false end.
+
+Fixpoint mvp_levels_upb (L : LevelSet.t) (t : term) : bool :=
+  match t with
+  | tRel _ => true
+  | tSort s => mvp_sort_okb L s
+  | tProd _ s1 s2 A B => mvp_sort_okb L s1 && mvp_sort_okb L s2 && mvp_levels_upb L A && mvp_levels_upb L B
+  | tConst _ u => forallb (mvp_univ_okb L) u
+  | tInd _ u args => forallb (mvp_univ_okb L) u && forallb (mvp_levels_upb L) args
+  | tConstruct _ _ u args => forallb (mvp_univ_okb L) u && forallb (mvp_levels_upb L) args
+  | tUp s s' A => mvp_upb s s' && mvp_sort_okb L s && mvp_sort_okb L s' && mvp_levels_upb L A
+  | _ => false
+  end.
+
+End InferUp.
+
+Lemma mvp_infer_up_none lk oki t :
+  forall Γ, mvp_infer_up lk oki (orc := mvp_orc_none) Γ t = mvp_infer lk oki Γ t.
+Proof.
+  induction t using term_forall_list_ind; intros Γ; cbn; try reflexivity.
+  - rewrite IHt1 IHt2. reflexivity.
+  - destruct (lk _) as [d|]; [|reflexivity].
+    destruct d as [|mdecl]; [reflexivity|]. destruct nth_error as [idecl|]; [|reflexivity].
+    match goal with |- (if _ && ?b then _ else _) = (if _ && ?b' then _ else _) =>
+      enough (hb : b = b') by (rewrite hb; reflexivity) end.
+    match goal with |- context [List.rev (ind_telescope ?m ?i ?u)] => generalize (List.rev (ind_telescope m i u)) as Δ end.
+    induction X as [|a l Pa X IHX]; intros Δ; destruct Δ as [|d Δ]; cbn; try reflexivity.
+    rewrite Pa. destruct (decl_body d); [reflexivity|]. destruct (mvp_infer lk oki Γ a); [|reflexivity].
+    rewrite IHX. reflexivity.
+  - destruct (lk _) as [d|]; [|reflexivity].
+    destruct d as [|mdecl]; [reflexivity|]. destruct nth_error as [idecl|]; [|reflexivity].
+    destruct nth_error as [cdecl|]; [|reflexivity].
+    match goal with |- (if _ && ?b then _ else _) = (if _ && ?b' then _ else _) =>
+      enough (hb : b = b') by (rewrite hb; reflexivity) end.
+    match goal with |- context [List.rev (cstr_telescope ?a ?m ?i ?u)] => generalize (List.rev (cstr_telescope a m i u)) as Δ end.
+    induction X as [|a l Pa X IHX]; intros Δ; destruct Δ as [|d Δ]; cbn; try reflexivity.
+    rewrite Pa. destruct (decl_body d); [reflexivity|]. destruct (mvp_infer lk oki Γ a); [|reflexivity].
+    rewrite IHX. reflexivity.
+  - rewrite IHt. destruct (mvp_infer lk oki Γ t); [|reflexivity]. rewrite andb_false_r. reflexivity.
+Qed.
+
+Lemma mvp_check_up_none lk oki Γ t T :
+  mvp_check_up lk oki (orc := mvp_orc_none) Γ t T = mvp_check lk oki Γ t T.
+Proof. rewrite /mvp_check_up /mvp_check mvp_infer_up_none. reflexivity. Qed.
+
+(** By computation: the lift arm reduces to [false] at these inputs. *)
+Lemma mvp_levels_upb_none L t : mvp_levels_upb (orc := mvp_orc_none) L t = mvp_levels_okb L t.
+Proof. reflexivity. Qed.
+
+(** The closed inference only adds results. *)
+Lemma mvp_infer_up_of_infer lk oki {orc : mvp_orc} t :
+  forall Γ T, mvp_infer lk oki Γ t = Some T -> mvp_infer_up lk oki Γ t = Some T.
+Proof.
+  induction t using term_forall_list_ind; intros Γ T; cbn; try discriminate; auto.
+  - destruct (_ == _); [|discriminate].
+    destruct (mvp_infer lk oki Γ t1) eqn:e1; [|discriminate]. rewrite (IHt1 _ _ e1).
+    destruct (mvp_infer lk oki _ t2) eqn:e2; [|destruct t; try discriminate; destruct s3; discriminate].
+    rewrite (IHt2 _ _ e2). exact.
+  - destruct (lk _) as [d|]; [|discriminate].
+    destruct d as [|mdecl]; [discriminate|]. destruct nth_error as [idecl|]; [|discriminate].
+    destruct (oki _ _); cbn; [|discriminate].
+    match goal with |- (if ?b then _ else _) = _ -> (if ?b' then _ else _) = _ =>
+      enough (hb : b = true -> b' = true) by (destruct b; [intros h; now rewrite (hb eq_refl)|discriminate]) end.
+    match goal with |- context [List.rev (ind_telescope ?m ?i ?u)] => generalize (List.rev (ind_telescope m i u)) as Δ end.
+    induction X as [|a l Pa X IHX]; intros Δ; destruct Δ as [|d Δ]; cbn; try easy.
+    destruct (decl_body d); [discriminate|]. destruct (mvp_infer lk oki Γ a) eqn:ea; [|discriminate].
+    rewrite (Pa _ _ ea). move/andP => [h1 h2]. rewrite h1. exact (IHX _ h2).
+  - destruct (lk _) as [d|]; [|discriminate].
+    destruct d as [|mdecl]; [discriminate|]. destruct nth_error as [idecl|]; [|discriminate].
+    destruct nth_error as [cdecl|]; [|discriminate].
+    destruct (oki _ _); cbn; [|discriminate].
+    match goal with |- (if ?b then _ else _) = _ -> (if ?b' then _ else _) = _ =>
+      enough (hb : b = true -> b' = true) by (destruct b; [intros h; now rewrite (hb eq_refl)|discriminate]) end.
+    match goal with |- context [List.rev (cstr_telescope ?a ?m ?i ?u)] => generalize (List.rev (cstr_telescope a m i u)) as Δ end.
+    induction X as [|a l Pa X IHX]; intros Δ; destruct Δ as [|d Δ]; cbn; try easy.
+    destruct (decl_body d); [discriminate|]. destruct (mvp_infer lk oki Γ a) eqn:ea; [|discriminate].
+    rewrite (Pa _ _ ea). move/andP => [h1 h2]. rewrite h1. exact (IHX _ h2).
+Qed.
+
+(** Monotone in the lookup, as [mvp_infer_mono]. *)
+Lemma mvp_infer_up_mono (lk lk' : kername -> option global_decl) oki {orc : mvp_orc}
+  (hlk : forall c d, lk c = Some d -> lk' c = Some d) t :
+  forall Γ T, mvp_infer_up lk oki Γ t = Some T -> mvp_infer_up lk' oki Γ t = Some T.
+Proof.
+  induction t using term_forall_list_ind; intros Γ T; cbn; try discriminate; auto.
+  - destruct (_ == _); [|discriminate].
+    destruct (mvp_infer_up lk oki Γ t1) eqn:e1; [|discriminate]. rewrite (IHt1 _ _ e1).
+    destruct (mvp_infer_up lk oki _ t2) eqn:e2; [|destruct t; try discriminate; destruct s3; discriminate].
+    rewrite (IHt2 _ _ e2). exact.
+  - match goal with |- context [lk ?c] => destruct (lk c) as [d|] eqn:e; [|discriminate] end. rewrite (hlk _ _ e). exact.
+  - match goal with |- context [lk ?c] => destruct (lk c) as [d|] eqn:e; [|discriminate] end. rewrite (hlk _ _ e).
+    destruct d as [|mdecl]; [discriminate|]. destruct nth_error as [idecl|]; [|discriminate].
+    destruct (oki _ _); cbn; [|discriminate].
+    match goal with |- (if ?b then _ else _) = _ -> (if ?b' then _ else _) = _ =>
+      enough (hb : b = true -> b' = true) by (destruct b; [intros h; now rewrite (hb eq_refl)|discriminate]) end.
+    match goal with |- context [List.rev (ind_telescope ?m ?i ?u)] => generalize (List.rev (ind_telescope m i u)) as Δ end.
+    induction X as [|a l Pa X IHX]; intros Δ; destruct Δ as [|d Δ]; cbn; try easy.
+    destruct (decl_body d); [discriminate|]. destruct (mvp_infer_up lk oki Γ a) eqn:ea; [|discriminate].
+    rewrite (Pa _ _ ea). move/andP => [h1 h2]. rewrite h1. exact (IHX _ h2).
+  - match goal with |- context [lk ?c] => destruct (lk c) as [d|] eqn:e; [|discriminate] end. rewrite (hlk _ _ e).
+    destruct d as [|mdecl]; [discriminate|]. destruct nth_error as [idecl|]; [|discriminate].
+    destruct nth_error as [cdecl|]; [|discriminate].
+    destruct (oki _ _); cbn; [|discriminate].
+    match goal with |- (if ?b then _ else _) = _ -> (if ?b' then _ else _) = _ =>
+      enough (hb : b = true -> b' = true) by (destruct b; [intros h; now rewrite (hb eq_refl)|discriminate]) end.
+    match goal with |- context [List.rev (cstr_telescope ?a ?m ?i ?u)] => generalize (List.rev (cstr_telescope a m i u)) as Δ end.
+    induction X as [|a l Pa X IHX]; intros Δ; destruct Δ as [|d Δ]; cbn; try easy.
+    destruct (decl_body d); [discriminate|]. destruct (mvp_infer_up lk oki Γ a) eqn:ea; [|discriminate].
+    rewrite (Pa _ _ ea). move/andP => [h1 h2]. rewrite h1. exact (IHX _ h2).
+  - destruct (mvp_infer_up lk oki Γ t) as [TA|] eqn:e1; [|discriminate]. now rewrite (IHt _ _ e1).
+Qed.
+
+Lemma mvp_check_up_mono (lk lk' : kername -> option global_decl) oki {orc : mvp_orc}
+  (hlk : forall c d, lk c = Some d -> lk' c = Some d) Γ t T :
+  mvp_check_up lk oki Γ t T -> mvp_check_up lk' oki Γ t T.
+Proof.
+  rewrite /mvp_check_up. destruct (mvp_infer_up lk oki Γ t) eqn:e; [|discriminate].
+  now rewrite (mvp_infer_up_mono lk lk' oki hlk t Γ _ e).
+Qed.
+
+(** Every result is a result of the inference with applications. *)
+Lemma mvp_infer_up_app lk (oki0 oki : universes_decl -> Instance.t -> bool) {orc : mvp_orc}
+  (hoki0 : forall ud u, oki0 ud u -> oki ud u) t :
+  forall Γ T, mvp_infer_up lk oki0 Γ t = Some T -> mvp_infer_app lk oki Γ t = Some T.
+Proof.
+  induction t using term_forall_list_ind; intros Γ T; cbn; try discriminate; auto.
+  - destruct (_ == _); [|discriminate].
+    destruct (mvp_infer_up lk oki0 Γ t1) eqn:e1; [|discriminate]. rewrite (IHt1 _ _ e1).
+    destruct (mvp_infer_up lk oki0 _ t2) eqn:e2; [|destruct t; try discriminate; destruct s3; discriminate].
+    rewrite (IHt2 _ _ e2). exact.
+  - destruct (lk _) as [[cb|]|]; try discriminate.
+    destruct (oki0 _ _) eqn:ho; [|discriminate]. now rewrite (hoki0 _ _ ho).
+  - destruct (lk _) as [d|]; [|discriminate].
+    destruct d as [|mdecl]; [discriminate|]. destruct nth_error as [idecl|]; [|discriminate].
+    destruct (oki0 _ _) eqn:ho; cbn; [|discriminate]. rewrite (hoki0 _ _ ho). cbn.
+    match goal with |- (if ?b then _ else _) = _ -> (if ?b' then _ else _) = _ =>
+      enough (hb : b = true -> b' = true) by (destruct b; [intros h; now rewrite (hb eq_refl)|discriminate]) end.
+    match goal with |- context [List.rev (ind_telescope ?m ?i ?u)] => generalize (List.rev (ind_telescope m i u)) as Δ end.
+    induction X as [|a l Pa X IHX]; intros Δ; destruct Δ as [|d Δ]; cbn; try easy.
+    destruct (decl_body d); [discriminate|]. destruct (mvp_infer_up lk oki0 Γ a) eqn:ea; [|discriminate].
+    rewrite (Pa _ _ ea). move/andP => [h1 h2]. rewrite h1. exact (IHX _ h2).
+  - destruct (lk _) as [d|]; [|discriminate].
+    destruct d as [|mdecl]; [discriminate|]. destruct nth_error as [idecl|]; [|discriminate].
+    destruct nth_error as [cdecl|]; [|discriminate].
+    destruct (oki0 _ _) eqn:ho; cbn; [|discriminate]. rewrite (hoki0 _ _ ho). cbn.
+    match goal with |- (if ?b then _ else _) = _ -> (if ?b' then _ else _) = _ =>
+      enough (hb : b = true -> b' = true) by (destruct b; [intros h; now rewrite (hb eq_refl)|discriminate]) end.
+    match goal with |- context [List.rev (cstr_telescope ?a ?m ?i ?u)] => generalize (List.rev (cstr_telescope a m i u)) as Δ end.
+    induction X as [|a l Pa X IHX]; intros Δ; destruct Δ as [|d Δ]; cbn; try easy.
+    destruct (decl_body d); [discriminate|]. destruct (mvp_infer_up lk oki0 Γ a) eqn:ea; [|discriminate].
+    rewrite (Pa _ _ ea). move/andP => [h1 h2]. rewrite h1. exact (IHX _ h2).
+  - destruct (mvp_infer_up lk oki0 Γ t) as [TA|] eqn:e1; [|discriminate]. now rewrite (IHt _ _ e1).
+Qed.
+
+Lemma mvp_check_up_app lk (oki0 oki : universes_decl -> Instance.t -> bool) {orc : mvp_orc}
+  (hoki0 : forall ud u, oki0 ud u -> oki ud u) Γ t T :
+  mvp_check_up lk oki0 Γ t T -> mvp_check_app lk oki Γ t T.
+Proof.
+  rewrite /mvp_check_up /mvp_check_app. destruct (mvp_infer_up lk oki0 Γ t) eqn:e; [|discriminate].
+  now rewrite (mvp_infer_up_app lk oki0 oki hoki0 t Γ _ e).
+Qed.
+
+Lemma mvp_levels_upb_wf {cf : checker_flags} {orc : mvp_orc} (Σ : global_env_ext) L t :
+  LevelSet.Subset L (global_ext_levels Σ) -> mvp_levels_upb L t -> wf_universes Σ t.
+Proof.
+  intros hL. have hu := fun u => mvp_univ_okb_wf Σ L u hL.
+  induction t using term_forall_list_ind; cbn; try discriminate; try reflexivity.
+  - exact (mvp_sort_okb_wf Σ L s hL).
+  - move=> /andP [/andP [/andP [h1 h2] h3] h4].
+    rewrite /wf_universes /= -/(wf_universes Σ t1) -/(wf_universes Σ t2) (mvp_sort_okb_wf Σ L _ hL h1) (mvp_sort_okb_wf Σ L _ hL h2) (IHt1 h3) (IHt2 h4). reflexivity.
+  - intros h. solve_all.
+  - move=> /andP [hi ha]. apply/andP; split; solve_all.
+  - move=> /andP [hi ha]. apply/andP; split; solve_all.
+  - move=> /andP [/andP [/andP [_ h1] h2] h3].
+    rewrite /wf_universes /= -/(wf_universes Σ t) (mvp_sort_okb_wf Σ L _ hL h1) (mvp_sort_okb_wf Σ L _ hL h2) (IHt h3). reflexivity.
+Qed.
+
+(** Soundness of the closed inference with lifts, in the form its users need:
+    monomorphic instances, the level test for the universes. *)
+Lemma mvp_check_up_sound {cf : checker_flags} {gc : GuardChecker} {orc : mvp_orc} (Σ : global_env_ext)
+  {hup : mvp_up_sound (global_constraints Σ.1)} L Γ t T :
+  LevelSet.Subset L (global_ext_levels Σ) ->
+  mvp_check_up (lookup_env Σ.1) mvp_mono_inst Γ t T -> mvp_levels_upb L t ->
+  wf_local Σ Γ -> Σ ;;; Γ |- t : T.
+Proof.
+  intros hL hck hlv hw.
+  have hc := mvp_check_up_app (lookup_env Σ.1) mvp_mono_inst mvp_mono_inst (fun _ _ h => h) Γ t T hck.
+  exact (mvp_check_app_sound (lookup_env Σ.1) mvp_mono_inst Σ (fun _ => eq_refl)
+    (fun ud u h _ => mvp_mono_inst_sound Σ ud u h) (hup := hup) Γ t T hc hw (mvp_levels_upb_wf Σ L t hL hlv)).
 Qed.

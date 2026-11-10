@@ -12,7 +12,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICLiftSubst PCUICClosed PCUICInductiveRenamingFacts PCUICInductiveRenaming.
 From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMvpIContainer NestedMutualSyntax NestedMutualDeclarations
- NestedSupportedTarget NestedMvpCompile ModelNestedBlockRealization NestedMvpInfer NestedMvpILead NestedMvpConv.
+ NestedSupportedTarget NestedMvpCompile ModelNestedBlockRealization NestedMvpInfer NestedMvpILead NestedMvpConv NestedMvpCvLead.
 Set Default Goal Selector "!".
 
 (** ** [noccur_between] under renaming, lifting and substitution *)
@@ -98,6 +98,9 @@ Ltac noccur_ihs k0 d0 := repeat match goal with |- context [id ?x] => change (id
      assert (hK : K = D + (k0 - d0)) by lia; rewrite hK;
      match goal with H : _ |- _ => apply H; [lia | rewrite -hK -Nat.add_succ_r; assumption | replace (D + (k0 - d0) - D) with (k0 - d0) by lia; assumption] end end.
 
+Section WithOrc1.
+Context {orc : mvp_orc}.
+
 Lemma noccur_between_subst1_gen b : forall k n d x, d <= k -> noccur_between (S k) n b ->
   noccur_between (k - d) n x -> noccur_between k n (subst [x] d b).
 Proof.
@@ -140,16 +143,41 @@ Proof.
     replace (k + S m) with (S k + m) by lia. eapply IH; [exact e|assumption].
 Qed.
 
+(** The body of a lifted telescope, and its lifts. *)
+Lemma mvp_lam_body_lift m : forall a b n0 k0, mvp_lam_body m a = Some b ->
+  mvp_lam_body m (lift n0 k0 a) = Some (lift n0 (m + k0) b).
+Proof.
+  induction m as [|m IH]; intros a b n0 k0; cbn [mvp_lam_body].
+  - intros [= ->]. reflexivity.
+  - destruct a; try discriminate. cbn [lift mvp_lam_body]. intros h. rewrite (IH _ _ n0 (S k0) h).
+    f_equal. f_equal. lia.
+Qed.
+
+Lemma mvp_lam_body_lift_inv m : forall a bdy n0 k0, mvp_lam_body m (lift n0 k0 a) = Some bdy ->
+  exists b, mvp_lam_body m a = Some b /\ bdy = lift n0 (m + k0) b.
+Proof.
+  induction m as [|m IH]; intros a bdy n0 k0; cbn [mvp_lam_body].
+  - intros [= <-]. by exists a.
+  - destruct a; cbn [lift mvp_lam_body]; try discriminate. intros h.
+    destruct (IH _ _ _ _ h) as (b & e & ->). exists b. split; [exact e|]. f_equal. lia.
+Qed.
+
+Lemma mvp_up_src_lift n k b : mvp_up_src (lift n k b) = mvp_up_src b.
+Proof. induction b; cbn [lift mvp_up_src]; try reflexivity. by rewrite IHb. Qed.
+
+Lemma mvp_strip_up_noccur k n b : noccur_between k n b -> noccur_between k n (mvp_strip_up b).
+Proof. induction b; cbn; try exact id. exact IHb. Qed.
+
 Lemma mvp_beta_noccur target t : forall k n t', noccur_between k n t -> mvp_beta target t = Some t' ->
   noccur_between k n t'.
 Proof.
   induction t; intros k0 n0 t' h e; cbn in e; try discriminate.
   - destruct (mvp_beta target t2) eqn:e2; cbn in e; [|discriminate]. case: e => <-. cbn in h |- *.
     move/andP: h => [h1 h2]. rewrite h1 /=. exact (IHt2 _ _ _ h2 eq_refl).
-  - clear IHt1 IHt2 IHt3 IHt4. destruct (mvp_beta_leaf_inv _ _ _ e) as (ind & u & pars & hb & _ & ->).
+  - clear IHt1 IHt2 IHt3 IHt4. destruct (mvp_beta_leaf_inv _ _ _ e) as (bdy & ind & u & pars & hb & hs & _ & ->).
     have [hh ha] := mvp_app_spine_all (noccur_between k0 n0) _ (noccur_between_tApp k0 n0) h.
     apply noccur_between_subst_list; [lia| |].
-    + rewrite mvp_args_subst_length. exact (mvp_lam_body_noccur _ _ _ _ _ hb hh).
+    + rewrite mvp_args_subst_length -hs. apply mvp_strip_up_noccur. exact (mvp_lam_body_noccur _ _ _ _ _ hb hh).
     + rewrite Nat.sub_0_r /mvp_args_subst forallb_rev forallb_map. exact ha.
 Qed.
 
@@ -371,7 +399,15 @@ Definition mvp_indexed_i6_capb (Σ : global_declarations) (kn target : kername) 
        b.(ind_ctors)))
     md.(ind_bodies).
 
-Definition mvp_indexed_capb (Σ : global_declarations) (kn target : kername) (md : mutual_inductive_body) : bool :=
+(** E1 step 1 (conversion inside the inference).  [mvp_indexed_e1a_capb] is
+    the literal check of the smallest instance (the oracle at the top
+    comparison of a result index only).  [mvp_res_inst_cvib] reads the
+    result indices by [mvp_inst_check_cvi]: the oracle is also used at the
+    comparison sites inside the inference ([mvp_infer_cv]).  The checks are
+    stated over an arbitrary oracle [cv] and are monotone in it; the capture
+    gate takes [mvp_gate_cv].  Nothing accepted is rejected
+    ([mvp_indexed_capb_of_e1a], [mvp_indexed_capb_of_i6]). *)
+Definition mvp_indexed_e1a_capb (Σ : global_declarations) (kn target : kername) (md : mutual_inductive_body) : bool :=
   forallb (fun b => forallb is_assumption b.(ind_indices) &&
     forallb (mvp_cindices_retainedb kn target #|md.(ind_params)|) b.(ind_ctors) &&
     (is_nil b.(ind_indices) ||
@@ -379,12 +415,86 @@ Definition mvp_indexed_capb (Σ : global_declarations) (kn target : kername) (md
        b.(ind_ctors)))
     md.(ind_bodies).
 
-Lemma mvp_indexed_capb_of_i6 Σ kn target md : mvp_indexed_i6_capb Σ kn target md -> mvp_indexed_capb Σ kn target md.
+Lemma mvp_indexed_e1a_capb_of_i6 Σ kn target md : mvp_indexed_i6_capb Σ kn target md -> mvp_indexed_e1a_capb Σ kn target md.
 Proof.
   move=> /forallb_forall h. apply/forallb_forall => b hb. move: (h b hb) => /andP [-> /orP [->|hn]] //=.
   apply/orP; right. move: hn. apply forallb_impl => c _ /orP [->|hr] //.
   by rewrite (mvp_res_inst_cvb_of_app _ _ _ _ _ hr) orb_true_r.
 Qed.
+
+Definition mvp_res_inst_cvib (cv : context -> Sort.t -> term -> term -> bool)
+  (Σ : global_declarations) (kn : kername) (md : mutual_inductive_body)
+  (b : one_inductive_body) (c : constructor_body) : bool :=
+  let T := List.rev c.(cstr_args) in
+  let g := mvp_first_occ Σ kn T in
+  forallb (mvp_lower_okb (#|T| - g)) c.(cstr_indices) &&
+  mvp_inst_check_cvi (mvp_ext_lookup Σ kn md) mvp_poly_inst cv
+    (md.(ind_params) ,,, List.rev (firstn g T))
+    (map (mvp_lower (#|T| - g)) c.(cstr_indices)) (List.rev (lift_context g 0 b.(ind_indices))).
+
+Lemma mvp_res_inst_cvib_of_cv Σ kn md b c : mvp_res_inst_cvb Σ kn md b c ->
+  mvp_res_inst_cvib (mvp_cv_delta (mvp_ext_lookup Σ kn md) mvp_poly_inst Σ) Σ kn md b c.
+Proof.
+  rewrite /mvp_res_inst_cvb /mvp_res_inst_cvib. move=> /andP [-> h] /=.
+  exact (mvp_inst_check_cvi_of_cv _ _ _ _ _ _ h).
+Qed.
+
+Lemma mvp_res_inst_cvib_mono (cv1 cv2 : context -> Sort.t -> term -> term -> bool)
+  (hcv : forall Γ s T B, cv1 Γ s T B -> cv2 Γ s T B) Σ kn md b c :
+  mvp_res_inst_cvib cv1 Σ kn md b c -> mvp_res_inst_cvib cv2 Σ kn md b c.
+Proof.
+  rewrite /mvp_res_inst_cvib. move=> /andP [-> h] /=.
+  exact (mvp_inst_check_cvi_mono _ _ cv1 cv2 hcv _ _ _ h).
+Qed.
+
+Definition mvp_indexed_cvb (cv : context -> Sort.t -> term -> term -> bool)
+  (Σ : global_declarations) (kn target : kername) (md : mutual_inductive_body) : bool :=
+  forallb (fun b => forallb is_assumption b.(ind_indices) &&
+    forallb (mvp_cindices_retainedb kn target #|md.(ind_params)|) b.(ind_ctors) &&
+    (is_nil b.(ind_indices) ||
+     forallb (fun c => (#|c.(cstr_args)| <=? mvp_first_occ Σ kn (List.rev c.(cstr_args))) || mvp_res_inst_cvib cv Σ kn md b c)
+       b.(ind_ctors)))
+    md.(ind_bodies).
+
+Lemma mvp_indexed_cvb_mono (cv1 cv2 : context -> Sort.t -> term -> term -> bool)
+  (hcv : forall Γ s T B, cv1 Γ s T B -> cv2 Γ s T B) Σ kn target md :
+  mvp_indexed_cvb cv1 Σ kn target md -> mvp_indexed_cvb cv2 Σ kn target md.
+Proof.
+  move=> /forallb_forall h. apply/forallb_forall => b hb. move: (h b hb) => /andP [-> /orP [->|hn]] //=.
+  apply/orP; right. move: hn. apply forallb_impl => c _ /orP [->|hr] //.
+  by rewrite (mvp_res_inst_cvib_mono cv1 cv2 hcv _ _ _ _ _ hr) orb_true_r.
+Qed.
+
+Lemma mvp_indexed_cvb_of_e1a Σ kn target md : mvp_indexed_e1a_capb Σ kn target md ->
+  mvp_indexed_cvb (mvp_cv_delta (mvp_ext_lookup Σ kn md) mvp_poly_inst Σ) Σ kn target md.
+Proof.
+  move=> /forallb_forall h. apply/forallb_forall => b hb. move: (h b hb) => /andP [-> /orP [->|hn]] //=.
+  apply/orP; right. move: hn. apply forallb_impl => c _ /orP [->|hr] //.
+  by rewrite (mvp_res_inst_cvib_of_cv _ _ _ _ _ hr) orb_true_r.
+Qed.
+
+(** E1 step 2: the check as it was with the head-δ oracle (the gate oracle
+    before the congruence steps). *)
+Definition mvp_indexed_e1b_capb (Σ : global_declarations) (kn target : kername) (md : mutual_inductive_body) : bool :=
+  mvp_indexed_cvb (mvp_cv_delta (mvp_ext_lookup Σ kn md) mvp_poly_inst Σ) Σ kn target md.
+
+Lemma mvp_indexed_e1b_capb_of_e1a Σ kn target md :
+  mvp_indexed_e1a_capb Σ kn target md -> mvp_indexed_e1b_capb Σ kn target md.
+Proof. apply mvp_indexed_cvb_of_e1a. Qed.
+
+Definition mvp_indexed_capb (Σ : global_declarations) (kn target : kername) (md : mutual_inductive_body) : bool :=
+  mvp_indexed_cvb (mvp_gate_cv Σ kn md) Σ kn target md.
+
+Lemma mvp_indexed_capb_of_e1b Σ kn target md : mvp_indexed_e1b_capb Σ kn target md -> mvp_indexed_capb Σ kn target md.
+Proof. exact (mvp_indexed_cvb_mono _ _ (mvp_gate_cv_of_delta Σ kn md) _ _ _ _). Qed.
+
+Lemma mvp_indexed_capb_of_e1a Σ kn target md : mvp_indexed_e1a_capb Σ kn target md -> mvp_indexed_capb Σ kn target md.
+Proof.
+  intros h. exact (mvp_indexed_cvb_mono _ _ (mvp_gate_cv_of_delta Σ kn md) _ _ _ _ (mvp_indexed_cvb_of_e1a _ _ _ _ h)).
+Qed.
+
+Lemma mvp_indexed_capb_of_i6 Σ kn target md : mvp_indexed_i6_capb Σ kn target md -> mvp_indexed_capb Σ kn target md.
+Proof. intros h. exact (mvp_indexed_capb_of_e1a _ _ _ _ (mvp_indexed_e1a_capb_of_i6 _ _ _ _ h)). Qed.
 
 Lemma mvp_indexed_i6_capb_of_okb Σ kn target md : mvp_indexed_okb Σ kn target md -> mvp_indexed_i6_capb Σ kn target md.
 Proof.
@@ -402,7 +512,7 @@ Lemma mvp_indexed_capb_spec Σ kn target md : mvp_indexed_capb Σ kn target md -
      closedn (#|md.(ind_params)| + #|c.(cstr_args)|) t /\ no_ind_occ kn t /\ no_ind_occ target t) /\
   (b.(ind_indices) = [] \/
    forall c, In c b.(ind_ctors) -> #|c.(cstr_args)| <= mvp_first_occ Σ kn (List.rev c.(cstr_args)) \/
-     mvp_res_inst_cvb Σ kn md b c).
+     mvp_res_inst_cvib (mvp_gate_cv Σ kn md) Σ kn md b c).
 Proof.
   move=> /forallb_forall h b hb. move: (h b hb) => /andP [/andP [/forallb_forall ha /forallb_forall hr] hn].
   split; [|split].
@@ -866,6 +976,52 @@ Proof.
   rewrite (mvp_field_okb1_iocc _ _ _ _ _ h) e1 in e. discriminate.
 Qed.
 
+(** E2 stage 3 (K1) invariance: [mvp_field_okb_s2] is the field check before
+    stage 3 (recogniser [mvp_iocc_s2], which refuses a lambda key whose body is
+    under a lift).  On a field it accepts the two recognisers agree. *)
+Definition mvp_field_okb_s2 Σ kn target md (t : term) : bool :=
+  no_ind_occ target t &&
+  (mvp_iocc_s2 Σ kn t || no_ind_occ kn t || mvp_rec_shapeb kn (mvp_instance md) (mvp_arities (mvp_npars md) md.(ind_bodies)) t).
+
+Definition mvp_fields_okb_s2 Σ kn target md : bool :=
+  forallb (fun b => forallb (fun c => forallb (fun d => mvp_field_okb_s2 Σ kn target md d.(decl_type)) c.(cstr_args))
+    b.(ind_ctors)) md.(ind_bodies).
+
+Lemma mvp_field_okb_s2_iocc Σ kn target md t : mvp_field_okb_s2 Σ kn target md t = true ->
+  mvp_iocc Σ kn t = mvp_iocc_s2 Σ kn t.
+Proof.
+  rewrite /mvp_field_okb_s2. move=> /andP [_ h].
+  destruct (mvp_iocc_s2 Σ kn t) eqn:e1; [exact (mvp_iocc_of_s2 Σ kn t e1)|].
+  destruct (mvp_iocc Σ kn t) eqn:e; [|reflexivity].
+  destruct (mvp_iocc_not_s2 Σ kn t e e1) as [hocc (ind & u & args & -> & hk)].
+  rewrite hocc /= hk in h. discriminate.
+Qed.
+
+Lemma mvp_field_okb_of_s2 Σ kn target md t : mvp_field_okb_s2 Σ kn target md t = true ->
+  mvp_field_okb Σ kn target md t = true.
+Proof.
+  intros h. rewrite /mvp_field_okb (mvp_field_okb_s2_iocc _ _ _ _ _ h). exact h.
+Qed.
+
+Lemma mvp_fields_okb_s2_spec Σ kn target md : mvp_fields_okb_s2 Σ kn target md = true ->
+  mvp_fields_okb Σ kn target md = true /\ mvp_src_iocc_eq Σ kn md.
+Proof.
+  intros h. split.
+  - apply forallb_forall. intros b hb. apply forallb_forall. intros c hc. apply forallb_forall. intros d hd.
+    apply mvp_field_okb_of_s2.
+    exact (proj1 (forallb_forall _ _) (proj1 (forallb_forall _ _) (proj1 (forallb_forall _ _) h b hb) c hc) d hd).
+  - intros b c d hb hc hd. apply (mvp_field_okb_s2_iocc Σ kn target md).
+    exact (proj1 (forallb_forall _ _) (proj1 (forallb_forall _ _) (proj1 (forallb_forall _ _) h b hb) c hc) d hd).
+Qed.
+
+(** A field newly recognised at stage 3 was refused by the previous field check. *)
+Lemma mvp_field_okb_s2_new Σ kn target md t : mvp_iocc Σ kn t = true -> mvp_iocc_s2 Σ kn t = false ->
+  mvp_field_okb_s2 Σ kn target md t = false.
+Proof.
+  intros e e1. destruct (mvp_field_okb_s2 Σ kn target md t) eqn:h; [|reflexivity].
+  rewrite (mvp_field_okb_s2_iocc _ _ _ _ _ h) e1 in e. discriminate.
+Qed.
+
 Lemma mvp_occurrence_some Σ kn target g q t ik : mvp_occurrence Σ kn target g q t = Some ik ->
   mvp_iocc Σ kn t = true /\ g <= q.
 Proof.
@@ -910,6 +1066,8 @@ Definition mvp_occ_depsgb (w : bool) Σ (nf : list nat) (q : nat) (t : term) : b
     forallb (fun a => forallb (fun i => noccur_between i 1 a) nf) (skipn (mvp_ind_npars Σ ind args) args)
   | _ => false
   end.
+
+End WithOrc1.
 Notation mvp_occ_depsb := (mvp_occ_depsgb false).
 
 Fixpoint mvp_depsgb (w : bool) Σ kn target g (nf : list nat) (q : nat) (T : context) : bool :=
@@ -934,6 +1092,9 @@ Definition mvp_deps_gokb (w : bool) Σ kn target md : bool :=
 (** The strict (closed-mode, pre-G7b-2) and the weak (capture-mode) checks. *)
 Notation mvp_deps_okb := (mvp_deps_gokb false).
 Notation mvp_deps_capb := (mvp_deps_gokb true).
+Section WithOrc2.
+Context {orc : mvp_orc}.
+
 
 Lemma mvp_depsgb_of_strict w Σ kn target g nf q T : mvp_depsb Σ kn target g nf q T -> mvp_depsgb w Σ kn target g nf q T.
 Proof.
@@ -1548,6 +1709,101 @@ Proof.
     move: hc => /forallb_forall /(_ bv hbv) /forallb_forall /(_ c hc'). exact.
 Qed.
 
+(** ** E2 stage 3 (K1): invariance of the compiled target
+
+    A copy field that the stage 3 compiler reduces and the previous one did not
+    (its head lambda body is the block under a lift) had an invalid view in the
+    previous compiler: the block was refused by the copy validity check.  So
+    on a block accepted before stage 3 the recogniser returns the same answers
+    ([mvp_fields_okb_s2_spec]), the key set is the same and the compiled target
+    is literally the previous one ([mvp_k1_invariance]). *)
+Lemma mvp_beta_new_invalid_s2 source target md originals u n t t' :
+  mvp_beta_s2 target t = None -> mvp_beta target t = Some t' ->
+  nested_field_validb source target md originals n (mvp_view_of_term target u (mvp_beta_or_s2 target t)) = false.
+Proof.
+  intros h1 h. rewrite /mvp_beta_or_s2 h1 (mvp_beta_view _ u _ _ h). cbn [nested_field_validb].
+  by rewrite /nested_retainedb (mvp_beta_occ _ _ _ h) andb_false_r.
+Qed.
+
+Lemma nested_constructor_validb_prepend source target md originals bs v : forall n,
+  nested_constructor_validb source target md originals n (nested_parameters_prepend bs v) ->
+  nested_constructor_validb source target md originals (#|bs| + n) v.
+Proof.
+  induction bs as [|b bs IH]; intros n; [exact id|]. cbn [nested_parameters_prepend nested_constructor_validb length].
+  move=> /andP [_ h]. have := IH _ h. rewrite Nat.add_succ_r. exact id.
+Qed.
+
+Lemma mvp_copy_field_s2_nonew Σ kn target md source mdx originals C cmd k m q tc n :
+  nested_field_validb source target mdx originals n (mvp_copy_field_m_s2 Σ kn target md C cmd k m q tc) ->
+  isSome (mvp_beta_s2 target (subst (List.rev k.2) q (subst_instance k.1.2 tc))) ||
+  negb (isSome (mvp_beta target (subst (List.rev k.2) q (subst_instance k.1.2 tc)))).
+Proof.
+  rewrite /mvp_copy_field_m_s2. cbv zeta.
+  destruct (mvp_classify _ _ _ _ _ tc) as [b idx|na s1 s2 X b idx|] eqn:ec.
+  - intros _. destruct (mvp_classify_rec _ _ _ _ _ _ _ _ ec) as [-> _]. cbn. by rewrite ?orb_true_r.
+  - intros _. destruct (mvp_classify_pi _ _ _ _ _ _ _ _ _ _ _ _ ec) as [-> _]. cbn. by rewrite ?orb_true_r.
+  - intros hv. destruct (mvp_beta_s2 target _) eqn:e1; [reflexivity|]. destruct (mvp_beta target _) eqn:e; [|reflexivity].
+    rewrite (mvp_beta_new_invalid_s2 _ _ _ _ _ _ _ _ e1 e) in hv. discriminate.
+Qed.
+
+Lemma mvp_copy_fields_s2_nonew Σ kn target md source mdx originals C cmd k res T : forall q n,
+  nested_constructor_validb source target mdx originals n
+    (mvp_fields (mvp_copy_field_s2 Σ kn target md C cmd k) q (mvp_copy_sorts_s2 Σ kn target md C cmd k q T) res) ->
+  mvp_fields_nonewb target k q T.
+Proof.
+  induction T as [|d T IH]; intros q n; [done|].
+  cbn [mvp_copy_sorts_s2 mvp_fields nested_constructor_validb mvp_fields_nonewb mvp_set_sort decl_type decl_name decl_sort].
+  move=> /andP [hf hr]. rewrite (IH _ _ hr) andb_true_r.
+  exact (mvp_copy_field_s2_nonew _ _ _ _ _ _ _ _ _ _ _ _ _ _ hf).
+Qed.
+
+(** The copy validity check of the previous compiler. *)
+Definition mvp_copies_validb_s2 Σ kn target md : bool :=
+  forallb (fun bv => forallb (fun c => nested_constructor_validb kn target (mvp_compile_s2 Σ kn target md)
+      #|mvp_originals_s2 Σ kn target md| (mvp_npars md) c.2) bv.(nbv_constructors))
+    (mvp_copies_s2 Σ kn target md).
+
+Lemma mvp_copies_validb_s2_nonew Σ kn target md : mvp_copies_validb_s2 Σ kn target md = true ->
+  forall k cmd, In k (mvp_keys_s2 Σ kn target md) -> mvp_container Σ k = Some cmd -> mvp_key_nonewb target k cmd.
+Proof.
+  intros hv k cmd hk hc. rewrite /mvp_key_nonewb. apply forallb_forall. intros b hb. apply forallb_forall. intros c hc'.
+  have hbv : In (mvp_copy_body_s2 Σ kn target md k.1.1 cmd k b) (mvp_copies_s2 Σ kn target md).
+  { rewrite /mvp_copies_s2. apply (proj2 (in_concat _ _)). exists (mvp_copies_of_s2 Σ kn target md k).
+    split; [now apply in_map|]. rewrite /mvp_copies_of_s2 hc. now apply in_map. }
+  have h1 := proj1 (forallb_forall _ _) hv _ hbv. cbn [mvp_copy_body_s2 nbv_constructors] in h1.
+  have h2 := proj1 (forallb_forall _ _) h1 _ (in_map (mvp_copy_constructor_s2 Σ kn target md k.1.1 cmd k) _ _ hc').
+  rewrite /mvp_copy_constructor_s2 in h2. cbv zeta in h2. cbn [snd] in h2.
+  have h3 := nested_constructor_validb_prepend _ _ _ _ _ _ _ h2.
+  have h4 := mvp_copy_fields_s2_nonew _ _ _ _ _ _ _ _ _ _ _ _ _ _ h3.
+  have e : map decl_type (List.rev c.(cstr_args)) = map decl_type (List.rev (mvp_inst_sorts k.1.2 c.(cstr_args)))
+    by rewrite !map_rev mvp_inst_sorts_types.
+  by rewrite (mvp_fields_nonewb_types target k 0 _ _ e).
+Qed.
+
+Lemma mvp_key_nonewb_noup target k cmd : mvp_key_nonewb target k cmd -> mvp_key_noupb target k cmd.
+Proof.
+  rewrite /mvp_key_nonewb /mvp_key_noupb. move=> h. apply forallb_forall. intros b hb. apply forallb_forall. intros c hc.
+  apply mvp_fields_nonewb_noup. exact (proj1 (forallb_forall _ _) (proj1 (forallb_forall _ _) h b hb) c hc).
+Qed.
+
+(** Stage 3 invariance, as one theorem: on a block whose fields pass the
+    previous field check and whose previous copies are valid, the stage 3
+    field check holds, the key set and the compiled target are the previous
+    ones, and no copy field crosses a lift. *)
+Theorem mvp_k1_invariance Σ kn target md :
+  mvp_fields_okb_s2 Σ kn target md = true -> mvp_copies_validb_s2 Σ kn target md = true ->
+  mvp_fields_okb Σ kn target md = true /\
+  mvp_keys Σ kn target md = mvp_keys_s2 Σ kn target md /\
+  mvp_compile Σ kn target md = mvp_compile_s2 Σ kn target md /\
+  (forall k cmd, In k (mvp_keys Σ kn target md) -> mvp_container Σ k = Some cmd -> mvp_key_noupb target k cmd).
+Proof.
+  intros hf hv. destruct (mvp_fields_okb_s2_spec _ _ _ _ hf) as [h1 hi]. split; [exact h1|].
+  have hn := mvp_copies_validb_s2_nonew _ _ _ _ hv. split; [exact (mvp_keys_eq_s2 _ _ _ _ hi)|]. split.
+  - exact (mvp_compile_eq_s2 _ _ _ _ hi hn).
+  - intros k cmd hk hc. apply mvp_key_nonewb_noup. apply (hn k cmd); [|exact hc].
+    by rewrite -(mvp_keys_eq_s2 _ _ _ _ hi).
+Qed.
+
 (** ** Occurrence-field sorts (checked premise for [ncc_typed])
 
     An occurrence field [tInd C u args] of a source constructor is compiled
@@ -2160,7 +2416,10 @@ Proof.
   exact (mvp_orig_leads_ixb_spec _ _ _ _ _ _ _ 0 h i d ik hi ho).
 Qed.
 
-Definition mvp_order_capb Σ kn target md : bool :=
+(** E1 step 3: this is the order check as it was until E1 step 2 (the
+    index arguments of an original occurrence compared syntactically).  It
+    is kept literally; the present check is [mvp_order_capb] below. *)
+Definition mvp_order_e1c_capb Σ kn target md : bool :=
   mvp_late_okb true Σ kn target md && mvp_containers_orderb Σ kn target md && mvp_orig_lead_capb Σ kn target md.
 
 (** On an occurrence whose container passes the former copy index check,
@@ -2193,16 +2452,149 @@ Qed.
 
 (** No block accepted by the former order check (together with the former
     copy index check of its keys) is rejected. *)
-Lemma mvp_order_capb_of_old Σ kn target md :
+Lemma mvp_order_e1c_capb_of_old Σ kn target md :
   (forall k cmd, In k (mvp_keys Σ kn target md) -> mvp_container Σ k = Some cmd -> mvp_copy_indices_capb Σ cmd) ->
-  mvp_order_okb true Σ kn target md -> mvp_order_capb Σ kn target md.
+  mvp_order_okb true Σ kn target md -> mvp_order_e1c_capb Σ kn target md.
 Proof.
-  intros hix. rewrite /mvp_order_okb /mvp_order_capb. move=> /andP [/andP [-> ->] h3] /=.
+  intros hix. rewrite /mvp_order_okb /mvp_order_e1c_capb. move=> /andP [/andP [-> ->] h3] /=.
   apply/forallb_forall => b hb. apply/forallb_forall => c hc. cbv zeta.
   move/forallb_forall: h3 => /(_ b hb) /forallb_forall /(_ c hc) h. cbv zeta in h.
   apply (mvp_orig_leads_ixb_of_old _ _ _ _ _ _ _ 0); [|exact h].
   intros i d ind k hi ho cmd hcm. exact (hix k cmd (mvp_keys_complete Σ kn target md b c i d ind k hb hc hi ho) hcm).
 Qed.
+
+(** ** E1 step 3: the original index arguments up to conversion
+
+    [mvp_orig_inst_cvb cv] is [mvp_orig_inst_ixb] with the instance check
+    up to conversion [mvp_inst_check_cvi] (oracle [cv]) in place of
+    [mvp_inst_check_app]; the telescope is the same [mvp_occ_index_tele].
+    It accepts everything the former check accepts and is monotone in the
+    oracle. *)
+Definition mvp_orig_inst_cvb (cv : context -> Sort.t -> term -> term -> bool) Σ kn md (Γ : context) (q : nat)
+  (k : mvp_key) (t : term) : bool :=
+  match t with
+  | tInd ind u args =>
+    match lookup_global Σ ind.(inductive_mind) with
+    | Some (InductiveDecl cmd) =>
+      match nth_error cmd.(ind_bodies) ind.(inductive_ind) with
+      | Some bc =>
+        forallb (mvp_lower_okb q) (skipn cmd.(ind_npars) args) &&
+        mvp_inst_check_cvi (mvp_ext_lookup Σ kn md) mvp_poly_inst cv Γ
+          (map (mvp_lower q) (skipn cmd.(ind_npars) args)) (mvp_occ_index_tele Σ k u bc)
+      | None => false
+      end
+    | _ => false
+    end
+  | _ => false
+  end.
+
+Fixpoint mvp_orig_leads_cvb (cv : context -> Sort.t -> term -> term -> bool) Σ kn target md (Γ : context) g q
+  (T : context) : bool :=
+  match T with
+  | [] => true
+  | d :: T =>
+    match mvp_occurrence Σ kn target g q d.(decl_type) with
+    | Some ik => mvp_orig_inst_cvb cv Σ kn md Γ (q - g) ik.2 d.(decl_type)
+    | None => true
+    end && mvp_orig_leads_cvb cv Σ kn target md Γ g (S q) T
+  end.
+
+Definition mvp_orig_lead_cvb (cv : context -> Sort.t -> term -> term -> bool) Σ kn target md : bool :=
+  forallb (fun b => forallb (fun c => let T := List.rev c.(cstr_args) in let g := mvp_first_occ Σ kn T in
+    mvp_orig_leads_cvb cv Σ kn target md (md.(ind_params) ,,, List.rev (firstn g T)) g 0 T) b.(ind_ctors)) md.(ind_bodies).
+
+Lemma mvp_orig_leads_cvb_spec cv Σ kn target md Γ g T : forall q, mvp_orig_leads_cvb cv Σ kn target md Γ g q T ->
+  forall i d ik, nth_error T i = Some d -> mvp_occurrence Σ kn target g (q + i) d.(decl_type) = Some ik ->
+  mvp_orig_inst_cvb cv Σ kn md Γ (q + i - g) ik.2 d.(decl_type).
+Proof.
+  induction T as [|d0 T IH]; intros q h i d ik hi ho; [destruct i; discriminate|].
+  cbn [mvp_orig_leads_cvb] in h. move/andP: h => [h0 h1]. destruct i as [|i]; cbn in hi.
+  - injection hi as <-. rewrite Nat.add_0_r in ho |- *. by rewrite ho in h0.
+  - rewrite -Nat.add_succ_comm. apply (IH (S q) h1 i d ik hi). by rewrite Nat.add_succ_comm.
+Qed.
+
+Lemma mvp_orig_lead_cvb_spec cv Σ kn target md : mvp_orig_lead_cvb cv Σ kn target md ->
+  forall b c, In b md.(ind_bodies) -> In c b.(ind_ctors) ->
+  forall i d ik, nth_error (List.rev c.(cstr_args)) i = Some d ->
+  mvp_occurrence Σ kn target (mvp_first_occ Σ kn (List.rev c.(cstr_args))) i d.(decl_type) = Some ik ->
+  mvp_orig_inst_cvb cv Σ kn md (md.(ind_params) ,,, List.rev (firstn (mvp_first_occ Σ kn (List.rev c.(cstr_args))) (List.rev c.(cstr_args))))
+    (i - mvp_first_occ Σ kn (List.rev c.(cstr_args))) ik.2 d.(decl_type).
+Proof.
+  move=> h b c hb hc i d ik hi ho.
+  move/forallb_forall: h => /(_ b hb) /forallb_forall /(_ c hc) h.
+  exact (mvp_orig_leads_cvb_spec _ _ _ _ _ _ _ _ 0 h i d ik hi ho).
+Qed.
+
+(** Old implies new, and monotonicity in the oracle. *)
+Lemma mvp_orig_inst_cvb_of_ixb cv Σ kn md Γ q k t : mvp_orig_inst_ixb Σ kn md Γ q k t -> mvp_orig_inst_cvb cv Σ kn md Γ q k t.
+Proof.
+  rewrite /mvp_orig_inst_ixb /mvp_orig_inst_cvb /mvp_src_ic.
+  destruct t as [| | | | | | | | | |ind u args| | | | | |]; try easy.
+  destruct lookup_global as [[|cmd]|]; try easy. destruct nth_error as [bc|]; [|easy].
+  move=> /andP [-> h] /=. apply mvp_inst_check_cvi_of_cv. exact (mvp_inst_check_cv_of_app _ _ cv _ _ _ h).
+Qed.
+
+Lemma mvp_orig_inst_cvb_mono (cv1 cv2 : context -> Sort.t -> term -> term -> bool)
+  (hcv : forall Γ s T B, cv1 Γ s T B -> cv2 Γ s T B) Σ kn md Γ q k t :
+  mvp_orig_inst_cvb cv1 Σ kn md Γ q k t -> mvp_orig_inst_cvb cv2 Σ kn md Γ q k t.
+Proof.
+  rewrite /mvp_orig_inst_cvb.
+  destruct t as [| | | | | | | | | |ind u args| | | | | |]; try easy.
+  destruct lookup_global as [[|cmd]|]; try easy. destruct nth_error as [bc|]; [|easy].
+  move=> /andP [-> h] /=. exact (mvp_inst_check_cvi_mono _ _ cv1 cv2 hcv _ _ _ h).
+Qed.
+
+Lemma mvp_orig_leads_cvb_of_ixb cv Σ kn target md Γ g T : forall q,
+  mvp_orig_leads_ixb Σ kn target md Γ g q T -> mvp_orig_leads_cvb cv Σ kn target md Γ g q T.
+Proof.
+  induction T as [|d T IH]; intros q; [easy|]. cbn [mvp_orig_leads_ixb mvp_orig_leads_cvb]. move=> /andP [h0 h1].
+  rewrite (IH _ h1) andb_true_r. destruct mvp_occurrence; [exact (mvp_orig_inst_cvb_of_ixb _ _ _ _ _ _ _ _ h0)|easy].
+Qed.
+
+Lemma mvp_orig_leads_cvb_mono (cv1 cv2 : context -> Sort.t -> term -> term -> bool)
+  (hcv : forall Γ s T B, cv1 Γ s T B -> cv2 Γ s T B) Σ kn target md Γ g T : forall q,
+  mvp_orig_leads_cvb cv1 Σ kn target md Γ g q T -> mvp_orig_leads_cvb cv2 Σ kn target md Γ g q T.
+Proof.
+  induction T as [|d T IH]; intros q; [easy|]. cbn [mvp_orig_leads_cvb]. move=> /andP [h0 h1].
+  rewrite (IH _ h1) andb_true_r. destruct mvp_occurrence; [exact (mvp_orig_inst_cvb_mono cv1 cv2 hcv _ _ _ _ _ _ _ h0)|easy].
+Qed.
+
+Lemma mvp_orig_lead_cvb_of_capb cv Σ kn target md : mvp_orig_lead_capb Σ kn target md -> mvp_orig_lead_cvb cv Σ kn target md.
+Proof.
+  rewrite /mvp_orig_lead_capb /mvp_orig_lead_cvb. apply forallb_impl => b _. apply forallb_impl => c _. cbv zeta.
+  apply mvp_orig_leads_cvb_of_ixb.
+Qed.
+
+Lemma mvp_orig_lead_cvb_mono (cv1 cv2 : context -> Sort.t -> term -> term -> bool)
+  (hcv : forall Γ s T B, cv1 Γ s T B -> cv2 Γ s T B) Σ kn target md :
+  mvp_orig_lead_cvb cv1 Σ kn target md -> mvp_orig_lead_cvb cv2 Σ kn target md.
+Proof.
+  rewrite /mvp_orig_lead_cvb. apply forallb_impl => b _. apply forallb_impl => c _. cbv zeta.
+  apply (mvp_orig_leads_cvb_mono cv1 cv2 hcv).
+Qed.
+
+(** The order check of the capture gate, with the oracle of the gate. *)
+Definition mvp_order_cvb (cv : context -> Sort.t -> term -> term -> bool) Σ kn target md : bool :=
+  mvp_late_okb true Σ kn target md && mvp_containers_orderb Σ kn target md && mvp_orig_lead_cvb cv Σ kn target md.
+
+Definition mvp_order_capb Σ kn target md : bool := mvp_order_cvb (mvp_gate_cv Σ kn md) Σ kn target md.
+
+Lemma mvp_order_cvb_mono (cv1 cv2 : context -> Sort.t -> term -> term -> bool)
+  (hcv : forall Γ s T B, cv1 Γ s T B -> cv2 Γ s T B) Σ kn target md :
+  mvp_order_cvb cv1 Σ kn target md -> mvp_order_cvb cv2 Σ kn target md.
+Proof. rewrite /mvp_order_cvb. move=> /andP [-> h] /=. exact (mvp_orig_lead_cvb_mono cv1 cv2 hcv _ _ _ _ h). Qed.
+
+(** No block accepted by the former order check is rejected. *)
+Lemma mvp_order_capb_of_e1c Σ kn target md : mvp_order_e1c_capb Σ kn target md -> mvp_order_capb Σ kn target md.
+Proof.
+  rewrite /mvp_order_e1c_capb /mvp_order_capb /mvp_order_cvb. move=> /andP [-> h] /=.
+  exact (mvp_orig_lead_cvb_of_capb _ _ _ _ _ h).
+Qed.
+
+Lemma mvp_order_capb_of_old Σ kn target md :
+  (forall k cmd, In k (mvp_keys Σ kn target md) -> mvp_container Σ k = Some cmd -> mvp_copy_indices_capb Σ cmd) ->
+  mvp_order_okb true Σ kn target md -> mvp_order_capb Σ kn target md.
+Proof. intros hix h. exact (mvp_order_capb_of_e1c _ _ _ _ (mvp_order_e1c_capb_of_old _ _ _ _ hix h)). Qed.
 
 
 (** The compiled block hard-codes [Finite], no variance and
@@ -2251,6 +2643,14 @@ Definition mvp_monomorphicb (cmd : mutual_inductive_body) : bool :=
 
 Lemma mvp_monomorphicb_spec cmd : reflect (cmd.(ind_universes) = Monomorphic_ctx) (mvp_monomorphicb cmd).
 Proof. rw /mvp_monomorphicb. destruct (ind_universes cmd); constructor; congruence. Qed.
+
+(** The final sort of a telescope type. *)
+Fixpoint mvp_tele_sort (T : term) : option sort :=
+  match T with
+  | tSort b => Some b
+  | tProd _ _ _ _ B => mvp_tele_sort B
+  | _ => None
+  end.
 
 Section CopyChecks.
 Context (ue : option LevelSet.t) (D : global_declarations) (target : kername) (md : mutual_inductive_body).
@@ -2694,6 +3094,41 @@ Definition mvp_tele_okb (T : term) (s : sort) : bool :=
   | _ => false
   end.
 
+(** The telescope check before E2 stage 3, kept as a reference
+    ([mvp_clamn_mb_of_s2]). *)
+Fixpoint mvp_clamn_mb_s2 (caps : list nested_binder) (Δ : context) (a T : term) {struct a} : bool :=
+  match a, T with
+  | tLambda na sA sS A B t, tProd na' sA' sS' A' T' =>
+    (sA' == sA) && (sS' == sS) && (A' == A) &&
+    (na'.(binder_relevance) == na.(binder_relevance)) &&
+    closedu 0 A && mvp_ufreeb ue A && closedn 0 A && mvp_check (lookup_global D) mvp_mono_inst [] A (tSort sA) &&
+    (relevance_of_sort sA == na.(binder_relevance)) && negb (Sort.is_propositional sS) &&
+    mvp_tele_eqb B T' && mvp_tele_okb B sS && mvp_tele_okb T' sS &&
+    mvp_clamn_mb_s2 caps (vass na sA A :: Δ) t T'
+  | tInd ind u pars, tSort b =>
+    negb (is_nil Δ) && (ind.(inductive_mind) == target) && (u == mvp_instance md) &&
+    match nth_error md.(ind_bodies) ind.(inductive_ind) with
+    | Some bd =>
+      let idx := skipn #|md.(ind_params)| pars in
+      (bd.(ind_sort) == b) &&
+      (pars == mvp_params_at #|md.(ind_params)| (#|Δ| + #|caps|) ++ idx) &&
+      forallb mvp_cidx_arg_okb idx &&
+      mvp_inst_check (lookup_global D) mvp_mono_inst (md.(ind_params) ,,, nested_binders_context caps ,,, Δ) idx
+        (List.rev (lift_context (#|Δ| + #|caps|) 0 bd.(ind_indices)))
+    | None => false
+    end
+  | _, _ => false
+  end.
+
+(** E2 stage 3 (K1): the body of the telescope may be the block under
+    outer lifts, [tUp s1 s2 (.. (tInd ..))]: each lift is accepted by the
+    oracle, its sorts are universe-closed sorts of the environment
+    ([mvp_ue_sortb], so the case exists in capture mode with a level set
+    only), its target is the expected sort and its source the sort expected
+    of what it lifts. *)
+Definition mvp_ue_sortb (s : sort) : bool :=
+  closedu_sort 0 s && match ue with Some L => mvp_sort_okb L s | None => false end.
+
 Fixpoint mvp_clamn_mb (caps : list nested_binder) (Δ : context) (a T : term) {struct a} : bool :=
   match a, T with
   | tLambda na sA sS A B t, tProd na' sA' sS' A' T' =>
@@ -2715,11 +3150,37 @@ Fixpoint mvp_clamn_mb (caps : list nested_binder) (Δ : context) (a T : term) {s
         (List.rev (lift_context (#|Δ| + #|caps|) 0 bd.(ind_indices)))
     | None => false
     end
+  | tUp s1 s2 A, tSort b =>
+    (s2 == b) && mvp_upb s1 s2 && mvp_ue_sortb s1 && mvp_ue_sortb s2 && mvp_clamn_mb caps Δ A (tSort s1)
   | _, _ => false
   end.
 
 Definition mvp_clamn_arg_mb (caps : list nested_binder) (ui : Instance.t) (a : term) (p : context_decl) : bool :=
   mvp_clamn_mb caps [] a (subst_instance ui p.(decl_type)).
+Definition mvp_clamn_arg_mb_s2 (caps : list nested_binder) (ui : Instance.t) (a : term) (p : context_decl) : bool :=
+  mvp_clamn_mb_s2 caps [] a (subst_instance ui p.(decl_type)).
+
+Lemma mvp_clamn_mb_of_s2 caps a : forall Δ T, mvp_clamn_mb_s2 caps Δ a T = true -> mvp_clamn_mb caps Δ a T = true.
+Proof.
+  induction a; intros Δ T; destruct T; cbn [mvp_clamn_mb_s2 mvp_clamn_mb]; try discriminate.
+  - move=> /andP [h1 h2]. apply/andP; split; [exact h1|]. exact (IHa3 _ _ h2).
+  - exact id.
+Qed.
+
+Lemma mvp_clamn_arg_mb_of_s2 caps ui a p : mvp_clamn_arg_mb_s2 caps ui a p -> mvp_clamn_arg_mb caps ui a p.
+Proof. apply mvp_clamn_mb_of_s2. Qed.
+
+(** The chain of accepted lifts from a sort to another. *)
+Inductive mvp_up_chain : sort -> sort -> Prop :=
+| mvp_up_chain_refl s : mvp_up_chain s s
+| mvp_up_chain_step s1 s2 s3 : mvp_up_chain s1 s2 -> mvp_upb s2 s3 -> mvp_up_chain s1 s3.
+
+(** A chain of accepted lifts is a cumulativity step of a sound oracle. *)
+Lemma mvp_up_chain_leq {cf : checker_flags} ϕ (hup : mvp_up_sound ϕ) b s : mvp_up_chain b s -> leq_sort ϕ b s.
+Proof.
+  induction 1 as [s|s1 s2 s3 _ IH h]; [reflexivity|].
+  etransitivity; [exact IH|exact (mvp_up_sound_prf _ _ h)].
+Qed.
 
 Inductive mvp_clamn_spec (caps : list nested_binder) : context -> term -> term -> Type :=
 | clamn_leaf Δ j bd idx :
@@ -2736,11 +3197,18 @@ Inductive mvp_clamn_spec (caps : list nested_binder) : context -> term -> term -
     relevance_of_sort sA = na.(binder_relevance) -> Sort.is_propositional sS = false ->
     mvp_tele_eqb B T' -> mvp_tele_okb B sS -> mvp_tele_okb T' sS ->
     mvp_clamn_spec caps (vass na sA A :: Δ) t T' ->
-    mvp_clamn_spec caps Δ (tLambda na sA sS A B t) (tProd na' sA sS A T').
+    mvp_clamn_spec caps Δ (tLambda na sA sS A B t) (tProd na' sA sS A T')
+| clamn_up Δ s1 s2 A :
+    mvp_upb s1 s2 -> mvp_ue_sortb s1 -> mvp_ue_sortb s2 ->
+    mvp_clamn_spec caps Δ A (tSort s1) ->
+    mvp_clamn_spec caps Δ (tUp s1 s2 A) (tSort s2).
 
 Lemma mvp_clamn_mbP caps a : forall Δ T, mvp_clamn_mb caps Δ a T = true -> mvp_clamn_spec caps Δ a T.
 Proof.
   induction a; intros Δ T; cbn [mvp_clamn_mb]; try discriminate.
+  - destruct T; try discriminate.
+    move=> /andP [/andP [/andP [/andP [e1 h1] h2] h3] h]. apply eqb_eq in e1. subst.
+    apply clamn_up; try assumption. exact (IHa _ _ h).
   - destruct T; try discriminate.
     move=> /andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [e1 e2] e3] e5] hcu] hfree] hcl] hck] e6] hnp] heq] hB] hT] h].
     apply eqb_eq in e1, e2, e3, e5, e6. subst. apply clamn_lam; try assumption.
@@ -2753,6 +3221,25 @@ Proof.
     move=> /andP [/andP [/andP [e10 e11] hidx] hinst]. apply eqb_eq in e10, e11.
     have hl := clamn_leaf caps Δ j bd (skipn #|md.(ind_params)| args) ltac:(by destruct Δ) hb hidx hinst.
     rewrite -e11 e10 in hl. exact hl.
+Qed.
+
+(** The lifts of the body of a checked telescope form a chain of accepted
+    lifts up to the final sort of the parameter type. *)
+Lemma mvp_clamn_spec_up caps Δ a T : mvp_clamn_spec caps Δ a T ->
+  forall m bdy b, mvp_lam_body m a = Some bdy -> mvp_up_src bdy = Some b ->
+  exists s, mvp_tele_sort T = Some s /\ mvp_up_chain b s.
+Proof.
+  induction 1 as [Δ j bd idx hΔ hb hix hic | Δ na na' sA sS A B t T' hrel hcu hfree hca hck hr hnp heq hB hT hsp IH
+                 | Δ s1 s2 A hu h1 h2 hsp IH]; intros m bdy b hl hs.
+  - destruct m; [|discriminate]. cbn in hl. injection hl as <-. discriminate.
+  - destruct m as [|m]; cbn in hl; [injection hl as <-; discriminate|].
+    cbn [mvp_tele_sort]. exact (IH _ _ _ hl hs).
+  - destruct m; [|discriminate]. cbn in hl. injection hl as <-. cbn [mvp_up_src] in hs.
+    exists s2. split; [reflexivity|].
+    destruct (mvp_up_src A) as [b0|] eqn:eA.
+    + injection hs as <-. destruct (IH 0 A b0 eq_refl eA) as (s & es & hle). cbn in es. injection es as <-.
+      exact (mvp_up_chain_step _ _ _ hle hu).
+    + injection hs as <-. exact (mvp_up_chain_step _ _ _ (mvp_up_chain_refl _) hu).
 Qed.
 
 Lemma mvp_super_not_prop b : Sort.is_propositional (Sort.super b) = false.
@@ -2769,12 +3256,119 @@ Proof.
   apply eqb_eq in e1, e2, e4, e7. subst. rewrite mvp_super_not_prop !eqb_refl /=. exact h.
 Qed.
 
-(** G7c-3: the capture-mode key-argument check gets the lambda telescope
-    key as a last disjunct. *)
+(** E2 stage 1b: a closed key argument WITH LIFTS, capture mode only.  As
+    [mvp_closed_arg_okb], the closed inference being the one with the lift
+    case ([mvp_check_up]) and the universe test the level test with the
+    lift case ([mvp_levels_upb], against the levels [L] of the mode).  With
+    the inputs that refuse every lift it implies [mvp_closed_arg_okb]
+    ([mvp_up_arg_okb_none]).  Example: [tUp Set u nat] for the parameter of
+    a container whose parameter lives at [Type@{u}]. *)
+Definition mvp_up_arg_okb (ui : Instance.t) (a : term) (p : context_decl) : bool :=
+  match ue with
+  | Some L =>
+    closedu 0 a && mvp_levels_upb L a && closedn 0 a && closedn 0 (subst_instance ui p.(decl_type)) &&
+    mvp_check_up (lookup_global D) mvp_mono_inst [] a (subst_instance ui p.(decl_type))
+  | None => false
+  end.
+
+Lemma mvp_up_arg_okb_inv ui a p : mvp_up_arg_okb ui a p ->
+  ∑ L, ue = Some L × closedu 0 a × mvp_levels_upb L a × closedn 0 a ×
+    closedn 0 (subst_instance ui p.(decl_type)) ×
+    mvp_check_up (lookup_global D) mvp_mono_inst [] a (subst_instance ui p.(decl_type)).
+Proof.
+  rewrite /mvp_up_arg_okb. destruct ue as [L|]; [|discriminate].
+  move=> /andP [/andP [/andP [/andP [h1 h2] h3] h4] h5]. exists L. repeat split; assumption.
+Qed.
+
+(** Gate gap (d2): a block PARAMETER variable as key argument.  The copies
+    of a container live over the parameters of the block followed by the
+    capture binders, so the [i]-th parameter of the block is the variable
+    [#|caps| + i] there.  It is accepted when its declared type is
+    syntactically the type of the container parameter at the key instance,
+    and that type is closed, universe-free and inferred in the empty
+    context (as for a capture binder, [mvp_cap_binder_okb]).  Example: the
+    first argument [H] of [primitive_typing_hyps H (fun ..) ..] in the
+    typing block, [H : checker_flags] being a parameter of the block.
+    Read only when the mode flag [mvp_extb] is on, so the check at
+    [mvp_orc_none] is unchanged. *)
+Definition mvp_par_arg_okb (caps : list nested_binder) (ui : Instance.t) (a : term) (p : context_decl) : bool :=
+  mvp_extb &&
+  match a with
+  | tRel j =>
+    (#|caps| <=? j) &&
+    match nth_error md.(ind_params) (j - #|caps|) with
+    | Some d =>
+      (d.(decl_type) == subst_instance ui p.(decl_type)) && closedn 0 (subst_instance ui p.(decl_type)) &&
+      mvp_ufreeb ue (subst_instance ui p.(decl_type)) &&
+      isSome (mvp_infer (lookup_global D) mvp_mono_inst [] (subst_instance ui p.(decl_type)))
+    | None => false
+    end
+  | _ => false
+  end.
+
+Lemma mvp_par_arg_okb_inv caps ui a p : mvp_par_arg_okb caps ui a p ->
+  ∑ i d T', a = tRel (#|caps| + i) × nth_error md.(ind_params) i = Some d ×
+    d.(decl_type) = subst_instance ui p.(decl_type) × closedn 0 (subst_instance ui p.(decl_type)) ×
+    mvp_ufreeb ue (subst_instance ui p.(decl_type)) ×
+    mvp_check (lookup_global D) mvp_mono_inst [] (subst_instance ui p.(decl_type)) T'.
+Proof.
+  rewrite /mvp_par_arg_okb. destruct mvp_extb; [|discriminate]. cbn [andb].
+  destruct a; try discriminate.
+  move=> /andP [hle h]. apply Nat.leb_le in hle.
+  destruct (nth_error md.(ind_params) (n - #|caps|)) as [d|] eqn:hn; [|discriminate].
+  move: h => /andP [/andP [/andP [e hc] hf] hi]. apply eqb_eq in e.
+  destruct (mvp_infer (lookup_global D) mvp_mono_inst [] (subst_instance ui p.(decl_type))) as [T'|] eqn:hT; [|discriminate].
+  exists (n - #|caps|), d, T'. repeat split; try assumption.
+  - f_equal. lia.
+  - rewrite /mvp_check hT. apply eqb_refl.
+Qed.
+
+(** Gate gap (d2): the capture-mode key-argument check gets the block
+    parameter variable as a last disjunct. *)
 Definition mvp_arg_capb (caps : list nested_binder) (ui : Instance.t) (a : term) (p : context_decl) : bool :=
   mvp_direct_arg_mb #|caps| ui a p || mvp_closed_arg_okb ui a p || mvp_lam_arg_mb #|caps| ui a p ||
   mvp_cap_arg_okb caps ui a p || mvp_idirect_arg_mb #|caps| ui a p || mvp_cdirect_arg_mb caps ui a p ||
-  mvp_clam_arg_mb caps ui a p || mvp_clamn_arg_mb caps ui a p.
+  mvp_clam_arg_mb caps ui a p || mvp_clamn_arg_mb caps ui a p || mvp_up_arg_okb ui a p ||
+  mvp_par_arg_okb caps ui a p.
+
+(** E2 stage 1b to stage 4: the capture-mode key-argument check before the
+    block parameter variable (the lifted closed argument as a last
+    disjunct). *)
+Definition mvp_arg_e2s4_capb (caps : list nested_binder) (ui : Instance.t) (a : term) (p : context_decl) : bool :=
+  mvp_direct_arg_mb #|caps| ui a p || mvp_closed_arg_okb ui a p || mvp_lam_arg_mb #|caps| ui a p ||
+  mvp_cap_arg_okb caps ui a p || mvp_idirect_arg_mb #|caps| ui a p || mvp_cdirect_arg_mb caps ui a p ||
+  mvp_clam_arg_mb caps ui a p || mvp_clamn_arg_mb caps ui a p || mvp_up_arg_okb ui a p.
+
+Lemma mvp_arg_capb_of_e2s4 caps ui a p : mvp_arg_e2s4_capb caps ui a p -> mvp_arg_capb caps ui a p.
+Proof. rewrite /mvp_arg_e2s4_capb /mvp_arg_capb. by move=> ->. Qed.
+
+(** The capture-mode key-argument check before E2 stage 3 (the telescope
+    body is the block itself). *)
+Definition mvp_arg_e2s2_capb (caps : list nested_binder) (ui : Instance.t) (a : term) (p : context_decl) : bool :=
+  mvp_direct_arg_mb #|caps| ui a p || mvp_closed_arg_okb ui a p || mvp_lam_arg_mb #|caps| ui a p ||
+  mvp_cap_arg_okb caps ui a p || mvp_idirect_arg_mb #|caps| ui a p || mvp_cdirect_arg_mb caps ui a p ||
+  mvp_clam_arg_mb caps ui a p || mvp_clamn_arg_mb_s2 caps ui a p || mvp_up_arg_okb ui a p.
+
+Lemma mvp_arg_capb_of_e2s2 caps ui a p : mvp_arg_e2s2_capb caps ui a p -> mvp_arg_capb caps ui a p.
+Proof.
+  intros h. apply mvp_arg_capb_of_e2s4. move: h.
+  rewrite /mvp_arg_e2s2_capb /mvp_arg_e2s4_capb.
+  destruct (mvp_clamn_arg_mb_s2 caps ui a p) eqn:e.
+  - intros _. by rewrite (mvp_clamn_arg_mb_of_s2 _ _ _ _ e) !orb_true_r.
+  - rewrite orb_false_r. move=> /orP [->|->]; by rewrite ?orb_true_r.
+Qed.
+
+(** The pre-E2 capture-mode key-argument check (G7c-3: the lambda telescope
+    key as a last disjunct). *)
+Definition mvp_arg_g7c3_capb (caps : list nested_binder) (ui : Instance.t) (a : term) (p : context_decl) : bool :=
+  mvp_direct_arg_mb #|caps| ui a p || mvp_closed_arg_okb ui a p || mvp_lam_arg_mb #|caps| ui a p ||
+  mvp_cap_arg_okb caps ui a p || mvp_idirect_arg_mb #|caps| ui a p || mvp_cdirect_arg_mb caps ui a p ||
+  mvp_clam_arg_mb caps ui a p || mvp_clamn_arg_mb_s2 caps ui a p.
+
+Lemma mvp_arg_capb_of_g7c3 caps ui a p : mvp_arg_g7c3_capb caps ui a p -> mvp_arg_capb caps ui a p.
+Proof.
+  intros h. apply mvp_arg_capb_of_e2s2. move: h. rewrite /mvp_arg_g7c3_capb /mvp_arg_e2s2_capb. by move=> ->.
+Qed.
 
 (** The pre-G7c-3 capture-mode key-argument check. *)
 Definition mvp_arg_g7c2_capb (caps : list nested_binder) (ui : Instance.t) (a : term) (p : context_decl) : bool :=
@@ -2978,13 +3572,6 @@ Definition mvp_lam_sortb (a : term) (s : sort) : bool :=
 
 (** G7c-3: the body sort of a lambda telescope key, read off the parameter
     type. *)
-Fixpoint mvp_tele_sort (T : term) : option sort :=
-  match T with
-  | tSort b => Some b
-  | tProd _ _ _ _ B => mvp_tele_sort B
-  | _ => None
-  end.
-
 Definition mvp_lamn_sortb (ui : Instance.t) (p : context_decl) (s : sort) : bool :=
   mvp_tele_sort (subst_instance ui p.(decl_type)) == Some s.
 
@@ -2995,7 +3582,11 @@ Fixpoint mvp_beta_clamb (caps : list nested_binder) (ui : Instance.t) (cands : l
     closedu 0 B && mvp_ufreeb ue B && closedn 0 B &&
     mvp_check (lookup_global Σ) mvp_mono_inst [] B (tSort s1) &&
     (relevance_of_sort s1 == na.(binder_relevance)) &&
-    (s == Sort.sort_of_product s1 s2) && mvp_beta_clamb caps ui cands (S d) T s2
+    (s == Sort.sort_of_product s1 s2) &&
+    (* E2 stage 3 (K1): no lifted β-leaf under a product (the reduct would
+       be an ill-annotated product) *)
+    negb (isSome (mvp_beta_src target T)) &&
+    mvp_beta_clamb caps ui cands (S d) T s2
   | tApp _ _ _ _ _ lam _ =>
     existsb (fun ap => mvp_clam_arg_mb ue Σ target md caps ui ap.1 ap.2 && mvp_lam_sortb ap.1 s &&
                        (lam == lift0 (d - #|caps|) ap.1)) cands ||
@@ -3023,6 +3614,30 @@ Qed.
 Definition mvp_beta_alt (caps : list nested_binder) (k : mvp_key) (cmd : mutual_inductive_body) (q : nat) (X : term) (s : sort) : bool :=
   mvp_beta_clamb caps k.1.2 (combine k.2 (List.rev cmd.(ind_params))) (#|caps| + q) X s.
 Definition mvp_beta_noalt (q : nat) (X : term) (s : sort) : bool := false.
+
+(** E2 stage 3 (K1): the lifts of a lifted β-field accepted by the capture
+    check form a chain of accepted lifts, from the sort of its reduct to the
+    sort of the field. *)
+Lemma mvp_beta_alt_up caps k cmd q X s b :
+  mvp_beta_alt caps k cmd q X s = true -> mvp_beta_src target X = Some b -> mvp_up_chain b s.
+Proof.
+  rewrite /mvp_beta_alt. set cands := combine _ _. set d := _ + q.
+  destruct X as [| | | | | | | |na0 sA0 sB0 A0 B0 lam x| | | | | | | |]; try discriminate. intros h hs.
+  have hex : exists ap : term × context_decl,
+      mvp_clamn_arg_mb ue Σ target md caps k.1.2 ap.1 ap.2 && mvp_lamn_sortb k.1.2 ap.2 s &&
+      (mvp_head lam == lift0 (d - #|caps|) ap.1) = true.
+  { cbn [mvp_beta_clamb] in h. move/orP: h => [/existsb_exists [ap [_ h]]|/existsb_exists [ap [_ h]]]; exists ap; [|exact h].
+    exact (mvp_clam_cand_of1 _ _ _ _ _ _ h). }
+  destruct hex as [ap hap]. move/andP: hap => [/andP [h1 h2] h3].
+  apply eqb_eq in h2, h3.
+  have hsp := mvp_clamn_mbP ue Σ target md caps _ _ _ h1.
+  move: hs. rewrite /mvp_beta_src mvp_head_tApp h3.
+  destruct (mvp_lam_body _ _) as [bdy|] eqn:hl; [|discriminate].
+  destruct (mvp_lam_body_lift_inv _ _ _ _ _ hl) as (b0 & hl0 & ->). rewrite mvp_up_src_lift.
+  destruct (mvp_strip_up _); try discriminate. destruct (_ == _); [|discriminate]. intros hs.
+  destruct (mvp_clamn_spec_up _ _ _ _ _ _ _ _ hsp _ _ _ hl0 hs) as (s' & es & hle).
+  rewrite h2 in es. injection es as <-. exact hle.
+Qed.
 
 (** G6b: [m] is the number of captures of the key; the copy fields live
     after the capture telescope, so a reduct at field [q] is read at depth
@@ -3059,13 +3674,67 @@ Fixpoint mvp_beta_fdl (k : mvp_key) (q : nat) (Ξ : context) (l : list term) : l
 Definition mvp_beta_single (fd : option (list term)) (X : term) : bool :=
   match fd with None => isSome (mvp_beta1 target X) | Some _ => true end.
 
-Definition mvp_beta_fieldb (alt : nat -> term -> sort -> bool) (fd : option (list term)) (m : nat) (cd : list term) (k : mvp_key) (q : nat) (dc : context_decl) : bool :=
+(** Gate gaps after E2, step 1c (c1): the closedness test of the domain
+    annotation of a β-field redex.  [mvp_wfc] is [mvp_wf] with one more
+    case, a constant (it has no variable, and the model well-scopedness
+    [wfm] has that case).  It is used in capture mode with the flag on;
+    otherwise the test is [mvp_wf 0] as before.  [mvp_beta_fieldb_e2] is
+    the previous text of the field check. *)
+Fixpoint mvp_wfc (k : nat) (t : term) : bool :=
+  match t with
+  | tRel n => n <? k
+  | tSort _ => true
+  | tProd _ _ _ A B => mvp_wfc k A && mvp_wfc (S k) B
+  | tInd _ _ args => forallb (mvp_wfc k) args
+  | tConst _ _ => true
+  | _ => false
+  end.
+
+Lemma mvp_wfc_of_wf k t : mvp_wf k t = true -> mvp_wfc k t = true.
+Proof.
+  induction t using term_forall_list_ind in k |- *; cbn; intros h; try discriminate h; try exact h.
+  - move/andP: h => [h1 h2]. apply/andP; split; auto.
+  - match goal with hA : All _ _ |- _ => induction hA as [|x l hx hA IH] end; cbn in h |- *; [reflexivity|].
+    move/andP: h => [h1 h2]. apply/andP; split; [exact (hx k h1)|exact (IH h2)].
+Qed.
+
+Definition mvp_beta_aok (fd : option (list term)) : term -> bool :=
+  match fd with
+  | Some _ => if mvp_extb then mvp_wfc 0 else mvp_wf 0
+  | None => mvp_wf 0
+  end.
+
+Lemma mvp_beta_aok_of_wf fd A : mvp_wf 0 A -> mvp_beta_aok fd A.
+Proof.
+  rewrite /mvp_beta_aok. destruct fd; [|done]. destruct mvp_extb; [|done]. exact (mvp_wfc_of_wf 0 A).
+Qed.
+
+Lemma mvp_beta_aok_wfc fd A : mvp_beta_aok fd A -> mvp_wfc 0 A.
+Proof.
+  rewrite /mvp_beta_aok. destruct fd; [destruct mvp_extb; [done|]|]; exact (mvp_wfc_of_wf 0 A).
+Qed.
+
+Definition mvp_beta_fieldb_e2 (alt : nat -> term -> sort -> bool) (fd : option (list term)) (m : nat) (cd : list term) (k : mvp_key) (q : nat) (dc : context_decl) : bool :=
   let X := mvp_beta_spec k q dc.(decl_type) in
   match mvp_beta target X with
   | None => true
   | Some t' => mvp_beta_single fd X &&
                mvp_beta_okb (mvp_wf 0) (fun _ _ => false) (mvp_beta_fdoms fd cd q) X &&
-               (mvp_beta_redb (m + q) t' (subst_instance k.1.2 dc.(decl_sort)) ||
+               (* E2 stage 3 (K1): the syntactic check of the reduct is
+                  for the fields without lift *)
+               (negb (isSome (mvp_beta_src target X)) && mvp_beta_redb (m + q) t' (subst_instance k.1.2 dc.(decl_sort)) ||
+                alt q X (subst_instance k.1.2 dc.(decl_sort)))
+  end.
+
+Definition mvp_beta_fieldb (alt : nat -> term -> sort -> bool) (fd : option (list term)) (m : nat) (cd : list term) (k : mvp_key) (q : nat) (dc : context_decl) : bool :=
+  let X := mvp_beta_spec k q dc.(decl_type) in
+  match mvp_beta target X with
+  | None => true
+  | Some t' => mvp_beta_single fd X &&
+               mvp_beta_okb (mvp_beta_aok fd) (fun _ _ => false) (mvp_beta_fdoms fd cd q) X &&
+               (* E2 stage 3 (K1): the syntactic check of the reduct is
+                  for the fields without lift *)
+               (negb (isSome (mvp_beta_src target X)) && mvp_beta_redb (m + q) t' (subst_instance k.1.2 dc.(decl_sort)) ||
                 alt q X (subst_instance k.1.2 dc.(decl_sort)))
   end.
 
@@ -3108,9 +3777,32 @@ Definition mvp_blead_okb (k : mvp_key) (cmd : mutual_inductive_body) : bool :=
 (** The index side of the key check: no index at all, or no β-field (then the
     lead checks of [mvp_copy_lead_okb] apply as they are), or -- with the field
     accumulator only, i.e. never in the closed gate -- the lead checks at the β-lead. *)
-Definition mvp_beta_idx_okb (fd : option (list term)) (k : mvp_key) (cmd : mutual_inductive_body) : bool :=
+Definition mvp_beta_idx_okb_e2 (fd : option (list term)) (k : mvp_key) (cmd : mutual_inductive_body) : bool :=
   mvp_cmd_index_freeb cmd || mvp_ctors_allb cmd (mvp_no_betab k 0) ||
   match fd with Some _ => mvp_blead_okb k cmd | None => false end.
+
+(** Gate gap (c-idx), after E2: the lead checks at the β-lead with the
+    conversion oracle of the copies ([mvp_copy_cv], the one of
+    [mvp_copy_lead_cvb]).  [mvp_blead_okb] is the syntactic check from before
+    E1; the consumers ([NestedMvpCtorTyping]) already work with the checks
+    [mvp_lead_ctorb_at_g] at [mvp_lead_cvic (mvp_copy_cv Σ) Σ], so this
+    disjunct needs no new proof obligation.  It is guarded by the mode flag
+    [mvp_extb]: at [mvp_orc_none] the check is the previous one
+    ([mvp_beta_idx_okb_e2], kept by name). *)
+Definition mvp_blead_cvb (k : mvp_key) (cmd : mutual_inductive_body) : bool :=
+  forallb (fun bc => forallb (fun c =>
+    mvp_lead_ctorb_at_g (mvp_lead_cvic (mvp_copy_cv Σ) Σ) k.1.1 cmd (mvp_blead k 0 (List.rev c.(cstr_args))) bc c)
+      bc.(ind_ctors)) cmd.(ind_bodies).
+
+Definition mvp_beta_idx_okb (fd : option (list term)) (k : mvp_key) (cmd : mutual_inductive_body) : bool :=
+  mvp_cmd_index_freeb cmd || mvp_ctors_allb cmd (mvp_no_betab k 0) ||
+  match fd with Some _ => mvp_blead_okb k cmd || mvp_extb && mvp_blead_cvb k cmd | None => false end.
+
+Lemma mvp_beta_idx_okb_of_e2 fd k cmd : mvp_beta_idx_okb_e2 fd k cmd -> mvp_beta_idx_okb fd k cmd.
+Proof.
+  rewrite /mvp_beta_idx_okb_e2 /mvp_beta_idx_okb. destruct fd; [|done].
+  move=> /orP [->|->]; by rewrite ?orb_true_r.
+Qed.
 
 Definition mvp_beta_key_okb (alt : nat -> term -> sort -> bool) (fd : option (list term)) (m : nat) (cd : list term) (k : mvp_key) (cmd : mutual_inductive_body) : bool :=
   mvp_ctors_allb cmd (mvp_beta_fieldsb alt fd m cd k cmd false 0) &&
@@ -3176,8 +3868,35 @@ Lemma mvp_beta_okb_mono (aok : term -> bool) xok X : forall doms doms',
 Proof.
   induction X; intros doms doms' hd; cbn [mvp_beta_okb]; try done.
   - apply IHX2. intros [|i] A0; cbn; [done|]. apply hd.
-  - clear IHX1 IHX2 IHX3 IHX4. rewrite /mvp_beta_leaf_okb. destruct (mvp_lam_body _ _) as [[]|]; try done.
+  - clear IHX1 IHX2 IHX3 IHX4. rewrite /mvp_beta_leaf_okb. destruct (mvp_lam_body _ _) as [b|]; [|done].
+    destruct (mvp_strip_up b); try done.
     exact (mvp_beta_argsb_mono aok xok _ _ _ hd _).
+Qed.
+
+Lemma mvp_beta_argsb_aok_mono (aok aok' : term -> bool) xok doms : (forall A, aok A -> aok' A) ->
+  forall args l, mvp_beta_argsb aok xok doms l args -> mvp_beta_argsb aok' xok doms l args.
+Proof.
+  intros ha. induction args as [|[[sB A] x] args IH]; intros l; cbn [mvp_beta_argsb]; [done|].
+  destruct l; try done. move/andP => [hx0 hr]. rewrite (IH _ hr) andb_true_r.
+  move: hx0. rewrite /mvp_beta_argb. move/andP => [/andP [h1 h2] hx]. by rewrite h1 (ha _ h2) hx.
+Qed.
+
+Lemma mvp_beta_okb_aok_mono (aok aok' : term -> bool) xok X : (forall A, aok A -> aok' A) ->
+  forall doms, mvp_beta_okb aok xok doms X -> mvp_beta_okb aok' xok doms X.
+Proof.
+  intros ha. induction X; intros doms; cbn [mvp_beta_okb]; try done.
+  - apply IHX2.
+  - clear IHX1 IHX2 IHX3 IHX4. rewrite /mvp_beta_leaf_okb. destruct (mvp_lam_body _ _) as [b|]; [|done].
+    destruct (mvp_strip_up b); try done.
+    exact (mvp_beta_argsb_aok_mono aok aok' xok _ ha _ _).
+Qed.
+
+(** The previous field check implies the new one. *)
+Lemma mvp_beta_fieldb_of_e2 alt fd m cd k q dc : mvp_beta_fieldb_e2 alt fd m cd k q dc -> mvp_beta_fieldb alt fd m cd k q dc.
+Proof.
+  rewrite /mvp_beta_fieldb_e2 /mvp_beta_fieldb. destruct (mvp_beta target _); [|done].
+  move/andP => [/andP [-> h1] ->]. rewrite andb_true_r /=.
+  exact (mvp_beta_okb_aok_mono (mvp_wf 0) _ _ _ (mvp_beta_aok_of_wf fd) _ h1).
 Qed.
 
 Lemma mvp_beta_fdoms_of_none l cd q : #|l| = q -> forall i A, nth_error (mvp_beta_fdoms None cd q) i = Some A ->
@@ -3193,6 +3912,7 @@ Lemma mvp_beta_fieldb_of_none alt l m cd k q dc : #|l| = q ->
 Proof.
   intros hl. rewrite /mvp_beta_fieldb. destruct (mvp_beta target _); [|done].
   move/andP => [/andP [_ h1] ->]. rewrite andb_true_r. cbn [mvp_beta_single andb].
+  apply (mvp_beta_okb_aok_mono (mvp_wf 0) _ _ _ (mvp_beta_aok_of_wf (Some l))).
   exact (mvp_beta_okb_mono _ _ _ _ _ (mvp_beta_fdoms_of_none l cd q hl) h1).
 Qed.
 
@@ -3291,10 +4011,105 @@ Qed.
 
 Lemma mvp_beta_fieldb_some alt fd m cd k q dc t' : mvp_beta_fieldb alt fd m cd k q dc ->
   mvp_beta target (mvp_beta_spec k q dc.(decl_type)) = Some t' ->
-  mvp_beta_okb (mvp_wf 0) (fun _ _ => false) (mvp_beta_fdoms fd cd q) (mvp_beta_spec k q dc.(decl_type)) = true /\
-  (mvp_beta_redb (m + q) t' (subst_instance k.1.2 dc.(decl_sort)) ||
+  mvp_beta_okb (mvp_beta_aok fd) (fun _ _ => false) (mvp_beta_fdoms fd cd q) (mvp_beta_spec k q dc.(decl_type)) = true /\
+  (negb (isSome (mvp_beta_src target (mvp_beta_spec k q dc.(decl_type)))) &&
+   mvp_beta_redb (m + q) t' (subst_instance k.1.2 dc.(decl_sort)) ||
    alt q (mvp_beta_spec k q dc.(decl_type)) (subst_instance k.1.2 dc.(decl_sort))).
 Proof. rewrite /mvp_beta_fieldb => h e. rewrite e in h. move/andP: h => [/andP [_ h1] h2]. split; assumption. Qed.
+
+(** E2 stage 3 (K1): the lifts over the body of a β-field of an accepted
+    key form a chain of accepted lifts from the sort of the block (the copy
+    sort of the field) to the sort of the container field. *)
+(** E2 stage 3 (K1) invariance of the β-field check.  [mvp_beta_clamb_s2],
+    [mvp_beta_alt_s2] and [mvp_beta_fieldb_s2] are the checks before stage 3
+    (previous β-step, previous side condition, previous telescope check, no
+    lift guard).  On a field that the stage 3 β-step does not newly reduce --
+    every copy field of a block accepted before stage 3,
+    [mvp_copies_validb_s2_nonew] -- the previous check implies the new one. *)
+Fixpoint mvp_beta_clamb_s2 (caps : list nested_binder) (ui : Instance.t) (cands : list (term × context_decl))
+  (d : nat) (X : term) (s : sort) : bool :=
+  match X with
+  | tProd na s1 s2 B T =>
+    closedu 0 B && mvp_ufreeb ue B && closedn 0 B &&
+    mvp_check (lookup_global Σ) mvp_mono_inst [] B (tSort s1) &&
+    (relevance_of_sort s1 == na.(binder_relevance)) &&
+    (s == Sort.sort_of_product s1 s2) &&
+    mvp_beta_clamb_s2 caps ui cands (S d) T s2
+  | tApp _ _ _ _ _ lam _ =>
+    existsb (fun ap => mvp_clam_arg_mb ue Σ target md caps ui ap.1 ap.2 && mvp_lam_sortb ap.1 s &&
+                       (lam == lift0 (d - #|caps|) ap.1)) cands ||
+    existsb (fun ap => mvp_clamn_arg_mb_s2 ue Σ target md caps ui ap.1 ap.2 && mvp_lamn_sortb ui ap.2 s &&
+                       (mvp_head lam == lift0 (d - #|caps|) ap.1)) cands
+  | _ => false
+  end.
+
+Definition mvp_beta_alt_s2 (caps : list nested_binder) (k : mvp_key) (cmd : mutual_inductive_body) (q : nat) (X : term) (s : sort) : bool :=
+  mvp_beta_clamb_s2 caps k.1.2 (combine k.2 (List.rev cmd.(ind_params))) (#|caps| + q) X s.
+
+Definition mvp_beta_fieldb_s2 (alt : nat -> term -> sort -> bool) (fd : option (list term)) (m : nat) (cd : list term) (k : mvp_key) (q : nat) (dc : context_decl) : bool :=
+  let X := mvp_beta_spec k q dc.(decl_type) in
+  match mvp_beta_s2 target X with
+  | None => true
+  | Some t' => mvp_beta_single fd X &&
+               mvp_beta_okb_s2 (mvp_wf 0) (fun _ _ => false) (mvp_beta_fdoms fd cd q) X &&
+               (mvp_beta_redb (m + q) t' (subst_instance k.1.2 dc.(decl_sort)) ||
+                alt q X (subst_instance k.1.2 dc.(decl_sort)))
+  end.
+
+Lemma mvp_beta_clamb_of_s2 caps ui cands X : forall t' d s, mvp_beta_s2 target X = Some t' ->
+  mvp_beta_clamb_s2 caps ui cands d X s = true -> mvp_beta_clamb caps ui cands d X s = true.
+Proof.
+  induction X; intros t' d0 sx; try discriminate.
+  - cbn [mvp_beta_s2 mvp_beta_clamb_s2 mvp_beta_clamb].
+    destruct (mvp_beta_s2 target X2) as [b|] eqn:e; [|discriminate]. intros _.
+    have -> : mvp_beta_src target X2 = None.
+    { destruct (mvp_beta_src target X2) as [b0|] eqn:es; [|reflexivity].
+      destruct (mvp_beta_src_some _ _ _ es) as [e2 _]. rewrite e in e2. discriminate. }
+    move=> /andP [-> h]. by rewrite (IHX2 _ _ _ eq_refl h).
+  - intros _. cbn [mvp_beta_clamb_s2 mvp_beta_clamb]. move=> /orP [->|h]; [reflexivity|].
+    apply/orP; right. apply existsb_exists in h as [ap [hin h]]. apply existsb_exists. exists ap. split; [exact hin|].
+    move: h => /andP [/andP [h1 ->] ->]. by rewrite (mvp_clamn_arg_mb_of_s2 _ _ _ _ _ _ _ _ h1).
+Qed.
+
+Lemma mvp_beta_fieldb_e2_of_s2 caps cmd fd m cd k q dc :
+  isSome (mvp_beta_s2 target (mvp_beta_spec k q dc.(decl_type))) ||
+  negb (isSome (mvp_beta target (mvp_beta_spec k q dc.(decl_type)))) = true ->
+  mvp_beta_fieldb_s2 (mvp_beta_alt_s2 caps k cmd) fd m cd k q dc = true ->
+  mvp_beta_fieldb_e2 (mvp_beta_alt caps k cmd) fd m cd k q dc = true.
+Proof.
+  rewrite /mvp_beta_fieldb_s2 /mvp_beta_fieldb_e2. cbv zeta.
+  destruct (mvp_beta_s2 target _) as [t'|] eqn:e1.
+  - intros _. rewrite (mvp_beta_of_s2 _ _ _ e1) (mvp_beta_okb_of_s2 _ _ _ _ _ _ e1).
+    have -> : mvp_beta_src target (mvp_beta_spec k q (decl_type dc)) = None.
+    { destruct (mvp_beta_src target _) as [b0|] eqn:es; [|reflexivity].
+      destruct (mvp_beta_src_some _ _ _ es) as [e2 _]. rewrite e1 in e2. discriminate. }
+    cbn [isSome negb andb]. move=> /andP [-> /orP [->|h]]; [reflexivity|].
+    rewrite /mvp_beta_alt (mvp_beta_clamb_of_s2 _ _ _ _ _ _ _ e1 h). by rewrite orb_true_r.
+  - cbn [isSome orb]. by destruct (mvp_beta target _).
+Qed.
+
+Lemma mvp_beta_fieldb_of_s2 caps cmd fd m cd k q dc :
+  isSome (mvp_beta_s2 target (mvp_beta_spec k q dc.(decl_type))) ||
+  negb (isSome (mvp_beta target (mvp_beta_spec k q dc.(decl_type)))) = true ->
+  mvp_beta_fieldb_s2 (mvp_beta_alt_s2 caps k cmd) fd m cd k q dc = true ->
+  mvp_beta_fieldb (mvp_beta_alt caps k cmd) fd m cd k q dc = true.
+Proof.
+  intros h1 h2. exact (mvp_beta_fieldb_of_e2 _ _ _ _ _ _ _ (mvp_beta_fieldb_e2_of_s2 caps cmd fd m cd k q dc h1 h2)).
+Qed.
+
+Lemma mvp_beta_key_okb_up caps fd m cd k cmd :
+  mvp_beta_key_okb (mvp_beta_alt caps k cmd) fd m cd k cmd = true ->
+  forall bc c i d b, In bc cmd.(ind_bodies) -> In c bc.(ind_ctors) -> nth_error (List.rev c.(cstr_args)) i = Some d ->
+  mvp_beta_src target (mvp_beta_spec k i d.(decl_type)) = Some b -> mvp_up_chain b d.(decl_sort)@[k.1.2].
+Proof.
+  rewrite /mvp_beta_key_okb => /andP [h _] bc c i d b hb hc hn hs.
+  have hf := proj1 (mvp_ctors_allb_spec cmd _) h bc c hb hc.
+  apply nth_error_split in hn as (Ξ1 & Ξ2 & e & <-).
+  have [hfb _] := mvp_beta_fieldsb_spec _ _ _ _ _ _ _ _ _ hf Ξ1 d Ξ2 e. cbn [Nat.add] in hfb.
+  destruct (mvp_beta_src_some _ _ _ hs) as [_ [t' et]].
+  have [_ hr] := mvp_beta_fieldb_some _ _ _ _ _ _ _ _ hfb et.
+  move: hr. rewrite hs /= => hr. exact (mvp_beta_alt_up _ _ _ _ _ _ _ hr hs).
+Qed.
 
 (** G7c-3: in closed mode a β-field is a single-argument one. *)
 Lemma mvp_beta_fieldb_some1 alt m cd k q dc t' : mvp_beta_fieldb alt None m cd k q dc ->
@@ -3359,14 +4174,21 @@ Fixpoint mvp_beta_agree (k : mvp_key) (q : nat) (T : context) : Prop :=
   | dc :: T => mvp_beta_agree1 k q dc /\ mvp_beta_agree k (S q) T
   end.
 
-Lemma mvp_beta_fieldb_eq1 alt fd m cd k q dc : mvp_beta_agree1 k q dc ->
-  mvp_beta_fieldb alt fd m cd k q dc = mvp_beta_fieldb1 alt fd m cd k q dc.
+(** E2 stage 3 (K1): a pre-G7c-3 β-field carries no lift. *)
+Lemma mvp_beta_src_none1 X t' : mvp_beta1 target X = Some t' -> mvp_beta_src target X = None.
 Proof.
-  rewrite /mvp_beta_agree1 /mvp_beta_fieldb /mvp_beta_fieldb1. cbv zeta. move=> ->.
+  intros e1. destruct (mvp_beta_src target X) as [b|] eqn:es; [|reflexivity].
+  destruct (mvp_beta_src_some _ _ _ es) as [e2 _]. rewrite (mvp_beta_s2_of1 _ _ _ e1) in e2. discriminate.
+Qed.
+
+Lemma mvp_beta_fieldb_eq1 alt m cd k q dc : mvp_beta_agree1 k q dc ->
+  mvp_beta_fieldb alt None m cd k q dc = mvp_beta_fieldb1 alt None m cd k q dc.
+Proof.
+  rewrite /mvp_beta_agree1 /mvp_beta_fieldb /mvp_beta_fieldb1. cbv zeta. cbn [mvp_beta_aok]. move=> ->.
   destruct (mvp_beta1 target _) as [t'|] eqn:e1; [|reflexivity].
-  rewrite (mvp_beta_okb_of1 _ _ _ _ _ _ e1).
-  have -> : mvp_beta_single fd (mvp_beta_spec k q (decl_type dc)) = true; [|reflexivity].
-  rewrite /mvp_beta_single e1. by destruct fd.
+  rewrite (mvp_beta_okb_of1 _ _ _ _ _ _ e1) (mvp_beta_src_none1 _ _ e1). cbn [isSome negb andb].
+  have -> : mvp_beta_single None (mvp_beta_spec k q (decl_type dc)) = true; [|reflexivity].
+  by rewrite /mvp_beta_single e1.
 Qed.
 
 Lemma mvp_beta_fieldb_agree alt m cd k q dc : mvp_beta_fieldb alt None m cd k q dc = true -> mvp_beta_agree1 k q dc.
@@ -3388,12 +4210,12 @@ Proof.
   intros [h1 h2]. by rewrite (mvp_is_betab_eq1 _ _ _ h1) (IH _ h2).
 Qed.
 
-Lemma mvp_beta_fieldsb_eq1 alt m cd k cmd T : forall fd seen q, mvp_beta_agree k q T ->
-  mvp_beta_fieldsb alt fd m cd k cmd seen q T = mvp_beta_fieldsb1 alt fd m cd k cmd seen q T.
+Lemma mvp_beta_fieldsb_eq1 alt m cd k cmd T : forall seen q, mvp_beta_agree k q T ->
+  mvp_beta_fieldsb alt None m cd k cmd seen q T = mvp_beta_fieldsb1 alt None m cd k cmd seen q T.
 Proof.
-  induction T as [|dc T IH]; intros fd seen q; cbn [mvp_beta_agree mvp_beta_fieldsb mvp_beta_fieldsb1]; [reflexivity|].
+  induction T as [|dc T IH]; intros seen q; cbn [mvp_beta_agree mvp_beta_fieldsb mvp_beta_fieldsb1 option_map]; [reflexivity|].
   intros [h1 h2].
-  by rewrite (mvp_beta_fieldb_eq1 alt fd m cd _ _ _ h1) (mvp_is_betab_eq1 _ _ _ h1) (mvp_beta_fdom_eq1 _ _ _ h1) (IH _ _ _ h2).
+  by rewrite (mvp_beta_fieldb_eq1 alt m cd _ _ _ h1) (mvp_is_betab_eq1 _ _ _ h1) (IH _ _ h2).
 Qed.
 
 Lemma mvp_beta_fieldsb_agree alt m cd k cmd T : forall seen q,
@@ -3409,7 +4231,34 @@ Lemma mvp_beta_fieldsb_closed1 alt m cd k cmd seen q T :
   mvp_beta_fieldsb1 alt None m cd k cmd seen q T = true /\ mvp_beta_agree k q T.
 Proof.
   intros h. have ha := mvp_beta_fieldsb_agree alt m cd k cmd T seen q h. split; [|exact ha].
-  by rewrite -(mvp_beta_fieldsb_eq1 alt m cd k cmd T None seen q ha).
+  by rewrite -(mvp_beta_fieldsb_eq1 alt m cd k cmd T seen q ha).
+Qed.
+
+(** E2 stage 3 (K1): the closed field check accepts no lifted β-field. *)
+Lemma mvp_beta_fieldb_closed_noup alt m cd k q dc : mvp_beta_fieldb alt None m cd k q dc = true ->
+  mvp_beta_src target (mvp_beta_spec k q dc.(decl_type)) = None.
+Proof.
+  rewrite /mvp_beta_fieldb. cbv zeta. intros h.
+  destruct (mvp_beta_src target _) as [b|] eqn:es; [|reflexivity].
+  destruct (mvp_beta_src_some _ _ _ es) as [e2 [t' et]]. rewrite et in h.
+  move/andP: h => [/andP [h _] _]. rewrite /mvp_beta_single in h.
+  destruct (mvp_beta1 target _) as [t1|] eqn:e1; [|discriminate].
+  rewrite (mvp_beta_s2_of1 _ _ _ e1) in e2. discriminate.
+Qed.
+
+Lemma mvp_beta_fieldsb_closed_noup alt m cd k cmd T : forall seen q,
+  mvp_beta_fieldsb alt None m cd k cmd seen q T = true -> mvp_fields_noupb target k q T = true.
+Proof.
+  induction T as [|dc T IH]; intros seen q; cbn [mvp_beta_fieldsb mvp_fields_noupb option_map]; [done|].
+  move=> /andP [/andP [h1 _] h2].
+  move: (mvp_beta_fieldb_closed_noup _ _ _ _ _ _ h1). rewrite /mvp_beta_spec. move=> -> /=. exact (IH _ _ h2).
+Qed.
+
+Lemma mvp_beta_key_okb_closed_noup alt m cd k cmd :
+  mvp_beta_key_okb alt None m cd k cmd = true -> mvp_key_noupb target k cmd = true.
+Proof.
+  move=> /andP [h _]. rewrite /mvp_key_noupb. apply forallb_forall => b hb. apply forallb_forall => c hc.
+  exact (mvp_beta_fieldsb_closed_noup _ _ _ _ _ _ _ _ (proj1 (mvp_ctors_allb_spec _ _) h b c hb hc)).
 Qed.
 
 Lemma mvp_beta_fieldb_some_old m cd k q dc t' : mvp_beta_fieldb mvp_beta_noalt None m cd k q dc ->
@@ -3418,7 +4267,7 @@ Lemma mvp_beta_fieldb_some_old m cd k q dc t' : mvp_beta_fieldb mvp_beta_noalt N
   mvp_beta_redb (m + q) t' (subst_instance k.1.2 dc.(decl_sort)).
 Proof.
   intros h e. destruct (mvp_beta_fieldb_some _ _ _ _ _ _ _ _ h e) as [h1 h2]. split; [exact h1|].
-  move: h2. by rewrite /mvp_beta_noalt orb_false_r.
+  move: h2. rewrite /mvp_beta_noalt orb_false_r. by move=> /andP [_ h2].
 Qed.
 
 End BetaChecks.
@@ -3530,7 +4379,7 @@ Proof.
     destruct s as [| |l]; try discriminate. cbn. intros v _. reflexivity.
 Qed.
 
-Definition mvp_container_capb_at (ue : option LevelSet.t) (Σ : global_declarations) kn (k : mvp_key)
+Definition mvp_container_e1c_capb_at (ue : option LevelSet.t) (Σ : global_declarations) kn (k : mvp_key)
   (cmd : mutual_inductive_body) (target : kername) (md : mutual_inductive_body) : bool :=
   closedu_instance 0 k.1.2 && mvp_args_capb ue Σ target md (mvp_key_caps Σ kn target md k) k cmd &&
   mvp_ctors_allb cmd (mvp_rec_fields_okb k.1.1 cmd 0) &&
@@ -3552,10 +4401,10 @@ Definition mvp_container_g7e2_capb_at (ue : option LevelSet.t) (Σ : global_decl
   mvp_beta_key_okb ue Σ target md (mvp_beta_alt ue Σ target md (mvp_key_caps Σ kn target md k) k cmd) (Some [])
     #|mvp_key_caps Σ kn target md k| (mvp_cap_doms (mvp_key_caps Σ kn target md k)) k cmd.
 
-Lemma mvp_container_capb_at_of_g7e2 ue Σ kn k cmd target md :
-  mvp_container_g7e2_capb_at ue Σ kn k cmd target md -> mvp_container_capb_at ue Σ kn k cmd target md.
+Lemma mvp_container_e1c_capb_at_of_g7e2 ue Σ kn k cmd target md :
+  mvp_container_g7e2_capb_at ue Σ kn k cmd target md -> mvp_container_e1c_capb_at ue Σ kn k cmd target md.
 Proof.
-  rewrite /mvp_container_g7e2_capb_at /mvp_container_capb_at.
+  rewrite /mvp_container_g7e2_capb_at /mvp_container_e1c_capb_at.
   move/andP => [/andP [/andP [/andP [/andP [/andP [-> ->] ->] ->] ->] h6] ->].
   by rewrite (mvp_copy_indices_keyb_of_capb ue Σ k cmd h6).
 Qed.
@@ -3563,6 +4412,32 @@ Qed.
 Lemma mvp_container_g7e2_capb_at_indices ue Σ kn k cmd target md :
   mvp_container_g7e2_capb_at ue Σ kn k cmd target md -> mvp_copy_indices_capb Σ cmd.
 Proof. rewrite /mvp_container_g7e2_capb_at. by move/andP => [/andP [_ h6] _]. Qed.
+
+(** E1 step 3: [mvp_container_e1c_capb_at] above is the capture check of a
+    key as it was until E1 step 2, kept literally.  The present check reads
+    the lead restriction and the index contexts up to conversion, with the
+    copy-side oracle [mvp_copy_cv]: [mvp_copy_lead_cvb] is implied by
+    [mvp_copy_lead_okb true] and [mvp_copy_indices_cvb] is [old || new]. *)
+Definition mvp_container_capb_at (ue : option LevelSet.t) (Σ : global_declarations) kn (k : mvp_key)
+  (cmd : mutual_inductive_body) (target : kername) (md : mutual_inductive_body) : bool :=
+  closedu_instance 0 k.1.2 && mvp_args_capb ue Σ target md (mvp_key_caps Σ kn target md k) k cmd &&
+  mvp_ctors_allb cmd (mvp_rec_fields_okb k.1.1 cmd 0) &&
+  mvp_ctors_allb cmd (mvp_rec_sorts_okb k.1.1 cmd 0) &&
+  mvp_copy_lead_cvb (mvp_copy_cv Σ) Σ k.1.1 cmd && mvp_copy_indices_cvb (mvp_copy_cv Σ) ue Σ k cmd &&
+  mvp_beta_key_okb ue Σ target md (mvp_beta_alt ue Σ target md (mvp_key_caps Σ kn target md k) k cmd) (Some [])
+    #|mvp_key_caps Σ kn target md k| (mvp_cap_doms (mvp_key_caps Σ kn target md k)) k cmd.
+
+Lemma mvp_container_capb_at_of_e1c ue Σ kn k cmd target md :
+  mvp_container_e1c_capb_at ue Σ kn k cmd target md -> mvp_container_capb_at ue Σ kn k cmd target md.
+Proof.
+  rewrite /mvp_container_e1c_capb_at /mvp_container_capb_at.
+  move/andP => [/andP [/andP [/andP [/andP [/andP [-> ->] ->] ->] h5] h6] ->].
+  by rewrite (mvp_copy_lead_cvb_of_app _ _ _ _ h5) (mvp_copy_indices_cvb_of_keyb _ _ _ _ _ h6).
+Qed.
+
+Lemma mvp_container_capb_at_of_g7e2 ue Σ kn k cmd target md :
+  mvp_container_g7e2_capb_at ue Σ kn k cmd target md -> mvp_container_capb_at ue Σ kn k cmd target md.
+Proof. intros h. exact (mvp_container_capb_at_of_e1c _ _ _ _ _ _ _ (mvp_container_e1c_capb_at_of_g7e2 _ _ _ _ _ _ _ h)). Qed.
 
 (** G7e (E4): until G7e-1 the capture check of a key also asked
     [mvp_cap_sorts_okb].  That test is no longer a condition of acceptance:
@@ -3666,6 +4541,38 @@ Definition mvp_copy_capb Σ kn target md : bool :=
     | None => true end) (mvp_keys Σ kn target md) &&
   mvp_copies_recb Σ kn target md && mvp_caps_closedb Σ kn target md.
 
+(** E1 step 3: the capture copy check as it was until E1 step 2 (the lead
+    restriction and the index contexts compared syntactically), kept
+    literally; it implies the present one. *)
+Definition mvp_container_e1c_capb (Σ : global_declarations) kn (k : mvp_key) (cmd : mutual_inductive_body)
+  (target : kername) (md : mutual_inductive_body) : bool :=
+  if mvp_container_e1c_capb_at None Σ kn k cmd target md then true
+  else mvp_container_e1c_capb_at (Some (mvp_levels md cmd)) Σ kn k cmd target md.
+
+Definition mvp_copy_e1c_capb Σ kn target md : bool :=
+  forallb (fun k => match mvp_container Σ k with
+    | Some cmd => mvp_container_e1c_capb Σ kn k cmd target md
+    | None => true end) (mvp_keys Σ kn target md) &&
+  mvp_copies_recb Σ kn target md && mvp_caps_closedb Σ kn target md.
+
+Lemma mvp_container_e1c_capb_capb Σ kn k cmd target md :
+  mvp_container_e1c_capb Σ kn k cmd target md -> mvp_container_capb Σ kn k cmd target md.
+Proof.
+  rewrite /mvp_container_e1c_capb /mvp_container_capb.
+  destruct (mvp_container_e1c_capb_at None Σ kn k cmd target md) eqn:e.
+  - by rewrite (mvp_container_capb_at_of_e1c _ _ _ _ _ _ _ e).
+  - move=> h. rewrite (mvp_container_capb_at_of_e1c _ _ _ _ _ _ _ h).
+    by case: (mvp_container_capb_at None Σ kn k cmd target md).
+Qed.
+
+Lemma mvp_copy_e1c_capb_capb Σ kn target md :
+  mvp_copy_e1c_capb Σ kn target md -> mvp_copy_capb Σ kn target md.
+Proof.
+  move/andP => [/andP [h1 h2] h3]. rewrite /mvp_copy_capb h2 h3 !andb_true_r.
+  apply forallb_forall. intros k hk. move: (proj1 (forallb_forall _ _) h1 k hk).
+  destruct (mvp_container Σ k) as [cmd|]; [|done]. apply mvp_container_e1c_capb_capb.
+Qed.
+
 (** G7e (E4): the capture copy check as it was before E4 (with the capture
     sort test [mvp_cap_sorts_okb] of every key).  It is kept as a
     reference: it implies the present check, and on the blocks it accepts
@@ -3735,6 +4642,28 @@ Lemma mvp_order_capb_of_g7e2 Σ kn target md :
   mvp_copy_g7e2_capb Σ kn target md -> mvp_order_okb true Σ kn target md -> mvp_order_capb Σ kn target md.
 Proof. intros h. exact (mvp_order_capb_of_old Σ kn target md (mvp_copy_g7e2_capb_indices Σ kn target md h)). Qed.
 
+Lemma mvp_order_e1c_capb_of_g7e2 Σ kn target md :
+  mvp_copy_g7e2_capb Σ kn target md -> mvp_order_okb true Σ kn target md -> mvp_order_e1c_capb Σ kn target md.
+Proof. intros h. exact (mvp_order_e1c_capb_of_old Σ kn target md (mvp_copy_g7e2_capb_indices Σ kn target md h)). Qed.
+
+Lemma mvp_container_g7e2_capb_e1c Σ kn k cmd target md :
+  mvp_container_g7e2_capb Σ kn k cmd target md -> mvp_container_e1c_capb Σ kn k cmd target md.
+Proof.
+  rewrite /mvp_container_g7e2_capb /mvp_container_e1c_capb.
+  destruct (mvp_container_g7e2_capb_at None Σ kn k cmd target md) eqn:e.
+  - by rewrite (mvp_container_e1c_capb_at_of_g7e2 _ _ _ _ _ _ _ e).
+  - move=> h. rewrite (mvp_container_e1c_capb_at_of_g7e2 _ _ _ _ _ _ _ h).
+    by case: (mvp_container_e1c_capb_at None Σ kn k cmd target md).
+Qed.
+
+Lemma mvp_copy_g7e2_capb_e1c Σ kn target md :
+  mvp_copy_g7e2_capb Σ kn target md -> mvp_copy_e1c_capb Σ kn target md.
+Proof.
+  move/andP => [/andP [h1 h2] h3]. rewrite /mvp_copy_e1c_capb h2 h3 !andb_true_r.
+  apply forallb_forall. intros k hk. move: (proj1 (forallb_forall _ _) h1 k hk).
+  destruct (mvp_container Σ k) as [cmd|]; [|done]. apply mvp_container_g7e2_capb_e1c.
+Qed.
+
 (** The closed-mode checks give the capture order check. *)
 Lemma mvp_order_capb_of_closed Σ kn target md :
   mvp_copy_okb Σ kn target md -> mvp_order_okb false Σ kn target md -> mvp_order_capb Σ kn target md.
@@ -3795,9 +4724,13 @@ Qed.
 Theorem mvp_compile_ref_eq Σ kn target md :
   (forall k cmd, In k (mvp_keys Σ kn target md) -> mvp_container Σ k = Some cmd ->
      mvp_cap_sorts_okb (mvp_key_caps Σ kn target md k) k.1.2 cmd = true) ->
+  (* E2 stage 3 (K1): and no key has a lifted β-field (their copy sort is
+     the sort of the reduct) *)
+  (forall k cmd, In k (mvp_keys Σ kn target md) -> mvp_container Σ k = Some cmd ->
+     mvp_key_noupb target k cmd = true) ->
   mvp_compile Σ kn target md = mvp_compile_ref Σ kn target md.
 Proof.
-  intros h. rewrite /mvp_compile /mvp_compile_ref (mvp_copies_ref Σ kn target md h). f_equal.
+  intros h hn. rewrite /mvp_compile /mvp_compile_ref (mvp_copies_ref Σ kn target md h hn). f_equal.
   rewrite /mvp_originals /mvp_ref_originals. apply map_ext_in. intros b hb.
   rewrite /mvp_original_body /mvp_ref_original_body. f_equal. apply map_ext_in. intros c hc.
   rewrite /mvp_original_constructor /mvp_ref_original_constructor. f_equal. f_equal.
@@ -3806,17 +4739,34 @@ Proof.
 Qed.
 
 (** In particular the target of every block that passed the capture copy
-    check before E4 is unchanged. *)
+    check before E4 is unchanged.  E2 stage 3 (K1): [mvp_copy_g7e1_capb]
+    is built on the current key checks, which now accept lifted lambda
+    keys; those did not exist before E4, hence the second hypothesis (the
+    statement about the blocks accepted before stage 3 is
+    [NestedMvpK1Invariance]). *)
 Corollary mvp_compile_g7e1_unchanged Σ kn target md : mvp_copy_g7e1_capb Σ kn target md ->
+  (forall k cmd, In k (mvp_keys Σ kn target md) -> mvp_container Σ k = Some cmd ->
+     mvp_key_noupb target k cmd = true) ->
   mvp_compile Σ kn target md = mvp_compile_ref Σ kn target md.
-Proof. intros h. exact (mvp_compile_ref_eq Σ kn target md (mvp_copy_g7e1_capb_sorts Σ kn target md h)). Qed.
+Proof. intros h hn. exact (mvp_compile_ref_eq Σ kn target md (mvp_copy_g7e1_capb_sorts Σ kn target md h) hn). Qed.
+
+(** E2 stage 3 (K1): the closed gate accepts no lifted β-field. *)
+Lemma mvp_copy_okb_noup Σ kn target md : mvp_copy_okb Σ kn target md ->
+  forall k cmd, In k (mvp_keys Σ kn target md) -> mvp_container Σ k = Some cmd ->
+  mvp_key_noupb target k cmd = true.
+Proof.
+  intros copy k cmd hk hcm.
+  destruct (proj1 (mvp_copy_okb_spec Σ kn target md) copy) as [h _].
+  destruct (h k cmd hk hcm) as (_ & _ & _ & _ & _ & _ & h7).
+  exact (mvp_beta_key_okb_closed_noup _ _ _ _ _ _ _ _ _ h7).
+Qed.
 
 (** Likewise for the blocks of the closed gate (they have no captures). *)
 Corollary mvp_compile_closed_unchanged Σ kn target md :
   mvp_copy_okb Σ kn target md -> mvp_deps_okb Σ kn target md ->
   mvp_compile Σ kn target md = mvp_compile_ref Σ kn target md.
 Proof.
-  intros copy deps. apply mvp_compile_ref_eq. intros k cmd hk hcm.
+  intros copy deps. apply mvp_compile_ref_eq; [|exact (mvp_copy_okb_noup Σ kn target md copy)]. intros k cmd hk hcm.
   rewrite (mvp_copy_okb_key_caps_nil Σ kn target md k cmd copy deps hk hcm). apply mvp_cap_sorts_okb_nil.
 Qed.
 
@@ -3826,8 +4776,8 @@ Lemma mvp_copy_capb_spec Σ kn target md : mvp_copy_capb Σ kn target md = true 
     mvp_args_capb (mvp_key_ue Σ kn k cmd target md) Σ target md (mvp_key_caps Σ kn target md k) k cmd = true /\
     mvp_ctors_allb cmd (mvp_rec_fields_okb k.1.1 cmd 0) = true /\
     mvp_ctors_allb cmd (mvp_rec_sorts_okb k.1.1 cmd 0) = true /\
-    mvp_copy_lead_okb true Σ k.1.1 cmd = true /\
-    mvp_copy_indices_keyb (mvp_key_ue Σ kn k cmd target md) Σ k cmd = true /\
+    mvp_copy_lead_cvb (mvp_copy_cv Σ) Σ k.1.1 cmd = true /\
+    mvp_copy_indices_cvb (mvp_copy_cv Σ) (mvp_key_ue Σ kn k cmd target md) Σ k cmd = true /\
     mvp_beta_key_okb (mvp_key_ue Σ kn k cmd target md) Σ target md
       (mvp_beta_alt (mvp_key_ue Σ kn k cmd target md) Σ target md (mvp_key_caps Σ kn target md k) k cmd) (Some [])
     #|mvp_key_caps Σ kn target md k| (mvp_cap_doms (mvp_key_caps Σ kn target md k)) k cmd = true) /\
@@ -3850,7 +4800,8 @@ Proof.
     move/andP: hok => [/forallb_forall h _]. move: (h k hk). rewrite e /mvp_container_okb.
     move/andP => [/andP [/andP [/andP [/andP [/andP [h1 h2] h3] h4] h5] h6] h7].
     have h7' := mvp_beta_key_okb_of_none None Σ target md _ _ _ _ _ (mvp_beta_key_okb_of_old None Σ target md (mvp_beta_alt None Σ target md [] k cmd) _ _ _ _ _ h7).
-    rewrite h1 (mvp_args_okb_capb _ _ _ _ _ _ h2) h3 h4 (mvp_copy_lead_okb_app _ _ _ h5) (mvp_copy_indices_keyb_of_capb None _ k _ (mvp_copy_indices_capb_of_okb _ _ h6)) h7'. reflexivity.
+    rewrite h1 (mvp_args_okb_capb _ _ _ _ _ _ h2) h3 h4 (mvp_copy_lead_cvb_of_app _ _ _ _ (mvp_copy_lead_okb_app _ _ _ h5))
+      (mvp_copy_indices_cvb_of_keyb _ _ _ _ _ (mvp_copy_indices_keyb_of_capb None _ k _ (mvp_copy_indices_capb_of_okb _ _ h6))) h7'. reflexivity.
   - by move/andP: hok => [_ hr].
   - apply/forallb_forall => b hb. apply/forallb_forall => c hc. cbv zeta.
     apply mvp_fields_caps_closedb_free. intros i d [ind k] hi ho. cbn in ho |- *.
@@ -4009,3 +4960,48 @@ Proof.
 Qed.
 
 
+
+End WithOrc2.
+
+(** E2 stage 1b: with the inputs that refuse every lift, the lifted closed
+    key argument is a closed key argument, so [mvp_arg_capb] is then
+    extensionally the check it was before E2. *)
+Lemma mvp_up_arg_okb_none ue D ui a p :
+  mvp_up_arg_okb (orc := mvp_orc_none) ue D ui a p -> mvp_closed_arg_okb ue D ui a p.
+Proof.
+  rewrite /mvp_up_arg_okb /mvp_closed_arg_okb. destruct ue as [L|]; [|discriminate].
+  rewrite mvp_check_up_none /mvp_ufreeb.
+  move=> /andP [/andP [/andP [/andP [-> h] ->] ->] ->].
+  change (is_true (mvp_levels_okb L a)) in h. rewrite h orb_true_r. reflexivity.
+Qed.
+
+(** E2 stage 3 (K1): likewise the telescope check is then the one before
+    stage 3. *)
+Lemma mvp_clamn_mb_none ue D target md caps a : forall Δ T,
+  mvp_clamn_mb (orc := mvp_orc_none) ue D target md caps Δ a T = mvp_clamn_mb_s2 ue D target md caps Δ a T.
+Proof.
+  induction a; intros Δ T; destruct T; cbn [mvp_clamn_mb_s2 mvp_clamn_mb]; try reflexivity.
+  - cbn. by rewrite andb_false_r.
+  - by rewrite IHa3.
+Qed.
+
+Lemma mvp_arg_capb_none ue D target md caps ui a p :
+  mvp_arg_capb (orc := mvp_orc_none) ue D target md caps ui a p ->
+  mvp_arg_g7c3_capb ue D target md caps ui a p.
+Proof.
+  rewrite /mvp_arg_capb /mvp_arg_g7c3_capb /mvp_clamn_arg_mb /mvp_clamn_arg_mb_s2 mvp_clamn_mb_none.
+  change (mvp_par_arg_okb (orc := mvp_orc_none) ue D md caps ui a p) with false. rewrite orb_false_r.
+  move=> /orP [h|h]; [exact h|].
+  rewrite (mvp_up_arg_okb_none _ _ _ _ _ h). by rewrite !orb_true_r.
+Qed.
+
+(** Gate gap (c-idx): at the trivial inputs the index side of the β-key
+    check is the previous one. *)
+Lemma mvp_beta_idx_okb_none_e2 Σ target fd k cmd :
+  mvp_beta_idx_okb (orc := mvp_orc_none) Σ target fd k cmd = mvp_beta_idx_okb_e2 (orc := mvp_orc_none) Σ target fd k cmd.
+Proof. rewrite /mvp_beta_idx_okb /mvp_beta_idx_okb_e2. destruct fd; [|reflexivity]. by rewrite orb_false_r. Qed.
+
+(** Step 1c (c1): without external inputs the field check is the previous one. *)
+Lemma mvp_beta_fieldb_none_e2 ue Σ target md alt fd m cd k q dc :
+  mvp_beta_fieldb (orc := mvp_orc_none) ue Σ target md alt fd m cd k q dc = mvp_beta_fieldb_e2 ue Σ target md alt fd m cd k q dc.
+Proof. rewrite /mvp_beta_fieldb /mvp_beta_fieldb_e2. by destruct fd. Qed.

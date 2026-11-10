@@ -167,6 +167,9 @@ Qed.
     nesting such as Rose (a container that is itself nested) is rejected by
     [mvp_copy_okb] (see the tests at the end). *)
 
+Section WithOrc1.
+Context {orc : NestedMvpInfer.mvp_orc}.
+
 (** [mvp_block_checksb] without the closedness conjunct of [mvp_source_okb]
     ([mvp_source_closedb], derived from typing by [mvp_fields_closed_typed]). *)
 Definition mvp_nested_block_checksb (rest : global_declarations) kn (md : mutual_inductive_body) : bool :=
@@ -259,7 +262,7 @@ Definition mvp_nested_cap_i6_checksb (rest : global_declarations) kn (md : mutua
   let tg := mvp_target_name rest kn in
   mvp_source_shapeb md && mvp_block_okb md && forallb is_assumption md.(ind_params) &&
   mvp_fields_okb rest kn tg md && mvp_copies_validb rest kn tg md &&
-  mvp_order_capb rest kn tg md && mvp_copy_sorts_okb rest kn tg md && mvp_copy_capb rest kn tg md &&
+  mvp_order_e1c_capb rest kn tg md && mvp_copy_sorts_okb rest kn tg md && mvp_copy_e1c_capb rest kn tg md &&
   mvp_deps_capb rest kn tg md && mvp_indexed_i6_capb rest kn tg md && mvp_indices_okb kn tg md.
 
 Definition mvp_nested_cap_i6_okb (rest : global_declarations) (kn : kername) (md : mutual_inductive_body) : bool :=
@@ -271,15 +274,112 @@ Definition mvp_nested_cap_i6_okb (rest : global_declarations) (kn : kername) (md
 Lemma mvp_nested_cap_okb_of_i6 rest kn md : mvp_nested_cap_i6_okb rest kn md -> mvp_nested_cap_okb rest kn md.
 Proof.
   rewrite /mvp_nested_cap_i6_okb /mvp_nested_cap_okb /mvp_nested_cap_i6_checksb /mvp_nested_cap_checksb.
+  move=> /andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [-> ->] ->] ->] ->] h6] ->] h8] ->] h10] ->] ->] ->] ->] ->] ->].
+  by rewrite (mvp_order_capb_of_e1c _ _ _ _ h6) (mvp_copy_e1c_capb_capb _ _ _ _ h8) (mvp_indexed_capb_of_i6 _ _ _ _ h10).
+Qed.
+
+(** E1 step 1 (conversion inside the inference).  The capture gate as it
+    was after the smallest instance of E1: the oracle used at the top
+    comparison of a result index only ([mvp_indexed_e1a_capb]).  It implies
+    the present gate ([mvp_nested_cap_okb_of_e1a]), and [mvp_compile] was
+    not changed. *)
+Definition mvp_nested_cap_e1a_checksb (rest : global_declarations) kn (md : mutual_inductive_body) : bool :=
+  let tg := mvp_target_name rest kn in
+  mvp_source_shapeb md && mvp_block_okb md && forallb is_assumption md.(ind_params) &&
+  mvp_fields_okb rest kn tg md && mvp_copies_validb rest kn tg md &&
+  mvp_order_e1c_capb rest kn tg md && mvp_copy_sorts_okb rest kn tg md && mvp_copy_e1c_capb rest kn tg md &&
+  mvp_deps_capb rest kn tg md && mvp_indexed_e1a_capb rest kn tg md && mvp_indices_okb kn tg md.
+
+Definition mvp_nested_cap_e1a_okb (rest : global_declarations) (kn : kername) (md : mutual_inductive_body) : bool :=
+  let tg := mvp_target_name rest kn in
+  let mt := mvp_compile rest kn tg md in
+  mvp_nested_cap_e1a_checksb rest kn md && mvp_nested_transfer_okb rest kn tg md &&
+  closedu_mindb md && closedu_mindb mt && no_projsb md && tau_block_okb tg mt.
+
+Lemma mvp_nested_cap_okb_of_e1a rest kn md : mvp_nested_cap_e1a_okb rest kn md -> mvp_nested_cap_okb rest kn md.
+Proof.
+  rewrite /mvp_nested_cap_e1a_okb /mvp_nested_cap_okb /mvp_nested_cap_e1a_checksb /mvp_nested_cap_checksb.
+  move=> /andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [-> ->] ->] ->] ->] h6] ->] h8] ->] h10] ->] ->] ->] ->] ->] ->].
+  by rewrite (mvp_order_capb_of_e1c _ _ _ _ h6) (mvp_copy_e1c_capb_capb _ _ _ _ h8) (mvp_indexed_capb_of_e1a _ _ _ _ h10).
+Qed.
+
+(** E1 step 2 (congruence steps).  The capture gate as it was with the
+    head-δ oracle ([mvp_indexed_e1b_capb]); it implies the present gate
+    ([mvp_nested_cap_okb_of_e1b]), and [mvp_compile] was not changed. *)
+Definition mvp_nested_cap_e1b_checksb (rest : global_declarations) kn (md : mutual_inductive_body) : bool :=
+  let tg := mvp_target_name rest kn in
+  mvp_source_shapeb md && mvp_block_okb md && forallb is_assumption md.(ind_params) &&
+  mvp_fields_okb rest kn tg md && mvp_copies_validb rest kn tg md &&
+  mvp_order_e1c_capb rest kn tg md && mvp_copy_sorts_okb rest kn tg md && mvp_copy_e1c_capb rest kn tg md &&
+  mvp_deps_capb rest kn tg md && mvp_indexed_e1b_capb rest kn tg md && mvp_indices_okb kn tg md.
+
+Definition mvp_nested_cap_e1b_okb (rest : global_declarations) (kn : kername) (md : mutual_inductive_body) : bool :=
+  let tg := mvp_target_name rest kn in
+  let mt := mvp_compile rest kn tg md in
+  mvp_nested_cap_e1b_checksb rest kn md && mvp_nested_transfer_okb rest kn tg md &&
+  closedu_mindb md && closedu_mindb mt && no_projsb md && tau_block_okb tg mt.
+
+Lemma mvp_nested_cap_okb_of_e1b rest kn md : mvp_nested_cap_e1b_okb rest kn md -> mvp_nested_cap_okb rest kn md.
+Proof.
+  rewrite /mvp_nested_cap_e1b_okb /mvp_nested_cap_okb /mvp_nested_cap_e1b_checksb /mvp_nested_cap_checksb.
+  move=> /andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [-> ->] ->] ->] ->] h6] ->] h8] ->] h10] ->] ->] ->] ->] ->] ->].
+  by rewrite (mvp_order_capb_of_e1c _ _ _ _ h6) (mvp_copy_e1c_capb_capb _ _ _ _ h8) (mvp_indexed_capb_of_e1b _ _ _ _ h10).
+Qed.
+
+Lemma mvp_nested_cap_e1b_okb_of_e1a rest kn md : mvp_nested_cap_e1a_okb rest kn md -> mvp_nested_cap_e1b_okb rest kn md.
+Proof.
+  rewrite /mvp_nested_cap_e1a_okb /mvp_nested_cap_e1b_okb /mvp_nested_cap_e1a_checksb /mvp_nested_cap_e1b_checksb.
   move=> /andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [-> ->] ->] ->] ->] ->] ->] ->] ->] h10] ->] ->] ->] ->] ->] ->].
-  by rewrite (mvp_indexed_capb_of_i6 _ _ _ _ h10).
+  by rewrite (mvp_indexed_e1b_capb_of_e1a _ _ _ _ h10).
+Qed.
+
+(** E1 step 3 (copy-side and occurrence telescopes).  The capture gate as
+    it was after E1 step 2: the lead restriction of the copies, the index
+    contexts of the containers and the index arguments of the original
+    occurrences compared syntactically ([mvp_order_e1c_capb],
+    [mvp_copy_e1c_capb]).  It implies the present gate
+    ([mvp_nested_cap_okb_of_e1c]), and [mvp_compile] was not changed.  The
+    earlier reference gates above ([i6], [e1a], [e1b]) are stated with these
+    literal order and copy checks. *)
+Definition mvp_nested_cap_e1c_checksb (rest : global_declarations) kn (md : mutual_inductive_body) : bool :=
+  let tg := mvp_target_name rest kn in
+  mvp_source_shapeb md && mvp_block_okb md && forallb is_assumption md.(ind_params) &&
+  mvp_fields_okb rest kn tg md && mvp_copies_validb rest kn tg md &&
+  mvp_order_e1c_capb rest kn tg md && mvp_copy_sorts_okb rest kn tg md && mvp_copy_e1c_capb rest kn tg md &&
+  mvp_deps_capb rest kn tg md && mvp_indexed_capb rest kn tg md && mvp_indices_okb kn tg md.
+
+Definition mvp_nested_cap_e1c_okb (rest : global_declarations) (kn : kername) (md : mutual_inductive_body) : bool :=
+  let tg := mvp_target_name rest kn in
+  let mt := mvp_compile rest kn tg md in
+  mvp_nested_cap_e1c_checksb rest kn md && mvp_nested_transfer_okb rest kn tg md &&
+  closedu_mindb md && closedu_mindb mt && no_projsb md && tau_block_okb tg mt.
+
+Lemma mvp_nested_cap_okb_of_e1c rest kn md : mvp_nested_cap_e1c_okb rest kn md -> mvp_nested_cap_okb rest kn md.
+Proof.
+  rewrite /mvp_nested_cap_e1c_okb /mvp_nested_cap_okb /mvp_nested_cap_e1c_checksb /mvp_nested_cap_checksb.
+  move=> /andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [-> ->] ->] ->] ->] h6] ->] h8] ->] ->] ->] ->] ->] ->] ->] ->].
+  by rewrite (mvp_order_capb_of_e1c _ _ _ _ h6) (mvp_copy_e1c_capb_capb _ _ _ _ h8).
+Qed.
+
+Lemma mvp_nested_cap_e1c_okb_of_e1b rest kn md : mvp_nested_cap_e1b_okb rest kn md -> mvp_nested_cap_e1c_okb rest kn md.
+Proof.
+  rewrite /mvp_nested_cap_e1b_okb /mvp_nested_cap_e1c_okb /mvp_nested_cap_e1b_checksb /mvp_nested_cap_e1c_checksb.
+  move=> /andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [-> ->] ->] ->] ->] ->] ->] ->] ->] h10] ->] ->] ->] ->] ->] ->].
+  by rewrite (mvp_indexed_capb_of_e1b _ _ _ _ h10).
+Qed.
+
+Lemma mvp_nested_cap_e1a_okb_of_i6 rest kn md : mvp_nested_cap_i6_okb rest kn md -> mvp_nested_cap_e1a_okb rest kn md.
+Proof.
+  rewrite /mvp_nested_cap_i6_okb /mvp_nested_cap_e1a_okb /mvp_nested_cap_i6_checksb /mvp_nested_cap_e1a_checksb.
+  move=> /andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [-> ->] ->] ->] ->] ->] ->] ->] ->] h10] ->] ->] ->] ->] ->] ->].
+  by rewrite (mvp_indexed_e1a_capb_of_i6 _ _ _ _ h10).
 Qed.
 
 Lemma mvp_nested_cap_i6_okb_of_g7e2 rest kn md : mvp_nested_cap_g7e2_okb rest kn md -> mvp_nested_cap_i6_okb rest kn md.
 Proof.
   rewrite /mvp_nested_cap_g7e2_okb /mvp_nested_cap_i6_okb /mvp_nested_cap_g7e2_checksb /mvp_nested_cap_i6_checksb.
   move=> /andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [-> ->] ->] ->] ->] h6] ->] h8] ->] ->] ->] ->] ->] ->] ->] ->].
-  by rewrite (mvp_order_capb_of_g7e2 _ _ _ _ h8 h6) (mvp_copy_g7e2_capb_capb _ _ _ _ h8).
+  by rewrite (mvp_order_e1c_capb_of_g7e2 _ _ _ _ h8 h6) (mvp_copy_g7e2_capb_e1c _ _ _ _ h8).
 Qed.
 
 Lemma mvp_nested_okb_copy rest kn md :
@@ -335,6 +435,15 @@ Proof.
   move=> /andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [h1 h2] h3] h4] h5] _] h7] _] _] _] h11] h12] h13] h14] h15] _] hc hd hi h6.
   now rw h1 h2 h3 h4 h5 h6 h7 hc hd hi h11 h12 h13 h14 h15.
 Qed.
+
+End WithOrc1.
+
+Section AtNone1.
+(* The gate of the checked environments as it was before E2: every check at
+   the external inputs that refuse every lift and carry no trace
+   ([mvp_orc_none]). *)
+#[local] Existing Instance NestedMvpInfer.mvp_orc_none.
+#[local] Existing Instance NestedMvpInfer.mvp_up_none_sound.
 
 Fixpoint mvp_env_okb (decls : global_declarations) : bool :=
   match decls with
@@ -403,6 +512,11 @@ Proof.
       rewrite (proj2 (plain_blockb_spec kn md) hpl) in hp. discriminate.
   - rewrite andb_false_r. constructor. intros [_ h']. exact (h h').
 Qed.
+
+End AtNone1.
+
+Section WithOrc2.
+Context {orc : NestedMvpInfer.mvp_orc}.
 
 Lemma mvp_nested_okb_spec rest kn md : mvp_nested_okb rest kn md ->
   let tg := mvp_target_name rest kn in
@@ -490,7 +604,8 @@ Proof.
 Qed.
 
 (** One nested step, from the checks and the typing of the source block. *)
-Theorem nested_cons_checked {cf : checker_flags} univs retro rest kn md (g : genv) :
+Theorem nested_cons_checked {cf : checker_flags} univs retro rest kn md (g : genv)
+  {hup : NestedMvpInfer.mvp_up_sound univs.2} :
   wf (mk_global_env univs rest retro) -> fresh_global kn rest ->
   realized_env_model (mk_global_env univs rest retro) g ->
   on_udecl univs md.(ind_universes) ->
@@ -530,7 +645,8 @@ Qed.
 
 (** The target step from the capture form of the copy restriction, with the
     indexed block shape of the compiled target. *)
-Lemma nested_target_step_cap {cf : checker_flags} univs retro rest kn md (g : genv) :
+Lemma nested_target_step_cap {cf : checker_flags} univs retro rest kn md (g : genv)
+  {hup : NestedMvpInfer.mvp_up_sound univs.2} :
   let Σ0 := mk_global_env univs rest retro in
   let tg := mvp_target_name rest kn in
   let mt := mvp_compile rest kn tg md in
@@ -590,7 +706,8 @@ Qed.
 
 (** One capture-mode nested step, from the checks and the typing of the
     source block. *)
-Theorem nested_tau_cons_checked {cf : checker_flags} univs retro rest kn md (g : genv) :
+Theorem nested_tau_cons_checked {cf : checker_flags} univs retro rest kn md (g : genv)
+  {hup : NestedMvpInfer.mvp_up_sound univs.2} :
   wf (mk_global_env univs rest retro) -> fresh_global kn rest ->
   realized_env_model (mk_global_env univs rest retro) g ->
   on_udecl univs md.(ind_universes) ->
@@ -661,6 +778,15 @@ Proof.
     hsrc hdeps hfo hbd hcaps hind hpn hpa hnp cls clt nop hud inoc clo).
 Qed.
 
+End WithOrc2.
+
+Section AtNone2.
+(* The gate of the checked environments as it was before E2: every check at
+   the external inputs that refuse every lift and carry no trace
+   ([mvp_orc_none]). *)
+#[local] Existing Instance NestedMvpInfer.mvp_orc_none.
+#[local] Existing Instance NestedMvpInfer.mvp_up_none_sound.
+
 (** B4: environment induction. *)
 Theorem nested_env_model {cf : checker_flags} univs retro decls :
   retro = Retroknowledge.empty ->
@@ -711,4 +837,132 @@ Proof.
           rw h' h'' h3 h4 in hco. discriminate. }
         exact (nested_tau_cons_checked univs Retroknowledge.empty rest kn md _ wfr hfresh IH hud hon hblk).
 Qed.
+
+End AtNone2.
+(** * E2 stage 1: the extended gate
+
+    [mvp_env_okb_x] is [mvp_env_okb] with one more alternative per block: the
+    capture gate [mvp_nested_cap_okb] at the external inputs [orc] (the lift
+    oracle [mvp_upb], [NestedMvpInfer.v]).  The closed gate and the capture
+    gate of [mvp_env_okb] are kept at the inputs that refuse every lift
+    ([mvp_orc_none]), so the extension is of the [old || new] form:
+    [mvp_env_okb_x_of] below, with no monotonicity argument.  The
+    interpretation is the same [genv_checked]: its discriminator between
+    [nested_step] and [nested_tau_step] is unchanged (closed-mode checks at
+    [mvp_orc_none]) and neither [mvp_compile] nor [mvp_caps_fn] reads the
+    inputs.  The oracle is trusted only through [mvp_up_sound]: every
+    accepted lift pair is a [leq_sort] of the global constraints. *)
+Section Extended.
+Context {orc : NestedMvpInfer.mvp_orc}.
+Local Notation o0 := NestedMvpInfer.mvp_orc_none.
+
+Fixpoint mvp_env_okb_x (decls : global_declarations) : bool :=
+  match decls with
+  | [] => true
+  | (_, ConstantDecl _) :: rest => mvp_env_okb_x rest
+  | (kn, InductiveDecl md) :: rest =>
+    (plain_blockb kn md || mvp_nested_okb (orc := NestedMvpInfer.mvp_orc_none) rest kn md ||
+     mvp_nested_cap_okb (orc := NestedMvpInfer.mvp_orc_none) rest kn md ||
+     mvp_nested_cap_okb (orc := orc) rest kn md) && mvp_env_okb_x rest
+  end.
+
+(** Everything accepted by [mvp_env_okb] is accepted by the extended gate,
+    whatever the inputs. *)
+Lemma mvp_env_okb_x_of decls : mvp_env_okb decls -> mvp_env_okb_x decls.
+Proof.
+  induction decls as [|[kn [cb|md]] rest IH]; cbn; [reflexivity|exact IH|].
+  move=> /andP [-> h]. now rw (IH h).
+Qed.
+
+(** [mvp_nested_okb_of_cap] from the capture gate at [orc]: the conjuncts
+    that the closed gate does not replace do not read the inputs. *)
+Lemma mvp_nested_okb_of_cap_x rest kn md :
+  mvp_nested_cap_okb (orc := orc) rest kn md ->
+  mvp_copy_okb (orc := o0) rest kn (mvp_target_name rest kn) md ->
+  mvp_deps_okb rest kn (mvp_target_name rest kn) md ->
+  mvp_indexed_okb rest kn (mvp_target_name rest kn) md ->
+  mvp_order_okb (orc := o0) false rest kn (mvp_target_name rest kn) md -> mvp_nested_okb (orc := o0) rest kn md.
+Proof.
+  rw /mvp_nested_cap_okb /mvp_nested_okb /mvp_nested_cap_checksb /mvp_nested_block_checksb.
+  move=> /andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [h1 h2] h3] h4] h5] _] h7] _] _] _] h11] h12] h13] h14] h15] _] hc hd hi h6.
+  now rw h1 h2 h3 h4 h5 h6 h7 hc hd hi h11 h12 h13 h14 h15.
+Qed.
+
+(** B4 for the extended gate: the same interpretation [genv_checked]. *)
+Theorem nested_env_model_x {cf : checker_flags} univs retro decls {hup : NestedMvpInfer.mvp_up_sound univs.2} :
+  retro = Retroknowledge.empty ->
+  on_global_univs univs ->
+  on_global_decls (lift_typing typing) univs retro decls ->
+  axiom_free (mk_global_env univs decls retro) ->
+  mvp_env_okb_x decls ->
+  realized_env_model (mk_global_env univs decls retro) (genv_checked decls).
+Proof.
+  intros -> hu hdecls. induction hdecls as [|rest kn d hrest IH hd]; intros haf hok.
+  { apply ordinary_realized_environment. constructor; try reflexivity; intros *; intros hc; exfalso;
+      first [exact hc|exact (proj1 hc)]. }
+  have wfr : wf (mk_global_env univs rest Retroknowledge.empty) by (split; [exact (MRSquash.box hu)|exact hrest]).
+  unfold axiom_free in haf; cbn in haf.
+  pose proof (Forall_inv haf) as haf0. pose proof (Forall_inv_tail haf) as haf1. clear haf.
+  pose proof (kn_fresh _ _ _ _ _ _ hd) as hfresh. pose proof (on_udecl_udecl _ _ _ _ _ _ hd) as hud.
+  pose proof (on_global_decl_d _ _ _ _ _ _ hd) as hon. cbn in hud, hon, haf0.
+  destruct d as [cb|md]; cbn in hok |- *.
+  - specialize (IH haf1 hok).
+    apply (G.realized_cons_const univs Retroknowledge.empty kn cb rest _ _ wfr eq_refl hfresh IH).
+    unfold on_constant_decl in hon. destruct hon as [hon [hquot]]. destruct hon as [hbody' [s [hty _]]].
+    cbn in hbody', hty.
+    destruct (realized_sound_in _ _ (cst_universes cb) _ IH wfr eq_refl) as [snd _].
+    destruct (snd [] _ _ hty) as [hwty [_ hhd]].
+    have noq : cst_quot cb = None.
+    { destruct (cst_quot cb) as [k|] eqn:hk; [|reflexivity].
+      destruct (quot_decl_info _ _ _ _ hquot hk) as [_ [hs _]]. cbn in hs. discriminate. }
+    destruct (cst_body cb) as [b|] eqn:hb; cbn in hbody'; [|elim (haf0 noq); reflexivity].
+    destruct (snd [] _ _ hbody') as [hwb [hsem]].
+    split; [exact hud|]. split; [exact hwty|]. split; [intros b' e; rewrite hb in e; injection e as <-; exact hwb|].
+    split; [intros k hk; rewrite noq in hk; discriminate|].
+    split; [constructor; intros hk; rewrite noq in hk; discriminate|].
+    constructor. intros v hv. unfold const_val. rewrite hb. exact (hsem v (fun _ => ∅) hv ttS).
+  - move/andP: hok => [hblk hok]. specialize (IH haf1 hok).
+    destruct (plain_blockb kn md) eqn:hp.
+    + destruct (proj1 (plain_blockb_spec kn md) hp) as [hsup hpl].
+      exact (G.realized_cons_block univs Retroknowledge.empty kn md rest _ wfr hfresh IH hud hon hsup hpl).
+    + cbn in hblk.
+      destruct (mvp_copy_okb (orc := o0) rest kn (mvp_target_name rest kn) md && mvp_deps_okb rest kn (mvp_target_name rest kn) md &&
+                mvp_indexed_okb rest kn (mvp_target_name rest kn) md &&
+                mvp_order_okb (orc := o0) false rest kn (mvp_target_name rest kn) md) eqn:hco.
+      * apply (nested_cons_checked (orc := o0) (hup := NestedMvpInfer.mvp_up_none_sound _)
+                 univs Retroknowledge.empty rest kn md _ wfr hfresh IH hud hon).
+        destruct (mvp_nested_okb (orc := o0) rest kn md) eqn:hn; [reflexivity|].
+        rw -hn. move/andP: hco => [/andP [/andP [hco hde] hix] hor].
+        destruct (mvp_nested_cap_okb (orc := o0) rest kn md) eqn:hc0.
+        { exact (mvp_nested_okb_of_cap (orc := o0) rest kn md hc0 hco hde hix hor). }
+        exact (mvp_nested_okb_of_cap_x rest kn md hblk hco hde hix hor).
+      * destruct (mvp_nested_okb (orc := o0) rest kn md) eqn:hn.
+        { exfalso. have h' := mvp_nested_okb_copy (orc := o0) rest kn md hn.
+          have h'' := mvp_nested_okb_deps (orc := o0) rest kn md hn.
+          have h3 := mvp_nested_okb_indexed (orc := o0) rest kn md hn.
+          have h4 := mvp_nested_okb_order (orc := o0) rest kn md hn.
+          rw h' h'' h3 h4 in hco. discriminate. }
+        destruct (mvp_nested_cap_okb (orc := o0) rest kn md) eqn:hc0.
+        { exact (nested_tau_cons_checked (orc := o0) (hup := NestedMvpInfer.mvp_up_none_sound _)
+                   univs Retroknowledge.empty rest kn md _ wfr hfresh IH hud hon hc0). }
+        exact (nested_tau_cons_checked (orc := orc) (hup := hup)
+                 univs Retroknowledge.empty rest kn md _ wfr hfresh IH hud hon hblk).
+Qed.
+
+End Extended.
+
+(** The decidable instance.  The lift oracle is the universe checker
+    [leq0_universe_check] on the global constraints of the environment,
+    run once on each of the candidate [pairs] ([mvp_orc_memo], sound
+    without hypothesis by [mvp_up_memo_sound]); [tbl] is the external trace
+    table.  Both [pairs] and [tbl] are untrusted: a pair that the checker
+    refuses is dropped, a trace is checked where it is used.  With
+    [pairs := []] and [tbl := []] this is the gate at [mvp_orc_none]. *)
+Definition mvp_env_okb_u (Σ : global_env) (pairs : list (Sort.t × Sort.t))
+  (tbl : list (term × term × NestedMvpInfer.mvp_ctrace)) : bool :=
+  mvp_env_okb_x (orc := NestedMvpInfer.mvp_orc_memo (global_constraints Σ) pairs tbl) Σ.(declarations).
+
+(** Everything accepted by [mvp_env_okb] is accepted by [mvp_env_okb_u]. *)
+Lemma mvp_env_okb_u_of Σ pairs tbl : mvp_env_okb Σ.(declarations) -> mvp_env_okb_u Σ pairs tbl.
+Proof. exact (mvp_env_okb_x_of _). Qed.
 End ModelNestedEnv.

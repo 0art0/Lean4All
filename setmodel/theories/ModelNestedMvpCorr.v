@@ -22,6 +22,9 @@ Set Default Goal Selector "!".
 
 Module ModelNestedMvpCorr (Import Z : IZFU) (Import C : ChoiceOp Z).
 Include ModelGenericBlockRealization.ModelGenericBlockRealization Z C.
+Section WithOrc1.
+Context {orc : NestedMvpInfer.mvp_orc}.
+
 
 Lemma rels_eqb_refl ks : rels_eqb ks (map tRel ks) = true.
 Proof. induction ks; cbn; [reflexivity|]. now rewrite Nat.eqb_refl IHks. Qed.
@@ -149,6 +152,14 @@ Proof. rewrite hcaps. apply mvp_cap_sorts_okb_nil. Qed.
 Lemma mvp_capfree_key_sort s : mvp_key_sort Σ kn target md k cmd s = s.
 Proof. exact (mvp_key_sort_id _ _ _ _ _ _ _ mvp_capfree_sorts_ok). Qed.
 
+(** E2 stage 3 (K1): without β-fields, no field crosses a lift. *)
+Lemma mvp_capfree_noup q T : mvp_fields_noupb target k q T = true.
+Proof.
+  induction T as [|d T IH] in q |- *; [reflexivity|]. cbn [mvp_fields_noupb]. rewrite IH andb_true_r.
+  destruct (mvp_beta_src target _) as [s|] eqn:e; [|reflexivity].
+  destruct (mvp_beta_src_some _ _ _ e) as [_ [t' e']]. by rewrite hnob in e'.
+Qed.
+
 Lemma mvp_copy_field_certb q tc :
   wfm (fun _ => true) (q + cmd.(ind_npars)) tc -> no_ind_occ target tc ->
   mvp_spine_below Cn w tc ->
@@ -222,7 +233,7 @@ Proof.
   induction bc.(ind_ctors) as [|c cs IHc]; [reflexivity|]. cbn [forallb map nested_ctors_certb].
   move/andP=> [hf hcs] /andP [_ hcis]. rewrite IHc // andb_true_r.
   cbn [nested_declaration_constructor mvp_copy_constructor cstr_args fst snd].
-  rewrite (mvp_copy_sorts_id _ _ _ _ _ _ _ _ _ mvp_capfree_sorts_ok) ?mvp_capfree_key_sort.
+  rewrite (mvp_copy_sorts_id _ _ _ _ _ _ _ _ _ mvp_capfree_sorts_ok (mvp_capfree_noup _ _)) ?mvp_capfree_key_sort.
   rewrite hcaps. cbn [nested_parameters_prepend length].
   rewrite mvp_inst_sorts_rev'.
   rewrite List.rev_involutive.
@@ -466,7 +477,9 @@ Proof.
   induction bc.(ind_ctors) as [|c cs IHc]; [reflexivity|]. cbn [forallb map nested_ictors_certb].
   move=> /andP [/andP [hf hci] hcs] hbf. rewrite IHc //; [intros c' hc'; apply hbf; now right|]. rewrite andb_true_r.
   cbn [nested_declaration_constructor mvp_copy_constructor cstr_args cstr_indices fst snd].
-  rewrite (mvp_copy_sorts_id _ _ _ _ _ _ _ _ _ mvp_icapfree_sorts_ok) ?mvp_icapfree_key_sort.
+  have hnu : mvp_fields_noupb target k 0 (List.rev (mvp_inst_sorts k.1.2 c.(cstr_args))) = true.
+  { rewrite mvp_fields_noupb_inst. eapply mvp_beta_fieldsb_closed_noup. exact (hbf c (or_introl eq_refl)). }
+  rewrite (mvp_copy_sorts_id _ _ _ _ _ _ _ _ _ mvp_icapfree_sorts_ok hnu) ?mvp_icapfree_key_sort.
   rewrite hcaps. cbn [nested_parameters_prepend length].
   rewrite mvp_inst_sorts_rev'.
   rewrite List.rev_involutive.
@@ -543,4 +556,6 @@ Proof.
   apply forallb_forall. intros c hc. move: (hok' c hc) (hcnt' c hc) => hf /andP [hfc ->].
   by rewrite (mvp_icontainer_fields_ok_of _ _ _ _ _ _ _ _ hf hfc).
 Qed.
+
+End WithOrc1.
 End ModelNestedMvpCorr.
