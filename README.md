@@ -40,8 +40,9 @@ Exit codes: 0 accept, 1 reject, 2 declined or parse error, 3 usage.
 | `tools` | The Lean importer and build helpers |
 
 Inside `safechecker/theories`, implementations and their proofs are grouped into
-`typed`, `template`, `typing`, `nested`, `untyped` and `kernel`, with shared
-`support` and checker-facing `pipeline` proofs. The
+`typed-checker`, `template-checker`, `term-typechecker`, `nested-checker`,
+`untyped-checker` and `kernel-typechecker`, with shared `support` and checker-facing
+`pipeline` proofs. The
 [checker directory guide](safechecker/theories/README.md#checker-directories)
 describes the entry points and dependencies. Existing Rocq module names and
 imports are preserved.

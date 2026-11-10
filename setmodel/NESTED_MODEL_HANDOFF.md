@@ -1920,14 +1920,14 @@ construction. `nested_model_obligations` asks for exactly that.
     reads `uniform_prefix` over all bodies of the block (so appended
     bodies can lower the prefix and make the guard reject); counterexamples
     for both were built. The law is proved for `structural_guard_checker`
-    (`safechecker/theories/typing/GuardChecker/PCUICFixShapeRenameInd.v`) and the
+    (`safechecker/theories/term-typechecker/GuardChecker/PCUICFixShapeRenameInd.v`) and the
     trivial guards. `rename_agree`/`rename_mib_agree`/`rename_cstr`/... and
     `nested_map_names`/`nested_map_def`/`nested_map_context` now live in
     pcuic (`PCUICInductiveRenaming`, `PCUICInductiveRenamingFacts`);
     `NestedInductiveRenaming.v` reuses them (`rename_context` is an
     abbreviation for `nested_map_context`) and
     `NestedInductiveRenamingCases.v` re-exports
-    `safechecker/theories/typing/PCUICNestedRenamingCases.v`.
+    `safechecker/theories/term-typechecker/PCUICNestedRenamingCases.v`.
     `prefix_agree` (Round 6, `theories/NestedInductiveRenamingPrefix.v`):
     on the staged environments of `ncc_typed` it is automatic. A staged
     block `arities_decl m` has no constructors, so `uniform_prefix kn
@@ -2246,7 +2246,7 @@ fields, captures mentioning variables.
 ### Guard check (2026-11-07): no recursion through containers
 
 The structural guard used by `ConsistencySpec.v`
-(`structural_guard_checker`, `safechecker/theories/typing/GuardChecker/PCUICStructuralGuard.v:103`;
+(`structural_guard_checker`, `safechecker/theories/term-typechecker/GuardChecker/PCUICStructuralGuard.v:103`;
 `GuardDef.structural_guard Fix = FixShape.skeleton_accepted`, l.55-58,
 CoFix rejected) **cannot** recurse through a nested container:
 
@@ -4237,7 +4237,7 @@ file's history at commit `3f60eaa61`. Steps 2-3 became M2-M3, 4 became M4,
 | Finite expansion | [NestedGenericPositivity.v](theories/NestedGenericPositivity.v) and [NestedGenericExpansion.v](theories/NestedGenericExpansion.v). Shared relations are parameterized by abstraction evidence; reduction and typed-comparison aliases coexist. Successful certificates expand structurally without a checker-termination premise. |
 | Capture planning | [NestedCapturePruning.v](theories/NestedCapturePruning.v), [NestedCaptureRenaming.v](theories/NestedCaptureRenaming.v), [NestedCaptureTyping.v](theories/NestedCaptureTyping.v), [NestedCaptureOpening.v](theories/NestedCaptureOpening.v), [ModelCaptureContext.v](theories/ModelCaptureContext.v). Forward general typing strengthening and removal of required recursive captures are not proved. |
 | Candidate construction | [NestedGenericCompilation.v](theories/NestedGenericCompilation.v), [NestedGenericLexicalCaptures.v](theories/NestedGenericLexicalCaptures.v), [NestedMutualDeclarations.v](theories/NestedMutualDeclarations.v), [NestedMutualTyping.v](theories/NestedMutualTyping.v). Emission, numbering, metadata, and conditional typing are proved. Audit which clients still use reduction-specialized certificates. |
-| Comparison semantics | [ModelNestedComparisonAbstraction.v](theories/ModelNestedComparisonAbstraction.v), [ModelNestedComparisonGenericObservation.v](theories/ModelNestedComparisonGenericObservation.v), [ModelNestedComparisonRecursiveOpening.v](theories/ModelNestedComparisonRecursiveOpening.v). Uniformity uses conversion soundness, including proof irrelevance. Abstraction evidence lives at the container's abstract universes and is transported by [PCUICNestedPositivityComparisonInstance.v](../safechecker/theories/nested/PCUICNestedPositivityComparisonInstance.v). |
+| Comparison semantics | [ModelNestedComparisonAbstraction.v](theories/ModelNestedComparisonAbstraction.v), [ModelNestedComparisonGenericObservation.v](theories/ModelNestedComparisonGenericObservation.v), [ModelNestedComparisonRecursiveOpening.v](theories/ModelNestedComparisonRecursiveOpening.v). Uniformity uses conversion soundness, including proof irrelevance. Abstraction evidence lives at the container's abstract universes and is transported by [PCUICNestedPositivityComparisonInstance.v](../safechecker/theories/nested-checker/PCUICNestedPositivityComparisonInstance.v). |
 | Recursive opening | `nested_comparison_recursive_application_opening` in the preceding module operates under a candidate recursive interpretation. Candidate-family invariance/smallness remain premises; it does not assume the new family already satisfies its completed model equation. |
 | Signature and bounds | [ModelNestedTelescopeSignature.v](theories/ModelNestedTelescopeSignature.v), [ModelNestedTypedReconstruction.v](theories/ModelNestedTypedReconstruction.v), [ModelNestedStratified.v](theories/ModelNestedStratified.v), [ModelNestedFibres.v](theories/ModelNestedFibres.v). `telescope_checked_source_selected_equation` derives reconstruction readiness from typing, but retains signature and child-correspondence conditions. |
 | Final integration | [ModelNestedChecking.v](theories/ModelNestedChecking.v), [SupportedSpec.v](theories/SupportedSpec.v), [ConsistencySpec.v](theories/ConsistencySpec.v). Existing generated-declaration model results require fully checked generated obligations; they do not prove source interpretation preservation. |

@@ -32,19 +32,19 @@ class CheckerLayoutTests(unittest.TestCase):
 
     def test_manifest_is_the_source_of_load_paths(self):
         self.write("safechecker/_RocqProject.in",
-                   "# -R bogus Ignored\n-R theories/typing MetaRocq.SafeChecker\n"
+                   "# -R bogus Ignored\n-R theories/term-typechecker MetaRocq.SafeChecker\n"
                    "-R ../utils/theories MetaRocq.Utils\n"
-                   "-R theories/typed MetaRocq.SafeChecker\n"
-                   "-R theories/untyped MetaRocq.UntypedSafeChecker\n")
+                   "-R theories/typed-checker MetaRocq.SafeChecker\n"
+                   "-R theories/untyped-checker MetaRocq.UntypedSafeChecker\n")
         self.assertEqual(LAYOUT.checker_flags(self.root, "../safechecker/theories"), [
-            "-R", "../safechecker/theories/typing", "MetaRocq.SafeChecker",
-            "-R", "../safechecker/theories/typed", "MetaRocq.SafeChecker",
-            "-R", "../safechecker/theories/untyped", "MetaRocq.UntypedSafeChecker"])
+            "-R", "../safechecker/theories/term-typechecker", "MetaRocq.SafeChecker",
+            "-R", "../safechecker/theories/typed-checker", "MetaRocq.SafeChecker",
+            "-R", "../safechecker/theories/untyped-checker", "MetaRocq.UntypedSafeChecker"])
 
     def test_source_lookup_requires_unique_module(self):
-        expected = self.write("safechecker/theories/typing/GuardChecker/Guard.v", "")
+        expected = self.write("safechecker/theories/term-typechecker/GuardChecker/Guard.v", "")
         self.assertEqual(LAYOUT.checker_source(self.root, "Guard"), expected)
-        self.write("safechecker/theories/template/Guard.v", "")
+        self.write("safechecker/theories/template-checker/Guard.v", "")
         with self.assertRaises(ValueError):
             LAYOUT.checker_source(self.root, "Guard")
 
@@ -66,25 +66,25 @@ class CheckerLayoutTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which("rocq"), "Rocq is needed for the namespace smoke test")
     def test_split_roots_preserve_qualified_imports(self):
         self.write("safechecker/_RocqProject.in",
-                   "-R theories/typing MetaRocq.SafeChecker\n"
-                   "-R theories/typed MetaRocq.SafeChecker\n"
-                   "-R theories/untyped MetaRocq.UntypedSafeChecker\n")
+                   "-R theories/term-typechecker MetaRocq.SafeChecker\n"
+                   "-R theories/typed-checker MetaRocq.SafeChecker\n"
+                   "-R theories/untyped-checker MetaRocq.UntypedSafeChecker\n")
         # The GuardChecker namespace occurs under more than one physical root.
         sources = [
-            ("typing/Value.v", "Definition value : nat := 1.\n"),
-            ("typing/GuardChecker/One.v", "Definition first : nat := 1.\n"),
-            ("typed/GuardChecker/Two.v",
+            ("term-typechecker/Value.v", "Definition value : nat := 1.\n"),
+            ("term-typechecker/GuardChecker/One.v", "Definition first : nat := 1.\n"),
+            ("typed-checker/GuardChecker/Two.v",
              "From MetaRocq.SafeChecker.GuardChecker Require Import One.\n"
              "Definition second := first.\n"),
-            ("typed/Use.v",
+            ("typed-checker/Use.v",
              "From MetaRocq.SafeChecker Require Import Value.\n"
              "From MetaRocq.SafeChecker.GuardChecker Require Import One Two.\n"
              "Example same : MetaRocq.SafeChecker.Value.value = second.\n"
              "Proof. reflexivity. Qed.\n"),
-            ("untyped/Neutral.v",
+            ("untyped-checker/Neutral.v",
              "From MetaRocq.SafeChecker Require Import Value.\n"
              "Definition neutral := value.\n"),
-            ("untyped/Check.v",
+            ("untyped-checker/Check.v",
              "From MetaRocq.UntypedSafeChecker Require Import Neutral.\n"
              "Example retained : MetaRocq.UntypedSafeChecker.Neutral.neutral = 1.\n"
              "Proof. reflexivity. Qed.\n"),
