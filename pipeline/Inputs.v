@@ -14,7 +14,6 @@
     [checker.exe] does not link the test data. *)
 From MetaRocq.Utils Require Import utils bytestring.
 From MetaRocq.Common Require Import config Kernames Universes BasicAst.
-From MetaRocq.Common Require NatLit.
 From MetaRocq.Template Require Import Loader.
 From MetaRocq.Template Require Ast.
 From MetaRocq.Export Require ExportJsonEnv ExportTests ImportUnified.
@@ -308,13 +307,7 @@ Set Extraction Output Directory "extracted".
    [Driver.back_of], [Driver.plain_report] and [Driver.lean_report], are the
    executable's entry points, [export_tests] the test generator's. The
    original main is retained solely for the differential regression
-   executable.  The [NatLit] functions are extracted with their Zarith
-   realizations ([Driver]) for [natlit_tests.ml], which compares them with
-   the plain extraction of [NatLitRef.v]. *)
+   executable. *)
 Separate Extraction streamed_main TemplateNestedExportPipeline.run_unified_main executable_template_guard
   ImportUnified.reprint ImportUnified.detect_dialect
-  bisect explain back_of plain_report lean_report export_tests
-  NatLit.to_N NatLit.of_N NatLit.succ NatLit.add NatLit.sub NatLit.mul NatLit.div
-  NatLit.modulo NatLit.gcd NatLit.land NatLit.lor NatLit.lxor NatLit.shiftl
-  NatLit.shiftr NatLit.pow NatLit.eqb NatLit.leb NatLit.pred_view NatLit.bits
-  NatLit.fits NatLit.succ_checked NatLit.nat_op_checked.
+  bisect explain back_of plain_report lean_report export_tests.

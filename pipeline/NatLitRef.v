@@ -1,9 +1,9 @@
 (* Distributed under the terms of the MIT license. *)
 (** * Plain extraction of [NatLit], the reference of the differential test
 
-    This file does not require [Driver], so none of the Zarith directives
+    This file does not require [NatLitExtract], so none of the Zarith directives
     applies: [natlit] and its operations extract through [N] as written.
-    [natlit_tests.ml] compares the 19 realized functions of [Driver] with
+    [natlit_tests.ml] compares the 19 realized functions of [NatLitExtract] with
     these on edge and random values. *)
 From MetaRocq.Common Require NatLit.
 From Stdlib Require Extraction ExtrOcamlBasic.

@@ -4,6 +4,8 @@
 #
 #   make            extract Driver.v and build checker.exe and export_tests.exe
 #                   (needs safechecker and export built: `make safechecker` above)
+#   make natlit-test run the standalone carrier/extraction differential tests
+#                   (only utils and common need to be built)
 #   make test       write the quoted test environments to tests/*.ndjson with the
 #                   extracted printer, run the checker on them with the flags
 #                   and against the verdicts of tests/manifest, check that the
@@ -44,7 +46,7 @@ all: checker.exe export_tests.exe
 DEPS_VO := $(wildcard ../export/theories/*.vo) $(shell find ../safechecker/theories -name "*.vo")
 
 # Inputs.v runs the extraction of both programs into extracted/.
-extracted/.stamp: Driver.v Inputs.v Makefile ../Makefile.conf $(DEPS_VO)
+extracted/.stamp: Driver.v Inputs.v NatLitExtract.vo Makefile ../Makefile.conf $(DEPS_VO)
 	rm -rf extracted && mkdir -p extracted
 	rocq compile $(RFLAGS) -R . MetaRocq.Pipeline Driver.v
 	rocq compile $(RFLAGS) -R . MetaRocq.Pipeline Inputs.v
@@ -72,16 +74,30 @@ export_tests.exe: _build/.stamp
 runtime_tests.exe: _build/.stamp runtime_tests.ml
 	ocamlfind ocamlopt -I _build -package $(PKGS) -linkpkg _build/pipeline.cmxa runtime_tests.ml -o $@
 
-# NatLitRef.v extracts NatLit without the Zarith directives of Driver.v.
+# Standalone carrier tests use exactly the same extraction directives as Driver.
+# They do not depend on extracting or compiling the checker.
+NatLitExtract.vo: NatLitExtract.v Makefile ../Makefile.conf ../common/theories/NatLit.vo
+	rocq compile $(RFLAGS) -R . MetaRocq.Pipeline NatLitExtract.v
+
+extracted_natlit/.stamp: NatLitNative.v NatLitExtract.vo Makefile ../Makefile.conf
+	rm -rf extracted_natlit && mkdir -p extracted_natlit
+	rocq compile $(RFLAGS) -R . MetaRocq.Pipeline NatLitNative.v
+	touch $@
+
+# The reference does not load NatLitExtract and retains the Rocq N operations.
 extracted_ref/natlit_ref.ml: NatLitRef.v Makefile ../Makefile.conf ../common/theories/NatLit.vo
 	rm -rf extracted_ref && mkdir -p extracted_ref
 	rocq compile $(RFLAGS) -R . MetaRocq.Pipeline NatLitRef.v
 
-natlit_tests.exe: _build/.stamp extracted_ref/natlit_ref.ml natlit_tests.ml
+natlit_tests.exe: extracted_natlit/.stamp extracted_ref/natlit_ref.ml natlit_tests.ml natlit_glue.ml
 	rm -rf _build_ref && mkdir -p _build_ref
-	cp extracted_ref/natlit_ref.ml extracted_ref/natlit_ref.mli natlit_tests.ml _build_ref/
-	cd _build_ref && ocamlfind ocamlopt -w -a -I ../_build -package $(PKGS) -linkpkg \
-	  ../_build/pipeline.cmxa natlit_ref.mli natlit_ref.ml natlit_tests.ml -o ../$@
+	cp extracted_natlit/*.ml extracted_natlit/*.mli extracted_ref/natlit_ref.ml \
+	  extracted_ref/natlit_ref.mli natlit_glue.ml natlit_tests.ml _build_ref/
+	cd _build_ref && ulimit -s unlimited && ocamlfind ocamlopt -w -a -package zarith -linkpkg \
+	  $$(ocamlfind ocamldep -sort *.mli *.ml) -o ../$@
+
+natlit-test: natlit_tests.exe
+	./natlit_tests.exe
 
 legacy_checker.exe: _build/.stamp main.ml
 	sed 's/Driver.streamed_main/TemplateNestedExportPipeline.run_unified_main/g' main.ml > _build/main_legacy.ml
@@ -94,8 +110,8 @@ test: all runtime_tests.exe natlit_tests.exe legacy_checker.exe
 	python3 test_streaming.py
 
 clean:
-	rm -rf extracted extracted_ref _build _build_ref tests checker.exe export_tests.exe \
+	rm -rf extracted extracted_ref extracted_natlit _build _build_ref tests checker.exe export_tests.exe \
 	  runtime_tests.exe natlit_tests.exe legacy_checker.exe \
 	  *.vo *.vok *.vos *.glob .*.aux
 
-.PHONY: all test clean
+.PHONY: all test natlit-test clean

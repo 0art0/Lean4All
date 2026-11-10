@@ -1,4 +1,4 @@
-(* Differential test of the Zarith realization of NatLit (Driver.v,
+(* Differential test of the Zarith realization of NatLit (NatLitExtract.v,
    natlit_glue.ml) against the plain extraction of the same Rocq functions
    (NatLitRef.v, module Natlit_ref, where natlit is N as written in Rocq).
 

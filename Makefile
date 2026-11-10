@@ -3,7 +3,7 @@ all: checktoolchain printconf check-build-coverage pcuic export safechecker temp
 
 # All self-contained sources, including extraction and optional proof timings.
 # The arena adapters under tools/ need their separately installed plugins.
-all-local: all pipeline conversion-benchmarks
+all-local: all pipeline natlit-tests conversion-benchmarks
 
 -include Makefile.conf
 
@@ -21,7 +21,7 @@ ifeq '$(METAROCQ_CONFIG)' 'local'
   export OCAMLPATH
 endif
 
-.PHONY: checktoolchain printconf all all-local check-build-coverage conversion-benchmarks utils common template-plugin template pcuic safechecker untyped-safechecker export pipeline install uninstall html clean mrproper .merlin checktodos checkclosure setmodel
+.PHONY: checktoolchain printconf all all-local check-build-coverage conversion-benchmarks utils common template-plugin template pcuic safechecker untyped-safechecker export pipeline natlit-tests install uninstall html clean mrproper .merlin checktodos checkclosure setmodel
 
 # The generated makefiles need the Rocq this tree targets (rocq-dev, 9.4):
 # fail here with a message rather than deep in a component's plugin build.
@@ -150,6 +150,9 @@ untyped-safechecker: safechecker
 # The extracted export -> check -> print executable; needs OCaml, not in `all`.
 pipeline: safechecker
 	$(MAKE) -C pipeline
+
+natlit-tests: common
+	$(MAKE) -C pipeline natlit-test
 
 conversion-benchmarks: safechecker
 	$(MAKE) -C safechecker -f benchmarks/Makefile

@@ -1,3 +1,26 @@
+# Carrier integration on fully-annotated-syntax
+
+This integration selects Yannick Forster's standalone WP1 commit
+`7ffd26c61eb8f72172f14c78671aa89f25b0fa2d` from `natlit-pr-fas`.
+It supplies the binary carrier, operation specifications, Zarith realization
+and differential tests. Literal AST nodes, operation registration and checker
+acceptance changes remain separate; no prototype admissions are imported.
+
+The shared directives now live in `pipeline/NatLitExtract.v`, which is loaded
+by both `Driver.v` and `NatLitNative.v`. `NatLitRef.v` extracts the Rocq
+reference separately. The test target needs only utils/common and the OCaml
+Zarith package, and is included in `make all-local`:
+
+```sh
+opam exec --switch=rocq-dev -- ./configure.sh local
+opam exec --switch=rocq-dev -- make natlit-tests
+```
+
+On the integration tree, the standalone differential suite passed 447,734
+checks. All 29 carrier lemmas and reflection instances are closed under the
+global context. The historical WP1 notes and validation below refer to the
+original upstream commit.
+
 # NatLit implementation log
 
 ## WP1 — carrier and extraction

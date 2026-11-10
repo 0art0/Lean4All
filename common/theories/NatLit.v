@@ -9,16 +9,17 @@
 
     [natlit] wraps [N]; every operation is defined through [to_N], so its
     meaning is the one of the [N] operation.  The extraction
-    ([pipeline/Driver.v]) realizes [natlit] by Zarith's [Z.t] and each of
+    ([pipeline/NatLitExtract.v], loaded by [pipeline/Driver.v]) realizes [natlit] by Zarith's [Z.t] and each of
     [to_N of_N succ add sub mul div modulo gcd land lor lxor shiftl shiftr
     pow eqb leb pred_view bits] by the corresponding Zarith function
     ([pipeline/natlit_glue.ml]); that realization is trusted, and checked
     against the plain extraction of this file by
     [pipeline/natlit_tests.ml].
 
-    [nat_op_checked] is the guarded evaluation the checker runs: it
-    evaluates the size guards on [bits] in Rocq first and declines
-    ([None]) when the result could exceed [nat_max_bits]. *)
+    [nat_op_checked] evaluates the size guards on [bits] in Rocq first and
+    declines ([None]) when the result could exceed [nat_max_bits]. This
+    module supplies the carrier and its operation specifications; literal
+    AST nodes and checker integration are separate developments. *)
 From Stdlib Require Import NArith.
 From Equations.Prop Require Import Classes EqDecInstances.
 From MetaRocq.Utils Require Import ReflectEq.
