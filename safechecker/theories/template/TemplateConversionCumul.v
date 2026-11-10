@@ -1,19 +1,16 @@
 (* Distributed under the terms of the MIT license. *)
-(** * Comparing two types up to cumulativity (ruling 26, note 46 (2))
+(** * Comparing two types up to cumulativity
 
-    A check of a term against an expected type compares the inferred type
-    [B] with the expected type [A] at Cumul.  At Cumul only the heads of the
-    two types differ from conversion: two sorts are compared by [leq_sort],
-    two products by converting their domains and comparing their codomains
-    at Cumul, and every other pair of heads is compared by the conversion of
-    types already used by [infer_template_conversion_with].  So this layer
-    runs over the Conv split requests of any backend: it heads both types
-    with [request_whnf], and its only recursion is into codomains, as a
-    partial fixpoint of its own.
+    Checking an inferred type [B] against an expected type [A] first exposes
+    both heads. Sorts use [leq_sort]; products use conversion for their
+    domains and recurse on their codomains. Other heads use the type
+    conversion provided by [infer_template_conversion_with].
 
-    Besides the answer, an accepted comparison returns its plan: the domains
-    crossed and whether the final sorts differ.  The plan is what the
-    elaboration of the checked term follows (note 46 (1)). *)
+    This is a separate layer over a split conversion backend. It obtains
+    heads with [request_whnf] and uses its own partial fixpoint to recurse
+    into codomains. An accepted comparison returns a plan recording the
+    crossed domains and any final sort raising; the checker uses that plan
+    to elaborate the term. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import BasicAst Universes.
 From MetaRocq.Template Require Import Ast AstUtils TemplateBasicAst.

@@ -1,32 +1,22 @@
 (* Distributed under the terms of the MIT license. *)
-(** * Alpha equal well typed terms are convertible
+(** * Alpha-equal well-typed terms are convertible
 
-    Two well typed terms that are [eq_term], that is syntactically equal up to
-    the universe constraints, are related by [convSpec0] at the one type the
-    comparison is indexed by.  This used to be a RULE, [conv_Alpha]; it is a
-    theorem, and the rule is deleted.  The proof therefore uses only the other
-    rules of [convSpec0], which is what made the deletion possible.
+    Two terms related by [eq_term] and typed at a common type are related by
+    [convSpec0] at that type. The proof derives this from the conversion
+    congruences rather than assuming a separate alpha-conversion rule.
 
-    The proof is an induction on the [eq_term] derivation with both endpoints
-    typed at one type.  Each case applies the congruence for the node and ends
-    with [conv_retarget]: a congruence concludes at the type the LEFT node's
-    annotations build, while the statement is indexed by an arbitrary type of
-    that same node, and uniqueness of typing connects the two.
+    The induction follows syntactic equality. A congruence concludes at the
+    type built from the left node's annotations; [conv_retarget] moves that
+    conclusion to the type in the statement using uniqueness of typing.
 
-    Fifteen of the sixteen cases are proved here.  The match is stated as
-    [AlphaCaseStatement] and discharged in
-    [Conversion/PCUICAlphaCase.v], which is downstream because the relation
-    between the two predicate contexts is built from lemmas that live there;
-    [PCUICAlphaCase.alpha_convSpec0_closed] is this file's corollary with no
-    hypothesis left.  The projection closed once [conv_Proj] stopped sharing
-    the node's universe instance.
+    Case comparison is isolated as [AlphaCaseStatement] and discharged in
+    [Conversion/PCUICAlphaCase.v], where the predicate contexts can be related
+    by typed context conversion. [PCUICAlphaCase.alpha_convSpec0_closed]
+    exports the resulting theorem without that hypothesis.
 
-    The induction holds [] at [] on the [eq_term] side.  [] is a
-    non-uniform parameter of [eq_term_upto_univ_napp], so it is generalized by
-    [induction], and the generalized statement is FALSE at []: [eq_term]
-    at [] admits a strictly larger sort, while [convSpec0] compares
-    universes by equality everywhere.  The [] of the CONCLUSION is arbitrary,
-    since every rule of [convSpec0] concludes at any []. *)
+    The syntactic comparison uses the empty global environment, so universe
+    instances are compared pointwise. Its induction predicate generalizes
+    [napp] to handle application heads at [S napp]. *)
 
 From Stdlib Require Import ssreflect ssrbool.
 From Equations Require Import Equations.
@@ -52,9 +42,10 @@ Implicit Types (cf : checker_flags).
 Section AlphaAdmissible.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
-(** A conversion may be read at ANY type of its left endpoint: the conversion
-    boundary types that endpoint at the conversion's own type, and uniqueness of typing
-    connects the two types by a path of cumulativity steps. *)
+(** A conversion can be read at any type assigned to its left endpoint.
+    The conversion boundary supplies the original typing, and uniqueness of
+    typing connects the two types by [Chain], including explicit lift
+    coherence when needed. *)
 Lemma conv_retarget {Γ  t u A B} :
   convSpec0 typing Σ Γ  t u A ->
   Σ ;;; Γ |- t : B ->
@@ -402,7 +393,7 @@ Proof using wfΣ gc gcc positivity_stable.
               (Θ' ,, vass y.(dname) y.(dsort) (lift0 #|Θ| y.(dtype)))
               _ hwL hall).
     constructor; [exact hcc|].
-    (* the context relation is at [], as [conv_ctx] is *)
+    (* Compare the declarations' sorts and types using [conv_ctx]. *)
     eapply all_decls_alpha_vass;
       [exact ename|exact esort|exact (cty', hty'')].
 Qed.
@@ -723,9 +714,8 @@ Qed.
     make, so the left walk drives the comparison and the right one is only
     asked for the well typedness of each of its arguments. *)
 
-(** [eq_term] reads variance in the EMPTY environment, where no inductive is
-    declared, so its instance comparison is pointwise at [].  Inductive
-    cumulativity is out of scope, which is what [convSpec0] also assumes. *)
+(** The empty global environment supplies no variance information, so
+    instance comparison reduces to pointwise universe comparison. *)
 Lemma alpha_global_instance {cmp_universe  gr napp u u'} :
   cmp_global_instance empty_global_env cmp_universe  gr napp u u' ->
   cmp_universe_instance (cmp_universe ) u u'.

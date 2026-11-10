@@ -240,7 +240,7 @@ contract `GuardCheckerCorrect`: for `Fix` and for `CoFix` a
 `GuardFixCofixCorrect` record of the annotation-invariance laws
 `guard_term_reannotation_condition` and
 `guard_environment_reannotation_condition`, lookup agreement, the arities
-environment and context cumulativity, stability under universe instantiation,
+environment and context conversion, stability under universe instantiation,
 instantiation and renaming, and, as its third field `GuardObligationsCorrect`
 ([`PCUICGuardObligations.v`](../../pcuic/theories/PCUICGuardObligations.v)), the
 transport of typed obligations; the closed forms of the obligations commute

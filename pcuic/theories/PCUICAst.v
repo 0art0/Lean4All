@@ -5,12 +5,11 @@ From MetaRocq.Common Require Export Primitive Universes BasicAst Environment Ref
 From MetaRocq.Common Require EnvironmentTyping.
 From MetaRocq.PCUIC Require Export PCUICPrimitive.
 From Equations Require Import Equations.
-(** * AST of the Polymorphic Cumulative Calculus of Inductive Constructions
+(** * AST of the fully annotated calculus of inductive constructions
 
-   This AST is a cleaned-up version of Rocq's internal AST better suited for
-   reasoning.
-   In particular, it has binary applications and all terms are well-formed.
-   Casts are absent as well. *)
+    Terms carry type and sort annotations. Applications are binary, while
+    inductive and constructor nodes store their complete argument lists.
+    [tUp] records explicit universe lifts; casts are absent. *)
 
 Declare Scope pcuic.
 Delimit Scope pcuic with pcuic.
@@ -822,17 +821,14 @@ Definition type_of_constructor (mdecl : mutual_inductive_body)
 
 (** ** Well-formedness of a block's variance declaration
 
-    A universe position of a cumulative block declared [Variance.Irrelevant]
-    may be ignored when two fully applied occurrences of the block are
-    compared in the cumulative order ([PCUICNormalVariance]).  That is sound
-    only for levels that, as Rocq's template levels, are determined by the
-    parameters.  Such a level may occur in the parameters [ind_params], in
-    the conclusion sort and arity, and in binder annotation sorts (checked
-    bounds that duplicate the sorts of the types they annotate), but in no
-    sort node and no universe instance of the indices, the constructor
-    arguments and indices, nor the projection types.  [cstr_type] and
-    [cstr_arity] restate the parameters and are not inspected.  The
-    soundness argument is in [Conversion/PCUICTemplateVariance.v]. *)
+    Syntactic instance comparison can ignore a universe position declared
+    [Variance.Irrelevant]. The check below restricts such levels to data
+    determined by the parameters, as with Rocq's template levels.
+    A level may occur in [ind_params], the conclusion sort and arity, and
+    stored annotation sorts. It must be absent from the sort nodes and
+    universe instances checked by [irr_free] in index types, constructor
+    arguments and result indices, and projection types. [cstr_type] and
+    [cstr_arity] restate the parameters and are not inspected. *)
 Section IrrelevantFree.
   Context (irr : nat -> bool).
 

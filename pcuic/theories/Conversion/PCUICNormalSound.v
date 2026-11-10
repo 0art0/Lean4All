@@ -5592,9 +5592,6 @@ Proof.
   do 11 eexists. reflexivity.
 Qed.
 
-(** The [] form of the transport of a well formed extension.  The proof of
-    the cumulative one goes through verbatim, since the only step that reads
-    the relation is the one that carries a judgement across it. *)
 (** The case congruence at one context.  Every premise of the congruence is
     either a comparison of a component or data of one of the two sides; the
     only work left is to move the right predicate context's judgements onto

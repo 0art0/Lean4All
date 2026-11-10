@@ -1,6 +1,6 @@
-(** Completeness half of [TemplateGuardSpecification] (TO_REVIEW note 53):
-    it states the Template guard against the completeness contract of the
-    direct checker, which waits on the cumulativity comparison. *)
+(** Completeness half of [TemplateGuardSpecification]: the Template guard
+    uses the direct checker's completeness contract, including its conversion
+    and cumulative-elaboration operations. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec.

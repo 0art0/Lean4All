@@ -252,8 +252,8 @@ Inductive typing `{checker_flags} {gc : GuardChecker} : forall (Σ : global_env_
     primitive_typing_hyps typing Σ Γ p ->
     Σ ;;; Γ |- tPrim p : prim_type p prim_ty
 
- (* The historical name is retained, but changing a type requires
-    conversion. Universe cumulativity is not a typing rule. *)
+ (* Change a term's type by conversion at a common sort. Universe raising
+    is expressed separately by [type_Up], [type_Raise] and [type_Lower]. *)
  | type_Conv : forall Σ Γ t A B s,
     Σ ;;; Γ |- t : A ->
     Σ ;;; Γ |- B : tSort s ->
@@ -292,7 +292,7 @@ where " Σ ;;; Γ |- t : T " := (typing Σ Γ t T)
 and "'wf_local' Σ Γ " := (All_local_env (lift_typing1 (typing Σ)) Γ).
 Derive Signature for typing.
 
-(* ** Syntactic cumulativity up-to universes *)
+(* ** Notation for typed conversion *)
 
 Notation " Σ ;;; Γ |- t =s u : A " := (@convSpec _ _ typing Σ Γ t u A) (at level 50, Γ, t, u, A at next level).
 

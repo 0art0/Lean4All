@@ -571,7 +571,7 @@ Qed.
 
 
 (* ---------------------------------------------------------------------- *)
-(* Defined here rather than in PCUICTyping.v: the typed cumulativity        *)
+(* Defined here rather than in PCUICTyping.v: the typed conversion        *)
 (* rules below must mirror the premises of the corresponding typing         *)
 (* rules, and this file is imported *by* PCUICTyping.v, so these            *)
 (* definitions have to precede it.                                          *)
@@ -876,7 +876,12 @@ Definition record_eta ind mdecl idecl (cdecl : constructor_body) u
     (params : list term) (x : term) : term :=
   tConstruct ind 0 u (params ++ record_projections ind mdecl idecl u params x).
 
-(** * Typed conversion *)
+(** * Typed conversion
+
+    [convSpec0 typing Σ Γ t u A] compares two terms at the common type [A].
+    Its ordinary congruences compare universe and sort annotations by equality.
+    Explicit lifts have separate congruence and coherence rules, whose
+    universe bounds are expressed by [leq_sort]. *)
 Local Unset Elimination Schemes.
 
 Inductive convSpec0 {cf : checker_flags} {gc : GuardChecker}
@@ -919,8 +924,8 @@ Inductive convSpec0 {cf : checker_flags} {gc : GuardChecker}
    [type_Construct] instantiate.  That is [conv_ctx_inst]: the arguments are
    plain terms, each pair compared at the type the telescope prescribes once the
    preceding LEFT arguments are substituted into it, as everywhere in this
-   relation, which is indexed by one type.  Inductive cumulativity is excluded,
-   so the instances are compared pointwise by equality. *)
+   relation, which is indexed by one type.  Universe instances are compared
+   pointwise by equality. *)
 | conv_Ind : forall i u u' args args' mdecl idecl,
     All_local_env (lift_typing1 (typing Σ)) Γ ->
     declared_inductive Σ i mdecl idecl ->
@@ -1276,8 +1281,8 @@ Inductive convSpec0 {cf : checker_flags} {gc : GuardChecker}
     nth_error (idecl.(ind_ctors)) 0 = Some cdecl ->
     nth_error brs 0 = Some br ->
     let cbty := case_branch_type ci.(ci_ind) mdecl idecl p br ptm 0 cdecl in
-    (* The reduction guard compares the return and branch types at [],
-       independently of the conclusion's comparison mode. *)
+    (* The reduction guard requires conversion of the return and branch
+       types at the common sort [s]. *)
     Σ ;;; Γ ,,, cbty.1 ⊢ lift0 #|cbty.1| (case_type predctx p indices c)
         =s cbty.2 : tSort s ->
     let ci_br := mk_case_info ci.(ci_ind) ci.(ci_npar) Irrelevant in
@@ -2334,11 +2339,6 @@ Section ConvSpec0IndAll.
 
 End ConvSpec0IndAll.
 
-(* Specialize [convSpec0_ind_all] to [] throughout, including universe
-   side conditions. *)
-
-
-
 (* The fully dependent eliminator applies its motive to each constructor
    application. Prefer [convSpec0_ind_all] when the result does not depend
    on the derivation itself. *)
@@ -2352,7 +2352,7 @@ Section ConvSpec0Rect.
 
   Abbreviation convS Δ  t u A := (@convSpec0 cf gc typing Σ Δ  t u A).
   Abbreviation wfl Γ := (All_local_env (lift_typing1 (typing Σ)) Γ).
-  (* the motive at [], packaged for the [_dep] combinators *)
+  (* Package the derivation-dependent motive for the [_dep] combinators. *)
   Abbreviation PConv :=
     (fun Δ t u A (H : @convSpec0 cf gc typing Σ Δ  t u A) =>
        P Δ  t u A H).

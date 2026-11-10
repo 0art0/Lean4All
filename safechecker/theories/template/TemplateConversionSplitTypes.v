@@ -3550,8 +3550,8 @@ End TemplateConversionTwoContextsRecords.
 (** * [TemplateConversionTwoContextsShortcuts] *)
 Module TemplateConversionTwoContextsShortcuts.
 Arguments existT {A P}.
-(** Successful structural shortcuts agree with declarative conversion in
-    every comparison mode, before any recursive certificate is selected. *)
+(** Successful structural shortcuts agree with declarative conversion
+    before any recursive certificate is selected. *)
 Import utils.
 Import config BasicAst Universes.
 Import PCUICAst PCUICTyping.

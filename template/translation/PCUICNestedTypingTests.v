@@ -62,7 +62,7 @@ Definition nested_family_index_policy (md : Ast.Env.mutual_inductive_body)
 
 (** Parameter positions are in application order: [All A P], [All2 A B P],
     [Alli A P n], [All2i A B P n], [All_local_env P], [ctx_inst P Γ],
-    and [convSpec0 cf gc typing Σ Γ pb]. The case records have both a
+    and [@convSpec0 cf gc typing Σ Γ]. The case records have both a
     local-context predicate and a typing predicate, and no indices.
     Their other parameters are data, with no occurrence of native [typing]. *)
 Example typing_indexed_helpers_admit_recursive_predicates :

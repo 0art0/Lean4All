@@ -223,8 +223,7 @@ Proof.
   all: try (now eapply lift_typing_wf_local; eassumption).
 Qed.
 
-(** The conversion companion of [weakening_typing].  It has no upstream
-    analogue: upstream weakens the untyped cumulativity relation instead. *)
+(** The companion of [weakening_typing] for typed conversion. *)
 Lemma weakening_convSpec0 {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}
   {Γ Γ' Γ''  M N A} :
   wf_local Σ (Γ ,,, Γ'') -> is_closed_context (Γ ,,, Γ') ->

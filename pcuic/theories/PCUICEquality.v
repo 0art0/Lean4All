@@ -26,12 +26,11 @@ Definition cmp_universe_instance (cmp_univ : Universe.t -> Universe.t -> Prop) :
 Definition cmp_universe_instance_dep cmp_univ P' :=
   fun {u u'} (H : cmp_universe_instance cmp_univ u u') => Forall2_dep P' H.
 
-(** Cumulative inductive types:
+(** Variance-aware comparison of universe instances.
 
-  To simplify the development, we allow the variance list to not exactly
-  match the instances, so as to keep syntactic syntactic equality an equivalence relation
-  even on ill-formed terms. It corresponds to the right notion on well-formed terms.
-*)
+    Pointwise comparison remains available when a variance list does not
+    match the instance length. This lets the syntactic relation handle
+    ill-formed terms as well as checked declarations. *)
 
 Definition cmp_universe_variance (cmp_univ : Universe.t -> Universe.t -> Prop)  v u u' :=
   match v with
@@ -63,9 +62,9 @@ Definition global_variance_gen lookup gr napp :=
     match lookup_constructor_gen lookup ind k with
     | Some (mdecl, idecl, cdecl) =>
       if (cdecl.(cstr_arity) + mdecl.(ind_npars))%nat <=? napp then
-        (** Fully applied constructors are always compared at the same supertype,
-          which implies that no universe syntactic equality needs to be checked here.
-          We will still check that the instances have the same length. *)
+        (** For fully applied constructors, [AllIrrelevant] retains only the
+          instance-length check. Their explicit arguments are compared by
+          [eq_Construct]. *)
         AllIrrelevant
       else AllEqual
     | _ => AllEqual
@@ -342,12 +341,14 @@ Definition eq_mfixpoint (eq_term : term -> term -> Type)
   ) mfix mfix'.
 
 
-(** ** Syntactic syntactic equality up-to universes
-  We don't look at printing annotations *)
+(** ** Syntactic equality up to universes
 
-(** syntactic equality is indexed by a natural number that counts the number of applications
-  that surround the current term, used to implement cumulativity of inductive types
-  correctly (only fully applied constructors and inductives benefit from it). *)
+    Binder names used only for printing are ignored. *)
+
+(** [napp] counts the surrounding applications. Application heads increase
+    this count; annotations and arguments are compared at count zero.
+    Saturated inductive and constructor nodes use their own argument count
+    when looking up variance information. *)
 
 Reserved Notation " Σ ⊢ t ==[ napp ] u" (at level 50, t, u at next level,
   format "Σ  ⊢  t  ==[ napp ]  u").
@@ -370,9 +371,8 @@ Inductive eq_term_upto_univ_napp Σ
     cmp_sort  s s' ->
     Σ ⊢ tSort s  ==[ napp ] tSort s'
 
-(** [tApp] carries the product its head's type presents, and that product is
-    duplicated data: it is compared at [], like the argument, while the
-    head keeps the comparison's own []. *)
+(** An application compares its stored domain, codomain and argument at
+    application count zero. Its head is compared at [S napp]. *)
 | eq_App : forall na na' sA sA' sB sB' A A' B B' t t' u u',
     eq_binder_annot na na' ->
     cmp_sort  sA sA' ->
@@ -387,12 +387,9 @@ Inductive eq_term_upto_univ_napp Σ
     cmp_universe_instance (cmp_universe ) u u' ->
     Σ ⊢ tConst c u ==[ napp ] tConst c u'
 
-(** An inductive type and a constructor are FULLY APPLIED, so the number of
-    arguments the variance of the block is read at is the node's OWN, and not
-    the [napp] of a surrounding spine: nothing applies such a node.  The
-    arguments are compared at [], as the arguments of an application were:
-    the node's type is a sort, or a [tInd] node, and neither grows with an
-    argument. *)
+(** Inductives and constructors store their full argument lists. Variance
+    lookup uses the length of that list, independently of a surrounding
+    application's [napp]. Each argument is compared at count zero. *)
 | eq_Ind : forall i u u' args args',
     cmp_global_instance Σ cmp_universe  (IndRef i) #|args| u u' ->
     All2 (fun arg arg' => Σ ⊢ arg ==[ 0 ] arg') args args' ->
@@ -403,8 +400,8 @@ Inductive eq_term_upto_univ_napp Σ
     All2 (fun arg arg' => Σ ⊢ arg ==[ 0 ] arg') args args' ->
     Σ ⊢ tConstruct i k u args ==[ napp ] tConstruct i k u' args'
 
-(** A lambda records its codomain and the sorts of its domain and codomain;
-    everything under it is compared at [], as its body already was. *)
+(** A lambda compares its domain, codomain and body at application count
+    zero, and compares both stored sort annotations with [cmp_sort]. *)
 | eq_Lambda : forall na na' sA sA' sB sB' ty ty' cod cod' t t',
     eq_binder_annot na na' ->
     cmp_sort  sA sA' ->
@@ -414,8 +411,8 @@ Inductive eq_term_upto_univ_napp Σ
     Σ ⊢ t ==[ 0 ] t' ->
     Σ ⊢ tLambda na sA sB ty cod t ==[ napp ] tLambda na' sA' sB' ty' cod' t'
 
-(** The codomain's sort follows the codomain, which is where [] acts: under
-    cumulativity a larger codomain is typed at a larger sort. *)
+(** Products compare their domain and codomain at application count zero,
+    and compare both stored sort annotations with [cmp_sort]. *)
 | eq_Prod : forall na na' sA sA' sB sB' a a' b b',
     eq_binder_annot na na' ->
     cmp_sort  sA sA' ->
@@ -472,7 +469,7 @@ where " Σ ⊢ t ==[ napp ] u " := (eq_term_upto_univ_napp Σ _ _  napp t u) : t
 
 Abbreviation eq_term_upto_univ Σ cmp_universe cmp_sort  := (eq_term_upto_univ_napp Σ cmp_universe cmp_sort  0) (only parsing).
 
-(* ** Syntactic conparison up-to universes *)
+(* ** Syntactic equality up to universe constraints *)
 
 Definition eq_term_napp `{checker_flags} Σ φ  napp (t u : term) :=
   eq_term_upto_univ_napp Σ (eq_universe φ) (eq_sort φ)  napp t u.
@@ -480,10 +477,7 @@ Definition eq_term_napp `{checker_flags} Σ φ  napp (t u : term) :=
 Definition eq_term `{checker_flags} Σ φ  (t u : term) :=
   eq_term_upto_univ Σ (eq_universe φ) (eq_sort φ)  t u.
 
-(* ** Syntactic conversion up-to universes *)
-
-
-(* ** Syntactic cumulativity up-to universes *)
+(* ** Equality of optional terms, declarations and contexts *)
 
 Definition eq_opt_term `{checker_flags}  Σ φ (t u : option term) :=
   match t, u with
@@ -1036,7 +1030,8 @@ Proof.
   destruct env; cbn => ->. destruct gr; auto.
 Qed.
 
-(** Pure syntactic equality, without cumulative inductive types subtyping *)
+(** In the empty environment, instance comparison is pointwise: no
+    declaration supplies variance information. *)
 
 #[global]
 Instance cmp_global_instance_empty_impl Σ cmp_universe cmp_universe'   gr napp napp' :
@@ -1075,8 +1070,8 @@ Proof.
   - inversion 1; subst; constructor.
     eapply All2_impl'; tea.
     eapply All_impl; eauto.
-  (** An application's annotation is compared at [] throughout, so only
-      the head travels at [], under one more application. *)
+  (** Application annotations and arguments use count zero; the head uses
+      the surrounding count plus one. *)
   - inversion 1; subst; constructor.
     1: assumption.
     1-2: now apply sort_sub_conv.
@@ -1186,18 +1181,15 @@ Local Ltac lih :=
     eapply ih
   end.
 
-(*
-*)
-
 Local Ltac sih :=
   lazymatch goal with
   | ih : forall Rle v n x y, _ -> eq_term_upto_univ _ _ _ ?u _ -> _ -> _
     |- eq_term_upto_univ _ _ _ (subst _ _ ?u) _ => eapply ih
   end.
 
-(** ** Behavior on mkApps and it_mkLambda_or_LetIn **  *)
 
-(** ** Syntactic syntactic equality up to printing anotations ** *)
+
+(** ** Syntactic equality up to binder names *)
 
 Definition upto_names := eq_term_upto_univ empty_global_env eq eq .
 
@@ -1224,16 +1216,8 @@ Proof.
   eapply eq_term_upto_univ_trans; exact _.
 Qed.
 
-(* TODO: rename *)
-(* Definition nleq_term t t' := *)
-(*   eqb_term_upto_univ eqb eqb t t'. *)
-
-(* Corollary reflect_upto_names : *)
-(*   forall t t', reflectT (upto_names t t') (nleq_term t t'). *)
-(* Proof. *)
-(*   intros t t'. eapply reflect_eq_term_upto_univ. *)
-(*   all: intros u u'; eapply reflect_reflectT, eqb_spec. *)
-(* Qed. *)
+(** Boolean comparisons and their reflection lemmas are in
+    [Syntax/PCUICReflect.v]. *)
 
 (** ** syntactic equality on contexts ** *)
 
@@ -1243,9 +1227,9 @@ Inductive rel_option {A B} (R : A -> B -> Type) : option A -> option B -> Type :
 
 Derive Signature NoConfusion for rel_option.
 
-(** A declaration records the SORT of its type, and [All_decls_alpha]
-    compares two declarations at one sort, the one both record.  So the sorts
-    have to agree on the nose here, as they do in [eq_decl_upto_names]. *)
+(** Declaration equality here requires identical recorded sorts, matching
+    [eq_context_upto] and [eq_decl_upto_names]. Types and optional bodies
+    use the supplied universe and sort comparisons. *)
 Definition eq_decl_upto_gen Σ cmp_universe cmp_sort  (d d' : context_decl) : Type :=
   eq_binder_annot d.(decl_name) d'.(decl_name) *
   (d.(decl_sort) = d'.(decl_sort)) *

@@ -98,8 +98,8 @@ Proof.
   - congruence.
 Qed.
 
-(** Removing trailing cumulative rules yields a head type and records those
-    rules as a heterogeneous chain, one sort index per step. *)
+(** Removing trailing [type_Conv], [type_Raise] and [type_Lower] rules
+    yields a head type and records the type changes in [Chain]. *)
 Lemma typing_head_chain {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {Γ t T} :
   Σ ;;; Γ |- t : T ->
   ∑ A, head_type Σ Γ t A * Chain Σ Γ A T.
@@ -121,9 +121,9 @@ Proof.
     eapply chain_lower; [eassumption|eassumption|eassumption|apply chain_nil].
 Qed.
 
-(** Any two types assigned to the same annotated term are connected by typed
-    conversion steps.  This is the heterogeneous form of uniqueness needed by
-    clients: adjacent steps may inhabit different universes. *)
+(** Any two types assigned to the same annotated term are connected by
+    [Chain], allowing typed conversion and explicit lift coherence at
+    different sorts. *)
 Theorem typing_unique {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ) :
   forall Γ t A B, Σ ;;; Γ |- t : A -> Σ ;;; Γ |- t : B -> Chain Σ Γ A B.
 Proof.

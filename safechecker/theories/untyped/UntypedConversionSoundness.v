@@ -52,8 +52,8 @@ Definition untyped_convertible Γ t u : Prop :=
  forall A B, typing Σ Γ t A -> typing Σ Γ u B -> comparable_types Γ A B ->
  TemplateConversionSimulations.TemplateConversionJoin.template_erased_join Σ Γ Γ t u.
 
-(** A conversion at one side's type is a join; a cumulativity at a sort
-    relates two types. *)
+(** A typed conversion gives an erased join. Conversion between type
+    codes at a sort also gives a [Chain] step, as [comparable_conv] records. *)
 Lemma conversion_join {Γ t u A} : convSpec0 typing Σ Γ  t u A ->
  TemplateConversionSimulations.TemplateConversionJoin.template_erased_join Σ Γ Γ t u.
 Proof.

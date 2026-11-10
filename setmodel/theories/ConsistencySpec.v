@@ -22,8 +22,8 @@ Definition axiom_free (Σ : global_env) : Prop :=
                    | InductiveDecl _ => True end)
     Σ.(declarations).
 
-(** The kernel has no cumulativity: every typing of [forall P, P] has the
-    annotations below. *)
+(** Consistency statements for the explicitly annotated product
+    [forall P, P] at each propositional sort. *)
 Module Type ConsistencySig.
 
   Axiom sprop_consistency : forall (Σ : global_env_ext) na t,

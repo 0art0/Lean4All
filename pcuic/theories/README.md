@@ -107,7 +107,7 @@ implement `PositivityStable`; see [the interface and its logical boundary](../..
 | File | Description
 |------|------------
 | [PCUICAst](PCUICAst.v) | The fully annotated AST, lifting, substitution, universe substitution and declarations
-| [PCUICEquality](PCUICEquality.v) | Equality up to universes (`eq_term`), with cumulative inductive variance
+| [PCUICEquality](PCUICEquality.v) | Equality up to universes (`eq_term`), with variance-aware universe-instance comparison
 | [PCUICSigmaCalculus](PCUICSigmaCalculus.v) | Theory of the sigma-calculus operations (renamings and instantiations)
 | [PCUICContextSubst](PCUICContextSubst.v) | Linking a context with let-ins, an instance for its assumptions, and a substitution for it
 | [PCUICCumulativitySpec](PCUICCumulativitySpec.v) | Declarative typed conversion `convSpec0`, with the two-sided telescope and spine walks

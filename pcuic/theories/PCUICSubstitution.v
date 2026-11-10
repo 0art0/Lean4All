@@ -136,8 +136,8 @@ Qed.
 
 (** ** Substitution for typed conversion
 
-    The companion of [substitution]; upstream substitutes into the untyped
-    cumulativity relation instead, which does not exist on this branch. *)
+    The companion of [substitution] applies a well-typed substitution to
+    both compared terms and their common type. *)
 Lemma substitution_convSpec0 {Γ Γ' Δ s  M N A} :
   subslet Σ Γ s Γ' ->
   wf_local Σ (Γ ,,, Γ' ,,, Δ) ->

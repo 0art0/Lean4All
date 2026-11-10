@@ -8,7 +8,7 @@
     1. Annotation junk. The only root is an application whose codomain cache
        mentions the recursive local [x], while its skeleton does not.
        [noccur_plain] ignores [tApp] caches, so [rc_notin] holds, but every
-       valid raw mask keeps [x]. Such a cache is typable by cumulativity:
+       valid raw mask keeps [x]. Such a cache is typable using conversion:
        [(fun _ : Tree => Type) x] is convertible to [Type]. The shape fits
        inside a [nested_supported] block: the MVP container [W A := w :
        Container A -> W A] is legal, and the certificate opens [Container]

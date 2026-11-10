@@ -10,10 +10,7 @@
     its expected verdict; [run_tests.sh] reads them from the manifest that
     [export_tests.exe] writes.
 
-    The fork has no cumulativity between universes ([Set <= u],
-    [u <= v]): the accepted inputs avoid it, which excludes most of the
-    Stdlib (an equality [@eq nat _ _] already needs [Set <= eq.u]).  The
-    extraction command for the executable is here too, so that
+    The extraction command for the executable is here too, so that
     [checker.exe] does not link the test data. *)
 From MetaRocq.Utils Require Import utils bytestring.
 From MetaRocq.Common Require Import config Kernames Universes BasicAst.
@@ -125,8 +122,7 @@ Definition env_cofix_finite : Ast.Env.global_env :=
 
 (** Proof-relevant propositions, checked with [prop_checker_flags]: [and],
     [or], [eq], and an equality over a [Set] with its symmetry,
-    transitivity and a use of conversion.  Lemmas about [@eq nat] itself
-    are out of reach without cumulativity. *)
+    transitivity and a use of conversion. *)
 Definition and_comm' (A B : Prop) (h : A /\ B) : B /\ A :=
   match h with conj a b => conj b a end.
 Definition or_comm' (A B : Prop) (h : A \/ B) : B \/ A :=
@@ -142,7 +138,7 @@ MetaRocq Quote Recursively Definition quoted_logic :=
   (and_comm', or_comm', @eq, @eq_set_sym, @eq_set_trans, add_0_l_set).
 
 (** Transitivity of [Peano.le] by its induction principle, with
-    [prop_checker_flags]; [Nat.le_trans] itself needs cumulativity. *)
+    [prop_checker_flags]. *)
 Definition le_trans' (n m p : nat) (H1 : n <= m) (H2 : m <= p) : n <= p :=
   le_ind m (fun p => n <= p) H1 (fun p _ IH => le_S n p IH) p H2.
 MetaRocq Quote Recursively Definition quoted_le_trans := le_trans'.
@@ -156,10 +152,8 @@ Definition inverted_set (n : nat) (e : seq_set 0 n) : nat :=
 Unset Definitional UIP.
 MetaRocq Quote Recursively Definition quoted_inverted_set := inverted_set.
 
-(** A Stdlib chunk: arithmetic lemmas with their closure (126
-    declarations).  The first 14 are accepted; [f_equal] is rejected: it
-    uses [eq] at its own [A : Type@{u}], which needs the cumulativity
-    [u <= eq.u]. *)
+(** A Stdlib arithmetic closure used as a rejection regression. The
+    manifest below records the expected result for the complete environment. *)
 MetaRocq Quote Recursively Definition quoted_stdlib_nat :=
   (Peano.le_n_S, Peano.le_S_n, Peano.plus_n_O, PeanoNat.Nat.lt_irrefl,
    PeanoNat.Nat.le_trans).
@@ -291,7 +285,7 @@ Definition test_environments : list (string * string * string * Ast.Env.global_e
    (* The other flags: no SProp, respectively no Prop *)
    ("inverted_with_prop", prop, REJECT, quoted_inverted_set.1);
    ("logic_with_sprop", sprop, REJECT, quoted_logic.1);
-   (* Outside what the checker accepts: cumulativity *)
+   (* Rejected Stdlib closure and malformed environments *)
    ("stdlib_nat", prop, REJECT, quoted_stdlib_nat.1);
    ("bad_ill_typed", sprop, REJECT, env_ill_typed);
    ("bad_unbound", sprop, REJECT, env_unbound);

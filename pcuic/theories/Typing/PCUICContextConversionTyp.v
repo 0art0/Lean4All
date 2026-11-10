@@ -99,11 +99,6 @@ Proof using Type.
   - exact (conv_decls_refl (decl := vdef na s b ty) hj).
 Qed.
 
-(** The [] specialisation: a converted context is in particular a
-    cumulative one. *)
-
-
-
 End ContextRelation.
 
 (* ========================================================================= *)
@@ -945,8 +940,6 @@ Proof using wfΣ gc gcc positivity_stable.
   intros h w hc.
   exact (snd typing_convSpec0_context_conversion _ _ _ _ hc _ h w).
 Qed.
-
-(** The [] specialisations. *)
 
 (** Symmetry of context conversion.  A declaration comparison lives in the
     LEFT prefix, so exchanging the two contexts means both symmetrising each

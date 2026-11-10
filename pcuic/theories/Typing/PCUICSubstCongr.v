@@ -1913,11 +1913,9 @@ Proof using Type.
   - constructor; auto.
 Qed.
 
-(** And TRANSITIVE, at the middle context.  The composition is legal only
-    because the two conversions can be brought to one index: the second is
-    stated at the MIDDLE context's declaration, and the conversion of that type
-    to the first's is the same pair of steps symmetry uses, taken at [] so
-    that [conv_Sym] flips it. *)
+(** Compose substitutions through the middle context. Their component
+    comparisons may use different declared types, so context conversion
+    first brings them to a common type before transitivity is applied. *)
 Lemma conv_subslet2_trans {Γ} (Ξ0 Ξ1 : context) :
   wf_local Σ Γ ->
   conv_ctx_rel Γ Ξ0 Ξ1 ->

@@ -43,19 +43,14 @@ Implicit Types (cf : checker_flags).
 Section AlphaCase.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
-(** ** Three ways two contexts can be related without any conversion work
+(** ** Relations for instantiated predicate contexts
 
-    The declared context is instantiated twice, and the two results differ in
-    three ways that no comparison of the node's components accounts for: the
-    binder NAMES, which the predicate caches from its own [pcontext]; the
-    recorded SORTS, which a universe substitution moves; and nothing else.
-    Each of the three is a context relation on its own. *)
+    Binder names and recorded sorts can vary independently of the compared
+    term components. The following lemmas assemble these relations into
+    typed context conversion. *)
 
-(** [conv_ctx_rel] keeps a declaration's sort FIXED, so it is the relation
-    between two contexts that record the same sorts; reading it as a context
-    conversion is [PCUICSubstCongr.conv_ctx_rel_to_conv_ctx], which is stated
-    at [] although its proof changes the problem by two appeals to
-    symmetry. *)
+(** [conv_ctx_rel] fixes each declaration's recorded sort. With a
+    well-formed base context, it induces [conv_ctx] on the two extensions. *)
 Lemma ctx_rel_to_conv_ctx { Γ Ξ0 Ξ1} :
   wf_local Σ Γ -> conv_ctx_rel (Σ := Σ) Γ Ξ0 Ξ1 ->
   conv_ctx  Σ (Γ ,,, Ξ0) (Γ ,,, Ξ1).

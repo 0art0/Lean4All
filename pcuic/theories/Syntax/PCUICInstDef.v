@@ -42,7 +42,7 @@ Definition inst_mutual_inductive_body σ m :=
 
 
 
-(* Untyped substitution for untyped reduction / cumulativity *)
+(* Untyped conditions on substitutions between local contexts. *)
 (** Track declaration types in instantiated local contexts. *)
 Definition usubst (Γ : context) σ (Δ : context) :=
   forall x decl,
@@ -59,7 +59,7 @@ Definition usubst (Γ : context) σ (Δ : context) :=
         (* This allows to expand a let-binding everywhere *)
         (σ x = b.[↑^(S x) ∘s σ])).
 
-(* Untyped substitution for untyped reduction / cumulativity *)
+(* Untyped conditions on substitutions between local contexts. *)
 Definition closed_subst (Γ : context) σ (Δ : context) :=
   is_closed_context Δ ×
   (forall x decl, nth_error Γ x = Some decl -> is_open_term Δ (σ x)) ×

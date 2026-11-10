@@ -468,10 +468,10 @@ Proof.
     }
 Qed.
 
-(** ** Substitution and the compare relations
+(** ** Substitution and syntactic equality
 
-    These are pure syntax (they do not mention reduction nor the untyped
-    cumulativity relation this branch deleted), so they are kept. *)
+    These lemmas transport structural comparisons through substitution
+    without using typing or reduction. *)
 
 End AbstractPositivity.
 

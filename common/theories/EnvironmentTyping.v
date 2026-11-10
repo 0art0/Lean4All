@@ -1238,8 +1238,7 @@ Module Conversion (T : Term) (E : EnvironmentSig T) (TU : TermUtils T E) (ET : E
   | all_decls_alpha_vdef {na na' : binder_annot name} {b t b' t' : term} {s s'}
     (eqna : eq_binder_annot na na')
     (eqs : Ps s s')
-    (eqb : P  b b' t) (* Note that definitions must be convertible, otherwise this notion
-    of cumulativity is useless *)
+    (eqb : P  b b' t) (* Compare definition bodies at the left declared type. *)
     (eqt : P  t t' (tSort s)) :
     All_decls_alpha (vdef na s b t) (vdef na' s' b' t').
   (* Scheme All for All_decls_alpha. *)

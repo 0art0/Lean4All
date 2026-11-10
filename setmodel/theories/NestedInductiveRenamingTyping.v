@@ -490,7 +490,7 @@ Proof.
   - cbn. rewrite (rma_npars _ _ _ a) //.
 Qed.
 
-(** ** Cumulativity helpers *)
+(** ** Renaming typed conversion *)
 
 Local Abbreviation CPr := (fun Δ t u A =>
   ((@convSpec0 cf gc typing Σ Δ  t u A) × rename_cu Δ  t u A)%type).
