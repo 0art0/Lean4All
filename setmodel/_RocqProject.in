@@ -325,6 +325,7 @@ theories/ModelNestedPolynomialSetsTests.v
 theories/SupportedNestedSpec.v
 theories/NestedMvpIContainer.v
 theories/NestedMvpILead.v
+theories/NestedMvpConv.v
 theories/NestedMvpCtxInst.v
 theories/SupportedNestedDec.v
 theories/ModelNestedGenv.v

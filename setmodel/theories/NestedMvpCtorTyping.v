@@ -19,7 +19,7 @@ From MetaRocq.PCUIC Require PCUICTelescopeWf.
 From MetaRocq.PCUIC Require PCUICSigmaCalculus PCUICInstConv.
 From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMutualDeclarations NestedMutualTyping
   NestedMutualChecking NestedStagedTyping NestedInductiveRenaming NestedInductiveRenamingTyping
-  NestedInductiveRenamingPrefix FreshNameInvariance NestedMvpCompile NestedMvpTarget NestedMvpTyping NestedMutualSyntax
+  NestedInductiveRenamingPrefix FreshNameInvariance NestedMvpCompile NestedMvpConv NestedMvpTarget NestedMvpTyping NestedMutualSyntax
   ModelPCUICLemmas NestedMvpInfer NestedMvpCtxInst NestedMvpILead NestedMvpIContainer.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
@@ -312,6 +312,45 @@ Proof.
   cbn. rewrite subst_context_snoc. rewrite List.length_rev Nat.add_0_r Nat.add_0_r.
   f_equal. rewrite /subst_decl /map_decl /nested_binder_decl /mvp_copy_index_binder /vass. cbn.
   now rewrite length_map.
+Qed.
+
+(** Item 6: the declarations of a lifted or substituted context, read as a telescope. *)
+Lemma rev_lift_context_nth g (I : context) i e0 : nth_error (List.rev I) i = Some e0 ->
+  nth_error (List.rev (lift_context g 0 I)) i = Some (map_decl (lift g i) e0).
+Proof.
+  intros he. rewrite lift_context_alt rev_mapi nth_error_mapi he /=.
+  have hm : i < #|I| by rewrite -List.length_rev; apply nth_error_Some_length in he.
+  have -> : Nat.pred #|I| - (Nat.pred #|I| - i) + 0 = i by Lia.lia. reflexivity.
+Qed.
+
+Lemma rev_subst_context_nth σ (I : context) i e0 : nth_error (List.rev I) i = Some e0 ->
+  nth_error (List.rev (subst_context σ 0 I)) i = Some (map_decl (subst σ i) e0).
+Proof.
+  intros he. rewrite subst_context_alt rev_mapi nth_error_mapi he /=.
+  have hm : i < #|I| by rewrite -List.length_rev; apply nth_error_Some_length in he.
+  have -> : Nat.pred #|I| - (Nat.pred #|I| - i) + 0 = i by Lia.lia. reflexivity.
+Qed.
+
+Lemma mvp_key_indices_nth (k : mvp_key) b i e0 : nth_error (List.rev b.(ind_indices)) i = Some e0 ->
+  nth_error (List.rev (mvp_key_indices k b)) i =
+  Some (map_decl (subst (List.rev k.2) i) (map_decl_su (subst_instance k.1.2) (subst_instance k.1.2) e0)).
+Proof.
+  intros he. apply rev_subst_context_nth.
+  by rewrite /subst_instance /subst_instance_context /map_context -map_rev nth_error_map he.
+Qed.
+
+Lemma mvp_key_indices_length (k : mvp_key) b : #|mvp_key_indices k b| = #|b.(ind_indices)|.
+Proof. by rewrite /mvp_key_indices subst_context_length subst_instance_length. Qed.
+
+Lemma mvp_key_indices_assumptions (k : mvp_key) b : (forall d, In d b.(ind_indices) -> d.(decl_body) = None) ->
+  forall d, In d (List.rev (mvp_key_indices k b)) -> d.(decl_body) = None.
+Proof.
+  intros h d hd. apply In_nth_error in hd as [i hi].
+  destruct (nth_error (List.rev b.(ind_indices)) i) as [e0|] eqn:he.
+  - rewrite (mvp_key_indices_nth k b i e0 he) in hi. injection hi as <-. cbn.
+    rewrite (h e0); [apply in_rev; exact (nth_error_In _ _ he)|reflexivity].
+  - exfalso. apply nth_error_None in he. apply nth_error_Some_length in hi.
+    rewrite List.length_rev in he. rewrite List.length_rev mvp_key_indices_length in hi. Lia.lia.
 Qed.
 
 Lemma closed_ctx_subst s k (ctx : context) : closedn_ctx k ctx -> subst_context s k ctx = ctx.
@@ -2306,14 +2345,18 @@ Proof.
 Qed.
 
 
-(** G5: copy index restriction.  The container's index context is checked
-    alone ([mvp_ctx_check] in the empty context, so it cannot mention the
-    container parameters); the copy's index context is then the container's
-    under [ui] and is well formed after the target parameters. *)
-Lemma copy_indices_wf b0 bc : nth_error cmd.(ind_bodies) b0 = Some bc ->
-  mvp_ctx_check_app (lookup_global D) mvp_poly_inst [] bc.(ind_indices) ->
-  (nested_binders_context (mvp_copy_indices k bc) = subst_instance ui bc.(ind_indices)) ×
-  wf_local Σ (md.(ind_params) ,,, nested_binders_context (mvp_copy_indices k bc)).
+(** G5 / item 6: copy index restriction.  The index context of the copy
+    is the container's under the key universe instance and the key
+    parameter substitution ([mvp_key_indices]).  [mvp_copy_ixb] makes it
+    closed and well formed alone: either the container's own index context
+    is (it then cannot mention the container parameters, and the
+    substitution is the identity), or the instantiated one is checked. *)
+Lemma copy_ix_facts b0 bc : nth_error cmd.(ind_bodies) b0 = Some bc ->
+  mvp_copy_ixb ue D k bc ->
+  (forall d, In d bc.(ind_indices) -> d.(decl_body) = None) × closedn_ctx 0 (mvp_key_indices k bc) ×
+  (forallb (fun d => wf_universes Σu d.(decl_type)) bc.(ind_indices)) × wf_local Σ (mvp_key_indices k bc) ×
+  (mvp_ctx_check_app (lookup_global D) mvp_poly_inst [] bc.(ind_indices) ->
+   mvp_key_indices k bc = subst_instance ui bc.(ind_indices)).
 Proof.
   intros hb hc.
   pose proof (Alli_nth_error _ _ _ _ _ _ (onInductives copy_onI) hb) as ob.
@@ -2325,20 +2368,47 @@ Proof.
   have hI' : forallb (fun d => wf_universes Σu d.(decl_type)) bc.(ind_indices).
   { move: hI. rewrite /wf_ctx_universes. apply forallb_impl. intros d _.
     rewrite /wf_decl_universes /on_decl_universes. move/and3P => [_ h _]. exact h. }
-  have hw := mvp_ctx_check_app_sound (lookup_global D) mvp_poly_inst Σu (fun _ => eq_refl) (mvp_poly_inst_sound Σu)
-    [] _ hc localenv_nil hI'.
-  rewrite app_context_nil_l in hw.
-  have hcl : closedn_ctx 0 bc.(ind_indices) by exact (closed_wf_local (Σ := Σu) wfΣ0 (hw gc)).
-  have e : nested_binders_context (mvp_copy_indices k bc) = subst_instance ui bc.(ind_indices).
-  { rewrite mvp_copy_indices_context; [exact (mvp_ctx_check_app_assumptions _ _ _ _ hc)|].
-    apply closed_ctx_subst. now rewrite closedn_subst_instance_context. }
+  move: hc. rewrite /mvp_copy_ixb.
+  destruct (mvp_ctx_check_app (lookup_global D) mvp_poly_inst [] bc.(ind_indices)) eqn:hc; cbn [orb].
+  - intros _.
+    have hw := mvp_ctx_check_app_sound (lookup_global D) mvp_poly_inst Σu (fun _ => eq_refl) (mvp_poly_inst_sound Σu)
+      [] _ hc localenv_nil hI'.
+    rewrite app_context_nil_l in hw.
+    have hcl : closedn_ctx 0 bc.(ind_indices) by exact (closed_wf_local (Σ := Σu) wfΣ0 (hw gc)).
+    have e : mvp_key_indices k bc = subst_instance ui bc.(ind_indices).
+    { rewrite /mvp_key_indices. apply closed_ctx_subst. now rewrite closedn_subst_instance_context. }
+    rewrite e. split; [exact (mvp_ctx_check_app_assumptions _ _ _ _ hc)|].
+    split; [now rewrite closedn_subst_instance_context|]. split; [exact hI'|]. split; [|reflexivity].
+    exact (wf_local_subst_instance_decl Σ bc.(ind_indices) C (InductiveDecl cmd) ui wfΣ0
+        (declared_minductive_to_gen (wfΣ := wfΣ0) copy_declared) (hw gc) hcons).
+  - move=> /andP [hcj hfree].
+    have hJ : forallb (fun d => wf_universes Σ d.(decl_type)) (mvp_key_indices k bc).
+    { move: hfree. apply forallb_impl. intros d _ hd. exact (mvp_ufreeb_wf Σ ue _ hue hd). }
+    have hw := mvp_ctx_check_app_sound (lookup_global D) mvp_poly_inst Σ (fun _ => eq_refl) (mvp_poly_inst_sound Σ)
+      [] _ hcj localenv_nil hJ.
+    rewrite app_context_nil_l in hw.
+    split; [|split; [exact (closed_wf_local (Σ := Σ) wfΣ0 (hw gc))|split; [exact hI'|split; [exact (hw gc)|discriminate]]]].
+    intros d hd. destruct (In_nth_error _ _ hd) as [n hn].
+    have hn' : nth_error (mvp_key_indices k bc) n =
+      Some (subst_decl (List.rev k.2) (#|bc.(ind_indices)| - S n + 0) (map_decl_su (subst_instance ui) (subst_instance ui) d)).
+    { rewrite /mvp_key_indices nth_error_subst_context /subst_instance /subst_instance_context /map_context nth_error_map hn /=.
+      by rewrite map_length. }
+    have h := mvp_ctx_check_app_assumptions _ _ _ _ hcj _ (nth_error_In _ _ hn').
+    move: h. by destruct d as [na [bd|] T sd].
+Qed.
+
+Lemma copy_indices_wf b0 bc : nth_error cmd.(ind_bodies) b0 = Some bc ->
+  mvp_copy_ixb ue D k bc ->
+  (nested_binders_context (mvp_copy_indices k bc) = mvp_key_indices k bc) ×
+  wf_local Σ (md.(ind_params) ,,, nested_binders_context (mvp_copy_indices k bc)).
+Proof.
+  intros hb hc. destruct (copy_ix_facts b0 bc hb hc) as (ha & hcl & _ & hwi & _).
+  have e : nested_binders_context (mvp_copy_indices k bc) = mvp_key_indices k bc
+    by exact (mvp_copy_indices_context k bc ha).
   split; [exact e|]. rewrite e.
-  have hwi : wf_local Σ (subst_instance ui bc.(ind_indices)).
-  { exact (wf_local_subst_instance_decl Σ bc.(ind_indices) C (InductiveDecl cmd) ui wfΣ0
-      (declared_minductive_to_gen (wfΣ := wfΣ0) copy_declared) (hw gc) hcons). }
-  have h : wf_local Σ ([] ,,, md.(ind_params) ,,, lift_context #|md.(ind_params)| 0 (subst_instance ui bc.(ind_indices))).
+  have h : wf_local Σ ([] ,,, md.(ind_params) ,,, lift_context #|md.(ind_params)| 0 (mvp_key_indices k bc)).
   { apply (weakening_wf_local (Σ := Σ) (wfΣ := wfΣ0)); [rewrite app_context_nil_l; exact hwi|rewrite app_context_nil_l; exact mvp_params_wf]. }
-  rewrite app_context_nil_l closed_ctx_lift in h; [now rewrite closedn_subst_instance_context|exact h].
+  rewrite app_context_nil_l closed_ctx_lift in h; [exact hcl|exact h].
 Qed.
 
 (** G5: an index instance checked in the container ([mvp_inst_check_sound],
@@ -2365,29 +2435,21 @@ Proof.
     rw Nat.add_comm (Nat.add_comm _ (S n)) distr_subst_rec /= Nat.add_0_r. do 3 f_equal. lia.
 Qed.
 
-(** G5: the facts the copy index restriction gives about a container body. *)
+(** G5 / item 6: the facts the copy index restriction gives about a
+    container body. *)
 Lemma copy_indices_facts b0 bc : nth_error cmd.(ind_bodies) b0 = Some bc ->
-  mvp_ctx_check_app (lookup_global D) mvp_poly_inst [] bc.(ind_indices) ->
-  closedn_ctx 0 bc.(ind_indices) × (forallb (fun d => wf_universes Σu d.(decl_type)) bc.(ind_indices)) ×
-  wf_local Σ (subst_instance ui bc.(ind_indices)).
+  mvp_copy_ixb ue D k bc ->
+  closedn_ctx 0 (mvp_key_indices k bc) × (forallb (fun d => wf_universes Σu d.(decl_type)) bc.(ind_indices)) ×
+  wf_local Σ (mvp_key_indices k bc).
+Proof. intros hb hc. destruct (copy_ix_facts b0 bc hb hc) as (_ & hcl & hu & hwi & _). exact (hcl, (hu, hwi)). Qed.
+
+(** Item 6: the index telescope an original occurrence of [k] is checked
+    against is the copy's. *)
+Lemma copy_occ_index_tele b0 bc : nth_error cmd.(ind_bodies) b0 = Some bc ->
+  mvp_copy_ixb ue D k bc -> mvp_occ_index_tele D k ui bc = List.rev (mvp_key_indices k bc).
 Proof.
-  intros hb hc.
-  pose proof (Alli_nth_error _ _ _ _ _ _ (onInductives copy_onI) hb) as ob.
-  destruct (onArity ob) as [_ [s' [ht0 _]]].
-  have hu : is_true (wf_universes Σu (ind_type bc)) by exact (proj1 (andb_prop _ _ (typing_wf_universes (Σ := Σu) wfΣ0 ht0))).
-  rewrite (ind_arity_eq ob) in hu.
-  destruct (andb_prop _ _ (wf_universes_it_mkProd_or_LetIn_inv hu)) as [_ hu'].
-  destruct (andb_prop _ _ (wf_universes_it_mkProd_or_LetIn_inv hu')) as [hI _].
-  have hI' : forallb (fun d => wf_universes Σu d.(decl_type)) bc.(ind_indices).
-  { move: hI. rewrite /wf_ctx_universes. apply forallb_impl. intros d _.
-    rewrite /wf_decl_universes /on_decl_universes. move/and3P => [_ h _]. exact h. }
-  have hw := mvp_ctx_check_app_sound (lookup_global D) mvp_poly_inst Σu (fun _ => eq_refl) (mvp_poly_inst_sound Σu)
-    [] _ hc localenv_nil hI'.
-  rewrite app_context_nil_l in hw.
-  have hcl : closedn_ctx 0 bc.(ind_indices) by exact (closed_wf_local (Σ := Σu) wfΣ0 (hw gc)).
-  split; [exact hcl|split; [exact hI'|]].
-  exact (wf_local_subst_instance_decl Σ bc.(ind_indices) C (InductiveDecl cmd) ui wfΣ0
-      (declared_minductive_to_gen (wfΣ := wfΣ0) copy_declared) (hw gc) hcons).
+  intros hb hc. destruct (copy_ix_facts b0 bc hb hc) as (_ & _ & _ & _ & he). rewrite /mvp_occ_index_tele.
+  destruct (mvp_ctx_check_app (lookup_global D) mvp_poly_inst [] bc.(ind_indices)); [|reflexivity]. by rewrite he.
 Qed.
 
 Lemma copy_caps_wf0 : wf_local Σ Γc.
@@ -2403,7 +2465,7 @@ Qed.
 (** G6b: the copy arity's binder context with captures:
     [params ,,, Γc ,,, I@[ui]]. *)
 Lemma copy_arity_wf b0 bc : nth_error cmd.(ind_bodies) b0 = Some bc ->
-  mvp_ctx_check_app (lookup_global D) mvp_poly_inst [] bc.(ind_indices) ->
+  mvp_copy_ixb ue D k bc ->
   wf_local Σ (nested_binders_context (mvp_params md ++ caps ++ mvp_copy_indices k bc)).
 Proof.
   intros hb hc.
@@ -2419,9 +2481,9 @@ Proof.
     have hw' : wf_local Σ ([] ,,, Γ) by rw app_context_nil_l; exact hw.
     have h3 := weakening_typing (gcc := gcc) (Σ := Σ) (wfΣ := wfΣ0) hw' h2.
     rw (lift_closed _ _ _ hca) /= !app_context_nil_l in h3. exact h3. }
-  have h : wf_local Σ ([] ,,, (md.(ind_params) ,,, Γc) ,,, lift_context #|md.(ind_params) ,,, Γc| 0 (subst_instance ui bc.(ind_indices))).
+  have h : wf_local Σ ([] ,,, (md.(ind_params) ,,, Γc) ,,, lift_context #|md.(ind_params) ,,, Γc| 0 (mvp_key_indices k bc)).
   { apply (weakening_wf_local (Σ := Σ) (wfΣ := wfΣ0)); [rewrite app_context_nil_l; exact hwi|rewrite app_context_nil_l; exact hwp]. }
-  rewrite app_context_nil_l closed_ctx_lift in h; [now rewrite closedn_subst_instance_context|exact h].
+  rewrite app_context_nil_l closed_ctx_lift in h; [exact hcl|exact h].
 Qed.
 
 Lemma copy_caps_closed : closedn_ctx 0 Γc.
@@ -2434,20 +2496,20 @@ Proof. by rewrite /Γc /nested_binders_context List.rev_involutive. Qed.
     parameters (any [mvp_params_at]), is the capture telescope followed by
     the container's index telescope under [ui]. *)
 Lemma copy_target_tele b0 bc n d : nth_error cmd.(ind_bodies) b0 = Some bc ->
-  mvp_ctx_check_app (lookup_global D) mvp_poly_inst [] bc.(ind_indices) ->
+  mvp_copy_ixb ue D k bc ->
   subst_telescope (List.rev (mvp_params_at n d)) 0
     (List.rev (subst_instance uabs (nested_binders_context (mvp_key_caps D kn target md k ++ mvp_copy_indices k bc)))) =
-  map nested_binder_decl caps ++ List.rev (subst_instance ui bc.(ind_indices)).
+  map nested_binder_decl caps ++ List.rev (mvp_key_indices k bc).
 Proof.
   intros hb hc. destruct (copy_indices_facts _ _ hb hc) as (hcl & _ & hwi).
-  have e : nested_binders_context (mvp_key_caps D kn target md k ++ mvp_copy_indices k bc) = Γc ,,, subst_instance ui bc.(ind_indices).
+  have e : nested_binders_context (mvp_key_caps D kn target md k ++ mvp_copy_indices k bc) = Γc ,,, mvp_key_indices k bc.
   { rewrite -(fst (copy_indices_wf _ _ hb hc)) /Γc /caps /nested_binders_context /app_context map_app rev_app_distr. reflexivity. }
   rewrite e subst_instance_app_ctx.
   rewrite (abstract_typed_context_identity Σ _ mvp_wf_ext_wk hwi) (abstract_typed_context_identity Σ _ mvp_wf_ext_wk copy_caps_wf0).
   rewrite /app_context rev_app_distr /subst_telescope mapi_app. f_equal.
   - rewrite -copy_caps_rev. exact (closed_tele_subst_k _ 0 _ copy_caps_closed).
-  - have h := closed_tele_subst_k (List.rev (mvp_params_at n d)) (#|List.rev Γc| + 0) (subst_instance ui bc.(ind_indices)).
-    rewrite /subst_telescope in h. rewrite -{2}h; [now rewrite closedn_subst_instance_context|].
+  - have h := closed_tele_subst_k (List.rev (mvp_params_at n d)) (#|List.rev Γc| + 0) (mvp_key_indices k bc).
+    rewrite /subst_telescope in h. rewrite -{2}h; [exact hcl|].
     apply mapi_ext. intros i x. do 2 f_equal. lia.
 Qed.
 
@@ -2481,7 +2543,7 @@ Proof. intros hin. exact (copy_cap_typed nb hin).2.1. Qed.
     [Ξ' ++ Λ] read under the key. *)
 Lemma copy_index_inst (wfΣt : wf Σt.1) (Λ Ξ' : context) idx b0 bc :
   nth_error cmd.(ind_bodies) b0 = Some bc ->
-  mvp_ctx_check_app (lookup_global D) mvp_poly_inst [] bc.(ind_indices) ->
+  mvp_copy_ixb ue D k bc ->
   mvp_lead_instb true D (cmd.(ind_params) ,,, Λ) #|Ξ'| idx (mvp_index_tele #|Λ| bc) ->
   wf_local Σu (cmd.(ind_params) ,,, Λ) ->
   forallb (wf_universes Σu) idx ->
@@ -2489,27 +2551,33 @@ Lemma copy_index_inst (wfΣt : wf Σt.1) (Λ Ξ' : context) idx b0 bc :
   ctx_inst (fun Γ t T => lift_typing typing Σt Γ (TermTyp t T))
     (md.(ind_params) ,,, (Ξ' ++ subst_context (List.rev k.2) 0 (subst_instance ui Λ) ++ Γc))
     (map (fun t => subst (List.rev k.2) (#|Λ| + #|Ξ'|) (subst_instance ui t)) idx)
-    (List.rev (subst_instance ui bc.(ind_indices))).
+    (List.rev (mvp_key_indices k bc)).
 Proof.
   intros hb hc hl hwl hu hw.
-  destruct (copy_indices_facts _ _ hb hc) as (hcl & huI & _).
-  have ha : forall d, In d (List.rev bc.(ind_indices)) -> d.(decl_body) = None.
-  { intros d hd. apply (mvp_ctx_check_app_assumptions _ _ _ _ hc). now apply in_rev. }
-  move: hl. rewrite /mvp_lead_instb /mvp_lead_ic /mvp_index_tele closed_ctx_lift // => /andP [hlow hck].
+  destruct (copy_ix_facts _ _ hb hc) as (ha0 & hcl & huI & _).
+  have ha : forall d, In d (List.rev (lift_context #|Λ| 0 bc.(ind_indices))) -> d.(decl_body) = None.
+  { intros d hd. apply in_rev in hd. rewrite lift_context_alt in hd. apply In_nth_error in hd as [i hi].
+    rewrite nth_error_mapi in hi. destruct (nth_error bc.(ind_indices) i) as [e|] eqn:he; cbn in hi; [|discriminate].
+    injection hi as <-. cbn. now rewrite (ha0 e (nth_error_In _ _ he)). }
+  move: hl. rewrite /mvp_lead_instb /mvp_lead_ic /mvp_index_tele => /andP [hlow hck].
   have hlow' : forall t, In t idx -> lift0 #|Ξ'| (mvp_lower #|Ξ'| t) = t.
   { intros t ht. apply eqb_eq. exact (proj1 (forallb_forall _ _) hlow t ht). }
   have hu' : forallb (wf_universes Σu) (map (mvp_lower #|Ξ'|) idx).
   { rewrite forallb_map. apply forallb_forall. intros t ht.
     have := proj1 (forallb_forall _ _) hu t ht. rewrite -{1}(hlow' t ht) wf_universes_lift //. }
-  have huΔ : forallb (fun d => wf_universes Σu d.(decl_type)) (List.rev bc.(ind_indices)) by rewrite forallb_rev.
+  have huΔ : forallb (fun d => wf_universes Σu d.(decl_type)) (List.rev (lift_context #|Λ| 0 bc.(ind_indices))).
+  { rewrite forallb_rev lift_context_alt. apply forallb_forall. intros d hd. apply In_nth_error in hd as [i hi].
+    rewrite nth_error_mapi in hi. destruct (nth_error bc.(ind_indices) i) as [e|] eqn:he; cbn in hi; [|discriminate].
+    injection hi as <-. rewrite [wf_universes _ _]wf_universes_lift. exact (proj1 (forallb_forall _ _) huI e (nth_error_In _ _ he)). }
   have ci := mvp_inst_check_app_sound (lookup_global D) mvp_poly_inst Σu (fun _ => eq_refl) (mvp_poly_inst_sound Σu) _ _ _ hck hwl hu' huΔ.
   have ci1 := copy_lead_inst Λ _ _ ha ci.
   have hw1 : wf_local Σt (md.(ind_params) ,,, (subst_context (List.rev k.2) 0 (subst_instance ui Λ) ++ Γc) ,,, Ξ')
     by move: hw; rewrite /app_context -(app_assoc Ξ').
-  have ha1 : forall d, In d (mapi (fun i => map_decl (fun t => subst (List.rev k.2) (#|Λ| + i) t@[ui])) (List.rev bc.(ind_indices))) ->
-    d.(decl_body) = None.
+  have ha1 : forall d, In d (mapi (fun i => map_decl (fun t => subst (List.rev k.2) (#|Λ| + i) t@[ui]))
+      (List.rev (lift_context #|Λ| 0 bc.(ind_indices)))) -> d.(decl_body) = None.
   { intros d hd. apply In_nth_error in hd as [i hi]. rewrite nth_error_mapi in hi.
-    destruct (nth_error (List.rev bc.(ind_indices)) i) as [e|] eqn:he; cbn in hi; [|discriminate]. injection hi as <-. cbn. now rewrite (ha e (nth_error_In _ _ he)). }
+    destruct (nth_error (List.rev (lift_context #|Λ| 0 bc.(ind_indices))) i) as [e|] eqn:he; cbn in hi; [|discriminate].
+    injection hi as <-. cbn. now rewrite (ha e (nth_error_In _ _ he)). }
   have ci2 := ctx_inst_weaken_ctx _ Ξ' _ _ wfΣt hw1 ha1 ci1.
   rewrite {1}/app_context -app_assoc.
   have e : map (lift0 #|Ξ'|) (map (fun t => subst (List.rev k.2) #|Λ| t@[ui]) (map (mvp_lower #|Ξ'|) idx)) =
@@ -2519,17 +2587,21 @@ Proof.
   rewrite e in ci2.
   rewrite -[map (fun t => _) idx]map_id.
   refine (ctx_inst_transport _ _ _ _ (fun _ t => t) (fun t T h => h) (fun _ _ _ => eq_refl) _ _ _ _ ci2).
-  have er : List.rev (subst_instance ui bc.(ind_indices)) =
-    map (map_decl_su (subst_instance ui) (subst_instance ui)) (List.rev bc.(ind_indices)) by rewrite -map_rev.
-  rewrite er. split; [rewrite !mapi_length length_map //|].
-  intros i d d' hd hd'. rewrite !nth_error_mapi in hd. rewrite nth_error_map in hd'.
-  destruct (nth_error (List.rev bc.(ind_indices)) i) as [e0|] eqn:he; cbn in hd, hd'; [|discriminate].
-  injection hd as <-. injection hd' as <-.
-  have hb0 := ha e0 (nth_error_In _ _ he).
-  have hce := closedn_ctx_rev_nth _ _ _ hcl he. rewrite /test_decl hb0 /= in hce.
-  destruct e0 as [na bd T s']; cbn in hb0 |- *. subst bd. split; [reflexivity|split; [reflexivity|]].
-  rewrite subst_closedn; [rewrite closedn_subst_instance; eapply closed_upwards; [exact hce|lia]|].
-  rewrite lift_closed //. now rewrite closedn_subst_instance.
+  split; [rewrite !mapi_length (List.length_rev (mvp_key_indices k bc)) (List.length_rev (lift_context _ _ _))
+    mvp_key_indices_length lift_context_length //|].
+  intros i d d' hd hd'. rewrite !nth_error_mapi in hd.
+  destruct (nth_error (List.rev bc.(ind_indices)) i) as [e0|] eqn:he; cycle 1.
+  { exfalso. apply nth_error_None in he. apply nth_error_Some_length in hd'.
+    rewrite List.length_rev in he. rewrite List.length_rev mvp_key_indices_length in hd'. lia. }
+  rewrite (rev_lift_context_nth _ _ _ _ he) /= in hd. injection hd as <-.
+  have hj := mvp_key_indices_nth k bc i e0 he.
+  have hce := closedn_ctx_rev_nth _ _ _ hcl hj.
+  rewrite hj in hd'. injection hd' as <-.
+  have hb0 := ha0 e0 (proj2 (in_rev _ _) (nth_error_In _ _ he)).
+  destruct e0 as [na bd T s']; cbn in hb0. subst bd. rewrite /test_decl /= in hce.
+  split; [reflexivity|split; [reflexivity|]]. cbn.
+  rewrite PCUICUnivSubst.subst_instance_lift (Nat.add_comm #|Λ| i) -commut_lift_subst_rec; [lia|].
+  rewrite (lift_closed #|Λ|); [exact hce|]. rewrite lift_closed; [exact hce|reflexivity].
 Qed.
 
 
@@ -2542,40 +2614,38 @@ Qed.
     [Ξr ++ Γ0] renamed. *)
 Lemma orig_index_inst (wfΣt : wf Σt.1) (Γ0 Ξr : context) idx b0 bc :
   nth_error cmd.(ind_bodies) b0 = Some bc ->
-  mvp_ctx_check_app (lookup_global D) mvp_poly_inst [] bc.(ind_indices) ->
+  mvp_copy_ixb ue D k bc ->
   forallb (mvp_lower_okb #|Ξr|) idx ->
   mvp_inst_check_app (mvp_ext_lookup D kn md) mvp_poly_inst (md.(ind_params) ,,, Γ0)
-    (map (mvp_lower #|Ξr|) idx) (List.rev (subst_instance ui bc.(ind_indices))) ->
+    (map (mvp_lower #|Ξr|) idx) (List.rev (mvp_key_indices k bc)) ->
   wf_local Σs (md.(ind_params) ,,, Γ0) ->
   forallb (wf_universes Σs) idx ->
   wf_local Σt (md.(ind_params) ,,, (Ξr ++ nested_map_context sw Γ0)) ->
   ctx_inst (fun Γ t T => lift_typing typing Σt Γ (TermTyp t T))
-    (md.(ind_params) ,,, (Ξr ++ nested_map_context sw Γ0)) (map rn idx) (List.rev (subst_instance ui bc.(ind_indices))).
+    (md.(ind_params) ,,, (Ξr ++ nested_map_context sw Γ0)) (map rn idx) (List.rev (mvp_key_indices k bc)).
 Proof.
   intros hb hc hlow hck hwl hu hw.
-  destruct (copy_indices_facts _ _ hb hc) as (hcl & _ & hwi).
-  have hcl' : closedn_ctx 0 (subst_instance ui bc.(ind_indices)) by rewrite closedn_subst_instance_context.
-  have ha : forall d, In d (List.rev (subst_instance ui bc.(ind_indices))) -> d.(decl_body) = None.
-  { intros d hd. apply in_rev in hd. rewrite /subst_instance /subst_instance_context /map_context in hd.
-    apply in_map_iff in hd as [d0 [<- hd0]]. cbn. now rewrite (mvp_ctx_check_app_assumptions _ _ _ _ hc d0 hd0). }
+  destruct (copy_ix_facts _ _ hb hc) as (ha0 & hcl' & _ & hwi & _).
+  have ha : forall d, In d (List.rev (mvp_key_indices k bc)) -> d.(decl_body) = None
+    by exact (mvp_key_indices_assumptions k bc ha0).
   have hlow' : forall t, In t idx -> lift0 #|Ξr| (mvp_lower #|Ξr| t) = t.
   { intros t ht. apply eqb_eq. exact (proj1 (forallb_forall _ _) hlow t ht). }
   have hu' : forallb (wf_universes Σs) (map (mvp_lower #|Ξr|) idx).
   { rewrite forallb_map. apply forallb_forall. intros t ht.
     have := proj1 (forallb_forall _ _) hu t ht. rewrite -{1}(hlow' t ht) wf_universes_lift //. }
-  have hwis : wf_local Σs (subst_instance ui bc.(ind_indices))
+  have hwis : wf_local Σs (mvp_key_indices k bc)
     by exact (weakening_env_wf_local Σ _ hwi Σs.1 mvp_wf_source (nested_arities_extends Σ kn md)).
-  have huΔ : forallb (fun d => wf_universes Σs d.(decl_type)) (List.rev (subst_instance ui bc.(ind_indices)))
+  have huΔ : forallb (fun d => wf_universes Σs d.(decl_type)) (List.rev (mvp_key_indices k bc))
     by rewrite forallb_rev; exact (wf_local_decl_universes Σs mvp_wf_source _ hwis).
   have ci := mvp_inst_check_app_sound _ _ Σs (fun k => mvp_ext_lookup_spec Σ kn md k) (mvp_poly_inst_sound Σs) _ _ _ hck hwl hu' huΔ.
   have ci1 := rename_ctx_inst sw (fun Γ t T => lift_typing typing Σs Γ (TermTyp t T))
       (fun Γ t T => lift_typing typing Σt Γ (TermTyp t T)) _ (nested_map_context sw (md.(ind_params) ,,, Γ0)) _ _
       (fun t T h => mvp_lift_typing_swap _ _ h) ci.
-  have hfix : map_context rn (subst_instance ui bc.(ind_indices)) = subst_instance ui bc.(ind_indices)
+  have hfix : map_context rn (mvp_key_indices k bc) = mvp_key_indices k bc
     by exact (env_prop_wf_local fixed_env_prop Σ wfΣ0 _ hwi sw mvp_swap_fixes).
   rewrite mvp_params_app in ci1.
   change (nested_map_context sw (List.rev ?Γ)) with (map (map_decl rn) (List.rev Γ)) in ci1.
-  rewrite map_rev in ci1. change (map (map_decl rn) (subst_instance ui bc.(ind_indices))) with (map_context rn (subst_instance ui bc.(ind_indices))) in ci1. rewrite hfix in ci1.
+  rewrite map_rev in ci1. change (map (map_decl rn) (mvp_key_indices k bc)) with (map_context rn (mvp_key_indices k bc)) in ci1. rewrite hfix in ci1.
   have hw1 : wf_local Σt (md.(ind_params) ,,, nested_map_context sw Γ0 ,,, Ξr)
     by move: hw; rewrite /app_context app_assoc.
   have ci2 := ctx_inst_weaken_ctx _ Ξr _ _ wfΣt hw1 ha ci1.
@@ -2605,8 +2675,8 @@ Lemma orig_occ_typed (wfΣt : wf Σt.1) (A : context) g Ξ1 d Ξ2 ind bc Ξc Ξr
   Σs ;;; md.(ind_params) ,,, List.rev Ξ1 |- d.(decl_type) : tSort d.(decl_sort) ->
   mvp_occurrence D kn target g #|Ξ1| d.(decl_type) = Some (ind, k) ->
   nth_error cmd.(ind_bodies) ind.(inductive_ind) = Some bc -> subst_instance k.1.2 bc.(ind_sort) = d.(decl_sort) ->
-  mvp_ctx_check_app (lookup_global D) mvp_poly_inst [] bc.(ind_indices) ->
-  mvp_orig_instb true D kn md (md.(ind_params) ,,, List.rev (firstn g A)) (#|Ξ1| - g) d.(decl_type) ->
+  mvp_copy_ixb ue D k bc ->
+  mvp_orig_inst_ixb D kn md (md.(ind_params) ,,, List.rev (firstn g A)) (#|Ξ1| - g) k d.(decl_type) ->
   #|Ξc| = #|Ξ1| -> Ξc = Ξr ++ nested_map_context sw (List.rev (firstn g A)) -> wf_local Σt (md.(ind_params) ,,, Ξc) ->
   Σt ;;; md.(ind_params) ,,, Ξc |- nested_field_target target uabs o (mvp_original_field D kn target md g #|Ξ1| d.(decl_type)) :
     tSort (mvp_key_sort D kn target md k cmd d.(decl_sort)).
@@ -2631,7 +2701,7 @@ Proof.
   have hlk : lookup_global D (inductive_mind ind) = Some (InductiveDecl cmd).
   { move: hcm. rewrite /mvp_container -em. destruct (lookup_global D (inductive_mind ind)) as [[c0|cc]|] => //. now intros [= ->]. }
   have enp : mvp_ind_npars D ind args = cmd.(ind_npars) by rewrite /mvp_ind_npars hlk.
-  move: hinst. rewrite /mvp_orig_instb /mvp_src_ic hlk hbc => /andP [hlow hck].
+  move: hinst. rewrite /mvp_orig_inst_ixb /mvp_src_ic hlk hbc (copy_occ_index_tele _ _ hbc hc) => /andP [hlow hck].
   set cs := mvp_occ_captures D #|Ξ1| (tInd ind k.1.2 args) in hcap, hceq.
   have hu : forallb (wf_universes Σs) (skipn cmd.(ind_npars) args).
   { have := proj1 (andb_prop _ _ (typing_wf_universes (Σ := Σs) mvp_wf_source hty)).
@@ -2646,12 +2716,11 @@ Proof.
     cbn. rewrite hl /j /mvp_originals length_map. reflexivity. }
   rewrite eft -hs. apply (mvp_type_iind Ξc j _ _ hcb); [cbn; apply copy_key_sort_wf; rewrite hs; exact (mvp_wf_sort_source _ _ _ hty)|exact hw|].
   match goal with |- ctx_inst _ _ _ ?D =>
-    replace D with (map nested_binder_decl caps ++ List.rev (subst_instance ui bc.(ind_indices))) end;
+    replace D with (map nested_binder_decl caps ++ List.rev (mvp_key_indices k bc)) end;
     [|rewrite (copy_target_tele _ _ #|md.(ind_params)| #|Ξc| hbc hc); reflexivity].
   apply ctx_inst_closed_prefix.
   - exact copy_caps_closedb.
-  - intros s0 k0. apply closed_tele_subst_k. destruct (copy_indices_facts _ _ hbc hc) as (hcl & _ & _).
-    now rewrite closedn_subst_instance_context.
+  - intros s0 k0. apply closed_tele_subst_k. exact (fst (copy_indices_facts _ _ hbc hc)).
   - (* the captured variables, at the types of the capture telescope *)
     rewrite -hceq /mvp_cap_binders. apply All2_map_mapi. intros p i hp. cbv beta.
     have hin : In i cs. { apply in_rev. exact (nth_error_In _ _ hp). }
@@ -2763,7 +2832,7 @@ Qed.
     captured variables, then the index arguments. *)
 Lemma copy_cap_index_inst_lift (wfΣt : wf Σt.1) (Λ Ξ' : context) idx b0 bc q :
   nth_error cmd.(ind_bodies) b0 = Some bc ->
-  mvp_ctx_check_app (lookup_global D) mvp_poly_inst [] bc.(ind_indices) ->
+  mvp_copy_ixb ue D k bc ->
   mvp_lead_instb true D (cmd.(ind_params) ,,, Λ) #|Ξ'| idx (mvp_index_tele #|Λ| bc) ->
   wf_local Σu (cmd.(ind_params) ,,, Λ) ->
   forallb (wf_universes Σu) idx ->
@@ -2772,13 +2841,13 @@ Lemma copy_cap_index_inst_lift (wfΣt : wf Σt.1) (Λ Ξ' : context) idx b0 bc q
   ctx_inst (fun Γ t T => lift_typing typing Σt Γ (TermTyp t T))
     (md.(ind_params) ,,, ((Ξ' ++ subst_context (List.rev k.2) 0 (subst_instance ui Λ)) ++ Γc))
     (mvp_cap_args #|caps| q ++ map (fun t => subst (List.rev k.2) q (subst_instance ui t)) idx)
-    (map nested_binder_decl caps ++ List.rev (subst_instance ui bc.(ind_indices))).
+    (map nested_binder_decl caps ++ List.rev (mvp_key_indices k bc)).
 Proof.
   intros hb hc hl hwl hu hw ->.
   destruct (copy_indices_facts _ _ hb hc) as (hcl & _ & _).
   apply ctx_inst_closed_prefix.
   - exact copy_caps_closedb.
-  - intros s0 k0. apply closed_tele_subst_k. now rewrite closedn_subst_instance_context.
+  - intros s0 k0. apply closed_tele_subst_k. exact hcl.
   - have h := copy_caps_all wfΣt (Ξ' ++ subst_context (List.rev k.2) 0 (subst_instance ui Λ)) hw.
     rewrite length_app subst_context_length subst_instance_length Nat.add_comm in h. exact h.
   - have hw' : wf_local Σt (md.(ind_params) ,,, (Ξ' ++ subst_context (List.rev k.2) 0 (subst_instance ui Λ) ++ Γc))
@@ -2789,7 +2858,7 @@ Qed.
 
 Lemma copy_cap_index_inst (wfΣt : wf Σt.1) (Λ Ξ' : context) idx b0 bc q :
   nth_error cmd.(ind_bodies) b0 = Some bc ->
-  mvp_ctx_check_app (lookup_global D) mvp_poly_inst [] bc.(ind_indices) ->
+  mvp_copy_ixb ue D k bc ->
   mvp_lead_instb true D (cmd.(ind_params) ,,, Λ) #|Ξ'| idx (mvp_index_tele #|Λ| bc) ->
   wf_local Σu (cmd.(ind_params) ,,, Λ) ->
   forallb (wf_universes Σu) idx ->
@@ -2798,7 +2867,7 @@ Lemma copy_cap_index_inst (wfΣt : wf Σt.1) (Λ Ξ' : context) idx b0 bc q :
   ctx_inst (typing Σt)
     (md.(ind_params) ,,, ((Ξ' ++ subst_context (List.rev k.2) 0 (subst_instance ui Λ)) ++ Γc))
     (mvp_cap_args #|caps| q ++ map (fun t => subst (List.rev k.2) q (subst_instance ui t)) idx)
-    (map nested_binder_decl caps ++ List.rev (subst_instance ui bc.(ind_indices))).
+    (map nested_binder_decl caps ++ List.rev (mvp_key_indices k bc)).
 Proof.
   intros hb hc hl hwl hu hw hq.
   exact (ctx_inst_impl _ _ _ _ _ (copy_cap_index_inst_lift wfΣt Λ Ξ' idx b0 bc q hb hc hl hwl hu hw hq) (fun t T h => unlift_TermTyp h)).
@@ -2807,7 +2876,7 @@ Qed.
 Lemma copy_fields_typed (wfΣt : wf Σt.1) (A : context) (g : nat) (res : nat -> list term) (ri : nat) (s : sort)
   (hne : cmd.(ind_bodies) <> [])
   (hcix : forall b cb, nth_error cmd.(ind_bodies) b = Some cb ->
-     mvp_ctx_check_app (lookup_global D) mvp_poly_inst [] cb.(ind_indices))
+     mvp_copy_ixb ue D k cb)
   (hbody : forall d, In d A -> d.(decl_body) = None)
   (hT : forall Ξ1 d Ξ2, A = Ξ1 ++ d :: Ξ2 ->
      lift_typing typing Σc (cmd.(ind_params) ,,, List.rev Ξ1) (j_vass_s d.(decl_name) d.(decl_type) d.(decl_sort)))
@@ -2988,7 +3057,7 @@ Proof.
           tInd (mkInd target j) uabs (mvp_params_at #|md.(ind_params)| (#|caps| + S #|Ξ1|) ++ (mvp_cap_args #|caps| (S #|Ξ1|) ++ idx')) :
           tSort (mvp_key_sort D kn target md k cmd s2@[ui]).
         { rw -hs2 -hlcS. apply (mvp_type_iind _ j _ _ hcb'); [cbn; apply copy_key_sort_wf; rw hs2; exact hwf2|exact hw'|].
-          match goal with |- ctx_inst _ _ _ ?D => replace D with (map nested_binder_decl caps ++ List.rev (subst_instance ui cb.(ind_indices))) end;
+          match goal with |- ctx_inst _ _ _ ?D => replace D with (map nested_binder_decl caps ++ List.rev (mvp_key_indices k cb)) end;
             [|rewrite -(copy_target_tele _ _ #|md.(ind_params)| #|(vass na s1@[ui] X' :: Ξc) ++ Γc| hcb (hcix _ _ hcb)); reflexivity].
           move: hw'. rewrite eΞ => hw'.
           refine (copy_cap_index_inst wfΣt Λ (vass na s1@[ui] X' :: Ξ') idx b cb (S #|Ξ1|) hcb (hcix _ _ hcb) _ hwΛ huidx hw' _).
@@ -3035,7 +3104,7 @@ Proof.
         tInd (mkInd target j) uabs (mvp_params_at #|md.(ind_params)| (#|caps| + #|Ξ1|) ++ (mvp_cap_args #|caps| #|Ξ1| ++ idx')) :
         tSort (mvp_key_sort D kn target md k cmd d.(decl_sort)@[ui]).
       { rw -hs -hlc. apply (mvp_type_iind (Ξc ++ Γc) j _ _ hcb'); [cbn; apply copy_key_sort_wf; rw hs; exact hwf|exact hw|].
-        match goal with |- ctx_inst _ _ _ ?D => replace D with (map nested_binder_decl caps ++ List.rev (subst_instance ui cb.(ind_indices))) end;
+        match goal with |- ctx_inst _ _ _ ?D => replace D with (map nested_binder_decl caps ++ List.rev (mvp_key_indices k cb)) end;
           [|rewrite -(copy_target_tele _ _ #|md.(ind_params)| #|Ξc ++ Γc| hcb (hcix _ _ hcb)); reflexivity].
         move: hw. rewrite eΞ => hw'.
         refine (copy_cap_index_inst wfΣt Λ Ξ' idx b cb #|Ξ1| hcb (hcix _ _ hcb) _ hwΛ huidx hw' _).
@@ -3117,7 +3186,7 @@ Qed.
 
 Theorem copy_ncc_typed (wfΣt : wf Σt.1) (hrf : mvp_ctors_allb cmd (mvp_rec_fields_okb C cmd 0) = true)
   (hrs : mvp_ctors_allb cmd (mvp_rec_sorts_okb C cmd 0) = true) (hro : mvp_copy_orderb D C cmd = true)
-  (hlead : mvp_copy_lead_okb true D C cmd) (hcix : mvp_copy_indices_capb D cmd)
+  (hlead : mvp_copy_lead_okb true D C cmd) (hcix : mvp_copy_indices_keyb ue D k cmd)
   (hbk : mvp_beta_key_okb ue D target md (mvp_beta_alt ue D target md caps k cmd) (Some []) #|caps| (mvp_cap_doms caps) k cmd = true)
   (hassum : forall bc c, In bc cmd.(ind_bodies) -> In c bc.(ind_ctors) -> forallb is_assumption c.(cstr_args))
   b0 bc j c : nth_error cmd.(ind_bodies) b0 = Some bc -> nth_error bc.(ind_ctors) j = Some c ->
@@ -3134,7 +3203,7 @@ Proof.
   have hbody : forall d, In d (List.rev c.(cstr_args)) -> d.(decl_body) = None.
   { intros d hd. apply in_rev in hd. have := proj1 (forallb_forall _ _) (hassum bc c hbI hcI) d hd.
     destruct d as [na [bd|] ty sd]; cbn; [discriminate|reflexivity]. }
-  have hcixb := mvp_copy_indices_capb_spec D cmd hcix.
+  have hcixb := mvp_copy_indices_keyb_spec ue D k cmd hcix.
   destruct (mvp_copy_lead_okb_spec true D C cmd hlead bc c hbI hcI) as [hlf hlr].
   (* G6: the lead stops at the first β-field *)
   move: hbk => /andP [hbf hbfree].
@@ -3215,7 +3284,7 @@ Proof.
     have e1 : #|caps| + #|A| = #|(Ξ' ++ subst_context (List.rev k.2) 0 (subst_instance ui Λ)) ++ Γc|
       by rewrite !length_app subst_context_length subst_instance_length hlΛ copy_caps_len; lia.
     rewrite e1. apply (mvp_type_iind _ _ _ _ hc); [exact (copy_key_sort_wf _ (copy_body_sort_wf _ _ hb))|exact hw|].
-    match goal with |- ctx_inst _ _ _ ?D => replace D with (map nested_binder_decl caps ++ List.rev (subst_instance ui bc.(ind_indices))) end;
+    match goal with |- ctx_inst _ _ _ ?D => replace D with (map nested_binder_decl caps ++ List.rev (mvp_key_indices k bc)) end;
       [|symmetry; exact (copy_target_tele _ _ _ _ hb (hcixb _ _ hb))].
     rewrite /mvp_copy_cindices.
     have hwA := copy_args_wf A hne hbody hT A [] (eq_sym (app_nil_r A)).
@@ -3281,7 +3350,7 @@ Qed.
     copy's index telescope after all its fields. *)
 Theorem copy_ncc_indices (wfΣt : wf Σt.1) (hrf : mvp_ctors_allb cmd (mvp_rec_fields_okb C cmd 0) = true)
   (hrs : mvp_ctors_allb cmd (mvp_rec_sorts_okb C cmd 0) = true) (hro : mvp_copy_orderb D C cmd = true)
-  (hlead : mvp_copy_lead_okb true D C cmd) (hcix : mvp_copy_indices_capb D cmd)
+  (hlead : mvp_copy_lead_okb true D C cmd) (hcix : mvp_copy_indices_keyb ue D k cmd)
   (hbk : mvp_beta_key_okb ue D target md (mvp_beta_alt ue D target md caps k cmd) (Some []) #|caps| (mvp_cap_doms caps) k cmd = true)
   (hassum : forall bc c, In bc cmd.(ind_bodies) -> In c bc.(ind_ctors) -> forallb is_assumption c.(cstr_args))
   b0 bc j c : nth_error cmd.(ind_bodies) b0 = Some bc -> nth_error bc.(ind_ctors) j = Some c ->
@@ -3302,7 +3371,7 @@ Proof.
   have hbody : forall d, In d (List.rev c.(cstr_args)) -> d.(decl_body) = None.
   { intros d hd. apply in_rev in hd. have := proj1 (forallb_forall _ _) (hassum bc c hbI hcI) d hd.
     destruct d as [na [bd|] ty sd]; cbn; [discriminate|reflexivity]. }
-  have hcixb := mvp_copy_indices_capb_spec D cmd hcix.
+  have hcixb := mvp_copy_indices_keyb_spec ue D k cmd hcix.
   destruct (mvp_copy_lead_okb_spec true D C cmd hlead bc c hbI hcI) as [hlf hlr].
   (* G6: the lead stops at the first β-field *)
   move: hbk => /andP [hbf hbfree].
@@ -3351,12 +3420,12 @@ Proof.
     - apply copy_rev_mapi_vass. intros d hd. apply hbody. rewrite -(List.firstn_skipn g A). apply in_or_app. now left. }
   destruct (copy_indices_facts _ _ hb (hcixb _ _ hb)) as (hcl & _ & hwi).
   have eI : lift_context #|map nested_binder_decl caps ++ F| 0 (nested_body_indices (mvp_copy_body D kn target md C cmd k bc)) =
-    subst_instance ui bc.(ind_indices) ++ Γc.
-  { have e : nested_body_indices (mvp_copy_body D kn target md C cmd k bc) = subst_instance ui bc.(ind_indices) ++ Γc.
+    mvp_key_indices k bc ++ Γc.
+  { have e : nested_body_indices (mvp_copy_body D kn target md C cmd k bc) = mvp_key_indices k bc ++ Γc.
     { rewrite /nested_body_indices /= -(fst (copy_indices_wf _ _ hb (hcixb _ _ hb))) /Γc /caps /nested_binders_context map_app rev_app_distr. reflexivity. }
-    rewrite e. apply closed_ctx_lift. change (closedn_ctx 0 (Γc ,,, subst_instance ui bc.(ind_indices))).
+    rewrite e. apply closed_ctx_lift. change (closedn_ctx 0 (Γc ,,, mvp_key_indices k bc)).
     rewrite closedn_ctx_app copy_caps_closed /=.
-    eapply closedn_ctx_upwards; [|apply Nat.le_0_l]. now rewrite closedn_subst_instance_context. }
+    eapply closedn_ctx_upwards; [|apply Nat.le_0_l]. exact hcl. }
   rewrite eI rev_app_distr copy_caps_rev.
   rewrite skipn_all_app_eq; [by rewrite mvp_params_at_length mvp_params_length|].
   rewrite /mvp_copy_cindices mvp_copy_sorts_length /mvp_inst_sorts length_map /= -/A.
@@ -3382,7 +3451,8 @@ End Copy.
 Lemma orig_res_inst (wfΣt : wf Σt.1) (Γ0 Ξr : context) g n idx i b :
   nth_error md.(ind_bodies) i = Some b -> #|Γ0| = g -> #|Ξr| = n ->
   forallb (mvp_lower_okb n) idx ->
-  mvp_inst_check_app (mvp_ext_lookup D kn md) mvp_poly_inst (md.(ind_params) ,,, Γ0)
+  mvp_inst_check_cv (mvp_ext_lookup D kn md) mvp_poly_inst (mvp_cv_delta (mvp_ext_lookup D kn md) mvp_poly_inst D)
+    (md.(ind_params) ,,, Γ0)
     (map (mvp_lower n) idx) (List.rev (lift_context g 0 b.(ind_indices))) ->
   wf_local Σs (md.(ind_params) ,,, Γ0) ->
   forallb (wf_universes Σs) idx ->
@@ -3411,7 +3481,9 @@ Proof.
   have huΔ : forallb (fun d => wf_universes Σs d.(decl_type)) (List.rev (lift_context #|Γ0| 0 b.(ind_indices))).
   { rewrite forallb_rev. have h := wf_local_decl_universes Σs mvp_wf_source _ (hwl2 _).
     rewrite /app_context forallb_app in h. exact (proj1 (andb_prop _ _ (h _))). }
-  have ci := mvp_inst_check_app_sound _ _ Σs (fun k => mvp_ext_lookup_spec Σ kn md k) (mvp_poly_inst_sound Σs) _ _ _ hck hwl hu' huΔ.
+  pose proof (mvp_inst_check_cv_sound _ _ Σs mvp_wf_source (fun k => mvp_ext_lookup_spec Σ kn md k) (mvp_poly_inst_sound Σs) _
+    (mvp_cv_delta_sound _ _ Σs mvp_wf_source (fun k => mvp_ext_lookup_spec Σ kn md k) (mvp_poly_inst_sound Σs) D)
+    _ _ _ hck hwl hu' huΔ) as ci.
   have ci1 := rename_ctx_inst sw (fun Γ t T => lift_typing typing Σs Γ (TermTyp t T))
       (fun Γ t T => lift_typing typing Σt Γ (TermTyp t T)) _ (nested_map_context sw (md.(ind_params) ,,, Γ0)) _ _
       (fun t T h => mvp_lift_typing_swap _ _ h) ci.
@@ -3439,7 +3511,7 @@ Qed.
 
 (** *** [ncc_typed] for an original constructor *)
 
-Theorem mvp_original_ncc_typed {wd : bool} (wfΣt : wf Σt.1) (hord : mvp_order_okb true D kn target md) (hsorts : mvp_copy_sorts_okb D kn target md)
+Theorem mvp_original_ncc_typed {wd : bool} (wfΣt : wf Σt.1) (hord : mvp_order_capb D kn target md) (hsorts : mvp_copy_sorts_okb D kn target md)
   (hcopy : mvp_copy_capb D kn target md) (hcaps : mvp_caps_okb D kn target md) (hdeps : mvp_deps_gokb wd D kn target md)
   i b j c :
   nth_error md.(ind_bodies) i = Some b -> nth_error b.(ind_ctors) j = Some c ->
@@ -3476,10 +3548,10 @@ Proof.
     have hcons := mvp_key_consistent k cmd hk hcm.
     destruct (mvp_copy_capb_spec D kn target md hcopy) as (hkeys & _ & hccl).
     destruct (hkeys k cmd hk hcm) as (_ & hargs & _ & _ & _ & hcix & _).
-    have hcixb := mvp_copy_indices_capb_spec D cmd hcix _ _ hbc.
+    have hcixb := mvp_copy_indices_keyb_spec _ D k cmd hcix _ _ hbc.
     have hbd : d.(decl_body) = None. { apply hbody. rewrite eA. apply in_or_app. right. now left. }
     pose proof (sorts_local_ctx_nth _ _ _ _ _ hcargs Ξ1 d Ξ2 eA hbd) as [_ [s' [hty [[es _]]]]]. cbn in es, hty. subst s'.
-    have hinst := mvp_orig_lead_okb_spec true D kn target md (proj2 (andb_prop _ _ hord)) b c hbI hcI #|Ξ1| d (ind, k) hn ho.
+    have hinst := mvp_orig_lead_capb_spec D kn target md (proj2 (andb_prop _ _ hord)) b c hbI hcI #|Ξ1| d (ind, k) hn ho.
     have hceq := mvp_caps_okb_spec D kn target md b c #|Ξ1| d ind k hcaps hbI hcI hn ho.
     have hcap : forall j0, In j0 (mvp_occ_captures D #|Ξ1| d.(decl_type)) -> j0 < #|Ξ1| /\
       exists e, nth_error Ξ1 (#|Ξ1| - S j0) = Some e /\
@@ -3516,7 +3588,7 @@ Proof.
     + destruct (le_lt_dec #|cstr_args c| (mvp_first_occ D kn (List.rev (cstr_args c)))) as [hle|hgt]; cycle 1.
       { (* G7a: indexed body with a genuine occurrence: the result indices
            are checked in the leading prefix *)
-        have hri : mvp_res_inst_appb D kn md b c.
+        have hri : mvp_res_inst_cvb D kn md b c.
         { destruct hor as [h|h]; [discriminate|]. destruct (h c hcI) as [h'|h']; [lia|exact h']. }
         have [hlow hck] := andb_prop _ _ hri.
         constructor. rewrite (mvp_cindices_rename _ _ _ _ hb hj) -hl.
@@ -3558,7 +3630,7 @@ Proof.
 Qed.
 
 (** The indices of an original constructor ([ncc_indices]). *)
-Lemma mvp_original_ncc_indices {wd : bool} (wfΣt : wf Σt.1) (hord : mvp_order_okb true D kn target md)
+Lemma mvp_original_ncc_indices {wd : bool} (wfΣt : wf Σt.1) (hord : mvp_order_capb D kn target md)
   (hsorts : mvp_copy_sorts_okb D kn target md) (hcopy : mvp_copy_capb D kn target md)
   (hcaps : mvp_caps_okb D kn target md) (hdeps : mvp_deps_gokb wd D kn target md)
   i b j c : nth_error md.(ind_bodies) i = Some b -> nth_error b.(ind_ctors) j = Some c ->
@@ -3583,7 +3655,7 @@ Proof.
   - rewrite -hi. rewrite -hi in hci.
     destruct (le_lt_dec #|cstr_args c| (mvp_first_occ D kn (List.rev (cstr_args c)))) as [hle|hgt]; cycle 1.
     { (* G7a: genuine occurrence in an indexed body *)
-      have hri : mvp_res_inst_appb D kn md b c.
+      have hri : mvp_res_inst_cvb D kn md b c.
       { destruct hor as [h|h]; [discriminate|]. destruct (h c (nth_error_In _ _ hj)) as [h'|h']; [lia|exact h']. }
       have [hlow hck] := andb_prop _ _ hri.
       have hnct := mvp_original_ncc_typed wfΣt hord hsorts hcopy hcaps hdeps i b j c hb hj.
@@ -3617,10 +3689,11 @@ Qed.
 (** *** [ncc_typed] for a copy constructor, from the checked restrictions *)
 
 (** The hypotheses of the copy constructor lemmas, from the decidable checks. *)
-Lemma mvp_copy_hyps (hord : mvp_order_okb true D kn target md) (hcopy : mvp_copy_capb D kn target md)
+Lemma mvp_copy_hyps (hord : mvp_order_capb D kn target md) (hcopy : mvp_copy_capb D kn target md)
   k cmd : In k (mvp_keys D kn target md) -> mvp_container D k = Some cmd ->
   mvp_ctors_allb cmd (mvp_rec_fields_okb k.1.1 cmd 0) /\ mvp_ctors_allb cmd (mvp_rec_sorts_okb k.1.1 cmd 0) /\
-  mvp_copy_orderb D k.1.1 cmd /\ mvp_copy_lead_okb true D k.1.1 cmd /\ mvp_copy_indices_capb D cmd /\
+  mvp_copy_orderb D k.1.1 cmd /\ mvp_copy_lead_okb true D k.1.1 cmd /\
+  mvp_copy_indices_keyb (mvp_key_ue D kn k cmd target md) D k cmd /\
   mvp_beta_key_okb (mvp_key_ue D kn k cmd target md) D target md
     (mvp_beta_alt (mvp_key_ue D kn k cmd target md) D target md (mvp_key_caps D kn target md k) k cmd) (Some [])
     #|mvp_key_caps D kn target md k| (mvp_cap_doms (mvp_key_caps D kn target md k)) k cmd /\
@@ -3635,10 +3708,10 @@ Proof.
   repeat split; assumption.
 Qed.
 
-Lemma mvp_copy_arity_wf_caps (hord : mvp_order_okb true D kn target md) (hcopy : mvp_copy_capb D kn target md)
+Lemma mvp_copy_arity_wf_caps (hord : mvp_order_capb D kn target md) (hcopy : mvp_copy_capb D kn target md)
   k cmd b0 bc : In k (mvp_keys D kn target md) -> mvp_container D k = Some cmd ->
   nth_error cmd.(ind_bodies) b0 = Some bc ->
-  mvp_ctx_check_app (lookup_global D) mvp_poly_inst [] bc.(ind_indices) ->
+  mvp_copy_ixb (mvp_key_ue D kn k cmd target md) D k bc ->
   wf_local Σ (nested_binders_context (mvp_params md ++ mvp_key_caps D kn target md k ++ mvp_copy_indices k bc)).
 Proof.
   intros hk hcm hb hc.
@@ -3648,7 +3721,7 @@ Proof.
 Qed.
 
 (** G7e (E4): the sort of a copy body is well formed. *)
-Lemma mvp_copy_sort_wf (hord : mvp_order_okb true D kn target md) (hcopy : mvp_copy_capb D kn target md)
+Lemma mvp_copy_sort_wf (hord : mvp_order_capb D kn target md) (hcopy : mvp_copy_capb D kn target md)
   k cmd b0 bc : In k (mvp_keys D kn target md) -> mvp_container D k = Some cmd ->
   nth_error cmd.(ind_bodies) b0 = Some bc ->
   wf_sort Σ (mvp_key_sort D kn target md k cmd bc.(ind_sort)@[k.1.2]).
@@ -3659,7 +3732,7 @@ Proof.
   exact (copy_key_sort_wf _ (mvp_key_hue k cmd hcm) k cmd hargs _ (copy_body_sort_wf k cmd hcm hmono b0 bc hb)).
 Qed.
 
-Theorem mvp_copy_ncc_typed (wfΣt : wf Σt.1) (hord : mvp_order_okb true D kn target md) (hcopy : mvp_copy_capb D kn target md)
+Theorem mvp_copy_ncc_typed (wfΣt : wf Σt.1) (hord : mvp_order_capb D kn target md) (hcopy : mvp_copy_capb D kn target md)
   k cmd b0 bc j c : In k (mvp_keys D kn target md) -> mvp_container D k = Some cmd ->
   nth_error cmd.(ind_bodies) b0 = Some bc -> nth_error bc.(ind_ctors) j = Some c ->
   nested_constructor_typed Σt target uabs o (#|md.(ind_bodies)| + (mvp_base D kn target md k + b0))
@@ -3672,7 +3745,7 @@ Proof.
   exact (copy_ncc_typed _ (mvp_key_hue k cmd hcm) k cmd hk hcm hmono hargs wfΣt hrf hrs hro hlead hcix hbk hassum b0 bc j c hb hj).
 Qed.
 
-Theorem mvp_copy_ncc_indices (wfΣt : wf Σt.1) (hord : mvp_order_okb true D kn target md) (hcopy : mvp_copy_capb D kn target md)
+Theorem mvp_copy_ncc_indices (wfΣt : wf Σt.1) (hord : mvp_order_capb D kn target md) (hcopy : mvp_copy_capb D kn target md)
   k cmd b0 bc j c : In k (mvp_keys D kn target md) -> mvp_container D k = Some cmd ->
   nth_error cmd.(ind_bodies) b0 = Some bc -> nth_error bc.(ind_ctors) j = Some c ->
   ctx_inst (fun Γ t T => lift_typing typing Σt Γ (TermTyp t T))

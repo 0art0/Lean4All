@@ -480,3 +480,48 @@ Proof.
   rewrite /mvp_copy_indices_okb /mvp_copy_indices_capb. apply forallb_impl => bc _ h.
   exact (mvp_ctx_check_app_of _ _ _ (fun ud u h => mvp_poly_inst_of_mono ud u h) _ _ h).
 Qed.
+
+(** ** Item 6: index contexts over the container parameters (scoped)
+
+    The index context [I] of a container body may mention the container
+    parameters (for instance [All (A : Type) (P : A -> Type) : list A -> Type]).
+    The index context of a copy is [I] under the key universe instance and
+    the key parameter substitution ([mvp_key_indices]; this is what the
+    compiler has always produced, [mvp_copy_indices]).  The scoped
+    restriction: that instantiated context is checked alone, in the EMPTY
+    context and in the environment without the block.  So it is closed: an
+    index type may mention a container parameter only when the key
+    instantiates that parameter by a closed term that names neither the
+    block nor a captured field.
+
+    [mvp_copy_ixb] is [old || new] for one body: the former check (the
+    uninstantiated [I] is closed and well formed) or the check of the
+    instantiated context, whose universes are tested in the mode [ue] of
+    the key. *)
+Definition mvp_key_indices (k : mvp_key) (bc : one_inductive_body) : context :=
+  subst_context (List.rev k.2) 0 (subst_instance k.1.2 bc.(ind_indices)).
+
+Definition mvp_copy_ixb (ue : option LevelSet.t) (Σ : global_declarations) (k : mvp_key) (bc : one_inductive_body) : bool :=
+  mvp_ctx_check_app (lookup_global Σ) mvp_poly_inst [] bc.(ind_indices) ||
+  (mvp_ctx_check_app (lookup_global Σ) mvp_poly_inst [] (mvp_key_indices k bc) &&
+   forallb (fun d => mvp_ufreeb ue d.(decl_type)) (mvp_key_indices k bc)).
+
+Definition mvp_copy_indices_keyb (ue : option LevelSet.t) (Σ : global_declarations) (k : mvp_key)
+  (cmd : mutual_inductive_body) : bool :=
+  forallb (mvp_copy_ixb ue Σ k) cmd.(ind_bodies).
+
+Lemma mvp_copy_indices_keyb_spec ue Σ k cmd : mvp_copy_indices_keyb ue Σ k cmd ->
+  forall b0 bc, nth_error cmd.(ind_bodies) b0 = Some bc -> mvp_copy_ixb ue Σ k bc.
+Proof. move=> /forallb_forall h b0 bc hb. exact (h bc (nth_error_In _ _ hb)). Qed.
+
+(** No key accepted by the former check is rejected. *)
+Lemma mvp_copy_indices_keyb_of_capb ue Σ k cmd : mvp_copy_indices_capb Σ cmd -> mvp_copy_indices_keyb ue Σ k cmd.
+Proof. rewrite /mvp_copy_indices_capb /mvp_copy_indices_keyb. apply forallb_impl => bc _ h. by rewrite /mvp_copy_ixb h. Qed.
+
+(** The index telescope an original occurrence of the key [k] at the
+    instance [u] is checked against: the container's own when its index
+    context passes the former check (it is then closed, and the two
+    telescopes coincide), the instantiated one otherwise. *)
+Definition mvp_occ_index_tele (Σ : global_declarations) (k : mvp_key) (u : Instance.t) (bc : one_inductive_body) : context :=
+  List.rev (if mvp_ctx_check_app (lookup_global Σ) mvp_poly_inst [] bc.(ind_indices)
+            then subst_instance u bc.(ind_indices) else mvp_key_indices k bc).

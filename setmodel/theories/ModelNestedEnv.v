@@ -212,7 +212,7 @@ Definition mvp_nested_cap_checksb (rest : global_declarations) kn (md : mutual_i
   let tg := mvp_target_name rest kn in
   mvp_source_shapeb md && mvp_block_okb md && forallb is_assumption md.(ind_params) &&
   mvp_fields_okb rest kn tg md && mvp_copies_validb rest kn tg md &&
-  mvp_order_okb true rest kn tg md && mvp_copy_sorts_okb rest kn tg md && mvp_copy_capb rest kn tg md &&
+  mvp_order_capb rest kn tg md && mvp_copy_sorts_okb rest kn tg md && mvp_copy_capb rest kn tg md &&
   mvp_deps_capb rest kn tg md && mvp_indexed_capb rest kn tg md && mvp_indices_okb kn tg md.
 
 Definition mvp_nested_cap_okb (rest : global_declarations) (kn : kername) (md : mutual_inductive_body) : bool :=
@@ -220,6 +220,67 @@ Definition mvp_nested_cap_okb (rest : global_declarations) (kn : kername) (md : 
   let mt := mvp_compile rest kn tg md in
   mvp_nested_cap_checksb rest kn md && mvp_nested_transfer_okb rest kn tg md &&
   closedu_mindb md && closedu_mindb mt && no_projsb md && tau_block_okb tg mt.
+
+(** Item 6 (index contexts over the container parameters, scoped).  The
+    capture gate as it was before item 6: the index contexts of every
+    container closed and checked alone ([mvp_copy_g7e2_capb]), and the
+    index arguments of the original occurrences checked against the
+    container's index telescope ([mvp_order_okb true]).  It is kept as a
+    reference (its result-index check is the literal [mvp_indexed_i6_capb]
+    of that time): it implies the present gate ([mvp_nested_cap_okb_of_g7e2]),
+    so no block accepted before item 6 is rejected, and the compiler
+    [mvp_compile] was not changed, so its target is the same. *)
+Definition mvp_nested_cap_g7e2_checksb (rest : global_declarations) kn (md : mutual_inductive_body) : bool :=
+  let tg := mvp_target_name rest kn in
+  mvp_source_shapeb md && mvp_block_okb md && forallb is_assumption md.(ind_params) &&
+  mvp_fields_okb rest kn tg md && mvp_copies_validb rest kn tg md &&
+  mvp_order_okb true rest kn tg md && mvp_copy_sorts_okb rest kn tg md && mvp_copy_g7e2_capb rest kn tg md &&
+  mvp_deps_capb rest kn tg md && mvp_indexed_i6_capb rest kn tg md && mvp_indices_okb kn tg md.
+
+Definition mvp_nested_cap_g7e2_okb (rest : global_declarations) (kn : kername) (md : mutual_inductive_body) : bool :=
+  let tg := mvp_target_name rest kn in
+  let mt := mvp_compile rest kn tg md in
+  mvp_nested_cap_g7e2_checksb rest kn md && mvp_nested_transfer_okb rest kn tg md &&
+  closedu_mindb md && closedu_mindb mt && no_projsb md && tau_block_okb tg mt.
+
+Lemma mvp_nested_cap_okb_of_g7e2 rest kn md : mvp_nested_cap_g7e2_okb rest kn md -> mvp_nested_cap_okb rest kn md.
+Proof.
+  rewrite /mvp_nested_cap_g7e2_okb /mvp_nested_cap_okb /mvp_nested_cap_g7e2_checksb /mvp_nested_cap_checksb.
+  move=> /andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [-> ->] ->] ->] ->] h6] ->] h8] ->] h10] ->] ->] ->] ->] ->] ->].
+  by rewrite (mvp_order_capb_of_g7e2 _ _ _ _ h8 h6) (mvp_copy_g7e2_capb_capb _ _ _ _ h8) (mvp_indexed_capb_of_i6 _ _ _ _ h10).
+Qed.
+
+(** E1, smallest instance (conversion certificates at result indices).  The
+    capture gate as it was after item 6 and before E1: the result indices of
+    the block's constructors compared syntactically
+    ([mvp_indexed_i6_capb]).  It implies the present gate
+    ([mvp_nested_cap_okb_of_i6]), and [mvp_compile] was not changed. *)
+Definition mvp_nested_cap_i6_checksb (rest : global_declarations) kn (md : mutual_inductive_body) : bool :=
+  let tg := mvp_target_name rest kn in
+  mvp_source_shapeb md && mvp_block_okb md && forallb is_assumption md.(ind_params) &&
+  mvp_fields_okb rest kn tg md && mvp_copies_validb rest kn tg md &&
+  mvp_order_capb rest kn tg md && mvp_copy_sorts_okb rest kn tg md && mvp_copy_capb rest kn tg md &&
+  mvp_deps_capb rest kn tg md && mvp_indexed_i6_capb rest kn tg md && mvp_indices_okb kn tg md.
+
+Definition mvp_nested_cap_i6_okb (rest : global_declarations) (kn : kername) (md : mutual_inductive_body) : bool :=
+  let tg := mvp_target_name rest kn in
+  let mt := mvp_compile rest kn tg md in
+  mvp_nested_cap_i6_checksb rest kn md && mvp_nested_transfer_okb rest kn tg md &&
+  closedu_mindb md && closedu_mindb mt && no_projsb md && tau_block_okb tg mt.
+
+Lemma mvp_nested_cap_okb_of_i6 rest kn md : mvp_nested_cap_i6_okb rest kn md -> mvp_nested_cap_okb rest kn md.
+Proof.
+  rewrite /mvp_nested_cap_i6_okb /mvp_nested_cap_okb /mvp_nested_cap_i6_checksb /mvp_nested_cap_checksb.
+  move=> /andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [-> ->] ->] ->] ->] ->] ->] ->] ->] h10] ->] ->] ->] ->] ->] ->].
+  by rewrite (mvp_indexed_capb_of_i6 _ _ _ _ h10).
+Qed.
+
+Lemma mvp_nested_cap_i6_okb_of_g7e2 rest kn md : mvp_nested_cap_g7e2_okb rest kn md -> mvp_nested_cap_i6_okb rest kn md.
+Proof.
+  rewrite /mvp_nested_cap_g7e2_okb /mvp_nested_cap_i6_okb /mvp_nested_cap_g7e2_checksb /mvp_nested_cap_i6_checksb.
+  move=> /andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [-> ->] ->] ->] ->] h6] ->] h8] ->] ->] ->] ->] ->] ->] ->] ->].
+  by rewrite (mvp_order_capb_of_g7e2 _ _ _ _ h8 h6) (mvp_copy_g7e2_capb_capb _ _ _ _ h8).
+Qed.
 
 Lemma mvp_nested_okb_copy rest kn md :
   mvp_nested_okb rest kn md -> mvp_copy_okb rest kn (mvp_target_name rest kn) md.
@@ -263,7 +324,7 @@ Qed.
     [mvp_indexed_okb].  So coming back to the closed gate also needs the
     closed form of that check.  G7d-2: likewise for the order checks
     ([mvp_order_okb true] in the capture gate, [mvp_order_okb false] in the
-    closed gate). *)
+    closed gate; since item 6 the capture gate has [mvp_order_capb]). *)
 Lemma mvp_nested_okb_of_cap rest kn md :
   mvp_nested_cap_okb rest kn md -> mvp_copy_okb rest kn (mvp_target_name rest kn) md ->
   mvp_deps_okb rest kn (mvp_target_name rest kn) md ->
@@ -479,7 +540,7 @@ Lemma nested_target_step_cap {cf : checker_flags} univs retro rest kn md (g : ge
   mvp_source_okb md -> mvp_block_okb md -> forallb is_assumption md.(ind_params) ->
   mvp_indexed_capb rest kn tg md ->
   mvp_fields_okb rest kn tg md -> mvp_copies_validb rest kn tg md ->
-  mvp_order_okb true rest kn tg md -> mvp_copy_sorts_okb rest kn tg md -> mvp_copy_capb rest kn tg md ->
+  mvp_order_capb rest kn tg md -> mvp_copy_sorts_okb rest kn tg md -> mvp_copy_capb rest kn tg md ->
   mvp_deps_capb rest kn tg md ->
   wf (mk_global_env univs ((tg, InductiveDecl mt) :: rest) retro) ×
   realized_env_model (mk_global_env univs ((tg, InductiveDecl mt) :: rest) retro) (block_step g tg mt) ×

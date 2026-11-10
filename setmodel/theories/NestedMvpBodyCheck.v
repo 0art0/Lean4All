@@ -374,7 +374,7 @@ Context (wfΣ0 : wf Σ0) (hud : on_udecl Σ0.(universes) md.(ind_universes))
   (hsrc : mvp_source_okb md) (hblk : mvp_block_okb md) (hpa : forallb is_assumption md.(ind_params))
   (hidx : mvp_indexed_capb D kn target md)
   (hfo : mvp_fields_okb D kn target md) (hcv : mvp_copies_validb D kn target md)
-  (hord : mvp_order_okb true D kn target md) (hsorts : mvp_copy_sorts_okb D kn target md)
+  (hord : mvp_order_capb D kn target md) (hsorts : mvp_copy_sorts_okb D kn target md)
   (hcopy : mvp_copy_capb D kn target md) {wd : bool} (hdeps : mvp_deps_gokb wd D kn target md).
 
 
@@ -409,7 +409,7 @@ Qed.
     ([copy_indices_wf]). *)
 Lemma mvp_copy_arity_wf k cmd b0 bc : In k (mvp_keys D kn target md) -> mvp_container D k = Some cmd ->
   nth_error cmd.(ind_bodies) b0 = Some bc ->
-  mvp_ctx_check_app (lookup_global D) mvp_poly_inst [] bc.(ind_indices) ->
+  mvp_copy_ixb (mvp_key_ue D kn k cmd target md) D k bc ->
   wf_local Σ (nested_binders_context (mvp_params md ++ mvp_key_caps D kn target md k ++ mvp_copy_indices k bc)).
 Proof.
   intros hk hcm hb hc.
@@ -427,7 +427,7 @@ Proof.
   split.
   - apply (nested_declaration_arity_typed Σ wfΣ0); [|exact (@mvp_copy_sort_wf cf gc _ mvp_pst gcc Σ0 kn target md wfΣ0 hud fkn onI hsrc hord hcopy k cmd b0 bc hk hcm hb)].
     cbn. apply (mvp_copy_arity_wf k cmd b0 bc hk hcm hb).
-    exact (mvp_copy_indices_capb_spec D cmd (proj1 (proj2 (proj2 (proj2 (proj2 (proj2 (proj1 (mvp_copy_capb_spec D kn target md hcopy) k cmd hk hcm))))))) b0 bc hb).
+    exact (mvp_copy_indices_keyb_spec _ D k cmd (proj1 (proj2 (proj2 (proj2 (proj2 (proj2 (proj1 (mvp_copy_capb_spec D kn target md hcopy) k cmd hk hcm))))))) b0 bc hb).
   - have hr' := ind_relevance_compat ob. cbn [mvp_copy_body nbv_sort nbv_relevance].
     rewrite /mvp_key_sort mvp_cap_sort_relevance.
     move: hr'. now destruct (ind_sort bc).
@@ -523,7 +523,7 @@ Proof.
   apply (nested_mvp_body_check_of Σ kn target md.(ind_universes) (mvp_params md) _ _ r _ hr).
   - apply (nested_declaration_arity_typed Σ wfΣ0); [|exact (@mvp_copy_sort_wf cf gc _ mvp_pst gcc Σ0 kn target md wfΣ0 hud fkn onI hsrc hord hcopy k cmd b0 bc hk hcm hb)].
     cbn. apply (mvp_copy_arity_wf k cmd b0 bc hk hcm hb).
-    exact (mvp_copy_indices_capb_spec D cmd (proj1 (proj2 (proj2 (proj2 (proj2 (proj2 (proj1 (mvp_copy_capb_spec D kn target md hcopy) k cmd hk hcm))))))) b0 bc hb).
+    exact (mvp_copy_indices_keyb_spec _ D k cmd (proj1 (proj2 (proj2 (proj2 (proj2 (proj2 (proj1 (mvp_copy_capb_spec D kn target md hcopy) k cmd hk hcm))))))) b0 bc hb).
   - exact (All_nth_error _ _ _ _ _ (mvp_compile_valid D kn target md ne hsrc hfo hcv hidx) hr).
   - exact (All_nth_error _ _ _ _ _ (mvp_compile_parameters D kn target md) hr).
   - apply forall_nth_error_All. intros j c hj. cbn in hj. rewrite nth_error_map in hj.
@@ -628,7 +628,7 @@ Theorem mvp_compiled_target_environment {cf : checker_flags} {gc : GuardChecker}
   mvp_source_okb md -> mvp_block_okb md -> forallb is_assumption md.(ind_params) ->
   mvp_indexed_capb rest kn target md ->
   mvp_fields_okb rest kn target md -> mvp_copies_validb rest kn target md ->
-  mvp_order_okb true rest kn target md -> mvp_copy_sorts_okb rest kn target md -> mvp_copy_capb rest kn target md ->
+  mvp_order_capb rest kn target md -> mvp_copy_sorts_okb rest kn target md -> mvp_copy_capb rest kn target md ->
   mvp_deps_gokb wd rest kn target md ->
   wf (mk_global_env univs ((target, InductiveDecl mt) :: rest) retro) ×
   (on_inductive (lift_typing typing) (Σ0, md.(ind_universes)) target mt ×
@@ -658,7 +658,7 @@ Theorem mvp_compiled_target_model {cf : checker_flags} {wd : bool} univs retro r
   mvp_source_okb md -> mvp_block_okb md -> forallb is_assumption md.(ind_params) ->
   mvp_indexed_capb rest kn target md ->
   mvp_fields_okb rest kn target md -> mvp_copies_validb rest kn target md ->
-  mvp_order_okb true rest kn target md -> mvp_copy_sorts_okb rest kn target md -> mvp_copy_capb rest kn target md ->
+  mvp_order_capb rest kn target md -> mvp_copy_sorts_okb rest kn target md -> mvp_copy_capb rest kn target md ->
   mvp_deps_gokb wd rest kn target md ->
   wf (mk_global_env univs ((target, InductiveDecl mt) :: rest) retro) ×
   env_model (mk_global_env univs ((target, InductiveDecl mt) :: rest) retro).
