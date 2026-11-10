@@ -47,6 +47,11 @@ Module Type Term.
   (** The explicit universe lift [tUp s s' A] of a code [A : tSort s] to
       [tSort s'].  Positivity reads through it. *)
   Parameter Inline tUp : Sort.t -> Sort.t -> term -> term.
+  (** The arity lift [tUpA T s' f] of a function [f] into the arity [T]
+      to the same arity concluding at [tSort s'].  It is never a type, and
+      positivity reads through it only so that its specification is total on
+      untyped terms (TO_REVIEW note 101). *)
+  Parameter Inline tUpA : term -> Sort.t -> term -> term.
   Parameter Inline tProd : aname -> Sort.t -> Sort.t -> term -> term -> term.
   Parameter Inline tLambda : aname -> Sort.t -> Sort.t -> term -> term -> term -> term.
   Parameter Inline tLetIn : aname -> Sort.t -> term -> term -> term -> term -> term.

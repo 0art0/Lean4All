@@ -30,6 +30,7 @@ Proof.
   - apply (IHX neutral_index).
     change (head (mkApp (mk_app_annot na sA sB A B a) f) = tRel neutral_index) in eq.
     now rw head_tapp in eq.
+  - rw head_mkApps in eq. discriminate.
 Qed.
 
 Lemma uniform_inert_reduction Σ Γ t reduct :

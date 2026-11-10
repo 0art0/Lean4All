@@ -40,6 +40,7 @@ Proof.
   - apply IHt.
   - destruct k; [trivial|]. apply IHt2.
   - apply IHt3.
+  - apply IHt2.
 Qed.
 
 Lemma leading_lets_subst k t σ j na :
@@ -141,9 +142,16 @@ Lemma telescope_expose n : forall Γ t S k na,
   ∑ na0 sA sB A B S', typing Σ Γ (tProd na0 sA sB A B) (tSort S') ×
     Chain Σ Γ t (tProd na0 sA sB A B) ×
     match k with 0 => na0 = na | S k => telescope_binder k B = Some na end.
-Proof using wfΣ gc pc pst gcc.
+Proof using wfΣ hInj hNorm gc pc pst gcc.
   induction n as [|n ih]; intros Γ t S k na lets typed binder.
   - destruct t; cbn in lets, binder; try discriminate.
+    2:{ exfalso.
+      destruct (PCUICComputationalNormalSound.ComputationalSoundness.inversion_tUpA_parts typed)
+        as (pna & psA & psB & pA & pB & s1 & sT & sU & e & hg & hT & hc & hws & hle & hU).
+      subst.
+      pose proof (type_UpA _ _ _ _ _ _ _ _ _ _ _ _ hg hT hc hws hle hU) as lifted.
+      pose proof (typing_unique wfΣ _ _ _ _ lifted typed) as ch. cbn [PCUICAst.arity_up] in ch, hU.
+      exact (chain_prod_sort_absurd wfΣ hNorm hInj hU ch). }
     do 6 eexists. split; [exact typed|]. split; [apply chain_nil|].
     destruct k; [now injection binder|exact binder].
   - destruct t; cbn in lets, binder; try discriminate; injection lets as lets.

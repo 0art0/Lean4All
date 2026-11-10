@@ -1820,6 +1820,13 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
     | npa_up heads Γ s s' A :
         nested_positive_argument Σ kn md heads Γ A ->
         nested_positive_argument Σ kn md heads Γ (tUp s s' A)
+    (** An arity lift is read through. No typed argument is an arity lift,
+        whose type is a product: the rule makes the predicate total on the
+        untyped field instances of a nested container
+        (TO_REVIEW note 101). *)
+    | npa_upA heads Γ T s' f :
+        nested_positive_argument Σ kn md heads Γ f ->
+        nested_positive_argument Σ kn md heads Γ (tUpA T s' f)
     with nested_positive_container (Σ : global_env_ext) (kn : kername)
         (md : mutual_inductive_body) :
         list nesting_head -> context -> inductive -> Instance.t -> term -> Type :=
@@ -1940,6 +1947,11 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
     | cpa_up heads Γ s s' A :
         comparison_positive_argument Σ kn md heads Γ A ->
         comparison_positive_argument Σ kn md heads Γ (tUp s s' A)
+    (** An arity lift is read through, as in [npa_upA]
+        (TO_REVIEW note 101). *)
+    | cpa_upA heads Γ T s' f :
+        comparison_positive_argument Σ kn md heads Γ f ->
+        comparison_positive_argument Σ kn md heads Γ (tUpA T s' f)
     with comparison_positive_container (Σ : global_env_ext) (kn : kername)
         (md : mutual_inductive_body) :
         list nesting_head -> context -> inductive -> Instance.t -> term -> Type :=
@@ -2687,7 +2699,8 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
           heads Γ ind u args active absent |
           heads Γ ind u args container body nrec declared single independent zero foreign
             parameters prefix count absent closed captures constructors |
-          heads Γ s s' A inner].
+          heads Γ s s' A inner |
+          heads Γ T s' f inner].
         + now apply npa_closed.
         + eapply npa_recursive; eassumption.
         + apply npa_product; [exact absent|eapply nested_positive_argument_impl; exact codomain].
@@ -2707,6 +2720,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
                ++ eapply abstract_nested_constructor_red_impl; eassumption.
                ++ eapply nested_positive_container_impl; exact checked.
         + apply npa_up. eapply nested_positive_argument_impl; exact inner.
+        + apply npa_upA. eapply nested_positive_argument_impl; exact inner.
       - destruct positive as [heads Γ marker u args absent |
           heads Γ marker u na sA sB A B domain codomain |
           heads Γ marker u na s b A B T rest |
@@ -2763,7 +2777,8 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
           heads Γ ind u args active absent |
           heads Γ ind u args container body nrec declared single independent zero foreign
             parameters prefix count absent closed captures constructors |
-          heads Γ s s' A inner].
+          heads Γ s s' A inner |
+          heads Γ T s' f inner].
         + now apply cpa_closed.
         + eapply cpa_recursive; eassumption.
         + apply cpa_product; [exact absent|eapply comparison_positive_argument_impl; exact codomain].
@@ -2783,6 +2798,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
                ++ eapply comparison_abstract_nested_constructor_impl; [apply hc | apply ha | exact abstracted_ok].
                ++ eapply comparison_positive_container_impl; exact checked.
         + apply cpa_up. eapply comparison_positive_argument_impl; exact inner.
+        + apply cpa_upA. eapply comparison_positive_argument_impl; exact inner.
       - destruct positive as [heads Γ marker u args absent |
           heads Γ marker u na sA sB A B domain codomain |
           heads Γ marker u na s b A B T rest |

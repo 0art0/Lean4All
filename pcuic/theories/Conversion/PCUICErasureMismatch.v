@@ -36,6 +36,7 @@ Proof.
   - apply IHt.
   - destruct k; auto.
   - auto.
+  - auto.
 Qed.
 
 Section AbstractPositivity.

@@ -4599,12 +4599,121 @@ the erased telescope, and on typed terms a fixpoint type is sorted, so its
 telescope has no arity lift at any root (`telescope_expose` discharges the
 case with the typing inversion).
 
-**State.** NOT DONE. The typed parts of the nested group are repaired up to
-the untyped section (`TemplateNestedPositivityReflection.v` compiles up to
-`trans_telescope_binder_eq`); the untyped section, and everything after it in
-the nested, kernel and pipeline groups, waits for this ruling, because (A)
-changes the constructor list of `positivity_step` that every later induction
-walks.
+**State.** PARTLY DONE. Option (A) is implemented in `common` and `pcuic`
+(`npa_upA`, `cpa_upA`, `telescope_binder` through `tUpA`, the six rules of
+`positivity_step`, with the refinements of notes 102 and 103); `common`,
+`pcuic`, `template-rocq` and `template-pcuic` build. The safechecker's
+inductions on `positivity_step` (typing, nested, kernel, pipeline groups) and
+the set-model sites are being repaired.
+
+---
+
+
+## 102. The untyped arity lift drops wait for a value, and a cofixpoint under an arity lift is pushed (decided, to review)
+
+**Context.** Ruling 101 (A) makes the positivity reduction total on untyped
+arity lifts by dropping an arity lift at an elimination position. Written
+as in the note, the drops overlap with the congruences and with the lazy
+push of note 98, and determinism (`positivity_step_deterministic`), which
+the ruling asks to keep, fails: `tCase ci p (tUpA T s' c) brs` would both
+drop the lift and step under it by `pos_step_case` and `pos_step_upA` when
+`c` steps.
+
+**Decision** (`pcuic/theories/PCUICPositivityReduction.v`).
+
+1. Every drop of an arity lift waits for the lifted term to be the value its
+   elimination looks for, so it overlaps with no congruence:
+   `pos_upA_case`, `pos_upA_proj` and `pos_upA_fix_arg` need
+   `pos_elim_value c` (a constructor or a cofixpoint spine, under arity
+   lifts); `pos_upA_app` needs `pos_lift_value f || pos_cofix_value f`
+   and an arity that is not pushable (`arity_pushable T = false`).
+   `pos_upA_up`, the drop of a sort lift directly under an arity lift, needs
+   nothing: a sort lift never steps.
+2. A sixth rule, `pos_upA_cofix`: an applied arity lift of a cofixpoint spine
+   at a pushable arity is pushed, exactly as `pos_upA_beta` pushes a
+   `pos_lift_value`. Without it `tApp .. (tUpA (Π x. Type) s' (cofix ..)) a`
+   is stuck while its erasure, a longer cofixpoint spine, is a value that an
+   outer projection unfolds; with it the lift travels to the end of the spine
+   and is dropped there by `pos_upA_proj` or `pos_upA_case`.
+3. `lift_debt (tUpA _ _ f) = S (lift_debt f)`: the silent steps now include
+   the push and the drops, and `positivity_silent_debt` (a silent step
+   decreases the debt) is proved with this count.
+
+All these steps are silent: the erasure of both sides is the same term.
+`positivity_drop` answers `true` on the push and on the six rules,
+`positivity_push` on the two pushes.
+
+**Typed terms.** None of the six rules has a typed instance, by
+`inversion_tUpA_parts`: a typed arity lift has a product arity with a
+conclusion (so it is pushable, and never a scrutinee, a projection argument
+or a recursive argument, whose types are inductive), its function has that
+product type (so it is not a sort lift, whose type is a sort, nor a
+cofixpoint spine, whose type ends at a coinductive type). So
+`positivity_step_typed_silent`, `positivity_step_computational` and
+determinism keep their statements, and the criterion is unchanged on well
+typed declarations. No assumption is added.
+
+**Alternative rejected.** Drops without value premises and a confluence
+statement in place of determinism: the ruling asks for determinism at its
+current statement.
+
+---
+
+## 103. The positivity reduction reads a stored arity up to sort lifts; `arity_shape` becomes equality of signatures (decided, to review; revises the relation of note 100)
+
+**Problem.** With the rules of ruling 101 (A), whether an applied arity lift
+is pushed or dropped is read from its stored arity `T`. The stored arity is
+an annotation, and lift erasure (`lift_erasure`, note 100) may remove sort
+lifts inside it after a substitution. Reading `T` literally makes
+`lift_erasure_step_simulation` false on untyped terms. Counterexample: take
+`T = Π x. tRel 1` on both sides, and substitute the variable by
+`tUp s s' (tSort k)` on the left and by `tSort k` on the right (related by
+`le_drop`, and `arity_shape` of note 100 is stable under related
+substitutions by design). On the left the arity is `Π x. tUp s s' (tSort k)`:
+not a product with a conclusion, so `pos_upA_app` drops the lift. On the
+right it is `Π x. tSort k`: `pos_upA_beta` pushes. The two reducts,
+`tApp .. f a` and `tUp k r' (tApp .. f' a')`, are not related in the
+direction the simulation needs (the right side has one more lift), and no
+further step of the right side repairs it. Tightening `arity_shape` alone
+cannot help, since the two arities above are related by any relation that
+contains lift erasure and is stable under substitution.
+
+**Decision.**
+
+1. The rules read the stored arity through `arity_core`
+   (`PCUICPositivityReduction.v`), which removes the sort lifts at the root
+   and along the codomains:
+   `arity_core (tUp _ _ X) = arity_core X`,
+   `arity_core (tProd na sA sB A B) = tProd na sA sB A (arity_core B)`, the
+   identity elsewhere. `pos_upA_beta` and `pos_upA_cofix` fire when
+   `arity_core T = tProd na' sA' sB' A' B'` with `arity_concl B' = Some s`
+   and build their reduct from that product; `pos_upA_app` fires when
+   `arity_pushable T = false`, the negation of the same test.
+   `arity_core_arity : arity_concl T = Some s -> arity_core T = T`, so on a
+   typed term (whose stored arity is an arity, by `inversion_tUpA_parts`)
+   the push is literally the rule of note 98; `pos_upA_beta_arity` and
+   `pos_upA_cofix_arity` state the rules at a syntactic product.
+2. `arity_shape T T'` (`PCUICNestedPositivitySyntax.v`) is redefined as
+   equality of signatures, `arity_sig T = arity_sig T'`, where the signature
+   reads through sort lifts and records the products and what ends them:
+   a sort, a variable (kept, for stability under substitution), or anything
+   else. It is an equivalence, stable under lifting and related
+   substitutions, implied by `lift_erasure`, satisfied by any renaming of
+   names, it preserves `arity_pushable` (`arity_shape_pushable`), and it
+   transports a pushable core to a pushable core with related codomains
+   (`arity_shape_prod`). This replaces the one-directional structural
+   function of note 100, in which a left side that is neither sort, product
+   nor variable was unconstrained; `le_upA` keeps its statement.
+
+**Consequences.** `lift_erasure_step_simulation` holds for the extended
+reduction. No root statement changes; typed terms see the same rules.
+
+**Alternatives rejected.** A cross rule relating a dropped lift to a pushed
+one, or commuting rules between `tUp` and `tUpA`: the first breaks the
+direction of lift erasure, the second adds non silent overlaps that
+determinism excludes.
+
+---
 
 # Block merged from `fully-annotated-syntax` (merge of 2026-11-09)
 
