@@ -3,8 +3,9 @@
     executions of shared Template steps; induction over [graph] supplies
     recursive calls' properties to every step. *)
 From MetaRocq.Utils Require Import utils.
-From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial
-  TemplateConversionVerdicts PartialFixpoint TemplateConversionTwoContexts.
+From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial TemplateConversionVerdicts.
+From MetaRocq.Utils Require Import PartialFixpoint.
+From MetaRocq.SafeChecker Require Import TemplateConversionTwoContexts.
 From MetaRocq.UntypedSafeChecker Require Import UntypedConversion.
 From Partial Require Import Util Partial PFix.
 From Equations Require Import Equations.

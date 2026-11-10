@@ -6,7 +6,10 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec PC
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
   PCUICNormalInjectivity PCUICNormalComparisonInduction.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
-From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionTwoContexts TemplateDirectConversionModel TemplateDirectConstructorCheck TemplateDirectCheck TemplateDirectCheckEliminations TemplateDirectCheckCompleteness TemplateBlockReadback TemplateIndCheck TemplateEnvWalk TemplateBidirectional PCUICConstructorType PCUICTelescopeType.
+From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionTwoContexts TemplateDirectConversionModel TemplateDirectConstructorCheck TemplateDirectCheck TemplateDirectCheckEliminations TemplateDirectCheckCompleteness TemplateBlockReadback TemplateIndCheck.
+From MetaRocq.TemplatePCUIC Require Import TemplateEnvWalk.
+From MetaRocq.SafeChecker Require Import TemplateBidirectional.
+From MetaRocq.PCUIC Require Import PCUICConstructorType PCUICTelescopeType.
 From Partial Require Import Util Partial.
 From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.

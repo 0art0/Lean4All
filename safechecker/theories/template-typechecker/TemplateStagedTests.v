@@ -425,8 +425,8 @@ Import BasicAst Universes.
 Import TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts TemplateConversionTestFixtures TemplateDirectCheckTests TemplateStaged.
 Import Util Partial PFix.
 Import ssreflect ssrbool.
-From MetaRocq.SafeChecker Require Import PartialFixpoint.
-From MetaRocq.SafeChecker Require PartialFixpoint.
+From MetaRocq.Utils Require Import PartialFixpoint.
+From MetaRocq.Utils Require PartialFixpoint.
 
 Definition staged_inferred_test_compare := infer_template_conversion_staged staged_test_declarations
   (template_constraint_universes UnivConstraintSet.empty).

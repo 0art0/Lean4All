@@ -18,7 +18,8 @@ From MetaRocq.PCUIC Require PCUICConversionChain PCUICErasureSimulation PCUICWfU
 From MetaRocq.PCUIC.Conversion Require PCUICErasureNormalDeterminism PCUICNormalSound.
 From MetaRocq.SafeChecker Require PCUICCertifiedNormalComputation TemplateConversionVerdicts TemplateConversionSimulations.
 From MetaRocq.TemplatePCUIC Require PCUICToTemplate.
-From MetaRocq.SafeChecker Require TemplateConversion TemplateConversionPartial TemplateConversionOrigins TemplateConversionPrincipalReaders TemplateConversionPartialProofs TemplateConversionAgreements TemplateConversionFoundations PCUICCertifiedComparisonOrder PCUICSafeConversionView PCUICSafeConversionComplete PCUICConversionCongruence TemplateConversionTwoContexts TemplateConversionSplitNeutrals PartialFixpoint.
+From MetaRocq.SafeChecker Require TemplateConversion TemplateConversionPartial TemplateConversionOrigins TemplateConversionPrincipalReaders TemplateConversionPartialProofs TemplateConversionAgreements TemplateConversionFoundations PCUICCertifiedComparisonOrder PCUICSafeConversionView PCUICSafeConversionComplete PCUICConversionCongruence TemplateConversionTwoContexts TemplateConversionSplitNeutrals.
+From MetaRocq.Utils Require PartialFixpoint.
 From Partial Require Partial PFix.
 From Equations Require Equations.
 From Stdlib Require ssreflect Lia.
@@ -396,7 +397,8 @@ End TemplateConversionTwoContextsBlockAgreement.
 (** * [TemplateConversionTwoContextsCaseBranches] *)
 From MetaRocq.PCUIC Require PCUICCtxInst PCUICEquality PCUICAlphaAdmissible.
 From MetaRocq.PCUIC.Typing Require PCUICRenameTyp.
-From MetaRocq.SafeChecker Require TemplateConversionHeadRanks TemplateSyntaxEquality.
+From MetaRocq.SafeChecker Require TemplateConversionHeadRanks.
+From MetaRocq.TemplatePCUIC Require TemplateSyntaxEquality.
 From Partial Require Util.
 Module TemplateConversionTwoContextsCaseBranches.
 Arguments existT {A P}.

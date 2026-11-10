@@ -12,7 +12,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICCumul
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICNormalCertificate PCUICNormalComparisonInduction
   PCUICNormalComplete PCUICComputationalNormalSound.
 From MetaRocq.PCUIC.Typing Require Import PCUICContextConversionTyp PCUICSubstCongr.
-From MetaRocq.SafeChecker Require Import PCUICIndProjCheck PCUICConversionCongruence PCUICSafeConversionView.
+From MetaRocq.PCUIC Require Import PCUICIndProjCheck.
+From MetaRocq.SafeChecker Require Import PCUICConversionCongruence PCUICSafeConversionView.
 From MetaRocq.PCUIC Require Import PCUICConversionChain.
 Section Components.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)

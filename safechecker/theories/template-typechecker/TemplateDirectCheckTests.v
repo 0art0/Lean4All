@@ -5,7 +5,11 @@ From MetaRocq.Common Require config BasicAst Universes UnivConstraintType.
 From MetaRocq.PCUIC.Conversion Require PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction.
 From MetaRocq.Template Require Ast TemplateBasicAst.
 From MetaRocq.TemplatePCUIC Require PCUICToTemplate.
-From MetaRocq.SafeChecker Require PartialFixpoint TemplateConversionPartial TemplateConversion TemplateConversionTwoContexts TemplateConversionTestFixtures TemplateConversionOrigins TemplateDirectCheck TemplateDirectCheckEliminations TemplateConversionBackend TemplateDirectConversionModel TemplateSyntaxEquality TemplateEnvUniverses TemplateConversionSplitValues TemplateDirectCheckApplication.
+From MetaRocq.Utils Require PartialFixpoint.
+From MetaRocq.SafeChecker Require TemplateConversionPartial TemplateConversion TemplateConversionTwoContexts TemplateConversionTestFixtures TemplateConversionOrigins TemplateDirectCheck TemplateDirectCheckEliminations TemplateConversionBackend TemplateDirectConversionModel.
+From MetaRocq.TemplatePCUIC Require TemplateSyntaxEquality.
+From MetaRocq.PCUIC Require PCUICEnvUniverses.
+From MetaRocq.SafeChecker Require TemplateConversionSplitValues TemplateDirectCheckApplication.
 From Partial Require Util Partial PFix.
 From Stdlib Require ssreflect ssrbool.
 
@@ -25,7 +29,7 @@ Import ssreflect ssrbool.
 Import PCUICPositivityDefault.
 Import PCUICWeakeningEnvTyp.
 From MetaRocq.SafeChecker Require Import TemplateConversionCumul.
-From MetaRocq.SafeChecker Require PartialFixpoint.
+From MetaRocq.Utils Require PartialFixpoint.
 Local Open Scope type_scope.
 
 Definition direct_test_name := mkBindAnn nAnon Relevant.
@@ -472,7 +476,7 @@ End Executions.
     Constant execution also checks lookup, arity and universe substitution. *)
 Import utils.
 Import config BasicAst Universes UnivConstraintType.
-Import TemplateSyntaxEquality TemplateConversion TemplateDirectCheck TemplateEnvUniverses.
+Import TemplateSyntaxEquality TemplateConversion TemplateDirectCheck PCUICEnvUniverses.
 Import Util Partial.
 Import ssreflect ssrbool.
 Local Open Scope string_scope.
@@ -585,7 +589,7 @@ Import TemplateConversionBackend TemplateDirectConversionModel.
 Import Util Partial PFix.
 Import ssreflect ssrbool.
 From MetaRocq.SafeChecker Require Import TemplateConversionCumul.
-From MetaRocq.SafeChecker Require PartialFixpoint.
+From MetaRocq.Utils Require PartialFixpoint.
 Local Open Scope string_scope.
 
 Definition heads_name := mkBindAnn nAnon Relevant.
@@ -879,7 +883,7 @@ Import TemplateSyntaxEquality TemplateConversion TemplateConversionPartial Templ
 Import TemplateConversionBackend TemplateDirectConversionModel.
 Import Util Partial PFix.
 Import ssreflect ssrbool.
-From MetaRocq.SafeChecker Require PartialFixpoint.
+From MetaRocq.Utils Require PartialFixpoint.
 From MetaRocq.SafeChecker Require Import TemplateConversionCumul.
 Local Open Scope string_scope.
 
@@ -1212,10 +1216,13 @@ From MetaRocq.Template Require Ast TemplateBasicAst.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionTwoContexts TemplateConversionTestFixtures TemplateDirectCheck TemplateDirectCheckEliminations.
 From Partial Require Import Util Partial.
 From Stdlib Require Import ssreflect ssrbool.
-From MetaRocq.SafeChecker Require Import TemplateSyntaxEquality TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts TemplateConversionSplitValues PartialFixpoint TemplateConversionTestFixtures TemplateDirectCheck TemplateDirectCheckApplication TemplateDirectCheckEliminations.
+From MetaRocq.TemplatePCUIC Require Import TemplateSyntaxEquality.
+From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts TemplateConversionSplitValues.
+From MetaRocq.Utils Require Import PartialFixpoint.
+From MetaRocq.SafeChecker Require Import TemplateConversionTestFixtures TemplateDirectCheck TemplateDirectCheckApplication TemplateDirectCheckEliminations.
 From MetaRocq.SafeChecker Require Import TemplateConversionBackend TemplateDirectConversionModel.
 From MetaRocq.SafeChecker Require Import TemplateConversionCumul.
-From MetaRocq.SafeChecker Require PartialFixpoint.
+From MetaRocq.Utils Require PartialFixpoint.
 From Partial Require Import Util Partial PFix.
 Set Default Goal Selector "!".
 

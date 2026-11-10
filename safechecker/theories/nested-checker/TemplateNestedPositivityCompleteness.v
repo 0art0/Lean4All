@@ -5,7 +5,8 @@
 (** Derive symbolic reduction-guard passage from preserved computational metadata.
     No typing judgment for the stepped term or separate guard premise is needed. *)
 From MetaRocq.Template Require Ast.
-From MetaRocq.SafeChecker Require Import TemplateNestedPositivityChecker PartialFixpoint.
+From MetaRocq.SafeChecker Require Import TemplateNestedPositivityChecker.
+From MetaRocq.Utils Require Import PartialFixpoint.
 From Partial Require Import Util Partial PFix.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
@@ -23,7 +24,9 @@ From Stdlib Require Import ssreflect ssrbool Lia.
 From MetaRocq.PCUIC Require PCUICTelescopeWf PCUICAnnotatedSpine PCUICPositivityDefault PCUICClosed PCUICCaseInstantiation PCUICPrimitiveFree PCUICNestedPositivity.
 From MetaRocq.PCUIC.Conversion Require PCUICNormalInjectivity.
 From MetaRocq.TemplatePCUIC Require PCUICToTemplateOccurrence.
-From MetaRocq.SafeChecker Require TemplateDirectPositivity TemplateDirectInductive TemplateDirectConstructorCheck TemplateBlockReadback PartialFixpoint TemplateNestedPositivityTypedChecker TemplateNestedPositivitySoundness TemplateConversionTwoContexts PCUICNestedPositivityAbstraction TemplateConstructorReadback TemplateIndCheck TemplateDirectInductiveCorrectness.
+From MetaRocq.SafeChecker Require TemplateDirectPositivity TemplateDirectInductive TemplateDirectConstructorCheck TemplateBlockReadback.
+From MetaRocq.Utils Require PartialFixpoint.
+From MetaRocq.SafeChecker Require TemplateNestedPositivityTypedChecker TemplateNestedPositivitySoundness TemplateConversionTwoContexts PCUICNestedPositivityAbstraction TemplateConstructorReadback TemplateIndCheck TemplateDirectInductiveCorrectness.
 From MetaRocq.Template Require AstUtils TemplateBasicAst.
 From MetaRocq.PCUIC.Typing Require PCUICClosedTyp.
 From Equations Require Equations.

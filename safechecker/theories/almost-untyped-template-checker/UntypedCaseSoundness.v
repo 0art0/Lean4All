@@ -7,7 +7,8 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
-From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial PartialFixpoint.
+From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial.
+From MetaRocq.Utils Require Import PartialFixpoint.
 From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConversionGraph UntypedConversionSoundness.
 From MetaRocq.Template Require Ast.
 From Partial Require Import Util Partial PFix.

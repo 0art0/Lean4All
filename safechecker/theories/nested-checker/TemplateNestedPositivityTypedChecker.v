@@ -16,16 +16,18 @@ From MetaRocq.PCUIC.Typing Require Import PCUICContextConversionTyp PCUICSubstCo
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalSound PCUICNormalComparisonInduction.
 From MetaRocq.PCUIC Require Import PCUICAnnotatedCumulTyping PCUICAnnotatedTypingBoundary.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
-From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts
- TemplateConversionBackend TemplateDirectConversionModel TemplateConversionFoundations TemplateDirectInductiveCorrectness PartialFixpoint
- TemplateTelescopeCompleteness.
+From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts TemplateConversionBackend TemplateDirectConversionModel TemplateConversionFoundations TemplateDirectInductiveCorrectness.
+From MetaRocq.Utils Require Import PartialFixpoint.
+From MetaRocq.SafeChecker Require Import TemplateTelescopeCompleteness.
 From MetaRocq.SafeChecker Require Export TemplateUniformityPrimitives.
 From Partial Require Import Util Partial PFix.
 From Equations Require Import Equations.
 From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.Template Require Ast AstUtils TemplateBasicAst.
 From MetaRocq.TemplatePCUIC Require PCUICToTemplateOccurrence.
-From MetaRocq.SafeChecker Require TemplateNestedPositivityChecker TemplateDirectPositivity PartialFixpoint TemplateIndCheck.
+From MetaRocq.SafeChecker Require TemplateNestedPositivityChecker TemplateDirectPositivity.
+From MetaRocq.Utils Require PartialFixpoint.
+From MetaRocq.SafeChecker Require TemplateIndCheck.
 From MetaRocq.PCUIC Require PCUICLiftSubst PCUICAnnotatedSmash PCUICSigmaCalculus.
 Import TemplateConversionTranslation.
 Local Open Scope type_scope.

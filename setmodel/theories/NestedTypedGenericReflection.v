@@ -12,7 +12,8 @@ From Stdlib Require Import ssreflect ssrbool Lia.
 Import TemplateConversionTranslation TemplateConversionEnvironment TemplateConversionSimulation.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
-From MetaRocq.SafeChecker Require Import PartialFixpoint TemplateNestedGenericPositivity.
+From MetaRocq.Utils Require Import PartialFixpoint.
+From MetaRocq.SafeChecker Require Import TemplateNestedGenericPositivity.
 From Partial Require Import Util Partial PFix.
 From MetaRocq.SetModel Require Import NestedGenericPositivity NestedTypedGenericFieldReadback.
 From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.

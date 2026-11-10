@@ -5,8 +5,9 @@ From MetaRocq.Common Require Import BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils.
 From MetaRocq.Template Require Ast TemplateBasicAst.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
-From MetaRocq.SafeChecker Require Import TemplateBidirectional TemplateEnvWalk
-  PCUICConstructorType.
+From MetaRocq.SafeChecker Require Import TemplateBidirectional.
+From MetaRocq.TemplatePCUIC Require Import TemplateEnvWalk.
+From MetaRocq.PCUIC Require Import PCUICConstructorType.
 From Equations.Prop Require Import DepElim.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".

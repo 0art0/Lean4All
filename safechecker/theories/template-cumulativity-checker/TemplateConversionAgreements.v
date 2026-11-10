@@ -222,7 +222,7 @@ End TemplateConversionCasePositive.
 From MetaRocq.PCUIC Require PCUICSigmaCalculus PCUICAnnotatedBeta PCUICClosed.
 From MetaRocq.PCUIC.Typing Require PCUICRenameTyp PCUICWeakeningTyp.
 From MetaRocq.PCUIC.Conversion Require PCUICDeepNormal PCUICComputationalNormalCertification.
-From MetaRocq.SafeChecker Require TemplateSyntaxEquality.
+From MetaRocq.TemplatePCUIC Require TemplateSyntaxEquality.
 Module TemplateConversionSingleton.
 Arguments existT [A]%_type_scope P%_function_scope x _.
 (** Singleton guard and reduct simulation for direct Template conversion. *)

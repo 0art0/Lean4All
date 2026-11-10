@@ -13,8 +13,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormalInjectivity.
 From MetaRocq.PCUIC.Conversion Require PCUICArityRaise.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
-From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts
-  TemplateConversionSimulations TemplateConversionSplitNeutrals PartialFixpoint.
+From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts TemplateConversionSimulations TemplateConversionSplitNeutrals.
+From MetaRocq.Utils Require Import PartialFixpoint.
 From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConversionGraph.
 From Partial Require Import Util Partial PFix.
 From Equations.Prop Require Import DepElim.

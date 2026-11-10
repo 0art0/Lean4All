@@ -11,7 +11,9 @@ From MetaRocq.PCUIC Require PCUICAst PCUICAstUtils PCUICTyping PCUICGlobalEnv PC
 From MetaRocq.PCUIC.Conversion Require PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComplete PCUICComputationalNormalSound PCUICNormalSound.
 From MetaRocq.Template Require Ast.
 From MetaRocq.TemplatePCUIC Require PCUICToTemplate.
-From MetaRocq.SafeChecker Require TemplateConversion TemplateConversionFoundations PCUICSafeConversionComplete PCUICConversionCongruence PCUICCertifiedComparisonOrder TemplateConversionHeadRanks TemplateConversionComparisonRanks TemplateConversionPartial TemplateConversionPartialProofs PartialFixpoint TemplateConversionOrigins.
+From MetaRocq.SafeChecker Require TemplateConversion TemplateConversionFoundations PCUICSafeConversionComplete PCUICConversionCongruence PCUICCertifiedComparisonOrder TemplateConversionHeadRanks TemplateConversionComparisonRanks TemplateConversionPartial TemplateConversionPartialProofs.
+From MetaRocq.Utils Require PartialFixpoint.
+From MetaRocq.SafeChecker Require TemplateConversionOrigins.
 From Partial Require Partial PFix.
 From Stdlib Require ssreflect Lia.
 From Equations Require Equations.
@@ -821,7 +823,7 @@ End Order.
 End TemplateConversionPrincipalOrder.
 
 (** * [TemplateConversionPartialTransport] *)
-From MetaRocq.SafeChecker Require TemplateSyntaxEquality.
+From MetaRocq.TemplatePCUIC Require TemplateSyntaxEquality.
 Module TemplateConversionPartialTransport.
 Arguments existT {A P}.
 (** Retained head certificates preserve their size under renaming.

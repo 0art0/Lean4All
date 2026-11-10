@@ -8,9 +8,10 @@ From Stdlib Require Import List Bool.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import BasicAst Universes Kernames.
 From MetaRocq.Template Require Import Ast AstUtils.
-From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial
-  TemplateConversionTwoContexts TemplateConversionBackend TemplateConversionCumul
-  PartialFixpoint TemplateSyntaxEquality TemplateKernelView TemplateDirectDeclarationCheck TemplateDirectEnvCheck TemplateKernelViewExport.
+From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts TemplateConversionBackend TemplateConversionCumul.
+From MetaRocq.Utils Require Import PartialFixpoint.
+From MetaRocq.TemplatePCUIC Require Import TemplateSyntaxEquality.
+From MetaRocq.SafeChecker Require Import TemplateKernelView TemplateDirectDeclarationCheck TemplateDirectEnvCheck TemplateKernelViewExport.
 From MetaRocq.Export Require Import ExportJsonTerm ExportJsonEnv TemplateContract.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool.

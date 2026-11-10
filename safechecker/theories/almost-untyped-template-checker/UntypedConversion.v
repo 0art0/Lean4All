@@ -6,8 +6,9 @@
     descent, and two terms of an eta record are compared through their
     projections, which covers records without fields. Every recursive call is
     recorded by rocq-partial; nothing here is fuelled. *)
-From MetaRocq.SafeChecker Require Import TemplateSyntaxEquality TemplateConversion TemplateConversionPartial
-  TemplateConversionTwoContexts PartialFixpoint.
+From MetaRocq.TemplatePCUIC Require Import TemplateSyntaxEquality.
+From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts.
+From MetaRocq.Utils Require Import PartialFixpoint.
 From Partial Require Import Util Partial PFix.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import BasicAst Universes.

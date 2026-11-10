@@ -7,15 +7,16 @@ There is no budget parameter or retry loop over bounded evaluators.
 ## Checker directories
 
 Each checker directory contains its implementation, associated proofs and
-regression tests. `support` and `pipeline` hold shared infrastructure and
-export/round-trip proofs.
+regression tests. `pipeline` holds export and round-trip proofs. Shared PCUIC
+helpers live in `pcuic/theories`, Template bridge helpers in
+`template/translation`, and the generic `PartialFixpoint` utility in
+`utils/theories`.
 The directories retain the existing `MetaRocq.SafeChecker` and
 `MetaRocq.UntypedSafeChecker` logical namespaces, so Rocq imports and theorem
 names are unchanged.
 
 | Directory | Implementation and proofs |
 |---|---|
-| [`support`](support/) | Universe adapters, syntax, telescopes and partial-computation support |
 | [`pcuic-typechecker`](pcuic-typechecker/) | Typed PCUIC weak-head comparison, progress, soundness and completeness |
 | [`template-cumulativity-checker`](template-cumulativity-checker/) | Two-context Template conversion, cumulative elaboration, annotation/readback support and correctness |
 | [`template-typechecker`](template-typechecker/) | Core/full/staged term and declaration checking, supplied-normalizer comparison, shared positivity specifications and structural guards |
@@ -34,7 +35,7 @@ The supplied-normalizer comparison interface, `template-typechecker/PCUICSafeCon
 is also used by comparison modules in other directories, so directory grouping
 does not impose a strict dependency order. The `almost-untyped-template-checker` implementation
 consumes `template-cumulativity-checker`, `template-typechecker` and `nested-checker` results.
-Shared support can be used throughout.
+These shared helpers do not depend on the checker algorithms.
 Environment assembly is separate because the ordinary checker also uses nested
 positivity for declaration uniformity. These dependencies do not prescribe a
 sequence of checker executions.
@@ -255,7 +256,7 @@ structural, PCUIC or Template, lives in [`GuardChecker/`](GuardChecker/)
 SafeChecker to PCUIC, never back. Two instances have proved
 contracts (not axioms):
 
-- `accept_all_guard` ([`GuardChecker/PCUICUncheckedGuard.v`](support/GuardChecker/PCUICUncheckedGuard.v),
+- `accept_all_guard` ([`GuardChecker/PCUICUncheckedGuard.v`](template-typechecker/GuardChecker/PCUICUncheckedGuard.v),
   `accept_all_guard_correct`) accepts every block, with no obligations: the
   kernel without a guard condition, i.e. typing modulo termination;
 - the recursor-shaped guard `structural_guard_checker`

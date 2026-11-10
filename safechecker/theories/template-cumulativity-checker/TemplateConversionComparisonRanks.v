@@ -292,7 +292,7 @@ Proof. destruct t; cbn [template_neutral_type_head AstUtils.decompose_app]; intr
 End TemplateConversionNeutralProgress.
 
 (** * [TemplateConversionComparisonProgress] *)
-From MetaRocq.SafeChecker Require TemplateSyntaxEquality.
+From MetaRocq.TemplatePCUIC Require TemplateSyntaxEquality.
 Module TemplateConversionComparisonProgress.
 Arguments existT [A]%_type_scope P%_function_scope x _.
 (** Comparison branches of the joint progress induction. Recursive calls

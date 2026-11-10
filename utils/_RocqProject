@@ -53,3 +53,6 @@ theories/MRTactics/SpecializeUnderBindersBy.v
 theories/MRTactics/SplitInContext.v
 theories/MRTactics/UniquePose.v
 theories/MRTactics/Zeta1.v
+
+# Generic partial fixed points.
+theories/PartialFixpoint.v

@@ -145,3 +145,10 @@ theories/PCUICCaseInstantiation.v
 theories/PCUICPrimitiveFree.v
 
 theories/PCUICAbstractPositivityTests.v
+
+# Shared declaration, universe and formation helpers.
+theories/PCUICAbstractUniverseIdentity.v
+theories/PCUICTelescopeType.v
+theories/PCUICConstructorType.v
+theories/PCUICIndProjCheck.v
+theories/PCUICEnvUniverses.v

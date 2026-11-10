@@ -574,8 +574,10 @@ bounded checker the old importer calls), extract the checker without
 From MetaRocq.Utils Require Import utils bytestring.
 From MetaRocq.Common Require Import config Universes.
 From MetaRocq.Template Require Import Ast.
-From MetaRocq.SafeChecker Require Import TemplateIndCheck TemplateEnvWalk
-  TemplateEnvUniverses PCUICUncheckedGuard.
+From MetaRocq.SafeChecker Require Import TemplateIndCheck.
+From MetaRocq.TemplatePCUIC Require Import TemplateEnvWalk.
+From MetaRocq.PCUIC Require Import PCUICEnvUniverses.
+From MetaRocq.SafeChecker Require Import PCUICUncheckedGuard.
 From Stdlib Require Extraction ExtrOcamlBasic ExtrOCamlInt63 ExtrOCamlFloats ExtrOCamlPString.
 Set Extraction Output Directory "mc".
 Separate Extraction check_template_environment_bounded sprop_checker_flags

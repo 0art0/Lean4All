@@ -10,7 +10,8 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import BasicAst Universes.
 From MetaRocq.Template Require Ast.
-From MetaRocq.SafeChecker Require Import TemplateNestedPositivityChecker TemplateDirectPositivity TemplateIndCheck TemplateConversion TemplateNestedPositivityTypedChecker TemplateNestedGenericPositivity PartialFixpoint.
+From MetaRocq.SafeChecker Require Import TemplateNestedPositivityChecker TemplateDirectPositivity TemplateIndCheck TemplateConversion TemplateNestedPositivityTypedChecker TemplateNestedGenericPositivity.
+From MetaRocq.Utils Require Import PartialFixpoint.
 From Partial Require Import Util Partial PFix.
 
 (** The generic traversal. Its constructor search

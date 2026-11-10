@@ -18,7 +18,8 @@ From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp P
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuard.
-From MetaRocq.SafeChecker Require Import TemplateNestedPositivityChecker PartialFixpoint.
+From MetaRocq.SafeChecker Require Import TemplateNestedPositivityChecker.
+From MetaRocq.Utils Require Import PartialFixpoint.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool Program.Equality.
 From MetaRocq.PCUIC Require PCUICWfUniverses PCUICUniformParameters PCUICUniformParametersTests.

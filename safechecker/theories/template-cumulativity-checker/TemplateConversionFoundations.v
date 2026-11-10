@@ -362,7 +362,8 @@ End TemplateConversionInference.
 (** * [TemplateConversionCorrectness] *)
 From MetaRocq.PCUIC Require PCUICCumulativitySpec.
 From MetaRocq.PCUIC.Conversion Require PCUICNormalCertificate PCUICNormalComparisonInduction PCUICComputationalNormalSound.
-From MetaRocq.SafeChecker Require PCUICSafeConversionComplete TemplateSyntaxEquality.
+From MetaRocq.SafeChecker Require PCUICSafeConversionComplete.
+From MetaRocq.TemplatePCUIC Require TemplateSyntaxEquality.
 Module TemplateConversionCorrectness.
 End TemplateConversionCorrectness.
 

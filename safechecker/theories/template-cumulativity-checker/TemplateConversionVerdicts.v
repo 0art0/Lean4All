@@ -42,7 +42,7 @@ Module TemplateConversionWorkerAgreement.
 End TemplateConversionWorkerAgreement.
 
 (** * [TemplateConversionOpaqueHeads] *)
-From MetaRocq.SafeChecker Require TemplateSyntaxEquality.
+From MetaRocq.TemplatePCUIC Require TemplateSyntaxEquality.
 Module TemplateConversionOpaqueHeads.
 End TemplateConversionOpaqueHeads.
 
@@ -127,7 +127,8 @@ Module TemplateConversionWhnfProjection.
 End TemplateConversionWhnfProjection.
 
 (** * [TemplateConversionLocalModel] *)
-From MetaRocq.SafeChecker Require TemplateConversionPartial PartialFixpoint.
+From MetaRocq.SafeChecker Require TemplateConversionPartial.
+From MetaRocq.Utils Require PartialFixpoint.
 From Partial Require Util Partial PFix.
 Module TemplateConversionLocalModel.
 Arguments existT {A P}.

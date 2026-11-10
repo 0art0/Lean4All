@@ -15,7 +15,7 @@ From MetaRocq.Utils Require Import utils bytestring.
 From MetaRocq.SafeChecker Require Import TemplateExportPipeline.
 From MetaRocq.Export Require ExportJsonEnv ExportTests ImportUnified LeanTranslate.
 From MetaRocq.Export Require LeanAst LeanQuotient.
-From MetaRocq.SafeChecker Require TemplateSyntaxEquality.
+From MetaRocq.TemplatePCUIC Require TemplateSyntaxEquality.
 From MetaRocq.PCUIC Require PCUICAst.
 From MetaRocq.TemplatePCUIC Require PCUICToTemplate.
 Set Default Goal Selector "!".

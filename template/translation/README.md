@@ -5,6 +5,11 @@ unannotated Template syntax. The term translation is `PCUICToTemplate.trans`.
 It follows the structure of
 [upstream PCUICToTemplate.v](https://github.com/MetaRocq/metarocq/blob/c8cd46054518193103c3bb33aa6e15c7f489e72c/template-pcuic/translationToTemplate.v).
 
+[TemplateSyntaxEquality](TemplateSyntaxEquality.v) provides Template syntax
+comparisons, and [TemplateEnvWalk](TemplateEnvWalk.v) connects Template inputs
+with PCUIC environments. Both share this project's `MetaRocq.TemplatePCUIC`
+namespace and build after the quotation plugin.
+
 ## What the translation retains and removes
 
 | PCUIC data | Template representation |

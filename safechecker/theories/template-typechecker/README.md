@@ -15,3 +15,5 @@ Entry points and principal proofs:
 - [TemplateStaged.v](TemplateStaged.v)
 - [TemplateDirectInductiveCorrectness.v](TemplateDirectInductiveCorrectness.v)
 - [GuardChecker/PCUICStructuralGuardCorrect.v](GuardChecker/PCUICStructuralGuardCorrect.v)
+- [GuardChecker/PCUICUncheckedGuard.v](GuardChecker/PCUICUncheckedGuard.v), the
+  opt-in unchecked guard used by tests and the unguarded executable.

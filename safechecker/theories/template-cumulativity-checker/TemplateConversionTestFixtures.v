@@ -13,7 +13,7 @@ From Partial Require Partial PFix.
     proved sound below; no observation budget or untrusted proof cast is used. *)
 From Partial Require Import Util Partial PFix.
 
-From MetaRocq.SafeChecker Require Import PartialFixpoint.
+From MetaRocq.Utils Require Import PartialFixpoint.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 (** A lifted partial call inside a fixpoint body returns what the call
@@ -112,7 +112,9 @@ Module TemplateConversionObservation. End TemplateConversionObservation.
 (** * [TemplateConversionTransportFixtures] *)
 From MetaRocq.PCUIC Require PCUICCumulativitySpec PCUICAnnotatedCumulTyping PCUICAnnotatedTypingBoundary PCUICWfUniverses PCUICRenameDef PCUICSigmaCalculus PCUICLiftSubst.
 From MetaRocq.PCUIC.Conversion Require PCUICNormalRenaming.
-From MetaRocq.SafeChecker Require TemplateConversionFoundations TemplateConversionPrincipalReaders TemplateConversionHeadRanks TemplateConversionPartialProofs PartialFixpoint TemplateConversionVerdicts.
+From MetaRocq.SafeChecker Require TemplateConversionFoundations TemplateConversionPrincipalReaders TemplateConversionHeadRanks TemplateConversionPartialProofs.
+From MetaRocq.Utils Require PartialFixpoint.
+From MetaRocq.SafeChecker Require TemplateConversionVerdicts.
 From Stdlib Require ssreflect.
 From MetaRocq.Common Require config.
 From MetaRocq.PCUIC Require PCUICAst PCUICTyping.

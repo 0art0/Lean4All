@@ -12,6 +12,14 @@ instances and the production `PositivityReduction`.
 The default conversion-aware criterion and the ordinary nested alternative
 implement `PositivityStable`; see [the interface and its logical boundary](../../docs/abstract-positivity.md).
 
+Shared checking helpers also live here: [PCUICEnvUniverses](PCUICEnvUniverses.v)
+(formerly SafeChecker's `TemplateEnvUniverses`) prepares universe decisions,
+[PCUICTelescopeType](PCUICTelescopeType.v) and
+[PCUICConstructorType](PCUICConstructorType.v) handle declaration telescopes,
+[PCUICIndProjCheck](PCUICIndProjCheck.v) checks inductive/projection data, and
+[PCUICAbstractUniverseIdentity](PCUICAbstractUniverseIdentity.v) provides universe
+abstraction identities. These modules have no Template or SafeChecker dependencies.
+
 ## Conventions
 
 - **Fully annotated syntax.** Every variable that occurs in a node's type

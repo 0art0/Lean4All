@@ -3,7 +3,9 @@ From MetaRocq.Utils Require utils.
 From MetaRocq.Common Require config BasicAst Universes.
 From MetaRocq.Template Require Ast AstUtils TemplateBasicAst.
 From MetaRocq.TemplatePCUIC Require PCUICToTemplateOccurrence PCUICToTemplate.
-From MetaRocq.SafeChecker Require TemplateConversion PartialFixpoint PCUICNestedPositivitySpec TemplateConversionFoundations TemplateConversionEnvironmentModel TemplateConversionSimulations PCUICCertifiedComparisonOrder.
+From MetaRocq.SafeChecker Require TemplateConversion.
+From MetaRocq.Utils Require PartialFixpoint.
+From MetaRocq.SafeChecker Require PCUICNestedPositivitySpec TemplateConversionFoundations TemplateConversionEnvironmentModel TemplateConversionSimulations PCUICCertifiedComparisonOrder.
 From Partial Require Util Partial PFix.
 From Stdlib Require ssreflect ssrbool Lia Wf_nat.
 From Equations Require Equations.

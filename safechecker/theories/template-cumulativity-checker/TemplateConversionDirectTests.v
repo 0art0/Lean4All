@@ -142,7 +142,8 @@ End TemplateConversionTests.
 (** * [TemplateConversionTypedTests] *)
 From MetaRocq.PCUIC Require PCUICWfUniverses PCUICAnnotatedCumulTyping PCUICAnnotatedSpine.
 From MetaRocq.PCUIC.Conversion Require PCUICComputationalNormalComparison.
-From MetaRocq.SafeChecker Require TemplateConversionFoundations TemplateCheckCompleteness TemplateBidirectional TemplateSyntaxEquality.
+From MetaRocq.SafeChecker Require TemplateConversionFoundations TemplateCheckCompleteness TemplateBidirectional.
+From MetaRocq.TemplatePCUIC Require TemplateSyntaxEquality.
 From Stdlib Require Lia.
 Module TemplateConversionTypedTests.
 Arguments existT [A]%_type_scope P%_function_scope x _.
@@ -276,7 +277,8 @@ End TemplateConversionTypedTests.
 
 (** * [TemplateConversionIndexedProofTests] *)
 From MetaRocq.Template Require Loader.
-From MetaRocq.SafeChecker Require TemplateIndCheck TemplateAnnotationSearch TemplateEnvWalk.
+From MetaRocq.SafeChecker Require TemplateIndCheck TemplateAnnotationSearch.
+From MetaRocq.TemplatePCUIC Require TemplateEnvWalk.
 Module TemplateConversionIndexedProofTests.
 
 End TemplateConversionIndexedProofTests.

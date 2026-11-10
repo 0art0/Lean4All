@@ -268,7 +268,9 @@ End Guards.
 End TemplateConversionPartialOrder.
 
 (** * [TemplateConversionPartialGraph] *)
-From MetaRocq.SafeChecker Require TemplateConversion TemplateConversionPartial PartialFixpoint TemplateConversionVerdicts.
+From MetaRocq.SafeChecker Require TemplateConversion TemplateConversionPartial.
+From MetaRocq.Utils Require PartialFixpoint.
+From MetaRocq.SafeChecker Require TemplateConversionVerdicts.
 From MetaRocq.Template Require Ast AstUtils TemplateBasicAst.
 From Partial Require Partial PFix.
 From Equations Require Equations.
@@ -518,7 +520,7 @@ End Inference.
 End TemplateConversionPartialInference.
 
 (** * [TemplateConversionPartialReduction] *)
-From MetaRocq.SafeChecker Require TemplateSyntaxEquality.
+From MetaRocq.TemplatePCUIC Require TemplateSyntaxEquality.
 Module TemplateConversionPartialReduction.
 Arguments existT {A P}.
 (** Operational graph rules for weak-head reduction. A rule carries only

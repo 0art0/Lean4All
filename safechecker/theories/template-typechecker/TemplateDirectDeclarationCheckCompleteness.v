@@ -7,7 +7,10 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICConversionBoundary
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
   PCUICNormalInjectivity PCUICNormalComparisonInduction.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
-From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFoundations TemplateSyntaxEquality TemplateDirectCheck TemplateDirectCheckEliminations TemplateDirectCheckCompleteness TemplateEnvWalk.
+From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFoundations.
+From MetaRocq.TemplatePCUIC Require Import TemplateSyntaxEquality.
+From MetaRocq.SafeChecker Require Import TemplateDirectCheck TemplateDirectCheckEliminations TemplateDirectCheckCompleteness.
+From MetaRocq.TemplatePCUIC Require Import TemplateEnvWalk.
 From MetaRocq.SafeChecker Require Import TemplateDirectConversionModel TemplateConversionTwoContexts.
 From MetaRocq.PCUIC.Conversion Require Import PCUICFixArgumentRelevance.
 From Partial Require Import Util Partial.

@@ -15,9 +15,10 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping
 From MetaRocq.PCUIC.Typing Require Import PCUICWeakeningTyp PCUICWeakeningEnvTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
   PCUICNormalInjectivity.
-From MetaRocq.SafeChecker Require Import PCUICSafeConversion TemplateBidirectional TemplateAnnotationSearch
-  TemplateEnvUniverses TemplateEnvWalk  PCUICTelescopeType
-   PCUICIndProjCheck PCUICConstructorType .
+From MetaRocq.SafeChecker Require Import PCUICSafeConversion TemplateBidirectional TemplateAnnotationSearch.
+From MetaRocq.PCUIC Require Import PCUICEnvUniverses.
+From MetaRocq.TemplatePCUIC Require Import TemplateEnvWalk.
+From MetaRocq.PCUIC Require Import PCUICTelescopeType PCUICIndProjCheck PCUICConstructorType.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.Template Require Ast.
 From Equations.Prop Require Import DepElim.

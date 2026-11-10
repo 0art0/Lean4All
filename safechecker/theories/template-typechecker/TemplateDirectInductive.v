@@ -3,7 +3,14 @@ From MetaRocq.Utils Require utils.
 From MetaRocq.Common Require config BasicAst UniversesDec Universes.
 From MetaRocq.PCUIC Require PCUICAst PCUICTyping PCUICIndexedSingleton PCUICCtxInst PCUICCumulativitySpec PCUICAnnotatedTypingBoundary PCUICPositivityDefault PCUICWeakeningEnvTyp PCUICLiftSubst PCUICAstUtils PCUICGlobalEnv PCUICUnivSubst PCUICNestedPositivity PCUICTelescopeWf PCUICWeakeningEnv PCUICWfUniverses PCUICPrimitiveFree.
 From MetaRocq.TemplatePCUIC Require PCUICToTemplate PCUICToTemplateVariance.
-From MetaRocq.SafeChecker Require TemplateEnvUniverses TemplateDirectConstructorCheck TemplateConstructorReadback PCUICTelescopeType TemplateDirectPositivity TemplateConversionEnvironmentModel PCUICNestedPositivitySpec TemplateConversion TemplateConversionFoundations TemplateSyntaxEquality TemplateDirectArityCheck TemplateIndCheck TemplateCheckCompleteness TemplateStaged TemplateDirectConversionModel TemplateDirectDeclarationCheck TemplateDirectCheck TemplateDirectEnvCheck PartialFixpoint TemplateConstructorCompleteness TemplateDirectCheckEliminations TemplateDirectCheckCompleteness TemplateConversionTwoContexts.
+From MetaRocq.PCUIC Require PCUICEnvUniverses.
+From MetaRocq.SafeChecker Require TemplateDirectConstructorCheck TemplateConstructorReadback.
+From MetaRocq.PCUIC Require PCUICTelescopeType.
+From MetaRocq.SafeChecker Require TemplateDirectPositivity TemplateConversionEnvironmentModel PCUICNestedPositivitySpec TemplateConversion TemplateConversionFoundations.
+From MetaRocq.TemplatePCUIC Require TemplateSyntaxEquality.
+From MetaRocq.SafeChecker Require TemplateDirectArityCheck TemplateIndCheck TemplateCheckCompleteness TemplateStaged TemplateDirectConversionModel TemplateDirectDeclarationCheck TemplateDirectCheck TemplateDirectEnvCheck.
+From MetaRocq.Utils Require PartialFixpoint.
+From MetaRocq.SafeChecker Require TemplateConstructorCompleteness TemplateDirectCheckEliminations TemplateDirectCheckCompleteness TemplateConversionTwoContexts.
 From Stdlib Require ssreflect ssrbool Program.Equality Lia.
 From MetaRocq.PCUIC.Conversion Require PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction.
 From Partial Require Util Partial PFix.
@@ -17,7 +24,7 @@ Import utils.
 Import config BasicAst UniversesDec Universes.
 Import PCUICAst PCUICTyping PCUICIndexedSingleton.
 Import PCUICToTemplate.
-Import TemplateEnvUniverses TemplateConstructorReadback PCUICTelescopeType TemplateDirectConstructorCheck.
+Import PCUICEnvUniverses TemplateConstructorReadback PCUICTelescopeType TemplateDirectConstructorCheck.
 Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -424,7 +431,7 @@ Import utils.
 Import config BasicAst Universes UniversesDec.
 Import PCUICAst PCUICTyping.
 Import PCUICToTemplate.
-Import TemplateEnvUniverses TemplateDirectConstructorCheck TemplateConstructorReadback PCUICTelescopeType.
+Import PCUICEnvUniverses TemplateDirectConstructorCheck TemplateConstructorReadback PCUICTelescopeType.
 Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 

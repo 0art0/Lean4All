@@ -2503,7 +2503,7 @@ to be revisited.
 
   (b2) `ncc_typed` - PLAN (kept for reference; now DONE, see the next entry):
   Resources found:
-  - `MetaRocq.SafeChecker.PCUICAbstractUniverseIdentity` (in the setmodel
+  - `MetaRocq.PCUIC.PCUICAbstractUniverseIdentity` (in the setmodel
     load path, built): `abstract_instance_consistent Σ : wf_ext_wk Σ ->
     consistent_instance_ext Σ Σ.2 (declaration_instance Σ)` and
     `abstract_instance_identity Σ u : wf_ext_wk Σ -> wf_instance Σ u ->

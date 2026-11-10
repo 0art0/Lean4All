@@ -6,9 +6,8 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst.
 From MetaRocq.Template Require Import Ast AstUtils TemplateBasicAst.
-From MetaRocq.SafeChecker Require Import TemplateNestedPositivityChecker TemplateConversion
-  TemplateConversionPartial TemplateConversionTwoContexts TemplateConversionBackend
-  TemplateDirectConversionModel PartialFixpoint.
+From MetaRocq.SafeChecker Require Import TemplateNestedPositivityChecker TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts TemplateConversionBackend TemplateDirectConversionModel.
+From MetaRocq.Utils Require Import PartialFixpoint.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Extraction.
 Local Open Scope type_scope.

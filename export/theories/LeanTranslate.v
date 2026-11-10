@@ -21,7 +21,7 @@
       functions [whnf], [infer], [annotate], [project], [translate] and
       [ensure] of upstream are one call type [call], run by the Partial
       library's fixed point ([translator_pfix], the [computational_pfix]
-      of [MetaRocq.SafeChecker.PartialFixpoint], copied here because the
+      of [MetaRocq.Utils.PartialFixpoint], copied here because the
       export library comes before the safe checker).  There is no fuel
       and no step budget (upstream had a budget of 10^7 steps); a
       diverging translation does not terminate. Nested-recursion closure is
@@ -60,7 +60,7 @@ Local Open Scope ires_scope.
 
 (** ** The executable fixed point *)
 
-(** Same as [MetaRocq.SafeChecker.PartialFixpoint.computational_pfix]. *)
+(** Same as [MetaRocq.Utils.PartialFixpoint.computational_pfix]. *)
 Definition translator_wf {A B} (f : forall x : A, orec A B (B x)) :
     well_founded (fun x y : Init.sigma (fun x => domain f x) => partial_lt f (Init.pr1 x) (Init.pr1 y)) :=
   Acc_intro_generator 1000 (wf_partial f).

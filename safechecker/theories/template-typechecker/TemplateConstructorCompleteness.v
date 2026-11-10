@@ -5,7 +5,14 @@ From MetaRocq.Common Require config BasicAst Universes.
 From MetaRocq.PCUIC Require PCUICAst PCUICAstUtils PCUICTyping PCUICTelescopeWf PCUICCumulativitySpec PCUICContextSubst PCUICSubslet PCUICCtxInst PCUICUnivSubst PCUICWfUniverses PCUICWeakeningEnv PCUICUnivSubstitutionConv PCUICConversionBoundary.
 From MetaRocq.PCUIC.Typing Require PCUICContextConversionTyp PCUICWeakeningTyp PCUICWeakeningEnvTyp.
 From MetaRocq.TemplatePCUIC Require PCUICToTemplate.
-From MetaRocq.SafeChecker Require PCUICGuardAnnotationInterface TemplateAnnotationSearch TemplateCheckCompleteness TemplateTelescopeCompleteness PCUICTelescopeType PCUICConstructorType TemplateIndCheck TemplateBlockReadback TemplateEnvWalk PCUICIndProjCheck TemplateConstructorReadback PCUICAbstractUniverseIdentity PCUICArityContextTransport PCUICNestedPositivitySpec.
+From MetaRocq.SafeChecker Require PCUICGuardAnnotationInterface TemplateAnnotationSearch TemplateCheckCompleteness TemplateTelescopeCompleteness.
+From MetaRocq.PCUIC Require PCUICTelescopeType PCUICConstructorType.
+From MetaRocq.SafeChecker Require TemplateIndCheck TemplateBlockReadback.
+From MetaRocq.TemplatePCUIC Require TemplateEnvWalk.
+From MetaRocq.PCUIC Require PCUICIndProjCheck.
+From MetaRocq.SafeChecker Require TemplateConstructorReadback.
+From MetaRocq.PCUIC Require PCUICAbstractUniverseIdentity.
+From MetaRocq.SafeChecker Require PCUICArityContextTransport PCUICNestedPositivitySpec.
 From MetaRocq.Template Require Ast.
 From Stdlib Require ssreflect ssrbool Lia.
 

@@ -12,13 +12,9 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import BasicAst Universes Environment.
 From MetaRocq.Template Require Import Loader Ast.
-From MetaRocq.SafeChecker Require Import TemplateGuardSpecification TemplateDirectInductive
-  TemplateDirectKernelEnvironment TemplateDirectEnvCheck TemplateDirectDeclarationCheck
-  TemplateDirectConstructorCheck TemplateConstructorReadback TemplateStaged
-  TemplateConversion TemplateConversionTwoContexts TemplateConversionBackend
-  TemplateDirectPositivity TemplateDirectCheck TemplateDirectDeclarationTests
-  TemplateDirectInductiveTests TemplateConversionTestFixtures PartialFixpoint
-  TemplateDirectConversionModel TemplateDirectQuotTests.
+From MetaRocq.SafeChecker Require Import TemplateGuardSpecification TemplateDirectInductive TemplateDirectKernelEnvironment TemplateDirectEnvCheck TemplateDirectDeclarationCheck TemplateDirectConstructorCheck TemplateConstructorReadback TemplateStaged TemplateConversion TemplateConversionTwoContexts TemplateConversionBackend TemplateDirectPositivity TemplateDirectCheck TemplateDirectDeclarationTests TemplateDirectInductiveTests TemplateConversionTestFixtures.
+From MetaRocq.Utils Require Import PartialFixpoint.
+From MetaRocq.SafeChecker Require Import TemplateDirectConversionModel TemplateDirectQuotTests.
 From Partial Require Import Util Partial.
 
 Set Default Goal Selector "!".

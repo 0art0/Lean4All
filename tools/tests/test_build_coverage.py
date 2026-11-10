@@ -18,8 +18,9 @@ class BuildCoverageTests(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
+        self.local_targets = " ".join(sorted(set(COVERAGE.LOCAL.values())))
         self.write("Makefile", "all: core\ncore:\n\t$(MAKE) -C core\n"
-                   "all-local: all pipeline conversion-benchmarks\n")
+                   f"all-local: all {self.local_targets}\n")
         self.manifest = "core/_RocqProject.in"
         self.source = "core/theories/One.v"
         self.write(self.manifest, "-R theories Example\ntheories/One.v\n")
@@ -63,7 +64,7 @@ class BuildCoverageTests(unittest.TestCase):
 
     def test_local_target_must_be_reachable(self):
         path = self.root / "Makefile"
-        path.write_text(path.read_text().replace("all pipeline conversion-benchmarks", "all"))
+        path.write_text(path.read_text().replace(f"all {self.local_targets}", "all"))
         self.assertEqual(len(self.errors()), len(COVERAGE.LOCAL))
 
     def test_build_artifacts_and_source_changes(self):

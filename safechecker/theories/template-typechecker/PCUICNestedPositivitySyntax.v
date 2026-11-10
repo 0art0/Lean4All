@@ -14,7 +14,7 @@ From MetaRocq.PCUIC Require Export PCUICInductiveRenaming PCUICInductiveRenaming
 From Stdlib Require Import Lia.
 From MetaRocq.PCUIC Require PCUICCumulativitySpec PCUICSize PCUICCases PCUICPositivityReduction PCUICAnnotationSkeleton PCUICWeakeningEnvTyp PCUICCompletion PCUICGuardSpecification PCUICContextSubst PCUICEquality PCUICWeakeningEnv PCUICNestedPositivity PCUICSigmaCalculus PCUICSubstitution PCUICSubslet PCUICTelescopeWf PCUICPositivityDefault.
 From Stdlib Require ssreflect ssrbool.
-From MetaRocq.SafeChecker Require PCUICConstructorType.
+From MetaRocq.PCUIC Require PCUICConstructorType.
 From MetaRocq.PCUIC.Conversion Require PCUICNormalFormEquality PCUICNormalSyntax PCUICDeepNormal PCUICDeepNormalDeterminism.
 From MetaRocq.PCUIC.Conversion Require PCUICInstConv.
 From MetaRocq.PCUIC.Typing Require PCUICCompletion PCUICWeakeningEnvTyp.

@@ -14,10 +14,10 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import BasicAst Universes.
 From MetaRocq.Template Require Ast AstUtils.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplateOccurrence.
-From MetaRocq.SafeChecker Require Import TemplateConversion TemplateNestedPositivitySoundness
-  TemplateNestedPositivityChecker PartialFixpoint.
-From MetaRocq.SafeChecker Require Import TemplateIndCheck TemplateDirectPositivity
-  TemplateNestedPositivityChecker TemplateNestedPositivitySoundness PartialFixpoint.
+From MetaRocq.SafeChecker Require Import TemplateConversion TemplateNestedPositivitySoundness TemplateNestedPositivityChecker.
+From MetaRocq.Utils Require Import PartialFixpoint.
+From MetaRocq.SafeChecker Require Import TemplateIndCheck TemplateDirectPositivity TemplateNestedPositivityChecker TemplateNestedPositivitySoundness.
+From MetaRocq.Utils Require Import PartialFixpoint.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool Program.Equality Relations Operators_Properties
  Wellfounded.Inclusion Wellfounded.Inverse_Image Wellfounded.Transitive_Closure Relation_Operators.

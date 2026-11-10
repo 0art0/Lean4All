@@ -8,11 +8,12 @@
     of symbolic fields is in TemplateNestedPositivityFieldInterpretation. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import BasicAst Universes.
-From MetaRocq.SafeChecker Require Import PartialFixpoint.
+From MetaRocq.Utils Require Import PartialFixpoint.
 From MetaRocq.Template Require Ast AstUtils.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplateOccurrence.
-From MetaRocq.SafeChecker Require Import TemplateIndCheck PartialFixpoint TemplateConversion
-  TemplateDirectPositivity TemplateNestedPositivityChecker.
+From MetaRocq.SafeChecker Require Import TemplateIndCheck.
+From MetaRocq.Utils Require Import PartialFixpoint.
+From MetaRocq.SafeChecker Require Import TemplateConversion TemplateDirectPositivity TemplateNestedPositivityChecker.
 From Partial Require Import Util Partial PFix.
 From MetaRocq.Common Require config.
 From MetaRocq.PCUIC Require PCUICAst PCUICAstUtils PCUICTyping PCUICClosed PCUICCaseInstantiation PCUICGuardSpecification PCUICGlobalEnv PCUICInduction PCUICPositivityReduction PCUICTelescopeWf PCUICAnnotatedSpine PCUICPrimitiveFree PCUICAnnotatedTypingBoundary PCUICClosedTyp PCUICAnnotatedCumulTyping PCUICNestedPositivity.
@@ -22,7 +23,8 @@ From MetaRocq.SafeChecker Require TemplateNestedPositivityReflection TemplateCon
 From Stdlib Require ssreflect ssrbool Lia.
 From MetaRocq.PCUIC.Typing Require PCUICWeakeningTyp PCUICClosedTyp.
 From MetaRocq.PCUIC Require PCUICWfUniverses PCUICCumulativitySpec PCUICCtxInst PCUICAnnotatedSmash PCUICLiftSubst PCUICUnivSubst PCUICWeakeningEnvTyp PCUICUnivSubstitutionConv PCUICSubslet PCUICContextSelfInstantiation PCUICConstructorObserver.
-From MetaRocq.SafeChecker Require TemplateConversionAgreements PCUICAbstractUniverseIdentity.
+From MetaRocq.SafeChecker Require TemplateConversionAgreements.
+From MetaRocq.PCUIC Require PCUICAbstractUniverseIdentity.
 Local Open Scope type_scope.
 
 Definition nested_raw_open_valid kn depth ind u args md body :=

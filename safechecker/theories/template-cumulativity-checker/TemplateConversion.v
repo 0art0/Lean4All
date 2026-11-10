@@ -12,7 +12,7 @@ From MetaRocq.Common Require Import BasicAst Universes UniversesDec.
 From MetaRocq.Template Require Import Ast AstUtils TemplateBasicAst.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalForms.
 From MetaRocq.PCUIC Require PCUICAst.
-From MetaRocq.SafeChecker Require Import TemplateSyntaxEquality.
+From MetaRocq.TemplatePCUIC Require Import TemplateSyntaxEquality.
 From Stdlib Require Import ssreflect ssrbool.
 Module T := Ast.
 Module E := Ast.Env.

@@ -8,7 +8,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping
   PCUICUnivSubst PCUICBranchInstantiation.
 From MetaRocq.PCUIC.Conversion Require Import PCUICContextSelfInstantiation PCUICUnivSubstitutionConv.
 From MetaRocq.PCUIC.Typing Require Import PCUICWeakeningTyp.
-From MetaRocq.SafeChecker Require Import PCUICTelescopeType.
+From MetaRocq.PCUIC Require Import PCUICTelescopeType.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.

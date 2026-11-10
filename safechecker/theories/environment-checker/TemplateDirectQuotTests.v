@@ -14,15 +14,12 @@ From MetaRocq.Common Require Import BasicAst Universes Environment.
 From MetaRocq.Template Require Import Ast.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICQuotSchemaTyping.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
-From MetaRocq.SafeChecker Require Import TemplateGuardSpecification TemplateDirectInductive
-  TemplateDirectKernelEnvironment TemplateDirectEnvCheck TemplateDirectDeclarationCheck
-  TemplateDirectConstructorCheck TemplateConstructorReadback TemplateStaged
-  TemplateConversion TemplateConversionTwoContexts TemplateConversionBackend
-  TemplateDirectPositivity TemplateDirectCheck TemplateDirectDeclarationTests
-  TemplateDirectInductiveTests TemplateConversionTestFixtures PartialFixpoint
-  TemplateDirectConversionModel.
-From MetaRocq.SafeChecker Require PartialFixpoint.
-From MetaRocq.SafeChecker Require Import PartialFixpoint TemplateConversionTwoContexts TemplateConversionTestFixtures.
+From MetaRocq.SafeChecker Require Import TemplateGuardSpecification TemplateDirectInductive TemplateDirectKernelEnvironment TemplateDirectEnvCheck TemplateDirectDeclarationCheck TemplateDirectConstructorCheck TemplateConstructorReadback TemplateStaged TemplateConversion TemplateConversionTwoContexts TemplateConversionBackend TemplateDirectPositivity TemplateDirectCheck TemplateDirectDeclarationTests TemplateDirectInductiveTests TemplateConversionTestFixtures.
+From MetaRocq.Utils Require Import PartialFixpoint.
+From MetaRocq.SafeChecker Require Import TemplateDirectConversionModel.
+From MetaRocq.Utils Require PartialFixpoint.
+From MetaRocq.Utils Require Import PartialFixpoint.
+From MetaRocq.SafeChecker Require Import TemplateConversionTwoContexts TemplateConversionTestFixtures.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool.
 

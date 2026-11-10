@@ -17,9 +17,9 @@ From MetaRocq.SafeChecker Require PCUICNestedPositivityNormalization TemplateCon
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalRenaming
   PCUICNormalComparisonInduction.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
-From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts
-  TemplateConversionHeadRanks TemplateConversionSplitTotality PartialFixpoint
-  PCUICCertifiedComparisonOrder.
+From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts TemplateConversionHeadRanks TemplateConversionSplitTotality.
+From MetaRocq.Utils Require Import PartialFixpoint.
+From MetaRocq.SafeChecker Require Import PCUICCertifiedComparisonOrder.
 From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConversionGraph UntypedConversionSoundness.
 From Partial Require Import Util Partial PFix.
 From Equations.Prop Require Import DepElim.

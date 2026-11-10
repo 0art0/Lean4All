@@ -205,7 +205,9 @@ End TemplateConversionTwoContextsOrder.
 
 (** * [TemplateConversionTwoContextsGraph] *)
 From MetaRocq.Template Require TemplateBasicAst.
-From MetaRocq.SafeChecker Require TemplateConversionPartial TemplateConversionTwoContexts TemplateSyntaxEquality PartialFixpoint.
+From MetaRocq.SafeChecker Require TemplateConversionPartial TemplateConversionTwoContexts.
+From MetaRocq.TemplatePCUIC Require TemplateSyntaxEquality.
+From MetaRocq.Utils Require PartialFixpoint.
 From Partial Require Util Partial PFix.
 Module TemplateConversionTwoContextsGraph.
 Arguments existT {A P}.

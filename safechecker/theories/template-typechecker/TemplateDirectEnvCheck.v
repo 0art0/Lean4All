@@ -13,9 +13,10 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalComplete.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
   PCUICNormalInjectivity PCUICNormalComparisonInduction.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
-From MetaRocq.SafeChecker Require Import TemplateConversion TemplateEnvUniverses TemplateEnvWalk
-  TemplateBidirectional TemplateDirectCheck TemplateDirectCheckEliminations
-  TemplateDirectCheckCompleteness TemplateDirectDeclarationCheck.
+From MetaRocq.SafeChecker Require Import TemplateConversion.
+From MetaRocq.PCUIC Require Import PCUICEnvUniverses.
+From MetaRocq.TemplatePCUIC Require Import TemplateEnvWalk.
+From MetaRocq.SafeChecker Require Import TemplateBidirectional TemplateDirectCheck TemplateDirectCheckEliminations TemplateDirectCheckCompleteness TemplateDirectDeclarationCheck.
 From MetaRocq.SafeChecker Require Import TemplateDirectConversionModel TemplateConversionTwoContexts TemplateConversionFoundations.
 From MetaRocq.SafeChecker Require Import TemplateConversionCumul.
 From Partial Require Import Util Partial.

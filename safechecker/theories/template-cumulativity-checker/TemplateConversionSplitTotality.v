@@ -14,7 +14,9 @@ From MetaRocq.PCUIC Require PCUICAst PCUICAstUtils PCUICTyping PCUICCumulativity
 From MetaRocq.PCUIC.Conversion Require PCUICArityRaise PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction PCUICNormalComplete PCUICNormalSound.
 From MetaRocq.Template Require Ast.
 From MetaRocq.TemplatePCUIC Require PCUICToTemplate.
-From MetaRocq.SafeChecker Require TemplateConversion TemplateConversionPartial TemplateConversionPartialProofs TemplateConversionOrigins TemplateConversionComparisonRanks TemplateConversionTwoContexts TemplateConversionSplitValues TemplateConversionSplitTypes TemplateConversionSplitNeutrals TemplateConversionVerdicts TemplateSyntaxEquality PCUICSafeConversionComplete PCUICSafeConversionView PCUICSafeConversionAttemptProperties PCUICSafeConversionHeadProgress PCUICSafeConversionHeadComparison.
+From MetaRocq.SafeChecker Require TemplateConversion TemplateConversionPartial TemplateConversionPartialProofs TemplateConversionOrigins TemplateConversionComparisonRanks TemplateConversionTwoContexts TemplateConversionSplitValues TemplateConversionSplitTypes TemplateConversionSplitNeutrals TemplateConversionVerdicts.
+From MetaRocq.TemplatePCUIC Require TemplateSyntaxEquality.
+From MetaRocq.SafeChecker Require PCUICSafeConversionComplete PCUICSafeConversionView PCUICSafeConversionAttemptProperties PCUICSafeConversionHeadProgress PCUICSafeConversionHeadComparison.
 From Equations Require Equations.
 From Stdlib Require ssreflect Logic.Eqdep_dec.
 (** A typing at a sort that is not SProp makes the typed type relevant. *)
@@ -514,7 +516,9 @@ End TemplateConversionTwoContextsValueCoverage.
 
 (** * [TemplateConversionTwoContextsJoint] *)
 From MetaRocq.PCUIC Require PCUICSize.
-From MetaRocq.SafeChecker Require TemplateConversionHeadRanks TemplateConversionPrincipalReaders PCUICCertifiedComparisonOrder PartialFixpoint TemplateConversionVerdicts.
+From MetaRocq.SafeChecker Require TemplateConversionHeadRanks TemplateConversionPrincipalReaders PCUICCertifiedComparisonOrder.
+From MetaRocq.Utils Require PartialFixpoint.
+From MetaRocq.SafeChecker Require TemplateConversionVerdicts.
 From Partial Require Partial PFix.
 From Stdlib Require Lia.
 Module TemplateConversionTwoContextsJoint.

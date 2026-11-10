@@ -279,7 +279,7 @@ End TemplateConversionProjection.
 
 (** * [TemplateConversionReduction] *)
 From MetaRocq.PCUIC Require PCUICInduction.
-From MetaRocq.SafeChecker Require TemplateSyntaxEquality.
+From MetaRocq.TemplatePCUIC Require TemplateSyntaxEquality.
 Module TemplateConversionReduction.
 Arguments existT [A]%_type_scope P%_function_scope x _.
 (** Reduction simulation for the direct Template checker. *)

@@ -1,5 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
-From MetaRocq.SafeChecker Require Import PCUICIndProjCheck.
+From MetaRocq.PCUIC Require Import PCUICIndProjCheck.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalComparisonInduction.
 (** * Predicate and branch context transport shared by direct checkers *)
 From MetaRocq.Utils Require Import utils.

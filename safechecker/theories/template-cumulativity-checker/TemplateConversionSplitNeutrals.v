@@ -23,7 +23,9 @@ From MetaRocq.PCUIC.Typing Require PCUICClosedTyp.
 From MetaRocq.PCUIC.Conversion Require PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalSound.
 From MetaRocq.Template Require Ast.
 From MetaRocq.TemplatePCUIC Require PCUICToTemplate.
-From MetaRocq.SafeChecker Require TemplateConversion TemplateConversionSimulations TemplateConversionVerdicts TemplateSyntaxEquality TemplateConversionPartial PCUICConversionCongruence.
+From MetaRocq.SafeChecker Require TemplateConversion TemplateConversionSimulations TemplateConversionVerdicts.
+From MetaRocq.TemplatePCUIC Require TemplateSyntaxEquality.
+From MetaRocq.SafeChecker Require TemplateConversionPartial PCUICConversionCongruence.
 From Stdlib Require ssreflect ssrbool.
 Module TemplateConversionShortcutSoundness.
 Arguments existT {A P}.
@@ -248,7 +250,8 @@ Proof. destruct xs; [contradiction|]. destruct f; reflexivity. Qed.
 End TemplateConversionShortcutStructure.
 
 (** * [TemplateConversionTwoContextsNeutral] *)
-From MetaRocq.SafeChecker Require TemplateConversionPartialProofs TemplateConversionPrincipalReaders PCUICCertifiedComparisonOrder TemplateConversionTwoContexts PartialFixpoint.
+From MetaRocq.SafeChecker Require TemplateConversionPartialProofs TemplateConversionPrincipalReaders PCUICCertifiedComparisonOrder TemplateConversionTwoContexts.
+From MetaRocq.Utils Require PartialFixpoint.
 From Partial Require Partial PFix.
 Module TemplateConversionTwoContextsNeutral.
 Arguments existT {A P}.

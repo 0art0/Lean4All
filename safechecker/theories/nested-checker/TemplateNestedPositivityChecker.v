@@ -15,7 +15,9 @@ From MetaRocq.Template Require Ast.
 From MetaRocq.SafeChecker Require Import TemplateConversion.
 From MetaRocq.Common Require Universes config Environment EnvironmentTyping.
 From MetaRocq.Template Require AstUtils TemplateBasicAst.
-From MetaRocq.SafeChecker Require TemplateDirectPositivity TemplateIndCheck TemplateConstructorReadback PartialFixpoint TemplateConversionFoundations TemplateBlockReadback.
+From MetaRocq.SafeChecker Require TemplateDirectPositivity TemplateIndCheck TemplateConstructorReadback.
+From MetaRocq.Utils Require PartialFixpoint.
+From MetaRocq.SafeChecker Require TemplateConversionFoundations TemplateBlockReadback.
 From MetaRocq.TemplatePCUIC Require PCUICToTemplateOccurrence PCUICToTemplate.
 From Partial Require Util Partial PFix.
 From MetaRocq.PCUIC Require PCUICAst PCUICAstUtils PCUICTyping PCUICPositivityReduction PCUICPositivitySpecification PCUICCases PCUICContextSubst PCUICCaseInstantiation PCUICUnivSubst PCUICSigmaCalculus.

@@ -2,9 +2,8 @@
 (** Local reduction and inference over a split backend. All calls retain the
     backend's graph, including recursive calls to comparison. *)
 From MetaRocq.Utils Require Import utils.
-From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial
-  TemplateConversionVerdicts TemplateConversionTwoContexts TemplateConversionOrigins TemplateConversionPartialProofs
-  PartialFixpoint.
+From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial TemplateConversionVerdicts TemplateConversionTwoContexts TemplateConversionOrigins TemplateConversionPartialProofs.
+From MetaRocq.Utils Require Import PartialFixpoint.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool.
 Import TemplateConversionLocalModel TemplateConversionTwoContextsGraph.

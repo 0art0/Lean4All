@@ -5,7 +5,9 @@
     all reduction and typed comparisons are recursive calls in the partial fixed point.
     [None] is a failed syntax/metadata/oracle query; divergence is represented
     separately by the domain of the partial fixed point. *)
-From MetaRocq.SafeChecker Require Import TemplateConversion TemplateSyntaxEquality PartialFixpoint.
+From MetaRocq.SafeChecker Require Import TemplateConversion.
+From MetaRocq.TemplatePCUIC Require Import TemplateSyntaxEquality.
+From MetaRocq.Utils Require Import PartialFixpoint.
 From Partial Require Import Util Partial PFix.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import BasicAst Universes.

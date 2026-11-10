@@ -10,9 +10,8 @@ From MetaRocq.PCUIC.Typing Require Import PCUICContextConversionTyp PCUICSubstCo
   PCUICWeakeningTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormalInjectivity.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
-From MetaRocq.SafeChecker Require Import  PCUICGuardAnnotationInterface
-  TemplateBidirectional TemplateAnnotationSearch TemplateCheckCompleteness
-  PCUICTelescopeType.
+From MetaRocq.SafeChecker Require Import PCUICGuardAnnotationInterface TemplateBidirectional TemplateAnnotationSearch TemplateCheckCompleteness.
+From MetaRocq.PCUIC Require Import PCUICTelescopeType.
 From MetaRocq.Template Require Ast.
 From Equations.Prop Require Import DepElim.
 From Stdlib Require Import ssreflect ssrbool Lia.

@@ -170,7 +170,7 @@ CASES = {
         "Definition next_boxed a b (h : next a = next b) : Box (a = b).\n"
         "Proof. noconf h; constructor; reflexivity. Defined."),
     "boxed-noconfusion-partial": (
-        "From MetaRocq.SafeChecker Require Import PartialFixpoint.",
+        "From MetaRocq.Utils Require Import PartialFixpoint.",
         "Definition package := @PartialFixpoint.NoConfusionPackage_orec.\n"
         "Definition homogeneous := @PartialFixpoint.NoConfusionHomPackage_orec."),
     "boxed-noconfusion-byte": (

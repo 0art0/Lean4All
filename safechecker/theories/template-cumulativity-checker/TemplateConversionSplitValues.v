@@ -15,7 +15,8 @@ From MetaRocq.PCUIC.Typing Require PCUICContextConversionTyp PCUICRenameTyp PCUI
 From MetaRocq.PCUIC.Conversion Require PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction PCUICNormalComplete PCUICNormalSound PCUICComputationalNormalSound PCUICNormalForms.
 From MetaRocq.Template Require Ast.
 From MetaRocq.TemplatePCUIC Require PCUICToTemplate.
-From MetaRocq.SafeChecker Require TemplateConversion TemplateConversionPartial TemplateConversionHeadRanks TemplateConversionOrigins TemplateConversionPartialProofs TemplateConversionFoundations TemplateConversionAgreements PCUICConversionCongruence PCUICCertifiedComparisonOrder PCUICSafeConversionView PCUICSafeConversionComplete TemplateConversionTwoContexts TemplateConversionSplitNeutrals TemplateConversionSplitTypes PartialFixpoint.
+From MetaRocq.SafeChecker Require TemplateConversion TemplateConversionPartial TemplateConversionHeadRanks TemplateConversionOrigins TemplateConversionPartialProofs TemplateConversionFoundations TemplateConversionAgreements PCUICConversionCongruence PCUICCertifiedComparisonOrder PCUICSafeConversionView PCUICSafeConversionComplete TemplateConversionTwoContexts TemplateConversionSplitNeutrals TemplateConversionSplitTypes.
+From MetaRocq.Utils Require PartialFixpoint.
 From Partial Require Util Partial PFix.
 From Equations Require Equations.
 From Stdlib Require ssreflect Lia.
@@ -845,7 +846,8 @@ End TemplateConversionTwoContextsRecursiveAgreement.
 
 (** * [TemplateConversionTwoContextsRecursiveSpines] *)
 From MetaRocq.PCUIC Require PCUICAstUtils.
-From MetaRocq.SafeChecker Require TemplateConversionComparisonRanks TemplateSyntaxEquality.
+From MetaRocq.SafeChecker Require TemplateConversionComparisonRanks.
+From MetaRocq.TemplatePCUIC Require TemplateSyntaxEquality.
 Module TemplateConversionTwoContextsRecursiveSpines.
 Arguments existT {A P}.
 (** Applied recursive heads retain the selected declaration and the exact

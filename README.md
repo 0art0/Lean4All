@@ -41,11 +41,12 @@ Exit codes: 0 accept, 1 reject, 2 declined or parse error, 3 usage.
 
 Inside `safechecker/theories`, implementations and their proofs are grouped into
 `pcuic-typechecker`, `template-cumulativity-checker`, `template-typechecker`, `nested-checker`,
-`almost-untyped-template-checker` and `environment-checker`, with shared `support` and checker-facing
-`pipeline` proofs. The
+`almost-untyped-template-checker` and `environment-checker`, with checker-facing
+`pipeline` proofs. Shared PCUIC helpers live in `pcuic/theories`, Template bridge
+helpers in `template/translation`, and `PartialFixpoint` in `utils/theories`. The
 [checker directory guide](safechecker/theories/README.md#checker-directories)
-describes the entry points and dependencies. Existing Rocq module names and
-imports are preserved.
+describes the entry points and dependencies. Checker modules retain their logical
+namespaces; shared helpers use the namespaces of their owning projects.
 
 ## Building
 

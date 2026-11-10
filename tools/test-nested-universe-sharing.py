@@ -44,14 +44,31 @@ MERGED_MODULES = {
     'PCUICCertifiedNormalComputation': 'PCUICComputationalTypeReduction'.split(),
     'TemplateRecovery': 'TemplateRecoveryVariables TemplateRecoverySkeleton'.split(),
     'PartialFixpoint': 'PartialFixpointGraph'.split(),
+    'PCUICEnvUniverses': ['TemplateEnvUniverses'],
     'PCUICNativeTypingCasePositivityTests': 'PCUICNativeTypingConversionCasePositivityTests'.split(),
 }
 MERGED_RENAME = {old: new for new, olds in MERGED_MODULES.items() for old in olds}
 
 def old_file(name):
     text = subprocess.check_output(['git', 'show', f'{args.baseline}:safechecker/theories/{name}.v'], cwd=root, text=True)
-    return re.sub(r'\b(' + '|'.join(sorted(MERGED_RENAME, key=len, reverse=True)) + r')\b',
+    text = re.sub(r'\b(' + '|'.join(sorted(MERGED_RENAME, key=len, reverse=True)) + r')\b',
                   lambda m: MERGED_RENAME[m.group(1)], text)
+    # Historical algorithm prefixes import helpers from their former checker home.
+    owners = {module: 'MetaRocq.PCUIC' for module in (
+        'PCUICAbstractUniverseIdentity', 'PCUICTelescopeType', 'PCUICConstructorType',
+        'PCUICIndProjCheck', 'PCUICEnvUniverses')}
+    owners.update(PartialFixpoint='MetaRocq.Utils',
+                  TemplateSyntaxEquality='MetaRocq.TemplatePCUIC',
+                  TemplateEnvWalk='MetaRocq.TemplatePCUIC')
+    def imports(match):
+        mode, modules = match.groups()
+        return '\n'.join(f'From {owners.get(module, "MetaRocq.SafeChecker")} Require {mode} {module}.'
+                         for module in modules.split())
+    text = re.sub(r'From\s+MetaRocq\.SafeChecker\s+Require\s+(Import|Export)\s+'
+                  r'(\w+(?:\.\w+)*(?:\s+\w+(?:\.\w+)*)*)\s*\.', imports, text)
+    for module, owner in owners.items():
+        text = text.replace(f'MetaRocq.SafeChecker.{module}', f'{owner}.{module}')
+    return text
 
 old_env = old_file('TemplateDirectEnvCheck')
 algorithm = old_env[old_env.index('Section Algorithm.'):old_env.index('End Algorithm.') + len('End Algorithm.')]
@@ -73,10 +90,9 @@ source = '''From Stdlib Require Import Extraction ExtrOCamlInt63 ExtrOCamlFloats
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import BasicAst Universes UniversesDec UnivConstraintType.
 From MetaRocq.Template Require Import Ast AstUtils.
-From MetaRocq.SafeChecker Require Import TemplateNestedPositivityLinks TemplateNestedKernel
- TemplateNestedKernelTests TemplateDirectInductiveTests TemplateDirectDeclarationTests TemplateDirectEnvCheck
- TemplateDirectInductive TemplateDirectArityCheck TemplateDirectDeclarationCheck
- TemplateStaged TemplateConversion TemplateEnvUniverses TemplateGuardSpecification.
+From MetaRocq.SafeChecker Require Import TemplateNestedPositivityLinks TemplateNestedKernel TemplateNestedKernelTests TemplateDirectInductiveTests TemplateDirectDeclarationTests TemplateDirectEnvCheck TemplateDirectInductive TemplateDirectArityCheck TemplateDirectDeclarationCheck TemplateStaged TemplateConversion.
+From MetaRocq.PCUIC Require Import PCUICEnvUniverses.
+From MetaRocq.SafeChecker Require Import TemplateGuardSpecification.
 From Partial Require Import Util Partial.
 ''' + old_env[:old_env.index('Definition direct_ext_levels')] + old_nested[:old_nested.index('Definition nested_finish_constructor_checks')] + old_arity[:old_arity.index('Definition direct_context_assumptions')] + '''
 Module Baseline.

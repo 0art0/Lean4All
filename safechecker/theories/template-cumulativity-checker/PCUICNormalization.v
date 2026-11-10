@@ -1,5 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
-From MetaRocq.SafeChecker Require Import PCUICIndProjCheck.
+From MetaRocq.PCUIC Require Import PCUICIndProjCheck.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalComparisonInduction.
 (** * Shared normalization certificate types and constructors.
 

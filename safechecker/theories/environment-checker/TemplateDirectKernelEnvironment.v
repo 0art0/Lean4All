@@ -12,11 +12,12 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICNormalCertificate PCUICNormalComparisonInduction.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Export TemplateDirectInductiveCorrectness.
-From MetaRocq.SafeChecker Require Import TemplateGuardSpecification TemplateDirectInductiveCorrectness
-  TemplateDirectInductive TemplateDirectEnvCheck TemplateDirectDeclarationCheck TemplateDirectCheck
-  TemplateDirectCheckCompleteness TemplateDirectConversionModel TemplateStaged
-  TemplateEnvUniverses TemplateEnvWalk TemplateDirectArityCheck PCUICIndProjCheck
-  TemplateUniformityPrimitives TemplateDeclarationUniformity TemplateDeclarationUniformityKernel.
+From MetaRocq.SafeChecker Require Import TemplateGuardSpecification TemplateDirectInductiveCorrectness TemplateDirectInductive TemplateDirectEnvCheck TemplateDirectDeclarationCheck TemplateDirectCheck TemplateDirectCheckCompleteness TemplateDirectConversionModel TemplateStaged.
+From MetaRocq.PCUIC Require Import PCUICEnvUniverses.
+From MetaRocq.TemplatePCUIC Require Import TemplateEnvWalk.
+From MetaRocq.SafeChecker Require Import TemplateDirectArityCheck.
+From MetaRocq.PCUIC Require Import PCUICIndProjCheck.
+From MetaRocq.SafeChecker Require Import TemplateUniformityPrimitives TemplateDeclarationUniformity TemplateDeclarationUniformityKernel.
 From Partial Require Import Util Partial.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
