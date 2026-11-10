@@ -360,6 +360,60 @@ Definition mvp_classify (C : kername) (uv : Instance.t) (n : nat) (ics : list na
     end
   end.
 
+(** ** G7e (E4, B13): the sort of a copy
+
+    A capture becomes a field of every constructor of every copy of its
+    key, so [check_ind_sorts] of the compiled block asks every capture sort
+    to be below the sort of the copy.  [mvp_cap_sorts_okb] is the
+    graph-free sufficient test of G6b (the capture sort is propositional,
+    or [Set], or the container body's own sort): when it holds, the copy
+    keeps the instantiated sort of the container body, as before G7e.
+    Otherwise the copy is compiled at the supremum of that sort and the
+    capture sorts ([mvp_sort_lift]), which dominates the captures by
+    construction; no inequality is decided against the constraint graph. *)
+Definition mvp_cap_sort_okb (s : sort) (nb : nested_binder) : bool :=
+  Sort.is_propositional nb.(nb_sort) || (nb.(nb_sort) == Sort.type0) || (nb.(nb_sort) == s).
+
+Definition mvp_cap_sorts_okb (caps : list nested_binder) (ui : Instance.t) (cmd : mutual_inductive_body) : bool :=
+  forallb (fun bc => forallb (mvp_cap_sort_okb bc.(ind_sort)@[ui]) caps) cmd.(ind_bodies).
+
+Definition mvp_sort_lift (caps : list nested_binder) (s : sort) : sort :=
+  match s with
+  | sType _ => fold_left (fun a nb => Sort.sup a nb.(nb_sort)) caps s
+  | _ => s
+  end.
+
+Definition mvp_cap_sort (caps : list nested_binder) (ui : Instance.t) (cmd : mutual_inductive_body) (s : sort) : sort :=
+  if mvp_cap_sorts_okb caps ui cmd then s else mvp_sort_lift caps s.
+
+Lemma mvp_cap_sort_id caps ui cmd s : mvp_cap_sorts_okb caps ui cmd = true -> mvp_cap_sort caps ui cmd s = s.
+Proof. rewrite /mvp_cap_sort. now intros ->. Qed.
+
+Lemma mvp_cap_sorts_okb_nil ui cmd : mvp_cap_sorts_okb [] ui cmd = true.
+Proof. rewrite /mvp_cap_sorts_okb. now apply forallb_forall. Qed.
+
+Lemma mvp_sort_lift_type caps u : exists u', mvp_sort_lift caps (sType u) = sType u'.
+Proof.
+  cbn. induction caps as [|nb caps IH] in u |- *; cbn; [now exists u|].
+  destruct nb.(nb_sort) as [| |w]; cbn; apply IH.
+Qed.
+
+Lemma mvp_sort_lift_propositional caps s : Sort.is_propositional (mvp_sort_lift caps s) = Sort.is_propositional s.
+Proof.
+  destruct s as [| |u]; try reflexivity. destruct (mvp_sort_lift_type caps u) as [u' ->]. reflexivity.
+Qed.
+
+Lemma mvp_cap_sort_propositional caps ui cmd s :
+  Sort.is_propositional (mvp_cap_sort caps ui cmd s) = Sort.is_propositional s.
+Proof. rewrite /mvp_cap_sort. destruct mvp_cap_sorts_okb; [reflexivity|apply mvp_sort_lift_propositional]. Qed.
+
+(** Replacing the sort annotation of a declaration. *)
+Definition mvp_set_sort (s : sort) (d : context_decl) : context_decl :=
+  {| decl_name := d.(decl_name); decl_body := d.(decl_body); decl_type := d.(decl_type); decl_sort := s |}.
+
+Lemma mvp_set_sort_id d : mvp_set_sort d.(decl_sort) d = d.
+Proof. now destruct d. Qed.
+
 Section Compile.
 Context (Σ : global_declarations) (kn target : kername) (md : mutual_inductive_body).
 
@@ -804,6 +858,14 @@ Definition mvp_key_caps (k : mvp_key) : list nested_binder :=
   | None => []
   end.
 
+(** G7e (E4): the sort at which the copies of the key [k] read a sort of
+    the container [cmd] (identity when [mvp_cap_sorts_okb] holds). *)
+Definition mvp_key_sort (k : mvp_key) (cmd : mutual_inductive_body) (s : sort) : sort :=
+  mvp_cap_sort (mvp_key_caps k) k.1.2 cmd s.
+
+Lemma mvp_key_sort_id k cmd s : mvp_cap_sorts_okb (mvp_key_caps k) k.1.2 cmd = true -> mvp_key_sort k cmd s = s.
+Proof. apply mvp_cap_sort_id. Qed.
+
 (** Every occurrence of the block is simple ([mvp_occ_simpleb]). *)
 Fixpoint mvp_fields_simpleb (g q : nat) (T : context) : bool :=
   match T with
@@ -939,7 +1001,7 @@ Definition mvp_copy_field_m (C : kername) (cmd : mutual_inductive_body) (k : mvp
   match mvp_classify C uv n (mvp_icounts cmd) q tc with
   | mk_rec b idx => ref b q idx
   | mk_pi na s1 s2 X b idx =>
-    nfv_product na (subst_instance k.1.2 s1) (subst_instance k.1.2 s2)
+    nfv_product na (subst_instance k.1.2 s1) (mvp_key_sort k cmd (subst_instance k.1.2 s2))
       (subst (List.rev k.2) q (subst_instance k.1.2 X)) (ref b (S q) idx)
   | mk_fixed =>
     (* G6 (A): a recognised β-field is read at its β-reduct *)
@@ -959,6 +1021,113 @@ Definition mvp_inst_sorts (u : Instance.t) (T : context) : context :=
   map (fun d => {| decl_name := d.(decl_name); decl_body := d.(decl_body); decl_type := d.(decl_type);
                    decl_sort := subst_instance u d.(decl_sort) |}) T.
 
+(** G7e (E4): the sort annotations that follow the sort of a copy.  In a
+    source constructor an occurrence field is typed at the sort of its copy;
+    in a container constructor (sorts already instantiated) a recursive
+    field is typed at the sort of the copy it refers to, a function field
+    at the product sort.  All are the identity when [mvp_cap_sorts_okb]
+    holds for the key. *)
+Definition mvp_orig_sort (g q : nat) (d : context_decl) : sort :=
+  match mvp_occurrence g q d.(decl_type) with
+  | Some (_, k) =>
+    match mvp_container k with
+    | Some cmd => mvp_key_sort k cmd d.(decl_sort)
+    | None => d.(decl_sort)
+    end
+  | None => d.(decl_sort)
+  end.
+
+Fixpoint mvp_orig_sorts (g q : nat) (T : context) : context :=
+  match T with
+  | [] => []
+  | d :: T => mvp_set_sort (mvp_orig_sort g q d) d :: mvp_orig_sorts g (S q) T
+  end.
+
+Definition mvp_copy_sort (C : kername) (cmd : mutual_inductive_body) (k : mvp_key) (q : nat) (d : context_decl) : sort :=
+  match mvp_classify C (abstract_instance cmd.(ind_universes)) cmd.(ind_npars) (mvp_icounts cmd) q d.(decl_type) with
+  | mk_rec _ _ => mvp_key_sort k cmd d.(decl_sort)
+  | mk_pi _ s1 s2 _ _ _ =>
+    if mvp_cap_sorts_okb (mvp_key_caps k) k.1.2 cmd then d.(decl_sort)
+    else Sort.sort_of_product (subst_instance k.1.2 s1) (mvp_key_sort k cmd (subst_instance k.1.2 s2))
+  | mk_fixed => d.(decl_sort)
+  end.
+
+Fixpoint mvp_copy_sorts (C : kername) (cmd : mutual_inductive_body) (k : mvp_key) (q : nat) (T : context) : context :=
+  match T with
+  | [] => []
+  | d :: T => mvp_set_sort (mvp_copy_sort C cmd k q d) d :: mvp_copy_sorts C cmd k (S q) T
+  end.
+
+Lemma mvp_orig_sorts_length g q T : #|mvp_orig_sorts g q T| = #|T|.
+Proof. induction T as [|d T IH] in q |- *; cbn; [reflexivity|]. now rewrite IH. Qed.
+
+Lemma mvp_orig_sorts_nth g q T i d : nth_error (mvp_orig_sorts g q T) i = Some d ->
+  { d0 : context_decl | nth_error T i = Some d0 /\ d = mvp_set_sort (mvp_orig_sort g (q + i) d0) d0 }.
+Proof.
+  induction T as [|d0 T IH] in q, i |- *; [destruct i; discriminate|]. destruct i as [|i]; cbn.
+  - intros [= <-]. exists d0. now rewrite Nat.add_0_r.
+  - intros h. destruct (IH _ _ h) as [d1 [h1 ->]]. exists d1. split; [exact h1|]. now rewrite -Nat.add_succ_comm.
+Qed.
+
+Lemma mvp_orig_sorts_nth_some g q T i d0 : nth_error T i = Some d0 ->
+  nth_error (mvp_orig_sorts g q T) i = Some (mvp_set_sort (mvp_orig_sort g (q + i) d0) d0).
+Proof.
+  induction T as [|d1 T IH] in q, i |- *; [destruct i; discriminate|]. destruct i as [|i]; cbn.
+  - intros [= <-]. now rewrite Nat.add_0_r.
+  - intros h. rewrite (IH _ _ h). now rewrite -Nat.add_succ_comm.
+Qed.
+
+Lemma mvp_orig_sorts_app g q T1 T2 :
+  mvp_orig_sorts g q (T1 ++ T2) = mvp_orig_sorts g q T1 ++ mvp_orig_sorts g (q + #|T1|) T2.
+Proof.
+  induction T1 as [|d T1 IH] in q |- *; cbn; [now rewrite Nat.add_0_r|]. now rewrite IH -Nat.add_succ_comm.
+Qed.
+
+Lemma mvp_orig_sorts_types g q T : map decl_type (mvp_orig_sorts g q T) = map decl_type T.
+Proof. induction T as [|d T IH] in q |- *; cbn; [reflexivity|]. now rewrite IH. Qed.
+
+Lemma mvp_copy_sorts_length C cmd k q T : #|mvp_copy_sorts C cmd k q T| = #|T|.
+Proof. induction T as [|d T IH] in q |- *; cbn; [reflexivity|]. now rewrite IH. Qed.
+
+Lemma mvp_copy_sorts_nth C cmd k q T i d : nth_error (mvp_copy_sorts C cmd k q T) i = Some d ->
+  { d0 : context_decl | nth_error T i = Some d0 /\ d = mvp_set_sort (mvp_copy_sort C cmd k (q + i) d0) d0 }.
+Proof.
+  induction T as [|d0 T IH] in q, i |- *; [destruct i; discriminate|]. destruct i as [|i]; cbn.
+  - intros [= <-]. exists d0. now rewrite Nat.add_0_r.
+  - intros h. destruct (IH _ _ h) as [d1 [h1 ->]]. exists d1. split; [exact h1|]. now rewrite -Nat.add_succ_comm.
+Qed.
+
+Lemma mvp_copy_sorts_app C cmd k q T1 T2 :
+  mvp_copy_sorts C cmd k q (T1 ++ T2) = mvp_copy_sorts C cmd k q T1 ++ mvp_copy_sorts C cmd k (q + #|T1|) T2.
+Proof.
+  induction T1 as [|d T1 IH] in q |- *; cbn; [now rewrite Nat.add_0_r|]. now rewrite IH -Nat.add_succ_comm.
+Qed.
+
+Lemma mvp_copy_sorts_types C cmd k q T : map decl_type (mvp_copy_sorts C cmd k q T) = map decl_type T.
+Proof. induction T as [|d T IH] in q |- *; cbn; [reflexivity|]. now rewrite IH. Qed.
+
+(** When the capture sort test holds for the key, nothing changes. *)
+Lemma mvp_copy_sorts_id C cmd k q T : mvp_cap_sorts_okb (mvp_key_caps k) k.1.2 cmd = true ->
+  mvp_copy_sorts C cmd k q T = T.
+Proof.
+  intros h. induction T as [|d T IH] in q |- *; cbn; [reflexivity|]. rewrite IH. f_equal.
+  rewrite /mvp_copy_sort h. destruct mvp_classify; rewrite ?mvp_key_sort_id //; apply mvp_set_sort_id.
+Qed.
+
+Lemma mvp_orig_sorts_id g q T :
+  (forall i d ind k cmd, nth_error T i = Some d -> mvp_occurrence g (q + i) d.(decl_type) = Some (ind, k) ->
+     mvp_container k = Some cmd -> mvp_cap_sorts_okb (mvp_key_caps k) k.1.2 cmd = true) ->
+  mvp_orig_sorts g q T = T.
+Proof.
+  induction T as [|d T IH] in q |- *; intros h; cbn; [reflexivity|]. rewrite IH.
+  - intros i d' ind k cmd hi ho hc. apply (h (S i) d' ind k cmd hi); [|exact hc]. now rewrite -Nat.add_succ_comm.
+  - f_equal. rewrite /mvp_orig_sort.
+    destruct (mvp_occurrence g q d.(decl_type)) as [[ind k]|] eqn:ho; [|apply mvp_set_sort_id].
+    destruct (mvp_container k) as [cmd|] eqn:hc; [|apply mvp_set_sort_id].
+    rewrite mvp_key_sort_id; [|apply mvp_set_sort_id].
+    apply (h 0 d ind k cmd eq_refl); [|exact hc]. now rewrite Nat.add_0_r.
+Qed.
+
 (** ** Constructors and bodies *)
 
 Fixpoint mvp_fields (field : nat -> term -> nested_field_view) (q : nat) (T : context)
@@ -970,7 +1139,8 @@ Fixpoint mvp_fields (field : nat -> term -> nested_field_view) (q : nat) (T : co
   end.
 
 Definition mvp_original_constructor (c : constructor_body) : ident * nested_constructor_view :=
-  (c.(cstr_name), mvp_fields (mvp_original_field (mvp_first_occ (List.rev c.(cstr_args)))) 0 (List.rev c.(cstr_args))
+  (c.(cstr_name), mvp_fields (mvp_original_field (mvp_first_occ (List.rev c.(cstr_args)))) 0
+     (mvp_orig_sorts (mvp_first_occ (List.rev c.(cstr_args))) 0 (List.rev c.(cstr_args)))
      (fun q => mvp_params_at mvp_npars q ++ map (nested_map_names mvp_rename) c.(cstr_indices))).
 
 Definition mvp_elimination (b : one_inductive_body) : allowed_eliminations :=
@@ -999,7 +1169,7 @@ Definition mvp_copy_cindices (k : mvp_key) (c : constructor_body) (q : nat) : li
 Definition mvp_copy_constructor C cmd k (c : constructor_body) : ident * nested_constructor_view :=
   let m := #|mvp_key_caps k| in
   (c.(cstr_name), nested_parameters_prepend (mvp_key_caps k)
-     (mvp_fields (mvp_copy_field C cmd k) 0 (List.rev (mvp_inst_sorts k.1.2 c.(cstr_args)))
+     (mvp_fields (mvp_copy_field C cmd k) 0 (mvp_copy_sorts C cmd k 0 (List.rev (mvp_inst_sorts k.1.2 c.(cstr_args))))
        (fun q => mvp_params_at mvp_npars (m + q) ++ mvp_cap_args m q ++ mvp_copy_cindices k c q))).
 
 (** G5: the copy of an indexed container body has the container indices
@@ -1013,7 +1183,7 @@ Definition mvp_copy_indices (k : mvp_key) (b : one_inductive_body) : list nested
 
 Definition mvp_copy_body C cmd k (b : one_inductive_body) : nested_body_view :=
   {| nbv_name := b.(ind_name); nbv_captures := mvp_key_caps k; nbv_indices := mvp_copy_indices k b;
-     nbv_sort := subst_instance k.1.2 b.(ind_sort);
+     nbv_sort := mvp_key_sort k cmd (subst_instance k.1.2 b.(ind_sort));
      nbv_elimination := mvp_elimination b; nbv_relevance := b.(ind_relevance);
      nbv_constructors := map (mvp_copy_constructor C cmd k) b.(ind_ctors) |}.
 
@@ -1031,6 +1201,85 @@ Definition mvp_copies : list nested_body_view := concat (map mvp_copies_of mvp_k
 
 Definition mvp_compile : mutual_inductive_body :=
   nested_declaration_block target md.(ind_universes) mvp_params mvp_originals mvp_copies.
+
+(** ** G7e (E4): the compiler as it was before the sort of a copy could be lifted
+
+    [mvp_compile_ref] is the compiler of G7e-1 and before: a copy has the
+    instantiated sort of its container body, and every field keeps the
+    sort annotation of the source.  It is a reference only (nothing is
+    proved about its output); [mvp_compile_ref_eq] says that [mvp_compile]
+    is this very block as soon as every key passes [mvp_cap_sorts_okb],
+    which the capture gate required before E4. *)
+Definition mvp_ref_copy_field_m (C : kername) (cmd : mutual_inductive_body) (k : mvp_key) (m q : nat) (tc : term)
+  : nested_field_view :=
+  let n := cmd.(ind_npars) in
+  let uv := abstract_instance cmd.(ind_universes) in
+  let ref b d idx := nfv_container (mkInd C b) k.1.2 k.2 (mvp_params_at mvp_npars (m + d))
+    (mvp_cap_args m d ++ map (fun t => subst (List.rev k.2) d (subst_instance k.1.2 t)) idx) (mvp_base k + b) in
+  match mvp_classify C uv n (mvp_icounts cmd) q tc with
+  | mk_rec b idx => ref b q idx
+  | mk_pi na s1 s2 X b idx =>
+    nfv_product na (subst_instance k.1.2 s1) (subst_instance k.1.2 s2)
+      (subst (List.rev k.2) q (subst_instance k.1.2 X)) (ref b (S q) idx)
+  | mk_fixed =>
+    mvp_view_of_term target mvp_instance (mvp_beta_or target (subst (List.rev k.2) q (subst_instance k.1.2 tc)))
+  end.
+Definition mvp_ref_copy_field (C : kername) (cmd : mutual_inductive_body) (k : mvp_key) (q : nat) (tc : term)
+  : nested_field_view := mvp_ref_copy_field_m C cmd k #|mvp_key_caps k| q tc.
+Definition mvp_ref_original_constructor (c : constructor_body) : ident * nested_constructor_view :=
+  (c.(cstr_name), mvp_fields (mvp_original_field (mvp_first_occ (List.rev c.(cstr_args)))) 0 (List.rev c.(cstr_args))
+     (fun q => mvp_params_at mvp_npars q ++ map (nested_map_names mvp_rename) c.(cstr_indices))).
+Definition mvp_ref_original_body (b : one_inductive_body) : nested_body_view :=
+  {| nbv_name := b.(ind_name); nbv_captures := []; nbv_indices := mvp_original_indices b; nbv_sort := b.(ind_sort);
+     nbv_elimination := mvp_elimination b; nbv_relevance := b.(ind_relevance);
+     nbv_constructors := map mvp_ref_original_constructor b.(ind_ctors) |}.
+Definition mvp_ref_copy_constructor C cmd k (c : constructor_body) : ident * nested_constructor_view :=
+  let m := #|mvp_key_caps k| in
+  (c.(cstr_name), nested_parameters_prepend (mvp_key_caps k)
+     (mvp_fields (mvp_ref_copy_field C cmd k) 0 (List.rev (mvp_inst_sorts k.1.2 c.(cstr_args)))
+       (fun q => mvp_params_at mvp_npars (m + q) ++ mvp_cap_args m q ++ mvp_copy_cindices k c q))).
+Definition mvp_ref_copy_body C cmd k (b : one_inductive_body) : nested_body_view :=
+  {| nbv_name := b.(ind_name); nbv_captures := mvp_key_caps k; nbv_indices := mvp_copy_indices k b;
+     nbv_sort := subst_instance k.1.2 b.(ind_sort);
+     nbv_elimination := mvp_elimination b; nbv_relevance := b.(ind_relevance);
+     nbv_constructors := map (mvp_ref_copy_constructor C cmd k) b.(ind_ctors) |}.
+Definition mvp_ref_copies_of (k : mvp_key) : list nested_body_view :=
+  match mvp_container k with
+  | Some cmd => map (mvp_ref_copy_body k.1.1 cmd k) cmd.(ind_bodies)
+  | None => []
+  end.
+Definition mvp_ref_originals : list nested_body_view := map mvp_ref_original_body md.(ind_bodies).
+Definition mvp_ref_copies : list nested_body_view := concat (map mvp_ref_copies_of mvp_keys).
+Definition mvp_compile_ref : mutual_inductive_body :=
+  nested_declaration_block target md.(ind_universes) mvp_params mvp_ref_originals mvp_ref_copies.
+
+Lemma mvp_fields_ext (f f' : nat -> term -> nested_field_view) q T res :
+  (forall q t, f q t = f' q t) -> mvp_fields f q T res = mvp_fields f' q T res.
+Proof. intros h. induction T as [|d T IH] in q |- *; cbn; [reflexivity|]. now rewrite h IH. Qed.
+
+Lemma mvp_copy_field_ref C cmd k q tc : mvp_cap_sorts_okb (mvp_key_caps k) k.1.2 cmd = true ->
+  mvp_copy_field C cmd k q tc = mvp_ref_copy_field C cmd k q tc.
+Proof.
+  intros h. rewrite /mvp_copy_field /mvp_ref_copy_field /mvp_copy_field_m /mvp_ref_copy_field_m.
+  destruct mvp_classify; rewrite ?(mvp_key_sort_id _ _ _ h) //.
+Qed.
+
+Lemma mvp_copy_body_ref C cmd k b : mvp_cap_sorts_okb (mvp_key_caps k) k.1.2 cmd = true ->
+  mvp_copy_body C cmd k b = mvp_ref_copy_body C cmd k b.
+Proof.
+  intros h. rewrite /mvp_copy_body /mvp_ref_copy_body (mvp_key_sort_id _ _ _ h). f_equal.
+  apply map_ext. intros c. rewrite /mvp_copy_constructor /mvp_ref_copy_constructor (mvp_copy_sorts_id _ _ _ _ _ h).
+  f_equal. f_equal. apply mvp_fields_ext. intros q t. exact (mvp_copy_field_ref C cmd k q t h).
+Qed.
+
+Lemma mvp_copies_ref :
+  (forall k cmd, In k mvp_keys -> mvp_container k = Some cmd -> mvp_cap_sorts_okb (mvp_key_caps k) k.1.2 cmd = true) ->
+  mvp_copies = mvp_ref_copies.
+Proof.
+  intros h. rewrite /mvp_copies /mvp_ref_copies. f_equal. apply map_ext_in. intros k hk.
+  rewrite /mvp_copies_of /mvp_ref_copies_of. destruct (mvp_container k) as [cmd|] eqn:hc; [|reflexivity].
+  apply map_ext. intros b. exact (mvp_copy_body_ref _ _ _ _ (h k cmd hk hc)).
+Qed.
 
 End Compile.
 

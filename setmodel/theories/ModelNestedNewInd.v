@@ -916,18 +916,18 @@ Section NewInd.
     destruct (nth_error (ctor' i b c).(cstr_args) q) as [dd'|] eqn:hq';
       [|apply nth_error_None in hq'; lia].
     exists dd'. split; [reflexivity|].
-    move: hq'. rw /ctor' /= nth_error_rev.
-    { move: hlq. rw -hlen /ctor' /= List.length_rev. lia. }
+    move: hq'. rw /ctor' /= (ST.ctor_orig_sorts rest kn tg md copy deps b hbi c hci) nth_error_rev.
+    { move: hlq. rw -hlen /ctor' /= (ST.ctor_orig_sorts rest kn tg md copy deps b hbi c hci) List.length_rev. lia. }
     rw List.rev_involutive List.length_rev.
     intros h. destruct (ncf_nth _ _ _ _ _ _ _ _ _ h) as [d0 [h1 [h2 h3]]].
     rw nth_error_rev in h1.
-    { rw List.length_rev. move: hlq hlen. rw /ctor' /= !List.length_rev. lia. }
+    { rw List.length_rev. move: hlq hlen. rw /ctor' /= (ST.ctor_orig_sorts rest kn tg md copy deps b hbi c hci) !List.length_rev. lia. }
     move: h1. rw List.rev_involutive.
     have el : #|nested_constructor_fields tg (mvp_instance md) o
         (mvp_fields (mvp_original_field rest kn tg md (mvp_first_occ rest kn (List.rev (cstr_args c)))) 0 (List.rev (cstr_args c))
            (fun q0 => mvp_params_at (mvp_npars md) q0 ++ map (nested_map_names (mvp_rename kn tg)) (cstr_indices c)))|
       = #|c.(cstr_args)|.
-    { move: hlen. rw /ctor' /= List.length_rev. exact. }
+    { move: hlen. rw /ctor' /= (ST.ctor_orig_sorts rest kn tg md copy deps b hbi c hci) List.length_rev. exact. }
     rw el List.length_rev. replace (#|cstr_args c| - S (#|cstr_args c| - S q)) with q by lia.
     rw hq. intros [= <-]. split; [exact h2|].
     rw h3 /mvp_original_field hocc. exact (mvp_view_of_term_target _ _ _ _).

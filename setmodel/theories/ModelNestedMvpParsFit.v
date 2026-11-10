@@ -35,13 +35,13 @@ Qed.
 
 (** G7b-1: the same for a direct argument at closed index arguments. *)
 Lemma mvp_idirect_arg_compiled Σ kn target md ui a p : kn <> target ->
-  mvp_idirect_arg_mb Σ target md 0 ui a p = true -> p.(decl_body) = None ->
+  mvp_idirect_arg_mb None Σ target md 0 ui a p = true -> p.(decl_body) = None ->
   exists j body idx, a = tInd (mkInd target j) (Instance.of_level_instance (abstract_instance (mvp_compile Σ kn target md).(ind_universes)))
       (mvp_params_at (mvp_compile Σ kn target md).(ind_npars) 0 ++ idx) /\
     nth_error (mvp_compile Σ kn target md).(ind_bodies) j = Some body /\
     subst_instance ui p.(decl_type) = tSort body.(ind_sort) /\ p.(decl_body) = None.
 Proof.
-  intros ne h hp. destruct (mvp_idirect_arg_mb_inv _ _ _ _ _ _ _ h) as (j & b & idx & -> & hb & ht & _).
+  intros ne h hp. destruct (mvp_idirect_arg_mb_inv _ _ _ _ _ _ _ _ h) as (j & b & idx & -> & hb & ht & _).
   eexists j, _, idx. split; [|split; [exact (mvp_compile_original_body Σ kn target md j b hb)|split; [exact ht|exact hp]]].
   cbn. rw /mvp_params List.length_rev length_map. reflexivity.
 Qed.

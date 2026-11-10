@@ -465,6 +465,33 @@ with an applied index. On the re-annotated typing block the gate still
 fails; the remaining obstacles (B3, B6, B13, B14, U1) are listed in the
 handoff's G7e design pass, which is stopped for a decision.
 
+G7e-1 is done (2026-11-10, decision E3): key telescopes, lambda domains and
+capture types of capture-mode copies may mention declared monomorphic
+universe levels. The universe-free test is kept as the first alternative;
+the second is a declared-levels test against the non-variable levels of the
+source block and of the container (computed from declarations, so the gate
+and the final theorems keep their statements). New accepted shape:
+`ubox (P : Type@{u} -> Type@{u+1})` with the key `fun _ : Type@{u} => Tree`
+(`ue3_*` tests); the same shape over `Prop` stays rejected. On the
+re-annotated typing block the key-argument check of `ctx_inst` now passes.
+
+G7e-2 is done (2026-11-10, decision E4): a capture may live at a sort that
+is not the sort of the container. The capture sort test is no longer a gate
+condition; it is the compiler's switch. When it passes, the compiled target
+is literally the previous one (`mvp_compile_ref_eq`,
+`mvp_compile_g7e1_unchanged`); otherwise the copy is compiled at the `sup`
+of the container sort and the capture sorts, and the sort annotations naming
+it follow. Every inequality needed comes from `sup` and from the source's
+own `check_ind_sorts`; nothing is decided against the constraint graph.
+New accepted shape: `e4_lifted_accepted` (`sbox`/`stree_in` tests).
+
+Status after G7e-2: index contexts over container parameters (item 6 of the
+G7e design) are decided but not implemented; the handoff has the analysis
+and a scoped plan (the instantiated index context must be closed). On the
+re-annotated typing block the remaining failures are implicit cumulativity
+(B14, decision E2 pending) and βδι normalisation (E1); the per-conjunct
+table is in the handoff.
+
 `ModelRealizedEnvironment.v` proves typing/conversion soundness and conditional
 consistency for an explicit semantic environment satisfying the full model
 contract. Successful emission reading constructs that contract for the ordinary

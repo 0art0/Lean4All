@@ -1307,16 +1307,17 @@ Definition mvp_lam_target_arg (ui : Instance.t) (a : term) (p : context_decl) : 
     mvp_check (lookup_global Σ.(declarations)) mvp_mono_inst [] A (tSort sA).
 
 Definition mvp_target_arg_g (ui : Instance.t) (a : term) (p : context_decl) : Prop :=
-  mvp_target_arg kt mt ui a p \/ (p.(decl_body) = None /\ mvp_closed_arg_okb Σ.(declarations) ui a p = true) \/
+  mvp_target_arg kt mt ui a p \/ (p.(decl_body) = None /\ mvp_closed_arg_okb None Σ.(declarations) ui a p = true) \/
   mvp_lam_target_arg ui a p \/ mvp_itarget_arg ui a p.
 
-Lemma mvp_closed_arg_mem ui a p γ γ' : mvp_closed_arg_okb Σ.(declarations) ui a p = true ->
+Lemma mvp_closed_arg_mem ue (hue : mvp_ue_ok ue (global_ext_levels (Σ, φ))) ui a p γ γ' :
+  mvp_closed_arg_okb ue Σ.(declarations) ui a p = true ->
   interp g w γ a ∈ interp g (subst_instance_valuation ui v) γ' p.(decl_type).
 Proof.
   intros hok. destruct (andb_prop _ _ hok) as [hok1 hck]. destruct (andb_prop _ _ hok1) as [hok2 _].
   destruct (andb_prop _ _ hok2) as [hok3 _]. destruct (andb_prop _ _ hok3) as [hcu hfree].
   have ht : (Σ, φ) ;;; [] |- a : subst_instance ui p.(decl_type).
-  { exact (mvp_check_sound _ _ (Σ, φ) (fun _ => eq_refl) (mvp_mono_inst_sound _) [] a _ hck localenv_nil (mvp_univ_free_wf _ a hfree)). }
+  { exact (mvp_check_sound _ _ (Σ, φ) (fun _ => eq_refl) (mvp_mono_inst_sound _) [] a _ hck localenv_nil (mvp_ufreeb_wf _ ue a hue hfree)). }
   destruct ((realized_sound_in Σ g φ Σ modeled wellformed eq_refl).1 [] a _ ht) as [hw hb].
   destruct hb as [hm _].
   have m := hm v γ' valid ttS.
@@ -1361,7 +1362,7 @@ Proof.
   - cbn. rw hb. split; [|exact (IH _)].
     refine (transpS (fun X => _ ∈ X) (interp_closedu_instance g ui u v γ _ (rm_ok _ _ modeled) cu) _).
     rw hty. exact (mvp_target_arg_small Bs j body hl fit found).
-  - cbn. rw hb. split; [|exact (IH _)]. exact (mvp_closed_arg_mem ui a p _ γ hc).
+  - cbn. rw hb. split; [|exact (IH _)]. exact (mvp_closed_arg_mem None I ui a p _ γ hc).
   - have hb : p.(decl_body) = None by destruct hlam as (? & ? & ? & ? & ? & ? & _ & _ & _ & hb & _).
     cbn. rw hb. split; [|exact (IH _)]. exact (mvp_lam_arg_mem ui cu Bs a p γ hl fit hlam).
   - cbn. rw hb. split; [|exact (IH _)].
@@ -1395,7 +1396,7 @@ Theorem mvp_copy_pars_fit {cf : checker_flags} (Σ : global_env) (wellformed : w
   (hD : forall c d, lookup_global D c = Some d -> lookup_global Σ.(declarations) c = Some d)
   (k : mvp_key) cmd Bs : closedu_instance 0 k.1.2 ->
   #|cmd.(ind_params)| = cmd.(ind_npars) -> forallb is_assumption cmd.(ind_params) ->
-  mvp_args_okb D target md k cmd = true ->
+  mvp_args_okb None D target md k cmd = true ->
   #|Bs| = #|md.(ind_params)| ->
   pars_fit g (mvp_compile D kn target md) (subst_instance_valuation u v) Bs ->
   pars_fit g cmd (subst_instance_valuation k.1.2 v)
@@ -1412,7 +1413,7 @@ Proof.
     + exact (mvp_direct_arg_ok_compiled D kn target md k.1.2 a p ne h (hpa' p (or_introl eq_refl))).
     + split; [exact (hpa' p (or_introl eq_refl))|]. move: h. rw /mvp_closed_arg_okb.
       move=> /andP [h1 h2]. rw h1 /=. exact (mvp_check_mono _ _ _ hD _ _ _ h2).
-    + destruct (mvp_lam_arg_okb_inv _ _ _ _ _ _ h) as (na & na' & sA & b & j & bd & A & -> & ep & hrel & hcu & hfree & hca & hck & hr & hb & eb & hbi).
+    + destruct (mvp_lam_arg_okb_inv _ _ _ _ _ _ _ h) as (na & na' & sA & b & j & bd & A & -> & ep & hrel & hcu & hfree & hca & hck & hr & hb & eb & hbi).
       subst b. have hc := mvp_compile_original_body D kn target md j bd hb.
       refine (ex_intro _ na (ex_intro _ na' (ex_intro _ sA (ex_intro _ j (ex_intro _ _ (ex_intro _ A (conj _ (conj hc _)))))))).
       { cbn. rw /mvp_params List.length_rev length_map. reflexivity. }

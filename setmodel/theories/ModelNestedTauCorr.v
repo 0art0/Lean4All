@@ -62,6 +62,13 @@ Fixpoint tau_fields_okb q R (T : context) (idx : list term) : bool :=
  | d :: T => tau_field_okb q R d.(decl_type) &&
      tau_fields_okb (S q) (tau_bump (tau_field_recb q d.(decl_type)) R) T idx
  end.
+(* G7e (E4): the check reads only the types of the fields. *)
+Lemma tau_fields_okb_types q R T T' idx : map decl_type T = map decl_type T' ->
+  tau_fields_okb q R T idx = tau_fields_okb q R T' idx.
+Proof.
+  induction T as [|d T IH] in q, R, T' |- *; destruct T' as [|d' T']; intros e; try discriminate; [reflexivity|].
+  cbn in e. injection e as e1 e2. cbn [tau_fields_okb]. rewrite e1. now rewrite (IH _ _ T' e2).
+Qed.
 Definition tau_block_okb : bool :=
  tau_nopib tg mt xpredT &&
  forallb (fun body => forallb (fun cd => tau_fields_okb 0 [] (List.rev cd.(cstr_args)) cd.(cstr_indices))

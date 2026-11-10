@@ -241,6 +241,170 @@ Proof.
   - move=> /andP [hu ha]. destruct u; [|discriminate]. cbn. solve_all.
 Qed.
 
+(** G7e (E3): the universe-free test is relaxed, in capture mode only, to
+    "every level of the term is a DECLARED level".  The declared levels are
+    not read from the environment's universe set, which the gate does not
+    see: they are COLLECTED ([mvp_lv]) from the types of the block and of the
+    container it nests in ([mvp_levels]), which are universe-well-formed
+    because the environment is well formed ([mvp_lv_sub]).  The collector
+    keeps non-variable levels only, so the collected set lies in the GLOBAL
+    levels and the test implies [wf_universes] in every environment over the
+    same universes ([mvp_ufreeb_wf]).  [mvp_ufreeb None] is, by computation,
+    the old test [mvp_univ_free]. *)
+Definition mvp_lv_univ (u : Universe.t) (acc : LevelSet.t) : LevelSet.t :=
+  LevelExprSet.fold (fun e acc => let l := LevelExpr.get_level e in
+                                  if Level.is_var l then acc else LevelSet.add l acc) u acc.
+Definition mvp_lv_sort (s : sort) (acc : LevelSet.t) : LevelSet.t :=
+  match s with sType u => mvp_lv_univ u acc | _ => acc end.
+Definition mvp_lv_inst (u : Instance.t) (acc : LevelSet.t) : LevelSet.t := fold_right mvp_lv_univ acc u.
+
+Fixpoint mvp_lv (t : term) (acc : LevelSet.t) {struct t} : LevelSet.t :=
+  match t with
+  | tSort s => mvp_lv_sort s acc
+  | tProd _ s1 s2 A B => mvp_lv_sort s1 (mvp_lv_sort s2 (mvp_lv A (mvp_lv B acc)))
+  | tLambda _ s1 s2 A B b => mvp_lv_sort s1 (mvp_lv_sort s2 (mvp_lv A (mvp_lv B (mvp_lv b acc))))
+  | tLetIn _ s b B t' T => mvp_lv_sort s (mvp_lv b (mvp_lv B (mvp_lv t' (mvp_lv T acc))))
+  | tApp _ s1 s2 A B f a => mvp_lv_sort s1 (mvp_lv_sort s2 (mvp_lv A (mvp_lv B (mvp_lv f (mvp_lv a acc)))))
+  | tConst _ u => mvp_lv_inst u acc
+  | tInd _ u args => mvp_lv_inst u (fold_right mvp_lv acc args)
+  | tConstruct _ _ u args => mvp_lv_inst u (fold_right mvp_lv acc args)
+  | tUp s s' A => mvp_lv_sort s (mvp_lv_sort s' (mvp_lv A acc))
+  | _ => acc
+  end.
+
+(** The level test, on the fragment of [mvp_univ_free]: every sort is a
+    [Type] and every level of a sort or of an instance is in [L]. *)
+Definition mvp_univ_okb (L : LevelSet.t) (u : Universe.t) : bool :=
+  LevelExprSet.for_all (fun e => LevelSet.mem (LevelExpr.get_level e) L) u.
+Definition mvp_sort_okb (L : LevelSet.t) (s : sort) : bool :=
+  match s with sType u => mvp_univ_okb L u | _ => false end.
+
+Fixpoint mvp_levels_okb (L : LevelSet.t) (t : term) : bool :=
+  match t with
+  | tRel _ => true
+  | tSort s => mvp_sort_okb L s
+  | tProd _ s1 s2 A B => mvp_sort_okb L s1 && mvp_sort_okb L s2 && mvp_levels_okb L A && mvp_levels_okb L B
+  | tConst _ u => forallb (mvp_univ_okb L) u
+  | tInd _ u args => forallb (mvp_univ_okb L) u && forallb (mvp_levels_okb L) args
+  | tConstruct _ _ u args => forallb (mvp_univ_okb L) u && forallb (mvp_levels_okb L) args
+  | _ => false
+  end.
+
+(** [None] is the old test; [Some L] adds the level test. *)
+Definition mvp_ufreeb (ue : option LevelSet.t) (t : term) : bool :=
+  match ue with
+  | None => mvp_univ_free t
+  | Some L => mvp_univ_free t || mvp_levels_okb L t
+  end.
+
+Lemma mvp_ufreeb_none t : mvp_ufreeb None t = mvp_univ_free t.
+Proof. reflexivity. Qed.
+
+Lemma mvp_ufreeb_mono ue t : mvp_ufreeb None t -> mvp_ufreeb ue t.
+Proof. destruct ue; cbn; [|easy]. intros ->. reflexivity. Qed.
+
+(** Soundness of the level test: levels inside [L] are declared when [L] is. *)
+Lemma mvp_univ_okb_wf {cf : checker_flags} (Σ : global_env_ext) L u :
+  LevelSet.Subset L (global_ext_levels Σ) -> mvp_univ_okb L u -> wf_universeb Σ u.
+Proof.
+  intros hL hu. rewrite /wf_universeb.
+  apply LevelExprSet.for_all_spec; [intros x y ->; reflexivity|].
+  apply LevelExprSet.for_all_spec in hu; [|intros x y ->; reflexivity].
+  intros e he. apply LevelSet.mem_spec, hL, LevelSet.mem_spec. exact (hu e he).
+Qed.
+
+Lemma mvp_sort_okb_wf {cf : checker_flags} (Σ : global_env_ext) L s :
+  LevelSet.Subset L (global_ext_levels Σ) -> mvp_sort_okb L s -> on_sortb (wf_universeb Σ) s.
+Proof. intros hL. destruct s as [| |u]; cbn; try discriminate. exact (mvp_univ_okb_wf Σ L u hL). Qed.
+
+Lemma mvp_levels_okb_wf {cf : checker_flags} (Σ : global_env_ext) L t :
+  LevelSet.Subset L (global_ext_levels Σ) -> mvp_levels_okb L t -> wf_universes Σ t.
+Proof.
+  intros hL. have hu := fun u => mvp_univ_okb_wf Σ L u hL.
+  induction t using term_forall_list_ind; cbn; try discriminate; try reflexivity.
+  - exact (mvp_sort_okb_wf Σ L s hL).
+  - move=> /andP [/andP [/andP [h1 h2] h3] h4].
+    rewrite /wf_universes /= -/(wf_universes Σ t1) -/(wf_universes Σ t2) (mvp_sort_okb_wf Σ L _ hL h1) (mvp_sort_okb_wf Σ L _ hL h2) (IHt1 h3) (IHt2 h4). reflexivity.
+  - intros h. solve_all.
+  - move=> /andP [hi ha]. apply/andP; split; solve_all.
+  - move=> /andP [hi ha]. apply/andP; split; solve_all.
+Qed.
+
+Definition mvp_ue_ok (ue : option LevelSet.t) (G : LevelSet.t) : Prop :=
+  match ue with None => True | Some L => LevelSet.Subset L G end.
+
+Lemma mvp_ufreeb_wf {cf : checker_flags} (Σ : global_env_ext) ue t :
+  mvp_ue_ok ue (global_ext_levels Σ) -> mvp_ufreeb ue t -> wf_universes Σ t.
+Proof.
+  destruct ue as [L|]; cbn; intros hL.
+  - move=> /orP [h|h]; [exact (mvp_univ_free_wf Σ t h)|exact (mvp_levels_okb_wf Σ L t hL h)].
+  - exact (mvp_univ_free_wf Σ t).
+Qed.
+
+(** The collector only adds non-variable levels of universes that are well
+    formed, so it stays inside the GLOBAL levels. *)
+Lemma mvp_lv_univ_sub {cf : checker_flags} (Σ : global_env_ext) u acc :
+  wf_universeb Σ u -> LevelSet.Subset acc (global_levels Σ.1.(universes)) ->
+  LevelSet.Subset (mvp_lv_univ u acc) (global_levels Σ.1.(universes)).
+Proof.
+  intros hu. apply LevelExprSet.for_all_spec in hu; [|intros x y ->; reflexivity].
+  rewrite /mvp_lv_univ LevelExprSet.fold_spec.
+  have hin : forall e, In e (LevelExprSet.elements u) -> LevelSet.In (LevelExpr.get_level e) (global_ext_levels Σ).
+  { intros e he. apply LevelSet.mem_spec, hu, LevelExprSet.elements_spec1, SetoidList.InA_alt.
+    exists e; split; [reflexivity|exact he]. }
+  move: hin. generalize (LevelExprSet.elements u). clear hu.
+  intros l; induction l as [|e l IH] in acc |- *; cbn; intros hin hacc; [exact hacc|].
+  apply IH; [intros e' he'; apply hin; now right|].
+  have he := hin e (or_introl eq_refl).
+  destruct (LevelExpr.get_level e) as [|s|n] eqn:el; cbn; [| |exact hacc].
+  - intros x hx. apply LevelSet.add_spec in hx as [->|hx]; [apply global_levels_InSet|exact (hacc x hx)].
+  - intros x hx. apply LevelSet.add_spec in hx as [->|hx]; [|exact (hacc x hx)].
+    apply LevelSet.union_spec in he as [he|he]; [|exact he].
+    exfalso. exact (monomorphic_level_notin_levels_of_udecl _ _ he).
+Qed.
+
+Lemma mvp_lv_sort_sub {cf : checker_flags} (Σ : global_env_ext) s acc :
+  on_sortb (wf_universeb Σ) s -> LevelSet.Subset acc (global_levels Σ.1.(universes)) ->
+  LevelSet.Subset (mvp_lv_sort s acc) (global_levels Σ.1.(universes)).
+Proof. destruct s; cbn; auto. apply mvp_lv_univ_sub. Qed.
+
+Lemma mvp_lv_inst_sub {cf : checker_flags} (Σ : global_env_ext) u acc :
+  forallb (wf_universeb Σ) u -> LevelSet.Subset acc (global_levels Σ.1.(universes)) ->
+  LevelSet.Subset (mvp_lv_inst u acc) (global_levels Σ.1.(universes)).
+Proof.
+  induction u as [|x u IH]; cbn; [auto|]. move=> /andP [hx hu] hacc.
+  apply mvp_lv_univ_sub; [exact hx|exact (IH hu hacc)].
+Qed.
+
+Lemma mvp_lv_sub {cf : checker_flags} (Σ : global_env_ext) t acc :
+  wf_universes Σ t -> LevelSet.Subset acc (global_levels Σ.1.(universes)) ->
+  LevelSet.Subset (mvp_lv t acc) (global_levels Σ.1.(universes)).
+Proof.
+  rewrite /wf_universes.
+  induction t using term_forall_list_ind in acc |- *; cbn; auto.
+  - apply mvp_lv_sort_sub.
+  - move=> /and4P [h1 h2 h3 h4] hacc. repeat apply mvp_lv_sort_sub => //. auto.
+  - move=> /and5P [h1 h2 h3 h4 h5] hacc. repeat apply mvp_lv_sort_sub => //. auto.
+  - move=> /and5P [h1 h2 h3 h4 h5] hacc. repeat apply mvp_lv_sort_sub => //. auto.
+  - move=> /and5P [h1 h2 h3 h4 /andP [h5 h6]] hacc. repeat apply mvp_lv_sort_sub => //. auto 7.
+  - apply mvp_lv_inst_sub.
+  - move=> /andP [hu ha] hacc. apply mvp_lv_inst_sub => //.
+    induction X as [|a l ha' _ IH] in ha |- *; cbn; [exact hacc|].
+    move: ha => /= /andP [h1 h2]. apply ha'; auto.
+  - move=> /andP [hu ha] hacc. apply mvp_lv_inst_sub => //.
+    induction X as [|a l ha' _ IH] in ha |- *; cbn; [exact hacc|].
+    move: ha => /= /andP [h1 h2]. apply ha'; auto.
+  - move=> /andP [/andP [h1 h2] h3] hacc. repeat apply mvp_lv_sort_sub => //. auto.
+Qed.
+
+Definition mvp_lv_body (b : one_inductive_body) (acc : LevelSet.t) : LevelSet.t :=
+  mvp_lv b.(ind_type) (fold_right (fun c acc => mvp_lv c.(cstr_type) acc) acc b.(ind_ctors)).
+Definition mvp_lv_block (md : mutual_inductive_body) (acc : LevelSet.t) : LevelSet.t :=
+  fold_right mvp_lv_body acc md.(ind_bodies).
+(** The levels a key of the container [cmd] in the block [md] may mention. *)
+Definition mvp_levels (md cmd : mutual_inductive_body) : LevelSet.t :=
+  mvp_lv_block md (mvp_lv_block cmd (LevelSet.singleton Level.lzero)).
+
 (** G6 (B1): inference only grows with the environment lookup, so a check
     in an earlier environment still holds after later declarations. *)
 Lemma mvp_infer_mono (lk lk' : kername -> option global_decl) oki

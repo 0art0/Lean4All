@@ -121,6 +121,8 @@ Context (wft : wf Σt) (modeled : realized_env_model Σt gt) (hg0 : genv_ok g0)
   (copy : mvp_copy_capb rest kn tg md = true)
   (keys_consistent : forall k cmd, In k (mvp_keys rest kn tg md) -> mvp_container rest k = Some cmd ->
      consistent_instance_ext (mk_global_env univs rest retro, md.(ind_universes)) cmd.(ind_universes) k.1.2)
+  (keys_levels : forall k cmd, In k (mvp_keys rest kn tg md) -> mvp_container rest k = Some cmd ->
+     LevelSet.Subset (mvp_levels md cmd) (global_levels univs))
   (blk : tau_block_okb tg mt = true)
   (certs : forall k cmd, In k (mvp_keys rest kn tg md) -> mvp_container rest k = Some cmd ->
     tau_icopies_certb tg mt k.1.1 cmd xpredT k.1.2 (mvp_copy_indices rest kn tg md k cmd)
@@ -234,7 +236,7 @@ Proof.
   have hl1 : #|firstn mt.(ind_npars) args| = #|md.(ind_params)|.
   { rw length_firstn Nat.min_l; [exact hl|]. exact (tau_target_npars rest kn tg md). }
   pose proof (e := tau_ind_sem_transfer univs retro rest kn tg md g0 hg0 caps wft modeled wfr modeled0 ftg sht mono
-    copy keys_consistent φ v hv blk certs caps_copies deps fok bnd capsok idx hpa hnp i b hb
+    copy keys_consistent keys_levels φ v hv blk certs caps_copies deps fok bnd capsok idx hpa hnp i b hb
     (firstn mt.(ind_npars) args) hl1 hf1 (skipn mt.(ind_npars) args)
     (source_relevant md b src (nth_error_In _ _ hb)) (caps0 i (nth_error_Some_length hb))).
   rw firstn_skipn in e. exact e.
@@ -524,7 +526,7 @@ Proof.
   pose proof (tsmall_vw gt v [] _ _ _ _ hgt (ctel_closed_tgt rest kn md clt i b k c hb hk) (penv_vw gt v [] mt pv hgt hPt) h) as hw.
   pose proof (corr := sctors_corr_left _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ k c
     (tau_sctors_corr univs retro rest kn tg md g0 hg0 caps wft modeled wfr modeled0 ftg sht mono
-       copy keys_consistent _ v hv blk certs caps_copies deps fok bnd capsok idx hpa hnp i b hb pv hnp' fit) hk).
+       copy keys_consistent keys_levels _ v hv blk certs caps_copies deps fok bnd capsok idx hpa hnp i b hb pv hnp' fit) hk).
   rw (ctor_target rest kn md i b k c hk) in corr.
   have ns := proj1 (forallb_assumption_spec _) (src_assum b c hbi hci).
   have nt := proj2 (ibs_bodies _ _ sht i _ (ST.body_target rest kn tg md i b hb)) k _ (ctor_target rest kn md i b k c hk) eq_refl.
@@ -600,7 +602,7 @@ Proof.
   have hbw := tsat_vw gs v [] _ _ _ bs hgs (ctel_closed_src md cls i b k c hb hk) (penv_vw gs v [] md pv hgs hP) hbs.
   pose proof (corr := sctors_corr_left _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ k c
     (tau_sctors_corr univs retro rest kn tg md g0 hg0 caps wft modeled wfr modeled0 ftg sht mono
-       copy keys_consistent _ v hv blk certs caps_copies deps fok bnd capsok idx hpa hnp i b hb pv hnp' fit) hk).
+       copy keys_consistent keys_levels _ v hv blk certs caps_copies deps fok bnd capsok idx hpa hnp i b hb pv hnp' fit) hk).
   rw (ctor_target rest kn md i b k c hk) in corr.
   have ns := proj1 (forallb_assumption_spec _) (src_assum b c hbi hci).
   have nt := proj2 (ibs_bodies _ _ sht i _ (ST.body_target rest kn tg md i b hb)) k _ (ctor_target rest kn md i b k c hk) eq_refl.
@@ -744,7 +746,7 @@ Proof.
     have hcin := nth_error_In _ _ fk.
     pose proof (corr := sctors_corr_left _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ k c
       (tau_sctors_corr univs retro rest kn tg md g0 hg0 caps wft modeled wfr modeled0 ftg sht mono
-         copy keys_consistent φ v hv blk certs caps_copies deps fok bnd capsok idx hpa hnp i bi hbi As hnpA hf1) fk).
+         copy keys_consistent keys_levels φ v hv blk certs caps_copies deps fok bnd capsok idx hpa hnp i bi hbi As hnpA hf1) fk).
     rw (ctor_target rest kn md i bi k c fk) in corr.
     have ns := proj1 (forallb_assumption_spec _) (src_assum bi c hbin hcin).
     have nt := proj2 (ibs_bodies _ _ sht i _ (ST.body_target rest kn tg md i bi hbi)) k _ (ctor_target rest kn md i bi k c fk) eq_refl.

@@ -432,6 +432,15 @@ Fixpoint sfields_corr q (Ts Tt : context) (ixs ixt : list term) (Es Et : nat -> 
     forall a a', sfield_link q Et t.(decl_type) a a' -> sfields_corr (S q) Ts Tt ixs ixt (scons a' Es) (scons a Et)
  | _, _ => FalseS
  end.
+(* G7e (E4): the correspondence reads only the types of the target fields. *)
+Lemma sfields_corr_types q Ts Tt Tt' ixs ixt Es Et : map decl_type Tt = map decl_type Tt' ->
+  sfields_corr q Ts Tt ixs ixt Es Et -> sfields_corr q Ts Tt' ixs ixt Es Et.
+Proof.
+  induction Ts as [|s Ts IH] in q, Tt, Tt', Es, Et |- *; destruct Tt as [|t Tt]; destruct Tt' as [|t' Tt'];
+    intros e; try discriminate; cbn [sfields_corr]; try (intros h; exact h).
+  cbn in e. injection e as e1 e2. rewrite -e1. intros h. destruct h as [h1 h2]. split; [exact h1|].
+  intros a a' hl. exact (IH _ _ _ _ _ e2 (h2 a a' hl)).
+Qed.
 Fixpoint sctors_corr (Cs Ct : list constructor_body) : SProp :=
  match Cs, Ct with
  | [], [] => TrueS

@@ -748,6 +748,93 @@ Definition mrtree_in (c : kername) :=
 Definition mrtree_block := mrtree_in mrbox_name.
 Definition mrftree_block := mrtree_in mrfbox_name.
 
+(** G7e (E3): a lambda key argument whose domain mentions a declared
+    (monomorphic, non-zero) universe level,
+    [ubox (P : Type@{u} -> Type@{u+1}) : Type@{u+1} := ub (A : Type@{u}) (p : P A)],
+    [Tree : Type@{u+1} := leaf | node (b : ubox (fun _ : Type@{u} => Tree))].
+    The domain [Type@{u}] is not [mvp_univ_free]; since E3 the capture gate
+    accepts it by the declared-levels test [mvp_levels_okb] against
+    [mvp_levels] (the monomorphic levels of the block and of the container).
+    The same shape with domain [Prop] stays rejected: the test, as
+    [mvp_univ_free], accepts only [Type] sorts. *)
+Definition ue3_level : Level.t := Level.level "u".
+Definition ue3_s := sType (Universe.make' ue3_level).
+Definition ue3_s1 := Sort.super ue3_s.
+Definition ue3_s2 := Sort.super ue3_s1.
+Definition ubox_name : kername := (MPfile [], "ubox").
+Definition ubox_in (dom : term) (sd : sort) :=
+  nested_declaration_block ubox_name Monomorphic_ctx
+   [{| nb_name := nm_name; nb_sort := Sort.sort_of_product sd ue3_s2;
+       nb_type := tProd nm_name sd ue3_s2 dom (tSort ue3_s1) |}]
+   [{| nbv_name := "ubox"; nbv_captures := []; nbv_indices := []; nbv_sort := ue3_s1;
+       nbv_elimination := IntoAny; nbv_relevance := Relevant;
+       nbv_constructors := [("ub", ncv_argument nm_name sd ue3_s1 (nfv_constant dom)
+         (ncv_argument nm_name ue3_s1 ue3_s1
+           (nfv_constant (tApp nm_name sd ue3_s2 dom (tSort ue3_s1) (tRel 1) (tRel 0)))
+           (ncv_result [tRel 2])))] |}] [].
+Definition utree_in (dom : term) (sd : sort) :=
+  nested_declaration_block nm_source Monomorphic_ctx []
+   [{| nbv_name := "Tree"; nbv_captures := []; nbv_indices := []; nbv_sort := ue3_s1;
+       nbv_elimination := IntoAny; nbv_relevance := Relevant;
+       nbv_constructors := [("leaf", ncv_result []);
+         ("node", ncv_argument nm_name ue3_s1 ue3_s1
+            (nfv_constant (tInd (mkInd ubox_name 0) [] [tLambda nm_name sd ue3_s2 dom (tSort ue3_s1) nrs_tree]))
+            (ncv_result []))] |}] [].
+Definition ubox_env dom sd := (ubox_name, InductiveDecl (ubox_in dom sd)) :: nmc_mix_env.
+(** The pre-E3 capture copy check: every key at [ue = None]. *)
+Definition ue3_old_capb env md := forallb (fun k => match mvp_container env k with
+  | Some cmd => mvp_container_capb_at None env nm_source k cmd (mvp_target_name env nm_source) md
+  | None => true end) (mvp_keys env nm_source (mvp_target_name env nm_source) md).
+(** (pre-E3 capture copy check, capture copy check, closed gate, capture gate). *)
+Definition ue3_verdicts (gates : global_declarations -> mutual_inductive_body -> bool * bool) dom sd :=
+  let env := ubox_env dom sd in let md := utree_in dom sd in
+  (ue3_old_capb env md, mvp_copy_capb env nm_source (mvp_target_name env nm_source) md, gates env md).
+
+(** G7e (E4): a capture whose sort is not the sort of the container,
+    [sbox (P : nat -> Type@{s}) : Type@{s} := sb (n : nat) (p : P n)],
+    [T : Type0 -> Type@{t} := leaf (A : Type0) : T A
+                            | node (A : Type0) (b : sbox (fun _ : nat => T A)) : T A].
+    The key [fun _ => T A] captures the field [A : Type0], of sort [Type1].
+    With [s = t = Type2] the capture sort is neither propositional, nor
+    [Type0], nor literally the sort of the container: the capture gate
+    refused the block before E4; since E4 the copy is compiled at
+    [sup(Type2, Type1)] and the block is accepted.  With [s = t = Type1]
+    the block was accepted and its compiled target is unchanged.  With
+    [s = Type2], [t = Type3] the key is ill-typed (no cumulativity) and
+    the block stays refused. *)
+Definition e4_type2 := Sort.super Sort.type1.
+Definition e4_type3 := Sort.super e4_type2.
+Definition sbox_name : kername := (MPfile [], "sbox").
+Definition sbox_in (s : sort) :=
+  nested_declaration_block sbox_name Monomorphic_ctx
+   [{| nb_name := nm_name; nb_sort := Sort.sort_of_product Sort.type0 (Sort.super s);
+       nb_type := tProd nm_name Sort.type0 (Sort.super s) nmc_nat (tSort s) |}]
+   [{| nbv_name := "sbox"; nbv_captures := []; nbv_indices := []; nbv_sort := s;
+       nbv_elimination := IntoAny; nbv_relevance := Relevant;
+       nbv_constructors := [("sb", ncv_argument nm_name Sort.type0 s (nfv_constant nmc_nat)
+         (ncv_argument nm_name s s
+           (nfv_constant (tApp nm_name Sort.type0 (Sort.super s) nmc_nat (tSort s) (tRel 1) (tRel 0)))
+           (ncv_result [tRel 2])))] |}] [].
+Definition stree_in (s t : sort) :=
+  nested_declaration_block nm_source Monomorphic_ctx []
+   [{| nbv_name := "T"; nbv_captures := [];
+       nbv_indices := [{| nb_name := nm_name; nb_sort := Sort.type1; nb_type := tSort Sort.type0 |}];
+       nbv_sort := t; nbv_elimination := IntoAny; nbv_relevance := Relevant;
+       nbv_constructors :=
+        [("leaf", ncv_argument nm_name Sort.type1 t (nfv_constant (tSort Sort.type0)) (ncv_result [tRel 0]));
+         ("node", ncv_argument nm_name Sort.type1 t (nfv_constant (tSort Sort.type0))
+            (ncv_argument nm_name s t
+              (nfv_constant (tInd (mkInd sbox_name 0) []
+                 [tLambda nm_name Sort.type0 (Sort.super t) nmc_nat (tSort t) (tInd (mkInd nm_source 0) [] [tRel 1])]))
+              (ncv_result [tRel 1])))] |}] [].
+Definition sbox_env s := (sbox_name, InductiveDecl (sbox_in s)) :: nmc_mix_env.
+(** (capture copy check before E4, capture copy check, gates, whether the
+    compiled bodies have the sorts [sorts]). *)
+Definition e4_verdicts (gates : global_declarations -> mutual_inductive_body -> bool * bool) s t (sorts : list sort) :=
+  let env := sbox_env s in let md := stree_in s t in let tg := mvp_target_name env nm_source in
+  (mvp_copy_g7e1_capb env nm_source tg md, mvp_copy_capb env nm_source tg md, gates env md,
+   forallb2 (fun b s' => b.(ind_sort) == s') (ind_bodies (mvp_compile env nm_source tg md)) sorts).
+
 Module ModelNestedEnvTests (Import Z : IZFU) (Import C : ChoiceOp Z).
   Module Import E := ModelNestedEnv.ModelNestedEnv Z C.
 
@@ -1507,5 +1594,59 @@ Module ModelNestedEnvTests (Import Z : IZFU) (Import C : ChoiceOp Z).
   Example mrfbox_env_rejected : mvp_env_okb ((nm_source, InductiveDecl mrftree_block) :: mrfbox_env) = false.
   Proof. vm_compute. reflexivity. Qed.
   Example mrfbox_container_env_ok : mvp_env_okb mrfbox_env = true.
+  Proof. vm_compute. reflexivity. Qed.
+  (** G7e (E3): declared universe levels in a key telescope.  With domain
+      [Type@{u}] the block was refused by the capture copy check before E3
+      and is accepted now (the only verdict E3 changes); with domain [Type0]
+      it was already accepted; with domain [Prop] it stays refused.  The
+      closed gate refuses all three (lambda key at an earlier-field redex). *)
+  Definition ue3_gates env md := (mvp_nested_okb env nm_source md, mvp_nested_cap_okb env nm_source md).
+  Example ue3_level_accepted : ue3_verdicts ue3_gates (tSort ue3_s) ue3_s1 = (false, true, (false, true)).
+  Proof. vm_compute. reflexivity. Qed.
+  Example ue3_type0_unchanged : ue3_verdicts ue3_gates (tSort Sort.type0) Sort.type1 = (true, true, (false, true)).
+  Proof. vm_compute. reflexivity. Qed.
+  Example ue3_prop_rejected : ue3_verdicts ue3_gates (tSort sProp) Sort.type1 = (false, false, (false, false)).
+  Proof. vm_compute. reflexivity. Qed.
+  Example ue3_level_env_ok :
+    mvp_env_okb ((nm_source, InductiveDecl (utree_in (tSort ue3_s) ue3_s1)) :: ubox_env (tSort ue3_s) ue3_s1) = true.
+  Proof. vm_compute. reflexivity. Qed.
+  Example ue3_prop_env_rejected :
+    mvp_env_okb ((nm_source, InductiveDecl (utree_in (tSort sProp) Sort.type1)) :: ubox_env (tSort sProp) Sort.type1) = false.
+  Proof. vm_compute. reflexivity. Qed.
+  (** G7e (E4): the sort of a copy with captures.  With [s = t = Type2]
+      the capture [A : Type0] (sort [Type1]) failed the capture sort test
+      and the block was refused before E4; it is accepted now, the copy
+      being compiled at [sup(Type2, Type1)] (the only verdict E4 changes).
+      With [s = t = Type1] the block was accepted, and its compiled target
+      is the one of the compiler before E4.  With [s = Type2], [t = Type3]
+      the key is ill-typed and the block stays refused.  The closed gate
+      refuses all three. *)
+  Example e4_lifted_accepted :
+    e4_verdicts ue3_gates e4_type2 e4_type2 [e4_type2; Sort.sup e4_type2 Sort.type1] = (false, true, (false, true), true).
+  Proof. vm_compute. reflexivity. Qed.
+  Example e4_equal_unchanged :
+    e4_verdicts ue3_gates Sort.type1 Sort.type1 [Sort.type1; Sort.type1] = (true, true, (false, true), true).
+  Proof. vm_compute. reflexivity. Qed.
+  Example e4_illtyped_rejected :
+    e4_verdicts ue3_gates e4_type2 e4_type3 [e4_type3; Sort.sup e4_type2 Sort.type1] = (false, false, (false, false), true).
+  Proof. vm_compute. reflexivity. Qed.
+  Example e4_lifted_env_ok :
+    mvp_env_okb ((nm_source, InductiveDecl (stree_in e4_type2 e4_type2)) :: sbox_env e4_type2) = true.
+  Proof. vm_compute. reflexivity. Qed.
+  Example e4_illtyped_env_rejected :
+    mvp_env_okb ((nm_source, InductiveDecl (stree_in e4_type2 e4_type3)) :: sbox_env e4_type2) = false.
+  Proof. vm_compute. reflexivity. Qed.
+  (** Blocks accepted before E4 keep their compiled target (instances of
+      [mvp_compile_g7e1_unchanged]): the block above at [Type1], and the
+      capture of a [nat] field of [kidx_pbox_cap_block]. *)
+  Example e4_equal_target_unchanged :
+    mvp_compile (sbox_env Sort.type1) nm_source (mvp_target_name (sbox_env Sort.type1) nm_source) (stree_in Sort.type1 Sort.type1)
+    = mvp_compile_ref (sbox_env Sort.type1) nm_source (mvp_target_name (sbox_env Sort.type1) nm_source) (stree_in Sort.type1 Sort.type1).
+  Proof. vm_compute. reflexivity. Qed.
+  Example e4_pbox_cap_target_unchanged :
+    mvp_compile pbox_env nm_source (mvp_target_name pbox_env nm_source) kidx_pbox_cap_block
+    = mvp_compile_ref pbox_env nm_source (mvp_target_name pbox_env nm_source) kidx_pbox_cap_block.
+  Proof. vm_compute. reflexivity. Qed.
+  Example e4_pbox_cap_old_check : mvp_copy_g7e1_capb pbox_env nm_source (mvp_target_name pbox_env nm_source) kidx_pbox_cap_block = true.
   Proof. vm_compute. reflexivity. Qed.
 End ModelNestedEnvTests.

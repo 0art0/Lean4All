@@ -561,6 +561,10 @@ Proof.
       consistent_instance_ext (mk_global_env univs rest retro, md.(ind_universes)) cmd.(ind_universes) k.1.2.
   { intros k cmd hk hcm.
     exact (NestedMvpCtorTyping.mvp_key_consistent (mk_global_env univs rest retro) kn tg md wfr hon hsrc k cmd hk hcm). }
+  have hkl : forall k cmd, In k (mvp_keys rest kn tg md) -> mvp_container rest k = Some cmd ->
+      LevelSet.Subset (NestedMvpInfer.mvp_levels md cmd) (global_levels univs).
+  { intros k cmd _ hcm.
+    exact (@NestedMvpCtorTyping.mvp_key_levels _ _ _ (PCUICWeakeningEnvTyp.comparison_positivity_stable) _ (mk_global_env univs rest retro) kn md wfr hud hfresh hon k cmd hcm). }
   destruct (nested_target_step_cap univs retro rest kn md g wfr IH hud hfresh hon
               hsrc hblk hpa hidx hfo hcv hord hsorts hcopy hdeps) as [wft [modeled hsh]].
   have hnp : md.(ind_npars) = #|md.(ind_params)|.
@@ -592,7 +596,7 @@ Proof.
     apply (mvp_caps_in_base rest (fun k => #|mvp_key_caps rest kn tg md k|) _ k b hk).
     now rw /mvp_width hcm. }
   exact (tau_env_model_cons univs retro rest kn md g (mvp_caps_fn rest kn tg md) wft modeled (rm_ok _ _ IH) wfr IH hfresh
-    (hsh (fun _ => true)) mono hcopy hkc blk certs capsc (mvp_caps_fn_original rest kn tg md)
+    (hsh (fun _ => true)) mono hcopy hkc hkl blk certs capsc (mvp_caps_fn_original rest kn tg md)
     hsrc hdeps hfo hbd hcaps hind hpn hpa hnp cls clt nop hud inoc clo).
 Qed.
 

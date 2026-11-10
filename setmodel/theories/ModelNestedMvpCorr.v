@@ -142,6 +142,13 @@ Context (hcaps : mvp_key_caps Σ kn target md k = []).
    used for occurrences without a lambda redex. *)
 Context (hnob : forall q tc, mvp_beta target (subst (List.rev k.2) q tc@[k.1.2]) = None).
 
+(* G7e (E4): without captures the copy keeps the container's sorts. *)
+Lemma mvp_capfree_sorts_ok : mvp_cap_sorts_okb (mvp_key_caps Σ kn target md k) k.1.2 cmd = true.
+Proof. rewrite hcaps. apply mvp_cap_sorts_okb_nil. Qed.
+
+Lemma mvp_capfree_key_sort s : mvp_key_sort Σ kn target md k cmd s = s.
+Proof. exact (mvp_key_sort_id _ _ _ _ _ _ _ mvp_capfree_sorts_ok). Qed.
+
 Lemma mvp_copy_field_certb q tc :
   wfm (fun _ => true) (q + cmd.(ind_npars)) tc -> no_ind_occ target tc ->
   mvp_spine_below Cn w tc ->
@@ -161,7 +168,7 @@ Proof.
     rewrite (classify_canonical target) /mvp_target_selection; [apply/Nat.leb_le; lia|].
     rewrite (copy b hsp). apply eqb_refl.
   - destruct (mvp_classify_pi_free _ _ _ _ _ _ _ _ _ _ _ _ hfree ec) as [-> [hp ->]]. cbn in hsp. rewrite eqb_refl in hsp.
-    cbn in hsp. apply Nat.ltb_lt in hsp. cbn [nested_field_target]. rewrite app_nil_r.
+    cbn in hsp. apply Nat.ltb_lt in hsp. cbn [nested_field_target]. rewrite app_nil_r mvp_capfree_key_sort.
     rewrite (classify_canonical_pi target) /mvp_target_selection //; [apply/Nat.leb_le; lia|by destruct s2; try discriminate|].
     rewrite (copy b hsp) !eqb_refl /=. cbn in hw. move/andP: hw=> [hX _]. now rewrite hX.
   - rewrite /mvp_beta_or hnob mvp_view_of_term_target.
@@ -214,7 +221,9 @@ Proof.
   move: hok => /forallb_forall /(_ bc (nth_error_In _ _ hb)).
   induction bc.(ind_ctors) as [|c cs IHc]; [reflexivity|]. cbn [forallb map nested_ctors_certb].
   move/andP=> [hf hcs] /andP [_ hcis]. rewrite IHc // andb_true_r.
-  cbn [nested_declaration_constructor mvp_copy_constructor cstr_args fst snd]. rewrite hcaps. cbn [nested_parameters_prepend length].
+  cbn [nested_declaration_constructor mvp_copy_constructor cstr_args fst snd].
+  rewrite (mvp_copy_sorts_id _ _ _ _ _ _ _ _ _ mvp_capfree_sorts_ok) ?mvp_capfree_key_sort.
+  rewrite hcaps. cbn [nested_parameters_prepend length].
   rewrite mvp_inst_sorts_rev'.
   rewrite List.rev_involutive.
   move: (mvp_copy_fields_certb 0 _ (fun q => mvp_params_at (mvp_npars md) q ++ mvp_copy_cindices k c q) hf). by rewrite /mvp_originals length_map.
@@ -357,6 +366,12 @@ Context (hargs : forallb (mvp_spine_below target o) k.2).
 (* G6b (v1 gate): the key carries no captures. *)
 Context (hcaps : mvp_key_caps Σ kn target md k = []).
 
+Lemma mvp_icapfree_sorts_ok : mvp_cap_sorts_okb (mvp_key_caps Σ kn target md k) k.1.2 cmd = true.
+Proof. rewrite hcaps. apply mvp_cap_sorts_okb_nil. Qed.
+
+Lemma mvp_icapfree_key_sort s : mvp_key_sort Σ kn target md k cmd s = s.
+Proof. exact (mvp_key_sort_id _ _ _ _ _ _ _ mvp_icapfree_sorts_ok). Qed.
+
 Lemma mvp_copy_ifield_certb q tc :
   (forall t', mvp_beta target (subst (List.rev k.2) q tc@[k.1.2]) = Some t' ->
      mvp_beta_okb (mvp_wf 0) (fun _ _ => false) [] (subst (List.rev k.2) q tc@[k.1.2]) = true /\
@@ -381,7 +396,7 @@ Proof.
     rewrite (copy b hsp) eqb_refl /= /nested_idx_certb eqb_refl andb_true_r.
     move: hw => /= /forallb_forall hw. apply forallb_forall. intros x hx. apply hw. apply in_or_app. now right.
   - destruct (mvp_classify_pi _ _ _ _ _ _ _ _ _ _ _ _ ec) as [-> [hp _]]. cbn in hsp. rewrite eqb_refl in hsp.
-    cbn in hsp. apply Nat.ltb_lt in hsp. cbn [nested_field_target].
+    cbn in hsp. apply Nat.ltb_lt in hsp. cbn [nested_field_target]. rewrite mvp_icapfree_key_sort.
     rewrite (iclassify_canonical_pi target) /mvp_target_selection //; [apply/Nat.leb_le; lia|by destruct s2; try discriminate|].
     rewrite (copy b hsp) !eqb_refl /=. cbn in hw. move/andP: hw=> [hX hB]. rewrite hX /nested_idx_certb eqb_refl /= andb_true_r.
     move: hB => /forallb_forall hB. apply forallb_forall. intros x hx. apply hB. apply in_or_app. now right.
@@ -397,7 +412,7 @@ Proof.
 Qed.
 
 Lemma mvp_copy_ifields_certb q T result ic seen :
-  mvp_beta_fieldsb Σ target md mvp_beta_noalt None 0 [] k cmd seen q T ->
+  mvp_beta_fieldsb None Σ target md mvp_beta_noalt None 0 [] k cmd seen q T ->
   mvp_icontainer_fields_ok Cn target w cmd.(ind_npars) uv ics q T ->
   nested_idx_certb cmd k.2 k.1.2 (q + #|T|) ic (skipn (mvp_npars md) (result (q + #|T|))) ->
   nested_ifields_certb Cn cmd (fun _ => true) target mt (mvp_target_selection md) copies k.2 k.1.2 q T
@@ -411,8 +426,8 @@ Proof.
     cbn [mvp_inst_sorts map mvp_fields nested_constructor_fields nested_ifields_certb decl_type nested_constructor_result].
     change (map _ T) with (mvp_inst_sorts k.1.2 T).
     rewrite mvp_copy_ifield_certb //.
-    { intros t' eb. destruct (mvp_beta_fieldb_some_old Σ target md 0 [] k q d t' hbf eb) as [hok hred].
-      split; [exact hok|exact (mvp_beta_redb_spine Σ target md _ _ _ hred)]. }
+    { intros t' eb. destruct (mvp_beta_fieldb_some_old None Σ target md 0 [] k q d t' hbf eb) as [hok hred].
+      split; [exact hok|exact (mvp_beta_redb_spine None Σ target md _ _ _ hred)]. }
     apply (IH _ _ hbT); [exact hT|]. move: hidx. have -> : q + S #|T| = S q + #|T| by lia. exact.
 Qed.
 
@@ -424,7 +439,7 @@ Definition mvp_icontainer_ok : bool :=
     bc.(ind_ctors)) cmd.(ind_bodies).
 
 Context (hin : In k (mvp_keys Σ kn target md)) (hc : mvp_container Σ k = Some cmd) (hok : mvp_icontainer_ok)
-  (hbk : mvp_beta_key_okb Σ target md mvp_beta_noalt None 0 [] k cmd).
+  (hbk : mvp_beta_key_okb None Σ target md mvp_beta_noalt None 0 [] k cmd).
 
 Lemma mvp_compile_icopy_certb :
   nested_icopy_certb Cn cmd (fun _ => true) target mt (mvp_target_selection md) copies k.2 k.1.2 = true.
@@ -444,13 +459,15 @@ Proof.
   rewrite hb (mvp_compile_body Σ kn target md k cmd b0 bc hin hc hb).
   have -> : (o <=? o + (base + b0)) = true by apply Nat.leb_le; lia.
   cbn [andb ind_ctors nested_declaration_body mvp_copy_body nbv_constructors].
-  have hbf : forall c, In c bc.(ind_ctors) -> mvp_beta_fieldsb Σ target md mvp_beta_noalt None 0 [] k cmd false 0 (List.rev c.(cstr_args)).
+  have hbf : forall c, In c bc.(ind_ctors) -> mvp_beta_fieldsb None Σ target md mvp_beta_noalt None 0 [] k cmd false 0 (List.rev c.(cstr_args)).
   { intros c hc'. move: hbk => /andP [hb1 _]. exact (proj1 (mvp_ctors_allb_spec cmd _) hb1 bc c (nth_error_In _ _ hb) hc'). }
   move: hbf.
   move: hok => /forallb_forall /(_ bc (nth_error_In _ _ hb)).
   induction bc.(ind_ctors) as [|c cs IHc]; [reflexivity|]. cbn [forallb map nested_ictors_certb].
   move=> /andP [/andP [hf hci] hcs] hbf. rewrite IHc //; [intros c' hc'; apply hbf; now right|]. rewrite andb_true_r.
-  cbn [nested_declaration_constructor mvp_copy_constructor cstr_args cstr_indices fst snd]. rewrite hcaps. cbn [nested_parameters_prepend length].
+  cbn [nested_declaration_constructor mvp_copy_constructor cstr_args cstr_indices fst snd].
+  rewrite (mvp_copy_sorts_id _ _ _ _ _ _ _ _ _ mvp_icapfree_sorts_ok) ?mvp_icapfree_key_sort.
+  rewrite hcaps. cbn [nested_parameters_prepend length].
   rewrite mvp_inst_sorts_rev'.
   rewrite List.rev_involutive.
   have e := mvp_copy_ifields_certb 0 _ (fun q => mvp_params_at (mvp_npars md) q ++ mvp_copy_cindices k c q) (cstr_indices c) false (hbf c (or_introl eq_refl)) hf.
