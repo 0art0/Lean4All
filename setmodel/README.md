@@ -721,6 +721,13 @@ level, iterate along a certificate tree) and for the normalizing gate arm
 are in the handoff. Progress is now measured on a synthetic environment.
 Ten conjuncts unchanged.
 
+Gate gaps after E2, item 3, run 6 stage B (2026-11-10): `theories/ModelNestedNormBlock.v` (leaf, not wired
+to the gate) proves the block-level semantic transport of option N-B: a realized model of
+`(kn, md') :: rest` is one of `(kn, md) :: rest` when `md'` differs from `md` only in constructor argument
+types that denote the same sets (`nb_env_model_cons`, `nb_env_model_cons_tele`). Restrictions: monomorphic,
+universe-closed, no projections, changed fields are not recursive arguments. See the handoff, "Item 3, run 6
+stage B DONE".
+
 `ModelRealizedEnvironment.v` proves typing/conversion soundness and conditional
 consistency for an explicit semantic environment satisfying the full model
 contract. Successful emission reading constructs that contract for the ordinary

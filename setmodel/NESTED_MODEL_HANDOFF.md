@@ -9186,7 +9186,82 @@ environment only (M2).
 D6 end to end on a synthetic field whose normal form is accepted by today's gate. M1 needs (U) + (K) + (L)
 on top of M0; M2 needs (G) (the iteration); M3 needs (K) + (L) with `All`.
 
-RESUME HERE (item 3, run 6 stage A: rulings recorded, real copy-field probe, (G) and pipeline designs, 2026-11-10).
+### Item 3, run 6 stage B DONE (2026-11-10): D6, the block-level semantic transport
+
+New file `theories/ModelNestedNormBlock.v` (in `_RocqProject.in` after `ModelTypedOccurrences.v`; a LEAF for
+now, functor `ModelNestedNormBlock (Z) (C)` that `Include`s `ModelNestedTauCert`, so `ModelNestedEnv` can
+switch its `Include` to it when the gate arm is written). Nothing else changed; not wired to the gate.
+
+- Top level (no functor), the SYNTACTIC relation between a declared block `md` and its normalized copy
+  `md'`: `nb_nonrec kn ty` (no `FixShape.decompose_prods ty sProp` head is a `tInd` of the block `kn`: the
+  only syntactic reading the model makes of a field is the recognition of recursive arguments in `rec_ih`
+  and `ni_recarg`); `nb_arg kn d d'` (equal `decl_body`, and `d' = d` or `nb_nonrec kn d.(decl_type)`);
+  records `nb_ctor` (same `cstr_indices`, `Forall2 nb_arg` on `cstr_args`), `nb_body` (same sort, indices,
+  `ind_kelim`, relevance; `ind_projs = []`; `Forall2 nb_ctor`), `nb_block kn md md'` (same params, npars,
+  universes; `Forall2 nb_body`).
+- In the functor: `teqv g v T T' γ : SProp` (two telescopes whose assumption types denote the same sets at
+  every environment the values of `T` reach), with `tenv_bodies`, `teqv_tsat_fwd` / `_bwd`, `teqv_tsmall`,
+  `teqv_tset`; `tele_ceqv g w Γ T T'` (the field-by-field form a typed conversion gives: the types at
+  position `q` are equal at every `γ` with `sat_ctx g w γ (context of position q of T)`), `tele_ceqv_teqv`
+  (assumption telescopes), `sat_ass_ctx`.
+- `Section Transport`: the 18 fields `nb_ni_*`, `nb_new_ind_model : new_ind_model Σc g kn`, and
+  `Theorem nb_env_model_cons : realized_env_model ((kn, md) :: rest) g` from
+  `realized_env_model ((kn, md') :: rest) g`, `wf rest`, `fresh_global kn rest`, `realized_env_model rest g0`,
+  `genv_agree (fun c => negb (kn == c)) g g0`, `on_udecl`, `md` MONOMORPHIC, `nb_block kn md md'`,
+  `closedu_mindb md`, `closedu_mindb md'`, `ind_closed (declared_name ..) md b` for every body, and the
+  semantic hypothesis `heq` (`teqv` of every pair of constructor telescopes at `penv g w md pv`, for `w`
+  satisfying the constraints and `pv` fitting the parameters). `Theorem nb_env_model_cons_tele` is the same
+  with `heq` replaced by `tele_ceqv g w md.(ind_params) (ctel c) (ctel c')`, for blocks whose parameters
+  and constructor arguments are all assumptions.
+- Why these restrictions (all decidable, all already asked by the capture gate or cheap to add to
+  `norm_ok`): MONOMORPHIC because `ni_rec` gives no consistent instance (same reason as in
+  `ModelNestedTauNewInd.v`); `closedu` of BOTH blocks because `ni_sub` is at an arbitrary instance and is
+  moved to the empty one with `closedu_ind_agree2`; no projections; changed fields are not recursive
+  arguments of the block.
+- `Print Assumptions nb_env_model_cons` / `_tele`: 15 `Z.*` parameters and primitive axioms only.
+
+What remains before the arm (unchanged order): the DERIVATION of `tele_ceqv` from typed certificates (route
+checked by reading, recorded in `notes/run6-design.txt` "D6 NOTES 3": the gate replays `mvp_nred` with the
+lookup of `Σa = (kn, arities_decl md) :: rest` directly; `mvp_nred_sound` in `(Σa, φ)` (wf by
+`wf_arities_env`); `PCUICWeakeningEnvTyp.weakening_env_convSpec0_lookup` to
+`(kn, arities) :: (kn, md') :: rest` along `lookup_agree`; `PCUICCompletion.conv_complete` to
+`(kn, md') :: rest` (needs `wf` of it at SOME criterion, hence D5); `realized_sound_in .. Σr` to `Pcm`,
+whose second component is the wanted equality); D5; the pass; the arm.
+
+Verification recorded after stage B (2026-11-10, commit `8d566031b`). Whole `setmodel` build
+(`make -k -j16`): exit 0, with `ModelNestedNormBlock.v` compiled. `Print Assumptions` of the public
+theorems: the 27 `Z.*` parameters and the primitive Int63 / Float / String axioms, unchanged; of
+`nb_env_model_cons` and `nb_env_model_cons_tele`: 15 `Z.*` parameters and primitive axioms. Full chain
+(`fullchain_g7.sh`): utils, common, pcuic, template, export, safechecker, setmodel, pipeline all status 0,
+but this run only CONFIRMED UP-TO-DATE files (nothing outside `setmodel/` changed, and `setmodel` had just
+been built). Tool tests: `test-universe-state.py` 0, `test-nested-universe-sharing.py` 0,
+`test-nested-positivity.py` 1 at its last check only ("expected 15 PCUIC typing constructors, found 18",
+upstream-stale). D5 facts read after the commit, for the successor: a trivial criterion
+`{| positive_constructor _ _ _ _ _ := unit |}` has an immediate `PositivityStable` instance (both laws
+of the class, `positive_constructor_weaken` and `positive_constructor_complete`, conclude
+`positive_constructor`); `accepts_production_positivity` of it is immediate, so
+`wf_production_transfer` moves `wf rest`. Context conversion lives in
+`pcuic/theories/Typing/PCUICContextConversionTyp.v`: `conv_ctx` (line 33), `conv_ctx_refl` (94),
+`cc_snoc_all` (171), `context_conversion_typing` (929), `context_conversion_convSpec0` (939),
+`context_conversion_wf_local` (1051), `ctx_inst_conv_ctx` (1072); their exact statements were not read
+yet. Milestones: M1, M2, M3 NOT reached; no gate change in this run; the synthetic environment is not
+written yet.
+
+RESUME HERE (item 3, run 6 stage B: D6 block-level semantic transport DONE, 2026-11-10).
+Branch `setmodel-m5`; the commit carrying this paragraph adds `theories/ModelNestedNormBlock.v` (a leaf) and
+one line of `_RocqProject.in`. Do NOT rebase, never push. Decisions and rulings as in stage A. The ten
+conjuncts on the real block and the classified table are unchanged (nothing is wired to the gate). Next, in
+this order: (1) D5: a trivial positivity criterion (`positive_constructor := unit`) with its
+`PositivityStable` instance, the concrete pass `md -> md'` (D2: replace `decl_type` of assumption constructor
+arguments by the replayed reduct, rebuild `cstr_type` by the `cstr_eq` formula; prove `nb_block kn md md'`
+and `arities_decl md' = arities_decl md`), and `on_inductive md'` at the trivial criterion from
+`on_inductive md` by context conversion (`PCUICContextConversionTyp.v`: `conv_ctx`, `cc_snoc_all`,
+`ctx_inst_cc`); (2) the derivation of `tele_ceqv` (route above); (3) ruling 5: `nested_tau_cons_checked` and
+the source side of `NestedMvpBodyCheck.v` generic in the criterion; (4) D1, D3, D4: the table in `mvp_orc`,
+the arm, `genv_checked` reading the oracle; (5) the synthetic environment, M0; (6) (U), (K), (L), (G).
+Scratch: `k1/pa/PA9.v` (assumptions of the transport theorems), `notes/run6-design.txt` ("STAGE B STATE").
+
+Previous RESUME HERE (item 3, run 6 stage A: rulings recorded, real copy-field probe, (G) and pipeline designs, 2026-11-10).
 Branch `setmodel-m5`; the commit carrying this paragraph changes documentation only. Do NOT rebase, never
 push. Decisions in force: as before, plus the five rulings listed in the section just above (class (c) and
 its constructor side (E-ι) OUT OF SCOPE; (E-β) undecided, nothing implemented; elaborator under `tCase` etc.
