@@ -42,6 +42,8 @@ Proof.
  - cbn in hpre. apply eqb_eq in hpre. contradiction.
  - (* [gpa_up]: [prod_ind_shape] excludes lifts. *)
    cbn in hpre, absent |- *. rewrite ?absent in hpre. cbn in hpre. discriminate hpre.
+ - (* [gpa_upA]: [prod_ind_shape] excludes lifts. *)
+   cbn in hpre, absent |- *. rewrite ?absent in hpre. cbn in hpre. discriminate hpre.
 Qed.
 
 (** Ordinary constructor telescopes can consume generic certificates

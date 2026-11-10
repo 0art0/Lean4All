@@ -20,6 +20,7 @@ Inductive nested_numbered_field :=
 | nnf_open (ind : inductive) (u : Instance.t) (args : list term)
     (marker : inductive) (copy : nat) (constructors : list nested_numbered_constructor)
 | nnf_up (s s' : sort) (A : nested_numbered_field)
+| nnf_upA (T : term) (s' : sort) (A : nested_numbered_field)
 with nested_numbered_constructor :=
 | nnc_result (args : list term)
 | nnc_field (na : aname) (sA sB : sort) (A : nested_numbered_field) (B : nested_numbered_constructor).
@@ -28,6 +29,7 @@ Fixpoint nested_field_copy_count f : nat :=
  match f with
  | nef_product _ _ _ _ B => nested_field_copy_count B
  | nef_up _ _ B => nested_field_copy_count B
+ | nef_upA _ _ B => nested_field_copy_count B
  | nef_open _ _ _ _ cs => S (fold_right (fun c n => nested_constructor_copy_count c + n) 0 cs)
  | _ => 0
  end
@@ -67,6 +69,8 @@ Inductive nested_field_numbering : nested_copy_bindings -> nat -> nested_expande
  nested_field_numbering bindings next (nef_open ind u args marker children) (nnf_open ind u args marker next numbered)
 | nfn_up bindings next s s' A numbered : nested_field_numbering bindings next A numbered ->
  nested_field_numbering bindings next (nef_up s s' A) (nnf_up s s' numbered)
+| nfn_upA bindings next T s' A numbered : nested_field_numbering bindings next A numbered ->
+ nested_field_numbering bindings next (nef_upA T s' A) (nnf_upA T s' numbered)
 with nested_constructor_numbering : nested_copy_bindings -> nat -> nested_expanded_constructor -> nested_numbered_constructor -> Type :=
 | ncn_result bindings next args : nested_constructor_numbering bindings next (nec_result args) (nnc_result args)
 | ncn_field bindings next na sA sB A B field rest :
@@ -87,7 +91,7 @@ Fixpoint nested_number_field f bindings next {struct f} :
 with nested_number_constructor c bindings next {struct c} :
  option (∑ numbered, nested_constructor_numbering bindings next c numbered).
 Proof.
- - destruct f as [t|i args|ind u args|na sA sB A B|ind u args marker children|s s' A].
+ - destruct f as [t|i args|ind u args|na sA sB A B|ind u args marker children|s s' A|T s' A].
    + exact (Some (existT (nnf_closed t) (nfn_closed bindings next t))).
    + exact (Some (existT (nnf_recursive i args) (nfn_recursive bindings next i args))).
    + destruct (nested_copy_lookup (ind,u) bindings) as [copy|] eqn:found; [|exact None].
@@ -105,6 +109,8 @@ Proof.
      refine (Some (existT (nnf_open ind u args marker next numbered) _)). now constructor.
    + destruct (nested_number_field A bindings next) as [[numbered evidence]|]; [|exact None].
      refine (Some (existT (nnf_up s s' numbered) _)). now constructor.
+   + destruct (nested_number_field A bindings next) as [[numbered evidence]|]; [|exact None].
+     refine (Some (existT (nnf_upA T s' numbered) _)). now constructor.
  - destruct c as [args|na sA sB A B].
    + refine (Some (existT (nnc_result args) _)). constructor.
    + destruct (nested_number_field A bindings next) as [[field field_ok]|]; [|exact None].
@@ -143,6 +149,7 @@ Fixpoint nested_numbered_field_erase f : nested_expanded_field :=
  | nnf_product na sA sB A B => nef_product na sA sB A (nested_numbered_field_erase B)
  | nnf_open ind u args marker _ cs => nef_open ind u args marker (map nested_numbered_constructor_erase cs)
  | nnf_up s s' A => nef_up s s' (nested_numbered_field_erase A)
+ | nnf_upA T s' A => nef_upA T s' (nested_numbered_field_erase A)
  end
 with nested_numbered_constructor_erase c : nested_expanded_constructor :=
  match c with
@@ -175,6 +182,7 @@ Fixpoint nested_numbered_field_copies f : list (nat * nested_numbered_copy) :=
  match f with
  | nnf_product _ _ _ _ B => nested_numbered_field_copies B
  | nnf_up _ _ B => nested_numbered_field_copies B
+ | nnf_upA _ _ B => nested_numbered_field_copies B
  | nnf_open ind u args marker copy cs =>
    (copy, {| nncopy_ind := ind; nncopy_instance := u; nncopy_arguments := args;
              nncopy_marker := marker; nncopy_constructors := cs |}) ::
@@ -209,6 +217,7 @@ Fixpoint nested_numbered_field_references f : nested_copy_bindings :=
  | nnf_active ind u _ copy => [((ind,u),copy)]
  | nnf_product _ _ _ _ B => nested_numbered_field_references B
  | nnf_up _ _ B => nested_numbered_field_references B
+ | nnf_upA _ _ B => nested_numbered_field_references B
  | nnf_open _ _ _ _ _ cs => fold_right (fun c rest => nested_numbered_constructor_references c ++ rest) [] cs
  | _ => []
  end
@@ -279,7 +288,7 @@ Proof.
     heads Γ ind u args member absent |heads Γ na sA sB A B f absent checked |
     heads Γ na s b A B T f checked |heads Γ t reduct f reduced checked |
     heads Γ ind u args container body nrec marker children declared single independent zero foreign parameters prefix count absent closed capture_free fresh children_ok |
-    heads Γ s s' A f checked];
+    heads Γ s s' A f checked | heads Γ T s' A f checked];
     intros bindings next cover.
    + reflexivity.
    + reflexivity.
@@ -306,6 +315,9 @@ Proof.
        | Some (existT numbered evidence) => Some (existT _ (nfn_open bindings next ind u args marker children numbered evidence))
        | None => None end)).
      destruct (nested_number_constructors children (((marker,u),next)::bindings) (S next)) as [[numbered evidence]|];
+       [reflexivity|discriminate].
+   + pose proof (nested_number_field_total _ _ _ _ checked bindings next cover) as ready.
+     cbn [nested_number_field]. destruct (nested_number_field f bindings next) as [[numbered evidence]|];
        [reflexivity|discriminate].
    + pose proof (nested_number_field_total _ _ _ _ checked bindings next cover) as ready.
      cbn [nested_number_field]. destruct (nested_number_field f bindings next) as [[numbered evidence]|];

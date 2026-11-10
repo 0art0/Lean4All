@@ -38,6 +38,7 @@ Fixpoint respecialize_field heads f :=
  | nef_open ind u args marker children => nef_open ind u args marker
      (map (respecialize_constructor ((marker,u)::heads)) children)
  | nef_up s s' B => nef_up s s' (respecialize_field heads B)
+ | nef_upA T s' B => nef_upA T s' (respecialize_field heads B)
  end
 with respecialize_constructor heads c :=
  match c with
@@ -57,7 +58,7 @@ Proof.
     heads Γ ind u args member absent |heads Γ na sA sB A B f absent checked |
     heads Γ na s b A B T f checked |heads Γ t reduct f reduced checked |
     heads Γ ind u args container body nrec marker children declared single independent zero foreign parameters prefix count absent closed missing different fresh_heads fresh_args children_ok marker_zero |
-    heads Γ s s' A f checked].
+    heads Γ s s' A f checked |heads Γ T s' A f checked].
    + exact (reopening_checked reopen heads Γ t absent).
    + eapply gfe_recursive; eassumption.
    + eapply gfe_active; eassumption.
@@ -76,6 +77,7 @@ Proof.
          exact (generic_respecialize_constructor _ _ _ _ _ _ expanded). }
      eapply gfe_open; eassumption.
    + cbn. apply gfe_up. exact (generic_respecialize_field _ _ _ _ checked).
+   + cbn. apply gfe_upA. exact (generic_respecialize_field _ _ _ _ checked).
  - destruct checked as [heads Γ marker u args absent |
     heads Γ marker u na sA sB A B field rest field_ok rest_ok |
     heads Γ marker u na s b A B T c checked |heads Γ marker u t reduct c reduced checked].
@@ -109,6 +111,7 @@ Fixpoint nested_active_field_exposed heads f : bool :=
  | nef_product _ _ _ A B => active_absent heads A && nested_active_field_exposed heads B
  | nef_open _ u _ marker children => forallb (nested_active_constructor_exposed ((marker,u)::heads)) children
  | nef_up _ _ B => nested_active_field_exposed heads B
+ | nef_upA _ _ B => nested_active_field_exposed heads B
  end
 with nested_active_constructor_exposed heads c : bool :=
  match c with

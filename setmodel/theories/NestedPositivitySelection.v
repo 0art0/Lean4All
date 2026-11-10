@@ -75,7 +75,9 @@ Inductive nested_field_selection : context -> term -> nested_selected_field -> T
 | nfs_nested request : nested_field_selection request.(nor_context)
  (tInd request.(nor_ind) request.(nor_instance) request.(nor_arguments)) (nsf_nested request)
 | nfs_up Γ s s' A selected : nested_field_selection Γ A selected ->
- nested_field_selection Γ (tUp s s' A) selected.
+ nested_field_selection Γ (tUp s s' A) selected
+| nfs_upA Γ T s' f selected : nested_field_selection Γ f selected ->
+ nested_field_selection Γ (tUpA T s' f) selected.
 
 Theorem nested_select_positive_argument rootΓ root :
  comparison_positive_argument (convSpec0 typing) Σ owner md [] rootΓ root ->
@@ -90,7 +92,7 @@ Proof.
      heads Γ na sA sB A B free positive | heads Γ na s b A B T positive |
      heads Γ t reduct reduction positive | heads Γ ind u args member free |
      heads Γ ind u args container body nrec declared single indices index foreign parameters bounded arity absent scoped captures opened |
-     heads Γ s s' A positive]; subst heads.
+     heads Γ s s' A positive | heads Γ T s' f positive]; subst heads.
    - exists (nsf_constant t). now constructor.
    - destruct current as [same found]. destruct ind as [name i]; cbn in same, found. subst name.
      exists (nsf_recursive i args). eapply nfs_recursive; try eassumption. exact (All_impl free (fun _ h => unbox h)).
@@ -112,6 +114,8 @@ Proof.
      exists (nsf_nested request). exact (nfs_nested request).
    - destruct (extract _ _ _ eq_refl positive) as [selected evidence].
      exists selected. now apply nfs_up.
+   - destruct (extract _ _ _ eq_refl positive) as [selected evidence].
+     exists selected. now apply nfs_upA.
  }
  exact (extract [] rootΓ root eq_refl).
 Qed.
@@ -130,6 +134,7 @@ Proof.
    intros marker missing different zero active arguments sources.
    exact (nor_open0 marker missing different zero (All_impl arguments (fun _ h => unbox h)) (All_impl sources (fun _ h => unbox h))).
  - now apply cpa_up.
+ - now apply cpa_upA.
 Qed.
 
 Inductive nested_selected_constructor :=

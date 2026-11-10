@@ -99,7 +99,7 @@ Proof.
  induction 1 as [Γ t absent | Γ i args body found count absent |
    Γ na sA sB A B selected absent selection IH |
    Γ na s b A B T selected selection IH | Γ t reduct selected step selection IH | r |
-   Γ s s' A selected selection IH]; cbn; intros fresh ready.
+   Γ s s' A selected selection IH | Γ T s' f selected selection IH]; cbn; intros fresh ready.
  - constructor. apply/andP; split; assumption.
  - destruct (layout _ _ found) as [copied [lookup size]].
    eapply nfv_valid_recursive; [eapply nth_error_Some_length; exact found|exact lookup|now rw size|].
@@ -111,6 +111,7 @@ Proof.
  - now apply IH.
  - inversion ready as [|r' rest assigned tail]; subst. destruct assigned as [body lookup count retained].
    eapply nfv_valid_container; [exact r.(nor_foreign)|exact lookup|exact count|exact retained].
+- now apply IH.
 - now apply IH.
 Qed.
 

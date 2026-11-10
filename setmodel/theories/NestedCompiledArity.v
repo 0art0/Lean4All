@@ -70,7 +70,7 @@ Proof.
  - inversion shape.
  - rw (IHchecked (nested_constructor_telescope_reduction _ _ _ _ _ p shape)).
    eapply nested_arity_reduction; eassumption.
- - inversion shape.
+ - inversion shape. - inversion shape.
 Qed.
 Lemma nested_assumption_prefix_count Γ m : assumption_context Γ ->
  context_assumptions (firstn m Γ) = #|firstn m Γ|.

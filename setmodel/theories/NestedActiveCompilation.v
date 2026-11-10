@@ -69,6 +69,7 @@ Proof.
  - inversion refined; subst; cbn. rw (IHf _ _ _ _ ltac:(eassumption) ltac:(eassumption)). reflexivity.
  - inversion refined; subst; reflexivity.
  - inversion refined; subst; cbn. rw (IHf _ _ _ _ ltac:(eassumption) ltac:(eassumption)). reflexivity.
+ - inversion refined; subst; cbn. rw (IHf _ _ _ _ ltac:(eassumption) ltac:(eassumption)). reflexivity.
 Qed.
 Lemma active_constructor_compilation heads c : forall bindings next old fresh,
  nested_constructor_numbering bindings next c old ->

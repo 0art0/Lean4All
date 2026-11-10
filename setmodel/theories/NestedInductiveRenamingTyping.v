@@ -285,12 +285,15 @@ Proof.
   intros h. apply ReflectEq.eqb_eq in h. subst x. apply ReflectEq.eqb_refl.
 Qed.
 
+Lemma isLambda_up_rn t : isLambda_up (nested_map_names f t) = isLambda_up t.
+Proof. induction t; cbn; auto. Qed.
+
 Lemma wffix_rn mfix : wf_fixpoint Σ mfix -> wf_fixpoint Σx (map (nested_map_def f) mfix).
 Proof.
   rewrite /wf_fixpoint /wf_fixpoint_gen.
   move/andb_and => [hl]. rewrite forallb_map.
-  have -> : forallb (fun x => (isLambda ∘ dbody) (nested_map_def f x)) mfix = forallb (isLambda ∘ dbody) mfix.
-  { apply forallb_ext => [[]] /= ? ? []; reflexivity. }
+  have -> : forallb (fun x => (isLambda_up ∘ dbody) (nested_map_def f x)) mfix = forallb (isLambda_up ∘ dbody) mfix.
+  { apply forallb_ext => [[]] /= *; apply isLambda_up_rn. }
   rewrite hl /=.
   have -> : map check_one_fix (map (nested_map_def f) mfix) = map (option_map f) (map check_one_fix mfix).
   { rewrite !map_map. apply map_ext, rename_check_one_fix. }
@@ -596,6 +599,15 @@ Lemma isirrel_rn Γ A :
   is_irrelevant typing Σx (rnc Γ) (rn A).
 Proof. intros [s [[_ h] hr]]. exists s. split; [exact h|exact hr]. Qed.
 
+Lemma rn_arity_up_sort T s' : arity_up_sort (rn T) s' = arity_up_sort T s'.
+Proof. induction T; cbn [nested_map_names arity_up_sort]; first [reflexivity|f_equal; assumption]. Qed.
+
+Lemma rn_arity_up T s' : rn (arity_up T s') = arity_up (rn T) s'.
+Proof.
+  induction T; cbn [nested_map_names arity_up]; try reflexivity.
+  rewrite rn_arity_up_sort. f_equal. assumption.
+Qed.
+
 Ltac rnsimpl := rewrite /rename_ty /rename_cu /=;
   rewrite ?(nested_map_names_lift f) ?(nested_map_names_subst f) ?(nested_map_names_instance f) ?map_app /=.
 
@@ -689,6 +701,11 @@ Proof.
     eapply type_Raise; [exact ht|exact hA|now apply wfsort_rn|exact (lsort_rn _ _ hl)].
   - (* Lower *) intros Γ t A s s' _ ht _ hA hs hl. rnsimpl.
     eapply type_Lower; [exact ht|exact hA|now apply wfsort_rn|exact (lsort_rn _ _ hl)].
+  - (* UpA *) intros Γ na sA sB A B s s' sT sU g wf _ hg _ hT hc hs hl _ hU.
+    rewrite /rename_ty in hg hT hU |- *. rewrite rn_arity_up in hU |- *.
+    cbn [nested_map_names] in hg, hT, hU |- *.
+    eapply type_UpA; [exact hg|exact hT|rewrite (nested_map_names_arity_concl f); exact hc
+      |now apply wfsort_rn|exact (csort_rn Cumul _ _ hl)|exact hU].
   - (* Trans *) intros Γ  t u v A hfv _ h1 _ h2.
     eapply conv_Trans; [exact (rename_on_free_vars_ctx0 _ hfv)|exact h1|exact h2].
   - (* Sym *) intros Γ  t u A _ h. eapply conv_Sym; exact h.
@@ -899,6 +916,16 @@ Proof.
     eapply conv_fix_up; [exact h1|exact h2|exact (cummfix_up_rn _ _ _ hm)].
   - (* cofix_up *) intros Γ  mfix mfix' idx T _ h1 _ h2 hm. rnsimpl.
     eapply conv_cofix_up; [exact h1|exact h2|exact (cummfix_up_rn _ _ _ hm)].
+  - (* UpA *) intros Γ pb T T' s' t' g g' sU _ ht _ hu _ cT hs _ cg.
+    rewrite /rename_cu /rename_ty in ht hu cT cg |- *. rewrite !rn_arity_up in ht hu |- *.
+    cbn [nested_map_names] in ht, hu, cT, cg |- *.
+    eapply cumul_UpA; [exact ht|exact hu|exact cT|exact (csort_rn _ _ _ hs)|exact cg].
+  - (* upA_beta *) intros Γ pb na sA sB A B na' sA' sB' A' B' s s' g a hA _ hB _ ha hc _ hh _ hr.
+    rewrite /rename_cu /rename_ty /subst1 in hB ha hh hr |- *.
+    rewrite (nested_map_names_up_at f) !(nested_map_names_subst f) in hr |- *.
+    cbn [nested_map_names map] in hB, ha, hh, hr |- *.
+    eapply cumul_upA_beta; [exact (lt_rn _ _ hA)|exact hB|exact ha
+      |rewrite (nested_map_names_arity_concl f); exact hc|exact hh|exact hr].
 Qed.
 
 Corollary typing_rename_inductives Γ t T :

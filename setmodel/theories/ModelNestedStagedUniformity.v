@@ -44,7 +44,9 @@ Inductive staged_uniform_source : list term -> context -> term -> Type :=
 | sus_reduction parameters Γ t r : nested_comparison_nonproof cmp Σ Γ t ->
     positivity_red Σ Γ t r -> staged_uniform_source parameters Γ r -> staged_uniform_source parameters Γ t
 | sus_up parameters Γ s s' A : nested_comparison_nonproof cmp Σ Γ (tUp s s' A) ->
-    staged_uniform_source parameters Γ A -> staged_uniform_source parameters Γ (tUp s s' A).
+    staged_uniform_source parameters Γ A -> staged_uniform_source parameters Γ (tUp s s' A)
+| sus_upA parameters Γ T s' f : nested_comparison_nonproof cmp Σ Γ (tUpA T s' f) ->
+    staged_uniform_source parameters Γ f -> staged_uniform_source parameters Γ (tUpA T s' f).
 Lemma staged_abstraction_certificate marker : forall parameters Γ source output,
  comparison_abstract_nested_constructor cmp Σ owner marker u n parameters Γ source output ->
  staged_uniform_source parameters Γ source.
@@ -55,7 +57,8 @@ Proof.
  parameters Γ na sa sb A B A' B' relevant domain body|
  parameters Γ na sa sb A B b A' b' relevant domain body|
  parameters Γ t r output relevant reduced rest|
- parameters Γ s s' A A' relevant rest].
+ parameters Γ s s' A A' relevant rest|
+ parameters Γ T s' f f' relevant rest].
  - now apply sus_closed.
  - apply sus_recursive; [exact relevant|exact uniform|exact (All_impl free (fun _ h => MRSquash.unbox h))].
  - apply sus_inductive; [exact relevant|exact foreign|].
@@ -65,6 +68,7 @@ Proof.
  - apply sus_lambda; [exact relevant|eapply forget; exact domain|eapply forget; exact body].
  - eapply sus_reduction; [exact relevant|exact reduced|eapply forget; exact rest].
  - apply sus_up; [exact relevant|eapply forget; exact rest].
+ - apply sus_upA; [exact relevant|eapply forget; exact rest].
 Qed.
 End Certificate.
 Module ModelNestedStagedUniformity (Import Z : IZFU) (Import C : ChoiceOp Z).
@@ -104,7 +108,8 @@ Proof.
  parameters Γ args relevant uniform free|parameters Γ ind ui args relevant foreign children|
  parameters Γ na sa sb A B relevant domain body|
  parameters Γ na sa sb A B b relevant domain body|
- parameters Γ t r relevant reduced rest|parameters Γ s s' A relevant rest]; intros T typed v E hv hE hE' slice.
+ parameters Γ t r relevant reduced rest|parameters Γ s s' A relevant rest|
+ parameters Γ T0 s' f relevant rest]; intros T typed v E hv hE hE' slice.
  - destruct proof as [A [ht hA]].
    destruct (sound _ _ _ _ ht) as [left], (sound _ _ _ _ hA) as [left_type].
    destruct (sound' _ _ _ _ ht) as [right], (sound' _ _ _ _ hA) as [right_type].
@@ -161,6 +166,9 @@ Proof.
  - (* lifts are semantically the identity (TO_REVIEW note 77) *)
    destruct (inversion_tUp typed) as [hA _]. cbn [interp].
    exact (walk _ _ _ rest _ hA v E hv hE hE' slice).
+ - (* an arity lift is interpreted as its body *)
+   destruct (inversion_tUpA_parts typed) as (na & sA & sB & A0 & B0 & s0 & sT & sU & eT & hf & _).
+   cbn [interp]. exact (walk _ _ _ rest _ hf v E hv hE hE' slice).
 Qed.
 (** A constructor telescope is a type, not an opaque proof.  This semantic
     separation uses the already available comparison soundness, rather than
@@ -212,7 +220,8 @@ Proof.
  parameters Γ args relevant uniform free|parameters Γ ind ui args relevant foreign children|
  parameters Γ na sa sb A B relevant domain body|
  parameters Γ na sa sb A B b relevant domain body|
- parameters Γ t r relevant reduced rest|parameters Γ s0 s' A relevant rest]; intros s typed shape v E values result hv hE hE' slice.
+ parameters Γ t r relevant reduced rest|parameters Γ s0 s' A relevant rest|
+ parameters Γ T0 s' f relevant rest]; intros s typed shape v E values result hv hE hE' slice.
  - destruct (staged_type_proof_conflict Γ t s typed proof v E hv hE).
  - exact (uniform_observation_noocc g g' owner.(inductive_mind) constants outside v t E values result free).
  - assert (same : map (interp g v E) args ≡ map (interp g' v E) args).
@@ -250,6 +259,7 @@ Proof.
    split; intro h.
    + exact (sndS right (fstS same (fstS left h))).
    + exact (sndS left (sndS same (fstS right h))).
+ - clear walk. inversion shape.
  - clear walk. inversion shape.
 Qed.
 End Semantics.

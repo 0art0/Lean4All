@@ -47,6 +47,11 @@ Fixpoint nested_compile_numbered_field target u originals table bindings f : opt
    | Some body => Some (tUp s s' body)
    | None => None
    end
+ | nnf_upA T s' B =>
+   match nested_compile_numbered_field target u originals table bindings B with
+   | Some body => Some (tUpA (nested_compile_term bindings T) s' body)
+   | None => None
+   end
  end.
 Fixpoint nested_compile_numbered_constructor target u originals table bindings result result_instance c : option term :=
  match c with
@@ -70,6 +75,8 @@ Proof.
    destruct (nested_compile_numbered_field target u originals table (nested_lift_head_bindings 1 bindings) f); exact IHf.
  - inversion covered as [|entry rest found tail]; subst. cbn in found.
    destruct (nested_call_lookup copy table); exact found.
+ - specialize (IHf covered bindings).
+   destruct (nested_compile_numbered_field target u originals table bindings f); exact IHf.
  - specialize (IHf covered bindings).
    destruct (nested_compile_numbered_field target u originals table bindings f); exact IHf.
 Qed.
@@ -206,7 +213,7 @@ with nested_constructor_descendant_calls c :
  nested_calls_cover table (nested_numbered_constructor_copies c) ->
  All nested_descendant_calls (nested_numbered_constructor_copies c).
 Proof.
- - destruct f as [t|i args|ind u args id|na sA sB A B|ind u args marker id children|s s' A];
+ - destruct f as [t|i args|ind u args id|na sA sB A B|ind u args marker id children|s s' A|T s' A];
      cbn; intro covered; try constructor.
    + now apply nested_field_descendant_calls.
    + inversion covered; subst. assumption.
@@ -217,6 +224,7 @@ Proof.
        cbn in *. apply All_app in scopes. destruct scopes as [first rest].
        apply All_app_inv; [now apply nested_constructor_descendant_calls|now apply walk]. }
      now apply walk.
+   + now apply nested_field_descendant_calls.
    + now apply nested_field_descendant_calls.
  - destruct c as [args|na sA sB A B]; cbn; intro covered; [constructor|].
    apply All_app in covered. destruct covered as [field rest].

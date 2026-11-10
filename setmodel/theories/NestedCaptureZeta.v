@@ -26,13 +26,28 @@ Definition capture_type_roots roots := map capture_type_zeta roots.
 Definition capture_type_prune Γ roots protected :=
  capture_prune Γ (capture_type_roots roots) protected.
 
-Lemma capture_type_zeta_reduction Σ Γ : forall t,
+(** Zeta contraction commutes with every instantiation, so the reduction is
+    proved on instances. The substitution theorem of the positivity steps
+    needs the reduction metadata of the term (TO_REVIEW.md 104), which an
+    arbitrary capture root does not have; zeta steps need none. *)
+Lemma capture_type_zeta_reduction_inst Σ Γ : forall t σ,
+ positivity_reduction Σ Γ t.[σ] (capture_type_zeta t).[σ].
+Proof.
+ fix normalize 1. intros t σ. destruct t; try apply pos_red_refl.
+ destruct t4; try apply pos_red_refl.
+ cbn [capture_type_zeta]. cbn [inst].
+ eapply pos_red_step; [apply pos_zeta|].
+ pose proof (normalize t3 (t1.[σ] ⋅ σ)) as reduced.
+ have -> : (subst [t1] 0 (capture_type_zeta t3)).[σ] = (capture_type_zeta t3).[t1.[σ] ⋅ σ].
+ { rw subst0_inst. now sigma. }
+ have -> : t3.[up 1 σ] {0 := t1.[σ]} = t3.[t1.[σ] ⋅ σ].
+ { unfold subst1. rw subst0_inst. sigma. now rw Up_comp. }
+ exact reduced.
+Qed.
+Lemma capture_type_zeta_reduction Σ Γ t :
  positivity_reduction Σ Γ t (capture_type_zeta t).
 Proof.
- fix normalize 1. intro t. destruct t; try apply pos_red_refl.
- destruct t4; try apply pos_red_refl.
- eapply pos_red_step; [apply pos_zeta|].
- apply nested_positivity_reduction_substitution. apply normalize.
+ have h := capture_type_zeta_reduction_inst Σ Γ t ids. now rw !subst_ids in h.
 Qed.
 Lemma capture_type_zeta_scoped k t : closedn k t -> closedn k (capture_type_zeta t).
 Proof.

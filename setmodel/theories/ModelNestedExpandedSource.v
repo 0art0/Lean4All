@@ -23,7 +23,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect}
  (owner : kername) (md : mutual_inductive_body)
  (abstracts : global_env_ext -> inductive -> inductive -> mutual_inductive_body -> one_inductive_body -> constructor_body -> nat -> term -> Type).
 (** Material reduction is a typed conversion: binder steps by the safechecker
-    theorem, lifts by [conv_Up]. *)
+    theorem, lifts by [conv_Up] and [cumul_UpA]. *)
 Theorem material_reduction_comparison Γ t u (reduced : material_reduction Σ Γ t u) :
  forall T, typing Σ Γ t T -> convSpec0 typing Σ Γ  t u T.
 Proof.
@@ -34,6 +34,20 @@ Proof.
    assert (hs : wf_sort Σ s) by exact (typing_wf_sort wfΣ hA).
    assert (comparison : convSpec0 typing Σ Γ  (tUp s s' A) (tUp s s' A') (tSort s')).
    { eapply conv_Up; [exact hs|exact hs'|exact hs|exact hs'|apply eq_sort_refl|apply eq_sort_refl|exact hl|exact hl|exact inner]. }
+   exact (conversion_retype wfΣ comparison typed).
+ - (* the stored arity is compared by reflexivity (TO_REVIEW note 108) *)
+   destruct (PCUICComputationalNormalSound.ComputationalSoundness.inversion_tUpA_parts typed)
+     as (na0 & sA0 & sB0 & A0 & B0 & s0 & sT0 & sU0 & eT & f_typed & T_typed & concl & wf_target & order & up_typed).
+   subst T.
+   pose proof (IHreduced _ f_typed) as inner.
+   assert (comparison : cumulSpec0 typing Σ Γ Conv (tUpA (tProd na0 sA0 sB0 A0 B0) s' f)
+      (tUpA (tProd na0 sA0 sB0 A0 B0) s' f') (arity_up (tProd na0 sA0 sB0 A0 B0) s')).
+   { eapply cumul_UpA.
+     - eapply type_UpA; eassumption.
+     - eapply type_UpA; try eassumption. exact (cumul_typing wfΣ _ _ _ _ _ inner).2.
+     - apply cumul_Refl. exact T_typed.
+     - apply compare_sort_refl.
+     - exact inner. }
    exact (conversion_retype wfΣ comparison typed).
  - pose proof (annotated_prod_decl typed) as domain.
    pose proof (inversion_Prod_codom typed) as body.

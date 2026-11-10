@@ -250,6 +250,9 @@ Section AbsSem.
     - (* tUp *)
       destruct (obind_inv _ _ _ e) as [A' [eA e1]]. injection e1 as <-.
       apply mkApps_rel; [|exact hs]. cbn. exact (abs_nil IHt eA ha).
+    - (* tUpA *)
+      destruct (obind_inv _ _ _ e) as [T' [_ e1]]. destruct (obind_inv _ _ _ e1) as [f' [ef e2]].
+      injection e2 as <-. apply mkApps_rel; [|exact hs]. cbn. exact (abs_nil IHt2 ef ha).
   Qed.
 End AbsSem.
 
@@ -298,6 +301,7 @@ Proof.
     + apply nth_map_fun_ext. eapply All_impl; [exact X|]. intros d [_ [h]]. constructor.
       intros vals. apply h.
   - (* tUp *) destruct IHt as [IHt]. cbn [interp]. exact (IHt γ).
+  - (* tUpA *) destruct IHt2 as [IHt2]. cbn [interp]. exact (IHt2 γ).
 Qed.
 
 Lemma interp_erase g v γ t : interp g v γ (erase t) ≡ interp g v γ t.

@@ -29,7 +29,20 @@ Let arities:=map ind_realargs md.(ind_bodies).
 Lemma typed_generic_positive_argument_core heads Γ t :
  typed_generic_positive_argument Σ kn md heads Γ (source_surface_core t) ->
  typed_generic_positive_argument Σ kn md heads Γ t.
-Proof. induction t; cbn [source_surface_core]; try (intro h; exact h). intro h. apply gpa_up. exact (IHt h). Qed.
+Proof. induction t; cbn [source_surface_core]; try (intro h; exact h); intro h;
+ first [apply gpa_up; apply IHt; exact h|apply gpa_upA; apply IHt2; exact h]. Qed.
+(** A positive end of a chain of root peels and steps makes its source
+    positive: a peel is read through by [gpa_up], a step by [gpa_reduction]. *)
+Lemma typed_generic_positive_argument_peel heads Γ t u :
+ positivity_peel_reduction Σ Γ t u ->
+ typed_generic_positive_argument Σ kn md heads Γ u ->
+ typed_generic_positive_argument Σ kn md heads Γ t.
+Proof.
+ induction 1 as [x|s0 s1 A v chain ih|x y v first chain ih]; intro positive.
+ - exact positive.
+ - apply gpa_up. exact(ih positive).
+ - eapply gpa_reduction; [exact(pos_red_step _ _ _ _ _ first (pos_red_refl _ _ _))|exact(ih positive)].
+Qed.
 Fixpoint nested_typed_generic_argument_reflect heads rec depth raw
  (checked:nested_typed_generic_raw_argument declarations (nested_positivity_environment_of Σ.1) kn instance arities heads rec depth raw) {struct checked} :
  forall (Γ:context) t signature, #|Γ|=depth -> trans t=raw -> closedn #|Γ| t ->
@@ -94,17 +107,14 @@ Proof.
      * eapply All_impl; [apply nested_field_arguments_absent; [exact closed|now rw arguments]|intros ? []; assumption].
    + rw -erased in step.
      destruct(nested_positivity_reduct_reflect wfΣ translated signature (nested_symbolic_models valid) t Γ next saturated step)
-       as [[result [reduces result_erased]]].
-     apply pos_at_reduction in reduces.
-     pose proof(nested_surface_core_closed _ _ closed) as closed_core.
-     pose proof(nested_surface_core_saturated _ _ saturated) as saturated_core.
-     assert(result_closed:closedn #|Γ| result).
-     { clear -reduces closed_core. induction reduces; [exact closed_core|].
-       apply IHreduces. eapply positivity_step_closed; eassumption. }
-     assert(result_sat:nested_head_saturated signature result)
-       by exact(nested_head_saturated_reduction wfΣ signature (nested_symbolic_models valid) _ _ _ reduces saturated_core).
+       as [[middle [result [[[chain _] last] result_erased]]]].
+     pose proof(positivity_peel_closed Σ _ _ _ chain _ closed) as middle_closed.
+     pose proof(positivity_peel_saturated wfΣ signature (nested_symbolic_models valid) _ _ _ chain saturated) as middle_sat.
+     pose proof(positivity_step_closed _ _ _ _ last _ middle_closed) as result_closed.
+     pose proof(nested_head_saturated_step wfΣ signature (nested_symbolic_models valid) _ _ _ last middle_sat) as result_sat.
      destruct(nested_typed_generic_argument_reflect _ _ _ _ rest Γ result signature eq_refl result_erased result_closed result_sat valid active) as [positive].
-     apply sq. apply typed_generic_positive_argument_core. eapply gpa_reduction; [exact reduces|exact positive].
+     apply sq. apply(typed_generic_positive_argument_peel _ _ _ _ chain).
+     eapply gpa_reduction; [exact(pos_red_step _ _ _ _ _ last (pos_red_refl _ _ _))|exact positive].
    + rw -erased in shape.
      destruct(nested_foreign_field_readback wfΣ translated signature (nested_symbolic_models valid)
        kn #|Γ| t ind u args rawmd rawbody saturated shape lookup opening)
@@ -237,16 +247,12 @@ Proof.
      apply sq. now apply gpc_let.
    + rw -erased in step.
      destruct(nested_positivity_reduct_reflect wfΣ translated signature (nested_symbolic_models valid) t Γ next saturated step)
-       as [[result [reduces result_erased]]].
-     apply pos_at_reduction in reduces.
-     pose proof(nested_surface_core_closed _ _ closed) as closed_core.
-     pose proof(nested_surface_core_saturated _ _ saturated) as saturated_core.
-     assert(result_closed:closedn #|Γ| result).
-     { clear -reduces closed_core. induction reduces; [exact closed_core|].
-       apply IHreduces. eapply positivity_step_closed; eassumption. }
-     assert(result_sat:nested_head_saturated signature result)
-       by exact(nested_head_saturated_reduction wfΣ signature (nested_symbolic_models valid) _ _ _ reduces saturated_core).
-     assert(plain:source_surface_core t=t) by (destruct telescope; reflexivity). rw plain in reduces.
+       as [[middle [result [[[chain _] last] result_erased]]]].
+     pose proof(positivity_peel_closed Σ _ _ _ chain _ closed) as middle_closed.
+     pose proof(positivity_peel_saturated wfΣ signature (nested_symbolic_models valid) _ _ _ chain saturated) as middle_sat.
+     pose proof(positivity_step_closed _ _ _ _ last _ middle_closed) as result_closed.
+     pose proof(nested_head_saturated_step wfΣ signature (nested_symbolic_models valid) _ _ _ last middle_sat) as result_sat.
+     pose proof(positivity_reduction_snoc _ _ _ _ (positivity_peel_telescope _ _ _ _ chain telescope) last) as reduces.
      assert(result_shape:nested_constructor_telescope head result) by (eapply nested_constructor_telescope_reduction; eassumption).
      destruct(nested_typed_generic_container_reflect _ _ _ _ _ _ _ rest Γ result signature eq_refl result_erased result_closed result_sat valid active result_shape) as [positive].
      apply sq. eapply gpc_reduction; [exact reduces|exact positive].

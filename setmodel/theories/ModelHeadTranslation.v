@@ -85,6 +85,7 @@ Proof.
    + apply nth_map_fun_ext. eapply All_impl; [exact X|]. intros d [_ [h]]. constructor. intros vals. cbn.
      apply h. now apply nested_outer_assignment_context.
  - destruct IHt as [h]. exact (h k γ outer).
+ - destruct IHt2 as [h]. exact (h k γ outer).
 Qed.
 
 Theorem nested_head_alias_interpretation g root ρ v t :

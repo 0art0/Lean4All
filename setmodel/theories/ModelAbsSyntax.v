@@ -63,7 +63,7 @@ Section AbsSpine.
        (call k (k + nloc + nfix - 1 - i) (args' ++ stk) = Some r)).
   Proof.
     induction t; intros d stk r e.
-    2-8,10-17: left; match type of e with abstract _ _ _ _ _ _ ?t = _ =>
+    2-8,10-18: left; match type of e with abstract _ _ _ _ _ _ ?t = _ =>
       have hp : plain_head d t by reflexivity end;
       rw (abstract_head _ _ _ hp) in e;
       destruct (abs d [] _) as [h'|] eqn:eh; cbn in e; [|discriminate];
@@ -310,6 +310,7 @@ Fixpoint erase (t : term) : term :=
   match t with
   | tEvar ev args => tEvar ev (map erase args)
   | tUp s s' A => tUp s s' (erase A)
+  | tUpA T s' f => tUpA (erase T) s' (erase f)
   | tLambda na sA sB T C M => tLambda na sA sB (erase T) (erase C) (erase M)
   | tApp na sA sB A B u v => tApp erase_name sProp (erase_sort sB) erase_dummy erase_dummy (erase u) (erase v)
   | tProd na sA sB A B => tProd na sA sB (erase A) (erase B)
@@ -371,7 +372,7 @@ Definition head_tag (t : term) : nat :=
   | tLambda _ _ _ _ _ _ => 5 | tLetIn _ _ _ _ _ _ => 6 | tApp _ _ _ _ _ _ _ => 7
   | tConst _ _ => 8 | tInd _ _ _ => 9 | tConstruct _ _ _ _ => 10 | tCase _ _ _ _ => 11
   | tProj _ _ _ _ _ => 12 | tFix _ _ => 13 | tCoFix _ _ => 14 | tPrim _ => 15
-  | tUp _ _ _ => 16
+  | tUp _ _ _ => 16 | tUpA _ _ _ => 17
   end.
 
 Lemma head_tag_erase t : head_tag (erase t) = head_tag t.
@@ -740,6 +741,7 @@ Section AbsLift.
       rw (hty j c k _ [] _ hc eq_refl eo0) /= (hdef j c k _ [] _ hc eq_refl eo1) /=.
       rw (lift_list _ _ _ _ _ hval hc eo2) //.
     - (* tUp *) rw (IHt j c k _ [] _ hc eq_refl eo) //.
+    - (* tUpA *) rw (IHt1 j c k _ [] _ hc eq_refl eo) (IHt2 j c k _ [] _ hc eq_refl eo0) //.
   Qed.
 
   Lemma abstract_lift0 j k t r : abs k [] t = Some r -> abs (j + k) [] (lift0 j t) = Some (lift0 j r).
@@ -909,6 +911,7 @@ Section AbsSubst.
       rw (hty j f _ _ [] hf eq_refl eq_refl) /= (hdef j f _ _ [] hf eq_refl eq_refl) /=.
       rw (subst_list _ _ _ hval hf) //.
     - (* tUp *) rw (IHw j f _ _ [] hf eq_refl eq_refl) //.
+    - (* tUpA *) rw (IHw1 j f _ _ [] hf eq_refl eq_refl) (IHw2 j f _ _ [] hf eq_refl eq_refl) //.
   Qed.
 
   (** Substituting abstractions into the canonical preimage. *)

@@ -48,6 +48,8 @@ Inductive generic_field_expansion_using : list nesting_head -> context -> term -
  generic_field_expansion_using heads Γ (tInd ind u args) (nef_open ind u args marker children)
 | gfe_up heads Γ s s' A selected : generic_field_expansion_using heads Γ A selected ->
  generic_field_expansion_using heads Γ (tUp s s' A) (nef_up s s' selected)
+| gfe_upA heads Γ T s' f selected : generic_field_expansion_using heads Γ f selected ->
+ generic_field_expansion_using heads Γ (tUpA T s' f) (nef_upA T s' selected)
 with generic_container_expansion_using : list nesting_head -> context -> inductive -> Instance.t -> term -> nested_expanded_constructor -> Type :=
 | gce_result heads Γ marker u args : All (no_block_occ owner Γ) args ->
  generic_container_expansion_using heads Γ marker u (tInd marker u args) (nec_result args)
@@ -73,7 +75,7 @@ Proof.
      heads Γ na sA sB A B absent codomain | heads Γ na s b A B T rest |
      heads Γ t reduct reduced rest | heads Γ ind u args active absent |
      heads Γ ind u args container body nrec selected declared single independent zero foreign parameters prefix count absent closed missing different head_fresh args_fresh constructors |
-     heads Γ s s' A rest].
+     heads Γ s s' A rest | heads Γ T s' f rest].
    + exists (nef_closed t). now constructor.
    + destruct current as [same found]. destruct ind as [name i]; cbn in same,found. subst name.
      exists (nef_recursive i args). econstructor; eassumption.
@@ -97,6 +99,7 @@ Proof.
      destruct expanded as [children checked]. exists (nef_open ind u args marker children).
      eapply gfe_open; try eassumption; reflexivity.
    + destruct (generic_expand_argument_using _ _ _ rest) as [selected checked]. exists (nef_up s s' selected). now apply gfe_up.
+   + destruct (generic_expand_argument_using _ _ _ rest) as [selected checked]. exists (nef_upA T s' selected). now apply gfe_upA.
  - destruct positive as [heads Γ marker u args absent |
      heads Γ marker u na sA sB A B domain codomain | heads Γ marker u na s b A B T rest |
      heads Γ marker u t reduct reduced rest].

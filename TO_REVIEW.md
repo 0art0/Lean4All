@@ -4952,7 +4952,9 @@ group and the set model follow as their groups are rebuilt.
 
 ---
 
-## 107. The lambda test of a fixpoint body reads through root lifts (decided, to review)
+## 107. The lambda test of a fixpoint body reads through root lifts (RULED 2026-11-10)
+
+Ruling (user, 2026-11-10): "go with 107 to 111"
 
 **Problem.** `wf_fixpoint_gen` (`pcuic/theories/PCUICCumulativitySpec.v`)
 required `isLambda` of every body, a test on the root constructor. Since
@@ -5044,7 +5046,9 @@ NOT DONE: the set model has no arity lift yet (plan step 4).
 
 ---
 
-## 108. The abstraction and uniform-source relations follow an arity lift (decided, to review)
+## 108. The abstraction and uniform-source relations follow an arity lift (RULED 2026-11-10)
+
+Ruling (user, 2026-11-10): "go with 107 to 111"
 
 **Problem.** Notes 101 (A) and 106 gave the positivity relations
 (`npa_upA`, `cpa_upA`) and the lift relations (`up_rel`, `up_of`,
@@ -5157,7 +5161,9 @@ by the inversions `nested_abstraction_up_inv` and
 
 ---
 
-## 109. The nested rank ignores arity lifts too (decided, to review)
+## 109. The nested rank ignores arity lifts too (RULED 2026-11-10)
+
+Ruling (user, 2026-11-10): "go with 107 to 111"
 
 **Problem.** Note 70 made the rank of the nested positivity termination
 arguments transparent to sort lifts: the descent edge `nsd_up` from
@@ -5222,7 +5228,9 @@ equality cannot be avoided.
 
 ---
 
-## 110. The untyped checker's head obligations exclude a root sort lift only (decided, to review)
+## 110. The untyped checker's head obligations exclude a root sort lift only (RULED 2026-11-10)
+
+Ruling (user, 2026-11-10): "go with 107 to 111"
 
 **Problem.** The completeness proof of the untyped checker
 (`untyped/UntypedCompletenessSteps.v`, `values_complete`) splits on the roots
@@ -5288,7 +5296,9 @@ at a product through its erasure.
 `untyped_complete_from_tops` and `untyped_complete_from_obligations` keep
 their statements.
 
-## 111. The eta fallback of the declaration checker is retired; the checked constant is read back unchanged (decided, to review)
+## 111. The eta fallback of the declaration checker is retired; the checked constant is read back unchanged (RULED 2026-11-10)
+
+Ruling (user, 2026-11-10): "go with 107 to 111"
 
 Final step of the ruling "go with 102 to 106 and retire the eta fallback
 after". It supersedes notes 63 (the elaboration at declaration checks),
@@ -5428,6 +5438,169 @@ and only by becoming equalities.
 `environment_test_exec` loses the removed names.
 
 **State.** DONE.
+
+## 112. The set model cannot interpret `type_UpA`: nothing fixes the stored codomain sorts of the arity (OPEN, blocks the set model port, 2026-11-10)
+
+Found while porting `setmodel` to the arity lift (the port is the semantic
+check of the lift rules). This is a stop, not a decision: the port of
+`ModelSound.v` cannot go on without a ruling, and every file after it
+depends on it.
+
+**The statement that fails.** The model reads a lift as its body
+(`interp g v γ (tUpA T s' f) = interp g v γ f`, as for `tUp`). The case of
+`type_UpA` in `model_sound` (`setmodel/theories/ModelSound.v`, between
+`type_Lower` and `cumul_Trans`) then has to prove, for every valuation `v`
+and environment `γ` satisfying `Γ`,
+
+    interp g v γ f ∈ interp g v γ (tProd na sA sB A B)
+    -> interp g v γ f ∈ interp g v γ (arity_up (tProd na sA sB A B) s')
+
+from the induction hypotheses of the three typing premises of the rule
+(`f : T`, `T : tSort sT`, `arity_up T s' : tSort sU`). The interpretation of
+a product depends on its stored codomain sort:
+
+    interp (tProd _ s1 s2 A B) =
+      if Sort.is_propositional s2 then propPi (interp A) (interp B)
+      else setPi (lvl v (sort_of_product s1 s2)) (interp A) (interp B)
+
+and `arity_up` recomputes that sort instead of reading it:
+
+    arity_up (tProd na sA _ A B) s' = tProd na sA (arity_up_sort B s') A (arity_up B s')
+
+where `arity_up_sort B s'` is a chain of `sort_of_product` ending in
+`Sort.super s'`, which is never propositional. So the raised arity is always
+read as a set of functions, while the stored arity `T` is read as a
+proposition as soon as one stored codomain sort `sB` is propositional. The
+inclusion holds when every stored codomain sort of `T` is not propositional
+(by induction on `B`, with the bound on the raised codomain taken from
+`headok` of `arity_up T s'`, which is already hereditary at products). It is
+false otherwise.
+
+**Counterexample (semantic).** Take `A` with a nonempty interpretation, `E`
+with an empty one, and
+
+    T  = tProd a sA sProp A (tProd x sE sProp E (tSort Type@{0}))
+    f  = a variable of type T
+
+Then `interp T = propPi A (fun _ => propPi ∅ _) = {∅}`, so `interp f = ∅`,
+while `interp (arity_up T s') = setPi _ A (fun _ => setPi _ ∅ _)` is the
+singleton of the constant function `A × {∅}`, which is not `∅`. Every
+invariant the model carries (`Pty` with `wfm` and `headok`, `PabsT`,
+`PArgs`, `PHd`) holds in this configuration: they are statements about the
+environments that satisfy the context, and under the binder `x : E` there
+is none. The configuration needs the judgement
+
+    Γ ,, a : A ,, x : E |- tSort Type@{0} : tSort sProp
+
+(through `type_Conv`), which is of course not derivable, but which the
+model cannot refute: a conversion between two sorts in a context that no
+environment satisfies is semantically vacuous. The development refutes it
+only through `arity_sorted_nonproof`
+(`safechecker/theories/nested/TemplateNestedPositivityReflection.v`),
+`staged_arity_nonproof` (`typing/TemplateStaged.v`) and
+`arity_sort_relevant` (`untyped/UntypedRelevance.v`), all three by
+`sort_is_prop_unique wfΣ hNorm hInj`, that is under normalization and
+injectivity. The set model has neither, and must not.
+
+So this is not an unsoundness of the rule on real derivations. It is a rule
+the model cannot check, because its soundness rests on a syntactic fact
+(a sorted arity never has a propositional sort) that is proved only under
+the two assumptions the model exists to do without.
+
+**Why the older lift rules do not have the problem.** `type_Up` moves a code
+between two sorts, with no product. `cumul_up_Prod` and `cumul_up_dom` carry
+the typing of the codomain at its stored sort as a premise and compute the
+new annotation from the stored one (`sort_of_product_up`,
+`leq_sort_propositional`), so the two sides agree on propositionality by
+syntax. `cumul_beta` with two different annotations is closed by proof
+irrelevance in the model (`close_prop`). `type_UpA` is the first rule whose
+conclusion carries annotations (those of `arity_up T s'`) that are not
+compared with the stored ones.
+
+**The conversion rules.** `cumul_UpA` is sound in the model without more
+(both sides are in the raised arity by the two typing premises, and equal by
+the hypothesis on `f`). `cumul_upA_beta` compares
+`if propositional sB then ∅ else app f a` with
+`if propositional sB' then ∅ else app f a` (`sB` on the outer application,
+`sB'` stored in the arity): fine when `sB` is propositional (proof
+irrelevance), fine when both are not, and stuck in the same way when only
+the stored `sB'` is.
+
+**What was tried on the model side.** (1) Deriving the fact semantically
+from `headok`: fails exactly under an empty domain, as above. (2) Reading
+the lift in a way that survives a bad annotation, by eta expansion along
+the stored arity (`coe T x`: at a product with a propositional stored sort
+the function `a ↦ coe B ∅`, otherwise `a ↦ coe B (x a)`, and `x` at the
+core). `type_UpA` becomes provable by induction on `B`, and `cumul_UpA`
+can probably be closed with its second typing premise (under a
+propositional stored sort the raised arity is a singleton), although the
+model only has the semantic equality of `T` and `T'`. It is rejected for
+another reason: the stored arity stops being an annotation. The
+interpretation of `tUpA T s' f` would depend on the domains stored in `T`,
+while `no_ind_occ`, `all_ind_occ` and `noccur_plain` skip `T` at `tUpA`
+(PCUICAst.v, "the arity is an annotation, as at `tApp`"), so
+`interp_genv_noocc_box` (ModelInterp.v, stated on raw terms under
+`no_ind_occ kn t`) becomes false, and with it every reading of the lift
+through its body in the nested part (notes 98, 101 A, 102, 106, 108).
+Repairing that means changing the occurrence checks in pcuic, a larger
+spec change than option A. (3) Reading a product into an arity as a set of
+functions whatever its annotation: breaks `type_Prod` (`product_sorted`)
+in the same configuration.
+
+**Options.**
+
+A. (recommended) `type_UpA` gains a decidable side premise on the stored
+   arity: every stored codomain sort is not propositional.
+
+       Fixpoint arity_relevant (T : term) : bool :=
+         match T with
+         | tProd _ _ sB _ B => negb (Sort.is_propositional sB) && arity_relevant B
+         | _ => true
+         end.
+
+       | type_UpA : forall Σ Γ na sA sB A B s s' sT sU f,
+           Σ ;;; Γ |- f : tProd na sA sB A B ->
+           Σ ;;; Γ |- tProd na sA sB A B : tSort sT ->
+           arity_concl B = Some s ->
+           arity_relevant (tProd na sA sB A B) ->
+           wf_sort Σ s' -> leq_sort (global_ext_constraints Σ) s s' ->
+           Σ ;;; Γ |- arity_up (tProd na sA sB A B) s' : tSort sU ->
+           Σ ;;; Γ |- tUpA (tProd na sA sB A B) s' f : arity_up (tProd na sA sB A B) s'
+
+   The premise compares a stored annotation, it forces nothing. It is
+   stable under renaming, substitution and universe instantiation by
+   computation (a sort keeps its propositionality), so the pcuic
+   transports cost one line each. The checker does not need to test it:
+   where a `type_UpA` is built from a typed arity, the premise follows from
+   `arity_sorted_nonproof`, under the hypotheses those proofs already
+   have. With it the model proves the case by induction on `B`, and gets
+   the stored `sB'` of `cumul_upA_beta` by recording `arity_relevant T` in
+   its syntactic invariant `wfm`. Cost: one edit of `PCUICTyping.v`, hence
+   a full rebuild, and every site that builds `type_UpA`.
+
+B. Compare each stored codomain sort with the recomputed one
+   (`eq_sort φ sB (arity_up_sort B s)` at every level). Stronger than A and
+   closer to what typing proves, but the premise mentions the constraints,
+   so every transport needs a constraint lemma. More work for the same
+   semantic effect.
+
+C. Leave the rule and make `arity_up` keep a propositional stored sort
+   (`if is_propositional sB then sB else arity_up_sort B s'`). The model
+   then reads both arities the same way whatever the annotation. Rejected
+   as a recommendation: the new branch is dead on every typed arity, which
+   is the kind of dead spec the project removes, and every lemma on
+   `arity_up` changes.
+
+D. Give the model the fact as a hypothesis (`arity_sorted_nonproof` as a
+   section variable of `ModelSound`). Forbidden: it is a new hypothesis on
+   the roots, and it is one that the roots are meant to stand without.
+
+**State.** Nothing in pcuic was changed. The set model port is committed as
+work in progress: the syntactic part of the nested development and the
+interpretation are ported, 181 of the 335 files of `setmodel/theories`
+build, and the 154 others are `ModelSound.v`, which stops at the `type_UpA`
+case, and the files that depend on it, which no build has reached. See the commit message and
+`/tmp/claude-1004/r75/NOTES.txt` ("[r75 PROGRESS 13]").
 
 # Block merged from `fully-annotated-syntax` (merge of 2026-11-09)
 

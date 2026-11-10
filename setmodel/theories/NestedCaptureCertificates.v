@@ -185,7 +185,10 @@ Inductive capture_opening_prefix (Σ : global_env_ext) (kn : kername) :
    capture_opening_prefix Σ kn Γ t Γ' t'
 | cop_up Γ s s' A Γ' t' :
    capture_opening_prefix Σ kn Γ A Γ' t' ->
-   capture_opening_prefix Σ kn Γ (tUp s s' A) Γ' t'.
+   capture_opening_prefix Σ kn Γ (tUp s s' A) Γ' t'
+| cop_upA Γ T s' f Γ' t' :
+   capture_opening_prefix Σ kn Γ f Γ' t' ->
+   capture_opening_prefix Σ kn Γ (tUpA T s' f) Γ' t'.
 
 Lemma capture_opening_prefix_assumptions Σ kn Γ t Γ' t' :
  capture_opening_prefix Σ kn Γ t Γ' t' ->
@@ -198,7 +201,8 @@ Lemma capture_opening_prefix_closed Σ kn Γ t Γ' t' :
  capture_opening_prefix Σ kn Γ t Γ' t' ->
  closedn_ctx 0 Γ -> closedn #|Γ| t -> closedn_ctx 0 Γ' * closedn #|Γ'| t'.
 Proof.
- induction 1 as [Γ t|Γ na sA sB A B Γ' t' _ _ IH|Γ na s b A B T Γ' t' _ IH|Γ t u Γ' t' red _ IH|Γ s s' A Γ' t' _ IH];
+ induction 1 as [Γ t|Γ na sA sB A B Γ' t' _ _ IH|Γ na s b A B T Γ' t' _ IH|Γ t u Γ' t' red _ IH|Γ s s' A Γ' t' _ IH
+   |Γ T s' f Γ' t' _ IH];
    intros ctx scope.
  - split; assumption.
  - cbn in scope. rtoProp.
@@ -207,6 +211,7 @@ Proof.
  - apply IH; [exact ctx|]. exact (nested_capture_let_scoped _ _ _ _ _ _ _ scope).
  - apply IH; [exact ctx|]. exact (positivity_reduction_closed _ _ _ _ red _ scope).
  - apply IH; [exact ctx|]. exact scope.
+ - apply IH; [exact ctx|]. cbn in scope. now move/andP: scope=> [_ scope].
 Qed.
 
 Lemma capture_opening_prefix_scope Σ kn Γ t Γ' t' :
@@ -214,7 +219,8 @@ Lemma capture_opening_prefix_scope Σ kn Γ t Γ' t' :
  capture_bf_closed kn Γ -> capture_bf_scope kn Γ t ->
  capture_bf_closed kn Γ' * capture_bf_scope kn Γ' t'.
 Proof.
- induction 1 as [Γ t|Γ na sA sB A B Γ' t' absent _ IH|Γ na s b A B T Γ' t' _ IH|Γ t u Γ' t' red _ IH|Γ s s' A Γ' t' _ IH];
+ induction 1 as [Γ t|Γ na sA sB A B Γ' t' absent _ IH|Γ na s b A B T Γ' t' _ IH|Γ t u Γ' t' red _ IH|Γ s s' A Γ' t' _ IH
+   |Γ T s' f Γ' t' _ IH];
    intros deps scope.
  - split; assumption.
  - unfold capture_bf_scope in scope. cbn in scope. move/andP: scope=> [domain codomain].
@@ -228,6 +234,8 @@ Proof.
    rtoProp. eapply on_free_vars_subst1; eassumption.
  - apply IH; [exact deps|]. exact (capture_support_reduction _ _ _ _ red _ scope).
  - apply IH; [exact deps|]. exact scope.
+ - apply IH; [exact deps|]. unfold capture_bf_scope in scope |- *. cbn in scope.
+   now move/andP: scope=> [_ scope].
 Qed.
 
 (** ** Captures of an opening reached through a certificate prefix *)
@@ -324,7 +332,8 @@ Theorem nested_field_selection_prefix Γ t selected request :
    (tInd request.(nor_ind) request.(nor_instance) request.(nor_arguments)).
 Proof.
  induction 1 as [Γ t free|Γ i args body found count free|Γ na sA sB A B selected free _ IH|
-   Γ na s b A B T selected _ IH|Γ t reduct selected red _ IH|request'|Γ s s' A selected _ IH]; cbn; intros found_request.
+   Γ na s b A B T selected _ IH|Γ t reduct selected red _ IH|request'|Γ s s' A selected _ IH
+   |Γ T s' f selected _ IH]; cbn; intros found_request.
  - discriminate.
  - discriminate.
  - eapply cop_product; [exact (no_block_occ_absent _ _ _ free)|exact (IH found_request)].
@@ -332,6 +341,7 @@ Proof.
  - eapply cop_reduction; [exact red|exact (IH found_request)].
  - injection found_request as <-. apply cop_here.
  - apply cop_up. exact (IH found_request).
+ - apply cop_upA. exact (IH found_request).
 Defined.
 
 (** M2 for owner-level fields: the opening request selected from the

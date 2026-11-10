@@ -41,6 +41,32 @@ Proof.
    exact body_supported.
 Qed.
 
+Lemma capture_support_up_at P T s' g : on_free_vars P T -> on_free_vars P g -> on_free_vars P (up_at T s' g).
+Proof.
+ intros cT cg. assert (h : on_free_vars P (tUpA T s' g)) by (cbn [on_free_vars]; now rw cT cg).
+ destruct T; exact h.
+Qed.
+Lemma capture_support_arity_core P T : on_free_vars P T -> on_free_vars P (arity_core T).
+Proof.
+ induction T in P |- *; cbn [arity_core]; intro cl; try exact cl.
+ all: cbn in cl |- *; rtoProp; repeat split; auto.
+Qed.
+(** The push of an arity lift keeps the support: it reads its codomain off the
+    stored arity, which is supported with the lift. *)
+Lemma capture_support_upA_push P na sA sB A B T na' sA' sB' A' B' s' f a :
+ arity_core T = tProd na' sA' sB' A' B' ->
+ on_free_vars P (tApp na sA sB A B (tUpA T s' f) a) ->
+ on_free_vars P (up_at (B' {0 := a}) s' (tApp na' sA' sB' A' B' f a)).
+Proof.
+ intros core cl. cbn in cl. rtoProp.
+ match goal with cT : is_true (on_free_vars P T) |- _ =>
+   pose proof (capture_support_arity_core _ _ cT) as cc end.
+ rw core in cc. cbn in cc. rtoProp.
+ apply capture_support_up_at.
+ - apply on_free_vars_subst1; assumption.
+ - cbn. rtoProp. repeat split; assumption.
+Qed.
+
 Section Reduction.
 Context (Σ : global_env_ext).
 Theorem capture_support_step Γ t u : positivity_step Σ Γ t u ->
@@ -60,7 +86,15 @@ Proof.
    |mfix idx pre a suffix s s' x narg fn fixrel unfold count lifted
    |na sA sB A B f f' a notfix step IH
    |ci p c c' brs mdecl idecl lookup relevant step IH
-   |p u pars s c c' step IH]; intros P supported.
+   |p u pars s c c' step IH
+   |T s' f f' step IH
+   |na sA sB A B T na' sA' sB' A' B' s s' f a core concl value
+   |na sA sB A B T s' f a unpush value
+   |ci p T s' c brs mdecl idecl lookup relevant value
+   |p u pars s0 T s' c value
+   |mfix idx pre a suffix T s' x narg fn fixrel unfold count harg value
+   |T s' s1 s2 g
+   |na sA sB A B T na' sA' sB' A' B' s s' f a core concl value]; intros P supported.
  - cbn in supported. rtoProp. apply on_free_vars_subst1; assumption.
  - cbn in supported. rtoProp. apply on_free_vars_subst1; assumption.
  - rw on_free_vars_subst_instance. now apply closed_on_free_vars.
@@ -95,6 +129,20 @@ Proof.
  - cbn in supported |- *. rtoProp. repeat split; try assumption. now apply IH.
  - cbn in supported |- *. move/andP: supported=> [pars_supported scrutinee].
    rw pars_supported /=. now apply IH.
+ - cbn in supported |- *. rtoProp. repeat split; try assumption. now apply IH.
+ - eapply capture_support_upA_push; eassumption.
+ - cbn in supported |- *. rtoProp. repeat split; assumption.
+ - cbn in supported |- *. rtoProp. repeat split; assumption.
+ - cbn in supported |- *. rtoProp. repeat split; assumption.
+ - rw on_free_vars_mkApps in supported. rw on_free_vars_mkApps. move/andP: supported=> [head arguments].
+   rw forallb_app in arguments. move/andP: arguments=> [before rest].
+   cbn in rest. move/andP: rest=> [annot after].
+   unfold on_free_vars_annot in annot. move/and3P: annot=> [dom cod arg].
+   rw head forallb_app before /= after andb_true_r.
+   unfold on_free_vars_annot. cbn. rw dom cod /=. rw harg in arg.
+   cbn in arg. move/andP: arg=> [_ arg]. exact arg.
+ - cbn in supported |- *. exact supported.
+ - eapply capture_support_upA_push; eassumption.
 Qed.
 Corollary capture_support_reduction Γ t u : positivity_reduction Σ Γ t u ->
  forall P, on_free_vars P t -> on_free_vars P u.

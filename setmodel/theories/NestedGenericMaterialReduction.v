@@ -17,6 +17,7 @@ Fixpoint material_field_term owner ui f :=
  | nef_product na sa sb A B => tProd na sa sb A (material_field_term owner ui B)
  | nef_open ind u args _ _ => tInd ind u args
  | nef_up s s' A => tUp s s' (material_field_term owner ui A)
+ | nef_upA T s' A => tUpA T s' (material_field_term owner ui A)
  end.
 Fixpoint material_constructor_term owner ui marker u c :=
  match c with
@@ -31,6 +32,8 @@ Inductive material_reduction (Σ:global_env_ext) : context -> term -> term -> Ty
 | mr_binder Γ t u : nested_binder_reduction Σ Γ t u -> material_reduction Σ Γ t u
 | mr_up Γ s s' A A' : material_reduction Σ Γ A A' ->
  material_reduction Σ Γ (tUp s s' A) (tUp s s' A')
+| mr_upA Γ T s' f f' : material_reduction Σ Γ f f' ->
+ material_reduction Σ Γ (tUpA T s' f) (tUpA T s' f')
 | mr_product Γ na sa sb A A' B B' :
  material_reduction Σ Γ A A' ->
  material_reduction Σ (vass na sa A::Γ) B B' ->
@@ -43,6 +46,8 @@ Proof.
  induction reduced; intros k closed.
  - eapply nested_binder_reduction_closed; eassumption.
  - cbn in closed |- *. now apply IHreduced.
+ - cbn in closed |- *. apply andb_and in closed as [arity body].
+   apply andb_and. split; [exact arity|now apply IHreduced].
  - cbn in closed |- *. apply andb_and in closed as [domain body].
    apply andb_and; split; [now apply IHreduced1|now apply IHreduced2].
  - apply IHreduced2. now apply IHreduced1.
@@ -70,6 +75,7 @@ Proof.
      eapply material_field_reduction; eassumption.
    + apply mr_binder, nbr_head. constructor.
    + apply mr_up. eapply material_field_reduction; eassumption.
+   + apply mr_upA. eapply material_field_reduction; eassumption.
  - destruct expanded; cbn.
    + apply mr_binder, nbr_head. constructor.
    + apply mr_product; [eapply material_field_reduction|eapply material_constructor_reduction]; eassumption.
@@ -91,7 +97,7 @@ Proof.
      heads Γ t reduct reduced positive | heads Γ ind u args active absent |
      heads Γ ind u args container body nrec selected declared single indices zero foreign
        parameters prefix arity suffix scoped missing different fresh args_fresh constructors |
-     heads Γ s s' A positive]; intros Δ size.
+     heads Γ s s' A positive | heads Γ T s' A positive]; intros Δ size.
    + apply gpa_closed. eapply nested_no_block_occ_context; eassumption.
    + eapply gpa_recursive; [exact count| |exact current]. eapply All_impl; [eassumption|intros ? ?; eapply nested_no_block_occ_context; eassumption].
    + apply gpa_product; [eapply nested_no_block_occ_context; eassumption|].
@@ -109,6 +115,7 @@ Proof.
        -- constructor; [|exact (traverse _ tail)]. exists abstracted. split; [exact abstraction|].
           eapply generic_container_context; eassumption.
    + apply gpa_up. eapply generic_field_context; eassumption.
+   + apply gpa_upA. eapply generic_field_context; eassumption.
  - destruct positive as [heads Γ marker u args absent | heads Γ marker u na sA sB A B argument positive |
      heads Γ marker u na s b A B T positive | heads Γ marker u t reduct reduced positive]; intros Δ size.
    + apply gpc_conclusion. eapply All_impl; [eassumption|intros ? ?; eapply nested_no_block_occ_context; eassumption].
@@ -133,7 +140,7 @@ Proof.
      heads Γ na s b A B T selected field | heads Γ t reduct selected reduction field |
      heads Γ ind u args container body nrec marker children declared single indices zero foreign
        parameters prefix arity suffix scoped missing different fresh args_fresh constructors marker_zero |
-     heads Γ s s' A selected field].
+     heads Γ s s' A selected field | heads Γ T s' A selected field].
    + now apply gpa_closed.
    + eapply gpa_recursive; [exact count|exact absent|]. split; [reflexivity|exact found].
    + now apply gpa_head.
@@ -162,6 +169,7 @@ Proof.
          now apply generic_expansion_constructor_positive in expansion. }
      exact (convert _ _ constructors).
    + apply gpa_up. now apply generic_expansion_field_positive in field.
+   + apply gpa_upA. now apply generic_expansion_field_positive in field.
  - destruct expanded as [heads Γ marker u args absent |
      heads Γ marker u na sA sB A B field rest domain codomain |
      heads Γ marker u na s b A B T selected tail |
@@ -185,7 +193,7 @@ Proof.
      heads Γ na s b A B T selected field | heads Γ t reduct selected reduction field |
      heads Γ ind u args container body nrec marker children declared single indices zero foreign
        parameters prefix arity suffix scoped missing different fresh args_fresh constructors marker_zero |
-     heads Γ s s' A selected field]; cbn.
+     heads Γ s s' A selected field | heads Γ T s' A selected field]; cbn.
    + now apply gpa_closed.
    + eapply gpa_recursive; [exact count|exact absent|]. split; [reflexivity|exact found].
    + now apply gpa_head.
@@ -207,6 +215,7 @@ Proof.
          now apply generic_expansion_constructor_positive in expansion. }
      exact (convert _ _ constructors).
    + apply gpa_up. now apply generic_material_field_positive in field.
+   + apply gpa_upA. now apply generic_material_field_positive in field.
  - destruct expanded as [heads Γ marker u args absent |
      heads Γ marker u na sA sB A B field rest field_ok rest_ok |
      heads Γ marker u na s b A B T selected rest_ok |

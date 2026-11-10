@@ -90,6 +90,8 @@ Proof.
  - cbn in shape. apply eqb_eq in shape. contradiction.
  - (* [gpa_up]: [prod_ind_shape] excludes lifts. *)
    cbn in shape. discriminate shape.
+ - (* [gpa_upA]: [prod_ind_shape] excludes lifts. *)
+   cbn in shape. discriminate shape.
 Qed.
 
 (** The same shape follows directly for a field produced by the certified

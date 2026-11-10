@@ -72,6 +72,10 @@ Context (abstracts : global_env_ext -> inductive -> inductive -> mutual_inductiv
     | gpa_up heads Γ s s' A :
         generic_positive_argument_using Σ kn md heads Γ A ->
         generic_positive_argument_using Σ kn md heads Γ (tUp s s' A)
+    (** An arity lift is read through, as in [cpa_upA]. *)
+    | gpa_upA heads Γ T s' f :
+        generic_positive_argument_using Σ kn md heads Γ f ->
+        generic_positive_argument_using Σ kn md heads Γ (tUpA T s' f)
     with generic_positive_container_using (Σ : global_env_ext) (kn : kername)
         (md : mutual_inductive_body) :
         list nesting_head -> context -> inductive -> Instance.t -> term -> Type :=
