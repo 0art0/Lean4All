@@ -1543,11 +1543,45 @@ Proof.
  - intros ready T typed hr. quot_irrelevant_endpoint (template_partial_endpoint_quot_irrelevant wfΣ hInj hNorm staged_quot_complete (staged_constants_translated wfΣ ds translated)) typed.
 Qed.
 
-Theorem staged_certified_whnf_endpoint Γ t (normal : C.whnf Σ Γ t)
- (ready : template_partial_endpoint_guards (S (csize normal))) T
- (typed : typing Σ Γ t T) (relevant : is_relevant typing Σ Γ T) :
+(** A sorted arity is a relevant type: its sort is a product sort ending in
+    the successor of a sort. *)
+Lemma staged_arity_nonproof B : forall Γ s sT, arity_concl B = Some s ->
+ typing Σ Γ B (tSort sT) -> Sort.is_sprop sT = false.
+Proof.
+ induction B; intros Γ s0 sT concl typed; cbn [arity_concl] in concl; try discriminate concl.
+ - match type of typed with typing _ _ (tSort ?k) _ =>
+     assert (wfs : wf_sort Σ k)
+       by exact (PCUICWfUniverses.typing_sort_wf wfΣ typed) end.
+   rewrite (PCUICNormalComplete.sort_is_prop_unique wfΣ hNorm hInj typed
+     (type_Sort Σ Γ _ (typing_wf_local typed) wfs)).
+   match goal with |- Sort.is_sprop (Sort.super ?k) = false => destruct k; reflexivity end.
+ - pose proof (PCUICTelescopeWf.inversion_Prod_codom typed) as cod.
+   rewrite (PCUICNormalComplete.sort_is_prop_unique wfΣ hNorm hInj typed
+     (type_Prod _ _ _ _ _ _ _ (PCUICAnnotatedSpine.annotated_prod_decl typed) cod)).
+   match goal with |- Sort.is_sprop (Sort.sort_of_product ?a ?b) = false =>
+     transitivity (Sort.is_sprop b); [destruct a, b; reflexivity|] end.
+   exact (IHB2 _ _ _ concl cod).
+Qed.
+
+Lemma staged_arity_relevant B Γ s sT : arity_concl B = Some s ->
+ typing Σ Γ B (tSort sT) -> is_relevant typing Σ Γ B.
+Proof.
+ intros concl typed. exists sT. split; [exact typed|constructor].
+ pose proof (staged_arity_nonproof B _ _ _ concl typed) as e.
+ destruct sT; cbn in e |- *; first [reflexivity|discriminate e].
+Qed.
+
+(** The weak head normal form of an arity lift is the lift of one, and its
+    function is typed at the stored arity, a relevant type; so the statement
+    is proved by induction on the size of the certificate. *)
+Lemma staged_certified_whnf_endpoint_bounded n : forall Γ t (normal : C.whnf Σ Γ t),
+ csize normal <= n ->
+ template_partial_endpoint_guards (S (csize normal)) -> forall T,
+ typing Σ Γ t T -> is_relevant typing Σ Γ T ->
  template_local_call (request_whnf (trans_local Γ) (trans t)) (Some (trans t)).
 Proof.
+ induction n as [n IH] using Wf_nat.lt_wf_ind.
+ intros Γ t normal bound ready T typed relevant.
  depelim normal.
  all: try solve [apply template_generic_whnf_leaf; exact I].
  all: try solve [match goal with |- context [trans (tPrim ?q)] => destruct q as [? []] end; apply template_generic_whnf_leaf; exact I].
@@ -1568,6 +1602,27 @@ Proof.
      (PCUICErasureNormalDeterminism.sort_relevant wfΣ code))).
  - change (trans (tUp s s' (tInd i u args))) with (trans (tInd i u args)).
    cbn [trans]. rw ?trans_mkApps. apply template_generic_whnf_atomic_spine. exact I.
+ (** An arity lift translates to its function. *)
+ - match goal with |- context [trans (tUpA ?T0 ?s0 ?f0)] =>
+     change (trans (tUpA T0 s0 f0)) with (trans f0) end.
+   destruct (PCUICComputationalNormalSound.ComputationalSoundness.inversion_tUpA_parts typed)
+     as (na & sA & sB & A & B & s & sT & sU & eT & hf & hT & hc & _).
+   subst.
+   assert (rel : is_relevant typing Σ Γ (tProd na sA sB A B)).
+   { exact (staged_arity_relevant (tProd na sA sB A B) _ _ _ hc hT). }
+   assert (child_ready : template_partial_endpoint_guards (S (csize normal))).
+   { eapply template_partial_endpoint_guards_weaken; [|exact ready].
+     change (S (csize normal) <= S (S (csize normal))). lia. }
+   refine (IH (csize normal) _ _ _ normal (le_n _) child_ready _ hf rel).
+   change (S (csize normal) <= n) in bound. lia.
+Qed.
+
+Theorem staged_certified_whnf_endpoint Γ t (normal : C.whnf Σ Γ t)
+ (ready : template_partial_endpoint_guards (S (csize normal))) T
+ (typed : typing Σ Γ t T) (relevant : is_relevant typing Σ Γ T) :
+ template_local_call (request_whnf (trans_local Γ) (trans t)) (Some (trans t)).
+Proof.
+ exact (staged_certified_whnf_endpoint_bounded _ Γ t normal (le_n _) ready T typed relevant).
 Qed.
 
 Corollary staged_contracted_endpoint Γ t u
@@ -1930,6 +1985,17 @@ Proof.
         change (csize cert < template_head_task_size parent). lia.
     + exact (template_partial_wrap_atom_step_spine wfΣ hInj hHeads hNorm hComparison Γ w _ _ source_step (a :: outer) eq_refl
         ltac:(discriminate) ready parent earlier).
+  (* The lazy push of an arity lift is invisible to [trans], which erases
+     the lift: Template continues with the same term. *)
+  - wrap_intro w parent.
+    pose proof (next := template_partial_wrap_continuation wfΣ hInj hHeads hNorm hComparison Γ w _ _
+      (template_head_step_mkApps Γ _ _ outer source_step) ready parent earlier X0 wtyped wrel).
+    rw trans_mkApps. rw trans_mkApps TemplateConversionSimulations.TemplateConversionReduction.trans_up_at in next. exact next.
+  (* A step under an arity lift steps the lifted function, which Template
+     sees as the head of the spine. *)
+  - destruct (template_wrap_lift_smaller wfΣ Γ w T s' f outer ready parent) as [inner smaller].
+    exact (template_partial_wrap_reducing_lift_head wfΣ hInj hHeads hNorm hComparison Γ w T s' f outer ready parent inner smaller
+      (template_head_task_reduces wfΣ hNorm hInj Γ _ _ cert inner) earlier).
 Qed.
 
 Lemma staged_whnf_endpoint Γ t (normal : C.whnf Σ Γ t)
@@ -2536,7 +2602,7 @@ Lemma staged_leaves Γ t T (typed : typing Σ Γ t T) (leaf : template_split_lea
 Proof.
  destruct t as [i|ident|i es|s|s s' A|na sa sb A B|na sa sb A B b|
    na sa a A b B|na sa sb A B f a|kn inst|ind inst args|
-   ind k inst args|ci p c brs|p inst pars s c|defs k|defs k|prim]; try contradiction.
+   ind k inst args|ci p c brs|p inst pars s c|defs k|defs k|prim|T0 s' f]; try contradiction.
  - destruct (inversion_tConst typed) as [cb [wfΓ [declared consistent]]].
    exists (subst_instance inst cb.(cst_type)). split.
    + eapply template_source_head_typing; [exact wfΣ|exact typed|]. now econstructor.

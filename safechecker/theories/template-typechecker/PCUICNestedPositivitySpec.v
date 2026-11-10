@@ -126,6 +126,19 @@ Proof.
   intro typed. eapply TemplateConversionSimulations.TemplateConversionSimulation.typed_lift_not_product;
     [eassumption..|exact typed].
 Qed.
+(** The values an arity lift waits for are computational weak head normal
+    forms (TO_REVIEW note 98). *)
+Lemma pos_lift_value_whnf Γ f : pos_lift_value f = true -> D.whnf Σ Γ f.
+Proof.
+  induction f; intro v.
+  all: try (destruct (pos_lift_value_fix_inv _ v I) as [mfix0 [idx0 [args0 [d0 [[shape nth] short]]]]];
+    rw shape; apply D.dn_whnf_ne; eapply D.dn_whne_fix_short;
+    [unfold unfold_fix; rw nth; reflexivity|];
+    apply (proj2 (nth_error_None _ _)); rw length_map; exact short).
+  - apply D.dn_whnf_lambda.
+  - apply D.dn_whnf_upA. cbn [pos_lift_value] in v. exact (IHf2 v).
+Qed.
+
 Lemma positivity_step_computational Γ t u (step : positivity_step Σ Γ t u) :
   forall T, typing Σ Γ t T -> D.whred1 Σ Γ t u.
 Proof.
@@ -184,14 +197,20 @@ Proof.
     destruct (annotated_projection_inversion typed)
       as [md [id [cd [pd [declared [consistent [scrutinee rest]]]]]]].
     exact (IHstep _ scrutinee).
+  - apply D.dn_step_upA.
+    destruct (ComputationalSoundness.inversion_tUpA_parts typed)
+      as (na' & sA' & sB' & A' & B' & s & sT & sU & eP & hg & rest).
+    exact (IHstep _ hg).
+  - eapply D.dn_upA_beta; [eassumption|]. now apply pos_lift_value_whnf.
 Qed.
 
 (** A typed term takes no lift-dropping step (TO_REVIEW note 61): elimination
-    positions of typed terms never hold a lift. *)
-Lemma positivity_step_typed_real Γ t u (step : positivity_step Σ Γ t u) :
-  forall T, typing Σ Γ t T -> positivity_drop step = false.
+    positions of typed terms never hold a lift. So the silent steps of a typed
+    term are exactly the pushes of an arity lift (TO_REVIEW note 98). *)
+Lemma positivity_step_typed_silent Γ t u (step : positivity_step Σ Γ t u) :
+  forall T, typing Σ Γ t T -> positivity_drop step = positivity_push step.
 Proof.
-  induction step; intros result_type typed; cbn [positivity_drop]; try reflexivity.
+  induction step; intros result_type typed; cbn [positivity_drop positivity_push]; try reflexivity.
   - assert (selected : nth_error (pre ++ a :: suffix) narg = Some a).
     { rw -e1 (nth_error_app_ge pre (a :: suffix) #|pre| ltac:(lia)) Nat.sub_diag. reflexivity. }
     destruct (positivity_spine_argument _ _ _ _ _ _ typed selected) as [argument sorted].
@@ -221,6 +240,9 @@ Proof.
   - destruct (annotated_projection_inversion typed)
       as [md [id [cd [pd [declared [consistent [scrutinee rest]]]]]]].
     exact (IHstep _ scrutinee).
+  - destruct (ComputationalSoundness.inversion_tUpA_parts typed)
+      as (na' & sA' & sB' & A' & B' & s & sT & sU & eP & hg & rest).
+    exact (IHstep _ hg).
 Qed.
 
 Theorem positivity_step_certified Γ t u (step : positivity_step Σ Γ t u)
@@ -351,6 +373,11 @@ Proof.
     destruct (annotated_projection_inversion typed)
       as [md [id [cd [pd [declared [consistent [scrutinee rest]]]]]]].
     exact (IHstep _ scrutinee).
+  - apply pos_step_upA.
+    destruct (ComputationalSoundness.inversion_tUpA_parts typed)
+      as (na' & sA' & sB' & A' & B' & s & sT & sU & eP & hg & rest).
+    exact (IHstep _ hg).
+  - eapply pos_upA_beta; eassumption.
 Qed.
 
 Lemma positivity_reduction_prefix (hInj : DeepTypeCtorInjStatement Σ') (hHeads : DeclarativeNeutralInjectivity Σ')

@@ -273,7 +273,7 @@ Context (Σ : global_env_ext) (Γ : context).
 Lemma step_shape t u : positivity_step Σ Γ t u ->
   match t with
   | tLetIn _ _ _ _ _ _ | tConst _ _ | tApp _ _ _ _ _ _ _ | tCase _ _ _ _
-  | tProj _ _ _ _ _ => True
+  | tProj _ _ _ _ _ | tUpA _ _ _ => True
   | _ => False
   end.
 Proof.
@@ -289,6 +289,70 @@ Proof.
       [pose proof (mkApps_cons_isApp (tFix mfix idx) a suffix) as h
       |pose proof (mkApps_cons_isApp (tFix mfix idx) p0 (pre ++ a :: suffix)) as h];
       destruct (mkApps _ _); try exact I; discriminate h.
+Qed.
+
+Lemma pos_lift_value_spine t :
+  match t with tLambda _ _ _ _ _ _ | tUpA _ _ _ => False | _ => True end ->
+  pos_lift_value t =
+  match decompose_app t with
+  | (tFix mfix idx, args) =>
+      match nth_error mfix idx with Some d => #|args| <=? d.(rarg) | None => false end
+  | _ => false
+  end.
+Proof. destruct t; intro shape; try contradiction; reflexivity. Qed.
+
+Lemma mkApps_fix_shape mfix idx args :
+  match mkApps (tFix mfix idx) args with
+  | tLambda _ _ _ _ _ _ | tUpA _ _ _ => False | _ => True end.
+Proof.
+  destruct args as [|a args]; [exact I|].
+  pose proof (mkApps_cons_isApp (tFix mfix idx) a args) as h.
+  destruct (mkApps _ _); try exact I; discriminate h.
+Qed.
+
+Lemma pos_lift_value_fix mfix idx args :
+  pos_lift_value (mkApps (tFix mfix idx) args) =
+  match nth_error mfix idx with Some d => #|args| <=? d.(rarg) | None => false end.
+Proof.
+  rw (pos_lift_value_spine _ (mkApps_fix_shape mfix idx args)).
+  now rw decompose_app_mkApps.
+Qed.
+
+Lemma is_constructor_length n l : is_constructor n l = true -> n < #|l|.
+Proof.
+  unfold is_constructor. destruct (nth_error l n) eqn:e; [|discriminate].
+  intros _. eapply nth_error_Some_length; eassumption.
+Qed.
+
+Lemma pos_lift_value_app_nonfix na sA sB A B f a :
+  fix_spine f = false -> pos_lift_value (tApp na sA sB A B f a) = false.
+Proof.
+  intro nonfix. rw (pos_lift_value_spine (tApp na sA sB A B f a) I).
+  rw -(fix_spine_app na sA sB A B f a) in nonfix. unfold fix_spine in nonfix.
+  destruct (decompose_app (tApp na sA sB A B f a)) as [hd l]. cbn [fst] in nonfix.
+  destruct hd; try reflexivity. discriminate nonfix.
+Qed.
+
+(** A value of the lazy push takes no positivity step (TO_REVIEW note 98). *)
+Lemma pos_lift_value_no_step t u :
+  positivity_step Σ Γ t u -> pos_lift_value t = false.
+Proof.
+  induction 1; try reflexivity.
+  - (* pos_fix *) rw pos_lift_value_fix.
+    match goal with H : unfold_fix _ _ = Some _ |- _ => unfold unfold_fix in H; revert H end.
+    destruct (nth_error mfix idx) as [d|]; [|reflexivity]. intro H. injection H as <- _.
+    match goal with H : is_constructor _ _ = true |- _ =>
+      apply is_constructor_length in H; rw length_map in H; apply Nat.leb_gt; exact H end.
+  - (* pos_fix_arg *) rw pos_lift_value_fix.
+    match goal with H : unfold_fix _ _ = Some _ |- _ => unfold unfold_fix in H; revert H end.
+    destruct (nth_error mfix idx) as [d|]; [|reflexivity]. intro H. injection H as <- _.
+    apply Nat.leb_gt. rw length_app. cbn [length]. lia.
+  - (* pos_up_fix_arg *) rw pos_lift_value_fix.
+    match goal with H : unfold_fix _ _ = Some _ |- _ => unfold unfold_fix in H; revert H end.
+    destruct (nth_error mfix idx) as [d|]; [|reflexivity]. intro H. injection H as <- _.
+    apply Nat.leb_gt. rw length_app. cbn [length]. lia.
+  - (* pos_step_app *) now apply pos_lift_value_app_nonfix.
+  - (* pos_step_upA *) cbn [pos_lift_value]. assumption.
 Qed.
 
 Lemma let_step_inv na sB b B t T v :
@@ -324,6 +388,8 @@ Proof.
   - eapply pos_step_app; eassumption.
   - eapply pos_step_case; eassumption.
   - eapply pos_step_proj; eassumption.
+  - eapply pos_step_upA; eassumption.
+  - eapply pos_upA_beta; eassumption.
 Qed.
 
 Lemma positivity_reduction_context {cf : checker_flags} (Σ : global_env_ext) Γ Γ' t u :
@@ -334,9 +400,11 @@ Proof.
   - eapply pos_red_step; [exact (positivity_step_context Σ Γ Γ' _ _ p)|exact IHX].
 Qed.
 
-(** Whether a step only drops a lift at an elimination position
-    (TO_REVIEW note 61). Erasure forgets lifts, so such a step is silent on
-    the Template side, and every other step is simulated by a Template step. *)
+(** Whether a step is silent on the Template side: it only drops a lift at
+    an elimination position (TO_REVIEW note 61), or it pushes an arity lift
+    to the root of an application (TO_REVIEW note 98). Erasure forgets lifts,
+    so the two sides of such a step have the same erasure, and every other
+    step is simulated by a Template step. *)
 Fixpoint positivity_drop {Σ Γ t u} (step : positivity_step Σ Γ t u) : bool :=
   match step with
   | pos_up_app _ _ _ _ _ _ _ _ _ => true
@@ -347,8 +415,78 @@ Fixpoint positivity_drop {Σ Γ t u} (step : positivity_step Σ Γ t u) : bool :
   | pos_step_app _ _ _ _ _ _ _ _ _ inner => positivity_drop inner
   | pos_step_case _ _ _ _ _ _ _ _ _ inner => positivity_drop inner
   | pos_step_proj _ _ _ _ _ _ inner => positivity_drop inner
+  | pos_step_upA _ _ _ _ inner => positivity_drop inner
+  | pos_upA_beta _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => true
   | _ => false
   end.
+
+(** Whether a step pushes an arity lift (TO_REVIEW note 98). On a typed term
+    these are the only silent steps. *)
+Fixpoint positivity_push {Σ Γ t u} (step : positivity_step Σ Γ t u) : bool :=
+  match step with
+  | pos_fix_arg _ _ _ _ _ _ _ _ _ _ _ inner => positivity_push inner
+  | pos_step_app _ _ _ _ _ _ _ _ _ inner => positivity_push inner
+  | pos_step_case _ _ _ _ _ _ _ _ _ inner => positivity_push inner
+  | pos_step_proj _ _ _ _ _ _ inner => positivity_push inner
+  | pos_step_upA _ _ _ _ inner => positivity_push inner
+  | pos_upA_beta _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => true
+  | _ => false
+  end.
+
+(** The lift debt (TO_REVIEW note 98): a silent step does not make a term
+    smaller, since a push moves a lift without removing it. It decreases the
+    debt, which counts the lifts still to be dropped and, for each
+    application, twice the arity lifts on its head path that are still to be
+    pushed through it. *)
+Fixpoint lift_count (t : term) : nat :=
+  match t with
+  | tUp _ _ A => lift_count A
+  | tUpA _ _ f => S (lift_count f)
+  | tApp _ _ _ _ _ f _ => lift_count f
+  | _ => 0
+  end.
+
+Fixpoint lift_debt (t : term) : nat :=
+  match t with
+  | tUp _ _ A => S (lift_debt A)
+  | tUpA _ _ f => lift_debt f
+  | tApp _ _ _ _ _ f a => (lift_debt f + 2 * lift_count f + lift_debt a)%nat
+  | tCase _ _ c _ => lift_debt c
+  | tProj _ _ _ _ c => lift_debt c
+  | _ => 0
+  end.
+
+Lemma lift_count_mkApps h l : lift_count (mkApps h l) = lift_count h.
+Proof.
+  induction l as [|a l ih] in h |- *; [reflexivity|].
+  cbn [mkApps]. rewrite ih. reflexivity.
+Qed.
+
+Lemma lift_debt_mkApps h l : lift_count h = 0 ->
+  lift_debt (mkApps h l) = (lift_debt h + list_sum (map (fun a => lift_debt a.(aa_arg)) l))%nat.
+Proof.
+  induction l as [|a l ih] in h |- *; intro zero; [cbn; lia|].
+  cbn [mkApps map]. rewrite ih; [exact zero|]. cbn. rewrite zero. unfold list_sum. lia.
+Qed.
+
+Theorem positivity_silent_debt {Σ Γ t u} (step : positivity_step Σ Γ t u) :
+  positivity_drop step = true -> (lift_debt u < lift_debt t)%nat /\ (lift_count u <= lift_count t)%nat.
+Proof.
+  induction step; cbn [positivity_drop]; intro silent; try discriminate silent.
+  - destruct (IHstep silent) as [debt _]. rewrite !lift_count_mkApps. split; [|reflexivity].
+    rewrite !lift_debt_mkApps; try reflexivity. rewrite !map_app !list_sum_app. cbn. unfold list_sum. lia.
+  - cbn [lift_debt lift_count]. lia.
+  - cbn [lift_debt lift_count]. lia.
+  - cbn [lift_debt lift_count]. lia.
+  - rewrite !lift_count_mkApps. split; [|reflexivity].
+    rewrite !lift_debt_mkApps; try reflexivity. rewrite !map_app !list_sum_app. cbn.
+    match goal with H : aa_arg _ = tUp _ _ _ |- _ => rewrite H end. cbn [lift_debt]. unfold list_sum. lia.
+  - destruct (IHstep silent). cbn [lift_debt lift_count]. lia.
+  - destruct (IHstep silent). cbn [lift_debt lift_count]. lia.
+  - destruct (IHstep silent). cbn [lift_debt lift_count]. lia.
+  - destruct (IHstep silent). cbn [lift_debt lift_count]. lia.
+  - generalize (B' {0 := a}). intro T. destruct T; cbn [up_at lift_debt lift_count]; lia.
+Qed.
 End PCUICPositivityReduce.
 Export PCUICPositivityReduce.
 
@@ -539,6 +677,10 @@ Proof.
  all: try head_absurd.
  all: try fix_congruence_absurd.
  all: try positivity_absurd.
+ all: try (exfalso; match goal with
+   | H : positivity_step _ _ (tUpA _ _ _) _, V : pos_lift_value _ = true |- _ =>
+     let nv := fresh "nv" in
+     pose proof (@pos_lift_value_no_step Σ Γ _ _ H) as nv; cbn [pos_lift_value] in nv; congruence end).
  all: try (now f_equal; congruence).
  all: try (now f_equal; eauto).
  all: try (now cofix_spine_inj; f_equal; congruence).
@@ -1062,6 +1204,49 @@ Qed.
 
 (** ** Lift erasure *)
 
+(** The stored arity of an arity lift is an annotation: [no_ind_occ] does not
+    look into it, so a renaming of fresh names changes it freely. What the
+    push of the lift reads from it is its shape only: how many products it
+    has before its sort. [arity_shape T T'] says that [T'] has the shape of
+    [T]; a variable is kept so that the relation is stable under
+    substitution (TO_REVIEW note 100). *)
+Fixpoint arity_shape (T T' : term) : Prop :=
+  match T with
+  | tSort _ => match T' with tSort _ => True | _ => False end
+  | tProd _ _ _ _ B => match T' with tProd _ _ _ _ B' => arity_shape B B' | _ => False end
+  | tRel k => T' = tRel k
+  | _ => True
+  end.
+
+Lemma arity_shape_refl T : arity_shape T T.
+Proof. induction T; cbn; auto. Qed.
+
+Lemma arity_shape_trans T U V : arity_shape T U -> arity_shape U V -> arity_shape T V.
+Proof.
+  induction T in U, V |- *; cbn [arity_shape]; intros h h'; try exact I.
+  - subst U. exact h'.
+  - destruct U; cbn in h; try contradiction. destruct V; cbn in h'; try contradiction. exact I.
+  - destruct U; cbn in h; try contradiction. destruct V; cbn in h'; try contradiction. eauto.
+Qed.
+
+Lemma arity_shape_lift n m T T' : arity_shape T T' -> arity_shape (lift n m T) (lift n m T').
+Proof.
+  induction T in T', m |- *; cbn [arity_shape]; intro h; try (cbn; exact I).
+  - subst T'. apply arity_shape_refl.
+  - destruct T'; cbn in h; try contradiction. exact I.
+  - destruct T'; cbn in h; try contradiction. cbn. eauto.
+Qed.
+
+Lemma arity_shape_arity_concl B B' s :
+  arity_shape B B' -> arity_concl B = Some s -> ∑ s1, arity_concl B' = Some s1.
+Proof.
+  induction B in B' |- *; cbn; intros h c; try discriminate c.
+  - destruct B'; cbn in h; try contradiction. eexists; reflexivity.
+  - destruct B'; cbn in h; try contradiction. cbn. eauto.
+Qed.
+
+#[local] Hint Resolve arity_shape_refl arity_shape_lift arity_shape_trans : core.
+
 (** [lift_erasure t t'] says that [t'] is [t] with some of its lifts
     removed ([le_drop]) or kept ([le_up]), every cache the skeleton forgets
     being free. It implies equality of skeletons, and unlike that equality it
@@ -1118,9 +1303,10 @@ Inductive lift_erasure : term -> term -> Type :=
     annotation_skeleton (tPrim p) = annotation_skeleton (tPrim p') ->
     lift_erasure (tPrim p) (tPrim p')
 (* An arity lift is kept on both sides; its stored arity is a cache the
-   skeleton forgets (notes 87, 88). Positivity reduction has no step for
-   an arity lift yet (TO_REVIEW note 93). *)
-| le_upA T T' s' t' f f' : lift_erasure f f' ->
+   skeleton forgets (notes 87, 88), of which the push of the lift
+   ([pos_upA_beta], TO_REVIEW note 98) reads the shape only, so the two
+   stored arities are related by [arity_shape] (TO_REVIEW note 100). *)
+| le_upA T T' s' t' f f' : arity_shape T T' -> lift_erasure f f' ->
     lift_erasure (tUpA T s' f) (tUpA T' t' f').
 
 Definition def_erasure_with (R : term -> term -> Type) (d d' : def sort term) :=
@@ -1174,7 +1360,7 @@ Hypothesis hcofix : forall mfix mfix' idx,
   P (tCoFix mfix idx) (tCoFix mfix' idx).
 Hypothesis hprim : forall p p', annotation_skeleton (tPrim p) = annotation_skeleton (tPrim p') ->
   P (tPrim p) (tPrim p').
-Hypothesis hupA : forall T T' s' t' f f', lift_erasure f f' -> P f f' ->
+Hypothesis hupA : forall T T' s' t' f f', arity_shape T T' -> lift_erasure f f' -> P f f' ->
   P (tUpA T s' f) (tUpA T' t' f').
 
 Fixpoint lift_erasure_rect' t t' (e : lift_erasure t t') {struct e} : P t t' :=
@@ -1229,7 +1415,7 @@ Fixpoint lift_erasure_rect' t t' (e : lift_erasure t t') {struct e} : P t t' :=
   | le_fix mfix mfix' idx h => hfix mfix mfix' idx h (defs _ _ h)
   | le_cofix mfix mfix' idx h => hcofix mfix mfix' idx h (defs _ _ h)
   | le_prim p p' h => hprim p p' h
-  | le_upA T T' s' t' f f' h => hupA T T' s' t' f f' h (lift_erasure_rect' _ _ h)
+  | le_upA T T' s' t' f f' hT h => hupA T T' s' t' f f' hT h (lift_erasure_rect' _ _ h)
   end.
 End ErasureInduction.
 
@@ -1323,6 +1509,11 @@ Lemma erased_context_length Γ Γ' :
   erased_context Γ = erased_context Γ' -> #|Γ| = #|Γ'|.
 Proof. intros e. apply (f_equal (@length _)) in e. unfold erased_context in e. now rewrite !length_map in e. Qed.
 
+Lemma lift_erasure_arity_shape T T' : lift_erasure T T' -> arity_shape T T'.
+Proof.
+  induction 1 using lift_erasure_rect'; cbn [arity_shape]; try exact I; try reflexivity; assumption.
+Qed.
+
 Lemma lift_erasure_lift n m t t' :
   lift_erasure t t' -> lift_erasure (lift n m t) (lift n m t').
 Proof.
@@ -1348,12 +1539,26 @@ Proof.
     rewrite !annotation_skeleton_lift H. reflexivity.
 Qed.
 
+Lemma arity_shape_subst σ σ' m T T' :
+  All2 lift_erasure σ σ' -> arity_shape T T' -> arity_shape (subst σ m T) (subst σ' m T').
+Proof.
+  intros hσ.
+  induction T in T', m |- *; cbn [arity_shape]; intro h; try (cbn; exact I).
+  - subst T'. cbn. destruct (Nat.leb m n); [|reflexivity].
+    destruct (nth_error σ (n - m)) eqn:hn.
+    + destruct (All2_nth_error_Some _ _ hσ hn) as [t' [hn' ht]]. rw hn'.
+      apply lift_erasure_arity_shape. now apply lift_erasure_lift.
+    + rw (All2_nth_error_None _ hσ hn). rw (All2_length hσ). reflexivity.
+  - destruct T'; cbn in h; try contradiction. exact I.
+  - destruct T'; cbn in h; try contradiction. cbn. eauto.
+Qed.
+
 Lemma lift_erasure_subst σ σ' m t t' :
   All2 lift_erasure σ σ' -> lift_erasure t t' -> lift_erasure (subst σ m t) (subst σ' m t').
 Proof.
   intros hσ e. revert m.
   induction e using lift_erasure_rect'; intros m; cbn.
-  all: try solve [constructor; auto].
+  all: try solve [constructor; auto using arity_shape_subst].
   - destruct (Nat.leb m n); [|constructor].
     destruct (nth_error σ (n - m)) eqn:hn.
     + destruct (All2_nth_error_Some _ _ hσ hn) as [t' [hn' ht]]. rw hn'. now apply lift_erasure_lift.
@@ -1632,8 +1837,8 @@ Proof. le_inv; [left; assumption|right; eexists _, _, _; split; [reflexivity|ass
 (** An arity lift is kept. *)
 Lemma lift_erasure_upA_inv T s' f t' :
   lift_erasure (tUpA T s' f) t' ->
-  ∑ T' r' f', (t' = tUpA T' r' f') × lift_erasure f f'.
-Proof. le_inv. eexists _, _, _; split; [reflexivity|assumption]. Qed.
+  ∑ T' r' f', (t' = tUpA T' r' f') × (arity_shape T T' × lift_erasure f f').
+Proof. le_inv. eexists _, _, _; split; [reflexivity|split; assumption]. Qed.
 
 Lemma lift_erasure_arguments kn Γ Γ' args args'
     (related : All2 lift_erasure args args')
@@ -1676,6 +1881,58 @@ Context (Σ : global_env_ext).
     drops a lift the other side has already dropped is matched by no step.
     When a step is matched, whether the head is a fixpoint's spine is read
     alike on both sides. *)
+
+Lemma arity_concl_subst_any σ k B s :
+  arity_concl B = Some s -> arity_concl (subst σ k B) = Some s.
+Proof.
+  induction B in k |- *; cbn; intro h; try discriminate h; try exact h; auto.
+Qed.
+
+Lemma pos_lift_value_fix_inv t :
+  pos_lift_value t = true ->
+  match t with tLambda _ _ _ _ _ _ | tUpA _ _ _ => False | _ => True end ->
+  ∑ mfix idx args d,
+    ((t = mkApps (tFix mfix idx) args) × (nth_error mfix idx = Some d)) × (#|args| <= d.(rarg)).
+Proof.
+  intros v shape. rw (pos_lift_value_spine t shape) in v.
+  destruct (decompose_app t) as [hd args] eqn:dec. destruct hd; try discriminate v.
+  destruct (nth_error mfix idx) as [d|] eqn:nth; [|discriminate v].
+  exists mfix, idx, args, d. split; [split|]; [now apply decompose_app_inv|exact nth|now apply Nat.leb_le].
+Qed.
+
+Lemma lift_erasure_pos_lift_value_fix mfix idx args d t' :
+  nth_error mfix idx = Some d -> #|args| <= d.(rarg) ->
+  lift_erasure (mkApps (tFix mfix idx) args) t' -> pos_lift_value t' = true.
+Proof.
+  intros nth short e.
+  destruct (lift_erasure_mkApps_inv _ _ _ e) as [f1 [args1 [-> [hf hargs]]]].
+  destruct (lift_erasure_fix_inv _ _ _ hf) as [mfix1 [-> hmfix]].
+  rw pos_lift_value_fix.
+  destruct (All2_nth_error_Some _ _ hmfix nth) as [d1 [nth1 [_ [_ [_ ra]]]]].
+  rw nth1. apply Nat.leb_le. rw -(All2_length hargs) -ra. exact short.
+Qed.
+
+Lemma lift_erasure_pos_lift_value f f' :
+  lift_erasure f f' -> pos_lift_value f = true -> pos_lift_value f' = true.
+Proof.
+  induction f in f' |- *; intros e v;
+    try (destruct (pos_lift_value_fix_inv _ v I) as [mfix0 [idx0 [args0 [d0 [[shape nth] short]]]]];
+         rw shape in e; exact (lift_erasure_pos_lift_value_fix _ _ _ _ _ nth short e)).
+  - destruct (lift_erasure_lambda_inv _ _ _ _ _ _ _ e) as [sA2 [sB2 [A2 [B2 [b2 [-> hb]]]]]]. reflexivity.
+  - destruct (lift_erasure_upA_inv _ _ _ _ e) as [T' [r' [g' [-> [_ hg]]]]].
+    cbn [pos_lift_value] in *. eauto.
+Qed.
+
+Lemma lift_erasure_up_at T T' s s' r' g g' :
+  arity_concl T = Some s -> arity_shape T T' -> lift_erasure g g' ->
+  lift_erasure (up_at T s' g) (up_at T' r' g').
+Proof.
+  intros concl eT eg. destruct T; try discriminate concl; destruct T'; cbn in eT; try contradiction;
+    unfold up_at.
+  - now apply le_up.
+  - apply le_upA; [exact eT|exact eg].
+Qed.
+
 Ltac spine := first [reflexivity|apply lift_erasure_fix_spine; [eassumption|]];
   first [reflexivity|unfold decompose_app; rw decompose_app_rec_mkApps; reflexivity].
 
@@ -1779,6 +2036,21 @@ Proof.
     destruct (IHst _ hc) as [hc2|[c2 [[stc hc2] _]]].
     + left. now constructor.
     + right. eexists. split; [split; [apply pos_step_proj; exact stc|now constructor]|reflexivity].
+  - destruct (lift_erasure_upA_inv _ _ _ _ hle) as [T1 [r1 [f1 [-> [hT hf]]]]].
+    destruct (IHst _ hf) as [hf2|[f2 [[stf hf2] _]]].
+    + left. now apply le_upA.
+    + right. eexists. split; [split; [apply pos_step_upA; exact stf|now apply le_upA]|reflexivity].
+  - destruct (lift_erasure_app_inv _ _ _ _ _ _ _ _ hle) as [na1 [sA1 [sB1 [A1 [B1 [f1 [a1 [-> [hf ha]]]]]]]]].
+    destruct (lift_erasure_upA_inv _ _ _ _ hf) as [T1 [r1 [g1 [-> [hT hg]]]]].
+    destruct T1; cbn in hT; try contradiction.
+    match goal with H : arity_concl _ = Some _ |- _ =>
+      destruct (arity_shape_arity_concl _ _ _ hT H) as [s1 concl1] end.
+    right. eexists. split; [split|reflexivity].
+    + eapply pos_upA_beta; [exact concl1|eapply lift_erasure_pos_lift_value; eassumption].
+    + eapply lift_erasure_up_at.
+      * eapply arity_concl_subst_any; eassumption.
+      * apply arity_shape_subst; [|exact hT]. now repeat constructor.
+      * now apply le_app.
 Qed.
 
 Corollary lift_erasure_reduction_simulation Γ Γ' t u t' :
@@ -1875,6 +2147,12 @@ Qed.
 Section Closure.
 Context {cf : checker_flags} (Σ : global_env_ext).
 
+Lemma closedn_up_at k T s' g : closedn k T -> closedn k g -> closedn k (up_at T s' g).
+Proof.
+  intros cT cg. assert (h : closedn k (tUpA T s' g)) by (cbn [closedn]; now rw cT cg).
+  destruct T; exact h.
+Qed.
+
 Theorem positivity_step_closed Γ t u :
   positivity_step Σ Γ t u -> forall k, closedn k t -> closedn k u.
 Proof.
@@ -1892,7 +2170,9 @@ Proof.
     |mfix idx pre a suffix s s' x narg fn fixrel unfold count harg
     |na sA sB A B f f' a notfix step IH
     |ci p c c' brs mdecl idecl lookup relevant step IH
-    |p u pars s c c' step IH]; intros k cl.
+    |p u pars s c c' step IH
+    |T s' f f' step IH
+    |na sA sB A B na' sA' sB' A' B' s s' f a concl value]; intros k cl.
   - cbn in cl. rtoProp. apply closedn_subst0; cbn; [now rtoProp|now rw Nat.add_1_r].
   - cbn in cl. rtoProp. apply closedn_subst0; cbn; [now rtoProp|now rw Nat.add_1_r].
   - rw closedn_subst_instance. eapply closed_upwards; [exact bodyclosed|lia].
@@ -1930,7 +2210,10 @@ Proof.
   - cbn in cl |- *. rtoProp. repeat split; try assumption. now apply IH.
   - cbn in cl |- *. move/andP: cl=> [/andP [pred scrutinee] branches].
     rw pred branches andb_true_r /=. now apply IH.
-  - cbn in cl |- *. move/andP: cl=> [pars_closed scrutinee]. rw pars_closed /=. now apply IH.
+  - cbn in cl |- *. move/andP: cl=> [pars_closed scrutinee]. rw pars_closed /=. now apply IH.  - cbn in cl |- *. rtoProp. repeat split; try assumption. now apply IH.
+  - cbn in cl. rtoProp. apply closedn_up_at.
+    + apply closedn_subst0; cbn; [now rtoProp|now rw Nat.add_1_r].
+    + cbn. rtoProp. repeat split; assumption.
 Qed.
 
 Corollary positivity_reduction_closed Γ t u :
@@ -2115,6 +2398,9 @@ Proof.
    apply nested_instance_context_saturated. now apply nested_expand_context_saturated.
  - rewrite forallb_rev. now apply forallb_skipn.
 Qed.
+Lemma nested_head_saturated_up_at T s' g :
+ nested_head_saturated signature (up_at T s' g) = nested_head_saturated signature g.
+Proof. destruct T; reflexivity. Qed.
 Theorem nested_head_saturated_step Γ t result :
  positivity_step Σ Γ t result -> nested_head_saturated signature t -> nested_head_saturated signature result.
 Proof.
@@ -2132,7 +2418,9 @@ Proof.
  |defs idx pre a suffix s s' x narg fn fixrel unfolds count harg
  |na sA sB A B head head' a notfix step ih
  |ci p c c' brs md idecl lookup relevant step ih
- |p u pars s c c' step ih]; intro valid.
+ |p u pars s c c' step ih
+ |T s' f f' step ih
+ |na sA sB A B na' sA' sB' A' B' s s' f a concl value]; intro valid.
  - cbn in valid |- *. apply andb_and in valid as [lambda argument]. apply andb_and in lambda as [domain body].
    apply nested_head_saturated_subst; [exact body|]. cbn. now rewrite argument.
  - cbn in valid |- *. apply andb_and in valid as [definition body]. apply andb_and in definition as [value typ].
@@ -2165,7 +2453,8 @@ Proof.
    rewrite harg in argument. exact argument.
  - cbn in valid |- *. apply andb_and in valid as [head_valid arg_valid]. apply andb_and; split; auto.
  - cbn in valid |- *. repeat (rtoProp; cbn in *; solve_all); intuition auto.
- - cbn in valid |- *. now apply ih.
+ - cbn in valid |- *. now apply ih. - cbn in valid |- *. now apply ih.
+ - rewrite nested_head_saturated_up_at. cbn in valid |- *. exact valid.
 Qed.
 Lemma nested_head_saturated_reduction Γ t result :
  positivity_reduction Σ Γ t result -> nested_head_saturated signature t -> nested_head_saturated signature result.
@@ -2376,13 +2665,16 @@ Proof.
  apply andb_and in first as [? ?]; apply andb_and in second as [? ?]; auto.
 Qed.
 
+Lemma arity_shape_map_names f T : arity_shape (nested_map_names f T) T.
+Proof. induction T; cbn; try exact I; auto. Qed.
+
 Lemma nested_swap_fresh_erasure left right t :
  no_ind_occ left t -> no_ind_occ right t ->
  lift_erasure (nested_map_names (nested_swap_name left right) t) t.
 Proof.
  induction t using term_forall_list_ind; cbn in *; intros first second;
  repeat match goal with h : is_true (_ && _) |- _ => apply andb_and in h as [? ?] end.
- all: try solve [constructor; auto using nested_swap_fresh_list].
+ all: try solve [constructor; auto using nested_swap_fresh_list, arity_shape_map_names].
  - unfold nested_map_inductive. destruct i as [mind i]; cbn in *.
    rewrite nested_swap_name_fresh by assumption.
    constructor. now apply nested_swap_fresh_list.
@@ -2815,6 +3107,8 @@ Proof.
  - eapply pos_step_app; eassumption.
  - eapply pos_step_case; eassumption.
  - eapply pos_step_proj; eassumption.
+ - eapply pos_step_upA; eassumption.
+ - eapply pos_upA_beta; eassumption.
 Qed.
 
 Lemma nested_positivity_reduction_universes {cf : checker_flags}

@@ -37,6 +37,8 @@ Proof.
   - now apply pos_step_app.
   - eapply pos_step_case; [|eassumption..]. now apply inductive.
   - now apply pos_step_proj.
+  - now apply pos_step_upA.
+  - eapply pos_upA_beta; eassumption.
 Qed.
 
 Lemma positivity_reduction_lookup (Σ Σ' : global_env) φ Γ t u :

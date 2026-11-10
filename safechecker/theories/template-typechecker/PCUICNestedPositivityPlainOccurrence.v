@@ -245,6 +245,9 @@ Proof.
   now rw !map_rev map_skipn.
 Qed.
 
+Lemma plain_view_up_at T s' g : plain_view (up_at T s' g) = plain_view g.
+Proof. destruct T; reflexivity. Qed.
+
 Section Steps.
 Context (Σ : global_env_ext).
 
@@ -292,6 +295,9 @@ Proof.
   - move/andP => [hf ha]. now rw (IHX P hf) ha.
   - move/and5P => [h1 h2 h3 h4 h5]. apply/and5P; split; auto.
   - exact (IHX P).
+  - exact (IHX P).
+  - (* pos_upA_beta: the pushed lift is invisible to [plain_view] *)
+    rw plain_view_up_at. exact id.
 Qed.
 
 (** Positivity steps never create plain occurrences of a variable range. *)

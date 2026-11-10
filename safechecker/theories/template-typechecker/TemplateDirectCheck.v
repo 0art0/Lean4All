@@ -450,7 +450,7 @@ Proof.
     + eapply direct_bind_some; [exact computed|].
       eapply direct_bind_some; [exact exposed|apply hasdef_ret].
     + apply sq. exists t. split; [|reflexivity]. rewrite -shape.
-      eapply typing_source_surface_core; [|exact typedH].
+      eapply (typing_source_surface_core wfΣ hInj hNorm); [|exact typedH].
       eapply type_Conv; [exact typed|exact typedH|exact converted].
   - exists None. split; [now apply direct_bind_none|exact I].
 Qed.
@@ -458,9 +458,10 @@ Qed.
 Lemma direct_chain_surface_core Γ H s : typing Σ Γ H (tSort s) -> Chain Σ Γ H (source_surface_core H).
 Proof.
   revert s. induction H; intros s0 h; try apply chain_nil.
-  cbn [source_surface_core].
-  destruct (PCUICConversionBoundary.inversion_tUp h) as [inner _].
-  exact (chain_trans (PCUICRaiseJoin.lift_core_chain h) (IHterm _ inner)).
+  - cbn [source_surface_core].
+    destruct (PCUICConversionBoundary.inversion_tUp h) as [inner _].
+    exact (chain_trans (PCUICRaiseJoin.lift_core_chain h) (IHterm _ inner)).
+  - exfalso. exact (arity_lift_not_sorted wfΣ hInj hNorm h).
 Qed.
 
 Lemma direct_check_correct Γ raw inferred A s
@@ -488,9 +489,9 @@ Proof using wfΣ hInj hNorm hComparison translated signatures backend conversion
       - destruct (template_sort_leq _ b a) as [[]|] eqn:leq; try exact I.
         apply TemplateConversionCumulSound.template_sort_leq_sound in leq.
         apply template_trans_sort_inv in eb, ea.
-        pose proof (typing_source_surface_core (PCUICChainCollapse.chain_retype wfΣ (chain_cons (sx; convX) (chain_nil Σ Γ HX)) typed) typedHX) as tb.
+        pose proof (typing_source_surface_core wfΣ hInj hNorm (PCUICChainCollapse.chain_retype wfΣ (chain_cons (sx; convX) (chain_nil Σ Γ HX)) typed) typedHX) as tb.
         rewrite eb in tb.
-        destruct (source_surface_core_typing_sort typedHA) as [sa' ha]. rewrite ea in ha.
+        destruct (source_surface_core_typing_sort wfΣ hInj hNorm typedHA) as [sa' ha]. rewrite ea in ha.
         pose proof (type_Up Σ Γ t b a tb (typing_sort_wf wfΣ ha) leq) as lifted.
         pose proof (chain_trans (chain_cons (s; convA) (chain_nil Σ Γ HA))
           (direct_chain_surface_core Γ HA s typedHA)) as cA.
@@ -566,7 +567,7 @@ Proof using wfΣ hInj hNorm hComparison translated signatures backend conversion
   pose proof (cA := chain_trans (chain_cons (s; convH) (chain_nil Σ Γ H))
     (direct_chain_surface_core Γ H s typedH)).
   rewrite shapeH in cA.
-  destruct (source_surface_core_typing_sort typedH) as [sc typedP]. rewrite shapeH in typedP.
+  destruct (source_surface_core_typing_sort wfΣ hInj hNorm typedH) as [sc typedP]. rewrite shapeH in typedP.
   destruct (inversion_tProd typedP) as [domainP sortedBp].
   pose proof (typedDp := unlift_TypUniv domainP).
   destruct (direct_sort_correct _ _ _ domain_correct) as [[s0|] [sortedD soundD]].
@@ -788,9 +789,9 @@ Proof.
     destruct (template_trans_product_inv _ _ _ _ shape)
       as [sa [sb [A [B [[shapeH erasedA] erasedB]]]]].
     assert (typedf : typing Σ Γ f (tProd na sa sb A B)).
-    { rewrite -shapeH. eapply typing_source_surface_core; [|exact typedH].
+    { rewrite -shapeH. eapply (typing_source_surface_core wfΣ hInj hNorm); [|exact typedH].
       eapply type_Conv; [exact typed|exact typedH|exact converted]. }
-    destruct (source_surface_core_typing_sort typedH) as [sc typedC]. rewrite shapeH in typedC.
+    destruct (source_surface_core_typing_sort wfΣ hInj hNorm typedH) as [sc typedC]. rewrite shapeH in typedC.
     (* MERGE-CHECK: theirs (16ba0db1b) made inversion_tProd independent of wfΣ, so the (wfΣ := wfΣ) argument was dropped here and at the other inversion_tProd calls of this file *)
     destruct (inversion_tProd typedC) as [domain sortedB].
     destruct (argument_correct _ _ (unlift_TypUniv domain))
@@ -843,7 +844,7 @@ Proof using wfΣ hInj hNorm hComparison translated signatures backend conversion
   eexists; split.
   - eapply direct_bind_some; [exact runC|]. eapply direct_bind_some; [exact runQ|]. apply hasdef_ret.
   - cbn. apply template_trans_sort_inv in shapeQ.
-    destruct (source_surface_core_typing_sort typedHQ) as [sq' hs]. rewrite shapeQ in hs.
+    destruct (source_surface_core_typing_sort wfΣ hInj hNorm typedHQ) as [sq' hs]. rewrite shapeQ in hs.
     apply sq. exists (tSort s0), (Sort.super s0). split; [|reflexivity].
     exact (type_Sort _ _ _ (typing_wf_local hC) (typing_sort_wf wfΣ hs)).
 Qed.
@@ -861,10 +862,10 @@ Proof using wfΣ hInj hNorm hComparison translated signatures backend conversion
     try solve [eexists; split; [eapply direct_bind_some; [exact runQ|]; apply hasdef_ret
       |cbn; apply sq; exists Cp, sC; split; [exact hC|exact eC]]].
   destruct (template_trans_product_inv _ _ _ _ shapeQ) as [sE [sQ' [E [Q' [[coreQ eE] eQ']]]]].
-  destruct (source_surface_core_typing_sort typedHQ) as [sq' hcQ]. rewrite coreQ in hcQ.
+  destruct (source_surface_core_typing_sort wfΣ hInj hNorm typedHQ) as [sq' hcQ]. rewrite coreQ in hcQ.
   destruct (inversion_tProd hcQ) as [domQ sortedQ'].
   destruct (template_trans_product_inv _ _ _ _ eC) as [sa [sb [D [C' [[coreC eD] eC']]]]].
-  destruct (source_surface_core_typing_sort hC) as [sc hcC]. rewrite coreC in hcC.
+  destruct (source_surface_core_typing_sort wfΣ hInj hNorm hC) as [sc hcC]. rewrite coreC in hcC.
   destruct (inversion_tProd hcC) as [domC sortedC'].
   destruct (IHC2 (Γc ,, vass na sa D) (Γq ,, vass na0 sE E) C' sb Q' sQ' sortedC' sortedQ' eC')
     as [[P|] [runP specP]].
@@ -913,10 +914,10 @@ Proof using wfΣ hInj hNorm hComparison translated signatures backend conversion
       apply template_trans_sort_inv in eX, eA;
       apply sq; exists Xp, sX; split; [split; [exact hX|reflexivity]|];
       intros h typedh;
-      pose proof (typing_source_surface_core (PCUICChainCollapse.chain_retype wfΣ
+      pose proof (typing_source_surface_core wfΣ hInj hNorm (PCUICChainCollapse.chain_retype wfΣ
         (chain_cons (sX; convX) (chain_nil Σ Γ HX)) typedh) typedHX) as tb;
       rewrite eX in tb;
-      destruct (source_surface_core_typing_sort typedHA) as [sa' ha]; rewrite eA in ha;
+      destruct (source_surface_core_typing_sort wfΣ hInj hNorm typedHA) as [sa' ha]; rewrite eA in ha;
       pose proof (type_Up Σ Γ h x a tb (typing_sort_wf wfΣ ha) leq) as lifted;
       pose proof (chain_trans (chain_cons (sA; convA) (chain_nil Σ Γ HA))
         (direct_chain_surface_core Γ HA sA typedHA)) as cA;
@@ -930,7 +931,7 @@ Proof using wfΣ hInj hNorm hComparison translated signatures backend conversion
     try solve [exists None; split; [eapply direct_bind_some; [exact runH|]; apply hasdef_ret|exact I]].
   destruct (template_trans_product_inv _ _ _ _ shape) as [sa [sb [E [C [[coreH eE] eC]]]]].
   subst t1 t2.
-  destruct (source_surface_core_typing_sort typedH) as [sc hcore]. rewrite coreH in hcore.
+  destruct (source_surface_core_typing_sort wfΣ hInj hNorm typedH) as [sc hcore]. rewrite coreH in hcore.
   destruct (inversion_tProd hcore) as [domain sortedC].
   destruct (d _ _ (unlift_TypUniv domain)) as [[[]|] [checked sounda]];
     idtac.

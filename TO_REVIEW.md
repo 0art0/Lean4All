@@ -4403,10 +4403,15 @@ Consequences, so that the next reader does not rediscover them.
   93).
 
 **Cost.** `PCUICPositivityReduction.v` is imported by `PCUICTyping.v`, so
-the change rebuilds all of pcuic, the safechecker and the set model. It is
-NOT DONE in this branch yet; the files that depend on
-`TemplateDirectPositivity.v` (typing 7, nested 14, untyped 7, kernel 18,
-pipeline 11) do not build until it is.
+the change rebuilds all of pcuic, the safechecker and the set model.
+
+**State.** PARTLY DONE (commit `ef1798482`): the rule, the silent drop and the
+lift debt measure are in pcuic, and the typed direct path builds
+(`PCUICNestedPositivitySyntax.v`, `PCUICNestedPositivitySpec.v`,
+`PCUICNestedPositivityPlainOccurrence.v`, `TemplateDirectPositivity.v`). The
+nested group is NOT DONE: its untyped reflection is false at arity lifts and
+waits for the ruling of note 101; the kernel, pipeline and set-model files
+that depend on the nested group do not build until then.
 
 **Alternative rejected.** Keeping the unconditional rule and weakening
 `positivity_step_computational` to "some number of head steps reach a
@@ -4447,9 +4452,159 @@ application changes the stored product annotation of that application
 the stored arities and instantiations; the readers would then need the
 substitution algebra the project avoids.
 
-**State.** NOT DONE in this branch yet (see the handoff notes).
+**State.** PARTLY DONE: the soundness side is committed (`79b7e09fa`); the
+completeness side (`UntypedHeadCompleteness.v`, `UntypedNeutralCompleteness.v`,
+`UntypedCaseCompleteness.v`, `UntypedFixCompleteness.v`,
+`UntypedGlobalCompleteness.v`) is NOT DONE in this branch yet.
+
+## 100. Lift erasure relates the stored arities of two arity lifts by shape (RULED 2026-11-10)
+
+Ruling (user, 2026-11-10): "go with 100 and 101 (A)".
+
+**Context.** Note 98 says that `le_upA`, the rule of `lift_erasure` for an
+arity lift, "must relate the two stored arities": the simulation of the push
+(`pos_upA_beta`) by the side with fewer lifts needs the other stored arity to
+be a product ending in a sort, and the two pushed results to be lifts of the
+same kind (`up_at` builds `tUp` at a sort and `tUpA` at a product).
+
+**Problem.** Relating them by `lift_erasure` itself is too strong. The stored
+arity is an annotation: `no_ind_occ kn (tUpA T s' f) = no_ind_occ kn f` does
+not look into `T`, exactly as at `tApp`. So `nested_swap_fresh_erasure`, which
+states that renaming two fresh inductive names in `t` yields a term related
+to `t`, is false at `tUpA T s' f` when `T` mentions one of the names: the
+renamed arity differs from `T` at an inductive name, which `lift_erasure`
+does not allow.
+
+**Decision.** `le_upA T T' s' t' f f'` takes `arity_shape T T'` and
+`lift_erasure f f'`. `arity_shape` is a structural function
+(`safechecker/theories/typing/PCUICNestedPositivitySyntax.v`): a sort is
+related to any sort, a product to a product with related codomains (domains
+and names are free), a variable to the same variable, and anything else on
+the left is unconstrained. The variable case makes the relation stable under
+substitution by related substitutions (`arity_shape_subst`); it is reflexive,
+transitive, stable under lifting, implied by `lift_erasure`
+(`lift_erasure_arity_shape`), satisfied by any renaming of names
+(`arity_shape_map_names`), and it transports `arity_concl` up to the sort
+(`arity_shape_arity_concl`), which is all the push reads.
+
+**Consequences.** `lift_erasure_upA_inv` returns `arity_shape T T'`;
+`lift_erasure_rect'` has no induction hypothesis for the stored arity. The
+skeleton equality `lift_erasure_skeleton` is unchanged, since the skeleton
+already forgets the stored arity. No root statement changes.
+
+**Alternative rejected.** Making `no_ind_occ` inspect the stored arity would
+let `le_upA` use `lift_erasure`, but it changes the positivity specification
+(an occurrence in an annotation would count) and breaks the uniform treatment
+of annotations with `tApp`.
 
 ---
+
+## 101. Untyped nested positivity reflection is false at arity lifts (RULED 2026-11-10: option A)
+
+Ruling (user, 2026-11-10): "go with 100 and 101 (A)".
+
+This is note 61 again, one constructor later. The untyped reflection
+`nested_positivity_reduct_reflect_plus`
+(`safechecker/theories/nested/TemplateNestedPositivityReflection.v`, sections
+`LiftDrops` and `StructuralReflection`) and the field interpretation built on
+it (`nested_typed_raw_argument_reflect` and `nested_typed_raw_container_reflect`
+in `TemplateNestedPositivitySoundness.v`, and the termination argument in
+`TemplateNestedPositivityTermination.v`) are stated for closed terms with
+`nested_head_saturated`, without typing: their terms are container field
+instances over a fresh marker that Σ does not declare, and the entry points
+type the source in `arities_env Σ kn md`, not in Σ. Ruling 61 (A) made the
+positivity reduction total on such terms for `tUp` by dropping a lift at an
+elimination position. Ruling 98 added the arity lift with a lazy, typed-shape
+rule (`pos_upA_beta` needs a product arity with a conclusion and a lifted
+value), and three untyped statements are false with it.
+
+**(1) Reading the recursive binder.** `trans_telescope_binder_eq k t :
+template_telescope_binder k (trans t) = telescope_binder k t` fails at
+`t = tUpA T s' (tProd na sA sB A B)` and `k = 0`: the Template reader sees
+the erased product and answers `Some na`, `telescope_binder`
+(`PCUICPositivityReduction.v`) answers `None`. So `nested_fix_reflect` reflects
+a fixpoint unfolding that `pos_fix` refuses.
+
+**(2) Reduction.** Take
+`t = tApp na sA sB A B (tUpA (tSort s) s' (tLambda ..)) a`. It is closed and
+saturated when its parts are, and `trans t` is a beta redex, which the checker
+reduces. No `positivity_step` leaves `t`: `pos_upA_beta` needs
+`T = tProd ..` with `arity_concl B' = Some s`, `pos_step_app` needs a step of
+the head, and `pos_step_upA` needs a step of the lambda. The same happens with
+a lift under the arity lift, `tApp .. (tUpA T s' (tUp s1 s2 (tLambda ..))) a`
+(the inner term is not a `pos_lift_value` and does not step), and with an
+arity lift as a case scrutinee, a projection argument or a recursive fixpoint
+argument (`tCase ci p (tUpA T s' (tConstruct ..)) brs`: the checker fires
+iota, the reduction has no rule).
+
+**(3) The root.** `comparison_positive_argument_core` and
+`nested_positive_argument_core` (`TemplateNestedPositivitySoundness.v`) say
+that an argument is positive when its surface core is. With the core that
+erasure forces (it strips `tUp` and `tUpA` roots, since `trans` erases both)
+they fail at `t = tUpA T s' (tProd na sA sB A B)` with a recursive occurrence
+in `B` positive by `cpa_product`: `comparison_positive_argument`
+(`common/theories/EnvironmentTyping.v`) has `cpa_up` for a sort lift and no
+rule for an arity lift, `cpa_closed` fails on the occurrence, and
+`cpa_reduction` has no step. Such a root is reached from a well formed
+arity too: with fewer arguments than products the push ends at a root arity
+lift, `tApp .. (tUpA (Π x. Π y. Type) s' F) a ~> tUpA (Π y. Type) s' (tApp .. F a)`.
+
+On typed terms none of this happens: `inversion_tUpA_parts` gives the product
+arity and the typed function, an arity lift has a product type so it is never
+a type, a scrutinee, a projection argument or a recursive argument, and the
+typed reflection of this branch (`direct_positivity_reduct_sound`,
+`positivity_step_typed_silent`, the lift debt measure of note 98) is proved.
+A syntactic replacement for typing does not exist for the same reason as in
+note 61: beta moves an arity lift anywhere (`(fun X => X) (tUpA T s' h)`),
+and "type position" is not a property of syntax.
+
+Options:
+
+(A) Follow ruling 61 (A): make the positivity specification total on untyped
+arity lifts with rules that no typed term can use.
+In `PCUICPositivityReduction.v`: a step dropping an arity lift at a case
+scrutinee, a projection argument and a recursive fixpoint argument (twins of
+`pos_up_case`, `pos_up_proj`, `pos_up_fix_arg`); a step dropping it at an
+application head when its arity is not a product with a conclusion; a step
+dropping a sort lift directly under an arity lift
+(`tUpA T s' (tUp s1 s2 g) ~> tUpA T s' g`); `telescope_binder` reads through
+`tUpA` as it reads through `tUp`. In `common/theories/EnvironmentTyping.v`:
+`cpa_upA` and `npa_upA`, reading through an arity lift as `cpa_up` and
+`npa_up` read through a sort lift. All of these are silent (the erasure is
+unchanged), all are excluded on typed terms by `inversion_tUpA_parts`, so
+the criterion is unchanged on well typed declarations, and
+`positivity_step_typed_silent` and determinism keep their statements. Cost:
+the edit in `common` rebuilds every package; each induction on
+`positivity_step` gets five more cases, discharged by typing where typing is
+present. This conflicts with the standing rule that a rule typing admits no
+instance of is removed, exactly as 61 (A) did.
+
+(B) Keep the specification and type the nested instances in Σ extended with a
+declaration of the marker, threading that typing through the field
+interpretation (61 (B)). The typed reflection of this branch then applies
+as it stands. The typed marker environment still does not exist, and the entry
+points type their sources in `arities_env Σ kn md`, so the reduction relation
+of the specification would have to be related across the two environments.
+
+(C) Keep the specification and the untyped statements, restricted to terms
+obtained from typed sources by marker abstraction
+(`nested_restore_marker t` typed), with the invariant carried along
+`positivity_step` by `positivity_step_typing` and the restore simulations of
+`PCUICNestedPositivityAbstraction.v` (61 (C)). No specification change; the
+reflection, soundness and termination files of the nested group are restated.
+
+Whatever is ruled, (1) is repaired by letting `telescope_binder` read through
+`tUpA` (decided, to review): `tUp` is already read through, the checker reads
+the erased telescope, and on typed terms a fixpoint type is sorted, so its
+telescope has no arity lift at any root (`telescope_expose` discharges the
+case with the typing inversion).
+
+**State.** NOT DONE. The typed parts of the nested group are repaired up to
+the untyped section (`TemplateNestedPositivityReflection.v` compiles up to
+`trans_telescope_binder_eq`); the untyped section, and everything after it in
+the nested, kernel and pipeline groups, waits for this ruling, because (A)
+changes the constructor list of `positivity_step` that every later induction
+walks.
 
 # Block merged from `fully-annotated-syntax` (merge of 2026-11-09)
 

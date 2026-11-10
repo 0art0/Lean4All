@@ -159,6 +159,19 @@ Definition direct_positivity_body declarations kn u arities (q : direct_positivi
 Definition direct_positivity declarations kn u arities :=
   computational_pfix (direct_positivity_body declarations kn u arities).
 
+(** The request of an argument that is not closed, not an occurrence, and
+    whose readback steps, is the request of its reduct. *)
+Lemma direct_positivity_body_fallback declarations kn u arities raw next :
+  template_no_ind_occ kn raw = false -> direct_positive_occurrence kn u arities raw = false ->
+  direct_positivity_reduct declarations raw = Some next ->
+  direct_positivity_body declarations kn u arities (positive_argument_request raw) =
+    o_rec (positive_argument_request next) o_ret.
+Proof.
+  intros free occ red. cbn [direct_positivity_body]. rw free.
+  destruct raw; rw ?occ ?red; try reflexivity; try discriminate red.
+  cbn [direct_positivity_reduct] in red. injection red as <-. reflexivity.
+Qed.
+
 Lemma direct_positivity_graph_value declarations kn u arities q answer :
   graph (direct_positivity_body declarations kn u arities) q answer ->
   direct_positivity declarations kn u arities q ↦ answer.
@@ -240,9 +253,9 @@ Lemma direct_positivity_fix_head_apps f args :
   direct_positivity_fix_head (Ast.mkApps f args) = direct_positivity_fix_head f.
 Proof. destruct f, args; reflexivity. Qed.
 
-(** A spine whose head is not a lift. *)
+(** A spine whose head is not a lift, of a type or of an arity. *)
 Definition spine_unlifted (t : term) : Prop :=
-  match fst (decompose_app t) with tUp _ _ _ => False | _ => True end.
+  match fst (decompose_app t) with tUp _ _ _ | tUpA _ _ _ => False | _ => True end.
 
 Lemma spine_unlifted_app na sA sB A B f a :
   spine_unlifted (tApp na sA sB A B f a) = spine_unlifted f.
@@ -252,7 +265,7 @@ Proof.
 Qed.
 
 Lemma spine_unlifted_mkApps f args :
-  isApp f = false -> match f with tUp _ _ _ => False | _ => True end ->
+  isApp f = false -> match f with tUp _ _ _ | tUpA _ _ _ => False | _ => True end ->
   spine_unlifted (mkApps f args).
 Proof.
   intros napp h. unfold spine_unlifted. rw decompose_app_mkApps; [now rw napp|exact h].
@@ -271,17 +284,6 @@ Proof.
   destruct prim as [tag value]. destruct value; reflexivity.
 Qed.
 
-(** No positivity step other than a lift drop (TO_REVIEW note 61) starts at a
-    spine headed by a lift. *)
-Lemma positivity_step_unlifted {Σ Γ t u} (step : positivity_step Σ Γ t u) :
-  positivity_drop step = false -> spine_unlifted t.
-Proof.
-  induction step; cbn [positivity_drop]; intro real; try discriminate real;
-    try (rw spine_unlifted_app; now apply IHstep);
-    try (apply spine_unlifted_mkApps; reflexivity || exact I);
-    try (unfold spine_unlifted; cbn; exact I).
-Qed.
-
 Lemma direct_positivity_mkApps_nonempty h l :
   match h with Ast.tApp _ [] => False | _ => True end ->
   match Ast.mkApps h l with Ast.tApp _ [] => False | _ => True end.
@@ -293,7 +295,7 @@ Qed.
 Lemma direct_positivity_trans_nonempty t :
   match trans t with Ast.tApp _ [] => False | _ => True end.
 Proof.
-  induction t; cbn [trans]; try exact I; try exact IHt.
+  induction t; cbn [trans]; try exact I; try exact IHt; try exact IHt2.
   all: try (apply direct_positivity_mkApps_nonempty; first [exact I|assumption]).
   destruct prim as [tag value]; destruct value; exact I.
 Qed.
@@ -304,7 +306,7 @@ Lemma direct_positivity_mkApps_nonlambda h l :
 Proof. intros shape. destruct l; [exact shape|]. destruct h; cbn; exact I. Qed.
 
 Lemma direct_positivity_trans_lambda t :
-  match t with tLambda _ _ _ _ _ _ | tUp _ _ _ => False | _ => True end ->
+  match t with tLambda _ _ _ _ _ _ | tUp _ _ _ | tUpA _ _ _ => False | _ => True end ->
   match trans t with Ast.tLambda _ _ _ => False | _ => True end.
 Proof.
   intros shape. destruct t; try contradiction; cbn [trans]; try exact I.
@@ -314,23 +316,73 @@ Proof.
   destruct prim as [tag value]; destruct value; exact I.
 Qed.
 
-Lemma direct_positivity_step_app declarations Γ Σ na sA sB A B f f' a :
-  fix_spine f = false -> forall step : positivity_step Σ Γ f f', positivity_drop step = false ->
-  direct_positivity_reduct declarations (trans f) = Some (trans f') ->
-  direct_positivity_reduct declarations (trans (tApp na sA sB A B f a)) =
-    Some (trans (tApp na sA sB A B f' a)).
+Lemma direct_positivity_reduct_lambda declarations g g' :
+  direct_positivity_reduct declarations g = Some g' ->
+  match g with Ast.tLambda _ _ _ => False | _ => True end.
+Proof. destruct g; try (intros; exact I). intro h. discriminate h. Qed.
+
+Lemma direct_positivity_replace_app {X} (l xs : list X) n a :
+  n < #|l| ->
+  firstn n (l ++ xs) ++ a :: skipn (S n) (l ++ xs) = (firstn n l ++ a :: skipn (S n) l) ++ xs.
 Proof.
-  intros nonfix step real reduced. cbn [trans].
-  pose proof (unlifted := positivity_step_unlifted step real).
-  rw direct_positivity_reduct_app; [| |now rw reduced].
-  - now rw direct_positivity_fix_head_trans.
-  - pose proof (direct_positivity_trans_nonempty f) as nonempty.
-    assert (shape : match f with tLambda _ _ _ _ _ _ | tUp _ _ _ => False | _ => True end).
-    { destruct f; try exact I;
-        try (unfold spine_unlifted in unlifted; cbn in unlifted; contradiction).
-      exfalso; eapply lambda_no_step; exact step. }
-    pose proof (direct_positivity_trans_lambda f shape) as nonlambda.
-    destruct (trans f); try exact I; assumption.
+  induction l as [|x l ih] in n |- *; cbn [length]; intro h; [lia|].
+  destruct n; [reflexivity|].
+  cbn [firstn skipn app]. now rw (ih n ltac:(lia)).
+Qed.
+
+(** The readback of a fixpoint spine that steps keeps stepping, alike, under
+    more arguments (the recursive argument is among the first ones). *)
+Lemma direct_positivity_fix_extend ds idx l xs (visit : Ast.term -> option Ast.term) r :
+  direct_positivity_fix ds idx l (direct_positivity_select visit l) = Some r ->
+  direct_positivity_fix ds idx (l ++ xs) (direct_positivity_select visit (l ++ xs)) =
+    Some (Ast.mkApps r xs).
+Proof.
+  unfold direct_positivity_fix.
+  destruct (template_fix_relevance ds idx) as [[|]|]; try (intro h; discriminate h).
+  destruct (template_unfold false ds idx) as [[narg body]|]; try (intro h; discriminate h).
+  rw !direct_positivity_select_nth.
+  destruct (nth_error l narg) as [a|] eqn:selected; [|intro h; discriminate h].
+  pose proof (nth_error_Some_length selected) as bound.
+  rw (nth_error_app1 l xs bound) selected. cbn [option_map].
+  destruct (fst (AstUtils.decompose_app a)); intro red.
+  all: first
+    [ injection red as <-; now rw AstUtils.mkApps_app
+    | destruct (visit a) as [a'|]; [|discriminate red]; injection red as <-;
+      rw (direct_positivity_replace_app l xs narg a' bound) AstUtils.mkApps_app; reflexivity ].
+Qed.
+
+Lemma direct_positivity_fix_prefix ds idx l xs (visit : Ast.term -> option Ast.term) raw :
+  (forall narg body, template_unfold false ds idx = Some (narg, body) -> narg < #|l|) ->
+  direct_positivity_fix ds idx (l ++ xs) (direct_positivity_select visit (l ++ xs)) = Some raw ->
+  ∑ raw', direct_positivity_fix ds idx l (direct_positivity_select visit l) = Some raw'.
+Proof.
+  unfold direct_positivity_fix. intros bound.
+  destruct (template_fix_relevance ds idx) as [[|]|]; try (intro h; discriminate h).
+  destruct (template_unfold false ds idx) as [[narg body]|]; try (intro h; discriminate h).
+  specialize (bound _ _ eq_refl).
+  rw !direct_positivity_select_nth (nth_error_app1 l xs bound).
+  destruct (nth_error l narg) as [a|]; [|intro h; discriminate h]. cbn [option_map].
+  destruct (fst (AstUtils.decompose_app a)); try (intros _; eexists; reflexivity);
+    (destruct (visit a) as [a'|]; [intros _; eexists; reflexivity|intro h; discriminate h]).
+Qed.
+
+(** A readback step of a head is a readback step of its application. *)
+Lemma direct_positivity_reduct_apps declarations g g' args :
+  direct_positivity_reduct declarations g = Some g' ->
+  match g with Ast.tApp _ [] => False | _ => True end ->
+  direct_positivity_reduct declarations (Ast.mkApps g args) = Some (Ast.mkApps g' args).
+Proof.
+  intros reduced nonempty.
+  destruct args as [|x args]; [exact reduced|].
+  destruct (direct_positivity_fix_head g) eqn:fixhead.
+  - destruct g; try discriminate fixhead; try discriminate reduced.
+    unfold direct_positivity_fix_head, AstUtils.decompose_app in fixhead. cbn [fst] in fixhead.
+    destruct g; try discriminate fixhead.
+    cbn [Ast.mkApps direct_positivity_reduct] in reduced |- *.
+    exact (direct_positivity_fix_extend _ _ _ _ _ _ reduced).
+  - rw direct_positivity_reduct_app; [exact fixhead| |now rw reduced].
+    pose proof (direct_positivity_reduct_lambda _ _ _ reduced) as nonlambda.
+    destruct g; try exact I; assumption.
 Qed.
 
 Lemma direct_positivity_reduct_fix declarations ds idx args :
@@ -461,9 +513,11 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
   {declarations : Ast.Env.global_declarations} (view : template_positivity_view Σ declarations).
 
 Theorem direct_positivity_step_trans Γ t u (step : positivity_step Σ Γ t u) :
-  forall T, typing Σ Γ t T -> direct_positivity_reduct declarations (trans t) = Some (trans u).
+  forall T, typing Σ Γ t T ->
+  if positivity_drop step then trans u = trans t
+  else direct_positivity_reduct declarations (trans t) = Some (trans u).
 Proof.
-  induction step; intros result_type typed.
+  induction step; intros result_type typed; cbn [positivity_drop].
   - cbn [trans direct_positivity_reduct Ast.mkApps]. now rw trans_subst.
   - cbn [trans direct_positivity_reduct]. now rw trans_subst.
   - eapply direct_positivity_delta; eassumption.
@@ -494,11 +548,13 @@ Proof.
   - cbn [trans direct_positivity_reduct]. rw AstUtils.decompose_app_mkApps; [reflexivity|].
     rw /= eqb_refl /= nth_error_map e. reflexivity.
   - eapply direct_positivity_step_fix; eassumption.
-  - eapply direct_positivity_step_fix_arg; try eassumption.
-    assert (selected : nth_error (pre ++ a :: suffix) narg = Some a).
+  - assert (selected : nth_error (pre ++ a :: suffix) narg = Some a).
     { rw -e1 (nth_error_app_ge pre (a :: suffix) #|pre| ltac:(lia)) Nat.sub_diag. reflexivity. }
     destruct (positivity_spine_argument _ _ _ _ _ _ typed selected) as [argument sorted].
-    exact (IHstep _ argument).
+    specialize (IHstep _ argument). revert IHstep.
+    destruct (positivity_drop step); intro reduced.
+    + rw !trans_mkApps !map_app. cbn [map aa_arg]. now rw reduced.
+    + eapply direct_positivity_step_fix_arg; eassumption.
   - exfalso. exact (typed_up_product wfΣ hInj hNorm (annotated_app_head typed)).
   - exfalso. destruct (ComputationalSoundness.annotated_case_parts typed)
       as [ps [md [id [d [hp [hc rest]]]]]].
@@ -506,12 +562,22 @@ Proof.
   - exfalso. destruct (annotated_projection_inversion typed)
       as [md [id [cd [pd [declared [consistent [scrutinee rest]]]]]]].
     exact (typed_up_inductive wfΣ hInj hNorm scrutinee).
-  - exfalso. pose proof (positivity_step_typed_real wfΣ hInj hNorm _ _ _
-      (pos_up_fix_arg Σ Γ mfix idx pre a suffix s s' x narg fn e e0 e1 e2) _ typed) as real.
-    discriminate real.
-  - eapply (direct_positivity_step_app declarations Γ Σ na sA sB A B f f' a e step).
-    + exact (positivity_step_typed_real wfΣ hInj hNorm _ _ _ step _ (annotated_app_head typed)).
-    + exact (IHstep _ (annotated_app_head typed)).
+  - exfalso.
+    assert (selected : nth_error (pre ++ a :: suffix) narg = Some a).
+    { rw -e1 (nth_error_app_ge pre (a :: suffix) #|pre| ltac:(lia)) Nat.sub_diag. reflexivity. }
+    destruct (annotated_mkApps_head typed) as [V fixTyped].
+    destruct (PCUICFixArgumentRelevance.annotated_fix_inversion fixTyped)
+      as [d [s0 [declared [_ [_ guarded]]]]].
+    assert (narg = d.(rarg)) as ->.
+    { unfold unfold_fix in e0. rw declared in e0. congruence. }
+    destruct (PCUICFixArgumentRelevance.fix_argument_inductive wfΣ hInj hNorm typed declared selected)
+      as [ind' [u' [pars' typedArg]]].
+    rw e2 in typedArg. exact (typed_up_inductive wfΣ hInj hNorm typedArg).
+  - specialize (IHstep _ (annotated_app_head typed)). revert IHstep.
+    destruct (positivity_drop step); intro reduced; cbn [trans].
+    + now rw reduced.
+    + exact (direct_positivity_reduct_apps declarations _ _ [trans a] reduced
+        (direct_positivity_trans_nonempty f)).
   - assert (declared : declared_inductive Σ ci.(ci_ind) mdecl idecl).
     { apply declared_inductive_from_gen. exact (lookup_inductive_declared _ _ _ _ e). }
     destruct (template_positivity_eliminable _ _ view _ _ _ declared
@@ -519,18 +585,25 @@ Proof.
       as [rmd [rid [[block body] lookup]]].
     destruct (ComputationalSoundness.annotated_case_parts typed)
       as [ps [md [id [actual [returned [scrutinee [side branches]]]]]]].
-    specialize (IHstep _ scrutinee).
+    specialize (IHstep _ scrutinee). revert IHstep.
+    destruct (positivity_drop step); intro IHstep; [cbn [trans]; now rw IHstep|].
     pose proof (direct_positivity_reduct_nonvalue _ _ _ IHstep) as nonvalue.
     cbn [trans direct_positivity_reduct]. rw lookup /= (template_translated_relevance _ _ _ _ _ _ body) e0.
     destruct (AstUtils.decompose_app (trans c)) as [head args] eqn:parts.
     cbn [fst] in nonvalue. destruct head; try contradiction; now rw IHstep.
   - destruct (annotated_projection_inversion typed)
       as [md [id [cd [pd [declared [consistent [scrutinee rest]]]]]]].
-    specialize (IHstep _ scrutinee).
+    specialize (IHstep _ scrutinee). revert IHstep.
+    destruct (positivity_drop step); intro IHstep; [cbn [trans]; now rw IHstep|].
     pose proof (direct_positivity_reduct_nonvalue _ _ _ IHstep) as nonvalue.
     cbn [trans direct_positivity_reduct].
     destruct (AstUtils.decompose_app (trans c)) as [head args] eqn:parts.
     cbn [fst] in nonvalue. destruct head; try contradiction; now rw IHstep.
+  - destruct (ComputationalSoundness.inversion_tUpA_parts typed)
+      as (na' & sA' & sB' & A' & B' & s & sT & sU & eP & hg & rest).
+    exact (IHstep _ hg).
+  - (* the push is silent: both lifts are erased *)
+    generalize (B' {0 := a}). intro X. destruct X; reflexivity.
 Qed.
 End StepErasure.
 
@@ -552,11 +625,27 @@ Local Open Scope type_scope.
 Import TemplateConversionTranslation TemplateConversionEnvironment
   TemplateConversionHeadReduction TemplateConversionCase TemplateConversionSimulation.
 
-Lemma spine_unlifted_head t : spine_unlifted t -> match t with tUp _ _ _ => False | _ => True end.
-Proof. destruct t; try (intros; exact I). unfold spine_unlifted. cbn. exact id. Qed.
+Lemma spine_unlifted_head t : spine_unlifted t ->
+  match t with tUp _ _ _ | tUpA _ _ _ => False | _ => True end.
+Proof. destruct t; try (intros; exact I); unfold spine_unlifted; cbn; exact id. Qed.
+
+(** A lift value does not step, and its readback does not either. *)
+Lemma pos_lift_value_reduct declarations t :
+  pos_lift_value t = true -> direct_positivity_reduct declarations (trans t) = None.
+Proof.
+  induction t; intro v.
+  all: try (destruct (pos_lift_value_fix_inv _ v I) as [mfix0 [idx0 [args0 [d0 [[shape nth] short]]]]];
+    rw shape trans_mkApps; cbn [trans];
+    rw direct_positivity_reduct_fix /direct_positivity_fix trans_unfold_fix;
+    unfold unfold_fix; rw nth; cbn [option_map fst snd];
+    destruct (template_fix_relevance _ idx0) as [[|]|]; try reflexivity;
+    rw nth_error_map (proj2 (nth_error_None _ _) short); reflexivity).
+  - reflexivity.
+  - cbn [trans pos_lift_value] in *. auto.
+Qed.
 
 Lemma direct_positive_ordinary_head t (nonlambda : isLambda t = false)
-  (unlifted : match t with tUp _ _ _ => False | _ => True end) :
+  (unlifted : match t with tUp _ _ _ | tUpA _ _ _ => False | _ => True end) :
   match trans t with Ast.tLambda _ _ _ | Ast.tApp _ [] => False | _ => True end.
 Proof.
   destruct t; cbn [trans isLambda] in *; try contradiction; try exact I; try discriminate.
@@ -603,35 +692,69 @@ Proof.
   - rw (All2_length alpha). apply cstr_branch_context_length.
 Qed.
 
-(** A term typed at an inductive type is not a lift, nor a spine headed by one. *)
-Lemma typed_inductive_unlifted {Γ t i u args} :
-  typing Σ Γ t (tInd i u args) -> spine_unlifted t.
+(** A term typed at an inductive type, or at a product, is not a type lift. *)
+Lemma typed_inductive_root {Γ t i u args} :
+  typing Σ Γ t (tInd i u args) -> match t with tUp _ _ _ => False | _ => True end.
+Proof. intro typed. destruct t; try exact I. exact (typed_up_inductive wfΣ hInj hNorm typed). Qed.
+
+Lemma typed_product_root {Γ t na sa sb A B} :
+  typing Σ Γ t (tProd na sa sb A B) -> match t with tUp _ _ _ => False | _ => True end.
+Proof. intro typed. destruct t; try exact I. exact (typed_up_product wfΣ hInj hNorm typed). Qed.
+
+(** A product is a type, not a function; an arity lift is a function, not a type. *)
+Lemma typed_product_not_function {Γ na sa sb A B na' sa' sb' A' B'} :
+  typing Σ Γ (tProd na sa sb A B) (tProd na' sa' sb' A' B') -> False.
 Proof.
-  intros typed. unfold spine_unlifted.
-  destruct (decompose_app t) as [h l] eqn:spine. cbn [fst].
-  rw (decompose_app_inv spine) in typed.
-  destruct h; try exact I.
-  destruct l as [|a l].
-  - cbn in typed. exfalso. eapply typed_lift_not_inductive; [eassumption..|apply PCUICConversionChain.chain_nil].
-  - exact (typed_spine_head_not_lift wfΣ hInj hNorm typed ltac:(discriminate)).
+  intro typed.
+  pose proof (type_Prod _ _ _ _ _ _ _ (ComputationalSoundness.inversion_Prod_dom typed)
+    (PCUICTelescopeWf.inversion_Prod_codom typed)) as rebuilt.
+  exact (chain_sort_product_absurd wfΣ hInj hNorm (typing_wf_local typed)
+    (typing_wf_sort wfΣ rebuilt)
+    (PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _ rebuilt typed)).
 Qed.
 
-Lemma typed_root_unlifted {Γ t T} :
-  typing Σ Γ t T -> match t with tUp _ _ _ => False | _ => True end -> spine_unlifted t.
+Lemma typed_upA_not_sort {Γ T s' f s} : typing Σ Γ (tUpA T s' f) (tSort s) -> False.
 Proof.
-  intros typed root. unfold spine_unlifted.
-  destruct (decompose_app t) as [h l] eqn:spine. cbn [fst].
-  rw (decompose_app_inv spine) in typed root.
-  destruct h; try exact I.
-  destruct l as [|a l].
-  - exact root.
-  - exact (typed_spine_head_not_lift wfΣ hInj hNorm typed ltac:(discriminate)).
+  intro typed.
+  destruct (PCUICAnnotatedTypingUnique.typing_head_chain typed) as [X [head ch]].
+  depelim head.
+  destruct (ComputationalSoundness.inversion_tUpA_parts typed)
+    as (na' & sA' & sB' & A' & B' & s0 & sT & sU & eP & hg & rest).
+  subst T. cbn [arity_up] in ch.
+  exact (chain_sort_product_absurd wfΣ hInj hNorm (typing_wf_local typed)
+    (typing_wf_sort wfΣ typed) (PCUICConversionChain.chain_sym ch)).
+Qed.
+
+Lemma typed_sort_root {Γ t s} : typing Σ Γ t (tSort s) ->
+  match t with tUp _ _ _ => False | _ => True end ->
+  match t with tUp _ _ _ | tUpA _ _ _ => False | _ => True end.
+Proof.
+  intros typed root. destruct t; try exact I; [exact root|exact (typed_upA_not_sort typed)].
+Qed.
+
+(** A typed term that is not a type lift, and whose core below the lifts is a
+    product or an inductive, is that core: an arity lift is over a function. *)
+Lemma typed_root_core {Γ t T} (typed : typing Σ Γ t T)
+  (root : match t with tUp _ _ _ => False | _ => True end)
+  (saturated : match source_surface_core t with
+     | tInd _ _ _ | tProd _ _ _ _ _ => True | _ => False end) :
+  source_surface_core t = t.
+Proof.
+  destruct t; cbn [source_surface_core] in *; try contradiction; try reflexivity.
+  exfalso.
+  destruct (ComputationalSoundness.inversion_tUpA_parts typed)
+    as (na' & sA' & sB' & A' & B' & s0 & sT & sU & eP & hg & rest).
+  subst.
+  destruct (product_typed_core wfΣ hInj hNorm hg) as (na2 & sA2 & sB2 & A2 & B2 & core).
+  destruct (source_surface_core t2); try contradiction.
+  - exact (typed_product_not_function core).
+  - exact (template_product_head_not_saturated wfΣ hInj hNorm core).
 Qed.
 
 Lemma direct_positive_fix_progress Γ ds idx args T raw
   (typed : typing Σ Γ (mkApps (tFix ds idx) args) T)
   (recurse : forall n a raw,
-    nth_error args n = Some a -> spine_unlifted a.(aa_arg) ->
+    nth_error args n = Some a -> match a.(aa_arg) with tUp _ _ _ => False | _ => True end ->
     direct_positivity_reduct declarations (trans a.(aa_arg)) = Some raw ->
     ∥ ∑ result, positivity_step Σ Γ a.(aa_arg) result ∥)
   (reduces : direct_positivity_reduct declarations (trans (mkApps (tFix ds idx) args)) = Some raw) :
@@ -653,7 +776,7 @@ Proof.
   destruct (nth_error args d.(rarg)) as [a|] eqn:selected; cbn [option_map fst snd] in reduces; try discriminate.
   destruct (PCUICFixArgumentRelevance.fix_argument_inductive wfΣ hInj hNorm typed declared selected)
     as [ind' [u' [pars' typedArg]]].
-  pose proof (argUnlifted := typed_inductive_unlifted typedArg).
+  pose proof (argUnlifted := typed_inductive_root typedArg).
   destruct (AstUtils.decompose_app (trans a.(aa_arg))) as [head arguments] eqn:decomposed.
   destruct head; try (cbn [fst] in reduces).
   all: try match type of reduces with
@@ -672,100 +795,161 @@ Proof.
   change (isConstruct_app a.(aa_arg) = true). rw shape. reflexivity.
 Qed.
 
-Lemma direct_positive_progress t : forall Γ T raw,
-  typing Σ Γ t T -> spine_unlifted t -> direct_positivity_reduct declarations (trans t) = Some raw ->
-  ∥ ∑ result, positivity_step Σ Γ t result ∥.
+(** Progress, under any further arguments [xs] of the readback: a typed term
+    whose readback steps takes a positivity step, unless it is a lift value
+    (then the readback step is the one of an application the caller sees:
+    a beta step, or the silent push of an arity lift, TO_REVIEW note 98). *)
+Lemma direct_positive_progress t : forall Γ T xs raw,
+  typing Σ Γ t T -> match t with tUp _ _ _ => False | _ => True end ->
+  direct_positivity_reduct declarations (Ast.mkApps (trans t) xs) = Some raw ->
+  ∥ (∑ result, positivity_step Σ Γ t result) + (pos_lift_value t = true) ∥.
 Proof.
   induction t as [t ih] using (well_founded_induction (well_founded_ltof term size)).
-  intros Γ T raw typed unlifted reduces.
+  intros Γ T xs raw typed root reduces.
   destruct (fix_spine t) eqn:fixhead.
   - unfold fix_spine in fixhead.
     destruct (decompose_app t) as [head args] eqn:spine.
     destruct head; try discriminate fixhead.
     pose proof (decompose_app_inv spine) as shape. subst t.
-    eapply direct_positive_fix_progress; [exact typed| |exact reduces].
-    intros n a answer selected unlifted' step.
-    eapply ih; [| |exact unlifted'|exact step].
-    + unfold ltof. rw size_mkApps.
-      pose proof (nth_error_size (annot_size size) selected). unfold annot_size in *. lia.
-    + exact (positivity_spine_argument _ _ _ _ _ _ typed selected).1.
-  - destruct t as [n|name|e args|s|su su' U|na sa sb A B|na sa sb A B b|na sb b A body B|
+    destruct (annotated_mkApps_head typed) as [V fixTyped].
+    destruct (PCUICFixArgumentRelevance.annotated_fix_inversion fixTyped)
+      as [d [s [declared [_ [_ guarded]]]]].
+    destruct (Nat.leb_spec #|args| d.(rarg)) as [short|long].
+    + apply sq. right. rw pos_lift_value_fix declared. now apply Nat.leb_le.
+    + rw trans_mkApps in reduces. cbn [trans] in reduces.
+      rw AstUtils.mkApps_app direct_positivity_reduct_fix in reduces.
+      match type of reduces with direct_positivity_fix ?ds ?i (?l ++ _) _ = _ =>
+        assert (bound : forall narg body,
+          template_unfold false ds i = Some (narg, body) -> narg < #|l|) end.
+      { intros narg body unf. rw trans_unfold_fix in unf. unfold unfold_fix in unf.
+        rw declared in unf. cbn in unf. injection unf as <- _. rw length_map. exact long. }
+      destruct (direct_positivity_fix_prefix _ _ _ _ _ _ bound reduces) as [raw' reduces'].
+      assert (reduces'' : direct_positivity_reduct declarations
+        (trans (mkApps (tFix mfix idx) args)) = Some raw').
+      { rw trans_mkApps. cbn [trans]. rw direct_positivity_reduct_fix. exact reduces'. }
+      destruct (direct_positive_fix_progress Γ mfix idx args T raw' typed)
+        as [[result step]]; [|exact reduces''|].
+      * intros n a answer selected root' step.
+        assert (smaller : ltof term size a.(aa_arg) (mkApps (tFix mfix idx) args)).
+        { unfold ltof. rw size_mkApps.
+          pose proof (nth_error_size (annot_size size) selected). unfold annot_size in *. lia. }
+        destruct (ih a.(aa_arg) smaller Γ _ [] answer
+          (positivity_spine_argument _ _ _ _ _ _ typed selected).1 root' step)
+          as [[progress|value]]; [apply sq; exact progress|].
+        rw (pos_lift_value_reduct declarations _ value) in step. discriminate step.
+      * apply sq. left. exists result. exact step.
+  - assert (plain : isLambda t = false ->
+      match t with tUp _ _ _ | tUpA _ _ _ => False | _ => True end -> spine_unlifted t ->
+      exists raw', direct_positivity_reduct declarations (trans t) = Some raw').
+    { intros nonlambda nolift unlifted.
+      rw (direct_positivity_reduct_app declarations (trans t) xs
+        ltac:(now rw (direct_positivity_fix_head_trans t unlifted))
+        (direct_positive_ordinary_head t nonlambda nolift)) in reduces.
+      destruct (direct_positivity_reduct declarations (trans t)) as [raw'|];
+        [now exists raw'|discriminate]. }
+    destruct t as [n|name|e args|s|su su' U|na sa sb A B|na sa sb A B b|na sb b A body B|
       na sa sb A B f a|kn inst|ind inst args|ind k inst args|ci p c brs|
-      pr inst pars s c|ds idx|ds idx|prim].
-    all: try (cbn [trans direct_positivity_reduct] in reduces; discriminate).
-    all: try (unfold spine_unlifted in unlifted; cbn in unlifted; contradiction).
-    + apply sq. eexists. apply pos_zeta.
-    + rw fix_spine_app in fixhead. rw spine_unlifted_app in unlifted.
-      destruct (isLambda f) eqn:lambda.
-      * destruct f; try discriminate lambda. apply sq. eexists. apply pos_beta.
-      * cbn [trans] in reduces.
-        rw (direct_positivity_reduct_app declarations (trans f) [trans a]
-          ltac:(now rw (direct_positivity_fix_head_trans f unlifted))
-          (direct_positive_ordinary_head f lambda (spine_unlifted_head f unlifted))) in reduces.
-        destruct (direct_positivity_reduct declarations (trans f)) as [f'|] eqn:step; [|discriminate].
-        destruct (ih f ltac:(unfold ltof; cbn; lia) Γ _ _ (annotated_app_head typed) unlifted step)
-          as [[result reduction]].
-        apply sq. eexists. now apply pos_step_app.
-    + destruct (inversion_tConst typed) as [cb [local [declared consistent]]].
+      pr inst pars s c|ds idx|ds idx|prim|TT s' g].
+    all: try discriminate fixhead.
+    all: try (exfalso; exact root).
+    all: try (destruct (plain eq_refl I I) as [raw' reduces'];
+      cbn [trans direct_positivity_reduct] in reduces'; discriminate reduces').
+    + apply sq. right. reflexivity.
+    + apply sq. left. eexists. apply pos_zeta.
+    + rw fix_spine_app in fixhead.
+      assert (reduces_f : direct_positivity_reduct declarations
+        (Ast.mkApps (trans f) (trans a :: xs)) = Some raw).
+      { cbn [trans] in reduces. rw AstUtils.mkApps_app in reduces. exact reduces. }
+      destruct (ih f ltac:(unfold ltof; cbn; lia) Γ _ _ _ (annotated_app_head typed)
+        (typed_product_root (annotated_app_head typed)) reduces_f) as [[[result reduction]|value]].
+      * apply sq. left. eexists. now apply pos_step_app.
+      * destruct f;
+          try (destruct (pos_lift_value_fix_inv _ value I) as [m0 [i0 [l0 [d0 [[shape _] _]]]]];
+            rw shape fix_spine_fix in fixhead; discriminate fixhead).
+        -- apply sq. left. eexists. apply pos_beta.
+        -- destruct (ComputationalSoundness.inversion_tUpA_parts (annotated_app_head typed))
+             as (na' & sA' & sB' & A' & B' & s0 & sT & sU & eP & hg & hP & hc & rest).
+           subst. apply sq. left. eexists. eapply pos_upA_beta; [exact hc|exact value].
+    + destruct (plain eq_refl I I) as [raw' reduces'].
+      destruct (inversion_tConst typed) as [cb [local [declared consistent]]].
       pose proof (template_positivity_constant Σ declarations view kn cb declared) as lookup.
-      cbn [trans direct_positivity_reduct] in reduces. rw lookup in reduces.
-      change (option_map (subst_instance inst) (option_map trans cb.(cst_body)) = Some raw) in reduces.
+      cbn [trans direct_positivity_reduct] in reduces'. rw lookup in reduces'.
+      change (option_map (subst_instance inst) (option_map trans cb.(cst_body)) = Some raw') in reduces'.
       destruct cb.(cst_body) as [body|] eqn:defined; [|discriminate].
-      apply sq. eexists. eapply pos_delta.
+      apply sq. left. eexists. eapply pos_delta.
       * exact (declared_constant_to_gen (wfΣ := wfΣ) declared).
       * exact defined.
       * exact (declared_constant_closed_body _ _ _ _ wfΣ declared defined).
-    + destruct args; discriminate reduces.
-    + destruct args; discriminate reduces.
-    + destruct (ComputationalSoundness.annotated_case_parts typed)
+    + destruct (plain eq_refl I I) as [raw' reduces']. destruct args; discriminate reduces'.
+    + destruct (plain eq_refl I I) as [raw' reduces']. destruct args; discriminate reduces'.
+    + destruct (plain eq_refl I I) as [raw' reduces'].
+      destruct (ComputationalSoundness.annotated_case_parts typed)
         as [ps [md [id [declared [returned [scrutinee [side branches]]]]]]].
       destruct (template_positivity_eliminable Σ declarations view _ _ _ declared
         (template_typed_case_eliminable wfΣ _ _ _ _ _ _ _ _ typed declared))
         as [rawmd [rawid [[block body] lookup]]].
-      cbn [trans direct_positivity_reduct] in reduces. rw lookup in reduces.
-      rw (template_translated_relevance _ _ _ _ _ _ body) in reduces.
+      cbn [trans direct_positivity_reduct] in reduces'. rw lookup in reduces'.
+      rw (template_translated_relevance _ _ _ _ _ _ body) in reduces'.
       destruct id.(ind_relevance) eqn:relevance; [|discriminate].
       destruct (AstUtils.decompose_app (trans c)) as [head args] eqn:spine.
       destruct head.
       all: try (destruct (direct_positivity_reduct declarations (trans c)) as [c'|] eqn:step;
         [|discriminate];
-        destruct (ih c ltac:(unfold ltof; cbn; lia) Γ _ _ scrutinee (typed_inductive_unlifted scrutinee) step) as [[result reduction]];
-        apply sq; eexists; eapply pos_step_case;
+        destruct (ih c ltac:(unfold ltof; cbn; lia) Γ _ [] _ scrutinee (typed_inductive_root scrutinee) step)
+          as [[[result reduction]|value]];
+        [|rw (pos_lift_value_reduct declarations _ value) in step; discriminate step];
+        apply sq; left; eexists; eapply pos_step_case;
         [exact (declared_inductive_lookup_gen (declared_inductive_to_gen (wfΣ := wfΣ) declared))
         |exact relevance|exact reduction]).
       destruct (eqb_spec ind ci.(ci_ind)); [subst ind|discriminate].
       destruct (template_trans_constructor_inv wfΣ hInj hNorm scrutinee spine) as [source [shape erased]].
-      subst c. apply sq. exact (direct_positive_iota_progress _ _ _ _ _ _ _ _ _ _ typed declared relevance).
-    + destruct (annotated_projection_inversion typed) as [md [id [cd [pd [declared [consistent [scrutinee rest]]]]]]].
-      cbn [trans direct_positivity_reduct] in reduces.
+      subst c. apply sq. left.
+      exact (direct_positive_iota_progress _ _ _ _ _ _ _ _ _ _ typed declared relevance).
+    + destruct (plain eq_refl I I) as [raw' reduces'].
+      destruct (annotated_projection_inversion typed) as [md [id [cd [pd [declared [consistent [scrutinee rest]]]]]]].
+      cbn [trans direct_positivity_reduct] in reduces'.
       destruct (AstUtils.decompose_app (trans c)) as [head args] eqn:spine.
       destruct head.
       all: try (destruct (direct_positivity_reduct declarations (trans c)) as [c'|] eqn:step;
         [|discriminate];
-        destruct (ih c ltac:(unfold ltof; cbn; lia) Γ _ _ scrutinee (typed_inductive_unlifted scrutinee) step) as [[result reduction]];
-        apply sq; eexists; exact (pos_step_proj Σ Γ _ _ _ _ _ _ reduction)).
+        destruct (ih c ltac:(unfold ltof; cbn; lia) Γ _ [] _ scrutinee (typed_inductive_root scrutinee) step)
+          as [[[result reduction]|value]];
+        [|rw (pos_lift_value_reduct declarations _ value) in step; discriminate step];
+        apply sq; left; eexists; exact (pos_step_proj Σ Γ _ _ _ _ _ _ reduction)).
       * destruct (eqb_spec ind pr.(proj_ind)); [subst ind|discriminate].
         destruct idx; [|discriminate].
         destruct (template_trans_constructor_inv wfΣ hInj hNorm scrutinee spine) as [source [shape erased]].
-        subst c. cbn in reduces. rw -erased nth_error_map in reduces.
+        subst c. cbn in reduces'. rw -erased nth_error_map in reduces'.
         destruct (nth_error source (pr.(proj_npars) + pr.(proj_arg))) as [a|] eqn:selected; [|discriminate].
-        apply sq. eexists. exact (pos_proj Σ Γ _ _ _ _ _ _ _ selected).
+        apply sq. left. eexists. exact (pos_proj Σ Γ _ _ _ _ _ _ _ selected).
       * destruct (template_trans_cofix_spine_inv wfΣ hInj hNorm scrutinee ltac:(apply PCUICConversionChain.chain_nil) spine) as [source [arguments [[shape definitions] erased]]].
-        subst c. rw -definitions trans_unfold_cofix in reduces.
+        subst c. rw -definitions trans_unfold_cofix in reduces'.
         destruct (unfold_cofix source idx) as [[narg body]|] eqn:unfolding; [|discriminate].
-        apply sq. eexists. exact (pos_cofix_proj Σ Γ _ _ _ _ _ _ _ _ _ unfolding).
-    + destruct prim as [tag value]. destruct value; discriminate reduces.
+        apply sq. left. eexists. exact (pos_cofix_proj Σ Γ _ _ _ _ _ _ _ _ _ unfolding).
+    + destruct (plain eq_refl I I) as [raw' reduces'].
+      destruct prim as [tag value]. destruct value; discriminate reduces'.
+    + destruct (ComputationalSoundness.inversion_tUpA_parts typed)
+        as (na' & sA' & sB' & A' & B' & s0 & sT & sU & eP & hg & rest). subst TT.
+      destruct (ih g ltac:(unfold ltof; cbn; lia) Γ _ xs raw hg (typed_product_root hg) reduces)
+        as [[[result reduction]|value]].
+      * apply sq. left. eexists. apply pos_step_upA. exact reduction.
+      * apply sq. right. exact value.
 Qed.
 
+(** The readback step of a typed term that is not a type lift is reflected by
+    a positivity step: a silent one, erased, or one with the same reduct. *)
 Theorem direct_positivity_reduct_sound Γ t T raw
-  (typed : typing Σ Γ t T) (unlifted : spine_unlifted t)
+  (typed : typing Σ Γ t T) (root : match t with tUp _ _ _ => False | _ => True end)
   (reduces : direct_positivity_reduct declarations (trans t) = Some raw) :
-  ∥ ∑ result, positivity_step Σ Γ t result * (trans result = raw) ∥.
+  ∥ ∑ result (step : positivity_step Σ Γ t result),
+      if positivity_drop step then trans result = trans t else trans result = raw ∥.
 Proof.
-  destruct (direct_positive_progress t Γ T raw typed unlifted reduces) as [[result step]].
-  pose proof (direct_positivity_step_trans wfΣ hInj hNorm view _ _ _ step _ typed) as simulated.
-  rw reduces in simulated. injection simulated as same.
-  apply sq. exists result. split; [exact step|symmetry; exact same].
+  destruct (direct_positive_progress t Γ T [] raw typed root reduces) as [[[result step]|value]].
+  - pose proof (direct_positivity_step_trans wfΣ hInj hNorm view _ _ _ step _ typed) as simulated.
+    apply sq. exists result, step. revert simulated.
+    destruct (positivity_drop step); intro simulated; [exact simulated|].
+    rw reduces in simulated. now injection simulated.
+  - rw (pos_lift_value_reduct declarations _ value) in reduces. discriminate reduces.
 Qed.
 End Reflection.
 
@@ -793,7 +977,8 @@ Module C := TypingCertificates.
 Import TemplateConversionTranslation TemplateConversionSimulation.
 
 Lemma direct_positive_let_inv t na b A body
-  (unlifted : match t with tUp _ _ _ => False | _ => True end) : trans t = Ast.tLetIn na b A body ->
+  (unlifted : match t with tUp _ _ _ | tUpA _ _ _ => False | _ => True end) :
+  trans t = Ast.tLetIn na b A body ->
   ∑ s value ty result T,
     (t = tLetIn na s value ty result T) * (trans value = b) * (trans ty = A) * (trans result = body).
 Proof.
@@ -916,11 +1101,12 @@ Proof.
   { intros na rawA rawB erased.
     destruct (template_trans_product_inv _ _ _ _ erased) as [sa [sb [A [B [[shape _] _]]]]].
     apply (product na sa sb A B).
-    clear -root shape. destruct t; cbn [source_surface_core] in shape; try exact shape; contradiction. }
+    assert (core : source_surface_core t = t) by (apply (typed_root_core wfΣ hInj hNorm typed root); now rewrite shape); rewrite core in shape; clear core. exact shape. }
   assert (letin : forall na rawb rawA rawbody, trans t = Ast.tLetIn na rawb rawA rawbody -> forall kind,
     exists answer, graph worker (direct_positive_request kind (trans t)) answer).
   { intros na rawb rawA rawbody erased mode.
-    destruct (direct_positive_let_inv _ _ _ _ _ root erased) as [sb [value [A [body [T [[[shape values] types] bodies]]]]]].
+    destruct (direct_positive_let_inv _ _ _ _ _ (typed_sort_root wfΣ hInj hNorm typed root) erased)
+      as [sb [value [A [body [T [[[shape values] types] bodies]]]]]].
     subst t rawb rawA rawbody.
     destruct (next _ (pos_zeta Σ Γ na sb value A body T) mode) as [answer execution].
     destruct mode as [i|].
@@ -944,12 +1130,19 @@ Proof.
        match direct_positivity_reduct declarations (trans t) with
        | Some next => o_rec (positive_argument_request next) o_ret
        | None => o_ret false end) answer).
-    { destruct (direct_positive_occurrence kn u arities (trans t)); [exists true; constructor|].
+    { destruct (direct_positive_occurrence kn u arities (trans t)) eqn:occurs; [exists true; constructor|].
       destruct (direct_positivity_reduct declarations (trans t)) as [raw|] eqn:reduced; [|exists false; constructor].
-      destruct (direct_positivity_reduct_sound wfΣ hInj hNorm view _ _ _ _ typed
-        (typed_root_unlifted wfΣ hInj hNorm typed root) reduced) as [[result [step erased]]].
+      destruct (direct_positivity_reduct_sound wfΣ hInj hNorm view _ _ _ _ typed root reduced)
+        as [[result [step erased]]].
       destruct (next _ step None) as [answer execution].
-      exists answer. eapply returns_call; [now rw -erased|constructor]. }
+      exists answer. revert erased. destruct (positivity_drop step); intro erased.
+      - (* a silent step: the request of the reduct is the request itself *)
+        rw erased in execution. unfold graph in execution.
+        cbn [direct_positive_request] in execution.
+        apply orec_graph_returns in execution. unfold worker in execution.
+        rw (direct_positivity_body_fallback declarations kn u arities _ _ free occurs reduced) in execution.
+        exact execution.
+      - eapply returns_call; [now rw -erased|constructor]. }
     destruct (trans t) eqn:erased;
       try (destruct fallback as [answer execution]; exists answer; apply orec_returns_graph; exact execution).
     + destruct (product' _ _ _ eq_refl None) as [answer execution].
@@ -986,7 +1179,7 @@ Proof.
           end.
       + intros result pstep mode.
         pose proof (positivity_step_certified wfΣ hInj hHeads hNorm _ _ _ pstep _ typedA) as checked.
-        pose proof (PCUICNormalComplete.weak_head_step_unique wfΣ _ _ _ _ step checked) as same. subst result.
+        pose proof (PCUICNormalComplete.weak_head_step_unique wfΣ hNorm hInj _ _ _ _ step checked) as same. subst result.
         exact (recurse _ _ _ _ c less mode). }
   assert (product : forall na sa sb A B, t = tProd na sa sb A B -> forall kind,
     exists answer, graph worker (direct_positive_request kind (trans t)) answer).
@@ -1102,12 +1295,8 @@ Lemma constructor_spine_shaped_core t :
 Proof. destruct t; cbn; try contradiction; reflexivity. Qed.
 
 Lemma constructor_spine_shaped_root t :
-  constructor_spine_shaped t -> match t with tUp _ _ _ => False | _ => True end.
+  constructor_spine_shaped t -> match t with tUp _ _ _ | tUpA _ _ _ => False | _ => True end.
 Proof. destruct t; cbn; try contradiction; intros; exact I. Qed.
-
-Lemma root_unlifted_core t :
-  match t with tUp _ _ _ => False | _ => True end -> source_surface_core t = t.
-Proof. destruct t; cbn; try contradiction; reflexivity. Qed.
 
 Section Correctness.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
@@ -1148,7 +1337,7 @@ Proof.
   destruct (nth_error md.(ind_bodies) ind.(inductive_ind)) as [id|] eqn:found; [|discriminate].
   move/andP: remaining => [count free]. move/Nat.eqb_eq: count => count.
   destruct (template_trans_inductive_inv wfΣ hInj hNorm typed spine) as [source [shape erased]].
-  rw (root_unlifted_core _ root) in shape.
+  assert (core : source_surface_core t = t) by (apply (typed_root_core wfΣ hInj hNorm typed root); now rewrite shape); rewrite core in shape; clear core.
   subst t u args. rw length_map in count.
   eapply pos_arg_concl; [exact count| |now split].
   eapply direct_positive_closed_arguments; [exact free|].
@@ -1191,6 +1380,36 @@ Proof.
   apply sq. now apply pos_arg_up.
 Qed.
 
+(** A readback step is reflected after the silent steps of the source, which
+    the lift debt bounds (TO_REVIEW note 98). *)
+Lemma direct_positive_reduct_peel raw next (answer : bool)
+  (reduces : direct_positivity_reduct declarations raw = Some next)
+  (child : forall Γ t T, trans t = next -> typing Σ Γ t T -> answer = true ->
+     ∥ positive_cstr_arg Σ kn md Γ t ∥) :
+  forall Γ t T, trans t = raw -> typing Σ Γ t T -> answer = true -> ∥ positive_cstr_arg Σ kn md Γ t ∥.
+Proof.
+  intros Γ t. remember (lift_debt t) as n eqn:debt. revert t debt.
+  induction n as [n ih] using (well_founded_induction Wf_nat.lt_wf).
+  intros t debt T erased typed accepted.
+  assert (unlifted : match t with tUp _ _ _ => False | _ => True end ->
+    ∥ positive_cstr_arg Σ kn md Γ t ∥).
+  { intro root.
+    destruct (direct_positivity_reduct_sound wfΣ hInj hNorm view _ _ _ _ typed root ltac:(now rw erased))
+      as [[result [step reflected]]].
+    pose proof (positivity_step_typing wfΣ hInj hHeads hNorm _ _ _ step _ typed).1 as typed'.
+    revert reflected. destruct (positivity_drop step) eqn:silent; intro reflected.
+    - destruct (positivity_silent_debt step silent) as [smaller _].
+      assert (erased' : trans result = raw) by now rw reflected.
+      destruct (ih (lift_debt result) ltac:(lia) result eq_refl T erased' typed' accepted) as [positive].
+      apply sq. eapply pos_arg_red; [eapply pos_red_step; [exact step|apply pos_red_refl]|exact positive].
+    - destruct (child Γ result T reflected typed' accepted) as [positive].
+      apply sq. eapply pos_arg_red; [eapply pos_red_step; [exact step|apply pos_red_refl]|exact positive]. }
+  destruct t as [ | | | |su su' U| | | | | | | | | | | | | ]; try exact (unlifted I).
+  destruct (ih (lift_debt U) ltac:(subst n; cbn [lift_debt]; lia) U eq_refl _ erased
+    (PCUICConversionBoundary.inversion_tUp typed).1 accepted) as [positive].
+  apply sq. now apply pos_arg_up.
+Qed.
+
 Lemma direct_positive_worker_sound : funind worker (fun _ => True) direct_positive_post.
 Proof.
   intros q _. destruct q as [raw|i raw]; unfold worker; cbn [direct_positivity_body].
@@ -1207,13 +1426,8 @@ Proof.
           apply sq. eapply direct_positive_occurrence_sound; [exact typed|exact root|now rw erased].
         - destruct (direct_positivity_reduct declarations raw) as [next|] eqn:reduces.
           + cbn [orec_ind_step]. split; [exact I|]. intros answer child.
-            cbn [direct_positive_post] in *. apply direct_positive_argument_peel.
-            intros Γ t T erased typed root accepted.
-            destruct (direct_positivity_reduct_sound wfΣ hInj hNorm view _ _ _ _ typed
-              (typed_root_unlifted wfΣ hInj hNorm typed root) ltac:(now rw erased))
-              as [[result [step reflected]]].
-            destruct (child Γ result T reflected (positivity_step_typing wfΣ hInj hHeads hNorm _ _ _ step _ typed).1 accepted) as [positive].
-            apply sq. eapply pos_arg_red; [eapply pos_red_step; [exact step|apply pos_red_refl]|exact positive].
+            cbn [direct_positive_post] in *.
+            exact (direct_positive_reduct_peel raw next answer reduces child).
           + cbn [orec_ind_step direct_positive_post]. intros; discriminate. }
       destruct raw; try exact fallback.
       * destruct (template_no_ind_occ kn raw1) eqn:domain.
@@ -1221,7 +1435,7 @@ Proof.
            cbn [direct_positive_post] in *. apply direct_positive_argument_peel.
            intros Γ t T erased typed root accepted.
            destruct (template_trans_product_inv _ _ _ _ erased) as [sa [sb [A [B [[shape left] right]]]]].
-           rw (root_unlifted_core _ root) in shape. subst t.
+           assert (core : source_surface_core t = t) by (apply (typed_root_core wfΣ hInj hNorm typed root); now rewrite shape); rewrite core in shape; clear core. subst t.
            destruct (child _ B _ right (inversion_Prod_codom typed) accepted) as [positive].
            apply sq. apply pos_arg_ass; [|exact positive].
            eapply direct_positive_closed; [exact (unlift_TypUniv (annotated_prod_decl typed))|now rw left].
@@ -1326,6 +1540,8 @@ Lemma direct_positive_step_complete Γ t result (step : positivity_step Σ Γ t 
   (accepted : graph worker (positive_argument_request (trans result)) true) :
   graph worker (positive_argument_request (trans t)) true.
 Proof.
+  pose proof (direct_positivity_step_trans wfΣ hInj hNorm view _ _ _ step _ typed) as simulated.
+  revert simulated. destruct (positivity_drop step); intro simulated; [now rw -simulated|].
   unfold graph, worker. cbn [direct_positivity_body].
   destruct (template_no_ind_occ kn (trans t)); [constructor|].
   assert (fallback : orec_returns worker
@@ -1333,12 +1549,15 @@ Proof.
      then o_ret true else match direct_positivity_reduct declarations (trans t) with
      | Some next => o_rec (positive_argument_request next) o_ret | None => o_ret false end) true).
   { destruct (direct_positive_occurrence kn (abstract_ind_instance md) (map ind_realargs md.(ind_bodies)) (trans t)); [constructor|].
-    rw (direct_positivity_step_trans wfΣ hInj hNorm view _ _ _ step _ typed).
+    rw simulated.
     eapply returns_call; [exact accepted|constructor]. }
   destruct (trans t) eqn:erased; try (apply orec_returns_graph; exact fallback).
   destruct (template_trans_product_inv _ _ _ _ erased) as [sa [sb [A [B [[shape left] right]]]]].
   exfalso. destruct t; cbn [source_surface_core] in shape; try discriminate shape;
-    exact (step_shape _ _ _ _ step).
+    try exact (step_shape _ _ _ _ step).
+  pose proof (typed_root_core wfΣ hInj hNorm typed I
+    ltac:(cbn [source_surface_core]; now rw shape)) as core.
+  cbn [source_surface_core] in core. rw shape in core. discriminate core.
 Qed.
 
 Lemma direct_positive_reduction_complete Γ t result (red : positivity_reduction Σ Γ t result) :

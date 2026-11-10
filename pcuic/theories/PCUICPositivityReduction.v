@@ -47,7 +47,14 @@
     its own (TO_REVIEW note 61). No well typed term has such a lift, so the
     criterion is unchanged on typed declarations; the steps let a checker
     that reduces the erasure of a term, which has no lifts, be reflected on
-    terms that are not typed, such as nested container field instances. *)
+    terms that are not typed, such as nested container field instances.
+
+    An arity lift is a function, so it does occur at the head of a well
+    typed application. It is pushed to the root of the application by a step
+    of its own, the twin of the conversion rule [dn_upA_beta] (TO_REVIEW
+    notes 93, 94 and 98). Like that rule the push is lazy: the function
+    under the lift is reduced first, and the push fires only at a function
+    the argument lets reduce, [pos_lift_value]. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases PCUICCumulativitySpec.
@@ -76,6 +83,27 @@ Definition fix_recursive_relevance (mfix : mfixpoint) (idx : nat) : option relev
   match nth_error mfix idx with
   | Some d => option_map binder_relevance (telescope_binder d.(rarg) d.(dtype))
   | None => None
+  end.
+
+(** The functions an arity lift is pushed around: a lambda, a fixpoint
+    spine that does not have its recursive argument yet, and an arity lift
+    of one of these. They are the functions that an argument lets reduce, by
+    beta, by unfolding, or by the reduction of the recursive argument. The
+    predicate is syntactic, since this file cannot mention the computational
+    weak head normal forms; on a typed term each of these is one. *)
+Fixpoint pos_lift_value (f : term) : bool :=
+  match f with
+  | tLambda _ _ _ _ _ _ => true
+  | tUpA _ _ g => pos_lift_value g
+  | _ =>
+    match decompose_app f with
+    | (tFix mfix idx, args) =>
+        match nth_error mfix idx with
+        | Some d => #|args| <=? d.(rarg)
+        | None => false
+        end
+    | _ => false
+    end
   end.
 
 Definition positivity_iota_red ind mdecl cdecl npar (p : predicate term) args (br : branch term) :=
@@ -162,7 +190,15 @@ Inductive positivity_step (Γ : context) : term -> term -> Type :=
     positivity_step Γ (tCase ci p c brs) (tCase ci p c' brs)
 | pos_step_proj p u pars s c c' :
     positivity_step Γ c c' ->
-    positivity_step Γ (tProj p u pars s c) (tProj p u pars s c').
+    positivity_step Γ (tProj p u pars s c) (tProj p u pars s c')
+| pos_step_upA T s' f f' :
+    positivity_step Γ f f' ->
+    positivity_step Γ (tUpA T s' f) (tUpA T s' f')
+| pos_upA_beta na sA sB A B na' sA' sB' A' B' s s' f a :
+    arity_concl B' = Some s -> pos_lift_value f = true ->
+    positivity_step Γ
+      (tApp na sA sB A B (tUpA (tProd na' sA' sB' A' B') s' f) a)
+      (up_at (B'{0 := a}) s' (tApp na' sA' sB' A' B' f a)).
 
 (** Any number of steps. *)
 Inductive positivity_reduction (Γ : context) : term -> term -> Type :=
