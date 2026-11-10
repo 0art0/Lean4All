@@ -372,8 +372,46 @@ pinned by rejected tests (`kidx_cap_nonfixed_*`, `kidx_cap_app_*`,
 `kidx_cap_illtyped_*`, `kidx_cap_lam_*`): the mentioned fields are fixed
 fields, the key argument is a direct one whose index arguments are
 universe-free and in the `mvp_infer` fragment, and lambda key arguments over
-captures are not supported yet. Next is G7c (lambda keys at indices whose
-bodies mention captures, β-fields on container fields).
+captures were not supported at that stage. G7c-1 is done (2026-11-10): in the
+capture mode a single-binder lambda key argument may name the block at index
+arguments over the captures and the lambda binder
+(`node (n : nat) (h : ctxbox (fun k => T k) n) : T (S n)`, also
+`fun k => T 0`, `fun _ => T n`, `fun k => T (S k)`; blocks `kidx_clam_*`,
+compiled to the copy `ctxbox_T : nat -> Type` with `n` as a capture). There is
+no compiler change: the new disjunct `mvp_clam_arg_mb` of `mvp_arg_capb` checks
+the lambda, and the β-field check of the capture gate gains an alternative
+(`mvp_beta_clamb`) that recognises the head of the redex as a lifted key
+argument, so that the indexed reduct is typed by substitution from the key
+argument (`copy_beta_clam_typed`) instead of being rechecked. The closed gate is
+unchanged. Restrictions pinned by rejected tests (`kidx_clam_app_*`,
+`kidx_clam_illtyped_*`, `kidx_clam_pi_*`, `kidx_clam_redex_*`,
+`kidx_lam_*`, `kidx_cap_lam_*`): one binder of closed type, index arguments
+universe-free and in the `mvp_infer` fragment, redex argument a capture (a
+Π-bound one is refused as a function field into the block). G7c-2a is done
+(2026-11-10): in the capture mode the β-redex argument may also be an earlier
+field of the container constructor
+(`pbox (P : nat -> Type) := pb (n : nat) (p : P n)` used as
+`node (b : pbox (fun _ => Tree))`, also `pbox (fun k => T k)` and
+`pbox (fun _ => T n)` over an indexed block; tests `pbox_lam_*`,
+`kidx_pbox_*`, `pbox2_lam_*`). The β-field check carries the list of the
+key-specialised types of the earlier fixed, non-β fields of the container
+constructor (`mvp_beta_fdom`, accumulator of `mvp_beta_fieldsb`; `None` in the
+closed gate, which is unchanged), and the capture-mode correspondence of
+container fields (`tfield_link`) carries the membership of fixed field values.
+Restrictions pinned by rejected tests (`pboxd_lam_*`, `pboxr_lam_*`,
+`pboxb_lam_*`): the earlier field is fixed, not a β-field, and its type is
+syntactically the closed domain of the lambda. G7c-2b is done (2026-11-10):
+in the capture mode a lambda key may be an argument of an indexed container
+(`pall (P : nat -> Type) : nat -> Type` with
+`pallS (n : nat) (p : P n) (r : pall P n) : pall P (S n)`, tests `pall_lam_*`,
+`kidx_pall_*`), provided the indices of recursive fields and of the result
+mention only fields before the first β-field (`mvp_blead_okb`; rejected pins
+`pallbad_lam_*`, `pallres_lam_*`); the closed gate is unchanged. G7c-3
+(multi-binder lambda keys) is stopped for a decision: such keys are not
+recognised as key arguments at all today (no copy is made and
+`mvp_fields_okb` rejects the block in both modes, tests `p2box_lam_*`,
+`pf2box_lam_*`), so the stage is larger than a compiler change in `mvp_beta`;
+see "G7c-3 probe" in `NESTED_MODEL_HANDOFF.md`.
 
 `ModelRealizedEnvironment.v` proves typing/conversion soundness and conditional
 consistency for an explicit semantic environment satisfying the full model

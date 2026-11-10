@@ -224,15 +224,18 @@ Proof.
  have hi' := proj1 (forallb_forall _ _) h i hi. cbn in hi'. exact (proj1 (forallb_forall _ _) hi' t hin).
 Qed.
 
-Lemma mvp_beta_doms_nth cd q i B : nth_error (mvp_beta_doms cd q) i = Some B ->
- (i < q /\ B = tRel 0) \/ (q <= i /\ nth_error cd (i - q) = Some B).
+(** A field without occurrence of the block is fixed. *)
+Lemma no_ind_occ_fixed tg sel uv n q t : no_ind_occ tg t -> classify_ifield tg sel uv n q t = ik_fixed.
 Proof.
- unfold mvp_beta_doms. destruct cd as [|c cd]; [destruct i; discriminate|]. intro h.
- destruct (Nat.ltb_spec i q) as [lt|ge].
- - left. split; [exact lt|]. rewrite nth_error_app1 in h; [now rewrite repeat_length|].
-   exact (repeat_spec _ _ _ (nth_error_In _ _ h)).
- - right. split; [exact ge|]. rewrite nth_error_app2 in h; [now rewrite repeat_length|].
-   now rewrite repeat_length in h.
+ intros h. unfold classify_ifield, indexed_rec.
+ destruct t as [| | | | |na s1 s2 X B| | | | | | | | | | |]; try reflexivity.
+ - cbn in h. move: h => /andP [_ hB]. destruct (Sort.is_propositional s2); [reflexivity|].
+   destruct B; try reflexivity. cbn in hB. move: hB => /andP [hne _].
+   destruct (eqb_spec (inductive_mind ind) tg) as [e|]; [|reflexivity].
+   rw e eqb_refl in hne. discriminate.
+ - cbn in h. move: h => /andP [hne _].
+   destruct (eqb_spec (inductive_mind ind) tg) as [e|]; [|reflexivity].
+   rw e eqb_refl in hne. discriminate.
 Qed.
 
 (** ** The certificate of a copy with captures and its soundness *)
@@ -263,26 +266,31 @@ Context (capTs_free : forallb (tau_free tg 0) capTs = true)
 Definition tau_spec q (t : term) : term := subst (List.rev key) q (subst_instance uc t).
 Definition tau_idx_certb q (ic it : list term) : bool :=
  forallb (tau_free tg (q + cmd.(ind_npars))) ic && (it == mvp_cap_args m q ++ map (tau_spec q) ic).
-Definition tau_ifield_certb q (tc tt : term) : bool :=
+(** G7c-2a: [fd] lists the domain entries of the earlier container fields
+    (innermost first): the key-specialised type of a fixed field that is
+    not a β-field, a dummy otherwise ([mvp_fdom]). *)
+Definition tau_fdom q (tc : term) : term := mvp_fdom tg kc tc (tau_spec q tc).
+Definition tau_ifield_certb (fd : list term) q (tc tt : term) : bool :=
  match classify_ifield kc selc (abstract_instance cmd.(ind_universes)) cmd.(ind_npars) q tc,
        classify_ifield tg xpredT (abstract_instance mt.(ind_universes)) mt.(ind_npars) (q + m) tt with
  | ik_rec b ic, ik_rec j it => (nth_error copies b == Some j) && tau_idx_certb q ic it
  | ik_fixed, _ => tau_free tg (q + cmd.(ind_npars)) tc &&
      ((tt == tau_spec q tc) ||
-      (mvp_beta_okb (mvp_wf 0) (fun _ _ => false) (mvp_beta_doms (List.rev capTs) q) (tau_spec q tc) &&
+      (mvp_beta_okb (mvp_wf 0) (fun _ _ => false) (fd ++ List.rev capTs) (tau_spec q tc) &&
        (Some tt == mvp_beta tg (tau_spec q tc))))
  | _, _ => false
  end.
-Fixpoint tau_ifields_certb q (Tc Tt : context) (ic it : list term) : bool :=
+Fixpoint tau_ifields_certb (fd : list term) q (Tc Tt : context) (ic it : list term) : bool :=
  match Tc, Tt with
  | [], [] => tau_idx_certb q ic it
- | c :: Tc, t :: Tt => tau_ifield_certb q c.(decl_type) t.(decl_type) && tau_ifields_certb (S q) Tc Tt ic it
+ | c :: Tc, t :: Tt => tau_ifield_certb fd q c.(decl_type) t.(decl_type) &&
+     tau_ifields_certb (tau_fdom q c.(decl_type) :: fd) (S q) Tc Tt ic it
  | _, _ => false
  end.
 Definition tau_ictor_certb (cc ct : constructor_body) : bool :=
  (map decl_type (firstn m (List.rev ct.(cstr_args))) == capTs) &&
  (#|ct.(cstr_args)| == m + #|cc.(cstr_args)|) &&
- tau_ifields_certb 0 (List.rev cc.(cstr_args)) (skipn m (List.rev ct.(cstr_args))) cc.(cstr_indices) ct.(cstr_indices).
+ tau_ifields_certb [] 0 (List.rev cc.(cstr_args)) (skipn m (List.rev ct.(cstr_args))) cc.(cstr_indices) ct.(cstr_indices).
 Fixpoint tau_ictors_certb (Cc Ct : list constructor_body) : bool :=
  match Cc, Ct with
  | [], [] => true
@@ -303,6 +311,9 @@ Definition tau_ienv_rel q (R : list nat) (Ec Et : nat -> ZFSet) : SProp :=
  (forall i, i < q -> existsb (Nat.eqb i) R = false -> Ec i ≡ Et i) ∧
  ((forall i, Ec (q + i) ≡ penv gt wc cmd Ks i) ∧ (forall i, Et (q + i) ≡ tau_cap_env i)).
 Definition tau_mix q (Ec Et : nat -> ZFSet) : nat -> ZFSet := fun i => if i <? q then Ec i else Et i.
+(** G7c-2a: the values of the earlier fields inhabit their domain entries. *)
+Definition tau_fd_inv (fd : list term) (Ec : nat -> ZFSet) : SProp :=
+ forall i B, nth_error fd i = Some B -> mvp_wf 0 B = true -> Ec i ∈ interp g' wt junk B.
 
 Lemma tau_mix_rel q R Ec Et : tau_ienv_rel q R Ec Et -> tau_env_rel R (tau_mix q Ec Et) Et.
 Proof.
@@ -336,17 +347,24 @@ Proof.
  apply interp_ext. intro i. destruct (Nat.ltb_spec (q + i) q); [lia|]. exact (sym (ht i)).
 Qed.
 
-Lemma tau_spec_beta q R Ec Et tc tt : tau_ienv_rel q R Ec Et ->
+Lemma tau_spec_beta fd q R Ec Et tc tt : tau_ienv_rel q R Ec Et -> #|fd| = q -> tau_fd_inv fd Ec ->
  (tt == tau_spec q tc) ||
- (mvp_beta_okb (mvp_wf 0) (fun _ _ => false) (mvp_beta_doms (List.rev capTs) q) (tau_spec q tc) &&
+ (mvp_beta_okb (mvp_wf 0) (fun _ _ => false) (fd ++ List.rev capTs) (tau_spec q tc) &&
   (Some tt == mvp_beta tg (tau_spec q tc))) = true ->
  interp g' wt (tau_mix q Ec Et) (tau_spec q tc) ≡ interp g' wt (tau_mix q Ec Et) tt.
 Proof.
- intros [_ [_ ht]] h. apply orb_prop in h as [e|h]; [apply eqb_eq in e; subst tt; reflexivity|].
+ intros [_ [_ ht]] fl fi h. apply orb_prop in h as [e|h]; [apply eqb_eq in e; subst tt; reflexivity|].
  apply andb_prop in h as [okb e]. apply eqb_eq in e.
  refine (GR.interp_mvp_beta g' wt tg (mvp_wf 0) (fun _ _ => false) (fun A hA => GR.mvp_wf_wfm 0 A hA)
-   ltac:(intros; discriminate) (tau_spec q tc) tt (mvp_beta_doms (List.rev capTs) q) (tau_mix q Ec Et) (eq_sym e) okb _).
- intros i B hn hB. destruct (mvp_beta_doms_nth _ _ _ _ hn) as [[_ ->]|[ge hcd]]; [discriminate hB|].
+   ltac:(intros; discriminate) (tau_spec q tc) tt (fd ++ List.rev capTs) (tau_mix q Ec Et) (eq_sym e) okb _).
+ intros i B hn hB. destruct (Nat.ltb_spec i q) as [lt|ge].
+ { rewrite nth_error_app1 in hn; [lia|].
+   have mem := fi i B hn hB.
+   assert (e1 : Ec i ≡ tau_mix q Ec Et i).
+   { unfold tau_mix. destruct (Nat.ltb_spec i q); [reflexivity|lia]. }
+   refine (transpS (fun x => x ∈ _) e1 _). refine (transpS (fun X => Ec i ∈ X) _ mem).
+   apply (interp_closed g' wt 0 B _ _ _ (GR.mvp_wf_wfm 0 B hB)). intros n0 b0. lia. }
+ rewrite nth_error_app2 in hn; [lia|]. rewrite fl in hn. rename hn into hcd.
  destruct (nth_error_rev_some _ _ _ hcd) as [bound hp]. rewrite capTs_length in bound, hp.
  have free := proj1 (forallb_forall _ _) capTs_free B (nth_error_In _ _ hp).
  have fit := cs_fit _ _ hp.
@@ -378,11 +396,11 @@ Proof.
             (tau_free_interp g0 tg mt caps ut v _ _ Et tfree)))).
 Qed.
 
-Lemma tau_ifield_corr_of_cert q R Ec Et tc tt : tau_ienv_rel q R Ec Et ->
- tau_ifield_certb q tc tt = true -> tau_field_okb tg mt (q + m) R tt = true ->
+Lemma tau_ifield_corr_of_cert fd q R Ec Et tc tt : tau_ienv_rel q R Ec Et -> #|fd| = q -> tau_fd_inv fd Ec ->
+ tau_ifield_certb fd q tc tt = true -> tau_field_okb tg mt (q + m) R tt = true ->
  tfield_corr gt kc cmd selc tg mt xpredT v uc ut caps copies m Bs cs q Ec Et tc tt.
 Proof.
- intros rel cert ok. unfold tau_ifield_certb in cert. unfold tfield_corr.
+ intros rel fl fi cert ok. unfold tau_ifield_certb in cert. unfold tfield_corr.
  have central := tau_field_interp g0 hg0 tg mt caps nopi count pars ut v ut_length Bs Bs_length (q + m) R
    (tau_mix q Ec Et) Et tt ok (tau_ienv_shift q R Ec Et rel) (tau_mix_rel q R Ec Et rel).
  unfold tau_field_okb in ok. apply andb_prop in ok as [noR ok].
@@ -395,36 +413,55 @@ Proof.
    rewrite (tau_noR_ind R _ _ _ t noR (in_or_app _ _ _ (or_intror hin))).
    exact (proj1 (forallb_forall _ _) ok t hin).
  - apply andb_prop in cert as [free be].
-   exact (trans (tau_ifixed_corr q R Ec Et tc rel free) (trans (tau_spec_beta q R Ec Et tc tt rel be) central)).
+   exact (trans (tau_ifixed_corr q R Ec Et tc rel free) (trans (tau_spec_beta fd q R Ec Et tc tt rel fl fi be) central)).
  - destruct central.
  - apply andb_prop in cert as [free be].
-   exact (trans (tau_ifixed_corr q R Ec Et tc rel free) (trans (tau_spec_beta q R Ec Et tc tt rel be) central)).
+   exact (trans (tau_ifixed_corr q R Ec Et tc rel free) (trans (tau_spec_beta fd q R Ec Et tc tt rel fl fi be) central)).
 Qed.
 
-Lemma tau_ienv_rel_scons q R Ec Et tc tt a a' : tau_ienv_rel q R Ec Et -> tau_ifield_certb q tc tt = true ->
- tfield_link kc cmd selc tg mt xpredT m q tc tt a a' ->
+Lemma tau_ienv_rel_scons fd q R Ec Et tc tt a a' : tau_ienv_rel q R Ec Et -> tau_ifield_certb fd q tc tt = true ->
+ tfield_link gt kc cmd selc tg mt xpredT v uc m q Ec tc tt a a' ->
  tau_ienv_rel (S q) (tau_bump (tau_field_recb tg mt (q + m) tt) R) (scons a' Ec) (scons a Et).
 Proof.
  intros [ha [hc ht]] cert lk. split; [|split; [exact hc|exact ht]].
  intros [|i] bound hi; unfold tau_bump in hi; rewrite existsb_app in hi; apply orb_false_elim in hi as [h1 h2].
  - cbn. unfold tau_field_recb in h1. unfold tau_ifield_certb in cert. unfold tfield_link in lk.
    destruct (classify_ifield kc selc _ _ q tc); destruct (classify_ifield tg xpredT _ _ (q + m) tt);
-     cbn in h1, cert; try discriminate; exact lk.
+     cbn in h1, cert; try discriminate; exact (sndS lk).
  - cbn. rewrite existsb_eqb_map_S in h2. exact (ha i ltac:(lia) h2).
 Qed.
 
-Lemma tau_ifields_corr_of_cert Tc : forall Tt q R ic it Ec Et, tau_ienv_rel q R Ec Et ->
- tau_ifields_certb q Tc Tt ic it = true -> tau_fields_okb tg mt (q + m) R Tt it = true ->
+Lemma tau_fd_inv_scons fd q R Ec Et tc tt a a' : tau_ienv_rel q R Ec Et -> tau_fd_inv fd Ec ->
+ tau_ifield_certb fd q tc tt = true ->
+ tfield_link gt kc cmd selc tg mt xpredT v uc m q Ec tc tt a a' ->
+ tau_fd_inv (tau_fdom q tc :: fd) (scons a' Ec).
+Proof.
+ intros rel fi cert lk [|i] B hn hB; cbn in hn |- *; [|exact (fi i B hn hB)].
+ injection hn as <-. unfold tau_fdom, mvp_fdom in hB |- *.
+ destruct (no_ind_occ kc tc) eqn:hno; [|discriminate hB]. cbn [andb] in hB |- *.
+ destruct (mvp_beta tg (tau_spec q tc)) eqn:hb; [discriminate hB|].
+ unfold tfield_link in lk. unfold tau_ifield_certb in cert.
+ rewrite (no_ind_occ_fixed kc selc _ _ q tc hno) in lk, cert.
+ apply andb_prop in cert as [free _].
+ have mem := transpS (fun X => a' ∈ X) (tau_ifixed_corr q R Ec Et tc rel free) (fstS lk).
+ refine (transpS (fun X => a' ∈ X) _ mem).
+ apply (interp_closed g' wt 0 (tau_spec q tc) _ _ _ (GR.mvp_wf_wfm 0 _ hB)). intros n0 b0. lia.
+Qed.
+
+Lemma tau_ifields_corr_of_cert Tc : forall Tt fd q R ic it Ec Et, tau_ienv_rel q R Ec Et ->
+ #|fd| = q -> tau_fd_inv fd Ec ->
+ tau_ifields_certb fd q Tc Tt ic it = true -> tau_fields_okb tg mt (q + m) R Tt it = true ->
  tfields_corr gt kc cmd selc tg mt xpredT v uc ut caps copies m Bs cs q Tc Tt ic it Ec Et.
 Proof.
- induction Tc as [|c Tc IH]; intros [|t Tt] q R ic it Ec Et rel cert ok; cbn in cert; try discriminate cert.
+ induction Tc as [|c Tc IH]; intros [|t Tt] fd q R ic it Ec Et rel fl fi cert ok; cbn in cert; try discriminate cert.
  - cbn in ok |- *. have e := tau_idx_corr q R Ec Et ic it rel cert ok.
    refine (transpS (fun l => skipn m l ≡ map (interp gt wc Ec) ic) (sym e) _).
    rewrite (skipn_app_exact cs _ m cs_length). reflexivity.
  - cbn in ok. apply andb_prop in cert as [fc rc]. apply andb_prop in ok as [fo ro]. cbn. split.
-   + exact (tau_ifield_corr_of_cert q R Ec Et _ _ rel fc fo).
+   + exact (tau_ifield_corr_of_cert fd q R Ec Et _ _ rel fl fi fc fo).
    + intros a a' lk.
-     exact (IH Tt (S q) _ ic it _ _ (tau_ienv_rel_scons q R Ec Et _ _ a a' rel fc lk) rc ro).
+     exact (IH Tt (tau_fdom q c.(decl_type) :: fd) (S q) _ ic it _ _ (tau_ienv_rel_scons fd q R Ec Et _ _ a a' rel fc lk)
+       (f_equal S fl) (tau_fd_inv_scons fd q R Ec Et _ _ a a' rel fi fc lk) rc ro).
 Qed.
 (** *** Constructors *)
 Lemma tau_fields_fixed_eq g sel u w (T : context) : Forall (fun d => tau_free tg 0 d.(decl_type) = true) T ->
@@ -451,12 +488,12 @@ Proof.
  - apply IH; [now injection len|]. intros p d' hp. exact (fit (S p) d' hp).
 Qed.
 
-Lemma tau_ifields_cert_indices Tc : forall Tt q ic it, tau_ifields_certb q Tc Tt ic it = true ->
+Lemma tau_ifields_cert_indices Tc : forall Tt fd q ic it, tau_ifields_certb fd q Tc Tt ic it = true ->
  it = mvp_cap_args m (q + #|Tc|) ++ map (tau_spec (q + #|Tc|)) ic.
 Proof.
- induction Tc as [|c Tc IH]; intros [|t Tt] q ic it cert; cbn in cert; try discriminate cert.
+ induction Tc as [|c Tc IH]; intros [|t Tt] fd q ic it cert; cbn in cert; try discriminate cert.
  - apply andb_prop in cert as [_ e]. apply eqb_eq in e. cbn. now rewrite Nat.add_0_r.
- - apply andb_prop in cert as [_ r]. cbn. rewrite -Nat.add_succ_comm. exact (IH _ _ _ _ r).
+ - apply andb_prop in cert as [_ r]. cbn. rewrite -Nat.add_succ_comm. exact (IH _ _ _ _ _ r).
 Qed.
 
 Lemma tau_cap_indices_interp ct d (values : list ZFSet) :
@@ -509,10 +546,10 @@ Proof.
  - intro P. apply (tau_fields_fixed_refl gt ut v T Tfree P 0 _ cs); [lia|].
    intros p d hp. apply cs_fit. rewrite -eT nth_error_map hp. reflexivity.
  - intros values vlen. apply eqS_nat in vlen. rewrite List.length_rev in vlen.
-   have ei := tau_ifields_cert_indices _ _ _ _ _ fc. rewrite List.length_rev in ei. cbn in ei.
+   have ei := tau_ifields_cert_indices _ _ _ _ _ _ fc. rewrite List.length_rev in ei. cbn in ei.
    unfold cindices. rewrite ei map_app (firstn_app_exact _ _ m); [now rewrite length_map cap_args_length|].
    exact (tau_cap_indices_interp ct _ values nolet len vlen).
- - apply (tau_ifields_corr_of_cert _ _ 0 [] _ _ _ _); [|exact fc|].
+ - refine (tau_ifields_corr_of_cert _ _ [] 0 [] _ _ _ _ _ eq_refl _ fc _).
    + split; [intros i bound; lia|split; [intro i; reflexivity|]].
      intro i. cbn. unfold tau_cap_env. destruct (Nat.ltb_spec i m) as [lt|ge].
      * assert (b1 : #|cs| = #|T|) by lia. assert (b2 : i < #|T|) by lia.
@@ -520,6 +557,7 @@ Proof.
      * assert (e0 : tenv gt wt T (penv gt wt mt Bs) cs i ≡ tenv gt wt T (penv gt wt mt Bs) cs (#|T| + (i - m)))
          by (replace (#|T| + (i - m)) with i by lia; reflexivity).
        exact (trans e0 (tenv_shift gt wt T _ cs (i - m))).
+   + intros [|i] B hn; discriminate hn.
    + apply (tau_fields_okb_skip m 0 _ _ Tfree); [rewrite List.length_rev; lia|exact ok].
 Qed.
 

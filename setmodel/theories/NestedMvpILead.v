@@ -236,6 +236,30 @@ Proof.
   split; [|exact hr]. intros Ξ1 d Ξ2 e. exact (mvp_lead_fieldsb_spec _ _ _ 0 hf _ _ _ e).
 Qed.
 
+(** *** The same check at an arbitrary lead length (G7c-2b)
+
+    [mvp_copy_lead_ctorb] is the instance [g := mvp_lead C A].  Lambda keys cut the
+    leading fields earlier (at the first β-field), so their gate asks the check at
+    that shorter length. *)
+Definition mvp_lead_ctorb_at (g : nat) (bc : one_inductive_body) (c : constructor_body) : bool :=
+  let A := List.rev c.(cstr_args) in
+  let Γ := cmd.(ind_params) ,,, List.rev (firstn g A) in
+  mvp_lead_fieldsb Γ g 0 A && mvp_lead_instb Γ (#|A| - g) c.(cstr_indices) (mvp_index_tele g bc).
+
+Lemma mvp_lead_ctorb_at_lead bc c :
+  mvp_lead_ctorb_at (mvp_lead C (List.rev c.(cstr_args))) bc c = mvp_copy_lead_ctorb bc c.
+Proof. reflexivity. Qed.
+
+Lemma mvp_lead_ctorb_at_spec g bc c : mvp_lead_ctorb_at g bc c ->
+  let A := List.rev c.(cstr_args) in
+  let Γ := cmd.(ind_params) ,,, List.rev (firstn g A) in
+  (forall Ξ1 d Ξ2, A = Ξ1 ++ d :: Ξ2 -> mvp_lead_fieldb Γ g #|Ξ1| d.(decl_type)) /\
+  mvp_lead_instb Γ (#|A| - g) c.(cstr_indices) (mvp_index_tele g bc).
+Proof.
+  move/andP => [hf hr]. split; [|exact hr].
+  intros Ξ1 d Ξ2 e. exact (mvp_lead_fieldsb_spec _ _ _ 0 hf _ _ _ e).
+Qed.
+
 (** *** Index-free containers satisfy the restriction *)
 
 Lemma mvp_lead_instb_nil Γ q : mvp_lead_instb Γ q [] [].

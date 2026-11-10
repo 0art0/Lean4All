@@ -121,18 +121,23 @@ Definition tfield_corr q (Ec Et : nat -> ZFSet) (tc tt : term) : SProp :=
  | _, _ => FalseS
  end.
 (** Later fields are compared under equal values of fixed fields and under
-    arbitrary pairs of values of the other fields. *)
-Definition tfield_link q (tc tt : term) (a a' : ZFSet) : SProp :=
- match classify_ifield kc selc (abstract_instance cmd.(ind_universes)) cmd.(ind_npars) q tc,
-       classify_ifield kt selt (abstract_instance mt.(ind_universes)) mt.(ind_npars) (q + m) tt with
- | ik_fixed, ik_fixed => a' ≡ a
- | _, _ => TrueS
+    arbitrary pairs of values of the other fields.  G7c-2a: the value of a
+    fixed container field is moreover a member of its type (the argument of
+    a β-redex of a later field may be that value). *)
+Definition tfield_link q (Ec : nat -> ZFSet) (tc tt : term) (a a' : ZFSet) : SProp :=
+ match classify_ifield kc selc (abstract_instance cmd.(ind_universes)) cmd.(ind_npars) q tc with
+ | ik_fixed => (a' ∈ interp g wc Ec tc) ∧
+     match classify_ifield kt selt (abstract_instance mt.(ind_universes)) mt.(ind_npars) (q + m) tt with
+     | ik_fixed => a' ≡ a
+     | _ => TrueS
+     end
+ | _ => TrueS
  end.
 Fixpoint tfields_corr q (Tc Tt : context) (ic it : list term) (Ec Et : nat -> ZFSet) : SProp :=
  match Tc, Tt with
  | [], [] => skipn m (map (interp g wt Et) it) ≡ map (interp g wc Ec) ic
  | c :: Tc, t :: Tt => tfield_corr q Ec Et c.(decl_type) t.(decl_type) ∧
-    forall a a', tfield_link q c.(decl_type) t.(decl_type) a a' ->
+    forall a a', tfield_link q Ec c.(decl_type) t.(decl_type) a a' ->
       tfields_corr (S q) Tc Tt ic it (scons a' Ec) (scons a Et)
  | _, _ => FalseS
  end.
@@ -194,18 +199,21 @@ Proof.
    inversion nc as [|? ? bd nc']; subst. inversion nt as [|? ? be nt']; subst.
    cbn. rewrite bd be. cbn.
    destruct corr as [fc rest]. destruct fields as [ff fr].
-   assert (lk : tfield_link q d.(decl_type) e.(decl_type) a a').
-   { unfold tfield_link, tau_field in *. destruct (classify_ifield kc selc _ _ q _); try constructor.
+   assert (fld : iblock_field g kc cmd selc uc v Pc q Ec d.(decl_type) a').
+   { unfold tfield_corr, iblock_field, tau_field in *. fold wc wt in ff |- *.
+     destruct (classify_ifield kc selc _ _ q _) as [b ic'|na s1 s2 X b ic'|] eqn:ecl;
+       destruct (classify_ifield kt selt _ _ (q + m) _) as [j it'|na' s1' s2' X' j it'|] eqn:etl; try solve [destruct fc].
+     + destruct fc as [cr ei]. exact (icopy_rel_elim copies b j _ cr (fun eb => step j _ a a' ff b _ eb ei)).
+     + have sj := proj2 (classify_irec_spec _ _ _ _ _ _ _ _ etl).
+       apply (transpS (fun X => a' ∈ X) (sym fc)). exact (tau_img_intro j _ a a' sj (dom _ _ _ _ ff)).
+     + destruct ff as [ha ea]. apply (transpS (fun x => x ∈ _) (sym ea)). exact (transpS (fun X => a ∈ X) (sym fc) ha). }
+   assert (lk : tfield_link q Ec d.(decl_type) e.(decl_type) a a').
+   { unfold tfield_link, iblock_field, tau_field in *. fold wc in fld.
+     destruct (classify_ifield kc selc _ _ q _); [constructor|constructor|].
+     split; [exact fld|].
      destruct (classify_ifield kt selt _ _ (q + m) _); try constructor. exact (sndS ff). }
    destruct (IH Tt ic it (S q) _ _ values values' nc' nt' (rest a a' lk) fr) as [fr' hi'].
-   split; [split; [|exact fr']|exact hi'].
-   unfold tfield_corr, iblock_field, tau_field in *. fold wc wt in ff |- *.
-   destruct (classify_ifield kc selc _ _ q _) as [b ic'|na s1 s2 X b ic'|] eqn:ecl;
-     destruct (classify_ifield kt selt _ _ (q + m) _) as [j it'|na' s1' s2' X' j it'|] eqn:etl; try solve [destruct fc].
-   + destruct fc as [cr ei]. exact (icopy_rel_elim copies b j _ cr (fun eb => step j _ a a' ff b _ eb ei)).
-   + have sj := proj2 (classify_irec_spec _ _ _ _ _ _ _ _ etl).
-     apply (transpS (fun X => a' ∈ X) (sym fc)). exact (tau_img_intro j _ a a' sj (dom _ _ _ _ ff)).
-   + destruct ff as [ha ea]. apply (transpS (fun x => x ∈ _) (sym ea)). exact (transpS (fun X => a ∈ X) (sym fc) ha).
+   split; [split; [exact fld|exact fr']|exact hi'].
 Qed.
 
 Lemma tfields_transport_bwd (Pc : nested_pred (nat * (list ZFSet * ZFSet))) :
@@ -226,7 +234,7 @@ Proof.
    inversion nc as [|? ? bd nc']; subst. inversion nt as [|? ? be nt']; subst.
    destruct corr as [fc rest]. destruct fields as [ff fr].
    assert (ex : exS ZFSet (fun a => tau_field g kt mt selt ut v trel (q + m) Et e.(decl_type) a a' ∧
-                                   tfield_link q d.(decl_type) e.(decl_type) a a')).
+                                   tfield_link q Ec d.(decl_type) e.(decl_type) a a')).
    { unfold tfield_corr, tfield_link, iblock_field, tau_field in *. fold wc wt in ff |- *.
      destruct (classify_ifield kc selc _ _ q _) as [b ic'|na s1 s2 X b ic'|] eqn:ecl;
        destruct (classify_ifield kt selt _ _ (q + m) _) as [j it'|na' s1' s2' X' j it'|] eqn:etl; try solve [destruct fc].
@@ -236,8 +244,8 @@ Proof.
        exact (transpS (fun Is => trel (j,(Is,(a,a')))) (sym ei) ha).
      + have sj := proj2 (classify_irec_spec _ _ _ _ _ _ _ _ etl).
        destruct (tau_img_elim j _ a' sj (transpS (fun X => a' ∈ X) fc ff)) as [a ha].
-       exists a. split; [exact ha|constructor].
-     + exists a'. split; [split; [exact (transpS (fun X => a' ∈ X) fc ff)|reflexivity]|reflexivity]. }
+       exists a. split; [exact ha|split; [exact ff|constructor]].
+     + exists a'. split; [split; [exact (transpS (fun X => a' ∈ X) fc ff)|reflexivity]|split; [exact ff|reflexivity]]. }
    destruct ex as [a [fa lk]].
    destruct (IH Tt ic it (S q) _ _ values' nc' nt' (rest a a' lk) fr) as [values [fr' hi']].
    exists (a :: values). cbn. rewrite bd be. cbn. split; [split; [exact fa|exact fr']|exact hi'].

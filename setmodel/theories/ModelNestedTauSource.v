@@ -192,9 +192,9 @@ Definition tau_direct_arg (ui : Instance.t) (a : term) (p : context_decl) : Prop
 Definition tau_closed_arg (ui : Instance.t) (a : term) (p : context_decl) : Prop :=
  mvp_closed_arg_okb Σ.(declarations) ui a p = true /\ tau_free tg 0 a = true.
 Definition tau_lam_arg (ui : Instance.t) (a : term) (p : context_decl) : Prop :=
- exists na na' sA j body A,
+ exists na na' sA j body A idx,
   a = tLambda na sA (Sort.super body.(ind_sort)) A (tSort body.(ind_sort))
-        (tInd (mkInd tg j) (abstract_instance mt.(ind_universes)) (container_args mt.(ind_npars) (S m))) /\
+        (tInd (mkInd tg j) (abstract_instance mt.(ind_universes)) (container_args mt.(ind_npars) (S m) ++ idx)) /\
   nth_error mt.(ind_bodies) j = Some body /\
   subst_instance ui p.(decl_type) = tProd na' sA (Sort.super body.(ind_sort)) A (tSort body.(ind_sort)) /\
   tau_free tg 0 A = true.
@@ -253,7 +253,7 @@ Proof.
  - destruct h as [hc hfree].
    refine (transpS (fun X => X ∈ _) (sym (tau_free_interp g0 tg mt caps ut v 0 a Ecap hfree)) _).
    exact (GR.mvp_closed_arg_mem Σ wellformed gt modeled φ ut v valid ui a p Ecap γ hc).
- - destruct h as (na & na' & sA & j & body & A & -> & found & hty & hfree).
+ - destruct h as (na & na' & sA & j & body & A & idx & -> & found & hty & hfree).
    refine (transpS (fun X => _ ∈ X) (interp_closedu_instance gt ui ut v γ _ (rm_ok _ _ modeled) cu) _).
    rw hty.
    have hsp : Sort.is_propositional (Sort.super body.(ind_sort)) = false by destruct (ind_sort body).
@@ -266,7 +266,7 @@ Proof.
    + intros _ _. apply lvl_product_cod; [exact hsp|]. unfold interp_sort. rw to_csort_super.
      destruct (Sort.to_csort _ (ind_sort body)); [apply prop_in_univ|apply prop_in_univ|apply ZFuniv_hierarchy].
    + intros x _.
-     refine (tau_direct_small (scons x Ecap) (S m) j body _ found).
+     refine (tau_idirect_small (scons x Ecap) (S m) j body idx _ found).
      intros i. exact (tau_cap_env_pars i).
  - destruct h as (j & B & -> & hj & hB & hty).
    refine (transpS (fun X => _ ∈ X) (interp_closedu_instance gt ui ut v γ _ (rm_ok _ _ modeled) cu) _).
@@ -298,20 +298,6 @@ Proof.
  - rw firstn_all2; [rw length_map; lia|]. exact (tau_args_tsat ui cu args _ junk hargs).
 Qed.
 End KeyFit.
-
-(** ** A field without occurrence of the block is fixed *)
-Lemma no_ind_occ_fixed tg sel uv n q t : no_ind_occ tg t -> classify_ifield tg sel uv n q t = ik_fixed.
-Proof.
- intros h. unfold classify_ifield, indexed_rec.
- destruct t as [| | | | |na s1 s2 X B| | | | | | | | | | |]; try reflexivity.
- - cbn in h. move: h => /andP [_ hB]. destruct (Sort.is_propositional s2); [reflexivity|].
-   destruct B; try reflexivity. cbn in hB. move: hB => /andP [hne _].
-   destruct (eqb_spec (inductive_mind ind) tg) as [e|]; [|reflexivity].
-   rw e eqb_refl in hne. discriminate.
- - cbn in h. move: h => /andP [hne _].
-   destruct (eqb_spec (inductive_mind ind) tg) as [e|]; [|reflexivity].
-   rw e eqb_refl in hne. discriminate.
-Qed.
 
 (** ** The source block of a compiled target with captures *)
 Lemma mvp_cap_index_nth occ i : In i occ -> nth (mvp_cap_index occ i) occ 0 = i.
@@ -455,10 +441,20 @@ Proof.
    { right; right; left.
      destruct (mvp_lam_arg_mb_inv _ _ _ _ _ _ _ e3) as (na & na' & sA & b & j & bd & A & -> & ep & hrel & hcu & hfree & hca & hck & hr & hb & eb & hbi).
      subst b. have hc := mvp_compile_original_body rest kn tg md j bd hb.
-     refine (ex_intro _ na (ex_intro _ na' (ex_intro _ sA (ex_intro _ j (ex_intro _ _ (ex_intro _ A (conj _ (conj hc (conj ep _))))))))).
+     refine (ex_intro _ na (ex_intro _ na' (ex_intro _ sA (ex_intro _ j (ex_intro _ _ (ex_intro _ A (ex_intro _ [] (conj _ (conj hc (conj ep _)))))))))).
+     - rw tau_target_npars app_nil_r. reflexivity.
+     - exact (tau_free_of_check _ _ hck hfree). }
+   cbn [orb] in h.
+   destruct (mvp_clam_arg_mb rest tg md capsk k.1.2 a p) eqn:e4.
+   { (* G7c-1: a lambda key argument whose body is the block at index
+        arguments over the captures and the binder *)
+     right; right; left.
+     destruct (mvp_clam_arg_mb_inv _ _ _ _ _ _ _ e4) as (na & na' & sA & b & j & bd & A & idx & -> & ep & hrel & hcu & hfree & hca & hck & hr & hb & eb & _).
+     subst b. have hc := mvp_compile_original_body rest kn tg md j bd hb.
+     refine (ex_intro _ na (ex_intro _ na' (ex_intro _ sA (ex_intro _ j (ex_intro _ _ (ex_intro _ A (ex_intro _ idx (conj _ (conj hc (conj ep _)))))))))).
      - rw tau_target_npars. reflexivity.
      - exact (tau_free_of_check _ _ hck hfree). }
-   cbn [orb] in h. destruct (orb_prop _ _ h) as [h'|hcd]; [destruct (orb_prop _ _ h') as [hc|hid]; clear h'|].
+   rewrite orb_false_r in h. destruct (orb_prop _ _ h) as [h'|hcd]; [destruct (orb_prop _ _ h') as [hc|hid]; clear h'|].
    3:{ (* G7b-2: a direct argument at index arguments over the captures *)
      right; right; right; right.
      destruct (mvp_cdirect_arg_mb_inv _ _ _ _ _ _ _ hcd) as (j & b & idx & -> & hb & ht & _).
