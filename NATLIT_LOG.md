@@ -39,31 +39,87 @@ arbitrary inverse of erasure, which can remove explicit typing lifts.
 for matching requests and checks that every requested name is available at
 the end of an environment walk. Forward requests remain pending during the
 walk. Its acceptance/refinement and no-request equivalence theorems do not
-assume output certificates. The concrete direct-checker adapter is not yet
-integrated: its proof build encountered excessive reduction in the existing
-`PCUICSafeConversionCaseProgress` dependency. No modifications to that
-existing conversion proof are included here.
+assume output certificates. `TemplateDirectLiteralEnvironment.v` now
+connects these validators to the actual direct declaration checker. Its
+resource-preservation and soundness theorems reuse the existing checker
+resources. `direct_literal_environment_typed_registry` derives an actual
+well-typed PCUIC declaration witness, its erasure, and the registry's source
+lookups and constructor views from an accepted walk.
+
+`PCUICNatLiteralView.v` handles explicit universe lifts around the recursive
+field. Its Type-valued `literal_self_view` retains those lifts; argument typing
+moves through them using PCUIC's existing raise/lower rules and actual code
+typing. `PCUICNatLiteralViewBridge.v` recovers the complete constructor layout
+from successful declaration erasure and raw validation, including that view
+of the successor field. It does not assert exact equality with the old named
+shape: a lifted field can have the same erasure as an unlifted one. Existing
+source variables are shifted by abstraction and cannot fake the raw recursive
+field. Applied, instantiated and other-member heads are likewise excluded.
+The semantic registry remains structural evidence used alongside the
+well-typed environment, rather than a replacement for environment typing.
+
+The constructor interpretation is now in `PCUICNatLiteralSyntax.v` and
+`PCUICNatLiteralTyping.v`. Every binary carrier value denotes an ordinary
+zero/successor chain. From the actual declaration lookup, lift-aware block
+view, well-typed environment and local context, `literal_denotation_typing`
+proves that this chain has the named Nat type. The proof obtains successor
+field typing from the checked constructor telescope and uses the existing
+raise rule for retained lifts; no new typing axiom or normalization premise
+is introduced. This interpretation specifies meaning and must not be used
+to expand large payloads during executable inference or evaluation.
+
+`literal_readback` recognizes exactly these constructor chains. Its two
+inverse theorems prove both reconstruction and exactness, and denotation is
+injective. It rejects foreign families, nonzero member indices, universe
+instances, malformed constructor arities and malformed recursive fields.
+`literal_denotation_view` connects a binary predecessor query to the ordinary
+zero/successor view without computing a unary expansion.
+
+`TemplateLiteralSemantics.v` connects the interpretation to actual accepted
+registration checks. `direct_literal_environment_semantics` derives a
+well-typed PCUIC source environment, exact erasure and typing of every
+literal denotation internally from the accepted walk. Callers provide the
+existing checker resources, not an output registry certificate.
+`literal_environment_readback_typing` also types constructor chains recognized
+in that environment. These theorems do not add a `tNat` AST constructor or
+extend PCUIC's typing judgment; the intended interpretation is derived using
+its existing constructor rules.
+
+The former build bottleneck was in the existing case-comparison operation's
+inline transported typing/support evidence. Those propositional witnesses
+are now opaque checked lemmas via `abstract` in `PCUICSafeConversionView.v`.
+The operation's branches and the case-progress theorem are unchanged.
+`PCUICSafeConversionCaseProgress.v` rechecked in 5.32 seconds with about
+1.14 GB peak RSS, compared with the earlier multi-minute run above 10 GB.
 
 Requests are an explicit API parameter; they are not new fields of the
 existing `Retroknowledge` record. The existing default entry points remain
-unchanged. Literal syntax, literal typing/conversion rules, JSON transport of
-requests, and literal inference are not yet implemented.
+unchanged. A compact literal AST node, its typing/conversion rules, JSON
+transport of requests, and literal inference are not yet implemented.
 
-Focused Common, PCUIC and Template builds pass, including 17 PCUIC and
-23 Template regression controls. All 99 registration/bridge/adapter
-lemma/example assumption audits add nothing to the existing term-equality
-and constraint-set baselines. Independent kernel checking passed for all
-seven registration/test modules with their compiled dependencies (separate
-`-norec` arguments for each module). The earlier recursive Common check also
-passed. Source build coverage accounts for all 820 current Rocq sources.
+Focused Common, PCUIC, Template and SafeChecker builds pass, including
+17 PCUIC controls, 23 Template registration controls, and 16 lift/erasure
+controls. The latter cover nested lifts, recovery of complete Nat/Bool
+constructor views, wrong recursive families, and attempts to fake the field
+with a source variable or an applied/instantiated family. Independent kernel
+checking passed for the new view/adapter modules and case-progress proof
+against their compiled dependencies, with separate `-norec` arguments.
+The earlier recursive Common check also passed. Source build coverage
+accounts for all 828 current Rocq sources.
+Assumption audits of 138 results add no assumptions beyond the existing
+reflection and environment-checker baselines. Twelve further controls cover
+exact recognition and declarative typing of constructor interpretations.
+The 35 new interpretation/recognition/acceptance results also pass assumption
+audits against the same three baselines without additions. Independent
+per-module kernel checks passed for all four new modules.
 
 The remaining integration order is:
 
-1. Carry explicit requested names through the importer/CLI and connect runtime
-   literal lookup to completed prefixes. The forward Template erasure bridge
-   and generic completed-worker/walk validation APIs are implemented.
-2. Add the literal syntax, constructor interpretation, and PCUIC typing and
-   conversion rules; then prove checker correctness.
+1. Add the compact literal AST node and its PCUIC typing/conversion rules,
+   using the proved constructor interpretation and lift-aware registry.
+2. Implement literal inference and case/fixpoint behavior with correctness
+   proofs, carrying explicit requests through the importer/CLI and using only
+   completed registrations.
 3. Complete literal readback/canonicalization while retaining compact
    literals during ordinary checking and reporting.
 4. Add accelerated operations with verified bodies or registration proofs.

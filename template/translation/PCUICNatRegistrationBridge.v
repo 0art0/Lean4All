@@ -75,3 +75,45 @@ Proof.
  cbn [trans_global_decl] in converted. rw erased in converted.
  injection converted as <-. exists rmd;split;assumption.
 Qed.
+
+Lemma literal_lookup_erasure_inverse ds raw key rd :
+ trans_global_decls ds = Some raw -> literal_lookup raw key = Some rd ->
+ exists d, PE.lookup_global ds key = Some d /\ trans_global_decl key d = Some rd.
+Proof.
+ revert raw. induction ds as [|[name decl] rest ih];intros raw translated found.
+ - cbn [trans_global_decls map_option_out] in translated. injection translated as <-. discriminate found.
+ - unfold trans_global_decls in translated. cbn [map fst snd map_option_out] in translated.
+   destruct (trans_global_decl name decl) as [converted|] eqn:head;[|discriminate].
+   destruct (map_option_out _) as [rr|] eqn:tail;[|discriminate].
+   injection translated as <-. destruct (eqb_spec key name) as [same|different].
+   + subst name. rw literal_lookup_same in found. injection found as <-.
+     exists decl;split;[|exact head]. cbn [PE.lookup_global fst snd].
+     destruct (eqb_spec key key);congruence.
+   + rw (literal_lookup_other _ _ _ _ different) in found.
+     destruct (ih _ tail found) as [d [lookup erased]]. exists d;split;[|exact erased].
+     cbn [PE.lookup_global fst snd]. destruct (eqb_spec key name);[congruence|exact lookup].
+Qed.
+
+(** This records the actual PCUIC declaration underlying each accepted raw
+    registration. Its exact syntax need not satisfy [LR.shape], because
+    explicit universe lifts are erased. Typing is supplied by the checker
+    for the surrounding PCUIC environment, rather than assumed from shape. *)
+Definition erased_literal_registry (Σ : PE.global_env) requests : Prop :=
+ forall kind key, requested requests kind = Some key ->
+ exists md raw,
+   PE.lookup_env Σ key = Some (PE.InductiveDecl md) /\
+   trans_minductive_body key md = Some raw /\ template_literal_shape kind raw.
+
+Lemma represented_literal_registry Σ raw requests :
+ trans_global_decls Σ.(PE.declarations) = Some raw ->
+ template_literal_completed raw requests -> erased_literal_registry Σ requests.
+Proof.
+ intros translated completed kind key req.
+ destruct (completed _ _ req) as [md [found shape]].
+ destruct (literal_lookup_erasure_inverse _ _ _ _ translated found)
+   as [[constant|original] [lookup converted]].
+ - discriminate converted.
+ - cbn [trans_global_decl] in converted.
+   destruct (trans_minductive_body key original) as [result|] eqn:erased;[|discriminate].
+   injection converted as same. subst result. exists original,md. auto.
+Qed.

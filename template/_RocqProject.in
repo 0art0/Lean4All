@@ -24,6 +24,8 @@ theories/Constants.v
 translation/PCUICNestedTypingTests.v
 translation/PCUICToTemplate.v
 translation/PCUICNatRegistrationBridge.v
+translation/PCUICNatLiteralViewBridge.v
+translation/PCUICNatLiteralViewTests.v
 translation/PCUICNatRegistrationBridgeTests.v
 translation/PCUICToTemplateOccurrence.v
 translation/PCUICToTemplateTests.v
