@@ -102,7 +102,7 @@ Record head_input := {
  hi_sorted : typing Σ hi_Γ hi_A (tSort hi_s); hi_sorted' : typing Σ hi_Γ hi_A2 (tSort hi_s');
  hi_comparable : comparable_types (Σ := Σ) hi_Γ hi_A hi_A2;
  hi_sprop : Sort.is_sprop hi_s = false;
- hi_nu : not_up hi_t; hi_nu' : not_up hi_u }.
+ hi_nu : unlifted hi_t; hi_nu' : unlifted hi_u }.
 
 Definition head_answer (i : head_input) (tree : Untyped.action bool) : Prop :=
  exists answer, exec tree (Some answer) /\
@@ -242,6 +242,80 @@ Definition head_answer_full (i : head_input) (tree : Untyped.action bool) : Prop
      (is_prod i.(hi_t) = true × is_prod i.(hi_u) = true ×
       ∥ PCUICConversionChain.Chain Σ i.(hi_Γ) i.(hi_t) i.(hi_u) ∥)) -> answer = true).
 
+Definition shape_sort (t : term) : bool := match t with tSort _ => true | _ => false end.
+Definition shape_prod (t : term) : bool := match t with tProd _ _ _ _ _ => true | _ => false end.
+Definition form_sort (n : normal_form) : bool := match n with nfSort _ => true | _ => false end.
+Definition form_prod (n : normal_form) : bool := match n with nfProd _ _ _ _ _ => true | _ => false end.
+Definition ast_shape_sort (t : Ast.term) : bool := match t with Ast.tSort _ => true | _ => false end.
+Definition ast_shape_prod (t : Ast.term) : bool := match t with Ast.tProd _ _ _ => true | _ => false end.
+
+Lemma shape_mkApps f args :
+ shape_sort f = false -> shape_prod f = false ->
+ shape_sort (mkApps f args) = false /\ shape_prod (mkApps f args) = false.
+Proof.
+ induction args as [|a args ih] in f |- *; cbn [mkApps]; intros hs hp.
+ - split; assumption.
+ - apply ih; reflexivity.
+Qed.
+
+Lemma trans_shape t : not_up t ->
+ ast_shape_sort (trans t) = shape_sort t /\ ast_shape_prod (trans t) = shape_prod t.
+Proof.
+ intro nu. destruct t; try contradiction; cbn [trans shape_sort shape_prod ast_shape_sort ast_shape_prod]; try (split; reflexivity).
+ all: try (destruct args; split; reflexivity).
+ all: try (match goal with prim : P.prim_val |- _ => destruct prim as [tag value]; destruct value; split; reflexivity end).
+ all: try (match goal with |- context [trans ?x] => destruct (trans x); split; reflexivity end).
+Qed.
+
+Lemma is_prod_trans t : not_up t -> is_prod t = ast_shape_prod (trans t).
+Proof. intro nu. rewrite (proj2 (trans_shape t nu)). destruct t; reflexivity. Qed.
+
+Lemma inversion_tSort {Γ s T} : typing Σ Γ (tSort s) T -> wf_local Σ Γ × wf_sort Σ s.
+Proof using Type. intro h. clear - h. depind h; first [split; assumption|eauto]. Qed.
+
+(** A function is neither a sort nor a product, and neither is its erasure,
+    through any number of arity lifts. *)
+Lemma function_trans_shape g : forall Γ na sA sB A B, typing Σ Γ g (tProd na sA sB A B) ->
+ ast_shape_sort (trans g) = false /\ ast_shape_prod (trans g) = false.
+Proof.
+ induction g; intros Γ0 na0 sA0 sB0 A0 B0 typed.
+ all: try solve [match goal with |- context [trans ?x] =>
+   destruct (trans_shape x I) as [e1 e2]; rewrite e1, e2; split; reflexivity end].
+ all: try (exfalso; exact (UntypedSpineNormal.up_not_prod wfΣ hNorm hInj typed)).
+ all: destruct (annotated_typing_boundary (wfΣ := wfΣ) typed) as [sP product].
+ all: try (destruct (inversion_tSort typed) as [wfΓ ws]; exfalso;
+   exact (sorted_not_at_product _ _ _ _ _ _ _ _ _ (type_Sort _ _ _ wfΓ ws) typed product)).
+ all: try (destruct (inversion_tProd typed) as [domain codomain]; exfalso;
+   exact (sorted_not_at_product _ _ _ _ _ _ _ _ _ (type_Prod _ _ _ _ _ _ _ domain codomain) typed product)).
+ destruct (ComputationalSoundness.inversion_tUpA_parts typed)
+   as (na1 & sA1 & sB1 & A1 & B1 & s1 & sT & sU & eP & hg & _).
+ match type of eP with ?T = _ => subst T end. cbn [trans]. eauto.
+Qed.
+
+(** The erasure of a typed weak head normal form shows its shape, also
+    under an arity lift, which is a function. *)
+Lemma typed_trans_shape Γ t A : typing Σ Γ t A -> unlifted t ->
+ ast_shape_sort (trans t) = shape_sort t /\ ast_shape_prod (trans t) = shape_prod t.
+Proof.
+ intros typed nu. destruct (not_up_dec t) as [full|lifted]; [exact (trans_shape t full)|].
+ destruct t; try (exfalso; exact (lifted I)); try (exfalso; exact nu).
+ destruct (ComputationalSoundness.inversion_tUpA_parts typed)
+   as (na1 & sA1 & sB1 & A1 & B1 & s1 & sT & sU & eP & hg & _).
+ match type of eP with ?T = _ => subst T end. cbn [trans shape_sort shape_prod].
+ exact (function_trans_shape _ _ _ _ _ _ _ hg).
+Qed.
+
+Lemma typed_is_prod_trans Γ t A : typing Σ Γ t A -> unlifted t -> is_prod t = ast_shape_prod (trans t).
+Proof. intros typed nu. rewrite (proj2 (typed_trans_shape _ _ _ typed nu)). destruct t; reflexivity. Qed.
+
+(** A typed term whose erasure is a sort or a product is no lift at all. *)
+Lemma typed_shape_not_up Γ t A : typing Σ Γ t A -> unlifted t ->
+ ast_shape_sort (trans t) || ast_shape_prod (trans t) = true -> not_up t.
+Proof.
+ intros typed nu shape. destruct (typed_trans_shape _ _ _ typed nu) as [e1 e2]. rewrite e1, e2 in shape.
+ destruct t; first [exact I|exact nu|discriminate shape].
+Qed.
+
 Lemma core_not_up t : not_up t ->
  TemplateConversionSimulations.TemplateConversionReduction.source_surface_core t = t.
 Proof. destruct t; intro nu; try reflexivity; contradiction. Qed.
@@ -256,9 +330,9 @@ Proof.
  destruct i as [Γ t u A0 A2 s s' n n' AT AU nA nA' certT certU t0 cert0 red stop stop' ih left right sorted sorted' comparable sprop nu nu'];
    unfold head_answer_full; cbn [hi_Γ hi_t hi_u hi_A] in *.
  destruct (template_trans_product_inv _ _ _ _ et) as (sa & sb & C & D & [[e1 e2] e3]).
- rewrite (core_not_up _ nu) in e1. subst t A B.
+ rewrite (core_not_up _ (typed_shape_not_up _ _ _ left nu ltac:(rewrite et; reflexivity))) in e1. subst t A B.
  destruct (template_trans_product_inv _ _ _ _ eu) as (sa' & sb' & C' & D' & [[e1 e2] e3]).
- rewrite (core_not_up _ nu') in e1. subst u A' B'.
+ rewrite (core_not_up _ (typed_shape_not_up _ _ _ right nu' ltac:(rewrite eu; reflexivity))) in e1. subst u A' B'.
  destruct (inversion_tProd left) as [domain codomain].
  destruct (inversion_tProd right) as [domain' codomain'].
  pose proof (typedC := conv_boundary_vass_typ domain).
@@ -335,7 +409,9 @@ Lemma sorts_complete i a b (et : trans i.(hi_t) = Ast.tSort a) (eu : trans i.(hi
 Proof.
  destruct i as [Γ t u A A2 s s' n n' A' A'' nA nA' certT certU t0 cert0 red stop stop' ih left right sorted sorted' comparable sprop nu nu'];
    cbn [hi_Γ hi_t hi_u hi_A] in *.
- apply template_trans_sort_inv in et, eu. rewrite (core_not_up _ nu) in et. rewrite (core_not_up _ nu') in eu. subst t u.
+ pose proof (full := typed_shape_not_up _ _ _ left nu ltac:(rewrite et; reflexivity)).
+ pose proof (full' := typed_shape_not_up _ _ _ right nu' ltac:(rewrite eu; reflexivity)).
+ apply template_trans_sort_inv in et, eu. rewrite (core_not_up _ full) in et. rewrite (core_not_up _ full') in eu. subst t u.
  eexists. split; [constructor|]. intros [converted]. cbn. f_equal.
  apply normal_sort_eqb_spec.
  refine (type_ctor_inj_sort hInj Γ  a b _ _ _ (C.dn_whnf_sort _ _ _) (C.dn_whnf_sort _ _ _)
@@ -451,26 +527,24 @@ Lemma lambda_complete i (lambda : Ast.isLambda (trans i.(hi_t)) || Ast.isLambda 
 Proof.
  destruct (Ast.isLambda (trans i.(hi_t))) eqn:leftLambda.
  - destruct (ast_lambda_inv _ leftLambda) as (nb & A' & b' & et).
-   destruct (trans_lambda_inv wfΣ hInj hNorm _ _ _ _ _ _ i.(hi_left) et) as (sa & sb & C & B & b & [eT [eC eb]]). subst A' b'.
-   pose proof (left := i.(hi_left)). rewrite eT in left.
-   destruct (inversion_tLambda (wfΣ := wfΣ) left) as [domain [codomain body]].
-   pose proof (atProduct := type_Lambda Σ _ nb C b B sa sb domain codomain body). rewrite <- eT in atProduct.
+   destruct (lambda_source wfΣ hInj hNorm _ _ _ _ _ _ i.(hi_left) et)
+     as (sa & C & na1 & s1 & s2 & C1 & B1 & eC & hw & ch & atProduct). subst A'.
    destruct (annotated_typing_boundary (wfΣ := wfΣ) atProduct) as [sp product].
-   pose proof (rightP := comparable_product wfΣ hInj hNorm _ nb sa sb C B _ _ sp _ _ product atProduct i.(hi_left) i.(hi_right)
+   pose proof (rightP := comparable_product wfΣ hInj hNorm _ na1 s1 s2 C1 B1 _ _ sp _ _ product atProduct i.(hi_left) i.(hi_right)
      i.(hi_comparable)).
-   destruct (eta_complete i nb sa sb C B sp product atProduct rightP) as [answer [graph correct]].
+   destruct (eta_complete_at i na1 s1 s2 C1 B1 sp nb sa C hw (PCUICConversionChain.chain_sym ch) product atProduct rightP)
+     as [answer [graph correct]].
    exists answer. split; [|exact correct].
    rewrite (eta_body_trans wfΣ hInj hNorm _ _ _ _ _ _ _ _ i.(hi_left)), (eta_body_trans wfΣ hInj hNorm _ _ _ _ _ _ _ _ i.(hi_right)) in graph. rewrite et in graph |- *.
    unfold Untyped.head_step. revert graph. destruct (trans i.(hi_u)); intro graph; exact graph.
  - cbn [orb] in lambda. destruct (ast_lambda_inv _ lambda) as (nb & A' & b' & eu).
-   destruct (trans_lambda_inv wfΣ hInj hNorm _ _ _ _ _ _ i.(hi_right) eu) as (sa & sb & C & B & b & [eU [eC eb]]). subst A' b'.
-   pose proof (right := i.(hi_right)). rewrite eU in right.
-   destruct (inversion_tLambda (wfΣ := wfΣ) right) as [domain [codomain body]].
-   pose proof (atProduct := type_Lambda Σ _ nb C b B sa sb domain codomain body). rewrite <- eU in atProduct.
+   destruct (lambda_source wfΣ hInj hNorm _ _ _ _ _ _ i.(hi_right) eu)
+     as (sa & C & na1 & s1 & s2 & C1 & B1 & eC & hw & ch & atProduct). subst A'.
    destruct (annotated_typing_boundary (wfΣ := wfΣ) atProduct) as [sp product].
-   pose proof (leftP := comparable_product wfΣ hInj hNorm _ nb sa sb C B _ _ sp _ _ product atProduct i.(hi_right) i.(hi_left)
+   pose proof (leftP := comparable_product wfΣ hInj hNorm _ na1 s1 s2 C1 B1 _ _ sp _ _ product atProduct i.(hi_right) i.(hi_left)
      (comparable_sym _ _ _ i.(hi_comparable))).
-   destruct (eta_complete i nb sa sb C B sp product leftP atProduct) as [answer [graph correct]].
+   destruct (eta_complete_at i na1 s1 s2 C1 B1 sp nb sa C hw (PCUICConversionChain.chain_sym ch) product leftP atProduct)
+     as [answer [graph correct]].
    exists answer. split; [|exact correct].
    rewrite (eta_body_trans wfΣ hInj hNorm _ _ _ _ _ _ _ _ i.(hi_left)), (eta_body_trans wfΣ hInj hNorm _ _ _ _ _ _ _ _ i.(hi_right)) in graph. rewrite eu in graph |- *.
    unfold Untyped.head_step. revert graph leftLambda. destruct (trans i.(hi_t)); intros graph leftLambda;
@@ -483,33 +557,6 @@ Qed.
 (** A sort or a product against a weak head normal form of another shape:
     the two normal forms would agree, and a certificate's form is a sort or
     a product exactly when its term is. *)
-Definition shape_sort (t : term) : bool := match t with tSort _ => true | _ => false end.
-Definition shape_prod (t : term) : bool := match t with tProd _ _ _ _ _ => true | _ => false end.
-Definition form_sort (n : normal_form) : bool := match n with nfSort _ => true | _ => false end.
-Definition form_prod (n : normal_form) : bool := match n with nfProd _ _ _ _ _ => true | _ => false end.
-Definition ast_shape_sort (t : Ast.term) : bool := match t with Ast.tSort _ => true | _ => false end.
-Definition ast_shape_prod (t : Ast.term) : bool := match t with Ast.tProd _ _ _ => true | _ => false end.
-
-Lemma shape_mkApps f args :
- shape_sort f = false -> shape_prod f = false ->
- shape_sort (mkApps f args) = false /\ shape_prod (mkApps f args) = false.
-Proof.
- induction args as [|a args ih] in f |- *; cbn [mkApps]; intros hs hp.
- - split; assumption.
- - apply ih; reflexivity.
-Qed.
-
-Lemma trans_shape t : not_up t ->
- ast_shape_sort (trans t) = shape_sort t /\ ast_shape_prod (trans t) = shape_prod t.
-Proof.
- intro nu. destruct t; try contradiction; cbn [trans shape_sort shape_prod ast_shape_sort ast_shape_prod]; try (split; reflexivity).
- all: try (destruct args; split; reflexivity).
- all: try (match goal with prim : P.prim_val |- _ => destruct prim as [tag value]; destruct value; split; reflexivity end).
- all: try (match goal with |- context [trans ?x] => destruct (trans x); split; reflexivity end).
-Qed.
-
-Lemma is_prod_trans t : not_up t -> is_prod t = ast_shape_prod (trans t).
-Proof. intro nu. rewrite (proj2 (trans_shape t nu)). destruct t; reflexivity. Qed.
 
 Lemma head_answer_full_of i tree :
  ast_shape_prod (trans i.(hi_t)) && ast_shape_prod (trans i.(hi_u)) = false ->
@@ -517,7 +564,7 @@ Lemma head_answer_full_of i tree :
 Proof.
  intros shapes [answer [g complete]]. exists answer. split; [exact g|].
  intros [conv|(pt & pu & _)]; [exact (complete conv)|].
- rewrite (is_prod_trans _ i.(hi_nu)) in pt. rewrite (is_prod_trans _ i.(hi_nu')) in pu. rewrite pt, pu in shapes. discriminate shapes.
+ rewrite (typed_is_prod_trans _ _ _ i.(hi_left) i.(hi_nu)) in pt. rewrite (typed_is_prod_trans _ _ _ i.(hi_right) i.(hi_nu')) in pu. rewrite pt, pu in shapes. discriminate shapes.
 Qed.
 
 
@@ -643,7 +690,7 @@ Proof.
  destruct (conv_typing wfΣ _  _ _ _ convXH) as [_ sortedH].
  (* The inferred head, without its lift, raises into the left type. *)
  set (Hc := PCUICChainCollapse.lift_core H).
- destruct (lift_core_whnf Γ H whnfH) as [whnfHc nuHc].
+ destruct (lift_core_whnf Γ H whnfH (sorted_not_upA wfΣ hInj hNorm _ _ _ sortedH)) as [whnfHc nuHc].
  fold Hc in whnfHc, nuHc.
  destruct (PCUICRaiseJoin.lift_core_typing sortedH) as [sHc sortedHc].
  fold Hc in sortedHc.
@@ -678,7 +725,7 @@ Proof.
    by (destruct (trans t); destruct (trans u); try reflexivity; discriminate plain).
  destruct (template_product_cases (trans Hc)) as [(na & A0 & B0 & eProd)|notProd].
  { (* A product: both operands are eta expanded, under the inferred domain. *)
-   destruct (trans_prod_inv _ _ _ _ eProd) as (sa & sb & C & D & eH & eC & eD).
+   destruct (trans_prod_inv wfΣ hInj hNorm _ _ _ _ sortedHc eProd) as (sa & sb & C & D & eH & eC & eD).
    rewrite (PCUICRaiseJoin.strip_up_not_up nuHc) in eH. subst Hc A0 B0.
    destruct (raise_prod_split wfΣ hInj hNorm sortedHc raisedHc) as (na' & sa' & sb' & D' & B & chA & chCD).
    pose proof (leftP := PCUICChainCollapse.chain_retype wfΣ chA left).
@@ -806,7 +853,7 @@ Proof.
  destruct (whnf_form_shape _ certT _ _ _ _ _ _ eq_refl) as [sortT prodT].
  destruct (whnf_form_shape _ certU2 _ _ _ _ _ _ eq_refl) as [sortU prodU].
  destruct (forms_agree_shape _ _ agree) as [eqS eqP].
- destruct (trans_shape t nu) as [tS tP]. destruct (trans_shape u nu') as [uS uP].
+ destruct (typed_trans_shape _ _ _ left nu) as [tS tP]. destruct (typed_trans_shape _ _ _ rightA nu') as [uS uP].
  apply (mismatch_shapes _ _ mismatch); congruence.
 Qed.
 

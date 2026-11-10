@@ -48,6 +48,10 @@ From MetaRocq.PCUIC.Conversion Require PCUICChainCollapse.
 
 Set Default Goal Selector "!".
 Module C := TypingCertificates.
+Local Notation app_head := UntypedSpineNormal.app_head.
+Local Notation plain := UntypedSpineNormal.plain.
+Local Notation spine_plain := UntypedSpineNormal.spine_plain.
+Local Notation up_not_prod := UntypedSpineNormal.up_not_prod.
 
 (** ** Normal forms under a renaming *)
 
@@ -259,16 +263,26 @@ Proof. intro execution. apply (orec_returns_graph body (untyped_neutral Γ' x y)
 
 (** A neutral request answered positively relates convertible operands, by
     the soundness of the checker's steps. *)
+(** The head of a spine without arity lift carries none either. *)
+Lemma spine_head_plain Y : UntypedSpineNormal.spine_plain Y -> strip_up Y = Y ->
+  UntypedSpineNormal.plain (spine Y).1.
+Proof.
+  intros sp e. unfold UntypedSpineNormal.spine_plain in sp. rewrite e in sp.
+  unfold UntypedSpineNormal.plain in *. rewrite spine_app_head, app_head_app_head. exact sp.
+Qed.
+
 Lemma neutral_answer_sound Γ t u :
   graph body (untyped_neutral (trans_local Γ) (trans t) (trans u)) (Some true) ->
-  PCUICErasureNormalDeterminism.not_up t -> PCUICErasureNormalDeterminism.not_up u ->
+  unlifted t -> unlifted u ->
+  UntypedSpineNormal.plain t -> UntypedSpineNormal.plain u ->
   template_heterogeneous_conversion Σ Γ t u.
 Proof.
-  intros derivation nt nu.
+  intros derivation nt nu pt pu.
   assert (et : strip_up t = t) by (destruct t; first [contradiction|reflexivity]).
   assert (eu : strip_up u = u) by (destruct u; first [contradiction|reflexivity]).
   rewrite <- et, <- eu.
-  exact (execution_sound _ _ derivation eq_refl Γ t u eq_refl eq_refl eq_refl).
+  exact (execution_sound _ _ derivation eq_refl Γ t u eq_refl eq_refl eq_refl)
+    ltac:(unfold UntypedSpineNormal.spine_plain; rewrite et; exact pt) ltac:(unfold UntypedSpineNormal.spine_plain; rewrite eu; exact pu).
 Qed.
 
 (** ** Neutral terms applied to variables *)
@@ -368,7 +382,7 @@ Qed.
 
 (** The head of a nonempty typed spine is not a lift: lifts are typed at
     sorts, never at products. *)
-Lemma spine_head_not_up Γ W b bs T : typing Σ Γ (mkApps W (b :: bs)) T -> PCUICErasureNormalDeterminism.not_up W.
+Lemma spine_head_not_up Γ W b bs T : typing Σ Γ (mkApps W (b :: bs)) T -> unlifted W.
 Proof.
   intro h. destruct (typing_spine_head Γ (mkApp b W) bs T h) as [T' hb].
   exact (PCUICErasureNormalDeterminism.app_head_not_up wfΣ hNorm hInj hb).
@@ -674,16 +688,110 @@ Proof.
   all: rewrite trans_mkApps; apply template_mkApps_plain; reflexivity.
 Qed.
 
-Lemma whnf_trans_plain Γ Y TY (typed : typing Σ Γ Y TY) :
-  C.whnf Σ Γ Y -> template_plain_shape (trans Y) = true.
+(** A weak head normal arity lift lifts a weak head normal form: it is
+    neither neutral nor a spine. *)
+Lemma whnf_upA_inv Γ T s' f : C.whnf Σ Γ (tUpA T s' f) -> C.whnf Σ Γ f.
 Proof.
-  intro normal. unfold C.whnf in normal. depelim normal; try reflexivity.
+  intro normal. unfold C.whnf in normal. depelim normal.
+  all: try solve [exfalso; eapply PCUICNormalComplete.certified_whne_not_upA; eassumption].
+  all: try solve [exfalso; match goal with
+    | e : mkApps _ ?args = tUpA _ _ _ |- _ =>
+        destruct args using rev_ind; [discriminate e|rewrite mkApps_snoc in e; discriminate e]
+    | e : tUpA _ _ _ = mkApps _ ?args |- _ =>
+        destruct args using rev_ind; [discriminate e|rewrite mkApps_snoc in e; discriminate e]
+    end].
+  assumption.
+Qed.
+
+Lemma head_app_head t : head t = app_head t.
+Proof.
+  induction t; try reflexivity.
+  match goal with |- head (tApp ?na ?sA ?sB ?A ?B ?f ?a) = _ =>
+    change (head (tApp na sA sB A B f a)) with (head (mkApp (mk_app_annot na sA sB A B a) f)) end.
+  rewrite head_tapp. assumption.
+Qed.
+
+(** A weak head normal form that is not itself an arity lift is plain: an
+    applied arity lift steps (note 99). *)
+Lemma whnf_plain Γ Y : C.whnf Σ Γ Y -> match Y with tUpA _ _ _ => False | _ => True end -> plain Y.
+Proof.
+  intros normal root. unfold plain. rewrite <- head_app_head.
+  destruct (isApp Y) eqn:app.
+  - pose proof (e := PCUICNormalComplete.certified_whnf_head_not_upA_all _ normal). cbn beta iota in e.
+    specialize (e app). destruct (head Y); try exact I. discriminate e.
+  - assert (e : head Y = Y) by (destruct Y; try reflexivity; discriminate app).
+    rewrite e. exact root.
+Qed.
+
+Lemma whnf_spine_plain Γ Y : C.whnf Σ Γ Y -> PCUICErasureNormalDeterminism.not_up Y ->
+  match Y with tUpA _ _ _ => False | _ => True end -> spine_plain Y.
+Proof.
+  intros normal nu root. unfold spine_plain.
+  assert (e : strip_up Y = Y) by (clear - nu; destruct Y; first [contradiction|reflexivity]).
+  rewrite e. exact (whnf_plain _ _ normal root).
+Qed.
+
+(** A term whose type has a head that is not a product is not an arity
+    lift: an arity lift has a product type (note 99). *)
+Lemma nonproduct_not_upA Γ t A H s :
+  typing Σ Γ t A -> cumulSpec0 typing Σ Γ Conv A H (tSort s) -> C.whnf Σ Γ H ->
+  (forall na sA sB A0 B, H <> tProd na sA sB A0 B) ->
+  match t with tUpA _ _ _ => False | _ => True end.
+Proof.
+  intros typed conv normal notProd. destruct t; try exact I.
+  destruct (PCUICComputationalNormalSound.ComputationalSoundness.inversion_tUpA_parts typed)
+    as (na0 & sA0 & sB0 & A0 & B0 & s0 & sT & sU & eP & hg & hP & hc & ws' & ls & hU).
+  match type of eP with ?T = _ => subst T end.
+  pose proof (hup := type_UpA _ _ _ _ _ _ _ _ _ _ _ _ hg hP hc ws' ls hU). cbn [arity_up] in hup.
+  destruct (cumul_typing wfΣ _ _ _ _ _ conv) as [_ sortedH].
+  pose proof (ch := PCUICConversionChain.chain_trans
+    (PCUICConversionChain.chain_sym (PCUICConversionChain.chain_cons (s; conv) (PCUICConversionChain.chain_nil _ _ _)))
+    (PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _ typed hup)).
+  destruct (PCUICArityRaise.raise_prod_target wfΣ hNorm hInj sortedH normal (PCUICArityRaise.raise_chain _ _ _ _ ch))
+    as (na1 & sa1 & sb1 & A1 & B1 & e).
+  exact (notProd _ _ _ _ _ e).
+Qed.
+
+(** The root predicate of a plain weak head normal form. *)
+Definition not_upA (t : term) : Prop := match t with tUpA _ _ _ => False | _ => True end.
+
+(** Below the arity lifts of a weak head normal form sits a weak head normal
+    form with the same erasure that is no lift at all (note 99). *)
+Lemma whnf_upA_core Y : forall Γ TY, typing Σ Γ Y TY -> C.whnf Σ Γ Y -> unlifted Y ->
+  ∑ Y0 TY0, typing Σ Γ Y0 TY0 × C.whnf Σ Γ Y0 × PCUICErasureNormalDeterminism.not_up Y0 × not_upA Y0 ×
+    (trans Y0 = trans Y) × ((Y0 = Y) + (not_upA Y -> False)).
+Proof.
+  induction Y; intros Γ TY typed normal nu.
+  18:{ destruct (PCUICComputationalNormalSound.ComputationalSoundness.inversion_tUpA_parts typed)
+         as (na0 & sA0 & sB0 & A0 & B0 & s0 & sT & sU & eP & hg & _).
+       match type of eP with ?T = _ => subst T end.
+       assert (nuf : unlifted Y2).
+       { destruct Y2; try exact I. exact (up_not_prod wfΣ hNorm hInj hg). }
+       destruct (IHY2 _ _ hg (whnf_upA_inv _ _ _ _ normal) nuf) as (Y0 & TY0 & typed0 & normal0 & nu0 & root0 & e0 & _).
+       exists Y0, TY0. repeat split; try assumption. right. intro root. exact root. }
+  all: try (exfalso; exact nu).
+  all: match type of typed with typing _ _ ?Y0 _ => exists Y0, TY end; repeat split; try eassumption; try exact I; left; reflexivity.
+Qed.
+
+Fixpoint upA_depth (t : term) : nat :=
+  match t with tUpA _ _ f => S (upA_depth f) | _ => 0 end.
+
+Lemma whnf_trans_plain_all n : forall Γ Y, upA_depth Y = n -> C.whnf Σ Γ Y -> template_plain_shape (trans Y) = true.
+Proof.
+  induction n; intros Γ Y depth normal.
+  all: unfold C.whnf in normal; depelim normal; try reflexivity.
   all: try (match goal with |- context [trans (tPrim ?q)] => destruct q as [? []]; reflexivity end).
   all: try solve [cbn [trans]; apply template_mkApps_plain; reflexivity].
   all: try solve [rewrite trans_mkApps; apply template_mkApps_plain; reflexivity].
   all: try solve [cbn [trans]; first [reflexivity | eapply whne_trans_plain; eassumption]].
-  all: eapply whne_trans_plain; eassumption.
+  all: try solve [eapply whne_trans_plain; eassumption].
+  all: cbn [trans]; cbn [upA_depth] in depth; first [discriminate depth|injection depth as depth].
+  all: eapply IHn; eassumption.
 Qed.
+
+Lemma whnf_trans_plain Γ Y TY (typed : typing Σ Γ Y TY) :
+  C.whnf Σ Γ Y -> template_plain_shape (trans Y) = true.
+Proof. exact (whnf_trans_plain_all _ Γ Y eq_refl). Qed.
 
 Lemma trans_head_plain Z : isApp Z = false -> template_plain_shape (trans Z) = true ->
   T.mkApps (trans Z) [] = trans Z.
@@ -825,18 +933,51 @@ Definition neutral_ih bound k : Prop :=
   C.deep_neutral Σ (Γ ,,, Δ) (mkApps (lift0 #|Δ| X) extra) n T S -> nf_core_size n <= bound ->
   neutral_progress Γ Δ extra X Y.
 
+(** The right operand of a neutral comparison is read below its lifts: the
+    checker sees the erasure, which a sort lift and an arity lift share with
+    the term they lift, and no agreement relates a neutral to a lift. *)
+Lemma whnf_lift_cases Γ Y TY (run : T.term -> bool -> Prop) (agree : term -> Type) :
+  typing Σ Γ Y TY -> C.whnf Σ Γ Y ->
+  (forall s0 s0' N, agree (tUp s0 s0' N) -> False) ->
+  (forall T0 s1 f0, agree (tUpA T0 s1 f0) -> False) ->
+  (forall Y' TY', typing Σ Γ Y' TY' -> C.whnf Σ Γ Y' -> PCUICErasureNormalDeterminism.not_up Y' -> not_upA Y' ->
+    exists answer, run (trans Y') answer /\ (agree Y' -> answer = true)) ->
+  exists answer, run (trans Y) answer /\ (agree Y -> answer = true).
+Proof.
+  intros typedY normalY noUp noUpA plain.
+  assert (upY : (∑ s0 s0' N, Y = tUp s0 s0' N) + unlifted Y)
+    by (destruct Y; try (right; exact I); left; do 3 eexists; reflexivity).
+  destruct upY as [[s0 [s0' [N ->]]]|nuY].
+  - destruct (inversion_tUp typedY) as [typedN _].
+    pose proof (lc := lift_core_whnf Γ _ normalY I). cbn in lc. destruct lc as [normalN nuN].
+    destruct (whnf_upA_core _ _ _ typedN normalN (not_up_unlifted _ nuN)) as (Y0 & TY0 & typed0 & normal0 & nu0 & root0 & e0 & _).
+    destruct (plain _ _ typed0 normal0 nu0 root0) as [answer [ran _]].
+    exists answer. split; [rewrite e0 in ran; exact ran|].
+    intro agreed. destruct (noUp _ _ _ agreed).
+  - destruct (whnf_upA_core _ _ _ typedY normalY nuY)
+      as (Y0 & TY0 & typed0 & normal0 & nu0 & root0 & e0 & [->|lifted]).
+    + exact (plain _ _ typed0 normal0 nu0 root0).
+    + destruct (plain _ _ typed0 normal0 nu0 root0) as [answer [ran _]].
+      exists answer. split; [rewrite e0 in ran; exact ran|].
+      intro agreed.
+      assert (shapeY : ∑ T0 s1 f0, Y = tUpA T0 s1 f0)
+        by (clear - lifted; destruct Y; try (exfalso; apply lifted; exact I); do 3 eexists; reflexivity).
+      destruct shapeY as (T0 & s1 & f0 & ->). destruct (noUpA _ _ _ agreed).
+Qed.
+
 (** An ordinary head applied to at least one argument. *)
 Lemma applied_complete_plain bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations backend engine child)
   k (IHk : neutral_ih bound k) Γ Δ Z a args Y extra n T S TX TY :
   ordinary_head Z -> wf_local Σ (Γ ,,, Δ) ->
   typing Σ Γ (mkApps Z (a :: args)) TX -> typing Σ Γ Y TY ->
-  C.whne Σ Γ (mkApps Z (a :: args)) -> C.whnf Σ Γ Y -> PCUICErasureNormalDeterminism.not_up Y ->
+  C.whne Σ Γ (mkApps Z (a :: args)) -> C.whnf Σ Γ Y -> PCUICErasureNormalDeterminism.not_up Y -> not_upA Y ->
   C.deep_neutral Σ (Γ ,,, Δ) (mkApps (lift0 #|Δ| (mkApps Z (a :: args))) extra) n T S ->
   nf_core_size n <= k -> nf_core_size n <= bound ->
   neutral_progress Γ Δ extra (mkApps Z (a :: args)) Y.
 Proof.
-  intros shape wfExtended typedX typedY neutralX normalY nuY cert lt small.
+  intros shape wfExtended typedX typedY neutralX normalY nuY rootY cert lt small.
   assert (eY0 : strip_up Y = Y) by (clear - nuY; destruct Y; first [contradiction|reflexivity]).
+  pose proof (spY := whnf_spine_plain _ _ normalY nuY rootY).
   set (X := mkApps Z (a :: args)) in *.
   pose proof (splitY := spine_mkApps Y). pose proof (nonappW := spine_head Y).
   destruct (spine Y) as [W bargs] eqn:spineY. cbn in splitY, nonappW.
@@ -889,7 +1030,7 @@ Proof.
     rewrite <- splitY, trans_mkApps, (ordinary_head_spine _ _ shapeW nonemptyB) in eY.
     injection eY as eHead _.
     rewrite <- eHead, (ordinary_head_global _ shapeW) in globalG. discriminate globalG.
-  - destruct (ordinary_application_origin wfΣ hInj hNorm typedY eY globalG) as [nonemptyB [headEq argsEq]].
+  - destruct (ordinary_application_origin wfΣ hInj hNorm typedY spY eY globalG) as [nonemptyB [headEq argsEq]].
     rewrite eY0, spineY in nonemptyB, headEq, argsEq. cbn in nonemptyB, headEq, argsEq.
     subst g ys.
     rewrite (global_heads_none _ _ (ordinary_head_global _ shape) globalG).
@@ -903,6 +1044,8 @@ Proof.
       * destruct (neutral_answer_sound Γ Z W (neutral_exec_graph _ _ _ _ execHead)
           ltac:(destruct Z; try contradiction; exact I)
           ltac:(destruct bargs as [|b bs]; [cbn in len; lia|exact (spine_head_not_up _ _ _ _ _ typedY')])
+          ltac:(destruct Z; try contradiction; exact I)
+          ltac:(pose proof (pw := spine_head_plain _ spY eY0); rewrite spineY in pw; exact pw)
           _ _ typedZ typedW) as [headsConv].
         destruct (All_app argCerts) as [certs _].
         destruct (spine_walk bound ih Γ Δ wfExtended (a :: args) bargs Z W _ _ typedX' typedY'
@@ -928,16 +1071,31 @@ Lemma applied_complete bound (ih : forall child, task_size child < bound -> @tas
   neutral_progress Γ Δ extra (mkApps Z (a :: args)) Y.
 Proof.
   intros shape wfExtended typedX typedY neutralX normalY cert lt small.
-  assert (upY : (∑ s0 s0' N, Y = tUp s0 s0' N) + PCUICErasureNormalDeterminism.not_up Y)
+  assert (upY : (∑ s0 s0' N, Y = tUp s0 s0' N) + unlifted Y)
     by (destruct Y; try (right; exact I); left; do 3 eexists; reflexivity).
   destruct upY as [[s0 [s0' [N ->]]]|nuY].
-  2: exact (applied_complete_plain bound ih k IHk Γ Δ Z a args Y extra n T S TX TY shape wfExtended
-       typedX typedY neutralX normalY nuY cert lt small).
+  2:{ destruct (whnf_upA_core _ _ _ typedY normalY nuY)
+        as (Y0 & TY0 & typed0 & normal0 & nu0 & root0 & e0 & [->|lifted]).
+      - exact (applied_complete_plain bound ih k IHk Γ Δ Z a args _ extra n T S TX _ shape wfExtended
+          typedX typed0 neutralX normal0 nu0 root0 cert lt small).
+      - destruct (applied_complete_plain bound ih k IHk Γ Δ Z a args Y0 extra n T S TX TY0 shape wfExtended
+          typedX typed0 neutralX normal0 nu0 root0 cert lt small) as [answer [run complete]].
+        exists answer. split; [rewrite e0 in run; exact run|].
+        intro agree. exfalso.
+        assert (shapeY : ∑ T0 s1 f0, Y = tUpA T0 s1 f0)
+          by (clear - lifted; destruct Y; try (exfalso; apply lifted; exact I); do 3 eexists; reflexivity).
+        destruct shapeY as (T0 & s1 & f0 & ->).
+        change (mkApps (lift0 #|Δ| (tUpA T0 s1 f0)) extra)
+          with (mkApps (lift0 #|Δ| (mkApps (tUpA T0 s1 f0) [])) extra) in agree.
+        destruct (agree_spine_lifted _ _ Z (a :: args) (tUpA T0 s1 f0) [] extra (ordinary_head_nonapp _ shape) eq_refl agree)
+          as [len _].
+        discriminate len. }
   destruct (inversion_tUp typedY) as [typedN _].
-  pose proof (lc := lift_core_whnf Γ _ normalY). cbn in lc. destruct lc as [normalN nuN].
-  destruct (applied_complete_plain bound ih k IHk Γ Δ Z a args N extra n T S TX _ shape wfExtended
-       typedX typedN neutralX normalN nuN cert lt small) as [answer [run complete]].
-  exists answer. split; [exact run|].
+  pose proof (lc := lift_core_whnf Γ _ normalY I). cbn in lc. destruct lc as [normalN nuN].
+  destruct (whnf_upA_core _ _ _ typedN normalN (not_up_unlifted _ nuN)) as (Y0 & TY0 & typed0 & normal0 & nu0 & root0 & e0 & _).
+  destruct (applied_complete_plain bound ih k IHk Γ Δ Z a args Y0 extra n T S TX TY0 shape wfExtended
+       typedX typed0 neutralX normal0 nu0 root0 cert lt small) as [answer [run complete]].
+  exists answer. split; [rewrite e0 in run; exact run|].
   intro agree. exfalso.
   change (mkApps (lift0 #|Δ| (tUp s0 s0' N)) extra) with (mkApps (lift0 #|Δ| (mkApps (tUp s0 s0' N) [])) extra) in agree.
   destruct (agree_spine_lifted _ _ Z (a :: args) (tUp s0 s0' N) [] extra (ordinary_head_nonapp _ shape) eq_refl agree) as [len _].
@@ -964,20 +1122,32 @@ Qed.
     the lifted type, which the checker sees through the erasure of [tUp]. *)
 Lemma neutral_progress_lift_cases Γ Δ extra X Y TY :
   isApp X = false -> typing Σ Γ Y TY -> C.whnf Σ Γ Y ->
-  (forall Y' TY', typing Σ Γ Y' TY' -> C.whnf Σ Γ Y' -> PCUICErasureNormalDeterminism.not_up Y' ->
+  (forall Y' TY', typing Σ Γ Y' TY' -> C.whnf Σ Γ Y' -> PCUICErasureNormalDeterminism.not_up Y' -> not_upA Y' ->
     neutral_progress Γ Δ extra X Y') ->
   neutral_progress Γ Δ extra X Y.
 Proof.
   intros nonapp typedY normalY plain.
-  assert (upY : (∑ s0 s0' N, Y = tUp s0 s0' N) + PCUICErasureNormalDeterminism.not_up Y)
+  assert (upY : (∑ s0 s0' N, Y = tUp s0 s0' N) + unlifted Y)
     by (destruct Y; try (right; exact I); left; do 3 eexists; reflexivity).
-  destruct upY as [[s0 [s0' [N ->]]]|nuY]; [|exact (plain _ _ typedY normalY nuY)].
-  destruct (inversion_tUp typedY) as [typedN _].
-  pose proof (lc := lift_core_whnf Γ _ normalY). cbn in lc. destruct lc as [normalN nuN].
-  destruct (plain _ _ typedN normalN nuN) as [answer [run _]].
-  exists answer. split; [exact run|].
-  intro agree. destruct (agree_bare _ _ extra X _ nonapp agree) as [_ agree'].
-  exfalso. cbn [lift] in agree'. depelim agree'.
+  destruct upY as [[s0 [s0' [N ->]]]|nuY].
+  - destruct (inversion_tUp typedY) as [typedN _].
+    pose proof (lc := lift_core_whnf Γ _ normalY I). cbn in lc. destruct lc as [normalN nuN].
+    destruct (whnf_upA_core _ _ _ typedN normalN (not_up_unlifted _ nuN)) as (Y0 & TY0 & typed0 & normal0 & nu0 & root0 & e0 & _).
+    destruct (plain _ _ typed0 normal0 nu0 root0) as [answer [run _]].
+    exists answer. split; [rewrite e0 in run; exact run|].
+    intro agree. destruct (agree_bare _ _ extra X _ nonapp agree) as [_ agree'].
+    exfalso. cbn [lift] in agree'. depelim agree'.
+  - destruct (whnf_upA_core _ _ _ typedY normalY nuY)
+      as (Y0 & TY0 & typed0 & normal0 & nu0 & root0 & e0 & [->|lifted]).
+    + exact (plain _ _ typed0 normal0 nu0 root0).
+    + destruct (plain _ _ typed0 normal0 nu0 root0) as [answer [run _]].
+      exists answer. split; [rewrite e0 in run; exact run|].
+      intro agree. destruct (agree_bare _ _ extra X _ nonapp agree) as [_ agree'].
+      exfalso.
+      assert (shapeY : ∑ T0 s1 f0, Y = tUpA T0 s1 f0)
+        by (clear - lifted; destruct Y; try (exfalso; apply lifted; exact I); do 3 eexists; reflexivity).
+      destruct shapeY as (T0 & s1 & f0 & ->).
+      cbn [lift] in agree'. depelim agree'.
 Qed.
 
 (** ** Bare ordinary heads *)
@@ -1037,8 +1207,9 @@ Lemma proj_complete bound k (IHk : neutral_ih bound k) Γ Δ p u params s c Y ex
 Proof.
   intros wfExtended typedX typedY neutralX normalY cert lt small.
   apply (neutral_progress_lift_cases _ _ _ (tProj p u params s c) _ _ eq_refl typedY normalY).
-  clear Y TY typedY normalY. intros Y TY typedY normalY nuY.
+  clear Y TY typedY normalY. intros Y TY typedY normalY nuY rootY.
   assert (eY0 : strip_up Y = Y) by (clear - nuY; destruct Y; first [contradiction|reflexivity]).
+  pose proof (spY := whnf_spine_plain _ _ normalY nuY rootY).
   pose proof (plainY := whnf_trans_plain _ _ _ typedY normalY).
   destruct (head_certificate _ _ _ _ _ _ cert ltac:(rewrite isApp_lift; reflexivity) eq_refl)
     as (nX & TX' & SX & certX & leX).
@@ -1057,7 +1228,7 @@ Proof.
     destruct (agree_proj_head _ _ _ _ _ _ _ _ nonappY agree') as (u' & params' & s' & c' & -> & _);
     cbn in eY; discriminate eY).
   match type of eY with _ = T.tProj ?a ?b => rename a into p'; rename b into c0' end.
-  destruct (trans_proj_inv _ _ _ eY) as (u' & params' & s' & c' & eS & <-).
+  destruct (trans_proj_inv _ _ _ spY eY) as (u' & params' & s' & c' & eS & <-).
   rewrite eY0 in eS. subst Y.
   destruct (eqb_spec p p') as [<-|neq]; cbv beta iota.
   2:{ exists false. split; [unfold Untyped.pure; apply returns_ret|].
@@ -1129,9 +1300,6 @@ Qed.
 
 (** ** Eta descent to a positive type *)
 
-Lemma inversion_tSort {Γ s T} : typing Σ Γ (tSort s) T -> wf_local Σ Γ × wf_sort Σ s.
-Proof. intro h. depind h; first [split; assumption|eauto]. Qed.
-
 (** An opaque operand: a neutral or a cofixpoint spine. These are the
     weak-head normal forms that stay in weak-head normal form under
     eta-expansion. *)
@@ -1139,13 +1307,15 @@ Definition opaque Γ X : Type :=
   C.whne Σ Γ X + (∑ mfix idx args, X = mkApps (tCoFix mfix idx) args).
 
 Lemma product_shape_opaque Γ X na sA sB A B :
-  typing Σ Γ X (tProd na sA sB A B) -> C.whnf Σ Γ X -> isLambda X = false -> opaque Γ X.
+  typing Σ Γ X (tProd na sA sB A B) -> C.whnf Σ Γ X -> isLambda X = false ->
+  match X with tUpA _ _ _ => False | _ => True end -> opaque Γ X.
 Proof.
-  intros typed normal nonlambda.
+  intros typed normal nonlambda root.
   destruct (annotated_typing_boundary (wfΣ := wfΣ) typed) as [S sortedP].
   unfold C.whnf in normal. depelim normal.
   all: try solve [exfalso; destruct (inversion_tUp typed) as [inner [w l]];
     exact (sorted_not_at_product wfΣ hInj hNorm _ _ _ _ _ _ _ _ _ (type_Up _ _ _ _ _ inner w l) typed sortedP)].
+  all: try (exfalso; exact root).
   - left. exact normal.
   - exfalso. destruct (inversion_tSort typed) as [wf ws].
     exact (sorted_not_at_product wfΣ hInj hNorm _ _ _ _ _ _ _ _ _ (type_Sort _ _ _ wf ws) typed sortedP).
@@ -1284,6 +1454,7 @@ Lemma eta_descent bound Γ t u A (viaProduct : Prop) k :
   nf_core_size n <= bound ->
   C.whnf Σ (Γ ,,, Δ) (mkApps (lift0 #|Δ| u) extra) ->
   isLambda (mkApps (lift0 #|Δ| u) extra) = false ->
+  match mkApps (lift0 #|Δ| u) extra with tUpA _ _ _ => False | _ => True end ->
   typing Σ (Γ ,,, Δ) (mkApps (lift0 #|Δ| u) extra) T +
     (∑ s0, convSpec0 typing Σ (Γ ,,, Δ)  T (tSort s0) (tSort s)) ->
   (Δ = [] -> C.whnf Σ (Γ ,,, Δ) T ×
@@ -1295,7 +1466,7 @@ Lemma eta_descent bound Γ t u A (viaProduct : Prop) k :
     ∥ convSpec0 typing Σ (Γ ,,, Δ)  (mkApps (lift0 #|Δ| t) extra) (mkApps (lift0 #|Δ| u) extra) T ∥) ->
   descent_bottom Γ t u A bound viaProduct.
 Proof.
-  induction k as [|k IHk]; intros n lt Δ extra T nT s relevantS wfExtended opaqueX cert small normalY nonlambdaY typedY top viaOK transfer;
+  induction k as [|k IHk]; intros n lt Δ extra T nT s relevantS wfExtended opaqueX cert small normalY nonlambdaY rootY typedY top viaOK transfer;
     [lia|].
   pose proof (whole := cert).
   pose proof (whnfX := descent_head_whnf _ _ _ _ opaqueX).
@@ -1352,8 +1523,8 @@ Proof.
       subst. exact (notProd _ _ _ _ _ eq_refl). }
     pose proof (wfΔ' := typing_wf_local (C.deep_type_has_type Σ _ _ _ _ codomain)).
     rewrite eta_spine in body.
-    pose proof (opaqueY := product_shape_opaque _ _ _ _ _ _ _ typedY' normalY nonlambdaY).
-    refine (IHk _ _ (Δ ,, vass na sA A0) (map (map_annot_k (lift 1) 0) extra ++ [eta_annot na sA sB A0 B]) B nB sB _ wfΔ' _ body _ _ _ _ _ (fun _ => viaOK nonempty) _).
+    pose proof (opaqueY := product_shape_opaque _ _ _ _ _ _ _ typedY' normalY nonlambdaY rootY).
+    refine (IHk _ _ (Δ ,, vass na sA A0) (map (map_annot_k (lift 1) 0) extra ++ [eta_annot na sA sB A0 B]) B nB sB _ wfΔ' _ body _ _ _ _ _ _ (fun _ => viaOK nonempty) _).
     all: change #|Δ ,, vass na sA A0| with (S #|Δ|).
     + cbn [PCUICNormalCoreSize.nf_core_size] in lt. lia.
     + exact (product_codomain_relevant _ _ _ sorts relevant).
@@ -1370,6 +1541,7 @@ Proof.
       * exact (weakening Σ _ [vass na sA A0] _ _ wfΣ wfΔ' typedY').
       * reflexivity.
     + rewrite <- eta_spine. reflexivity.
+    + rewrite <- eta_spine. exact I.
     + left. rewrite <- eta_spine.
       exact (conv_typing wfΣ _  _ _ _ (eta_body_conversion wfΣ hInj hNorm _ na sA sB A0 B _ _ product typedY')).1.
     + intro e. discriminate e.
@@ -1545,6 +1717,8 @@ Proof.
   depelim normalT.
   all: try (exfalso; rewrite et in plain; cbn in plain; destruct (trans (hi_u i)); discriminate plain).
   all: try (exfalso; pose proof (nu := i.(hi_nu)); rewrite et in nu; cbn in nu; exact nu).
+  all: try (exfalso; pose proof (root := nonproduct_not_upA _ _ _ _ _ i.(hi_left) convH normalH notProd);
+    rewrite et in root; exact root).
   2: exact (tops.(top_ind) i H _ _ _ et plain convH sortedH normalH notProd nonrecord).
   2: exact (tops.(top_construct) i H _ _ _ _ et plain convH sortedH normalH notProd nonrecord).
   2: exact (tops.(top_cofix) i H _ _ [] et plain convH sortedH normalH notProd nonrecord).
@@ -1568,6 +1742,14 @@ Proof.
       exact (PCUICChainCollapse.chain_retype wfΣ (PCUICConversionChain.chain_trans (PCUICConversionChain.chain_sym ch)
         (PCUICConversionChain.chain_cons (_; convH) (PCUICConversionChain.chain_nil _ _ _))) right).
     - right. exists s0. rewrite eA in convH. exact (conv_Sym _ _ _  _ _ _ convH). }
+  (* The right operand is no arity lift: its type is no product. *)
+  assert (rootU : match i.(hi_u) with tUpA _ _ _ => False | _ => True end).
+  { destruct comparable as [ch|[s0 [s0' [eA eA2]]]].
+    - exact (nonproduct_not_upA _ _ _ _ _
+        (PCUICChainCollapse.chain_retype wfΣ (PCUICConversionChain.chain_trans (PCUICConversionChain.chain_sym ch)
+          (PCUICConversionChain.chain_cons (_; convH) (PCUICConversionChain.chain_nil _ _ _))) right)
+        (cumul_Refl _ _ _ _ _ _ sortedH) normalH notProd).
+    - rewrite eA2 in right. exact (sorted_not_upA wfΣ hInj hNorm _ _ _ right). }
   assert (transfer0 : ∥ convSpec0 typing Σ i.(hi_Γ)  i.(hi_t) i.(hi_u) i.(hi_A) ∥ ->
     ∥ convSpec0 typing Σ (i.(hi_Γ) ,,, [])  (mkApps (lift0 #|@nil context_decl| i.(hi_t)) [])
         (mkApps (lift0 #|@nil context_decl| i.(hi_u)) []) H ∥).
@@ -1582,6 +1764,7 @@ Proof.
     ltac:(lia)
     (cast_top (fun x => C.whnf Σ (i.(hi_Γ) ,,, []) x) _ stop')
     (cast_top (fun x => isLambda x = false) _ (plain_not_lambda _ _ plain))
+    (cast_top (fun x => (match x with tUpA _ _ _ => False | _ => True end : Prop)) i.(hi_u) rootU)
     typedY
     (fun _ => (normalH, (nonrecord, notProd))) (fun ne => ne eq_refl) transfer0)
     as [Δ extra idxC ndsC nargsC T nT sN wfΔ _ (mfixC & idxC' & argsC & eT) _ _ _ _ _ _|Δ extra nb T sN wfΔ certB small transfer|Δ extra ind ui params mdecl idecl cdecl nonempty absurd wfΔ declared record typedR].

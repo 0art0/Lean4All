@@ -709,15 +709,16 @@ Qed.
 
 Lemma case_heads_complete_plain bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations backend engine child)
   Γ Δ (wfExtended : wf_local Σ (Γ ,,, Δ)) ci p c brs Y TX TY :
-  typing Σ Γ (tCase ci p c brs) TX -> typing Σ Γ Y TY -> C.whnf Σ Γ Y -> PCUICErasureNormalDeterminism.not_up Y ->
+  typing Σ Γ (tCase ci p c brs) TX -> typing Σ Γ Y TY -> C.whnf Σ Γ Y -> PCUICErasureNormalDeterminism.not_up Y -> not_upA Y ->
   case_certs (Γ ,,, Δ) bound ci (lift_predicate #|Δ| p) (lift0 #|Δ| c) (map (lift_branch #|Δ|) brs) ->
   exists answer,
     exec (Untyped.neutral_step declarations universes (trans_local Γ) (trans (tCase ci p c brs)) (trans Y)) (Some answer) /\
     (declarative_neutral_agree Σ (Γ ,,, Δ) (tCase ci (lift_predicate #|Δ| p) (lift0 #|Δ| c) (map (lift_branch #|Δ|) brs))
        (lift0 #|Δ| Y) -> answer = true).
 Proof.
-  intros typedX typedY normalY nuY certs.
+  intros typedX typedY normalY nuY rootY certs.
   assert (eY0 : strip_up Y = Y) by (clear - nuY; destruct Y; first [contradiction|reflexivity]).
+  pose proof (spY := whnf_spine_plain _ _ normalY nuY rootY).
   pose proof (plainY := whnf_trans_plain _ _ _ typedY normalY).
   unfold Untyped.neutral_step. destruct (template_partial_shortcut _ _ && Untyped.untyped_stuck _ && Untyped.untyped_stuck _); cbv beta iota.
   { exists true. split; [apply returns_ret|reflexivity]. }
@@ -728,7 +729,7 @@ Proof.
     intro agree; destruct (declarative_neutral_case_left agree) as (pA & cA & brsA & typs & indices & md0 & id0 & e & _);
     destruct (lift_case_inv _ _ _ _ _ _ e) as (pB & cB & brsB & -> & _); cbn in eY; discriminate eY).
   match type of eY with _ = T.tCase ?a ?b ?c ?d => rename a into ci'; rename b into pY; rename c into cY; rename d into brsY end.
-  destruct (trans_case_inv _ _ _ _ _ eY) as (p1 & c1 & brs1 & eS & -> & -> & ->).
+  destruct (trans_case_inv _ _ _ _ _ spY eY) as (p1 & c1 & brs1 & eS & -> & -> & ->).
   rewrite eY0 in eS. subst Y.
   destruct (eqb_spec ci ci') as [<-|neq]; cbv beta iota.
   2:{ exists false. split; [unfold Untyped.pure; apply returns_ret|].
@@ -908,18 +909,14 @@ Lemma case_heads_complete bound (ih : forall child, task_size child < bound -> @
        (lift0 #|Δ| Y) -> answer = true).
 Proof.
   intros typedX typedY normalY certs.
-  assert (upY : (∑ s0 s0' N, Y = tUp s0 s0' N) + PCUICErasureNormalDeterminism.not_up Y)
-    by (destruct Y; try (right; exact I); left; do 3 eexists; reflexivity).
-  destruct upY as [[s0 [s0' [N ->]]]|nuY].
-  2: exact (case_heads_complete_plain bound ih Γ Δ wfExtended ci p c brs Y TX TY typedX typedY normalY nuY certs).
-  destruct (inversion_tUp typedY) as [typedN _].
-  pose proof (lc := lift_core_whnf Γ _ normalY). cbn in lc. destruct lc as [normalN nuN].
-  destruct (case_heads_complete_plain bound ih Γ Δ wfExtended ci p c brs N TX _ typedX typedN normalN nuN certs)
-    as [answer [run complete]].
-  exists answer. split; [exact run|].
-  intro agree. exfalso.
-  destruct (declarative_neutral_case_left agree) as (pA & cA & brsA & typs & indices & md0 & id0 & e & _).
-  cbn in e. discriminate e.
+  refine (whnf_lift_cases wfΣ hInj hNorm Γ Y TY
+    (fun y answer => exec (Untyped.neutral_step declarations universes (trans_local Γ) (trans (tCase ci p c brs)) y) (Some answer))
+    (fun Y' => declarative_neutral_agree Σ (Γ ,,, Δ) (tCase ci (lift_predicate #|Δ| p) (lift0 #|Δ| c) (map (lift_branch #|Δ|) brs)) (lift0 #|Δ| Y'))
+    typedY normalY _ _ _).
+  - intros s0 s0' N agree. destruct (declarative_neutral_case_left agree) as (pA & cA & brsA & typs & indices & md0 & id0 & e & _). cbn in e. discriminate e.
+  - intros T0 s1 f0 agree. destruct (declarative_neutral_case_left agree) as (pA & cA & brsA & typs & indices & md0 & id0 & e & _). cbn in e. discriminate e.
+  - intros Y' TY' typedY' normalY' nuY' rootY'.
+    exact (case_heads_complete_plain bound ih Γ Δ wfExtended ci p c brs Y' TX TY' typedX typedY' normalY' nuY' rootY' certs).
 Qed.
 
 (** ** The case spine against any whnf *)
@@ -940,13 +937,14 @@ Lemma case_shape_complete_plain bound (ih : forall child, task_size child < boun
   k (IHk : neutral_ih (Σ := Σ) (declarations := declarations) bound k) Γ Δ ci p c brs args Y extra n T S TX TY :
   wf_local Σ (Γ ,,, Δ) ->
   typing Σ Γ (mkApps (tCase ci p c brs) args) TX -> typing Σ Γ Y TY ->
-  C.whne Σ Γ (mkApps (tCase ci p c brs) args) -> C.whnf Σ Γ Y -> PCUICErasureNormalDeterminism.not_up Y ->
+  C.whne Σ Γ (mkApps (tCase ci p c brs) args) -> C.whnf Σ Γ Y -> PCUICErasureNormalDeterminism.not_up Y -> not_upA Y ->
   C.deep_neutral Σ (Γ ,,, Δ) (mkApps (lift0 #|Δ| (mkApps (tCase ci p c brs) args)) extra) n T S ->
   nf_core_size n <= k -> nf_core_size n <= bound ->
   neutral_progress (Σ := Σ) (declarations := declarations) Γ Δ extra (mkApps (tCase ci p c brs) args) Y.
 Proof.
-  intros wfExtended typedX typedY neutralX normalY nuY cert lt small.
+  intros wfExtended typedX typedY neutralX normalY nuY rootY cert lt small.
   assert (eY0 : strip_up Y = Y) by (clear - nuY; destruct Y; first [contradiction|reflexivity]).
+  pose proof (spY := whnf_spine_plain _ _ normalY nuY rootY).
   set (Z := tCase ci p c brs) in *.
   set (X := mkApps Z args) in *.
   pose proof (splitY := spine_mkApps Y). pose proof (nonappW := spine_head Y).
@@ -1019,7 +1017,7 @@ Proof.
     destruct bargs as [|b' bs]; [cbn in len; discriminate len|].
     rewrite <- splitY, caseW in eY.
     injection eY as eHead _. rewrite <- eHead in globalG. discriminate globalG.
-  - destruct (ordinary_application_origin wfΣ hInj hNorm typedY eY globalG) as [nonemptyB [headEq argsEq]].
+  - destruct (ordinary_application_origin wfΣ hInj hNorm typedY spY eY globalG) as [nonemptyB [headEq argsEq]].
     rewrite eY0, spineY in nonemptyB, headEq, argsEq. cbn in nonemptyB, headEq, argsEq.
     subst g ys.
     rewrite (global_heads_none _ _ globalZ globalG).
@@ -1028,8 +1026,10 @@ Proof.
     + rewrite !length_map in len.
       destruct b.
       * destruct (neutral_answer_sound Γ Z W
-          (neutral_graph _ _ _ _ execHead) nuZ
+          (neutral_graph _ _ _ _ execHead) (not_up_unlifted _ nuZ)
           ltac:(destruct bargs as [|b0 bs0]; [cbn in len; lia|exact (spine_head_not_up wfΣ hInj hNorm _ _ _ _ _ typedY')])
+          ltac:(revert nuZ nonappZ; generalize Z; intros z0 nu0 na0; unfold UntypedSpineNormal.plain; destruct z0; first [discriminate na0|exact nu0|exact I])
+          ltac:(pose proof (pw := spine_head_plain _ spY eY0); rewrite spineY in pw; exact pw)
           _ _ typedZ typedW) as [headsConv].
         destruct (spine_walk wfΣ hInj hHeads hNorm hComparison bound ih Γ Δ wfExtended (a :: args) bargs Z W _ _ typedX' typedY'
           (All_impl certs (fun x => spine_certificate_weaken _ _ _ x small)) len (_; headsConv))
@@ -1055,8 +1055,8 @@ Lemma case_shape_complete bound (ih : forall child, task_size child < bound -> @
   neutral_progress (Σ := Σ) (declarations := declarations) Γ Δ extra (mkApps (tCase ci p c brs) args) Y.
 Proof.
   intros wfExtended typedX typedY whneX normalY cert lt small.
-  apply (spine_progress_lift_cases Γ Δ extra (tCase ci p c brs) args Y TY eq_refl typedY normalY).
-  intros Y' TY' typedY' normalY' nuY'.
+  apply (spine_progress_lift_cases wfΣ hInj hNorm Γ Δ extra (tCase ci p c brs) args Y TY eq_refl typedY normalY).
+  intros Y' TY' typedY' normalY' nuY' rootY'.
   eapply case_shape_complete_plain; eassumption.
 Qed.
 

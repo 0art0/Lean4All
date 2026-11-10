@@ -134,6 +134,22 @@ Local Abbreviation nf_core_size := PCUICNormalCoreSize.nf_core_size.
 Lemma not_up_dec x : not_up x + ~ not_up x.
 Proof. destruct x; cbn; first [left; exact I|right; intro f; exact f]. Qed.
 
+(** The root is no type lift.  An arity lift passes: it is a value at a
+    product, compared through its erasure like the function it lifts. *)
+Definition unlifted (t : term) : Prop := match t with tUp _ _ _ => False | _ => True end.
+
+Lemma unlifted_dec x : unlifted x + ~ unlifted x.
+Proof. destruct x; cbn; first [left; exact I|right; intro f; exact f]. Qed.
+
+Lemma not_up_unlifted x : not_up x -> unlifted x.
+Proof. destruct x; cbn; intro h; first [exact I|contradiction]. Qed.
+
+Lemma lift_core_unlifted x : unlifted x -> lift_core x = x.
+Proof. destruct x; cbn; intro h; first [reflexivity|contradiction]. Qed.
+
+Lemma sorted_not_upA Γ t k : typing Σ Γ t (tSort k) -> match t with tUpA _ _ _ => False | _ => True end.
+Proof. intro h. destruct t; try exact I. exact (PCUICErasureNormalDeterminism.upA_not_type wfΣ hNorm hInj h). Qed.
+
 Lemma lift_core_not_up x : not_up x -> lift_core x = x.
 Proof. destruct x; cbn; intro h; first [reflexivity|contradiction]. Qed.
 
@@ -153,9 +169,10 @@ Qed.
 
 (** A weak head normal form under one lift is a sort, an inductive or a
     neutral, itself in weak head normal form and not lifted. *)
-Lemma lift_core_whnf Γ T : C.whnf Σ Γ T -> C.whnf Σ Γ (lift_core T) * not_up (lift_core T).
+Lemma lift_core_whnf Γ T : C.whnf Σ Γ T -> match T with tUpA _ _ _ => False | _ => True end ->
+ C.whnf Σ Γ (lift_core T) * not_up (lift_core T).
 Proof.
- intro w. destruct T; cbn [lift_core]; try solve [split; [exact w|exact I]].
+ intros w root. destruct T; cbn [lift_core]; try solve [split; [exact w|exact I]]; try contradiction.
  unfold C.whnf in w. depelim w;
  try match goal with h : tUp _ _ _ = mkApps ?f ?l |- _ =>
    exfalso; exact (eq_rect _ not_up (mkApps_not_up f l I) _ (eq_sym h)) end;
@@ -164,13 +181,15 @@ Proof.
  all: match goal with
  | h : C.certified_derivation _ (C.nj_whne _ ?X) |- _ =>
    split; [apply C.dn_whnf_ne; exact h|];
-   destruct X; cbn; try exact I; exact (whne_not_up _ h _ _ _ _ eq_refl)
+   destruct X; cbn; try exact I;
+   first [exact (whne_not_up _ h _ _ _ _ eq_refl)
+         |eapply PCUICNormalComplete.certified_whne_not_upA; eassumption]
  | |- _ => split; [first [apply C.dn_whnf_ind|apply C.dn_whnf_sort]|exact I]
  end.
 Qed.
 
 (** A lifted term is a type. *)
-Lemma up_sorted Γ t A : typing Σ Γ t A -> ~ not_up t -> ∑ k, typing Σ Γ t (tSort k).
+Lemma up_sorted Γ t A : typing Σ Γ t A -> ~ unlifted t -> ∑ k, typing Σ Γ t (tSort k).
 Proof.
  intros h nu. destruct t; try (exfalso; exact (nu I)).
  destruct (inversion_tUp h) as [inner [w l]]. eexists; exact (type_Up _ _ _ _ _ inner w l).
@@ -228,7 +247,7 @@ Record untyped_head_obligations := {
    (cert0 : C.deep_normal Σ Γ t0 n A nA s)
    (certT : C.certified_derivation Σ (C.nj_normal_whnf Γ t n A' nA s))
    (certU : C.certified_derivation Σ (C.nj_normal_whnf Γ u n' A'' nA' s')),
-   convSpec0 typing Σ Γ  t0 t A -> C.whnf Σ Γ t -> C.whnf Σ Γ u -> not_up t -> not_up u ->
+   convSpec0 typing Σ Γ  t0 t A -> C.whnf Σ Γ t -> C.whnf Σ Γ u -> unlifted t -> unlifted u ->
    (forall child, task_size child < nf_core_size n -> @task_progress cf gc pc pst Σ declarations backend engine child) ->
    typing Σ Γ t A -> typing Σ Γ u A2 -> typing Σ Γ A (tSort s) -> typing Σ Γ A2 (tSort s') ->
    comparable_types (Σ := Σ) Γ A A2 -> Sort.is_sprop s = false ->
@@ -326,13 +345,13 @@ Proof.
    eapply graph_bind; [exact (graph_whnf _ _ _ whnfU)|]. rewrite shortcut'. constructor. }
  (* A lifted head is a type, and so is the other: both are compared
     through their cores, afresh at their sorts. *)
- assert (lifted_case : (~ not_up t') + (~ not_up t'0) -> @value_progress cf gc pc pst Σ declarations backend engine Γ t u A).
+ assert (lifted_case : (~ unlifted t') + (~ unlifted t'0) -> @value_progress cf gc pc pst Σ declarations backend engine Γ t u A).
  { intro lifted.
    destruct (comparable_types_sorted Γ t' t'0 A A' left' right' comparable
      ltac:(destruct lifted as [up|up]; [left; exact (up_sorted _ _ _ left' up)|right; exact (up_sorted _ _ _ right' up)]))
      as (k & k' & tk & uk).
-   destruct (lift_core_whnf Γ t' certL2_2) as [wX nuX].
-   destruct (lift_core_whnf Γ t'0 certR2_2) as [wY nuY].
+   destruct (lift_core_whnf Γ t' certL2_2 (sorted_not_upA _ _ _ tk)) as [wX nuX].
+   destruct (lift_core_whnf Γ t'0 certR2_2 (sorted_not_upA _ _ _ uk)) as [wY nuY].
    destruct (PCUICRaiseJoin.lift_core_typing tk) as [kX hX].
    destruct (PCUICRaiseJoin.lift_core_typing uk) as [kY hY].
    destruct (fresh_whnf Γ _ kX wX hX) as (nX & nSX & AX & cX0 & cXT).
@@ -351,7 +370,7 @@ Proof.
    pose proof (sortX := sorted_sort _ _ _ hX).
    pose proof (sortY := sorted_sort _ _ _ hY).
    destruct (ho.(obligation_head) Γ _ _ _ (tSort kX) (tSort kY) (Sort.super kX) (Sort.super kY) _ _ _ _ _ _
-     cX0 cXT cYT (conv_Refl _ _ _  _ _ hX) wX wY nuX nuY ihX hX hY sortX sortY
+     cX0 cXT cYT (conv_Refl _ _ _  _ _ hX) wX wY (not_up_unlifted _ nuX) (not_up_unlifted _ nuY) ihX hX hY sortX sortY
      (inr (kX; kY; (eq_refl, eq_refl))) ltac:(destruct kX; reflexivity)) as [answer [headG complete]].
    apply (progress_of_answer Γ t u A A' answer left right comparable).
    - unfold Untyped.conv_step. rewrite shortcut.
@@ -369,7 +388,7 @@ Proof.
      depelim la.
      + exfalso. destruct lifted as [up|up]; exact (up I).
      + exact (sq (conversion_retype wfΣ c1 hX)). }
- destruct (not_up_dec t') as [nuT|upT]; [destruct (not_up_dec t'0) as [nuU|upU]|].
+ destruct (unlifted_dec t') as [nuT|upT]; [destruct (unlifted_dec t'0) as [nuU|upU]|].
  - (* Neither head is lifted. *)
    destruct (ho.(obligation_head) Γ t t' t'0 A A' s s' _ _ _ _ _ _ cert0 certL3 certR3
      (conversion_retype wfΣ c left) certL2_2 certR2_2 nuT nuU leftIH left' right' sorted sorted' comparable sprop)
@@ -384,7 +403,7 @@ Proof.
      pose proof (la := PCUICChainCollapse.chain_lagree wfΣ hNorm hInj tk certL2_2 certR2_2 ch).
      depelim la.
      * right. split; [reflexivity|split; [reflexivity|exact (sq ch)]].
-     * left. rewrite (lift_core_not_up _ nuT), (lift_core_not_up _ nuU) in c1.
+     * left. rewrite (lift_core_unlifted _ nuT), (lift_core_unlifted _ nuU) in c1.
        exact (sq (conversion_retype wfΣ c1 left')).
  - exact (lifted_case (inr upU)).
  - exact (lifted_case (inl upT)).

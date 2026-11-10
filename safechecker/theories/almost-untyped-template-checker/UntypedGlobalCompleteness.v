@@ -41,6 +41,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalValueInjectivity PCUICN
 From Partial Require Import Util Partial PFix.
 From Equations.Prop Require Import DepElim.
 From MetaRocq.PCUIC.Conversion Require PCUICNormalCoreSize.
+From MetaRocq.SafeChecker Require TemplateRecursiveWellformed.
 
 Set Default Goal Selector "!".
 
@@ -123,6 +124,14 @@ Lemma ind_complete bound (ih : forall child, task_size child < bound -> @task_pr
          (List.rev (ind_telescope mdecl idecl ui))) -> answer = true).
 Proof.
   intros declared typedX typedY normalY certs.
+  refine (whnf_lift_cases wfΣ hInj hNorm Γ Y TY
+    (fun y answer => exec (Untyped.neutral_step declarations universes (trans_local Γ) (trans (tInd ind ui args)) y) (Some answer))
+    (fun Y' => ∑ ui' args', (Y' = tInd ind ui' args') × cmp_universe_instance (compare_universe Σ Conv) ui ui' ×
+       cumul_ctx_inst (fun Δ t v A => cumulSpec0 typing Σ Δ Conv t v A) Γ args args'
+         (List.rev (ind_telescope mdecl idecl ui)))
+    typedY normalY _ _ _).
+  1,2: intros ? ? ? (ui' & args' & e & _); discriminate e.
+  clear Y TY typedY normalY. intros Y TY typedY normalY nuY rootY.
   pose proof (plainY := whnf_trans_plain _ _ _ typedY normalY).
   destruct (inversion_tInd typedX) as [mdecl' [idecl' [wfΓ [declared' [consistent walkL]]]]].
   destruct (declared_inductive_inj (declared_inductive_to_gen (wfΣ := wfΣ) declared')
@@ -198,7 +207,7 @@ Proof.
     (* Same inductive and instance: the arguments are compared as values. *)
     apply template_constraint_instance_accepts in inst.
     destruct (template_trans_inductive_inv wfΣ hInj hNorm typedY ltac:(rewrite eY; reflexivity)) as [args' [eSY eargs]].
-    rewrite surface_core_strip_up in eSY.
+    rewrite (surface_core_strip_up _ (whnf_spine_plain _ _ normalY nuY rootY)) in eSY.
     destruct (PCUICNormalCoreSize.strip_up_typed (Σ := Σ) typedY) as [TY0 typedY0].
     rewrite eSY in typedY0.
     destruct (inversion_tInd typedY0) as [mdecl2 [idecl2 [_ [declared2 [consistent' walkR]]]]].
@@ -587,6 +596,13 @@ Proof.
       exact (PCUICChainCollapse.chain_retype wfΣ (PCUICConversionChain.chain_trans (PCUICConversionChain.chain_sym ch)
         (PCUICConversionChain.chain_cons (_; convH) (PCUICConversionChain.chain_nil _ _ _))) right).
     - right. exists s0. rewrite eA in convH. exact (conv_Sym _ _ _  _ _ _ convH). }
+  assert (rootU : match i.(hi_u) with tUpA _ _ _ => False | _ => True end).
+  { destruct comparable as [ch|[s0 [s0' [eA eA2]]]].
+    - exact (nonproduct_not_upA wfΣ hInj hNorm _ _ _ _ _
+        (PCUICChainCollapse.chain_retype wfΣ (PCUICConversionChain.chain_trans (PCUICConversionChain.chain_sym ch)
+          (PCUICConversionChain.chain_cons (_; convH) (PCUICConversionChain.chain_nil _ _ _))) right)
+        (cumul_Refl _ _ _ _ _ _ sortedH) normalH notProd).
+    - rewrite eA2 in right. exact (sorted_not_upA wfΣ hInj hNorm _ _ _ right). }
   assert (transfer0 : ∥ convSpec0 typing Σ i.(hi_Γ)  i.(hi_t) i.(hi_u) i.(hi_A) ∥ ->
     ∥ convSpec0 typing Σ (i.(hi_Γ) ,,, [])  (mkApps (lift0 #|@nil context_decl| i.(hi_t)) [])
         (mkApps (lift0 #|@nil context_decl| i.(hi_u)) []) H ∥).
@@ -594,7 +610,7 @@ Proof.
     apply (cast_top (fun x => convSpec0 typing Σ (i.(hi_Γ) ,,, [])  x (mkApps (lift0 #|@nil context_decl| i.(hi_u)) []) H)).
     apply (cast_top (fun y => convSpec0 typing Σ (i.(hi_Γ) ,,, [])  i.(hi_t) y H)).
     exact (conversion_retype wfΣ converted leftH). }
-  destruct (eta_descent wfΣ hInj hHeads hNorm hComparison translated (nf_core_size i.(hi_n)) _ _ _ i.(hi_A) False
+  destruct (eta_descent wfΣ hInj hNorm hComparison (nf_core_size i.(hi_n)) _ _ _ i.(hi_A) False
     (S (nf_core_size m)) m (Nat.lt_succ_diag_r _) [] [] H nH _ sprop
     (typing_wf_local left)
     (inr (mfix; idx; args; et))
@@ -602,6 +618,7 @@ Proof.
     ltac:(lia)
     (cast_top (fun x => C.whnf Σ (i.(hi_Γ) ,,, []) x) _ stop')
     (cast_top (fun x => isLambda x = false) _ (plain_not_lambda _ _ plain))
+    (cast_top (fun x => (match x with tUpA _ _ _ => False | _ => True end : Prop)) i.(hi_u) rootU)
     typedY
     (fun _ => (normalH, (nonrecord, notProd))) (fun ne => ne eq_refl) transfer0)
     as [Δ extra idxC ndsC nargsC T nT sN wfΔ relevant _ node (iT & uT & paramsT & eT) small normalR typedR transfer
@@ -745,6 +762,13 @@ Lemma prim_complete bound (ih : forall child, task_size child < bound -> @task_p
       answer = true).
 Proof.
   intros typedX typedY normalY certs.
+  refine (whnf_lift_cases wfΣ hInj hNorm Γ Y TY
+    (fun y answer => exec (Untyped.neutral_step declarations universes (trans_local Γ) (trans (tPrim p)) y) (Some answer))
+    (fun Y' => ∑ p', (Y' = tPrim p') ×
+      cumul_prims (fun Δ t v A => cumulSpec0 typing Σ Δ Conv t v A) (compare_universe Σ Conv) Γ p p')
+    typedY normalY _ _ _).
+  1,2: intros ? ? ? (p' & e & _); discriminate e.
+  clear Y TY typedY normalY. intros Y TY typedY normalY nuY rootY.
   pose proof (plainY := whnf_trans_plain _ _ _ typedY normalY).
   unfold Untyped.neutral_step. destruct (template_partial_shortcut _ _ && Untyped.untyped_stuck _ && Untyped.untyped_stuck _); cbv beta iota.
   { exists true. split; [apply returns_ret|reflexivity]. }
@@ -762,7 +786,7 @@ Proof.
   all: try (exists false; split; [unfold Untyped.pure; apply returns_ret|];
     intros (p' & -> & prims); depelim prims; cbn in eY; discriminate eY).
   destruct (certs a eq_refl) as [(nTy & mT & certT & ltT) [(nD & mD & certD & ltD) certsV]]. clear certs.
-  destruct (trans_array_inv _ _ _ _ _ eY) as (a' & eS & <- & <- & <- & <-).
+  destruct (trans_array_inv _ _ _ _ _ (whnf_spine_plain _ _ normalY nuY rootY) eY) as (a' & eS & <- & <- & <- & <-).
   (* A literal is never below a lift in weak head normal form. *)
   assert (eYp : Y = tPrim (primArray; primArrayModel a')).
   { destruct Y; cbn [strip_up] in eS; try discriminate eS; try exact eS.

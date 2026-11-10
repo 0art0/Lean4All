@@ -4452,10 +4452,13 @@ application changes the stored product annotation of that application
 the stored arities and instantiations; the readers would then need the
 substitution algebra the project avoids.
 
-**State.** PARTLY DONE: the soundness side is committed (`79b7e09fa`); the
-completeness side (`UntypedHeadCompleteness.v`, `UntypedNeutralCompleteness.v`,
+**State.** DONE: the soundness side is committed (`79b7e09fa`) and the
+completeness side builds (`UntypedCompletenessSteps.v`,
+`UntypedHeadCompleteness.v`, `UntypedNeutralCompleteness.v`,
 `UntypedCaseCompleteness.v`, `UntypedFixCompleteness.v`,
-`UntypedGlobalCompleteness.v`) is NOT DONE in this branch yet.
+`UntypedGlobalCompleteness.v`); see note 110 for the decisions the
+completeness side needed. `untyped_complete`, `untyped_complete_from_tops`
+and `untyped_complete_from_obligations` keep their statements.
 
 ## 100. Lift erasure relates the stored arities of two arity lifts by shape (RULED 2026-11-10)
 
@@ -5200,6 +5203,72 @@ equality cannot be avoided.
 **State.** DONE; the nested group builds.
 
 ---
+
+## 110. The untyped checker's head obligations exclude a root sort lift only (decided, to review)
+
+**Problem.** The completeness proof of the untyped checker
+(`untyped/UntypedCompletenessSteps.v`, `values_complete`) splits on the roots
+of the two weak head normal forms with
+`PCUICErasureNormalDeterminism.not_up`. Since note 89 that predicate excludes
+both `tUp` and `tUpA`. The branch for a root that is not `not_up` argues that
+"a lifted head is a type", which holds for a sort lift and is false for an
+arity lift: `tUpA T s' f` is a function, a weak head value at a product type.
+Two helper lemmas of that branch were therefore false at an arity lift:
+`lift_core_whnf` (the core of a `tUpA` root is the term itself, which is not
+`not_up`) and `up_sorted` (a `tUpA` root has no sort as type). These files
+had not been compiled since `tUpA` exists.
+
+Peeling the arity lifts of both operands before the head step is not an
+option either: `tUpA (A -> Type0) 2 (fun x => Nat)` and
+`tUpA (A -> Type1) 2 (fun x => up 0 1 Nat)` are convertible at `A -> Type2`,
+while their bodies have no common type, so the head obligation would be
+called outside the typed relation.
+
+**Decision.** An arity lift is treated as what it is, a value at a product
+type, and is compared through its erasure by the type directed head step
+(eta at a product), exactly as an opaque function.
+
+- New predicate `unlifted t := match t with tUp _ _ _ => False | _ => True end`
+  (`UntypedCompletenessSteps.v`), with `not_up_unlifted` and
+  `lift_core_unlifted`.
+- `values_complete` splits on `unlifted`. The lifted branch is unchanged in
+  content: a root sort lift is a type.
+- The field `obligation_head` of `untyped_head_obligations` took
+  `not_up t -> not_up u` and now takes `unlifted t -> unlifted u`; the fields
+  `hi_nu`, `hi_nu'` of `head_input` (`UntypedHeadCompleteness.v`) change in
+  the same way. The obligation is stronger (it covers arity lift roots) and
+  it is still discharged by `head_step_complete`.
+- `lift_core_whnf` gains the hypothesis that the root is no arity lift
+  (callers prove it from `sorted_not_upA`: a term typed at a sort is no arity
+  lift); `up_sorted` takes `~ unlifted t`.
+- The shape lemmas of the head step are stated for typed unlifted terms
+  (`typed_trans_shape`, `typed_is_prod_trans`, `typed_shape_not_up`): the
+  erasure of an arity lift is the erasure of a function, which is neither a
+  sort nor a product (`function_trans_shape`).
+- In the neutral case the type head is not a product, so neither operand is
+  an arity lift (`nonproduct_not_upA`); `product_shape_opaque` and
+  `eta_descent` take that root fact as a hypothesis, since an applied arity
+  lift is not opaque (it steps by the push).
+- The readers that need a plain spine (note 99) get it from
+  `whnf_spine_plain`, after the root lifts of the right operand are peeled by
+  `whnf_lift_cases` (`ind_complete`, `prim_complete`, the fixpoint, cofixpoint
+  and case shape lemmas). `whnf_upA_core` peels the arity lifts of a weak
+  head normal form whose root is `unlifted`.
+- `neutral_answer_sound` takes `unlifted` and `plain` for both operands,
+  because the soundness graph induction of note 99 reads plain spines.
+- `inversion_tSort` moved from `UntypedNeutralCompleteness.v` to
+  `UntypedHeadCompleteness.v` and is closed with `Proof using Type`, so it
+  no longer captures the section; as a consequence `eta_descent` takes the
+  section arguments `wfΣ hInj hNorm hComparison` only.
+
+**Alternatives.** (B) Keep `not_up` in the obligations and add a third
+branch to `values_complete` for arity lift roots, duplicating the eta step
+of the head lemma there. Rejected: the head step already handles every value
+at a product through its erasure.
+
+**State.** DONE; the untyped group builds. `untyped_complete`,
+`untyped_complete_from_tops` and `untyped_complete_from_obligations` keep
+their statements.
 
 # Block merged from `fully-annotated-syntax` (merge of 2026-11-09)
 
