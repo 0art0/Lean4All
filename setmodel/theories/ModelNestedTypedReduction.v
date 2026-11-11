@@ -5,7 +5,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification PCUICOnFreeVars PCUICSigmaCalculus.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
-From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICUnivSubstitutionConv.
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICComputationalNormalSound PCUICUnivSubstitutionConv.
 From MetaRocq.PCUIC Require Import PCUICConversionBoundary PCUICAnnotatedCumulTyping.
 From MetaRocq.SafeChecker Require Import PCUICNestedPositivityTransport.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedObservedFamily ModelGlobal ModelRelBlock NestedCapturePruning NestedCaptureZeta NestedGenericMaterialCaptures NestedUnaryObservations NestedGenericHeadCaptures
@@ -404,9 +404,11 @@ Qed.
 Lemma nested_up_reduct_typed Γ t r :
  up_reduct Σ Γ t r -> forall A, typing Σ Γ t A -> ∑ B, typing Σ Γ r B.
 Proof.
- induction 1 as [a b red|s s' a b rest IH|a b c first IH1 second IH2]; intros T ht.
+ induction 1 as [a b red|s s' a b rest IH|T0 s' a b rest IH|a b c first IH1 second IH2]; intros T ht.
  - exists T. exact (conv_typing wfΣ _  _ _ _ (nested_head_reduction_comparison wfΣ hInj hHeads hNorm Γ a b red T ht)).2.
  - destruct (inversion_tUp ht) as [hA _]. exact (IH _ hA).
+ - destruct (ComputationalSoundness.inversion_tUpA_parts ht) as (na & sA & sB & A0 & B0 & s0 & sT & sU & eT & ha & _).
+   exact (IH _ ha).
  - destruct (IH1 _ ht) as [B hb]. exact (IH2 _ hb).
 Qed.
 Lemma nested_up_reduct_interpretation Γ t r A :
@@ -415,15 +417,17 @@ Lemma nested_up_reduct_interpretation Γ t r A :
  interp g v E t ≡ interp g v E r.
 Proof.
  intros reduced. revert A.
- induction reduced as [a b red|s s' a b rest IH|a b c first IH1 second IH2]; intros T ht v E hv hE.
+ induction reduced as [a b red|s s' a b rest IH|T0 s' a b rest IH|a b c first IH1 second IH2]; intros T ht v E hv hE.
  - exact (nested_head_reduction_interpretation Γ a b T red ht v E hv hE).
  - destruct (inversion_tUp ht) as [hA _]. cbn [interp]. exact (IH _ hA v E hv hE).
+ - destruct (ComputationalSoundness.inversion_tUpA_parts ht) as (na & sA & sB & A0 & B0 & s0 & sT & sU & eT & ha & _).
+   cbn [interp]. exact (IH _ ha v E hv hE).
  - destruct (nested_up_reduct_typed Γ a b first T ht) as [B hb].
    exact (trans (IH1 T ht v E hv hE) (IH2 B hb v E hv hE)).
 Qed.
 Lemma nested_up_of_interpretation v E p r :
  up_of p r -> interp g v E r ≡ interp g v E p.
-Proof. induction 1; cbn [interp]; [reflexivity|assumption]. Qed.
+Proof. induction 1; cbn [interp]; [reflexivity|assumption|assumption]. Qed.
 Lemma nested_uniform_prefix_interpretation Γ actual formal :
  All2 (fun arg parameter => ∑ r, up_reduct Σ Γ arg r * up_of parameter r) actual formal ->
  All (fun t => ∑ A, typing Σ Γ t A) actual ->

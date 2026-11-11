@@ -167,7 +167,7 @@ Proof.
    destruct (inversion_tUp typed) as [hA _]. cbn [interp].
    exact (walk _ _ _ rest _ hA v E hv hE hE' slice).
  - (* an arity lift is interpreted as its body *)
-   destruct (inversion_tUpA_parts typed) as (na & sA & sB & A0 & B0 & s0 & sT & sU & eT & hf & _).
+   destruct (ComputationalSoundness.inversion_tUpA_parts typed) as (na & sA & sB & A0 & B0 & s0 & sT & sU & eT & hf & _).
    cbn [interp]. exact (walk _ _ _ rest _ hf v E hv hE hE' slice).
 Qed.
 (** A constructor telescope is a type, not an opaque proof.  This semantic

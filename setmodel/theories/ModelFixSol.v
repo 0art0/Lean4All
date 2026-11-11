@@ -144,20 +144,22 @@ Proof. rw map_map. apply map_eqS. apply All_refl. intros t. constructor. apply i
     the type and sort it reaches are under the lifts at the head of the
     stripped type. *)
 Lemma decompose_prods_strip_s t s Δ T s' :
+  type_spine t ->
   FixShape.decompose_prods t s = (Δ, T, s') ->
   ∑ T'' s'', (FixShape.strip_prods_s #|Δ| t s = Some (Δ, T'', s'')) ×
     (FixShape.strip_up_s T'' s'' = (T, s')).
 Proof.
   induction t in s, Δ, T, s' |- *; cbn;
-    try (intros h; injection h as <- <- <-; eexists _, _; split; reflexivity).
-  - intros h. destruct (IHt _ _ _ _ h) as [T'' [s'' [h1 h2]]].
+    try (intros _ h; injection h as <- <- <-; eexists _, _; split; reflexivity).
+  - intros hsp h. destruct (IHt _ _ _ _ hsp h) as [T'' [s'' [h1 h2]]].
     destruct #|Δ| as [|n] eqn:hn.
     + cbn in h1. injection h1 as _ e1 e2. subst T'' s''.
       eexists _, _. split; [destruct Δ; [reflexivity|discriminate]|exact h2].
     + exists T'', s''. split; [exact h1|exact h2].
-  - destruct (FixShape.decompose_prods t2 sB) as [[Δ' T'] s''] eqn:e. intros h. injection h as <- <- <-.
-    destruct (IHt2 _ _ _ _ e) as [T'' [s3 [h1 h2]]]. exists T'', s3.
+  - intros hsp. destruct (FixShape.decompose_prods t2 sB) as [[Δ' T'] s''] eqn:e. intros h. injection h as <- <- <-.
+    destruct (IHt2 _ _ _ _ hsp e) as [T'' [s3 [h1 h2]]]. exists T'', s3.
     rw length_app Nat.add_comm. cbn. rw h1. split; [reflexivity|exact h2].
+  - discriminate.
 Qed.
 
 Lemma inst_ty_prod_sort pp pu params d na sA sB A B :
@@ -175,7 +177,7 @@ Lemma inst_ty_strip_sort pp pu params n : forall d T s s' Δ T' sI Δc Tc sc,
 Proof.
   induction n as [|n IH]; intros d T s s' Δ T' sI Δc Tc sc h1 h2 hs.
   - cbn in h1, h2. injection h1 as _ _ <-. injection h2 as _ _ <-. exact hs.
-  - clear hs. revert d h1 h2. revert s'. induction T as [ |  |  |  | s0 s0' A IHA | na sA sB T1 IHT1 T2 IHT2 |  |  |  |  |  |  |  |  |  |  | ]; intros s' d h1 h2;
+  - clear hs. revert d h1 h2. revert s'. induction T as [ |  |  |  | s0 s0' A IHA | na sA sB T1 IHT1 T2 IHT2 |  |  |  |  |  |  |  |  |  |  |  | T0 IHT0 sU f0 IHf0 ]; intros s' d h1 h2;
       try (cbn in h2; discriminate).
     { destruct (inst_ty_up pp pu params d s0 s0' A) as [s1 [s1' e]]. rw e in h1. exact (IHA s' d h1 h2). }
     destruct (inst_ty_prod_sort pp pu params d na sA sB T1 T2) as [sA' [sB' [e hsB]]]. rw e in h1.
@@ -240,8 +242,8 @@ Section ShapePars.
       replace (S #|FixShape.fs_rest sh| + FixShape.fs_nidx sh + n - S #|FixShape.fs_rest sh|) with (#|ivs| + n) by lia.
       rw ctx_env_after. reflexivity.
     - rw map_skipn.
-      rw (_ : forall γ (l : list term), map (interp g v γ) l = map (interp g v γ) (map strip_up l));
-        [intros γ l; rw map_map; apply map_ext => t; rw interp_strip_up //|].
+      rw (_ : forall γ (l : list term), map (interp g v γ) l = map (interp g v γ) (map PCUICInductiveRenaming.strip_lifts l));
+        [intros γ l; rw map_map; apply map_ext => t; rw interp_strip_lifts //|].
       rw -!map_skipn (sf_idx _ _ _ sf).
       apply (map_interp_idx g v _ ivs _ hivl).
       intros i hi. unfold ctx_env. rw (proj2 (Nat.ltb_lt _ _) (ltac:(lia) : i < #|ivs|)). reflexivity.
@@ -288,7 +290,7 @@ Section FixProp.
     FixShape.decompose_prods dd.(decl_type) sProp = (Δd, tInd ind' u' args', s') ->
     ind'.(inductive_mind) = kn ->
     u' = abstract_ind_instance mdecl /\
-    map strip_up (firstn nup args') = firstn nup (to_extended_list_k mdecl.(ind_params) (#|Δd| + (#|cdecl.(cstr_args)| - S q)))).
+    map PCUICInductiveRenaming.strip_lifts (firstn nup args') = firstn nup (to_extended_list_k mdecl.(ind_params) (#|Δd| + (#|cdecl.(cstr_args)| - S q)))).
   Context (hprop : forall k d sh, nth_error mfix k = Some d -> nth_error shapes k = Some sh ->
     proprods (S d.(rarg) + #|sh.(FixShape.fs_rest)|) d.(dtype)).
 
@@ -469,8 +471,8 @@ Section FixProp.
     assert (hfa : firstn nup a' ≡ map (interp g v Fenv) Pf).
     { unfold a'. rw firstn_map.
       rw (_ : map (interp g w (tenvn #|Δd| (fun i => E (S m + i)) (tup bvals))) (firstn nup args0) =
-              map (interp g w (tenvn #|Δd| (fun i => E (S m + i)) (tup bvals))) (map strip_up (firstn nup args0))).
-      { rw map_map. apply map_ext. intros t. rw interp_strip_up. reflexivity. }
+              map (interp g w (tenvn #|Δd| (fun i => E (S m + i)) (tup bvals))) (map PCUICInductiveRenaming.strip_lifts (firstn nup args0))).
+      { rw map_map. apply map_ext. intros t. rw interp_strip_lifts. reflexivity. }
       rw hR4 -firstn_map. exact (trans (fequal (firstn nup) hfa0) hpv). }
     have hal : #|a'| = #|args'|.
     { have h := eqS_nat _ _ (fequal (@length ZFSet) hargs). rw !length_map in h. unfold a'. rw length_map. lia. }
@@ -495,13 +497,16 @@ Section FixProp.
       - cbn [appsA]. cbn in hbvd. rw -hbvd. cbn [uncn]. exact hBm.
       - cbn [appsA]. destruct (Sort.is_propositional sT) eqn:hsI.
         + have hty := branch_context_nth _ _ _ _ _ _ _ _ hbn hdecl' hdd. rw hty in hstrip.
-          have hdc := fst (projT2 (projT2 (decompose_prods_strip_s _ _ _ _ _ hdec))).
+          have hsp := recarg_type_spine _ _ _ _ _ _ _ _ _ _ _ _ _ _ hstrip hup.
+          have hdc := fst (projT2 (projT2 (decompose_prods_strip_s _ _ _ _ _ hsp hdec))).
           have hs0 := inst_ty_strip_sort _ _ _ _ _ _ _ _ _ _ _ _ _ _ hstrip hdc eq_refl.
           rw hsI in hs0.
           exact (sym (uncn_prop g w _ _ _ _ _ _ _ _ _ hdc (eq_sym hs0)
                         ltac:(cbn in hbvd; lia) hmem he')).
         + refine (trans (fequal (fun f => apps f _) hBm) _).
-          exact (sym (uncn_tup _ _ _ _ _ _ (fst (projT2 (decompose_prods_strip _ _ _ _ _ hdec))) hbvd)). }
+          have hty := branch_context_nth _ _ _ _ _ _ _ _ hbn hdecl' hdd. rw hty in hstrip.
+          have hsp := recarg_type_spine _ _ _ _ _ _ _ _ _ _ _ _ _ _ hstrip hup.
+          exact (sym (uncn_tup _ _ _ _ _ _ (fst (projT2 (decompose_prods_strip _ _ _ _ _ hsp hdec))) hbvd)). }
     apply interp_ext. intros i. refine (trans (ctx_env_ext _ _ _ _ hFix i) _).
     exact (fequal (fun l => ctx_env _ l Fenv i) (fequal2 (fun y l => y :: List.rev l) hx' hiv)).
   Qed.
@@ -1076,7 +1081,7 @@ Record block_hyps {cf : checker_flags} (Σ : global_env_ext) (g : genv) (Γ : co
     FixShape.decompose_prods dd.(decl_type) sProp = (Δd, tInd ind' u' args', s') ->
     ind'.(inductive_mind) = kn ->
     u' = abstract_ind_instance mdecl /\
-    map strip_up (firstn (FixShape.uniform_prefix kn mdecl) args') =
+    map PCUICInductiveRenaming.strip_lifts (firstn (FixShape.uniform_prefix kn mdecl) args') =
       firstn (FixShape.uniform_prefix kn mdecl)
         (to_extended_list_k mdecl.(ind_params) (#|Δd| + (#|cdecl.(cstr_args)| - S q)));
   bh_idx : forall Δf, (forall k sh, nth_error shapes k = Some sh -> sh.(FixShape.fs_fixed) = Δf) ->

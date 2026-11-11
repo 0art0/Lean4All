@@ -156,6 +156,8 @@ Proof.
     + apply nth_map_fun_ext. eapply All_impl; [exact (All_mix X ha)|]. intros d [[_ [h]] [_ h2]]. constructor.
       intros vals. apply (h (pshift #|m| P)); [exact (pshift_noccur _ _ _ h2)|exact (pshift_ctx_env _ _ _ _ _ e)].
   - destruct IHt as [IHt]. exact (IHt P γ γ' (fun k hk => hP k hk) e).
+  - destruct IHt2 as [IHt2]. apply (IHt2 P γ γ'); [|exact e].
+    intros k hk. specialize (hP k hk). cbn in hP. now rtoProp.
 Qed.
 
 Lemma interp_noccur g v t (P : nat -> bool) γ γ' :

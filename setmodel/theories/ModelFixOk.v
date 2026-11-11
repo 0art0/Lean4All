@@ -100,7 +100,7 @@ Record shape_facts (Σ : global_env) (d : def sort term) (sh : FixShape.fix_def_
   sf_nidx : sh.(FixShape.fs_nidx) = #|sf_args| - sh.(FixShape.fs_nup);
   sf_nidxT : sh.(FixShape.fs_nidxT) = #|sf_args| - sf_mdecl.(ind_npars);
   sf_nidx_le : sh.(FixShape.fs_nidx) <= d.(rarg);
-  sf_idx : map strip_up (skipn sh.(FixShape.fs_nup) sf_args) = List.rev (map tRel (seq 0 sh.(FixShape.fs_nidx)));
+  sf_idx : map PCUICInductiveRenaming.strip_lifts (skipn sh.(FixShape.fs_nup) sf_args) = List.rev (map tRel (seq 0 sh.(FixShape.fs_nidx)));
   sf_nfixed : sh.(FixShape.fs_nfixed) = d.(rarg) - sh.(FixShape.fs_nidx);
   sf_fixed : sh.(FixShape.fs_fixed) = skipn sh.(FixShape.fs_nidx) sf_Δ;
   sf_pars : sh.(FixShape.fs_pars) =
@@ -126,7 +126,7 @@ Proof.
   destruct (lookup_env Σ (inductive_mind ind)) as [[|mdecl]|] eqn:hl; cbn; try discriminate.
   set (P := FixShape.uniform_prefix (inductive_mind ind) mdecl).
   destruct ((ind_npars mdecl <=? #|args|) && (#|args| - P <=? rarg d) &&
-            (map strip_up (skipn P args) == List.rev (map tRel (seq 0 (#|args| - P)))))
+            (map PCUICInductiveRenaming.strip_lifts (skipn P args) == List.rev (map tRel (seq 0 (#|args| - P)))))
     eqn:hc; [|discriminate].
   apply andb_prop in hc as [hc hc3]. apply andb_prop in hc as [hc1 hc2].
   apply Nat.leb_le in hc1, hc2. apply eqb_eq in hc3.
@@ -163,7 +163,7 @@ Qed.
 (** The arguments of the type of the recursive argument after the
     parameters are the variables of the indices, the innermost of [Δ_idx]. *)
 Lemma sf_idxT Σ d sh (sf : shape_facts Σ d sh) :
-  map strip_up (skipn (sf_mdecl _ _ _ sf).(ind_npars) (sf_args _ _ _ sf)) =
+  map PCUICInductiveRenaming.strip_lifts (skipn (sf_mdecl _ _ _ sf).(ind_npars) (sf_args _ _ _ sf)) =
   List.rev (map tRel (seq 0 sh.(FixShape.fs_nidxT))).
 Proof.
   have hle := sf_nup_le _ _ _ sf. have hn := sf_npars _ _ _ sf.
@@ -180,6 +180,12 @@ Qed.
 Lemma interp_lift_strip_up g v γ n k t :
   interp g v γ (lift n k (strip_up t)) = interp g v γ (lift n k t).
 Proof. induction t; try reflexivity. exact IHt. Qed.
+
+(** The same through the lifts of both kinds, which the guard strips from
+    the indices it compares with variables (TO_REVIEW note 92). *)
+Lemma interp_lift_strip_lifts g v γ n k t :
+  interp g v γ (lift n k (PCUICInductiveRenaming.strip_lifts t)) = interp g v γ (lift n k t).
+Proof. induction t; try reflexivity; [exact IHt|exact IHt2]. Qed.
 
 (** The domain of the recursive argument means the inductive type. *)
 Lemma sf_X_interp Σ d sh (sf : shape_facts Σ d sh) g v γ :
@@ -724,8 +730,8 @@ Section ObNode.
     { have hidx := f_equal (@length term) (sf_idxT _ _ _ sf). rw length_map in hidx.
       unfold indices. rw length_map hidx List.length_rev length_map length_seq. reflexivity. }
     have eind : map (interp g v N) indices =
-                map (interp g v N) (map (lift0 (S nrest)) (map strip_up (skipn mdecl.(ind_npars) (sf_args _ _ _ sf)))).
-    { unfold indices. rw !map_map. apply map_ext. intros a. symmetry. apply interp_lift_strip_up. }
+                map (interp g v N) (map (lift0 (S nrest)) (map PCUICInductiveRenaming.strip_lifts (skipn mdecl.(ind_npars) (sf_args _ _ _ sf)))).
+    { unfold indices. rw !map_map. apply map_ext. intros a. symmetry. apply interp_lift_strip_lifts. }
     have hca' : context_assumptions idecl.(ind_indices) = nidx.
     { have h := eqS_nat _ _ (fequal (@length ZFSet) hci). unfold cindices in h. rw !length_map hli in h.
       rw h. unfold indices in hil'. rw length_map in hil'. exact hil'. }
@@ -1297,20 +1303,77 @@ Qed.
 
 (** ** Reading recursive arguments and induction hypotheses *)
 
+(** No arity lift along the products and the type lifts of a term.
+    [FixShape.decompose_prods] reads through an arity lift (TO_REVIEW
+    note 92) and [FixShape.strip_prods] does not, so the two agree on these
+    terms only.  A typed type is never an arity lift, but saying so takes
+    the injectivity of the declarative conversion, which the model does not
+    have: the fact is read off the branch context instead, where the guard's
+    [strip_prods_s] reached an inductive type ([recarg_type_spine]). *)
+Fixpoint type_spine (t : term) : bool :=
+  match t with
+  | tProd _ _ _ _ B => type_spine B
+  | tUp _ _ A => type_spine A
+  | tUpA _ _ _ => false
+  | _ => true
+  end.
+
+Lemma type_spine_lift n k t : type_spine (lift n k t) = type_spine t.
+Proof. induction t in k |- *; cbn; auto. Qed.
+
+Lemma type_spine_subst_instance u t : type_spine (subst_instance u t) = type_spine t.
+Proof. induction t; cbn; auto. Qed.
+
+Lemma type_spine_subst l k t : type_spine (subst l k t) -> type_spine t.
+Proof. induction t in k |- *; cbn; try (intros _; reflexivity); eauto. Qed.
+
+Lemma type_spine_inst_ty pp pu params d t : type_spine (inst_ty pp pu params d t) -> type_spine t.
+Proof.
+  unfold inst_ty. intros h. apply type_spine_subst in h. rw type_spine_subst_instance in h.
+  apply type_spine_subst in h. rw type_spine_lift in h. exact h.
+Qed.
+
+Lemma strip_up_type_spine t : type_spine (strip_up t) = type_spine t.
+Proof. induction t; cbn; auto. Qed.
+
+Lemma strip_prods_type_spine n t Δ T :
+  FixShape.strip_prods n t = Some (Δ, T) -> type_spine T -> type_spine t.
+Proof.
+  induction n as [|n IH] in t, Δ, T |- *; cbn; [intros h; now injection h as _ <-|].
+  rw -(strip_up_type_spine t).
+  destruct (strip_up t) as [| | | | | na sA sB A t2| | | | | | | | | | | | ]; try discriminate. cbn.
+  destruct (FixShape.strip_prods n t2) as [[Δ0 T0]|] eqn:e; cbn; [|discriminate].
+  intros h. injection h as _ <-. exact (IH _ _ _ e).
+Qed.
+
+(** The type of a constructor's argument whose instance in a branch context
+    is products down to an inductive type has no arity lift on the way. *)
+Lemma recarg_type_spine pp pu params d t n s Δ T sT ind u args sI :
+  FixShape.strip_prods_s n (inst_ty pp pu params d t) s = Some (Δ, T, sT) ->
+  FixShape.strip_up_s T sT = (tInd ind u args, sI) -> type_spine t.
+Proof.
+  intros hs hup. apply (type_spine_inst_ty pp pu params d).
+  apply (strip_prods_type_spine _ _ _ _ (strip_prods_s_strip _ _ _ _ _ _ hs)).
+  rw -(strip_up_type_spine T). have e := FixShape.strip_up_s_fst T sT. rw hup in e. cbn in e.
+  rw -e. reflexivity.
+Qed.
+
 Lemma decompose_prods_strip t s Δ T s' :
+  type_spine t ->
   FixShape.decompose_prods t s = (Δ, T, s') ->
   ∑ T', (FixShape.strip_prods #|Δ| t = Some (Δ, T')) × (strip_up T' = T).
 Proof.
   induction t in s, Δ, T, s' |- *; cbn;
-    try (intros h; injection h as <- <- _; exists t; split; reflexivity);
-    try (intros h; injection h as <- <- _; eexists; split; reflexivity).
-  - intros h. destruct (IHt _ _ _ _ h) as [T' [h1 h2]].
+    try (intros _ h; injection h as <- <- _; exists t; split; reflexivity);
+    try (intros _ h; injection h as <- <- _; eexists; split; reflexivity).
+  - intros hsp h. destruct (IHt _ _ _ _ hsp h) as [T' [h1 h2]].
     destruct #|Δ| as [|n] eqn:hn.
     + cbn in h1. injection h1 as _ e. subst T'. eexists. split; [destruct Δ; [reflexivity|discriminate]|exact h2].
     + exists T'. split; [exact h1|exact h2].
-  - destruct (FixShape.decompose_prods t2 sB) as [[Δ' T'] s''] eqn:e. intros h. injection h as <- <- _.
-    destruct (IHt2 _ _ _ _ e) as [T'' [h1 h2]]. exists T''.
+  - intros hsp. destruct (FixShape.decompose_prods t2 sB) as [[Δ' T'] s''] eqn:e. intros h. injection h as <- <- _.
+    destruct (IHt2 _ _ _ _ hsp e) as [T'' [h1 h2]]. exists T''.
     rw length_app Nat.add_comm. cbn. rw h1. split; [reflexivity|exact h2].
+  - discriminate.
 Qed.
 
 Lemma wfm_strip_up P k t : wfm P k t -> wfm P k (strip_up t).
@@ -1440,7 +1503,8 @@ Proof.
   have hwd : wfm P (#|cstr_args cdecl| - S q + #|ind_params mdecl|) dd.(decl_type).
   { apply (tclosed_nth P _ (List.rev (cstr_args cdecl)) _ dd hca).
     rw -nth_error_rev; [lia|exact hdd]. }
-  destruct (decompose_prods_strip _ _ _ _ _ hdec) as [Tc [hstrip hTc]].
+  destruct (decompose_prods_strip _ _ _ _ _ (recarg_type_spine _ _ _ _ _ _ _ _ _ _ _ _ _ _ hs hup) hdec)
+    as [Tc [hstrip hTc]].
   assert (hrel : inst_rel g v p.(pparams) p.(puinst) mdecl.(ind_params) N (#|cstr_args cdecl| - S q)
                    (fun i => BE (S q + i)) (fun i => E (S q + i))).
   { split; [|split].

@@ -42,7 +42,8 @@ Proof.
   parameters Γ na sA sB A B A' B' domain codomain|
   parameters Γ na sA sB A B b A' b' domain body|
   parameters Γ t reduct abstracted reduces abstraction|
-  parameters Γ s s' A A' abstraction]; intros T typed; constructor; intros v E hv hE.
+  parameters Γ s s' A A' abstraction|
+  parameters Γ T0 s' f f' abstraction]; intros T typed; constructor; intros v E hv hE.
  - apply (interp_genv_noocc g _ v t E marker.(inductive_mind));
    [intros; reflexivity|apply nested_marker_env_agrees|].
    exact (typing_subject_fresh_absent _ _ _ _ wfΣ fresh typed).
@@ -91,6 +92,10 @@ Proof.
      Γ t reduct T reduces typed v E hv hE) (same v E hv hE)).
  - destruct (inversion_tUp typed) as [typed_A _].
    destruct (nested_abstraction_interpretation _ _ _ _ abstraction _ typed_A) as [same].
+   cbn [interp]. exact (same v E hv hE).
+ - (* An arity lift is interpreted as its body. *)
+   destruct (ComputationalSoundness.inversion_tUpA_parts typed) as (na0 & sA0 & sB0 & A0 & B0 & s0 & sT & sU & eT & typed_f & _).
+   destruct (nested_abstraction_interpretation _ _ _ _ abstraction _ typed_f) as [same].
    cbn [interp]. exact (same v E hv hE).
 Defined.
 Theorem nested_abstraction_instantiated parameters Γ source target

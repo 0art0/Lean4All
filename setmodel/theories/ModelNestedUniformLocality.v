@@ -25,7 +25,8 @@ Proof.
  parameters Γ na sa sb A B A' B' nonproof domain body|
  parameters Γ na sa sb A B b A' b' nonproof domain body|
  parameters Γ t r output nonproof reduced rest|
- parameters Γ s s' A A' nonproof rest]; cbn [no_ind_occ].
+ parameters Γ s s' A A' nonproof rest|
+ parameters Γ T s' f f' nonproof rest]; cbn [no_ind_occ].
  - exact absent.
  - apply/andP. split.
    + apply negb_true_iff. destruct (owner.(inductive_mind) == marker.(inductive_mind)) eqn:same; [apply eqb_eq in same; congruence|reflexivity].
@@ -37,6 +38,7 @@ Proof.
      apply/andP. split; [exact (descend _ _ _ _ one)|exact (fields _ _ rest)].
  - apply/andP. split; [exact (descend _ _ _ _ domain)|exact (descend _ _ _ _ body)].
  - apply/andP. split; [exact (descend _ _ _ _ domain)|exact (descend _ _ _ _ body)].
+ - exact (descend _ _ _ _ rest).
  - exact (descend _ _ _ _ rest).
  - exact (descend _ _ _ _ rest).
 Qed.

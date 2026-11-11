@@ -496,6 +496,7 @@ Proof.
     + apply map_eqS. eapply All_impl; [exact X|]. intros d [[h] _]. constructor. apply h.
     + apply nth_map_fun_ext. eapply All_impl; [exact X|]. intros d [_ [h]]. constructor. intros vals. apply h.
   - destruct IHt as [IHt]. exact (IHt γ).
+  - destruct IHt2 as [IHt2]. exact (IHt2 γ).
 Qed.
 
 Lemma tagree_trans g1 v1 g2 v2 g3 v3 T :

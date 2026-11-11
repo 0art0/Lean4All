@@ -46,7 +46,8 @@ Proof.
   parameters Γ na sA sB A B A' B' nonproof domain codomain|
   parameters Γ na sA sB A B b A' b' nonproof domain body|
   parameters Γ t reduct abstracted nonproof reduces abstraction|
-  parameters Γ s s' A A' nonproof abstraction]; intros T typed; constructor; intros v E hv hE.
+  parameters Γ s s' A A' nonproof abstraction|
+  parameters Γ T0 s' f f' nonproof abstraction]; intros T typed; constructor; intros v E hv hE.
  - apply (interp_genv_noocc g _ v t E marker.(inductive_mind));
    [intros; reflexivity|apply nested_marker_env_agrees|].
    exact (typing_subject_fresh_absent _ _ _ _ wfΣ fresh typed).
@@ -91,6 +92,10 @@ Proof.
      Γ t reduct T reduces typed v E hv hE) (same v E hv hE)).
  - destruct (inversion_tUp typed) as [typed_A _].
    destruct (nested_comparison_abstraction_interpretation _ _ _ _ abstraction _ typed_A) as [same].
+   cbn [interp]. exact (same v E hv hE).
+ - (* An arity lift is interpreted as its body. *)
+   destruct (ComputationalSoundness.inversion_tUpA_parts typed) as (na0 & sA0 & sB0 & A0 & B0 & s0 & sT & sU & eT & typed_f & _).
+   destruct (nested_comparison_abstraction_interpretation _ _ _ _ abstraction _ typed_f) as [same].
    cbn [interp]. exact (same v E hv hE).
 Defined.
 Theorem nested_comparison_abstraction_instantiated parameters Γ source target
@@ -145,7 +150,8 @@ Proof.
   parameters Γ na sA sB A B A' B' nonproof domain codomain|
   parameters Γ na sA sB A B b A' b' nonproof domain body|
   parameters Γ t reduct abstracted nonproof reduces abstraction|
-  parameters Γ s s' A A' nonproof abstraction]; intros T typed shape.
+  parameters Γ s s' A A' nonproof abstraction|
+  parameters Γ T0 s' f f' nonproof abstraction]; intros T typed shape.
  - rw (nested_constructor_telescope_occurrence owner t shape) in absent. discriminate.
  - constructor. intros v E values result hv hE.
    pose proof (typing_subject_fresh_absent _ _ _ _ wfΣ fresh typed) as marker_absent.
@@ -204,6 +210,7 @@ Proof.
    split; intro ready.
    + exact (fstS (same v E values result hv hE) (fstS reduction ready)).
    + exact (sndS reduction (sndS (same v E values result hv hE) ready)).
+ - clear nested_comparison_constructor_observation. inversion shape.
  - clear nested_comparison_constructor_observation. inversion shape.
 Defined.
 Theorem nested_comparison_constructor_instantiated parameters Γ source target

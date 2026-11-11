@@ -32,7 +32,8 @@ Proof.
   parameters Γ na sA sB A B A' B' domain codomain|
   parameters Γ na sA sB A B b A' b' domain body|
   parameters Γ t reduct abstracted reduces abstraction|
-  parameters Γ s s' A A' abstraction]; intros T typed shape.
+  parameters Γ s s' A A' abstraction|
+  parameters Γ T0 s' f f' abstraction]; intros T typed shape.
  - rw (nested_constructor_telescope_occurrence owner t shape) in absent. discriminate.
  - constructor. intros v E values result hv hE.
    pose proof (typing_subject_fresh_absent _ _ _ _ wfΣ fresh typed) as marker_absent.
@@ -91,6 +92,7 @@ Proof.
    split; intro ready.
    + exact (fstS (same v E values result hv hE) (fstS reduction ready)).
    + exact (sndS reduction (sndS (same v E values result hv hE) ready)).
+ - clear nested_constructor_abstraction_observation. inversion shape.
  - clear nested_constructor_abstraction_observation. inversion shape.
 Defined.
 Theorem nested_constructor_abstraction_instantiated parameters Γ source target

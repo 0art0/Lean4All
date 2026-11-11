@@ -5748,6 +5748,146 @@ are its point.
 `setmodel/theories/ModelSound.v` with its three new cases. The files that
 depend on `ModelSound.v` are ported in the commits that follow this one.
 
+## 113. The set model's guard lemmas follow the checker through arity lifts; the two decompositions agree on spines with no arity lift (decided, to review, 2026-11-10)
+
+**Problem.** The guard checker reads a constructor argument type in two
+ways. `FixShape.decompose_prods` (pcuic `PCUICInductiveRenaming.v`) reads
+through both lifts, a sort lift `tUp` and an arity lift `tUpA` (note 92).
+`FixShape.strip_prods` and `FixShape.strip_prods_s` strip sort lifts only
+(through `strip_up`). The index and parameter comparisons of the guard strip
+both lifts (`strip_lifts`, note 92). The set model's fixpoint files
+(`ModelFix.v`, `ModelFixOk.v`, `ModelFixSol.v`, `ModelFixType.v`) were
+written when the only lift was `tUp`, so several of their internal statements
+were stated with `strip_up` and two of them are false at an arity lift:
+
+    Lemma decompose_prods_strip t s Δ T s' :
+      FixShape.decompose_prods t s = (Δ, T, s') ->
+      ∑ T', (FixShape.strip_prods #|Δ| t = Some (Δ, T')) × (strip_up T' = T).
+
+    Lemma decompose_prods_strip_s t s Δ T s' :
+      FixShape.decompose_prods t s = (Δ, T, s') ->
+      ∑ T'' s'', (FixShape.strip_prods_s #|Δ| t s = Some (Δ, T'', s'')) ×
+        (FixShape.strip_up_s T'' s'' = (T, s')).
+
+Counterexample: `t = tUpA X s1 (tProd na sA sB A B)`. `decompose_prods`
+returns one product and the conclusion of `B`; `strip_prods 1 t` is `None`,
+because `strip_up t = t` is not a product.
+
+A typed type is never an arity lift, and the checker says so
+(`decompose_prods_not_upA`, `typed_arity_lift_spine_not_inductive`), but
+through `hInj` and `hNorm`. The model has neither, and no semantic argument
+can replace them: under a context no environment satisfies, every model
+invariant holds of any term.
+
+**Decision.** No injectivity, no new hypothesis on a root. The two lemmas
+gain the syntactic side condition that makes them true, and their three
+callers discharge it from a fact they already hold: the guard's own
+`strip_prods_s` succeeded on the branch context's instance of the same type
+and reached an inductive type, and `strip_prods_s` cannot cross an arity
+lift.
+
+New definition and lemmas (`ModelFixOk.v`):
+
+    Fixpoint type_spine (t : term) : bool :=
+      match t with
+      | tProd _ _ _ _ B => type_spine B
+      | tUp _ _ A => type_spine A
+      | tUpA _ _ _ => false
+      | _ => true
+      end.
+
+    Lemma type_spine_lift n k t : type_spine (lift n k t) = type_spine t.
+    Lemma type_spine_subst_instance u t : type_spine (subst_instance u t) = type_spine t.
+    Lemma type_spine_subst l k t : type_spine (subst l k t) -> type_spine t.
+    Lemma type_spine_inst_ty pp pu params d t : type_spine (inst_ty pp pu params d t) -> type_spine t.
+    Lemma strip_up_type_spine t : type_spine (strip_up t) = type_spine t.
+    Lemma strip_prods_type_spine n t Δ T :
+      FixShape.strip_prods n t = Some (Δ, T) -> type_spine T -> type_spine t.
+    Lemma recarg_type_spine pp pu params d t n s Δ T sT ind u args sI :
+      FixShape.strip_prods_s n (inst_ty pp pu params d t) s = Some (Δ, T, sT) ->
+      FixShape.strip_up_s T sT = (tInd ind u args, sI) -> type_spine t.
+
+New statements (the hypothesis `type_spine t` comes first, nothing else
+changes):
+
+    Lemma decompose_prods_strip t s Δ T s' :
+      type_spine t ->
+      FixShape.decompose_prods t s = (Δ, T, s') ->
+      ∑ T', (FixShape.strip_prods #|Δ| t = Some (Δ, T')) × (strip_up T' = T).
+
+    Lemma decompose_prods_strip_s t s Δ T s' :
+      type_spine t ->
+      FixShape.decompose_prods t s = (Δ, T, s') ->
+      ∑ T'' s'', (FixShape.strip_prods_s #|Δ| t s = Some (Δ, T'', s'')) ×
+        (FixShape.strip_up_s T'' s'' = (T, s')).
+
+Callers, all discharging the hypothesis by `recarg_type_spine`: `recarg_corr`
+in `ModelFixOk.v`, and the recursive argument steps of `ModelFixSol.v`
+(Section FixProp) and `ModelFixType.v` (Section FixType), both branches each.
+
+**Statements that follow the checker (`strip_up` becomes `strip_lifts`).**
+The guard states these comparisons with `strip_lifts` since note 92
+(`FixShape.def_shape_lk`, `recarg_prefix_ok`), so the model's copies of them
+are restated to match; they are what the checker hands over, not a choice of
+the model.
+
+- `ModelFix.v`, `decompose_prods_concl`.
+  Old: `FixShape.decompose_prods t s = (Δ, T, s') -> strip_up (dconcln #|Δ| t) = T`.
+  New: `FixShape.decompose_prods t s = (Δ, T, s') -> PCUICInductiveRenaming.strip_lifts (dconcln #|Δ| t) = T`.
+  `dconcln` gains the arm `| tUpA _ _ f => go f`, as `decompose_prods` has.
+  New lemma `interp_strip_lifts g v γ t : interp g v γ (PCUICInductiveRenaming.strip_lifts t) = interp g v γ t`.
+  `decompose_prods_concl_interp` is unchanged in statement.
+- `ModelFixOk.v`, record `shape_facts`, field `sf_idx`.
+  Old: `map strip_up (skipn sh.(FixShape.fs_nup) sf_args) = List.rev (map tRel (seq 0 sh.(FixShape.fs_nidx)))`.
+  New: the same with `map PCUICInductiveRenaming.strip_lifts`.
+  Lemma `sf_idxT` likewise. New lemma
+  `interp_lift_strip_lifts g v γ n k t : interp g v γ (lift n k (PCUICInductiveRenaming.strip_lifts t)) = interp g v γ (lift n k t)`.
+- `ModelFixSol.v`: the section hypothesis of Section FixProp
+  (`map strip_up (firstn nup args') = firstn nup (to_extended_list_k ..)`) and
+  the matching field of record `block_hyps`; `ModelFixType.v`: the section
+  hypothesis of Section FixType and the matching field of record
+  `fix_block_checks`. Old: `map strip_up (firstn .. args') = ..`. New:
+  `map PCUICInductiveRenaming.strip_lifts (firstn .. args') = ..`.
+  These records are filled from the checker's reflection lemmas
+  (`ModelGlobal.v`, `ModelRealizedEnvironment.v`, `ModelGenericBlocks.v`),
+  which compile unchanged: the checker already produced the `strip_lifts`
+  form, so the old form could not have been supplied.
+
+No root statement changes. Since the model interprets both lifts as their
+bodies (`interp_strip_up`, `interp_strip_lifts`), the semantic content of
+every restated equation is the same.
+
+**Other arity lift twins added in the dependents of `ModelSound.v`**
+(mechanical, same content as the sort lift case next to them):
+`interp_genv_eq_box` and `mpos_of_comparison` (`ModelRecursive.v`),
+`interp_noccur_box` (`ModelRel.v`), `ind_occ_ok`, `interp_rename_box`,
+`interp_rename_on_box` (`ModelGenericBlockRealization.v`), `headok_ext` and
+`dconcln_add` (`ModelFixType.v`), `inst_ty_strip_sort` (`ModelFixSol.v`),
+`nested_up_reduct_typed`, `nested_up_reduct_interpretation`,
+`nested_up_of_interpretation` (`ModelNestedTypedReduction.v`),
+`decompose_prods_noocc`, `decompose_prods_rename` (`ModelNestedNewInd.v`),
+`nested_abstraction_interpretation` (`ModelNestedAbstraction.v`),
+`nested_comparison_abstraction_interpretation` and
+`nested_comparison_constructor_observation`
+(`ModelNestedComparisonAbstraction.v`),
+`nested_constructor_abstraction_observation`
+(`ModelNestedConstructorAbstraction.v`), `uniform_abstraction_owner_absent`
+(`ModelNestedUniformLocality.v`), four destruct patterns of
+`NestedMvpTarget.v`.
+
+Fixpoints over type shapes that have a default arm (`dom_noocc`, `pshape`,
+`dsetn`, `curn`, `uncn`, `dsetp`) get no arity lift arm: no proof needed one.
+
+**Alternatives rejected.**
+(a) Assume injectivity in the model, to say a typed type is never an arity
+lift: forbidden (a new hypothesis on the model roots).
+(b) Make `strip_prods` and `strip_prods_s` read through arity lifts, so the
+two decompositions agree everywhere: a pcuic and checker edit that changes
+what the guard accepts, for a case typing excludes.
+(c) Make `decompose_prods` stop at an arity lift: reverses note 92.
+
+**State.** With this, all 335 files of `setmodel/theories` build.
+
 # Block merged from `fully-annotated-syntax` (merge of 2026-11-09)
 
 On `fully-annotated-syntax` the file above was shortened (`bf14eba40`) to the

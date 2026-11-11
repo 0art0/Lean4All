@@ -95,8 +95,10 @@ Lemma decompose_prods_noocc kn t s Δ T s' : no_ind_occ kn t ->
 Proof.
   induction t in s, Δ, T, s' |- *; cbn; intros h hd; try (injection hd as _ <- _; exact h).
   { exact (IHt _ _ _ _ h hd). }
-  destruct (FixShape.decompose_prods t2 _) as [[Δ0 T0] s0] eqn:e. injection hd as _ <- _.
-  apply andb_prop in h as [_ h]. exact (IHt2 _ _ _ _ h e).
+  { destruct (FixShape.decompose_prods t2 _) as [[Δ0 T0] s0] eqn:e. injection hd as _ <- _.
+    apply andb_prop in h as [_ h]. exact (IHt2 _ _ _ _ h e). }
+  (* the decomposition reads through an arity lift, as the occurrence test does *)
+  exact (IHt2 _ _ _ _ h hd).
 Qed.
 
 Lemma decompose_prods_rec_shape kn u ars t s Δ T s' :
@@ -120,9 +122,10 @@ Proof.
   induction t in s, Δ, T, s' |- *; cbn; intros hd;
     try (injection hd as <- <- <-; exists []; split; reflexivity).
   { exact (IHt _ _ _ _ hd). }
-  destruct (FixShape.decompose_prods t2 _) as [[Δ0 T0] s0] eqn:e. injection hd as <- <- <-.
-  destruct (IHt2 _ _ _ _ e) as [Δ' [e' hl]]. rw e'. eexists; split; [reflexivity|].
-  rw !length_app hl //.
+  { destruct (FixShape.decompose_prods t2 _) as [[Δ0 T0] s0] eqn:e. injection hd as <- <- <-.
+    destruct (IHt2 _ _ _ _ e) as [Δ' [e' hl]]. rw e'. eexists; split; [reflexivity|].
+    rw !length_app hl //. }
+  exact (IHt2 _ _ _ _ hd).
 Qed.
 
 Module ModelNestedNewInd (Import Z : IZFU) (Import C : ChoiceOp Z).

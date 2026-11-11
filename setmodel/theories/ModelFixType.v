@@ -105,6 +105,8 @@ Proof.
       apply interp_ext. intros i. unfold ctx_env. destruct (_ <? _); [reflexivity|apply e]. }
     destruct h as [l [hl hu]]. exists l. split; [exact (fix_sol_ext _ _ _ _ _ _ et eb hl)|].
     intros l' hl'. apply hu. exact (fix_sol_ext _ _ _ _ _ _ (sym et) (fun k vals => sym (eb k vals)) hl').
+  - (* tUpA *)
+    exact (IHt2 _ _ e h).
 Qed.
 
 (** [headok] of the type of a closed form, read under values of its
@@ -228,7 +230,10 @@ Proof. intros <-. apply tenvn_tup. Qed.
 Lemma dconcln_add a b t : dconcln (a + b) t = dconcln b (dconcln a t).
 Proof.
   induction a as [|a IH] in t |- *; [reflexivity|].
-  up_induct t. destruct t; try (exfalso; exact nu); cbn [dconcln Nat.add]; try (destruct b; reflexivity). apply IH.
+  induction t; cbn [dconcln Nat.add]; try (destruct b; reflexivity).
+  - exact IHt.
+  - apply IH.
+  - (* the conclusion is read through an arity lift *) exact IHt2.
 Qed.
 
 Lemma tupcat_in_dsetn g v l : forall b t γ r, tup l ∈ dsetn g v #|l| t γ ->
@@ -868,7 +873,7 @@ Section FixType.
     FixShape.decompose_prods dd.(decl_type) sProp = (Δd, tInd ind' u' args', s') ->
     ind'.(inductive_mind) = kn ->
     u' = abstract_ind_instance mdecl /\
-    map strip_up (firstn nup args') = firstn nup (to_extended_list_k mdecl.(ind_params) (#|Δd| + (#|cdecl.(cstr_args)| - S q)))).
+    map PCUICInductiveRenaming.strip_lifts (firstn nup args') = firstn nup (to_extended_list_k mdecl.(ind_params) (#|Δd| + (#|cdecl.(cstr_args)| - S q)))).
   Context (hrec : forall P, rec_step g kn mdecl u0 v P ->
     forall j a x, x ∈ g.(g_ind) {| inductive_mind := kn; inductive_ind := j |} u0 v a -> P j a x).
   Context (hok : forall k, k < #|mfix| -> headok g v γ (fdty mfix k)).
@@ -1043,8 +1048,8 @@ Section FixType.
     assert (hfa : firstn nup a' ≡ map (interp g v (Fv δs)) Pf).
     { unfold a'. rw firstn_map.
       rw (_ : map (interp g w (tenvn #|Δd| (fun i => E (S mq + i)) (tup bvals))) (firstn nup args0) =
-              map (interp g w (tenvn #|Δd| (fun i => E (S mq + i)) (tup bvals))) (map strip_up (firstn nup args0))).
-      { rw map_map. apply map_ext. intros t. rw interp_strip_up. reflexivity. }
+              map (interp g w (tenvn #|Δd| (fun i => E (S mq + i)) (tup bvals))) (map PCUICInductiveRenaming.strip_lifts (firstn nup args0))).
+      { rw map_map. apply map_ext. intros t. rw interp_strip_lifts. reflexivity. }
       rw hR4 -firstn_map. exact (trans (fequal (firstn nup) hfa0) hpv). }
     have hal : #|a'| = #|args'|.
     { have h := eqS_nat _ _ (fequal (@length ZFSet) hargs). rw !length_map in h. unfold a'. rw length_map. lia. }
@@ -1062,13 +1067,16 @@ Section FixType.
       - cbn [appsA]. cbn in hbvd. rw -hbvd. cbn [uncn]. exact hBm.
       - cbn [appsA]. destruct (Sort.is_propositional sT) eqn:hsI.
         + have hty := branch_context_nth _ _ _ _ _ _ _ _ hbn hdecl' hdd. rw hty in hstrip.
-          have hdc := fst (projT2 (projT2 (decompose_prods_strip_s _ _ _ _ _ hdec))).
+          have hsp := recarg_type_spine _ _ _ _ _ _ _ _ _ _ _ _ _ _ hstrip hup.
+          have hdc := fst (projT2 (projT2 (decompose_prods_strip_s _ _ _ _ _ hsp hdec))).
           have hs0 := inst_ty_strip_sort _ _ _ _ _ _ _ _ _ _ _ _ _ _ hstrip hdc eq_refl.
           rw hsI in hs0.
           exact (sym (uncn_prop g w _ _ _ _ _ _ _ _ _ hdc (eq_sym hs0)
                         ltac:(cbn in hbvd; lia) hmem he')).
         + refine (trans (fequal (fun f => apps f _) hBm) _).
-          exact (sym (uncn_tup _ _ _ _ _ _ (fst (projT2 (decompose_prods_strip _ _ _ _ _ hdec))) hbvd)). }
+          have hty := branch_context_nth _ _ _ _ _ _ _ _ hbn hdecl' hdd. rw hty in hstrip.
+          have hsp := recarg_type_spine _ _ _ _ _ _ _ _ _ _ _ _ _ _ hstrip hup.
+          exact (sym (uncn_tup _ _ _ _ _ _ (fst (projT2 (decompose_prods_strip _ _ _ _ _ hsp hdec))) hbvd)). }
     split; [exact he'|split; [exact hx'|split; [exact ha|split; [|exact hti]]]].
     exact (transpS (fun y => y ∈ _) (sym hx') hmem').
   Qed.
@@ -2400,7 +2408,7 @@ Record fix_block_checks (shapes : list FixShape.fix_def_shape) (kn : kername) (m
     nth_error cdecl.(cstr_args) q = Some dd -> dd.(decl_body) = None ->
     FixShape.decompose_prods dd.(decl_type) sProp = (Δd, tInd ind' u' args', s') ->
     ind'.(inductive_mind) = kn ->
-    map strip_up (firstn (FixShape.uniform_prefix kn mdecl) args') =
+    map PCUICInductiveRenaming.strip_lifts (firstn (FixShape.uniform_prefix kn mdecl) args') =
       firstn (FixShape.uniform_prefix kn mdecl)
         (to_extended_list_k mdecl.(ind_params) (#|Δd| + (#|cdecl.(cstr_args)| - S q))) }.
 

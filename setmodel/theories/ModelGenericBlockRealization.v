@@ -36,6 +36,7 @@ Fixpoint ind_occ_ok (p : inductive -> bool) (t : term) : bool :=
   match t with
   | tRel _ | tVar _ | tSort _ | tConst _ _ => true
   | tUp _ _ A => ind_occ_ok p A
+  | tUpA _ _ f => ind_occ_ok p f
   | tEvar ev args => forallb (ind_occ_ok p) args
   | tProd _ _ _ A B => ind_occ_ok p A && ind_occ_ok p B
   | tLambda _ _ _ A _ t => ind_occ_ok p A && ind_occ_ok p t
@@ -161,6 +162,8 @@ Proof.
       intros vals. exact (h _).
  - (* tUp: lifts are semantically the identity *)
     destruct IHt as [IHt]. exact (IHt γ).
+ - (* tUpA: an arity lift is its body *)
+    destruct IHt2 as [IHt2]. exact (IHt2 γ).
 Qed.
 
 Lemma interp_rename f g g' v γ t : genv_rename f g g' ->
@@ -229,6 +232,8 @@ Proof.
       intros vals. unfold test_def in hd; rtoProp. exact (h _ ltac:(assumption)).
  - (* tUp: lifts are semantically the identity *)
     destruct IHt as [IHt]. exact (IHt γ ltac:(assumption)).
+ - (* tUpA: an arity lift is its body *)
+    destruct IHt2 as [IHt2]. exact (IHt2 γ ltac:(assumption)).
 Qed.
 
 Lemma interp_rename_on p f g g' v γ t : genv_rename_on p f g g' -> ind_occ_ok p t ->

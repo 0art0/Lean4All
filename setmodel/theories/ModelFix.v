@@ -338,6 +338,7 @@ Fixpoint dconcln (m : nat) (t : term) : term :=
     (fix go t :=
       match t with
       | tUp _ _ A => go A
+      | tUpA _ _ f => go f
       | tProd _ _ _ _ B => dconcln m B
       | _ => t
       end) t
@@ -838,16 +839,22 @@ Qed.
 Lemma interp_strip_up g v γ t : interp g v γ (strip_up t) = interp g v γ t.
 Proof. induction t; try reflexivity. exact IHt. Qed.
 
-(** The conclusion [decompose_prods] returns has no head lift, the
-    conclusion [dconcln] returns may keep the lifts of a type with no
-    product. *)
+Lemma interp_strip_lifts g v γ t :
+  interp g v γ (PCUICInductiveRenaming.strip_lifts t) = interp g v γ t.
+Proof. induction t; try reflexivity; [exact IHt|exact IHt2]. Qed.
+
+(** The conclusion [decompose_prods] returns has no head lift, of a type or
+    of an arity (it reads through both, TO_REVIEW note 92); the conclusion
+    [dconcln] returns may keep the lifts of a type with no product. *)
 Lemma decompose_prods_concl t s Δ T s' :
-  FixShape.decompose_prods t s = (Δ, T, s') -> strip_up (dconcln #|Δ| t) = T.
+  FixShape.decompose_prods t s = (Δ, T, s') ->
+  PCUICInductiveRenaming.strip_lifts (dconcln #|Δ| t) = T.
 Proof.
   induction t in s, Δ, T, s' |- *; cbn; try (intros h; injection h as <- <- _; reflexivity).
-  { intros h. specialize (IHt _ _ _ _ h). destruct #|Δ|; exact IHt. }
-  destruct (FixShape.decompose_prods t2 sB) as [[Δ' T'] s''] eqn:e. intros h. injection h as <- <- _.
-  rw length_app Nat.add_comm. cbn. exact (IHt2 _ _ _ _ e).
+  - intros h. specialize (IHt _ _ _ _ h). destruct #|Δ|; exact IHt.
+  - destruct (FixShape.decompose_prods t2 sB) as [[Δ' T'] s''] eqn:e. intros h. injection h as <- <- _.
+    rw length_app Nat.add_comm. cbn. exact (IHt2 _ _ _ _ e).
+  - intros h. specialize (IHt2 _ _ _ _ h). destruct #|Δ|; exact IHt2.
 Qed.
 
 Lemma decompose_prods_wfm (P : kername -> bool) k t s Δ ind u args s' :
@@ -860,6 +867,7 @@ Proof.
     injection h as <- -> _. apply andb_prop in ht as [_ hB].
     rw length_app. cbn. replace (#|Δ'| + 1 + k) with (#|Δ'| + S k) by lia. exact (IHt2 _ _ _ _ hB e).
   - intros ht h. injection h as <- <- <- <- _. apply andb_prop in ht as [_ h]. exact h.
+  - intros ht h. apply andb_prop in ht as [_ hf]. exact (IHt2 _ _ _ _ hf h).
 Qed.
 
 Lemma decompose_prods_noocc kn t s Δ T s' :
@@ -867,15 +875,16 @@ Lemma decompose_prods_noocc kn t s Δ T s' :
 Proof.
   induction t in s, Δ, T, s' |- *; cbn; try (intros ht h; injection h as <- <- _; exact ht);
     try (intros ht h; exact (IHt _ _ _ _ ht h)).
-  intros ht. destruct (FixShape.decompose_prods t2 sB) as [[Δ' T'] s''] eqn:e. intros h.
-  injection h as <- <- _. apply andb_prop in ht as [_ hB]. exact (IHt2 _ _ _ _ hB e).
+  - intros ht. destruct (FixShape.decompose_prods t2 sB) as [[Δ' T'] s''] eqn:e. intros h.
+    injection h as <- <- _. apply andb_prop in ht as [_ hB]. exact (IHt2 _ _ _ _ hB e).
+  - intros ht h. exact (IHt2 _ _ _ _ ht h).
 Qed.
 
 (** The value of an assumption of a telescope is in its type, read at the
     values of the declarations before it. *)
 Lemma decompose_prods_concl_interp g v γ t s Δ T s' :
   FixShape.decompose_prods t s = (Δ, T, s') -> interp g v γ (dconcln #|Δ| t) = interp g v γ T.
-Proof. intros h. rw -(decompose_prods_concl _ _ _ _ _ h). symmetry. apply interp_strip_up. Qed.
+Proof. intros h. rw -(decompose_prods_concl _ _ _ _ _ h). symmetry. apply interp_strip_lifts. Qed.
 
 Lemma tsat_nth g v T γ bs q d :
   tsat g v T γ bs -> nth_error T q = Some d -> d.(decl_body) = None ->

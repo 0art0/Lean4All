@@ -27,7 +27,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect}
 Theorem material_reduction_comparison Γ t u (reduced : material_reduction Σ Γ t u) :
  forall T, typing Σ Γ t T -> convSpec0 typing Σ Γ  t u T.
 Proof.
- induction reduced; intros T typed.
+ induction reduced; intros X typed.
  - exact (nested_binder_reduction_comparison (gcc:=gcc) (pst:=@comparison_positivity_stable _ _ gcc) wfΣ hInj hHeads hNorm _ _ _ n _ typed).
  - destruct (inversion_tUp typed) as [hA [hs' hl]].
    pose proof (IHreduced _ hA) as inner.
