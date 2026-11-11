@@ -663,9 +663,10 @@ Proof.
   { eexists. rewrite /mvp_arg_old nested_map_names_closed. apply mvp_abstract_closed. exact H. }
   rewrite /mvp_arg_c. destruct (mvp_inner_view Σ kn q a) as [[n t]|]; [|exact hold].
   destruct (mvp_occ_k Σ kn target md (mvp_inner_keys Σ kn target md) g (n + q) t) as [[ind' k']|]; [|exact hold].
-  destruct hold as [m0 hm0]. exists (m0 + (n + #|cs| + mvp_npars md)).
+  destruct hold as [m0 hm0]. exists (m0 + S (n + #|cs| + mvp_npars md)).
   apply mvp_rewrap_closed; [eapply closed_upwards; [exact hm0|lia]|].
-  intros M' hM. cbn. apply forallb_forall. intros x hx.
+  intros M' hM. cbn. rewrite forallb_app (mvp_ref_idx_closed _ _ _ M'); [lia|]. rewrite andb_true_r.
+  apply forallb_forall. intros x hx.
   eapply closed_upwards; [exact (proj1 (forallb_forall _ _) (mvp_params_at_closed (mvp_npars md) (n + #|cs|)) x hx)|lia].
 Qed.
 
@@ -3640,18 +3641,90 @@ Proof.
   all: try reflexivity. all: by destruct (ind_indices bd).
 Qed.
 
-Definition mvp_arg_capb (caps : list nested_binder) (ui : Instance.t) (a : term) (p : context_decl) : bool :=
+(** Run 10, stage 3 (captures below the first level): a reference to a copy
+    taking indices, each index a variable of the context whose type is,
+    syntactically, the expected index type. *)
+Fixpoint mvp_rel_inst_check (Γ : context) (rs : list term) (Δ : context) : bool :=
+  match rs, Δ with
+  | [], [] => true
+  | tRel r :: rs, d :: Δ =>
+    negb (isSome d.(decl_body)) &&
+    match nth_error Γ r with
+    | Some d' => (d.(decl_type) == lift0 (S r) d'.(decl_type)) && mvp_rel_inst_check Γ rs (subst_telescope [tRel r] 0 Δ)
+    | None => false
+    end
+  | _, _ => false
+  end.
+
+(** The τ reading of such a reference: the [p]-th index is the variable
+    of a capture whose binder type is, syntactically, the type of the
+    [p]-th index binder of the copy. *)
+Definition mvp_ccap_typeb (caps : list nested_binder) (r : term) (d : context_decl) : bool :=
+  match r with
+  | tRel r => (r <? #|caps|) &&
+    match nth_error caps (#|caps| - 1 - r) with Some c => d.(decl_type) == c.(nb_type) | None => false end
+  | _ => false
+  end.
+
+Definition mvp_ccopyref_arg_mb (caps : list nested_binder) (ui : Instance.t) (a : term) (p : context_decl) : bool :=
+  match a with
+  | tInd ind u pars =>
+    if (ind.(inductive_mind) == target) && (#|md.(ind_bodies)| <=? ind.(inductive_ind)) then
+      (u == mvp_instance md) &&
+      match nth_error (mvp_compile D kn target md).(ind_bodies) ind.(inductive_ind) with
+      | Some b =>
+        let rs := skipn #|md.(ind_params)| pars in
+        (pars == mvp_params_at #|md.(ind_params)| #|caps| ++ rs) &&
+        (subst_instance ui p.(decl_type) == tSort b.(ind_sort)) &&
+        mvp_rel_inst_check (md.(ind_params) ,,, nested_binders_context caps) rs
+          (subst_telescope (List.rev (mvp_params_at #|md.(ind_params)| #|caps|)) 0
+            (List.rev (subst_instance (mvp_instance md) b.(ind_indices)))) &&
+        forallb2 (mvp_ccap_typeb caps) rs (List.rev b.(ind_indices))
+      | None => false
+      end
+    else false
+  | _ => false
+  end.
+
+Lemma mvp_ccopyref_arg_mb_inv caps ui a p : mvp_ccopyref_arg_mb caps ui a p ->
+  ∑ j b rs, a = tInd (mkInd target j) (mvp_instance md) (mvp_params_at #|md.(ind_params)| #|caps| ++ rs) /\
+    #|md.(ind_bodies)| <= j /\ nth_error (mvp_compile D kn target md).(ind_bodies) j = Some b /\
+    subst_instance ui p.(decl_type) = tSort b.(ind_sort) /\
+    mvp_rel_inst_check (md.(ind_params) ,,, nested_binders_context caps) rs
+      (subst_telescope (List.rev (mvp_params_at #|md.(ind_params)| #|caps|)) 0
+        (List.rev (subst_instance (mvp_instance md) b.(ind_indices)))) /\
+    forallb2 (mvp_ccap_typeb caps) rs (List.rev b.(ind_indices)).
+Proof.
+  rewrite /mvp_ccopyref_arg_mb. destruct a as [| | | | | | | | | | [mind j] u pars| | | | | |]; try discriminate.
+  cbn [inductive_mind inductive_ind].
+  destruct (mind == target) eqn:e1; [|discriminate]. destruct (#|md.(ind_bodies)| <=? j) eqn:e2; [|discriminate].
+  cbn [andb]. destruct (u == mvp_instance md) eqn:e3; [|discriminate]. cbn [andb].
+  destruct (nth_error _ j) as [b|] eqn:hb; [|discriminate].
+  move=> /andP [/andP [/andP [e4 e5] hc] hty]. exists j, b, (skipn #|md.(ind_params)| pars).
+  rewrite (eqb_eq _ _ e1) (eqb_eq _ _ e3) -(eqb_eq _ _ e4).
+  split; [reflexivity|split; [exact (proj1 (Nat.leb_le _ _) e2)|split; [exact hb|split; [exact (eqb_eq _ _ e5)|split; [exact hc|exact hty]]]]].
+Qed.
+
+(** The run 9 check, kept under its own name; the current one adds the
+    reference to an indexed copy. *)
+Definition mvp_arg_s5_capb (caps : list nested_binder) (ui : Instance.t) (a : term) (p : context_decl) : bool :=
   mvp_arg_r9_capb caps ui a p || mvp_copyref_arg_mb #|caps| ui a p || mvp_lamcopyref_arg_mb #|caps| ui a p.
+
+Definition mvp_arg_capb (caps : list nested_binder) (ui : Instance.t) (a : term) (p : context_decl) : bool :=
+  mvp_arg_s5_capb caps ui a p || mvp_ccopyref_arg_mb caps ui a p.
+
+Lemma mvp_arg_capb_of_s5 caps ui a p : mvp_arg_s5_capb caps ui a p -> mvp_arg_capb caps ui a p.
+Proof. rewrite /mvp_arg_capb. by move=> ->. Qed.
 
 (** The stage 2 check, kept under its own name, implies the current one. *)
 Definition mvp_arg_s2_capb (caps : list nested_binder) (ui : Instance.t) (a : term) (p : context_decl) : bool :=
   mvp_arg_r9_capb caps ui a p || mvp_copyref_arg_mb #|caps| ui a p.
 
 Lemma mvp_arg_capb_of_s2 caps ui a p : mvp_arg_s2_capb caps ui a p -> mvp_arg_capb caps ui a p.
-Proof. rewrite /mvp_arg_capb /mvp_arg_s2_capb. by move=> ->. Qed.
+Proof. rewrite /mvp_arg_capb /mvp_arg_s5_capb /mvp_arg_s2_capb. by move=> ->. Qed.
 
 Lemma mvp_arg_capb_of_r9 caps ui a p : mvp_arg_r9_capb caps ui a p -> mvp_arg_capb caps ui a p.
-Proof. rewrite /mvp_arg_capb. by move=> ->. Qed.
+Proof. rewrite /mvp_arg_capb /mvp_arg_s5_capb. by move=> ->. Qed.
 
 (** E2 stage 1b to stage 4: the capture-mode key-argument check before the
     block parameter variable (the lifted closed argument as a last
@@ -3662,7 +3735,7 @@ Definition mvp_arg_e2s4_capb (caps : list nested_binder) (ui : Instance.t) (a : 
   mvp_clam_arg_mb caps ui a p || mvp_clamn_arg_mb caps ui a p || mvp_up_arg_okb ui a p.
 
 Lemma mvp_arg_capb_of_e2s4 caps ui a p : mvp_arg_e2s4_capb caps ui a p -> mvp_arg_capb caps ui a p.
-Proof. rewrite /mvp_arg_e2s4_capb /mvp_arg_capb /mvp_arg_r9_capb. by move=> ->. Qed.
+Proof. rewrite /mvp_arg_e2s4_capb /mvp_arg_capb /mvp_arg_s5_capb /mvp_arg_r9_capb. by move=> ->. Qed.
 
 (** The capture-mode key-argument check before E2 stage 3 (the telescope
     body is the block itself). *)
@@ -3699,7 +3772,7 @@ Definition mvp_arg_g7c2_capb (caps : list nested_binder) (ui : Instance.t) (a : 
   mvp_clam_arg_mb caps ui a p.
 
 Lemma mvp_arg_capb_of_g7c2 caps ui a p : mvp_arg_g7c2_capb caps ui a p -> mvp_arg_capb caps ui a p.
-Proof. rewrite /mvp_arg_g7c2_capb /mvp_arg_capb /mvp_arg_r9_capb. by move=> ->. Qed.
+Proof. rewrite /mvp_arg_g7c2_capb /mvp_arg_capb /mvp_arg_s5_capb /mvp_arg_r9_capb. by move=> ->. Qed.
 
 (** The pre-G7c capture-mode key-argument check. *)
 Definition mvp_arg_g7b2_capb (caps : list nested_binder) (ui : Instance.t) (a : term) (p : context_decl) : bool :=
@@ -3707,7 +3780,7 @@ Definition mvp_arg_g7b2_capb (caps : list nested_binder) (ui : Instance.t) (a : 
   mvp_cap_arg_okb caps ui a p || mvp_idirect_arg_mb #|caps| ui a p || mvp_cdirect_arg_mb caps ui a p.
 
 Lemma mvp_arg_capb_of_g7b2 caps ui a p : mvp_arg_g7b2_capb caps ui a p -> mvp_arg_capb caps ui a p.
-Proof. rewrite /mvp_arg_g7b2_capb /mvp_arg_capb /mvp_arg_r9_capb. by move=> ->. Qed.
+Proof. rewrite /mvp_arg_g7b2_capb /mvp_arg_capb /mvp_arg_s5_capb /mvp_arg_r9_capb. by move=> ->. Qed.
 
 (** The pre-G7b-2 capture-mode key-argument check. *)
 Definition mvp_arg_g7b1_capb (caps : list nested_binder) (ui : Instance.t) (a : term) (p : context_decl) : bool :=
@@ -3715,7 +3788,7 @@ Definition mvp_arg_g7b1_capb (caps : list nested_binder) (ui : Instance.t) (a : 
   mvp_cap_arg_okb caps ui a p || mvp_idirect_arg_mb #|caps| ui a p.
 
 Lemma mvp_arg_capb_of_g7b1 caps ui a p : mvp_arg_g7b1_capb caps ui a p -> mvp_arg_capb caps ui a p.
-Proof. rewrite /mvp_arg_g7b1_capb /mvp_arg_capb /mvp_arg_r9_capb. by move=> ->. Qed.
+Proof. rewrite /mvp_arg_g7b1_capb /mvp_arg_capb /mvp_arg_s5_capb /mvp_arg_r9_capb. by move=> ->. Qed.
 
 (** The pre-G7b capture-mode key-argument check; [mvp_arg_capb] only widens it. *)
 Definition mvp_arg_old_capb (caps : list nested_binder) (ui : Instance.t) (a : term) (p : context_decl) : bool :=
@@ -3723,7 +3796,7 @@ Definition mvp_arg_old_capb (caps : list nested_binder) (ui : Instance.t) (a : t
   mvp_cap_arg_okb caps ui a p.
 
 Lemma mvp_arg_capb_of_old caps ui a p : mvp_arg_old_capb caps ui a p -> mvp_arg_capb caps ui a p.
-Proof. rewrite /mvp_arg_old_capb /mvp_arg_capb /mvp_arg_r9_capb. by move=> ->. Qed.
+Proof. rewrite /mvp_arg_old_capb /mvp_arg_capb /mvp_arg_s5_capb /mvp_arg_r9_capb. by move=> ->. Qed.
 
 Definition mvp_args_capb (caps : list nested_binder) (k : mvp_key) (cmd : mutual_inductive_body) : bool :=
   forallb2 (mvp_arg_capb caps k.1.2) k.2 (List.rev cmd.(ind_params)) && mvp_cap_telescope_okb caps.
@@ -3767,7 +3840,7 @@ Qed.
 
 Lemma mvp_arg_okb_capb ui a p : mvp_arg_okb ui a p -> mvp_arg_capb [] ui a p.
 Proof.
-  intros h. rewrite /mvp_arg_capb /mvp_arg_r9_capb. change (#|@nil nested_binder|) with 0.
+  intros h. rewrite /mvp_arg_capb /mvp_arg_s5_capb /mvp_arg_r9_capb. change (#|@nil nested_binder|) with 0.
   rewrite mvp_direct_arg_mb_0 mvp_lam_arg_mb_0. rewrite /mvp_arg_okb in h.
   move/orP: h => [->|->]; [reflexivity|by rewrite orb_true_r].
 Qed.

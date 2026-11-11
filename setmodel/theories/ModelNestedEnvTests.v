@@ -3361,4 +3361,63 @@ Module ModelNestedEnvTests (Import Z : IZFU) (Import C : ChoiceOp Z).
     /\ r9_compile (r9_block (kidx_pbox (r9_lam r9_T))) = r9_compile_prev (r9_block (kidx_pbox (r9_lam r9_T))).
   Proof. repeat split; vm_compute; reflexivity. Qed.
 
+
+  (** Run 10, captures below the first level.  Shapes refused at HEAD
+      [df5edc8d0] while their level-1 analogues are accepted:
+      - [r10_C1]: [node (n : nat) (h : list (ctxbox (fun _ => T) n))], the
+        inner container [ctxbox] has an open data argument (the earlier
+        field [n], [All_local_env]-style over a context variable);
+      - [r10_C2]: [node (n : nat) (l : list (list (T n))) : T (S n)], the inner
+        key [list (T n)] captures the field [n];
+      - [r10_C3]: [node (b : pbox (fun k => list (T k))) : T 1], the inner
+        key captures the variable of the outer lambda;
+      - [r10_C4]: [node (n : nat) (h : pbox (fun _ => ctxbox (fun _ => T) n))]. *)
+  Definition r10_env := (ctxbox_name, InductiveDecl ctxbox_block) :: pbox_env.
+  Definition r10_verdicts md :=
+    (mvp_nested_cap_okb r10_env nm_source md, mvp_env_okb_x ((nm_source, InductiveDecl md) :: r10_env),
+     mvp_env_okb_n [] ((nm_source, InductiveDecl md) :: r10_env)).
+  Definition r10_ctx (l i : term) := tInd (mkInd ctxbox_name 0) [] [l; i].
+  Definition r10_blk F := nested_declaration_block nm_source Monomorphic_ctx []
+    [r9_view "T" [("leaf", ncv_result []); ("node", r9_arg nmc_nat (r9_arg F (ncv_result [])))]] [].
+  Definition r10_B1 := r10_blk (r10_ctx (r9_lam r9_T) (tRel 0)).
+  Definition r10_C1 := r10_blk (cvc_list (r10_ctx (r9_lam r9_T) (tRel 0))).
+  Definition r10_C2a := kidx_block (idx_arg (nfv_constant nmc_nat)
+    (idx_arg (kidx_list (kidx_at (tRel 0))) (ncv_result [idx_succ (tRel 1)]))).
+  Definition r10_C2 := kidx_block (idx_arg (nfv_constant nmc_nat)
+    (idx_arg (kidx_list (cvc_list (kidx_at (tRel 0)))) (ncv_result [idx_succ (tRel 1)]))).
+  Definition r10_C3a := kidx_block (idx_arg (nfv_constant (kidx_pbox (r9_lam (kidx_at (tRel 0)))))
+    (ncv_result [idx_succ idx_zero])).
+  Definition r10_C3 := kidx_block (idx_arg (nfv_constant (kidx_pbox (r9_lam (cvc_list (kidx_at (tRel 0))))))
+    (ncv_result [idx_succ idx_zero])).
+  Definition r10_C4 := r10_blk (kidx_pbox (r9_lam (r10_ctx (r9_lam r9_T) (tRel 1)))).
+  Example r10_level1_accepted : r10_verdicts r10_B1 = (true, true, true)
+    /\ r10_verdicts r10_C2a = (true, true, true) /\ r10_verdicts r10_C3a = (true, true, true).
+  Proof. repeat split; vm_compute; reflexivity. Qed.
+  (** Run 10 stage 3: [r10_C2] (an inner occurrence capturing an earlier
+      field) is now accepted; its target is the hand un-nested block
+      [T n | L1 n := lnil | lcons (T n) (L1 n) | L2 n := lnil2 | lcons2 (L1 n) (L2 n)]
+      up to names. *)
+  Definition r10_ibody nm ctors := {| nbv_name := nm; nbv_captures := []; nbv_indices := [idx_nat_binder];
+    nbv_sort := Sort.type0; nbv_elimination := IntoAny; nbv_relevance := Relevant; nbv_constructors := ctors |}.
+  Definition r10_C2_hand := nested_declaration_block nm_source Monomorphic_ctx []
+    [r10_ibody "T" [("leaf", ncv_result [idx_zero]);
+       ("node", idx_arg (nfv_constant nmc_nat) (idx_arg (nfv_recursive 2 [tRel 0]) (ncv_result [idx_succ (tRel 1)])))];
+     r10_ibody "L1" [("lnil", idx_arg (nfv_constant nmc_nat) (ncv_result [tRel 0]));
+       ("lcons", idx_arg (nfv_constant nmc_nat) (idx_arg (nfv_recursive 0 [tRel 0])
+          (idx_arg (nfv_recursive 1 [tRel 1]) (ncv_result [tRel 2]))))];
+     r10_ibody "L2" [("lnil2", idx_arg (nfv_constant nmc_nat) (ncv_result [tRel 0]));
+       ("lcons2", idx_arg (nfv_constant nmc_nat) (idx_arg (nfv_recursive 1 [tRel 0])
+          (idx_arg (nfv_recursive 2 [tRel 1]) (ncv_result [tRel 2]))))]] [].
+  Example r10_C2_accepted : r10_verdicts r10_C2 = (true, true, true)
+    /\ r9_verdicts r10_C2 = (true, true, true)
+    /\ r9_verdicts r10_C2_hand = (true, true, true)
+    /\ eqb (r9_shape (r9_compile r10_C2)) (r9_shape (r9_compile r10_C2_hand)) = true
+    /\ mvp_copies_validb pbox_env nm_source r9_tg r10_C2 = true
+    /\ E.TauCorr.tau_block_okb r9_tg (r9_compile r10_C2) = true.
+  Proof. repeat split; vm_compute; reflexivity. Qed.
+  Example r10_captures_refused : r10_verdicts r10_C1 = (false, false, false)
+    /\ r10_verdicts r10_C3 = (false, false, false)
+    /\ r10_verdicts r10_C4 = (false, false, false).
+  Proof. repeat split; vm_compute; reflexivity. Qed.
+
 End ModelNestedEnvTests.

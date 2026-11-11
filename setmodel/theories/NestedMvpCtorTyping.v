@@ -66,6 +66,18 @@ Qed.
 Section Rels.
 Context {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext).
 
+(** Run 10, stage 3: soundness of the variable-instance check. *)
+Lemma mvp_rel_inst_check_sound Γ rs Δ : wf_local Σ Γ -> mvp_rel_inst_check Γ rs Δ -> ctx_inst (typing Σ) Γ rs Δ.
+Proof.
+  intros hw. induction rs as [|t rs IH] in Δ |- *.
+  - destruct Δ; [intros _; constructor|discriminate].
+  - destruct t as [r| | | | | | | | | | | | | | | |]; try (destruct Δ; discriminate).
+    destruct Δ as [|d Δ]; [discriminate|]. cbn [mvp_rel_inst_check].
+    move=> /andP [hb h]. destruct (nth_error Γ r) as [d'|] eqn:hn; [|discriminate].
+    apply andb_prop in h as [ht h]. apply eqb_eq in ht. destruct d as [na [bo|] ty sd]; [discriminate|]. cbn in ht. subst ty.
+    apply ctx_inst_ass; [exact (type_Rel _ _ _ _ hw hn)|exact (IH _ h)].
+Qed.
+
 Lemma ctx_inst_rels Γ0 Δ Ξ :
   assumption_context Δ -> wf_local Σ (Γ0 ,,, Δ ,,, Ξ) ->
   ctx_inst (typing Σ) (Γ0 ,,, Δ ,,, Ξ) (to_extended_list_k Δ #|Ξ|)
@@ -2470,11 +2482,12 @@ Proof.
   exact (copy_wf_local_sort _ copy_params_inst_wf d s hd e).
 Qed.
 
-Lemma copy_arg_tgt (wfΣt : wf Σt.1) a p : In p cmd.(ind_params) ->
-  mvp_arg_capb ue D target md kn caps ui a p = true ->
+(** The run 9 classes (frozen as [mvp_arg_s5_capb]). *)
+Lemma copy_arg_tgt_s5 (wfΣt : wf Σt.1) a p : In p cmd.(ind_params) ->
+  mvp_arg_s5_capb ue D target md kn caps ui a p = true ->
   closedn 0 (p.(decl_type)@[ui]) × Σt ;;; md.(ind_params) ,,, Γc |- a : p.(decl_type)@[ui].
 Proof.
-  intros hp. rw /mvp_arg_capb. destruct (mvp_arg_r9_capb ue D target md caps ui a p) eqn:h9.
+  intros hp. rw /mvp_arg_s5_capb. destruct (mvp_arg_r9_capb ue D target md caps ui a p) eqn:h9.
   - intros _. destruct (copy_arg_src a p h9) as [e [hcl ht]]. split; [exact hcl|].
     have h := mvp_typing_swap _ _ _ ht. rw mvp_params_app copy_caps_fixed e (copy_param_fixed p hp) in h. exact h.
   - cbn [orb]. match goal with |- (?c || _) = true -> _ => destruct c eqn:hc end; cbn [orb]; intros hc'.
@@ -2517,6 +2530,26 @@ Proof.
     + apply (PCUICAlphaCase.alpha_convSpec0_closed (wfΣ := wfΣt)); [exact (hP na eq_refl)|exact (hP na' hrel)|].
       constructor; first [reflexivity | exact (eq_sym hrel) | idtac].
 Qed.
+
+Lemma copy_arg_tgt (wfΣt : wf Σt.1) a p : In p cmd.(ind_params) ->
+  mvp_arg_capb ue D target md kn caps ui a p = true ->
+  closedn 0 (p.(decl_type)@[ui]) × Σt ;;; md.(ind_params) ,,, Γc |- a : p.(decl_type)@[ui].
+Proof.
+  intros hp. rw /mvp_arg_capb. destruct (mvp_ccopyref_arg_mb D target md kn caps ui a p) eqn:hcc; cycle 1.
+  { rewrite orb_false_r. intros hs5. move: hs5. rw /mvp_arg_s5_capb. intros hs5. move: hs5. revert a hcc. intros a _.
+    exact (copy_arg_tgt_s5 wfΣt a p hp). }
+  { (* Run 10, stage 3: a reference to an indexed copy at variables. *) intros _.
+    destruct (mvp_ccopyref_arg_mb_inv _ _ _ _ _ _ _ _ hcc) as (j & b & rs & -> & hj & hb & hs & hck & _).
+    rw hs. split; [reflexivity|].
+    have hw : wf_local Σt (md.(ind_params) ,,, Γc) := copy_caps_wf_tgt wfΣt _ mvp_params_wf_target.
+    have ci : ctx_inst (typing Σt) (md.(ind_params) ,,, Γc) rs
+      (subst_telescope (List.rev (mvp_params_at #|md.(ind_params)| #|Γc|)) 0 (List.rev (subst_instance uabs b.(ind_indices)))).
+    { rewrite copy_caps_len. change uabs with (mvp_instance md). exact (mvp_rel_inst_check_sound _ _ _ _ hw hck). }
+    have h := mvp_type_iind Γc j b rs hb (copy_param_sort_wf p _ hp hs) hw ci.
+    rw copy_caps_len in h. exact h. }
+Qed.
+
+
 
 Lemma copy_subslet_tgt (wfΣt : wf Σt.1) : subslet Σt (md.(ind_params) ,,, Γc) (List.rev k.2) cmd.(ind_params)@[ui].
 Proof.

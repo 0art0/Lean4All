@@ -801,6 +801,12 @@ ACCEPTED with the target of the hand un-nested block: ML2 `list (pbox (fun _ => 
 (`r9_s4_refused`); stage 2/3 inner keys unchanged (`r9_s4_prev`, `mvp_inner_keys_eq_s3`). Still refused:
 inner occurrences with captures (next step). Handoff: "run 9 stage 4 DONE".
 
+Gate gaps after E2, item 3, run 10 (2026-11-11): captures below the first level, C2 class. An inner occurrence
+reached without a lambda may capture earlier fields: its copy takes them as indices, the reference carries
+`mvp_ref_idx`, new gate class `mvp_ccopyref_arg_mb`. `kidx: node (n) (l : list (list (T n))) : T (S n)` ACCEPTED
+with the target of the hand block (`r10_C2_accepted`); C1/C3/C4 still refused (`r10_captures_refused`); previous
+targets unchanged (`mvp_inner_keys_eq_s4`, `mvp_key_caps_eq_r10a`, run 9 tests). Handoff: "run 10 stages 2-3 DONE".
+
 `ModelRealizedEnvironment.v` proves typing/conversion soundness and conditional
 consistency for an explicit semantic environment satisfying the full model
 contract. Successful emission reading constructs that contract for the ordinary
