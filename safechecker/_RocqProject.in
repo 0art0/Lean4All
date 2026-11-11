@@ -51,6 +51,31 @@ theories/template-cumulativity-checker/TemplateConstructorReadback.v
 theories/template-cumulativity-checker/TemplateConversion.v
 theories/template-cumulativity-checker/TemplateConversionAgreements.v
 theories/template-cumulativity-checker/TemplateConversionBackend.v
+theories/template-cumulativity-checker/TemplateConversionExecution.v
+theories/template-cumulativity-checker/TemplateConversionDeltaFree.v
+theories/template-cumulativity-checker/TemplateConversionDeltaFreeTotality.v
+theories/template-cumulativity-checker/TemplateConversionDeltaFreeWork.v
+theories/template-cumulativity-checker/TemplateConversionDeltaFreeFusion.v
+theories/template-cumulativity-checker/TemplateConversionDeltaFreeTests.v
+theories/template-cumulativity-checker/TemplateConversionLazyHeadTests.v
+theories/template-cumulativity-checker/TemplateConversionDeltaFocus.v
+theories/template-cumulativity-checker/TemplateConversionDeltaFocusSoundness.v
+theories/template-cumulativity-checker/TemplateConversionDeltaFocusCorrectness.v
+theories/template-cumulativity-checker/TemplateConversionDeltaFocusStrict.v
+theories/template-cumulativity-checker/TemplateConversionDeltaFocusStrictSoundness.v
+theories/template-cumulativity-checker/TemplateConversionDeltaFocusStrictTests.v
+theories/template-cumulativity-checker/TemplateConversionDeltaFocusStrictNext.v
+theories/template-cumulativity-checker/TemplateConversionDeltaFocusStrictNextSoundness.v
+theories/template-cumulativity-checker/TemplateConversionDeltaFocusStrictNextTests.v
+theories/template-cumulativity-checker/TemplateConversionDeltaFreeSoundness.v
+theories/template-cumulativity-checker/TemplateConversionDeltaFreeApplications.v
+theories/template-cumulativity-checker/TemplateConversionDeltaFreeQuotTyping.v
+theories/template-cumulativity-checker/TemplateConversionDeltaFreeQuotSoundness.v
+theories/template-cumulativity-checker/TemplateConversionDeltaFreeConstantSoundness.v
+theories/template-cumulativity-checker/TemplateConversionDeltaFreeCaseSoundness.v
+theories/template-cumulativity-checker/TemplateConversionDeltaFreeSteps.v
+theories/template-cumulativity-checker/TemplateConversionDeltaFreeCorrectness.v
+theories/template-cumulativity-checker/TemplateConversionDeltaFocusTests.v
 theories/template-cumulativity-checker/TemplateConversionComparisonRanks.v
 theories/template-cumulativity-checker/TemplateConversionCumul.v
 theories/template-cumulativity-checker/TemplateConversionCumulSound.v
@@ -75,6 +100,12 @@ theories/template-cumulativity-checker/TemplateConversionVerdicts.v
 theories/template-cumulativity-checker/TemplateIndCheck.v
 theories/template-cumulativity-checker/TemplateRecursiveTyping.v
 
+theories/template-cumulativity-checker/TemplateConversionHeadStable.v
+theories/template-cumulativity-checker/TemplateConversionHeadStableEliminations.v
+theories/template-cumulativity-checker/TemplateConversionHeadStableComplete.v
+theories/template-cumulativity-checker/TemplateConversionDeltaFocusStrictProgress.v
+theories/template-cumulativity-checker/TemplateConversionDeltaFreePrefixWork.v
+theories/template-cumulativity-checker/TemplateConversionDeltaFreePrefixWorkEliminations.v
 # template-typechecker
 theories/template-typechecker/GuardChecker/PCUICUncheckedGuard.v
 theories/template-typechecker/PCUICSafeConversion.v
@@ -218,6 +249,7 @@ theories/almost-untyped-template-checker/UntypedNeutralSoundness.v
 theories/almost-untyped-template-checker/UntypedRecordCompleteness.v
 theories/almost-untyped-template-checker/UntypedRecordSoundness.v
 theories/almost-untyped-template-checker/UntypedRelevance.v
+theories/almost-untyped-template-checker/UntypedSource.v
 
 # Structural lazy-delta comparison and its refinement proofs.
 theories/template-cumulativity-checker/TemplateConversionDeltaHeights.v
@@ -234,3 +266,38 @@ theories/almost-untyped-template-checker/UntypedLazyDeltaSoundness.v
 theories/almost-untyped-template-checker/UntypedLazyDeltaTests.v
 
 theories/almost-untyped-template-checker/UntypedLazyDeltaCompleteness.v
+
+theories/almost-untyped-template-checker/UntypedRecursiveSoundness.v
+
+theories/almost-untyped-template-checker/UntypedRecursiveCompleteness.v
+
+theories/almost-untyped-template-checker/UntypedRecursiveTests.v
+
+
+theories/template-cumulativity-checker/TemplateRecursiveExecutionTests.v
+
+theories/template-cumulativity-checker/TemplateConversionRun.v
+
+theories/template-cumulativity-checker/TemplateProductionComparisonTests.v
+theories/template-cumulativity-checker/TemplateConversionSourceGuards.v
+
+theories/template-cumulativity-checker/TemplateConversionLazyHead.v
+
+theories/template-cumulativity-checker/TemplateConversionLazyHeadGraph.v
+theories/template-cumulativity-checker/TemplateConversionLazyHeadTestFixtures.v
+
+theories/template-cumulativity-checker/TemplateConversionDeltaFreePrefixWorkApplications.v
+
+theories/template-cumulativity-checker/TemplateConversionDeltaFreePrefixWorkComplete.v
+
+theories/template-cumulativity-checker/TemplateConversionDeltaFreeProgress.v
+
+theories/template-cumulativity-checker/TemplateConversionDeltaFreeBlockedFocus.v
+
+theories/template-cumulativity-checker/TemplateConversionLazyHeadArguments.v
+
+theories/template-cumulativity-checker/TemplateConversionLazyHeadSoundness.v
+
+theories/template-cumulativity-checker/TemplateConversionLazyHeadTotality.v
+
+theories/template-cumulativity-checker/TemplateConversionLazyHeadDomain.v

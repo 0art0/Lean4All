@@ -132,10 +132,18 @@ def main() -> None:
     parser.add_argument("--repeat", type=int, default=20)
     parser.add_argument("--height-scheduling", action="store_true",
                         help="compare different constant heads against the argument-first worker")
+    parser.add_argument("--under-binder", action="store_true",
+                        help="compare applications inside an unused lambda")
+    parser.add_argument("--template-typechecking", action="store_true",
+                        help="measure the completed Template inference comparison entry")
+    parser.add_argument("--staged", action="store_true",
+                        help="measure Template comparison with an additional pending signature")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     if args.repeat < 1 or any(depth < 0 for depth in args.depths):
         parser.error("repeat must be positive and depths must be nonnegative")
+    if args.staged:
+        args.template_typechecking = True
     root = args.source.resolve()
     args.workdir.mkdir(parents=True, exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix="lazy-delta-", dir=args.workdir.resolve()))
@@ -144,10 +152,23 @@ def main() -> None:
     env["OCAMLPATH"] = str(template_dir(root)) + (":" + env["OCAMLPATH"] if env.get("OCAMLPATH") else "")
     runtime_sources = [
         "safechecker/theories/template-cumulativity-checker/TemplateConversionDeltaHeights.v",
+        "safechecker/theories/template-cumulativity-checker/TemplateConversionPartial.v",
+        "safechecker/theories/template-cumulativity-checker/TemplateConversionTwoContexts.v",
+        "safechecker/theories/template-cumulativity-checker/TemplateConversionBackend.v",
+        "safechecker/theories/template-cumulativity-checker/TemplateConversionExecution.v",
+        "safechecker/theories/template-cumulativity-checker/TemplateConversionDeltaFree.v",
+        "safechecker/theories/template-cumulativity-checker/TemplateConversionDeltaFocus.v",
+        "safechecker/theories/template-cumulativity-checker/TemplateConversionDeltaFocusStrict.v",
+        "safechecker/theories/template-cumulativity-checker/TemplateConversionDeltaFocusStrictNext.v",
+        "safechecker/theories/template-cumulativity-checker/TemplateConversionLazyHead.v",
         "safechecker/theories/template-cumulativity-checker/TemplateConversionLazyDelta.v",
         "safechecker/theories/template-cumulativity-checker/TemplateConversionLazyDeltaBackend.v",
         "safechecker/theories/almost-untyped-template-checker/UntypedConversion.v",
     ]
+    if args.template_typechecking:
+        runtime_sources.append("safechecker/theories/template-typechecker/TemplateDirectConversionModel.v")
+    if args.staged:
+        runtime_sources.append("safechecker/theories/template-typechecker/TemplateStaged.v")
     source_hashes = {}
     for filename in runtime_sources:
         path = root / filename
@@ -165,7 +186,48 @@ def main() -> None:
         def build(command: list[str]) -> None:
             subprocess.run(prefix + command, cwd=work, env=env, check=True, stdout=log, stderr=log)
 
-        (work / "LazyDeltaBench.v").write_text(HEIGHT_SOURCE if args.height_scheduling else ROCQ_SOURCE)
+        source = HEIGHT_SOURCE if args.height_scheduling else ROCQ_SOURCE
+        if args.under_binder:
+            source = source.replace("Definition bench_left :=", "Definition bench_left_core :=", 1)
+            source = source.replace("Definition bench_right (fallback", "Definition bench_right_core (fallback", 1)
+            marker = "Definition bench_reference declarations fallback :="
+            wrapper = ("Definition bench_left := T.tLambda bench_na bench_universe bench_left_core.\n"
+                       "Definition bench_right fallback := T.tLambda bench_na bench_universe (bench_right_core fallback).\n")
+            source = source.replace(marker, wrapper + marker, 1)
+        if args.template_typechecking:
+            source = source.replace("From MetaRocq.SafeChecker Require Import TemplateConversion.",
+                "From MetaRocq.SafeChecker Require Import TemplateConversion TemplateDirectConversionModel.", 1)
+            source = source.replace("untyped_reference_conversion declarations", "infer_template_backend_conversion_reference declarations")
+            source = source.replace("untyped_argument_conversion declarations", "infer_template_backend_conversion_reference declarations")
+            source = source.replace("untyped_conversion declarations", "infer_template_backend_conversion declarations")
+        if args.staged:
+            source = source.replace("From MetaRocq.SafeChecker Require Import TemplateConversion TemplateDirectConversionModel.",
+                "From MetaRocq.SafeChecker Require Import TemplateConversion TemplateDirectConversionModel TemplateStaged.", 1)
+            start = source.index("Definition bench_reference declarations fallback :=")
+            source = source[:start] + r'''
+Definition bench_signature : template_mutual_signature :=
+ {| signature_finite := Finite; signature_npars := 0; signature_npars_rec := 0;
+    signature_params := [];
+    signature_bodies := [{| signature_name := "pending"; signature_indices := [];
+      signature_sort := Sort.type0; signature_type := bench_type;
+      signature_relevance := Relevant |}];
+    signature_universes := Monomorphic_ctx; signature_variance := None |}.
+Definition bench_staged declarations :=
+ (bench_kn "pending", template_pending bench_signature) :: stage_completed declarations.
+Definition bench_reference declarations fallback :=
+ let ds := bench_staged declarations in
+ @infer_template_backend_conversion_reference (staged_completed_view ds)
+   template_exact_universes (staged_split_backend ds template_exact_universes)
+   [] bench_left (bench_right fallback).
+Definition bench_lazy declarations fallback :=
+ let ds := bench_staged declarations in
+ @infer_template_backend_conversion (staged_completed_view ds)
+   template_exact_universes (staged_split_backend ds template_exact_universes)
+   [] bench_left (bench_right fallback).
+Extraction Language OCaml.
+Separate Extraction bench_declarations bench_reference bench_lazy.
+'''
+        (work / "LazyDeltaBench.v").write_text(source)
         build(["rocq", "compile", *mappings, "LazyDeltaBench.v"])
         files = sorted(p.name for p in work.iterdir() if p.suffix in (".ml", ".mli"))
         ordered = subprocess.check_output(prefix + ["ocamldep", "-sort", *files], cwd=work, env=env, text=True).split()
@@ -178,6 +240,9 @@ def main() -> None:
         objects = [str(Path(f).with_suffix(".cmo")) for f in ordered if f.endswith(".ml")]
         build([*compiler, "-linkpkg", "-o", "lazy-delta-bench", *objects, "BenchMain.cmo"])
     output = subprocess.check_output([str(work / "lazy-delta-bench")], cwd=work, env=env, text=True)
+    for filename, expected in source_hashes.items():
+        if hashlib.sha256((root / filename).read_bytes()).hexdigest() != expected:
+            raise RuntimeError(f"runtime source changed during benchmark: {filename}")
     result = {
         "mode": "different-head-height-scheduling" if args.height_scheduling else "same-head-argument-probe",
         "source_commit": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip(),
@@ -188,6 +253,9 @@ def main() -> None:
         "rocq_version": subprocess.check_output(prefix + ["rocq", "--print-version"], cwd=work, env=env, text=True).strip(),
         "ocaml_version": subprocess.check_output(prefix + ["ocamlc", "--version"], cwd=work, env=env, text=True).strip(),
         "build_directory": str(work),
+        "under_binder": args.under_binder,
+        "template_typechecking": args.template_typechecking,
+        "staged": args.staged,
         "samples": [json.loads(line) for line in output.splitlines()],
     }
     rendered = json.dumps(result, indent=2) + "\n"

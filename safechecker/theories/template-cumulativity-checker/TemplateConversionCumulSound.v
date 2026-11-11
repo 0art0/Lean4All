@@ -247,4 +247,29 @@ Proof.
   apply (proj2 (computational_pfix_graph_iff (B := template_cumul_response) _ _ _)) in ev.
   exact (funind_graph _ _ _ _ _ cumul_step_sound Logic.I ev _ _ _ _ _ _ eq_refl hB hA eq_refl).
 Qed.
+Lemma cumul_policy_step_sound probe :
+  funind (template_cumul_policy_step (template_universes Σ) run probe)
+    (fun _ => True) cumul_post.
+Proof.
+ intros [Γt Bt At] _. destruct probe; [|exact (cumul_step_sound _ I)].
+ cbn [template_cumul_policy_step orec_bind o_lift orec_ind_step]. intros hc.
+ destruct (value _ hc) as [[]|] eqn:EC; cbn [orec_ind_step].
+ - intros Γ B A sB sA plan e hB hA hr.
+   injection e as -> -> ->; injection hr as <-.
+   apply cumul_conv_leaf. apply (conv _ _ _ _ _ hB hA).
+   now apply (proj2 (hasdef_equiv _ _ hc)).
+ - exact (cumul_step_sound _ I).
+ - exact (cumul_step_sound _ I).
+Qed.
+
+Theorem template_cumul_policy_sound probe {Γ B A sB sA plan} :
+  typing Σ Γ B (tSort sB) -> typing Σ Γ A (tSort sA) ->
+  template_cumul_policy_with (template_universes Σ) run probe
+    (trans_local Γ) (trans B) (trans A) ↦ Some (Some plan) ->
+  cumul_sound Γ B A plan.
+Proof.
+ intros hB hA ev. unfold template_cumul_policy_with in ev.
+ apply (proj2 (computational_pfix_graph_iff (B := template_cumul_response) _ _ _)) in ev.
+ exact (funind_graph _ _ _ _ _ (cumul_policy_step_sound probe) I ev _ _ _ _ _ _ eq_refl hB hA eq_refl).
+Qed.
 End CumulSound.

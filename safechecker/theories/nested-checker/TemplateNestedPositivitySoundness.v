@@ -700,7 +700,7 @@ Context {cf:checker_flags}{gc:GuardChecker} {pc : PositivityCriterion} {pst : Po
  (hComparison:DeclarativeComparisonInjectivity Σ)
  {declarations:Ast.Env.global_declarations}
  (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some declarations).
-Let run:=template_split_run declarations(template_universes Σ).
+Let run:=@nested_backend_reader declarations(template_universes Σ) (template_completed_backend declarations (template_universes Σ)).
 Lemma nested_sprop_same (r s:sort) (same:Sort.is_sprop r=Sort.is_sprop s): r=sSProp <-> s=sSProp.
 Proof. destruct r,s;cbn in *;split;intro e;first[reflexivity|discriminate]. Qed.
 (** Note 72: a raise keeps the proof status of its ends. *)
@@ -1087,7 +1087,7 @@ Context {cf:checker_flags}{gc:GuardChecker} {pc : PositivityCriterion} {pst : Po
     selected-head accessibility witness. *)
 Theorem nested_kernel_proof_abstraction_total owner marker u nrec Γ t P parameters
  (typed:typing Σ Γ t P)(sorted:typing Σ Γ P(tSort sSProp)):
- nested_typed_abstraction declarations(template_split_run declarations(template_universes Σ))
+ nested_typed_abstraction declarations(nested_completed_reader declarations(template_universes Σ))
    owner marker u nrec(trans_local Γ)parameters(trans t) ↦
    (if template_no_ind_occ owner.(inductive_mind)(trans t)then Some(trans t)else None).
 Proof.
@@ -1121,7 +1121,7 @@ Context {cf:checker_flags}{gc:GuardChecker} {pc : PositivityCriterion} {pst : Po
  (hNorm:TypingCertificates.DeepNormalizationIn Σ)(hComparison:DeclarativeComparisonInjectivity Σ)
  {declarations:Ast.Env.global_declarations}
  (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some declarations).
-Let run:=template_split_run declarations(template_universes Σ).
+Let run:=@nested_backend_reader declarations(template_universes Σ) (template_completed_backend declarations (template_universes Σ)).
 Let view:=template_completed_environment_view wfΣ declarations translated.
 Lemma nested_source_nonproof_classified Γ t(nonproof:nested_typed_nonproof Σ Γ t):
  ∥∑ s,(nested_source_sort_with run(trans_local Γ)(trans t) ↦ Some s)*(s<>sSProp)∥.

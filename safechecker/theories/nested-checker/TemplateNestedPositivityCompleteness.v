@@ -394,7 +394,7 @@ Import ssreflect ssrbool.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Section Coverage.
-Context(declarations:Ast.Env.global_declarations)(run:forall q,partial(template_split_response q))
+Context(declarations:Ast.Env.global_declarations)(run:nested_typed_reader)
  (owner marker:inductive)(u:Instance.t)(nrec:nat).
 Let worker:=nested_typed_candidate_body declarations run owner marker u nrec.
 Lemma nested_typed_candidate_execution_classified Γ parameters t results s

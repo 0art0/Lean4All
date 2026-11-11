@@ -13,6 +13,7 @@ Set Default Goal Selector "!".
 
 Section Graph.
 Context (Σ : E.global_declarations) (universes : template_universe_comparison).
+Context `{backend : template_split_backend Σ universes}.
 Let body := Untyped.step Σ universes.
 Local Abbreviation exec := (orec_returns body).
 
@@ -50,32 +51,69 @@ Proof.
  intro h. eapply graph_functional; [apply computational_pfix_graph|exact execution].
 Qed.
 
+(** Entry and observation lemmas for the recursive execution policy. *)
+Lemma untyped_recursive_graph_value q result :
+ graph (UntypedRecursive.step Σ universes) q result ->
+ untyped_recursive_run Σ universes q ↦ result.
+Proof. apply (proj1 (computational_pfix_graph_iff _ _ _)). Qed.
+
+Lemma recursive_enter Γ t u observed result
+ (probed : UntypedRecursive.probe Σ universes Γ t u ↦ observed) :
+ (match observed with
+ | Some true => result = Some true
+ | _ => orec_returns (UntypedRecursive.step Σ universes)
+       (Untyped.step Σ universes (untyped_conv Γ t u)) result
+ end) -> graph (UntypedRecursive.step Σ universes) (untyped_conv Γ t u) result.
+Proof.
+ intro tail. unfold graph. cbn [UntypedRecursive.step].
+ refine (@grd_graph untyped_request untyped_response
+   (UntypedRecursive.step Σ universes) (untyped_conv Γ t u)
+   (defined (UntypedRecursive.probe Σ universes Γ t u)) _ result (proj1 probed) _).
+ change (@orec_graph untyped_request untyped_response
+   (UntypedRecursive.step Σ universes) (untyped_conv Γ t u)
+   (match value (UntypedRecursive.probe Σ universes Γ t u) (proj1 probed) with
+   | Some true => o_ret (Some true)
+   | _ => Untyped.step Σ universes (untyped_conv Γ t u)
+   end) result).
+ rewrite (proj2 probed (proj1 probed)). destruct observed as [[|]|]; cbn in tail.
+ - subst result. constructor.
+ - now apply orec_returns_graph.
+ - now apply orec_returns_graph.
+Qed.
+
 (** ** Induction over the call graph
 
     [returns_under P tree r] is an execution of [tree] whose recursive calls
     additionally satisfy [P]. A step property that holds under [P] for every
     request holds of every value of the graph. *)
+(** Semantic executions retain the recursive results needed by soundness,
+    independently of the machine that produced them. This permits the lazy
+    engine to reuse the step proofs without fabricating reference executions. *)
+Inductive semantic_returns (P : forall q, untyped_response q -> Prop) {C : Type} :
+    orec untyped_request untyped_response C -> C -> Prop :=
+| under_ret x : semantic_returns P (o_ret x) x
+| under_guard (Q : hProp) (k : Q -> orec untyped_request untyped_response C) result (h : Q) :
+    semantic_returns P (k h) result -> semantic_returns P (o_grd Q k) result
+| under_call q (k : untyped_response q -> orec untyped_request untyped_response C) value result :
+    P q value -> semantic_returns P (k value) result -> semantic_returns P (o_rec q k) result.
+Derive Signature for semantic_returns.
+
+Definition returns_under (_ : E.global_declarations) (_ : template_universe_comparison)
+    (P : forall q, untyped_response q -> Prop) {C : Type}
+    (tree : orec untyped_request untyped_response C) (result : C) := semantic_returns P tree result.
+
 Section Induction.
 Context (P : forall q, untyped_response q -> Prop).
-
-Inductive returns_under {C : Type} : orec untyped_request untyped_response C -> C -> Prop :=
-| under_ret x : returns_under (o_ret x) x
-| under_guard (Q : hProp) (k : Q -> orec untyped_request untyped_response C) result (h : Q) :
-    returns_under (k h) result -> returns_under (o_grd Q k) result
-| under_call q (k : untyped_response q -> orec untyped_request untyped_response C) value result :
-    graph body q value -> P q value -> returns_under (k value) result ->
-    returns_under (o_rec q k) result.
-Derive Signature for returns_under.
-
-Context (step_sound : forall q result, returns_under (body q) result -> P q result).
+Local Notation under := (returns_under Σ universes P).
+Context (step_sound : forall q result, under (body q) result -> P q result).
 
 Lemma orec_graph_under q (tree : orec untyped_request untyped_response (untyped_response q)) result :
- orec_graph body tree result -> returns_under tree result.
+ orec_graph body tree result -> under tree result.
 Proof.
  intro execution. induction execution.
  - constructor.
  - econstructor. exact IHexecution.
- - econstructor; [exact execution1|apply step_sound; exact IHexecution1|exact IHexecution2].
+ - econstructor; [apply step_sound; exact IHexecution1|exact IHexecution2].
 Qed.
 
 Theorem untyped_graph_ind q result : graph body q result -> P q result.
@@ -85,14 +123,14 @@ End Induction.
 (** Decomposition of the checker's combinators under [returns_under]. *)
 Section Decomposition.
 Context (P : forall q, untyped_response q -> Prop).
-Local Abbreviation under := (returns_under P).
+Local Abbreviation under := (returns_under Σ universes P).
 
 Lemma under_ret_inv {C} (x y : C) : under (o_ret x) y -> x = y.
 Proof. intro execution. depelim execution. reflexivity. Qed.
 
 Lemma under_call_inv {C} q (k : untyped_response q -> orec untyped_request untyped_response C) result :
  under (o_rec q k) result ->
- exists value, graph body q value /\ P q value /\ under (k value) result.
+ exists value, True /\ P q value /\ under (k value) result.
 Proof. intro execution. depelim execution. exists value. auto. Qed.
 
 Lemma under_bind_inv {X Y} (tree : Untyped.action X) (k : X -> Untyped.action Y) y :
@@ -212,3 +250,17 @@ Proof.
 Qed.
 End Decomposition.
 End Graph.
+
+(** Soundness induction is independent of the reference evaluator. *)
+Theorem untyped_machine_graph_ind
+    (machine : forall q, orec untyped_request untyped_response (untyped_response q))
+    (P : forall q, untyped_response q -> Prop)
+    (step_sound : forall q result, semantic_returns P (machine q) result -> P q result)
+    q result : graph machine q result -> P q result.
+Proof.
+  intro execution. apply step_sound.
+  induction execution.
+  - constructor.
+  - econstructor. exact IHexecution.
+  - econstructor; [apply step_sound; exact IHexecution1|exact IHexecution2].
+Qed.

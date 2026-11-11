@@ -6,7 +6,9 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec
   PCUICAnnotatedCumulTyping PCUICAnnotatedSpine PCUICConversionBoundary PCUICWfUniverses.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalSound PCUICNormalCertificate
   PCUICNormalInjectivity PCUICDeepNormal PCUICComputationalNormalCertification PCUICChainCollapse.
-From MetaRocq.PCUIC Require Import PCUICAnnotatedTypingUnique PCUICAnnotatedTypingBoundary.
+From MetaRocq.PCUIC Require Import PCUICAnnotatedTypingUnique PCUICAnnotatedTypingBoundary PCUICAnnotatedProjection.
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormalValueInjectivity.
+From MetaRocq.SafeChecker Require TemplateConversionSimulations.
 From MetaRocq.Template Require Ast AstUtils.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFoundations
@@ -205,6 +207,87 @@ Proof.
     match goal with v : PCUICAst.prim_val |- _ => destruct v as [tag payload] end.
     destruct tag; destruct payload; reflexivity.
 Qed.
+Lemma projection_source_sound {Γ p u pars s c A v rawargs raw}
+ (typed : typing Σ Γ (tProj p u pars s c) A)
+ (head : AstUtils.decompose_app (trans c) = (Ast.tConstruct p.(proj_ind) 0 v,rawargs))
+ (field : nth_error rawargs (p.(proj_npars) + p.(proj_arg)) = Some raw) :
+ ∑ target, trans target = raw × typing Σ Γ target A ×
+   convSpec0 typing Σ Γ (tProj p u pars s c) target A.
+Proof.
+ destruct (annotated_projection_inversion typed) as [md [id [cd [pd [decl [valid [scrutinee rest]]]]]]].
+ destruct (TemplateConversionSimulations.TemplateConversionSimulation.template_trans_constructor_inv
+   wfΣ hInj hNorm scrutinee head) as [args [source translated]].
+ subst c. rewrite <- translated, nth_error_map in field.
+ destruct (nth_error args (p.(proj_npars) + p.(proj_arg))) as [arg|] eqn:selected;
+   cbn in field; [|discriminate]. injection field as <-.
+ assert (instances : normal_form_eqb Σ (normal_instance u) (normal_instance v) = true).
+ { apply normal_instance_eqb_spec. symmetry.
+   exact (typed_constructor_inductive_instances wfΣ hInj hNorm scrutinee). }
+ assert (step : PCUICDeepNormal.whred1 Σ Γ
+   (tProj p u pars s (tConstruct p.(proj_ind) 0 v args)) arg).
+ { apply PCUICDeepNormal.dn_proj; assumption. }
+ destruct (ComputationalCertification.computation_step_sound wfΣ hNorm hInj hHeads step typed)
+   as [checked converted]. exists arg. repeat split; assumption || reflexivity.
+Qed.
+Lemma prepare_zeta_sound t Γ A : typing Σ Γ t A ->
+  ∑ u, trans u = prepare_zeta (trans t) × typing Σ Γ u A × convSpec0 typing Σ Γ t u A.
+Proof.
+ revert Γ A. induction t; intros Γ result typed;
+   try solve [match type of typed with typing _ _ ?source _ =>
+     exists source; split; [reflexivity|split; [exact typed|now apply conv_Refl]] end].
+ - destruct (inversion_tUp typed) as [inside [target_sort ordered]].
+   destruct (IHt _ _ inside) as [next [erased [checked converted]]].
+   pose proof (conv_Up typing Σ Γ t next s s' s s'
+     (typing_wf_sort wfΣ inside) target_sort (typing_wf_sort wfΣ inside) target_sort
+     (eq_sort_refl s) (eq_sort_refl s') ordered ordered converted) as lifted.
+   pose proof (conversion_retype wfΣ lifted typed) as whole.
+   exists (tUp s s' next). split; [exact erased|].
+   split; [exact (snd (conv_typing wfΣ _ _ _ _ whole))|exact whole].
+ - match type of typed with
+   | typing _ _ (PCUICAst.tLetIn ?na ?s ?v ?D ?body ?T) _ =>
+     assert (step : PCUICDeepNormal.whred1 Σ Γ
+       (PCUICAst.tLetIn na s v D body T) (body{0:=v})) by apply PCUICDeepNormal.dn_zeta;
+     destruct (ComputationalCertification.computation_step_sound wfΣ hNorm hInj hHeads step typed)
+       as [checked converted];
+     exists (body{0:=v})
+   end.
+   split; [cbn [trans prepare_zeta]; unfold PCUICAst.subst1; now rewrite trans_subst|].
+   split; assumption.
+ - match type of typed with typing _ _ ?source _ => exists source end.
+   split; [cbn [trans]; now rewrite prepare_zeta_mkApps|split; [exact typed|now apply conv_Refl]].
+ - exists (tInd ind ui args). split; [destruct args; reflexivity|split; [exact typed|now apply conv_Refl]].
+ - exists (tConstruct ind n ui args). split; [destruct args; reflexivity|split; [exact typed|now apply conv_Refl]].
+ - match type of typed with
+   | typing _ _ (PCUICAst.tProj ?proj ?inst ?params ?sort ?scrutinee) _ =>
+     destruct (projection_field proj (trans scrutinee)) as [field|] eqn:found;
+     [|exists (PCUICAst.tProj proj inst params sort scrutinee);
+       split; [cbn [trans prepare_zeta]; now rewrite found|split; [exact typed|now apply conv_Refl]]]
+   end.
+   cbn [trans prepare_zeta]. rewrite found.
+   unfold projection_field in found.
+   destruct (AstUtils.decompose_app (trans t)) as [head args] eqn:decomposed.
+   destruct head; cbn beta iota zeta in found; try discriminate.
+   match type of decomposed with
+   | _ = (Ast.tConstruct _ ?index _,_) => destruct index
+   end; cbn beta iota zeta in found; [|discriminate].
+   match type of found with
+   | context [eqb ?owner ?expected] => destruct (eqb owner expected) eqn:matches
+   end; [|discriminate].
+   apply eqb_eq in matches. rewrite matches in decomposed.
+   exact (projection_source_sound typed decomposed found).
+ - exists (tPrim prim). split; [|split; [exact typed|now apply conv_Refl]].
+   destruct prim as [tag payload]; destruct tag; destruct payload; reflexivity.
+Qed.
+Lemma prepare_head_sound t Γ A : typing Σ Γ t A ->
+ ∑ u, trans u = prepare_head (trans t) × typing Σ Γ u A × convSpec0 typing Σ Γ t u A.
+Proof.
+ intro typed. unfold prepare_head. destruct (head_needs_preparation (trans t));
+ [|exists t; split; [reflexivity|split; [exact typed|now apply conv_Refl]]].
+ destruct (prepare_zeta_sound t Γ A typed) as [middle [erased [checked first]]].
+ destruct (expose_beta_sound middle Γ A checked) as [last [erasedLast [checkedLast final]]].
+ exists last. split; [now rewrite <- erased|]. split; [exact checkedLast|].
+ eapply conv_Trans; [exact (typing_closed_context typed)|exact first|exact final].
+Qed.
 End BetaSoundness.
 
 Section PrefixSoundness.
@@ -226,13 +309,13 @@ Proof.
   split; [exact typed|]. eapply conv_Trans;
     [exact (typing_closed_context (fst (conv_typing wfΣ _ _ _ _ first)))|exact first|exact step].
 Qed.
-Lemma unfold_beta_sound t Γ A : typing Σ Γ t A -> forall raw,
-  unfold_head declarations (trans t) = Some raw -> rewrites Γ A t (expose_beta raw).
+Lemma unfold_prepared_sound t Γ A : typing Σ Γ t A -> forall raw,
+  unfold_head declarations (trans t) = Some raw -> rewrites Γ A t (prepare_head raw).
 Proof.
   intros typed raw computed.
   destruct (unfold_head_sound wfΣ constants _ _ _ typed _ computed)
     as [middle [erased [checked first]]].
-  destruct (expose_beta_sound wfΣ hNorm hInj hHeads _ _ _ checked)
+  destruct (prepare_head_sound wfΣ hNorm hInj hHeads _ _ _ checked)
     as [last [elast [tlast final]]].
   eapply rewrites_trans; [exact first|]. exists last. split;
     [now rewrite <- erased|split; assumption].
@@ -244,14 +327,15 @@ Proof.
   intros left right. apply next_preserves.
   - now apply rewrites_refl.
   - now apply rewrites_refl.
-  - now apply unfold_beta_sound.
-  - now apply unfold_beta_sound.
+  - now apply unfold_prepared_sound.
+  - now apply unfold_prepared_sound.
 Qed.
 Lemma steps_sound p q (path : steps declarations p q) :
   forall t u Γ A B, p = (trans t,trans u) -> typing Σ Γ t A -> typing Σ Γ u B ->
   rewrites Γ A t q.1 × rewrites Γ B u q.2.
 Proof.
-  induction path as [p q step|p r q step rest IH]; intros t u Γ A B erased left right; subst p.
+  induction path as [p|p q step|p r q step rest IH]; intros t u Γ A B erased left right; subst p.
+  - split; now apply rewrites_refl.
   - exact (next_sound t u Γ A B left right _ step).
   - destruct (next_sound t u Γ A B left right _ step)
       as [[t1 [et1 [ct1 dt1]]] [u1 [eu1 [cu1 du1]]]].
@@ -264,6 +348,15 @@ Theorem schedule_sound t u Γ A B : typing Σ Γ t A -> typing Σ Γ u B ->
   rewrites Γ A t q.1 × rewrites Γ B u q.2.
 Proof.
   intros left right q computed.
-  exact (steps_sound _ _ (schedule_steps _ _ _ computed) t u Γ A B eq_refl left right).
+  assert (ready : forall source T, typing Σ Γ source T ->
+    rewrites Γ T source (prepare_head (trans source))).
+  { intros source T typed. now apply prepare_head_sound. }
+  destruct (ready t A left) as [t' [erasedL [typedL prefixL]]].
+  destruct (ready u B right) as [u' [erasedR [typedR prefixR]]].
+  pose proof (path := schedule_steps _ _ _ computed).
+  assert (erased : (prepare_head (trans t),prepare_head (trans u)) = (trans t',trans u'))
+    by now rewrite erasedL, erasedR.
+  destruct (steps_sound _ _ path t' u' Γ A B erased typedL typedR) as [endL endR].
+  split; eapply rewrites_trans; eassumption.
 Qed.
 End PrefixSoundness.

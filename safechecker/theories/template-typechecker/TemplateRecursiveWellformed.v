@@ -1,3 +1,4 @@
+From MetaRocq.PCUIC.Conversion Require PCUICNormalCoreSize.
 (* Distributed under the terms of the MIT license. *)
 (** * The syntactic restrictions on recursive blocks, on Template syntax
 
@@ -370,12 +371,7 @@ Proof using wfΣ hInj gcc pc pst.
   - match goal with p : prim_val |- _ => destruct p as [? []]; discriminate end.
 Qed.
 
-Lemma direct_strip_up_typed {Γ t T} :
-  Σ ;;; Γ |- t : T -> ∑ T', Σ ;;; Γ |- strip_up t : T'.
-Proof using Type.
-  induction t in T |- *; intro h; cbn [strip_up]; try (now exists T).
-  destruct (PCUICConversionBoundary.inversion_tUp h) as [code _]. exact (IHt _ code).
-Qed.
+
 
 Lemma direct_decompose_typed {Γ Δ t T} :
   Σ ;;; Γ ,,, Δ |- t : T ->
@@ -518,7 +514,7 @@ Proof using wfΣ gcc pc pst.
   destruct (decompose_prod_assum_up [] ty) as [ctx c]. destruct decomposed as [T hc].
   destruct (nth_error (List.rev (smash_context [] ctx)) arg) as [argd|] eqn:selected; [|discriminate].
   destruct (direct_smash_typed hc selected) as [Γ' [s' typedArg]].
-  destruct (direct_strip_up_typed typedArg) as [T' stripped].
+  destruct (PCUICNormalCoreSize.strip_up_typed typedArg) as [T' stripped].
   destruct (strip_up argd.(decl_type)); cbn [destInd]; try discriminate.
   destruct ind as [m k]. intro same. injection same as <-. exact (direct_declared_block_nonempty stripped).
 Qed.
@@ -530,7 +526,7 @@ Proof using wfΣ gcc pc pst.
   intro typed. pose proof (decomposed := direct_decompose_typed (direct_def_typed typed)).
   destruct d as [na ty b arg s]. unfold check_one_cofix. cbn [dtype] in *.
   destruct (decompose_prod_assum_up [] ty) as [ctx c]. destruct decomposed as [T hc].
-  destruct (direct_strip_up_typed hc) as [T' stripped].
+  destruct (PCUICNormalCoreSize.strip_up_typed hc) as [T' stripped].
   destruct (strip_up c); cbn [destInd]; try discriminate.
   destruct ind as [m k]. intro same. injection same as <-. exact (direct_declared_block_nonempty stripped).
 Qed.

@@ -221,7 +221,7 @@ Definition kernel_constant_eta univs retro (decls : Ast.Env.global_declarations)
   let valid_instance := kernel_instanceb univs c.(Ast.Env.cst_universes) in
   exists b B plan,
     c.(Ast.Env.cst_quot) = None /\ c.(Ast.Env.cst_body) = Some b /\
-    template_backend_cumul decls (kernel_universes univs retro decls c.(Ast.Env.cst_universes)) [] B
+    direct_backend_cumul decls (kernel_universes univs retro decls c.(Ast.Env.cst_universes)) [] B
       (direct_cast_view decls valid_instance c.(Ast.Env.cst_type)) ↦ Some (Some plan) /\
     c' = direct_constant_eta_view decls valid_instance c
       (template_cumul_elaborate plan (direct_cast_view decls valid_instance b)).
@@ -427,7 +427,7 @@ Lemma kernel_constant_check_inv decls universes `{backend : template_split_backe
   direct_constant_check decls universes valid_sort valid_instance guard retro kn raw ↦ Some c ->
   c = direct_constant_view decls valid_instance raw \/
   exists b B plan, raw.(Ast.Env.cst_quot) = None /\ raw.(Ast.Env.cst_body) = Some b /\
-    template_backend_cumul decls universes [] B (direct_cast_view decls valid_instance raw.(Ast.Env.cst_type))
+    direct_backend_cumul decls universes [] B (direct_cast_view decls valid_instance raw.(Ast.Env.cst_type))
       ↦ Some (Some plan) /\
     c = direct_constant_eta_view decls valid_instance raw
       (template_cumul_elaborate plan (direct_cast_view decls valid_instance b)).

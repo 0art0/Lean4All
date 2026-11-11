@@ -77,9 +77,9 @@ Ltac dh_exec :=
   | apply untyped_graph_value; solve_partial_graph
   | progress cbn [dh_env dh_bad dh_decl dh_const dh_name dh_value]; dh_exec
   | eapply hasdef_bind; [dh_exec|cbn; dh_exec]].
-Example public_larger_head_first : untyped_conversion dh_env template_exact_universes []
+Example public_larger_head_first : untyped_frontend_conversion dh_env template_exact_universes []
   (dh_const "high") (dh_const "middle") ↦ Some true.
-Proof. unfold untyped_conversion. dh_exec. Qed.
-Example public_zero_hints_still_work : untyped_conversion dh_bad template_exact_universes []
+Proof. unfold untyped_frontend_conversion. dh_exec. Qed.
+Example public_zero_hints_still_work : untyped_frontend_conversion dh_bad template_exact_universes []
   (dh_const "high") (dh_const "base") ↦ Some true.
-Proof. unfold untyped_conversion. dh_exec. Qed.
+Proof. unfold untyped_frontend_conversion. dh_exec. Qed.

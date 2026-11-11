@@ -1,0 +1,39 @@
+(* Distributed under the terms of the MIT license. *)
+(** After an argument-only probe, every demanded head is eligible for delta. *)
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Template Require Ast.
+From MetaRocq.SafeChecker Require Import TemplateConversionDeltaFocusStrict.
+Module TemplateDeltaStrictNext.
+Definition next_with (height : Ast.term -> nat) (unfold : Ast.term -> option Ast.term)
+ (pair : Ast.term * Ast.term) : option (Ast.term * Ast.term) :=
+ let '(left_term,right_term) := pair in
+ match Nat.compare (height left_term) (height right_term) with
+ | Gt => match unfold left_term with
+         | Some next => Some (next,right_term)
+         | None => option_map (fun next => (left_term,next)) (unfold right_term) end
+ | Lt => match unfold right_term with
+         | Some next => Some (left_term,next)
+         | None => option_map (fun next => (next,right_term)) (unfold left_term) end
+ | Eq => match unfold left_term,unfold right_term with
+         | Some next_left,Some next_right => Some (next_left,next_right)
+         | Some next_left,None => Some (next_left,right_term)
+         | None,Some next_right => Some (left_term,next_right)
+         | None,None => None end
+ end.
+Definition next_after_probe declarations universes :=
+ next_with (TemplateDeltaStrictFocus.height declarations universes)
+  (TemplateDeltaStrictFocus.unfold declarations universes).
+
+Lemma next_with_preserves (P Q : Ast.term -> Type) height unfold left_term right_term pair :
+ P left_term -> Q right_term ->
+ (forall next, unfold left_term = Some next -> P next) ->
+ (forall next, unfold right_term = Some next -> Q next) ->
+ next_with height unfold (left_term,right_term) = Some pair -> (P (fst pair) * Q (snd pair))%type.
+Proof.
+ intros checked_left checked_right unfold_left unfold_right.
+ unfold next_with. destruct (Nat.compare (height left_term) (height right_term));
+ destruct (unfold left_term) as [next_left|] eqn:step_left;
+ destruct (unfold right_term) as [next_right|] eqn:step_right;
+ cbn; try discriminate; intro same; injection same as <-; cbn; split; eauto.
+Qed.
+End TemplateDeltaStrictNext.

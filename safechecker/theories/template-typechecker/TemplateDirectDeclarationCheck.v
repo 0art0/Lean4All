@@ -194,7 +194,7 @@ Definition direct_constant_eta (raw : Ast.Env.constant_body) : partial (option A
     direct_bind (direct_sort declarations universes [] (infer raw.(Ast.Env.cst_type) [])) (fun s =>
       if eqb (relevance_of_sort s) raw.(Ast.Env.cst_relevance) then
         direct_bind (infer b []) (fun B =>
-          direct_bind (template_backend_cumul declarations universes [] B (view raw.(Ast.Env.cst_type)))
+          direct_bind (direct_backend_cumul declarations universes [] B (view raw.(Ast.Env.cst_type)))
             (fun plan => match plan with
               | Some plan => p_ret (Some (template_cumul_elaborate plan (view b)))
               | None => p_ret None

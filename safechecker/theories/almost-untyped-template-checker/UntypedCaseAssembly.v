@@ -1,3 +1,6 @@
+From MetaRocq.SafeChecker Require Import TemplateConversionEnvironmentModel.
+From MetaRocq.UntypedSafeChecker Require Import UntypedSource.
+From MetaRocq.SafeChecker Require Import TemplateConversionTwoContexts.
 (* Distributed under the terms of the MIT license. *)
 (** From the facts a match comparison established to the specification's
     [conv_Case], through [case_comparison_assembled]. The branches, whose
@@ -36,8 +39,10 @@ Context {cf : checker_flags} {gc : GuardChecker}{pc:PositivityCriterion}{pst:Pos
  (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
  (hComparison : PCUICNormalComparisonInduction.DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
- (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
+  .
 Local Abbreviation universes := (template_universes Σ).
+Context `{backend : template_split_backend declarations universes}.
+Context (translated : untyped_source_contract Σ declarations backend).
 
 Lemma trans_case_inv t ci p c brs : trans t = Ast.tCase ci p c brs ->
  ∑ p0 c0 brs0, (strip_up t = tCase ci p0 c0 brs0) × (p = template_erased_predicate p0) × (c = trans c0)
@@ -132,7 +137,8 @@ Proof.
  destruct (untyped_convertible_conversion wfΣ hInj hHeads hNorm hComparison (accepted_convertible Γ c0 c1 scrutinee)
    hc hc' (PCUICConversionChain.chain_cons (sc; types) (PCUICConversionChain.chain_nil _ _ _))) as [scrutinees].
  (* the returns, in the left predicate context *)
- destruct (template_inductive_translated _ _ ci.(ci_ind) md id translated look (proj2 declared))
+ destruct (template_view_eliminable _ _ (source_environment _ _ _ translated) ci.(ci_ind) md id declared
+     (template_typed_case_eliminable wfΣ _ _ _ _ _ _ _ _ left declared))
    as [rmd' [rid' [[block one] found']]].
  rewrite found' in found. injection found as e1 e2. subst rmd' rid'.
  rewrite (template_predicate_context_source wfΣ declared side block one) in predicate.

@@ -1,3 +1,4 @@
+From MetaRocq.SafeChecker Require Import TemplateConversionTwoContexts.
 (* Distributed under the terms of the MIT license. *)
 (** Soundness of the one-context checker (TO_REVIEW.md, section 5.3).
     The property carried through the call graph: an accepted comparison of two
@@ -7,6 +8,7 @@
     collected in [untyped_soundness_obligations]; [untyped_sound] derives the
     theorem from them by induction over the graph. *)
 From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
+From MetaRocq.UntypedSafeChecker Require Import UntypedSource.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec.
@@ -30,8 +32,10 @@ Context {cf : checker_flags} {gc : GuardChecker}{pc:PositivityCriterion}{pst:Pos
   {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
  {declarations : Ast.Env.global_declarations}
- (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
+  .
 Local Abbreviation universes := (template_universes Σ).
+Context `{backend : template_split_backend declarations universes}.
+Context (translated : untyped_source_contract Σ declarations backend).
 Let body := Untyped.step declarations universes.
 
 (** Unlike [template_heterogeneous_conversion], the operands' types are
@@ -112,7 +116,7 @@ Definition sort_sound Γ' A' (r : option sort) : Prop :=
  forall s, r = Some s -> ∥ ∑ A0, (trans A0 = trans A) × typing Σ Γ A0 (tSort s) ×
    leq_sort (global_ext_constraints Σ) s s0 ∥.
 
-Local Abbreviation split := (TemplateSplit.step declarations universes).
+Local Abbreviation split := (@template_split_body declarations universes backend).
 
 (** The local requests carry the split checker's graph: on them this checker
     runs the split checker's own steps, with the single context on both

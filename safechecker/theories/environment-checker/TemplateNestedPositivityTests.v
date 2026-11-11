@@ -442,7 +442,7 @@ Ltac uniform_infer :=
  repeat (eapply hasdef_bind;[first[apply template_split_graph_value;solve_partial_graph|uniform_join]|];cbv beta iota);
  first[apply hasdef_ret|apply template_split_graph_value;solve_partial_graph].
 Lemma proof_variables_typed_uniform:
- nested_typed_uniform_with(template_split_run [] typed_uniform_test_universes)
+ nested_typed_uniform_with(nested_reference_reader (template_split_run [] typed_uniform_test_universes))
  (trans_local proof_variables_context)[Ast.tRel 0][Ast.tRel 1] ↦ Some true.
 Proof.
  cbn[nested_typed_uniform_with]. eapply hasdef_bind.
@@ -454,7 +454,7 @@ Definition distinct_proof_types_context:PCUICAst.PCUICEnvironment.context:=
  [vass proof_value_name sSProp(tRel 1);vass proof_value_name sSProp(tRel 1);
   proof_type_decl;proof_type_decl].
 Lemma different_proof_types_rejected:
- nested_typed_uniform_with(template_split_run [] typed_uniform_test_universes)
+ nested_typed_uniform_with(nested_reference_reader (template_split_run [] typed_uniform_test_universes))
  (trans_local distinct_proof_types_context)[Ast.tRel 0][Ast.tRel 1] ↦ Some false.
 Proof.
  cbn[nested_typed_uniform_with]. eapply hasdef_bind.
@@ -462,7 +462,7 @@ Proof.
  - apply hasdef_ret.
 Qed.
 Lemma unknown_proof_rejected:
- nested_typed_uniform_with(template_split_run [] typed_uniform_test_universes)
+ nested_typed_uniform_with(nested_reference_reader (template_split_run [] typed_uniform_test_universes))
  (trans_local proof_variables_context)[Ast.tRel 100][Ast.tRel 1] ↦ None.
 Proof.
  cbn[nested_typed_uniform_with]. eapply hasdef_bind.
@@ -479,7 +479,7 @@ Definition loop_declarations:=
 Definition loop_proof_context:Ast.Env.context:=
  [{|TemplateBasicAst.decl_name:=cycle_irrelevant_name;TemplateBasicAst.decl_body:=None;TemplateBasicAst.decl_type:=trans cycle_U|}].
 Lemma looping_proof_typed_uniform:
- nested_typed_uniform_with(template_split_run loop_declarations typed_uniform_test_universes)
+ nested_typed_uniform_with(nested_reference_reader (template_split_run loop_declarations typed_uniform_test_universes))
  loop_proof_context[trans loop_term][Ast.tRel 0] ↦ Some true.
 Proof.
  cbn[nested_typed_uniform_with]. eapply hasdef_bind.
@@ -498,11 +498,11 @@ Definition unused_owner:inductive:=mkInd(MPfile [],"UniformOwner")0.
 Definition unused_marker:inductive:=mkInd(MPfile [],"UniformMarker")0.
 Lemma looping_proof_abstraction_opaque:
  nested_typed_abstraction loop_declarations
- (template_split_run loop_declarations typed_uniform_test_universes)
+ (nested_reference_reader (template_split_run loop_declarations typed_uniform_test_universes))
  unused_owner unused_marker [] 1 loop_proof_context [Ast.tRel 0](trans loop_term) ↦ Some(trans loop_term).
 Proof.
  exact(nested_typed_abstraction_proof_leaf loop_declarations
-   (template_split_run loop_declarations typed_uniform_test_universes)
+   (nested_reference_reader (template_split_run loop_declarations typed_uniform_test_universes))
    unused_owner unused_marker [] 1 loop_proof_context [Ast.tRel 0](trans loop_term)
    looping_proof_classified).
 Qed.
@@ -541,7 +541,7 @@ Module ProofFallback.
 Import LoopUniform.
 Definition rejected_body(_:unit):orec unit(fun _=>bool)bool:=
  nested_typed_candidate_preferred loop_declarations
- (template_split_run loop_declarations typed_uniform_test_universes)
+ (nested_reference_reader (template_split_run loop_declarations typed_uniform_test_universes))
  unused_owner unused_marker [] 1 loop_proof_context[Ast.tRel 0]
  (trans TemplateNestedPositivityTests.NestedSPropCycle.loop_term)(fun _=>o_ret false).
 Lemma rejected_proof_fallback_terminates:computational_pfix rejected_body tt ↦ false.
@@ -568,7 +568,7 @@ Definition block:Ast.Env.mutual_inductive_body:={|
  Ast.Env.ind_finite:=Finite;Ast.Env.ind_npars:=2; Ast.Env.ind_npars_rec := 2;Ast.Env.ind_params:=params;
  Ast.Env.ind_bodies:=[body];Ast.Env.ind_universes:=Monomorphic_ctx;Ast.Env.ind_variance:=None|}.
 Definition declarations:Ast.Env.global_declarations:=[(owner.(inductive_mind),Ast.Env.InductiveDecl block)].
-Definition run:=template_split_run declarations typed_uniform_test_universes.
+Definition run:=nested_reference_reader (template_split_run declarations typed_uniform_test_universes).
 Definition context:=trans_local proof_variables_context.
 Definition formal:=[Ast.tRel 2;Ast.tRel 1].
 Definition source:=Ast.mkApps(Ast.tInd owner [])[Ast.tRel 2;Ast.tRel 0].
@@ -644,7 +644,7 @@ Definition block : Ast.Env.mutual_inductive_body :=
     Ast.Env.ind_params := []; Ast.Env.ind_bodies := [arity; arity];
     Ast.Env.ind_universes := Monomorphic_ctx; Ast.Env.ind_variance := None |}.
 Definition declarations : Ast.Env.global_declarations := [(kn, Ast.Env.InductiveDecl block)].
-Definition run := template_split_run declarations typed_uniform_test_universes.
+Definition run := nested_reference_reader (template_split_run declarations typed_uniform_test_universes).
 Definition source := Ast.tInd (mkInd kn 1) [].
 Definition result := Ast.tInd marker [].
 Lemma classified : nested_source_sort_with run [] source ↦ Some (Sort.super (subst_instance_sort [] Sort.type0)).

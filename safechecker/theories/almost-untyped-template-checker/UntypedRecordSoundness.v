@@ -1,3 +1,6 @@
+From MetaRocq.SafeChecker Require Import TemplateConversionEnvironmentModel.
+From MetaRocq.UntypedSafeChecker Require Import UntypedSource.
+From MetaRocq.SafeChecker Require Import TemplateConversionTwoContexts.
 (* Distributed under the terms of the MIT license. *)
 (** The default head case of the one-context checker: two stuck terms whose
     type is a record are compared projection by projection, anything else goes
@@ -36,8 +39,10 @@ Context {cf : checker_flags} {gc : GuardChecker}{pc:PositivityCriterion}{pst:Pos
  (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
  (hComparison : PCUICNormalComparisonInduction.DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
- (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
+  .
 Local Abbreviation universes := (template_universes Σ).
+Context `{backend : template_split_backend declarations universes}.
+Context (translated : untyped_source_contract Σ declarations backend).
 Local Abbreviation under := (returns_under declarations universes (sound_request (Σ := Σ) (declarations := declarations))).
 
 Lemma untyped_convertible_refl Γ a : untyped_convertible (Σ := Σ) Γ a a.
@@ -270,14 +275,16 @@ Proof.
  (* the declaration behind the Template data *)
  destruct (inversion_tInd sortedI) as [mdecl [idecl [_ [declared _]]]].
  pose proof (lookup := declared_minductive_to_gen (wfΣ := wfΣ) (proj1 declared)).
- destruct (template_inductive_translated _ _ ind mdecl idecl translated lookup (proj2 declared))
-   as [rmd' [rid' [[block one] found']]].
- rewrite found' in found. injection found as e1 e2. subst rmd' rid'.
  assert (heta : eta_record idecl = true).
- { rewrite <- (template_translated_eta_record _ _ _ _ _ _ one). exact record. }
+ { destruct (eta_record idecl) eqn:heta; [reflexivity|].
+   pose proof (template_view_nonrecord _ _ (source_environment _ _ _ translated) _ _ _ declared heta) as no.
+   rewrite found in no. cbn in no. congruence. }
  destruct (eta_record_inv heta) as [cd [ctors _]].
  assert (hd : declared_constructor Σ (ind, 0) mdecl idecl cd).
  { split; [exact declared|cbn; rewrite ctors; reflexivity]. }
+ destruct (template_view_constructor _ _ (source_environment _ _ _ translated) ind 0 mdecl idecl cd hd)
+   as [rmd' [rid' [[block one] found']]].
+ rewrite found' in found. injection found as e1 e2. subst rmd' rid'.
  (* the projections, compared pairwise *)
  rewrite <- (template_record_projections_trans ind mdecl idecl rmd rid ui args t _ _ _ _ block one),
    <- (template_record_projections_trans ind mdecl idecl rmd rid ui args u _ _ _ _ block one) in continued.

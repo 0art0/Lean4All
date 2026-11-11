@@ -42,7 +42,7 @@ Definition declaration_uniform_certificate {cf:checker_flags}{gc:GuardChecker}
 (** Reader contracts cover both completed environments and pending mutual
     arities. They describe successful typed reads without reducing proof bodies. *)
 Record declaration_uniform_reader_contract {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}
- (Σ:global_env_ext) (run:forall q,partial(template_split_response q)) : Prop := {
+ (Σ:global_env_ext) (run:nested_typed_reader) : Prop := {
  declaration_source_classification : forall Γ t T, typing Σ Γ t T ->
    ∥∑ A s r, typing Σ Γ t A * typing Σ Γ A (tSort s) *
      (nested_source_sort_with run (trans_local Γ) (trans t) ↦ Some r) *
@@ -63,7 +63,7 @@ Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:Positivi
  (hComparison:DeclarativeComparisonInjectivity Σ)
  {declarations:Ast.Env.global_declarations}
  (view:template_positivity_view Σ declarations)
- (run:forall q,partial(template_split_response q))
+ (run:nested_typed_reader)
  (reader:declaration_uniform_reader_contract Σ run).
 
 Lemma declaration_source_nonproof Γ t T s (typed:typing Σ Γ t T)
@@ -282,7 +282,7 @@ Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:Positivi
 Lemma declaration_completed_reader declarations
  (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some declarations):
  declaration_uniform_reader_contract Σ
-   (template_split_run declarations (template_universes Σ)).
+   (nested_completed_reader declarations (template_universes Σ)).
 Proof.
  constructor.
  - intros Γ t T typed. exact(nested_source_sort_total wfΣ hInj hNorm hComparison translated Γ t T typed).
@@ -294,7 +294,7 @@ Qed.
 
 Lemma declaration_staged_reader ds
  (translated:staged_declarations_translation Σ.1.(PCUICEnvironment.declarations) ds):
- declaration_uniform_reader_contract Σ (staged_split_run ds (template_universes Σ)).
+ declaration_uniform_reader_contract Σ (nested_staged_reader ds (template_universes Σ)).
 Proof.
  constructor.
  - intros Γ t T typed.
@@ -337,7 +337,7 @@ Set Default Goal Selector "!".
 Import TemplateDeclarationUniformity TemplateNestedPositivityTermination.
 Section RawTotal.
 Context(declarations:Ast.Env.global_declarations)
- (run:forall q,partial(template_split_response q))(owner marker:inductive)(u:Instance.t)(members nrec:nat).
+ (run:nested_typed_reader)(owner marker:inductive)(u:Instance.t)(members nrec:nat).
 Let preferred:=declaration_uniform_body declarations run owner marker u members nrec.
 Lemma declaration_uniform_arguments_total Γ ps args:
  All(fun t=>exists result,graph preferred(Γ,(ps,t))result)args->
@@ -406,7 +406,7 @@ Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:Positivi
  (normalization:TypingCertificates.DeepNormalizationIn Σ)(comparison:DeclarativeComparisonInjectivity Σ)
  {declarations:Ast.Env.global_declarations}
  (view:template_positivity_view Σ declarations)
- (run:forall q,partial(template_split_response q))
+ (run:nested_typed_reader)
  (reader:declaration_uniform_reader_contract Σ run).
 Lemma declaration_uniform_call_reflect_core q parent(step:nested_typed_call_descent declarations q parent):
  forall Γ ps source T,typing Σ Γ source T->match source with tUp _ _ _=>False|_=>True end->All(fun p=>∑ U,typing Σ Γ p U)ps->
@@ -735,7 +735,7 @@ Lemma declaration_uniform_checked_setup (Σ:global_env) declarations kn md raw i
  if Nat.leb md.(ind_npars_rec) md.(ind_npars) then
  let staged:=stage_arities declarations kn (trans_mutual_signature md) in
  p_bind (declaration_uniform_abstraction (staged_completed_view staged)
-   (staged_split_run staged (template_universes (arities_env (Σ,md.(ind_universes)) kn md)))
+   (nested_staged_reader staged (template_universes (arities_env (Σ,md.(ind_universes)) kn md)))
    (mkInd kn i) (mkInd kn i) (abstract_ind_instance md) #|md.(ind_bodies)| md.(ind_npars_rec)
    (trans_local (smash_context [] md.(ind_params)))
    (map Ast.tRel (firstn md.(ind_npars_rec) (List.rev (seq 0 md.(ind_npars)))))
@@ -768,7 +768,7 @@ Context (formed:wf stagedΣ){hretroW:RetroknowledgeWellformed stagedΣ}
  (comparison:DeclarativeComparisonInjectivity stagedΣ).
 Let staged := stage_arities declarations kn (trans_mutual_signature md).
 Let translated := stage_arities_translation (Σ,md.(ind_universes)) declarations kn md prefix.
-Let run := staged_split_run staged (template_universes stagedΣ).
+Let run := nested_staged_reader staged (template_universes stagedΣ).
 Let reader := declaration_staged_reader formed injectivity normalization comparison staged translated.
 Let view := template_environment_positivity_view (staged_environment_view formed staged translated).
 Let variables := firstn md.(ind_npars_rec) (List.rev (seq 0 md.(ind_npars))).

@@ -57,7 +57,7 @@ Section Correctness.
 Context {cf:checker_flags}{gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(valid:wf Σ){declarations backend}
  (conversion:direct_conversion_contract Σ declarations backend).
-Let run:=@template_backend_run declarations(template_universes Σ)backend.
+Let run:=@nested_backend_reader declarations(template_universes Σ)backend.
 Theorem nested_typed_uniform_total Γ args parameters
  (uniform:nested_uniform_typed Σ Γ args parameters):
  exists answer,
@@ -68,7 +68,7 @@ Proof.
  - exists true. split;[apply hasdef_ret|]. split;intro;[apply sq;constructor|reflexivity].
  - exists false. split;[apply hasdef_ret|]. split;[discriminate|]. intros[impossible]. depelim impossible.
  - exists false. split;[apply hasdef_ret|]. split;[discriminate|]. intros[impossible]. depelim impossible.
- - destruct(@direct_model_reference_conversion_total cf gc pc pst Σ declarations backend conversion
+ - destruct(@direct_model_conversion_total cf gc pc pst Σ declarations backend conversion
      Γ arg expected A s(sq typed)(sq expected_typed)(sq sorted))as[head[computed correct]].
    destruct head.
    + destruct(proj1 correct eq_refl)as[converted].
@@ -219,7 +219,7 @@ End Typings.
 
 Definition nested_typed_uniform declarations universes Γ args parameters :=
  nested_typed_uniform_with
- (@template_backend_run declarations universes (template_completed_backend declarations universes))
+ (@nested_backend_reader declarations universes (template_completed_backend declarations universes))
  Γ args parameters.
 Theorem nested_kernel_uniform_total
  {cf:checker_flags}{gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}{gcc:GuardCheckerCorrect}
@@ -248,7 +248,7 @@ Lemma nested_sprop_value_body declarations universes Γ A Δ B t u:
  o_ret(Some true).
 Proof. unfold TemplateSplit.compare_step. destruct(template_partial_shortcut t u);reflexivity. Qed.
 Theorem nested_sprop_value_execution declarations universes Γ A Δ B t u:
- template_split_run declarations universes(split_compare Γ A sSProp Δ B sSProp t u) ↦ Some true.
+ nested_completed_reader declarations universes(split_compare Γ A sSProp Δ B sSProp t u) ↦ Some true.
 Proof.
  apply template_split_graph_value,orec_returns_graph.
  cbn[TemplateSplit.step]. rw nested_sprop_value_body. constructor.
@@ -279,7 +279,7 @@ Local Open Scope type_scope.
 Set Default Goal Selector "!".
 
 Definition nested_typed_abstraction_nonproof declarations
- (run:forall q,partial(template_split_response q))owner marker u nrec Γ parameters t:
+ (run:nested_typed_reader)owner marker u nrec Γ parameters t:
  orec nested_typed_abstraction_request nested_typed_abstraction_response(option Ast.term):=
  if nested_template_abstraction_shortcut owner parameters t then o_ret(Some t)else
  match t with
@@ -312,7 +312,7 @@ Definition nested_typed_abstraction_nonproof declarations
    end
  end.
 Definition nested_typed_abstraction_body declarations
- (run:forall q,partial(template_split_response q))owner marker u nrec
+ (run:nested_typed_reader)owner marker u nrec
  (request:nested_typed_abstraction_request):
  orec nested_typed_abstraction_request nested_typed_abstraction_response
    (nested_typed_abstraction_response request):=
@@ -323,12 +323,12 @@ Definition nested_typed_abstraction_body declarations
  | Some _=>nested_typed_abstraction_nonproof declarations run owner marker u nrec Γ parameters t
  | None=>o_ret None
  end).
-Definition nested_typed_abstraction declarations run owner marker u nrec Γ parameters t:=
+Definition nested_typed_abstraction declarations (run:nested_typed_reader) owner marker u nrec Γ parameters t:=
  computational_pfix(nested_typed_abstraction_body declarations run owner marker u nrec)(Γ,(parameters,t)).
 
 (** A classified proof makes no recursive abstraction call and no selected
     reduction step, regardless of its computational behavior. *)
-Theorem nested_typed_abstraction_proof_leaf declarations run owner marker u nrec Γ parameters t
+Theorem nested_typed_abstraction_proof_leaf declarations (run:nested_typed_reader) owner marker u nrec Γ parameters t
  (classified:nested_source_sort_with run Γ t ↦ Some sSProp):
  nested_typed_abstraction declarations run owner marker u nrec Γ parameters t ↦
  (if template_no_ind_occ owner.(inductive_mind)t then Some t else None).
@@ -356,7 +356,7 @@ Import ssreflect ssrbool.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 
-Inductive nested_typed_raw_abstraction declarations run owner marker u nrec :
+Inductive nested_typed_raw_abstraction declarations (run:nested_typed_reader) owner marker u nrec :
  Ast.Env.context->list Ast.term->Ast.term->Ast.term->Type:=
 | ntra_closed Γ parameters t s:
  nested_source_sort_with run Γ t ↦ Some s ->
@@ -398,7 +398,7 @@ Inductive nested_typed_raw_abstraction declarations run owner marker u nrec :
 
 Section Soundness.
 Context(declarations:Ast.Env.global_declarations)
- (run:forall q,partial(template_split_response q))(owner marker:inductive)(u:Instance.t)(nrec:nat).
+ (run:nested_typed_reader)(owner marker:inductive)(u:Instance.t)(nrec:nat).
 Let worker:=nested_typed_abstraction_body declarations run owner marker u nrec.
 Let relation:=nested_typed_raw_abstraction declarations run owner marker u nrec.
 Definition nested_typed_abstraction_post(q:nested_typed_abstraction_request)
@@ -513,7 +513,7 @@ Lemma nested_partial_result_unique {A}(p:partial A)x y:
 Proof.
  intros[domain first][_ second]. rw -(first domain) -(second domain). reflexivity.
 Qed.
-Theorem nested_typed_raw_proof_identity declarations run owner marker u nrec Γ parameters source output
+Theorem nested_typed_raw_proof_identity declarations (run:nested_typed_reader) owner marker u nrec Γ parameters source output
  (classified:nested_source_sort_with run Γ source ↦ Some sSProp)
  (abstracted:nested_typed_raw_abstraction declarations run owner marker u nrec Γ parameters source output):
  output=source.
@@ -523,7 +523,7 @@ Proof.
      pose proof(nested_partial_result_unique _ _ _ classified h)as same end.
  all:injection same;intro;subst;contradiction.
 Qed.
-Lemma nested_typed_raw_abstraction_absent declarations run owner marker u nrec
+Lemma nested_typed_raw_abstraction_absent declarations (run:nested_typed_reader) owner marker u nrec
  (different:marker.(inductive_mind)<>owner.(inductive_mind)):
  forall Γ parameters source output,
  nested_typed_raw_abstraction declarations run owner marker u nrec Γ parameters source output ->
@@ -572,7 +572,7 @@ Fixpoint nested_typed_candidate_arguments Γ parameters args:
      o_ret(nested_candidate_pairs(@cons Ast.term)first rest)))
  end.
 Definition nested_typed_candidate_children declarations
- (run:forall q,partial(template_split_response q))owner marker u nrec Γ parameters t:
+ (run:nested_typed_reader)owner marker u nrec Γ parameters t:
  orec nested_typed_abstraction_request nested_typed_candidate_response(list Ast.term):=
  match t with
  | Ast.tProd na A B=>nested_typed_candidate_call Γ parameters A(fun left=>
@@ -596,7 +596,7 @@ Definition nested_typed_candidate_children declarations
      |Some next=>nested_typed_candidate_call Γ parameters next o_ret|None=>o_ret []end
    end
  end.
-Definition nested_typed_candidate_body declarations run owner marker u nrec
+Definition nested_typed_candidate_body declarations (run:nested_typed_reader) owner marker u nrec
  (request:nested_typed_abstraction_request):
  orec nested_typed_abstraction_request nested_typed_candidate_response
    (nested_typed_candidate_response request):=
@@ -609,10 +609,10 @@ Definition nested_typed_candidate_body declarations run owner marker u nrec
    (fun results=>o_ret(identity++results))
  | None=>o_ret []
  end).
-Definition nested_typed_candidates declarations run owner marker u nrec Γ parameters t:=
+Definition nested_typed_candidates declarations (run:nested_typed_reader) owner marker u nrec Γ parameters t:=
  computational_pfix(nested_typed_candidate_body declarations run owner marker u nrec)(Γ,(parameters,t)).
 
-Definition nested_typed_candidate_preferred {Q R} declarations run owner marker u nrec Γ parameters source
+Definition nested_typed_candidate_preferred {Q R} declarations (run:nested_typed_reader) owner marker u nrec Γ parameters source
  (check:Ast.term->orec Q R bool):orec Q R bool:=
  let fallback:=orec_bind(o_lift(nested_typed_candidates declarations run owner marker u nrec Γ parameters source))
    (nested_candidate_search check)in
@@ -621,7 +621,7 @@ Definition nested_typed_candidate_preferred {Q R} declarations run owner marker 
  | Some output=>orec_bind(check output)(fun accepted=>if accepted then o_ret true else fallback)
  | None=>fallback end).
 
-Theorem nested_typed_candidates_proof_leaf declarations run owner marker u nrec Γ parameters t
+Theorem nested_typed_candidates_proof_leaf declarations (run:nested_typed_reader) owner marker u nrec Γ parameters t
  (classified:nested_source_sort_with run Γ t ↦ Some sSProp):
  nested_typed_candidates declarations run owner marker u nrec Γ parameters t ↦
  (if template_no_ind_occ owner.(inductive_mind)t then [t]else []).
@@ -633,7 +633,7 @@ Proof.
 Qed.
 
 Theorem nested_typed_proof_fallback_rejects {Q R}(worker:forall q:Q,orec Q R(R q))
- declarations run owner marker u nrec Γ parameters t (check:Ast.term->orec Q R bool)
+ declarations (run:nested_typed_reader) owner marker u nrec Γ parameters t (check:Ast.term->orec Q R bool)
  (classified:nested_source_sort_with run Γ t ↦ Some sSProp)
  (checked:orec_returns worker(check t)false):
  orec_returns worker(nested_typed_candidate_preferred declarations run owner marker u nrec Γ parameters t check)false.
@@ -655,7 +655,7 @@ Qed.
 
 Section Soundness.
 Context(declarations:Ast.Env.global_declarations)
- (run:forall q,partial(template_split_response q))(owner marker:inductive)(u:Instance.t)(nrec:nat).
+ (run:nested_typed_reader)(owner marker:inductive)(u:Instance.t)(nrec:nat).
 Let worker:=nested_typed_candidate_body declarations run owner marker u nrec.
 Let relation:=nested_typed_raw_abstraction declarations run owner marker u nrec.
 Definition nested_typed_candidate_post(q:nested_typed_abstraction_request)(results:nested_typed_candidate_response q) : Prop :=
@@ -828,7 +828,7 @@ Local Open Scope type_scope.
 Lemma nested_typed_container_reader_environment declarations (Σ:global_env) md
  (translated:trans_global_decls Σ.(PCUICEnvironment.declarations)=Some declarations):
  nested_typed_container_reader declarations(nested_positivity_environment_of Σ)md =
- template_split_run declarations(template_universes(Σ,md.(Ast.Env.ind_universes))).
+ nested_completed_reader declarations(template_universes(Σ,md.(Ast.Env.ind_universes))).
 Proof.
  unfold nested_typed_container_reader, nested_positivity_environment_of, template_universes.
  now rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated).

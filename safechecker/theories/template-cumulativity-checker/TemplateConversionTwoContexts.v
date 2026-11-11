@@ -424,10 +424,14 @@ Definition template_split_shared_request (q : template_split_request) : bool :=
 
 Class template_split_backend (declarations : E.global_declarations)
     (universes : template_universe_comparison) := {
+ (** Completed environments admit the recursive ordinary comparator. Pending
+     signatures retain their dedicated staged reference contract. *)
+ template_backend_completed : bool;
  template_split_body : forall q, orec template_split_request template_split_response (template_split_response q);
  template_split_body_step : forall q, template_split_shared_request q = true ->
    template_split_body q = TemplateSplit.step declarations universes q
 }.
+Arguments template_backend_completed {declarations universes} {_}.
 Arguments template_split_body {declarations universes} {_} q.
 Arguments template_split_body_step {declarations universes} {_} q _.
 
@@ -441,7 +445,8 @@ Ltac template_split_unfold backend :=
 
 #[global] Instance template_completed_backend declarations universes :
     template_split_backend declarations universes | 100 :=
- {| template_split_body := TemplateSplit.step declarations universes;
+ {| template_backend_completed := true;
+    template_split_body := TemplateSplit.step declarations universes;
     template_split_body_step := fun _ _ => eq_refl |}.
 
 Section Execution.

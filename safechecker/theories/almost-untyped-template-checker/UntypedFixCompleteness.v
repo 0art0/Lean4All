@@ -1,3 +1,4 @@
+From MetaRocq.SafeChecker Require Import TemplateConversionTwoContexts.
 (** * Completeness of the untyped checker on fixpoint heads
     A stuck fixpoint spine is compared by [Untyped.neutral_step] through
     [Untyped.recursive_block] on the two blocks, then as values on the
@@ -5,6 +6,7 @@
     certificates come from the [nj_mfix] certificate of the lifted block in
     the extended context and are brought back by strengthening. *)
 From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
+From MetaRocq.UntypedSafeChecker Require Import UntypedSource.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICAlphaAdmissible PCUICWfUniverses PCUICGuardSpecification
@@ -28,7 +30,8 @@ From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConvers
 From MetaRocq.Template Require Ast AstUtils.
 From Partial Require Import Util Partial PFix.
 From Equations.Prop Require Import DepElim.
-From MetaRocq.SafeChecker Require PCUICNestedPositivityNormalization.
+
+From MetaRocq.PCUIC.Conversion Require PCUICNormalCoreSize.
 From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 
 Set Default Goal Selector "!".
@@ -101,12 +104,16 @@ Context {cf : checker_flags} {gc : GuardChecker}{pc:PositivityCriterion}{pst:Pos
  (wfΣ : wf Σ) (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
- (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
+  .
 
 Local Abbreviation universes := (template_universes Σ).
-Local Abbreviation body := (Untyped.step declarations universes).
+Context `{backend : template_split_backend declarations universes}.
+Context (translated : untyped_source_contract Σ declarations backend).
+Context {engine : untyped_execution declarations universes}
+ {engine_correct : untyped_execution_correct (Σ := Σ) (declarations := declarations)}.
+Local Abbreviation body := (@execution_step declarations universes backend engine).
 Local Abbreviation exec := (orec_returns body).
-Local Abbreviation nf_core_size := PCUICNestedPositivityNormalization.nf_core_size.
+Local Abbreviation nf_core_size := PCUICNormalCoreSize.nf_core_size.
 
 (** ** Certificates of a fixpoint spine *)
 
@@ -308,7 +315,7 @@ Definition types_relation Γ (d e : BasicAst.def Universes.Sort.t PCUICAst.term)
   d.(rarg) = e.(rarg) × PCUICConversionChain.Chain Σ Γ d.(dtype) e.(dtype) ×
   eq_binder_annot d.(dname) e.(dname) × (relevance_of_sort d.(dsort) = relevance_of_sort e.(dsort)).
 
-Lemma types_walk bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations child) Γ Δ
+Lemma types_walk bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations backend engine child) Γ Δ
   (wfExtended : wf_local Σ (Γ ,,, Δ)) :
   forall ds es,
   All (on_def_type (lift_typing1 (typing Σ)) Γ) ds -> All (on_def_type (lift_typing1 (typing Σ)) Γ) es ->
@@ -374,7 +381,7 @@ Proof.
 Qed.
 
 (** Comparing the bodies, once the types agree. *)
-Lemma bodies_walk bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations child) Γ Δ
+Lemma bodies_walk bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations backend engine child) Γ Δ
   ds0 es0
   (hwL : wf_local Σ (Γ ,,, fix_context ds0))
   (wfΞ : wf_local Σ (Γ ,,, Δ ,,, lift_context #|Δ| 0 (fix_context ds0))) :
@@ -431,7 +438,7 @@ Qed.
 
 (** The whole block: the checker's [recursive_block] against the declarative [chain_mfixpoint]
     of the lifted blocks. *)
-Lemma block_complete bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations child)
+Lemma block_complete bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations backend engine child)
   Γ Δ (wfExtended : wf_local Σ (Γ ,,, Δ)) (wfΓ : wf_local Σ Γ) ds0 es0
   (typedL : All (on_def_type (lift_typing1 (typing Σ)) Γ) ds0)
   (bodiesL : All (on_def_body (lift_typing1 (typing Σ)) (fix_context ds0) Γ) ds0)
@@ -492,7 +499,7 @@ Qed.
 (** ** The fixpoint heads *)
 
 (** Two bare fixpoints: the checker's [recursive_block] against the agreement of the lifted heads. *)
-Lemma fix_heads_complete_plain bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations child)
+Lemma fix_heads_complete_plain bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations backend engine child)
   Γ Δ (wfExtended : wf_local Σ (Γ ,,, Δ)) mfix idx Y TX TY :
   typing Σ Γ (tFix mfix idx) TX -> typing Σ Γ Y TY -> C.whnf Σ Γ Y -> PCUICErasureNormalDeterminism.not_up Y ->
   All (definition_certificate (Γ ,,, Δ) (fix_context (lift_mfix #|Δ| mfix)) bound) (lift_mfix #|Δ| mfix) ->
@@ -527,7 +534,7 @@ Proof.
   exact (correctB block).
 Qed.
 
-Lemma fix_heads_complete bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations child)
+Lemma fix_heads_complete bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations backend engine child)
   Γ Δ (wfExtended : wf_local Σ (Γ ,,, Δ)) mfix idx Y TX TY :
   typing Σ Γ (tFix mfix idx) TX -> typing Σ Γ Y TY -> C.whnf Σ Γ Y ->
   All (definition_certificate (Γ ,,, Δ) (fix_context (lift_mfix #|Δ| mfix)) bound) (lift_mfix #|Δ| mfix) ->
@@ -549,7 +556,7 @@ Proof.
 Qed.
 
 (** The [shape_fix] obligation: a fixpoint spine against any whnf. *)
-Lemma fix_shape_complete_plain bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations child)
+Lemma fix_shape_complete_plain bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations backend engine child)
   k (IHk : neutral_ih (Σ := Σ) (declarations := declarations) bound k) Γ Δ mfix idx args Y extra n T S TX TY :
   wf_local Σ (Γ ,,, Δ) ->
   typing Σ Γ (mkApps (tFix mfix idx) args) TX -> typing Σ Γ Y TY ->
@@ -633,7 +640,7 @@ Proof.
       as [len|len]; cbv beta iota.
     + rewrite !length_map in len.
       destruct b.
-      * destruct (neutral_answer_sound wfΣ hInj hHeads hNorm hComparison translated Γ Z W
+      * destruct (neutral_answer_sound Γ Z W
           (neutral_graph _ _ _ _ execHead) nuZ
           ltac:(destruct bargs as [|b0 bs0]; [cbn in len; lia|exact (spine_head_not_up wfΣ hInj hNorm _ _ _ _ _ typedY')])
           _ _ typedZ typedW) as [headsConv].
@@ -651,7 +658,7 @@ Proof.
       intro agree. destruct (agreeInv agree) as [len' _]. rewrite !length_map in len. exact (False_ind _ (len len')).
 Qed.
 
-Lemma fix_shape_complete bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations child)
+Lemma fix_shape_complete bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations backend engine child)
   k (IHk : neutral_ih (Σ := Σ) (declarations := declarations) bound k) Γ Δ mfix idx args Y extra n T S TX TY :
   wf_local Σ (Γ ,,, Δ) ->
   typing Σ Γ (mkApps (tFix mfix idx) args) TX -> typing Σ Γ Y TY ->
@@ -698,7 +705,7 @@ Proof.
   all: exact (whne_not_up _ wne _ _ _ _ eq_refl).
 Qed.
 
-Lemma cofix_heads_complete_plain bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations child)
+Lemma cofix_heads_complete_plain bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations backend engine child)
   Γ Δ (wfExtended : wf_local Σ (Γ ,,, Δ)) mfix idx Y TX TY :
   typing Σ Γ (tCoFix mfix idx) TX -> typing Σ Γ Y TY -> C.whnf Σ Γ Y -> PCUICErasureNormalDeterminism.not_up Y ->
   All (definition_certificate (Γ ,,, Δ) (fix_context (lift_mfix #|Δ| mfix)) bound) (lift_mfix #|Δ| mfix) ->
@@ -733,7 +740,7 @@ Proof.
   exact (correctB block).
 Qed.
 
-Lemma cofix_heads_complete bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations child)
+Lemma cofix_heads_complete bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations backend engine child)
   Γ Δ (wfExtended : wf_local Σ (Γ ,,, Δ)) mfix idx Y TX TY :
   typing Σ Γ (tCoFix mfix idx) TX -> typing Σ Γ Y TY -> C.whnf Σ Γ Y ->
   All (definition_certificate (Γ ,,, Δ) (fix_context (lift_mfix #|Δ| mfix)) bound) (lift_mfix #|Δ| mfix) ->
@@ -754,7 +761,7 @@ Proof.
   intro agree. exfalso. destruct (declarative_neutral_cofix_left agree) as (mfix' & e & _). cbn in e. discriminate e.
 Qed.
 
-Lemma cofix_shape_complete_plain bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations child)
+Lemma cofix_shape_complete_plain bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations backend engine child)
   Γ Δ mfix idx args Y extra TX TY :
   wf_local Σ (Γ ,,, Δ) ->
   typing Σ Γ (mkApps (tCoFix mfix idx) args) TX -> typing Σ Γ Y TY -> C.whnf Σ Γ Y -> PCUICErasureNormalDeterminism.not_up Y ->
@@ -831,7 +838,7 @@ Proof.
       as [len|len]; cbv beta iota.
     + rewrite !length_map in len.
       destruct b.
-      * destruct (neutral_answer_sound wfΣ hInj hHeads hNorm hComparison translated Γ Z W
+      * destruct (neutral_answer_sound Γ Z W
           (neutral_graph _ _ _ _ execHead) nuZ
           ltac:(destruct bargs as [|b0 bs0]; [cbn in len; lia|exact (spine_head_not_up wfΣ hInj hNorm _ _ _ _ _ typedY')])
           _ _ typedZ typedW) as [headsConv].
@@ -849,7 +856,7 @@ Proof.
       intro agree. destruct (agreeInv agree) as [len' _]. rewrite !length_map in len. exact (False_ind _ (len len')).
 Qed.
 
-Lemma cofix_shape_complete bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations child)
+Lemma cofix_shape_complete bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations backend engine child)
   Γ Δ mfix idx args Y extra TX TY :
   wf_local Σ (Γ ,,, Δ) ->
   typing Σ Γ (mkApps (tCoFix mfix idx) args) TX -> typing Σ Γ Y TY -> C.whnf Σ Γ Y ->

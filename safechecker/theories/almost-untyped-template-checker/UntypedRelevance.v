@@ -16,7 +16,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormal
 From MetaRocq.PCUIC.Typing Require Import PCUICWeakeningTyp PCUICWeakeningEnvTyp PCUICUnivSubstitutionTyp
   PCUICClosedTyp.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
-From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFoundations.
+From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFoundations TemplateConversionEnvironmentModel.
 From MetaRocq.UntypedSafeChecker Require Import UntypedConversion.
 From Equations.Prop Require Import DepElim.
 From MetaRocq.PCUIC.Conversion Require Import PCUICChainCollapse PCUICNormalComplete.
@@ -100,16 +100,16 @@ End Relevance.
 (** ** The relevance of a typed term *)
 
 (** Outside the section: induction on typing generalises the environment. *)
-Theorem relevance_typed {cf : checker_flags} {gc : GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
+Theorem relevance_typed_view {cf : checker_flags} {gc : GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
   {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : DeepTypeCtorInjStatement Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   {declarations : Ast.Env.global_declarations}
-  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
+  (view : template_environment_view Σ declarations)
   Γ t A (typed : typing Σ Γ t A) :
   forall s, typing Σ Γ A (tSort s) ->
   Untyped.template_relevance declarations (trans_local Γ) (trans t) = Some (relevance_of_sort s).
 Proof.
   induction typed;
-    repeat match goal with IH : _ -> _ -> _ -> _ -> forall s : sort, _ |- _ => specialize (IH wfΣ hInj hNorm translated) end;
+    repeat match goal with IH : _ -> _ -> _ -> _ -> forall s : sort, _ |- _ => specialize (IH wfΣ hInj hNorm view) end;
     intros s0 sorted0.
   - (* variables *)
     cbn [trans Untyped.template_relevance]. unfold trans_local. rewrite nth_error_map.
@@ -159,10 +159,10 @@ Proof.
       pose proof (look := declared_constant_to_gen (wfΣ := wfΣ) d);
       destruct (on_declared_constant wfΣ d) as [[_ (s1 & hs & [[_ hrel]])] _] end.
     unfold declared_constant_gen in look.
-    rewrite (template_lookup_translated _ _ cst translated). unfold lookup_env in look.
-    match goal with |- context [lookup_global ?d cst] =>
-      replace (lookup_global d cst) with (Some (ConstantDecl decl)) by (symmetry; exact look) end.
-    cbn [trans_global_decl option_map]. f_equal.
+    match goal with d : declared_constant _ cst decl |- _ =>
+      rewrite (template_view_constant _ _ view cst decl d) end.
+    cbn [trans_constant_body Ast.Env.cst_relevance]. f_equal.
+    unfold lookup_env in look.
     cbn in hs, hrel.
     match goal with c : consistent_instance_ext _ _ u |- _ =>
       pose proof (inst := typing_subst_instance_decl Σ [] _ _ cst (ConstantDecl decl) u wfΣ look hs c) end.
@@ -180,8 +180,8 @@ Proof.
     unfold cstr_node_type in sorted0.
     match goal with d : declared_constructor _ (?ind, _) ?mdecl ?idecl _ |- _ =>
       pose proof (look := declared_minductive_to_gen (wfΣ := wfΣ) (proj1 (proj1 d))) end.
-    match goal with d : declared_constructor _ (?ind, _) ?mdecl ?idecl _ |- _ =>
-      destruct (template_inductive_translated _ _ ind mdecl idecl translated look (proj2 (proj1 d)))
+    match goal with d : declared_constructor _ (?ind, ?k) ?mdecl ?idecl ?cd |- _ =>
+      destruct (template_view_constructor _ _ view ind k mdecl idecl cd d)
         as [rmd [rid [[block one] found]]] end.
     match goal with d : declared_constructor _ (?ind, _) ?mdecl ?idecl _ |- _ =>
       pose proof (node := ComputationalSoundness.annotated_ind_declared_relevance wfΣ (proj1 d) eq_refl sorted0) end.
@@ -197,7 +197,8 @@ Proof.
     cbn [trans Untyped.template_relevance].
     match goal with d : declared_projection _ ?p ?mdecl ?idecl _ _ |- _ =>
       pose proof (look := declared_minductive_to_gen (wfΣ := wfΣ) (proj1 (proj1 (proj1 d))));
-      destruct (template_inductive_translated _ _ p.(proj_ind) mdecl idecl translated look (proj2 (proj1 (proj1 d))))
+      destruct (template_view_constructor _ _ view p.(proj_ind) 0 mdecl idecl _
+        (declared_projection_constructor' d))
         as [rmd [rid [[block one] found]]] end.
     rewrite found.
     unfold trans_one_ind_body in one. destruct (ind_kelim _); [|discriminate one].
@@ -251,9 +252,32 @@ Proof.
       f_equal; exact (sort_agree wfΣ hInj hNorm _ _ _ _ hA sorted0) end.
 Qed.
 
+Theorem relevance_typed {cf : checker_flags} {gc : GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
+  {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : DeepTypeCtorInjStatement Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
+  {declarations : Ast.Env.global_declarations}
+  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
+  Γ t A (typed : typing Σ Γ t A) :
+  forall s, typing Σ Γ A (tSort s) ->
+  Untyped.template_relevance declarations (trans_local Γ) (trans t) = Some (relevance_of_sort s).
+Proof.
+  exact (relevance_typed_view wfΣ hInj hNorm
+    (template_completed_environment_view wfΣ declarations translated) Γ t A typed).
+Qed.
+
 (** ** The proof check *)
 
 (** The proof check answers with the sort of the operand's type. *)
+Lemma is_proof_typed_view {cf : checker_flags} {gc : GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
+  {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : DeepTypeCtorInjStatement Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
+  {declarations : Ast.Env.global_declarations}
+  (view : template_environment_view Σ declarations)
+  Γ t A s (typed : typing Σ Γ t A) (sorted : typing Σ Γ A (tSort s)) :
+  Untyped.is_proof declarations (trans_local Γ) (trans t) = Untyped.pure (Some (Sort.is_sprop s)).
+Proof.
+  unfold Untyped.is_proof. rewrite (relevance_typed_view wfΣ hInj hNorm view Γ t A typed s sorted).
+  rewrite relevance_of_sort_eq. destruct (Sort.is_sprop s); reflexivity.
+Qed.
+
 Lemma is_proof_typed {cf : checker_flags} {gc : GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
   {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : DeepTypeCtorInjStatement Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   {declarations : Ast.Env.global_declarations}

@@ -1,3 +1,4 @@
+From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConversionGraph UntypedRecursiveTests.
 (* Distributed under the terms of the MIT license. *)
 From MetaRocq.PCUIC Require PCUICPrimitiveFree PCUICAst PCUICTyping PCUICWfUniverses PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.Utils Require utils.
@@ -77,7 +78,7 @@ Ltac direct_test_exec :=
     direct_lambda direct_let direct_apply direct_application direct_cast direct_sort direct_check direct_head
     direct_check_with direct_redex_head direct_product_view template_cumul_conv];
   try match goal with H : valid_sort _ = true |- _ => rw H end;
-  first [test_lazy_delta_step direct_test_exec |
+  first [test_recursive_delta_step direct_test_exec | test_lazy_delta_step direct_test_exec |
   lazymatch goal with
   | |- context [direct_constructor_result ?ind ?inst ?md ?cd ?Δ ?args] =>
       let result := eval vm_compute in (direct_constructor_result ind inst md cd Δ args) in
@@ -94,7 +95,11 @@ Ltac direct_test_exec :=
             |apply direct_bind_none; direct_test_exec]
   | |- p_bind _ _ ↦ _ => eapply hasdef_bind; [direct_test_exec|direct_test_exec]
   | |- infer_template_backend_conversion _ _ _ _ _ ↦ _ =>
-      unfold infer_template_backend_conversion, infer_template_backend_argument_conversion; direct_test_exec
+      unfold infer_template_backend_conversion; cbn [template_backend_completed template_completed_backend TemplateStaged.staged_split_backend]; direct_test_exec
+  | |- infer_template_backend_argument_conversion _ _ _ _ _ ↦ _ =>
+      unfold infer_template_backend_argument_conversion; direct_test_exec
+  | |- infer_template_backend_conversion_frontend _ _ _ _ _ ↦ _ =>
+      unfold infer_template_backend_conversion_frontend; direct_test_exec
   | |- infer_template_backend_conversion_reference _ _ _ _ _ ↦ _ =>
       unfold infer_template_backend_conversion_reference, infer_template_conversion_with; direct_test_exec
   | |- infer_template_conversion_split _ _ _ _ _ ↦ _ =>
@@ -644,7 +649,7 @@ Ltac heads_step :=
     template_direct_infer template_direct_infer_casts template_direct_infer_terms direct_cast_view direct_spine direct_product
     direct_lambda direct_let direct_apply direct_application direct_global_infer direct_global_checked_view direct_cast direct_sort direct_check direct_head
     direct_check_with direct_redex_head direct_product_view template_cumul_conv];
-  first [test_lazy_delta_step heads_step |
+  first [test_recursive_delta_step heads_step | test_lazy_delta_step heads_step |
   lazymatch goal with
   | |- context [direct_constructor_result ?ind ?inst ?md ?cd ?Δ ?args] =>
       let result := eval vm_compute in (direct_constructor_result ind inst md cd Δ args) in
@@ -680,7 +685,11 @@ Ltac heads_step :=
             |apply direct_bind_none; heads_step]
   | |- p_bind _ _ ↦ _ => eapply hasdef_bind; [heads_step|heads_step]
   | |- infer_template_backend_conversion _ _ _ _ _ ↦ _ =>
-      unfold infer_template_backend_conversion, infer_template_backend_argument_conversion; heads_step
+      unfold infer_template_backend_conversion; cbn [template_backend_completed template_completed_backend TemplateStaged.staged_split_backend]; heads_step
+  | |- infer_template_backend_argument_conversion _ _ _ _ _ ↦ _ =>
+      unfold infer_template_backend_argument_conversion; heads_step
+  | |- infer_template_backend_conversion_frontend _ _ _ _ _ ↦ _ =>
+      unfold infer_template_backend_conversion_frontend; heads_step
   | |- infer_template_backend_conversion_reference _ _ _ _ _ ↦ _ =>
       unfold infer_template_backend_conversion_reference, infer_template_conversion_with; heads_step
   | |- infer_template_conversion_split _ _ _ _ _ ↦ _ =>
@@ -921,7 +930,7 @@ Ltac cases_step :=
   cbv beta iota zeta delta [Ast.isApp Ast.mkApps Ast.map_predicate Ast.map_branch Ast.pparams Ast.preturn Ast.puinst Ast.pcontext Ast.pinvert Ast.bcontext Ast.bbody Ast.Env.ind_ctors app map fst snd nth_error option_map eqb relevance_of_sort heads_name binder_relevance
     template_direct_infer template_direct_infer_casts template_direct_infer_terms direct_cast_view direct_spine direct_product
     direct_lambda direct_let direct_apply direct_application direct_global_infer direct_global_checked_view direct_cast direct_sort direct_check direct_head direct_case direct_case_branches direct_check_with direct_redex_head direct_product_view template_cumul_conv];
-  first [test_lazy_delta_step cases_step |
+  first [test_recursive_delta_step cases_step | test_lazy_delta_step cases_step |
   lazymatch goal with
   | |- context [direct_constructor_result ?ind ?inst ?md ?cd ?Δ ?args] =>
       let result := eval vm_compute in (direct_constructor_result ind inst md cd Δ args) in
@@ -969,7 +978,11 @@ Ltac cases_step :=
       unfold direct_bind; eapply hasdef_bind; [cases_step|cbv beta iota; cases_step]
   | |- p_bind _ _ ↦ _ => eapply hasdef_bind; [cases_step|cases_step]
   | |- infer_template_backend_conversion _ _ _ _ _ ↦ _ =>
-      unfold infer_template_backend_conversion, infer_template_backend_argument_conversion; cases_step
+      unfold infer_template_backend_conversion; cbn [template_backend_completed template_completed_backend TemplateStaged.staged_split_backend]; cases_step
+  | |- infer_template_backend_argument_conversion _ _ _ _ _ ↦ _ =>
+      unfold infer_template_backend_argument_conversion; cases_step
+  | |- infer_template_backend_conversion_frontend _ _ _ _ _ ↦ _ =>
+      unfold infer_template_backend_conversion_frontend; cases_step
   | |- infer_template_backend_conversion_reference _ _ _ _ _ ↦ _ =>
       unfold infer_template_backend_conversion_reference, infer_template_conversion_with; cases_step
   | |- infer_template_conversion_split _ _ _ _ _ ↦ _ =>
@@ -1311,7 +1324,7 @@ Ltac hs :=
     template_direct_infer template_direct_infer_casts template_direct_infer_terms direct_cast_view direct_spine direct_product
     direct_lambda direct_let direct_apply direct_application direct_global_infer direct_global_checked_view direct_cast direct_sort direct_check direct_head
     direct_check_with direct_redex_head direct_product_view template_cumul_conv]; 
-  first [test_lazy_delta_step hs |
+  first [test_recursive_delta_step hs | test_lazy_delta_step hs |
   lazymatch goal with
   | |- context [direct_constructor_result ?ind ?inst ?md ?cd ?Δ ?args] =>
       let result := eval vm_compute in (direct_constructor_result ind inst md cd Δ args) in
@@ -1348,7 +1361,11 @@ Ltac hs :=
       | unfold direct_check_lambda; dbind; [hs|cbv beta iota; hs] ]
   | |- p_bind _ _ ↦ _ => pbind; [hs|hs]
   | |- infer_template_backend_conversion _ _ _ _ _ ↦ _ =>
-      unfold infer_template_backend_conversion, infer_template_backend_argument_conversion; hs
+      unfold infer_template_backend_conversion; cbn [template_backend_completed template_completed_backend TemplateStaged.staged_split_backend]; hs
+  | |- infer_template_backend_argument_conversion _ _ _ _ _ ↦ _ =>
+      unfold infer_template_backend_argument_conversion; hs
+  | |- infer_template_backend_conversion_frontend _ _ _ _ _ ↦ _ =>
+      unfold infer_template_backend_conversion_frontend; hs
   | |- infer_template_backend_conversion_reference _ _ _ _ _ ↦ _ =>
       unfold infer_template_backend_conversion_reference, infer_template_conversion_with; hs
   | |- infer_template_conversion_split _ _ _ _ _ ↦ _ => 

@@ -1,10 +1,13 @@
 (* Distributed under the terms of the MIT license. *)
 (** * Comparing two types up to cumulativity
 
-    Checking an inferred type [B] against an expected type [A] first exposes
-    both heads. Sorts use [leq_sort]; products use conversion for their
+    The reference worker checks an inferred type [B] against an expected
+    type [A] by exposing both heads. Sorts use [leq_sort]; products use conversion for their
     domains and recurse on their codomains. Other heads use the type
     conversion provided by [infer_template_conversion_with].
+
+    The production policy first probes conversion at every recursive request;
+    a negative or unknown probe resumes the reference head analysis.
 
     This is a separate layer over a split conversion backend. It obtains
     heads with [request_whnf] and uses its own partial fixpoint to recurse
@@ -125,6 +128,63 @@ Definition template_cumul_step (q : template_cumul_request) :
   end
   end)
   end).
+
+(** Every recursive cumulative call first tries conversion when probing is
+    enabled. A rejected conversion resumes the cumulative head analysis. *)
+Definition template_cumul_policy_step (probe : bool) (q : template_cumul_request) :
+    orec template_cumul_request template_cumul_response (template_cumul_response q) :=
+  if probe then
+    let '(cumul_types Γ B A) := q in
+    orec_bind (o_lift (template_cumul_conv Γ B A)) (fun same =>
+      match same with
+      | Some true => o_ret (Some (Some cumul_conv))
+      | Some false => template_cumul_step q
+      | None => template_cumul_step q
+      end)
+  else template_cumul_step q.
+
+Local Lemma cumul_lift_returns {A' : Type} {B' : A' -> Type} {X'}
+ (f : forall a, orec A' B' (B' a)) (u : partial X') x :
+ u ↦ x -> orec_returns f (o_lift u) x.
+Proof.
+ intros computed. pose proof computed as [d e]. unfold o_lift.
+ apply returns_guard with (h := d). replace (value u d) with x; [constructor|].
+ symmetry. apply e.
+Qed.
+
+Lemma template_cumul_policy_fallback f probe Γ B A answer result :
+  template_cumul_conv Γ B A ↦ Some answer ->
+  probe && answer = false ->
+  orec_returns f (template_cumul_step (cumul_types Γ B A)) result ->
+  orec_returns f (template_cumul_policy_step probe (cumul_types Γ B A)) result.
+Proof.
+ intros computed rejected rest. destruct probe; [|exact rest].
+ destruct answer; [discriminate|]. cbn [template_cumul_policy_step].
+ eapply orec_returns_bind; [exact (cumul_lift_returns _ _ _ computed)|exact rest].
+Qed.
+
+Lemma template_cumul_policy_unknown f probe Γ B A result :
+  template_cumul_conv Γ B A ↦ None ->
+  orec_returns f (template_cumul_step (cumul_types Γ B A)) result ->
+  orec_returns f (template_cumul_policy_step probe (cumul_types Γ B A)) result.
+Proof.
+ intros computed rest. destruct probe; [|exact rest].
+ cbn [template_cumul_policy_step].
+ eapply orec_returns_bind; [exact (cumul_lift_returns _ _ _ computed)|exact rest].
+Qed.
+
+Lemma template_cumul_policy_accept f probe Γ B A answer :
+  template_cumul_conv Γ B A ↦ Some answer -> probe && answer = true ->
+  orec_returns f (template_cumul_policy_step probe (cumul_types Γ B A))
+    (Some (Some cumul_conv)).
+Proof.
+ intros computed accepted. destruct probe; [|discriminate].
+ destruct answer; [|discriminate]. cbn [template_cumul_policy_step].
+ eapply orec_returns_bind; [exact (cumul_lift_returns _ _ _ computed)|constructor].
+Qed.
+
+Definition template_cumul_policy_with probe Γ B A : partial (option (option template_cumul_plan)) :=
+  computational_pfix (template_cumul_policy_step probe) (cumul_types Γ B A).
 
 Definition template_cumul_with Γ B A : partial (option (option template_cumul_plan)) :=
   computational_pfix template_cumul_step (cumul_types Γ B A).

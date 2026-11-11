@@ -1,3 +1,4 @@
+From MetaRocq.SafeChecker Require Import TemplateConversionTwoContexts.
 (* Distributed under the terms of the MIT license. *)
 (** Termination and completeness of the one-context checker (TO_REVIEW.md,
     sections 5.2 and 5.3). The induction is over the split checker's tasks,
@@ -9,11 +10,13 @@
     they run the split checker's graph ([transfer_split], [transfer_local]).
     The per-task steps are collected in [untyped_completeness_obligations]. *)
 From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
+From MetaRocq.UntypedSafeChecker Require Import UntypedSource.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICGuardSpecification.
 From MetaRocq.PCUIC.Conversion Require PCUICArityRaise.
-From MetaRocq.SafeChecker Require PCUICNestedPositivityNormalization TemplateConversionVerdicts TemplateConversionSimulations.
+From MetaRocq.SafeChecker Require  TemplateConversionVerdicts TemplateConversionSimulations.
+From MetaRocq.PCUIC.Conversion Require PCUICNormalCoreSize.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalRenaming
   PCUICNormalComparisonInduction.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
@@ -38,10 +41,13 @@ Context {cf : checker_flags} {gc : GuardChecker}{pc:PositivityCriterion}{pst:Pos
  (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
- (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
+  .
 Local Abbreviation universes := (template_universes Σ).
-Local Abbreviation split := (TemplateSplit.step declarations universes).
-Local Abbreviation body := (Untyped.step declarations universes).
+Context `{backend : template_split_backend declarations universes}.
+Context (translated : untyped_source_contract Σ declarations backend).
+Context {engine : untyped_execution declarations universes}.
+Local Abbreviation split := (@template_split_body declarations universes backend).
+Local Abbreviation body := (@execution_step declarations universes backend engine).
 
 (** ** The split graph runs inside this checker's graph *)
 
@@ -66,24 +72,29 @@ Proof.
    destruct a; cbn [embedded untyped_split_import] in *.
  all: try constructor.
  all: try exact (grd_graph _ _ _ _ _ ih).
- all: destruct q; cbn [split_rec embedded] in *; exact (rec_graph _ _ _ _ _ ihx ihk).
+ all: destruct q; cbn [UntypedConversion.split_rec embedded] in *;
+   lazymatch goal with
+   | |- @orec_graph _ _ _ ?a (o_rec ?request ?continuation) ?result =>
+       refine (@rec_graph untyped_request untyped_response body a request continuation v result _ ihk)
+   end;
+   first [rewrite execution_local | rewrite execution_split]; exact ihx.
 Qed.
 
 (** A local request's body is the split checker's local step. *)
 Lemma transfer_local q r : graph split (split_local q) r -> graph body (untyped_local q) r.
-Proof. exact (transfer_split_tree (split_local q) _ _). Qed.
+Proof. intro derivation. unfold graph. rewrite execution_local. exact (transfer_split_tree (split_local q) _ _ derivation). Qed.
 
 Lemma whnf_total Γ t (task : template_head_task (Σ := Σ) Γ t) A (typed : typing Σ Γ t A)
  (relevant : is_relevant typing Σ Γ A) :
  graph body (untyped_local (request_whnf (trans_local Γ) (trans t))) (Some (trans task.(head_task_end))).
-Proof. apply transfer_local. exact (template_split_head_task_total wfΣ hInj hHeads hNorm hComparison translated Γ t task A typed relevant). Qed.
+Proof. apply transfer_local. exact (source_head_task_total _ _ _ translated Γ t task A typed relevant). Qed.
 
 (** A type reduces to a weak head normal form convertible to it. *)
 Lemma type_head_total Γ A s (sorted : typing Σ Γ A (tSort s)) :
  {H & convSpec0 typing Σ Γ  A H (tSort s) * C.whnf Σ Γ H *
    graph body (untyped_local (request_whnf (trans_local Γ) (trans A))) (Some (trans H))}.
 Proof.
- destruct (template_split_type_head_total wfΣ hInj hHeads hNorm hComparison translated Γ A s sorted) as [H [[conv stop] derivation]].
+ destruct (source_type_head_total _ _ _ translated Γ A s sorted) as [H [[conv stop] derivation]].
  exists H. split; [split; [exact conv|exact stop]|]. apply transfer_local. exact derivation.
 Qed.
 
@@ -91,7 +102,7 @@ Lemma infer_total Γ t A (typed : typing Σ Γ t A) :
  {t' & {X & (trans t' = trans t) * typing Σ Γ t' X * PCUICArityRaise.Raise Σ Γ X A *
    graph body (untyped_local (request_infer (trans_local Γ) (trans t))) (Some (trans X))}}.
 Proof.
- destruct (template_split_reader_total wfΣ hInj hHeads hNorm hComparison translated t Γ A typed)
+ destruct (source_infer_total _ _ _ translated t Γ A typed)
    as [t' [X [[[same typedX] raised] derivation]]].
  exists t', X. split; [split; [split; [exact same|exact typedX]|exact raised]|]. apply transfer_local. exact derivation.
 Qed.
@@ -100,7 +111,7 @@ Lemma sort_total Γ A s (typed : typing Σ Γ A (tSort s)) :
  {A' & {s' & (trans A' = trans A) * typing Σ Γ A' (tSort s') * leq_sort (global_ext_constraints Σ) s' s *
    graph body (untyped_local (request_sort (trans_local Γ) (trans A))) (Some s')}}.
 Proof.
- destruct (template_split_sort_total wfΣ hInj hHeads hNorm hComparison translated typed)
+ destruct (source_sort_total _ _ _ translated _ _ _ typed)
    as [A' [s' [[[same sorted] below] derivation]]].
  exists A', s'. split; [split; [split; [exact same|exact sorted]|exact below]|]. apply transfer_local. exact derivation.
 Qed.
@@ -108,15 +119,15 @@ Qed.
 (** The size of a normal form ignoring its lifts. Normal forms that agree
     compare their annotations up to lifts ([el_gen]), so they have the same
     lift free size (TO_REVIEW note 80). *)
-Abbreviation nf_core_size := PCUICNestedPositivityNormalization.nf_core_size.
+Abbreviation nf_core_size := PCUICNormalCoreSize.nf_core_size.
 
 Lemma nf_core_size_pos n : 0 < nf_core_size n.
 Proof.
- induction n; cbn [PCUICNestedPositivityNormalization.nf_core_size]; lia.
+ induction n; cbn [PCUICNormalCoreSize.nf_core_size]; lia.
 Qed.
 
 Lemma normal_form_eqb_size phi x y : normal_form_eqb phi x y = true -> nf_core_size x = nf_core_size y.
-Proof. exact (PCUICNestedPositivityNormalization.nested_nf_eqb_core_size phi x y). Qed.
+Proof. exact (PCUICNormalCoreSize.nested_nf_eqb_core_size phi x y). Qed.
 
 (** ** Tasks and their order *)
 
@@ -153,6 +164,17 @@ Definition untyped_related Γ t u : Type :=
  TemplateConversionSimulations.TemplateConversionJoin.template_erased_join Σ Γ Γ t u +
  (∑ s s', typing Σ Γ t (tSort s) × typing Σ Γ u (tSort s') × ∥ PCUICConversionChain.Chain Σ Γ t u ∥).
 
+(** Semantic entry contracts are proved for each execution policy. *)
+Class untyped_execution_correct := {
+  execution_sound : forall q v, graph body q v ->
+    sound_request (Σ := Σ) (declarations := declarations) q v;
+  execution_enter : forall Γ t u A A' answer,
+    typing Σ Γ t A -> typing Σ Γ u A' -> comparable_types (Σ := Σ) Γ A A' ->
+    orec_returns body (Untyped.conv_step declarations universes (trans_local Γ) (trans t) (trans u)) (Some answer) ->
+    (untyped_related Γ t u -> answer = true) ->
+    graph body (untyped_conv (trans_local Γ) (trans t) (trans u)) (Some answer)
+}.
+
 Definition value_progress Γ t u (A : term) : Prop :=
  exists answer, graph body (untyped_conv (trans_local Γ) (trans t) (trans u)) (Some answer) /\
    (answer = true -> TemplateConversionSimulations.TemplateConversionJoin.template_erased_join Σ Γ Γ t u) /\ (untyped_related Γ t u -> answer = true).
@@ -179,15 +201,15 @@ Qed.
 
 (** Completeness: on two typed operands the checker is defined and agrees
     with the specification. *)
-Theorem untyped_reference_complete (co : untyped_completeness_obligations) Γ t u A s
+Theorem untyped_engine_complete (co : untyped_completeness_obligations) Γ t u A s
  (left : typing Σ Γ t A) (right : typing Σ Γ u A) (sorted : typing Σ Γ A (tSort s)) :
- exists answer, untyped_reference_conversion declarations universes (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
+ exists answer, computational_pfix body (untyped_conv (trans_local Γ) (trans t) (trans u)) ↦ Some answer /\
    (answer = true <-> ∥ convSpec0 typing Σ Γ  t u A ∥).
 Proof.
  destruct (@C.deep_type_normalization_in cf gc Σ hNorm Γ t A s left sorted) as [nA [n certL]].
  destruct (untyped_progress co (utask_values Γ t u A A s s n nA certL)
    left right sorted sorted (inl (PCUICConversionChain.chain_nil _ _ _))) as [answer [derivation [sound complete]]].
- exists answer. split; [exact (untyped_graph_value declarations universes _ _ derivation)|split].
+ exists answer. split; [exact (proj1 (computational_pfix_graph_iff body _ _) derivation)|split].
  - intro yes. exact (TemplateConversionVerdicts.TemplateConversionErasureCoherence.template_erased_join_conversion
      wfΣ hInj hHeads hNorm hComparison (sound yes) left right (PCUICConversionChain.chain_nil _ _ _)).
  - intros [conv]. apply complete. left. exact (conversion_join wfΣ conv).

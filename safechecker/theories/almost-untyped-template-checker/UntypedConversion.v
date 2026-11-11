@@ -324,7 +324,7 @@ Definition conv_step Γ t u : action bool :=
  bind (whnf Γ t) (fun t' => bind (whnf Γ u) (fun u' =>
  if template_partial_shortcut t' u' then pure (Some true) else head_step Γ t' u'))).
 
-Definition step (q : untyped_request) :
+Definition step `{backend : template_split_backend Σ universes} (q : untyped_request) :
  orec untyped_request untyped_response (untyped_response q) :=
  match q with
  (* Every local request runs the split checker's local step: reduction,
@@ -333,32 +333,91 @@ Definition step (q : untyped_request) :
     TemplateConversionPartial.p_case_step) is the split comparison in the
     single context. The local requests thus run exactly the split checker's
     local graph. *)
- | untyped_local q => untyped_split_import (TemplateSplit.step Σ universes (split_local q))
- | untyped_split q => untyped_split_import (TemplateSplit.step Σ universes q)
+ | untyped_local q => untyped_split_import (@template_split_body Σ universes backend (split_local q))
+ | untyped_split q => untyped_split_import (@template_split_body Σ universes backend q)
  | untyped_conv Γ t u => conv_step Γ t u
  | untyped_neutral Γ t u => neutral_step Γ t u
  end.
 End Algorithm.
 End Untyped.
 
-Definition untyped_run Σ universes (q : untyped_request) : partial (untyped_response q) :=
+Definition untyped_run Σ universes `{backend : template_split_backend Σ universes} (q : untyped_request) : partial (untyped_response q) :=
  computational_pfix (Untyped.step Σ universes) q.
 
-Definition untyped_reference_conversion Σ universes Γ t u : partial (option bool) :=
+Definition untyped_reference_conversion Σ universes `{backend : template_split_backend Σ universes} Γ t u : partial (option bool) :=
  untyped_run Σ universes (untyped_conv Γ t u).
 
 (** Positive application congruence precedes reference delta reduction.
     The request language and [untyped_run] above remain the reference worker;
     only this public entry point adds the structurally recursive probe. *)
-Definition untyped_argument_conversion declarations universes :=
+Definition untyped_argument_conversion declarations universes `{backend : template_split_backend declarations universes} :=
   TemplateLazyDeltaBackend.compare (untyped_reference_conversion declarations universes) declarations universes.
 
 (** Larger-height heads unfold first; equal heights unfold together. *)
 From MetaRocq.SafeChecker Require Import TemplateConversionDeltaHeights.
-Definition untyped_height_conversion declarations universes :=
+Definition untyped_height_conversion declarations universes `{backend : template_split_backend declarations universes} :=
   TemplateDeltaHeights.compare (untyped_argument_conversion declarations universes) declarations.
 
 (** The outer structural probe also uses height scheduling for its original
     argument subterms. The inner probe recognizes shared heads exposed by it. *)
-Definition untyped_conversion declarations universes :=
+Definition untyped_frontend_conversion declarations universes `{backend : template_split_backend declarations universes} :=
   TemplateLazyDeltaBackend.compare (untyped_height_conversion declarations universes) declarations universes.
+
+(** The recursive machine shares the reference request language. Only value
+    comparisons have an extra oracle phase; every ordinary recursive call in
+    the retained step is interpreted by this machine, including binder, eta,
+    record, branch and recursive-body comparisons. *)
+From MetaRocq.SafeChecker Require Import TemplateConversionLazyHead.
+Module UntypedRecursive.
+Definition probe declarations universes `{backend : template_split_backend declarations universes} Γ t u : partial (option bool) :=
+  match Untyped.template_relevance declarations Γ t, Untyped.template_relevance declarations Γ u with
+  | Some Relevant, Some Relevant =>
+    @TemplateLazyHead.run declarations universes backend
+      (untyped_frontend_conversion declarations universes) Γ t u
+  | _, _ => p_ret None
+  end.
+Definition step declarations universes `{backend : template_split_backend declarations universes} (q : untyped_request) :
+    orec untyped_request untyped_response (untyped_response q) :=
+  match q as request return orec untyped_request untyped_response (untyped_response request) with
+  | untyped_conv Γ t u =>
+      let p := probe declarations universes Γ t u in
+      o_grd (defined p) (fun h =>
+        match value p h with
+        | Some true => o_ret (Some true)
+        | _ => Untyped.step declarations universes (untyped_conv Γ t u)
+        end)
+  | request => Untyped.step declarations universes request
+  end.
+End UntypedRecursive.
+Definition untyped_recursive_run declarations universes `{backend : template_split_backend declarations universes} q :=
+  computational_pfix (UntypedRecursive.step declarations universes) q.
+Definition untyped_recursive_conversion declarations universes `{backend : template_split_backend declarations universes} Γ t u :=
+  untyped_recursive_run declarations universes (untyped_conv Γ t u).
+
+(** Execution policies share local and neutral operations. Only ordinary
+    comparisons may add a certified speculative entry step. *)
+Class untyped_execution (declarations : E.global_declarations)
+    (universes : template_universe_comparison) `{backend : template_split_backend declarations universes} := {
+  execution_step : forall q, orec untyped_request untyped_response (untyped_response q);
+  execution_local : forall q, execution_step (untyped_local q) = Untyped.step declarations universes (untyped_local q);
+  execution_split : forall q, execution_step (untyped_split q) = Untyped.step declarations universes (untyped_split q);
+  execution_neutral : forall Γ t u, execution_step (untyped_neutral Γ t u) = Untyped.step declarations universes (untyped_neutral Γ t u)
+}.
+
+#[global] Instance reference_execution declarations universes `{backend : template_split_backend declarations universes} : untyped_execution declarations universes := {
+  execution_step := Untyped.step declarations universes;
+  execution_local := fun _ => eq_refl;
+  execution_split := fun _ => eq_refl;
+  execution_neutral := fun _ _ _ => eq_refl
+}.
+
+Definition recursive_execution declarations universes `{backend : template_split_backend declarations universes} : untyped_execution declarations universes := {|
+  execution_step := UntypedRecursive.step declarations universes;
+  execution_local := fun _ => eq_refl;
+  execution_split := fun _ => eq_refl;
+  execution_neutral := fun _ _ _ => eq_refl
+|}.
+
+(** Every recursive ordinary comparison returns through the certified lazy entry. *)
+Definition untyped_conversion declarations universes `{backend : template_split_backend declarations universes} Γ t u : partial (option bool) :=
+  untyped_recursive_conversion declarations universes Γ t u.

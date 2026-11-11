@@ -1,3 +1,4 @@
+From MetaRocq.SafeChecker Require Import TemplateConversionTwoContexts.
 (* Distributed under the terms of the MIT license. *)
 (** The value step of the one-context checker is complete (TO_REVIEW.md,
     5.3): on two operands with deep normalisation certificates, [conv_step]
@@ -7,6 +8,7 @@
     The [true] answers are correct by soundness, so only the existence of an
     answer and the completeness direction are proved by induction. *)
 From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
+From MetaRocq.UntypedSafeChecker Require Import UntypedSource.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICGuardSpecification
@@ -20,17 +22,43 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPa
 From MetaRocq.Utils Require Import PartialFixpoint.
 From MetaRocq.SafeChecker Require Import PCUICCertifiedComparisonOrder.
 From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConversionGraph UntypedRelevance
-  UntypedConversionSoundness UntypedLocalSoundness UntypedCompleteness.
+  UntypedConversionSoundness UntypedLocalSoundness UntypedConversionStepSoundness UntypedCaseAssembly UntypedCompleteness.
 From Partial Require Import Util Partial PFix.
 From Equations.Prop Require Import DepElim.
 From Stdlib Require Import Lia.
 From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 From MetaRocq.PCUIC Require PCUICConversionChain PCUICAnnotatedTypingUnique.
 From MetaRocq.PCUIC.Conversion Require PCUICChainCollapse PCUICRaiseJoin PCUICErasureNormalDeterminism PCUICNormalReductionComplete PCUICNormalComplete.
-From MetaRocq.SafeChecker Require TemplateConversionVerdicts TemplateConversionSplitTypes PCUICNestedPositivityNormalization.
+From MetaRocq.SafeChecker Require TemplateConversionVerdicts TemplateConversionSplitTypes.
+From MetaRocq.PCUIC.Conversion Require PCUICNormalCoreSize.
 Import PCUICAnnotatedTypingUnique.
 Set Default Goal Selector "!".
 Module C := TypingCertificates.
+
+
+Section ReferenceExecution.
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
+ {gcc : GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+ (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
+ (hNorm : C.DeepNormalizationIn Σ) (hComparison : DeclarativeComparisonInjectivity Σ)
+ {declarations : Ast.Env.global_declarations}
+  .
+Local Abbreviation universes := (template_universes Σ).
+Context `{backend : template_split_backend declarations universes}.
+Context (translated : untyped_source_contract Σ declarations backend).
+#[global] Instance reference_execution_correct :
+ @untyped_execution_correct cf gc pc pst Σ declarations backend (reference_execution declarations universes).
+Proof.
+ constructor.
+ - exact (untyped_graph_ind declarations universes sound_request
+    (untyped_step_sound (untyped_obligations wfΣ hInj hHeads hNorm hComparison translated
+      (untyped_local_sound translated)
+      (untyped_case_sound wfΣ hInj hHeads hNorm hComparison translated)))).
+ - intros Γ t u A A' answer left right related execution complete.
+   exact (orec_returns_graph (Untyped.step declarations universes)
+     (untyped_conv (trans_local Γ) (trans t) (trans u)) _ _ execution).
+Defined.
+End ReferenceExecution.
 
 Section Steps.
 Context {cf : checker_flags} {gc : GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
@@ -38,9 +66,13 @@ Context {cf : checker_flags} {gc : GuardChecker}{pc:PositivityCriterion}{pst:Pos
  (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
- (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
+  .
 Local Abbreviation universes := (template_universes Σ).
-Local Abbreviation body := (Untyped.step declarations universes).
+Context `{backend : template_split_backend declarations universes}.
+Context (translated : untyped_source_contract Σ declarations backend).
+Context {engine : untyped_execution declarations universes}
+ {engine_correct : untyped_execution_correct (Σ := Σ) (declarations := declarations)}.
+Local Abbreviation body := (@execution_step declarations universes backend engine).
 Local Abbreviation exec := (orec_returns body).
 
 (** ** Graphs of the checker's combinators *)
@@ -83,13 +115,13 @@ Lemma progress_of_answer Γ t u A A' answer
  (left : typing Σ Γ t A) (right : typing Σ Γ u A') (comparable : comparable_types (Σ := Σ) Γ A A') :
  exec (Untyped.conv_step declarations universes (trans_local Γ) (trans t) (trans u)) (Some answer) ->
  (@untyped_related cf gc pc pst Σ Γ t u -> answer = true) ->
- @value_progress cf gc pc pst Σ declarations Γ t u A.
+ @value_progress cf gc pc pst Σ declarations backend engine Γ t u A.
 Proof.
  intros execution complete.
- pose proof (derivation := orec_returns_graph body (untyped_conv (trans_local Γ) (trans t) (trans u)) _ _ execution).
+ pose proof (derivation := execution_enter Γ t u A A' answer left right comparable execution complete).
  exists answer. split; [exact derivation|]. split; [|exact complete].
- intros ->. exact (untyped_reference_checker_sound wfΣ hInj hHeads hNorm hComparison translated Γ t u
-   (untyped_graph_value declarations universes _ _ derivation) A A' left right comparable).
+ intros ->. exact (execution_sound _ _ derivation eq_refl Γ t u eq_refl eq_refl eq_refl
+   A A' left right comparable).
 Qed.
 
 (** ** Lifted heads *)
@@ -97,7 +129,7 @@ Qed.
 Local Abbreviation not_up := PCUICErasureNormalDeterminism.not_up.
 Local Abbreviation lift_core := PCUICChainCollapse.lift_core.
 Local Abbreviation is_prod := PCUICChainCollapse.is_prod.
-Local Abbreviation nf_core_size := PCUICNestedPositivityNormalization.nf_core_size.
+Local Abbreviation nf_core_size := PCUICNormalCoreSize.nf_core_size.
 
 Lemma not_up_dec x : not_up x + ~ not_up x.
 Proof. destruct x; cbn; first [left; exact I|right; intro f; exact f]. Qed.
@@ -197,7 +229,7 @@ Record untyped_head_obligations := {
    (certT : C.certified_derivation Σ (C.nj_normal_whnf Γ t n A' nA s))
    (certU : C.certified_derivation Σ (C.nj_normal_whnf Γ u n' A'' nA' s')),
    convSpec0 typing Σ Γ  t0 t A -> C.whnf Σ Γ t -> C.whnf Σ Γ u -> not_up t -> not_up u ->
-   (forall child, task_size child < nf_core_size n -> @task_progress cf gc pc pst Σ declarations child) ->
+   (forall child, task_size child < nf_core_size n -> @task_progress cf gc pc pst Σ declarations backend engine child) ->
    typing Σ Γ t A -> typing Σ Γ u A2 -> typing Σ Γ A (tSort s) -> typing Σ Γ A2 (tSort s') ->
    comparable_types (Σ := Σ) Γ A A2 -> Sort.is_sprop s = false ->
    exists answer,
@@ -210,13 +242,13 @@ Record untyped_head_obligations := {
 Theorem values_complete (ho : untyped_head_obligations) Γ t u A A' s s' n nA
  (certL : C.deep_normal Σ Γ t n A nA s)
  (earlier : forall child, task_lt child (utask_values Γ t u A A' s s' n nA certL) ->
-   @task_progress cf gc pc pst Σ declarations child)
+   @task_progress cf gc pc pst Σ declarations backend engine child)
  (left : typing Σ Γ t A) (right : typing Σ Γ u A') (sorted : typing Σ Γ A (tSort s))
  (sorted' : typing Σ Γ A' (tSort s')) (comparable : comparable_types (Σ := Σ) Γ A A') :
- @value_progress cf gc pc pst Σ declarations Γ t u A.
+ @value_progress cf gc pc pst Σ declarations backend engine Γ t u A.
 Proof.
  assert (leftIH : forall child, task_size child < nf_core_size n ->
-   @task_progress cf gc pc pst Σ declarations child).
+   @task_progress cf gc pc pst Σ declarations backend engine child).
  { intros child lower. apply earlier. exact lower. }
  clear earlier.
  destruct (@C.deep_type_normalization_in cf gc Σ hNorm Γ u A' s' right sorted') as [nA' [n' certR]].
@@ -225,7 +257,7 @@ Proof.
    unfold Untyped.conv_step. rewrite shortcut. constructor. }
  assert (proofG : exec (Untyped.is_proof declarations (trans_local Γ) (trans t))
    (Some (Sort.is_sprop s))).
- { rewrite (is_proof_typed wfΣ hInj hNorm translated Γ t A s left sorted). constructor. }
+ { rewrite (is_proof_typed_view wfΣ hInj hNorm (source_environment _ _ _ translated) Γ t A s left sorted). constructor. }
  destruct (Sort.is_sprop s) eqn:sprop.
  { apply (progress_of_answer Γ t u A A' true left right comparable); [|reflexivity].
    unfold Untyped.conv_step. rewrite shortcut.
@@ -246,9 +278,9 @@ Proof.
  depelim certL2. depelim certR2.
  pose (ht := {| head_task_end := t'; head_task_red := certL2_1; head_task_stop := certL2_2 |}).
  pose (hu := {| head_task_end := t'0; head_task_red := certR2_1; head_task_stop := certR2_2 |}).
- pose proof (whnfT := whnf_total wfΣ hInj hHeads hNorm hComparison translated Γ t ht A left
+ pose proof (whnfT := whnf_total translated Γ t ht A left
    ltac:(exists s; split; [exact sorted|constructor; clear -sprop; destruct s; first [reflexivity|discriminate sprop]])).
- pose proof (whnfU := whnf_total wfΣ hInj hHeads hNorm hComparison translated Γ u hu A' right
+ pose proof (whnfU := whnf_total translated Γ u hu A' right
    ltac:(exists s'; split; [exact sorted'|constructor; clear -sprop'; destruct s'; first [reflexivity|discriminate sprop']])).
  cbn [head_task_end ht hu] in whnfT, whnfU.
  pose proof (redT := conversion_retype wfΣ c left).
@@ -294,7 +326,7 @@ Proof.
    eapply graph_bind; [exact (graph_whnf _ _ _ whnfU)|]. rewrite shortcut'. constructor. }
  (* A lifted head is a type, and so is the other: both are compared
     through their cores, afresh at their sorts. *)
- assert (lifted_case : (~ not_up t') + (~ not_up t'0) -> @value_progress cf gc pc pst Σ declarations Γ t u A).
+ assert (lifted_case : (~ not_up t') + (~ not_up t'0) -> @value_progress cf gc pc pst Σ declarations backend engine Γ t u A).
  { intro lifted.
    destruct (comparable_types_sorted Γ t' t'0 A A' left' right' comparable
      ltac:(destruct lifted as [up|up]; [left; exact (up_sorted _ _ _ left' up)|right; exact (up_sorted _ _ _ right' up)]))
@@ -312,9 +344,9 @@ Proof.
      (PCUICRaiseJoin.lift_core_chain tk)).
    destruct (PCUICNormalComplete.deep_normal_typed_at_sort wfΣ hNorm hInj cert0 tT) as [R1 dT].
    destruct (PCUICNormalComplete.deep_normal_typed_at_sort wfΣ hNorm hInj cX0 hX) as [R2 dX].
-   pose proof (size := PCUICNestedPositivityNormalization.nested_chain_core_size wfΣ hInj hNorm hComparison
+   pose proof (size := PCUICNormalCoreSize.nested_chain_core_size wfΣ hInj hNorm hComparison
      Γ _ _ _ _ _ _ dT dX toCore).
-   assert (ihX : forall child, task_size child < nf_core_size nX -> @task_progress cf gc pc pst Σ declarations child).
+   assert (ihX : forall child, task_size child < nf_core_size nX -> @task_progress cf gc pc pst Σ declarations backend engine child).
    { intros child lower. apply leftIH. rewrite size. exact lower. }
    pose proof (sortX := sorted_sort _ _ _ hX).
    pose proof (sortY := sorted_sort _ _ _ hY).

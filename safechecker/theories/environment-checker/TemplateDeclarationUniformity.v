@@ -182,7 +182,7 @@ Set Default Goal Selector "!".
 (** A source-only certificate can keep any owner-free term. Unlike opening,
     there is no instantiated positivity payload that requires its traversal. *)
 Definition declaration_uniform_nonproof declarations
- (run:forall q,partial(template_split_response q))owner marker u members nrec Γ parameters t:
+ (run:nested_typed_reader)owner marker u members nrec Γ parameters t:
  orec nested_typed_abstraction_request nested_typed_abstraction_response(option Ast.term):=
  if template_no_ind_occ owner.(inductive_mind) t then o_ret(Some t)else
  match t with
@@ -215,7 +215,7 @@ Definition declaration_uniform_nonproof declarations
    end
  end.
 Definition declaration_uniform_body declarations
- (run:forall q,partial(template_split_response q))owner marker u members nrec
+ (run:nested_typed_reader)owner marker u members nrec
  (request:nested_typed_abstraction_request):
  orec nested_typed_abstraction_request nested_typed_abstraction_response
    (nested_typed_abstraction_response request):=
@@ -226,7 +226,7 @@ Definition declaration_uniform_body declarations
  | Some _=>declaration_uniform_nonproof declarations run owner marker u members nrec Γ parameters t
  | None=>o_ret None
  end).
-Definition declaration_uniform_abstraction declarations run owner marker u members nrec Γ parameters t:=
+Definition declaration_uniform_abstraction declarations (run:nested_typed_reader) owner marker u members nrec Γ parameters t:=
  computational_pfix(declaration_uniform_body declarations run owner marker u members nrec)(Γ,(parameters,t)).
 
 
@@ -251,7 +251,7 @@ Definition declaration_uniform_constructor declarations environment kn md i cd :
    (UnivConstraintSet.union (constraints_of_udecl md.(Ast.Env.ind_universes))
      environment.(nested_global_constraints)) environment.(nested_retroknowledge)
      (staged_quot_names_of staged) in
- let run := staged_split_run staged universes in
+ let run := nested_staged_reader staged universes in
  let parameters := firstn nrec (map Ast.tRel (List.rev (seq 0 md.(Ast.Env.ind_npars)))) in
  p_bind (declaration_uniform_abstraction source_declarations run (mkInd kn i) (mkInd kn i)
    (nested_template_instance md) #|md.(Ast.Env.ind_bodies)| nrec
@@ -286,7 +286,7 @@ Import ssreflect ssrbool.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 
-Inductive declaration_uniform_raw declarations run owner marker u members nrec :
+Inductive declaration_uniform_raw declarations (run:nested_typed_reader) owner marker u members nrec :
  Ast.Env.context->list Ast.term->Ast.term->Ast.term->Type:=
 | dura_proof Γ parameters t:
  nested_source_sort_with run Γ t ↦ Some sSProp ->
@@ -332,7 +332,7 @@ Inductive declaration_uniform_raw declarations run owner marker u members nrec :
 
 Section Soundness.
 Context(declarations:Ast.Env.global_declarations)
- (run:forall q,partial(template_split_response q))(owner marker:inductive)(u:Instance.t)(members nrec:nat).
+ (run:nested_typed_reader)(owner marker:inductive)(u:Instance.t)(members nrec:nat).
 Let worker:=declaration_uniform_body declarations run owner marker u members nrec.
 Let relation:=declaration_uniform_raw declarations run owner marker u members nrec.
 Definition declaration_uniform_post(q:nested_typed_abstraction_request)

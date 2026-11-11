@@ -1,6 +1,8 @@
+From MetaRocq.SafeChecker Require Import TemplateConversionTwoContexts.
 (* Distributed under the terms of the MIT license. *)
 (** Definedness and completeness of the public almost-untyped lazy-delta comparator. *)
 From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
+From MetaRocq.UntypedSafeChecker Require Import UntypedSource.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes Reflect.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICAlphaAdmissible
@@ -43,15 +45,22 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
   (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : PCUICNormalComparisonInduction.DeclarativeComparisonInjectivity Σ)
   {declarations : Ast.Env.global_declarations}
-  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
+   .
 Local Abbreviation universes := (template_universes Σ).
+Context `{backend : template_split_backend declarations universes}.
+Context (translated : untyped_source_contract Σ declarations backend).
 
 
 Let reference_obligations :=
-  completeness_from_neutral wfΣ hInj hHeads hNorm hComparison translated
-    (neutral_obligations_from wfΣ hInj hHeads hNorm hComparison translated
-      (neutral_shapes_complete wfΣ hInj hHeads hNorm hComparison translated)
-      (tops_complete wfΣ hInj hHeads hNorm hComparison translated)).
+  completeness_from_neutral (pst := pst)
+   (engine := reference_execution declarations universes)
+   (engine_correct := UntypedCompletenessSteps.reference_execution_correct wfΣ hInj hHeads hNorm hComparison translated) wfΣ hInj hHeads hNorm hComparison translated
+    (neutral_obligations_from (pst := pst) (engine := reference_execution declarations universes)
+   (engine_correct := UntypedCompletenessSteps.reference_execution_correct wfΣ hInj hHeads hNorm hComparison translated) wfΣ hInj hHeads hNorm hComparison translated
+      (neutral_shapes_complete (pst := pst) (engine := reference_execution declarations universes)
+   (engine_correct := UntypedCompletenessSteps.reference_execution_correct wfΣ hInj hHeads hNorm hComparison translated) wfΣ hInj hHeads hNorm hComparison translated)
+      (tops_complete (pst := pst) (engine := reference_execution declarations universes)
+   (engine_correct := UntypedCompletenessSteps.reference_execution_correct wfΣ hInj hHeads hNorm hComparison translated) wfΣ hInj hHeads hNorm hComparison translated)).
 
 Lemma untyped_lazy_delta_reference_defined Γ t u A B s r
   (left : typing Σ Γ t A) (right : typing Σ Γ u B)
@@ -61,7 +70,7 @@ Lemma untyped_lazy_delta_reference_defined Γ t u A B s r
 Proof.
   destruct (@TypingCertificates.deep_type_normalization_in cf gc Σ hNorm Γ t A s left sortedL)
     as [nA [n certificate]].
-  pose proof (progress := @untyped_progress cf gc pc pst Σ declarations reference_obligations
+  pose proof (progress := @untyped_progress cf gc pc pst Σ declarations backend (reference_execution declarations universes) reference_obligations
     (utask_values Γ t u A B s r n nA certificate) left right sortedL sortedR comparable).
   destruct progress as [answer [computed _]]. exists answer.
   exact (untyped_graph_value _ _ _ _ computed).
@@ -96,7 +105,7 @@ Theorem untyped_height_complete Γ t u A s
     (answer = true <-> ∥ convSpec0 typing Σ Γ t u A ∥).
 Proof.
   exact (delta_height_common wfΣ hInj hHeads hNorm
-    (TemplateConversionFoundations.TemplateConversionEnvironment.template_constants_of_translation wfΣ translated)
+    (source_constants _ _ _ translated)
     _ untyped_argument_defined untyped_argument_complete Γ t u A s left right sorted).
 Qed.
 Lemma untyped_height_defined Γ t u A B s r
@@ -106,13 +115,13 @@ Lemma untyped_height_defined Γ t u A B s r
   exists answer : bool, untyped_height_conversion declarations universes (trans_local Γ) (trans t) (trans u) ↦ Some answer.
 Proof.
   exact (delta_height_progress wfΣ hInj hHeads hNorm
-    (TemplateConversionFoundations.TemplateConversionEnvironment.template_constants_of_translation wfΣ translated)
+    (source_constants _ _ _ translated)
     _ untyped_argument_defined Γ t u A B s r left right sortedL sortedR related).
 Qed.
-Theorem untyped_complete Γ t u A s
+Theorem untyped_frontend_complete Γ t u A s
     (left : typing Σ Γ t A) (right : typing Σ Γ u A) (sorted : typing Σ Γ A (tSort s)) :
   exists answer,
-    untyped_conversion declarations universes (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
+    untyped_frontend_conversion declarations universes (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
     (answer = true <-> ∥ convSpec0 typing Σ Γ t u A ∥).
 Proof.
   eapply lazy_delta_complete; [exact wfΣ|exact hInj|exact hHeads|exact hNorm|exact hComparison| | | |
@@ -123,15 +132,15 @@ Proof.
 Qed.
 (** On well-typed comparisons the optimization preserves both verdicts, not
     just successful reference executions. *)
-Theorem untyped_lazy_delta_agrees_with_reference Γ t u A s
+Theorem untyped_frontend_agrees_with_reference Γ t u A s
     (left : typing Σ Γ t A) (right : typing Σ Γ u A) (sorted : typing Σ Γ A (tSort s)) :
   exists answer,
     untyped_reference_conversion declarations universes (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
-    untyped_conversion declarations universes (trans_local Γ) (trans t) (trans u) ↦ Some answer.
+    untyped_frontend_conversion declarations universes (trans_local Γ) (trans t) (trans u) ↦ Some answer.
 Proof.
   destruct (UntypedGlobalCompleteness.untyped_reference_complete wfΣ hInj hHeads hNorm
     hComparison translated Γ t u A s left right sorted) as [original [reference correct_reference]].
-  destruct (untyped_complete Γ t u A s left right sorted) as [answer [computed correct]].
+  destruct (untyped_frontend_complete Γ t u A s left right sorted) as [answer [computed correct]].
   assert (same : answer = original).
   { destruct answer, original; try reflexivity.
     - pose proof (proj2 correct_reference (proj1 correct eq_refl)). discriminate.

@@ -1,3 +1,4 @@
+From MetaRocq.UntypedSafeChecker Require Import UntypedRecursiveTests.
 (** Executable acceptance tests for quotient declarations.
 
     The fixture mirrors Lean's quotient primitives: an inductive [Eq] of the
@@ -152,7 +153,7 @@ Ltac quot_force_arg e k :=
   end.
 
 Ltac quot_step :=
-  first [test_lazy_delta_step quot_step |
+  first [test_recursive_delta_step quot_step | test_lazy_delta_step quot_step |
   lazymatch goal with
   | |- p_ret _ ↦ _ => first [apply hasdef_ret_eq; vm_compute; reflexivity | apply hasdef_ret]
   | |- direct_bind _ _ ↦ _ =>

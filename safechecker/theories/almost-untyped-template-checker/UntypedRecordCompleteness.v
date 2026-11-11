@@ -1,3 +1,4 @@
+From MetaRocq.SafeChecker Require Import TemplateConversionTwoContexts.
 (** * Completeness of the untyped checker on eta records
 
     The record head case compares the operands through their projections,
@@ -5,6 +6,7 @@
     The projections' certificates are the arguments' certificates of the
     left operand's record normal form ([args_certificates]). *)
 From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
+From MetaRocq.UntypedSafeChecker Require Import UntypedSource.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICAlphaAdmissible PCUICWfUniverses PCUICGuardSpecification
@@ -27,7 +29,8 @@ From Equations.Prop Require Import DepElim.
 From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 From MetaRocq.PCUIC Require PCUICConversionChain PCUICAnnotatedTypingUnique.
 From MetaRocq.PCUIC.Conversion Require PCUICChainCollapse.
-From MetaRocq.SafeChecker Require TemplateConversionVerdicts PCUICNestedPositivityNormalization.
+From MetaRocq.SafeChecker Require TemplateConversionVerdicts.
+From MetaRocq.PCUIC.Conversion Require PCUICNormalCoreSize.
 Import TemplateConversionAgreements.TemplateConversionRecordTelescope.
 Import PCUICAnnotatedTypingUnique.
 
@@ -39,12 +42,16 @@ Context {cf : checker_flags} {gc : GuardChecker}{pc:PositivityCriterion}{pst:Pos
  (wfΣ : wf Σ) (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
- (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
+  .
 
 Local Abbreviation universes := (template_universes Σ).
-Local Abbreviation body := (Untyped.step declarations universes).
+Context `{backend : template_split_backend declarations universes}.
+Context (translated : untyped_source_contract Σ declarations backend).
+Context {engine : untyped_execution declarations universes}
+ {engine_correct : untyped_execution_correct (Σ := Σ) (declarations := declarations)}.
+Local Abbreviation body := (@execution_step declarations universes backend engine).
 Local Abbreviation exec := (orec_returns body).
-Local Abbreviation nf_core_size := PCUICNestedPositivityNormalization.nf_core_size.
+Local Abbreviation nf_core_size := PCUICNormalCoreSize.nf_core_size.
 
 (** Each argument of an arguments certificate has a certificate of its
     own, with a smaller normal form. *)
@@ -58,9 +65,9 @@ Proof.
  all: injection shape as <- <- <- <-.
  - constructor.
  - constructor.
-   + eexists _, _, _, _. split; [eassumption|cbn [PCUICNestedPositivityNormalization.nf_core_size]; lia].
+   + eexists _, _, _, _. split; [eassumption|cbn [PCUICNormalCoreSize.nf_core_size]; lia].
    + eapply All_impl; [eassumption|]. intros x (A' & nA' & s' & m & cert & lt).
-     exists A', nA', s', m. split; [exact cert|cbn [PCUICNestedPositivityNormalization.nf_core_size]; lia].
+     exists A', nA', s', m. split; [exact cert|cbn [PCUICNormalCoreSize.nf_core_size]; lia].
  - assumption.
 Qed.
 
@@ -68,7 +75,7 @@ Qed.
     the pairs are compared one at a time, each in the telescope instantiated
     by the pairs before it, as long as they agree. *)
 Lemma record_walk_complete bound
- (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations child) Γ Ξ :
+ (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations backend engine child) Γ Ξ :
  forall Δ σ σ' pre xs ys,
  wf_local Σ (Γ ,,, Δ ,,, List.rev Ξ) ->
  conv_subslet2 (Σ := Σ) Γ σ σ' Δ Δ ->
@@ -244,7 +251,7 @@ Proof.
  match goal with h : C.certified_derivation _ (C.nj_args _ _ _ _) |- _ =>
    pose proof (certs := args_certificates _ h _ _ _ _ eq_refl) end.
  apply All_app in certs as [_ certs].
- cbn [PCUICNestedPositivityNormalization.nf_core_size] in sizes.
+ cbn [PCUICNormalCoreSize.nf_core_size] in sizes.
  assert (bounded : All (fun x => ∑ A0 nA0 s0 m, C.deep_normal Σ Γ x m A0 nA0 s0 × nf_core_size m < nf_core_size n)
    (PCUICCumulativitySpec.record_projections ind mdecl idecl inst args t)).
  { eapply All_impl; [exact certs|]. intros x (A0 & nA0 & s0 & m & cx & lt).
@@ -292,8 +299,8 @@ Definition completeness_from_neutral (no : untyped_neutral_case_obligations) :
 (** Completeness of the checker, up to the neutral head case. *)
 Theorem untyped_complete_from_neutral (no : untyped_neutral_case_obligations) Γ t u A s
  (left : typing Σ Γ t A) (right : typing Σ Γ u A) (sorted : typing Σ Γ A (tSort s)) :
- exists answer, hasdef (untyped_reference_conversion declarations universes (trans_local Γ) (trans t) (trans u)) (Some answer) /\
+ exists answer, hasdef (computational_pfix body (untyped_conv (trans_local Γ) (trans t) (trans u))) (Some answer) /\
    (answer = true <-> ∥ convSpec0 typing Σ Γ  t u A ∥).
-Proof. exact (untyped_reference_complete wfΣ hInj hHeads hNorm hComparison (completeness_from_neutral no) Γ t u A s left right sorted). Qed.
+Proof. exact (untyped_engine_complete wfΣ hInj hHeads hNorm hComparison (completeness_from_neutral no) Γ t u A s left right sorted). Qed.
 
 End Record.

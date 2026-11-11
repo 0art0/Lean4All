@@ -11,7 +11,7 @@ From MetaRocq.Template Require Import Ast AstUtils.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts TemplateConversionBackend TemplateConversionCumul.
 From MetaRocq.Utils Require Import PartialFixpoint.
 From MetaRocq.TemplatePCUIC Require Import TemplateSyntaxEquality.
-From MetaRocq.SafeChecker Require Import TemplateKernelView TemplateDirectDeclarationCheck TemplateDirectEnvCheck TemplateKernelViewExport.
+From MetaRocq.SafeChecker Require Import TemplateDirectConversionModel TemplateKernelView TemplateDirectDeclarationCheck TemplateDirectEnvCheck TemplateKernelViewExport.
 From MetaRocq.Export Require Import ExportJsonTerm ExportJsonEnv TemplateContract.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool.
@@ -418,7 +418,7 @@ Context (Σ : Env.global_declarations) (universes : template_universe_comparison
   `{backend : template_split_backend Σ universes}
   (hΣ : forallb (fun kd => exportable_decl kd.2) Σ).
 
-Let run := template_backend_run Σ universes.
+Let run := direct_cumul_run Σ universes.
 
 Lemma run_whnf_value Γ t h :
   exportable_ctx Γ -> exportable t ->
@@ -427,6 +427,8 @@ Proof.
   intros hΓ ht. eapply backend_whnf_exportable; [exact hΣ|exact hΓ|exact ht|].
   apply computational_pfix_graph_iff. apply computational_pfix_graph.
 Qed.
+
+Local Opaque direct_cumul_run.
 
 Lemma cumul_funind :
   funind (template_cumul_step universes run) (fun _ => True) cumul_post.
@@ -461,15 +463,25 @@ Proof.
     destruct (value _ h3) as [[]|]; cbn; first [exact I|reflexivity].
 Qed.
 
+Lemma cumul_policy_funind :
+  funind (template_cumul_policy_step universes run true) (fun _ => True) cumul_post.
+Proof.
+ intros [Γ B A] _. cbn [template_cumul_policy_step orec_bind o_lift orec_ind_step].
+ intros h. destruct (value _ h) as [[]|]; cbn [orec_ind_step].
+ - intros _. reflexivity.
+ - exact (cumul_funind _ I).
+ - exact (cumul_funind _ I).
+Qed.
+
 Lemma backend_conv_plan_exportable Γ B A p :
   exportable_ctx Γ -> exportable A ->
-  template_backend_cumul Σ universes Γ B A ↦ Some (Some p) ->
+  direct_backend_cumul Σ universes Γ B A ↦ Some (Some p) ->
   plan_exportable p.
 Proof.
-  intros hΓ hA hrun. unfold template_backend_cumul, template_cumul_with in hrun.
-  pose proof (proj2 (computational_pfix_graph_iff (template_cumul_step universes run)
+  intros hΓ hA hrun. unfold direct_backend_cumul, template_cumul_policy_with in hrun.
+  pose proof (proj2 (computational_pfix_graph_iff (template_cumul_policy_step universes run true)
     (cumul_types Γ B A) (Some (Some p))) hrun) as g.
-  refine (funind_graph _ _ _ _ _ cumul_funind I g _).
+  refine (funind_graph _ _ _ _ _ cumul_policy_funind I g _).
   unfold cumul_pre; cbn [cumul_context cumul_left cumul_right]. now rewrite hΓ hA.
 Qed.
 End CumulBackend.

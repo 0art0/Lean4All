@@ -1,3 +1,4 @@
+From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConversionGraph UntypedRecursiveTests.
 (* Distributed under the terms of the MIT license. *)
 (** Executable regressions for declaration checks and Template prefixes. *)
 From MetaRocq.Utils Require Import utils.
@@ -38,7 +39,7 @@ Definition declaration_test_check_context :=
 
 Ltac declaration_reduce_step :=
   first
-    [ progress cbn [template_cumul_step template_cumul_heads cumul_accept cumul_prod_plan]
+    [ progress cbn [template_cumul_policy_step template_cumul_step template_cumul_heads cumul_accept cumul_prod_plan]
     | match goal with
       | |- context [if ?b then _ else _] =>
           let reduced := eval compute in b in change b with reduced; cbv beta iota
@@ -62,7 +63,7 @@ Ltac declaration_graph :=
     template_direct_infer template_direct_infer_casts template_direct_infer_terms direct_cast_view direct_spine direct_product
     direct_constant direct_lambda direct_let direct_apply direct_application direct_cast direct_sort direct_check direct_head
     direct_check_with direct_redex_head direct_product_view template_cumul_conv];
-  first [test_lazy_delta_step declaration_graph |
+  first [test_recursive_delta_step declaration_graph | test_lazy_delta_step declaration_graph |
   lazymatch goal with
   | |- p_ret ?v ↦ ?w =>
       let v' := eval compute in v in
@@ -78,11 +79,20 @@ Ltac declaration_graph :=
       unfold direct_bind; eapply hasdef_bind; [declaration_graph|cbv beta iota; declaration_reduce_ifs; declaration_graph]
   | |- p_bind _ _ ↦ _ => eapply hasdef_bind; [declaration_graph|cbv beta iota; declaration_reduce_ifs; declaration_graph]
   | |- infer_template_backend_conversion _ _ _ _ _ ↦ _ =>
-      unfold infer_template_backend_conversion, infer_template_backend_argument_conversion; declaration_graph
+      unfold infer_template_backend_conversion; cbn [template_backend_completed template_completed_backend TemplateStaged.staged_split_backend]; declaration_graph
+  | |- infer_template_backend_argument_conversion _ _ _ _ _ ↦ _ =>
+      unfold infer_template_backend_argument_conversion; declaration_graph
+  | |- infer_template_backend_conversion_frontend _ _ _ _ _ ↦ _ =>
+      unfold infer_template_backend_conversion_frontend; declaration_graph
   | |- infer_template_backend_conversion_reference _ _ _ _ _ ↦ _ =>
       unfold infer_template_backend_conversion_reference, infer_template_conversion_with; declaration_graph
   | |- infer_template_conversion_split _ _ _ _ _ ↦ _ =>
       unfold infer_template_conversion_split, infer_template_conversion_with; declaration_graph
+  | |- direct_backend_cumul _ _ _ _ _ ↦ _ =>
+      unfold direct_backend_cumul, template_cumul_policy_with; refine (proj1 (PartialFixpoint.computational_pfix_graph_iff _ _ _) _);
+      unfold graph; apply orec_returns_graph; declaration_graph
+  | |- direct_cumul_run _ _ (split_local _) ↦ _ => cbn [direct_cumul_run]; declaration_graph
+  | |- direct_cumul_run _ _ (split_compare _ _ _ _ _ _ _ _) ↦ _ => cbn [direct_cumul_run]; declaration_graph
   | |- template_backend_cumul _ _ _ _ _ ↦ _ =>
       unfold template_backend_cumul, template_cumul_with; refine (proj1 (PartialFixpoint.computational_pfix_graph_iff _ _ _) _);
       unfold graph; apply orec_returns_graph; declaration_graph

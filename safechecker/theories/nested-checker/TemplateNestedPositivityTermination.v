@@ -1492,7 +1492,7 @@ Inductive nested_typed_call_descent declarations:
 
 Section RawTotal.
 Context(declarations:Ast.Env.global_declarations)
- (run:forall q,partial(template_split_response q))(owner marker:inductive)(u:Instance.t)(nrec:nat).
+ (run:nested_typed_reader)(owner marker:inductive)(u:Instance.t)(nrec:nat).
 Let preferred:=nested_typed_abstraction_body declarations run owner marker u nrec.
 Let candidates:=nested_typed_candidate_body declarations run owner marker u nrec.
 Lemma nested_typed_preferred_arguments_total Γ ps args:
@@ -1619,7 +1619,7 @@ Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:Positivi
  {declarations:Ast.Env.global_declarations}
  (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some declarations).
 Let view:=template_completed_environment_view valid declarations translated.
-Let run:=template_split_run declarations(template_universes Σ).
+Let run:=@nested_backend_reader declarations(template_universes Σ) (template_completed_backend declarations (template_universes Σ)).
 Lemma nested_typed_call_reflect_core q parent(step:nested_typed_call_descent declarations q parent):
  forall Γ ps source T,typing Σ Γ source T->match source with tUp _ _ _=>False|_=>True end->All(fun p=>∑ U,typing Σ Γ p U)ps->
  parent=(trans_local Γ,(map trans ps,trans source))->
@@ -1787,10 +1787,10 @@ Theorem nested_kernel_helpers_total owner marker u nrec Γ t T ps
  (typed:typing Σ Γ t T)(parameters:All(fun p=>∑ U,typing Σ Γ p U)ps)
  (instance:PCUICNestedPositivityAbstraction.nested_parameter_instance (Σ:=Σ) owner u Γ ps):
  (exists result,nested_typed_abstraction declarations
-   (template_split_run declarations(template_universes Σ))owner marker u nrec
+   (nested_completed_reader declarations(template_universes Σ))owner marker u nrec
    (trans_local Γ)(map trans ps)(trans t) ↦ result)/\
  (exists results,nested_typed_candidates declarations
-   (template_split_run declarations(template_universes Σ))owner marker u nrec
+   (nested_completed_reader declarations(template_universes Σ))owner marker u nrec
    (trans_local Γ)(map trans ps)(trans t) ↦ results).
 Proof.
  destruct(kernel_injectivity kernel Σ valid)as[injectivity].
@@ -1803,7 +1803,7 @@ End Kernel.
 
 Section Search.
 Context {Q:Type}{R:Q->Type}(worker:forall q,orec Q R(R q))
- (declarations:Ast.Env.global_declarations)(run:forall q,partial(template_split_response q))
+ (declarations:Ast.Env.global_declarations)(run:nested_typed_reader)
  (owner marker:inductive)(u:Instance.t)(nrec:nat)(Γ:list(TemplateBasicAst.context_decl Ast.term))(ps:list Ast.term)(source:Ast.term)
  (check:Ast.term->orec Q R bool).
 Theorem nested_typed_candidate_preferred_total
@@ -2172,13 +2172,13 @@ Proof.
  replace(map Ast.tRel(firstn nrec(List.rev(seq 0 md.(ind_npars)))))with
    (map trans(map tRel(firstn nrec(List.rev(seq 0 md.(ind_npars))))))by(now rw map_map).
  change((exists result,nested_typed_abstraction declarations
-   (template_split_run declarations(template_universes(Σ.1,md.(ind_universes))))
+   (nested_completed_reader declarations(template_universes(Σ.1,md.(ind_universes))))
    (mkInd name 0)marker(abstract_ind_instance md)nrec
    (trans_local(smash_context [] md.(ind_params)))
    (map trans(map tRel(firstn nrec(List.rev(seq 0 md.(ind_npars))))))
    (trans(nested_constructor_source name md body cd)) ↦ result)/\
    (exists results,nested_typed_candidates declarations
-   (template_split_run declarations(template_universes(Σ.1,md.(ind_universes))))
+   (nested_completed_reader declarations(template_universes(Σ.1,md.(ind_universes))))
    (mkInd name 0)marker(abstract_ind_instance md)nrec
    (trans_local(smash_context [] md.(ind_params)))
    (map trans(map tRel(firstn nrec(List.rev(seq 0 md.(ind_npars))))))

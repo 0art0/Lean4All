@@ -1,3 +1,4 @@
+From MetaRocq.SafeChecker Require Import TemplateConversionTwoContexts.
 (** * Completeness of the untyped checker on global heads
 
     The left operand is a saturated inductive type or constructor node.
@@ -9,6 +10,7 @@
     argument forms of two convertible constructor nodes
     ([deep_args_sound_pairwise]). *)
 From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
+From MetaRocq.UntypedSafeChecker Require Import UntypedSource.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICAlphaAdmissible PCUICWfUniverses PCUICGuardSpecification
@@ -38,7 +40,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalValueInjectivity PCUICNormalStructuralComplete.
 From Partial Require Import Util Partial PFix.
 From Equations.Prop Require Import DepElim.
-From MetaRocq.SafeChecker Require PCUICNestedPositivityNormalization TemplateRecursiveWellformed.
+From MetaRocq.PCUIC.Conversion Require PCUICNormalCoreSize.
 
 Set Default Goal Selector "!".
 
@@ -49,12 +51,16 @@ Context {cf : checker_flags} {gc : GuardChecker}{pc:PositivityCriterion}{pst:Pos
  (wfΣ : wf Σ) (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
- (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
+  .
 
 Local Abbreviation universes := (template_universes Σ).
-Local Abbreviation body := (Untyped.step declarations universes).
+Context `{backend : template_split_backend declarations universes}.
+Context (translated : untyped_source_contract Σ declarations backend).
+Context {engine : untyped_execution declarations universes}
+ {engine_correct : untyped_execution_correct (Σ := Σ) (declarations := declarations)}.
+Local Abbreviation body := (@execution_step declarations universes backend engine).
 Local Abbreviation exec := (orec_returns body).
-Local Abbreviation nf_core_size := PCUICNestedPositivityNormalization.nf_core_size.
+Local Abbreviation nf_core_size := PCUICNormalCoreSize.nf_core_size.
 
 (** ** Typing shapes of the saturated nodes *)
 
@@ -105,7 +111,7 @@ Qed.
 
 (** ** Inductive nodes *)
 
-Lemma ind_complete bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations child)
+Lemma ind_complete bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations backend engine child)
   Γ ind ui args Y TX TY mdecl idecl :
   declared_inductive Σ ind mdecl idecl ->
   typing Σ Γ (tInd ind ui args) TX -> typing Σ Γ Y TY -> C.whnf Σ Γ Y ->
@@ -193,7 +199,7 @@ Proof.
     apply template_constraint_instance_accepts in inst.
     destruct (template_trans_inductive_inv wfΣ hInj hNorm typedY ltac:(rewrite eY; reflexivity)) as [args' [eSY eargs]].
     rewrite surface_core_strip_up in eSY.
-    destruct (TemplateRecursiveWellformed.direct_strip_up_typed (Σ := Σ) typedY) as [TY0 typedY0].
+    destruct (PCUICNormalCoreSize.strip_up_typed (Σ := Σ) typedY) as [TY0 typedY0].
     rewrite eSY in typedY0.
     destruct (inversion_tInd typedY0) as [mdecl2 [idecl2 [_ [declared2 [consistent' walkR]]]]].
     destruct (declared_inductive_inj (declared_inductive_to_gen (wfΣ := wfΣ) declared2)
@@ -215,7 +221,7 @@ Qed.
 
 (** ** Constructor nodes *)
 
-Lemma construct_complete bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations child)
+Lemma construct_complete bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations backend engine child)
   Γ i k ui args Y TX TY :
   typing Σ Γ (tConstruct i k ui args) TX -> typing Σ Γ Y TY -> C.whnf Σ Γ Y ->
   All (fun x => ∑ A nA s m, C.deep_normal Σ Γ x m A nA s × nf_core_size m < bound) args ->
@@ -617,7 +623,7 @@ Proof.
   pose proof (argCerts'' := All_impl argCerts' (fun a c => spine_certificate_weaken _ (S (nf_core_size nargsC)) (nf_core_size i.(hi_n)) a ltac:(lia) c)).
   pose proof (defCerts' := All_impl defCerts (fun d c => definition_certificate_weaken _ _ (nf_core_size ndsC) (nf_core_size i.(hi_n)) d ltac:(lia) c)).
   assert (typedX : typing Σ i.(hi_Γ) (mkApps (tCoFix mfix idx) args) i.(hi_A)) by (rewrite <- et; exact left).
-  destruct (cofix_shape_complete wfΣ hInj hHeads hNorm hComparison translated (nf_core_size i.(hi_n)) ih i.(hi_Γ) Δ mfix idx args
+  destruct (cofix_shape_complete wfΣ hInj hHeads hNorm hComparison (nf_core_size i.(hi_n)) ih i.(hi_Γ) Δ mfix idx args
     i.(hi_u) extra _ _ wfΔ typedX right stop' argCerts'' defCerts') as [answer [e correct]].
   unfold head_answer. exists answer. split; [rewrite et; exact e|].
   intro converted. destruct (transfer converted) as [convExp].
@@ -694,7 +700,7 @@ Proof.
 Qed.
 
 (** Comparing the elements of two arrays, all at the two (convertible) element types. *)
-Lemma values_walk bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations child)
+Lemma values_walk bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations backend engine child)
   Γ A A' s s' (sortedA : typing Σ Γ A (tSort s)) (sortedA' : typing Σ Γ A' (tSort s'))
   (chT : PCUICConversionChain.Chain Σ Γ A A') :
   forall xs ys, All (fun x => typing Σ Γ x A) xs -> All (fun y => typing Σ Γ y A') ys ->
@@ -723,7 +729,7 @@ Proof.
 Qed.
 
 (** Comparing a literal with a weak head normal form through [neutral_step]. *)
-Lemma prim_complete bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations child)
+Lemma prim_complete bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations backend engine child)
   Γ p Y TX TY :
   typing Σ Γ (tPrim p) TX -> typing Σ Γ Y TY -> C.whnf Σ Γ Y ->
   (forall a, p = (primArray; primArrayModel a) ->
@@ -945,12 +951,34 @@ Definition tops_complete : untyped_neutral_top_obligations (Σ := Σ) (declarati
      top_prim := top_prim_complete |}.
 
 (** Completeness of the untyped checker. *)
-Theorem untyped_reference_complete Γ t u A s (left : typing Σ Γ t A) (right : typing Σ Γ u A) (sorted : typing Σ Γ A (tSort s)) :
+Theorem untyped_engine_complete Γ t u A s (left : typing Σ Γ t A) (right : typing Σ Γ u A) (sorted : typing Σ Γ A (tSort s)) :
   exists answer,
-    hasdef (untyped_reference_conversion declarations universes (trans_local Γ) (trans t) (trans u)) (Some answer) /\
+    hasdef (computational_pfix body (untyped_conv (trans_local Γ) (trans t) (trans u))) (Some answer) /\
     (answer = true <-> ∥ convSpec0 typing Σ Γ  t u A ∥).
 Proof.
   exact (untyped_complete_from_tops wfΣ hInj hHeads hNorm hComparison translated tops_complete Γ t u A s left right sorted).
 Qed.
 
 End Global.
+
+Section Reference.
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
+ {gcc : GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+ (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
+ (hNorm : C.DeepNormalizationIn Σ) (hComparison : DeclarativeComparisonInjectivity Σ)
+ {declarations : Ast.Env.global_declarations}
+  .
+Context `{backend : template_split_backend declarations (template_universes Σ)}.
+Context (translated : untyped_source_contract Σ declarations backend).
+Theorem untyped_reference_complete Γ t u A s (left : typing Σ Γ t A)
+ (right : typing Σ Γ u A) (sorted : typing Σ Γ A (tSort s)) :
+ exists answer, untyped_reference_conversion declarations (template_universes Σ)
+   (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
+   (answer = true <-> ∥ convSpec0 typing Σ Γ t u A ∥).
+Proof.
+ exact (untyped_engine_complete (pst := pst)
+   (engine := reference_execution declarations (template_universes Σ))
+   (engine_correct := UntypedCompletenessSteps.reference_execution_correct wfΣ hInj hHeads hNorm hComparison translated)
+   wfΣ hInj hHeads hNorm hComparison translated Γ t u A s left right sorted).
+Qed.
+End Reference.

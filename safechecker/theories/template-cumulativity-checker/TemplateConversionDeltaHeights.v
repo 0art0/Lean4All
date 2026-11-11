@@ -36,6 +36,32 @@ Fixpoint beta_apply (f : T.term) (args : list T.term) : T.term :=
   end.
 Definition expose_beta (t : T.term) : T.term :=
   match t with T.tApp f args => beta_apply f args | _ => t end.
+(** Select a field only when the scrutinee is already a constructor.
+    No constant body is exposed while inspecting the scrutinee. *)
+Definition projection_field p c : option T.term :=
+ let '(head,args) := AstUtils.decompose_app c in
+ match head with
+ | T.tConstruct ind 0 _ =>
+   if eqb ind p.(proj_ind) then nth_error args (p.(proj_npars) + p.(proj_arg)) else None
+ | _ => None
+ end.
+Definition prepare_zeta (t : T.term) : T.term :=
+ match t with
+ | T.tLetIn _ value _ body => Ast.subst0 [value] body
+ | T.tCast body _ _ => body
+ | T.tProj p c => match projection_field p c with Some field => field | None => t end
+ | _ => t
+ end.
+Lemma prepare_zeta_mkApps f a args :
+ prepare_zeta (Ast.mkApps f (a :: args)) = Ast.mkApps f (a :: args).
+Proof. destruct f; reflexivity. Qed.
+Definition head_needs_preparation (t : T.term) : bool :=
+ match t with
+ | T.tApp (T.tLambda _ _ _) (_ :: _) | T.tLetIn _ _ _ _ | T.tCast _ _ _ => true
+ | T.tProj p c => match projection_field p c with Some _ => true | None => false end
+ | _ => false end.
+Definition prepare_head t :=
+ if head_needs_preparation t then expose_beta (prepare_zeta t) else t.
 Definition head_constant (t : T.term) : option kername :=
   match (AstUtils.decompose_app t).1 with T.tConst kn _ => Some kn | _ => None end.
 Definition height declarations t : nat :=
@@ -46,29 +72,35 @@ Definition height declarations t : nat :=
   | None => 0 end.
 Definition rank declarations (p : T.term * T.term) := height declarations p.1 + height declarations p.2.
 
-Definition next declarations (p : T.term * T.term) : option (T.term * T.term) :=
+Definition next_with
+    (constant : T.term -> option kername)
+    (height : T.term -> nat) (unfold : T.term -> option T.term)
+    (p : T.term * T.term) : option (T.term * T.term) :=
   let '(t,u) := p in
-  match head_constant t, head_constant u with
+  match constant t, constant u with
   | Some f, Some g =>
     if eqb f g then None else
-    match Nat.compare (height declarations t) (height declarations u) with
-    | Gt => match unfold_head declarations t with
-      | Some t' => Some (expose_beta t',u)
-      | None => option_map (fun u' => (t,expose_beta u')) (unfold_head declarations u)
+    match Nat.compare (height t) (height u) with
+    | Gt => match unfold t with
+      | Some t' => Some (prepare_head t',u)
+      | None => option_map (fun u' => (t,prepare_head u')) (unfold u)
       end
-    | Lt => match unfold_head declarations u with
-      | Some u' => Some (t,expose_beta u')
-      | None => option_map (fun t' => (expose_beta t',u)) (unfold_head declarations t)
+    | Lt => match unfold u with
+      | Some u' => Some (t,prepare_head u')
+      | None => option_map (fun t' => (prepare_head t',u)) (unfold t)
       end
-    | Eq => match unfold_head declarations t, unfold_head declarations u with
-      | Some t', Some u' => Some (expose_beta t',expose_beta u')
-      | Some t', None => Some (expose_beta t',u)
-      | None, Some u' => Some (t,expose_beta u')
+    | Eq => match unfold t, unfold u with
+      | Some t', Some u' => Some (prepare_head t',prepare_head u')
+      | Some t', None => Some (prepare_head t',u)
+      | None, Some u' => Some (t,prepare_head u')
       | None, None => None
       end
     end
   | _, _ => None
   end.
+
+Definition next declarations :=
+  next_with head_constant (height declarations) (unfold_head declarations).
 
 Definition order declarations (x y : T.term * T.term) := rank declarations x < rank declarations y.
 Definition order_wf declarations : well_founded (order declarations) :=
@@ -83,7 +115,7 @@ Definition schedule_body declarations (p : T.term * T.term)
     | right _ => Some q
     end
   end.
-Definition schedule declarations :=
+Definition schedule_delta declarations :=
   Fix (Acc_intro_generator 1000 (order_wf declarations)) (fun _ => option (T.term * T.term))
       (schedule_body declarations).
 Lemma schedule_body_ext declarations p f g :
@@ -93,41 +125,64 @@ Proof.
   destruct (lt_dec _ _) as [decrease|]; [now rewrite (same q decrease)|reflexivity].
 Qed.
 Lemma schedule_eq declarations p :
-  schedule declarations p = schedule_body declarations p (fun q _ => schedule declarations q).
+  schedule_delta declarations p = schedule_body declarations p (fun q _ => schedule_delta declarations q).
 Proof.
   exact (@Init.Wf.Fix_eq (T.term * T.term) (order declarations)
     (Acc_intro_generator 1000 (order_wf declarations))
     (fun _ => option (T.term * T.term)) (schedule_body declarations)
     (schedule_body_ext declarations) p).
 Qed.
-Lemma next_preserves {P Q : T.term -> Type} declarations t u :
+Definition schedule declarations (p : T.term * T.term) : option (T.term * T.term) :=
+ let prepared := (prepare_head p.1, prepare_head p.2) in
+ match schedule_delta declarations prepared with
+ | Some q => Some q
+ | None => if head_needs_preparation p.1 || head_needs_preparation p.2 then Some prepared else None
+ end.
+Lemma next_with_preserves {P Q : T.term -> Type}
+  constant height unfold t u :
   P t -> Q u ->
-  (forall body, unfold_head declarations t = Some body -> P (expose_beta body)) ->
-  (forall body, unfold_head declarations u = Some body -> Q (expose_beta body)) ->
-  forall q, next declarations (t,u) = Some q -> P q.1 × Q q.2.
+  (forall body, unfold t = Some body -> P (prepare_head body)) ->
+  (forall body, unfold u = Some body -> Q (prepare_head body)) ->
+  forall q, next_with constant height unfold (t,u) = Some q -> P q.1 × Q q.2.
 Proof.
-  intros originalL originalR stepL stepR q computed. unfold next in computed.
-  destruct (head_constant t) as [f|]; [|discriminate].
-  destruct (head_constant u) as [g|]; [|discriminate].
+  intros originalL originalR stepL stepR q computed. unfold next_with in computed.
+  destruct (constant t) as [f|]; [|discriminate].
+  destruct (constant u) as [g|]; [|discriminate].
   destruct (eqb f g); [discriminate|].
-  destruct (Nat.compare (height declarations t) (height declarations u));
-    destruct (unfold_head declarations t) as [t'|] eqn:left_step;
-    destruct (unfold_head declarations u) as [u'|] eqn:right_step; cbn in computed;
+  destruct (Nat.compare (height t) (height u));
+    destruct (unfold t) as [t'|] eqn:left_step;
+    destruct (unfold u) as [u'|] eqn:right_step; cbn in computed;
     try discriminate; injection computed as <-; split; eauto.
 Qed.
+Lemma next_preserves {P Q : T.term -> Type} declarations t u :
+  P t -> Q u ->
+  (forall body, unfold_head declarations t = Some body -> P (prepare_head body)) ->
+  (forall body, unfold_head declarations u = Some body -> Q (prepare_head body)) ->
+  forall q, next declarations (t,u) = Some q -> P q.1 × Q q.2.
+Proof. apply next_with_preserves. Qed.
+
 Inductive steps declarations : T.term * T.term -> T.term * T.term -> Type :=
+| steps_refl p : steps declarations p p
 | steps_one p q : next declarations p = Some q -> steps declarations p q
 | steps_cons p r q : next declarations p = Some r -> steps declarations r q -> steps declarations p q.
-Lemma schedule_steps declarations p q : schedule declarations p = Some q -> steps declarations p q.
+Lemma schedule_delta_steps declarations p q : schedule_delta declarations p = Some q -> steps declarations p q.
 Proof.
   revert q. induction p as [p IH] using (well_founded_induction_type (order_wf declarations)).
   intros q computed. rewrite schedule_eq in computed. unfold schedule_body in computed.
   destruct (next declarations p) as [r|] eqn:step; [|discriminate].
   destruct (lt_dec _ _) as [decrease|].
-  - destruct (schedule declarations r) as [last|] eqn:rest.
+  - destruct (schedule_delta declarations r) as [last|] eqn:rest.
     + injection computed as <-. eapply steps_cons; [exact step|now apply (IH r decrease)].
     + injection computed as <-. now apply steps_one.
   - injection computed as <-. now apply steps_one.
+Qed.
+Lemma schedule_steps declarations p q : schedule declarations p = Some q ->
+ steps declarations (prepare_head p.1, prepare_head p.2) q.
+Proof.
+ unfold schedule. destruct (schedule_delta declarations _) as [last|] eqn:computed.
+ - intro same. injection same as <-. now apply schedule_delta_steps.
+ - destruct (head_needs_preparation p.1 || head_needs_preparation p.2); [|discriminate].
+   intro same. injection same as <-. apply steps_refl.
 Qed.
 (** Successful probes avoid unfolding the other side; failed/unknown probes
     resume the original comparator on the original operands. *)

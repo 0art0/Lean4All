@@ -1,3 +1,5 @@
+From MetaRocq.SafeChecker Require Import TemplateConversionEnvironmentModel.
+From MetaRocq.SafeChecker Require Import TemplateConversionTwoContexts.
 (* Distributed under the terms of the MIT license. *)
 (** Completeness of the head step: two weak head normal forms with their
     certificates are compared by [Untyped.head_step]. Sorts are proved here;
@@ -6,6 +8,7 @@
     [untyped_head_case_obligations], and [head_step_complete] dispatches
     on the shape of the two Template heads. *)
 From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
+From MetaRocq.UntypedSafeChecker Require Import UntypedSource.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICGuardSpecification
@@ -32,7 +35,8 @@ Import TemplateConversionAgreements.TemplateConversionRecordTelescope.
 Import TemplateConversionSyntactic.
 From MetaRocq.PCUIC Require PCUICConversionChain PCUICAnnotatedTypingUnique.
 From MetaRocq.PCUIC.Conversion Require PCUICChainCollapse PCUICErasureNormalDeterminism PCUICRaiseJoin PCUICArityRaise.
-From MetaRocq.SafeChecker Require PCUICSafeConversionElChains PCUICNestedPositivityNormalization TemplateConversionVerdicts TemplateConversionSplitTypes.
+From MetaRocq.SafeChecker Require PCUICSafeConversionElChains  TemplateConversionVerdicts TemplateConversionSplitTypes.
+From MetaRocq.PCUIC.Conversion Require PCUICNormalCoreSize.
 Import PCUICAnnotatedTypingUnique.
 Set Default Goal Selector "!".
 Module C := TypingCertificates.
@@ -58,13 +62,17 @@ Context {cf : checker_flags} {gc : GuardChecker}{pc:PositivityCriterion}{pst:Pos
  (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
- (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
+  .
 Local Abbreviation universes := (template_universes Σ).
-Local Abbreviation body := (Untyped.step declarations universes).
+Context `{backend : template_split_backend declarations universes}.
+Context (translated : untyped_source_contract Σ declarations backend).
+Context {engine : untyped_execution declarations universes}
+ {engine_correct : untyped_execution_correct (Σ := Σ) (declarations := declarations)}.
+Local Abbreviation body := (@execution_step declarations universes backend engine).
 Local Abbreviation exec := (orec_returns body).
 Local Abbreviation not_up := PCUICErasureNormalDeterminism.not_up.
 Local Abbreviation is_prod := PCUICChainCollapse.is_prod.
-Local Abbreviation nf_core_size := PCUICNestedPositivityNormalization.nf_core_size.
+Local Abbreviation nf_core_size := PCUICNormalCoreSize.nf_core_size.
 
 (** The data of a head comparison: the two heads, their certificates, the
     induction hypothesis on the left certificate, and the typings. *)
@@ -89,7 +97,7 @@ Record head_input := {
  hi_red : convSpec0 typing Σ hi_Γ  hi_t0 hi_t hi_A;
  hi_whnf : C.whnf Σ hi_Γ hi_t;
  hi_whnf' : C.whnf Σ hi_Γ hi_u;
- hi_ih : forall child, task_size child < nf_core_size hi_n -> @task_progress cf gc pc pst Σ declarations child;
+ hi_ih : forall child, task_size child < nf_core_size hi_n -> @task_progress cf gc pc pst Σ declarations backend engine child;
  hi_left : typing Σ hi_Γ hi_t hi_A; hi_right : typing Σ hi_Γ hi_u hi_A2;
  hi_sorted : typing Σ hi_Γ hi_A (tSort hi_s); hi_sorted' : typing Σ hi_Γ hi_A2 (tSort hi_s');
  hi_comparable : comparable_types (Σ := Σ) hi_Γ hi_A hi_A2;
@@ -286,7 +294,7 @@ Proof.
      (normal_ctx_bridge_refl (typing_wf_local typedC)) certT2 certC' (conv_Refl _ _ _  _ _ typedC))) end.
  match type of ih with forall child, task_size child < ?bound -> _ =>
    assert (smallerC : task_size (utask_values Γ C C' (tSort sa) (tSort sa') (Sort.super sa) (Sort.super sa') _ _ certC) < bound) end.
- { cbn [task_size PCUICNestedPositivityNormalization.nf_core_size] in *. lia. }
+ { cbn [task_size PCUICNormalCoreSize.nf_core_size] in *. lia. }
  destruct (ih _ smallerC typedC typedC' sortC sortC' (inr (sa; sa'; (eq_refl, eq_refl))))
    as [answerC [graphC [soundC completeC]]].
  destruct answerC.
@@ -311,7 +319,7 @@ Proof.
      (normal_ctx_bridge_refl (typing_wf_local codomain)) certT3 certD' (conv_Refl _ _ _  _ _ codomain))) end.
  match type of ih with forall child, task_size child < ?bound -> _ =>
    assert (smallerD : task_size (utask_values (Γ ,, vass na sa C) D D' (tSort sb) (tSort sb') (Sort.super sb) (Sort.super sb') _ _ certD) < bound) end.
- { cbn [task_size PCUICNestedPositivityNormalization.nf_core_size] in *. lia. }
+ { cbn [task_size PCUICNormalCoreSize.nf_core_size] in *. lia. }
  destruct (ih _ smallerD codomain codomain'C sortD sortD' (inr (sb; sb'; (eq_refl, eq_refl))))
    as [answerD [graphD [_ completeD]]].
  exists answerD. split.
@@ -411,7 +419,7 @@ Proof.
    (terms _ (Nat.lt_succ_diag_r _) _ _ _ _ _ _ _ _ _ _ _ _ bridge0 certApp certB etaL)).
  match type of ih with forall child, task_size child < ?bound -> _ =>
    assert (smaller : task_size (utask_values (Γ ,, vass na0 sa0 C0) _ (eta_body na sa sb C D u) D D sb sb m mD certB) < bound) end.
- { cbn [task_size]. rewrite sizes. cbn [PCUICNestedPositivityNormalization.nf_core_size] in *. lia. }
+ { cbn [task_size]. rewrite sizes. cbn [PCUICNormalCoreSize.nf_core_size] in *. lia. }
  destruct (ih _ smaller bodyL0 bodyR0 codomain0 codomain0 (inl (PCUICConversionChain.chain_nil _ _ _))) as [answer [graph [_ complete]]].
  exists answer. split; [exact (exec_conv _ _ _ _ graph)|].
  intros [converted]. apply complete. left.
@@ -628,10 +636,10 @@ Proof.
  pose proof (right := i.(hi_right)). pose proof (comparable := i.(hi_comparable)).
  set (Γ := i.(hi_Γ)) in *. set (t := i.(hi_t)) in *. set (u := i.(hi_u)) in *.
  set (A := i.(hi_A)) in *. set (s := i.(hi_s)) in *.
- destruct (infer_total wfΣ hInj hHeads hNorm hComparison translated Γ t A left)
+ destruct (infer_total translated Γ t A left)
    as [t1 [X [[[_ typedX] raisedX] inferG]]].
  destruct (annotated_typing_boundary (wfΣ := wfΣ) typedX) as [sX sortedX].
- destruct (type_head_total wfΣ hInj hHeads hNorm hComparison translated Γ X sX sortedX) as [H [[convXH whnfH] whnfG]].
+ destruct (type_head_total translated Γ X sX sortedX) as [H [[convXH whnfH] whnfG]].
  destruct (conv_typing wfΣ _  _ _ _ convXH) as [_ sortedH].
  (* The inferred head, without its lift, raises into the left type. *)
  set (Hc := PCUICChainCollapse.lift_core H).
@@ -699,7 +707,7 @@ Proof.
    intros T' rest notProd. destruct T'; try exact rest. exfalso. eapply notProd. reflexivity. }
  clear probe.
  (* The left type's own head, for the neutral comparison. *)
- destruct (type_head_total wfΣ hInj hHeads hNorm hComparison translated Γ A s sorted) as [H' [[convAH' whnfH'] _]].
+ destruct (type_head_total translated Γ A s sorted) as [H' [[convAH' whnfH'] _]].
  destruct (conv_typing wfΣ _  _ _ _ convAH') as [_ sortedH'].
  pose proof (chAH' := PCUICConversionChain.chain_cons (s; convAH') (PCUICConversionChain.chain_nil _ _ _)).
  assert (notProdH' : forall na sA sB A B, H' <> tProd na sA sB A B).
@@ -731,11 +739,14 @@ Proof.
  rewrite (core_not_up _ nuHc) in eH. subst Hc.
  destruct (inversion_tInd sortedHc) as [mdecl [idecl [_ [declared _]]]].
  pose proof (lookup := declared_minductive_to_gen (wfΣ := wfΣ) (proj1 declared)).
- destruct (template_inductive_translated _ _ ind mdecl idecl translated lookup (proj2 declared))
-   as [rmd [rid [[block one] found]]].
- pose proof (eta := template_translated_eta_record _ _ _ _ _ _ one).
  destruct (eta_record idecl) eqn:heta.
- - (* An eta record: the projections, at the inductive itself. *)
+ - (* An eta record has a constructor, hence completed metadata. *)
+   destruct (eta_record_inv heta) as [cd [ctors _]].
+   assert (hd : declared_constructor Σ (ind, 0) mdecl idecl cd).
+   { split; [exact declared|cbn; rewrite ctors; reflexivity]. }
+   destruct (template_view_constructor _ _ (source_environment _ _ _ translated) ind 0 mdecl idecl cd hd)
+     as [rmd [rid [[block one] found]]].
+   pose proof (eta := template_translated_eta_record _ _ _ _ _ _ one).
    pose proof (chAK := PCUICConversionChain.chain_sym
      (PCUICRaiseJoin.raise_core_chain wfΣ hNorm hInj sortedHc whnfHc nuHc eq_refl raisedHc)).
    pose proof (leftK := PCUICChainCollapse.chain_retype wfΣ chAK left).
@@ -765,7 +776,7 @@ Proof.
      (conv_Refl _ _ _  _ _ sortedHc) sortedHc declared heta block one)
      as [answer [projG complete]].
    exists answer. split.
-   + eapply probe'; [|exact projG]. unfold Untyped.record_projections_of. rewrite dec, found, eta. reflexivity.
+   + eapply probe'; [|exact projG]. unfold Untyped.record_projections_of. rewrite dec, found, eta, heta. reflexivity.
    + intros [converted]. apply complete. constructor. exact (conversion_retype wfΣ converted leftK).
  - (* Not an eta record: a neutral. *)
    destruct (ho.(case_neutral) i H' plain convAH' sortedH' whnfH' notProdH') as [answer [neutralG complete]].
@@ -774,7 +785,9 @@ Proof.
      destruct (declared_inductive_inj (declared_inductive_to_gen (wfΣ := wfΣ) declared')
        (declared_inductive_to_gen (wfΣ := wfΣ) declared)) as [<- <-]. exact heta. }
    exists answer. split; [|exact complete].
-   eapply probe'; [|exact neutralG]. unfold Untyped.record_projections_of. rewrite dec, found, eta. reflexivity.
+   eapply probe'; [|exact neutralG]. unfold Untyped.record_projections_of. rewrite dec.
+   pose proof (template_view_nonrecord _ _ (source_environment _ _ _ translated) _ _ _ declared heta) as no.
+   destruct (template_inductive declarations ind) as [[rmd rid]|]; [cbn in no; rewrite no|]; reflexivity.
 Qed.
 
 Lemma mismatch_complete i x y (et : trans i.(hi_t) = x) (eu : trans i.(hi_u) = y)

@@ -86,7 +86,7 @@ Definition declaration_uniform_signature_constructor_with declarations universes
  let nrec := signature.(signature_npars_rec) in
  let staged := stage_arities declarations kn signature in
  let source_declarations := staged_completed_view staged in
- let run := staged_split_run staged universes in
+ let run := nested_staged_reader staged universes in
  let parameters := firstn nrec (map Ast.tRel (List.rev (seq 0 signature.(signature_npars)))) in
  p_bind (declaration_uniform_abstraction source_declarations run (mkInd kn i) (mkInd kn i)
    (Instance.of_level_instance (Universes.abstract_instance signature.(signature_universes)))
@@ -222,7 +222,7 @@ Lemma declaration_uniform_signature_setup (Σ:global_env) declarations kn md i s
  if Nat.leb md.(ind_npars_rec) md.(ind_npars) then
  let staged:=stage_arities declarations kn (trans_mutual_signature md) in
  p_bind (declaration_uniform_abstraction (staged_completed_view staged)
-   (staged_split_run staged (template_universes (arities_env (Σ,md.(ind_universes)) kn md)))
+   (nested_staged_reader staged (template_universes (arities_env (Σ,md.(ind_universes)) kn md)))
    (mkInd kn i) (mkInd kn i) (abstract_ind_instance md) #|md.(ind_bodies)| md.(ind_npars_rec)
    (trans_local (smash_context [] md.(ind_params)))
    (map Ast.tRel (firstn md.(ind_npars_rec) (List.rev (seq 0 md.(ind_npars)))))
@@ -262,7 +262,7 @@ Context (formed:wf stagedΣ){hretroW:RetroknowledgeWellformed stagedΣ}
  (comparison:DeclarativeComparisonInjectivity stagedΣ).
 Let staged := stage_arities declarations kn (trans_mutual_signature md).
 Let translated := stage_arities_translation (Σ,md.(ind_universes)) declarations kn md prefix.
-Let run := staged_split_run staged (template_universes stagedΣ).
+Let run := nested_staged_reader staged (template_universes stagedΣ).
 Let reader := declaration_staged_reader formed injectivity normalization comparison staged translated.
 Let view := template_environment_positivity_view (staged_environment_view formed staged translated).
 Let variables := firstn md.(ind_npars_rec) (List.rev (seq 0 md.(ind_npars))).

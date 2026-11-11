@@ -41,7 +41,8 @@ Definition ld_probe t u :=
     (TemplateLazyDeltaBackend.head_state ld_declarations) TemplateLazyDeltaBackend.argument_state t [] u.
 
 Ltac ld_exec :=
-  first [test_lazy_delta_step ld_exec
+  first [progress unfold untyped_frontend_conversion; ld_exec
+  | test_lazy_delta_step ld_exec
   | progress unfold untyped_height_conversion; ld_exec
   | progress unfold untyped_argument_conversion; ld_exec
   | apply hasdef_ret
@@ -64,11 +65,11 @@ Proof. ld_exec. Qed.
 (** The first argument comparison fails; a constant function still makes the
     original applications convertible after delta/beta reduction. *)
 Example failed_arguments_fall_back :
-  untyped_conversion ld_declarations template_exact_universes []
+  untyped_frontend_conversion ld_declarations template_exact_universes []
     (T.tApp ld_f [ld_type])
     (T.tApp ld_f [T.tProd ld_name ld_type ld_type]) ↦ Some true.
 Proof.
-  unfold untyped_conversion, TemplateLazyDeltaBackend.compare.
+  unfold untyped_frontend_conversion, TemplateLazyDeltaBackend.compare.
   cbn [template_partial_shortcut]. ld_exec.
 Qed.
 
@@ -108,10 +109,10 @@ Definition ld_opaque_declaration : E.constant_body :=
 Definition ld_opaque_declarations := [(ld_kn, E.ConstantDecl ld_opaque_declaration)].
 
 Example opaque_arguments_reject :
-  untyped_conversion ld_opaque_declarations template_exact_universes []
+  untyped_frontend_conversion ld_opaque_declarations template_exact_universes []
     (T.tApp ld_f [ld_type]) (T.tApp ld_f [T.tProd ld_name ld_type ld_type]) ↦ Some false.
 Proof.
-  unfold untyped_conversion, TemplateLazyDeltaBackend.compare, ld_opaque_declarations,
+  unfold untyped_frontend_conversion, TemplateLazyDeltaBackend.compare, ld_opaque_declarations,
     ld_opaque_declaration. cbn [template_partial_shortcut]. ld_exec.
 Qed.
 

@@ -1,3 +1,4 @@
+From MetaRocq.SafeChecker Require Import TemplateConversionTwoContexts.
 (** * Completeness of the untyped checker on neutral heads
 
     Two weak head normal forms that are neither sorts, products, functions
@@ -14,6 +15,7 @@
     liftings have comparable normal forms, which the comparison of the
     original forms reads back, and equal forms are convertible. *)
 From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
+From MetaRocq.UntypedSafeChecker Require Import UntypedSource.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICAlphaAdmissible PCUICWfUniverses PCUICGuardSpecification
@@ -39,7 +41,8 @@ From Partial Require Import Util Partial PFix.
 From Equations.Prop Require Import DepElim.
 From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 
-From MetaRocq.SafeChecker Require PCUICNestedPositivityNormalization PCUICSafeConversionElChains TemplateConversionVerdicts.
+From MetaRocq.SafeChecker Require  PCUICSafeConversionElChains TemplateConversionVerdicts.
+From MetaRocq.PCUIC.Conversion Require PCUICNormalCoreSize.
 From MetaRocq.PCUIC Require PCUICConversionChain PCUICAnnotatedTypingUnique.
 From MetaRocq.PCUIC.Conversion Require PCUICChainCollapse.
 
@@ -99,7 +102,7 @@ Qed.
 Lemma nf_size_rename f n : nf_size (rename_nf f n) = nf_size n.
 Proof. exact (fst (nf_size_rename_gen (S (nf_size n)) n ltac:(lia) f)). Qed.
 
-Local Abbreviation nf_core_size := PCUICNestedPositivityNormalization.nf_core_size.
+Local Abbreviation nf_core_size := PCUICNormalCoreSize.nf_core_size.
 
 (** Renaming a form keeps its lift-free size as well. *)
 Lemma nf_core_size_rename_gen k : forall n, nf_size n < k -> forall f,
@@ -110,7 +113,7 @@ Proof.
   assert (main : nf_core_size (rename_nf f n) = nf_core_size n).
   { destruct n; rewrite ?rename_nf_case, ?rename_nf_fix, ?rename_nf_cofix, ?rename_nf_branch;
       cbn [rename_nf].
-    all: cbn [nf_size] in hn; cbn [PCUICNestedPositivityNormalization.nf_core_size].
+    all: cbn [nf_size] in hn; cbn [PCUICNormalCoreSize.nf_core_size].
     all: repeat match goal with
       | |- context [nf_core_size (rename_nf ?g ?x)] =>
           rewrite (fst (IH x ltac:(cbn [nf_size] in hn |- *; lia) g))
@@ -122,26 +125,26 @@ Proof.
     all: reflexivity. }
   split; [exact main|split].
   - destruct n; try exact main.
-    rewrite rename_nf_ctx_cons. cbn [nf_size] in hn; cbn [PCUICNestedPositivityNormalization.nf_core_size].
+    rewrite rename_nf_ctx_cons. cbn [nf_size] in hn; cbn [PCUICNormalCoreSize.nf_core_size].
     pose proof (nf_size_pos n2).
     rewrite (fst (snd (IH n2 ltac:(lia) f))).
     f_equal. f_equal.
     destruct n1; cbn [rename_nf_decl];
       try (exact (fst (IH _ ltac:(cbn [nf_size] in hn |- *; lia) f))).
-    all: cbn [nf_size] in hn; cbn [PCUICNestedPositivityNormalization.nf_core_size].
+    all: cbn [nf_size] in hn; cbn [PCUICNormalCoreSize.nf_core_size].
     all: repeat match goal with
       | |- context [nf_core_size (rename_nf ?g ?x)] =>
           rewrite (fst (IH x ltac:(cbn [nf_size] in hn |- *; lia) g))
       end.
     all: reflexivity.
   - intro j. destruct n; try exact main.
-    rewrite rename_nf_mfix_cons. cbn [nf_size] in hn; cbn [PCUICNestedPositivityNormalization.nf_core_size].
+    rewrite rename_nf_mfix_cons. cbn [nf_size] in hn; cbn [PCUICNormalCoreSize.nf_core_size].
     pose proof (nf_size_pos n2).
     rewrite (snd (snd (IH n2 ltac:(lia) f)) j).
     f_equal. f_equal.
     destruct n1; cbn [rename_nf_def];
       try (exact (fst (IH _ ltac:(cbn [nf_size] in hn |- *; lia) f))).
-    all: cbn [nf_size] in hn; cbn [PCUICNestedPositivityNormalization.nf_core_size].
+    all: cbn [nf_size] in hn; cbn [PCUICNormalCoreSize.nf_core_size].
     all: repeat match goal with
       | |- context [nf_core_size (rename_nf ?g ?x)] =>
           rewrite (fst (IH x ltac:(cbn [nf_size] in hn |- *; lia) g))
@@ -157,10 +160,14 @@ Context {cf : checker_flags} {gc : GuardChecker}{pc:PositivityCriterion}{pst:Pos
  (wfΣ : wf Σ) (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
- (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
+  .
 
 Local Abbreviation universes := (template_universes Σ).
-Local Abbreviation body := (Untyped.step declarations universes).
+Context `{backend : template_split_backend declarations universes}.
+Context (translated : untyped_source_contract Σ declarations backend).
+Context {engine : untyped_execution declarations universes}
+ {engine_correct : untyped_execution_correct (Σ := Σ) (declarations := declarations)}.
+Local Abbreviation body := (@execution_step declarations universes backend engine).
 Local Abbreviation exec := (orec_returns body).
 
 (** ** Universe instances *)
@@ -248,7 +255,7 @@ Proof. intro g. econstructor; [exact g|constructor]. Qed.
 Lemma neutral_graph Γ' x y answer :
   exec (Untyped.neutral_step declarations universes Γ' x y) (Some answer) ->
   graph body (untyped_neutral Γ' x y) (Some answer).
-Proof. intro execution. exact (orec_returns_graph body (untyped_neutral Γ' x y) _ _ execution). Qed.
+Proof. intro execution. apply (orec_returns_graph body (untyped_neutral Γ' x y)). rewrite execution_neutral. exact execution. Qed.
 
 (** A neutral request answered positively relates convertible operands, by
     the soundness of the checker's steps. *)
@@ -261,10 +268,7 @@ Proof.
   assert (et : strip_up t = t) by (destruct t; first [contradiction|reflexivity]).
   assert (eu : strip_up u = u) by (destruct u; first [contradiction|reflexivity]).
   rewrite <- et, <- eu.
-  exact (untyped_graph_ind declarations universes sound_request
-    (untyped_step_sound (untyped_obligations wfΣ hInj hHeads hNorm hComparison translated
-      (untyped_local_sound wfΣ hInj hHeads hNorm hComparison translated) (untyped_case_sound wfΣ hInj hHeads hNorm hComparison translated)))
-    _ _ derivation eq_refl Γ t u eq_refl eq_refl eq_refl).
+  exact (execution_sound _ _ derivation eq_refl Γ t u eq_refl eq_refl eq_refl).
 Qed.
 
 (** ** Neutral terms applied to variables *)
@@ -446,13 +450,13 @@ Proof.
       destruct (IHcert2 _ _ _ _ _ eq_refl Z xs eq_refl nonapp nonfix) as [argsCerts headCert].
       split.
       * apply All_app_inv.
-        { eapply All_impl; [exact argsCerts|]. intros x. apply spine_certificate_weaken. cbn [PCUICNestedPositivityNormalization.nf_core_size]. lia. }
+        { eapply All_impl; [exact argsCerts|]. intros x. apply spine_certificate_weaken. cbn [PCUICNormalCoreSize.nf_core_size]. lia. }
         constructor; [|constructor]. unfold spine_certificate. exists A, nA, sA, narg.
-        split; [rewrite <- ea; exact cert5|cbn [PCUICNestedPositivityNormalization.nf_core_size]; lia].
+        split; [rewrite <- ea; exact cert5|cbn [PCUICNormalCoreSize.nf_core_size]; lia].
       * intros _. destruct xs as [|a1 xs].
-        { exists nf, (tProd na' sA' sB' A' B'), S. split; [exact cert2|cbn [PCUICNestedPositivityNormalization.nf_core_size]; lia]. }
+        { exists nf, (tProd na' sA' sB' A' B'), S. split; [exact cert2|cbn [PCUICNormalCoreSize.nf_core_size]; lia]. }
         destruct (headCert ltac:(discriminate)) as (n'' & T'' & S'' & cert' & lt).
-        exists n'', T'', S''. split; [exact cert'|cbn [PCUICNestedPositivityNormalization.nf_core_size]; lia].
+        exists n'', T'', S''. split; [exact cert'|cbn [PCUICNormalCoreSize.nf_core_size]; lia].
   - injection shape as <- <- <- <- <-.
     destruct xs as [|a xs] using rev_ind; [|rewrite mkApps_snoc in split; discriminate split].
     split; [constructor|intro absurd; contradiction].
@@ -540,7 +544,7 @@ Lemma neutral_proj_certificate j (cert : C.certified_derivation Σ j) :
 Proof.
   induction cert; intros Γ0 p0 u0 params0 s0 c0' n0 T0 S0 shape; try discriminate shape.
   - injection shape as <- <- <- <- <- <- <- <- <-.
-    exists nc, (tInd p.(proj_ind) u' args), src. split; [exact cert4|cbn [PCUICNestedPositivityNormalization.nf_core_size]; lia].
+    exists nc, (tInd p.(proj_ind) u' args), src. split; [exact cert4|cbn [PCUICNormalCoreSize.nf_core_size]; lia].
   - injection shape as _ split _ _ _. refute_fix_spine.
   - injection shape as <- -> <- <- <-. match goal with IH : _ |- _ => exact (IH _ _ _ _ _ _ _ _ _ eq_refl) end.
 - injection shape as <- -> <- <- <-. match goal with IH : _ |- _ => exact (IH _ _ _ _ _ _ _ _ _ eq_refl) end.
@@ -550,7 +554,7 @@ Qed.
 
 (** The arguments are compared left to right once the heads are known to be
     convertible; each positive answer makes the next pair of heads convertible. *)
-Lemma spine_walk bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations child) Γ Δ
+Lemma spine_walk bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations backend engine child) Γ Δ
   (wfExtended : wf_local Σ (Γ ,,, Δ)) :
   forall args bargs Z W TZ TW,
   typing Σ Γ (mkApps Z args) TZ -> typing Σ Γ (mkApps W bargs) TW ->
@@ -822,7 +826,7 @@ Definition neutral_ih bound k : Prop :=
   neutral_progress Γ Δ extra X Y.
 
 (** An ordinary head applied to at least one argument. *)
-Lemma applied_complete_plain bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations child)
+Lemma applied_complete_plain bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations backend engine child)
   k (IHk : neutral_ih bound k) Γ Δ Z a args Y extra n T S TX TY :
   ordinary_head Z -> wf_local Σ (Γ ,,, Δ) ->
   typing Σ Γ (mkApps Z (a :: args)) TX -> typing Σ Γ Y TY ->
@@ -914,7 +918,7 @@ Proof.
       intro agree. destruct (agreeInv agree) as [len' _]. rewrite !length_map in len. exact (False_ind _ (len len')).
 Qed.
 
-Lemma applied_complete bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations child)
+Lemma applied_complete bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations backend engine child)
   k (IHk : neutral_ih bound k) Γ Δ Z a args Y extra n T S TX TY :
   ordinary_head Z -> wf_local Σ (Γ ,,, Δ) ->
   typing Σ Γ (mkApps Z (a :: args)) TX -> typing Σ Γ Y TY ->
@@ -1078,7 +1082,7 @@ Qed.
 (** Head shapes whose completeness is still open: case analyses and fixpoint
     spines. Their statements mirror [applied_complete]. *)
 Record untyped_neutral_shape_obligations := {
-  shape_case : forall bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations child)
+  shape_case : forall bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations backend engine child)
     k (IHk : neutral_ih bound k) Γ Δ ci p c brs args Y extra n T S TX TY,
     wf_local Σ (Γ ,,, Δ) ->
     typing Σ Γ (mkApps (tCase ci p c brs) args) TX -> typing Σ Γ Y TY ->
@@ -1086,7 +1090,7 @@ Record untyped_neutral_shape_obligations := {
     C.deep_neutral Σ (Γ ,,, Δ) (mkApps (lift0 #|Δ| (mkApps (tCase ci p c brs) args)) extra) n T S ->
     nf_core_size n <= k -> nf_core_size n <= bound ->
     neutral_progress Γ Δ extra (mkApps (tCase ci p c brs) args) Y;
-  shape_fix : forall bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations child)
+  shape_fix : forall bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations backend engine child)
     k (IHk : neutral_ih bound k) Γ Δ mfix idx args Y extra n T S TX TY,
     wf_local Σ (Γ ,,, Δ) ->
     typing Σ Γ (mkApps (tFix mfix idx) args) TX -> typing Σ Γ Y TY ->
@@ -1095,7 +1099,7 @@ Record untyped_neutral_shape_obligations := {
     nf_core_size n <= k -> nf_core_size n <= bound ->
     neutral_progress Γ Δ extra (mkApps (tFix mfix idx) args) Y }.
 
-Lemma neutral_complete bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations child)
+Lemma neutral_complete bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations backend engine child)
   (shapes : untyped_neutral_shape_obligations) k : neutral_ih bound k.
 Proof.
   induction k as [|k IHk]; [intros n lt; lia|].
@@ -1351,7 +1355,7 @@ Proof.
     pose proof (opaqueY := product_shape_opaque _ _ _ _ _ _ _ typedY' normalY nonlambdaY).
     refine (IHk _ _ (Δ ,, vass na sA A0) (map (map_annot_k (lift 1) 0) extra ++ [eta_annot na sA sB A0 B]) B nB sB _ wfΔ' _ body _ _ _ _ _ (fun _ => viaOK nonempty) _).
     all: change #|Δ ,, vass na sA A0| with (S #|Δ|).
-    + cbn [PCUICNestedPositivityNormalization.nf_core_size] in lt. lia.
+    + cbn [PCUICNormalCoreSize.nf_core_size] in lt. lia.
     + exact (product_codomain_relevant _ _ _ sorts relevant).
     + unfold descent_head. change #|Δ ,, vass na sA A0| with (S #|Δ|).
       destruct opaqueX as [neutralX|cof]; [left|right; exact cof].
@@ -1359,7 +1363,7 @@ Proof.
       * exact (comparison_whne_weakening wfΣ (Δ := [vass na sA A0]) wfΔ' neutralX).
       * exact (weakening Σ _ [vass na sA A0] _ _ wfΣ wfΔ' typedX).
       * reflexivity.
-    + cbn [PCUICNestedPositivityNormalization.nf_core_size] in small. lia.
+    + cbn [PCUICNormalCoreSize.nf_core_size] in small. lia.
     + rewrite <- eta_spine. apply opaque_whnf.
       apply (opaque_app_variable _ _ (lift0 1 (tProd na sA sB A0 B)) _ _ _ _ _ 0).
       * exact (opaque_lift _ [vass na sA A0] _ wfΔ' opaqueY).
@@ -1599,7 +1603,7 @@ Definition neutral_obligations_from (shapes : untyped_neutral_shape_obligations)
 Theorem untyped_complete_from_obligations (shapes : untyped_neutral_shape_obligations)
   (tops : untyped_neutral_top_obligations) Γ t u A s
   (left : typing Σ Γ t A) (right : typing Σ Γ u A) (sorted : typing Σ Γ A (tSort s)) :
-  exists answer, hasdef (untyped_reference_conversion declarations universes (trans_local Γ) (trans t) (trans u)) (Some answer) /\
+  exists answer, hasdef (computational_pfix body (untyped_conv (trans_local Γ) (trans t) (trans u))) (Some answer) /\
     (answer = true <-> ∥ convSpec0 typing Σ Γ  t u A ∥).
 Proof.
   exact (untyped_complete_from_neutral wfΣ hInj hHeads hNorm hComparison translated

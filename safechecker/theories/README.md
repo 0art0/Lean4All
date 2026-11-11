@@ -149,10 +149,11 @@ small real exports, not a large-library performance claim: the core export
 stops in the importer at unsupported nested inductives, before checking.
 Input hashes and measurement provenance are in
 [`tools/benchmarks/universe-environments.json`](../../tools/benchmarks/universe-environments.json).
-The full safechecker and `UntypedSafeChecker` builds pass after integrating
-`fully-annotated-syntax` through `2e4dbc319`. The 17 state regressions, 343
-differential cases, and 13 extracted environment tests pass; prepared decisions
-are closed under the global context, and environment soundness/completeness
+At the earlier universe-sharing checkpoint, the full safechecker and
+`UntypedSafeChecker` builds passed after integrating `fully-annotated-syntax`
+through `2e4dbc319`. The 17 state regressions, 343 differential cases, and 13
+extracted environment tests passed; prepared decisions are closed under the
+global context, and environment soundness/completeness
 introduce no assumptions beyond the existing audit baseline.
 
 ## Environment checking
@@ -203,12 +204,68 @@ cases, projections, recursive blocks, and application spines, together with
 soundness and completeness proofs. Runtime results are Template terms; PCUIC
 annotations and typing witnesses occur in the proofs.
 
-[`TemplateConversionTwoContexts.v`](template-cumulativity-checker/TemplateConversionTwoContexts.v) runs the
-split conversion step with `computational_pfix`. The `TemplateConversionSplit*`
-files establish its contracts. [`TemplateStaged.v`](template-typechecker/TemplateStaged.v)
-(conversion and totality) extends those contracts
-to pending inductive signatures. Structural erasure coherence is proved in
+Production Template comparison uses the selected-backend recursive
+`untyped_conversion`. The same engine serves completed declarations and staged
+checking with pending inductive signatures. Its ordinary recursive calls under
+binders, eta rules, record fields, branches and recursive bodies re-enter lazy
+delta comparison. The public source contracts characterize value comparison by
+`convSpec0` and sorted type-code comparison by `Chain`.
+
+The paired head loop first requires the full syntactic relevance reader to return
+`Some Relevant` for both operands. Proofs and unknown relevance continue through
+the retained checker. For relevant operands,
+[`TemplateConversionLazyHead.v`](template-cumulativity-checker/TemplateConversionLazyHead.v)
+repeatedly exposes heads with constants opaque. This includes beta, zeta, casts,
+local definitions, iota and guarded singleton elimination, constructor projection,
+fixpoint reduction and the retained cofixpoint projection rule. Registered quotient
+eliminators retain their relevance and metadata checks. Transparent function
+constants block before quotient dispatch, preserving the retained delta priority.
+
+After exposure, syntactic equality or a successful same-head arguments-only probe
+can accept. That probe uses an independent certified argument oracle; its root
+whole-comparison fallback is disabled. A false or unknown argument result permits
+focused delta unfolding. Strict demand follows actual relevant case/fix arguments,
+projections and registered opaque quotient arguments. The larger stored head
+height chooses which side unfolds first; equal heights unfold both available
+sides. An available opposite side can unfold when the preferred side is opaque,
+and a failed shared-head probe permits unfolding that shared constant. The loop
+then re-enters opaque exposure and tries arguments again. Only `Some true`
+bypasses the retained comparison step; other loop results replay it.
+
+Termination uses the expanded work of finite retained head execution trees.
+Opaque exposure leaves no more replay work, and each strict focused unfolding
+decreases the sum for the pair. Heights are scheduling hints, not fuel or trusted
+termination evidence; stale hints cannot invalidate the contracts. Source
+preservation, loop soundness and totality reuse the existing normalization,
+injectivity and comparison assumptions. The
+[conversion guide](template-cumulativity-checker/README.md) lists their modules.
+
+[`TemplateConversionRun.v`](template-cumulativity-checker/TemplateConversionRun.v)
+provides the public split facade, including `isconv_template_split`. Its
+source-origin value contract is verdict equivalence with `convSpec0`; its raw
+type-origin contract is verdict equivalence with `Chain`. Recovering conversion
+at the left sort also requires the decision adapter's separate sort-agreement
+check. Runtime right-context and assigned-type fields retain their provenance
+role; source contracts justify comparing in the common left context.
+
+Production cumulative elaboration uses `direct_backend_cumul`: every recursive
+cumulative request first probes production conversion before exposing either
+head. Acceptance returns `cumul_conv`; false and unknown results enter the
+retained sort/product elaboration step. Uniformity readers pair the selected raw
+source reader with the production parameter comparator, including staged and
+cached container readers.
+
+The exact two-context workers in
+[`TemplateConversionTwoContexts.v`](template-cumulativity-checker/TemplateConversionTwoContexts.v),
+`TemplateConversionSplit*` and [`TemplateStaged.v`](template-typechecker/TemplateStaged.v)
+remain reference/proof APIs. Their literal graphs are retained for local metadata,
+neutral comparison, singleton guards and independently certified oracle services;
+the optimized facade does not assert that its graph is the reference graph.
+Structural erasure coherence is proved in
 [`TemplateConversionVerdicts.v`](template-cumulativity-checker/TemplateConversionVerdicts.v).
+The typed PCUIC view/certificate comparison engine is separate support and retains
+its guarded-neutral application path; these changes concern production Template
+comparison and elaboration.
 
 [`TemplateDirectPositivity.v`](template-typechecker/TemplateDirectPositivity.v) implements partial
 positivity checking with `computational_pfix`; its correctness, reflection, and

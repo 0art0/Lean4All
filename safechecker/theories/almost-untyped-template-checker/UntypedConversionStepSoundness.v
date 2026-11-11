@@ -1,8 +1,10 @@
+From MetaRocq.SafeChecker Require Import TemplateConversionTwoContexts.
 (* Distributed under the terms of the MIT license. *)
 (** Soundness of the conversion step (TO_REVIEW.md, section 5.3): the
     syntactic shortcut, proof irrelevance, weak head reduction of both sides
     and the comparison of sorts. The other head shapes are obligations. *)
 From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
+From MetaRocq.UntypedSafeChecker Require Import UntypedSource.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICAlphaAdmissible
@@ -33,8 +35,10 @@ Context {cf : checker_flags} {gc : GuardChecker}{pc:PositivityCriterion}{pst:Pos
  (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
  (hComparison : PCUICNormalComparisonInduction.DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
- (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
+  .
 Local Abbreviation universes := (template_universes Σ).
+Context `{backend : template_split_backend declarations universes}.
+Context (translated : untyped_source_contract Σ declarations backend).
 Local Abbreviation under := (returns_under declarations universes (sound_request (Σ := Σ) (declarations := declarations))).
 
 Lemma sprop_irrelevant (s : sort) : Sort.is_sprop s = true -> isSortRel s Irrelevant.
@@ -416,7 +420,7 @@ Proof.
  destruct proof.
  - (* proof irrelevance *)
    destruct (annotated_typing_boundary (wfΣ := wfΣ) left) as [s sortedA].
-   rewrite (is_proof_typed wfΣ hInj hNorm translated Γ t A s left sortedA) in proof_execution.
+   rewrite (is_proof_typed_view wfΣ hInj hNorm (source_environment _ _ _ translated) Γ t A s left sortedA) in proof_execution.
    apply under_ret_inv in proof_execution. injection proof_execution as sprop.
    destruct (irrelevance_sound Γ t u A B A s left right comparable left sortedA sprop) as [c].
    exact (conversion_join wfΣ c).
@@ -428,7 +432,7 @@ Proof.
    (* the proof check failed: the sort of [t]'s type is not [SProp], hence
       neither is that of [u]'s, which is comparable *)
    destruct (annotated_typing_boundary (wfΣ := wfΣ) left) as [s sortedA].
-   rewrite (is_proof_typed wfΣ hInj hNorm translated Γ t A s left sortedA) in proof_execution.
+   rewrite (is_proof_typed_view wfΣ hInj hNorm (source_environment _ _ _ translated) Γ t A s left sortedA) in proof_execution.
    apply under_ret_inv in proof_execution. injection proof_execution as sprop.
    (* [u]'s type has a relevant sort too: one of the same relevance when the types
       are chain related, its own [super sb] when both operands are sorts *)
@@ -462,11 +466,11 @@ Qed.
     that need telescopes (global applications, matches, fixpoints). *)
 Record untyped_local_obligations := {
  local_whnf : forall Γ t r,
-   graph (TemplateSplit.step declarations universes) (split_local (request_whnf Γ t)) r -> whnf_sound (Σ := Σ) Γ t r;
+   graph (@template_split_body declarations universes backend) (split_local (request_whnf Γ t)) r -> whnf_sound (Σ := Σ) Γ t r;
  local_infer : forall Γ t r,
-   graph (TemplateSplit.step declarations universes) (split_local (request_infer Γ t)) r -> infer_sound (Σ := Σ) Γ t r;
+   graph (@template_split_body declarations universes backend) (split_local (request_infer Γ t)) r -> infer_sound (Σ := Σ) Γ t r;
  local_sort : forall Γ A r,
-   graph (TemplateSplit.step declarations universes) (split_local (request_sort Γ A)) r -> sort_sound (Σ := Σ) Γ A r }.
+   graph (@template_split_body declarations universes backend) (split_local (request_sort Γ A)) r -> sort_sound (Σ := Σ) Γ A r }.
 
 Definition untyped_obligations (lo : untyped_local_obligations)
  (cases : untyped_case_soundness (Σ := Σ) (declarations := declarations)) :

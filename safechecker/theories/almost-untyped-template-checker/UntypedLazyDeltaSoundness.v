@@ -1,6 +1,8 @@
+From MetaRocq.SafeChecker Require Import TemplateConversionTwoContexts.
 (* Distributed under the terms of the MIT license. *)
 (** Soundness of the public almost-untyped lazy-delta comparator. *)
 From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
+From MetaRocq.UntypedSafeChecker Require Import UntypedSource.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes Reflect.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICAlphaAdmissible
@@ -40,8 +42,10 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
   (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : PCUICNormalComparisonInduction.DeclarativeComparisonInjectivity Σ)
   {declarations : Ast.Env.global_declarations}
-  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
+   .
 Local Abbreviation universes := (template_universes Σ).
+Context `{backend : template_split_backend declarations universes}.
+Context (translated : untyped_source_contract Σ declarations backend).
 
 Lemma untyped_lazy_delta_reference_sound Γ' t' u' :
   untyped_reference_conversion declarations universes Γ' t' u' ↦ Some true ->
@@ -69,7 +73,7 @@ Theorem untyped_height_checker_sound Γ t u :
   untyped_convertible (Σ := Σ) Γ t u.
 Proof.
   exact (delta_height_sound wfΣ hInj hHeads hNorm
-    (TemplateConversionFoundations.TemplateConversionEnvironment.template_constants_of_translation wfΣ translated)
+    (source_constants _ _ _ translated)
     _ untyped_argument_checker_sound Γ t u).
 Qed.
 Lemma untyped_height_reference_sound Γ' t' u' :
@@ -80,8 +84,8 @@ Proof.
   exact (untyped_convertible_conversion wfΣ hInj hHeads hNorm hComparison
     (untyped_height_checker_sound Γ t u computed) left right chain).
 Qed.
-Theorem untyped_checker_sound Γ t u :
-  untyped_conversion declarations universes (trans_local Γ) (trans t) (trans u) ↦ Some true ->
+Theorem untyped_frontend_checker_sound Γ t u :
+  untyped_frontend_conversion declarations universes (trans_local Γ) (trans t) (trans u) ↦ Some true ->
   untyped_convertible (Σ := Σ) Γ t u.
 Proof.
   intro computed.

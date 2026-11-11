@@ -152,3 +152,5 @@ theories/PCUICTelescopeType.v
 theories/PCUICConstructorType.v
 theories/PCUICIndProjCheck.v
 theories/PCUICEnvUniverses.v
+
+theories/Conversion/PCUICNormalCoreSize.v

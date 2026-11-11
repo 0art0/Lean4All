@@ -1,3 +1,5 @@
+From MetaRocq.SafeChecker Require Import TemplateConversionEnvironmentModel.
+From MetaRocq.SafeChecker Require Import TemplateConversionTwoContexts.
 (** * Completeness of the untyped checker on case heads
 
     A stuck case is compared by [Untyped.neutral_step] through
@@ -10,6 +12,7 @@
     context conversion, exactly as in the soundness proof
     ([UntypedCaseAssembly]). *)
 From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
+From MetaRocq.UntypedSafeChecker Require Import UntypedSource.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICAlphaAdmissible PCUICWfUniverses PCUICGuardSpecification
@@ -37,12 +40,13 @@ From MetaRocq.Template Require Ast AstUtils.
 From Partial Require Import Util Partial PFix.
 From Equations.Prop Require Import DepElim.
 From MetaRocq.UntypedSafeChecker Require UntypedCaseBranchChain.
-From MetaRocq.SafeChecker Require PCUICNestedPositivityNormalization.
+
+From MetaRocq.PCUIC.Conversion Require PCUICNormalCoreSize.
 
 Set Default Goal Selector "!".
 
 Module C := TypingCertificates.
-Local Abbreviation nf_core_size := PCUICNestedPositivityNormalization.nf_core_size.
+Local Abbreviation nf_core_size := PCUICNormalCoreSize.nf_core_size.
 
 (** ** Lifted cases *)
 
@@ -91,7 +95,9 @@ Section Lists.
 Context {Σ : global_env_ext} {declarations : Ast.Env.global_declarations}.
 
 Local Abbreviation universes := (template_universes Σ).
-Local Abbreviation body := (Untyped.step declarations universes).
+Context `{backend : template_split_backend declarations universes}.
+Context {engine : untyped_execution declarations universes}.
+Local Abbreviation body := (@execution_step declarations universes backend engine).
 Local Abbreviation exec := (orec_returns body).
 
 Lemma exec_conv_then_inv Γ' x y (k : unit -> Untyped.action bool) answer :
@@ -158,10 +164,14 @@ Context {cf : checker_flags} {gc : GuardChecker}{pc:PositivityCriterion}{pst:Pos
  (wfΣ : wf Σ) (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}
- (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
+  .
 
 Local Abbreviation universes := (template_universes Σ).
-Local Abbreviation body := (Untyped.step declarations universes).
+Context `{backend : template_split_backend declarations universes}.
+Context (translated : untyped_source_contract Σ declarations backend).
+Context {engine : untyped_execution declarations universes}
+ {engine_correct : untyped_execution_correct (Σ := Σ) (declarations := declarations)}.
+Local Abbreviation body := (@execution_step declarations universes backend engine).
 Local Abbreviation exec := (orec_returns body).
 
 (** ** Soundness of executed value comparisons *)
@@ -173,11 +183,8 @@ Proof.
   induction 1.
   - constructor.
   - econstructor. eassumption.
-  - econstructor; [eassumption| |eassumption].
-    exact (untyped_graph_ind declarations universes sound_request
-      (untyped_step_sound (untyped_obligations wfΣ hInj hHeads hNorm hComparison translated
-        (untyped_local_sound wfΣ hInj hHeads hNorm hComparison translated) (untyped_case_sound wfΣ hInj hHeads hNorm hComparison translated)))
-      _ _ ltac:(eassumption)).
+  - econstructor; [|eassumption].
+    eapply execution_sound. eassumption.
 Qed.
 
 Lemma all_conv_sound Γ xs ys :
@@ -393,7 +400,7 @@ Qed.
     agreement of two neutral cases provides it; each pair is brought back by
     strengthening. *)
 Lemma telescope_walk bound
- (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations child) Γ Δ0
+ (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations backend engine child) Γ Δ0
  (wfExt : wf_local Σ (Γ ,,, Δ0)) Ξ :
  forall Δ σ σ' xs ys,
  wf_local Σ (Γ ,,, Δ ,,, List.rev Ξ) ->
@@ -554,7 +561,7 @@ Proof.
 Qed.
 
 Lemma branches_walk bound
- (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations child)
+ (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations backend engine child)
  Γ Δ (wfExtended : wf_local Σ (Γ ,,, Δ)) ci md id p p' c c' brsAll brsAll' T U rmd rid
  (declared : declared_inductive Σ ci.(ci_ind) md id)
  (ht : typing Σ Γ (tCase ci p c brsAll) T) (hu : typing Σ Γ (tCase ci p' c' brsAll') U)
@@ -700,7 +707,7 @@ Proof.
   exists A, nA, sA, m'. split; [exact cert'|lia].
 Qed.
 
-Lemma case_heads_complete_plain bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations child)
+Lemma case_heads_complete_plain bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations backend engine child)
   Γ Δ (wfExtended : wf_local Σ (Γ ,,, Δ)) ci p c brs Y TX TY :
   typing Σ Γ (tCase ci p c brs) TX -> typing Σ Γ Y TY -> C.whnf Σ Γ Y -> PCUICErasureNormalDeterminism.not_up Y ->
   case_certs (Γ ,,, Δ) bound ci (lift_predicate #|Δ| p) (lift0 #|Δ| c) (map (lift_branch #|Δ|) brs) ->
@@ -737,7 +744,8 @@ Proof.
   subst indL indR ps ps'.
   pose proof (hwΓ := typing_wf_local typedX).
   pose proof (look := declared_minductive_to_gen (wfΣ := wfΣ) (proj1 declared)).
-  destruct (template_inductive_translated _ _ ci.(ci_ind) md id translated look (proj2 declared))
+  destruct (template_view_eliminable _ _ (source_environment _ _ _ translated) ci.(ci_ind) md id declared
+     (template_typed_case_eliminable wfΣ _ _ _ _ _ _ _ _ typedX declared))
     as [rmd' [rid' [[block one] found']]].
   (* the certificates *)
   destruct certs as [cmd cid cdeclared cargs cscrut cret cbrs].
@@ -890,7 +898,7 @@ Proof.
   exact (completeB _ cbranches).
 Qed.
 
-Lemma case_heads_complete bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations child)
+Lemma case_heads_complete bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations backend engine child)
   Γ Δ (wfExtended : wf_local Σ (Γ ,,, Δ)) ci p c brs Y TX TY :
   typing Σ Γ (tCase ci p c brs) TX -> typing Σ Γ Y TY -> C.whnf Σ Γ Y ->
   case_certs (Γ ,,, Δ) bound ci (lift_predicate #|Δ| p) (lift0 #|Δ| c) (map (lift_branch #|Δ|) brs) ->
@@ -928,7 +936,7 @@ Proof.
 Qed.
 
 (** The [shape_case] obligation. *)
-Lemma case_shape_complete_plain bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations child)
+Lemma case_shape_complete_plain bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations backend engine child)
   k (IHk : neutral_ih (Σ := Σ) (declarations := declarations) bound k) Γ Δ ci p c brs args Y extra n T S TX TY :
   wf_local Σ (Γ ,,, Δ) ->
   typing Σ Γ (mkApps (tCase ci p c brs) args) TX -> typing Σ Γ Y TY ->
@@ -1019,7 +1027,7 @@ Proof.
       as [len|len]; cbv beta iota.
     + rewrite !length_map in len.
       destruct b.
-      * destruct (neutral_answer_sound wfΣ hInj hHeads hNorm hComparison translated Γ Z W
+      * destruct (neutral_answer_sound Γ Z W
           (neutral_graph _ _ _ _ execHead) nuZ
           ltac:(destruct bargs as [|b0 bs0]; [cbn in len; lia|exact (spine_head_not_up wfΣ hInj hNorm _ _ _ _ _ typedY')])
           _ _ typedZ typedW) as [headsConv].
@@ -1037,7 +1045,7 @@ Proof.
       intro agree. destruct (agreeInv agree) as [len' _]. rewrite !length_map in len. exact (False_ind _ (len len')).
 Qed.
 
-Lemma case_shape_complete bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations child)
+Lemma case_shape_complete bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations backend engine child)
   k (IHk : neutral_ih (Σ := Σ) (declarations := declarations) bound k) Γ Δ ci p c brs args Y extra n T S TX TY :
   wf_local Σ (Γ ,,, Δ) ->
   typing Σ Γ (mkApps (tCase ci p c brs) args) TX -> typing Σ Γ Y TY ->
@@ -1058,12 +1066,12 @@ Definition neutral_shapes_complete : untyped_neutral_shape_obligations (Σ := Σ
   {| shape_case := fun bound ih k IHk Γ Δ ci p c brs args Y extra n T S TX TY =>
        case_shape_complete bound ih k IHk Γ Δ ci p c brs args Y extra n T S TX TY;
      shape_fix := fun bound ih k IHk Γ Δ mfix idx args Y extra n T S TX TY =>
-       fix_shape_complete wfΣ hInj hHeads hNorm hComparison translated bound ih k IHk Γ Δ mfix idx args Y extra n T S TX TY |}.
+       fix_shape_complete wfΣ hInj hHeads hNorm hComparison bound ih k IHk Γ Δ mfix idx args Y extra n T S TX TY |}.
 
 (** Completeness of the checker, up to the global-head obligations. *)
 Theorem untyped_complete_from_tops (tops : untyped_neutral_top_obligations (Σ := Σ) (declarations := declarations))
   Γ t u A s (left : typing Σ Γ t A) (right : typing Σ Γ u A) (sorted : typing Σ Γ A (tSort s)) :
-  exists answer, hasdef (untyped_reference_conversion declarations universes (trans_local Γ) (trans t) (trans u)) (Some answer) /\
+  exists answer, hasdef (computational_pfix body (untyped_conv (trans_local Γ) (trans t) (trans u))) (Some answer) /\
     (answer = true <-> ∥ convSpec0 typing Σ Γ  t u A ∥).
 Proof.
   exact (untyped_complete_from_obligations wfΣ hInj hHeads hNorm hComparison translated neutral_shapes_complete tops
