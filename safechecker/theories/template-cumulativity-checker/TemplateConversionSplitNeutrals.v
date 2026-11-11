@@ -994,19 +994,19 @@ Qed.
     function by the congruence of arity lifts, at the stored arity. *)
 Lemma join_upA_congruence {Γ T s' f f' A}
  (typed : typing Σ Γ (tUpA T s' f) A)
- (conv : forall X, typing Σ Γ f X -> cumulSpec0 typing Σ Γ Conv f f' X) :
- cumulSpec0 typing Σ Γ Conv (tUpA T s' f) (tUpA T s' f') A.
+ (conv : forall X, typing Σ Γ f X -> convSpec0 typing Σ Γ f f' X) :
+ convSpec0 typing Σ Γ (tUpA T s' f) (tUpA T s' f') A.
 Proof.
  destruct (PCUICComputationalNormalSound.ComputationalSoundness.inversion_tUpA_parts typed)
    as (na & sA & sB & D & B & s & sT & sU & -> & hf & hT & hc & ws' & l & hU).
  pose proof (cf' := conv _ hf).
- pose proof (hf' := (PCUICAnnotatedCumulTyping.cumul_typing wfΣ _ _ _ _ _ cf').2).
+ pose proof (hf' := (PCUICAnnotatedCumulTyping.conv_typing wfΣ _ _ _ _ cf').2).
  eapply PCUICNormalSound.conversion_retype; [exact wfΣ| |exact typed].
- eapply (cumul_UpA typing Σ Γ Conv _ _ s' s' f f' sT).
+ eapply (conv_UpA typing Σ Γ _ _ s' s' f f' sT).
  - exact (type_UpA _ _ _ _ _ _ _ _ _ _ _ _ hf hT hc (PCUICTyping.typing_tUpA_relevant typed) ws' l hU).
  - exact (type_UpA _ _ _ _ _ _ _ _ _ _ _ _ hf' hT hc (PCUICTyping.typing_tUpA_relevant typed) ws' l hU).
- - exact (cumul_Refl typing Σ Γ Conv _ _ hT).
- - exact (Universes.compare_sort_refl _ _ _).
+ - exact (conv_Refl typing Σ Γ _ _ hT).
+ - exact (Universes.compare_sort_refl _ Conv _).
  - exact cf'.
 Qed.
 

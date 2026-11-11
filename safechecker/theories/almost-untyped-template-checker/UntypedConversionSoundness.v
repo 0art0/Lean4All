@@ -111,17 +111,17 @@ Qed.
 
 (** A join is stable under conversion of either side at its own type. *)
 Lemma join_conversion {Γ t t0 u u0} :
- (forall A, typing Σ Γ t A -> cumulSpec0 typing Σ Γ Conv t t0 A) ->
- (forall B, typing Σ Γ u B -> cumulSpec0 typing Σ Γ Conv u u0 B) ->
+ (forall A, typing Σ Γ t A -> convSpec0 typing Σ Γ t t0 A) ->
+ (forall B, typing Σ Γ u B -> convSpec0 typing Σ Γ u u0 B) ->
  join Γ Γ t0 u0 -> join Γ Γ t u.
 Proof.
  intros ct cu j A B left right.
  pose proof (cl := ct _ left). pose proof (cr := cu _ right).
- destruct (j A B (PCUICAnnotatedCumulTyping.cumul_typing wfΣ _ _ _ _ _ cl).2
-   (PCUICAnnotatedCumulTyping.cumul_typing wfΣ _ _ _ _ _ cr).2) as [(t1 & u1 & c1 & c2 & e)].
+ destruct (j A B (PCUICAnnotatedCumulTyping.conv_typing wfΣ _ _ _ _ cl).2
+   (PCUICAnnotatedCumulTyping.conv_typing wfΣ _ _ _ _ cr).2) as [(t1 & u1 & c1 & c2 & e)].
  apply sq. exists t1, u1. split; [|split; [|exact e]].
- - exact (cumul_Trans _ _ _ _ _ _ _ _ (PCUICClosedTyp.typing_closed_context left) cl c1).
- - exact (cumul_Trans _ _ _ _ _ _ _ _ (PCUICClosedTyp.typing_closed_context right) cr c2).
+ - exact (conv_Trans _ _ _ _ _ _ _ (PCUICClosedTyp.typing_closed_context left) cl c1).
+ - exact (conv_Trans _ _ _ _ _ _ _ (PCUICClosedTyp.typing_closed_context right) cr c2).
 Qed.
 
 (** An accepted neutral comparison is a join of any two sources: both are

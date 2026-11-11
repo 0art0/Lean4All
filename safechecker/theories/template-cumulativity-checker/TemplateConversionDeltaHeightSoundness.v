@@ -5,7 +5,7 @@ From MetaRocq.Common Require Import config BasicAst Universes Reflect.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec
   PCUICAnnotatedCumulTyping PCUICAnnotatedSpine PCUICConversionBoundary PCUICWfUniverses.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalSound PCUICNormalCertificate
-  PCUICNormalInjectivity PCUICDeepNormal PCUICComputationalNormalCertification PCUICChainCollapse.
+  PCUICNormalInjectivity PCUICDeepNormal PCUICComputationalNormalCertification PCUICChainCollapse PCUICComputationalNormalSound.
 From MetaRocq.PCUIC Require Import PCUICAnnotatedTypingUnique PCUICAnnotatedTypingBoundary PCUICAnnotatedProjection.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalValueInjectivity.
 From MetaRocq.SafeChecker Require TemplateConversionSimulations.
@@ -13,6 +13,7 @@ From MetaRocq.Template Require Ast AstUtils.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFoundations
   TemplateConversionDeltaHeights.
+From MetaRocq.SafeChecker Require TemplateConversionSimulations.
 From MetaRocq.PCUIC.Typing Require Import PCUICClosedTyp.
 From Equations.Prop Require Import DepElim.
 Import ListNotations TemplateDeltaHeights.
@@ -121,11 +122,20 @@ Proof.
   - (* Primitive values cannot expose a constant head. *)
     match goal with v : PCUICAst.prim_val |- _ => destruct v as [tag payload] end.
     destruct tag; destruct payload; cbn [trans trans_prim unfold_head] in executed; discriminate.
+  - (* An arity lift erases as a sort lift does; the source witness retains it. *)
+    destruct (ComputationalSoundness.inversion_tUpA_parts typed)
+      as (na0 & sA0 & sB0 & A0 & B0 & s0 & sT & sU & eT & inside & _).
+    destruct (IHt2 _ _ inside _ executed) as [next [erased [checked converted]]].
+    pose proof (ComputationalSoundness.upA_step_comparison_sound wfΣ typed
+      (fun U hU => conversion_retype wfΣ converted hU)) as whole.
+    match type of typed with typing _ _ (tUpA ?T ?l _) _ => exists (tUpA T l next) end.
+    split; [exact erased|].
+    split; [exact (snd (conv_typing wfΣ _ _ _ _ whole))|exact whole].
 Qed.
 End Soundness.
 
 Lemma trans_nonlambda_source t :
-  (match t with tLambda _ _ _ _ _ _ | tUp _ _ _ => False | _ => True end) ->
+  (match t with tLambda _ _ _ _ _ _ | tUp _ _ _ | tUpA _ _ _ => False | _ => True end) ->
   Ast.isLambda (trans t) = false.
 Proof.
   destruct t; intro allowed; try contradiction; cbn [trans]; try reflexivity.
@@ -154,25 +164,27 @@ Lemma beta_apply_single_sound {Γ na sa sb D B f a A} :
   ∑ u, trans u = beta_apply (trans f) [trans a] × typing Σ Γ u A ×
     convSpec0 typing Σ Γ (tApp na sa sb D B f a) u A.
 Proof.
-  intro typed. destruct f;
-    try solve [match type of typed with
-    | typing _ _ (PCUICAst.tApp ?n ?s ?r ?d ?b ?head ?arg) _ =>
-      exists (PCUICAst.tApp n s r d b head arg); split;
-      [change (Ast.mkApps (trans head) [trans arg] = beta_apply (trans head) [trans arg]);
-       symmetry; apply beta_apply_nonlambda; apply trans_nonlambda_source; exact I
-      |split; [exact typed|now apply conv_Refl]]
-    end].
-  - exfalso. pose proof (annotated_app_head typed) as hf.
-    destruct (inversion_tUp hf) as [hX [w l]].
-    pose proof (ch := typing_unique wfΣ _ _ _ _ hf (type_Up _ _ _ _ _ hX w l)).
-    destruct (annotated_typing_boundary (wfΣ := wfΣ) hf) as [r hr].
-    pose proof (la := chain_lagree wfΣ hNorm hInj hr
-      ltac:(apply TypingCertificates.dn_whnf_prod) ltac:(apply TypingCertificates.dn_whnf_sort) ch).
-    depelim la. cbn in *. discriminate.
-  - destruct (application_beta_sound typed) as [checked converted].
-    match type of checked with typing _ _ ?target _ => exists target end.
-    split; [unfold PCUICAst.subst1; rewrite trans_subst; reflexivity|].
-    split; assumption.
+  (* The head is read below its lifts, as the translation erases them: a
+     lambda below an arity lift contracts, the lift moving to the reduct by
+     [conv_upA_beta] ([source_beta_sound]). *)
+  intro typed.
+  pose proof (TemplateConversionSimulations.TemplateConversionReduction.source_beta_core f a) as core.
+  pose proof (TemplateConversionSimulations.TemplateConversionReduction.template_trans_isLambda f) as shape.
+  pose proof (TemplateConversionSimulations.TemplateConversionReduction.source_surface_core_trans f)
+    as erased.
+  revert core shape erased.
+  destruct (TemplateConversionSimulations.TemplateConversionReduction.source_surface_core f);
+    intros core shape erased;
+    try solve [exists (tApp na sa sb D B f a); split;
+      [change (Ast.mkApps (trans f) [trans a] = beta_apply (trans f) [trans a]);
+       symmetry; exact (beta_apply_nonlambda _ _ shape)
+      |split; [exact typed|now apply conv_Refl]]].
+  destruct core as [u [computed eu]].
+  pose proof (TemplateConversionSimulations.TemplateConversionReduction.source_beta_sound
+    wfΣ hInj hNorm f _ _ _ _ _ _ _ _ _ typed computed) as converted.
+  exists u. split.
+  - rewrite eu, <- erased. rewrite trans_subst. reflexivity.
+  - split; [exact (snd (conv_typing wfΣ _ _ _ _ converted))|exact converted].
 Qed.
 Lemma expose_beta_sound t Γ A : typing Σ Γ t A ->
   ∑ u, trans u = expose_beta (trans t) × typing Σ Γ u A × convSpec0 typing Σ Γ t u A.
@@ -206,6 +218,15 @@ Proof.
     split; [|split; [exact typed|now apply conv_Refl]].
     match goal with v : PCUICAst.prim_val |- _ => destruct v as [tag payload] end.
     destruct tag; destruct payload; reflexivity.
+  - (* The redex is exposed below an arity lift, which the witness retains. *)
+    destruct (ComputationalSoundness.inversion_tUpA_parts typed)
+      as (na0 & sA0 & sB0 & A0 & B0 & s0 & sT & sU & eT & inside & _).
+    destruct (IHt2 _ _ inside) as [next [erased [checked converted]]].
+    pose proof (ComputationalSoundness.upA_step_comparison_sound wfΣ typed
+      (fun U hU => conversion_retype wfΣ converted hU)) as whole.
+    match type of typed with typing _ _ (tUpA ?T ?l _) _ => exists (tUpA T l next) end.
+    split; [exact erased|].
+    split; [exact (snd (conv_typing wfΣ _ _ _ _ whole))|exact whole].
 Qed.
 Lemma projection_source_sound {Γ p u pars s c A v rawargs raw}
  (typed : typing Σ Γ (tProj p u pars s c) A)

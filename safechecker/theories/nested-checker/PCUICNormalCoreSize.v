@@ -142,7 +142,7 @@ Local Open Scope type_scope.
 (** Types related by a chain have normal forms equal up to lifts, so their
     lift free sizes agree. *)
 Lemma nested_chain_core_size {cf:checker_flags} {gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable} {gcc:PCUICGuardSpecification.GuardCheckerCorrect}
- {Σ:global_env_ext}(wfΣ:wf Σ)(hInj:Property1 Σ)(hNorm:TypingCertificates.DeepNormalizationIn Σ)
+ {Σ:global_env_ext}(wfΣ:wf Σ)(hInj:DeepTypeCtorInjStatement Σ)(hNorm:TypingCertificates.DeepNormalizationIn Σ)
  (hCompare:DeclarativeComparisonInjectivity Σ) Γ A B n m s s'
  (hA:TypingCertificates.deep_type Σ Γ A n s)(hB:TypingCertificates.deep_type Σ Γ B m s')(ch:Chain Σ Γ A B) :
  nf_core_size n = nf_core_size m.

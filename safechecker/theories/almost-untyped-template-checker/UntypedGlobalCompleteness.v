@@ -126,8 +126,8 @@ Proof.
   intros declared typedX typedY normalY certs.
   refine (whnf_lift_cases wfΣ hInj hNorm Γ Y TY
     (fun y answer => exec (Untyped.neutral_step declarations universes (trans_local Γ) (trans (tInd ind ui args)) y) (Some answer))
-    (fun Y' => ∑ ui' args', (Y' = tInd ind ui' args') × cmp_universe_instance (compare_universe Σ Conv) ui ui' ×
-       cumul_ctx_inst (fun Δ t v A => cumulSpec0 typing Σ Δ Conv t v A) Γ args args'
+    (fun Y' => ∑ ui' args', (Y' = tInd ind ui' args') × cmp_universe_instance (eq_universe Σ) ui ui' ×
+       conv_ctx_inst (fun Δ t v A => convSpec0 typing Σ Δ t v A) Γ args args'
          (List.rev (ind_telescope mdecl idecl ui)))
     typedY normalY _ _ _).
   1,2: intros ? ? ? (ui' & args' & e & _); discriminate e.
@@ -601,7 +601,7 @@ Proof.
     - exact (nonproduct_not_upA wfΣ hInj hNorm _ _ _ _ _
         (PCUICChainCollapse.chain_retype wfΣ (PCUICConversionChain.chain_trans (PCUICConversionChain.chain_sym ch)
           (PCUICConversionChain.chain_cons (_; convH) (PCUICConversionChain.chain_nil _ _ _))) right)
-        (cumul_Refl _ _ _ _ _ _ sortedH) normalH notProd).
+        (conv_Refl _ _ _ _ _ sortedH) normalH notProd).
     - rewrite eA2 in right. exact (sorted_not_upA wfΣ hInj hNorm _ _ _ right). }
   assert (transfer0 : ∥ convSpec0 typing Σ i.(hi_Γ)  i.(hi_t) i.(hi_u) i.(hi_A) ∥ ->
     ∥ convSpec0 typing Σ (i.(hi_Γ) ,,, [])  (mkApps (lift0 #|@nil context_decl| i.(hi_t)) [])
@@ -765,7 +765,7 @@ Proof.
   refine (whnf_lift_cases wfΣ hInj hNorm Γ Y TY
     (fun y answer => exec (Untyped.neutral_step declarations universes (trans_local Γ) (trans (tPrim p)) y) (Some answer))
     (fun Y' => ∑ p', (Y' = tPrim p') ×
-      cumul_prims (fun Δ t v A => cumulSpec0 typing Σ Δ Conv t v A) (compare_universe Σ Conv) Γ p p')
+      conv_prims (fun Δ t v A => convSpec0 typing Σ Δ t v A) (eq_universe Σ) Γ p p')
     typedY normalY _ _ _).
   1,2: intros ? ? ? (p' & e & _); discriminate e.
   clear Y TY typedY normalY. intros Y TY typedY normalY nuY rootY.

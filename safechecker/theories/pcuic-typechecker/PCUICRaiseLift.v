@@ -27,7 +27,7 @@ Section RaiseLift.
 Context {pc : PositivityCriterion} {pst : PositivityStable}.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
   {Σ : global_env_ext} (wfΣ : wf Σ).
-Context (hNorm : DeepNormalizationIn Σ) (hInj : Property1 Σ)
+Context (hNorm : DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ).
 
 (** A raise is a chain, or factors through the lift of a syntactic arity. *)
@@ -97,11 +97,11 @@ Proof.
   induction P; intros Γ a sP hc hP; cbn [arity_concl] in hc; try discriminate hc.
   - pose proof (sort_of_type_compare wfΣ hNorm hInj hP
       (type_Sort Σ Γ _ (typing_wf_local hP) (typing_sort_wf wfΣ hP))) as c.
-    match type of c with compare_sort _ _ _ (Sort.super ?k) => destruct sP, k; cbn in c |- *; easy end.
+    match type of c with eq_sort _ _ (Sort.super ?k) => destruct sP, k; cbn in c |- *; easy end.
   - destruct (inversion_tProd hP) as [ltD cod].
     pose proof (IHP2 _ _ _ hc cod) as hcod.
     pose proof (sort_of_type_compare wfΣ hNorm hInj hP (type_Prod Σ _ _ _ _ _ _ ltD cod)) as c.
-    match type of c with compare_sort _ _ _ (Sort.sort_of_product ?k1 ?k2) =>
+    match type of c with eq_sort _ _ (Sort.sort_of_product ?k1 ?k2) =>
       destruct sP, k1, k2; cbn in c, hcod |- *; easy end.
 Qed.
 

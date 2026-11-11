@@ -371,7 +371,7 @@ Qed.
 (** Certificates of convertible terms have forms of one lift free size. *)
 Lemma nested_normal_core_conv Γ t u n A nA s m B mB s' T0
  (one:C.deep_normal Σ Γ t n A nA s)(two:C.deep_normal Σ Γ u m B mB s')
- (conv:cumulSpec0 typing Σ Γ Conv t u T0) : nf_core_size n=nf_core_size m.
+ (conv:convSpec0 typing Σ Γ t u T0) : nf_core_size n=nf_core_size m.
 Proof.
  destruct(joint_comparison_induction wfΣ hNorm hInj hCompare(S(nf_size n))) as [_ [terms _]].
  apply(nested_nf_eqb_core_size Σ).
@@ -385,7 +385,7 @@ Proof.
  destruct(@C.deep_type_normalization_in _ _ Σ hNorm _ _ _ _ typed sorted) as [nU [m retyped]].
  exists m,nU. split;[exact retyped|].
  symmetry. eapply nested_normal_core_conv;[exact normal|exact retyped|].
- apply cumul_Refl. exact(C.deep_normal_soundness Σ _ _ _ _ _ _ normal).
+ apply conv_Refl. exact(C.deep_normal_soundness Σ _ _ _ _ _ _ normal).
 Qed.
 (** A function certified at a relevant product type is read by eta: its form
     is the lambda of the forms of the domain, the codomain and the fresh
@@ -453,7 +453,7 @@ Proof.
 Qed.
 (** An arity lift and its body have forms of one lift free size: the lift is
     read by eta, its fresh application pushes the lift to the codomain
-    ([cumul_upA_beta]), and a sort lift is not counted. *)
+    ([conv_upA_beta]), and a sort lift is not counted. *)
 Lemma nested_upA_core_size k : forall T Γ s' f n X nX s0 m U nU su,
  nested_arity_depth T<k ->
  C.deep_normal Σ Γ (tUpA T s' f) n X nX s0 -> C.deep_normal Σ Γ f m U nU su ->
@@ -486,14 +486,14 @@ Proof.
  pose proof(ComputationalSoundness.upA_beta_step_comparison_sound wfΣ hNorm hInj
    (eq_trans(PCUICSigmaCalculus.lift_arity_concl 1 1 B)concl) app1_typed) as converted.
  rewrite (PCUICArityRaise.rel0_lift_subst B) in converted.
- pose proof(cumul_typing wfΣ _ _ _ _ _ converted).2 as pushed_typed.
+ pose proof(conv_typing wfΣ _ _ _ _ converted).2 as pushed_typed.
  destruct(@C.deep_type_normalization_in _ _ Σ hNorm _ _ _ _ pushed_typed B_up_sorted) as [qT[q pushed]].
  pose proof(nested_normal_core_conv _ _ _ _ _ _ _ _ _ _ _ _ app1 pushed converted) as push_size.
  assert(inner:nf_core_size q=nf_core_size p2).
  { destruct B;cbn[arity_concl] in concl;try discriminate concl;cbn[up_at] in pushed.
    - destruct(nested_up_child _ _ _ _ _ _ _ _ pushed) as [r[rS[r_normal size_r]]].
      rewrite -size_r. eapply nested_normal_core_conv;[exact r_normal|exact app2|].
-     apply cumul_Refl. exact(C.deep_normal_soundness Σ _ _ _ _ _ _ app2).
+     apply conv_Refl. exact(C.deep_normal_soundness Σ _ _ _ _ _ _ app2).
    - match type of pushed with C.deep_normal _ _ (tUpA ?X _ _) _ _ _ _ =>
        assert(smaller:nested_arity_depth X<k) by(cbn[nested_arity_depth] in depth|-*;lia) end.
      exact(ih _ _ _ _ _ _ _ _ _ _ _ _ smaller pushed app2). }

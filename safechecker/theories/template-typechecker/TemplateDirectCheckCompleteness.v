@@ -96,7 +96,7 @@ Lemma direct_check_raise_accepts Γ B A sB s inferred
     (executed : inferred ↦ Some (trans B)) :
   direct_check declarations universes (trans_local Γ) inferred (trans A) ↦ Some tt.
 Proof using All.
-  destruct (@direct_model_cumul_complete cf gc pc pst Σ declarations backend conversion _ _ _ _ _
+  destruct (@direct_model_conv_complete cf gc pc pst Σ declarations backend conversion _ _ _ _ _
     sortedB sorted raised) as [plan compared].
   unfold direct_check. eapply direct_bind_some; [exact executed|].
   eapply direct_bind_some; [exact compared|apply hasdef_ret].

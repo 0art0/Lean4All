@@ -283,11 +283,11 @@ Qed.
     lambda, and by the push of the arity lift for a lifted function. *)
 Lemma eta_body_conversion_app x : forall Γ na sa sb C B T,
  typing Σ Γ (tApp na sa sb (lift0 1 C) (lift 1 1 B) (lift0 1 x) (tRel 0)) T ->
- cumulSpec0 typing Σ Γ Conv
+ convSpec0 typing Σ Γ 
    (tApp na sa sb (lift0 1 C) (lift 1 1 B) (lift0 1 x) (tRel 0)) (eta_body na sa sb C B x) T.
 Proof.
  induction x; intros Γ na0 sa0 sb0 C0 B0 T0 ht; cbn [eta_body].
- all: try exact (cumul_Refl typing Σ _ Conv _ _ ht).
+ all: try exact (conv_Refl typing Σ _ _ _ ht).
  - cbn [lift] in ht |- *.
    pose proof (beta := ComputationalSoundness.beta_step_comparison_injective wfΣ hNorm hInj ht).
    rewrite ComputationalComparison.comp_subst_rel0_lift_id in beta. exact beta.
@@ -299,8 +299,8 @@ Proof.
    cbn [lift] in ht |- *.
    pose proof (push := ComputationalSoundness.upA_beta_step_comparison_sound wfΣ hNorm hInj hc ht).
    rewrite ComputationalComparison.comp_subst_rel0_lift_id in push.
-   pose proof (hr := (cumul_typing wfΣ _ _ _ _ _ push).2).
-   eapply cumul_Trans; [exact (typing_closed_context ht)|exact push|].
+   pose proof (hr := (conv_typing wfΣ _ _ _ _ push).2).
+   eapply conv_Trans; [exact (typing_closed_context ht)|exact push|].
    apply (up_at_comparison_sound wfΣ hr). intros U' hU'. exact (IHx2 _ _ _ _ _ _ _ hU').
 Qed.
 
@@ -371,8 +371,8 @@ Proof.
    pose proof (rightProduct := comparable_product Γ na1 s1 s2 C1 B1 X Y s _ _ product atProduct left right comparable).
    pose proof (etaT := eta_body_conversion Γ na1 s1 s2 C1 B1 s t product atProduct).
    pose proof (etaU := eta_body_conversion Γ na1 s1 s2 C1 B1 s u product rightProduct).
-   destruct (cumul_typing wfΣ _ _ _ _ _ etaT) as [_ bodyT].
-   destruct (cumul_typing wfΣ _ _ _ _ _ etaU) as [_ bodyU].
+   destruct (conv_typing wfΣ _ _ _ _ etaT) as [_ bodyT].
+   destruct (conv_typing wfΣ _ _ _ _ etaU) as [_ bodyU].
    assert (bodiesC : untyped_convertible (Σ := Σ) (Γ ,, vass nb sa C) (eta_body na1 s1 s2 C1 B1 t)
      (eta_body na1 s1 s2 C1 B1 u)).
    { unfold Untyped.head_step in execution.
@@ -399,8 +399,8 @@ Proof.
    pose proof (leftProduct := comparable_product Γ na1 s1 s2 C1 B1 Y X s _ _ product atProduct right left comparable').
    pose proof (etaT := eta_body_conversion Γ na1 s1 s2 C1 B1 s t product leftProduct).
    pose proof (etaU := eta_body_conversion Γ na1 s1 s2 C1 B1 s u product atProduct).
-   destruct (cumul_typing wfΣ _ _ _ _ _ etaT) as [_ bodyT].
-   destruct (cumul_typing wfΣ _ _ _ _ _ etaU) as [_ bodyU].
+   destruct (conv_typing wfΣ _ _ _ _ etaT) as [_ bodyT].
+   destruct (conv_typing wfΣ _ _ _ _ etaU) as [_ bodyU].
    assert (bodiesC : untyped_convertible (Σ := Σ) (Γ ,, vass nb sa C) (eta_body na1 s1 s2 C1 B1 t)
      (eta_body na1 s1 s2 C1 B1 u)).
    { unfold Untyped.head_step in execution.

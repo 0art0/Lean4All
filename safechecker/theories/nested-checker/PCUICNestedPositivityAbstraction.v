@@ -805,14 +805,14 @@ Proof.
      as (na0&sA0&sB0&A0&B0&s0&sT0&sU0&eT&f_typed&T_typed&concl&wf_target&order&up_typed).
    subst upT.
    pose proof(restore _ _ _ _ inner instance _ f_typed missing) as conv_f.
-   assert(compared:cumulSpec0 typing Σ Γ Conv(tUpA (tProd na0 sA0 sB0 A0 B0) ups upf)
+   assert(compared:convSpec0 typing Σ Γ (tUpA (tProd na0 sA0 sB0 A0 B0) ups upf)
      (tUpA (tProd na0 sA0 sB0 A0 B0) ups(nested_restore_marker marker owner parameters upf'))
      (arity_up (tProd na0 sA0 sB0 A0 B0) ups)).
-   { eapply cumul_UpA.
+   { eapply conv_UpA.
      - eapply type_UpA; try eassumption; exact (PCUICTyping.typing_tUpA_relevant typed).
-     - eapply type_UpA; try eassumption; try exact (PCUICTyping.typing_tUpA_relevant typed). exact (cumul_typing wfΣ _ _ _ _ _ conv_f).2.
-     - apply cumul_Refl. exact T_typed.
-     - apply compare_sort_refl.
+     - eapply type_UpA; try eassumption; try exact (PCUICTyping.typing_tUpA_relevant typed). exact (conv_typing wfΣ _ _ _ _ conv_f).2.
+     - apply conv_Refl. exact T_typed.
+     - apply eq_sort_refl.
      - exact conv_f. }
    exact(conversion_retype wfΣ compared typed).
 Qed.
@@ -907,7 +907,7 @@ End Specification.
     root lift, across a positivity step and at the surface core. *)
 Section NonproofChain.
 Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}{gcc:GuardCheckerCorrect}
- {Σ:global_env_ext}(wfΣ:wf Σ)(hInj:Property1 Σ)(hHeads:DeclarativeNeutralInjectivity Σ)
+ {Σ:global_env_ext}(wfΣ:wf Σ)(hInj:DeepTypeCtorInjStatement Σ)(hHeads:DeclarativeNeutralInjectivity Σ)
  (hNorm:PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ).
 Lemma nested_up_body_nonproof Γ s s' A T : typing Σ Γ (tUp s s' A) T -> nested_typed_nonproof Σ Γ A.
 Proof.
@@ -1108,14 +1108,14 @@ Proof.
      as (na0&sA0&sB0&A0&B0&s0&sT0&sU0&eT&f_typed&T_typed&concl&wf_target&order&up_typed).
    subst upT.
    pose proof(restore _ _ _ _ inner _ f_typed missing) as conv_f.
-   assert(compared:cumulSpec0 typing Σ Γ Conv(tUpA (tProd na0 sA0 sB0 A0 B0) ups upf)
+   assert(compared:convSpec0 typing Σ Γ (tUpA (tProd na0 sA0 sB0 A0 B0) ups upf)
      (tUpA (tProd na0 sA0 sB0 A0 B0) ups(nested_restore_marker marker owner parameters upf'))
      (arity_up (tProd na0 sA0 sB0 A0 B0) ups)).
-   { eapply cumul_UpA.
+   { eapply conv_UpA.
      - eapply type_UpA; try eassumption; exact (PCUICTyping.typing_tUpA_relevant typed).
-     - eapply type_UpA; try eassumption; try exact (PCUICTyping.typing_tUpA_relevant typed). exact (cumul_typing wfΣ _ _ _ _ _ conv_f).2.
-     - apply cumul_Refl. exact T_typed.
-     - apply compare_sort_refl.
+     - eapply type_UpA; try eassumption; try exact (PCUICTyping.typing_tUpA_relevant typed). exact (conv_typing wfΣ _ _ _ _ conv_f).2.
+     - apply conv_Refl. exact T_typed.
+     - apply eq_sort_refl.
      - exact conv_f. }
    exact(conversion_retype wfΣ compared typed).
 Qed.

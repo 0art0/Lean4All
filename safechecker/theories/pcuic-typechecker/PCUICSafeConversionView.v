@@ -7248,10 +7248,10 @@ Proof.
   refine (Some (existT _ (tUpA A0 s' f') (_, _))).
   - destruct step as [step]. apply sq. exact (C.dn_step_upA Σ Γ A0 s' f f' step).
   - destruct wfΣ as [w], typed as [typed], judgement as [[hf' converted]]. apply sq.
-    assert (conv : cumulSpec0 typing Σ Γ Conv (tUpA A0 s' f) (tUpA A0 s' f') T).
+    assert (conv : convSpec0 typing Σ Γ (tUpA A0 s' f) (tUpA A0 s' f') T).
     { apply (ComputationalSoundness.upA_step_comparison_sound w typed).
       intros U hU. exact (conversion_retype w converted hU). }
-    exact ((cumul_typing w _ _ _ _ _ conv).2, conv).
+    exact ((conv_typing w _ _ _ _ conv).2, conv).
 Defined.
 
 (** The push of an applied arity lift (TO_REVIEW notes 94 and 96): it fires
@@ -7263,13 +7263,13 @@ Proof.
   intros T typed.
   refine (match g as g0 return ∥ typing Σ Γ (tApp na sA sB A B g0 a) T ∥ ->
       option ({ u : term & ∥ C.whred1 Σ Γ (tApp na sA sB A B g0 a) u ∥ *
-        ∥ typing Σ Γ u T * cumulSpec0 typing Σ Γ Conv (tApp na sA sB A B g0 a) u T ∥ }) with
+        ∥ typing Σ Γ u T * convSpec0 typing Σ Γ (tApp na sA sB A B g0 a) u T ∥ }) with
     | tUpA P s' f => fun hup => _
     | _ => fun _ => None
     end typed).
   refine (match P as P0 return ∥ typing Σ Γ (tApp na sA sB A B (tUpA P0 s' f) a) T ∥ ->
       option ({ u : term & ∥ C.whred1 Σ Γ (tApp na sA sB A B (tUpA P0 s' f) a) u ∥ *
-        ∥ typing Σ Γ u T * cumulSpec0 typing Σ Γ Conv (tApp na sA sB A B (tUpA P0 s' f) a) u T ∥ }) with
+        ∥ typing Σ Γ u T * convSpec0 typing Σ Γ (tApp na sA sB A B (tUpA P0 s' f) a) u T ∥ }) with
     | tProd na' sA' sB' A' B' => fun hprod => _
     | _ => fun _ => None
     end hup).
@@ -7281,7 +7281,7 @@ Proof.
     exact (C.dn_upA_beta Σ Γ na sA sB A B na' sA' sB' A' B' s s' f a hc head).
   - destruct wfΣ as [w], hNorm as [norm], hInj as [inj], hprod as [hprod]. apply sq.
     pose proof (ComputationalSoundness.upA_beta_step_comparison_sound w norm inj hc hprod) as conv.
-    exact ((cumul_typing w _ _ _ _ _ conv).2, conv).
+    exact ((conv_typing w _ _ _ _ conv).2, conv).
 Defined.
 
 Definition guarded_head_search_body_using (compare_guard : typed_view_attempt) Γ t
@@ -7304,10 +7304,10 @@ Proof.
     - destruct step as [step]. apply sq. refine (C.dn_step_up Σ Γ c c' X X' stuck _ step). clear -notup. destruct X; try exact I; exact notup.
     - destruct wfΣ as [w], typed as [typed], judgement as [[hX' converted]]. apply sq.
       destruct (PCUICConversionBoundary.inversion_tUp typed) as [hX [ws' leq]].
-      assert (conv : cumulSpec0 typing Σ Γ Conv (tUp c c' X) (tUp c c' X') (tSort c')).
-      { pose proof (typing_wf_sort w hX) as wsc. apply cumul_Up; first [assumption|reflexivity]. }
+      assert (conv : convSpec0 typing Σ Γ (tUp c c' X) (tUp c c' X') (tSort c')).
+      { pose proof (typing_wf_sort w hX) as wsc. apply conv_Up; first [assumption|reflexivity]. }
       pose proof (conversion_retype w conv typed) as conv'.
-      exact ((cumul_typing w _ _ _ _ _ conv').2, conv'). }
+      exact ((conv_typing w _ _ _ _ conv').2, conv'). }
   all: lazymatch type of typed with
     | ∥ typing _ _ (tUpA ?A0 ?c' ?g) _ ∥ =>
         exact (guarded_upA_search Γ A0 c' g (later g ltac:(cbn; lia)) T typed)

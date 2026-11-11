@@ -29,6 +29,7 @@ Set Default Goal Selector "!".
 
 From MetaRocq.SafeChecker Require Import TemplateConversionLazyDelta TemplateConversionLazyDeltaCorrectness TemplateConversionLazyDeltaBackend.
 From MetaRocq.UntypedSafeChecker Require Import UntypedNeutralSoundness.
+From MetaRocq.UntypedSafeChecker Require UntypedSpineNormal.
 Import TemplateLazyDeltaCorrectness.
 Local Open Scope type_scope.
 
@@ -68,8 +69,8 @@ Proof.
   match type of same with context [template_instance_compare _ ?a ?b] =>
     destruct (template_instance_compare universes a b) as [[|]|] eqn:instances end; try discriminate.
   apply template_constraint_instance_accepts in instances.
-  intros _ Γ sourceL sourceR -> et eu.
-  rewrite (trans_const_inv _ _ _ (eq_sym et)), (trans_const_inv _ _ _ (eq_sym eu)).
+  intros _ Γ sourceL sourceR -> et eu plL plR.
+  rewrite (trans_const_inv _ _ _ plL (eq_sym et)), (trans_const_inv _ _ _ plR (eq_sym eu)).
   intros A B left right.
   destruct (inversion_tConst (wfΣ := wfΣ) left) as [decl [local [declared consistent]]].
   destruct (const_node_data (sq wfΣ) declared (sq right)) as [[_ consistent']].
@@ -82,15 +83,15 @@ Lemma lazy_delta_application_congruence Γ' f g xs ys
     (pairs : Forall2 (fun x y => lazy_delta_comparison_sound (Σ := Σ) Γ' x y) xs ys) :
   neutral_sound (Σ := Σ) Γ' (Ast.tApp f xs) (Ast.tApp g ys) (Some true).
 Proof.
-  intros _ Γ t u -> et eu.
+  intros _ Γ t u -> et eu plT plU.
   intros A B left right.
   assert (global : template_global_head f = false /\ template_global_head g = false).
   { destruct f; destruct g; cbn [TemplateLazyDeltaBackend.same_constant] in same;
       try discriminate; split; reflexivity. }
   destruct global as [global global'].
-  destruct (ordinary_application_origin wfΣ hInj hNorm left
+  destruct (ordinary_application_origin wfΣ hInj hNorm left (spine_plain_strip_up _ plT)
     (eq_trans (trans_strip_up_eq t) (eq_sym et)) global) as [nonemptyL [headL argsL]].
-  destruct (ordinary_application_origin wfΣ hInj hNorm right
+  destruct (ordinary_application_origin wfΣ hInj hNorm right (spine_plain_strip_up _ plU)
     (eq_trans (trans_strip_up_eq u) (eq_sym eu)) global') as [nonemptyR [headR argsR]].
   rewrite strip_up_strip_up in nonemptyL, headL, argsL, nonemptyR, headR, argsR.
   pose proof (uL := spine_head_unlifted wfΣ hInj hNorm left nonemptyL).
@@ -99,8 +100,13 @@ Proof.
   rewrite <- (spine_mkApps (strip_up u)) in right |- *.
   refine (application_spine_conversion_with wfΣ hInj hNorm Γ _ _ _ _ (lazy_delta_convertible (Σ := Σ) Γ)
     (fun a b related A B left right chain => related A B left right chain) _ _ A B left right).
-  - rewrite <- uL, <- uR.
-    exact (lazy_delta_constant_heads _ _ _ same eq_refl Γ _ _ eq_refl (eq_sym headL) (eq_sym headR)).
+  - (* The heads of plain spines are plain (TO_REVIEW note 99). *)
+    assert (plL : UntypedSpineNormal.spine_plain (spine (strip_up t)).1).
+    { unfold UntypedSpineNormal.spine_plain. rewrite uL, spine_app_head. exact (plain_app_head _ plT). }
+    assert (plR : UntypedSpineNormal.spine_plain (spine (strip_up u)).1).
+    { unfold UntypedSpineNormal.spine_plain. rewrite uR, spine_app_head. exact (plain_app_head _ plU). }
+    rewrite <- uL, <- uR.
+    exact (lazy_delta_constant_heads _ _ _ same eq_refl Γ _ _ eq_refl (eq_sym headL) (eq_sym headR) plL plR).
   - apply Forall2_All2. rewrite <- argsL, <- argsR in pairs.
     apply Forall2_map_inv in pairs. eapply Forall2_impl; [exact pairs|].
     cbn. intros a b sound. exact (sound Γ _ _ eq_refl eq_refl eq_refl).
@@ -119,7 +125,8 @@ Lemma lazy_delta_neutral_comparison Γ' t' u' :
   lazy_delta_comparison_sound (Σ := Σ) Γ' t' u'.
 Proof.
   intros neutral Γ t u context_eq et eu A B left right chain.
-  pose proof (joined := heterogeneous_join wfΣ (neutral eq_refl Γ t u context_eq et eu)).
+  (* Both sources are first normalised to plain spines (TO_REVIEW note 99). *)
+  pose proof (joined := neutral_join wfΣ hInj hNorm neutral eq_refl Γ t u context_eq et eu).
   exact (TemplateConversionVerdicts.TemplateConversionErasureCoherence.template_erased_join_conversion
     wfΣ hInj hHeads hNorm hComparison joined left right chain).
 Qed.

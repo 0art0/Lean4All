@@ -734,7 +734,7 @@ Qed.
 (** A term whose type has a head that is not a product is not an arity
     lift: an arity lift has a product type (note 99). *)
 Lemma nonproduct_not_upA Γ t A H s :
-  typing Σ Γ t A -> cumulSpec0 typing Σ Γ Conv A H (tSort s) -> C.whnf Σ Γ H ->
+  typing Σ Γ t A -> convSpec0 typing Σ Γ A H (tSort s) -> C.whnf Σ Γ H ->
   (forall na sA sB A0 B, H <> tProd na sA sB A0 B) ->
   match t with tUpA _ _ _ => False | _ => True end.
 Proof.
@@ -743,7 +743,7 @@ Proof.
     as (na0 & sA0 & sB0 & A0 & B0 & s0 & sT & sU & eP & hg & hP & hc & ws' & ls & hU).
   match type of eP with ?T = _ => subst T end.
   pose proof (hup := type_UpA _ _ _ _ _ _ _ _ _ _ _ _ hg hP hc (PCUICTyping.typing_tUpA_relevant typed) ws' ls hU). cbn [arity_up] in hup.
-  destruct (cumul_typing wfΣ _ _ _ _ _ conv) as [_ sortedH].
+  destruct (conv_typing wfΣ _ _ _ _ conv) as [_ sortedH].
   pose proof (ch := PCUICConversionChain.chain_trans
     (PCUICConversionChain.chain_sym (PCUICConversionChain.chain_cons (s; conv) (PCUICConversionChain.chain_nil _ _ _)))
     (PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _ typed hup)).
@@ -1748,7 +1748,7 @@ Proof.
     - exact (nonproduct_not_upA _ _ _ _ _
         (PCUICChainCollapse.chain_retype wfΣ (PCUICConversionChain.chain_trans (PCUICConversionChain.chain_sym ch)
           (PCUICConversionChain.chain_cons (_; convH) (PCUICConversionChain.chain_nil _ _ _))) right)
-        (cumul_Refl _ _ _ _ _ _ sortedH) normalH notProd).
+        (conv_Refl _ _ _ _ _ sortedH) normalH notProd).
     - rewrite eA2 in right. exact (sorted_not_upA wfΣ hInj hNorm _ _ _ right). }
   assert (transfer0 : ∥ convSpec0 typing Σ i.(hi_Γ)  i.(hi_t) i.(hi_u) i.(hi_A) ∥ ->
     ∥ convSpec0 typing Σ (i.(hi_Γ) ,,, [])  (mkApps (lift0 #|@nil context_decl| i.(hi_t)) [])

@@ -33,6 +33,7 @@ Import TemplateLazyDeltaCorrectness.
 Local Open Scope type_scope.
 
 From MetaRocq.SafeChecker Require Import TemplateConversionLazyDeltaSoundness.
+From MetaRocq.UntypedSafeChecker Require UntypedSpineNormal.
 Section Completeness.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
   {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
@@ -111,22 +112,49 @@ Proof.
   { destruct f; destruct g; cbn [TemplateLazyDeltaBackend.same_constant] in same;
       try discriminate; split; reflexivity. }
   destruct global as [global global'].
-  destruct (ordinary_application_origin wfΣ hInj hNorm left (eq_sym et) global)
+  (* Each source is first normalised to a plain spine, read below its root
+     lifts (TO_REVIEW notes 99 and 115): an arity lift inside a spine is not
+     an argument of the spine the checker reads. *)
+  destruct (UntypedSpineNormal.spine_normal wfΣ hNorm hInj t _ _ left) as (t0 & et0 & ct & pt).
+  destruct (UntypedSpineNormal.spine_normal wfΣ hNorm hInj u _ _ right) as (u0 & eu0 & cu & pu).
+  destruct (UntypedSpineNormal.strip_lifts_typing
+    (PCUICAnnotatedCumulTyping.conv_typing wfΣ _ _ _ _ ct).2) as [A0 left0].
+  destruct (UntypedSpineNormal.strip_lifts_typing
+    (PCUICAnnotatedCumulTyping.conv_typing wfΣ _ _ _ _ cu).2) as [B0 right0].
+  pose proof (stL := UntypedSpineNormal.strip_up_strip_lifts t0).
+  pose proof (stR := UntypedSpineNormal.strip_up_strip_lifts u0).
+  revert stL stR pt pu left0 right0.
+  generalize (eq_trans (TemplateConversionSplitNeutrals.TemplateConversionPartialSoundness.trans_strip_lifts t0)
+    (eq_trans et0 (eq_sym et))).
+  generalize (eq_trans (TemplateConversionSplitNeutrals.TemplateConversionPartialSoundness.trans_strip_lifts u0)
+    (eq_trans eu0 (eq_sym eu))).
+  generalize (TemplateConversionSplitNeutrals.TemplateConversionPartialSoundness.strip_lifts t0).
+  generalize (TemplateConversionSplitNeutrals.TemplateConversionPartialSoundness.strip_lifts u0).
+  clear t u t0 u0 et eu left right sortedL sortedR comparable et0 eu0 ct cu.
+  intros u t eu et stL stR pt pu left0 right0.
+  assert (plT : UntypedSpineNormal.spine_plain t)
+    by (unfold UntypedSpineNormal.spine_plain; rewrite stL; exact pt).
+  assert (plU : UntypedSpineNormal.spine_plain u)
+    by (unfold UntypedSpineNormal.spine_plain; rewrite stR; exact pu).
+  destruct (ordinary_application_origin wfΣ hInj hNorm left0 plT et global)
     as [nonemptyL [headL argsL]].
-  destruct (ordinary_application_origin wfΣ hInj hNorm right (eq_sym eu) global')
+  destruct (ordinary_application_origin wfΣ hInj hNorm right0 plU eu global')
     as [nonemptyR [headR argsR]].
-  destruct (strip_up_typing left) as [A0 left0].
-  destruct (strip_up_typing right) as [B0 right0].
+  rewrite stL in nonemptyL, headL, argsL. rewrite stR in nonemptyR, headR, argsR.
   pose proof (uL := spine_head_unlifted wfΣ hInj hNorm left0 nonemptyL).
   pose proof (uR := spine_head_unlifted wfΣ hInj hNorm right0 nonemptyR).
-  apply sq. refine {| spine_context := Γ; spine_left := (spine (strip_up t)).1;
-    spine_right := (spine (strip_up u)).1;
-    spine_left_arguments := (spine (strip_up t)).2;
-    spine_right_arguments := (spine (strip_up u)).2;
+  apply sq. refine {| spine_context := Γ; spine_left := (spine t).1;
+    spine_right := (spine u).1;
+    spine_left_arguments := (spine t).2;
+    spine_right_arguments := (spine u).2;
     spine_left_result := A0; spine_right_result := B0;
     spine_context_eq := eq_refl; spine_left_eq := argsL; spine_right_eq := argsR |}.
-  - rewrite <- uL, <- uR.
-    exact (lazy_delta_constant_heads wfΣ _ _ _ same eq_refl Γ _ _ eq_refl (eq_sym headL) (eq_sym headR)).
+  - assert (plL : UntypedSpineNormal.spine_plain (spine t).1).
+    { unfold UntypedSpineNormal.spine_plain. rewrite uL, spine_app_head. exact (plain_app_head _ pt). }
+    assert (plR : UntypedSpineNormal.spine_plain (spine u).1).
+    { unfold UntypedSpineNormal.spine_plain. rewrite uR, spine_app_head. exact (plain_app_head _ pu). }
+    rewrite <- uL, <- uR.
+    exact (lazy_delta_constant_heads wfΣ _ _ _ same eq_refl Γ _ _ eq_refl (eq_sym headL) (eq_sym headR) plL plR).
   - now rewrite spine_mkApps.
   - now rewrite spine_mkApps.
 Qed.
@@ -310,7 +338,7 @@ Proof.
     + apply complete. pose proof (same := hasdef_unique _ _ _ original_run fallback). now injection same.
     + exact (TemplateConversionSplitTypes.TemplateConversionTwoContextsShortcuts.erased_join_type_chain
         wfΣ hInj hHeads hNorm hComparison
-        (heterogeneous_join wfΣ (neutral eq_refl Γ X Y eq_refl eq_refl eq_refl)) left right).
+        (neutral_join wfΣ hInj hNorm neutral eq_refl Γ X Y eq_refl eq_refl eq_refl) left right).
   - intro converted. assert (original = true) by (now apply complete). subst original.
     pose proof (same := preserves original_run). now injection same.
 Qed.

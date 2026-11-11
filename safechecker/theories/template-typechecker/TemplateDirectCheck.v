@@ -471,12 +471,12 @@ Proof using wfΣ hInj hNorm hComparison translated signatures backend conversion
   destruct correct as [[B|] [computed sound]].
   - destruct sound as [[t [X [[typed erased] type_erased]]]]. subst B raw.
     destruct (annotated_typing_boundary (wfΣ := wfΣ) typed) as [sx sortedX].
-    destruct (@direct_model_cumul_total cf gc pc pst Σ declarations backend conversion _ _ _ _ _
+    destruct (@direct_model_conv_total cf gc pc pst Σ declarations backend conversion _ _ _ _ _
       sortedX sorted) as [[plan|] compared].
     + exists (Some tt). split.
       * eapply direct_bind_some; [exact computed|].
         eapply direct_bind_some; [exact compared|apply hasdef_ret].
-      * destruct (@direct_model_cumul_sound cf gc pc pst Σ declarations backend conversion _ _ _ _ _ _
+      * destruct (@direct_model_conv_sound cf gc pc pst Σ declarations backend conversion _ _ _ _ _ _
           sortedX sorted compared) as [_ [raised]].
         destruct (PCUICRaiseLift.raise_lift wfΣ hNorm hInj hComparison typed sorted raised)
           as [t' [typed' shape]].

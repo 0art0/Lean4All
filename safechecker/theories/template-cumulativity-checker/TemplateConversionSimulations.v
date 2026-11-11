@@ -349,7 +349,7 @@ Fixpoint source_surface_core (t : term) : term :=
 
 (** The contraction of an application whose head is a lambda below lifts.
     An arity lift on the head moves to the result, as the conversion rule
-    [cumul_upA_beta] moves it: the reduct has the lifted type. *)
+    [conv_upA_beta] moves it: the reduct has the lifted type. *)
 Fixpoint source_beta (f a : term) : option term :=
   match f with
   | tLambda _ _ _ _ _ body => Some (subst0 [a] body)
@@ -514,25 +514,25 @@ Qed.
 (** A step below the lift [up_at] places is a step of the lifted term. *)
 Lemma up_at_step_comparison_sound {Γ X s' t t' T} :
   typing Σ Γ (up_at X s' t) T ->
-  (forall U, typing Σ Γ t U -> cumulSpec0 typing Σ Γ Conv t t' U) ->
-  cumulSpec0 typing Σ Γ Conv (up_at X s' t) (up_at X s' t') T.
+  (forall U, typing Σ Γ t U -> convSpec0 typing Σ Γ t t' U) ->
+  convSpec0 typing Σ Γ (up_at X s' t) (up_at X s' t') T.
 Proof.
   intros typed ih. destruct X;
     try exact (ComputationalSoundness.upA_step_comparison_sound wfΣ typed ih).
   cbn [up_at] in *.
   destruct (PCUICConversionBoundary.inversion_tUp typed) as [inner [ws' l]].
   pose proof (ws := PCUICWfUniverses.typing_wf_sort wfΣ inner).
-  exact (PCUICNormalSound.conversion_retype wfΣ (cumul_Up typing Σ Γ Conv t t' _ s' _ s' ws ws' ws ws'
-    (Universes.compare_sort_refl _ _ _) (Universes.compare_sort_refl _ _ _) l l
+  exact (PCUICNormalSound.conversion_retype wfΣ (conv_Up typing Σ Γ t t' _ s' _ s' ws ws' ws ws'
+    (Universes.compare_sort_refl _ Conv _) (Universes.compare_sort_refl _ Conv _) l l
     (ih _ inner)) typed).
 Qed.
 
-(** The contraction below lifts is a conversion: [cumul_upA_beta] at each
+(** The contraction below lifts is a conversion: [conv_upA_beta] at each
     arity lift, then the contraction of the application it leaves. *)
 Lemma source_beta_sound f :
   forall Γ na sa sb A B a T u,
   typing Σ Γ (tApp na sa sb A B f a) T -> source_beta f a = Some u ->
-  cumulSpec0 typing Σ Γ Conv (tApp na sa sb A B f a) u T.
+  convSpec0 typing Σ Γ (tApp na sa sb A B f a) u T.
 Proof.
   induction f; intros Γ na0 sa0 sb0 A0 B0 arg T red typed computed;
     try (cbn [source_beta] in computed; discriminate).
@@ -547,8 +547,8 @@ Proof.
     destruct (source_beta f2 arg) as [u0|] eqn:inner; [|discriminate].
     cbn [option_map] in computed. injection computed as <-.
     pose proof (ComputationalSoundness.upA_beta_step_comparison_sound wfΣ hNorm hInj hc1 typed) as first.
-    eapply cumul_Trans; [exact (typing_closed_context (wfΣ := wfΣ) typed)|exact first|].
-    apply (up_at_step_comparison_sound (cumul_typing wfΣ _ _ _ _ _ first).2).
+    eapply conv_Trans; [exact (typing_closed_context (wfΣ := wfΣ) typed)|exact first|].
+    apply (up_at_step_comparison_sound (conv_typing wfΣ _ _ _ _ first).2).
     intros U typedU. exact (IHf2 _ _ _ _ _ _ _ _ _ typedU inner).
 Qed.
 
@@ -2002,8 +2002,8 @@ Proof.
   - pose proof (PCUICChainCollapse.chain_lagree wfΣ hNorm hInj hY
       ltac:(apply TypingCertificates.dn_whnf_sort) ltac:(apply TypingCertificates.dn_whnf_ind) ch) as la.
     depelim la. cbn in c.
-    pose proof (cumul_typing wfΣ Γ Conv _ _ _ c) as [t0 t1].
-    pose proof (hInj Γ Conv _ _ r r r ltac:(apply TypingCertificates.dn_whnf_sort) ltac:(apply TypingCertificates.dn_whnf_ind) t0 t1 c)
+    pose proof (conv_typing wfΣ Γ _ _ _ c) as [t0 t1].
+    pose proof (hInj Γ _ _ r r r ltac:(apply TypingCertificates.dn_whnf_sort) ltac:(apply TypingCertificates.dn_whnf_ind) t0 t1 c)
       as ag.
     depelim ag.
     all: exfalso; eapply PCUICChainCollapse.certified_whne_not_sort; eassumption.
