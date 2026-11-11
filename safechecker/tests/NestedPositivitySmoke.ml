@@ -7,8 +7,8 @@ let () = NestedKernelEnvironmentSmoke.run ()
    specification is in the PCUICNativeTyping*PositivityTests witness files. *)
 let rec check_typed_native index = function
   | Datatypes.Rocq_nil ->
-      if index <> 15 then
-        failwith (Printf.sprintf "expected 15 PCUIC typing constructors, found %d" index);
+      if index <> 19 then
+        failwith (Printf.sprintf "expected 19 PCUIC typing constructors, found %d" index);
       Printf.printf "PASS actual PCUIC typing block (all %d constructors)\n%!" index
   | Datatypes.Rocq_cons (input, rest) ->
       let t0 = Sys.time () in

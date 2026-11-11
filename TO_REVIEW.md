@@ -5439,9 +5439,11 @@ and only by becoming equalities.
 
 **State.** DONE.
 
-## 112. The set model cannot interpret `type_UpA`: nothing fixes the stored codomain sorts of the arity (decided, to review, 2026-11-10: option A)
+## 112. The set model cannot interpret `type_UpA`: nothing fixes the stored codomain sorts of the arity (RULED 2026-11-11: option A)
 
-Decision (coordinator, 2026-11-10, awaiting the user's ruling): option A.
+Ruling (user, 2026-11-11): "accept 112 to 114 and push"
+
+Decision (coordinator, 2026-11-10): option A.
 
 Found while porting `setmodel` to the arity lift (the port is the semantic
 check of the lift rules). It was first written as a stop: the port of
@@ -5748,7 +5750,9 @@ are its point.
 `setmodel/theories/ModelSound.v` with its three new cases. The files that
 depend on `ModelSound.v` are ported in the commits that follow this one.
 
-## 113. The set model's guard lemmas follow the checker through arity lifts; the two decompositions agree on spines with no arity lift (decided, to review, 2026-11-10)
+## 113. The set model's guard lemmas follow the checker through arity lifts; the two decompositions agree on spines with no arity lift (RULED 2026-11-11)
+
+Ruling (user, 2026-11-11): "accept 112 to 114 and push"
 
 **Problem.** The guard checker reads a constructor argument type in two
 ways. `FixShape.decompose_prods` (pcuic `PCUICInductiveRenaming.v`) reads
@@ -5887,6 +5891,48 @@ what the guard accepts, for a case typing excludes.
 (c) Make `decompose_prods` stop at an arity lift: reverses note 92.
 
 **State.** With this, all 335 files of `setmodel/theories` build.
+
+## 114. The extracted typing block test counted 15 typing constructors; typing has 19 (RULED 2026-11-11)
+
+Ruling (user, 2026-11-11): "accept 112 to 114 and push"
+
+**Problem.** The full mode of `tools/test-nested-positivity.py` runs
+`safechecker/tests/NestedPositivitySmoke.ml`, which feeds every quoted
+constructor of `typing` to the nested positivity checker and then checks how
+many it saw. The expected number was the literal 15, written on 2026-11-04
+(commit `e6ebf5e2d`), before the lift rules `type_Up`, `type_Raise`,
+`type_Lower` and `type_UpA` were added. The list is computed from the real
+inductive (`nt_native_types` in
+`safechecker/theories/kernel/TemplateNestedKernelTests.v`), so the run accepted
+all 19 constructors and then stopped with
+
+    Fatal error: exception Failure("expected 15 PCUIC typing constructors, found 19")
+
+before reaching the exhaustive fixtures that follow. The failure is older than
+the arity lift work: the constant was already stale at `70b8c3cb8`. It was not
+seen because only the `--environment-only` mode had been run.
+
+**Decision.** The constant is now 19, in the test and in its message.
+
+Old text:
+
+    if index <> 15 then
+      failwith (Printf.sprintf "expected 15 PCUIC typing constructors, found %d" index);
+
+New text:
+
+    if index <> 19 then
+      failwith (Printf.sprintf "expected 19 PCUIC typing constructors, found %d" index);
+
+This does not weaken the test: every constructor is still run and must be
+accepted, and the count is still checked, against the number of constructors
+`typing` has today.
+
+**Alternative rejected.** Drop the count. It guards against a silently
+truncated constructor list, so it stays.
+
+**State.** The full mode passes: 19 typing constructors accepted, all
+exhaustive and block fixtures pass, including the two fixtures of note 108.
 
 # Block merged from `fully-annotated-syntax` (merge of 2026-11-09)
 
