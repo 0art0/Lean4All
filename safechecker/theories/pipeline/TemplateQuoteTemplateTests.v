@@ -299,3 +299,37 @@ Example both_accepted :
   direct_global_declaration true quot_test_guard quot_test_worker both_univs both_retro
     both_before (here "both") both_decl ↦ Some both_decl.
 Proof. quot_step. Qed.
+
+(** * Let bound parameters (TO_REVIEW note 116.2) *)
+
+(** The irrelevant variance condition rejects a level declared [Irrelevant]
+    that occurs in the body of a let bound parameter of a block with a
+    constructor.  Rocq does not produce one in these fixtures: it does not
+    make a level template when such a body mentions it ([letw] has no
+    template level at all), and its variance inference for a cumulative block
+    finds the level of the body [Covariant] when a constructor reads the
+    parameter ([letI]).  A body that is a variable mentions no level
+    ([letJ]). *)
+#[universes(template), warnings="-no-template-universe"]
+Inductive letw (A : Type) (B := wrap A) : Type := mklw : B -> letw A.
+#[universes(polymorphic, cumulative)]
+Inductive letI@{u v | u < v} (A : Type@{v} := Type@{u}) : Type@{v} := mkI : A -> letI.
+#[universes(polymorphic, cumulative)]
+Inductive letJ@{u} (A : Type@{u}) (B := A) : Type@{u} := mkJ : B -> letJ A.
+
+MetaRocq Quote Recursively Definition quoted_let := (letw, letI, letJ).
+Definition quoted_let_decls := Eval vm_compute in Ast.Env.declarations (fst quoted_let).
+
+Definition let_block_variance (kn : kername) : option (option (list Variance.t) × bool) :=
+  match decl_and_before kn quoted_let_decls with
+  | Some (Ast.Env.InductiveDecl m, _) => Some (m.(Ast.Env.ind_variance), template_variance_okb m)
+  | _ => None
+  end.
+
+Example letw_variance : let_block_variance (here "letw") = Some (Some [], true).
+Proof. vm_compute. reflexivity. Qed.
+Example letI_variance :
+  let_block_variance (here "letI") = Some (Some [Variance.Covariant; Variance.Irrelevant], true).
+Proof. vm_compute. reflexivity. Qed.
+Example letJ_variance : let_block_variance (here "letJ") = Some (Some [Variance.Irrelevant], true).
+Proof. vm_compute. reflexivity. Qed.

@@ -883,11 +883,13 @@ Definition type_of_constructor (mdecl : mutual_inductive_body)
     Syntactic instance comparison can ignore a universe position declared
     [Variance.Irrelevant]. The check below restricts such levels to data
     determined by the parameters, as with Rocq's template levels.
-    A level may occur in [ind_params], the conclusion sort and arity, and
-    stored annotation sorts. It must be absent from the sort nodes and
-    universe instances checked by [irr_free] in index types, constructor
-    arguments and result indices, and projection types. [cstr_type] and
-    [cstr_arity] restate the parameters and are not inspected. *)
+    A level may occur in the TYPES of [ind_params] and [ind_indices], the
+    conclusion sort and arity, and stored annotation sorts. It must be
+    absent from the sort nodes and universe instances checked by [irr_free]
+    in constructor arguments and result indices, projection types, and the
+    BODIES of let bound parameters, which a constructor argument may
+    mention (TO_REVIEW note 116.2). [cstr_type] and [cstr_arity] restate
+    the parameters and are not inspected. *)
 Section IrrelevantFree.
   Context (irr : nat -> bool).
 
@@ -968,10 +970,22 @@ Definition own_occurrence (kn : kername) (ninds : nat) (u : Instance.t) (i : ind
     irrelevant levels: a fully applied occurrence supplies the parameters and
     indices, whose own types then pin those levels, exactly as in Rocq's
     template polymorphism.  What must not mention them is the data an
-    inhabitant stores or exposes. *)
+    inhabitant stores or exposes.
+
+    A constructor's telescope is the parameters followed by its arguments,
+    so the bodies of let bound parameters are data its arguments read: with
+    [Inductive I@{u} (A := Type@{u}) : Type@{u+1} := c : A -> I] the only
+    argument type is a variable, yet [I@{0}] and [I@{1}] store different
+    things (TO_REVIEW note 116.2).  They are checked once per constructor,
+    so a block with no constructor, such as the arities stage of a
+    declaration, is constrained by the shape of its variance list only. *)
+Definition irr_free_let_bodies (irr : nat -> bool) (Γ : context) : bool :=
+  forallb (fun d => option_default (irr_free irr no_own) d.(decl_body) true) Γ.
+
 Definition irrelevant_variance_ok_body (irr : nat -> bool) (own : inductive -> Instance.t -> bool)
-    (idecl : one_inductive_body) :=
-  forallb (fun c => irr_free_context irr own c.(cstr_args)
+    (params : context) (idecl : one_inductive_body) :=
+  forallb (fun c => irr_free_let_bodies irr params
+                   && irr_free_context irr own c.(cstr_args)
                    && forallb (irr_free irr own) c.(cstr_indices)) idecl.(ind_ctors)
   && forallb (fun p => irr_free irr no_own p.(proj_type)) idecl.(ind_projs).
 
@@ -983,7 +997,8 @@ Definition irrelevant_variance_ok (kn : kername) (mdecl : mutual_inductive_body)
   | Some v =>
     forallb (irrelevant_variance_ok_body (irrelevant_positions v)
       (own_occurrence kn #|mdecl.(ind_bodies)|
-        (Instance.of_level_instance (abstract_instance mdecl.(ind_universes)))))
+        (Instance.of_level_instance (abstract_instance mdecl.(ind_universes))))
+      mdecl.(ind_params))
       mdecl.(ind_bodies)
   end.
 
@@ -1000,8 +1015,8 @@ Definition variance_universes_ok (mdecl : mutual_inductive_body) : bool :=
 Definition pcuic_inductive_variance_ok (kn : kername) (mdecl : mutual_inductive_body) : bool :=
   variance_universes_ok mdecl && irrelevant_variance_ok kn mdecl.
 
-Lemma irrelevant_variance_ok_arities_bodies irr own l :
-  forallb (fun b => irrelevant_variance_ok_body irr own (arities_body b)) l = true.
+Lemma irrelevant_variance_ok_arities_bodies irr own params l :
+  forallb (fun b => irrelevant_variance_ok_body irr own params (arities_body b)) l = true.
 Proof. by elim: l => //= b l ->. Qed.
 
 (** At a declaration's arities stage only the shape of the variance list is

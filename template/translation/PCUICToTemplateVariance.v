@@ -162,8 +162,16 @@ Qed.
     | Some _, Monomorphic_ctx => false
     end.
 
-Definition template_variance_body_ok (irr : nat -> bool) (body : Ast.Env.one_inductive_body) : bool :=
-  forallb (fun c => forallb (template_irr_free_decl irr no_own) c.(Ast.Env.cstr_args)
+(** The bodies of let bound parameters are data a constructor argument may
+    mention (TO_REVIEW note 116.2). *)
+Definition template_irr_free_let_bodies (irr : nat -> bool) (Γ : Ast.Env.context) : bool :=
+  forallb (fun d => option_default (template_irr_free irr no_own)
+                      d.(TemplateBasicAst.decl_body) true) Γ.
+
+Definition template_variance_body_ok (irr : nat -> bool) (params : Ast.Env.context)
+    (body : Ast.Env.one_inductive_body) : bool :=
+  forallb (fun c => template_irr_free_let_bodies irr params
+                   && forallb (template_irr_free_decl irr no_own) c.(Ast.Env.cstr_args)
                    && forallb (template_irr_free irr no_own) c.(Ast.Env.cstr_indices))
     body.(Ast.Env.ind_ctors)
   && forallb (fun p => template_irr_free irr no_own p.(Ast.Env.proj_type)) body.(Ast.Env.ind_projs).
@@ -173,7 +181,8 @@ Definition template_variance_okb (raw : Ast.Env.mutual_inductive_body) : bool :=
   template_variance_universes_ok raw &&
   match raw.(Ast.Env.ind_variance) with
   | None => true
-  | Some v => forallb (template_variance_body_ok (irrelevant_positions v)) raw.(Ast.Env.ind_bodies)
+  | Some v => forallb (template_variance_body_ok (irrelevant_positions v) raw.(Ast.Env.ind_params))
+                raw.(Ast.Env.ind_bodies)
   end.
 
 Lemma forallb_mapi_map_const {A B C} (p : C -> bool) (q : A -> bool) (f : nat -> B -> C) (g : A -> B) l :
@@ -200,28 +209,38 @@ Proof.
   apply forallb_mapi_map_const. intros i d. apply template_irr_free_abstract_decl.
 Qed.
 
-Lemma template_variance_body_ok_trans irr kn ninds npars u d b :
+Lemma template_irr_free_let_bodies_trans irr Γ :
+  template_irr_free_let_bodies irr (trans_local Γ) = irr_free_let_bodies irr Γ.
+Proof.
+  unfold template_irr_free_let_bodies, irr_free_let_bodies, trans_local.
+  rw forallb_map. apply forallb_ext => d.
+  destruct d as [na [b|] ty srt]; cbn; [|reflexivity].
+  apply template_irr_free_trans.
+Qed.
+
+Lemma template_variance_body_ok_trans irr kn ninds npars u params d b :
   trans_one_ind_body kn ninds npars u d = Some b ->
-  template_variance_body_ok irr b = irrelevant_variance_ok_body irr (own_occurrence kn ninds u) d.
+  template_variance_body_ok irr (trans_local params) b =
+  irrelevant_variance_ok_body irr (own_occurrence kn ninds u) params d.
 Proof.
   unfold trans_one_ind_body. destruct (ind_kelim d); cbn; [|discriminate].
   intros [= <-]. unfold template_variance_body_ok, irrelevant_variance_ok_body; cbn.
   rw !forallb_map. f_equal.
   - apply forallb_ext => c. cbn.
-    rw template_irr_free_abstract_context forallb_map. f_equal.
+    rw template_irr_free_let_bodies_trans template_irr_free_abstract_context forallb_map. f_equal.
     apply forallb_ext => t. apply template_irr_free_abstract.
   - apply forallb_ext => pr. cbn. apply template_irr_free_trans.
 Qed.
 
-Lemma template_variance_bodies_trans irr kn ninds npars u ds bs :
+Lemma template_variance_bodies_trans irr kn ninds npars u params ds bs :
   map_option_out (map (trans_one_ind_body kn ninds npars u) ds) = Some bs ->
-  forallb (template_variance_body_ok irr) bs =
-  forallb (irrelevant_variance_ok_body irr (own_occurrence kn ninds u)) ds.
+  forallb (template_variance_body_ok irr (trans_local params)) bs =
+  forallb (irrelevant_variance_ok_body irr (own_occurrence kn ninds u) params) ds.
 Proof.
   induction ds as [|d ds ih] in bs |- *; cbn; [now intros [= <-]|].
   destruct (trans_one_ind_body kn ninds npars u d) eqn:hd; [|discriminate].
   destruct (map_option_out _) eqn:hds; [|discriminate]. intros [= <-]. cbn.
-  now rw (template_variance_body_ok_trans _ _ _ _ _ _ _ hd) (ih _ eq_refl).
+  now rw (template_variance_body_ok_trans _ _ _ _ _ _ _ _ hd) (ih _ eq_refl).
 Qed.
 
 (** The Template decision agrees with the condition of every PCUIC block
@@ -235,7 +254,7 @@ Proof.
   unfold template_variance_okb, pcuic_inductive_variance_ok, irrelevant_variance_ok,
     template_variance_universes_ok, variance_universes_ok; cbn.
   destruct (ind_variance md) as [v|]; [|reflexivity]. f_equal.
-  exact (template_variance_bodies_trans _ _ _ _ _ _ _ hbs).
+  exact (template_variance_bodies_trans _ _ _ _ _ _ _ _ hbs).
 Qed.
 
 (** The arities stage only constrains the shape of the variance list. *)

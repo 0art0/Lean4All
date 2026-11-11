@@ -67,10 +67,17 @@ gives it. The shape reference for the typed conversion is logrel-mltt, branch
 
 ## 1. What needs your ruling
 
-### 1.0 Note 117 (OPEN, 2026-11-11): strict covariance of an inductive type in a level it stores
+### 1.0 Note 117 (RULED 2026-11-11: option B): strict covariance of an inductive type in a level it stores
 
-Not implemented. It needs your choice; note 116 (the irrelevant fragment,
-decided, to review) does not depend on it.
+Ruling (user, 2026-11-11): "For 117, you need to do similar to the tUpA work"
+
+The ruling was relayed by the coordinating agent. Not implemented yet: option
+B (the explicit coercion node) comes after phase 1 (note 116) is green, as its
+own series, with its design written first as a new note (decided, to review).
+
+The irrelevant fragment itself is designed (note 116) but not implemented
+yet beyond its declaration check; see the state paragraph at the top of
+note 116.
 
 Also for your eye first: note 116.1. The type equation of the irrelevant
 fragment forces a new case in `deep_type_ctor_agree`, the relation concluded
@@ -6261,9 +6268,17 @@ nodes are typed in the premises, and the conclusion sits at a sort both sides
 are lifted to. What changes is that two inductive types at different
 instances are no longer always distinct.
 
-**State on 2026-11-11.** This note and note 117 are written before any code,
-as asked. The items are marked (done) or (planned); nothing marked (planned)
-is in the tree.
+**State on 2026-11-11.** This note and note 117 were written before any
+code, as asked. Done and built: the two notes and 116.2 (the stronger
+declaration check). NOT done: the rules themselves (116.3), the model lemma
+(116.4), the new case of the open assumption (116.1), the normal forms and
+the checker (116.6), the tests of accepted examples. So the checker does not
+accept inductive cumulativity yet, and nothing that exists today has changed
+its meaning. The items are marked (done), (planned) or (not started); nothing
+marked (planned) or (not started) is in the tree. The order of what remains,
+and why the pieces cannot land one by one, is in 116.8. The work continues
+with the model lemma (116.4); the choice it held is closed there, by the
+coordinating agent and not by you, so it is yours to overrule.
 
 ### 116.1 A change to the CONTENT of an open assumption is forced (needs your eye first)
 
@@ -6355,7 +6370,7 @@ comparator (116.6), or not at all.
 `DeclarativeNeutralInjectivity`, `DeclarativeComparisonInjectivity` and
 `DeepNormalizationIn` keep text and content: see 116.5 for the stuck match.
 
-### 116.2 The irrelevance condition is too weak: let bound parameters (planned)
+### 116.2 The irrelevance condition is too weak: let bound parameters (done)
 
 `irrelevant_variance_ok` (`pcuic/theories/PCUICAst.v`) checks constructor
 arguments, result indices and projection types. It does not look at the
@@ -6374,31 +6389,68 @@ because no rule used it.
 
 Old text:
 
-    Definition irrelevant_variance_ok (kn : kername) (mdecl : mutual_inductive_body) : bool :=
-      match mdecl.(ind_variance) with
-      | None => true
-      | Some v =>
-        forallb (irrelevant_variance_ok_body (irrelevant_positions v)
-          (own_occurrence kn #|mdecl.(ind_bodies)|
-            (Instance.of_level_instance (abstract_instance mdecl.(ind_universes)))))
-          mdecl.(ind_bodies)
-      end.
+    Definition irrelevant_variance_ok_body (irr : nat -> bool) (own : inductive -> Instance.t -> bool)
+        (idecl : one_inductive_body) :=
+      forallb (fun c => irr_free_context irr own c.(cstr_args)
+                       && forallb (irr_free irr own) c.(cstr_indices)) idecl.(ind_ctors)
+      && forallb (fun p => irr_free irr no_own p.(proj_type)) idecl.(ind_projs).
 
-New text (planned):
+New text:
 
-    Definition irr_free_param_bodies (irr : nat -> bool) (Γ : context) : bool :=
+    Definition irr_free_let_bodies (irr : nat -> bool) (Γ : context) : bool :=
       forallb (fun d => option_default (irr_free irr no_own) d.(decl_body) true) Γ.
 
-    Definition irrelevant_variance_ok (kn : kername) (mdecl : mutual_inductive_body) : bool :=
-      match mdecl.(ind_variance) with
-      | None => true
-      | Some v =>
-        irr_free_param_bodies (irrelevant_positions v) mdecl.(ind_params)
-        && forallb (irrelevant_variance_ok_body (irrelevant_positions v)
-          (own_occurrence kn #|mdecl.(ind_bodies)|
-            (Instance.of_level_instance (abstract_instance mdecl.(ind_universes)))))
-          mdecl.(ind_bodies)
-      end.
+    Definition irrelevant_variance_ok_body (irr : nat -> bool) (own : inductive -> Instance.t -> bool)
+        (params : context) (idecl : one_inductive_body) :=
+      forallb (fun c => irr_free_let_bodies irr params
+                       && irr_free_context irr own c.(cstr_args)
+                       && forallb (irr_free irr own) c.(cstr_indices)) idecl.(ind_ctors)
+      && forallb (fun p => irr_free irr no_own p.(proj_type)) idecl.(ind_projs).
+
+`irrelevant_variance_ok` passes `mdecl.(ind_params)`. The bodies are checked
+once per constructor, because a constructor's telescope is the parameters
+followed by its arguments: a block with no constructor, in particular the
+arities stage of a declaration, stays constrained by the shape of its
+variance list only, and `pcuic_inductive_variance_ok_arities` keeps its
+statement. The Template decision `template_variance_okb`
+(`template/translation/PCUICToTemplateVariance.v`) gains the same test on
+`ind_params`, and `template_variance_okb_trans` (the two decisions agree)
+keeps its statement. Fixtures: `let_parameter_body_rejected`,
+`let_parameter_body_accepted_when_invariant`,
+`let_parameter_body_free_of_the_level_accepted`,
+`let_parameter_body_unread_without_constructor`
+(`pcuic/theories/Conversion/PCUICTemplateVarianceTests.v`) and their Template
+twins (`template/translation/PCUICToTemplateVarianceTests.v`).
+
+What the quoter does with let bound parameters (checked by quoting, the
+quoter is NOT changed). The stronger test could have rejected a block that
+Rocq itself declares with an irrelevant or template level in a let body. It
+does not, on the shapes I tried, for two independent reasons:
+
+- a template block. `#[universes(template)] Inductive letw (A : Type)
+  (B := wrap A) : Type := mklw : B -> letw A.` gets NO template level from
+  Rocq (warning "This inductive type has no template universes"): Rocq never
+  makes template a level that occurs in a let parameter body. Its quoted
+  variance is `Some []` and `template_variance_okb` accepts it. So
+  `template_variance` (`template/src/quoter.ml`), which computes `Irrelevant`
+  for a template level that no constructor argument, result index or
+  projection type uses, needs no extra case for let bodies;
+- a polymorphic cumulative block. For
+  `Inductive letI@{u v | u < v} (A : Type@{v} := Type@{u}) : Type@{v} :=
+  mkI : A -> letI.` Rocq infers `u` Covariant (the quoted variance is
+  `[Covariant; Irrelevant]`), and Covariant is not an irrelevant position, so
+  the block is accepted and `u` is treated as Invariant by phase 1. For
+  `Inductive letJ@{u} (A : Type@{u}) (B := A) : Type@{u} := mkJ : B -> letJ A.`
+  the let body does not mention the level, the variance is `[Irrelevant]`
+  and the block is accepted. The counterexample `I@{u} (A := Type@{u}) :
+  Type@{u+1}` itself is not accepted by Rocq in that form (the algebraic
+  sort), and its accepted form is `letI`.
+
+The three blocks are quoted and checked in
+`safechecker/theories/pipeline/TemplateQuoteTemplateTests.v` (`letw_variance`,
+`letI_variance`, `letJ_variance`). So the stronger check rejects only
+declarations written by hand in the PCUIC or Template syntax with a variance
+that Rocq would not infer.
 
 What stays allowed to mention an irrelevant level, and why it is harmless:
 the TYPES of parameters and indices and the sort of the block. A fully
@@ -6410,20 +6462,32 @@ comment above `irr_free` says in one place that index types are checked and
 in another that they are not; they are not, and the comment is to be
 corrected with this change.
 
-I looked for a second hole and found none. Stored annotation sorts, the
-motive sort of a match and the instance of a projection node are not read by
-`irr_free`. The set model reads the motive sort and the sorts stored in a
-lambda, an application and a projection only through `Sort.is_propositional`,
-which no instance changes, and it does not read the instance of a projection
-node. It does read the two sorts stored in a product, as the level bound of
-`setPi`, but the bound does not bind on a well sorted product
-(`setPi_level` in `setmodel/theories/ModelSets.v`, the fact that validates
-`conv_up_Prod`), so a field type `forall x : A, B` has the same functions at
-both instances. A nested occurrence through another block at an instance that
-mentions the level (`list@{u} (rose@{u} A)`) fails `irr_free` and the quoter
-declares it `Invariant`. The proof of the model lemma in 116.4 is the real
-test of this claim; if it finds another hole, it is reported with its
-counterexample.
+I looked for a second hole and found none, but two of the facts below are
+semantic and their proof needs typing, which matters for 116.4. Stored
+annotation sorts, the motive sort of a match and the instance of a projection
+node are not read by `irr_free`. The set model reads the motive sort and the
+sorts stored in a lambda, an application and a projection only through
+`Sort.is_propositional`, which no instance changes, and it does not read the
+instance of a projection node. A nested occurrence through another block at
+an instance that mentions the level (`list@{u} (rose@{u} A)`) fails
+`irr_free` and the quoter declares it `Invariant`. Two places are true only
+of a well typed declaration:
+
+- the two sorts stored in a product. The model reads them as the level bound
+  of `setPi`. The bound does not bind on a well sorted product (`setPi_level`
+  in `setmodel/theories/ModelSets.v`, the fact that validates
+  `conv_up_Prod`), so a field type `forall x : A, B` has the same functions
+  at both instances, but `setPi_level` asks that the codomain be small at the
+  lower bound, and that is the sorting of `B` at the other instance, not a
+  fact about the syntax;
+- the parameters of an own occurrence. A field `c : T (F A) -> T A` with a
+  non uniform parameter is `irr_free`, and the occurrence `T (F A)` is
+  inhabited at the other instance only if `F A` fits the parameter telescope
+  there, which is again the typing of the constructor at the other instance.
+
+Both hold for a declaration that is well typed at every valuation of its
+constraints, so neither is a counterexample. They decide how the model lemma
+is proved (116.4).
 
 ### 116.3 The rules (planned)
 
@@ -6521,26 +6585,76 @@ Unicity of typing up to `Chain` is untouched: no typing rule is added, terms
 still move only by `type_Raise`, `type_Lower` and conversion, and a
 conversion step is a `Chain` step.
 
-### 116.4 The set model (planned)
+### 116.4 The set model (planned, not started; what the proof needs)
 
 Lifts are interpreted as the identity (`ModelInterp.v`), so
 `args_up_conv` gives equal argument values, and `conv_Construct_irr` is
 immediate: `ctor_val` does not read the instance. The type rule needs the
 model lemma of Timany and Sozeau: for a block that passes
-`irrelevant_variance_ok`, two valuations that agree outside its irrelevant
-levels, and parameter values that fit both telescopes,
-`block_lfp w j args x <-> block_lfp w' j args x`, and an element lies in the
-carrier bound of the lower instance. The proof is an induction on the least
-fixed point with the family `R' w := fun j args x => forall w', w and w'
-agree outside the irrelevant levels -> block_lfp w' j args x`; own
-occurrences are the induction hypothesis, every other part of a field type
-is free of the irrelevant levels, hence has the same interpretation
-(`genv_ok` for the instances of other blocks and constants, a new lemma for
-sorts), and the let bodies of parameters are covered by 116.2. Smallness at
-the lower instance is `hsmall`. The lemma is to be proved where the model's
-environment is built, so that no root of the set model gains a hypothesis.
-If it cannot be proved without one, that is a stop condition and is reported
-as such.
+`irrelevant_variance_ok`, two valuations `w`, `w'` that satisfy its
+constraints and agree outside its irrelevant levels, and parameter values
+that fit both telescopes, `g_ind` has the same elements at both. Stated on
+the model's environment it would be a new field of `env_model`
+(`setmodel/theories/ModelGlobal.v`), next to `em_ind` and `em_sub`, and the
+case of `conv_Ind_irr` in `model_sound` would read it through one new
+hypothesis of `Section Sound`, discharged from `env_model` like the others,
+so that no root gains a hypothesis.
+
+What I found when reading the model, to be honest about the size of this
+step:
+
+- The proof is an induction on the least fixed point (`block_lfp`,
+  `setmodel/theories/ModelRecursive.v`, `Section Block`) with the family
+  `R' w := fun j args x => forall w', w and w' agree outside the irrelevant
+  levels -> the parameters among args fit at w' -> block_lfp w' j args x`.
+  The existing induction principle on values, `em_rec`, is not enough: its
+  hypothesis `rec_ih` covers direct recursive arguments only.
+- The step transfers `ctor_fits` from `w` to `w'`. Today's transfer lemmas
+  (`Section Pos2`: `noocc_eq2`, `pos_arg_sub2`, `postel_sub2`, used by
+  `ctor_fits_vmono`) compare two interpretations of the block at ONE
+  valuation. A two valuation version is needed, over the telescope of a
+  constructor: parameters fit at `w'` by hypothesis, let bodies of parameters
+  have the same value by 116.2, a field type with no own occurrence has the
+  same interpretation, an own occurrence is the induction hypothesis.
+- "A field type with no own occurrence has the same interpretation at `w`
+  and `w'`" is syntactic for every node except a product (116.2, first
+  bullet), and the induction hypothesis applies to an own occurrence only if
+  its parameters fit at `w'` (116.2, second bullet). Both need the semantic
+  typing of the constructor's telescope at `w'`, deeper than what `block_ok`
+  records today (`bo_small` gives the smallness of each field type as a
+  whole, not the sorting of the codomain of a product inside it, and not the
+  fit of the parameters of an own occurrence).
+- Smallness of the element in the carrier bound at `w'` is `bo_small` at
+  `w'`, once the fields fit there.
+- The fact has to be proved for each construction of a block's
+  interpretation: the plain recursive blocks (`Section Rec` of
+  `ModelGlobal.v`), the generic blocks (`ModelGenericBlocks.v`,
+  `ModelBlocks.v`) and the nested ones (`ModelNestedNewInd.v`,
+  `ModelNestedGenv.v`).
+
+Two ways to close the two typed places:
+
+(a) carry the typing: add to `block_ok` the two semantic facts for every
+    valuation of the constraints (the codomain of every product inside a
+    field type is small at its stored sort; the parameters of every own
+    occurrence fit), proved from the typing of the constructor by the
+    soundness theorem on the environment before the block, as `bo_small` is;
+(b) restrict the syntax: `irr_free` reads the two sorts stored in a product,
+    and an own occurrence in a block with an irrelevant level must repeat the
+    parameters. The lemma becomes syntactic. Cost: a block with a functional
+    field at a sort that mentions the level (a W type), or with a non uniform
+    parameter, is declared `Invariant` and loses cumulativity, where Rocq
+    grants it.
+
+Decision (taken on 2026-11-11 by the coordinating agent of this run, not by
+you; to review): (a). Reason: the request is the fragment of Timany and
+Sozeau, and (b) would silently take cumulativity away from W types and from
+blocks with a non uniform parameter. (b) stays the fallback for one
+construction only if (a) is shown impossible there, with the obstacle
+written here. Either way the lemma is a theorem about the model as it is
+today, with no change to the specification, so it is proved and merged
+before the rules. If the lemma cannot be proved without a hypothesis on the
+model, that is a stop condition and is reported as such.
 
 ### 116.5 What phase 1 does not identify
 
@@ -6612,13 +6726,42 @@ lowered occurrence is a copy of the block; `nat` has no variance.
 
 ### 116.8 Order of work and what is verified
 
+State on 2026-11-11: steps 1 and 2 are done and built; steps 3 to 6 are not
+started. No rule of 116.3 is in the specification, so the checker still
+rejects every use of inductive cumulativity, and every root and every open
+assumption has the text and the content it had before this note.
+
 1. (done) this note and note 117.
-2. (planned) 116.2, alone: it only strengthens a declaration check.
-3. (planned) 116.3 with 116.4 and 116.1/116.6 together, for the reason given
-   at the end of 116.1.
-4. (planned) tests: the accepted examples of the request; rejected: a lift
-   across a non irrelevant level, a block with no variance, the covariant
-   `Box` of note 117 at a higher instance.
+2. (done) 116.2, alone: it only strengthens a declaration check. Verified by
+   the build of the five packages that depend on it and by the fixtures named
+   in 116.2.
+3. (not started) 116.4, the model lemma, alone: a theorem about the model as
+   it is, no change to the specification. It comes before the rules, because
+   `model_sound` inducts on conversion: a rule without the lemma would put a
+   hypothesis on the model in every root of the set model.
+4. (not started) 116.3 in the specification with its cases in the inductions
+   over conversion. They are few: the principles of
+   `PCUICCumulativitySpec.v`, `PCUICCumulSize.v`, the six files of
+   `pcuic/theories/Typing/` that have a case for `conv_up_dom`
+   (`PCUICInstTyp.v`, `PCUICRenameTyp.v`, `PCUICUnivSubstitutionTyp.v`,
+   `PCUICWeakeningEnvTyp.v`, `PCUICContextConversionTyp.v`,
+   `PCUICCompletion.v`), `setmodel/theories/ModelSound.v` and
+   `setmodel/theories/NestedInductiveRenamingTyping.v`. No completeness proof
+   inducts on conversion.
+5. (not started) 116.1 and 116.6: the new case of `deep_type_ctor_agree` and
+   its consumers, the two normal form judgments (`dn_normal_construct`,
+   `dn_iota`, `dn_proj` and their twins in `PCUICNormalCertificate.v`), the
+   forms and the comparator (`normal_form_eqb` is used in 51 files), the
+   Template comparison and the elaboration by lift.
+6. (not started) tests: the accepted examples of the request; rejected: a
+   lift across a non irrelevant level, a block with no variance, the
+   covariant `Box` of note 117 at a higher instance.
+
+Steps 4 and 5 are one change for the reason given at the end of 116.1: with
+the rules and without the new case, the old text of the open assumption is
+refutable on every environment with a variance block, and the roots are
+vacuous there. If they are committed as a series on this branch, the branch
+is not to be merged between the first and the last commit of the series.
 
 # Block merged from `fully-annotated-syntax` (merge of 2026-11-09)
 

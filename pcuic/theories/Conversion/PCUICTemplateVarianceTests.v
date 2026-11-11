@@ -135,3 +135,50 @@ Proof. vm_compute. reflexivity. Qed.
 Example foreign_instance_rejected :
   pcuic_inductive_variance_ok list_kn (list_block [Universe.sup li set]) = false.
 Proof. vm_compute. reflexivity. Qed.
+
+(** A let bound parameter whose body mentions the level (TO_REVIEW note
+    116.2): [letp@{i} (A := Type@{i}) : Type@{i+1}] with [c : A -> letp].
+    The only argument type is a variable, but [letp@{0}] stores a
+    [Type@{0}] and [letp@{1}] a [Type@{1}], so the level is not irrelevant.
+    It is accepted as invariant, and a let body free of the level is
+    accepted as irrelevant.  With no constructor nothing reads the body. *)
+Local Definition letp_kn : kername := (MPfile ["Test"%bs], "letp"%bs).
+Local Definition letp_block (v : Variance.t) (body : term) (ctors : list constructor_body)
+    : mutual_inductive_body :=
+  {| ind_finite := Finite;
+     ind_npars := 0; ind_npars_rec := 0;
+     ind_params := [vdef ann (Sort.super (Sort.super (sType li))) body
+                      (tSort (Sort.super (sType li)))];
+     ind_bodies := [
+       {| ind_name := "letp"%bs; ind_indices := []; ind_sort := Sort.super (sType li);
+          ind_type := tSort (Sort.super (sType li));
+          ind_type_sort := Sort.super (Sort.super (sType li));
+          ind_kelim := Some IntoAny;
+          ind_ctors := ctors;
+          ind_projs := []; ind_relevance := Relevant |}];
+     ind_universes := Polymorphic_ctx ([nNamed "i"%bs], UnivConstraintSet.empty);
+     ind_variance := Some [v] |}.
+Local Definition letp_ctor : constructor_body :=
+  {| cstr_name := "c"%bs;
+     cstr_args := [vass ann (Sort.super (sType li)) (tRel 0)];
+     cstr_indices := []; cstr_type := tSort (Sort.super (sType li)); cstr_arity := 1 |}.
+
+Example let_parameter_body_rejected :
+  pcuic_inductive_variance_ok letp_kn
+    (letp_block Variance.Irrelevant (tSort (sType li)) [letp_ctor]) = false.
+Proof. vm_compute. reflexivity. Qed.
+
+Example let_parameter_body_accepted_when_invariant :
+  pcuic_inductive_variance_ok letp_kn
+    (letp_block Variance.Invariant (tSort (sType li)) [letp_ctor]) = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Example let_parameter_body_free_of_the_level_accepted :
+  pcuic_inductive_variance_ok letp_kn
+    (letp_block Variance.Irrelevant (tSort (sType set)) [letp_ctor]) = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Example let_parameter_body_unread_without_constructor :
+  pcuic_inductive_variance_ok letp_kn
+    (letp_block Variance.Irrelevant (tSort (sType li)) []) = true.
+Proof. vm_compute. reflexivity. Qed.

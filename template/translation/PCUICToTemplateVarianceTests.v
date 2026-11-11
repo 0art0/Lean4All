@@ -58,3 +58,25 @@ Proof.
   intros raw h. rewrite (template_variance_okb_trans _ _ _ h).
   exact PCUICTemplateVarianceTests.prod_variance_is_well_formed.
 Qed.
+
+(** The body of a let bound parameter is read (TO_REVIEW note 116.2). *)
+Example template_let_parameter_body_rejected :
+  decide PCUICTemplateVarianceTests.letp_kn
+    (PCUICTemplateVarianceTests.letp_block Variance.Irrelevant
+       (tSort (sType PCUICTemplateVarianceTests.li)) [PCUICTemplateVarianceTests.letp_ctor])
+  = Some false.
+Proof. vm_compute. reflexivity. Qed.
+
+Example template_let_parameter_body_accepted_when_invariant :
+  decide PCUICTemplateVarianceTests.letp_kn
+    (PCUICTemplateVarianceTests.letp_block Variance.Invariant
+       (tSort (sType PCUICTemplateVarianceTests.li)) [PCUICTemplateVarianceTests.letp_ctor])
+  = Some true.
+Proof. vm_compute. reflexivity. Qed.
+
+Example template_let_parameter_body_free_of_the_level_accepted :
+  decide PCUICTemplateVarianceTests.letp_kn
+    (PCUICTemplateVarianceTests.letp_block Variance.Irrelevant
+       (tSort (sType PCUICTemplateVarianceTests.set)) [PCUICTemplateVarianceTests.letp_ctor])
+  = Some true.
+Proof. vm_compute. reflexivity. Qed.
