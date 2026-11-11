@@ -883,7 +883,18 @@ Record env_model {cf : checker_flags} (Σ : global_env) : Type := {
     tsat (genv_of Σ.(declarations)) v (ptel mdecl) junk pv ->
     tsat (genv_of Σ.(declarations)) v (ctel cdecl) (penv (genv_of Σ.(declarations)) v mdecl pv) bs ->
     Box (tsat (genv_of Σ.(declarations)) v (List.rev idecl.(ind_indices))
-           (penv (genv_of Σ.(declarations)) v mdecl pv) (cindices (genv_of Σ.(declarations)) v mdecl cdecl pv bs))
+           (penv (genv_of Σ.(declarations)) v mdecl pv) (cindices (genv_of Σ.(declarations)) v mdecl cdecl pv bs));
+  (* The interpretation of a block ignores the levels its variance declares
+     irrelevant (TO_REVIEW notes 116.4 and 118.5). *)
+  em_var : forall φ ind mdecl idecl vr u u' v args, declared_inductive Σ ind mdecl idecl ->
+    mdecl.(ind_variance) = Some vr ->
+    consistent_instance_ext (Σ, φ) mdecl.(ind_universes) u ->
+    consistent_instance_ext (Σ, φ) mdecl.(ind_universes) u' ->
+    satisfies v (global_ext_constraints (Σ, φ)) ->
+    irr_agree (irrelevant_positions vr) (subst_instance_valuation u v) (subst_instance_valuation u' v) ->
+    pars_fit (genv_of Σ.(declarations)) mdecl (subst_instance_valuation u v) args ->
+    pars_fit (genv_of Σ.(declarations)) mdecl (subst_instance_valuation u' v) args ->
+    Box ((genv_of Σ.(declarations)).(g_ind) ind u v args ≡ (genv_of Σ.(declarations)).(g_ind) ind u' v args)
 }.
 
 (** Constructor observations are bounded from the existing modeled source
@@ -1826,6 +1837,29 @@ Proof.
       refine (transpS (fun l => tsat _ v _ _ l) _ hr').
       unfold cindices. refine (trans (hci _) _). apply map_interp_env.
       exact (tenv_agree _ _ _ _ _ _ _ _ ht (penv_agree _ _ _ _ _ _ hp)).
+  - intros φ ind m idecl vr u u' v args hd hvr hu hu' hv hag hpf hpf'. constructor.
+    have hd' := hd. destruct hd' as [hdm hn].
+    destruct (declared_minductive_cons_inv univs retro kn d rest _ _ hfresh hdm) as [[em ->]|[hne hdm']].
+    + destruct hdecl as [_ bo]. destruct ind as [mind i]. cbn in em. subst mind.
+      destruct (bo_var _ _ _ bo vr i idecl u u' v v args hvr hn
+        (instance_valuation_satisfies (mk_global_env univs ((kn, InductiveDecl m) :: rest) retro)
+           Σ0 φ _ u v wf0 e0 (bo_udecl _ _ _ bo) hu hv)
+        (instance_valuation_satisfies (mk_global_env univs ((kn, InductiveDecl m) :: rest) retro)
+           Σ0 φ _ u' v wf0 e0 (bo_udecl _ _ _ bo) hu' hv)
+        hag hpf hpf') as [h]. exact h.
+    + destruct (genv_agree_other kn d rest) as [_ [hi _]].
+      refine (trans (hi ind u v args (neq_negb _ _ hne)) _).
+      refine (trans _ (sym (hi ind u' v args (neq_negb _ _ hne)))).
+      have ha := hagree ind m idecl (subst_instance_valuation u v) hd (fun e => match hne e with end).
+      have ha' := hagree ind m idecl (subst_instance_valuation u' v) hd (fun e => match hne e with end).
+      assert (hq : pars_fit (genv_of rest) m (subst_instance_valuation u v) args).
+      { destruct hpf as [hle hp]. split; [exact hle|].
+        exact (tsat_agree _ _ _ _ _ _ _ _ (tagree_sym _ _ _ _ _ (fstS ha)) (fun _ => eqS_refl _) hp). }
+      assert (hq' : pars_fit (genv_of rest) m (subst_instance_valuation u' v) args).
+      { destruct hpf' as [hle hp]. split; [exact hle|].
+        exact (tsat_agree _ _ _ _ _ _ _ _ (tagree_sym _ _ _ _ _ (fstS ha')) (fun _ => eqS_refl _) hp). }
+      destruct (em_var _ IH φ ind m idecl vr u u' v args (conj hdm' hn) hvr hu hu' hv hag hq hq') as [h].
+      exact h.
 Qed.
 
 Lemma or_right (kn c : kername) (b : bool) : b -> (kn == c) || b.

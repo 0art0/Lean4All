@@ -324,7 +324,8 @@ Section NewInd.
     (idx : mvp_indices_okb kn tg md) (pnoc : mvp_params_noocb kn tg md) (hpa : forallb is_assumption md.(ind_params))
     (hnp : md.(ind_npars) = #|md.(ind_params)|)
     (cls : closedu_mindb md) (clt : closedu_mindb mt) (nop : no_projsb md)
-    (udecl : on_udecl univs md.(ind_universes)).
+    (udecl : on_udecl univs md.(ind_universes))
+    (hnov : md.(ind_variance) = None).
 
   Let ne : kn <> tg := fun e => mvp_target_name_neq rest kn (eq_sym e).
   Let hgt : genv_ok gt := block_step_ok g0 tg mt hg0.
@@ -1020,6 +1021,23 @@ Section NewInd.
     constructor. move: h. rw /P' (proj2 (Nat.ltb_lt _ _) hj). exact.
   Qed.
 
+  (** A nested block carries no variance ([mvp_block_okb]), so the statement
+      about irrelevant levels is vacuous for it. *)
+  Lemma ni_var_new : forall φ ind mdecl idecl vr u u' v args, declared_inductive Σc ind mdecl idecl ->
+    ind.(inductive_mind) = kn ->
+    mdecl.(ind_variance) = Some vr ->
+    consistent_instance_ext (Σc, φ) mdecl.(ind_universes) u ->
+    consistent_instance_ext (Σc, φ) mdecl.(ind_universes) u' ->
+    satisfies v (global_ext_constraints (Σc, φ)) ->
+    irr_agree (irrelevant_positions vr) (subst_instance_valuation u v) (subst_instance_valuation u' v) ->
+    pars_fit gs mdecl (subst_instance_valuation u v) args ->
+    pars_fit gs mdecl (subst_instance_valuation u' v) args ->
+    Box (gs.(g_ind) ind u v args ≡ gs.(g_ind) ind u' v args).
+  Proof.
+    intros φ ind mdecl idecl vr u u' v args hd hm hvr.
+    destruct (decl_new _ _ _ hd hm) as [-> _]. rewrite hnov in hvr. discriminate.
+  Qed.
+
   (** ** The new block's model and the environment step *)
   Definition nested_new_ind_model (clo : mvp_closedb (declared_name Σc) md) : new_ind_model Σc gs kn :=
     {| ni_ind := ni_ind_new; ni_sub := ni_sub_new; ni_empty := ni_empty_new; ni_noctors := ni_noctors_new;
@@ -1027,7 +1045,7 @@ Section NewInd.
        ni_udecl := ni_udecl_new; ni_small := ni_small_new; ni_single_ctors := ni_single_ctors_new;
        ni_single_args := ni_single_args_new; ni_irr := ni_irr_new; ni_proj_rec := ni_proj_rec_new;
        ni_field_prop := ni_field_prop_new; ni_rec := ni_rec_new; ni_recarg := ni_recarg_new;
-       ni_idxcl := ni_idxcl_new clo; ni_cidx := ni_cidx_new |}.
+       ni_idxcl := ni_idxcl_new clo; ni_cidx := ni_cidx_new; ni_var := ni_var_new |}.
 
   Theorem nested_env_model_cons (clo : mvp_closedb (declared_name Σc) md)
     (IH : realized_env_model (mk_global_env univs rest retro) g0) :

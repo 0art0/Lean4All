@@ -126,7 +126,18 @@ Record realized_env_model {cf : checker_flags} (Σ : global_env) (g : genv) : Ty
     tsat g v (ptel mdecl) junk pv ->
     tsat g v (ctel cdecl) (penv g v mdecl pv) bs ->
     Box (tsat g v (List.rev idecl.(ind_indices))
-           (penv g v mdecl pv) (cindices g v mdecl cdecl pv bs))
+           (penv g v mdecl pv) (cindices g v mdecl cdecl pv bs));
+  (* The interpretation of a block ignores the levels its variance declares
+     irrelevant (TO_REVIEW notes 116.4 and 118.5). *)
+  rm_var : forall φ ind mdecl idecl vr u u' v args, declared_inductive Σ ind mdecl idecl ->
+    mdecl.(ind_variance) = Some vr ->
+    consistent_instance_ext (Σ, φ) mdecl.(ind_universes) u ->
+    consistent_instance_ext (Σ, φ) mdecl.(ind_universes) u' ->
+    satisfies v (global_ext_constraints (Σ, φ)) ->
+    irr_agree (irrelevant_positions vr) (subst_instance_valuation u v) (subst_instance_valuation u' v) ->
+    pars_fit g mdecl (subst_instance_valuation u v) args ->
+    pars_fit g mdecl (subst_instance_valuation u' v) args ->
+    Box (g.(g_ind) ind u v args ≡ g.(g_ind) ind u' v args)
 }.
 
 Definition ordinary_realized_environment {cf : checker_flags} Σ (modeled : env_model Σ) :
@@ -160,6 +171,7 @@ Proof.
  - exact (em_recarg Σ modeled).
  - exact (em_idxcl Σ modeled).
  - exact (em_cidx Σ modeled).
+ - exact (em_var Σ modeled).
 Defined.
 
 Lemma realized_indices {cf : checker_flags} (Σ : global_env) (g : genv) φ (Σ0 : global_env) :
@@ -183,14 +195,11 @@ Proof.
   destruct (rm_cidx _ _ hm ind mdecl idecl k cdecl _ _ bs hd hk hv' hpv hp hbs) as [h].
   exact (transpS (fun l => tsat _ _ _ _ l) hci h).
 Qed.
-Lemma realized_sound_in_fix {cf : checker_flags} (Σ : global_env) (g : genv) φ (Σ0 : global_env) :
+Lemma realized_sound_in_fix_par {cf : checker_flags} (Σ : global_env) (g : genv) φ (Σ0 : global_env) :
   realized_env_model Σ g -> wf Σ0 -> Σ0.(universes) = Σ.(universes) ->
-  fix_blocks (Σ, φ) g ->
-  (forall Γ t T, (Σ, φ) ;;; Γ |- t : T -> Pty (Σ, φ) g Γ t T) ×
-  (forall Γ  t u A, convSpec0 typing (Σ, φ) Γ  t u A ->
-     Pcm (Σ, φ) g Γ  t u A).
+  fix_blocks (Σ, φ) g -> sound_par (Σ, φ) g.
 Proof.
-  intros hm wf0 e hfb. apply (model_sound_pty).
+  intros hm wf0 e hfb. apply (model_sound_par).
   - exact (rm_ok _ _ hm).
   - intros c cb u v γ hc hu hv. destruct (rm_type _ _ hm φ c cb u v γ hc hu hv) as [h]. exact h.
   - intros c cb b u v γ hc hb. destruct (rm_body _ _ hm c cb b u v γ hc hb) as [h]. exact h.
@@ -249,6 +258,23 @@ Proof.
   - exact (rm_prim_free _ _ hm).
 Qed.
 
+Lemma realized_sound_in_fix {cf : checker_flags} (Σ : global_env) (g : genv) φ (Σ0 : global_env) :
+  realized_env_model Σ g -> wf Σ0 -> Σ0.(universes) = Σ.(universes) ->
+  fix_blocks (Σ, φ) g ->
+  (forall Γ t T, (Σ, φ) ;;; Γ |- t : T -> Pty (Σ, φ) g Γ t T) ×
+  (forall Γ  t u A, convSpec0 typing (Σ, φ) Γ  t u A ->
+     Pcm (Σ, φ) g Γ  t u A).
+Proof.
+  intros hm wf0 e hfb. exact (fst (realized_sound_in_fix_par Σ g φ Σ0 hm wf0 e hfb)).
+Qed.
+
+Theorem realized_sound_in_par {cf : checker_flags} (Σ : global_env) (g : genv) φ (Σ0 : global_env) :
+ realized_env_model Σ g -> wf Σ0 -> Σ0.(universes) = Σ.(universes) -> sound_par (Σ, φ) g.
+Proof.
+ intros modeled wellformed universes.
+ exact (realized_sound_in_fix_par Σ g φ Σ0 modeled wellformed universes
+   (fix_blocks_of_checks (Σ,φ) g (kernel_fix_checks_ok Σ))).
+Qed.
 Theorem realized_sound_in {cf : checker_flags} (Σ : global_env) (g : genv) φ (Σ0 : global_env) :
  realized_env_model Σ g -> wf Σ0 -> Σ0.(universes) = Σ.(universes) ->
  (forall Γ t T, (Σ, φ) ;;; Γ |- t : T -> Pty (Σ, φ) g Γ t T) ×

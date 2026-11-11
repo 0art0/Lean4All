@@ -122,7 +122,17 @@ Record new_ind_model {cf : checker_flags} (Σ : global_env) (g : genv) (kn : ker
     #|pv| = context_assumptions mdecl.(ind_params) ->
     tsat g v (ptel mdecl) junk pv ->
     tsat g v (ctel cdecl) (penv g v mdecl pv) bs ->
-    Box (tsat g v (List.rev idecl.(ind_indices)) (penv g v mdecl pv) (cindices g v mdecl cdecl pv bs))
+    Box (tsat g v (List.rev idecl.(ind_indices)) (penv g v mdecl pv) (cindices g v mdecl cdecl pv bs));
+  ni_var : forall φ ind mdecl idecl vr u u' v args, declared_inductive Σ ind mdecl idecl ->
+    ind.(inductive_mind) = kn ->
+    mdecl.(ind_variance) = Some vr ->
+    consistent_instance_ext (Σ, φ) mdecl.(ind_universes) u ->
+    consistent_instance_ext (Σ, φ) mdecl.(ind_universes) u' ->
+    satisfies v (global_ext_constraints (Σ, φ)) ->
+    irr_agree (irrelevant_positions vr) (subst_instance_valuation u v) (subst_instance_valuation u' v) ->
+    pars_fit g mdecl (subst_instance_valuation u v) args ->
+    pars_fit g mdecl (subst_instance_valuation u' v) args ->
+    Box (g.(g_ind) ind u v args ≡ g.(g_ind) ind u' v args)
 }.
 
 Theorem env_model_cons_ind {cf : checker_flags} univs retro kn md rest (g g' : genv) :
@@ -345,6 +355,23 @@ Proof.
       refine (transpS (fun l => tsat _ v _ _ l) _ hr').
       unfold cindices. refine (trans (hci _) _). apply map_interp_env.
       exact (tenv_agree _ _ _ _ _ _ _ _ ht (penv_agree _ _ _ _ _ _ hp)).
+  - intros φ ind m idecl vr u u' v args hd hvr hu hu' hv hirr hpf hpf'.
+    have hd' := hd. destruct hd' as [hdm hn].
+    destruct (declared_minductive_cons_inv univs retro kn d rest _ _ hfresh hdm) as [[em _]|[hne hdm']].
+    + exact (ni_var _ _ _ NI φ ind m idecl vr u u' v args hd em hvr hu hu' hv hirr hpf hpf').
+    + constructor.
+      refine (trans (hig ind u v args (neq_negb _ _ hne)) _).
+      refine (trans _ (sym (hig ind u' v args (neq_negb _ _ hne)))).
+      have ha := hagree ind m idecl (subst_instance_valuation u v) (conj hdm' hn).
+      have ha' := hagree ind m idecl (subst_instance_valuation u' v) (conj hdm' hn).
+      assert (hq : pars_fit g m (subst_instance_valuation u v) args).
+      { destruct hpf as [hle hp]. split; [exact hle|].
+        exact (tsat_agree _ _ _ _ _ _ _ _ (tagree_sym _ _ _ _ _ (fstS ha)) (fun _ => eqS_refl _) hp). }
+      assert (hq' : pars_fit g m (subst_instance_valuation u' v) args).
+      { destruct hpf' as [hle hp]. split; [exact hle|].
+        exact (tsat_agree _ _ _ _ _ _ _ _ (tagree_sym _ _ _ _ _ (fstS ha')) (fun _ => eqS_refl _) hp). }
+      destruct (rm_var _ _ IH φ ind m idecl vr u u' v args (conj hdm' hn) hvr hu hu' hv hirr hq hq') as [h].
+      exact h.
 Qed.
 
 End ModelNestedEnvCons.

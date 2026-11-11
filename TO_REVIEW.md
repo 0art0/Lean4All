@@ -6306,8 +6306,21 @@ are neither convertible nor at one type.
 **State of step 3 (2026-11-11):** the model lemma of 116.4 is proved for every
 plain block (variants, propositional and relevant recursive blocks) as the new
 field `bo_var` of `block_ok` in `setmodel/theories/ModelGlobal.v`, with no
-specification change and every root unchanged. Not done: the environment field
-and the generic and nested blocks.
+specification change and every root unchanged. It is carried by the
+environment models as the fields `em_var` (`env_model`) and `rm_var`
+(`realized_env_model`), and proved for the generic blocks too
+(`ModelGenericBlocks.v`). A nested block of the supported fragment has no
+variance (`mvp_block_okb` asks `ind_variance = None`), so the field is vacuous
+there (`ni_var_new`). Step 3 of 116.8 is done; all thirty set model roots are
+unchanged.
+
+**Acceptance target (user, 2026-11-11, relayed):** "Also make sure that it will
+allow to typecheck PCUICTyping". Read by the coordinating agent as: the quoted
+Rocq environment of `pcuic/theories/PCUICTyping.v` (the `typing` inductive and
+everything it depends on) must be accepted by the executable checker through
+the existing pipeline. It is a requirement of this note and a test of the final
+gate. What is rejected today, declaration by declaration, sorted by cause, is
+recorded in note 119.
 
 ### 116.1 A change to the CONTENT of an open assumption is forced (needs your eye first)
 

@@ -298,7 +298,8 @@ Proof.
   exact (nested_env_model_cons univs retro rest kn md g wft modeled (rm_ok _ _ IH) hfresh
     (fun sel => nested_compiled_target_iblock_shape _ _ _ _ _ sel
                   (mvp_compile_itargetb rest kn (mvp_target_name rest kn) md hsrc hdeps hfo hcopy))
-    htr hcopy hkc hsrc hdeps hfo hbd hind hpn hpa hnp cls clt nop hud clo IH).
+    htr hcopy hkc hsrc hdeps hfo hbd hind hpn hpa hnp cls clt nop hud
+    (proj1 (proj2 (proj1 (mvp_block_okb_spec md) hblk))) clo IH).
 Qed.
 
 (** B4: environment induction. *)
