@@ -67,6 +67,84 @@ gives it. The shape reference for the typed conversion is logrel-mltt, branch
 
 ## 1. What needs your ruling
 
+### 1.0 Note 117 (OPEN, 2026-11-11): strict covariance of an inductive type in a level it stores
+
+Not implemented. It needs your choice; note 116 (the irrelevant fragment,
+decided, to review) does not depend on it.
+
+Also for your eye first: note 116.1. The type equation of the irrelevant
+fragment forces a new case in `deep_type_ctor_agree`, the relation concluded
+by the open assumption `DeepTypeCtorInjStatement`. The statement keeps its
+text; the old cases are refutable once two instances of `list` are
+convertible up to a lift. Old and new text are in 116.1. And 116.2: the
+irrelevance condition missed the bodies of let bound parameters, with a
+counterexample.
+
+**The example.** `Inductive Box@{u} : Type@{u+1} := box (A : Type@{u}).`
+The level occurs in a constructor argument, so it is not irrelevant:
+`Box@{0}` is `{ box A | A : Type@{0} }`, a strict subset of `Box@{1}`. Rocq
+with `Polymorphic Cumulative` declares `u` covariant and accepts
+`b : Box@{0}` where `Box@{1}` is expected, and converts `box@{0} A` with
+`box@{1} A`.
+
+**Why it is not phase 1.** In the irrelevant fragment the two instances have
+the same elements, so the move is an EQUATION between codes,
+`tUp s s' (I@{u} as) = I@{u'} as'`, and terms move by the existing
+`type_Raise` and `type_Lower`. Here `tUp 1 2 Box@{0}` and `Box@{1}` are both
+in `Type@{2}` and are different sets: the lift of the smaller is still the
+smaller. No equation between codes is valid in the set model. What exists is
+an inclusion, and an inclusion is a new way for a term to change its type.
+
+**Effect on unicity of typing and on `Raise` and `Chain`.** Today a term has
+one type up to `Chain` (conversion steps, `chain_raise`, `chain_lower`), and
+`chain_lower` is sound because a lift has the same elements as its source.
+An inclusion `Box@{0} <= Box@{1}` cannot be a `Chain` step as `Chain` is: it
+is not symmetric, and `chain_sym` and `type_Lower` would turn it into
+`Box@{1} <= Box@{0}`, which is false (`box@{1} Type@{0}` is not in
+`Box@{0}`). So either `Chain` becomes a directed relation, and every use of
+`chain_sym` in the unicity proof and in the checker's `Raise` comparison is
+revisited, or the inclusion is carried by a term former and `Chain` stays as
+it is.
+
+**Options.**
+
+A. One way silent raise: a typing rule `t : Box@{u} -> u <= u' ->
+   t : Box@{u'}` with no mark on the term. Unicity up to `Chain` fails as
+   stated (the term has two types that no symmetric chain relates); it would
+   have to be restated up to a directed relation, and `type_Lower` restricted
+   so that it does not cross such a step. This is implicit subtyping coming
+   back for one type former, which the explicit lift design was built to
+   remove.
+
+B. An explicit coercion node, say `tUpI i u u' args t`, typed
+   `t : I@{u} args -> covariant_le u u' -> tUpI .. t : I@{u'} args'`, with a
+   computation rule on constructors,
+   `tUpI .. (c@{u} ps fields) = c@{u'} ps' fields'` where each field is
+   coerced at its own type (identity on a field of type `Type@{u}`, which is
+   moved by `tUp u u'`; recursive on a field of the block's own type), and a
+   stuck form on neutrals. Unicity up to `Chain` is kept, because the term
+   changes when the type does. Cost: a term former with its typing rule,
+   congruence, computation rule, normal form cases, set model case (the
+   inclusion map, which is the identity on the encoding, so it is cheap
+   there), Template elaboration inserting it, and the commutation of two
+   coercions. It is the same amount of work as `tUpA` was (notes 96 to 109).
+
+C. Leave it out. A covariant level is compared as invariant, as phase 1
+   does. Rocq developments that rely on strict covariance of a universe
+   polymorphic cumulative inductive are rejected at the first use; the
+   standard library's template polymorphic types (`list`, `prod`, `option`,
+   `sum`, `sigT`) are all in the irrelevant fragment and are not affected.
+
+**Does it come almost for free?** No. Nothing of phase 1 is reused except
+the instance comparison: phase 1 adds no term former and no typing rule,
+option B adds both, and option A changes the statement of unicity.
+
+**Recommendation.** C now, B later if a real development needs it. The
+request's accepted examples (`list`, `prod`, `option`, nesting, a
+constructor at the lower instance, a match on it) are all phase 1. I would
+not take A: it reverses the design decision that a term changes when its
+type does.
+
 ### 1.1 The large-elimination test for SProp subsingletons (`e75a09764`, 2026-10-20)
 
 In `check_ind_sorts` (`common/theories/EnvironmentTyping.v`), an SProp
@@ -5933,6 +6011,614 @@ truncated constructor list, so it stays.
 
 **State.** The full mode passes: 19 typing constructors accepted, all
 exhaustive and block fixtures pass, including the two fixtures of note 108.
+
+## 115. The arity lift branch is rebased onto the mode free upstream (RULED 2026-11-11)
+
+Ruling (user, 2026-11-11): "go with 115, delete trans_nonlambda_source"
+
+**Problem.** `arity-lift` (41 commits on the merge base `9b2008b03`) had to be
+rebased onto `origin/fully-annotated-syntax` at `98e8e0c1d` (14 commits). Since
+the base, upstream renamed the checker directories, renamed the injectivity
+assumptions, removed the PCUIC conversion modes, merged the two Template
+packages into one, added `NatLit`, and added the delta height and lazy delta
+comparison. Several of these touch the arity lift, so the rebase needed
+decisions. They are recorded here; the earlier notes keep their text, with the
+names and paths they had when they were written.
+
+**What was done.** A real `git rebase`, commits and messages kept. 40 of the 41
+commits are on top of `98e8e0c1d`. The commit "Match the dialect rejection
+tests to the exporter's dialect version" (`e82eebf74` before the rebase) became
+empty and was skipped: upstream rewrote these tests of `pipeline/run_tests.sh`
+so that they no longer depend on the version number, and upstream's text was
+taken. The rebased commits are not expected to build one by one. Three new
+commits repair the tip, one per package group (PCUIC, the checker, the set
+model), and one records this note.
+
+**Name mapping used.**
+
+Directories (ours follow upstream's layout):
+
+| before | after |
+| --- | --- |
+| `safechecker/theories/untyped` | `safechecker/theories/almost-untyped-template-checker` |
+| `safechecker/theories/kernel` | `safechecker/theories/environment-checker` |
+| `safechecker/theories/nested` | `safechecker/theories/nested-checker` |
+| `safechecker/theories/typed` | `safechecker/theories/pcuic-typechecker` |
+| `safechecker/theories/template` | `safechecker/theories/template-cumulativity-checker` |
+| `safechecker/theories/typing` | `safechecker/theories/template-typechecker` |
+| `template-rocq`, `template-pcuic` | `template` (one package) |
+
+Our three new files went where upstream moved their directory:
+`almost-untyped-template-checker/UntypedSpineNormal.v`,
+`nested-checker/PCUICNormalCoreSize.v`, `pcuic-typechecker/PCUICRaiseLift.v`,
+each with its entry in `safechecker/_RocqProject.in` next to the file it
+followed before.
+
+Identifiers, in every line our commits added:
+
+| before | after |
+| --- | --- |
+| `Property1` | `DeepTypeCtorInjStatement` |
+| `Property2App` | `NeutralAppInjStatement` |
+| `cumulSpec0 typing Σ Γ pb t u A`, `≤s[pb]` | `convSpec0 typing Σ Γ t u A`, `=s` |
+| `cumul_X` (rules and lemmas) | `conv_X` |
+| `cumul_UpA`, `cumul_upA_beta` | `conv_UpA`, `conv_upA_beta` |
+| `compare_sort Σ Conv`, `compare_universe Σ Conv` | `eq_sort Σ`, `eq_universe Σ` |
+| `typing_cumulSpec0_ind`, `Pcumul Γ pb`, `cumulT Γ Conv` | `typing_convSpec0_ind`, `Pconversion Γ`, `conv_relationT Γ` |
+| `cumul_typing w _ _ _ _ _ c` | `conv_typing w _ _ _ _ c` |
+| `context_cumulativity_typing` | `context_conversion_typing` |
+| `direct_model_cumul_complete`, `_total`, `_sound` | `direct_model_conv_complete`, `_total`, `_sound` |
+| `untyped_complete` (reference checker) | `untyped_reference_complete` |
+| `cumul_complete` | `conv_complete` |
+
+Where a mode argument stood (`Conv`, or a bound `pb`), it is dropped.
+
+**Statements that differ from both parents.** Upstream has no arity lift and
+our side had modes, so the arity lift rules exist in neither parent in the form
+they have now.
+
+1. The two conversion rules, in `pcuic/theories/PCUICCumulativitySpec.v`.
+
+   Before the rebase:
+
+       cumul_UpA : forall T T' s' t' f f' sU,
+         typing Σ Γ (tUpA T s' f) (arity_up T s') ->
+         typing Σ Γ (tUpA T' t' f') (arity_up T s') ->
+         Σ ;;; Γ ⊢ T ≤s[Conv] T' : tSort sU ->
+         compare_sort Σ Conv s' t' ->
+         Σ ;;; Γ ⊢ f ≤s[Conv] f' : T ->
+         Σ ;;; Γ ⊢ tUpA T s' f ≤s[pb] tUpA T' t' f' : arity_up T s'
+
+   Now:
+
+       conv_UpA : forall T T' s' t' f f' sU,
+         typing Σ Γ (tUpA T s' f) (arity_up T s') ->
+         typing Σ Γ (tUpA T' t' f') (arity_up T s') ->
+         Σ ;;; Γ ⊢ T =s T' : tSort sU ->
+         eq_sort Σ s' t' ->
+         Σ ;;; Γ ⊢ f =s f' : T ->
+         Σ ;;; Γ ⊢ tUpA T s' f =s tUpA T' t' f' : arity_up T s'
+
+   `cumul_upA_beta` becomes `conv_upA_beta` with the same six premises and the
+   conclusion written with `=s` in place of `≤s[pb]`. Nothing is lost: the
+   premises were already at `Conv`, and upstream has one relation where there
+   were two modes. Both rules stand after `conv_cofix_up`, as cases 41 and 42
+   of the two principles of that file and of `typing_convSpec0_ind`
+   (`pcuic/theories/PCUICCumulSize.v`). The typing rule `type_UpA`, with its
+   premise `arity_relevant` of note 112, is unchanged.
+
+2. The syntactic comparison, `pcuic/theories/PCUICEquality.v`:
+
+       eq_UpA T T' s' t' f f' :
+         Σ ⊢ T ==[ 0 ] T' -> cmp_sort s' t' -> Σ ⊢ f ==[ 0 ] f' ->
+         Σ ⊢ tUpA T s' f ==[ napp ] tUpA T' t' f'
+
+   (before: `<==[ Conv , 0 ]` on the premises, `cmp_sort Conv s' t'`,
+   `<==[ pb , napp ]` on the conclusion).
+
+3. `alpha_UpA` and its helpers `alpha_arity_up_sort`, `alpha_arity_up`
+   (`pcuic/theories/PCUICAlphaAdmissible.v`) lose the mode: their hypotheses
+   read `eq_term_upto_univ_napp empty_global_env (eq_universe Σ) (eq_sort Σ) 0 X X'`
+   and `eq_sort Σ s' t'`, the conclusion `convSpec0 typing Σ Γ (tUpA T s' f) (tUpA T' t' f') X`.
+
+4. Upstream's `trans_nonlambda_source`
+   (`template-cumulativity-checker/TemplateConversionDeltaHeightSoundness.v`)
+   is deleted, by the ruling above. It said that a term which is neither a
+   lambda nor a sort lift does not erase to a lambda:
+
+       (match t with tLambda _ _ _ _ _ _ | tUp _ _ _ => False | _ => True end) ->
+       Ast.isLambda (trans t) = false
+
+   This is false at an arity lift, which erases to its body, and its only
+   caller, `beta_apply_single_sound`, no longer uses it (item 2 of the next
+   list). The rebase first kept it with `tUpA _ _ _` added to the excluded
+   shapes; with no caller left it is removed instead.
+
+5. Upstream's delta height lemmas take one argument fewer. In the same file
+   `beta_apply_single_sound`, `expose_beta_sound`, `unfold_beta_sound`,
+   `next_sound`, `steps_sound`, `schedule_sound`, and in
+   `TemplateConversionDeltaHeightCorrectness.v` `delta_height_progress`,
+   `delta_height_common`, `delta_height_types`, `delta_height_sound`, no
+   longer depend on the section hypothesis
+   `hHeads : DeclarativeNeutralInjectivity Σ`. Their statements are upstream's;
+   they are stronger, not weaker.
+
+6. New lemma, `almost-untyped-template-checker/UntypedSpineNormal.v`:
+
+       Lemma strip_lifts_typing {Γ t T} :
+         typing Σ Γ t T -> ∑ T', typing Σ Γ (strip_lifts t) T'.
+
+No root statement differs from both parents. The roots listed for the gate
+were compared one by one at the tip, at upstream and before the rebase: each
+is either upstream's statement or ours. The eight roots that note 111 put in
+equality form (`check_template_kernel_environment_view`,
+`lean_roundtrip_of_view`, `lean_roundtrip_proved`, `run_unified_roundtrip`,
+`run_unified_roundtrip_rocq`, `run_template_nested_kernel_environment_view`,
+`rocq_roundtrip_proved`, `rocq_roundtrip_proved_of_view`) keep that form;
+upstream had not changed their statements since the base. The two eta pipeline
+files stay deleted. Upstream's changes to them since the base were read first:
+split import lines, the helper renames `backend_cumul_plan_exportable` to
+`backend_conv_plan_exportable` and `exportable_cumul_elaborate` to
+`exportable_conv_elaborate`, and the new field `cst_height` copied in a
+constant body. None is a statement change, so nothing was carried over.
+
+**Upstream definitions and proofs that gained an arity lift case with real
+content.**
+
+1. `unfold_head_sound` and `expose_beta_sound`
+   (`TemplateConversionDeltaHeightSoundness.v`), inductions on a PCUIC term
+   whose erasure is unfolded or beta exposed at the head. New case: the lift
+   node is inverted (`inversion_tUpA_parts`), the induction hypothesis is
+   used on the body, and the result is the same lift around the new body,
+   related by the congruence `upA_step_comparison_sound`. This mirrors
+   upstream's sort lift case, which uses `conv_Up`.
+
+2. `beta_apply_single_sound` (same file). Upstream took the head `f` of the
+   application apart by cases: a lambda gives a beta step, a sort lift is
+   refuted by typing, anything else is not a lambda after erasure. An arity
+   lift fits none of these: `tUpA T s' (tLambda ..)` is typed at a product and
+   erases to a lambda, so the erased application does take a beta step. The
+   proof now reads the head below its lifts (`source_surface_core`) and, when
+   a lambda is found there, uses `source_beta_sound`, the lemma of
+   `TemplateConversionSimulations.v` that moves each arity lift to the reduct
+   with `conv_upA_beta` and then takes the beta step. The statement is
+   upstream's. This is why `hHeads` is no longer needed (item 5 above).
+
+3. Upstream's lazy delta proofs follow note 99. That note gave
+   `neutral_sound`, `trans_const_inv` and `ordinary_application_origin` the
+   hypothesis that the source's spine is plain (no arity lift at an applied
+   head), because an erased application may come from a source whose head is
+   lifted. Upstream's new files were written against the statements without
+   it. Adapted, with no statement of theirs changed:
+   `lazy_delta_constant_heads`, `lazy_delta_application_congruence`,
+   `lazy_delta_neutral_comparison`
+   (`TemplateConversionLazyDeltaSoundness.v`), `lazy_delta_initial_spine`,
+   `lazy_delta_types_complete` (`TemplateConversionLazyDeltaCompleteness.v`),
+   and the two acceptance theorems of
+   `almost-untyped-template-checker/UntypedLazyDeltaSoundness.v`. The neutral
+   comparison goes through `neutral_join`, which first replaces each source by
+   its plain normal form (`spine_normal`). `lazy_delta_initial_spine` does the
+   same before reading the spine, and types the result with
+   `strip_lifts_typing`.
+
+Mechanical cases, for the record: the size function and the cases 41 and 42 of
+the principles; the renaming, instantiation and universe substitution cases
+of `conv_UpA` and `conv_upA_beta`; `sort_of_type_compare` now concludes
+`eq_sort`, read as such by `arity_sort_nonpropositional` of note 112. The new
+upstream files on Template terms (constant argument comparison before delta
+unfolding, definition heights, `NatLit`) have no arity lift case: a Template
+term has no lift node.
+
+**Alternatives rejected.**
+
+- Merge instead of rebase. The request was a rebase, and it keeps one commit
+  per step of the arity lift.
+- Keep `hHeads` on the delta height lemmas, to leave upstream's argument lists
+  alone. The proofs do not use it any more, and a section hypothesis that a
+  proof does not use is not an argument of the lemma.
+- Restate upstream's lazy delta lemmas with plain spine hypotheses. Their
+  callers have typed sources and nothing else, so the hypothesis would have
+  reached `untyped_checker_sound` and `untyped_complete`. Normalising inside
+  the proof costs nothing and leaves every statement as upstream wrote it.
+- Refute an arity lift at the head of `beta_apply_single_sound`, as upstream
+  does for a sort lift. It is false: a lifted lambda is typed at a product.
+
+**State (2026-11-11).** The seven packages of upstream's layout build from a
+clean tree (utils 48 files, common 26, pcuic 142, template 20, export 41,
+safechecker 207, setmodel 335; upstream folded `template-rocq` and
+`template-pcuic` into `template`, so the eight packages of the earlier gate
+are now seven). The `.v` diff against `98e8e0c1d` adds no `Admitted`, `admit`
+or `Axiom`; its seven `Parameter` and `Hypothesis` lines (a module type field
+for `tUpA` and section hypotheses of local principles) are the seven the
+branch had before the rebase. `Print Assumptions`, root by root against the
+outputs taken before the rebase: the 27 checker roots, the 6 pipeline roots
+and the 30 set model roots have the same axiom sets (34 names on the checker
+side, the primitive integer, float and string axioms and
+`ProofIrrelevance.proof_irrelevance`; 74 names on the set model side).
+Upstream's two new roots, `UntypedLazyDeltaCompleteness.untyped_complete` and
+`UntypedLazyDeltaSoundness.untyped_checker_sound`, depend on 33 names, the
+primitive ones only, which is the count upstream reports. `make -C pipeline
+test` passes (0 failures, 278 streaming cases; the Lean reader part is skipped
+by the harness, no `lean4export` on this machine). The full mode of
+`tools/test-nested-positivity.py` passes (56 checks, the typing block with its
+19 constructors, the two fixtures of notes 107 and 108). The arity lift
+examples of `TemplateDirectDeclarationTests.v` (`d_simple`, the top level,
+inner `f (h 0)`, dependent `Q (h 0) p`, binary and inner binary lifts) compile
+with the checker.
+
+## 116. Inductive cumulativity by explicit lifts: the irrelevant fragment of Timany and Sozeau (decided, to review, 2026-11-11)
+
+Request (user, 2026-11-11, relayed): "now do the cumulative inductive part
+using the work of Timany and Sozeau". Scope decision (the coordinator's, not
+a ruling of yours): phase 1 is the irrelevant fragment, written as equations
+between codes in the style of `conv_up_Prod` and `conv_up_dom`; strict
+covariance is note 117 (OPEN, section 1.0).
+
+This note revises the ruling recorded in section 2 ("Inductive cumulativity
+is ruled out (49, 50, 53)"). The reason of that ruling still binds and is
+respected here: no rule below reads its conclusion type off one side, both
+nodes are typed in the premises, and the conclusion sits at a sort both sides
+are lifted to. What changes is that two inductive types at different
+instances are no longer always distinct.
+
+**State on 2026-11-11.** This note and note 117 are written before any code,
+as asked. The items are marked (done) or (planned); nothing marked (planned)
+is in the tree.
+
+### 116.1 A change to the CONTENT of an open assumption is forced (needs your eye first)
+
+The task says the open assumptions keep their text. For
+`DeepTypeCtorInjStatement` that is impossible once the type equation exists,
+whatever its orientation. The statement itself keeps its text; the relation
+it concludes, `deep_type_ctor_agree`, must gain a case.
+
+Old text (`pcuic/theories/Conversion/PCUICNormalInjectivity.v`), the two cases
+concerned:
+
+    | dtca_Ind i u u' args args' mdecl idecl :
+        declared_inductive Σ i mdecl idecl ->
+        consistent_instance_ext Σ mdecl.(ind_universes) u ->
+        consistent_instance_ext Σ mdecl.(ind_universes) u' ->
+        cmp_universe_instance (eq_universe Σ) u u' ->
+        conv_ctx_inst (fun Δ t v A => convSpec0 typing Σ Δ t v A) Γ args args'
+          (List.rev (ind_telescope mdecl idecl u)) ->
+        deep_type_ctor_agree Σ Γ (tInd i u args) (tInd i u' args')
+    | dtca_Up s s' t t' A A' :
+        eq_sort Σ s t -> wf_sort Σ t -> eq_sort Σ s' t' -> wf_sort Σ t' ->
+        sconv Σ Γ A A' s ->
+        deep_type_ctor_agree Σ Γ (tUp s s' A) (tUp t t' A')
+
+Counterexamples to the old text under the new equation. All four pairs are
+weak head normal on both sides, typed, and convertible, and no old case
+relates them:
+
+1. `prod@{1,0} (tUp 0 1 nat) nat` and `prod@{0,1} nat (tUp 0 1 nat)`: two
+   `tInd` nodes at `Type@{1}` with different instances. Both are equal to
+   `tUp 0 1 (prod@{0,0} nat nat)`. `dtca_Ind` wants equal instances.
+2. For a `Prop` sorted block with an irrelevant level, say a polymorphic
+   `eq@{u} (A : Type@{u}) (x : A) : A -> Prop` declared `[Irrelevant]`:
+   `eq@{0} nat 0 0` and `eq@{1} (tUp 0 1 nat) 0 0` are both in `Prop`, so
+   there is no top lift at all to orient a reduction by.
+3. `tUp 0 2 (list@{0} nat)` and `tUp 1 2 (list@{1} (tUp 0 1 nat))`: two stuck
+   lifts with different source sorts. `dtca_Up` wants equal source sorts.
+4. `tUp 0 1 (list@{0} nat)` and `list@{1} (tUp 0 1 nat)`: a stuck lift and an
+   inductive type. There is no mixed case.
+
+Why no orientation removes the problem (the three I tried):
+
+- push the lift in, `tUp s s' (tInd i u args)` reduces to `tInd i u' args'`:
+  `u'` is not a function of `(s, s', u)`. For `prod@{u,v}` at
+  `Type@{max(u,v)}` the lift from 0 to 1 has three targets, `{1,0}`, `{0,1}`,
+  `{1,1}`, and pair 2 has no lift to push.
+- pull the lift out, `tInd i u' args'` reduces to a lift of a minimal
+  instance: the weak head normal form of an inductive type would depend on
+  the deep normal forms of its arguments, and a minimal instance exists only
+  when every irrelevant level is pinned by an argument. A phantom level, or a
+  level under a constraint, has none.
+- normalize instances to a join: it does not exist for a pair of nodes that
+  disagree on which argument carries the lift (pair 1) without rewriting the
+  arguments, which is the second option again.
+
+So both forms stay weak head normal and the agreement relation compares the
+instances outside the irrelevant positions and the arguments up to lifts.
+This is the same move as note 37 made for products (`dtca_Prod` compares
+domains and codomains by `Chain`), for the same reason: Timany and Sozeau's
+conversion is not injective on instances, by design.
+
+New text (planned), one added case; `dtca_Ind` and `dtca_Up` keep their text
+and stay the only cases for a block with `ind_variance = None`, so nothing
+changes for a Lean block:
+
+    Inductive under_lift : term -> term -> Type :=
+    | under_lift_here X : under_lift X X
+    | under_lift_up s s' X : under_lift X (tUp s s' X).
+
+    | dtca_Ind_irr i u u' args args' mdecl idecl v A B :
+        declared_inductive Σ i mdecl idecl ->
+        ind_variance mdecl = Some v ->
+        consistent_instance_ext Σ mdecl.(ind_universes) u ->
+        consistent_instance_ext Σ mdecl.(ind_universes) u' ->
+        cmp_universe_instance_variance (eq_universe Σ) v u u' ->
+        args_up_conv (fun Δ x y T => convSpec0 typing Σ Δ x y T) Γ args args' ->
+        under_lift (tInd i u args) A ->
+        under_lift (tInd i u' args') B ->
+        deep_type_ctor_agree Σ Γ A B
+
+`args_up_conv` is the premise of the rule in 116.3. Until this case is added
+the old text is refutable on any environment that declares a block with an
+irrelevant level and inhabits two of its instances; on such an environment
+every root that takes `DeepTypeCtorInjStatement` would be vacuous. For that
+reason the spec rules of 116.3 are NOT committed alone: they land together
+with this case, the matching cases of the normal form judgment and the
+comparator (116.6), or not at all.
+
+`DeclarativeNeutralInjectivity`, `DeclarativeComparisonInjectivity` and
+`DeepNormalizationIn` keep text and content: see 116.5 for the stuck match.
+
+### 116.2 The irrelevance condition is too weak: let bound parameters (planned)
+
+`irrelevant_variance_ok` (`pcuic/theories/PCUICAst.v`) checks constructor
+arguments, result indices and projection types. It does not look at the
+BODY of a let bound parameter, which constructor arguments may mention.
+
+Counterexample. `Inductive I@{u} (A := Type@{u}) : Type@{u+1} := c : A -> I.`
+The only constructor argument is `x : tRel 0`, free of `u`, so the variance
+`[Irrelevant]` passes. But `I@{0}` is `{ c X | X : Type@{0} }` and `I@{1}` is
+`{ c X | X : Type@{1} }`. The type equation would give
+`tUp 1 2 I@{0} = I@{1} : Type@{2}`, then `type_Lower` gives
+`c@{1} Type@{0} : I@{0}`, a closed normal term of `I@{0}` that is not a
+constructor of `I@{0}` applied to well typed fields: a match on it is stuck
+(canonicity fails), and in the set model `I@{0}` and `I@{1}` are different
+sets, so the equation is not valid. The condition was sound so far only
+because no rule used it.
+
+Old text:
+
+    Definition irrelevant_variance_ok (kn : kername) (mdecl : mutual_inductive_body) : bool :=
+      match mdecl.(ind_variance) with
+      | None => true
+      | Some v =>
+        forallb (irrelevant_variance_ok_body (irrelevant_positions v)
+          (own_occurrence kn #|mdecl.(ind_bodies)|
+            (Instance.of_level_instance (abstract_instance mdecl.(ind_universes)))))
+          mdecl.(ind_bodies)
+      end.
+
+New text (planned):
+
+    Definition irr_free_param_bodies (irr : nat -> bool) (Γ : context) : bool :=
+      forallb (fun d => option_default (irr_free irr no_own) d.(decl_body) true) Γ.
+
+    Definition irrelevant_variance_ok (kn : kername) (mdecl : mutual_inductive_body) : bool :=
+      match mdecl.(ind_variance) with
+      | None => true
+      | Some v =>
+        irr_free_param_bodies (irrelevant_positions v) mdecl.(ind_params)
+        && forallb (irrelevant_variance_ok_body (irrelevant_positions v)
+          (own_occurrence kn #|mdecl.(ind_bodies)|
+            (Instance.of_level_instance (abstract_instance mdecl.(ind_universes)))))
+          mdecl.(ind_bodies)
+      end.
+
+What stays allowed to mention an irrelevant level, and why it is harmless:
+the TYPES of parameters and indices and the sort of the block. A fully
+applied node supplies the parameters and indices, the rule compares them, and
+both nodes are typed, so the values fit both telescopes. An inhabitant
+stores its fields and exposes its indices, nothing else; index TYPES and let
+bodies of the index context are never read by a constructor argument. The
+comment above `irr_free` says in one place that index types are checked and
+in another that they are not; they are not, and the comment is to be
+corrected with this change.
+
+I looked for a second hole and found none. Stored annotation sorts, the
+motive sort of a match and the instance of a projection node are not read by
+`irr_free`. The set model reads the motive sort and the sorts stored in a
+lambda, an application and a projection only through `Sort.is_propositional`,
+which no instance changes, and it does not read the instance of a projection
+node. It does read the two sorts stored in a product, as the level bound of
+`setPi`, but the bound does not bind on a well sorted product
+(`setPi_level` in `setmodel/theories/ModelSets.v`, the fact that validates
+`conv_up_Prod`), so a field type `forall x : A, B` has the same functions at
+both instances. A nested occurrence through another block at an instance that
+mentions the level (`list@{u} (rose@{u} A)`) fails `irr_free` and the quoter
+declares it `Invariant`. The proof of the model lemma in 116.4 is the real
+test of this claim; if it finds another hole, it is reported with its
+counterexample.
+
+### 116.3 The rules (planned)
+
+Instances are compared by the existing
+`cmp_universe_instance_variance (eq_universe Σ) v u u'`
+(`pcuic/theories/PCUICEquality.v`): any two levels at an `Irrelevant`
+position, `eq_universe` at an `Invariant` or `Covariant` one. A `Covariant`
+position is therefore treated as `Invariant` in phase 1.
+
+Arguments are compared up to one lift on either side, at any type both
+sides have:
+
+    Inductive up_shape : term -> term -> Type :=
+    | up_shape_id a : up_shape a a
+    | up_shape_up s s' a : up_shape a (tUp s s' a)
+    | up_shape_upA T s' a : up_shape a (tUpA T s' a).
+
+    Inductive args_up_conv (conv_relation : context -> term -> term -> term -> Type)
+        (Γ : context) : list term -> list term -> Type :=
+    | args_up_conv_nil : args_up_conv conv_relation Γ [] []
+    | args_up_conv_cons a a' x y T l l' :
+        up_shape a x -> up_shape a' y ->
+        conv_relation Γ x y T ->
+        args_up_conv conv_relation Γ l l' ->
+        args_up_conv conv_relation Γ (a :: l) (a' :: l').
+
+A type parameter `A : Type@{u}` at the lower node and `A' : Type@{u'}` at
+the higher one are related by `tUp u u' A =s A' : Type@{u'}`; a family
+parameter by `tUpA T s' F =s F' : arity_up T s'`; a term parameter or an
+index by `a =s a' : T` with no lift, `T` being reached on the lower side by
+`type_Raise`. The relation is two sided because neither node is the higher
+one in general (pair 1 of 116.1). A parameter whose type mentions the level
+contravariantly, `G : Type@{u} -> Set`, has no lift shape that changes its
+domain, so the premise is never met and the rule does not fire: such a block
+behaves as if the level were invariant, which is what Timany and Sozeau's
+side condition on the parameters gives.
+
+The type rule. It mirrors `type_Ind` twice and `type_Up` twice, and
+concludes at a sort both nodes are lifted to:
+
+    | conv_Ind_irr : forall i u u' args args' mdecl idecl v S,
+        All_local_env (lift_typing1 (typing Σ)) Γ ->
+        declared_inductive Σ i mdecl idecl ->
+        mdecl.(ind_variance) = Some v ->
+        consistent_instance_ext Σ mdecl.(ind_universes) u ->
+        consistent_instance_ext Σ mdecl.(ind_universes) u' ->
+        cmp_universe_instance_variance (eq_universe Σ) v u u' ->
+        ctx_inst (typing Σ) Γ args (List.rev (ind_telescope mdecl idecl u)) ->
+        ctx_inst (typing Σ) Γ args' (List.rev (ind_telescope mdecl idecl u')) ->
+        args_up_conv (fun Γ x y T => Σ ;;; Γ ⊢ x =s y : T) Γ args args' ->
+        wf_sort Σ S ->
+        leq_sort Σ (idecl.(ind_sort)@[u]) S ->
+        leq_sort Σ (idecl.(ind_sort)@[u']) S ->
+        Σ ;;; Γ ⊢ tUp (idecl.(ind_sort)@[u]) S (tInd i u args)
+              =s tUp (idecl.(ind_sort)@[u']) S (tInd i u' args') : tSort S
+
+Typed instance: `i = list`, `u = [0]`, `u' = [1]`, `args = [nat]`,
+`args' = [tUp 0 1 nat]`, `S = Type@{1}`, the argument premise by
+`up_shape_up 0 1 nat`, `up_shape_id` and reflexivity. With `conv_up_refl`
+on the right this is the oriented equation
+`tUp 0 1 (list@{0} nat) =s list@{1} (tUp 0 1 nat) : Type@{1}`, which is the
+one the accepted example needs: `l : list@{0} nat` is moved by `type_Raise`
+to `tUp 0 1 (list@{0} nat)` and then by conversion to the domain of `f`.
+
+The constructor rule. Both nodes are typed at one type, in the style of
+`conv_case_up`; the type is not read off either side:
+
+    | conv_Construct_irr : forall i k u u' args args' mdecl idecl cdecl v T,
+        declared_constructor Σ (i, k) mdecl idecl cdecl ->
+        mdecl.(ind_variance) = Some v ->
+        cmp_universe_instance_variance (eq_universe Σ) v u u' ->
+        typing Σ Γ (tConstruct i k u args) T ->
+        typing Σ Γ (tConstruct i k u' args') T ->
+        args_up_conv (fun Γ x y T => Σ ;;; Γ ⊢ x =s y : T) Γ args args' ->
+        Σ ;;; Γ ⊢ tConstruct i k u args =s tConstruct i k u' args' : T
+
+Typed instance: `cons@{0} nat a l` and `cons@{1} (tUp 0 1 nat) a l` at
+`T = list@{1} (tUp 0 1 nat)`; the left node has that type by `type_Raise` and
+the type rule, the fields `a` and `l` fit the right telescope by `type_Raise`
+and the type rule again.
+
+No rule fires on a block with `ind_variance = None`, so Lean blocks are
+untouched, and `conv_Ind`, `conv_Construct` keep their text.
+
+Iota and projections need NO new declarative rule. A match at `puinst` on a
+constructor built at a lower instance is first rewritten by
+`conv_Construct_irr` (under `conv_Case`'s scrutinee congruence) to the
+constructor at `puinst` with the case's parameters, and then `conv_iota_rel`,
+`conv_iota_irrel` or `conv_proj` fires with its present text. What this
+needs is that the fields fit the telescope at the case's instance and
+parameters; that is the syntactic counterpart of 116.4 and is the content of
+the extension of `dn_iota` in 116.6.
+
+Unicity of typing up to `Chain` is untouched: no typing rule is added, terms
+still move only by `type_Raise`, `type_Lower` and conversion, and a
+conversion step is a `Chain` step.
+
+### 116.4 The set model (planned)
+
+Lifts are interpreted as the identity (`ModelInterp.v`), so
+`args_up_conv` gives equal argument values, and `conv_Construct_irr` is
+immediate: `ctor_val` does not read the instance. The type rule needs the
+model lemma of Timany and Sozeau: for a block that passes
+`irrelevant_variance_ok`, two valuations that agree outside its irrelevant
+levels, and parameter values that fit both telescopes,
+`block_lfp w j args x <-> block_lfp w' j args x`, and an element lies in the
+carrier bound of the lower instance. The proof is an induction on the least
+fixed point with the family `R' w := fun j args x => forall w', w and w'
+agree outside the irrelevant levels -> block_lfp w' j args x`; own
+occurrences are the induction hypothesis, every other part of a field type
+is free of the irrelevant levels, hence has the same interpretation
+(`genv_ok` for the instances of other blocks and constants, a new lemma for
+sorts), and the let bodies of parameters are covered by 116.2. Smallness at
+the lower instance is `hsmall`. The lemma is to be proved where the model's
+environment is built, so that no root of the set model gains a hypothesis.
+If it cannot be proved without one, that is a stop condition and is reported
+as such.
+
+### 116.5 What phase 1 does not identify
+
+Two STUCK matches (or projections) that differ only at irrelevant positions
+of their instance stay distinct: `conv_Case` and `conv_Proj` keep comparing
+`puinst` by equality and the parameters without lifts. Rocq identifies them.
+This is sound and keeps `DeclarativeNeutralInjectivity` (`dna_case`,
+`dna_proj`) true as written; it is incomplete with respect to Rocq only for
+a conversion problem between two neutral matches at different template
+instances, which elaboration by lift does not produce (it raises the
+scrutinee to the instance of the match it elaborates). If a test shows the
+readback of a real Rocq term needs it, it becomes a note.
+
+### 116.6 Normal forms and the checker (planned)
+
+Which side is normal: both. `tUp s s' (tInd i u args)` with `s <> s'` stays
+a weak head normal form (`dn_whnf_up_ind`) and so does `tInd i u args`
+(`dn_whnf_ind`); no step is added, so step determinism (note 95) is not
+touched. What changes is the comparison of two normal types, in the same
+place and manner as note 37 did for products:
+
+- `normal_form_eqb` takes only the constraints, not the environment, so the
+  FORM carries the variance: `dn_type_ind`, `dn_normal_ind` and
+  `dn_normal_construct` record, for a block with a variance, the instance
+  with its irrelevant positions erased, and the arguments in `el` form (top
+  lifts stripped, the carried sorts dropped at parameter positions whose
+  telescope type is a sort or an arity). For a block with no variance the
+  form is unchanged.
+- `el_gen` at two `nfInd` cores of a variance block does not compare the
+  carried core sorts (they differ exactly when the instances do).
+- `dn_normal_construct` compares the stored type and the node type by the
+  comparison above instead of exact equality, and `dn_iota`, `dn_proj`
+  compare the constructor instance with `puinst` up to irrelevant positions.
+  Soundness of these two is the syntactic irrelevance lemma: for an
+  `irr_free` field type, the instances at `(u, params)` and
+  `(u', params')` with `args_up_conv params params'` are related by `Chain`.
+- Template side: the comparison of two fully applied inductive heads ignores
+  irrelevant positions in Conv as well as in Cumul; elaboration (`raise_lift`,
+  `up_at`, the inference followed by Cumul comparison of note 105) inserts
+  `tUp` on a type parameter and `tUpA` on a family parameter when the
+  instances differ at an irrelevant position. Positivity, guard, nested
+  positivity, uniform parameters and the annotation skeleton read the new
+  arguments as lifts, which they already read through.
+
+What a Rocq inductive looks like after quoting (found, not changed): a
+template polymorphic block becomes a polymorphic block with one level per
+template level, declared `Irrelevant`, or `Invariant` when the level occurs
+in a constructor argument, index or projection type; each occurrence carries
+the instance Rocq computed (`list nat` is `tInd list [0] [nat]`,
+`list (list A)` under a binder is `list@{max(0,s)} (list@{s} A)`); a Prop
+lowered occurrence is a copy of the block; `nat` has no variance.
+
+### 116.7 Alternatives rejected
+
+- Oriented type rule `tUp s s' (tInd i u args) =s tInd i u' args' : tSort s'`
+  only. It derives the two sided rule only through a join instance, which
+  needs the arguments rewritten; the two sided rule gives the oriented one by
+  `conv_up_refl`.
+- Computed arguments (`args'` a function of `args`, in the style of
+  `arity_up`). The right arguments of a real term are whatever the user
+  wrote; a computed form would need a congruence by `conv_Ind` on top, at a
+  telescope read off one side.
+- Relaxing `conv_Ind` itself to compare instances up to irrelevant positions
+  at the left sort. That is the rule you ruled out: its conclusion type is
+  pinned by the left side only.
+- Erasing all lifts in the arguments before comparing. Unsound with respect
+  to derivability for a contravariant parameter.
+- A reduction rule in either direction: 116.1.
+
+### 116.8 Order of work and what is verified
+
+1. (done) this note and note 117.
+2. (planned) 116.2, alone: it only strengthens a declaration check.
+3. (planned) 116.3 with 116.4 and 116.1/116.6 together, for the reason given
+   at the end of 116.1.
+4. (planned) tests: the accepted examples of the request; rejected: a lift
+   across a non irrelevant level, a block with no variance, the covariant
+   `Box` of note 117 at a higher instance.
 
 # Block merged from `fully-annotated-syntax` (merge of 2026-11-09)
 

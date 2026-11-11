@@ -711,7 +711,7 @@ Proof.
     rewrite /rename_ty in hg hT hU |- *. rewrite rn_arity_up in hU |- *.
     cbn [nested_map_names] in hg, hT, hU |- *.
     eapply type_UpA; [exact hg|exact hT|rewrite (nested_map_names_arity_concl f); exact hc
-      |exact (rn_arity_relevant (tProd na sA sB A B) hrel)|now apply wfsort_rn|exact (csort_rn Cumul _ _ hl)|exact hU].
+      |exact (rn_arity_relevant (tProd na sA sB A B) hrel)|now apply wfsort_rn|exact (lsort_rn _ _ hl)|exact hU].
   - (* Trans *) intros Γ  t u v A hfv _ h1 _ h2.
     eapply conv_Trans; [exact (rename_on_free_vars_ctx0 _ hfv)|exact h1|exact h2].
   - (* Sym *) intros Γ  t u A _ h. eapply conv_Sym; exact h.
@@ -922,15 +922,15 @@ Proof.
     eapply conv_fix_up; [exact h1|exact h2|exact (cummfix_up_rn _ _ _ hm)].
   - (* cofix_up *) intros Γ  mfix mfix' idx T _ h1 _ h2 hm. rnsimpl.
     eapply conv_cofix_up; [exact h1|exact h2|exact (cummfix_up_rn _ _ _ hm)].
-  - (* UpA *) intros Γ pb T T' s' t' g g' sU _ ht _ hu _ cT hs _ cg.
+  - (* UpA *) intros Γ T T' s' t' g g' sU _ ht _ hu _ cT hs _ cg.
     rewrite /rename_cu /rename_ty in ht hu cT cg |- *. rewrite !rn_arity_up in ht hu |- *.
     cbn [nested_map_names] in ht, hu, cT, cg |- *.
-    eapply cumul_UpA; [exact ht|exact hu|exact cT|exact (csort_rn _ _ _ hs)|exact cg].
-  - (* upA_beta *) intros Γ pb na sA sB A B na' sA' sB' A' B' s s' g a hA _ hB _ ha hc _ hh _ hr.
+    eapply conv_UpA; [exact ht|exact hu|exact cT|exact (csort_rn _ _ hs)|exact cg].
+  - (* upA_beta *) intros Γ na sA sB A B na' sA' sB' A' B' s s' g a hA _ hB _ ha hc _ hh _ hr.
     rewrite /rename_cu /rename_ty /subst1 in hB ha hh hr |- *.
     rewrite (nested_map_names_up_at f) !(nested_map_names_subst f) in hr |- *.
     cbn [nested_map_names map] in hB, ha, hh, hr |- *.
-    eapply cumul_upA_beta; [exact (lt_rn _ _ hA)|exact hB|exact ha
+    eapply conv_upA_beta; [exact (lt_rn _ _ hA)|exact hB|exact ha
       |rewrite (nested_map_names_arity_concl f); exact hc|exact hh|exact hr].
 Qed.
 

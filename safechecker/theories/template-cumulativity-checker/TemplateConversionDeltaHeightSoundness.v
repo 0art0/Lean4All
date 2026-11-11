@@ -134,17 +134,6 @@ Proof.
 Qed.
 End Soundness.
 
-Lemma trans_nonlambda_source t :
-  (match t with tLambda _ _ _ _ _ _ | tUp _ _ _ | tUpA _ _ _ => False | _ => True end) ->
-  Ast.isLambda (trans t) = false.
-Proof.
-  destruct t; intro allowed; try contradiction; cbn [trans]; try reflexivity.
-  - apply mkApps_nonlambda.
-  - destruct args; reflexivity.
-  - destruct args; reflexivity.
-  - match goal with v : PCUICAst.prim_val |- _ => destruct v as [tag payload] end.
-    destruct tag; destruct payload; reflexivity.
-Qed.
 Section BetaSoundness.
 Context {pc : PositivityCriterion} {pst : PositivityStable}
  {cf : checker_flags} {gc : GuardChecker}

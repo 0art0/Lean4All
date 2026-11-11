@@ -3530,15 +3530,15 @@ Section Sound.
     - (* conv_cofix_up *)
       intros Γ  mfix mfix' idx T _ X1 _ _ _. destruct X1 as [[_ [h1 _]] _].
       constructor. intros v γ hv hγ. split; [exact (h1 v γ hv hγ)|reflexivity].
-    - (* cumul_UpA *)
-      intros Γ pb T T' s' t' f f' sU _ X1 _ _ _ _ _ _ [hf]. destruct X1 as [[_ [h1 _]] _].
+    - (* conv_UpA *)
+      intros Γ T T' s' t' f f' sU _ X1 _ _ _ _ _ _ [hf]. destruct X1 as [[_ [h1 _]] _].
       constructor. intros v γ hv hγ. split; [exact (h1 v γ hv hγ)|exact (sndS (hf v γ hv hγ))].
-    - (* cumul_upA_beta: the lift node stores a codomain sort that is not
+    - (* conv_upA_beta: the lift node stores a codomain sort that is not
          propositional ([arity_relevant], by inversion of its typing), so the
          right endpoint is the application of the body.  When the stored sort
          of the left node is propositional, the type is a proposition and both
          endpoints are its one proof. *)
-      intros Γ pb na sA sB A B na' sA' sB' A' B' s s' f a _ _ XB _ Xa _ hty Xl _ Xr.
+      intros Γ na sA sB A B na' sA' sB' A' B' s s' f a _ _ XB _ Xa _ hty Xl _ Xr.
       pose proof (typing_tUpA_relevant hty) as hrel. cbn [arity_relevant] in hrel.
       apply andb_prop in hrel as [hs' _]. apply negb_true_iff in hs'.
       destruct XB as [[_ [hB _]] _]. destruct Xa as [[_ [ha _]] _]. destruct Xr as [[_ [hr _]] _].
