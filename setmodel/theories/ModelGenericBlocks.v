@@ -1495,6 +1495,25 @@ Proof.
   exact (sub_in_univ _ _ _ hsub (hSs 0 ∅ j)).
 Qed.
 
+(** The same for a family below the fixed point. *)
+Lemma ro_hX_le R (hRl : vfam_le R L) u v j idecl args :
+  consistent_instance_ext (Σa, mdecl.(ind_universes)) mdecl.(ind_universes) u ->
+  satisfies v (global_ext_constraints (Σa, mdecl.(ind_universes))) ->
+  nth_error mdecl.(ind_bodies) j = Some idecl -> Sort.is_propositional idecl.(ind_sort) = false ->
+  pars_fit (gAr g kn mdecl R) mdecl (subst_instance_valuation u v) args ->
+  fib (bbnd mdecl (subst_instance_valuation u v)) (R (subst_instance_valuation u v)) j args ∈
+    𝕍 (lvl (subst_instance_valuation u v) idecl.(ind_sort)).
+Proof.
+  intros hu hv hj hnp0 [hle hp].
+  refine (sub_in_univ _ _ _ _ (ro_hX u v j idecl args hu hv hj hnp0 _)).
+  - intros x hx. apply ZFincomp in hx. destruct hx as [hx1 hx2].
+    apply ZFincomp. split; [exact hx1|exact (hRl _ _ _ _ hx2)].
+  - split; [exact hle|].
+    exact (tsat_agree _ _ _ _ _ _ _ _
+             (ro_ptel (gAr g kn mdecl R) (gAr g kn mdecl L) _ (genv_agree_sym _ _ _ (ro_rest_agree R))
+                (genv_agree_sym _ _ _ (ro_rest_agree L))) (fun _ => eqS_refl _) hp).
+Qed.
+
 Lemma ro_sndL :
   (forall Γ t T, (Σa, mdecl.(ind_universes)) ;;; Γ |- t : T ->
      Pty (Σa, mdecl.(ind_universes)) (gAr g kn mdecl L) Γ t T) ×
@@ -1514,21 +1533,23 @@ Qed.
 
 (** The constructors' arguments are in the block's universe, read in the
     block's own interpretation. *)
-Lemma rel_small i idecl k cdecl v pv :
+Lemma rel_small_le R (hRi : vfam_inv R) (hRl : vfam_le R L) i idecl k cdecl v pv :
   nth_error mdecl.(ind_bodies) i = Some idecl -> nth_error idecl.(ind_ctors) k = Some cdecl ->
   satisfies v (global_ext_constraints (Σr, mdecl.(ind_universes))) ->
   Sort.is_propositional idecl.(ind_sort) = false ->
   #|pv| = context_assumptions mdecl.(ind_params) ->
-  tsat (gV g0 kn mdecl L) v (ptel mdecl) junk pv ->
-  tsmall (gV g0 kn mdecl L) v (lvl v idecl.(ind_sort)) (ctel cdecl) (penv (gV g0 kn mdecl L) v mdecl pv).
+  tsat (gV g0 kn mdecl R) v (ptel mdecl) junk pv ->
+  tsmall (gV g0 kn mdecl R) v (lvl v idecl.(ind_sort)) (ctel cdecl) (penv (gV g0 kn mdecl R) v mdecl pv).
 Proof.
   intros hn hk hv hps hpv hs.
+  have hsR := arities_rec_sound univs retro kn mdecl rest _ R wfr hfresh IH hma hRi
+                (fix_blocks_of_checks (_, _) _ (kernel_fix_checks_ok _)) (ro_hX_le R hRl).
   have hq := ro_hq i idecl k cdecl v hn hk hv hps.
   destruct (ro_hctor i idecl k cdecl hn hk) as [hb [cunivs [hcu oc]]]. cbn in hq.
-  have ha := ro_ptel (gV g0 kn mdecl L) (gAr g kn mdecl L) v (ro_rest_agree' L)
-               (genv_agree_sym _ _ _ (ro_rest_agree L)).
+  have ha := ro_ptel (gV g0 kn mdecl R) (gAr g kn mdecl R) v (ro_rest_agree' R)
+               (genv_agree_sym _ _ _ (ro_rest_agree R)).
   have hsA := tsat_agree _ _ _ _ _ _ _ _ ha (fun _ => eqS_refl _) hs.
-  have ht := sorts_ctx_tall _ _ (fst ro_sndL) _ _ _ _ (on_cargs oc) v hv hq _ (ro_psat L v pv hv hsA).
+  have ht := sorts_ctx_tall _ _ (fst hsR) _ _ _ _ (on_cargs oc) v hv hq _ (ro_psat R v pv hv hsA).
   have hsm := tall_tsmall _ _ _ _ _ ht.
   destruct (rel_block_body _ _ _ _ hrel hn) as [_ hc].
   eapply Forall_forall in hc; [|exact (nth_error_In _ _ hk)]. destruct hc as [hl hok].
@@ -1536,11 +1557,20 @@ Proof.
   refine (tsmall_agreeA _ _ _ _ _ _ _ _ _ (fun i => sym (penv_agree _ _ _ _ _ _ ha i)) hsm).
   apply (tagreeA_rec kn mdecl _ _ v []).
   - intros c u v'. reflexivity.
-  - exact (genv_agree_sym _ _ _ (ro_hag' L)).
+  - exact (genv_agree_sym _ _ _ (ro_hag' R)).
   - intros ind u v' args. reflexivity.
   - exact hok'.
   - unfold ctel. now apply Forall_rev.
 Qed.
+
+Lemma rel_small i idecl k cdecl v pv :
+  nth_error mdecl.(ind_bodies) i = Some idecl -> nth_error idecl.(ind_ctors) k = Some cdecl ->
+  satisfies v (global_ext_constraints (Σr, mdecl.(ind_universes))) ->
+  Sort.is_propositional idecl.(ind_sort) = false ->
+  #|pv| = context_assumptions mdecl.(ind_params) ->
+  tsat (gV g0 kn mdecl L) v (ptel mdecl) junk pv ->
+  tsmall (gV g0 kn mdecl L) v (lvl v idecl.(ind_sort)) (ctel cdecl) (penv (gV g0 kn mdecl L) v mdecl pv).
+Proof. exact (rel_small_le L (block_lfp_inv _ kn mdecl) (fun _ _ _ _ h => h) i idecl k cdecl v pv). Qed.
 
 (** The constructors' arguments that are proofs hold the one proof, read in
     the block's own interpretation. *)
@@ -1843,12 +1873,12 @@ Proof.
       
       rw (block_step_rec g kn mdecl hno) in hft hft' |- *.
       cbn [g_ind gV inductive_mind inductive_ind]. rw eqb_refl.
-      refine (fib_lfp_irr g0 kn mdecl hg0 hnp hparV hpos (irr_agree irr) (irr_agree_trans irr)
+      refine (fib_lfp_irr g0 kn mdecl hnp hparV hpos (irr_agree irr) (irr_agree_trans irr)
                 (vagree_irr_agree irr)
                 (fun w0 => satisfies w0 (global_ext_constraints (Σr, ind_universes mdecl)))
                 (fun w0 w0' h => satisfies_vagree _ _ _ h) _ _ w w' i args hw hw' ha hft hft').
       * (* the constructor values are within the bound *)
-        intros w0 j jd a hG hj hlea hts.
+        intros R hRi hRl hRf w0 j jd a hG hj hlea hts.
         destruct (supported_rec _ _ hsup hno) as [hpb|hrb].
         { exact (ind_sem_v_prop_sub _ mdecl w0 j jd a hj (proj1 (prop_block_body _ _ _ _ hpb hj))). }
         have hrelj := rel_block_relevant _ _ _ _ hrb hj.
@@ -1858,7 +1888,7 @@ Proof.
           by (rw length_firstn; lia).
         unfold ind_carrier. rw hrelj.
         apply union_list_in_univ. apply all_in_mapi_rec. intros k cdecl hk. cbn.
-        have hs := rel_small univs retro kn mdecl rest wfr hfresh IH hud hoi hrb hma hpp j jd k cdecl w0 _
+        have hs := rel_small_le univs retro kn mdecl rest wfr hfresh IH hud hoi hrb hma hpp R hRi hRl j jd k cdecl w0 _
                      hj hk hG hrelj hpv0 hts.
         have ht := tset_in_univ _ _ _ _ _ hs.
         apply repl_in_univ; [exact ht|].

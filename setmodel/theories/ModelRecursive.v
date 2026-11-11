@@ -825,10 +825,11 @@ Section Block.
         tsat (gV R) w' (ptel mdecl) junk (firstn mdecl.(ind_npars) args) ->
         fib (bbnd w) (R w) j args ⊂ fib (bbnd w') (R w') j args.
 
-    Context (hsmall : forall w j idecl args, Gd w -> nth_error mdecl.(ind_bodies) j = Some idecl ->
+    Context (hbnd : forall R, vfam_inv R -> vfam_le R (block_lfp) -> fib_irr R ->
+      forall w j idecl args, Gd w -> nth_error mdecl.(ind_bodies) j = Some idecl ->
       mdecl.(ind_npars) <= #|args| ->
-      tsat (gV (block_lfp)) w (ptel mdecl) junk (firstn mdecl.(ind_npars) args) ->
-      ind_sem_v (gV (block_lfp)) mdecl idecl w args ⊂ bbnd w j).
+      tsat (gV R) w (ptel mdecl) junk (firstn mdecl.(ind_npars) args) ->
+      ind_sem_v (gV R) mdecl idecl w args ⊂ bbnd w j).
     Context (hstep : forall R, vfam_inv R -> vfam_le R (block_lfp) -> fib_irr R ->
       forall w w' j idecl pv iv k bs, Gd w -> Gd w' -> rel w w' ->
         nth_error mdecl.(ind_bodies) j = Some idecl -> #|pv| = mdecl.(ind_npars) ->
@@ -836,13 +837,15 @@ Section Block.
         ctor_fits (gV R) w mdecl idecl pv iv k bs ->
         ctor_fits (gV R) w' mdecl idecl pv iv k bs).
 
-    (** The values of the fixed point that are in it at every such valuation
-        their parameters fit. *)
+    (** The values of the fixed point that are in it, and within the bound,
+        at every such valuation their parameters fit.  The bound is carried
+        by the family, so that it is asked of the families below the fixed
+        point whose fibres are invariant, never of the fixed point itself. *)
     Definition Rirr : vfam := fun w j args x =>
       block_lfp w j args x ∧
       (Gd w -> forall w', rel w w' -> Gd w' ->
          tsat (gV (block_lfp)) w' (ptel mdecl) junk (firstn mdecl.(ind_npars) args) ->
-         block_lfp w' j args x).
+         block_lfp w' j args x ∧ x ∈ bbnd w' j).
 
     Lemma Rirr_le : vfam_le Rirr (block_lfp).
     Proof. intros w j args x h. exact (fstS h). Qed.
@@ -855,22 +858,11 @@ Section Block.
                (rel_trans _ _ _ (rel_vagree _ _ hw) ha) hG' hfit).
     Qed.
 
-    Lemma lfp_bound w j args x : Gd w ->
-      tsat (gV (block_lfp)) w (ptel mdecl) junk (firstn mdecl.(ind_npars) args) ->
-      block_lfp w j args x -> x ∈ bbnd w j.
-    Proof.
-      intros hG hfit hx. have hΨ := block_lfp_unfold w j args x hx.
-      unfold blockΨ in hΨ. destruct (nth_error (ind_bodies mdecl) j) as [idecl|] eqn:hj; [|destruct hΨ].
-      destruct hΨ as [hle [_ [hm _]]].
-      apply (hsmall w j idecl args hG hj); [|exact hfit|exact hm].
-      destruct (Nat.leb_spec mdecl.(ind_npars) #|args|); [assumption|destruct hle].
-    Qed.
-
     Lemma Rirr_fib : fib_irr Rirr.
     Proof.
       intros w w' j args hG hG' ha _ hf x hx. apply ZFincomp in hx. destruct hx as [_ [hL hS]].
       have hf' := tsat_agree _ _ _ _ _ _ _ _ (hpar Rirr (block_lfp) w') (fun _ => eqS_refl _) hf.
-      have hL' := hS hG w' ha hG' hf'. apply ZFincomp. split; [exact (lfp_bound w' j args x hG' hf' hL')|].
+      destruct (hS hG w' ha hG' hf') as [hL' hb']. apply ZFincomp. split; [exact hb'|].
       split; [exact hL'|]. intros _ w'' ha'' hG'' hf''.
       exact (hS hG w'' (rel_trans _ _ _ ha ha'') hG'' hf'').
     Qed.
@@ -881,17 +873,23 @@ Section Block.
       - apply (block_lfp_closed).
         exact (blockΨ_mono Rirr _ Rirr_le w j args x hΨ).
       - intros hG w' ha hG' hfit'.
-        apply (block_lfp_closed).
-        unfold blockΨ in hΨ |- *. destruct (nth_error (ind_bodies mdecl) j) as [idecl|] eqn:hj; [|destruct hΨ].
+        unfold blockΨ in hΨ. destruct (nth_error (ind_bodies mdecl) j) as [idecl|] eqn:hj; [|destruct hΨ].
         destruct hΨ as [hle [hp [hx hpo]]].
-        split; [exact hle|split; [exact hfit'|split; [|exact hpo]]].
-        apply in_ind_sem_v in hx. apply in_ind_sem_v. destruct hx as [k [bs [e hfit]]].
-        exists k. exists bs. split; [exact e|].
+        apply in_ind_sem_v in hx. destruct hx as [k [bs [e hfit]]].
         have hlen : #|firstn mdecl.(ind_npars) args| = mdecl.(ind_npars).
         { rw firstn_length. destruct (Nat.leb_spec mdecl.(ind_npars) #|args|); [lia|destruct hle]. }
+        have hle' : mdecl.(ind_npars) <= #|args|.
+        { destruct (Nat.leb_spec mdecl.(ind_npars) #|args|); [assumption|destruct hle]. }
         have hp' := tsat_agree _ _ _ _ _ _ _ _ (hpar (block_lfp) Rirr w') (fun _ => eqS_refl _) hfit'.
-        apply (ctor_fits_vmono Rirr _ w' j idecl _ _ k bs Rirr_le hj hlen hp').
-        exact (hstep Rirr Rirr_inv Rirr_le Rirr_fib w w' j idecl _ _ k bs hG hG' ha hj hlen hp hp' hfit).
+        have hfit2 := hstep Rirr Rirr_inv Rirr_le Rirr_fib w w' j idecl _ _ k bs hG hG' ha hj hlen hp hp' hfit.
+        split.
+        + apply (block_lfp_closed).
+          unfold blockΨ. rw hj.
+          split; [exact hle|split; [exact hfit'|split; [|exact hpo]]].
+          apply in_ind_sem_v. exists k. exists bs. split; [exact e|].
+          exact (ctor_fits_vmono Rirr _ w' j idecl _ _ k bs Rirr_le hj hlen hp' hfit2).
+        + apply (hbnd Rirr Rirr_inv Rirr_le Rirr_fib w' j idecl args hG' hj hle' hp').
+          apply in_ind_sem_v. exists k. exists bs. split; [exact e|exact hfit2].
     Qed.
 
     (** A value of the fixed point at one valuation is one at the other, at
@@ -899,7 +897,7 @@ Section Block.
     Theorem block_lfp_irr w w' j args x :
       Gd w -> Gd w' -> rel w w' ->
       tsat (gV (block_lfp)) w' (ptel mdecl) junk (firstn mdecl.(ind_npars) args) ->
-      block_lfp w j args x -> block_lfp w' j args x.
+      block_lfp w j args x -> block_lfp w' j args x ∧ x ∈ bbnd w' j.
     Proof.
       intros hG hG' ha hf hx.
       exact (sndS (block_lfp_least Rirr Rirr_inv Rirr_closed w j args x hx) hG w' ha hG' hf).
@@ -908,8 +906,8 @@ Section Block.
     Corollary fib_lfp_irr : fib_irr (block_lfp).
     Proof.
       intros w w' j args hG hG' ha hfit hfit' x hx. apply ZFincomp in hx. destruct hx as [_ hL]. apply ZFincomp.
-      have hL' := block_lfp_irr w w' j args x hG hG' ha hfit' hL.
-      split; [exact (lfp_bound w' j args x hG' hfit' hL')|exact hL'].
+      destruct (block_lfp_irr w w' j args x hG hG' ha hfit' hL) as [hL' hb'].
+      split; [exact hb'|exact hL'].
     Qed.
   End BlockIrr.
 

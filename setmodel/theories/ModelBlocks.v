@@ -345,12 +345,12 @@ Proof.
       unfold gself in hft, hft' |- *. cbn [declarations] in hft, hft' |- *.
       rw (genv_of_rec kn mdecl rest hno) in hft hft' |- *.
       cbn [g_ind gV inductive_mind inductive_ind]. rw eqb_refl.
-      refine (fib_lfp_irr g0 kn mdecl hg0 hnp hparV hpos (irr_agree irr) (irr_agree_trans irr)
+      refine (fib_lfp_irr g0 kn mdecl hnp hparV hpos (irr_agree irr) (irr_agree_trans irr)
                 (vagree_irr_agree irr)
                 (fun w0 => satisfies w0 (global_ext_constraints (Σr, ind_universes mdecl)))
                 (fun w0 w0' h => satisfies_vagree _ _ _ h) _ _ w w' i args hw hw' ha hft hft').
       * (* the constructor values are within the bound *)
-        intros w0 j jd a hG hj hlea hts.
+        intros R hRi hRl hRf w0 j jd a hG hj hlea hts.
         destruct (supported_rec _ _ hsup hno) as [hpb|hrb].
         { exact (ind_sem_v_prop_sub _ mdecl w0 j jd a hj (proj1 (prop_block_body _ _ _ _ hpb hj))). }
         have hrelj := rel_block_relevant _ _ _ _ hrb hj.
@@ -360,7 +360,7 @@ Proof.
           by (rw length_firstn; lia).
         unfold ind_carrier. rw hrelj.
         apply union_list_in_univ. apply all_in_mapi_rec. intros k cdecl hk. cbn.
-        have hs := rel_small univs retro kn mdecl rest wfr hfresh IH hud hoi hrb hma hpp j jd k cdecl w0 _
+        have hs := rel_small_le univs retro kn mdecl rest wfr hfresh IH hud hoi hrb hma hpp R hRi hRl j jd k cdecl w0 _
                      hj hk hG hrelj hpv0 hts.
         have ht := tset_in_univ _ _ _ _ _ hs.
         apply repl_in_univ; [exact ht|].
