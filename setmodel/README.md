@@ -854,6 +854,16 @@ their pre-run-18 acceptance (`mvp_nokdb_off`, `mvp_arg_capb_off`; `par_accepted`
 computed once: copies_validb 813 s -> 117 s, copy_capb 686 s -> 67 s (the slowness predates run 18). δ in key args, ctx_inst,
 primitive_typing_hyps measured: all stop at class (c) / universe-annotation mismatches; convSpec0 nonuniform Γ is data,
 then let-in. Handoff: "run 19".
+Run 20 (2026-11-11): let-in constructor fields via a ZETA arm in `_n` only. `mvp_zeta_block` (NestedMvpZeta) smashes
+let-in fields away (indices and cstr_type rebuilt); `mvp_zeta_on_inductive` (NestedMvpZetaTyping) transfers
+`on_inductive` at the trivial criterion; ModelNestedZetaBlock proves the telescope semantics equal and transports the model of
+the zeta'd block back (`zeta_genv`, only `g_branch` at kn differs; `zb_env_model_cons`). Gate `mvp_nested_zeta_okb` (has a let,
+no `tCase` on kn, no projs, no SProp body, md' closed and accepted by cap_x/tbl/tbl_x) is a 5th `_n` alternative; run 19 `_n`
+frozen as `mvp_env_okb_n_r19`/`genv_checked_n_r19`, old-implies-new and model-equality lemmas. Plain gate, `_x`, frozen gates
+untouched. Milestone (ModelNestedZetaTests): M3a + a closed let at positions 0/1/2 accepted by `_n`, refused by `_n_r19`/plain/`_x`.
+Real block: type_Case 10/11 disappear; Case 15/16 next stop at an open block-free container key argument (postponed class);
+Conv 8 needs container-zeta (not wired) plus nonuniform Γ. Ten conjuncts on zeta'd block `[T;T;T;F;F;F;T;F;T;F]` (63 s).
+mkall green, PA10 60 names, `fullchain_g7.sh r20` all stages 0 (nothing rebuilt; tnp pre-existing failure). Handoff: "run 20".
 
 Item 3, run 14 stage 3 (2026-11-11), investigation only: option (b) for (K') (typing key arguments from the source
 `on_cargs`) needs typing strengthening from `params ,,, earlier fields` to `params ,,, captures`, and the fork has no

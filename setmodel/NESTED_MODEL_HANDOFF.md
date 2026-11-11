@@ -10107,6 +10107,73 @@ Admitted/admit/Axiom/Parameter in the diffs.
 
 ### Item 3, run 11 stage 3: M1 measured, design note for normalization interleaved with copies, 2026-11-11
 
+**RESUME HERE (run 20: let-in constructor fields through a ZETA arm in `_n`, 2026-11-11).**
+Commits `5cb5c54b7` (stage 1), `48cc552c6` (stage 2), `88044a7a3` (3a), `cc67b89bc` (3b), `0593659cb` (3c), plus the docs commit.
+- Design (coordinator decision: let-in (ii) in scope). Choice: a ZETA arm, NOT threading `vdef` through the τ pipeline.
+  Every cap check (`mvp_source_shapeb`, view language, `mvp_compile`, `mvp_deps_capb`, τ source/copy/new-ind files) and
+  every typed-reconstruction lemma behind `nested_tau_cons_checked_gen` assume assumption-only fields (~200 sites with
+  `decl_body = None`). The zeta arm eliminates let-in fields BEFORE the existing pipeline and transports the model back.
+  No existing check changes text, so the plain gate, `_x` and every frozen gate keep their acceptance by construction.
+  - Z1 syntax (NestedMvpZeta.v). `mvp_zeta_term acc Γ t` (structural on Γ, follows `smash_context`; equals
+    `mvp_zt #|acc| Γ t`). `mvp_zeta_ctor`: args := `smash_context [] args`, indices := `map (mvp_zeta_term [] args)`,
+    `cstr_type` rebuilt canonically (`mvp_ctor_type`), arity kept. `mvp_zeta_body` (None on SProp sort or projs ≠ []),
+    `mvp_zeta_block` (params assumption-only, `pcuic_inductive_variance_ok`), `mvp_has_letb`, `mvp_nocase_block`.
+  - Z2 typing (NestedMvpZetaTyping.v). `mvp_zeta_typing` (Γp,,,Γ,,,acc ⊢ t:T gives Γp,,,smash acc Γ ⊢ zeta t : zeta T,
+    one let at a time by `substitution` + `subslet_def_tip`), `mvp_zeta_wf_local`, `mvp_zeta_ctx_inst`,
+    `mvp_assumption_sorts_smash`, sharper `mvp_inv_letin`, `mvp_it_body_sort_any`; Theorem
+    `mvp_zeta_on_inductive : wf (arities_env Σ kn md).1 -> on_inductive Σ kn md -> mvp_zeta_block kn md = Some md' ->
+    on_inductive (pc:=mvp_triv_pc) Σ kn md'` (positivity trivial, as the normalizing arm). Print Assumptions: Z.* +
+    primitive only.
+  - Z3 semantics (ModelNestedZetaBlock.v, Section ZetaSem). Same `bs`: `zs_tsat` (tsat ↔), `zs_interp` (interp of t
+    under the original telescope ≡ interp of the zeta'd term), `zs_tsmall`, `zs_tset`, `zs_zt_shift` (a `sem_shift`
+    for `mvp_zt`). No block-freeness needed.
+  - Z4 transport (Sections ZetaRec, ZBlock/ZAt, ZTransport). `zeta_genv g kn md := g` with `g_branch` replaced by
+    `branch_of g kn md` (`branch_sem` lists ALL field values, let-ins included; the only differing component).
+    `zs_nocase_box`: interp under `zeta_genv` ≡ under `g` on terms with no `tCase` on kn. `zs_rec_transport`
+    (dsetp/uncn/args along `decompose_prods`), `mvp_smash_nth` (recursive arg q of md sits at
+    `context_assumptions (firstn q args)` in md'), `mvp_decompose_zt`. Theorem `zb_env_model_cons :
+    realized_env_model Σc (zeta_genv g kn md)` from the model of md' (via `env_model_cons_ind`).
+  - Z5 gate (ModelNestedEnv). `mvp_nested_zeta_okb rest kn md := mvp_has_letb md && mvp_nocase_block kn md &&
+    match mvp_zeta_block kn md with Some md' => mvp_closedb (..md'..) md' && (cap_x md' || tbl md' || tbl_x md')
+    | None => false end`; model `genv_zeta_step` (zeta_genv of the cap_x / tbl step on md'). Theorem
+    `nested_zeta_cons_checked` (generic in `ft`, `hxf`). Added to `_n` ONLY as a 5th alternative (`old || new`); the
+    run 19 forms are frozen verbatim as `mvp_env_okb_n_r19` / `genv_checked_n_r19`; lemmas `mvp_env_okb_n_of_r19`
+    (old implies new) and `genv_checked_n_r19_eq` (model unchanged on r19-accepted blocks). `genv_checked_n` tries
+    the zeta step last. `_nu` inherits it (defined from `_n`). Public statements unchanged.
+  - Decidable restrictions (all checked by the gate): (z1) params assumption-only; (z2) no projections; (z5) no
+    SProp-sorted body (avoids the `constructor_indices_cover` proof); variance ok; (z6) no `tCase` on kn anywhere in md
+    (params, indices, fields, ctor indices); (z3) md has a let-in field and md' is closed and accepted by cap_x, tbl or
+    tbl_x. Block-freeness of let bodies is NOT a separate restriction: the cap check on md' decides (a let body that
+    mentions the block is substituted into later fields and is checked there).
+  - Z6 containers: NOT wired (see Conv 8 below).
+- Synthetic milestone (ModelNestedZetaTests.v, all `vm_compute`). L0/L1/L2 = M3a plus a closed let-in field at
+  position 0/1/2: (zeta_okb, `_n`, `_n_r19`, plain, `_x`) = (true, true, false, false, false) for each. Refused
+  neighbours: no certificate table → `_n` false; let body containing a `tCase` on the source (nocase false) → `_n`
+  false; a let-in parameter (zeta None) → `_n` false. Previous target M3a: zeta false, `_n` true, `_n_r19` true.
+  All earlier test files rebuild unchanged.
+- Real block (probes `scratchpad/r21/ZR1..ZR6`, not committed). `mvp_zeta_block el_kn el_typing = Some md'`, nocase
+  true, md' has no let-ins. Ten conjuncts on md': `[T;T;T;F;F;F;T;F;T;F]` in 63 s (run 19 on md:
+  `[F;T;T;F;F;F;T;F;F;F]`): `mvp_source_shapeb` and `mvp_deps_capb` now pass. Failing fields of md': Prod 7, Lam 8,
+  LetIn 9, App 9 (class c), Fix 8/9/11, CoFix 8/9 (arity-lift), Conv 8, Case 13/14 (= md 15/16). Case 10/11 are gone.
+  - type_Case: the let bodies of fields 10/11 (open block-free `tApp`s of type `context`/`term`) are substituted into
+    fields 15/16 (`case_side_conditions`, 12 params). There the key argument `tRel 4`, accepted by `rel_occ_arg`,
+    becomes an open block-free application, refused by `mvp_key_arg` / `mvp_key_arg_x` (NestedMvpIContainer:194, via
+    `mvp_iocc`). Next stop: the postponed open-argument class (an oracle for open block-free key arguments).
+  - type_Conv 8: `mvp_zeta_block` on `convSpec0` succeeds (nocase true, assumption-only ctors, not propositional),
+    and `mvp_icontainer` on the zeta'd convSpec0 then fails ONLY on uniformity (npars 5, npars_rec 4, nonuniform `Γ`).
+    Two gaps remain, both untouched: (a) container-zeta: `mvp_container` (NestedMvpCompile:906, ~300 uses, 174 in
+    NestedMvpTarget) is a plain lookup shared with the frozen gates; reading a zeta'd container needs a flag-gated
+    variant and proof changes at those sites, plus `g_ind ≡ ind_sem cmd ≡ ind_sem (zeta cmd)` (Z3 gives the second);
+    (b) nonuniform container data parameters in `mvp_icontainer`.
+  - `_n` verdict on el_typing unchanged (false): the zeta arm needs cap/tbl on md', which fails on the lines above.
+- Classified table (run 20): Prod 7, Lam 8, LetIn 9, App 9 class (c); Fix 8/9/11, CoFix 8/9 arity-lift; Conv 8 container
+  zeta not wired + nonuniform Γ; All_local_env key δ then universe-annotation (upstream); Case 10/11 SOLVED by zeta;
+  Case 15/16 (md' 13/14) open block-free key argument (postponed class), behind it class (c) at arg2 as before;
+  ctx_inst keys class (c); Prim 9 class (c)-like.
+- Verification: mkall green; PA10 17 blocks / 60 names (27 Z.* + 33 primitive); no Admitted/Axiom in the new files;
+  `fullchain_g7.sh r20`: all 8 make stages status 0, nothing rebuilt (already built by mkall); tus, sharing pass;
+  tnp fails with the pre-existing "expected 15 PCUIC typing constructors, found 18".
+
 **RESUME HERE (run 19: run 18 arms behind `mvp_hxf`, frozen gates restored; cap gate perf; δ / ctx_inst / prim / convSpec0 measured, 2026-11-11).**
 Commits `468a1b813` (stage 1), `9a76e3f82` (stage 2, perf), plus the docs commit of this run.
 - Stage 1 (ruling 1, frozen means frozen). New class `mvp_hxf := { mvp_hx : bool }` (NestedMvpCompile) with the
