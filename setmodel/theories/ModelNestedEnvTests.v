@@ -3616,4 +3616,24 @@ Module ModelNestedEnvTests (Import Z : IZFU) (Import C : ChoiceOp Z).
     /\ r13_verdicts (r13_blk r12_t0 r12_t1 (tUp r12_t0 r12_t0 r13_X)) = (false, false, false, false, false).
   Proof. repeat split; vm_compute; reflexivity. Qed.
 
+  (** M1 (run 11 stage 3 spec): a β-redex field whose normal form is
+      [tUp (prod nat (sigT nat (fun _ => T)))] (lift at equal sorts, the
+      typed form, see [r13_U_requested]).  Normalized by the certificate,
+      then the lift is dropped: accepted by the strip arm only. *)
+  Definition r13_M1_nf := r12_prodt nmc_nat (r12_sigt nmc_nat (r12_lam r12_T)).
+  Definition r13_M1_red := tApp nm_name r12_t1 r12_t1 (tSort r12_t0) (tSort r12_t0)
+    (tLambda nm_name r12_t1 r12_t1 (tSort r12_t0) (tSort r12_t0) (tUp r12_t0 r12_t0 (r12_prodt nmc_nat (tRel 0))))
+    (r12_sigt nmc_nat (r12_lam r12_T)).
+  Definition r13_verdicts_M ncs md :=
+    (mvp_block_okb_x r12_env nm_source md, mvp_nested_norm_okb ncs r12_env nm_source md,
+     mvp_nested_strip_okb ncs r12_env nm_source md,
+     mvp_env_okb_x ((nm_source, InductiveDecl md) :: r12_env),
+     mvp_env_okb_n ncs ((nm_source, InductiveDecl md) :: r12_env)).
+  Example r13_M1 :
+    r13_verdicts_M [(r13_M1_red, nc_beta)] (r13_blk r12_t0 r12_t0 r13_M1_red) = (false, false, true, false, true)
+    /\ r13_verdicts_M [] (r13_blk r12_t0 r12_t0 (tUp r12_t0 r12_t0 r13_M1_nf)) = (false, false, true, false, true)
+    /\ r13_verdicts_M [] (r13_blk r12_t0 r12_t0 r13_M1_nf) = (true, true, true, true, true)
+    /\ r13_verdicts_M [] (r13_blk r12_t0 r12_t0 r13_M1_red) = (false, false, false, false, false).
+  Proof. repeat split; vm_compute; reflexivity. Qed.
+
 End ModelNestedEnvTests.

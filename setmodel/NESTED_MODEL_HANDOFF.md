@@ -10107,6 +10107,59 @@ Admitted/admit/Axiom/Parameter in the diffs.
 
 ### Item 3, run 11 stage 3: M1 measured, design note for normalization interleaved with copies, 2026-11-11
 
+**RESUME HERE (run 14 stage 0: measurement only, no code change; copy-field normalization and M2 blocked on a scope decision, 2026-11-11).**
+Probes `r14/M2a.v`..`M2d.v` (scratchpad). Synthetic M2 env `envZ := zbox :: nmc_mix_env` with
+`zbox (P : nat -> Type0) := zb : P O -> zbox P` (the field applies the parameter to a constructor), and the
+source `T := leaf | node (zbox key)`. `mvp_env_okb envZ = true`.
+- Opaque key `key := fun j : nat => match j with O => T | S _ => nat end` (a `tCase` on the bound variable).
+  Of the 11 `mvp_nested_cap_checksb` conjuncts, only `mvp_fields_okb` fails: `mvp_iocc` -> `mvp_key_arg_x`
+  rejects the key, because `lam_occ_arg` needs the lambda body to be a direct block occurrence and the
+  inner-container arms do not apply. Blocker (K): the key recognizer needs an opaque-lambda arm.
+- β analogue `key := fun _ : nat => T`: `mvp_fields_okb` passes, `mvp_copy_capb` fails. In
+  `mvp_container_capb_at` only the last conjunct, `mvp_beta_key_okb`, fails. The copy field `(fun _ => T) O`
+  is a β-field whose argument is the constructor `O`, not a variable bound by the field's own products.
+  `mvp_beta_argb` accepts such an argument only through the `xok` oracle, and every caller passes
+  `xok := fun _ _ => false` (the closed-and-typed oracle `mvp_xokb` mentioned in the comment at
+  NestedMvpCompile.v:194 was never written). Blocker (X): a non-trivial `xok`, closed arguments
+  checked against the domain `A`. `ModelGenericBlockRealization.v:983` already parametrizes the model side by
+  `hxok : xok x A -> interp x ∈ interp A`.
+- Copy-field normalization changes more than the compiler. The fixed-field arms of both certificate
+  checkers, `nested_ifield_certb` (ModelNestedIndexedRealization.v:91) and `tau_ifield_certb`
+  (ModelNestedTauCorr.v:293), accept exactly `tt == spec tc` or `Some tt == mvp_beta _ (spec tc)` with
+  `xok := false`. A normalized copy field `mvp_nred c (spec tc)` needs a third arm in both checkers, each
+  carrying the table, plus the realization proofs of these arms (by `mvp_nred_interp`, which needs a typing of
+  `spec tc` in the realized env). The compiler side alone (an `_r13` freeze of `mvp_copy_field_m`
+  plus a `mvp_cread` hook that splits only the `mvp_beta = None` branch, where X is typed, so the reduct is typed
+  by `mvp_nred_typed`) is not enough. The verified model checkers grow, but the trusted base does not change.
+- Consequence: M2 needs (K) + (X) + normalization. The β analogue alone needs (X). Normalization is needed
+  only for the opaque key (iota after beta). Decision requested from the coordinator before writing code
+  (scope: model checker arms in ModelNestedIndexedRealization/ModelNestedTauCorr; (X) as a new closed-argument
+  oracle, `old || new`).
+
+**RESUME HERE (run 13 stage 2: M1 passes; M2/M3 and side item (ii) not started, 2026-11-11).**
+- M1 PASSES with no interleaved normalization: test `r13_M1` (ModelNestedEnvTests.v, env `r12_env` = synthetic
+  `m_sigT`, `m_prod` over `pbox_env`): the β-redex field `(fun X : Type0 => tUp type0 type0 (m_prod nat X))
+  (m_sigT nat (fun _ => T))` with certificate `[(field, nc_beta)]` gives `(block_x, norm, strip, env_x, env_n)
+  = (f,f,t,f,t)`: the norm pass reduces it to `tUp (m_prod nat (m_sigT nat (fun _ => T)))`, the strip pass drops
+  the lift, the cap gate accepts the (D) shape. Same verdict for the normal form directly; unlifted normal form
+  `(t,t,t,t,t)`; the redex without certificate `(f,f,f,f,f)`. The lift is at equal sorts (typed form, see
+  `r13_U_requested` in stage 1). As measured in run 11 stage 3, M1's copy fields are already normal after
+  instantiation and `mvp_beta`.
+- Interleaved normalization of copy fields: NOT STARTED. Why it is needed and where: M2 (`All_local_env`-style)
+  and M3 (`All (on_def_type ..)`) have a key lambda whose body is stuck on a variable of the lambda (a match /
+  constant over the judgment), which reduces only after instantiation at a constructor of the container (the
+  container field `P Γ (j_vass na t)`). No source-side certificate can reduce it (the redex does not exist at
+  the source), and a block preprocessing pass (as norm/strip) cannot reach copy fields. So the hook is the
+  compiler: `mvp_beta`/`mvp_beta_or` inside `mvp_copy_field_m` (NestedMvpCompile.v:2731), with about 90 uses in
+  9 files (NestedMvpTarget 30, NestedMvpCompile 27, NestedMvpCtorTyping 13, ModelGenericBlockRealization 5,
+  ModelNestedMvpCorr 4, ModelNestedTauCorr 4, others). A synthetic M2 needs a `tCase` (or a constant whose body
+  matches) in the key lambda; not built yet. Plan as in run 11 stage 3 (i)-(iii).
+- Side item restriction (ii) (block-free let-in fields, `type_Case` 10, 11): NOT STARTED. Needed changes:
+  `mvp_norm_decl`/`mvp_strip_decl` keep a block-free let-in unchanged; `nconv_ctx`/`mvp_norm_on_constructor`
+  with let-ins (`sorts_local_ctx` skips let-ins); the model transport `nb_env_model_cons_tele` and
+  `tele_ceqv_teqv` are stated for telescopes of assumptions (hypothesis `Forall (decl_body = None)`), so the
+  transport must be extended to let-ins with equal bodies.
+
 **RESUME HERE (run 13 stage 1: (U) DONE as a lift-dropping pass, 2026-11-11).** A field `tUp s s' X`
 whose body is a container occurrence mentioning the block is accepted under `_n`/`_nu` (not `_x`), compiled
 to the field `X` at sort `s`, i.e. the bare copy reference, as decided. Implementation choice (deviation from
