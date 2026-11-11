@@ -6315,12 +6315,14 @@ there (`ni_var_new`). Step 3 of 116.8 is done; all thirty set model roots are
 unchanged.
 
 **Acceptance target (user, 2026-11-11, relayed):** "Also make sure that it will
-allow to typecheck PCUICTyping". Read by the coordinating agent as: the quoted
-Rocq environment of `pcuic/theories/PCUICTyping.v` (the `typing` inductive and
-everything it depends on) must be accepted by the executable checker through
-the existing pipeline. It is a requirement of this note and a test of the final
-gate. What is rejected today, declaration by declaration, sorted by cause, is
-recorded in note 119.
+allow to typecheck PCUICTyping", narrowed the same day: "no I mean the
+definition of typing in PCUICTyping only". So the target is that the checker
+accepts the inductive declaration `typing` of `pcuic/theories/PCUICTyping.v`
+(the mutual block as Rocq declares it). The environment given to the checker is
+the dependency closure of that one declaration; the lemmas, the induction
+principles and the other definitions of the file are out of scope. It is a
+requirement of this note and a test of the final gate. What is rejected today,
+declaration by declaration, sorted by cause, is recorded in note 119.
 
 ### 116.1 A change to the CONTENT of an open assumption is forced (needs your eye first)
 
@@ -7026,6 +7028,261 @@ valuations, so that a directed relation gives the inclusion). The Template
 elaboration keeps one place where "raise then commute" fails, where the
 coercion will be inserted.
 
+
+## 119. What the commutation rule costs downstream: the match on a constructor at another instance, and the acceptance target `typing` (decided, to review, 2026-11-11)
+
+**Needs your eye first.** Note 118 adds ONE conversion rule. This note
+records what that rule forces in the rest of the development, found by
+reading the code after note 118 was written. Nothing in this note is
+implemented. The model side (118.5) is proved, see 119.4.
+
+### 119.1 The rule makes a new redex well typed
+
+With `conv_up_Ind`, `type_Raise` and `type_Conv`, a constructor node
+at the lower instance is typed at the higher instance of its block:
+
+    tConstruct list cons [0] [nat; x; l] : tInd list [0] [nat]
+                                         : tUp 0 1 (tInd list [0] [nat])     (type_Raise)
+                                         : tInd list [1] [tUp 0 1 nat]       (conv_up_Ind)
+
+So `tCase` at `puinst = [1]`, `pparams = [tUp 0 1 nat]` over this
+scrutinee is well typed. This is one of the tests the task lists as
+accepted (a match on a scrutinee built at the lower instance).
+
+Today this redex is stuck, for two separate reasons:
+
+* `dn_iota` (`Conversion/PCUICDeepNormal.v`) fires only when
+  `normal_form_eqb Σ (normal_instance u) (normal_instance p.(puinst)) = true`.
+* `conv_iota_rel` (`PCUICCumulativitySpec.v`) has the premise
+  `cmp_universe_instance (eq_universe Σ) u p.(puinst)`, and its
+  soundness lemma `iota_reduct_typing_checked_instance` also asks
+  `cstr_node_type ind md cd p.(puinst) args = tInd ind p.(puinst) (p.(pparams) ++ p.(pindices))`,
+  a SYNTACTIC equation which fails when the node holds `nat` and the
+  predicate holds `tUp 0 1 nat`.
+
+A stuck well typed closed match would falsify the normalization
+assumption on the fragment, so the rule of note 118 cannot land
+without relaxing both. The same holds for `tProj` on a primitive
+record with a variance.
+
+### 119.2 The statement the relaxation needs (syntactic irrelevance of fields)
+
+Old text of the two premises:
+
+    cmp_universe_instance (eq_universe Σ) u p.(puinst)                                   (conv_iota_rel)
+    normal_form_eqb Σ (normal_instance u) (normal_instance p.(puinst)) = true            (dn_iota)
+
+Planned text, for a block with `ind_variance = Some v` only (a block
+with `None` keeps the old text):
+
+    cmp_universe_instance_variance (eq_universe Σ) v u p.(puinst)                        (conv_iota_rel)
+    the same comparison on normal instances, skipping the positions `Irrelevant` in v    (dn_iota)
+
+`conv_iota_rel` takes the walk of the arguments at the predicate's
+instance as a PREMISE (`ctx_inst (typing Σ) Γ args (List.rev (cstr_telescope ind mdecl cdecl p.(puinst)))`),
+so the declarative rule itself needs no new idea, and its model case
+is immediate (`ctor_val` does not read the instance). The cost is in
+the soundness of the step (`reduction_comparison_sound`), which must
+PRODUCE that walk from the typing of the redex. Today it does so by
+`constructor_telescope_at_compared_instance` (equal instances). The
+relaxed version is:
+
+    Field retyping. Let the block of `ind` have variance v, let u, u'
+    agree outside the positions Irrelevant in v, let `pars`, `pars'`
+    be parameter lists typed at u and at u' with `All2 up_shape pars pars'`
+    after conversion. If `ctx_inst typing Γ (pars ++ fields) (cstr_telescope .. u)`
+    then `ctx_inst typing Γ (pars' ++ fields) (cstr_telescope .. u')`.
+
+For one field of type `F` this reads: `a : F[u, pars]` implies
+`a : F[u', pars']`. It is proved field by field from the declaration
+side check `irr_free irr own F`, by showing that `F[u', pars']` is
+reached from `F[u, pars]` by a lift (so that `type_Raise` and
+`type_Conv` give the typing):
+
+* `F` closed and free of the level: the two types are equal.
+* `F` a parameter of sort `Type@{i}`, i irrelevant: `pars'` holds
+  `tUp s s' A` where `pars` holds `A`: `type_Raise`.
+* `F` an own occurrence `I@{abstract} params ..`: `conv_up_Ind` itself
+  after `type_Raise`.
+* `F = tProd na sA A B`: by `conv_up_Prod` when only the codomain
+  moves. When the DOMAIN moves (`A -> A` with `A` a lifted parameter)
+  the two types are `nat -> nat` and `tUp 0 1 nat -> tUp 0 1 nat`,
+  related by `conv_up_dom`; the annotation `sA` of the node moves too.
+* in general: a binary relation on types indexed by the derivation of
+  `F`, closed under the formers; this is the syntactic twin of the
+  parametricity lemma `irr_parametric` of `ModelSound.v` and has the
+  same case list.
+
+The lemma is not proved. It is the main open piece of steps 4 and 5.
+Unknown until tried: whether every former has the commutation rule
+the lemma needs (in particular `tCase`, `tFix`, `tProj` nodes inside
+a field type do not commute with a lift today; a field whose type is
+such a node at a moving parameter would be a counterexample, and then
+`irr_free` must reject that field or the level becomes Invariant).
+
+### 119.3 The indivisible unit
+
+The following must land in ONE commit, because each alone leaves
+either an open assumption false or a proof broken:
+
+1. `conv_up_Ind` in `convSpec0` with its case in both induction
+   principles and in the size function (about 30 files have one case
+   per conversion rule; the rule has typing premises only, so most
+   cases are one line).
+2. the case `dtca_Ind_irr` of `deep_type_ctor_agree` (note 118.4),
+   and a new branch in every proof that destructs it
+   (`PCUICConstructorObserver.v`, `PCUICNormalAppInjectivity.v`,
+   `PCUICComputationalNormalSound.v` at iota, projection and fixpoint,
+   `PCUICNormalFixCongruenceComplete.v`, `PCUICNormalStructuralComplete.v`,
+   `PCUICNormalContextComplete.v`).
+3. the relaxed `conv_iota_rel` and `dn_iota` of 119.2, with field
+   retyping.
+4. the set model cases: `up_ind_sem` (proved, 119.4) wired through
+   one new hypothesis of `Section Sound`, discharged by `em_var` and
+   `rm_var`; and at the arities stage of a recursive block the family
+   under construction must be invariant under the irrelevant levels,
+   which needs the bound of `Section BlockIrr` moved into the family
+   (its hypothesis `hsmall` is today proved from soundness at the
+   least fixed point, which would become circular).
+5. comparator, checker and Template comparison (116.6 as amended by
+   118.3 option A).
+
+### 119.4 What is proved of this today
+
+`setmodel/theories/ModelSound.v`, additive, no statement of the
+specification changed:
+
+* `irr_agree_cmp_variance`: two instances related by
+  `cmp_universe_instance_variance (eq_universe Σ) vr` give valuations
+  that agree outside the irrelevant positions.
+* `up_ind_sem`: under the hypothesis which `em_var` provides, the two
+  sides of `conv_up_Ind` denote the same set, and the left side is in
+  the sort. So the rule of note 118 is valid in the set model.
+
+### 119.5 The acceptance target, measured (2026-11-11)
+
+Target (user, relayed): the checker accepts the inductive declaration
+`typing` of `pcuic/theories/PCUICTyping.v` with its dependency
+closure. Measured with the extracted checker of `pipeline/`
+(`checker.exe --prop --rocq --bisect`) on environments quoted by
+`MetaRocq Quote Recursively` and printed by `ExportJsonEnv.print_env`:
+
+* the closure has 2733 declarations and 152 inductive blocks, 14 of
+  them with a variance (`sigma`, `sig`, `DefaultRelation`, `PExpr`,
+  `VarMap.t`, `Pol`, `Params`, `sigT`, `option`, `ex`, `list`, `eq`,
+  `prod` Irrelevant; `RingMicromega.Formula` Invariant). No block is
+  Covariant, so note 117 is not needed for this target as far as the
+  declarations go.
+* the earliest 300 declarations are ACCEPTED today.
+* the first rejection is declaration 301,
+  `MetaRocq.Common.Universes.LevelExprSet.Raw.Ok`, and the cause is
+  isolated by variants: `fun s : LevelExprSet.Raw.t => LevelExprSet.Raw.isok s`
+  is rejected, the same body with `s : list LevelExpr.t` is accepted.
+  `Raw.t` is `list@{max(Set,u0)} elt` with `elt : Type@{u0}` the sort
+  of a functor argument, and `isok` takes `list@{Set} (prod Level.t nat)`.
+  Two instances of the Irrelevant block `list` with no lift at the
+  root: class (i), derivable by the commutation rule read right to
+  left followed by `type_Lower`.
+* a minimal second case: with `p7 (A : Type) (x : A) : x = x`, the
+  declaration `p7 bool true : true = true` is rejected; `eq@{u}` at
+  the lifted `bool` against `eq@{Set} bool`: class (i), pair 2 of
+  116.1 (rule at `s' = Prop`, then `conv_up_refl`).
+
+Not measured: everything after declaration 301 (the first failure
+hides the rest; the export of more than about 1000 declarations in
+one piece runs out of memory at 48 GB, so the gate test for this
+target needs the extracted exporter or a chunked export). No
+rejection of class (ii) instance to instance, (iii) strict
+covariance, or (iv) unrelated, has been seen so far.
+
+## 120. Field retyping: what the proof needs, and a restricted grammar of field types as the fallback (decided, to review, 2026-11-11)
+
+Status: analysis only, nothing implemented. Written before any
+attempt at the lemma of 119.2, because it decides the size of the
+fragment.
+
+### 120.1 No counterexample found; why the general lemma is large
+
+`irr_free` (`PCUICAst.v`) reads sort nodes and instances and skips
+annotations. So in a field type the irrelevant level `i` can only
+enter through (a) a parameter whose own type mentions `i`, (b) an own
+occurrence of the block, (c) an annotation sort. Every other use of
+such a parameter `A : Type@{i}` at a fixed sort must go through a
+lift `tUp i k A` (otherwise a sort node with `i` would be needed), and
+two such lifts at the two instances are related by `conv_up_up`
+(`tUp 1 k (tUp 0 1 nat)` and `tUp 0 k nat`). I tried the shapes named
+by the coordinator:
+
+* a `tCase` with branches `tUp i k A`: the motive is a sort node, so
+  it is at a fixed level `k`; the two instances are convertible by
+  congruence and `conv_up_up`. Not a counterexample.
+* a `tLambda` whose DOMAIN is the moving parameter, inside an argument
+  of a constant, `P (tUp i k A) (fun x : A => x)`: the two instances
+  hold `fun x : nat => x` and `fun x : tUp 0 1 nat => x`, which no
+  congruence relates (the domains are not convertible); they are
+  equal only through function eta at the common type. Open: whether
+  the eta rule of `convSpec0` closes it.
+
+So the lemma is true in the model in general (it is `irr_parametric`),
+and I found no field accepted by `irr_free` for which it fails
+syntactically. But its proof in general is a binary relation over
+ALL typing rules ("the two instances of a term are convertible at the
+lifted type"), with a context version (a hypothesis of type `A`
+replaced by one of type `tUp s s' A`, which the context conversion
+lemmas do not cover), i.e. a development of the size of
+`PCUICContextConversionTyp.v` plus `PCUICInstTyp.v`.
+
+### 120.2 Decision: prove it on a grammar of field types, and make the check reject the rest
+
+Old text (Stage A, per constructor):
+
+    irr_free_let_bodies irr params && irr_free_context irr own c.(cstr_args)
+      && forallb (irr_free irr own) c.(cstr_indices)
+
+New text (planned): the same, and each argument type must be in the
+grammar `F`, where "moving" means a parameter whose type mentions an
+irrelevant level, or an earlier argument whose type is moving:
+
+    F ::= tProd na _ _ F F
+        | tSort s                      (s free of the irrelevant levels)
+        | a moving parameter, applied to arguments that are variables
+        | an own occurrence of the block at its parameters
+        | any term in which no moving variable occurs
+
+Retyping is then direct: `conv_up_Prod` and `conv_up_dom` for the
+first line, `type_Raise` for a parameter, `conv_upA_beta` for an
+applied family parameter, `conv_up_Ind` for an own occurrence, and
+equality for the last line. A field outside `F` makes the level
+Invariant for the quoter and rejected for the checker; nothing is
+shrunk silently, and the grammar can grow with the proof.
+
+Checked by reading (not by a run): the 14 variance blocks of the
+closure of `typing` (119.5) stay inside `F`: `list`, `option`, `prod`,
+`VarMap.t`, `Pol`, `PExpr` store parameters and own occurrences;
+`sigT`, `sig`, `ex`, `sigma` store `x : A` and `P x` with `P` a family
+parameter applied to a variable; `eq`, `DefaultRelation`, `Params`
+have no argument at a moving type. To be confirmed by running the new
+check on the quoted closure before it is committed.
+
+### 120.3 The request on `dtca_Ind_irr` (two lifts)
+
+When both sides are under a lift, `A = tUp s1 s' X` and
+`B = tUp s2 s'' Y`: the statement `DeepTypeCtorInjStatement` gives
+both typed at sorts and convertible at one `tSort S`, and
+`A : tSort s'`, `B : tSort s''` are their principal types, so `s'`
+and `s''` are related by `Chain` to `S` through unicity of typing up
+to `Chain`. The case will carry it explicitly, so that no user has to
+rederive it: add the premise `eq_sort Σ s' s''` to a constructor
+`under_lift_both`, replacing the two independent `under_lift`
+premises of 118.4 by one relation
+
+    lift_pair X Y A B ::= (A = X, B = Y, same sort)
+                        | (A = tUp sX s' X, B = Y, ind_sort@[u'] = s')
+                        | (A = X, B = tUp sY s' Y, ind_sort@[u] = s')
+                        | (A = tUp sX s' X, B = tUp sY s'' Y, eq_sort Σ s' s'')
+
+This is a change to the text planned in 118.4 only; nothing of it is
+in the tree.
 
 ## F. Spec changes awaiting review (condensed, from `fully-annotated-syntax`)
 
