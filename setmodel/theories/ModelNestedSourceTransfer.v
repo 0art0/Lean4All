@@ -141,7 +141,7 @@ Qed.
 
 Module ST.
 Section WithOrc1.
-Context {orc : NestedMvpInfer.mvp_orc}.
+Context {orc : NestedMvpInfer.mvp_orc} {ft : NestedMvpCompile.mvp_ftab}.
 
 
 Lemma map_eqS {A} (f h : A -> ZFSet) (l : list A) :
@@ -251,7 +251,7 @@ Proof. induction L in q |- *; cbn; [reflexivity|]. exact (IHL _). Qed.
 
 Section Container.
 Context {cf : checker_flags} (univs : ContextSet.t) (retro : Retroknowledge.t)
-  (rest : global_declarations) (kn tg : kername) (md : mutual_inductive_body) (g0 : genv).
+  (rest : global_declarations) (kn tg : kername) (md : mutual_inductive_body) (g0 : genv) (hftnil : NestedMvpCompile.mvp_ftl = []).
 Let mt := mvp_compile rest kn tg md.
 Let Σt := mk_global_env univs ((tg, InductiveDecl mt) :: rest) retro.
 Let gt := block_step g0 tg mt.
@@ -345,7 +345,7 @@ Proof.
   have hcmd : mvp_container rest (C, ui, k2) = Some cdecl by rw /mvp_container /= hlk.
   have hocc : mvp_ioccurrences_okb rest kn tg md.
   { move: transfer => /andP [/andP [h1 _] h2]. exact (mvp_ioccurrences_okb_of _ _ _ _ h1 h2). }
-  destruct (mvp_compile_icopies_certb rest kn tg md hocc copy deps _ hin) as (cmd & hc & cert).
+  destruct (mvp_compile_icopies_certb hftnil rest kn tg md hocc copy deps _ hin) as (cmd & hc & cert).
   rw hcmd in hc. injection hc as <-.
   destruct (proj1 (proj1 (mvp_copy_okb_spec rest kn tg md) copy) _ _ hin hcmd) as (cu & hargs & _).
   cbn [fst snd] in cert, hargs.

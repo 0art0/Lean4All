@@ -99,7 +99,7 @@ Ltac noccur_ihs k0 d0 := repeat match goal with |- context [id ?x] => change (id
      match goal with H : _ |- _ => apply H; [lia | rewrite -hK -Nat.add_succ_r; assumption | replace (D + (k0 - d0) - D) with (k0 - d0) by lia; assumption] end end.
 
 Section WithOrc1.
-Context {orc : mvp_orc}.
+Context {orc : mvp_orc} {ft : mvp_ftab}.
 
 Lemma noccur_between_subst1_gen b : forall k n d x, d <= k -> noccur_between (S k) n b ->
   noccur_between (k - d) n x -> noccur_between k n (subst [x] d b).
@@ -585,11 +585,11 @@ Proof.
     | (f_equal; try exact (IHt k); solve_all) ].
 Qed.
 
-Lemma mvp_copy_field_nondep C cmd k n t : All (fun v => exists m, closedn m v) (List.rev k.2) ->
+Lemma mvp_copy_field_nondep C cmd k n t : mvp_ftl = [] -> All (fun v => exists m, closedn m v) (List.rev k.2) ->
   noccur_between 0 n t ->
   noccur_between 0 n (nested_field_target target u o (mvp_copy_field Σ kn target md C cmd k n t)).
 Proof.
-  intros hs h. unfold mvp_copy_field, mvp_copy_field_m. generalize #|mvp_key_caps Σ kn target md k| => m.
+  intros hft hs h. unfold mvp_copy_field, mvp_copy_field_m. generalize #|mvp_key_caps Σ kn target md k| => m.
   destruct (mvp_classify C _ _ _ n t) eqn:ec.
   - destruct (mvp_classify_rec _ _ _ _ _ _ _ _ ec) as [-> _]. cbn in h |- *.
     rewrite forallb_app mvp_params_at_noccur /=; [lia|]. rewrite forallb_app mvp_cap_args_noccur /=; [lia|].
@@ -606,7 +606,7 @@ Proof.
   - rewrite mvp_view_c_target_o mvp_view_of_term_target.
     have h' : noccur_between 0 n (subst (List.rev k.2) n t@[k.1.2]).
     { apply (noccur_between_subst_closed _ 0 n _); [|exact hs]. by rewrite noccur_between_subst_instance. }
-    rewrite /mvp_beta_or. destruct mvp_beta eqn:eb; [|exact h']. exact (mvp_beta_noccur _ _ _ _ _ h' eb).
+    rewrite mvp_fix_red_noentry ?/mvp_ftcert ?hft // /mvp_beta_or. destruct mvp_beta eqn:eb; [|exact h']. exact (mvp_beta_noccur _ _ _ _ _ h' eb).
 Qed.
 End Fields.
 
@@ -1255,7 +1255,7 @@ Definition mvp_deps_gokb (w : bool) Σ kn target md : bool :=
 Notation mvp_deps_okb := (mvp_deps_gokb false).
 Notation mvp_deps_capb := (mvp_deps_gokb true).
 Section WithOrc2.
-Context {orc : mvp_orc}.
+Context {orc : mvp_orc} {ft : mvp_ftab}.
 
 
 Lemma mvp_depsgb_of_strict w Σ kn target {md} g nf q T : mvp_depsb Σ kn target md g nf q T -> mvp_depsgb w Σ kn target md g nf q T.
@@ -1980,16 +1980,16 @@ Qed.
     previous field check and whose previous copies are valid, the stage 3
     field check holds, the key set and the compiled target are the previous
     ones, and no copy field crosses a lift. *)
-Theorem mvp_k1_invariance Σ kn target md :
+Theorem mvp_k1_invariance Σ kn target md : mvp_ftl = [] ->
   mvp_fields_okb_s2 Σ kn target md = true -> mvp_copies_validb_s2 Σ kn target md = true ->
   mvp_fields_okb Σ kn target md = true /\
   mvp_keys Σ kn target md = mvp_keys_s2 Σ kn target md /\
   mvp_compile Σ kn target md = mvp_compile_s2 Σ kn target md /\
   (forall k cmd, In k (mvp_keys Σ kn target md) -> mvp_container Σ k = Some cmd -> mvp_key_noupb target k cmd).
 Proof.
-  intros hf hv. destruct (mvp_fields_okb_s2_spec _ _ _ _ hf) as [h1 hi]. split; [exact h1|].
+  intros hft hf hv. destruct (mvp_fields_okb_s2_spec _ _ _ _ hf) as [h1 hi]. split; [exact h1|].
   have hn := mvp_copies_validb_s2_nonew _ _ _ _ hv. split; [exact (mvp_keys_eq_s2 _ _ _ _ hi)|]. split.
-  - exact (mvp_compile_eq_s2 _ _ _ _ hi hn).
+  - exact (mvp_compile_eq_s2 _ _ _ _ hi hft hn).
   - intros k cmd hk hc. apply mvp_key_nonewb_noup. apply (hn k cmd); [|exact hc].
     by rewrite -(mvp_keys_eq_s2 _ _ _ _ hi).
 Qed.
@@ -3841,6 +3841,83 @@ Proof.
   apply eqb_eq in e. exists j, b, a0. repeat split; try assumption.
   - by rewrite e.
   - by destruct (ind_indices b).
+Qed.
+
+(** Run 16 (table): a reduction certificate [c] of the copy-field table,
+    checked on a key-specialised fixed field [t] with reduct [t'].  The
+    target occurrence is abstracted to a hole ([mvp_habs] is untrusted, the
+    round trip is checked), the abstracted term is inferred in [D] under the
+    hole binder, and the certificate is replayed there.  Restricted to blocks
+    without parameters and index-free hole bodies. *)
+Definition mvp_tbl_red_at (c : NestedMvpNorm.mvp_nc) (t t' : term) (j : nat) (b : one_inductive_body) : bool :=
+  let H := mvp_hole_ref 0 j in
+  let t0 := mvp_habs H 0 t in
+  is_nil md.(ind_params) && (subst [H] 0 t0 == t) && closedn 1 t0 && closedu 0 t0 &&
+  is_nil b.(ind_indices) && mvp_sort_free b.(ind_sort) &&
+  isSome (mvp_infer_xa (lookup_global D) mvp_mono_inst mvp_sort_free [mvp_hole_decl b.(ind_sort)] t0) &&
+  match NestedMvpNorm.mvp_nred (lookup_global D) c t0 with
+  | Some t0' => (subst [H] 0 t0' == t') && closedu 0 t0'
+  | None => false end.
+
+Definition mvp_tbl_redb (c : NestedMvpNorm.mvp_nc) (t t' : term) : bool :=
+  existsb (fun j => match nth_error md.(ind_bodies) j with
+    | Some b => mvp_tbl_red_at c t t' j b
+    | None => false end) (seq 0 #|md.(ind_bodies)|).
+
+(** The reduction oracle read by the model certificate: only fields with a
+    table entry; [false] at the empty table. *)
+Definition mvp_nokb (t t' : term) : bool :=
+  match mvp_ftcert t with Some c => mvp_tbl_redb c t t' | None => false end.
+
+Lemma mvp_nokb_nil t t' : mvp_ftl = [] -> mvp_nokb t t' = false.
+Proof. rewrite /mvp_nokb /mvp_ftcert. by move=> ->. Qed.
+
+(** The gate conjunct: every table entry that reduces is checked. *)
+Definition mvp_tbl_okb : bool :=
+  forallb (fun p => match NestedMvpNorm.mvp_nred (lookup_global D) p.2 p.1 with
+    | Some t' => mvp_tbl_redb p.2 p.1 t'
+    | None => true end) mvp_ftl.
+
+Lemma mvp_tbl_okb_nil (hft : mvp_ftl = []) : mvp_tbl_okb.
+Proof. by rewrite /mvp_tbl_okb hft. Qed.
+
+Lemma mvp_tbl_okb_nokb t c t' : mvp_tbl_okb -> mvp_ftcert t = Some c ->
+  NestedMvpNorm.mvp_nred (lookup_global D) c t = Some t' -> mvp_nokb t t'.
+Proof.
+  rewrite /mvp_tbl_okb /mvp_nokb /mvp_ftcert. intros hok.
+  destruct (find (fun p => p.1 == t) mvp_ftl) as [[t1 c1]|] eqn:hf; [|discriminate].
+  cbn. intros [= <-] hr.
+  have hin := find_some _ _ hf. destruct hin as [hin e]. cbn in e. apply eqb_eq in e. subst t1.
+  have := proj1 (forallb_forall _ _) hok _ hin. cbn. by rewrite hr.
+Qed.
+
+Lemma mvp_tbl_redb_inv c t t' : mvp_tbl_redb c t t' = true ->
+  ∑ j b t0 t0', nth_error md.(ind_bodies) j = Some b /\ md.(ind_params) = [] /\
+    t = subst [mvp_hole_ref 0 j] 0 t0 /\ t' = subst [mvp_hole_ref 0 j] 0 t0' /\
+    closedn 1 t0 /\ closedu 0 t0 /\ closedu 0 t0' /\ b.(ind_indices) = [] /\ mvp_sort_free b.(ind_sort) /\
+    (exists T, mvp_infer_xa (lookup_global D) mvp_mono_inst mvp_sort_free [mvp_hole_decl b.(ind_sort)] t0 = Some T) /\
+    NestedMvpNorm.mvp_nred (lookup_global D) c t0 = Some t0'.
+Proof.
+  rewrite /mvp_tbl_redb. intros h.
+  have [j _ hj] : { j : nat & In j (seq 0 #|md.(ind_bodies)|) & (match nth_error md.(ind_bodies) j with
+    | Some b => mvp_tbl_red_at c t t' j b | None => false end) = true }.
+  { move: h. generalize (seq 0 #|md.(ind_bodies)|). intros l h.
+    induction l as [|x l ih]; cbn [existsb] in h; [discriminate|].
+    move: h. set (f := match nth_error md.(ind_bodies) x with Some b => _ | None => false end).
+    destruct f eqn:hx; intros h.
+    - exists x; [now left|exact hx].
+    - destruct (ih h) as [y hy hy']. exists y; [now right|exact hy']. }
+  destruct (nth_error md.(ind_bodies) j) as [b|] eqn:hb; [|discriminate].
+  move: hj. rewrite /mvp_tbl_red_at. set (t0 := mvp_habs _ 0 t).
+  destruct (mvp_infer_xa _ _ _ _ t0) as [T|] eqn:hT; [|by rewrite !andb_false_r andb_false_l].
+  destruct (NestedMvpNorm.mvp_nred _ c t0) as [t0'|] eqn:hr; [|by rewrite andb_false_r].
+  move/andP => [/andP [/andP [/andP [/andP [/andP [/andP [hp e] c1] c2] hi] hs] _] /andP [e' c3]].
+  apply eqb_eq in e. apply eqb_eq in e'. exists j, b, t0, t0'. repeat split; try assumption.
+  - by destruct (ind_params md).
+  - by rewrite e.
+  - by rewrite e'.
+  - by destruct (ind_indices b).
+  - by exists T.
 Qed.
 
 Definition mvp_arg_capb (caps : list nested_binder) (ui : Instance.t) (a : term) (p : context_decl) : bool :=

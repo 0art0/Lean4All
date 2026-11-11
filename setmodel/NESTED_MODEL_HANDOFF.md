@@ -10107,6 +10107,91 @@ Admitted/admit/Axiom/Parameter in the diffs.
 
 ### Item 3, run 11 stage 3: M1 measured, design note for normalization interleaved with copies, 2026-11-11
 
+**RESUME HERE (run 16 stage 5, probes only: synthetic M3 measured, 2026-11-11).**
+Probe `scratchpad/r17/M3.v` (not committed). Container `zall (A : Type0) (P : A -> Type0) : list A -> Type0`
+(`znil`, `zcons (a : A) (p : P a) (l : list A) (v : zall A P l)`); constant
+`odt := fun (P : nat -> Type0) (k d : nat) => P k` (stands for `on_def_type`).
+- M3a: `T := leaf | node (l : list nat) (v : zall nat (fun d => odt (fun _ => T) 0 d) l)`.
+  - Nine of the eleven cap conjuncts are true, including `mvp_copy_capb` (the run 15 hole arm accepts the
+    opaque key). `mvp_copies_validb` is false without the table, as expected. Note: the probe's
+    annotations must use `Sort.sort_of_product` sorts; `mvp_infer_xa` compares sorts syntactically.
+  - The copy field `P a` specialises to `(fun d => odt (fun _ => T) 0 d) a`. The certificate
+    `nc_seq nc_beta (nc_seq (nc_fun (nc_fun (nc_fun nc_delta))) (nc_seq (nc_fun (nc_fun nc_beta))
+    (nc_seq (nc_fun nc_beta) (nc_seq nc_beta nc_beta))))` reduces it to `tInd tg 0`.
+  - With that entry, `mvp_nested_cap_okb (ft := table)` is TRUE, but `mvp_tbl_okb` is FALSE, so
+    `mvp_env_okb_n` refuses.
+  - Reason: the field is OPEN (it mentions the earlier field `a`), and the stage 3 replay checker
+    requires `closedn 1` after hole abstraction, i.e. typing under the hole alone. M2's field was closed.
+- M3b (block parameter `n : nat`, key `fun d => odt (fun _ => T n) n d`): `mvp_keys` finds no key and
+  `mvp_fields_okb` is false. So a key that is open in the block parameters is refused before the hole arm
+  is reached. The approved hole-arm widening alone does not reach M3b; the key enumeration and
+  `mvp_fields_okb` would have to accept parameter-open keys too. Not attempted.
+- Design for M3a (not implemented):
+  - Give `nok` the field domain list: `nok D t t'`, where `hnok` assumes
+    `forall i B, nth_error D i = Some B -> mvp_wfc 0 B -> γ i ∈ interp B`. Factor this membership out of
+    `tau_spec_beta`, which already proves it for `fd ++ rev capTs`.
+  - Replay under `hole :: map vass D` for the closed domain entries.
+  - Move the gate check from the per-table `mvp_tbl_okb` into a per-field recursion mirroring
+    `mvp_beta_fieldsb`'s `fd` (`mvp_beta_fdoms fd cd q`, `mvp_beta_spec k q dc`), and thread it through
+    `tau_copy_ifields_certb`.
+  - This restates the stage 3 internal lemmas (`mvp_nokb`, `tau_nok_sound`, `tau_spec_beta`'s `nok`
+    disjunct); public statements are unchanged.
+
+**RESUME HERE (run 16: decision 3 option (i) done, opaque-key M2 accepted under `_n`, 2026-11-11).**
+Commits `18b957db3` (stage 1), `fe3d3ac5e` (stage 2), `1a0a18448` (stage 3), `71ddda873` (stage 4).
+*Correction to run 15 stage 3:* for M2 `mvp_beta tg sfld = None`. The specialised copy field is
+`App(Lam(Case ..), O)` and `mvp_beta_leaf` needs a `tInd target` head after the lambda body, so the field
+is NOT β-recognised. The hook therefore sits on the `None` branch.
+- Stage 1 (NestedMvpCompile). `Class mvp_ftab := { mvp_ftl : list (term × mvp_nc) }` with the default
+  instance `mvp_ft_nil` (empty table) and `mvp_ftcert t` (lookup by `==` on the specialised field). In
+  section Compile, `{ft}` and `mvp_fix_red t`: `mvp_beta` if `Some`; else, if the table has an entry `c`
+  and `mvp_nred (lookup_global Σ) c t = Some t'`, then `t'`; else `t`. The mk_fixed arm of
+  `mvp_copy_field_m` uses it. The old function is frozen as `mvp_copy_field_m_r15`. Lemmas
+  `mvp_copy_field_m_noentry` (no entry gives r15) and `mvp_copy_field_m_nil` (empty table gives r15, by
+  conversion). The table is consulted only on the `None` branch of `mvp_beta` (narrower than the ruling
+  allows). `Some` + table is not implemented because M2 does not need it.
+- Stage 2 (typing, generic in ft). `NestedMvpNorm` soundness now only needs
+  `lk k = Some d -> lookup_env Σ k = Some d` (`mvp_lk_weak` gives it from the old hypothesis); this is
+  needed because `lookup_global D` is a prefix of `Σt`. New `NestedMvpNctConv.v`: `ncv_rel` (field
+  targets pairwise convertible in every context) and `nct_conv` (`nested_constructor_typed` is stable
+  under it and under context conversion). `ncv_rel_nconv`, `ncv_rel_mvp_fields`, `ncv_rel_prepend`.
+  CtorTyping: the old copy-constructor proofs are kept for `mvp_copy_constructor_r15`
+  (`copy_ncc_typed_r15`, `copy_ncc_indices_r15`, `copy_fields_typed` on `_r15` fields). The new
+  `copy_ncc_typed`/`copy_ncc_indices` (same statements) transport by `copy_field_conv`, where the
+  certificate case is `mvp_nred_sound` in `Σt`. Reason: M2's only field is a lead field, and the literal
+  lead-context invariants of `copy_fields_typed` do not survive a rewrite. `{ft}` is threaded through
+  NestedMvpTarget, CtorTyping, BodyCheck, ParsFit, GenericBlockRealization.
+- Stage 3 (model). `NestedMvpInferX.mvp_infer_xa` is `mvp_infer_x` plus `tApp`, sound, with
+  `mvp_infer_xa_hole_sound`; `mvp_infer_x` is unchanged. NestedMvpTarget adds the replay checker
+  `mvp_tbl_red_at`/`mvp_tbl_redb`, `mvp_nokb`, and the gate conjunct `mvp_tbl_okb`.
+  - `mvp_tbl_red_at` abstracts the target occurrence with the untrusted `mvp_habs` (round trip checked).
+    It then requires `closedn 1`, `closedu`, a block without parameters, an index-free hole body and
+    `mvp_sort_free`, types the term under the hole binder with `mvp_infer_xa` in `lookup_global D`, and
+    replays the certificate there (result substituted back must equal the target field).
+  - `mvp_tbl_okb_nil`: vacuous at the empty table.
+  TauCorr: the ik_fixed arm of `tau_ifield_certb` gains `|| nok (tau_spec q tc) tt` with the semantic
+  hypothesis `hnok` (old behaviour: `nok := fun _ _ => false`). TauSource: `tau_nok_sound` realizes
+  `mvp_nokb` by replaying the certificate in `Σr`/`g0` (`mvp_nred_typed`, `realized_sound_in`) with the
+  hole interpreted by the target body (`tau_direct_small`). TauCert handles the entry using `htbl`.
+  The closed-gate path (MvpCorr, SourceTransfer, NewInd, Env WithOrc1/2 closed lemmas) takes
+  `hftnil : mvp_ftl = []`. `nested_tau_cons_checked(_gen)` take `mvp_tbl_okb`, discharged at nil.
+- Stage 4 (ModelNestedEnv, Normalizing). The run 15 gate, interpretation and theorem are frozen as
+  `mvp_env_okb_n_r15`/`genv_checked_n_r15`/`nested_env_model_n_r15`. New arm
+  `mvp_nested_tbl_okb ncs := mvp_tbl_okb && mvp_nested_cap_okb` at `ft := mvp_ft_of = {| mvp_ftl := ncs |}`.
+  The certificate table `ncs` doubles as the copy-field table, so public statements are unchanged.
+  `mvp_env_okb_n := (run 15 alternatives || new arm) && rest`. Lemmas `mvp_env_okb_n_of_r15`,
+  `genv_checked_n_r15_eq` (previous models unchanged), `nested_block_n_r15`, `nested_env_model_n`.
+- Milestone. `ModelNestedEnvTests.r16_M2_tbl`/`r16_M2_env` (vm_compute):
+  - `mvp_beta = None`;
+  - the new arm is true with `[(sfld, nc_seq nc_beta nc_iota)]` and false with `[]`;
+  - the run 15 alternatives are false for both tables;
+  - `mvp_env_okb_n` is true / false on `M2 :: envZ`.
+- Deviations: the hook is on the `None` branch only. The table is keyed by the key-specialised copy
+  field, not by a (key, field) pair. The replay needs a block without parameters and an index-free
+  hole body (M3 needs open-in-params: the next item).
+- Next: widen the hole arm (a0 open in the parameters; old arm frozen, `old || new`), then M3, let-in
+  (ii), then re-measure.
+
 **RESUME HERE (run 15 stage 3, docs only: decision 3 needs a ruling, 2026-11-11).**
 Before starting decision 3 I read `mvp_copy_field_m` (NestedMvpCompile.v:2731). For M2 the copy field
 `tApp key' O` *is* recognised by `mvp_beta`: it β-reduces to `match O with O => T | S _ => nat end`.

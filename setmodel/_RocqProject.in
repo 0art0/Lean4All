@@ -334,6 +334,7 @@ theories/NestedMvpInferX.v
 theories/NestedMvpInferXTests.v
 theories/NestedMvpNormTests.v
 theories/NestedMvpNormPass.v
+theories/NestedMvpNctConv.v
 theories/NestedMvpStripPass.v
 theories/NestedMvpCtxInst.v
 theories/SupportedNestedDec.v

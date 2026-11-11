@@ -3696,4 +3696,30 @@ Module ModelNestedEnvTests (Import Z : IZFU) (Import C : ChoiceOp Z).
      mvp_copies_validb r14_envZ nm_source r14_tg r15_M2) = (false, true, true, false).
   Proof. vm_compute; reflexivity. Qed.
 
+  (** Run 16: the copy-field table arm of [mvp_env_okb_n].  The single
+      container field [f O] of [zbox], specialised at the key, is
+      [(fun j => match j with O => T | S _ => nat end) O]; [mvp_beta] does not
+      reduce it ([None]), the table entry [nc_seq nc_beta nc_iota] reduces it
+      to the target occurrence.  Accepted with the entry, refused without. *)
+  Definition r16_fld : term :=
+    match r14_zbox_block.(ind_bodies) with
+    | b :: _ => match b.(ind_ctors) with
+      | c :: _ => match c.(cstr_args) with d :: _ => d.(decl_type) | [] => tRel 0 end
+      | [] => tRel 0 end
+    | [] => tRel 0 end.
+  Definition r16_sfld := subst (List.rev r15_k0.2) 0 (subst_instance r15_k0.1.2 r16_fld).
+  Definition r16_ncs : list (term × mvp_nc) := [(r16_sfld, nc_seq nc_beta nc_iota)].
+  Example r16_M2_tbl :
+    (mvp_beta r14_tg r16_sfld,
+     mvp_nested_tbl_okb r16_ncs r14_envZ nm_source r15_M2,
+     mvp_nested_tbl_okb [] r14_envZ nm_source r15_M2,
+     mvp_block_okb_n_r15 r16_ncs r14_envZ nm_source r15_M2,
+     mvp_block_okb_n_r15 [] r14_envZ nm_source r15_M2) = (None, true, false, false, false).
+  Proof. vm_compute; reflexivity. Qed.
+  Example r16_M2_env :
+    (mvp_env_okb_n r16_ncs ((nm_source, InductiveDecl r15_M2) :: r14_envZ),
+     mvp_env_okb_n [] ((nm_source, InductiveDecl r15_M2) :: r14_envZ),
+     mvp_env_okb_n r16_ncs r14_envZ) = (true, false, true).
+  Proof. vm_compute; reflexivity. Qed.
+
 End ModelNestedEnvTests.

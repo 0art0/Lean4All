@@ -160,11 +160,18 @@ Lemma mvp_nred_seq c1 c2 t t1 t2 :
   mvp_nred c1 t = Some t1 -> mvp_nred c2 t1 = Some t2 -> mvp_nred (nc_seq c1 c2) t = Some t2.
 Proof. cbn. by move=> -> ->. Qed.
 
+(** Run 16: soundness only needs the lookup to agree with the environment
+    where it succeeds ([lk] may be the lookup of a prefix of the
+    environment); [mvp_lk_weak] derives this from the agreement everywhere. *)
+Lemma mvp_lk_weak (Σ0 : global_env) (hlk : forall k, lk k = lookup_env Σ0 k) :
+  forall k d, lk k = Some d -> lookup_env Σ0 k = Some d.
+Proof. intros k d e. by rewrite -hlk. Qed.
+
 Section Sound.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
   {gcc : GuardCheckerCorrect}.
 Context (Σ : global_env_ext) (wfΣ : wf Σ)
-  (hlk : forall k, lk k = lookup_env Σ.1 k).
+  (hlk : forall k d, lk k = Some d -> lookup_env Σ.1 k = Some d).
 
 Lemma mvp_nc_refl {Γ t A} : Σ ;;; Γ |- t : A -> convSpec0 typing Σ Γ t t A.
 Proof. exact (conv_Refl typing Σ Γ t A). Qed.
@@ -206,7 +213,7 @@ Proof.
   destruct (cst_body cb) as [b|] eqn:hb; [|discriminate]. cbn. intros [= <-].
   destruct (PCUICAlphaAdmissible.inversion_tConst ht) as [decl [hw [hd hc]]].
   have hd' : declared_constant Σ kc cb.
-  { apply lookup_global_Some_if_In. have e := hlk kc. rewrite /lookup_env in e. rewrite -e. exact hl. }
+  { apply lookup_global_Some_if_In. have e := hlk kc _ hl. rewrite /lookup_env in e. exact e. }
   have e : decl = cb.
   { have h1 := declared_constant_to_gen (wfΣ := wfΣ) hd.
     have h2 := declared_constant_to_gen (wfΣ := wfΣ) hd'.
@@ -230,7 +237,7 @@ Proof.
   apply eqb_eq in ei, er, eu, el, en. subst i u.
   have hd : declared_inductive Σ ci.(ci_ind) mdecl idecl.
   { split; [|exact hi]. apply lookup_global_Some_if_In.
-    have e := hlk ci.(ci_ind).(inductive_mind). rewrite /lookup_env in e. rewrite -e. exact hl. }
+    have e := hlk ci.(ci_ind).(inductive_mind) _ hl. rewrite /lookup_env in e. exact e. }
   refine (PCUICComputationalNormalSound.ComputationalSoundness.iota_step_comparison_sound wfΣ hd er hbr el _ hk en ht).
   apply PCUICNormalSound.normal_instance_eqb_spec. reflexivity.
 Qed.

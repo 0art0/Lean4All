@@ -21,7 +21,7 @@ Set Default Goal Selector "!".
 (** The checked container arguments of [mvp_args_okb] (stated against the
     source block) are direct occurrences of the compiled target at its own
     parameters (stated against the compiled block). *)
-Lemma mvp_direct_arg_ok_compiled Σ kn target md ui a p : kn <> target ->
+Lemma mvp_direct_arg_ok_compiled {ft : mvp_ftab} Σ kn target md ui a p : kn <> target ->
   mvp_direct_arg_ok target md ui a p -> p.(decl_body) = None ->
   exists j body, a = tInd (mkInd target j) (Instance.of_level_instance (abstract_instance (mvp_compile Σ kn target md).(ind_universes)))
       (mvp_params_at (mvp_compile Σ kn target md).(ind_npars) 0) /\
@@ -34,7 +34,7 @@ Proof.
 Qed.
 
 (** G7b-1: the same for a direct argument at closed index arguments. *)
-Lemma mvp_idirect_arg_compiled Σ kn target md ui a p : kn <> target ->
+Lemma mvp_idirect_arg_compiled {ft : mvp_ftab} Σ kn target md ui a p : kn <> target ->
   mvp_idirect_arg_mb None Σ target md 0 ui a p = true -> p.(decl_body) = None ->
   exists j body idx, a = tInd (mkInd target j) (Instance.of_level_instance (abstract_instance (mvp_compile Σ kn target md).(ind_universes)))
       (mvp_params_at (mvp_compile Σ kn target md).(ind_npars) 0 ++ idx) /\
@@ -56,7 +56,7 @@ Proof. destruct s; cbn; try discriminate; reflexivity. Qed.
 
 (** The compiled target has the source's parameter telescope, so the
     target parameters fit exactly when the source parameters do. *)
-Lemma mvp_compile_pars_fit g D kn target md w Bs :
+Lemma mvp_compile_pars_fit {ft : mvp_ftab} g D kn target md w Bs :
   forallb is_assumption md.(ind_params) -> md.(ind_npars) = #|md.(ind_params)| ->
   pars_fit g md w Bs -> pars_fit g (mvp_compile D kn target md) w Bs.
 Proof.
@@ -65,7 +65,7 @@ Proof.
 Qed.
 
 Section ParsFit.
-Context {cf : checker_flags} (Σ : global_env) (wellformed : wf Σ) (modeled : env_model Σ)
+Context {ft : mvp_ftab} {cf : checker_flags} (Σ : global_env) (wellformed : wf Σ) (modeled : env_model Σ)
   kt mt psel (ishape : iblock_shape mt psel) (declared : declared_minductive Σ kt mt)
   φ u (instance : consistent_instance_ext (Σ,φ) mt.(ind_universes) u)
   v (valid : satisfies v (global_ext_constraints (Σ,φ))).

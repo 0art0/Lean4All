@@ -23,6 +23,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICReflect PCUICLiftSubst PCUICClosed PCUICInductiveRenaming.
 From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMvpIContainer NestedMutualSyntax NestedMutualDeclarations.
+From MetaRocq.SetModel Require Import NestedMvpNorm.
 From Stdlib Require Import ssreflect ssrbool.
 
 (** The canonical parameter references at depth [depth] (as
@@ -533,6 +534,22 @@ Definition mvp_set_sort (s : sort) (d : context_decl) : context_decl :=
 
 Lemma mvp_set_sort_id d : mvp_set_sort d.(decl_sort) d = d.
 Proof. now destruct d. Qed.
+
+(** Run 16 (decision 3, ruling (i)): the copy-field certificate table.  An
+    entry [(t, c)] says that a key-specialised fixed copy field [t] that the
+    β recogniser does not reduce is read at its reduct [mvp_nred c t] (the
+    certificate is replayed, nothing is trusted).  The table is a class so
+    that it can be threaded like the oracle [mvp_orc]; the global instance
+    is the EMPTY table, at which the compiler is convertible to the run 15
+    compiler ([mvp_copy_field_m_nil]); every gate arm before run 16 uses it. *)
+Class mvp_ftab := { mvp_ftl : list (term × mvp_nc) }.
+#[global] Instance mvp_ft_nil : mvp_ftab | 100 := {| mvp_ftl := [] |}.
+
+Definition mvp_ftcert {ft : mvp_ftab} (t : term) : option mvp_nc :=
+  option_map snd (find (fun p => p.1 == t) mvp_ftl).
+
+Lemma mvp_ftcert_nil t : @mvp_ftcert mvp_ft_nil t = None.
+Proof. reflexivity. Qed.
 
 Section Compile.
 Context (Σ : global_declarations) (kn target : kername) (md : mutual_inductive_body).
@@ -2728,7 +2745,8 @@ Proof. rewrite /mvp_view_c. destruct mvp_inner_keys; [reflexivity|apply mvp_view
 Lemma mvp_view_c_nil v : mvp_inner_keys = [] -> mvp_view_c v = v.
 Proof. by rewrite /mvp_view_c => ->. Qed.
 
-Definition mvp_copy_field_m (C : kername) (cmd : mutual_inductive_body) (k : mvp_key) (m q : nat) (tc : term)
+(** The run 15 copy field, frozen. *)
+Definition mvp_copy_field_m_r15 (C : kername) (cmd : mutual_inductive_body) (k : mvp_key) (m q : nat) (tc : term)
   : nested_field_view :=
   let n := cmd.(ind_npars) in
   let uv := abstract_instance cmd.(ind_universes) in
@@ -2744,8 +2762,56 @@ Definition mvp_copy_field_m (C : kername) (cmd : mutual_inductive_body) (k : mvp
     mvp_view_c (mvp_view_of_term target mvp_instance (mvp_beta_or target (subst (List.rev k.2) q (subst_instance k.1.2 tc))))
   end.
 
+(** Run 16: the fixed copy field.  A field the β recogniser reduces is read
+    at its β-reduct as before; otherwise, when the table has an entry for the
+    key-specialised field and the certificate replays, at the reduct. *)
+Context {ft : mvp_ftab}.
+
+Definition mvp_fix_red (t : term) : term :=
+  match mvp_beta target t with
+  | Some t' => t'
+  | None =>
+    match mvp_ftcert t with
+    | Some c => match mvp_nred (lookup_global Σ) c t with Some t' => t' | None => t end
+    | None => t
+    end
+  end.
+
+Lemma mvp_fix_red_noentry t : mvp_ftcert t = None -> mvp_fix_red t = mvp_beta_or target t.
+Proof. rewrite /mvp_fix_red /mvp_beta_or => ->. by destruct mvp_beta. Qed.
+
+Definition mvp_copy_field_m (C : kername) (cmd : mutual_inductive_body) (k : mvp_key) (m q : nat) (tc : term)
+  : nested_field_view :=
+  let n := cmd.(ind_npars) in
+  let uv := abstract_instance cmd.(ind_universes) in
+  let ref b d idx := nfv_container (mkInd C b) k.1.2 k.2 (mvp_params_at mvp_npars (m + d))
+    (mvp_cap_args m d ++ map (fun t => subst (List.rev k.2) d (subst_instance k.1.2 t)) idx) (mvp_base k + b) in
+  match mvp_classify C uv n (mvp_icounts cmd) q tc with
+  | mk_rec b idx => ref b q idx
+  | mk_pi na s1 s2 X b idx =>
+    nfv_product na (subst_instance k.1.2 s1) (mvp_key_sort k cmd (subst_instance k.1.2 s2))
+      (subst (List.rev k.2) q (subst_instance k.1.2 X)) (ref b (S q) idx)
+  | mk_fixed =>
+    (* G6 (A): a recognised β-field is read at its β-reduct *)
+    mvp_view_c (mvp_view_of_term target mvp_instance (mvp_fix_red (subst (List.rev k.2) q (subst_instance k.1.2 tc))))
+  end.
+
+(** Without an entry for the key-specialised field, the field is the run 15
+    one. *)
+Lemma mvp_copy_field_m_noentry C cmd k m q tc :
+  mvp_ftcert (subst (List.rev k.2) q (subst_instance k.1.2 tc)) = None ->
+  mvp_copy_field_m C cmd k m q tc = mvp_copy_field_m_r15 C cmd k m q tc.
+Proof.
+  intros h. rewrite /mvp_copy_field_m /mvp_copy_field_m_r15. destruct mvp_classify; try reflexivity.
+  by rewrite mvp_fix_red_noentry.
+Qed.
+
 Definition mvp_copy_field (C : kername) (cmd : mutual_inductive_body) (k : mvp_key) (q : nat) (tc : term)
   : nested_field_view := mvp_copy_field_m C cmd k #|mvp_key_caps k| q tc.
+
+(** The run 15 copy field (frozen). *)
+Definition mvp_copy_field_r15 (C : kername) (cmd : mutual_inductive_body) (k : mvp_key) (q : nat) (tc : term)
+  : nested_field_view := mvp_copy_field_m_r15 C cmd k #|mvp_key_caps k| q tc.
 
 (** G2: the fields of a copy are the container's fields read at the
     occurrence instance [k.1.2].  Classification reads the raw field (whose
@@ -2944,6 +3010,13 @@ Definition mvp_copy_constructor C cmd k (c : constructor_body) : ident * nested_
      (mvp_fields (mvp_copy_field C cmd k) 0 (mvp_copy_sorts C cmd k 0 (List.rev (mvp_inst_sorts k.1.2 c.(cstr_args))))
        (fun q => mvp_params_at mvp_npars (m + q) ++ mvp_cap_args m q ++ mvp_copy_cindices k c q))).
 
+(** Run 16: the run 15 copy constructor (frozen; no certificate table). *)
+Definition mvp_copy_constructor_r15 C cmd k (c : constructor_body) : ident * nested_constructor_view :=
+  let m := #|mvp_key_caps k| in
+  (c.(cstr_name), nested_parameters_prepend (mvp_key_caps k)
+     (mvp_fields (mvp_copy_field_r15 C cmd k) 0 (mvp_copy_sorts C cmd k 0 (List.rev (mvp_inst_sorts k.1.2 c.(cstr_args))))
+       (fun q => mvp_params_at mvp_npars (m + q) ++ mvp_cap_args m q ++ mvp_copy_cindices k c q))).
+
 (** G5: the copy of an indexed container body has the container indices
     under the key substitution; the [i]-th index (outermost first) lies
     below [i] earlier indices. *)
@@ -2998,7 +3071,7 @@ Definition mvp_ref_copy_field_m (C : kername) (cmd : mutual_inductive_body) (k :
     nfv_product na (subst_instance k.1.2 s1) (subst_instance k.1.2 s2)
       (subst (List.rev k.2) q (subst_instance k.1.2 X)) (ref b (S q) idx)
   | mk_fixed =>
-    mvp_view_of_term target mvp_instance (mvp_beta_or target (subst (List.rev k.2) q (subst_instance k.1.2 tc)))
+    mvp_view_of_term target mvp_instance (mvp_fix_red (subst (List.rev k.2) q (subst_instance k.1.2 tc)))
   end.
 Definition mvp_ref_copy_field (C : kername) (cmd : mutual_inductive_body) (k : mvp_key) (q : nat) (tc : term)
   : nested_field_view := mvp_ref_copy_field_m C cmd k #|mvp_key_caps k| q tc.
@@ -3412,11 +3485,11 @@ Proof.
   apply map_ext_in => c hc. exact (mvp_original_constructor_eq_s2 b c hb hc).
 Qed.
 
-Lemma mvp_copy_fields_eq_s2 C cmd k T res : forall q, mvp_fields_nonewb k q T ->
+Lemma mvp_copy_fields_eq_s2 C cmd k T res : mvp_ftl = [] -> forall q, mvp_fields_nonewb k q T ->
   mvp_fields (mvp_copy_field C cmd k) q (mvp_copy_sorts C cmd k q T) res =
   mvp_fields (mvp_copy_field_s2 C cmd k) q (mvp_copy_sorts_s2 C cmd k q T) res.
 Proof.
-  induction T as [|d T IH]; intros q; [reflexivity|]. cbn [mvp_fields_nonewb]. move=> /andP [h0 hT].
+  intros hft. induction T as [|d T IH]; intros q; [reflexivity|]. cbn [mvp_fields_nonewb]. move=> /andP [h0 hT].
   cbn [mvp_copy_sorts mvp_copy_sorts_s2 mvp_fields mvp_set_sort decl_name decl_sort decl_type]. rewrite (IH _ hT).
   have hb : mvp_beta_s2 target (subst (List.rev k.2) q (subst_instance k.1.2 d.(decl_type))) = None ->
             mvp_beta target (subst (List.rev k.2) q (subst_instance k.1.2 d.(decl_type))) = None.
@@ -3427,34 +3500,34 @@ Proof.
     destruct (mvp_beta_src_some _ _ _ es) as [e1 [t' e2]]. by rewrite (hb e1) in e2.
   - rewrite /mvp_copy_field /mvp_copy_field_s2 /mvp_copy_field_m /mvp_copy_field_m_s2. cbv zeta. rewrite -mvp_key_caps_eq_s2.
     destruct mvp_classify; rewrite -?mvp_base_eq_s2 -?mvp_key_sort_eq_s2 -?mvp_key_caps_eq_s2 //.
-    by rewrite (mvp_view_c_nil _ (mvp_inner_keys_nil mvp_src_r9_of_s2)) (mvp_beta_or_of_s2 _ _ hb).
+    by rewrite (mvp_view_c_nil _ (mvp_inner_keys_nil mvp_src_r9_of_s2)) mvp_fix_red_noentry ?(mvp_beta_or_of_s2 _ _ hb) /mvp_ftcert ?hft.
 Qed.
 
-Lemma mvp_copy_body_eq_s2 C cmd k b :
+Lemma mvp_copy_body_eq_s2 C cmd k b : mvp_ftl = [] ->
   forallb (fun c => mvp_fields_nonewb k 0 (List.rev c.(cstr_args))) b.(ind_ctors) ->
   mvp_copy_body C cmd k b = mvp_copy_body_s2 C cmd k b.
 Proof.
-  intros h. rewrite /mvp_copy_body /mvp_copy_body_s2 -mvp_key_caps_eq_s2 -mvp_key_sort_eq_s2. f_equal.
+  intros hft h. rewrite /mvp_copy_body /mvp_copy_body_s2 -mvp_key_caps_eq_s2 -mvp_key_sort_eq_s2. f_equal.
   apply map_ext_in => c hc. rewrite /mvp_copy_constructor /mvp_copy_constructor_s2. cbv zeta.
-  rewrite -mvp_key_caps_eq_s2. f_equal. f_equal. apply mvp_copy_fields_eq_s2.
+  rewrite -mvp_key_caps_eq_s2. f_equal. f_equal. apply mvp_copy_fields_eq_s2; [exact hft|].
   rewrite (mvp_fields_nonewb_types _ _ _ (List.rev c.(cstr_args))); [by rewrite !map_rev mvp_inst_sorts_types|].
   exact (proj1 (forallb_forall _ _) h c hc).
 Qed.
 
-Lemma mvp_copies_eq_s2 :
+Lemma mvp_copies_eq_s2 : mvp_ftl = [] ->
   (forall k cmd, In k mvp_keys_s2 -> mvp_container k = Some cmd -> mvp_key_nonewb k cmd) ->
   mvp_copies = mvp_copies_s2.
 Proof.
-  intros hn. rewrite /mvp_copies /mvp_copies_s2 mvp_keys_eq_s2. f_equal. apply map_ext_in => k hk.
+  intros hft hn. rewrite /mvp_copies /mvp_copies_s2 mvp_keys_eq_s2. f_equal. apply map_ext_in => k hk.
   rewrite /mvp_copies_of /mvp_copies_of_s2. destruct (mvp_container k) as [cmd|] eqn:hc; [|reflexivity].
-  apply map_ext_in => b hb. apply mvp_copy_body_eq_s2. exact (proj1 (forallb_forall _ _) (hn k cmd hk hc) b hb).
+  apply map_ext_in => b hb. apply mvp_copy_body_eq_s2; [exact hft|]. exact (proj1 (forallb_forall _ _) (hn k cmd hk hc) b hb).
 Qed.
 
 (** I2 (compiler): the compiled target is the previous one. *)
-Theorem mvp_compile_eq_s2 :
+Theorem mvp_compile_eq_s2 : mvp_ftl = [] ->
   (forall k cmd, In k mvp_keys_s2 -> mvp_container k = Some cmd -> mvp_key_nonewb k cmd) ->
   mvp_compile = mvp_compile_s2.
-Proof. intros hn. by rewrite /mvp_compile /mvp_compile_s2 mvp_originals_eq_s2 (mvp_copies_eq_s2 hn). Qed.
+Proof. intros hft hn. by rewrite /mvp_compile /mvp_compile_s2 mvp_originals_eq_s2 (mvp_copies_eq_s2 hft hn). Qed.
 
 End K1Invariance.
 
@@ -3548,7 +3621,7 @@ Definition mvp_copy_field_m_r9 (C : kername) (cmd : mutual_inductive_body) (k : 
       (subst (List.rev k.2) q (subst_instance k.1.2 X)) (ref b (S q) idx)
   | mk_fixed =>
     (* G6 (A): a recognised β-field is read at its β-reduct *)
-    (mvp_view_of_term target mvp_instance (mvp_beta_or target (subst (List.rev k.2) q (subst_instance k.1.2 tc))))
+    (mvp_view_of_term target mvp_instance (mvp_fix_red (subst (List.rev k.2) q (subst_instance k.1.2 tc))))
   end.
 
 Definition mvp_copy_field_r9 (C : kername) (cmd : mutual_inductive_body) (k : mvp_key) (q : nat) (tc : term)
@@ -3800,6 +3873,12 @@ Proof. by rewrite /mvp_compile /mvp_compile_r9 mvp_originals_eq_r9 mvp_copies_eq
 End R9Invariance.
 
 End Compile.
+
+(** At the empty table the compiler is, by conversion, the run 15 one: every
+    target compiled before run 16 is unchanged. *)
+Lemma mvp_copy_field_m_nil Σ kn target md C cmd k m q tc :
+  mvp_copy_field_m (ft := mvp_ft_nil) Σ kn target md C cmd k m q tc = mvp_copy_field_m_r15 Σ kn target md C cmd k m q tc.
+Proof. reflexivity. Qed.
 
 (** ** G5: index-free containers compile as before *)
 

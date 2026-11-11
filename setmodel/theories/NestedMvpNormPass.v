@@ -180,7 +180,7 @@ Lemma mvp_norm_args_nconv Γ Δ Δ' : mvp_omap (mvp_norm_decl lk ncs kn) Δ = So
 Proof.
   intros h. apply mvp_omap_All2 in h. induction h as [|d d' Δ Δ' hd h ih]; [constructor|].
   destruct (mvp_norm_decl_inv _ _ _ _ _ hd) as [t' [hr [e1 [e2 _]]]]. rewrite e1 e2.
-  constructor; [exact ih|]. intros ht. exact (mvp_nred_sound lk Σ wfΣ hlk _ _ _ _ _ ht hr).
+  constructor; [exact ih|]. intros ht. exact (mvp_nred_sound lk Σ wfΣ (mvp_lk_weak lk _ hlk) _ _ _ _ _ ht hr).
 Qed.
 
 Lemma nconv_ctx_refl Γ Δ : forallb SupportedNestedSpec.is_assumption Δ -> nconv_ctx Γ Δ Δ.

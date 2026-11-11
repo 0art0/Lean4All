@@ -305,9 +305,9 @@ Proof. intros h. destruct (ind_ctors b) eqn:e; [reflexivity|]. elim h. left. rw 
 
 (** ** The new block of a nested environment step *)
 Section NewInd.
-Context {orc : NestedMvpInfer.mvp_orc}.
+Context {orc : NestedMvpInfer.mvp_orc} {ft : NestedMvpCompile.mvp_ftab}.
   Context {cf : checker_flags} (univs : ContextSet.t) (retro : Retroknowledge.t)
-    (rest : global_declarations) (kn : kername) (md : mutual_inductive_body) (g0 : genv).
+    (rest : global_declarations) (kn : kername) (md : mutual_inductive_body) (g0 : genv) (hftnil : NestedMvpCompile.mvp_ftl = []).
   Let tg := mvp_target_name rest kn.
   Let mt := mvp_compile rest kn tg md.
   Let Σt := mk_global_env univs ((tg, InductiveDecl mt) :: rest) retro.
@@ -410,7 +410,7 @@ Context {orc : NestedMvpInfer.mvp_orc}.
   Proof.
     intros hb hf. have hl := pars_fit_len _ _ _ _ hf. rw hnp in hl.
     have hf' := pars_fit_firstn _ _ _ _ hf. rw hnp in hf'.
-    exact (ST.ind_sem_transfer univs retro rest kn tg md g0 wft modeled ne (mvp_target_name_fresh rest kn) sht transfer copy deps keys_consistent φ v hv
+    exact (ST.ind_sem_transfer univs retro rest kn tg md g0 hftnil wft modeled ne (mvp_target_name_fresh rest kn) sht transfer copy deps keys_consistent φ v hv
              pnoc hpa hnp src fok bnd idx i b hb args hl hf').
   Qed.
 
@@ -627,7 +627,7 @@ Context {orc : NestedMvpInfer.mvp_orc}.
 
   Lemma params_target : mt.(ind_params) = md.(ind_params).
   Proof.
-    have h := f_equal (@List.rev _) (ST.ptel_target rest kn tg md hpa). rw /ptel !List.rev_involutive in h. exact h.
+    have h := f_equal (@List.rev _) (ST.ptel_target (ft:=ft) rest kn tg md hpa). rw /ptel !List.rev_involutive in h. exact h.
   Qed.
 
   Lemma ctor_src_assum b c : In b md.(ind_bodies) -> In c b.(ind_ctors) -> forallb is_assumption c.(cstr_args).
@@ -730,9 +730,9 @@ Context {orc : NestedMvpInfer.mvp_orc}.
     { have e := pars_fit_intro gt mt (subst_instance_valuation [] v) pv [] ltac:(by rw target_npars' hnp)
         (tsat_vw gt v [] _ _ _ pv hgt hPt (fun _ => eqS_refl _) hpt).
       rw List.app_nil_r in e. exact e. }
-    have hpe := ST.penv_transfer rest kn tg md g0 v hpa pv.
+    have hpe := ST.penv_transfer (ft:=ft) rest kn tg md g0 v hpa pv.
     have hbw := tsat_vw gs v [] _ _ _ bs hgs (ctel_closed_src i b k c hb hk) (penv_vw gs v [] md pv hgs hP) hbs.
-    pose proof (fstS (ST.ctor_tsat_transfer univs retro rest kn tg md g0 wft modeled ne (mvp_target_name_fresh rest kn) sht transfer copy deps keys_consistent
+    pose proof (fstS (ST.ctor_tsat_transfer univs retro rest kn tg md g0 hftnil wft modeled ne (mvp_target_name_fresh rest kn) sht transfer copy deps keys_consistent
                   _ v hv fok bnd b hbi c hci pv hnp' fit hpe i (ind_sort b) bs) hbw) as hbtw.
     have hbt := tsat_wv gt v [] _ _ _ bs hgt (ctel_closed_tgt i b k c hb hk) (fun j => sym (penv_vw gt v [] mt pv hgt hPt j)) hbtw.
     destruct (rm_cidx _ _ modeled (mkInd tg i) mt (body' i b) k (ctor' i b c) v pv bs (decl_target i b hb)
@@ -815,7 +815,7 @@ Context {orc : NestedMvpInfer.mvp_orc}.
         (tsat_vw gt v [] _ _ _ pv hgt hPt (fun _ => eqS_refl _) hpt).
       rw List.app_nil_r in e. exact e. }
     pose proof (tsmall_vw gt v [] _ _ _ _ hgt (ctel_closed_tgt i b k c hb hk) (penv_vw gt v [] mt pv hgt hPt) h) as hw.
-    pose proof (sndS (ST.ctor_tsmall_transfer univs retro rest kn tg md g0 wft modeled ne (mvp_target_name_fresh rest kn) sht transfer copy deps keys_consistent
+    pose proof (sndS (ST.ctor_tsmall_transfer univs retro rest kn tg md g0 hftnil wft modeled ne (mvp_target_name_fresh rest kn) sht transfer copy deps keys_consistent
                   _ v hv fok bnd b hbi c hci pv hnp' fit (ST.penv_transfer rest kn tg md g0 v hpa pv)
                   i (ind_sort b) _) hw) as hw'.
     exact (tsmall_wv gs v [] _ _ _ _ hgs (ctel_closed_src i b k c hb hk)
@@ -973,7 +973,7 @@ Context {orc : NestedMvpInfer.mvp_orc}.
       - rw target_npars' in hpv. exact hpv.
       - rw (ST.ptel_target rest kn tg md hpa) in hpt.
         exact (tsat_agree _ _ _ _ _ _ _ _ (tagree_sym _ _ _ _ _ (params_agree_at v [])) (fun _ => eqS_refl _) hpt).
-      - exact (sndS (ST.ctor_fits_transfer univs retro rest kn tg md g0 wft modeled ne (mvp_target_name_fresh rest kn) sht transfer copy deps keys_consistent φ v hv
+      - exact (sndS (ST.ctor_fits_transfer univs retro rest kn tg md g0 hftnil wft modeled ne (mvp_target_name_fresh rest kn) sht transfer copy deps keys_consistent φ v hv
                        hpa src fok bnd idx j' b hb pv iv k bs hnp' fit) hfit).
       - intros q dd Δd ind' u' args' s' hq hbd hdec hm e he hmem.
         destruct (rec_arg_facts b c dd Δd ind' u' args' s' hbi hci (nth_error_In _ _ hq) hdec hm)

@@ -23,7 +23,7 @@ Set Default Goal Selector "!".
 Module ModelNestedMvpCorr (Import Z : IZFU) (Import C : ChoiceOp Z).
 Include ModelGenericBlockRealization.ModelGenericBlockRealization Z C.
 Section WithOrc1.
-Context {orc : NestedMvpInfer.mvp_orc}.
+Context {orc : NestedMvpInfer.mvp_orc} {ft : NestedMvpCompile.mvp_ftab} (hft : NestedMvpCompile.mvp_ftl = []).
 
 
 Lemma rels_eqb_refl ks : rels_eqb ks (map tRel ks) = true.
@@ -182,7 +182,7 @@ Proof.
     cbn in hsp. apply Nat.ltb_lt in hsp. cbn [nested_field_target]. rewrite app_nil_r mvp_capfree_key_sort.
     rewrite (classify_canonical_pi target) /mvp_target_selection //; [apply/Nat.leb_le; lia|by destruct s2; try discriminate|].
     rewrite (copy b hsp) !eqb_refl /=. cbn in hw. move/andP: hw=> [hX _]. now rewrite hX.
-  - rewrite /mvp_beta_or hnob ?mvp_view_c_target ?mvp_view_c_target_o mvp_view_of_term_target.
+  - rewrite /mvp_fix_red hnob /mvp_ftcert hft ?mvp_view_c_target ?mvp_view_c_target_o mvp_view_of_term_target.
     rewrite (classify_spine_fixed target o) //.
     { apply mvp_spine_below_subst; [now rewrite forallb_rev|].
       by rewrite PCUICNestedPositivitySyntax.PCUICPositivityPreservation.no_ind_occ_subst_instance. }
@@ -411,7 +411,7 @@ Proof.
     rewrite (iclassify_canonical_pi target) /mvp_target_selection //; [apply/Nat.leb_le; lia|by destruct s2; try discriminate|].
     rewrite (copy b hsp) !eqb_refl /=. cbn in hw. move/andP: hw=> [hX hB]. rewrite hX /nested_idx_certb eqb_refl /= andb_true_r.
     move: hB => /forallb_forall hB. apply forallb_forall. intros x hx. apply hB. apply in_or_app. now right.
-  - rewrite /mvp_beta_or. destruct (mvp_beta target (subst (List.rev k.2) q tc@[k.1.2])) as [t'|] eqn:eb.
+  - rewrite /mvp_fix_red /mvp_ftcert hft. destruct (mvp_beta target (subst (List.rev k.2) q tc@[k.1.2])) as [t'|] eqn:eb.
     + destruct (hbg t' eq_refl) as [hok hsp']. rewrite ?mvp_view_c_target ?mvp_view_c_target_o mvp_view_of_term_target.
       rewrite (iclassify_spine_fixed target o) //.
       rewrite hw /nested_spec_term hok eb eqb_refl /=. apply orb_true_r.

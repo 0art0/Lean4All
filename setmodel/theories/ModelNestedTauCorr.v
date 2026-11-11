@@ -284,6 +284,11 @@ Context (capTs_free : forallb (tau_free tg 0) capTs = true)
     => false] is the previous certificate). *)
 Context (xok : term -> term -> bool)
  (hxok : forall γ x A, xok x A = true -> interp g' wt γ x ∈ interp g' wt γ A).
+(** Run 16 (table): a checked reduction oracle on key-specialised fixed
+    fields, sound as an equality of denotations ([nok := fun _ _ => false]
+    is the previous certificate). *)
+Context (nok : term -> term -> bool)
+ (hnok : forall γ t t', nok t t' = true -> interp g' wt γ t ≡ interp g' wt γ t').
 
 Definition tau_spec q (t : term) : term := subst (List.rev key) q (subst_instance uc t).
 Definition tau_idx_certb q (ic it : list term) : bool :=
@@ -299,7 +304,7 @@ Definition tau_ifield_certb (fd : list term) q (tc tt : term) : bool :=
  | ik_fixed, _ => tau_free tg (q + cmd.(ind_npars)) tc &&
      ((tt == tau_spec q tc) ||
       (mvp_beta_okb (mvp_wfc 0) xok (fd ++ List.rev capTs) (tau_spec q tc) &&
-       (Some tt == mvp_beta tg (tau_spec q tc))))
+       (Some tt == mvp_beta tg (tau_spec q tc))) || nok (tau_spec q tc) tt)
  | _, _ => false
  end.
 Fixpoint tau_ifields_certb (fd : list term) q (Tc Tt : context) (ic it : list term) : bool :=
@@ -371,10 +376,11 @@ Qed.
 Lemma tau_spec_beta fd q R Ec Et tc tt : tau_ienv_rel q R Ec Et -> #|fd| = q -> tau_fd_inv fd Ec ->
  (tt == tau_spec q tc) ||
  (mvp_beta_okb (mvp_wfc 0) xok (fd ++ List.rev capTs) (tau_spec q tc) &&
-  (Some tt == mvp_beta tg (tau_spec q tc))) = true ->
+  (Some tt == mvp_beta tg (tau_spec q tc))) || nok (tau_spec q tc) tt = true ->
  interp g' wt (tau_mix q Ec Et) (tau_spec q tc) ≡ interp g' wt (tau_mix q Ec Et) tt.
 Proof.
- intros [_ [_ ht]] fl fi h. apply orb_prop in h as [e|h]; [apply eqb_eq in e; subst tt; reflexivity|].
+ intros [_ [_ ht]] fl fi h. apply orb_prop in h as [h|hn]; [|exact (hnok _ _ _ hn)].
+ apply orb_prop in h as [e|h]; [apply eqb_eq in e; subst tt; reflexivity|].
  apply andb_prop in h as [okb e]. apply eqb_eq in e.
  refine (GR.interp_mvp_beta g' wt tg (mvp_wfc 0) xok (fun A hA => mvp_wfc_wfm 0 A hA)
    hxok (tau_spec q tc) tt (fd ++ List.rev capTs) (tau_mix q Ec Et) (eq_sym e) okb _).

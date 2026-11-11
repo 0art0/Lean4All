@@ -20,11 +20,11 @@ From MetaRocq.PCUIC Require PCUICSigmaCalculus PCUICInstConv.
 From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMutualDeclarations NestedMutualTyping
   NestedMutualChecking NestedStagedTyping NestedInductiveRenaming NestedInductiveRenamingTyping
   NestedInductiveRenamingPrefix FreshNameInvariance NestedMvpCompile NestedMvpConv NestedMvpCvLead NestedMvpTarget NestedMvpTyping NestedMutualSyntax NestedMvpInferX
-  ModelPCUICLemmas NestedMvpInfer NestedMvpCtxInst NestedMvpILead NestedMvpIContainer.
+  ModelPCUICLemmas NestedMvpInfer NestedMvpCtxInst NestedMvpILead NestedMvpIContainer NestedMvpNorm NestedMvpNormPass NestedMvpNctConv.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 Section WithOrc1.
-Context {orc : mvp_orc}.
+Context {orc : mvp_orc} {ft : mvp_ftab}.
 
 
 (** ** The identity instantiation of a parameter telescope *)
@@ -1607,7 +1607,7 @@ Proof.
     move: hb => /andP [hsb hi].
     have es : ind_sort b = s0 by move: hsb; case: eqb_spec.
     rewrite -es.
-    have hc := mvp_compile_original_body D kn target md _ _ e.
+    have hc := mvp_compile_original_body (ft:=ft) D kn target md _ _ e.
     change (mvp_instance md) with uabs.
     apply (mvp_type_ind Ξ i _ hc); [| exact (mvp_body_sort_wf _ _ e) |exact hw].
     transitivity (ind_indices b); [exact (mvp_original_body_indices _ _ e)|by destruct (ind_indices b)].
@@ -3232,7 +3232,7 @@ Lemma orig_occ_typed (wfΣt : wf Σt.1) (A : context) g Ξ1 d Ξ2 ind bc Ξc Ξr
 Proof.
   intros hfx hcap hceq eA hty ho hbc hs hc hinst hl eΞ hw.
   have [hio hle] := mvp_occurrence_some _ _ _ _ _ _ _ ho.
-  have hcb := mvp_compile_body D kn target md k cmd _ bc hk hcm hbc.
+  have hcb := mvp_compile_body (ft:=ft) D kn target md k cmd _ bc hk hcm hbc.
   set (j := #|ind_bodies md| + (mvp_base D kn target md k + inductive_ind ind)) in hcb.
   have hlr : #|Ξr| = #|Ξ1| - g.
   { move: hl. rewrite eΞ length_app /nested_map_context /map_context length_map List.length_rev List.length_firstn eA length_app /=. lia. }
@@ -3461,7 +3461,7 @@ Lemma copy_fields_typed (wfΣt : wf Σt.1) (A : context) (g : nat) (res : nat ->
   (forall i A0, nth_error (mvp_beta_fdl target k 0 Ξ1 []) i = Some A0 -> closedn 0 A0 ->
      ∑ dd, nth_error Ξc i = Some dd × decl_type dd = A0) ->
   nested_constructor_typed Σt target uabs o ri s (md.(ind_params) ,,, (Ξc ++ Γc))
-    (mvp_fields (mvp_copy_field D kn target md C cmd k) #|Ξ1|
+    (mvp_fields (mvp_copy_field_r15 D kn target md C cmd k) #|Ξ1|
        (mvp_copy_sorts D kn target md C cmd k #|Ξ1| (mvp_inst_sorts ui T)) res).
 Proof.
   set (Λ := List.rev (firstn g A)).
@@ -3520,9 +3520,9 @@ Proof.
       - intros h hcl. exact (hinv3 i A0 h hcl). }
     destruct (no_ind_occ C d.(decl_type)) eqn:hno.
     + set (X := subst (List.rev k.2) #|Ξ1| d.(decl_type)@[ui]).
-      have ef : mvp_copy_field D kn target md C cmd k #|Ξ1| d.(decl_type) =
+      have ef : mvp_copy_field_r15 D kn target md C cmd k #|Ξ1| d.(decl_type) =
         mvp_view_c D kn target md (mvp_view_of_term target (mvp_instance md) (mvp_beta_or target X))
-        by rw /mvp_copy_field /mvp_copy_field_m copy_classify_fixed.
+        by rw /mvp_copy_field_r15 /mvp_copy_field_m_r15 copy_classify_fixed.
       (* G6: the field target is [X], or its β-reduct for a lambda key *)
       (* E2 stage 3 (K1): a β-field over a lifted body is typed at the
          source [b] of the innermost lift, which is the copy sort *)
@@ -3617,12 +3617,12 @@ Proof.
         cycle 1.
       { (* a recursive field [forall x : X, C ... idx] *)
         destruct (mvp_classify_pi _ _ _ _ _ _ _ _ _ _ _ _ hcl) as [eB _].
-        have ef : mvp_copy_field D kn target md C cmd k #|Ξ1| d.(decl_type) =
+        have ef : mvp_copy_field_r15 D kn target md C cmd k #|Ξ1| d.(decl_type) =
           nfv_product na s1@[ui] (mvp_key_sort D kn target md k cmd s2@[ui]) (subst (List.rev k.2) #|Ξ1| X@[ui])
             (nfv_container (mkInd C b) k.1.2 k.2 (mvp_params_at (mvp_npars md) (#|caps| + S #|Ξ1|))
               (mvp_cap_args #|caps| (S #|Ξ1|) ++ map (fun t => subst (List.rev k.2) (S #|Ξ1|) t@[ui]) idx) (mvp_base D kn target md k + b))
-          by rw /mvp_copy_field /mvp_copy_field_m hcl.
-        have hcb' := mvp_compile_body D kn target md k cmd _ cb hk hcm hcb.
+          by rw /mvp_copy_field_r15 /mvp_copy_field_m_r15 hcl.
+        have hcb' := mvp_compile_body (ft:=ft) D kn target md k cmd _ cb hk hcm hcb.
         set (j := #|ind_bodies md| + (mvp_base D kn target md k + b)) in hcb'.
         rewrite eB in hu. cbn in hu. destruct (andb_prop _ _ hu) as [hus1 hu1]; destruct (andb_prop _ _ hu1) as [hus2 hu2]; destruct (andb_prop _ _ hu2) as [huX huB].
         have huidx : forallb (wf_universes Σu) idx.
@@ -3674,10 +3674,10 @@ Proof.
           -- apply hinv3'. intros hn'. congruence. }
       destruct (mvp_classify_rec _ _ _ _ _ _ _ _ hcl) as [eT _].
       set (idx' := map (fun t => subst (List.rev k.2) #|Ξ1| t@[ui]) idx).
-      have ef : mvp_copy_field D kn target md C cmd k #|Ξ1| d.(decl_type) =
+      have ef : mvp_copy_field_r15 D kn target md C cmd k #|Ξ1| d.(decl_type) =
         nfv_container (mkInd C b) k.1.2 k.2 (mvp_params_at (mvp_npars md) (#|caps| + #|Ξ1|)) (mvp_cap_args #|caps| #|Ξ1| ++ idx') (mvp_base D kn target md k + b)
-        by rw /mvp_copy_field /mvp_copy_field_m hcl.
-      have hcb' := mvp_compile_body D kn target md k cmd _ cb hk hcm hcb.
+        by rw /mvp_copy_field_r15 /mvp_copy_field_m_r15 hcl.
+      have hcb' := mvp_compile_body (ft:=ft) D kn target md k cmd _ cb hk hcm hcb.
       set (j := #|ind_bodies md| + (mvp_base D kn target md k + b)) in hcb'.
       have huidx : forallb (wf_universes Σu) idx.
       { move: hu. rewrite eT /wf_universes /= forallb_app => /andP [_ /andP [_ h]]. exact h. }
@@ -3768,7 +3768,7 @@ Proof.
   intros hw h. exact (gen caps copy_cap_typed Γ hw h).
 Qed.
 
-Theorem copy_ncc_typed (wfΣt : wf Σt.1) (hrf : mvp_ctors_allb cmd (mvp_rec_fields_okb C cmd 0) = true)
+Theorem copy_ncc_typed_r15 (wfΣt : wf Σt.1) (hrf : mvp_ctors_allb cmd (mvp_rec_fields_okb C cmd 0) = true)
   (hrs : mvp_ctors_allb cmd (mvp_rec_sorts_okb C cmd 0) = true) (hro : mvp_copy_orderb D C cmd = true)
   (hlead : mvp_copy_lead_cvb (mvp_copy_cv D) D C cmd) (hcix : mvp_copy_indices_cvb (mvp_copy_cv D) ue D k cmd)
   (hbk : mvp_beta_key_okb ue D target md (mvp_beta_alt ue D target md kn caps k cmd) (Some []) #|caps| (mvp_cap_doms caps) k cmd = true)
@@ -3776,7 +3776,7 @@ Theorem copy_ncc_typed (wfΣt : wf Σt.1) (hrf : mvp_ctors_allb cmd (mvp_rec_fie
   b0 bc j c : nth_error cmd.(ind_bodies) b0 = Some bc -> nth_error bc.(ind_ctors) j = Some c ->
   nested_constructor_typed Σt target uabs o (#|md.(ind_bodies)| + (mvp_base D kn target md k + b0))
     (mvp_key_sort D kn target md k cmd bc.(ind_sort)@[ui])
-    (nested_binders_context (mvp_params md)) (mvp_copy_constructor D kn target md C cmd k c).2.
+    (nested_binders_context (mvp_params md)) (mvp_copy_constructor_r15 D kn target md C cmd k c).2.
 Proof.
   intros hb hj.
   have hbI := nth_error_In _ _ hb. have hcI := nth_error_In _ _ hj.
@@ -3822,7 +3822,7 @@ Proof.
      lift_typing typing Σc (cmd.(ind_params) ,,, List.rev Ξ1) (j_vass_s d.(decl_name) d.(decl_type) d.(decl_sort)).
   { intros Ξ1 d Ξ2 e. apply (sorts_local_ctx_nth _ _ _ _ _ hcargs Ξ1 d Ξ2 e). apply hbody. rw e.
     apply in_or_app. right. now left. }
-  rw mvp_params_context. cbn [snd mvp_copy_constructor]. fold caps.
+  rw mvp_params_context. cbn [snd mvp_copy_constructor_r15]. fold caps.
   apply (copy_prepend_typed wfΣt); [exact mvp_params_wf_target|]. rw mvp_inst_sorts_rev.
   change (md.(ind_params) ,,, Γc) with (md.(ind_params) ,,, ([] ++ Γc)).
   refine (copy_fields_typed wfΣt (List.rev c.(cstr_args)) g _ _ (mvp_key_sort D kn target md k cmd bc.(ind_sort)@[ui]) hne hcixb _ hT _ _ _ _ _ _
@@ -3869,7 +3869,7 @@ Proof.
     set (A := List.rev c.(cstr_args)) in *. set (Λ := List.rev (firstn g A)) in *.
     have hgA : g <= #|A| by have := mvp_blead_le target k 0 A; lia.
     have hlΛ : #|Λ| = g by rewrite /Λ List.length_rev List.firstn_length_le //.
-    have hc := mvp_compile_body D kn target md k cmd _ bc hk hcm hb.
+    have hc := mvp_compile_body (ft:=ft) D kn target md k cmd _ bc hk hcm hb.
     have e1 : #|caps| + #|A| = #|(Ξ' ++ subst_context (List.rev k.2) 0 (subst_instance ui Λ)) ++ Γc|
       by rewrite !length_app subst_context_length subst_instance_length hlΛ copy_caps_len; lia.
     rewrite e1. apply (mvp_type_iind _ _ _ _ hc); [exact (copy_key_sort_wf _ (copy_body_sort_wf _ _ hb))|exact hw|].
@@ -3901,7 +3901,7 @@ Lemma copy_fields_lead res' q T n :
   (forall i d, i < n -> nth_error T i = Some d -> no_ind_occ C d.(decl_type)) ->
   (forall i d, i < n -> nth_error T i = Some d -> mvp_beta target (subst (List.rev k.2) (q + i) d.(decl_type)@[ui]) = None) ->
   firstn n (nested_constructor_fields target uabs o
-    (mvp_fields (mvp_copy_field D kn target md C cmd k) q
+    (mvp_fields (mvp_copy_field_r15 D kn target md C cmd k) q
        (mvp_copy_sorts D kn target md C cmd k q (mvp_inst_sorts ui T)) res')) =
   mapi_rec (fun i d => vass d.(decl_name) d.(decl_sort)@[ui] (subst (List.rev k.2) i d.(decl_type)@[ui])) (firstn n T) q.
 Proof.
@@ -3917,7 +3917,7 @@ Proof.
     pose proof (eq_trans (eq_sym e0) e) as hh. discriminate hh. }
   rewrite eσ. clear eσ σ0.
   f_equal.
-  - rewrite /mvp_copy_field /mvp_copy_field_m copy_classify_fixed; [exact (h 0 d ltac:(lia) eq_refl)|].
+  - rewrite /mvp_copy_field_r15 /mvp_copy_field_m_r15 copy_classify_fixed; [exact (h 0 d ltac:(lia) eq_refl)|].
     have e0 := hbn 0 d ltac:(lia) eq_refl. rewrite Nat.add_0_r in e0.
     change (abstract_ind_instance mt) with (mvp_instance md).
     first [rewrite mvp_view_c_target|rewrite mvp_view_c_target_o]. rewrite mvp_view_of_term_target /mvp_beta_or e0. reflexivity.
@@ -3942,7 +3942,7 @@ Qed.
 
 (** G5: [ncc_indices] for a copy constructor: its indices instantiate the
     copy's index telescope after all its fields. *)
-Theorem copy_ncc_indices (wfΣt : wf Σt.1) (hrf : mvp_ctors_allb cmd (mvp_rec_fields_okb C cmd 0) = true)
+Theorem copy_ncc_indices_r15 (wfΣt : wf Σt.1) (hrf : mvp_ctors_allb cmd (mvp_rec_fields_okb C cmd 0) = true)
   (hrs : mvp_ctors_allb cmd (mvp_rec_sorts_okb C cmd 0) = true) (hro : mvp_copy_orderb D C cmd = true)
   (hlead : mvp_copy_lead_cvb (mvp_copy_cv D) D C cmd) (hcix : mvp_copy_indices_cvb (mvp_copy_cv D) ue D k cmd)
   (hbk : mvp_beta_key_okb ue D target md (mvp_beta_alt ue D target md kn caps k cmd) (Some []) #|caps| (mvp_cap_doms caps) k cmd = true)
@@ -3950,13 +3950,13 @@ Theorem copy_ncc_indices (wfΣt : wf Σt.1) (hrf : mvp_ctors_allb cmd (mvp_rec_f
   b0 bc j c : nth_error cmd.(ind_bodies) b0 = Some bc -> nth_error bc.(ind_ctors) j = Some c ->
   ctx_inst (fun Γ t T => lift_typing typing Σt Γ (TermTyp t T))
      (nested_binders_context (mvp_params md) ,,,
-       List.rev (nested_constructor_fields target uabs o (mvp_copy_constructor D kn target md C cmd k c).2))
-     (skipn #|mvp_params md| (nested_constructor_result (mvp_copy_constructor D kn target md C cmd k c).2))
-     (List.rev (lift_context #|nested_constructor_fields target uabs o (mvp_copy_constructor D kn target md C cmd k c).2| 0
+       List.rev (nested_constructor_fields target uabs o (mvp_copy_constructor_r15 D kn target md C cmd k c).2))
+     (skipn #|mvp_params md| (nested_constructor_result (mvp_copy_constructor_r15 D kn target md C cmd k c).2))
+     (List.rev (lift_context #|nested_constructor_fields target uabs o (mvp_copy_constructor_r15 D kn target md C cmd k c).2| 0
        (nested_body_indices (mvp_copy_body D kn target md C cmd k bc)))).
 Proof.
   intros hb hj.
-  have hnct := copy_ncc_typed wfΣt hrf hrs hro hlead hcix hbk hassum b0 bc j c hb hj.
+  have hnct := copy_ncc_typed_r15 wfΣt hrf hrs hro hlead hcix hbk hassum b0 bc j c hb hj.
   have hbI := nth_error_In _ _ hb. have hcI := nth_error_In _ _ hj.
   have hne : cmd.(ind_bodies) <> [] by intros e; rw e nth_error_nil in hb; discriminate.
   destruct (All2_nth_sig _ _ _ _ _ hj (onConstructors (Alli_nth_error _ _ _ _ _ _ (onInductives copy_onI) hb)))
@@ -4001,7 +4001,7 @@ Proof.
   { intros Ξ1 d Ξ2 e. apply (sorts_local_ctx_nth _ _ _ _ _ hcargs Ξ1 d Ξ2 e). apply hbody. rw e.
     apply in_or_app. right. now left. }
   have hwF := copy_nct_wf _ _ _ _ hnct ltac:(rewrite mvp_params_context; exact mvp_params_wf_target).
-  move: hwF. rewrite mvp_params_context. cbn [snd mvp_copy_constructor]. fold caps.
+  move: hwF. rewrite mvp_params_context. cbn [snd mvp_copy_constructor_r15]. fold caps.
   rewrite nested_parameters_prepend_result copy_prepend_fields rev_app_distr.
   change (List.rev (map nested_binder_decl caps)) with Γc.
   rewrite mvp_inst_sorts_rev mvp_fields_result.
@@ -4038,6 +4038,67 @@ Proof.
     exact (proj1 (andb_prop _ _ (typing_wf_universes (Σ := Σu) wfΣ0 (copy_univ_typing _ _ _ hne (unlift_TermTyp ht))))). }
   refine (copy_cap_index_inst_lift wfΣt Λ _ _ b0 bc #|A| hb (hcixb _ _ hb) _ hwΛ hu hwF e1).
   rewrite hlS hlΛ. exact hlr'.
+Qed.
+
+(** Run 16: the copy constructor with the certificate table is related
+    ([ncv_rel]) to the frozen run 15 one: the fields differ at most by a
+    replayed reduction of a fixed field target. *)
+Lemma copy_field_conv (wfΣt : wf Σt.1) q tc :
+  nfv_conv Σt target uabs o (mvp_copy_field_r15 D kn target md C cmd k q tc) (mvp_copy_field D kn target md C cmd k q tc).
+Proof.
+  rewrite /mvp_copy_field_r15 /mvp_copy_field /mvp_copy_field_m_r15 /mvp_copy_field_m.
+  destruct (mvp_classify _ _ _ _ _ _); try exact (nfv_conv_refl _ _ _ _ _).
+  intros Γ s. rewrite !mvp_view_c_target_o !mvp_view_of_term_target /mvp_fix_red /mvp_beta_or.
+  destruct (mvp_beta target _); [exact (fun ht => mvp_nc_refl Σt ht)|].
+  destruct (mvp_ftcert _) as [cc|]; [|exact (fun ht => mvp_nc_refl Σt ht)].
+  destruct (mvp_nred _ cc _) as [t'|] eqn:e; [|exact (fun ht => mvp_nc_refl Σt ht)].
+  intros ht. refine (mvp_nred_sound _ Σt wfΣt _ cc Γ _ _ _ ht e).
+  intros kk d hl. exact (extends_lookup _ _ _ _ wfΣt (nested_arities_extends Σ target mt) hl).
+Qed.
+
+Lemma copy_constructor_rel (wfΣt : wf Σt.1) c :
+  ncv_rel Σt target uabs o (mvp_copy_constructor_r15 D kn target md C cmd k c).2 (mvp_copy_constructor D kn target md C cmd k c).2.
+Proof. apply ncv_rel_prepend, ncv_rel_mvp_fields. exact (copy_field_conv wfΣt). Qed.
+
+Theorem copy_ncc_typed (wfΣt : wf Σt.1) (hrf : mvp_ctors_allb cmd (mvp_rec_fields_okb C cmd 0) = true)
+  (hrs : mvp_ctors_allb cmd (mvp_rec_sorts_okb C cmd 0) = true) (hro : mvp_copy_orderb D C cmd = true)
+  (hlead : mvp_copy_lead_cvb (mvp_copy_cv D) D C cmd) (hcix : mvp_copy_indices_cvb (mvp_copy_cv D) ue D k cmd)
+  (hbk : mvp_beta_key_okb ue D target md (mvp_beta_alt ue D target md kn caps k cmd) (Some []) #|caps| (mvp_cap_doms caps) k cmd = true)
+  (hassum : forall bc c, In bc cmd.(ind_bodies) -> In c bc.(ind_ctors) -> forallb is_assumption c.(cstr_args))
+  b0 bc j c : nth_error cmd.(ind_bodies) b0 = Some bc -> nth_error bc.(ind_ctors) j = Some c ->
+  nested_constructor_typed Σt target uabs o (#|md.(ind_bodies)| + (mvp_base D kn target md k + b0))
+    (mvp_key_sort D kn target md k cmd bc.(ind_sort)@[ui])
+    (nested_binders_context (mvp_params md)) (mvp_copy_constructor D kn target md C cmd k c).2.
+Proof.
+  intros hb hj. refine (nct_conv Σt wfΣt _ _ _ _ _ _ _ (copy_ncc_typed_r15 wfΣt hrf hrs hro hlead hcix hbk hassum b0 bc j c hb hj) _ _ (copy_constructor_rel wfΣt c) _ _).
+  - rewrite mvp_params_context. exact mvp_params_wf_target.
+  - apply PCUICContextConversionTyp.conv_ctx_refl. rewrite mvp_params_context. exact mvp_params_wf_target.
+Qed.
+
+Theorem copy_ncc_indices (wfΣt : wf Σt.1) (hrf : mvp_ctors_allb cmd (mvp_rec_fields_okb C cmd 0) = true)
+  (hrs : mvp_ctors_allb cmd (mvp_rec_sorts_okb C cmd 0) = true) (hro : mvp_copy_orderb D C cmd = true)
+  (hlead : mvp_copy_lead_cvb (mvp_copy_cv D) D C cmd) (hcix : mvp_copy_indices_cvb (mvp_copy_cv D) ue D k cmd)
+  (hbk : mvp_beta_key_okb ue D target md (mvp_beta_alt ue D target md kn caps k cmd) (Some []) #|caps| (mvp_cap_doms caps) k cmd = true)
+  (hassum : forall bc c, In bc cmd.(ind_bodies) -> In c bc.(ind_ctors) -> forallb is_assumption c.(cstr_args))
+  b0 bc j c : nth_error cmd.(ind_bodies) b0 = Some bc -> nth_error bc.(ind_ctors) j = Some c ->
+  ctx_inst (fun Γ t T => lift_typing typing Σt Γ (TermTyp t T))
+     (nested_binders_context (mvp_params md) ,,,
+       List.rev (nested_constructor_fields target uabs o (mvp_copy_constructor D kn target md C cmd k c).2))
+     (skipn #|mvp_params md| (nested_constructor_result (mvp_copy_constructor D kn target md C cmd k c).2))
+     (List.rev (lift_context #|nested_constructor_fields target uabs o (mvp_copy_constructor D kn target md C cmd k c).2| 0
+       (nested_body_indices (mvp_copy_body D kn target md C cmd k bc)))).
+Proof.
+  intros hb hj.
+  have hnct := copy_ncc_typed_r15 wfΣt hrf hrs hro hlead hcix hbk hassum b0 bc j c hb hj.
+  have hrel := copy_constructor_rel wfΣt c.
+  have hwF := copy_nct_wf _ _ _ _ hnct ltac:(rewrite mvp_params_context; exact mvp_params_wf_target).
+  destruct (nconv_wf Σt wfΣt _ _ _ (ncv_rel_nconv Σt target uabs o _ _ _ hrel) hwF) as [hw' hcc].
+  rewrite (ncv_rel_result _ _ _ _ _ _ hrel) (ncv_rel_fields_length _ _ _ _ _ _ hrel).
+  refine (mvp_ctx_inst_map _ _ _ _ _ _ (copy_ncc_indices_r15 wfΣt hrf hrs hro hlead hcix hbk hassum b0 bc j c hb hj) _).
+  intros t T [ht0 [s0 [hT hbd]]]. cbn in ht0, hT.
+  split; [|exists s0; split; [|exact hbd]]; cbn.
+  + exact (PCUICContextConversionTyp.context_conversion_typing (wfΣ := wfΣt) hcc hw' ht0).
+  + exact (PCUICContextConversionTyp.context_conversion_typing (wfΣ := wfΣt) hcc hw' hT).
 Qed.
 
 End Copy.
@@ -4174,7 +4235,7 @@ Proof.
     rewrite eos.
     exact (orig_occ_typed _ (mvp_key_hue k cmd hcm) k cmd hk hcm hcons hargs wfΣt _ _ Ξ1 d Ξ2 ind bc Ξc Ξr
       hfx hcap hceq eA hty ho hbc hs hcixb hinst hl eΞ hw).
-  - intros Ξ hl hw hinv hpre. have hc := mvp_compile_original_body D kn target md _ _ hb.
+  - intros Ξ hl hw hinv hpre. have hc := mvp_compile_original_body (ft:=ft) D kn target md _ _ hb.
     have [_ [_ hor]] := mvp_indexed_capb_spec _ _ _ _ hidx b hbI.
     destruct (ind_indices b) as [|d0 ids] eqn:hi0.
     + (* index-free body: [type_Ind] on the parameters *)

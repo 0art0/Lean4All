@@ -31,7 +31,7 @@ Proof.
   destruct (realized_sound_in Σ g φ Σ modeled wfΣ eq_refl) as [_ conversion].
   apply conversion.
   exact (mvp_nred_sound (pst := PCUICWeakeningEnvTyp.comparison_positivity_stable (gcc := structural_guard_checker_correct))
-           (gcc := structural_guard_checker_correct) (lookup_env Σ) (Σ, φ) wfΣ (fun k => eq_refl) c Γ t t' Ty ht hr).
+           (gcc := structural_guard_checker_correct) (lookup_env Σ) (Σ, φ) wfΣ (fun k d e => e) c Γ t t' Ty ht hr).
 Qed.
 
 (** The two readings separately: equal denotations, and membership of the

@@ -24,7 +24,7 @@ Module ModelNestedStep (Import Z : IZFU) (Import C : ChoiceOp Z).
 Include ModelGenericBlocks.ModelGenericBlocks Z C.
 Import L.
 Section WithOrc1.
-Context {orc : NestedMvpInfer.mvp_orc}.
+Context {orc : NestedMvpInfer.mvp_orc} {ft : NestedMvpCompile.mvp_ftab}.
 
 (** The decidable MVP checks of one nested block [kn] over [rest], with the
     canonical target name. *)

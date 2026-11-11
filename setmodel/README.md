@@ -830,6 +830,14 @@ contexts, one head β on branch types and the result. The new gate arm `mvp_hole
 hole for the direct reference. The opaque-key M2 now passes `mvp_copy_capb`, and `mvp_copies_validb` is still
 false (ι in the copy field, decision 3). Handoff: "run 15 stage 2".
 Run 15 stage 3 (docs only): decision 3 hook must act after a successful β (M2 field is β-recognised, then needs ι); ruling needed. Handoff: "run 15 stage 3".
+Run 16 (2026-11-11): decision 3 option (i) done. The copy-field certificate table (`mvp_ftab`, empty by default; the
+`_n` table `ncs` doubles as it) is consulted only when `mvp_beta` fails. The typing side transports along conversion
+(`NestedMvpNctConv.v`); the model side replays the certificate under a hole (`mvp_tbl_okb`, `tau_nok_sound`). The new
+`_n` arm is `mvp_nested_tbl_okb`; run 15 versions are frozen as `_r15`. Opaque-key M2 is accepted with the entry and
+refused without (`r16_M2_*`). Handoff: "run 16".
+Run 16 stage 5 (probes): synthetic M3a (`All`-like container, key `fun d => odt (fun _ => T) 0 d`) passes the cap gate with a
+table entry, but `mvp_tbl_okb` refuses because the copy field is open in an earlier field. M3b (parameter-open key) is refused by
+`mvp_keys`/`mvp_fields_okb`. Design in handoff "run 16 stage 5".
 
 Item 3, run 14 stage 3 (2026-11-11), investigation only: option (b) for (K') (typing key arguments from the source
 `on_cargs`) needs typing strengthening from `params ,,, earlier fields` to `params ,,, captures`, and the fork has no

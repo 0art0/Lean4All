@@ -1409,7 +1409,7 @@ End ParsFit.
 (** The copy selection of an MVP-compiled target [mvp_compile D kn target md]
     (any compilation environment [D]) fits as soon as the target parameters
     fit. *)
-Theorem mvp_copy_pars_fit {cf : checker_flags} (Σ : global_env) {Σ0 : global_env} (wellformed : wf Σ0) (heq0 : Σ0.(universes) = Σ.(universes)) (g : genv)
+Theorem mvp_copy_pars_fit {ft : NestedMvpCompile.mvp_ftab} {cf : checker_flags} (Σ : global_env) {Σ0 : global_env} (wellformed : wf Σ0) (heq0 : Σ0.(universes) = Σ.(universes)) (g : genv)
   (modeled : realized_env_model Σ g) D
   kn target md (ne : kn <> target)
   psel (shape : iblock_shape (mvp_compile D kn target md) psel)
@@ -1437,7 +1437,7 @@ Proof.
     + split; [exact (hpa' p (or_introl eq_refl))|]. move: h. rw /mvp_closed_arg_okb.
       move=> /andP [h1 h2]. rw h1 /=. exact (mvp_check_mono _ _ _ hD _ _ _ h2).
     + destruct (mvp_lam_arg_okb_inv _ _ _ _ _ _ _ h) as (na & na' & sA & b & j & bd & A & -> & ep & hrel & hcu & hfree & hca & hck & hr & hb & eb & hbi).
-      subst b. have hc := mvp_compile_original_body D kn target md j bd hb.
+      subst b. have hc := mvp_compile_original_body (ft:=ft) D kn target md j bd hb.
       refine (ex_intro _ na (ex_intro _ na' (ex_intro _ sA (ex_intro _ j (ex_intro _ _ (ex_intro _ A (conj _ (conj hc _)))))))).
       { cbn. rw /mvp_params List.length_rev length_map. reflexivity. }
       split; [exact ep|split; [exact (hpa' p (or_introl eq_refl))|]].

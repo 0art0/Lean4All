@@ -102,7 +102,7 @@ End AgreeC.
 
 (** ** The model of the new block *)
 Section NewInd.
-Context {orc : NestedMvpInfer.mvp_orc}.
+Context {orc : NestedMvpInfer.mvp_orc} {ft : NestedMvpCompile.mvp_ftab}.
 Context {cf : checker_flags} (univs : ContextSet.t) (retro : Retroknowledge.t)
   (rest : global_declarations) (kn : kername) (md : mutual_inductive_body) (g0 gt : genv) (caps : nat -> nat).
 Context {hup : NestedMvpInfer.mvp_up_sound univs.2}.
@@ -128,7 +128,7 @@ Context (modeled : realized_env_model Σt gt) (hg0 : genv_ok g0) (hgt : genv_ok 
   (blk : tau_block_okb tg mt = true)
   (certs : forall k cmd, In k (mvp_keys rest kn tg md) -> mvp_container rest k = Some cmd ->
     tau_icopies_certb tg mt k.1.1 cmd xpredT k.1.2 (mvp_copy_indices rest kn tg md k cmd)
-      #|mvp_key_caps rest kn tg md k| k.2 (map nb_type (mvp_key_caps rest kn tg md k)) (mvp_xokb (mvp_key_ue rest kn k cmd tg md) rest) = true)
+      #|mvp_key_caps rest kn tg md k| k.2 (map nb_type (mvp_key_caps rest kn tg md k)) (mvp_xokb (mvp_key_ue rest kn k cmd tg md) rest) (mvp_nokb rest tg md) = true)
   (caps_copies : forall k cmd b j, In k (mvp_keys rest kn tg md) -> mvp_container rest k = Some cmd ->
     nth_error (mvp_copy_indices rest kn tg md k cmd) b = Some j -> caps j = #|mvp_key_caps rest kn tg md k|)
   (caps0 : forall i, i < #|md.(ind_bodies)| -> caps i = 0)
@@ -227,7 +227,7 @@ Proof.
   have hl := pars_fit_len _ _ _ _ hf.
   have hl1 : #|firstn mt.(ind_npars) args| = #|md.(ind_params)|.
   { rw length_firstn Nat.min_l; [exact hl|]. exact (tau_target_npars rest kn tg md). }
-  pose proof (e := tau_ind_sem_transfer univs retro rest kn tg md g0 gt hgt caps tgof modeled wfr modeled0 ftg sht mono
+  pose proof (e := tau_ind_sem_transfer univs retro rest kn tg md g0 hg0 gt hgt caps tgof modeled wfr modeled0 ftg sht mono
     copy keys_consistent keys_levels φ v hv blk certs caps_copies deps fok bnd capsok idx hpa hnp i b hb
     (firstn mt.(ind_npars) args) hl1 hf1 (skipn mt.(ind_npars) args)
     (source_relevant md b src (nth_error_In _ _ hb)) (caps0 i (nth_error_Some_length hb))).
@@ -517,7 +517,7 @@ Proof.
     rw List.app_nil_r in e. exact e. }
   pose proof (tsmall_vw gt v [] _ _ _ _ hgt (ctel_closed_tgt rest kn md clt i b k c hb hk) (penv_vw gt v [] mt pv hgt hPt) h) as hw.
   pose proof (corr := sctors_corr_left _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ k c
-    (tau_sctors_corr univs retro rest kn tg md g0 gt hgt caps tgof modeled wfr modeled0 ftg sht mono
+    (tau_sctors_corr univs retro rest kn tg md g0 hg0 gt hgt caps tgof modeled wfr modeled0 ftg sht mono
        copy keys_consistent keys_levels _ v hv blk certs caps_copies deps fok bnd capsok idx hpa hnp i b hb pv hnp' fit) hk).
   rw (ctor_target rest kn md i b k c hk) in corr.
   have ns := proj1 (forallb_assumption_spec _) (src_assum b c hbi hci).
@@ -602,7 +602,7 @@ Proof.
     rw List.app_nil_r in e. exact e. }
   have hbw := tsat_vw gs v [] _ _ _ bs hgs (ctel_closed_src md cls i b k c hb hk) (penv_vw gs v [] md pv hgs hP) hbs.
   pose proof (corr := sctors_corr_left _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ k c
-    (tau_sctors_corr univs retro rest kn tg md g0 gt hgt caps tgof modeled wfr modeled0 ftg sht mono
+    (tau_sctors_corr univs retro rest kn tg md g0 hg0 gt hgt caps tgof modeled wfr modeled0 ftg sht mono
        copy keys_consistent keys_levels _ v hv blk certs caps_copies deps fok bnd capsok idx hpa hnp i b hb pv hnp' fit) hk).
   rw (ctor_target rest kn md i b k c hk) in corr.
   have ns := proj1 (forallb_assumption_spec _) (src_assum b c hbi hci).
@@ -746,7 +746,7 @@ Proof.
     destruct (ctor_target_inv rest kn md i bi k ct tk) as [c [fk ->]].
     have hcin := nth_error_In _ _ fk.
     pose proof (corr := sctors_corr_left _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ k c
-      (tau_sctors_corr univs retro rest kn tg md g0 gt hgt caps tgof modeled wfr modeled0 ftg sht mono
+      (tau_sctors_corr univs retro rest kn tg md g0 hg0 gt hgt caps tgof modeled wfr modeled0 ftg sht mono
          copy keys_consistent keys_levels φ v hv blk certs caps_copies deps fok bnd capsok idx hpa hnp i bi hbi As hnpA hf1) fk).
     rw (ctor_target rest kn md i bi k c fk) in corr.
     have ns := proj1 (forallb_assumption_spec _) (src_assum bi c hbin hcin).

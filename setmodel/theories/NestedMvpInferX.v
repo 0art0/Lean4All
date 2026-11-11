@@ -234,6 +234,64 @@ Fixpoint mvp_infer_x (Γ : context) (t : term) {struct t} : option term :=
   | _ => mvp_infer_l Γ t
   end.
 
+(** Run 16: [mvp_infer_x] with applications whose head is inferred by the
+    outer layer (a lambda or a match applied to an argument).  A separate
+    function: [mvp_infer_x] and the gates using it are unchanged. *)
+Fixpoint mvp_infer_xa (Γ : context) (t : term) {struct t} : option term :=
+  match t with
+  | tLambda na s1 s2 A B b =>
+    if relevance_of_sort s1 == binder_relevance na then
+      match mvp_infer_xa Γ A, mvp_infer_xa (Γ ,, vass na s1 A) B, mvp_infer_xa (Γ ,, vass na s1 A) b with
+      | Some (tSort s1'), Some (tSort s2'), Some B' =>
+        if (s1' == s1) && (s2' == s2) && (B' == B) then Some (tProd na s1 s2 A B) else None
+      | _, _, _ => None
+      end
+    else None
+  | tApp na sA sB A B f u =>
+    if relevance_of_sort sA == binder_relevance na then
+      match mvp_infer_xa Γ A, mvp_infer_xa (Γ ,, vass na sA A) B, mvp_infer_xa Γ f, mvp_infer_xa Γ u with
+      | Some (tSort s1'), Some (tSort s2'), Some F, Some U =>
+        if (s1' == sA) && (s2' == sB) && (F == tProd na sA sB A B) && (U == A)
+        then Some (B {0 := u}) else None
+      | _, _, _, _ => None
+      end
+    else None
+  | tCase ci p c brs =>
+    match lk (inductive_mind ci.(ci_ind)) with
+    | Some (InductiveDecl mdecl) =>
+      match nth_error (ind_bodies mdecl) (inductive_ind ci.(ci_ind)) with
+      | Some idecl =>
+        let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
+        let ptm := case_motive predctx p in
+        let fix brs_ok (i : nat) (ctors : list constructor_body) (brs : list (branch term)) {struct brs} : bool :=
+          match ctors, brs with
+          | [], [] => true
+          | cdecl :: ctors', br :: brs' =>
+            match mvp_branch_pre Γ ci p mdecl idecl ptm i cdecl br with
+            | Some (bctx, R) =>
+              match mvp_infer_xa (Γ ,,, bctx) br.(bbody) with
+              | Some R' => (R' == R) && brs_ok (S i) ctors' brs'
+              | None => false
+              end
+            | None => false
+            end
+          | _, _ => false
+          end in
+        let ret_ok := match mvp_infer_xa (Γ ,,, predctx) p.(preturn) with
+                      | Some T => T == tSort p.(psort) | None => false end in
+        let scr_ok := match mvp_infer_xa Γ c with
+                      | Some T => T == tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))
+                      | None => false end in
+        if mvp_case_side Γ ci p mdecl idecl && ret_ok && scr_ok
+           && wf_branchesb idecl brs && brs_ok 0 idecl.(ind_ctors) brs
+        then mvp_nbeta (case_type predctx p p.(pindices) c) else None
+      | None => None
+      end
+    | _ => None
+    end
+  | _ => mvp_infer_l Γ t
+  end.
+
 Definition mvp_check_x Γ t T : bool :=
   match mvp_infer_x Γ t with Some T' => T' == T | None => false end.
 
@@ -467,7 +525,74 @@ Proof.
         eapply type_Conv; [exact (IHb _ _ hR hw')|exact ts|]. eapply conv_Sym. exact hconv. }
     have tC := type_Case _ _ _ _ _ _ _ _ _ _ decl tret tc side brty tct.
     eapply type_Conv; [exact tC| |eapply mvp_nbeta_sound; [exact wfΣ|exact tct|exact hi]].
-    exact (mvp_nred_typed lk Σ wfΣ hlk nc_beta _ _ _ _ tct hi).
+    exact (mvp_nred_typed lk Σ wfΣ (mvp_lk_weak lk _ hlk) nc_beta _ _ _ _ tct hi).
+Qed.
+
+Theorem mvp_infer_xa_sound t : forall Γ T, mvp_infer_xa Γ t = Some T -> wf_local Σ Γ -> Σ ;;; Γ |- t : T.
+Proof.
+  induction t using term_forall_list_ind; intros Γ T hi hw;
+    try solve [lazymatch goal with |- _ ;;; _ |- ?t : _ =>
+      change (mvp_infer_l Γ t = Some T) in hi; exact (mvp_infer_l_sound _ _ _ hi hw) end].
+  - lazymatch goal with |- _ ;;; _ |- tLambda ?n ?a ?b ?A ?B ?c : _ =>
+      rename n into na; rename a into s1; rename b into s2; rename A into t1; rename B into t2; rename c into t3 end.
+    cbn [mvp_infer_xa] in hi.
+    destruct (relevance_of_sort s1 == binder_relevance na) eqn:er; [|discriminate]. apply eqb_eq in er.
+    destruct (mvp_infer_xa Γ t1) as [[]|] eqn:hA; try discriminate.
+    destruct (mvp_infer_xa (Γ ,, vass na s1 t1) t2) as [[]|] eqn:hB; try discriminate.
+    destruct (mvp_infer_xa (Γ ,, vass na s1 t1) t3) as [Tb|] eqn:hb; try discriminate.
+    mvp_eqbs hi. injection hi as <-.
+    have lA := mvp_vass_typing _ _ _ _ er (IHt1 _ _ hA hw).
+    have hw' : wf_local Σ (Γ ,, vass na s1 t1) by (apply All_local_env_snoc; [exact hw|exact lA]).
+    apply type_Lambda; [exact lA|exact (IHt2 _ _ hB hw')|exact (IHt3 _ _ hb hw')].
+  - lazymatch goal with |- _ ;;; _ |- tApp ?n ?a ?b ?A ?B ?f ?u : _ =>
+      rename n into na; rename a into s1; rename b into s2; rename A into t1; rename B into t2;
+      rename f into t3; rename u into t4 end.
+    cbn [mvp_infer_xa] in hi.
+    destruct (relevance_of_sort s1 == binder_relevance na) eqn:er; [|discriminate]. apply eqb_eq in er.
+    destruct (mvp_infer_xa Γ t1) as [[]|] eqn:hA; try discriminate.
+    destruct (mvp_infer_xa (Γ ,, vass na s1 t1) t2) as [[]|] eqn:hB; try discriminate.
+    destruct (mvp_infer_xa Γ t3) as [F|] eqn:hf; try discriminate.
+    destruct (mvp_infer_xa Γ t4) as [U|] eqn:hu; try discriminate.
+    mvp_eqbs hi. injection hi as <-.
+    have lA := mvp_vass_typing _ _ _ _ er (IHt1 _ _ hA hw).
+    have hw' : wf_local Σ (Γ ,, vass na s1 t1) by (apply All_local_env_snoc; [exact hw|exact lA]).
+    eapply type_App; [exact lA|exact (IHt2 _ _ hB hw')|exact (IHt3 _ _ hf hw)|exact (IHt4 _ _ hu hw)].
+  - lazymatch goal with |- _ ;;; _ |- tCase ?a ?b ?c ?d : _ =>
+      rename a into ci; rename b into p; rename c into scr; rename d into brs end.
+    lazymatch goal with h : tCasePredProp _ _ _ |- _ => destruct h as (_ & _ & _ & IHret) end.
+    lazymatch goal with h : tCaseBrsProp _ _ |- _ => rename h into IHbrs end.
+    cbn [mvp_infer_xa] in hi.
+    destruct (lk (inductive_mind (ci_ind ci))) as [[|mdecl]|] eqn:hl; try discriminate.
+    destruct (nth_error (ind_bodies mdecl) (inductive_ind (ci_ind ci))) as [idecl|] eqn:hb; [|discriminate].
+    have decl := mvp_lk_declared _ _ _ hl hb.
+    set (brs_ok := fix brs_ok (i : nat) (ctors : list constructor_body) (brs : list (branch term)) {struct brs} : bool := _) in hi.
+    destruct (mvp_case_side Γ ci p mdecl idecl) eqn:hside; cbn [andb] in hi; [|discriminate].
+    destruct (mvp_infer_xa (Γ ,,, case_predicate_context (ci_ind ci) mdecl idecl p) (preturn p)) as [Tr|] eqn:hr; [|discriminate].
+    destruct (Tr == tSort (psort p)) eqn:er; cbn [andb] in hi; [|discriminate]. apply eqb_eq in er. subst Tr.
+    destruct (mvp_infer_xa Γ scr) as [Tc|] eqn:hc; [|discriminate].
+    destruct (Tc == _) eqn:ec; cbn [andb] in hi; [|discriminate]. apply eqb_eq in ec. subst Tc.
+    destruct (wf_branchesb idecl brs) eqn:hwb; cbn [andb] in hi; [|discriminate].
+    destruct (brs_ok 0 (ind_ctors idecl) brs) eqn:hbo; cbn [andb] in hi; [|discriminate].
+    have side := mvp_case_side_sound _ _ _ _ _ hside hw.
+    have tret := IHret _ _ hr ltac:(destruct side; assumption).
+    have tc := IHt _ _ hc hw.
+    pose proof (case_type_sorting (wfΣ := wfΣ) decl tret side tc) as tct.
+    have brty : case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p p.(psort) mdecl idecl
+      (case_motive (case_predicate_context (ci_ind ci) mdecl idecl p) p) brs.
+    { constructor; [move: hwb; case: wf_branchesP => //|].
+      move: hbo. generalize 0 (ind_ctors idecl). clear -IHbrs hw wfΣ hlk hoki hws pc pst gcc.
+      induction IHbrs as [|br brs' [_ IHb] _ IH]; intros i [|cdecl ctors] h; cbn in h; try discriminate.
+      - constructor.
+      - destruct (mvp_branch_pre Γ ci p mdecl idecl _ i cdecl br) as [[bctx R]|] eqn:hp; [|discriminate].
+        destruct (mvp_infer_xa (Γ ,,, bctx) (bbody br)) as [R'|] eqn:hR; [|discriminate].
+        move/andP: h => [eR h]. apply eqb_eq in eR. subst R'.
+        have [eb hn hw' ts hconv] := mvp_branch_pre_sound _ _ _ _ _ _ _ _ _ _ _ hp hw. subst bctx.
+        constructor; [|exact (IH _ _ h)].
+        split; [exact hn|]. split; [exact hw'|]. split; [|exact ts].
+        eapply type_Conv; [exact (IHb _ _ hR hw')|exact ts|]. eapply conv_Sym. exact hconv. }
+    have tC := type_Case _ _ _ _ _ _ _ _ _ _ decl tret tc side brty tct.
+    eapply type_Conv; [exact tC| |eapply mvp_nbeta_sound; [exact wfΣ|exact tct|exact hi]].
+    exact (mvp_nred_typed lk Σ wfΣ (mvp_lk_weak lk _ hlk) nc_beta _ _ _ _ tct hi).
 Qed.
 
 Corollary mvp_check_x_sound Γ t T : mvp_check_x Γ t T -> wf_local Σ Γ -> Σ ;;; Γ |- t : T.
@@ -548,6 +673,16 @@ Lemma mvp_check_x_hole_sound Γ s t T : mvp_sort_free s -> wf_local Σ Γ ->
 Proof.
   intros hs hw hc. apply (mvp_check_x_sound lk mvp_mono_inst mvp_sort_free Σ wfΣ hlk (mvp_mono_inst_sound Σ)
     mvp_sort_free_wf_sort); [exact hc|].
+  apply localenv_cons_abs; [exact hw|]. apply mvp_vass_typing; [exact (mvp_super_relevant s)|].
+  apply type_Sort; [exact hw|exact (mvp_sort_free_wf_sort s hs)].
+Qed.
+(** Run 16: the same for [mvp_infer_xa] (any inferred type). *)
+Lemma mvp_infer_xa_hole_sound Γ s t T : mvp_sort_free s -> wf_local Σ Γ ->
+  mvp_infer_xa lk mvp_mono_inst mvp_sort_free (Γ ,, mvp_hole_decl s) t = Some T ->
+  Σ ;;; Γ ,, mvp_hole_decl s |- t : T.
+Proof.
+  intros hs hw hc. apply (mvp_infer_xa_sound lk mvp_mono_inst mvp_sort_free Σ wfΣ hlk (mvp_mono_inst_sound Σ)
+    mvp_sort_free_wf_sort _ _ _ hc).
   apply localenv_cons_abs; [exact hw|]. apply mvp_vass_typing; [exact (mvp_super_relevant s)|].
   apply type_Sort; [exact hw|exact (mvp_sort_free_wf_sort s hs)].
 Qed.
