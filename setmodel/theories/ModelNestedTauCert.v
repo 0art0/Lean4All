@@ -103,7 +103,7 @@ Let caps := mvp_key_caps Σ kn target md k.
 Let m := #|caps|.
 Let capTs := map nb_type caps.
 Let ue := mvp_key_ue Σ kn k cmd target md.
-Let alt := mvp_beta_alt ue Σ target md caps k cmd.
+Let alt := mvp_beta_alt ue Σ target md kn caps k cmd.
 
 Lemma tau_copy_nth b : b < w -> nth_error copies b = Some (o + (base + b)).
 Proof.
@@ -140,8 +140,8 @@ Proof.
     have -> : #|mvp_key_caps Σ kn target md k| + S q = S (q + m) by rw /m /caps; lia.
     rw (iclassify_canonical_pi target) //. rewrite /mvp_key_sort mvp_cap_sort_propositional. by destruct s2; try discriminate.
   - intros _. rw /mvp_beta_or. rw hw /=. destruct (mvp_beta target (subst (List.rev k.2) q tc@[k.1.2])) as [t'|] eqn:eb.
-    + rw mvp_view_of_term_target /tau_spec (hbg t' eq_refl) eb eqb_refl /=. apply orb_true_r.
-    + rw mvp_view_of_term_target /tau_spec. now rw eqb_refl.
+    + rw ?mvp_view_c_target ?mvp_view_c_target_o mvp_view_of_term_target /tau_spec (hbg t' eq_refl) eb eqb_refl /=. apply orb_true_r.
+    + rw ?mvp_view_c_target ?mvp_view_c_target_o mvp_view_of_term_target /tau_spec. now rw eqb_refl.
 Qed.
 
 

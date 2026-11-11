@@ -431,7 +431,7 @@ Context {cf : checker_flags} (Σ : global_env) (g : genv) (modeled : realized_en
  (declared : declared_minductive Σ kn md)
  φ u (instance : consistent_instance_ext (Σ,φ) md.(ind_universes) u)
  v (valid : satisfies v (global_ext_constraints (Σ,φ)))
- (caps : nat -> nat) (nopi : tau_nopib kn md sel = true) (wellformed : wf Σ).
+ (caps : nat -> nat) (nopi : tau_nopib kn md sel = true) {Σ0 : global_env} (wellformed : wf Σ0) (heq0 : Σ0.(universes) = Σ.(universes)).
 
 Theorem tau_img_spec As Is b y : #|As| = md.(ind_npars) -> sel b = true ->
  y ∈ tau_img g kn md sel caps u v As b Is ↔
@@ -452,7 +452,7 @@ Proof.
    destruct (rm_sub _ _ modeled φ (mkInd kn b) md body u v (As ++ Is) x di inf valid hx) as [[fit _]].
    have small := GR.realized_completed_family_small Σ g modeled φ (mkInd kn b) md body u v (As ++ Is) di inf
      (proj1 (ibs_bodies _ _ shape b body eb)) instance valid
-     (instance_valuation_satisfies Σ Σ φ md.(ind_universes) u v wellformed eq_refl
+     (instance_valuation_satisfies Σ Σ0 φ md.(ind_universes) u v wellformed heq0
         (rm_udecl _ _ modeled kn md declared) instance valid) fit.
    apply ZFincomp. split; [|exists x; split; [exact hx|exact r]].
    exact (tau_rank g kn md sel caps u v As _ nopi _ r (ZFuniv_trans _ _ _ hx small)).

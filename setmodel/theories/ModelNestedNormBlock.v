@@ -22,6 +22,7 @@ From MetaRocq.SafeChecker.GuardChecker Require Import PCUICFixShape PCUICStructu
 From MetaRocq.SetModel Require Import SetTheory SetLogic ModelSets ModelPCUICLemmas ModelInterp.
 From MetaRocq.SetModel Require Import ModelSound ModelGlobal ModelInductive.
 From MetaRocq.SetModel Require Import ModelNestedEnvCons ModelNestedNewInd ModelNestedTauCert.
+From MetaRocq.SetModel Require Import NestedMvpNorm NestedMvpNormPass ModelRealizedEnvironment.
 
 (** ** The relation between the two blocks (syntactic part) *)
 
@@ -88,6 +89,51 @@ Proof.
   intros h. induction h as [|x y l l' hxy _ IH] in n |- *; destruct n; cbn; try discriminate.
   - intros [= <-]. now exists x.
   - apply IH.
+Qed.
+
+(** ** The normalization pass produces related blocks
+
+    [mvp_norm_block] ([NestedMvpNormPass.v]) changes only the types of
+    assumption fields, and a changed field has a head that is not the
+    block ([mvp_nonrecb]). *)
+Lemma mvp_nonrecb_nb kn ty : mvp_nonrecb kn ty -> nb_nonrec kn ty.
+Proof.
+  unfold mvp_nonrecb, nb_nonrec. intros h Δd ind' u' args' s' e. rw e in h. cbn in h.
+  intros <-. now rw eqb_refl in h.
+Qed.
+
+Lemma mvp_norm_nb_block lk ncs kn md md' : mvp_norm_block lk ncs kn md = Some md' -> nb_block kn md md'.
+Proof.
+  intros hn. destruct (mvp_norm_block_inv _ _ _ _ _ hn) as [[_ e2 _ e4] [e5 _ e7 _ _]].
+  split; [exact e4|exact e2|exact e5|].
+  eapply Forall2_impl; [exact (mvp_omapi_Forall2 _ _ _ _ e7)|].
+  intros b b' [i hb]. destruct (mvp_norm_body_inv _ _ _ _ _ _ _ hb) as [cs' [hcs [hp ->]]].
+  split; cbn; try reflexivity; [exact hp|].
+  eapply Forall2_impl; [exact (mvp_omap_Forall2 _ _ _ hcs)|].
+  intros c c'. unfold mvp_norm_ctor.
+  destruct (mvp_omap _ (cstr_args c)) as [args'|] eqn:ha; [|discriminate]. intros [= <-].
+  split; cbn; [reflexivity|].
+  eapply Forall2_impl; [exact (mvp_omap_Forall2 _ _ _ ha)|].
+  intros d d' hd. destruct (mvp_norm_decl_inv _ _ _ _ _ hd) as [t' [_ [ed [ed' hnr]]]].
+  split.
+  - rw ed ed'. reflexivity.
+  - destruct hnr as [->|hnr]; [left; rw ed'; exact (eq_sym ed)|right; exact (mvp_nonrecb_nb _ _ hnr)].
+Qed.
+
+(** The fields of a block the pass accepts are assumptions. *)
+Lemma mvp_norm_args_assumptions lk ncs kn md md' : mvp_norm_block lk ncs kn md = Some md' ->
+  forall i b k c, nth_error md.(ind_bodies) i = Some b -> nth_error b.(ind_ctors) k = Some c ->
+  Forall (fun d => d.(decl_body) = None) c.(cstr_args).
+Proof.
+  intros hn i b k c hb hc. destruct (mvp_norm_block_inv _ _ _ _ _ hn) as [_ [_ _ e7 _ _]].
+  destruct (proj2 (mvp_omapi_nth _ _ _ _ e7) _ _ hb) as [b' [_ hbb]].
+  destruct (mvp_norm_body_inv _ _ _ _ _ _ _ hbb) as [cs' [hcs _]].
+  destruct (All2_nth_error_Some _ _ (mvp_omap_All2 _ _ _ hcs) hc) as [c' [_ hcc]].
+  move: hcc. unfold mvp_norm_ctor.
+  destruct (mvp_omap _ (cstr_args c)) as [args'|] eqn:ha; [|discriminate]. intros _.
+  have h2 := mvp_omap_Forall2 _ _ _ ha. clear -h2.
+  induction h2 as [|d d' l l' hd _ IH]; constructor; [|exact IH].
+  destruct (mvp_norm_decl_inv _ _ _ _ _ hd) as [t' [_ [ed _]]]. now rw ed.
 Qed.
 
 Module ModelNestedNormBlock (Import Z : IZFU) (Import C : ChoiceOp Z).
@@ -655,6 +701,36 @@ Theorem nb_env_model_cons : realized_env_model Σc g.
 Proof. exact (env_model_cons_ind univs retro kn md rest g0 g fkn modeled0 hg agree nb_new_ind_model). Qed.
 
 End Transport.
+
+(** ** Field-by-field equality from typed conversions
+
+    The conversions the normalization pass certifies ([tconv_ctx], in the
+    context of the declared fields) are equalities in a model of the
+    environment they hold in. *)
+Lemma tele_ceqv_snoc g w Γ T T' d d' : #|T| = #|T'| -> tele_ceqv g w Γ T T' ->
+  (forall γ, sat_ctx g w γ (List.rev T ++ Γ) -> interp g w γ d.(decl_type) ≡ interp g w γ d'.(decl_type)) ->
+  tele_ceqv g w Γ (T ++ [d]) (T' ++ [d']).
+Proof.
+  induction T as [|d0 T IH] in Γ, T' |- *; destruct T' as [|d0' T']; cbn; try discriminate.
+  - intros _ _ h. split; [exact h|exact ttS].
+  - intros [= e] [h1 h2] h. split; [exact h1|]. apply (IH _ _ e h2).
+    intros γ hγ. apply h. rw -app_assoc. exact hγ.
+Qed.
+
+Lemma tconv_ctx_length {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) Γ Δ Δ' :
+  tconv_ctx Σ Γ Δ Δ' -> #|Δ| = #|Δ'|.
+Proof. induction 1; cbn; congruence. Qed.
+
+Lemma tconv_tele_ceqv {cf : checker_flags} (Σ : global_env) (g : genv) φ w Γ Δ Δ' :
+  (forall Γ0 t u A, convSpec0 typing (Σ, φ) Γ0 t u A -> Pcm (Σ, φ) g Γ0 t u A) ->
+  satisfies w (global_ext_constraints (Σ, φ)) ->
+  tconv_ctx (Σ, φ) Γ Δ Δ' -> tele_ceqv g w Γ (List.rev Δ) (List.rev Δ').
+Proof.
+  intros snd hw. induction 1 as [|Δ Δ' na s A A' hc IH cv]; cbn; [exact ttS|].
+  apply tele_ceqv_snoc; [rw !List.length_rev; exact (tconv_ctx_length _ _ _ _ hc)|exact IH|].
+  intros γ hγ. rw rev_involutive in hγ. cbn.
+  destruct (snd _ _ _ _ cv) as [h]. exact (sndS (h w γ hw hγ)).
+Qed.
 
 (** The transport from the field-by-field form, for blocks without let-ins. *)
 Theorem nb_env_model_cons_tele {cf : checker_flags} univs retro rest kn md md' (g0 g : genv) :

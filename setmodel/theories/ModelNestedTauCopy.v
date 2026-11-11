@@ -77,7 +77,7 @@ Proof.
 Qed.
 
 Section TCopy.
-Context {cf : checker_flags} (Σ : global_env) (g : genv) (modeled : realized_env_model Σ g) (wellformed : wf Σ)
+Context {cf : checker_flags} (Σ : global_env) (g : genv) (modeled : realized_env_model Σ g) {Σ0 : global_env} (wellformed : wf Σ0) (heq0 : Σ0.(universes) = Σ.(universes))
  kc cmd selc (shc : iblock_shape cmd selc) (declared_c : declared_minductive Σ kc cmd)
  kt mt selt (sht : iblock_shape mt selt) (declared_t : declared_minductive Σ kt mt)
  φ v (valid : satisfies v (global_ext_constraints (Σ,φ)))
@@ -98,7 +98,7 @@ Let clfp := nested_lfp (iblock_operator g kc cmd selc uc v Ks).
 Lemma tau_img_intro j Is x y : selt j = true -> trel (j,(Is,(x,y))) -> y ∈ timg j Is.
 Proof.
  intros sj r.
- apply (sndS (tau_img_spec Σ g modeled kt mt selt sht declared_t φ ut instt v valid caps nopi wellformed Bs Is j y Bs_length sj)).
+ apply (sndS (tau_img_spec Σ g modeled kt mt selt sht declared_t φ ut instt v valid caps nopi wellformed heq0 Bs Is j y Bs_length sj)).
  exists x. split; [|exact r].
  apply (sndS (iblock_fixed_point Σ g modeled kt mt selt sht declared_t φ ut instt v valid Bs Is j x Bs_length Bs_fit sj)).
  exact (tau_domain g kt mt selt caps ut v Bs _ r).
@@ -106,7 +106,7 @@ Qed.
 Lemma tau_img_elim j Is y : selt j = true -> y ∈ timg j Is -> exS ZFSet (fun x => trel (j,(Is,(x,y)))).
 Proof.
  intros sj h.
- destruct (fstS (tau_img_spec Σ g modeled kt mt selt sht declared_t φ ut instt v valid caps nopi wellformed Bs Is j y Bs_length sj) h)
+ destruct (fstS (tau_img_spec Σ g modeled kt mt selt sht declared_t φ ut instt v valid caps nopi wellformed heq0 Bs Is j y Bs_length sj) h)
    as [x [_ r]].
  exists x. exact r.
 Qed.
@@ -380,7 +380,7 @@ End TCopy.
     denotation in [gs] is the τ-image family; a fixed field has the same
     denotation on both sides. *)
 Section TSource.
-Context {cf : checker_flags} (Σ : global_env) (g : genv) (modeled : realized_env_model Σ g) (wellformed : wf Σ)
+Context {cf : checker_flags} (Σ : global_env) (g : genv) (modeled : realized_env_model Σ g) {Σ0 : global_env} (wellformed : wf Σ0) (heq0 : Σ0.(universes) = Σ.(universes))
  kt mt selt (sht : iblock_shape mt selt) (declared_t : declared_minductive Σ kt mt)
  φ v (valid : satisfies v (global_ext_constraints (Σ,φ)))
  ut (instt : consistent_instance_ext (Σ,φ) mt.(ind_universes) ut)
@@ -495,7 +495,7 @@ Proof.
    destruct (classify_ifield kt selt _ _ q _) as [j it'|na' s1' s2' X' j it'|] eqn:etl; try solve [destruct fc].
    + have sj := proj2 (classify_irec_spec _ _ _ _ _ _ _ _ etl).
      apply (transpS (fun X => a' ∈ X) (sym fc)).
-     exact (tau_img_intro Σ g modeled wellformed kt mt selt sht declared_t φ v valid ut instt caps nopi Bs Bs_length Bs_fit
+     exact (tau_img_intro Σ g modeled wellformed heq0 kt mt selt sht declared_t φ v valid ut instt caps nopi Bs Bs_length Bs_fit
               j _ a a' sj ff).
    + destruct ff as [ha ea]. apply (transpS (fun x => x ∈ _) (sym ea)). exact (transpS (fun X => a ∈ X) (sym fc) ha).
 Qed.
@@ -519,7 +519,7 @@ Proof.
    { unfold sfield_sem, sfield_link, tau_field in *. fold ws wt in ff |- *.
      destruct (classify_ifield kt selt _ _ q _) as [j it'|na' s1' s2' X' j it'|] eqn:etl; try solve [destruct fc].
      + have sj := proj2 (classify_irec_spec _ _ _ _ _ _ _ _ etl).
-       destruct (tau_img_elim Σ g modeled wellformed kt mt selt sht declared_t φ v valid ut instt caps nopi Bs Bs_length
+       destruct (tau_img_elim Σ g modeled wellformed heq0 kt mt selt sht declared_t φ v valid ut instt caps nopi Bs Bs_length
                    j _ a' sj (transpS (fun X => a' ∈ X) fc ff)) as [a ha].
        exists a. split; [exact ha|constructor].
      + exists a'. split; [split; [exact (transpS (fun X => a' ∈ X) fc ff)|reflexivity]|split; [reflexivity|exact (transpS (fun X => a' ∈ X) fc ff)]]. }
@@ -533,7 +533,7 @@ Theorem tau_source_realization Is : sctors_corr b.(ind_ctors) bt.(ind_ctors) ->
  timg i Is ≡ ind_sem gs md b us v (As ++ Is).
 Proof.
  intros corr. apply ZFext; intros y member.
- - destruct (tau_img_elim Σ g modeled wellformed kt mt selt sht declared_t φ v valid ut instt caps nopi Bs Bs_length
+ - destruct (tau_img_elim Σ g modeled wellformed heq0 kt mt selt sht declared_t φ v valid ut instt caps nopi Bs Bs_length
                i _ y si member) as [x r].
    have step := nested_lfp_unfold _ (tau_operator_mono g kt mt selt caps ut v Bs) _ r.
    unfold tau_operator in step; cbn in step. rewrite si hbt in step.
@@ -560,7 +560,7 @@ Proof.
    have nt := proj2 (ibs_bodies _ _ sht i bt hbt) k ct tk si.
    rewrite ass -(List.length_rev c.(cstr_args)) in len.
    destruct (sfields_bwd _ _ _ _ 0 _ _ bs ns nt c' len sat) as [values [fields hi2]].
-   apply (tau_img_intro Σ g modeled wellformed kt mt selt sht declared_t φ v valid ut instt caps nopi Bs Bs_length Bs_fit
+   apply (tau_img_intro Σ g modeled wellformed heq0 kt mt selt sht declared_t φ v valid ut instt caps nopi Bs Bs_length Bs_fit
             i _ ⟨tag k;enc values⟩ y si).
    apply (nested_lfp_closed _ (tau_operator_mono g kt mt selt caps ut v Bs)).
    unfold tau_operator; cbn. rewrite si hbt. exists k. rewrite tk. exists values, bs.

@@ -877,7 +877,7 @@ Context {orc : NestedMvpInfer.mvp_orc}.
     In dd c.(cstr_args) ->
     FixShape.decompose_prods dd.(decl_type) sProp = (Δd, tInd ind' u' args', s') -> ind'.(inductive_mind) = kn ->
     ind'.(inductive_ind) < #|md.(ind_bodies)| /\ forallb (no_ind_occ kn) args' /\
-    (forall g q, mvp_occurrence rest kn tg g q dd.(decl_type) = None) /\
+    (forall g q, mvp_occurrence rest kn tg md g q dd.(decl_type) = None) /\
     src_occb kn tg #|md.(ind_bodies)| dd.(decl_type).
   Proof.
     intros hbi hci hd hdec hm.

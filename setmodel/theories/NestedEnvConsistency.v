@@ -6,7 +6,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 From MetaRocq.SafeChecker.GuardChecker Require Import PCUICStructuralGuard.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ConsistencySpec SupportedSpec SupportedDec
-  NestedConsistency NestedMvpInfer ModelNestedEnv.
+  NestedConsistency NestedMvpInfer NestedMvpNorm ModelNestedEnv.
 
 (** * Consistency for environments passing [mvp_env_okb] (milestone M7)
 
@@ -159,6 +159,79 @@ Proof.
   exact (checked_empty_inductive_x (orc := mvp_orc_memo (global_constraints Σ.1) pairs tbl) Σ ind u args t mdecl idecl
            (hup := mvp_up_memo_sound _ _ _)).
 Qed.
+
+(** ** Item 3, option N-B: the normalizing gate
+
+    The same statements for [mvp_env_okb_n] ([ModelNestedEnv.v]): the gate
+    [mvp_env_okb_x] with one more alternative at a block, which replays the
+    conversion certificates of the table [ncs] on the constructor fields
+    and runs the capture gate on the normalized block.  The table is not
+    trusted: a certificate is replayed where it is used, and the model of
+    the declared block is obtained from the one of the normalized block by
+    the equality of the interpretations of their fields.  The theorems
+    above are unchanged, [mvp_env_okb_x] implies [mvp_env_okb_n] at the
+    same inputs and any table ([mvp_env_okb_n_of_x]), and the
+    interpretation [genv_checked_n] is [genv_checked] on an environment
+    that [mvp_env_okb_x] accepts ([genv_checked_n_x]). *)
+Theorem checked_model_n {cf : checker_flags} {orc : mvp_orc} (ncs : list (term × mvp_nc)) (Σ : global_env_ext)
+  {hup : mvp_up_sound (global_constraints Σ.1)} :
+  Σ.1.(retroknowledge) = Retroknowledge.empty ->
+  @wf_ext (@pcuic_positivity_criterion cf structural_guard_checker) cf structural_guard_checker Σ ->
+  axiom_free Σ.1 -> mvp_env_okb_n ncs Σ.1.(declarations) ->
+  realized_env_model Σ.1 (genv_checked_n ncs Σ.1.(declarations)).
+Proof.
+  destruct Σ as [[univs decls retro] φ]; cbn in *. intros hretro [[[hu] hdecls] _] haf hok.
+  exact (nested_env_model_n ncs univs retro decls (hup := hup) hretro hu hdecls haf hok).
+Qed.
+
+Theorem checked_consistency_gen_n {cf : checker_flags} {orc : mvp_orc} (ncs : list (term × mvp_nc)) (Σ : global_env_ext) na s t
+  {hup : mvp_up_sound (global_constraints Σ.1)} :
+  Σ.1.(retroknowledge) = Retroknowledge.empty ->
+  @wf_ext (@pcuic_positivity_criterion cf structural_guard_checker) cf structural_guard_checker Σ ->
+  axiom_free Σ.1 -> mvp_env_okb_n ncs Σ.1.(declarations) ->
+  Sort.is_propositional s = true ->
+  @typing cf structural_guard_checker Σ [] t (tProd na (Sort.super s) s (tSort s) (tRel 0)) -> False.
+Proof.
+  intros hretro hwf haf hok hs ht.
+  exact (realized_consistency Σ _ (checked_model_n ncs Σ hretro hwf haf hok) na s t hwf hs ht).
+Qed.
+
+Theorem checked_empty_inductive_n {cf : checker_flags} {orc : mvp_orc} (ncs : list (term × mvp_nc)) (Σ : global_env_ext)
+  ind u args t mdecl idecl {hup : mvp_up_sound (global_constraints Σ.1)} :
+  Σ.1.(retroknowledge) = Retroknowledge.empty ->
+  @wf_ext (@pcuic_positivity_criterion cf structural_guard_checker) cf structural_guard_checker Σ ->
+  axiom_free Σ.1 -> mvp_env_okb_n ncs Σ.1.(declarations) ->
+  declared_inductive Σ.1 ind mdecl idecl -> idecl.(ind_ctors) = [] ->
+  @typing cf structural_guard_checker Σ [] t (tInd ind u args) -> False.
+Proof.
+  intros hretro hwf haf hok hd hc ht.
+  exact (realized_empty_inductive Σ _ (checked_model_n ncs Σ hretro hwf haf hok) ind mdecl idecl u args t
+           hwf hd hc ht).
+Qed.
+
+(** The decidable instance [mvp_env_okb_nu]: [mvp_env_okb_u] with the
+    certificate table.  No input is trusted. *)
+Theorem checked_consistency_gen_nu {cf : checker_flags} (Σ : global_env_ext) pairs tbl ncs na s t :
+  Σ.1.(retroknowledge) = Retroknowledge.empty ->
+  @wf_ext (@pcuic_positivity_criterion cf structural_guard_checker) cf structural_guard_checker Σ ->
+  axiom_free Σ.1 -> mvp_env_okb_nu Σ.1 pairs tbl ncs ->
+  Sort.is_propositional s = true ->
+  @typing cf structural_guard_checker Σ [] t (tProd na (Sort.super s) s (tSort s) (tRel 0)) -> False.
+Proof.
+  exact (checked_consistency_gen_n (orc := mvp_orc_memo (global_constraints Σ.1) pairs tbl) ncs Σ na s t
+           (hup := mvp_up_memo_sound _ _ _)).
+Qed.
+
+Theorem checked_empty_inductive_nu {cf : checker_flags} (Σ : global_env_ext) pairs tbl ncs ind u args t mdecl idecl :
+  Σ.1.(retroknowledge) = Retroknowledge.empty ->
+  @wf_ext (@pcuic_positivity_criterion cf structural_guard_checker) cf structural_guard_checker Σ ->
+  axiom_free Σ.1 -> mvp_env_okb_nu Σ.1 pairs tbl ncs ->
+  declared_inductive Σ.1 ind mdecl idecl -> idecl.(ind_ctors) = [] ->
+  @typing cf structural_guard_checker Σ [] t (tInd ind u args) -> False.
+Proof.
+  exact (checked_empty_inductive_n (orc := mvp_orc_memo (global_constraints Σ.1) pairs tbl) ncs Σ ind u args t mdecl idecl
+           (hup := mvp_up_memo_sound _ _ _)).
+Qed.
 End NestedEnvConsistencyCore.
 
 (** The public statements, in any model [Z] of [IZFU]. *)
@@ -197,6 +270,33 @@ Definition checked_prop_consistency_u Σ pairs tbl na t hretro hwf haf hok ht :=
   @checked_consistency_gen_u prop_checker_flags Σ pairs tbl na sProp t hretro hwf haf hok eq_refl ht.
 Definition checked_empty_inductive_u {cf : checker_flags} Σ pairs tbl ind u args t mdecl idecl :=
   @N.checked_empty_inductive_u cf Σ pairs tbl ind u args t mdecl idecl.
+
+(** Item 3, option N-B: the same public statements for the normalizing
+    gate.  Every statement above is unchanged, and its gate implies the
+    normalizing one at any certificate table ([mvp_env_okb_n_of_x],
+    [mvp_env_okb_nu_of_u]).
+
+    [_n]: any external inputs [orc] whose lift oracle is sound for the
+    global constraints of the environment, and any certificate table
+    [ncs].  [_nu]: the decidable instance [mvp_env_okb_nu], without
+    hypothesis on the inputs. *)
+Definition checked_model_n {cf : checker_flags} {orc : mvp_orc} ncs Σ {hup : mvp_up_sound (global_constraints Σ.1)} :=
+  N.checked_model_n (cf := cf) (orc := orc) ncs Σ (hup := hup).
+Definition checked_sprop_consistency_n {orc : mvp_orc} ncs Σ {hup : mvp_up_sound (global_constraints Σ.1)}
+  na t hretro hwf haf hok ht :=
+  checked_consistency_gen_n (cf := sprop_checker_flags) (orc := orc) ncs Σ (hup := hup) na sSProp t hretro hwf haf hok eq_refl ht.
+Definition checked_prop_consistency_n {orc : mvp_orc} ncs Σ {hup : mvp_up_sound (global_constraints Σ.1)}
+  na t hretro hwf haf hok ht :=
+  checked_consistency_gen_n (cf := prop_checker_flags) (orc := orc) ncs Σ (hup := hup) na sProp t hretro hwf haf hok eq_refl ht.
+Definition checked_empty_inductive_n {cf : checker_flags} {orc : mvp_orc} ncs Σ
+  {hup : mvp_up_sound (global_constraints Σ.1)} ind u args t mdecl idecl :=
+  N.checked_empty_inductive_n (cf := cf) (orc := orc) ncs Σ (hup := hup) ind u args t mdecl idecl.
+Definition checked_sprop_consistency_nu Σ pairs tbl ncs na t hretro hwf haf hok ht :=
+  @checked_consistency_gen_nu sprop_checker_flags Σ pairs tbl ncs na sSProp t hretro hwf haf hok eq_refl ht.
+Definition checked_prop_consistency_nu Σ pairs tbl ncs na t hretro hwf haf hok ht :=
+  @checked_consistency_gen_nu prop_checker_flags Σ pairs tbl ncs na sProp t hretro hwf haf hok eq_refl ht.
+Definition checked_empty_inductive_nu {cf : checker_flags} Σ pairs tbl ncs ind u args t mdecl idecl :=
+  @N.checked_empty_inductive_nu cf Σ pairs tbl ncs ind u args t mdecl idecl.
 
 (** The plain theorems of [ConsistencySig] as corollaries. *)
 Module Plain : ConsistencySig.

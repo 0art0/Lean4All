@@ -175,5 +175,117 @@ Proof.
  intros ind u v args. cbn. destruct (_ == tg); [discriminate|reflexivity].
 Qed.
 
+(** ** The same readings over an arbitrary interpretation of the target
+
+    (Step 4 of the iteration for container keys.)  [gt] is ANY
+    interpretation of the environment that declares the target block [tg]:
+    the plain one, [block_step g tg mt], gives back the definitions above
+    (definitionally: [nested_tau_step_at_eq], [tau_target_genv_at_eq]); the
+    iteration will use the reading of a target that is itself nested. *)
+Definition tau_target_genv_at (gt : genv) (tg : kername) (mt : mutual_inductive_body) (caps : nat -> nat) : genv :=
+ mk_genv gt.(g_const)
+  (fun ind u v args => if ind.(inductive_mind) == tg
+     then tau_ind gt tg mt caps ind.(inductive_ind) u v args
+     else gt.(g_ind) ind u v args)
+  gt.(g_ctor) gt.(g_branch).
+
+Definition nested_tau_step_at (g gt : genv) (kn tg : kername) (mt : mutual_inductive_body) (caps : nat -> nat)
+ (nb : nat) : genv :=
+ mk_genv g.(g_const)
+  (fun ind u v args => if ind.(inductive_mind) == kn
+     then (if ind.(inductive_ind) <? nb then tau_ind gt tg mt caps ind.(inductive_ind) u v args else ∅)
+     else g.(g_ind) ind u v args)
+  (fun ind k u v args => if ind.(inductive_mind) == kn
+     then (if ind.(inductive_ind) <? nb then gt.(g_ctor) (mkInd tg ind.(inductive_ind)) k u v args else ∅)
+     else g.(g_ctor) ind k u v args)
+  (fun ind k u v pv cv => if ind.(inductive_mind) == kn
+     then (if ind.(inductive_ind) <? nb then gt.(g_branch) (mkInd tg ind.(inductive_ind)) k u v pv cv else [])
+     else g.(g_branch) ind k u v pv cv).
+
+Lemma tau_target_genv_at_eq g tg mt caps :
+ tau_target_genv g tg mt caps = tau_target_genv_at (block_step g tg mt) tg mt caps.
+Proof. reflexivity. Qed.
+
+Lemma nested_tau_step_at_eq g kn tg mt caps nb :
+ nested_tau_step g kn tg mt caps nb = nested_tau_step_at g (block_step g tg mt) kn tg mt caps nb.
+Proof. reflexivity. Qed.
+
+(** What the transfer asks of [gt] besides being a model of the target
+    environment: the constants of [g], and [g] off the target name. *)
+Definition genv_target_of (tg : kername) (g gt : genv) : SProp :=
+ (forall c u v, g.(g_const) c u v ≡ gt.(g_const) c u v) ∧ genv_agree (fun c => negb (tg == c)) g gt.
+
+Lemma block_step_target_of g tg mt : genv_target_of tg g (block_step g tg mt).
+Proof.
+ have fr : forall c, negb (tg == c) -> (c == tg) = false.
+ { intros c h. destruct (eqb_spec c tg) as [->|]; [now rw eqb_refl in h|reflexivity]. }
+ split; [intros; reflexivity|].
+ rw /block_step. (split; [|split; [|split]]); cbn; try (intros; reflexivity).
+ - intros ind u v' args hc. unfold ind_of. now rw (fr _ hc).
+ - intros ind k u v' args hc. unfold ctor_of. now rw (fr _ hc).
+ - intros ind k u v' pv cv hc. unfold branch_of. now rw (fr _ hc).
+Qed.
+
+Lemma tau_target_genv_at_ok gt tg mt caps : genv_ok gt -> tau_nopib tg mt xpredT = true ->
+ genv_ok (tau_target_genv_at gt tg mt caps).
+Proof.
+ intros hg nopi. pose proof hg as hg'. destruct hg' as [tc [ti [tk tb]]].
+ split; [exact tc|split; [|split; [exact tk|exact tb]]]. cbn.
+ intros ind *. intro ia. destruct (_ == tg); [|exact (ti _ _ _ _ _ _ ia)].
+ exact (tau_img_agree _ hg tg mt xpredT caps nopi _ _ _ _ _ _ _ ia).
+Qed.
+
+Lemma nested_tau_step_at_ok g gt kn tg mt caps nb : genv_ok g -> genv_ok gt -> tau_nopib tg mt xpredT = true ->
+ genv_ok (nested_tau_step_at g gt kn tg mt caps nb).
+Proof.
+ intros hg hgt nopi. pose proof hgt as hgt'. destruct hgt' as [_ [_ [tk tb]]].
+ pose proof hg as hg'. destruct hg' as [hc [hi [hk hb]]].
+ split; [exact hc|split; [|split]]; cbn.
+ - intros ind *. intro ia. destruct (_ == kn); [|exact (hi _ _ _ _ _ _ ia)].
+   destruct (_ <? nb); [|reflexivity].
+   exact (tau_img_agree _ hgt tg mt xpredT caps nopi _ _ _ _ _ _ _ ia).
+ - intros ind *. destruct (_ == kn); [destruct (_ <? nb); [apply tk|reflexivity]|apply hk].
+ - intros ind *. destruct (_ == kn); [destruct (_ <? nb); [apply tb|reflexivity]|apply hb].
+Qed.
+
+Lemma nested_tau_step_at_rename_on (g gt : genv) kn tg mt caps nb : genv_target_of tg g gt ->
+ GR.genv_rename_on (src_ind_ok kn tg nb) (GR.rename_to kn tg)
+   (nested_tau_step_at g gt kn tg mt caps nb) (tau_target_genv_at gt tg mt caps).
+Proof.
+ intros [hc [_ [hi [hk hb]]]].
+ split; [exact hc|].
+ split; [|split]; intros [m i]; intros *;
+   rw /src_ind_ok /kn_bounded /nested_tau_step_at /tau_target_genv_at /nested_map_inductive /GR.rename_to /=.
+ - destruct (eqb_spec tg m) as [|n1]; [intros; discriminate|].
+   destruct (eqb_spec m kn) as [->|n2]; cbn.
+   + rw eqb_refl. intros h. now rw h.
+   + intros _. destruct (eqb_spec m tg) as [e|_]; [now destruct n1|].
+     apply (hi (mkInd m i)). cbn. now destruct (eqb_spec tg m).
+ - destruct (eqb_spec tg m) as [|n1]; [intros; discriminate|].
+   destruct (eqb_spec m kn) as [->|n2]; cbn.
+   + intros h. now rw h.
+   + intros _. apply (hk (mkInd m i)). cbn. now destruct (eqb_spec tg m).
+ - destruct (eqb_spec tg m) as [|n1]; [intros; discriminate|].
+   destruct (eqb_spec m kn) as [->|n2]; cbn.
+   + intros h. now rw h.
+   + intros _. apply (hb (mkInd m i)). cbn. now destruct (eqb_spec tg m).
+Qed.
+
+Lemma tau_target_genv_at_agree gt tg mt caps :
+ genv_agree (fun c => negb (c == tg)) (tau_target_genv_at gt tg mt caps) gt.
+Proof.
+ split; [intros; reflexivity|]. split; [|split; intros; reflexivity].
+ intros ind u v args. cbn. destruct (_ == tg); [discriminate|reflexivity].
+Qed.
+
+Lemma nested_tau_step_at_agree g gt kn tg mt caps nb :
+ genv_agree (fun c => negb (kn == c)) (nested_tau_step_at g gt kn tg mt caps nb) g.
+Proof.
+ have fr : forall c, negb (kn == c) -> (c == kn) = false.
+ { intros c h. destruct (eqb_spec c kn) as [->|]; [now rw eqb_refl in h|reflexivity]. }
+ rw /nested_tau_step_at. (split; [|split; [|split]]); cbn; try (intros; reflexivity);
+   intros; now rw (fr _ H).
+Qed.
+
 End TauGenv.
 End ModelNestedTauGenv.

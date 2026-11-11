@@ -728,6 +728,79 @@ types that denote the same sets (`nb_env_model_cons`, `nb_env_model_cons_tele`).
 universe-closed, no projections, changed fields are not recursive arguments. See the handoff, "Item 3, run 6
 stage B DONE".
 
+Gate gaps after E2, item 3, run 7 stage A (2026-11-10): the normalizing gate exists. New gate
+`mvp_env_okb_n ncs` (and `mvp_env_okb_nu` at the memo oracle) = the alternatives of `mvp_env_okb_x`, or: the
+block, with its constructor argument types replaced by the reducts of replayed certificates (`ncs`, untrusted),
+passes the cap gate. New theorems `checked_model_n`, `checked_{sprop_consistency,prop_consistency,
+empty_inductive}_n` and `_nu`; the existing gates, interpretations and statements are untouched
+(`mvp_env_okb_x -> mvp_env_okb_n`, `genv_checked_n = genv_checked` on environments the old gate accepts). The
+model of the declared block is obtained from the model of the normalized one by semantic transport; the
+normalized block is well formed at a trivial positivity criterion (ruling 5). M0 passes: a block
+`ListTree := lnode : wrap ListTree -> ListTree` with `wrap := fun X => list X` is accepted with the certificate
+"unfold, then beta" and refused by every earlier gate. See the handoff, "Item 3, run 7 stage A DONE".
+
+Gate gaps after E2, item 3, run 7 stage B (2026-11-10): no code change. Measured on synthetic blocks that
+(K) (`list (list T)`) and (L) (`pbox (fun _ => list T)`) are both refused at the field recogniser
+`mvp_fields_okb` only, and surveyed the τ files for step 4 of the (G) iteration (the transfer generic in how the
+target model is obtained): the plain interpretation `block_step` of the target enters through five section
+`Let`s and four unfolding lemmas; open point, `wf` of the target is asked at the production criterion. M1, M2,
+M3 all need that iteration and are not reached. Full chain and tool tests run once: all green except the known
+last check of `tools/test-nested-positivity.py`. See `NESTED_MODEL_HANDOFF.md`, "run 7 stage B".
+
+Gate gaps after E2, item 3, run 7 stage C (2026-11-10): internal refactor, no gate change. The τ transfer
+(`tau_env_model_cons` and the sections below it) no longer asks the compiled target environment to be well
+formed: it uses any well-formed environment with the same universes (the tail `rest`). This removes the open
+point of stage B for the (G) iteration. See `NESTED_MODEL_HANDOFF.md`, "run 7 stage C".
+
+Gate gaps after E2, item 3, run 7 stage D (2026-11-10): additive only. `ModelNestedTauGenv.v` gains the
+readings over an arbitrary interpretation of the target (`nested_tau_step_at`, `tau_target_genv_at`,
+`genv_target_of`); the τ sections are not switched to them yet (recipe in the handoff, "run 7 stage D").
+
+Gate gaps after E2, item 3, run 8 stage A (2026-11-10): internal refactor, no gate change. The τ transfer
+(`tau_env_model_cons` and the sections `Central`, `CopyCert`, `KeyFit`, `TContainer`, `NewInd`) is now generic
+in the interpretation `gt` of the compiled target (step 4 of the (G) design). Measured: the iteration "compile
+one level, gate the compiled target as a source block" is blocked, because the per-level transfer requires a
+plain compiled target (`tau_block_okb` is false on the intermediate target of `list (list T)`); copies of
+copies (`list (list T)`, `pbox (fun _ => list T)`, M1 to M3) are still refused. A design decision is pending
+(options O1 to O4 in `NESTED_MODEL_HANDOFF.md`, "run 8 stage A").
+
+Gate gaps after E2, item 3, run 8 stage B (2026-11-10): no code change. Measured on the real `typing` block:
+the normalizing pass refuses it with any certificate table, because of the two block-free let-in fields of
+`type_Case` (the pass refuses every let-in constructor argument); the ten gate conjuncts are unchanged. See
+`NESTED_MODEL_HANDOFF.md`, "run 8 stage B".
+
+Gate gaps after E2, item 3, run 9 stage 0 (2026-11-10): no code change. Option O2 chosen for copies of copies
+(a key argument that is a container occurrence is compiled to a reference to an earlier copy; keys ordered
+inner first; one tau; plain final target). Design and staging in `NESTED_MODEL_HANDOFF.md`, "run 9 stage 0".
+
+Gate gaps after E2, item 3, run 9 stage 1 (2026-11-10): flat multi-level compile in. `mvp_iocc` recognises a
+container occurrence as key argument (`mvp_inner_occ`, depth 2, capture-free, index-free); `mvp_keys` lists
+inner keys first; `T := node : list (list T) -> T` compiles to the target of the hand un-nested mutual block
+(test `r9_K_target_hand`). Previous recogniser and compiler frozen as `mvp_iocc_r9`, `mvp_compile_r9`
+(`mvp_compile_eq_r9`). The gate still refuses that block, only at `mvp_copy_capb` (test `r9_K_refused_stage1`);
+accepting it is stage 2. Handoff: "run 9 stage 1 DONE".
+
+Gate gaps after E2, item 3, run 9 stage 2 (2026-11-11): `T := node : list (list T) -> T` is ACCEPTED by the
+gate (`mvp_nested_cap_okb`, `mvp_env_okb_x`, `mvp_env_okb_n`; tests `r9_K_accepted`, `r9_K_shared`), through one
+new key-argument class `mvp_copyref_arg_mb` (reference to an earlier capture-free, index-free copy); previous
+check frozen as `mvp_arg_r9_capb` / `mvp_args_r9_capb`. Still refused: depth 3, `list (pbox (fun _ => T))`,
+`pbox (fun _ => list T)` (`r9_refused_neighbours`). Handoff: "run 9 stage 2 DONE".
+
+Gate gaps after E2, item 3, run 9 stage 3 (2026-11-11): `T := lnode : pbox (fun _ : nat => list T) -> T` (ML1) is
+ACCEPTED by the capture-mode gates (`r9_ML1_accepted`), with the target of the hand un-nested block: a key
+argument may be one lambda over a capture-free inner occurrence (`mvp_lam_inner_occ`), its key holds the lambda
+over the reference to the copy (`mvp_lamcopyref_arg_mb`), and the beta-reduced field of the copy may end in a
+copy reference (`mvp_beta_copyb`). Still refused (`r9_ML1_refused`, `r9_refused_neighbours`): three levels,
+`list (pbox (fun _ => list T))` (ML2), `list (list (list T))`, `pbox (fun _ => list (list T))`; they need the
+enumeration of keys redesigned (options D1, D2, D3 in the handoff). Handoff: "run 9 stage 3 DONE".
+
+Gate gaps after E2, item 3, run 9 stage 4 (2026-11-11): general-depth key enumeration (option D1, append-only
+traversal, inner keys first, bases never move, no measure) and a recursive inner-occurrence recogniser.
+ACCEPTED with the target of the hand un-nested block: ML2 `list (pbox (fun _ => list T))`, `list (list (list T))`,
+`pbox (fun _ => list (list T))` (`r9_ML2_accepted`, `r9_D3_accepted`, `r9_PL2_accepted`); neighbours refused
+(`r9_s4_refused`); stage 2/3 inner keys unchanged (`r9_s4_prev`, `mvp_inner_keys_eq_s3`). Still refused:
+inner occurrences with captures (next step). Handoff: "run 9 stage 4 DONE".
+
 `ModelRealizedEnvironment.v` proves typing/conversion soundness and conditional
 consistency for an explicit semantic environment satisfying the full model
 contract. Successful emission reading constructs that contract for the ordinary

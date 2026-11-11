@@ -114,20 +114,19 @@ Qed.
 
 (** ** Field types under the τ-image interpretation *)
 Section Central.
-Context (g0 : genv) (hg0 : genv_ok g0) (tg : kername) (mt : mutual_inductive_body) (caps : nat -> nat)
+Context (gt : genv) (hgt : genv_ok gt) (tg : kername) (mt : mutual_inductive_body) (caps : nat -> nat)
  (nopi : tau_nopib tg mt xpredT = true)
  (count : #|mt.(ind_params)| = mt.(ind_npars)) (pars : assumption_context mt.(ind_params))
  (ut : Instance.t) (v : valuation) (ut_length : #|ut| = #|abstract_instance mt.(ind_universes)|)
  (Bs : list ZFSet) (Bs_length : #|Bs| = mt.(ind_npars)).
-Let gt := block_step g0 tg mt.
-Let g' := tau_target_genv g0 tg mt caps.
+Let g' := tau_target_genv_at gt tg mt caps.
 Let wt := subst_instance_valuation ut v.
 Let uv : Instance.t := abstract_instance mt.(ind_universes).
 Let n := mt.(ind_npars).
 Let timg := tau_img gt tg mt xpredT caps ut v Bs.
 
 Lemma tau_free_interp k t γ : tau_free tg k t = true -> interp g' wt γ t ≡ interp gt wt γ t.
-Proof. intro free. exact (interp_genv g' gt wt k t γ _ free (tau_target_genv_agree g0 tg mt caps)). Qed.
+Proof. intro free. exact (interp_genv g' gt wt k t γ _ free (tau_target_genv_at_agree gt tg mt caps)). Qed.
 
 Lemma tau_free_interp_map k l γ : forallb (tau_free tg k) l = true -> map (interp g' wt γ) l ≡ map (interp gt wt γ) l.
 Proof.
@@ -150,7 +149,7 @@ Qed.
 Lemma tau_rec_interp q E j it : (forall i, E (q + i) ≡ penv gt wt mt Bs i) ->
  interp g' wt E (tInd (mkInd tg j) uv (container_args n q ++ it)) ≡ timg j (map (interp g' wt E) it).
 Proof.
- intro shift. cbn [interp]. unfold g' at 1, tau_target_genv. cbn [g_ind inductive_mind inductive_ind].
+ intro shift. cbn [interp]. unfold g' at 1, tau_target_genv_at. cbn [g_ind inductive_mind inductive_ind].
  rewrite eqb_refl. unfold tau_ind. fold n. rewrite map_app.
  assert (e : map (interp g' wt E) (container_args n q) ≡ Bs).
  { unfold container_args. rewrite map_map. cbn.
@@ -163,7 +162,7 @@ Proof.
  assert (e2 : forall X : list ZFSet, skipn n (Bs ++ X) = X).
  { intro X. unfold n. rewrite -Bs_length. apply skipn_app_len. }
  rewrite e1 e2.
- exact (tau_img_agree gt (block_step_ok g0 tg mt hg0) tg mt xpredT caps nopi uv ut wt v Bs j _ tau_abstract_agree).
+ exact (tau_img_agree gt hgt tg mt xpredT caps nopi uv ut wt v Bs j _ tau_abstract_agree).
 Qed.
 
 (** The central reading: [E'] agrees with [E] off the recursive fields. *)
@@ -258,7 +257,7 @@ Qed.
 
 (** ** The certificate of a copy with captures and its soundness *)
 Section CopyCert.
-Context (g0 : genv) (hg0 : genv_ok g0) (tg : kername) (mt : mutual_inductive_body) (caps : nat -> nat)
+Context (gt : genv) (hgt : genv_ok gt) (tg : kername) (mt : mutual_inductive_body) (caps : nat -> nat)
  (nopi : tau_nopib tg mt xpredT = true) (sht : iblock_shape mt xpredT)
  (kc : kername) (cmd : mutual_inductive_body) (selc : nat -> bool)
  (v : valuation) (uc ut : Instance.t) (closed_uc : closedu_instance 0 uc)
@@ -266,8 +265,7 @@ Context (g0 : genv) (hg0 : genv_ok g0) (tg : kername) (mt : mutual_inductive_bod
  (copies : list nat) (m : nat) (key : list term) (capTs : list term) (Ks Bs cs : list ZFSet)
  (key_length : #|key| = cmd.(ind_npars)) (capTs_length : #|capTs| = m) (cs_length : #|cs| = m)
  (Bs_length : #|Bs| = mt.(ind_npars)).
-Let gt := block_step g0 tg mt.
-Let g' := tau_target_genv g0 tg mt caps.
+Let g' := tau_target_genv_at gt tg mt caps.
 Let wc := subst_instance_valuation uc v.
 Let wt := subst_instance_valuation ut v.
 Let count := ibs_count _ _ sht.
@@ -348,10 +346,9 @@ Lemma tau_ifixed_corr q R Ec Et tc : tau_ienv_rel q R Ec Et -> tau_free tg (q + 
  interp gt wc Ec tc ≡ interp g' wt (tau_mix q Ec Et) (tau_spec q tc).
 Proof.
  intros [_ [hc ht]] free. unfold tau_spec.
- have hgt := block_step_ok g0 tg mt hg0.
  refine (trans _ (sym (interp_subst g' wt (List.rev key) q (subst_instance uc tc) (tau_mix q Ec Et)))).
  set (γ := subst_env g' wt (List.rev key) q (tau_mix q Ec Et)).
- refine (trans _ (sym (tau_free_interp g0 tg mt caps ut v (q + cmd.(ind_npars)) (subst_instance uc tc) γ
+ refine (trans _ (sym (tau_free_interp gt tg mt caps ut v (q + cmd.(ind_npars)) (subst_instance uc tc) γ
    (wfm_subst_instance _ _ _ _ free)))).
  refine (trans _ (sym (interp_subst_instance gt wt uc tc γ hgt))).
  refine (trans _ (interp_agree gt wc (subst_instance_valuation uc wt) tc γ hgt
@@ -392,7 +389,7 @@ Proof.
    refine (trans e0 (trans (ht (i - q)) _)). unfold tau_cap_env. destruct (Nat.ltb_spec (i - q) m); [|lia].
    rewrite rev_nth; [lia|]. now rewrite cs_length. }
  assert (et : interp g' wt (tau_mix q Ec Et) B ≡ interp gt wt junk B).
- { refine (trans (tau_free_interp g0 tg mt caps ut v 0 B _ free) _).
+ { refine (trans (tau_free_interp gt tg mt caps ut v 0 B _ free) _).
    apply (interp_closed gt wt 0 B _ junk _ free). intros n0 b0. lia. }
  exact (transpS (fun X => tau_mix q Ec Et i ∈ X) (sym et) (transpS (fun a => a ∈ interp gt wt junk B) (sym ev) fit)).
 Qed.
@@ -411,7 +408,7 @@ Proof.
    have okt := proj1 (forallb_forall _ _) ok (tau_spec q t) (in_map _ _ _ hin). apply andb_prop in okt as [noR tfree].
    exact (sym (trans (tau_ifixed_corr q R Ec Et t rel fr)
      (trans (tau_noR_interp g' wt R _ _ Et noR (tau_mix_rel q R Ec Et rel))
-            (tau_free_interp g0 tg mt caps ut v _ _ Et tfree)))).
+            (tau_free_interp gt tg mt caps ut v _ _ Et tfree)))).
 Qed.
 
 Lemma tau_ifield_corr_of_cert fd q R Ec Et tc tt : tau_ienv_rel q R Ec Et -> #|fd| = q -> tau_fd_inv fd Ec ->
@@ -419,7 +416,7 @@ Lemma tau_ifield_corr_of_cert fd q R Ec Et tc tt : tau_ienv_rel q R Ec Et -> #|f
  tfield_corr gt kc cmd selc tg mt xpredT v uc ut caps copies m Bs cs q Ec Et tc tt.
 Proof.
  intros rel fl fi cert ok. unfold tau_ifield_certb in cert. unfold tfield_corr.
- have central := tau_field_interp g0 hg0 tg mt caps nopi count pars ut v ut_length Bs Bs_length (q + m) R
+ have central := tau_field_interp gt hgt tg mt caps nopi count pars ut v ut_length Bs Bs_length (q + m) R
    (tau_mix q Ec Et) Et tt ok (tau_ienv_shift q R Ec Et rel) (tau_mix_rel q R Ec Et rel).
  unfold tau_field_okb in ok. apply andb_prop in ok as [noR ok].
  destruct (classify_ifield kc selc _ _ q tc) as [b ic| |] eqn:kindc;

@@ -618,7 +618,7 @@ Proof.
 Qed.
 
 (** Smallness at the declared sort (any informative sort, not only [Type0]). *)
-Theorem block_family_small (wellformed : wf Σ) As b body : nth_error md.(ind_bodies) b = Some body ->
+Theorem block_family_small {Σ0 : global_env} (wellformed : wf Σ0) (heq0 : Σ0.(universes) = Σ.(universes)) As b body : nth_error md.(ind_bodies) b = Some body ->
  ind_informative body -> Sort.is_propositional body.(ind_sort) = false -> pars_fit g md w As ->
  block_original g kn b u v As ∈ 𝕍 (lvl w body.(ind_sort)).
 Proof.
@@ -626,12 +626,12 @@ Proof.
  assert (body_found : declared_inductive Σ (mkInd kn b) md body) by (split; [exact declared|exact bfound]).
  apply (realized_completed_family_small Σ g modeled φ (mkInd kn b) md body u v As
    body_found inform informative instance valid); [|exact parameters].
- exact (instance_valuation_satisfies Σ Σ φ md.(ind_universes) u v wellformed eq_refl
+ exact (instance_valuation_satisfies Σ Σ0 φ md.(ind_universes) u v wellformed heq0
    (rm_udecl _ _ modeled kn md declared) instance valid).
 Qed.
 (** Every selected body is small, informative or not: a body without
     constructors is empty. *)
-Theorem block_family_small_selected (wellformed : wf Σ) As b body :
+Theorem block_family_small_selected {Σ0 : global_env} (wellformed : wf Σ0) (heq0 : Σ0.(universes) = Σ.(universes)) As b body :
  nth_error md.(ind_bodies) b = Some body -> pars_fit g md w As ->
  block_original g kn b u v As ∈ 𝕍 (lvl w body.(ind_sort)).
 Proof.
@@ -644,7 +644,7 @@ Proof.
      - destruct (rm_noctors _ _ modeled (mkInd kn b) md body u v As x body_found ctors member) as [f]. destruct f.
      - destruct (ZFinempty _ member). }
    apply (transpS (fun X => X ∈ _) (sym empty)). apply empty_in_univ.
- - apply (block_family_small wellformed As b body bfound); [|exact informative|exact parameters].
+ - apply (block_family_small wellformed heq0 As b body bfound); [|exact informative|exact parameters].
    left. rw ctors. discriminate.
 Qed.
 End Block.
@@ -1246,7 +1246,7 @@ End ICorrespondence.
 (** ** Parameter fit of the copy selection over [g] *)
 
 Section ParsFit.
-Context {cf : checker_flags} (Σ : global_env) (wellformed : wf Σ) (g : genv) (modeled : realized_env_model Σ g)
+Context {cf : checker_flags} (Σ : global_env) {Σ0 : global_env} (wellformed : wf Σ0) (heq0 : Σ0.(universes) = Σ.(universes)) (g : genv) (modeled : realized_env_model Σ g)
   kt mt psel (ishape : iblock_shape mt psel) (declared : declared_minductive Σ kt mt)
   φ u (instance : consistent_instance_ext (Σ,φ) mt.(ind_universes) u)
   v (valid : satisfies v (global_ext_constraints (Σ,φ))).
@@ -1262,7 +1262,7 @@ Proof.
   destruct (bs_bodies _ _ _ shape j body found) as [nonprop _].
   rw (interp_sort_relevant_lvl w _ nonprop).
   have small := block_family_small_selected Σ g modeled kt mt (fun _ => false) shape declared φ u instance v valid
-    wellformed Bs j body found fit.
+    wellformed heq0 Bs j body found fit.
   refine (transpS (fun X => X ∈ _) _ small). cbn. unfold block_original.
   refine (trans (sym (abstract_ind_stable g _ mt.(ind_universes) u v Bs (rm_ok _ _ modeled) (consistent_instance_length instance))) _).
   refine (transpS (fun l => g_ind g _ _ w Bs ≡ g_ind g _ _ w l) (sym _) (eqS_refl _)).
@@ -1284,7 +1284,7 @@ Proof.
   { apply (pars_fit_intro g mt w Bs Is hl). destruct fit as [_ fit].
     rewrite firstn_all2 in fit; [lia|]. exact fit. }
   have small := block_family_small_selected Σ g modeled kt mt (fun _ => false) shape declared φ u instance v valid
-    wellformed (Bs ++ Is) j body found fit'.
+    wellformed heq0 (Bs ++ Is) j body found fit'.
   refine (transpS (fun X => X ∈ _) _ small). cbn. unfold block_original.
   refine (trans (sym (abstract_ind_stable g _ mt.(ind_universes) u v (Bs ++ Is) (rm_ok _ _ modeled) (consistent_instance_length instance))) _).
   rw map_app.
@@ -1323,7 +1323,7 @@ Proof.
   destruct (andb_prop _ _ hok2) as [hok3 _]. destruct (andb_prop _ _ hok3) as [hcu hfree].
   have ht : (Σ, φ) ;;; [] |- a : subst_instance ui p.(decl_type).
   { exact (mvp_check_sound _ _ (Σ, φ) (fun _ => eq_refl) (mvp_mono_inst_sound _) [] a _ hck localenv_nil (mvp_ufreeb_wf _ ue a hue hfree)). }
-  destruct ((realized_sound_in Σ g φ Σ modeled wellformed eq_refl).1 [] a _ ht) as [hw hb].
+  destruct ((realized_sound_in Σ g φ Σ0 modeled wellformed heq0).1 [] a _ ht) as [hw hb].
   destruct hb as [hm _].
   have m := hm v γ' valid ttS.
   have m' := transpS (fun X => _ ∈ X) (interp_subst_instance g v ui _ γ' (rm_ok _ _ modeled)) m.
@@ -1341,7 +1341,7 @@ Lemma mvp_typed_arg_mem ui a (p : context_decl) γ γ' : closedu 0 a ->
   interp g w γ a ∈ interp g (subst_instance_valuation ui v) γ' p.(decl_type).
 Proof.
   intros hcu ht.
-  destruct ((realized_sound_in Σ g φ Σ modeled wellformed eq_refl).1 [] a _ ht) as [hw hb].
+  destruct ((realized_sound_in Σ g φ Σ0 modeled wellformed heq0).1 [] a _ ht) as [hw hb].
   destruct hb as [hm _].
   have m := hm v γ' valid ttS.
   have m' := transpS (fun X => _ ∈ X) (interp_subst_instance g v ui _ γ' (rm_ok _ _ modeled)) m.
@@ -1364,7 +1364,7 @@ Proof.
   cbn [interp]. rw hsp.
   have ht : (Σ, φ) ;;; [] |- A : tSort sA.
   { exact (mvp_check_sound _ _ (Σ, φ) (fun _ => eq_refl) (mvp_mono_inst_sound _) [] A _ hck localenv_nil (mvp_univ_free_wf _ A hfree)). }
-  destruct ((realized_sound_in Σ g φ Σ modeled wellformed eq_refl).1 [] A _ ht) as [hw _].
+  destruct ((realized_sound_in Σ g φ Σ0 modeled wellformed heq0).1 [] A _ ht) as [hw _].
   have eA := interp_closed g w 0 A (penv g w mt Bs) γ _ hw (fun n hn => match Nat.nlt_0_r n hn with end).
   refine (transpS (fun X => lam X _ ∈ setPi _ (interp g w γ A) _) (sym eA) _).
   apply lam_in_pi.
@@ -1409,7 +1409,7 @@ End ParsFit.
 (** The copy selection of an MVP-compiled target [mvp_compile D kn target md]
     (any compilation environment [D]) fits as soon as the target parameters
     fit. *)
-Theorem mvp_copy_pars_fit {cf : checker_flags} (Σ : global_env) (wellformed : wf Σ) (g : genv)
+Theorem mvp_copy_pars_fit {cf : checker_flags} (Σ : global_env) {Σ0 : global_env} (wellformed : wf Σ0) (heq0 : Σ0.(universes) = Σ.(universes)) (g : genv)
   (modeled : realized_env_model Σ g) D
   kn target md (ne : kn <> target)
   psel (shape : iblock_shape (mvp_compile D kn target md) psel)
@@ -1427,7 +1427,7 @@ Theorem mvp_copy_pars_fit {cf : checker_flags} (Σ : global_env) (wellformed : w
       (penv g (subst_instance_valuation u v) (mvp_compile D kn target md) Bs)) k.2).
 Proof.
   intros cu hn hpa hargs hl fit.
-  apply (mvp_container_pars_fit Σ wellformed g modeled target _ psel shape declared φ u instance v valid k.1.2 cu); [exact hn| |cbn; rw /mvp_params List.length_rev length_map; exact hl|exact fit].
+  apply (mvp_container_pars_fit Σ wellformed heq0 g modeled target _ psel shape declared φ u instance v valid k.1.2 cu); [exact hn| |cbn; rw /mvp_params List.length_rev length_map; exact hl|exact fit].
   apply mvp_args_okb_spec in hargs.
   have hpa' : forall d, In d (List.rev cmd.(ind_params)) -> d.(decl_body) = None.
   { intros d hd. apply In_rev in hd. have := proj1 (forallb_forall _ _) hpa d hd. rw /is_assumption. by destruct (decl_body d). }
