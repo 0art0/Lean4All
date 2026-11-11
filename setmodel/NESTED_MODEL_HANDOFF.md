@@ -10107,6 +10107,81 @@ Admitted/admit/Axiom/Parameter in the diffs.
 
 ### Item 3, run 11 stage 3: M1 measured, design note for normalization interleaved with copies, 2026-11-11
 
+**RESUME HERE (run 19: run 18 arms behind `mvp_hxf`, frozen gates restored; cap gate perf; δ / ctx_inst / prim / convSpec0 measured, 2026-11-11).**
+Commits `468a1b813` (stage 1), `9a76e3f82` (stage 2, perf), plus the docs commit of this run.
+- Stage 1 (ruling 1, frozen means frozen). New class `mvp_hxf := { mvp_hx : bool }` (NestedMvpCompile) with the
+  global default `mvp_hx_off | 100` (like `mvp_ft_nil`) and `mvp_hx_on`. Every `{orc}{ft}` Context now also has
+  `{hxf : mvp_hxf}`. The run 18 arms read the flag: `mvp_hole_x_mb := mb || (mvp_hx && p_mb)`,
+  `mvp_nokdb := redb || dredb || (mvp_hx && dpredb)`. Lemmas `mvp_nokdb_off`, `mvp_arg_capb_off`: at `mvp_hx = false`
+  they are equal to the pre-run-18 bodies (`mvp_nokdb_r17`, `mvp_arg_r17_capb`, verbatim copies). Gates written without an
+  hx context (`mvp_env_okb`, `_r12`, `_r14`, `_r15`, `_r16`, `mvp_block_okb_x`, `mvp_nested_tbl_okb`, ...) resolve to
+  `mvp_hx_off`, so they are the pre-run-18 functions again. Evidence: `git diff 360d31930^ 360d31930` removes exactly two
+  gate-path bodies (`mvp_nokdb`, `mvp_arg_capb`), both proven equal off; everything else on the path is unchanged
+  text. So "frozen = pre-run-18" is proved for the two changed constants and inferred (textual) for the gates.
+  Restored tests: `par_accepted` = old `(false,false,false,true,false,true)` x3, `par_args_flag` = old
+  `([false],[false],[true],[true])`.
+  New gates. `_x` = 5 alternatives: the old four (frozen as `mvp_env_okb_x_r18`) + `mvp_nested_cap_okb (orc) (hxf:=mvp_hx_on)`,
+  model `genv_checked` unchanged. `_n := (block_okb_n_r15 || tbl_okb || cap_x_okb || tbl_x_okb) && rest`
+  (`mvp_nested_cap_x_okb`, `mvp_nested_tbl_x_okb` = hx on). The old `_n` is frozen as `mvp_env_okb_n_r18` / `genv_checked_n_r18`.
+  `genv_checked_n` tries r15, then tbl (old), then cap_x (`genv_block_step`), then tbl_x. `genv_checked_n_r18_eq`: the model is
+  unchanged on blocks accepted by r18. New `nested_block_step_cap`. New tests `par_accepted_hx` (nbox/var/two blocks accepted by
+  `_x`/`_n` and the hx-on cap; refused by `_x_r18`/`_n_r18`), `par_rejected_hx`, `par_args_flag_hx`; the `r18_M3b_*` tests use
+  hx on / `tbl_x` (the `_n_r18` / old tbl verdicts are false there).
+  Restated (deviations): `genv_checked_n_x` and `genv_checked_nu_u` now assume `mvp_env_okb_x_r18` (the r18 `_x`), not the new `_x`.
+  The new 5th `_x` alternative does not give `genv_checked_n = genv_checked`, because `_n` puts the old tbl arm before cap_x.
+  `mvp_nested_okb_of_cap_x` takes an explicit `hxf`. Public statements unchanged.
+- Stage 2 (ruling 2, perf). Cause: `vm_compute` is call-by-value, so the `&&`/`||` chains evaluate every conjunct. The new hole
+  arm was NOT the cause: lazy hole arm alone gave copy_capb 685 s / copies_validb 813 s. The real causes:
+  - `mvp_container_capb_at` computed all seven checks plus `mvp_key_caps` four times, in both ue modes, for every key
+    (β key alone 102 s on ctx_inst);
+  - `mvp_copies_validb` recomputed `mvp_compile` (60 s) and `mvp_originals` (22 s) per constructor.
+  Fixes, convertible / proved equal: if-chains for `mvp_hole_arg_p_at`, `mvp_hole_x_mb`, `mvp_arg_capb`, `mvp_nokdb`, with `_andb`/`_orb`
+  lemmas; `mvp_container_capb_atl` (caps once, lazy) with `mvp_container_capb_atl_eq`, `mvp_container_capb_eq`, `mvp_key_ue_eq`;
+  `mvp_copies_validb_in` (compile/originals once). Real block (orc none): copies_validb 813 s -> 116.5 s, copy_capb
+  686 s -> 67 s, all ten conjuncts 179 s, verdicts `[F;T;T;F;F;F;T;F;F;F]` unchanged; hx on: copy_capb 66.7 s.
+  Pre-run-18 tree (`44429c8d4`, rebuilt in the scratchpad) on the same probe: copies_validb 819.5 s, copy_capb 693.5 s,
+  so the slowness predates run 18; run 18 did not introduce it (no exact earlier baseline is recorded; the "14-90 s" remark could not be reproduced).
+- Ruling 3 (δ in key arguments): measured, NOT implemented. Applying δ by hand moves no key:
+  - All_local_env arg0: one δ step (`lift_typing0`) gives `(λP. lift_sorting ..) @ (λλ.Up(target ..))`. `mvp_nred` refuses
+    the β step: the app node's annotations (sA, sB, A, B) differ from the lambda's in hidden universes (B is `Π judgment. Type`
+    vs `Type`). Even then `lift_sorting` + an `option_default` match over the indexed body follow, and no arm takes a
+    computing key over an indexed body. Stop: universe-annotation mismatch (class (c)-like), then no arm.
+  - case_side_conditions / case_branch_typing arg2: level 1 (Σ binder) `mvp_tele_okb` fails because base `mvp_infer`
+    meets `Up(Sort.t)`, `Up(term)` inside the container argument of `context_decl` (class (c)). Level 2 `context` vs
+    `list context_decl`: δ of `context` gives `list (context_decl t term)` vs the Up form `context_decl Up(t) Up(term)`
+    (class (c)). arg1 is a container of the block as a key argument (no arm; it contains All_local_env, above).
+  - Rewriting the lambda domains to the parameter domains (δ on binders) leaves `mvp_arg_capb` false in every orc/ue mode.
+  So δ arms would add soundness obligations with zero flips; decision needed whether to add them anyway.
+- Ruling 4:
+  - ctx_inst: field checks all true. Every result-index check fails: index tele `[list term; context]`; the nil ctor infers
+    `list (context_decl Up(t) Up(term))`, ass/def infer None. `vass : .. -> context_decl Up(t) Up(term)` while
+    `context := list (context_decl t term)`. So class (c), and `mvp_beta_idx_okb` (`blead_cvb`, same result indices) too
+    (inferred from the same checks).
+  - primitive_typing_hyps lead: index `prim_val @ Up(term)` vs inferred `sigT prim_tag (λ. prim_model Up(term) #0)`.
+    The δβ step exists (`mvp_dbeta_head` in `mvp_xcv`). Pieces: δ ok, domain ok, argument check ok, codomain ok; but
+    sA ≠ sA' (app node `Type@{PCUICPrimitive.345+1}` vs body lambda `Type@{0}`-like), sB ≠ sB', Bc ≠ B', and T ≠ reduct.
+    Universe annotations of the body of `prim_val` vs its type: class (c)-like (needs conversion up to universes), not a gate gap.
+  - prim_array_hyps β fields 2,3: `mvp_beta_okb` false. Per argument: args 0,1 are bound variables (ok); args 2,3
+    (`array_type Up(term) #1`, the `array_universe` projection) are open non-variable terms, which the side condition
+    refuses (variable or closed only); with levels `mvp_beta_alt` is true. Gate gap (open β arguments), but behind the
+    class (c)-like lead failure of the same key, so not fixed.
+- Ruling 5 (convSpec0): params `cf, gc, typing, Σ, Γ`; npars 5, npars_rec 4. The nonuniform parameter is `Γ : context`,
+  a DATA parameter (`typing` is uniform). With uniformity relaxed alone, `mvp_icontainer` still fails, on let-in fields
+  (`conv_Case`, `conv_iota_rel`, `conv_iota_irrel`; deferred). Not implemented.
+- Real block classified table (unchanged verdicts): Prod7/Lam8/LetIn9/App9 class (c); Fix 8,9, CoFix 8,9, Fix11 arity-lift;
+  Conv 8 convSpec0 let-in (nonuniform Γ = data, approved); All_local_env key: δ then universe-annotation β refusal / no
+  arm; Case 10/11 let-in; ctx_inst keys (Ind10, Construct12, Proj15) class (c); Prim9 class (c)-like (prim_val body
+  universes), then open-β-argument gap; Case15/16 class (c) (arg2), container-of-block arg1.
+- Decisions needed: (1) add δ-in-key-argument arms with zero flips today, or wait until class (c) is settled;
+  (2) an open-β-argument oracle (typing open non-variable arguments in the field telescope) for prim_array_hyps,
+  which only helps after the universe-annotation issue; (3) whether universe-annotation mismatches between a
+  constant body and its type (prim_val, lift_typing0) count as class (c) (ruled out of scope) or need a separate ruling;
+  (4) convSpec0 waits for let-in (ii).
+- Verification: `mkall` green at both commits; Print Assumptions (pa10.sh) 17 blocks, 60 names = 27 `Z.*` + 33 primitive.
+  `fullchain_g7.sh r19` at `9a76e3f82`: all eight make stages status 0, nothing rebuilt (setmodel was already built by
+  mkall; the other directories are untouched). tus and sharing pass. tnp fails exactly as in r17/r18 ("expected 15 PCUIC
+  typing constructors, found 18", a pre-existing smoke-test count check outside setmodel).
+
 **RESUME HERE (run 18: M3b DONE; real block re-measured; let-in (ii) DEFERRED, 2026-11-11).**
 Commit `360d31930` (M3b stage 2) plus the docs commit of this run.
 - M3b stage 2 (`360d31930`), all `old || new`, old forms frozen by name:

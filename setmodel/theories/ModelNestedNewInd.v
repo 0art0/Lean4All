@@ -305,7 +305,7 @@ Proof. intros h. destruct (ind_ctors b) eqn:e; [reflexivity|]. elim h. left. rw 
 
 (** ** The new block of a nested environment step *)
 Section NewInd.
-Context {orc : NestedMvpInfer.mvp_orc} {ft : NestedMvpCompile.mvp_ftab}.
+Context {orc : NestedMvpInfer.mvp_orc} {ft : NestedMvpCompile.mvp_ftab} {hxf : NestedMvpCompile.mvp_hxf}.
   Context {cf : checker_flags} (univs : ContextSet.t) (retro : Retroknowledge.t)
     (rest : global_declarations) (kn : kername) (md : mutual_inductive_body) (g0 : genv) (hftnil : NestedMvpCompile.mvp_ftl = []).
   Let tg := mvp_target_name rest kn.

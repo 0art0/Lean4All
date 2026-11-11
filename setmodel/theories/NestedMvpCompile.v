@@ -545,6 +545,16 @@ Proof. now destruct d. Qed.
 Class mvp_ftab := { mvp_ftl : list (term × mvp_nc) }.
 #[global] Instance mvp_ft_nil : mvp_ftab | 100 := {| mvp_ftl := [] |}.
 
+(** Run 19 (coordinator ruling 1): the mode switch of the run 18 arms (the
+    parameter-open hole arm [mvp_hole_arg_p_mb] and the table replay under
+    the block parameters [mvp_tbl_dpredb]).  Threaded like [mvp_ftab]; the
+    global instance is OFF, so every gate defined without an explicit
+    [mvp_hxf] (the plain gate [mvp_env_okb] and every frozen gate) keeps its
+    run 17 acceptance; only the [_x] / [_n] gates pass [mvp_hx_on]. *)
+Class mvp_hxf := { mvp_hx : bool }.
+#[global] Instance mvp_hx_off : mvp_hxf | 100 := {| mvp_hx := false |}.
+Definition mvp_hx_on : mvp_hxf := {| mvp_hx := true |}.
+
 Definition mvp_ftcert {ft : mvp_ftab} (t : term) : option mvp_nc :=
   option_map snd (find (fun p => p.1 == t) mvp_ftl).
 

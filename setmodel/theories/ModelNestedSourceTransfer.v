@@ -141,7 +141,7 @@ Qed.
 
 Module ST.
 Section WithOrc1.
-Context {orc : NestedMvpInfer.mvp_orc} {ft : NestedMvpCompile.mvp_ftab}.
+Context {orc : NestedMvpInfer.mvp_orc} {ft : NestedMvpCompile.mvp_ftab} {hxf : NestedMvpCompile.mvp_hxf}.
 
 
 Lemma map_eqS {A} (f h : A -> ZFSet) (l : list A) :

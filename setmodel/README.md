@@ -848,6 +848,12 @@ Run 18 (2026-11-11): M3b done: parameter-open hole arm (`mvp_hole_arg_p_mb`) and
 `mvp_arg_capb`: `par_accepted`/`par_args_flag` changed (old values in comments). Real block re-measured: conjuncts unchanged,
 10 false field lines (was 28), Fix 11 = arity-lift, Conv 8 = `convSpec0` not an icontainer; no certificate accepted yet.
 Let-in (ii) deferred. Handoff: "run 18".
+Run 19 (2026-11-11): run 18 arms behind the flag class `mvp_hxf` (default off): `mvp_env_okb` and all frozen gates back to
+their pre-run-18 acceptance (`mvp_nokdb_off`, `mvp_arg_capb_off`; `par_accepted`/`par_args_flag` restored); new arms only in
+`_x` (5th alternative, old frozen `_x_r18`) and `_n` (cap_x, tbl_x; old frozen `_n_r18`). Perf: lazy if-chains, caps/compile
+computed once: copies_validb 813 s -> 117 s, copy_capb 686 s -> 67 s (the slowness predates run 18). δ in key args, ctx_inst,
+primitive_typing_hyps measured: all stop at class (c) / universe-annotation mismatches; convSpec0 nonuniform Γ is data,
+then let-in. Handoff: "run 19".
 
 Item 3, run 14 stage 3 (2026-11-11), investigation only: option (b) for (K') (typing key arguments from the source
 `on_cargs`) needs typing strengthening from `params ,,, earlier fields` to `params ,,, captures`, and the fork has no

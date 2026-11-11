@@ -2876,18 +2876,41 @@ Module ModelNestedEnvTests (Import Z : IZFU) (Import C : ChoiceOp Z).
   Example par_ctrl_unchanged :
     lam_verdicts nbox_env par_closed_block = (true, true, true, true, true, true).
   Proof. vm_compute. reflexivity. Qed.
-  (** Run 18: the parameter-open hole arm ([mvp_hole_arg_p_mb], under
-      [params ,,, caps ,, hole], checked with the monomorphic oracle) also
-      accepts these keys, so the cap gate without the universe oracle and
-      the plain [mvp_env_okb] (which reach [mvp_arg_capb]) now accept them
-      too; was [(false, false, false, true, false, true)] each. *)
+  (** Run 19: the run 18 parameter-open hole arm ([mvp_hole_arg_p_mb],
+      under [params ,,, caps ,, hole], checked with the monomorphic
+      oracle) is reached only at [mvp_hx_on]: the plain and frozen gates
+      keep their pre-run-18 verdicts (run 18 had widened them to
+      [(false, true, true, true, true, true)] each). *)
   Example par_accepted :
     (lam_verdicts nbox_env par_var_block,
      lam_verdicts nbox_env (par_two_block 1),
      lam_verdicts nbox_env (par_two_block 0))
-    = ((false, true, true, true, true, true),
-       (false, true, true, true, true, true),
-       (false, true, true, true, true, true)).
+    = ((false, false, false, true, false, true),
+       (false, false, false, true, false, true),
+       (false, false, false, true, false, true)).
+  Proof. vm_compute. reflexivity. Qed.
+  (** The arm at [mvp_hx_on]: the capture gate without the universe
+      oracle, with the flag-off inputs, and the extended / normalizing
+      gates at [mvp_orc_none] (their fifth / new capture alternative),
+      against the frozen forms [mvp_env_okb_x_r18], [mvp_env_okb_n_r18]. *)
+  Definition hx_verdicts env md :=
+    (mvp_nested_cap_okb (orc := mvp_orc_none) (hxf := mvp_hx_on) env nm_source md,
+     mvp_nested_cap_okb (orc := mvp_orc_base up_orc) (hxf := mvp_hx_on) env nm_source md,
+     mvp_env_okb_x (orc := mvp_orc_none) ((nm_source, InductiveDecl md) :: env),
+     mvp_env_okb_n (orc := mvp_orc_none) [] ((nm_source, InductiveDecl md) :: env),
+     mvp_env_okb_x_r18 (orc := mvp_orc_none) ((nm_source, InductiveDecl md) :: env),
+     mvp_env_okb_n_r18 (orc := mvp_orc_none) [] ((nm_source, InductiveDecl md) :: env)).
+  Example par_accepted_hx :
+    (hx_verdicts nbox_env par_var_block,
+     hx_verdicts nbox_env (par_two_block 1),
+     hx_verdicts nbox_env (par_two_block 0))
+    = ((true, true, true, true, false, false),
+       (true, true, true, true, false, false),
+       (true, true, true, true, false, false)).
+  Proof. vm_compute. reflexivity. Qed.
+  Example par_rejected_hx :
+    (hx_verdicts nbox_env par_bad_block, hx_verdicts nbox_env par_oob_block)
+    = ((false, false, false, false, false, false), (false, false, false, false, false, false)).
   Proof. vm_compute. reflexivity. Qed.
   Example par_rejected :
     (lam_verdicts nbox_env par_bad_block, lam_verdicts nbox_env par_oob_block)
@@ -2902,12 +2925,23 @@ Module ModelNestedEnvTests (Import Z : IZFU) (Import C : ChoiceOp Z).
         mvp_args_capb (orc := o) (Some (NestedMvpInfer.mvp_levels md cmd)) nbox_env tg md nm_source
           (mvp_key_caps nbox_env nm_source tg md k) k cmd
       | None => false end) (mvp_keys nbox_env nm_source tg md).
+  Definition par_args_hx (o : mvp_orc) (md : mutual_inductive_body) :=
+    let tg := mvp_target_name nbox_env nm_source in
+    map (fun k => match mvp_container nbox_env k with
+      | Some cmd =>
+        mvp_args_capb (orc := o) (hxf := mvp_hx_on) (Some (NestedMvpInfer.mvp_levels md cmd)) nbox_env tg md nm_source
+          (mvp_key_caps nbox_env nm_source tg md k) k cmd
+      | None => false end) (mvp_keys nbox_env nm_source tg md).
   Example par_args_flag :
     (par_args mvp_orc_none par_var_block, par_args (mvp_orc_base up_orc) par_var_block,
      par_args up_orc par_var_block, par_args mvp_orc_none par_closed_block)
-    = ([true], [true], [true], [true]).
-  (* Run 18: was [([false], [false], [true], [true])]; the parameter-open
-     hole arm accepts [par_var_block]'s key without the universe oracle. *)
+    = ([false], [false], [true], [true]).
+  (* Run 19: restored (run 18 had [[true]] everywhere); at [mvp_hx_on] the
+     parameter-open hole arm accepts the key without the universe oracle. *)
+  Proof. vm_compute. reflexivity. Qed.
+  Example par_args_flag_hx :
+    (par_args_hx mvp_orc_none par_var_block, par_args_hx (mvp_orc_base up_orc) par_var_block)
+    = ([true], [true]).
   Proof. vm_compute. reflexivity. Qed.
 
   (** Gate gaps after E2, step 1c (index side of the β keys).  The
@@ -3837,10 +3871,10 @@ Module ModelNestedEnvTests (Import Z : IZFU) (Import C : ChoiceOp Z).
 
   Example r18_M3b_tbl :
     (mvp_beta r17_tg (r17_sf (r17_key r17_M3b)),
-     mvp_tbl_fok (ft := r17_ft r18_ncs) r17_env r17_tg r17_M3b nm_source,
-     mvp_tbl_fok (ft := r17_ft []) r17_env r17_tg r17_M3b nm_source,
-     mvp_nested_tbl_okb r18_ncs r17_env nm_source r17_M3b,
-     mvp_nested_tbl_okb [] r17_env nm_source r17_M3b) = (None, true, true, true, false).
+     mvp_tbl_fok (ft := r17_ft r18_ncs) (hxf := mvp_hx_on) r17_env r17_tg r17_M3b nm_source,
+     mvp_tbl_fok (ft := r17_ft []) (hxf := mvp_hx_on) r17_env r17_tg r17_M3b nm_source,
+     mvp_nested_tbl_x_okb r18_ncs r17_env nm_source r17_M3b,
+     mvp_nested_tbl_x_okb [] r17_env nm_source r17_M3b) = (None, true, true, true, false).
   (* [mvp_tbl_fok] only replays the certificates present (vacuous on the
      empty table); the empty table is refused by the capture check, read in
      the last component. *)
@@ -3850,7 +3884,12 @@ Module ModelNestedEnvTests (Import Z : IZFU) (Import C : ChoiceOp Z).
     (mvp_env_okb_n r18_ncs (r18_E r17_M3b),
      mvp_env_okb_n [] (r18_E r17_M3b),
      mvp_env_okb_n [(r17_sf (r17_key r17_M3b), nc_seq nc_beta nc_beta)] (r18_E r17_M3b),
-     mvp_env_okb_n_r16 r18_ncs (r18_E r17_M3b)) = (true, false, false, false).
+     mvp_env_okb_n_r16 r18_ncs (r18_E r17_M3b),
+     mvp_env_okb_n_r18 r18_ncs (r18_E r17_M3b),
+     mvp_nested_tbl_okb r18_ncs r17_env nm_source r17_M3b) = (true, false, false, false, false, false).
+  (* Run 19: the run 18 arms are reached at [mvp_hx_on] only, so the frozen
+     run 18 table arm [mvp_nested_tbl_okb] (at [mvp_hx_off]) refuses M3b;
+     the new arm [mvp_nested_tbl_x_okb] of [mvp_env_okb_n] accepts it. *)
   Proof. vm_compute; reflexivity. Qed.
 
   (** M2 and M3a are still accepted (M3a also with the M3b entry present). *)
@@ -3868,8 +3907,8 @@ Module ModelNestedEnvTests (Import Z : IZFU) (Import C : ChoiceOp Z).
   Example r18_M3b_neighbours :
     (#|mvp_keys r17_env nm_source r17_tg r18_M3b_open|,
      mvp_fields_okb r17_env nm_source r17_tg r18_M3b_open,
-     mvp_tbl_fok (ft := r17_ft [(r17_sf (r17_key r18_M3b_open), r17_cert)]) r17_env r17_tg r18_M3b_open nm_source,
-     mvp_nested_tbl_okb [(r17_sf (r17_key r18_M3b_open), r17_cert)] r17_env nm_source r18_M3b_open,
+     mvp_tbl_fok (ft := r17_ft [(r17_sf (r17_key r18_M3b_open), r17_cert)]) (hxf := mvp_hx_on) r17_env r17_tg r18_M3b_open nm_source,
+     mvp_nested_tbl_x_okb [(r17_sf (r17_key r18_M3b_open), r17_cert)] r17_env nm_source r18_M3b_open,
      mvp_env_okb_n [(r17_sf (r17_key r18_M3b_open), r17_cert)] (r18_E r18_M3b_open)) = (1, true, false, false, false).
   Proof. vm_compute; reflexivity. Qed.
 

@@ -24,7 +24,7 @@ From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMutualDeclaratio
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 Section WithOrc1.
-Context {orc : mvp_orc} {ft : mvp_ftab}.
+Context {orc : mvp_orc} {ft : mvp_ftab} {hxf : mvp_hxf}.
 
 
 (** ** The identity instantiation of a parameter telescope *)
@@ -2767,11 +2767,11 @@ Lemma copy_arg_tgt_g (wfΣt : wf Σt.1) a p : copy_ptype_ok (p.(decl_type)@[ui])
   mvp_arg_capb ue D target md kn caps ui a p = true ->
   closedn 0 (p.(decl_type)@[ui]) × Σt ;;; md.(ind_params) ,,, Γc |- a : p.(decl_type)@[ui].
 Proof.
-  intros hp. rw /mvp_arg_capb. destruct (mvp_arg_r14_capb ue D target md kn caps ui a p) eqn:h; intros h'.
+  intros hp. rw mvp_arg_capb_orb. destruct (mvp_arg_r14_capb ue D target md kn caps ui a p) eqn:h; intros h'.
   - exact (copy_arg_tgt_r14_g wfΣt a p hp h).
-  - move: h'. rw /mvp_hole_x_mb. destruct (mvp_hole_arg_mb D target md #|caps| ui a p) eqn:h1 => /= h'.
+  - move: h'. rw mvp_hole_x_mb_orb. destruct (mvp_hole_arg_mb D target md #|caps| ui a p) eqn:h1 => /= h'.
     + exact (copy_arg_tgt_hole wfΣt a p h1).
-    + exact (copy_arg_tgt_hole_p wfΣt a p h').
+    + move/andP: h' => [_ h']. exact (copy_arg_tgt_hole_p wfΣt a p h').
 Qed.
 
 Lemma copy_arg_tgt_s5 (wfΣt : wf Σt.1) a p : In p cmd.(ind_params) ->

@@ -99,7 +99,7 @@ Ltac noccur_ihs k0 d0 := repeat match goal with |- context [id ?x] => change (id
      match goal with H : _ |- _ => apply H; [lia | rewrite -hK -Nat.add_succ_r; assumption | replace (D + (k0 - d0) - D) with (k0 - d0) by lia; assumption] end end.
 
 Section WithOrc1.
-Context {orc : mvp_orc} {ft : mvp_ftab}.
+Context {orc : mvp_orc} {ft : mvp_ftab} {hxf : mvp_hxf}.
 
 Lemma noccur_between_subst1_gen b : forall k n d x, d <= k -> noccur_between (S k) n b ->
   noccur_between (k - d) n x -> noccur_between k n (subst [x] d b).
@@ -1255,7 +1255,7 @@ Definition mvp_deps_gokb (w : bool) Σ kn target md : bool :=
 Notation mvp_deps_okb := (mvp_deps_gokb false).
 Notation mvp_deps_capb := (mvp_deps_gokb true).
 Section WithOrc2.
-Context {orc : mvp_orc} {ft : mvp_ftab}.
+Context {orc : mvp_orc} {ft : mvp_ftab} {hxf : mvp_hxf}.
 
 
 Lemma mvp_depsgb_of_strict w Σ kn target {md} g nf q T : mvp_depsb Σ kn target md g nf q T -> mvp_depsgb w Σ kn target md g nf q T.
@@ -1878,10 +1878,18 @@ Proof.
   destruct (mvp_beta1 target t) eqn:e1; [exact (mvp_beta_of1 _ _ _ e1)|exact (hn eq_refl)].
 Qed.
 
+(** Run 19 (perf): the validity of the copy constructors against a given
+    compiled block [mt] and count [no] of originals.  [mvp_copies_validb]
+    passes [mvp_compile] and [#|mvp_originals|] as ARGUMENTS of this
+    function, so that [vm_compute] (call-by-value) computes them once
+    instead of once per constructor, as it did when they stood under the
+    two [fun]s (about 60 s + 22 s per constructor on the real block). *)
+Definition mvp_copies_validb_in kn target (mt : mutual_inductive_body) (no npars : nat) (cps : list nested_body_view) : bool :=
+  forallb (fun bv => forallb (fun c => nested_constructor_validb kn target mt no npars c.2) bv.(nbv_constructors)) cps.
+
 Definition mvp_copies_validb Σ kn target md : bool :=
   mvp_caps_okb Σ kn target md &&
-  forallb (fun bv => forallb (fun c => nested_constructor_validb kn target (mvp_compile Σ kn target md)
-      #|mvp_originals Σ kn target md| (mvp_npars md) c.2) bv.(nbv_constructors))
+  mvp_copies_validb_in kn target (mvp_compile Σ kn target md) #|mvp_originals Σ kn target md| (mvp_npars md)
     (mvp_copies Σ kn target md).
 
 Theorem mvp_compile_valid Σ kn target md : kn <> target -> mvp_source_okb md -> mvp_fields_okb Σ kn target md ->
@@ -3860,6 +3868,23 @@ Definition mvp_hole_arg_p_at (caps : list nested_binder) (ui : Instance.t) (a : 
   let Γ := mvp_hole_pctx caps in
   let T := subst_instance ui p.(decl_type) in
   let a0 := mvp_habs H 0 a in
+  (* Run 19: written with [if] (the unfolding of the [&&] chain, see
+     [mvp_hole_arg_p_at_andb]) so that [vm_compute] stops at the first
+     failing check instead of evaluating every conjunct. *)
+  if (subst [H] 0 a0 == a) then if closedu 0 a0 then
+  if is_nil b.(ind_indices) then if mvp_sort_free b.(ind_sort) then
+  if closedn 0 T then if closedu 0 T then
+  if forallb is_assumption Γ then if forallb (fun d => closedu 0 d.(decl_type)) Γ then
+  if isSome (mvp_infer_xa (lookup_global D) mvp_mono_inst mvp_sort_free [] T) then
+  if mvp_wfctx_l (lookup_global D) mvp_mono_inst mvp_sort_free [] Γ then
+  mvp_check_x (lookup_global D) mvp_mono_inst mvp_sort_free (Γ ,, mvp_hole_decl b.(ind_sort)) a0 (lift0 1 T)
+  else false else false else false else false else false else false else false else false else false else false.
+
+Lemma mvp_hole_arg_p_at_andb caps ui a p j b : mvp_hole_arg_p_at caps ui a p j b =
+  let H := mvp_hole_ref #|caps| j in
+  let Γ := mvp_hole_pctx caps in
+  let T := subst_instance ui p.(decl_type) in
+  let a0 := mvp_habs H 0 a in
   (subst [H] 0 a0 == a) && closedu 0 a0 &&
   is_nil b.(ind_indices) && mvp_sort_free b.(ind_sort) &&
   closedn 0 T && closedu 0 T &&
@@ -3867,6 +3892,11 @@ Definition mvp_hole_arg_p_at (caps : list nested_binder) (ui : Instance.t) (a : 
   forallb is_assumption Γ && forallb (fun d => closedu 0 d.(decl_type)) Γ &&
   mvp_wfctx_l (lookup_global D) mvp_mono_inst mvp_sort_free [] Γ &&
   mvp_check_x (lookup_global D) mvp_mono_inst mvp_sort_free (Γ ,, mvp_hole_decl b.(ind_sort)) a0 (lift0 1 T).
+Proof.
+  rewrite /mvp_hole_arg_p_at /=.
+  destruct (_ == a), (closedu 0 _), (is_nil _), (mvp_sort_free _), (closedn 0 _), (closedu 0 (subst_instance ui _)),
+    (isSome _), (forallb is_assumption _), (forallb _ (mvp_hole_pctx caps)), (mvp_wfctx_l _ _ _ _ _); reflexivity.
+Qed.
 
 Definition mvp_hole_arg_p_mb (caps : list nested_binder) (ui : Instance.t) (a : term) (p : context_decl) : bool :=
   existsb (fun j => match nth_error md.(ind_bodies) j with
@@ -3893,7 +3923,7 @@ Proof.
     - exists x; [now left|exact hx].
     - destruct (ih h) as [y hy hy']. exists y; [now right|exact hy']. }
   destruct (nth_error md.(ind_bodies) j) as [b|] eqn:hb; [|discriminate].
-  move: hj. rewrite /mvp_hole_arg_p_at. set (a0 := mvp_habs _ 0 a).
+  move: hj. rewrite mvp_hole_arg_p_at_andb /=. set (a0 := mvp_habs _ 0 a).
   move/andP => [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [e cu] hi] hs] cT] cuT] hT] ha] hcu] hw] hc].
   apply eqb_eq in e. exists j, b, a0. repeat split; try assumption.
   - by rewrite e.
@@ -3902,7 +3932,11 @@ Qed.
 
 (** Both hole arms. *)
 Definition mvp_hole_x_mb (caps : list nested_binder) (ui : Instance.t) (a : term) (p : context_decl) : bool :=
-  mvp_hole_arg_mb #|caps| ui a p || mvp_hole_arg_p_mb caps ui a p.
+  if mvp_hole_arg_mb #|caps| ui a p then true else if mvp_hx then mvp_hole_arg_p_mb caps ui a p else false.
+
+Lemma mvp_hole_x_mb_orb caps ui a p : mvp_hole_x_mb caps ui a p =
+  mvp_hole_arg_mb #|caps| ui a p || mvp_hx && mvp_hole_arg_p_mb caps ui a p.
+Proof. rewrite /mvp_hole_x_mb. by case: (mvp_hole_arg_mb _ _ _ _). Qed.
 
 (** Run 16 (table): a reduction certificate [c] of the copy-field table,
     checked on a key-specialised fixed field [t] with reduct [t'].  The
@@ -4118,10 +4152,28 @@ Definition mvp_nokdb_r17 (Dl : list term) (t t' : term) : bool :=
 (** Run 18: the oracle read by the model certificate, with the replay
     under the block parameters added. *)
 Definition mvp_nokdb (Dl : list term) (t t' : term) : bool :=
-  match mvp_ftcert t with Some c => mvp_tbl_redb c t t' || mvp_tbl_dredb Dl c t t' || mvp_tbl_dpredb Dl c t t' | None => false end.
+  match mvp_ftcert t with
+  | Some c => if mvp_tbl_redb c t t' then true else if mvp_tbl_dredb Dl c t t' then true
+              else if mvp_hx then mvp_tbl_dpredb Dl c t t' else false
+  | None => false end.
+
+(** Run 19: the boolean ([||]/[&&]) reading of the lazy definition. *)
+Lemma mvp_nokdb_orb Dl t t' : mvp_nokdb Dl t t' =
+  match mvp_ftcert t with Some c => mvp_tbl_redb c t t' || mvp_tbl_dredb Dl c t t' || mvp_hx && mvp_tbl_dpredb Dl c t t' | None => false end.
+Proof. rewrite /mvp_nokdb. destruct (mvp_ftcert t); [|done]. by case: (mvp_tbl_redb _ _ _); case: (mvp_tbl_dredb _ _ _ _). Qed.
 
 Lemma mvp_nokdb_of_r17 Dl t t' : mvp_nokdb_r17 Dl t t' -> mvp_nokdb Dl t t'.
-Proof. rewrite /mvp_nokdb_r17 /mvp_nokdb. destruct (mvp_ftcert t); [|done]. by move=> ->. Qed.
+Proof.
+  rewrite /mvp_nokdb_r17 /mvp_nokdb. destruct (mvp_ftcert t); [|done].
+  by case: (mvp_tbl_redb _ _ _); case: (mvp_tbl_dredb _ _ _ _).
+Qed.
+
+(** Run 19: with the mode switch off, the oracle is the run 17 one. *)
+Lemma mvp_nokdb_off Dl t t' : mvp_hx = false -> mvp_nokdb Dl t t' = mvp_nokdb_r17 Dl t t'.
+Proof.
+  move=> e. rewrite /mvp_nokdb /mvp_nokdb_r17 e. destruct (mvp_ftcert t); [|done].
+  by case: (mvp_tbl_redb _ _ _); case: (mvp_tbl_dredb _ _ _ _).
+Qed.
 
 Lemma mvp_nokdb_of_nokb Dl t t' : mvp_nokb t t' -> mvp_nokdb Dl t t'.
 Proof. rewrite /mvp_nokb /mvp_nokdb. destruct (mvp_ftcert t); [|done]. by move=> ->. Qed.
@@ -4163,10 +4215,25 @@ Definition mvp_arg_r17_capb (caps : list nested_binder) (ui : Instance.t) (a : t
 
 (** Run 18: the parameter-open hole arm added ([mvp_hole_x_mb]). *)
 Definition mvp_arg_capb (caps : list nested_binder) (ui : Instance.t) (a : term) (p : context_decl) : bool :=
-  mvp_arg_r14_capb caps ui a p || mvp_hole_x_mb caps ui a p.
+  if mvp_arg_r14_capb caps ui a p then true else mvp_hole_x_mb caps ui a p.
+(* Run 19: [if] rather than [||] (the same function, [orb] unfolded), so
+   that [vm_compute] does not evaluate the hole arms when the earlier
+   arms accept. *)
+
+Lemma mvp_arg_capb_orb caps ui a p : mvp_arg_capb caps ui a p = mvp_arg_r14_capb caps ui a p || mvp_hole_x_mb caps ui a p.
+Proof. rewrite /mvp_arg_capb. by case: (mvp_arg_r14_capb _ _ _ _). Qed.
 
 Lemma mvp_arg_capb_of_r17 caps ui a p : mvp_arg_r17_capb caps ui a p -> mvp_arg_capb caps ui a p.
-Proof. rewrite /mvp_arg_r17_capb /mvp_arg_capb /mvp_hole_x_mb. by move=> /orP [->|->]; rewrite ?orb_true_r. Qed.
+Proof. rewrite /mvp_arg_r17_capb /mvp_arg_capb /mvp_hole_x_mb. by move=> /orP [->|->]; [|case: (mvp_arg_r14_capb _ _ _ _)]. Qed.
+
+(** Run 19: with the mode switch off, the check is the run 17 one, so the
+    plain and frozen gates (which resolve [mvp_hxf] to [mvp_hx_off]) keep
+    their run 17 acceptance. *)
+Lemma mvp_arg_capb_off caps ui a p : mvp_hx = false -> mvp_arg_capb caps ui a p = mvp_arg_r17_capb caps ui a p.
+Proof.
+  move=> e. rewrite /mvp_arg_capb /mvp_arg_r17_capb /mvp_hole_x_mb e.
+  by case: (mvp_arg_r14_capb _ _ _ _); case: (mvp_hole_arg_mb _ _ _ _).
+Qed.
 
 Lemma mvp_arg_capb_of_r14 caps ui a p : mvp_arg_r14_capb caps ui a p -> mvp_arg_capb caps ui a p.
 Proof. rewrite /mvp_arg_capb. by move=> ->. Qed.
@@ -5667,29 +5734,65 @@ Proof. move/andP => [h _]. exact (mvp_container_capb_at_of_g7e2 _ _ _ _ _ _ _ h)
     the container ([mvp_levels]).  So a key accepted before is accepted by
     the very same computation, and [mvp_key_ue] names the mode that the
     accepted key was checked in. *)
+(** Run 19 (perf): the same check evaluated lazily.  [vm_compute] is
+    call-by-value, so the [&&] chain of [mvp_container_capb_at] computes
+    every conjunct (the β-key check costs about 100 s per key on the real
+    block) even when an earlier one is already false, and recomputes the
+    captures of the key four times.  [mvp_container_capb_atl] binds the
+    captures once and tests the conjuncts in the same order with [if];
+    [mvp_container_capb_atl_eq] says it is the same boolean. *)
+Definition mvp_container_capb_atl (ue : option LevelSet.t) (Σ : global_declarations) kn (k : mvp_key)
+  (cmd : mutual_inductive_body) (target : kername) (md : mutual_inductive_body) : bool :=
+  let caps := mvp_key_caps Σ kn target md k in
+  if closedu_instance 0 k.1.2 then
+  if mvp_args_capb ue Σ target md kn caps k cmd then
+  if mvp_ctors_allb cmd (mvp_rec_fields_okb k.1.1 cmd 0) then
+  if mvp_ctors_allb cmd (mvp_rec_sorts_okb k.1.1 cmd 0) then
+  if mvp_copy_lead_cvb (mvp_copy_cv Σ) Σ k.1.1 cmd then
+  if mvp_copy_indices_cvb (mvp_copy_cv Σ) ue Σ k cmd then
+    mvp_beta_key_okb ue Σ target md (mvp_beta_alt ue Σ target md kn caps k cmd) (Some []) #|caps| (mvp_cap_doms caps) k cmd
+  else false else false else false else false else false else false.
+
+Lemma mvp_container_capb_atl_eq ue Σ kn k cmd target md :
+  mvp_container_capb_atl ue Σ kn k cmd target md = mvp_container_capb_at ue Σ kn k cmd target md.
+Proof.
+  rewrite /mvp_container_capb_atl /mvp_container_capb_at.
+  case: (closedu_instance _ _); case: (mvp_args_capb _ _ _ _ _ _ _ _); case: (mvp_ctors_allb _ (mvp_rec_fields_okb _ _ _));
+    case: (mvp_ctors_allb _ (mvp_rec_sorts_okb _ _ _)); case: (mvp_copy_lead_cvb _ _ _ _); case: (mvp_copy_indices_cvb _ _ _ _ _); done.
+Qed.
+
 Definition mvp_key_ue (Σ : global_declarations) kn (k : mvp_key) (cmd : mutual_inductive_body) (target : kername)
   (md : mutual_inductive_body) : option LevelSet.t :=
-  if mvp_container_capb_at None Σ kn k cmd target md then None else Some (mvp_levels md cmd).
+  if mvp_container_capb_atl None Σ kn k cmd target md then None else Some (mvp_levels md cmd).
 
 Definition mvp_container_capb (Σ : global_declarations) kn (k : mvp_key) (cmd : mutual_inductive_body) (target : kername)
   (md : mutual_inductive_body) : bool :=
+  if mvp_container_capb_atl None Σ kn k cmd target md then true
+  else mvp_container_capb_atl (Some (mvp_levels md cmd)) Σ kn k cmd target md.
+
+Lemma mvp_key_ue_eq Σ kn k cmd target md : mvp_key_ue Σ kn k cmd target md =
+  if mvp_container_capb_at None Σ kn k cmd target md then None else Some (mvp_levels md cmd).
+Proof. by rewrite /mvp_key_ue mvp_container_capb_atl_eq. Qed.
+
+Lemma mvp_container_capb_eq Σ kn k cmd target md : mvp_container_capb Σ kn k cmd target md =
   if mvp_container_capb_at None Σ kn k cmd target md then true
   else mvp_container_capb_at (Some (mvp_levels md cmd)) Σ kn k cmd target md.
+Proof. by rewrite /mvp_container_capb !mvp_container_capb_atl_eq. Qed.
 
 Lemma mvp_container_capb_of_old Σ kn k cmd target md :
   mvp_container_capb_at None Σ kn k cmd target md -> mvp_container_capb Σ kn k cmd target md.
-Proof. rewrite /mvp_container_capb. by move=> ->. Qed.
+Proof. rewrite mvp_container_capb_eq. by move=> ->. Qed.
 
 Lemma mvp_container_capb_ue Σ kn k cmd target md : mvp_container_capb Σ kn k cmd target md ->
   mvp_container_capb_at (mvp_key_ue Σ kn k cmd target md) Σ kn k cmd target md.
 Proof.
-  rewrite /mvp_container_capb /mvp_key_ue.
+  rewrite mvp_container_capb_eq mvp_key_ue_eq.
   destruct (mvp_container_capb_at None Σ kn k cmd target md) eqn:e; [by rewrite e|done].
 Qed.
 
 Lemma mvp_key_ue_ok Σ kn k cmd target md G : LevelSet.Subset (mvp_levels md cmd) G ->
   mvp_ue_ok (mvp_key_ue Σ kn k cmd target md) G.
-Proof. rewrite /mvp_key_ue. by case: (mvp_container_capb_at None Σ kn k cmd target md). Qed.
+Proof. rewrite mvp_key_ue_eq. by case: (mvp_container_capb_at None Σ kn k cmd target md). Qed.
 
 Fixpoint mvp_fields_caps_closedb Σ kn target md (Tc : context) (g q : nat) (T : context) : bool :=
   match T with
@@ -5762,7 +5865,7 @@ Definition mvp_copy_e1c_capb Σ kn target md : bool :=
 Lemma mvp_container_e1c_capb_capb Σ kn k cmd target md :
   mvp_container_e1c_capb Σ kn k cmd target md -> mvp_container_capb Σ kn k cmd target md.
 Proof.
-  rewrite /mvp_container_e1c_capb /mvp_container_capb.
+  rewrite /mvp_container_e1c_capb mvp_container_capb_eq.
   destruct (mvp_container_e1c_capb_at None Σ kn k cmd target md) eqn:e.
   - by rewrite (mvp_container_capb_at_of_e1c _ _ _ _ _ _ _ e).
   - move=> h. rewrite (mvp_container_capb_at_of_e1c _ _ _ _ _ _ _ h).
@@ -5809,7 +5912,7 @@ Definition mvp_copy_g7e2_capb Σ kn target md : bool :=
 Lemma mvp_container_g7e2_capb_capb Σ kn k cmd target md :
   mvp_container_g7e2_capb Σ kn k cmd target md -> mvp_container_capb Σ kn k cmd target md.
 Proof.
-  rewrite /mvp_container_g7e2_capb /mvp_container_capb.
+  rewrite /mvp_container_g7e2_capb mvp_container_capb_eq.
   destruct (mvp_container_g7e2_capb_at None Σ kn k cmd target md) eqn:e.
   - by rewrite (mvp_container_capb_at_of_g7e2 _ _ _ _ _ _ _ e).
   - move=> h. rewrite (mvp_container_capb_at_of_g7e2 _ _ _ _ _ _ _ h).
