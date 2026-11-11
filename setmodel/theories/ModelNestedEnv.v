@@ -854,7 +854,7 @@ Proof.
   have certs : forall k cmd, In k (mvp_keys rest kn tg md) -> mvp_container rest k = Some cmd ->
       tau_icopies_certb tg (mvp_compile rest kn tg md) k.1.1 cmd (fun _ => true) k.1.2
         (mvp_copy_indices rest kn tg md k cmd) #|mvp_key_caps rest kn tg md k| k.2
-        (map nb_type (mvp_key_caps rest kn tg md k)) = true.
+        (map nb_type (mvp_key_caps rest kn tg md k)) (mvp_xokb (mvp_key_ue rest kn k cmd tg md) rest) = true.
   { intros k cmd hk hcm.
     have hok : mvp_icontainer_ok tg k cmd.
     { apply mvp_icontainer_ok_of_count.

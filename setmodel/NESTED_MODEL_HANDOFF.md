@@ -10107,6 +10107,112 @@ Admitted/admit/Axiom/Parameter in the diffs.
 
 ### Item 3, run 11 stage 3: M1 measured, design note for normalization interleaved with copies, 2026-11-11
 
+**RESUME HERE (run 14 stage 3: option (b) for (K') blocked on typing STRENGTHENING; no code change, decision needed, 2026-11-11).**
+The coordinator chose option (b): type the key arguments from the source declaration. This was investigated
+before writing any code. Finding: (b) needs a typing-strengthening lemma, and neither PCUIC nor setmodel in
+this fork has one.
+- The source typing that `hon` gives. `on_cargs` (common/theories/EnvironmentTyping.v:2054) is
+  `sorts_local_ctx (arities_env Σ kn md) md.(ind_params) cstr_args`. So the field `C key` is typed in
+  `Σs ;;; params ,,, Δ`, where `Δ` holds the fields BEFORE it. Inverting `tInd C ui args` then types `key`
+  in that same context `params ,,, Δ`.
+- What the consumers need. `copy_arg_tgt_g` (NestedMvpCtorTyping.v, Section Copy) needs
+  `Σt ;;; params ,,, Γc |- a : p@[ui]` (and `copy_arg_src` needs the `Σs` form), where `Γc` is the capture
+  telescope of the key. Since the copy is a separate inductive parametrized by `params ,,, Γc`, the earlier
+  fields `Δ` must be removed. That step is strengthening, even when `key` is closed.
+- There is no strengthening lemma anywhere. PCUICClosedTyp.v:703 says the closedness preservation it would
+  need is DROPPED ("this fork has no red1_ind_all"). The setmodel files avoid strengthening on purpose
+  (NestedMvpInfer.v header: "mvp_infer_sound ... replaces strengthening"; NestedCaptureTyping.v,
+  NestedCaptureRenaming.v, NestedMvpILead.v, NestedMvpCompile.v:580 and NestedMvpTarget.v:2034 say the same).
+- What (b) can do without strengthening, called (b0). It only applies when `Δ = []`, that is when the
+  container field is the FIRST constructor argument and its whole type is the `tInd` (and `Γc = []`). That
+  covers synthetic M2 (`node : zbox key -> T`), but not M3 and not the real block. In the real block, keys
+  such as `ctx_inst [fun Γ t T => typing Σ Γ t T; Γ]` come after other fields and are open in the parameters.
+- Options for the coordinator:
+  - (a) Extend `mvp_infer`/`mvp_check` with `tLambda` and `tCase`. The soundness proof works in any context,
+    so no strengthening is needed. Cost: the `type_Case` soundness proof (predicate context, branches,
+    `ctx_inst`, `wf_predicate`/`wf_branches`), decidable and with no fuel. This covers every key shape that
+    is built from these constructors. Keys that go through constants need `tConst`, which `mvp_infer`
+    already handles when the type is syntactic.
+  - (b0) As described above. Cheap, and acceptance only grows (`old || new`), but it reaches M2 only.
+  - (s) Prove typing strengthening for this fork. This is research-level here: there is no reduction theory,
+    and conversion would also have to be strengthened.
+- Also not done: the `_eq` lemma saying that (K) leaves compiled targets unchanged. It is not cheap,
+  because `mvp_iocc` is used deep inside `mvp_compile`, so stating it needs a frozen copy of the compiler
+  (or a congruence proof through it). A local `mvp_iocc_r13 = mvp_iocc` lemma alone does not give target
+  equality.
+- Decision 3 (copy-field normalization), restriction (ii) and the real-block re-measurement were not started,
+  because their milestone (opaque-key M2) depends on (K').
+
+**RESUME HERE (run 14 stage 2: (K) key recognizer DONE; opaque M2 blocked on key-argument TYPING, decision needed, 2026-11-11).**
+Decision 2 of run 14.
+- NestedMvpIContainer.v: `mvp_opq_arg kn a` accepts `tLambda _ _ _ A _ t` when `A` is block-free and
+  `closedn 0`, `t` is `closedn 1`, and `t` mentions the block.
+- `mvp_key_arg_x := mvp_key_arg || mvp_inner_x || mvp_opq_arg`. The old form is frozen as
+  `mvp_key_arg_x_r13`, with `mvp_key_arg_x_of_r13`. Other lemmas: `mvp_opq_arg_occ`.
+- Restated lemmas (no users outside the file): `mvp_key_args_x_eq` and `mvp_iocc_eq_r9` now also assume
+  `mvp_opq_arg kn a = false`. `mvp_key_args_x_not` is reproved and its statement is unchanged.
+- Every proof goes through unchanged. Opaque keys are compiled by the generic renaming (`mvp_arg_old`), and
+  the model only uses the cap-gate re-checks.
+- One verdict changed: `pdbox_lam_fields_rejected`. Its `mvp_fields_okb` is now true, because the dependent
+  telescope is an opaque key. The test name is kept, and every whole-gate verdict for it is still false.
+- Not proved formally: that compiled targets are unchanged. The compiler code is untouched, but `mvp_iocc`
+  now recognizes more occurrences. On blocks that passed the old gate, every argument was an old key
+  argument, so `mvp_iocc` takes the same value on them, but there is no `_eq` lemma for that. In practice
+  no whole-gate verdict changed in the test suite.
+- Measured with probe `r14/M2e.v`, the opaque key `fun j => match j with O => T | S _ => nat end` on envZ.
+  `mvp_fields_okb` now passes. The 11 cap conjuncts give `(t,t,t,t,F,t,t,F,t,t,t)`:
+  - `mvp_copies_validb` fails, as expected. The copy field `key' O` needs ι-normalization (decision 3,
+    `nc_beta; nc_iota`).
+  - `mvp_copy_capb` fails because of `mvp_args_capb`. `mvp_beta_key_okb` is true there.
+- Blocker (K'), key-argument typing. `mvp_arg_capb` types each key argument syntactically: closed arguments
+  with `mvp_check`, and lambdas only over a direct copy reference. `mvp_infer` handles only tRel, tSort,
+  tProd, tConst, tInd and tConstruct, so no arm can type `fun j => match j ..`. The model
+  (`tau_key_args_of_capb`) and typing sides rely on that check. Options, to be decided by the coordinator:
+  - (a) extend `mvp_infer` with `tLambda` and `tCase`. That means a soundness proof for `type_Case`
+    (predicate, branches, `ctx_inst`), decidable and with no fuel.
+  - (b) take the key typing from the source declaration: `on_cargs` of `md` types the field `zbox key`, then
+    invert the tInd application, strengthen (the key is closed), rename source to target
+    (NestedInductiveRenamingTyping), and weaken to `Σt`, then use `mvp_typed_arg_mem` on the model side.
+    This needs `hon` threaded down to `tau_key_args` and to NestedMvpCtorTyping.
+  Without one of these, decision 3's opaque-key milestone cannot be reached, even with copy-field
+  normalization.
+
+**RESUME HERE (run 14 stage 1: (X) closed copy-field arguments DONE; β-M2 accepted, 2026-11-11).**
+Decision 1 of run 14. A β copy field `(fun .. => B) x` may now have an argument `x` that is closed instead of
+a variable bound by the field's own products.
+- Oracle, NestedMvpTarget.v (Section BetaChecks): `mvp_xtypeb A` holds when `A` is `ue`-free and
+  `mvp_infer [] A = Some (tSort _)`. `mvp_xokb x A` holds when `x` and `A` are both `closedu 0` and
+  `closedn 0`, `x` is `ue`-free, `mvp_check [] x A` holds, and `mvp_xtypeb A` holds. A is checked to be a
+  type because this fork's PCUIC has no validity lemma, and the model needs `tau_free A`. It is decidable,
+  with no fuel and nothing trusted.
+- `mvp_beta_xok fd` is `mvp_xokb` on the cap gate (`fd = Some _`) and `fun _ _ => false` on the closed gate
+  (`fd = None`). So the closed gate and `nested_ifield_certb` are literally unchanged
+  (`mvp_beta_fieldb_r13_none`). This deviates from the coordinator's list: `nested_ifield_certb` did not need
+  the arm. `mvp_beta_fieldb` uses it in place of `fun _ _ => false`.
+- Frozen old forms `mvp_beta_fieldb_r13`, `mvp_beta_fieldsb_r13` and `mvp_beta_key_okb_r13`, with
+  old-implies-new lemmas `mvp_beta_*_of_r13` (via `mvp_beta_okb_xok_mono`). The compiler (`mvp_compile`,
+  `mvp_beta`) is untouched, so every compiled target is unchanged by construction.
+- Restated lemma: `mvp_beta_fieldb_none_e2` now states its equality for `mvp_beta_fieldb_r13` (it has no users).
+- Typing side, NestedMvpCtorTyping.v:
+  - `mvp_closed_typed_target_ty` types a closed term at any closed type in the target environment.
+  - `mvp_xokb_typed` types the argument from the oracle.
+  - `copy_beta_args_all` and `copy_beta_clam_typed` now take a generic `xok` together with a typing hypothesis.
+- Model side:
+  - ModelNestedTauCorr.v, Section CopyCert, gets `Context xok (hxok : xok x A -> interp g' wt x ∈ interp g' wt A)`.
+    `tau_ifield_certb` up to `tau_icopies_certb` gain a trailing `xok` argument, and `tau_icopies_corr`
+    gains `xok hxok`.
+  - ModelNestedTauCert.v and ModelNestedTauNewInd.v instantiate the argument with
+    `mvp_xokb (mvp_key_ue ..) rest`. The `certs` proof in ModelNestedEnv.v does the same.
+  - The discharge is `tau_xok_mem` and `tau_xtype_free`, both in ModelNestedTauSource.v Section TContainer.
+    It goes through `realized_sound_in` on `Σt`, transfers by closedu to `siv ut v`, and then transfers from
+    `gt` to `g'` by `interp_genv` and `tau_free`.
+- Tests `r14_X_key` and `r14_X_M2beta` in ModelNestedEnvTests.v:
+  - The key verdict is `_r13` false, new true.
+  - On `(md :: envZ)`, `mvp_block_okb_x`, `mvp_env_okb_x` and `mvp_env_okb_n []` are all true.
+- Probe `r14/M2d.v`: all 11 cap conjuncts are true for the β key.
+- `mkall` is green, and `pa10` gives 60 names (27 `Z.*` plus primitives).
+- Next: (K), the opaque-lambda key case, then copy-field normalization (decision 3).
+
 **RESUME HERE (run 14 stage 0: measurement only, no code change; copy-field normalization and M2 blocked on a scope decision, 2026-11-11).**
 Probes `r14/M2a.v`..`M2d.v` (scratchpad). Synthetic M2 env `envZ := zbox :: nmc_mix_env` with
 `zbox (P : nat -> Type0) := zb : P O -> zbox P` (the field applies the parameter to a constructor), and the

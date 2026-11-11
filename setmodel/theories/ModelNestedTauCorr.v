@@ -279,6 +279,12 @@ Context (capTs_free : forallb (tau_free tg 0) capTs = true)
  (Ks_key : forall i, i < cmd.(ind_npars) ->
     penv gt wc cmd Ks i ≡ interp g' wt tau_cap_env (nth i (List.rev key) (tRel 0))).
 
+(** Run 14 (X): the closed-argument oracle of the β side condition, and
+    its soundness in the target environment read through τ ([xok := fun _ _
+    => false] is the previous certificate). *)
+Context (xok : term -> term -> bool)
+ (hxok : forall γ x A, xok x A = true -> interp g' wt γ x ∈ interp g' wt γ A).
+
 Definition tau_spec q (t : term) : term := subst (List.rev key) q (subst_instance uc t).
 Definition tau_idx_certb q (ic it : list term) : bool :=
  forallb (tau_free tg (q + cmd.(ind_npars))) ic && (it == mvp_cap_args m q ++ map (tau_spec q) ic).
@@ -292,7 +298,7 @@ Definition tau_ifield_certb (fd : list term) q (tc tt : term) : bool :=
  | ik_rec b ic, ik_rec j it => (nth_error copies b == Some j) && tau_idx_certb q ic it
  | ik_fixed, _ => tau_free tg (q + cmd.(ind_npars)) tc &&
      ((tt == tau_spec q tc) ||
-      (mvp_beta_okb (mvp_wfc 0) (fun _ _ => false) (fd ++ List.rev capTs) (tau_spec q tc) &&
+      (mvp_beta_okb (mvp_wfc 0) xok (fd ++ List.rev capTs) (tau_spec q tc) &&
        (Some tt == mvp_beta tg (tau_spec q tc))))
  | _, _ => false
  end.
@@ -364,14 +370,14 @@ Qed.
 
 Lemma tau_spec_beta fd q R Ec Et tc tt : tau_ienv_rel q R Ec Et -> #|fd| = q -> tau_fd_inv fd Ec ->
  (tt == tau_spec q tc) ||
- (mvp_beta_okb (mvp_wfc 0) (fun _ _ => false) (fd ++ List.rev capTs) (tau_spec q tc) &&
+ (mvp_beta_okb (mvp_wfc 0) xok (fd ++ List.rev capTs) (tau_spec q tc) &&
   (Some tt == mvp_beta tg (tau_spec q tc))) = true ->
  interp g' wt (tau_mix q Ec Et) (tau_spec q tc) ≡ interp g' wt (tau_mix q Ec Et) tt.
 Proof.
  intros [_ [_ ht]] fl fi h. apply orb_prop in h as [e|h]; [apply eqb_eq in e; subst tt; reflexivity|].
  apply andb_prop in h as [okb e]. apply eqb_eq in e.
- refine (GR.interp_mvp_beta g' wt tg (mvp_wfc 0) (fun _ _ => false) (fun A hA => mvp_wfc_wfm 0 A hA)
-   ltac:(intros; discriminate) (tau_spec q tc) tt (fd ++ List.rev capTs) (tau_mix q Ec Et) (eq_sym e) okb _).
+ refine (GR.interp_mvp_beta g' wt tg (mvp_wfc 0) xok (fun A hA => mvp_wfc_wfm 0 A hA)
+   hxok (tau_spec q tc) tt (fd ++ List.rev capTs) (tau_mix q Ec Et) (eq_sym e) okb _).
  intros i B hn hB. destruct (Nat.ltb_spec i q) as [lt|ge].
  { rewrite nth_error_app1 in hn; [lia|].
    have mem := fi i B hn hB.

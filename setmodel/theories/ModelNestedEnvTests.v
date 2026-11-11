@@ -2346,8 +2346,11 @@ Module ModelNestedEnvTests (Import Z : IZFU) (Import C : ChoiceOp Z).
   Proof. vm_compute. reflexivity. Qed.
   Example c3box_container_env_ok : mvp_env_okb c3box_env = true.
   Proof. vm_compute. reflexivity. Qed.
-  (** Rejected: a dependent lambda telescope (not even a key shape). *)
-  Example pdbox_lam_fields_rejected : mvp_fields_okb pdbox_env nm_source (mvp_target_name pdbox_env nm_source) pdtree_lam_block = false.
+  (** Rejected: a dependent lambda telescope.  Since run 14 (K) it is a key
+      shape (an opaque lambda key [mvp_opq_arg]: closed block-free domain, body
+      closed under the binder), so [mvp_fields_okb] passes; the gates still
+      refuse it. *)
+  Example pdbox_lam_fields_rejected : mvp_fields_okb pdbox_env nm_source (mvp_target_name pdbox_env nm_source) pdtree_lam_block = true.
   Proof. vm_compute. reflexivity. Qed.
   Example pdbox_lam_rejected : mvp_nested_okb pdbox_env nm_source pdtree_lam_block = false.
   Proof. vm_compute. reflexivity. Qed.
@@ -3635,5 +3638,43 @@ Module ModelNestedEnvTests (Import Z : IZFU) (Import C : ChoiceOp Z).
     /\ r13_verdicts_M [] (r13_blk r12_t0 r12_t0 r13_M1_nf) = (true, true, true, true, true)
     /\ r13_verdicts_M [] (r13_blk r12_t0 r12_t0 r13_M1_red) = (false, false, false, false, false).
   Proof. repeat split; vm_compute; reflexivity. Qed.
+
+  (** Run 14 (X): closed copy-field arguments.  [zbox (P : nat -> Type0) := zb : P O -> zbox P]
+      applies its parameter to the constructor [O]; the source [T := leaf | node (zbox (fun _ => T))]
+      gets the copy field [(fun _ => T) O], a beta-field whose argument is closed.  The old
+      [mvp_beta_key_okb_r13] (no [xok]) rejects it; the closed-argument oracle [mvp_xokb]
+      accepts it, and the whole gate then passes. *)
+  Definition r14_zbox_name : kername := (MPfile [], "zbox").
+  Definition r14_zbox_view :=
+   {| nbv_name := "zbox"; nbv_captures := []; nbv_indices := []; nbv_sort := r12_t0;
+      nbv_elimination := IntoAny; nbv_relevance := Relevant;
+      nbv_constructors := [("zb", ncv_argument nm_name r12_t0 r12_t0
+          (nfv_constant (tApp nm_name r12_t0 r12_t1 nmc_nat (tSort r12_t0) (tRel 0)
+             (tConstruct (mkInd nmc_nat_name 0) 0 [] [])))
+          (ncv_result [tRel 1]))] |}.
+  Definition r14_zbox_block := nested_declaration_block r14_zbox_name Monomorphic_ctx [pbox_param] [r14_zbox_view] [].
+  Definition r14_envZ := (r14_zbox_name, InductiveDecl r14_zbox_block) :: nmc_mix_env.
+  Definition r14_T := tInd (mkInd nm_source 0) [] [].
+  Definition r14_blk F := nested_declaration_block nm_source Monomorphic_ctx []
+    [{| nbv_name := "T"; nbv_captures := []; nbv_indices := []; nbv_sort := r12_t0;
+      nbv_elimination := IntoAny; nbv_relevance := Relevant;
+      nbv_constructors := [("leaf", ncv_result []);
+        ("node", ncv_argument nm_name r12_t0 r12_t0 (nfv_constant F) (ncv_result []))] |}] [].
+  Definition r14_zt k := tInd (mkInd r14_zbox_name 0) [] [k].
+  Definition r14_M2b := r14_blk (r14_zt (tLambda nm_name r12_t0 r12_t1 nmc_nat (tSort r12_t0) r14_T)).
+  Definition r14_tg := mvp_target_name r14_envZ nm_source.
+  Definition r14_k0 : mvp_key := hd (r14_zbox_name, [], []) (mvp_keys r14_envZ nm_source r14_tg r14_M2b).
+  Definition r14_caps := mvp_key_caps r14_envZ nm_source r14_tg r14_M2b r14_k0.
+  Definition r14_alt := mvp_beta_alt None r14_envZ r14_tg r14_M2b nm_source r14_caps r14_k0 r14_zbox_block.
+  Example r14_X_key :
+    (mvp_beta_key_okb_r13 None r14_envZ r14_tg r14_M2b r14_alt (Some []) #|r14_caps| (mvp_cap_doms r14_caps) r14_k0 r14_zbox_block,
+     mvp_beta_key_okb None r14_envZ r14_tg r14_M2b r14_alt (Some []) #|r14_caps| (mvp_cap_doms r14_caps) r14_k0 r14_zbox_block)
+    = (false, true).
+  Proof. vm_compute; reflexivity. Qed.
+  Example r14_X_M2beta :
+    (mvp_env_okb r14_envZ, mvp_block_okb_x r14_envZ nm_source r14_M2b,
+     mvp_env_okb_x ((nm_source, InductiveDecl r14_M2b) :: r14_envZ),
+     mvp_env_okb_n [] ((nm_source, InductiveDecl r14_M2b) :: r14_envZ)) = (true, true, true, true).
+  Proof. vm_compute; reflexivity. Qed.
 
 End ModelNestedEnvTests.

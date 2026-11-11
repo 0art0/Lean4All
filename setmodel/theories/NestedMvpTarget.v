@@ -4387,12 +4387,51 @@ Definition mvp_beta_fieldb_e2 (alt : nat -> term -> sort -> bool) (fd : option (
                 alt q X (subst_instance k.1.2 dc.(decl_sort)))
   end.
 
-Definition mvp_beta_fieldb (alt : nat -> term -> sort -> bool) (fd : option (list term)) (m : nat) (cd : list term) (k : mvp_key) (q : nat) (dc : context_decl) : bool :=
+Definition mvp_beta_fieldb_r13 (alt : nat -> term -> sort -> bool) (fd : option (list term)) (m : nat) (cd : list term) (k : mvp_key) (q : nat) (dc : context_decl) : bool :=
   let X := mvp_beta_spec k q dc.(decl_type) in
   match mvp_beta target X with
   | None => true
   | Some t' => mvp_beta_single fd X &&
                mvp_beta_okb (mvp_beta_aok fd) (fun _ _ => false) (mvp_beta_fdoms fd cd q) X &&
+               (* E2 stage 3 (K1): the syntactic check of the reduct is
+                  for the fields without lift *)
+               (negb (isSome (mvp_beta_src target X)) && mvp_beta_redb (m + q) t' (subst_instance k.1.2 dc.(decl_sort)) ||
+                alt q X (subst_instance k.1.2 dc.(decl_sort)))
+  end.
+
+(** Run 14 (X): the closed-argument oracle of the β side condition.  A
+    redex argument that is not a bound variable is accepted when it is
+    closed, universe-closed (or within the level set [ue]), its expected
+    domain [A] is closed and universe-closed, and [mvp_check] types it
+    against [A] in the empty context of [Σ] (so it mentions no name of the
+    block being compiled), and [A] itself is inferred to be a type
+    ([mvp_xtypeb]; the model needs [A] well formed and this fork has no
+    validity lemma).  It is used with the field accumulator only
+    ([mvp_beta_xok], capture mode); in the closed gate the oracle stays
+    [fun _ _ => false].  [mvp_beta_fieldb_r13] is the field check before. *)
+Definition mvp_xtypeb (A : term) : bool :=
+  mvp_ufreeb ue A &&
+  match mvp_infer (lookup_global Σ) mvp_mono_inst [] A with Some (tSort _) => true | _ => false end.
+
+Definition mvp_xokb (x A : term) : bool :=
+  closedu 0 x && mvp_ufreeb ue x && closedn 0 x && closedu 0 A && closedn 0 A &&
+  mvp_check (lookup_global Σ) mvp_mono_inst [] x A && mvp_xtypeb A.
+
+Definition mvp_beta_xok (fd : option (list term)) : term -> term -> bool :=
+  match fd with
+  | Some _ => mvp_xokb
+  | None => fun _ _ => false
+  end.
+
+Lemma mvp_beta_xok_false fd x A : (fun _ _ => false) x A -> mvp_beta_xok fd x A.
+Proof. discriminate. Qed.
+
+Definition mvp_beta_fieldb (alt : nat -> term -> sort -> bool) (fd : option (list term)) (m : nat) (cd : list term) (k : mvp_key) (q : nat) (dc : context_decl) : bool :=
+  let X := mvp_beta_spec k q dc.(decl_type) in
+  match mvp_beta target X with
+  | None => true
+  | Some t' => mvp_beta_single fd X &&
+               mvp_beta_okb (mvp_beta_aok fd) (mvp_beta_xok fd) (mvp_beta_fdoms fd cd q) X &&
                (* E2 stage 3 (K1): the syntactic check of the reduct is
                   for the fields without lift *)
                (negb (isSome (mvp_beta_src target X)) && mvp_beta_redb (m + q) t' (subst_instance k.1.2 dc.(decl_sort)) ||
@@ -4552,12 +4591,75 @@ Proof.
     exact (mvp_beta_argsb_aok_mono aok aok' xok _ ha _ _).
 Qed.
 
+Lemma mvp_beta_argsb_xok_mono (aok : term -> bool) (xok xok' : term -> term -> bool) doms :
+  (forall x A, xok x A -> xok' x A) ->
+  forall args l, mvp_beta_argsb aok xok doms l args -> mvp_beta_argsb aok xok' doms l args.
+Proof.
+  intros hx. induction args as [|[[sB A] x] args IH]; intros l; cbn [mvp_beta_argsb]; [done|].
+  destruct l; try done. move/andP => [hx0 hr]. rewrite (IH _ hr) andb_true_r.
+  move: hx0. rewrite /mvp_beta_argb. move/andP => [h1 h2]. rewrite h1 /=.
+  destruct x; try exact (hx _ _ h2). move/orP: h2 => [->|h2]; [done|]. by rewrite (hx _ _ h2) orb_true_r.
+Qed.
+
+Lemma mvp_beta_okb_xok_mono (aok : term -> bool) (xok xok' : term -> term -> bool) X :
+  (forall x A, xok x A -> xok' x A) ->
+  forall doms, mvp_beta_okb aok xok doms X -> mvp_beta_okb aok xok' doms X.
+Proof.
+  intros hx. induction X; intros doms; cbn [mvp_beta_okb]; try done.
+  - apply IHX2.
+  - clear IHX1 IHX2 IHX3 IHX4. rewrite /mvp_beta_leaf_okb. destruct (mvp_lam_body _ _) as [b|]; [|done].
+    destruct (mvp_strip_up b); try done.
+    exact (mvp_beta_argsb_xok_mono aok xok xok' _ hx _ _).
+Qed.
+
+(** Run 14 (X): the field check before the closed-argument oracle implies
+    the current one. *)
+Lemma mvp_beta_fieldb_of_r13 alt fd m cd k q dc : mvp_beta_fieldb_r13 alt fd m cd k q dc -> mvp_beta_fieldb alt fd m cd k q dc.
+Proof.
+  rewrite /mvp_beta_fieldb_r13 /mvp_beta_fieldb. destruct (mvp_beta target _); [|done].
+  move/andP => [/andP [-> h1] ->]. rewrite andb_true_r /=.
+  exact (mvp_beta_okb_xok_mono _ _ _ _ (mvp_beta_xok_false fd) _ h1).
+Qed.
+
+Fixpoint mvp_beta_fieldsb_r13 (alt : nat -> term -> sort -> bool) (fd : option (list term)) (m : nat) (cd : list term) (k : mvp_key) (cmd : mutual_inductive_body) (seen : bool) (q : nat) (T : context) : bool :=
+  match T with
+  | [] => true
+  | dc :: T =>
+    mvp_beta_fieldb_r13 alt fd m cd k q dc &&
+    (negb (no_ind_occ k.1.1 dc.(decl_type)) || mvp_is_betab k q dc || negb seen || mvp_copy_late_fieldb Σ cmd q dc) &&
+    mvp_beta_fieldsb_r13 alt (option_map (cons (mvp_beta_fdom k q dc)) fd) m cd k cmd (seen || mvp_is_betab k q dc) (S q) T
+  end.
+
+Definition mvp_beta_key_okb_r13 (alt : nat -> term -> sort -> bool) (fd : option (list term)) (m : nat) (cd : list term) (k : mvp_key) (cmd : mutual_inductive_body) : bool :=
+  mvp_ctors_allb cmd (mvp_beta_fieldsb_r13 alt fd m cd k cmd false 0) &&
+  mvp_beta_idx_okb fd k cmd.
+
+Lemma mvp_beta_fieldsb_of_r13 alt m cd k cmd T : forall fd seen q,
+  mvp_beta_fieldsb_r13 alt fd m cd k cmd seen q T -> mvp_beta_fieldsb alt fd m cd k cmd seen q T.
+Proof.
+  induction T as [|dc T IH]; intros fd seen q; cbn [mvp_beta_fieldsb mvp_beta_fieldsb_r13]; [done|].
+  move/andP => [/andP [h1 h2] h3]. by rewrite (mvp_beta_fieldb_of_r13 _ _ _ _ _ _ _ h1) h2 (IH _ _ _ h3).
+Qed.
+
+Lemma mvp_beta_key_okb_of_r13 alt fd m cd k cmd : mvp_beta_key_okb_r13 alt fd m cd k cmd -> mvp_beta_key_okb alt fd m cd k cmd.
+Proof.
+  rewrite /mvp_beta_key_okb_r13 /mvp_beta_key_okb. move/andP => [h1 ->]. rewrite andb_true_r.
+  move: h1. rewrite /mvp_ctors_allb. move/forallb_forall => h1. apply/forallb_forall => b hb.
+  move: (h1 b hb). move/forallb_forall => h2. apply/forallb_forall => c hc.
+  exact (mvp_beta_fieldsb_of_r13 _ _ _ _ _ _ _ _ _ (h2 c hc)).
+Qed.
+
+(** In the closed gate (no field accumulator) the two checks are equal. *)
+Lemma mvp_beta_fieldb_r13_none alt m cd k q dc : mvp_beta_fieldb_r13 alt None m cd k q dc = mvp_beta_fieldb alt None m cd k q dc.
+Proof. reflexivity. Qed.
+
 (** The previous field check implies the new one. *)
 Lemma mvp_beta_fieldb_of_e2 alt fd m cd k q dc : mvp_beta_fieldb_e2 alt fd m cd k q dc -> mvp_beta_fieldb alt fd m cd k q dc.
 Proof.
   rewrite /mvp_beta_fieldb_e2 /mvp_beta_fieldb. destruct (mvp_beta target _); [|done].
   move/andP => [/andP [-> h1] ->]. rewrite andb_true_r /=.
-  exact (mvp_beta_okb_aok_mono (mvp_wf 0) _ _ _ (mvp_beta_aok_of_wf fd) _ h1).
+  exact (mvp_beta_okb_xok_mono _ _ _ _ (mvp_beta_xok_false fd) _
+    (mvp_beta_okb_aok_mono (mvp_wf 0) _ _ _ (mvp_beta_aok_of_wf fd) _ h1)).
 Qed.
 
 Lemma mvp_beta_fdoms_of_none l cd q : #|l| = q -> forall i A, nth_error (mvp_beta_fdoms None cd q) i = Some A ->
@@ -4574,6 +4676,7 @@ Proof.
   intros hl. rewrite /mvp_beta_fieldb. destruct (mvp_beta target _); [|done].
   move/andP => [/andP [_ h1] ->]. rewrite andb_true_r. cbn [mvp_beta_single andb].
   apply (mvp_beta_okb_aok_mono (mvp_wf 0) _ _ _ (mvp_beta_aok_of_wf (Some l))).
+  apply (mvp_beta_okb_xok_mono _ _ _ _ (mvp_beta_xok_false (Some l))).
   exact (mvp_beta_okb_mono _ _ _ _ _ (mvp_beta_fdoms_of_none l cd q hl) h1).
 Qed.
 
@@ -4672,7 +4775,7 @@ Qed.
 
 Lemma mvp_beta_fieldb_some alt fd m cd k q dc t' : mvp_beta_fieldb alt fd m cd k q dc ->
   mvp_beta target (mvp_beta_spec k q dc.(decl_type)) = Some t' ->
-  mvp_beta_okb (mvp_beta_aok fd) (fun _ _ => false) (mvp_beta_fdoms fd cd q) (mvp_beta_spec k q dc.(decl_type)) = true /\
+  mvp_beta_okb (mvp_beta_aok fd) (mvp_beta_xok fd) (mvp_beta_fdoms fd cd q) (mvp_beta_spec k q dc.(decl_type)) = true /\
   (negb (isSome (mvp_beta_src target (mvp_beta_spec k q dc.(decl_type)))) &&
    mvp_beta_redb (m + q) t' (subst_instance k.1.2 dc.(decl_sort)) ||
    alt q (mvp_beta_spec k q dc.(decl_type)) (subst_instance k.1.2 dc.(decl_sort))).
@@ -5668,7 +5771,10 @@ Lemma mvp_beta_idx_okb_none_e2 Σ target fd k cmd :
   mvp_beta_idx_okb (orc := mvp_orc_none) Σ target fd k cmd = mvp_beta_idx_okb_e2 (orc := mvp_orc_none) Σ target fd k cmd.
 Proof. rewrite /mvp_beta_idx_okb /mvp_beta_idx_okb_e2. destruct fd; [|reflexivity]. by rewrite orb_false_r. Qed.
 
-(** Step 1c (c1): without external inputs the field check is the previous one. *)
+(** Step 1c (c1): without external inputs the field check is the previous one.
+    Run 14 (X): restated on the frozen [mvp_beta_fieldb_r13]; the current
+    check adds the closed-argument oracle [mvp_xokb], which does not depend
+    on the external inputs (unused lemma). *)
 Lemma mvp_beta_fieldb_none_e2 ue Σ target md alt fd m cd k q dc :
-  mvp_beta_fieldb (orc := mvp_orc_none) ue Σ target md alt fd m cd k q dc = mvp_beta_fieldb_e2 ue Σ target md alt fd m cd k q dc.
-Proof. rewrite /mvp_beta_fieldb /mvp_beta_fieldb_e2. by destruct fd. Qed.
+  mvp_beta_fieldb_r13 (orc := mvp_orc_none) ue Σ target md alt fd m cd k q dc = mvp_beta_fieldb_e2 ue Σ target md alt fd m cd k q dc.
+Proof. rewrite /mvp_beta_fieldb_r13 /mvp_beta_fieldb_e2. by destruct fd. Qed.

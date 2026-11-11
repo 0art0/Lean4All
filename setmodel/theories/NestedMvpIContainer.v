@@ -590,8 +590,34 @@ Definition mvp_lam_inner_occ (Σ : global_declarations) (kn : kername) (a : term
 Definition mvp_inner_x (Σ : global_declarations) (kn : kername) (a : term) : bool :=
   mvp_inner_occ Σ kn a || mvp_lam_inner_occ Σ kn a.
 
-Definition mvp_key_arg_x (Σ : global_declarations) (kn : kername) (a : term) : bool :=
+(** The run 11 key recogniser, kept literally under the suffix [_r13]
+    ([mvp_key_arg_x_of_r13]). *)
+Definition mvp_key_arg_x_r13 (Σ : global_declarations) (kn : kername) (a : term) : bool :=
   mvp_key_arg kn a || mvp_inner_x Σ kn a.
+
+(** Run 14 (K): an opaque lambda key [fun x : A => t], with [A] closed and
+    block-free and [t] closed under the binder and mentioning the block
+    (anywhere, e.g. in a branch of a [match] on [x]).  The recogniser is only
+    a syntactic filter: the key argument is compiled by renaming
+    ([mvp_arg_old]) and checked against the container's parameter type by
+    the cap gate ([mvp_args_capb]), which the model relies on. *)
+Definition mvp_opq_arg (kn : kername) (a : term) : bool :=
+  match a with
+  | tLambda _ _ _ A _ t => no_ind_occ kn A && closedn 0 A && closedn 1 t && negb (no_ind_occ kn t)
+  | _ => false
+  end.
+
+Definition mvp_key_arg_x (Σ : global_declarations) (kn : kername) (a : term) : bool :=
+  mvp_key_arg kn a || mvp_inner_x Σ kn a || mvp_opq_arg kn a.
+
+Lemma mvp_key_arg_x_of_r13 Σ kn a : mvp_key_arg_x_r13 Σ kn a = true -> mvp_key_arg_x Σ kn a = true.
+Proof. rewrite /mvp_key_arg_x_r13 /mvp_key_arg_x. by move=> ->. Qed.
+
+Lemma mvp_opq_arg_occ kn a : mvp_opq_arg kn a = true -> no_ind_occ kn a = false.
+Proof.
+  destruct a; try discriminate. cbn [mvp_opq_arg].
+  move=> /andP [_ h]. cbn. move: h. destruct (no_ind_occ kn a3); [discriminate|]. by rewrite !andb_false_r.
+Qed.
 
 Definition mvp_iocc (Σ : global_declarations) (kn : kername) (t : term) : bool :=
   match t with
@@ -736,12 +762,13 @@ Qed.
 Lemma mvp_key_arg_x_of Σ kn a : mvp_key_arg kn a = true -> mvp_key_arg_x Σ kn a = true.
 Proof. rewrite /mvp_key_arg_x. by move=> ->. Qed.
 
-Lemma mvp_key_args_x_eq Σ kn l : (forall a, In a l -> mvp_inner_x Σ kn a = false) ->
+Lemma mvp_key_args_x_eq Σ kn l : (forall a, In a l -> mvp_inner_x Σ kn a = false /\ mvp_opq_arg kn a = false) ->
   forallb (mvp_key_arg_x Σ kn) l = forallb (mvp_key_arg kn) l.
 Proof.
   induction l as [|a l IH]; cbn [forallb]; [reflexivity|]. intros h.
   rewrite IH; [intros b hb; exact (h b (or_intror hb))|].
-  by rewrite /mvp_key_arg_x (h a (or_introl eq_refl)) orb_false_r.
+  destruct (h a (or_introl eq_refl)) as [h1 h2].
+  by rewrite /mvp_key_arg_x h1 h2 !orb_false_r.
 Qed.
 
 Lemma mvp_key_args_x_not Σ kn l : forallb (mvp_key_arg_x Σ kn) l = true -> forallb (mvp_key_arg kn) l = false ->
@@ -750,7 +777,9 @@ Proof.
   induction l as [|a l IH]; cbn [forallb]; [discriminate|]. move=> /andP [ha hl].
   destruct (mvp_key_arg kn a) eqn:e1; cbn [andb].
   - intros h. by rewrite (IH hl h) andb_false_r.
-  - intros _. move: ha. rewrite /mvp_key_arg_x e1 /=. intros h. by rewrite (mvp_inner_x_occ _ _ _ h).
+  - intros _. move: ha. rewrite /mvp_key_arg_x e1 /=. move=> /orP [h|h].
+    + by rewrite (mvp_inner_x_occ _ _ _ h).
+    + by rewrite (mvp_opq_arg_occ _ _ h).
 Qed.
 
 Lemma mvp_iocc_of_r9 Σ kn t : mvp_iocc_r9 Σ kn t = true -> mvp_iocc Σ kn t = true.
@@ -764,7 +793,7 @@ Proof.
 Qed.
 
 Lemma mvp_iocc_eq_r9 Σ kn t :
-  (forall ind u args a, t = tInd ind u args -> In a args -> mvp_inner_x Σ kn a = false) ->
+  (forall ind u args a, t = tInd ind u args -> In a args -> mvp_inner_x Σ kn a = false /\ mvp_opq_arg kn a = false) ->
   mvp_iocc Σ kn t = mvp_iocc_r9 Σ kn t.
 Proof.
   intros h. rewrite /mvp_iocc_r9 /mvp_iocc. destruct t; try reflexivity.
