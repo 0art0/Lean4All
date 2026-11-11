@@ -10,7 +10,7 @@ From MetaRocq.SetModel Require Import ModelSound ModelGlobal ModelInductive Supp
 From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMvpIContainer NestedMutualSyntax NestedMutualDeclarations NestedMvpCompile NestedMvpTarget NestedSupportedTarget ModelNestedGenv ModelNestedEnvCons.
 From MetaRocq.SetModel Require Import ModelGenericBlockRealization ModelNestedNewInd ModelTypedOccurrences ConsistencySpec.
 From MetaRocq.SetModel Require Import NestedMvpBodyCheck ModelNestedMvpCorr ModelNestedTau ModelNestedTauCert.
-From MetaRocq.SetModel Require Import NestedMvpNorm NestedMvpNormPass ModelNestedNormBlock.
+From MetaRocq.SetModel Require Import NestedMvpNorm NestedMvpNormPass ModelNestedNormBlock NestedMvpStripPass.
 From MetaRocq.SafeChecker Require Import PCUICStructuralGuardCorrect.
 From MetaRocq.SetModel Require NestedMvpCtorTyping.
 
@@ -1167,17 +1167,56 @@ Definition mvp_nested_norm_okb (rest : global_declarations) (kn : kername) (md :
   | None => false
   end.
 
+(** The run 12 form of the normalizing gate, kept under its own name. *)
+Fixpoint mvp_env_okb_n_r12 (decls : global_declarations) : bool :=
+  match decls with
+  | [] => true
+  | (_, ConstantDecl _) :: rest => mvp_env_okb_n_r12 rest
+  | (kn, InductiveDecl md) :: rest =>
+    (mvp_block_okb_x rest kn md || mvp_nested_norm_okb rest kn md) && mvp_env_okb_n_r12 rest
+  end.
+
+(** The lift-dropping arm (run 13, (U)): the normalized block, with every
+    field [tUp s s' X] whose [X] is a container occurrence mentioning the
+    block replaced by [X] at the sort [s] (NestedMvpStripPass), then the
+    capture gate on the result. *)
+Definition mvp_nested_strip_okb (rest : global_declarations) (kn : kername) (md : mutual_inductive_body) : bool :=
+  match mvp_norm_block (mvp_norm_lk rest kn md) ncs kn md with
+  | Some md1 =>
+    match mvp_strip_block kn md1 with
+    | Some md2 =>
+      negb (is_nil md.(ind_bodies)) && closedu_mindb md &&
+      mvp_closedb (declared_name (mk_global_env ContextSet.empty ((kn, InductiveDecl md2) :: rest) Retroknowledge.empty)) md2 &&
+      mvp_nested_cap_okb (orc := orc) rest kn md2
+    | None => false
+    end
+  | None => false
+  end.
+
 Fixpoint mvp_env_okb_n (decls : global_declarations) : bool :=
   match decls with
   | [] => true
   | (_, ConstantDecl _) :: rest => mvp_env_okb_n rest
   | (kn, InductiveDecl md) :: rest =>
-    (mvp_block_okb_x rest kn md || mvp_nested_norm_okb rest kn md) && mvp_env_okb_n rest
+    (mvp_block_okb_x rest kn md || mvp_nested_norm_okb rest kn md || mvp_nested_strip_okb rest kn md) &&
+    mvp_env_okb_n rest
   end.
+
+Lemma mvp_env_okb_n_of_r12 decls : mvp_env_okb_n_r12 decls -> mvp_env_okb_n decls.
+Proof.
+  induction decls as [|[kn [cb|md]] rest IH]; cbn; [reflexivity|exact IH|].
+  move=> /andP [h1 h2]. rw h1 (IH h2). reflexivity.
+Qed.
 
 (** Everything accepted by [mvp_env_okb_x], at the same inputs, is accepted
     by the normalizing gate, whatever the certificates. *)
 Lemma mvp_env_okb_n_of_x decls : mvp_env_okb_x (orc := orc) decls -> mvp_env_okb_n decls.
+Proof.
+  induction decls as [|[kn [cb|md]] rest IH]; cbn; [reflexivity|exact IH|].
+  rw /mvp_block_okb_x. move=> /andP [-> h]. now rw (IH h).
+Qed.
+
+Lemma mvp_env_okb_n_r12_of_x decls : mvp_env_okb_x (orc := orc) decls -> mvp_env_okb_n_r12 decls.
 Proof.
   induction decls as [|[kn [cb|md]] rest IH]; cbn; [reflexivity|exact IH|].
   rw /mvp_block_okb_x. move=> /andP [-> h]. now rw (IH h).
@@ -1189,6 +1228,23 @@ Proof. intros h. exact (mvp_env_okb_n_of_x _ (mvp_env_okb_x_of _ h)). Qed.
 (** The interpretation: the one of [genv_checked] at a block the
     alternatives of [mvp_env_okb_x] accept, the capture model of the
     normalized block otherwise. *)
+(** The run 12 interpretation, kept under its own name. *)
+Fixpoint genv_checked_n_r12 (decls : global_declarations) : genv :=
+  match decls with
+  | [] => genv_of []
+  | (kn, ConstantDecl cb) :: rest =>
+    let g := genv_checked_n_r12 rest in mk_genv (const_of g kn cb) g.(g_ind) g.(g_ctor) g.(g_branch)
+  | (kn, InductiveDecl md) :: rest =>
+    let g := genv_checked_n_r12 rest in
+    if mvp_block_okb_x rest kn md then genv_block_step g rest kn md
+    else match mvp_norm_block (mvp_norm_lk rest kn md) ncs kn md with
+         | Some md' => genv_norm_step g rest kn md'
+         | None => genv_block_step g rest kn md
+         end
+  end.
+
+(** The interpretation with the lift-dropping arm: at a block the
+    normalizing arm refuses, the capture model of the stripped block. *)
 Fixpoint genv_checked_n (decls : global_declarations) : genv :=
   match decls with
   | [] => genv_of []
@@ -1198,19 +1254,45 @@ Fixpoint genv_checked_n (decls : global_declarations) : genv :=
     let g := genv_checked_n rest in
     if mvp_block_okb_x rest kn md then genv_block_step g rest kn md
     else match mvp_norm_block (mvp_norm_lk rest kn md) ncs kn md with
-         | Some md' => genv_norm_step g rest kn md'
+         | Some md' =>
+           if mvp_nested_norm_okb rest kn md then genv_norm_step g rest kn md'
+           else match mvp_strip_block kn md' with
+                | Some md2 => genv_norm_step g rest kn md2
+                | None => genv_norm_step g rest kn md'
+                end
          | None => genv_block_step g rest kn md
          end
   end.
+
+(** Previous targets unchanged: on an environment the run 12 gate accepts,
+    the interpretation is the run 12 one. *)
+Lemma genv_checked_n_r12_eq decls : mvp_env_okb_n_r12 decls -> genv_checked_n decls = genv_checked_n_r12 decls.
+Proof.
+  induction decls as [|[kn [cb|md]] rest IH]; [reflexivity| |].
+  - cbn [mvp_env_okb_n_r12 genv_checked_n genv_checked_n_r12]. intros h. now rw (IH h).
+  - cbn [mvp_env_okb_n_r12 genv_checked_n genv_checked_n_r12]. move=> /andP [hb h]. rw (IH h).
+    destruct (mvp_block_okb_x rest kn md) eqn:hx; [reflexivity|]. cbn in hb.
+    destruct (mvp_norm_block (mvp_norm_lk rest kn md) ncs kn md) as [md'|]; [|reflexivity].
+    now rw hb.
+Qed.
 
 (** On an environment accepted by [mvp_env_okb_x] the interpretation is
     [genv_checked]: the targets of the blocks accepted before are
     unchanged. *)
 Lemma genv_checked_n_x decls : mvp_env_okb_x (orc := orc) decls -> genv_checked_n decls = genv_checked decls.
 Proof.
+  intros h. rw (genv_checked_n_r12_eq _ (mvp_env_okb_n_r12_of_x _ h)). move: h.
   induction decls as [|[kn [cb|md]] rest IH]; [reflexivity| |].
-  - cbn [mvp_env_okb_x genv_checked_n]. intros h. now rw (IH h).
-  - cbn [mvp_env_okb_x genv_checked_n]. move=> /andP [hb h]. rw (IH h) genv_checked_block.
+  - cbn [mvp_env_okb_x genv_checked_n_r12]. intros h. now rw (IH h).
+  - cbn [mvp_env_okb_x genv_checked_n_r12]. move=> /andP [hb h]. rw (IH h) genv_checked_block.
+    rw /mvp_block_okb_x. now rw hb.
+Qed.
+
+Lemma genv_checked_n_r12_x decls : mvp_env_okb_x (orc := orc) decls -> genv_checked_n_r12 decls = genv_checked decls.
+Proof.
+  induction decls as [|[kn [cb|md]] rest IH]; [reflexivity| |].
+  - cbn [mvp_env_okb_x genv_checked_n_r12]. intros h. now rw (IH h).
+  - cbn [mvp_env_okb_x genv_checked_n_r12]. move=> /andP [hb h]. rw (IH h) genv_checked_block.
     rw /mvp_block_okb_x. now rw hb.
 Qed.
 
@@ -1255,6 +1337,116 @@ Proof.
     + exact hw.
     + exact (mvp_norm_fields (gcc := structural_guard_checker_correct) univs retro rest kn md md' ncs
                hu hrest hfresh hud hon hn ne i b b' k c c' hi hi' hk hk').
+Qed.
+
+(** ** The lift-dropping arm *)
+
+Lemma nb_arg_trans kn d d1 d2 : nb_arg kn d d1 -> nb_arg kn d1 d2 -> nb_arg kn d d2.
+Proof.
+  intros [b1 h1] [b2 h2]. split; [now rw b1 b2|].
+  destruct h1 as [->|h1]; [exact h2|right; exact h1].
+Qed.
+
+Lemma mvp_Forall2_trans {A B C} (R : A -> B -> Prop) (R' : B -> C -> Prop) (R'' : A -> C -> Prop) l l' l'' :
+  (forall x y z, R x y -> R' y z -> R'' x z) -> Forall2 R l l' -> Forall2 R' l' l'' -> Forall2 R'' l l''.
+Proof.
+  intros h h1. induction h1 in l'' |- *; intros h2; inversion h2; subst; constructor; eauto.
+Qed.
+
+Lemma nb_block_trans kn md md1 md2 : nb_block kn md md1 -> nb_block kn md1 md2 -> nb_block kn md md2.
+Proof.
+  intros [p1 n1 u1 b1] [p2 n2 u2 b2]. split; [now rw p2 p1|now rw n2 n1|now rw u2 u1|].
+  refine (mvp_Forall2_trans _ _ _ _ _ _ _ b1 b2).
+  intros x y z [s1 i1 k1 r1 pr1 c1] [s2 i2 k2 r2 pr2 c2].
+  split; [now rw s2 s1|now rw i2 i1|now rw k2 k1|now rw r2 r1|exact pr1|].
+  refine (mvp_Forall2_trans _ _ _ _ _ _ _ c1 c2).
+  intros c c' c'' [ci ca] [ci' ca']. split; [now rw ci' ci|].
+  exact (mvp_Forall2_trans _ _ _ _ _ _ (nb_arg_trans kn) ca ca').
+Qed.
+
+Lemma mvp_strip_nb_arg kn d : nb_arg kn d (mvp_strip_decl kn d).
+Proof.
+  split; [rw mvp_strip_decl_body; reflexivity|].
+  destruct (mvp_strip_decl_ind kn d) as [e|[s [s' [ind [u [args [et hk]]]]]]]; [now left|right].
+  rw /nb_nonrec et. cbn. intros Δd ind' u' args' s0 e. injection e as _ <- _ _ _. exact hk.
+Qed.
+
+Lemma mvp_strip_nb_block kn md md' : mvp_strip_block kn md = Some md' -> nb_block kn md md'.
+Proof.
+  intros hs. destruct (mvp_strip_block_inv _ _ _ hs) as [[_ e2 _ e4] [e5 _ e7 _ _]].
+  split; [exact e4|exact e2|exact e5|].
+  eapply Forall2_impl; [exact (mvp_omapi_Forall2 _ _ _ _ e7)|].
+  intros b b' [i hb]. move: hb. rw /mvp_strip_body.
+  destruct (ind_projs b) eqn:hp; [|discriminate]. destruct (forallb _ _); [|discriminate]. intros [= <-].
+  split; cbn; try reflexivity; [exact hp|].
+  induction (ind_ctors b) as [|c cs IH]; constructor; [|exact IH].
+  split; cbn; [reflexivity|].
+  induction (cstr_args c) as [|d ds IHd]; constructor; [exact (mvp_strip_nb_arg kn d)|exact IHd].
+Qed.
+
+Lemma mvp_strip_interp g w γ kn d :
+  interp g w γ (mvp_strip_decl kn d).(decl_type) = interp g w γ d.(decl_type).
+Proof.
+  destruct (mvp_strip_decl_cases kn d) as [->|[s [s' [X [e1 -> _ _]]]]]; [reflexivity|].
+  rw e1. reflexivity.
+Qed.
+
+Lemma tele_ceqv_strip g w kn Γ T T1 : tele_ceqv g w Γ T T1 -> tele_ceqv g w Γ T (map (mvp_strip_decl kn) T1).
+Proof.
+  induction T as [|d T IH] in Γ, T1 |- *; destruct T1 as [|d1 T1]; cbn; try (intros; exact ttS).
+  intros [h1 h2]. split; [|exact (IH _ _ h2)].
+  intros γ hγ. rw (mvp_strip_interp g w γ kn d1). exact (h1 γ hγ).
+Qed.
+
+Theorem nested_strip_cons_checked {cf : checker_flags} univs retro rest kn md md1 md2 (g : genv)
+  {hup : NestedMvpInfer.mvp_up_sound univs.2} :
+  on_global_univs univs -> on_global_decls (lift_typing typing) univs retro rest ->
+  fresh_global kn rest ->
+  realized_env_model (mk_global_env univs rest retro) g ->
+  on_udecl univs md.(ind_universes) ->
+  on_inductive (lift_typing typing) (mk_global_env univs rest retro, md.(ind_universes)) kn md ->
+  mvp_norm_block (mvp_norm_lk rest kn md) ncs kn md = Some md1 ->
+  mvp_strip_block kn md1 = Some md2 ->
+  negb (is_nil md.(ind_bodies)) -> closedu_mindb md ->
+  mvp_closedb (declared_name (mk_global_env ContextSet.empty ((kn, InductiveDecl md2) :: rest) Retroknowledge.empty)) md2 ->
+  mvp_nested_cap_okb (orc := orc) rest kn md2 ->
+  realized_env_model (mk_global_env univs ((kn, InductiveDecl md) :: rest) retro) (genv_norm_step g rest kn md2).
+Proof.
+  intros hu hrest hfresh IH hud hon hn hs hne clu clo hck.
+  have wfr : wf (mk_global_env univs rest retro) by (split; [exact (MRSquash.box hu)|exact hrest]).
+  have ne : md.(ind_bodies) <> [] by (intros e; rw e in hne; discriminate).
+  destruct (mvp_norm_block_inv _ _ _ _ _ hn) as [[hfin hnp hnpr hpar] [huni hvar hbod hpa hvok]].
+  destruct (mvp_strip_block_inv _ _ _ hs) as [[hfin2 hnp2 hnpr2 hpar2] [huni2 hvar2 hbod2 hpa2 hvok2]].
+  have oi' := mvp_ns_oi (gcc := structural_guard_checker_correct) univs retro rest kn md md1 md2 ncs hu hrest hfresh hud hon hn hs.
+  have hud' : on_udecl univs md2.(ind_universes) by rw huni2 huni.
+  have modeled' : realized_env_model (mk_global_env univs ((kn, InductiveDecl md2) :: rest) retro) (genv_norm_step g rest kn md2).
+  { apply (nested_tau_cons_checked_gen (pc := mvp_triv_pc) (pst := mvp_triv_pst) (orc := orc) (hup := hup)
+             univs retro rest kn md2 g wfr mvp_triv_accepts hfresh IH hud'); [|exact clo|exact hck].
+    rw huni2 huni. exact oi'. }
+  have hck' := hck. move: hck'. rw /mvp_nested_cap_okb /mvp_nested_transfer_okb.
+  move=> /andP [/andP [/andP [/andP [/andP [_ /andP [hmono _]] cls'] _] _] _].
+  have mono : ind_universes md = Monomorphic_ctx by (rw -huni -huni2; apply/mvp_monomorphicb_spec).
+  have nbb : nb_block kn md md2 := nb_block_trans _ _ _ _ (mvp_norm_nb_block _ _ _ _ _ hn) (mvp_strip_nb_block _ _ _ hs).
+  apply (nb_env_model_cons_tele univs retro rest kn md md2 g _ wfr hfresh IH modeled'
+           (nested_tau_step_agree _ _ _ _ _ _) hud mono nbb clu cls').
+  - intros i b hi.
+    eapply ind_closed_impl; [|exact (G.ind_closed_typed (g:=g) univs retro kn md rest wfr hfresh IH hud hon i b hi)].
+    intros c h. exact h.
+  - apply Forall_forall. intros d hd. move: (proj1 (forallb_forall _ _) hpa d hd).
+    rw /SupportedNestedSpec.is_assumption. now destruct (decl_body d).
+  - exact (mvp_norm_args_assumptions _ _ _ _ _ hn).
+  - intros w i b b2 k c c2 hw hi hi2 hk hk2.
+    destruct (mvp_omapi_nth_rev _ _ _ _ hbod2 _ _ hi2) as [b1 [hi1 hbb]]. cbn in hbb.
+    move: hbb. rw /mvp_strip_body. destruct (ind_projs b1); [|discriminate].
+    destruct (forallb (fun c => forallb SupportedNestedSpec.is_assumption (cstr_args c)) (ind_ctors b1)); [|discriminate]. intros e; injection e as e; subst b2. cbn in hk2.
+    rw nth_error_map in hk2. destruct (nth_error (ind_ctors b1) k) as [c1|] eqn:hk1; [|discriminate].
+    cbn in hk2. injection hk2 as <-. rw /ctel. cbn. rw -map_rev.
+    apply tele_ceqv_strip.
+    apply (tconv_tele_ceqv (mk_global_env univs ((kn, InductiveDecl md2) :: rest) retro) _ md.(ind_universes) w).
+    + exact (snd (realized_sound_in _ _ md.(ind_universes) (mk_global_env univs rest retro) modeled' wfr eq_refl)).
+    + exact hw.
+    + exact (mvp_ns_fields (gcc := structural_guard_checker_correct) univs retro rest kn md md1 md2 ncs
+               hu hrest hfresh hud hon hn hs ne i b b1 k c c1 hi hi1 hk hk1).
 Qed.
 
 (** B4 for the normalizing gate. *)
@@ -1318,10 +1510,16 @@ Proof.
                       univs Retroknowledge.empty rest kn md _ wfr hfresh IH hud hon hc0). }
            exact (nested_tau_cons_checked (orc := orc) (hup := hup)
                     univs Retroknowledge.empty rest kn md _ wfr hfresh IH hud hon hblk).
-    + cbn in hblk. move: hblk. rw /mvp_nested_norm_okb.
-      destruct (mvp_norm_block (mvp_norm_lk rest kn md) ncs kn md) as [md'|] eqn:hn; [|discriminate].
-      move=> /andP [/andP [/andP [hne clu] clo] hck].
-      exact (nested_norm_cons_checked univs Retroknowledge.empty rest kn md md' _ hu hrest hfresh IH hud hon hn hne clu clo hck).
+    + cbn in hblk. destruct (mvp_nested_norm_okb rest kn md) eqn:hno.
+      * move: hno. rw /mvp_nested_norm_okb.
+        destruct (mvp_norm_block (mvp_norm_lk rest kn md) ncs kn md) as [md'|] eqn:hn; [|discriminate].
+        move=> /andP [/andP [/andP [hne clu] clo] hck].
+        exact (nested_norm_cons_checked univs Retroknowledge.empty rest kn md md' _ hu hrest hfresh IH hud hon hn hne clu clo hck).
+      * move: hblk hno. rw /mvp_nested_strip_okb /mvp_nested_norm_okb.
+        destruct (mvp_norm_block (mvp_norm_lk rest kn md) ncs kn md) as [md1|] eqn:hn; [|discriminate].
+        destruct (mvp_strip_block kn md1) as [md2|] eqn:hs; [|discriminate].
+        move=> /andP [/andP [/andP [hne clu] clo] hck] _.
+        exact (nested_strip_cons_checked univs Retroknowledge.empty rest kn md md1 md2 _ hu hrest hfresh IH hud hon hn hs hne clu clo hck).
 Qed.
 
 End Normalizing.

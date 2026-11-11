@@ -10107,6 +10107,57 @@ Admitted/admit/Axiom/Parameter in the diffs.
 
 ### Item 3, run 11 stage 3: M1 measured, design note for normalization interleaved with copies, 2026-11-11
 
+**RESUME HERE (run 13 stage 1: (U) DONE as a lift-dropping pass, 2026-11-11).** A field `tUp s s' X`
+whose body is a container occurrence mentioning the block is accepted under `_n`/`_nu` (not `_x`), compiled
+to the field `X` at sort `s`, i.e. the bare copy reference, as decided. Implementation choice (deviation from
+the letter of decision 1, same compiled target): instead of changing `mvp_original_field`/`mvp_occurrence`
+(about 150 proof uses), a separate pass drops the lift before compilation, and the compiler is unchanged.
+- New file `theories/NestedMvpStripPass.v`. `mvp_strip_upb kn s s' X` (decidable): `X = tInd ind u args` with
+  `ind.mind <> kn`, `X` mentions `kn`, `s`, `s'` both non-propositional. `mvp_strip_decl`: an assumption
+  `vass na s' (tUp s s' X)` with `mvp_strip_upb` (and decl sort `= s'`) becomes `vass na s X`; every other
+  declaration is kept. `mvp_strip_ctor` rebuilds the constructor type with `mvp_ctor_type` (as the norm pass);
+  `mvp_strip_body` (no projections, constructor arguments all assumptions), `mvp_strip_block` (parameters
+  assumptions, `pcuic_inductive_variance_ok`).
+- Typing of the stripped block (how the target constructor stays typed with the field at the smaller sort `s`):
+  `mvp_strip_ctx` builds, by induction on the argument telescope, `wf_local (params ,,, stripped args)` and the
+  well-typed identity substitution `stripped ⊢ ids : original` (position 0 of a stripped field by `type_Raise`
+  of `tRel 0`, using `inversion_tUp` for `X : tSort s`, `wf_sort s'`, `s <= s'`; the rest by `type_inst` with
+  `ids`, `subst_ids` and weakening). Indices and the conclusion are retyped through `type_inst`; the
+  constructor type by `type_it_mkProd_or_LetIn`; cunivs are `assumption_sorts` of the stripped arguments;
+  smallness `s <= s' <= ind_sort` (`leq_sort_trans`); propositionality and relevance of each field unchanged
+  because both sorts are non-propositional (so `elim_sort_prop_ind`, `check_sprop_elimination` unchanged).
+  Theorem `mvp_strip_on_inductive`: `on_inductive` at the trivial positivity criterion is preserved (input:
+  the norm pass output, `mvp_norm_oi`). Section Block: `mvp_ns_oi`, `mvp_ns_wf`, `mvp_ns_fields` (tconv between
+  declared and normalized fields, in the environment of the stripped block).
+- Gate (ModelNestedEnv.v): new arm `mvp_nested_strip_okb ncs` = norm pass `Some md1`, strip pass `Some md2`,
+  then the norm arm's checks on `md2` (non-empty, `closedu_mindb md`, `mvp_closedb md2`, `mvp_nested_cap_okb md2`).
+  `mvp_env_okb_n := (block_okb_x || norm_okb || strip_okb) && rest`; old form kept as `mvp_env_okb_n_r12`,
+  `mvp_env_okb_n_of_r12` (old implies new), `mvp_env_okb_n_r12_of_x`. `genv_checked_n` tries the old arms in
+  the old order, then the stripped block; old form `genv_checked_n_r12`; PROVED previous targets unchanged:
+  `genv_checked_n_r12_eq : mvp_env_okb_n_r12 decls -> genv_checked_n decls = genv_checked_n_r12 decls`
+  (`genv_checked_n_x`, `genv_checked_n_r12_x` re-derived). Model: `nested_strip_cons_checked` (copy of
+  `nested_norm_cons_checked`): model of `md2` by `nested_tau_cons_checked_gen` at the trivial criterion,
+  transported by `nb_env_model_cons_tele` with `nb_block_trans` (norm then `mvp_strip_nb_block`; a stripped
+  field is `nb_nonrec` since `decompose_prods` looks under `tUp`) and `tele_ceqv_strip` (interp of a stripped
+  field type equals the original's by computation, `interp (tUp _ _ A) = interp A`). `nested_env_model_n`
+  gets the strip branch. Public statements unchanged (`_n`, `_nu` names and statements).
+- Tests (ModelNestedEnvTests.v, `r13_*`, verdicts `(block_okb_x, norm, strip, env_okb_x, env_okb_n)` with
+  `ncs = []` over `pbox_env`, `X = list (pbox (fun _ => T))`): hand block `(t,t,t,t,t)`; `tUp type0 type0 X`
+  in a type0 block `(f,f,t,f,t)` and the stripped block is SYNTACTICALLY EQUAL to the hand un-nested block
+  (stronger than equal up to names). The requested shape `tUp type0 type1 X` as a type1 field: in a type0
+  block `(f,f,t,f,t)` but that block is ill-typed (constructor smallness: a type1 field in a type0 block), so
+  the theorems (which assume `on_inductive`) do not apply; in a type1 block `(f,f,f,f,f)`: `T : Type1` cannot
+  be the argument of `pbox`/`list` at Type0 (no cumulativity of inductives). So a well-typed lifted occurrence
+  of the block in a container argument needs `s = s'` in practice; the lift with `s < s'` is typed only for
+  non-block content, which the pass does not strip. Refused neighbours all `(f,f,f,f,f)`: lift around the block
+  itself, around a non-container mentioning the block (`tProd nat T`), from `sProp`, field sort other than the
+  lift target.
+- Previous targets for (D) (decision 2): not turned into a new lemma. Checked by definition: `genv_checked`
+  is a fold of `genv_block_step` (`genv_checked_block`, by `reflexivity`), which reads `mvp_compile` and the
+  copy/deps/indexed/order checks, none of which mention `mvp_args_capb`; `genv_checked_n_x` gives
+  `genv_checked_n = genv_checked` on `_x`-accepted environments. A lemma across the gate change would need
+  frozen r11 copies of `mvp_nested_cap_okb`/`mvp_block_okb_x`/`mvp_env_okb_x`, not kept in run 12.
+
 **RESUME HERE (run 12 stage 2: verification of stage 1 and (U) obstruction, 2026-11-11).** No code change
 after `e700e90f4`. Full chain `fullchain_g7.sh r12s1` on that tree: the eight `make` directories status 0,
 `test-universe-state.py` and `test-nested-universe-sharing.py` pass, `test-nested-positivity.py` fails only

@@ -8,7 +8,7 @@ From MetaRocq.PCUIC Require Import PCUICAst.
 From MetaRocq.SetModel Require Import SetTheory NestedMutualSyntax NestedMutualSyntaxTests
   NestedMutualDeclarations NestedMutualDeclarationsTests NestedMutualBoxTests ModelNestedUniverseGuardTests
   NestedSupportedTarget NestedMvpCompile NestedMvpTarget NestedRepeatedSpecializationTests
-  NestedMvpCompileTests NestedMvpInfer NestedMvpNorm NestedMvpNormPass ModelNestedGenv ModelNestedEnv.
+  NestedMvpCompileTests NestedMvpInfer NestedMvpNorm NestedMvpNormPass NestedMvpStripPass ModelNestedGenv ModelNestedEnv.
 (* E2: the checks of this file are stated at the external inputs that refuse
    every lift ([mvp_orc_none]), i.e. at the gate as it was before E2. *)
 #[local] Existing Instance NestedMvpInfer.mvp_orc_none.
@@ -3564,6 +3564,56 @@ Module ModelNestedEnvTests (Import Z : IZFU) (Import C : ChoiceOp Z).
   Example r12_D_refused :
     r12_verdicts (r12_blk (r12_sigt r12_T (r12_lam r12_T))) = (false, false, false)
     /\ r12_verdicts (r12_blk (r12_sigt (cvc_list r12_T) (r12_lam nmc_nat))) = (false, false, false).
+  Proof. repeat split; vm_compute; reflexivity. Qed.
+
+  (** *** Run 13: lifted container fields (U), the lift-dropping arm
+
+      A field [tUp s s' X] whose body [X] is a container occurrence that
+      mentions the block is compiled as the field [X] at sort [s]: the
+      strip pass runs after the normalizing pass and before the cap gate.
+      Verdicts: (block_okb_x, norm arm, strip arm, env_okb_x, env_okb_n). *)
+  Definition r13_blk bs fs F := nested_declaration_block nm_source Monomorphic_ctx []
+    [{| nbv_name := "T"; nbv_captures := []; nbv_indices := []; nbv_sort := bs;
+        nbv_elimination := IntoAny; nbv_relevance := Relevant;
+        nbv_constructors := [("leaf", ncv_result []);
+          ("node", ncv_argument nm_name fs fs (nfv_constant F) (ncv_result []))] |}] [].
+  Definition r13_verdicts md :=
+    (mvp_block_okb_x pbox_env nm_source md, mvp_nested_norm_okb [] pbox_env nm_source md,
+     mvp_nested_strip_okb [] pbox_env nm_source md,
+     mvp_env_okb_x ((nm_source, InductiveDecl md) :: pbox_env),
+     mvp_env_okb_n [] ((nm_source, InductiveDecl md) :: pbox_env)).
+  Definition r13_X := cvc_list (kidx_pbox (r12_lam r12_T)).
+  Definition r13_strip md := match mvp_norm_block (mvp_norm_lk pbox_env nm_source md) [] nm_source md with
+    | Some md1 => mvp_strip_block nm_source md1 | None => None end.
+
+  (** The hand un-nested block, accepted by every arm. *)
+  Example r13_hand : r13_verdicts (r13_blk r12_t0 r12_t0 r13_X) = (true, true, true, true, true).
+  Proof. vm_compute. reflexivity. Qed.
+
+  (** The lifted field, accepted by the strip arm only; the stripped block
+      is the hand un-nested block, syntactically. *)
+  Example r13_U_typed : r13_verdicts (r13_blk r12_t0 r12_t0 (tUp r12_t0 r12_t0 r13_X)) = (false, false, true, false, true)
+    /\ r13_strip (r13_blk r12_t0 r12_t0 (tUp r12_t0 r12_t0 r13_X)) = Some (r13_blk r12_t0 r12_t0 r13_X).
+  Proof. split; vm_compute; reflexivity. Qed.
+
+  (** The requested shape [tUp type0 type1 X] as a field at [type1]: in a
+      [type0] block the gate accepts (the block itself fails constructor
+      smallness, so the theorems do not apply to it); in a [type1] block the
+      container argument is at the wrong sort and the cap gate refuses. *)
+  Example r13_U_requested :
+    r13_verdicts (r13_blk r12_t0 r12_t1 (tUp r12_t0 r12_t1 r13_X)) = (false, false, true, false, true)
+    /\ r13_verdicts (r13_blk r12_t1 r12_t1 (tUp r12_t0 r12_t1 r13_X)) = (false, false, false, false, false).
+  Proof. split; vm_compute; reflexivity. Qed.
+
+  (** Refused neighbours: a lift around the block itself, around a
+      non-container mentioning the block, from a propositional sort, and a
+      field sort other than the lift target. *)
+  Example r13_refused :
+    r13_verdicts (r13_blk r12_t0 r12_t0 (tUp r12_t0 r12_t0 r12_T)) = (false, false, false, false, false)
+    /\ r13_verdicts (r13_blk r12_t0 r12_t0 (tUp r12_t0 r12_t0 (tProd nm_name r12_t0 r12_t0 nmc_nat r12_T)))
+       = (false, false, false, false, false)
+    /\ r13_verdicts (r13_blk r12_t0 r12_t0 (tUp Sort.sProp r12_t0 r13_X)) = (false, false, false, false, false)
+    /\ r13_verdicts (r13_blk r12_t0 r12_t1 (tUp r12_t0 r12_t0 r13_X)) = (false, false, false, false, false).
   Proof. repeat split; vm_compute; reflexivity. Qed.
 
 End ModelNestedEnvTests.
