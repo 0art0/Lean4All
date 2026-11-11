@@ -266,10 +266,10 @@ Section ConversionSize.
     (* 40 *) | conv_cofix_up _ _ _ _ ht hu hm =>
                  S (mx (tsize _ _ _ _ ht) (mx (tsize _ _ _ _ hu)
                     (all2_size _ (fun _ _ h => convSpec0_size h.1) hm)))
-    (* 41 *) | cumul_UpA _ _ _ _ _ _ _ ht hu cT _ cf =>
+    (* 41 *) | conv_UpA _ _ _ _ _ _ _ ht hu cT _ cf =>
                  S (mx (tsize _ _ _ _ ht) (mx (tsize _ _ _ _ hu)
                     (mx (convSpec0_size cT) (convSpec0_size cf))))
-    (* 42 *) | cumul_upA_beta _ _ _ _ _ _ _ _ _ _ _ _ _ _ lt hB ha _ hh hr =>
+    (* 42 *) | conv_upA_beta _ _ _ _ _ _ _ _ _ _ _ _ _ _ lt hB ha _ hh hr =>
                  S (mx (lift_typing_size (tsize Σ Γ) _ lt)
                     (mx (tsize _ _ _ _ hB) (mx (tsize _ _ _ _ ha)
                      (mx (tsize _ _ _ _ hh) (tsize _ _ _ _ hr)))))
@@ -1951,17 +1951,17 @@ Section CombinedInd.
         conv_mfixpoint_up (convP ) (leq_sort (global_ext_constraints Σ)) Γ mfix mfix' ->
         Pconversion Γ  (tCoFix mfix' idx) (tCoFix mfix idx) T) ->
 
-    (* C41. cumul_UpA *)
-    (forall Γ pb T T' s' t' f f' sU,
+    (* C41. conv_UpA *)
+    (forall Γ T T' s' t' f f' sU,
         Σ ;;; Γ |- tUpA T s' f : arity_up T s' -> Ptyping Γ (tUpA T s' f) (arity_up T s') ->
         Σ ;;; Γ |- tUpA T' t' f' : arity_up T s' -> Ptyping Γ (tUpA T' t' f') (arity_up T s') ->
-        cumulT Γ Conv T T' (tSort sU) -> Pcumul Γ Conv T T' (tSort sU) ->
-        compare_sort Σ Conv s' t' ->
-        cumulT Γ Conv f f' T -> Pcumul Γ Conv f f' T ->
-        Pcumul Γ pb (tUpA T s' f) (tUpA T' t' f') (arity_up T s')) ->
+        conv_relationT Γ T T' (tSort sU) -> Pconversion Γ T T' (tSort sU) ->
+        eq_sort Σ s' t' ->
+        conv_relationT Γ f f' T -> Pconversion Γ f f' T ->
+        Pconversion Γ (tUpA T s' f) (tUpA T' t' f') (arity_up T s')) ->
 
-    (* C42. cumul_upA_beta *)
-    (forall Γ pb na sA sB A B na' sA' sB' A' B' s s' f a,
+    (* C42. conv_upA_beta *)
+    (forall Γ na sA sB A B na' sA' sB' A' B' s s' f a,
         lift_typing1 TP Γ (j_vass_s na A sA) ->
         Σ ;;; Γ ,, vass na sA A |- B : tSort sB ->
         Ptyping (Γ ,, vass na sA A) B (tSort sB) ->
@@ -1971,7 +1971,7 @@ Section CombinedInd.
         Ptyping Γ (tUpA (tProd na' sA' sB' A' B') s' f) (tProd na sA sB A B) ->
         Σ ;;; Γ |- up_at (B' {0 := a}) s' (tApp na' sA' sB' A' B' f a) : B {0 := a} ->
         Ptyping Γ (up_at (B' {0 := a}) s' (tApp na' sA' sB' A' B' f a)) (B {0 := a}) ->
-        Pcumul Γ pb (tApp na sA sB A B (tUpA (tProd na' sA' sB' A' B') s' f) a)
+        Pconversion Γ (tApp na sA sB A B (tUpA (tProd na' sA' sB' A' B') s' f) a)
           (up_at (B' {0 := a}) s' (tApp na' sA' sB' A' B' f a)) (B {0 := a})) ->
 
     (forall Γ t T, Σ ;;; Γ |- t : T -> Ptyping Γ t T)

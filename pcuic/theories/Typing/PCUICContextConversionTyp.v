@@ -920,12 +920,12 @@ Proof using wfΣ gc gcc positivity_stable.
     unfold conv_mfixpoint_up in *. eapply All2_impl; [exact hm|].
     intros d d' [[cty icty] rest]. exact (icty _ h w, rest).
   (* C41-C42. the arity lift *)
-  - intros Γ pb T T' s' t' g g' sU ht iht hu ihu cT icT hs cg icg Γ' h w.
-    eapply cumul_UpA; [exact (iht _ h w)|exact (ihu _ h w)|exact (icT _ h w)|exact hs|exact (icg _ h w)].
-  - intros Γ pb na sA sB A B na' sA' sB' A' B' s s' g a X hB ihB ha iha hc hh ihh hr ihr Γ' h w.
+  - intros Γ T T' s' t' g g' sU ht iht hu ihu cT icT hs cg icg Γ' h w.
+    eapply conv_UpA; [exact (iht _ h w)|exact (ihu _ h w)|exact (icT _ h w)|exact hs|exact (icg _ h w)].
+  - intros Γ na sA sB A B na' sA' sB' A' B' s s' g a X hB ihB ha iha hc hh ihh hr ihr Γ' h w.
     assert (HA : lift_typing0 (typing Σ Γ') (j_vass_s na A sA)) by exact (lt_cc X h w).
     destruct (cc_snoc_all (decl := vass na sA A) h w HA) as [wext hext].
-    eapply cumul_upA_beta.
+    eapply conv_upA_beta.
     + exact HA.
     + exact (ihB _ hext wext).
     + exact (iha _ h w).

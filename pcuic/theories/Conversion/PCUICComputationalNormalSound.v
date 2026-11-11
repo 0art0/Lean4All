@@ -1825,37 +1825,37 @@ Proof.
   - cbn [up_at]. eapply type_UpA; eassumption.
 Qed.
 
-(** A step under an arity lift is an instance of the congruence [cumul_UpA]. *)
+(** A step under an arity lift is an instance of the congruence [conv_UpA]. *)
 Lemma upA_step_comparison_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) {Γ T s' f f' X} :
   typing Σ Γ (tUpA T s' f) X ->
-  (forall U, typing Σ Γ f U -> cumulSpec0 typing Σ Γ Conv f f' U) ->
-  cumulSpec0 typing Σ Γ Conv (tUpA T s' f) (tUpA T s' f') X.
+  (forall U, typing Σ Γ f U -> convSpec0 typing Σ Γ f f' U) ->
+  convSpec0 typing Σ Γ (tUpA T s' f) (tUpA T s' f') X.
 Proof.
   intros ht ih.
   destruct (inversion_tUpA_parts ht)
     as (na & sA & sB & A & B & s & sT & sU & e & hg & hT & hc & hws & hle & hU).
   subst T. pose proof (ih _ hg) as hc'.
-  pose proof (cumul_typing wfΣ _ _ _ _ _ hc').2 as hg'.
+  pose proof (conv_typing wfΣ _ _ _ _ hc').2 as hg'.
   eapply conversion_retype; [exact wfΣ| |exact ht].
-  eapply cumul_UpA;
+  eapply conv_UpA;
     [exact (type_UpA _ _ _ _ _ _ _ _ _ _ _ _ hg hT hc (PCUICTyping.typing_tUpA_relevant ht) hws hle hU)
     |exact (type_UpA _ _ _ _ _ _ _ _ _ _ _ _ hg' hT hc (PCUICTyping.typing_tUpA_relevant ht) hws hle hU)
-    |now apply cumul_Refl
+    |now apply conv_Refl
     |reflexivity
     |exact hc'].
 Qed.
 
-(** The arity lift beta step is an instance of [cumul_upA_beta]: the redex's
+(** The arity lift beta step is an instance of [conv_upA_beta]: the redex's
     head is typed at the lifted product, which a chain relates to the node's
     product, and the codomain chain retypes the reduct. *)
 Lemma upA_beta_step_comparison_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ)
-    (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ) (hInj : Property1 Σ)
+    (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ)
     {Γ na sA sB A B na' sA' sB' A' B' s s' f a T} :
   PCUICAst.arity_concl B' = Some s ->
   typing Σ Γ (tApp na sA sB A B (tUpA (tProd na' sA' sB' A' B') s' f) a) T ->
-  cumulSpec0 typing Σ Γ Conv
+  convSpec0 typing Σ Γ 
     (tApp na sA sB A B (tUpA (tProd na' sA' sB' A' B') s' f) a)
     (up_at (B' {0 := a}) s' (tApp na' sA' sB' A' B' f a)) T.
 Proof.
@@ -1886,7 +1886,7 @@ Proof.
   pose proof (type_chain_with_sortings (chain_sym chB) (chain_target_sortings_of wfΣ _) _ hr)
     as hr'.
   eapply conversion_retype; [exact wfΣ| |exact ht].
-  eapply cumul_upA_beta; [exact hj|exact hB|exact ha|exact hc|exact hf|exact hr'].
+  eapply conv_upA_beta; [exact hj|exact hB|exact ha|exact hc|exact hf|exact hr'].
 Qed.
 
 Lemma normal_derivation_elementary_reduction_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}

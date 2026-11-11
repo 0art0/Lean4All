@@ -661,8 +661,8 @@ Proof using All.
          now rw subst_instance_arity_relevant. }
     all: repeat first [ exact wfΣ1
           | now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)
-          | refine (compare_sort_subst_instance Conv _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
-          | refine (compare_sort_subst_instance Cumul _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
+          | refine (eq_sort_subst_instance _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
+          | refine (leq_sort_subst_instance _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]
           | (eapply (wf_sort_subst_instance Σ); tea; exact wfΣ1) ].
 
   (* ---------------------------------------------------------------- *)
@@ -1319,19 +1319,19 @@ Proof using All.
     * exact (unbox hname).
     * refine (leq_sort_subst_instance  _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|exact (unbox hsort)].
   (* C41-C42. the arity lift *)
-  - intros Γ pb T T' s' t' g g' sU ht iht hu ihu cT icT hs cg icg u univs cu.
+  - intros Γ T T' s' t' g g' sU ht iht hu ihu cT icT hs cg icg u univs cu.
     specialize (iht _ _ cu). specialize (ihu _ _ cu).
     specialize (icT _ _ cu). specialize (icg _ _ cu).
     rw subst_instance_arity_up in iht. rw subst_instance_arity_up in ihu.
     rw subst_instance_arity_up. cbn in iht, ihu, icT |- *.
-    eapply cumul_UpA; [exact iht|exact ihu|exact icT| |exact icg].
-    refine (compare_sort_subst_instance Conv _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|exact hs].
-  - intros Γ pb na sA sB A B na' sA' sB' A' B' s s' g a X hB ihB ha iha hc hh ihh hr ihr u univs cu.
+    eapply conv_UpA; [exact iht|exact ihu|exact icT| |exact icg].
+    refine (eq_sort_subst_instance _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|exact hs].
+  - intros Γ na sA sB A B na' sA' sB' A' B' s s' g a X hB ihB ha iha hc hh ihh hr ihr u univs cu.
     specialize (ihr _ _ cu). specialize (ihh _ _ cu).
     rw subst_instance_up_at in ihr. cbn in ihr. rw !subst_instance_subst in ihr. cbn in ihr.
     cbn in ihh.
     rw subst_instance_up_at. cbn. rw !subst_instance_subst. cbn.
-    eapply cumul_upA_beta.
+    eapply conv_upA_beta.
     + exact (lt_su (j := j_vass_s na A sA) X cu).
     + specialize (ihB _ _ cu). now rw subst_instance_cons in ihB.
     + exact (iha _ _ cu).

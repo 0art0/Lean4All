@@ -2078,15 +2078,15 @@ Proof.
     * exact (unbox hrarg).
     * exact (unbox hname).
     * exact (unbox hsort).
-  (* C41. cumul_UpA *)
-  - intros Γ pb T T' s' t' g g' sU ht iht hu ihu cT icT hs cg icg P Δ f hf hΓ.
+  (* C41. conv_UpA *)
+  - intros Γ T T' s' t' g g' sU ht iht hu ihu cT icT hs cg icg P Δ f hf hΓ.
     have iht' := iht _ _ _ hf. have ihu' := ihu _ _ _ hf.
     have icT' := icT _ _ _ hf hΓ. have icg' := icg _ _ _ hf hΓ.
     rw rename_arity_up in iht'. rw rename_arity_up in ihu'. cbn [rename] in iht'. cbn [rename] in ihu'. cbn [rename] in icT'.
     rw rename_arity_up. cbn [rename].
-    eapply cumul_UpA; [exact iht'|exact ihu'|exact icT'|exact hs|exact icg'].
-  (* C42. cumul_upA_beta *)
-  - intros Γ pb na sA sB A B na' sA' sB' A' B' s s' g a X hB ihB ha iha hc hh ihh hr ihr P Δ f hf hΓ.
+    eapply conv_UpA; [exact iht'|exact ihu'|exact icT'|exact hs|exact icg'].
+  (* C42. conv_upA_beta *)
+  - intros Γ na sA sB A B na' sA' sB' A' B' s s' g a X hB ihB ha iha hc hh ihh hr ihr P Δ f hf hΓ.
     assert (HA : lift_typing0 (typing Σ Δ) (j_vass_s na (rename f A) sA))
       by exact (lt_rename (j := j_vass_s na A sA) X hf).
     assert (hren : renaming (shiftnP 1 (shiftnP #|Γ| P)) Σ (Γ ,, vass na sA A)
@@ -2096,7 +2096,7 @@ Proof.
     have ihr' := ihr _ _ _ hf. rw rename_up_at !rename_subst10 in ihr'. cbn [rename] in ihr'.
     have ihh' := ihh _ _ _ hf. cbn [rename] in ihh'.
     rw rename_up_at !rename_subst10. cbn [rename].
-    eapply cumul_upA_beta.
+    eapply conv_upA_beta.
     + exact HA.
     + eapply ihB. eapply renaming_extP. { now rw -(shiftnP_add 1). } exact hren.
     + exact (iha _ _ _ hf).

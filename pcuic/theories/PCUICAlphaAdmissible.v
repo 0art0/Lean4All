@@ -503,8 +503,8 @@ Qed.
     the domains of its annotation. *)
 Definition alpha_pred (t : term) :=
   forall napp u,
-    eq_term_upto_univ_napp empty_global_env (compare_universe Σ)
-      (compare_sort Σ) Conv napp t u ->
+    eq_term_upto_univ_napp empty_global_env (eq_universe Σ)
+      (eq_sort Σ)  napp t u ->
     alpha_ih t u.
 
 (** An arity lift records a family [f] of codes along an arity [T] and the
@@ -522,10 +522,10 @@ Proof using Type.
 Qed.
 
 Lemma alpha_arity_up_sort {B B' s' t'} :
-  eq_term_upto_univ_napp empty_global_env (compare_universe Σ)
-    (compare_sort Σ) Conv 0 B B' ->
-  compare_sort Σ Conv s' t' ->
-  compare_sort Σ Conv (arity_up_sort B s') (arity_up_sort B' t').
+  eq_term_upto_univ_napp empty_global_env (eq_universe Σ)
+    (eq_sort Σ) 0 B B' ->
+  eq_sort Σ s' t' ->
+  eq_sort Σ (arity_up_sort B s') (arity_up_sort B' t').
 Proof using cf Σ.
   induction B in B' |- *; intros e es; depelim e; cbn;
     try exact (compare_sort_super' es).
@@ -536,30 +536,30 @@ Qed.
     down the binders with [alpha_Prod], reading each domain's comparison off
     the induction hypotheses on the domains, and ends at two target sorts. *)
 Lemma alpha_arity_up {T T' s' t'} :
-  eq_term_upto_univ_napp empty_global_env (compare_universe Σ)
-    (compare_sort Σ) Conv 0 T T' ->
+  eq_term_upto_univ_napp empty_global_env (eq_universe Σ)
+    (eq_sort Σ) 0 T T' ->
   PCUICInduction.arity_doms alpha_pred T ->
-  compare_sort Σ Conv s' t' ->
+  eq_sort Σ s' t' ->
   alpha_ih (arity_up T s') (arity_up T' t').
 Proof using wfΣ gc gcc positivity_stable.
   induction T in T' |- *; intros e hd es; depelim e; cbn [arity_up PCUICInduction.arity_doms] in *;
-    try (intros ? ? ? ? hl hr; exact (alpha_Sort es hl hr)).
-  destruct hd as [hA hB]. intros Γ pb X Y hl hr.
+    try (intros ? ? ? hl hr; exact (alpha_Sort es hl hr)).
+  destruct hd as [hA hB]. intros Γ X Y hl hr.
   eapply alpha_Prod;
     [eassumption|eassumption|apply alpha_arity_up_sort; eassumption
     |exact (hA _ _ ltac:(eassumption))|exact (IHT2 _ ltac:(eassumption) hB es)
     |exact hl|exact hr].
 Qed.
 
-Lemma alpha_UpA {Γ pb T T' s' t' f f' X X'} :
-  eq_term_upto_univ_napp empty_global_env (compare_universe Σ)
-    (compare_sort Σ) Conv 0 T T' ->
+Lemma alpha_UpA {Γ T T' s' t' f f' X X'} :
+  eq_term_upto_univ_napp empty_global_env (eq_universe Σ)
+    (eq_sort Σ) 0 T T' ->
   PCUICInduction.arity_doms alpha_pred T ->
-  compare_sort Σ Conv s' t' ->
+  eq_sort Σ s' t' ->
   alpha_ih T T' -> alpha_ih f f' ->
   Σ ;;; Γ |- tUpA T s' f : X ->
   Σ ;;; Γ |- tUpA T' t' f' : X' ->
-  cumulSpec0 typing Σ Γ pb (tUpA T s' f) (tUpA T' t' f') X.
+  convSpec0 typing Σ Γ (tUpA T s' f) (tUpA T' t' f') X.
 Proof using wfΣ gc gcc positivity_stable.
   intros eT hd es ihT ihf hl hr.
   destruct (inversion_tUpA hl)
@@ -568,12 +568,12 @@ Proof using wfΣ gc gcc positivity_stable.
     as (na' & sA' & sB' & A' & B' & s2 & sT' & sU' & -> & hf' & hT' & hc' & ws' & le' & hU').
   pose proof (dL := type_UpA _ _ _ _ _ _ _ _ _ _ _ _ hf hT hc (PCUICTyping.typing_tUpA_relevant hl) ws le hU).
   pose proof (dR := type_UpA _ _ _ _ _ _ _ _ _ _ _ _ hf' hT' hc' (PCUICTyping.typing_tUpA_relevant hr) ws' le' hU').
-  pose proof (cU := alpha_arity_up eT hd es Γ Conv _ _ hU hU').
-  pose proof (dR' := type_Conv _ _ _ _ _ _ dR hU (cumul_Sym typing Σ Γ Conv _ _ _ cU)).
+  pose proof (cU := alpha_arity_up eT hd es Γ _ _ hU hU').
+  pose proof (dR' := type_Conv _ _ _ _ _ _ dR hU (conv_Sym typing Σ Γ _ _ _ cU)).
   eapply conv_retarget; [|exact hl].
-  eapply cumul_UpA;
-    [exact dL|exact dR'|exact (ihT Γ Conv _ _ hT hT')|exact es
-    |exact (ihf Γ Conv _ _ hf hf')].
+  eapply conv_UpA;
+    [exact dL|exact dR'|exact (ihT Γ _ _ hT hT')|exact es
+    |exact (ihf Γ _ _ hf hf')].
 Qed.
 
 (** ** Abstractions *)

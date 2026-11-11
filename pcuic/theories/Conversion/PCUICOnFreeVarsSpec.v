@@ -910,13 +910,13 @@ Proof.
     repeat split => //.
   (* --- 41-42. the arity lift (TO_REVIEW notes 87, 88) ------------------- *)
   (* Both endpoints of the congruence are typed at the common type. *)
-  - intros Γ pb T T' s' t' f f' sU ht hu _ _ _ hΓ.
+  - intros Γ T T' s' t' f f' sU ht hu _ _ _ hΓ.
     destruct (Hty _ _ _ hΓ ht) as [ht' hT].
     destruct (Hty _ _ _ hΓ hu) as [hu' _].
     repeat split => //.
   (* The reduct is typed at the common type; the redex is an application of
      a typed head to a typed argument at the recorded product. *)
-  - intros Γ pb na sA sB A B na' sA' sB' A' B' s s' f a hj hBs ha _ hh hr hΓ.
+  - intros Γ na sA sB A B na' sA' sB' A' B' s s' f a hj hBs ha _ hh hr hΓ.
     destruct hj as [_ (sx & hAs & _)].
     destruct (Hty _ _ _ hΓ hAs) as [hA _].
     assert (hΓ' : is_closed_context (Γ ,, vass na sA A))

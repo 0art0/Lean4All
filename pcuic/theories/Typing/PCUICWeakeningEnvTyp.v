@@ -753,8 +753,8 @@ Proof using Type.
   - eapply conv_case_up; eauto with wk.
   - eapply conv_fix_up; eauto with wk.
   - eapply conv_cofix_up; eauto with wk.
-  - eapply cumul_UpA; eauto with wk.
-  - eapply cumul_upA_beta; eauto with wk.
+  - eapply conv_UpA; eauto with wk.
+  - eapply conv_upA_beta; eauto with wk.
 Qed.
 
 (** ** The two judgements, packaged for a general [Σ : global_env_ext]. *)

@@ -974,12 +974,12 @@ Proof using All.
     pose proof (hUL := type_inst (wfΣ := wfΣ) (cs_wf h) (cs_left h) hU).
     have cU := ihU _ _ _ _ _ h.
     have dR' := type_Conv Σ Δ _ _ _ sU dR hUL
-                  (cumul_Sym typing Σ Δ Conv _ _ _ cU).
+                  (conv_Sym typing Σ Δ _ _ _ cU).
     have ihT' := ihT _ _ _ _ _ h. have ihg' := ihg _ _ _ _ _ h.
     rw (inst_arity_up σ _ _ s' hc') in dL. rw (inst_arity_up σ _ _ s' hc') in dR'.
     rw (inst_arity_up σ _ _ s' hc').
     cbn [inst] in dL, dR', ihT', ihg' |- *.
-    eapply cumul_UpA; [exact dL|exact dR'|exact ihT'|apply compare_sort_refl|exact ihg'].
+    eapply conv_UpA; [exact dL|exact dR'|exact ihT'|apply eq_sort_refl|exact ihg'].
 
   (* the 29 conversion cases: the motive is [unit] *)
   - intros; exact tt.

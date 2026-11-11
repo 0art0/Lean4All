@@ -517,8 +517,8 @@ Proof.
   - eapply conv_case_up; eauto with cp.
   - eapply conv_fix_up; eauto with cp.
   - eapply conv_cofix_up; eauto with cp.
-  - eapply cumul_UpA; eauto with cp.
-  - eapply cumul_upA_beta; eauto with cp.
+  - eapply conv_UpA; eauto with cp.
+  - eapply conv_upA_beta; eauto with cp.
 Qed.
 
 
