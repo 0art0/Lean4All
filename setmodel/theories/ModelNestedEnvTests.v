@@ -7,7 +7,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.PCUIC Require Import PCUICAst.
 From MetaRocq.SetModel Require Import SetTheory NestedMutualSyntax NestedMutualSyntaxTests
   NestedMutualDeclarations NestedMutualDeclarationsTests NestedMutualBoxTests ModelNestedUniverseGuardTests
-  NestedSupportedTarget NestedMvpCompile NestedMvpTarget NestedRepeatedSpecializationTests
+  NestedSupportedTarget NestedMvpIContainer NestedMvpCompile NestedMvpTarget NestedRepeatedSpecializationTests
   NestedMvpCompileTests NestedMvpInfer NestedMvpNorm NestedMvpNormPass NestedMvpStripPass ModelNestedGenv ModelNestedEnv.
 (* E2: the checks of this file are stated at the external inputs that refuse
    every lift ([mvp_orc_none]), i.e. at the gate as it was before E2. *)

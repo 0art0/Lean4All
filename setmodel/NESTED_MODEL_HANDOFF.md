@@ -10107,6 +10107,73 @@ Admitted/admit/Axiom/Parameter in the diffs.
 
 ### Item 3, run 11 stage 3: M1 measured, design note for normalization interleaved with copies, 2026-11-11
 
+**RESUME HERE (run 21: open block-free container key arguments behind `mvp_kx`; rulings 1 and 2 stopped on design, 2026-11-11).**
+Commit `3bac4099f` (ruling 3), plus the docs commit. Rulings 1 (nonuniform data parameter) and 2 (container-zeta) are
+NOT implemented: both need a decision (below). Ruling 3 is done, synthetic milestone and real-block re-measure.
+- Flag. `mvp_hxf` moved from NestedMvpCompile to NestedMvpIContainer and is now `{ mvp_hx : bool ; mvp_kx : bool }`.
+  `mvp_hx_off` (global default, |100) and `mvp_hx_on` keep `mvp_kx = false`, so the plain gate, `_x` and every frozen
+  gate (r19/r20 included) keep exactly their acceptance; the new record `mvp_hkx_on` has both flags on and is passed
+  only by the new arm. Qualified references `NestedMvpCompile.mvp_hx*` became `NestedMvpIContainer.mvp_hx*`.
+- Recogniser. `mvp_iocc` key conjunct: `mvp_key_args_ok := forallb (mvp_key_arg_x Σ kn) l || (mvp_kx && mvp_keys_open
+  Σ kn l)`, where `mvp_keys_open l := (some key arg mentions the block) && forallb (mvp_key_arg_x || no_ind_occ kn) l`.
+  Lemmas `mvp_key_args_ok_of` (old forallb implies new), `mvp_key_args_ok_off` (kx off: equal to old). DEVIATION from the
+  literal ruling ("old || new in `mvp_key_arg_x`"): `mvp_key_arg_x` itself is unchanged and the widening is on the
+  argument LIST. With a per-argument `|| no_ind_occ`, every block-free container type (`list nat`, `list (T x)`) would
+  become an occurrence generating copies, which breaks `mvp_iocc_not_r9` (used by `mvp_field_okb1_iocc` /
+  `_s2_iocc`) and would make the new arm refuse fields the other arms accept. `mvp_iocc_eq_r9` restated with an extra
+  hypothesis `mvp_kx = false` (only referenced in comments).
+- Cap arm. `mvp_open_arg_mb caps ui a p` (NestedMvpTarget, before `mvp_hole_x_mb`): a closed universe-free argument
+  checked by `mvp_check_x` in `Γ := md.params ,,, nested_binders_context caps` (assumptions, universe-closed,
+  `mvp_wfctx_l`) against `T := subst_instance ui p.type`, closed and `mvp_infer_xa`-typed. `mvp_hole_x_mb` now reads
+  `if hole then true else if mvp_hx then (if hole_p then true else mvp_kx && open) else false`; `mvp_hole_x_mb_nokx`
+  gives the run 18 form when kx is off. Proofs: `tau_open_arg` (4th disjunct of `tau_arg_g`), `tau_open_mem`,
+  `tau_open_typed`, `tau_open_not_copy/_lamcopy`, `tau_open_of_mb`, extra case in `tau_arg_of_capb`,
+  `tau_hole_x_not_*`; `copy_arg_tgt_open` and an extra case of `copy_arg_tgt_g` (NestedMvpCtorTyping).
+- Gate. `mvp_nested_k_okb := k1 || zeta form of k1` with `k1 := cap_okb at (mvp_ft_nil, mvp_hkx_on) || tbl at
+  (mvp_ft_of, mvp_hkx_on)`; model `genv_k_step` / `genv_k1_step`; lemma `nested_k_step`. `_n` gets it as a 6th
+  alternative; old forms frozen as `mvp_env_okb_n_r20` / `genv_checked_n_r20` with `mvp_env_okb_n_of_r20` /
+  `genv_checked_n_r20_eq`. `nested_block_step_cap` gained the hypothesis `mvp_kx hxf = false` (its caller passes
+  `eq_refl`); `mvp_compile_kx`, `mvp_caps_fn_kx` (compile depends on hxf only through `mvp_kx`).
+- Threading pitfall (cost most of the time): definitions outside an hxf section silently take `mvp_hx_off`, and
+  `(ft:=ft)` before explicit arguments blocks insertion of the trailing implicit `hxf`; an `apply`/`eapply` with an hxf
+  evar then unfolds the compiled terms forever. Fixed by hxf sections (`CompileX`, `KX`, `DepsX`, `TransferX`,
+  `CapsFnX`, ParsFit binders, `mvp_copy_pars_fit` binder) and explicit `(hxf:=hxf)` / `(hxf:=mvp_hx_off)`.
+- Synthetic milestone: ModelNestedOpenKeyTests (`T (X) := leaf | node (p : pair (list X) (T X))` in `pair_env`, and
+  the closed control `pair nat (T X)`): `ok_keys_gate` (keys 0 off / 1 kx; cap at `mvp_hx_on` false, at `mvp_hkx_on`
+  true; control 1/1, true/true) and `ok_env_gates` (open: `_n` true, `_n_r20` false, plain false, k true; control all
+  true), by `vm_compute`.
+- Real block, zeta'd (md', probes `$S/r21/HZK.v` = HZ.v + `Existing Instance mvp_hkx_on`): type_Case 13/14 (md 15/16)
+  are now `mvp_iocc` and pass `mvp_field_okb`; keys `case_side_conditions` / `case_branch_typing` (12 args) appear.
+  Their cap: telescope false at the capture binders `list@{max(..9 levels..)} term`, `predicate Up(term)`,
+  `list (context_decl ..)`; the open argument (`case_predicate_context ..`, arg 11 / arg 10) fails `mvp_open_arg_mb` on
+  `mvp_wfctx_l` of exactly these binders (and arg 11 also on `mvp_infer_xa` of `T = list@{..} (context_decl ..)`):
+  `mvp_mono_inst` refuses the container universe instance, i.e. class (c). Args 0..2 (rel 9, two lambdas) stop as
+  before (class (c)). So Case 15/16 stop on class (c), as predicted.
+- Ten conjuncts at kx: md' `[T;T;T;F;F;F;T;F;T;F]` (171 s, unchanged), md `[F;T;T;F;F;F;T;F;F;F]` (185 s, unchanged).
+  Failing fields (both): Prod 7, Lam 8, LetIn 9, App 9, Fix 8/9/11, CoFix 8/9, Conv 8 (md: same list, so the original
+  Case 10/11/15/16 also pass `mvp_field_okb` at kx). `_n` on el_typing still false.
+- Classified table (run 21): Prod 7, Lam 8, LetIn 9, App 9 class (c); Fix 8/9/11, CoFix 8/9 arity-lift; Conv 8
+  nonuniform Γ + container-zeta (rulings 1/2, design decision pending); All_local_env key δ then universe annotation;
+  Case 15/16 now recognised, cap stops on class (c) (container universe instances in the capture telescope);
+  ctx_inst keys class (c); Prim 9 class (c)-like.
+- Ruling 1 (nonuniform data parameter Γ of convSpec0), stopped: semantic obstruction. ITransport
+  (`iblock_realization`) proves SET EQUALITY of the copy and the container at the same uniform parameters and the same
+  index values, with field telescopes in one-to-one correspondence. The target is uniform (NestedMvpTarget:2806) and
+  its bodies share parameters, so the copy cannot keep Γ as a parameter; making Γ an index forces it to be a
+  constructor field (conclusions like `conv_Rel` do not determine Γ), and copy values ⟨k, Γ::bs⟩ differ from
+  container values ⟨k, bs⟩, breaking `interp gs ≡ interp gt`. Needs either an isomorphism-based transport (copy ≅
+  container instead of =) or a nonuniform target in the τ pipeline. Decision needed.
+- Ruling 2 (container-zeta), stopped: semantically easy (Z3: `ind_sem cmd ≡ ind_sem (zeta cmd)`), but the two
+  realisations are large refactors: (a) flag-read zeta'd container inside `mvp_container` (~300 uses) with
+  NestedMvpCtorTyping Section Copy generalised from `declared_minductive Σ0 C cmd` + `on_inductive` to "declared cmd0,
+  same arities, on_inductive (triv pc) of zeta cmd0", and ITransport/SourceTransfer generalised to an ind_sem equality;
+  (b) declare the zeta'd container under a fresh name (typing transport under renaming, pcuic positivity of the zeta'd
+  container). It is also useless for convSpec0 without ruling 1. Decision needed (which, and whether to wait for 1).
+- Verification: mkall green; PA10 17 blocks / 60 names (27 Z.* + 33 primitive); no Admitted/Axiom/Parameter added.
+  `fullchain_g7.sh r21` (at `3bac4099f`): all 8 make stages status 0, nothing rebuilt (only `ROCQ DEP VFILES` in
+  setmodel; already built by mkall); tus, sharing pass; tnp fails with the pre-existing "expected 15 PCUIC typing
+  constructors, found 18".
+
 **RESUME HERE (run 20: let-in constructor fields through a ZETA arm in `_n`, 2026-11-11).**
 Commits `5cb5c54b7` (stage 1), `48cc552c6` (stage 2), `88044a7a3` (3a), `cc67b89bc` (3b), `0593659cb` (3c), plus the docs commit.
 - Design (coordinator decision: let-in (ii) in scope). Choice: a ZETA arm, NOT threading `vdef` through the τ pipeline.

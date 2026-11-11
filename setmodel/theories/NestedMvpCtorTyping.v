@@ -1607,7 +1607,7 @@ Proof.
     move: hb => /andP [hsb hi].
     have es : ind_sort b = s0 by move: hsb; case: eqb_spec.
     rewrite -es.
-    have hc := mvp_compile_original_body (ft:=ft) D kn target md _ _ e.
+    have hc := mvp_compile_original_body (ft:=ft) (hxf:=hxf) D kn target md _ _ e.
     change (mvp_instance md) with uabs.
     apply (mvp_type_ind Ξ i _ hc); [| exact (mvp_body_sort_wf _ _ e) |exact hw].
     transitivity (ind_indices b); [exact (mvp_original_body_indices _ _ e)|by destruct (ind_indices b)].
@@ -2763,6 +2763,26 @@ Proof.
   move: h7. rw /subst1 simpl_subst_k; solve [exact | reflexivity | cbn; lia].
 Qed.
 
+(** Run 21 (ruling 3): the open arm, typed in [D] under the parameters
+    and the captures, is fixed by the swap. *)
+Lemma copy_arg_tgt_open (wfΣt : wf Σt.1) a p :
+  mvp_open_arg_mb D md caps ui a p = true ->
+  closedn 0 (p.(decl_type)@[ui]) × Σt ;;; md.(ind_params) ,,, Γc |- a : p.(decl_type)@[ui].
+Proof.
+  intros hh.
+  destruct (mvp_open_arg_mb_inv D md caps ui a p hh) as (c2 & cT & cuT & _ & _ & _ & _ & hck).
+  split; [exact cT|].
+  set (T := p.(decl_type)@[ui]) in *.
+  have hA0 : Σ ;;; md.(ind_params) ,,, Γc |- a : T.
+  { exact (mvp_check_x_sound (lookup_global D) mvp_mono_inst mvp_sort_free Σ wfΣ0 (fun _ => eq_refl)
+      (fun ud u h => mvp_mono_inst_sound _ ud u h) (fun s h => mvp_sort_free_wf_sort _ s h) _ _ _ hck copy_params_caps_wf0). }
+  have [hf hfT] := typing_fixed Σ _ _ _ sw wfΣ0 hA0 mvp_swap_fixes.
+  have h2 : Σs ;;; md.(ind_params) ,,, Γc |- a : T.
+  { exact (weakening_env_typing Σ _ _ _ hA0 Σs.1 mvp_wf_source (nested_arities_extends Σ kn md)). }
+  have h5 := mvp_typing_swap _ _ _ h2. rewrite hf hfT mvp_params_app copy_caps_fixed in h5.
+  exact h5.
+Qed.
+
 Lemma copy_arg_tgt_g (wfΣt : wf Σt.1) a p : copy_ptype_ok (p.(decl_type)@[ui]) ->
   mvp_arg_capb ue D target md kn caps ui a p = true ->
   closedn 0 (p.(decl_type)@[ui]) × Σt ;;; md.(ind_params) ,,, Γc |- a : p.(decl_type)@[ui].
@@ -2771,7 +2791,9 @@ Proof.
   - exact (copy_arg_tgt_r14_g wfΣt a p hp h).
   - move: h'. rw mvp_hole_x_mb_orb. destruct (mvp_hole_arg_mb D target md #|caps| ui a p) eqn:h1 => /= h'.
     + exact (copy_arg_tgt_hole wfΣt a p h1).
-    + move/andP: h' => [_ h']. exact (copy_arg_tgt_hole_p wfΣt a p h').
+    + move/andP: h' => [_ h']. destruct (mvp_hole_arg_p_mb D target md caps ui a p) eqn:h2.
+      * exact (copy_arg_tgt_hole_p wfΣt a p h2).
+      * move: h' => /= /andP [_ h']. exact (copy_arg_tgt_open wfΣt a p h').
 Qed.
 
 Lemma copy_arg_tgt_s5 (wfΣt : wf Σt.1) a p : In p cmd.(ind_params) ->
@@ -3268,7 +3290,7 @@ Lemma orig_occ_typed (wfΣt : wf Σt.1) (A : context) g Ξ1 d Ξ2 ind bc Ξc Ξr
 Proof.
   intros hfx hcap hceq eA hty ho hbc hs hc hinst hl eΞ hw.
   have [hio hle] := mvp_occurrence_some _ _ _ _ _ _ _ ho.
-  have hcb := mvp_compile_body (ft:=ft) D kn target md k cmd _ bc hk hcm hbc.
+  have hcb := mvp_compile_body (ft:=ft) (hxf:=hxf) D kn target md k cmd _ bc hk hcm hbc.
   set (j := #|ind_bodies md| + (mvp_base D kn target md k + inductive_ind ind)) in hcb.
   have hlr : #|Ξr| = #|Ξ1| - g.
   { move: hl. rewrite eΞ length_app /nested_map_context /map_context length_map List.length_rev List.length_firstn eA length_app /=. lia. }
@@ -3658,7 +3680,7 @@ Proof.
             (nfv_container (mkInd C b) k.1.2 k.2 (mvp_params_at (mvp_npars md) (#|caps| + S #|Ξ1|))
               (mvp_cap_args #|caps| (S #|Ξ1|) ++ map (fun t => subst (List.rev k.2) (S #|Ξ1|) t@[ui]) idx) (mvp_base D kn target md k + b))
           by rw /mvp_copy_field_r15 /mvp_copy_field_m_r15 hcl.
-        have hcb' := mvp_compile_body (ft:=ft) D kn target md k cmd _ cb hk hcm hcb.
+        have hcb' := mvp_compile_body (ft:=ft) (hxf:=hxf) D kn target md k cmd _ cb hk hcm hcb.
         set (j := #|ind_bodies md| + (mvp_base D kn target md k + b)) in hcb'.
         rewrite eB in hu. cbn in hu. destruct (andb_prop _ _ hu) as [hus1 hu1]; destruct (andb_prop _ _ hu1) as [hus2 hu2]; destruct (andb_prop _ _ hu2) as [huX huB].
         have huidx : forallb (wf_universes Σu) idx.
@@ -3713,7 +3735,7 @@ Proof.
       have ef : mvp_copy_field_r15 D kn target md C cmd k #|Ξ1| d.(decl_type) =
         nfv_container (mkInd C b) k.1.2 k.2 (mvp_params_at (mvp_npars md) (#|caps| + #|Ξ1|)) (mvp_cap_args #|caps| #|Ξ1| ++ idx') (mvp_base D kn target md k + b)
         by rw /mvp_copy_field_r15 /mvp_copy_field_m_r15 hcl.
-      have hcb' := mvp_compile_body (ft:=ft) D kn target md k cmd _ cb hk hcm hcb.
+      have hcb' := mvp_compile_body (ft:=ft) (hxf:=hxf) D kn target md k cmd _ cb hk hcm hcb.
       set (j := #|ind_bodies md| + (mvp_base D kn target md k + b)) in hcb'.
       have huidx : forallb (wf_universes Σu) idx.
       { move: hu. rewrite eT /wf_universes /= forallb_app => /andP [_ /andP [_ h]]. exact h. }
@@ -3905,7 +3927,7 @@ Proof.
     set (A := List.rev c.(cstr_args)) in *. set (Λ := List.rev (firstn g A)) in *.
     have hgA : g <= #|A| by have := mvp_blead_le target k 0 A; lia.
     have hlΛ : #|Λ| = g by rewrite /Λ List.length_rev List.firstn_length_le //.
-    have hc := mvp_compile_body (ft:=ft) D kn target md k cmd _ bc hk hcm hb.
+    have hc := mvp_compile_body (ft:=ft) (hxf:=hxf) D kn target md k cmd _ bc hk hcm hb.
     have e1 : #|caps| + #|A| = #|(Ξ' ++ subst_context (List.rev k.2) 0 (subst_instance ui Λ)) ++ Γc|
       by rewrite !length_app subst_context_length subst_instance_length hlΛ copy_caps_len; lia.
     rewrite e1. apply (mvp_type_iind _ _ _ _ hc); [exact (copy_key_sort_wf _ (copy_body_sort_wf _ _ hb))|exact hw|].
@@ -4271,7 +4293,7 @@ Proof.
     rewrite eos.
     exact (orig_occ_typed _ (mvp_key_hue k cmd hcm) k cmd hk hcm hcons hargs wfΣt _ _ Ξ1 d Ξ2 ind bc Ξc Ξr
       hfx hcap hceq eA hty ho hbc hs hcixb hinst hl eΞ hw).
-  - intros Ξ hl hw hinv hpre. have hc := mvp_compile_original_body (ft:=ft) D kn target md _ _ hb.
+  - intros Ξ hl hw hinv hpre. have hc := mvp_compile_original_body (ft:=ft) (hxf:=hxf) D kn target md _ _ hb.
     have [_ [_ hor]] := mvp_indexed_capb_spec _ _ _ _ hidx b hbI.
     destruct (ind_indices b) as [|d0 ids] eqn:hi0.
     + (* index-free body: [type_Ind] on the parameters *)

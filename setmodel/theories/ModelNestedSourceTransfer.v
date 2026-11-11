@@ -57,9 +57,12 @@ Qed.
 Definition mvp_params_noocb (kn tg : kername) (md : mutual_inductive_body) : bool :=
   forallb (fun d => no_ind_occ kn d.(decl_type) && no_ind_occ tg d.(decl_type)) md.(ind_params).
 
+Section TransferX.
+Context {hxf : NestedMvpIContainer.mvp_hxf}.
 Definition mvp_transfer_okb (rest : global_declarations) kn tg md : bool :=
   mvp_occurrences_okb rest kn tg md && mvp_monomorphicb md && mvp_counts_okb rest kn tg md.
 
+End TransferX.
 (** G5 stage 2: the actual parameters of a container occurrence (its key
     arguments) do not mention the earlier fields [0, q); its index arguments
     may. *)
@@ -141,7 +144,7 @@ Qed.
 
 Module ST.
 Section WithOrc1.
-Context {orc : NestedMvpInfer.mvp_orc} {ft : NestedMvpCompile.mvp_ftab} {hxf : NestedMvpCompile.mvp_hxf}.
+Context {orc : NestedMvpInfer.mvp_orc} {ft : NestedMvpCompile.mvp_ftab} {hxf : NestedMvpIContainer.mvp_hxf}.
 
 
 Lemma map_eqS {A} (f h : A -> ZFSet) (l : list A) :
@@ -344,7 +347,7 @@ Proof.
   set k2 := map (fun a => nested_map_names (mvp_rename kn tg) (mvp_lower q a)) P.
   have hcmd : mvp_container rest (C, ui, k2) = Some cdecl by rw /mvp_container /= hlk.
   have hocc : mvp_ioccurrences_okb rest kn tg md.
-  { move: transfer => /andP [/andP [h1 _] h2]. exact (mvp_ioccurrences_okb_of _ _ _ _ h1 h2). }
+  { move: transfer => /andP [/andP [h1 _] h2]. exact (mvp_ioccurrences_okb_of (hxf:=hxf) _ _ _ _ h1 h2). }
   destruct (mvp_compile_icopies_certb hftnil rest kn tg md hocc copy deps _ hin) as (cmd & hc & cert).
   rw hcmd in hc. injection hc as <-.
   destruct (proj1 (proj1 (mvp_copy_okb_spec rest kn tg md) copy) _ _ hin hcmd) as (cu & hargs & _).
@@ -729,7 +732,7 @@ Qed.
 
 Lemma pars_fit_transfer pv : pars_fit gs md w pv -> pars_fit gt mt w pv.
 Proof.
-  intros [h1 h2]. apply (mvp_compile_pars_fit gt rest kn tg md w pv hpa hnp). split; [exact h1|].
+  intros [h1 h2]. apply (mvp_compile_pars_fit (hxf:=hxf) gt rest kn tg md w pv hpa hnp). split; [exact h1|].
   exact (tsat_agree _ _ _ _ _ _ _ _ params_tagree (fun _ => eqS_refl _) h2).
 Qed.
 

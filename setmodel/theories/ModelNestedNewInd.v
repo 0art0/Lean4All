@@ -305,7 +305,7 @@ Proof. intros h. destruct (ind_ctors b) eqn:e; [reflexivity|]. elim h. left. rw 
 
 (** ** The new block of a nested environment step *)
 Section NewInd.
-Context {orc : NestedMvpInfer.mvp_orc} {ft : NestedMvpCompile.mvp_ftab} {hxf : NestedMvpCompile.mvp_hxf}.
+Context {orc : NestedMvpInfer.mvp_orc} {ft : NestedMvpCompile.mvp_ftab} {hxf : NestedMvpIContainer.mvp_hxf}.
   Context {cf : checker_flags} (univs : ContextSet.t) (retro : Retroknowledge.t)
     (rest : global_declarations) (kn : kername) (md : mutual_inductive_body) (g0 : genv) (hftnil : NestedMvpCompile.mvp_ftl = []).
   Let tg := mvp_target_name rest kn.
@@ -627,7 +627,7 @@ Context {orc : NestedMvpInfer.mvp_orc} {ft : NestedMvpCompile.mvp_ftab} {hxf : N
 
   Lemma params_target : mt.(ind_params) = md.(ind_params).
   Proof.
-    have h := f_equal (@List.rev _) (ST.ptel_target (ft:=ft) rest kn tg md hpa). rw /ptel !List.rev_involutive in h. exact h.
+    have h := f_equal (@List.rev _) (ST.ptel_target (ft:=ft) (hxf:=hxf) rest kn tg md hpa). rw /ptel !List.rev_involutive in h. exact h.
   Qed.
 
   Lemma ctor_src_assum b c : In b md.(ind_bodies) -> In c b.(ind_ctors) -> forallb is_assumption c.(cstr_args).
@@ -730,7 +730,7 @@ Context {orc : NestedMvpInfer.mvp_orc} {ft : NestedMvpCompile.mvp_ftab} {hxf : N
     { have e := pars_fit_intro gt mt (subst_instance_valuation [] v) pv [] ltac:(by rw target_npars' hnp)
         (tsat_vw gt v [] _ _ _ pv hgt hPt (fun _ => eqS_refl _) hpt).
       rw List.app_nil_r in e. exact e. }
-    have hpe := ST.penv_transfer (ft:=ft) rest kn tg md g0 v hpa pv.
+    have hpe := ST.penv_transfer (ft:=ft) (hxf:=hxf) rest kn tg md g0 v hpa pv.
     have hbw := tsat_vw gs v [] _ _ _ bs hgs (ctel_closed_src i b k c hb hk) (penv_vw gs v [] md pv hgs hP) hbs.
     pose proof (fstS (ST.ctor_tsat_transfer univs retro rest kn tg md g0 hftnil wft modeled ne (mvp_target_name_fresh rest kn) sht transfer copy deps keys_consistent
                   _ v hv fok bnd b hbi c hci pv hnp' fit hpe i (ind_sort b) bs) hbw) as hbtw.
@@ -750,7 +750,7 @@ Context {orc : NestedMvpInfer.mvp_orc} {ft : NestedMvpCompile.mvp_ftab} {hxf : N
     assert (hcw : cindices gt v mt (ctor' i b c) pv bs ≡ cindices gs (subst_instance_valuation [] v) md c pv bs).
     { refine (trans (cindices_vw gt v [] mt _ pv bs hgt hPt (ctel_closed_tgt i b k c hb hk)
                 (proj2 (andb_prop _ _ hcct))) _).
-      symmetry. eapply ST.ctor_cindices_transfer; eassumption. }
+      symmetry. eapply (ST.ctor_cindices_transfer (hxf:=hxf)); eassumption. }
     have hw' := transpS (fun l => tsat _ _ _ _ l) hcw hw.
     rw body'_indices in hw'.
     have hs := sndS (ST.tsat_renamed g0 kn tg mt #|md.(ind_bodies)| (subst_instance_valuation [] v) _ _ _ _

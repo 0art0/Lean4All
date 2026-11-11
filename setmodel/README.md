@@ -864,6 +864,14 @@ untouched. Milestone (ModelNestedZetaTests): M3a + a closed let at positions 0/1
 Real block: type_Case 10/11 disappear; Case 15/16 next stop at an open block-free container key argument (postponed class);
 Conv 8 needs container-zeta (not wired) plus nonuniform Γ. Ten conjuncts on zeta'd block `[T;T;T;F;F;F;T;F;T;F]` (63 s).
 mkall green, PA10 60 names, `fullchain_g7.sh r20` all stages 0 (nothing rebuilt; tnp pre-existing failure). Handoff: "run 20".
+Run 21 (2026-11-11): open block-free container key arguments (ruling 3) behind a second flag field `mvp_kx` of
+`mvp_hxf` (moved to NestedMvpIContainer; `mvp_hx_off`/`mvp_hx_on` keep kx off, new `mvp_hkx_on`): `mvp_iocc` key
+conjunct `mvp_key_args_ok` (old || kx && some key mentions the block && the rest are old-class or block-free), cap arm
+`mvp_open_arg_mb` (`mvp_check_x` in params ,,, captures), `_n` 6th alternative `mvp_nested_k_okb` (old frozen
+`_n_r20`). Synthetic: ModelNestedOpenKeyTests. Real block: type_Case 15/16 now recognised, cap stops on class (c)
+(container universe instances in the captures). Rulings 1 (nonuniform data parameter: set-equality transport
+obstruction) and 2 (container-zeta: large refactor) stopped for a decision. mkall green, PA10 60 names,
+`fullchain_g7.sh r21` all stages 0 (nothing rebuilt; tnp pre-existing failure). Handoff: "run 21".
 
 Item 3, run 14 stage 3 (2026-11-11), investigation only: option (b) for (K') (typing key arguments from the source
 `on_cargs`) needs typing strengthening from `params ,,, earlier fields` to `params ,,, captures`, and the fork has no

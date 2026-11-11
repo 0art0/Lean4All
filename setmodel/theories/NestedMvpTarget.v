@@ -1232,6 +1232,10 @@ Definition mvp_occ_depsgb (w : bool) Σ (nf : list nat) (q : nat) (t : term) : b
 End WithOrc1.
 Notation mvp_occ_depsb := (mvp_occ_depsgb false).
 
+(* Run 21: [mvp_fixedb] / [mvp_occurrence] read the switch [mvp_hxf]
+   (through [mvp_iocc]); the dependency check is stated at any switch. *)
+Section DepsX.
+Context {hxf : mvp_hxf}.
 Fixpoint mvp_depsgb (w : bool) Σ kn target md g (nf : list nat) (q : nat) (T : context) : bool :=
   match T with
   | [] => true
@@ -1245,12 +1249,13 @@ Fixpoint mvp_depsgb (w : bool) Σ kn target md g (nf : list nat) (q : nat) (T : 
     mvp_depsgb w Σ kn target md g (if mvp_fixedb Σ kn target md g q d.(decl_type) then map S nf else 0 :: map S nf)
       (S q) T
   end.
-Notation mvp_depsb := (mvp_depsgb false).
 
 Definition mvp_deps_gokb (w : bool) Σ kn target md : bool :=
   forallb (fun b => forallb (fun c =>
     mvp_depsgb w Σ kn target md (mvp_first_occ Σ kn (List.rev c.(cstr_args))) [] 0 (List.rev c.(cstr_args)))
     b.(ind_ctors)) md.(ind_bodies).
+End DepsX.
+Notation mvp_depsb := (mvp_depsgb false).
 (** The strict (closed-mode, pre-G7b-2) and the weak (capture-mode) checks. *)
 Notation mvp_deps_okb := (mvp_deps_gokb false).
 Notation mvp_deps_capb := (mvp_deps_gokb true).
@@ -3930,13 +3935,51 @@ Proof.
   - by destruct (ind_indices b).
 Qed.
 
-(** Both hole arms. *)
+
+(** Run 21 (ruling 3): an open key argument with no block occurrence.  It
+    lives in the context of the key arguments (the block parameters, then
+    the capture telescope), checked well formed in [D] and made of
+    universe-closed assumptions; the argument is checked there by
+    [mvp_check_x] against the container parameter type read at [ui], which
+    is closed, universe-closed and inferred in [D].  Read only when
+    [mvp_kx] is set ([mvp_hole_x_mb]). *)
+Definition mvp_open_arg_mb (caps : list nested_binder) (ui : Instance.t) (a : term) (p : context_decl) : bool :=
+  let Γ := mvp_hole_pctx caps in
+  let T := subst_instance ui p.(decl_type) in
+  if closedu 0 a then if closedn 0 T then if closedu 0 T then
+  if forallb is_assumption Γ then if forallb (fun d => closedu 0 d.(decl_type)) Γ then
+  if isSome (mvp_infer_xa (lookup_global D) mvp_mono_inst mvp_sort_free [] T) then
+  if mvp_wfctx_l (lookup_global D) mvp_mono_inst mvp_sort_free [] Γ then
+  mvp_check_x (lookup_global D) mvp_mono_inst mvp_sort_free Γ a T
+  else false else false else false else false else false else false else false.
+
+Lemma mvp_open_arg_mb_inv caps ui a p : mvp_open_arg_mb caps ui a p = true ->
+  closedu 0 a /\
+  closedn 0 (subst_instance ui p.(decl_type)) /\ closedu 0 (subst_instance ui p.(decl_type)) /\
+  isSome (mvp_infer_xa (lookup_global D) mvp_mono_inst mvp_sort_free [] (subst_instance ui p.(decl_type))) /\
+  forallb is_assumption (mvp_hole_pctx caps) /\ forallb (fun d => closedu 0 d.(decl_type)) (mvp_hole_pctx caps) /\
+  mvp_wfctx_l (lookup_global D) mvp_mono_inst mvp_sort_free [] (mvp_hole_pctx caps) /\
+  mvp_check_x (lookup_global D) mvp_mono_inst mvp_sort_free (mvp_hole_pctx caps) a (subst_instance ui p.(decl_type)).
+Proof.
+  rewrite /mvp_open_arg_mb.
+  repeat match goal with |- context [if ?b then _ else _] => let e := fresh "e" in destruct b eqn:e end;
+    try discriminate.
+  intros h. repeat split; assumption.
+Qed.
+
+(** Both hole arms, and (run 21, under [mvp_kx]) the open arm. *)
 Definition mvp_hole_x_mb (caps : list nested_binder) (ui : Instance.t) (a : term) (p : context_decl) : bool :=
-  if mvp_hole_arg_mb #|caps| ui a p then true else if mvp_hx then mvp_hole_arg_p_mb caps ui a p else false.
+  if mvp_hole_arg_mb #|caps| ui a p then true else
+  if mvp_hx then (if mvp_hole_arg_p_mb caps ui a p then true else mvp_kx && mvp_open_arg_mb caps ui a p) else false.
 
 Lemma mvp_hole_x_mb_orb caps ui a p : mvp_hole_x_mb caps ui a p =
+  mvp_hole_arg_mb #|caps| ui a p || mvp_hx && (mvp_hole_arg_p_mb caps ui a p || mvp_kx && mvp_open_arg_mb caps ui a p).
+Proof. rewrite /mvp_hole_x_mb. by destruct (mvp_hole_arg_mb _ _ _ _), mvp_hx, (mvp_hole_arg_p_mb _ _ _ _). Qed.
+
+(** Without [mvp_kx], the run-18 reading. *)
+Lemma mvp_hole_x_mb_nokx caps ui a p : mvp_kx = false -> mvp_hole_x_mb caps ui a p =
   mvp_hole_arg_mb #|caps| ui a p || mvp_hx && mvp_hole_arg_p_mb caps ui a p.
-Proof. rewrite /mvp_hole_x_mb. by case: (mvp_hole_arg_mb _ _ _ _). Qed.
+Proof. move=> e. rewrite mvp_hole_x_mb_orb e. by rewrite orb_false_r. Qed.
 
 (** Run 16 (table): a reduction certificate [c] of the copy-field table,
     checked on a key-specialised fixed field [t] with reduct [t'].  The

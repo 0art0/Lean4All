@@ -649,6 +649,44 @@ Proof.
     by rewrite !andb_false_r.
 Qed.
 
+(** Run 19 (coordinator ruling 1): the mode switch of the run 18 arms (the
+    parameter-open hole arm [mvp_hole_arg_p_mb] and the table replay under
+    the block parameters [mvp_tbl_dpredb]).  Threaded like [mvp_ftab]; the
+    global instance is OFF, so every gate defined without an explicit
+    [mvp_hxf] (the plain gate [mvp_env_okb] and every frozen gate) keeps its
+    run 17 acceptance; only the [_x] / [_n] gates pass [mvp_hx_on].
+
+    Run 21 (coordinator ruling 3): the class moved here from
+    [NestedMvpCompile] and got a second switch [mvp_kx], read by the
+    occurrence recogniser [mvp_iocc] ([mvp_key_args_ok]): at [mvp_kx] a key
+    argument may also be an OPEN argument without block occurrence.  Both
+    [mvp_hx_off] (global instance) and [mvp_hx_on] (the [_x] gate and the
+    run 19 / run 20 arms) have [mvp_kx = false], so every gate defined
+    before run 21 keeps exactly its acceptance; only the run 21 arm passes
+    [mvp_hkx_on]. *)
+Class mvp_hxf := { mvp_hx : bool ; mvp_kx : bool }.
+#[global] Instance mvp_hx_off : mvp_hxf | 100 := {| mvp_hx := false ; mvp_kx := false |}.
+Definition mvp_hx_on : mvp_hxf := {| mvp_hx := true ; mvp_kx := false |}.
+Definition mvp_hkx_on : mvp_hxf := {| mvp_hx := true ; mvp_kx := true |}.
+
+(** Run 21: the key arguments of an occurrence that mentions the block,
+    each one recognised by [mvp_key_arg_x] or free of the block (possibly
+    open: e.g. a let body of the zeta'd block replacing a variable key). *)
+Definition mvp_keys_open (Σ : global_declarations) (kn : kername) (l : list term) : bool :=
+  negb (forallb (no_ind_occ kn) l) && forallb (fun a => mvp_key_arg_x Σ kn a || no_ind_occ kn a) l.
+
+Section KX.
+Context {hxf : mvp_hxf}.
+
+Definition mvp_key_args_ok (Σ : global_declarations) (kn : kername) (l : list term) : bool :=
+  forallb (mvp_key_arg_x Σ kn) l || (mvp_kx && mvp_keys_open Σ kn l).
+
+Lemma mvp_key_args_ok_of Σ kn l : forallb (mvp_key_arg_x Σ kn) l = true -> mvp_key_args_ok Σ kn l = true.
+Proof. rewrite /mvp_key_args_ok. by move=> ->. Qed.
+
+Lemma mvp_key_args_ok_off Σ kn l : mvp_kx = false -> mvp_key_args_ok Σ kn l = forallb (mvp_key_arg_x Σ kn) l.
+Proof. rewrite /mvp_key_args_ok. move=> ->. by rewrite orb_false_r. Qed.
+
 Definition mvp_iocc (Σ : global_declarations) (kn : kername) (t : term) : bool :=
   match t with
   | tInd ind _ args =>
@@ -659,7 +697,7 @@ Definition mvp_iocc (Σ : global_declarations) (kn : kername) (t : term) : bool 
       | Some idecl =>
         mvp_icontainer cdecl &&
         (#|args| =? cdecl.(ind_npars) + #|idecl.(ind_indices)|) &&
-        forallb (mvp_key_arg_x Σ kn) (firstn cdecl.(ind_npars) args) &&
+        mvp_key_args_ok Σ kn (firstn cdecl.(ind_npars) args) &&
         forallb (no_ind_occ kn) (skipn cdecl.(ind_npars) args)
       | None => false
       end
@@ -819,18 +857,19 @@ Proof.
   destruct (lookup_global _ _) as [[|cdecl]|]; try discriminate.
   destruct (nth_error _ _) as [idecl|]; try discriminate.
   move=> /andP [/andP [-> hk] ->]. rewrite andb_true_r /=.
+  apply mvp_key_args_ok_of.
   apply forallb_forall. intros a ha. exact (mvp_key_arg_x_of Σ kn a (proj1 (forallb_forall _ _) hk a ha)).
 Qed.
 
-Lemma mvp_iocc_eq_r9 Σ kn t :
+Lemma mvp_iocc_eq_r9 Σ kn t : mvp_kx = false ->
   (forall ind u args a, t = tInd ind u args -> In a args -> mvp_inner_x Σ kn a = false /\ mvp_opq_arg kn a = false) ->
   mvp_iocc Σ kn t = mvp_iocc_r9 Σ kn t.
 Proof.
-  intros h. rewrite /mvp_iocc_r9 /mvp_iocc. destruct t; try reflexivity.
+  intros hx h. rewrite /mvp_iocc_r9 /mvp_iocc. destruct t; try reflexivity.
   destruct (negb _); [|reflexivity]. cbn [andb].
   destruct (lookup_global _ _) as [[|cdecl]|]; try reflexivity.
   destruct (nth_error _ _) as [idecl|]; try reflexivity.
-  rewrite (mvp_key_args_x_eq Σ kn (firstn (ind_npars cdecl) args)); [|reflexivity].
+  rewrite (mvp_key_args_ok_off _ _ _ hx) (mvp_key_args_x_eq Σ kn (firstn (ind_npars cdecl) args)); [|reflexivity].
   intros a ha. apply (h _ _ _ a eq_refl).
   rewrite -(firstn_skipn (ind_npars cdecl) args). apply in_or_app. now left.
 Qed.
@@ -844,6 +883,9 @@ Proof.
   destruct (nth_error _ _) as [idecl|]; try discriminate.
   move=> /andP [/andP [h12 hk] hidx] h1. rewrite h12 hidx andb_true_r /= in h1.
   split; [|by eexists _, _, _].
+  move: hk => /orP [hk|/andP [_ /andP [hno _]]].
+  2:{ apply negbTE. apply/negP => /= /andP [_ h]. move/negP: hno; apply.
+      move: h. rewrite -{1}(firstn_skipn (ind_npars cdecl) args) forallb_app. by move/andP=> [-> _]. }
   cbn. have h := mvp_key_args_x_not Σ kn _ hk h1.
   rewrite -(firstn_skipn (ind_npars cdecl) args) forallb_app h /=. by rewrite andb_false_r.
 Qed.
@@ -877,6 +919,7 @@ Proof.
   move: h. cbn [mvp_inner_occ]. rewrite hl hb.
   move=> /andP [hne /andP [/andP [/andP [/andP [hc _] _] _] _]].
   rewrite /mvp_iocc hne hl hb hc hi /= -hn Nat.add_0_r Nat.eqb_refl firstn_all skipn_all /= andb_true_r.
+  apply mvp_key_args_ok_of.
   apply forallb_forall => x hx. rewrite /mvp_key_arg_x.
   destruct (orP (proj1 (forallb_forall _ _) ha x hx)) as [h1|h1]; rewrite h1; [reflexivity|by rewrite !orb_true_r].
 Qed.
@@ -988,6 +1031,7 @@ Proof.
   destruct (lookup_global _ _) as [[|cdecl]|]; try discriminate.
   destruct (nth_error _ _) as [idecl|]; try discriminate.
   move=> /andP [/andP [-> hk] ->]. rewrite andb_true_r /=.
+  apply mvp_key_args_ok_of.
   apply forallb_forall. intros a ha. exact (mvp_key_arg_x_of_s3 Σ kn a (proj1 (forallb_forall _ _) hk a ha)).
 Qed.
 
@@ -998,7 +1042,7 @@ Lemma mvp_iocc_spec Σ kn t :
     lookup_global Σ ind.(inductive_mind) = Some (InductiveDecl cdecl) /\
     nth_error cdecl.(ind_bodies) ind.(inductive_ind) = Some idecl /\
     icontainer_spec cdecl /\ #|args| = cdecl.(ind_npars) + #|idecl.(ind_indices)| /\
-    forallb (mvp_key_arg_x Σ kn) (firstn cdecl.(ind_npars) args) /\
+    mvp_key_args_ok Σ kn (firstn cdecl.(ind_npars) args) /\
     forallb (no_ind_occ kn) (skipn cdecl.(ind_npars) args).
 Proof.
   split.
@@ -1016,3 +1060,5 @@ Qed.
 
 Lemma nested_occ_iocc Σ kn t : nested_occ Σ kn t -> mvp_iocc Σ kn t.
 Proof. intros h. exact (mvp_iocc_of_r9 _ _ _ (nested_occ_iocc_r9 _ _ _ h)). Qed.
+
+End KX.

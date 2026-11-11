@@ -551,9 +551,9 @@ Class mvp_ftab := { mvp_ftl : list (term × mvp_nc) }.
     global instance is OFF, so every gate defined without an explicit
     [mvp_hxf] (the plain gate [mvp_env_okb] and every frozen gate) keeps its
     run 17 acceptance; only the [_x] / [_n] gates pass [mvp_hx_on]. *)
-Class mvp_hxf := { mvp_hx : bool }.
-#[global] Instance mvp_hx_off : mvp_hxf | 100 := {| mvp_hx := false |}.
-Definition mvp_hx_on : mvp_hxf := {| mvp_hx := true |}.
+(* Run 21: the class [mvp_hxf] and its instances moved to
+   [NestedMvpIContainer] (it now also carries the switch [mvp_kx] of the
+   occurrence recogniser [mvp_iocc]). *)
 
 Definition mvp_ftcert {ft : mvp_ftab} (t : term) : option mvp_nc :=
   option_map snd (find (fun p => p.1 == t) mvp_ftl).
@@ -562,6 +562,7 @@ Lemma mvp_ftcert_nil t : @mvp_ftcert mvp_ft_nil t = None.
 Proof. reflexivity. Qed.
 
 Section Compile.
+Context {hxf : mvp_hxf}.
 Context (Σ : global_declarations) (kn target : kername) (md : mutual_inductive_body).
 
 Definition mvp_rename (k : kername) : kername := if k == kn then target else k.
@@ -3884,6 +3885,10 @@ End R9Invariance.
 
 End Compile.
 
+(* Run 21: the lemmas below are stated at any switch [mvp_hxf]. *)
+Section CompileX.
+Context {hxf : mvp_hxf}.
+
 (** At the empty table the compiler is, by conversion, the run 15 one: every
     target compiled before run 16 is unchanged. *)
 Lemma mvp_copy_field_m_nil Σ kn target md C cmd k m q tc :
@@ -4001,7 +4006,7 @@ Lemma mvp_iocc_split Σ kn ind u args : mvp_iocc Σ kn (tInd ind u args) ->
   exists cdecl idecl, lookup_global Σ ind.(inductive_mind) = Some (InductiveDecl cdecl) /\
     nth_error cdecl.(ind_bodies) ind.(inductive_ind) = Some idecl /\ mvp_icontainer cdecl /\
     mvp_ind_npars Σ ind args = cdecl.(ind_npars) /\ #|args| = cdecl.(ind_npars) + #|idecl.(ind_indices)| /\
-    forallb (mvp_key_arg_x Σ kn) (firstn cdecl.(ind_npars) args) /\ forallb (no_ind_occ kn) (skipn cdecl.(ind_npars) args) /\
+    mvp_key_args_ok Σ kn (firstn cdecl.(ind_npars) args) /\ forallb (no_ind_occ kn) (skipn cdecl.(ind_npars) args) /\
     inductive_mind ind <> kn.
 Proof.
   intros h. destruct (proj1 (mvp_iocc_spec _ _ _) h) as (ind' & u' & args' & cdecl & idecl & e & hk & hl & hb & hc & hn & ha & hi).
@@ -4014,7 +4019,7 @@ Lemma mvp_iocc_split_at Σ kn ind u args cdecl idecl : mvp_iocc Σ kn (tInd ind 
   nth_error cdecl.(ind_bodies) ind.(inductive_ind) = Some idecl ->
   mvp_icontainer cdecl /\
     mvp_ind_npars Σ ind args = cdecl.(ind_npars) /\ #|args| = cdecl.(ind_npars) + #|idecl.(ind_indices)| /\
-    forallb (mvp_key_arg_x Σ kn) (firstn cdecl.(ind_npars) args) /\ forallb (no_ind_occ kn) (skipn cdecl.(ind_npars) args) /\
+    mvp_key_args_ok Σ kn (firstn cdecl.(ind_npars) args) /\ forallb (no_ind_occ kn) (skipn cdecl.(ind_npars) args) /\
     inductive_mind ind <> kn.
 Proof.
   intros h hl hb. destruct (mvp_iocc_split _ _ _ _ _ h) as (c & i & hl' & hb' & r).
@@ -4030,3 +4035,4 @@ Proof.
   intros h. destruct (mvp_iocc_split _ _ _ _ _ h) as (c & i & hl & hb & _). rewrite hl hb. discriminate.
 Qed.
 
+End CompileX.

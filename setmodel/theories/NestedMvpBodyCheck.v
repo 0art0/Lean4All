@@ -13,6 +13,7 @@ From MetaRocq.PCUIC Require Import PCUICUnivSubstitutionConv.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICLiftSubst
   PCUICTyping PCUICCumulativitySpec PCUICClosed PCUICClosedTyp PCUICCtxInst PCUICInductiveRenaming
   PCUICGuardSpecification PCUICWeakeningEnv PCUICWeakeningEnvTyp PCUICWfUniverses PCUICPositivityDefault.
+From MetaRocq.SetModel Require Import NestedMvpIContainer.
 From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMutualDeclarations NestedMutualTyping
   NestedMutualChecking NestedStagedTyping NestedInductiveRenaming FreshNameInvariance NestedMvpCompile
   NestedMvpTarget NestedMvpTyping NestedMutualSyntax NestedMvpCtorTyping NestedSupportedTarget
@@ -323,7 +324,7 @@ Lemma mvp_base_inner Σ kn target md k : In k (mvp_inner_keys Σ kn target md) -
 Proof.
   intros hin. rewrite /mvp_base /mvp_keys.
   have h := mvp_base_in_dedup_app Σ (fun _ => true) _
-    (concat (map (fun b => concat (map (fun c => mvp_ctor_keys Σ kn target md (List.rev c.(cstr_args))) b.(ind_ctors))) md.(ind_bodies)))
+    (concat (map (fun b => concat (map (fun c => mvp_ctor_keys (hxf:=hxf) Σ kn target md (List.rev c.(cstr_args))) b.(ind_ctors))) md.(ind_bodies)))
     k hin eq_refl.
   rewrite !mvp_filter_true in h. rewrite h.
   (* stage 4 (D1): the inner keys are duplicate-free by construction *)
@@ -765,7 +766,7 @@ Theorem mvp_compiled_target_environment_gen {cf : checker_flags} {gc : GuardChec
 Proof.
   intros Σ0 mt wfp acc hud fkn ftg ne onI hsrc hblk hpa hidx hfo hcv hord hsorts hcopy hdeps.
   apply (nested_compiled_target_environment_unstaged univs retro rest kn target md.(ind_universes) (mvp_params md)
-    (mvp_originals rest kn target md) (mvp_copies rest kn target md)); [exact wfp|exact ftg|exact hud|..].
+    (mvp_originals (hxf:=hxf) rest kn target md) (mvp_copies (hxf:=hxf) rest kn target md)); [exact wfp|exact ftg|exact hud|..].
   - eapply mvp_params_valid; eassumption.
   - eapply mvp_params_typed; eassumption.
   - eapply mvp_bodies_check; eassumption.
@@ -818,10 +819,10 @@ Theorem mvp_compiled_target_model {cf : checker_flags} {orc : mvp_orc} {wd : boo
 Proof.
   intros Σ0 mt wfΣ0 model hud fkn ftg ne onI hsrc hblk hpa hidx hfo hcv hord hsorts hcopy hdeps.
   apply (nested_compiled_target_model_unstaged univs retro rest kn target md.(ind_universes) (mvp_params md)
-    (mvp_originals rest kn target md) (mvp_copies rest kn target md)); [exact wfΣ0|exact model|exact ftg|exact hud|..].
-  - eapply (mvp_params_valid (pc := pcuic_positivity_criterion) Σ0 kn target md wfΣ0 (fun _ _ _ _ _ h => h)); eassumption.
+    (mvp_originals (hxf:=mvp_hx_off) rest kn target md) (mvp_copies (hxf:=mvp_hx_off) rest kn target md)); [exact wfΣ0|exact model|exact ftg|exact hud|..].
+  - eapply (mvp_params_valid (hxf:=mvp_hx_off) (pc := pcuic_positivity_criterion) Σ0 kn target md wfΣ0 (fun _ _ _ _ _ h => h)); eassumption.
   - eapply mvp_params_typed; eassumption.
-  - eapply (mvp_bodies_check (gcc := structural_guard_checker_correct)
+  - eapply (mvp_bodies_check (hxf:=mvp_hx_off) (gcc := structural_guard_checker_correct)
       (mvp_pst := PCUICWeakeningEnvTyp.comparison_positivity_stable (gcc := structural_guard_checker_correct))
       Σ0 kn target md wfΣ0 (fun _ _ _ _ _ h => h)); eassumption.
   - exact (mvp_compile_itargetb rest kn target md hsrc hdeps hfo hcopy).

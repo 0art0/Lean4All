@@ -86,7 +86,7 @@ Proof.
 Qed.
 
 Section Cert.
-Context {orc : NestedMvpInfer.mvp_orc} {ft : NestedMvpCompile.mvp_ftab} {hxf : NestedMvpCompile.mvp_hxf}.
+Context {orc : NestedMvpInfer.mvp_orc} {ft : NestedMvpCompile.mvp_ftab} {hxf : NestedMvpIContainer.mvp_hxf}.
 Context (Σ : global_declarations) (kn target : kername) (md : mutual_inductive_body)
   (k : mvp_key) (cmd : mutual_inductive_body).
 (** Run 16: the table entries replay (vacuous at the empty table).  Run 17
@@ -192,7 +192,7 @@ Lemma tau_compile_ictor_certb b bc c : nth_error cmd.(ind_bodies) b = Some bc ->
        (mvp_key_sort Σ kn target md k cmd (subst_instance k.1.2 bc.(ind_sort))) (mvp_copy_constructor Σ kn target md Cn cmd k c)) = true.
 Proof.
   intros hb hcc.
-  have hbt := mvp_compile_body (ft:=ft) Σ kn target md k cmd b bc hin hc hb.
+  have hbt := mvp_compile_body (ft:=ft) (hxf:=hxf) Σ kn target md k cmd b bc hin hc hb.
   have hbf : mvp_beta_fieldsb ue Σ target md alt (Some []) m (mvp_cap_doms caps) k cmd false 0 (List.rev c.(cstr_args)).
   { move: hbk => /andP [hb1 _]. exact (proj1 (mvp_ctors_allb_spec cmd _) hb1 bc c (nth_error_In _ _ hb) hcc). }
   have htf : mvp_tbl_fieldsb Σ target md k (mvp_cap_doms caps) [] 0 (List.rev c.(cstr_args)).

@@ -23,7 +23,7 @@ Set Default Goal Selector "!".
 Module ModelNestedMvpCorr (Import Z : IZFU) (Import C : ChoiceOp Z).
 Include ModelGenericBlockRealization.ModelGenericBlockRealization Z C.
 Section WithOrc1.
-Context {orc : NestedMvpInfer.mvp_orc} {ft : NestedMvpCompile.mvp_ftab} {hxf : NestedMvpCompile.mvp_hxf} (hft : NestedMvpCompile.mvp_ftl = []).
+Context {orc : NestedMvpInfer.mvp_orc} {ft : NestedMvpCompile.mvp_ftab} {hxf : NestedMvpIContainer.mvp_hxf} (hft : NestedMvpCompile.mvp_ftl = []).
 
 
 Lemma rels_eqb_refl ks : rels_eqb ks (map tRel ks) = true.
