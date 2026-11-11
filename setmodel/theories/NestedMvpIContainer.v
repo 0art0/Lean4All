@@ -12,7 +12,7 @@
 
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
-From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICInduction.
 From MetaRocq.SetModel Require Import SupportedNestedSpec.
 From Stdlib Require Import ssreflect ssrbool.
 
@@ -530,6 +530,35 @@ Definition mvp_key_arg_x_s3 (Σ : global_declarations) (kn : kername) (a : term)
     over one ([mvp_inner_x], unfolded below so that the recursion is
     structural).  The stage 3 recogniser (arguments [nested_arg] only, depth
     2) is kept above under the suffix [_s3], with [mvp_inner_occ_of_s3]. *)
+Fixpoint mvp_inner_occ_r10 (Σ : global_declarations) (kn : kername) (a : term) {struct a} : bool :=
+  match a with
+  | tInd ind _ args =>
+    negb (ind.(inductive_mind) == kn) &&
+    match lookup_global Σ ind.(inductive_mind) with
+    | Some (InductiveDecl cdecl) =>
+      match nth_error cdecl.(ind_bodies) ind.(inductive_ind) with
+      | Some idecl =>
+        mvp_icontainer cdecl && is_nil idecl.(ind_indices) && (#|args| =? cdecl.(ind_npars)) &&
+        forallb (fun x => nested_arg kn x || (mvp_inner_occ_r10 Σ kn x ||
+          match x with
+          | tLambda _ _ _ A _ t => no_ind_occ kn A && closedn 0 A && mvp_inner_occ_r10 Σ kn t
+          | _ => false
+          end)) args &&
+        negb (forallb (no_ind_occ kn) args)
+      | None => false
+      end
+    | _ => false
+    end
+  | _ => false
+  end.
+
+(** Run 11 (C1/C4): an argument of an inner occurrence may be any key
+    argument of the first level ([mvp_key_arg]: besides [nested_arg], a
+    lambda telescope over a direct occurrence, [lam_occ_arg], or a bare
+    variable, [rel_occ_arg], i.e. an open block-free data argument such as an
+    earlier field).  The run 10 recogniser (arguments [nested_arg] or inner)
+    is kept just above under the suffix [_r10], with [mvp_inner_occ_of_r10]
+    and [mvp_inner_occ_eq_r10]. *)
 Fixpoint mvp_inner_occ (Σ : global_declarations) (kn : kername) (a : term) {struct a} : bool :=
   match a with
   | tInd ind _ args =>
@@ -539,7 +568,7 @@ Fixpoint mvp_inner_occ (Σ : global_declarations) (kn : kername) (a : term) {str
       match nth_error cdecl.(ind_bodies) ind.(inductive_ind) with
       | Some idecl =>
         mvp_icontainer cdecl && is_nil idecl.(ind_indices) && (#|args| =? cdecl.(ind_npars)) &&
-        forallb (fun x => nested_arg kn x || (mvp_inner_occ Σ kn x ||
+        forallb (fun x => mvp_key_arg kn x || (mvp_inner_occ Σ kn x ||
           match x with
           | tLambda _ _ _ A _ t => no_ind_occ kn A && closedn 0 A && mvp_inner_occ Σ kn t
           | _ => false
@@ -663,7 +692,7 @@ Qed.
 Lemma mvp_inner_occ_inv Σ kn ind u args : mvp_inner_occ Σ kn (tInd ind u args) = true ->
   exists cdecl idecl, lookup_global Σ ind.(inductive_mind) = Some (InductiveDecl cdecl) /\
     nth_error cdecl.(ind_bodies) ind.(inductive_ind) = Some idecl /\ idecl.(ind_indices) = [] /\
-    #|args| = cdecl.(ind_npars) /\ forallb (fun x => nested_arg kn x || mvp_inner_x Σ kn x) args = true.
+    #|args| = cdecl.(ind_npars) /\ forallb (fun x => mvp_key_arg kn x || mvp_inner_x Σ kn x) args = true.
 Proof.
   cbn [mvp_inner_occ]. intros h. apply andb_prop in h as [_ h]. revert h.
   destruct (lookup_global Σ (inductive_mind ind)) as [[|cdecl]|] eqn:hl; try discriminate.
@@ -789,7 +818,7 @@ Proof.
   move: h. cbn [mvp_inner_occ]. rewrite hl hb.
   move=> /andP [hne /andP [/andP [/andP [/andP [hc _] _] _] _]].
   rewrite /mvp_iocc hne hl hb hc hi /= -hn Nat.add_0_r Nat.eqb_refl firstn_all skipn_all /= andb_true_r.
-  apply forallb_forall => x hx. rewrite /mvp_key_arg_x /mvp_key_arg.
+  apply forallb_forall => x hx. rewrite /mvp_key_arg_x.
   destruct (orP (proj1 (forallb_forall _ _) ha x hx)) as [h1|h1]; rewrite h1; [reflexivity|by rewrite !orb_true_r].
 Qed.
 
@@ -801,8 +830,79 @@ Proof.
   destruct (lookup_global _ _) as [[|cdecl]|]; try discriminate.
   destruct (nth_error _ _) as [idecl|]; try discriminate.
   move=> /andP [/andP [h1 h2] h3]. rewrite h1 h3 andb_true_r /=.
-  apply forallb_forall => x hx. by rewrite (proj1 (forallb_forall _ _) h2 x hx).
+  apply forallb_forall => x hx. by rewrite /mvp_key_arg (proj1 (forallb_forall _ _) h2 x hx).
 Qed.
+
+(** Run 11: the run 10 recogniser only narrows the present one, and they agree
+    on terms none of whose nested inner-occurrence arguments is a [lam_occ_arg]
+    or a [rel_occ_arg] outside [nested_arg]. *)
+Lemma mvp_inner_occ_of_r10 Σ kn a : mvp_inner_occ_r10 Σ kn a = true -> mvp_inner_occ Σ kn a = true.
+Proof.
+  enough (H : forall a, (mvp_inner_occ_r10 Σ kn a = true -> mvp_inner_occ Σ kn a = true) /\
+    forall na sA sS A B b, a = tLambda na sA sS A B b -> mvp_inner_occ_r10 Σ kn b = true -> mvp_inner_occ Σ kn b = true)
+    by exact (proj1 (H a)).
+  clear a. induction a using term_forall_list_ind.
+  all: split; [|intros na0 sA0 sS0 A0 B0 b0 e; try discriminate].
+  all: try (injection e; intros; subst; tauto).
+  all: try discriminate.
+  cbn [mvp_inner_occ_r10 mvp_inner_occ].
+  destruct (negb _); [|discriminate]. cbn [andb].
+  destruct (lookup_global _ _) as [[|cdecl]|]; try discriminate.
+  destruct (nth_error _ _) as [idecl|]; try discriminate.
+  move=> /andP [/andP [h1 h2] h3]. rewrite h1 h3 andb_true_r /=.
+  apply forallb_forall => x hx. move: (proj1 (forallb_forall _ _) h2 x hx).
+  have [IH1 IH2] : (mvp_inner_occ_r10 Σ kn x = true -> mvp_inner_occ Σ kn x = true) /\
+    forall na sA sS A B b, x = tLambda na sA sS A B b -> mvp_inner_occ_r10 Σ kn b = true -> mvp_inner_occ Σ kn b = true.
+  { clear -X hx. induction X; [destruct hx|destruct hx; [subst; assumption|auto]]. }
+  move=> /orP [h|/orP [h|h]].
+  - by rewrite /mvp_key_arg h.
+  - by rewrite (IH1 h) orb_true_r.
+  - destruct x; try discriminate. move: h => /andP [/andP [ha hc] ht].
+    by rewrite ha hc (IH2 _ _ _ _ _ _ eq_refl ht) /= !orb_true_r.
+Qed.
+
+(** The condition under which the run 11 recogniser is the run 10 one: no
+    argument of an inner occurrence (through arguments and bodies of lambda
+    arguments) is a key argument outside [nested_arg]. *)
+Fixpoint mvp_r10_args (kn : kername) (a : term) {struct a} : bool :=
+  match a with
+  | tInd _ _ args =>
+    forallb (fun x => nested_arg kn x || (negb (mvp_key_arg kn x) && mvp_r10_args kn x &&
+      match x with tLambda _ _ _ _ _ t => mvp_r10_args kn t | _ => true end)) args
+  | _ => true
+  end.
+
+Lemma mvp_inner_occ_eq_r10 Σ kn a : mvp_r10_args kn a = true -> mvp_inner_occ Σ kn a = mvp_inner_occ_r10 Σ kn a.
+Proof.
+  enough (H : forall a, (mvp_r10_args kn a = true -> mvp_inner_occ Σ kn a = mvp_inner_occ_r10 Σ kn a) /\
+    forall na sA sS A B b, a = tLambda na sA sS A B b -> mvp_r10_args kn b = true ->
+      mvp_inner_occ Σ kn b = mvp_inner_occ_r10 Σ kn b)
+    by exact (proj1 (H a)).
+  clear a. induction a using term_forall_list_ind.
+  all: split; [|intros na0 sA0 sS0 A0 B0 b0 e; try discriminate].
+  all: try (injection e; intros; subst; tauto).
+  all: try reflexivity.
+  cbn [mvp_r10_args mvp_inner_occ_r10 mvp_inner_occ]. intros hr.
+  destruct (negb _); [|reflexivity]. cbn [andb].
+  destruct (lookup_global _ _) as [[|cdecl]|]; try reflexivity.
+  destruct (nth_error _ _) as [idecl|]; try reflexivity.
+  f_equal. f_equal.
+  have fin : forall (l0 : list term) (p q : term -> bool), (forall x, In x l0 -> p x = q x) -> forallb p l0 = forallb q l0.
+  { induction l0 as [|y l0 IHl]; [reflexivity|]. intros p q h. cbn.
+    rewrite (h y (or_introl eq_refl)) (IHl p q (fun x hx => h x (or_intror hx))). reflexivity. }
+  apply fin => x hx.
+  have [IH1 IH2] : (mvp_r10_args kn x = true -> mvp_inner_occ Σ kn x = mvp_inner_occ_r10 Σ kn x) /\
+    forall na sA sS A B b, x = tLambda na sA sS A B b -> mvp_r10_args kn b = true ->
+      mvp_inner_occ Σ kn b = mvp_inner_occ_r10 Σ kn b.
+  { clear -X hx. induction X; [destruct hx|destruct hx; [subst; assumption|auto]]. }
+  move: (proj1 (forallb_forall _ _) hr x hx).
+  destruct (nested_arg kn x) eqn:hn.
+  - by rewrite /mvp_key_arg hn.
+  - move=> /= /andP [/andP [/negbTE hk hx1] hx2]. rewrite hk (IH1 hx1) /=. f_equal.
+    destruct x; try reflexivity. by rewrite (IH2 _ _ _ _ _ _ eq_refl hx2).
+Qed.
+
+
 
 Lemma mvp_lam_inner_occ_of_s3 Σ kn a : mvp_lam_inner_occ_s3 Σ kn a = true -> mvp_lam_inner_occ Σ kn a = true.
 Proof.

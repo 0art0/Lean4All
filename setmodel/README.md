@@ -807,6 +807,31 @@ reached without a lambda may capture earlier fields: its copy takes them as indi
 with the target of the hand block (`r10_C2_accepted`); C1/C3/C4 still refused (`r10_captures_refused`); previous
 targets unchanged (`mvp_inner_keys_eq_s4`, `mvp_key_caps_eq_r10a`, run 9 tests). Handoff: "run 10 stages 2-3 DONE".
 
+Gate gaps after E2, item 3, run 11 stage 1 (2026-11-11): C1 class. The arguments of an inner occurrence may be
+any key argument (lambda over a direct occurrence, variable): `node (n) (l : list (ctxbox (fun _ => T) n))`
+ACCEPTED with the hand block's shape (`r11_C1_accepted`); `list (pbox (fun _ => T))` and two neighbours now
+accepted (`r11_s4_neighbours_accepted`). Old recogniser frozen as `mvp_inner_occ_r10` (`mvp_inner_occ_of_r10`,
+`mvp_inner_occ_eq_r10`). C4 (capture below a lambda) and C3 still refused. Handoff: "run 11 stage 1 DONE".
+
+Gate gaps after E2, item 3, run 11 stage 2 (2026-11-11): C4 class. A lambda argument of an inner occurrence may
+capture earlier fields (`pbox (fun _ => ctxbox (fun _ => T) n)`), never its own variable (C3, still refused).
+New gate classes `mvp_lamccopyref_arg_mb` (argument) and `mvp_beta_ccopyb` (β-field), each `old || new` with
+old frozen (`mvp_arg_r10_capb`, `mvp_beta_alt_r10`); typing `mvp_beta_redcc_typed`, `copy_arg_tgt`; tau
+`tau_inner_arg` lambda case. Handoff: "run 11 stage 2 DONE".
+
+Item 3, run 11 stage 3 (2026-11-11), measurement only: a β/δβ-redex field normalizing to a C1/C4 nested
+occurrence is accepted by `_n`; still refused: (U) a lift around a container occurrence, and a new piece (D),
+containers with a dependent parameter telescope (`sigT (A) (P : A -> Type)`), because each key argument is
+checked against the raw (closed) parameter type. M1-M3 all need (D) and (U). Handoff: "run 11 stage 3".
+
+Item 3, run 12 stage 2 (2026-11-11): full chain green on `e700e90f4` (known stale positivity-test check only);
+(U) not started, obstruction (no lift constructor in `nested_field_view`) and decision recorded. Handoff: "run 12 stage 2".
+
+Item 3, run 12 stage 1 (2026-11-11): (D) DONE. Dependent container telescopes (`m_sigT nat (fun _ => T)`, also
+nested inside another container) are accepted: each key argument is checked against the parameter type
+instantiated by the earlier arguments (`mvp_dargs_capb`, gate `old || new`). Restriction: an earlier argument
+occurring in a later parameter type must be closed and block-free. Handoff: "run 12 stage 1".
+
 `ModelRealizedEnvironment.v` proves typing/conversion soundness and conditional
 consistency for an explicit semantic environment satisfying the full model
 contract. Successful emission reading constructs that contract for the ordinary

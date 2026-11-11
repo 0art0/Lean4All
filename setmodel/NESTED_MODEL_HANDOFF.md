@@ -10105,6 +10105,243 @@ the reach-form coverage). Consumers ported: `mvp_key_consistent` (CtorTyping, vi
 dependents); `Print Assumptions` of the 17 public theorems: 60 names, 27 `Z.*` + 33 primitive; no
 Admitted/admit/Axiom/Parameter in the diffs.
 
+### Item 3, run 11 stage 3: M1 measured, design note for normalization interleaved with copies, 2026-11-11
+
+**RESUME HERE (run 12 stage 2: verification of stage 1 and (U) obstruction, 2026-11-11).** No code change
+after `e700e90f4`. Full chain `fullchain_g7.sh r12s1` on that tree: the eight `make` directories status 0,
+`test-universe-state.py` and `test-nested-universe-sharing.py` pass, `test-nested-positivity.py` fails only
+at its known stale last check ("expected 15 PCUIC typing constructors, found 18"). `pa10.sh`: 60 names, the 27
+`Z.*` parameters plus primitive Int63/Float/String axioms. (U) NOT STARTED, obstruction checked: the design
+note says to keep the lift in the compiled field, but `nested_field_view` (NestedMutualSyntax.v) has no lift
+constructor (`nfv_constant | nfv_recursive | nfv_container | nfv_product`), so keeping it needs a syntax
+change. The alternative, compiling `tUp s s' X` in an original field to the bare copy reference (as
+`mvp_beta_leaf`/`mvp_strip_up` already does for key lambdas; `interp (tUp _ _ A) = interp A`), needs no
+syntax change and matches the hand un-nested block, but touches `mvp_original_field` (55 uses in 6 files) and
+possibly `mvp_occurrence` (about 150 uses in 8 files), with "previous targets unchanged" lemmas. Decision
+needed: which of the two forms. Next after (U): interleaved normalization, then M1-M3, per run 11 stage 3.
+
+**RESUME HERE (run 12 stage 1: (D) DONE, 2026-11-11).** Dependent container telescopes are accepted.
+Coordinator's question checked first (true, no obstruction): the container model already reads each parameter
+in the instantiated telescope: `pars_fit g mdecl w args` is `tsat g w (ptel mdecl) junk (firstn npars args)`
+(ModelSound.v), and `tsat` (ModelTelescope.v) interprets the type of parameter i in `scons b_{i-1} (.. γ)`.
+Before run 12 this was used only trivially, because every accepted parameter type was closed.
+
+*Gate* (NestedMvpTarget.v, Section CopyChecks). `mvp_args_capb := mvp_args_r11_capb || mvp_dargs_capb`. The old
+check is frozen as `mvp_args_r11_capb` with `mvp_args_capb_of_r11`; `mvp_args_capb_of_r9` and `mvp_args_okb_capb`
+go through it. `mvp_dargs_go caps ui prev safe args ps` walks the telescope. For argument a_i at parameter p_i:
+(1) `is_assumption p_i`; (2) the instantiated type
+`T_i := (mvp_inst_decl ui prev p_i).(decl_type) = subst prev 0 (p_i.(decl_type)@[ui])` passes `mvp_dtype_okb`:
+closedn 0, closedu 0, `mvp_ufreeb ue`, and `mvp_infer [] T_i = Some (tSort _)`; (3) `mvp_ddeps_okb safe
+(p_i.dt@[ui])`: every earlier argument whose de Bruijn variable occurs in the raw type is *safe*, i.e. accepted
+by `mvp_dsafe_argb` = `mvp_closed_arg_okb || mvp_up_arg_okb` (closed, universe-closed, typed in the
+environment without the block); (4) `mvp_arg_capb caps ui a_i (mvp_inst_decl ui prev p_i)`, the unchanged class
+checks at the instantiated decl. **Restriction (decidable, documented):** an earlier argument that occurs in a
+later parameter type must be a closed block-free argument (`A` in `sigT A P` is e.g. `nat`, `unit`, a sort type),
+and every instantiated parameter type must be closed and block-free. Refused neighbours (tests):
+`sigT T (fun _ => T)`, `sigT (list T) (fun _ => nat)`.
+
+*Typing* (NestedMvpCtorTyping.v). `copy_ptype_ok T` packs what the per-argument lemmas needed from
+`In p cmd.(ind_params)` (swap-fixed, well-formed sort, well-formed product codomain sort); `copy_arg_tgt*_g`
+take it, and `copy_arg_tgt*` keep their old statements as wrappers. `copy_dtype_ok` derives it from
+`mvp_dtype_okb` through `mvp_infer_sound` and `typing_fixed`. `copy_dsubslet` builds the substitution step by
+step with `cons_let_ass` (the condition is typing at `subst0 s T`, the instantiated type). `copy_subslet_tgt`
+(same statement) splits on the r11 disjunct: old proof via `subslet_closed`, new via `copy_dsubslet`.
+`copy_args_all` now takes the r11 disjunct explicitly (its only user is `copy_subslet_tgt`); `copy_caps_ok` uses
+`mvp_args_capb_telescope`.
+
+*τ* (ModelNestedTauSource.v). Per-argument body extracted as `tau_arg_of_capb` (any ui, any decl).
+`tau_args_of_capb` now states the r11 disjunct. New in Section KeyFit: `tau_dsafe t := closedu 0 t /\ tau_free
+tg 0 t`, the inductive `tau_dargs ui prev args ps`, `tau_dsafe_interp` (a safe term denotes the same set in the
+target genv at `wt`/any env and in the container genv at `siv ui v`/any env), `tau_dargs_tsat` (chain:
+`tau_arg_mem` at the instantiated decl with env `γ1 i := γ (i + #|prev|)`, then `interp_subst_list`, then
+`interp_noccur` with `P k := noccur_between k 1 (p.dt@[ui])`, then `interp_closedu_instance`), and
+`tau_key_args := Forall2 .. \/ tau_dargs .. []` with `tau_key_pars_fit_any`. Outside: `tau_dargs_of_go`,
+`tau_key_args_of_capb`; the copy-transfer call site uses them; `tau_inner_copy_ref` uses `mvp_args_capb_in`.
+
+*Evidence.* ModelNestedEnvTests.v, `r12_*` (vm_compute on verdicts, never on the elaborated environment):
+`r12_D1_accepted` (`m_sigT nat (fun _ => T)`, verdicts `(block_okb_x, env_x, env_n)` = (t,t,t), and the target
+equals, up to names (`r9_shape`), the target of the hand un-nested block T/S); `r12_D2_accepted`
+(`m_prod nat (m_sigT nat (fun _ => T))` equals the hand block T/S/P, where the inner copy comes first; also
+`list (m_sigT nat (fun _ => T))` and `m_sigT nat (fun _ => list T)` accepted); `r12_D_refused`. Previous targets
+unchanged: `mvp_compile` does not read the gate, and the old gate implies the new one (`mvp_args_capb_of_r11`). All
+earlier tests in the file still pass.
+
+*Next.* (U) (`tUp type0 type1 (list (pbox (λ_.T)))` in field position), then interleaved normalization and
+M1–M3, per the work order of run 12.
+
+**RESUME HERE (run 11 stage 3, measurement and design only, no code).** C1 (`fa99b859f`) and C4 (`ab0de8373`) are
+committed and green (whole setmodel build `MKALL_EXIT=0`, PA10 27 `Z.*` + 33 primitive, `fullchain_g7.sh r11` at
+`ab0de8373`). Work item 2 was started by measurement probes (scratch, not committed), with these results.
+
+Synthetic probes (all `vm_compute` of the verdict quadruple `(mvp_block_okb_x, mvp_nested_norm_okb ncs,
+mvp_env_okb_x, mvp_env_okb_n ncs)`, block `T := leaf | node (F)` or the `nn_block` of M0):
+
+| field F | ncs | verdict |
+|---|---|---|
+| `list (pbox (fun _ => T))` | [] | (t,t,t,t) |
+| `(fun X => list (pbox (fun _ => X))) T` (β-redex in the field) | `[(F, nc_beta)]` | (f,t,f,t) |
+| `m1_wrap T`, `m1_wrap := fun X => list (pbox (fun _ => X))` (constant) | `[(F, nc_seq (nc_fun nc_delta) nc_beta)]` | (f,t,f,t) |
+| `tUp type0 type1 (list (pbox (fun _ => T)))` | [] | (f,f,f,f) |
+| `m_prod nat T` (synthetic `prod`, two closed `Type0` parameters) | [] | (t,t,t,t) |
+| `m_prod nat (list T)` | [] | (t,t,t,t) |
+| `m_sigT nat (fun _ => T)` (synthetic `sigT (A : Type0) (P : A -> Type0)`) | [] | (f,f,f,f) |
+| `list (m_sigT nat (fun _ => T))`, `m_prod nat (m_sigT nat (fun _ => T))` | [] | (f,f,f,f) |
+
+So: (1) a β/δβ-redex field whose normal form is a C1/C4-class nested occurrence is ALREADY accepted by the
+normalizing arm `_n` (the field is normalized once, before the cap gate, by the certificate table). The β-redex
+part of M1 needs no new code. (2) **(U)** (a lift around a container occurrence) is still refused, as recorded in
+the run 7 step 0 list. (3) A NEW piece, not in the step 0 list: **(D) dependent container parameter telescope**.
+`sigT`'s second parameter has type `A -> Type0`, which depends on the first parameter. The refusing conjunct is
+`mvp_args_capb` on the key `m_sigT [nat; fun _ => target0]`: the second argument fails `mvp_arg_r10_capb`
+and `mvp_lamccopyref_arg_mb`, because each key argument is compared with the RAW declared parameter type
+`p.(decl_type)@[ui]` (here `tProd _ (tRel 0) (tSort type0)`), not with the type instantiated by the earlier
+arguments. This is by design across all argument classes: `copy_arg_tgt` (NestedMvpCtorTyping.v) concludes
+`closedn 0 (p.(decl_type)@[ui]) × Σt ;;; md.params ,,, Γc |- a : p.(decl_type)@[ui]`, and the key's
+`ctx_inst` is assembled from these per-argument CLOSED types. So every container with a dependent parameter
+telescope (`sigT`, `sig`, `ex`-like) is refused, whatever the argument.
+
+The M1 normal form is `tUp (prod unit (sigT ..))`, so M1 needs (U) and (D). M2 and M3 also use `sigT` inside
+the `lift_typing` key, so (D) is on the path of every milestone.
+
+**Design note, (D).** Compare the i-th key argument with `subst (rev (firstn i args)) 0 p.(decl_type)@[ui]`
+(the parameter type instantiated by the earlier arguments) and require the result to be closed and block-free
+(decidable: `closedn 0` and `no_ind_occ`). Then the per-argument typing lemma keeps its closed conclusion, with
+the instantiated type, and the `ctx_inst` assembly uses `subst_telescope` (each step substitutes the argument
+just typed, as `ctx_inst_ass` does). Restriction: an earlier argument that is a copy reference (non-closed after
+compile) may not occur in a later parameter type; for `sigT A P` this means `A` is block-free (true in M1:
+`A = unit`/`nat`). The τ side needs the same change in `tau_args_of_capb` (the parameter interpretation is
+already read from the instantiated telescope in the container model, to be checked). Old gate frozen, old ⇒ new
+by `subst` of a closed type being the identity.
+
+**Design note, (U).** Accept a field `tUp s s' X` where X is a key occurrence (or a C1/C4 inner occurrence) with
+the lift kept in the compiled field: the compile maps `tUp s s' X` to `tUp s s' (copy ref)`, the gate checks the
+copy's sort is `s` and the lift is the source lift (`mvp_up_arg`-style class already exists for key ARGUMENTS
+under a lift, run 8; this is the FIELD position). τ: the denotation of `tUp` is the identity on the realized set
+(cumulativity of the universe hierarchy), so `tau_field` only needs a lift case. Not class (c): the container is
+read at its own instance; only the field type is lifted.
+
+**Design note, normalization interleaved with the enumeration of copies.** Measured: for M1 the source field
+normalization is enough; the copy fields of `sigT`/`prod` are already in normal form after instantiation (the
+built-in `mvp_beta` covers `P x` with `P` a key lambda). Interleaving is only needed when a copy field, after
+instantiation and `mvp_beta`, is a δ/ι-redex (the opaque key of M2, `All_local_env`, run 7 (G)). The plan stays
+the one of the (G) note: (i) `mvp_ncert` lookups in `mvp_beta` replaced by `mvp_nred (mvp_ncert X) X` for copy
+fields, the certificate table `ncs` passed as an explicit argument to the copy enumeration (keyed by the
+instantiated copy field term); (ii) soundness by `mvp_nred_sound` (typed `convSpec0`, so `type_Conv` on the copy
+field) and `mvp_nred_interp` (equal denotations) at the copy, exactly as D6 at the source; (iii) new container
+occurrences that appear only after normalization of a copy field need copies of copies: these are already
+enumerated by the C1/C4 recogniser when they appear INSIDE a key, but not when the normalized copy field itself
+becomes a new key; the latter needs one more round of the (G) iteration along an untrusted structural plan
+tree. No fuel: recursion on the plan tree. To be measured on M2 once (D) and (U) are in.
+
+Stopped here: (D) changes the shape of the argument typing (all classes) and of `tau_args_of_capb`. It widens
+acceptance and does not change trust, but it is a multi-file redesign of the per-argument invariant, so the
+coordinator should confirm the restriction "earlier arguments occurring in later parameter types are
+block-free" before it is implemented. C3 not measured as needed yet (M1 has no lambda-variable capture).
+
+### Item 3, run 11 stage 2 DONE: field captures below a lambda argument of an inner occurrence (C4), 2026-11-11
+
+(superseded) RESUME HERE (run 11 stage 2 DONE; C1 and C4 accepted; next: work-order item 2,
+the design note on normalization interleaved with copy enumeration, then
+M1-M3).  C4 `node (n : nat) (p : pbox (fun _ => ctxbox (fun _ => T) n))` is
+accepted; its compiled block equals the hand block
+`T := leaf | node (n : nat) (P n)`, `C n := mk : T -> C n`,
+`P n := pb : nat -> C n -> P n` (`r11_C4_accepted`).  C3 (capture of the
+lambda's own variable, `pbox (fun k => list (T k))`) is still refused.
+
+- Compile (NestedMvpCompile.v): the lambda arms of `mvp_inner_view`,
+  `mvp_occ_k`, `mvp_visit`, `mvp_visit_arg`, `mvp_inner_caps` test
+  `mvp_lam_capb (S q) b := negb (existsb (Nat.eqb 0) (mvp_occ_captures (S q) b))`
+  (no capture is the lambda variable) instead of `is_nil ..`.  The lambda arm
+  of `mvp_inner_caps` returns `Some (mvp_cap_binders Tc (S q) caps)` on a match
+  (index i >= 1 below the lambda is field i-1 outside).  The reference built
+  by `mvp_occ_k` is unchanged (`mvp_ref_idx 1 cs ..` was already general).
+  `_s4` frozen copies untouched.
+- Restated internal (not public): `mvp_nc` (and `mvp_nc_inv`, `mvp_arg_nc`)
+  gets a third clause "a lambda-over-inner argument has a capture-free body";
+  under it `mvp_lam_cond_eq` shows the new lambda test equals the old one, so
+  `mvp_inner_keys_eq_s4`, `mvp_arg_c_eq_s4`, `mvp_key_caps_eq_r10a` keep their
+  statements (`mvp_src_nc` is stronger).  `mvp_inner_view_eq_s4` takes the
+  lambda hypothesis (no users).  `mvp_inner_view_inv` concludes
+  `mvp_lam_capb (S q) t`.  `mvp_inner_caps_gen` takes a lambda hypothesis;
+  `mvp_inner_noccb` covers lambda-over-inner arguments too; the s2/r9 users
+  use `mvp_inner_x a = false`.
+- Gate (NestedMvpTarget.v), each `old || new` with old frozen:
+  (a) argument class `mvp_lamccopyref_arg_mb caps ui a p`: a lambda (closed
+      checked universe-free domain, as `mvp_lamcopyref_arg_mb`) over
+      `tInd (target, j) inst (params_at np (S #|caps|) ++ rs)`, `#|bodies| <= j`,
+      `rs` checked by `mvp_rel_inst_check (params ,,, Gc ,, vass na sA A)` and
+      `forallb2 (mvp_lccap_typeb caps) rs (rev bd.indices)` (each index a
+      `tRel (S r)`, r a capture of the right type; `tRel 0` refused = C3).
+      `mvp_arg_capb := mvp_arg_r10_capb || mvp_lamccopyref_arg_mb`
+      (`mvp_arg_capb_of_r10`).
+  (b) β-field alternative `mvp_beta_ccopyb` / `mvp_beta_redccb caps o t s`:
+      the β-reduct of a copy field may end in a reference to an indexed copy
+      at capture variables below `o` binders, checked by the new
+      `mvp_rel_inst_check_at o (params ,,, Gc)` (variables >= o, looked up at
+      r - o).  `mvp_beta_alt := mvp_beta_alt_r10 || mvp_beta_ccopyb`
+      (`mvp_beta_alt_of_r10`; `_of_r9` now goes through it).
+- Typing (NestedMvpCtorTyping.v): `mvp_rel_inst_check_at_sound`
+  (`wf_local (Γ ,,, Ξ) -> check_at #|Ξ| Γ rs Δ -> ctx_inst (Γ ,,, Ξ) rs Δ`),
+  `mvp_beta_redcc_typed` (via `mvp_type_iind (Ξ ++ Gc)`), `copy_arg_tgt`
+  gets the lambda branch (`mvp_type_iind (vass na sA A :: Gc)`), old one kept
+  as `copy_arg_tgt_r10`.
+- tau (ModelNestedTauSource.v): `tau_args_of_capb` maps the new class to
+  `tau_lam_arg` with idx = rs; `tau_inner_copy_ref` (internal, sole user
+  `tau_inner_arg`) restated to `nth_error (mvp_ref_idx n ..) p = Some (tRel (n + r))`;
+  lambda case of `tau_inner_arg` reads the body at `scons x` with
+  `f i = 1 + mvp_cap_index occ (i - 1)`, new `tau_inner_caps_sub_lam`
+  (capture `S i` of the body is capture i of the outer occurrence).
+- Tests (ModelNestedEnvTests.v): `r11_C4_accepted` (C4, hand block, shape
+  equality, `mvp_copies_validb`, `tau_block_okb`, also
+  `list (pbox (fun _ => ctxbox (fun _ => T) n))` and
+  `pbox (fun _ => ctxbox (fun _ => list T) n)`); `r11_C4_refused`
+  (`ctxbox .. (S n)` below the lambda); `r10_captures_refused` keeps C3 only.
+  All earlier tests (run 9/10 targets, previous-target checks) unchanged.
+- Restriction (decidable, documented): below a lambda argument of an inner
+  occurrence, the inner occurrence may capture fields but not the lambda's
+  variable (C3), and each copy index must be a bare variable.
+- Verification: see the commit (whole setmodel build + PA10).
+
+### Item 3, run 11 stage 1 DONE: open block-free / lambda-over-direct arguments inside an inner occurrence (C1), 2026-11-11
+
+(superseded) RESUME HERE (run 11 stage 1 DONE; C4 next). The argument class of an inner
+occurrence (`mvp_inner_occ`, NestedMvpIContainer.v) is widened from
+`nested_arg` to `mvp_key_arg` (= `nested_arg || lam_occ_arg || rel_occ_arg`):
+an inner container may now take, at a parameter, a lambda telescope over a
+direct occurrence (`ctxbox (fun _ => T) n`) or a bare variable.  Nothing else
+changed: the inner reading (`mvp_occ_k` / `mvp_arg_old`) already handled these
+classes as at level 1, and the gate / tau / typing needed no edit.
+
+- Frozen: `mvp_inner_occ_r10` (the run 10 recogniser).  Old-implies-new:
+  `mvp_inner_occ_of_r10`.  Equality on the old domain: `mvp_inner_occ_eq_r10`
+  under the decidable `mvp_r10_args kn a` (no argument of an inner occurrence,
+  recursively, is a lam/rel key argument that is not `nested_arg`).
+  `mvp_inner_occ_inv` now concludes `mvp_key_arg kn x || mvp_inner_x Σ kn x`
+  (its two users in ModelNestedTauSource.v only use earlier components).
+- Accepted (ModelNestedEnvTests.v, all `vm_compute; reflexivity`):
+  C1 `node (n : nat) (l : list (ctxbox (fun _ => T) n))` (`r11_C1_accepted`)
+  with the shape of the hand block (T; C n := mk : T; L n := lnil | lcons (C n) (L n));
+  also `list (list (ctxbox (fun _ => T) n))`, `list (ctxbox (fun _ => list T) n)`.
+- Newly accepted by the same widening (previously in `r9_s4_refused`, now in
+  `r11_s4_neighbours_accepted`): `list (pbox (fun _ => T))` (shape equal to the hand
+  block ListTree/P/L), `pbox (fun _ => pbox (fun _ => T))`,
+  `list (pbox (fun _ => pbox (fun _ => T)))`: `pbox (fun _ => T)` below a
+  field is now an inner occurrence.  This widens acceptance only.
+- Refused neighbours: `list (ctxbox (fun _ => T) (S n))` (`r11_C1_refused`,
+  the index of a copy must be a capture variable), `pbox (fun _ _ => list T)`
+  (`r9_s4_refused`), C3 and C4 (`r10_captures_refused`).
+- Previous targets unchanged: `r11_prev_recogniser` checks `mvp_r10_args` on the
+  run 9/10 targets (so `mvp_inner_occ_eq_r10` applies) and the run 9/10 tests
+  are unchanged.
+- C4 (`pbox (fun _ => ctxbox (fun _ => T) n)`, a field captured below a
+  lambda) is still refused by the stage-1 restriction "capture-free under a
+  lambda" (`is_nil (mvp_occ_captures (S q) b)` in the lambda arms of
+  `mvp_inner_view`, `mvp_occ_k`, `mvp_visit`, `mvp_visit_arg`,
+  `mvp_inner_caps`).  Plan: allow field captures (never the lambda variable,
+  C3), add a gate class "lambda over a reference to an indexed copy" (the
+  semantic side, `tau_lamn_leaf`, already accepts arbitrary indices).
+- Verification: whole setmodel build `MKALL_EXIT=0`, PA10: 27 `Z.*` + 33 primitive.
+
 ### Item 3, run 10 stages 2-3 DONE: captures below the first level (C2 class), 2026-11-11
 
 RESUME HERE (item 3, run 10 stage 3 done: an inner occurrence reached without a lambda may capture earlier
