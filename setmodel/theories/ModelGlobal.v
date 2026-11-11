@@ -737,7 +737,17 @@ Record block_ok {cf : checker_flags} (Σr : global_env) (kn : kername)
     tsat (gself Σr kn mdecl) v (ptel mdecl) junk pv ->
     tsat (gself Σr kn mdecl) v (ctel cdecl) (penv (gself Σr kn mdecl) v mdecl pv) bs ->
     Box (tsat (gself Σr kn mdecl) v (List.rev idecl.(ind_indices)) (penv (gself Σr kn mdecl) v mdecl pv)
-           (cindices (gself Σr kn mdecl) v mdecl cdecl pv bs))
+           (cindices (gself Σr kn mdecl) v mdecl cdecl pv bs));
+  (** A block with a variance denotes one set at two instances that differ
+      at its irrelevant levels only, where the parameters fit at both. *)
+  bo_var : forall vr i idecl u u' v v' args, mdecl.(ind_variance) = Some vr ->
+    nth_error mdecl.(ind_bodies) i = Some idecl ->
+    satisfies (subst_instance_valuation u v) (global_ext_constraints (Σr, mdecl.(ind_universes))) ->
+    satisfies (subst_instance_valuation u' v') (global_ext_constraints (Σr, mdecl.(ind_universes))) ->
+    irr_agree (irrelevant_positions vr) (subst_instance_valuation u v) (subst_instance_valuation u' v') ->
+    pars_fit (gself Σr kn mdecl) mdecl (subst_instance_valuation u v) args ->
+    pars_fit (gself Σr kn mdecl) mdecl (subst_instance_valuation u' v') args ->
+    Box ((gself Σr kn mdecl).(g_ind) (mkInd kn i) u v args ≡ (gself Σr kn mdecl).(g_ind) (mkInd kn i) u' v' args)
 }.
 
 (** What a declaration, checked against the environment before it, provides:
@@ -984,14 +994,12 @@ Definition fix_blocks {cf : checker_flags} (Σ : global_env_ext) (g : genv) : Ty
     (forall obs (bf : block_facts Σ mfix obs),
        fix_block_checks (bf_shapes _ _ _ bf) (bf_kn _ _ _ bf) (bf_mdecl _ _ _ bf)).
 
-Lemma sound_in_fix {cf : checker_flags} (Σ : global_env) φ (Σ0 : global_env) :
+Lemma sound_in_fix_par {cf : checker_flags} (Σ : global_env) φ (Σ0 : global_env) :
   env_model Σ -> wf Σ0 -> Σ0.(universes) = Σ.(universes) ->
   fix_blocks (Σ, φ) (genv_of Σ.(declarations)) ->
-  (forall Γ t T, (Σ, φ) ;;; Γ |- t : T -> Pty (Σ, φ) (genv_of Σ.(declarations)) Γ t T) ×
-  (forall Γ  t u A, convSpec0 typing (Σ, φ) Γ  t u A ->
-     Pcm (Σ, φ) (genv_of Σ.(declarations)) Γ  t u A).
+  sound_par (Σ, φ) (genv_of Σ.(declarations)).
 Proof.
-  intros hm wf0 e hfb. apply (model_sound_pty).
+  intros hm wf0 e hfb. apply (model_sound_par).
   - apply genv_of_ok.
   - intros c cb u v γ hc hu hv. destruct (em_type _ hm φ c cb u v γ hc hu hv) as [h]. exact h.
   - intros c cb b u v γ hc hb. destruct (em_body _ hm c cb b u v γ hc hb) as [h]. exact h.
@@ -1050,6 +1058,14 @@ Proof.
   - exact (em_prim_free _ hm).
 Qed.
 
+Lemma sound_in_fix {cf : checker_flags} (Σ : global_env) φ (Σ0 : global_env) :
+  env_model Σ -> wf Σ0 -> Σ0.(universes) = Σ.(universes) ->
+  fix_blocks (Σ, φ) (genv_of Σ.(declarations)) ->
+  (forall Γ t T, (Σ, φ) ;;; Γ |- t : T -> Pty (Σ, φ) (genv_of Σ.(declarations)) Γ t T) ×
+  (forall Γ  t u A, convSpec0 typing (Σ, φ) Γ  t u A ->
+     Pcm (Σ, φ) (genv_of Σ.(declarations)) Γ  t u A).
+Proof. intros hm wf0 e hfb. exact (fst (sound_in_fix_par Σ φ Σ0 hm wf0 e hfb)). Qed.
+
 
 (** ** Fixpoints
 
@@ -1102,6 +1118,14 @@ Lemma sound_in {cf : checker_flags} (Σ : global_env) φ (Σ0 : global_env) :
   (forall Γ  t u A, convSpec0 typing (Σ, φ) Γ  t u A ->
      Pcm (Σ, φ) (genv_of Σ.(declarations)) Γ  t u A).
 Proof. intros hm wf0 e. exact (sound_in_checked Σ φ Σ0 hm wf0 e (kernel_fix_checks_ok Σ)). Qed.
+
+Lemma sound_in_par {cf : checker_flags} (Σ : global_env) φ (Σ0 : global_env) :
+  env_model Σ -> wf Σ0 -> Σ0.(universes) = Σ.(universes) ->
+  sound_par (Σ, φ) (genv_of Σ.(declarations)).
+Proof.
+  intros hm wf0 e.
+  exact (sound_in_fix_par Σ φ Σ0 hm wf0 e (fix_blocks_of_checks (Σ, φ) _ (kernel_fix_checks_ok Σ))).
+Qed.
 
 Lemma neq_negb (x y : kername) : x <> y -> negb (y == x).
 Proof. intros h. destruct (eqb_spec y x); [congruence|reflexivity]. Qed.
@@ -1877,6 +1901,17 @@ Proof.
   - intros i idecl k cdecl v pv bs hn hk. exfalso. cbn in hn. rw nth_error_map in hn.
     destruct (nth_error (ind_bodies mdecl) i); [|discriminate]. cbn in hn. injection hn as <-.
     destruct k; cbn in hk; discriminate.
+  - intros vr i idecl u u' v v' args _ hn _ _ _ _ _. constructor.
+    cbn in hn. rw nth_error_map in hn.
+    destruct (nth_error (ind_bodies mdecl) i) as [idecl0|] eqn:e; [|discriminate]. cbn in hn. injection hn as <-.
+    assert (hno : block_noocc kn (arities_decl mdecl) = true).
+    { unfold block_noocc. apply forallb_forall. intros x hx. cbn in hx.
+      apply in_map_iff in hx as [y [<- _]]. reflexivity. }
+    unfold gself. cbn [declarations genv_of g_ind]. unfold ind_of. cbn [inductive_mind inductive_ind].
+    rw eqb_refl hno. cbn [arities_decl ind_bodies]. rw nth_error_map e. cbn [option_map].
+    apply ZFext; intros x hx; apply ZFincomp in hx; destruct hx as [hx _];
+      destruct (ZFinempty _ (transpS (fun s => x ∈ s)
+        (ind_sem_empty _ (arities_decl mdecl) (arities_body idecl0) _ _ args eq_refl) hx)).
 Qed.
 
 (** ** The arities read at the block's least fixed point
@@ -1923,7 +1958,7 @@ Definition gAr (rest : global_declarations) kn mdecl (X : vfam) : genv :=
 Definition gAr_source (completed : bool) (rest : global_declarations) kn mdecl (X : vfam) : genv :=
   gV (block_base (genv_of rest) kn (if completed then mdecl else arities_decl mdecl)) kn mdecl X.
 
-Lemma arities_rec_sound_source {cf : checker_flags} (completed : bool) univs retro kn mdecl rest φ (X : vfam) :
+Lemma arities_rec_sound_source_par {cf : checker_flags} (completed : bool) univs retro kn mdecl rest φ (X : vfam) :
   wf (mk_global_env univs rest retro) -> fresh_global kn rest ->
   env_model (mk_global_env univs rest retro) ->
   env_model (mk_global_env univs ((kn, InductiveDecl (arities_decl mdecl)) :: rest) retro) ->
@@ -1938,15 +1973,8 @@ Lemma arities_rec_sound_source {cf : checker_flags} (completed : bool) univs ret
      pars_fit (gAr_source completed rest kn mdecl X) mdecl (subst_instance_valuation u v) args ->
      fib (bbnd mdecl (subst_instance_valuation u v)) (X (subst_instance_valuation u v)) j args ∈
        𝕍 (lvl (subst_instance_valuation u v) idecl.(ind_sort))) ->
-  (forall Γ t T,
-    (mk_global_env univs ((kn, InductiveDecl (arities_decl mdecl)) :: rest) retro, φ) ;;; Γ |- t : T ->
-    Pty (mk_global_env univs ((kn, InductiveDecl (arities_decl mdecl)) :: rest) retro, φ)
-      (gAr_source completed rest kn mdecl X) Γ t T) ×
-  (forall Γ  t u A,
-    convSpec0 typing (mk_global_env univs ((kn, InductiveDecl (arities_decl mdecl)) :: rest) retro, φ)
-      Γ  t u A ->
-    Pcm (mk_global_env univs ((kn, InductiveDecl (arities_decl mdecl)) :: rest) retro, φ)
-      (gAr_source completed rest kn mdecl X) Γ  t u A).
+  sound_par (mk_global_env univs ((kn, InductiveDecl (arities_decl mdecl)) :: rest) retro, φ)
+    (gAr_source completed rest kn mdecl X).
 Proof.
   intros wfr hfresh IH hma hXi hfb hX.
   set (gA := gAr_source completed rest kn mdecl X).
@@ -2030,7 +2058,7 @@ Proof.
       destruct (em_single_args _ IH ind m idecl s cdecl _ pv bs hd' hip hs hel hk hv' hpv hfr hbl hbr)
         as [h].
       exact h. }
-  apply (model_sound_pty).
+  apply (model_sound_par).
   - exact (gV_ok _ kn mdecl (block_base_ok _ kn _ (genv_of_ok rest)) _ hXi).
   - intros c cb u v γ hc hu hv.
     destruct (declared_cons_inv _ _ _ _ _ _ _ hfresh hc) as [[_ e]|[_ hc']]; [discriminate|].
@@ -2163,6 +2191,35 @@ Proof.
                   (penv_agree _ _ _ _ _ _ (fstS ha)) h).
   - exact (em_uniq _ hma).
   - exact (em_prim_free _ hma).
+Qed.
+
+Lemma arities_rec_sound_source {cf : checker_flags} (completed : bool) univs retro kn mdecl rest φ (X : vfam) :
+  wf (mk_global_env univs rest retro) -> fresh_global kn rest ->
+  env_model (mk_global_env univs rest retro) ->
+  env_model (mk_global_env univs ((kn, InductiveDecl (arities_decl mdecl)) :: rest) retro) ->
+  vfam_inv X ->
+  fix_blocks (mk_global_env univs ((kn, InductiveDecl (arities_decl mdecl)) :: rest) retro, φ) (gAr_source completed rest kn mdecl X) ->
+  (forall u v j idecl args,
+     consistent_instance_ext (mk_global_env univs ((kn, InductiveDecl (arities_decl mdecl)) :: rest) retro, φ)
+       mdecl.(ind_universes) u ->
+     satisfies v (global_ext_constraints
+       (mk_global_env univs ((kn, InductiveDecl (arities_decl mdecl)) :: rest) retro, φ)) ->
+     nth_error mdecl.(ind_bodies) j = Some idecl -> Sort.is_propositional idecl.(ind_sort) = false ->
+     pars_fit (gAr_source completed rest kn mdecl X) mdecl (subst_instance_valuation u v) args ->
+     fib (bbnd mdecl (subst_instance_valuation u v)) (X (subst_instance_valuation u v)) j args ∈
+       𝕍 (lvl (subst_instance_valuation u v) idecl.(ind_sort))) ->
+  (forall Γ t T,
+    (mk_global_env univs ((kn, InductiveDecl (arities_decl mdecl)) :: rest) retro, φ) ;;; Γ |- t : T ->
+    Pty (mk_global_env univs ((kn, InductiveDecl (arities_decl mdecl)) :: rest) retro, φ)
+      (gAr_source completed rest kn mdecl X) Γ t T) ×
+  (forall Γ  t u A,
+    convSpec0 typing (mk_global_env univs ((kn, InductiveDecl (arities_decl mdecl)) :: rest) retro, φ)
+      Γ  t u A ->
+    Pcm (mk_global_env univs ((kn, InductiveDecl (arities_decl mdecl)) :: rest) retro, φ)
+      (gAr_source completed rest kn mdecl X) Γ  t u A).
+Proof.
+  intros wfr hfresh IH hma hXi hfb hX.
+  exact (fst (arities_rec_sound_source_par completed univs retro kn mdecl rest φ X wfr hfresh IH hma hXi hfb hX)).
 Qed.
 
 Lemma arities_rec_sound {cf : checker_flags} univs retro kn mdecl rest φ (X : vfam) :

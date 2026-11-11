@@ -507,6 +507,124 @@ Proof.
   intros hT h α r β f hh x ht. exact (h α r β f hh x (tele_in_ext _ _ _ _ P hP hprod _ _ 0 _ hT ht)).
 Qed.
 
+(** ** Valuations that agree outside a set of irrelevant levels
+
+    The valuations of two instances of a block that differ only at positions
+    its variance declares [Irrelevant] (TO_REVIEW note 116).  A sort or an
+    instance that passes [irr_free] has the same value at both. *)
+
+Definition irr_agree (irr : nat -> bool) (w w' : valuation) : Prop :=
+  (forall s, valuation_mono w s = valuation_mono w' s) /\
+  (forall n, irr n = false -> valuation_poly w n = valuation_poly w' n).
+
+Lemma irr_agree_refl irr w : irr_agree irr w w.
+Proof. split; reflexivity. Qed.
+
+Lemma irr_agree_sym irr w w' : irr_agree irr w w' -> irr_agree irr w' w.
+Proof. intros [h1 h2]. split; [intros s; symmetry; apply h1|intros n hn; symmetry; now apply h2]. Qed.
+
+Lemma irr_agree_trans irr w1 w2 w3 : irr_agree irr w1 w2 -> irr_agree irr w2 w3 -> irr_agree irr w1 w3.
+Proof.
+  intros [h1 h2] [h3 h4]. split; [intros s; exact (eq_trans (h1 s) (h3 s))|].
+  intros n hn. exact (eq_trans (h2 n hn) (h4 n hn)).
+Qed.
+
+Lemma vagree_irr_agree irr w w' : vagree w w' -> irr_agree irr w w'.
+Proof. intros [h1 h2]. split; [exact h1|intros n _; exact (h2 n)]. Qed.
+
+Lemma val_irr_level irr w w' (l : Level.t) :
+  irr_agree irr w w' -> irr_level irr l = false -> val w l = val w' l.
+Proof.
+  intros [h1 h2]. destruct l as [|s|n]; cbn; intros hl; [reflexivity|now rewrite h1|exact (h2 n hl)].
+Qed.
+
+Lemma val_irr_expr irr w w' (e : LevelExpr.t) :
+  irr_agree irr w w' -> irr_level irr (LevelExpr.get_level e) = false -> val w e = val w' e.
+Proof.
+  intros h he. destruct e as [l n]. cbn in *. now rewrite (val_irr_level irr w w' l h he).
+Qed.
+
+Lemma irr_free_universe_In irr (u : Universe.t) e :
+  irr_free_universe irr u -> LevelExprSet.In e u -> irr_level irr (LevelExpr.get_level e) = false.
+Proof.
+  intros h hin. unfold irr_free_universe in h.
+  apply LevelExprSet.for_all_spec in h; [|now intros x y ->].
+  apply negb_true_iff. exact (h e hin).
+Qed.
+
+Lemma val_irr_free irr w w' (u : Universe.t) :
+  irr_agree irr w w' -> irr_free_universe irr u -> val w u = val w' u.
+Proof.
+  intros h hu.
+  destruct (val_In_max u w) as [e [hin he]]. destruct (val_In_max u w') as [e' [hin' he']].
+  pose proof (val_In_le u w' e hin) as h1. pose proof (val_In_le u w e' hin') as h2.
+  pose proof (val_irr_expr irr w w' e h (irr_free_universe_In irr u e hu hin)) as e1.
+  pose proof (val_irr_expr irr w w' e' h (irr_free_universe_In irr u e' hu hin')) as e2.
+  assert (a : val w u <= val w' u).
+  { refine (Nat.le_trans _ _ _ (Nat.eq_le_incl _ _ _) h1). exact (eq_trans (eq_sym he) e1). }
+  assert (b : val w' u <= val w u).
+  { refine (Nat.le_trans _ _ _ (Nat.eq_le_incl _ _ _) h2). exact (eq_trans (eq_sym he') (eq_sym e2)). }
+  exact (Nat.le_antisymm _ _ a b).
+Qed.
+
+Lemma to_csort_irr_free irr w w' (s : sort) :
+  irr_agree irr w w' -> irr_free_sort irr s -> Sort.to_csort w s = Sort.to_csort w' s.
+Proof.
+  intros h hs. destruct s as [| |u]; cbn; [reflexivity|reflexivity|].
+  now rewrite (val_irr_free irr w w' u h hs).
+Qed.
+
+Lemma interp_sort_irr_free irr w w' (s : sort) :
+  irr_agree irr w w' -> irr_free_sort irr s -> interp_sort w s = interp_sort w' s.
+Proof. intros h hs. unfold interp_sort. now rewrite (to_csort_irr_free irr w w' s h hs). Qed.
+
+Lemma inst_agree_irr_free irr w w' (u : Instance.t) :
+  irr_agree irr w w' -> irr_free_instance irr u -> inst_agree u u w w'.
+Proof.
+  intros h hu. split; [exact (proj1 h)|]. intros i.
+  destruct (Nat.ltb_spec i #|u|) as [hi|hi].
+  - apply (val_irr_free irr _ _ _ h).
+    exact (proj1 (forallb_forall _ _) hu _ (nth_In _ _ hi)).
+  - now rewrite !nth_overflow.
+Qed.
+
+(** The valuations an instance free of the irrelevant levels makes of two
+    such valuations agree everywhere. *)
+Lemma vagree_irr_free_instance irr w w' (u : Instance.t) :
+  irr_agree irr w w' -> irr_free_instance irr u ->
+  vagree (subst_instance_valuation u w) (subst_instance_valuation u w').
+Proof.
+  intros h hu. split; [exact (proj1 h)|]. intros n. exact (proj2 (inst_agree_irr_free irr w w' u h hu) n).
+Qed.
+
+Lemma map_eqS_all {A} (f f' : A -> ZFSet) l : (forall a, f a ≡ f' a) -> map f l ≡ map f' l.
+Proof.
+  intros h. induction l as [|a l IH]; cbn; [reflexivity|].
+  exact (fequal2 (fun x y => x :: y) (h a) IH).
+Qed.
+
+(** A typed term that passes the check denotes the same set at two
+    valuations that agree outside the irrelevant levels, at an assignment
+    that satisfies the context at both; and the same of the occurrences the
+    check accepts as the block's own. *)
+Definition par_stmt {cf : checker_flags} (Σ : global_env_ext) (g : genv)
+    (irr : nat -> bool) (own : inductive -> Instance.t -> bool) : SProp :=
+  forall Γ t T w w' γ, Σ ;;; Γ |- t : T -> irr_agree irr w w' ->
+    satisfies w (global_ext_constraints Σ) -> satisfies w' (global_ext_constraints Σ) ->
+    irr_free irr own t -> sat_ctx g w γ Γ -> sat_ctx g w' γ Γ ->
+    interp g w γ t ≡ interp g w' γ t.
+
+Definition own_stmt {cf : checker_flags} (Σ : global_env_ext) (g : genv)
+    (irr : nat -> bool) (own : inductive -> Instance.t -> bool) : SProp :=
+  forall ind u mdecl idecl w w' a,
+    own ind u = true -> declared_inductive Σ ind mdecl idecl ->
+    consistent_instance_ext Σ mdecl.(ind_universes) u ->
+    irr_agree irr w w' ->
+    satisfies w (global_ext_constraints Σ) -> satisfies w' (global_ext_constraints Σ) ->
+    pars_fit g mdecl (subst_instance_valuation u w) a ->
+    pars_fit g mdecl (subst_instance_valuation u w') a ->
+    g.(g_ind) ind u w a ≡ g.(g_ind) ind u w' a.
+
 Section Sound.
   Context {cf : checker_flags} (Σ : global_env_ext) (g : genv).
   Context (hg : genv_ok g).
@@ -3563,6 +3681,552 @@ Section Sound.
     (forall Γ  t u A, convSpec0 typing Σ Γ  t u A -> Pcm Γ  t u A).
   Proof. split; [intros Γ t T h; exact (model_sound.1 Γ t T h).1|exact model_sound.2]. Qed.
 
+
+  (** ** Parametricity in the irrelevant levels
+
+      A typed term that passes [irr_free] denotes the same set at two
+      valuations that agree outside the irrelevant levels, at an assignment
+      of the variables that satisfies the context at both.  The levels the
+      check does not read, the annotation sorts, do not change the set: the
+      level of a product is a bound its codomain meets at both valuations,
+      by soundness at each.  The occurrences [own] accepts are those of the
+      block being declared, for which the statement is the hypothesis
+      [hown] (TO_REVIEW note 116.4). *)
+  Section Parametric.
+    Context (irr : nat -> bool) (own : inductive -> Instance.t -> bool).
+    Context (hown : own_stmt Σ g irr own).
+
+    Definition Ppar (Γ : context) (t : term) : Prop :=
+      Box (forall w w' γ, irr_agree irr w w' ->
+        satisfies w (global_ext_constraints Σ) -> satisfies w' (global_ext_constraints Σ) ->
+        irr_free irr own t ->
+        sat_ctx g w γ Γ -> sat_ctx g w' γ Γ -> interp g w γ t ≡ interp g w' γ t).
+
+    Abbreviation TPP := (fun Δ t (T : term) => ((Σ ;;; Δ |- t : T) × Ppar Δ t)%type).
+
+    Lemma par_mem {Γ t T} : Σ ;;; Γ |- t : T ->
+      forall v γ, satisfies v (global_ext_constraints Σ) -> sat_ctx g v γ Γ ->
+        interp g v γ t ∈ interp g v γ T.
+    Proof. intros h. destruct (model_sound_pty.1 Γ t T h) as [_ [hm _]]. exact hm. Qed.
+
+    Lemma tpp_tpx {Δ t T} : TPP Δ t T -> TPX Δ t T.
+    Proof. intros [h _]. exact (h, model_sound.1 Δ t T h). Qed.
+
+    Lemma wfl_pp {Γ} : All_local_env (lift_typing1 TPP) Γ -> All_local_env (lift_typing1 TPΓ) Γ.
+    Proof.
+      intros h. apply wfl_tp. eapply All_local_env_impl; [exact h|]. intros Δ j hj.
+      eapply lift_typing_impl; [exact hj|]. intros t T. exact tpp_tpx.
+    Qed.
+
+    Lemma ctx_inst_pp {Γ args Δ} : ctx_inst TPP Γ args Δ -> ctx_inst TPΓ Γ args Δ.
+    Proof. intros h. exact (ctx_inst_tp (ctx_inst_impl _ _ _ _ _ h (fun t T => tpp_tpx))). Qed.
+
+    Lemma ctx_inst_par {Γ args Δ} : ctx_inst TPP Γ args Δ -> All (Ppar Γ) args.
+    Proof.
+      induction 1 as [|na s t i inst Δ hi _ IH|na s b t inst Δ _ IH]; [constructor| |exact IH].
+      constructor; [exact hi.2|exact IH].
+    Qed.
+
+    Lemma sc_pp {Γ ci p ps mdecl idecl indices predctx} :
+      case_side_conditions (fun _ Δ => All_local_env (lift_typing1 TPP) Δ) (fun _ => TPP)
+        Σ Γ ci p ps mdecl idecl indices predctx ->
+      case_side_conditions (fun _ Δ => All_local_env (lift_typing1 TPΓ) Δ) (fun _ => TPΓ)
+        Σ Γ ci p ps mdecl idecl indices predctx.
+    Proof.
+      intros [eq_npars wf_pred hcons wf_pctx conv_pctx allowed_elim elim_rel ind_inst
+              not_cofinite no_eta indices_eq sort_eq].
+      constructor; try assumption; [exact (wfl_pp wf_pctx)|exact (ctx_inst_pp ind_inst)].
+    Qed.
+
+    Lemma sc_par {Γ ci p ps mdecl idecl indices predctx} :
+      case_side_conditions (fun _ Δ => All_local_env (lift_typing1 TPP) Δ) (fun _ => TPP)
+        Σ Γ ci p ps mdecl idecl indices predctx ->
+      All (Ppar Γ) p.(pparams).
+    Proof. intros [_ _ _ _ _ _ _ ind_inst _ _ _ _]. exact (fst (All_app (ctx_inst_par ind_inst))). Qed.
+
+    Lemma bt_pp {Γ ci p ps mdecl idecl ptm brs} :
+      case_branch_typing (fun _ Δ => All_local_env (lift_typing1 TPP) Δ) (fun _ => TPP)
+        Σ Γ ci p ps mdecl idecl ptm brs ->
+      case_branch_typing (fun _ Δ => All_local_env (lift_typing1 TPΓ) Δ) (fun _ => TPΓ)
+        Σ Γ ci p ps mdecl idecl ptm brs.
+    Proof.
+      intros [wf_brs brs_ty]. constructor; [exact wf_brs|].
+      eapply All2i_impl; [exact brs_ty|]. intros k cdecl br [heq h]. cbn zeta in h |- *.
+      destruct h as [hw [hb hty]].
+      exact (heq, (wfl_pp hw, (tpx_tp (tpp_tpx hb), tpx_tp (tpp_tpx hty)))).
+    Qed.
+
+    Lemma bt_par {Γ ci p ps mdecl idecl ptm brs} :
+      case_branch_typing (fun _ Δ => All_local_env (lift_typing1 TPP) Δ) (fun _ => TPP)
+        Σ Γ ci p ps mdecl idecl ptm brs ->
+      forall k cdecl br, nth_error idecl.(ind_ctors) k = Some cdecl -> nth_error brs k = Some br ->
+        Ppar (Γ ,,, (case_branch_type ci.(ci_ind) mdecl idecl p br ptm k cdecl).1) br.(bbody).
+    Proof.
+      intros [_ brs_ty] k cdecl br hk hbr.
+      destruct (All2i_nth_error_l _ _ _ _ _ _ brs_ty hk) as [br' [hbr' [_ [_ [hb _]]]]].
+      rw hbr in hbr'. injection hbr' as <-. exact hb.2.
+    Qed.
+
+    Lemma def_types_pp {Γ mfix} :
+      All (on_def_type (lift_typing1 TPP) Γ) mfix -> All (on_def_type (lift_typing1 TPΓ) Γ) mfix.
+    Proof.
+      intros h. apply def_types_tp. eapply All_impl; [exact h|]. intros d hd.
+      eapply lift_typing_impl; [exact hd|]. intros t T. exact tpp_tpx.
+    Qed.
+
+    Lemma def_bodies_pp {Γ mfix} :
+      All (on_def_body (lift_typing1 TPP) (fix_context mfix) Γ) mfix ->
+      All (on_def_body (lift_typing1 TPΓ) (fix_context mfix) Γ) mfix.
+    Proof.
+      intros h. apply def_bodies_tp. eapply All_impl; [exact h|]. intros d hd.
+      eapply lift_typing_impl; [exact hd|]. intros t T. exact tpp_tpx.
+    Qed.
+
+    Lemma def_types_par {Γ mfix} :
+      All (on_def_type (lift_typing1 TPP) Γ) mfix -> All (fun d => Ppar Γ d.(dtype)) mfix.
+    Proof. intros h. eapply All_impl; [exact h|]. intros d hd. exact hd.2.π2.1.2. Qed.
+
+    Lemma def_bodies_par {Γ mfix} :
+      All (on_def_body (lift_typing1 TPP) (fix_context mfix) Γ) mfix ->
+      All (fun d => Ppar (Γ ,,, fix_context mfix) d.(dbody)) mfix.
+    Proof. intros h. eapply All_impl; [exact h|]. intros d hd. exact hd.1.2. Qed.
+
+    Lemma par_args Γ args w w' γ :
+      All (Ppar Γ) args -> irr_agree irr w w' ->
+      satisfies w (global_ext_constraints Σ) -> satisfies w' (global_ext_constraints Σ) ->
+      forallb (irr_free irr own) args ->
+      sat_ctx g w γ Γ -> sat_ctx g w' γ Γ ->
+      map (interp g w γ) args ≡ map (interp g w' γ) args.
+    Proof.
+      intros h ha hw hw' hf hγ hγ'.
+      induction h as [|t args [ht] _ IH]; cbn; [reflexivity|].
+      cbn in hf. apply andb_prop in hf. destruct hf as [hft hfa].
+      exact (fequal2 (fun x y => x :: y) (ht w w' γ ha hw hw' hft hγ hγ') (IH hfa)).
+    Qed.
+
+    (** The parameters of a typed occurrence fit the block's telescope, as
+        in [ind_mem]. *)
+    Lemma ind_pars_fit ind u args mdecl idecl v γ :
+      declared_inductive Σ ind mdecl idecl ->
+      #|args| = context_assumptions (List.rev (ind_telescope mdecl idecl u)) ->
+      tsat g v (List.rev (ind_telescope mdecl idecl u)) γ (map (interp g v γ) args) ->
+      pars_fit g mdecl (subst_instance_valuation u v) (map (interp g v γ) args).
+    Proof.
+      intros hd hlen hs. have hcl := hclosed _ _ _ hd.
+      set (av := map (interp g v γ) args) in *.
+      destruct (ind_telescope_split v u mdecl idecl γ av (ic_npars _ _ _ hcl) hs) as [hp _].
+      have hlen' : mdecl.(ind_npars) <= #|av|.
+      { unfold av. rw length_map hlen (ic_npars _ _ _ hcl).
+        unfold ind_telescope. rw context_assumptions_rev context_assumptions_subst_instance.
+        rw context_assumptions_app. lia. }
+      split; [|exact (params_fit _ mdecl γ _ (ic_params _ _ _ hcl) hp)].
+      destruct (Nat.leb_spec mdecl.(ind_npars) #|av|); [exact ttS|lia].
+    Qed.
+
+    Theorem irr_parametric_aux :
+      (forall Γ t T, Σ ;;; Γ |- t : T -> Ppar Γ t) ×
+      (forall Γ t u A, convSpec0 typing Σ Γ t u A -> True).
+    Proof.
+      apply (typing_convSpec0_ind Σ (fun Γ t _ => Ppar Γ t) (fun _ _ _ _ => True)).
+      all: try solve [intros; exact I].
+      - (* type_Rel *)
+        intros Γ n decl _ hn. constructor. intros. reflexivity.
+      - (* type_Sort *)
+        intros Γ s _ _. constructor. intros w w' γ ha _ _ hf _ _. cbn in hf |- *.
+        rw (interp_sort_irr_free irr w w' s ha hf). reflexivity.
+      - (* type_Prod *)
+        intros Γ na A B s1 s2 hA hB [XB]. destruct (lift_sort hA) as [[hAty [XA]] _].
+        constructor. intros w w' γ ha hw hw' hf hγ hγ'.
+        cbn [irr_free] in hf. apply andb_prop in hf. destruct hf as [hfA hfB].
+        have eA := XA w w' γ ha hw hw' hfA hγ hγ'.
+        assert (hext : forall a, a ∈ interp g w γ A -> sat_ctx g w (scons a γ) (Γ ,, vass na s1 A)).
+        { intros a h. exact (sat_ctx_vass w γ Γ na s1 A a hγ h). }
+        assert (hext' : forall a, a ∈ interp g w γ A -> sat_ctx g w' (scons a γ) (Γ ,, vass na s1 A)).
+        { intros a h. exact (sat_ctx_vass w' γ Γ na s1 A a hγ' (transpS (fun X => a ∈ X) eA h)). }
+        assert (eB : forall a, a ∈ interp g w γ A ->
+                  interp g w (scons a γ) B ≡ interp g w' (scons a γ) B).
+        { intros a h. exact (XB w w' (scons a γ) ha hw hw' hfB (hext a h) (hext' a h)). }
+        cbn [interp]. destruct (Sort.is_propositional s2) eqn:hs2.
+        + exact (propPi_ext _ _ _ _ eA eB).
+        + refine (trans (setPi_ext _ _ _ _ _ eA eB) _).
+          assert (hin : forall a, a ∈ interp g w' γ A -> a ∈ interp g w γ A).
+          { intros a h. exact (transpS (fun X => a ∈ X) (sym eA) h). }
+          assert (hb' : forall a, a ∈ interp g w' γ A ->
+                    interp g w' (scons a γ) B ⊂ 𝕍 (lvl w' (Sort.sort_of_product s1 s2))).
+          { intros a h. apply product_cod_incl; [exact hs2|].
+            exact (par_mem hB w' (scons a γ) hw' (hext' a (hin a h))). }
+          assert (hb : forall a, a ∈ interp g w' γ A ->
+                    interp g w' (scons a γ) B ⊂ 𝕍 (lvl w (Sort.sort_of_product s1 s2))).
+          { intros a h. refine (transpS (fun X => X ⊂ _) (eB a (hin a h)) _).
+            apply product_cod_incl; [exact hs2|].
+            exact (par_mem hB w (scons a γ) hw (hext a (hin a h))). }
+          apply ZFext; apply setPi_incl; try assumption; intros a _ x hx; exact hx.
+      - (* type_Lambda *)
+        intros Γ na A t B s1 s2 hA _ _ _ [Xt]. destruct (lift_sort hA) as [[hAty [XA]] _].
+        constructor. intros w w' γ ha hw hw' hf hγ hγ'.
+        cbn [irr_free] in hf. apply andb_prop in hf. destruct hf as [hfA hft].
+        have eA := XA w w' γ ha hw hw' hfA hγ hγ'.
+        cbn [interp]. destruct (Sort.is_propositional s2); [reflexivity|].
+        apply lam_ext; [exact eA|]. intros a h.
+        apply (Xt w w' (scons a γ) ha hw hw' hft).
+        + exact (sat_ctx_vass w γ Γ na s1 A a hγ h).
+        + exact (sat_ctx_vass w' γ Γ na s1 A a hγ' (transpS (fun X => a ∈ X) eA h)).
+      - (* type_LetIn *)
+        intros Γ na b B t A s sA hb _ _ _ [Xt].
+        destruct (lift_sort hb) as [_ [hbty [Xb]]].
+        constructor. intros w w' γ ha hw hw' hf hγ hγ'.
+        cbn [irr_free] in hf. apply andb_prop in hf. destruct hf as [hf hft].
+        apply andb_prop in hf. destruct hf as [hfb hfB].
+        have eb := Xb w w' γ ha hw hw' hfb hγ hγ'.
+        cbn [interp].
+        refine (transpS (fun x => _ ≡ interp g w' (scons x γ) t) eb _).
+        apply (Xt w w' _ ha hw hw' hft).
+        + exact (sat_ctx_vdef w γ Γ na s b B hγ (par_mem hbty w γ hw hγ)).
+        + exact (transpS (fun x => sat_ctx g w' (scons x γ) (Γ ,, vdef na s b B)) (sym eb)
+                   (sat_ctx_vdef w' γ Γ na s b B hγ' (par_mem hbty w' γ hw' hγ'))).
+      - (* type_App *)
+        intros Γ t na A B sA sB u _ _ _ _ [Xt] _ [Xu].
+        constructor. intros w w' γ ha hw hw' hf hγ hγ'.
+        cbn [irr_free] in hf. apply andb_prop in hf. destruct hf as [hft hfu].
+        cbn [interp]. destruct (Sort.is_propositional sB); [reflexivity|].
+        exact (fequal2 app (Xt w w' γ ha hw hw' hft hγ hγ') (Xu w w' γ ha hw hw' hfu hγ hγ')).
+      - (* type_Const *)
+        intros Γ cst u decl _ hd hu. constructor. intros w w' γ ha _ _ hf _ _. cbn in hf |- *.
+        destruct hg as [hc _]. exact (hc cst u u w w' (inst_agree_irr_free irr w w' u ha hf)).
+      - (* type_Ind *)
+        intros Γ ind u args mdecl idecl _ hd hu hinst.
+        have hPa := ctx_inst_par hinst. apply ctx_inst_pp in hinst.
+        destruct (ctx_inst_sem _ _ _ hinst) as [_ [hs]]. have hlen := ctx_inst_length hinst.
+        constructor. intros w w' γ ha hw hw' hf hγ hγ'.
+        cbn [irr_free] in hf. apply andb_prop in hf. destruct hf as [hfu hfa].
+        have ea := par_args Γ args w w' γ hPa ha hw hw' hfa hγ hγ'.
+        cbn [interp].
+        refine (transpS (fun x => _ ≡ g.(g_ind) ind u w' x) ea _).
+        destruct (own ind u) eqn:ho.
+        + apply (hown ind u mdecl idecl w w' _ ho hd hu ha hw hw').
+          * exact (ind_pars_fit ind u args mdecl idecl w γ hd hlen (hs w γ hw hγ)).
+          * exact (transpS (fun x => pars_fit g mdecl _ x) (sym ea)
+                     (ind_pars_fit ind u args mdecl idecl w' γ hd hlen (hs w' γ hw' hγ'))).
+        + cbn in hfu. destruct hg as [_ [hi _]].
+          exact (hi ind u u w w' _ (inst_agree_irr_free irr w w' u ha hfu)).
+      - (* type_Construct *)
+        intros Γ ind i u args mdecl idecl cdecl _ hd hu hinst.
+        have hPa := ctx_inst_par hinst.
+        constructor. intros w w' γ ha hw hw' hf hγ hγ'.
+        cbn [irr_free] in hf. apply andb_prop in hf. destruct hf as [hfu hfa].
+        have ea := par_args Γ args w w' γ hPa ha hw hw' hfa hγ hγ'.
+        cbn [interp].
+        refine (transpS (fun x => _ ≡ g.(g_ctor) ind i u w' x) ea _).
+        destruct hg as [_ [_ [hk _]]].
+        exact (hk ind i u u w w' _ (inst_agree_irr_free irr w w' u ha hfu)).
+      - (* type_Case *)
+        intros Γ ci p c brs indices ps mdecl idecl predctx ptm hd _ _ hcty [Xc] hsc hbt _ _.
+        have hpP := sc_par hsc. have hbP := bt_par hbt. apply sc_pp in hsc. apply bt_pp in hbt.
+        destruct hsc as [eq_npars wf_pred hcons wf_pctx conv_pctx allowed_elim elim_rel ind_inst
+                         not_cofinite no_eta indices_eq sort_eq].
+        destruct hbt as [wf_brs brs_ty].
+        have hcl := hclosed _ _ _ hd. have hn := ic_npars _ _ _ hcl.
+        have hpp : #|p.(pparams)| = mdecl.(ind_npars) by apply wf_pred.
+        destruct (ind_inst_params_subst Γ mdecl idecl (puinst p) (pparams p) indices (ltac:(lia))
+                    (ctx_inst_impl _ _ _ _ _ ind_inst (fun t T h => h.1))) as [s hcs].
+        constructor. intros w w' γ ha hw hw' hf hγ hγ'.
+        cbn [irr_free] in hf.
+        apply andb_prop in hf. destruct hf as [hf hfb].
+        apply andb_prop in hf. destruct hf as [hf hfc].
+        apply andb_prop in hf. destruct hf as [hf hfr].
+        apply andb_prop in hf. destruct hf as [hf hfi].
+        apply andb_prop in hf. destruct hf as [hfu hfp].
+        rw !interp_tCase sort_eq.
+        destruct (Sort.is_propositional ps) eqn:hps; [reflexivity|].
+        set (pv := map (interp g w γ) (pparams p)).
+        set (cv := interp g w γ c).
+        have epv : pv ≡ map (interp g w' γ) (pparams p)
+          := par_args Γ (pparams p) w w' γ hpP ha hw hw' hfp hγ hγ'.
+        have ecv : cv ≡ interp g w' γ c := Xc w w' γ ha hw hw' hfc hγ hγ'.
+        refine (transpS (fun x => _ ≡ case_val g w' γ ci p brs x _) epv _).
+        refine (transpS (fun x => _ ≡ case_val g w' γ ci p brs pv x) ecv _).
+        have hcm := par_mem hcty w γ hw hγ.
+        cbn [interp] in hcm. rw map_app in hcm.
+        pose proof (fstS (sndS (hind_sub _ _ _ _ w _ cv hd (allowed_informative _ _ allowed_elim) hw hcm))) as hcm'.
+        apply ind_sem_elim in hcm'; [|unfold pv; rw length_map; exact hpp].
+        destruct hcm' as [k [bs [hcv hfit]]].
+        unfold ctor_fits in hfit. destruct (nth_error (ind_ctors idecl) k) as [cdecl|] eqn:hk;
+          [|destruct hfit].
+        destruct hfit as [hbl [hbs _]].
+        apply (eqS_nat_elim _ _ _ hbl). intros hbl'.
+        destruct (All2i_nth_error_l _ _ _ _ _ _ brs_ty hk) as [br [hbr [heq [hwfl _]]]].
+        have hbcl : #|br.(bcontext)| = #|cdecl.(cstr_args)|
+          by (rw (All2_length heq); apply cstr_branch_context_length).
+        have hpf := case_params_fit Γ _ mdecl idecl p indices w γ hd ind_inst hpp hw hγ.
+        have hpvl : #|pv| = context_assumptions mdecl.(ind_params) by (unfold pv; rw length_map; lia).
+        set (va := subst_instance_valuation (puinst p) w) in *.
+        set (va' := subst_instance_valuation (puinst p) w').
+        have hva : vagree va va' := vagree_irr_free_instance irr w w' (puinst p) ha hfu.
+        have htp := tagree_vagree g va va' (ptel mdecl) hg hva.
+        have htc := tagree_vagree g va va' (ctel cdecl) hg hva.
+        have hpf' : tsat g va' (ptel mdecl) junk pv
+          := tsat_agree g va g va' _ _ _ _ htp (fun i => eqS_refl _) hpf.
+        have hbs' : tsat g va' (ctel cdecl) (penv g va' mdecl pv) bs
+          := tsat_agree g va g va' _ _ _ _ htc (penv_agree g va g va' mdecl pv htp) hbs.
+        refine (trans (case_select w γ ci p brs mdecl idecl k cdecl br bs pv cv ps hd hk hbr hbcl hbl'
+                         hps allowed_elim hcons hw hpvl hpf hbs hcv) _).
+        refine (trans _ (sym (case_select w' γ ci p brs mdecl idecl k cdecl br bs pv cv ps hd hk hbr
+                                hbcl hbl' hps allowed_elim hcons hw' hpvl hpf' hbs' hcv))).
+        set (E := branch_env w mdecl cdecl (puinst p) pv bs γ).
+        assert (eE : forall i, E i ≡ branch_env w' mdecl cdecl (puinst p) pv bs γ i).
+        { intros i. unfold E, branch_env, ctx_env. destruct (i <? #|cstr_args cdecl|); [|reflexivity].
+          apply (fequal (fun l => nth i l ∅)). apply map_eqS_all. intros j.
+          exact (tenv_agree g va g va' _ _ _ bs htc (penv_agree g va g va' mdecl pv htp) j). }
+        refine (trans _ (interp_ext g w' _ _ _ eE)).
+        have hsatE := branch_env_sat w γ Γ ci mdecl idecl p br k cdecl s bs hd hk hcs heq hwfl hw hγ hbs.
+        have hsatE' := branch_env_sat w' γ Γ ci mdecl idecl p br k cdecl s bs hd hk hcs heq hwfl hw' hγ'
+          (transpS (fun x => tsat g va' (ctel cdecl) (penv g va' mdecl x) bs) epv hbs').
+        have eE' := transpS (fun x => forall i, E i ≡ branch_env w' mdecl cdecl (puinst p) x bs γ i) epv eE.
+        have hsat' := sat_ctx_ext w' _ _ E (fun i => sym (eE' i)) hsatE'.
+        destruct (hbP k cdecl br hk hbr) as [hb].
+        pose proof (proj1 (forallb_forall _ _) hfb) as hfb_all; clear hfb; rename hfb_all into hfb.
+        exact (hb w w' E ha hw hw' (hfb br (nth_error_In _ _ hbr)) hsatE hsat').
+      - (* type_Proj *)
+        intros Γ p c u mdecl idecl cdecl pdecl args s hdp hu _ [Xc] hl _ _ _ hs.
+        constructor. intros w w' γ ha hw hw' hf hγ hγ'. cbn [irr_free] in hf.
+        have e := Xc w w' γ ha hw hw' hf hγ hγ'.
+        cbn [interp]. destruct (Sort.is_propositional s); [reflexivity|].
+        exact (fequal (fun x => dnth _ (psnd x)) e).
+      - (* type_Fix *)
+        intros Γ mfix n decl hwf hgd hn hty hbod hwfl hwff hobs.
+        have hPty := def_types_par hty. have hPbod := def_bodies_par hbod.
+        apply wfl_pp in hwf, hwfl. apply def_types_pp in hty. apply def_bodies_pp in hbod.
+        have hobs' := All_impl hobs (fun ob h => (tpp_tpx h.1, tpp_tpx h.2)).
+        destruct (hfix Γ mfix (hwf, (hgd, (hty, (hbod, (hwff, hobs')))))) as [hfu].
+        have hi := nth_error_Some_length hn.
+        constructor. intros w w' γ ha hw hw' hf hγ hγ'. cbn [irr_free] in hf.
+        pose proof (proj1 (forallb_forall _ _) hf) as hf_all; clear hf; rename hf_all into hf.
+        destruct (hfu w γ hw hγ) as [l hu]. destruct (hfu w' γ hw' hγ') as [l' hu'].
+        pose proof hu as [hsl _]. pose proof hsl as [hl hs]. apply (eqS_nat_elim _ _ _ hl). intros hl'.
+        assert (hty' : forall k, k < #|mfix| ->
+                  nth k (fix_tys g w γ mfix) ∅ ≡ nth k (fix_tys g w' γ mfix) ∅).
+        { intros k hk. destruct (nth_error mfix k) as [d|] eqn:hd; [|apply nth_error_None in hd; lia].
+          rw (nth_fix_tys w γ mfix k d hd) (nth_fix_tys w' γ mfix k d hd).
+          destruct (All_nth_error _ _ _ _ _ hPty hd) as [h].
+          have hfd := hf d (nth_error_In _ _ hd). apply andb_prop in hfd.
+          exact (h w w' γ ha hw hw' (proj1 hfd) hγ hγ'). }
+        assert (hmem' : forall k, k < #|mfix| -> nth k l ∅ ∈ nth k (fix_tys g w' γ mfix) ∅).
+        { intros k hk. exact (transpS (fun X => _ ∈ X) (hty' k hk) (fstS (hs k hk))). }
+        have hE := fix_sol_sat Γ mfix w γ l hwfl hw hγ hsl.
+        assert (hE' : sat_ctx g w' (ctx_env #|mfix| (List.rev l) γ) (fix_context mfix ++ Γ)).
+        { destruct (wfl_sat Γ (fix_context mfix) hwfl) as [h]. apply (h w' _ hw').
+          - refine (sat_ctx_ext w' Γ γ _ _ hγ'). intros i. unfold ctx_env. rw fix_context_length.
+            destruct (Nat.ltb_spec (#|mfix| + i) #|mfix|); [lia|].
+            now replace (#|mfix| + i - #|mfix|) with i by lia.
+          - apply sat_ass_fix_context; [exact hl'|exact hmem']. }
+        assert (hsol' : fix_sol #|mfix| (fix_tys g w' γ mfix) (fix_bods g w' γ mfix) l).
+        { split; [exact hl|]. intros k hk.
+          destruct (nth_error mfix k) as [d|] eqn:hd; [|apply nth_error_None in hd; lia].
+          split; [exact (hmem' k hk)|].
+          rw (nth_fix_bods w' γ mfix k d _ hd). refine (trans (sndS (hs k hk)) _).
+          rw (nth_fix_bods w γ mfix k d _ hd).
+          destruct (All_nth_error _ _ _ _ _ hPbod hd) as [h].
+          have hfd := hf d (nth_error_In _ _ hd). apply andb_prop in hfd.
+          exact (h w w' _ ha hw hw' (proj2 hfd) hE hE'). }
+        have e := sndS hu' l hsol'.
+        rw !interp_tFix. refine (trans (fix_val_eq _ _ _ n _ hu hi) _).
+        refine (trans _ (sym (fix_val_eq _ _ _ n _ hu' hi))).
+        exact (fequal (fun l => nth n l ∅) (sym e)).
+      - (* type_CoFix *)
+        intros. exfalso. match goal with h : cofix_guard _ _ _ |- _ => exact (cofix_guard_false _ _ _ h) end.
+      - (* type_Prim *)
+        intros. exfalso. match goal with h : primitive_constant _ _ = Some _ |- _ =>
+          rewrite (primitive_free_constant _ _ hfree) in h; discriminate h end.
+      - (* type_Conv *)
+        intros Γ t A B s _ Xt _ _ _ _. exact Xt.
+      - (* type_Up *)
+        intros Γ A s s' _ XA _ _. exact XA.
+      - (* type_Raise *)
+        intros Γ t A s s' _ Xt _ _ _ _. exact Xt.
+      - (* type_Lower *)
+        intros Γ t A s s' _ Xt _ _ _ _. exact Xt.
+      - (* type_UpA *)
+        intros Γ na sA sB A B s s' sT sU f _ _ Xf. intros. exact Xf.
+    Qed.
+
+    Theorem irr_parametric : par_stmt Σ g irr own.
+    Proof. intros Γ t T w w' γ h. destruct (irr_parametric_aux.1 Γ t T h) as [hp]. exact (hp w w' γ). Qed.
+  End Parametric.
+
+  (** Soundness and parametricity together, for the places that establish
+      the hypotheses of this section once. *)
+  Definition sound_par : Type :=
+    ((forall Γ t T, Σ ;;; Γ |- t : T -> Pty Γ t T) ×
+     (forall Γ t u A, convSpec0 typing Σ Γ t u A -> Pcm Γ t u A)) ×
+    (forall irr own, own_stmt Σ g irr own -> Box (par_stmt Σ g irr own)).
+
+  Corollary model_sound_par : sound_par.
+  Proof. split; [exact model_sound_pty|]. intros irr own hown. constructor. exact (irr_parametric irr own hown). Qed.
+
 End Sound.
+
+(** ** Telescopes at two valuations that agree outside the irrelevant levels *)
+Section ParTel.
+Context {cf : checker_flags} (Σ : global_env_ext) (g : genv).
+Context (irr : nat -> bool) (own : inductive -> Instance.t -> bool).
+Context (hsnd : forall Γ t T, Σ ;;; Γ |- t : T -> Pty Σ g Γ t T).
+Context (hpar : par_stmt Σ g irr own).
+
+Lemma par_mem' {Γ t T} : Σ ;;; Γ |- t : T ->
+  forall v γ, satisfies v (global_ext_constraints Σ) -> sat_ctx g v γ Γ ->
+    interp g v γ t ∈ interp g v γ T.
+Proof. intros h. destruct (hsnd Γ t T h) as [_ [hm _]]. exact hm. Qed.
+
+(** *** Telescopes
+
+    A telescope whose assumptions' types and whose bodies are typed
+    over [Γ]: the two readings of it the model makes, the values that
+    fit it and the assignment those values make, are those at the
+    other valuation. *)
+Fixpoint tyctx (Γ Δ : context) : Type :=
+  match Δ with
+  | [] => unit
+  | d :: Δ' =>
+    tyctx Γ Δ' ×
+    match d.(decl_body) with
+    | Some b => Σ ;;; Γ ,,, Δ' |- b : d.(decl_type)
+    | None => ∑ s, Σ ;;; Γ ,,, Δ' |- d.(decl_type) : tSort s
+    end
+  end.
+
+Lemma tyctx_of_sorts Γ Δ us : sorts_local_ctx (lift_typing typing) Σ Γ Δ us -> tyctx Γ Δ.
+Proof.
+  induction Δ as [|[na [b|] ty s] Δ IH] in us |- *; cbn; [intros _; exact tt| |].
+  - intros [hΔ hj]. split; [exact (IH _ hΔ)|]. exact (snd (lift_sort hj)).
+  - destruct us as [|u us]; [intros []|]. intros [hΔ [hj _]]. split; [exact (IH _ hΔ)|].
+    exact (_; fst (lift_sort hj)).
+Qed.
+
+Lemma tyctx_of_wfl Δ : All_local_env (lift_typing typing Σ) Δ -> tyctx [] Δ.
+Proof.
+  induction 1 as [|Δ na s t hΔ IH hj|Δ na s b t hΔ IH hj]; cbn; [exact tt| |].
+  - split; [exact IH|]. rewrite app_context_nil_l. exact (_; fst (lift_sort hj)).
+  - split; [exact IH|]. rewrite app_context_nil_l. exact (snd (lift_sort hj)).
+Qed.
+
+Lemma tyctx_sat Γ Δ : tyctx Γ Δ ->
+  forall v E, satisfies v (global_ext_constraints Σ) ->
+  sat_ctx g v (fun n => E (#|Δ| + n)) Γ -> sat_ass g v E Δ -> sat_ctx g v E (Δ ++ Γ).
+Proof.
+  induction Δ as [|[na [b|] ty s] Δ IH]; cbn.
+  - intros _ v E _ h _. exact h.
+  - intros [hΔ hb] v E hv hΓ [hs hbe].
+    have hrest := IH hΔ v (fun n => E (S n)) hv hΓ hs.
+    split; [exact hrest|].
+    pose proof (par_mem' hb v _ hv hrest) as hmv.
+    split; [exact (transpS (fun x => x ∈ _) (sym hbe) hmv)|exact hbe].
+  - intros [hΔ _] v E hv hΓ [hs hm].
+    split; [exact (IH hΔ v _ hv hΓ hs)|split; [exact hm|exact ttS]].
+Qed.
+
+Lemma tyctx_tenv_sat Γ Δ v γ bs :
+  tyctx Γ Δ -> satisfies v (global_ext_constraints Σ) -> sat_ctx g v γ Γ ->
+  tsat g v (List.rev Δ) γ bs -> sat_ctx g v (tenv g v (List.rev Δ) γ bs) (Δ ++ Γ).
+Proof.
+  intros hΔ hv hγ hs. apply (tyctx_sat Γ Δ hΔ v _ hv); [|exact (tsat_sat_ass g v Δ γ bs hs)].
+  apply (sat_ctx_ext g v Γ γ); [|exact hγ]. intros i. apply sym.
+  have e' := tenv_shift g v (List.rev Δ) γ bs i. rw List.length_rev in e'. exact e'.
+Qed.
+
+Definition irr_free_bodies (Δ : context) : bool :=
+  forallb (fun d => option_default (irr_free irr own) d.(decl_body) true) Δ.
+
+Lemma irr_free_context_bodies Δ : irr_free_context irr own Δ -> irr_free_bodies Δ.
+Proof.
+  induction Δ as [|d Δ IH]; cbn; [reflexivity|]. intros h. apply andb_prop in h. destruct h as [hd hΔ].
+  unfold irr_free_decl in hd. apply andb_prop in hd. destruct hd as [_ hb].
+  unfold irr_free_bodies in IH. now rw hb (IH hΔ).
+Qed.
+
+(** The assignment a telescope's values make reads the bodies only. *)
+Lemma tyctx_tenv Γ Δ w w' γ γ' bs :
+  tyctx Γ Δ -> irr_agree irr w w' ->
+  satisfies w (global_ext_constraints Σ) -> satisfies w' (global_ext_constraints Σ) ->
+  irr_free_bodies Δ -> (forall i, γ i ≡ γ' i) -> sat_ctx g w γ Γ -> sat_ctx g w' γ' Γ ->
+  tsat g w (List.rev Δ) γ bs -> tsat g w' (List.rev Δ) γ' bs ->
+  forall i, tenv g w (List.rev Δ) γ bs i ≡ tenv g w' (List.rev Δ) γ' bs i.
+Proof.
+  intros hΔ ha hw hw' hf eγ hγ hγ'. induction Δ as [|d Δ IH]; cbn [List.rev]; [intros _ _; exact eγ|].
+  destruct hΔ as [hΔ hd]. cbn in hf. apply andb_prop in hf. destruct hf as [hfd hfΔ].
+  intros hs hs'. apply tsat_app in hs, hs'. destruct hs as [hs1 _]. destruct hs' as [hs1' _].
+  have eE := IH hΔ hfΔ hs1 hs1'. intros i.
+  refine (trans (tenv_app g w _ _ _ _ i) (trans _ (sym (tenv_app g w' _ _ _ _ i)))).
+  have hE := tyctx_tenv_sat Γ Δ w γ bs hΔ hw hγ hs1.
+  have hE' := sat_ctx_ext g w' _ _ _ (fun i => sym (eE i)) (tyctx_tenv_sat Γ Δ w' γ' bs hΔ hw' hγ' hs1').
+  set (E := tenv g w (List.rev Δ) γ bs) in *. set (E' := tenv g w' (List.rev Δ) γ' bs) in *.
+  cbn. destruct (decl_body d) as [b|]; cbn in hfd |- *.
+  - apply scons_ext; [|exact eE].
+    exact (trans (hpar _ b _ w w' E hd ha hw hw' hfd hE hE') (interp_ext g w' b E E' eE)).
+  - apply scons_ext; [reflexivity|exact eE].
+Qed.
+
+(** The values that fit a telescope whose types pass the check fit it
+    at the other valuation. *)
+Lemma tyctx_tsat Γ Δ w w' γ γ' bs :
+  tyctx Γ Δ -> irr_agree irr w w' ->
+  satisfies w (global_ext_constraints Σ) -> satisfies w' (global_ext_constraints Σ) ->
+  irr_free_context irr own Δ -> (forall i, γ i ≡ γ' i) -> sat_ctx g w γ Γ -> sat_ctx g w' γ' Γ ->
+  tsat g w (List.rev Δ) γ bs -> tsat g w' (List.rev Δ) γ' bs.
+Proof.
+  intros hΔ ha hw hw' hf eγ hγ hγ'. induction Δ as [|d Δ IH]; cbn [List.rev]; [intros _; exact ttS|].
+  destruct hΔ as [hΔ hd]. cbn in hf. apply andb_prop in hf. destruct hf as [hfd hfΔ].
+  unfold irr_free_decl in hfd. apply andb_prop in hfd. destruct hfd as [hft _].
+  intros hs. apply tsat_app in hs. destruct hs as [hs1 hs2].
+  have hs1' := IH hΔ hfΔ hs1. apply tsat_app. split; [exact hs1'|].
+  have eE := tyctx_tenv Γ Δ w w' γ γ' bs hΔ ha hw hw' (irr_free_context_bodies Δ hfΔ) eγ hγ hγ' hs1 hs1'.
+  have hE := tyctx_tenv_sat Γ Δ w γ bs hΔ hw hγ hs1.
+  have hE' := sat_ctx_ext g w' _ _ _ (fun i => sym (eE i)) (tyctx_tenv_sat Γ Δ w' γ' bs hΔ hw' hγ' hs1').
+  set (E := tenv g w (List.rev Δ) γ bs) in *. set (E' := tenv g w' (List.rev Δ) γ' bs) in *.
+  cbn in hs2 |- *. destruct (decl_body d) as [b|]; [exact ttS|].
+  destruct hd as [s hd]. destruct hs2 as [hm _]. split; [|exact ttS].
+  refine (transpS (fun X => _ ∈ X) _ hm).
+  exact (trans (hpar _ _ _ w w' E hd ha hw hw' hft hE hE') (interp_ext g w' _ E E' eE)).
+Qed.
+
+(** The instance of a telescope typed term by term. *)
+Lemma ctx_inst_typed_par Γ args Δ w w' γ :
+  ctx_inst (fun Γ t T => lift_typing typing Σ Γ (TermTyp t T)) Γ args Δ -> irr_agree irr w w' ->
+  satisfies w (global_ext_constraints Σ) -> satisfies w' (global_ext_constraints Σ) ->
+  forallb (irr_free irr own) args -> sat_ctx g w γ Γ -> sat_ctx g w' γ Γ ->
+  map (interp g w γ) args ≡ map (interp g w' γ) args.
+Proof.
+  intros h ha hw hw' hf hγ hγ'.
+  induction h as [|na s t i inst Δ hi _ IH|na s b t inst Δ _ IH]; cbn; [reflexivity| |exact (IH hf)].
+  cbn in hf. apply andb_prop in hf. destruct hf as [hft hfa].
+  exact (fequal2 (fun x y => x :: y) (hpar _ _ _ w w' γ hi.1 ha hw hw' hft hγ hγ') (IH hfa)).
+Qed.
+
+(** A constructor's values that fit its telescope at one valuation fit it at
+    the other, at parameters whose assignments agree. *)
+Lemma ctor_fits_par mdecl idecl k cdecl cunivs Δi w w' pv iv bs :
+  nth_error idecl.(ind_ctors) k = Some cdecl ->
+  sorts_local_ctx (lift_typing typing) Σ mdecl.(ind_params) cdecl.(cstr_args) cunivs ->
+  ctx_inst (fun Γ t T => lift_typing typing Σ Γ (TermTyp t T)) (mdecl.(ind_params) ,,, cdecl.(cstr_args))
+    cdecl.(cstr_indices) Δi ->
+  irr_agree irr w w' ->
+  satisfies w (global_ext_constraints Σ) -> satisfies w' (global_ext_constraints Σ) ->
+  irr_free_context irr own cdecl.(cstr_args) -> forallb (irr_free irr own) cdecl.(cstr_indices) ->
+  (forall i, penv g w mdecl pv i ≡ penv g w' mdecl pv i) ->
+  sat_ctx g w (penv g w mdecl pv) mdecl.(ind_params) ->
+  sat_ctx g w' (penv g w' mdecl pv) mdecl.(ind_params) ->
+  ctor_fits g w mdecl idecl pv iv k bs -> ctor_fits g w' mdecl idecl pv iv k bs.
+Proof.
+  intros hk hargs hidx ha hw hw' hfa hfi ep hp hp'. unfold ctor_fits. rw hk.
+  intros [hl [hbs hi]]. have hΔ := tyctx_of_sorts _ _ _ hargs.
+  have hbs' := tyctx_tsat _ _ w w' _ _ bs hΔ ha hw hw' hfa ep hp hp' hbs.
+  split; [exact hl|split; [exact hbs'|]]. refine (trans (sym _) hi).
+  have eE := tyctx_tenv _ _ w w' _ _ bs hΔ ha hw hw' (irr_free_context_bodies _ hfa) ep hp hp' hbs hbs'.
+  have hE := tyctx_tenv_sat _ _ w _ bs hΔ hw hp hbs.
+  have hE' := sat_ctx_ext g w' _ _ _ (fun i => sym (eE i)) (tyctx_tenv_sat _ _ w' _ bs hΔ hw' hp' hbs').
+  unfold cindices, ctel.
+  refine (trans (ctx_inst_typed_par _ _ _ w w' _ hidx ha hw hw' hfi hE hE') _).
+  exact (map_interp_env g w' _ _ _ eE).
+Qed.
+End ParTel.
 
 End ModelSound.

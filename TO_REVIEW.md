@@ -6280,7 +6280,39 @@ and why the pieces cannot land one by one, is in 116.8. The work continues
 with the model lemma (116.4); the choice it held is closed there, by the
 coordinating agent and not by you, so it is yours to overrule.
 
+**Ruling on the shape of the rules (user, 2026-11-11, relayed):** "you need to
+implement it with the lift commuting with inductive type constructor using a
+conversion rule for cumulative inductive type". This rules the SHAPE of the
+rules of 116.1 and 116.3 only; the note as a whole stays decided, to review.
+Sections 116.1, 116.3, 116.5 and 116.6 below still hold the two sided design
+written before this ruling (a lift over an inductive type stays stuck and two
+lifted nodes are compared); they are to be rewritten to the commuting shape
+before any rule is written, with the two sided design kept as a rejected
+alternative. Section 116.4 (the model lemma) is the same lemma for both
+shapes and is not affected.
+
+**Second ruling, on the instance to instance rule (user, 2026-11-11, relayed):**
+asked whether to keep, next to the commutation rule, a rule relating two
+`tInd` nodes of one block at two instances, the user answered "only if needed
+for now". So the design is the commutation rule ONLY; an instance to instance
+rule is added only for a pair shown not derivable from commutation and the
+existing lift rules AND needed by one of the examples of the task; a pair that
+is not derivable and that no listed example needs is left out and recorded as a
+known incompleteness. No rule of this note is the rule of Timany and Sozeau
+taken as is: in their system subtyping between instances is the primitive and
+one argument list serves both instances, whereas here `nat` and `tUp 0 1 nat`
+are neither convertible nor at one type.
+
+**State of step 3 (2026-11-11):** the model lemma of 116.4 is proved for every
+plain block (variants, propositional and relevant recursive blocks) as the new
+field `bo_var` of `block_ok` in `setmodel/theories/ModelGlobal.v`, with no
+specification change and every root unchanged. Not done: the environment field
+and the generic and nested blocks.
+
 ### 116.1 A change to the CONTENT of an open assumption is forced (needs your eye first)
+
+**See note 118: the rule is now one commutation rule; the case below is kept
+(118.4), the reading of the pairs is replaced by 118.2.**
 
 The task says the open assumptions keep their text. For
 `DeepTypeCtorInjStatement` that is impossible once the type equation exists,
@@ -6491,6 +6523,8 @@ is proved (116.4).
 
 ### 116.3 The rules (planned)
 
+**Superseded where it differs by note 118 (commutation rule only, by ruling).**
+
 Instances are compared by the existing
 `cmp_universe_instance_variance (eq_universe Σ) v u u'`
 (`pcuic/theories/PCUICEquality.v`): any two levels at an `Irrelevant`
@@ -6658,6 +6692,8 @@ model, that is a stop condition and is reported as such.
 
 ### 116.5 What phase 1 does not identify
 
+**Superseded where it differs by note 118 (commutation rule only, by ruling).**
+
 Two STUCK matches (or projections) that differ only at irrelevant positions
 of their instance stay distinct: `conv_Case` and `conv_Proj` keep comparing
 `puinst` by equality and the parameters without lifts. Rocq identifies them.
@@ -6669,6 +6705,8 @@ scrutinee to the instance of the match it elaborates). If a test shows the
 readback of a real Rocq term needs it, it becomes a note.
 
 ### 116.6 Normal forms and the checker (planned)
+
+**Superseded where it differs by note 118 (commutation rule only, by ruling).**
 
 Which side is normal: both. `tUp s s' (tInd i u args)` with `s <> s'` stays
 a weak head normal form (`dn_whnf_up_ind`) and so does `tInd i u args`
@@ -6772,6 +6810,209 @@ above, so they are renumbered with an `F` prefix. Mapping: their section
 section `2` is `F2`; their section `3` is `F3`. Their own title line
 `# Spec changes awaiting review` became the subsection title below. The text
 is otherwise unchanged.
+
+## 118. Inductive cumulativity as ONE commutation rule; the lift over a variance block stays stuck, because the erasure reads the instance (decided, to review, 2026-11-11)
+
+This note carries out the two rulings recorded at the head of note 116 ("you
+need to implement it with the lift commuting with inductive type constructor
+using a conversion rule for cumulative inductive type", and "only if needed for
+now" for a rule between two instances). It REPLACES the two sided design of
+116.1 (the pairs and the reading of them), 116.3, 116.5 and 116.6 wherever they
+differ; those sections are kept as the rejected alternative, the reason being
+the ruling. 116.2 (done) and 116.4 (the set model lemma) are unchanged. Phase 1
+only: an `Irrelevant` position may move, `Invariant` and `Covariant` positions
+are compared by `eq_universe`.
+
+**Needs your eye first.** Two points, both decided here by me and open to
+reversal:
+
+1. The commutation rule is a CONVERSION rule and not a reduction step: the
+   lift over a variance block stays weak head normal. The coordinating agent
+   read the ruling as also making it a step (118.3 says why that fails in the
+   tree as it is, with the counterexample, and what it would cost).
+2. Hence the content of the open assumption `DeepTypeCtorInjStatement` gains
+   the one case planned in 116.1 (118.4, old and new text). `dtca_Ind` and
+   `dtca_Up` keep their text.
+
+### 118.1 The rule
+
+One rule in `convSpec0`, in the family of `conv_up_Prod` and `conv_up_dom`. No
+typing rule, no rule between two `tInd` nodes, no constructor rule.
+
+    Inductive up_shape : term -> term -> Type :=
+    | up_shape_id a : up_shape a a
+    | up_shape_up s s' a : up_shape a (tUp s s' a)
+    | up_shape_upA T s' a : up_shape a (tUpA T s' a).
+
+    | conv_up_Ind : forall i u u' args args' mdecl idecl v s',
+        All_local_env (lift_typing1 (typing Σ)) Γ ->
+        declared_inductive Σ i mdecl idecl ->
+        mdecl.(ind_variance) = Some v ->
+        consistent_instance_ext Σ mdecl.(ind_universes) u ->
+        consistent_instance_ext Σ mdecl.(ind_universes) u' ->
+        cmp_universe_instance_variance (eq_universe Σ) v u u' ->
+        ctx_inst (typing Σ) Γ args (List.rev (ind_telescope mdecl idecl u)) ->
+        ctx_inst (typing Σ) Γ args' (List.rev (ind_telescope mdecl idecl u')) ->
+        All2 up_shape args args' ->
+        wf_sort Σ s' ->
+        leq_sort (global_ext_constraints Σ) (idecl.(ind_sort)@[u]) s' ->
+        eq_sort Σ (idecl.(ind_sort)@[u']) s' ->
+        Σ ;;; Γ ⊢ tUp (idecl.(ind_sort)@[u]) s' (tInd i u args)
+            =s tInd i u' args' : tSort s'
+
+Reading: a lift on an inductive type of a block with a variance goes into the
+node. The target is any well typed node of the block whose instance agrees
+with the source outside the irrelevant positions and whose arguments are the
+source arguments, each one unchanged, under a `tUp` (a type parameter) or under
+a `tUpA` (a family parameter). Term parameters and indices are unchanged terms:
+they are retyped by `type_Raise`, which does not change a term. No annotation
+is forced: both nodes are typed by premises and the arguments are compared by
+shape. The rule does not fire at `ind_variance = None`, so every Lean block is
+as today.
+
+The target is NOT a function of the source (for `prod@{u,v} : Type@{max(u,v)}`
+the lift from 0 to 1 has the targets `{1,0}`, `{0,1}`, `{1,1}`). This is the
+objection of 116.1; in a conversion rule it is harmless, all targets are
+identified by symmetry and transitivity. It is what stops the rule from being a
+step (118.3).
+
+### 118.2 What the rule derives (the pairs of 116.1), and what it does not
+
+With `conv_up_refl`, `conv_up_up`, `conv_Up`, symmetry and transitivity:
+
+- pair 4, `tUp 0 1 (list@{0} nat)` and `list@{1} (tUp 0 1 nat)`: the rule.
+- pair 1, `prod@{1,0} (tUp 0 1 nat) nat` and `prod@{0,1} nat (tUp 0 1 nat)`:
+  both are targets of `tUp 0 1 (prod@{0,0} nat nat)`.
+- pair 3, `tUp 0 2 (list@{0} nat)` and `tUp 1 2 (list@{1} (tUp 0 1 nat))`:
+  `conv_Up` over pair 4, then `conv_up_up`.
+- pair 2, the `Prop` sorted `eq@{0} nat 0 0` and `eq@{1} (tUp 0 1 nat) 0 0`:
+  the rule at `s' = Prop` gives `tUp Prop Prop (eq@{0} nat 0 0) =s eq@{1} ..`
+  and `conv_up_refl` removes the trivial lift.
+- two nodes with no common lower instance (a constrained level, a phantom
+  level): both are sources of the JOIN node, the instance that is the
+  pointwise sup with every argument lifted where either side lifts it. The
+  sort of a block is a sup of level expressions, so the sort at the join is the
+  sup of the two sorts; when the two nodes have one sort the two lifts to the
+  join are trivial and `conv_up_refl` closes. (Reasoned, not mechanized.)
+
+So no instance to instance rule is needed, and none is added ("only if needed
+for now").
+
+Known incompleteness, recorded and not repaired:
+
+- constructors. `cons@{0} nat 0 nil` and `cons@{1} (tUp 0 1 nat) 0 nil` both
+  have the type `list@{1} (tUp 0 1 nat)` (the first by `type_Raise` and the
+  rule) and are not convertible. Rocq identifies them. No example of the task
+  needs it: typing a constructor at the lower instance and matching on it need
+  only `type_Raise`, the rule, and iota, which does not read the instance. The
+  set model would validate a constructor rule (the value of a constructor does
+  not read the instance), so it can be added later without a model change.
+- strict covariance (note 117, ruled option B, its own series).
+
+### 118.3 Why the rule is not a reduction step
+
+The coordinating agent's reading was: orient the rule, so that a lift over a
+variance block is no longer weak head normal, pairs 3 and 4 disappear, and
+`deep_type_ctor_agree` keeps its content. Checked against the tree, this
+fails on two counts.
+
+(a) Steps are syntactic (`normal_derivation`, `PCUICDeepNormal.v`: a step
+reads booleans and declarations, never a typing derivation) and deterministic,
+so the target must be a function. A function exists (raise every irrelevant
+level to its sup with the level of `s'`, lift each parameter by `up_at` at its
+instantiated type, fire when the block sort at the new instance is `s'`), and
+with it a `tInd` node whose irrelevant levels are not saturated must also step
+(pair 1 stays derivable through `tUp 1 1`). That much is workable.
+
+(b) The erasure keeps the instance. `erase_annotations`
+(`PCUICErasureSimulation.v`) maps `tUp _ _ A` to the erasure of `A` and
+`tInd ind u args` to `tInd ind u (map erase_annotations args)`, and the
+simulation that the untyped checker rests on is
+
+    erase_step_property (nj_step Γ t u) :=
+      (ea t = ea u) + erased_step Σ (erase_context Γ) (ea t) (ea u)
+
+Counterexample: the step `tUp 0 1 (list@{0} nat)` to `list@{1} (tUp 0 1 nat)`
+has erasures `list@{0} nat` and `list@{1} nat`. They are not equal, and no
+erased step relates them; an erased step that did would have to invent `s'`,
+which the erasure has dropped, so it could not be deterministic. Every
+orientation moves the instance, so every orientation has this problem.
+
+Options:
+
+- A (taken): the rule is a conversion rule only. Weak head normal forms are
+  as today (`dn_whnf_ind`, `dn_whnf_up_ind` keep their text); the agreement
+  relation gains one case (118.4); the comparator compares the instances of a
+  variance block up to its irrelevant positions and the arguments up to lifts,
+  which it does on erased terms already for every other lift rule.
+- B: orient the rule. Needs the erasure to forget the irrelevant positions of
+  a variance block, so `erase_annotations` takes the environment (it is a
+  closed function used by every file of the erasure series, about 15000 lines),
+  or `ea t = ea u` is weakened to an equivalence in all of them. Keeps the
+  content of `deep_type_ctor_agree`. Changes the erased calculus that the
+  untyped checker's completeness is stated on.
+- C: no cumulativity for a block that stores nothing at the level in its type
+  arguments. Not what was asked.
+
+A is taken because it is the only one that touches no proved theorem of the
+erasure series, and the declarative rule, its set model case and the model
+lemma are the same under A and B, so B stays reachable.
+
+### 118.4 The change to the content of `DeepTypeCtorInjStatement`
+
+The statement keeps its text. `deep_type_ctor_agree` gains one case. Old text
+of the two neighbouring cases, which keep it and stay the only cases for a
+block with `ind_variance = None`: see 116.1. New case:
+
+    Inductive under_lift : term -> term -> Type :=
+    | under_lift_here X : under_lift X X
+    | under_lift_up s s' X : under_lift X (tUp s s' X).
+
+    Inductive args_up_conv (conv : context -> term -> term -> term -> Type)
+        (Γ : context) : list term -> list term -> Type :=
+    | args_up_nil : args_up_conv conv Γ [] []
+    | args_up_cons a a' x y T l l' :
+        up_shape a x -> up_shape a' y -> conv Γ x y T ->
+        args_up_conv conv Γ l l' -> args_up_conv conv Γ (a :: l) (a' :: l').
+
+    | dtca_Ind_irr i u u' args args' mdecl idecl v A B :
+        declared_inductive Σ i mdecl idecl ->
+        ind_variance mdecl = Some v ->
+        consistent_instance_ext Σ mdecl.(ind_universes) u ->
+        consistent_instance_ext Σ mdecl.(ind_universes) u' ->
+        cmp_universe_instance_variance (eq_universe Σ) v u u' ->
+        args_up_conv (fun Δ x y T => convSpec0 typing Σ Δ x y T) Γ args args' ->
+        under_lift (tInd i u args) A ->
+        under_lift (tInd i u' args') B ->
+        deep_type_ctor_agree Σ Γ A B
+
+Why it is forced: pairs 1, 3 and 4 of 116.1 are weak head normal, typed,
+convertible by 118.2, and no old case relates them. Until the case is added the
+old content is refutable on any environment with a variance block inhabited at
+two instances, so the rule and the case land in one commit or not at all.
+`args_up_conv` is the right comparison for the arguments because two
+convertible nodes share a join (118.2): each pair of arguments has a common
+lift. This is the same move as `dtca_Prod`, which compares by `Chain` since
+note 37.
+
+### 118.5 The set model
+
+`conv_up_Ind` is sound by the model lemma of 116.4: lifts are the identity, so
+the two argument lists have one interpretation, the two instances give
+valuations that agree outside the irrelevant positions, and the block's
+interpretation ignores those (`bo_var`, proved for plain blocks; the
+environment field and the generic and nested constructions are the open part of
+step 3). It is read through one new hypothesis of `Section Sound`.
+
+### 118.6 Phase 2 (note 117) does not change this
+
+The coercion node of note 117 adds a term former and its own rules. It leaves
+`conv_up_Ind` as the case where no stored field moves; the model lemma is its
+ingredient (`fib_lfp_irr` is already stated for any transitive relation on
+valuations, so that a directed relation gives the inclusion). The Template
+elaboration keeps one place where "raise then commute" fails, where the
+coercion will be inserted.
+
 
 ## F. Spec changes awaiting review (condensed, from `fully-annotated-syntax`)
 
