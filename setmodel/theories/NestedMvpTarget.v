@@ -3843,6 +3843,67 @@ Proof.
   - by destruct (ind_indices b).
 Qed.
 
+(** Run 18 (M3b stage 2): the hole arm open in the block parameters and the
+    captures.  The abstracted key [a0] lives in the context of the key
+    arguments (the block parameters, then the capture telescope) extended by
+    the hole; that context is checked well formed in [D] ([mvp_wfctx_l]),
+    made of universe-closed assumptions, and [a0] is checked there by
+    [mvp_check_x].  The container parameter type read at [ui] is closed,
+    universe-closed and inferred in [D] (so it is free of the block).  The
+    hole reference [mvp_hole_ref #|caps| j] is the direct reference at the
+    block parameters, as for the run 15 arm. *)
+Definition mvp_hole_pctx (caps : list nested_binder) : context :=
+  md.(ind_params) ,,, nested_binders_context caps.
+
+Definition mvp_hole_arg_p_at (caps : list nested_binder) (ui : Instance.t) (a : term) (p : context_decl) (j : nat) (b : one_inductive_body) : bool :=
+  let H := mvp_hole_ref #|caps| j in
+  let Γ := mvp_hole_pctx caps in
+  let T := subst_instance ui p.(decl_type) in
+  let a0 := mvp_habs H 0 a in
+  (subst [H] 0 a0 == a) && closedu 0 a0 &&
+  is_nil b.(ind_indices) && mvp_sort_free b.(ind_sort) &&
+  closedn 0 T && closedu 0 T &&
+  isSome (mvp_infer_xa (lookup_global D) mvp_mono_inst mvp_sort_free [] T) &&
+  forallb is_assumption Γ && forallb (fun d => closedu 0 d.(decl_type)) Γ &&
+  mvp_wfctx_l (lookup_global D) mvp_mono_inst mvp_sort_free [] Γ &&
+  mvp_check_x (lookup_global D) mvp_mono_inst mvp_sort_free (Γ ,, mvp_hole_decl b.(ind_sort)) a0 (lift0 1 T).
+
+Definition mvp_hole_arg_p_mb (caps : list nested_binder) (ui : Instance.t) (a : term) (p : context_decl) : bool :=
+  existsb (fun j => match nth_error md.(ind_bodies) j with
+    | Some b => mvp_hole_arg_p_at caps ui a p j b
+    | None => false end) (seq 0 #|md.(ind_bodies)|).
+
+Lemma mvp_hole_arg_p_mb_inv caps ui a p : mvp_hole_arg_p_mb caps ui a p = true ->
+  ∑ j b a0, nth_error md.(ind_bodies) j = Some b /\ a = subst [mvp_hole_ref #|caps| j] 0 a0 /\
+    closedu 0 a0 /\ b.(ind_indices) = [] /\ mvp_sort_free b.(ind_sort) /\
+    closedn 0 (subst_instance ui p.(decl_type)) /\ closedu 0 (subst_instance ui p.(decl_type)) /\
+    isSome (mvp_infer_xa (lookup_global D) mvp_mono_inst mvp_sort_free [] (subst_instance ui p.(decl_type))) /\
+    forallb is_assumption (mvp_hole_pctx caps) /\ forallb (fun d => closedu 0 d.(decl_type)) (mvp_hole_pctx caps) /\
+    mvp_wfctx_l (lookup_global D) mvp_mono_inst mvp_sort_free [] (mvp_hole_pctx caps) /\
+    mvp_check_x (lookup_global D) mvp_mono_inst mvp_sort_free (mvp_hole_pctx caps ,, mvp_hole_decl b.(ind_sort)) a0
+      (lift0 1 (subst_instance ui p.(decl_type))).
+Proof.
+  rewrite /mvp_hole_arg_p_mb. intros h.
+  have [j _ hj] : { j : nat & In j (seq 0 #|md.(ind_bodies)|) & (match nth_error md.(ind_bodies) j with
+    | Some b => mvp_hole_arg_p_at caps ui a p j b | None => false end) = true }.
+  { move: h. generalize (seq 0 #|md.(ind_bodies)|). intros l h.
+    induction l as [|x l ih]; cbn [existsb] in h; [discriminate|].
+    move: h. set (f := match nth_error md.(ind_bodies) x with Some b => _ | None => false end).
+    destruct f eqn:hx; intros h.
+    - exists x; [now left|exact hx].
+    - destruct (ih h) as [y hy hy']. exists y; [now right|exact hy']. }
+  destruct (nth_error md.(ind_bodies) j) as [b|] eqn:hb; [|discriminate].
+  move: hj. rewrite /mvp_hole_arg_p_at. set (a0 := mvp_habs _ 0 a).
+  move/andP => [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [e cu] hi] hs] cT] cuT] hT] ha] hcu] hw] hc].
+  apply eqb_eq in e. exists j, b, a0. repeat split; try assumption.
+  - by rewrite e.
+  - by destruct (ind_indices b).
+Qed.
+
+(** Both hole arms. *)
+Definition mvp_hole_x_mb (caps : list nested_binder) (ui : Instance.t) (a : term) (p : context_decl) : bool :=
+  mvp_hole_arg_mb #|caps| ui a p || mvp_hole_arg_p_mb caps ui a p.
+
 (** Run 16 (table): a reduction certificate [c] of the copy-field table,
     checked on a key-specialised fixed field [t] with reduct [t'].  The
     target occurrence is abstracted to a hole ([mvp_habs] is untrusted, the
@@ -3920,8 +3981,192 @@ Proof.
   - by exists T.
 Qed.
 
-Definition mvp_arg_capb (caps : list nested_binder) (ui : Instance.t) (a : term) (p : context_decl) : bool :=
+(** Run 17 (M3a): the replay of a table certificate on a field that is open
+    in the earlier fields.  [Dl] lists the domain entries of the earlier
+    fields and of the captures, innermost first (the [fd ++ cd] of
+    [mvp_beta_fieldsb]).  Its longest prefix of closed, target-free,
+    universe-free entries of the [mvp_wfc] fragment ([mvp_dpre]) is read as
+    an assumption context ([mvp_dctx], sorts inferred, untrusted, checked by
+    [mvp_wfctx_l]); the abstracted field is inferred under that context plus
+    the hole binder, and the certificate is replayed there. *)
+Fixpoint mvp_wfct (k : nat) (t : term) : bool :=
+  match t with
+  | tRel n => n <? k
+  | tSort _ => true
+  | tProd _ _ _ A B => mvp_wfct k A && mvp_wfct (S k) B
+  | tInd ind _ args => negb (ind.(inductive_mind) == target) && forallb (mvp_wfct k) args
+  | tConst c _ => negb (c == target)
+  | _ => false
+  end.
+
+Definition mvp_dok (B : term) : bool := mvp_wfct 0 B && closedu 0 B.
+
+Fixpoint mvp_dpre (Dl : list term) : list term :=
+  match Dl with
+  | [] => []
+  | B :: Dl' => if mvp_dok B then B :: mvp_dpre Dl' else []
+  end.
+
+Fixpoint mvp_dctx (Dl : list term) : context :=
+  match Dl with
+  | [] => []
+  | B :: Dl' =>
+    let Γ' := mvp_dctx Dl' in
+    match mvp_infer_l (lookup_global D) mvp_mono_inst mvp_sort_free Γ' B with
+    | Some (tSort s) => vass {| binder_name := nAnon; binder_relevance := relevance_of_sort s |} s B :: Γ'
+    | _ => vass mvp_hole_name Sort.type0 B :: Γ'
+    end
+  end.
+
+Lemma mvp_dctx_nth Dl : forall i d, nth_error (mvp_dctx Dl) i = Some d ->
+  d.(decl_body) = None /\ nth_error Dl i = Some d.(decl_type).
+Proof.
+  induction Dl as [|B Dl IH]; intros i d; cbn; [by destruct i|].
+  destruct (mvp_infer_l _ _ _ _ B) as [[]|]; destruct i as [|i]; cbn; try (intros [= <-]; by split); apply IH.
+Qed.
+
+Lemma mvp_dctx_length Dl : #|mvp_dctx Dl| = #|Dl|.
+Proof.
+  induction Dl as [|B Dl IH]; cbn; [done|].
+  destruct (mvp_infer_l _ _ _ _ B) as [[]|]; cbn; by rewrite IH.
+Qed.
+
+Lemma mvp_dpre_nth Dl : forall i B, nth_error (mvp_dpre Dl) i = Some B ->
+  nth_error Dl i = Some B /\ mvp_dok B.
+Proof.
+  induction Dl as [|B0 Dl IH]; intros i B; cbn; [by destruct i|].
+  destruct (mvp_dok B0) eqn:hd; [|by destruct i]. destruct i as [|i]; cbn; [intros [= <-]; by split|apply IH].
+Qed.
+
+Definition mvp_tbl_dred_at (Dl : list term) (c : NestedMvpNorm.mvp_nc) (t t' : term) (j : nat) (b : one_inductive_body) : bool :=
+  let H := mvp_hole_ref 0 j in
+  let t0 := mvp_habs H 0 t in
+  let Γd := mvp_dctx (mvp_dpre Dl) in
+  is_nil md.(ind_params) && (subst [H] 0 t0 == t) && closedu 0 t0 &&
+  is_nil b.(ind_indices) && mvp_sort_free b.(ind_sort) &&
+  mvp_wfctx_l (lookup_global D) mvp_mono_inst mvp_sort_free [] Γd &&
+  isSome (mvp_infer_xa (lookup_global D) mvp_mono_inst mvp_sort_free (Γd ,, mvp_hole_decl b.(ind_sort)) t0) &&
+  match NestedMvpNorm.mvp_nred (lookup_global D) c t0 with
+  | Some t0' => (subst [H] 0 t0' == t') && closedu 0 t0'
+  | None => false end.
+
+Definition mvp_tbl_dredb (Dl : list term) (c : NestedMvpNorm.mvp_nc) (t t' : term) : bool :=
+  existsb (fun j => match nth_error md.(ind_bodies) j with
+    | Some b => mvp_tbl_dred_at Dl c t t' j b
+    | None => false end) (seq 0 #|md.(ind_bodies)|).
+
+(** Run 18 (M3b stage 2): the replay with block parameters.  The field
+    lives under the parameters, then the domain entries [Dl] (captures and
+    earlier fields, innermost first); all of [Dl] must be in the closed
+    prefix, the hole stands for the direct reference at the parameters
+    [mvp_hole_ref #|Dl| j], and the certificate is replayed under
+    [params ,,, Γd ,, hole], a context checked well formed in [D]. *)
+Definition mvp_tbl_dpred_at (Dl : list term) (c : NestedMvpNorm.mvp_nc) (t t' : term) (j : nat) (b : one_inductive_body) : bool :=
+  let H := mvp_hole_ref #|Dl| j in
+  let t0 := mvp_habs H 0 t in
+  let Γd := md.(ind_params) ,,, mvp_dctx (mvp_dpre Dl) in
+  (#|mvp_dpre Dl| == #|Dl|) && (subst [H] 0 t0 == t) && closedu 0 t0 &&
+  is_nil b.(ind_indices) && mvp_sort_free b.(ind_sort) &&
+  forallb is_assumption md.(ind_params) && forallb (fun d => closedu 0 d.(decl_type)) md.(ind_params) &&
+  mvp_wfctx_l (lookup_global D) mvp_mono_inst mvp_sort_free [] Γd &&
+  isSome (mvp_infer_xa (lookup_global D) mvp_mono_inst mvp_sort_free (Γd ,, mvp_hole_decl b.(ind_sort)) t0) &&
+  match NestedMvpNorm.mvp_nred (lookup_global D) c t0 with
+  | Some t0' => (subst [H] 0 t0' == t') && closedu 0 t0'
+  | None => false end.
+
+Definition mvp_tbl_dpredb (Dl : list term) (c : NestedMvpNorm.mvp_nc) (t t' : term) : bool :=
+  existsb (fun j => match nth_error md.(ind_bodies) j with
+    | Some b => mvp_tbl_dpred_at Dl c t t' j b
+    | None => false end) (seq 0 #|md.(ind_bodies)|).
+
+Lemma mvp_tbl_dpredb_inv Dl c t t' : mvp_tbl_dpredb Dl c t t' = true ->
+  ∑ j b t0 t0', nth_error md.(ind_bodies) j = Some b /\ #|mvp_dpre Dl| = #|Dl| /\
+    t = subst [mvp_hole_ref #|Dl| j] 0 t0 /\ t' = subst [mvp_hole_ref #|Dl| j] 0 t0' /\
+    closedu 0 t0 /\ closedu 0 t0' /\ b.(ind_indices) = [] /\ mvp_sort_free b.(ind_sort) /\
+    forallb is_assumption md.(ind_params) /\ forallb (fun d => closedu 0 d.(decl_type)) md.(ind_params) /\
+    mvp_wfctx_l (lookup_global D) mvp_mono_inst mvp_sort_free [] (md.(ind_params) ,,, mvp_dctx (mvp_dpre Dl)) /\
+    (exists T, mvp_infer_xa (lookup_global D) mvp_mono_inst mvp_sort_free
+       ((md.(ind_params) ,,, mvp_dctx (mvp_dpre Dl)) ,, mvp_hole_decl b.(ind_sort)) t0 = Some T) /\
+    NestedMvpNorm.mvp_nred (lookup_global D) c t0 = Some t0'.
+Proof.
+  rewrite /mvp_tbl_dpredb. intros h.
+  have [j _ hj] : { j : nat & In j (seq 0 #|md.(ind_bodies)|) & (match nth_error md.(ind_bodies) j with
+    | Some b => mvp_tbl_dpred_at Dl c t t' j b | None => false end) = true }.
+  { move: h. generalize (seq 0 #|md.(ind_bodies)|). intros l h.
+    induction l as [|x l ih]; cbn [existsb] in h; [discriminate|].
+    move: h. set (f := match nth_error md.(ind_bodies) x with Some b => _ | None => false end).
+    destruct f eqn:hx; intros h.
+    - exists x; [now left|exact hx].
+    - destruct (ih h) as [y hy hy']. exists y; [now right|exact hy']. }
+  destruct (nth_error md.(ind_bodies) j) as [b|] eqn:hb; [|discriminate].
+  move: hj. rewrite /mvp_tbl_dpred_at. set (t0 := mvp_habs _ 0 t).
+  destruct (mvp_infer_xa _ _ _ _ t0) as [T|] eqn:hT; [|by rewrite !andb_false_r andb_false_l].
+  destruct (NestedMvpNorm.mvp_nred _ c t0) as [t0'|] eqn:hr; [|by rewrite andb_false_r].
+  move/andP => [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [hl e] c2] hi] hs] ha] hcu] hw] _] /andP [e' c3]].
+  apply eqb_eq in e. apply eqb_eq in e'. apply eqb_eq in hl. exists j, b, t0, t0'. repeat split; try assumption.
+  - by rewrite e.
+  - by rewrite e'.
+  - by destruct (ind_indices b).
+  - by exists T.
+Qed.
+
+(** The run 17 oracle, kept under its own name: the run 16 replay (under
+    the hole alone) or the replay under the earlier-field context. *)
+Definition mvp_nokdb_r17 (Dl : list term) (t t' : term) : bool :=
+  match mvp_ftcert t with Some c => mvp_tbl_redb c t t' || mvp_tbl_dredb Dl c t t' | None => false end.
+
+(** Run 18: the oracle read by the model certificate, with the replay
+    under the block parameters added. *)
+Definition mvp_nokdb (Dl : list term) (t t' : term) : bool :=
+  match mvp_ftcert t with Some c => mvp_tbl_redb c t t' || mvp_tbl_dredb Dl c t t' || mvp_tbl_dpredb Dl c t t' | None => false end.
+
+Lemma mvp_nokdb_of_r17 Dl t t' : mvp_nokdb_r17 Dl t t' -> mvp_nokdb Dl t t'.
+Proof. rewrite /mvp_nokdb_r17 /mvp_nokdb. destruct (mvp_ftcert t); [|done]. by move=> ->. Qed.
+
+Lemma mvp_nokdb_of_nokb Dl t t' : mvp_nokb t t' -> mvp_nokdb Dl t t'.
+Proof. rewrite /mvp_nokb /mvp_nokdb. destruct (mvp_ftcert t); [|done]. by move=> ->. Qed.
+
+Lemma mvp_tbl_dredb_inv Dl c t t' : mvp_tbl_dredb Dl c t t' = true ->
+  ∑ j b t0 t0', nth_error md.(ind_bodies) j = Some b /\ md.(ind_params) = [] /\
+    t = subst [mvp_hole_ref 0 j] 0 t0 /\ t' = subst [mvp_hole_ref 0 j] 0 t0' /\
+    closedu 0 t0 /\ closedu 0 t0' /\ b.(ind_indices) = [] /\ mvp_sort_free b.(ind_sort) /\
+    mvp_wfctx_l (lookup_global D) mvp_mono_inst mvp_sort_free [] (mvp_dctx (mvp_dpre Dl)) /\
+    (exists T, mvp_infer_xa (lookup_global D) mvp_mono_inst mvp_sort_free
+       (mvp_dctx (mvp_dpre Dl) ,, mvp_hole_decl b.(ind_sort)) t0 = Some T) /\
+    NestedMvpNorm.mvp_nred (lookup_global D) c t0 = Some t0'.
+Proof.
+  rewrite /mvp_tbl_dredb. intros h.
+  have [j _ hj] : { j : nat & In j (seq 0 #|md.(ind_bodies)|) & (match nth_error md.(ind_bodies) j with
+    | Some b => mvp_tbl_dred_at Dl c t t' j b | None => false end) = true }.
+  { move: h. generalize (seq 0 #|md.(ind_bodies)|). intros l h.
+    induction l as [|x l ih]; cbn [existsb] in h; [discriminate|].
+    move: h. set (f := match nth_error md.(ind_bodies) x with Some b => _ | None => false end).
+    destruct f eqn:hx; intros h.
+    - exists x; [now left|exact hx].
+    - destruct (ih h) as [y hy hy']. exists y; [now right|exact hy']. }
+  destruct (nth_error md.(ind_bodies) j) as [b|] eqn:hb; [|discriminate].
+  move: hj. rewrite /mvp_tbl_dred_at. set (t0 := mvp_habs _ 0 t).
+  destruct (mvp_infer_xa _ _ _ _ t0) as [T|] eqn:hT; [|by rewrite !andb_false_r andb_false_l].
+  destruct (NestedMvpNorm.mvp_nred _ c t0) as [t0'|] eqn:hr; [|by rewrite andb_false_r].
+  move/andP => [/andP [/andP [/andP [/andP [/andP [/andP [hp e] c2] hi] hs] hw] _] /andP [e' c3]].
+  apply eqb_eq in e. apply eqb_eq in e'. exists j, b, t0, t0'. repeat split; try assumption.
+  - by destruct (ind_params md).
+  - by rewrite e.
+  - by rewrite e'.
+  - by destruct (ind_indices b).
+  - by exists T.
+Qed.
+
+(** The run 15 to run 17 check, kept under its own name. *)
+Definition mvp_arg_r17_capb (caps : list nested_binder) (ui : Instance.t) (a : term) (p : context_decl) : bool :=
   mvp_arg_r14_capb caps ui a p || mvp_hole_arg_mb #|caps| ui a p.
+
+(** Run 18: the parameter-open hole arm added ([mvp_hole_x_mb]). *)
+Definition mvp_arg_capb (caps : list nested_binder) (ui : Instance.t) (a : term) (p : context_decl) : bool :=
+  mvp_arg_r14_capb caps ui a p || mvp_hole_x_mb caps ui a p.
+
+Lemma mvp_arg_capb_of_r17 caps ui a p : mvp_arg_r17_capb caps ui a p -> mvp_arg_capb caps ui a p.
+Proof. rewrite /mvp_arg_r17_capb /mvp_arg_capb /mvp_hole_x_mb. by move=> /orP [->|->]; rewrite ?orb_true_r. Qed.
 
 Lemma mvp_arg_capb_of_r14 caps ui a p : mvp_arg_r14_capb caps ui a p -> mvp_arg_capb caps ui a p.
 Proof. rewrite /mvp_arg_capb. by move=> ->. Qed.
@@ -5170,6 +5415,64 @@ Proof.
   intros h e. destruct (mvp_beta_fieldb_some _ _ _ _ _ _ _ _ h e) as [h1 h2]. split; [exact h1|].
   move: h2. rewrite /mvp_beta_noalt orb_false_r. by move=> /andP [_ h2].
 Qed.
+
+(** Run 17 (M3a): the per-field check of the copy-field table.  It walks the
+    fields of every container constructor of every key as
+    [mvp_beta_fieldsb] does (the same [fd]), and asks, for a fixed field the
+    β recogniser leaves alone and the table reduces, the replay
+    [mvp_nokdb] with the domain entries [fd ++ cd] of that field.  It
+    replaces the per-table [mvp_tbl_okb], which implies it
+    ([mvp_tbl_fok_of_okb]). *)
+Definition mvp_tbl_fieldb (Dl : list term) (X : term) : bool :=
+  match mvp_beta target X with
+  | Some _ => true
+  | None =>
+    match mvp_ftcert X with
+    | Some c => match NestedMvpNorm.mvp_nred (lookup_global Σ) c X with
+                | Some t' => mvp_nokdb Σ target md Dl X t'
+                | None => true end
+    | None => true
+    end
+  end.
+
+Fixpoint mvp_tbl_fieldsb (k : mvp_key) (cd fd : list term) (q : nat) (T : context) : bool :=
+  match T with
+  | [] => true
+  | dc :: T => mvp_tbl_fieldb (fd ++ cd) (mvp_beta_spec k q dc.(decl_type)) &&
+      mvp_tbl_fieldsb k cd (mvp_beta_fdom k q dc :: fd) (S q) T
+  end.
+
+Definition mvp_tbl_fok : bool :=
+  forallb (fun k => match mvp_container Σ k with
+    | Some cmd => mvp_ctors_allb cmd (mvp_tbl_fieldsb k (mvp_cap_doms (mvp_key_caps Σ kn target md k)) [] 0)
+    | None => true end) (mvp_keys Σ kn target md).
+
+Lemma mvp_tbl_fieldb_of_okb Dl X : mvp_tbl_okb Σ target md -> mvp_tbl_fieldb Dl X.
+Proof.
+  intros hok. rewrite /mvp_tbl_fieldb. destruct (mvp_beta target X); [done|].
+  destruct (mvp_ftcert X) as [c|] eqn:hc; [|done].
+  destruct (NestedMvpNorm.mvp_nred _ c X) as [t'|] eqn:hr; [|done].
+  exact (mvp_nokdb_of_nokb _ _ _ _ _ _ (mvp_tbl_okb_nokb _ _ _ _ _ _ hok hc hr)).
+Qed.
+
+Lemma mvp_tbl_fieldsb_of_okb k cd T : forall fd q, mvp_tbl_okb Σ target md -> mvp_tbl_fieldsb k cd fd q T.
+Proof.
+  induction T as [|dc T IH]; intros fd q hok; cbn [mvp_tbl_fieldsb]; [done|].
+  by rewrite (mvp_tbl_fieldb_of_okb _ _ hok) IH.
+Qed.
+
+Lemma mvp_tbl_fok_of_okb : mvp_tbl_okb Σ target md -> mvp_tbl_fok.
+Proof.
+  intros hok. apply forallb_forall. intros k _. destruct (mvp_container Σ k) as [cmd|]; [|done].
+  apply mvp_ctors_allb_spec. intros. by apply mvp_tbl_fieldsb_of_okb.
+Qed.
+
+Lemma mvp_tbl_fok_nil (hft : mvp_ftl = []) : mvp_tbl_fok.
+Proof. apply mvp_tbl_fok_of_okb. exact (mvp_tbl_okb_nil _ _ _ hft). Qed.
+
+Lemma mvp_tbl_fok_key k cmd : mvp_tbl_fok -> In k (mvp_keys Σ kn target md) -> mvp_container Σ k = Some cmd ->
+  mvp_ctors_allb cmd (mvp_tbl_fieldsb k (mvp_cap_doms (mvp_key_caps Σ kn target md k)) [] 0).
+Proof. intros h hin hc. have := proj1 (forallb_forall _ _) h k hin. by rewrite hc. Qed.
 
 End BetaChecks.
 

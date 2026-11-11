@@ -10107,6 +10107,130 @@ Admitted/admit/Axiom/Parameter in the diffs.
 
 ### Item 3, run 11 stage 3: M1 measured, design note for normalization interleaved with copies, 2026-11-11
 
+**RESUME HERE (run 18: M3b DONE; real block re-measured; let-in (ii) DEFERRED, 2026-11-11).**
+Commit `360d31930` (M3b stage 2) plus the docs commit of this run.
+- M3b stage 2 (`360d31930`), all `old || new`, old forms frozen by name:
+  - Hole arm open in parameters and captures. NestedMvpTarget: `mvp_hole_pctx caps := params ,,, nested_binders_context caps`,
+    `mvp_hole_arg_p_at` / `mvp_hole_arg_p_mb` (+ `_inv`): round trip of `mvp_habs`, `closedu` of `a0` (no `closedn`),
+    no indices, `mvp_sort_free`, `closedn 0`/`closedu 0`/inferred type, assumption + closedu + `mvp_wfctx_l` context,
+    `mvp_check_x` under `pctx ,, hole`. `mvp_hole_x_mb := mvp_hole_arg_mb || mvp_hole_arg_p_mb`;
+    `mvp_arg_capb := r14 || mvp_hole_x_mb`; frozen `mvp_arg_r17_capb`, lemma `mvp_arg_capb_of_r17`.
+  - Table replay with block parameters: `mvp_tbl_dpred_at` / `mvp_tbl_dpredb` (+ `_inv`), replay under
+    `params ,,, mvp_dctx (mvp_dpre Dl) ,, hole` with `H := mvp_hole_ref #|Dl| j`; `mvp_nokdb := redb || dredb || dpredb`;
+    frozen `mvp_nokdb_r17`, lemmas `mvp_nokdb_of_r17`, `mvp_nokdb_of_nokb`.
+  - Model: CtorTyping `copy_arg_tgt_hole_p` (dispatch in `copy_arg_tgt_g`); TauSource `tau_hole_p_arg`,
+    `tau_hole_p_mem`, `tau_hole_p_typed/_inv/_not_copy/_not_lamcopy`, `tau_hole_x_not_copy/_not_lamcopy`,
+    `tau_hole_p_of_mb`, `tau_tsat_sat_ctx_g`, `tau_dctx_sat_app`; `tau_nok_sound` generalised (parameter
+    valuation `P := penv gt w mt Bs`, hypotheses `hXP`, `hPs`), old one kept as `tau_nok_sound_r17`.
+    RESTATED internal lemmas: `tau_arg_g` (third disjunct), TauCorr Context `hnok` (extra premise
+    `forall i, γ (#|D|+i) ≡ penv gt wt mt Bs i`, discharged in `tau_spec_beta` by `tau_ienv_shift`).
+  - Tests (ModelNestedEnvTests, `vm_compute`): `r18_M3b_tbl` = (None, true, true, true, false) (fok vacuous on
+    the empty table, `nested_tbl_okb []` false); `r18_M3b_env`: `mvp_env_okb_n` with entry true, `[]` false, wrong
+    cert false, `_r16` false; `r18_previous`: M2, M3a, M3a with both tables true; `r18_M3b_neighbours`: key open
+    in the earlier field `l` refused by the replay; `r17_neighbours` now (true,true).
+  - WIDENING (inferred, flagged): the hole arm is reached through the shared `mvp_arg_capb`, so the frozen
+    whole-gate forms (`mvp_env_okb`, `_n_r16`, ...) that call it widen too, as in stage 1. Observed:
+    `par_accepted` was (false,false,false,true,false,true), now (false,true,true,true,true,true);
+    `par_args_flag` was ([false],[false],[true],[true]), now all [true] (parameter-variable key `nbox n (Tree n)`
+    accepted without the universe oracle). Comments in the tests record the old values.
+  - `fullchain_g7.sh r18` at `360d31930`: all 8 directories status 0 but nothing rebuilt (already built by mkall,
+    no upstream change); `tus`, `sharing` pass; `tnp` fails with the known `expected 15 PCUIC typing constructors, found 18` (not ours).
+  - Checked: `mkall` exit 0; PA10 (17 public theorems): 60 names = 27 `Z.*` + 33 primitive; no
+    Admitted/admit/Axiom/Parameter/fuel in the diff; public statements untouched.
+- Real `typing` block, probes only (scratch `r21/H.v`, `HA.v`, `run1.sh`/`run1a.sh`; never the whole env):
+  - Ten conjuncts (orc none, empty table): `[F;T;T;F;F;F;T;F;F;F]` unchanged. `copies_validb` (820 s) and
+    `copy_capb` (693 s) are much slower than before (14-90 s): perf note, likely the new hole_p arm.
+  - Keys (5): All_local_env, ctx_inst, case_side_conditions, case_branch_typing, primitive_typing_hyps.
+  - `mvp_fields_okb` false lines: 10 (was 28): Prod 7, Lambda 8, LetIn 9, App 9, Fix 8, 9, 11, CoFix 8, 9,
+    Conv 8. The 8 `All_local_env` fields and Case 15/16 now pass the field check (they fail later, below).
+  - Per-constructor: shape and deps fail only at `type_Case` (let-in fields 10, 11); late fails Rel 5, Case 17,
+    Proj 16/17, Fix 6-11, CoFix 6-10, Prim 6/8; lead fails Ind 10, Construct 12, Proj 15, Prim 9; indexed (res)
+    fails Rel, Const, Ind, Case, Proj, Fix, CoFix, Prim.
+  - Classified table (what blocks each now; precise failing check):
+
+| fields | blocked by now | precise check |
+|---|---|---|
+| Prod 7, Lambda 8, LetIn 9, App 9 | class (c) | source field is a β-redex `(λ Σ Γ. lift_typing0 ..) #6 #5 (Judge ..)`, not `mvp_iocc`; certified normalization stops at ι on `Some term x` (constructor instance/parameter `term` vs `tUp term`) |
+| Fix 8, 9, CoFix 8, 9 | arity-lift (E-β) | β refused: application node annotations vs lambda codomain `Type@{..}` |
+| Fix 11 (NEW) | arity-lift (E-β) | certificate built: δ `on_obligation` accepted, then `mvp_nbeta` refuses: `sA`, `A` differ only in universes (same skeleton), `B`/`B'` differ (domain `Π context Π term Π term Type@{FixObligation.77}` vs the lifted `typing` lambda) |
+| Conv 8 | other gate gap: `mvp_icontainer convSpec0` false | `ind_npars_rec` 4 vs `ind_npars` 5 (one nonuniform parameter) and let-in fields in 3 of 41 constructors; nothing to reduce, so no certificate applies |
+| 8 `All_local_env` fields, Case 15/16 | key All_local_env: arity-lift then class (c) (as before) | `mvp_args_capb` arg 0 `λ Γ. lift_typing0 (λ..Up typing)`: constant `lift_typing0` in the key (no arm; δ only in the normalizing arm) |
+| Case 10, 11 | let-in (DEFERRED) | `mvp_source_shapeb`, `mvp_deps_capb`, `mvp_norm_decl` (`decl_body = Some` refused) |
+| key ctx_inst (Ind 10, Construct 12, Proj 15) | other gate gap (lead/index) | args pass with `ue = Some levels`; fails `mvp_copy_lead_cvb` and `mvp_beta_idx_okb` (all β fields pass); old class CONV + (c) |
+| key primitive_typing_hyps (Prim 9) | needs a real oracle, then lead/β | args pass only under a permissive oracle (`mvp_par_arg_okb` needs `mvp_extb`, the Up needs `mvp_upb`); then `mvp_copy_lead_cvb` false, `mvp_beta_idx_okb` false, `prim_array_hyps` fields 2, 3 refused by `mvp_beta_fieldb` |
+| keys case_side_conditions / case_branch_typing (Case 15/16) | key-argument gaps | telescope false; arg 1 is `λ.λ. Up(All_local_env (λ. lift_typing0 ..) #0)` (container of the block as key arg, no arm); case_branch_typing arg 2 binds `context` where the parameter says `list context_decl` (syntactic `A' == A`, needs δ) |
+
+  - Certificates: none would be accepted on the real block now. Source-field certificates are read only by
+    the normalizing arm (`mvp_nested_norm_okb`), which refuses the block at the let-in fields (Case 10, 11) before
+    anything else; copy-field certificates (table arm) need `mvp_nested_cap_okb` on the unnormalized block, which
+    fails at `fields_okb` (10 lines above). Field level: Fix 11 certificate replays 1 step then hits the β above;
+    Conv 8 has no redex.
+- Let-in (ii): DEFERRED (coordinator). Consumers Case 10, 11 also sit behind class (c). Scope found: source-shape
+  check `mvp_source_shapeb` (NestedMvpTarget:248), the view language, the compiler, the τ pipeline, the
+  normalizing pass (`mvp_norm_decl`, `nconv_ctx`/`tconv_ctx`, norm lemmas, strip pass), `mvp_deps_capb`.
+- Next (decisions): (1) whether the widening of the plain gates through `mvp_arg_capb` is acceptable (else
+  split a `_x`-only hole arm); (2) nonuniform container parameter + let-in container fields (`convSpec0`);
+  (3) constants in key arguments (`lift_typing0`, `context`), i.e. δ in the cap gate; (4) perf of
+  `copies_validb`/`copy_capb` on the real block.
+
+Previous **RESUME HERE (run 17: M3a DONE; let-in (ii) blocked upstream; M3b stage 1 done, stage 2 needs the hole arm and the replay opened in the parameters, 2026-11-11).**
+Commits `6f1cd8bb1` (M3a) and the run 17 stage 2 commit (M3b recogniser, docs).
+- M3a (`6f1cd8bb1`). The copy-field replay now runs per field, under the earlier fields.
+  - NestedMvpTarget (CopyChecks): `mvp_wfct` (the `mvp_wfc` fragment, target-free), `mvp_dok`, `mvp_dpre`
+    (longest prefix of usable domain entries), the untrusted context `mvp_dctx` (sorts from `mvp_infer_l`),
+    `mvp_tbl_dred_at`/`mvp_tbl_dredb` (replay under `mvp_dctx (mvp_dpre Dl) ,, hole`, checked by
+    `mvp_wfctx_l` and `mvp_infer_xa`), `mvp_nokdb Dl := nokb-replay || D-replay`, `mvp_nokdb_of_nokb`,
+    `mvp_tbl_dredb_inv`.
+  - NestedMvpTarget (BetaChecks): per-field gate `mvp_tbl_fieldb`/`mvp_tbl_fieldsb` (walks the fields with the
+    same `fd` as `mvp_beta_fieldsb`, domain list `fd ++ mvp_cap_doms caps`), `mvp_tbl_fok` (over keys and
+    container constructors). Old implies new: `mvp_tbl_fok_of_okb`; `mvp_tbl_fok_nil`; `mvp_tbl_fok_key`.
+  - Internal restatements (public statements unchanged): TauCorr `nok : list term -> term -> term -> bool`
+    with `hnok` assuming membership of the domain entries; `tau_ifield_certb` uses
+    `nok (fd ++ List.rev capTs)`; new `tau_dom_mem` (the membership part factored out of `tau_spec_beta`).
+    TauCert: section hypothesis `mvp_tbl_okb` replaced by `mvp_tbl_fok` (after `hin`), `tau_copy_ifield(s)_certb`
+    take the per-field facts. TauSource: old `tau_nok_sound` kept as `tau_nok_sound_r16`; new `tau_nok_sound`
+    for `mvp_nokdb` (`tau_wfct_wfm`, `tau_wfct_wfc`, `tau_dctx_sat`, `tau_dom_g0`). `mvp_nokb` became
+    `mvp_nokdb` in the TauSource/NewInd/Env statements; `nested_tau_cons_checked(_gen)` take `mvp_tbl_fok`.
+  - ModelNestedEnv (Normalizing): `mvp_nested_tbl_okb := mvp_tbl_fok && cap`; run 16 frozen as
+    `mvp_nested_tbl_okb_r16`, `mvp_env_okb_n_r16`, `nested_env_model_n_r16`; `mvp_nested_tbl_okb_of_r16`,
+    `mvp_env_okb_n_of_r16`. `genv_checked_n` is textually unchanged (the table arm already read `genv_tbl_step`).
+  - Tests: `r17_M3a_tbl`, `r17_M3a_env`, `r17_neighbours` (M3a accepted with the entry, refused without, refused
+    by the r16 gate, refused with a wrong certificate; M2 accepted by both r16 and r17 gates; M3b refused).
+- Let-in (ii): NOT done; it cannot flip anything alone. Probe `scratchpad/r18/L1.v` (M3a plus a closed let-in
+  field `vdef _ t0 0 nat` at positions 0/1/2): every variant fails `mvp_source_shapeb` (NestedMvpTarget.v:248,
+  every constructor field must be an assumption), which is the first conjunct of `mvp_nested_cap_checksb`
+  (ModelNestedEnv:216) and also holds for the normalized block `md'` of the normalizing arm. The view language
+  (`NestedSupportedTarget`, `nested_constructor_fields`) is assumption-only too. Extending
+  `nb_env_model_cons_tele`/`tele_ceqv` to let-ins (the transport `teqv` already handles equal bodies) would also
+  need `mvp_norm_decl` (returns `None` on a let-in), `nconv_ctx`/`tconv_ctx` (vass only) and the lemmas
+  `nconv_it_mkProd`, `nconv_wf`, `nconv_sorts`, `mvp_norm_on_constructor`, `mvp_norm_cover`,
+  `mvp_norm_on_inductive`, `mvp_norm_fields`, `nconv_tconv`, the strip pass, and then let-in fields through
+  the view/compile/tau pipeline. DECISION NEEDED (scope).
+- M3b stage 1 (this commit). NestedMvpIContainer: `mvp_opq_arg := mvp_opq_arg_r16 || mvp_opq_arg_p`
+  (`mvp_opq_arg_p`: `fun x : A => t`, `A` block-free, `t` mentions the block, no closedness), frozen
+  `mvp_opq_arg_r16`, `mvp_key_arg_x_r16`, lemmas `mvp_opq_arg_of_r16`, `mvp_key_arg_x_of_r16`. The recogniser
+  is only a filter (the cap gate checks the abstracted key). On a field accepted before, `mvp_iocc` is
+  unchanged (the new disjunct needs a block-mentioning argument, which the old gate accepted only through the
+  old recogniser), so previous targets are unchanged; as at run 14 no `_eq` lemma through the compiler.
+  - Test `r17_M3b_keys`: M3b now has one key and `mvp_fields_okb` is true.
+  - Measurement pins changed: `NestedMvpReannotTests.ra_typing_rec_sorts`/`ra_typing_cap_sorts` (the refused
+    native block now has 5 keys instead of 2: All_local_env, ctx_inst, case_side_conditions,
+    case_branch_typing, primitive_typing_hyps; rec sorts placeholder [F;F;T;T;T] / reannot all T; cap sorts
+    placeholder all T / reannot all F).
+  - Probe `scratchpad/r19/M3b.v` with the entry `(r17_sf key, r17_cert)`: of the eleven cap-check conjuncts
+    only `mvp_copy_capb` is false, and inside it only `mvp_args_capb` (the hole arm `mvp_hole_arg_at` requires
+    `closedn 1 a0`; M3b's abstracted key mentions the parameter `n`). `mvp_beta = None`, the certificate
+    reduces, and `mvp_tbl_fok` is false (the replay `mvp_tbl_dred_at` requires `ind_params = []`).
+- M3b stage 2 (NOT started; plan, no trust change): (1) a hole arm open in the block parameters and the
+  captures: check `a0` with `mvp_check_x` under `md.(ind_params) ,,, nested_binders_context caps ,, hole`
+  (hole reference `mvp_hole_ref #|caps| j`, already the form used), with a `mvp_wfctx_l` check of that context
+  in `D`; consumers `copy_arg_tgt_hole` (NestedMvpCtorTyping ~2700: simpler, no weakening step),
+  `tau_hole_arg`/`tau_hole_mem`/`tau_hole_inv`/`tau_hole_of_mb` (ModelNestedTauSource 245, 403, 713, 764: need
+  `sat_ctx` of the parameters and captures under `Ecap`, from `tau_cap_env_pars`/`penv` and `cs_fit`); old arm
+  frozen, `old || new`. (2) the table replay with parameters: the field valuation must also cover the block
+  parameters (extend the `hnok` membership hypothesis past `fd ++ rev capTs`), replay under
+  `params ,,, D-prefix ,, hole`. Each is a few hundred lines in TauSource/CtorTyping.
+
 **RESUME HERE (run 16 stage 5, probes only: synthetic M3 measured, 2026-11-11).**
 Probe `scratchpad/r17/M3.v` (not committed). Container `zall (A : Type0) (P : A -> Type0) : list A -> Type0`
 (`znil`, `zcons (a : A) (p : P a) (l : list A) (v : zall A P l)`); constant

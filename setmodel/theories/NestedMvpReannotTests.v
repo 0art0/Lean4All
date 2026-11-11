@@ -158,9 +158,16 @@ Definition ra_rec_sortsb rest tg md : list bool :=
 Example ra_typing_copy_sorts :
   (mvp_copy_sorts_okb ra_rest0 ra_kn ra_tg0 typing_block, mvp_copy_sorts_okb ra_rest ra_kn ra_tg ra_typing) = (false, true).
 Proof. vm_compute. reflexivity. Qed.
+(** Run 17 (M3b): the parameter-open opaque key recogniser
+    ([mvp_opq_arg_p]) adds three keys of the (refused) native block: the
+    [All_local_env] key and the [case_side_conditions]/[case_branch_typing]
+    keys, next to [ctx_inst] and [primitive_typing_hyps] (five keys instead
+    of two; before run 17 the lists below were [([false; true], [true;
+    true])] and [([true; true], [false; false])]). *)
 Example ra_typing_rec_sorts :
-  (ra_rec_sortsb ra_rest0 ra_tg0 typing_block, ra_rec_sortsb ra_rest ra_tg ra_typing) = ([false; true], [true; true]).
+  (ra_rec_sortsb ra_rest0 ra_tg0 typing_block, ra_rec_sortsb ra_rest ra_tg ra_typing) =
+  ([false; false; true; true; true], [true; true; true; true; true]).
 Proof. vm_compute. reflexivity. Qed.
 Example ra_typing_cap_sorts :
-  (ra_cap_sortsb ra_rest0 ra_tg0 typing_block, ra_cap_sortsb ra_rest ra_tg ra_typing) = ([true; true], [false; false]).
+  (ra_cap_sortsb ra_rest0 ra_tg0 typing_block, ra_cap_sortsb ra_rest ra_tg ra_typing) = ([true; true; true; true; true], [false; false; false; false; false]).
 Proof. vm_compute. reflexivity. Qed.

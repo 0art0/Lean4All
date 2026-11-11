@@ -601,22 +601,52 @@ Definition mvp_key_arg_x_r13 (Σ : global_declarations) (kn : kername) (a : term
     a syntactic filter: the key argument is compiled by renaming
     ([mvp_arg_old]) and checked against the container's parameter type by
     the cap gate ([mvp_args_capb]), which the model relies on. *)
-Definition mvp_opq_arg (kn : kername) (a : term) : bool :=
+Definition mvp_opq_arg_r16 (kn : kername) (a : term) : bool :=
   match a with
   | tLambda _ _ _ A _ t => no_ind_occ kn A && closedn 0 A && closedn 1 t && negb (no_ind_occ kn t)
   | _ => false
   end.
 
+(** Run 17 (M3b): an opaque lambda key open in the block parameters or the
+    earlier fields, [fun x : A => t] with [A] block-free and [t] mentioning
+    the block.  Like the run 14 one ([mvp_opq_arg_r16], kept by name) it is
+    only a syntactic filter: the open variables of the key are those of any
+    key argument (parameters are lifted over the captures by
+    [mvp_abstract], earlier fields are captured), and the abstracted key is
+    checked against the container's parameter type by the cap gate. *)
+Definition mvp_opq_arg_p (kn : kername) (a : term) : bool :=
+  match a with
+  | tLambda _ _ _ A _ t => no_ind_occ kn A && negb (no_ind_occ kn t)
+  | _ => false
+  end.
+
+Definition mvp_opq_arg (kn : kername) (a : term) : bool := mvp_opq_arg_r16 kn a || mvp_opq_arg_p kn a.
+
+Lemma mvp_opq_arg_of_r16 kn a : mvp_opq_arg_r16 kn a = true -> mvp_opq_arg kn a = true.
+Proof. rewrite /mvp_opq_arg. by move=> ->. Qed.
+
 Definition mvp_key_arg_x (Σ : global_declarations) (kn : kername) (a : term) : bool :=
   mvp_key_arg kn a || mvp_inner_x Σ kn a || mvp_opq_arg kn a.
+
+(** The run 14 to run 16 key recogniser, kept literally under the suffix
+    [_r16] ([mvp_key_arg_x_of_r16]). *)
+Definition mvp_key_arg_x_r16 (Σ : global_declarations) (kn : kername) (a : term) : bool :=
+  mvp_key_arg kn a || mvp_inner_x Σ kn a || mvp_opq_arg_r16 kn a.
+
+Lemma mvp_key_arg_x_of_r16 Σ kn a : mvp_key_arg_x_r16 Σ kn a = true -> mvp_key_arg_x Σ kn a = true.
+Proof.
+  rewrite /mvp_key_arg_x_r16 /mvp_key_arg_x. move=> /orP [->|h]; [done|].
+  by rewrite (mvp_opq_arg_of_r16 _ _ h) orb_true_r.
+Qed.
 
 Lemma mvp_key_arg_x_of_r13 Σ kn a : mvp_key_arg_x_r13 Σ kn a = true -> mvp_key_arg_x Σ kn a = true.
 Proof. rewrite /mvp_key_arg_x_r13 /mvp_key_arg_x. by move=> ->. Qed.
 
 Lemma mvp_opq_arg_occ kn a : mvp_opq_arg kn a = true -> no_ind_occ kn a = false.
 Proof.
-  destruct a; try discriminate. cbn [mvp_opq_arg].
-  move=> /andP [_ h]. cbn. move: h. destruct (no_ind_occ kn a3); [discriminate|]. by rewrite !andb_false_r.
+  destruct a; try discriminate. rewrite /mvp_opq_arg. cbn [mvp_opq_arg_r16 mvp_opq_arg_p].
+  move=> /orP [/andP [_ h]|/andP [_ h]]; cbn; move: h; destruct (no_ind_occ kn a3); try discriminate;
+    by rewrite !andb_false_r.
 Qed.
 
 Definition mvp_iocc (Σ : global_declarations) (kn : kername) (t : term) : bool :=

@@ -287,8 +287,14 @@ Context (xok : term -> term -> bool)
 (** Run 16 (table): a checked reduction oracle on key-specialised fixed
     fields, sound as an equality of denotations ([nok := fun _ _ => false]
     is the previous certificate). *)
-Context (nok : term -> term -> bool)
- (hnok : forall γ t t', nok t t' = true -> interp g' wt γ t ≡ interp g' wt γ t').
+(** Run 17 (M3a): the oracle reads the domain entries [D] of the earlier
+    fields and captures; its soundness may assume that the environment
+    inhabits the closed ones.  Run 18 (M3b): and that past [D] it is the
+    environment of the target parameters. *)
+Context (nok : list term -> term -> term -> bool)
+ (hnok : forall D γ t t', (forall i B, nth_error D i = Some B -> mvp_wfc 0 B = true -> γ i ∈ interp g' wt junk B) ->
+    (forall i, γ (#|D| + i) ≡ penv gt wt mt Bs i) ->
+    nok D t t' = true -> interp g' wt γ t ≡ interp g' wt γ t').
 
 Definition tau_spec q (t : term) : term := subst (List.rev key) q (subst_instance uc t).
 Definition tau_idx_certb q (ic it : list term) : bool :=
@@ -304,7 +310,7 @@ Definition tau_ifield_certb (fd : list term) q (tc tt : term) : bool :=
  | ik_fixed, _ => tau_free tg (q + cmd.(ind_npars)) tc &&
      ((tt == tau_spec q tc) ||
       (mvp_beta_okb (mvp_wfc 0) xok (fd ++ List.rev capTs) (tau_spec q tc) &&
-       (Some tt == mvp_beta tg (tau_spec q tc))) || nok (tau_spec q tc) tt)
+       (Some tt == mvp_beta tg (tau_spec q tc))) || nok (fd ++ List.rev capTs) (tau_spec q tc) tt)
  | _, _ => false
  end.
 Fixpoint tau_ifields_certb (fd : list term) q (Tc Tt : context) (ic it : list term) : bool :=
@@ -373,24 +379,18 @@ Proof.
  apply interp_ext. intro i. destruct (Nat.ltb_spec (q + i) q); [lia|]. exact (sym (ht i)).
 Qed.
 
-Lemma tau_spec_beta fd q R Ec Et tc tt : tau_ienv_rel q R Ec Et -> #|fd| = q -> tau_fd_inv fd Ec ->
- (tt == tau_spec q tc) ||
- (mvp_beta_okb (mvp_wfc 0) xok (fd ++ List.rev capTs) (tau_spec q tc) &&
-  (Some tt == mvp_beta tg (tau_spec q tc))) || nok (tau_spec q tc) tt = true ->
- interp g' wt (tau_mix q Ec Et) (tau_spec q tc) ≡ interp g' wt (tau_mix q Ec Et) tt.
+(** Run 17: the membership fact of the domain entries, factored out of
+    [tau_spec_beta]. *)
+Lemma tau_dom_mem fd q R Ec Et : tau_ienv_rel q R Ec Et -> #|fd| = q -> tau_fd_inv fd Ec ->
+ forall i B, nth_error (fd ++ List.rev capTs) i = Some B -> mvp_wfc 0 B = true ->
+ tau_mix q Ec Et i ∈ interp g' wt junk B.
 Proof.
- intros [_ [_ ht]] fl fi h. apply orb_prop in h as [h|hn]; [|exact (hnok _ _ _ hn)].
- apply orb_prop in h as [e|h]; [apply eqb_eq in e; subst tt; reflexivity|].
- apply andb_prop in h as [okb e]. apply eqb_eq in e.
- refine (GR.interp_mvp_beta g' wt tg (mvp_wfc 0) xok (fun A hA => mvp_wfc_wfm 0 A hA)
-   hxok (tau_spec q tc) tt (fd ++ List.rev capTs) (tau_mix q Ec Et) (eq_sym e) okb _).
- intros i B hn hB. destruct (Nat.ltb_spec i q) as [lt|ge].
+ intros [_ [_ ht]] fl fi i B hn hB. destruct (Nat.ltb_spec i q) as [lt|ge].
  { rewrite nth_error_app1 in hn; [lia|].
    have mem := fi i B hn hB.
    assert (e1 : Ec i ≡ tau_mix q Ec Et i).
    { unfold tau_mix. destruct (Nat.ltb_spec i q); [reflexivity|lia]. }
-   refine (transpS (fun x => x ∈ _) e1 _). refine (transpS (fun X => Ec i ∈ X) _ mem).
-   apply (interp_closed g' wt 0 B _ _ _ (mvp_wfc_wfm 0 B hB)). intros n0 b0. lia. }
+   exact (transpS (fun x => x ∈ _) e1 mem). }
  rewrite nth_error_app2 in hn; [lia|]. rewrite fl in hn. rename hn into hcd.
  destruct (nth_error_rev_some _ _ _ hcd) as [bound hp]. rewrite capTs_length in bound, hp.
  have free := proj1 (forallb_forall _ _) capTs_free B (nth_error_In _ _ hp).
@@ -400,10 +400,27 @@ Proof.
    assert (e0 : Et i ≡ Et (q + (i - q))) by (replace (q + (i - q)) with i by lia; reflexivity).
    refine (trans e0 (trans (ht (i - q)) _)). unfold tau_cap_env. destruct (Nat.ltb_spec (i - q) m); [|lia].
    rewrite rev_nth; [lia|]. now rewrite cs_length. }
- assert (et : interp g' wt (tau_mix q Ec Et) B ≡ interp gt wt junk B).
- { refine (trans (tau_free_interp gt tg mt caps ut v 0 B _ free) _).
-   apply (interp_closed gt wt 0 B _ junk _ free). intros n0 b0. lia. }
+ assert (et : interp g' wt junk B ≡ interp gt wt junk B) by exact (tau_free_interp gt tg mt caps ut v 0 B _ free).
  exact (transpS (fun X => tau_mix q Ec Et i ∈ X) (sym et) (transpS (fun a => a ∈ interp gt wt junk B) (sym ev) fit)).
+Qed.
+
+Lemma tau_spec_beta fd q R Ec Et tc tt : tau_ienv_rel q R Ec Et -> #|fd| = q -> tau_fd_inv fd Ec ->
+ (tt == tau_spec q tc) ||
+ (mvp_beta_okb (mvp_wfc 0) xok (fd ++ List.rev capTs) (tau_spec q tc) &&
+  (Some tt == mvp_beta tg (tau_spec q tc))) || nok (fd ++ List.rev capTs) (tau_spec q tc) tt = true ->
+ interp g' wt (tau_mix q Ec Et) (tau_spec q tc) ≡ interp g' wt (tau_mix q Ec Et) tt.
+Proof.
+ intros rel fl fi h. have mem := tau_dom_mem fd q R Ec Et rel fl fi.
+ assert (hpe : forall i, tau_mix q Ec Et (#|fd ++ List.rev capTs| + i) ≡ penv gt wt mt Bs i).
+ { intros i. rewrite length_app List.length_rev capTs_length fl. unfold tau_mix.
+   destruct (Nat.ltb_spec (q + m + i) q); [lia|]. exact (tau_ienv_shift q R Ec Et rel i). }
+ apply orb_prop in h as [h|hn]; [|exact (hnok _ _ _ _ mem hpe hn)].
+ apply orb_prop in h as [e|h]; [apply eqb_eq in e; subst tt; reflexivity|].
+ apply andb_prop in h as [okb e]. apply eqb_eq in e.
+ refine (GR.interp_mvp_beta g' wt tg (mvp_wfc 0) xok (fun A hA => mvp_wfc_wfm 0 A hA)
+   hxok (tau_spec q tc) tt (fd ++ List.rev capTs) (tau_mix q Ec Et) (eq_sym e) okb _).
+ intros i B hn hB. refine (transpS (fun X => tau_mix q Ec Et i ∈ X) _ (mem i B hn hB)).
+ apply (interp_closed g' wt 0 B _ _ _ (mvp_wfc_wfm 0 B hB)). intros n0 b0. lia.
 Qed.
 
 Lemma tau_idx_corr q R Ec Et ic it : tau_ienv_rel q R Ec Et -> tau_idx_certb q ic it = true ->
