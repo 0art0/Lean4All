@@ -824,6 +824,13 @@ occurrence is accepted by `_n`; still refused: (U) a lift around a container occ
 containers with a dependent parameter telescope (`sigT (A) (P : A -> Type)`), because each key argument is
 checked against the raw (closed) parameter type. M1-M3 all need (D) and (U). Handoff: "run 11 stage 3".
 
+Item 3, run 15 stages 1-2 (2026-11-11): (K') done through option (a). `mvp_infer_x`/`mvp_check_x`
+(NestedMvpInferX.v) add tLambda and tCase, are sound in any context and use no fuel. Restrictions: assumption-only
+contexts, one head β on branch types and the result. The new gate arm `mvp_hole_arg_mb` types an opaque key with a
+hole for the direct reference. The opaque-key M2 now passes `mvp_copy_capb`, and `mvp_copies_validb` is still
+false (ι in the copy field, decision 3). Handoff: "run 15 stage 2".
+Run 15 stage 3 (docs only): decision 3 hook must act after a successful β (M2 field is β-recognised, then needs ι); ruling needed. Handoff: "run 15 stage 3".
+
 Item 3, run 14 stage 3 (2026-11-11), investigation only: option (b) for (K') (typing key arguments from the source
 `on_cargs`) needs typing strengthening from `params ,,, earlier fields` to `params ,,, captures`, and the fork has no
 strengthening lemma. Without it, (b) only covers a container field that is the first argument (synthetic M2, not M3,

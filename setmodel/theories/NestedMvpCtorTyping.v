@@ -19,7 +19,7 @@ From MetaRocq.PCUIC Require PCUICTelescopeWf.
 From MetaRocq.PCUIC Require PCUICSigmaCalculus PCUICInstConv.
 From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMutualDeclarations NestedMutualTyping
   NestedMutualChecking NestedStagedTyping NestedInductiveRenaming NestedInductiveRenamingTyping
-  NestedInductiveRenamingPrefix FreshNameInvariance NestedMvpCompile NestedMvpConv NestedMvpCvLead NestedMvpTarget NestedMvpTyping NestedMutualSyntax
+  NestedInductiveRenamingPrefix FreshNameInvariance NestedMvpCompile NestedMvpConv NestedMvpCvLead NestedMvpTarget NestedMvpTyping NestedMutualSyntax NestedMvpInferX
   ModelPCUICLemmas NestedMvpInfer NestedMvpCtxInst NestedMvpILead NestedMvpIContainer.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
@@ -2653,11 +2653,11 @@ Proof.
     rw copy_caps_len in h. exact h. }
 Qed.
 
-Lemma copy_arg_tgt_g (wfΣt : wf Σt.1) a p : copy_ptype_ok (p.(decl_type)@[ui]) ->
-  mvp_arg_capb ue D target md kn caps ui a p = true ->
+Lemma copy_arg_tgt_r14_g (wfΣt : wf Σt.1) a p : copy_ptype_ok (p.(decl_type)@[ui]) ->
+  mvp_arg_r14_capb ue D target md kn caps ui a p = true ->
   closedn 0 (p.(decl_type)@[ui]) × Σt ;;; md.(ind_params) ,,, Γc |- a : p.(decl_type)@[ui].
 Proof.
-  intros hp. rw /mvp_arg_capb. destruct (mvp_lamccopyref_arg_mb ue D target md kn caps ui a p) eqn:hlc; cycle 1.
+  intros hp. rw /mvp_arg_r14_capb. destruct (mvp_lamccopyref_arg_mb ue D target md kn caps ui a p) eqn:hlc; cycle 1.
   { rewrite orb_false_r. exact (copy_arg_tgt_r10_g wfΣt a p hp). }
   (* Run 11 (C4): a lambda over a reference to an indexed copy at variables
      (the lambda variable excluded). *)
@@ -2693,6 +2693,49 @@ Proof.
   + exact (hP na' hrel).
   + apply (PCUICAlphaCase.alpha_convSpec0_closed (wfΣ := wfΣt)); [exact (hP na eq_refl)|exact (hP na' hrel)|].
     constructor; first [reflexivity | exact (eq_sym hrel) | idtac].
+Qed.
+
+(** Run 15 (K'): an opaque key argument [a0{0 := H}], with [a0] checked by
+    [mvp_check_x] in [D] under the hole [x : Type_b] and [H] a direct
+    reference to an index-free body: transport [a0] to the target, weaken
+    it to [params ,,, Γc] and substitute [H] for the hole. *)
+Lemma copy_arg_tgt_hole (wfΣt : wf Σt.1) a p :
+  mvp_hole_arg_mb D target md #|caps| ui a p = true ->
+  closedn 0 (p.(decl_type)@[ui]) × Σt ;;; md.(ind_params) ,,, Γc |- a : p.(decl_type)@[ui].
+Proof.
+  intros hh.
+  destruct (mvp_hole_arg_mb_inv _ _ _ _ _ _ _ hh) as (j & b & a0 & hb & -> & c1 & c2 & hi & hs & cT & cuT & hck).
+  split; [exact cT|].
+  set (T := p.(decl_type)@[ui]) in *.
+  have hA0 : Σ ;;; [] ,, mvp_hole_decl b.(ind_sort) |- a0 : lift0 1 T.
+  { exact (mvp_check_x_hole_sound Σ wfΣ0 (lookup_global D) (fun _ => eq_refl) [] _ _ _ hs localenv_nil hck). }
+  have [hf hfT] := typing_fixed Σ _ _ _ sw wfΣ0 hA0 mvp_swap_fixes.
+  have h2 : Σs ;;; [] ,, mvp_hole_decl b.(ind_sort) |- a0 : lift0 1 T.
+  { exact (weakening_env_typing Σ _ _ _ hA0 Σs.1 mvp_wf_source (nested_arities_extends Σ kn md)). }
+  have h5 := mvp_typing_swap _ _ _ h2. rewrite hf hfT in h5. cbn in h5.
+  have hw : wf_local Σt (md.(ind_params) ,,, Γc) := copy_caps_wf_tgt wfΣt _ mvp_params_wf_target.
+  have hH : Σt ;;; md.(ind_params) ,,, Γc |- mvp_hole_ref target md #|caps| j : tSort b.(ind_sort).
+  { have h := mvp_type_ind_src Γc j b hb hi copy_caps_src.
+    have h' := mvp_typing_swap _ _ _ h. rewrite mvp_params_app copy_caps_fixed in h'.
+    have hpars : map rn (mvp_params_at #|md.(ind_params)| #|Γc|) = mvp_params_at #|md.(ind_params)| #|Γc|.
+    { rw /mvp_params_at map_map. reflexivity. }
+    move: h'. cbn [nested_map_names]. rw /nested_map_inductive /= hpars mvp_swap_kn copy_caps_len.
+    change uabs with (mvp_instance md). exact. }
+  have hw0 : wf_local Σt ([] ,,, (md.(ind_params) ,,, Γc)) by rewrite app_context_nil_l.
+  have h6 := weakening_typing (Γ := []) (Γ' := [mvp_hole_decl b.(ind_sort)]) (Γ'' := md.(ind_params) ,,, Γc) (wfΣ := wfΣt) hw0 h5.
+  rewrite app_context_nil_l (lift_closed _ _ _ c1) (lift_closed _ _ _ (closed_upwards 1 (closedn_lift 1 0 0 T cT) ltac:(lia))) in h6.
+  have h6' : Σt ;;; (md.(ind_params) ,,, Γc) ,, mvp_hole_decl b.(ind_sort) |- a0 : lift0 1 T by exact (h6 _).
+  have h7 := substitution0 (Σ := Σt) (wfΣ := wfΣt) h6' hH.
+  move: h7. rw /subst1 simpl_subst_k; solve [exact | reflexivity | cbn; lia].
+Qed.
+
+Lemma copy_arg_tgt_g (wfΣt : wf Σt.1) a p : copy_ptype_ok (p.(decl_type)@[ui]) ->
+  mvp_arg_capb ue D target md kn caps ui a p = true ->
+  closedn 0 (p.(decl_type)@[ui]) × Σt ;;; md.(ind_params) ,,, Γc |- a : p.(decl_type)@[ui].
+Proof.
+  intros hp. rw /mvp_arg_capb. destruct (mvp_arg_r14_capb ue D target md kn caps ui a p) eqn:h; intros h'.
+  - exact (copy_arg_tgt_r14_g wfΣt a p hp h).
+  - exact (copy_arg_tgt_hole wfΣt a p h').
 Qed.
 
 Lemma copy_arg_tgt_s5 (wfΣt : wf Σt.1) a p : In p cmd.(ind_params) ->

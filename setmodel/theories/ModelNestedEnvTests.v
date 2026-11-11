@@ -3677,4 +3677,23 @@ Module ModelNestedEnvTests (Import Z : IZFU) (Import C : ChoiceOp Z).
      mvp_env_okb_n [] ((nm_source, InductiveDecl r14_M2b) :: r14_envZ)) = (true, true, true, true).
   Proof. vm_compute; reflexivity. Qed.
 
+  (** Run 15 (K'): the opaque key [fun j => match j with O => T | S _ => nat end]
+      passes the capture check through the hole arm ([mvp_hole_arg_mb],
+      typed by [mvp_check_x]); the old check refuses it. The copy-validity
+      conjunct still fails (the copy field [key' O] needs iota, decision 3). *)
+  Definition r15_jcase := tCase (mk_case_info (mkInd nmc_nat_name 0) 0 Relevant)
+    {| puinst := []; psort := r12_t1; pparams := []; pindices := [];
+       pcontext := [vass nm_name r12_t0 nmc_nat]; preturn := tSort r12_t0 |}
+    (tRel 0) [{| bcontext := []; bbody := r14_T |}; {| bcontext := [vass nm_name r12_t0 nmc_nat]; bbody := nmc_nat |}].
+  Definition r15_M2 := r14_blk (r14_zt (tLambda nm_name r12_t0 r12_t1 nmc_nat (tSort r12_t0) r15_jcase)).
+  Definition r15_k0 : mvp_key := hd (r14_zbox_name, [], []) (mvp_keys r14_envZ nm_source r14_tg r15_M2).
+  Definition r15_caps := mvp_key_caps r14_envZ nm_source r14_tg r15_M2 r15_k0.
+  Example r15_K_M2 :
+    (forallb2 (fun a p => mvp_arg_r14_capb None r14_envZ r14_tg r15_M2 nm_source r15_caps r15_k0.1.2 a p)
+       r15_k0.2 (List.rev r14_zbox_block.(ind_params)),
+     mvp_args_capb None r14_envZ r14_tg r15_M2 nm_source r15_caps r15_k0 r14_zbox_block,
+     mvp_copy_capb r14_envZ nm_source r14_tg r15_M2,
+     mvp_copies_validb r14_envZ nm_source r14_tg r15_M2) = (false, true, true, false).
+  Proof. vm_compute; reflexivity. Qed.
+
 End ModelNestedEnvTests.

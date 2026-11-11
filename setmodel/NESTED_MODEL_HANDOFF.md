@@ -10107,6 +10107,58 @@ Admitted/admit/Axiom/Parameter in the diffs.
 
 ### Item 3, run 11 stage 3: M1 measured, design note for normalization interleaved with copies, 2026-11-11
 
+**RESUME HERE (run 15 stage 3, docs only: decision 3 needs a ruling, 2026-11-11).**
+Before starting decision 3 I read `mvp_copy_field_m` (NestedMvpCompile.v:2731). For M2 the copy field
+`tApp key' O` *is* recognised by `mvp_beta`: it β-reduces to `match O with O => T | S _ => nat end`.
+So `mvp_beta` returns `Some`, not `None`, and the agreed hook ("freeze `mvp_copy_field_m` as `_r13`,
+change only the branch where `mvp_beta` returns `None`") never fires on M2. The ι step has to be applied
+*after* a successful β. That means changing the `Some` branch as well, i.e. the β-field reading of
+existing accepted blocks, unless it is guarded, e.g. normalize only when the β-reduct is not already a
+view (`mvp_view_of_term` gives no container/product) and the table has an entry for (key, field).
+Ruling needed: (i) allow the hook on the `Some` branch, guarded by a table entry, so blocks without
+an entry are unchanged; or (ii) let the certificate replace β altogether for keyed fields (cert = β;ι
+through `mvp_nred`). No code was changed for decision 3. Fullchain `r15` at `ab79f46df` rebuilt only the
+two setmodel test files `NestedMvpReannotTests.v` and `NestedMvpElabTests.v`. All other directories were
+up to date: mkall had already built the setmodel sources and nothing outside setmodel changed. tnp fails
+with "expected 15 PCUIC typing constructors, found 18", the same failure as in r13s2/r14s2 (pre-existing,
+unrelated); tus and sharing pass.
+
+**RESUME HERE (run 15 stage 2: (K') done through option (a); opaque key M2 passes the capture check, 2026-11-11).**
+Stage 1 (`de57b1a24`): new file `NestedMvpInferX.v` with a second inferencer. `mvp_infer_l` is structural
+(tRel, tSort if `ws s`, tProd, tLambda, tApp, tConst, tInd, tConstruct). `mvp_infer_x` adds tLambda and tCase on
+top and falls back to `mvp_infer_l`. `mvp_infer_x_sound` and `mvp_check_x_sound` hold in any well-formed context
+and use no fuel. Documented tCase restrictions: the inductive is looked up in the environment; the predicate
+and branch contexts contain assumptions only; the side conditions are checked as booleans (`mvp_case_side`:
+npars, `wf_predicateb`, instance oracle, `wf_local` of the predicate context by the inner layer, names,
+elimination, relevance, `ctx_inst` of params and indices by the inner layer, not cofinite, no eta);
+`wf_branchesb`; each branch type has its sort checked by the inner layer and is reduced by one head β
+(`mvp_nbeta`, certificate-free); the result is the head β-reduct of `case_type`, which in practice means no
+indices. The scrutinee, the return type and the branch bodies are typed by the full layer. The old
+`mvp_infer`/`mvp_check` are untouched, and the gate uses `old || new`. Tests: `NestedMvpInferXTests.v`.
+Stage 2 (this commit): the gate arm for opaque keys is the hole arm. `mvp_hole_arg_mb` (NestedMvpTarget)
+abstracts a direct reference `H = mvp_hole_ref m j` to an original body: the untrusted `mvp_habs` computes
+`a0`, the gate checks the round trip `subst [H] 0 a0 == a`, `closedn 1`/`closedu` of a0, `ind_indices b = []`,
+`mvp_sort_free (ind_sort b)`, closedness of the parameter type, and `mvp_check_x (lookup_global D) mvp_mono_inst
+mvp_sort_free [mvp_hole_decl (ind_sort b)] a0 (lift0 1 T@[ui])`. `mvp_arg_capb := mvp_arg_r14_capb ||
+mvp_hole_arg_mb` (old body frozen as `mvp_arg_r14_capb`). Typing side: `copy_arg_tgt_hole` (CtorTyping)
+moves the hole typing to Σt (`typing_fixed`, `mvp_typing_swap`), weakens it to `params ,,, Γc`
+(`weakening_typing`) and substitutes H (`substitution0`, with H typed by `mvp_type_ind_src` and the swap).
+Model side (ModelNestedTauSource): the semantic form `tau_hole_arg` is added to `tau_arg_g` as
+`tau_arg_r14 \/ tau_hole_arg` (the old disjunction is frozen as `tau_arg_r14`). `tau_arg_g` now depends on φ,
+and so do the internal lemma statements `tau_key_args`/`tau_dargs` that mention it. Membership is
+`tau_hole_mem`: `interp_subst0` with the hole valued as `interp g' H` (a small set by `tau_direct_small`),
+then `tau_free_interp` at level 1 and `realized_sound_in` under `[hole]`. `tau_hole_of_mb` gets the typing in
+`(Σr,φ)` from `mvp_check_x_hole_sound` (structural guard correct and `comparison_positivity_stable` are passed
+explicitly) and moves it to Σt with `weakening_env_typing_lookup` and `tau_lookup_agree`. `tau_hole_inv`,
+`tau_subst_ind_hole`, `tau_hole_not_copy` and `tau_hole_not_lamcopy` rule out the hole arm in the inner-copy
+consumer: a target-free a0 can produce a target reference only through the hole, and H names an original body
+while copies come after the originals. Test `r15_K_M2` (ModelNestedEnvTests): on the M2 key, the r14 arms
+give false while `mvp_args_capb` and `mvp_copy_capb` give true. `mvp_copies_validb` is still false (the copy
+field `key' O` needs ι, decision 3). Probe `r15/M2f.v`: the 11 conjuncts are `(t,t,t,t,F,t,t,t,t,t,t)`.
+Current limits of the hole arm: one hole (a single original body j per argument), parameter type closed,
+target-free part typed in the empty context plus the hole (enough for M2; M3 needs a0 open in parameters).
+Verified: mkall `MKALL_EXIT=0`, pa10 60 names (27 `Z.*` + 33 primitive). Next: decision 3.
+
 **RESUME HERE (run 14 stage 3: option (b) for (K') blocked on typing STRENGTHENING; no code change, decision needed, 2026-11-11).**
 The coordinator chose option (b): type the key arguments from the source declaration. This was investigated
 before writing any code. Finding: (b) needs a typing-strengthening lemma, and neither PCUIC nor setmodel in

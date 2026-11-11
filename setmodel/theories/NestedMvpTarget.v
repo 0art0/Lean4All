@@ -12,7 +12,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICLiftSubst PCUICClosed PCUICInductiveRenamingFacts PCUICInductiveRenaming.
 From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMvpIContainer NestedMutualSyntax NestedMutualDeclarations
- NestedSupportedTarget NestedMvpCompile ModelNestedBlockRealization NestedMvpInfer NestedMvpILead NestedMvpConv NestedMvpCvLead.
+ NestedSupportedTarget NestedMvpCompile ModelNestedBlockRealization NestedMvpInfer NestedMvpILead NestedMvpConv NestedMvpCvLead NestedMvpInferX.
 Set Default Goal Selector "!".
 
 (** ** [noccur_between] under renaming, lifting and substitution *)
@@ -3788,11 +3788,69 @@ Qed.
 Definition mvp_arg_r10_capb (caps : list nested_binder) (ui : Instance.t) (a : term) (p : context_decl) : bool :=
   mvp_arg_s5_capb caps ui a p || mvp_ccopyref_arg_mb caps ui a p.
 
-Definition mvp_arg_capb (caps : list nested_binder) (ui : Instance.t) (a : term) (p : context_decl) : bool :=
+(** The run 11 to run 14 check, kept under its own name. *)
+Definition mvp_arg_r14_capb (caps : list nested_binder) (ui : Instance.t) (a : term) (p : context_decl) : bool :=
   mvp_arg_r10_capb caps ui a p || mvp_lamccopyref_arg_mb caps ui a p.
 
-Lemma mvp_arg_capb_of_r10 caps ui a p : mvp_arg_r10_capb caps ui a p -> mvp_arg_capb caps ui a p.
+(** Run 15 (K'): an OPAQUE key argument [a] (for instance
+    [fun j => match j with O => I_j | S _ => nat end]) whose only block
+    references are direct references [H] to an index-free original body
+    [I_j] at the block parameters.  The untrusted abstraction [mvp_habs]
+    proposes [a0] with [a = a0{0 := H}] (checked syntactically); [a0] must
+    be closed under the hole variable, universe-free, and checked by the
+    extended inference [mvp_check_x] in the earlier declarations [D] under
+    the hole [x : Type_b] ([b] the body sort, closed: [mvp_sort_free]),
+    against the container parameter's type read at [ui], itself closed.
+    Restrictions: a single body [j] per argument, closed (block-parameter
+    free) abstracted term, closed sorts in [a0]. *)
+Definition mvp_hole_ref (m j : nat) : term :=
+  tInd (mkInd target j) (mvp_instance md) (mvp_params_at #|md.(ind_params)| m).
+
+Definition mvp_hole_arg_at (m : nat) (ui : Instance.t) (a : term) (p : context_decl) (j : nat) (b : one_inductive_body) : bool :=
+  let a0 := mvp_habs (mvp_hole_ref m j) 0 a in
+  (subst [mvp_hole_ref m j] 0 a0 == a) && closedn 1 a0 && closedu 0 a0 &&
+  is_nil b.(ind_indices) && mvp_sort_free b.(ind_sort) &&
+  closedn 0 (subst_instance ui p.(decl_type)) && closedu 0 (subst_instance ui p.(decl_type)) &&
+  mvp_check_x (lookup_global D) mvp_mono_inst mvp_sort_free [mvp_hole_decl b.(ind_sort)] a0
+    (lift0 1 (subst_instance ui p.(decl_type))).
+
+Definition mvp_hole_arg_mb (m : nat) (ui : Instance.t) (a : term) (p : context_decl) : bool :=
+  existsb (fun j => match nth_error md.(ind_bodies) j with
+    | Some b => mvp_hole_arg_at m ui a p j b
+    | None => false end) (seq 0 #|md.(ind_bodies)|).
+
+Lemma mvp_hole_arg_mb_inv m ui a p : mvp_hole_arg_mb m ui a p = true ->
+  ∑ j b a0, nth_error md.(ind_bodies) j = Some b /\ a = subst [mvp_hole_ref m j] 0 a0 /\
+    closedn 1 a0 /\ closedu 0 a0 /\ b.(ind_indices) = [] /\ mvp_sort_free b.(ind_sort) /\
+    closedn 0 (subst_instance ui p.(decl_type)) /\ closedu 0 (subst_instance ui p.(decl_type)) /\
+    mvp_check_x (lookup_global D) mvp_mono_inst mvp_sort_free [mvp_hole_decl b.(ind_sort)] a0
+      (lift0 1 (subst_instance ui p.(decl_type))).
+Proof.
+  rewrite /mvp_hole_arg_mb. intros h.
+  have [j _ hj] : { j : nat & In j (seq 0 #|md.(ind_bodies)|) & (match nth_error md.(ind_bodies) j with
+    | Some b => mvp_hole_arg_at m ui a p j b | None => false end) = true }.
+  { move: h. generalize (seq 0 #|md.(ind_bodies)|). intros l h.
+    induction l as [|x l ih]; cbn [existsb] in h; [discriminate|].
+    move: h. set (f := match nth_error md.(ind_bodies) x with Some b => _ | None => false end).
+    destruct f eqn:hx; intros h.
+    - exists x; [now left|exact hx].
+    - destruct (ih h) as [y hy hy']. exists y; [now right|exact hy']. }
+  destruct (nth_error md.(ind_bodies) j) as [b|] eqn:hb; [|discriminate].
+  move: hj. rewrite /mvp_hole_arg_at. set (a0 := mvp_habs _ 0 a).
+  move/andP => [/andP [/andP [/andP [/andP [/andP [/andP [e c1] c2] hi] hs] c3] c4] hc].
+  apply eqb_eq in e. exists j, b, a0. repeat split; try assumption.
+  - by rewrite e.
+  - by destruct (ind_indices b).
+Qed.
+
+Definition mvp_arg_capb (caps : list nested_binder) (ui : Instance.t) (a : term) (p : context_decl) : bool :=
+  mvp_arg_r14_capb caps ui a p || mvp_hole_arg_mb #|caps| ui a p.
+
+Lemma mvp_arg_capb_of_r14 caps ui a p : mvp_arg_r14_capb caps ui a p -> mvp_arg_capb caps ui a p.
 Proof. rewrite /mvp_arg_capb. by move=> ->. Qed.
+
+Lemma mvp_arg_capb_of_r10 caps ui a p : mvp_arg_r10_capb caps ui a p -> mvp_arg_capb caps ui a p.
+Proof. intros h. apply mvp_arg_capb_of_r14. rewrite /mvp_arg_r14_capb. by rewrite h. Qed.
 
 Lemma mvp_arg_capb_of_s5 caps ui a p : mvp_arg_s5_capb caps ui a p -> mvp_arg_capb caps ui a p.
 Proof. intros h. apply mvp_arg_capb_of_r10. rewrite /mvp_arg_r10_capb. by rewrite h. Qed.
